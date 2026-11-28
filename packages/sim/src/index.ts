@@ -10,6 +10,6 @@ export { step, trainingCommand, type TrainingCommand } from "./match.ts";
 export { abilityOf, canAct, isReady, liftTarget, swapTarget } from "./abilities.ts";
 export { currentSlow, isUnstoppable } from "./combat.ts";
 export { blocker, clearLine, obstacleDistance, obstaclePenetration, polylineDistance, reach } from "./geometry.ts";
-export { blocksSight, pointVisibleTo, sightLine, visibleTo, watchers } from "./vision.ts";
+export { blocksSight, pointVisibleTo, sightLine, tall, visibleTo, watchers } from "./vision.ts";
 export { floorTiles, rimArc, rimSegmentAt, safeAt, solidAt, tileAt, tileSolid, type FloorTile } from "./floor.ts";
 export { runBotMatch, type BotMatchOptions, type MatchResult } from "./headless.ts";

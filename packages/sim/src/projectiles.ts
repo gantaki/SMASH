@@ -86,6 +86,11 @@ export function updateProjectiles(ctx: Ctx): void {
       endProjectile(ctx, i, "blocked");
       continue;
     }
+    // A gravity well of the other team swallows it.
+    if (state.wells.some((w) => w.team !== p.team && Math.hypot(p.x - w.x, p.z - w.z) < w.radius + p.radius)) {
+      endProjectile(ctx, i, "swallowed");
+      continue;
+    }
     const owner = unitById(state, p.owner);
     const credit = unitById(state, p.credit);
 

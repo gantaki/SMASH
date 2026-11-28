@@ -1,6 +1,6 @@
 // Scripted scenarios: each gameplay rule gets a small deterministic situation (CLAUDE.md rule 5).
-import { describe, expect, it } from "vitest";
-import { arena, boulder, pyra, grakk, hound, moon, cairn, rules, lune, training, wisp, type AbilitySlot } from "@smash/content";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { arena, boulder, pyra, grakk, hound, moon, cairn, rules, lune, training, wisp, type Ability, type AbilitySlot } from "@smash/content";
 import {
   TICK_DT,
   championOfSlot,
@@ -1375,11 +1375,31 @@ describe("Cairn", () => {
 
 describe("Lune", () => {
   const lift = lune.abilities.secondary!;
-  const shift = lune.abilities.mobility!;
-  const float = lune.abilities.q!;
+  const float = lune.abilities.mobility!;
+  const well = lune.abilities.q!;
   const surge = lune.abilities.e!;
   const maelstrom = lune.abilities.ultimate!;
-  if (lift.kind !== "lift" || shift.kind !== "swap" || float.kind !== "hover" || surge.kind !== "cone" || maelstrom.kind !== "groundAoe") throw new Error("unexpected Lune kit");
+  if (lift.kind !== "lift" || float.kind !== "hover" || well.kind !== "gravityWell" || surge.kind !== "cone" || maelstrom.kind !== "groundAoe") throw new Error("unexpected Lune kit");
+  // Shift left Lune's kit when Flight took its slot; the "swap" kind stays in the game, so it is tested on her here.
+  const shift = {
+    kind: "swap",
+    id: "test.shift",
+    name: "Shift",
+    nameRu: "Смена",
+    descriptionRu: "",
+    icon: "swap",
+    cooldown: 7,
+    castTime: 0.25,
+    castMoveMultiplier: 0.7,
+    maxRange: 8,
+    pickRadius: 2.6,
+    color: "#b9a4ff",
+  } satisfies Ability;
+  const withShift = () => {
+    const kit = lune.abilities as { mobility?: Ability };
+    beforeAll(() => void (kit.mobility = shift));
+    afterAll(() => void (kit.mobility = float));
+  };
   const crateAt = (s: Scene, x: number, z: number) => {
     const c = s.state.obstacles.find((o) => o.kind === "crate")!;
     c.x = x;
@@ -1443,55 +1463,58 @@ describe("Lune", () => {
     expect(Math.hypot(crate.x, crate.z)).toBeLessThan(arena.radius);
   });
 
-  it("trades places with an enemy or a crate in sight, and does not fire without a target", () => {
-    const s = scene("lune", "grakk");
-    place(s.a, -4.5, 12);
-    place(s.b, -4.5, 6);
-    s.press(0, "mobility", 0, 12);
-    s.run(0.4);
-    expect(s.a.cooldowns.mobility).toBe(0);
-    s.press(0, "mobility", -4.5, 6);
-    const ev = s.run(shift.castTime! + 0.1);
-    expect(of(ev, "swap")[0]).toMatchObject({ unit: s.a.id, target: s.b.id });
-    expect(s.a.z).toBeCloseTo(6, 0);
-    expect(s.b.z).toBeCloseTo(12, 0);
+  describe("Shift (the swap kind)", () => {
+    withShift();
+    it("trades places with an enemy or a crate in sight, and does not fire without a target", () => {
+      const s = scene("lune", "grakk");
+      place(s.a, -4.5, 12);
+      place(s.b, -4.5, 6);
+      s.press(0, "mobility", 0, 12);
+      s.run(0.4);
+      expect(s.a.cooldowns.mobility).toBe(0);
+      s.press(0, "mobility", -4.5, 6);
+      const ev = s.run(shift.castTime! + 0.1);
+      expect(of(ev, "swap")[0]).toMatchObject({ unit: s.a.id, target: s.b.id });
+      expect(s.a.z).toBeCloseTo(6, 0);
+      expect(s.b.z).toBeCloseTo(12, 0);
 
-    const c = scene("lune", "grakk");
-    place(c.a, -4.5, 12);
-    place(c.b, 10, -10);
-    const crate = crateAt(c, -8, 7);
-    c.press(0, "mobility", -8, 7);
-    c.run(shift.castTime! + 0.1);
-    expect(c.a.x).toBeCloseTo(-8);
-    expect(crate.x).toBeCloseTo(-4.5);
+      const c = scene("lune", "grakk");
+      place(c.a, -4.5, 12);
+      place(c.b, 10, -10);
+      const crate = crateAt(c, -8, 7);
+      c.press(0, "mobility", -8, 7);
+      c.run(shift.castTime! + 0.1);
+      expect(c.a.x).toBeCloseTo(-8);
+      expect(crate.x).toBeCloseTo(-4.5);
+    });
+
+    it("cannot hand a floor that is about to drop to someone else: no Shift from a crumbling tile", () => {
+      const s = scene("lune", "grakk");
+      place(s.a, -4.5, 9);
+      place(s.b, -4.5, 3);
+      // Her own Maelstrom on herself: the middle of it crumbles under her.
+      s.a.energy = rules.energy.max;
+      s.press(0, "ultimate", -4.5, 9);
+      s.run(maelstrom.castTime! + maelstrom.delay + 0.05);
+      expect(s.state.floor.crumbling.some((c) => c.tile === tileAt(-4.5, 9))).toBe(true);
+      s.press(0, "mobility", -4.5, 3);
+      const ev = s.run(shift.castTime! + 0.2);
+      expect(of(ev, "swap")).toHaveLength(0);
+      expect(s.a.cooldowns.mobility).toBe(0);
+      expect(s.b.z).toBeCloseTo(3);
+      // From firm floor beside it the same Shift works.
+      place(s.a, -4.5, 13);
+      place(s.b, -4.5, 6);
+      s.press(0, "mobility", -4.5, 6);
+      expect(of(s.run(shift.castTime! + 0.2), "swap")).toHaveLength(1);
+    });
   });
 
-  it("cannot hand a floor that is about to drop to someone else: no Shift from a crumbling tile", () => {
-    const s = scene("lune", "grakk");
-    place(s.a, -4.5, 9);
-    place(s.b, -4.5, 3);
-    // Her own Maelstrom on herself: the middle of it crumbles under her.
-    s.a.energy = rules.energy.max;
-    s.press(0, "ultimate", -4.5, 9);
-    s.run(maelstrom.castTime! + maelstrom.delay + 0.05);
-    expect(s.state.floor.crumbling.some((c) => c.tile === tileAt(-4.5, 9))).toBe(true);
-    s.press(0, "mobility", -4.5, 3);
-    const ev = s.run(shift.castTime! + 0.2);
-    expect(of(ev, "swap")).toHaveLength(0);
-    expect(s.a.cooldowns.mobility).toBe(0);
-    expect(s.b.z).toBeCloseTo(3);
-    // From firm floor beside it the same Shift works.
-    place(s.a, -4.5, 13);
-    place(s.b, -4.5, 6);
-    s.press(0, "mobility", -4.5, 6);
-    expect(of(s.run(shift.castTime! + 0.2), "swap")).toHaveLength(1);
-  });
-
-  it("floats: cannot be shoved, passes over a hole, cannot cast, and comes down where the float ends", () => {
+  it("flies: cannot be shoved, passes over a hole, cannot cast, and comes down where the flight ends", () => {
     const s = scene("lune", "grakk");
     place(s.a, -4.5, 8);
     place(s.b, -4.5, 6);
-    s.press(0, "q", -4.5, 6);
+    s.press(0, "mobility", -4.5, 6);
     s.run(0.05);
     s.press(1, "e", -4.5, 8);
     s.run(0.5);
@@ -1505,7 +1528,7 @@ describe("Lune", () => {
     const h = scene("lune", "grakk");
     place(h.a, -4.5, 8);
     place(h.b, 10, -10);
-    h.press(0, "q", -4.5, 6);
+    h.press(0, "mobility", -4.5, 6);
     h.run(0.05);
     h.state.floor.hp[tileAt(-4.5, 8)] = 0;
     // Nor does an erupting rift under her burn her: she is off the ground, like someone mid-leap.
@@ -1519,6 +1542,80 @@ describe("Lune", () => {
     expect(h.a.hp).toBe(h.a.maxHp);
     expect(h.b.hp).toBeLessThan(h.b.maxHp);
     expect(of(h.run(0.4), "fall")[0]!.unit).toBe(h.a.id);
+  });
+
+  it("flies over crates and wood barriers, but not over a concrete wall", () => {
+    // Over the wood barrier in front of the spawn, from one side to the other.
+    const s = scene("lune", "grakk");
+    const wood = s.state.obstacles.find((o) => o.kind === "wood" && o.z > 0)!;
+    place(s.a, wood.x, wood.z + 2);
+    place(s.b, 13, -5);
+    s.inputs[0].move = { x: 0, z: -1 };
+    s.run(0.6);
+    // On foot the barrier stops her...
+    expect(s.a.z).toBeGreaterThan(wood.z + wood.halfDepth);
+    s.press(0, "mobility", wood.x, 0);
+    s.run(float.duration - 0.2);
+    // ...in flight it does not.
+    expect(s.a.z).toBeLessThan(wood.z - wood.halfDepth - s.a.radius);
+
+    // Straight at the concrete wall beside the middle: it is too tall.
+    const c = scene("lune", "grakk");
+    const wall = c.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0)!;
+    place(c.a, wall.x - 3, 0);
+    place(c.b, -13, 5);
+    c.inputs[0].move = { x: 1, z: 0 };
+    c.press(0, "mobility", wall.x, 0);
+    c.run(float.duration - 0.2);
+    expect(c.a.x).toBeLessThan(wall.x - wall.halfDepth);
+  });
+
+  it("opens a gravity well in front of her that swallows enemy shots, not her own", () => {
+    const s = scene("lune", "pyra");
+    place(s.a, -4.5, 13);
+    place(s.b, -4.5, 3);
+    s.press(0, "q", -4.5, 0);
+    const open = of(s.run(0.05), "wellOpen")[0]!;
+    expect(open.x).toBeCloseTo(-4.5);
+    expect(open.z).toBeCloseTo(13 - well.distance);
+    expect(s.state.wells).toHaveLength(1);
+    // Pyra's bolt flies into the well and is gone.
+    s.press(1, "primary", -4.5, 13);
+    const ev = s.run(1);
+    expect(of(ev, "projectileEnd").map((e) => e.reason)).toEqual(["swallowed"]);
+    expect(s.a.hp).toBe(s.a.maxHp);
+    // Her own shard goes through it.
+    s.b.hp = s.b.maxHp;
+    s.press(0, "primary", -4.5, 3);
+    const mine = s.run(0.8);
+    expect(of(mine, "projectileEnd").some((e) => e.reason === "hit")).toBe(true);
+    expect(s.b.hp).toBeLessThan(s.b.maxHp);
+    // Closed: the next bolt lands.
+    s.run(well.duration);
+    expect(s.state.wells).toHaveLength(0);
+    s.press(1, "primary", -4.5, 13);
+    s.run(1);
+    expect(s.a.hp).toBeLessThan(s.a.maxHp);
+  });
+
+  it("the well pulls the floor under it apart while it lasts: cracked, crumbling, then a hole; her own tile holds", () => {
+    const s = scene("lune", "pyra");
+    place(s.a, -4.5, 13);
+    place(s.b, 10, -10);
+    s.press(0, "q", -4.5, 0);
+    s.run(well.floorTick + 0.1);
+    const under = tileAt(-4.5, 13 - well.distance);
+    expect(s.state.floor.hp[under]).toBe(arena.floor.hp - well.floorDamage);
+    // Broken before the well closes...
+    s.run(well.duration - well.floorTick - 0.2);
+    expect(s.state.wells).toHaveLength(1);
+    expect(s.state.floor.hp[under]).toBe(0);
+    expect(s.state.floor.crumbling.some((c) => c.tile === under)).toBe(true);
+    // ...and a hole once the tile has had its time to crumble.
+    s.run(arena.floor.crumbleTime + 0.3);
+    expect(solidAt(s.state, -4.5, 13 - well.distance)).toBe(false);
+    expect(s.state.floor.hp[tileAt(-4.5, 13)]).toBe(arena.floor.hp);
+    expect(s.a.dead).toBe(false);
   });
 
   it("Surge throws an enemy back and a crate about twice as far", () => {

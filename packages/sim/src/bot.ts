@@ -315,6 +315,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const mobilitySlot = b.root > 0 ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash");
   const novaSlot = findSlot(b, (a) => a.kind === "nova");
   const hoverSlot = findSlot(b, (a) => a.kind === "hover");
+  const wellSlot = findSlot(b, (a) => a.kind === "gravityWell");
   const swapSlot = b.root > 0 ? null : findSlot(b, (a) => a.kind === "swap");
 
   // ---------- dodge projectiles ----------
@@ -343,6 +344,8 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     ai.dodgeTime = 0.35;
     if (tca < 0.3 && acting) {
       if (counterSlot && rng.next() < 0.6) return press(counterSlot, p);
+      // A gravity well in the shot's way swallows it (and whatever follows it for a while).
+      if (wellSlot && rng.next() < 0.6) return press(wellSlot, { x: b.x - pr.vx, z: b.z - pr.vz });
       if (mobilitySlot && rng.next() < 0.45) {
         const k = ranged ? -1 : 2;
         const away = jump(mobilitySlot, { x: b.x + px * 6 + nx * k, z: b.z + pz * 6 + nz * k });
@@ -366,7 +369,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const threatening = enemyAbility && enemyAbility.kind !== "groundAoe" && d < 12;
     if (counterSlot && acting && threatening && p.cast.time < 0.2 && rng.next() < D.dodge * 0.4) return press(counterSlot, p);
     // A heavy shot is being wound up from a distance: put a wall in its way.
-    const wallSlot = findSlot(b, (a) => a.kind === "wall");
+    const wallSlot = findSlot(b, (a) => a.kind === "wall") ?? wellSlot;
     const heavyShot = enemyAbility?.kind === "projectile" && p.cast.slot !== "primary";
     if (wallSlot && acting && heavyShot && d > 4.5 && rng.next() < D.dodge * dt * 12) return press(wallSlot, { x: b.x + nx * 2.4, z: b.z + nz * 2.4 });
     // A shove or a hook is coming: float through it.

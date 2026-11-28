@@ -455,6 +455,32 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     ctx.events.push({ t: "status", unit: u.id, status: "hover", duration: a.duration });
   },
 
+  gravityWell(ctx, u, a) {
+    // Always `distance` away, in the direction of the aim (her facing when the cursor is on her).
+    const dx = u.aim.x - u.x;
+    const dz = u.aim.z - u.z;
+    const d = Math.hypot(dx, dz);
+    const nx = d > 0.05 ? dx / d : Math.sin(u.face);
+    const nz = d > 0.05 ? dz / d : Math.cos(u.face);
+    const p = reach(u, { x: u.x + nx * a.distance, z: u.z + nz * a.distance }, a.distance);
+    const id = ctx.state.nextId++;
+    ctx.state.wells.push({
+      id,
+      owner: u.id,
+      team: u.team,
+      x: p.x,
+      z: p.z,
+      radius: a.radius,
+      time: a.duration,
+      floorRadius: a.floorRadius,
+      floorDamage: a.floorDamage,
+      floorTick: a.floorTick,
+      nextPull: a.floorTick,
+      abilityId: a.id,
+    });
+    ctx.events.push({ t: "wellOpen", id, unit: u.id, x: p.x, z: p.z, radius: a.radius, duration: a.duration, abilityId: a.id });
+  },
+
   companionCommand(ctx, u) {
     const pet = companionOf(ctx.state, u);
     if (pet && pet.respawn <= 0) commandCompanion(ctx, pet, u, u.aim);

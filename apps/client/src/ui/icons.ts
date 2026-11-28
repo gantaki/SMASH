@@ -26,6 +26,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   shard: '<path d="M4 20 13 11"/><path d="M11 4c5 1 8 4 9 9-4-1-7-4-9-9z"/>',
   lift: '<path d="M6 21h12v-8H6z"/><path d="M12 9V3M9 6l3-3 3 3"/>',
   swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
+  well: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
   float: '<circle cx="12" cy="9" r="5"/><path d="M6 19c2-1 4-1 6 0s4 1 6 0"/>',
   surge: '<path d="M3 16c3 0 3-4 6-4s3 4 6 4 3-4 6-4"/><path d="M3 10c3 0 3-4 6-4s3 4 6 4 3-4 6-4"/>',
   moon: '<path d="M16 3a9 9 0 1 0 5 13 7 7 0 0 1-5-13z"/>',

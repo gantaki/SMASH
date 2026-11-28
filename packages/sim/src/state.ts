@@ -279,6 +279,23 @@ export interface ArenaZone {
   slamMultiplier: number;
 }
 
+/** A gravity well opened by an ability: swallows the other team's projectiles and pulls the floor under it apart. */
+export interface GravityWell {
+  id: number;
+  owner: number;
+  team: Team;
+  x: number;
+  z: number;
+  radius: number;
+  time: number;
+  floorRadius: number;
+  floorDamage: number;
+  floorTick: number;
+  /** Seconds to the next pull at the floor. */
+  nextPull: number;
+  abilityId: string;
+}
+
 export interface Orb {
   alive: boolean;
   x: number;
@@ -356,6 +373,7 @@ export interface MatchState {
   suddenDeath: { active: boolean; startedAt: number; zoneRadius: number; pairsSpawned: number; nextRiftAt: number };
   rifts: Rift[];
   arenas: ArenaZone[];
+  wells: GravityWell[];
   /** Bot scratch data, by player slot. */
   bots: BotState[];
   training: { dummyMoves: boolean; dummyDir: 1 | -1; dummyTime: number };
@@ -575,6 +593,7 @@ export function createMatch(config: MatchConfig): MatchState {
     suddenDeath: { active: false, startedAt: 0, zoneRadius: arena.radius, pairsSpawned: 0, nextRiftAt: 0 },
     rifts: [],
     arenas: [],
+    wells: [],
     bots: config.players.map(() => newBotState()),
     training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval },
     nextId: id + 1,
@@ -607,6 +626,7 @@ export function startRound(state: MatchState): void {
   // Walls raised during the round are gone.
   state.obstacles = state.obstacles.filter((o) => o.kind !== "wall");
   state.arenas = [];
+  state.wells = [];
   state.floor = newFloor();
   state.rim = newRim();
   for (const o of state.obstacles) {

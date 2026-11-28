@@ -5,7 +5,7 @@ const ABILITY_ICON_IDS = [
   ...["bolt", "orb", "blink", "ring", "shield", "wisp", "meteor"],
   ...["cleave", "hook", "leap", "bash", "counter", "paw", "whirl"],
   ...["maul", "wall", "ram", "stoneskin", "shatter", "boulder", "colosseum"],
-  ...["shard", "lift", "swap", "float", "surge", "moon", "maelstrom"],
+  ...["shard", "lift", "swap", "float", "well", "surge", "moon", "maelstrom"],
 ] as const;
 const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune"] as const;
 

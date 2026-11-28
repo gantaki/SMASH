@@ -263,13 +263,29 @@ export interface SwapAbility extends AbilityCommon {
 }
 
 /**
- * Floats above the ground for `duration`: knockbacks and pulls do nothing, holes and crates are passed over.
- * Nothing can be cast meanwhile, and where it ends is where the champion comes down.
+ * Flies above the ground for `duration`: knockbacks and pulls do nothing, and holes, crates and low barriers (wood)
+ * are passed over. Tall walls (whatever blocks sight: concrete, pillars, raised walls), the orb and the arena wall
+ * still stop it. Nothing can be cast meanwhile, and where it ends is where the champion comes down.
  */
 export interface HoverAbility extends AbilityCommon {
   kind: "hover";
   duration: number;
   moveMultiplier: number;
+}
+
+/**
+ * Opens a gravity well `distance` meters in front of the caster (toward the aim) for `duration`. Enemy projectiles
+ * that fly into it are swallowed, and every `floorTick` seconds the floor tiles within `floorRadius` of its middle
+ * take `floorDamage`: the floor under it is pulled apart while it lasts. It does not move units.
+ */
+export interface GravityWellAbility extends AbilityCommon {
+  kind: "gravityWell";
+  distance: number;
+  radius: number;
+  duration: number;
+  floorRadius: number;
+  floorDamage: number;
+  floorTick: number;
 }
 
 /** Summons the champion's companion and sends it to the aim point. What it does there is in CompanionDef.command. */
@@ -294,6 +310,7 @@ export type Ability =
   | LiftAbility
   | SwapAbility
   | HoverAbility
+  | GravityWellAbility
   | CompanionCommandAbility;
 
 export type AbilityKind = Ability["kind"];

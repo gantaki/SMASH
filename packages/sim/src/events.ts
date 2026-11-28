@@ -8,7 +8,7 @@ export type StatusKind = "stun" | "slow" | "root" | "burn" | "shield" | "empower
 
 export type ObstacleKind = "stone" | "wood" | "concrete" | "crate" | "wall";
 
-export type ProjectileEndReason = "hit" | "blocked" | "expired" | "split" | "hook";
+export type ProjectileEndReason = "hit" | "blocked" | "swallowed" | "expired" | "split" | "hook";
 
 export type TargetKind = "champion" | "companion" | "orb";
 
@@ -79,6 +79,7 @@ export type SimEvent =
   /** A wall was burst by its owner's line ability: everything within `radius` was hit. */
   | { t: "wallShatter"; id: number; x: number; z: number; radius: number; abilityId: string }
   /** A ring of walls went up around (x, z). */
+  | { t: "wellOpen"; id: number; unit: number; x: number; z: number; radius: number; duration: number; abilityId: string }
   | { t: "ringRaise"; id: number; x: number; z: number; radius: number; duration: number; abilityId: string }
   | { t: "line"; unit: number; x0: number; z0: number; x1: number; z1: number; halfWidth: number; abilityId: string }
   /** A charge caught `target` and is carrying it along. */

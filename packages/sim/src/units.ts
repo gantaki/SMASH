@@ -7,6 +7,7 @@ import type { Ctx } from "./context.ts";
 import { rimPenetration, solidAt } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import { angleDiff } from "./math.ts";
+import { tall } from "./vision.ts";
 import { enemiesOf, unitById, type ChampionUnit, type Unit } from "./state.ts";
 
 /** Extra reach when a charge catches someone (numerical: bodies touch a little before their circles do at 20 m/s). */
@@ -254,10 +255,10 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
 /** Pushes a unit out of obstacles, the orb and the arena wall (where the wall still stands). */
 export function pushOut(ctx: Ctx, t: Unit): void {
   const { state } = ctx;
-  // A floating champion passes over crates.
+  // A flying champion passes over crates and low barriers; what blocks sight is too tall.
   const over = t.kind === "champion" && t.hover > 0;
   for (const o of state.obstacles) {
-    if (over && o.kind === "crate") continue;
+    if (over && !tall(o)) continue;
     const pen = obstaclePenetration(o, t.x, t.z, t.radius);
     if (pen) {
       t.x += pen.nx * pen.depth;

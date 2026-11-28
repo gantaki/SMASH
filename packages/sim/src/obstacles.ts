@@ -1,7 +1,7 @@
 // Raised walls and Colosseums running out of time, and crates sliding around.
 
 import { rules } from "@smash/content";
-import { applyOnHit, damageObstacle, removeObstacle } from "./combat.ts";
+import { applyOnHit, damageFloor, damageObstacle, removeObstacle } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { rimPenetration, solidAt } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
@@ -16,6 +16,16 @@ export function updateObstacles(ctx: Ctx): void {
   const cfg = rules.obstacles;
   for (const a of state.arenas) a.time -= dt;
   state.arenas = state.arenas.filter((a) => a.time > 0);
+  for (const w of state.wells) {
+    w.time -= dt;
+    w.nextPull -= dt;
+    // The last pull lands as the well closes (numerical slack for the tick it ends on).
+    if (w.nextPull <= 1e-9 && w.time > -dt) {
+      w.nextPull += w.floorTick;
+      damageFloor(ctx, w.x, w.z, w.floorRadius, w.floorDamage);
+    }
+  }
+  state.wells = state.wells.filter((w) => w.time > 0);
   for (const o of [...state.obstacles]) {
     if (o.kind === "wall") {
       o.temp -= dt;

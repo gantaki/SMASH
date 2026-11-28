@@ -512,6 +512,10 @@ export class GameView {
             fx.boom(e.x, e.z, e.heavy ? 1.7 : 0.75, col, a?.color ?? 0xffa050);
             this.shakeAt(e.x, e.z, e.heavy ? 0.22 : 0.06);
             this.sound(a?.sfx?.hit ?? "fire_hit", e.x, e.z, e.heavy ? 1 : 0.8);
+          } else if (e.reason === "swallowed") {
+            // Drawn down into the well: a short inward puff, no impact.
+            p.emit(e.x, 0.9, e.z, { n: 10, spd: 1.2, vy: -2.5, col: col[0], col2: rgb("#5b3fb3"), life: 0.35, size: 0.3, drag: 2 });
+            this.sound("blink", e.x, e.z, 0.4);
           } else if (e.reason === "blocked" || e.reason === "expired") {
             p.emit(e.x, 1.15, e.z, { n: 12, spd: 2.8, col: col[0], col2: col[1], life: 0.3, size: 0.32, drag: 3 });
             if (e.reason === "blocked") this.sound("fire_hit", e.x, e.z, 0.5);
@@ -806,6 +810,12 @@ export class GameView {
           p.emit(e.x, 1, e.z, { n: 70, spd: 9, up: 0.7, vy: 1.5, col: STONE[0], col2: STONE[1], life: 0.8, size: 0.55, grav: 9, drag: 1.5, jit: 1.2 });
           this.shakeAt(e.x, e.z, 0.5);
           this.sound("stone_break", e.x, e.z);
+          break;
+        }
+        case "wellOpen": {
+          const a = abilityById(e.abilityId);
+          fx.wave(e.x, e.z, e.radius, a?.color ?? 0x8f73ff, 0.45, true);
+          p.emit(e.x, 0.4, e.z, { n: 30, spd: 2.5, vy: -0.5, col: rgb("#e6dcff"), col2: rgb("#5b3fb3"), life: 0.7, size: 0.4, jit: e.radius * 0.6 });
           break;
         }
         case "ringRaise": {

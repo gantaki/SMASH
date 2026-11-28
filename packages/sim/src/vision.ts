@@ -10,6 +10,9 @@ import type { MatchState, Obstacle, Team, Unit } from "./state.ts";
 export const blocksSight = (o: Obstacle): boolean =>
   o.alive && (o.kind === "concrete" || o.kind === "stone" || (o.kind === "wall" && rules.vision.raisedWallsBlock));
 
+/** Too tall to fly over: the same things that are too tall to see over, raised walls included whatever the vision rule says. */
+export const tall = (o: Obstacle): boolean => o.kind === "concrete" || o.kind === "stone" || o.kind === "wall";
+
 /** A straight line of sight between two points: nothing opaque on it. */
 export function sightLine(state: MatchState, a: Vec2, b: Vec2): boolean {
   for (const o of state.obstacles) if (blocksSight(o) && segmentHitsObstacle(o, a, b, 0)) return false;
