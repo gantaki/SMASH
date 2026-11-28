@@ -87,7 +87,7 @@ export function updateObstacles(ctx: Ctx): void {
         if (Math.hypot(t.x - o.x, t.z - o.z) >= o.radius + t.radius) continue;
         const pusher = o.pusher >= 0 ? (unitById(state, o.pusher) ?? null) : null;
         // Knock the target along the crate's direction of travel.
-        applyOnHit(ctx, t, cfg.crateHit, pusher, t.x - o.vx / speed, t.z - o.vz / speed, { dot: true });
+        applyOnHit(ctx, t, cfg.crateHit, pusher, t.x - o.vx / speed, t.z - o.vz / speed, { dot: true, blow: true });
         ctx.events.push({ t: "crateHit", id: o.id, target: t.id, x: t.x, z: t.z });
         o.vx *= cfg.crateKeepAfterHit;
         o.vz *= cfg.crateKeepAfterHit;

@@ -112,11 +112,15 @@ export function isReady(u: ChampionUnit, slot: AbilitySlot): boolean {
 const isMovement = (a: Ability): boolean =>
   a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "swap";
 
-/** Starting anything but the veil itself gives a veiled champion away (a wind-up shows a telegraph). */
+/**
+ * Starting anything but the veil itself gives a veiled champion away (a wind-up shows a telegraph). The ambush the
+ * veil was saving is spent on the empowered strike only: anything else throws it away.
+ */
 function unveil(ctx: Ctx, u: ChampionUnit, a: Ability): void {
   if (u.veil <= 0 || a.kind === "veil") return;
   u.veil = 0;
   u.veilSlot = null;
+  if (!(a.kind === "cone" && a.empoweredOnHit)) u.empowered = 0;
   ctx.events.push({ t: "unveil", unit: u.id });
 }
 
@@ -127,6 +131,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean {
   if (a.kind === "lift" && u.held) {
     // Second press: throw what is held. The cooldown has been running since the pick-up.
     if (!canAct(ctx, u)) return false;
+    unveil(ctx, u, a);
     const dx = u.aim.x - u.x;
     const dz = u.aim.z - u.z;
     const d = Math.hypot(dx, dz);

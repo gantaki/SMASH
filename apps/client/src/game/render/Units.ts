@@ -299,7 +299,7 @@ const VEIL_OPACITY: Record<VeilLook, number> = { none: 1, ghost: 0.35, shimmer: 
 export class ChampionView {
   readonly root = new THREE.Group();
   private veilLook: VeilLook = "none";
-  private readonly veilMats: { mat: THREE.Material; opacity: number; transparent: boolean }[] = [];
+  private readonly veilMats: { mat: THREE.Material; opacity: number; transparent: boolean; depthWrite: boolean }[] = [];
   readonly champion: Champion;
   private readonly body = new THREE.Group();
   private readonly mats: Mats = [];
@@ -373,7 +373,7 @@ export class ChampionView {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
       for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
-        if (!this.veilMats.some((v) => v.mat === m)) this.veilMats.push({ mat: m, opacity: m.opacity, transparent: m.transparent });
+        if (!this.veilMats.some((v) => v.mat === m)) this.veilMats.push({ mat: m, opacity: m.opacity, transparent: m.transparent, depthWrite: m.depthWrite });
       }
     });
   }
@@ -390,6 +390,8 @@ export class ChampionView {
     for (const v of this.veilMats) {
       v.mat.opacity = v.opacity * k;
       v.mat.transparent = look === "none" ? v.transparent : true;
+      // See-through parts must not hide each other by depth: they would cut holes in the model in draw order.
+      v.mat.depthWrite = look === "none" ? v.depthWrite : false;
       v.mat.needsUpdate = true;
     }
   }

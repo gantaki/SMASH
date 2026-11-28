@@ -313,16 +313,6 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // or about to drop: braced, it could not step off when the next ground strike takes the tile.
   const firm = state.floor.hp[tileAt(b.x, b.z)] === arena.floor.hp;
   const counterSlot = findSlot(b, (a) => a.kind === "counter" || (a.kind === "brace" && firm));
-  const counterAim = (): Vec2 => {
-    const ca = counterSlot ? abilityOf(b, counterSlot) : undefined;
-    if (ca?.kind === "counter" && ca.evadeRange) {
-      return {
-        x: b.x - nz * 4 * ai.strafe + (ranged ? -nx * 2 : nx * 2),
-        z: b.z + nx * 4 * ai.strafe + (ranged ? -nz * 2 : nz * 2),
-      };
-    }
-    return p;
-  };
   const mobilitySlot = b.root > 0 ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry");
   const novaSlot = findSlot(b, (a) => a.kind === "nova");
   const hoverSlot = findSlot(b, (a) => a.kind === "hover");
@@ -354,7 +344,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     ai.dodgeZ = pz;
     ai.dodgeTime = 0.35;
     if (tca < 0.3 && acting) {
-      if (counterSlot && rng.next() < 0.6) return press(counterSlot, counterAim());
+      if (counterSlot && rng.next() < 0.6) return press(counterSlot, p);
       // A gravity well in the shot's way swallows it (and whatever follows it for a while).
       if (wellSlot && rng.next() < 0.6) return press(wellSlot, { x: b.x - pr.vx, z: b.z - pr.vz });
       if (mobilitySlot && rng.next() < 0.45) {
@@ -378,7 +368,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     }
     const enemyAbility = abilityOf(p, p.cast.slot);
     const threatening = enemyAbility && enemyAbility.kind !== "groundAoe" && d < 12;
-    if (counterSlot && acting && threatening && p.cast.time < 0.2 && rng.next() < D.dodge * 0.4) return press(counterSlot, counterAim());
+    if (counterSlot && acting && threatening && p.cast.time < 0.2 && rng.next() < D.dodge * 0.4) return press(counterSlot, p);
     // A heavy shot is being wound up from a distance: put a wall in its way.
     const wallSlot = findSlot(b, (a) => a.kind === "wall") ?? wellSlot;
     const heavyShot = enemyAbility?.kind === "projectile" && p.cast.slot !== "primary";

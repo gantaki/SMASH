@@ -1916,6 +1916,47 @@ describe("Gochu", () => {
     expect(veiledFrom(t.state, t.b.team, t.a)).toBe(false);
   });
 
+  it("Broth Steam ends when a flying crate hits Gochu, though that counts as damage over time", () => {
+    const s = scene("gochu", "grakk");
+    place(s.a, 4, 10);
+    place(s.b, 12, -12);
+    s.press(0, "q", 4, 2);
+    s.run(0.05);
+    const crate = s.state.obstacles.find((o) => o.kind === "crate" && o.alive)!;
+    place(crate, 1.5, 10);
+    crate.vx = 9;
+    crate.vz = 0;
+    const ev = s.run(0.4);
+    expect(of(ev, "unveil")).toHaveLength(1);
+    expect(s.a.veil).toBe(0);
+    expect(s.a.empowered).toBe(0);
+  });
+
+  it("the ambush goes with the veil: a hit or another ability throws it away, only Sear Claw spends it", () => {
+    // Hit out of the steam: no ambush left.
+    const s = scene("gochu", "pyra");
+    place(s.a, 4, 8);
+    place(s.b, 4, 2);
+    s.press(0, "q", 4, 2);
+    s.run(0.05);
+    expect(s.a.empowered).toBeGreaterThan(0);
+    s.press(1, "primary", 4, 8);
+    s.run(0.8);
+    expect(s.a.veil).toBe(0);
+    expect(s.a.empowered).toBe(0);
+
+    // Another ability out of the steam: no ambush left either.
+    const t = scene("gochu", "grakk");
+    place(t.a, 4, 10);
+    place(t.b, 12, -12);
+    t.press(0, "q", 4, 2);
+    t.run(0.05);
+    t.press(0, "secondary", 4, 2);
+    t.run(0.05);
+    expect(t.a.veil).toBe(0);
+    expect(t.a.empowered).toBe(0);
+  });
+
   it("a bot chases a veiled enemy where it last saw it, not where it is", () => {
     const s = scene("grakk", "gochu", { controllers: ["bot", "human"] });
     place(s.a, -4, 2);
@@ -2014,67 +2055,6 @@ describe("Gochu", () => {
     s.run(scuttle.duration + 0.05);
     const newZones = s.state.zones.slice(beforeZones);
     expect(newZones.every((z) => Math.abs(z.z - 5) > 0.35)).toBe(true);
-  });
-
-  it("Out of the Pot! does not slip while Gochu is rooted", () => {
-    const s = scene("gochu", "pyra");
-    place(s.a, 4, 8);
-    place(s.b, 4, 2);
-    s.a.root = 1;
-    s.press(0, "q", 8.5, 8);
-    s.press(1, "primary", 4, 8);
-    s.run(0.7);
-    expect(s.a.x).toBeCloseTo(4, 1);
-    expect(s.a.empowered).toBeGreaterThan(0);
-  });
-
-  it("Out of the Pot! does not damage or burn a braced attacker", () => {
-    const s = scene("gochu", "cairn");
-    place(s.a, 4, 8);
-    place(s.b, 4, 2);
-    s.a.counter = 0.9;
-    s.a.counterSlot = "q";
-    s.b.brace = { slot: "q", time: 0.9 };
-    s.state.projectiles.push({
-      id: 999,
-      owner: s.b.id,
-      credit: s.b.id,
-      team: s.b.team,
-      x: 4,
-      z: 7.5,
-      vx: 0,
-      vz: 15,
-      speed: 15,
-      range: 10,
-      dist: 0,
-      age: 0.1,
-      radius: 0.4,
-      onHit: { damage: 10 },
-      visual: { core: "#fff", glow: "#fff", size: 0.2 },
-      cratePush: 0,
-      hook: false,
-      throughCompanion: null,
-      abilityId: null,
-    });
-    s.run(0.15);
-    expect(s.b.burn).toBe(0);
-    expect(s.b.hp).toBe(s.b.maxHp);
-  });
-
-  it("Out of the Pot! avoids slipping onto the orb next to a hole", () => {
-    const s = scene("gochu", "pyra");
-    s.state.orb.alive = true;
-    s.state.orb.hp = arena.orb.hp;
-    place(s.a, 0, 4.5);
-    place(s.b, -4, 4.5);
-    for (let i = 0; i < floorTiles.length; i++) {
-      if (floorTiles[i]!.z < -0.2 && Math.hypot(floorTiles[i]!.x, floorTiles[i]!.z) < 3) s.state.floor.hp[i] = 0;
-    }
-    s.press(0, "q", 0, 0);
-    s.press(1, "primary", 0, 4.5);
-    s.run(0.7);
-    expect(s.a.dead).toBe(false);
-    expect(solidAt(s.state, s.a.x, s.a.z)).toBe(true);
   });
 
   it("HazardZones ignore flying companions, never spawn on holes, and vanish when floor drops", () => {

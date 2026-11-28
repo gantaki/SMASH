@@ -356,7 +356,7 @@ HP 190 · speed 6.5 m/s · weight 0.9 (light). A small, wiry crab who stands upr
 | LMB | Sear Claw | Melee cone | Wind-up 0.21 s (move ×0.85), range 2.75 m, ±55°, 12 dmg + fading snare 25% over 0.6 s, cd 0.30 s. **Ambush** (empowered by Broth Steam): 26 dmg + slow 45% (1 s) |
 | RMB | Spicy Tteokbokki | Projectile | Wind-up 0.32 s (move ×0.55), 17.5 m/s, range 12 m, 18 dmg + burn 4/s for 3 s, cd 4.2 s |
 | Space | Side Scuttle | Scurry dash | 2.5–6.5 m in 0.28 s, slips through champions, leaves 3 chili-sauce zones (r 1.5 m, 3 s: 5 dmg + burn 3/s + slow 25% every 0.5 s), cd 5.5 s |
-| Q | Broth Steam | Veil (stealth) | Instant. A steam cloud where it starts; unseen by enemies for 2.2 s unless one is within 2.5 m (they see a shimmer), move ×1.25, empowers the next Sear Claw for 3 s. Starting any other ability or taking a direct hit ends it (burns and zones do not). cd 9 s |
+| Q | Broth Steam | Veil (stealth) | Instant. A steam cloud where it starts; unseen by enemies for 2.2 s unless one is within 2.5 m (they see a shimmer), move ×1.25, empowers the next Sear Claw for 3 s. Starting any other ability, a direct hit, a slam or a flying crate ends it (burns and zones do not), and with it the unspent ambush: only Sear Claw spends it. cd 9 s |
 | E | Spicy Crab | Melee cone | Wind-up 0.28 s, range 3.3 m, ±52°, 18 dmg + knockback 4 m (**slam: stun 1 s, +10 dmg**); shoves crates, cd 7.0 s |
 | R | Kimchi Jar | Companion command | See §2.1 |
 | X | Crab Ramen | Delayed AoE + zone | 100 energy, wind-up 0.3 s, max range 11 m, r 3.4 m, delay 0.8 s, 28 dmg + burn 5/s, **floor 65**, leaves 3.5 s broth zone (6 dmg + burn 4/s + slow 35% every 0.5 s) |

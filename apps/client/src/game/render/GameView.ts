@@ -448,6 +448,12 @@ export class GameView {
     this.renderer.render(this.scene, this.camera);
   }
 
+  /** The fog of war is on (in a fight, not behind the menu or in the kill cam) and hides this champion from the viewer. */
+  private unseen(state: MatchState, u: Unit): boolean {
+    const fog = !this.orbit && !this.shot && (state.phase === "fight" || state.phase === "countdown");
+    return fog && u.kind === "champion" && !u.dead && !visibleTo(state, this.viewerTeam, u);
+  }
+
   /** A veiled champion that is drawn at all (the fog hides it when it is out of sight): see-through for its own side, a shimmer for an enemy close by. */
   private veilLook(u: ChampionUnit): VeilLook {
     if (u.veil <= 0 || u.dead) return "none";
@@ -644,7 +650,7 @@ export class GameView {
           if (blow) this.lastHit.set(e.target, blow);
           // A burn ticking on a veiled champion must not show where it is.
           const hurtUnit = unit(e.target);
-          if (hurtUnit?.kind === "champion" && !visibleTo(state, this.viewerTeam, hurtUnit)) break;
+          if (hurtUnit && this.unseen(state, hurtUnit)) break;
           this.champs.get(e.target)?.flash();
           if (e.absorbed > 0) {
             overlay.floatText(e.x, 2.4, e.z, "щит", "#ffd28a");
@@ -679,7 +685,7 @@ export class GameView {
           const u = unit(e.unit);
           if (!u) break;
           // A status on a champion the viewer does not see must not give away where it is (the veil's own cloud does, on purpose).
-          if (e.status !== "veil" && u.kind === "champion" && !visibleTo(state, this.viewerTeam, u)) break;
+          if (e.status !== "veil" && this.unseen(state, u)) break;
           if (e.status === "stun") this.sound("stun", u.x, u.z, 0.8);
           if (e.status === "root") overlay.floatText(u.x, 3, u.z, "Прижат!", "#ffe2b8", true);
           if (e.status === "brace") {
@@ -699,7 +705,8 @@ export class GameView {
         }
         case "unveil": {
           const u = unit(e.unit);
-          if (u) p.emit(u.x, 1, u.z, { n: 18, spd: 2, vy: 1, col: rgb("#fff4f6"), col2: rgb("#c9a7b4"), life: 0.5, size: 0.6, drag: 3, jit: 0.6 });
+          // Out of sight behind a wall the veil can end unseen: the puff must not show where.
+          if (u && !this.unseen(state, u)) p.emit(u.x, 1, u.z, { n: 18, spd: 2, vy: 1, col: rgb("#fff4f6"), col2: rgb("#c9a7b4"), life: 0.5, size: 0.6, drag: 3, jit: 0.6 });
           break;
         }
         case "counter": {

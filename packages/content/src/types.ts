@@ -170,8 +170,6 @@ export interface CounterAbility extends AbilityCommon {
   punishRange: number;
   punish: OnHit;
   empowerDuration: number;
-  /** Optional slip toward the aim point onto safe solid floor when the counter triggers. */
-  evadeRange?: number;
 }
 
 export interface ChannelAbility extends AbilityCommon {
