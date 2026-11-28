@@ -23,7 +23,7 @@ export const SOUNDS: Record<string, SoundDef> = {
   windup_swing: s("windup_swing", 0.32, 0.08),
   windup_bash: s("windup_bash", 0.4, 0.05),
   cast_cancel: s("cast_cancel", 0.45, 0.05),
-  // Ember
+  // Pyra
   fire_bolt: s("fire_bolt", 0.4, 0.08, 50),
   fire_hit: s("fire_hit", 0.45, 0.1, 50),
   fire_charge: s("fire_charge", 0.55, 0.04),
@@ -35,7 +35,7 @@ export const SOUNDS: Record<string, SoundDef> = {
   meteor_fall: s("meteor_fall", 0.85),
   meteor_impact: s("meteor_impact", 1),
   ult_cast: s("ult_cast", 0.9),
-  // Fang
+  // Grakk
   cleave: s("cleave", 0.4, 0.08, 60),
   blade_hit: s("blade_hit", 0.45, 0.1, 50),
   hook_windup: s("hook_windup", 0.5, 0.04),
@@ -62,6 +62,13 @@ export const SOUNDS: Record<string, SoundDef> = {
   wood_hit: s("wood_hit", 0.45, 0.1, 60),
   wood_break: s("wood_break", 0.8, 0.05),
   crate_bump: s("crate_bump", 0.45, 0.1, 120),
+  // The arena coming apart
+  stone_hit: s("stone_hit", 0.45, 0.1, 60),
+  stone_break: s("stone_break", 0.85, 0.05, 80),
+  floor_crack: s("floor_crack", 0.55, 0.08, 120),
+  floor_crumble: s("floor_crumble", 0.7, 0.05, 150),
+  floor_collapse: s("floor_collapse", 0.85, 0.06, 120),
+  abyss_fall: s("abyss_fall", 0.8, 0.04),
   orb_spawn: s("orb_spawn", 0.7),
   orb_break: s("orb_break", 0.85),
   countdown_tick: s("countdown_tick", 0.6),

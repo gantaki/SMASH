@@ -9,14 +9,14 @@ export const ABILITY_SLOTS: readonly AbilitySlot[] = ["primary", "secondary", "m
 /**
  * Kit template every champion follows (keeps champions comparable and readable for opponents):
  * primary = spammable basic attack · secondary = heavier skill-shot on a cooldown · mobility = escape / gap closer
- * q = control · e = defence · companion = one command for the companion · ultimate = costs full energy.
+ * q = defence · e = strike or control · companion = summons the companion for one command · ultimate = costs full energy.
  */
 export const SLOT_ROLES: Record<AbilitySlot, string> = {
   primary: "basic attack",
   secondary: "skill-shot",
   mobility: "mobility",
-  q: "control",
-  e: "defence",
+  q: "defence",
+  e: "strike",
   companion: "companion command",
   ultimate: "ultimate",
 };
@@ -32,7 +32,10 @@ export interface OnHit {
   burn?: { dps: number; duration: number };
   /** Drags the target toward the source, stopping `stopDistance` away. */
   pull?: { stopDistance: number; duration: number };
-  /** Pushes the target away. Hitting an obstacle or the arena wall on the way is a slam (see rules.slam). */
+  /**
+   * Pushes the target away. Hitting an obstacle or the arena wall on the way is a slam (see rules.slam);
+   * sliding over a hole in the floor or out through a broken wall is a fall into the abyss.
+   */
   knockback?: { distance: number; duration: number; slamStun?: number; slamDamage?: number };
 }
 
@@ -105,6 +108,12 @@ export interface GroundAoeAbility extends AbilityCommon {
   /** Seconds between the marker appearing and the explosion (after the cast time, if any). */
   delay: number;
   onHit: OnHit;
+  /** It strikes the ground: damage to every floor tile inside the blast (a tile has arena.floor.hp). */
+  floorDamage: number;
+  /** Only tiles within this radius take the floor damage (default: the whole blast). */
+  floorRadius?: number;
+  /** While the marker is on the ground, enemies inside it are dragged toward its centre at this speed (m/s). */
+  drag?: number;
   /** Speed given to crates inside the blast. */
   cratePush?: number;
   /** Purely visual: draw something falling from the sky during the delay. */
@@ -131,7 +140,8 @@ export interface LeapAbility extends AbilityCommon {
   maxRange: number;
   /** Air time in seconds. The caster cannot be hit by ground effects' collision while airborne, but can be damaged. */
   duration: number;
-  landing: { radius: number; onHit: OnHit; cratePush?: number };
+  /** The landing strikes the ground: `floorDamage` goes to every floor tile inside it (a tile has arena.floor.hp). */
+  landing: { radius: number; onHit: OnHit; floorDamage: number; cratePush?: number };
 }
 
 export interface NovaAbility extends AbilityCommon {
@@ -161,7 +171,108 @@ export interface ChannelAbility extends AbilityCommon {
   onTick: OnHit;
 }
 
-/** Sends the champion's companion to the aim point. What it does there is in CompanionDef.command. */
+/** Raises a wall across the line of aim. It blocks both sides, can be broken and slammed into, and crumbles when its time is up. */
+export interface WallAbility extends AbilityCommon {
+  kind: "wall";
+  maxRange: number;
+  halfWidth: number;
+  halfDepth: number;
+  hp: number;
+  /** Seconds the wall stands. */
+  duration: number;
+  /** One more than this many makes the caster's oldest wall crumble. */
+  maxActive: number;
+}
+
+/**
+ * A charge along the ground toward the aim point. The first enemy touched takes onHit and is carried in front of the
+ * caster to the end of the charge and `carry.beyond` meters further: into an obstacle it is a slam, over a hole a fall.
+ */
+export interface DashAbility extends AbilityCommon {
+  kind: "dash";
+  /** The charge goes to the aim point: at least `minRange` (however close the cursor is), at most `maxRange`. */
+  minRange: number;
+  maxRange: number;
+  /** Seconds the full distance takes. */
+  duration: number;
+  onHit: OnHit;
+  carry: { beyond: number; slamStun?: number; slamDamage?: number };
+  cratePush?: number;
+}
+
+/** Stands still and takes no damage and no crowd control for `duration`; then everything around is hit with onHit. */
+export interface BraceAbility extends AbilityCommon {
+  kind: "brace";
+  duration: number;
+  radius: number;
+  onHit: OnHit;
+  cratePush?: number;
+}
+
+/**
+ * A shock along the ground in a straight line from the caster. It strikes the ground: every floor tile it crosses
+ * takes `floorDamage`. One of the caster's own walls on the line bursts: everything within `shatter.radius` of it
+ * takes `shatter.onHit` (knockback is away from the wall).
+ */
+export interface LineAbility extends AbilityCommon {
+  kind: "line";
+  range: number;
+  halfWidth: number;
+  onHit: OnHit;
+  floorDamage: number;
+  shatter?: { radius: number; onHit: OnHit };
+  cratePush?: number;
+}
+
+/** A ring of walls around the aim point. Inside it, slam damage is multiplied (for everyone, the caster included). */
+export interface RingAbility extends AbilityCommon {
+  kind: "ring";
+  maxRange: number;
+  radius: number;
+  /** Number of wall pieces the ring is made of. */
+  segments: number;
+  halfDepth: number;
+  hp: number;
+  duration: number;
+  slamMultiplier: number;
+}
+
+/**
+ * Picks up the movable object nearest the cursor (a crate), then throws it at the aim point with a second press.
+ * Does not fire when there is nothing to pick up. A crate that is not thrown is put down after `holdTime`.
+ */
+export interface LiftAbility extends AbilityCommon {
+  kind: "lift";
+  /** How far from the caster an object can be. */
+  range: number;
+  /** How far from the cursor the object can be. */
+  pickRadius: number;
+  holdTime: number;
+  /** Speed the object leaves at; what it does to who it hits is rules.obstacles.crateHit. */
+  throwSpeed: number;
+}
+
+/**
+ * Trades places with the unit or movable object nearest the cursor. Does not fire without a target in sight, nor
+ * while the caster stands on a tile that is crumbling: a floor about to drop cannot be handed to someone else.
+ */
+export interface SwapAbility extends AbilityCommon {
+  kind: "swap";
+  maxRange: number;
+  pickRadius: number;
+}
+
+/**
+ * Floats above the ground for `duration`: knockbacks and pulls do nothing, holes and crates are passed over.
+ * Nothing can be cast meanwhile, and where it ends is where the champion comes down.
+ */
+export interface HoverAbility extends AbilityCommon {
+  kind: "hover";
+  duration: number;
+  moveMultiplier: number;
+}
+
+/** Summons the champion's companion and sends it to the aim point. What it does there is in CompanionDef.command. */
 export interface CompanionCommandAbility extends AbilityCommon {
   kind: "companionCommand";
 }
@@ -175,20 +286,43 @@ export type Ability =
   | NovaAbility
   | CounterAbility
   | ChannelAbility
+  | WallAbility
+  | DashAbility
+  | BraceAbility
+  | LineAbility
+  | RingAbility
+  | LiftAbility
+  | SwapAbility
+  | HoverAbility
   | CompanionCommandAbility;
 
 export type AbilityKind = Ability["kind"];
 
+/** How a companion fights while it is out, if it does. */
 export type CompanionAttack =
-  | { kind: "ranged"; interval: number; range: number; projectile: ProjectileSpec }
-  /** Guards the owner: engages enemy champions that come within guardRange of the owner, for guardTime seconds. */
-  | { kind: "melee"; interval: number; damage: number; guardRange: number; guardTime: number; leash: number };
+  | { kind: "none" }
+  | { kind: "ranged"; projectile: ProjectileSpec }
+  /** Bites the target it is engaged with. It gives up further than `leash` from its owner. */
+  | { kind: "melee"; interval: number; damage: number; leash: number };
 
+/** A companion is not on the field until it is commanded: it appears beside its owner, does this, and leaves. */
 export type CompanionCommand =
-  /** Flies to the point and holds it, attacking faster/further. */
+  /** Flies to the point and holds it for `duration`, shooting at enemies in range. */
   | { kind: "sentry"; maxRange: number; duration: number; interval: number; range: number }
   /** Sprints to the point; the first enemy champion touched takes onHit, then the companion fights for engageTime. */
-  | { kind: "pounce"; maxRange: number; onHit: OnHit; engageTime: number; searchRange: number; searchEngageTime: number };
+  | { kind: "pounce"; maxRange: number; onHit: OnHit; engageTime: number; searchRange: number; searchEngageTime: number }
+  /**
+   * Curls up for `windup` seconds where it appeared (the telegraph: its path is drawn on the ground), then rolls in a
+   * straight line toward the point (at least `minRange`), bouncing off obstacles and the arena wall up to `bounces` times
+   * (each bounce adds `bounceExtra` meters to the roll). Enemies it runs into take onHit, knocked the way it rolls.
+   * Where it stops it lies as cover for `coverTime`.
+   */
+  | { kind: "roll"; windup: number; minRange: number; maxRange: number; bounces: number; bounceExtra: number; onHit: OnHit; coverTime: number }
+  /**
+   * Flies to the point and becomes a gravity well for `duration`: enemies within `radius` drift toward it at
+   * `unitPull` m/s, crates are flung toward it at `cratePull` m/s (and hit enemies on the way, like any flying crate).
+   */
+  | { kind: "well"; maxRange: number; duration: number; radius: number; unitPull: number; cratePull: number };
 
 export interface CompanionDef {
   id: string;
@@ -201,7 +335,7 @@ export interface CompanionDef {
   commandSpeed: number;
   /** Flying companions ignore obstacles. */
   flying: boolean;
-  /** Where it idles relative to the owner: angle from the owner's facing, and distance. */
+  /** Where it appears relative to the owner when summoned: angle from the owner's facing, and distance. */
   follow: { angleDeg: number; distance: number };
   attack: CompanionAttack;
   command: CompanionCommand;
@@ -232,8 +366,8 @@ export interface BotProfile {
 
 export interface Champion {
   id: string;
+  /** The champion's name: a proper noun, shown in the interface as it is (heroes are named in English and not translated). */
   name: string;
-  nameRu: string;
   roleRu: string;
   blurbRu: string;
   /** Shown in the champion picker. Training targets are not. */
@@ -254,18 +388,47 @@ export interface Vec2Data {
 }
 
 export type ObstacleDef =
-  /** Indestructible. Blocks movement, projectiles and line of sight. */
-  | { kind: "stone"; x: number; z: number; radius: number }
-  /** Breakable wall (oriented box). Rebuilds after rules.obstacles.woodRespawn. rotDeg 0 = long side along x. */
+  /** Pillar. Blocks movement, projectiles and line of sight. Takes a lot of punishment, then breaks for the rest of the round. */
+  | { kind: "stone"; x: number; z: number; radius: number; hp: number }
+  /** Breakable wall (oriented box). Once broken it is gone for the round. rotDeg 0 = long side along x. */
   | { kind: "wood"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number; hp: number }
-  /** Movable. Pushed by knockbacks, pulled by hooks; hurts enemies when it flies into them. */
-  | { kind: "crate"; x: number; z: number; radius: number };
+  /** Movable. Pushed by knockbacks, pulled by hooks; hurts enemies when it flies into them. Breaks for good when its health runs out. */
+  | { kind: "crate"; x: number; z: number; radius: number; hp: number };
+
+/**
+ * The floor is a round slab in the middle with rings of tiles around it, out to the arena radius. Every tile has
+ * health; a broken tile drops into the abyss under the arena, and whatever stands on a hole falls with it.
+ * Only what strikes the ground hurts tiles (`floorDamage` on ground blasts and leap landings); attacks that travel
+ * above the ground (projectiles, melee arcs, novas, channels) only hurt walls, pillars and the rim.
+ */
+export interface FloorConfig {
+  /** Radius of the round slab in the middle (one tile). */
+  centerRadius: number;
+  /** Rings of tiles around it. Ring i (1 = innermost) has tilesPerRing × i tiles, so tiles keep about the same size. */
+  rings: number;
+  /** Must be even: the layout is then point-symmetric, like everything else in the arena. */
+  tilesPerRing: number;
+  hp: number;
+  /** Seconds a broken tile hangs before it drops: the telegraph. It is still solid ground meanwhile. */
+  crumbleTime: number;
+}
+
+/** The wall around the arena, cut into equal sections that break one by one. A gap is a way out: into the abyss. */
+export interface RimConfig {
+  segments: number;
+  hp: number;
+}
 
 export interface ArenaConfig {
   radius: number;
   /** Distance kept between a unit's centre and the arena wall. */
   wallMargin: number;
+  floor: FloorConfig;
+  rim: RimConfig;
+  /** Where each team stands at the start of a round (index = team). */
   spawns: readonly [Vec2Data, Vec2Data];
+  /** Distance between team-mates at the spawn, side by side (2v2). */
+  spawnSpread: number;
   obstacles: readonly ObstacleDef[];
   orb: {
     spawnAt: number;
@@ -346,8 +509,11 @@ export interface MatchRules {
   movement: MovementConfig;
   /** `commandCost` is what a companion command costs: one part of the bar (max / commandCost parts are drawn on it). */
   energy: { max: number; commandCost: number; perDamage: number; perCompanionDamage: number; passivePerSecond: number };
-  /** Knockback into an obstacle or the arena wall. Abilities can add to both numbers. */
-  slam: { stun: number; damage: number; woodDamage: number; crateImpulse: number };
+  /**
+   * Knockback into an obstacle or the arena wall. Abilities can add to stun and damage.
+   * `structureDamage` is what the wall, pillar or rim section takes from the body thrown into it.
+   */
+  slam: { stun: number; damage: number; structureDamage: number; crateImpulse: number };
   burn: { tickInterval: number };
   /** Area effects reach a target's centre within their radius plus this fraction of the target's radius. */
   areaBodyFactor: number;
@@ -366,6 +532,7 @@ export interface MatchRules {
     hookCrateStop: number;
   };
   companion: {
+    /** Seconds a companion that was killed cannot be summoned. */
     respawn: number;
     killEnergy: number;
     /** Distance at which a commanded companion has arrived. */
@@ -379,9 +546,6 @@ export interface MatchRules {
     championPriority: number;
   };
   obstacles: {
-    woodRespawn: number;
-    /** Seconds before retrying a rebuild when something stands in the wall's spot. */
-    rebuildRetry: number;
     /** Crate collisions: share of velocity passed to another crate / kept after it; bounce off solids. */
     crateTransfer: number;
     crateKeepAfterCrate: number;

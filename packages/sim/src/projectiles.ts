@@ -1,13 +1,16 @@
 // Projectiles and delayed ground effects.
 
 import { arena, rules, type CompanionInteraction, type ProjectileSpec } from "@smash/content";
-import { applyOnHit, damageObstacle, damageObstaclesInArea, hittables, pull, pushCrates, targetPos } from "./combat.ts";
+import { applyOnHit, damageFloor, damageObstacle, damageRim, damageStructuresInArea, hittables, movable, pull, pushCrates, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
+import { rimPenetration } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
-import { companionOf, creditOf, unitById, type Projectile, type Unit } from "./state.ts";
+import { companionOf, creditOf, offGround, unitById, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
+/** Things dragged toward a point stop this close to it (numerical: they do not pile onto one spot). */
+const DRAG_STOP = 0.3;
 
 export interface ProjectileOptions {
   /** Distance from the shooter's centre at which the projectile appears. */
@@ -72,8 +75,15 @@ export function updateProjectiles(ctx: Ctx): void {
     p.x += p.vx * dt;
     p.z += p.vz * dt;
     p.dist += p.speed * dt;
-    if (p.dist > p.range || Math.hypot(p.x, p.z) > arena.radius - cfg.wallMargin) {
+    if (p.dist > p.range) {
       endProjectile(ctx, i, "expired");
+      continue;
+    }
+    // The arena wall stops it and takes the hit; through a gap it flies on over the abyss until its range runs out.
+    const wall = rimPenetration(state, p.x, p.z, cfg.wallMargin);
+    if (wall) {
+      damageRim(ctx, wall.segment, p.onHit.damage, p.x, p.z);
+      endProjectile(ctx, i, "blocked");
       continue;
     }
     const owner = unitById(state, p.owner);
@@ -104,8 +114,8 @@ export function updateProjectiles(ctx: Ctx): void {
     let blocked = false;
     for (const o of state.obstacles) {
       if (!o.alive || !obstaclePenetration(o, p.x, p.z, p.radius)) continue;
-      if (o.kind === "wood") damageObstacle(ctx, o, p.onHit.damage);
-      else if (o.kind === "crate") {
+      damageObstacle(ctx, o, p.onHit.damage);
+      if (o.kind === "crate" && o.alive) {
         if (p.hook && owner) {
           // Yank the crate so that friction stops it just in front of the caster.
           const dx = owner.x - o.x;
@@ -148,13 +158,30 @@ export function updateGrounds(ctx: Ctx): void {
   for (let i = state.grounds.length - 1; i >= 0; i--) {
     const g = state.grounds[i]!;
     g.t += dt;
-    if (g.t < g.delay) continue;
+    if (g.t < g.delay) {
+      // A whirl: enemies inside are dragged toward the middle until it goes off.
+      if (g.drag > 0) {
+        for (const t of state.units) {
+          if (t.team === g.team || t.dead || !movable(t) || offGround(t)) continue;
+          const dx = g.x - t.x;
+          const dz = g.z - t.z;
+          const d = Math.hypot(dx, dz);
+          if (d >= g.radius + t.radius * rules.areaBodyFactor || d < DRAG_STOP) continue;
+          const move = Math.min(d - DRAG_STOP, g.drag * dt);
+          t.x += (dx / d) * move;
+          t.z += (dz / d) * move;
+          t.draggedBy = g.owner;
+        }
+      }
+      continue;
+    }
     const owner = unitById(state, g.owner) ?? null;
     for (const t of hittables(ctx, g.team)) {
       const pos = targetPos(ctx, t);
       if (Math.hypot(pos.x - g.x, pos.z - g.z) < g.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, g.onHit, owner, g.x, g.z);
     }
-    damageObstaclesInArea(ctx, g.x, g.z, g.radius, g.onHit.damage);
+    damageStructuresInArea(ctx, g.x, g.z, g.radius, g.onHit.damage);
+    damageFloor(ctx, g.x, g.z, g.floorRadius, g.floorDamage);
     if (g.cratePush && owner) pushCrates(ctx, g.x, g.z, g.radius, g.cratePush, owner);
     ctx.events.push({ t: "groundBurst", id: g.id, x: g.x, z: g.z, radius: g.radius, abilityId: g.abilityId, falling: g.falling });
     state.grounds.splice(i, 1);

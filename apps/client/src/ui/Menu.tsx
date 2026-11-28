@@ -6,10 +6,11 @@ import { HowToPlay } from "./HowToPlay.tsx";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, KEY_LABELS } from "./icons.ts";
 import { Lobby } from "./Lobby.tsx";
 
-export type PlayMode = "duel" | "online" | "training";
+export type PlayMode = "duel" | "duel2" | "online" | "training";
 
 const MODES: readonly { id: PlayMode; label: string }[] = [
   { id: "duel", label: "С ботом" },
+  { id: "duel2", label: "2 на 2" },
   { id: "online", label: "Онлайн" },
   { id: "training", label: "Тренировка" },
 ];
@@ -92,7 +93,7 @@ export function Menu(p: Props) {
                       <svg viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: CHAMPION_EMBLEMS[ch.id] ?? "" }} />
                     )}
                   </span>
-                  {ch.nameRu}
+                  {ch.name}
                 </button>
               );
             })}
@@ -102,7 +103,7 @@ export function Menu(p: Props) {
           <div className="hero-info" key={c.id}>
             <div>
               <div className="eyebrow">{c.roleRu}</div>
-              <h1 className="hero-name">{c.nameRu}</h1>
+              <h1 className="hero-name">{c.name}</h1>
             </div>
 
             <p className="hero-blurb">{c.blurbRu}</p>
@@ -164,7 +165,7 @@ export function Menu(p: Props) {
             ))}
           </div>
 
-          {p.mode === "duel" && (
+          {(p.mode === "duel" || p.mode === "duel2") && (
             <div className="playbar-row">
               <div className="levels" role="group" aria-label="Сложность бота">
                 {BOT_DIFFICULTIES.map((d) => (

@@ -2,11 +2,15 @@
 
 import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
 import { abilityOf, fire } from "./abilities.ts";
-import { applyOnHit, damageObstaclesInArea, hittables, hurt, moveForced, pushCrates, slowFactor, targetPos } from "./combat.ts";
+import { applyOnHit, damageFloor, damageStructuresInArea, hittables, hurt, knock, moveForced, pushCrates, releaseHeld, slowFactor, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
+import { rimPenetration, solidAt } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import { angleDiff } from "./math.ts";
-import { unitById, type ChampionUnit, type Unit } from "./state.ts";
+import { enemiesOf, unitById, type ChampionUnit, type Unit } from "./state.ts";
+
+/** Extra reach when a charge catches someone (numerical: bodies touch a little before their circles do at 20 m/s). */
+const DASH_PAD = 0.2;
 
 const dec = (v: number, dt: number): number => (v > dt ? v - dt : 0);
 
@@ -21,6 +25,10 @@ function speedMultiplier(u: ChampionUnit): number {
   if (u.channel) {
     const a = abilityOf(u, u.channel.slot);
     if (a?.kind === "channel") m *= a.moveMultiplier;
+  }
+  if (u.hover > 0 && u.hoverSlot) {
+    const a = abilityOf(u, u.hoverSlot);
+    if (a?.kind === "hover") m *= a.moveMultiplier;
   }
   return m;
 }
@@ -54,14 +62,79 @@ function walk(ctx: Ctx, u: ChampionUnit): void {
 function land(ctx: Ctx, u: ChampionUnit, slot: NonNullable<ChampionUnit["leap"]>["slot"]): void {
   const a = abilityOf(u, slot);
   if (a?.kind !== "leap") return;
-  const { radius, onHit, cratePush } = a.landing;
+  // Coming down where the floor is gone: there is nothing to land on (terrain.ts takes it from here).
+  if (!solidAt(ctx.state, u.x, u.z)) return;
+  const { radius, onHit, floorDamage, cratePush } = a.landing;
   for (const t of hittables(ctx, u.team)) {
     const pos = targetPos(ctx, t);
     if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z);
   }
-  damageObstaclesInArea(ctx, u.x, u.z, radius, onHit.damage);
+  damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage);
+  damageFloor(ctx, u.x, u.z, radius, floorDamage);
   if (cratePush) pushCrates(ctx, u.x, u.z, radius, cratePush, u);
   ctx.events.push({ t: "leapLand", unit: u.id, x: u.x, z: u.z, radius, abilityId: a.id });
+}
+
+/** One tick of a charge: move, catch the first enemy in the way and carry it along, stop at anything solid. */
+function charge(ctx: Ctx, u: ChampionUnit): void {
+  const D = u.dash!;
+  const a = abilityOf(u, D.slot);
+  if (a?.kind !== "dash") {
+    u.dash = null;
+    return;
+  }
+  const { state } = ctx;
+  // The last step is cut to what is left, so the charge ends exactly where it was aimed.
+  const dt = Math.min(ctx.dt, D.time);
+  u.x += D.vx * dt;
+  u.z += D.vz * dt;
+  D.time -= ctx.dt;
+  const speed = Math.hypot(D.vx, D.vz);
+  const dx = D.vx / speed;
+  const dz = D.vz / speed;
+  if (!D.hit) {
+    for (const t of enemiesOf(state, u.team)) {
+      if ((t.kind === "champion" && t.leap) || Math.hypot(t.x - u.x, t.z - u.z) >= u.radius + t.radius + DASH_PAD) continue;
+      D.hit = true;
+      if (applyOnHit(ctx, t, a.onHit, u, u.x - dx, u.z - dz)) {
+        // Carried at the charge's own speed to where it ends, and a little further.
+        const left = Math.max(0, D.time);
+        knock(ctx, t, dx, dz, speed * left + a.carry.beyond, left + a.carry.beyond / speed, u, a.carry.slamStun, a.carry.slamDamage, true);
+        ctx.events.push({ t: "dashHit", unit: u.id, target: t.id, abilityId: a.id });
+      }
+      break;
+    }
+  }
+  // A counter may have stunned the charger just now.
+  if (!u.dash) return;
+  let blocked = !!rimPenetration(state, u.x, u.z, arena.wallMargin);
+  for (const o of state.obstacles) {
+    if (!obstaclePenetration(o, u.x, u.z, u.radius)) continue;
+    if (o.kind === "crate" && a.cratePush) {
+      o.vx = dx * a.cratePush;
+      o.vz = dz * a.cratePush;
+      o.pusher = u.id;
+      o.pusherTeam = u.team;
+    } else blocked = true;
+  }
+  if (D.time <= 0 || blocked) u.dash = null;
+}
+
+/** Braced: the time runs down, then everything around is thrown back. */
+function brace(ctx: Ctx, u: ChampionUnit): void {
+  const b = u.brace!;
+  const a = abilityOf(u, b.slot);
+  b.time -= ctx.dt;
+  if (a?.kind !== "brace") u.brace = null;
+  if (b.time > 0 || a?.kind !== "brace") return;
+  u.brace = null;
+  for (const t of hittables(ctx, u.team)) {
+    const pos = targetPos(ctx, t);
+    if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onHit, u, u.x, u.z);
+  }
+  damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onHit.damage);
+  if (a.cratePush) pushCrates(ctx, u.x, u.z, a.radius, a.cratePush, u);
+  ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
 }
 
 export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
@@ -75,6 +148,8 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   u.cancelLock = dec(u.cancelLock, dt);
   u.counter = dec(u.counter, dt);
   if (u.counter <= 0) u.counterSlot = null;
+  u.hover = dec(u.hover, dt);
+  if (u.hover <= 0) u.hoverSlot = null;
   if (u.shieldTime > 0) {
     u.shieldTime = dec(u.shieldTime, dt);
     if (u.shieldTime <= 0) u.shield = 0;
@@ -112,10 +187,26 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
       u.leap = null;
       land(ctx, u, L.slot);
     }
-  } else if (u.stun <= 0 && u.root <= 0 && fight) {
+  } else if (u.dash) {
+    charge(ctx, u);
+  } else if (u.stun <= 0 && u.root <= 0 && fight && !u.brace) {
     walk(ctx, u);
   } else {
     u.mvx = u.mvz = 0;
+  }
+  if (u.dead) return;
+  if (u.brace) brace(ctx, u);
+
+  if (u.held) {
+    // The crate overhead goes where its holder goes, and is put down when the time is up.
+    u.held.time -= dt;
+    const held = u.held;
+    const o = state.obstacles.find((q) => q.id === held.id);
+    if (o) {
+      o.x = u.x;
+      o.z = u.z;
+    }
+    if (!o || held.time <= 0) releaseHeld(ctx, u);
   }
 
   if (u.cast) {
@@ -140,7 +231,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
           const pos = targetPos(ctx, t);
           if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onTick, u, u.x, u.z);
         }
-        damageObstaclesInArea(ctx, u.x, u.z, a.radius, a.onTick.damage);
+        damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onTick.damage);
         ctx.events.push({ t: "channelTick", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
       }
       if (c.time <= 0) {
@@ -160,10 +251,13 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   }
 }
 
-/** Pushes a unit out of obstacles, the orb and the arena wall. */
+/** Pushes a unit out of obstacles, the orb and the arena wall (where the wall still stands). */
 export function pushOut(ctx: Ctx, t: Unit): void {
   const { state } = ctx;
+  // A floating champion passes over crates.
+  const over = t.kind === "champion" && t.hover > 0;
   for (const o of state.obstacles) {
+    if (over && o.kind === "crate") continue;
     const pen = obstaclePenetration(o, t.x, t.z, t.radius);
     if (pen) {
       t.x += pen.nx * pen.depth;
@@ -181,11 +275,10 @@ export function pushOut(ctx: Ctx, t: Unit): void {
       t.z = orb.z + (d > 1e-4 ? dz / d : 0) * m;
     }
   }
-  const d = Math.hypot(t.x, t.z);
-  const R = arena.radius - arena.wallMargin;
-  if (d > R) {
-    t.x *= R / d;
-    t.z *= R / d;
+  const wall = rimPenetration(state, t.x, t.z, arena.wallMargin);
+  if (wall) {
+    t.x += wall.nx * wall.depth;
+    t.z += wall.nz * wall.depth;
   }
 }
 
@@ -201,11 +294,14 @@ export function collide(ctx: Ctx): void {
       const d = Math.hypot(dx, dz);
       const m = a.radius + b.radius;
       if (d < m && d > 1e-4) {
-        const o = (m - d) / 2;
-        a.x -= (dx / d) * o;
-        a.z -= (dz / d) * o;
-        b.x += (dx / d) * o;
-        b.z += (dz / d) * o;
+        // Each gives way by half; a braced champion does not give way at all.
+        const fixed = (a.brace ? 1 : 0) + (b.brace ? 1 : 0);
+        const ka = a.brace ? 0 : fixed ? 1 : 0.5;
+        const kb = b.brace ? 0 : fixed ? 1 : 0.5;
+        a.x -= (dx / d) * (m - d) * ka;
+        a.z -= (dz / d) * (m - d) * ka;
+        b.x += (dx / d) * (m - d) * kb;
+        b.z += (dz / d) * (m - d) * kb;
       }
     }
   }

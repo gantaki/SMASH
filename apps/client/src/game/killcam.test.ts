@@ -5,7 +5,7 @@ import { ReplayRecorder, type Replay } from "../net/replay.ts";
 import { KILL_CAM, KillCam, frameKill, killCamDuration, planKillCam } from "./killcam.ts";
 
 const duel = (seed = 11): MatchState =>
-  createMatch({ seed, mode: "duel", players: [{ champion: "ember", controller: "bot" }, { champion: "fang", controller: "bot" }] });
+  createMatch({ seed, mode: "duel", players: [{ champion: "pyra", controller: "bot" }, { champion: "grakk", controller: "bot" }] });
 
 describe("kill cam replay", () => {
   it("re-simulates the final moments into exactly the live state", () => {
@@ -78,6 +78,17 @@ describe("kill cam framing", () => {
     const cam = camPos(shot);
     expect(Math.hypot(cam.x, cam.z)).toBeLessThan(arena.radius);
     expect(blocker(s, cam, victim, 0.15)).toBeNull();
+  });
+
+  it("watches a fall into the abyss from above, looking down into the hole", () => {
+    const { s, killer, victim } = setup((s) => {
+      Object.assign(championOfTeam(s, 0), { x: -3, z: 12 });
+      Object.assign(championOfTeam(s, 1), { x: -3, z: 10 });
+    });
+    const shot = frameKill(s, victim, killer, true);
+    expect(shot.height).toBe(KILL_CAM.fall.height);
+    expect(shot.lookHeight).toBeLessThan(0);
+    expect(frameKill(s, victim, killer).lookHeight).toBe(KILL_CAM.lookHeight);
   });
 
   it("stays on the victim when the killer is far away", () => {

@@ -16,7 +16,13 @@ const onHits = (a: Ability): OnHit[] => {
     case "projectile":
     case "groundAoe":
     case "nova":
+    case "brace":
       return [a.onHit];
+    case "line":
+      return a.shatter ? [a.onHit, a.shatter.onHit] : [a.onHit];
+    case "dash":
+      // Carrying the target along is a knockback in everything but name.
+      return [{ ...a.onHit, knockback: { distance: a.carry.beyond, duration: a.duration } }];
     case "cone":
       return a.empoweredOnHit ? [a.onHit, a.empoweredOnHit] : [a.onHit];
     case "leap":
@@ -53,8 +59,8 @@ describe("champion content", () => {
         const q = c.abilities.q!;
         const e = c.abilities.e!;
         // New defensive or offensive ability kinds get added to these lists together with the kind.
-        expect(q.kind === "counter" || (q.kind === "nova" && q.shield !== undefined), q.id).toBe(true);
-        expect(e.kind === "cone" || e.kind === "groundAoe" || e.kind === "nova", e.id).toBe(true);
+        expect(q.kind === "counter" || (q.kind === "nova" && q.shield !== undefined) || q.kind === "brace" || q.kind === "hover", q.id).toBe(true);
+        expect(e.kind === "cone" || e.kind === "groundAoe" || e.kind === "nova" || e.kind === "line", e.id).toBe(true);
       });
 
       it("can move an enemy: at least one ability knocks back or pulls (knockback is the core mechanic, §2.3)", () => {
@@ -99,6 +105,23 @@ describe("champion content", () => {
         }
       });
 
+      it("announces whatever can throw an enemy into the abyss: a wind-up, or a short shove from the defensive slot", () => {
+        // A shove that comes with no warning is allowed only on Q, the defensive answer, and only a short one.
+        const UNANNOUNCED_SHOVE = 3;
+        for (const slot of ABILITY_SLOTS) {
+          const a = c.abilities[slot]!;
+          if (a.kind === "dash") expect(a.castTime ?? 0, a.id).toBeGreaterThan(0);
+          const shoves = onHits(a).some((h) => h.knockback !== undefined || h.pull !== undefined);
+          const warned = (a.castTime ?? 0) > 0 || a.kind === "brace" || a.kind === "leap" || a.kind === "counter";
+          if (shoves && !warned) {
+            expect(slot, a.id).toBe("q");
+            for (const h of onHits(a)) if (h.knockback) expect(h.knockback.distance, a.id).toBeLessThanOrEqual(UNANNOUNCED_SHOVE);
+          }
+        }
+        const cmd = c.companion!.command;
+        if (cmd.kind === "roll") expect(cmd.windup, c.companion!.id).toBeGreaterThan(0);
+      });
+
       it("keeps every dangerous ability dodgeable (pillar: readable and dodgeable)", () => {
         // From the button press to the hit at mid range there must be time to react and step aside.
         const REACTION = 0.3;
@@ -120,6 +143,35 @@ describe("arena", () => {
         arena.obstacles.some((q) => q.kind === o.kind && Math.abs(q.x + o.x) < 1e-9 && Math.abs(q.z + o.z) < 1e-9),
         `${o.kind} at ${o.x},${o.z}`,
       ).toBe(true);
+    }
+  });
+
+  it("has a floor and a wall that come apart symmetrically", () => {
+    const { floor, rim } = arena;
+    expect(floor.tilesPerRing % 2).toBe(0);
+    expect(rim.segments % 2).toBe(0);
+    // Whole tiles under every section of the wall, so a section falls with exactly its own floor.
+    expect((floor.tilesPerRing * floor.rings) % rim.segments).toBe(0);
+    expect(floor.centerRadius).toBeLessThan(arena.radius);
+    expect(floor.hp).toBeGreaterThan(0);
+    expect(rim.hp).toBeGreaterThan(0);
+  });
+
+  it("gives time to walk off a floor that a ground blast has broken, even after its stun (pillar: readable and dodgeable)", () => {
+    const slowest = Math.min(...playableChampions.map((c) => c.stats.moveSpeed));
+    for (const c of playableChampions) {
+      for (const a of Object.values(c.abilities)) {
+        if (a?.kind === "groundAoe") {
+          expect(a.floorDamage, a.id).toBeGreaterThan(0);
+          expect(arena.floor.crumbleTime, a.id).toBeGreaterThan((a.onHit.stun ?? 0) + a.radius / slowest);
+        }
+        if (a?.kind === "line") expect(a.floorDamage, a.id).toBeGreaterThan(0);
+        if (a?.kind === "leap") {
+          expect(a.landing.floorDamage, a.id).toBeGreaterThan(0);
+          // The one who lands has to get off it too.
+          expect(arena.floor.crumbleTime, a.id).toBeGreaterThan(a.landing.radius / slowest);
+        }
+      }
     }
   });
 

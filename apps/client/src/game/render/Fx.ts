@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 import { abilityById, getChampion, type Ability } from "@smash/content";
-import { reach, type ChampionUnit, type GroundEffect, type MatchState, type Projectile } from "@smash/sim";
+import { liftTarget, reach, swapTarget, type ChampionUnit, type GroundEffect, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
 
@@ -40,6 +40,17 @@ interface CastView {
   abilityId: string;
   progress: THREE.Object3D;
   kind: Ability["kind"];
+  /** For a telegraph whose length follows the cursor (a charge): the part that is stretched along it. */
+  stretch?: THREE.Object3D;
+}
+
+/** A strip on the ground from a point along a direction: the path of a charge, a roll, a pounce. */
+interface StripView {
+  group: THREE.Group;
+  /** Scaled along z to the strip's length. */
+  stretch: THREE.Group;
+  /** Scaled along z from 0 to 1 as the moment comes. */
+  fill: THREE.Mesh;
 }
 
 interface AreaView {
@@ -56,6 +67,12 @@ export class Fx {
   private readonly grounds = new Map<number, GroundView>();
   private readonly casts = new Map<number, CastView>();
   private readonly leaps = new Map<number, AreaView>();
+  /** Bracing champions (the burst to come), Colosseums and gravity wells: areas that last a while. */
+  private readonly braces = new Map<number, AreaView>();
+  private readonly arenas = new Map<number, AreaView>();
+  private readonly wells = new Map<number, AreaView>();
+  /** Where a commanded companion is about to go: the Boulder's roll, the Hound's pounce. */
+  private readonly paths = new Map<number, StripView>();
   private readonly channels = new Map<number, AreaView>();
   private readonly flash = new THREE.PointLight(0xffa050, 0, 22, 1.6);
   private flashT = 0;
@@ -93,6 +110,16 @@ export class Fx {
     const m = new THREE.Mesh(G.circle, basic(color, opacity, true));
     m.position.set(x, 0.06, z);
     this.transient(m, dur, r, r, false);
+  }
+
+  /** A strip on the ground from one point to another: shows exactly where a line ability struck. */
+  line(x0: number, z0: number, x1: number, z1: number, halfWidth: number, color: THREE.ColorRepresentation, dur = 0.35, opacity = 0.6): void {
+    const length = Math.hypot(x1 - x0, z1 - z0);
+    const geo = new THREE.PlaneGeometry(halfWidth * 2, length).rotateX(-Math.PI / 2).translate(0, 0, length / 2);
+    const m = new THREE.Mesh(geo, basic(color, opacity, true));
+    m.position.set(x0, 0.065, z0);
+    m.rotation.y = Math.atan2(x1 - x0, z1 - z0);
+    this.transient(m, dur, 1, 1, false);
   }
 
   /** Dark burn mark left on the floor. */
@@ -243,9 +270,76 @@ export class Fx {
       fill.position.y = 0.005;
       group.add(base, edge, fill);
       progress = fill;
+    } else if (a.kind === "ring") {
+      // Where the ring of walls will stand.
+      const edge = new THREE.Mesh(G.band, basic(team, 0.8));
+      edge.scale.setScalar(a.radius + a.halfDepth);
+      const fill = new THREE.Mesh(G.ring, basic(a.color, 0.9, true));
+      fill.position.y = 0.005;
+      group.add(edge, fill);
+      progress = fill;
+    } else if (a.kind === "line") {
+      const w = a.halfWidth * 2;
+      const base = new THREE.Mesh(G.line, basic(team, 0.2));
+      base.scale.set(w, 1, a.range);
+      const fill = new THREE.Mesh(G.line, basic(a.color, 0.5, true));
+      fill.scale.set(w, 1, 0.01);
+      fill.position.y = 0.005;
+      for (const sx of [-1, 1]) {
+        const side = new THREE.Mesh(G.line, basic(team, 0.7));
+        side.scale.set(0.06, 1, a.range);
+        side.position.set((sx * w) / 2, 0.008, 0);
+        group.add(side);
+      }
+      group.add(base, fill);
+      progress = fill;
+    } else if (a.kind === "dash") {
+      // The path of the charge, as wide as the charger: it follows the cursor, so its length is set every frame.
+      const strip = this.makeStrip(u.team, a.color, u.radius * 2);
+      return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch };
+    } else if (a.kind === "wall") {
+      // The footprint of the wall: across the line of aim.
+      const base = new THREE.Mesh(G.line, basic(team, 0.75));
+      base.scale.set(a.halfWidth * 2, 1, a.halfDepth * 2);
+      base.position.z = -a.halfDepth;
+      const fill = new THREE.Mesh(G.line, basic(a.color, 0.8, true));
+      fill.scale.set(0.01, 1, a.halfDepth * 2);
+      fill.position.set(0, 0.005, -a.halfDepth);
+      group.add(base, fill);
+      progress = fill;
+    } else if (a.kind === "swap" || a.kind === "lift") {
+      // A ring around what will be swapped with or picked up.
+      const edge = new THREE.Mesh(G.band, basic(team, 0.9));
+      edge.scale.setScalar(1.1);
+      const fill = new THREE.Mesh(G.circle, basic(a.color, 0.45, true));
+      fill.position.y = 0.005;
+      group.add(edge, fill);
+      progress = fill;
     } else return null;
     this.group.add(group);
     return { group, abilityId: a.id, progress, kind: a.kind };
+  }
+
+  /** A strip of the given width starting at the group's origin and running along +z; its length is `stretch.scale.z`. */
+  private makeStrip(team: 0 | 1, color: THREE.ColorRepresentation, width: number): StripView {
+    const tc = this.teamColor(team);
+    const group = new THREE.Group();
+    const stretch = new THREE.Group();
+    const base = new THREE.Mesh(G.line, basic(tc, 0.2));
+    base.scale.set(width, 1, 1);
+    const fill = new THREE.Mesh(G.line, basic(color, 0.5, true));
+    fill.scale.set(width, 1, 0.01);
+    fill.position.y = 0.005;
+    for (const sx of [-1, 1]) {
+      const side = new THREE.Mesh(G.line, basic(tc, 0.7));
+      side.scale.set(0.06, 1, 1);
+      side.position.set((sx * width) / 2, 0.008, 0);
+      stretch.add(side);
+    }
+    stretch.add(base, fill);
+    group.add(stretch);
+    this.group.add(group);
+    return { group, stretch, fill };
   }
 
   private makeArea(radius: number, team: 0 | 1, color: string, withFill: boolean): AreaView {
@@ -338,6 +432,15 @@ export class Fx {
       v.closing.material.opacity = 0.25 + 0.65 * k;
       // The edge pulses faster as the explosion approaches.
       v.edge.material.opacity = 0.7 + 0.3 * Math.sin(time * (8 + 26 * k));
+      if (g.drag > 0 && dt > 0) {
+        // A whirl: streaks run from the rim to the middle, the way everything inside is being dragged.
+        const col = rgb(abilityById(g.abilityId)?.color ?? "#8f73ff");
+        for (let i = 0; i < 4; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = g.radius * (0.55 + 0.45 * Math.random());
+          this.particles.emit(g.x + Math.cos(a) * r, 0.25, g.z + Math.sin(a) * r, { spd: g.drag * 1.6, dx: -Math.cos(a), dz: -Math.sin(a), cone: 0, col, col2: rgb("#f1ecff"), life: 0.35, size: 0.4 });
+        }
+      }
       if (v.meteor) {
         v.meteor.position.set(g.x + 7 * (1 - k), 20 * (1 - k) + 0.5, g.z - 5 * (1 - k));
         if (dt > 0) this.particles.emit(v.meteor.position.x, v.meteor.position.y, v.meteor.position.z, { n: 5, spd: 1, col: rgb("#ffb24d"), col2: rgb("#991400"), life: 0.55, size: 1.1, jit: 0.6 });
@@ -370,14 +473,31 @@ export class Fx {
         if (v && a) {
           seen.add(u.id);
           const k = 1 - u.cast.time / u.cast.total;
-          if (a.kind === "groundAoe") {
+          if (a.kind === "groundAoe" || a.kind === "ring") {
             const t = reach(u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);
             v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
+          } else if (a.kind === "wall") {
+            const t = reach(u, u.aim, a.maxRange);
+            v.group.position.set(t.x, 0.04, t.z);
+            v.group.rotation.y = Math.atan2(t.x - u.x, t.z - u.z);
+            v.progress.scale.x = Math.max(0.01, a.halfWidth * 2 * k);
+          } else if (a.kind === "swap" || a.kind === "lift") {
+            const found = a.kind === "swap" ? swapTarget(state, u, a) : null;
+            const t = a.kind === "lift" ? liftTarget(state, u, a) : (found?.unit ?? found?.obstacle ?? null);
+            v.group.visible = !!t;
+            if (t) v.group.position.set(t.x, 0.04, t.z);
+            v.progress.scale.setScalar(Math.max(0.01, 1.1 * k));
+          } else if (a.kind === "dash") {
+            const t = reach(u, u.aim, a.maxRange);
+            v.group.position.set(p.x, 0.04, p.z);
+            v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
+            if (v.stretch) v.stretch.scale.z = Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
+            v.progress.scale.z = Math.max(0.01, k);
           } else {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
-            if (a.kind === "projectile") v.progress.scale.z = Math.max(0.01, a.range * k);
+            if (a.kind === "projectile" || a.kind === "line") v.progress.scale.z = Math.max(0.01, a.range * k);
             else if (a.kind === "cone") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
           }
         }
@@ -406,6 +526,76 @@ export class Fx {
     this.prune(this.casts, seen);
     this.prune(this.leaps, leaping);
     this.prune(this.channels, channelling);
+
+    // Bracing: the area that will be thrown back, filling up as the moment comes.
+    seen.clear();
+    for (const u of state.units) {
+      if (u.kind !== "champion" || u.dead || !u.brace) continue;
+      const a = getChampion(u.champion).abilities[u.brace.slot];
+      if (a?.kind !== "brace") continue;
+      seen.add(u.id);
+      let v = this.braces.get(u.id);
+      if (!v) this.braces.set(u.id, (v = this.makeArea(a.radius, u.team, a.color, true)));
+      const p = pos(u);
+      v.group.position.set(p.x, 0.035, p.z);
+      v.fill?.scale.setScalar(Math.max(0.01, a.radius * (1 - u.brace.time / a.duration)));
+    }
+    this.prune(this.braces, seen);
+
+    // Colosseums: the ground inside is marked for as long as slams hit harder there.
+    seen.clear();
+    for (const z of state.arenas) {
+      seen.add(z.id);
+      let v = this.arenas.get(z.id);
+      const owner = state.units.find((u) => u.id === z.owner);
+      const champ = owner?.kind === "champion" ? getChampion(owner.champion) : undefined;
+      if (!v) this.arenas.set(z.id, (v = this.makeArea(z.radius, owner?.team ?? 0, champ?.color ?? "#ffffff", false)));
+      v.group.position.set(z.x, 0.035, z.z);
+    }
+    this.prune(this.arenas, seen);
+
+    // Gravity wells: a turning ring as wide as the pull.
+    seen.clear();
+    for (const c of state.units) {
+      if (c.kind !== "companion" || c.dead || c.mode !== "well") continue;
+      const owner = state.units.find((u) => u.id === c.owner);
+      const def = owner?.kind === "champion" ? getChampion(owner.champion).companion : undefined;
+      if (def?.command.kind !== "well") continue;
+      seen.add(c.id);
+      let v = this.wells.get(c.id);
+      if (!v) this.wells.set(c.id, (v = this.makeArea(def.command.radius, c.team, def.color, true)));
+      v.group.position.set(c.x, 0.035, c.z);
+      // The fill breathes inward: things are being pulled to the middle.
+      v.fill?.scale.setScalar(def.command.radius * (1 - ((time * 0.9) % 1)));
+    }
+    this.prune(this.wells, seen);
+
+    // Commanded companions announce where they are going: the Boulder's path while it curls up and while it rolls,
+    // the line of the Hound's pounce.
+    seen.clear();
+    for (const c of state.units) {
+      if (c.kind !== "companion" || c.dead || (c.mode !== "roll" && c.mode !== "go")) continue;
+      const owner = state.units.find((u) => u.id === c.owner);
+      const def = owner?.kind === "champion" ? getChampion(owner.champion).companion : undefined;
+      const cmd = def?.command;
+      if (!def || (cmd?.kind !== "roll" && cmd?.kind !== "pounce")) continue;
+      seen.add(c.id);
+      let v = this.paths.get(c.id);
+      if (!v) this.paths.set(c.id, (v = this.makeStrip(c.team, def.color, c.radius * 2)));
+      const q = pos(c);
+      v.group.position.set(q.x, 0.04, q.z);
+      if (cmd.kind === "roll") {
+        v.group.rotation.y = Math.atan2(c.rollX, c.rollZ);
+        v.stretch.scale.z = Math.max(0.01, c.travel);
+        v.fill.scale.z = cmd.windup > 0 ? Math.max(0.01, 1 - Math.max(0, c.modeTime) / cmd.windup) : 1;
+      } else {
+        const d = Math.hypot(c.tx - q.x, c.tz - q.z);
+        v.group.rotation.y = Math.atan2(c.tx - q.x, c.tz - q.z);
+        v.stretch.scale.z = Math.max(0.01, d);
+        v.fill.scale.z = 1;
+      }
+    }
+    this.prune(this.paths, seen);
   }
 
   clear(): void {
@@ -417,6 +607,10 @@ export class Fx {
     this.prune(this.casts, none);
     this.prune(this.leaps, none);
     this.prune(this.channels, none);
+    this.prune(this.braces, none);
+    this.prune(this.arenas, none);
+    this.prune(this.wells, none);
+    this.prune(this.paths, none);
   }
 }
 

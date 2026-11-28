@@ -3,7 +3,18 @@
 
 import * as THREE from "three";
 import { abilityById, arena, getChampion, rules } from "@smash/content";
-import { championOfTeam, obstaclePenetration, type ChampionUnit, type MatchState, type SimEvent, type Unit } from "@smash/sim";
+import {
+  championOfTeam,
+  floorTiles,
+  obstaclePenetration,
+  rimSegmentAt,
+  solidAt,
+  tileAt,
+  type ChampionUnit,
+  type MatchState,
+  type SimEvent,
+  type Unit,
+} from "@smash/sim";
 import type { AudioEngine } from "../../audio/AudioEngine.ts";
 import { Fx } from "./Fx.ts";
 import { KILL_CAM, type KillShot } from "../killcam.ts";
@@ -11,7 +22,8 @@ import { GOLD, ALLY, FOE, G, basic, clamp, rand, rgb, type RGB } from "./gfx.ts"
 import { Hazards } from "./Hazards.ts";
 import { Overlay } from "./Overlay.ts";
 import { Particles } from "./Particles.ts";
-import { RAGDOLL, blowOf, impulseFor, type Blow, type RagdollWorld } from "./Ragdoll.ts";
+import { Floor } from "./Floor.ts";
+import { RAGDOLL, blowOf, fallImpulse, impulseFor, type Blow, type RagdollWorld } from "./Ragdoll.ts";
 import { SpineBillboard } from "./SpineBillboard.ts";
 import { ChampionView, CompanionView, type Pose } from "./Units.ts";
 import { World } from "./World.ts";
@@ -22,12 +34,15 @@ const CAMERA = { fov: 45, height: 26, back: 12.5, lookAhead: 0.28, lookAheadMax:
 const SPINE_PX_PER_M = 175;
 const TELEPORT_DISTANCE = 3;
 /** How tall obstacles are, for ragdolls flying over or into them (matches the meshes in World.ts). */
-const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1 } as const;
+const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7 } as const;
 const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
 
 const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
 const WOOD: [RGB, RGB] = [rgb("#c0803f"), rgb("#593314")];
+const STONE: [RGB, RGB] = [rgb("#d9b48a"), rgb("#4a2f1c")];
 const SPARK: [RGB, RGB] = [rgb("#fff2d9"), rgb("#b33319")];
+/** At most this many tiles of one blast get their own puff of dust. */
+const TILE_PUFFS = 14;
 const GOLDEN: [RGB, RGB] = [rgb("#fff299"), rgb("#e6800d")];
 
 export interface ViewCallbacks {
@@ -110,11 +125,11 @@ export class GameView {
         this.champs.set(u.id, view);
         scene.add(view.root);
         const bot = u.controller === "bot" ? " · бот" : "";
-        this.overlay.addChampion(u, view.champion.nameRu + bot, ally);
+        this.overlay.addChampion(u, view.champion.name + bot, ally);
       } else {
         const owner = state.units.find((o) => o.id === u.owner) as ChampionUnit;
         const def = getChampion(owner.champion).companion!;
-        const view = new CompanionView(u, ally, def.flying, this.particles);
+        const view = new CompanionView(u, ally, def.flying, this.particles, def.id);
         this.pets.set(u.id, view);
         scene.add(view.root);
         this.overlay.addCompanion(u, ally);
@@ -214,20 +229,23 @@ export class GameView {
     this.lastHit.clear();
   }
 
-  /** What a ragdoll can bump into: obstacles (up to their height), the arena rim, the stands. */
+  /** What a ragdoll can bump into: obstacles (up to their height), the arena wall where it stands, the far cliff. */
   private readonly ragdollWorld: RagdollWorld = {
     collide: (x, y, z, radius) => {
+      if (y < 0) return null;
       for (const o of this.latest.obstacles) {
         if (y > OBSTACLE_HEIGHT[o.kind]) continue;
         const pen = obstaclePenetration(o, x, z, radius);
         if (pen) return pen;
       }
-      // A body thrown high enough clears the low rim and lands between the arena and the stands.
+      // A body thrown high enough clears the low wall (or flies out through a gap) and goes down the chasm.
       const d = Math.hypot(x, z);
       const inside = d < arena.radius + RIM.thickness / 2;
-      const limit = inside && y < RIM.height ? arena.radius - radius : arena.radius + RIM.standsGap - radius;
+      const walled = inside && y < RIM.height && this.latest.rim[rimSegmentAt(x, z)]! > 0;
+      const limit = walled ? arena.radius - radius : arena.radius + RIM.standsGap - radius;
       return d > limit && (inside || d > arena.radius + RIM.standsGap - radius) ? { nx: -x / d, nz: -z / d, depth: d - limit } : null;
     },
+    ground: (x, z) => solidAt(this.latest, x, z),
     impact: (x, y, z, speed, kind) => {
       const k = Math.min(1, speed / (RAGDOLL.slamSpeed * 3));
       this.particles.emit(x, Math.max(0.2, y), z, { n: Math.round(8 + 18 * k), spd: 2 + 3 * k, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.45, drag: 3, grav: 4, jit: 0.4 });
@@ -292,7 +310,7 @@ export class GameView {
       this.shake = Math.max(0, this.shake - dt * 2.2);
       const sh = this.reducedMotion ? 0 : this.shake * 0.35;
       this.camera.position.set(shot.focus.x + sx * dist, shot.height + (Math.random() - 0.5) * sh, shot.focus.z + sz * dist);
-      this.camera.lookAt(fx, KILL_CAM.lookHeight, fz);
+      this.camera.lookAt(fx, shot.lookHeight, fz);
     } else if (this.orbit) {
       const a = time * 0.1;
       this.camera.position.set(Math.sin(a) * 24, 13, Math.cos(a) * 24);
@@ -317,7 +335,10 @@ export class GameView {
     this.reticle.position.set(aim.x, 0.05, aim.z);
 
     this.ink.update(this.camera, dt);
-    const enemy = championOfTeam(state, this.viewerTeam === 0 ? 1 : 0);
+    // The off-screen arrow points at the nearest enemy still standing.
+    const enemy = state.units
+      .filter((u): u is ChampionUnit => u.kind === "champion" && u.team !== this.viewerTeam && !u.dead)
+      .sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
     this.overlay.update(
       state,
       dt,
@@ -372,6 +393,17 @@ export class GameView {
     const me = championOfTeam(state, this.viewerTeam);
     const unit = (id: number) => state.units.find((u) => u.id === id);
     const teamHex = (team: 0 | 1) => (team === this.viewerTeam ? ALLY : FOE);
+    /** Units that went into the abyss in this batch: their death is a drop, not a burst. */
+    const fell = new Set<number>();
+    /** A few of the tiles an event names, for effects: a big blast does not need a puff on every one. */
+    const some = (tiles: readonly number[]) => {
+      const step = Math.max(1, Math.ceil(tiles.length / TILE_PUFFS));
+      return tiles.filter((_, i) => i % step === 0).map((i) => floorTiles[i]!);
+    };
+    const middle = (tiles: readonly number[]) => {
+      const list = tiles.map((i) => floorTiles[i]!);
+      return { x: list.reduce((a, t) => a + t.x, 0) / list.length, z: list.reduce((a, t) => a + t.z, 0) / list.length };
+    };
 
     for (const e of events) {
       switch (e.t) {
@@ -531,6 +563,14 @@ export class GameView {
           if (!u) break;
           if (e.status === "stun") this.sound("stun", u.x, u.z, 0.8);
           if (e.status === "root") overlay.floatText(u.x, 3, u.z, "Прижат!", "#ffe2b8", true);
+          if (e.status === "brace") {
+            fx.wave(u.x, u.z, 1.6, 0xcfd6c2, 0.3, true);
+            p.emit(u.x, 1, u.z, { n: 26, spd: 2.5, up: 0.4, col: STONE[0], col2: STONE[1], life: 0.5, size: 0.45, drag: 3, jit: 0.5 });
+          }
+          if (e.status === "hover") {
+            fx.wave(u.x, u.z, 1.4, 0xb9a4ff, 0.35);
+            p.emit(u.x, 0.3, u.z, { n: 24, spd: 1.5, vy: 2.5, col: rgb("#e6dcff"), col2: rgb("#5b3fb3"), life: 0.6, size: 0.4, jit: 0.6 });
+          }
           break;
         }
         case "counter": {
@@ -577,6 +617,8 @@ export class GameView {
           p.emit(e.x, 1, e.z, { n: 50, spd: 8, col: col[0], col2: col[1], life: 0.5, size: 0.52, drag: 3 });
           fx.light(e.x, 1.5, e.z, a?.color ?? 0xff7a2b, 160, 0.35);
           this.shakeAt(e.x, e.z, 0.2);
+          // A brace bursts a second after it was raised: its sound belongs here, not to the key press.
+          if (a?.kind === "brace") this.sound(a.sfx?.hit, e.x, e.z);
           break;
         }
         case "channelTick": {
@@ -586,9 +628,28 @@ export class GameView {
           this.sound("cleave", e.x, e.z, 0.7);
           break;
         }
+        case "fall": {
+          fell.add(e.unit);
+          const u = unit(e.unit);
+          if (!u) break;
+          p.emit(e.x, 0.3, e.z, { n: 26, spd: 2.5, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.6, size: 0.5, drag: 2, grav: 5, jit: 0.5 });
+          this.sound("abyss_fall", e.x, e.z, u.kind === "champion" ? 1 : 0.6);
+          if (u.kind === "champion") {
+            overlay.floatText(e.x, 2.8, e.z, "В бездну!", "#ffd28a", true);
+            this.shakeAt(e.x, e.z, 0.3);
+          } else this.pets.get(u.id)?.fall(e.x, e.z);
+          break;
+        }
         case "death": {
           const u = unit(e.unit);
           if (!u) break;
+          if (fell.has(u.id)) {
+            // No burst and no launch: the body tips over the edge with what speed it had and is gone.
+            this.sound("death", u.x, u.z, 0.6);
+            this.lastHit.delete(u.id);
+            this.champs.get(u.id)?.startRagdoll(this.scene, fallImpulse(u.vx, u.vz), this.ragdollWorld, { x: u.x, z: u.z, face: u.face }, true);
+            break;
+          }
           const c: RGB = u.team === this.viewerTeam ? [0.3, 0.85, 1] : [1, 0.35, 0.25];
           p.emit(u.x, 1, u.z, { n: 80, spd: 6, up: 0.9, vy: 1, col: c, col2: [0.3, 0.1, 0.05], life: 0.8, size: 0.5, drag: 2, grav: 4, jit: 0.6 });
           fx.wave(u.x, u.z, 3, teamHex(u.team), 0.5, true);
@@ -610,18 +671,40 @@ export class GameView {
           const c = unit(e.unit);
           if (!c) break;
           const col = this.palette(c, state);
-          p.emit(c.x, this.pets.get(c.id)?.centerHeight ?? 1, c.z, { n: 44, spd: 5, up: 0.8, col: col[0], col2: [0.3, 0.1, 0.05], life: 0.7, size: 0.45, drag: 2, grav: 3, jit: 0.4 });
-          this.sound("companion_death", c.x, c.z);
+          if (!fell.has(c.id)) {
+            p.emit(c.x, this.pets.get(c.id)?.centerHeight ?? 1, c.z, { n: 44, spd: 5, up: 0.8, col: col[0], col2: [0.3, 0.1, 0.05], life: 0.7, size: 0.45, drag: 2, grav: 3, jit: 0.4 });
+            this.sound("companion_death", c.x, c.z);
+          }
           const own = c.team === this.viewerTeam;
           this.cb.message(own ? `Компаньон вернётся через ${rules.companion.respawn} с` : "Компаньон соперника повержен", 1.4);
           break;
         }
-        case "companionRespawn": {
+        case "companionSummon": {
           const c = unit(e.unit);
           if (!c) break;
           const col = this.palette(c, state);
-          p.emit(c.x, 1.2, c.z, { n: 26, spd: 3, up: 0.8, col: col[0], col2: col[1], life: 0.5, size: 0.4, jit: 0.5 });
-          fx.wave(c.x, c.z, 1.2, teamHex(c.team), 0.3);
+          p.emit(e.x, this.pets.get(c.id)?.centerHeight ?? 1, e.z, { n: 30, spd: 3.5, up: 0.8, col: col[0], col2: col[1], life: 0.5, size: 0.42, jit: 0.5 });
+          fx.wave(e.x, e.z, 1.3, teamHex(c.team), 0.3, true);
+          break;
+        }
+        case "companionLeave": {
+          const c = unit(e.unit);
+          if (!c) break;
+          const col = this.palette(c, state);
+          p.emit(e.x, this.pets.get(c.id)?.centerHeight ?? 1, e.z, { n: 20, spd: 2, vy: 1.6, col: col[0], col2: col[1], life: 0.45, size: 0.36, jit: 0.4 });
+          break;
+        }
+        case "companionBounce":
+          p.emit(e.x, 0.6, e.z, { n: 16, spd: 3.5, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.45, jit: 0.4 });
+          this.sound("crate_bump", e.x, e.z, 0.9);
+          this.shakeAt(e.x, e.z, 0.15);
+          break;
+        case "companionWell": {
+          const c = unit(e.unit);
+          const col = this.palette(c, state);
+          fx.wave(e.x, e.z, e.radius, 0xb9a4ff, 0.5, true);
+          p.emit(e.x, 1.8, e.z, { n: 40, spd: 5, col: col[0], col2: col[1], life: 0.5, size: 0.45, drag: 3 });
+          this.sound("orb_spawn", e.x, e.z, 0.7);
           break;
         }
         case "companionCommand": {
@@ -660,20 +743,141 @@ export class GameView {
           if (u) overlay.floatText(u.x, 3, u.z, `+${e.amount} энергии`, "#ffe066");
           break;
         }
-        case "obstacleHit":
+        case "obstacleHit": {
           this.world.obstacleHit(e.id);
-          p.emit(e.x, 0.9, e.z, { n: 9, spd: 3, up: 0.8, col: WOOD[0], col2: WOOD[1], life: 0.5, size: 0.35, grav: 6, jit: 1.2 });
-          this.sound("wood_hit", e.x, e.z);
+          const stone = e.kind === "stone" || e.kind === "wall";
+          const col = stone ? STONE : WOOD;
+          p.emit(e.x, e.kind === "stone" ? 1.5 : 0.9, e.z, { n: 9, spd: 3, up: 0.8, col: col[0], col2: col[1], life: 0.5, size: 0.35, grav: 6, jit: 1.2 });
+          this.sound(stone ? "stone_hit" : "wood_hit", e.x, e.z);
           break;
-        case "obstacleBreak":
-          p.emit(e.x, 0.8, e.z, { n: 64, spd: 6, up: 1, vy: 2, col: WOOD[0], col2: WOOD[1], life: 0.9, size: 0.5, grav: 8, drag: 1, jit: 3 });
-          fx.wave(e.x, e.z, 2.4, 0xc89050, 0.35, true);
-          this.shakeAt(e.x, e.z, 0.35);
-          this.sound("wood_break", e.x, e.z);
+        }
+        case "obstacleBreak": {
+          if (e.kind === "stone" || e.kind === "wall") {
+            for (const y of e.kind === "stone" ? [0.6, 1.6, 2.8] : [0.5, 1.2]) {
+              p.emit(e.x, y, e.z, { n: 34, spd: 5, up: 0.7, vy: 1, col: STONE[0], col2: STONE[1], life: 1, size: 0.6, grav: 9, drag: 1, jit: 1.6 });
+            }
+            fx.wave(e.x, e.z, 3, 0xd9b48a, 0.4, true);
+            this.shakeAt(e.x, e.z, e.kind === "stone" ? 0.5 : 0.3);
+            this.sound("stone_break", e.x, e.z);
+            break;
+          }
+          const crate = e.kind === "crate";
+          p.emit(e.x, 0.8, e.z, { n: crate ? 40 : 64, spd: 6, up: 1, vy: 2, col: WOOD[0], col2: WOOD[1], life: 0.9, size: 0.5, grav: 8, drag: 1, jit: crate ? 1 : 3 });
+          fx.wave(e.x, e.z, crate ? 1.6 : 2.4, 0xc89050, 0.35, true);
+          this.shakeAt(e.x, e.z, crate ? 0.2 : 0.35);
+          this.sound("wood_break", e.x, e.z, crate ? 0.7 : 1);
           break;
-        case "obstacleRebuild":
-          this.world.obstacleRebuilt(e.id);
+        }
+        case "wallRaise":
+          p.emit(e.x, 0.3, e.z, { n: 30, spd: 3, up: 0.9, col: DUST[0], col2: DUST[1], life: 0.6, size: 0.5, drag: 2, grav: 4, jit: 1.2 });
+          this.shakeAt(e.x, e.z, 0.12);
           break;
+        case "wallExpire":
+          p.emit(e.x, 0.8, e.z, { n: 26, spd: 2, up: 0.3, col: STONE[0], col2: STONE[1], life: 0.7, size: 0.45, grav: 7, jit: 1.2 });
+          this.sound("stone_hit", e.x, e.z, 0.5);
+          break;
+        case "wallShatter": {
+          const a = abilityById(e.abilityId);
+          fx.boom(e.x, e.z, e.radius, [STONE[0], STONE[1]], a?.color ?? 0xd9b48a);
+          p.emit(e.x, 1, e.z, { n: 70, spd: 9, up: 0.7, vy: 1.5, col: STONE[0], col2: STONE[1], life: 0.8, size: 0.55, grav: 9, drag: 1.5, jit: 1.2 });
+          this.shakeAt(e.x, e.z, 0.5);
+          this.sound("stone_break", e.x, e.z);
+          break;
+        }
+        case "ringRaise": {
+          const a = abilityById(e.abilityId);
+          fx.wave(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.5, true);
+          this.shakeAt(e.x, e.z, 0.5);
+          break;
+        }
+        case "line": {
+          const a = abilityById(e.abilityId);
+          fx.line(e.x0, e.z0, e.x1, e.z1, e.halfWidth, a?.color ?? 0x8fc46b);
+          const n = Math.ceil(Math.hypot(e.x1 - e.x0, e.z1 - e.z0));
+          for (let i = 1; i <= n; i++) {
+            const k = i / n;
+            p.emit(e.x0 + (e.x1 - e.x0) * k, 0.2, e.z0 + (e.z1 - e.z0) * k, { n: 8, spd: 2.5, up: 1.4, col: DUST[0], col2: DUST[1], life: 0.6, size: 0.5, grav: 6, jit: 0.6 });
+          }
+          this.shakeAt((e.x0 + e.x1) / 2, (e.z0 + e.z1) / 2, 0.35);
+          break;
+        }
+        case "dashHit": {
+          const t = unit(e.target);
+          if (!t) break;
+          const a = abilityById(e.abilityId);
+          p.emit(t.x, 1.1, t.z, { n: 24, spd: 5, up: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.35, size: 0.45 });
+          this.sound(a?.sfx?.hit, t.x, t.z);
+          this.shakeAt(t.x, t.z, 0.3);
+          break;
+        }
+        case "swap": {
+          const col = this.palette(unit(e.unit), state);
+          for (const [x, z] of [
+            [e.ax, e.az],
+            [e.bx, e.bz],
+          ] as const) {
+            p.emit(x, 1, z, { n: 30, spd: 3, up: 0.6, vy: 0.5, col: col[0], col2: col[1], life: 0.45, size: 0.5, drag: 2, jit: 0.7 });
+            fx.wave(x, z, 1.5, 0xb9a4ff, 0.3, true);
+          }
+          fx.line(e.ax, e.az, e.bx, e.bz, 0.12, 0xb9a4ff, 0.3, 0.7);
+          break;
+        }
+        case "lift":
+          p.emit(e.x, 0.5, e.z, { n: 18, spd: 1.5, vy: 3, col: rgb("#e6dcff"), col2: rgb("#5b3fb3"), life: 0.5, size: 0.38, jit: 0.5 });
+          break;
+        case "release":
+          if (e.thrown) this.sound("hook_throw", e.x, e.z);
+          else this.sound("crate_bump", e.x, e.z, 0.6);
+          break;
+        case "obstacleFall":
+          p.emit(e.x, 0.4, e.z, { n: 40, spd: 4, up: 0.5, col: DUST[0], col2: DUST[1], life: 0.8, size: 0.6, drag: 2, grav: 4, jit: 1.2 });
+          this.shakeAt(e.x, e.z, 0.3);
+          this.sound("floor_collapse", e.x, e.z, 0.7);
+          break;
+        case "floorCrack": {
+          for (const t of some(e.tiles)) {
+            p.emit(t.x, 0.15, t.z, { n: 5, spd: 1.6, up: 0.9, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.4, drag: 2, grav: 3, jit: 0.6 });
+          }
+          const at = middle(e.tiles);
+          this.sound("floor_crack", at.x, at.z);
+          break;
+        }
+        case "floorCrumble": {
+          for (const t of some(e.tiles)) {
+            p.emit(t.x, 0.2, t.z, { n: 9, spd: 2.2, up: 1.1, col: DUST[0], col2: DUST[1], life: 0.7, size: 0.5, drag: 2, grav: 4, jit: 0.7 });
+          }
+          const at = middle(e.tiles);
+          this.sound("floor_crumble", at.x, at.z);
+          this.shakeAt(at.x, at.z, 0.3);
+          // Only when it is the viewer's problem: the floor under them is about to go.
+          if (!me.dead && !this.orbit && e.tiles.includes(tileAt(me.x, me.z))) this.cb.message("Пол уходит из-под ног!", 1.2);
+          break;
+        }
+        case "floorDrop": {
+          for (const t of some(e.tiles)) {
+            p.emit(t.x, 0, t.z, { n: 10, spd: 2.5, up: 0.4, col: DUST[0], col2: DUST[1], life: 0.9, size: 0.6, drag: 1.5, grav: 6, jit: 0.8 });
+          }
+          const at = middle(e.tiles);
+          this.sound("floor_collapse", at.x, at.z, Math.min(1, 0.5 + e.tiles.length * 0.05));
+          this.shakeAt(at.x, at.z, Math.min(0.7, 0.2 + e.tiles.length * 0.03));
+          break;
+        }
+        case "rimHit":
+          p.emit(e.x, 0.8, e.z, { n: 8, spd: 3, up: 0.8, col: STONE[0], col2: STONE[1], life: 0.5, size: 0.35, grav: 6, jit: 0.8 });
+          this.sound("stone_hit", e.x, e.z, 0.8);
+          break;
+        case "rimBreak": {
+          for (const k of [0, 1]) {
+            const b = Floor.rimBlock(e.segment, k);
+            p.emit(b.x, 0.6, b.z, { n: 30, spd: 5, up: 0.8, vy: e.fell ? 0 : 1.5, col: STONE[0], col2: STONE[1], life: 0.9, size: 0.55, grav: 9, drag: 1, jit: 1.2 });
+          }
+          if (!e.fell) {
+            fx.wave(e.x, e.z, 2.6, 0xd9b48a, 0.35, true);
+            this.sound("stone_break", e.x, e.z);
+          }
+          this.shakeAt(e.x, e.z, 0.4);
+          break;
+        }
         case "crateBump":
           p.emit(e.x, 0.4, e.z, { n: 10, spd: 2.5, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.4, jit: 0.6 });
           this.sound("crate_bump", e.x, e.z);
