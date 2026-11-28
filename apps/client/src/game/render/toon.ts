@@ -1,8 +1,10 @@
-// Inked cel look for characters (docs/ART_STYLE.md): banded toon lighting plus a dark brush outline drawn as an
-// inverted hull. The outline is a fixed world thickness, capped at a pixel width close up: from the game camera a
-// thin limb stays readable instead of drowning in a fixed-pixel line.
+// Inked cel look for characters and the arena (docs/ART_STYLE.md): banded toon lighting plus a dark brush outline
+// drawn as an inverted hull. The outline is a fixed world thickness, capped at a pixel width close up: from the game
+// camera a thin limb stays readable instead of drowning in a fixed-pixel line.
 
 import * as THREE from "three";
+import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
+import { isShared, share } from "./gfx.ts";
 
 /** Light bands: core shadow, half tone, lit. Hard steps read as cel shading; the floor keeps shadows coloured. */
 const BANDS = [0.32, 0.64, 1];
@@ -12,6 +14,11 @@ const INK_WIDTH = 3.2;
 const INK_WORLD = 0.012;
 /** A warm dark brown rather than black: at a distance the line blends with the colours instead of reading as a blot. */
 const INK_COLOR = 0x2e1519;
+/**
+ * The arena's line weight against a champion's. Its blocks are big and plain and seen from far, so at the champions'
+ * weight their outline all but vanishes; a little heavier, it still reads as less detail than a champion (ART_STYLE §8).
+ */
+export const ENV_INK = 1.4;
 
 let gradient: THREE.DataTexture | null = null;
 function gradientMap(): THREE.DataTexture {
@@ -71,15 +78,23 @@ export function setInkViewport(w: number, h: number, pixelRatio: number): void {
   width.value = INK_WIDTH * pixelRatio * (h / 1080);
 }
 
-/** One outline material per model: the veil fades it with the rest of the model. */
-export function inkMaterial(): THREE.MeshBasicMaterial {
+/**
+ * One outline material per model: the veil fades it with the rest of the model. `weight` scales the line (the arena
+ * has its own, `ENV_INK`).
+ */
+export function inkMaterial(weight = 1): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ color: INK_COLOR, side: THREE.BackSide });
+  const inkWeight = { value: weight };
   m.onBeforeCompile = (shader) => {
     shader.uniforms.inkResolution = resolution;
     shader.uniforms.inkWidth = width;
     shader.uniforms.inkWorld = world;
+    shader.uniforms.inkWeight = inkWeight;
     shader.vertexShader = shader.vertexShader
-      .replace("void main() {", "uniform vec2 inkResolution;\nuniform float inkWidth;\nuniform float inkWorld;\nvoid main() {")
+      .replace(
+        "void main() {",
+        "uniform vec2 inkResolution;\nuniform float inkWidth;\nuniform float inkWorld;\nuniform float inkWeight;\nvoid main() {",
+      )
       .replace(
         "#include <project_vertex>",
         `#include <project_vertex>
@@ -90,10 +105,13 @@ export function inkMaterial(): THREE.MeshBasicMaterial {
         #else
           vec3 inkObjN = normal;
         #endif
+        #ifdef USE_INSTANCING
+          inkObjN = mat3(instanceMatrix) * inkObjN;
+        #endif
         vec4 inkN = projectionMatrix * vec4(normalize(normalMatrix * inkObjN), 0.0);
         vec2 inkDir = inkN.xy * inkResolution;
         // INK_WORLD meters seen at this depth, in pixels; never more than the close-up width.
-        float inkPx = min(inkWidth, inkWorld * projectionMatrix[1][1] / gl_Position.w * inkResolution.y * 0.5);
+        float inkPx = min(inkWidth, inkWorld * projectionMatrix[1][1] / gl_Position.w * inkResolution.y * 0.5) * inkWeight;
         if (dot(inkDir, inkDir) > 1e-8) gl_Position.xy += normalize(inkDir) * inkPx * 2.0 / inkResolution * gl_Position.w;`,
       );
   };
@@ -101,15 +119,37 @@ export function inkMaterial(): THREE.MeshBasicMaterial {
   return m;
 }
 
+const smoothHulls = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+
+/**
+ * The geometry with its corners welded and its normals averaged. A box or a cylinder has split normals at its edges,
+ * and a hull pushed out along those breaks open at every corner; pushed along averaged ones it stays closed.
+ */
+function smoothHull(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  let h = smoothHulls.get(g);
+  if (h) return h;
+  const bare = new THREE.BufferGeometry();
+  bare.setAttribute("position", g.getAttribute("position"));
+  if (g.index) bare.setIndex(g.index);
+  h = mergeVertices(bare);
+  h.computeVertexNormals();
+  // The hull of a shared geometry (G.box) is shared too: discard() must not free it along with one obstacle.
+  if (isShared(g)) share(h);
+  smoothHulls.set(g, h);
+  return h;
+}
+
 /**
  * Gives every toon mesh under `root` an outline hull (a child sharing its geometry). Glows, halos and other
- * basic-material parts stay unlined. Call it once, after the model is built.
+ * basic-material parts stay unlined, and so does a mesh marked `userData.noInk` (a detail too thin to outline). Call
+ * it once, after the model is built. `smooth` welds the hull's corners, for hard-edged primitives (the arena's blocks
+ * and pillars); characters are smooth already and keep their own normals.
  */
-export function addInk(root: THREE.Object3D, ink: THREE.Material): void {
+export function addInk(root: THREE.Object3D, ink: THREE.Material, smooth = false): void {
   const meshes: THREE.Mesh[] = [];
   root.traverse((o) => {
     const mesh = o as THREE.Mesh;
-    if (mesh.isMesh && mesh.material instanceof THREE.MeshToonMaterial) meshes.push(mesh);
+    if (mesh.isMesh && mesh.material instanceof THREE.MeshToonMaterial && !mesh.userData.noInk) meshes.push(mesh);
   });
   for (const mesh of meshes) {
     // A skinned mesh gets a skinned hull on the same skeleton, so the outline bends with it.
@@ -120,7 +160,14 @@ export function addInk(root: THREE.Object3D, ink: THREE.Material): void {
       s.bind(skinned.skeleton, skinned.bindMatrix);
       s.frustumCulled = false;
       hull = s;
-    } else hull = new THREE.Mesh(mesh.geometry, ink);
+    } else if ((mesh as THREE.InstancedMesh).isInstancedMesh) {
+      // The hull shares the instances' matrices, so the outline follows every instance.
+      const inst = mesh as THREE.InstancedMesh;
+      const i = new THREE.InstancedMesh(smooth ? smoothHull(inst.geometry) : inst.geometry, ink, inst.count);
+      i.instanceMatrix = inst.instanceMatrix;
+      i.frustumCulled = false;
+      hull = i;
+    } else hull = new THREE.Mesh(smooth ? smoothHull(mesh.geometry) : mesh.geometry, ink);
     hull.name = "ink";
     hull.castShadow = false;
     hull.raycast = () => undefined;

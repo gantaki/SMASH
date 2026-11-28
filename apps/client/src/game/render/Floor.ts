@@ -5,7 +5,8 @@
 import * as THREE from "three";
 import { arena } from "@smash/content";
 import { floorTiles, rimArc, type FloorTile, type MatchState } from "@smash/sim";
-import { G, TAU, rand, std } from "./gfx.ts";
+import { G, TAU, rand } from "./gfx.ts";
+import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 
 /** How thick the slabs are (thick enough to read as a slab from above when a neighbour is gone), and how far down the rim's foundation goes. */
 export const FLOOR_DEPTH = 1.1;
@@ -15,11 +16,15 @@ const ARC_STEP = (6 * Math.PI) / 180;
 const GRAVITY = 26;
 /** Dropped tiles are removed once they are this deep: far out of sight. */
 const GONE_BELOW = -70;
+/** Where a broken wall block is parked. */
+const OUT_OF_SIGHT = -1000;
 const RIM_BLOCKS = 2;
 const RIM_FRESH = new THREE.Color(0xffffff);
-const RIM_WORN = new THREE.Color(0x6b3a22);
+const RIM_WORN = new THREE.Color(0x5a4334);
+/** The wall's stone: darker than the paving, so the edge of the arena reads at a glance. */
+const RIM_STONE = 0x6a5848;
 /** Tint of a slab's cut faces: lighter than the abyss below, so the thickness shows at the edge of a hole. */
-const SIDE: [number, number, number] = [0.62, 0.5, 0.42];
+const SIDE: [number, number, number] = [0.58, 0.5, 0.44];
 const HOT = new THREE.Color(0xff5a1f);
 
 /** What a tile looks like right now: 0–3 = standing, more cracked as health goes; then about to drop; then gone. */
@@ -140,26 +145,32 @@ function tilePath(g: CanvasRenderingContext2D, t: FloorTile, k: number, m: numbe
   g.closePath();
 }
 
-/** The sandstone paving, one slab per tile, so the seams in the picture are where the floor comes apart. */
+/**
+ * The paving, one slab per tile, so the seams in the picture are where the floor comes apart. Greyed stone in a
+ * narrow range of values (ART_STYLE §8): the champions, telegraphs and cracks are what stands out on it, and the seams
+ * are an ink line rather than a black grid.
+ */
 function paintBase(g: CanvasRenderingContext2D, S: number): void {
   const m = S / 2;
   const k = m / arena.radius;
   const grd = g.createRadialGradient(m, m, 0, m, m, m);
-  grd.addColorStop(0, "#c99a63");
-  grd.addColorStop(0.65, "#b5834f");
-  grd.addColorStop(1, "#8a5a30");
+  grd.addColorStop(0, "#a08f77");
+  grd.addColorStop(0.65, "#93826a");
+  grd.addColorStop(1, "#776753");
   g.fillStyle = grd;
   g.fillRect(0, 0, S, S);
-  g.lineWidth = 3;
+  g.lineWidth = 2.2;
+  g.lineJoin = "round";
   for (const t of floorTiles) {
     tilePath(g, t, k, m);
-    g.fillStyle = Math.random() < 0.5 ? `rgba(255,236,200,${rand(0.02, 0.09)})` : `rgba(80,44,18,${rand(0.03, 0.11)})`;
+    g.fillStyle = Math.random() < 0.5 ? `rgba(250,240,222,${rand(0.02, 0.06)})` : `rgba(60,46,34,${rand(0.02, 0.07)})`;
     g.fill();
-    g.strokeStyle = "rgba(60,32,12,.6)";
+    g.strokeStyle = "rgba(46,21,25,.42)";
     g.stroke();
   }
-  for (let i = 0; i < 11000; i++) {
-    g.fillStyle = Math.random() < 0.5 ? "rgba(255,238,205,.08)" : "rgba(70,38,14,.1)";
+  // A little paper grain, not speckle.
+  for (let i = 0; i < 5000; i++) {
+    g.fillStyle = Math.random() < 0.5 ? "rgba(250,240,222,.05)" : "rgba(46,30,22,.06)";
     g.fillRect(Math.random() * S, Math.random() * S, 2, 2);
   }
 }
@@ -203,7 +214,7 @@ function paintCracks(g: CanvasRenderingContext2D, t: FloorTile, index: number, l
 }
 
 interface LooseTile {
-  mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshToonMaterial>;
   falling: boolean;
   vy: number;
   spin: THREE.Vector3;
@@ -211,8 +222,8 @@ interface LooseTile {
 
 export class Floor {
   readonly group = new THREE.Group();
-  private readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-  private readonly material: THREE.MeshStandardMaterial;
+  private readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshToonMaterial>;
+  private readonly material: THREE.MeshToonMaterial;
   private readonly texture: THREE.CanvasTexture;
   private readonly canvas: HTMLCanvasElement;
   private readonly base: HTMLCanvasElement;
@@ -249,20 +260,28 @@ export class Floor {
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.anisotropy = 8;
-    this.material = std(0xffffff, { map: this.texture, roughness: 0.95, vertexColors: true });
+    this.material = Floor.paving(this.texture);
     this.mesh = new THREE.Mesh(geometry, this.material);
     this.mesh.receiveShadow = true;
     this.group.add(this.mesh);
 
     // The wall: two blocks per section, standing on a foundation that hangs on the side of the outer tiles.
     const n = arena.rim.segments * RIM_BLOCKS;
-    this.rim = new THREE.InstancedMesh(G.box, std(0x9a6a42, { roughness: 0.9 }), n);
+    this.rim = new THREE.InstancedMesh(G.box, toon(RIM_STONE), n);
     this.rim.castShadow = this.rim.receiveShadow = true;
     for (let s = 0; s < arena.rim.segments; s++) {
       this.rimShown.push(-1);
       for (let k = 0; k < RIM_BLOCKS; k++) this.rim.setColorAt(s * RIM_BLOCKS + k, RIM_FRESH);
     }
+    addInk(this.rim, inkMaterial(ENV_INK), true);
     this.group.add(this.rim);
+  }
+
+  /** The slabs' material: cel-shaded, the picture laid over the top, vertex colours darkening the cut faces. */
+  private static paving(map: THREE.Texture): THREE.MeshToonMaterial {
+    const m = toon(0xffffff, map);
+    m.vertexColors = true;
+    return m;
   }
 
   /** Top of wall block `k` of a section, for effects. */
@@ -281,7 +300,8 @@ export class Floor {
       // A worn section sags and darkens; a broken one is gone.
       const h = blk.height * (1 - 0.3 * worn);
       const d = this.dummy;
-      d.position.set(blk.x, (h - FLOOR_DEPTH) / 2, blk.z);
+      // A broken block also drops far out of sight: collapsed to a point, its outline would still leave a dot.
+      d.position.set(blk.x, hp > 0 ? (h - FLOOR_DEPTH) / 2 : OUT_OF_SIGHT, blk.z);
       d.rotation.set(0, blk.angle, 0);
       const w = (TAU * (arena.radius + 0.45)) / (arena.rim.segments * RIM_BLOCKS);
       d.scale.set(hp > 0 ? w * 1.02 : 0, hp > 0 ? h + FLOOR_DEPTH : 0, hp > 0 ? 0.9 : 0);
@@ -306,8 +326,9 @@ export class Floor {
     const t = floorTiles[tile]!;
     const b = emptyBuffers();
     addTile(b, t, t.x, t.z);
-    const material = this.material.clone();
-    material.emissive = HOT.clone();
+    // A fresh material rather than a clone: a clone drops the toon shader hooks.
+    const material = Floor.paving(this.texture);
+    material.emissive.copy(HOT);
     material.emissiveIntensity = 0;
     const mesh = new THREE.Mesh(toGeometry(b), material);
     mesh.position.set(t.x, 0, t.z);
