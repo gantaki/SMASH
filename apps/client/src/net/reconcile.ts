@@ -6,7 +6,7 @@
 // being reliable and ordered, which the WebRTC data channel is.
 
 import type { AbilitySlot, ChampionId } from "@smash/content";
-import { NET_SNAPSHOT_EVERY_TICKS, sanitizeNetInput, type NetInput, type NetSnapshot } from "@smash/protocol";
+import { NET_SNAPSHOT_EVERY_TICKS, sanitizeNetInput, type FloorDelta, type NetInput, type NetSnapshot } from "@smash/protocol";
 import { championOfTeam, createMatch, step, type MatchState, type PlayerInput, type SimEvent } from "@smash/sim";
 import { ReplayRecorder, isReplay, type Replay } from "./replay.ts";
 
@@ -37,11 +37,18 @@ const MAX_GUEST_QUEUE = 6;
 const TRIM_GUEST_QUEUE_TO = 4;
 const MAX_PENDING_INPUTS = 60;
 /**
- * The guest predicts the host's champion this many ticks past the latest snapshot, holding its last move, then
- * keeps it still. The same rule is used when replaying after a snapshot and when predicting between snapshots,
- * so the host's champion does not jump back and forth on every snapshot.
+ * The guest predicts the host's champion past the latest snapshot, holding its last move, then keeps it still.
+ * The cap adapts to round-trip time so steady movement neither stalls between snapshots nor steps back on arrival.
  */
 const REMOTE_EXTRAPOLATION_TICKS = 4;
+const REMOTE_STEP_SLACK = 4;
+const MAX_REMOTE_EXTRAPOLATION_TICKS = 14;
+/** Target buffered guest inputs on the host and gentle guest clock sync parameters. */
+const TARGET_GUEST_QUEUE = 2;
+const QUEUE_EMA_ALPHA = 0.25;
+const CLOCK_DEADZONE = 0.6;
+const CLOCK_GAIN = 0.018;
+const MAX_CLOCK_ADJUST = 0.025;
 
 export function toNetInput(seq: number, input: PlayerInput): NetInput {
   return {
@@ -89,6 +96,9 @@ export class HostSession {
   private holding = false;
   /** JSON of each top-level state field as last sent: unchanged fields are left out of the next snapshot. */
   private readonly sent = new Map<string, string>();
+  private sentFloorHp: number[] | null = null;
+  private sentCrumbling = "";
+  private sentInitial = false;
 
   constructor(cfg: OnlineMatchConfig) {
     this.state = buildOnlineMatch(cfg);
@@ -166,9 +176,18 @@ export class HostSession {
     const shouldSnap =
       this.state.tick % NET_SNAPSHOT_EVERY_TICKS === 0 || events.some((e) => CRITICAL_EVENTS.has(e.t));
 
-    const snapshot: GameSnapshot | null = shouldSnap
-      ? { tick: this.state.tick, ackSeq: this.ackSeq, state: this.changedFields(), events: this.pendingEvents.splice(0) }
-      : null;
+    let snapshot: GameSnapshot | null = null;
+    if (shouldSnap) {
+      const { state, floorPatch } = this.changedFields();
+      snapshot = {
+        tick: this.state.tick,
+        ackSeq: this.ackSeq,
+        state,
+        events: this.pendingEvents.splice(0),
+        queueDepth: this.guestQueue.length,
+        ...(floorPatch ? { floorPatch } : {}),
+      };
+    }
 
     // A round was decided: hand out the replay of its last moments and hold the match while it is watched.
     let replay: KillCamPacket | null = null;
@@ -183,16 +202,54 @@ export class HostSession {
     return { events, snapshot, replay };
   }
 
-  /** A copy of the state fields that changed since the last snapshot. */
-  private changedFields(): Partial<MatchState> {
+  /** A copy of the state fields that changed since the last snapshot (plus compact tile-level floor deltas). */
+  private changedFields(): { state: Partial<MatchState>; floorPatch?: FloorDelta } {
     const out: Record<string, unknown> = {};
+    if (!this.sentInitial) {
+      for (const [key, value] of Object.entries(this.state)) {
+        if (key !== "config" && key !== "bots" && key !== "training" && key !== "floor") {
+          this.sent.set(key, JSON.stringify(value));
+        }
+        out[key] = structuredClone(value);
+      }
+      this.sentFloorHp = [...this.state.floor.hp];
+      this.sentCrumbling = JSON.stringify(this.state.floor.crumbling);
+      this.sentInitial = true;
+      return { state: out as Partial<MatchState> };
+    }
+
+    let floorPatch: FloorDelta | undefined;
     for (const [key, value] of Object.entries(this.state)) {
+      if (key === "config" || key === "bots" || key === "training") continue;
+      if (key === "floor") {
+        const floor = this.state.floor;
+        const prevHp = this.sentFloorHp!;
+        const hpChanges: [number, number][] = [];
+        for (let i = 0; i < floor.hp.length; i++) {
+          const h = floor.hp[i]!;
+          if (h !== prevHp[i]) {
+            prevHp[i] = h;
+            hpChanges.push([i, h]);
+          }
+        }
+        const crumbJson = floor.crumbling.length === 0 && this.sentCrumbling === "[]" ? "[]" : JSON.stringify(floor.crumbling);
+        const crumbChanged = crumbJson !== this.sentCrumbling;
+        if (crumbChanged) this.sentCrumbling = crumbJson;
+        if (hpChanges.length > 0 || crumbChanged) {
+          floorPatch = {
+            ...(hpChanges.length ? { hp: hpChanges } : {}),
+            crumbling: structuredClone(floor.crumbling),
+          };
+        }
+        continue;
+      }
+      if (Array.isArray(value) && value.length === 0 && this.sent.get(key) === "[]") continue;
       const json = JSON.stringify(value);
       if (this.sent.get(key) === json) continue;
       this.sent.set(key, json);
-      out[key] = JSON.parse(json);
+      out[key] = structuredClone(value);
     }
-    return out as Partial<MatchState>;
+    return { state: out as Partial<MatchState>, floorPatch };
   }
 }
 
@@ -207,8 +264,10 @@ export class GuestSession {
   private lastAuth: MatchState;
   /** While >= 0 the host is holding the match at this tick (kill cam): nothing is predicted. */
   private frozenAt = -1;
-  /** Ticks the host's champion has been predicted past the latest snapshot (see REMOTE_EXTRAPOLATION_TICKS). */
+  /** Ticks the host's champion has been predicted past the latest snapshot. */
   private remoteTicks = 0;
+  private remoteCap = REMOTE_EXTRAPOLATION_TICKS;
+  private emaQueue = TARGET_GUEST_QUEUE;
   private remoteStill: PlayerInput;
 
   constructor(cfg: OnlineMatchConfig) {
@@ -231,6 +290,15 @@ export class GuestSession {
 
   get frozen(): boolean {
     return this.frozenAt >= 0;
+  }
+
+  /** Gentle sim clock multiplier to keep the host's guest-input jitter buffer near TARGET_GUEST_QUEUE. */
+  get clockScale(): number {
+    if (this.frozenAt >= 0) return 1;
+    const err = TARGET_GUEST_QUEUE - this.emaQueue;
+    if (Math.abs(err) <= CLOCK_DEADZONE) return 1;
+    const adj = (err - Math.sign(err) * CLOCK_DEADZONE) * CLOCK_GAIN;
+    return 1 + Math.max(-MAX_CLOCK_ADJUST, Math.min(MAX_CLOCK_ADJUST, adj));
   }
 
   /**
@@ -256,13 +324,30 @@ export class GuestSession {
   }
 
   private remoteInput(): PlayerInput {
-    return this.remoteTicks++ < REMOTE_EXTRAPOLATION_TICKS ? this.remoteHold : this.remoteStill;
+    return this.remoteTicks++ < this.remoteCap ? this.remoteHold : this.remoteStill;
   }
 
   applySnapshot(snap: GameSnapshot): { events: SimEvent[]; authState: MatchState } | null {
     if (snap.tick <= this.lastSnapTick) return null;
     this.lastSnapTick = snap.tick;
+    if (typeof snap.queueDepth === "number" && Number.isFinite(snap.queueDepth)) {
+      this.emaQueue = this.emaQueue * (1 - QUEUE_EMA_ALPHA) + snap.queueDepth * QUEUE_EMA_ALPHA;
+    }
     const auth = { ...this.lastAuth, ...snap.state } as MatchState;
+    if (snap.floorPatch && typeof snap.floorPatch === "object") {
+      const hp = [...this.lastAuth.floor.hp];
+      if (Array.isArray(snap.floorPatch.hp)) {
+        for (const entry of snap.floorPatch.hp) {
+          if (!Array.isArray(entry) || entry.length !== 2) continue;
+          const [tile, val] = entry;
+          if (Number.isInteger(tile) && tile >= 0 && tile < hp.length && typeof val === "number" && Number.isFinite(val)) {
+            hp[tile] = val;
+          }
+        }
+      }
+      const crumbling = Array.isArray(snap.floorPatch.crumbling) ? structuredClone(snap.floorPatch.crumbling) : this.lastAuth.floor.crumbling;
+      auth.floor = { hp, crumbling };
+    }
     this.lastAuth = auth;
     if (this.frozenAt >= 0) {
       if (snap.tick <= this.frozenAt) {
@@ -284,6 +369,7 @@ export class GuestSession {
       cancel: false,
     };
     this.remoteStill = { ...this.remoteHold, move: { x: 0, z: 0 } };
+    this.remoteCap = Math.min(MAX_REMOTE_EXTRAPOLATION_TICKS, Math.max(REMOTE_EXTRAPOLATION_TICKS, this.pendingInputs.length + REMOTE_STEP_SLACK));
     this.remoteTicks = 0;
 
     for (const pending of this.pendingInputs) {

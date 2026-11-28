@@ -2,7 +2,7 @@
 // The sim is deterministic and its state is plain data, so a replay is just the state it starts from plus the
 // inputs of every tick after it. Offline the client records it; online the host does and sends it to the guest.
 
-import { TICK_DT, type MatchState, type PlayerInput } from "@smash/sim";
+import { TICK_DT, step, type MatchState, type PlayerInput } from "@smash/sim";
 
 /** What each team's player held during one tick (null for bots, which decide for themselves). */
 export type InputPair = [PlayerInput | null, PlayerInput | null];
@@ -20,27 +20,53 @@ export const REPLAY_TICKS = Math.round(REPLAY_SECONDS / TICK_DT);
 
 /** Longest replay a peer is allowed to send (a sanity bound on untrusted input). */
 const MAX_REPLAY_TICKS = REPLAY_TICKS * 4;
+/** Clone a keyframe once every N ticks (10 Hz instead of 60 Hz) and step forward in take(). */
+const KEYFRAME_STEP = 6;
 
 /** Keeps the last REPLAY_TICKS ticks of a round. */
 export class ReplayRecorder {
-  private frames: { state: MatchState; inputs: InputPair }[] = [];
+  private inputs: InputPair[] = [];
+  private keyframes: { offset: number; state: MatchState }[] = [];
 
   /** Call before stepping the tick, with the inputs it is about to be stepped with. */
   record(state: MatchState, inputs: InputPair): void {
-    this.frames.push({ state: structuredClone(state), inputs });
-    if (this.frames.length > REPLAY_TICKS) this.frames.shift();
+    const idx = this.inputs.length;
+    const lastKf = this.keyframes[this.keyframes.length - 1];
+    if (!lastKf || idx - lastKf.offset >= KEYFRAME_STEP) {
+      this.keyframes.push({ offset: idx, state: structuredClone(state) });
+    }
+    this.inputs.push(inputs);
+    while (this.keyframes.length >= 2 && this.inputs.length - this.keyframes[1]!.offset >= REPLAY_TICKS) {
+      this.keyframes.shift();
+    }
+    const cut = this.keyframes[0]?.offset ?? 0;
+    if (cut > 0) {
+      this.inputs.splice(0, cut);
+      for (const kf of this.keyframes) kf.offset -= cut;
+    }
   }
 
   /** Hands over what was recorded and starts afresh. Null if there is too little to replay. */
   take(): Replay | null {
-    const frames = this.frames;
-    this.frames = [];
-    if (frames.length < 2) return null;
-    return { start: frames[0]!.state, inputs: frames.map((f) => f.inputs) };
+    const inputs = this.inputs;
+    const keyframes = this.keyframes;
+    this.inputs = [];
+    this.keyframes = [];
+    if (inputs.length < 2 || keyframes.length === 0) return null;
+    const target = Math.max(0, inputs.length - REPLAY_TICKS);
+    let kf = keyframes[0]!;
+    for (let i = 1; i < keyframes.length; i++) {
+      if (keyframes[i]!.offset <= target) kf = keyframes[i]!;
+      else break;
+    }
+    const start = kf.state;
+    for (let i = kf.offset; i < target; i++) step(start, inputs[i]!);
+    return { start, inputs: inputs.slice(target) };
   }
 
   clear(): void {
-    this.frames = [];
+    this.inputs = [];
+    this.keyframes = [];
   }
 }
 

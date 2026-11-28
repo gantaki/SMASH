@@ -382,8 +382,8 @@ export class Game {
     this.last = now;
     if (this.paused) dt = 0;
     this.time += dt;
-    // Slow motion scales game time; the camera and the clock on the wall keep real time.
-    const simDt = this.killcam ? dt * this.killcam.timeScale() : dt;
+    // Slow motion scales game time; the guest gently matches its sim rate to the host's input buffer.
+    const simDt = this.killcam ? dt * this.killcam.timeScale() : this.guestSession ? dt * this.guestSession.clockScale : dt;
 
     const aim = this.view.aimAt(this.mouse.x, this.mouse.y);
     if (aim && this.opts.mode !== "demo" && !this.killcam) this.aim = aim;
