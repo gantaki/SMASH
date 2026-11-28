@@ -13,7 +13,7 @@ import {
 } from "@smash/content";
 import { abilityOf, canAct, isReady } from "./abilities.ts";
 import type { Ctx } from "./context.ts";
-import { dropTimeAt, floorTiles, nearestSafe, pathSolid, safeAt, tileAt, voidAlong } from "./floor.ts";
+import { dropTimeAt, floorTiles, nearestSafe, pathSolid, safeAt, solidAt, tileAt, voidAlong } from "./floor.ts";
 import { blocker, clearLine, obstaclePenetration, polylineDistance, reach, wallBehind } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
 import { visibleTo } from "./vision.ts";
@@ -204,7 +204,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   };
   /**
    * A blink, a leap or a charge toward `aim`, unless it would end on a hole or on a tile that is about to drop.
-   * A charge stays on the ground, so the whole way has to be floor.
+   * Charges and scurries pass over holes (GAME_DESIGN §2.4): only where they end matters.
    */
   const jump = (slot: AbilitySlot, aim: Vec2): PlayerInput | null => {
     const a = abilityOf(b, slot);
@@ -216,7 +216,6 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const lz = land.z - b.z;
       const l = Math.hypot(lx, lz);
       if (l < a.minRange) land = l > 0.2 ? { x: b.x + (lx / l) * a.minRange, z: b.z + (lz / l) * a.minRange } : { x: b.x + Math.sin(b.face) * a.minRange, z: b.z + Math.cos(b.face) * a.minRange };
-      if (!pathSolid(state, b.x, b.z, land.x, land.z)) return null;
     }
     if (!safeAt(state, land.x, land.z)) return null;
     return press(slot, aim);
@@ -507,13 +506,13 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       return input;
     }
     if (a?.kind === "dash") {
-      // Keep the charge on the enemy as they move, the same length as it was planned, as long as the new way is
-      // floor all along; otherwise keep the way that was checked, and call the charge off if that one is gone too.
+      // Keep the charge on the enemy as they move, the same length as it was planned, as long as the new end is
+      // floor; otherwise keep the end that was checked, and call the charge off if that one is gone too.
       const len = Math.max(a.minRange, Math.min(a.maxRange, Math.hypot(b.aim.x - b.x, b.aim.z - b.z)));
       const to = leadAim(b, ai, D, tgt, b.cast.time);
       const tl = Math.hypot(to.x - b.x, to.z - b.z) || 1;
       const tracked = { x: b.x + ((to.x - b.x) / tl) * len, z: b.z + ((to.z - b.z) / tl) * len };
-      const open = (end: Vec2) => safeAt(state, end.x, end.z) && pathSolid(state, b.x, b.z, end.x, end.z);
+      const open = (end: Vec2) => safeAt(state, end.x, end.z);
       const planned = reach(b, b.aim, a.maxRange);
       if (targetIsEnemy && open(tracked)) input.aim = tracked;
       else {
@@ -590,9 +589,13 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (slot === "primary") {
           if ((clear || breakable) && td < a.range + 0.5) return press(slot, lead(td));
         } else if (a.onHit.pull) {
-          // A hole between the two of them: the drag ends in it.
-          const pit = targetIsEnemy && !pathSolid(state, p.x, p.z, b.x + nx * a.onHit.pull.stopDistance, b.z + nz * a.onHit.pull.stopDistance);
-          if (targetIsEnemy && clear && d > 3.5 && d < a.range - 0.5 && rng.next() < dt * (pit ? 5 : 1.1) * D.rate) return press(slot, lead(d));
+          // A pull flies over holes: it is a gap closer, not a ring-out.
+          if (targetIsEnemy && clear && d > 3.5 && d < a.range - 0.5 && rng.next() < dt * 1.1 * D.rate) return press(slot, lead(d));
+        } else if (a.onHit.knockback && targetIsEnemy && clear && td < a.range - 1) {
+          // A shove shot: eagerly at an enemy on top of the bot, or with a hole or a wall behind them.
+          const shove = a.onHit.knockback.distance / shoveWeight;
+          const eager = td < 4 || ringOut(shove) || wallBehind(state, b, p, shove);
+          if (rng.next() < dt * (eager ? 6 : 1.2) * D.rate) return press(slot, lead(td));
         } else if (clear && td < a.range - 1 && rng.next() < dt * 1.2 * D.rate) return press(slot, lead(td));
         break;
       }
@@ -640,17 +643,17 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       case "dash": {
         if (!targetIsEnemy || b.root > 0 || d > a.maxRange || d < 1.6) break;
         // As far as the floor allows: the charger stops where the charge ends, what it carries goes a little further.
-        const run = [a.maxRange, (a.maxRange + d) / 2, d + 0.3].find((len) => {
-          const end = { x: b.x + nx * len, z: b.z + nz * len };
-          return safeAt(state, end.x, end.z) && pathSolid(state, b.x, b.z, end.x, end.z);
-        });
+        // Both pass over holes on the way; only the ends matter.
+        const run = [a.maxRange, (a.maxRange + d) / 2, d + 0.3].find((len) => safeAt(state, b.x + nx * len, b.z + nz * len));
         if (run === undefined) break;
         const carried = run - d + a.carry.beyond;
+        const carryEnd = { x: p.x + nx * carried, z: p.z + nz * carried };
+        const dropsThem = !solidAt(state, carryEnd.x, carryEnd.z) && !wallBehind(state, b, p, carried);
         // A charge is wound up in plain sight: from far away the enemy just steps aside. It is worth starting only
         // from close, or at someone who cannot step aside.
         const lands = d < 4.2 || controlled || p.slow > 0;
         if (!lands) break;
-        const chance = ringOut(carried) ? dt * 25 : wallBehind(state, b, p, carried) ? dt * 6 : dt * 0.9 * D.rate;
+        const chance = dropsThem ? dt * 25 : wallBehind(state, b, p, carried) ? dt * 6 : dt * 0.9 * D.rate;
         if (rng.next() < chance) return press(slot, { x: b.x + nx * run, z: b.z + nz * run });
         break;
       }

@@ -816,7 +816,7 @@ describe("destructible arena", () => {
     expect(of(gap.ev, "roundEnd")[0]!.winner).toBe(0);
   });
 
-  it("a knockback or a pull across a hole ends in it; a shield does not help", () => {
+  it("a knockback across a hole ends in it; a shield does not help", () => {
     const s = scene("grakk", "pyra");
     place(s.a, 4, 2);
     place(s.b, 4, 4);
@@ -828,13 +828,46 @@ describe("destructible arena", () => {
     expect(of(ev, "fall")[0]).toMatchObject({ unit: s.b.id, by: s.a.id });
     expect(s.b.dead).toBe(true);
 
+  });
+
+  it("a pull flies over a hole: only a pull that ends in one is a fall", () => {
     const h = scene("grakk", "pyra");
     place(h.a, -5, 1);
     place(h.b, -5, 9);
     hole(h, -5, 5);
     h.press(0, "secondary", -5, 9);
     const pulled = h.run(1.5);
-    expect(of(pulled, "fall")[0]).toMatchObject({ unit: h.b.id, by: h.a.id });
+    expect(of(pulled, "fall")).toHaveLength(0);
+    expect(h.b.dead).toBe(false);
+    expect(h.b.z).toBeLessThan(4);
+
+    const into = scene("grakk", "pyra");
+    place(into.a, -5, 1);
+    place(into.b, -5, 9);
+    expect(tileAt(-5, 2.5)).not.toBe(tileAt(-5, 1));
+    hole(into, -5, 2.5);
+    into.press(0, "secondary", -5, 9);
+    const end = into.run(1.5);
+    expect(of(end, "fall")[0]).toMatchObject({ unit: into.b.id, by: into.a.id });
+  });
+
+  it("a scurry passes over a hole, and ending one on a hole is a fall", () => {
+    const s = scene("gochu", "pyra");
+    place(s.a, -5, 12);
+    place(s.b, 10, -10);
+    hole(s, -5, 9);
+    s.press(0, "mobility", -5, 6);
+    s.run(0.8);
+    expect(s.a.dead).toBe(false);
+    expect(s.a.z).toBeCloseTo(6, 1);
+
+    const d = scene("gochu", "pyra");
+    place(d.a, -5, 12);
+    place(d.b, 10, -10);
+    hole(d, -5, 6);
+    d.press(0, "mobility", -5, 6);
+    const ev = d.run(0.8);
+    expect(of(ev, "fall")[0]).toMatchObject({ unit: d.a.id, by: -1 });
   });
 
   it("a leap carries over a hole, but coming down in one is a fall (and no landing blow)", () => {
@@ -1209,7 +1242,7 @@ describe("Cairn", () => {
     expect(walls(s)).toHaveLength(0);
   });
 
-  it("rams an enemy along: into a wall it is a slam, over a hole it is a fall", () => {
+  it("rams an enemy along: into a wall it is a slam; over a hole both pass, ending on one is a fall", () => {
     const s = scene("cairn", "pyra");
     place(s.a, -4.5, 12);
     place(s.b, -4.5, 9.5);
@@ -1227,9 +1260,19 @@ describe("Cairn", () => {
     place(h.b, -4.5, 9.5);
     h.state.floor.hp[tileAt(-4.5, 5.2)] = 0;
     h.press(0, "mobility", -4.5, 6.6);
-    const fell = h.run(0.8);
-    expect(of(fell, "fall")[0]).toMatchObject({ unit: h.b.id, by: h.a.id });
-    expect(h.a.dead).toBe(false);
+    const over = h.run(0.8);
+    // Carried over the hole and set down beyond it.
+    expect(of(over, "fall")).toHaveLength(0);
+    expect(h.b.z).toBeLessThan(4.5);
+
+    const e = scene("cairn", "pyra");
+    place(e.a, -4.5, 12);
+    place(e.b, -4.5, 9.5);
+    e.state.floor.hp[tileAt(-4.5, 3.6)] = 0;
+    e.press(0, "mobility", -4.5, 6.6);
+    const fell = e.run(0.8);
+    expect(of(fell, "fall")[0]).toMatchObject({ unit: e.b.id, by: e.a.id });
+    expect(e.a.dead).toBe(false);
   });
 
   it("winds the Ram up like any other dangerous attack: a stun during the wind-up stops it for free", () => {
@@ -1380,12 +1423,12 @@ describe("Cairn", () => {
 });
 
 describe("Lune", () => {
-  const lift = lune.abilities.secondary!;
+  const ebb = lune.abilities.secondary!;
   const float = lune.abilities.mobility!;
   const well = lune.abilities.q!;
   const surge = lune.abilities.e!;
   const maelstrom = lune.abilities.ultimate!;
-  if (lift.kind !== "lift" || float.kind !== "hover" || well.kind !== "gravityWell" || surge.kind !== "cone" || maelstrom.kind !== "groundAoe") throw new Error("unexpected Lune kit");
+  if (ebb.kind !== "projectile" || float.kind !== "hover" || well.kind !== "gravityWell" || surge.kind !== "cone" || maelstrom.kind !== "groundAoe") throw new Error("unexpected Lune kit");
   // Shift left Lune's kit when Flight took its slot; the "swap" kind stays in the game, so it is tested on her here.
   const shift = {
     kind: "swap",
@@ -1401,6 +1444,28 @@ describe("Lune", () => {
     pickRadius: 2.6,
     color: "#b9a4ff",
   } satisfies Ability;
+  // Lift left Lune's kit when Ebb took her right click; the "lift" kind stays in the game and is tested on her here.
+  const lift = {
+    kind: "lift",
+    id: "test.lift",
+    name: "Lift",
+    nameRu: "Подъём",
+    descriptionRu: "",
+    icon: "lift",
+    cooldown: 5,
+    castTime: 0.25,
+    castMoveMultiplier: 0.7,
+    range: 9,
+    pickRadius: 2.5,
+    holdTime: 2,
+    throwSpeed: 17,
+    color: "#b9a4ff",
+  } satisfies Ability;
+  const withLift = () => {
+    const kit = lune.abilities as { secondary?: Ability };
+    beforeAll(() => void (kit.secondary = lift));
+    afterAll(() => void (kit.secondary = ebb));
+  };
   const withShift = () => {
     const kit = lune.abilities as { mobility?: Ability };
     beforeAll(() => void (kit.mobility = shift));
@@ -1413,60 +1478,87 @@ describe("Lune", () => {
     return c;
   };
 
-  it("lifts a crate and throws it; without a crate under the cursor nothing happens and nothing is paid", () => {
+  describe("Lift (the kind, kept and tested on her)", () => {
+    withLift();
+
+    it("lifts a crate and throws it; without a crate under the cursor nothing happens and nothing is paid", () => {
+      const s = scene("lune", "grakk");
+      place(s.a, -4.5, 12);
+      place(s.b, -4.5, 4);
+      s.press(0, "secondary", -9, 9);
+      expect(of(s.run(0.4), "lift")).toHaveLength(0);
+      expect(s.a.cooldowns.secondary).toBe(0);
+
+      const crate = crateAt(s, -9, 10);
+      s.press(0, "secondary", -9, 10);
+      const up = s.run(lift.castTime! + 0.1);
+      expect(of(up, "lift")[0]!.obstacle).toBe(crate.id);
+      expect(s.a.held?.id).toBe(crate.id);
+      expect(crate.alive).toBe(false);
+      expect(s.a.cooldowns.secondary).toBeGreaterThan(0);
+
+      s.press(0, "secondary", -4.5, 4);
+      const thrown = s.run(1);
+      expect(of(thrown, "release")[0]).toMatchObject({ obstacle: crate.id, thrown: true });
+      expect(of(thrown, "crateHit")[0]!.target).toBe(s.b.id);
+      expect(s.b.hp).toBe(s.b.maxHp - rules.obstacles.crateHit.damage);
+      expect(crate.alive).toBe(true);
+    });
+
+    it("puts the crate down if it is not thrown in time", () => {
+      const s = scene("lune", "grakk");
+      place(s.a, -4.5, 12);
+      place(s.b, 10, -10);
+      const crate = crateAt(s, -8, 11);
+      s.press(0, "secondary", -8, 11);
+      const ev = s.run(lift.castTime! + lift.holdTime + 0.2);
+      expect(of(ev, "release")[0]).toMatchObject({ obstacle: crate.id, thrown: false });
+      expect(s.a.held).toBeNull();
+      expect(crate.alive).toBe(true);
+      expect(Math.hypot(crate.x - s.a.x, crate.z - s.a.z)).toBeLessThan(2);
+    });
+
+    it("never passes a crate through the arena wall: held at the wall, it is put down beside her", () => {
+      const s = scene("lune", "grakk");
+      const edge = arena.radius - arena.wallMargin;
+      place(s.a, 0.5, edge - 2);
+      place(s.b, 10, -10);
+      const crate = crateAt(s, 0.5, edge - 4);
+      s.press(0, "secondary", 0.5, edge - 4);
+      s.run(lift.castTime! + 0.1);
+      expect(s.a.held?.id).toBe(crate.id);
+      // Up against the wall, looking out over it.
+      s.inputs[0].move = { x: 0, z: 1 };
+      s.inputs[0].aim = { x: 0.5, z: 40 };
+      const ev = s.run(lift.holdTime + 0.3);
+      expect(of(ev, "release")).toHaveLength(1);
+      expect(of(ev, "obstacleFall")).toHaveLength(0);
+      expect(crate.alive).toBe(true);
+      expect(Math.hypot(crate.x, crate.z)).toBeLessThan(arena.radius);
+    });
+  });
+
+  it("Ebb shoves the enemy along its flight and sends a crate in its way on", () => {
     const s = scene("lune", "grakk");
     place(s.a, -4.5, 12);
     place(s.b, -4.5, 4);
-    s.press(0, "secondary", -9, 9);
-    expect(of(s.run(0.4), "lift")).toHaveLength(0);
-    expect(s.a.cooldowns.secondary).toBe(0);
-
-    const crate = crateAt(s, -9, 10);
-    s.press(0, "secondary", -9, 10);
-    const up = s.run(lift.castTime! + 0.1);
-    expect(of(up, "lift")[0]!.obstacle).toBe(crate.id);
-    expect(s.a.held?.id).toBe(crate.id);
-    expect(crate.alive).toBe(false);
-    expect(s.a.cooldowns.secondary).toBeGreaterThan(0);
-
     s.press(0, "secondary", -4.5, 4);
-    const thrown = s.run(1);
-    expect(of(thrown, "release")[0]).toMatchObject({ obstacle: crate.id, thrown: true });
-    expect(of(thrown, "crateHit")[0]!.target).toBe(s.b.id);
-    expect(s.b.hp).toBe(s.b.maxHp - rules.obstacles.crateHit.damage);
-    expect(crate.alive).toBe(true);
-  });
+    const ev = s.run(ebb.castTime! + 0.8);
+    expect(of(ev, "projectileEnd").filter((e) => e.abilityId === ebb.id)[0]!.reason).toBe("hit");
+    expect(s.b.hp).toBe(s.b.maxHp - ebb.onHit.damage);
+    // Shoved away from her, by the distance over Grakk's weight.
+    expect(s.b.z).toBeCloseTo(4 - ebb.onHit.knockback!.distance / grakk.stats.weight, 1);
 
-  it("puts the crate down if it is not thrown in time", () => {
-    const s = scene("lune", "grakk");
-    place(s.a, -4.5, 12);
-    place(s.b, 10, -10);
-    const crate = crateAt(s, -8, 11);
-    s.press(0, "secondary", -8, 11);
-    const ev = s.run(lift.castTime! + lift.holdTime + 0.2);
-    expect(of(ev, "release")[0]).toMatchObject({ obstacle: crate.id, thrown: false });
-    expect(s.a.held).toBeNull();
-    expect(crate.alive).toBe(true);
-    expect(Math.hypot(crate.x - s.a.x, crate.z - s.a.z)).toBeLessThan(2);
-  });
-
-  it("never passes a crate through the arena wall: held at the wall, it is put down beside her", () => {
-    const s = scene("lune", "grakk");
-    const edge = arena.radius - arena.wallMargin;
-    place(s.a, 0.5, edge - 2);
-    place(s.b, 10, -10);
-    const crate = crateAt(s, 0.5, edge - 4);
-    s.press(0, "secondary", 0.5, edge - 4);
-    s.run(lift.castTime! + 0.1);
-    expect(s.a.held?.id).toBe(crate.id);
-    // Up against the wall, looking out over it.
-    s.inputs[0].move = { x: 0, z: 1 };
-    s.inputs[0].aim = { x: 0.5, z: 40 };
-    const ev = s.run(lift.holdTime + 0.3);
-    expect(of(ev, "release")).toHaveLength(1);
-    expect(of(ev, "obstacleFall")).toHaveLength(0);
-    expect(crate.alive).toBe(true);
-    expect(Math.hypot(crate.x, crate.z)).toBeLessThan(arena.radius);
+    const c = scene("lune", "grakk");
+    place(c.a, -4.5, 12);
+    place(c.b, -4.5, 2);
+    const crate = crateAt(c, -4.5, 8);
+    c.press(0, "secondary", -4.5, 2);
+    const hit = c.run(ebb.castTime! + 1.2);
+    expect(of(hit, "projectileEnd").filter((e) => e.abilityId === ebb.id)[0]!.reason).toBe("blocked");
+    expect(of(hit, "crateHit")[0]?.target).toBe(c.b.id);
+    expect(c.b.hp).toBeLessThan(c.b.maxHp);
+    expect(crate.z).toBeLessThan(8);
   });
 
   describe("Shift (the swap kind)", () => {
@@ -1718,40 +1810,44 @@ describe("Lune", () => {
     expect(s.state.floor.hp[tileAt(-4.5 + maelstrom.radius - 0.3, 5)]).toBe(arena.floor.hp);
   });
 
-  it("bot keeps Lift aimed at the crate during wind-up instead of snapping onto the enemy", () => {
-    const state = createMatch({
-      seed: 7,
-      mode: "duel",
-      players: [
-        { champion: "lune", controller: "bot", difficulty: "hard" },
-        { champion: "grakk", controller: "human" },
-      ],
-    });
-    const bot = championOfTeam(state, 0);
-    const enemy = championOfTeam(state, 1);
-    const still = emptyInput();
-    for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, [null, still]);
-    for (const u of state.units) {
-      if (u.kind === "companion") {
-        u.dead = true;
-        u.respawn = 1e9;
-      }
-    }
-    place(bot, -4.5, 6);
-    place(enemy, -4.5, -4);
-    const crate = state.obstacles.find((o) => o.kind === "crate")!;
-    crate.x = -4.5;
-    crate.z = 11;
-    for (const slot of ["primary", "mobility", "q", "e", "companion"] as const) bot.cooldowns[slot] = 10;
+  describe("Lift bot", () => {
+    withLift();
 
-    const ev: SimEvent[] = [];
-    for (let i = 0; i < Math.round(4 / TICK_DT); i++) {
-      still.aim = { x: bot.x, z: bot.z };
-      ev.push(...step(state, [null, still]));
-      if (of(ev, "lift").length > 0) break;
-    }
-    expect(of(ev, "lift")[0]).toMatchObject({ unit: bot.id, obstacle: crate.id });
-    expect(of(ev, "castCancel").filter((e) => e.abilityId === "lune.lift")).toHaveLength(0);
+    it("bot keeps Lift aimed at the crate during wind-up instead of snapping onto the enemy", () => {
+      const state = createMatch({
+        seed: 7,
+        mode: "duel",
+        players: [
+          { champion: "lune", controller: "bot", difficulty: "hard" },
+          { champion: "grakk", controller: "human" },
+        ],
+      });
+      const bot = championOfTeam(state, 0);
+      const enemy = championOfTeam(state, 1);
+      const still = emptyInput();
+      for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, [null, still]);
+      for (const u of state.units) {
+        if (u.kind === "companion") {
+          u.dead = true;
+          u.respawn = 1e9;
+        }
+      }
+      place(bot, -4.5, 6);
+      place(enemy, -4.5, -4);
+      const crate = state.obstacles.find((o) => o.kind === "crate")!;
+      crate.x = -4.5;
+      crate.z = 11;
+      for (const slot of ["primary", "mobility", "q", "e", "companion"] as const) bot.cooldowns[slot] = 10;
+
+      const ev: SimEvent[] = [];
+      for (let i = 0; i < Math.round(4 / TICK_DT); i++) {
+        still.aim = { x: bot.x, z: bot.z };
+        ev.push(...step(state, [null, still]));
+        if (of(ev, "lift").length > 0) break;
+      }
+      expect(of(ev, "lift")[0]).toMatchObject({ unit: bot.id, obstacle: crate.id });
+      expect(of(ev, "castCancel").filter((e) => e.abilityId === lift.id)).toHaveLength(0);
+    });
   });
 });
 

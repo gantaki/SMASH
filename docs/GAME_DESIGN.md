@@ -110,21 +110,21 @@ Rules that follow from this:
 
 | Type | Example | Notes |
 |---|---|---|
-| Projectile skill-shot | Fire Bolt, Fireball, Harpoon, Moonshard (a volley: `burst`) | Line telegraph during the wind-up (its width is the projectile's hitbox). Movement slowed while winding up. Blocked by pillars, walls, the arena wall and the orb, and damages what blocks it. Flies above the ground: never hurts the floor. |
+| Projectile skill-shot | Fire Bolt, Fireball, Harpoon, Moonshard (a volley: `burst`), Ebb (a shove shot) | Line telegraph during the wind-up (its width is the projectile's hitbox). Movement slowed while winding up. Blocked by pillars, walls, the arena wall and the orb, and damages what blocks it. Flies above the ground: never hurts the floor. |
 | Delayed ground AoE | Ring of Fire, Meteor | Circle telegraph that fills over the delay, with a ring closing in on its edge: when it touches, it explodes. **Strikes the ground**: damages the floor tiles under it as well as walls (§2.4). |
 | Melee cone | Cleave, Shield Bash | Short wind-up with a cone telegraph, then a cone flash. Above the ground: hurts walls, not the floor. |
 | Mobility | Blink, Leap | Teleport or arc movement. A leap is airborne (holes do not matter until it lands) and its landing strikes the ground. |
 | Stance / self-buff | Counter, Flame Shield | Timed windows. |
 | Channel | Whirlwind | Unstoppable, damage pulses. |
 | Raised wall | Raise Wall, Colosseum | A wall (or a ring of them) that stands for a few seconds: blocks both sides, can be broken, can be slammed into. Telegraph: its footprint. |
-| Charge | Ram | A short wind-up with the path drawn on the ground, then a run that carries the first enemy in front of it: into a wall it is a slam, over a hole a fall. The charger falls too if he runs over a hole. |
+| Charge | Ram | A short wind-up with the path drawn on the ground, then a run that carries the first enemy in front of it: into a wall it is a slam. Charger and carried enemy pass over holes on the way (§2.4): only where each of them ends matters, so a carry that ends over a hole is a fall. |
 | Brace | Stoneskin | A second of taking nothing (no damage, no control) and not moving (walking into him moves the walker), then a burst that throws everyone back. The burst's area fills up as it comes. |
 | Ground line | Shatter | A shock along a line: strikes the ground (cracks every tile it crosses), and bursts the caster's own wall if one stands on it. |
-| Lift and throw | Lift | Picks up the crate under the cursor; a second press throws it. No crate, no cast. |
+| Lift and throw | (no champion right now) | Picks up the crate under the cursor; a second press throws it. No crate, no cast. Was Lune's right click; the kind is kept and tested. |
 | Swap | (no champion right now) | Trades places with the unit or crate under the cursor, in plain sight. No target, no cast. Was Lune's Shift; the kind is kept and tested. |
 | Flight | Flight | Off the ground, like a leap that can be steered: cannot be shoved, pulled or dragged, passes over holes, crates, wood barriers and erupting rifts, cannot cast. Tall walls (whatever blocks sight, §2.5), the orb and the arena wall still stop it. Comes down where it ends.
 | Gravity well | Gravity Well | A circle in front of the caster for a few seconds: enemy projectiles that enter it are swallowed, and the floor under its middle takes damage on a clock until it breaks. Moves nobody. |
-| Scurry | Side Scuttle | Fast ground dash that slips past champions and leaves lingering chili-sauce hazard zones on solid ground. |
+| Scurry | Side Scuttle | Fast ground dash that slips past champions and leaves lingering chili-sauce hazard zones on solid ground. Passes over holes (§2.4); ending on one is a fall. |
 | Ground zone | Side Scuttle trail, Crab Ramen broth | Lingering floor puddle that ticks damage, burn, and slow on enemies standing inside (airborne/leaping units ignore it). |
 
 ### Status effects
@@ -161,7 +161,7 @@ Material tells the rule at a glance:
 | **Concrete** walls (240 HP, 6 × 1.2 m, taller than a champion) | Block movement, projectiles and **sight** (§2.5). Take damage like everything else, darken as HP drops, and break **for the rest of the round**: opening a wall is possible, and expensive. |
 | **Stone** pillars (120 HP) | Round, block movement, projectiles and sight; break for the rest of the round. Not on the current arena; the kind is kept for others. |
 | **Wood** barriers (60 HP, low) | Block movement and projectiles, **not sight**. Take damage from projectiles, AoEs, melee, slams and flying crates; look damaged as HP drops; break **for the rest of the round**. |
-| **Crates** (40 HP) | Movable. Pushed by knockback abilities, pulled by Harpoon and by the Moon, picked up and thrown by Lune. A crate moving faster than 3.5 m/s hits an enemy for 12 dmg and knocks them back 2.5 m (which can chain into a slam). Everything that hits a crate also damages it; a broken crate is **gone for the rest of the round**, so crates are ammunition that runs out. |
+| **Crates** (40 HP) | Movable. Pushed by knockback abilities, pulled by Harpoon and by the Moon, sent flying by Lune's Ebb. A crate moving faster than 3.5 m/s hits an enemy for 12 dmg and knocks them back 2.5 m (which can chain into a slam). Everything that hits a crate also damages it; a broken crate is **gone for the rest of the round**, so crates are ammunition that runs out. |
 | **Raised walls** (40 HP) | Made by abilities (Cairn). Stand for a few seconds, block both sides **and sight**, can be broken and slammed into, then crumble. |
 
 Every obstacle **drops into the abyss when the floor tile under its centre goes** (§2.4): a pillar can be removed by breaking the floor it stands on, a crate that slides over a hole or out through a gap in the wall is gone.
@@ -227,7 +227,9 @@ Walls take the ability's damage number. The floor takes the ability's own `floor
 **The abyss.** Whatever has no floor under its centre falls, and a fall is **death on the spot**: no health, shield or counter matters. (Instant death is the rule *for now*; alternatives are in §8.)
 
 - Walking, blinking or landing a leap onto a hole or out through a gap: a fall.
-- A **knockback or a pull across a hole**, or out through a gap: a fall, credited to whoever did it (so is a fall while being dragged by a Maelstrom or the Moon's well). Where the wall section still stands, the same shove is a slam.
+- A **knockback across a hole**, or out through a gap: a fall, credited to whoever did it (so is a fall while being dragged by a Maelstrom or the Moon's well). Where the wall section still stands, the same shove is a slam.
+- **Fast movement passes over holes; only where it ends counts.** A pull (Harpoon, and Grakk pulled to his Hound), being carried by a charge (Ram), the charge itself and a scurry (Side Scuttle) travel over the holes on their way, as a leap does. If the movement ends over a hole it is a fall, credited to whoever pulled or carried (the charger or the scurrier falls on their own account). Why the split: a shove *pushes* the body along the floor, and a 3–5 m shove over a hole is the ring-out the arena is built around; a pull or a dash is a yank through the air, and dropping its victim into every crack on the way turned the Harpoon into an 11 m kill button (§8).
+- Slow drags (the Maelstrom's whirl, the Moon's well) are walking-speed, along the floor: a hole on the way is a fall.
 - A champion **in the air during a leap** is not falling: holes only matter where it lands. Landing on a hole is a fall, without the landing blow.
 - **Flying companions** (the Wisp) ignore holes. Walking ones (the Hound) fall when thrown or when the floor goes from under them, and come back after the usual 15 s on the nearest floor; on their own they walk along the edge of a hole, never into it.
 - Pillars, walls and crates fall with the tile under their centre (§2.2). The orb hovers and does not care.
@@ -305,12 +307,12 @@ HP 170 · speed 6.0 m/s · weight 0.9 (light: shoved 11% further). Kites, applie
 
 ### Grakk — Warrior, melee
 
-HP 220 · speed 6.4 m/s · weight 1.2 (heavy: shoved 17% less). Closes distance, hooks, doesn't let go.
+HP 220 · speed 6.1 m/s · weight 1.2 (heavy: shoved 17% less). Was 6.4 m/s: the toughest-but-one and the fastest-but-one at once broke the "tougher is slower" rule, and bots won 85–90% of Grakk–Gochu games. Closes distance, hooks, doesn't let go.
 
 | Slot | Ability | Behaviour | Starting values |
 |---|---|---|---|
 | LMB | Cleave | Melee cone | Wind-up 0.28 s (move ×0.8), range 2.9 m, ±60°, 14 dmg + fading snare 25% over 0.6 s, cd 0.37 s. Empowered: 26 dmg + slow 50% 1.5 s. On-hit VFX: **Ink Blade Hit** (Spine) |
-| RMB | Harpoon | Hook | Wind-up 0.35 s (move ×0.4), 17.4 m/s, range 11 m, 10 dmg, pulls target to 1.5 m, cd 6 s. Pulls crates; hitting the Hound pulls Grakk to it |
+| RMB | Harpoon | Hook | Wind-up 0.35 s (move ×0.4), 17.4 m/s, range 11 m, 10 dmg, pulls target to 1.5 m (over holes: only the spot where the pull ends counts, §2.4), cd 6 s. Pulls crates; hitting the Hound pulls Grakk to it |
 | Space | Leap | Arc jump | Up to 8 m in 0.55 s, landing marker shown. Landing r 2.4 m: 14 dmg + slow 40% 1.5 s, **floor 34**, cd 7 s |
 | Q | Counter | Stance | 1 s, move ×0.5. Negates a hit; attacker within 8 m: stun 1 s + 12 dmg; empowers next LMB for 3 s, cd 9.5 s |
 | E | Shield Bash | Melee cone | Wind-up 0.25 s, range 3.1 m, ±52°, 10 dmg + stun 0.5 s, knockback 3 m; **slam: stun 1.2 s, +10 dmg**; pushes crates, cd 8 s |
@@ -333,21 +335,21 @@ HP 240 · speed 5.9 m/s · weight 1.25 (the heaviest: shoved 20% less). Rebuilds
 
 ### Lune — Moon priestess, manipulator
 
-HP 170 · speed 6.5 m/s · weight 0.85 (the lightest: shoved 18% further). Marks the enemy with her shards and cashes the marks in with what she moves: Surge, crates, the Maelstrom. She moves the enemy, the objects on the field and herself. Her kills are ring-outs and crates.
+HP 170 · speed 6.5 m/s · weight 0.85 (the lightest: shoved 18% further). Marks the enemy with her shards and cashes the marks in with what she moves: Ebb at range, Surge up close, crates, the Maelstrom. She moves the enemy, the objects on the field and herself. Her kills are ring-outs and crates.
 
-The volley and the mark replaced a single 8 dmg shard (16 dmg/s, the weakest basic attack): bots won about 40% of her matchups with it (20% against Grakk), and she had nothing to do between cooldowns. The shards alone are still modest; the damage is in the combo shards → Surge or a crate (9 + 10 + 12 = 31).
+The volley and the mark replaced a single 8 dmg shard (16 dmg/s, the weakest basic attack): bots won about 40% of her matchups with it (20% against Grakk), and she had nothing to do between cooldowns. The shards alone are still modest; the damage is in the combo shards → Ebb (9 + 8 + 12 = 29, from range) or shards → Surge (9 + 10 + 12 = 31).
 
 | Slot | Ability | Behaviour | Starting values |
 |---|---|---|---|
 | LMB | Moonshard | Projectile volley | Wind-up 0.2 s (move ×0.65, also while the volley is out), then **3 shards 0.08 s apart**, each aimed at the cursor as it is then: 26 m/s, range 11 m, 3 dmg + fading snare 25% over 0.5 s + **a moon mark**; cd 0.34 s from the first shard (a volley every 0.54 s, 16.7 dmg/s if all land). A stun or shove cuts the volley short. **Moon mark**: up to 3 stacks, 3 s, refreshed by each shard; her next blow that is not a shard (Surge, a crate she threw or sent flying, the Moon's crates, Maelstrom) spends them for **+4 dmg per stack** (+12 for a full volley). Burns and zones do not spend them; another champion's blow neither |
-| RMB | Lift | Lift and throw | Wind-up 0.25 s. Picks up a crate within 2.5 m of the cursor and 9 m of her; second press throws it at 17 m/s (12 dmg + knockback 2.5 m, as any flying crate); put down after 2 s if not thrown. cd 5 s from the pick-up |
+| RMB | Ebb | Shove shot | Wind-up 0.35 s (move ×0.5), heavy, 19 m/s, range 12 m, hitbox r 0.5 m, 8 dmg + knockback 3 m along its flight (slam); **spends moon marks** (8 + 12 after a full volley). A crate in its way is sent on at 16 m/s and hits like any flying crate. cd 5.5 s |
 | Space | Flight | Flight | 1.5 s, move ×1.25 (about 12 m): no knockback, no pull, no falling; passes over holes, crates and wood barriers, not over concrete or raised walls; cannot cast. Ending it over a hole is a fall. cd 7 s |
 | Q | Gravity Well | Gravity well | Instant. A well of r 1.8 m opens 2.6 m in front of her for 2 s: enemy projectiles that fly into it are swallowed (her own pass). Every 0.5 s the tiles within 1.3 m of its middle take **floor 50**: cracked at 0.5 s, crumbling from 1 s, a hole 3–4 tiles wide at 2.5 s. It moves nobody: the hole is a moat she chooses, and a ring-out for whoever is shoved over it. cd 9.5 s |
 | E | Surge | Melee cone | Wind-up 0.25 s, range 3.2 m, ±45°, 10 dmg + knockback 3.5 m; crates fly about 7 m. cd 6.5 s |
 | R | Moon | Companion command | See §2.1 |
 | X | Maelstrom | Delayed AoE | 100 energy, wind-up 0.3 s, max range 11 m, r 3.5 m; for 0.9 s enemies inside are dragged to the middle at 4.5 m/s, then 26 dmg + root 0.6 s, **floor 100 within 2.2 m**: the middle drops, the rim of it stays |
 
-Changed from the first concept sheets to fit the game as it is now: Cairn is a melee champion (the Pebble shot became a maul swing); Q and E trade places on both (Q defends, E strikes); the ultimate is on X; companions have no free default behaviour (§2.1), so the Boulder does not walk beside Cairn blocking shots and the Moon does not orbit Lune; Lift takes crates only (not companions, and there are no barrels); Maelstrom's hole is a real one (§2.4), so it stays for the round instead of closing after 4 s.
+Changed from the first concept sheets to fit the game as it is now: Cairn is a melee champion (the Pebble shot became a maul swing); Q and E trade places on both (Q defends, E strikes); the ultimate is on X; companions have no free default behaviour (§2.1), so the Boulder does not walk beside Cairn blocking shots and the Moon does not orbit Lune; the crate-lifting Lift was replaced by Ebb (it was a dead button once the four crates were broken, and gave her nothing against a melee dive); Maelstrom's hole is a real one (§2.4), so it stays for the round instead of closing after 4 s.
 
 ### Gochu — Crab infiltrator, melee skirmisher
 
@@ -386,12 +388,15 @@ Rules for inventing a champion. How one is drawn (line, palettes, portraits, ico
 - **Anyone can be a champion.** Humans are not the default: beasts, constructs, spirits, undead, things with too many arms are all welcome, as long as the silhouette reads from the top-down camera and the kit fills the seven slots. (Pyra and Grakk happen to be human and stay human.)
 - **Start from one sentence**: what this champion does to the enemy's position. "Keeps them away and punishes where they stand" (Pyra), "drags them in and doesn't let go" (Grakk). The kit, the companion and the look follow from it.
 - **Fill the slots by their roles** (table above): LMB and RMB attack, Space escapes, Q defends, E strikes or controls. A new champion should feel familiar under the fingers in the first ten seconds.
+- **No button that depends on a resource that runs out.** Crates break and do not come back; a skill that does nothing without one is a dead slot for the rest of the round (Lune's Lift). Let objects *add* to a skill (Ebb sends a crate on), never *gate* it.
+- **Decide what each movement does over a hole** (§2.4): a shove (knockback) is the ring-out tool and drops the enemy into the first hole it slides over; a pull, a carry, a charge or a scurry flies over holes and only its end point counts; a slow drag (a whirl, a well) is along the floor. A long instant-death line from range (a pull through every hole on the way) is not allowed.
 - **Give the kit a way to move an enemy** and decide what it combines with: a wall (slam), a hole or a gap in the wall (ring-out), a rift, the zone, a delayed AoE, the companion (§2.3). A knockback with nothing to push into is a wasted button.
 - **Decide how the kit takes the arena apart** (§2.4): which abilities strike the ground and how hard (`floorDamage`), and which only break walls. A kit with no ground strike cannot make holes and has to use the ones the enemy makes.
 - **One hard defensive tool, not two.** A kit with a counter and a shield and an escape has no weakness to play around. A veil (stealth) counts as the defensive tool.
 - **The companion extends the kit** (§2.1); it never covers the kit's weakness for free.
 - **Pick a palette nobody else owns** before any art is made; it also sets the signature `color` in content (telegraphs, VFX, UI).
-- **Stats**: three numbers the player sees: `hp`, `moveSpeed` and `weight`, within the reference ranges above. A champion that is tougher or heavier is slower or shorter-ranged. No hidden stats (armour, crit, attack speed): the same hit always takes the same number off.
+- **Stats**: three numbers the player sees: `hp`, `moveSpeed` and `weight`, within the reference ranges above. A champion that is tougher or heavier is slower or shorter-ranged: rank the roster by HP and by speed, and a champion near the top of both (Grakk at 220 HP and 6.4 m/s) needs a reason or a nerf.
+- **Every basic attack gives the kit something to do between cooldowns.** If it is weak by design, it should set up the rest of the kit (Lune's marks are spent by her other blows), so the player is never only waiting. No hidden stats (armour, crit, attack speed): the same hit always takes the same number off.
 
 ### Adding content
 
@@ -405,9 +410,9 @@ Rules for inventing a champion. How one is drawn (line, palettes, portraits, ico
 
 Same rules as players, no cheating: a bot produces the same per-tick input a human does (move, aim, pressed slots) and waits out the same wind-ups. Ability usage is decided per ability kind, so a champion built from existing kinds gets a working bot. Difficulty scales reaction time, aim error, target leading, dodge chance and ability use rate. Behaviours: keep preferred range, strafe, dodge projectiles and AoEs, use mobility/counter defensively, contest the orb, avoid the zone and erupting rifts, command the companion, attack the player's companion when it is close, shoot through breakable wood cover, look for slams (Shield Bash / Flame Shield with a wall behind the target). Grakk bot combos *Hound pins → Harpoon to the Hound*.
 
-Per kind, for the newer mechanics: a gravity well is opened toward a shot that is about to hit, or in front of a heavy shot being wound up (as a wall is); a wall goes behind the enemy (something to slam them into) or in front of a heavy shot being wound up; a charge is used when it ends on floor, and eagerly when the enemy would be carried into a wall or a hole; a brace answers a hit it sees coming or a Leap landing on it, never on a tile that is about to drop; a held crate is thrown as soon as there is a line; a float answers a shove or a hook being wound up, or gets a bot off a tile that is about to drop; a swap takes a bot away from an enemy on top of it, to the crate furthest from that enemy. A charge is started only from close or at an enemy who cannot step aside, and is kept on the enemy through its wind-up. In 2v2 a bot fights the nearest enemy still standing.
+Per kind, for the newer mechanics: a gravity well is opened toward a shot that is about to hit, or in front of a heavy shot being wound up (as a wall is); a wall goes behind the enemy (something to slam them into) or in front of a heavy shot being wound up; a charge is used when it ends on floor (holes on the way do not matter), and eagerly when the carry would end in a wall or over a hole; a shove shot (Ebb) is fired eagerly at an enemy within 4 m or with a wall or a hole behind them; a brace answers a hit it sees coming or a Leap landing on it, never on a tile that is about to drop; a held crate is thrown as soon as there is a line; a float answers a shove or a hook being wound up, or gets a bot off a tile that is about to drop; a swap takes a bot away from an enemy on top of it, to the crate furthest from that enemy. A charge is started only from close or at an enemy who cannot step aside, and is kept on the enemy through its wind-up. In 2v2 a bot fights the nearest enemy still standing.
 
-Bots and the abyss (§2.4): a bot predicts its own path a third of a second ahead (with its momentum) and steers around holes, crumbling tiles and gaps in the wall; walks off a crumbling tile by the shortest way and jumps off if walking is too slow; never blinks or leaps onto a hole. It looks for ring-outs: it shoves when the enemy has a hole or a gap behind them, and throws the Harpoon when there is a hole between the two of them.
+Bots and the abyss (§2.4): a bot predicts its own path a third of a second ahead (with its momentum) and steers around holes, crumbling tiles and gaps in the wall; walks off a crumbling tile by the shortest way and jumps off if walking is too slow; never blinks, leaps, charges or scurries onto a hole. It looks for ring-outs: it shoves when the enemy has a hole or a gap behind them. (A pull flies over holes, so the Harpoon is no longer thrown for one.)
 
 ---
 
@@ -560,12 +565,12 @@ tests/           repo-wide guards (architecture rules)
 - Is WebSocket good enough at real-world latency, or is WebRTC needed early?
 - 3D character pipeline: who makes models and animations (Mixamo, AI-generated, outsourced)?
 - Companions are summon-only now (§2.1). Does a companion that is on the field for 3–6 s per 25 energy still feel like *your* companion, or like one more ability with a model? Should the cheapest thing it does (the Wisp's sparks) go up to make the summon worth it?
-- Crates are ammunition that runs out (40 HP, no respawn). Four per round is little for Lune, whose Lift needs one: more crates on the arena, or a crate drop during the round?
-- Cairn and Lune are first drafts, and after the Ram and the Boulder got their wind-ups the bots that play them are the weakest: in bot batches (normal, 40 matches a pairing) Cairn wins 47% against Grakk, 22% against Pyra and 60% against Lune; Lune won 17% against Pyra and 5% against Grakk with her old single-shard basic attack; with the Moonshard volley and moon marks (November 2026, 40 matches a pairing) she wins 43% against Pyra, 25% against Grakk, 67% against Cairn and 73% against Gochu. Cairn mirrors still end in the abyss far more than anything else. Bots do not play walls, swaps, crates or a telegraphed charge the way a person would, so these say more about the bots than about the kits: playtest before tuning.
+- Crates are ammunition that runs out (40 HP, no respawn). Four per round is little; Lune's Ebb and Moon use them but no longer depend on them: more crates on the arena, or a crate drop during the round?
+- Cairn and Lune are first drafts, and after the Ram and the Boulder got their wind-ups the bots that play them are the weakest: in bot batches (normal, 40 matches a pairing) Cairn wins 47% against Grakk, 22% against Pyra and 60% against Lune; Lune won 17% against Pyra and 5% against Grakk with her old single-shard basic attack; with the Moonshard volley, moon marks and Ebb, and Grakk at 6.1 m/s (November 2026, 100 matches a pairing) she wins 44% against Pyra, 36% against Grakk, 59% against Cairn and 76% against Gochu. Gochu is now the weakest bot: 49% against Pyra, 9% against Grakk, 26% against Cairn, 24% against Lune; his melee ambush runs into Counter and into heavier melee kits. Cairn mirrors still end in the abyss far more than anything else. Bots do not play walls, swaps, crates or a telegraphed charge the way a person would, so these say more about the bots than about the kits: playtest before tuning.
 - Lune's Gravity Well makes a hole on every cast (cd 9.5 s), where Ring of Fire needs two on the same spot. Does the floor run out too fast in her matches (tiles lost per round in bot batches)? If so: smaller `floorRadius`, or damage that only cracks.
 - 2v2: with four ground-strikers the floor may go too fast, and a Colosseum or a Maelstrom catches two. Is 100 HP per tile still right for four players? Should allies' walls block allies?
 - Slam frequency: with this obstacle density, are slams too common?
-- **A fall is instant death** (§2.4), by decision, for now. With it a round can end at full health from one shove, and Harpoon across a hole is a kill at 11 m. Alternatives if that proves too swingy: heavy damage plus a respawn at the edge, or a fall only being lethal below some health.
+- **A fall is instant death** (§2.4), by decision, for now. With it a round can end at full health from one shove, (Harpoon across a hole was a kill at 11 m until pulls started passing over holes.) Alternatives if that proves too swingy: heavy damage plus a respawn at the edge, or a fall only being lethal below some health.
 - Destruction pacing: tile 100 HP, Ring of Fire 50, Leap 34, Meteor 100, crumble 1.5 s. In bot batches Pyra loses 13–37 tiles a round, Grakk mirrors lose none (they end in 10 s, and Grakk needs three landings on one spot). Should every kit have a faster way to open the floor? Should basic attacks chip it?
 - Nothing is rebuilt during a round any more (wood walls used to come back after 20 s). With crates, walls and pillars all gone for good, does a long round run out of things to slam into and throw? Is that the point (the late round is about the abyss), or does the arena need more cover to start with?
 - Sudden death and destruction overlap: the message already says "the arena is collapsing", but the zone only deals damage and rifts only burn. Should sudden death drop the outer rings instead of shrinking a damage zone, and should a rift's eruption crack the tiles along it?

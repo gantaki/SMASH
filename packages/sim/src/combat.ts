@@ -293,12 +293,14 @@ export function knock(
     source: creditOf(ctx.state, source ?? undefined)?.id ?? -1,
     slamStun: slamStun || rules.slam.stun,
     slamDamage,
+    skim: carried,
   };
   cancelCast(ctx, t);
 }
 
 /**
- * Drags `t` toward the point, stopping `stopDistance` short of it. Pulls do not slam, but a drag over a hole is a fall.
+ * Yanks `t` toward the point, stopping `stopDistance` short of it. Pulls do not slam, and fly over holes: only the
+ * spot where the pull ends has to be floor.
  * `source`: champion credited if it is (-1 when a champion pulls itself).
  */
 export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: number, duration: number, source = -1): void {
@@ -308,7 +310,7 @@ export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: 
   const dz = toZ - t.z;
   const d = Math.hypot(dx, dz) || 1;
   const go = Math.max(0, d - stopDistance);
-  t.forced = { vx: ((dx / d) * go) / duration, vz: ((dz / d) * go) / duration, time: duration, kind: "pull", source, slamStun: 0, slamDamage: 0 };
+  t.forced = { vx: ((dx / d) * go) / duration, vz: ((dz / d) * go) / duration, time: duration, kind: "pull", source, slamStun: 0, slamDamage: 0, skim: true };
   cancelCast(ctx, t);
 }
 
@@ -354,7 +356,11 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       return;
     }
   }
-  if (f.time <= FORCED_EPS) t.forced = null;
+  if (f.time <= FORCED_EPS) {
+    // A pull or a carry that ends over a hole is a fall credited to whoever moved them (terrain.ts reads draggedBy).
+    if (f.skim) t.draggedBy = f.source;
+    t.forced = null;
+  }
 }
 
 /** `rimSegment`: the section of the arena wall that was hit, or -1 when it was an obstacle. */

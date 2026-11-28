@@ -9,7 +9,7 @@ export const grakk: Champion = {
   roleRu: "Воин · ближний бой",
   blurbRu: "Сокращает дистанцию, ловит гарпуном и не отпускает. Много здоровья.",
   playable: true,
-  stats: { hp: 220, moveSpeed: 6.4, radius: 0.7, weight: 1.2 },
+  stats: { hp: 220, moveSpeed: 6.1, radius: 0.7, weight: 1.2 },
   color: GOLD,
   particles: ["#ffe073", "#d9730d"],
   companion: hound,

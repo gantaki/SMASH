@@ -28,6 +28,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
   well: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
   float: '<circle cx="12" cy="9" r="5"/><path d="M6 19c2-1 4-1 6 0s4 1 6 0"/>',
+  ebb: '<path d="M14 4a8 8 0 1 0 0 16a6 6 0 1 1 0-16z"/><path d="M15 12h7M19 9l3 3-3 3"/>',
   surge: '<path d="M3 16c3 0 3-4 6-4s3 4 6 4 3-4 6-4"/><path d="M3 10c3 0 3-4 6-4s3 4 6 4 3-4 6-4"/>',
   moon: '<path d="M16 3a9 9 0 1 0 5 13 7 7 0 0 1-5-13z"/>',
   maelstrom: '<path d="M12 12a1.5 1.5 0 1 1 1.5 1.5 3.5 3.5 0 1 1-3.5-5 5.5 5.5 0 1 1-5.5 5.5 7.5 7.5 0 0 1 7.5-7.5"/>',
