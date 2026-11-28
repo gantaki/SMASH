@@ -1569,6 +1569,79 @@ describe("Lune", () => {
     // The rim of the whirl stays to stand on.
     expect(s.state.floor.hp[tileAt(-4.5 + maelstrom.radius - 0.3, 5)]).toBe(arena.floor.hp);
   });
+
+  it("bot keeps Lift aimed at the crate during wind-up instead of snapping onto the enemy", () => {
+    const state = createMatch({
+      seed: 7,
+      mode: "duel",
+      players: [
+        { champion: "lune", controller: "bot", difficulty: "hard" },
+        { champion: "grakk", controller: "human" },
+      ],
+    });
+    const bot = championOfTeam(state, 0);
+    const enemy = championOfTeam(state, 1);
+    const still = emptyInput();
+    for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, [null, still]);
+    for (const u of state.units) {
+      if (u.kind === "companion") {
+        u.dead = true;
+        u.respawn = 1e9;
+      }
+    }
+    place(bot, -4.5, 6);
+    place(enemy, -4.5, -4);
+    const crate = state.obstacles.find((o) => o.kind === "crate")!;
+    crate.x = -4.5;
+    crate.z = 11;
+    for (const slot of ["primary", "mobility", "q", "e", "companion"] as const) bot.cooldowns[slot] = 10;
+
+    const ev: SimEvent[] = [];
+    for (let i = 0; i < Math.round(4 / TICK_DT); i++) {
+      still.aim = { x: bot.x, z: bot.z };
+      ev.push(...step(state, [null, still]));
+      if (of(ev, "lift").length > 0) break;
+    }
+    expect(of(ev, "lift")[0]).toMatchObject({ unit: bot.id, obstacle: crate.id });
+    expect(of(ev, "castCancel").filter((e) => e.abilityId === "lune.lift")).toHaveLength(0);
+  });
+
+  it("bot keeps Shift aimed at a far crate during wind-up instead of swapping with the melee enemy", () => {
+    const state = createMatch({
+      seed: 7,
+      mode: "duel",
+      players: [
+        { champion: "lune", controller: "bot", difficulty: "hard" },
+        { champion: "grakk", controller: "human" },
+      ],
+    });
+    const bot = championOfTeam(state, 0);
+    const enemy = championOfTeam(state, 1);
+    const chase = emptyInput();
+    for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, [null, chase]);
+    for (const u of state.units) {
+      if (u.kind === "companion") {
+        u.dead = true;
+        u.respawn = 1e9;
+      }
+    }
+    place(bot, -4.5, 6);
+    place(enemy, -4.5, 4);
+    const crate = state.obstacles.find((o) => o.kind === "crate")!;
+    crate.x = -4.5;
+    crate.z = 12;
+    for (const slot of ["primary", "secondary", "q", "e", "companion"] as const) bot.cooldowns[slot] = 10;
+
+    const ev: SimEvent[] = [];
+    for (let i = 0; i < Math.round(4 / TICK_DT); i++) {
+      chase.move = { x: bot.x - enemy.x, z: bot.z - enemy.z };
+      chase.aim = { x: bot.x, z: bot.z };
+      ev.push(...step(state, [null, chase]));
+      if (of(ev, "swap").length > 0) break;
+    }
+    expect(of(ev, "swap")[0]).toMatchObject({ unit: bot.id, obstacle: crate.id, target: -1 });
+    expect(of(ev, "castCancel").filter((e) => e.abilityId === "lune.shift")).toHaveLength(0);
+  });
 });
 
 describe("training mode", () => {

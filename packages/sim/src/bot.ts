@@ -356,8 +356,9 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const wallSlot = findSlot(b, (a) => a.kind === "wall");
     const heavyShot = enemyAbility?.kind === "projectile" && p.cast.slot !== "primary";
     if (wallSlot && acting && heavyShot && d > 4.5 && rng.next() < D.dodge * dt * 12) return press(wallSlot, { x: b.x + nx * 2.4, z: b.z + nz * 2.4 });
-    // A shove or a hook is coming: float through it.
-    const moves = enemyAbility && "onHit" in enemyAbility && (enemyAbility.onHit.knockback || enemyAbility.onHit.pull);
+    // A shove, a charge or a hook is coming: float through it.
+    const moves =
+      enemyAbility?.kind === "dash" || (enemyAbility && "onHit" in enemyAbility && (enemyAbility.onHit.knockback || enemyAbility.onHit.pull));
     if (hoverSlot && acting && moves && d < 12 && p.cast.time < 0.2 && rng.next() < D.dodge * 0.5) return press(hoverSlot, p);
   } else ai.castSeen = false;
   // Someone is about to land on the bot: brace for it.
@@ -480,6 +481,11 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // While winding up, keep tracking the target with the right lead for that ability.
   if (b.cast) {
     const a = abilityOf(b, b.cast.slot);
+    if (a?.kind === "lift" || a?.kind === "swap") {
+      // Aimed at a chosen crate (not the enemy): keep the planned point during the wind-up.
+      input.aim = { ...b.aim };
+      return input;
+    }
     if (a?.kind === "dash") {
       // Keep the charge on the enemy as they move, the same length as it was planned, as long as the new way is
       // floor all along; otherwise keep the way that was checked, and call the charge off if that one is gone too.
