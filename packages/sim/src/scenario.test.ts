@@ -1,6 +1,6 @@
 // Scripted scenarios: each gameplay rule gets a small deterministic situation (CLAUDE.md rule 5).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { arena, boulder, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, training, wisp, type Ability, type AbilitySlot } from "@smash/content";
+import { arena, boulder, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, owl, quill, training, wisp, type Ability, type AbilitySlot } from "@smash/content";
 import {
   TICK_DT,
   championOfSlot,
@@ -18,6 +18,7 @@ import {
   step,
   tileAt,
   trainingCommand,
+  trapVisibleTo,
   visibleTo,
   wallBehind,
   type ChampionUnit,
@@ -2107,8 +2108,236 @@ describe("Gochu", () => {
   });
 });
 
+describe("Quill", () => {
+  const ab = quill.abilities;
+  const longshot = ab.secondary as Extract<Ability, { kind: "chargeShot" }>;
+  const recoil = ab.mobility as Extract<Ability, { kind: "recoil" }>;
+  const trap = ab.e as Extract<Ability, { kind: "trap" }>;
+  const impaler = ab.ultimate as Extract<Ability, { kind: "projectile" }>;
+
+  it("Quill Shot bounces once off a wall and hits what it was banked at", () => {
+    const s = scene("quill", "grakk");
+    // The concrete wall beside the middle has its face at x = 7.4: bank the shot off it.
+    place(s.a, 3, -1.5);
+    place(s.b, 3, 1.5);
+    s.press(0, "primary", 7.4, 0);
+    s.run(1);
+    expect(of(s.events, "projectileBounce").length).toBe(1);
+    expect(s.b.hp).toBe(s.b.maxHp - 11);
+  });
+
+  it("a ricochet is spent after one bounce: the next wall stops the shot", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, 3, 2);
+    place(s.b, -14, 2);
+    // Straight into the wall: it comes straight back, past Quill, and stops at nothing on the way to its range.
+    s.press(0, "primary", 8, 2);
+    const ev = s.run(1.2);
+    expect(of(ev, "projectileBounce").length).toBe(1);
+    expect(of(ev, "projectileEnd")[0]?.reason).toBe("expired");
+    expect(s.a.hp).toBe(s.a.maxHp);
+  });
+
+  it("Longshot let go early flies short and soft; held to the end it goes through and pins against a wall", () => {
+    const s = scene("quill", "grakk");
+    // A lane with nothing in the way (the wood barriers stand in front of the spawns, the crates beside the middle).
+    place(s.a, -6, -4);
+    place(s.b, -6, 10);
+    s.press(0, "secondary", -6, 10);
+    s.run(0.3);
+    s.press(0, "secondary", -6, 10);
+    s.run(TICK_DT);
+    const short = s.state.projectiles[0]!;
+    expect(short.range).toBeLessThan(12);
+    expect(short.pierce).toBe(false);
+    expect(short.onHit.knockback).toBeUndefined();
+    s.run(1.5);
+    // 14 m away: the short shot falls short of him.
+    expect(s.b.hp).toBe(s.b.maxHp);
+
+    s.a.cooldowns.secondary = 0;
+    place(s.b, -6, 5);
+    s.press(0, "secondary", -6, 5);
+    s.run((longshot.castTime ?? 0) + TICK_DT);
+    const full = s.state.projectiles[0]!;
+    expect(full.pierce).toBe(true);
+    expect(full.range).toBeCloseTo(longshot.range.max);
+    s.run(0.6);
+    expect(s.b.hp).toBe(s.b.maxHp - longshot.fullOnHit.damage);
+    expect(s.b.z).toBeGreaterThan(5 + 2);
+  });
+
+  it("Longshot released before its shortest charge waits for it, then fires at once", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, 0, -4);
+    place(s.b, 10, 8);
+    s.press(0, "secondary", 0, 8);
+    s.run(0.05);
+    s.press(0, "secondary", 0, 8);
+    s.run(0.1);
+    expect(s.state.projectiles.length).toBe(0);
+    expect(s.a.cast).not.toBeNull();
+    s.run(longshot.minCharge);
+    expect(s.state.projectiles.length).toBe(1);
+    expect(s.a.cast).toBeNull();
+  });
+
+  it("Recoil sprays in front and throws Quill back the other way", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, 0, 2);
+    place(s.b, 0, 4.5);
+    s.press(0, "mobility", 0, 4.5);
+    s.run(0.5);
+    expect(s.b.hp).toBe(s.b.maxHp - recoil.cone.onHit.damage);
+    expect(currentSlow(s.b)).toBeGreaterThan(0);
+    expect(s.a.z).toBeCloseTo(2 - recoil.distance, 1);
+    expect(s.a.cooldowns.mobility).toBeGreaterThan(0);
+  });
+
+  it("Recoil over a hole is a fall, and a root keeps Quill from recoiling", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, 0, 2);
+    place(s.b, 10, 10);
+    s.a.root = 1;
+    s.press(0, "mobility", 0, 4);
+    s.run(0.1);
+    expect(s.a.scurry).toBeNull();
+    s.a.root = 0;
+    s.state.floor.hp[tileAt(0, -1.5)] = 0;
+    s.press(0, "mobility", 0, 4);
+    s.run(0.5);
+    expect(s.a.dead).toBe(true);
+    expect(of(s.events, "fall").some((e) => e.unit === s.a.id)).toBe(true);
+  });
+
+  it("Quill Coat turns a Fireball back at Pyra; it is Quill's shot now", () => {
+    const s = scene("quill", "pyra");
+    place(s.a, -6, 2);
+    place(s.b, -6, 10);
+    s.press(1, "secondary", -6, 2);
+    // Bristle when the fireball is close.
+    for (let i = 0; i < 120 && !s.state.projectiles.some((p) => Math.abs(p.z - s.a.z) < 3); i++) s.run(TICK_DT);
+    expect(s.state.projectiles.length).toBe(1);
+    s.press(0, "q", -6, 10);
+    s.run(1.2);
+    expect(of(s.events, "reflect").length).toBe(1);
+    expect(s.a.hp).toBe(s.a.maxHp);
+    expect(s.b.hp).toBeLessThanOrEqual(s.b.maxHp - 20);
+    expect(of(s.events, "damage").some((e) => e.target === s.b.id && e.source === s.a.id)).toBe(true);
+  });
+
+  it("Quill Coat does nothing against a melee swing", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, 0, 0);
+    place(s.b, 0, 2);
+    s.press(0, "q", 0, 2);
+    s.run(TICK_DT);
+    expect(s.a.reflect).toBeGreaterThan(0);
+    s.press(1, "primary", 0, 0);
+    s.run(0.5);
+    expect(s.a.hp).toBe(s.a.maxHp - 14);
+  });
+
+  it("Spike Trap is seen while it arms, then only up close; it roots the first enemy that walks onto it", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, 0, -6);
+    place(s.b, 0, 6);
+    s.press(0, "e", 0, 0);
+    s.run((trap.castTime ?? 0) + 0.1);
+    const t = s.state.traps[0]!;
+    expect(t).toBeDefined();
+    expect(trapVisibleTo(s.state, 1, t)).toBe(true);
+    s.run(trap.armTime);
+    expect(trapVisibleTo(s.state, 1, t)).toBe(false);
+    expect(trapVisibleTo(s.state, 0, t)).toBe(true);
+    // Grakk walks toward it: he makes it out within 3 m, but too late.
+    s.inputs[1].move = { x: 0, z: -1 };
+    for (let i = 0; i < 120 && Math.hypot(s.b.x - t.x, s.b.z - t.z) > trap.revealRange - 0.1; i++) s.run(TICK_DT);
+    expect(trapVisibleTo(s.state, 1, t)).toBe(true);
+    s.run(1);
+    expect(s.state.traps.length).toBe(0);
+    expect(s.b.hp).toBe(s.b.maxHp - trap.onHit.damage);
+    expect(of(s.events, "trapEnd").some((e) => e.sprung)).toBe(true);
+    expect(of(s.events, "status").some((e) => e.unit === s.b.id && e.status === "root")).toBe(true);
+  });
+
+  it("Spike Trap: not on a hole, two at most, gone with its tile, and a leap passes over it", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, 0, -6);
+    place(s.b, 12, 6);
+    s.state.floor.hp[tileAt(0, 0)] = 0;
+    s.press(0, "e", 0, 0);
+    s.run(0.5);
+    expect(s.state.traps.length).toBe(0);
+    expect(s.a.cooldowns.e).toBe(0);
+    for (const x of [-3, 3, 5]) {
+      s.a.cooldowns.e = 0;
+      s.press(0, "e", x, -3);
+      s.run(0.5);
+    }
+    expect(s.state.traps.map((t) => t.x)).toEqual([3, 5]);
+    // The tile under one drops: the trap goes with it.
+    const tile = tileAt(3, -3);
+    s.state.floor.hp[tile] = 0;
+    s.state.floor.crumbling.push({ tile, time: TICK_DT });
+    s.run(0.1);
+    expect(s.state.traps.map((t) => t.x)).toEqual([5]);
+    // Grakk leaps right over the other one.
+    place(s.b, 5, 1);
+    s.press(1, "mobility", 5, -7);
+    s.run(0.2);
+    expect(s.b.leap).not.toBeNull();
+    const leapedOver = s.state.traps.length;
+    expect(leapedOver).toBe(1);
+  });
+
+  it("the Owl sees a veiled champion and a hidden trap from 6 m", () => {
+    const s = scene("gochu", "quill", { companions: true });
+    place(s.a, 0, 0);
+    place(s.b, 0, 12);
+    s.press(0, "q", 0, 12);
+    s.run(0.1);
+    expect(veiledFrom(s.state, 1, s.a)).toBe(true);
+    const bird = out(companionOf(s.state, s.b)!);
+    place(bird, owl.revealRange! - 0.5, 0);
+    bird.mode = "sentry";
+    bird.modeTime = 5;
+    bird.tx = bird.x;
+    bird.tz = bird.z;
+    expect(veiledFrom(s.state, 1, s.a)).toBe(false);
+    expect(visibleTo(s.state, 1, s.a)).toBe(true);
+  });
+
+  it("Impaler goes through a champion and the companion behind him, shoving both", () => {
+    const s = scene("quill", "grakk", { companions: true });
+    place(s.a, 0, -6);
+    place(s.b, 0, 0);
+    const dog = out(companionOf(s.state, s.b)!);
+    place(dog, 0, 3);
+    dog.mode = "sentry";
+    dog.modeTime = 5;
+    dog.tx = 0;
+    dog.tz = 3;
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 0, 0);
+    s.run((impaler.castTime ?? 0) + 0.6);
+    expect(of(s.events, "projectilePierce").length).toBe(2);
+    expect(s.b.hp).toBeLessThanOrEqual(s.b.maxHp - impaler.onHit.damage);
+    expect(dog.hp).toBeLessThan(hound.hp);
+  });
+
+  it("a bot charges Longshot and lets it go", () => {
+    const s = scene("quill", "pyra", { controllers: ["bot", "human"] });
+    place(s.a, 0, -5);
+    place(s.b, 0, 6);
+    let fired = false;
+    for (let i = 0; i < 600 && !fired; i++) fired = of(s.run(TICK_DT), "abilityFire").some((e) => e.abilityId === longshot.id);
+    expect(fired).toBe(true);
+  });
+});
+
 describe("bots", () => {
-  const ids = ["pyra", "grakk", "cairn", "lune", "gochu"] as const;
+  const ids = ["pyra", "grakk", "cairn", "lune", "gochu", "quill"] as const;
   for (const a of ids) {
     for (const b of ids) {
       it(`${a} vs ${b} finishes a match`, () => {

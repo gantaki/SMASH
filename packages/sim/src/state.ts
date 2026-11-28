@@ -158,6 +158,14 @@ export interface ChampionUnit extends UnitBase {
   /** Seconds left unseen by enemies (see VeilAbility and vision.ts `veiledFrom`). */
   veil: number;
   veilSlot: AbilitySlot | null;
+  /** Seconds left turning enemy projectiles back (ReflectAbility). */
+  reflect: number;
+  reflectSlot: AbilitySlot | null;
+  /**
+   * How full a charged shot was when it fired (0..1): set when it is let go early, read and reset to 1 by the
+   * chargeShot behaviour. A wind-up that runs its course is a full charge.
+   */
+  charge: number;
   empowered: number;
   zoneTick: number;
   riftTick: number;
@@ -221,6 +229,11 @@ export interface Projectile {
   hook: boolean;
   throughCompanion: CompanionInteraction | null;
   abilityId: string | null;
+  /** Bounces off walls left (ProjectileSpec.ricochet). */
+  bounces: number;
+  /** Flies on through what it hits; `hits` are the units it has already hit. */
+  pierce: boolean;
+  hits: number[];
 }
 
 export interface GroundEffect {
@@ -291,6 +304,24 @@ export interface Obstacle {
   source: string;
   /** Champion holding this crate overhead, or -1. A held crate is off the field (`alive` is false) until thrown or put down. */
   heldBy: number;
+}
+
+/** A trap set by an ability (TrapAbility): armed after `armTime`, then hidden from the enemy until stepped on. */
+export interface Trap {
+  id: number;
+  owner: number;
+  team: Team;
+  x: number;
+  z: number;
+  radius: number;
+  /** Seconds since it was set. */
+  age: number;
+  armTime: number;
+  /** Seconds it lasts once armed. */
+  duration: number;
+  revealRange: number;
+  onHit: OnHit;
+  abilityId: string;
 }
 
 /** A Colosseum: while it stands, slams inside its radius hit harder. */
@@ -400,6 +431,7 @@ export interface MatchState {
   rifts: Rift[];
   arenas: ArenaZone[];
   wells: GravityWell[];
+  traps: Trap[];
   /** Bot scratch data, by player slot. */
   bots: BotState[];
   training: { dummyMoves: boolean; dummyDir: 1 | -1; dummyTime: number };
@@ -485,6 +517,9 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     counterSlot: null,
     veil: 0,
     veilSlot: null,
+    reflect: 0,
+    reflectSlot: null,
+    charge: 1,
     empowered: 0,
     zoneTick: 0,
     riftTick: 0,
@@ -626,6 +661,7 @@ export function createMatch(config: MatchConfig): MatchState {
     rifts: [],
     arenas: [],
     wells: [],
+    traps: [],
     bots: config.players.map(() => newBotState()),
     training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval },
     nextId: id + 1,
@@ -660,6 +696,7 @@ export function startRound(state: MatchState): void {
   state.obstacles = state.obstacles.filter((o) => o.kind !== "wall");
   state.arenas = [];
   state.wells = [];
+  state.traps = [];
   state.floor = newFloor();
   state.rim = newRim();
   for (const o of state.obstacles) {

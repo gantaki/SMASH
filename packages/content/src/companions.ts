@@ -109,3 +109,29 @@ export const kimchiJar: CompanionDef = {
   },
   color: "#ff5c8a",
 };
+
+export const owl: CompanionDef = {
+  id: "owl",
+  name: "Owl",
+  nameRu: "Сова",
+  hp: 40,
+  radius: 0.45,
+  moveSpeed: 7,
+  commandSpeed: 13,
+  flying: true,
+  follow: { angleDeg: 137, distance: 1.7 },
+  attack: {
+    kind: "ranged",
+    projectile: {
+      speed: 12,
+      range: 9,
+      radius: 0.22,
+      onHit: { damage: 3, slow: { amount: 0.2, duration: 0.5, fading: true } },
+      visual: { core: "#f4f0dc", glow: "#e455c8", size: 0.13 },
+      cratePush: 1,
+    },
+  },
+  command: { kind: "sentry", maxRange: 11, duration: 7, interval: 1, range: 8 },
+  revealRange: 6,
+  color: "#c9b48a",
+};

@@ -35,6 +35,10 @@ function speedMultiplier(u: ChampionUnit): number {
     const a = abilityOf(u, u.veilSlot);
     if (a?.kind === "veil") m *= a.moveMultiplier;
   }
+  if (u.reflect > 0 && u.reflectSlot) {
+    const a = abilityOf(u, u.reflectSlot);
+    if (a?.kind === "reflect") m *= a.moveMultiplier;
+  }
   return m;
 }
 
@@ -125,11 +129,14 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
   if (D.time <= 0 || blocked) u.dash = null;
 }
 
-/** One tick of an agile scurry: moves fast, slips past champions, leaves trail zones on solid ground, stops at solid hits. */
+/**
+ * One tick of an agile scurry: moves fast, slips past champions, leaves trail zones on solid ground, stops at solid
+ * hits. A recoil (RecoilAbility) is the same motion without a trail.
+ */
 function scurry(ctx: Ctx, u: ChampionUnit): void {
   const S = u.scurry!;
   const a = abilityOf(u, S.slot);
-  if (a?.kind !== "scurry") {
+  if (a?.kind !== "scurry" && a?.kind !== "recoil") {
     u.scurry = null;
     return;
   }
@@ -145,7 +152,7 @@ function scurry(ctx: Ctx, u: ChampionUnit): void {
     u.scurry = null;
     return;
   }
-  if (a.trail && a.trail.count > 1 && S.total > 0) {
+  if (a.kind === "scurry" && a.trail && a.trail.count > 1 && S.total > 0) {
     const progress = (S.total - Math.max(0, S.time)) / S.total;
     const target = Math.min(a.trail.count, 1 + Math.floor(progress * (a.trail.count - 1) + 1e-6));
     while (S.dropped < target) {
@@ -188,6 +195,8 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   if (u.hover <= 0) u.hoverSlot = null;
   u.veil = dec(u.veil, dt);
   if (u.veil <= 0) u.veilSlot = null;
+  u.reflect = dec(u.reflect, dt);
+  if (u.reflect <= 0) u.reflectSlot = null;
   if (u.shieldTime > 0) {
     u.shieldTime = dec(u.shieldTime, dt);
     if (u.shieldTime <= 0) u.shield = 0;

@@ -5,7 +5,7 @@ import { applyOnHit, damageFloor, damageObstacle, damageRim, damageStructuresInA
 import type { Ctx } from "./context.ts";
 import { rimPenetration, solidAt } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
-import { companionOf, creditOf, isAirborne, unitById, type Projectile, type Unit } from "./state.ts";
+import { champions, companionOf, creditOf, isAirborne, unitById, type ChampionUnit, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -54,6 +54,9 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     hook: !!opts.hook,
     throughCompanion: opts.throughCompanion ?? null,
     abilityId: opts.abilityId ?? null,
+    bounces: spec.ricochet ?? 0,
+    pierce: !!spec.pierce,
+    hits: [],
   };
   state.projectiles.push(p);
   ctx.events.push({ t: "projectileSpawn", id: p.id, owner: owner.id, abilityId: p.abilityId, x: p.x, z: p.z });
@@ -82,6 +85,10 @@ export function updateProjectiles(ctx: Ctx): void {
     // The arena wall stops it and takes the hit; through a gap it flies on over the abyss until its range runs out.
     const wall = rimPenetration(state, p.x, p.z, cfg.wallMargin);
     if (wall) {
+      if (p.bounces > 0) {
+        bounce(ctx, p, wall.nx, wall.nz, wall.depth);
+        continue;
+      }
       damageRim(ctx, wall.segment, p.onHit.damage, p.x, p.z);
       endProjectile(ctx, i, "blocked");
       continue;
@@ -89,6 +96,12 @@ export function updateProjectiles(ctx: Ctx): void {
     // A gravity well of the other team swallows it.
     if (state.wells.some((w) => w.team !== p.team && Math.hypot(p.x - w.x, p.z - w.z) < w.radius + p.radius)) {
       endProjectile(ctx, i, "swallowed");
+      continue;
+    }
+    // A champion bristling with quills turns it back at whoever fired it.
+    const mirror = reflector(ctx, p);
+    if (mirror) {
+      reflect(ctx, p, mirror);
       continue;
     }
     const owner = unitById(state, p.owner);
@@ -117,8 +130,15 @@ export function updateProjectiles(ctx: Ctx): void {
     }
 
     let blocked = false;
+    let bounced = false;
     for (const o of state.obstacles) {
-      if (!o.alive || !obstaclePenetration(o, p.x, p.z, p.radius)) continue;
+      const pen = obstaclePenetration(o, p.x, p.z, p.radius);
+      if (!pen) continue;
+      if (p.bounces > 0 && o.kind !== "crate") {
+        bounce(ctx, p, pen.nx, pen.nz, pen.depth);
+        bounced = true;
+        break;
+      }
       damageObstacle(ctx, o, p.onHit.damage);
       if (o.kind === "crate" && o.alive) {
         if (p.hook && owner) {
@@ -143,18 +163,104 @@ export function updateProjectiles(ctx: Ctx): void {
       endProjectile(ctx, i, "blocked");
       continue;
     }
+    if (bounced) continue;
 
     let hit = false;
     for (const t of hittables(ctx, p.team)) {
+      const key = t === "orb" ? -1 : t.id;
+      if (p.pierce && p.hits.includes(key)) continue;
       const pos = targetPos(ctx, t);
       if (Math.hypot(p.x - pos.x, p.z - pos.z) >= p.radius + pos.radius) continue;
       // Pulls drag the target to the caster, knockbacks push along the flight direction.
       const origin = p.onHit.pull && owner ? owner : { x: p.x - p.vx, z: p.z - p.vz };
       applyOnHit(ctx, t, p.onHit, credit ?? owner ?? null, origin.x, origin.z);
+      // Through and on (the orb still stops it, as it stops every shot): the hit is shown, the shot keeps flying.
+      if (p.pierce && t !== "orb") {
+        p.hits.push(key);
+        ctx.events.push({ t: "projectilePierce", id: p.id, x: p.x, z: p.z, abilityId: p.abilityId, team: p.team });
+        continue;
+      }
       hit = true;
       break;
     }
     if (hit) endProjectile(ctx, i, "hit");
+  }
+}
+
+/** Bounces a projectile off a surface with push-out normal (nx, nz): mirrored about it and moved back out. */
+function bounce(ctx: Ctx, p: Projectile, nx: number, nz: number, depth: number): void {
+  const dot = p.vx * nx + p.vz * nz;
+  // Only when it is going into the surface (it could still be inside after a bounce off a corner).
+  if (dot < 0) {
+    p.vx -= 2 * dot * nx;
+    p.vz -= 2 * dot * nz;
+  }
+  p.x += nx * depth;
+  p.z += nz * depth;
+  p.bounces--;
+  ctx.events.push({ t: "projectileBounce", id: p.id, x: p.x, z: p.z, abilityId: p.abilityId });
+}
+
+/** The enemy champion turning this projectile back right now, if it touches one. */
+function reflector(ctx: Ctx, p: Projectile): ChampionUnit | null {
+  for (const u of champions(ctx.state)) {
+    if (u.team === p.team || u.dead || u.reflect <= 0) continue;
+    if (Math.hypot(p.x - u.x, p.z - u.z) < p.radius + u.radius) return u;
+  }
+  return null;
+}
+
+/**
+ * Turns a projectile back at whoever fired it (straight back when they are gone) and makes it `by`'s: its team,
+ * its credit, a fresh range. A reflected hook pulls toward `by`, a reflected split no longer splits.
+ */
+function reflect(ctx: Ctx, p: Projectile, by: ChampionUnit): void {
+  const shooter = unitById(ctx.state, p.owner);
+  let dx = shooter && !shooter.dead ? shooter.x - p.x : -p.vx;
+  let dz = shooter && !shooter.dead ? shooter.z - p.z : -p.vz;
+  const d = Math.hypot(dx, dz);
+  if (d < 1e-4) {
+    dx = -p.vx;
+    dz = -p.vz;
+  }
+  const l = Math.hypot(dx, dz) || 1;
+  p.vx = (dx / l) * p.speed;
+  p.vz = (dz / l) * p.speed;
+  p.owner = by.id;
+  p.credit = by.id;
+  p.team = by.team;
+  p.dist = 0;
+  p.hits = [];
+  p.throughCompanion = null;
+  // Out of the reflector's body, so it does not touch it again on the next tick.
+  p.x = by.x + (p.vx / p.speed) * (by.radius + p.radius + REFLECT_GAP);
+  p.z = by.z + (p.vz / p.speed) * (by.radius + p.radius + REFLECT_GAP);
+  ctx.events.push({ t: "reflect", unit: by.id, projectile: p.id, x: p.x, z: p.z });
+}
+
+/** Room left between a reflector and the shot it turned back (numerical). */
+const REFLECT_GAP = 0.05;
+
+/** Traps age, arm, spring on the first enemy that walks onto them, and go with the floor under them. */
+export function updateTraps(ctx: Ctx): void {
+  const { state, dt } = ctx;
+  for (let i = state.traps.length - 1; i >= 0; i--) {
+    const t = state.traps[i]!;
+    t.age += dt;
+    // Gone with the floor under it, or worn out.
+    if (!solidAt(state, t.x, t.z) || t.age > t.armTime + t.duration) {
+      state.traps.splice(i, 1);
+      ctx.events.push({ t: "trapEnd", id: t.id, x: t.x, z: t.z, sprung: false });
+      continue;
+    }
+    if (t.age < t.armTime || state.phase !== "fight") continue;
+    const victim = state.units.find(
+      (u) => u.team !== t.team && !u.dead && !isAirborne(state, u) && Math.hypot(u.x - t.x, u.z - t.z) < t.radius + u.radius * rules.areaBodyFactor,
+    );
+    if (!victim) continue;
+    state.traps.splice(i, 1);
+    ctx.events.push({ t: "trapEnd", id: t.id, x: t.x, z: t.z, sprung: true });
+    applyOnHit(ctx, victim, t.onHit, unitById(state, t.owner) ?? null, t.x, t.z);
   }
 }
 

@@ -4,7 +4,7 @@
 import type { AbilitySlot } from "@smash/content";
 import type { Phase } from "./state.ts";
 
-export type StatusKind = "stun" | "slow" | "root" | "burn" | "shield" | "empowered" | "counter" | "brace" | "hover" | "veil";
+export type StatusKind = "stun" | "slow" | "root" | "burn" | "shield" | "empowered" | "counter" | "brace" | "hover" | "veil" | "reflect";
 
 export type ObstacleKind = "stone" | "wood" | "concrete" | "crate" | "wall";
 
@@ -24,6 +24,16 @@ export type SimEvent =
   | { t: "abilityFire"; unit: number; slot: AbilitySlot; abilityId: string; x: number; z: number; aimX: number; aimZ: number; empowered: boolean }
   | { t: "projectileSpawn"; id: number; owner: number; abilityId: string | null; x: number; z: number }
   | { t: "projectileEnd"; id: number; x: number; z: number; reason: ProjectileEndReason; heavy: boolean; abilityId: string | null; team: 0 | 1 }
+  /** A piercing projectile went through a unit (it was hit) and flies on. */
+  | { t: "projectilePierce"; id: number; x: number; z: number; abilityId: string | null; team: 0 | 1 }
+  /** A ricocheting projectile bounced off a wall at (x, z). */
+  | { t: "projectileBounce"; id: number; x: number; z: number; abilityId: string | null }
+  /** `unit` turned an enemy projectile back: it is its own now. */
+  | { t: "reflect"; unit: number; projectile: number; x: number; z: number }
+  /** A trap was set: in plain sight until it arms. */
+  | { t: "trapSet"; id: number; owner: number; x: number; z: number; radius: number; abilityId: string }
+  /** A trap is gone: `sprung` on someone (an onHit follows), or worn out / dropped with its tile / replaced. */
+  | { t: "trapEnd"; id: number; x: number; z: number; sprung: boolean }
   | { t: "groundSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "groundBurst"; id: number; x: number; z: number; radius: number; abilityId: string; falling: boolean }
   | { t: "zoneSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }

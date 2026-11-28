@@ -202,6 +202,8 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   u.hover = 0;
   u.veil = 0;
   u.veilSlot = null;
+  u.reflect = 0;
+  u.reflectSlot = null;
   u.buffer = null;
   ctx.events.push({ t: "death", unit: u.id });
 }

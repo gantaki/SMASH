@@ -4,7 +4,7 @@
 import { getChampion, rules } from "@smash/content";
 import { segmentHitsObstacle } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
-import type { MatchState, Obstacle, Team, Unit } from "./state.ts";
+import { championById, type MatchState, type Obstacle, type Team, type Trap, type Unit } from "./state.ts";
 
 /** True for what cuts a line of sight: concrete, pillars, and (rules.vision) walls raised by abilities. */
 export const blocksSight = (o: Obstacle): boolean =>
@@ -19,6 +19,18 @@ export function sightLine(state: MatchState, a: Vec2, b: Vec2): boolean {
 /** The eyes of a team: its champions and companions that are on the field. */
 export const watchers = (state: MatchState, team: Team): Unit[] => state.units.filter((u) => u.team === team && !u.dead);
 
+/** How close this eye has to be to make out something hidden that shows itself within `range`: farther for a companion that misses nothing (CompanionDef.revealRange). */
+function revealReach(state: MatchState, w: Unit, range: number): number {
+  if (w.kind !== "companion") return range;
+  const owner = championById(state, w.owner);
+  const extra = owner ? getChampion(owner.champion).companion?.revealRange : undefined;
+  return Math.max(range, extra ?? 0);
+}
+
+/** Some eye of `team` is close enough to make out a hidden thing at `p` that shows itself within `range`. */
+const closeEye = (state: MatchState, team: Team, p: Vec2, range: number): boolean =>
+  watchers(state, team).some((w) => Math.hypot(w.x - p.x, w.z - p.z) <= revealReach(state, w, range));
+
 /**
  * A veiled champion (VeilAbility) is out of sight of every eye further than the veil's reveal range, line of sight or
  * not. Its own team always sees it.
@@ -27,7 +39,17 @@ export function veiledFrom(state: MatchState, team: Team, u: Unit): boolean {
   if (u.kind !== "champion" || u.team === team || u.dead || u.veil <= 0 || !u.veilSlot) return false;
   const a = getChampion(u.champion).abilities[u.veilSlot];
   if (a?.kind !== "veil") return false;
-  return !watchers(state, team).some((w) => Math.hypot(w.x - u.x, w.z - u.z) <= a.revealRange);
+  return !closeEye(state, team, u, a.revealRange);
+}
+
+/**
+ * Whether `team` sees a trap (TrapAbility). Its own always; the enemy while it arms (it is set in plain sight), and
+ * after that only from within its reveal range. Unlike units it is not seen from afar along a line of sight: hidden
+ * is the point of it.
+ */
+export function trapVisibleTo(state: MatchState, team: Team, t: Trap): boolean {
+  if (t.team === team || t.age < t.armTime) return true;
+  return closeEye(state, team, t, t.revealRange);
 }
 
 /**
