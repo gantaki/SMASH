@@ -307,14 +307,14 @@ HP 170 · speed 6.0 m/s · weight 0.9 (light: shoved 11% further). Kites, applie
 
 ### Grakk — Warrior, melee
 
-HP 220 · speed 6.1 m/s · weight 1.2 (heavy: shoved 17% less). Was 6.4 m/s: the toughest-but-one and the fastest-but-one at once broke the "tougher is slower" rule, and bots won 85–90% of Grakk–Gochu games. Closes distance, hooks, doesn't let go.
+HP 212 · speed 6.1 m/s · weight 1.2 (heavy: shoved 17% less). Was 220 HP and 6.4 m/s: the toughest-but-one and the fastest-but-one at once broke the "tougher is slower" rule, and bots won 85–90% of Grakk–Gochu games. Second pass (November 2026): HP 220 → 212, Counter stun 1 → 0.75 s, empowered Cleave 26 → 24; his bot average went from 64% to about 50% (100 matches a pairing: 42% against Pyra, 33% against Cairn, 53% against Lune, 74% against Gochu). Closes distance, hooks, doesn't let go.
 
 | Slot | Ability | Behaviour | Starting values |
 |---|---|---|---|
-| LMB | Cleave | Melee cone | Wind-up 0.28 s (move ×0.8), range 2.9 m, ±60°, 14 dmg + fading snare 25% over 0.6 s, cd 0.37 s. Empowered: 26 dmg + slow 50% 1.5 s. On-hit VFX: **Ink Blade Hit** (Spine) |
+| LMB | Cleave | Melee cone | Wind-up 0.28 s (move ×0.8), range 2.9 m, ±60°, 14 dmg + fading snare 25% over 0.6 s, cd 0.37 s. Empowered: 24 dmg + slow 50% 1.5 s. On-hit VFX: **Ink Blade Hit** (Spine) |
 | RMB | Harpoon | Hook | Wind-up 0.35 s (move ×0.4), 17.4 m/s, range 11 m, 10 dmg, pulls target to 1.5 m (over holes: only the spot where the pull ends counts, §2.4), cd 6 s. Pulls crates; hitting the Hound pulls Grakk to it |
 | Space | Leap | Arc jump | Up to 8 m in 0.55 s, landing marker shown. Landing r 2.4 m: 14 dmg + slow 40% 1.5 s, **floor 34**, cd 7 s |
-| Q | Counter | Stance | 1 s, move ×0.5. Negates a hit; attacker within 8 m: stun 1 s + 12 dmg; empowers next LMB for 3 s, cd 9.5 s |
+| Q | Counter | Stance | 1 s, move ×0.5. Negates a hit; attacker within 8 m: stun 0.75 s + 12 dmg; empowers next LMB for 3 s, cd 9.5 s |
 | E | Shield Bash | Melee cone | Wind-up 0.25 s, range 3.1 m, ±52°, 10 dmg + stun 0.5 s, knockback 3 m; **slam: stun 1.2 s, +10 dmg**; pushes crates, cd 8 s |
 | R | Hound | Companion command | See §2.1 |
 | X | Whirlwind | Channel | 100 energy, 2.4 s, move ×1.15, unstoppable, 7 dmg every 0.3 s in r 3.2 m |
