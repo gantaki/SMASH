@@ -32,6 +32,7 @@ accents) all come from it.
 | Grakk | cold steel, deep navy blue | polished gold | dark slate-navy `#141d33` | `#ffc93c` |
 | Cairn | moss green, weathered sandstone grey | bronze | dark moss `#16241a` | `#8fc46b` |
 | Lune | lilac, deep indigo; moon-white hair | silver | dark indigo `#1a1730` | `#b9a4ff` |
+| Gochu | chili-coral pink, creamy noodle-white | black cast iron | deep plum `#2b1020` | `#ff5c8a` |
 
 Rules for a new palette:
 
@@ -72,7 +73,7 @@ the tier must be readable before the picture is.
 | Tier | Slots | Background | Colour | Shape in the UI |
 |---|---|---|---|---|
 | **Plain** | LMB, RMB, Space, Q, E | The palette's dark flat background, empty | Three colours plus ink | Square |
-| **Companion** | R | One flat **bright** colour, empty (Pyra: violet; Grakk: gold-yellow; Cairn: spring green; Lune: periwinkle blue) | Full colour, four or five | **Round** |
+| **Companion** | R | One flat **bright** colour, empty (Pyra: violet; Grakk: gold-yellow; Cairn: spring green; Lune: periwinkle blue; Gochu: coral-rose) | Full colour, four or five | **Round** |
 | **Ultimate** | X | **Bright sunburst** of wide inked rays in the palette's hot colours | Full colour plus a white-hot highlight | **Bigger square in a gold frame** |
 
 Rules for every tier:

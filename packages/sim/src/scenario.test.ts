@@ -1,6 +1,6 @@
 // Scripted scenarios: each gameplay rule gets a small deterministic situation (CLAUDE.md rule 5).
 import { describe, expect, it } from "vitest";
-import { arena, boulder, pyra, grakk, hound, moon, cairn, rules, lune, training, wisp, type AbilitySlot } from "@smash/content";
+import { arena, boulder, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, training, wisp, type AbilitySlot } from "@smash/content";
 import {
   TICK_DT,
   championOfSlot,
@@ -17,6 +17,7 @@ import {
   step,
   tileAt,
   trainingCommand,
+  wallBehind,
   type ChampionUnit,
   type MatchMode,
   type MatchState,
@@ -1629,8 +1630,285 @@ describe("training mode", () => {
   });
 });
 
+describe("Gochu", () => {
+  const scuttle = gochu.abilities.mobility!;
+  const pot = gochu.abilities.q!;
+  const spicy = gochu.abilities.e!;
+  const ramen = gochu.abilities.ultimate!;
+  if (scuttle.kind !== "scurry" || pot.kind !== "counter" || spicy.kind !== "cone" || ramen.kind !== "groundAoe") {
+    throw new Error("unexpected gochu kit");
+  }
+
+  it("Side Scuttle slips through an enemy and drops chili zones that damage, burn, and slow", () => {
+    const s = scene("gochu", "grakk");
+    // Open lane away from the wood wall at (0, 5) and pillar at (7.5, 7.5).
+    place(s.a, 4, 10);
+    place(s.b, 4, 7);
+    s.press(0, "mobility", 4, 3.5);
+    const ev = s.run(scuttle.duration + 0.05);
+    expect(of(ev, "zoneSpawn").length).toBe(scuttle.trail!.count);
+    // Slipped cleanly past Grakk to the far side instead of stopping in front of him.
+    expect(s.a.z).toBeLessThan(s.b.z - 1);
+    expect(s.b.hp).toBeLessThan(s.b.maxHp);
+    expect(s.b.burn).toBeGreaterThan(0);
+    expect(s.b.slow).toBeGreaterThan(0);
+
+    // Airborne champions (mid-leap) ignore ground zones.
+    s.b.hp = s.b.maxHp;
+    s.b.burn = 0;
+    s.b.slow = 0;
+    s.b.leap = { slot: "mobility", x0: 4, z0: 7, x1: 4, z1: 12, t: 0.1, duration: 1 };
+    s.run(scuttle.trail!.zone.tickInterval + 0.05);
+    expect(s.b.hp).toBe(s.b.maxHp);
+  });
+
+  it("Side Scuttle stops at solid obstacles and does not clip through walls", () => {
+    const s = scene("gochu", "grakk");
+    // Wood wall sits at (0, 5).
+    place(s.a, 0, 8);
+    place(s.b, 12, -12);
+    s.press(0, "mobility", 0, 2);
+    s.run(scuttle.duration + 0.05);
+    expect(s.a.z).toBeGreaterThan(5);
+  });
+
+  it("Out of the Pot! negates the hit, slips toward aim onto safe floor, burns the attacker, and empowers Sear Claw", () => {
+    const s = scene("gochu", "pyra");
+    // Clear line of fire in the x = 4 lane.
+    place(s.a, 4, 8);
+    place(s.b, 4, 2);
+    s.press(0, "q", 8.5, 8);
+    s.press(1, "primary", 4, 8);
+    const ev = s.run(0.7);
+    expect(of(ev, "counter")).toHaveLength(1);
+    expect(of(ev, "blink")).toHaveLength(1);
+    expect(s.a.hp).toBe(s.a.maxHp);
+    expect(s.a.dead).toBe(false);
+    expect(s.a.x).toBeGreaterThan(7);
+    expect(s.a.empowered).toBeGreaterThan(0);
+    expect(s.b.hp).toBeLessThan(s.b.maxHp);
+    expect(s.b.burn).toBeGreaterThan(0);
+
+    // Empowered Sear Claw deals empowered damage and burn.
+    place(s.b, s.a.x, s.a.z - 1.8);
+    const hpBefore = s.b.hp;
+    s.press(0, "primary", s.b.x, s.b.z);
+    s.run(0.35);
+    expect(hpBefore - s.b.hp).toBeGreaterThanOrEqual(22);
+  });
+
+  it("Out of the Pot! refuses to slip onto a hole", () => {
+    const s = scene("gochu", "pyra");
+    place(s.a, -4, 8);
+    place(s.b, -4, 2);
+    for (let i = 0; i < floorTiles.length; i++) {
+      if (floorTiles[i]!.x > -3.5) s.state.floor.hp[i] = 0;
+    }
+    s.press(0, "q", 0.5, 8);
+    s.press(1, "primary", -4, 8);
+    s.run(0.7);
+    expect(s.a.dead).toBe(false);
+    expect(solidAt(s.state, s.a.x, s.a.z)).toBe(true);
+  });
+
+  it("Kimchi Jar rolls, burns and knocks enemies back, then serves as cover for a Spicy Crab slam", () => {
+    const s = scene("gochu", "grakk", { companions: true });
+    const pet = companionOf(s.state, s.a)!;
+    // Open lane at x = -10 (clear of crates at (-3.5, 0) / (-12, 7) and pillars at (-7.5, ±7.5)).
+    place(s.a, -10, 8);
+    place(s.b, -10, 2);
+    if (kimchiJar.command.kind !== "roll") throw new Error("expected roll");
+    s.a.energy = rules.energy.max;
+    s.press(0, "companion", -10, 0);
+    const rollEv = s.run(kimchiJar.command.windup + 1.1);
+    expect(of(rollEv, "companionAttack").length).toBeGreaterThanOrEqual(1);
+    expect(s.b.burn).toBeGreaterThan(0);
+    expect(pet.mode).toBe("cover");
+
+    // Place Gochu in front of Grakk with the Kimchi Jar right behind Grakk, then hit with Spicy Crab.
+    place(pet, -10, -2.5);
+    place(s.b, -10, -0.8);
+    place(s.a, -10, 1.2);
+    s.b.forced = null;
+    s.b.stun = 0;
+    const hpBefore = s.b.hp;
+    const petHpBefore = pet.hp;
+    s.press(0, "e", -10, -3);
+    const slamEv = s.run(0.45);
+    expect(of(slamEv, "slam")).toHaveLength(1);
+    expect(s.b.stun).toBeGreaterThan(0.8);
+    expect(s.b.hp).toBeLessThan(hpBefore - spicy.onHit.damage);
+    expect(pet.hp).toBe(petHpBefore - rules.slam.structureDamage);
+  });
+
+  it("Crab Ramen cracks the floor and leaves a simmering broth zone that damages, burns, and slows", () => {
+    const s = scene("gochu", "grakk");
+    place(s.a, 0, 12);
+    place(s.b, 0, 3);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 0, 3);
+    const burst = s.run(ramen.castTime! + ramen.delay + 0.05);
+    expect(of(burst, "groundBurst")).toHaveLength(1);
+    expect(of(burst, "zoneSpawn")).toHaveLength(1);
+    expect(s.state.floor.hp[tileAt(0, 3)]).toBe(arena.floor.hp - ramen.floorDamage);
+    const hpAfterBurst = s.b.hp;
+    s.run(1.2);
+    expect(s.b.hp).toBeLessThan(hpAfterBurst);
+    expect(s.b.slow).toBeGreaterThan(0);
+    expect(s.b.burn).toBeGreaterThan(0);
+  });
+
+  it("continues deterministically from a JSON snapshot while zones are active", () => {
+    const s = scene("gochu", "grakk");
+    place(s.a, 0, 10);
+    place(s.b, 0, 6);
+    s.press(0, "mobility", 0, 4);
+    s.run(0.35);
+    expect(s.state.zones.length).toBeGreaterThan(0);
+    const copy = JSON.parse(JSON.stringify(s.state)) as MatchState;
+    for (let i = 0; i < 120; i++) {
+      step(s.state, [emptyInput(), emptyInput()]);
+      step(copy, [emptyInput(), emptyInput()]);
+    }
+    expect(copy).toEqual(s.state);
+  });
+
+  it("overlapping Side Scuttle zones do not stack damage and stop cleanly before obstacles", () => {
+    const s = scene("gochu", "grakk");
+    // Minimum-length scuttle (2.5 m) puts all 3 zones tightly overlapping.
+    place(s.a, 4, 10);
+    place(s.b, 4, 8.8);
+    s.press(0, "mobility", 4, 7.5);
+    const ev = s.run(scuttle.duration + 0.05);
+    expect(of(ev, "zoneSpawn").length).toBe(3);
+    const zoneHits = of(ev, "damage").filter((e) => e.target === s.b.id && e.dot);
+    // At most 1 zone tick in < 0.5 s (no 3x overlap burst).
+    expect(zoneHits.length).toBeLessThanOrEqual(1);
+    expect(s.b.hp).toBeGreaterThanOrEqual(s.b.maxHp - scuttle.trail!.zone.onTick.damage);
+
+    // Scurrying straight into the wood wall at (0, 5) does not drop a zone inside the wall.
+    place(s.a, 0, 7);
+    s.a.cooldowns.mobility = 0;
+    const beforeZones = s.state.zones.length;
+    s.press(0, "mobility", 0, 2);
+    s.run(scuttle.duration + 0.05);
+    const newZones = s.state.zones.slice(beforeZones);
+    expect(newZones.every((z) => Math.abs(z.z - 5) > 0.35)).toBe(true);
+  });
+
+  it("Out of the Pot! does not slip while Gochu is rooted", () => {
+    const s = scene("gochu", "pyra");
+    place(s.a, 4, 8);
+    place(s.b, 4, 2);
+    s.a.root = 1;
+    s.press(0, "q", 8.5, 8);
+    s.press(1, "primary", 4, 8);
+    s.run(0.7);
+    expect(s.a.x).toBeCloseTo(4, 1);
+    expect(s.a.empowered).toBeGreaterThan(0);
+  });
+
+  it("Out of the Pot! does not damage or burn a braced attacker", () => {
+    const s = scene("gochu", "cairn");
+    place(s.a, 4, 8);
+    place(s.b, 4, 2);
+    s.a.counter = 0.9;
+    s.a.counterSlot = "q";
+    s.b.brace = { slot: "q", time: 0.9 };
+    s.state.projectiles.push({
+      id: 999,
+      owner: s.b.id,
+      credit: s.b.id,
+      team: s.b.team,
+      x: 4,
+      z: 7.5,
+      vx: 0,
+      vz: 15,
+      speed: 15,
+      range: 10,
+      dist: 0,
+      age: 0.1,
+      radius: 0.4,
+      onHit: { damage: 10 },
+      visual: { core: "#fff", glow: "#fff", size: 0.2 },
+      cratePush: 0,
+      hook: false,
+      throughCompanion: null,
+      abilityId: null,
+    });
+    s.run(0.15);
+    expect(s.b.burn).toBe(0);
+    expect(s.b.hp).toBe(s.b.maxHp);
+  });
+
+  it("Out of the Pot! avoids slipping onto the orb next to a hole", () => {
+    const s = scene("gochu", "pyra");
+    s.state.orb.alive = true;
+    s.state.orb.hp = arena.orb.hp;
+    place(s.a, 0, 4.5);
+    place(s.b, -4, 4.5);
+    for (let i = 0; i < floorTiles.length; i++) {
+      if (floorTiles[i]!.z < -0.2 && Math.hypot(floorTiles[i]!.x, floorTiles[i]!.z) < 3) s.state.floor.hp[i] = 0;
+    }
+    s.press(0, "q", 0, 0);
+    s.press(1, "primary", 0, 4.5);
+    s.run(0.7);
+    expect(s.a.dead).toBe(false);
+    expect(solidAt(s.state, s.a.x, s.a.z)).toBe(true);
+  });
+
+  it("HazardZones ignore flying companions, never spawn on holes, and vanish when floor drops", () => {
+    const s = scene("gochu", "pyra", { companions: true });
+    const wispPet = out(companionOf(s.state, s.b)!);
+    wispPet.mode = "sentry";
+    wispPet.modeTime = 99;
+    place(wispPet, 4, 8);
+    place(s.a, 4, 10);
+    s.press(0, "mobility", 4, 6);
+    s.run(0.8);
+    expect(wispPet.hp).toBe(wispPet.maxHp);
+
+    // Crab Ramen over a hole does not spawn a lingering zone; over intact floor vanishes if floor drops.
+    s.a.energy = rules.energy.max;
+    s.state.floor.hp[tileAt(-4, 4)] = 0;
+    s.press(0, "ultimate", -4, 4);
+    s.run(ramen.castTime! + ramen.delay + 0.1);
+    expect(s.state.zones.some((z) => Math.hypot(z.x + 4, z.z - 4) < 0.5)).toBe(false);
+
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 4, -4);
+    s.run(ramen.castTime! + ramen.delay + 0.1);
+    expect(s.state.zones.some((z) => Math.hypot(z.x - 4, z.z + 4) < 0.5)).toBe(true);
+    s.state.floor.hp[tileAt(4, -4)] = 0;
+    s.run(0.05);
+    expect(s.state.zones.some((z) => Math.hypot(z.x - 4, z.z + 4) < 0.5)).toBe(false);
+  });
+
+  it("resting Kimchi Jar blocks champion movement and scurry, and wallBehind detects it", () => {
+    const s = scene("gochu", "grakk", { companions: true });
+    const pet = out(companionOf(s.state, s.a)!);
+    pet.mode = "cover";
+    pet.modeTime = 4;
+    place(pet, -10, 0);
+    place(s.b, -10, 1.5);
+    place(s.a, -10, 3.5);
+    expect(wallBehind(s.state, s.a, s.b, 3)).toBe(true);
+
+    // Walking straight into the jar does not pass through its radius.
+    s.inputs[1].move = { x: 0, z: -1 };
+    s.run(0.5);
+    expect(Math.hypot(s.b.x - pet.x, s.b.z - pet.z)).toBeGreaterThanOrEqual(s.b.radius + pet.radius - 0.05);
+
+    // Scurrying toward the jar stops at the jar instead of passing through it.
+    place(s.a, -10, 2.5);
+    s.press(0, "mobility", -10, -2.5);
+    s.run(scuttle.duration + 0.05);
+    expect(s.a.z).toBeGreaterThan(pet.z);
+  });
+});
+
 describe("bots", () => {
-  const ids = ["pyra", "grakk", "cairn", "lune"] as const;
+  const ids = ["pyra", "grakk", "cairn", "lune", "gochu"] as const;
   for (const a of ids) {
     for (const b of ids) {
       it(`${a} vs ${b} finishes a match`, () => {

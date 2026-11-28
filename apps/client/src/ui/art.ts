@@ -6,8 +6,9 @@ const ABILITY_ICON_IDS = [
   ...["cleave", "hook", "leap", "bash", "counter", "paw", "whirl"],
   ...["maul", "wall", "ram", "stoneskin", "shatter", "boulder", "colosseum"],
   ...["shard", "lift", "swap", "float", "surge", "moon", "maelstrom"],
+  ...["claw", "tteok", "scuttle", "pot", "spicycrab", "kimchi", "ramen"],
 ] as const;
-const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune"] as const;
+const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu"] as const;
 
 const index = (dir: string, ids: readonly string[]): Record<string, string> => Object.fromEntries(ids.map((id) => [id, `/art/${dir}/${id}.webp`]));
 

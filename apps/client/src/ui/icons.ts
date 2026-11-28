@@ -30,6 +30,14 @@ export const ABILITY_ICONS: Record<string, string> = {
   surge: '<path d="M3 16c3 0 3-4 6-4s3 4 6 4 3-4 6-4"/><path d="M3 10c3 0 3-4 6-4s3 4 6 4 3-4 6-4"/>',
   moon: '<path d="M16 3a9 9 0 1 0 5 13 7 7 0 0 1-5-13z"/>',
   maelstrom: '<path d="M12 12a1.5 1.5 0 1 1 1.5 1.5 3.5 3.5 0 1 1-3.5-5 5.5 5.5 0 1 1-5.5 5.5 7.5 7.5 0 0 1 7.5-7.5"/>',
+  // Gochu
+  claw: '<path d="M5 17c1-7 6-12 13-12-2 4-2 7 1 10-5 2-9 3-14 2z"/><path d="M18 5c-4 2-6 5-6 8"/>',
+  tteok: '<path d="M4 20 19 5"/><rect x="10" y="6" width="8" height="4" rx="2" transform="rotate(-45 14 8)"/>',
+  scuttle: '<path d="M4 15c3-5 13-5 16 0"/><path d="M14 9l6 6-6 3"/><path d="M3 19c4-2 8-2 12 0"/>',
+  pot: '<path d="M5 11h14l-1.5 8h-11z"/><path d="M4 8l14-4"/><path d="M12 4V2M9 5L8 3"/>',
+  spicycrab: '<path d="M7 18c-3-4-3-10 1-13 0 4 2 6 4 7"/><path d="M17 18c3-4 3-10-1-13 0 4-2 6-4 7"/><path d="M8 18h8"/>',
+  kimchi: '<path d="M8 5h8v3l2 4v6c0 2-2 3-6 3s-6-1-6-3v-6l2-4z"/><path d="M6 8h12"/>',
+  ramen: '<path d="M4 12h16c0 5-3 8-8 8s-8-3-8-8z"/><path d="M7 12c0-3 2-5 5-5s5 2 5 5"/><path d="M16 4l-4 6M19 5l-5 5"/>',
   paw: '<circle cx="6.5" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="17.5" cy="10" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5-2 3-4 3-4 0-4-3z"/>',
 };
 
@@ -39,6 +47,8 @@ export const CHAMPION_EMBLEMS: Record<string, string> = {
   cairn: '<path d="M13 41h22M16 41l2-18h12l2 18"/><path d="M14 23V9h5v5h3V9h4v5h3V9h5v14z"/>',
   lune: '<path d="M30 6a18 18 0 1 0 12 26 14 14 0 0 1-12-26z"/><circle cx="34" cy="14" r="2.2"/>',
   grakk: '<path d="M14 40 34 14"/><path d="M30 8c6 1 10 5 11 11l-7 2-6-6z"/><path d="M10 22c0-6 4-10 10-11v12c0 5-3 9-10 11z"/>',
+  gochu:
+    '<path d="M14 32c-5-6-5-16 2-22 1 6 4 10 8 12 4-2 7-6 8-12 7 6 7 16 2 22"/><path d="M12 34c3 5 7 7 12 7s9-2 12-7c-4-3-8-4-12-4s-8 1-12 4z"/>',
 };
 
 /** Key shown for each ability slot. The bindings themselves are `KEY_SLOTS` in game/Game.ts: change both together. */

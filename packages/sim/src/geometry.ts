@@ -155,7 +155,7 @@ export function polylineDistance(points: readonly Vec2[], x: number, z: number):
   return best;
 }
 
-/** True if a target knocked away from `from` by `dist` would hit an obstacle or the arena wall (where it still stands). */
+/** True if a target knocked away from `from` by `dist` would hit an obstacle, cover companion, or the arena wall. */
 export function wallBehind(state: MatchState, from: Vec2, target: Vec2, dist: number): boolean {
   const dx = target.x - from.x;
   const dz = target.z - from.z;
@@ -163,5 +163,64 @@ export function wallBehind(state: MatchState, from: Vec2, target: Vec2, dist: nu
   const px = target.x + (dx / d) * dist;
   const pz = target.z + (dz / d) * dist;
   if (rimPenetration(state, px, pz, 1.2)) return true;
-  return state.obstacles.some((o) => o.alive && obstacleDistance(o, px, pz) < 0.8);
+  if (state.obstacles.some((o) => o.alive && obstacleDistance(o, px, pz) < 0.8)) return true;
+  return state.units.some(
+    (u) => u.kind === "companion" && !u.dead && u.mode === "cover" && pointSegmentDistance(u.x, u.z, target.x, target.z, px, pz) < u.radius + 0.8,
+  );
+}
+
+/** True if a circle at (x, z) overlaps a solid obstacle, the orb, a resting cover companion, or the arena wall. */
+export function hitsSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipCrates?: boolean; skipUnitId?: number }): boolean {
+  if (rimPenetration(state, x, z, arena.wallMargin)) return true;
+  for (const o of state.obstacles) {
+    if (opts?.skipCrates && o.kind === "crate") continue;
+    if (obstaclePenetration(o, x, z, radius)) return true;
+  }
+  const orb = state.orb;
+  if (orb.alive && Math.hypot(x - orb.x, z - orb.z) < orb.radius + radius) return true;
+  for (const u of state.units) {
+    if (u.kind !== "companion" || u.dead || u.mode !== "cover" || u.id === opts?.skipUnitId) continue;
+    if (Math.hypot(x - u.x, z - u.z) < u.radius + radius) return true;
+  }
+  return false;
+}
+
+/** Pushes a circle out of obstacles, the orb, resting cover companions, and the arena wall. */
+export function resolveSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipCrates?: boolean; skipUnitId?: number }): Vec2 {
+  for (const o of state.obstacles) {
+    if (opts?.skipCrates && o.kind === "crate") continue;
+    const pen = obstaclePenetration(o, x, z, radius);
+    if (pen) {
+      x += pen.nx * pen.depth;
+      z += pen.nz * pen.depth;
+    }
+  }
+  const orb = state.orb;
+  if (orb.alive) {
+    const dx = x - orb.x;
+    const dz = z - orb.z;
+    const d = Math.hypot(dx, dz);
+    const m = orb.radius + radius;
+    if (d < m) {
+      x = orb.x + (d > EPS ? dx / d : 1) * m;
+      z = orb.z + (d > EPS ? dz / d : 0) * m;
+    }
+  }
+  for (const u of state.units) {
+    if (u.kind !== "companion" || u.dead || u.mode !== "cover" || u.id === opts?.skipUnitId) continue;
+    const dx = x - u.x;
+    const dz = z - u.z;
+    const d = Math.hypot(dx, dz);
+    const m = u.radius + radius;
+    if (d < m) {
+      x = u.x + (d > EPS ? dx / d : 1) * m;
+      z = u.z + (d > EPS ? dz / d : 0) * m;
+    }
+  }
+  const wall = rimPenetration(state, x, z, arena.wallMargin);
+  if (wall) {
+    x += wall.nx * wall.depth;
+    z += wall.nz * wall.depth;
+  }
+  return { x, z };
 }

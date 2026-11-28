@@ -468,6 +468,9 @@ export class GameView {
             fx.wave(e.x, e.z, 1.8, a.color, 0.3);
           } else if (a.kind === "channel") {
             fx.wave(e.x, e.z, a.radius, a.color, 0.4, true);
+          } else if (a.kind === "scurry") {
+            fx.wave(e.x, e.z, 1.5, a.color, 0.28, true);
+            p.emit(e.x, 0.6, e.z, { n: 18, spd: 4, dx: -dx, dz: -dz, cone: 0.8, col: col[0], col2: col[1], life: 0.35, size: 0.4 });
           }
           if (a.energyCost) {
             // Ultimates announce themselves.
@@ -508,6 +511,11 @@ export class GameView {
           this.shakeAt(e.x, e.z, e.falling ? 0.85 : 0.35);
           this.sound(a?.sfx?.hit, e.x, e.z);
           if (e.falling) p.emit(e.x, 0.5, e.z, { n: 70, spd: 9, up: 1.2, vy: 2, col: col[0], col2: col[1], life: 0.9, size: 0.65, drag: 1.5, grav: 7, jit: 2 });
+          break;
+        }
+        case "zoneSpawn": {
+          const a = abilityById(e.abilityId);
+          fx.wave(e.x, e.z, e.radius, a?.color ?? 0xff5c8a, 0.3);
           break;
         }
         case "damage": {
@@ -591,15 +599,17 @@ export class GameView {
           this.sound("slam", e.x, e.z);
           break;
         case "blink": {
-          const col = this.palette(unit(e.unit), state);
+          const u = unit(e.unit);
+          const col = this.palette(u, state);
+          const hex = u?.kind === "champion" ? getChampion(u.champion).color : 0xff7a2b;
           for (const [x, z] of [
             [e.fromX, e.fromZ],
             [e.toX, e.toZ],
           ] as const) {
             p.emit(x, 1, z, { n: 30, spd: 3, up: 0.6, vy: 0.5, col: col[0], col2: col[1], life: 0.45, size: 0.5, drag: 2, jit: 0.7 });
           }
-          fx.wave(e.fromX, e.fromZ, 1.2, 0xff7a2b, 0.25);
-          fx.wave(e.toX, e.toZ, 1.8, 0xff7a2b, 0.32, true);
+          fx.wave(e.fromX, e.fromZ, 1.2, hex, 0.25);
+          fx.wave(e.toX, e.toZ, 1.8, hex, 0.32, true);
           break;
         }
         case "leapLand": {

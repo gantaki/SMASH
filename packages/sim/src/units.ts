@@ -5,8 +5,9 @@ import { abilityOf, fire } from "./abilities.ts";
 import { applyOnHit, damageFloor, damageStructuresInArea, hittables, hurt, knock, moveForced, pushCrates, releaseHeld, slowFactor, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { rimPenetration, solidAt } from "./floor.ts";
-import { obstaclePenetration } from "./geometry.ts";
+import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { angleDiff } from "./math.ts";
+import { spawnZone } from "./projectiles.ts";
 import { enemiesOf, unitById, type ChampionUnit, type Unit } from "./state.ts";
 
 /** Extra reach when a charge catches someone (numerical: bodies touch a little before their circles do at 20 m/s). */
@@ -120,6 +121,37 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
   if (D.time <= 0 || blocked) u.dash = null;
 }
 
+/** One tick of an agile scurry: moves fast, slips past champions, leaves trail zones on solid ground, stops at solid hits. */
+function scurry(ctx: Ctx, u: ChampionUnit): void {
+  const S = u.scurry!;
+  const a = abilityOf(u, S.slot);
+  if (a?.kind !== "scurry") {
+    u.scurry = null;
+    return;
+  }
+  const { state } = ctx;
+  const dt = Math.min(ctx.dt, S.time);
+  u.x += S.vx * dt;
+  u.z += S.vz * dt;
+  S.time -= ctx.dt;
+  if (hitsSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id })) {
+    const resolved = resolveSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id });
+    u.x = resolved.x;
+    u.z = resolved.z;
+    u.scurry = null;
+    return;
+  }
+  if (a.trail && a.trail.count > 1 && S.total > 0) {
+    const progress = (S.total - Math.max(0, S.time)) / S.total;
+    const target = Math.min(a.trail.count, 1 + Math.floor(progress * (a.trail.count - 1) + 1e-6));
+    while (S.dropped < target) {
+      if (solidAt(state, u.x, u.z)) spawnZone(ctx, u.id, u.team, u.x, u.z, a.trail.zone, a.id);
+      S.dropped++;
+    }
+  }
+  if (S.time <= 0) u.scurry = null;
+}
+
 /** Braced: the time runs down, then everything around is thrown back. */
 function brace(ctx: Ctx, u: ChampionUnit): void {
   const b = u.brace!;
@@ -189,6 +221,8 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     }
   } else if (u.dash) {
     charge(ctx, u);
+  } else if (u.scurry) {
+    scurry(ctx, u);
   } else if (u.stun <= 0 && u.root <= 0 && fight && !u.brace) {
     walk(ctx, u);
   } else {
@@ -251,35 +285,13 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   }
 }
 
-/** Pushes a unit out of obstacles, the orb and the arena wall (where the wall still stands). */
+/** Pushes a unit out of obstacles, the orb, resting cover companions, and the arena wall (where the wall still stands). */
 export function pushOut(ctx: Ctx, t: Unit): void {
-  const { state } = ctx;
   // A floating champion passes over crates.
-  const over = t.kind === "champion" && t.hover > 0;
-  for (const o of state.obstacles) {
-    if (over && o.kind === "crate") continue;
-    const pen = obstaclePenetration(o, t.x, t.z, t.radius);
-    if (pen) {
-      t.x += pen.nx * pen.depth;
-      t.z += pen.nz * pen.depth;
-    }
-  }
-  const orb = state.orb;
-  if (orb.alive) {
-    const dx = t.x - orb.x;
-    const dz = t.z - orb.z;
-    const d = Math.hypot(dx, dz);
-    const m = orb.radius + t.radius;
-    if (d < m) {
-      t.x = orb.x + (d > 1e-4 ? dx / d : 1) * m;
-      t.z = orb.z + (d > 1e-4 ? dz / d : 0) * m;
-    }
-  }
-  const wall = rimPenetration(state, t.x, t.z, arena.wallMargin);
-  if (wall) {
-    t.x += wall.nx * wall.depth;
-    t.z += wall.nz * wall.depth;
-  }
+  const skipCrates = t.kind === "champion" && t.hover > 0;
+  const p = resolveSolid(ctx.state, t.x, t.z, t.radius, { skipCrates, skipUnitId: t.id });
+  t.x = p.x;
+  t.z = p.z;
 }
 
 /** Champions push each other apart and everybody is kept out of solid things. Airborne champions are skipped. */
@@ -293,7 +305,7 @@ export function collide(ctx: Ctx): void {
       const dz = b.z - a.z;
       const d = Math.hypot(dx, dz);
       const m = a.radius + b.radius;
-      if (d < m && d > 1e-4) {
+      if (!a.scurry && !b.scurry && d < m && d > 1e-4) {
         // Each gives way by half; a braced champion does not give way at all.
         const fixed = (a.brace ? 1 : 0) + (b.brace ? 1 : 0);
         const ka = a.brace ? 0 : fixed ? 1 : 0.5;

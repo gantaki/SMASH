@@ -14,10 +14,13 @@ const validOnHit = (h: OnHit) => {
 const onHits = (a: Ability): OnHit[] => {
   switch (a.kind) {
     case "projectile":
-    case "groundAoe":
     case "nova":
     case "brace":
       return [a.onHit];
+    case "groundAoe":
+      return a.leaveZone ? [a.onHit, a.leaveZone.onTick] : [a.onHit];
+    case "scurry":
+      return a.trail ? [a.trail.zone.onTick] : [];
     case "line":
       return a.shatter ? [a.onHit, a.shatter.onHit] : [a.onHit];
     case "dash":

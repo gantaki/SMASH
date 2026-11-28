@@ -1,18 +1,11 @@
 // The arena coming apart: broken tiles drop, and whatever is left without floor under it goes into the abyss.
 // A fall is death on the spot (GAME_DESIGN §2.4).
 
-import { arena, getChampion } from "@smash/content";
+import { arena } from "@smash/content";
 import { kill } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { rimArc, solidAt } from "./floor.ts";
-import { championById, offGround, type Unit } from "./state.ts";
-
-/** Units that the floor does not concern right now: in the air mid-leap, floating, or a flying companion. */
-function airborne(ctx: Ctx, u: Unit): boolean {
-  if (u.kind === "champion") return offGround(u);
-  const owner = championById(ctx.state, u.owner);
-  return !!owner && !!getChampion(owner.champion).companion?.flying;
-}
+import { isAirborne } from "./state.ts";
 
 export function updateTerrain(ctx: Ctx): void {
   const { state, events, dt } = ctx;
@@ -53,7 +46,7 @@ export function updateTerrain(ctx: Ctx): void {
   }
 
   for (const u of state.units) {
-    if (u.dead || airborne(ctx, u) || solidAt(state, u.x, u.z)) continue;
+    if (u.dead || isAirborne(state, u) || solidAt(state, u.x, u.z)) continue;
     // Whoever is shoving, pulling or dragging the unit at this moment gets the credit.
     const by = u.forced && u.forced.source >= 0 ? u.forced.source : u.draggedBy;
     events.push({ t: "fall", unit: u.id, x: u.x, z: u.z, by });
