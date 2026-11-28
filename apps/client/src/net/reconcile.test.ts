@@ -240,6 +240,94 @@ describe("snapshot bandwidth and remote prediction", () => {
     expect(championOfTeam(host.state, 0).x).toBeGreaterThan(1);
     expect(backSteps).toBe(0);
   });
+
+  it("never stalls or steps back the host champion at 100 ms RTT", () => {
+    const host = new HostSession(CFG);
+    const guest = new GuestSession(CFG);
+    const delay = 3;
+    const wire: { at: number; run: () => void }[] = [];
+    let backSteps = 0;
+    let stallTicks = 0;
+    let prevX = championOfTeam(guest.state, 0).x;
+    for (let t = 0; t < 300; t++) {
+      const due = wire.filter((p) => p.at <= t);
+      for (const p of due) wire.splice(wire.indexOf(p), 1);
+      for (const p of due) p.run();
+      const net = guest.stepLocal(emptyInput());
+      if (net) wire.push({ at: t + delay, run: () => host.pushGuestInput(net) });
+      const { snapshot } = host.stepTick(moveInput(1, 0));
+      if (snapshot) wire.push({ at: t + delay, run: () => guest.applySnapshot(snapshot) });
+      const x = championOfTeam(guest.state, 0).x;
+      if (guest.state.phase === "fight" && t > 200) {
+        if (x < prevX - 1e-6) backSteps++;
+        else if (Math.abs(x - prevX) < 1e-6) stallTicks++;
+      }
+      prevX = x;
+    }
+    expect(backSteps).toBe(0);
+    expect(stallTicks).toBe(0);
+  });
+
+  it("sends tile-level floorPatch deltas instead of all 469 tiles when the floor cracks and crumbles", () => {
+    const host = new HostSession(CFG);
+    const guest = new GuestSession(CFG);
+    let firstSize = 0;
+    let patchCount = 0;
+    let maxPatchSnapSize = 0;
+    let sawFullFloorAfterFirst = false;
+
+    for (let t = 0; t < 360; t++) {
+      const hostIn: PlayerInput =
+        t === 185 || t === 250
+          ? { move: { x: 0, z: 0 }, aim: { x: 0, z: 0 }, press: ["e"], holdPrimary: false, cancel: false }
+          : emptyInput();
+      host.pushGuestInput(guest.stepLocal(emptyInput()));
+      const { snapshot } = host.stepTick(hostIn);
+      if (!snapshot) continue;
+      const wire = JSON.stringify(snapshot);
+      if (firstSize === 0) firstSize = wire.length;
+      else if ("floor" in snapshot.state) sawFullFloorAfterFirst = true;
+      if (snapshot.floorPatch) {
+        patchCount++;
+        maxPatchSnapSize = Math.max(maxPatchSnapSize, wire.length);
+      }
+      guest.applySnapshot(JSON.parse(wire) as GameSnapshot);
+    }
+
+    expect(patchCount).toBeGreaterThan(0);
+    expect(sawFullFloorAfterFirst).toBe(false);
+    expect(maxPatchSnapSize).toBeLessThan(firstSize / 2);
+    expect(JSON.stringify(guest.state.floor)).toBe(JSON.stringify(host.state.floor));
+  });
+
+  it("adjusts guest clockScale toward target host queue depth", () => {
+    const host = new HostSession(CFG);
+    const guest = new GuestSession(CFG);
+    let snap: GameSnapshot | null = null;
+    for (let i = 0; i < 3 && !snap; i++) snap = host.stepTick(emptyInput()).snapshot;
+    const first = snap!;
+    guest.applySnapshot(first);
+
+    // Feed queueDepth = 0 repeatedly -> guest speeds up slightly (> 1).
+    for (let i = 1; i <= 15; i++) {
+      guest.applySnapshot({ tick: first.tick + i * 3, ackSeq: 0, state: {}, events: [], queueDepth: 0 });
+    }
+    expect(guest.clockScale).toBeGreaterThan(1);
+    expect(guest.clockScale).toBeLessThanOrEqual(1.025);
+
+    // Feed queueDepth = 5 repeatedly -> guest slows down slightly (< 1).
+    for (let i = 16; i <= 40; i++) {
+      guest.applySnapshot({ tick: first.tick + i * 3, ackSeq: 0, state: {}, events: [], queueDepth: 5 });
+    }
+    expect(guest.clockScale).toBeLessThan(1);
+    expect(guest.clockScale).toBeGreaterThanOrEqual(0.975);
+
+    // Feed queueDepth = 2 repeatedly -> settles back inside the deadzone (= 1).
+    for (let i = 41; i <= 70; i++) {
+      guest.applySnapshot({ tick: first.tick + i * 3, ackSeq: 0, state: {}, events: [], queueDepth: 2 });
+    }
+    expect(guest.clockScale).toBe(1);
+  });
 });
 
 describe("kill cam over the network", () => {

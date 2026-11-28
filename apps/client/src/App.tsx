@@ -77,6 +77,11 @@ export function App() {
     game.current?.setPing(online.pingMs);
   }, [online.pingMs, run]);
 
+  useEffect(() => {
+    online.setPingListener((ms) => game.current?.setPing(ms));
+    return () => online.setPingListener(null);
+  }, [online.setPingListener]);
+
   const isOnlineMatch = screen !== "menu" && online.activeMatch !== null;
   const gameMode: GameMode = screen === "menu" ? "demo" : isOnlineMatch ? "online" : mode === "online" ? "duel" : mode;
 

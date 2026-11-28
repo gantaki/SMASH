@@ -56,6 +56,7 @@ export function useOnlineRoom(initialChampion: ChampionId) {
   const opponentRef = useRef<OnlinePlayer | null>(opponent);
   const activeMatchRef = useRef<ActiveOnlineMatch | null>(activeMatch);
   const rematchRef = useRef(rematchState);
+  const pingListenerRef = useRef<((ms: number | null) => void) | null>(null);
 
   meRef.current = me;
   opponentRef.current = opponent;
@@ -74,6 +75,11 @@ export function useOnlineRoom(initialChampion: ChampionId) {
     setActiveMatch({ seed, hostChampion, guestChampion, role: "host", room });
   }, []);
 
+  const clearPing = useCallback(() => {
+    setPingMs(null);
+    pingListenerRef.current?.(null);
+  }, []);
+
   const teardownRoom = useCallback((resetUrl: boolean) => {
     const existing = roomRef.current;
     if (existing) {
@@ -88,7 +94,7 @@ export function useOnlineRoom(initialChampion: ChampionId) {
     setCode(null);
     setStatus("idle");
     setRole(null);
-    setPingMs(null);
+    clearPing();
     setOpponent(null);
     setActiveMatch(null);
     setRematchState({ mine: false, theirs: false });
@@ -96,7 +102,7 @@ export function useOnlineRoom(initialChampion: ChampionId) {
     if (resetUrl && location.pathname.startsWith("/r/")) {
       history.replaceState(null, "", "/");
     }
-  }, []);
+  }, [clearPing]);
 
   const connectRoom = useCallback(
     (roomCode: string, wantsHost: boolean) => {
@@ -135,7 +141,7 @@ export function useOnlineRoom(initialChampion: ChampionId) {
         if (opponentRef.current?.id === peerId) {
           setOpponent(null);
           setStatus("disconnected");
-          setPingMs(null);
+          clearPing();
           setRematchState({ mine: false, theirs: false });
         }
       });
@@ -224,7 +230,7 @@ export function useOnlineRoom(initialChampion: ChampionId) {
         if (msg.t === "leave") {
           setOpponent(null);
           setStatus("disconnected");
-          setPingMs(null);
+          clearPing();
           setRematchState({ mine: false, theirs: false });
         }
       });
@@ -233,10 +239,13 @@ export function useOnlineRoom(initialChampion: ChampionId) {
         room.sendPong(p);
       });
       room.onPong((p) => {
-        setPingMs(Math.max(1, Math.round(performance.now() - p.sentAt)));
+        const ms = Math.max(1, Math.round(performance.now() - p.sentAt));
+        pingListenerRef.current?.(ms);
+        // During an active match, HUD updates ping directly in DOM to avoid React re-rendering <App />.
+        if (!activeMatchRef.current) setPingMs(ms);
       });
     },
-    [startMatchAsHost, teardownRoom],
+    [clearPing, startMatchAsHost, teardownRoom],
   );
 
   // Periodic ping while connected.
@@ -345,6 +354,10 @@ export function useOnlineRoom(initialChampion: ChampionId) {
     setRematchState({ mine: false, theirs: false });
   }, []);
 
+  const setPingListener = useCallback((fn: ((ms: number | null) => void) | null) => {
+    pingListenerRef.current = fn;
+  }, []);
+
   return {
     code,
     status,
@@ -362,6 +375,7 @@ export function useOnlineRoom(initialChampion: ChampionId) {
     setReady,
     requestRematch,
     clearActiveMatch,
+    setPingListener,
   };
 }
 

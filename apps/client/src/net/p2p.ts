@@ -6,6 +6,10 @@ import type { NetInput, PeerControlMessage, PingPacket } from "@smash/protocol";
 import type { GameSnapshot, KillCamPacket } from "./reconcile.ts";
 
 const APP_ID = "smash-arena-p2p-v1";
+/** SCTP channel id for unreliable/unordered fast input (high id avoids trystero's auto-assigned data channel). */
+const FAST_INPUT_CHANNEL_ID = 100;
+/** Number of most recent inputs bundled into each unreliable packet to absorb packet loss without HoL blocking. */
+const INPUT_REDUNDANCY = 4;
 
 const DEFAULT_ICE_SERVERS: RTCIceServer[] = [
   { urls: "stun:stun.l.google.com:19302" },
@@ -59,6 +63,9 @@ function makeChannel<T>(room: Room, name: string) {
     send(data: T): void {
       void action.send(data as unknown as JsonValue).catch(() => {});
     },
+    emit(data: T, fromId: string): void {
+      for (const fn of [...listeners]) fn(data, fromId);
+    },
     on(fn: (data: T, fromId: string) => void): () => void {
       listeners.add(fn);
       return () => {
@@ -94,14 +101,62 @@ export function createP2PRoom(code: string): P2PRoom {
   const joinListeners = new Set<(peerId: string) => void>();
   const leaveListeners = new Set<(peerId: string) => void>();
   const errorListeners = new Set<(message: string) => void>();
+  const fastChannels = new Map<string, RTCDataChannel>();
+  const recentInputs: NetInput[] = [];
+
+  const closeFastChannel = (dc: RTCDataChannel) => {
+    dc.onclose = dc.onmessage = null;
+    try {
+      dc.close();
+    } catch {
+      // Ignore close errors.
+    }
+  };
+
+  const attachFastInput = (peerId: string) => {
+    if (fastChannels.has(peerId)) return;
+    const pc = room.getPeers()[peerId]?.connection;
+    if (!pc) return;
+    try {
+      // Negotiated out-of-band so trystero's pc.ondatachannel never fires or closes its main channel.
+      const dc = pc.createDataChannel("inp-fast", {
+        ordered: false,
+        maxRetransmits: 0,
+        negotiated: true,
+        id: FAST_INPUT_CHANNEL_ID,
+      });
+      dc.onmessage = (ev) => {
+        if (typeof ev.data !== "string") return;
+        try {
+          const batch: unknown = JSON.parse(ev.data);
+          if (!Array.isArray(batch) || batch.length > INPUT_REDUNDANCY * 2) return;
+          for (const item of batch) input.emit(item as NetInput, peerId);
+        } catch {
+          // Ignore malformed unreliable packets.
+        }
+      };
+      dc.onclose = () => {
+        if (fastChannels.get(peerId) === dc) fastChannels.delete(peerId);
+      };
+      fastChannels.set(peerId, dc);
+    } catch {
+      // Fall back to trystero's reliable channel if the browser refuses extra negotiated channels.
+    }
+  };
 
   const unsubJoin = room.onPeerJoin(
     ({ peerId }) => {
+      attachFastInput(peerId);
       for (const fn of [...joinListeners]) fn(peerId);
     },
     { replay: true },
   );
   const unsubLeave = room.onPeerLeave(({ peerId }) => {
+    const dc = fastChannels.get(peerId);
+    if (dc) {
+      closeFastChannel(dc);
+      fastChannels.delete(peerId);
+    }
     for (const fn of [...leaveListeners]) fn(peerId);
   });
   const unsubError = room.onError((err) => {
@@ -115,7 +170,25 @@ export function createP2PRoom(code: string): P2PRoom {
     ready,
     sendControl: control.send,
     onControl: control.on,
-    sendInput: input.send,
+    sendInput(inp: NetInput) {
+      if (inp.seq === 1) recentInputs.length = 0;
+      recentInputs.push(inp);
+      if (recentInputs.length > INPUT_REDUNDANCY) recentInputs.shift();
+      let sentFast = false;
+      if (fastChannels.size > 0) {
+        const wire = JSON.stringify(recentInputs);
+        for (const dc of fastChannels.values()) {
+          if (dc.readyState !== "open") continue;
+          try {
+            dc.send(wire);
+            sentFast = true;
+          } catch {
+            // Fall back to reliable channel below.
+          }
+        }
+      }
+      if (!sentFast) input.send(inp);
+    },
     onInput: input.on,
     sendSnap: snap.send,
     onSnap: snap.on,
@@ -146,6 +219,9 @@ export function createP2PRoom(code: string): P2PRoom {
     leave() {
       if (left) return;
       left = true;
+      for (const dc of fastChannels.values()) closeFastChannel(dc);
+      fastChannels.clear();
+      recentInputs.length = 0;
       control.dispose();
       input.dispose();
       snap.dispose();

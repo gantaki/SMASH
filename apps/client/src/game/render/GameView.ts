@@ -214,33 +214,52 @@ export class GameView {
   };
 
   /**
-   * Online guest: a snapshot replaced the predicted state `before` with `after`. Units that moved by a small amount
-   * keep being drawn where they were and glide to their new spot over a few frames. Larger moves are real teleports
-   * (a blink, a new round) and are shown as they are.
+   * Online guest: a snapshot replaced the predicted state `before` with `after`. Units, crates and projectiles that
+   * moved by a small amount keep being drawn where they were and glide to their new spot over a few frames. Larger
+   * moves are real teleports (a blink, a new round) and are shown as they are.
    */
   correct(before: MatchState, after: MatchState): void {
-    const old = new Map(before.units.map((u) => [u.id, u]));
-    for (const u of after.units) {
-      const o = old.get(u.id);
-      if (!o || o.kind !== u.kind) continue;
-      const dx = o.x - u.x;
-      const dz = o.z - u.z;
-      if (!dx && !dz) continue;
-      const d = this.drift.get(u.id) ?? { x: 0, z: 0 };
+    const glide = (prev: { id: number; x: number; z: number }, next: { id: number; x: number; z: number }) => {
+      const dx = prev.x - next.x;
+      const dz = prev.z - next.z;
+      if (!dx && !dz) return;
+      const d = this.drift.get(next.id) ?? { x: 0, z: 0 };
       d.x += dx;
       d.z += dz;
       if (Math.hypot(d.x, d.z) > TELEPORT_DISTANCE) {
-        this.drift.delete(u.id);
-        continue;
+        this.drift.delete(next.id);
+        return;
       }
-      this.drift.set(u.id, d);
+      this.drift.set(next.id, d);
       // Keep the render interpolation in the corrected frame, so the drawn position does not move this frame.
-      const p = this.prev.get(u.id);
+      const p = this.prev.get(next.id);
       if (p) {
         p.x -= dx;
         p.z -= dz;
       }
-    }
+    };
+    const glideList = <T extends { id: number; x: number; z: number }>(
+      prevList: readonly T[],
+      nextList: readonly T[],
+      match: (a: T, b: T) => boolean,
+    ) => {
+      const byId = new Map(prevList.map((item) => [item.id, item]));
+      for (const next of nextList) {
+        const prev = byId.get(next.id);
+        if (prev && match(prev, next)) glide(prev, next);
+      }
+    };
+    glideList(before.units, after.units, (a, b) => a.kind === b.kind);
+    glideList(
+      before.obstacles,
+      after.obstacles,
+      (a, b) => a.kind === "crate" && b.kind === "crate" && a.alive && b.alive,
+    );
+    glideList(
+      before.projectiles,
+      after.projectiles,
+      (a, b) => a.owner === b.owner && a.abilityId === b.abilityId,
+    );
   }
 
   private decayDrift(realDt: number): void {
