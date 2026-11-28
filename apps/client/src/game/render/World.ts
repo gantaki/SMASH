@@ -38,6 +38,10 @@ const STONE_WORN = new THREE.Color(0x4f3220);
 const WALL_FRESH = new THREE.Color(0x9aa38a);
 const WALL_WORN = new THREE.Color(0x4a4a3c);
 const WALL_HEIGHT = 1.7;
+const CONCRETE_FRESH = new THREE.Color(0xa9a39a);
+const CONCRETE_WORN = new THREE.Color(0x4b4640);
+/** Taller than a champion: what stands behind it cannot be seen (fog of war). */
+const CONCRETE_HEIGHT = 3;
 /** Seconds a raised wall takes to come up out of the floor. */
 const WALL_RISE = 0.2;
 /** How high a held crate floats over its holder's head. */
@@ -263,6 +267,27 @@ export class World {
       beam.scale.set(o.halfWidth * 2, 0.16, o.halfDepth * 2 + 0.08);
       g.rotation.y = -o.rot;
       view.mat = mat;
+    } else if (o.kind === "concrete") {
+      // A cast slab on a footing, with a dark cap: reads as "solid, and you cannot see over it".
+      const mat = std(CONCRETE_FRESH, { roughness: 0.95 });
+      const trim = std(0x5d5952, { roughness: 1 });
+      const w = o.halfWidth * 2;
+      const d = o.halfDepth * 2;
+      const foot = part(G.box, trim, 0.2);
+      foot.scale.set(w + 0.3, 0.4, d + 0.3);
+      const slab = part(G.box, mat, CONCRETE_HEIGHT / 2);
+      slab.scale.set(w, CONCRETE_HEIGHT, d);
+      const cap = part(G.box, trim, CONCRETE_HEIGHT + 0.1);
+      cap.scale.set(w + 0.2, 0.2, d + 0.2);
+      // Pour joints: thin dark seams that break the slab into panels.
+      const panels = Math.max(2, Math.round(w / 2));
+      for (let i = 1; i < panels; i++) {
+        const seam = part(G.box, trim, CONCRETE_HEIGHT / 2);
+        seam.scale.set(0.06, CONCRETE_HEIGHT - 0.1, d + 0.04);
+        seam.position.x = -w / 2 + (w / panels) * i;
+      }
+      g.rotation.y = -o.rot;
+      view.mat = mat;
     } else if (o.kind === "wall") {
       // A slab of rough stone pushed up out of the floor: three blocks of uneven height.
       const mat = std(WALL_FRESH, { roughness: 0.95 });
@@ -350,6 +375,7 @@ export class World {
       const wood = o.kind === "wood";
       if (wood) v.group.scale.y = 0.6 + 0.4 * k;
       if (o.kind === "wall") v.mat?.color.copy(WALL_FRESH).lerp(WALL_WORN, 1 - k);
+      else if (o.kind === "concrete") v.mat?.color.copy(CONCRETE_FRESH).lerp(CONCRETE_WORN, 1 - k);
       else v.mat?.color.copy(wood ? WOOD_FRESH : STONE_FRESH).lerp(wood ? WOOD_WORN : STONE_WORN, 1 - k);
       v.rise = Math.max(0, v.rise - dt);
       const shake = v.hit > 0 && dt > 0 ? (wood ? 0.06 : 0.035) : 0;

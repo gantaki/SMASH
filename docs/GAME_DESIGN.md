@@ -46,9 +46,9 @@ Direction: keep Battlerite's skill-shot core, but add **companions** (each champ
 
 ### Arena
 
-- Circular arena, **radius 18 m** (36 m across; 20 m felt too roomy for a duel). Spawns at `z = ±10`.
+- Circular arena, **radius 18 m** (36 m across; 20 m felt too roomy for a duel). Spawns at `z = ±12`.
 - The arena is a **slab floor over an abyss**, with a low wall around it. The floor is **469 tiles** and the wall **36 sections**; all of it can be destroyed, and a fall into the abyss is death (§2.4).
-- **8 wood walls** (a court of four around the orb, four slanted ones on the diagonals), **2 stone pillars** on the flanks and **4 crates**; layout in §2.2.
+- **6 concrete walls** that block sight (**fog of war**, §2.5), **2 low wood barriers** in front of the spawns and **4 crates**; layout in §2.2.
 - **Orb** (center): spawns at **15 s**, 40 HP, blocks movement and projectiles. The **last hitter** gets **+20 HP and +25 energy**. Respawns 20 s after being broken.
 - **Sudden death** from **30 s** (ends rounds that drag on; see below).
 
@@ -154,23 +154,26 @@ Material tells the rule at a glance:
 
 | Material | Behaviour |
 |---|---|
-| **Stone** pillars (120 HP) | Block movement, projectiles and line of sight. Take damage like wood, darken as HP drops, and break **for the rest of the round**. |
-| **Wood** walls (60 HP) | Take damage from projectiles, AoEs, melee, slams and flying crates; look damaged as HP drops; break **for the rest of the round**. |
+| **Concrete** walls (240 HP, 6 × 1.2 m, taller than a champion) | Block movement, projectiles and **sight** (§2.5). Take damage like everything else, darken as HP drops, and break **for the rest of the round**: opening a wall is possible, and expensive. |
+| **Stone** pillars (120 HP) | Round, block movement, projectiles and sight; break for the rest of the round. Not on the current arena; the kind is kept for others. |
+| **Wood** barriers (60 HP, low) | Block movement and projectiles, **not sight**. Take damage from projectiles, AoEs, melee, slams and flying crates; look damaged as HP drops; break **for the rest of the round**. |
 | **Crates** (40 HP) | Movable. Pushed by knockback abilities, pulled by Harpoon and by the Moon, picked up and thrown by Lune. A crate moving faster than 3.5 m/s hits an enemy for 12 dmg and knocks them back 2.5 m (which can chain into a slam). Everything that hits a crate also damages it; a broken crate is **gone for the rest of the round**, so crates are ammunition that runs out. |
-| **Raised walls** (40 HP) | Made by abilities (Cairn). Stand for a few seconds, block both sides, can be broken and slammed into, then crumble. |
+| **Raised walls** (40 HP) | Made by abilities (Cairn). Stand for a few seconds, block both sides **and sight**, can be broken and slammed into, then crumble. |
 
 Every obstacle **drops into the abyss when the floor tile under its centre goes** (§2.4): a pillar can be removed by breaking the floor it stands on, a crate that slides over a hole or out through a gap in the wall is gone.
 
 **Slam rule:** any knockback that drives a target into an obstacle or the arena wall stuns for **0.6 s** and deals **10 dmg** (abilities can raise both). The body also deals **20 damage to what it was thrown into** (wall, pillar or section of the arena wall). Pulls do not slam.
 
-Layout (point-symmetric for fairness; `content.test.ts` checks the symmetry, clear spawns and room to walk between structures). Wood is the main cover, stone only marks the flanks:
+Layout (point-symmetric for fairness; `content.test.ts` checks the symmetry, clear spawns and room to walk between structures). Concrete shapes the arena, wood and crates fill it in:
 
-- **The court**: four wood walls 4 × 0.7 m around the orb, at `(0, ±5)` and `(±6.5, 0)` (rotated 90°). The first pair covers the spawns from each other, the second closes the sides. All four are inside the last sudden-death zone (7 m), so the end of a round still has cover and something to be slammed into. The corners are open, 5.4 m wide.
-- **The diagonals**: four wood walls at `(±7.5, ±7.5)`, slanted across the diagonal (±45°): they stand behind the court's open corners, so a shot through a corner still meets wood, and they are the cover on the way round the flanks.
-- **The flanks**: two stone pillars at `(±12, 0)`, radius 1.3 m.
-- **Crates**: two inside the court at `(±3.5, 0)`, two just outside its side walls at `(−9.5, 3)` and `(9.5, −3)`.
+- **Beside the middle**: two concrete walls along z at `(±8, 0)`. The open middle between them is 14.8 m wide.
+- **The diagonals**: four concrete walls at `(±9.5, ±9.5)`, slanted across the diagonal (±45°). The passages between a side wall and a diagonal one are 5.4 m wide; behind the diagonal walls there is 3.4 m to the arena wall.
+- **In front of the spawns**: two wood barriers 4 × 0.7 m at `(0, ±6.5)`. They stop the opening shots, not the view.
+- **Crates**: two in the middle at `(±4, 0)`, two on the flanks at `(−12.5, 4)` and `(12.5, −4)`.
 
-The first prototype had four pillars at `(±7.5, ±7.5)`, side walls at `(±12, 0)` and crates at `(−12, 7)`, `(12, −7)`: the pillars left too little cover that can be worn down, and the far walls and crates stood where nobody fought.
+Only the barriers and the crates are inside the last sudden-death zone (7 m): by then the walls are behind the fighters and the fight is in the open.
+
+Earlier layouts: four stone pillars at `(±7.5, ±7.5)` with four wood walls (too little cover, and the far walls stood where nobody fought); then eight wood walls in a tight court around the orb (too cramped, and wood does not read as a wall).
 
 ### 2.3 Knockback: the core mechanic
 
@@ -180,7 +183,7 @@ What a knockback or a pull can do with the arena:
 
 | Push the enemy into… | Result | State |
 |---|---|---|
-| A wall, pillar, wood wall or crate | **Slam**: stun 0.6 s + 10 dmg, more for abilities that say so (§2.2). The wall takes 20 dmg: the third slam into the same section of the arena wall goes through it | in the game |
+| A wall, pillar, wood wall or crate | **Slam**: stun 0.6 s + 10 dmg, more for abilities that say so (§2.2). The wall takes 20 dmg: the second slam into the same section of the arena wall opens it | in the game |
 | An erupting **rift** | Rift damage every 0.3 s while they stand on it | in the game |
 | Outside the **sudden-death zone** | Zone damage every 0.5 s until they walk back | in the game |
 | Their own or your delayed AoE | They eat the explosion they were dodging | in the game |
@@ -227,6 +230,20 @@ Walls take the ability's damage number. The floor takes the ability's own `floor
 - Everything is whole again when the next round starts. On the training range, "reset arena" (5) mends it, and a champion that fell stands back up on the nearest floor.
 
 Design intent: fights wear the arena down where they happen. The first exchanges crack the floor, the next ones open holes, and every hole and gap turns a 3 m shove into a kill. Destroying cover and the wall is a choice that costs time not spent on the enemy.
+
+### 2.5 Fog of war
+
+What is behind a concrete wall is not seen, as in Battlerite: a wall is where contact is broken, a cooldown is waited out and an ambush starts.
+
+- **A team sees** whatever any of its living champions, or its companions on the field, has a straight line to. Sight is shared and has no range limit. A companion left on watch is a pair of eyes.
+- **Sight is cut by** concrete walls, stone pillars and the walls Cairn raises (so a Raise Wall also breaks contact, and from outside nobody inside a Colosseum is seen). Wood barriers, crates, the orb and the arena wall are seen over. A broken wall hides nothing.
+- **Hidden**: the enemy's model, health bar, status and the off-screen arrow. A mark stays for 1.4 s where it was last seen.
+- **Never hidden**: projectiles, ground telegraphs, rifts, sounds. Every danger stays readable; a telegraph may give away that someone is casting behind a wall.
+- **A hit reveals both ends for 1 s**: whoever deals or takes damage is seen wherever it stands (damage over time reveals only its victim).
+- The floor nobody on the team sees is darkened. The fog is lifted in the kill cam and between rounds, and a team with nobody left standing sees everything.
+- Bots play by the same rule: they do not aim at what they do not see, and walk round the wall to where the enemy was last seen.
+
+Numbers are in `rules.vision`; the rule is `visibleTo` in `packages/sim/src/vision.ts` (ADR 0006).
 
 ### Readability rules
 
@@ -401,6 +418,7 @@ Bots and the abyss (§2.4): a bot predicts its own path a third of a second ahea
 | `state.ts` | State types, `createMatch`, round reset |
 | `match.ts` | `step`: phases, input, system order, round/match flow, training commands |
 | `abilities.ts` | `tryCast → wind-up → fire`, one behaviour per ability kind |
+| `vision.ts` | Fog of war: `visibleTo(state, team, unit)`, a pure query used by bots and the client (ADR 0006) |
 | `combat.ts` | `hurt`, statuses, knockback/pull, slams, `applyOnHit`; damage to walls, pillars, the arena wall and the floor |
 | `units.ts` | Champion timers, movement, casting, channelling, collisions |
 | `projectiles.ts` | Projectiles, delayed ground effects |

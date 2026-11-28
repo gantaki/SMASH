@@ -72,7 +72,12 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
 
   if (target.dead) return false;
 
+  // Fog of war: a hit gives away both ends of it for a moment. A countered or braced hit still shows the attacker.
+  const until = state.roundTime + rules.vision.revealTime;
+  if (!dot) for (const who of [source, credit]) if (who) who.revealUntil = until;
+
   if (target.kind === "companion") {
+    target.revealUntil = until;
     target.hp -= damage;
     events.push({ t: "damage", target: target.id, targetKind: "companion", source: creditId, amount: damage, absorbed: 0, x: target.x, z: target.z, dot, ...origin });
     if (credit && credit.team !== target.team) addEnergy(credit, damage * rules.energy.perCompanionDamage);
@@ -96,6 +101,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     if (target.shield <= 0) target.shieldTime = 0;
   }
   target.hp -= damage;
+  target.revealUntil = until;
   target.lastHurtAt = state.roundTime;
   events.push({ t: "damage", target: target.id, targetKind: "champion", source: creditId, amount: damage, absorbed, x: target.x, z: target.z, dot, ...origin });
   if (credit && credit !== target) addEnergy(credit, damage * rules.energy.perDamage);

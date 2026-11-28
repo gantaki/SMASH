@@ -6,7 +6,7 @@ import type { Phase } from "./state.ts";
 
 export type StatusKind = "stun" | "slow" | "root" | "burn" | "shield" | "empowered" | "counter" | "brace" | "hover";
 
-export type ObstacleKind = "stone" | "wood" | "crate" | "wall";
+export type ObstacleKind = "stone" | "wood" | "concrete" | "crate" | "wall";
 
 export type ProjectileEndReason = "hit" | "blocked" | "expired" | "split" | "hook";
 

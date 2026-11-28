@@ -388,10 +388,15 @@ export interface Vec2Data {
 }
 
 export type ObstacleDef =
-  /** Pillar. Blocks movement, projectiles and line of sight. Takes a lot of punishment, then breaks for the rest of the round. */
+  /** Pillar. Blocks movement, projectiles and sight. Takes a lot of punishment, then breaks for the rest of the round. */
   | { kind: "stone"; x: number; z: number; radius: number; hp: number }
-  /** Breakable wall (oriented box). Once broken it is gone for the round. rotDeg 0 = long side along x. */
+  /** Low wooden barrier (oriented box): blocks movement and projectiles, not sight. Once broken it is gone for the round. rotDeg 0 = long side along x. */
   | { kind: "wood"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number; hp: number }
+  /**
+   * Concrete wall (oriented box, taller than a champion). Blocks movement, projectiles and **sight**: an enemy behind
+   * it is in the fog of war (rules.vision). Very tough; goes for the rest of the round when broken or when its floor drops.
+   */
+  | { kind: "concrete"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number; hp: number }
   /** Movable. Pushed by knockbacks, pulled by hooks; hurts enemies when it flies into them. Breaks for good when its health runs out. */
   | { kind: "crate"; x: number; z: number; radius: number; hp: number };
 
@@ -544,6 +549,16 @@ export interface MatchRules {
     engageSpeedFactor: number;
     /** Enemy champions are preferred over companions by this many meters when picking a target. */
     championPriority: number;
+  };
+  /**
+   * Fog of war. A team sees what any of its living champions or companions on the field has a straight line to;
+   * concrete walls and pillars cut that line. Only units are hidden: projectiles and ground telegraphs always show.
+   */
+  vision: {
+    /** Seconds a unit stays visible to the enemy after it deals or takes damage. */
+    revealTime: number;
+    /** Walls raised by abilities block sight as concrete does. */
+    raisedWallsBlock: boolean;
   };
   obstacles: {
     /** Crate collisions: share of velocity passed to another crate / kept after it; bounce off solids. */

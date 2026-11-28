@@ -98,6 +98,8 @@ interface UnitBase {
    * of its own; it only says who gets the credit if the unit ends up in the abyss. Cleared every tick (terrain.ts).
    */
   draggedBy: number;
+  /** Fog of war: the enemy sees this unit wherever it is until the round clock passes this (it dealt or took damage). */
+  revealUntil: number;
 }
 
 export interface CastState {
@@ -236,7 +238,7 @@ export interface GroundEffect {
 export interface Obstacle {
   id: number;
   /** "wall": raised by an ability, stands for `temp` seconds. */
-  kind: "stone" | "wood" | "crate" | "wall";
+  kind: "stone" | "wood" | "concrete" | "crate" | "wall";
   shape: "circle" | "box";
   x: number;
   z: number;
@@ -324,6 +326,10 @@ export interface BotState {
   /** Projectile ids already evaluated for dodging. */
   seen: number[];
   castSeen: boolean;
+  /** Where the enemy was last seen, and for how long it has been out of sight (fog of war). */
+  lastX: number;
+  lastZ: number;
+  lost: number;
 }
 
 export interface MatchState {
@@ -369,6 +375,9 @@ export const newBotState = (): BotState => ({
   aimError: 0,
   seen: [],
   castSeen: false,
+  lastX: 0,
+  lastZ: 0,
+  lost: 0,
 });
 
 const zeroCooldowns = (): Record<AbilitySlot, number> =>
@@ -404,6 +413,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     root: 0,
     forced: null,
     draggedBy: -1,
+    revealUntil: 0,
     energy: 0,
     cooldowns: zeroCooldowns(),
     move: { x: 0, z: 0 },
@@ -457,6 +467,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     root: 0,
     forced: null,
     draggedBy: -1,
+    revealUntil: 0,
     respawn: 0,
     mode: "go",
     modeTime: 0,
@@ -480,7 +491,7 @@ function buildObstacles(nextId: () => number): Obstacle[] {
     const base: Obstacle = {
       id: nextId(),
       kind: o.kind,
-      shape: o.kind === "wood" ? "box" : "circle",
+      shape: o.kind === "wood" || o.kind === "concrete" ? "box" : "circle",
       x: o.x,
       z: o.z,
       radius: 0,
@@ -503,7 +514,7 @@ function buildObstacles(nextId: () => number): Obstacle[] {
       source: "",
       heldBy: -1,
     };
-    if (o.kind === "wood") {
+    if (o.kind === "wood" || o.kind === "concrete") {
       base.halfWidth = o.halfWidth;
       base.halfDepth = o.halfDepth;
       base.rot = o.rotDeg * DEG;
