@@ -146,6 +146,36 @@ describe("arena", () => {
     }
   });
 
+  it("is built of wood walls first: cover that stays inside the last zone, room to walk between, clear spawns", () => {
+    const { obstacles, spawns, spawnSpread, suddenDeath, radius } = arena;
+    const reach = (o: (typeof obstacles)[number]) => (o.kind === "wood" ? Math.hypot(o.halfWidth, o.halfDepth) : o.radius);
+    const widest = Math.max(...playableChampions.map((c) => c.stats.radius)) * 2;
+    const wood = obstacles.filter((o) => o.kind === "wood");
+    expect(wood.length).toBeGreaterThan(obstacles.length / 2);
+    // When the zone has closed there is still something to hide behind and to be slammed into.
+    expect(wood.filter((o) => Math.hypot(o.x, o.z) < suddenDeath.zone.minRadius).length).toBeGreaterThanOrEqual(4);
+    for (const o of obstacles) {
+      expect(Math.hypot(o.x, o.z) + reach(o), `${o.kind} at ${o.x},${o.z}`).toBeLessThan(radius - widest);
+      for (const s of spawns) {
+        for (const side of [-1, 0, 1]) {
+          const d = Math.hypot(o.x - (s.x + (side * spawnSpread) / 2), o.z - s.z);
+          expect(d - reach(o), `${o.kind} at ${o.x},${o.z} and a spawn`).toBeGreaterThan(widest);
+        }
+      }
+      // Bounding circles: stricter than the real shapes, so a champion always fits between two structures.
+      for (const q of obstacles) {
+        if (q === o || o.kind === "crate" || q.kind === "crate") continue;
+        expect(Math.hypot(o.x - q.x, o.z - q.z) - reach(o) - reach(q), `${o.kind} at ${o.x},${o.z} and ${q.kind} at ${q.x},${q.z}`).toBeGreaterThan(widest);
+      }
+    }
+  });
+
+  it("has a rim that two slams open: half as tough as a wood wall", () => {
+    expect(arena.rim.hp).toBeLessThanOrEqual(rules.slam.structureDamage * 2);
+    expect(arena.rim.hp).toBeGreaterThan(rules.slam.structureDamage);
+    for (const o of arena.obstacles) if (o.kind === "wood") expect(arena.rim.hp).toBe(o.hp / 2);
+  });
+
   it("has a floor and a wall that come apart symmetrically", () => {
     const { floor, rim } = arena;
     expect(floor.tilesPerRing % 2).toBe(0);

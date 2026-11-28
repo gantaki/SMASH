@@ -48,7 +48,7 @@ Direction: keep Battlerite's skill-shot core, but add **companions** (each champ
 
 - Circular arena, **radius 18 m** (36 m across; 20 m felt too roomy for a duel). Spawns at `z = ±10`.
 - The arena is a **slab floor over an abyss**, with a low wall around it. The floor is **469 tiles** and the wall **36 sections**; all of it can be destroyed, and a fall into the abyss is death (§2.4).
-- **4 pillars** at `(±7.5, ±7.5)`, radius 1.3 m. Block movement and projectiles.
+- **8 wood walls** (a court of four around the orb, four slanted ones on the diagonals), **2 stone pillars** on the flanks and **4 crates**; layout in §2.2.
 - **Orb** (center): spawns at **15 s**, 40 HP, blocks movement and projectiles. The **last hitter** gets **+20 HP and +25 energy**. Respawns 20 s after being broken.
 - **Sudden death** from **30 s** (ends rounds that drag on; see below).
 
@@ -163,7 +163,14 @@ Every obstacle **drops into the abyss when the floor tile under its centre goes*
 
 **Slam rule:** any knockback that drives a target into an obstacle or the arena wall stuns for **0.6 s** and deals **10 dmg** (abilities can raise both). The body also deals **20 damage to what it was thrown into** (wall, pillar or section of the arena wall). Pulls do not slam.
 
-Prototype layout: 4 stone pillars at `(±7.5, ±7.5)`; wood walls 4 × 0.7 m at `(0, ±5)` and `(±12, 0)` (rotated 90°); crates at `(±3.5, 0)` and `(−12, 7)`, `(12, −7)`. Point-symmetric for fairness.
+Layout (point-symmetric for fairness; `content.test.ts` checks the symmetry, clear spawns and room to walk between structures). Wood is the main cover, stone only marks the flanks:
+
+- **The court**: four wood walls 4 × 0.7 m around the orb, at `(0, ±5)` and `(±6.5, 0)` (rotated 90°). The first pair covers the spawns from each other, the second closes the sides. All four are inside the last sudden-death zone (7 m), so the end of a round still has cover and something to be slammed into. The corners are open, 5.4 m wide.
+- **The diagonals**: four wood walls at `(±7.5, ±7.5)`, slanted across the diagonal (±45°): they stand behind the court's open corners, so a shot through a corner still meets wood, and they are the cover on the way round the flanks.
+- **The flanks**: two stone pillars at `(±12, 0)`, radius 1.3 m.
+- **Crates**: two inside the court at `(±3.5, 0)`, two just outside its side walls at `(−9.5, 3)` and `(9.5, −3)`.
+
+The first prototype had four pillars at `(±7.5, ±7.5)`, side walls at `(±12, 0)` and crates at `(−12, 7)`, `(12, −7)`: the pillars left too little cover that can be worn down, and the far walls and crates stood where nobody fought.
 
 ### 2.3 Knockback: the core mechanic
 
@@ -208,7 +215,7 @@ Walls take the ability's damage number. The floor takes the ability's own `floor
 - Then it **drops**. The hole stays for the rest of the round.
 - Starting values: Ring of Fire 50 (two on the same spot make a hole), Leap landing 34 (three), Meteor 100 (the whole crater goes at once), Shatter 50 along its line (two down the same line open a trench), Maelstrom 100 in its middle.
 
-**The arena wall.** 36 sections of 60 HP, each standing on two tiles of the outer ring. A section is damaged by anything that hits it: a projectile that reaches the wall, a melee arc, a blast, a body slammed into it (20). A broken section is a **gap** for the rest of the round. A section also goes when both tiles under it have dropped.
+**The arena wall.** 36 sections of **30 HP** (half a wood wall; at 60 bots opened 0–0.7 sections a round, too rare to matter), each standing on two tiles of the outer ring. A section is damaged by anything that hits it: a projectile that reaches the wall, a melee arc, a blast, a body slammed into it (20): the second body thrown into the same section opens it. A broken section is a **gap** for the rest of the round. A section also goes when both tiles under it have dropped.
 
 **The abyss.** Whatever has no floor under its centre falls, and a fall is **death on the spot**: no health, shield or counter matters. (Instant death is the rule *for now*; alternatives are in §8.)
 
@@ -512,7 +519,7 @@ tests/           repo-wide guards (architecture rules)
 - Destruction pacing: tile 100 HP, Ring of Fire 50, Leap 34, Meteor 100, crumble 1.5 s. In bot batches Pyra loses 13–37 tiles a round, Grakk mirrors lose none (they end in 10 s, and Grakk needs three landings on one spot). Should every kit have a faster way to open the floor? Should basic attacks chip it?
 - Nothing is rebuilt during a round any more (wood walls used to come back after 20 s). With crates, walls and pillars all gone for good, does a long round run out of things to slam into and throw? Is that the point (the late round is about the abyss), or does the arena need more cover to start with?
 - Sudden death and destruction overlap: the message already says "the arena is collapsing", but the zone only deals damage and rifts only burn. Should sudden death drop the outer rings instead of shrinking a damage zone, and should a rift's eruption crack the tiles along it?
-- The arena wall: 36 sections of 60 HP, three slams or six Fire Bolts each. Is a gap too cheap to open, or too rare to matter (0.4–0.9 sections a round in bot batches)?
+- The arena wall: 36 sections of 30 HP (halved from 60, where a gap was too rare to matter), two slams or three Fire Bolts each. Is a gap now too cheap to open?
 - Should the first arenas start with holes or open edges already in them (pits as level design), not only the ones the fight makes?
 - `weight` is per champion (0.9 / 1.2) and now decides who reaches a hole from a shove. Is the spread right with ring-outs in the game, and should `radius` follow it (bigger and heavier, smaller and lighter)?
 - A summon costs 25 energy, and a round starts at 0: the first companion comes only after the first exchanges. Start rounds with one quarter filled?

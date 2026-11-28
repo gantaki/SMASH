@@ -5,26 +5,30 @@ export const arena: ArenaConfig = {
   wallMargin: 0.75,
   // 1 + 6 × (1 + … + 12) = 469 tiles, 1.375 m deep and 1.5–2.3 m wide. The outer ring has 72: two under each rim section.
   floor: { centerRadius: 1.5, rings: 12, tilesPerRing: 6, hp: 100, crumbleTime: 1.5 },
-  rim: { segments: 36, hp: 60 },
+  rim: { segments: 36, hp: 30 },
   spawns: [
     { x: 0, z: 10 },
     { x: 0, z: -10 },
   ],
   spawnSpread: 5,
-  // Point-symmetric for fairness.
+  // Point-symmetric for fairness. Wood is the cover: a court of four walls around the orb (all inside the last
+  // sudden-death zone, so there is always something to be slammed into) and four slanted walls on the diagonals
+  // that close the court's corners from further out. Stone marks the two flanks.
   obstacles: [
-    { kind: "stone", x: 7.5, z: 7.5, radius: 1.3, hp: 120 },
-    { kind: "stone", x: -7.5, z: 7.5, radius: 1.3, hp: 120 },
-    { kind: "stone", x: 7.5, z: -7.5, radius: 1.3, hp: 120 },
-    { kind: "stone", x: -7.5, z: -7.5, radius: 1.3, hp: 120 },
     { kind: "wood", x: 0, z: 5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
     { kind: "wood", x: 0, z: -5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
-    { kind: "wood", x: 12, z: 0, halfWidth: 2, halfDepth: 0.35, rotDeg: 90, hp: 60 },
-    { kind: "wood", x: -12, z: 0, halfWidth: 2, halfDepth: 0.35, rotDeg: 90, hp: 60 },
+    { kind: "wood", x: 6.5, z: 0, halfWidth: 2, halfDepth: 0.35, rotDeg: 90, hp: 60 },
+    { kind: "wood", x: -6.5, z: 0, halfWidth: 2, halfDepth: 0.35, rotDeg: 90, hp: 60 },
+    { kind: "wood", x: 7.5, z: 7.5, halfWidth: 2, halfDepth: 0.35, rotDeg: -45, hp: 60 },
+    { kind: "wood", x: -7.5, z: -7.5, halfWidth: 2, halfDepth: 0.35, rotDeg: -45, hp: 60 },
+    { kind: "wood", x: -7.5, z: 7.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 45, hp: 60 },
+    { kind: "wood", x: 7.5, z: -7.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 45, hp: 60 },
+    { kind: "stone", x: 12, z: 0, radius: 1.3, hp: 120 },
+    { kind: "stone", x: -12, z: 0, radius: 1.3, hp: 120 },
     { kind: "crate", x: -3.5, z: 0, radius: 0.75, hp: 40 },
     { kind: "crate", x: 3.5, z: 0, radius: 0.75, hp: 40 },
-    { kind: "crate", x: -12, z: 7, radius: 0.75, hp: 40 },
-    { kind: "crate", x: 12, z: -7, radius: 0.75, hp: 40 },
+    { kind: "crate", x: -9.5, z: 3, radius: 0.75, hp: 40 },
+    { kind: "crate", x: 9.5, z: -3, radius: 0.75, hp: 40 },
   ],
   orb: {
     spawnAt: 15,

@@ -413,10 +413,10 @@ describe("damage events", () => {
   it("report a companion's bite from the companion, while its owner gets the credit", () => {
     const s = scene("grakk", "pyra", { companions: true });
     // Owner to the left of the victim, hound on its right (within the hound's leash).
-    place(s.a, -2, -2);
-    place(s.b, 6, -2);
+    place(s.a, -2, -4);
+    place(s.b, 6, -4);
     const hound = out(companionOf(s.state, s.a)!);
-    Object.assign(hound, { x: 7.2, z: -2, mode: "engage", modeTime: 5, target: s.b.id, attackTimer: 0 });
+    Object.assign(hound, { x: 7.2, z: -4, mode: "engage", modeTime: 5, target: s.b.id, attackTimer: 0 });
     const bite = of(s.run(0.3), "damage").find((e) => e.target === s.b.id)!;
     expect(bite.source).toBe(s.a.id);
     expect(Math.hypot(bite.fromX! - hound.x, bite.fromZ! - hound.z)).toBeLessThan(0.5);
@@ -792,6 +792,14 @@ describe("destructible arena", () => {
     expect(wall.s.state.rim[section]).toBe(arena.rim.hp - rules.slam.structureDamage);
     expect(wall.s.b.dead).toBe(false);
 
+    // A section that has taken one body gives way under the second.
+    const second = bash((s) => {
+      s.state.rim[section] = arena.rim.hp - rules.slam.structureDamage;
+    });
+    expect(of(second.ev, "slam")).toHaveLength(1);
+    expect(of(second.ev, "rimBreak")[0]).toMatchObject({ segment: section });
+    expect(second.s.state.rim[section]).toBe(0);
+
     const gap = bash((s) => {
       s.state.rim[section] = 0;
     });
@@ -860,16 +868,16 @@ describe("destructible arena", () => {
 
   it("pillars can be broken, and pillars, walls and crates go down with the floor under them", () => {
     const s = scene();
-    const pillar = s.state.obstacles.find((o) => o.kind === "stone" && o.x > 0 && o.z > 0)!;
-    place(s.a, 7.5, 13);
+    const pillar = s.state.obstacles.find((o) => o.kind === "stone" && o.x > 0)!;
+    place(s.a, pillar.x, pillar.z + 5.5);
     place(s.b, -10, -10);
     pillar.hp = 5;
-    s.press(0, "primary", 7.5, 7.5);
+    s.press(0, "primary", pillar.x, pillar.z);
     const ev = s.run(0.8);
     expect(of(ev, "obstacleBreak")[0]!.id).toBe(pillar.id);
     expect(pillar.alive).toBe(false);
 
-    const other = s.state.obstacles.find((o) => o.kind === "stone" && o.x < 0 && o.z > 0)!;
+    const other = s.state.obstacles.find((o) => o.kind === "stone" && o.x < 0)!;
     const wood = s.state.obstacles.find((o) => o.kind === "wood")!;
     const crate = s.state.obstacles.find((o) => o.kind === "crate")!;
     for (const o of [other, wood, crate]) hole(s, o.x, o.z);
@@ -1514,14 +1522,14 @@ describe("Lune", () => {
 
   it("Surge throws an enemy back and a crate about twice as far", () => {
     const s = scene("lune", "grakk");
-    place(s.a, -4.5, 4);
-    place(s.b, -3.7, 2);
-    const crate = crateAt(s, -5.3, 2);
-    s.press(0, "e", -4.5, 2);
+    place(s.a, -1.5, 11.5);
+    place(s.b, -0.7, 9.5);
+    const crate = crateAt(s, -2.3, 9.5);
+    s.press(0, "e", -1.5, 9.5);
     s.run(2);
     const shove = surge.onHit.knockback!.distance / grakk.stats.weight;
-    expect(Math.hypot(s.b.x + 3.7, s.b.z - 2)).toBeCloseTo(shove, 0);
-    expect(Math.hypot(crate.x + 5.3, crate.z - 2)).toBeGreaterThan(shove * 1.8);
+    expect(Math.hypot(s.b.x + 0.7, s.b.z - 9.5)).toBeCloseTo(shove, 0);
+    expect(Math.hypot(crate.x + 2.3, crate.z - 9.5)).toBeGreaterThan(shove * 1.8);
   });
 
   it("sends the Moon to open a gravity well: enemies drift in, crates fly in and hit what is in their way", () => {

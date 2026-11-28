@@ -102,7 +102,7 @@ describe("kill cam framing", () => {
   });
 
   it("picks the other side when a pillar is in the way, and rises above when both are", () => {
-    // A stone pillar stands at (7.5, 7.5): put the victim just left of it, the blow along z.
+    // A slanted wall stands at (7.5, 7.5): put the victim just left of it, the blow along z.
     const { s, killer, victim } = setup((s) => {
       Object.assign(championOfTeam(s, 0), { x: 4.6, z: 9.5 });
       Object.assign(championOfTeam(s, 1), { x: 4.6, z: 7.5 });
