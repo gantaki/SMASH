@@ -4,6 +4,7 @@ import { arena, getChampion, rules, type OnHit } from "@smash/content";
 import type { Ctx } from "./context.ts";
 import { floorTiles, rimPenetration, rimPoint, solidAt, tileAt } from "./floor.ts";
 import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
+import { surfaceAt, tileIndestructible } from "./surfaces.ts";
 import { championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
 
 export type Target = Unit | "orb";
@@ -284,7 +285,8 @@ export function knock(
   if (!movable(t)) return;
   clearGroundDash(t);
   const weight = t.kind === "champion" && !carried ? getChampion(t.champion).stats.weight : 1;
-  const d = distance / weight;
+  // Ice carries a shove further, mud cuts it short (the surface where the shove starts).
+  const d = (distance / weight) * surfaceAt(ctx.state, t.x, t.z).knockback;
   t.forced = {
     vx: (nx * d) / duration,
     vz: (nz * d) / duration,
@@ -327,7 +329,8 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       if (!pen) continue;
       t.x += pen.nx * pen.depth;
       t.z += pen.nz * pen.depth;
-      slam(ctx, t, pen.nx, pen.nz, o, -1);
+      if (o.kind === "bumper") bounceOffBumper(ctx, t, pen.nx, pen.nz, o);
+      else slam(ctx, t, pen.nx, pen.nz, o, -1);
       return;
     }
     for (const u of ctx.state.units) {
@@ -357,6 +360,14 @@ export function moveForced(ctx: Ctx, t: Unit): void {
   if (f.time <= FORCED_EPS) t.forced = null;
 }
 
+/** Thrown into a bumper: no slam, it sends the body back out further, still credited to whoever threw it. */
+function bounceOffBumper(ctx: Ctx, t: Unit, nx: number, nz: number, o: Obstacle): void {
+  const source = t.forced && t.forced.source >= 0 ? (unitById(ctx.state, t.forced.source) ?? null) : null;
+  t.forced = null;
+  knock(ctx, t, nx, nz, rules.bumper.bounce, rules.bumper.duration, source);
+  ctx.events.push({ t: "bumper", id: o.id, unit: t.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius });
+}
+
 /** `rimSegment`: the section of the arena wall that was hit, or -1 when it was an obstacle. */
 function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | null, rimSegment: number): void {
   const f = t.forced!;
@@ -376,7 +387,8 @@ function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | nu
   // Inside a Colosseum the wall hits back harder.
   let factor = 1;
   for (const a of ctx.state.arenas) if (Math.hypot(t.x - a.x, t.z - a.z) < a.radius) factor = Math.max(factor, a.slamMultiplier);
-  hurt(ctx, t, (rules.slam.damage + f.slamDamage) * factor, source, { dot: true, blow: true });
+  const spikes = obstacle?.kind === "spikes" ? rules.spikes.slamDamage : 0;
+  hurt(ctx, t, (rules.slam.damage + f.slamDamage + spikes) * factor, source, { dot: true, blow: true });
 }
 
 /**
@@ -405,8 +417,16 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
 
 /** Walls, pillars and crates lose health and break. Nothing is rebuilt during a round; a raised wall is taken off the field. */
 export function damageObstacle(ctx: Ctx, o: Obstacle, damage: number): void {
-  if (!o.alive || !fighting(ctx)) return;
+  if (!o.alive || !fighting(ctx) || o.kind === "bumper") return;
+  // A lit barrel is past caring: it is about to go.
+  if (o.explosive && o.fuse >= 0) return;
   o.hp -= damage;
+  if (o.hp <= 0 && o.explosive) {
+    o.hp = 0;
+    o.fuse = rules.barrel.fuse;
+    ctx.events.push({ t: "barrelLit", id: o.id, x: o.x, z: o.z });
+    return;
+  }
   if (o.hp <= 0) {
     o.alive = false;
     o.hp = 0;
@@ -454,7 +474,7 @@ export function damageFloorTiles(ctx: Ctx, tiles: readonly number[], damage: num
   const cracked: number[] = [];
   const broken: number[] = [];
   for (const i of tiles) {
-    if (floor.hp[i]! <= 0) continue;
+    if (floor.hp[i]! <= 0 || tileIndestructible(ctx.state, i)) continue;
     floor.hp[i] = Math.max(0, floor.hp[i]! - damage);
     if (floor.hp[i] === 0) {
       floor.crumbling.push({ tile: i, time: arena.floor.crumbleTime });
@@ -503,4 +523,23 @@ export function pushCrates(ctx: Ctx, x: number, z: number, radius: number, speed
     c.pusher = credit?.id ?? -1;
     c.pusherTeam = pusher.team;
   }
+}
+
+/**
+ * A powder barrel blows up: everyone around (both teams: the barrel takes no side) is hurt and thrown away from it,
+ * walls, crates and other barrels take damage, and the floor under it is blown out. Credited to whoever last moved it.
+ */
+export function explodeBarrel(ctx: Ctx, o: Obstacle): void {
+  const cfg = rules.barrel;
+  o.alive = false;
+  o.fuse = -1;
+  o.vx = o.vz = 0;
+  const source = o.pusher >= 0 ? (unitById(ctx.state, o.pusher) ?? null) : null;
+  ctx.events.push({ t: "explosion", id: o.id, x: o.x, z: o.z, radius: cfg.radius });
+  for (const u of ctx.state.units) {
+    if (u.dead || Math.hypot(u.x - o.x, u.z - o.z) >= cfg.radius + u.radius * rules.areaBodyFactor) continue;
+    applyOnHit(ctx, u, cfg.onHit, source, o.x, o.z, { from: { x: o.x, z: o.z } });
+  }
+  damageStructuresInArea(ctx, o.x, o.z, cfg.radius, cfg.structureDamage);
+  damageFloor(ctx, o.x, o.z, cfg.floorRadius, cfg.floorDamage);
 }

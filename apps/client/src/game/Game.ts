@@ -43,6 +43,8 @@ export interface TrainingStats {
   total: number;
   dummyMoves: boolean;
   suddenDeath: boolean;
+  /** The mechanics lab layout is on. */
+  lab: boolean;
 }
 
 export interface GameOptions {
@@ -71,6 +73,7 @@ const TRAINING_KEYS: Record<string, TrainingCommand> = {
   Digit3: { t: "toggleDummyMove" },
   Digit4: { t: "toggleSuddenDeath" },
   Digit5: { t: "resetArena" },
+  Digit6: { t: "toggleLab" },
 };
 const DPS_WINDOW = 4;
 /** Body class while the kill cam plays: hides the HUD and shows letterbox bars (styles.css). */
@@ -136,6 +139,8 @@ export class Game {
           mode === "training" ? { champion: "dummy", controller: "dummy" } : bot(opts.opponent),
           ...(mode === "duel2" ? [bot(opts.ally ?? opts.champion), bot(opts.opponent2 ?? opts.opponent)] : []),
         ],
+        // The training range opens on the mechanics lab; 6 switches back to the arena's own layout.
+        lab: mode === "training",
       });
     }
     this.killcamEnabled = (mode === "duel" || mode === "duel2" || mode === "online") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -158,7 +163,7 @@ export class Game {
     if (mode !== "demo") this.bindInput();
     if (mode === "online" && opts.online) this.bindOnline(opts.online);
     if (mode === "duel" || mode === "duel2" || mode === "online") this.hud?.message("Раунд 1", 1.1, true);
-    if (mode === "training") this.hud?.message("Тренировка: 1–5 — команды полигона", 2.5);
+    if (mode === "training") this.hud?.message("Тренировка: 1–6 — команды полигона, 6 — полигон механик или арена", 2.5);
     this.raf = requestAnimationFrame(this.frame);
   }
 
@@ -347,6 +352,7 @@ export class Game {
       total: this.totalDamage,
       dummyMoves: this.state.training.dummyMoves,
       suddenDeath: this.state.suddenDeath.active,
+      lab: this.state.training.lab,
     });
   }
 

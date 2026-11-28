@@ -451,8 +451,78 @@ export type ObstacleDef =
    * it is in the fog of war (rules.vision). Very tough; goes for the rest of the round when broken or when its floor drops.
    */
   | { kind: "concrete"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number; hp: number }
-  /** Movable. Pushed by knockbacks, pulled by hooks; hurts enemies when it flies into them. Breaks for good when its health runs out. */
-  | { kind: "crate"; x: number; z: number; radius: number; hp: number };
+  /**
+   * Movable. Pushed by knockbacks, pulled by hooks; hurts enemies when it flies into them. Breaks for good when its health runs out.
+   * `explosive`: a powder barrel. When its health runs out it burns for rules.barrel.fuse seconds (still movable), then blows up.
+   */
+  | { kind: "crate"; x: number; z: number; radius: number; hp: number; explosive?: boolean }
+  /** Bumper (round, cannot be broken): touching it kicks you away; a body shoved into it bounces off further instead of slamming (rules.bumper). */
+  | { kind: "bumper"; x: number; z: number; radius: number }
+  /** Low spiked wall (oriented box): like wood, but a slam into it hurts more (rules.spikes). Does not block sight. */
+  | { kind: "spikes"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number; hp: number };
+
+/**
+ * What a floor tile is made of. Stone is the default everywhere; the others are laid out by patches (the training
+ * range's mechanics lab for now, GAME_DESIGN §2.6). Effects apply to whatever has its centre over the tile and is on the ground.
+ */
+export type SurfaceKind = "stone" | "ice" | "water" | "mud" | "glass" | "grate" | "hot" | "conveyor" | "grass" | "pit";
+
+export interface SurfaceDef {
+  nameRu: string;
+  descriptionRu: string;
+  /** Multiplies move speed. */
+  speed: number;
+  /** Multiplies acceleration and deceleration time: more is slipperier. */
+  traction: number;
+  /** Multiplies the distance of a knockback that starts here. */
+  knockback: number;
+  /** Multiplies the friction of a crate sliding here. */
+  crateFriction: number;
+  /** Tile health at round start, as a share of arena.floor.hp. 0: a hole from the start. */
+  hp: number;
+  /** Ground strikes do not damage it. */
+  indestructible?: boolean;
+  /** Health the tile loses per second for every champion standing on it. */
+  wear?: number;
+  /** Champions standing on it burn. */
+  burn?: { dps: number; duration: number };
+  /** Puts out a burn. */
+  douse?: boolean;
+  /** Carries units and crates along the patch's direction at this speed, m/s. */
+  flow?: number;
+  /** A unit standing in it is unseen by enemies further than this (fog of war, rules like a veil). */
+  hideRange?: number;
+}
+
+/** A piece of the floor made of one surface. Tiles whose centre is inside get it; later patches cover earlier ones. */
+export type SurfacePatch =
+  | { surface: SurfaceKind; shape: "circle"; x: number; z: number; radius: number }
+  /** `flowDeg`: direction a conveyor carries, 0 = +z, 90 = +x. */
+  | { surface: SurfaceKind; shape: "rect"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number; flowDeg?: number };
+
+/** Two-way gate: whatever enters one ring comes out of the other with the same offset and velocity (units, crates, projectiles). */
+export interface PortalDef {
+  a: Vec2Data;
+  b: Vec2Data;
+  radius: number;
+}
+
+/** Jump pad: a champion that steps on it is thrown to `to` through the air (holes do not matter until it lands). */
+export interface JumpPadDef {
+  x: number;
+  z: number;
+  radius: number;
+  to: Vec2Data;
+  airTime: number;
+}
+
+/** A layout that replaces the arena's own obstacles and paints its floor: the training range's mechanics lab. */
+export interface LabConfig {
+  surfaces: readonly SurfacePatch[];
+  obstacles: readonly ObstacleDef[];
+  portals: readonly PortalDef[];
+  pads: readonly JumpPadDef[];
+}
 
 /**
  * The floor is a round slab in the middle with rings of tiles around it, out to the arena radius. Every tile has
@@ -631,6 +701,12 @@ export interface MatchRules {
     /** Wood damage per m/s when a crate rams a wall. */
     crateRamDamagePerSpeed: number;
   };
+  /** Touching a bumper kicks a unit `kick` m away; a body shoved into one bounces back `bounce` m instead of slamming. */
+  bumper: { kick: number; bounce: number; duration: number };
+  /** Extra damage of a slam into a spiked wall. */
+  spikes: { slamDamage: number };
+  /** Powder barrel (explosive crate): burns `fuse` s once broken, then blows up. */
+  barrel: { fuse: number; radius: number; onHit: OnHit; structureDamage: number; floorRadius: number; floorDamage: number };
 }
 
 /** Runtime multipliers for feel tuning (training mode panel). 1 everywhere in real matches. */

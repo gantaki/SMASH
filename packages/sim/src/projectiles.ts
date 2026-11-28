@@ -5,6 +5,7 @@ import { applyOnHit, damageFloor, damageObstacle, damageRim, damageStructuresInA
 import type { Ctx } from "./context.ts";
 import { rimPenetration, solidAt } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
+import { portalProjectile } from "./surfaces.ts";
 import { companionOf, creditOf, isAirborne, unitById, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
@@ -54,6 +55,7 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     hook: !!opts.hook,
     throughCompanion: opts.throughCompanion ?? null,
     abilityId: opts.abilityId ?? null,
+    inPortal: false,
   };
   state.projectiles.push(p);
   ctx.events.push({ t: "projectileSpawn", id: p.id, owner: owner.id, abilityId: p.abilityId, x: p.x, z: p.z });
@@ -75,6 +77,7 @@ export function updateProjectiles(ctx: Ctx): void {
     p.x += p.vx * dt;
     p.z += p.vz * dt;
     p.dist += p.speed * dt;
+    portalProjectile(ctx, p);
     if (p.dist > p.range) {
       endProjectile(ctx, i, "expired");
       continue;

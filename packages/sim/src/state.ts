@@ -11,12 +11,14 @@ import {
   type AbilitySlot,
   type BotDifficulty,
   type CompanionInteraction,
+  type ObstacleDef,
   type OnHit,
   type ProjectileVisual,
   type Tuning,
   type ZoneSpec,
 } from "@smash/content";
 import { floorTiles } from "./floor.ts";
+import { layoutObstacles, tileStartHp } from "./surfaces.ts";
 import type { Vec2 } from "./math.ts";
 
 export type Phase = "countdown" | "fight" | "roundEnd" | "matchEnd";
@@ -39,6 +41,8 @@ export interface MatchConfig {
    */
   players: readonly PlayerSetup[];
   tuning?: Partial<Tuning>;
+  /** Training only: start on the mechanics lab layout (GAME_DESIGN §2.6) instead of the arena's own. */
+  lab?: boolean;
 }
 
 /** The team a player slot belongs to. */
@@ -103,6 +107,8 @@ interface UnitBase {
   draggedBy: number;
   /** Fog of war: the enemy sees this unit wherever it is until the round clock passes this (it dealt or took damage). */
   revealUntil: number;
+  /** Inside a portal ring: it has to step out before a portal takes it again (surfaces.ts). */
+  inPortal: boolean;
 }
 
 export interface CastState {
@@ -135,7 +141,8 @@ export interface ChampionUnit extends UnitBase {
   /** Seconds before the champion can cancel a wind-up again. */
   cancelLock: number;
   channel: { slot: AbilitySlot; time: number; tick: number } | null;
-  leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number } | null;
+  /** In the air: a leap ability, or (`pad`) thrown by a jump pad, which lands without a blow. */
+  leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number; pad?: boolean } | null;
   /** A charge along the ground in progress. `hit`: it has already caught someone. */
   dash: { slot: AbilitySlot; vx: number; vz: number; time: number; hit: boolean } | null;
   /** Agile ground dash that slips past champions and leaves a trail of hazard zones. */
@@ -221,6 +228,7 @@ export interface Projectile {
   hook: boolean;
   throughCompanion: CompanionInteraction | null;
   abilityId: string | null;
+  inPortal: boolean;
 }
 
 export interface GroundEffect {
@@ -262,8 +270,8 @@ export interface HazardZone {
 
 export interface Obstacle {
   id: number;
-  /** "wall": raised by an ability, stands for `temp` seconds. */
-  kind: "stone" | "wood" | "concrete" | "crate" | "wall";
+  /** "wall": raised by an ability, stands for `temp` seconds. "bumper" and "spikes": the mechanics lab. */
+  kind: "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes";
   shape: "circle" | "box";
   x: number;
   z: number;
@@ -291,6 +299,10 @@ export interface Obstacle {
   source: string;
   /** Champion holding this crate overhead, or -1. A held crate is off the field (`alive` is false) until thrown or put down. */
   heldBy: number;
+  /** A powder barrel: when broken it burns for `fuse` seconds (-1 = not lit), then blows up. */
+  explosive: boolean;
+  fuse: number;
+  inPortal: boolean;
 }
 
 /** A Colosseum: while it stands, slams inside its radius hit harder. */
@@ -402,7 +414,8 @@ export interface MatchState {
   wells: GravityWell[];
   /** Bot scratch data, by player slot. */
   bots: BotState[];
-  training: { dummyMoves: boolean; dummyDir: 1 | -1; dummyTime: number };
+  /** `lab`: the mechanics lab layout is on (training only; always false in a match). */
+  training: { dummyMoves: boolean; dummyDir: 1 | -1; dummyTime: number; lab: boolean };
   nextId: number;
   rng: number;
 }
@@ -459,6 +472,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     hazardTick: 0,
     draggedBy: -1,
     revealUntil: 0,
+    inPortal: false,
     energy: 0,
     cooldowns: zeroCooldowns(),
     move: { x: 0, z: 0 },
@@ -517,6 +531,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     hazardTick: 0,
     draggedBy: -1,
     revealUntil: 0,
+    inPortal: false,
     respawn: 0,
     mode: "go",
     modeTime: 0,
@@ -535,12 +550,14 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
   } satisfies Partial<CompanionUnit>);
 }
 
-function buildObstacles(nextId: () => number): Obstacle[] {
-  return arena.obstacles.map((o) => {
+/** The obstacles of a layout as they stand at the start of a round. */
+export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => number): Obstacle[] {
+  return defs.map((o) => {
+    const box = o.kind === "wood" || o.kind === "concrete" || o.kind === "spikes";
     const base: Obstacle = {
       id: nextId(),
       kind: o.kind,
-      shape: o.kind === "wood" || o.kind === "concrete" ? "box" : "circle",
+      shape: box ? "box" : "circle",
       x: o.x,
       z: o.z,
       radius: 0,
@@ -562,8 +579,15 @@ function buildObstacles(nextId: () => number): Obstacle[] {
       owner: -1,
       source: "",
       heldBy: -1,
+      explosive: o.kind === "crate" && !!o.explosive,
+      fuse: -1,
+      inPortal: false,
     };
-    if (o.kind === "wood" || o.kind === "concrete") {
+    if (o.kind === "bumper") {
+      // Cannot be broken (combat.ts); the health is only there to keep the shape of the data.
+      base.radius = o.radius;
+      base.hp = base.maxHp = 1;
+    } else if (box) {
       base.halfWidth = o.halfWidth;
       base.halfDepth = o.halfDepth;
       base.rot = o.rotDeg * DEG;
@@ -577,7 +601,8 @@ function buildObstacles(nextId: () => number): Obstacle[] {
   });
 }
 
-export const newFloor = (): FloorState => ({ hp: floorTiles.map(() => arena.floor.hp), crumbling: [] });
+/** The floor whole again; on the mechanics lab, glass starts weak and pits start as holes. */
+export const newFloor = (lab = false): FloorState => ({ hp: floorTiles.map((_, i) => tileStartHp(lab, i)), crumbling: [] });
 export const newRim = (): number[] => Array.from({ length: arena.rim.segments }, () => arena.rim.hp);
 
 export function createMatch(config: MatchConfig): MatchState {
@@ -602,7 +627,8 @@ export function createMatch(config: MatchConfig): MatchState {
     owner.companion = c.id;
     units.push(c);
   }
-  const obstacles = buildObstacles(nextId);
+  const lab = config.mode === "training" && !!config.lab;
+  const obstacles = buildObstacles(layoutObstacles(lab), nextId);
   const state: MatchState = {
     config,
     tuning: { ...defaultTuning, ...config.tuning },
@@ -619,7 +645,7 @@ export function createMatch(config: MatchConfig): MatchState {
     grounds: [],
     zones: [],
     obstacles,
-    floor: newFloor(),
+    floor: newFloor(lab),
     rim: newRim(),
     orb: { alive: false, x: 0, z: 0, radius: arena.orb.radius, hp: 0, maxHp: arena.orb.hp, nextAt: arena.orb.spawnAt, lastHitter: -1 },
     suddenDeath: { active: false, startedAt: 0, zoneRadius: arena.radius, pairsSpawned: 0, nextRiftAt: 0 },
@@ -627,7 +653,7 @@ export function createMatch(config: MatchConfig): MatchState {
     arenas: [],
     wells: [],
     bots: config.players.map(() => newBotState()),
-    training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval },
+    training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab },
     nextId: id + 1,
     rng: config.seed >>> 0,
   };
@@ -660,7 +686,7 @@ export function startRound(state: MatchState): void {
   state.obstacles = state.obstacles.filter((o) => o.kind !== "wall");
   state.arenas = [];
   state.wells = [];
-  state.floor = newFloor();
+  state.floor = newFloor(state.training.lab);
   state.rim = newRim();
   for (const o of state.obstacles) {
     o.alive = true;
@@ -672,6 +698,8 @@ export function startRound(state: MatchState): void {
     o.pusher = -1;
     o.pusherTeam = -1;
     o.heldBy = -1;
+    o.fuse = -1;
+    o.inPortal = false;
     o.spin = (o.homeX * 7 + o.homeZ * 3) % (Math.PI * 2);
   }
   state.orb.alive = false;

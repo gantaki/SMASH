@@ -1,11 +1,12 @@
 // Raised walls and Colosseums running out of time, and crates sliding around.
 
 import { rules } from "@smash/content";
-import { applyOnHit, damageFloor, damageObstacle, removeObstacle } from "./combat.ts";
+import { applyOnHit, damageFloor, damageObstacle, explodeBarrel, removeObstacle } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { rimPenetration, solidAt } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import { offGround, unitById } from "./state.ts";
+import { surfaceAt } from "./surfaces.ts";
 
 /** Below this speed a crate is considered at rest (numerical cut-off). */
 const CRATE_REST_SPEED = 0.05;
@@ -36,12 +37,19 @@ export function updateObstacles(ctx: Ctx): void {
       continue;
     }
     if (o.kind !== "crate" || !o.alive) continue;
+    if (o.fuse >= 0) {
+      o.fuse -= dt;
+      if (o.fuse <= 0) {
+        explodeBarrel(ctx, o);
+        continue;
+      }
+    }
     const speed = Math.hypot(o.vx, o.vz);
     if (speed <= CRATE_REST_SPEED) {
       o.vx = o.vz = 0;
       continue;
     }
-    const next = Math.max(0, speed - cfg.crateFriction * dt);
+    const next = Math.max(0, speed - cfg.crateFriction * surfaceAt(state, o.x, o.z).crateFriction * dt);
     o.vx *= next / speed;
     o.vz *= next / speed;
     o.x += o.vx * dt;

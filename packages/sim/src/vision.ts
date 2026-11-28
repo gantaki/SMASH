@@ -4,7 +4,8 @@
 import { getChampion, rules } from "@smash/content";
 import { segmentHitsObstacle } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
-import type { MatchState, Obstacle, Team, Unit } from "./state.ts";
+import { isAirborne, type MatchState, type Obstacle, type Team, type Unit } from "./state.ts";
+import { surfaceAt } from "./surfaces.ts";
 
 /** True for what cuts a line of sight: concrete, pillars, and (rules.vision) walls raised by abilities. */
 export const blocksSight = (o: Obstacle): boolean =>
@@ -30,6 +31,14 @@ export function veiledFrom(state: MatchState, team: Team, u: Unit): boolean {
   return !watchers(state, team).some((w) => Math.hypot(w.x - u.x, w.z - u.z) <= a.revealRange);
 }
 
+/** Standing in tall grass (mechanics lab): unseen by every eye further than the grass's hide range. */
+export function hiddenInGrass(state: MatchState, team: Team, u: Unit): boolean {
+  if (u.team === team || u.dead || isAirborne(state, u)) return false;
+  const range = surfaceAt(state, u.x, u.z).hideRange;
+  if (range === undefined) return false;
+  return !watchers(state, team).some((w) => Math.hypot(w.x - u.x, w.z - u.z) <= range);
+}
+
 /**
  * Whether `team` sees the unit. Its own units always; an enemy when any of the team's eyes has a line of sight to it,
  * or for rules.vision.revealTime after the enemy dealt or took damage. A veil hides it even then (a burn ticking on a
@@ -42,6 +51,7 @@ export function visibleTo(state: MatchState, team: Team, u: Unit): boolean {
   if (eyes.length === 0) return true;
   if (veiledFrom(state, team, u)) return false;
   if (state.roundTime < u.revealUntil) return true;
+  if (hiddenInGrass(state, team, u)) return false;
   return eyes.some((w) => sightLine(state, w, u));
 }
 

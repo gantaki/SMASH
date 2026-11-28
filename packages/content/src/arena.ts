@@ -105,6 +105,16 @@ export const rules: MatchRules = {
     crateHit: { damage: 12, knockback: { distance: 2.5, duration: 0.18 } },
     crateRamDamagePerSpeed: 1.5,
   },
+  bumper: { kick: 2.2, bounce: 4.5, duration: 0.22 },
+  spikes: { slamDamage: 15 },
+  barrel: {
+    fuse: 0.9,
+    radius: 2.6,
+    onHit: { damage: 15, knockback: { distance: 3.5, duration: 0.2 } },
+    structureDamage: 40,
+    floorRadius: 1.6,
+    floorDamage: 100,
+  },
 };
 
 export const defaultTuning: Tuning = {

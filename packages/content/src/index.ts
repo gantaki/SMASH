@@ -9,6 +9,7 @@ import type { Ability, Champion } from "./types.ts";
 export * from "./types.ts";
 export { arena, rules, defaultTuning } from "./arena.ts";
 export { botDifficulty, BOT_DIFFICULTIES, training } from "./bots.ts";
+export { lab, surfaces } from "./lab.ts";
 export { wisp, hound, boulder, moon, kimchiJar } from "./companions.ts";
 export { pyra, grakk, cairn, lune, gochu, dummy };
 

@@ -249,6 +249,34 @@ What is behind a concrete wall is not seen, as in Battlerite: a wall is where co
 
 Numbers are in `rules.vision`; the rule is `visibleTo` in `packages/sim/src/vision.ts` (ADR 0006).
 
+### 2.6 Mechanics lab (training range, under playtest)
+
+A layout of the training range for trying floor surfaces and interactive objects by hand before any arena is built around them. The range opens on it; **6** (or the panel button «Полигон механик») switches between the lab and the arena's own layout and resets the range. It exists only in training: a real match never has it (`state.training.lab` is false), so duels, 2v2 and bots are unchanged. Data in `packages/content/src/lab.ts` (surfaces, layout) and `rules.bumper` / `rules.spikes` / `rules.barrel`; the rules in `packages/sim/src/surfaces.ts`; scenarios in `packages/sim/src/lab.test.ts`.
+
+**Surfaces** are per floor tile (a patch paints every tile whose centre it covers), apply to whatever has its centre on the tile and is on the ground, and never change during a match, so they are derived from content rather than stored in the state:
+
+| Surface | Effect |
+|---|---|
+| Ice | Acceleration and deceleration ×4 (0.6 s); a knockback that starts on it goes ×1.5; crates slide (friction ×0.25) |
+| Shallow water | Speed ×0.85; puts a burn out; knockback ×0.8 |
+| Mud | Speed ×0.6; knockback ×0.5 |
+| Glass | 30 HP instead of 100; loses 8 HP a second for every champion standing on it |
+| Grate | Ground strikes do not damage it |
+| Hot stone | Burns 4/s while you stand on it and 1 s after |
+| Conveyor | Carries units and crates 2.5 m/s along its arrows (not a unit being shoved) |
+| Tall grass | A unit in it is unseen by enemies further than 3 m (fog of war, like a veil; a hit still reveals it) |
+| Pit | No tile from the start of the round |
+
+**Objects:**
+
+- **Bumper** (cannot be broken): touching it kicks you 2.2 m away; a body shoved into it bounces back 4.5 m instead of slamming (no stun, no damage), still credited to whoever shoved.
+- **Spiked wall** (200 HP, low): a slam into it deals +15.
+- **Powder barrel** (an explosive crate, 20 HP): broken, it burns for 0.9 s (it can still be pushed, thrown, lifted), then explodes: r 2.6, 15 dmg and a 3.5 m knockback to everyone (both teams), 40 to structures (it sets off other barrels), floor 100 in r 1.6 (a hole). Credited to whoever last moved it. Answers a §8 question: melee kits get a way to open the floor.
+- **Portal pair** (two-way): whatever enters one ring (units, crates, projectiles) comes out of the other with the same offset and velocity, so walking, flying and being shoved carry on. It has to leave the ring before a portal takes it again. Leaping and floating champions pass over. Sight does not go through.
+- **Jump pad**: a champion that steps on it is thrown to a marked spot in 0.8 s, as a leap without a landing blow (holes under the flight do not matter; landing on one does).
+
+Layout: stations around the dummy (0, −4): ice with a crate on it in the west, water and the first portal north-west, mud and hot stone south-west, glass with a grate bridge in the east, a conveyor running into a pit north-east, grass and the second portal (with a pit right behind it) south-east; behind the dummy a spiked wall between two bumpers; two pads across the range; three barrels. Arena concepts to build from what proves itself, one signature mechanic each: an ice field (fire melts it), portal gates (two halves over a chasm, one breakable bridge), a forge (conveyors into shafts, barrels), a grass thicket (instead of concrete and fog), a pinball arena (bumpers, spiked rim), a quarry (islands joined by fragile decking).
+
 ### Readability rules
 
 - Team colors: **ally = cyan `#39d0ff`**, **enemy = red `#ff4d3d`**. Used for the ring under the feet, telegraph outlines and health bars.
@@ -568,7 +596,8 @@ tests/           repo-wide guards (architecture rules)
 - Nothing is rebuilt during a round any more (wood walls used to come back after 20 s). With crates, walls and pillars all gone for good, does a long round run out of things to slam into and throw? Is that the point (the late round is about the abyss), or does the arena need more cover to start with?
 - Sudden death and destruction overlap: the message already says "the arena is collapsing", but the zone only deals damage and rifts only burn. Should sudden death drop the outer rings instead of shrinking a damage zone, and should a rift's eruption crack the tiles along it?
 - The arena wall: 36 sections of 30 HP (halved from 60, where a gap was too rare to matter), two slams or three Fire Bolts each. Is a gap now too cheap to open?
-- Should the first arenas start with holes or open edges already in them (pits as level design), not only the ones the fight makes?
+- Should the first arenas start with holes or open edges already in them (pits as level design), not only the ones the fight makes? The mechanics lab (§2.6) has pits from the start to try it.
+- Mechanics lab (§2.6): which surfaces and objects earn a place on a real arena? Candidates first: ice, powder barrels, bumpers and spikes (cheap, change where a shove ends); portals next.
 - `weight` is per champion (0.9 / 1.2) and now decides who reaches a hole from a shove. Is the spread right with ring-outs in the game, and should `radius` follow it (bigger and heavier, smaller and lighter)?
 - A summon costs 25 energy, and a round starts at 0: the first companion comes only after the first exchanges. Start rounds with one quarter filled?
 - More companions per champion: chosen before the match, or swapped mid-match?

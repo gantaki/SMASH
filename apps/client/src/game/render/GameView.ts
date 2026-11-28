@@ -43,7 +43,7 @@ const CORRECTION_SMOOTH_TIME = 0.1;
 /** Below this many meters a leftover correction is dropped. */
 const CORRECTION_EPSILON = 0.001;
 /** How tall obstacles are, for ragdolls flying over or into them (matches the meshes in World.ts). */
-const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2 } as const;
+const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2, bumper: 1.2, spikes: 1.3 } as const;
 const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
 
 const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
@@ -1075,6 +1075,41 @@ export class GameView {
           fx.light(mid.x, 2, mid.z, 0xff7a2b, 220, 0.6);
           break;
         }
+        // ---------- the mechanics lab ----------
+        case "bumper":
+          fx.wave(e.x, e.z, 1.4, 0xff5fa8, 0.25, true);
+          p.emit(e.x, 0.9, e.z, { n: 14, spd: 4, col: rgb("#ffd1ea"), col2: rgb("#d1407a"), life: 0.35, size: 0.4 });
+          this.world.obstacleHit(e.id);
+          this.sound("shield_block", e.x, e.z, 0.9);
+          break;
+        case "portal": {
+          const col: [RGB, RGB] = [rgb("#e3d4ff"), rgb("#7c4ddb")];
+          for (const [x, z] of [
+            [e.fromX, e.fromZ],
+            [e.toX, e.toZ],
+          ] as const) {
+            p.emit(x, 1, z, { n: 22, spd: 2.5, up: 0.6, vy: 0.6, col: col[0], col2: col[1], life: 0.45, size: 0.45, drag: 2, jit: 0.6 });
+            fx.wave(x, z, 1.3, 0x9b74ef, 0.3, true);
+          }
+          this.sound("blink", e.toX, e.toZ, e.unit >= 0 ? 0.8 : 0.4);
+          break;
+        }
+        case "pad":
+          fx.wave(e.x, e.z, 1.5, 0x3f9fd8, 0.3, true);
+          p.emit(e.x, 0.3, e.z, { n: 26, spd: 2, vy: 5, col: rgb("#d5efff"), col2: rgb("#3f9fd8"), life: 0.5, size: 0.45, jit: 0.6 });
+          this.sound("leap", e.x, e.z);
+          break;
+        case "barrelLit":
+          p.emit(e.x, 1.2, e.z, { n: 16, spd: 2, vy: 2, col: rgb("#ffe08a"), col2: rgb("#ff5a1f"), life: 0.4, size: 0.35 });
+          this.sound("fire_charge", e.x, e.z, 0.7);
+          break;
+        case "explosion":
+          fx.boom(e.x, e.z, e.radius, [rgb("#ffd36b"), rgb("#c0392b")], 0xff7a2b);
+          p.emit(e.x, 0.8, e.z, { n: 80, spd: 10, up: 1, vy: 2.5, col: rgb("#ffd36b"), col2: rgb("#5a1a0a"), life: 0.9, size: 0.7, drag: 1.5, grav: 6, jit: 1 });
+          fx.light(e.x, 1.5, e.z, 0xff7a2b, 260, 0.5);
+          this.shakeAt(e.x, e.z, 0.8);
+          this.sound("fire_explosion", e.x, e.z);
+          break;
         default:
           break;
       }
