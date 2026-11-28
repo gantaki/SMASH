@@ -110,7 +110,7 @@ Rules that follow from this:
 
 | Type | Example | Notes |
 |---|---|---|
-| Projectile skill-shot | Fire Bolt, Fireball, Harpoon | Line telegraph during the wind-up (its width is the projectile's hitbox). Movement slowed while winding up. Blocked by pillars, walls, the arena wall and the orb, and damages what blocks it. Flies above the ground: never hurts the floor. |
+| Projectile skill-shot | Fire Bolt, Fireball, Harpoon, Moonshard (a volley: `burst`) | Line telegraph during the wind-up (its width is the projectile's hitbox). Movement slowed while winding up. Blocked by pillars, walls, the arena wall and the orb, and damages what blocks it. Flies above the ground: never hurts the floor. |
 | Delayed ground AoE | Ring of Fire, Meteor | Circle telegraph that fills over the delay, with a ring closing in on its edge: when it touches, it explodes. **Strikes the ground**: damages the floor tiles under it as well as walls (§2.4). |
 | Melee cone | Cleave, Shield Bash | Short wind-up with a cone telegraph, then a cone flash. Above the ground: hurts walls, not the floor. |
 | Mobility | Blink, Leap | Teleport or arc movement. A leap is airborne (holes do not matter until it lands) and its landing strikes the ground. |
@@ -129,7 +129,7 @@ Rules that follow from this:
 
 ### Status effects
 
-`stun` · `slow` (flat or fading) · `root` ("pinned": cannot move or use mobility, can still cast) · `knockback` · `pull` · `burn` (damage over time) · `shield` (absorb) · `counter` (negates the next hit and punishes the attacker) · `empowered` · `unstoppable` (immune to crowd control) · `braced` (takes nothing at all, cannot move) · `floating` (cannot be shoved, pulled or dropped; cannot cast).
+`stun` · `slow` (flat or fading) · `mark` (stacks from one champion's hits; that champion's next other blow spends them for extra damage) · `root` ("pinned": cannot move or use mobility, can still cast) · `knockback` · `pull` · `burn` (damage over time) · `shield` (absorb) · `counter` (negates the next hit and punishes the attacker) · `empowered` · `unstoppable` (immune to crowd control) · `braced` (takes nothing at all, cannot move) · `floating` (cannot be shoved, pulled or dropped; cannot cast).
 
 A stun or forced movement **cancels a cast in progress**. Unstoppable ignores stun, slow, knockback and pull.
 
@@ -333,11 +333,13 @@ HP 240 · speed 5.9 m/s · weight 1.25 (the heaviest: shoved 20% less). Rebuilds
 
 ### Lune — Moon priestess, manipulator
 
-HP 170 · speed 6.5 m/s · weight 0.85 (the lightest: shoved 18% further). Barely hits by herself: she moves the enemy, the objects on the field and herself. Her kills are ring-outs and crates.
+HP 170 · speed 6.5 m/s · weight 0.85 (the lightest: shoved 18% further). Marks the enemy with her shards and cashes the marks in with what she moves: Surge, crates, the Maelstrom. She moves the enemy, the objects on the field and herself. Her kills are ring-outs and crates.
+
+The volley and the mark replaced a single 8 dmg shard (16 dmg/s, the weakest basic attack): bots won about 40% of her matchups with it (20% against Grakk), and she had nothing to do between cooldowns. The shards alone are still modest; the damage is in the combo shards → Surge or a crate (9 + 10 + 12 = 31).
 
 | Slot | Ability | Behaviour | Starting values |
 |---|---|---|---|
-| LMB | Moonshard | Projectile | Wind-up 0.22 s (move ×0.65), 24 m/s, range 11 m, 8 dmg + fading snare 30% over 0.6 s, cd 0.28 s. The weakest basic attack in the game (16 dmg/s), on purpose |
+| LMB | Moonshard | Projectile volley | Wind-up 0.2 s (move ×0.65, also while the volley is out), then **3 shards 0.08 s apart**, each aimed at the cursor as it is then: 26 m/s, range 11 m, 3 dmg + fading snare 25% over 0.5 s + **a moon mark**; cd 0.34 s from the first shard (a volley every 0.54 s, 16.7 dmg/s if all land). A stun or shove cuts the volley short. **Moon mark**: up to 3 stacks, 3 s, refreshed by each shard; her next blow that is not a shard (Surge, a crate she threw or sent flying, the Moon's crates, Maelstrom) spends them for **+4 dmg per stack** (+12 for a full volley). Burns and zones do not spend them; another champion's blow neither |
 | RMB | Lift | Lift and throw | Wind-up 0.25 s. Picks up a crate within 2.5 m of the cursor and 9 m of her; second press throws it at 17 m/s (12 dmg + knockback 2.5 m, as any flying crate); put down after 2 s if not thrown. cd 5 s from the pick-up |
 | Space | Flight | Flight | 1.5 s, move ×1.25 (about 12 m): no knockback, no pull, no falling; passes over holes, crates and wood barriers, not over concrete or raised walls; cannot cast. Ending it over a hole is a fall. cd 7 s |
 | Q | Gravity Well | Gravity well | Instant. A well of r 1.8 m opens 2.6 m in front of her for 2 s: enemy projectiles that fly into it are swallowed (her own pass). Every 0.5 s the tiles within 1.3 m of its middle take **floor 50**: cracked at 0.5 s, crumbling from 1 s, a hole 3–4 tiles wide at 2.5 s. It moves nobody: the hole is a moat she chooses, and a ring-out for whoever is shoved over it. cd 9.5 s |
@@ -559,7 +561,7 @@ tests/           repo-wide guards (architecture rules)
 - 3D character pipeline: who makes models and animations (Mixamo, AI-generated, outsourced)?
 - Companions are summon-only now (§2.1). Does a companion that is on the field for 3–6 s per 25 energy still feel like *your* companion, or like one more ability with a model? Should the cheapest thing it does (the Wisp's sparks) go up to make the summon worth it?
 - Crates are ammunition that runs out (40 HP, no respawn). Four per round is little for Lune, whose Lift needs one: more crates on the arena, or a crate drop during the round?
-- Cairn and Lune are first drafts, and after the Ram and the Boulder got their wind-ups the bots that play them are the weakest: in bot batches (normal, 40 matches a pairing) Cairn wins 47% against Grakk, 22% against Pyra and 60% against Lune; Lune wins 17% against Pyra and 5% against Grakk (her basic attack is the weakest in the game by design, and it is most of what a bot does with her). Cairn mirrors still end in the abyss far more than anything else. Bots do not play walls, swaps, crates or a telegraphed charge the way a person would, so these say more about the bots than about the kits: playtest before tuning.
+- Cairn and Lune are first drafts, and after the Ram and the Boulder got their wind-ups the bots that play them are the weakest: in bot batches (normal, 40 matches a pairing) Cairn wins 47% against Grakk, 22% against Pyra and 60% against Lune; Lune won 17% against Pyra and 5% against Grakk with her old single-shard basic attack; with the Moonshard volley and moon marks (November 2026, 40 matches a pairing) she wins 43% against Pyra, 25% against Grakk, 67% against Cairn and 73% against Gochu. Cairn mirrors still end in the abyss far more than anything else. Bots do not play walls, swaps, crates or a telegraphed charge the way a person would, so these say more about the bots than about the kits: playtest before tuning.
 - Lune's Gravity Well makes a hole on every cast (cd 9.5 s), where Ring of Fire needs two on the same spot. Does the floor run out too fast in her matches (tiles lost per round in bot batches)? If so: smaller `floorRadius`, or damage that only cracks.
 - 2v2: with four ground-strikers the floor may go too fast, and a Colosseum or a Maelstrom catches two. Is 100 HP per tile still right for four players? Should allies' walls block allies?
 - Slam frequency: with this obstacle density, are slams too common?

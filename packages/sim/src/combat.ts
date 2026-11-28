@@ -384,8 +384,14 @@ function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | nu
  * pull drags toward it. Returns false if the hit did not land (see hurt()).
  */
 export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit | null, ox: number, oz: number, opts: HurtOptions = {}): boolean {
-  if (!hurt(ctx, target, onHit.damage, source, { ...opts, from: opts.from ?? { x: ox, z: oz } })) return false;
+  const bonus = markBonus(ctx, target, onHit, source, opts);
+  if (!hurt(ctx, target, onHit.damage + bonus, source, { ...opts, from: opts.from ?? { x: ox, z: oz } })) return false;
   if (target === "orb") return true;
+  if (bonus > 0 && target.kind === "champion" && target.mark) {
+    ctx.events.push({ t: "markBurst", unit: target.id, source: target.mark.owner, stacks: target.mark.stacks, amount: bonus, x: target.x, z: target.z });
+    target.mark = null;
+  }
+  if (onHit.mark && target.kind === "champion" && !target.dead) addMark(ctx, target, onHit.mark, source);
   if (onHit.stun) stun(ctx, target, onHit.stun);
   if (onHit.slow) slow(ctx, target, onHit.slow.amount, onHit.slow.duration, onHit.slow.fading);
   if (onHit.root) root(ctx, target, onHit.root);
@@ -399,6 +405,27 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     knock(ctx, target, dx / d, dz / d, k.distance, k.duration, source, k.slamStun, k.slamDamage);
   }
   return true;
+}
+
+/**
+ * Extra damage a blow deals by spending the marks its champion left on the target (OnHit.mark): only a blow that
+ * carries no mark of its own, and not a burn or a zone tick (a slam, a crate or a punish is a blow and counts).
+ */
+function markBonus(ctx: Ctx, target: Target, onHit: OnHit, source: Unit | null, opts: HurtOptions): number {
+  if (target === "orb" || target.kind !== "champion" || !target.mark || onHit.mark) return 0;
+  if (opts.dot && !opts.blow) return 0;
+  const credit = creditOf(ctx.state, source ?? undefined);
+  if (!credit || credit.id !== target.mark.owner) return 0;
+  return target.mark.stacks * target.mark.burstDamage;
+}
+
+function addMark(ctx: Ctx, t: ChampionUnit, spec: NonNullable<OnHit["mark"]>, source: Unit | null): void {
+  const owner = creditOf(ctx.state, source ?? undefined)?.id ?? -1;
+  if (owner < 0) return;
+  // One mark at a time: another champion's mark replaces it.
+  const stacks = t.mark && t.mark.owner === owner ? Math.min(spec.maxStacks, t.mark.stacks + 1) : 1;
+  t.mark = { owner, stacks, time: spec.duration, burstDamage: spec.burstDamage };
+  ctx.events.push({ t: "mark", unit: t.id, source: owner, stacks });
 }
 
 // ---------- the arena taking damage ----------

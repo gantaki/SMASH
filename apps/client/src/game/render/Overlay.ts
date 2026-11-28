@@ -127,6 +127,7 @@ export class Overlay {
       if (u.forced) tags.push("отброшен");
       if (u.slow > 0) tags.push("замедлен");
       if (u.burn > 0) tags.push("горит");
+      if (u.mark) tags.push(`метка ×${u.mark.stacks}`);
       if (u.counter > 0) tags.push("контрстойка");
       if (u.empowered > 0) tags.push("усилен");
       if (u.channel) tags.push("вихрь");

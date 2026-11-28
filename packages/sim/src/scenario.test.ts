@@ -1755,6 +1755,105 @@ describe("Lune", () => {
   });
 });
 
+describe("Lune: Moonshard volley and moon marks", () => {
+  const shard = lune.abilities.primary!;
+  const surge = lune.abilities.e!;
+  if (shard.kind !== "projectile" || !shard.burst || !shard.onHit.mark || surge.kind !== "cone") throw new Error("unexpected Lune kit");
+  const mark = shard.onHit.mark;
+  const volleyTime = (shard.castTime ?? 0) + (shard.burst.count - 1) * shard.burst.interval;
+  /** Lune at (-4.5, 12) facing Grakk 5 m away, in the open. */
+  const duel = () => {
+    const s = scene("lune", "grakk");
+    place(s.a, -4.5, 12);
+    place(s.b, -4.5, 7);
+    s.inputs[0].aim = { x: -4.5, z: 7 };
+    return s;
+  };
+
+  it("fires a volley of three shards from one press, each one a hit and a mark stack", () => {
+    const s = duel();
+    s.press(0, "primary", -4.5, 7);
+    const ev = s.run(volleyTime + 0.4);
+    const spawns = of(ev, "projectileSpawn").filter((e) => e.abilityId === shard.id);
+    expect(spawns).toHaveLength(shard.burst!.count);
+    expect(of(ev, "burstShot")).toHaveLength(shard.burst!.count - 1);
+    expect(s.b.hp).toBe(s.b.maxHp - shard.burst!.count * shard.onHit.damage);
+    expect(s.b.mark).toMatchObject({ owner: s.a.id, stacks: mark.maxStacks });
+    // Stacks stop at the cap.
+    s.run(shard.cooldown);
+    s.press(0, "primary", -4.5, 7);
+    s.run(volleyTime + 0.4);
+    expect(s.b.mark?.stacks).toBe(mark.maxStacks);
+  });
+
+  it("cannot start anything else until the volley is out", () => {
+    const s = duel();
+    s.press(0, "primary", -4.5, 7);
+    s.run((shard.castTime ?? 0) + TICK_DT);
+    expect(s.a.burst).not.toBeNull();
+    s.press(0, "e", -4.5, 7);
+    s.run(TICK_DT);
+    expect(s.a.cast).toBeNull();
+  });
+
+  it("is cut short by a stun", () => {
+    const s = duel();
+    s.press(0, "primary", -4.5, 7);
+    const first = s.run((shard.castTime ?? 0) + TICK_DT);
+    expect(of(first, "projectileSpawn")).toHaveLength(1);
+    s.a.stun = 0.5;
+    const rest = s.run(0.5);
+    expect(of(rest, "projectileSpawn")).toHaveLength(0);
+    expect(s.a.burst).toBeNull();
+  });
+
+  it("Surge spends the marks for extra damage", () => {
+    const s = duel();
+    s.press(0, "primary", -4.5, 7);
+    s.run(volleyTime + 0.4);
+    expect(s.b.mark?.stacks).toBe(3);
+    place(s.b, -4.5, 10);
+    s.inputs[0].aim = { x: -4.5, z: 10 };
+    s.run(0.3);
+    const before = s.b.hp;
+    s.press(0, "e", -4.5, 10);
+    const ev = s.run((surge.castTime ?? 0) + 0.05);
+    const burst = of(ev, "markBurst");
+    expect(burst).toHaveLength(1);
+    expect(burst[0]!.amount).toBe(3 * mark.burstDamage);
+    const hit = of(ev, "damage").find((e) => e.target === s.b.id)!;
+    expect(hit.amount).toBe(surge.onHit.damage + 3 * mark.burstDamage);
+    expect(before - s.b.hp).toBeGreaterThanOrEqual(surge.onHit.damage + 3 * mark.burstDamage);
+    expect(s.b.mark).toBeNull();
+  });
+
+  it("burns do not spend the marks, and the marks wear off", () => {
+    const s = duel();
+    s.press(0, "primary", -4.5, 7);
+    s.run(volleyTime + 0.4);
+    s.b.burn = 1;
+    s.b.burnDps = 4;
+    s.b.burnSource = s.a.id;
+    const ev = s.run(0.6);
+    expect(of(ev, "markBurst")).toHaveLength(0);
+    expect(s.b.mark?.stacks).toBe(3);
+    s.run(mark.duration);
+    expect(s.b.mark).toBeNull();
+  });
+
+  it("another champion's blow does not spend them", () => {
+    const s = scene("lune", "grakk", { mode: "duel" });
+    place(s.a, -4.5, 12);
+    place(s.b, -4.5, 7);
+    s.b.mark = { owner: s.b.id + 1000, stacks: 3, time: 3, burstDamage: mark.burstDamage };
+    s.press(0, "primary", -4.5, 7);
+    const ev = s.run((shard.castTime ?? 0) + 0.3);
+    expect(of(ev, "markBurst")).toHaveLength(0);
+    // Her shard replaced the stranger's mark with one of her own.
+    expect(s.b.mark?.owner).toBe(s.a.id);
+  });
+});
+
 describe("training mode", () => {
   it("has no countdown, a dummy that heals back, and no round end", () => {
     const s = scene("pyra", "dummy", { mode: "training" });

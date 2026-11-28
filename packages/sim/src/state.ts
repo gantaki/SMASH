@@ -159,6 +159,10 @@ export interface ChampionUnit extends UnitBase {
   veil: number;
   veilSlot: AbilitySlot | null;
   empowered: number;
+  /** Stacks of an enemy's mark (OnHit.mark): `owner` is the champion who can spend them, `time` the seconds left. */
+  mark: { owner: number; stacks: number; time: number; burstDamage: number } | null;
+  /** A volley in progress (ProjectileAbility.burst): shots still to fire and the seconds until the next one. */
+  burst: { slot: AbilitySlot; left: number; timer: number } | null;
   zoneTick: number;
   riftTick: number;
   /** Round time of the last damage taken (training dummy regeneration). */
@@ -486,6 +490,8 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     veil: 0,
     veilSlot: null,
     empowered: 0,
+    mark: null,
+    burst: null,
     zoneTick: 0,
     riftTick: 0,
     lastHurtAt: -1e9,

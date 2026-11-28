@@ -24,6 +24,8 @@ const COMPANION_FALL_GRAVITY = 24;
 const SWING_TIME = 0.22;
 const SLOW_A = rgb("#80ccff");
 const SLOW_B = rgb("#1a3380");
+const MARK_A = rgb("#f1ecff");
+const MARK_B = rgb("#8f73ff");
 
 type Mats = THREE.MeshStandardMaterial[];
 
@@ -540,6 +542,11 @@ export class ChampionView {
     }
     if (u.burn > 0 && Math.random() < dt * 30) {
       particles.emit(pose.x, rand(0.4, 1.6), pose.z, { spd: 0.5, vy: 1.6, col: rgb("#ff9933"), col2: rgb("#991400"), life: 0.45, size: 0.38, jit: 0.6 });
+    }
+    if (u.mark && Math.random() < dt * 9 * u.mark.stacks) {
+      // Moon marks: motes circling the head, more of them with every stack.
+      const ang = time * 4 + Math.random() * TAU;
+      particles.emit(pose.x + Math.cos(ang) * 0.55, 2.1, pose.z + Math.sin(ang) * 0.55, { spd: 0.2, vy: 0.3, col: MARK_A, col2: MARK_B, life: 0.4, size: 0.26 });
     }
     if (u.slow > 0 && Math.random() < dt * 14) {
       particles.emit(pose.x, 0.15, pose.z, { spd: 0.6, col: SLOW_A, col2: SLOW_B, life: 0.5, size: 0.3, jit: 1 });

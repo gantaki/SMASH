@@ -37,6 +37,12 @@ export interface OnHit {
    * sliding over a hole in the floor or out through a broken wall is a fall into the abyss.
    */
   knockback?: { distance: number; duration: number; slamStun?: number; slamDamage?: number };
+  /**
+   * A mark that stacks on the target (one per hit, up to `maxStacks`, refreshed to `duration` by each hit). The next
+   * blow from the same champion that carries no mark of its own (another ability, a crate they sent, a slam they
+   * caused) spends every stack for `burstDamage` each, on top of that blow's damage.
+   */
+  mark?: { maxStacks: number; duration: number; burstDamage: number };
 }
 
 /** How a projectile looks; the client turns this into meshes and particles. */
@@ -98,6 +104,11 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   kind: "projectile";
   /** Hook: draws a chain, pulls crates to the caster. */
   hook?: boolean;
+  /**
+   * A volley: `count` projectiles, the first when the wind-up ends and the rest `interval` seconds apart, each aimed
+   * at the cursor as it is then. Nothing else can be started until the volley is out; a stun or a shove cuts it short.
+   */
+  burst?: { count: number; interval: number };
   throughCompanion?: CompanionInteraction;
 }
 
