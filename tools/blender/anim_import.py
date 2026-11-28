@@ -125,6 +125,9 @@ CONFIGS = {
             "attack": {"yaw": 60, "lean": (40, [(95, 0), (106, 1), (111, 1), (116, 0.6)])},
             "leap": {"ground": True},
             "cast": {"drop": 0.06},
+            # Meshy's walk and run float the planted foot 6-7 cm; the run's arms pump the shield across the body.
+            "walk": {"drop": 0.046},
+            "run": {"drop": 0.04, "arms": ("idle", 0)},
         },
     },
     "pyra": {
@@ -477,8 +480,23 @@ for name, adj in cfg.get("adjust", {}).items():
                     k.co[1] -= over
                     k.handle_left[1] -= over
                     k.handle_right[1] -= over
+    if "arms" in adj:
+        # The arms held as in another clip's frame (a shield carried in guard while running instead of flung about):
+        # their rotation keys become that pose, the legs and spine keep the clip's motion.
+        src_name, src_frame = adj["arms"]
+        src = clips[src_name]
+        for side in ("Left", "Right"):
+            for part in ("Shoulder", "Arm", "ForeArm", "Hand"):
+                bone = f"{side}{part}"
+                path = f'pose.bones["{bone}"].rotation_quaternion'
+                held = {fc.array_index: fc.evaluate(src_frame) for fc in clip_fcurves(src) if fc.data_path == path}
+                for fc in clip_fcurves(act):
+                    if fc.data_path == path and fc.array_index in held:
+                        for k in fc.keyframe_points:
+                            k.co[1] = k.handle_left[1] = k.handle_right[1] = held[fc.array_index]
     if "drop" in adj:
-        # A clip drawn with the feet off the floor: the hips go down by this much, in metres as built.
+        # A clip drawn with the feet off the floor: the hips go down by this much (in the rig as imported; the model
+        # is scaled to its height after, so check the result with clip_review.py).
         local = adj["drop"] / (rig.matrix_world.to_3x3() @ Vector((0, 1, 0))).length
         for fc in clip_fcurves(act):
             if fc.data_path == f'pose.bones["{hips}"].location' and fc.array_index == 1:
