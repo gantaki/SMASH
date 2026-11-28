@@ -533,6 +533,7 @@ tests/           repo-wide guards (architecture rules)
 - **VFX pipeline**: BoneGyre → Spine 4.2 export → `spine-threejs`. Effects are camera-facing billboards, mirrored to the hit direction, drawn on top of characters.
   - Prototype scale: **175 Spine px = 1 m**. Ink Blade Hit spawns 0.35 m in front of the target, 1.25 m high, ×1.3 for empowered hits.
   - Always export the **`.atlas`** together with the PNG. (The Ink Blade Hit atlas in `assets/vfx/` is reconstructed from the PNG; replace it with the real export.)
+  - **Authored in code** when an effect is mostly volume and motion rather than a drawn frame sequence: Three.js meshes with small cel shaders (hard colour bands, an ink edge in the outline colour), the shared particle cloud and inked smoke sprites. First one: Pyra's Meteor (`apps/client/src/game/render/Meteor.ts`): a molten rock with an ink outline and a banded flame trail, diving in from the upper right so the whole fall stays in frame; on impact a flash, a fireball dome that burns away, shockwaves, debris, smoke and floor cracks that cool before the tiles crumble.
   - Lesson from the prototype: dark, small elements (ink puffs) get lost from the top-down camera and on dark targets. Check contrast and size at gameplay zoom before shipping an effect.
 
 ---

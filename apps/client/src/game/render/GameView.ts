@@ -584,6 +584,7 @@ export class GameView {
             fx.wave(e.x, e.z, 1.5, a.color, 0.28, true);
             p.emit(e.x, 0.6, e.z, { n: 18, spd: 4, dx: -dx, dz: -dz, cone: 0.8, col: col[0], col2: col[1], life: 0.35, size: 0.4 });
           }
+          if (a.kind === "groundAoe" && a.falling && !a.leaveZone) fx.meteor.flare(e.x, e.z, col);
           if (a.energyCost) {
             // Ultimates announce themselves.
             fx.wave(e.x, e.z, 4.5, a.color, 0.55, true);
@@ -623,9 +624,13 @@ export class GameView {
           const a = abilityById(e.abilityId);
           const g = state.units.find((u) => u.kind === "champion" && abilityOwner(u, e.abilityId));
           const col = this.palette(g, state);
-          fx.boom(e.x, e.z, e.radius, col, a?.color ?? 0xffa050);
           this.shakeAt(e.x, e.z, e.falling ? 0.85 : 0.35);
           this.sound(a?.sfx?.hit, e.x, e.z);
+          if (e.falling && a?.kind === "groundAoe" && !a.leaveZone) {
+            fx.meteor.impact(e.id, e.x, e.z, e.radius, col);
+            break;
+          }
+          fx.boom(e.x, e.z, e.radius, col, a?.color ?? 0xffa050);
           if (e.falling) p.emit(e.x, 0.5, e.z, { n: 70, spd: 9, up: 1.2, vy: 2, col: col[0], col2: col[1], life: 0.9, size: 0.65, drag: 1.5, grav: 7, jit: 2 });
           break;
         }

@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { abilityById, getChampion, type Ability } from "@smash/content";
 import { liftTarget, reach, swapTarget, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
+import { Meteor } from "./Meteor.ts";
 import type { Particles } from "./Particles.ts";
 
 const DEG = Math.PI / 180;
@@ -28,12 +29,15 @@ interface ProjectileView {
 }
 
 interface GroundView {
+  id: number;
   group: THREE.Group;
   fill: THREE.Mesh;
   closing: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   edge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   meteor?: THREE.Group;
   meteorCol?: [RGB, RGB];
+  /** Drawn by Meteor: a falling rock rather than a falling object of its own. */
+  rock?: boolean;
 }
 
 interface CastView {
@@ -70,6 +74,7 @@ const chainMat = keep(new THREE.LineBasicMaterial({ color: 0xd9b25a }));
 
 export class Fx {
   readonly group = new THREE.Group();
+  readonly meteor: Meteor;
   private readonly transients: Transient[] = [];
   private readonly projectiles = new Map<number, ProjectileView>();
   private readonly grounds = new Map<number, GroundView>();
@@ -93,7 +98,8 @@ export class Fx {
     private readonly particles: Particles,
     private readonly viewerTeam: 0 | 1,
   ) {
-    this.group.add(this.flash);
+    this.meteor = new Meteor(particles);
+    this.group.add(this.flash, this.meteor.group);
   }
 
   private teamColor(team: 0 | 1): number {
@@ -227,7 +233,7 @@ export class Fx {
     group.add(base, fill, edge, closing);
     group.position.set(g.x, 0.03, g.z);
     this.group.add(group);
-    const view: GroundView = { group, fill, edge, closing };
+    const view: GroundView = { id: g.id, group, fill, edge, closing };
     if (g.falling) {
       const m = new THREE.Group();
       const owner = state.units.find((u) => u.id === g.owner);
@@ -245,15 +251,9 @@ export class Fx {
         const gl = new THREE.Mesh(G.sphere, basic(color, 0.35, true));
         gl.scale.setScalar(1.9);
         m.add(pot, rim, broth, gl);
-      } else {
-        const c = new THREE.Mesh(G.sphere, basic(0xffe0a0));
-        c.scale.setScalar(0.9);
-        const gl = new THREE.Mesh(G.sphere, basic(color, 0.45, true));
-        gl.scale.setScalar(2.1);
-        m.add(c, gl);
-      }
-      this.group.add(m);
-      view.meteor = m;
+        this.group.add(m);
+        view.meteor = m;
+      } else view.rock = true;
     }
     return view;
   }
@@ -428,6 +428,7 @@ export class Fx {
         this.transients.splice(i, 1);
       }
     }
+    this.meteor.update(dt, time);
     this.flashT += dt;
     this.flash.intensity = this.flashT < this.flashDur ? this.flashPeak * (1 - this.flashT / this.flashDur) ** 2 : 0;
 
@@ -484,6 +485,7 @@ export class Fx {
           this.particles.emit(g.x + Math.cos(a) * r, 0.25, g.z + Math.sin(a) * r, { spd: g.drag * 1.6, dx: -Math.cos(a), dz: -Math.sin(a), cone: 0, col, col2: rgb("#f1ecff"), life: 0.35, size: 0.4 });
         }
       }
+      if (v.rock) this.meteor.fall(g.id, g.x, g.z, g.radius, g.t, g.delay, dt, v.meteorCol!);
       if (v.meteor) {
         v.meteor.position.set(g.x + 7 * (1 - k), 20 * (1 - k) + 0.5, g.z - 5 * (1 - k));
         if (dt > 0) {
@@ -494,6 +496,7 @@ export class Fx {
     }
     this.prune(this.grounds, seen, (v) => {
       if (v.meteor) discard(this.group, v.meteor);
+      this.meteor.end(v.id);
     });
 
     // Lingering hazard zones (chili sauce trail, boiling ramen broth).
@@ -690,6 +693,7 @@ export class Fx {
     this.transients.length = 0;
     this.prune(this.projectiles, none, (v) => v.chain && this.group.remove(v.chain));
     this.prune(this.grounds, none, (v) => v.meteor && discard(this.group, v.meteor));
+    this.meteor.clear();
     this.prune(this.zones, none);
     this.prune(this.casts, none);
     this.prune(this.leaps, none);
