@@ -10,7 +10,7 @@
 # Printed per clip, per sampled frame:
 #   feet     the lower foot's height above the floor (m): below 0 sinks, above about 0.05 while standing floats;
 #   hips     the hips' height (m), for crouches and jumps;
-#   hand R   the right hand's speed (m/s), whose peak is the blow;
+#   hand R   the right hand's speed (m/s), whose peak is the blow (hand L: the left one's, and where it is);
 #   tip      where the weapon's farthest point is relative to the hips (x right, z forward), to check a swing lands
 #            ahead of the champion and not beside it;
 # and per clip: the pose step at the loop seam (loops) and the pose distance from the idle at the first and last
@@ -142,6 +142,7 @@ for name, act in actions.items():
         frames.append(f1)
     rows = []
     prev_hand = None
+    prev_left = None
     for f in frames:
         scene.frame_set(f)
         bpy.context.view_layer.update()
@@ -150,16 +151,20 @@ for name, act in actions.items():
         hand = bone_world("RightHand")
         speed = (hand - prev_hand).length * fps / every if prev_hand is not None else 0.0
         prev_hand = hand.copy()
+        left = bone_world("LeftHand") - hips
+        lspeed = (left + hips - prev_left).length * fps / every if prev_left is not None else 0.0
+        prev_left = left + hips
         tip = weapon_tip()
-        rows.append((f, feet, hips.z, speed, tip))
+        rows.append((f, feet, hips.z, speed, tip, left, lspeed))
         for view, (loc, rot) in VIEWS.items():
             cam.location, cam.rotation_euler = loc, rot
             scene.render.filepath = os.path.join(out_dir, f"_{name}_{view}_{f:03d}.png")
             bpy.ops.render.render(write_still=True)
     print(f"[review] {name}: frames {f0}-{f1} ({(f1 - f0) / fps:.2f} s)")
-    for f, feet, hz, speed, tip in rows:
+    for f, feet, hz, speed, tip, left, lspeed in rows:
         t = f" tip x {tip.x:+.2f} z {-tip.y:+.2f} h {tip.z:+.2f}" if tip is not None else ""
-        print(f"[review]   f{f:3d} {(f - f0) / fps:4.2f}s feet {feet:+.3f} hips {hz:.2f} hand R {speed:4.1f}{t}")
+        lh = f" | hand L {lspeed:4.1f} at x {left.x:+.2f} z {-left.y:+.2f} h {left.z:+.2f}"
+        print(f"[review]   f{f:3d} {(f - f0) / fps:4.2f}s feet {feet:+.3f} hips {hz:.2f} hand R {speed:4.1f}{t}{lh}")
     scene.frame_set(f0)
     first = pose_angles()
     scene.frame_set(f1)

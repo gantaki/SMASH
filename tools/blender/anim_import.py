@@ -110,16 +110,21 @@ CONFIGS = {
             "run": ("rig_out/running_armature_glb.glb", None),
             "idle": ("anim_out2/*.glb", "Combat_Stance"),
             "attack": ("anim_out/*.glb", "Charged_Axe_Chop", (95, 116)),
-            "bash": ("anim_out/*.glb", "Shield_Push_Left", (4, 40)),
-            "leap": ("anim_out/*.glb", "Basic_Jump", (30, 70)),
-            "cast": ("anim_out/*.glb", "Crouch_Pull_and_Throw", (62, 100)),
-            "spin": ("anim_out2/*.glb", "Axe_Spin_Attack"),
+            # From the crouch behind the shield; the push (left hand at 12 m/s) is about halfway.
+            "bash": ("anim_out/*.glb", "Shield_Push_Left", (16, 40)),
+            "leap": ("anim_out/*.glb", "Basic_Jump", (38, 57)),
+            # The harpoon: the axe raised overhead and the arm flung forward (a grapple's opening, standing).
+            "cast": ("anim_out3/*.glb", "Armature|Over_Shoulder_Throw|baselayer", (12, 32)),
+            # The axe swung out wide mid-turn, held for the channel while the view spins the body.
+            "spin": ("anim_out2/*.glb", "Axe_Spin_Attack", (27, 33)),
             "hit": ("anim_out/*.glb", "Hit_Reaction", (0, 26)),
         },
         # The chop is drawn from a stance turned to the right and lands beside the right foot, the chest leaning
         # back: turned to land ahead, and leaning into the blow from the top of the swing (frame 96) to the strike.
         "adjust": {
             "attack": {"yaw": 60, "lean": (40, [(95, 0), (106, 1), (111, 1), (116, 0.6)])},
+            "leap": {"ground": True},
+            "cast": {"drop": 0.06},
         },
     },
     "pyra": {
@@ -462,6 +467,25 @@ for name, adj in cfg.get("adjust", {}).items():
         deg, keys = adj["lean"]
         axis = rig.data.bones[spine_base].matrix_local.to_quaternion().inverted() @ side
         rotate_keys(act, spine_base, lambda f: Quaternion(axis, math.radians(deg * eased(keys, f))))
+    if adj.get("ground"):
+        # The game draws the jump's arc itself: the hips do not rise above standing (location y up the hips bone,
+        # 0 = rest), so the crouch before and after stays and the clip's own leap goes.
+        for fc in clip_fcurves(act):
+            if fc.data_path == f'pose.bones["{hips}"].location' and fc.array_index == 1:
+                for k in fc.keyframe_points:
+                    over = max(0.0, k.co[1])
+                    k.co[1] -= over
+                    k.handle_left[1] -= over
+                    k.handle_right[1] -= over
+    if "drop" in adj:
+        # A clip drawn with the feet off the floor: the hips go down by this much, in metres as built.
+        local = adj["drop"] / (rig.matrix_world.to_3x3() @ Vector((0, 1, 0))).length
+        for fc in clip_fcurves(act):
+            if fc.data_path == f'pose.bones["{hips}"].location' and fc.array_index == 1:
+                for k in fc.keyframe_points:
+                    k.co[1] -= local
+                    k.handle_left[1] -= local
+                    k.handle_right[1] -= local
     print(f"[anim] {name}: adjusted {adj}")
 
 # Props kept upright in a clip: the bone's turn from rest to that clip's first frame is undone on the prop's rest

@@ -367,6 +367,8 @@ export class ChampionView {
   private readonly animator: Animator | null;
   /** The ability whose clip already started with its wind-up (cast, leap, channel): its release does not restart it. */
   private clipFor: string | null = null;
+  /** The channel seen last frame, to let its held pose go when it ends. */
+  private lastChannel: ChampionUnit["channel"] = null;
   /** The cast, leap or channel seen last frame, to notice when a new one starts. */
   private lastAction: object | null = null;
   private moving = false;
@@ -478,11 +480,11 @@ export class ChampionView {
     this.playClip(a);
   }
 
-  /** Plays an ability's clip (animated models), fitted to last `duration`. */
-  private playClip(a: Ability, duration = CLIP_INSTANT): void {
+  /** Plays an ability's clip (animated models), fitted to last `duration`; `hold` keeps its last pose until released. */
+  private playClip(a: Ability, duration = CLIP_INSTANT, hold = false): void {
     const entry = abilityClip(this.rig.anim?.setup, a.id);
     if (!this.animator || !entry) return;
-    this.animator.play(entry.clip, this.moving, { duration: Math.min(CLIP_MAX, Math.max(CLIP_MIN, duration)) });
+    this.animator.play(entry.clip, this.moving, { duration: Math.min(CLIP_MAX, Math.max(CLIP_MIN, duration)), hold });
   }
 
   /**
@@ -526,11 +528,17 @@ export class ChampionView {
       const entry = a && abilityClip(this.rig.anim?.setup, a.id);
       if (a && entry) {
         // A cast's blow lands as the wind-up ends: the clip is stretched so its strike point falls there.
-        const duration = u.cast ? u.cast.total / (entry.strike ?? CLIP_STRIKE) : u.leap ? u.leap.duration : "duration" in a ? a.duration : CLIP_INSTANT;
-        this.playClip(a, duration);
+        // A channel's clip is a pose reached quickly and held for as long as the channel lasts.
+        if (u.channel && entry.hold) this.playClip(a, CLIP_MIN, true);
+        else {
+          const duration = u.cast ? u.cast.total / (entry.strike ?? CLIP_STRIKE) : u.leap ? u.leap.duration : "duration" in a ? a.duration : CLIP_INSTANT;
+          this.playClip(a, duration);
+        }
         this.clipFor = a.id;
       }
     }
+    if (!u.channel && this.lastChannel) animator.release();
+    this.lastChannel = u.channel;
     this.lastAction = action;
     animator.locomote(speed);
     animator.update(dt);
