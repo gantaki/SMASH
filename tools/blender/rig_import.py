@@ -84,6 +84,104 @@ CONFIGS = {
             "lower_L": [("z", 12), ("x", -15)],
         },
     },
+    # Measured on the ortho views of each art-source/characters/<id>/meshy.glb (tools/blender/ortho_views.py).
+    # Weapons are in the hand on +x (the viewer's right in the front view); the reference images were drawn or
+    # mirrored that way.
+    "pyra": {
+        "height": 1.72,
+        "scale": 1.4,
+        "yaw": 0.0,
+        "faces": 18000,
+        "texture": 1024,
+        "blend": 0.06,
+        # No leg bones: the robe falls to her shins, and a stride would tear it at the slit; she glides.
+        "bones": {
+            "root": ((0.0, 0.9, 0.0), None),
+            "arm": ((0.12, 1.3, 0.0), "root"),
+            "focus": ((0.35, 1.51, 0.1), "arm"),
+        },
+        "regions": {
+            # Sleeve and hand; the staff below the sleeve stands just outside the robe's hem (|x| 0.27); the staff
+            # head rises past the hat brim (x 0.22).
+            "arm": [
+                [("x", ">", 0.17), ("y", ">", 0.85), ("y", "<", 1.38)],
+                [("x", ">", 0.29), ("y", "<", 0.9)],
+                [("x", ">", 0.25), ("y", ">", 1.38)],
+            ],
+        },
+    },
+    "grakk": {
+        "height": 1.72,
+        "scale": 1.4,
+        "yaw": 0.0,
+        "faces": 18000,
+        "texture": 1024,
+        "blend": 0.05,
+        "bones": {
+            "root": ((0.0, 0.62, 0.0), None),
+            "leg_L": ((-0.11, 0.62, 0.0), "root"),
+            "leg_R": ((0.11, 0.62, 0.0), "root"),
+            "arm": ((0.2, 1.28, 0.0), "root"),
+            "shield": ((-0.2, 1.28, 0.0), "root"),
+            "focus": ((0.35, 0.58, 0.17), "arm"),
+        },
+        "regions": {
+            "leg_L": [[("y", "<", 0.58), ("x", "<", 0.0), ("x", ">", -0.24)]],
+            "leg_R": [[("y", "<", 0.58), ("x", ">", 0.0), ("x", "<", 0.24)]],
+            # The arm hangs down the right side; the axe head beside the thigh starts past the greaves (x 0.22).
+            "arm": [[("x", ">", 0.22), ("y", ">", 0.7)], [("x", ">", 0.26), ("y", ">", 0.38)]],
+            "shield": [[("x", "<", -0.22), ("y", ">", 0.45)]],
+        },
+    },
+    "cairn": {
+        "height": 1.72,
+        "scale": 1.4,
+        "yaw": 0.0,
+        "faces": 18000,
+        "texture": 1024,
+        "blend": 0.06,
+        "bones": {
+            "root": ((0.0, 0.62, 0.0), None),
+            "leg_L": ((-0.18, 0.6, 0.0), "root"),
+            "leg_R": ((0.18, 0.6, 0.0), "root"),
+            "arm": ((0.3, 1.25, 0.0), "root"),
+            "focus": ((-0.23, 0.3, 0.4), "arm"),
+        },
+        "regions": {
+            # The legs end where the apron does; the maul lying in front of the left leg is told apart by depth.
+            "leg_L": [[("y", "<", 0.55), ("x", "<", 0.0), ("z", "<", 0.17)]],
+            "leg_R": [[("y", "<", 0.55), ("x", ">", 0.0), ("z", "<", 0.17)]],
+            # The right arm and hand hold the maul's handle; the handle runs forward and down to the head in front
+            # of the left foot, all of it ahead of the apron (z 0.3) below the belt.
+            "arm": [
+                [("x", ">", 0.27), ("y", ">", 0.5)],
+                [("z", ">", 0.33), ("y", "<", 0.75)],
+                [("z", ">", 0.18), ("y", "<", 0.52), ("x", "<", -0.02)],
+            ],
+        },
+    },
+    "lune": {
+        "height": 1.72,
+        "scale": 1.35,
+        "yaw": 0.0,
+        "faces": 18000,
+        "texture": 1024,
+        "blend": 0.05,
+        "bones": {
+            "root": ((0.0, 0.85, 0.0), None),
+            "leg_L": ((-0.08, 0.85, 0.0), "root"),
+            "leg_R": ((0.08, 0.85, 0.0), "root"),
+            "arm": ((0.1, 1.27, 0.0), "root"),
+            "focus": ((0.36, 1.33, 0.12), "arm"),
+        },
+        "regions": {
+            # Bare legs below the hem; the ribbons hanging beside them (past |x| 0.2) stay on the body.
+            "leg_L": [[("y", "<", 0.8), ("x", "<", 0.0), ("x", ">", -0.19)]],
+            "leg_R": [[("y", "<", 0.8), ("x", ">", 0.0), ("x", "<", 0.19)]],
+            # The orb arm held out to the side at shoulder height.
+            "arm": [[("x", ">", 0.16), ("y", ">", 1.05), ("y", "<", 1.45)]],
+        },
+    },
 }
 
 args = sys.argv[sys.argv.index("--") + 1 :]

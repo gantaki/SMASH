@@ -2,10 +2,11 @@
 // Views read sim state and animate; they never write to it.
 
 import * as THREE from "three";
-import { abilityById, getChampion, type Champion } from "@smash/content";
+import { abilityById, getChampion, type Ability, type Champion } from "@smash/content";
 import type { ChampionUnit, CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, type RGB } from "./gfx.ts";
-import { characterModel } from "./characters.ts";
+import { characterModel, modelAnim, modelSwingAxis, type ModelAnim } from "./characters.ts";
+import { Animator } from "./animator.ts";
 import { addInk, inkMaterial, toon } from "./toon.ts";
 import type { Particles } from "./Particles.ts";
 import { Ragdoll, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
@@ -24,6 +25,15 @@ const RING_SCALE = 1.08;
 const COMPANION_FALL_TIME = 1.4;
 const COMPANION_FALL_GRAVITY = 24;
 const SWING_TIME = 0.22;
+/**
+ * Animated models: where the blow falls in an ability clip (a fraction of it; the clips are cut so it lands a little
+ * before the middle), how long a clip lasts when the ability has no wind-up, and the shortest and longest a clip is
+ * stretched to.
+ */
+const CLIP_STRIKE = 0.42;
+const CLIP_INSTANT = 0.55;
+const CLIP_MIN = 0.4;
+const CLIP_MAX = 1.3;
 const SLOW_A = rgb("#80ccff");
 const SLOW_B = rgb("#1a3380");
 
@@ -56,6 +66,8 @@ interface Rig {
   /** Walking legs, each pivoting at its hip: they skitter while the champion moves. */
   legs?: THREE.Object3D[];
   swingAxis: "x" | "y";
+  /** An animated model: its skeleton root, clips and setup. The pivots above are then not driven. */
+  anim?: { root: THREE.Object3D; clips: readonly THREE.AnimationClip[]; setup: ModelAnim };
 }
 
 function buildPyra(body: THREE.Object3D, mats: Mats): Rig {
@@ -293,26 +305,42 @@ function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
  * top-level parts become the body's children, so the ragdoll can take them apart like a placeholder's.
  */
 function buildFromModel(id: string, body: THREE.Object3D, mats: Mats): Rig | null {
-  const model = characterModel(id);
-  const arm = model?.getObjectByName("arm");
-  if (!model || !arm) return null;
+  const got = characterModel(id);
+  if (!got) return null;
+  const { model, clips } = got;
+  const setup = modelAnim(id);
+  if (setup && clips.length) {
+    body.add(model);
+    collectToon(body, mats);
+    // The wind-up glow rides the weapon hand.
+    const arm = new THREE.Group();
+    (model.getObjectByName(setup.weapon) ?? model).add(arm);
+    return { arm, focus: new THREE.Vector3(0, 0.12, 0), swingAxis: modelSwingAxis(id), anim: { root: model, clips, setup } };
+  }
+  const arm = model.getObjectByName("arm");
+  if (!arm) return null;
   // A skinned model stays in one piece: the ragdoll would otherwise tear the mesh from its bones.
   let skinned = false;
   model.traverse((o) => (skinned ||= (o as THREE.SkinnedMesh).isSkinnedMesh === true));
   if (skinned) body.add(model);
   else for (const part of [...model.children]) body.add(part);
-  body.traverse((o) => {
+  collectToon(body, mats);
+  // The wind-up glow sits at `focus`; a real model has no idle gem, the claw itself is the object.
+  const focus = arm.getObjectByName("focus")?.position.clone() ?? new THREE.Vector3(0, 0, 0.5);
+  // Code animation sets pivot rotations outright: start them from the model's rest pose.
+  const legs = ["leg_L", "leg_R"].map((n) => body.getObjectByName(n)).filter((l): l is THREE.Object3D => !!l);
+  return { arm, shield: body.getObjectByName("shield"), legs: legs.length ? legs : undefined, focus, swingAxis: modelSwingAxis(id) };
+}
+
+/** Every toon material under `root`, for hit flashes. */
+function collectToon(root: THREE.Object3D, mats: Mats): void {
+  root.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
     for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
       if (m instanceof THREE.MeshToonMaterial && !mats.includes(m)) mats.push(m);
     }
   });
-  // The wind-up glow sits at `focus`; a real model has no idle gem, the claw itself is the object.
-  const focus = arm.getObjectByName("focus")?.position.clone() ?? new THREE.Vector3(0, 0, 0.5);
-  // Code animation sets pivot rotations outright: start them from the model's rest pose.
-  const legs = ["leg_L", "leg_R"].map((n) => body.getObjectByName(n)).filter((l): l is THREE.Object3D => !!l);
-  return { arm, shield: body.getObjectByName("shield"), legs: legs.length ? legs : undefined, focus, swingAxis: "y" };
 }
 
 const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, dummy: buildDummy };
@@ -335,6 +363,13 @@ export class ChampionView {
   private readonly body = new THREE.Group();
   private readonly mats: Mats = [];
   private readonly rig: Rig;
+  /** Clip playback for an animated model, or null for pivots driven in code. */
+  private readonly animator: Animator | null;
+  /** The ability whose clip already started with its wind-up (cast, leap, channel): its release does not restart it. */
+  private clipFor: string | null = null;
+  /** The cast, leap or channel seen last frame, to notice when a new one starts. */
+  private lastAction: object | null = null;
+  private moving = false;
   private readonly bubble: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly stars = new THREE.Group();
   private readonly charge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -363,6 +398,7 @@ export class ChampionView {
     this.root.add(this.body);
     this.rig = buildFromModel(u.champion, this.body, this.mats) ?? (RIGS[u.champion] ?? buildDummy)(this.body, this.mats);
     this.shieldZ = this.rig.shield?.position.z ?? 0;
+    this.animator = this.rig.anim ? new Animator(this.rig.anim.root, this.rig.anim.clips, this.rig.anim.setup.gait) : null;
 
     const ring = new THREE.Mesh(G.ring, basic(team, 0.95));
     ring.position.y = 0.03;
@@ -413,6 +449,8 @@ export class ChampionView {
 
   flash(): void {
     this.flashT = FLASH_TIME;
+    // A flinch, unless an attack is playing: the blow being dealt matters more than the one taken.
+    if (this.animator && !this.animator.busy) this.animator.play("hit", true);
   }
 
   /** Applies the veil look to every material of the model (kept as it was when it is `none`). */
@@ -430,9 +468,21 @@ export class ChampionView {
   }
 
   /** An ability fired: play the attack motion. */
-  attack(heavy: boolean): void {
+  attack(a: Ability): void {
     this.swing = SWING_TIME;
-    if (heavy) this.bash = 0.2;
+    if (a.kind === "cone" && a.onHit.knockback) this.bash = 0.2;
+    if (this.clipFor === a.id) {
+      this.clipFor = null;
+      return;
+    }
+    this.playClip(a, CLIP_INSTANT);
+  }
+
+  /** Plays an ability's clip (animated models), fitted to last `duration`. */
+  private playClip(a: Ability, duration: number): void {
+    const clip = this.rig.anim?.setup.abilities[a.id];
+    if (!this.animator || !clip) return;
+    this.animator.play(clip, this.moving, { duration: Math.min(CLIP_MAX, Math.max(CLIP_MIN, duration)) });
   }
 
   /**
@@ -447,7 +497,8 @@ export class ChampionView {
     this.root.position.set(at.x, Math.max(0, this.root.position.y), at.z);
     this.body.rotation.set(0, at.face, 0);
     this.body.position.y = 0;
-    const props = [this.rig.arm, ...(this.rig.shield ? [this.rig.shield] : [])];
+    // An animated model falls in one piece; its glow anchor is not a part to throw.
+    const props = this.animator ? [] : [this.rig.arm, ...(this.rig.shield ? [this.rig.shield] : [])];
     this.ragdoll = new Ragdoll(scene, this.body, props, [this.arrow], impulse, world, dropping);
     this.ring.visible = false;
   }
@@ -461,6 +512,26 @@ export class ChampionView {
     this.ragdoll?.restore();
     this.ragdoll = null;
     this.ring.visible = true;
+  }
+
+  /**
+   * Animated models: locomotion from the ground speed, and an ability's clip from the start of its wind-up (a cast),
+   * its jump or its channel, timed so the blow lands as the ability goes off.
+   */
+  private animate(u: ChampionUnit, speed: number, dt: number): void {
+    const animator = this.animator!;
+    const action = u.cast ?? u.leap ?? u.channel;
+    if (action && action !== this.lastAction) {
+      const a = this.champion.abilities[action.slot];
+      if (a && this.rig.anim?.setup.abilities[a.id]) {
+        const duration = u.cast ? u.cast.total / CLIP_STRIKE : u.leap ? u.leap.duration : "duration" in a ? a.duration : CLIP_INSTANT;
+        this.playClip(a, duration);
+        this.clipFor = a.id;
+      }
+    }
+    this.lastAction = action;
+    animator.locomote(speed);
+    animator.update(dt);
   }
 
   update(u: ChampionUnit, pose: Pose, time: number, dt: number): void {
@@ -505,8 +576,11 @@ export class ChampionView {
       const spinning = !!u.channel;
       this.spin = spinning ? this.spin + dt * 16 : 0;
       body.rotation.y = pose.face + this.spin;
-      const moving = Math.hypot(u.vx, u.vz) > 0.6 && !u.leap;
-      body.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.06 : 0;
+      const speed = Math.hypot(u.vx, u.vz);
+      const moving = speed > 0.6 && !u.leap;
+      this.moving = moving;
+      if (this.animator) this.animate(u, moving ? speed : 0, dt);
+      else body.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.06 : 0;
       if (rig.legs) {
         // Legs stride in turn (alternate phases); a scurry is a fast sideways patter.
         const pace = u.scurry ? 34 : 14;
@@ -533,7 +607,9 @@ export class ChampionView {
 
     // Arm: raised while winding up, swings through on release.
     const sw = this.swing / SWING_TIME;
-    if (rig.swingAxis === "x") rig.arm.rotation.x = u.cast ? 0.75 : this.swing > 0 ? 0.9 * sw : 0;
+    if (this.animator) {
+      // Clips move the weapon arm of an animated model.
+    } else if (rig.swingAxis === "x") rig.arm.rotation.x = u.cast ? 0.75 : this.swing > 0 ? 0.9 * sw : 0;
     else rig.arm.rotation.y = u.channel ? 1.57 : u.cast ? 1.5 : this.swing > 0 ? 1.3 - 2.5 * (1 - sw) : 0.35;
     if (rig.shield) rig.shield.position.z = this.shieldZ + (this.bash > 0 ? 0.35 : 0) + (u.counter > 0 ? 0.1 : 0);
     if (rig.gem) rig.gem.scale.setScalar(0.15 * (1 + Math.sin(time * 13) * 0.1));
@@ -607,6 +683,8 @@ export class CompanionView {
   /** How far a rolling companion has turned over. */
   private spin = 0;
   private readonly seed: number;
+  /** Clip playback when the companion has an animated model (the Hound), else null. */
+  private animator: Animator | null = null;
 
   /** `kind` is the companion's id in content: it picks the model. */
   constructor(c: CompanionUnit, ally: boolean, flying: boolean, private readonly particles: Particles, private readonly kind = "") {
@@ -663,6 +741,8 @@ export class CompanionView {
       shell.scale.setScalar(0.78);
       body.add(core, this.halo, shell);
       body.position.y = 1.8;
+    } else if (this.animatedModel(kind)) {
+      // The animated model is in the body now.
     } else {
       const { M, add } = builder(body, this.mats);
       const fur = M(0x9a7650);
@@ -707,10 +787,24 @@ export class CompanionView {
 
   flash(): void {
     this.flashT = FLASH_TIME;
+    if (this.animator && !this.animator.busy) this.animator.play("hit", false);
   }
 
-  attack(): void {
+  /** It bit; `heavy` is the pounce landing on its target. */
+  attack(heavy = false): void {
     this.bite = 0.18;
+    this.animator?.play(heavy ? "pounce" : "bite", false);
+  }
+
+  /** Puts the companion's animated model in the body, if it has one loaded. */
+  private animatedModel(kind: string): boolean {
+    const setup = modelAnim(kind);
+    const got = setup ? characterModel(kind) : null;
+    if (!setup || !got?.clips.length) return false;
+    this.body.add(got.model);
+    collectToon(this.body, this.mats);
+    this.animator = new Animator(got.model, got.clips, setup.gait);
+    return true;
   }
 
   /** It went into the abyss at (x, z): show it going down instead of vanishing. */
@@ -782,7 +876,12 @@ export class CompanionView {
       }
       return;
     }
-    const moving = Math.hypot(c.vx, c.vz) > 0.8;
+    const speed = Math.hypot(c.vx, c.vz);
+    const moving = speed > 0.8;
+    if (this.animator) {
+      this.animator.locomote(moving ? speed : 0);
+      this.animator.update(dt);
+    }
     const sw = moving ? Math.sin(time * 16) * 0.7 : 0;
     this.legs.forEach((leg, i) => {
       leg.rotation.x = i === 0 || i === 3 ? sw : -sw;

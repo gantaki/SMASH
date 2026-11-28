@@ -560,7 +560,7 @@ export class GameView {
           if (!a || !u) break;
           this.castSounds.delete(e.unit);
           const col = this.palette(u, state);
-          this.champs.get(e.unit)?.attack(a.kind === "cone" && !!a.onHit.knockback);
+          this.champs.get(e.unit)?.attack(a);
           this.sound(a.sfx?.fire, e.x, e.z);
           const face = Math.atan2(e.aimX - e.x, e.aimZ - e.z);
           const dx = Math.sin(face);
@@ -863,7 +863,7 @@ export class GameView {
           const c = unit(e.unit);
           const view = this.pets.get(e.unit);
           if (!c || !view) break;
-          view.attack();
+          view.attack(e.heavy);
           if (view.centerHeight > 1.5) {
             p.emit(c.x, 1.8, c.z, { n: 7, spd: 2, col: rgb("#ffcc66"), col2: rgb("#cc3305"), life: 0.3, size: 0.32 });
             this.sound("wisp_shot", c.x, c.z);
