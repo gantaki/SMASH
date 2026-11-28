@@ -1,0 +1,209 @@
+// Status effects: putting them on, how they combine, immunities, ticking, and the queries the rest of the sim asks.
+// What each status *is* (category, stacking, what it blocks) is data in packages/content/src/statuses.ts.
+// Nothing else in the sim reads or writes `unit.status` directly: it goes through these functions.
+
+import { STATUSES, STATUS_IDS, getChampion, type Ability, type AbilitySlot, type StatusBlocks, type StatusId, type StatusSpec } from "@smash/content";
+import { cancelCast, heal, hurt } from "./combat.ts";
+import type { Ctx } from "./context.ts";
+import { creditOf, unitById, type ChampionUnit, type StatusState, type Unit } from "./state.ts";
+
+/** Why a status came off before (or when) its time ran out. Reported in the statusEnd event. */
+export type StatusEndReason = "expired" | "consumed" | "broken" | "cleansed";
+
+const dec = (v: number, dt: number): number => (v > dt ? v - dt : 0);
+
+// ---------- queries ----------
+
+/** The status's state, if the unit is under it. */
+export const statusOf = (u: Unit, id: StatusId): StatusState | undefined => {
+  const s = u.status[id];
+  return s && s.time > 0 ? s : undefined;
+};
+
+export const hasStatus = (u: Unit, id: StatusId): boolean => !!statusOf(u, id);
+
+/** Seconds left, 0 when the unit is not under it. */
+export const statusTime = (u: Unit, id: StatusId): number => statusOf(u, id)?.time ?? 0;
+
+/** The ability slot that put a stance on, or null. */
+export const statusSlot = (u: Unit, id: StatusId): AbilitySlot | null => statusOf(u, id)?.slot ?? null;
+
+/** Strength right now: `amount`, scaled down linearly over the duration for a fading status. */
+const strengthOf = (s: StatusState | undefined): number =>
+  !s || s.time <= 0 ? 0 : s.fading && s.total > 0 ? s.amount * (s.time / s.total) : s.amount;
+
+export const statusStrength = (u: Unit, id: StatusId): number => strengthOf(u.status[id]);
+
+/** How strong the unit's slow is right now (0..1). A fading snare wears off linearly. */
+export const currentSlow = (u: Unit): number => statusStrength(u, "slow");
+
+/** Move speed multiplier from slow and haste. */
+export const statusSpeedFactor = (u: Unit): number => (1 - statusStrength(u, "slow")) * (1 + statusStrength(u, "haste"));
+
+/** The stance's ability, when the unit is a champion under it and the slot still holds an ability of that kind. */
+export function stanceAbility<K extends "counter" | "veil" | "hover">(u: Unit, id: K): Extract<Ability, { kind: K }> | undefined {
+  const slot = statusSlot(u, id);
+  if (u.kind !== "champion" || !slot) return undefined;
+  const a = getChampion(u.champion).abilities[slot];
+  return a?.kind === id ? (a as Extract<Ability, { kind: K }>) : undefined;
+}
+
+/** A channel that cannot be stopped is running. */
+function unstoppableChannel(u: ChampionUnit): boolean {
+  if (!u.channel) return false;
+  const a = getChampion(u.champion).abilities[u.channel.slot];
+  return a?.kind === "channel" && a.unstoppable;
+}
+
+/** Takes no damage right now: invulnerable, or braced. */
+export const isInvulnerable = (u: Unit): boolean => hasStatus(u, "invulnerable") || (u.kind === "champion" && !!u.brace);
+
+/** Ignores control right now: unstoppable, invulnerable, braced, or in an unstoppable channel. */
+export const isUnstoppable = (u: Unit): boolean =>
+  hasStatus(u, "unstoppable") || isInvulnerable(u) || (u.kind === "champion" && unstoppableChannel(u));
+
+/** Whether `id` would take on this unit right now (it is alive, can carry it, and is not immune to it). */
+export function canReceive(u: Unit, id: StatusId): boolean {
+  if (u.dead) return false;
+  const def = STATUSES[id];
+  if (u.kind === "companion" && !def.companions) return false;
+  if (def.category === "control") return !isUnstoppable(u);
+  if (def.category === "debuff") return !isInvulnerable(u);
+  return true;
+}
+
+/** Some status the unit is under stops it from doing this. */
+export function blocked(u: Unit, what: keyof StatusBlocks): boolean {
+  for (const id of STATUS_IDS) if (STATUSES[id].blocks[what] && hasStatus(u, id)) return true;
+  return false;
+}
+
+export const isMobility = (a: Ability): boolean =>
+  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "swap";
+
+/** Statuses forbid using this ability right now (cooldowns, costs and what the champion is busy with aside). */
+export function abilityBlocked(u: Unit, slot: AbilitySlot, a: Ability): boolean {
+  if (blocked(u, slot === "primary" ? "basic" : "abilities")) return true;
+  return isMobility(a) && blocked(u, "mobility");
+}
+
+// ---------- changing them ----------
+
+/** A fresh state for `id`; the caller fills in what it needs. */
+const blank = (): StatusState => ({ time: 0, total: 0, amount: 0, fading: false, source: -1, slot: null, tick: 0 });
+
+/**
+ * Writes a status as it is, with no rules, immunities or events: for tests, the training range and the sim's own
+ * bookkeeping. Gameplay goes through applyStatus.
+ */
+export function setStatus(u: Unit, id: StatusId, fields: Partial<StatusState> & { time: number }): StatusState {
+  const s: StatusState = { ...blank(), total: fields.time, tick: STATUSES[id].tickInterval ?? 0, ...fields };
+  u.status[id] = s;
+  return s;
+}
+
+export interface ApplyOptions {
+  /** The unit that caused it (champion or companion); its champion is credited for a damage tick. */
+  source?: Unit | null;
+  /** The ability slot a stance belongs to. */
+  slot?: AbilitySlot | null;
+}
+
+/**
+ * Puts a status on a unit, following the status's rules in content (immunity, stacking, interrupts).
+ * Returns false if the unit could not take it. Emits a `status` event either way it took.
+ */
+export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOptions = {}): boolean {
+  const { id, duration } = spec;
+  if (duration <= 0 || !canReceive(u, id)) return false;
+  const def = STATUSES[id];
+  const amount = spec.amount ?? 0;
+  const fading = !!spec.fading;
+  const old = statusOf(u, id);
+  const source = creditOf(ctx.state, opts.source ?? undefined)?.id ?? -1;
+  const slot = opts.slot ?? null;
+  if (def.stacking === "longest") {
+    const s = old ?? setStatus(u, id, { time: 0 });
+    s.time = Math.max(s.time, duration);
+    s.total = Math.max(s.total, s.time);
+    s.amount = Math.max(s.amount, amount);
+    s.source = source;
+    if (slot) s.slot = slot;
+  } else if (def.stacking === "strongest") {
+    const now = strengthOf(old);
+    if (amount < now) return true;
+    // Re-applying an equal flat one keeps whichever lasts longer.
+    const time = old && !fading && !old.fading && amount === now ? Math.max(old.time, duration) : duration;
+    setStatus(u, id, { time, total: time, amount, fading, source, slot });
+  } else {
+    setStatus(u, id, { time: duration, amount, fading, source, slot });
+  }
+  if (def.interrupts) interrupt(ctx, u);
+  ctx.events.push({ t: "status", unit: u.id, status: id, duration });
+  return true;
+}
+
+/** Several specs at once (an OnHit's or an ability's list). */
+export function applyStatuses(ctx: Ctx, u: Unit, specs: readonly StatusSpec[] | undefined, opts: ApplyOptions = {}): void {
+  if (specs) for (const spec of specs) applyStatus(ctx, u, spec, opts);
+}
+
+/** Takes a status off. No event if it was not on. */
+export function removeStatus(ctx: Ctx, u: Unit, id: StatusId, reason: StatusEndReason): void {
+  const was = u.status[id];
+  delete u.status[id];
+  if (was) ctx.events.push({ t: "statusEnd", unit: u.id, status: id, reason });
+}
+
+/** Removes control and debuffs. */
+export function cleanse(ctx: Ctx, u: Unit): void {
+  for (const id of STATUS_IDS) {
+    const c = STATUSES[id].category;
+    if (c === "control" || c === "debuff") removeStatus(ctx, u, id, "cleansed");
+  }
+}
+
+/** Drops everything (death, a new round). No events. */
+export function clearStatuses(u: Unit): void {
+  u.status = {};
+}
+
+/** Stopped in its tracks: a wind-up is lost, a ground dash ends. */
+function interrupt(ctx: Ctx, u: Unit): void {
+  if (u.kind !== "champion") return;
+  u.dash = null;
+  u.scurry = null;
+  cancelCast(ctx, u);
+}
+
+/**
+ * Runs down every status that does not act on a clock, and takes off the ones whose time is up. Every tick, every
+ * unit (a dead one too, so nothing is left over when it stands up again on the training range).
+ */
+export function runDownStatuses(ctx: Ctx, u: Unit): void {
+  for (const id of STATUS_IDS) {
+    const s = u.status[id];
+    if (!s || STATUSES[id].tickInterval) continue;
+    s.time = dec(s.time, ctx.dt);
+    if (s.time <= 0) removeStatus(ctx, u, id, "expired");
+  }
+}
+
+/** The statuses that act on a clock (burn, regen) act and run down. Only for a living unit while the round is fought. */
+export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
+  if (ctx.state.phase !== "fight") return;
+  for (const id of STATUS_IDS) {
+    const s = u.status[id];
+    const interval = STATUSES[id].tickInterval;
+    if (!s || !interval || u.dead) continue;
+    s.time = dec(s.time, ctx.dt);
+    s.tick -= ctx.dt;
+    if (s.tick <= 0) {
+      s.tick += interval;
+      const source = unitById(ctx.state, s.source) ?? null;
+      if (id === "burn") hurt(ctx, u, s.amount * interval, source, { dot: true });
+      else if (id === "regen") heal(ctx, u, s.amount * interval, source);
+    }
+    if (u.status[id] === s && s.time <= 0) removeStatus(ctx, u, id, "expired");
+  }
+}

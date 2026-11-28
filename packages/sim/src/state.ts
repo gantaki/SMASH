@@ -13,6 +13,7 @@ import {
   type CompanionInteraction,
   type OnHit,
   type ProjectileVisual,
+  type StatusId,
   type Tuning,
   type ZoneSpec,
 } from "@smash/content";
@@ -72,6 +73,25 @@ export interface Forced {
   slamDamage: number;
 }
 
+/** One status effect on a unit (see packages/content/src/statuses.ts and status.ts). */
+export interface StatusState {
+  /** Seconds left, and the full length it was put on for (fading strength, progress in the interface). */
+  time: number;
+  total: number;
+  /** Strength; what it means depends on the status (StatusDef.amount). 0 when it has none. */
+  amount: number;
+  fading: boolean;
+  /** Champion credited for what it does (a burn's damage), or -1. */
+  source: number;
+  /** For a stance: the ability slot that put it on. */
+  slot: AbilitySlot | null;
+  /** Seconds to the next tick, for a status that acts on a clock (burn, regen). */
+  tick: number;
+}
+
+/** Statuses a unit is under, by id; one of each at most. Read and change them only through status.ts. */
+export type Statuses = Partial<Record<StatusId, StatusState>>;
+
 interface UnitBase {
   id: number;
   team: Team;
@@ -86,13 +106,7 @@ interface UnitBase {
   maxHp: number;
   radius: number;
   dead: boolean;
-  stun: number;
-  /** Seconds of slow left, its strength, and (for a fading snare) its full length: strength scales with slow / slowTotal. */
-  slow: number;
-  slowAmount: number;
-  slowTotal: number;
-  slowFading: boolean;
-  root: number;
+  status: Statuses;
   forced: Forced | null;
   /** Seconds until this unit can take another HazardZone tick (prevents overlapping zone damage stacking). */
   hazardTick: number;
@@ -142,23 +156,8 @@ export interface ChampionUnit extends UnitBase {
   scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number } | null;
   /** Braced: takes no damage and no crowd control, cannot move; bursts when the time runs out. */
   brace: { slot: AbilitySlot; time: number } | null;
-  /** Seconds of floating left: no knockback, no pull, no falling, no casting. */
-  hover: number;
-  hoverSlot: AbilitySlot | null;
   /** The obstacle (a crate) held overhead and the seconds left before it is put down. */
   held: { id: number; time: number } | null;
-  burn: number;
-  burnDps: number;
-  burnTick: number;
-  burnSource: number;
-  shield: number;
-  shieldTime: number;
-  counter: number;
-  counterSlot: AbilitySlot | null;
-  /** Seconds left unseen by enemies (see VeilAbility and vision.ts `veiledFrom`). */
-  veil: number;
-  veilSlot: AbilitySlot | null;
-  empowered: number;
   zoneTick: number;
   riftTick: number;
   /** Round time of the last damage taken (training dummy regeneration). */
@@ -449,12 +448,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     maxHp: stats.hp,
     radius: stats.radius,
     dead: false,
-    stun: 0,
-    slow: 0,
-    slowAmount: 0,
-    slowTotal: 0,
-    slowFading: false,
-    root: 0,
+    status: {},
     forced: null,
     hazardTick: 0,
     draggedBy: -1,
@@ -472,20 +466,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     dash: null,
     scurry: null,
     brace: null,
-    hover: 0,
-    hoverSlot: null,
     held: null,
-    burn: 0,
-    burnDps: 0,
-    burnTick: 0,
-    burnSource: -1,
-    shield: 0,
-    shieldTime: 0,
-    counter: 0,
-    counterSlot: null,
-    veil: 0,
-    veilSlot: null,
-    empowered: 0,
     zoneTick: 0,
     riftTick: 0,
     lastHurtAt: -1e9,
@@ -507,12 +488,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     maxHp: def.hp,
     radius: def.radius,
     dead: away,
-    stun: 0,
-    slow: 0,
-    slowAmount: 0,
-    slowTotal: 0,
-    slowFading: false,
-    root: 0,
+    status: {},
     forced: null,
     hazardTick: 0,
     draggedBy: -1,
@@ -707,7 +683,7 @@ export const championOfTeam = (state: MatchState, team: Team): ChampionUnit =>
   state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.team === team)!;
 
 /** Off the ground: in the arc of a leap, or floating. Holes, rifts and sliding crates pass under such a champion. */
-export const offGround = (u: Unit): boolean => u.kind === "champion" && (!!u.leap || u.hover > 0);
+export const offGround = (u: Unit): boolean => u.kind === "champion" && (!!u.leap || (u.status.hover?.time ?? 0) > 0);
 
 /** Units that ground hazards, rifts, and floor holes ignore right now: leaping/floating champions or flying companions. */
 export function isAirborne(state: MatchState, u: Unit): boolean {

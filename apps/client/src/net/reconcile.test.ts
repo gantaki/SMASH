@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { championOfTeam, emptyInput, step, type PlayerInput } from "@smash/sim";
+import { championOfTeam, emptyInput, setStatus, step, type PlayerInput } from "@smash/sim";
 import { GuestSession, HostSession, isKillCamPacket, type GameSnapshot, type KillCamPacket, type OnlineMatchConfig } from "./reconcile.ts";
 import { REPLAY_TICKS } from "./replay.ts";
 
@@ -373,7 +373,9 @@ describe("kill cam over the network", () => {
       run(180 + REPLAY_TICKS + 20);
       // A slow burn: the death comes more than a replay window later, so the whole replay is plain simulation
       // (a state edited by the test inside the window could not be re-simulated).
-      Object.assign(championOfTeam(host.state, 1), { hp: 14, burn: 5, burnDps: 10, burnTick: 0.5 });
+      const doomed = championOfTeam(host.state, 1);
+      doomed.hp = 14;
+      setStatus(doomed, "burn", { time: 5, amount: 10, tick: 0.5 });
       for (let i = 0; i < 200 && !packets.length; i++) tick();
     };
     return { host, guest, packets, tick, run, decideRound };
@@ -436,7 +438,11 @@ describe("kill cam over the network", () => {
     const snaps: GameSnapshot[] = [];
     let packet: KillCamPacket | null = null;
     for (let i = 0; i < 600 && !packet; i++) {
-      if (i === 240) Object.assign(championOfTeam(host.state, 1), { hp: 14, burn: 5, burnDps: 10, burnTick: 0.5 });
+      if (i === 240) {
+        const doomed = championOfTeam(host.state, 1);
+        doomed.hp = 14;
+        setStatus(doomed, "burn", { time: 5, amount: 10, tick: 0.5 });
+      }
       const out = host.stepTick(emptyInput());
       if (out.snapshot) snaps.push(JSON.parse(JSON.stringify(out.snapshot)) as GameSnapshot);
       if (out.replay) packet = out.replay;

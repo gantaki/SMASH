@@ -28,7 +28,7 @@ export const pyra: Champion = {
       speed: 19.3,
       range: 13,
       radius: 0.34,
-      onHit: { damage: 11, slow: { amount: 0.25, duration: 0.7, fading: true } },
+      onHit: { damage: 11, status: [{ id: "slow", duration: 0.7, amount: 0.25, fading: true }] },
       visual: { core: "#ffe2a0", glow: FIRE, size: 0.24 },
       cratePush: 2.5,
       color: FIRE,
@@ -47,7 +47,7 @@ export const pyra: Champion = {
       speed: 14.5,
       range: 15,
       radius: 0.62,
-      onHit: { damage: 20, burn: { dps: 4, duration: 3 } },
+      onHit: { damage: 20, status: [{ id: "burn", duration: 3, amount: 4 }] },
       visual: { core: "#fff0c0", glow: "#ff5a1f", size: 0.44, heavy: true },
       cratePush: 2.5,
       throughCompanion: {
@@ -58,7 +58,7 @@ export const pyra: Champion = {
           speed: 14.5,
           range: 9,
           radius: 0.45,
-          onHit: { damage: 12, burn: { dps: 3, duration: 2 } },
+          onHit: { damage: 12, status: [{ id: "burn", duration: 2, amount: 3 }] },
           visual: { core: "#fff0c0", glow: "#ff5a1f", size: 0.32, heavy: true },
           cratePush: 2.5,
         },
@@ -92,7 +92,7 @@ export const pyra: Champion = {
       maxRange: 11,
       radius: 2.6,
       delay: 0.85,
-      onHit: { damage: 18, stun: 0.8 },
+      onHit: { damage: 18, status: [{ id: "stun", duration: 0.8 }] },
       // Half a tile's health: one ring cracks the floor, a second one on the same spot breaks it.
       floorDamage: 50,
       color: FIRE,
@@ -110,7 +110,7 @@ export const pyra: Champion = {
       radius: 3.4,
       // Instant and without a telegraph, so the shove is a short one: enough to make room, not to cross the arena.
       onHit: { damage: 6, knockback: { distance: 3, duration: 0.2 } },
-      shield: { amount: 25, duration: 2.5 },
+      self: [{ id: "shield", duration: 2.5, amount: 25 }],
       cratePush: 14,
       color: FIRE,
       sfx: { fire: "nova" },
@@ -141,7 +141,7 @@ export const pyra: Champion = {
       maxRange: 13,
       radius: 3.6,
       delay: 1.2,
-      onHit: { damage: 45, stun: 0.5 },
+      onHit: { damage: 45, status: [{ id: "stun", duration: 0.5 }] },
       // A whole tile's health: the crater drops out of the arena.
       floorDamage: 100,
       cratePush: 11,

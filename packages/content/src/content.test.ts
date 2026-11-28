@@ -1,15 +1,25 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, abilityById, arena, championList, playableChampions, rules, type Ability, type OnHit } from "./index.ts";
+import { ABILITY_SLOTS, STATUSES, STATUS_IDS, abilityById, arena, championList, playableChampions, rules, type Ability, type OnHit, type StatusSpec } from "./index.ts";
 
-const validOnHit = (h: OnHit) => {
+/** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
+const validStatus = (s: StatusSpec, where: string) => {
+  const def = STATUSES[s.id];
+  expect(def, `${where}: unknown status ${s.id}`).toBeDefined();
+  expect(s.duration, `${where}: ${s.id} duration`).toBeGreaterThan(0);
+  if (def.amount) expect(s.amount ?? 0, `${where}: ${s.id} needs an amount`).toBeGreaterThan(0);
+  else expect(s.amount, `${where}: ${s.id} takes no amount`).toBeUndefined();
+  if (def.amount === "fraction" && s.id === "slow") expect(s.amount!, `${where}: a slow below 100%`).toBeLessThan(1);
+  if (s.fading) expect(def.stacking, `${where}: only a "strongest" status can fade`).toBe("strongest");
+};
+
+const validOnHit = (h: OnHit, where = "onHit") => {
   expect(h.damage).toBeGreaterThanOrEqual(0);
-  if (h.stun !== undefined) expect(h.stun).toBeGreaterThan(0);
-  if (h.slow) {
-    expect(h.slow.amount).toBeGreaterThan(0);
-    expect(h.slow.amount).toBeLessThan(1);
-  }
+  for (const s of h.status ?? []) validStatus(s, where);
   if (h.knockback) expect(h.knockback.duration).toBeGreaterThan(0);
 };
+
+/** Seconds of stun an OnHit puts on. */
+const stunOf = (h: OnHit): number => h.status?.find((s) => s.id === "stun")?.duration ?? 0;
 
 const onHits = (a: Ability): OnHit[] => {
   switch (a.kind) {
@@ -62,7 +72,7 @@ describe("champion content", () => {
         const q = c.abilities.q!;
         const e = c.abilities.e!;
         // New defensive or offensive ability kinds get added to these lists together with the kind.
-        expect(q.kind === "counter" || (q.kind === "nova" && q.shield !== undefined) || q.kind === "brace" || q.kind === "hover" || q.kind === "gravityWell" || q.kind === "veil", q.id).toBe(true);
+        expect(q.kind === "counter" || (q.kind === "nova" && !!q.self?.some((s) => s.id === "shield")) || q.kind === "brace" || q.kind === "hover" || q.kind === "gravityWell" || q.kind === "veil", q.id).toBe(true);
         expect(e.kind === "cone" || e.kind === "groundAoe" || e.kind === "nova" || e.kind === "line", e.id).toBe(true);
       });
 
@@ -99,7 +109,9 @@ describe("champion content", () => {
         for (const slot of ABILITY_SLOTS) {
           const a = c.abilities[slot]!;
           if (a.castTime !== undefined) expect(a.castMoveMultiplier, a.id).toBeDefined();
-          onHits(a).forEach(validOnHit);
+          onHits(a).forEach((h) => validOnHit(h, a.id));
+          for (const st of a.self ?? []) validStatus(st, `${a.id} self`);
+          if (a.kind === "buff") for (const st of a.status) validStatus(st, a.id);
           if (a.kind === "projectile") {
             expect(a.range).toBeLessThan(arena.radius * 2);
             // A projectile must not skip over a champion between two ticks.
@@ -200,7 +212,7 @@ describe("arena", () => {
       for (const a of Object.values(c.abilities)) {
         if (a?.kind === "groundAoe") {
           expect(a.floorDamage, a.id).toBeGreaterThan(0);
-          expect(arena.floor.crumbleTime, a.id).toBeGreaterThan((a.onHit.stun ?? 0) + a.radius / slowest);
+          expect(arena.floor.crumbleTime, a.id).toBeGreaterThan(stunOf(a.onHit) + a.radius / slowest);
         }
         if (a?.kind === "line") expect(a.floorDamage, a.id).toBeGreaterThan(0);
         if (a?.kind === "leap") {
@@ -214,5 +226,24 @@ describe("arena", () => {
 
   it("keeps the orb inside the final zone", () => {
     expect(arena.suddenDeath.zone.minRadius).toBeGreaterThan(arena.orb.radius + 2);
+  });
+
+  it("describes every status consistently (statuses.ts)", () => {
+    for (const id of STATUS_IDS) {
+      const def = STATUSES[id];
+      expect(def.labelRu, id).not.toBe("");
+      // A status that acts on a clock does something with its amount every tick.
+      if (def.tickInterval !== undefined) {
+        expect(def.tickInterval, id).toBeGreaterThan(0);
+        expect(def.amount, id).toBe("perSecond");
+      }
+      if (def.amount === "perSecond") expect(def.tickInterval, id).toBeDefined();
+      // Fading and "strongest at this moment" only make sense for a strength.
+      if (def.stacking === "strongest") expect(def.amount, id).toBeDefined();
+      // A friendly status never takes anything away from its own unit, except a stance (floating cannot cast).
+      if (def.category === "buff") expect(Object.values(def.blocks).some(Boolean), id).toBe(false);
+    }
+    for (const s of arena.suddenDeath.rifts.status ?? []) validStatus(s, "rifts");
+    validOnHit(rules.obstacles.crateHit, "crateHit");
   });
 });

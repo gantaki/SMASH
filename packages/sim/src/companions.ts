@@ -2,13 +2,14 @@
 // command out (CompanionDef.command) and leaves. Killed while out, it cannot be summoned again for a while.
 
 import { arena, getChampion, rules, type CompanionDef } from "@smash/content";
-import { applyOnHit, hurt, movable, moveForced, slowFactor } from "./combat.ts";
+import { applyOnHit, hurt, movable, moveForced } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { nearestSafe, rimPenetration, safeAt } from "./floor.ts";
 import { clearLine, obstaclePenetration, reach } from "./geometry.ts";
 import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile } from "./projectiles.ts";
 import { championById, enemiesOf, offGround, resetCompanion, unitById, type ChampionUnit, type CompanionUnit, type Unit } from "./state.ts";
+import { blocked, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
 const SLIDE_TIME = 0.6;
@@ -142,7 +143,7 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
     c.modeTime -= ctx.dt;
     return;
   }
-  const step = Math.min(c.travel, def.commandSpeed * ctx.state.tuning.moveSpeed * slowFactor(c) * ctx.dt);
+  const step = Math.min(c.travel, def.commandSpeed * ctx.state.tuning.moveSpeed * statusSpeedFactor(c) * ctx.dt);
   // Like any walking companion it does not go off the floor by itself: at the edge of a hole it stops.
   if (safeAt(ctx.state, c.x, c.z) && !safeAt(ctx.state, c.x + c.rollX * (step + ROLL_LOOK), c.z + c.rollZ * (step + ROLL_LOOK))) {
     c.mode = "cover";
@@ -229,9 +230,9 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
     return;
   }
   if (owner.dead) return leave(ctx, c);
-  c.stun = Math.max(0, c.stun - dt);
-  c.slow = Math.max(0, c.slow - dt);
-  c.root = Math.max(0, c.root - dt);
+  runDownStatuses(ctx, c);
+  tickPeriodicStatuses(ctx, c);
+  if (c.dead) return;
   c.attackTimer -= dt;
   const ox = c.x;
   const oz = c.z;
@@ -246,7 +247,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
     finish();
     return;
   }
-  if (c.stun > 0) {
+  if (blocked(c, "move") && blocked(c, "basic")) {
+    // Can neither move nor attack (a stun): it does nothing at all. Rooted, it still bites what is in reach (below).
     finish();
     return;
   }
@@ -353,13 +355,13 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   let stepLen = 0;
   let sx = 0;
   let sz = 0;
-  if (c.root <= 0) {
+  if (!blocked(c, "move")) {
     const dx = gx - c.x;
     const dz = gz - c.z;
     const d = Math.hypot(dx, dz);
     const stop = target ? c.radius + target.radius + 0.1 : 0.05;
     if (d > stop) {
-      stepLen = Math.min(d - stop, speed * state.tuning.moveSpeed * slowFactor(c) * dt);
+      stepLen = Math.min(d - stop, speed * state.tuning.moveSpeed * statusSpeedFactor(c) * dt);
       sx = dx / d;
       sz = dz / d;
       c.x += sx * stepLen;

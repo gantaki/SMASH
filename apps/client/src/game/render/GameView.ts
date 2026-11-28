@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { abilityById, arena, getChampion, rules } from "@smash/content";
 import {
   visibleTo,
+  hasStatus,
   championOfTeam,
   floorTiles,
   obstaclePenetration,
@@ -456,7 +457,7 @@ export class GameView {
 
   /** A veiled champion that is drawn at all (the fog hides it when it is out of sight): see-through for its own side, a shimmer for an enemy close by. */
   private veilLook(u: ChampionUnit): VeilLook {
-    if (u.veil <= 0 || u.dead) return "none";
+    if (!hasStatus(u, "veil") || u.dead) return "none";
     return u.team === this.viewerTeam ? "ghost" : "shimmer";
   }
 
@@ -688,6 +689,8 @@ export class GameView {
           if (e.status !== "veil" && this.unseen(state, u)) break;
           if (e.status === "stun") this.sound("stun", u.x, u.z, 0.8);
           if (e.status === "root") overlay.floatText(u.x, 3, u.z, "Прижат!", "#ffe2b8", true);
+          if (e.status === "silence") overlay.floatText(u.x, 3, u.z, "Немота!", "#d9c8ff", true);
+          if (e.status === "disarm") overlay.floatText(u.x, 3, u.z, "Обезоружен!", "#ffe2b8", true);
           if (e.status === "brace") {
             fx.wave(u.x, u.z, 1.6, 0xcfd6c2, 0.3, true);
             p.emit(u.x, 1, u.z, { n: 26, spd: 2.5, up: 0.4, col: STONE[0], col2: STONE[1], life: 0.5, size: 0.45, drag: 3, jit: 0.5 });
@@ -701,6 +704,21 @@ export class GameView {
             fx.wave(u.x, u.z, 1.4, 0xb9a4ff, 0.35);
             p.emit(u.x, 0.3, u.z, { n: 24, spd: 1.5, vy: 2.5, col: rgb("#e6dcff"), col2: rgb("#5b3fb3"), life: 0.6, size: 0.4, jit: 0.6 });
           }
+          break;
+        }
+        case "heal": {
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          overlay.floatText(e.x + rand(-0.3, 0.3), 2.5, e.z, `+${Math.max(1, Math.round(e.amount))}`, "#9dff9a");
+          break;
+        }
+        case "buff": {
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          const a = abilityById(e.abilityId);
+          const color = a ? parseInt(a.color.slice(1), 16) : GOLD;
+          // The fire sound already played on abilityFire.
+          fx.wave(e.x, e.z, Math.max(1.4, e.radius), color, 0.35);
           break;
         }
         case "unveil": {

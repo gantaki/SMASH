@@ -39,7 +39,7 @@ export const hound: CompanionDef = {
   command: {
     kind: "pounce",
     maxRange: 11,
-    onHit: { damage: 8, root: 0.8 },
+    onHit: { damage: 8, status: [{ id: "root", duration: 0.8 }] },
     engageTime: 3,
     searchRange: 5,
     searchEngageTime: 2,

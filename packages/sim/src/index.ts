@@ -8,7 +8,24 @@ export * from "./events.ts";
 export * from "./state.ts";
 export { step, trainingCommand, type TrainingCommand } from "./match.ts";
 export { abilityOf, canAct, isReady, liftTarget, swapTarget } from "./abilities.ts";
-export { currentSlow, isUnstoppable } from "./combat.ts";
+export {
+  abilityBlocked,
+  blocked,
+  canReceive,
+  currentSlow,
+  hasStatus,
+  isInvulnerable,
+  isMobility,
+  isUnstoppable,
+  setStatus,
+  stanceAbility,
+  statusOf,
+  statusSlot,
+  statusSpeedFactor,
+  statusStrength,
+  statusTime,
+  type StatusEndReason,
+} from "./status.ts";
 export { blocker, clearLine, hitsSolid, obstacleDistance, obstaclePenetration, polylineDistance, reach, resolveSolid, tall, wallBehind } from "./geometry.ts";
 export { blocksSight, pointVisibleTo, sightLine, veiledFrom, visibleTo, watchers } from "./vision.ts";
 export { floorTiles, rimArc, rimSegmentAt, safeAt, solidAt, tileAt, tileSolid, type FloorTile } from "./floor.ts";

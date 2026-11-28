@@ -1,10 +1,12 @@
 // Gameplay events emitted by step(). The client turns them into VFX, SFX, floating text and messages.
 // They are plain data and carry positions so presentation never has to diff sim state.
 
-import type { AbilitySlot } from "@smash/content";
+import type { AbilitySlot, StatusId } from "@smash/content";
 import type { Phase } from "./state.ts";
+import type { StatusEndReason } from "./status.ts";
 
-export type StatusKind = "stun" | "slow" | "root" | "burn" | "shield" | "empowered" | "counter" | "brace" | "hover" | "veil";
+/** A status effect (statuses.ts), or "brace", reported when a champion braces (an action, not a status). */
+export type StatusKind = StatusId | "brace";
 
 export type ObstacleKind = "stone" | "wood" | "concrete" | "crate" | "wall";
 
@@ -48,7 +50,14 @@ export type SimEvent =
       fromZ?: number;
     }
   | { t: "meleeHit"; source: number; target: number; abilityId: string; empowered: boolean }
+  /** A status was put on (or a stronger / longer one replaced it). */
   | { t: "status"; unit: number; status: StatusKind; duration: number }
+  /** A status came off: its time ran out, it was used up (a counter, an empowered strike), broken (a shield) or cleansed. */
+  | { t: "statusEnd"; unit: number; status: StatusId; reason: StatusEndReason }
+  /** Health restored (regen). `source`: champion credited, or -1. */
+  | { t: "heal"; unit: number; source: number; amount: number; x: number; z: number }
+  /** A buff ability went off around (x, z); radius 0 = the caster alone. */
+  | { t: "buff"; unit: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "counter"; unit: number; attacker: number }
   /** A veiled champion is seen again (it started an ability or took a direct hit). */
   | { t: "unveil"; unit: number }

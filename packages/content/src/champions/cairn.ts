@@ -28,7 +28,7 @@ export const cairn: Champion = {
       castMoveMultiplier: 0.8,
       range: 3,
       halfAngleDeg: 55,
-      onHit: { damage: 18, slow: { amount: 0.25, duration: 0.6, fading: true } },
+      onHit: { damage: 18, status: [{ id: "slow", duration: 0.6, amount: 0.25, fading: true }] },
       // A crate in the arc is batted away: enough to hurt whoever it reaches.
       cratePush: 9,
       color: MOSS,
@@ -100,7 +100,7 @@ export const cairn: Champion = {
       castMoveMultiplier: 0.5,
       range: 8,
       halfWidth: 0.9,
-      onHit: { damage: 22, slow: { amount: 0.35, duration: 1.2 } },
+      onHit: { damage: 22, status: [{ id: "slow", duration: 1.2, amount: 0.35 }] },
       // Half a tile's health along the whole line: the second one down the same line opens a trench.
       floorDamage: 50,
       shatter: { radius: 3, onHit: { damage: 14, knockback: { distance: 3.5, duration: 0.2 } } },

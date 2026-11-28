@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 import { abilityById, getChampion, type Champion } from "@smash/content";
-import type { ChampionUnit, CompanionUnit } from "@smash/sim";
+import { hasStatus, stanceAbility, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, std, type RGB } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
 import { Ragdoll, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
@@ -450,15 +450,16 @@ export class ChampionView {
     this.bash = Math.max(0, this.bash - dt);
 
     // Off the ground: the arc of a leap, or floating.
-    const floating = u.hover > 0 ? HOVER_HEIGHT * Math.min(1, u.hover / 0.2) + Math.sin(time * 5) * 0.08 : 0;
+    const hoverLeft = statusTime(u, "hover");
+    const floating = hoverLeft > 0 ? HOVER_HEIGHT * Math.min(1, hoverLeft / 0.2) + Math.sin(time * 5) * 0.08 : 0;
     this.lift += (floating - this.lift) * Math.min(1, dt * 14);
     this.height = u.leap ? Math.sin(Math.min(1, u.leap.t / u.leap.duration) * Math.PI) * 2 : this.lift;
     root.position.set(pose.x, this.height, pose.z);
     // The ring stays on the ground under a floating champion: it marks where she really is.
     this.ring.position.y = 0.03 - (u.leap ? 0 : this.lift);
     // ...and it closes in as the float runs out: when it is gone, she comes down, floor or no floor.
-    const hover = u.hoverSlot ? this.champion.abilities[u.hoverSlot] : undefined;
-    const left = hover?.kind === "hover" && u.hover > 0 ? Math.min(1, u.hover / hover.duration) : 1;
+    const hover = stanceAbility(u, "hover");
+    const left = hover ? Math.min(1, hoverLeft / hover.duration) : 1;
     this.ring.scale.setScalar(RING_SCALE * (0.45 + 0.55 * left));
 
     if (u.dead) {
@@ -483,14 +484,17 @@ export class ChampionView {
       }
     }
 
-    const guarded = (u.shield > 0 || u.counter > 0 || !!u.brace) && !u.dead;
+    const countering = hasStatus(u, "counter");
+    const invulnerable = !!u.brace || hasStatus(u, "invulnerable");
+    const guarded = (statusStrength(u, "shield") > 0 || countering || invulnerable) && !u.dead;
     this.bubble.visible = guarded;
     if (guarded) {
-      this.bubble.material.opacity = ((u.brace ? 0.42 : u.counter > 0 ? 0.26 : 0.15) + 0.08 * Math.sin(time * 11)) * VEIL_OPACITY[this.veilLook];
+      this.bubble.material.opacity = ((invulnerable ? 0.42 : countering ? 0.26 : 0.15) + 0.08 * Math.sin(time * 11)) * VEIL_OPACITY[this.veilLook];
       this.bubble.scale.setScalar(1.35 + 0.05 * Math.sin(time * 6));
     }
-    this.stars.visible = u.stun > 0 && !u.dead;
-    if (u.stun > 0) this.stars.rotation.y += dt * 6;
+    const stunned = hasStatus(u, "stun");
+    this.stars.visible = stunned && !u.dead;
+    if (stunned) this.stars.rotation.y += dt * 6;
 
     if (this.flashT > 0 || this.flashOn) {
       const f = (this.flashT / FLASH_TIME) * 0.9;
@@ -502,7 +506,7 @@ export class ChampionView {
     const sw = this.swing / SWING_TIME;
     if (rig.swingAxis === "x") rig.arm.rotation.x = u.cast ? 0.75 : this.swing > 0 ? 0.9 * sw : 0;
     else rig.arm.rotation.y = u.channel ? 1.57 : u.cast ? 1.5 : this.swing > 0 ? 1.3 - 2.5 * (1 - sw) : 0.35;
-    if (rig.shield) rig.shield.position.z = 0.36 + (this.bash > 0 ? 0.35 : 0) + (u.counter > 0 ? 0.1 : 0);
+    if (rig.shield) rig.shield.position.z = 0.36 + (this.bash > 0 ? 0.35 : 0) + (countering ? 0.1 : 0);
     if (rig.gem) rig.gem.scale.setScalar(0.15 * (1 + Math.sin(time * 13) * 0.1));
 
     // Wind-up glow: grows with cast progress in the ability's colour, so every cast is visible on the caster.
@@ -530,7 +534,7 @@ export class ChampionView {
         });
       }
     }
-    this.empower.visible = u.empowered > 0 && !u.dead;
+    this.empower.visible = hasStatus(u, "empowered") && !u.dead;
     if (this.empower.visible) this.empower.scale.setScalar(0.5 + Math.sin(time * 14) * 0.08);
 
     if (u.dead) return;
@@ -538,10 +542,10 @@ export class ChampionView {
       rig.gem.getWorldPosition(this.tmp);
       particles.emit(this.tmp.x, this.tmp.y, this.tmp.z, { spd: 0.4, vy: 1.2, col: this.pcol[0], col2: this.pcol[1], life: 0.5, size: 0.18 });
     }
-    if (u.burn > 0 && Math.random() < dt * 30) {
+    if (hasStatus(u, "burn") && Math.random() < dt * 30) {
       particles.emit(pose.x, rand(0.4, 1.6), pose.z, { spd: 0.5, vy: 1.6, col: rgb("#ff9933"), col2: rgb("#991400"), life: 0.45, size: 0.38, jit: 0.6 });
     }
-    if (u.slow > 0 && Math.random() < dt * 14) {
+    if (hasStatus(u, "slow") && Math.random() < dt * 14) {
       particles.emit(pose.x, 0.15, pose.z, { spd: 0.6, col: SLOW_A, col2: SLOW_B, life: 0.5, size: 0.3, jit: 1 });
     }
     if (u.scurry && Math.random() < dt * 50) {
