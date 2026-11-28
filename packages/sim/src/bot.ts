@@ -16,6 +16,7 @@ import type { Ctx } from "./context.ts";
 import { dropTimeAt, floorTiles, nearestSafe, pathSolid, safeAt, tileAt, voidAlong } from "./floor.ts";
 import { blocker, clearLine, obstaclePenetration, polylineDistance, reach, wallBehind } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
+import { visibleTo } from "./vision.ts";
 import { champions, companionOf, emptyInput, type BotState, type ChampionUnit, type MatchState, type PlayerInput } from "./state.ts";
 
 const EDGE_MARGIN = 3.5;
@@ -32,6 +33,8 @@ const FLOOR_TURNS = [0, 35, -35, 70, -70, 110, -110, 150, -150, 180];
 /** Standing on a tile that drops sooner than the bot can walk off it plus this margin: jump off. */
 const FLOOR_PANIC = 0.25;
 /** Slots tried for offence, most valuable first. */
+/** Fog of war: an enemy out of sight for this long gives itself away by sound, and the bot learns where it is now. */
+const HEARING = 2.5;
 const OFFENCE_ORDER: readonly AbilitySlot[] = ["ultimate", "e", "q", "secondary", "mobility", "primary"];
 
 interface Target {
@@ -170,12 +173,26 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const input = emptyInput();
   input.aim = { ...b.aim };
   // The enemy this bot fights: the nearest one still standing.
-  const foes = champions(state).filter((c) => c.team !== b.team && !c.dead);
-  const p = foes.reduce<ChampionUnit | null>((best, c) => (!best || Math.hypot(c.x - b.x, c.z - b.z) < Math.hypot(best.x - b.x, best.z - b.z) ? c : best), null);
-  if (state.phase !== "fight" || b.dead || !p) return input;
+  // Fog of war: one it can see, if there is one.
+  const standing = champions(state).filter((c) => c.team !== b.team && !c.dead);
+  const inSight = standing.filter((c) => visibleTo(state, b.team, c));
+  const foes = inSight.length ? inSight : standing;
+  const foe = foes.reduce<ChampionUnit | null>((best, c) => (!best || Math.hypot(c.x - b.x, c.z - b.z) < Math.hypot(best.x - b.x, best.z - b.z) ? c : best), null);
+  if (state.phase !== "fight" || b.dead || !foe) return input;
+  const ai = state.bots[b.slot]!;
+  const sees = inSight.length > 0;
+  if (sees || ai.lost >= HEARING) {
+    ai.lastX = foe.x;
+    ai.lastZ = foe.z;
+    ai.lost = 0;
+  }
+  if (!sees) ai.lost += ctx.dt;
+  // Out of sight, the bot plays against a memory: the place where the enemy was, standing still, doing nothing.
+  const p: ChampionUnit = sees
+    ? foe
+    : { ...foe, x: ai.lastX, z: ai.lastZ, vx: 0, vz: 0, mvx: 0, mvz: 0, cast: null, leap: null, forced: null, stun: 0, root: 0, slow: 0 };
 
   const D = botDifficulty[state.config.players[b.slot]!.difficulty ?? "normal"];
-  const ai = state.bots[b.slot]!;
   const profile = getChampion(b.champion).bot;
   const ranged = profile.style === "ranged";
   // A knockback travels its distance divided by the target's weight (combat.ts, knock).
@@ -218,7 +235,10 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     ai.think = D.think * rng.range(0.7, 1.3);
     ai.aimError = rng.range(-1, 1) * D.aimError;
   }
-  ai.strafeTime -= dt;
+  // A wall that cannot be shot down stands between them (or hides the enemy): keep going round it the same way.
+  const solid = blocker(state, b, p);
+  const walled = !sees || solid?.kind === "concrete" || solid?.kind === "stone";
+  if (!walled) ai.strafeTime -= dt;
   if (ai.strafeTime <= 0) {
     ai.strafe = ai.strafe === 1 ? -1 : 1;
     ai.strafeTime = rng.range(0.5, 1.5);
@@ -239,12 +259,16 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const s = los ? 1 : 2.2;
     fx += -nz * ai.strafe * s;
     fz += nx * ai.strafe * s;
+    if (!sees && d > profile.keepRange.min + 1) {
+      fx += nx * 0.8;
+      fz += nz * 0.8;
+    }
   } else {
     if (d > profile.keepRange.max) {
       fx += nx;
       fz += nz;
     }
-    const s = d > 4 ? 0.45 : 0.9;
+    const s = walled ? 1.4 : d > 4 ? 0.45 : 0.9;
     fx += -nz * ai.strafe * s;
     fz += nx * ai.strafe * s;
   }
@@ -302,6 +326,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const mobilitySlot = b.root > 0 ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry");
   const novaSlot = findSlot(b, (a) => a.kind === "nova");
   const hoverSlot = findSlot(b, (a) => a.kind === "hover");
+  const wellSlot = findSlot(b, (a) => a.kind === "gravityWell");
   const swapSlot = b.root > 0 ? null : findSlot(b, (a) => a.kind === "swap");
 
   // ---------- dodge projectiles ----------
@@ -330,6 +355,8 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     ai.dodgeTime = 0.35;
     if (tca < 0.3 && acting) {
       if (counterSlot && rng.next() < 0.6) return press(counterSlot, counterAim());
+      // A gravity well in the shot's way swallows it (and whatever follows it for a while).
+      if (wellSlot && rng.next() < 0.6) return press(wellSlot, { x: b.x - pr.vx, z: b.z - pr.vz });
       if (mobilitySlot && rng.next() < 0.45) {
         const k = ranged ? -1 : 2;
         const away = jump(mobilitySlot, { x: b.x + px * 6 + nx * k, z: b.z + pz * 6 + nz * k });
@@ -353,7 +380,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const threatening = enemyAbility && enemyAbility.kind !== "groundAoe" && d < 12;
     if (counterSlot && acting && threatening && p.cast.time < 0.2 && rng.next() < D.dodge * 0.4) return press(counterSlot, counterAim());
     // A heavy shot is being wound up from a distance: put a wall in its way.
-    const wallSlot = findSlot(b, (a) => a.kind === "wall");
+    const wallSlot = findSlot(b, (a) => a.kind === "wall") ?? wellSlot;
     const heavyShot = enemyAbility?.kind === "projectile" && p.cast.slot !== "primary";
     if (wallSlot && acting && heavyShot && d > 4.5 && rng.next() < D.dodge * dt * 12) return press(wallSlot, { x: b.x + nx * 2.4, z: b.z + nz * 2.4 });
     // A shove, a charge or a hook is coming: float through it.
@@ -398,7 +425,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // ---------- ranged champions peel when the enemy is on top of them ----------
   const shoveSlot = findSlot(b, (a) => a.kind === "cone" && !!a.onHit.knockback);
   const swap = swapSlot ? abilityOf(b, swapSlot) : undefined;
-  if (ranged && d < 3.3 && acting && swapSlot && swap?.kind === "swap" && safeAt(state, b.x, b.z) && rng.next() < D.dodge * dt * 4) {
+  if (sees && ranged && d < 3.3 && acting && swapSlot && swap?.kind === "swap" && safeAt(state, b.x, b.z) && rng.next() < D.dodge * dt * 4) {
     // Out of reach in one move: trade places with the crate furthest from the enemy.
     let far: { x: number; z: number } | null = null;
     let best = 5;
@@ -412,7 +439,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     }
     if (far) return press(swapSlot, far);
   }
-  if (ranged && d < 3.3 && acting) {
+  if (sees && ranged && d < 3.3 && acting) {
     const cone = shoveSlot ? abilityOf(b, shoveSlot) : undefined;
     if (shoveSlot && cone?.kind === "cone" && d < cone.range) {
       const reachK = cone.onHit.knockback!.distance / shoveWeight;
@@ -470,10 +497,13 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     }
   }
   const enemyPet = companionOf(state, p);
-  if (enemyPet && !enemyPet.dead && Math.hypot(enemyPet.x - b.x, enemyPet.z - b.z) < 3.5 && (ranged || d > 4)) {
+  // (Only one the bot can see: a companion behind a wall is in the fog like its owner.)
+  if (enemyPet && !enemyPet.dead && visibleTo(state, b.team, enemyPet) && Math.hypot(enemyPet.x - b.x, enemyPet.z - b.z) < 3.5 && (ranged || d > 4)) {
     tgt = enemyPet;
     targetIsEnemy = false;
   }
+  // Nothing is thrown at a memory.
+  const blind = !sees && targetIsEnemy;
   const td = Math.hypot(tgt.x - b.x, tgt.z - b.z);
   const castScale = state.tuning.castTime;
   const speedScale = state.tuning.projectileSpeed;
@@ -507,11 +537,12 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     // Cancel a wind-up that can no longer connect: the target walked out of a melee arc or behind stone.
     const wasted =
       (a?.kind === "cone" && td > a.range + tgt.radius + CANCEL_SLACK) ||
-      (a?.kind === "projectile" && blocker(state, b, tgt)?.kind === "stone");
+      (a?.kind === "projectile" && ["stone", "concrete"].includes(blocker(state, b, tgt)?.kind ?? ""));
     if (wasted && b.cancelLock <= 0 && rng.next() < D.dodge * dt * CANCEL_RATE) input.cancel = true;
     return input;
   }
   input.aim = { x: tgt.x, z: tgt.z };
+  if (blind) return input;
 
   // ---------- companion ----------
   const pet = companionOf(state, b);

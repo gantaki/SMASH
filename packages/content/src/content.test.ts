@@ -62,7 +62,7 @@ describe("champion content", () => {
         const q = c.abilities.q!;
         const e = c.abilities.e!;
         // New defensive or offensive ability kinds get added to these lists together with the kind.
-        expect(q.kind === "counter" || (q.kind === "nova" && q.shield !== undefined) || q.kind === "brace" || q.kind === "hover", q.id).toBe(true);
+        expect(q.kind === "counter" || (q.kind === "nova" && q.shield !== undefined) || q.kind === "brace" || q.kind === "hover" || q.kind === "gravityWell", q.id).toBe(true);
         expect(e.kind === "cone" || e.kind === "groundAoe" || e.kind === "nova" || e.kind === "line", e.id).toBe(true);
       });
 
@@ -147,6 +147,40 @@ describe("arena", () => {
         `${o.kind} at ${o.x},${o.z}`,
       ).toBe(true);
     }
+  });
+
+  it("is shaped by concrete walls, with room to walk between structures and clear spawns", () => {
+    const { obstacles, spawns, spawnSpread, radius } = arena;
+    const reach = (o: (typeof obstacles)[number]) => ("radius" in o ? o.radius : Math.hypot(o.halfWidth, o.halfDepth));
+    const widest = Math.max(...playableChampions.map((c) => c.stats.radius)) * 2;
+    const concrete = obstacles.filter((o) => o.kind === "concrete");
+    expect(concrete.length).toBeGreaterThanOrEqual(4);
+    for (const o of concrete) {
+      // A wall worth hiding behind: longer than a champion is wide several times over, and the toughest thing here.
+      expect(o.halfWidth * 2).toBeGreaterThan(widest * 3);
+      for (const q of obstacles) if (q.kind !== "concrete") expect(o.hp).toBeGreaterThan(q.hp * 2);
+    }
+    for (const o of obstacles) {
+      expect(Math.hypot(o.x, o.z) + reach(o), `${o.kind} at ${o.x},${o.z}`).toBeLessThan(radius - widest);
+      for (const s of spawns) {
+        for (const side of [-1, 0, 1]) {
+          const d = Math.hypot(o.x - (s.x + (side * spawnSpread) / 2), o.z - s.z);
+          expect(d - reach(o), `${o.kind} at ${o.x},${o.z} and a spawn`).toBeGreaterThan(widest);
+        }
+      }
+      // Bounding circles: stricter than the real shapes, so a champion always fits between two structures.
+      for (const q of obstacles) {
+        if (q === o || o.kind === "crate" || q.kind === "crate") continue;
+        expect(Math.hypot(o.x - q.x, o.z - q.z) - reach(o) - reach(q), `${o.kind} at ${o.x},${o.z} and ${q.kind} at ${q.x},${q.z}`).toBeGreaterThan(widest);
+      }
+    }
+  });
+
+  it("has a rim that two slams open: half as tough as a wood wall", () => {
+    expect(arena.rim.hp).toBeLessThanOrEqual(rules.slam.structureDamage * 2);
+    expect(arena.rim.hp).toBeGreaterThan(rules.slam.structureDamage);
+    for (const o of arena.obstacles) if (o.kind === "wood") expect(arena.rim.hp).toBe(o.hp / 2);
+    expect(rules.vision.revealTime).toBeGreaterThan(0);
   });
 
   it("has a floor and a wall that come apart symmetrically", () => {

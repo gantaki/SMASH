@@ -287,9 +287,9 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
 
 /** Pushes a unit out of obstacles, the orb, resting cover companions, and the arena wall (where the wall still stands). */
 export function pushOut(ctx: Ctx, t: Unit): void {
-  // A floating champion passes over crates.
-  const skipCrates = t.kind === "champion" && t.hover > 0;
-  const p = resolveSolid(ctx.state, t.x, t.z, t.radius, { skipCrates, skipUnitId: t.id });
+  // A flying champion passes over crates and low barriers; what is tall enough to block sight still stops it.
+  const skipLow = t.kind === "champion" && t.hover > 0;
+  const p = resolveSolid(ctx.state, t.x, t.z, t.radius, { skipLow, skipUnitId: t.id });
   t.x = p.x;
   t.z = p.z;
 }

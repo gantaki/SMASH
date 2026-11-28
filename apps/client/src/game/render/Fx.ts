@@ -80,6 +80,7 @@ export class Fx {
   private readonly braces = new Map<number, AreaView>();
   private readonly arenas = new Map<number, AreaView>();
   private readonly wells = new Map<number, AreaView>();
+  private readonly sinks = new Map<number, AreaView>();
   /** Where a commanded companion is about to go: the Boulder's roll, the Hound's pounce. */
   private readonly paths = new Map<number, StripView>();
   private readonly channels = new Map<number, AreaView>();
@@ -642,6 +643,19 @@ export class Fx {
     }
     this.prune(this.wells, seen);
 
+    // Gravity wells opened by an ability: the same breathing ring, closing in as the well runs out.
+    seen.clear();
+    for (const w of state.wells) {
+      seen.add(w.id);
+      const a = abilityById(w.abilityId);
+      let v = this.sinks.get(w.id);
+      if (!v) this.sinks.set(w.id, (v = this.makeArea(w.radius, w.team, a?.color ?? "#8f73ff", true)));
+      v.group.position.set(w.x, 0.035, w.z);
+      v.group.rotation.y = -time * 3;
+      v.fill?.scale.setScalar(w.radius * (1 - ((time * 1.4) % 1)));
+    }
+    this.prune(this.sinks, seen);
+
     // Commanded companions announce where they are going: the Boulder's path while it curls up and while it rolls,
     // the line of the Hound's pounce.
     seen.clear();
@@ -683,6 +697,7 @@ export class Fx {
     this.prune(this.braces, none);
     this.prune(this.arenas, none);
     this.prune(this.wells, none);
+    this.prune(this.sinks, none);
     this.prune(this.paths, none);
   }
 }

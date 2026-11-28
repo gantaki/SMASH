@@ -102,12 +102,13 @@ export class Overlay {
     pose: (u: { id: number; x: number; z: number }) => { x: number; z: number },
     height: (id: number) => number,
     arrowTarget: ChampionUnit | undefined,
+    hidden: ReadonlySet<number>,
   ): void {
     for (const u of state.units) {
       const bar = this.bars.get(u.id);
       if (!bar) continue;
       const p = pose(u);
-      if (!this.place(bar, show && !u.dead, p.x, height(u.id), p.z)) continue;
+      if (!this.place(bar, show && !u.dead && !hidden.has(u.id), p.x, height(u.id), p.z)) continue;
       const hp = (u.hp / u.maxHp) * 100;
       bar.fill.style.width = `${hp}%`;
       if (u.kind !== "champion") continue;

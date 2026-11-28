@@ -1,6 +1,6 @@
 // Scripted scenarios: each gameplay rule gets a small deterministic situation (CLAUDE.md rule 5).
-import { describe, expect, it } from "vitest";
-import { arena, boulder, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, training, wisp, type AbilitySlot } from "@smash/content";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { arena, boulder, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, training, wisp, type Ability, type AbilitySlot } from "@smash/content";
 import {
   TICK_DT,
   championOfSlot,
@@ -17,6 +17,7 @@ import {
   step,
   tileAt,
   trainingCommand,
+  visibleTo,
   wallBehind,
   type ChampionUnit,
   type MatchMode,
@@ -244,9 +245,9 @@ describe("slows", () => {
     const cleave = grakk.abilities.primary!;
     if (cleave.kind !== "cone" || !cleave.onHit.slow) throw new Error("expected a cone with a slow");
     const { amount, duration } = cleave.onHit.slow;
-    place(s.a, 5, 14);
-    place(s.b, 5, 12);
-    s.press(0, "primary", 5, 0);
+    place(s.a, 0, 15);
+    place(s.b, 0, 13);
+    s.press(0, "primary", 0, 0);
     s.run(cleave.castTime! + TICK_DT);
     expect(s.b.slowFading).toBe(true);
     expect(currentSlow(s.b)).toBeCloseTo(amount, 1);
@@ -298,11 +299,11 @@ describe("projectiles", () => {
 
   it("break wood walls, which stay broken until the next round", () => {
     const s = scene();
-    place(s.a, 0, 9);
-    place(s.b, 12, -12);
-    const wall = s.state.obstacles.find((o) => o.kind === "wood" && o.z === 5)!;
+    place(s.a, 0, 10.5);
+    place(s.b, 13, -5);
+    const wall = s.state.obstacles.find((o) => o.kind === "wood" && o.z > 0)!;
     s.inputs[0].holdPrimary = true;
-    s.inputs[0].aim = { x: 0, z: 5 };
+    s.inputs[0].aim = { x: 0, z: wall.z };
     s.run(5);
     expect(wall.alive).toBe(false);
     // Nothing is rebuilt during a round (wood used to come back after 20 s).
@@ -414,10 +415,10 @@ describe("damage events", () => {
   it("report a companion's bite from the companion, while its owner gets the credit", () => {
     const s = scene("grakk", "pyra", { companions: true });
     // Owner to the left of the victim, hound on its right (within the hound's leash).
-    place(s.a, -2, -2);
-    place(s.b, 6, -2);
+    place(s.a, -2, -4);
+    place(s.b, 6, -4);
     const hound = out(companionOf(s.state, s.a)!);
-    Object.assign(hound, { x: 7.2, z: -2, mode: "engage", modeTime: 5, target: s.b.id, attackTimer: 0 });
+    Object.assign(hound, { x: 7.2, z: -4, mode: "engage", modeTime: 5, target: s.b.id, attackTimer: 0 });
     const bite = of(s.run(0.3), "damage").find((e) => e.target === s.b.id)!;
     expect(bite.source).toBe(s.a.id);
     expect(Math.hypot(bite.fromX! - hound.x, bite.fromZ! - hound.z)).toBeLessThan(0.5);
@@ -793,6 +794,14 @@ describe("destructible arena", () => {
     expect(wall.s.state.rim[section]).toBe(arena.rim.hp - rules.slam.structureDamage);
     expect(wall.s.b.dead).toBe(false);
 
+    // A section that has taken one body gives way under the second.
+    const second = bash((s) => {
+      s.state.rim[section] = arena.rim.hp - rules.slam.structureDamage;
+    });
+    expect(of(second.ev, "slam")).toHaveLength(1);
+    expect(of(second.ev, "rimBreak")[0]).toMatchObject({ segment: section });
+    expect(second.s.state.rim[section]).toBe(0);
+
     const gap = bash((s) => {
       s.state.rim[section] = 0;
     });
@@ -859,18 +868,18 @@ describe("destructible arena", () => {
     expect(of(b.run(0.2), "fall")[0]!.unit).toBe(b.a.id);
   });
 
-  it("pillars can be broken, and pillars, walls and crates go down with the floor under them", () => {
+  it("concrete can be broken, and concrete, wood and crates go down with the floor under them", () => {
     const s = scene();
-    const pillar = s.state.obstacles.find((o) => o.kind === "stone" && o.x > 0 && o.z > 0)!;
-    place(s.a, 7.5, 13);
+    const pillar = s.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0)!;
+    place(s.a, pillar.x, pillar.z + 5.5);
     place(s.b, -10, -10);
     pillar.hp = 5;
-    s.press(0, "primary", 7.5, 7.5);
+    s.press(0, "primary", pillar.x, pillar.z);
     const ev = s.run(0.8);
     expect(of(ev, "obstacleBreak")[0]!.id).toBe(pillar.id);
     expect(pillar.alive).toBe(false);
 
-    const other = s.state.obstacles.find((o) => o.kind === "stone" && o.x < 0 && o.z > 0)!;
+    const other = s.state.obstacles.find((o) => o.kind === "concrete" && o.x < 0 && o.z === 0)!;
     const wood = s.state.obstacles.find((o) => o.kind === "wood")!;
     const crate = s.state.obstacles.find((o) => o.kind === "crate")!;
     for (const o of [other, wood, crate]) hole(s, o.x, o.z);
@@ -966,7 +975,7 @@ describe("destructible arena", () => {
     const s = scene();
     hole(s, 0, 0);
     s.state.rim[3] = 0;
-    const pillar = s.state.obstacles.find((o) => o.kind === "stone")!;
+    const pillar = s.state.obstacles.find((o) => o.kind === "concrete")!;
     hole(s, pillar.x, pillar.z);
     s.run(0.1);
     expect(pillar.fallen).toBe(true);
@@ -1047,11 +1056,11 @@ describe("companions are summoned", () => {
     place(s.a, 0, 12);
     place(s.b, 0, 9);
     s.a.energy = rules.energy.max;
-    // The middle of the wood wall at (0, 5).
-    s.press(0, "companion", 0, 5);
+    // The middle of the wood barrier in front of the spawn.
+    const wall = s.state.obstacles.find((o) => o.kind === "wood" && o.z > 0)!;
+    s.press(0, "companion", wall.x, wall.z);
     const ev = s.run(2.5);
     expect(pet.mode).toBe("sentry");
-    const wall = s.state.obstacles.find((o) => o.kind === "wood" && o.z === 5)!;
     expect(Math.abs(pet.z - wall.z)).toBeGreaterThan(wall.halfDepth);
     expect(of(ev, "companionAttack").length).toBeGreaterThan(0);
   });
@@ -1142,7 +1151,7 @@ describe("Cairn", () => {
     place(s.b, -4.5, 12 - maul.range + 0.5);
     const crate = s.state.obstacles.find((o) => o.kind === "crate")!;
     // Off to the side, so that it flies clear of the enemy.
-    crate.x = -6.6;
+    crate.x = -2.4;
     crate.z = 11.2;
     s.press(0, "primary", -4.5, 9);
     const ev = s.run(maul.castTime! + 0.1);
@@ -1283,7 +1292,7 @@ describe("Cairn", () => {
 
     const w = scene("cairn", "pyra");
     place(w.a, -4.5, 13);
-    place(w.b, -2.3, 8);
+    place(w.b, -2.3, 10);
     w.press(0, "secondary", -4.5, 9);
     w.run(wallA.castTime! + 0.1);
     w.a.cooldowns.e = 0;
@@ -1294,7 +1303,7 @@ describe("Cairn", () => {
     // Out of the line itself, but inside the burst.
     expect(w.b.hp).toBe(w.b.maxHp - shatter.shatter!.onHit.damage);
     // ...and thrown away from the wall.
-    expect(Math.hypot(w.b.x + 2.3, w.b.z - 8)).toBeGreaterThan(2);
+    expect(Math.hypot(w.b.x + 2.3, w.b.z - 10)).toBeGreaterThan(2);
   });
 
   it("rolls his Boulder through an enemy, bounces it off a wall, and leaves it as cover for a while", () => {
@@ -1367,11 +1376,31 @@ describe("Cairn", () => {
 
 describe("Lune", () => {
   const lift = lune.abilities.secondary!;
-  const shift = lune.abilities.mobility!;
-  const float = lune.abilities.q!;
+  const float = lune.abilities.mobility!;
+  const well = lune.abilities.q!;
   const surge = lune.abilities.e!;
   const maelstrom = lune.abilities.ultimate!;
-  if (lift.kind !== "lift" || shift.kind !== "swap" || float.kind !== "hover" || surge.kind !== "cone" || maelstrom.kind !== "groundAoe") throw new Error("unexpected Lune kit");
+  if (lift.kind !== "lift" || float.kind !== "hover" || well.kind !== "gravityWell" || surge.kind !== "cone" || maelstrom.kind !== "groundAoe") throw new Error("unexpected Lune kit");
+  // Shift left Lune's kit when Flight took its slot; the "swap" kind stays in the game, so it is tested on her here.
+  const shift = {
+    kind: "swap",
+    id: "test.shift",
+    name: "Shift",
+    nameRu: "Смена",
+    descriptionRu: "",
+    icon: "swap",
+    cooldown: 7,
+    castTime: 0.25,
+    castMoveMultiplier: 0.7,
+    maxRange: 8,
+    pickRadius: 2.6,
+    color: "#b9a4ff",
+  } satisfies Ability;
+  const withShift = () => {
+    const kit = lune.abilities as { mobility?: Ability };
+    beforeAll(() => void (kit.mobility = shift));
+    afterAll(() => void (kit.mobility = float));
+  };
   const crateAt = (s: Scene, x: number, z: number) => {
     const c = s.state.obstacles.find((o) => o.kind === "crate")!;
     c.x = x;
@@ -1435,55 +1464,95 @@ describe("Lune", () => {
     expect(Math.hypot(crate.x, crate.z)).toBeLessThan(arena.radius);
   });
 
-  it("trades places with an enemy or a crate in sight, and does not fire without a target", () => {
-    const s = scene("lune", "grakk");
-    place(s.a, -4.5, 12);
-    place(s.b, -4.5, 6);
-    s.press(0, "mobility", 0, 12);
-    s.run(0.4);
-    expect(s.a.cooldowns.mobility).toBe(0);
-    s.press(0, "mobility", -4.5, 6);
-    const ev = s.run(shift.castTime! + 0.1);
-    expect(of(ev, "swap")[0]).toMatchObject({ unit: s.a.id, target: s.b.id });
-    expect(s.a.z).toBeCloseTo(6, 0);
-    expect(s.b.z).toBeCloseTo(12, 0);
+  describe("Shift (the swap kind)", () => {
+    withShift();
+    it("trades places with an enemy or a crate in sight, and does not fire without a target", () => {
+      const s = scene("lune", "grakk");
+      place(s.a, -4.5, 12);
+      place(s.b, -4.5, 6);
+      s.press(0, "mobility", 0, 12);
+      s.run(0.4);
+      expect(s.a.cooldowns.mobility).toBe(0);
+      s.press(0, "mobility", -4.5, 6);
+      const ev = s.run(shift.castTime! + 0.1);
+      expect(of(ev, "swap")[0]).toMatchObject({ unit: s.a.id, target: s.b.id });
+      expect(s.a.z).toBeCloseTo(6, 0);
+      expect(s.b.z).toBeCloseTo(12, 0);
 
-    const c = scene("lune", "grakk");
-    place(c.a, -4.5, 12);
-    place(c.b, 10, -10);
-    const crate = crateAt(c, -10, 9);
-    c.press(0, "mobility", -10, 9);
-    c.run(shift.castTime! + 0.1);
-    expect(c.a.x).toBeCloseTo(-10);
-    expect(crate.x).toBeCloseTo(-4.5);
+      const c = scene("lune", "grakk");
+      place(c.a, -4.5, 12);
+      place(c.b, 10, -10);
+      const crate = crateAt(c, -8, 7);
+      c.press(0, "mobility", -8, 7);
+      c.run(shift.castTime! + 0.1);
+      expect(c.a.x).toBeCloseTo(-8);
+      expect(crate.x).toBeCloseTo(-4.5);
+    });
+
+    it("cannot hand a floor that is about to drop to someone else: no Shift from a crumbling tile", () => {
+      const s = scene("lune", "grakk");
+      place(s.a, -4.5, 9);
+      place(s.b, -4.5, 3);
+      // Her own Maelstrom on herself: the middle of it crumbles under her.
+      s.a.energy = rules.energy.max;
+      s.press(0, "ultimate", -4.5, 9);
+      s.run(maelstrom.castTime! + maelstrom.delay + 0.05);
+      expect(s.state.floor.crumbling.some((c) => c.tile === tileAt(-4.5, 9))).toBe(true);
+      s.press(0, "mobility", -4.5, 3);
+      const ev = s.run(shift.castTime! + 0.2);
+      expect(of(ev, "swap")).toHaveLength(0);
+      expect(s.a.cooldowns.mobility).toBe(0);
+      expect(s.b.z).toBeCloseTo(3);
+      // From firm floor beside it the same Shift works.
+      place(s.a, -4.5, 13);
+      place(s.b, -4.5, 6);
+      s.press(0, "mobility", -4.5, 6);
+      expect(of(s.run(shift.castTime! + 0.2), "swap")).toHaveLength(1);
+    });
+
+    it("bot keeps Shift aimed at a far crate during wind-up instead of swapping with the melee enemy", () => {
+      const state = createMatch({
+        seed: 7,
+        mode: "duel",
+        players: [
+          { champion: "lune", controller: "bot", difficulty: "hard" },
+          { champion: "grakk", controller: "human" },
+        ],
+      });
+      const bot = championOfTeam(state, 0);
+      const enemy = championOfTeam(state, 1);
+      const chase = emptyInput();
+      for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, [null, chase]);
+      for (const u of state.units) {
+        if (u.kind === "companion") {
+          u.dead = true;
+          u.respawn = 1e9;
+        }
+      }
+      place(bot, -4.5, 6);
+      place(enemy, -4.5, 4);
+      const crate = state.obstacles.find((o) => o.kind === "crate")!;
+      crate.x = -4.5;
+      crate.z = 12;
+      for (const slot of ["primary", "secondary", "q", "e", "companion"] as const) bot.cooldowns[slot] = 10;
+
+      const ev: SimEvent[] = [];
+      for (let i = 0; i < Math.round(4 / TICK_DT); i++) {
+        chase.move = { x: bot.x - enemy.x, z: bot.z - enemy.z };
+        chase.aim = { x: bot.x, z: bot.z };
+        ev.push(...step(state, [null, chase]));
+        if (of(ev, "swap").length > 0) break;
+      }
+      expect(of(ev, "swap")[0]).toMatchObject({ unit: bot.id, obstacle: crate.id, target: -1 });
+      expect(of(ev, "castCancel").filter((e) => e.abilityId === shift.id)).toHaveLength(0);
+    });
   });
 
-  it("cannot hand a floor that is about to drop to someone else: no Shift from a crumbling tile", () => {
-    const s = scene("lune", "grakk");
-    place(s.a, -4.5, 9);
-    place(s.b, -4.5, 3);
-    // Her own Maelstrom on herself: the middle of it crumbles under her.
-    s.a.energy = rules.energy.max;
-    s.press(0, "ultimate", -4.5, 9);
-    s.run(maelstrom.castTime! + maelstrom.delay + 0.05);
-    expect(s.state.floor.crumbling.some((c) => c.tile === tileAt(-4.5, 9))).toBe(true);
-    s.press(0, "mobility", -4.5, 3);
-    const ev = s.run(shift.castTime! + 0.2);
-    expect(of(ev, "swap")).toHaveLength(0);
-    expect(s.a.cooldowns.mobility).toBe(0);
-    expect(s.b.z).toBeCloseTo(3);
-    // From firm floor beside it the same Shift works.
-    place(s.a, -4.5, 13);
-    place(s.b, -4.5, 6);
-    s.press(0, "mobility", -4.5, 6);
-    expect(of(s.run(shift.castTime! + 0.2), "swap")).toHaveLength(1);
-  });
-
-  it("floats: cannot be shoved, passes over a hole, cannot cast, and comes down where the float ends", () => {
+  it("flies: cannot be shoved, passes over a hole, cannot cast, and comes down where the flight ends", () => {
     const s = scene("lune", "grakk");
     place(s.a, -4.5, 8);
     place(s.b, -4.5, 6);
-    s.press(0, "q", -4.5, 6);
+    s.press(0, "mobility", -4.5, 6);
     s.run(0.05);
     s.press(1, "e", -4.5, 8);
     s.run(0.5);
@@ -1497,7 +1566,7 @@ describe("Lune", () => {
     const h = scene("lune", "grakk");
     place(h.a, -4.5, 8);
     place(h.b, 10, -10);
-    h.press(0, "q", -4.5, 6);
+    h.press(0, "mobility", -4.5, 6);
     h.run(0.05);
     h.state.floor.hp[tileAt(-4.5, 8)] = 0;
     // Nor does an erupting rift under her burn her: she is off the ground, like someone mid-leap.
@@ -1513,16 +1582,90 @@ describe("Lune", () => {
     expect(of(h.run(0.4), "fall")[0]!.unit).toBe(h.a.id);
   });
 
+  it("flies over crates and wood barriers, but not over a concrete wall", () => {
+    // Over the wood barrier in front of the spawn, from one side to the other.
+    const s = scene("lune", "grakk");
+    const wood = s.state.obstacles.find((o) => o.kind === "wood" && o.z > 0)!;
+    place(s.a, wood.x, wood.z + 2);
+    place(s.b, 13, -5);
+    s.inputs[0].move = { x: 0, z: -1 };
+    s.run(0.6);
+    // On foot the barrier stops her...
+    expect(s.a.z).toBeGreaterThan(wood.z + wood.halfDepth);
+    s.press(0, "mobility", wood.x, 0);
+    s.run(float.duration - 0.2);
+    // ...in flight it does not.
+    expect(s.a.z).toBeLessThan(wood.z - wood.halfDepth - s.a.radius);
+
+    // Straight at the concrete wall beside the middle: it is too tall.
+    const c = scene("lune", "grakk");
+    const wall = c.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0)!;
+    place(c.a, wall.x - 3, 0);
+    place(c.b, -13, 5);
+    c.inputs[0].move = { x: 1, z: 0 };
+    c.press(0, "mobility", wall.x, 0);
+    c.run(float.duration - 0.2);
+    expect(c.a.x).toBeLessThan(wall.x - wall.halfDepth);
+  });
+
+  it("opens a gravity well in front of her that swallows enemy shots, not her own", () => {
+    const s = scene("lune", "pyra");
+    place(s.a, -4.5, 13);
+    place(s.b, -4.5, 3);
+    s.press(0, "q", -4.5, 0);
+    const open = of(s.run(0.05), "wellOpen")[0]!;
+    expect(open.x).toBeCloseTo(-4.5);
+    expect(open.z).toBeCloseTo(13 - well.distance);
+    expect(s.state.wells).toHaveLength(1);
+    // Pyra's bolt flies into the well and is gone.
+    s.press(1, "primary", -4.5, 13);
+    const ev = s.run(1);
+    expect(of(ev, "projectileEnd").map((e) => e.reason)).toEqual(["swallowed"]);
+    expect(s.a.hp).toBe(s.a.maxHp);
+    // Her own shard goes through it.
+    s.b.hp = s.b.maxHp;
+    s.press(0, "primary", -4.5, 3);
+    const mine = s.run(0.8);
+    expect(of(mine, "projectileEnd").some((e) => e.reason === "hit")).toBe(true);
+    expect(s.b.hp).toBeLessThan(s.b.maxHp);
+    // Closed: the next bolt lands.
+    s.run(well.duration);
+    expect(s.state.wells).toHaveLength(0);
+    s.press(1, "primary", -4.5, 13);
+    s.run(1);
+    expect(s.a.hp).toBeLessThan(s.a.maxHp);
+  });
+
+  it("the well pulls the floor under it apart while it lasts: cracked, crumbling, then a hole; her own tile holds", () => {
+    const s = scene("lune", "pyra");
+    place(s.a, -4.5, 13);
+    place(s.b, 10, -10);
+    s.press(0, "q", -4.5, 0);
+    s.run(well.floorTick + 0.1);
+    const under = tileAt(-4.5, 13 - well.distance);
+    expect(s.state.floor.hp[under]).toBe(arena.floor.hp - well.floorDamage);
+    // Broken before the well closes...
+    s.run(well.duration - well.floorTick - 0.2);
+    expect(s.state.wells).toHaveLength(1);
+    expect(s.state.floor.hp[under]).toBe(0);
+    expect(s.state.floor.crumbling.some((c) => c.tile === under)).toBe(true);
+    // ...and a hole once the tile has had its time to crumble.
+    s.run(arena.floor.crumbleTime + 0.3);
+    expect(solidAt(s.state, -4.5, 13 - well.distance)).toBe(false);
+    expect(s.state.floor.hp[tileAt(-4.5, 13)]).toBe(arena.floor.hp);
+    expect(s.a.dead).toBe(false);
+  });
+
   it("Surge throws an enemy back and a crate about twice as far", () => {
     const s = scene("lune", "grakk");
-    place(s.a, -4.5, 4);
-    place(s.b, -3.7, 2);
-    const crate = crateAt(s, -5.3, 2);
-    s.press(0, "e", -4.5, 2);
+    place(s.a, -1.5, 14.5);
+    place(s.b, -0.7, 12.5);
+    const crate = crateAt(s, -2.3, 12.5);
+    s.press(0, "e", -1.5, 12.5);
     s.run(2);
     const shove = surge.onHit.knockback!.distance / grakk.stats.weight;
-    expect(Math.hypot(s.b.x + 3.7, s.b.z - 2)).toBeCloseTo(shove, 0);
-    expect(Math.hypot(crate.x + 5.3, crate.z - 2)).toBeGreaterThan(shove * 1.8);
+    expect(Math.hypot(s.b.x + 0.7, s.b.z - 12.5)).toBeCloseTo(shove, 0);
+    expect(Math.hypot(crate.x + 2.3, crate.z - 12.5)).toBeGreaterThan(shove * 1.8);
   });
 
   it("sends the Moon to open a gravity well: enemies drift in, crates fly in and hit what is in their way", () => {
@@ -1604,43 +1747,6 @@ describe("Lune", () => {
     }
     expect(of(ev, "lift")[0]).toMatchObject({ unit: bot.id, obstacle: crate.id });
     expect(of(ev, "castCancel").filter((e) => e.abilityId === "lune.lift")).toHaveLength(0);
-  });
-
-  it("bot keeps Shift aimed at a far crate during wind-up instead of swapping with the melee enemy", () => {
-    const state = createMatch({
-      seed: 7,
-      mode: "duel",
-      players: [
-        { champion: "lune", controller: "bot", difficulty: "hard" },
-        { champion: "grakk", controller: "human" },
-      ],
-    });
-    const bot = championOfTeam(state, 0);
-    const enemy = championOfTeam(state, 1);
-    const chase = emptyInput();
-    for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, [null, chase]);
-    for (const u of state.units) {
-      if (u.kind === "companion") {
-        u.dead = true;
-        u.respawn = 1e9;
-      }
-    }
-    place(bot, -4.5, 6);
-    place(enemy, -4.5, 4);
-    const crate = state.obstacles.find((o) => o.kind === "crate")!;
-    crate.x = -4.5;
-    crate.z = 12;
-    for (const slot of ["primary", "secondary", "q", "e", "companion"] as const) bot.cooldowns[slot] = 10;
-
-    const ev: SimEvent[] = [];
-    for (let i = 0; i < Math.round(4 / TICK_DT); i++) {
-      chase.move = { x: bot.x - enemy.x, z: bot.z - enemy.z };
-      chase.aim = { x: bot.x, z: bot.z };
-      ev.push(...step(state, [null, chase]));
-      if (of(ev, "swap").length > 0) break;
-    }
-    expect(of(ev, "swap")[0]).toMatchObject({ unit: bot.id, obstacle: crate.id, target: -1 });
-    expect(of(ev, "castCancel").filter((e) => e.abilityId === "lune.shift")).toHaveLength(0);
   });
 });
 
@@ -1991,4 +2097,152 @@ describe("bots", () => {
       });
     }
   }
+});
+
+describe("fog of war", () => {
+  // The concrete wall beside the middle: along z at x = 8, from z = -3 to 3.
+  const sideWall = (s: Scene) => s.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0)!;
+
+  it("hides an enemy behind concrete, from both sides, until one of them steps out; wood hides nothing", () => {
+    const s = scene();
+    place(s.a, 4, 0);
+    place(s.b, 12, 0);
+    s.run(0.1);
+    expect(visibleTo(s.state, 0, s.b)).toBe(false);
+    expect(visibleTo(s.state, 1, s.a)).toBe(false);
+    // A team always sees its own.
+    expect(visibleTo(s.state, 0, s.a)).toBe(true);
+    place(s.b, 9, 6);
+    expect(visibleTo(s.state, 0, s.b)).toBe(true);
+    expect(visibleTo(s.state, 1, s.a)).toBe(true);
+
+    // Across the low wood barrier in front of the spawn.
+    const wood = s.state.obstacles.find((o) => o.kind === "wood" && o.z > 0)!;
+    place(s.a, wood.x, wood.z + 3);
+    place(s.b, wood.x, wood.z - 3);
+    expect(visibleTo(s.state, 0, s.b)).toBe(true);
+  });
+
+  it("opens up when the wall is broken", () => {
+    const s = scene();
+    place(s.a, 4, 0);
+    place(s.b, 12, 0);
+    expect(visibleTo(s.state, 0, s.b)).toBe(false);
+    sideWall(s).alive = false;
+    expect(visibleTo(s.state, 0, s.b)).toBe(true);
+  });
+
+  it("is shared by the team: a companion on the field is a pair of eyes", () => {
+    const s = scene("pyra", "grakk", { companions: true });
+    place(s.a, 4, 0);
+    place(s.b, 12, 0);
+    const pet = companionOf(s.state, s.a)!;
+    // Away (not summoned): it sees nothing.
+    Object.assign(pet, { x: 12, z: 6 });
+    expect(visibleTo(s.state, 0, s.b)).toBe(false);
+    out(pet);
+    expect(visibleTo(s.state, 0, s.b)).toBe(true);
+    // The enemy does not see Pyra through the wall, but it does see her companion.
+    expect(visibleTo(s.state, 1, s.a)).toBe(false);
+    expect(visibleTo(s.state, 1, pet)).toBe(true);
+  });
+
+  it("a hit gives away both the one who dealt it and the one who took it, for a moment", () => {
+    const s = scene();
+    const ring = pyra.abilities.e!;
+    if (ring.kind !== "groundAoe") throw new Error("expected a ground blast");
+    place(s.a, 4, 0);
+    place(s.b, 12, 0);
+    // A blast dropped over the wall.
+    s.press(0, "e", 12, 0);
+    const ev = s.run(ring.castTime! + ring.delay + 0.1);
+    expect(of(ev, "damage").some((e) => e.target === s.b.id)).toBe(true);
+    expect(visibleTo(s.state, 0, s.b)).toBe(true);
+    expect(visibleTo(s.state, 1, s.a)).toBe(true);
+    s.run(rules.vision.revealTime + 0.1);
+    expect(visibleTo(s.state, 0, s.b)).toBe(false);
+    expect(visibleTo(s.state, 1, s.a)).toBe(false);
+  });
+
+  it("a wall raised by Cairn hides what is behind it while it stands", () => {
+    const s = scene("cairn", "pyra");
+    const wall = cairn.abilities.secondary!;
+    if (wall.kind !== "wall") throw new Error("expected a wall");
+    place(s.a, -4.5, 13);
+    place(s.b, -4.5, 7);
+    expect(visibleTo(s.state, 0, s.b)).toBe(true);
+    s.press(0, "secondary", -4.5, 9);
+    s.run(wall.castTime! + 0.1);
+    expect(s.state.obstacles.some((o) => o.kind === "wall")).toBe(true);
+    expect(visibleTo(s.state, 0, s.b)).toBe(false);
+    expect(visibleTo(s.state, 1, s.a)).toBe(false);
+    s.run(wall.duration + 0.2);
+    expect(visibleTo(s.state, 0, s.b)).toBe(true);
+  });
+
+  it("a team with nobody left standing sees everything", () => {
+    const s = scene();
+    place(s.a, 4, 0);
+    place(s.b, 12, 0);
+    s.a.dead = true;
+    expect(visibleTo(s.state, 0, s.b)).toBe(true);
+  });
+
+  it("a bot does not attack an enemy companion it cannot see either", () => {
+    const state = createMatch({
+      seed: 4,
+      mode: "duel",
+      players: [
+        { champion: "grakk", controller: "bot", difficulty: "hard" },
+        { champion: "pyra", controller: "human" },
+      ],
+    });
+    const still = emptyInput();
+    for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, [null, still]);
+    const bot = championOfTeam(state, 0);
+    const enemy = championOfTeam(state, 1);
+    const pet = out(companionOf(state, enemy)!);
+    // The bot against the near face of the wall beside the middle, the companion right behind it, its owner further back.
+    Object.assign(bot, { x: 6.5, z: 0 });
+    Object.assign(enemy, { x: 12, z: 0 });
+    Object.assign(pet, { x: 9.5, z: 0, mode: "sentry", modeTime: 5 });
+    expect(visibleTo(state, 0, pet)).toBe(false);
+    let blindCasts = 0;
+    for (let i = 0; i < Math.round(1.5 / TICK_DT); i++) {
+      Object.assign(pet, { x: 9.5, z: 0, dead: false, hp: pet.maxHp, modeTime: 5 });
+      const hidden = !visibleTo(state, 0, pet) && !visibleTo(state, 0, enemy);
+      const ev = step(state, [null, still]);
+      if (hidden) blindCasts += of(ev, "castStart").filter((e) => e.unit === bot.id).length;
+    }
+    expect(blindCasts).toBe(0);
+  });
+
+  it("a bot does not shoot at an enemy it cannot see, and comes round the wall to find it", () => {
+    const state = createMatch({
+      seed: 4,
+      mode: "duel",
+      players: [
+        { champion: "pyra", controller: "bot", difficulty: "hard" },
+        { champion: "grakk", controller: "human" },
+      ],
+    });
+    const still = emptyInput();
+    for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, [null, still]);
+    const bot = championOfTeam(state, 0);
+    const enemy = championOfTeam(state, 1);
+    Object.assign(bot, { x: 4, z: 0 });
+    Object.assign(enemy, { x: 12, z: 0 });
+    still.aim = { x: 12, z: 5 };
+    let blindCasts = 0;
+    let found = -1;
+    for (let i = 0; i < Math.round(8 / TICK_DT) && found < 0; i++) {
+      const hidden = !visibleTo(state, 0, enemy);
+      enemy.hp = enemy.maxHp;
+      const ev = step(state, [null, still]);
+      if (hidden) blindCasts += of(ev, "castStart").filter((e) => e.unit === bot.id).length;
+      else found = i * TICK_DT;
+    }
+    expect(blindCasts).toBe(0);
+    expect(found).toBeGreaterThan(0);
+  });
 });

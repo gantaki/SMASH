@@ -5,26 +5,27 @@ export const arena: ArenaConfig = {
   wallMargin: 0.75,
   // 1 + 6 × (1 + … + 12) = 469 tiles, 1.375 m deep and 1.5–2.3 m wide. The outer ring has 72: two under each rim section.
   floor: { centerRadius: 1.5, rings: 12, tilesPerRing: 6, hp: 100, crumbleTime: 1.5 },
-  rim: { segments: 36, hp: 60 },
+  rim: { segments: 36, hp: 30 },
   spawns: [
-    { x: 0, z: 10 },
-    { x: 0, z: -10 },
+    { x: 0, z: 12 },
+    { x: 0, z: -12 },
   ],
   spawnSpread: 5,
-  // Point-symmetric for fairness.
+  // Point-symmetric for fairness. Six concrete walls shape the arena and cut sight (fog of war): two beside the
+  // middle, four slanted across the diagonals. Wood is only a low barrier in front of each spawn.
   obstacles: [
-    { kind: "stone", x: 7.5, z: 7.5, radius: 1.3, hp: 120 },
-    { kind: "stone", x: -7.5, z: 7.5, radius: 1.3, hp: 120 },
-    { kind: "stone", x: 7.5, z: -7.5, radius: 1.3, hp: 120 },
-    { kind: "stone", x: -7.5, z: -7.5, radius: 1.3, hp: 120 },
-    { kind: "wood", x: 0, z: 5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
-    { kind: "wood", x: 0, z: -5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
-    { kind: "wood", x: 12, z: 0, halfWidth: 2, halfDepth: 0.35, rotDeg: 90, hp: 60 },
-    { kind: "wood", x: -12, z: 0, halfWidth: 2, halfDepth: 0.35, rotDeg: 90, hp: 60 },
-    { kind: "crate", x: -3.5, z: 0, radius: 0.75, hp: 40 },
-    { kind: "crate", x: 3.5, z: 0, radius: 0.75, hp: 40 },
-    { kind: "crate", x: -12, z: 7, radius: 0.75, hp: 40 },
-    { kind: "crate", x: 12, z: -7, radius: 0.75, hp: 40 },
+    { kind: "concrete", x: 8, z: 0, halfWidth: 3, halfDepth: 0.6, rotDeg: 90, hp: 240 },
+    { kind: "concrete", x: -8, z: 0, halfWidth: 3, halfDepth: 0.6, rotDeg: 90, hp: 240 },
+    { kind: "concrete", x: 9.5, z: 9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: -45, hp: 240 },
+    { kind: "concrete", x: -9.5, z: -9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: -45, hp: 240 },
+    { kind: "concrete", x: -9.5, z: 9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: 45, hp: 240 },
+    { kind: "concrete", x: 9.5, z: -9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: 45, hp: 240 },
+    { kind: "wood", x: 0, z: 6.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
+    { kind: "wood", x: 0, z: -6.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
+    { kind: "crate", x: -4, z: 0, radius: 0.75, hp: 40 },
+    { kind: "crate", x: 4, z: 0, radius: 0.75, hp: 40 },
+    { kind: "crate", x: -12.5, z: 4, radius: 0.75, hp: 40 },
+    { kind: "crate", x: 12.5, z: -4, radius: 0.75, hp: 40 },
   ],
   orb: {
     spawnAt: 15,
@@ -90,6 +91,7 @@ export const rules: MatchRules = {
     hookCrateStop: 0.4,
   },
   companion: { respawn: 15, killEnergy: 20, arriveDistance: 0.5, pounceTouchPad: 0.4, bitePad: 0.35, engageSpeedFactor: 1.1, championPriority: 3 },
+  vision: { revealTime: 1, raisedWallsBlock: true },
   obstacles: {
     crateTransfer: 0.7,
     crateKeepAfterCrate: 0.25,

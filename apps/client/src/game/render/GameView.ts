@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { abilityById, arena, getChampion, rules } from "@smash/content";
 import {
+  visibleTo,
   championOfTeam,
   floorTiles,
   obstaclePenetration,
@@ -16,6 +17,7 @@ import {
   type Unit,
 } from "@smash/sim";
 import type { AudioEngine } from "../../audio/AudioEngine.ts";
+import { Fog } from "./Fog.ts";
 import { Fx } from "./Fx.ts";
 import { KILL_CAM, type KillShot } from "../killcam.ts";
 import { GOLD, ALLY, FOE, G, basic, clamp, rand, rgb, type RGB } from "./gfx.ts";
@@ -41,7 +43,7 @@ const CORRECTION_SMOOTH_TIME = 0.1;
 /** Below this many meters a leftover correction is dropped. */
 const CORRECTION_EPSILON = 0.001;
 /** How tall obstacles are, for ragdolls flying over or into them (matches the meshes in World.ts). */
-const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7 } as const;
+const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2 } as const;
 const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
 
 const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
@@ -64,6 +66,9 @@ export class GameView {
   private readonly world: World;
   private readonly fx: Fx;
   private readonly hazards: Hazards;
+  private readonly fog = new Fog();
+  /** Enemy units the fog of war hides from the viewer right now. */
+  private readonly hidden = new Set<number>();
   private readonly overlay: Overlay;
   private readonly ink: SpineBillboard;
   private readonly champs = new Map<number, ChampionView>();
@@ -124,7 +129,7 @@ export class GameView {
     this.world = new World(state, this.particles);
     this.fx = new Fx(this.particles, viewerTeam);
     this.hazards = new Hazards(this.particles);
-    scene.add(this.world.group, this.hazards.group, this.fx.group, this.particles.points);
+    scene.add(this.world.group, this.fog.group, this.hazards.group, this.fx.group, this.particles.points);
     this.overlay = new Overlay(overlayRoot, canvas, this.camera);
 
     for (const u of state.units) {
@@ -326,10 +331,28 @@ export class GameView {
     const me = championOfTeam(state, this.viewerTeam);
     const mePose = this.pose(me);
 
+    // Fog of war: lifted behind the menu, in the kill cam and between rounds.
+    const fogTeam = !this.orbit && !this.shot && (state.phase === "fight" || state.phase === "countdown") ? this.viewerTeam : null;
     for (const u of state.units) {
-      if (u.kind === "champion") this.champs.get(u.id)?.update(u, this.pose(u), time, dt);
-      else this.pets.get(u.id)?.update(u, this.pose(u), time, dt);
+      const view = u.kind === "champion" ? this.champs.get(u.id) : this.pets.get(u.id);
+      if (!view) continue;
+      const hide = fogTeam !== null && !u.dead && !visibleTo(state, fogTeam, u);
+      if (hide) {
+        if (!this.hidden.has(u.id)) {
+          this.hidden.add(u.id);
+          const p = this.pose(u);
+          if (u.kind === "champion") this.fog.lastSeen(p.x, p.z, u.radius);
+        }
+        view.root.visible = false;
+        continue;
+      }
+      this.hidden.delete(u.id);
+      if (u.kind === "champion") {
+        view.root.visible = true;
+        (view as ChampionView).update(u, this.pose(u), time, dt);
+      } else (view as CompanionView).update(u, this.pose(u), time, dt);
     }
+    this.fog.update(state, fogTeam, this.pose, realDt);
     this.world.update(state, time, dt, this.pose);
     this.hazards.update(state, time, dt);
     this.fx.sync(state, time, dt, this.pose);
@@ -388,7 +411,7 @@ export class GameView {
     this.ink.update(this.camera, dt);
     // The off-screen arrow points at the nearest enemy still standing.
     const enemy = state.units
-      .filter((u): u is ChampionUnit => u.kind === "champion" && u.team !== this.viewerTeam && !u.dead)
+      .filter((u): u is ChampionUnit => u.kind === "champion" && u.team !== this.viewerTeam && !u.dead && !this.hidden.has(u.id))
       .sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
     this.overlay.update(
       state,
@@ -400,6 +423,7 @@ export class GameView {
         return c ? 3.1 + c.height : (this.pets.get(id)?.barHeight ?? 2);
       },
       enemy,
+      this.hidden,
     );
     this.renderer.render(this.scene, this.camera);
   }
@@ -543,6 +567,10 @@ export class GameView {
             fx.boom(e.x, e.z, e.heavy ? 1.7 : 0.75, col, a?.color ?? 0xffa050);
             this.shakeAt(e.x, e.z, e.heavy ? 0.22 : 0.06);
             this.sound(a?.sfx?.hit ?? "fire_hit", e.x, e.z, e.heavy ? 1 : 0.8);
+          } else if (e.reason === "swallowed") {
+            // Drawn down into the well: a short inward puff, no impact.
+            p.emit(e.x, 0.9, e.z, { n: 10, spd: 1.2, vy: -2.5, col: col[0], col2: rgb("#5b3fb3"), life: 0.35, size: 0.3, drag: 2 });
+            this.sound("blink", e.x, e.z, 0.4);
           } else if (e.reason === "blocked" || e.reason === "expired") {
             p.emit(e.x, 1.15, e.z, { n: 12, spd: 2.8, col: col[0], col2: col[1], life: 0.3, size: 0.32, drag: 3 });
             if (e.reason === "blocked") this.sound("fire_hit", e.x, e.z, 0.5);
@@ -807,19 +835,19 @@ export class GameView {
         }
         case "obstacleHit": {
           this.world.obstacleHit(e.id);
-          const stone = e.kind === "stone" || e.kind === "wall";
+          const stone = e.kind === "stone" || e.kind === "wall" || e.kind === "concrete";
           const col = stone ? STONE : WOOD;
-          p.emit(e.x, e.kind === "stone" ? 1.5 : 0.9, e.z, { n: 9, spd: 3, up: 0.8, col: col[0], col2: col[1], life: 0.5, size: 0.35, grav: 6, jit: 1.2 });
+          p.emit(e.x, e.kind === "stone" || e.kind === "concrete" ? 1.5 : 0.9, e.z, { n: 9, spd: 3, up: 0.8, col: col[0], col2: col[1], life: 0.5, size: 0.35, grav: 6, jit: 1.2 });
           this.sound(stone ? "stone_hit" : "wood_hit", e.x, e.z);
           break;
         }
         case "obstacleBreak": {
-          if (e.kind === "stone" || e.kind === "wall") {
-            for (const y of e.kind === "stone" ? [0.6, 1.6, 2.8] : [0.5, 1.2]) {
+          if (e.kind === "stone" || e.kind === "wall" || e.kind === "concrete") {
+            for (const y of e.kind === "wall" ? [0.5, 1.2] : [0.6, 1.6, 2.8]) {
               p.emit(e.x, y, e.z, { n: 34, spd: 5, up: 0.7, vy: 1, col: STONE[0], col2: STONE[1], life: 1, size: 0.6, grav: 9, drag: 1, jit: 1.6 });
             }
             fx.wave(e.x, e.z, 3, 0xd9b48a, 0.4, true);
-            this.shakeAt(e.x, e.z, e.kind === "stone" ? 0.5 : 0.3);
+            this.shakeAt(e.x, e.z, e.kind === "wall" ? 0.3 : 0.5);
             this.sound("stone_break", e.x, e.z);
             break;
           }
@@ -844,6 +872,12 @@ export class GameView {
           p.emit(e.x, 1, e.z, { n: 70, spd: 9, up: 0.7, vy: 1.5, col: STONE[0], col2: STONE[1], life: 0.8, size: 0.55, grav: 9, drag: 1.5, jit: 1.2 });
           this.shakeAt(e.x, e.z, 0.5);
           this.sound("stone_break", e.x, e.z);
+          break;
+        }
+        case "wellOpen": {
+          const a = abilityById(e.abilityId);
+          fx.wave(e.x, e.z, e.radius, a?.color ?? 0x8f73ff, 0.45, true);
+          p.emit(e.x, 0.4, e.z, { n: 30, spd: 2.5, vy: -0.5, col: rgb("#e6dcff"), col2: rgb("#5b3fb3"), life: 0.7, size: 0.4, jit: e.radius * 0.6 });
           break;
         }
         case "ringRaise": {

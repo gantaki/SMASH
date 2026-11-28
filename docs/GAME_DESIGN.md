@@ -46,9 +46,9 @@ Direction: keep Battlerite's skill-shot core, but add **companions** (each champ
 
 ### Arena
 
-- Circular arena, **radius 18 m** (36 m across; 20 m felt too roomy for a duel). Spawns at `z = ±10`.
+- Circular arena, **radius 18 m** (36 m across; 20 m felt too roomy for a duel). Spawns at `z = ±12`.
 - The arena is a **slab floor over an abyss**, with a low wall around it. The floor is **469 tiles** and the wall **36 sections**; all of it can be destroyed, and a fall into the abyss is death (§2.4).
-- **4 pillars** at `(±7.5, ±7.5)`, radius 1.3 m. Block movement and projectiles.
+- **6 concrete walls** that block sight (**fog of war**, §2.5), **2 low wood barriers** in front of the spawns and **4 crates**; layout in §2.2.
 - **Orb** (center): spawns at **15 s**, 40 HP, blocks movement and projectiles. The **last hitter** gets **+20 HP and +25 energy**. Respawns 20 s after being broken.
 - **Sudden death** from **30 s** (ends rounds that drag on; see below).
 
@@ -121,8 +121,9 @@ Rules that follow from this:
 | Brace | Stoneskin | A second of taking nothing (no damage, no control) and not moving (walking into him moves the walker), then a burst that throws everyone back. The burst's area fills up as it comes. |
 | Ground line | Shatter | A shock along a line: strikes the ground (cracks every tile it crosses), and bursts the caster's own wall if one stands on it. |
 | Lift and throw | Lift | Picks up the crate under the cursor; a second press throws it. No crate, no cast. |
-| Swap | Shift | Trades places with the unit or crate under the cursor, in plain sight. No target, no cast. |
-| Float | Float | Off the ground, like a leap that can be steered: cannot be shoved, pulled or dragged, passes over holes, crates and erupting rifts, cannot cast. Comes down where it ends. |
+| Swap | (no champion right now) | Trades places with the unit or crate under the cursor, in plain sight. No target, no cast. Was Lune's Shift; the kind is kept and tested. |
+| Flight | Flight | Off the ground, like a leap that can be steered: cannot be shoved, pulled or dragged, passes over holes, crates, wood barriers and erupting rifts, cannot cast. Tall walls (whatever blocks sight, §2.5), the orb and the arena wall still stop it. Comes down where it ends.
+| Gravity well | Gravity Well | A circle in front of the caster for a few seconds: enemy projectiles that enter it are swallowed, and the floor under its middle takes damage on a clock until it breaks. Moves nobody. |
 | Scurry | Side Scuttle | Fast ground dash that slips past champions and leaves lingering chili-sauce hazard zones on solid ground. |
 | Ground zone | Side Scuttle trail, Crab Ramen broth | Lingering floor puddle that ticks damage, burn, and slow on enemies standing inside (airborne/leaping units ignore it). |
 
@@ -157,16 +158,26 @@ Material tells the rule at a glance:
 
 | Material | Behaviour |
 |---|---|
-| **Stone** pillars (120 HP) | Block movement, projectiles and line of sight. Take damage like wood, darken as HP drops, and break **for the rest of the round**. |
-| **Wood** walls (60 HP) | Take damage from projectiles, AoEs, melee, slams and flying crates; look damaged as HP drops; break **for the rest of the round**. |
+| **Concrete** walls (240 HP, 6 × 1.2 m, taller than a champion) | Block movement, projectiles and **sight** (§2.5). Take damage like everything else, darken as HP drops, and break **for the rest of the round**: opening a wall is possible, and expensive. |
+| **Stone** pillars (120 HP) | Round, block movement, projectiles and sight; break for the rest of the round. Not on the current arena; the kind is kept for others. |
+| **Wood** barriers (60 HP, low) | Block movement and projectiles, **not sight**. Take damage from projectiles, AoEs, melee, slams and flying crates; look damaged as HP drops; break **for the rest of the round**. |
 | **Crates** (40 HP) | Movable. Pushed by knockback abilities, pulled by Harpoon and by the Moon, picked up and thrown by Lune. A crate moving faster than 3.5 m/s hits an enemy for 12 dmg and knocks them back 2.5 m (which can chain into a slam). Everything that hits a crate also damages it; a broken crate is **gone for the rest of the round**, so crates are ammunition that runs out. |
-| **Raised walls** (40 HP) | Made by abilities (Cairn). Stand for a few seconds, block both sides, can be broken and slammed into, then crumble. |
+| **Raised walls** (40 HP) | Made by abilities (Cairn). Stand for a few seconds, block both sides **and sight**, can be broken and slammed into, then crumble. |
 
 Every obstacle **drops into the abyss when the floor tile under its centre goes** (§2.4): a pillar can be removed by breaking the floor it stands on, a crate that slides over a hole or out through a gap in the wall is gone.
 
 **Slam rule:** any knockback that drives a target into an obstacle or the arena wall stuns for **0.6 s** and deals **10 dmg** (abilities can raise both). The body also deals **20 damage to what it was thrown into** (wall, pillar or section of the arena wall). Pulls do not slam.
 
-Prototype layout: 4 stone pillars at `(±7.5, ±7.5)`; wood walls 4 × 0.7 m at `(0, ±5)` and `(±12, 0)` (rotated 90°); crates at `(±3.5, 0)` and `(−12, 7)`, `(12, −7)`. Point-symmetric for fairness.
+Layout (point-symmetric for fairness; `content.test.ts` checks the symmetry, clear spawns and room to walk between structures). Concrete shapes the arena, wood and crates fill it in:
+
+- **Beside the middle**: two concrete walls along z at `(±8, 0)`. The open middle between them is 14.8 m wide.
+- **The diagonals**: four concrete walls at `(±9.5, ±9.5)`, slanted across the diagonal (±45°). The passages between a side wall and a diagonal one are 5.4 m wide; behind the diagonal walls there is 3.4 m to the arena wall.
+- **In front of the spawns**: two wood barriers 4 × 0.7 m at `(0, ±6.5)`. They stop the opening shots, not the view.
+- **Crates**: two in the middle at `(±4, 0)`, two on the flanks at `(−12.5, 4)` and `(12.5, −4)`.
+
+Only the barriers and the crates are inside the last sudden-death zone (7 m): by then the walls are behind the fighters and the fight is in the open.
+
+Earlier layouts: four stone pillars at `(±7.5, ±7.5)` with four wood walls (too little cover, and the far walls stood where nobody fought); then eight wood walls in a tight court around the orb (too cramped, and wood does not read as a wall).
 
 ### 2.3 Knockback: the core mechanic
 
@@ -176,7 +187,7 @@ What a knockback or a pull can do with the arena:
 
 | Push the enemy into… | Result | State |
 |---|---|---|
-| A wall, pillar, wood wall or crate | **Slam**: stun 0.6 s + 10 dmg, more for abilities that say so (§2.2). The wall takes 20 dmg: the third slam into the same section of the arena wall goes through it | in the game |
+| A wall, pillar, wood wall or crate | **Slam**: stun 0.6 s + 10 dmg, more for abilities that say so (§2.2). The wall takes 20 dmg: the second slam into the same section of the arena wall opens it | in the game |
 | An erupting **rift** | Rift damage every 0.3 s while they stand on it | in the game |
 | Outside the **sudden-death zone** | Zone damage every 0.5 s until they walk back | in the game |
 | Their own or your delayed AoE | They eat the explosion they were dodging | in the game |
@@ -211,7 +222,7 @@ Walls take the ability's damage number. The floor takes the ability's own `floor
 - Then it **drops**. The hole stays for the rest of the round.
 - Starting values: Ring of Fire 50 (two on the same spot make a hole), Leap landing 34 (three), Meteor 100 (the whole crater goes at once), Shatter 50 along its line (two down the same line open a trench), Maelstrom 100 in its middle.
 
-**The arena wall.** 36 sections of 60 HP, each standing on two tiles of the outer ring. A section is damaged by anything that hits it: a projectile that reaches the wall, a melee arc, a blast, a body slammed into it (20). A broken section is a **gap** for the rest of the round. A section also goes when both tiles under it have dropped.
+**The arena wall.** 36 sections of **30 HP** (half a wood wall; at 60 bots opened 0–0.7 sections a round, too rare to matter), each standing on two tiles of the outer ring. A section is damaged by anything that hits it: a projectile that reaches the wall, a melee arc, a blast, a body slammed into it (20): the second body thrown into the same section opens it. A broken section is a **gap** for the rest of the round. A section also goes when both tiles under it have dropped.
 
 **The abyss.** Whatever has no floor under its centre falls, and a fall is **death on the spot**: no health, shield or counter matters. (Instant death is the rule *for now*; alternatives are in §8.)
 
@@ -223,6 +234,20 @@ Walls take the ability's damage number. The floor takes the ability's own `floor
 - Everything is whole again when the next round starts. On the training range, "reset arena" (5) mends it, and a champion that fell stands back up on the nearest floor.
 
 Design intent: fights wear the arena down where they happen. The first exchanges crack the floor, the next ones open holes, and every hole and gap turns a 3 m shove into a kill. Destroying cover and the wall is a choice that costs time not spent on the enemy.
+
+### 2.5 Fog of war
+
+What is behind a concrete wall is not seen, as in Battlerite: a wall is where contact is broken, a cooldown is waited out and an ambush starts.
+
+- **A team sees** whatever any of its living champions, or its companions on the field, has a straight line to. Sight is shared and has no range limit. A companion left on watch is a pair of eyes.
+- **Sight is cut by** concrete walls, stone pillars and the walls Cairn raises (so a Raise Wall also breaks contact, and from outside nobody inside a Colosseum is seen). Wood barriers, crates, the orb and the arena wall are seen over. A broken wall hides nothing.
+- **Hidden**: the enemy's model, health bar, status and the off-screen arrow. A mark stays for 1.4 s where it was last seen.
+- **Never hidden**: projectiles, ground telegraphs, rifts, sounds. Every danger stays readable; a telegraph may give away that someone is casting behind a wall.
+- **A hit reveals both ends for 1 s**: whoever deals or takes damage is seen wherever it stands (damage over time reveals only its victim).
+- The floor nobody on the team sees is darkened. The fog is lifted in the kill cam and between rounds, and a team with nobody left standing sees everything.
+- Bots play by the same rule: they do not aim at what they do not see, and walk round the wall to where the enemy was last seen.
+
+Numbers are in `rules.vision`; the rule is `visibleTo` in `packages/sim/src/vision.ts` (ADR 0006).
 
 ### Readability rules
 
@@ -314,8 +339,8 @@ HP 170 · speed 6.5 m/s · weight 0.85 (the lightest: shoved 18% further). Barel
 |---|---|---|---|
 | LMB | Moonshard | Projectile | Wind-up 0.22 s (move ×0.65), 24 m/s, range 11 m, 8 dmg + fading snare 30% over 0.6 s, cd 0.28 s. The weakest basic attack in the game (16 dmg/s), on purpose |
 | RMB | Lift | Lift and throw | Wind-up 0.25 s. Picks up a crate within 2.5 m of the cursor and 9 m of her; second press throws it at 17 m/s (12 dmg + knockback 2.5 m, as any flying crate); put down after 2 s if not thrown. cd 5 s from the pick-up |
-| Space | Shift | Swap | Wind-up 0.25 s, up to 8 m, in plain sight: trades places with an enemy, an ally, a companion or a crate (the one nearest the cursor, within 2.6 m of it). Not with a unit in the air or one that cannot be moved, and **not while she stands on a crumbling tile**: a floor about to drop cannot be handed to someone else. cd 7 s |
-| Q | Float | Float | 1.5 s, move ×1.1: no knockback, no pull, no falling, passes over crates; cannot cast. cd 9.5 s |
+| Space | Flight | Flight | 1.5 s, move ×1.25 (about 12 m): no knockback, no pull, no falling; passes over holes, crates and wood barriers, not over concrete or raised walls; cannot cast. Ending it over a hole is a fall. cd 7 s |
+| Q | Gravity Well | Gravity well | Instant. A well of r 1.8 m opens 2.6 m in front of her for 2 s: enemy projectiles that fly into it are swallowed (her own pass). Every 0.5 s the tiles within 1.3 m of its middle take **floor 50**: cracked at 0.5 s, crumbling from 1 s, a hole 3–4 tiles wide at 2.5 s. It moves nobody: the hole is a moat she chooses, and a ring-out for whoever is shoved over it. cd 9.5 s |
 | E | Surge | Melee cone | Wind-up 0.25 s, range 3.2 m, ±45°, 10 dmg + knockback 3.5 m; crates fly about 7 m. cd 6.5 s |
 | R | Moon | Companion command | See §2.1 |
 | X | Maelstrom | Delayed AoE | 100 energy, wind-up 0.3 s, max range 11 m, r 3.5 m; for 0.9 s enemies inside are dragged to the middle at 4.5 m/s, then 26 dmg + root 0.6 s, **floor 100 within 2.2 m**: the middle drops, the rim of it stays |
@@ -366,7 +391,7 @@ Rules for inventing a champion. How one is drawn (line, palettes, portraits, ico
 
 Same rules as players, no cheating: a bot produces the same per-tick input a human does (move, aim, pressed slots) and waits out the same wind-ups. Ability usage is decided per ability kind, so a champion built from existing kinds gets a working bot. Difficulty scales reaction time, aim error, target leading, dodge chance and ability use rate. Behaviours: keep preferred range, strafe, dodge projectiles and AoEs, use mobility/counter defensively, contest the orb, avoid the zone and erupting rifts, command the companion, attack the player's companion when it is close, shoot through breakable wood cover, look for slams (Shield Bash / Flame Shield with a wall behind the target). Grakk bot combos *Hound pins → Harpoon to the Hound*.
 
-Per kind, for the newer mechanics: a wall goes behind the enemy (something to slam them into) or in front of a heavy shot being wound up; a charge is used when it ends on floor, and eagerly when the enemy would be carried into a wall or a hole; a brace answers a hit it sees coming or a Leap landing on it, never on a tile that is about to drop; a held crate is thrown as soon as there is a line; a float answers a shove or a hook being wound up, or gets a bot off a tile that is about to drop; a swap takes a bot away from an enemy on top of it, to the crate furthest from that enemy. A charge is started only from close or at an enemy who cannot step aside, and is kept on the enemy through its wind-up. In 2v2 a bot fights the nearest enemy still standing.
+Per kind, for the newer mechanics: a gravity well is opened toward a shot that is about to hit, or in front of a heavy shot being wound up (as a wall is); a wall goes behind the enemy (something to slam them into) or in front of a heavy shot being wound up; a charge is used when it ends on floor, and eagerly when the enemy would be carried into a wall or a hole; a brace answers a hit it sees coming or a Leap landing on it, never on a tile that is about to drop; a held crate is thrown as soon as there is a line; a float answers a shove or a hook being wound up, or gets a bot off a tile that is about to drop; a swap takes a bot away from an enemy on top of it, to the crate furthest from that enemy. A charge is started only from close or at an enemy who cannot step aside, and is kept on the enemy through its wind-up. In 2v2 a bot fights the nearest enemy still standing.
 
 Bots and the abyss (§2.4): a bot predicts its own path a third of a second ahead (with its momentum) and steers around holes, crumbling tiles and gaps in the wall; walks off a crumbling tile by the shortest way and jumps off if walking is too slow; never blinks or leaps onto a hole. It looks for ring-outs: it shoves when the enemy has a hole or a gap behind them, and throws the Harpoon when there is a hole between the two of them.
 
@@ -411,6 +436,7 @@ Bots and the abyss (§2.4): a bot predicts its own path a third of a second ahea
 | `state.ts` | State types, `createMatch`, round reset |
 | `match.ts` | `step`: phases, input, system order, round/match flow, training commands |
 | `abilities.ts` | `tryCast → wind-up → fire`, one behaviour per ability kind |
+| `vision.ts` | Fog of war: `visibleTo(state, team, unit)`, a pure query used by bots and the client (ADR 0006) |
 | `combat.ts` | `hurt`, statuses, knockback/pull, slams, `applyOnHit`; damage to walls, pillars, the arena wall and the floor |
 | `units.ts` | Champion timers, movement, casting, channelling, collisions |
 | `projectiles.ts` | Projectiles, delayed ground effects, lingering hazard zones |
@@ -522,14 +548,14 @@ tests/           repo-wide guards (architecture rules)
 - Companions are summon-only now (§2.1). Does a companion that is on the field for 3–6 s per 25 energy still feel like *your* companion, or like one more ability with a model? Should the cheapest thing it does (the Wisp's sparks) go up to make the summon worth it?
 - Crates are ammunition that runs out (40 HP, no respawn). Four per round is little for Lune, whose Lift needs one: more crates on the arena, or a crate drop during the round?
 - Cairn and Lune are first drafts, and after the Ram and the Boulder got their wind-ups the bots that play them are the weakest: in bot batches (normal, 40 matches a pairing) Cairn wins 47% against Grakk, 22% against Pyra and 60% against Lune; Lune wins 17% against Pyra and 5% against Grakk (her basic attack is the weakest in the game by design, and it is most of what a bot does with her). Cairn mirrors still end in the abyss far more than anything else. Bots do not play walls, swaps, crates or a telegraphed charge the way a person would, so these say more about the bots than about the kits: playtest before tuning.
-- Lune's Shift moves two units at once: a mis-predicted swap will snap on the guest in online play. Not tested online yet.
+- Lune's Gravity Well makes a hole on every cast (cd 9.5 s), where Ring of Fire needs two on the same spot. Does the floor run out too fast in her matches (tiles lost per round in bot batches)? If so: smaller `floorRadius`, or damage that only cracks.
 - 2v2: with four ground-strikers the floor may go too fast, and a Colosseum or a Maelstrom catches two. Is 100 HP per tile still right for four players? Should allies' walls block allies?
 - Slam frequency: with this obstacle density, are slams too common?
 - **A fall is instant death** (§2.4), by decision, for now. With it a round can end at full health from one shove, and Harpoon across a hole is a kill at 11 m. Alternatives if that proves too swingy: heavy damage plus a respawn at the edge, or a fall only being lethal below some health.
 - Destruction pacing: tile 100 HP, Ring of Fire 50, Leap 34, Meteor 100, crumble 1.5 s. In bot batches Pyra loses 13–37 tiles a round, Grakk mirrors lose none (they end in 10 s, and Grakk needs three landings on one spot). Should every kit have a faster way to open the floor? Should basic attacks chip it?
 - Nothing is rebuilt during a round any more (wood walls used to come back after 20 s). With crates, walls and pillars all gone for good, does a long round run out of things to slam into and throw? Is that the point (the late round is about the abyss), or does the arena need more cover to start with?
 - Sudden death and destruction overlap: the message already says "the arena is collapsing", but the zone only deals damage and rifts only burn. Should sudden death drop the outer rings instead of shrinking a damage zone, and should a rift's eruption crack the tiles along it?
-- The arena wall: 36 sections of 60 HP, three slams or six Fire Bolts each. Is a gap too cheap to open, or too rare to matter (0.4–0.9 sections a round in bot batches)?
+- The arena wall: 36 sections of 30 HP (halved from 60, where a gap was too rare to matter), two slams or three Fire Bolts each. Is a gap now too cheap to open?
 - Should the first arenas start with holes or open edges already in them (pits as level design), not only the ones the fight makes?
 - `weight` is per champion (0.9 / 1.2) and now decides who reaches a hole from a shove. Is the spread right with ring-outs in the game, and should `radius` follow it (bigger and heavier, smaller and lighter)?
 - A summon costs 25 energy, and a round starts at 0: the first companion comes only after the first exchanges. Start rounds with one quarter filled?

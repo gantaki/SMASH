@@ -101,6 +101,8 @@ interface UnitBase {
    * of its own; it only says who gets the credit if the unit ends up in the abyss. Cleared every tick (terrain.ts).
    */
   draggedBy: number;
+  /** Fog of war: the enemy sees this unit wherever it is until the round clock passes this (it dealt or took damage). */
+  revealUntil: number;
 }
 
 export interface CastState {
@@ -258,7 +260,7 @@ export interface HazardZone {
 export interface Obstacle {
   id: number;
   /** "wall": raised by an ability, stands for `temp` seconds. */
-  kind: "stone" | "wood" | "crate" | "wall";
+  kind: "stone" | "wood" | "concrete" | "crate" | "wall";
   shape: "circle" | "box";
   x: number;
   z: number;
@@ -297,6 +299,23 @@ export interface ArenaZone {
   radius: number;
   time: number;
   slamMultiplier: number;
+}
+
+/** A gravity well opened by an ability: swallows the other team's projectiles and pulls the floor under it apart. */
+export interface GravityWell {
+  id: number;
+  owner: number;
+  team: Team;
+  x: number;
+  z: number;
+  radius: number;
+  time: number;
+  floorRadius: number;
+  floorDamage: number;
+  floorTick: number;
+  /** Seconds to the next pull at the floor. */
+  nextPull: number;
+  abilityId: string;
 }
 
 export interface Orb {
@@ -346,6 +365,10 @@ export interface BotState {
   /** Projectile ids already evaluated for dodging. */
   seen: number[];
   castSeen: boolean;
+  /** Where the enemy was last seen, and for how long it has been out of sight (fog of war). */
+  lastX: number;
+  lastZ: number;
+  lost: number;
 }
 
 export interface MatchState {
@@ -373,6 +396,7 @@ export interface MatchState {
   suddenDeath: { active: boolean; startedAt: number; zoneRadius: number; pairsSpawned: number; nextRiftAt: number };
   rifts: Rift[];
   arenas: ArenaZone[];
+  wells: GravityWell[];
   /** Bot scratch data, by player slot. */
   bots: BotState[];
   training: { dummyMoves: boolean; dummyDir: 1 | -1; dummyTime: number };
@@ -392,6 +416,9 @@ export const newBotState = (): BotState => ({
   aimError: 0,
   seen: [],
   castSeen: false,
+  lastX: 0,
+  lastZ: 0,
+  lost: 0,
 });
 
 const zeroCooldowns = (): Record<AbilitySlot, number> =>
@@ -428,6 +455,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     forced: null,
     hazardTick: 0,
     draggedBy: -1,
+    revealUntil: 0,
     energy: 0,
     cooldowns: zeroCooldowns(),
     move: { x: 0, z: 0 },
@@ -483,6 +511,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     forced: null,
     hazardTick: 0,
     draggedBy: -1,
+    revealUntil: 0,
     respawn: 0,
     mode: "go",
     modeTime: 0,
@@ -506,7 +535,7 @@ function buildObstacles(nextId: () => number): Obstacle[] {
     const base: Obstacle = {
       id: nextId(),
       kind: o.kind,
-      shape: o.kind === "wood" ? "box" : "circle",
+      shape: o.kind === "wood" || o.kind === "concrete" ? "box" : "circle",
       x: o.x,
       z: o.z,
       radius: 0,
@@ -529,7 +558,7 @@ function buildObstacles(nextId: () => number): Obstacle[] {
       source: "",
       heldBy: -1,
     };
-    if (o.kind === "wood") {
+    if (o.kind === "wood" || o.kind === "concrete") {
       base.halfWidth = o.halfWidth;
       base.halfDepth = o.halfDepth;
       base.rot = o.rotDeg * DEG;
@@ -591,6 +620,7 @@ export function createMatch(config: MatchConfig): MatchState {
     suddenDeath: { active: false, startedAt: 0, zoneRadius: arena.radius, pairsSpawned: 0, nextRiftAt: 0 },
     rifts: [],
     arenas: [],
+    wells: [],
     bots: config.players.map(() => newBotState()),
     training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval },
     nextId: id + 1,
@@ -624,6 +654,7 @@ export function startRound(state: MatchState): void {
   // Walls raised during the round are gone.
   state.obstacles = state.obstacles.filter((o) => o.kind !== "wall");
   state.arenas = [];
+  state.wells = [];
   state.floor = newFloor();
   state.rim = newRim();
   for (const o of state.obstacles) {

@@ -14,6 +14,9 @@ export interface Penetration {
 
 const EPS = 1e-4;
 
+/** Too tall to fly over (and to see over, see vision.ts): concrete, pillars and raised walls. Wood barriers and crates are low. */
+export const tall = (o: Obstacle): boolean => o.kind === "concrete" || o.kind === "stone" || o.kind === "wall";
+
 /** Overlap of a circle with an obstacle, or null. */
 export function obstaclePenetration(o: Obstacle, x: number, z: number, r: number): Penetration | null {
   if (!o.alive) return null;
@@ -170,10 +173,10 @@ export function wallBehind(state: MatchState, from: Vec2, target: Vec2, dist: nu
 }
 
 /** True if a circle at (x, z) overlaps a solid obstacle, the orb, a resting cover companion, or the arena wall. */
-export function hitsSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipCrates?: boolean; skipUnitId?: number }): boolean {
+export function hitsSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number }): boolean {
   if (rimPenetration(state, x, z, arena.wallMargin)) return true;
   for (const o of state.obstacles) {
-    if (opts?.skipCrates && o.kind === "crate") continue;
+    if (opts?.skipLow && !tall(o)) continue;
     if (obstaclePenetration(o, x, z, radius)) return true;
   }
   const orb = state.orb;
@@ -186,9 +189,9 @@ export function hitsSolid(state: MatchState, x: number, z: number, radius: numbe
 }
 
 /** Pushes a circle out of obstacles, the orb, resting cover companions, and the arena wall. */
-export function resolveSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipCrates?: boolean; skipUnitId?: number }): Vec2 {
+export function resolveSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number }): Vec2 {
   for (const o of state.obstacles) {
-    if (opts?.skipCrates && o.kind === "crate") continue;
+    if (opts?.skipLow && !tall(o)) continue;
     const pen = obstaclePenetration(o, x, z, radius);
     if (pen) {
       x += pen.nx * pen.depth;

@@ -101,20 +101,21 @@ describe("kill cam framing", () => {
     expect(Math.hypot(shot.focus.x - victim.x, shot.focus.z - victim.z)).toBeLessThan(2);
   });
 
-  it("picks the other side when a pillar is in the way, and rises above when both are", () => {
-    // A stone pillar stands at (7.5, 7.5): put the victim just left of it, the blow along z.
+  it("picks the other side when a wall is in the way, and rises above when both are", () => {
+    // A concrete wall stands along z at x = 8: put the victim just left of it, the blow along z.
     const { s, killer, victim } = setup((s) => {
-      Object.assign(championOfTeam(s, 0), { x: 4.6, z: 9.5 });
-      Object.assign(championOfTeam(s, 1), { x: 4.6, z: 7.5 });
+      Object.assign(championOfTeam(s, 0), { x: 6.4, z: 0 });
+      Object.assign(championOfTeam(s, 1), { x: 6.4, z: -2 });
+      // Nothing else near: the crate in the middle would hide the killer from the open side.
+      s.obstacles = s.obstacles.filter((o) => o.kind !== "crate");
     });
     const shot = frameKill(s, victim, killer);
     expect(shot.side.x).toBeLessThan(0);
     expect(blocker(s, camPos(shot), victim, 0.15)).toBeNull();
 
-    // Wall the victim in on both sides: the camera gives up on the low angle.
-    for (const x of [1.6, 7.6]) {
-      s.obstacles.push({ ...s.obstacles.find((o) => o.kind === "stone")!, id: 9000 + x, x, z: 7.5, homeX: x, homeZ: 7.5 });
-    }
+    // Wall the victim in on the other side too: the camera gives up on the low angle.
+    const wall = s.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0)!;
+    s.obstacles.push({ ...wall, id: 9000, x: 4.8, homeX: 4.8 });
     expect(frameKill(s, victim, killer).height).toBe(KILL_CAM.blockedHeight);
   });
 });
