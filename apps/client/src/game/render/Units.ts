@@ -4,7 +4,9 @@
 import * as THREE from "three";
 import { abilityById, getChampion, type Champion } from "@smash/content";
 import type { ChampionUnit, CompanionUnit } from "@smash/sim";
-import { ALLY, FOE, G, TAU, basic, rand, rgb, std, type RGB } from "./gfx.ts";
+import { ALLY, FOE, G, TAU, basic, rand, rgb, type RGB } from "./gfx.ts";
+import { characterModel } from "./characters.ts";
+import { addInk, inkMaterial, toon } from "./toon.ts";
 import type { Particles } from "./Particles.ts";
 import { Ragdoll, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
 
@@ -25,11 +27,11 @@ const SWING_TIME = 0.22;
 const SLOW_A = rgb("#80ccff");
 const SLOW_B = rgb("#1a3380");
 
-type Mats = THREE.MeshStandardMaterial[];
+type Mats = THREE.MeshToonMaterial[];
 
 function builder(body: THREE.Object3D, mats: Mats) {
-  const M = (color: number, o?: THREE.MeshStandardMaterialParameters) => {
-    const m = std(color, o);
+  const M = (color: number) => {
+    const m = toon(color);
     mats.push(m);
     return m;
   };
@@ -59,7 +61,7 @@ interface Rig {
 function buildPyra(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   // Copper, not gold: gold belongs to Grakk's palette (docs/ART_STYLE.md §3).
-  const copper = M(0xc8733a, { metalness: 0.55, roughness: 0.35 });
+  const copper = M(0xc8733a);
   add(new THREE.CylinderGeometry(0.3, 0.7, 1.3, 16), M(0x9b2f1f), 0, 0.65, 0);
   add(new THREE.CylinderGeometry(0.33, 0.36, 0.14, 16), copper, 0, 1.02, 0);
   add(G.sphere, M(0xa8382a), 0, 1.36, 0, [0.38, 0.32, 0.32]);
@@ -87,8 +89,8 @@ function buildPyra(body: THREE.Object3D, mats: Mats): Rig {
 
 function buildGrakk(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
-  const steel = M(0x8f9aa5, { metalness: 0.65, roughness: 0.35 });
-  const gold = M(0xc9a04a, { metalness: 0.7, roughness: 0.3 });
+  const steel = M(0x8f9aa5);
+  const gold = M(0xc9a04a);
   const leather = M(0x3a2a20);
   // Navy cloth and shield: Grakk's palette is steel, navy and gold (docs/ART_STYLE.md §3).
   const navy = M(0x24407a);
@@ -111,16 +113,16 @@ function buildGrakk(body: THREE.Object3D, mats: Mats): Rig {
   arm.position.set(0.55, 1.25, 0.05);
   body.add(arm);
   add(new THREE.CylinderGeometry(0.045, 0.05, 1.25, 6), M(0x4b2b17), 0, -0.12, 0.5, undefined, arm).rotation.x = Math.PI / 2;
-  add(G.box, M(0xd8dde2, { metalness: 0.8, roughness: 0.25 }), 0, -0.06, 1, [0.06, 0.46, 0.34], arm);
+  add(G.box, M(0xd8dde2), 0, -0.06, 1, [0.06, 0.46, 0.34], arm);
   return { arm, shield, focus: new THREE.Vector3(0, -0.06, 1), swingAxis: "y" };
 }
 
 function buildCairn(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   // Moss green, weathered stone and bronze: Cairn's palette (docs/ART_STYLE.md §3). Broad and square, like a tower.
-  const stone = M(0x8d9482, { roughness: 0.95 });
+  const stone = M(0x8d9482);
   const moss = M(0x5f8a45);
-  const bronze = M(0x9a6b3a, { metalness: 0.6, roughness: 0.4 });
+  const bronze = M(0x9a6b3a);
   const leather = M(0x3b3327);
   add(G.box, leather, -0.24, 0.36, 0, [0.3, 0.72, 0.34]);
   add(G.box, leather, 0.24, 0.36, 0, [0.3, 0.72, 0.34]);
@@ -149,7 +151,7 @@ function buildLune(body: THREE.Object3D, mats: Mats): Rig {
   // Lilac, deep indigo and silver: Lune's palette (docs/ART_STYLE.md §3). Slim, with a crescent over her head.
   const robe = M(0x3a2f7a);
   const lilac = M(0xb9a4ff);
-  const silver = M(0xd7dbe8, { metalness: 0.75, roughness: 0.25 });
+  const silver = M(0xd7dbe8);
   add(new THREE.CylinderGeometry(0.24, 0.62, 1.25, 16), robe, 0, 0.62, 0);
   add(new THREE.CylinderGeometry(0.27, 0.3, 0.12, 16), silver, 0, 1.0, 0);
   add(G.sphere, M(0x4a3d99), 0, 1.32, 0, [0.34, 0.3, 0.28]);
@@ -190,9 +192,9 @@ function buildGochu(body: THREE.Object3D, mats: Mats): Rig {
   // Chili-coral, cream noodles/headband and black cast-iron accents: Gochu's palette.
   // An upright crab, small and wiry (matches the portrait): two thin legs, a smooth shell chest, a head with tall
   // eye stalks and a chef headband, four arms: one big claw, one dainty claw, and a thinner pair below them.
-  const shell = M(0xe63b6e, { roughness: 0.45 });
-  const darkShell = M(0x9e1c47, { roughness: 0.6 });
-  const iron = M(0x281e24, { metalness: 0.6, roughness: 0.4 });
+  const shell = M(0xe63b6e);
+  const darkShell = M(0x9e1c47);
+  const iron = M(0x281e24);
   const cream = M(0xfff0d6);
   const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   // Two thin jointed legs on pointed feet, each a hip group so they can stride.
@@ -263,7 +265,7 @@ function buildGochu(body: THREE.Object3D, mats: Mats): Rig {
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   const wood = M(0x7a5232);
-  const straw = M(0xd8b56a, { roughness: 1 });
+  const straw = M(0xd8b56a);
   add(new THREE.CylinderGeometry(0.5, 0.6, 0.16, 14), wood, 0, 0.08, 0);
   add(new THREE.CylinderGeometry(0.09, 0.11, 1.9, 8), wood, 0, 0.95, 0);
   add(new THREE.CylinderGeometry(0.36, 0.3, 0.9, 12), straw, 0, 1.05, 0);
@@ -286,6 +288,33 @@ function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, focus: new THREE.Vector3(0, 1.2, 0.4), swingAxis: "x" };
 }
 
+/**
+ * A champion drawn from its glTF model (characters.ts has the contract), or null to use the placeholder. The model's
+ * top-level parts become the body's children, so the ragdoll can take them apart like a placeholder's.
+ */
+function buildFromModel(id: string, body: THREE.Object3D, mats: Mats): Rig | null {
+  const model = characterModel(id);
+  const arm = model?.getObjectByName("arm");
+  if (!model || !arm) return null;
+  // A skinned model stays in one piece: the ragdoll would otherwise tear the mesh from its bones.
+  let skinned = false;
+  model.traverse((o) => (skinned ||= (o as THREE.SkinnedMesh).isSkinnedMesh === true));
+  if (skinned) body.add(model);
+  else for (const part of [...model.children]) body.add(part);
+  body.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if (m instanceof THREE.MeshToonMaterial && !mats.includes(m)) mats.push(m);
+    }
+  });
+  // The wind-up glow sits at `focus`; a real model has no idle gem, the claw itself is the object.
+  const focus = arm.getObjectByName("focus")?.position.clone() ?? new THREE.Vector3(0, 0, 0.5);
+  // Code animation sets pivot rotations outright: start them from the model's rest pose.
+  const legs = ["leg_L", "leg_R"].map((n) => body.getObjectByName(n)).filter((l): l is THREE.Object3D => !!l);
+  return { arm, shield: body.getObjectByName("shield"), legs: legs.length ? legs : undefined, focus, swingAxis: "y" };
+}
+
 const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, dummy: buildDummy };
 
 /**
@@ -299,6 +328,8 @@ const VEIL_OPACITY: Record<VeilLook, number> = { none: 1, ghost: 0.35, shimmer: 
 export class ChampionView {
   readonly root = new THREE.Group();
   private veilLook: VeilLook = "none";
+  /** Where the off-hand prop rests; it pushes forward from there on a bash or a counter. */
+  private readonly shieldZ: number;
   private readonly veilMats: { mat: THREE.Material; opacity: number; transparent: boolean; depthWrite: boolean }[] = [];
   readonly champion: Champion;
   private readonly body = new THREE.Group();
@@ -330,7 +361,8 @@ export class ChampionView {
     this.body.rotation.order = "YXZ";
     this.body.scale.setScalar(1.22);
     this.root.add(this.body);
-    this.rig = (RIGS[u.champion] ?? buildDummy)(this.body, this.mats);
+    this.rig = buildFromModel(u.champion, this.body, this.mats) ?? (RIGS[u.champion] ?? buildDummy)(this.body, this.mats);
+    this.shieldZ = this.rig.shield?.position.z ?? 0;
 
     const ring = new THREE.Mesh(G.ring, basic(team, 0.95));
     ring.position.y = 0.03;
@@ -367,6 +399,7 @@ export class ChampionView {
     this.empower.scale.setScalar(0.5);
     this.empower.visible = false;
     this.rig.arm.add(this.empower);
+    addInk(this.body, inkMaterial());
     // Every material of the model, kept here: a ragdoll moves the meshes out of `root`, and the veil look must still
     // reach them (and be undone) while they are elsewhere.
     this.root.traverse((o) => {
@@ -502,7 +535,7 @@ export class ChampionView {
     const sw = this.swing / SWING_TIME;
     if (rig.swingAxis === "x") rig.arm.rotation.x = u.cast ? 0.75 : this.swing > 0 ? 0.9 * sw : 0;
     else rig.arm.rotation.y = u.channel ? 1.57 : u.cast ? 1.5 : this.swing > 0 ? 1.3 - 2.5 * (1 - sw) : 0.35;
-    if (rig.shield) rig.shield.position.z = 0.36 + (this.bash > 0 ? 0.35 : 0) + (u.counter > 0 ? 0.1 : 0);
+    if (rig.shield) rig.shield.position.z = this.shieldZ + (this.bash > 0 ? 0.35 : 0) + (u.counter > 0 ? 0.1 : 0);
     if (rig.gem) rig.gem.scale.setScalar(0.15 * (1 + Math.sin(time * 13) * 0.1));
 
     // Wind-up glow: grows with cast progress in the ability's colour, so every cast is visible on the caster.
@@ -599,8 +632,8 @@ export class CompanionView {
     } else if (kind === "boulder") {
       // A rock that walks: plates on a round back, curled up when it rolls.
       const { M, add } = builder(body, this.mats);
-      const rock = M(0x8d9482, { roughness: 1 });
-      const moss = M(0x5f8a45, { roughness: 1 });
+      const rock = M(0x8d9482);
+      const moss = M(0x5f8a45);
       add(G.sphere, rock, 0, 0.7, 0, [0.72, 0.66, 0.78]);
       add(G.sphere, moss, 0, 0.98, -0.12, [0.5, 0.36, 0.5]);
       add(G.box, rock, 0, 0.62, 0.62, [0.34, 0.3, 0.3]);
@@ -608,8 +641,8 @@ export class CompanionView {
     } else if (kind === "kimchiJar") {
       // Korean clay onggi jar with a tied chili-coral cloth lid.
       const { M, add } = builder(body, this.mats);
-      const clay = M(0x522b29, { roughness: 0.65 });
-      const iron = M(0x281e24, { metalness: 0.55, roughness: 0.45 });
+      const clay = M(0x522b29);
+      const iron = M(0x281e24);
       const cloth = M(0xff5c8a);
       const cream = M(0xfff0d6);
       add(new THREE.CylinderGeometry(0.42, 0.34, 0.72, 16), clay, 0, 0.42, 0);
@@ -634,7 +667,7 @@ export class CompanionView {
       const { M, add } = builder(body, this.mats);
       const fur = M(0x9a7650);
       const dark = M(0x4a3626);
-      const gold = M(0xc9a04a, { metalness: 0.7, roughness: 0.3 });
+      const gold = M(0xc9a04a);
       add(G.box, fur, 0, 0.62, 0, [0.42, 0.36, 0.95]);
       const head = new THREE.Group();
       head.position.set(0, 0.86, 0.55);
@@ -660,6 +693,7 @@ export class CompanionView {
       body.scale.setScalar(1.4);
       this.head = head;
     }
+    addInk(body, inkMaterial());
   }
 
   /** Height of the health bar anchor. */

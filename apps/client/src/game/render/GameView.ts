@@ -21,6 +21,7 @@ import { Fog } from "./Fog.ts";
 import { Fx } from "./Fx.ts";
 import { KILL_CAM, type KillShot } from "../killcam.ts";
 import { GOLD, ALLY, FOE, G, basic, clamp, rand, rgb, type RGB } from "./gfx.ts";
+import { setInkAmbient, setInkViewport } from "./toon.ts";
 import { Hazards } from "./Hazards.ts";
 import { Overlay } from "./Overlay.ts";
 import { Particles } from "./Particles.ts";
@@ -115,7 +116,9 @@ export class GameView {
     const scene = this.scene;
     scene.background = new THREE.Color(0x160e0a);
     scene.fog = new THREE.Fog(0x160e0a, 40, 78);
-    scene.add(new THREE.HemisphereLight(0xfff0dc, 0x3a2416, 1.25));
+    const hemi = new THREE.HemisphereLight(0xfff0dc, 0x3a2416, 1.25);
+    scene.add(hemi);
+    setInkAmbient(hemi);
     const sun = new THREE.DirectionalLight(0xffdcb0, 2.5);
     sun.position.set(-14, 30, 12);
     sun.castShadow = true;
@@ -191,6 +194,7 @@ export class GameView {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.particles.setViewport(h * this.renderer.getPixelRatio(), this.camera.fov);
+    setInkViewport(w, h, this.renderer.getPixelRatio());
   }
 
   /** Remembers where everything is before a tick, for render interpolation. */
