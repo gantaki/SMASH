@@ -117,7 +117,7 @@ Rules that follow from this:
 | Stance / self-buff | Counter, Flame Shield | Timed windows. |
 | Channel | Whirlwind | Unstoppable, damage pulses. |
 | Raised wall | Raise Wall, Colosseum | A wall (or a ring of them) that stands for a few seconds: blocks both sides, can be broken, can be slammed into. Telegraph: its footprint. |
-| Charge | Ram | A run along the ground that carries the first enemy in front of it: into a wall it is a slam, over a hole a fall. The charger falls too if he runs over a hole. |
+| Charge | Ram | A short wind-up with the path drawn on the ground, then a run that carries the first enemy in front of it: into a wall it is a slam, over a hole a fall. The charger falls too if he runs over a hole. |
 | Brace | Stoneskin | A second of taking nothing (no damage, no control) and not moving (walking into him moves the walker), then a burst that throws everyone back. The burst's area fills up as it comes. |
 | Ground line | Shatter | A shock along a line: strikes the ground (cracks every tile it crosses), and bursts the caster's own wall if one stands on it. |
 | Lift and throw | Lift | Picks up the crate under the cursor; a second press throws it. No crate, no cast. |
@@ -145,7 +145,7 @@ Each champion has a **unique companion** (more per champion later). Design rule:
 |---|---|---|---|---|
 | **Wisp** (Огонёк), flies | Pyra | 40 | Flies to a point (max 11 m) and holds it for 6 s as a sentry, shooting sparks (4 dmg every 0.8 s, range 9 m). cd 4.4 s | **Fireball through the Wisp splits into 3** (12 dmg + burn 3/s for 2 s each) |
 | **Hound** (Гончая) | Grakk | 55 | Sprints to a point (max 11 m); on contact bites 8 dmg and **pins (root) 0.8 s**, then fights for 3 s (5 dmg/s). cd 6 s | **Harpoon hitting the Hound pulls Grakk to it** (gap closer) |
-| **Boulder** (Валун) | Cairn | 80 | Rolls in a straight line to a point (max 12 m), bouncing off walls up to twice (each bounce adds 4 m): 14 dmg and a 3 m knockback (slam) to whoever it runs over; then lies there as cover for 4 s. cd 6 s | **Billiards**: a wall raised at an angle sends it round a corner into the enemy, and the enemy into something solid |
+| **Boulder** (Валун) | Cairn | 80 | Curls up for 0.3 s where it appears, its path drawn on the ground, then rolls in a straight line to a point (max 12 m), bouncing off walls up to twice (each bounce adds 4 m): 14 dmg and a 3 m knockback (slam) to whoever it runs over; then lies there as cover for 4 s. cd 6 s | **Billiards**: a wall raised at an angle sends it round a corner into the enemy, and the enemy into something solid |
 | **Moon** (Луна), flies | Lune | 45 | Flies to a point (max 11 m) and is a gravity well for 3 s, r 5 m: enemies drift toward it at 2.6 m/s, crates are flung at it at 10 m/s and hit who is in the way. cd 6 s | Drags the enemy off the spot they chose, toward a hole, into a Maelstrom, or into the path of the crates it pulls |
 
 ### 2.2 Obstacles (prototype, under playtest)
@@ -182,7 +182,7 @@ What a knockback or a pull can do with the arena:
 Rules that keep it fair:
 
 - **Every kit can move an enemy** at least once (a knockback or a pull), and every kit has an answer: a mobility skill on Space and a defensive skill on Q (§3). `content.test.ts` checks the first half.
-- Knockbacks are telegraphed like every other attack: a wind-up, a cone or circle on the ground, a sound.
+- Knockbacks are telegraphed like every other attack: a wind-up, a cone, line or circle on the ground, a sound. With holes in the floor any shove can be a kill, so `content.test.ts` enforces it: a charge has a wind-up, a rolling companion curls up first, and the only shove allowed without warning is a short one (3 m at most) on the defensive Q.
 - `weight` divides the distance: Grakk (1.2) flies 17% less than the number on the ability, Pyra (0.9) 11% further. `unstoppable` ignores knockback and pull entirely.
 - Forced movement cancels a cast in progress, so a shove is also an interrupt.
 - Typical distance is 3–5 m: enough to cross one hazard line, not enough to cross the arena.
@@ -270,7 +270,7 @@ HP 170 · speed 6.0 m/s · weight 0.9 (light: shoved 11% further). Kites, applie
 | LMB | Fire Bolt | Projectile | Wind-up 0.3 s (move ×0.55), 19.3 m/s, range 13 m, 11 dmg + fading snare 25% over 0.7 s, cd 0.31 s |
 | RMB | Fireball | Heavy projectile | Wind-up 0.6 s (move ×0.4), 14.5 m/s, range 15 m, 20 dmg + burn 4/s for 3 s, cd 4.4 s. Splits into 3 when passing through the Wisp |
 | Space | Blink | Teleport to cursor | Up to 7 m, cd 7 s |
-| Q | Flame Shield | Knockback + shield | Enemies within 3.4 m: 6 dmg, knocked back 5 m (slam); pushes crates; shield 25 for 2.5 s, cd 9.5 s |
+| Q | Flame Shield | Knockback + shield | Instant. Enemies within 3.4 m: 6 dmg, knocked back **3 m** (slam); pushes crates; shield 25 for 2.5 s, cd 9.5 s. (It was 5 m before the floor could be broken: an instant, unannounced shove that long is a ring-out button.) |
 | E | Ring of Fire | Delayed AoE at cursor | Wind-up 0.2 s, max range 11 m, r 2.6 m, delay 0.85 s, 18 dmg + stun 0.8 s, **floor 50**, cd 8 s |
 | R | Wisp | Companion command | See §2.1 |
 | X | Meteor | Big delayed AoE | 100 energy, wind-up 0.3 s, max range 13 m, r 3.6 m, delay 1.2 s, 45 dmg + stun 0.5 s, **floor 100** (the crater drops) |
@@ -291,13 +291,13 @@ HP 220 · speed 6.4 m/s · weight 1.2 (heavy: shoved 17% less). Closes distance,
 
 ### Cairn — Mason, melee
 
-HP 225 · speed 5.9 m/s · weight 1.25 (the heaviest: shoved 20% less). Rebuilds the arena to suit him and drives the enemy into it. The toughest and the slowest; no stun of his own: his damage is in his maul and in slams.
+HP 240 · speed 5.9 m/s · weight 1.25 (the heaviest: shoved 20% less). Rebuilds the arena to suit him and drives the enemy into it. The toughest and the slowest; no stun of his own: his damage is in his maul and in slams.
 
 | Slot | Ability | Behaviour | Starting values |
 |---|---|---|---|
-| LMB | Maul | Melee cone | Wind-up 0.32 s (move ×0.8), range 3 m, ±55°, 16 dmg + fading snare 25% over 0.6 s, cd 0.42 s. Bats crates away (9 m/s: enough to hurt who they reach) |
+| LMB | Maul | Melee cone | Wind-up 0.32 s (move ×0.8), range 3 m, ±55°, 18 dmg + fading snare 25% over 0.6 s, cd 0.42 s. Bats crates away (9 m/s: enough to hurt who they reach) |
 | RMB | Raise Wall | Raised wall | Wind-up 0.35 s, up to 7 m away, 3 m wide across the aim, 40 HP, stands 5 s, at most two (a third crumbles the oldest), cd 5 s |
-| Space | Ram | Charge | 2–6 m (to the cursor) at 20 m/s. First enemy: 12 dmg, carried to the end of the charge and 1.5 m further; **slam: stun 1 s, +10 dmg**. Shoves crates, cd 7 s |
+| Space | Ram | Charge | **Wind-up 0.22 s** (move ×0.5) with its path drawn on the ground, then 2–6 m (to the cursor) at 20 m/s. First enemy: 12 dmg, carried to the end of the charge and 1.5 m further; **slam: stun 1 s, +10 dmg**. Shoves crates, cd 7 s |
 | Q | Stoneskin | Brace | 1 s: no damage, no control, no movement; then r 3 m: 6 dmg + knockback 3 m (slam). The answer to a Leap or a Meteor, cd 9.5 s |
 | E | Shatter | Ground line | Wind-up 0.4 s, 8 m long, 1.8 m wide, 22 dmg + slow 35% 1.2 s, **floor 50** on every tile it crosses (not the one he stands on). His own wall on the line bursts: r 3 m, 14 dmg + knockback 3.5 m away from the wall. cd 8 s |
 | R | Boulder | Companion command | See §2.1 |
@@ -309,9 +309,9 @@ HP 170 · speed 6.5 m/s · weight 0.85 (the lightest: shoved 18% further). Barel
 
 | Slot | Ability | Behaviour | Starting values |
 |---|---|---|---|
-| LMB | Moonshard | Projectile | Wind-up 0.22 s (move ×0.65), 24 m/s, range 11 m, 10 dmg + fading snare 30% over 0.6 s, cd 0.28 s |
-| RMB | Lift | Lift and throw | Wind-up 0.15 s. Picks up a crate within 2 m of the cursor and 9 m of her; second press throws it at 17 m/s (12 dmg + knockback 2.5 m, as any flying crate); put down after 2 s if not thrown. cd 5 s from the pick-up |
-| Space | Shift | Swap | Wind-up 0.2 s, up to 8 m, in plain sight: trades places with an enemy, an ally, a companion or a crate. Not with a unit in the air or one that cannot be moved. cd 7 s |
+| LMB | Moonshard | Projectile | Wind-up 0.22 s (move ×0.65), 24 m/s, range 11 m, 8 dmg + fading snare 30% over 0.6 s, cd 0.28 s. The weakest basic attack in the game (16 dmg/s), on purpose |
+| RMB | Lift | Lift and throw | Wind-up 0.25 s. Picks up a crate within 2.5 m of the cursor and 9 m of her; second press throws it at 17 m/s (12 dmg + knockback 2.5 m, as any flying crate); put down after 2 s if not thrown. cd 5 s from the pick-up |
+| Space | Shift | Swap | Wind-up 0.25 s, up to 8 m, in plain sight: trades places with an enemy, an ally, a companion or a crate (the one nearest the cursor, within 2.6 m of it). Not with a unit in the air or one that cannot be moved, and **not while she stands on a crumbling tile**: a floor about to drop cannot be handed to someone else. cd 7 s |
 | Q | Float | Float | 1.5 s, move ×1.1: no knockback, no pull, no falling, passes over crates; cannot cast. cd 9.5 s |
 | E | Surge | Melee cone | Wind-up 0.25 s, range 3.2 m, ±45°, 10 dmg + knockback 3.5 m; crates fly about 7 m. cd 6.5 s |
 | R | Moon | Companion command | See §2.1 |
@@ -349,7 +349,7 @@ Rules for inventing a champion. How one is drawn (line, palettes, portraits, ico
 
 Same rules as players, no cheating: a bot produces the same per-tick input a human does (move, aim, pressed slots) and waits out the same wind-ups. Ability usage is decided per ability kind, so a champion built from existing kinds gets a working bot. Difficulty scales reaction time, aim error, target leading, dodge chance and ability use rate. Behaviours: keep preferred range, strafe, dodge projectiles and AoEs, use mobility/counter defensively, contest the orb, avoid the zone and erupting rifts, command the companion, attack the player's companion when it is close, shoot through breakable wood cover, look for slams (Shield Bash / Flame Shield with a wall behind the target). Grakk bot combos *Hound pins → Harpoon to the Hound*.
 
-Per kind, for the newer mechanics: a wall goes behind the enemy (something to slam them into) or in front of a heavy shot being wound up; a charge is used when it ends on floor, and eagerly when the enemy would be carried into a wall or a hole; a brace answers a hit it sees coming or a Leap landing on it, never on a tile that is about to drop; a held crate is thrown as soon as there is a line; a float answers a shove or a hook being wound up; a swap gets a bot off a doomed tile by giving the tile to the enemy. In 2v2 a bot fights the nearest enemy still standing.
+Per kind, for the newer mechanics: a wall goes behind the enemy (something to slam them into) or in front of a heavy shot being wound up; a charge is used when it ends on floor, and eagerly when the enemy would be carried into a wall or a hole; a brace answers a hit it sees coming or a Leap landing on it, never on a tile that is about to drop; a held crate is thrown as soon as there is a line; a float answers a shove or a hook being wound up, or gets a bot off a tile that is about to drop; a swap takes a bot away from an enemy on top of it, to the crate furthest from that enemy. A charge is started only from close or at an enemy who cannot step aside, and is kept on the enemy through its wind-up. In 2v2 a bot fights the nearest enemy still standing.
 
 Bots and the abyss (§2.4): a bot predicts its own path a third of a second ahead (with its momentum) and steers around holes, crumbling tiles and gaps in the wall; walks off a crumbling tile by the shortest way and jumps off if walking is too slow; never blinks or leaps onto a hole. It looks for ring-outs: it shoves when the enemy has a hole or a gap behind them, and throws the Harpoon when there is a hole between the two of them.
 
@@ -504,7 +504,7 @@ tests/           repo-wide guards (architecture rules)
 - 3D character pipeline: who makes models and animations (Mixamo, AI-generated, outsourced)?
 - Companions are summon-only now (§2.1). Does a companion that is on the field for 3–6 s per 25 energy still feel like *your* companion, or like one more ability with a model? Should the cheapest thing it does (the Wisp's sparks) go up to make the summon worth it?
 - Crates are ammunition that runs out (40 HP, no respawn). Four per round is little for Lune, whose Lift needs one: more crates on the arena, or a crate drop during the round?
-- Cairn and Lune are first drafts. In bot batches (normal, 40 matches a pairing) Cairn, as a melee champion, wins 47% against Grakk, 45% against Pyra and 40% against Lune; Lune wins 45% against Pyra and 37% against Grakk. Cairn mirrors end in the abyss far more than anything else (24% ring-outs, 12% falls on their own): two crossing Shatters open the floor in the first seconds. Lune bots still fall on their own in 9% of mirror rounds. Bots do not play walls, swaps or crates the way a person would, so these say more about the bots than about the kits: playtest before tuning.
+- Cairn and Lune are first drafts, and after the Ram and the Boulder got their wind-ups the bots that play them are the weakest: in bot batches (normal, 40 matches a pairing) Cairn wins 47% against Grakk, 22% against Pyra and 60% against Lune; Lune wins 17% against Pyra and 5% against Grakk (her basic attack is the weakest in the game by design, and it is most of what a bot does with her). Cairn mirrors still end in the abyss far more than anything else. Bots do not play walls, swaps, crates or a telegraphed charge the way a person would, so these say more about the bots than about the kits: playtest before tuning.
 - Lune's Shift moves two units at once: a mis-predicted swap will snap on the guest in online play. Not tested online yet.
 - 2v2: with four ground-strikers the floor may go too fast, and a Colosseum or a Maelstrom catches two. Is 100 HP per tile still right for four players? Should allies' walls block allies?
 - Slam frequency: with this obstacle density, are slams too common?

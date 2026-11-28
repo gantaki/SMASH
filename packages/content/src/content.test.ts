@@ -105,6 +105,23 @@ describe("champion content", () => {
         }
       });
 
+      it("announces whatever can throw an enemy into the abyss: a wind-up, or a short shove from the defensive slot", () => {
+        // A shove that comes with no warning is allowed only on Q, the defensive answer, and only a short one.
+        const UNANNOUNCED_SHOVE = 3;
+        for (const slot of ABILITY_SLOTS) {
+          const a = c.abilities[slot]!;
+          if (a.kind === "dash") expect(a.castTime ?? 0, a.id).toBeGreaterThan(0);
+          const shoves = onHits(a).some((h) => h.knockback !== undefined || h.pull !== undefined);
+          const warned = (a.castTime ?? 0) > 0 || a.kind === "brace" || a.kind === "leap" || a.kind === "counter";
+          if (shoves && !warned) {
+            expect(slot, a.id).toBe("q");
+            for (const h of onHits(a)) if (h.knockback) expect(h.knockback.distance, a.id).toBeLessThanOrEqual(UNANNOUNCED_SHOVE);
+          }
+        }
+        const cmd = c.companion!.command;
+        if (cmd.kind === "roll") expect(cmd.windup, c.companion!.id).toBeGreaterThan(0);
+      });
+
       it("keeps every dangerous ability dodgeable (pillar: readable and dodgeable)", () => {
         // From the button press to the hit at mid range there must be time to react and step aside.
         const REACTION = 0.3;

@@ -8,6 +8,8 @@ import { championById, creditOf, unitById, type ChampionUnit, type CompanionUnit
 
 export type Target = Unit | "orb";
 
+/** A forced movement with less than this left is over (numerical: 0.2 s is not a whole number of ticks in floating point). */
+const FORCED_EPS = 1e-9;
 /** Gap left between a champion and the crate it puts down or throws (numerical, so they do not start overlapped). */
 const HELD_GAP = 0.15;
 /** Where a released crate goes when the spot in front is taken: angles from the facing, tried in this order. */
@@ -290,8 +292,10 @@ export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: 
 export function moveForced(ctx: Ctx, t: Unit): void {
   const f = t.forced;
   if (!f) return;
-  t.x += f.vx * ctx.dt;
-  t.z += f.vz * ctx.dt;
+  // The last step is cut to what is left, so a shove covers exactly the distance it was given.
+  const dt = Math.min(ctx.dt, Math.max(0, f.time));
+  t.x += f.vx * dt;
+  t.z += f.vz * dt;
   f.time -= ctx.dt;
   if (f.kind === "knock") {
     for (const o of ctx.state.obstacles) {
@@ -310,7 +314,7 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       return;
     }
   }
-  if (f.time <= 0) t.forced = null;
+  if (f.time <= FORCED_EPS) t.forced = null;
 }
 
 /** `rimSegment`: the section of the arena wall that was hit, or -1 when it was an obstacle. */

@@ -66,6 +66,9 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
     c.bounces = 0;
     c.rolledOver = [];
     c.mode = "roll";
+    // It curls up first: the time everyone has to read where it is going.
+    c.modeTime = cmd.windup;
+    c.face = Math.atan2(c.rollX, c.rollZ);
   } else {
     // A walking companion sent onto a hole goes to the nearest floor instead.
     if (!def.flying && !safeAt(state, t.x, t.z)) t = nearestSafe(state, t.x, t.z) ?? t;
@@ -135,6 +138,10 @@ function pushOut(ctx: Ctx, c: CompanionUnit, flying: boolean): Vec2 {
 function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): void {
   const cmd = def.command;
   if (cmd.kind !== "roll") return;
+  if (c.modeTime > 0) {
+    c.modeTime -= ctx.dt;
+    return;
+  }
   const step = Math.min(c.travel, def.commandSpeed * ctx.state.tuning.moveSpeed * slowFactor(c) * ctx.dt);
   // Like any walking companion it does not go off the floor by itself: at the edge of a hole it stops.
   if (safeAt(ctx.state, c.x, c.z) && !safeAt(ctx.state, c.x + c.rollX * (step + ROLL_LOOK), c.z + c.rollZ * (step + ROLL_LOOK))) {

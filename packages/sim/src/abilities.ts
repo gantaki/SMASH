@@ -28,7 +28,7 @@ import {
 } from "./combat.ts";
 import { commandCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
-import { rimPenetration, rimPoint, solidAt, tileAt } from "./floor.ts";
+import { rimPenetration, rimPoint, safeAt, solidAt, tileAt } from "./floor.ts";
 import { blocker, obstacleDistance, obstaclePenetration, reach, segmentHitsObstacle } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { spawnProjectile } from "./projectiles.ts";
@@ -65,9 +65,12 @@ export function liftTarget(state: MatchState, u: ChampionUnit, a: LiftAbility): 
 
 /**
  * What a swap would trade places with: the unit or crate nearest the cursor, within range and in plain sight.
- * Not a unit in the air, and not an enemy that cannot be moved (unstoppable, braced, floating).
+ * Not a unit in the air, and not an enemy that cannot be moved (unstoppable, braced, floating). Nothing at all
+ * while the caster's own tile is crumbling.
  */
 export function swapTarget(state: MatchState, u: ChampionUnit, a: SwapAbility): { unit: Unit | null; obstacle: Obstacle | null } | null {
+  // Not from a tile that is crumbling (or from no floor at all): the one swapped in would have no time to leave it.
+  if (!safeAt(state, u.x, u.z)) return null;
   let unit: Unit | null = null;
   let obstacle: Obstacle | null = null;
   let bestD = a.pickRadius;

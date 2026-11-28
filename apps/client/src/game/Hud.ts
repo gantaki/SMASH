@@ -97,7 +97,11 @@ export class Hud {
       let text = "";
       const cd = me.cooldowns[slot];
       const paid = !a.energyCost || me.energy >= a.energyCost;
-      if (a.kind === "companionCommand" && pet?.kind === "companion" && pet.respawn > 0) {
+      if (a.kind === "lift" && me.held) {
+        // A crate is overhead: the same key throws it now, whatever the cooldown says.
+        p = 0;
+        text = "↗";
+      } else if (a.kind === "companionCommand" && pet?.kind === "companion" && pet.respawn > 0) {
         // The companion was killed: the slot counts down until it can be summoned again.
         p = pet.respawn / rules.companion.respawn;
         text = String(Math.ceil(pet.respawn));
@@ -109,7 +113,7 @@ export class Hud {
         p = a.energyCost ? 1 - me.energy / a.energyCost : 0;
       }
       view.el.style.setProperty("--p", Math.max(0, Math.min(1, p)).toFixed(3));
-      view.el.classList.toggle("ready", slot === "ultimate" && full);
+      view.el.classList.toggle("ready", (slot === "ultimate" && full) || (a.kind === "lift" && !!me.held));
       view.el.classList.toggle("broke", !paid);
       view.el.classList.toggle("casting", me.cast?.slot === slot);
       if (view.last !== text) {

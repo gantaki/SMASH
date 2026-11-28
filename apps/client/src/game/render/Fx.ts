@@ -40,6 +40,17 @@ interface CastView {
   abilityId: string;
   progress: THREE.Object3D;
   kind: Ability["kind"];
+  /** For a telegraph whose length follows the cursor (a charge): the part that is stretched along it. */
+  stretch?: THREE.Object3D;
+}
+
+/** A strip on the ground from a point along a direction: the path of a charge, a roll, a pounce. */
+interface StripView {
+  group: THREE.Group;
+  /** Scaled along z to the strip's length. */
+  stretch: THREE.Group;
+  /** Scaled along z from 0 to 1 as the moment comes. */
+  fill: THREE.Mesh;
 }
 
 interface AreaView {
@@ -60,6 +71,8 @@ export class Fx {
   private readonly braces = new Map<number, AreaView>();
   private readonly arenas = new Map<number, AreaView>();
   private readonly wells = new Map<number, AreaView>();
+  /** Where a commanded companion is about to go: the Boulder's roll, the Hound's pounce. */
+  private readonly paths = new Map<number, StripView>();
   private readonly channels = new Map<number, AreaView>();
   private readonly flash = new THREE.PointLight(0xffa050, 0, 22, 1.6);
   private flashT = 0;
@@ -280,6 +293,10 @@ export class Fx {
       }
       group.add(base, fill);
       progress = fill;
+    } else if (a.kind === "dash") {
+      // The path of the charge, as wide as the charger: it follows the cursor, so its length is set every frame.
+      const strip = this.makeStrip(u.team, a.color, u.radius * 2);
+      return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch };
     } else if (a.kind === "wall") {
       // The footprint of the wall: across the line of aim.
       const base = new THREE.Mesh(G.line, basic(team, 0.75));
@@ -301,6 +318,28 @@ export class Fx {
     } else return null;
     this.group.add(group);
     return { group, abilityId: a.id, progress, kind: a.kind };
+  }
+
+  /** A strip of the given width starting at the group's origin and running along +z; its length is `stretch.scale.z`. */
+  private makeStrip(team: 0 | 1, color: THREE.ColorRepresentation, width: number): StripView {
+    const tc = this.teamColor(team);
+    const group = new THREE.Group();
+    const stretch = new THREE.Group();
+    const base = new THREE.Mesh(G.line, basic(tc, 0.2));
+    base.scale.set(width, 1, 1);
+    const fill = new THREE.Mesh(G.line, basic(color, 0.5, true));
+    fill.scale.set(width, 1, 0.01);
+    fill.position.y = 0.005;
+    for (const sx of [-1, 1]) {
+      const side = new THREE.Mesh(G.line, basic(tc, 0.7));
+      side.scale.set(0.06, 1, 1);
+      side.position.set((sx * width) / 2, 0.008, 0);
+      stretch.add(side);
+    }
+    stretch.add(base, fill);
+    group.add(stretch);
+    this.group.add(group);
+    return { group, stretch, fill };
   }
 
   private makeArea(radius: number, team: 0 | 1, color: string, withFill: boolean): AreaView {
@@ -393,6 +432,15 @@ export class Fx {
       v.closing.material.opacity = 0.25 + 0.65 * k;
       // The edge pulses faster as the explosion approaches.
       v.edge.material.opacity = 0.7 + 0.3 * Math.sin(time * (8 + 26 * k));
+      if (g.drag > 0 && dt > 0) {
+        // A whirl: streaks run from the rim to the middle, the way everything inside is being dragged.
+        const col = rgb(abilityById(g.abilityId)?.color ?? "#8f73ff");
+        for (let i = 0; i < 4; i++) {
+          const a = Math.random() * Math.PI * 2;
+          const r = g.radius * (0.55 + 0.45 * Math.random());
+          this.particles.emit(g.x + Math.cos(a) * r, 0.25, g.z + Math.sin(a) * r, { spd: g.drag * 1.6, dx: -Math.cos(a), dz: -Math.sin(a), cone: 0, col, col2: rgb("#f1ecff"), life: 0.35, size: 0.4 });
+        }
+      }
       if (v.meteor) {
         v.meteor.position.set(g.x + 7 * (1 - k), 20 * (1 - k) + 0.5, g.z - 5 * (1 - k));
         if (dt > 0) this.particles.emit(v.meteor.position.x, v.meteor.position.y, v.meteor.position.z, { n: 5, spd: 1, col: rgb("#ffb24d"), col2: rgb("#991400"), life: 0.55, size: 1.1, jit: 0.6 });
@@ -440,6 +488,12 @@ export class Fx {
             v.group.visible = !!t;
             if (t) v.group.position.set(t.x, 0.04, t.z);
             v.progress.scale.setScalar(Math.max(0.01, 1.1 * k));
+          } else if (a.kind === "dash") {
+            const t = reach(u, u.aim, a.maxRange);
+            v.group.position.set(p.x, 0.04, p.z);
+            v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
+            if (v.stretch) v.stretch.scale.z = Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
+            v.progress.scale.z = Math.max(0.01, k);
           } else {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
@@ -515,6 +569,33 @@ export class Fx {
       v.fill?.scale.setScalar(def.command.radius * (1 - ((time * 0.9) % 1)));
     }
     this.prune(this.wells, seen);
+
+    // Commanded companions announce where they are going: the Boulder's path while it curls up and while it rolls,
+    // the line of the Hound's pounce.
+    seen.clear();
+    for (const c of state.units) {
+      if (c.kind !== "companion" || c.dead || (c.mode !== "roll" && c.mode !== "go")) continue;
+      const owner = state.units.find((u) => u.id === c.owner);
+      const def = owner?.kind === "champion" ? getChampion(owner.champion).companion : undefined;
+      const cmd = def?.command;
+      if (!def || (cmd?.kind !== "roll" && cmd?.kind !== "pounce")) continue;
+      seen.add(c.id);
+      let v = this.paths.get(c.id);
+      if (!v) this.paths.set(c.id, (v = this.makeStrip(c.team, def.color, c.radius * 2)));
+      const q = pos(c);
+      v.group.position.set(q.x, 0.04, q.z);
+      if (cmd.kind === "roll") {
+        v.group.rotation.y = Math.atan2(c.rollX, c.rollZ);
+        v.stretch.scale.z = Math.max(0.01, c.travel);
+        v.fill.scale.z = cmd.windup > 0 ? Math.max(0.01, 1 - Math.max(0, c.modeTime) / cmd.windup) : 1;
+      } else {
+        const d = Math.hypot(c.tx - q.x, c.tz - q.z);
+        v.group.rotation.y = Math.atan2(c.tx - q.x, c.tz - q.z);
+        v.stretch.scale.z = Math.max(0.01, d);
+        v.fill.scale.z = 1;
+      }
+    }
+    this.prune(this.paths, seen);
   }
 
   clear(): void {
@@ -529,6 +610,7 @@ export class Fx {
     this.prune(this.braces, none);
     this.prune(this.arenas, none);
     this.prune(this.wells, none);
+    this.prune(this.paths, none);
   }
 }
 

@@ -17,6 +17,8 @@ export interface Pose {
 const FLASH_TIME = 0.12;
 /** How high a floating champion hangs above the ground. */
 const HOVER_HEIGHT = 0.9;
+/** Size of the team ring under a champion. */
+const RING_SCALE = 1.08;
 const COMPANION_FALL_TIME = 1.4;
 const COMPANION_FALL_GRAVITY = 24;
 const SWING_TIME = 0.22;
@@ -233,7 +235,7 @@ export class ChampionView {
 
     const ring = new THREE.Mesh(G.ring, basic(team, 0.95));
     ring.position.y = 0.03;
-    ring.scale.setScalar(1.08);
+    ring.scale.setScalar(RING_SCALE);
     this.root.add(ring);
     this.ring = ring;
     const arrow = new THREE.Mesh(G.arrow, basic(team, 0.95));
@@ -331,6 +333,10 @@ export class ChampionView {
     root.position.set(pose.x, this.height, pose.z);
     // The ring stays on the ground under a floating champion: it marks where she really is.
     this.ring.position.y = 0.03 - (u.leap ? 0 : this.lift);
+    // ...and it closes in as the float runs out: when it is gone, she comes down, floor or no floor.
+    const hover = u.hoverSlot ? this.champion.abilities[u.hoverSlot] : undefined;
+    const left = hover?.kind === "hover" && u.hover > 0 ? Math.min(1, u.hover / hover.duration) : 1;
+    this.ring.scale.setScalar(RING_SCALE * (0.45 + 0.55 * left));
 
     if (u.dead) {
       const k = Math.min(1, u.deadTime / 0.5);

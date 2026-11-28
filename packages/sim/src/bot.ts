@@ -374,6 +374,21 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
 
   // ---------- ranged champions peel when the enemy is on top of them ----------
   const shoveSlot = findSlot(b, (a) => a.kind === "cone" && !!a.onHit.knockback);
+  const swap = swapSlot ? abilityOf(b, swapSlot) : undefined;
+  if (ranged && d < 3.3 && acting && swapSlot && swap?.kind === "swap" && safeAt(state, b.x, b.z) && rng.next() < D.dodge * dt * 4) {
+    // Out of reach in one move: trade places with the crate furthest from the enemy.
+    let far: { x: number; z: number } | null = null;
+    let best = 5;
+    for (const o of state.obstacles) {
+      const od = Math.hypot(o.x - p.x, o.z - p.z);
+      if (o.kind !== "crate" || !o.alive || od <= best || Math.hypot(o.x - b.x, o.z - b.z) > swap.maxRange || !safeAt(state, o.x, o.z)) continue;
+      const between = blocker(state, b, o);
+      if (between && between !== o) continue;
+      best = od;
+      far = o;
+    }
+    if (far) return press(swapSlot, far);
+  }
   if (ranged && d < 3.3 && acting) {
     const cone = shoveSlot ? abilityOf(b, shoveSlot) : undefined;
     if (shoveSlot && cone?.kind === "cone" && d < cone.range) {
@@ -413,15 +428,11 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (away) return away;
     }
   }
-  if (dropIn < Infinity && acting && (swapSlot || hoverSlot)) {
+  if (dropIn < Infinity && acting && hoverSlot) {
     const t = nearestSafe(state, b.x, b.z);
     const speed = getChampion(b.champion).stats.moveSpeed * state.tuning.moveSpeed;
-    if (t && Math.hypot(t.x - b.x, t.z - b.z) / speed > dropIn - FLOOR_PANIC) {
-      // Walking will not make it. Trade places with the enemy, who gets the tile that is going; or float off it.
-      const sw = swapSlot ? abilityOf(b, swapSlot) : undefined;
-      if (swapSlot && sw?.kind === "swap" && d < sw.maxRange && safeAt(state, p.x, p.z) && clearLine(state, b, p)) return press(swapSlot, p);
-      if (hoverSlot && dropIn < 0.4) return press(hoverSlot, t);
-    }
+    // Walking will not make it: float off the tile. (A swap does not work from a tile that is going.)
+    if (t && hoverSlot && Math.hypot(t.x - b.x, t.z - b.z) / speed > dropIn - FLOOR_PANIC && dropIn < 0.4) return press(hoverSlot, t);
   }
 
   // ---------- pick a target ----------
@@ -447,6 +458,22 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // While winding up, keep tracking the target with the right lead for that ability.
   if (b.cast) {
     const a = abilityOf(b, b.cast.slot);
+    if (a?.kind === "dash") {
+      // Keep the charge on the enemy as they move, the same length as it was planned, as long as the new way is
+      // floor all along; otherwise keep the way that was checked, and call the charge off if that one is gone too.
+      const len = Math.max(a.minRange, Math.min(a.maxRange, Math.hypot(b.aim.x - b.x, b.aim.z - b.z)));
+      const to = leadAim(b, ai, D, tgt, b.cast.time);
+      const tl = Math.hypot(to.x - b.x, to.z - b.z) || 1;
+      const tracked = { x: b.x + ((to.x - b.x) / tl) * len, z: b.z + ((to.z - b.z) / tl) * len };
+      const open = (end: Vec2) => safeAt(state, end.x, end.z) && pathSolid(state, b.x, b.z, end.x, end.z);
+      const planned = reach(b, b.aim, a.maxRange);
+      if (targetIsEnemy && open(tracked)) input.aim = tracked;
+      else {
+        input.aim = { ...b.aim };
+        if (!open(planned) && b.cancelLock <= 0) input.cancel = true;
+      }
+      return input;
+    }
     const left = a ? timeToHit(a, td, 0, speedScale) + b.cast.time : 0;
     input.aim = leadAim(b, ai, D, tgt, left);
     // Cancel a wind-up that can no longer connect: the target walked out of a melee arc or behind stone.
@@ -557,6 +584,10 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         });
         if (run === undefined) break;
         const carried = run - d + a.carry.beyond;
+        // A charge is wound up in plain sight: from far away the enemy just steps aside. It is worth starting only
+        // from close, or at someone who cannot step aside.
+        const lands = d < 4.2 || controlled || p.slow > 0;
+        if (!lands) break;
         const chance = ringOut(carried) ? dt * 25 : wallBehind(state, b, p, carried) ? dt * 6 : dt * 0.9 * D.rate;
         if (rng.next() < chance) return press(slot, { x: b.x + nx * run, z: b.z + nz * run });
         break;

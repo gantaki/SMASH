@@ -60,6 +60,7 @@ export const boulder: CompanionDef = {
   attack: { kind: "none" },
   command: {
     kind: "roll",
+    windup: 0.3,
     minRange: 4,
     maxRange: 12,
     bounces: 2,

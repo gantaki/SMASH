@@ -982,6 +982,21 @@ describe("destructible arena", () => {
   });
 });
 
+describe("Pyra's Flame Shield", () => {
+  it("is instant, so it only makes room: a short shove, weight and all", () => {
+    const shield = pyra.abilities.q!;
+    if (shield.kind !== "nova" || !shield.onHit.knockback) throw new Error("expected a nova with a knockback");
+    expect(shield.castTime ?? 0).toBe(0);
+    const s = scene("pyra", "grakk");
+    place(s.a, -4.5, 10);
+    place(s.b, -4.5, 8);
+    s.press(0, "q", -4.5, 8);
+    s.run(1);
+    expect(8 - s.b.z).toBeCloseTo(shield.onHit.knockback.distance / grakk.stats.weight, 1);
+    expect(8 - s.b.z).toBeLessThan(3);
+  });
+});
+
 describe("crates", () => {
   it("take damage from what hits them, break, and stay broken", () => {
     const s = scene();
@@ -1202,6 +1217,27 @@ describe("Cairn", () => {
     expect(h.a.dead).toBe(false);
   });
 
+  it("winds the Ram up like any other dangerous attack: a stun during the wind-up stops it for free", () => {
+    const s = scene("cairn", "pyra");
+    place(s.a, -4.5, 12);
+    place(s.b, -4.5, 8);
+    s.press(0, "mobility", -4.5, 6);
+    const start = s.run(ram.castTime! - 0.05);
+    expect(of(start, "castStart").map((e) => e.slot)).toEqual(["mobility"]);
+    expect(s.a.dash).toBeNull();
+    expect(s.a.z).toBeGreaterThan(11.5);
+    s.a.stun = 0.3;
+    s.a.cast = null;
+    s.run(0.5);
+    expect(s.a.cooldowns.mobility).toBe(0);
+    expect(s.b.hp).toBe(s.b.maxHp);
+    // Left alone, it goes off when the wind-up is over.
+    s.press(0, "mobility", -4.5, 6);
+    const go = s.run(ram.castTime! + 0.4);
+    expect(of(go, "dashHit")).toHaveLength(1);
+    expect(s.a.cooldowns.mobility).toBeGreaterThan(0);
+  });
+
   it("is untouchable while braced, then throws everyone around back", () => {
     const s = scene("cairn", "grakk");
     place(s.a, -4.5, 8);
@@ -1256,7 +1292,8 @@ describe("Cairn", () => {
     expect(w.state.obstacles.some((o) => o.kind === "wall")).toBe(false);
     // Out of the line itself, but inside the burst.
     expect(w.b.hp).toBe(w.b.maxHp - shatter.shatter!.onHit.damage);
-    expect(w.b.forced).not.toBeNull();
+    // ...and thrown away from the wall.
+    expect(Math.hypot(w.b.x + 2.3, w.b.z - 8)).toBeGreaterThan(2);
   });
 
   it("rolls his Boulder through an enemy, bounces it off a wall, and leaves it as cover for a while", () => {
@@ -1267,8 +1304,13 @@ describe("Cairn", () => {
     s.a.energy = rules.energy.max;
     s.press(0, "companion", -4.5, 2);
     if (boulder.command.kind !== "roll") throw new Error("expected roll");
+    // It curls up first, where it appeared: that is the telegraph.
+    const curl = s.run(boulder.command.windup - 0.05);
+    expect(of(curl, "companionSummon")).toHaveLength(1);
+    expect(pet.mode).toBe("roll");
+    expect(Math.hypot(pet.vx, pet.vz)).toBe(0);
+    expect(s.b.hp).toBe(s.b.maxHp);
     const ev = s.run(1.2);
-    expect(of(ev, "companionSummon")).toHaveLength(1);
     expect(s.b.hp).toBe(s.b.maxHp - boulder.command.onHit.damage);
     expect(s.b.z).toBeLessThan(6);
     expect(pet.mode).toBe("cover");
@@ -1413,6 +1455,27 @@ describe("Lune", () => {
     c.run(shift.castTime! + 0.1);
     expect(c.a.x).toBeCloseTo(-10);
     expect(crate.x).toBeCloseTo(-4.5);
+  });
+
+  it("cannot hand a floor that is about to drop to someone else: no Shift from a crumbling tile", () => {
+    const s = scene("lune", "grakk");
+    place(s.a, -4.5, 9);
+    place(s.b, -4.5, 3);
+    // Her own Maelstrom on herself: the middle of it crumbles under her.
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", -4.5, 9);
+    s.run(maelstrom.castTime! + maelstrom.delay + 0.05);
+    expect(s.state.floor.crumbling.some((c) => c.tile === tileAt(-4.5, 9))).toBe(true);
+    s.press(0, "mobility", -4.5, 3);
+    const ev = s.run(shift.castTime! + 0.2);
+    expect(of(ev, "swap")).toHaveLength(0);
+    expect(s.a.cooldowns.mobility).toBe(0);
+    expect(s.b.z).toBeCloseTo(3);
+    // From firm floor beside it the same Shift works.
+    place(s.a, -4.5, 13);
+    place(s.b, -4.5, 6);
+    s.press(0, "mobility", -4.5, 6);
+    expect(of(s.run(shift.castTime! + 0.2), "swap")).toHaveLength(1);
   });
 
   it("floats: cannot be shoved, passes over a hole, cannot cast, and comes down where the float ends", () => {
