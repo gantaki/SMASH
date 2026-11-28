@@ -256,7 +256,8 @@ Numbers are in `rules.vision`; the rule is `visibleTo` in `packages/sim/src/visi
 - Every wind-up is also visible **on the caster**: a cast bar under the health bar, a charge glow growing on the weapon, the ability's HUD slot lit.
 - Projectiles carry a ground marker in the owner's team color, the size of their hitbox.
 - Area hits flash the exact area that was hit; ultimates announce themselves with a ring, the ability name and a sound.
-- Every gameplay event has a sound (`assets/sfx`), panned and attenuated by position.
+- Every gameplay event has a sound (`assets/sfx`), panned and attenuated by position. Round-flow cues (countdown, fight, round won or lost) and the knockout play on their own bus and duck the rest of the mix, music included.
+- Battle music: an energetic rock loop (`assets/music`), one picked at random per match; it sits lower under cues, in the kill cam and on pause, fades out at match end, and N toggles it.
 - Off-screen enemies get an edge arrow.
 - Floating damage numbers: white = dealt by you, red = taken by you.
 
@@ -397,7 +398,8 @@ Rules for inventing a champion. How one is drawn (line, palettes, portraits, ico
 - **New mechanic**: add a `kind` to the `Ability` union in `types.ts` and one function to `behaviors` in `packages/sim/src/abilities.ts` (TypeScript refuses to compile until every kind has one). Add a scenario test, a bot rule in `bot.ts` if bots should use it, and a telegraph in `Fx.ts` if it has a wind-up shape of its own. Decide which side of the §2.4 rule it is on: if it strikes the ground it takes a `floorDamage` number and calls `damageFloor`; either way it calls `damageStructuresInArea` (or `damageObstacle` / `damageRim`) for what it hits.
 - **New on-hit effect**: add a field to `OnHit` and handle it in `applyOnHit` (`combat.ts`).
 - **New companion**: a `CompanionDef` in `companions.ts` (attack: none / ranged / melee; command: sentry / pounce / roll / well), and a model for its id in `CompanionView` (`render/Units.ts`).
-- **New sound**: drop `assets/sfx/<id>.mp3`, add it to `apps/client/src/audio/manifest.ts`, reference the id from the ability's `sfx`.
+- **New sound**: drop `assets/sfx/<id>.mp3` (variants as `<id>_2.mp3`, ...), add it to `apps/client/src/audio/manifest.ts`, reference the id from the ability's `sfx`. Sources and post-processing: `assets/sfx/README.md`.
+- **New music track**: put the download in `art-source/sfx/music/`, add it to `tools/sfx/import-music.mjs`, run it, list the id in `MUSIC` in the manifest and the source in `assets/music/README.md` (CC0 or equivalent only).
 
 ### Bots
 
@@ -424,7 +426,7 @@ Bots and the abyss (§2.4): a bot predicts its own path a third of a second ahea
 | Transport | WebSocket, binary messages | Upgrade path: WebRTC DataChannels (unreliable) or WebTransport if packet loss hurts. |
 | Serialization | Binary (DataView codecs or msgpack) | Shared in `packages/protocol`. |
 | Monorepo | pnpm workspaces | See layout below. |
-| Audio | Web Audio API, one-shot samples (`assets/sfx`, generated with ElevenLabs sound effects) | Engine in `apps/client/src/audio`; sound ids are referenced from ability data. |
+| Audio | Web Audio API: one-shot samples (`assets/sfx`: ElevenLabs sound effects, Kenney CC0 packs, cues synthesized by `tools/sfx/synth.mjs`) and streamed music loops (`assets/music`, CC0) | Engine in `apps/client/src/audio`; sound ids are referenced from ability data. |
 | Tests | **Vitest** (simulation scenarios), headless bot-vs-bot batches (`pnpm sim:batch`), Playwright smoke + screenshot tests | |
 | Hosting | Client: **Vercel** (static, auto-deploy from `main`, previews per PR). Game server: small VPS / container host close to players (Vercel does not run long-lived WebSocket servers) | |
 | Desktop (later) | Tauri or Electron wrapper | Only if Steam becomes a goal. |
@@ -509,6 +511,7 @@ packages/
 assets/
   art/           champion portraits, select tiles, ability and interface icons (WebP) + the generation recipe
   sfx/           sound effects (mp3)
+  music/         battle music loops (ogg)
   vfx/           Spine exports (.json/.skel + .atlas + .png)
   characters/    glTF + textures (M3)
 docs/

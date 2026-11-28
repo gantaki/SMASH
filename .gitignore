@@ -10,3 +10,7 @@ coverage/
 .idea/
 .vscode/*
 !.vscode/extensions.json
+
+
+# Downloaded sound packs and music (sources for tools/sfx/*, not shipped)
+art-source/sfx/

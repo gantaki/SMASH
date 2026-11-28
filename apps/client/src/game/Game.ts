@@ -17,6 +17,7 @@ import {
   type TrainingCommand,
 } from "@smash/sim";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
+import { MUSIC_IDS, MUSIC_MIX } from "../audio/manifest.ts";
 import type { P2PRoom } from "../net/p2p.ts";
 import { GuestSession, HostSession, isKillCamPacket } from "../net/reconcile.ts";
 import { ReplayRecorder, type Replay } from "../net/replay.ts";
@@ -156,6 +157,8 @@ export class Game {
     this.view.orbit = mode === "demo";
     this.aim = { x: me.x, z: me.z + (this.viewerTeam === 0 ? -6 : 6) };
     if (mode !== "demo") this.bindInput();
+    // Presentation-only randomness: which battle track plays never reaches the sim.
+    if (mode !== "demo" && MUSIC_IDS.length > 0) opts.audio.playMusic(MUSIC_IDS[Math.floor(Math.random() * MUSIC_IDS.length)]!, this);
     if (mode === "online" && opts.online) this.bindOnline(opts.online);
     if (mode === "duel" || mode === "duel2" || mode === "online") this.hud?.message("Раунд 1", 1.1, true);
     if (mode === "training") this.hud?.message("Тренировка: 1–5 — команды полигона", 2.5);
@@ -225,6 +228,7 @@ export class Game {
       const k = e.code;
       if (this.state.phase === "matchEnd") {
         if (k === "KeyM" && !e.repeat) this.opts.audio.setMuted(!this.opts.audio.muted);
+        if (k === "KeyN" && !e.repeat) this.opts.audio.setMusicEnabled(!this.opts.audio.musicEnabled);
         return;
       }
       if (k === "Space" || k.startsWith("Arrow")) e.preventDefault();
@@ -232,6 +236,7 @@ export class Game {
       if (e.repeat) return;
       if (k === "Escape" || k === "KeyP") return this.setPaused(!this.isPaused);
       if (k === "KeyM") return this.opts.audio.setMuted(!this.opts.audio.muted);
+      if (k === "KeyN") return this.opts.audio.setMusicEnabled(!this.opts.audio.musicEnabled);
       if (this.menuOpen) return;
       if (k === "KeyC") this.cancelPressed = true;
       if (k === "Space" && this.killcam) return this.endKillcam(true);
@@ -285,6 +290,7 @@ export class Game {
         this.keys.clear();
       }
       this.opts.onPause?.(paused);
+      this.dimMusic();
       return;
     }
     if (paused === this.paused) return;
@@ -292,6 +298,12 @@ export class Game {
     this.holdPrimary = false;
     this.keys.clear();
     this.opts.onPause?.(paused);
+    this.dimMusic();
+  }
+
+  /** Music sits lower in the pause menu and under the kill cam. */
+  private dimMusic(): void {
+    this.opts.audio.setMusicDim(this.isPaused ? MUSIC_MIX.paused : this.killcam ? MUSIC_MIX.killcam : 1);
   }
 
   /** Training range commands (cooldowns, energy, dummy, sudden death, tuning). */
@@ -328,7 +340,10 @@ export class Game {
   private track(events: SimEvent[]): void {
     const dummy = championOfTeam(this.state, 1);
     for (const e of events) {
-      if (e.t === "matchEnd") this.opts.onMatchEnd?.(e.winner === this.viewerTeam, e.score);
+      if (e.t === "matchEnd") {
+        this.opts.audio.stopMusic(this);
+        this.opts.onMatchEnd?.(e.winner === this.viewerTeam, e.score);
+      }
       if (this.opts.mode === "training" && e.t === "damage" && e.target === dummy.id) {
         this.hits.push({ t: this.time, amount: e.amount + e.absorbed });
         this.totalDamage += e.amount + e.absorbed;
@@ -360,6 +375,7 @@ export class Game {
     // The deciding tick's own events are not shown now: the replay produces them again at the dramatic moment.
     this.view.clearTransients();
     this.view.setKillShot(cam.shot);
+    this.dimMusic();
     document.body.classList.add(KILLCAM_CLASS);
     return true;
   }
@@ -376,6 +392,7 @@ export class Game {
     }
     this.killcam = null;
     this.view.setKillShot(null);
+    this.dimMusic();
     document.body.classList.remove(KILLCAM_CLASS);
   }
 
@@ -477,6 +494,8 @@ export class Game {
   dispose(): void {
     this.disposed = true;
     document.body.classList.remove(KILLCAM_CLASS);
+    this.opts.audio.stopMusic(this);
+    this.opts.audio.setMusicDim(1);
     cancelAnimationFrame(this.raf);
     for (const fn of this.cleanup) fn();
     this.hud?.dispose();

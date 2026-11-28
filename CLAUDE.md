@@ -34,7 +34,7 @@ pnpm sim:batch   # headless bot-vs-bot batch (rule 6); args: [matches] [easy|nor
 - Units: meters, seconds, meters/second; angles in degrees in content data, radians in sim math. Facing angle 0 = +z, PI/2 = +x.
 - Code, comments, docs and commit messages in English.
 - Spine VFX: keep `.json`/`.skel` + `.atlas` + `.png` together in `assets/vfx/<effect>/`.
-- Sounds: `assets/sfx/<id>.mp3` + an entry in `apps/client/src/audio/manifest.ts`; abilities reference ids through `sfx`.
+- Sounds: `assets/sfx/<id>.mp3` + an entry in `apps/client/src/audio/manifest.ts`; abilities reference ids through `sfx`. Music: `assets/music/<id>.ogg` + `MUSIC` in the same manifest. Sources, licenses and the scripts in `tools/sfx/`: `assets/sfx/README.md`, `assets/music/README.md`.
 - Champion art: `assets/art/portraits/<championId>.webp` (cutout), `assets/art/tiles/<championId>.webp` (select tile), `assets/art/abilities/<iconId>.webp`, interface icons in `assets/art/ui/` + the id in `apps/client/src/ui/art.ts`. The approved style (hand-drawn ink, one palette per champion, one-object icons) is in `docs/ART_STYLE.md`; the generation recipe is in `assets/art/README.md`.
 - Champion 3D models: reference image and raw Meshy mesh in `art-source/characters/<championId>/` (meshes git-ignored), rigged into `assets/characters/<championId>.glb` by `tools/blender/rig_import.py` (per-champion config at its top), listed in `apps/client/src/game/render/characters.ts`. Pipeline and contract: ADR 0007.
 - UI text is Russian (`nameRu`, `descriptionRu`, `roleRu`, `blurbRu`), except the champions' names: a hero's `name` is an English proper noun and is shown as it is (Pyra, not a translation), also inside Russian sentences. Identifiers, comments and docs stay English.

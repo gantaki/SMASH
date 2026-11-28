@@ -1,7 +1,9 @@
 // Small Web Audio sample player. Presentation only: the game loop calls play() and never waits on it.
-// Routing: source → per-play gain (→ optional stereo panner) → master gain → compressor (gentle limiter) → destination.
+// Routing: source → per-play gain (→ optional stereo panner) → bus gain ("sfx" or "cue") → master gain
+// → compressor (gentle limiter) → destination. A cue with `duck` lowers the "sfx" bus while it rings.
+// Music streams from an <audio> element: element → fade gain → dim gain (pause, kill cam) → duck gain → master.
 
-import { SOUNDS, SOUND_IDS } from "./manifest.ts";
+import { MUSIC, MUSIC_MIX, SOUNDS, SOUND_IDS, type SoundBus } from "./manifest.ts";
 
 export interface PlayOptions {
   /** Multiplies the manifest volume. */
@@ -19,12 +21,26 @@ const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > 
 
 /** Time constant of the fade when a sound is stopped early, seconds. */
 const STOP_FADE = 0.012;
+/** Time constants of the duck: how fast the world drops under a cue, and how slowly it comes back. */
+const DUCK_ATTACK = 0.03;
+const DUCK_RELEASE = 0.25;
 
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private limiter: DynamicsCompressorNode | null = null;
-  private readonly buffers = new Map<string, AudioBuffer>();
+  private buses: Record<SoundBus, GainNode> | null = null;
+  private music: { el: HTMLAudioElement; fade: GainNode; dim: GainNode; duck: GainNode; id: string } | null = null;
+  /** Track the game asked for; it starts once the context is unlocked. */
+  private wantMusic: string | null = null;
+  /** Whoever asked for the current track; only they (or a new request) can stop it. */
+  private musicOwner: unknown = null;
+  private musicDim = 1;
+  private musicOn = true;
+  private duckLevel = 1;
+  private duckUntil = 0;
+  private readonly buffers = new Map<string, AudioBuffer[]>();
+  private readonly lastVariant = new Map<string, number>();
   private readonly lastPlayed = new Map<string, number>();
   private loading = false;
   private voices = 0;
@@ -36,9 +52,10 @@ export class AudioEngine {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const saved = JSON.parse(raw) as { volume?: unknown; muted?: unknown };
+        const saved = JSON.parse(raw) as { volume?: unknown; muted?: unknown; music?: unknown };
         if (typeof saved.volume === "number" && Number.isFinite(saved.volume)) this.volume = clamp(saved.volume, 0, 1);
         if (typeof saved.muted === "boolean") this.mute = saved.muted;
+        if (typeof saved.music === "boolean") this.musicOn = saved.music;
       }
     } catch {
       // Storage unavailable or corrupt: keep defaults.
@@ -47,6 +64,10 @@ export class AudioEngine {
 
   get muted(): boolean {
     return this.mute;
+  }
+
+  get musicEnabled(): boolean {
+    return this.musicOn;
   }
 
   get masterVolume(): number {
@@ -71,12 +92,18 @@ export class AudioEngine {
         limiter.release.value = 0.12;
         master.connect(limiter);
         limiter.connect(ctx.destination);
+        const sfx = ctx.createGain();
+        const cue = ctx.createGain();
+        sfx.connect(master);
+        cue.connect(master);
+        this.buses = { sfx, cue };
         this.ctx = ctx;
         this.master = master;
         this.limiter = limiter;
         this.applyMaster();
       }
       if (this.ctx.state === "suspended") void this.ctx.resume().catch(() => undefined);
+      if (this.wantMusic && this.music?.id !== this.wantMusic) this.startMusic(this.wantMusic);
       if (!this.loading) {
         this.loading = true;
         void this.loadAll(this.ctx);
@@ -89,10 +116,10 @@ export class AudioEngine {
   /** Plays a sound now. Returns a function that fades it out early (for wind-up cues that get cancelled), or null. */
   play(id: string, opts: PlayOptions = {}): (() => void) | null {
     const ctx = this.ctx;
-    const master = this.master;
-    if (!ctx || !master || this.mute || this.disposed || ctx.state !== "running") return null;
+    const buses = this.buses;
+    if (!ctx || !buses || this.mute || this.disposed || ctx.state !== "running") return null;
     const def = SOUNDS[id];
-    const buffer = this.buffers.get(id);
+    const buffer = this.pickVariant(id);
     if (!def || !buffer) return null;
     if (this.voices >= MAX_VOICES) return null;
     const now = ctx.currentTime * 1000;
@@ -117,7 +144,12 @@ export class AudioEngine {
         gain.connect(panner);
         tail = panner;
       }
-      tail.connect(master);
+      tail.connect(buses[def.bus]);
+      if (def.duck !== undefined) {
+        const seconds = buffer.duration / source.playbackRate.value;
+        this.duck(ctx, buses.sfx, def.duck, seconds);
+        if (this.music) this.duckMusic(ctx, this.music.duck, seconds);
+      }
       this.voices++;
       source.onended = () => {
         this.voices = Math.max(0, this.voices - 1);
@@ -140,6 +172,56 @@ export class AudioEngine {
     }
   }
 
+  /** Starts a looping track (or keeps it if it already plays). Before unlock, it starts on the first gesture. */
+  playMusic(id: string | null, owner: unknown = null): void {
+    this.musicOwner = owner;
+    this.wantMusic = id && MUSIC[id] ? id : null;
+    if (!this.wantMusic) return this.fadeOutMusic();
+    if (this.music?.id === this.wantMusic) return;
+    if (this.ctx) this.startMusic(this.wantMusic);
+  }
+
+  /** Fades the track out and releases it. With `owner`, only if that owner started the current track. */
+  stopMusic(owner?: unknown): void {
+    if (owner !== undefined && owner !== this.musicOwner) return;
+    this.wantMusic = null;
+    this.fadeOutMusic();
+  }
+
+  private fadeOutMusic(): void {
+    const ctx = this.ctx;
+    const m = this.music;
+    this.music = null;
+    if (!ctx || !m) return;
+    const now = ctx.currentTime;
+    m.fade.gain.cancelScheduledValues(now);
+    m.fade.gain.setValueAtTime(m.fade.gain.value, now);
+    m.fade.gain.linearRampToValueAtTime(0, now + MUSIC_MIX.fadeOut);
+    setTimeout(() => {
+      m.el.pause();
+      m.el.removeAttribute("src");
+      m.fade.disconnect();
+    }, MUSIC_MIX.fadeOut * 1000 + 100);
+  }
+
+  /** Lowers the music (pause menu, kill cam); 1 = full. */
+  setMusicDim(level: number): void {
+    this.musicDim = clamp(level, 0, 1);
+    const ctx = this.ctx;
+    if (ctx && this.music) this.music.dim.gain.setTargetAtTime(this.musicDim, ctx.currentTime, 0.15);
+  }
+
+  setMusicEnabled(on: boolean): void {
+    this.musicOn = on;
+    const ctx = this.ctx;
+    const m = this.music;
+    if (ctx && m) {
+      m.fade.gain.cancelScheduledValues(ctx.currentTime);
+      m.fade.gain.setTargetAtTime(on ? MUSIC[m.id]!.volume : 0, ctx.currentTime, 0.2);
+    }
+    this.persist();
+  }
+
   setMasterVolume(v: number): void {
     this.volume = clamp(Number.isFinite(v) ? v : 0, 0, 1);
     this.applyMaster();
@@ -154,13 +236,82 @@ export class AudioEngine {
 
   dispose(): void {
     this.disposed = true;
+    this.music?.el.pause();
+    this.music = null;
     this.buffers.clear();
     this.lastPlayed.clear();
     const ctx = this.ctx;
     this.ctx = null;
     this.master = null;
     this.limiter = null;
+    this.buses = null;
     if (ctx && ctx.state !== "closed") void ctx.close().catch(() => undefined);
+  }
+
+  /** Picks one of the loaded variants at random, never the same one twice in a row. */
+  private pickVariant(id: string): AudioBuffer | undefined {
+    const list = this.buffers.get(id);
+    if (!list || list.length === 0) return undefined;
+    if (list.length === 1) return list[0];
+    const last = this.lastVariant.get(id) ?? -1;
+    // Presentation-only randomness.
+    let i = Math.floor(Math.random() * (list.length - 1));
+    if (i >= last) i++;
+    this.lastVariant.set(id, i);
+    return list[i];
+  }
+
+  private startMusic(id: string): void {
+    const ctx = this.ctx;
+    const master = this.master;
+    const def = MUSIC[id];
+    if (!ctx || !master || !def || this.disposed) return;
+    if (this.music) this.fadeOutMusic();
+    try {
+      const el = new Audio(def.file);
+      el.loop = true;
+      el.preload = "auto";
+      const src = ctx.createMediaElementSource(el);
+      const fade = ctx.createGain();
+      const dim = ctx.createGain();
+      const duck = ctx.createGain();
+      src.connect(fade);
+      fade.connect(dim);
+      dim.connect(duck);
+      duck.connect(master);
+      const now = ctx.currentTime;
+      fade.gain.setValueAtTime(0, now);
+      if (this.musicOn) fade.gain.linearRampToValueAtTime(def.volume, now + MUSIC_MIX.fadeIn);
+      dim.gain.value = this.musicDim;
+      this.music = { el, fade, dim, duck, id };
+      void el.play().catch(() => undefined);
+    } catch {
+      // No music on this device.
+    }
+  }
+
+  /** Music under a cue: drops to the mix's cue level, comes back over the cue's tail. */
+  private duckMusic(ctx: AudioContext, duck: GainNode, seconds: number): void {
+    const now = ctx.currentTime;
+    const g = duck.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.setTargetAtTime(MUSIC_MIX.cueDuck, now, DUCK_ATTACK * 2);
+    g.setTargetAtTime(1, Math.max(now + DUCK_ATTACK * 6, now + seconds - DUCK_RELEASE), DUCK_RELEASE * 2);
+  }
+
+  /** Lowers the sfx bus to `level` for `seconds`; overlapping ducks keep the deepest level and the latest end. */
+  private duck(ctx: AudioContext, bus: GainNode, level: number, seconds: number): void {
+    const now = ctx.currentTime;
+    const active = now < this.duckUntil;
+    this.duckLevel = active ? Math.min(this.duckLevel, level) : level;
+    this.duckUntil = Math.max(active ? this.duckUntil : 0, now + seconds);
+    const g = bus.gain;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.setTargetAtTime(this.duckLevel, now, DUCK_ATTACK);
+    // Recover over the cue's tail rather than after it: start a little before the end.
+    g.setTargetAtTime(1, Math.max(now + DUCK_ATTACK * 3, this.duckUntil - DUCK_RELEASE), DUCK_RELEASE);
   }
 
   private applyMaster(): void {
@@ -169,7 +320,7 @@ export class AudioEngine {
 
   private persist(): void {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ volume: this.volume, muted: this.mute }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ volume: this.volume, muted: this.mute, music: this.musicOn }));
     } catch {
       // Ignore: settings just will not survive a reload.
     }
@@ -180,15 +331,20 @@ export class AudioEngine {
       SOUND_IDS.map(async (id) => {
         const def = SOUNDS[id];
         if (!def) return;
-        try {
-          const res = await fetch(def.file);
-          if (!res.ok) return;
-          const data = await res.arrayBuffer();
-          const buffer = await ctx.decodeAudioData(data);
-          if (!this.disposed) this.buffers.set(id, buffer);
-        } catch {
-          // Missing or undecodable file: this id stays silent.
-        }
+        const loaded = await Promise.all(
+          def.files.map(async (file) => {
+            try {
+              const res = await fetch(file);
+              if (!res.ok) return null;
+              return await ctx.decodeAudioData(await res.arrayBuffer());
+            } catch {
+              // Missing or undecodable file: this variant stays out.
+              return null;
+            }
+          }),
+        );
+        const buffers = loaded.filter((b): b is AudioBuffer => b !== null);
+        if (!this.disposed && buffers.length > 0) this.buffers.set(id, buffers);
       }),
     );
   }
