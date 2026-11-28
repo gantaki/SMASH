@@ -36,6 +36,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   tteok: '<path d="M4 20 19 5"/><rect x="10" y="6" width="8" height="4" rx="2" transform="rotate(-45 14 8)"/>',
   scuttle: '<path d="M4 15c3-5 13-5 16 0"/><path d="M14 9l6 6-6 3"/><path d="M3 19c4-2 8-2 12 0"/>',
   pot: '<path d="M5 11h14l-1.5 8h-11z"/><path d="M4 8l14-4"/><path d="M12 4V2M9 5L8 3"/>',
+  steam: '<path d="M6 20c-2-3 2-4 0-7s2-4 0-7"/><path d="M12 20c-2-3 2-4 0-7s2-4 0-7"/><path d="M18 20c-2-3 2-4 0-7s2-4 0-7"/>',
   spicycrab: '<path d="M7 18c-3-4-3-10 1-13 0 4 2 6 4 7"/><path d="M17 18c3-4 3-10-1-13 0 4-2 6-4 7"/><path d="M8 18h8"/>',
   kimchi: '<path d="M8 5h8v3l2 4v6c0 2-2 3-6 3s-6-1-6-3v-6l2-4z"/><path d="M6 8h12"/>',
   ramen: '<path d="M4 12h16c0 5-3 8-8 8s-8-3-8-8z"/><path d="M7 12c0-3 2-5 5-5s5 2 5 5"/><path d="M16 4l-4 6M19 5l-5 5"/>',

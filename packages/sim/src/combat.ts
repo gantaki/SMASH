@@ -109,6 +109,12 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     damage -= absorbed;
     if (target.shield <= 0) target.shieldTime = 0;
   }
+  // A direct hit shows where a veiled champion is; burns and zones do not.
+  if (!dot && target.veil > 0) {
+    target.veil = 0;
+    target.veilSlot = null;
+    events.push({ t: "unveil", unit: target.id });
+  }
   target.hp -= damage;
   target.revealUntil = until;
   target.lastHurtAt = state.roundTime;
@@ -232,6 +238,8 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   u.scurry = null;
   u.brace = null;
   u.hover = 0;
+  u.veil = 0;
+  u.veilSlot = null;
   u.buffer = null;
   ctx.events.push({ t: "death", unit: u.id });
 }

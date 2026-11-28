@@ -31,6 +31,10 @@ function speedMultiplier(u: ChampionUnit): number {
     const a = abilityOf(u, u.hoverSlot);
     if (a?.kind === "hover") m *= a.moveMultiplier;
   }
+  if (u.veil > 0 && u.veilSlot) {
+    const a = abilityOf(u, u.veilSlot);
+    if (a?.kind === "veil") m *= a.moveMultiplier;
+  }
   return m;
 }
 
@@ -182,6 +186,8 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   if (u.counter <= 0) u.counterSlot = null;
   u.hover = dec(u.hover, dt);
   if (u.hover <= 0) u.hoverSlot = null;
+  u.veil = dec(u.veil, dt);
+  if (u.veil <= 0) u.veilSlot = null;
   if (u.shieldTime > 0) {
     u.shieldTime = dec(u.shieldTime, dt);
     if (u.shieldTime <= 0) u.shield = 0;

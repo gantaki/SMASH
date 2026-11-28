@@ -150,7 +150,7 @@ Each champion has a **unique companion** (more per champion later). Design rule:
 | **Hound** (Гончая) | Grakk | 55 | Sprints to a point (max 11 m); on contact bites 8 dmg and **pins (root) 0.8 s**, then fights for 3 s (5 dmg/s). cd 6 s | **Harpoon hitting the Hound pulls Grakk to it** (gap closer) |
 | **Boulder** (Валун) | Cairn | 80 | Curls up for 0.3 s where it appears, its path drawn on the ground, then rolls in a straight line to a point (max 12 m), bouncing off walls up to twice (each bounce adds 4 m): 14 dmg and a 3 m knockback (slam) to whoever it runs over; then lies there as solid cover for 4 s (blocks movement, enemy projectiles, and triggers slams). cd 6 s | **Billiards**: a wall raised at an angle sends it round a corner into the enemy, and the enemy into something solid |
 | **Moon** (Луна), flies | Lune | 45 | Flies to a point (max 11 m) and is a gravity well for 3 s, r 5 m: enemies drift toward it at 2.6 m/s, crates are flung at it at 10 m/s and hit who is in the way. cd 6 s | Drags the enemy off the spot they chose, toward a hole, into a Maelstrom, or into the path of the crates it pulls |
-| **Kimchi Jar** (Горшочек кимчи) | Gochu | 65 | Curls for 0.3 s, then rolls up to 12 m bouncing off walls up to twice: 12 dmg + burn 3/s (2 s) + knockback 3 m; then stands as solid cover for 4 s (blocks movement, enemy projectiles, and triggers slams). cd 6 s | Rolling obstruction and solid cover to slam enemies into with **Spicy Crab** |
+| **Kimchi Jar** (Горшочек кимчи) | Gochu | 65 | Curls for 0.3 s, then rolls up to 12 m bouncing off walls up to twice: 14 dmg + knockback 3 m; then stands as solid cover for 4 s (blocks movement, enemy projectiles, and triggers slams). cd 6 s | Rolling obstruction and solid cover to slam enemies into with **Spicy Crab** |
 
 ### 2.2 Obstacles (prototype, under playtest)
 
@@ -347,19 +347,31 @@ HP 170 · speed 6.5 m/s · weight 0.85 (the lightest: shoved 18% further). Barel
 
 Changed from the first concept sheets to fit the game as it is now: Cairn is a melee champion (the Pebble shot became a maul swing); Q and E trade places on both (Q defends, E strikes); the ultimate is on X; companions have no free default behaviour (§2.1), so the Boulder does not walk beside Cairn blocking shots and the Moon does not orbit Lune; Lift takes crates only (not companions, and there are no barrels); Maelstrom's hole is a real one (§2.4), so it stays for the round instead of closing after 4 s.
 
-### Gochu — Fire crab, melee skirmisher
+### Gochu — Crab infiltrator, melee skirmisher
 
-HP 190 · speed 6.5 m/s · weight 0.9 (light). Runaway chili-pot crab: scuttles past enemies leaving spicy sauce, slips out of counters, and boils foes in ramen broth.
+HP 190 · speed 6.5 m/s · weight 0.9 (light). A small, wiry crab who stands upright on two legs and has four arms (one big claw, one dainty claw, a thin lower pair); a runaway from a pot of chili ramen. One sentence: **vanishes, strikes from the steam, shoves the enemy into something solid and slips away sideways.**
 
 | Slot | Ability | Behaviour | Starting values |
 |---|---|---|---|
-| LMB | Sear Claw | Melee cone | Wind-up 0.21 s (move ×0.85), range 2.75 m, ±55°, 13 dmg + fading snare 25% over 0.6 s, cd 0.30 s. Empowered: 23 dmg + burn 4/s (2.5 s) + slow 40% (1 s) |
+| LMB | Sear Claw | Melee cone | Wind-up 0.21 s (move ×0.85), range 2.75 m, ±55°, 12 dmg + fading snare 25% over 0.6 s, cd 0.30 s. **Ambush** (empowered by Broth Steam): 26 dmg + slow 45% (1 s) |
 | RMB | Spicy Tteokbokki | Projectile | Wind-up 0.32 s (move ×0.55), 17.5 m/s, range 12 m, 18 dmg + burn 4/s for 3 s, cd 4.2 s |
-| Space | Side Scuttle | Scurry dash | 2.5–6.5 m in 0.28 s, slips through champions, leaves 3 chili-sauce zones (r 1.5 m, 3 s: 5 dmg + burn 3/s + slow 25% every 0.5 s), cd 6.0 s |
-| Q | Out of the Pot! | Evade counter | 0.9 s, move ×0.6. Negates a hit, slips up to 4.5 m toward cursor onto safe floor (unless rooted); attacker within 7.5 m takes 10 dmg + burn 4/s + slow 35%; empowers next LMB, cd 9.5 s |
-| E | Spicy Crab | Melee cone | Wind-up 0.28 s, range 3.3 m, ±52°, 16 dmg + burn 4/s + knockback 4 m (**slam: stun 1 s, +10 dmg**); shoves crates, cd 7.0 s |
+| Space | Side Scuttle | Scurry dash | 2.5–6.5 m in 0.28 s, slips through champions, leaves 3 chili-sauce zones (r 1.5 m, 3 s: 5 dmg + burn 3/s + slow 25% every 0.5 s), cd 5.5 s |
+| Q | Broth Steam | Veil (stealth) | Instant. A steam cloud where it starts; unseen by enemies for 2.2 s unless one is within 2.5 m (they see a shimmer), move ×1.25, empowers the next Sear Claw for 3 s. Starting any other ability or taking a direct hit ends it (burns and zones do not). cd 9 s |
+| E | Spicy Crab | Melee cone | Wind-up 0.28 s, range 3.3 m, ±52°, 18 dmg + knockback 4 m (**slam: stun 1 s, +10 dmg**); shoves crates, cd 7.0 s |
 | R | Kimchi Jar | Companion command | See §2.1 |
-| X | Crab Ramen | Delayed AoE + zone | 100 energy, wind-up 0.3 s, max range 11 m, r 3.4 m, delay 1.0 s, 28 dmg + burn 5/s, **floor 65**, leaves 3.5 s broth zone (6 dmg + burn 4/s + slow 35% every 0.5 s) |
+| X | Crab Ramen | Delayed AoE + zone | 100 energy, wind-up 0.3 s, max range 11 m, r 3.4 m, delay 0.8 s, 28 dmg + burn 5/s, **floor 65**, leaves 3.5 s broth zone (6 dmg + burn 4/s + slow 35% every 0.5 s) |
+
+Burn belongs to the ranged and lingering parts of the kit (Tteokbokki, sauce, broth); the close-range hits are about the ambush and the shove.
+
+Combos the kit is built around:
+
+- **Ambush**: Q → walk in unseen → Ambush Sear Claw (slow) → Spicy Crab into a wall → slam stun → Sear Claw.
+- **Jar anvil**: Kimchi Jar rolls and stands behind the enemy (it is the wall when there is none) → Spicy Crab into the jar (slam, 1 s stun) → Sear Claw pinches.
+- **Pot finisher**: with a full bar, any Spicy Crab slam (wall, pillar, crate or jar) → Crab Ramen at once: it lands at 0.3 + 0.8 s, as the 1 s stun ends. Not right after the jar: the command costs 25 of the 100 energy the ultimate needs.
+- **Through and back**: Side Scuttle through the enemy (sauce behind) → turn → Spicy Crab sends them back across the sauce.
+- **Way out**: Tteokbokki from range, Side Scuttle away over the sauce, Broth Steam when they still follow.
+
+Stealth rules: the veil is part of fog of war (ADR 0006). `visibleTo` hides a veiled champion from every enemy eye further than the reveal range, line of sight or not, and before the 1 s reveal that damage gives (so a burn ticking on it does not show it). Bots therefore chase it to where they last saw it; the client hides its model, bar, edge arrow and damage numbers, draws a shimmer for an enemy within the reveal range and a see-through model for its own side. Online, the host still sends its position to the guest (the same prototype limitation as the fog).
 
 ### Dummy (Манекен)
 
@@ -374,7 +386,7 @@ Rules for inventing a champion. How one is drawn (line, palettes, portraits, ico
 - **Fill the slots by their roles** (table above): LMB and RMB attack, Space escapes, Q defends, E strikes or controls. A new champion should feel familiar under the fingers in the first ten seconds.
 - **Give the kit a way to move an enemy** and decide what it combines with: a wall (slam), a hole or a gap in the wall (ring-out), a rift, the zone, a delayed AoE, the companion (§2.3). A knockback with nothing to push into is a wasted button.
 - **Decide how the kit takes the arena apart** (§2.4): which abilities strike the ground and how hard (`floorDamage`), and which only break walls. A kit with no ground strike cannot make holes and has to use the ones the enemy makes.
-- **One hard defensive tool, not two.** A kit with a counter and a shield and an escape has no weakness to play around.
+- **One hard defensive tool, not two.** A kit with a counter and a shield and an escape has no weakness to play around. A veil (stealth) counts as the defensive tool.
 - **The companion extends the kit** (§2.1); it never covers the kit's weakness for free.
 - **Pick a palette nobody else owns** before any art is made; it also sets the signature `color` in content (telegraphs, VFX, UI).
 - **Stats**: three numbers the player sees: `hp`, `moveSpeed` and `weight`, within the reference ranges above. A champion that is tougher or heavier is slower or shorter-ranged. No hidden stats (armour, crit, attack speed): the same hit always takes the same number off.

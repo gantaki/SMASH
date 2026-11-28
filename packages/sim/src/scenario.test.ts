@@ -11,6 +11,7 @@ import {
   polylineDistance,
   emptyInput,
   floorTiles,
+  veiledFrom,
   rimSegmentAt,
   runBotMatch,
   solidAt,
@@ -38,13 +39,17 @@ interface Scene {
 }
 
 /** Two human-controlled champions, countdown skipped, companions parked far away unless asked for. */
-function scene(champA = "pyra", champB = "grakk", opts: { mode?: MatchMode; companions?: boolean } = {}): Scene {
+function scene(
+  champA = "pyra",
+  champB = "grakk",
+  opts: { mode?: MatchMode; companions?: boolean; controllers?: ["human" | "bot", "human" | "bot"] } = {},
+): Scene {
   const state = createMatch({
     seed: 7,
     mode: opts.mode ?? "duel",
     players: [
-      { champion: champA, controller: "human" },
-      { champion: champB, controller: opts.mode === "training" ? "dummy" : "human" },
+      { champion: champA, controller: opts.controllers?.[0] ?? "human" },
+      { champion: champB, controller: opts.mode === "training" ? "dummy" : (opts.controllers?.[1] ?? "human") },
     ],
   });
   const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
@@ -1811,10 +1816,10 @@ describe("training mode", () => {
 
 describe("Gochu", () => {
   const scuttle = gochu.abilities.mobility!;
-  const pot = gochu.abilities.q!;
+  const steam = gochu.abilities.q!;
   const spicy = gochu.abilities.e!;
   const ramen = gochu.abilities.ultimate!;
-  if (scuttle.kind !== "scurry" || pot.kind !== "counter" || spicy.kind !== "cone" || ramen.kind !== "groundAoe") {
+  if (scuttle.kind !== "scurry" || steam.kind !== "veil" || spicy.kind !== "cone" || ramen.kind !== "groundAoe") {
     throw new Error("unexpected gochu kit");
   }
 
@@ -1851,46 +1856,83 @@ describe("Gochu", () => {
     expect(s.a.z).toBeGreaterThan(5);
   });
 
-  it("Out of the Pot! negates the hit, slips toward aim onto safe floor, burns the attacker, and empowers Sear Claw", () => {
+  it("Broth Steam hides Gochu from enemies beyond the reveal range, speeds him up and empowers the next pinch", () => {
+    const s = scene("gochu", "grakk");
+    place(s.a, 4, 10);
+    place(s.b, 4, 2);
+    s.press(0, "q", 4, 2);
+    const ev = s.run(0.05);
+    expect(of(ev, "status").some((e) => e.status === "veil")).toBe(true);
+    expect(veiledFrom(s.state, s.b.team, s.a)).toBe(true);
+    // Its own side always sees it.
+    expect(veiledFrom(s.state, s.a.team, s.a)).toBe(false);
+    expect(s.a.empowered).toBeGreaterThan(0);
+
+    // Faster while veiled.
+    s.inputs[0].move = { x: 0, z: -1 };
+    s.run(0.4);
+    expect(Math.abs(s.a.vz)).toBeCloseTo(gochu.stats.moveSpeed * steam.moveMultiplier, 1);
+    s.inputs[0].move = { x: 0, z: 0 };
+
+    // Close enough, the enemy makes it out.
+    place(s.a, 4, 2 + steam.revealRange - 0.2);
+    expect(veiledFrom(s.state, s.b.team, s.a)).toBe(false);
+    place(s.a, 4, 2 + steam.revealRange + 0.5);
+    expect(veiledFrom(s.state, s.b.team, s.a)).toBe(true);
+
+    // The first pinch out of the steam is the ambush: empowered damage, and the veil is gone.
+    place(s.a, 4, 3.8);
+    const hpBefore = s.b.hp;
+    s.press(0, "primary", 4, 2);
+    const hit = s.run(0.35);
+    expect(of(hit, "unveil")).toHaveLength(1);
+    expect(s.a.veil).toBe(0);
+    expect(hpBefore - s.b.hp).toBeGreaterThanOrEqual(gochu.abilities.primary!.kind === "cone" ? gochu.abilities.primary!.empoweredOnHit!.damage : 0);
+  });
+
+  it("Broth Steam ends on a direct hit but not on a burn, and runs out on its own", () => {
     const s = scene("gochu", "pyra");
-    // Clear line of fire in the x = 4 lane.
     place(s.a, 4, 8);
     place(s.b, 4, 2);
-    s.press(0, "q", 8.5, 8);
+    s.press(0, "q", 4, 2);
+    s.run(0.05);
+    s.a.burn = 1;
+    s.a.burnDps = 4;
+    s.a.burnTick = 0;
+    s.run(0.3);
+    expect(s.a.veil).toBeGreaterThan(0);
+    // Pyra fires blind straight at him: the hit gives him away.
     s.press(1, "primary", 4, 8);
-    const ev = s.run(0.7);
-    expect(of(ev, "counter")).toHaveLength(1);
-    expect(of(ev, "blink")).toHaveLength(1);
-    expect(s.a.hp).toBe(s.a.maxHp);
-    expect(s.a.dead).toBe(false);
-    expect(s.a.x).toBeGreaterThan(7);
-    expect(s.a.empowered).toBeGreaterThan(0);
-    expect(s.b.hp).toBeLessThan(s.b.maxHp);
-    expect(s.b.burn).toBeGreaterThan(0);
+    const ev = s.run(0.8);
+    expect(of(ev, "unveil")).toHaveLength(1);
+    expect(veiledFrom(s.state, s.b.team, s.a)).toBe(false);
 
-    // Empowered Sear Claw deals empowered damage and burn.
-    place(s.b, s.a.x, s.a.z - 1.8);
-    const hpBefore = s.b.hp;
-    s.press(0, "primary", s.b.x, s.b.z);
-    s.run(0.35);
-    expect(hpBefore - s.b.hp).toBeGreaterThanOrEqual(22);
+    const t = scene("gochu", "grakk");
+    place(t.a, 4, 10);
+    place(t.b, 4, 2);
+    t.press(0, "q", 4, 2);
+    t.run(steam.duration + 0.1);
+    expect(t.a.veil).toBe(0);
+    expect(veiledFrom(t.state, t.b.team, t.a)).toBe(false);
   });
 
-  it("Out of the Pot! refuses to slip onto a hole", () => {
-    const s = scene("gochu", "pyra");
-    place(s.a, -4, 8);
-    place(s.b, -4, 2);
-    for (let i = 0; i < floorTiles.length; i++) {
-      if (floorTiles[i]!.x > -3.5) s.state.floor.hp[i] = 0;
-    }
-    s.press(0, "q", 0.5, 8);
-    s.press(1, "primary", -4, 8);
-    s.run(0.7);
-    expect(s.a.dead).toBe(false);
-    expect(solidAt(s.state, s.a.x, s.a.z)).toBe(true);
+  it("a bot chases a veiled enemy where it last saw it, not where it is", () => {
+    const s = scene("grakk", "gochu", { controllers: ["bot", "human"] });
+    place(s.a, -4, 2);
+    place(s.b, -4, 9);
+    s.run(0.2);
+    s.press(1, "q", -4, 2);
+    s.run(0.05);
+    // Gochu slips far to the side while unseen.
+    place(s.b, 6, 9);
+    const ai = s.state.bots[0]!;
+    s.run(0.3);
+    expect(visibleTo(s.state, s.a.team, s.b)).toBe(false);
+    expect(ai.lastX).toBeCloseTo(-4, 0);
+    expect(ai.lastZ).toBeCloseTo(9, 0);
   });
 
-  it("Kimchi Jar rolls, burns and knocks enemies back, then serves as cover for a Spicy Crab slam", () => {
+  it("Kimchi Jar rolls and knocks enemies back, then serves as cover for a Spicy Crab slam", () => {
     const s = scene("gochu", "grakk", { companions: true });
     const pet = companionOf(s.state, s.a)!;
     // Open lane at x = -10 (clear of crates at (-3.5, 0) / (-12, 7) and pillars at (-7.5, ±7.5)).
@@ -1901,7 +1943,6 @@ describe("Gochu", () => {
     s.press(0, "companion", -10, 0);
     const rollEv = s.run(kimchiJar.command.windup + 1.1);
     expect(of(rollEv, "companionAttack").length).toBeGreaterThanOrEqual(1);
-    expect(s.b.burn).toBeGreaterThan(0);
     expect(pet.mode).toBe("cover");
 
     // Place Gochu in front of Grakk with the Kimchi Jar right behind Grakk, then hit with Spicy Crab.

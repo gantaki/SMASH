@@ -312,6 +312,19 @@ export interface ScurryAbility extends AbilityCommon {
   trail?: { count: number; zone: ZoneSpec };
 }
 
+/**
+ * Vanishes in a cloud: unseen by enemies for `duration` unless one of them is within `revealRange` (then they see a
+ * shimmer). Moves faster meanwhile, and the next empowered strike is ready for `empowerDuration`. Starting any other
+ * ability or taking a direct hit ends it. The cloud where it began stays visible: the enemy knows where it started.
+ */
+export interface VeilAbility extends AbilityCommon {
+  kind: "veil";
+  duration: number;
+  moveMultiplier: number;
+  revealRange: number;
+  empowerDuration: number;
+}
+
 /** Summons the champion's companion and sends it to the aim point. What it does there is in CompanionDef.command. */
 export interface CompanionCommandAbility extends AbilityCommon {
   kind: "companionCommand";
@@ -335,6 +348,7 @@ export type Ability =
   | SwapAbility
   | HoverAbility
   | GravityWellAbility
+  | VeilAbility
   | ScurryAbility
   | CompanionCommandAbility;
 

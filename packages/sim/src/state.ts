@@ -155,6 +155,9 @@ export interface ChampionUnit extends UnitBase {
   shieldTime: number;
   counter: number;
   counterSlot: AbilitySlot | null;
+  /** Seconds left unseen by enemies (see VeilAbility and vision.ts `veiledFrom`). */
+  veil: number;
+  veilSlot: AbilitySlot | null;
   empowered: number;
   zoneTick: number;
   riftTick: number;
@@ -480,6 +483,8 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     shieldTime: 0,
     counter: 0,
     counterSlot: null,
+    veil: 0,
+    veilSlot: null,
     empowered: 0,
     zoneTick: 0,
     riftTick: 0,
@@ -701,7 +706,6 @@ export const champions = (state: MatchState): ChampionUnit[] => state.units.filt
 export const championOfTeam = (state: MatchState, team: Team): ChampionUnit =>
   state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.team === team)!;
 
-/** The champion of a player slot. */
 /** Off the ground: in the arc of a leap, or floating. Holes, rifts and sliding crates pass under such a champion. */
 export const offGround = (u: Unit): boolean => u.kind === "champion" && (!!u.leap || u.hover > 0);
 

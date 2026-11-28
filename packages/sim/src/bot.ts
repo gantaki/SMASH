@@ -633,6 +633,11 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         }
         break;
       }
+      case "veil": {
+        // Vanish on the way in, so that the first strike lands from the steam.
+        if (!targetIsEnemy || d < 3.5 || d > 10 || rng.next() > dt * 1.2 * D.rate) break;
+        return press(slot, p);
+      }
       case "channel": {
         if (targetIsEnemy && d < a.radius + 0.3) return press(slot, p);
         break;

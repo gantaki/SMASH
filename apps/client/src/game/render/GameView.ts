@@ -27,7 +27,7 @@ import { Particles } from "./Particles.ts";
 import { Floor } from "./Floor.ts";
 import { RAGDOLL, blowOf, fallImpulse, impulseFor, type Blow, type RagdollWorld } from "./Ragdoll.ts";
 import { SpineBillboard } from "./SpineBillboard.ts";
-import { ChampionView, CompanionView, type Pose } from "./Units.ts";
+import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
 import { World } from "./World.ts";
 
 const DEG = Math.PI / 180;
@@ -368,6 +368,7 @@ export class GameView {
       this.hidden.delete(u.id);
       if (u.kind === "champion") {
         view.root.visible = true;
+        (view as ChampionView).setVeil(this.veilLook(u));
         (view as ChampionView).update(u, this.pose(u), time, dt);
       } else (view as CompanionView).update(u, this.pose(u), time, dt);
     }
@@ -445,6 +446,12 @@ export class GameView {
       this.hidden,
     );
     this.renderer.render(this.scene, this.camera);
+  }
+
+  /** A veiled champion that is drawn at all (the fog hides it when it is out of sight): see-through for its own side, a shimmer for an enemy close by. */
+  private veilLook(u: ChampionUnit): VeilLook {
+    if (u.veil <= 0 || u.dead) return "none";
+    return u.team === this.viewerTeam ? "ghost" : "shimmer";
   }
 
   /** Called when a new round starts: drop everything left over from the previous one. */
@@ -631,11 +638,14 @@ export class GameView {
             overlay.floatText(e.x + rand(-0.2, 0.2), 1.9, e.z, String(Math.max(1, Math.round(e.amount))), ownPet ? "#ff9d8f" : "#ffe2b8");
             break;
           }
-          this.champs.get(e.target)?.flash();
           // Remember the blow by where it physically came from (a companion's bite comes from the companion,
           // not from its owner, who only gets the credit).
           const blow = blowOf(e, state.tick / rules.tickRate);
           if (blow) this.lastHit.set(e.target, blow);
+          // A burn ticking on a veiled champion must not show where it is.
+          const hurtUnit = unit(e.target);
+          if (hurtUnit?.kind === "champion" && !visibleTo(state, this.viewerTeam, hurtUnit)) break;
+          this.champs.get(e.target)?.flash();
           if (e.absorbed > 0) {
             overlay.floatText(e.x, 2.4, e.z, "щит", "#ffd28a");
             this.sound("shield_block", e.x, e.z);
@@ -668,16 +678,28 @@ export class GameView {
         case "status": {
           const u = unit(e.unit);
           if (!u) break;
+          // A status on a champion the viewer does not see must not give away where it is (the veil's own cloud does, on purpose).
+          if (e.status !== "veil" && u.kind === "champion" && !visibleTo(state, this.viewerTeam, u)) break;
           if (e.status === "stun") this.sound("stun", u.x, u.z, 0.8);
           if (e.status === "root") overlay.floatText(u.x, 3, u.z, "Прижат!", "#ffe2b8", true);
           if (e.status === "brace") {
             fx.wave(u.x, u.z, 1.6, 0xcfd6c2, 0.3, true);
             p.emit(u.x, 1, u.z, { n: 26, spd: 2.5, up: 0.4, col: STONE[0], col2: STONE[1], life: 0.5, size: 0.45, drag: 3, jit: 0.5 });
           }
+          if (e.status === "veil") {
+            // Broth steam: a thick cloud where the veil began. It stays visible, so the enemy knows where it started.
+            p.emit(u.x, 0.6, u.z, { n: 60, spd: 2.2, vy: 1.4, col: rgb("#fff4f6"), col2: rgb("#c9a7b4"), life: 1.6, size: 1.1, drag: 2.5, jit: 1.2 });
+            fx.disc(u.x, u.z, 2, 0xffe3ec, 1.2, 0.35);
+          }
           if (e.status === "hover") {
             fx.wave(u.x, u.z, 1.4, 0xb9a4ff, 0.35);
             p.emit(u.x, 0.3, u.z, { n: 24, spd: 1.5, vy: 2.5, col: rgb("#e6dcff"), col2: rgb("#5b3fb3"), life: 0.6, size: 0.4, jit: 0.6 });
           }
+          break;
+        }
+        case "unveil": {
+          const u = unit(e.unit);
+          if (u) p.emit(u.x, 1, u.z, { n: 18, spd: 2, vy: 1, col: rgb("#fff4f6"), col2: rgb("#c9a7b4"), life: 0.5, size: 0.6, drag: 3, jit: 0.6 });
           break;
         }
         case "counter": {

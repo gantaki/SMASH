@@ -22,3 +22,4 @@ The arena is now shaped by large concrete walls (GAME_DESIGN §2.2), and what is
 - A Colosseum is a ring of raised walls, so from outside nobody inside it is seen (and the other way round). In a duel both are inside; in 2v2 it cuts the pair off from their allies' eyes.
 - The kill cam replays the true state, so it shows where the hidden enemy really was.
 - Adding an arena object means deciding whether it blocks sight, in `blocksSight`.
+- A veil (Gochu's Broth Steam, `VeilAbility`) is a second way out of sight, decided in the same place: `veiledFrom` hides a veiled champion from eyes further than its reveal range, even in a straight line of sight and during the damage reveal.

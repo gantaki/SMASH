@@ -104,7 +104,7 @@ export const kimchiJar: CompanionDef = {
     maxRange: 12,
     bounces: 2,
     bounceExtra: 4,
-    onHit: { damage: 12, burn: { dps: 3, duration: 2 }, knockback: { distance: 3, duration: 0.18 } },
+    onHit: { damage: 14, knockback: { distance: 3, duration: 0.18 } },
     coverTime: 4,
   },
   color: "#ff5c8a",

@@ -51,6 +51,8 @@ interface Rig {
   focus: THREE.Vector3;
   shield?: THREE.Object3D;
   gem?: THREE.Object3D;
+  /** Walking legs, each pivoting at its hip: they skitter while the champion moves. */
+  legs?: THREE.Object3D[];
   swingAxis: "x" | "y";
 }
 
@@ -171,60 +173,91 @@ function buildLune(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, gem, focus: new THREE.Vector3(0, 0.25, 0.3), swingAxis: "x" };
 }
 
+/** A tapered cylinder from `a` to `b`; `rb` is the radius at `b`. */
+function limb(parent: THREE.Object3D, mat: THREE.Material, a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number): THREE.Mesh {
+  const dir = b.clone().sub(a);
+  const m = new THREE.Mesh(new THREE.CylinderGeometry(rb, ra, 1, 7), mat);
+  m.position.copy(a).addScaledVector(dir, 0.5);
+  m.scale.set(1, dir.length(), 1);
+  m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+  m.castShadow = true;
+  parent.add(m);
+  return m;
+}
+
 function buildGochu(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
-  // Chili-coral, cream noodles/headband and black cast-iron wok trim: Gochu's palette.
-  const shell = M(0xe63b6e, { roughness: 0.5 });
+  // Chili-coral, cream noodles/headband and black cast-iron accents: Gochu's palette.
+  // An upright crab, small and wiry (matches the portrait): two thin legs, a smooth shell chest, a head with tall
+  // eye stalks and a chef headband, four arms: one big claw, one dainty claw, and a thinner pair below them.
+  const shell = M(0xe63b6e, { roughness: 0.45 });
   const darkShell = M(0x9e1c47, { roughness: 0.6 });
   const iron = M(0x281e24, { metalness: 0.6, roughness: 0.4 });
   const cream = M(0xfff0d6);
-  // Broad low crab carapace.
-  add(new THREE.CylinderGeometry(0.68, 0.62, 0.22, 16), iron, 0, 0.68, -0.04);
-  add(G.sphere, shell, 0, 0.92, -0.05, [0.74, 0.4, 0.62]);
-  add(G.sphere, darkShell, 0, 1.06, -0.18, [0.5, 0.24, 0.42]);
-  // Six scuttling crab legs (three per side).
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  // Two thin jointed legs on pointed feet, each a hip group so they can stride.
+  const legs: THREE.Object3D[] = [];
   for (const sx of [-1, 1]) {
-    for (const lz of [-0.36, 0, 0.34]) {
-      const leg = add(G.box, darkShell, sx * 0.62, 0.42, lz, [0.52, 0.12, 0.12]);
-      leg.rotation.z = sx * -0.55;
-      leg.rotation.y = sx * -lz * 0.6;
-    }
+    const leg = new THREE.Group();
+    leg.position.set(sx * 0.13, 0.74, 0);
+    body.add(leg);
+    const knee = V(sx * 0.04, -0.36, 0.07);
+    const ankle = V(sx * 0.05, -0.68, -0.03);
+    limb(leg, shell, V(0, 0, 0), knee, 0.065, 0.05);
+    add(G.sphere, darkShell, knee.x, knee.y, knee.z, [0.06, 0.06, 0.06], leg);
+    limb(leg, shell, knee, ankle, 0.05, 0.035);
+    limb(leg, darkShell, ankle, V(sx * 0.06, -0.72, 0.16), 0.045, 0.01);
+    legs.push(leg);
   }
-  // Chef headband and trailing noodle ribbons at the back.
-  add(new THREE.TorusGeometry(0.48, 0.075, 8, 18), cream, 0, 1.12, -0.05).rotation.x = Math.PI / 2;
+  // Waist with the cream sash, then the smooth shell chest and its wide collar.
+  add(G.sphere, darkShell, 0, 0.82, 0, [0.16, 0.13, 0.12]);
+  add(new THREE.TorusGeometry(1, 0.22, 6, 20), cream, 0, 0.82, 0, [0.16, 0.16, 0.13]).rotation.x = Math.PI / 2;
+  add(G.sphere, shell, 0, 1.06, 0.01, [0.24, 0.23, 0.17]);
+  add(G.sphere, shell, 0, 1.23, -0.01, [0.32, 0.08, 0.2]);
+  // Head: a rounded crab face, cream headband with two tails flying behind.
+  add(G.sphere, shell, 0, 1.45, 0.03, [0.16, 0.15, 0.14]);
+  add(new THREE.TorusGeometry(1, 0.2, 6, 20), cream, 0, 1.5, 0.03, [0.165, 0.165, 0.15]).rotation.x = Math.PI / 2;
   for (const sx of [-1, 1]) {
-    const ribbon = add(G.box, cream, sx * 0.16, 1.08, -0.62, [0.1, 0.06, 0.42]);
-    ribbon.rotation.set(0.32, sx * 0.25, 0);
+    const tail = add(G.box, cream, 0.1 + sx * 0.04, 1.5, -0.3, [0.06, 0.015, 0.32]);
+    tail.rotation.set(-0.25, 0.5 + sx * 0.25, 0.3);
   }
-  // Cheeky stalked eyes.
+  // Tall eye stalks.
   for (const sx of [-1, 1]) {
-    add(new THREE.CylinderGeometry(0.05, 0.06, 0.28, 8), darkShell, sx * 0.22, 1.24, 0.36);
-    add(G.sphere, cream, sx * 0.22, 1.38, 0.4, [0.11, 0.11, 0.11]);
-    add(G.sphere, iron, sx * 0.22, 1.38, 0.49, [0.055, 0.055, 0.055]);
+    limb(body, shell, V(sx * 0.06, 1.56, 0.07), V(sx * 0.1, 1.8, 0.09), 0.028, 0.024);
+    add(G.sphere, cream, sx * 0.1, 1.83, 0.1, [0.06, 0.065, 0.06]);
+    add(G.sphere, iron, sx * 0.1, 1.84, 0.15, [0.028, 0.032, 0.025]);
   }
-  // Left pincer claw (shield prop).
+  // Lower pair of arms: thin, jointed, pointed, held ready at the sides.
+  for (const sx of [-1, 1]) {
+    const elbow = V(sx * 0.34, 0.86, 0.06);
+    limb(body, darkShell, V(sx * 0.17, 0.96, 0.02), elbow, 0.035, 0.03);
+    limb(body, shell, elbow, V(sx * 0.36, 0.92, 0.3), 0.032, 0.006);
+  }
+  // Upper left arm: a small, dainty claw (shield prop; its z is driven by the view, so it is built around z = 0).
   const shield = new THREE.Group();
-  shield.position.set(-0.62, 0.88, 0.36);
+  shield.position.set(-0.28, 1.08, 0.36);
   body.add(shield);
-  add(G.sphere, shell, 0, 0, 0.18, [0.24, 0.18, 0.3], shield);
-  add(G.box, iron, -0.05, 0.04, 0.42, [0.08, 0.1, 0.24], shield);
-  add(G.box, cream, 0.08, 0.04, 0.42, [0.06, 0.1, 0.22], shield);
-  // Right oversized flaming pincer claw (primary swing arm).
+  limb(shield, shell, V(0, 0.1, -0.36), V(-0.04, -0.02, -0.12), 0.04, 0.035);
+  add(G.sphere, shell, -0.04, -0.02, -0.02, [0.07, 0.06, 0.1], shield);
+  limb(shield, darkShell, V(-0.03, 0.01, 0.06), V(-0.02, 0.02, 0.18), 0.03, 0.006);
+  limb(shield, iron, V(-0.05, -0.04, 0.06), V(-0.06, -0.05, 0.16), 0.025, 0.006);
+  // Upper right arm: the one big pincer, steaming (primary swing arm).
   const arm = new THREE.Group();
-  arm.position.set(0.62, 0.9, 0.32);
+  arm.position.set(0.3, 1.2, 0.02);
   body.add(arm);
-  add(G.sphere, shell, 0, 0, 0.22, [0.3, 0.22, 0.38], arm);
-  add(G.box, iron, 0.07, 0.03, 0.54, [0.1, 0.12, 0.34], arm);
-  add(G.box, darkShell, -0.09, 0.03, 0.52, [0.08, 0.12, 0.3], arm);
+  limb(arm, shell, V(0, 0, 0), V(0.08, -0.12, 0.17), 0.05, 0.045);
+  add(G.sphere, shell, 0.1, -0.1, 0.36, [0.17, 0.14, 0.22], arm);
+  limb(arm, shell, V(0.12, -0.02, 0.5), V(0.08, -0.03, 0.78), 0.085, 0.012);
+  limb(arm, iron, V(0.09, -0.17, 0.52), V(0.08, -0.13, 0.72), 0.065, 0.01);
   const gem = new THREE.Mesh(G.sphere, basic(0xfff0d6));
-  gem.scale.setScalar(0.14);
-  gem.position.set(0, 0.05, 0.62);
+  gem.scale.setScalar(0.1);
+  gem.position.set(0.09, -0.08, 0.62);
   arm.add(gem);
   const halo = new THREE.Mesh(G.sphere, basic(0xff5c8a, 0.38, true));
-  halo.scale.setScalar(0.32);
+  halo.scale.setScalar(0.17);
   halo.position.copy(gem.position);
   arm.add(halo);
-  return { arm, shield, gem, focus: new THREE.Vector3(0, 0.05, 0.62), swingAxis: "y" };
+  return { arm, shield, gem, legs, focus: new THREE.Vector3(0.09, -0.08, 0.62), swingAxis: "y" };
 }
 
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
@@ -255,8 +288,18 @@ function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
 
 const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, dummy: buildDummy };
 
+/**
+ * How a veiled champion is drawn for this viewer: `ghost` for its own side (see-through), `shimmer` for an enemy
+ * close enough to make it out. When nobody on the viewer's side is that close, the fog hides it (sim `visibleTo`).
+ * `none` when it is not veiled.
+ */
+export type VeilLook = "none" | "ghost" | "shimmer";
+const VEIL_OPACITY: Record<VeilLook, number> = { none: 1, ghost: 0.35, shimmer: 0.12 };
+
 export class ChampionView {
   readonly root = new THREE.Group();
+  private veilLook: VeilLook = "none";
+  private readonly veilMats: { mat: THREE.Material; opacity: number; transparent: boolean }[] = [];
   readonly champion: Champion;
   private readonly body = new THREE.Group();
   private readonly mats: Mats = [];
@@ -324,10 +367,31 @@ export class ChampionView {
     this.empower.scale.setScalar(0.5);
     this.empower.visible = false;
     this.rig.arm.add(this.empower);
+    // Every material of the model, kept here: a ragdoll moves the meshes out of `root`, and the veil look must still
+    // reach them (and be undone) while they are elsewhere.
+    this.root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+        if (!this.veilMats.some((v) => v.mat === m)) this.veilMats.push({ mat: m, opacity: m.opacity, transparent: m.transparent });
+      }
+    });
   }
 
   flash(): void {
     this.flashT = FLASH_TIME;
+  }
+
+  /** Applies the veil look to every material of the model (kept as it was when it is `none`). */
+  setVeil(look: VeilLook): void {
+    if (look === this.veilLook) return;
+    this.veilLook = look;
+    const k = VEIL_OPACITY[look];
+    for (const v of this.veilMats) {
+      v.mat.opacity = v.opacity * k;
+      v.mat.transparent = look === "none" ? v.transparent : true;
+      v.mat.needsUpdate = true;
+    }
   }
 
   /** An ability fired: play the attack motion. */
@@ -344,6 +408,7 @@ export class ChampionView {
    */
   startRagdoll(scene: THREE.Object3D, impulse: Impulse, world: RagdollWorld, at: Pose, dropping = false): void {
     if (this.ragdoll) return;
+    this.setVeil("none");
     this.root.position.set(at.x, Math.max(0, this.root.position.y), at.z);
     this.body.rotation.set(0, at.face, 0);
     this.body.position.y = 0;
@@ -407,12 +472,19 @@ export class ChampionView {
       body.rotation.y = pose.face + this.spin;
       const moving = Math.hypot(u.vx, u.vz) > 0.6 && !u.leap;
       body.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.06 : 0;
+      if (rig.legs) {
+        // Legs stride in turn (alternate phases); a scurry is a fast sideways patter.
+        const pace = u.scurry ? 34 : 14;
+        rig.legs.forEach((leg, i) => {
+          leg.rotation.x = moving || u.scurry ? Math.sin(time * pace + i * Math.PI) * 0.5 : 0;
+        });
+      }
     }
 
     const guarded = (u.shield > 0 || u.counter > 0 || !!u.brace) && !u.dead;
     this.bubble.visible = guarded;
     if (guarded) {
-      this.bubble.material.opacity = (u.brace ? 0.42 : u.counter > 0 ? 0.26 : 0.15) + 0.08 * Math.sin(time * 11);
+      this.bubble.material.opacity = ((u.brace ? 0.42 : u.counter > 0 ? 0.26 : 0.15) + 0.08 * Math.sin(time * 11)) * VEIL_OPACITY[this.veilLook];
       this.bubble.scale.setScalar(1.35 + 0.05 * Math.sin(time * 6));
     }
     this.stars.visible = u.stun > 0 && !u.dead;

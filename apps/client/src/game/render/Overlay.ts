@@ -132,6 +132,7 @@ export class Overlay {
       if (u.channel) tags.push("вихрь");
       if (u.brace) tags.push("неуязвим");
       if (u.hover > 0) tags.push("парит");
+      if (u.veil > 0) tags.push("в пару");
       if (u.held) tags.push("держит ящик");
       const st = tags.join(" · ");
       if (bar.status && st !== bar.lastStatus) {

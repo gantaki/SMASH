@@ -4,7 +4,7 @@
 import type { AbilitySlot } from "@smash/content";
 import type { Phase } from "./state.ts";
 
-export type StatusKind = "stun" | "slow" | "root" | "burn" | "shield" | "empowered" | "counter" | "brace" | "hover";
+export type StatusKind = "stun" | "slow" | "root" | "burn" | "shield" | "empowered" | "counter" | "brace" | "hover" | "veil";
 
 export type ObstacleKind = "stone" | "wood" | "concrete" | "crate" | "wall";
 
@@ -50,6 +50,8 @@ export type SimEvent =
   | { t: "meleeHit"; source: number; target: number; abilityId: string; empowered: boolean }
   | { t: "status"; unit: number; status: StatusKind; duration: number }
   | { t: "counter"; unit: number; attacker: number }
+  /** A veiled champion is seen again (it started an ability or took a direct hit). */
+  | { t: "unveil"; unit: number }
   | { t: "slam"; unit: number; x: number; z: number }
   | { t: "blink"; unit: number; fromX: number; fromZ: number; toX: number; toZ: number }
   | { t: "leapLand"; unit: number; x: number; z: number; radius: number; abilityId: string }

@@ -1,7 +1,7 @@
 // Fog of war: what a team can see. Pure queries over the match state; nothing here changes it.
 // The rule lives in the sim so that bots, the client and (later) the server's per-player filtering all use the same one.
 
-import { rules } from "@smash/content";
+import { getChampion, rules } from "@smash/content";
 import { segmentHitsObstacle } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
 import type { MatchState, Obstacle, Team, Unit } from "./state.ts";
@@ -20,14 +20,29 @@ export function sightLine(state: MatchState, a: Vec2, b: Vec2): boolean {
 export const watchers = (state: MatchState, team: Team): Unit[] => state.units.filter((u) => u.team === team && !u.dead);
 
 /**
+ * A veiled champion (VeilAbility) is out of sight of every eye further than the veil's reveal range, line of sight or
+ * not. Its own team always sees it.
+ */
+export function veiledFrom(state: MatchState, team: Team, u: Unit): boolean {
+  if (u.kind !== "champion" || u.team === team || u.dead || u.veil <= 0 || !u.veilSlot) return false;
+  const a = getChampion(u.champion).abilities[u.veilSlot];
+  if (a?.kind !== "veil") return false;
+  return !watchers(state, team).some((w) => Math.hypot(w.x - u.x, w.z - u.z) <= a.revealRange);
+}
+
+/**
  * Whether `team` sees the unit. Its own units always; an enemy when any of the team's eyes has a line of sight to it,
- * or for rules.vision.revealTime after the enemy dealt or took damage. A team with nobody left on the field sees
+ * or for rules.vision.revealTime after the enemy dealt or took damage. A veil hides it even then (a burn ticking on a
+ * veiled champion must not give it away; a direct hit ends the veil). A team with nobody left on the field sees
  * everything (it is watching, not playing).
  */
 export function visibleTo(state: MatchState, team: Team, u: Unit): boolean {
-  if (u.team === team || state.roundTime < u.revealUntil) return true;
+  if (u.team === team) return true;
   const eyes = watchers(state, team);
-  return eyes.length === 0 || eyes.some((w) => sightLine(state, w, u));
+  if (eyes.length === 0) return true;
+  if (veiledFrom(state, team, u)) return false;
+  if (state.roundTime < u.revealUntil) return true;
+  return eyes.some((w) => sightLine(state, w, u));
 }
 
 /** Any point on the floor, for drawing the fog. */

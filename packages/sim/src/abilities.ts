@@ -112,6 +112,14 @@ export function isReady(u: ChampionUnit, slot: AbilitySlot): boolean {
 const isMovement = (a: Ability): boolean =>
   a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "swap";
 
+/** Starting anything but the veil itself gives a veiled champion away (a wind-up shows a telegraph). */
+function unveil(ctx: Ctx, u: ChampionUnit, a: Ability): void {
+  if (u.veil <= 0 || a.kind === "veil") return;
+  u.veil = 0;
+  u.veilSlot = null;
+  ctx.events.push({ t: "unveil", unit: u.id });
+}
+
 /** Starts an ability if possible. Returns true if it started (or fired, for instant abilities). */
 export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean {
   const a = abilityOf(u, slot);
@@ -140,6 +148,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean {
   if (isMovement(a) && u.root > 0) return false;
   if (!hasTarget(ctx, u, a)) return false;
   const castTime = (a.castTime ?? 0) * ctx.state.tuning.castTime;
+  unveil(ctx, u, a);
   if (castTime > 0) {
     u.cast = { slot, time: castTime, total: castTime };
     ctx.events.push({ t: "castStart", unit: u.id, slot, abilityId: a.id });
@@ -174,6 +183,7 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
     ctx.events.push({ t: "castCancel", unit: u.id, slot, abilityId: a.id, reason: "interrupted" });
     return;
   }
+  unveil(ctx, u, a);
   if (a.energyCost) u.energy = Math.max(0, u.energy - a.energyCost);
   if (a.cooldown > 0) {
     const setup = ctx.state.config.players[u.slot]!;
@@ -436,6 +446,13 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     ctx.events.push({ t: "swap", unit: u.id, target: target.unit?.id ?? -1, obstacle: target.obstacle?.id ?? -1, ax, az, bx: u.x, bz: u.z });
   },
 
+  veil(ctx, u, a, slot) {
+    u.veil = a.duration;
+    u.veilSlot = slot;
+    u.empowered = a.empowerDuration;
+    ctx.events.push({ t: "status", unit: u.id, status: "veil", duration: a.duration });
+    ctx.events.push({ t: "status", unit: u.id, status: "empowered", duration: a.empowerDuration });
+  },
   hover(ctx, u, a, slot) {
     u.hover = a.duration;
     u.hoverSlot = slot;

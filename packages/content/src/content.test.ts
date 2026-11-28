@@ -62,7 +62,7 @@ describe("champion content", () => {
         const q = c.abilities.q!;
         const e = c.abilities.e!;
         // New defensive or offensive ability kinds get added to these lists together with the kind.
-        expect(q.kind === "counter" || (q.kind === "nova" && q.shield !== undefined) || q.kind === "brace" || q.kind === "hover" || q.kind === "gravityWell", q.id).toBe(true);
+        expect(q.kind === "counter" || (q.kind === "nova" && q.shield !== undefined) || q.kind === "brace" || q.kind === "hover" || q.kind === "gravityWell" || q.kind === "veil", q.id).toBe(true);
         expect(e.kind === "cone" || e.kind === "groundAoe" || e.kind === "nova" || e.kind === "line", e.id).toBe(true);
       });
 
