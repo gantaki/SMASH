@@ -133,6 +133,12 @@ export function modelAnim(id: string): ModelAnim | undefined {
 
 const cache = new Map<string, { scene: THREE.Object3D; clips: THREE.AnimationClip[] }>();
 let loading: Promise<void> | null = null;
+let loaded = false;
+
+/** Every listed model has finished loading (or failed and keeps its placeholder). */
+export function charactersLoaded(): boolean {
+  return loaded;
+}
 
 /** Starts loading every listed model once. Safe to call repeatedly; failures leave the placeholder in use. */
 export function preloadCharacters(): Promise<void> {
@@ -153,6 +159,7 @@ export function preloadCharacters(): Promise<void> {
         }
       }),
     );
+    loaded = true;
   })();
   return loading;
 }

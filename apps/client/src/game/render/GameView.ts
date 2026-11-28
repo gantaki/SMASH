@@ -12,6 +12,7 @@ import {
   solidAt,
   tileAt,
   type ChampionUnit,
+  type CompanionUnit,
   type MatchState,
   type SimEvent,
   type Unit,
@@ -29,6 +30,7 @@ import { Floor } from "./Floor.ts";
 import { RAGDOLL, blowOf, fallImpulse, impulseFor, type Blow, type RagdollWorld } from "./Ragdoll.ts";
 import { SpineBillboard } from "./SpineBillboard.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
+import { charactersLoaded, preloadCharacters } from "./characters.ts";
 import { World } from "./World.ts";
 
 const DEG = Math.PI / 180;
@@ -92,6 +94,7 @@ export class GameView {
   private readonly lastHit = new Map<number, Blow>();
   /** Latest state seen, for ragdoll collisions against obstacles. */
   private latest: MatchState;
+  private disposed = false;
   /** Orbiting camera with no HUD: used behind the menu. */
   orbit = false;
   private shot: KillShot | null = null;
@@ -138,20 +141,17 @@ export class GameView {
     for (const u of state.units) {
       const ally = u.team === viewerTeam;
       if (u.kind === "champion") {
-        const view = new ChampionView(u, ally, this.particles);
-        this.champs.set(u.id, view);
-        scene.add(view.root);
+        const view = this.addUnitView(u);
         const bot = u.controller === "bot" ? " · бот" : "";
         this.overlay.addChampion(u, view.champion.name + bot, ally);
       } else {
-        const owner = state.units.find((o) => o.id === u.owner) as ChampionUnit;
-        const def = getChampion(owner.champion).companion!;
-        const view = new CompanionView(u, ally, def.flying, this.particles, def.id);
-        this.pets.set(u.id, view);
-        scene.add(view.root);
+        this.addUnitView(u);
         this.overlay.addCompanion(u, ally);
       }
     }
+    // A match that starts before the glTF models arrive (the first one after the page loads, or the menu's demo)
+    // shows the placeholders; they are swapped for the models as soon as the models are in.
+    if (!charactersLoaded()) void preloadCharacters().then(() => this.swapInModels());
 
     const rr = new THREE.Mesh(G.ring, basic(ALLY, 0.85));
     rr.scale.setScalar(0.45);
@@ -172,7 +172,43 @@ export class GameView {
     this.camTarget.z = me.z + (viewerTeam === 0 ? -3 : 3);
   }
 
+  /** Builds and adds the view of a champion or companion (its model, or the placeholder while models load). */
+  private addUnitView(u: ChampionUnit): ChampionView;
+  private addUnitView(u: CompanionUnit): CompanionView;
+  private addUnitView(u: ChampionUnit | CompanionUnit): ChampionView | CompanionView {
+    const ally = u.team === this.viewerTeam;
+    if (u.kind === "champion") {
+      const view = new ChampionView(u, ally, this.particles);
+      this.champs.set(u.id, view);
+      this.scene.add(view.root);
+      return view;
+    }
+    const owner = this.latest.units.find((o) => o.id === u.owner) as ChampionUnit;
+    const def = getChampion(owner.champion).companion!;
+    const view = new CompanionView(u, ally, def.flying, this.particles, def.id);
+    this.pets.set(u.id, view);
+    this.scene.add(view.root);
+    return view;
+  }
+
+  /** Rebuilds every unit's view once the models have loaded, so placeholders give way to them. */
+  private swapInModels(): void {
+    if (this.disposed) return;
+    for (const views of [this.champs, this.pets] as Map<number, { root: THREE.Object3D }>[]) {
+      // A copy: the rebuilt view goes back into the same map under the same id.
+      for (const [id, view] of [...views]) {
+        const u = this.latest.units.find((o) => o.id === id);
+        if (!u || (u.kind !== "champion" && u.kind !== "companion")) continue;
+        this.scene.remove(view.root);
+        views.delete(id);
+        if (u.kind === "champion") this.addUnitView(u);
+        else this.addUnitView(u);
+      }
+    }
+  }
+
   dispose(): void {
+    this.disposed = true;
     this.resizeObserver.disconnect();
     this.overlay.dispose();
     this.particles.dispose();
