@@ -662,9 +662,20 @@ export class GameView {
           const col = this.palette(g, state);
           this.shakeAt(e.x, e.z, e.falling ? 0.85 : 0.35);
           this.sound(a?.sfx?.hit, e.x, e.z);
-          if (e.falling && a?.kind === "groundAoe" && !a.leaveZone) {
-            fx.meteor.impact(e.id, e.x, e.z, e.radius, col);
-            break;
+          if (a?.kind === "groundAoe") {
+            // Ultimates with an effect of their own (vfx/).
+            if (e.falling && !a.leaveZone) {
+              fx.meteor.impact(e.id, e.x, e.z, e.radius, col);
+              break;
+            }
+            if (e.falling) {
+              fx.ramen.land(e.id, e.x, e.z, e.radius, col, a.color);
+              break;
+            }
+            if (a.drag) {
+              fx.maelstrom.burst(e.id, e.x, e.z, e.radius, col, a.color);
+              break;
+            }
           }
           fx.boom(e.x, e.z, e.radius, col, a?.color ?? 0xffa050);
           if (e.falling) p.emit(e.x, 0.5, e.z, { n: 70, spd: 9, up: 1.2, vy: 2, col: col[0], col2: col[1], life: 0.9, size: 0.65, drag: 1.5, grav: 7, jit: 2 });
@@ -765,6 +776,7 @@ export class GameView {
           break;
         }
         case "slam":
+          fx.colosseum.slam(e.x, e.z);
           p.emit(e.x, 1, e.z, { n: 30, spd: 4, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.55, drag: 3, grav: 4, jit: 0.4 });
           fx.wave(e.x, e.z, 1.7, 0xffd28a, 0.3, true);
           this.shakeAt(e.x, e.z, 0.5);
@@ -806,7 +818,7 @@ export class GameView {
         }
         case "channelTick": {
           const a = abilityById(e.abilityId);
-          fx.wave(e.x, e.z, e.radius, a?.color ?? GOLD, 0.25);
+          fx.whirl.tick(e.x, e.z, e.radius, a?.color ?? GOLD);
           fx.disc(e.x, e.z, e.radius, a?.color ?? GOLD, 0.2, 0.22);
           this.sound("cleave", e.x, e.z, 0.7);
           break;
@@ -976,6 +988,8 @@ export class GameView {
         case "ringRaise": {
           const a = abilityById(e.abilityId);
           fx.wave(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.5, true);
+          const owner = state.units.find((u) => u.kind === "champion" && abilityOwner(u, e.abilityId));
+          fx.colosseum.raise(e.x, e.z, e.radius, this.palette(owner, state), owner?.kind === "champion" ? getChampion(owner.champion).color : (a?.color ?? 0x8fc46b));
           this.shakeAt(e.x, e.z, 0.5);
           break;
         }
