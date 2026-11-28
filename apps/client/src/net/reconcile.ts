@@ -1,12 +1,17 @@
 // Host-authoritative netcode engine: Host runs the sim at 60 Hz and emits 20 Hz snapshots;
 // Guest predicts its own champion locally and reconciles against authoritative snapshots.
+//
+// Snapshots are deltas: a top-level field of the match state is sent only when it changed since the previous
+// snapshot (the obstacles and the floor are most of the state and rarely change). This relies on the channel
+// being reliable and ordered, which the WebRTC data channel is.
 
 import type { AbilitySlot, ChampionId } from "@smash/content";
 import { NET_SNAPSHOT_EVERY_TICKS, sanitizeNetInput, type NetInput, type NetSnapshot } from "@smash/protocol";
 import { championOfTeam, createMatch, step, type MatchState, type PlayerInput, type SimEvent } from "@smash/sim";
 import { ReplayRecorder, isReplay, type Replay } from "./replay.ts";
 
-export type GameSnapshot = NetSnapshot<MatchState, SimEvent>;
+/** `state` holds only the top-level fields that changed since the previous snapshot. */
+export type GameSnapshot = NetSnapshot<Partial<MatchState>, SimEvent>;
 
 /**
  * Sent by the host when a round is decided: the last moments of the fight, for the kill cam.
@@ -31,6 +36,12 @@ const CRITICAL_EVENTS = new Set<SimEvent["t"]>(["phase", "roundEnd", "matchEnd"]
 const MAX_GUEST_QUEUE = 6;
 const TRIM_GUEST_QUEUE_TO = 4;
 const MAX_PENDING_INPUTS = 60;
+/**
+ * The guest predicts the host's champion this many ticks past the latest snapshot, holding its last move, then
+ * keeps it still. The same rule is used when replaying after a snapshot and when predicting between snapshots,
+ * so the host's champion does not jump back and forth on every snapshot.
+ */
+const REMOTE_EXTRAPOLATION_TICKS = 4;
 
 export function toNetInput(seq: number, input: PlayerInput): NetInput {
   return {
@@ -76,6 +87,8 @@ export class HostSession {
   private readonly pendingEvents: SimEvent[] = [];
   private readonly recorder = new ReplayRecorder();
   private holding = false;
+  /** JSON of each top-level state field as last sent: unchanged fields are left out of the next snapshot. */
+  private readonly sent = new Map<string, string>();
 
   constructor(cfg: OnlineMatchConfig) {
     this.state = buildOnlineMatch(cfg);
@@ -154,7 +167,7 @@ export class HostSession {
       this.state.tick % NET_SNAPSHOT_EVERY_TICKS === 0 || events.some((e) => CRITICAL_EVENTS.has(e.t));
 
     const snapshot: GameSnapshot | null = shouldSnap
-      ? { tick: this.state.tick, ackSeq: this.ackSeq, state: structuredClone(this.state), events: this.pendingEvents.splice(0) }
+      ? { tick: this.state.tick, ackSeq: this.ackSeq, state: this.changedFields(), events: this.pendingEvents.splice(0) }
       : null;
 
     // A round was decided: hand out the replay of its last moments and hold the match while it is watched.
@@ -169,6 +182,18 @@ export class HostSession {
     }
     return { events, snapshot, replay };
   }
+
+  /** A copy of the state fields that changed since the last snapshot. */
+  private changedFields(): Partial<MatchState> {
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(this.state)) {
+      const json = JSON.stringify(value);
+      if (this.sent.get(key) === json) continue;
+      this.sent.set(key, json);
+      out[key] = JSON.parse(json);
+    }
+    return out as Partial<MatchState>;
+  }
 }
 
 /** Guest prediction & reconciliation session (Team 1). */
@@ -182,6 +207,9 @@ export class GuestSession {
   private lastAuth: MatchState;
   /** While >= 0 the host is holding the match at this tick (kill cam): nothing is predicted. */
   private frozenAt = -1;
+  /** Ticks the host's champion has been predicted past the latest snapshot (see REMOTE_EXTRAPOLATION_TICKS). */
+  private remoteTicks = 0;
+  private remoteStill: PlayerInput;
 
   constructor(cfg: OnlineMatchConfig) {
     this.state = buildOnlineMatch(cfg);
@@ -194,6 +222,7 @@ export class GuestSession {
       holdPrimary: false,
       cancel: false,
     };
+    this.remoteStill = { ...this.remoteHold, move: { x: 0, z: 0 } };
   }
 
   get pendingCount(): number {
@@ -221,27 +250,32 @@ export class GuestSession {
     this.pendingInputs.push(net);
     if (this.pendingInputs.length > MAX_PENDING_INPUTS) this.pendingInputs.shift();
     if (this.state.phase !== "matchEnd") {
-      step(this.state, [this.remoteHold, localInput]);
+      step(this.state, [this.remoteInput(), localInput]);
     }
     return net;
+  }
+
+  private remoteInput(): PlayerInput {
+    return this.remoteTicks++ < REMOTE_EXTRAPOLATION_TICKS ? this.remoteHold : this.remoteStill;
   }
 
   applySnapshot(snap: GameSnapshot): { events: SimEvent[]; authState: MatchState } | null {
     if (snap.tick <= this.lastSnapTick) return null;
     this.lastSnapTick = snap.tick;
-    this.lastAuth = snap.state;
+    const auth = { ...this.lastAuth, ...snap.state } as MatchState;
+    this.lastAuth = auth;
     if (this.frozenAt >= 0) {
       if (snap.tick <= this.frozenAt) {
         // Still held: show exactly what the host has.
-        this.state = structuredClone(snap.state);
-        return { events: snap.events, authState: snap.state };
+        this.state = structuredClone(auth);
+        return { events: snap.events, authState: auth };
       }
       this.frozenAt = -1;
     }
     this.pendingInputs = this.pendingInputs.filter((i) => i.seq > snap.ackSeq);
 
-    const rebuilt = structuredClone(snap.state);
-    const hostChamp = championOfTeam(snap.state, 0);
+    const rebuilt = structuredClone(auth);
+    const hostChamp = championOfTeam(auth, 0);
     this.remoteHold = {
       move: { ...hostChamp.move },
       aim: { ...hostChamp.aim },
@@ -249,20 +283,15 @@ export class GuestSession {
       holdPrimary: false,
       cancel: false,
     };
-    const remoteStill: PlayerInput = {
-      move: { x: 0, z: 0 },
-      aim: { ...this.remoteHold.aim },
-      press: [],
-      holdPrimary: false,
-      cancel: false,
-    };
+    this.remoteStill = { ...this.remoteHold, move: { x: 0, z: 0 } };
+    this.remoteTicks = 0;
 
-    for (let i = 0; i < this.pendingInputs.length; i++) {
+    for (const pending of this.pendingInputs) {
       if (rebuilt.phase === "matchEnd") break;
-      step(rebuilt, [i < 4 ? this.remoteHold : remoteStill, fromNetInput(this.pendingInputs[i]!)]);
+      step(rebuilt, [this.remoteInput(), fromNetInput(pending)]);
     }
 
     this.state = rebuilt;
-    return { events: snap.events, authState: snap.state };
+    return { events: snap.events, authState: auth };
   }
 }
