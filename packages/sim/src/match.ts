@@ -8,7 +8,7 @@ import type { Ctx } from "./context.ts";
 import type { SimEvent } from "./events.ts";
 import { startSuddenDeath, stopSuddenDeath, updateOrb, updateSuddenDeath } from "./hazards.ts";
 import { updateObstacles } from "./obstacles.ts";
-import { updateGrounds, updateProjectiles } from "./projectiles.ts";
+import { updateGrounds, updateProjectiles, updateZones } from "./projectiles.ts";
 import { nearestSafe, safeAt } from "./floor.ts";
 import { createRng } from "./rng.ts";
 import { emptyInput, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
@@ -164,6 +164,7 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
   });
   updateProjectiles(ctx);
   updateGrounds(ctx);
+  updateZones(ctx);
   if (state.phase === "fight") updateSuddenDeath(ctx);
   updateTerrain(ctx);
 

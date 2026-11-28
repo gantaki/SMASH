@@ -35,6 +35,13 @@ const CAMERA = { fov: 45, height: 26, back: 12.5, lookAhead: 0.28, lookAheadMax:
 /** Spine pixels per meter for BoneGyre hit effects (GAME_DESIGN §6). */
 const SPINE_PX_PER_M = 175;
 const TELEPORT_DISTANCE = 3;
+/**
+ * Online guest: when a snapshot corrects the prediction, units glide to where they really are instead of jumping.
+ * The leftover error shrinks by e (about 63%) every this many seconds.
+ */
+const CORRECTION_SMOOTH_TIME = 0.1;
+/** Below this many meters a leftover correction is dropped. */
+const CORRECTION_EPSILON = 0.001;
 /** How tall obstacles are, for ragdolls flying over or into them (matches the meshes in World.ts). */
 const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2 } as const;
 const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
@@ -67,6 +74,8 @@ export class GameView {
   private readonly champs = new Map<number, ChampionView>();
   private readonly pets = new Map<number, CompanionView>();
   private readonly prev = new Map<number, Pose>();
+  /** Online guest: how far each unit is still drawn from its simulated spot after a correction (see correct()). */
+  private readonly drift = new Map<number, { x: number; z: number }>();
   private readonly reticle = new THREE.Group();
   private readonly camTarget = { x: 0, z: 7 };
   private readonly raycaster = new THREE.Raycaster();
@@ -200,8 +209,48 @@ export class GameView {
     let d = (face - p.face) % (Math.PI * 2);
     if (d > Math.PI) d -= Math.PI * 2;
     if (d < -Math.PI) d += Math.PI * 2;
-    return { x: p.x + (e.x - p.x) * a, z: p.z + (e.z - p.z) * a, face: p.face + d * a };
+    const off = this.drift.get(e.id);
+    return { x: p.x + (e.x - p.x) * a + (off?.x ?? 0), z: p.z + (e.z - p.z) * a + (off?.z ?? 0), face: p.face + d * a };
   };
+
+  /**
+   * Online guest: a snapshot replaced the predicted state `before` with `after`. Units that moved by a small amount
+   * keep being drawn where they were and glide to their new spot over a few frames. Larger moves are real teleports
+   * (a blink, a new round) and are shown as they are.
+   */
+  correct(before: MatchState, after: MatchState): void {
+    const old = new Map(before.units.map((u) => [u.id, u]));
+    for (const u of after.units) {
+      const o = old.get(u.id);
+      if (!o || o.kind !== u.kind) continue;
+      const dx = o.x - u.x;
+      const dz = o.z - u.z;
+      if (!dx && !dz) continue;
+      const d = this.drift.get(u.id) ?? { x: 0, z: 0 };
+      d.x += dx;
+      d.z += dz;
+      if (Math.hypot(d.x, d.z) > TELEPORT_DISTANCE) {
+        this.drift.delete(u.id);
+        continue;
+      }
+      this.drift.set(u.id, d);
+      // Keep the render interpolation in the corrected frame, so the drawn position does not move this frame.
+      const p = this.prev.get(u.id);
+      if (p) {
+        p.x -= dx;
+        p.z -= dz;
+      }
+    }
+  }
+
+  private decayDrift(realDt: number): void {
+    const k = Math.exp(-realDt / CORRECTION_SMOOTH_TIME);
+    for (const [id, d] of this.drift) {
+      d.x *= k;
+      d.z *= k;
+      if (Math.hypot(d.x, d.z) < CORRECTION_EPSILON) this.drift.delete(id);
+    }
+  }
 
   private setFov(fov: number): void {
     this.camera.fov = fov;
@@ -232,6 +281,7 @@ export class GameView {
     this.castSounds.clear();
     // Time may be about to rewind (kill cam): hits remembered from the future would be wrong.
     this.lastHit.clear();
+    this.drift.clear();
   }
 
   /** What a ragdoll can bump into: obstacles (up to their height), the arena wall where it stands, the far cliff. */
@@ -277,6 +327,7 @@ export class GameView {
     this.alpha = alpha;
     this.latest = state;
     if (this.shot) this.shotTime += realDt;
+    this.decayDrift(realDt);
     const me = championOfTeam(state, this.viewerTeam);
     const mePose = this.pose(me);
 
@@ -384,6 +435,7 @@ export class GameView {
     this.overlay.clearFloats();
     this.ink.clear();
     this.prev.clear();
+    this.drift.clear();
     this.snapshot(state);
     const me = championOfTeam(state, this.viewerTeam);
     this.camTarget.x = me.x;
@@ -492,6 +544,9 @@ export class GameView {
             fx.wave(e.x, e.z, 1.8, a.color, 0.3);
           } else if (a.kind === "channel") {
             fx.wave(e.x, e.z, a.radius, a.color, 0.4, true);
+          } else if (a.kind === "scurry") {
+            fx.wave(e.x, e.z, 1.5, a.color, 0.28, true);
+            p.emit(e.x, 0.6, e.z, { n: 18, spd: 4, dx: -dx, dz: -dz, cone: 0.8, col: col[0], col2: col[1], life: 0.35, size: 0.4 });
           }
           if (a.energyCost) {
             // Ultimates announce themselves.
@@ -536,6 +591,11 @@ export class GameView {
           this.shakeAt(e.x, e.z, e.falling ? 0.85 : 0.35);
           this.sound(a?.sfx?.hit, e.x, e.z);
           if (e.falling) p.emit(e.x, 0.5, e.z, { n: 70, spd: 9, up: 1.2, vy: 2, col: col[0], col2: col[1], life: 0.9, size: 0.65, drag: 1.5, grav: 7, jit: 2 });
+          break;
+        }
+        case "zoneSpawn": {
+          const a = abilityById(e.abilityId);
+          fx.wave(e.x, e.z, e.radius, a?.color ?? 0xff5c8a, 0.3);
           break;
         }
         case "damage": {
@@ -619,15 +679,17 @@ export class GameView {
           this.sound("slam", e.x, e.z);
           break;
         case "blink": {
-          const col = this.palette(unit(e.unit), state);
+          const u = unit(e.unit);
+          const col = this.palette(u, state);
+          const hex = u?.kind === "champion" ? getChampion(u.champion).color : 0xff7a2b;
           for (const [x, z] of [
             [e.fromX, e.fromZ],
             [e.toX, e.toZ],
           ] as const) {
             p.emit(x, 1, z, { n: 30, spd: 3, up: 0.6, vy: 0.5, col: col[0], col2: col[1], life: 0.45, size: 0.5, drag: 2, jit: 0.7 });
           }
-          fx.wave(e.fromX, e.fromZ, 1.2, 0xff7a2b, 0.25);
-          fx.wave(e.toX, e.toZ, 1.8, 0xff7a2b, 0.32, true);
+          fx.wave(e.fromX, e.fromZ, 1.2, hex, 0.25);
+          fx.wave(e.toX, e.toZ, 1.8, hex, 0.32, true);
           break;
         }
         case "leapLand": {

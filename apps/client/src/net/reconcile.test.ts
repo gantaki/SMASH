@@ -189,6 +189,59 @@ describe("netcode reconciliation", () => {
   });
 });
 
+describe("snapshot bandwidth and remote prediction", () => {
+  it("sends only the state fields that changed, and the guest rebuilds the full state from them", () => {
+    const host = new HostSession(CFG);
+    const guest = new GuestSession(CFG);
+    const sizes: number[] = [];
+    let first: GameSnapshot | null = null;
+    let last: GameSnapshot | null = null;
+    for (let t = 0; t < 240; t++) {
+      host.pushGuestInput(JSON.parse(JSON.stringify(guest.stepLocal(moveInput(t % 120 < 60 ? 1 : -1, 0)))));
+      const { snapshot } = host.stepTick(moveInput(0, t % 90 < 45 ? 1 : -1));
+      if (!snapshot) continue;
+      const wire = JSON.stringify(snapshot);
+      sizes.push(wire.length);
+      first ??= snapshot;
+      last = snapshot;
+      guest.applySnapshot(JSON.parse(wire) as GameSnapshot);
+    }
+    // The first snapshot carries everything; later ones leave out what did not move (obstacles, floor, config).
+    expect(Object.keys(first!.state)).toContain("obstacles");
+    expect(Object.keys(last!.state)).not.toContain("obstacles");
+    expect(Object.keys(last!.state)).not.toContain("config");
+    expect(Object.keys(last!.state)).toContain("units");
+    expect(sizes[sizes.length - 1]!).toBeLessThan(sizes[0]! / 2);
+    // Everything the guest did not predict matches the host exactly.
+    expect(JSON.stringify(guest.state.obstacles)).toBe(JSON.stringify(host.state.obstacles));
+    expect(JSON.stringify(guest.state.floor)).toBe(JSON.stringify(host.state.floor));
+    expect(guest.state.score).toEqual(host.state.score);
+  });
+
+  it("never draws the host's champion stepping back while it walks steadily", () => {
+    const host = new HostSession(CFG);
+    const guest = new GuestSession(CFG);
+    const delay = 6;
+    const wire: { at: number; run: () => void }[] = [];
+    let backSteps = 0;
+    let prevX = championOfTeam(guest.state, 0).x;
+    for (let t = 0; t < 240; t++) {
+      const due = wire.filter((p) => p.at <= t);
+      for (const p of due) wire.splice(wire.indexOf(p), 1);
+      for (const p of due) p.run();
+      const net = guest.stepLocal(emptyInput());
+      if (net) wire.push({ at: t + delay, run: () => host.pushGuestInput(net) });
+      const { snapshot } = host.stepTick(moveInput(1, 0));
+      if (snapshot) wire.push({ at: t + delay, run: () => guest.applySnapshot(snapshot) });
+      const x = championOfTeam(guest.state, 0).x;
+      if (guest.state.phase === "fight" && x < prevX - 1e-6) backSteps++;
+      prevX = x;
+    }
+    expect(championOfTeam(host.state, 0).x).toBeGreaterThan(1);
+    expect(backSteps).toBe(0);
+  });
+});
+
 describe("kill cam over the network", () => {
   /** Host and guest joined by a link with `delay` ticks each way; messages are serialized like on a real channel. */
   function link(delay: number) {

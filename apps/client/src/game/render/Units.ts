@@ -171,6 +171,62 @@ function buildLune(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, gem, focus: new THREE.Vector3(0, 0.25, 0.3), swingAxis: "x" };
 }
 
+function buildGochu(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  // Chili-coral, cream noodles/headband and black cast-iron wok trim: Gochu's palette.
+  const shell = M(0xe63b6e, { roughness: 0.5 });
+  const darkShell = M(0x9e1c47, { roughness: 0.6 });
+  const iron = M(0x281e24, { metalness: 0.6, roughness: 0.4 });
+  const cream = M(0xfff0d6);
+  // Broad low crab carapace.
+  add(new THREE.CylinderGeometry(0.68, 0.62, 0.22, 16), iron, 0, 0.68, -0.04);
+  add(G.sphere, shell, 0, 0.92, -0.05, [0.74, 0.4, 0.62]);
+  add(G.sphere, darkShell, 0, 1.06, -0.18, [0.5, 0.24, 0.42]);
+  // Six scuttling crab legs (three per side).
+  for (const sx of [-1, 1]) {
+    for (const lz of [-0.36, 0, 0.34]) {
+      const leg = add(G.box, darkShell, sx * 0.62, 0.42, lz, [0.52, 0.12, 0.12]);
+      leg.rotation.z = sx * -0.55;
+      leg.rotation.y = sx * -lz * 0.6;
+    }
+  }
+  // Chef headband and trailing noodle ribbons at the back.
+  add(new THREE.TorusGeometry(0.48, 0.075, 8, 18), cream, 0, 1.12, -0.05).rotation.x = Math.PI / 2;
+  for (const sx of [-1, 1]) {
+    const ribbon = add(G.box, cream, sx * 0.16, 1.08, -0.62, [0.1, 0.06, 0.42]);
+    ribbon.rotation.set(0.32, sx * 0.25, 0);
+  }
+  // Cheeky stalked eyes.
+  for (const sx of [-1, 1]) {
+    add(new THREE.CylinderGeometry(0.05, 0.06, 0.28, 8), darkShell, sx * 0.22, 1.24, 0.36);
+    add(G.sphere, cream, sx * 0.22, 1.38, 0.4, [0.11, 0.11, 0.11]);
+    add(G.sphere, iron, sx * 0.22, 1.38, 0.49, [0.055, 0.055, 0.055]);
+  }
+  // Left pincer claw (shield prop).
+  const shield = new THREE.Group();
+  shield.position.set(-0.62, 0.88, 0.36);
+  body.add(shield);
+  add(G.sphere, shell, 0, 0, 0.18, [0.24, 0.18, 0.3], shield);
+  add(G.box, iron, -0.05, 0.04, 0.42, [0.08, 0.1, 0.24], shield);
+  add(G.box, cream, 0.08, 0.04, 0.42, [0.06, 0.1, 0.22], shield);
+  // Right oversized flaming pincer claw (primary swing arm).
+  const arm = new THREE.Group();
+  arm.position.set(0.62, 0.9, 0.32);
+  body.add(arm);
+  add(G.sphere, shell, 0, 0, 0.22, [0.3, 0.22, 0.38], arm);
+  add(G.box, iron, 0.07, 0.03, 0.54, [0.1, 0.12, 0.34], arm);
+  add(G.box, darkShell, -0.09, 0.03, 0.52, [0.08, 0.12, 0.3], arm);
+  const gem = new THREE.Mesh(G.sphere, basic(0xfff0d6));
+  gem.scale.setScalar(0.14);
+  gem.position.set(0, 0.05, 0.62);
+  arm.add(gem);
+  const halo = new THREE.Mesh(G.sphere, basic(0xff5c8a, 0.38, true));
+  halo.scale.setScalar(0.32);
+  halo.position.copy(gem.position);
+  arm.add(halo);
+  return { arm, shield, gem, focus: new THREE.Vector3(0, 0.05, 0.62), swingAxis: "y" };
+}
+
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   const wood = M(0x7a5232);
@@ -197,7 +253,7 @@ function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, focus: new THREE.Vector3(0, 1.2, 0.4), swingAxis: "x" };
 }
 
-const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, dummy: buildDummy };
+const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, dummy: buildDummy };
 
 export class ChampionView {
   readonly root = new THREE.Group();
@@ -343,8 +399,9 @@ export class ChampionView {
       body.rotation.x = -k * 1.45;
       root.position.y = -k * 0.2;
     } else {
-      // Leaning into a charge.
+      // Leaning into a charge or banking sideways into a scurry.
       body.rotation.x = u.dash ? 0.45 : 0;
+      body.rotation.z = u.scurry ? 0.32 : 0;
       const spinning = !!u.channel;
       this.spin = spinning ? this.spin + dt * 16 : 0;
       body.rotation.y = pose.face + this.spin;
@@ -413,6 +470,9 @@ export class ChampionView {
     if (u.slow > 0 && Math.random() < dt * 14) {
       particles.emit(pose.x, 0.15, pose.z, { spd: 0.6, col: SLOW_A, col2: SLOW_B, life: 0.5, size: 0.3, jit: 1 });
     }
+    if (u.scurry && Math.random() < dt * 50) {
+      particles.emit(pose.x, 0.35, pose.z, { spd: 1.4, vy: 0.9, col: this.pcol[0], col2: this.pcol[1], life: 0.35, size: 0.34, jit: 0.4 });
+    }
     if (u.channel) {
       const a = abilityById(this.champion.abilities[u.channel.slot]?.id ?? "");
       const r = a?.kind === "channel" ? a.radius * 0.82 : 2.6;
@@ -471,6 +531,22 @@ export class CompanionView {
       add(G.sphere, moss, 0, 0.98, -0.12, [0.5, 0.36, 0.5]);
       add(G.box, rock, 0, 0.62, 0.62, [0.34, 0.3, 0.3]);
       for (const sx of [-1, 1]) add(G.box, M(0x5c6152), sx * 0.42, 0.22, 0.2, [0.24, 0.4, 0.3]);
+    } else if (kind === "kimchiJar") {
+      // Korean clay onggi jar with a tied chili-coral cloth lid.
+      const { M, add } = builder(body, this.mats);
+      const clay = M(0x522b29, { roughness: 0.65 });
+      const iron = M(0x281e24, { metalness: 0.55, roughness: 0.45 });
+      const cloth = M(0xff5c8a);
+      const cream = M(0xfff0d6);
+      add(new THREE.CylinderGeometry(0.42, 0.34, 0.72, 16), clay, 0, 0.42, 0);
+      add(G.sphere, clay, 0, 0.45, 0, [0.54, 0.42, 0.54]);
+      add(new THREE.TorusGeometry(0.38, 0.07, 8, 16), iron, 0, 0.78, 0).rotation.x = Math.PI / 2;
+      add(new THREE.CylinderGeometry(0.46, 0.48, 0.14, 16), cloth, 0, 0.88, 0);
+      add(new THREE.TorusGeometry(0.36, 0.045, 6, 16), cream, 0, 0.8, 0).rotation.x = Math.PI / 2;
+      this.halo = new THREE.Mesh(G.sphere, basic(0xff5c8a, 0.25, true));
+      this.halo.scale.setScalar(0.68);
+      this.halo.position.y = 0.55;
+      body.add(this.halo);
     } else if (flying) {
       const core = new THREE.Mesh(G.sphere, basic(0xffe6a8));
       core.scale.setScalar(0.2);
@@ -574,12 +650,15 @@ export class CompanionView {
       }
       return;
     }
-    if (this.kind === "boulder") {
-      // Curled up and turning over while it rolls, flat on the ground as cover.
+    if (this.kind === "boulder" || this.kind === "kimchiJar") {
+      // Curled up / tumbling while it rolls, upright on the ground as cover.
       const rolling = c.mode === "roll";
       this.spin = rolling ? this.spin + Math.hypot(c.vx, c.vz) * dt * 1.3 : 0;
       this.body.rotation.x = this.spin;
       this.body.position.y = rolling ? 0.2 : 0;
+      if (this.kind === "kimchiJar" && Math.random() < dt * (rolling ? 36 : 10)) {
+        this.particles.emit(pose.x, 0.85, pose.z, { spd: 0.5, vy: 1.3, col: rgb("#ff8fb3"), col2: rgb("#b8144a"), life: 0.4, size: 0.26, jit: 0.25 });
+      }
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);

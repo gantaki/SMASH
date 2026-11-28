@@ -29,9 +29,9 @@ import {
 import { commandCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import { rimPenetration, rimPoint, safeAt, solidAt, tileAt } from "./floor.ts";
-import { blocker, obstacleDistance, obstaclePenetration, reach, segmentHitsObstacle } from "./geometry.ts";
+import { blocker, obstacleDistance, reach, resolveSolid, segmentHitsObstacle } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
-import { spawnProjectile } from "./projectiles.ts";
+import { spawnProjectile, spawnZone } from "./projectiles.ts";
 import { companionOf, enemiesOf, type ChampionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
 
 const DEG = Math.PI / 180;
@@ -45,7 +45,7 @@ export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefin
 
 /** Free to start a new ability (ignores cooldowns and costs). */
 export function canAct(ctx: Ctx, u: ChampionUnit): boolean {
-  if (u.dash || u.brace || u.hover > 0) return false;
+  if (u.dash || u.scurry || u.brace || u.hover > 0) return false;
   return ctx.state.phase === "fight" && !u.dead && u.stun <= 0 && !u.forced && !u.leap && !u.cast && !u.channel && u.recovery <= 0;
 }
 
@@ -109,7 +109,8 @@ export function isReady(u: ChampionUnit, slot: AbilitySlot): boolean {
   return u.cooldowns[slot] <= 0 && (!a.energyCost || u.energy >= a.energyCost);
 }
 
-const isMovement = (a: Ability): boolean => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "swap";
+const isMovement = (a: Ability): boolean =>
+  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "swap";
 
 /** Starts an ability if possible. Returns true if it started (or fired, for instant abilities). */
 export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean {
@@ -218,6 +219,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       drag: a.drag ?? 0,
       cratePush: a.cratePush ?? 0,
       falling: !!a.falling,
+      leaveZone: a.leaveZone ?? null,
       abilityId: a.id,
     });
     ctx.events.push({ t: "groundSpawn", id, x: p.x, z: p.z, radius: a.radius, abilityId: a.id });
@@ -266,14 +268,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   blink(ctx, u, a) {
-    const p = reach(u, u.aim, a.maxRange);
-    for (const o of ctx.state.obstacles) {
-      const pen = obstaclePenetration(o, p.x, p.z, u.radius);
-      if (pen) {
-        p.x += pen.nx * pen.depth;
-        p.z += pen.nz * pen.depth;
-      }
-    }
+    const reached = reach(u, u.aim, a.maxRange);
+    const p = resolveSolid(ctx.state, reached.x, reached.z, u.radius);
     ctx.events.push({ t: "blink", unit: u.id, fromX: u.x, fromZ: u.z, toX: p.x, toZ: p.z });
     u.x = p.x;
     u.z = p.z;
@@ -325,17 +321,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   dash(_ctx, u, a, slot) {
-    const p = reach(u, u.aim, a.maxRange);
-    let dx = p.x - u.x;
-    let dz = p.z - u.z;
-    let d = Math.hypot(dx, dz);
-    if (d < 0.2) {
-      dx = Math.sin(u.face);
-      dz = Math.cos(u.face);
-      d = 1;
-    }
-    const speed = a.maxRange / a.duration;
-    u.dash = { slot, vx: (dx / d) * speed, vz: (dz / d) * speed, time: Math.max(a.minRange, Math.hypot(p.x - u.x, p.z - u.z)) / speed, hit: false };
+    const { vx, vz, total } = dashVector(u, a.minRange, a.maxRange, a.duration);
+    u.dash = { slot, vx, vz, time: total, hit: false };
     u.mvx = u.mvz = 0;
   },
 
@@ -481,11 +468,38 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     ctx.events.push({ t: "wellOpen", id, unit: u.id, x: p.x, z: p.z, radius: a.radius, duration: a.duration, abilityId: a.id });
   },
 
+  scurry(ctx, u, a, slot) {
+    const { vx, vz, total } = dashVector(u, a.minRange, a.maxRange, a.duration);
+    let dropped = 0;
+    if (a.trail && a.trail.count > 0) {
+      if (solidAt(ctx.state, u.x, u.z)) spawnZone(ctx, u.id, u.team, u.x, u.z, a.trail.zone, a.id);
+      dropped = 1;
+    }
+    u.scurry = { slot, vx, vz, time: total, total, dropped };
+    u.mvx = u.mvz = 0;
+  },
+
   companionCommand(ctx, u) {
     const pet = companionOf(ctx.state, u);
     if (pet && pet.respawn <= 0) commandCompanion(ctx, pet, u, u.aim);
   },
 };
+
+/** Velocity and duration for ground dashes (`dash` and `scurry`) aimed at `u.aim` within `[minRange, maxRange]`. */
+function dashVector(u: ChampionUnit, minRange: number, maxRange: number, duration: number): { vx: number; vz: number; total: number } {
+  const p = reach(u, u.aim, maxRange);
+  let dx = p.x - u.x;
+  let dz = p.z - u.z;
+  let d = Math.hypot(dx, dz);
+  if (d < 0.2) {
+    dx = Math.sin(u.face);
+    dz = Math.cos(u.face);
+    d = 1;
+  }
+  const dist = Math.max(minRange, Math.min(maxRange, d));
+  const speed = maxRange / duration;
+  return { vx: (dx / d) * speed, vz: (dz / d) * speed, total: dist / speed };
+}
 
 /** A line ability's footprint on the floor: sampled every LINE_STEP meters, across LINE_SPREAD of its half-width. */
 const LINE_STEP = 0.4;

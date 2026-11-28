@@ -14,6 +14,7 @@ import {
   type OnHit,
   type ProjectileVisual,
   type Tuning,
+  type ZoneSpec,
 } from "@smash/content";
 import { floorTiles } from "./floor.ts";
 import type { Vec2 } from "./math.ts";
@@ -93,6 +94,8 @@ interface UnitBase {
   slowFading: boolean;
   root: number;
   forced: Forced | null;
+  /** Seconds until this unit can take another HazardZone tick (prevents overlapping zone damage stacking). */
+  hazardTick: number;
   /**
    * Champion whose whirl or gravity well moved this unit this tick, or -1. Unlike `forced` it is not a movement
    * of its own; it only says who gets the credit if the unit ends up in the abyss. Cleared every tick (terrain.ts).
@@ -135,6 +138,8 @@ export interface ChampionUnit extends UnitBase {
   leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number } | null;
   /** A charge along the ground in progress. `hit`: it has already caught someone. */
   dash: { slot: AbilitySlot; vx: number; vz: number; time: number; hit: boolean } | null;
+  /** Agile ground dash that slips past champions and leaves a trail of hazard zones. */
+  scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number } | null;
   /** Braced: takes no damage and no crowd control, cannot move; bursts when the time runs out. */
   brace: { slot: AbilitySlot; time: number } | null;
   /** Seconds of floating left: no knockback, no pull, no falling, no casting. */
@@ -232,6 +237,23 @@ export interface GroundEffect {
   drag: number;
   cratePush: number;
   falling: boolean;
+  leaveZone: ZoneSpec | null;
+  abilityId: string;
+}
+
+/** Lingering hazard zone on the ground (boiling broth, chili sauce trail). */
+export interface HazardZone {
+  id: number;
+  owner: number;
+  team: Team;
+  x: number;
+  z: number;
+  radius: number;
+  time: number;
+  duration: number;
+  tickInterval: number;
+  onTick: OnHit;
+  color: string;
   abilityId: string;
 }
 
@@ -365,6 +387,7 @@ export interface MatchState {
   units: Unit[];
   projectiles: Projectile[];
   grounds: GroundEffect[];
+  zones: HazardZone[];
   obstacles: Obstacle[];
   floor: FloorState;
   /** Health left per section of the arena wall. 0 = gone: a way out, into the abyss. */
@@ -430,6 +453,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     slowFading: false,
     root: 0,
     forced: null,
+    hazardTick: 0,
     draggedBy: -1,
     revealUntil: 0,
     energy: 0,
@@ -443,6 +467,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     channel: null,
     leap: null,
     dash: null,
+    scurry: null,
     brace: null,
     hover: 0,
     hoverSlot: null,
@@ -484,6 +509,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     slowFading: false,
     root: 0,
     forced: null,
+    hazardTick: 0,
     draggedBy: -1,
     revealUntil: 0,
     respawn: 0,
@@ -586,6 +612,7 @@ export function createMatch(config: MatchConfig): MatchState {
     units,
     projectiles: [],
     grounds: [],
+    zones: [],
     obstacles,
     floor: newFloor(),
     rim: newRim(),
@@ -608,6 +635,7 @@ export function startRound(state: MatchState): void {
   const isTraining = state.config.mode === "training";
   state.projectiles = [];
   state.grounds = [];
+  state.zones = [];
   state.rifts = [];
   const all = champions(state);
   for (const u of all) {
@@ -676,6 +704,13 @@ export const championOfTeam = (state: MatchState, team: Team): ChampionUnit =>
 /** The champion of a player slot. */
 /** Off the ground: in the arc of a leap, or floating. Holes, rifts and sliding crates pass under such a champion. */
 export const offGround = (u: Unit): boolean => u.kind === "champion" && (!!u.leap || u.hover > 0);
+
+/** Units that ground hazards, rifts, and floor holes ignore right now: leaping/floating champions or flying companions. */
+export function isAirborne(state: MatchState, u: Unit): boolean {
+  if (u.kind === "champion") return offGround(u);
+  const owner = championById(state, u.owner);
+  return !!owner && !!getChampion(owner.champion).companion?.flying;
+}
 
 export const championOfSlot = (state: MatchState, slot: number): ChampionUnit =>
   state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === slot)!;

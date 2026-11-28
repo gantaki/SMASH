@@ -26,6 +26,7 @@ export type SimEvent =
   | { t: "projectileEnd"; id: number; x: number; z: number; reason: ProjectileEndReason; heavy: boolean; abilityId: string | null; team: 0 | 1 }
   | { t: "groundSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "groundBurst"; id: number; x: number; z: number; radius: number; abilityId: string; falling: boolean }
+  | { t: "zoneSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }
   | {
       t: "damage";
       /** Unit id, or -1 for the orb. */

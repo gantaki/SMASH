@@ -101,6 +101,15 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   throughCompanion?: CompanionInteraction;
 }
 
+/** Ground hazard zone (boiling ramen broth, spilled chili sauce) that ticks periodically on enemies inside. */
+export interface ZoneSpec {
+  radius: number;
+  duration: number;
+  tickInterval: number;
+  onTick: OnHit;
+  color: string;
+}
+
 export interface GroundAoeAbility extends AbilityCommon {
   kind: "groundAoe";
   maxRange: number;
@@ -118,6 +127,8 @@ export interface GroundAoeAbility extends AbilityCommon {
   cratePush?: number;
   /** Purely visual: draw something falling from the sky during the delay. */
   falling?: boolean;
+  /** Optional lingering ground zone left behind after detonation. */
+  leaveZone?: ZoneSpec;
 }
 
 export interface ConeAbility extends AbilityCommon {
@@ -159,6 +170,8 @@ export interface CounterAbility extends AbilityCommon {
   punishRange: number;
   punish: OnHit;
   empowerDuration: number;
+  /** Optional slip toward the aim point onto safe solid floor when the counter triggers. */
+  evadeRange?: number;
 }
 
 export interface ChannelAbility extends AbilityCommon {
@@ -288,6 +301,17 @@ export interface GravityWellAbility extends AbilityCommon {
   floorTick: number;
 }
 
+/**
+ * Fast ground dash toward the aim point that slips past other champions and can leave a trail of hazard zones.
+ */
+export interface ScurryAbility extends AbilityCommon {
+  kind: "scurry";
+  minRange: number;
+  maxRange: number;
+  duration: number;
+  trail?: { count: number; zone: ZoneSpec };
+}
+
 /** Summons the champion's companion and sends it to the aim point. What it does there is in CompanionDef.command. */
 export interface CompanionCommandAbility extends AbilityCommon {
   kind: "companionCommand";
@@ -311,6 +335,7 @@ export type Ability =
   | SwapAbility
   | HoverAbility
   | GravityWellAbility
+  | ScurryAbility
   | CompanionCommandAbility;
 
 export type AbilityKind = Ability["kind"];

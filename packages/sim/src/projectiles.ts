@@ -1,11 +1,11 @@
-// Projectiles and delayed ground effects.
+// Projectiles, delayed ground effects and lingering hazard zones.
 
-import { arena, rules, type CompanionInteraction, type ProjectileSpec } from "@smash/content";
+import { arena, rules, type CompanionInteraction, type ProjectileSpec, type ZoneSpec } from "@smash/content";
 import { applyOnHit, damageFloor, damageObstacle, damageRim, damageStructuresInArea, hittables, movable, pull, pushCrates, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
-import { rimPenetration } from "./floor.ts";
+import { rimPenetration, solidAt } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
-import { companionOf, creditOf, offGround, unitById, type Projectile, type Unit } from "./state.ts";
+import { companionOf, creditOf, isAirborne, unitById, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -167,7 +167,7 @@ export function updateGrounds(ctx: Ctx): void {
       // A whirl: enemies inside are dragged toward the middle until it goes off.
       if (g.drag > 0) {
         for (const t of state.units) {
-          if (t.team === g.team || t.dead || !movable(t) || offGround(t)) continue;
+          if (t.team === g.team || t.dead || !movable(t) || isAirborne(state, t)) continue;
           const dx = g.x - t.x;
           const dz = g.z - t.z;
           const d = Math.hypot(dx, dz);
@@ -189,6 +189,50 @@ export function updateGrounds(ctx: Ctx): void {
     damageFloor(ctx, g.x, g.z, g.floorRadius, g.floorDamage);
     if (g.cratePush && owner) pushCrates(ctx, g.x, g.z, g.radius, g.cratePush, owner);
     ctx.events.push({ t: "groundBurst", id: g.id, x: g.x, z: g.z, radius: g.radius, abilityId: g.abilityId, falling: g.falling });
+    if (g.leaveZone && solidAt(state, g.x, g.z)) spawnZone(ctx, g.owner, g.team, g.x, g.z, g.leaveZone, g.abilityId);
     state.grounds.splice(i, 1);
+  }
+}
+
+export function spawnZone(ctx: Ctx, ownerId: number, team: 0 | 1, x: number, z: number, spec: ZoneSpec, abilityId: string): void {
+  const id = ctx.state.nextId++;
+  ctx.state.zones.push({
+    id,
+    owner: ownerId,
+    team,
+    x,
+    z,
+    radius: spec.radius,
+    time: spec.duration,
+    duration: spec.duration,
+    tickInterval: spec.tickInterval,
+    onTick: spec.onTick,
+    color: spec.color,
+    abilityId,
+  });
+  ctx.events.push({ t: "zoneSpawn", id, x, z, radius: spec.radius, abilityId });
+}
+
+export function updateZones(ctx: Ctx): void {
+  const { state, dt } = ctx;
+  for (let i = state.zones.length - 1; i >= 0; i--) {
+    const z = state.zones[i]!;
+    z.time -= dt;
+    if (z.time <= 0 || !solidAt(state, z.x, z.z)) state.zones.splice(i, 1);
+  }
+  for (const u of state.units) {
+    if (u.dead || isAirborne(state, u)) continue;
+    u.hazardTick = Math.max(0, u.hazardTick - dt);
+    if (u.hazardTick > 0) continue;
+    let best: (typeof state.zones)[number] | null = null;
+    for (const z of state.zones) {
+      if (z.team === u.team) continue;
+      if (Math.hypot(u.x - z.x, u.z - z.z) >= z.radius + u.radius * rules.areaBodyFactor) continue;
+      if (!best || z.onTick.damage > best.onTick.damage) best = z;
+    }
+    if (best) {
+      applyOnHit(ctx, u, best.onTick, unitById(state, best.owner) ?? null, best.x, best.z, { dot: true });
+      u.hazardTick = best.tickInterval;
+    }
   }
 }

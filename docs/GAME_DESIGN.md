@@ -124,6 +124,8 @@ Rules that follow from this:
 | Swap | (no champion right now) | Trades places with the unit or crate under the cursor, in plain sight. No target, no cast. Was Lune's Shift; the kind is kept and tested. |
 | Flight | Flight | Off the ground, like a leap that can be steered: cannot be shoved, pulled or dragged, passes over holes, crates, wood barriers and erupting rifts, cannot cast. Tall walls (whatever blocks sight, §2.5), the orb and the arena wall still stop it. Comes down where it ends.
 | Gravity well | Gravity Well | A circle in front of the caster for a few seconds: enemy projectiles that enter it are swallowed, and the floor under its middle takes damage on a clock until it breaks. Moves nobody. |
+| Scurry | Side Scuttle | Fast ground dash that slips past champions and leaves lingering chili-sauce hazard zones on solid ground. |
+| Ground zone | Side Scuttle trail, Crab Ramen broth | Lingering floor puddle that ticks damage, burn, and slow on enemies standing inside (airborne/leaping units ignore it). |
 
 ### Status effects
 
@@ -146,8 +148,9 @@ Each champion has a **unique companion** (more per champion later). Design rule:
 |---|---|---|---|---|
 | **Wisp** (Огонёк), flies | Pyra | 40 | Flies to a point (max 11 m) and holds it for 6 s as a sentry, shooting sparks (4 dmg every 0.8 s, range 9 m). cd 4.4 s | **Fireball through the Wisp splits into 3** (12 dmg + burn 3/s for 2 s each) |
 | **Hound** (Гончая) | Grakk | 55 | Sprints to a point (max 11 m); on contact bites 8 dmg and **pins (root) 0.8 s**, then fights for 3 s (5 dmg/s). cd 6 s | **Harpoon hitting the Hound pulls Grakk to it** (gap closer) |
-| **Boulder** (Валун) | Cairn | 80 | Curls up for 0.3 s where it appears, its path drawn on the ground, then rolls in a straight line to a point (max 12 m), bouncing off walls up to twice (each bounce adds 4 m): 14 dmg and a 3 m knockback (slam) to whoever it runs over; then lies there as cover for 4 s. cd 6 s | **Billiards**: a wall raised at an angle sends it round a corner into the enemy, and the enemy into something solid |
+| **Boulder** (Валун) | Cairn | 80 | Curls up for 0.3 s where it appears, its path drawn on the ground, then rolls in a straight line to a point (max 12 m), bouncing off walls up to twice (each bounce adds 4 m): 14 dmg and a 3 m knockback (slam) to whoever it runs over; then lies there as solid cover for 4 s (blocks movement, enemy projectiles, and triggers slams). cd 6 s | **Billiards**: a wall raised at an angle sends it round a corner into the enemy, and the enemy into something solid |
 | **Moon** (Луна), flies | Lune | 45 | Flies to a point (max 11 m) and is a gravity well for 3 s, r 5 m: enemies drift toward it at 2.6 m/s, crates are flung at it at 10 m/s and hit who is in the way. cd 6 s | Drags the enemy off the spot they chose, toward a hole, into a Maelstrom, or into the path of the crates it pulls |
+| **Kimchi Jar** (Горшочек кимчи) | Gochu | 65 | Curls for 0.3 s, then rolls up to 12 m bouncing off walls up to twice: 12 dmg + burn 3/s (2 s) + knockback 3 m; then stands as solid cover for 4 s (blocks movement, enemy projectiles, and triggers slams). cd 6 s | Rolling obstruction and solid cover to slam enemies into with **Spicy Crab** |
 
 ### 2.2 Obstacles (prototype, under playtest)
 
@@ -344,6 +347,20 @@ HP 170 · speed 6.5 m/s · weight 0.85 (the lightest: shoved 18% further). Barel
 
 Changed from the first concept sheets to fit the game as it is now: Cairn is a melee champion (the Pebble shot became a maul swing); Q and E trade places on both (Q defends, E strikes); the ultimate is on X; companions have no free default behaviour (§2.1), so the Boulder does not walk beside Cairn blocking shots and the Moon does not orbit Lune; Lift takes crates only (not companions, and there are no barrels); Maelstrom's hole is a real one (§2.4), so it stays for the round instead of closing after 4 s.
 
+### Gochu — Fire crab, melee skirmisher
+
+HP 190 · speed 6.5 m/s · weight 0.9 (light). Runaway chili-pot crab: scuttles past enemies leaving spicy sauce, slips out of counters, and boils foes in ramen broth.
+
+| Slot | Ability | Behaviour | Starting values |
+|---|---|---|---|
+| LMB | Sear Claw | Melee cone | Wind-up 0.21 s (move ×0.85), range 2.75 m, ±55°, 13 dmg + fading snare 25% over 0.6 s, cd 0.30 s. Empowered: 23 dmg + burn 4/s (2.5 s) + slow 40% (1 s) |
+| RMB | Spicy Tteokbokki | Projectile | Wind-up 0.32 s (move ×0.55), 17.5 m/s, range 12 m, 18 dmg + burn 4/s for 3 s, cd 4.2 s |
+| Space | Side Scuttle | Scurry dash | 2.5–6.5 m in 0.28 s, slips through champions, leaves 3 chili-sauce zones (r 1.5 m, 3 s: 5 dmg + burn 3/s + slow 25% every 0.5 s), cd 6.0 s |
+| Q | Out of the Pot! | Evade counter | 0.9 s, move ×0.6. Negates a hit, slips up to 4.5 m toward cursor onto safe floor (unless rooted); attacker within 7.5 m takes 10 dmg + burn 4/s + slow 35%; empowers next LMB, cd 9.5 s |
+| E | Spicy Crab | Melee cone | Wind-up 0.28 s, range 3.3 m, ±52°, 16 dmg + burn 4/s + knockback 4 m (**slam: stun 1 s, +10 dmg**); shoves crates, cd 7.0 s |
+| R | Kimchi Jar | Companion command | See §2.1 |
+| X | Crab Ramen | Delayed AoE + zone | 100 energy, wind-up 0.3 s, max range 11 m, r 3.4 m, delay 1.0 s, 28 dmg + burn 5/s, **floor 65**, leaves 3.5 s broth zone (6 dmg + burn 4/s + slow 35% every 0.5 s) |
+
 ### Dummy (Манекен)
 
 Training target: 300 HP, no abilities, not pickable.
@@ -422,7 +439,7 @@ Bots and the abyss (§2.4): a bot predicts its own path a third of a second ahea
 | `vision.ts` | Fog of war: `visibleTo(state, team, unit)`, a pure query used by bots and the client (ADR 0006) |
 | `combat.ts` | `hurt`, statuses, knockback/pull, slams, `applyOnHit`; damage to walls, pillars, the arena wall and the floor |
 | `units.ts` | Champion timers, movement, casting, channelling, collisions |
-| `projectiles.ts` | Projectiles, delayed ground effects |
+| `projectiles.ts` | Projectiles, delayed ground effects, lingering hazard zones |
 | `companions.ts` | Companions: summoning, their commands (sentry, pounce, roll, gravity well), leaving |
 | `obstacles.ts` | Raised walls and Colosseums running out, crates |
 | `floor.ts` | Floor layout (tiles) and wall sections from content; "is there floor here" queries |

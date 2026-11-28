@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 import { abilityById, getChampion, type Ability } from "@smash/content";
-import { liftTarget, reach, swapTarget, type ChampionUnit, type GroundEffect, type MatchState, type Projectile } from "@smash/sim";
+import { liftTarget, reach, swapTarget, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
 
@@ -33,6 +33,7 @@ interface GroundView {
   closing: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   edge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   meteor?: THREE.Group;
+  meteorCol?: [RGB, RGB];
 }
 
 interface CastView {
@@ -58,6 +59,13 @@ interface AreaView {
   fill?: THREE.Mesh;
 }
 
+interface ZoneView {
+  group: THREE.Group;
+  fill: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  edge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  simmer: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+}
+
 const chainMat = keep(new THREE.LineBasicMaterial({ color: 0xd9b25a }));
 
 export class Fx {
@@ -65,6 +73,7 @@ export class Fx {
   private readonly transients: Transient[] = [];
   private readonly projectiles = new Map<number, ProjectileView>();
   private readonly grounds = new Map<number, GroundView>();
+  private readonly zones = new Map<number, ZoneView>();
   private readonly casts = new Map<number, CastView>();
   private readonly leaps = new Map<number, AreaView>();
   /** Bracing champions (the burst to come), Colosseums and gravity wells: areas that last a while. */
@@ -200,7 +209,7 @@ export class Fx {
     return view;
   }
 
-  private makeGround(g: GroundEffect): GroundView {
+  private makeGround(g: GroundEffect, state: MatchState): GroundView {
     const a = abilityById(g.abilityId);
     const team = this.teamColor(g.team);
     const color = a?.color ?? "#ff7a2b";
@@ -221,11 +230,28 @@ export class Fx {
     const view: GroundView = { group, fill, edge, closing };
     if (g.falling) {
       const m = new THREE.Group();
-      const c = new THREE.Mesh(G.sphere, basic(0xffe0a0));
-      c.scale.setScalar(0.9);
-      const gl = new THREE.Mesh(G.sphere, basic(color, 0.45, true));
-      gl.scale.setScalar(2.1);
-      m.add(c, gl);
+      const owner = state.units.find((u) => u.id === g.owner);
+      const champ = owner?.kind === "champion" ? getChampion(owner.champion) : undefined;
+      view.meteorCol = champ ? [rgb(champ.particles[0]), rgb(champ.particles[1])] : [rgb(color), rgb("#fff0d6")];
+      if (a?.kind === "groundAoe" && a.leaveZone) {
+        // Falling cast-iron ramen cauldron with boiling broth inside.
+        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.72, 0.95, 14), basic(0x281e24));
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.11, 8, 16), basic(0x3a2b33));
+        rim.rotation.x = Math.PI / 2;
+        rim.position.y = 0.46;
+        const broth = new THREE.Mesh(G.circle, basic(color));
+        broth.scale.setScalar(0.86);
+        broth.position.y = 0.48;
+        const gl = new THREE.Mesh(G.sphere, basic(color, 0.35, true));
+        gl.scale.setScalar(1.9);
+        m.add(pot, rim, broth, gl);
+      } else {
+        const c = new THREE.Mesh(G.sphere, basic(0xffe0a0));
+        c.scale.setScalar(0.9);
+        const gl = new THREE.Mesh(G.sphere, basic(color, 0.45, true));
+        gl.scale.setScalar(2.1);
+        m.add(c, gl);
+      }
       this.group.add(m);
       view.meteor = m;
     }
@@ -361,6 +387,22 @@ export class Fx {
     return view;
   }
 
+  private makeZone(z: HazardZone): ZoneView {
+    const group = new THREE.Group();
+    const fill = new THREE.Mesh(G.circle, basic(z.color, 0.36, true));
+    fill.scale.setScalar(z.radius);
+    const edge = new THREE.Mesh(G.ring, basic(this.teamColor(z.team), 0.9));
+    edge.scale.setScalar(z.radius);
+    edge.position.y = 0.008;
+    const simmer = new THREE.Mesh(G.ring, basic(0xfff0d6, 0.45, true));
+    simmer.scale.setScalar(z.radius * 0.65);
+    simmer.position.y = 0.012;
+    group.add(fill, edge, simmer);
+    group.position.set(z.x, 0.025, z.z);
+    this.group.add(group);
+    return { group, fill, edge, simmer };
+  }
+
   private prune<V extends { group: THREE.Object3D }>(map: Map<number, V>, alive: Set<number>, extra?: (v: V) => void): void {
     for (const [id, v] of map) {
       if (alive.has(id)) continue;
@@ -425,7 +467,7 @@ export class Fx {
     for (const g of state.grounds) {
       seen.add(g.id);
       let v = this.grounds.get(g.id);
-      if (!v) this.grounds.set(g.id, (v = this.makeGround(g)));
+      if (!v) this.grounds.set(g.id, (v = this.makeGround(g, state)));
       const k = Math.min(1, g.t / g.delay);
       v.fill.scale.setScalar(Math.max(0.01, g.radius * k));
       const cs = g.radius * (1.9 - 0.9 * k);
@@ -444,12 +486,42 @@ export class Fx {
       }
       if (v.meteor) {
         v.meteor.position.set(g.x + 7 * (1 - k), 20 * (1 - k) + 0.5, g.z - 5 * (1 - k));
-        if (dt > 0) this.particles.emit(v.meteor.position.x, v.meteor.position.y, v.meteor.position.z, { n: 5, spd: 1, col: rgb("#ffb24d"), col2: rgb("#991400"), life: 0.55, size: 1.1, jit: 0.6 });
+        if (dt > 0) {
+          const mcol = v.meteorCol ?? [rgb("#ffb24d"), rgb("#991400")];
+          this.particles.emit(v.meteor.position.x, v.meteor.position.y, v.meteor.position.z, { n: 5, spd: 1, col: mcol[0], col2: mcol[1], life: 0.55, size: 1.1, jit: 0.6 });
+        }
       }
     }
     this.prune(this.grounds, seen, (v) => {
       if (v.meteor) discard(this.group, v.meteor);
     });
+
+    // Lingering hazard zones (chili sauce trail, boiling ramen broth).
+    seen.clear();
+    for (const z of state.zones) {
+      seen.add(z.id);
+      let v = this.zones.get(z.id);
+      if (!v) this.zones.set(z.id, (v = this.makeZone(z)));
+      const fade = Math.min(1, z.time / 0.4);
+      v.fill.material.opacity = 0.36 * fade;
+      v.edge.material.opacity = 0.9 * fade;
+      v.simmer.material.opacity = (0.35 + 0.2 * Math.sin(time * 10 + z.id)) * fade;
+      v.simmer.scale.setScalar(z.radius * (0.45 + 0.45 * ((time * 1.4 + z.id * 0.23) % 1)));
+      if (dt > 0 && Math.random() < dt * (z.radius * 6)) {
+        const a = Math.random() * Math.PI * 2;
+        const r = Math.sqrt(Math.random()) * z.radius * 0.85;
+        this.particles.emit(z.x + Math.cos(a) * r, 0.15, z.z + Math.sin(a) * r, {
+          spd: 0.3,
+          vy: 1.5,
+          col: rgb(z.color),
+          col2: rgb("#fff0d6"),
+          life: 0.45,
+          size: 0.3,
+          jit: 0.15,
+        });
+      }
+    }
+    this.prune(this.zones, seen);
 
     // Wind-ups, leap landing markers, channel areas.
     seen.clear();
@@ -618,6 +690,7 @@ export class Fx {
     this.transients.length = 0;
     this.prune(this.projectiles, none, (v) => v.chain && this.group.remove(v.chain));
     this.prune(this.grounds, none, (v) => v.meteor && discard(this.group, v.meteor));
+    this.prune(this.zones, none);
     this.prune(this.casts, none);
     this.prune(this.leaps, none);
     this.prune(this.channels, none);

@@ -75,6 +75,7 @@ function timeToHit(a: Ability, dist: number, castScale: number, speedScale: numb
     case "leap":
       return cast + a.duration;
     case "dash":
+    case "scurry":
       return cast + (dist / a.maxRange) * a.duration;
     default:
       return cast;
@@ -207,10 +208,10 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
    */
   const jump = (slot: AbilitySlot, aim: Vec2): PlayerInput | null => {
     const a = abilityOf(b, slot);
-    if (a?.kind !== "blink" && a?.kind !== "leap" && a?.kind !== "dash") return null;
+    if (a?.kind !== "blink" && a?.kind !== "leap" && a?.kind !== "dash" && a?.kind !== "scurry") return null;
     let land = reach(b, aim, a.maxRange);
-    if (a.kind === "dash") {
-      // A charge covers at least its minimum distance: check where it really ends, and the way there.
+    if (a.kind === "dash" || a.kind === "scurry") {
+      // Ground dashes cover at least their minimum distance: check where they end, and the way there.
       const lx = land.x - b.x;
       const lz = land.z - b.z;
       const l = Math.hypot(lx, lz);
@@ -312,7 +313,17 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // or about to drop: braced, it could not step off when the next ground strike takes the tile.
   const firm = state.floor.hp[tileAt(b.x, b.z)] === arena.floor.hp;
   const counterSlot = findSlot(b, (a) => a.kind === "counter" || (a.kind === "brace" && firm));
-  const mobilitySlot = b.root > 0 ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash");
+  const counterAim = (): Vec2 => {
+    const ca = counterSlot ? abilityOf(b, counterSlot) : undefined;
+    if (ca?.kind === "counter" && ca.evadeRange) {
+      return {
+        x: b.x - nz * 4 * ai.strafe + (ranged ? -nx * 2 : nx * 2),
+        z: b.z + nx * 4 * ai.strafe + (ranged ? -nz * 2 : nz * 2),
+      };
+    }
+    return p;
+  };
+  const mobilitySlot = b.root > 0 ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry");
   const novaSlot = findSlot(b, (a) => a.kind === "nova");
   const hoverSlot = findSlot(b, (a) => a.kind === "hover");
   const wellSlot = findSlot(b, (a) => a.kind === "gravityWell");
@@ -343,7 +354,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     ai.dodgeZ = pz;
     ai.dodgeTime = 0.35;
     if (tca < 0.3 && acting) {
-      if (counterSlot && rng.next() < 0.6) return press(counterSlot, p);
+      if (counterSlot && rng.next() < 0.6) return press(counterSlot, counterAim());
       // A gravity well in the shot's way swallows it (and whatever follows it for a while).
       if (wellSlot && rng.next() < 0.6) return press(wellSlot, { x: b.x - pr.vx, z: b.z - pr.vz });
       if (mobilitySlot && rng.next() < 0.45) {
@@ -367,13 +378,14 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     }
     const enemyAbility = abilityOf(p, p.cast.slot);
     const threatening = enemyAbility && enemyAbility.kind !== "groundAoe" && d < 12;
-    if (counterSlot && acting && threatening && p.cast.time < 0.2 && rng.next() < D.dodge * 0.4) return press(counterSlot, p);
+    if (counterSlot && acting && threatening && p.cast.time < 0.2 && rng.next() < D.dodge * 0.4) return press(counterSlot, counterAim());
     // A heavy shot is being wound up from a distance: put a wall in its way.
     const wallSlot = findSlot(b, (a) => a.kind === "wall") ?? wellSlot;
     const heavyShot = enemyAbility?.kind === "projectile" && p.cast.slot !== "primary";
     if (wallSlot && acting && heavyShot && d > 4.5 && rng.next() < D.dodge * dt * 12) return press(wallSlot, { x: b.x + nx * 2.4, z: b.z + nz * 2.4 });
-    // A shove or a hook is coming: float through it.
-    const moves = enemyAbility && "onHit" in enemyAbility && (enemyAbility.onHit.knockback || enemyAbility.onHit.pull);
+    // A shove, a charge or a hook is coming: float through it.
+    const moves =
+      enemyAbility?.kind === "dash" || (enemyAbility && "onHit" in enemyAbility && (enemyAbility.onHit.knockback || enemyAbility.onHit.pull));
     if (hoverSlot && acting && moves && d < 12 && p.cast.time < 0.2 && rng.next() < D.dodge * 0.5) return press(hoverSlot, p);
   } else ai.castSeen = false;
   // Someone is about to land on the bot: brace for it.
@@ -382,7 +394,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     if (lands && rng.next() < D.dodge) return press(counterSlot, p);
   }
 
-  // ---------- leave ground markers ----------
+  // ---------- leave ground markers & hazard zones ----------
   for (const g of state.grounds) {
     if (g.team === b.team) continue;
     const gx = b.x - g.x;
@@ -397,6 +409,17 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const away = jump(mobilitySlot, { x: b.x + ex * 6, z: b.z + ez * 6 });
       if (away) return away;
     }
+  }
+  for (const z of state.zones) {
+    if (z.team === b.team) continue;
+    const zx = b.x - z.x;
+    const zz = b.z - z.z;
+    const zd = Math.hypot(zx, zz);
+    if (zd >= z.radius + b.radius + 0.5) continue;
+    const ex = zd > 0.05 ? zx / zd : 1;
+    const ez = zd > 0.05 ? zz / zd : 0;
+    fx += ex * 2.8;
+    fz += ez * 2.8;
   }
 
   // ---------- ranged champions peel when the enemy is on top of them ----------
@@ -487,6 +510,11 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // While winding up, keep tracking the target with the right lead for that ability.
   if (b.cast) {
     const a = abilityOf(b, b.cast.slot);
+    if (a?.kind === "lift" || a?.kind === "swap") {
+      // Aimed at a chosen crate (not the enemy): keep the planned point during the wind-up.
+      input.aim = { ...b.aim };
+      return input;
+    }
     if (a?.kind === "dash") {
       // Keep the charge on the enemy as they move, the same length as it was planned, as long as the new way is
       // floor all along; otherwise keep the way that was checked, and call the charge off if that one is gone too.
@@ -592,6 +620,14 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (ranged || !targetIsEnemy || b.root > 0) break;
         if (d > 4.5 && d < a.maxRange + 0.5 && rng.next() < dt * 1.5 * D.rate) {
           const onto = jump(slot, lead(d));
+          if (onto) return onto;
+        }
+        break;
+      }
+      case "scurry": {
+        if (ranged || !targetIsEnemy || b.root > 0) break;
+        if (d > 4 && d < a.maxRange + 1.5 && rng.next() < dt * 1.4 * D.rate) {
+          const onto = jump(slot, { x: p.x - nz * 1.5 * ai.strafe, z: p.z + nx * 1.5 * ai.strafe });
           if (onto) return onto;
         }
         break;

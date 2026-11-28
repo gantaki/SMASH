@@ -2,8 +2,8 @@
 
 import { arena, getChampion, rules, type OnHit } from "@smash/content";
 import type { Ctx } from "./context.ts";
-import { floorTiles, rimPenetration, rimPoint, solidAt, tileAt } from "./floor.ts";
-import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
+import { floorTiles, rimPenetration, rimPoint, safeAt, solidAt, tileAt } from "./floor.ts";
+import { obstacleDistance, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
 
 export type Target = Unit | "orb";
@@ -14,6 +14,15 @@ const FORCED_EPS = 1e-9;
 const HELD_GAP = 0.15;
 /** Where a released crate goes when the spot in front is taken: angles from the facing, tried in this order. */
 const RELEASE_TURNS = [0, Math.PI / 2, -Math.PI / 2, Math.PI, Math.PI / 4, -Math.PI / 4, (3 * Math.PI) / 4, (-3 * Math.PI) / 4];
+/** Step-back fractions tried when finding safe floor for a counter-evade slip. */
+const EVADE_FRACS = [1, 0.75, 0.5, 0.25] as const;
+
+const clearGroundDash = (t: Unit): void => {
+  if (t.kind === "champion") {
+    t.dash = null;
+    t.scurry = null;
+  }
+};
 
 export interface HurtOptions {
   /** Damage over time, zone, slams, counter punish: cannot be countered and does not shake the screen. */
@@ -112,6 +121,44 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   return true;
 }
 
+function evadeSlip(ctx: Ctx, t: ChampionUnit, source: Unit, evadeRange: number): void {
+  const ox = t.x;
+  const oz = t.z;
+  let goal = reach(t, t.aim, evadeRange);
+  if (Math.hypot(goal.x - ox, goal.z - oz) < 0.2) {
+    const dx = ox - source.x;
+    const dz = oz - source.z;
+    const d = Math.hypot(dx, dz) || 1;
+    goal = { x: ox + (dx / d) * evadeRange, z: oz + (dz / d) * evadeRange };
+  }
+  const gx = goal.x - ox;
+  const gz = goal.z - oz;
+  for (const frac of EVADE_FRACS) {
+    let cand = { x: ox + gx * frac, z: oz + gz * frac };
+    for (let pass = 0; pass < 2; pass++) {
+      cand = resolveSolid(ctx.state, cand.x, cand.z, t.radius, { skipUnitId: t.id });
+      for (const u of ctx.state.units) {
+        if (u === t || u.kind !== "champion" || u.dead || u.leap) continue;
+        const dx = cand.x - u.x;
+        const dz = cand.z - u.z;
+        const d = Math.hypot(dx, dz);
+        const min = t.radius + u.radius;
+        if (d < min) {
+          cand = { x: u.x + (d > 1e-4 ? dx / d : 1) * min, z: u.z + (d > 1e-4 ? dz / d : 0) * min };
+        }
+      }
+      cand = resolveSolid(ctx.state, cand.x, cand.z, t.radius, { skipUnitId: t.id });
+    }
+    if (safeAt(ctx.state, cand.x, cand.z)) {
+      t.x = cand.x;
+      t.z = cand.z;
+      t.mvx = t.mvz = 0;
+      ctx.events.push({ t: "blink", unit: t.id, fromX: ox, fromZ: oz, toX: cand.x, toZ: cand.z });
+      return;
+    }
+  }
+}
+
 function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
   const a = t.counterSlot ? getChampion(t.champion).abilities[t.counterSlot] : undefined;
   t.counter = 0;
@@ -121,9 +168,9 @@ function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
   t.empowered = a.empowerDuration;
   ctx.events.push({ t: "status", unit: t.id, status: "empowered", duration: a.empowerDuration });
   if (!source.dead && Math.hypot(source.x - t.x, source.z - t.z) < a.punishRange) {
-    if (a.punish.stun) stun(ctx, source, a.punish.stun);
-    hurt(ctx, source, a.punish.damage, t, { dot: true, from: { x: t.x, z: t.z } });
+    applyOnHit(ctx, source, a.punish, t, t.x, t.z, { dot: true });
   }
+  if (a.evadeRange && t.root <= 0) evadeSlip(ctx, t, source, a.evadeRange);
 }
 
 function companionDie(ctx: Ctx, c: CompanionUnit, credit: ChampionUnit | undefined): void {
@@ -182,6 +229,7 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   u.forced = null;
   u.leap = null;
   u.dash = null;
+  u.scurry = null;
   u.brace = null;
   u.hover = 0;
   u.buffer = null;
@@ -205,7 +253,7 @@ function breakOrb(ctx: Ctx): void {
 
 export function stun(ctx: Ctx, t: Unit, duration: number): void {
   if (!controllable(t)) return;
-  if (t.kind === "champion") t.dash = null;
+  clearGroundDash(t);
   t.stun = Math.max(t.stun, duration);
   cancelCast(ctx, t);
   ctx.events.push({ t: "status", unit: t.id, status: "stun", duration });
@@ -264,7 +312,7 @@ export function knock(
   carried = false,
 ): void {
   if (!movable(t)) return;
-  if (t.kind === "champion") t.dash = null;
+  clearGroundDash(t);
   const weight = t.kind === "champion" && !carried ? getChampion(t.champion).stats.weight : 1;
   const d = distance / weight;
   t.forced = {
@@ -285,7 +333,7 @@ export function knock(
  */
 export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: number, duration: number, source = -1): void {
   if (!movable(t)) return;
-  if (t.kind === "champion") t.dash = null;
+  clearGroundDash(t);
   const dx = toX - t.x;
   const dz = toZ - t.z;
   const d = Math.hypot(dx, dz) || 1;
@@ -310,6 +358,22 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       t.x += pen.nx * pen.depth;
       t.z += pen.nz * pen.depth;
       slam(ctx, t, pen.nx, pen.nz, o, -1);
+      return;
+    }
+    for (const u of ctx.state.units) {
+      if (u.kind !== "companion" || u.dead || u.mode !== "cover" || u === t) continue;
+      const dx = t.x - u.x;
+      const dz = t.z - u.z;
+      const d = Math.hypot(dx, dz);
+      const min = t.radius + u.radius;
+      if (d >= min) continue;
+      const nx = d > 1e-4 ? dx / d : 1;
+      const nz = d > 1e-4 ? dz / d : 0;
+      t.x = u.x + nx * min;
+      t.z = u.z + nz * min;
+      const source = f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null;
+      hurt(ctx, u, rules.slam.structureDamage, source, { dot: true });
+      slam(ctx, t, nx, nz, null, -1);
       return;
     }
     const wall = rimPenetration(ctx.state, t.x, t.z, arena.wallMargin);

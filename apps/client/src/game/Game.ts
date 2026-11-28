@@ -169,9 +169,11 @@ export class Game {
     } else if (this.guestSession) {
       this.cleanup.push(
         room.onSnap((snap) => {
+          const before = this.state;
           const res = this.guestSession!.applySnapshot(snap);
           if (!res) return;
           this.state = this.guestSession!.state;
+          this.view.correct(before, this.state);
           this.track(res.events);
           if (this.killcamEnabled && res.events.some((e) => e.t === "roundEnd")) {
             // The tick that decides a round is shown by the kill cam replay, which the host sends next.

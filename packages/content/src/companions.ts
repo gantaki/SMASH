@@ -85,3 +85,27 @@ export const moon: CompanionDef = {
   command: { kind: "well", maxRange: 11, duration: 3, radius: 5, unitPull: 2.6, cratePull: 10 },
   color: "#b9a4ff",
 };
+
+export const kimchiJar: CompanionDef = {
+  id: "kimchiJar",
+  name: "Kimchi Jar",
+  nameRu: "Горшочек кимчи",
+  hp: 65,
+  radius: 0.65,
+  moveSpeed: 6.5,
+  commandSpeed: 14.5,
+  flying: false,
+  follow: { angleDeg: 25, distance: 1.5 },
+  attack: { kind: "none" },
+  command: {
+    kind: "roll",
+    windup: 0.3,
+    minRange: 4,
+    maxRange: 12,
+    bounces: 2,
+    bounceExtra: 4,
+    onHit: { damage: 12, burn: { dps: 3, duration: 2 }, knockback: { distance: 3, duration: 0.18 } },
+    coverTime: 4,
+  },
+  color: "#ff5c8a",
+};
