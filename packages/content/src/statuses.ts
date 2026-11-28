@@ -71,45 +71,45 @@ export interface StatusDef {
   companions?: boolean;
   /** Seconds between ticks, for a status that acts periodically (burn deals `amount` per second, regen heals it). */
   tickInterval?: number;
-  /** Tag over the unit's health bar. */
-  labelRu: string;
+  /** Tag over the unit's health bar. Status tags are in English (the rest of the interface is Russian). */
+  label: string;
 }
 
 export const STATUSES: Record<StatusId, StatusDef> = {
-  stun: { category: "control", stacking: "longest", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, companions: true, labelRu: "оглушён" },
+  stun: { category: "control", stacking: "longest", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, companions: true, label: "stunned" },
   /** "Pinned": cannot walk or use mobility, can still cast. */
-  root: { category: "control", stacking: "longest", blocks: { move: true, mobility: true }, companions: true, labelRu: "прижат" },
+  root: { category: "control", stacking: "longest", blocks: { move: true, mobility: true }, companions: true, label: "pinned" },
   /** Cannot use abilities; can walk and use the basic attack. */
-  silence: { category: "control", stacking: "longest", blocks: { abilities: true }, interrupts: true, companions: true, labelRu: "немота" },
+  silence: { category: "control", stacking: "longest", blocks: { abilities: true }, interrupts: true, companions: true, label: "silenced" },
   /** Cannot use the basic attack. */
-  disarm: { category: "control", stacking: "longest", blocks: { basic: true }, companions: true, labelRu: "обезоружен" },
+  disarm: { category: "control", stacking: "longest", blocks: { basic: true }, companions: true, label: "disarmed" },
   /** Move speed × (1 − amount). `fading`: wears off linearly. */
-  slow: { category: "control", stacking: "strongest", amount: "fraction", blocks: {}, companions: true, labelRu: "замедлен" },
+  slow: { category: "control", stacking: "strongest", amount: "fraction", blocks: {}, companions: true, label: "slowed" },
 
   /** Takes `amount` damage per second, in ticks. Does not give a veiled champion away. */
-  burn: { category: "debuff", stacking: "replace", amount: "perSecond", blocks: {}, tickInterval: 0.5, labelRu: "горит" },
+  burn: { category: "debuff", stacking: "replace", amount: "perSecond", blocks: {}, tickInterval: 0.5, label: "burning" },
   /** Seen by the enemy through the fog of war and through a veil. */
-  revealed: { category: "debuff", stacking: "longest", blocks: {}, companions: true, labelRu: "раскрыт" },
+  revealed: { category: "debuff", stacking: "longest", blocks: {}, companions: true, label: "revealed" },
 
   /** Move speed × (1 + amount). `fading`: wears off linearly. */
-  haste: { category: "buff", stacking: "strongest", amount: "fraction", blocks: {}, companions: true, labelRu: "ускорен" },
+  haste: { category: "buff", stacking: "strongest", amount: "fraction", blocks: {}, companions: true, label: "hasted" },
   /** Heals `amount` per second, in ticks. */
-  regen: { category: "buff", stacking: "replace", amount: "perSecond", blocks: {}, tickInterval: 0.5, labelRu: "лечится" },
+  regen: { category: "buff", stacking: "replace", amount: "perSecond", blocks: {}, tickInterval: 0.5, label: "regenerating" },
   /** Absorbs up to `amount` damage; gone when used up or when the time runs out. */
-  shield: { category: "buff", stacking: "replace", amount: "absorb", blocks: {}, labelRu: "щит" },
+  shield: { category: "buff", stacking: "replace", amount: "absorb", blocks: {}, label: "shield" },
   /** The next empowered strike (a cone's `empoweredOnHit`) is ready. */
-  empowered: { category: "buff", stacking: "replace", blocks: {}, labelRu: "усилен" },
+  empowered: { category: "buff", stacking: "replace", blocks: {}, label: "empowered" },
   /** Ignores control: stun, root, silence, disarm, slow, knockback, pull. */
-  unstoppable: { category: "buff", stacking: "longest", blocks: {}, companions: true, labelRu: "неудержим" },
+  unstoppable: { category: "buff", stacking: "longest", blocks: {}, companions: true, label: "unstoppable" },
   /** Takes no damage, no control and no debuffs. */
-  invulnerable: { category: "buff", stacking: "longest", blocks: {}, companions: true, labelRu: "неуязвим" },
+  invulnerable: { category: "buff", stacking: "longest", blocks: {}, companions: true, label: "invulnerable" },
 
   /** CounterAbility: the next direct hit is negated and punished. Moves at the ability's moveMultiplier. */
-  counter: { category: "stance", stacking: "replace", blocks: {}, labelRu: "контрстойка" },
+  counter: { category: "stance", stacking: "replace", blocks: {}, label: "countering" },
   /** VeilAbility: unseen by enemies beyond the ability's revealRange. Moves at its moveMultiplier. */
-  veil: { category: "stance", stacking: "replace", blocks: {}, labelRu: "в пару" },
+  veil: { category: "stance", stacking: "replace", blocks: {}, label: "veiled" },
   /** HoverAbility: off the ground (no knockback, pull or fall) and cannot cast. Moves at its moveMultiplier. */
-  hover: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, labelRu: "парит" },
+  hover: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, label: "floating" },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */

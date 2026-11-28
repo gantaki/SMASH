@@ -231,7 +231,7 @@ describe("arena", () => {
   it("describes every status consistently (statuses.ts)", () => {
     for (const id of STATUS_IDS) {
       const def = STATUSES[id];
-      expect(def.labelRu, id).not.toBe("");
+      expect(def.label, id).not.toBe("");
       // A status that acts on a clock does something with its amount every tick.
       if (def.tickInterval !== undefined) {
         expect(def.tickInterval, id).toBeGreaterThan(0);

@@ -654,7 +654,7 @@ export class GameView {
           if (hurtUnit && this.unseen(state, hurtUnit)) break;
           this.champs.get(e.target)?.flash();
           if (e.absorbed > 0) {
-            overlay.floatText(e.x, 2.4, e.z, "щит", "#ffd28a");
+            overlay.floatText(e.x, 2.4, e.z, "shield", "#ffd28a");
             this.sound("shield_block", e.x, e.z);
           }
           if (e.amount > 0) {
@@ -688,9 +688,9 @@ export class GameView {
           // A status on a champion the viewer does not see must not give away where it is (the veil's own cloud does, on purpose).
           if (e.status !== "veil" && this.unseen(state, u)) break;
           if (e.status === "stun") this.sound("stun", u.x, u.z, 0.8);
-          if (e.status === "root") overlay.floatText(u.x, 3, u.z, "Прижат!", "#ffe2b8", true);
-          if (e.status === "silence") overlay.floatText(u.x, 3, u.z, "Немота!", "#d9c8ff", true);
-          if (e.status === "disarm") overlay.floatText(u.x, 3, u.z, "Обезоружен!", "#ffe2b8", true);
+          if (e.status === "root") overlay.floatText(u.x, 3, u.z, "Pinned!", "#ffe2b8", true);
+          if (e.status === "silence") overlay.floatText(u.x, 3, u.z, "Silenced!", "#d9c8ff", true);
+          if (e.status === "disarm") overlay.floatText(u.x, 3, u.z, "Disarmed!", "#ffe2b8", true);
           if (e.status === "brace") {
             fx.wave(u.x, u.z, 1.6, 0xcfd6c2, 0.3, true);
             p.emit(u.x, 1, u.z, { n: 26, spd: 2.5, up: 0.4, col: STONE[0], col2: STONE[1], life: 0.5, size: 0.45, drag: 3, jit: 0.5 });
@@ -730,7 +730,7 @@ export class GameView {
         case "counter": {
           const u = unit(e.unit);
           if (!u) break;
-          overlay.floatText(u.x, 2.8, u.z, "Контр!", "#ffe066", true);
+          overlay.floatText(u.x, 2.8, u.z, "Countered!", "#ffe066", true);
           p.emit(u.x, 1.1, u.z, { n: 44, spd: 7, up: 0.5, col: GOLDEN[0], col2: GOLDEN[1], life: 0.5, size: 0.45, drag: 3 });
           fx.wave(u.x, u.z, 2.6, GOLD, 0.3, true);
           fx.disc(u.x, u.z, 1.6, GOLD, 0.25, 0.5);

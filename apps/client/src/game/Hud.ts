@@ -83,7 +83,7 @@ export class Hud {
   update(state: MatchState, me: ChampionUnit, dt: number): void {
     const champ = getChampion(me.champion);
     this.q(".vbar.hp i").style.width = `${(me.hp / me.maxHp) * 100}%`;
-    this.q(".vbar.hp span").textContent = `${Math.ceil(me.hp)} / ${me.maxHp}${statusStrength(me, "shield") > 0 ? `  +${Math.ceil(statusStrength(me, "shield"))} щит` : ""}`;
+    this.q(".vbar.hp span").textContent = `${Math.ceil(me.hp)} / ${me.maxHp}${statusStrength(me, "shield") > 0 ? `  +${Math.ceil(statusStrength(me, "shield"))} shield` : ""}`;
     const full = me.energy >= rules.energy.max;
     this.q(".vbar.en i").style.width = `${(me.energy / rules.energy.max) * 100}%`;
     this.q(".vbar.en").classList.toggle("full", full);

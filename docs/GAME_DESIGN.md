@@ -155,7 +155,7 @@ Every timed condition a unit can be under is a **status**, defined once in `pack
 - **Stacking**: *longest* keeps the longer duration; *strongest* keeps whichever is stronger at this moment (so a light snare never replaces a heavy slow; an equal flat one keeps the longer); *replace* overwrites.
 - **What a status blocks** is data (`blocks`: move, mobility, abilities, basic, turn). A stun, a silence or forced movement **cancels a cast in progress**; a stun or forced movement also ends a ground dash.
 - Companions can be under control statuses (stun, root, slow, silence, disarm) and haste, revealed, unstoppable, invulnerable; not under burn, regen, shield or the stances.
-- The health bar lists every status by its `labelRu`; a new status shows up there without client code.
+- The health bar lists every status by its English `label` (status tags and status float texts are English; the rest of the interface is Russian); a new status shows up there without client code.
 
 ### 2.1 Companions (prototype, under playtest)
 

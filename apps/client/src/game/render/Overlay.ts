@@ -121,13 +121,13 @@ export class Overlay {
         bar.cast.style.visibility = u.cast ? "visible" : "hidden";
         if (u.cast) bar.castFill.style.width = `${(1 - u.cast.time / u.cast.total) * 100}%`;
       }
-      // Every status brings its own tag from content (statuses.ts); a shield shows on the bar instead.
+      // Every status brings its own tag from content (statuses.ts), in English like the action tags below; a shield shows on the bar instead.
       const tags: string[] = [];
-      for (const id of STATUS_IDS) if (id !== "shield" && hasStatus(u, id)) tags.push(STATUSES[id].labelRu);
-      if (u.forced) tags.push("отброшен");
-      if (u.channel) tags.push("вихрь");
-      if (u.brace) tags.push("неуязвим");
-      if (u.held) tags.push("держит ящик");
+      for (const id of STATUS_IDS) if (id !== "shield" && hasStatus(u, id)) tags.push(STATUSES[id].label);
+      if (u.forced) tags.push("knocked back");
+      if (u.channel) tags.push("whirling");
+      if (u.brace) tags.push("braced");
+      if (u.held) tags.push("holding a crate");
       const st = tags.join(" · ");
       if (bar.status && st !== bar.lastStatus) {
         bar.status.textContent = st;
