@@ -46,6 +46,7 @@ export class AudioEngine {
   private voices = 0;
   private volume = 0.8;
   private mute = false;
+  private readonly muteListeners = new Set<() => void>();
   private disposed = false;
 
   constructor() {
@@ -229,9 +230,17 @@ export class AudioEngine {
   }
 
   setMuted(m: boolean): void {
+    if (m === this.mute) return;
     this.mute = m;
     this.applyMaster();
     this.persist();
+    for (const fn of this.muteListeners) fn();
+  }
+
+  /** Calls `fn` whenever muting changes, from a button or the M key; returns the unsubscribe. */
+  onMuteChange(fn: () => void): () => void {
+    this.muteListeners.add(fn);
+    return () => this.muteListeners.delete(fn);
   }
 
   dispose(): void {
