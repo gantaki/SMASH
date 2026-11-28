@@ -497,7 +497,8 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     }
   }
   const enemyPet = companionOf(state, p);
-  if (enemyPet && !enemyPet.dead && Math.hypot(enemyPet.x - b.x, enemyPet.z - b.z) < 3.5 && (ranged || d > 4)) {
+  // (Only one the bot can see: a companion behind a wall is in the fog like its owner.)
+  if (enemyPet && !enemyPet.dead && visibleTo(state, b.team, enemyPet) && Math.hypot(enemyPet.x - b.x, enemyPet.z - b.z) < 3.5 && (ranged || d > 4)) {
     tgt = enemyPet;
     targetIsEnemy = false;
   }

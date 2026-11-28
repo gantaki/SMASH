@@ -2188,6 +2188,35 @@ describe("fog of war", () => {
     expect(visibleTo(s.state, 0, s.b)).toBe(true);
   });
 
+  it("a bot does not attack an enemy companion it cannot see either", () => {
+    const state = createMatch({
+      seed: 4,
+      mode: "duel",
+      players: [
+        { champion: "grakk", controller: "bot", difficulty: "hard" },
+        { champion: "pyra", controller: "human" },
+      ],
+    });
+    const still = emptyInput();
+    for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, [null, still]);
+    const bot = championOfTeam(state, 0);
+    const enemy = championOfTeam(state, 1);
+    const pet = out(companionOf(state, enemy)!);
+    // The bot against the near face of the wall beside the middle, the companion right behind it, its owner further back.
+    Object.assign(bot, { x: 6.5, z: 0 });
+    Object.assign(enemy, { x: 12, z: 0 });
+    Object.assign(pet, { x: 9.5, z: 0, mode: "sentry", modeTime: 5 });
+    expect(visibleTo(state, 0, pet)).toBe(false);
+    let blindCasts = 0;
+    for (let i = 0; i < Math.round(1.5 / TICK_DT); i++) {
+      Object.assign(pet, { x: 9.5, z: 0, dead: false, hp: pet.maxHp, modeTime: 5 });
+      const hidden = !visibleTo(state, 0, pet) && !visibleTo(state, 0, enemy);
+      const ev = step(state, [null, still]);
+      if (hidden) blindCasts += of(ev, "castStart").filter((e) => e.unit === bot.id).length;
+    }
+    expect(blindCasts).toBe(0);
+  });
+
   it("a bot does not shoot at an enemy it cannot see, and comes round the wall to find it", () => {
     const state = createMatch({
       seed: 4,

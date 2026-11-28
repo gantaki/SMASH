@@ -7,7 +7,9 @@ import { blocksSight, watchers, type MatchState } from "@smash/sim";
 import { FOE, G, basic, discard } from "./gfx.ts";
 
 const MAX_EYES = 6;
-const MAX_BOXES = 24;
+// Enough for the arena's walls and everything four Cairns can have standing at once (a Colosseum is ten pieces, plus
+// two raised walls each): 6 + 4 × 12 = 54. Past the limit the nearest blockers to the eyes are drawn first.
+const MAX_BOXES = 64;
 const MAX_CIRCLES = 6;
 /** How dark the fog is, and how fast it comes and goes when it is switched on or off (kill cam, round end). */
 const FOG_OPACITY = 0.68;
@@ -147,8 +149,12 @@ export class Fog {
       u.uEyeCount!.value = n;
       let nb = 0;
       let nc = 0;
-      for (const o of state.obstacles) {
-        if (!blocksSight(o)) continue;
+      const blockers = state.obstacles.filter(blocksSight);
+      if (blockers.length > MAX_BOXES) {
+        const near = (o: { x: number; z: number }) => Math.min(...eyes.map((e) => Math.hypot(o.x - e.x, o.z - e.z)));
+        blockers.sort((p, q) => near(p) - near(q));
+      }
+      for (const o of blockers) {
         if (o.shape === "box" && nb < MAX_BOXES) {
           this.boxes[nb]!.set(o.x, o.z, Math.cos(o.rot), Math.sin(o.rot));
           this.half[nb++]!.set(o.halfWidth, o.halfDepth);
