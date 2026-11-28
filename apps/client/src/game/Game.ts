@@ -223,6 +223,10 @@ export class Game {
     const { canvas } = this.opts;
     this.listen(window, "keydown", (e) => {
       const k = e.code;
+      if (this.state.phase === "matchEnd") {
+        if (k === "KeyM" && !e.repeat) this.opts.audio.setMuted(!this.opts.audio.muted);
+        return;
+      }
       if (k === "Space" || k.startsWith("Arrow")) e.preventDefault();
       if (MOVE_KEYS.has(k) && !this.menuOpen) this.keys.add(k);
       if (e.repeat) return;

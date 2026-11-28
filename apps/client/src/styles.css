@@ -506,8 +506,48 @@ body.killcam .stage {
   width: min(460px, 100%);
   text-align: center;
 }
-.panel.small .row {
+.panel.small .row,
+.panel.end .row {
   justify-content: center;
+}
+.panel.end {
+  width: min(560px, 100%);
+  text-align: center;
+}
+.end-players {
+  margin: 0 0 16px;
+  text-align: left;
+}
+.end-pick {
+  display: grid;
+  gap: 12px;
+  margin-top: 4px;
+}
+.end-pick-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--mut);
+}
+.end-pick-head b {
+  color: var(--ink);
+  font-weight: 600;
+}
+.end-champs {
+  justify-content: center;
+}
+.end-champs .champ,
+.end-champs .champ-face {
+  width: 72px;
+}
+.end-champs .champ-face {
+  height: 72px;
+  border-radius: 14px;
+}
+.end-note {
+  margin-top: 10px;
 }
 h1 {
   font: 400 clamp(36px, 5vw, 52px) / 1.05 "Russo One", sans-serif;
@@ -592,7 +632,8 @@ kbd {
 .row .go {
   margin-left: auto;
 }
-.panel.small .row .go {
+.panel.small .row .go,
+.panel.end .row .go {
   margin-left: 0;
 }
 button:focus-visible {

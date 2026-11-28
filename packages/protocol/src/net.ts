@@ -46,7 +46,7 @@ export type PeerControlMessage =
   | { t: "hello"; name: string; champion: ChampionId; ready: boolean; wantsHost: boolean }
   | { t: "state"; name: string; champion: ChampionId; ready: boolean }
   | { t: "matchStart"; seed: number; hostChampion: ChampionId; guestChampion: ChampionId }
-  | { t: "rematch" }
+  | { t: "rematch"; ready?: boolean; champion?: ChampionId }
   | { t: "leave" };
 
 export interface PingPacket {

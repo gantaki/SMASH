@@ -1,0 +1,73 @@
+// Pure state transitions for online P2P rematch hero selection and readiness.
+
+import { getChampion, isChampionId, type ChampionId } from "@smash/content";
+import type { PeerControlMessage } from "@smash/protocol";
+
+export interface RematchState {
+  mine: boolean;
+  theirs: boolean;
+}
+
+export const EMPTY_REMATCH: RematchState = { mine: false, theirs: false };
+
+export function isPlayableChampionId(id: unknown): id is ChampionId {
+  return typeof id === "string" && isChampionId(id) && getChampion(id).playable;
+}
+
+export function applyLocalChampionPick<TMe extends { name: string; champion: ChampionId; ready: boolean }>(
+  me: TMe,
+  rematch: RematchState,
+  champion: ChampionId,
+): { changed: boolean; me: TMe; rematch: RematchState; outgoing: PeerControlMessage[] } {
+  if (me.champion === champion && !me.ready) {
+    return { changed: false, me, rematch, outgoing: [] };
+  }
+  const nextMe: TMe = { ...me, champion, ready: false };
+  const cancelRematch = me.champion !== champion && rematch.mine;
+  const nextRematch = cancelRematch ? { ...rematch, mine: false } : rematch;
+  const outgoing: PeerControlMessage[] = [{ t: "state", name: nextMe.name, champion: nextMe.champion, ready: false }];
+  if (cancelRematch) {
+    outgoing.push({ t: "rematch", ready: false, champion: nextMe.champion });
+  }
+  return { changed: true, me: nextMe, rematch: nextRematch, outgoing };
+}
+
+export function applyLocalRematch(
+  role: "host" | "guest" | null,
+  me: { champion: ChampionId },
+  opponent: { champion: ChampionId } | null,
+  rematch: RematchState,
+  ready: boolean,
+): { rematch: RematchState; outgoing: PeerControlMessage; shouldStartMatch: boolean } {
+  const nextRematch = { ...rematch, mine: ready };
+  const outgoing: PeerControlMessage = { t: "rematch", ready, champion: me.champion };
+  const shouldStartMatch = ready && role === "host" && nextRematch.theirs && opponent !== null;
+  return { rematch: nextRematch, outgoing, shouldStartMatch };
+}
+
+export function applyPeerStateRematch(
+  prevOpponent: { champion: ChampionId } | null,
+  nextChampion: ChampionId,
+  rematch: RematchState,
+): RematchState {
+  if (prevOpponent && prevOpponent.champion !== nextChampion && rematch.theirs) {
+    return { ...rematch, theirs: false };
+  }
+  return rematch;
+}
+
+export function applyPeerRematch<TOpp extends { champion: ChampionId }>(
+  role: "host" | "guest" | null,
+  opponent: TOpp | null,
+  rematch: RematchState,
+  msg: Extract<PeerControlMessage, { t: "rematch" }>,
+): { opponent: TOpp | null; rematch: RematchState; shouldStartMatch: boolean } {
+  const wantsRematch = msg.ready !== false;
+  const nextOpp =
+    opponent && isPlayableChampionId(msg.champion) && opponent.champion !== msg.champion
+      ? { ...opponent, champion: msg.champion }
+      : opponent;
+  const nextRematch = { ...rematch, theirs: wantsRematch };
+  const shouldStartMatch = wantsRematch && role === "host" && nextRematch.mine && nextOpp !== null;
+  return { opponent: nextOpp, rematch: nextRematch, shouldStartMatch };
+}

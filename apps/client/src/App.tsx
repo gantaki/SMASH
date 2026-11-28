@@ -3,6 +3,7 @@ import { isChampionId, playableChampions, type BotDifficulty, type ChampionId } 
 import { AudioEngine } from "./audio/AudioEngine.ts";
 import { Game, type GameMode, type TrainingStats } from "./game/Game.ts";
 import { useOnlineRoom } from "./net/useOnlineRoom.ts";
+import { EndScreen } from "./ui/EndScreen.tsx";
 import { Menu, type PlayMode } from "./ui/Menu.tsx";
 import { TrainingPanel } from "./ui/TrainingPanel.tsx";
 
@@ -11,7 +12,6 @@ type Screen = "menu" | "game" | "end";
 /** How long the old demo fight keeps playing over the new one while it fades out; matches `stage-leave` in styles.css. */
 const LEAVE_MS = 650;
 const EMPTY_STATS: TrainingStats = { dps: 0, lastHit: 0, total: 0, dummyMoves: false, suddenDeath: false };
-const DIFFICULTY_NAMES: Record<BotDifficulty, string> = { easy: "лёгкий", normal: "средний", hard: "сложный" };
 
 const defaultChampion = (): ChampionId => {
   const id = playableChampions[0]!.id;
@@ -185,6 +185,12 @@ export function App() {
     swap.current = window.setTimeout(dropLeaving, LEAVE_MS);
   };
 
+  const toggleOnlineRematch = useCallback(() => {
+    audio.unlock();
+    audio.play("ui_click");
+    online.setRematch(!online.rematchState.mine);
+  }, [audio, online]);
+
   const inGame = screen !== "menu";
   const displayScore: [number, number] | null = result
     ? lastOnlineRole === "guest"
@@ -249,43 +255,19 @@ export function App() {
       )}
 
       {screen === "end" && result && displayScore && (
-        <div className="screen">
-          <div className="panel small">
-            <h1 style={{ color: result.won ? "var(--ally)" : "var(--foe)" }}>{result.won ? "Победа" : "Поражение"}</h1>
-            <p className="sub">
-              Счёт {displayScore[0]} : {displayScore[1]} ·{" "}
-              {lastOnlineRole ? "онлайн 1 на 1 (P2P)" : `бот (${DIFFICULTY_NAMES[difficulty]})`}
-            </p>
-            {lastOnlineRole && online.status !== "connected" && <p className="keys warn">Соперник покинул комнату.</p>}
-            <div className="row">
-              {lastOnlineRole ? (
-                <>
-                  {online.status === "connected" && (
-                    <button className="go" onClick={online.requestRematch} disabled={online.rematchState.mine}>
-                      {online.rematchState.mine
-                        ? "Ждём соперника…"
-                        : online.rematchState.theirs
-                          ? "Соперник ждёт — Реванш!"
-                          : "Реванш"}
-                    </button>
-                  )}
-                  <button className="ghost" onClick={toMenu}>
-                    Выйти в меню
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button className="go" onClick={start}>
-                    Реванш
-                  </button>
-                  <button className="ghost" onClick={toMenu}>
-                    Сменить чемпиона
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
-        </div>
+        <EndScreen
+          won={result.won}
+          score={displayScore}
+          mode={mode}
+          difficulty={difficulty}
+          champion={champion}
+          onlineRole={lastOnlineRole}
+          online={online}
+          onChampion={pick}
+          onRematch={start}
+          onToggleOnlineRematch={toggleOnlineRematch}
+          onMenu={toMenu}
+        />
       )}
     </>
   );
