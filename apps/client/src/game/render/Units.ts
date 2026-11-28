@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { abilityById, getChampion, type Ability, type Champion } from "@smash/content";
 import type { ChampionUnit, CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, type RGB } from "./gfx.ts";
-import { characterModel, modelAnim, modelSwingAxis, type ModelAnim } from "./characters.ts";
+import { abilityClip, characterModel, modelAnim, modelSwingAxis, type ModelAnim } from "./characters.ts";
 import { Animator } from "./animator.ts";
 import { addInk, inkMaterial, toon } from "./toon.ts";
 import type { Particles } from "./Particles.ts";
@@ -475,14 +475,14 @@ export class ChampionView {
       this.clipFor = null;
       return;
     }
-    this.playClip(a, CLIP_INSTANT);
+    this.playClip(a);
   }
 
   /** Plays an ability's clip (animated models), fitted to last `duration`. */
-  private playClip(a: Ability, duration: number): void {
-    const clip = this.rig.anim?.setup.abilities[a.id];
-    if (!this.animator || !clip) return;
-    this.animator.play(clip, this.moving, { duration: Math.min(CLIP_MAX, Math.max(CLIP_MIN, duration)) });
+  private playClip(a: Ability, duration = CLIP_INSTANT): void {
+    const entry = abilityClip(this.rig.anim?.setup, a.id);
+    if (!this.animator || !entry) return;
+    this.animator.play(entry.clip, this.moving, { duration: Math.min(CLIP_MAX, Math.max(CLIP_MIN, duration)) });
   }
 
   /**
@@ -523,8 +523,10 @@ export class ChampionView {
     const action = u.cast ?? u.leap ?? u.channel;
     if (action && action !== this.lastAction) {
       const a = this.champion.abilities[action.slot];
-      if (a && this.rig.anim?.setup.abilities[a.id]) {
-        const duration = u.cast ? u.cast.total / CLIP_STRIKE : u.leap ? u.leap.duration : "duration" in a ? a.duration : CLIP_INSTANT;
+      const entry = a && abilityClip(this.rig.anim?.setup, a.id);
+      if (a && entry) {
+        // A cast's blow lands as the wind-up ends: the clip is stretched so its strike point falls there.
+        const duration = u.cast ? u.cast.total / (entry.strike ?? CLIP_STRIKE) : u.leap ? u.leap.duration : "duration" in a ? a.duration : CLIP_INSTANT;
         this.playClip(a, duration);
         this.clipFor = a.id;
       }

@@ -20,12 +20,24 @@ import type { Gait } from "./animator.ts";
  * - `weapon`: the bone the weapon hangs from; the wind-up glow sits on it.
  * - `gait`: how fast the walk and run clips travel at time scale 1, in m/s as drawn (the view's ×1.22 included),
  *   measured on the planted foot; the client matches the stride to the champion's speed with it.
- * - `abilities`: ability id -> clip it plays. Abilities not listed play nothing of their own.
+ * - `abilities`: ability id -> clip it plays, or the clip and where in it the blow falls (`strike`, a fraction of the
+ *   clip; Units.ts assumes one when not given). Abilities not listed play nothing of their own.
  */
 export interface ModelAnim {
   weapon: string;
   gait: Gait;
-  abilities: Record<string, string>;
+  abilities: Record<string, string | AbilityClip>;
+}
+
+export interface AbilityClip {
+  clip: string;
+  strike?: number;
+}
+
+/** The clip an ability plays on a model, if any. */
+export function abilityClip(setup: ModelAnim | undefined, abilityId: string): AbilityClip | undefined {
+  const entry = setup?.abilities[abilityId];
+  return typeof entry === "string" ? { clip: entry } : entry;
 }
 
 /**
@@ -48,7 +60,8 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       weapon: "RightHand",
       gait: { walk: 2.3, run: 7.6 },
       abilities: {
-        "grakk.cleave": "attack",
+        // The chop starts with the axe raised overhead; the axe meets the ground at frame 12 of 21 (clip_review.py).
+        "grakk.cleave": { clip: "attack", strike: 0.57 },
         "grakk.shieldBash": "bash",
         "grakk.harpoon": "cast",
         "grakk.leap": "leap",

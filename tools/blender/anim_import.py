@@ -109,7 +109,7 @@ CONFIGS = {
             "walk": ("rig_out/walking_armature_glb.glb", None),
             "run": ("rig_out/running_armature_glb.glb", None),
             "idle": ("anim_out2/*.glb", "Combat_Stance"),
-            "attack": ("anim_out/*.glb", "Charged_Axe_Chop", (86, 124)),
+            "attack": ("anim_out/*.glb", "Charged_Axe_Chop", (95, 116)),
             "bash": ("anim_out/*.glb", "Shield_Push_Left", (4, 40)),
             "leap": ("anim_out/*.glb", "Basic_Jump", (30, 70)),
             "cast": ("anim_out/*.glb", "Crouch_Pull_and_Throw", (62, 100)),
@@ -119,7 +119,7 @@ CONFIGS = {
         # The chop is drawn from a stance turned to the right and lands beside the right foot, the chest leaning
         # back: turned to land ahead, and leaning into the blow from the top of the swing (frame 96) to the strike.
         "adjust": {
-            "attack": {"yaw": 60, "lean": (40, [(86, 0), (95, 0), (106, 1), (116, 1), (124, 0.5)])},
+            "attack": {"yaw": 60, "lean": (40, [(95, 0), (106, 1), (111, 1), (116, 0.6)])},
         },
     },
     "pyra": {
