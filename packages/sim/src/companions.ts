@@ -309,7 +309,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       gz = c.tz;
       c.modeTime -= dt;
       const cmd = def.command;
-      if (fight && cmd.kind === "sentry" && c.attackTimer <= 0) {
+      if (fight && cmd.kind === "sentry" && c.attackTimer <= 0 && !blocked(c, "basic")) {
         const t = nearestEnemy(ctx, c, enemies, cmd.range, true);
         if (t) {
           shoot(ctx, c, def, t);
@@ -327,7 +327,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       gx = target.x;
       gz = target.z;
       speed = def.moveSpeed * rules.companion.engageSpeedFactor;
-      if (fight && def.attack.kind === "melee" && c.attackTimer <= 0 && Math.hypot(target.x - c.x, target.z - c.z) < c.radius + target.radius + rules.companion.bitePad) {
+      if (fight && def.attack.kind === "melee" && c.attackTimer <= 0 && !blocked(c, "basic") && Math.hypot(target.x - c.x, target.z - c.z) < c.radius + target.radius + rules.companion.bitePad) {
         hurt(ctx, target, def.attack.damage, c, { from: { x: c.x, z: c.z } });
         ctx.events.push({ t: "companionAttack", unit: c.id, target: target.id, heavy: false, x: target.x, z: target.z });
         c.attackTimer = def.attack.interval;

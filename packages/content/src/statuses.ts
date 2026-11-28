@@ -65,7 +65,10 @@ export interface StatusDef {
   /** What `amount` means, when the status uses it. */
   amount?: "fraction" | "perSecond" | "absorb";
   blocks: StatusBlocks;
-  /** Putting it on interrupts a wind-up (and a ground dash or scurry in progress). */
+  /**
+   * Putting it on stops what it blocks that is already under way: a wind-up in a blocked slot, a ground dash (if it
+   * blocks moving), a channel that can be stopped (if it blocks abilities). Without it (a root) what has started finishes.
+   */
   interrupts?: boolean;
   /** Companions can be under it. Otherwise only champions. */
   companions?: boolean;
@@ -79,10 +82,10 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   stun: { category: "control", stacking: "longest", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, companions: true, label: "stunned" },
   /** "Pinned": cannot walk or use mobility, can still cast. */
   root: { category: "control", stacking: "longest", blocks: { move: true, mobility: true }, companions: true, label: "pinned" },
-  /** Cannot use abilities; can walk and use the basic attack. */
-  silence: { category: "control", stacking: "longest", blocks: { abilities: true }, interrupts: true, companions: true, label: "silenced" },
-  /** Cannot use the basic attack. */
-  disarm: { category: "control", stacking: "longest", blocks: { basic: true }, companions: true, label: "disarmed" },
+  /** Cannot use abilities; can walk and use the basic attack. Not for companions: what they do is their owner's command. */
+  silence: { category: "control", stacking: "longest", blocks: { abilities: true }, interrupts: true, label: "silenced" },
+  /** Cannot use the basic attack. A companion cannot bite or shoot. */
+  disarm: { category: "control", stacking: "longest", blocks: { basic: true }, interrupts: true, companions: true, label: "disarmed" },
   /** Move speed × (1 − amount). `fading`: wears off linearly. */
   slow: { category: "control", stacking: "strongest", amount: "fraction", blocks: {}, companions: true, label: "slowed" },
 

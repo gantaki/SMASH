@@ -6,6 +6,8 @@ const validStatus = (s: StatusSpec, where: string) => {
   const def = STATUSES[s.id];
   expect(def, `${where}: unknown status ${s.id}`).toBeDefined();
   expect(s.duration, `${where}: ${s.id} duration`).toBeGreaterThan(0);
+  // A stance comes only with its own ability kind (counter, veil, hover), which reads that ability's numbers.
+  expect(def.category, `${where}: ${s.id} is a stance`).not.toBe("stance");
   if (def.amount) expect(s.amount ?? 0, `${where}: ${s.id} needs an amount`).toBeGreaterThan(0);
   else expect(s.amount, `${where}: ${s.id} takes no amount`).toBeUndefined();
   if (def.amount === "fraction" && s.id === "slow") expect(s.amount!, `${where}: a slow below 100%`).toBeLessThan(1);

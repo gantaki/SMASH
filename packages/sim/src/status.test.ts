@@ -102,6 +102,21 @@ describe("stacking", () => {
     expect(statusTime(s.a, "haste")).toBe(2);
   });
 
+  it("a weaker strongest-status changes nothing and says so", () => {
+    const s = scene();
+    const ctx = s.ctx();
+    expect(applyStatus(ctx, s.b, { id: "slow", duration: 1, amount: 0.45 })).toBe(true);
+    expect(applyStatus(ctx, s.b, { id: "slow", duration: 3, amount: 0.25 })).toBe(false);
+    expect(of(ctx.events, "status")).toHaveLength(1);
+  });
+
+  it("a stance only goes on with the slot of its ability", () => {
+    const s = scene(["gochu", "pyra"]);
+    expect(applyStatus(s.ctx(), s.a, { id: "veil", duration: 2 })).toBe(false);
+    expect(applyStatus(s.ctx(), s.a, { id: "veil", duration: 2 }, { slot: "q" })).toBe(true);
+    expect(veiledFrom(s.state, s.b.team, s.a)).toBe(true);
+  });
+
   it("replace: a new burn replaces the old one, with its own damage and source", () => {
     const s = scene();
     const ctx = s.ctx();
@@ -201,6 +216,55 @@ describe("what statuses block", () => {
     s.press(0, "secondary", s.b.x, s.b.z);
     s.run(0.05);
     expect(s.a.cast?.slot).toBe("secondary");
+  });
+
+  it("disarm loses a basic attack being wound up; silence lets it through", () => {
+    const s = scene();
+    s.press(0, "primary", s.b.x, s.b.z);
+    s.run(0.05);
+    expect(s.a.cast?.slot).toBe("primary");
+    applyStatus(s.ctx(), s.a, { id: "silence", duration: 1 });
+    expect(s.a.cast?.slot).toBe("primary");
+    applyStatus(s.ctx(), s.a, { id: "disarm", duration: 1 });
+    expect(s.a.cast).toBeNull();
+    s.run(0.6);
+    expect(s.state.projectiles).toHaveLength(0);
+  });
+
+  it("silence ends a channel that can be stopped, not one that cannot", () => {
+    const s = scene(["grakk", "pyra"]);
+    const kit = grakk.abilities as { ultimate?: Ability };
+    const whirl = kit.ultimate!;
+    if (whirl.kind !== "channel") throw new Error("expected a channel");
+    try {
+      s.a.energy = rules.energy.max;
+      s.press(0, "ultimate", s.b.x, s.b.z);
+      s.run(0.1);
+      expect(s.a.channel).not.toBeNull();
+      expect(applyStatus(s.ctx(), s.a, { id: "silence", duration: 1 })).toBe(false);
+      expect(s.a.channel).not.toBeNull();
+      kit.ultimate = { ...whirl, unstoppable: false };
+      const ev: SimEvent[] = [];
+      applyStatus({ state: s.state, dt: TICK_DT, events: ev, rng: createRng(0) }, s.a, { id: "silence", duration: 1 });
+      expect(s.a.channel).toBeNull();
+      expect(of(ev, "channelEnd")).toHaveLength(1);
+    } finally {
+      kit.ultimate = whirl;
+    }
+  });
+
+  it("a disarmed companion does not bite", () => {
+    const s = scene(["grakk", "pyra"]);
+    const pet = s.state.units.find((u) => u.kind === "companion" && u.team === 0)!;
+    if (pet.kind !== "companion") throw new Error("expected a companion");
+    Object.assign(pet, { dead: false, respawn: 0, mode: "engage", modeTime: 5, target: s.b.id, attackTimer: 0 });
+    place(pet, s.b.x, s.b.z + 0.9);
+    setStatus(pet, "disarm", { time: 3 });
+    s.run(1.5);
+    expect(s.b.hp).toBe(s.b.maxHp);
+    delete pet.status.disarm;
+    s.run(0.5);
+    expect(s.b.hp).toBeLessThan(s.b.maxHp);
   });
 
   it("root blocks walking and mobility; stun blocks turning as well", () => {

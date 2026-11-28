@@ -136,8 +136,8 @@ Every timed condition a unit can be under is a **status**, defined once in `pack
 |---|---|---|---|---|
 | `stun` | control | longest | No walking, turning, abilities or basic attack; interrupts a wind-up | Shield Bash, Counter punish, Fireball, Ring of Fire, Meteor, slams |
 | `root` | control | longest | "Pinned": no walking and no mobility, can still cast | Hound, Moonfall |
-| `silence` | control | longest | No abilities (the basic attack and walking still work); interrupts a wind-up | — |
-| `disarm` | control | longest | No basic attack | — |
+| `silence` | control | longest | No abilities (the basic attack and walking still work); loses an ability wind-up, ends a channel that can be stopped | — |
+| `disarm` | control | longest | No basic attack (a companion cannot bite or shoot); loses a basic-attack wind-up | — |
 | `slow` | control | strongest | Move speed × (1 − amount); `fading` wears off linearly | basic attacks, Cleave, Leap, zones, rifts |
 | `burn` | debuff | replace | `amount` damage per second in 0.5 s ticks; does not reveal a veil | Fireball, Ring of Fire, Gochu |
 | `revealed` | debuff | longest | Seen through the fog and through a veil | — |
@@ -153,8 +153,9 @@ Every timed condition a unit can be under is a **status**, defined once in `pack
 
 - **Categories decide immunity.** Control is ignored by an unstoppable unit (the status, a brace, an unstoppable channel); debuffs only by an invulnerable one; buffs and stances always take. A cleanse removes control and debuffs.
 - **Stacking**: *longest* keeps the longer duration; *strongest* keeps whichever is stronger at this moment (so a light snare never replaces a heavy slow; an equal flat one keeps the longer); *replace* overwrites.
-- **What a status blocks** is data (`blocks`: move, mobility, abilities, basic, turn). A stun, a silence or forced movement **cancels a cast in progress**; a stun or forced movement also ends a ground dash.
-- Companions can be under control statuses (stun, root, slow, silence, disarm) and haste, revealed, unstoppable, invulnerable; not under burn, regen, shield or the stances.
+- **What a status blocks** is data (`blocks`: move, mobility, abilities, basic, turn). An `interrupts` status also stops what it blocks that is already under way: a wind-up in a blocked slot, a ground dash if it blocks moving, a channel that can be stopped if it blocks abilities. A root does not interrupt: a mobility wind-up started before it still goes off. Forced movement cancels any cast in progress.
+- Stances (counter, veil, hover) come only with their own ability kind; content cannot list them on a hit or a buff (`content.test.ts`).
+- Companions can be under stun, root, slow, disarm, haste, revealed, unstoppable and invulnerable; not under silence, burn, regen, shield or the stances.
 - The health bar lists every status by its English `label` (status tags and status float texts are English; the rest of the interface is Russian); a new status shows up there without client code.
 
 ### 2.1 Companions (prototype, under playtest)

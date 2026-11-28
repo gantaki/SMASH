@@ -111,12 +111,15 @@ export interface ApplyOptions {
 
 /**
  * Puts a status on a unit, following the status's rules in content (immunity, stacking, interrupts).
- * Returns false if the unit could not take it. Emits a `status` event either way it took.
+ * Returns whether it changed anything: false if the unit could not take it, or if a "strongest" status already on is
+ * stronger. Emits a `status` event when it took. A stance needs the slot of the ability it belongs to.
  */
 export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOptions = {}): boolean {
   const { id, duration } = spec;
   if (duration <= 0 || !canReceive(u, id)) return false;
   const def = STATUSES[id];
+  // A stance does its work through its ability's own numbers (stanceAbility): without the slot it would half-work.
+  if (def.category === "stance" && !opts.slot) return false;
   const amount = spec.amount ?? 0;
   const fading = !!spec.fading;
   const old = statusOf(u, id);
@@ -131,14 +134,14 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
     if (slot) s.slot = slot;
   } else if (def.stacking === "strongest") {
     const now = strengthOf(old);
-    if (amount < now) return true;
+    if (amount < now) return false;
     // Re-applying an equal flat one keeps whichever lasts longer.
     const time = old && !fading && !old.fading && amount === now ? Math.max(old.time, duration) : duration;
     setStatus(u, id, { time, total: time, amount, fading, source, slot });
   } else {
     setStatus(u, id, { time: duration, amount, fading, source, slot });
   }
-  if (def.interrupts) interrupt(ctx, u);
+  if (def.interrupts) interrupt(ctx, u, id);
   ctx.events.push({ t: "status", unit: u.id, status: id, duration });
   return true;
 }
@@ -168,12 +171,23 @@ export function clearStatuses(u: Unit): void {
   u.status = {};
 }
 
-/** Stopped in its tracks: a wind-up is lost, a ground dash ends. */
-function interrupt(ctx: Ctx, u: Unit): void {
+/**
+ * What an interrupting status stops, by what it blocks: a wind-up in a slot it blocks is lost (a silence spares a
+ * basic attack, a disarm spares the rest), a ground dash ends if it blocks moving, and a channel that can be stopped
+ * ends if it blocks abilities.
+ */
+function interrupt(ctx: Ctx, u: Unit, id: StatusId): void {
   if (u.kind !== "champion") return;
-  u.dash = null;
-  u.scurry = null;
-  cancelCast(ctx, u);
+  const blocks = STATUSES[id].blocks;
+  if (blocks.move) {
+    u.dash = null;
+    u.scurry = null;
+  }
+  if (u.cast && (u.cast.slot === "primary" ? blocks.basic : blocks.abilities)) cancelCast(ctx, u);
+  if (u.channel && blocks.abilities && !unstoppableChannel(u)) {
+    u.channel = null;
+    ctx.events.push({ t: "channelEnd", unit: u.id });
+  }
 }
 
 /**
