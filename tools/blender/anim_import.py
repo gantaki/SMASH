@@ -38,7 +38,10 @@ from mathutils import Matrix, Quaternion, Vector
 #   that bone, fading over `blend` meters at its edges. For a body the auto-rig misreads: Gochu has four arms, and
 #   the rig takes the lower pair for the arms, leaving the claws stuck to the chest.
 # adjust: per clip, "yaw" (degrees, + turns the body from its right toward ahead) turns the whole clip about the
-#   vertical, and "lean" (degrees, [(frame, factor), ...]) bends the spine forward at its base, the factor eased
+#   vertical, "detrend" takes the body's net turn out of the clip's window (the client spins the body for a spinning
+#   ability, so the clip keeps only its own rhythm around that turn), "seam" (frames) blends a looping clip's last
+#   frames into the ones before its first, so it wraps without a pop, and "lean" (degrees, [(frame, factor), ...])
+#   bends the spine forward at its base, the factor eased
 #   between the keys; "settle" (frames) eases only the window's last frames into the idle's first pose; "ease" ((in,
 #   out) frames) does it at both ends, turning a one-shot in from the idle's first pose over its first frames as well
 #   as back to it over its last (for clips that also start far from the idle, like Lune's mage casts); "staff" (bone,
@@ -144,8 +147,13 @@ CONFIGS = {
             "leap": ("anim_out/*.glb", "Basic_Jump", (38, 57)),
             # The harpoon: the axe raised overhead and the arm flung forward (a grapple's opening, standing).
             "cast": ("anim_out3/*.glb", "Armature|Over_Shoulder_Throw|baselayer", (12, 32)),
-            # The axe swung out wide mid-turn, held for the channel while the view spins the body.
-            "spin": ("anim_out2/*.glb", "Axe_Spin_Attack", (27, 33)),
+            # The Whirlwind, from a generated motion (Meshy text-to-motion, anim_out4): a coil with the axe raised and
+            # the axe whipped out (spin_in), one full turn with the axe at arm's length that dips low and rises again
+            # (spin, looped for the channel), and the axe coming up out of the dip to settle (spin_out). The library's
+            # Axe_Spin_Attack is a single turn that swings the axe overhead, so it has nothing to loop.
+            "spin_in": ("anim_out4/*.glb", "retarget_clip", (0, 18)),
+            "spin": ("anim_out4/*.glb", "retarget_clip", (18, 62)),
+            "spin_out": ("anim_out4/*.glb", "retarget_clip", (62, 76)),
             "hit": ("anim_out/*.glb", "Hit_Reaction", (0, 26)),
         },
         # The chop is drawn from a stance turned to the right and lands beside the right foot, the chest leaning
@@ -158,7 +166,12 @@ CONFIGS = {
             "bash": {"drop": -0.023},
             "leap": {"ground": True, "drop": -0.038},
             "cast": {"drop": 0.026},
-            "spin": {"drop": -0.038},
+            # The view spins the body for the channel (Units.ts, turns per loop in characters.ts): each part keeps
+            # only the turn around its straight line (the coil back before the whip, the lurches within the turn).
+            # One drop for all three, so the handoffs between them stay continuous; the exit settles into the idle.
+            "spin_in": {"detrend": True, "drop": -0.035},
+            "spin": {"detrend": True, "seam": 6, "drop": -0.035},
+            "spin_out": {"detrend": True, "drop": -0.035, "settle": 8},
             "hit": {"drop": -0.03},
             # The run's arms pump the shield across the body (damped: it stays at his side) and its chest hardly
             # turns with the stride.
@@ -643,6 +656,62 @@ for name, adj in cfg.get("adjust", {}).items():
         b = rig.data.bones[hips].matrix_local.to_quaternion()
         turn = b.inverted() @ Quaternion(up, math.radians(adj["yaw"])) @ b
         rotate_keys(act, hips, lambda f: turn)
+    window = cfg["clips"][name][2] if len(cfg["clips"][name]) > 2 else None
+    if adj.get("detrend"):
+        # The hips' turn about the vertical, unwrapped over the clip, minus the straight line from the window's first
+        # frame to its last: the clip starts and ends facing ahead and keeps its turn's unevenness (a coil back, a
+        # lurch). The line is extended past the window, so the frames a seam reads from stay continuous.
+        b = rig.data.bones[hips].matrix_local.to_quaternion()
+        curves = quat_curves(act, hips)
+        frames = sorted({k.co[0] for fc in curves for k in fc.keyframe_points})
+        turned, last = {}, None
+        for f in frames:
+            q = b @ Quaternion([fc.evaluate(f) for fc in curves]) @ b.inverted()
+            y = 2 * math.atan2(Vector((q.x, q.y, q.z)).dot(up), q.w)
+            if last is not None:
+                y = last + (y - last + math.pi) % (2 * math.pi) - math.pi
+            turned[f] = last = y
+        at = lambda f: turned[min(frames, key=lambda g: abs(g - f))]
+        f0, f1 = window or (frames[0], frames[-1])
+        y0, y1 = at(f0), at(f1)
+        line = lambda f: y0 + (y1 - y0) * (f - f0) / (f1 - f0)
+        rotate_keys(act, hips, lambda f: b.inverted() @ Quaternion(up, -line(f)) @ b)
+        print(f"[anim] {name}: took out a turn of {math.degrees(y1 - y0):.0f} degrees")
+    if "seam" in adj and window:
+        # A loop's last `seam` frames slide into the frames just before its first, so its last frame is its first.
+        # The keys are moved where they are (a generated motion keys every 0.8 frames), and those just past the window
+        # are moved all the way, so the last frame, read between two keys, is closed too.
+        f0, f1 = window
+        span, k = f1 - f0, adj["seam"]
+        paths = {}
+        for fc in clip_fcurves(act):
+            paths.setdefault(fc.data_path, {})[fc.array_index] = fc
+        for path, by_index in paths.items():
+            curves = [by_index[i] for i in sorted(by_index)]
+            rot = path.endswith("rotation_quaternion") and len(curves) == 4
+            keys = [i for i, p in enumerate(curves[0].keyframe_points) if f1 - k <= p.co[0] <= f1 + 2]
+            new = []
+            for i in keys:
+                f = curves[0].keyframe_points[i].co[0]
+                w = smooth((f - (f1 - k)) / k)
+                here = [fc.evaluate(f) for fc in curves]
+                there = [fc.evaluate(f - span) for fc in curves]
+                if rot:
+                    qa, qb = Quaternion(here), Quaternion(there)
+                    if qa.dot(qb) < 0:
+                        qb = -qb
+                    new.append((i, list(qa.slerp(qb, w))))
+                else:
+                    new.append((i, [a + (c - a) * w for a, c in zip(here, there)]))
+            for i, values in new:
+                for fc, v in zip(curves, values):
+                    p = fc.keyframe_points[i]
+                    d = v - p.co[1]
+                    p.co[1] += d
+                    p.handle_left[1] += d
+                    p.handle_right[1] += d
+            for fc in curves:
+                fc.update()
     if "lean" in adj:
         deg, keys = adj["lean"]
         axis = rig.data.bones[spine_base].matrix_local.to_quaternion().inverted() @ side

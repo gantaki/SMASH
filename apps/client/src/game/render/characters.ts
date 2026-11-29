@@ -25,7 +25,8 @@ import type { Gait } from "./animator.ts";
  * - `abilities`: ability id -> clip it plays, or the clip and where in it the blow falls (`strike`, a fraction of the
  *   clip; Units.ts assumes one when not given). A channel's, dash's, brace's, roll's or bristle stance's clip with
  *   `hold` is kept on its last pose to the state's end (a dash's, a brace's and a roll's are fitted to its length; a
- *   bristle stance's is reached over its wind-up). `charge` is a wind-up clip that is reached and then held until
+ *   bristle stance's is reached over its wind-up). A channel's clip with `spin` loops for the channel instead (see
+ *   SpinClip). `charge` is a wind-up clip that is reached and then held until
  *   the ability goes, when `clip` plays: by the shortest charge of a charged shot, over the whole wind-up of any
  *   other ability. A scurry with a clip is drawn as that clip (a jump), not run on the legs.
  *   Abilities not listed play nothing of their own.
@@ -41,6 +42,25 @@ export interface AbilityClip {
   strike?: number;
   hold?: boolean;
   charge?: string;
+  spin?: SpinClip;
+}
+
+/**
+ * A spinning channel (Grakk's Whirlwind): `enter` plays once as the channel starts, then `clip` loops until it ends,
+ * then `exit` plays back into locomotion. The clips were built with the body's net turn taken out (anim_import.py,
+ * "detrend"), and the view turns the body instead, by `turns` (+ counter-clockwise seen from above) per loop of
+ * `clip`, so the spin keeps pace with the limbs. Render tuning, not balance.
+ */
+export interface SpinClip {
+  enter: string;
+  exit: string;
+  /** Seconds the wind-up, one loop and the exit last. */
+  enterTime: number;
+  loopTime: number;
+  exitTime: number;
+  /** Body turns over the wind-up and per loop, as measured in the source clip (the turns the build took out). */
+  enterTurns: number;
+  turns: number;
 }
 
 /** The clip an ability plays on a model, if any. */
@@ -83,8 +103,14 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         "grakk.shieldBash": { clip: "bash", strike: 0.5 },
         "grakk.harpoon": { clip: "cast", strike: 0.52 },
         "grakk.leap": "leap",
-        // The axe swung out wide, held while the view spins the body for the whole Whirlwind.
-        "grakk.whirlwind": { clip: "spin", hold: true },
+        // A coil with the axe raised, then one turn looped for the channel (350° taken out of 44 frames: the axe out
+        // at arm's length, across the front, a dip past the leg and the whip back out), then the axe up and settled.
+        // Wind-up and loop play 2.3x their generated speed (about 1.25 turns a second); the build's printout gives
+        // the turns ("took out a turn of ...").
+        "grakk.whirlwind": {
+          clip: "spin",
+          spin: { enter: "spin_in", exit: "spin_out", enterTime: 0.32, loopTime: 0.78, exitTime: 0.45, enterTurns: 67 / 360, turns: 350 / 360 },
+        },
       },
     },
   },
