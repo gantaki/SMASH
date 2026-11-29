@@ -1,7 +1,7 @@
 // Companions. A companion is not on the field until its owner commands it: it appears beside the owner, carries the
 // command out (CompanionDef.command) and leaves. Killed while out, it cannot be summoned again for a while.
 
-import { arena, getChampion, rules, type CompanionDef } from "@smash/content";
+import { arena, getChampion, rules, type CompanionDef, type OnHit } from "@smash/content";
 import { applyOnHit, hurt, movable, moveForced } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { nearestSafe, rimPenetration, safeAt } from "./floor.ts";
@@ -99,7 +99,7 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
 export function pushCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: number, distance: number): boolean {
   const c = companionOf(ctx.state, owner);
   if (!c || c.dead || c.mode !== "cover" || c.forced || distance <= 0) return false;
-  if (companionDef(ctx.state, c).command.kind !== "roll") return false;
+  if (!rollSpec(companionDef(ctx.state, c))) return false;
   c.coverLeft = Math.max(0, c.modeTime);
   c.mode = "roll";
   c.modeTime = 0;
@@ -111,6 +111,24 @@ export function pushCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: num
   c.face = Math.atan2(nx, nz);
   ctx.events.push({ t: "companionPush", unit: c.id, x: c.x, z: c.z, dx: nx, dz: nz });
   return true;
+}
+
+/**
+ * The owner sends its companion off while it lies as cover with a roll (RollAbility.launchCompanion): it goes the
+ * command's `launch` distance. Returns whether it went.
+ */
+export function launchCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: number): boolean {
+  const c = companionOf(ctx.state, owner);
+  const cmd = c ? companionDef(ctx.state, c).command : undefined;
+  return cmd?.kind === "post" && !!cmd.launch && pushCompanion(ctx, owner, nx, nz, cmd.launch.distance);
+}
+
+/** How a companion rolls, when it does: on its own roll command, or sent off from its post (CompanionCommand `launch`). */
+function rollSpec(def: CompanionDef): { onHit: OnHit; bounces: number; bounceExtra: number; coverTime: number; speed: number } | null {
+  const cmd = def.command;
+  if (cmd.kind === "roll") return { onHit: cmd.onHit, bounces: cmd.bounces, bounceExtra: cmd.bounceExtra, coverTime: cmd.coverTime, speed: def.commandSpeed };
+  if (cmd.kind === "post" && cmd.launch) return { onHit: cmd.launch.onHit, bounces: 0, bounceExtra: 0, coverTime: cmd.coverTime, speed: cmd.launch.speed };
+  return null;
 }
 
 /** A roll is over: the companion lies as cover, for the full time or for what a roll it was knocked into left of it. */
@@ -170,15 +188,15 @@ function pushOut(ctx: Ctx, c: CompanionUnit, flying: boolean): Vec2 {
 
 /** One tick of rolling: straight on, over whoever is in the way, bouncing off anything solid. */
 function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): void {
-  const cmd = def.command;
-  if (cmd.kind !== "roll") return;
+  const cmd = rollSpec(def);
+  if (!cmd) return;
   if (c.modeTime > 0) {
     c.modeTime -= ctx.dt;
     return;
   }
   // Knocked on by its owner: the cover time it had left runs on while it rolls.
   if (c.coverLeft > 0) c.coverLeft = Math.max(0, c.coverLeft - ctx.dt);
-  const step = Math.min(c.travel, def.commandSpeed * ctx.state.tuning.moveSpeed * statusSpeedFactor(c) * ctx.dt);
+  const step = Math.min(c.travel, cmd.speed * ctx.state.tuning.moveSpeed * statusSpeedFactor(c) * ctx.dt);
   // Like any walking companion it does not go off the floor by itself: at the edge of a hole it stops.
   if (safeAt(ctx.state, c.x, c.z) && !safeAt(ctx.state, c.x + c.rollX * (step + ROLL_LOOK), c.z + c.rollZ * (step + ROLL_LOOK))) {
     return rest(ctx, c, cmd.coverTime);

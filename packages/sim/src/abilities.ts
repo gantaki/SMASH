@@ -296,6 +296,13 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">): vo
   const opts = { offset: rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, abilityId: a.id };
   if (a.fan) spawnFan(ctx, u, a, a.fan, u.aim.x - u.x, u.aim.z - u.z, opts);
   else spawnProjectile(ctx, u, a, u.aim.x - u.x, u.aim.z - u.z, opts);
+  // His companion curled up somewhere answers with a volley of its own, from where it lies.
+  const pet = a.companionEcho ? companionOf(ctx.state, u) : undefined;
+  if (a.companionEcho && pet && !pet.dead && pet.mode === "cover") {
+    const echo = a.companionEcho;
+    spawnFan(ctx, pet, echo.projectile, echo.fan, u.aim.x - u.x, u.aim.z - u.z, { offset: rules.projectile.companionMuzzleOffset, abilityId: a.id });
+    ctx.events.push({ t: "companionAttack", unit: pet.id, target: -1, heavy: true, x: pet.x, z: pet.z });
+  }
 }
 
 const behaviors: { [K in AbilityKind]: Behavior<K> } = {

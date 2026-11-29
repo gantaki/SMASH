@@ -3,7 +3,7 @@
 import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
 import { abilityOf, dashVector, fire, releaseCharge, shoot } from "./abilities.ts";
 import { applyOnHit, damageFloor, damageStructuresInArea, hittables, knock, moveForced, pushCrates, releaseHeld, targetPos } from "./combat.ts";
-import { pushCompanion } from "./companions.ts";
+import { launchCompanion, pushCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import { rimPenetration, solidAt } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
@@ -212,6 +212,11 @@ function roll(ctx: Ctx, u: ChampionUnit): void {
     // Thrown the way the ball rolls.
     if (applyOnHit(ctx, t, a.onHit, u, t.x - dx, t.z - dz)) ctx.events.push({ t: "rollHit", unit: u.id, target: t.id, abilityId: a.id });
     return endRoll(ctx, u);
+  }
+  // Into his own companion lying as cover: it goes off ahead of the roll, and the roll carries on behind it.
+  const pet = a.launchCompanion ? companionOf(state, u) : undefined;
+  if (pet && !pet.dead && pet.mode === "cover" && (pet.x - u.x) * dx + (pet.z - u.z) * dz > 0 && Math.hypot(pet.x - u.x, pet.z - u.z) < u.radius + pet.radius + DASH_PAD) {
+    launchCompanion(ctx, u, dx, dz);
   }
   if (hitsSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id })) {
     for (const o of state.obstacles) {

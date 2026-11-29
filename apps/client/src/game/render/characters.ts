@@ -41,6 +41,8 @@ export interface AbilityClip {
   strike?: number;
   hold?: boolean;
   charge?: string;
+  /** The body is turned about while it plays: a jump taken back first (Back Drop), the clip a jump backward. */
+  back?: boolean;
 }
 
 /** The clip an ability plays on a model, if any. */
@@ -152,12 +154,14 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // The clips were cut for his first, marksman kit (anim_import.py) and are mapped to the bruiser's abilities by
         // what the body does: the quick throw for the spray, the coiled throw for the long quill, the throw down for
         // the quills driven into the floor. The guard pose is held through the Bristle stance, and through the Tumble
-        // (the view turns the body over). The ring of quills crouches into the coil for its whole wind-up and lets go.
+        // (the view turns the body over). The ring of quills crouches into the coil for its whole wind-up and lets go
+        // (the view curls the body into a spinning ball over it).
         "quill.quillSpray": { clip: "shot", strike: 0.34 },
         "quill.longQuill": { clip: "charge", strike: 0.47 },
         "quill.tumble": { clip: "brace", hold: true },
         "quill.bristle": { clip: "brace", hold: true },
-        "quill.quillBed": { clip: "trap", strike: 0.57 },
+        // Back Drop is the library's jump backward, with the body turned about: he goes where his back points.
+        "quill.backDrop": { clip: "hop", back: true },
         "quill.quillburst": { clip: "release", charge: "coil" },
       },
     },

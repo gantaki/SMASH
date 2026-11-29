@@ -87,7 +87,7 @@ describe("champion content", () => {
         const e = c.abilities.e!;
         // New defensive or offensive ability kinds get added to these lists together with the kind.
         expect(q.kind === "counter" || (q.kind === "nova" && !!q.self?.some((s) => s.id === "shield")) || q.kind === "brace" || q.kind === "hover" || q.kind === "gravityWell" || q.kind === "veil" || q.kind === "reflect" || q.kind === "bristle", q.id).toBe(true);
-        expect(e.kind === "cone" || e.kind === "groundAoe" || e.kind === "nova" || e.kind === "line" || e.kind === "trap", e.id).toBe(true);
+        expect(e.kind === "cone" || e.kind === "groundAoe" || e.kind === "nova" || e.kind === "line" || e.kind === "trap" || e.kind === "leap", e.id).toBe(true);
       });
 
       it("can move an enemy: at least one ability knocks back or pulls (knockback is the core mechanic, §2.3)", () => {

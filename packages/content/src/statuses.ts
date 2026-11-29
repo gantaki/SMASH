@@ -18,6 +18,7 @@ export type StatusId =
   | "burn"
   | "revealed"
   | "mark"
+  | "quills"
   // buffs: you (or an ally) do it to yourself
   | "haste"
   | "regen"
@@ -134,6 +135,11 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * champion with marks of its own needs a status (and a word) of its own.
    */
   mark: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, label: "lune", color: "#c9b8ff", rank: 2 },
+  /**
+   * OnHit.barbs: `amount` of `source`'s quills stuck in the unit (Champion.barbs). The next slam that champion causes
+   * drives them in and spends them (packages/sim/src/status.ts addBarbs, combat.ts slam). Not for companions.
+   */
+  quills: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, label: "quill", color: "#e455c8", rank: 2 },
 
   /** Move speed × (1 + amount). `fading`: wears off linearly. */
   haste: { category: "buff", stacking: "strongest", amount: "fraction", blocks: {}, companions: true, label: "haste", color: "#c6f36b", rank: 1 },

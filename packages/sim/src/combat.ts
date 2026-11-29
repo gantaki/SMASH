@@ -7,8 +7,10 @@ import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
 import { surfaceAt, tileIndestructible } from "./surfaces.ts";
 import { championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
 import {
+  addBarbs,
   addMark,
   applyStatus,
+  barbStacks,
   applyStatuses,
   clearStatuses,
   damageTaken,
@@ -52,6 +54,8 @@ export interface HurtOptions {
   from?: { x: number; z: number };
   /** A ground strike (a blast, a line along the floor, a leap landing, a trap): it comes from below, so no stance turns it. */
   ground?: boolean;
+  /** Leaves no quills (OnHit.barbs): another shot of the same spray already left its one in this target. */
+  noBarbs?: boolean;
 }
 
 const fighting = (ctx: Ctx): boolean => ctx.state.phase === "fight";
@@ -392,22 +396,35 @@ function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | nu
   // A carry that ends against something next to a hole: the fall is the carrier's, as at the normal end of moveForced.
   if (f.skim) t.draggedBy = f.source;
   const source = f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null;
+  // The thrower's quills stuck in the body are driven in: a harder knock on the wall, a harder slam, a longer stun.
+  const barbs = barbsDriven(ctx, t, f.source);
   // The body breaks what it is thrown into: the next shove the same way may go through.
-  if (obstacle) damageObstacle(ctx, obstacle, rules.slam.structureDamage);
-  if (rimSegment >= 0) damageRim(ctx, rimSegment, rules.slam.structureDamage, t.x - nx * t.radius, t.z - nz * t.radius);
+  const structure = rules.slam.structureDamage * barbs.structure;
+  if (obstacle) damageObstacle(ctx, obstacle, structure);
+  if (rimSegment >= 0) damageRim(ctx, rimSegment, structure, t.x - nx * t.radius, t.z - nz * t.radius);
   if (obstacle?.kind === "crate") {
     obstacle.vx -= nx * rules.slam.crateImpulse;
     obstacle.vz -= nz * rules.slam.crateImpulse;
     obstacle.pusher = f.source;
     obstacle.pusherTeam = source ? source.team : -1;
   }
-  ctx.events.push({ t: "slam", unit: t.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius });
-  stun(ctx, t, f.slamStun, source);
+  ctx.events.push({ t: "slam", unit: t.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius, stacks: barbs.stacks });
+  stun(ctx, t, f.slamStun + barbs.stun, source);
   // Inside a Colosseum the wall hits back harder.
   let factor = 1;
   for (const a of ctx.state.arenas) if (Math.hypot(t.x - a.x, t.z - a.z) < a.radius) factor = Math.max(factor, a.slamMultiplier);
   const spikes = obstacle?.kind === "spikes" ? rules.spikes.slamDamage : spiked;
-  hurt(ctx, t, (rules.slam.damage + f.slamDamage + spikes) * factor, source, { dot: true, blow: true });
+  hurt(ctx, t, (rules.slam.damage + f.slamDamage + spikes + barbs.damage) * factor, source, { dot: true, blow: true });
+}
+
+/** What the quills `thrower` left in `t` add to a slam (Champion.barbs), spending them; nothing when there are none. */
+function barbsDriven(ctx: Ctx, t: Unit, thrower: number): { stacks: number; damage: number; stun: number; structure: number } {
+  const owner = thrower >= 0 ? championById(ctx.state, thrower) : undefined;
+  const spec = owner ? getChampion(owner.champion).barbs : undefined;
+  const stacks = owner ? barbStacks(t, owner.id) : 0;
+  if (!spec || stacks <= 0) return { stacks: 0, damage: 0, stun: 0, structure: 1 };
+  removeStatus(ctx, t, "quills", "consumed");
+  return { stacks, damage: stacks * spec.slamDamage, stun: stacks * spec.slamStun, structure: 1 + stacks * spec.structureFactor };
 }
 
 /**
@@ -427,6 +444,8 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   }
   if (onHit.mark) addMark(ctx, target, onHit.mark, source);
   applyStatuses(ctx, target, onHit.status, { source });
+  // Before the shove: a slam it ends in drives in the quill this hit just left, too.
+  if (onHit.barbs && !opts.noBarbs) addBarbs(ctx, target, onHit.barbs, source);
   if (onHit.pull) pull(ctx, target, ox, oz, onHit.pull.stopDistance, onHit.pull.duration, creditOf(ctx.state, source ?? undefined)?.id ?? -1);
   if (onHit.knockback) {
     const dx = target.x - ox;

@@ -2976,9 +2976,10 @@ describe("Quill", () => {
   const longQuill = ab.secondary as Extract<Ability, { kind: "projectile" }>;
   const tumble = ab.mobility as Extract<Ability, { kind: "roll" }>;
   const bristle = ab.q as Extract<Ability, { kind: "bristle" }>;
-  const bed = ab.e as Extract<Ability, { kind: "groundAoe" }>;
+  const drop = ab.e as Extract<Ability, { kind: "leap" }>;
   const burst = ab.ultimate as Extract<Ability, { kind: "projectile" }>;
   const quillDamage = spray.onHit.damage;
+  const barbs = quill.barbs!;
   /** Quill with his quills up toward (aimX, aimZ). */
   const bristled = (s: Scene, aimX: number, aimZ: number) => {
     s.press(0, "q", aimX, aimZ);
@@ -3020,8 +3021,62 @@ describe("Quill", () => {
     w.press(0, "secondary", 5, 2);
     const ev = w.run(0.9);
     expect(of(ev, "slam").some((e) => e.unit === w.b.id)).toBe(true);
-    expect(statusOf(w.b, "stun")?.total).toBe(longQuill.onHit.knockback!.slamStun);
-    expect(w.b.hp).toBe(w.b.maxHp - longQuill.onHit.damage - rules.slam.damage);
+    // The quill it left in him is driven in by the slam.
+    expect(statusOf(w.b, "stun")?.total).toBeCloseTo(longQuill.onHit.knockback!.slamStun! + barbs.slamStun);
+    expect(w.b.hp).toBe(w.b.maxHp - longQuill.onHit.damage - rules.slam.damage - barbs.slamDamage);
+    expect(of(ev, "slam").find((e) => e.unit === w.b.id)?.stacks).toBe(1);
+    expect(hasStatus(w.b, "quills")).toBe(false);
+  });
+
+  it("every hit leaves a quill in the enemy (a whole spray one), up to five, and they fall out in time", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, -6, -4);
+    place(s.b, -6, -2);
+    s.press(0, "primary", -6, -2);
+    s.run(0.6);
+    expect(s.b.hp).toBe(s.b.maxHp - spray.fan!.count * quillDamage);
+    expect(statusOf(s.b, "quills")).toMatchObject({ amount: 1, source: s.a.id });
+    for (let i = 0; i < barbs.maxStacks + 2; i++) {
+      s.press(0, "primary", -6, -2);
+      s.run(0.6);
+      place(s.b, -6, -2);
+    }
+    expect(statusOf(s.b, "quills")?.amount).toBe(barbs.maxStacks);
+    s.run(barbs.duration + 0.1);
+    expect(hasStatus(s.b, "quills")).toBe(false);
+  });
+
+  it("five quills driven in by a slam: more damage, a longer stun, a harder knock on the wall, and they are spent", () => {
+    const hitWall = (stacks: number) => {
+      const w = scene("quill", "grakk");
+      place(w.a, 1, 2);
+      place(w.b, 5, 2);
+      if (stacks) setStatus(w.b, "quills", { time: barbs.duration, amount: stacks, source: w.a.id });
+      const wall = w.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0)!;
+      const hp0 = wall.hp;
+      w.press(0, "secondary", 5, 2);
+      w.run(0.9);
+      return { hp: w.b.hp, max: w.b.maxHp, stun: statusOf(w.b, "stun")?.total ?? 0, wall: hp0 - wall.hp, left: hasStatus(w.b, "quills") };
+    };
+    const none = hitWall(0);
+    // Four already in him, and the Long Quill leaves the fifth.
+    const full = hitWall(barbs.maxStacks - 1);
+    expect(none.max - none.hp).toBe(longQuill.onHit.damage + rules.slam.damage + barbs.slamDamage);
+    expect(full.max - full.hp).toBe(longQuill.onHit.damage + rules.slam.damage + barbs.maxStacks * barbs.slamDamage);
+    expect(full.stun).toBeCloseTo(longQuill.onHit.knockback!.slamStun! + barbs.maxStacks * barbs.slamStun);
+    // The wall takes the Long Quill's own damage and the body's, harder with every quill.
+    expect(full.wall - none.wall).toBeCloseTo(rules.slam.structureDamage * (barbs.maxStacks - 1) * barbs.structureFactor);
+    expect(full.left).toBe(false);
+  });
+
+  it("only his own quills are driven in: another champion's are replaced by his", () => {
+    const w = scene("quill", "grakk");
+    place(w.a, 1, 2);
+    place(w.b, 5, 2);
+    setStatus(w.b, "quills", { time: barbs.duration, amount: 4, source: w.a.id + 1000 });
+    w.press(0, "secondary", 5, 2);
+    const ev = w.run(0.9);
+    expect(of(ev, "slam").find((e) => e.unit === w.b.id)?.stacks).toBe(1);
   });
 
   it("Bristle: a shot into his back takes half and is answered with a volley; a shot into his belly takes all", () => {
@@ -3153,7 +3208,28 @@ describe("Quill", () => {
     s.press(0, "mobility", 5.5, 2);
     const ev = s.run(tumble.windup + tumble.duration + 0.3);
     expect(of(ev, "slam").some((e) => e.unit === s.b.id)).toBe(true);
-    expect(statusOf(s.b, "stun")?.total).toBe(tumble.onHit.knockback!.slamStun);
+    expect(statusOf(s.b, "stun")?.total).toBeCloseTo(tumble.onHit.knockback!.slamStun! + barbs.slamStun);
+  });
+
+  it("Tumble into his curled-up Hoglet sends it off ahead as a spiked ball, and the roll carries on behind it", () => {
+    const s = scene("quill", "grakk", { companions: true });
+    const launch = hoglet.command.kind === "post" ? hoglet.command.launch! : null!;
+    place(s.a, -6, -8);
+    place(s.b, -6, 3);
+    const pet = out(companionOf(s.state, s.a)!);
+    Object.assign(pet, { x: -6, z: -5.5, mode: "cover", modeTime: 4 });
+    s.press(0, "mobility", -6, 0);
+    const ev = s.run(tumble.windup + 0.3);
+    expect(of(ev, "companionPush")).toHaveLength(1);
+    // The ball outruns the roll and reaches Grakk; the roll is still going.
+    s.run(0.25);
+    expect(s.b.hp).toBe(s.b.maxHp - launch.onHit.damage);
+    expect(statusOf(s.b, "quills")?.amount).toBe(1);
+    expect(s.a.z).toBeGreaterThan(-8 + tumble.minRange - 0.5);
+    s.run(1);
+    // It lies again further on, for the cover time it had left.
+    expect(pet.mode).toBe("cover");
+    expect(pet.z).toBeGreaterThan(0);
   });
 
   it("Tumble covers its distance when nothing is in the way, and stops at a wall", () => {
@@ -3204,19 +3280,22 @@ describe("Quill", () => {
     expect(of(s.events, "fall").some((e) => e.unit === s.a.id)).toBe(true);
   });
 
-  it("Quill Bed stabs the floor, slows, and leaves a zone of quills that keeps pricking and slowing", () => {
+  it("Back Drop: a leap that comes down on the quills, throws everyone around away and cracks the floor", () => {
     const s = scene("quill", "grakk");
-    place(s.a, -6, -4);
-    place(s.b, -6, 2);
-    s.press(0, "e", -6, 2);
-    s.run((bed.castTime ?? 0) + bed.delay + TICK_DT * 2);
-    expect(s.b.hp).toBeLessThanOrEqual(s.b.maxHp - bed.onHit.damage);
-    expect(currentSlow(s.b)).toBeCloseTo(0.35);
-    expect(s.state.floor.hp[tileAt(-6, 2)]).toBe(arena.floor.hp - bed.floorDamage);
-    expect(s.state.zones).toHaveLength(1);
-    s.run(bed.leaveZone!.duration);
-    expect(s.b.hp).toBeLessThanOrEqual(s.b.maxHp - bed.onHit.damage - 5 * bed.leaveZone!.onTick.damage);
-    expect(s.state.zones).toHaveLength(0);
+    place(s.a, -6, -6);
+    place(s.b, -6, 1);
+    // He comes down a metre short of Grakk, who is thrown on, away from where he landed.
+    s.press(0, "e", -6, 0);
+    expect(s.run(TICK_DT * 2).some((e) => e.t === "abilityFire")).toBe(true);
+    expect(s.a.leap).not.toBeNull();
+    const ev = s.run(drop.duration + 0.4);
+    expect(of(ev, "leapLand")).toHaveLength(1);
+    expect(s.b.hp).toBe(s.b.maxHp - drop.landing.onHit.damage);
+    expect(s.b.z).toBeCloseTo(1 + drop.landing.onHit.knockback!.distance / grakk.stats.weight, 0);
+    expect(statusOf(s.b, "quills")?.amount).toBe(1);
+    expect(s.state.floor.hp[tileAt(-6, 0)]).toBe(arena.floor.hp - drop.landing.floorDamage);
+    // It comes from above: no stance turns it.
+    expect(of(ev, "damage").find((e) => e.target === s.b.id)?.reduced ?? 0).toBe(0);
   });
 
   it("the Hoglet runs to its post and curls up: cover with spikes, a slam into it hurts more", () => {
@@ -3235,7 +3314,7 @@ describe("Quill", () => {
     s.press(0, "secondary", -6, 0);
     const hit = s.run(0.9);
     expect(of(hit, "slam").some((e) => e.unit === s.b.id)).toBe(true);
-    expect(s.b.hp).toBe(s.b.maxHp - longQuill.onHit.damage - rules.slam.damage - rules.spikes.slamDamage);
+    expect(s.b.hp).toBe(s.b.maxHp - longQuill.onHit.damage - rules.slam.damage - rules.spikes.slamDamage - barbs.slamDamage);
     expect(wallBehind(s.state, s.a, { x: -6, z: 0 }, 2)).toBe(true);
     // Its time up, it leaves.
     s.run(hoglet.command.kind === "post" ? hoglet.command.coverTime : 0);
@@ -3268,7 +3347,25 @@ describe("Quill", () => {
     expect(of(ev, "slam").some((e) => e.unit === s.b.id)).toBe(true);
     expect(of(ev, "fall")).toHaveLength(0);
     expect(s.b.dead).toBe(false);
-    expect(statusOf(s.b, "stun")?.total).toBe(burst.onHit.knockback!.slamStun);
+    expect(statusOf(s.b, "stun")?.total).toBeCloseTo(burst.onHit.knockback!.slamStun! + barbs.slamStun);
+  });
+
+  it("Quillburst with the Hoglet curled up: it fires a ring of its own from where it lies", () => {
+    const s = scene("quill", "grakk", { companions: true });
+    const echo = burst.companionEcho!;
+    place(s.a, -6, -8);
+    place(s.b, 4, 4);
+    const pet = out(companionOf(s.state, s.a)!);
+    Object.assign(pet, { x: 2, z: 4, mode: "cover", modeTime: 4 });
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 4, 4);
+    const ev = s.run((burst.castTime ?? 0) + 0.4);
+    const spawned = of(ev, "projectileSpawn");
+    expect(spawned).toHaveLength(burst.fan!.count + echo.fan.count);
+    expect(spawned.filter((e) => e.owner === pet.id)).toHaveLength(echo.fan.count);
+    // Grakk, 2 m from the Hoglet and out of Quill's reach, takes one of its quills, credited to Quill.
+    expect(s.b.hp).toBe(s.b.maxHp - echo.projectile.onHit.damage);
+    expect(of(ev, "damage").find((e) => e.target === s.b.id)?.source).toBe(s.a.id);
   });
 
   it("a bot bristles, tumbles and posts its Hoglet", () => {
