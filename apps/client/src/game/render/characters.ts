@@ -117,14 +117,17 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "x",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.3, run: 7.5 },
+      // The walk and run cycles were respaced to whole frames (anim_import.py "loop"): 24.8 -> 25 and 15.2 -> 15.
+      gait: { walk: 2.28, run: 7.6 },
       abilities: {
-        "lune.moonshard": "shard",
-        // Ebb is a shove at range: the same push as Surge (the "lift" clip was for the old crate Lift).
-        "lune.ebb": "surge",
-        "lune.surge": "surge",
+        // Measured with clip_review.py: the right hand reaches ahead (shard), both hands meet ahead in the lunge
+        // (push), both hands hit the floor (maelstrom). Gravity Well goes off at once: its thrust comes early.
+        "lune.moonshard": { clip: "shard", strike: 0.5 },
+        // Ebb is a shove at range: the same two-handed push as Surge.
+        "lune.ebb": { clip: "push", strike: 0.52 },
+        "lune.surge": { clip: "push", strike: 0.52 },
         "lune.gravityWell": "well",
-        "lune.maelstrom": "maelstrom",
+        "lune.maelstrom": { clip: "maelstrom", strike: 0.52 },
       },
     },
   },
