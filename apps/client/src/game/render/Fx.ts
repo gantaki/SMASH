@@ -3,6 +3,7 @@
 
 import * as THREE from "three";
 import { abilityById, getChampion, type Ability, type ChannelAbility } from "@smash/content";
+import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
 import { chargeLevel, companionPushOf, liftTarget, reach, swapTarget, trapVisibleTo, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
@@ -27,6 +28,7 @@ interface Transient {
 
 interface ProjectileView {
   group: THREE.Group;
+  core: ProjectileCore;
   chain?: THREE.Line;
   col: [RGB, RGB];
   heavy: boolean;
@@ -93,6 +95,11 @@ export class Fx {
   readonly meteor: Meteor;
   /** Called every frame for each champion that is channelling, with where it is drawn: the view hangs the channel's own effect on it. */
   onChannel: ((unit: number, x: number, z: number, ability: ChannelAbility) => void) | null = null;
+  /**
+   * Called every frame for each projectile in flight, with where it is drawn and its direction (a unit vector).
+   * Returns true when the view draws the projectile's trail itself, so the plain sparks are left out.
+   */
+  onProjectile: ((p: Projectile, x: number, z: number, dx: number, dz: number) => boolean) | null = null;
   readonly maelstrom: Maelstrom;
   readonly colosseum: Colosseum;
   readonly ramen: Ramen;
@@ -218,10 +225,7 @@ export class Fx {
 
   private makeProjectile(p: Projectile, state: MatchState): ProjectileView {
     const group = new THREE.Group();
-    const core = new THREE.Mesh(G.sphere, basic(p.visual.core));
-    core.scale.setScalar(p.visual.size);
-    const glow = new THREE.Mesh(G.sphere, basic(p.visual.glow, 0.45, true));
-    glow.scale.setScalar(p.visual.size * 2.6);
+    const core = projectileCore(p.visual.core, p.visual.glow, p.visual.size, p.id);
     // Ground marker: the hitbox, in the owner's team colour.
     const marker = new THREE.Mesh(G.circle, basic(this.teamColor(p.team), 0.3));
     marker.scale.setScalar(p.radius);
@@ -229,12 +233,13 @@ export class Fx {
     const rim = new THREE.Mesh(G.ring, basic(this.teamColor(p.team), 0.85));
     rim.scale.setScalar(p.radius);
     rim.position.y = -1.095;
-    group.add(core, glow, marker, rim);
+    group.add(core.group, marker, rim);
     this.group.add(group);
     const owner = state.units.find((u) => u.id === p.credit);
     const champ = owner?.kind === "champion" ? getChampion(owner.champion) : undefined;
     const view: ProjectileView = {
       group,
+      core,
       col: champ ? [rgb(champ.particles[0]), rgb(champ.particles[1])] : [rgb(p.visual.glow), rgb(p.visual.glow)],
       heavy: !!p.visual.heavy,
     };
@@ -508,9 +513,12 @@ export class Fx {
       if (!v) this.projectiles.set(p.id, (v = this.makeProjectile(p, state)));
       const q = pos(p);
       v.group.position.set(q.x, 1.15, q.z);
-      const pulse = 1 + Math.sin(time * 30 + p.id) * 0.08;
-      v.group.children[1]!.scale.setScalar(p.visual.size * 2.6 * pulse);
-      if (dt > 0) {
+      // The core is a head, longer along its flight; what trails behind it is the view's (a Spine loop) or sparks.
+      const speed = Math.hypot(p.vx, p.vz) || 1;
+      v.core.group.rotation.y = Math.atan2(p.vx, p.vz);
+      v.core.update(time);
+      const trailed = this.onProjectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed) ?? false;
+      if (dt > 0 && !trailed) {
         this.particles.emit(q.x, 1.15, q.z, { n: v.heavy ? 4 : 2, spd: 0.5, col: v.col[0], col2: v.col[1], life: v.heavy ? 0.5 : 0.3, size: v.heavy ? 0.65 : 0.36, jit: 0.15 });
       }
       if (v.chain) {
@@ -525,6 +533,7 @@ export class Fx {
       }
     }
     this.prune(this.projectiles, seen, (v) => {
+      v.core.dispose();
       if (v.chain) {
         this.group.remove(v.chain);
         v.chain.geometry.dispose();
@@ -796,7 +805,10 @@ export class Fx {
     const none = new Set<number>();
     for (const f of this.transients) discard(this.group, f.mesh);
     this.transients.length = 0;
-    this.prune(this.projectiles, none, (v) => v.chain && this.group.remove(v.chain));
+    this.prune(this.projectiles, none, (v) => {
+      v.core.dispose();
+      if (v.chain) this.group.remove(v.chain);
+    });
     this.prune(this.grounds, none);
     this.kit.clear();
     for (const e of [this.meteor, this.maelstrom, this.colosseum, this.ramen]) e.clear();

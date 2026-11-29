@@ -80,22 +80,31 @@ export interface AbilitySfx {
 /**
  * Spine effect ids resolved by the client (apps/client/src/game/render/vfx/spineManifest.ts). Without one the client
  * draws plain particles.
- * - `fire`: when the ability goes off, at the caster;
- * - `hit`: where it lands (a target struck, a leap's landing, a stance that was struck);
- * - `loop`, `tick`, `end`: a channel: around the caster for as long as it lasts, on every tick, and when it stops.
+ * - `fire`: when the ability goes off, at the caster (a blink: where it leaves from);
+ * - `hit`: where it lands (a target struck, a projectile's end, a leap's landing, a blink's arrival, a delayed area
+ *   going off, a stance that was struck);
+ * - `mark`: on the ground where a delayed area will go off, stretched to the length of its delay;
+ * - `loop`: held for as long as the ability lasts: around a channelling caster, or on a projectile in flight;
+ * - `tick`, `end`: a channel: on every tick, and when it stops.
  */
 export interface AbilityVfx {
   fire?: string;
   hit?: string;
+  mark?: string;
   loop?: string;
   tick?: string;
   end?: string;
 }
 
-/** Spine effect ids for a companion's own blows: its ordinary attack and the hit of its command. */
+/**
+ * Spine effect ids for a companion's own blows: its ordinary melee attack and the hit of its command; for one that
+ * shoots, the loop held on its shot and where the shot lands.
+ */
 export interface CompanionVfx {
   attack?: string;
   command?: string;
+  shot?: string;
+  shotHit?: string;
 }
 
 interface AbilityCommon {

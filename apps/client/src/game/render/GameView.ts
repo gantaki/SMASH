@@ -15,6 +15,7 @@ import {
   type ChampionUnit,
   type CompanionUnit,
   type MatchState,
+  type Projectile,
   type SimEvent,
   type Unit,
 } from "@smash/sim";
@@ -30,6 +31,7 @@ import { Particles } from "./Particles.ts";
 import { Floor } from "./Floor.ts";
 import { RAGDOLL, blowOf, fallImpulse, impulseFor, type Blow, type RagdollWorld } from "./Ragdoll.ts";
 import { SpineFx } from "./SpineFx.ts";
+import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
 import { charactersLoaded, preloadCharacters } from "./characters.ts";
 import { World } from "./World.ts";
@@ -74,6 +76,8 @@ export class GameView {
   private readonly overlay: Overlay;
   /** Spine effects (BoneGyre exports), played by the ids in ability data (`vfx`). */
   private readonly spine: SpineFx;
+  /** Projectiles in flight, as last drawn: which way each goes and how big it is, for the effect where it lands. */
+  private readonly flights = new Map<number, { hit: string | undefined; dx: number; dz: number; size: number }>();
   private readonly champs = new Map<number, ChampionView>();
   private readonly pets = new Map<number, CompanionView>();
   private readonly prev = new Map<number, Pose>();
@@ -163,6 +167,12 @@ export class GameView {
     this.spine = new SpineFx(scene);
     // A channel's own effect turns around the champion for as long as the channel lasts.
     this.fx.onChannel = (id, x, z, a) => this.spine.hold(a.vfx?.loop, id, this.camera, x, z);
+    // A projectile's own trail is held on it, turned along its flight and sized to its core.
+    this.fx.onProjectile = (p, x, z, dx, dz) => {
+      const vfx = this.shotVfx(p);
+      this.flights.set(p.id, { hit: vfx.hit, dx, dz, size: p.visual.size });
+      return this.spine.hold(vfx.loop, p.id, this.camera, x, z, dx, dz, coreScale(vfx.loop, p.visual.size));
+    };
     this.spine.load().catch((err) => console.warn("Spine effects failed to load; falling back to particles", err));
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -338,6 +348,7 @@ export class GameView {
     this.particles.clear();
     this.overlay.clearFloats();
     this.spine.clear();
+    this.flights.clear();
     for (const stop of this.castSounds.values()) stop();
     this.castSounds.clear();
     // Time may be about to rewind (kill cam): hits remembered from the future would be wrong.
@@ -508,6 +519,7 @@ export class GameView {
     this.particles.clear();
     this.overlay.clearFloats();
     this.spine.clear();
+    this.flights.clear();
     this.prev.clear();
     this.drift.clear();
     this.snapshot(state);
@@ -529,6 +541,17 @@ export class GameView {
   private shakeAt(x: number, z: number, amount: number): void {
     const d = Math.hypot(x - this.camTarget.x, z - this.camTarget.z);
     this.shake = Math.max(this.shake, amount * clamp(1 - d / 20, 0, 1));
+  }
+
+  /** The effects of a projectile in flight: its ability's, or for a companion's shot the companion's own. */
+  private shotVfx(p: Projectile): { loop: string | undefined; hit: string | undefined } {
+    if (p.abilityId) {
+      const vfx = abilityById(p.abilityId)?.vfx;
+      return { loop: vfx?.loop, hit: vfx?.hit };
+    }
+    const owner = this.latest.units.find((u) => u.id === p.credit);
+    const pet = owner?.kind === "champion" ? getChampion(owner.champion).companion?.vfx : undefined;
+    return { loop: pet?.shot, hit: pet?.shotHit };
   }
 
   private palette(unit: Unit | undefined, state: MatchState): [RGB, RGB] {
@@ -606,7 +629,7 @@ export class GameView {
           if (a.kind === "cone") {
             fx.cone(e.x, e.z, face, a.range, a.halfAngleDeg * DEG, e.empowered ? 0xfff0a0 : a.color, e.empowered ? 0.75 : 0.55);
             // The swing itself: its own effect, or a sprinkle of sparks along the arc.
-            if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz, e.empowered)) {
+            if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz, { empowered: e.empowered })) {
               const half = a.halfAngleDeg * DEG;
               for (let i = 0; i < 14; i++) {
                 const ang = face + rand(-half, half);
@@ -680,13 +703,17 @@ export class GameView {
           const a = e.abilityId ? abilityById(e.abilityId) : undefined;
           const owner = state.units.find((u) => u.kind === "champion" && u.team === e.team);
           const col = this.palette(owner, state);
+          const flight = this.flights.get(e.id);
+          this.flights.delete(e.id);
           if (e.reason === "hit") {
-            // An ability with a hit effect of its own plays it along the flight: from whoever threw it to here.
+            // A shot with a hit effect of its own plays it along its flight, at the size of its core. A shot that
+            // was never drawn (it hit on the tick it was fired) is taken to come from whoever threw it.
             const from = (a && state.units.find((u) => u.team === e.team && abilityOwner(u, a.id))) || owner;
-            const fdx = from ? e.x - from.x : 0;
-            const fdz = from ? e.z - from.z : 0;
+            const fdx = flight ? flight.dx : from ? e.x - from.x : 0;
+            const fdz = flight ? flight.dz : from ? e.z - from.z : 0;
             const fd = Math.hypot(fdx, fdz);
-            if (!(fd > 0 && this.spine.play(a?.vfx?.hit, this.camera, e.x, e.z, fdx / fd, fdz / fd)))
+            const hit = flight ? flight.hit : a?.vfx?.hit;
+            if (!(fd > 0 && this.spine.play(hit, this.camera, e.x, e.z, fdx / fd, fdz / fd, { scale: coreScale(hit, flight?.size) })))
               fx.boom(e.x, e.z, e.heavy ? 1.7 : 0.75, col, a?.color ?? 0xffa050);
             this.shakeAt(e.x, e.z, e.heavy ? 0.22 : 0.06);
             this.sound(a?.sfx?.hit ?? "fire_hit", e.x, e.z, e.heavy ? 1 : 0.8);
@@ -704,6 +731,8 @@ export class GameView {
           // The sound was already played by abilityFire.
           const a = abilityById(e.abilityId);
           fx.wave(e.x, e.z, e.radius, a?.color ?? 0xff7a2b, 0.3);
+          // The area's own warning, drawn over the marker for exactly as long as the delay lasts.
+          if (a?.kind === "groundAoe") this.spine.play(a.vfx?.mark, this.camera, e.x, e.z, 1, 0, { seconds: a.delay });
           break;
         }
         case "groundBurst": {
@@ -716,6 +745,7 @@ export class GameView {
             // Ultimates with an effect of their own (vfx/).
             if (e.falling && !a.leaveZone) {
               fx.meteor.impact(e.id, e.x, e.z, e.radius, col);
+              this.spine.play(a.vfx?.hit, this.camera, e.x, e.z, 1, 0);
               break;
             }
             if (e.falling) {
@@ -727,7 +757,7 @@ export class GameView {
               break;
             }
           }
-          fx.boom(e.x, e.z, e.radius, col, a?.color ?? 0xffa050);
+          if (!this.spine.play(a?.vfx?.hit, this.camera, e.x, e.z, 1, 0)) fx.boom(e.x, e.z, e.radius, col, a?.color ?? 0xffa050);
           if (e.falling) p.emit(e.x, 0.5, e.z, { n: 70, spd: 9, up: 1.2, vy: 2, col: col[0], col2: col[1], life: 0.9, size: 0.65, drag: 1.5, grav: 7, jit: 2 });
           break;
         }
@@ -821,7 +851,7 @@ export class GameView {
           const dx = t.x - s.x;
           const dz = t.z - s.z;
           const d = Math.hypot(dx, dz) || 1;
-          if (!this.spine.play(a?.vfx?.hit, this.camera, t.x, t.z, dx / d, dz / d, e.empowered)) p.emit(t.x, 1.1, t.z, { n: 14, spd: 4, dx: dx / d, dz: dz / d, cone: 0.6, col: SPARK[0], col2: SPARK[1], life: 0.3, size: 0.36 });
+          if (!this.spine.play(a?.vfx?.hit, this.camera, t.x, t.z, dx / d, dz / d, { empowered: e.empowered })) p.emit(t.x, 1.1, t.z, { n: 14, spd: 4, dx: dx / d, dz: dz / d, cone: 0.6, col: SPARK[0], col2: SPARK[1], life: 0.3, size: 0.36 });
           this.sound(a?.sfx?.hit, t.x, t.z);
           this.shakeAt(t.x, t.z, e.empowered ? 0.2 : 0.08);
           break;
@@ -908,14 +938,20 @@ export class GameView {
           const u = unit(e.unit);
           const col = this.palette(u, state);
           const hex = u?.kind === "champion" ? getChampion(u.champion).color : 0xff7a2b;
-          for (const [x, z] of [
-            [e.fromX, e.fromZ],
-            [e.toX, e.toZ],
-          ] as const) {
-            p.emit(x, 1, z, { n: 30, spd: 3, up: 0.6, vy: 0.5, col: col[0], col2: col[1], life: 0.45, size: 0.5, drag: 2, jit: 0.7 });
+          const a = u?.kind === "champion" ? Object.values(getChampion(u.champion).abilities).find((x) => x.kind === "blink") : undefined;
+          const jx = e.toX - e.fromX;
+          const jz = e.toZ - e.fromZ;
+          const jd = Math.hypot(jx, jz) || 1;
+          const puff = (x: number, z: number) => p.emit(x, 1, z, { n: 30, spd: 3, up: 0.6, vy: 0.5, col: col[0], col2: col[1], life: 0.45, size: 0.5, drag: 2, jit: 0.7 });
+          // Each end has its own effect: where the champion left, and where it arrives.
+          if (!this.spine.play(a?.vfx?.fire, this.camera, e.fromX, e.fromZ, jx / jd, jz / jd)) {
+            puff(e.fromX, e.fromZ);
+            fx.wave(e.fromX, e.fromZ, 1.2, hex, 0.25);
           }
-          fx.wave(e.fromX, e.fromZ, 1.2, hex, 0.25);
-          fx.wave(e.toX, e.toZ, 1.8, hex, 0.32, true);
+          if (!this.spine.play(a?.vfx?.hit, this.camera, e.toX, e.toZ, jx / jd, jz / jd)) {
+            puff(e.toX, e.toZ);
+            fx.wave(e.toX, e.toZ, 1.8, hex, 0.32, true);
+          }
           break;
         }
         case "leapLand": {
@@ -928,9 +964,11 @@ export class GameView {
         case "nova": {
           const a = abilityById(e.abilityId);
           const col = this.palette(unit(e.unit), state);
-          fx.wave(e.x, e.z, e.radius, a?.color ?? 0xff7a2b, 0.38, true);
-          fx.disc(e.x, e.z, e.radius, a?.color ?? 0xff7a2b, 0.32, 0.5);
-          p.emit(e.x, 1, e.z, { n: 50, spd: 8, col: col[0], col2: col[1], life: 0.5, size: 0.52, drag: 3 });
+          if (!this.spine.play(a?.vfx?.fire, this.camera, e.x, e.z, 1, 0)) {
+            fx.wave(e.x, e.z, e.radius, a?.color ?? 0xff7a2b, 0.38, true);
+            fx.disc(e.x, e.z, e.radius, a?.color ?? 0xff7a2b, 0.32, 0.5);
+            p.emit(e.x, 1, e.z, { n: 50, spd: 8, col: col[0], col2: col[1], life: 0.5, size: 0.52, drag: 3 });
+          }
           fx.light(e.x, 1.5, e.z, a?.color ?? 0xff7a2b, 160, 0.35);
           this.shakeAt(e.x, e.z, 0.2);
           // A brace bursts a second after it was raised: its sound belongs here, not to the key press.

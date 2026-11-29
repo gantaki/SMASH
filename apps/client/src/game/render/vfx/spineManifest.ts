@@ -25,6 +25,15 @@ export interface SpineEffectDef {
   empoweredScale?: number;
   /** A seamless loop: it plays for as long as it is held (SpineFx.hold) and follows what holds it. */
   loop?: boolean;
+  /** Size multiplier of this entry: one animation used at two sizes is two entries. */
+  scale?: number;
+  /**
+   * An effect drawn around a projectile's core: the core radius, in meters, it was drawn for. The game scales the
+   * effect to the core of the projectile it is played on, so a smaller shot of the same kind gets a smaller one.
+   */
+  coreSize?: number;
+  /** A one-shot that is meant to be cut on a lit frame, because something brighter takes over there (a telegraph). */
+  endsLit?: boolean;
 }
 
 const grakk = (animation: string, place: SpinePlacement, height: number, offset: number, empoweredScale?: number): SpineEffectDef => ({
@@ -47,7 +56,6 @@ const skill = (animation: string, place: SpinePlacement, height: number, offset 
 
 /** Meters above the floor for an effect that belongs to the ground itself (cracks, a landing). */
 const ON_FLOOR = 0.08;
-
 export const SPINE_VFX = {
   // The swing: a crescent in front of Grakk, at axe height. Its arc is drawn around the caster, so no offset.
   grakk_cleave_slash: grakk("cleave_slash", "floor", 1, 0, 1.12),
@@ -75,6 +83,12 @@ export const SPINE_VFX = {
 export type SpineVfxId = keyof typeof SPINE_VFX;
 
 export const isSpineVfx = (id: string | undefined): id is SpineVfxId => !!id && Object.hasOwn(SPINE_VFX, id);
+
+/** How much an effect drawn around a projectile's core is scaled for a core of `size` meters (1 when it is not one). */
+export const coreScale = (id: string | undefined, size: number | undefined): number => {
+  const ref = isSpineVfx(id) ? (SPINE_VFX[id] as SpineEffectDef).coreSize : undefined;
+  return ref && size ? size / ref : 1;
+};
 
 /** The skeleton files the manifest needs, each once. */
 export const spineFiles = (): string[] => [...new Set(Object.values(SPINE_VFX).map((d) => d.file))];

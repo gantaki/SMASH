@@ -59,6 +59,8 @@ interface Instance {
   skeleton: Skeleton;
   animation: Animation;
   t: number;
+  /** Animation seconds per second: above or below 1 when the effect is stretched to a given length. */
+  rate: number;
   origin: Vec3;
   /** Meters per Spine pixel, with the instance's scale. */
   k: number;
@@ -131,7 +133,7 @@ class SpineSheet {
     return !!this.data.findAnimation(animation);
   }
 
-  play(def: SpineEffectDef, camera: THREE.Camera, x: number, z: number, dx: number, dz: number, scale: number): boolean {
+  play(def: SpineEffectDef, camera: THREE.Camera, x: number, z: number, dx: number, dz: number, scale: number, seconds?: number): boolean {
     const animation = this.data.findAnimation(def.animation);
     if (!animation) return false;
     if (this.live.length >= MAX_INSTANCES) {
@@ -146,6 +148,7 @@ class SpineSheet {
       skeleton,
       animation,
       t: 0,
+      rate: seconds && seconds > 0 ? animation.duration / seconds : 1,
       origin: [x + dx * def.offset, def.height, z + dz * def.offset],
       k: scale / SPINE_PX_PER_M,
       axes: def.place === "floor" ? floorAxes(dx, dz) : null,
@@ -158,15 +161,19 @@ class SpineSheet {
    * Keeps the loop `def` playing for `key` at (x, z). Call it every frame while the loop should show: a loop that
    * was not held since the last update is gone on that update.
    */
-  hold(key: string, def: SpineEffectDef, camera: THREE.Camera, x: number, z: number): boolean {
+  hold(key: string, def: SpineEffectDef, camera: THREE.Camera, x: number, z: number, dx: number, dz: number, scale: number): boolean {
     let it = this.live.find((i) => i.key === key);
     if (!it) {
-      if (!this.play(def, camera, x, z, 1, 0, 1)) return false;
+      if (!this.play(def, camera, x, z, dx, dz, scale)) return false;
       it = this.live[this.live.length - 1]!;
       it.key = key;
     }
-    it.origin[0] = x;
-    it.origin[2] = z;
+    // It follows its holder: where it is, which way it goes and how big it is may change from frame to frame.
+    it.origin[0] = x + dx * def.offset;
+    it.origin[2] = z + dz * def.offset;
+    it.k = scale / SPINE_PX_PER_M;
+    if (it.axes) it.axes = floorAxes(dx, dz);
+    else it.screen = billboardAxes(camera.matrixWorld.elements, dx, dz);
     it.held = true;
     return true;
   }
@@ -174,7 +181,7 @@ class SpineSheet {
   update(camera: THREE.Camera, dt: number): void {
     for (let n = this.live.length - 1; n >= 0; n--) {
       const it = this.live[n]!;
-      it.t += dt;
+      it.t += dt * it.rate;
       const loop = it.key !== undefined;
       if (loop ? !it.held : it.t > it.animation.duration) {
         this.pool.push(this.live.splice(n, 1)[0]!.skeleton);
@@ -266,6 +273,15 @@ class SpineSheet {
   }
 }
 
+export interface PlayOptions {
+  /** An empowered strike: the entry's `empoweredScale` applies. */
+  empowered?: boolean;
+  /** A size multiplier on top of the entry's own. */
+  scale?: number;
+  /** Stretch or squeeze the effect to last this many seconds (a telegraph as long as its delay). */
+  seconds?: number;
+}
+
 /** Every Spine effect of the manifest, played by id. An effect that is not loaded (yet) is simply not played. */
 export class SpineFx {
   private readonly sheets = new Map<string, SpineSheet>();
@@ -275,8 +291,9 @@ export class SpineFx {
     private readonly baseUrl = "/vfx",
   ) {}
 
+  /** Loads every skeleton file. One that fails does not take the others with it: it is reported when all are done. */
   async load(): Promise<void> {
-    await Promise.all(
+    const results = await Promise.allSettled(
       spineFiles().map(async (file) => {
         const url = (ext: string) => `${this.baseUrl}/${file}/${file}.${ext}`;
         const get = async (ext: string) => {
@@ -297,28 +314,32 @@ export class SpineFx {
         this.sheets.set(file, new SpineSheet(this.scene, data, texture));
       }),
     );
+    const failed = results.filter((r) => r.status === "rejected").map((r) => String(r.reason));
+    if (failed.length) throw new Error(failed.join("; "));
   }
 
   /**
    * Plays the effect `id` for an event at (x, z) whose blow goes along the unit vector (dx, dz).
    * Returns false when there is nothing to play, so the caller can fall back to plain particles.
    */
-  play(id: string | undefined, camera: THREE.Camera, x: number, z: number, dx: number, dz: number, empowered = false): boolean {
+  play(id: string | undefined, camera: THREE.Camera, x: number, z: number, dx: number, dz: number, opts: PlayOptions = {}): boolean {
     if (!isSpineVfx(id)) return false;
     const def: SpineEffectDef = SPINE_VFX[id];
     if (def.loop) return false;
-    return this.sheets.get(def.file)?.play(def, camera, x, z, dx, dz, empowered ? (def.empoweredScale ?? 1) : 1) ?? false;
+    const scale = (def.scale ?? 1) * (opts.scale ?? 1) * (opts.empowered ? (def.empoweredScale ?? 1) : 1);
+    return this.sheets.get(def.file)?.play(def, camera, x, z, dx, dz, scale, opts.seconds) ?? false;
   }
 
   /**
-   * Keeps the looping effect `id` playing for `holder` (a unit id) at (x, z): call it every frame while it should
-   * show. It follows the position given and ends on the first update it was not held for.
+   * Keeps the looping effect `id` playing for `holder` (a unit or projectile id) at (x, z), turned along the unit
+   * vector (dx, dz): call it every frame while it should show. It follows what it is given and ends on the first
+   * update it was not held for.
    */
-  hold(id: string | undefined, holder: number, camera: THREE.Camera, x: number, z: number): boolean {
+  hold(id: string | undefined, holder: number, camera: THREE.Camera, x: number, z: number, dx = 1, dz = 0, scale = 1): boolean {
     if (!isSpineVfx(id)) return false;
     const def: SpineEffectDef = SPINE_VFX[id];
     if (!def.loop) return false;
-    return this.sheets.get(def.file)?.hold(`${id}:${holder}`, def, camera, x, z) ?? false;
+    return this.sheets.get(def.file)?.hold(`${id}:${holder}`, def, camera, x, z, dx, dz, (def.scale ?? 1) * scale) ?? false;
   }
 
   update(camera: THREE.Camera, dt: number): void {

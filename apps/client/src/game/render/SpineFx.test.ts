@@ -21,10 +21,11 @@ describe("spine effects", () => {
         for (const [hook, id] of Object.entries(a.vfx ?? {}))
           if (isSpineVfx(id) && !!(SPINE_VFX[id] as SpineEffectDef).loop !== (hook === "loop")) wrong.push(`${a.id}.${hook}: ${id}`);
       }
+      // A companion's `shot` is held on its projectile; its other hooks play once.
       const pet: Champion = c;
-      for (const id of Object.values(pet.companion?.vfx ?? {})) {
+      for (const [hook, id] of Object.entries(pet.companion?.vfx ?? {})) {
         if (!isSpineVfx(id)) missing.push(`${c.id} companion: ${id}`);
-        else if ((SPINE_VFX[id] as SpineEffectDef).loop) wrong.push(`${c.id} companion: ${id}`);
+        else if (!!(SPINE_VFX[id] as SpineEffectDef).loop !== (hook === "shot")) wrong.push(`${c.id} companion.${hook}: ${id}`);
       }
     }
     expect(missing).toEqual([]);
@@ -57,8 +58,10 @@ describe("spine effects", () => {
       };
       // The game plays an effect on the event's own frame: nothing may be waiting for a later one.
       expect(visibleAt(0), `${id} at 0`).toBeGreaterThan(0);
-      // A one-shot leaves nothing behind; a loop is as full at its seam as anywhere.
-      if ((def as SpineEffectDef).loop) expect(visibleAt(animation.duration), `${id} at its seam`).toBeGreaterThan(0);
+      // A one-shot leaves nothing behind; a loop is as full at its seam as anywhere, and so is a one-shot that is
+      // meant to be cut on a lit frame.
+      const d: SpineEffectDef = def;
+      if (d.loop || d.endsLit) expect(visibleAt(animation.duration), `${id} at its last frame`).toBeGreaterThan(0);
       else expect(visibleAt(animation.duration), `${id} at its end`).toBe(0);
     }
   });
