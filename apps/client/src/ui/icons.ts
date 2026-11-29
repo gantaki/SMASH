@@ -42,13 +42,19 @@ export const ABILITY_ICONS: Record<string, string> = {
   kimchi: '<path d="M8 5h8v3l2 4v6c0 2-2 3-6 3s-6-1-6-3v-6l2-4z"/><path d="M6 8h12"/>',
   ramen: '<path d="M4 12h16c0 5-3 8-8 8s-8-3-8-8z"/><path d="M7 12c0-3 2-5 5-5s5 2 5 5"/><path d="M16 4l-4 6M19 5l-5 5"/>',
   // Quill
+  spray: '<path d="M4 20 12 3M4 20 17 5M4 20 20 9M4 20 21 14"/><path d="M4 20 7 5"/>',
+  impaler: '<path d="M2 12h17"/><path d="M15 8l7 4-7 4z"/><path d="M5 9v6M8 10v4"/>',
+  tumble: '<circle cx="14" cy="12" r="6"/><path d="M14 6V3M19 8l2-2M20 12h3M19 16l2 2M14 18v3M9 16l-2 2"/><path d="M2 9h5M1 13h5M3 17h3"/>',
+  spines: '<circle cx="12" cy="13" r="4"/><path d="M12 9V3M8 10 4 6M16 10l4-4M7 13H2M17 13h5M8 16l-3 4M16 16l3 4"/>',
+  caltrops: '<path d="M3 20h18"/><path d="M6 20 8 9M12 20V6M18 20 16 9"/><path d="M9 20l1-6M15 20l-1-6"/>',
+  hoglet: '<path d="M4 16c0-5 4-9 9-9 4 0 7 3 7 7l2 2h-5c-1 2-3 3-6 3-4 0-7-1-7-3z"/><path d="M8 8 7 4M12 7V3M16 8l2-4"/><circle cx="18" cy="13" r=".8"/>',
+  quillburst: '<circle cx="12" cy="12" r="3"/><path d="M12 9V2M12 15v7M9 12H2M15 12h7M9.9 9.9 5 5M14.1 9.9 19 5M9.9 14.1 5 19M14.1 14.1 19 19"/>',
+  // Kinds without a champion right now (tests and whoever takes them next).
   needle: '<path d="M4 20 18 6"/><path d="M15 5l4-1-1 4"/><path d="M7 13l-3-1M11 9l-2-3"/>',
   longshot: '<path d="M3 21 20 4"/><path d="M16 3l5 0 0 5"/><path d="M6 12c3-6 9-9 12-9"/><path d="M12 18c6-3 9-9 9-12"/>',
   recoil: '<path d="M20 12H8"/><path d="M12 8l-4 4 4 4"/><path d="M4 6v12"/><path d="M17 7l3-3M17 17l3 3"/>',
-  spines: '<circle cx="12" cy="13" r="4"/><path d="M12 9V3M8 10 4 6M16 10l4-4M7 13H2M17 13h5M8 16l-3 4M16 16l3 4"/>',
   trap: '<path d="M4 15c2-6 14-6 16 0"/><path d="M6 13l1 3M9 11l.5 3M12 10.5V14M15 11l-.5 3M18 13l-1 3"/><path d="M3 18h18"/>',
   owl: '<circle cx="12" cy="13" r="7"/><circle cx="9.5" cy="11.5" r="2"/><circle cx="14.5" cy="11.5" r="2"/><path d="M12 14v2M8 6l1 2M16 6l-1 2"/>',
-  impaler: '<path d="M2 12h17"/><path d="M15 8l7 4-7 4z"/><path d="M5 9v6M8 10v4"/>',
   paw: '<circle cx="6.5" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="17.5" cy="10" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5-2 3-4 3-4 0-4-3z"/>',
 };
 

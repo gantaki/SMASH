@@ -624,6 +624,18 @@ export class GameView {
             p.emit(e.x, 0.3, e.z, { n: 16, spd: 3, dx, dz, cone: 0.7, col: rgb("#cbb89a"), col2: rgb("#5a4a35"), life: 0.4, size: 0.45 });
           } else if (a.kind === "reflect") {
             fx.wave(e.x, e.z, 1.6, a.color, 0.3, true);
+          } else if (a.kind === "bristle") {
+            // Quills up on the side he has turned to the aim.
+            const half = a.halfAngleDeg * DEG;
+            fx.cone(e.x, e.z, face, 2.4, half, a.color, 0.4);
+            for (let i = 0; i < 14; i++) {
+              const ang = face + rand(-half, half);
+              p.emit(e.x + Math.sin(ang) * 0.6, 1.2, e.z + Math.cos(ang) * 0.6, { spd: 2.5, dx: Math.sin(ang), dz: Math.cos(ang), cone: 0.05, col: col[0], col2: col[1], life: 0.3, size: 0.3 });
+            }
+          } else if (a.kind === "roll") {
+            // Curling up: dust kicked out from under him as he starts to spin.
+            fx.wave(e.x, e.z, 1.5, a.color, 0.3, true);
+            p.emit(e.x, 0.3, e.z, { n: 20, spd: 3, up: 0.5, col: DUST[0], col2: DUST[1], life: 0.45, size: 0.45, jit: 0.5 });
           } else if (a.kind === "counter") {
             fx.wave(e.x, e.z, 1.8, a.color, 0.3);
           } else if (a.kind === "channel") {
@@ -791,6 +803,11 @@ export class GameView {
           if (e.absorbed > 0) {
             overlay.floatText(e.x, 2.4, e.z, "shield", "#ffd28a");
             this.sound("shield_block", e.x, e.z);
+          }
+          if (e.reduced > 0 && !e.dot) {
+            // Part of the blow was turned (a guard, a bristling back): chips fly off where it landed.
+            p.emit(e.x, 1.2, e.z, { n: 8, spd: 4, up: 0.5, col: rgb("#f4f0dc"), col2: rgb("#8a8272"), life: 0.25, size: 0.28, drag: 3 });
+            this.sound("shield_block", e.x, e.z, 0.5);
           }
           if (e.amount > 0) {
             const color = mine ? "#ff7b6b" : byMe ? "#fff4d6" : "#ffcf9e";
@@ -998,6 +1015,12 @@ export class GameView {
           this.sound("crate_bump", e.x, e.z, 0.9);
           this.shakeAt(e.x, e.z, 0.15);
           break;
+        case "companionCover":
+          // Curled up at its post.
+          fx.wave(e.x, e.z, 1.2, 0xf4f0dc, 0.3, true);
+          p.emit(e.x, 0.4, e.z, { n: 14, spd: 2.5, up: 0.5, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.4, jit: 0.4 });
+          this.sound("crate_bump", e.x, e.z, 0.6);
+          break;
         case "companionWell": {
           const c = unit(e.unit);
           const col = this.palette(c, state);
@@ -1106,6 +1129,39 @@ export class GameView {
             p.emit(e.x0 + (e.x1 - e.x0) * k, 0.2, e.z0 + (e.z1 - e.z0) * k, { n: 8, spd: 2.5, up: 1.4, col: DUST[0], col2: DUST[1], life: 0.6, size: 0.5, grav: 6, jit: 0.6 });
           }
           this.shakeAt((e.x0 + e.x1) / 2, (e.z0 + e.z1) / 2, 0.35);
+          break;
+        }
+        case "rollGo": {
+          // Off it goes: a kick of dust behind, and the whoosh.
+          const dx = e.toX - e.x;
+          const dz = e.toZ - e.z;
+          const d = Math.hypot(dx, dz) || 1;
+          p.emit(e.x, 0.4, e.z, { n: 22, spd: 5, dx: -dx / d, dz: -dz / d, cone: 0.6, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.5 });
+          this.sound("leap", e.x, e.z);
+          break;
+        }
+        case "rollHit": {
+          const t = unit(e.target);
+          if (!t) break;
+          const a = abilityById(e.abilityId);
+          p.emit(t.x, 1.1, t.z, { n: 24, spd: 5, up: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.35, size: 0.45 });
+          this.sound(a?.sfx?.hit, t.x, t.z);
+          this.shakeAt(t.x, t.z, 0.3);
+          break;
+        }
+        case "rollEnd":
+          p.emit(e.x, 0.3, e.z, { n: 12, spd: 2.5, up: 0.4, col: DUST[0], col2: DUST[1], life: 0.35, size: 0.4, jit: 0.4 });
+          break;
+        case "retaliate": {
+          // The answer to a hit in the quills: the volley flies the way the back is turned.
+          const a = abilityById(e.abilityId);
+          const u = unit(e.unit);
+          if (!u) break;
+          const col = this.palette(u, state);
+          const dx = e.aimX - e.x;
+          const dz = e.aimZ - e.z;
+          p.emit(e.x + dx * 0.9, 1.15, e.z + dz * 0.9, { n: 14, spd: 5, dx, dz, cone: 0.5, col: col[0], col2: col[1], life: 0.25, size: 0.35 });
+          this.sound(a?.sfx?.hit, e.x, e.z, 0.8);
           break;
         }
         case "dashHit": {
