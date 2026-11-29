@@ -125,9 +125,10 @@ CONFIGS = {
             "attack": {"yaw": 60, "lean": (40, [(95, 0), (106, 1), (111, 1), (116, 0.6)])},
             "leap": {"ground": True},
             "cast": {"drop": 0.06},
-            # Meshy's walk and run float the planted foot 6-7 cm; the run's arms pump the shield across the body.
+            # Meshy's walk and run float the planted foot 6-7 cm; the run's arms pump the shield across the body
+            # (damped: it stays at his side) and its chest hardly turns with the stride.
             "walk": {"drop": 0.046},
-            "run": {"drop": 0.04, "arms": ("idle", 0)},
+            "run": {"drop": 0.04, "arms": {"Left": 0.3, "Right": 0.5}, "twist": -10},
         },
     },
     "pyra": {
@@ -457,6 +458,13 @@ def eased(keys, f):
 up = (rig.matrix_world.inverted().to_3x3() @ Vector((0, 0, 1))).normalized()
 side = (rig.matrix_world.inverted().to_3x3() @ Vector((1, 0, 0))).normalized()
 spine_base = next(b.name for b in rig.data.bones if b.parent and b.parent.name == hips and "Spine" in b.name)
+# A bone named for the character's side (the model drawn mirrored has its sides' names swapped).
+def bone_name(bone):
+    if not cfg["mirror"]:
+        return bone
+    return bone.replace("Left", "@").replace("Right", "Left").replace("@", "Right")
+
+
 for name, adj in cfg.get("adjust", {}).items():
     act = clips.get(name)
     if not act:
@@ -481,19 +489,48 @@ for name, adj in cfg.get("adjust", {}).items():
                     k.handle_left[1] -= over
                     k.handle_right[1] -= over
     if "arms" in adj:
-        # The arms held as in another clip's frame (a shield carried in guard while running instead of flung about):
-        # their rotation keys become that pose, the legs and spine keep the clip's motion.
-        src_name, src_frame = adj["arms"]
-        src = clips[src_name]
-        for side in ("Left", "Right"):
+        # Arms that swing less: each arm bone's key goes from its pose toward the clip's mean pose, keeping this
+        # share of the swing per side ({"Left": 0.3, "Right": 0.5}), so a carried shield stays at the side.
+        for side, keep in adj["arms"].items():
             for part in ("Shoulder", "Arm", "ForeArm", "Hand"):
-                bone = f"{side}{part}"
-                path = f'pose.bones["{bone}"].rotation_quaternion'
-                held = {fc.array_index: fc.evaluate(src_frame) for fc in clip_fcurves(src) if fc.data_path == path}
-                for fc in clip_fcurves(act):
-                    if fc.data_path == path and fc.array_index in held:
-                        for k in fc.keyframe_points:
-                            k.co[1] = k.handle_left[1] = k.handle_right[1] = held[fc.array_index]
+                curves = quat_curves(act, bone_name(f"{side}{part}"))
+                if not curves:
+                    continue
+                frames = sorted({k.co[0] for fc in curves for k in fc.keyframe_points})
+                values = [Quaternion([fc.evaluate(f) for fc in curves]) for f in frames]
+                mean = Quaternion((0, 0, 0, 0))
+                for q in values:
+                    mean += q if q.dot(values[0]) >= 0 else -q
+                mean.normalize()
+                for fc in curves:
+                    fc.keyframe_points.clear()
+                for f, q in zip(frames, values):
+                    q = mean.slerp(q if q.dot(mean) >= 0 else -q, keep)
+                    for i, fc in enumerate(curves):
+                        fc.keyframe_points.insert(f, q[i], options={"FAST"})
+                for fc in curves:
+                    fc.update()
+    if "twist" in adj:
+        # More (or less) chest turn with the stride, in phase with the feet: degrees at the longest stride, turning
+        # the side of the leading foot forward when positive, so negative brings the opposite shoulder forward. The
+        # stride is read off the posed feet, the turn goes on the middle spine bone.
+        saved = (rig.animation_data.action, getattr(rig.animation_data, "action_slot", None))
+        rig.animation_data.action = act
+        if act.slots:
+            rig.animation_data.action_slot = act.slots[0]
+        curves = quat_curves(act, "Spine01")
+        frames = sorted({k.co[0] for fc in curves for k in fc.keyframe_points})
+        lead = {}
+        for f in frames:
+            bpy.context.scene.frame_set(int(f))
+            bpy.context.view_layer.update()
+            pb = rig.pose.bones
+            fwd = lambda b: -(rig.matrix_world @ pb[bone_name(b)].head).y
+            lead[f] = fwd("LeftFoot") - fwd("RightFoot")
+        span = max(abs(v) for v in lead.values()) or 1.0
+        rig.animation_data.action = saved[0]
+        axis = rig.data.bones["Spine01"].matrix_local.to_quaternion().inverted() @ up
+        rotate_keys(act, "Spine01", lambda f: Quaternion(axis, math.radians(adj["twist"] * lead[f] / span)))
     if "drop" in adj:
         # A clip drawn with the feet off the floor: the hips go down by this much (in the rig as imported; the model
         # is scaled to its height after, so check the result with clip_review.py).
@@ -508,12 +545,6 @@ for name, adj in cfg.get("adjust", {}).items():
 
 # Props kept upright in a clip: the bone's turn from rest to that clip's first frame is undone on the prop's rest
 # vertices (about the bone's head), so the pose turns them back to how they stand in the reference.
-def bone_name(bone):
-    if not cfg["mirror"]:
-        return bone
-    return bone.replace("Left", "@").replace("Right", "Left").replace("@", "Right")
-
-
 for prop in cfg.get("props", []):
     act = clips.get(prop.get("upright", ""))
     if not act:
