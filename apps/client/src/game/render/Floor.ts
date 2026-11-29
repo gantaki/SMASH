@@ -4,7 +4,7 @@
 
 import * as THREE from "three";
 import { arena } from "@smash/content";
-import { floorTiles, labOn, rimArc, surfaceOfTile, tileFlow, tileMaxHp, type FloorTile, type MatchState } from "@smash/sim";
+import { floorTiles, layoutIdOf, rimArc, surfaceOfTile, tileFlow, tileMaxHp, type FloorTile, type LayoutId, type MatchState } from "@smash/sim";
 import type { SurfaceKind } from "@smash/content";
 import { G, TAU, rand } from "./gfx.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
@@ -182,6 +182,7 @@ const SURFACE_FILL: Partial<Record<SurfaceKind, string>> = {
   water: "rgba(70,140,200,.8)",
   mud: "rgba(84,58,34,.9)",
   glass: "rgba(64,170,205,.62)",
+  tempered: "rgba(22,52,74,.94)",
   grate: "rgba(58,64,72,.95)",
   hot: "rgba(120,30,12,.92)",
   conveyor: "rgba(92,98,108,.95)",
@@ -202,7 +203,30 @@ function paintSurfaces(g: CanvasRenderingContext2D, state: MatchState, k: number
     const cx = m + t.x * k;
     const cz = m - t.z * k;
     const s = 1.4 * k;
-    if (kind === "ice" || kind === "glass") {
+    if (kind === "tempered") {
+      // Glass over the abyss: dark, with the deep showing through, a pale bevel round each pane, a glint or two.
+      const deep = g.createRadialGradient(cx, cz, 0, cx, cz, s * 1.3);
+      deep.addColorStop(0, "rgba(70,140,170,.35)");
+      deep.addColorStop(1, "rgba(10,24,40,.25)");
+      g.fillStyle = deep;
+      g.fill();
+      g.save();
+      tilePath(g, t, k, m);
+      g.lineWidth = 4;
+      g.strokeStyle = "rgba(190,236,255,.38)";
+      g.stroke();
+      g.restore();
+      g.strokeStyle = "rgba(225,248,255,.55)";
+      g.lineWidth = 1.6;
+      const n = hash(i) < 0.5 ? 1 : 2;
+      for (let j = 0; j < n; j++) {
+        const off = (hash(i * 3 + j) - 0.5) * s;
+        g.beginPath();
+        g.moveTo(cx - s * 0.5 + off, cz + s * 0.35);
+        g.lineTo(cx + s * 0.1 + off, cz - s * 0.45);
+        g.stroke();
+      }
+    } else if (kind === "ice" || kind === "glass") {
       // Ice: soft frosty streaks. Glass: sharp glints and a dark frame, so the two never read alike.
       g.strokeStyle = kind === "ice" ? "rgba(150,200,230,.55)" : "rgba(235,252,255,.95)";
       g.lineWidth = kind === "ice" ? 3 : 1.5;
@@ -288,12 +312,12 @@ function paintSurfaces(g: CanvasRenderingContext2D, state: MatchState, k: number
   });
 }
 
-/** Cracks over one tile: more and darker as `level` (1–3) goes up. */
-function paintCracks(g: CanvasRenderingContext2D, t: FloorTile, index: number, level: number, k: number, m: number): void {
+/** Cracks over one tile: more and darker as `level` (1–3) goes up. On glass they are white, as cracked glass is. */
+function paintCracks(g: CanvasRenderingContext2D, t: FloorTile, index: number, level: number, k: number, m: number, glass = false): void {
   g.save();
   tilePath(g, t, k, m);
   g.clip();
-  g.fillStyle = `rgba(38,18,8,${0.1 + 0.11 * level})`;
+  g.fillStyle = glass ? `rgba(200,240,255,${0.04 + 0.05 * level})` : `rgba(38,18,8,${0.1 + 0.11 * level})`;
   g.fill();
   const cx = m + t.x * k;
   const cz = m - t.z * k;
@@ -313,7 +337,7 @@ function paintCracks(g: CanvasRenderingContext2D, t: FloorTile, index: number, l
       z += Math.sin(a) * reach * 0.22;
       g.lineTo(x, z);
     }
-    g.strokeStyle = "rgba(20,8,3,.85)";
+    g.strokeStyle = glass ? "rgba(235,252,255,.9)" : "rgba(20,8,3,.85)";
     g.lineWidth = 0.9 + level * 0.45;
     g.stroke();
     if (level >= 3) {
@@ -349,8 +373,10 @@ export class Floor {
   private readonly rim: THREE.InstancedMesh;
   private readonly rimShown: number[] = [];
   private readonly dummy = new THREE.Object3D();
-  /** Whether the base picture shows the lab's surfaces (repainted when the training range switches it). */
-  private lab = false;
+  /** The layout the base picture shows (repainted when the training range switches between the lab and the arena). */
+  private layout: LayoutId = "classic";
+  /** Tiles drawn with white cracks. */
+  private glassy: boolean[] = floorTiles.map(() => false);
   private readonly color = new THREE.Color();
 
   constructor() {
@@ -462,6 +488,21 @@ export class Floor {
     this.loose.delete(tile);
   }
 
+  private dirtyBase = false;
+
+  /** The paving and what the layout lays over it. */
+  private paintLayout(state: MatchState): void {
+    this.layout = layoutIdOf(state);
+    const g = this.base.getContext("2d")!;
+    paintBase(g, TEXTURE_SIZE);
+    paintSurfaces(g, state, TEXTURE_SIZE / 2 / arena.radius, TEXTURE_SIZE / 2);
+    this.glassy = floorTiles.map((_, i) => {
+      const s = surfaceOfTile(state, i);
+      return s === "tempered" || s === "glass";
+    });
+    this.dirtyBase = true;
+  }
+
   private repaint(): void {
     const g = this.canvas.getContext("2d")!;
     g.drawImage(this.base, 0, 0);
@@ -470,7 +511,7 @@ export class Floor {
     this.shown.forEach((level, i) => {
       // A tile on its way out wears the heaviest cracks.
       const cracks = level >= CRUMBLING ? 3 : level;
-      if (cracks > 0) paintCracks(g, floorTiles[i]!, i, cracks, k, m);
+      if (cracks > 0) paintCracks(g, floorTiles[i]!, i, cracks, k, m, this.glassy[i]);
     });
     this.texture.needsUpdate = true;
   }
@@ -480,11 +521,9 @@ export class Floor {
     const left = new Map<number, number>();
     for (const c of crumbling) left.set(c.tile, c.time);
     let dirty = false;
-    if (labOn(state) !== this.lab) {
-      this.lab = labOn(state);
-      const g = this.base.getContext("2d")!;
-      paintBase(g, TEXTURE_SIZE);
-      if (this.lab) paintSurfaces(g, state, TEXTURE_SIZE / 2 / arena.radius, TEXTURE_SIZE / 2);
+    if (layoutIdOf(state) !== this.layout) this.paintLayout(state);
+    if (this.dirtyBase) {
+      this.dirtyBase = false;
       dirty = true;
     }
     for (let i = 0; i < floorTiles.length; i++) {

@@ -1,6 +1,6 @@
 // Raised walls and Colosseums running out of time, and crates sliding around.
 
-import { rules } from "@smash/content";
+import { arena, rules } from "@smash/content";
 import { applyOnHit, damageFloor, damageObstacle, explodeBarrel, removeObstacle } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { rimPenetration, solidAt } from "./floor.ts";
@@ -11,10 +11,68 @@ import { surfaceAt } from "./surfaces.ts";
 /** Below this speed a crate is considered at rest (numerical cut-off). */
 const CRATE_REST_SPEED = 0.05;
 
+/**
+ * The orb sliding after a shove or a pull: it slows down, bounces off whatever stands (it hovers, so holes and the
+ * gaps in the arena wall do not matter: it stays inside the ring), and rams the first enemy of whoever moved it.
+ */
+export function updateOrbMotion(ctx: Ctx): void {
+  const { state, dt } = ctx;
+  const orb = state.orb;
+  if (!orb.alive) return;
+  const cfg = rules.orbPush;
+  const speed = Math.hypot(orb.vx, orb.vz);
+  if (speed <= CRATE_REST_SPEED) {
+    orb.vx = orb.vz = 0;
+    return;
+  }
+  const next = Math.max(0, speed - cfg.friction * dt);
+  orb.vx *= next / speed;
+  orb.vz *= next / speed;
+  orb.x += orb.vx * dt;
+  orb.z += orb.vz * dt;
+  const bounce = (nx: number, nz: number) => {
+    const vn = orb.vx * nx + orb.vz * nz;
+    if (vn < 0) {
+      orb.vx -= (1 + cfg.bounce) * vn * nx;
+      orb.vz -= (1 + cfg.bounce) * vn * nz;
+    }
+  };
+  for (const o of state.obstacles) {
+    const pen = obstaclePenetration(o, orb.x, orb.z, orb.radius);
+    if (!pen) continue;
+    orb.x += pen.nx * pen.depth;
+    orb.z += pen.nz * pen.depth;
+    bounce(pen.nx, pen.nz);
+    ctx.events.push({ t: "crateBump", id: -1, x: orb.x, z: orb.z });
+  }
+  const limit = arena.radius - arena.wallMargin - orb.radius;
+  const r = Math.hypot(orb.x, orb.z);
+  if (r > limit) {
+    const nx = -orb.x / r;
+    const nz = -orb.z / r;
+    orb.x = -nx * limit;
+    orb.z = -nz * limit;
+    bounce(nx, nz);
+  }
+  if (next <= cfg.hitSpeed || state.phase !== "fight") return;
+  for (const t of state.units) {
+    if (t.dead || (orb.pusherTeam !== -1 && t.team === orb.pusherTeam) || offGround(t)) continue;
+    if (Math.hypot(t.x - orb.x, t.z - orb.z) >= orb.radius + t.radius) continue;
+    const pusher = orb.pusher >= 0 ? (unitById(state, orb.pusher) ?? null) : null;
+    // Thrown along the orb's direction of travel.
+    applyOnHit(ctx, t, cfg.hit, pusher, t.x - orb.vx / next, t.z - orb.vz / next, { dot: true, blow: true });
+    ctx.events.push({ t: "orbHit", target: t.id, x: t.x, z: t.z });
+    orb.vx *= cfg.keepAfterHit;
+    orb.vz *= cfg.keepAfterHit;
+    break;
+  }
+}
+
 export function updateObstacles(ctx: Ctx): void {
   const { state, dt } = ctx;
   const fight = state.phase === "fight";
   const cfg = rules.obstacles;
+  updateOrbMotion(ctx);
   for (const a of state.arenas) a.time -= dt;
   state.arenas = state.arenas.filter((a) => a.time > 0);
   for (const w of state.wells) {

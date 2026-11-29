@@ -627,9 +627,27 @@ export interface Vec2Data {
 
 export type ObstacleDef =
   /** Pillar. Blocks movement, projectiles and sight. Takes a lot of punishment, then breaks for the rest of the round. */
-  | { kind: "stone"; x: number; z: number; radius: number; hp: number }
+  | {
+      kind: "stone";
+      x: number;
+      z: number;
+      radius: number;
+      hp: number;
+      /** A crystal resonator (an arena objective): when it breaks it rings out, shoving everyone near it and shattering the floor around it (rules.resonator). */
+      resonator?: boolean;
+    }
   /** Low wooden barrier (oriented box): blocks movement and projectiles, not sight. Once broken it is gone for the round. rotDeg 0 = long side along x. */
-  | { kind: "wood"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number; hp: number }
+  | {
+      kind: "wood";
+      x: number;
+      z: number;
+      halfWidth: number;
+      halfDepth: number;
+      rotDeg: number;
+      hp: number;
+      /** Drawn as a glass pane instead of planks. Same rules as wood: presentation only. */
+      glass?: boolean;
+    }
   /**
    * Concrete wall (oriented box, taller than a champion). Blocks movement, projectiles and **sight**: an enemy behind
    * it is in the fog of war (rules.vision). Very tough; goes for the rest of the round when broken or when its floor drops.
@@ -649,7 +667,7 @@ export type ObstacleDef =
  * What a floor tile is made of. Stone is the default everywhere; the others are laid out by patches (the training
  * range's mechanics lab for now, GAME_DESIGN §2.6). Effects apply to whatever has its centre over the tile and is on the ground.
  */
-export type SurfaceKind = "stone" | "ice" | "water" | "mud" | "glass" | "grate" | "hot" | "conveyor" | "grass" | "pit";
+export type SurfaceKind = "stone" | "ice" | "water" | "mud" | "glass" | "tempered" | "grate" | "hot" | "conveyor" | "grass" | "pit";
 
 export interface SurfaceDef {
   nameRu: string;
@@ -700,12 +718,24 @@ export interface JumpPadDef {
   airTime: number;
 }
 
-/** A layout that replaces the arena's own obstacles and paints its floor: the training range's mechanics lab. */
-export interface LabConfig {
+/**
+ * What stands on the floor and what the floor is made of: an arena's own layout (`arenas`), or the training range's
+ * mechanics lab. The floor's shape (rings of tiles, the wall) is the same for every layout (`arena`).
+ */
+export interface LayoutConfig {
   surfaces: readonly SurfacePatch[];
   obstacles: readonly ObstacleDef[];
   portals: readonly PortalDef[];
   pads: readonly JumpPadDef[];
+}
+
+/** The training range's mechanics lab (GAME_DESIGN §2.6). */
+export type LabConfig = LayoutConfig;
+
+/** An arena a match can be played on (GAME_DESIGN §2.7): a name for the menu and a layout. */
+export interface ArenaLayout extends LayoutConfig {
+  nameRu: string;
+  descriptionRu: string;
 }
 
 /**
@@ -891,6 +921,18 @@ export interface MatchRules {
   spikes: { slamDamage: number };
   /** Powder barrel (explosive crate): burns `fuse` s once broken, then blows up. */
   barrel: { fuse: number; radius: number; onHit: OnHit; structureDamage: number; floorRadius: number; floorDamage: number };
+  /**
+   * The orb is shoved by whatever shoves (an on-hit knockback) and pulled by hooks. It slides `distanceFactor` × the
+   * knockback distance (a pull brings it `stopDistance` from the puller), slowing at `friction` m/s², and bounces off
+   * walls (`bounce`: share of the speed kept). It hovers: holes do not matter. Faster than `hitSpeed` it rams the first
+   * enemy of whoever moved it (`hit`) and keeps `keepAfterHit` of its speed.
+   */
+  orbPush: { distanceFactor: number; friction: number; bounce: number; hitSpeed: number; hit: OnHit; keepAfterHit: number };
+  /**
+   * A crystal resonator breaking: everyone within `radius` is hit (both teams: it takes no side), structures take
+   * `structureDamage`, and every tile within `floorRadius` takes `floorDamage`.
+   */
+  resonator: { radius: number; onHit: OnHit; structureDamage: number; floorRadius: number; floorDamage: number };
 }
 
 /** Runtime multipliers for feel tuning (training mode panel). 1 everywhere in real matches. */

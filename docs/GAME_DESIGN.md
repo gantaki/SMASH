@@ -49,7 +49,10 @@ Direction: keep Battlerite's skill-shot core, but add **companions** (each champ
 - Circular arena, **radius 18 m** (36 m across; 20 m felt too roomy for a duel). Spawns at `z = ±12`.
 - The arena is a **slab floor over an abyss**, with a low wall around it. The floor is **469 tiles** and the wall **36 sections**; all of it can be destroyed, and a fall into the abyss is death (§2.4).
 - **6 concrete walls** that block sight (**fog of war**, §2.5), **2 low wood barriers** in front of the spawns and **4 crates**; layout in §2.2.
-- **Orb** (center): spawns at **15 s**, 40 HP, blocks movement and projectiles. The **last hitter** gets **+20 HP and +25 energy**. Respawns 20 s after being broken.
+- **Orb** (center): spawns at **15 s**, 40 HP, blocks movement and projectiles. The **last hitter** gets **+20 HP and +25 energy**. Respawns 20 s after being broken, back in the centre.
+  - **It moves.** Whatever shoves a champion (an on-hit knockback: Shield Bash, Flame Shield, Ebb, a barrel…) shoves the orb **1.5× as far**; a hook (Harpoon) drags it in to 1.5 m. A hit that does not shove (a Fire Bolt) only damages it. It slides and slows (friction 7 m/s²), bounces off walls, crates and the arena wall, and hovers: holes and gaps in the wall do not matter, it stays inside the ring.
+  - **It rams.** Faster than 4 m/s, it hits the first enemy of whoever moved it: **10 damage and a 3 m knockback** along its way (credited to the shover, so a ram into a hole is their kill). Allies of the shover are not hit. Numbers in `rules.orbPush`.
+- **Which arena**: the stone one described here, or the **glass hall** (§2.7). Picked in the menu; online, the host's pick is played.
 - **Sudden death** from **30 s** (ends rounds that drag on; see below).
 
 **Sudden death** has two parts:
@@ -335,6 +338,43 @@ A layout of the training range for trying floor surfaces and interactive objects
 - **Jump pad**: a champion that steps on it is thrown to a marked spot in 0.8 s, as a leap without a landing blow (holes under the flight do not matter; landing on one does).
 
 Layout: stations around the dummy (0, −4): ice with a crate on it in the west, water and the first portal north-west, mud and hot stone south-west, glass with a grate bridge in the east, a conveyor running into a pit north-east, grass and the second portal (with a pit right behind it) south-east; behind the dummy a spiked wall between two bumpers; two pads across the range; three barrels. Arena concepts to build from what proves itself, one signature mechanic each: an ice field (fire melts it), portal gates (two halves over a chasm, one breakable bridge), a forge (conveyors into shafts, barrels), a grass thicket (instead of concrete and fog), a pinball arena (bumpers, spiked rim), a quarry (islands joined by fragile decking).
+
+### 2.7 Arenas: the glass hall
+
+Every arena shares the floor's shape (469 tiles in 12 rings), the wall, the spawns, the orb and sudden death (`arena` in `packages/content/src/arena.ts`). An arena's own **layout** says what the floor is made of and what stands on it: `arenas` in `packages/content/src/arenas.ts`, the same shape as the mechanics lab (surfaces, obstacles, portals, pads). The match picks one with `MatchConfig.arena` (`classic` when left out); the training range opens on the lab and **6** switches to the picked arena. Layouts are point-symmetric, tile for tile (`arenas.test.ts`). ADR 0010.
+
+**The glass hall** (`glass`). One signature mechanic: **the floor is glass over the abyss.**
+
+| Surface | Effect |
+|---|---|
+| **Tempered glass** (most of the floor) | 60 HP instead of 100: Ring of Fire twice, a Leap landing twice, Quill Bed twice, the Maul six times open it. Loses 2 HP a second under every champion standing on it (a camped tile goes in 30 s). A knockback that starts on it goes **×1.15**; acceleration ×1.3 (a little slippery); crates slide further. Cracks are white. |
+| Stone | Ordinary floor: the safe way round. |
+| Grate | Never breaks: spawns and the two bridges. |
+
+```
+                 spawn (grate)
+                 ═════════
+        C/B ·  ◆◆◆◆◆◆◆◆◆◆◆  · crate / barrel in the outer glass
+           · ◆◆  · W ·  ◆◆ ·          W  glass pane (low, see-through)
+          · ◆◆ S · · · S ◆◆ ·         S  stone pillar (the only sight cover)
+    R ◆◆◆◆◆═════ (orb) ═════◆◆◆◆◆ R   R  resonator on a stone pad
+          · ◆◆ S · · · S ◆◆ ·         ◆  stone girders (a diamond)
+           · ◆◆  · W ·  ◆◆ ·          ·  tempered glass
+        C/B ·  ◆◆◆◆◆◆◆◆◆◆◆  ·         ═  grate bridge
+                 ═════════
+                 spawn (grate)
+```
+
+- **The way round**: a diamond of stone girders through both spawns and both flanks. Safe, long.
+- **The orb's island** (stone, r ≈ 4 m) sits in a **glass moat**. Straight from the spawn is short and over glass, past a low glass pane; from a flank it is a **grate bridge** that never breaks, past a resonator. Taking the orb is a choice of route.
+- **Four stone pillars** at the moat's corners are the only cover that cuts sight (§2.5): crossing the glass is not a free shot, and a wall on glass goes down with its tile.
+- **Two resonators** (flanks, x = ±12): crystal pillars, 60 HP, no cover value (they glow). Broken, one **rings out**: 10 damage and a 3 m knockback to everyone within 3.5 m (both teams, nobody credited), 30 to structures, and **60 to every tile within 4.5 m**: the glass around it shatters (a 1.5 s crumble, as always), stone only cracks, the grate holds. Use it to cut the enemy's flank route or to drop the floor under someone fighting there. `rules.resonator`.
+- **Outer glass** between the girders and the wall: a powder barrel and a crate in each half, where a shove ends near the rim.
+- **Sudden death** as everywhere: the zone and the rifts.
+
+Design intent: on stone the floor goes where blasts land; here it goes where people *stand*, so every fight has a clock on it, the shortest route is the most fragile one, and the orb (now shoveable) is a weapon: bash it into someone on cracked glass. First bot batch (20 matches a pairing, normal): ring-outs 2% → 6% of rounds, falls on one's own 2% → 5%, rounds about 1 s shorter, win rates within noise of the stone arena; bots almost never break a resonator on purpose (they do not know about them yet).
+
+Ideas not built yet, for later arenas or a second pass here: a **glass roof** that drops shards in sudden death instead of rifts; **lenses** (focus a projectile that passes through into a bigger hit); **mirror panes** that bounce shots like a ricochet wall; a **capture plate** on the island that charges the orb for the team standing on it.
 
 ### Readability rules
 
