@@ -12,8 +12,11 @@ const FADE = 0.16;
 /** Below this ground speed (m/s) the champion stands; up to WALK_MAX it walks, above it runs. */
 const STILL = 0.6;
 const WALK_MAX = 3;
-/** Bones of the lower half on the Meshy humanoid skeleton. */
-const LOWER = /^(Hips|(Left|Right)(UpLeg|Leg|Foot|ToeBase))\./;
+/**
+ * Bones of the lower half: on the Meshy humanoid skeleton the hips and legs; on the Hound's (hound_rig.py) the pelvis
+ * and the four legs, as three.js names them (the glTF names lose their dot: FrontUpper.L is FrontUpperL).
+ */
+const LOWER = /^(Hips|(Left|Right)(UpLeg|Leg|Foot|ToeBase)|Pelvis|(Front|Hind)(Upper|Lower|Paw)[LR])\./;
 
 /** How fast each locomotion clip travels at time scale 1, in m/s of the drawn model (see characters.ts). */
 export interface Gait {
