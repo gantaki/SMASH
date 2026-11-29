@@ -73,13 +73,6 @@ export interface ProjectileSpec {
   visual: ProjectileVisual;
   /** Speed added to a crate it hits. */
   cratePush?: number;
-  /**
-   * Times it bounces off walls, pillars, barriers and the arena wall instead of stopping there (a bounce does not
-   * damage what it bounces off; crates, the orb and units are hit as usual). Its range keeps counting.
-   */
-  ricochet?: number;
-  /** Flies on through the units it hits (each is hit once); obstacles still stop it. */
-  pierce?: boolean;
 }
 
 /**
@@ -341,28 +334,6 @@ export interface RingAbility extends AbilityCommon {
 }
 
 /**
- * Picks up the movable object nearest the cursor (a crate), then throws it at the aim point with a second press.
- * Does not fire when there is nothing to pick up. A crate that is not thrown is put down after `holdTime`.
- */
-export interface LiftAbility extends AbilityCommon {
-  kind: "lift";
-  /** How far from the caster an object can be. */
-  range: number;
-  /** How far from the cursor the object can be. */
-  pickRadius: number;
-  holdTime: number;
-  /** Speed the object leaves at; what it does to who it hits is rules.obstacles.crateHit. */
-  throwSpeed: number;
-}
-
-/** Trades places with the unit or movable object nearest the cursor. Does not fire without a target in sight. */
-export interface SwapAbility extends AbilityCommon {
-  kind: "swap";
-  maxRange: number;
-  pickRadius: number;
-}
-
-/**
  * Flies above the ground for `duration`: knockbacks and pulls do nothing, and crates and low barriers (wood)
  * are passed over. Tall walls (whatever blocks sight: concrete, pillars, raised walls), the orb and the arena wall
  * still stop it. Nothing can be cast meanwhile, and where it ends is where the champion comes down.
@@ -406,63 +377,6 @@ export interface VeilAbility extends AbilityCommon {
   moveMultiplier: number;
   revealRange: number;
   empowerDuration: number;
-}
-
-/**
- * A shot that charges while the button is held: the wind-up (`castTime`) is the full charge. Letting go (a second
- * press) fires it early, not before `minCharge`; range and damage grow with the charge. A full charge fires
- * `fullOnHit` instead and goes through whoever it hits.
- */
-export interface ChargeShotAbility extends AbilityCommon {
-  kind: "chargeShot";
-  minCharge: number;
-  speed: number;
-  radius: number;
-  range: { min: number; max: number };
-  /** Damage of a partial charge, from `minCharge` to just short of full; the rest of `onHit` applies as it is. */
-  damage: { min: number; max: number };
-  onHit: OnHit;
-  fullOnHit: OnHit;
-  visual: ProjectileVisual;
-  cratePush?: number;
-}
-
-/**
- * Fires a short spray in front (`cone`) and is thrown back the other way, `distance` meters in `duration` seconds,
- * along the ground, as a scurry does: it stops at anything solid. Champions are slipped past.
- */
-export interface RecoilAbility extends AbilityCommon {
-  kind: "recoil";
-  distance: number;
-  duration: number;
-  cone: { range: number; halfAngleDeg: number; onHit: OnHit };
-}
-
-/**
- * For `duration`, enemy projectiles that touch the caster are turned back at whoever fired them and become the
- * caster's own (a reflected hook pulls toward the caster). Melee and ground strikes go through as usual.
- */
-export interface ReflectAbility extends AbilityCommon {
-  kind: "reflect";
-  duration: number;
-  moveMultiplier: number;
-}
-
-/**
- * Sets a trap on the floor at the aim point. It is seen by everyone while it arms (`armTime`), then only by its own
- * team and by enemies within `revealRange` of it. The first enemy that walks onto it after that takes onHit.
- * Flying and leaping units pass over it. A trap past `maxActive` removes the oldest.
- */
-export interface TrapAbility extends AbilityCommon {
-  kind: "trap";
-  maxRange: number;
-  radius: number;
-  armTime: number;
-  /** Seconds it lies armed before it falls apart. */
-  duration: number;
-  revealRange: number;
-  maxActive: number;
-  onHit: OnHit;
 }
 
 /**
@@ -540,16 +454,10 @@ export type Ability =
   | BraceAbility
   | LineAbility
   | RingAbility
-  | LiftAbility
-  | SwapAbility
   | HoverAbility
   | GravityWellAbility
   | VeilAbility
   | ScurryAbility
-  | ChargeShotAbility
-  | RecoilAbility
-  | ReflectAbility
-  | TrapAbility
   | RollAbility
   | BristleAbility
   | BuffAbility
@@ -607,7 +515,7 @@ export interface CompanionDef {
   command: CompanionCommand;
   /** A body slammed into it while it lies as cover takes rules.spikes.slamDamage on top, like a spiked wall. */
   spiked?: boolean;
-  /** While it is on the field it sees veiled champions and hidden traps within this many meters (an eye that misses nothing). */
+  /** While it is on the field it sees veiled champions within this many meters (an eye that misses nothing). */
   revealRange?: number;
   color: string;
   vfx?: CompanionVfx;

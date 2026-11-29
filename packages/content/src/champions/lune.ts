@@ -52,7 +52,7 @@ export const lune: Champion = {
       // Her ranged answer to a melee dive and her way to cash in the marks at range (8 + 12 after a full volley).
       onHit: { damage: 8, knockback: { distance: 3, duration: 0.2 } },
       visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.34, heavy: true },
-      // A crate it meets is sent on at about Lift's old throw speed: still the crate thrower, from 12 m.
+      // A crate it meets is sent on hard enough to hurt whoever it reaches: the crate thrower, from 12 m.
       cratePush: 16,
       color: LILAC,
       sfx: { cast: "windup_fire", fire: "nova", hit: "hook_throw" },

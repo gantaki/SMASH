@@ -734,10 +734,9 @@ export class ChampionView {
         // A cast's blow lands as the wind-up ends: the clip is stretched so its strike point falls there.
         // A held clip is kept on its last pose until the state ends: a channel's is reached quickly, a dash's or a
         // brace's is fitted to the state's length. It plays with its state only, not in the wind-up before it.
-        // A charged shot goes at any moment from its shortest charge on: its wind-up is reached by then and held,
-        // and its own clip plays when it goes (attack), so it is not marked as played here.
-        // Any other ability with a `charge` clip reaches it over its whole wind-up.
-        if (u.cast && entry.charge) this.playClip(a, a.kind === "chargeShot" ? a.minCharge : u.cast.total, true, entry.charge);
+        // An ability with a `charge` clip reaches it over its whole wind-up and holds it; its own clip plays when it
+        // goes (attack), so it is not marked as played here.
+        if (u.cast && entry.charge) this.playClip(a, u.cast.total, true, entry.charge);
         else if (entry.hold) {
           // A bristle stance's pose goes up with its wind-up and stays for the stance: the stance does not restart it.
           if (u.cast && a.kind === "bristle") {
@@ -878,7 +877,7 @@ export class ChampionView {
       }
     }
 
-    const countering = hasStatus(u, "counter") || hasStatus(u, "reflect");
+    const countering = hasStatus(u, "counter");
     const invulnerable = !!u.brace || hasStatus(u, "invulnerable");
     const guarded = (statusStrength(u, "shield") > 0 || statusStrength(u, "guard") > 0 || countering || invulnerable) && !u.dead;
     this.bubble.visible = guarded;

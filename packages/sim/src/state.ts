@@ -175,17 +175,8 @@ export interface ChampionUnit extends UnitBase {
    * before the next volley may fly.
    */
   retaliate: { pending: boolean; timer: number };
-  /** The obstacle (a crate) held overhead and the seconds left before it is put down. */
-  held: { id: number; time: number } | null;
   /** A volley in progress (ProjectileAbility.burst): shots still to fire and the seconds until the next one. An action, not a status (ADR 0009). */
   burst: { slot: AbilitySlot; left: number; timer: number } | null;
-  /**
-   * How far along a charged shot was when it fired (0 = shortest charge, 1 = full; see `chargeLevel`): set when it is
-   * let go early, read and reset to 1 by the chargeShot behaviour. A wind-up that runs its course is a full charge.
-   */
-  charge: number;
-  /** The charged shot in the wind-up was let go before its shortest charge: it fires as soon as that is reached. */
-  chargeRelease: boolean;
   zoneTick: number;
   riftTick: number;
   /** Round time of the last damage taken (training dummy regeneration). */
@@ -254,16 +245,12 @@ export interface Projectile {
   throughCompanion: CompanionInteraction | null;
   abilityId: string | null;
   inPortal: boolean;
-  /** Bounces off walls left (ProjectileSpec.ricochet). */
-  bounces: number;
-  /** Flies on through what it hits; `hits` are the units it has already hit. */
-  pierce: boolean;
-  hits: number[];
   /**
    * Projectiles of one volley that share its targets (FanSpec.onePerTarget) carry the same number, -1 otherwise:
    * a unit one of them has hit is in the `hits` of all of them, and they fly through it.
    */
   volley: number;
+  hits: number[];
   /**
    * Projectiles of one fan carry the same number (-1 for a single shot), and the units the fan has already left its
    * quills in (OnHit.barbs) are listed in each of them: a whole spray leaves one quill a target.
@@ -337,30 +324,10 @@ export interface Obstacle {
   temp: number;
   owner: number;
   source: string;
-  /** Champion holding this crate overhead, or -1. A held crate is off the field (`alive` is false) until thrown or put down. */
-  heldBy: number;
   /** A powder barrel: when broken it burns for `fuse` seconds (-1 = not lit), then blows up. */
   explosive: boolean;
   fuse: number;
   inPortal: boolean;
-}
-
-/** A trap set by an ability (TrapAbility): armed after `armTime`, then hidden from the enemy until stepped on. */
-export interface Trap {
-  id: number;
-  owner: number;
-  team: Team;
-  x: number;
-  z: number;
-  radius: number;
-  /** Seconds since it was set. */
-  age: number;
-  armTime: number;
-  /** Seconds it lasts once armed. */
-  duration: number;
-  revealRange: number;
-  onHit: OnHit;
-  abilityId: string;
 }
 
 /** A Colosseum: while it stands, slams inside its radius hit harder. */
@@ -467,7 +434,6 @@ export interface MatchState {
   rifts: Rift[];
   arenas: ArenaZone[];
   wells: GravityWell[];
-  traps: Trap[];
   /** Bot scratch data, by player slot. */
   bots: BotState[];
   /** `lab`: the mechanics lab layout is on (training only; always false in a match). */
@@ -538,10 +504,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     brace: null,
     roll: null,
     retaliate: { pending: false, timer: 0 },
-    held: null,
     burst: null,
-    charge: 1,
-    chargeRelease: false,
     zoneTick: 0,
     riftTick: 0,
     lastHurtAt: -1e9,
@@ -614,7 +577,6 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
       temp: -1,
       owner: -1,
       source: "",
-      heldBy: -1,
       explosive: o.kind === "crate" && !!o.explosive,
       fuse: -1,
       inPortal: false,
@@ -679,7 +641,6 @@ export function createMatch(config: MatchConfig): MatchState {
     rifts: [],
     arenas: [],
     wells: [],
-    traps: [],
     bots: config.players.map(() => newBotState()),
     training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab },
     nextId: id + 1,
@@ -714,7 +675,6 @@ export function startRound(state: MatchState): void {
   state.obstacles = state.obstacles.filter((o) => o.kind !== "wall");
   state.arenas = [];
   state.wells = [];
-  state.traps = [];
   for (const o of state.obstacles) {
     o.alive = true;
     o.hp = o.maxHp;
@@ -723,7 +683,6 @@ export function startRound(state: MatchState): void {
     o.vx = o.vz = 0;
     o.pusher = -1;
     o.pusherTeam = -1;
-    o.heldBy = -1;
     o.fuse = -1;
     o.inPortal = false;
     o.spin = (o.homeX * 7 + o.homeZ * 3) % (Math.PI * 2);

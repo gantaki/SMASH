@@ -4,7 +4,7 @@
 import { getChampion, rules } from "@smash/content";
 import { segmentHitsObstacle } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
-import { championById, isAirborne, type MatchState, type Obstacle, type Team, type Trap, type Unit } from "./state.ts";
+import { championById, isAirborne, type MatchState, type Obstacle, type Team, type Unit } from "./state.ts";
 import { hasStatus, stanceAbility } from "./status.ts";
 import { surfaceAt } from "./surfaces.ts";
 
@@ -42,16 +42,6 @@ export function veiledFrom(state: MatchState, team: Team, u: Unit): boolean {
   const a = stanceAbility(u, "veil");
   if (!a) return false;
   return !closeEye(state, team, u, a.revealRange);
-}
-
-/**
- * Whether `team` sees a trap (TrapAbility). Its own always; the enemy while it arms (it is set in plain sight), and
- * after that only from within its reveal range. Unlike units it is not seen from afar along a line of sight: hidden
- * is the point of it.
- */
-export function trapVisibleTo(state: MatchState, team: Team, t: Trap): boolean {
-  if (t.team === team || t.age < t.armTime) return true;
-  return closeEye(state, team, t, t.revealRange);
 }
 
 /** Standing in tall grass (mechanics lab): unseen by every eye further than the grass's hide range. */

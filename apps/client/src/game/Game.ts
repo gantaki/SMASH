@@ -82,8 +82,6 @@ const TRAINING_KEYS: Record<string, TrainingCommand> = {
 const DPS_WINDOW = 4;
 /** Body class while the kill cam plays: hides the HUD and shows letterbox bars (styles.css). */
 const KILLCAM_CLASS = "killcam";
-/** Seconds a release of RMB waits for the charged shot to start (the press and the release can land in one frame). */
-const RELEASE_WAIT = 0.4;
 /** Mouse buttons in PointerEvent.buttons. */
 const LMB_BIT = 1;
 const RMB_BIT = 2;
@@ -115,14 +113,6 @@ export class Game {
   private readonly mouse = { x: innerWidth / 2, y: innerHeight / 2 };
   private aim = { x: 0, z: 0 };
   private holdPrimary = false;
-  /**
-   * Until this time (s), or for as long as the RMB press still waits in the input buffer, letting go of RMB is waiting
-   * to be sent as a second press: a charged shot (chargeShot) fires when the button is released. Sent once the charge
-   * has started, so a quick click is the shortest charge.
-   */
-  private releaseUntil = -1;
-  /** RMB is held (tracked from `buttons`, so a release while another button is down is not missed). */
-  private holdSecondary = false;
   /** PointerEvent.buttons as last seen: presses and releases are the bits that changed (see `onButtons`). */
   private mouseButtons = 0;
   private cancelPressed = false;
@@ -288,7 +278,6 @@ export class Game {
       if (!isTextField(e.target)) return;
       this.keys.clear();
       this.holdPrimary = false;
-      this.letGoSecondary();
     });
     // Pointer events are per pointer, not per button: pressing a second button while one is held, or letting go of one
     // while another is still down, comes as a pointermove. So every pointer event goes through `onButtons`, which reads
@@ -316,7 +305,6 @@ export class Game {
     this.listen(window, "blur", () => {
       this.keys.clear();
       this.holdPrimary = false;
-      this.letGoSecondary();
       if (this.opts.mode !== "online" && this.state.phase !== "matchEnd") this.setPaused(true);
     });
   }
@@ -332,8 +320,7 @@ export class Game {
       this.menuOpen = paused;
       if (paused) {
         this.holdPrimary = false;
-        this.letGoSecondary();
-        this.keys.clear();
+          this.keys.clear();
       }
       this.opts.onPause?.(paused);
       this.dimMusic();
@@ -342,7 +329,6 @@ export class Game {
     if (paused === this.paused) return;
     this.paused = paused;
     this.holdPrimary = false;
-    this.letGoSecondary();
     this.keys.clear();
     this.opts.onPause?.(paused);
     this.dimMusic();
@@ -368,8 +354,7 @@ export class Game {
     if (this.menuOpen) {
       this.presses.length = 0;
       this.cancelPressed = false;
-      // Online the match goes on behind the menu: a charge that was being held is still let go.
-      return { move: { x: 0, z: 0 }, aim: { ...this.aim }, press: this.withRelease([]), holdPrimary: false, cancel: false };
+      return { move: { x: 0, z: 0 }, aim: { ...this.aim }, press: [], holdPrimary: false, cancel: false };
     }
     const k = this.keys;
     let x = 0;
@@ -382,7 +367,7 @@ export class Game {
     const l = Math.hypot(x, z);
     const cancel = this.cancelPressed;
     this.cancelPressed = false;
-    const press = this.withRelease(this.presses.splice(0));
+    const press = this.presses.splice(0);
     return { move: l ? { x: x / l, z: z / l } : { x: 0, z: 0 }, aim: { ...this.aim }, press, holdPrimary: this.holdPrimary, cancel };
   }
 
@@ -395,45 +380,13 @@ export class Game {
     const up = this.mouseButtons & ~buttons;
     this.mouseButtons = buttons;
     if (up & LMB_BIT) this.holdPrimary = false;
-    if (up & RMB_BIT) this.letGoSecondary();
     if (!overCanvas || this.menuOpen) return;
     if (down & LMB_BIT) {
       this.holdPrimary = true;
       this.presses.push("primary");
     }
-    if (down & RMB_BIT) {
-      this.presses.push("secondary");
-      this.holdSecondary = true;
-    }
+    if (down & RMB_BIT) this.presses.push("secondary");
     if (down & MMB_BIT) this.presses.push("companion");
-  }
-
-  /** RMB was let go: the second press that releases the charge, added as soon as the wind-up is under way (it may start in this very tick). */
-  private withRelease(press: AbilitySlot[]): AbilitySlot[] {
-    if (this.releaseUntil < 0) return press;
-    const me = championOfTeam(this.state, this.viewerTeam);
-    if (me.cast?.slot === "secondary" && !press.includes("secondary")) {
-      press.push("secondary");
-      this.releaseUntil = -1;
-    } else if (this.time > this.releaseUntil && !me.buffer.some((b) => b.slot === "secondary")) {
-      // Not while the press still waits in the buffer (behind another wind-up, however long): the shot it starts is
-      // let go as soon as it is under way, not charged to the full with the button up.
-      this.releaseUntil = -1;
-    }
-    return press;
-  }
-
-  /** RMB is up (or can no longer be followed: blur, menu): a charged shot in its wind-up is let go. */
-  private letGoSecondary(): void {
-    if (!this.holdSecondary) return;
-    this.holdSecondary = false;
-    if (this.chargesSecondary()) this.releaseUntil = this.time + RELEASE_WAIT;
-  }
-
-  /** The viewer's RMB is a charged shot: held to charge, fired on release. */
-  private chargesSecondary(): boolean {
-    const me = championOfTeam(this.state, this.viewerTeam);
-    return getChampion(me.champion).abilities.secondary?.kind === "chargeShot";
   }
 
   private track(events: SimEvent[]): void {

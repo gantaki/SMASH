@@ -46,11 +46,6 @@ const onHits = (a: Ability): OnHit[] => {
       return [a.punish];
     case "channel":
       return [a.onTick];
-    case "chargeShot":
-      return [a.onHit, a.fullOnHit];
-    case "recoil":
-      return [a.cone.onHit];
-    case "trap":
     case "roll":
       return [a.onHit];
     case "bristle":
@@ -83,8 +78,8 @@ describe("champion content", () => {
         const q = c.abilities.q!;
         const e = c.abilities.e!;
         // New defensive or offensive ability kinds get added to these lists together with the kind.
-        expect(q.kind === "counter" || (q.kind === "nova" && !!q.self?.some((s) => s.id === "shield")) || q.kind === "brace" || q.kind === "hover" || q.kind === "gravityWell" || q.kind === "veil" || q.kind === "reflect" || q.kind === "bristle", q.id).toBe(true);
-        expect(e.kind === "cone" || e.kind === "groundAoe" || e.kind === "nova" || e.kind === "line" || e.kind === "trap" || e.kind === "leap", e.id).toBe(true);
+        expect(q.kind === "counter" || (q.kind === "nova" && !!q.self?.some((s) => s.id === "shield")) || q.kind === "brace" || q.kind === "hover" || q.kind === "gravityWell" || q.kind === "veil" || q.kind === "bristle", q.id).toBe(true);
+        expect(e.kind === "cone" || e.kind === "groundAoe" || e.kind === "nova" || e.kind === "line" || e.kind === "leap", e.id).toBe(true);
       });
 
       it("can move an enemy: at least one ability knocks back or pulls (knockback is the core mechanic, §2.3)", () => {
@@ -123,9 +118,8 @@ describe("champion content", () => {
           onHits(a).forEach((h) => validOnHit(h, a.id));
           for (const st of a.self ?? []) validStatus(st, `${a.id} self`);
           if (a.kind === "buff") for (const st of a.status) validStatus(st, a.id);
-          if (a.kind === "projectile" || a.kind === "chargeShot") {
-            const range = a.kind === "projectile" ? a.range : a.range.max;
-            expect(range).toBeLessThan(arena.radius * 2);
+          if (a.kind === "projectile") {
+            expect(a.range).toBeLessThan(arena.radius * 2);
             // A projectile must not skip over a champion between two ticks.
             expect(a.speed / rules.tickRate).toBeLessThan(a.radius + c.stats.radius);
           }
@@ -146,13 +140,6 @@ describe("champion content", () => {
             // A stance that guards every side at once is a shield: it has to leave a side open.
             expect(a.halfAngleDeg, a.id).toBeLessThan(180);
             expect(a.retaliate.interval, a.id).toBeGreaterThan(0);
-          }
-          if (a.kind === "chargeShot") {
-            expect(a.minCharge, a.id).toBeGreaterThan(0);
-            expect(a.minCharge, a.id).toBeLessThan(a.castTime ?? 0);
-            expect(a.range.min).toBeLessThan(a.range.max);
-            // A full charge is worth waiting for.
-            expect(a.fullOnHit.damage, a.id).toBeGreaterThan(a.damage.max);
           }
         }
       });
@@ -193,10 +180,6 @@ describe("champion content", () => {
           const a = c.abilities[slot]!;
           const cast = a.castTime ?? 0;
           if (a.kind === "projectile") expect(cast + a.range / 2 / a.speed, a.id).toBeGreaterThan(REACTION);
-          // A charged shot: the shortest charge that reaches mid range.
-          if (a.kind === "chargeShot") expect(a.minCharge + a.range.min / 2 / a.speed, a.id).toBeGreaterThan(REACTION);
-          // A trap is dodged by seeing it set: it is in plain sight while it arms.
-          if (a.kind === "trap") expect(cast + a.armTime, a.id).toBeGreaterThan(REACTION * 2);
           if (a.kind === "groundAoe") expect(cast + a.delay, a.id).toBeGreaterThan(REACTION * 2);
         }
       });

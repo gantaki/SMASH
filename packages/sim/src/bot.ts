@@ -19,7 +19,7 @@ import { hasStatus } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { blocker, clearLine, obstaclePenetration, polylineDistance, wallBehind } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
-import { trapVisibleTo, visibleTo } from "./vision.ts";
+import { visibleTo } from "./vision.ts";
 import { champions, companionOf, emptyInput, type BotState, type ChampionUnit, type Obstacle, type PlayerInput } from "./state.ts";
 
 const EDGE_MARGIN = 3.5;
@@ -81,28 +81,13 @@ function timeToHit(a: Ability, dist: number, castScale: number, speedScale: numb
       return cast + (dist / a.maxRange) * a.duration;
     case "roll":
       return a.windup * castScale + (dist / a.maxRange) * a.duration;
-    case "chargeShot":
-      // Fired as soon as the charge reaches (see chargeFor).
-      return chargeFor(a, dist) * castScale + dist / (a.speed * speedScale);
     default:
       return cast;
   }
 }
 
-/** Seconds a charged shot has to be held to reach `dist` (plus a little): its shortest charge, plus a share of the rest (see chargeLevel). */
-function chargeFor(a: Extract<Ability, { kind: "chargeShot" }>, dist: number): number {
-  const total = a.castTime ?? 0;
-  const k = Math.min(1, Math.max(0, (dist + CHARGE_SLACK - a.range.min) / (a.range.max - a.range.min)));
-  return a.minCharge + (total - a.minCharge) * k;
-}
-/** Meters a bot wants its charged shot to fly past the target. */
-const CHARGE_SLACK = 1.2;
-
 /** A structure the bot cannot shoot down stands in the way (anything but a crate or a raised wall). */
 const walledOff = (o: Obstacle | null): boolean => !!o && !breakable(o);
-
-/** The enemy cannot step aside right now: stunned, shoved, rooted, or busy winding up. */
-const cannotDodge = (p: ChampionUnit): boolean => hasStatus(p, "stun") || !!p.forced || !!p.cast || hasStatus(p, "root");
 
 export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const { state, rng, dt } = ctx;
@@ -138,18 +123,9 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     input.aim = aim;
     return input;
   };
-  /** A blink, a leap, a charge or a scurry toward `aim` (a recoil is aimed the other way). */
+  /** A blink, a leap, a charge or a scurry toward `aim`. */
   const jump = (slot: AbilitySlot, aim: Vec2): PlayerInput | null => {
     const a = abilityOf(b, slot);
-    if (a?.kind === "recoil") {
-      // A recoil goes the other way from where it is aimed: aim at the mirror point of where the bot wants to go.
-      const wx = aim.x - b.x;
-      const wz = aim.z - b.z;
-      const wl = Math.hypot(wx, wz);
-      const ux = wl > 0.2 ? wx / wl : -Math.sin(b.face);
-      const uz = wl > 0.2 ? wz / wl : -Math.cos(b.face);
-      return press(slot, { x: b.x - ux * 3, z: b.z - uz * 3 });
-    }
     if (a?.kind !== "blink" && a?.kind !== "leap" && a?.kind !== "dash" && a?.kind !== "scurry") return null;
     return press(slot, aim);
   };
@@ -241,8 +217,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const acting = canAct(ctx, b);
   // The guard a bot raises against a hit it sees coming: a counter stance, or bracing.
   const counterSlot = findSlot(b, (a) => a.kind === "counter" || a.kind === "brace");
-  const mobilitySlot = hasStatus(b, "root") ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "recoil");
-  const reflectSlot = findSlot(b, (a) => a.kind === "reflect");
+  const mobilitySlot = hasStatus(b, "root") ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry");
   const bristleSlot = findSlot(b, (a) => a.kind === "bristle");
   const bristle = bristleSlot ? abilityOf(b, bristleSlot) : undefined;
   /** Seconds a bristle stance needs before it is up. */
@@ -250,7 +225,6 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const novaSlot = findSlot(b, (a) => a.kind === "nova");
   const hoverSlot = findSlot(b, (a) => a.kind === "hover");
   const wellSlot = findSlot(b, (a) => a.kind === "gravityWell");
-  const swapSlot = hasStatus(b, "root") ? null : findSlot(b, (a) => a.kind === "swap");
 
   // ---------- dodge projectiles ----------
   ai.seen = ai.seen.filter((id) => state.projectiles.some((pr) => pr.id === id));
@@ -280,8 +254,6 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     if (bristleSlot && acting && tca > bristleIn && d > 3.5 && rng.next() < 0.5) return press(bristleSlot, { x: b.x - pr.vx, z: b.z - pr.vz });
     if (tca < 0.3 && acting) {
       if (counterSlot && rng.next() < 0.6) return press(counterSlot, p);
-      // Bristle: the shot goes back at whoever fired it.
-      if (reflectSlot && tca < 0.2 && rng.next() < 0.7) return press(reflectSlot, p);
       // A gravity well in the shot's way swallows it (and whatever follows it for a while).
       if (wellSlot && rng.next() < 0.6) return press(wellSlot, { x: b.x - pr.vx, z: b.z - pr.vz });
       if (mobilitySlot && rng.next() < 0.45) {
@@ -314,9 +286,6 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const eager = enemyAbility?.kind === "cone" ? 1.4 : 0.45;
     if (bristleSlot && acting && first && enemyAbility && !fromBelow && inReach && rng.next() < D.dodge * eager) return press(bristleSlot, p);
     if (counterSlot && acting && threatening && p.cast.time < 0.2 && rng.next() < D.dodge * 0.4) return press(counterSlot, p);
-    // A heavy shot on its way from close by: bristle just before it flies.
-    const shot = enemyAbility?.kind === "projectile" || enemyAbility?.kind === "chargeShot";
-    if (reflectSlot && acting && shot && p.cast.slot !== "primary" && d < 6 && p.cast.time < 0.12 && rng.next() < D.dodge * 0.5) return press(reflectSlot, p);
     // A heavy shot is being wound up from a distance: put a wall in its way.
     const wallSlot = findSlot(b, (a) => a.kind === "wall") ?? wellSlot;
     const heavyShot = enemyAbility?.kind === "projectile" && p.cast.slot !== "primary";
@@ -362,34 +331,8 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     fz += ez * 2.8;
   }
 
-  // Enemy traps it can see: step round them.
-  for (const t of state.traps) {
-    if (t.team === b.team || !trapVisibleTo(state, b.team, t)) continue;
-    const tx = b.x - t.x;
-    const tz = b.z - t.z;
-    const td = Math.hypot(tx, tz);
-    if (td >= t.radius + b.radius + 0.8) continue;
-    fx += (td > 0.05 ? tx / td : 1) * 3;
-    fz += (td > 0.05 ? tz / td : 0) * 3;
-  }
-
   // ---------- ranged champions peel when the enemy is on top of them ----------
   const shoveSlot = findSlot(b, (a) => a.kind === "cone" && !!a.onHit.knockback);
-  const swap = swapSlot ? abilityOf(b, swapSlot) : undefined;
-  if (sees && ranged && d < 3.3 && acting && swapSlot && swap?.kind === "swap" && rng.next() < D.dodge * dt * 4) {
-    // Out of reach in one move: trade places with the crate furthest from the enemy.
-    let far: { x: number; z: number } | null = null;
-    let best = 5;
-    for (const o of state.obstacles) {
-      const od = Math.hypot(o.x - p.x, o.z - p.z);
-      if (o.kind !== "crate" || !o.alive || od <= best || Math.hypot(o.x - b.x, o.z - b.z) > swap.maxRange) continue;
-      const between = blocker(state, b, o);
-      if (between && between !== o) continue;
-      best = od;
-      far = o;
-    }
-    if (far) return press(swapSlot, far);
-  }
   if (sees && ranged && d < 3.3 && acting) {
     const cone = shoveSlot ? abilityOf(b, shoveSlot) : undefined;
     if (shoveSlot && cone?.kind === "cone" && d < cone.range) {
@@ -442,28 +385,12 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // While winding up, keep tracking the target with the right lead for that ability.
   if (b.cast) {
     const a = abilityOf(b, b.cast.slot);
-    if (a?.kind === "lift" || a?.kind === "swap") {
-      // Aimed at a chosen crate (not the enemy): keep the planned point during the wind-up.
-      input.aim = { ...b.aim };
-      return input;
-    }
     if (a?.kind === "dash") {
       // Keep the charge on the enemy as they move, the same length as it was planned.
       const len = Math.max(a.minRange, Math.min(a.maxRange, Math.hypot(b.aim.x - b.x, b.aim.z - b.z)));
       const to = leadAim(b, ai, D, tgt, b.cast.time);
       const tl = Math.hypot(to.x - b.x, to.z - b.z) || 1;
       input.aim = targetIsEnemy ? { x: b.x + ((to.x - b.x) / tl) * len, z: b.z + ((to.z - b.z) / tl) * len } : { ...b.aim };
-      return input;
-    }
-    if (a?.kind === "chargeShot") {
-      // Let go once the shot reaches; hold to the full charge when the target cannot step aside or has a wall behind it.
-      const held = b.cast.total - b.cast.time;
-      const want = chargeFor(a, td) * castScale;
-      const pin = a.fullOnHit.knockback ? a.fullOnHit.knockback.distance / shoveWeight : 0;
-      const holdFull = targetIsEnemy && (cannotDodge(p) || wallBehind(state, b, p, pin));
-      input.aim = leadAim(b, ai, D, tgt, td / (a.speed * speedScale));
-      if (!holdFull && held >= want) input.press = [b.cast.slot];
-      if (walledOff(blocker(state, b, tgt)) && b.cancelLock <= 0 && rng.next() < D.dodge * dt * CANCEL_RATE) input.cancel = true;
       return input;
     }
     if (a?.kind === "smash" && td > a.distance + a.radius + tgt.radius * 0.5 && companionPushOf(state, b, a)) {
@@ -547,13 +474,6 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
 
   if (!acting) return input;
 
-  // A crate held overhead: throw it as soon as there is a line to the target.
-  if (b.held) {
-    const liftSlot = ABILITY_SLOTS.find((sl) => abilityOf(b, sl)?.kind === "lift");
-    const lift = liftSlot ? abilityOf(b, liftSlot) : undefined;
-    if (liftSlot && lift?.kind === "lift" && !blocker(state, b, tgt) && rng.next() < dt * 8) return press(liftSlot, leadAim(b, ai, D, tgt, td / lift.throwSpeed));
-  }
-
   // ---------- offence, by ability kind ----------
   const block = blocker(state, b, tgt);
   const clear = !block;
@@ -593,18 +513,6 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (rng.next() < dt * (eager ? 6 : 1.2) * D.rate) return press(slot, lead(td));
         } else if (clear && td < a.range - 1 && rng.next() < dt * 1.2 * D.rate) return press(slot, lead(td));
         break;
-      }
-      case "chargeShot": {
-        // Started here, let go while winding up (above).
-        if ((clear || shootable) && td < a.range.max - 1 && td > 2.5 && rng.next() < dt * 1.3 * D.rate) return press(slot, lead(td));
-        break;
-      }
-      case "trap": {
-        // Where the enemy is heading, or between the two when a melee champion is coming in (then without waiting).
-        const closing = targetIsEnemy && getChampion(p.champion).bot.style === "melee" && d < 6 && p.vx * nx + p.vz * nz < -1;
-        if (!targetIsEnemy || d > a.maxRange + 2 || (!closing && rng.next() > dt * 0.7 * D.rate)) break;
-        if (controlled) return press(slot, { x: p.x, z: p.z });
-        return press(slot, d < 4 ? { x: (b.x + p.x) / 2, z: (b.z + p.z) / 2 } : { x: p.x + p.vx * 0.9, z: p.z + p.vz * 0.9 });
       }
       case "cone": {
         if (td > a.range + (slot === "primary" ? 0.2 : 0)) break;
@@ -704,20 +612,6 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (!targetIsEnemy || d > a.radius * 1.4 || rng.next() > dt * 0.8) break;
         return press(slot, { x: (b.x + p.x) / 2, z: (b.z + p.z) / 2 });
       }
-      case "lift": {
-        if (rng.next() > dt * 1.5 * D.rate) break;
-        // The nearest crate in reach.
-        let crate: { x: number; z: number } | null = null;
-        let best = a.range;
-        for (const o of state.obstacles) {
-          const od = Math.hypot(o.x - b.x, o.z - b.z);
-          if (o.kind !== "crate" || !o.alive || od >= best) continue;
-          best = od;
-          crate = o;
-        }
-        if (crate) return press(slot, { x: crate.x, z: crate.z });
-        break;
-      }
       case "buff": {
         // A purge as soon as something holds the bot; any other buff on the way into a fight.
         const held = !!a.cleanse && STATUS_IDS.some((id) => STATUSES[id].category !== "buff" && STATUSES[id].category !== "stance" && hasStatus(b, id));
@@ -725,7 +619,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         break;
       }
       default:
-        // blink, nova, counter, bristle, hover, swap and companion commands are used reactively above.
+        // blink, nova, counter, bristle, hover and companion commands are used reactively above.
         break;
     }
   }

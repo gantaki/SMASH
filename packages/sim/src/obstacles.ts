@@ -84,13 +84,10 @@ export function updateObstacles(ctx: Ctx): void {
       continue;
     }
     if (o.kind !== "crate") continue;
-    // A lit barrel keeps burning overhead too (lifted crates are off the field), and goes off in the holder's hands.
-    if (o.fuse >= 0 && (o.alive || o.heldBy >= 0)) {
+    // A lit barrel burns down and goes off.
+    if (o.fuse >= 0 && o.alive) {
       o.fuse -= dt;
       if (o.fuse <= 0) {
-        const holder = o.heldBy >= 0 ? unitById(state, o.heldBy) : undefined;
-        if (holder?.kind === "champion") holder.held = null;
-        o.heldBy = -1;
         explodeBarrel(ctx, o);
         continue;
       }

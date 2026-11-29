@@ -108,7 +108,7 @@ export const kimchiJar: CompanionDef = {
   color: "#ff5c8a",
 };
 
-/** No champion right now (it was Quill's): the sentry that sees through veils and finds traps is kept, and tested. */
+/** No champion right now (it was Quill's): the sentry that sees through veils is kept, and tested. */
 export const owl: CompanionDef = {
   id: "owl",
   name: "Owl",

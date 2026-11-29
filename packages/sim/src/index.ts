@@ -7,7 +7,7 @@ export * from "./tick.ts";
 export * from "./events.ts";
 export * from "./state.ts";
 export { step, trainingCommand, type TrainingCommand } from "./match.ts";
-export { abilityOf, canAct, chargeLevel, companionPushOf, isReady, liftTarget, swapTarget } from "./abilities.ts";
+export { abilityOf, canAct, companionPushOf, isReady } from "./abilities.ts";
 export {
   abilityBlocked,
   blocked,
@@ -27,7 +27,7 @@ export {
   type StatusEndReason,
 } from "./status.ts";
 export { blocker, clearLine, hitsSolid, obstacleDistance, obstaclePenetration, polylineDistance, reach, resolveSolid, tall, wallBehind } from "./geometry.ts";
-export { blocksSight, hiddenInGrass, pointVisibleTo, sightLine, trapVisibleTo, veiledFrom, visibleTo, watchers } from "./vision.ts";
+export { blocksSight, hiddenInGrass, pointVisibleTo, sightLine, veiledFrom, visibleTo, watchers } from "./vision.ts";
 export { floorTiles, tileAt, type FloorTile } from "./floor.ts";
 export { labOn, layoutIdOf, padsOf, portalsOf, surfaceAt, surfaceOfTile, tileFlow, type LayoutId } from "./surfaces.ts";
 export { runBotMatch, type BotMatchOptions, type MatchResult } from "./headless.ts";

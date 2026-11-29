@@ -65,8 +65,6 @@ const ORB_FLARE = 6;
 const ORB_LIGHT = 0x6a8cff;
 const ORB_SPARK_A = "#9fc4ff";
 const ORB_SPARK_B = "#4a4adf";
-/** How high a held crate floats over its holder's head. */
-const HELD_HEIGHT = 2.9;
 /** How fast the drawn orb catches up with the sim's (1/s); a jump further than ORB_SNAP is a respawn: no glide. */
 const ORB_FOLLOW = 25;
 const ORB_SNAP = 3;
@@ -452,13 +450,11 @@ export class World {
       const k = o.maxHp > 0 ? Math.max(0, o.hp / o.maxHp) : 1;
       v.hit = Math.max(0, v.hit - dt);
       if (o.kind === "crate") {
-        // Held overhead by a champion, or on the floor.
-        const holder = o.heldBy >= 0 ? state.units.find((u) => u.id === o.heldBy) : undefined;
-        v.group.visible = o.alive || !!holder;
+        v.group.visible = o.alive;
         if (!v.group.visible) continue;
-        const p = holder ? pos(holder) : pos(o);
-        v.group.position.set(p.x, holder ? HELD_HEIGHT + Math.sin(time * 5) * 0.08 : 0, p.z);
-        v.group.rotation.y = o.spin + (holder ? time * 1.5 : 0);
+        const p = pos(o);
+        v.group.position.set(p.x, 0, p.z);
+        v.group.rotation.y = o.spin;
         if (o.explosive) {
           // Lit: it flashes faster and faster until it goes.
           const lit = o.fuse >= 0;

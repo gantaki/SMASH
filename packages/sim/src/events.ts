@@ -28,16 +28,6 @@ export type SimEvent =
   | { t: "burstShot"; unit: number; slot: AbilitySlot; abilityId: string; aimX: number; aimZ: number }
   | { t: "projectileSpawn"; id: number; owner: number; abilityId: string | null; x: number; z: number }
   | { t: "projectileEnd"; id: number; x: number; z: number; reason: ProjectileEndReason; heavy: boolean; abilityId: string | null; team: 0 | 1 }
-  /** A piercing projectile went through a unit (it was hit) and flies on. */
-  | { t: "projectilePierce"; id: number; x: number; z: number; abilityId: string | null; team: 0 | 1 }
-  /** A ricocheting projectile bounced off a wall at (x, z). */
-  | { t: "projectileBounce"; id: number; x: number; z: number; abilityId: string | null }
-  /** `unit` turned an enemy projectile back: it is its own now. */
-  | { t: "reflect"; unit: number; projectile: number; x: number; z: number }
-  /** A trap was set: in plain sight until it arms. */
-  | { t: "trapSet"; id: number; owner: number; x: number; z: number; radius: number; abilityId: string }
-  /** A trap is gone: `sprung` on someone (an onHit follows), or worn out / dropped with its tile / replaced. */
-  | { t: "trapEnd"; id: number; x: number; z: number; sprung: boolean; abilityId: string }
   | { t: "groundSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "groundBurst"; id: number; x: number; z: number; radius: number; abilityId: string; falling: boolean }
   | { t: "zoneSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }
@@ -132,11 +122,6 @@ export type SimEvent =
   | { t: "retaliate"; unit: number; x: number; z: number; aimX: number; aimZ: number; abilityId: string }
   /** A charge caught `target` and is carrying it along. */
   | { t: "dashHit"; unit: number; target: number; abilityId: string }
-  /** Two things traded places. `target` is a unit id, `obstacle` an obstacle id; the one that does not apply is -1. */
-  | { t: "swap"; unit: number; target: number; obstacle: number; ax: number; az: number; bx: number; bz: number }
-  | { t: "lift"; unit: number; obstacle: number; x: number; z: number }
-  /** A held crate was thrown, or put down (`thrown` false). */
-  | { t: "release"; unit: number; obstacle: number; x: number; z: number; thrown: boolean }
   | { t: "crateBump"; id: number; x: number; z: number }
   | { t: "crateHit"; id: number; target: number; x: number; z: number }
   | { t: "orbSpawn" }

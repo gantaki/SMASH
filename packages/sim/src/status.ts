@@ -44,7 +44,7 @@ export const currentSlow = (u: Unit): number => statusStrength(u, "slow");
 export const statusSpeedFactor = (u: Unit): number => (1 - statusStrength(u, "slow")) * (1 + statusStrength(u, "haste"));
 
 /** The stance's ability, when the unit is a champion under it and the slot still holds an ability of that kind. */
-export function stanceAbility<K extends "counter" | "veil" | "hover" | "reflect" | "bristle">(u: Unit, id: K): Extract<Ability, { kind: K }> | undefined {
+export function stanceAbility<K extends "counter" | "veil" | "hover" | "bristle">(u: Unit, id: K): Extract<Ability, { kind: K }> | undefined {
   const slot = statusSlot(u, id);
   if (u.kind !== "champion" || !slot) return undefined;
   const a = getChampion(u.champion).abilities[slot];
@@ -121,7 +121,7 @@ export function blocked(u: Unit, what: keyof StatusBlocks): boolean {
 }
 
 export const isMobility = (a: Ability): boolean =>
-  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "swap" || a.kind === "recoil" || a.kind === "roll";
+  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "roll";
 
 /** Statuses forbid using this ability right now (cooldowns, costs and what the champion is busy with aside). */
 export function abilityBlocked(u: Unit, slot: AbilitySlot, a: Ability): boolean {

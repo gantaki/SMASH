@@ -113,7 +113,7 @@ export function updateSurfaces(ctx: Ctx): void {
     }
   }
   for (const o of state.obstacles) {
-    if (o.kind !== "crate" || !o.alive || o.heldBy >= 0) continue;
+    if (o.kind !== "crate" || !o.alive) continue;
     const i = tileAt(o.x, o.z);
     if (i < 0) continue;
     const s = surfaces[layout.surface[i]!];
@@ -197,7 +197,7 @@ export function updatePortalsAndPads(ctx: Ctx): void {
     if (moved) ctx.events.push({ t: "portal", unit: u.id, fromX: moved.from.x, fromZ: moved.from.z, toX: moved.to.x, toZ: moved.to.z });
   }
   for (const o of state.obstacles) {
-    if (o.kind !== "crate" || !o.alive || o.heldBy >= 0) continue;
+    if (o.kind !== "crate" || !o.alive) continue;
     const moved = travel(state, o, true);
     if (moved) ctx.events.push({ t: "portal", unit: -1, fromX: moved.from.x, fromZ: moved.from.z, toX: moved.to.x, toZ: moved.to.z });
   }

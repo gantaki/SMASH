@@ -1,8 +1,8 @@
 // Per-tick champion update: timers, movement, casting, channelling, collisions.
 
 import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
-import { abilityOf, dashVector, fire, releaseCharge, shoot } from "./abilities.ts";
-import { applyOnHit, damageStructuresInArea, hittables, knock, moveForced, pushCrates, releaseHeld, targetPos } from "./combat.ts";
+import { abilityOf, dashVector, fire, shoot } from "./abilities.ts";
+import { applyOnHit, damageStructuresInArea, hittables, knock, moveForced, pushCrates, targetPos } from "./combat.ts";
 import { launchCompanion, pushCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
@@ -36,7 +36,6 @@ function speedMultiplier(u: ChampionUnit): number {
   }
   m *= stanceAbility(u, "hover")?.moveMultiplier ?? 1;
   m *= stanceAbility(u, "veil")?.moveMultiplier ?? 1;
-  m *= stanceAbility(u, "reflect")?.moveMultiplier ?? 1;
   m *= stanceAbility(u, "bristle")?.moveMultiplier ?? 1;
   return m;
 }
@@ -138,14 +137,11 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
   if (D.time <= 0 || blocked) u.dash = null;
 }
 
-/**
- * One tick of an agile scurry: moves fast, slips past champions, leaves trail zones, stops at solid hits. A recoil
- * (RecoilAbility) is the same motion without a trail.
- */
+/** One tick of an agile scurry: moves fast, slips past champions, leaves trail zones, stops at solid hits. */
 function scurry(ctx: Ctx, u: ChampionUnit): void {
   const S = u.scurry!;
   const a = abilityOf(u, S.slot);
-  if (a?.kind !== "scurry" && a?.kind !== "recoil") {
+  if (a?.kind !== "scurry") {
     u.scurry = null;
     return;
   }
@@ -161,7 +157,7 @@ function scurry(ctx: Ctx, u: ChampionUnit): void {
     u.scurry = null;
     return;
   }
-  if (a.kind === "scurry" && a.trail && a.trail.count > 1 && S.total > 0) {
+  if (a.trail && a.trail.count > 1 && S.total > 0) {
     const progress = (S.total - Math.max(0, S.time)) / S.total;
     const target = Math.min(a.trail.count, 1 + Math.floor(progress * (a.trail.count - 1) + 1e-6));
     while (S.dropped < target) {
@@ -336,27 +332,10 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   if (u.brace) brace(ctx, u);
   retaliate(ctx, u);
 
-  if (u.held) {
-    // The crate overhead goes where its holder goes, and is put down when the time is up.
-    u.held.time -= dt;
-    const held = u.held;
-    const o = state.obstacles.find((q) => q.id === held.id);
-    if (o) {
-      o.x = u.x;
-      o.z = u.z;
-    }
-    if (!o || held.time <= 0) releaseHeld(ctx, u);
-  }
-
   if (u.burst) volley(ctx, u);
 
   if (u.cast) {
     u.cast.time -= dt;
-    const a = abilityOf(u, u.cast.slot);
-    // A charged shot let go too early fires the moment its shortest charge is reached.
-    if (u.chargeRelease && a?.kind === "chargeShot" && u.cast.time > 0) releaseCharge(ctx, u, a);
-  }
-  if (u.cast) {
     if (u.cast.time <= 0) {
       const slot = u.cast.slot;
       u.cast = null;

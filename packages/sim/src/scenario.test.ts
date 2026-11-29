@@ -1,6 +1,6 @@
 // Scripted scenarios: each gameplay rule gets a small deterministic situation (CLAUDE.md rule 5).
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
-import { arena, boulder, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, type Ability, type AbilitySlot, type Champion } from "@smash/content";
+import { arena, boulder, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, type Ability, type AbilitySlot } from "@smash/content";
 import {
   TICK_DT,
   championOfSlot,
@@ -21,7 +21,6 @@ import {
   step,
   tileAt,
   trainingCommand,
-  trapVisibleTo,
   visibleTo,
   wallBehind,
   type ChampionUnit,
@@ -1291,46 +1290,6 @@ describe("Lune", () => {
   const surge = lune.abilities.e!;
   const maelstrom = lune.abilities.ultimate!;
   if (ebb.kind !== "projectile" || float.kind !== "hover" || well.kind !== "gravityWell" || surge.kind !== "cone" || maelstrom.kind !== "groundAoe") throw new Error("unexpected Lune kit");
-  // Shift left Lune's kit when Flight took its slot; the "swap" kind stays in the game, so it is tested on her here.
-  const shift = {
-    kind: "swap",
-    id: "test.shift",
-    name: "Shift",
-    description: "",
-    icon: "swap",
-    cooldown: 7,
-    castTime: 0.25,
-    castMoveMultiplier: 0.7,
-    maxRange: 8,
-    pickRadius: 2.6,
-    color: "#b9a4ff",
-  } satisfies Ability;
-  // Lift left Lune's kit when Ebb took her right click; the "lift" kind stays in the game and is tested on her here.
-  const lift = {
-    kind: "lift",
-    id: "test.lift",
-    name: "Lift",
-    description: "",
-    icon: "lift",
-    cooldown: 5,
-    castTime: 0.25,
-    castMoveMultiplier: 0.7,
-    range: 9,
-    pickRadius: 2.5,
-    holdTime: 2,
-    throwSpeed: 17,
-    color: "#b9a4ff",
-  } satisfies Ability;
-  const withLift = () => {
-    const kit = lune.abilities as { secondary?: Ability };
-    beforeAll(() => void (kit.secondary = lift));
-    afterAll(() => void (kit.secondary = ebb));
-  };
-  const withShift = () => {
-    const kit = lune.abilities as { mobility?: Ability };
-    beforeAll(() => void (kit.mobility = shift));
-    afterAll(() => void (kit.mobility = float));
-  };
   const crateAt = (s: Scene, x: number, z: number) => {
     const c = s.state.obstacles.find((o) => o.kind === "crate")!;
     c.x = x;
@@ -1357,65 +1316,6 @@ describe("Lune", () => {
     s.inputs[0].holdPrimary = false;
   });
 
-  describe("Lift (the kind, kept and tested on her)", () => {
-    withLift();
-
-    it("lifts a crate and throws it; without a crate under the cursor nothing happens and nothing is paid", () => {
-      const s = scene("lune", "grakk");
-      place(s.a, -4.5, 12);
-      place(s.b, -4.5, 4);
-      s.press(0, "secondary", -9, 9);
-      expect(of(s.run(0.4), "lift")).toHaveLength(0);
-      expect(s.a.cooldowns.secondary).toBe(0);
-
-      const crate = crateAt(s, -9, 10);
-      s.press(0, "secondary", -9, 10);
-      const up = s.run(lift.castTime! + 0.1);
-      expect(of(up, "lift")[0]!.obstacle).toBe(crate.id);
-      expect(s.a.held?.id).toBe(crate.id);
-      expect(crate.alive).toBe(false);
-      expect(s.a.cooldowns.secondary).toBeGreaterThan(0);
-
-      s.press(0, "secondary", -4.5, 4);
-      const thrown = s.run(1);
-      expect(of(thrown, "release")[0]).toMatchObject({ obstacle: crate.id, thrown: true });
-      expect(of(thrown, "crateHit")[0]!.target).toBe(s.b.id);
-      expect(s.b.hp).toBe(s.b.maxHp - rules.obstacles.crateHit.damage);
-      expect(crate.alive).toBe(true);
-    });
-
-    it("puts the crate down if it is not thrown in time", () => {
-      const s = scene("lune", "grakk");
-      place(s.a, -4.5, 12);
-      place(s.b, 10, -10);
-      const crate = crateAt(s, -8, 11);
-      s.press(0, "secondary", -8, 11);
-      const ev = s.run(lift.castTime! + lift.holdTime + 0.2);
-      expect(of(ev, "release")[0]).toMatchObject({ obstacle: crate.id, thrown: false });
-      expect(s.a.held).toBeNull();
-      expect(crate.alive).toBe(true);
-      expect(Math.hypot(crate.x - s.a.x, crate.z - s.a.z)).toBeLessThan(2);
-    });
-
-    it("never passes a crate through the arena wall: held at the wall, it is put down beside her", () => {
-      const s = scene("lune", "grakk");
-      const edge = arena.radius - arena.wallMargin;
-      place(s.a, 0.5, edge - 2);
-      place(s.b, 10, -10);
-      const crate = crateAt(s, 0.5, edge - 4);
-      s.press(0, "secondary", 0.5, edge - 4);
-      s.run(lift.castTime! + 0.1);
-      expect(s.a.held?.id).toBe(crate.id);
-      // Up against the wall, looking out over it.
-      s.inputs[0].move = { x: 0, z: 1 };
-      s.inputs[0].aim = { x: 0.5, z: 40 };
-      const ev = s.run(lift.holdTime + 0.3);
-      expect(of(ev, "release")).toHaveLength(1);
-      expect(crate.alive).toBe(true);
-      expect(Math.hypot(crate.x, crate.z)).toBeLessThan(arena.radius);
-    });
-  });
-
   it("Ebb shoves the enemy along its flight and sends a crate in its way on", () => {
     const s = scene("lune", "grakk");
     place(s.a, -4.5, 12);
@@ -1437,69 +1337,6 @@ describe("Lune", () => {
     expect(of(hit, "crateHit")[0]?.target).toBe(c.b.id);
     expect(c.b.hp).toBeLessThan(c.b.maxHp);
     expect(crate.z).toBeLessThan(8);
-  });
-
-  describe("Shift (the swap kind)", () => {
-    withShift();
-    it("trades places with an enemy or a crate in sight, and does not fire without a target", () => {
-      const s = scene("lune", "grakk");
-      place(s.a, -4.5, 12);
-      place(s.b, -4.5, 6);
-      s.press(0, "mobility", 0, 12);
-      s.run(0.4);
-      expect(s.a.cooldowns.mobility).toBe(0);
-      s.press(0, "mobility", -4.5, 6);
-      const ev = s.run(shift.castTime! + 0.1);
-      expect(of(ev, "swap")[0]).toMatchObject({ unit: s.a.id, target: s.b.id });
-      expect(s.a.z).toBeCloseTo(6, 0);
-      expect(s.b.z).toBeCloseTo(12, 0);
-
-      const c = scene("lune", "grakk");
-      place(c.a, -4.5, 12);
-      place(c.b, 10, -10);
-      const crate = crateAt(c, -8, 7);
-      c.press(0, "mobility", -8, 7);
-      c.run(shift.castTime! + 0.1);
-      expect(c.a.x).toBeCloseTo(-8);
-      expect(crate.x).toBeCloseTo(-4.5);
-    });
-
-    it("bot keeps Shift aimed at a far crate during wind-up instead of swapping with the melee enemy", () => {
-      const state = createMatch({
-        seed: 7,
-        mode: "duel",
-        players: [
-          { champion: "lune", controller: "bot", difficulty: "hard" },
-          { champion: "grakk", controller: "human" },
-        ],
-      });
-      const bot = championOfTeam(state, 0);
-      const enemy = championOfTeam(state, 1);
-      const chase = emptyInput();
-      for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, [null, chase]);
-      for (const u of state.units) {
-        if (u.kind === "companion") {
-          u.dead = true;
-          u.respawn = 1e9;
-        }
-      }
-      place(bot, -4.5, 6);
-      place(enemy, -4.5, 4);
-      const crate = state.obstacles.find((o) => o.kind === "crate")!;
-      crate.x = -4.5;
-      crate.z = 12;
-      for (const slot of ["primary", "secondary", "q", "e", "companion"] as const) bot.cooldowns[slot] = 10;
-
-      const ev: SimEvent[] = [];
-      for (let i = 0; i < Math.round(4 / TICK_DT); i++) {
-        chase.move = { x: bot.x - enemy.x, z: bot.z - enemy.z };
-        chase.aim = { x: bot.x, z: bot.z };
-        ev.push(...step(state, [null, chase]));
-        if (of(ev, "swap").length > 0) break;
-      }
-      expect(of(ev, "swap")[0]).toMatchObject({ unit: bot.id, obstacle: crate.id, target: -1 });
-      expect(of(ev, "castCancel").filter((e) => e.abilityId === shift.id)).toHaveLength(0);
-    });
   });
 
   it("flies: cannot be shoved, is not burned by a rift under her, and cannot cast", () => {
@@ -1627,46 +1464,6 @@ describe("Lune", () => {
     expect(Math.abs(s.b.x + 4.5)).toBeLessThan(1);
     expect(s.b.hp).toBe(s.b.maxHp - maelstrom.onHit.damage);
     expect(hasStatus(s.b, "root")).toBe(true);
-  });
-
-  describe("Lift bot", () => {
-    withLift();
-
-    it("bot keeps Lift aimed at the crate during wind-up instead of snapping onto the enemy", () => {
-      const state = createMatch({
-        seed: 7,
-        mode: "duel",
-        players: [
-          { champion: "lune", controller: "bot", difficulty: "hard" },
-          { champion: "grakk", controller: "human" },
-        ],
-      });
-      const bot = championOfTeam(state, 0);
-      const enemy = championOfTeam(state, 1);
-      const still = emptyInput();
-      for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, [null, still]);
-      for (const u of state.units) {
-        if (u.kind === "companion") {
-          u.dead = true;
-          u.respawn = 1e9;
-        }
-      }
-      place(bot, -4.5, 6);
-      place(enemy, -4.5, -4);
-      const crate = state.obstacles.find((o) => o.kind === "crate")!;
-      crate.x = -4.5;
-      crate.z = 11;
-      for (const slot of ["primary", "mobility", "q", "e", "companion"] as const) bot.cooldowns[slot] = 10;
-
-      const ev: SimEvent[] = [];
-      for (let i = 0; i < Math.round(4 / TICK_DT); i++) {
-        still.aim = { x: bot.x, z: bot.z };
-        ev.push(...step(state, [null, still]));
-        if (of(ev, "lift").length > 0) break;
-      }
-      expect(of(ev, "lift")[0]).toMatchObject({ unit: bot.id, obstacle: crate.id });
-      expect(of(ev, "castCancel").filter((e) => e.abilityId === lift.id)).toHaveLength(0);
-    });
   });
 });
 
@@ -2107,333 +1904,13 @@ describe("Gochu", () => {
   });
 });
 
-// The marksman kit Quill had before he became a bruiser. Its mechanics (a ricochet, a charged shot, a recoil, a reflect
-// stance, a hidden trap, the Owl that sees through veils) have no champion right now; the kinds stay in the game and
-// are tested on him here, as Lift and Shift are on Lune.
-const marksmanKit: Champion["abilities"] = {
-    primary: {
-      kind: "projectile",
-      id: "quill.quillShot",
-      name: "Quill Shot",
-      description: "",
-      icon: "needle",
-      cooldown: 0.36,
-      castTime: 0.24,
-      castMoveMultiplier: 0.6,
-      speed: 21,
-      range: 12,
-      radius: 0.22,
-      ricochet: 1,
-      onHit: { damage: 11, status: [{ id: "slow", amount: 0.25, duration: 0.6, fading: true }] },
-      visual: { core: "#f4f0dc", glow: "#e455c8", size: 0.14 },
-      cratePush: 1.5,
-      color: "#e455c8",
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "blade_hit" },
-    },
-    secondary: {
-      kind: "chargeShot",
-      id: "quill.longshot",
-      name: "Longshot",
-      description: "",
-      icon: "longshot",
-      cooldown: 5,
-      castTime: 1.1,
-      castMoveMultiplier: 0.45,
-      minCharge: 0.22,
-      speed: 24,
-      radius: 0.3,
-      range: { min: 9, max: 17 },
-      damage: { min: 12, max: 24 },
-      onHit: { damage: 12, status: [{ id: "slow", amount: 0.3, duration: 0.8, fading: true }] },
-      fullOnHit: { damage: 30, knockback: { distance: 3, duration: 0.2, slamStun: 1.0, slamDamage: 10 } },
-      visual: { core: "#f4f0dc", glow: "#e455c8", size: 0.22, heavy: true },
-      cratePush: 8,
-      color: "#e455c8",
-      sfx: { cast: "hook_windup", fire: "hook_throw", hit: "heavy_hit" },
-    },
-    mobility: {
-      kind: "recoil",
-      id: "quill.recoil",
-      name: "Recoil",
-      description: "",
-      icon: "recoil",
-      cooldown: 7,
-      recovery: 0.1,
-      distance: 5.5,
-      duration: 0.26,
-      cone: { range: 4, halfAngleDeg: 35, onHit: { damage: 8, status: [{ id: "slow", amount: 0.4, duration: 1 }] } },
-      color: "#e455c8",
-      sfx: { fire: "leap" },
-    },
-    q: {
-      kind: "reflect",
-      id: "quill.quillCoat",
-      name: "Quill Coat",
-      description: "",
-      icon: "spines",
-      cooldown: 9.5,
-      duration: 0.9,
-      moveMultiplier: 0.7,
-      color: "#f4f0dc",
-      sfx: { fire: "counter_stance", hit: "counter_trigger" },
-    },
-    e: {
-      kind: "trap",
-      id: "quill.spikeTrap",
-      name: "Spike Trap",
-      description: "",
-      icon: "trap",
-      cooldown: 8,
-      castTime: 0.25,
-      castMoveMultiplier: 0.6,
-      maxRange: 9,
-      radius: 1,
-      armTime: 0.8,
-      duration: 20,
-      revealRange: 3,
-      maxActive: 2,
-      onHit: { damage: 12, status: [{ id: "root", duration: 1.2 }] },
-      color: "#e455c8",
-      sfx: { cast: "windup_swing", fire: "aoe_mark", hit: "hook_hit" },
-    },
-    companion: {
-      kind: "companionCommand",
-      id: "quill.owl",
-      name: "Owl",
-      description: "",
-      icon: "owl",
-      cooldown: 6,
-      energyCost: 25,
-      color: "#c9b48a",
-      sfx: { fire: "companion_command" },
-    },
-    ultimate: {
-      kind: "projectile",
-      id: "quill.impaler",
-      name: "Impaler",
-      description: "",
-      icon: "impaler",
-      cooldown: 0,
-      energyCost: 100,
-      castTime: 0.55,
-      castMoveMultiplier: 0.3,
-      speed: 26,
-      range: 18,
-      radius: 0.5,
-      pierce: true,
-      onHit: { damage: 32, knockback: { distance: 5, duration: 0.3, slamStun: 1.4, slamDamage: 15 } },
-      visual: { core: "#f4f0dc", glow: "#e455c8", size: 0.4, heavy: true },
-      cratePush: 12,
-      color: "#e455c8",
-      sfx: { cast: "ult_cast", fire: "hook_throw", hit: "heavy_hit" },
-    },
-  };
+describe("the Owl (a companion without a champion)", () => {
+  // It was Quill's; its eye for what is hidden is kept, so it is lent to him here.
+  const own = quill.companion;
+  beforeAll(() => void Object.assign(quill, { companion: owl }));
+  afterAll(() => void Object.assign(quill, { companion: own }));
 
-describe("Kinds without a champion: ricochet, charged shot, recoil, reflect, trap (tested on Quill)", () => {
-  const ab = marksmanKit;
-  const kit = { abilities: quill.abilities, companion: quill.companion, bot: quill.bot };
-  beforeAll(() => void Object.assign(quill, { abilities: marksmanKit, companion: owl, bot: { style: "ranged", keepRange: { min: 6, max: 10 } } }));
-  afterAll(() => void Object.assign(quill, kit));
-  const longshot = ab.secondary as Extract<Ability, { kind: "chargeShot" }>;
-  const recoil = ab.mobility as Extract<Ability, { kind: "recoil" }>;
-  const trap = ab.e as Extract<Ability, { kind: "trap" }>;
-  const impaler = ab.ultimate as Extract<Ability, { kind: "projectile" }>;
-
-  it("Quill Shot bounces once off a wall and hits what it was banked at", () => {
-    const s = scene("quill", "grakk");
-    // The concrete wall beside the middle has its face at x = 7.4: bank the shot off it.
-    place(s.a, 3, -1.5);
-    place(s.b, 3, 1.5);
-    s.press(0, "primary", 7.4, 0);
-    s.run(1);
-    expect(of(s.events, "projectileBounce").length).toBe(1);
-    expect(s.b.hp).toBe(s.b.maxHp - 11);
-  });
-
-  it("a ricochet is spent after one bounce: the next wall stops the shot", () => {
-    const s = scene("quill", "grakk");
-    place(s.a, 3, 2);
-    place(s.b, -14, 2);
-    // Straight into the wall: it comes straight back, past Quill, and stops at nothing on the way to its range.
-    s.press(0, "primary", 8, 2);
-    const ev = s.run(1.2);
-    expect(of(ev, "projectileBounce").length).toBe(1);
-    expect(of(ev, "projectileEnd")[0]?.reason).toBe("expired");
-    expect(s.a.hp).toBe(s.a.maxHp);
-  });
-
-  it("Longshot let go early flies short and soft; held to the end it goes through and pins against a wall", () => {
-    const s = scene("quill", "grakk");
-    // A lane with nothing in the way (the wood barriers stand in front of the spawns, the crates beside the middle).
-    place(s.a, -6, -4);
-    place(s.b, -6, 10);
-    s.press(0, "secondary", -6, 10);
-    s.run(0.3);
-    s.press(0, "secondary", -6, 10);
-    s.run(TICK_DT);
-    const short = s.state.projectiles[0]!;
-    // 0.3 s of 1.1 s, past the shortest charge of 0.22 s: a little more than the shortest range.
-    expect(short.range).toBeGreaterThan(longshot.range.min);
-    expect(short.range).toBeLessThan(longshot.range.min + 1.5);
-    expect(short.pierce).toBe(false);
-    expect(short.onHit.knockback).toBeUndefined();
-    s.run(1.5);
-    // 14 m away: the short shot falls short of him.
-    expect(s.b.hp).toBe(s.b.maxHp);
-
-    s.a.cooldowns.secondary = 0;
-    place(s.b, -6, 5);
-    s.press(0, "secondary", -6, 5);
-    s.run((longshot.castTime ?? 0) + TICK_DT);
-    const full = s.state.projectiles[0]!;
-    expect(full.pierce).toBe(true);
-    expect(full.range).toBeCloseTo(longshot.range.max);
-    s.run(0.6);
-    expect(s.b.hp).toBe(s.b.maxHp - longshot.fullOnHit.damage);
-    expect(s.b.z).toBeGreaterThan(5 + 2);
-  });
-
-  it("Longshot released before its shortest charge waits for it, then fires at once", () => {
-    const s = scene("quill", "grakk");
-    place(s.a, 0, -4);
-    place(s.b, 10, 8);
-    s.press(0, "secondary", 0, 8);
-    s.run(0.05);
-    s.press(0, "secondary", 0, 8);
-    s.run(0.1);
-    expect(s.state.projectiles.length).toBe(0);
-    expect(s.a.cast).not.toBeNull();
-    s.run(longshot.minCharge);
-    expect(s.state.projectiles.length).toBe(1);
-    expect(s.a.cast).toBeNull();
-  });
-
-  it("Longshot at its shortest charge is exactly range.min and damage.min", () => {
-    const s = scene("quill", "grakk");
-    place(s.a, -6, -4);
-    place(s.b, -6, 4);
-    s.press(0, "secondary", -6, 4);
-    s.run(TICK_DT);
-    s.press(0, "secondary", -6, 4);
-    s.run(longshot.minCharge + TICK_DT);
-    const shot = s.state.projectiles[0]!;
-    // Within a tick of the shortest charge.
-    expect(shot.range).toBeGreaterThanOrEqual(longshot.range.min);
-    expect(shot.range).toBeLessThan(longshot.range.min + 0.2);
-    expect(shot.onHit.damage).toBe(longshot.damage.min);
-  });
-
-  it("Longshot let go early still fires at its shortest charge when the wind-up is slowed (no full charge by accident)", () => {
-    const s = scene("quill", "grakk", { mode: "training" });
-    trainingCommand(s.state, { t: "setTuning", tuning: { castTime: 2 } });
-    place(s.a, -6, -4);
-    place(s.b, -6, 4);
-    s.press(0, "secondary", -6, 4);
-    s.run(0.05);
-    s.press(0, "secondary", -6, 4);
-    // Longer than the input buffer, shorter than the slowed shortest charge (0.44 s).
-    s.run(0.3);
-    expect(s.state.projectiles.length).toBe(0);
-    s.run(0.2);
-    const shot = s.state.projectiles[0]!;
-    expect(shot).toBeDefined();
-    expect(shot.pierce).toBe(false);
-    expect(shot.range).toBeLessThan(longshot.range.min + 1);
-  });
-
-  it("Recoil sprays in front and throws Quill back the other way", () => {
-    const s = scene("quill", "grakk");
-    place(s.a, 0, 2);
-    place(s.b, 0, 4.5);
-    s.press(0, "mobility", 0, 4.5);
-    s.run(0.5);
-    expect(s.b.hp).toBe(s.b.maxHp - recoil.cone.onHit.damage);
-    expect(currentSlow(s.b)).toBeGreaterThan(0);
-    expect(s.a.z).toBeCloseTo(2 - recoil.distance, 1);
-    expect(s.a.cooldowns.mobility).toBeGreaterThan(0);
-  });
-
-  it("a root keeps Quill from recoiling", () => {
-    const s = scene("quill", "grakk");
-    place(s.a, 0, 2);
-    place(s.b, 10, 10);
-    setStatus(s.a, "root", { time: 1 });
-    s.press(0, "mobility", 0, 4);
-    s.run(0.1);
-    expect(s.a.scurry).toBeNull();
-  });
-
-  it("Quill Coat turns a Fireball back at Pyra; it is Quill's shot now", () => {
-    const s = scene("quill", "pyra");
-    place(s.a, -6, 2);
-    place(s.b, -6, 10);
-    s.press(1, "secondary", -6, 2);
-    // Bristle when the fireball is close.
-    for (let i = 0; i < 120 && !s.state.projectiles.some((p) => Math.abs(p.z - s.a.z) < 3); i++) s.run(TICK_DT);
-    expect(s.state.projectiles.length).toBe(1);
-    s.press(0, "q", -6, 10);
-    s.run(1.2);
-    expect(of(s.events, "reflect").length).toBe(1);
-    expect(s.a.hp).toBe(s.a.maxHp);
-    expect(s.b.hp).toBeLessThanOrEqual(s.b.maxHp - 20);
-    expect(of(s.events, "damage").some((e) => e.target === s.b.id && e.source === s.a.id)).toBe(true);
-  });
-
-  it("Quill Coat does nothing against a melee swing", () => {
-    const s = scene("quill", "grakk");
-    place(s.a, 0, 0);
-    place(s.b, 0, 2);
-    s.press(0, "q", 0, 2);
-    s.run(TICK_DT);
-    expect(hasStatus(s.a, "reflect")).toBe(true);
-    s.press(1, "primary", 0, 0);
-    s.run(0.5);
-    expect(s.a.hp).toBe(s.a.maxHp - 14);
-  });
-
-  it("Spike Trap is seen while it arms, then only up close; it roots the first enemy that walks onto it", () => {
-    const s = scene("quill", "grakk");
-    place(s.a, 0, -6);
-    place(s.b, 0, 6);
-    s.press(0, "e", 0, 0);
-    s.run((trap.castTime ?? 0) + 0.1);
-    const t = s.state.traps[0]!;
-    expect(t).toBeDefined();
-    expect(trapVisibleTo(s.state, 1, t)).toBe(true);
-    s.run(trap.armTime);
-    expect(trapVisibleTo(s.state, 1, t)).toBe(false);
-    expect(trapVisibleTo(s.state, 0, t)).toBe(true);
-    // Grakk walks toward it: he makes it out within 3 m, but too late.
-    s.inputs[1].move = { x: 0, z: -1 };
-    for (let i = 0; i < 120 && Math.hypot(s.b.x - t.x, s.b.z - t.z) > trap.revealRange - 0.1; i++) s.run(TICK_DT);
-    expect(trapVisibleTo(s.state, 1, t)).toBe(true);
-    s.run(1);
-    expect(s.state.traps.length).toBe(0);
-    expect(s.b.hp).toBe(s.b.maxHp - trap.onHit.damage);
-    expect(of(s.events, "trapEnd").some((e) => e.sprung)).toBe(true);
-    expect(of(s.events, "status").some((e) => e.unit === s.b.id && e.status === "root")).toBe(true);
-  });
-
-  it("Spike Trap: two at most, and a leap passes over it", () => {
-    const s = scene("quill", "grakk");
-    place(s.a, 0, -6);
-    place(s.b, 12, 6);
-    for (const x of [-3, 3, 5]) {
-      s.a.cooldowns.e = 0;
-      s.press(0, "e", x, -3);
-      s.run(0.5);
-    }
-    expect(s.state.traps.map((t) => t.x)).toEqual([3, 5]);
-    // Grakk leaps right over the other one.
-    place(s.b, 5, 1);
-    s.press(1, "mobility", 5, -7);
-    s.run(0.2);
-    expect(s.b.leap).not.toBeNull();
-    const leapedOver = s.state.traps.length;
-    expect(leapedOver).toBe(2);
-  });
-
-  it("the Owl sees a veiled champion and a hidden trap from 6 m", () => {
+  it("sees a veiled champion from 6 m", () => {
     const s = scene("gochu", "quill", { companions: true });
     place(s.a, 0, 0);
     place(s.b, 0, 12);
@@ -2448,33 +1925,6 @@ describe("Kinds without a champion: ricochet, charged shot, recoil, reflect, tra
     bird.tz = bird.z;
     expect(veiledFrom(s.state, 1, s.a)).toBe(false);
     expect(visibleTo(s.state, 1, s.a)).toBe(true);
-  });
-
-  it("Impaler goes through a champion and the companion behind him, shoving both", () => {
-    const s = scene("quill", "grakk", { companions: true });
-    place(s.a, 0, -6);
-    place(s.b, 0, 0);
-    const dog = out(companionOf(s.state, s.b)!);
-    place(dog, 0, 3);
-    dog.mode = "sentry";
-    dog.modeTime = 5;
-    dog.tx = 0;
-    dog.tz = 3;
-    s.a.energy = rules.energy.max;
-    s.press(0, "ultimate", 0, 0);
-    s.run((impaler.castTime ?? 0) + 0.6);
-    expect(of(s.events, "projectilePierce").length).toBe(2);
-    expect(s.b.hp).toBeLessThanOrEqual(s.b.maxHp - impaler.onHit.damage);
-    expect(dog.hp).toBeLessThan(hound.hp);
-  });
-
-  it("a bot charges Longshot and lets it go", () => {
-    const s = scene("quill", "pyra", { controllers: ["bot", "human"] });
-    place(s.a, 0, -5);
-    place(s.b, 0, 6);
-    let fired = false;
-    for (let i = 0; i < 600 && !fired; i++) fired = of(s.run(TICK_DT), "abilityFire").some((e) => e.abilityId === longshot.id);
-    expect(fired).toBe(true);
   });
 });
 

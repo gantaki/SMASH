@@ -423,7 +423,7 @@ export class GameView {
     this.fog.update(state, fogTeam, this.pose, realDt);
     this.world.update(state, time, dt, this.pose);
     this.hazards.update(state, time, dt);
-    this.fx.sync(state, time, dt, this.pose, fogTeam);
+    this.fx.sync(state, time, dt, this.pose);
     this.particles.update(dt);
 
     // Camera.
@@ -621,22 +621,11 @@ export class GameView {
                 p.emit(e.x + Math.sin(ang) * a.range * 0.8, 1, e.z + Math.cos(ang) * a.range * 0.8, { spd: 2.4, col: col[0], col2: col[1], life: 0.32, size: 0.34 });
               }
             }
-          } else if (a.kind === "projectile" || a.kind === "chargeShot") {
+          } else if (a.kind === "projectile") {
             // Muzzle flash: the ability's own release effect, or sparks.
             if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz))
               p.emit(e.x + dx * 0.9, 1.15, e.z + dz * 0.9, { n: a.visual.heavy ? 22 : 10, spd: a.visual.heavy ? 5 : 3.5, dx, dz, cone: 0.45, col: col[0], col2: col[1], life: 0.3, size: a.visual.heavy ? 0.6 : 0.4 });
             fx.light(e.x + dx, 1.4, e.z + dz, a.color, a.visual.heavy ? 90 : 40, 0.2);
-          } else if (a.kind === "recoil") {
-            // The spray in front, the kick of it sending Quill back.
-            fx.cone(e.x, e.z, face, a.cone.range, a.cone.halfAngleDeg * DEG, a.color, 0.5);
-            const half = a.cone.halfAngleDeg * DEG;
-            for (let i = 0; i < 18; i++) {
-              const ang = face + rand(-half, half);
-              p.emit(e.x + Math.sin(ang) * 0.8, 1, e.z + Math.cos(ang) * 0.8, { spd: 9, dx: Math.sin(ang), dz: Math.cos(ang), cone: 0.05, col: col[0], col2: col[1], life: 0.28, size: 0.3 });
-            }
-            p.emit(e.x, 0.3, e.z, { n: 16, spd: 3, dx, dz, cone: 0.7, col: rgb("#cbb89a"), col2: rgb("#5a4a35"), life: 0.4, size: 0.45 });
-          } else if (a.kind === "reflect") {
-            fx.wave(e.x, e.z, 1.6, a.color, 0.3, true);
           } else if (a.kind === "bristle") {
             // Quills up on the side he has turned to the aim.
             const half = a.halfAngleDeg * DEG;
@@ -758,47 +747,6 @@ export class GameView {
           if (e.falling) p.emit(e.x, 0.5, e.z, { n: 70, spd: 9, up: 1.2, vy: 2, col: col[0], col2: col[1], life: 0.9, size: 0.65, drag: 1.5, grav: 7, jit: 2 });
           break;
         }
-        case "projectileBounce": {
-          const a = e.abilityId ? abilityById(e.abilityId) : undefined;
-          p.emit(e.x, 1.15, e.z, { n: 8, spd: 3, col: rgb("#fff4d6"), col2: rgb(a?.color ?? "#e455c8"), life: 0.22, size: 0.28, drag: 3 });
-          this.sound("stone_hit", e.x, e.z, 0.4);
-          break;
-        }
-        case "projectilePierce": {
-          const a = e.abilityId ? abilityById(e.abilityId) : undefined;
-          const owner = state.units.find((u) => u.kind === "champion" && u.team === e.team);
-          fx.boom(e.x, e.z, 1.1, this.palette(owner, state), a?.color ?? 0xffa050);
-          this.shakeAt(e.x, e.z, 0.18);
-          this.sound(a?.sfx?.hit ?? "heavy_hit", e.x, e.z);
-          break;
-        }
-        case "reflect": {
-          const u = unit(e.unit);
-          if (!u) break;
-          overlay.floatText(u.x, 2.8, u.z, "Reflected!", "#f4f0dc", true);
-          fx.wave(u.x, u.z, 2, 0xf4f0dc, 0.25, true);
-          p.emit(e.x, 1.15, e.z, { n: 20, spd: 5, col: rgb("#f4f0dc"), col2: rgb("#e455c8"), life: 0.3, size: 0.32, drag: 3 });
-          this.sound("counter_trigger", u.x, u.z, 0.8);
-          break;
-        }
-        case "trapSet": {
-          // Set in plain sight: everybody sees where it goes.
-          const a = abilityById(e.abilityId);
-          fx.wave(e.x, e.z, e.radius, a?.color ?? 0xe455c8, 0.3);
-          this.sound(a?.sfx?.fire, e.x, e.z);
-          break;
-        }
-        case "trapEnd": {
-          // Only a sprung trap is shown going off; one that wears out unseen must not give away where it was.
-          if (!e.sprung) break;
-          const a = abilityById(e.abilityId);
-          p.emit(e.x, 0.4, e.z, { n: 26, spd: 4, up: 0.8, col: rgb("#e8e6dc"), col2: rgb("#3a3a34"), life: 0.35, size: 0.35, drag: 3 });
-          fx.wave(e.x, e.z, 1.4, a?.color ?? 0xffffff, 0.25, true);
-          overlay.floatText(e.x, 2.6, e.z, (a?.name ?? "Trap") + "!", a?.color ?? "#ffffff", true);
-          this.sound(a?.sfx?.hit, e.x, e.z);
-          this.shakeAt(e.x, e.z, 0.15);
-          break;
-        }
         case "zoneSpawn": {
           const a = abilityById(e.abilityId);
           fx.wave(e.x, e.z, e.radius, a?.color ?? 0xff5c8a, 0.3);
@@ -873,13 +821,6 @@ export class GameView {
             // Broth steam: a thick cloud where the veil began. It stays visible, so the enemy knows where it started.
             p.emit(u.x, 0.6, u.z, { n: 60, spd: 2.2, vy: 1.4, col: rgb("#fff4f6"), col2: rgb("#c9a7b4"), life: 1.6, size: 1.1, drag: 2.5, jit: 1.2 });
             fx.disc(u.x, u.z, 2, 0xffe3ec, 1.2, 0.35);
-          }
-          if (e.status === "reflect") {
-            // Quills up all round.
-            for (let i = 0; i < 16; i++) {
-              const ang = (i / 16) * Math.PI * 2;
-              p.emit(u.x + Math.sin(ang) * 0.6, 1.2, u.z + Math.cos(ang) * 0.6, { spd: 2.5, dx: Math.sin(ang), dz: Math.cos(ang), cone: 0.05, col: rgb("#f4f0dc"), col2: rgb("#e455c8"), life: 0.3, size: 0.3 });
-            }
           }
           if (e.status === "hover") {
             fx.wave(u.x, u.z, 1.4, 0xb9a4ff, 0.35);
@@ -1231,25 +1172,6 @@ export class GameView {
           this.shakeAt(t.x, t.z, 0.3);
           break;
         }
-        case "swap": {
-          const col = this.palette(unit(e.unit), state);
-          for (const [x, z] of [
-            [e.ax, e.az],
-            [e.bx, e.bz],
-          ] as const) {
-            p.emit(x, 1, z, { n: 30, spd: 3, up: 0.6, vy: 0.5, col: col[0], col2: col[1], life: 0.45, size: 0.5, drag: 2, jit: 0.7 });
-            fx.wave(x, z, 1.5, 0xb9a4ff, 0.3, true);
-          }
-          fx.line(e.ax, e.az, e.bx, e.bz, 0.12, 0xb9a4ff, 0.3, 0.7);
-          break;
-        }
-        case "lift":
-          p.emit(e.x, 0.5, e.z, { n: 18, spd: 1.5, vy: 3, col: rgb("#e6dcff"), col2: rgb("#5b3fb3"), life: 0.5, size: 0.38, jit: 0.5 });
-          break;
-        case "release":
-          if (e.thrown) this.sound("hook_throw", e.x, e.z);
-          else this.sound("crate_bump", e.x, e.z, 0.6);
-          break;
         case "crateBump":
           p.emit(e.x, 0.4, e.z, { n: 10, spd: 2.5, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.4, jit: 0.6 });
           this.sound("crate_bump", e.x, e.z);

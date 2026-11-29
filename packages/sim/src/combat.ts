@@ -29,11 +29,6 @@ export type Target = Unit | "orb";
 
 /** A forced movement with less than this left is over (numerical: 0.2 s is not a whole number of ticks in floating point). */
 const FORCED_EPS = 1e-9;
-/** Gap left between a champion and the crate it puts down or throws (numerical, so they do not start overlapped). */
-const HELD_GAP = 0.15;
-/** Where a released crate goes when the spot in front is taken: angles from the facing, tried in this order. */
-const RELEASE_TURNS = [0, Math.PI / 2, -Math.PI / 2, Math.PI, Math.PI / 4, -Math.PI / 4, (3 * Math.PI) / 4, (-3 * Math.PI) / 4];
-
 const clearGroundDash = (ctx: Ctx, t: Unit): void => {
   if (t.kind === "champion") {
     t.dash = null;
@@ -52,7 +47,7 @@ export interface HurtOptions {
    * it decides which side of a bristling champion the hit lands on.
    */
   from?: { x: number; z: number };
-  /** A ground strike (a blast, a line along the floor, a leap landing, a trap): it comes from below, so no stance turns it. */
+  /** A ground strike (a blast, a leap landing): it comes from below, so no stance turns it. */
   ground?: boolean;
   /** Leaves no quills (OnHit.barbs): another shot of the same spray already left its one in this target. */
   noBarbs?: boolean;
@@ -201,36 +196,10 @@ function companionDie(ctx: Ctx, c: CompanionUnit, credit: ChampionUnit | undefin
   }
 }
 
-/** Puts the crate a champion holds back on the field in front of it; `speed` > 0 throws it along (dx, dz). */
-export function releaseHeld(ctx: Ctx, u: ChampionUnit, dx = Math.sin(u.face), dz = Math.cos(u.face), speed = 0): void {
-  const held = u.held;
-  u.held = null;
-  const o = held ? ctx.state.obstacles.find((q) => q.id === held.id) : undefined;
-  if (!o || o.heldBy !== u.id) return;
-  o.heldBy = -1;
-  o.alive = true;
-  const reach = u.radius + o.radius + HELD_GAP;
-  // In front of the holder, unless that spot is beyond the arena wall or inside an obstacle: then the nearest free
-  // spot around the holder, so a crate is never passed through a wall.
-  const free = (x: number, z: number): boolean =>
-    !wallPenetration(x, z, rules.obstacles.crateWallMargin) &&
-    !ctx.state.obstacles.some((q) => q !== o && obstaclePenetration(q, x, z, o.radius));
-  const facing = Math.atan2(dx, dz);
-  const turn = RELEASE_TURNS.find((t) => free(u.x + Math.sin(facing + t) * reach, u.z + Math.cos(facing + t) * reach)) ?? 0;
-  o.x = u.x + Math.sin(facing + turn) * reach;
-  o.z = u.z + Math.cos(facing + turn) * reach;
-  o.vx = dx * speed;
-  o.vz = dz * speed;
-  o.pusher = speed > 0 ? u.id : -1;
-  o.pusherTeam = speed > 0 ? u.team : -1;
-  ctx.events.push({ t: "release", unit: u.id, obstacle: o.id, x: o.x, z: o.z, thrown: speed > 0 });
-}
-
 function die(ctx: Ctx, u: ChampionUnit): void {
   u.dead = true;
   u.deadTime = 0;
   cancelCast(ctx, u);
-  releaseHeld(ctx, u);
   u.channel = null;
   u.forced = null;
   u.leap = null;

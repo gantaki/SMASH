@@ -31,7 +31,6 @@ export type StatusId =
   | "counter"
   | "veil"
   | "hover"
-  | "reflect"
   | "bristle";
 
 /**
@@ -57,7 +56,7 @@ export type StatusStacking = "longest" | "strongest" | "replace";
  * ends soonest, so a short status cuts in ahead of a long one and gives the slot back when it is over.
  * - 4: the unit can do nothing (stun).
  * - 3: what the unit can do, or what hitting it does, is different right now (silence, root, disarm; invulnerable,
- *   unstoppable, a guard, a counter, a reflect, a bristle).
+ *   unstoppable, a guard, a counter, a bristle).
  * - 2: worth knowing while nothing of rank 3 is going on (a mark and its stacks, an empowered strike, a veil, a float).
  * - 1: what lingers in the background (slow, burn, haste, regen).
  * - 0: no tag; it is drawn elsewhere (a shield, on the health bar itself).
@@ -75,7 +74,7 @@ export const LABEL_MAX_LETTERS_HARD = 7;
 export interface StatusBlocks {
   /** Walking. Forced movement (knockback, pull, a charge carrying it) still moves it. */
   move?: boolean;
-  /** Mobility abilities (blink, leap, dash, scurry, swap). */
+  /** Mobility abilities (blink, leap, dash, scurry, roll). */
   mobility?: boolean;
   /** Every ability except the basic attack, the companion command included. */
   abilities?: boolean;
@@ -165,8 +164,6 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   veil: { category: "stance", stacking: "replace", blocks: {}, label: "hidden", color: "#ffd0de", rank: 2 },
   /** HoverAbility: off the ground (no knockback, pull or fall) and cannot cast. Moves at its moveMultiplier. */
   hover: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, label: "float", color: "#b9a4ff", rank: 2 },
-  /** ReflectAbility: enemy projectiles that touch the unit go back at the shooter. Moves at the ability's moveMultiplier. */
-  reflect: { category: "stance", stacking: "replace", blocks: {}, label: "mirror", color: "#ff7ad9", rank: 3 },
   /**
    * BristleAbility: direct hits that come from inside the ability's arc (around the facing) take its `reduction` less
    * off and are answered with a volley. Cannot attack or cast; walks at the ability's moveMultiplier, turns slowly.

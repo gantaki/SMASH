@@ -30,13 +30,6 @@ interface Clock {
 }
 
 /**
- * Holding a crate is an action, not a status, but it has a clock worth seeing (the crate is put down when it runs
- * out). It shows only while no status does. A knockback or a pull has no tag: it is over before a word could be
- * read, and the slam that follows brings its own.
- */
-export const CRATE_TAG = { key: "crate", text: "crate", color: "#d9a066", rank: 1 } as const satisfies Omit<Tag, "left">;
-
-/**
  * An action that gives the immunity a status gives reads as that status: a brace is invulnerable and an unstoppable
  * channel is unstoppable, to the sim (isInvulnerable, isUnstoppable) and so to whoever is looking at the champion.
  */
@@ -71,10 +64,6 @@ export function unitTag(u: Unit): Tag | null {
     if (best && (def.rank < best.rank || (def.rank === best.rank && clock.time >= bestTime))) continue;
     best = { key: id, text: def.amount === "stacks" && s ? `${def.label} ×${s.amount}` : def.label, color: def.color, rank: def.rank, left: share(clock) };
     bestTime = clock.time;
-  }
-  if (!best && u.kind === "champion" && u.held) {
-    const lift = Object.values(getChampion(u.champion).abilities).find((a) => a?.kind === "lift");
-    return { ...CRATE_TAG, left: share({ time: u.held.time, total: lift?.kind === "lift" ? lift.holdTime : u.held.time }) };
   }
   return best;
 }

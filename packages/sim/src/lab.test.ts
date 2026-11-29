@@ -1,6 +1,6 @@
 // The training range's mechanics lab (GAME_DESIGN §2.6): floor surfaces and interactive objects, one scenario each.
 import { describe, expect, it, onTestFinished } from "vitest";
-import { arena, lab, lune, pyra, rules, surfaces, type Ability } from "@smash/content";
+import { arena, lab, pyra, rules, surfaces } from "@smash/content";
 import { knock } from "./combat.ts";
 import { hasStatus, setStatus, statusOf } from "./status.ts";
 import type { Ctx } from "./context.ts";
@@ -281,40 +281,6 @@ describe("mechanics lab", () => {
       expect(Math.hypot(s.a.x - start.x, s.a.z - start.z)).toBeLessThan(0.05);
       expect(crate.z).toBeGreaterThan(s.a.z);
       expect(crate.z - s.a.z).toBeLessThan(3);
-    });
-
-    it("a lit barrel lifted overhead keeps burning and goes off in the holder's hands", () => {
-      // Lift left Lune's kit when Ebb took her right click; the kind stays in the game and is tested on her here.
-      const kit = lune.abilities as { secondary?: Ability };
-      const ebb = kit.secondary;
-      kit.secondary = {
-        kind: "lift",
-        id: "test.labLift",
-        name: "Lift",
-        description: "",
-        icon: "lift",
-        cooldown: 5,
-        castTime: 0.25,
-        castMoveMultiplier: 0.7,
-        range: 9,
-        pickRadius: 2.5,
-        holdTime: 2,
-        throwSpeed: 17,
-        color: "#b9a4ff",
-      };
-      onTestFinished(() => void (kit.secondary = ebb));
-      const s = labScene("lune");
-      const barrel = s.state.obstacles.find((o) => o.explosive)!;
-      place(s.a, barrel.x, barrel.z + 2);
-      barrel.hp = 0;
-      barrel.fuse = rules.barrel.fuse;
-      s.input.aim = { x: barrel.x, z: barrel.z };
-      s.input.press = ["secondary"];
-      const ev = s.run(rules.barrel.fuse + 0.2);
-      expect(of(ev, "lift").length).toBe(1);
-      expect(of(ev, "explosion").some((e) => e.id === barrel.id)).toBe(true);
-      expect(s.a.held).toBeNull();
-      expect(barrel.heldBy).toBe(-1);
     });
 
     it("hot stone takes an enemy's burn over, so the floor's damage is nobody's credit", () => {
