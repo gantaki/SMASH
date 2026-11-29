@@ -243,7 +243,10 @@ CONFIGS = {
             "slam": ("anim_out/*.glb", "Charged_Ground_Slam", (26, 50)),
             # Knee up and a stomp into a crouch (Angry_Ground_Stomp only waved its arms, the feet never left the floor).
             "stomp": ("anim_out2/*.glb", "Angry_Ground_Stomp_2", (6, 26)),
-            "brace": ("anim_out/*.glb", "Block1", (0, 30)),
+            # Guard up: the frames after 18 lower it, and the client holds the last frame while the brace lasts.
+            "brace": ("anim_out/*.glb", "Block1", (0, 18)),
+            # The Ram: hunched, shoulder first (Standard_Forward_Charge swung the maul overhead).
+            "ram": ("anim_out3/*.glb", "Male_Head_Down_Charge"),
             "hit": ("anim_out/*.glb", "Hit_Reaction", (0, 26)),
         },
         # The maul rides the hand at one angle; "bend" tilts it per clip about the hand's axis MAUL_TILT (+ toward the
@@ -263,6 +266,8 @@ CONFIGS = {
             "slam": {"bend": ("RightHand", MAUL_TILT, -70, [(36, 0), (41, 1)])},
             "stomp": {"yaw": -40, "bend": ("RightHand", MAUL_TILT, 25, [(14, 0), (18, 1), (21, 1), (25, 0)])},
             "brace": {"yaw": 30, "drop": -0.037},
+            # The charge pumps the maul overhead and down through the floor: carried on the shoulder as in the run.
+            "ram": {"arms": {"Left": 0.1}, "bend": ("RightHand", MAUL_TILT, -125, [(0, 1)])},
             "hit": {"yaw": 50, "drop": -0.037},
         },
     },

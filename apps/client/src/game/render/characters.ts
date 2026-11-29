@@ -23,7 +23,8 @@ import type { Gait } from "./animator.ts";
  *   are respaced to loop on whole frames (anim_import.py "loop": 24.8 -> 25 and 15.2 -> 15 frames), which slows the
  *   walk by 0.8% and speeds the run by 1.3% against the source clips' measurement.
  * - `abilities`: ability id -> clip it plays, or the clip and where in it the blow falls (`strike`, a fraction of the
- *   clip; Units.ts assumes one when not given). A channel's clip with `hold` is a pose kept to the channel's end.
+ *   clip; Units.ts assumes one when not given). A channel's, dash's or brace's clip with `hold` is kept on its last
+ *   pose to the state's end (a dash's and a brace's are fitted to its length).
  *   Abilities not listed play nothing of their own.
  */
 export interface ModelAnim {
@@ -108,11 +109,13 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       gait: { walk: 2.18, run: 7.5 },
       abilities: {
         // Measured with clip_review.py: the maul's head meets the floor at frame 15 of 18 (the swing from overhead),
-        // at 15.5 of 24 (the kneeling slam); the stomping foot lands at 10 of 20.
+        // at 15.5 of 24 (the kneeling slam); the stomping foot lands at 10 of 20. The Ram's charge and the Stoneskin
+        // guard last as long as the dash and the brace.
         "cairn.maul": { clip: "attack", strike: 0.83 },
+        "cairn.ram": { clip: "ram", hold: true },
         "cairn.shatter": { clip: "slam", strike: 0.65 },
         "cairn.raiseWall": { clip: "stomp", strike: 0.5 },
-        "cairn.stoneskin": "brace",
+        "cairn.stoneskin": { clip: "brace", hold: true },
         "cairn.colosseum": { clip: "stomp", strike: 0.5 },
       },
     },

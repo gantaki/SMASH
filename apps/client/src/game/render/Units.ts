@@ -442,9 +442,9 @@ export class ChampionView {
   private readonly animator: Animator | null;
   /** The ability whose clip already started with its wind-up (cast, leap, channel): its release does not restart it. */
   private clipFor: string | null = null;
-  /** The channel seen last frame, to let its held pose go when it ends. */
-  private lastChannel: ChampionUnit["channel"] = null;
-  /** The cast, leap or channel seen last frame, to notice when a new one starts. */
+  /** The channel, dash or brace seen last frame, to let its held pose go when it ends. */
+  private lastHeld: object | null = null;
+  /** The cast, leap, channel, dash or brace seen last frame, to notice when a new one starts. */
   private lastAction: object | null = null;
   private moving = false;
   private readonly bubble: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -552,6 +552,8 @@ export class ChampionView {
       this.clipFor = null;
       return;
     }
+    // A held clip belongs to the channel, dash or brace the ability starts: animate() plays it for as long as that lasts.
+    if (abilityClip(this.rig.anim?.setup, a.id)?.hold) return;
     this.playClip(a);
   }
 
@@ -593,27 +595,32 @@ export class ChampionView {
 
   /**
    * Animated models: locomotion from the ground speed, and an ability's clip from the start of its wind-up (a cast),
-   * its jump or its channel, timed so the blow lands as the ability goes off.
+   * its jump, its channel, dash or brace, timed so the blow lands as the ability goes off.
    */
   private animate(u: ChampionUnit, speed: number, dt: number): void {
     const animator = this.animator!;
-    const action = u.cast ?? u.leap ?? u.channel;
+    // States with an end the clip waits for: a channel, a dash (the Ram) or a brace (Stoneskin).
+    const timed = u.dash ?? u.brace;
+    const held = u.channel ?? timed;
+    const action = u.cast ?? u.leap ?? held;
     if (action && action !== this.lastAction) {
       const a = this.champion.abilities[action.slot];
       const entry = a && abilityClip(this.rig.anim?.setup, a.id);
       if (a && entry) {
         // A cast's blow lands as the wind-up ends: the clip is stretched so its strike point falls there.
-        // A channel's clip is a pose reached quickly and held for as long as the channel lasts.
-        if (u.channel && entry.hold) this.playClip(a, CLIP_MIN, true);
-        else {
+        // A held clip is kept on its last pose until the state ends: a channel's is reached quickly, a dash's or a
+        // brace's is fitted to the state's length. It plays with its state only, not in the wind-up before it.
+        if (entry.hold) {
+          if (action === held) this.playClip(a, action === timed ? timed.time : CLIP_MIN, true);
+        } else {
           const duration = u.cast ? u.cast.total / (entry.strike ?? CLIP_STRIKE) : u.leap ? u.leap.duration : "duration" in a ? a.duration : CLIP_INSTANT;
           this.playClip(a, duration);
+          this.clipFor = a.id;
         }
-        this.clipFor = a.id;
       }
     }
-    if (!u.channel && this.lastChannel) animator.release();
-    this.lastChannel = u.channel;
+    if (!held && this.lastHeld) animator.release();
+    this.lastHeld = held;
     this.lastAction = action;
     animator.locomote(speed);
     animator.update(dt);
@@ -656,14 +663,16 @@ export class ChampionView {
       body.rotation.x = -k * 1.45;
       root.position.y = -k * 0.2;
     } else {
-      // Leaning into a charge or banking sideways into a scurry.
-      body.rotation.x = u.dash ? 0.45 : 0;
+      // Leaning into a charge or banking sideways into a scurry. A charge with a clip of its own (the Ram) leans in
+      // the clip and drives the legs too: the champion is not running then, it is carried by the dash.
+      const charge = !!u.dash && !!this.animator && !!abilityClip(this.rig.anim?.setup, this.champion.abilities[u.dash.slot]?.id ?? "");
+      body.rotation.x = u.dash && !charge ? 0.45 : 0;
       body.rotation.z = u.scurry ? 0.32 : 0;
       const spinning = !!u.channel;
       this.spin = spinning ? this.spin + dt * 16 : 0;
       body.rotation.y = pose.face + this.spin;
       const speed = Math.hypot(u.vx, u.vz);
-      const moving = speed > 0.6 && !u.leap;
+      const moving = speed > 0.6 && !u.leap && !charge;
       this.moving = moving;
       if (this.animator) this.animate(u, moving ? speed : 0, dt);
       else body.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.06 : 0;
