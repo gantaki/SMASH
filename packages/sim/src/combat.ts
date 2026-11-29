@@ -214,7 +214,7 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   u.scurry = null;
   u.brace = null;
   clearStatuses(u);
-  u.buffer = null;
+  u.buffer = [];
   ctx.events.push({ t: "death", unit: u.id });
 }
 

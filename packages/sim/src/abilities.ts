@@ -219,7 +219,7 @@ export function cancelAction(ctx: Ctx, u: ChampionUnit): boolean {
     ctx.events.push({ t: "channelEnd", unit: u.id });
   }
   u.cancelLock = rules.cancelCast.cooldown;
-  u.buffer = null;
+  u.buffer = [];
   return true;
 }
 
