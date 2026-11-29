@@ -67,6 +67,7 @@ export const grakk: Champion = {
       // A third of a tile's health: the third landing on the same spot goes through the floor.
       landing: { radius: 2.4, onHit: { damage: 14, status: [{ id: "slow", duration: 1.5, amount: 0.4 }] }, floorDamage: 34, cratePush: 7 },
       color: GOLD,
+      vfx: { hit: "grakk_leap_land" },
       sfx: { fire: "leap", hit: "ground_slam" },
     },
     e: {
@@ -101,6 +102,7 @@ export const grakk: Champion = {
       punish: { damage: 12, status: [{ id: "stun", duration: 0.75 }] },
       empowerDuration: 3,
       color: GOLD,
+      vfx: { fire: "grakk_counter_stance", hit: "grakk_counter_hit" },
       sfx: { fire: "counter_stance", hit: "counter_trigger" },
     },
     companion: {
@@ -131,6 +133,7 @@ export const grakk: Champion = {
       unstoppable: true,
       onTick: { damage: 7 },
       color: GOLD,
+      vfx: { loop: "grakk_whirlwind_loop", tick: "grakk_whirlwind_tick", end: "grakk_whirlwind_end" },
       sfx: { cast: "ult_cast", fire: "whirlwind", hit: "blade_hit" },
     },
   },

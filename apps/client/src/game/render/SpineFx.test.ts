@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { champions } from "@smash/content";
+import { champions, type Champion } from "@smash/content";
 import { BlendMode, MeshAttachment, MixBlend, MixDirection, Physics, RegionAttachment, Skeleton } from "@esotericsoftware/spine-core";
 import { describe, expect, it } from "vitest";
 import { billboardAxes, floorAxes, parseSpine } from "./SpineFx.ts";
-import { SPINE_VFX, isSpineVfx, spineFiles } from "./vfx/spineManifest.ts";
+import { SPINE_VFX, isSpineVfx, spineFiles, type SpineEffectDef } from "./vfx/spineManifest.ts";
 
 const assets = join(import.meta.dirname, "../../../../../assets/vfx");
 const read = (file: string) =>
@@ -13,10 +13,22 @@ const read = (file: string) =>
 describe("spine effects", () => {
   it("every vfx id in ability data is in the manifest", () => {
     const missing: string[] = [];
-    for (const c of Object.values(champions))
-      for (const a of Object.values(c.abilities))
-        for (const id of [a.vfx?.fire, a.vfx?.hit]) if (id && !isSpineVfx(id)) missing.push(`${a.id}: ${id}`);
+    const wrong: string[] = [];
+    for (const c of Object.values(champions)) {
+      for (const a of Object.values(c.abilities)) {
+        for (const id of Object.values(a.vfx ?? {})) if (!isSpineVfx(id)) missing.push(`${a.id}: ${id}`);
+        // Only the `loop` hook is held; every other hook plays once and must end by itself.
+        for (const [hook, id] of Object.entries(a.vfx ?? {}))
+          if (isSpineVfx(id) && !!(SPINE_VFX[id] as SpineEffectDef).loop !== (hook === "loop")) wrong.push(`${a.id}.${hook}: ${id}`);
+      }
+      const pet: Champion = c;
+      for (const id of Object.values(pet.companion?.vfx ?? {})) {
+        if (!isSpineVfx(id)) missing.push(`${c.id} companion: ${id}`);
+        else if ((SPINE_VFX[id] as SpineEffectDef).loop) wrong.push(`${c.id} companion: ${id}`);
+      }
+    }
     expect(missing).toEqual([]);
+    expect(wrong).toEqual([]);
   });
 
   it("every manifest entry names an animation its skeleton has, and the skeleton loads with its one-page atlas", () => {
@@ -29,7 +41,7 @@ describe("spine effects", () => {
     }
   });
 
-  it("an effect shows something on its first frame and nothing after its last", () => {
+  it("an effect shows something on its first frame, and a one-shot nothing after its last", () => {
     for (const [id, def] of Object.entries(SPINE_VFX)) {
       const { data } = read(def.file);
       const animation = data.findAnimation(def.animation)!;
@@ -45,7 +57,9 @@ describe("spine effects", () => {
       };
       // The game plays an effect on the event's own frame: nothing may be waiting for a later one.
       expect(visibleAt(0), `${id} at 0`).toBeGreaterThan(0);
-      expect(visibleAt(animation.duration), `${id} at its end`).toBe(0);
+      // A one-shot leaves nothing behind; a loop is as full at its seam as anywhere.
+      if ((def as SpineEffectDef).loop) expect(visibleAt(animation.duration), `${id} at its seam`).toBeGreaterThan(0);
+      else expect(visibleAt(animation.duration), `${id} at its end`).toBe(0);
     }
   });
 

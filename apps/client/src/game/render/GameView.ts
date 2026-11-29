@@ -161,6 +161,8 @@ export class GameView {
     scene.add(this.reticle);
 
     this.spine = new SpineFx(scene);
+    // A channel's own effect turns around the champion for as long as the channel lasts.
+    this.fx.onChannel = (id, x, z, a) => this.spine.hold(a.vfx?.loop, id, this.camera, x, z);
     this.spine.load().catch((err) => console.warn("Spine effects failed to load; falling back to particles", err));
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
@@ -628,7 +630,7 @@ export class GameView {
           } else if (a.kind === "reflect") {
             fx.wave(e.x, e.z, 1.6, a.color, 0.3, true);
           } else if (a.kind === "counter") {
-            fx.wave(e.x, e.z, 1.8, a.color, 0.3);
+            if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz)) fx.wave(e.x, e.z, 1.8, a.color, 0.3);
           } else if (a.kind === "channel") {
             fx.wave(e.x, e.z, a.radius, a.color, 0.4, true);
           } else if (a.kind === "scurry") {
@@ -880,9 +882,17 @@ export class GameView {
           const u = unit(e.unit);
           if (!u) break;
           overlay.floatText(u.x, 2.8, u.z, "Countered!", "#ffe066", true);
-          p.emit(u.x, 1.1, u.z, { n: 44, spd: 7, up: 0.5, col: GOLDEN[0], col2: GOLDEN[1], life: 0.5, size: 0.45, drag: 3 });
-          fx.wave(u.x, u.z, 2.6, GOLD, 0.3, true);
-          fx.disc(u.x, u.z, 1.6, GOLD, 0.25, 0.5);
+          // The stance's own answer, turned to whoever struck it; or a burst of gold.
+          const stance = u.kind === "champion" ? Object.values(getChampion(u.champion).abilities).find((a) => a.kind === "counter") : undefined;
+          const by = unit(e.attacker);
+          const cdx = by ? by.x - u.x : 1;
+          const cdz = by ? by.z - u.z : 0;
+          const cd = Math.hypot(cdx, cdz) || 1;
+          if (!this.spine.play(stance?.vfx?.hit, this.camera, u.x, u.z, cdx / cd, cdz / cd)) {
+            p.emit(u.x, 1.1, u.z, { n: 44, spd: 7, up: 0.5, col: GOLDEN[0], col2: GOLDEN[1], life: 0.5, size: 0.45, drag: 3 });
+            fx.wave(u.x, u.z, 2.6, GOLD, 0.3, true);
+            fx.disc(u.x, u.z, 1.6, GOLD, 0.25, 0.5);
+          }
           this.sound("counter_trigger", u.x, u.z);
           break;
         }
@@ -910,7 +920,7 @@ export class GameView {
         }
         case "leapLand": {
           const a = abilityById(e.abilityId);
-          fx.boom(e.x, e.z, e.radius, this.palette(unit(e.unit), state), a?.color ?? GOLD);
+          if (!this.spine.play(a?.vfx?.hit, this.camera, e.x, e.z, 1, 0)) fx.boom(e.x, e.z, e.radius, this.palette(unit(e.unit), state), a?.color ?? GOLD);
           this.shakeAt(e.x, e.z, 0.4);
           this.sound(a?.sfx?.hit, e.x, e.z);
           break;
@@ -939,9 +949,16 @@ export class GameView {
         }
         case "channelTick": {
           const a = abilityById(e.abilityId);
-          fx.whirl.tick(e.x, e.z, e.radius, a?.color ?? GOLD);
-          fx.disc(e.x, e.z, e.radius, a?.color ?? GOLD, 0.2, 0.22);
+          if (!this.spine.play(a?.vfx?.tick, this.camera, e.x, e.z, 1, 0)) fx.disc(e.x, e.z, e.radius, a?.color ?? GOLD, 0.2, 0.22);
           this.sound("cleave", e.x, e.z, 0.7);
+          break;
+        }
+        case "channelEnd": {
+          // The spin stops: its blades fly apart.
+          const u = unit(e.unit);
+          if (u?.kind !== "champion") break;
+          const a = Object.values(getChampion(u.champion).abilities).find((x) => x.kind === "channel");
+          this.spine.play(a?.vfx?.end, this.camera, u.x, u.z, 1, 0);
           break;
         }
         case "fall": {
@@ -1045,8 +1062,16 @@ export class GameView {
             p.emit(c.x, 1.8, c.z, { n: 7, spd: 2, col: rgb("#ffcc66"), col2: rgb("#cc3305"), life: 0.3, size: 0.32 });
             this.sound("wisp_shot", c.x, c.z);
           } else {
-            p.emit(e.x, 1, e.z, { n: e.heavy ? 24 : 10, spd: e.heavy ? 4 : 2.5, col: SPARK[0], col2: SPARK[1], life: 0.35, size: e.heavy ? 0.45 : 0.32, jit: 0.3 });
-            if (e.heavy) fx.wave(e.x, e.z, 1.4, 0xffffff, 0.28, true);
+            // The companion's own bite or pounce effect, along its lunge; or sparks.
+            const owner = c.kind === "companion" ? state.units.find((o) => o.kind === "champion" && o.id === c.owner) : undefined;
+            const vfx = owner?.kind === "champion" ? getChampion(owner.champion).companion?.vfx : undefined;
+            const bdx = e.x - c.x;
+            const bdz = e.z - c.z;
+            const bd = Math.hypot(bdx, bdz);
+            if (!(bd > 0 && this.spine.play(e.heavy ? vfx?.command : vfx?.attack, this.camera, e.x, e.z, bdx / bd, bdz / bd))) {
+              p.emit(e.x, 1, e.z, { n: e.heavy ? 24 : 10, spd: e.heavy ? 4 : 2.5, col: SPARK[0], col2: SPARK[1], life: 0.35, size: e.heavy ? 0.45 : 0.32, jit: 0.3 });
+              if (e.heavy) fx.wave(e.x, e.z, 1.4, 0xffffff, 0.28, true);
+            }
             this.sound("hound_bite", e.x, e.z, e.heavy ? 1 : 0.6);
           }
           break;

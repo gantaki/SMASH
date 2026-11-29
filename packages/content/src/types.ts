@@ -78,12 +78,24 @@ export interface AbilitySfx {
 }
 
 /**
- * Spine effect ids resolved by the client (apps/client/src/game/render/vfx/spineManifest.ts): `fire` when the
- * ability goes off, at the caster; `hit` where it lands on a target. Without one the client draws plain particles.
+ * Spine effect ids resolved by the client (apps/client/src/game/render/vfx/spineManifest.ts). Without one the client
+ * draws plain particles.
+ * - `fire`: when the ability goes off, at the caster;
+ * - `hit`: where it lands (a target struck, a leap's landing, a stance that was struck);
+ * - `loop`, `tick`, `end`: a channel: around the caster for as long as it lasts, on every tick, and when it stops.
  */
 export interface AbilityVfx {
   fire?: string;
   hit?: string;
+  loop?: string;
+  tick?: string;
+  end?: string;
+}
+
+/** Spine effect ids for a companion's own blows: its ordinary attack and the hit of its command. */
+export interface CompanionVfx {
+  attack?: string;
+  command?: string;
 }
 
 interface AbilityCommon {
@@ -517,6 +529,7 @@ export interface CompanionDef {
   /** While it is on the field it sees veiled champions and hidden traps within this many meters (an eye that misses nothing). */
   revealRange?: number;
   color: string;
+  vfx?: CompanionVfx;
 }
 
 /**

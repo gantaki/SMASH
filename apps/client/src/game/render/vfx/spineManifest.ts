@@ -23,6 +23,8 @@ export interface SpineEffectDef {
   offset: number;
   /** Size multiplier for an empowered strike. */
   empoweredScale?: number;
+  /** A seamless loop: it plays for as long as it is held (SpineFx.hold) and follows what holds it. */
+  loop?: boolean;
 }
 
 const grakk = (animation: string, place: SpinePlacement, height: number, offset: number, empoweredScale?: number): SpineEffectDef => ({
@@ -34,6 +36,18 @@ const grakk = (animation: string, place: SpinePlacement, height: number, offset:
   ...(empoweredScale ? { empoweredScale } : {}),
 });
 
+const skill = (animation: string, place: SpinePlacement, height: number, offset = 0, loop = false): SpineEffectDef => ({
+  file: "grakk_skills_fx",
+  animation: `smash_grakk_skills_fx_${animation}`,
+  place,
+  height,
+  offset,
+  ...(loop ? { loop } : {}),
+});
+
+/** Meters above the floor for an effect that belongs to the ground itself (cracks, a landing). */
+const ON_FLOOR = 0.08;
+
 export const SPINE_VFX = {
   // The swing: a crescent in front of Grakk, at axe height. Its arc is drawn around the caster, so no offset.
   grakk_cleave_slash: grakk("cleave_slash", "floor", 1, 0, 1.12),
@@ -43,6 +57,19 @@ export const SPINE_VFX = {
   // The release: at the hand, where the muzzle flash of other projectiles is.
   grakk_harpoon_throw: grakk("harpoon_throw", "floor", 1.15, 0.9),
   grakk_harpoon_hit: grakk("harpoon_hit", "billboard", 1.15, -0.2),
+  // The landing: cracks and a shock ring on the ground, sized to the leap's 2.4 m.
+  grakk_leap_land: skill("leap_land", "floor", ON_FLOOR),
+  // The stance: a ring closing on Grakk at shield height; the answer when it is struck is on his chest.
+  grakk_counter_stance: skill("counter_stance", "floor", 1),
+  grakk_counter_hit: skill("counter_hit", "billboard", 1.3),
+  // The Hound: a bite and the pounce that pins, on the target at the Hound's height.
+  grakk_hound_bite: skill("hound_bite", "billboard", 0.8, -0.2),
+  grakk_hound_pin: skill("hound_pin", "billboard", 1, -0.25),
+  // Whirlwind: the blades turn around Grakk at axe height for as long as he spins (3.2 m), flash on every damage
+  // tick and fly apart when he stops.
+  grakk_whirlwind_loop: skill("whirlwind_loop", "floor", 1, 0, true),
+  grakk_whirlwind_tick: skill("whirlwind_tick", "floor", 1),
+  grakk_whirlwind_end: skill("whirlwind_end", "floor", 1),
 } satisfies Record<string, SpineEffectDef>;
 
 export type SpineVfxId = keyof typeof SPINE_VFX;

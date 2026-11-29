@@ -2,7 +2,7 @@
 // Readability rules (GAME_DESIGN §2): outline = team colour, fill = ability colour, fill progress = time left.
 
 import * as THREE from "three";
-import { abilityById, getChampion, type Ability } from "@smash/content";
+import { abilityById, getChampion, type Ability, type ChannelAbility } from "@smash/content";
 import { chargeLevel, companionPushOf, liftTarget, reach, swapTarget, trapVisibleTo, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
@@ -11,7 +11,6 @@ import { Kit } from "./vfx/kit.ts";
 import { Maelstrom } from "./vfx/Maelstrom.ts";
 import { Meteor } from "./vfx/Meteor.ts";
 import { Ramen } from "./vfx/Ramen.ts";
-import { Whirlwind } from "./vfx/Whirlwind.ts";
 
 const DEG = Math.PI / 180;
 
@@ -92,7 +91,8 @@ export class Fx {
   /** Effects drawn in code (vfx/), on one shared kit. */
   readonly kit: Kit;
   readonly meteor: Meteor;
-  readonly whirl: Whirlwind;
+  /** Called every frame for each champion that is channelling, with where it is drawn: the view hangs the channel's own effect on it. */
+  onChannel: ((unit: number, x: number, z: number, ability: ChannelAbility) => void) | null = null;
   readonly maelstrom: Maelstrom;
   readonly colosseum: Colosseum;
   readonly ramen: Ramen;
@@ -122,7 +122,6 @@ export class Fx {
   ) {
     this.kit = new Kit(particles);
     this.meteor = new Meteor(this.kit);
-    this.whirl = new Whirlwind(this.kit);
     this.maelstrom = new Maelstrom(this.kit);
     this.colosseum = new Colosseum(this.kit);
     this.ramen = new Ramen(this.kit);
@@ -690,15 +689,13 @@ export class Fx {
           if (!v) this.channels.set(u.id, (v = this.makeArea(a.radius, u.team, a.color, false)));
           v.group.position.set(p.x, 0.035, p.z);
           v.group.rotation.y = time * 6;
-          const pal = this.paletteOf(state, u.id, a.color);
-          this.whirl.spin(u.id, p.x, p.z, a.radius, dt, pal.col, a.color);
+          this.onChannel?.(u.id, p.x, p.z, a);
         }
       }
     }
     this.prune(this.casts, seen);
     this.prune(this.leaps, leaping);
     this.prune(this.channels, channelling);
-    this.whirl.retain(channelling);
 
     // Bracing: the area that will be thrown back, filling up as the moment comes.
     seen.clear();
@@ -802,7 +799,7 @@ export class Fx {
     this.prune(this.projectiles, none, (v) => v.chain && this.group.remove(v.chain));
     this.prune(this.grounds, none);
     this.kit.clear();
-    for (const e of [this.meteor, this.whirl, this.maelstrom, this.colosseum, this.ramen]) e.clear();
+    for (const e of [this.meteor, this.maelstrom, this.colosseum, this.ramen]) e.clear();
     this.prune(this.zones, none);
     this.prune(this.traps, none);
     this.prune(this.casts, none);

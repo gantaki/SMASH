@@ -34,8 +34,13 @@ Options:
    draw order in that one mesh by writing premultiplied colour with alpha 0 for additive slots.
 3. **Effects are data.** `render/vfx/spineManifest.ts` maps an id to file, animation, placement (`floor` or
    `billboard`), height, offset and empowered scale. Abilities name ids in `vfx: { fire, hit }` (content stays pure:
-   ids only). An id that is missing or not loaded yet is not played and the caller falls back to particles.
-4. **Authoring contract** (GAME_DESIGN §6): 175 px = 1 m, the blow toward +X, something visible on frame 0, one
+   ids only; a channel also has `loop`, `tick` and `end`, a companion `attack` and `command`). An id that is missing or
+   not loaded yet is not played and the caller falls back to particles.
+4. **One-shots are played, loops are held.** `SpineFx.play` starts an effect that ends by itself. A manifest entry
+   with `loop: true` is driven by `SpineFx.hold`, called every frame by whatever it belongs to (a channel, through
+   `Fx.onChannel`): it follows the position given and is dropped on the first update it was not held for, so there is
+   no handle to leak and a rewind (kill cam) or a round reset cannot leave one behind.
+5. **Authoring contract** (GAME_DESIGN §6): 175 px = 1 m, the blow toward +X, something visible on frame 0, one
    atlas page per file. `SpineFx.test.ts` checks the shipped files against it.
 
 ## Consequences

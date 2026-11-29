@@ -1,0 +1,45 @@
+
+grakk_skills_fx.png
+size: 1060,1414
+filter: Linear,Linear
+pma: false
+smash_grakk_skills_fx/n_cracks
+  bounds: 0,0,495,512
+smash_grakk_skills_fx/n_edge
+  bounds: 497,0,258,482
+smash_grakk_skills_fx/n_cres
+  bounds: 757,0,301,480
+smash_grakk_skills_fx/n_ring_0
+  bounds: 0,514,256,256
+smash_grakk_skills_fx/n_ring_1
+  bounds: 258,514,256,256
+smash_grakk_skills_fx/n_ring_2
+  bounds: 516,514,256,256
+smash_grakk_skills_fx/n_ring_3
+  bounds: 774,514,256,256
+smash_grakk_skills_fx/n_ring_4
+  bounds: 0,772,256,256
+smash_grakk_skills_fx/n_ring_5
+  bounds: 258,772,256,256
+smash_grakk_skills_fx/n_ring_6
+  bounds: 516,772,256,256
+smash_grakk_skills_fx/n_ring_7
+  bounds: 774,772,256,256
+smash_grakk_skills_fx/n_ring_8
+  bounds: 0,1030,256,256
+smash_grakk_skills_fx/n_ring_9
+  bounds: 258,1030,256,256
+smash_grakk_skills_fx/n_rays
+  bounds: 516,1030,242,242
+smash_grakk_skills_fx/n_core
+  bounds: 760,1030,234,234
+smash_grakk_skills_fx/n_glow
+  bounds: 0,1288,124,124
+smash_grakk_skills_fx/n_fog
+  bounds: 126,1288,117,118
+smash_grakk_skills_fx/n_glim
+  bounds: 245,1288,100,100
+smash_grakk_skills_fx/n_cut
+  bounds: 347,1288,510,99
+smash_grakk_skills_fx/n_spark
+  bounds: 859,1288,50,50

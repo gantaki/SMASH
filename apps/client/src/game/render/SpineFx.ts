@@ -66,6 +66,9 @@ interface Instance {
   axes: { x: Vec3; y: Vec3 } | null;
   /** Billboard axes in camera right/up units. */
   screen: { x: [number, number]; y: [number, number] };
+  /** A held loop: who holds it, and whether it was held since the last update. */
+  key?: string;
+  held?: boolean;
 }
 
 /** One skeleton file: its data, its atlas page and the instances playing from it. */
@@ -131,7 +134,11 @@ class SpineSheet {
   play(def: SpineEffectDef, camera: THREE.Camera, x: number, z: number, dx: number, dz: number, scale: number): boolean {
     const animation = this.data.findAnimation(def.animation);
     if (!animation) return false;
-    if (this.live.length >= MAX_INSTANCES) this.pool.push(this.live.shift()!.skeleton);
+    if (this.live.length >= MAX_INSTANCES) {
+      // The oldest one-shot gives way; a held loop is never the one dropped.
+      const n = this.live.findIndex((i) => i.key === undefined);
+      this.pool.push(this.live.splice(n < 0 ? 0 : n, 1)[0]!.skeleton);
+    }
     const skeleton = this.pool.pop() ?? new Skeleton(this.data);
     skeleton.setToSetupPose();
     camera.updateMatrixWorld();
@@ -147,11 +154,36 @@ class SpineSheet {
     return true;
   }
 
+  /**
+   * Keeps the loop `def` playing for `key` at (x, z). Call it every frame while the loop should show: a loop that
+   * was not held since the last update is gone on that update.
+   */
+  hold(key: string, def: SpineEffectDef, camera: THREE.Camera, x: number, z: number): boolean {
+    let it = this.live.find((i) => i.key === key);
+    if (!it) {
+      if (!this.play(def, camera, x, z, 1, 0, 1)) return false;
+      it = this.live[this.live.length - 1]!;
+      it.key = key;
+    }
+    it.origin[0] = x;
+    it.origin[2] = z;
+    it.held = true;
+    return true;
+  }
+
   update(camera: THREE.Camera, dt: number): void {
     for (let n = this.live.length - 1; n >= 0; n--) {
       const it = this.live[n]!;
       it.t += dt;
-      if (it.t > it.animation.duration) this.pool.push(this.live.splice(n, 1)[0]!.skeleton);
+      const loop = it.key !== undefined;
+      if (loop ? !it.held : it.t > it.animation.duration) {
+        this.pool.push(this.live.splice(n, 1)[0]!.skeleton);
+        continue;
+      }
+      if (loop) {
+        it.t %= it.animation.duration;
+        it.held = false;
+      }
     }
     const geo = this.mesh.geometry;
     const pos = geo.attributes.position!.array as Float32Array;
@@ -274,7 +306,19 @@ export class SpineFx {
   play(id: string | undefined, camera: THREE.Camera, x: number, z: number, dx: number, dz: number, empowered = false): boolean {
     if (!isSpineVfx(id)) return false;
     const def: SpineEffectDef = SPINE_VFX[id];
+    if (def.loop) return false;
     return this.sheets.get(def.file)?.play(def, camera, x, z, dx, dz, empowered ? (def.empoweredScale ?? 1) : 1) ?? false;
+  }
+
+  /**
+   * Keeps the looping effect `id` playing for `holder` (a unit id) at (x, z): call it every frame while it should
+   * show. It follows the position given and ends on the first update it was not held for.
+   */
+  hold(id: string | undefined, holder: number, camera: THREE.Camera, x: number, z: number): boolean {
+    if (!isSpineVfx(id)) return false;
+    const def: SpineEffectDef = SPINE_VFX[id];
+    if (!def.loop) return false;
+    return this.sheets.get(def.file)?.hold(`${id}:${holder}`, def, camera, x, z) ?? false;
   }
 
   update(camera: THREE.Camera, dt: number): void {
