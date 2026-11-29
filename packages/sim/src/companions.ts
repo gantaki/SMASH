@@ -314,6 +314,11 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
         if (cmd.kind === "sentry") {
           c.mode = "sentry";
           c.modeTime = cmd.duration;
+        } else if (cmd.kind === "post") {
+          // Where it was sent, it curls up and stays: cover, and something to be thrown into.
+          c.mode = "cover";
+          c.modeTime = cmd.coverTime;
+          ctx.events.push({ t: "companionCover", unit: c.id, x: c.x, z: c.z, duration: cmd.coverTime });
         } else if (cmd.kind === "well") {
           c.mode = "well";
           c.modeTime = cmd.duration;

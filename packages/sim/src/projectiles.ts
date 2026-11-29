@@ -1,6 +1,6 @@
 // Projectiles, delayed ground effects and lingering hazard zones.
 
-import { arena, rules, type CompanionInteraction, type ProjectileSpec, type ZoneSpec } from "@smash/content";
+import { arena, rules, type CompanionInteraction, type FanSpec, type ProjectileSpec, type ZoneSpec } from "@smash/content";
 import { applyOnHit, damageFloor, damageObstacle, damageRim, damageStructuresInArea, hittables, movable, pull, pushCrates, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { rimPenetration, solidAt } from "./floor.ts";
@@ -22,6 +22,8 @@ export interface ProjectileOptions {
   abilityId?: string;
   /** Spawn point, if not the shooter's position. */
   from?: { x: number; z: number };
+  /** The volley it shares its targets with (Projectile.volley). */
+  volley?: number;
 }
 
 export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dirX: number, dirZ: number, opts: ProjectileOptions): Projectile {
@@ -59,11 +61,29 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     bounces: spec.ricochet ?? 0,
     pierce: !!spec.pierce,
     hits: [],
+    volley: opts.volley ?? -1,
+    ox: from.x,
+    oz: from.z,
+    structureDamage: spec.structureDamage ?? spec.onHit.damage,
     inPortal: false,
   };
   state.projectiles.push(p);
   ctx.events.push({ t: "projectileSpawn", id: p.id, owner: owner.id, abilityId: p.abilityId, x: p.x, z: p.z });
   return p;
+}
+
+/**
+ * A fan of projectiles around the direction (dirX, dirZ): FanSpec. One flies along it, the rest `spreadDeg` apart on
+ * both sides. With `onePerTarget` they are one volley: a unit is hit by one of them at most.
+ */
+export function spawnFan(ctx: Ctx, owner: Unit, spec: ProjectileSpec, fan: FanSpec, dirX: number, dirZ: number, opts: ProjectileOptions): void {
+  const base = Math.hypot(dirX, dirZ) < 0.01 ? owner.face : Math.atan2(dirX, dirZ);
+  const volley = fan.onePerTarget ? ctx.state.nextId++ : -1;
+  const first = -Math.floor(fan.count / 2);
+  for (let k = 0; k < fan.count; k++) {
+    const a = base + (first + k) * fan.spreadDeg * DEG;
+    spawnProjectile(ctx, owner, spec, Math.sin(a), Math.cos(a), { ...opts, volley });
+  }
 }
 
 function endProjectile(ctx: Ctx, index: number, reason: ProjectileEndReason): void {
@@ -91,7 +111,7 @@ export function updateProjectiles(ctx: Ctx): void {
     if (wall) {
       if (p.bounces > 0) bounce(ctx, p, wall.nx, wall.nz, wall.depth);
       else {
-        damageRim(ctx, wall.segment, p.onHit.damage, p.x, p.z);
+        damageRim(ctx, wall.segment, p.structureDamage, p.x, p.z);
         endProjectile(ctx, i, "blocked");
         continue;
       }
@@ -141,7 +161,7 @@ export function updateProjectiles(ctx: Ctx): void {
         bounce(ctx, p, pen.nx, pen.nz, pen.depth);
         break;
       }
-      damageObstacle(ctx, o, p.onHit.damage);
+      damageObstacle(ctx, o, p.structureDamage);
       if (o.kind === "crate" && o.alive) {
         if (p.hook && owner) {
           // Yank the crate so that friction stops it just in front of the caster.
@@ -171,12 +191,16 @@ export function updateProjectiles(ctx: Ctx): void {
     let hit = false;
     for (const t of hittables(ctx, p.team)) {
       const key = t === "orb" ? -1 : t.id;
-      if (p.pierce && p.hits.includes(key)) continue;
+      // Already hit: by this shot (it pierces), or by another one of its volley.
+      if ((p.pierce || p.volley >= 0) && p.hits.includes(key)) continue;
       const pos = targetPos(ctx, t);
       if (Math.hypot(p.x - pos.x, p.z - pos.z) >= p.radius + pos.radius) continue;
-      // Pulls drag the target to the caster, knockbacks push along the flight direction.
-      const origin = p.onHit.pull && owner ? owner : { x: p.x - p.vx, z: p.z - p.vz };
+      // Pulls drag the target to the caster, knockbacks push along the flight direction. Whichever shot of a volley
+      // that shares its targets gets there first, the target is thrown straight away from where the volley was fired.
+      const origin = p.onHit.pull && owner ? owner : p.volley >= 0 ? { x: p.ox, z: p.oz } : { x: p.x - p.vx, z: p.z - p.vz };
       applyOnHit(ctx, t, p.onHit, credit ?? owner ?? null, origin.x, origin.z);
+      // The rest of its volley flies through whoever this one hit.
+      if (p.volley >= 0) for (const q of state.projectiles) if (q.volley === p.volley && q !== p) q.hits.push(key);
       // Through and on (the orb still stops it, as it stops every shot): the hit is shown, the shot keeps flying.
       if (p.pierce && t !== "orb") {
         p.hits.push(key);
@@ -263,7 +287,7 @@ export function updateTraps(ctx: Ctx): void {
     if (!victim) continue;
     state.traps.splice(i, 1);
     ctx.events.push({ t: "trapEnd", id: t.id, x: t.x, z: t.z, sprung: true, abilityId: t.abilityId });
-    applyOnHit(ctx, victim, t.onHit, unitById(state, t.owner) ?? null, t.x, t.z);
+    applyOnHit(ctx, victim, t.onHit, unitById(state, t.owner) ?? null, t.x, t.z, { ground: true });
   }
 }
 
@@ -292,7 +316,7 @@ export function updateGrounds(ctx: Ctx): void {
     const owner = unitById(state, g.owner) ?? null;
     for (const t of hittables(ctx, g.team)) {
       const pos = targetPos(ctx, t);
-      if (Math.hypot(pos.x - g.x, pos.z - g.z) < g.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, g.onHit, owner, g.x, g.z);
+      if (Math.hypot(pos.x - g.x, pos.z - g.z) < g.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, g.onHit, owner, g.x, g.z, { ground: true });
     }
     damageStructuresInArea(ctx, g.x, g.z, g.radius, g.onHit.damage);
     damageFloor(ctx, g.x, g.z, g.floorRadius, g.floorDamage);

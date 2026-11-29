@@ -173,6 +173,16 @@ export interface ChampionUnit extends UnitBase {
   scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number } | null;
   /** Braced: takes no damage and no crowd control, cannot move; bursts when the time runs out. */
   brace: { slot: AbilitySlot; time: number } | null;
+  /**
+   * A roll (RollAbility): spinning up on the spot (`spin`, seconds left in `time`), then rolling (`go`) at (vx, vz)
+   * for the seconds left. The direction and the distance are taken from the aim when the spin ends.
+   */
+  roll: { slot: AbilitySlot; phase: "spin" | "go"; time: number; vx: number; vz: number } | null;
+  /**
+   * Bristling (BristleAbility): a hit in the guarded arc is waiting to be answered with a volley, and the seconds
+   * before the next volley may fly.
+   */
+  retaliate: { pending: boolean; timer: number };
   /** The obstacle (a crate) held overhead and the seconds left before it is put down. */
   held: { id: number; time: number } | null;
   /** A volley in progress (ProjectileAbility.burst): shots still to fire and the seconds until the next one. An action, not a status (ADR 0009). */
@@ -257,6 +267,16 @@ export interface Projectile {
   /** Flies on through what it hits; `hits` are the units it has already hit. */
   pierce: boolean;
   hits: number[];
+  /**
+   * Projectiles of one volley that share its targets (FanSpec.onePerTarget) carry the same number, -1 otherwise:
+   * a unit one of them has hit is in the `hits` of all of them, and they fly through it.
+   */
+  volley: number;
+  /** Where the shot was fired from (the shooter's centre). A volley that shares its targets throws them away from here. */
+  ox: number;
+  oz: number;
+  /** Damage to the wall or obstacle that stops it. */
+  structureDamage: number;
 }
 
 export interface GroundEffect {
@@ -528,6 +548,8 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     dash: null,
     scurry: null,
     brace: null,
+    roll: null,
+    retaliate: { pending: false, timer: 0 },
     held: null,
     burst: null,
     charge: 1,
@@ -765,10 +787,10 @@ export const championOfTeam = (state: MatchState, team: Team): ChampionUnit =>
   state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.team === team)!;
 
 /**
- * Moving over the holes rather than into them: a charge, a scurry, a pull or a carry in progress. The floor under it
+ * Moving over the holes rather than into them: a charge, a scurry, a roll, a pull or a carry in progress. The floor under it
  * is checked when the movement ends (terrain.ts).
  */
-export const skimming = (u: Unit): boolean => !!u.forced?.skim || (u.kind === "champion" && (!!u.dash || !!u.scurry));
+export const skimming = (u: Unit): boolean => !!u.forced?.skim || (u.kind === "champion" && (!!u.dash || !!u.scurry || u.roll?.phase === "go"));
 
 /** Off the ground: in the arc of a leap, or floating. Holes, rifts and sliding crates pass under such a champion. */
 export const offGround = (u: Unit): boolean => u.kind === "champion" && (!!u.leap || (u.status.hover?.time ?? 0) > 0);

@@ -48,8 +48,11 @@ export type SimEvent =
       targetKind: TargetKind;
       /** Champion credited with the damage, or -1 (zone, rifts). */
       source: number;
+      /** What the target lost, after damage reduction and a shield. */
       amount: number;
       absorbed: number;
+      /** Taken off the hit by damage reduction (a guard, a bristling back); 0 for an ordinary hit. */
+      reduced: number;
       x: number;
       z: number;
       dot: boolean;
@@ -94,6 +97,8 @@ export type SimEvent =
   | { t: "companionLeave"; unit: number; x: number; z: number }
   /** A rolling companion bounced off something. */
   | { t: "companionBounce"; unit: number; x: number; z: number }
+  /** A companion curled up as cover where it was sent (the `post` command). */
+  | { t: "companionCover"; unit: number; x: number; z: number; duration: number }
   /** A companion lying as cover was knocked on by its owner and rolls again, along (dx, dz). */
   | { t: "companionPush"; unit: number; x: number; z: number; dx: number; dz: number }
   /** A companion opened a gravity well. */
@@ -114,6 +119,14 @@ export type SimEvent =
   | { t: "wellOpen"; id: number; unit: number; x: number; z: number; radius: number; duration: number; abilityId: string }
   | { t: "ringRaise"; id: number; x: number; z: number; radius: number; duration: number; abilityId: string }
   | { t: "line"; unit: number; x0: number; z0: number; x1: number; z1: number; halfWidth: number; abilityId: string }
+  /** A roll's spin is over and it is on its way to (toX, toZ). */
+  | { t: "rollGo"; unit: number; x: number; z: number; toX: number; toZ: number; abilityId: string }
+  /** A roll ran into `target` and threw it on. */
+  | { t: "rollHit"; unit: number; target: number; abilityId: string }
+  /** A roll is over: it arrived, hit someone or something, or was stopped. */
+  | { t: "rollEnd"; unit: number; x: number; z: number }
+  /** A bristling champion answered a hit in its guarded arc with a volley toward (aimX, aimZ). */
+  | { t: "retaliate"; unit: number; x: number; z: number; aimX: number; aimZ: number; abilityId: string }
   /** A charge caught `target` and is carrying it along. */
   | { t: "dashHit"; unit: number; target: number; abilityId: string }
   /** Two things traded places. `target` is a unit id, `obstacle` an obstacle id; the one that does not apply is -1. */
