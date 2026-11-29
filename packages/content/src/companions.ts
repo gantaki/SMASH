@@ -110,6 +110,7 @@ export const kimchiJar: CompanionDef = {
   color: "#ff5c8a",
 };
 
+/** No champion right now (it was Quill's): the sentry that sees through veils and finds traps is kept, and tested. */
 export const owl: CompanionDef = {
   id: "owl",
   name: "Owl",
@@ -133,5 +134,21 @@ export const owl: CompanionDef = {
   },
   command: { kind: "sentry", maxRange: 11, duration: 7, interval: 1, range: 8 },
   revealRange: 6,
+  color: "#c9b48a",
+};
+
+export const hoglet: CompanionDef = {
+  id: "hoglet",
+  name: "Hoglet",
+  nameRu: "Ежонок",
+  hp: 60,
+  radius: 0.65,
+  moveSpeed: 6.5,
+  commandSpeed: 14,
+  flying: false,
+  follow: { angleDeg: 25, distance: 1.5 },
+  attack: { kind: "none" },
+  command: { kind: "post", maxRange: 9, coverTime: 5 },
+  spiked: true,
   color: "#c9b48a",
 };

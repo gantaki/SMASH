@@ -51,6 +51,12 @@ export interface ProjectileVisual {
   /** Core radius in meters (the glow is drawn larger). */
   size: number;
   heavy?: boolean;
+  /**
+   * "quill": drawn as a quill flying point first instead of a glowing ball, with no halo: a long tip in `glow` on a short
+   * root in `core`, `size` its thickest radius and `length` its length in meters.
+   */
+  shape?: "quill";
+  length?: number;
 }
 
 export interface ProjectileSpec {
@@ -68,6 +74,22 @@ export interface ProjectileSpec {
   ricochet?: number;
   /** Flies on through the units it hits (each is hit once); obstacles still stop it. */
   pierce?: boolean;
+  /**
+   * Damage to the wall, obstacle or section of the arena wall that stops it, when that is not the damage of its hit
+   * (a volley of many shots would otherwise open the wall behind the very enemy it is about to throw into it).
+   */
+  structureDamage?: number;
+}
+
+/**
+ * Several projectiles from one shot, `spreadDeg` apart, laid out around the direction of the aim (one of them flies
+ * along it; with an even count the extra one is on one side). `count` × `spreadDeg` = 360 is a ring all round.
+ */
+export interface FanSpec {
+  count: number;
+  spreadDeg: number;
+  /** A unit is hit by one projectile of the volley at most; the rest fly through it. Without it every one that touches hits. */
+  onePerTarget?: boolean;
 }
 
 /** Sound ids resolved by the client (apps/client/src/audio). */
@@ -117,6 +139,8 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
    * at the cursor as it is then. Nothing else can be started until the volley is out; a stun or a shove cuts it short.
    */
   burst?: { count: number; interval: number };
+  /** Every shot is a fan (or a ring) of projectiles instead of one. */
+  fan?: FanSpec;
   throughCompanion?: CompanionInteraction;
 }
 
@@ -227,6 +251,25 @@ export interface DashAbility extends AbilityCommon {
   onHit: OnHit;
   carry: { beyond: number; slamStun?: number; slamDamage?: number };
   cratePush?: number;
+  /** Running into the caster's own resting companion sends it rolling along the charge (see SmashAbility); the charge ends there. */
+  companionPush?: number;
+}
+
+/**
+ * A blow into the ground in front of the caster: a circle of `radius` whose middle is `distance` meters ahead, toward
+ * the aim. It strikes the ground: every floor tile inside takes `floorDamage` (never the one the caster stands on).
+ * `companionPush`: the caster's own companion, if it lies as cover inside the circle (a `roll` command), is sent
+ * rolling again, away from the caster, this many meters. It runs over enemies as on its first roll, and the cover
+ * time it had left keeps running.
+ */
+export interface SmashAbility extends AbilityCommon {
+  kind: "smash";
+  distance: number;
+  radius: number;
+  onHit: OnHit;
+  floorDamage: number;
+  cratePush?: number;
+  companionPush?: number;
 }
 
 /** Stands still and takes no damage and no crowd control for `duration`; then everything around is hit with onHit. */
@@ -400,6 +443,45 @@ export interface TrapAbility extends AbilityCommon {
 }
 
 /**
+ * Curls up and spins on the spot for `windup` seconds, then rolls along the ground toward the aim point as it is at
+ * that moment (`minRange`..`maxRange`). The spin is the telegraph, and part of the ability: the cooldown is paid when
+ * the button is pressed, so it cannot be started and dropped for free. The first enemy in the way takes onHit, thrown
+ * the way the roll goes, and the roll ends there. It stops at anything solid, passes over holes like any ground dash,
+ * and ending on one is a fall. From the start of the spin to the end of the roll the caster is under `guard`.
+ */
+export interface RollAbility extends AbilityCommon {
+  kind: "roll";
+  windup: number;
+  minRange: number;
+  maxRange: number;
+  /** Seconds the full distance takes. */
+  duration: number;
+  /** Fraction of damage not taken from the start of the spin to the end of the roll (status `guard`). */
+  guard: number;
+  onHit: OnHit;
+  cratePush?: number;
+}
+
+/**
+ * A stance: for `duration` the caster turns its guarded side to the aim (`halfAngleDeg` either side of its facing).
+ * A direct hit that comes from inside that arc takes `reduction` less off, and is answered with the `retaliate` volley
+ * along the facing, at most once per `interval`. Ground strikes come from below and are not turned; burns, zones and
+ * slams have no direction. The caster cannot attack or cast meanwhile, walks at `moveMultiplier` and turns at
+ * `turnRateDeg`, so the stance can be walked round. Cancelling (C) drops it.
+ */
+export interface BristleAbility extends AbilityCommon {
+  kind: "bristle";
+  duration: number;
+  moveMultiplier: number;
+  halfAngleDeg: number;
+  /** Fraction of a hit's damage not taken. */
+  reduction: number;
+  /** Degrees per second. */
+  turnRateDeg: number;
+  retaliate: { interval: number; fan: FanSpec; projectile: ProjectileSpec };
+}
+
+/**
  * Puts status effects on the caster, and on every ally within `radius` (0: the caster alone). `cleanse` first removes
  * control and debuffs from all of them. A haste sprint, a team shield, a purge: all data, no new sim code.
  */
@@ -419,6 +501,7 @@ export type Ability =
   | ProjectileAbility
   | GroundAoeAbility
   | ConeAbility
+  | SmashAbility
   | BlinkAbility
   | LeapAbility
   | NovaAbility
@@ -439,6 +522,8 @@ export type Ability =
   | RecoilAbility
   | ReflectAbility
   | TrapAbility
+  | RollAbility
+  | BristleAbility
   | BuffAbility
   | CompanionCommandAbility;
 
@@ -461,14 +546,17 @@ export type CompanionCommand =
    * Curls up for `windup` seconds where it appeared (the telegraph: its path is drawn on the ground), then rolls in a
    * straight line toward the point (at least `minRange`), bouncing off obstacles and the arena wall up to `bounces` times
    * (each bounce adds `bounceExtra` meters to the roll). Enemies it runs into take onHit, knocked the way it rolls.
-   * Where it stops it lies as cover for `coverTime`.
+   * Where it stops it lies as cover for `coverTime`. While it lies there its owner can knock it on with an ability
+   * that has `companionPush` (SmashAbility, DashAbility).
    */
   | { kind: "roll"; windup: number; minRange: number; maxRange: number; bounces: number; bounceExtra: number; onHit: OnHit; coverTime: number }
   /**
    * Flies to the point and becomes a gravity well for `duration`: enemies within `radius` drift toward it at
    * `unitPull` m/s, crates are flung toward it at `cratePull` m/s (and hit enemies on the way, like any flying crate).
    */
-  | { kind: "well"; maxRange: number; duration: number; radius: number; unitPull: number; cratePull: number };
+  | { kind: "well"; maxRange: number; duration: number; radius: number; unitPull: number; cratePull: number }
+  /** Runs to the point and curls up there as solid cover for `coverTime` (it blocks movement and enemy shots, and a body thrown into it is a slam). */
+  | { kind: "post"; maxRange: number; coverTime: number };
 
 export interface CompanionDef {
   id: string;
@@ -485,6 +573,8 @@ export interface CompanionDef {
   follow: { angleDeg: number; distance: number };
   attack: CompanionAttack;
   command: CompanionCommand;
+  /** A body slammed into it while it lies as cover takes rules.spikes.slamDamage on top, like a spiked wall. */
+  spiked?: boolean;
   /** While it is on the field it sees veiled champions and hidden traps within this many meters (an eye that misses nothing). */
   revealRange?: number;
   color: string;

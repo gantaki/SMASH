@@ -11,6 +11,8 @@ const validStatus = (s: StatusSpec, where: string) => {
   if (def.amount) expect(s.amount ?? 0, `${where}: ${s.id} needs an amount`).toBeGreaterThan(0);
   else expect(s.amount, `${where}: ${s.id} takes no amount`).toBeUndefined();
   if (def.amount === "fraction" && s.id === "slow") expect(s.amount!, `${where}: a slow below 100%`).toBeLessThan(1);
+  // Damage reduction is never immunity: that is what `invulnerable` is for.
+  if (s.id === "guard") expect(s.amount!, `${where}: a guard below 100%`).toBeLessThan(1);
   if (s.fading) expect(def.stacking, `${where}: only a "strongest" status can fade`).toBe("strongest");
 };
 
@@ -28,6 +30,7 @@ const onHits = (a: Ability): OnHit[] => {
     case "projectile":
     case "nova":
     case "brace":
+    case "smash":
       return [a.onHit];
     case "groundAoe":
       return a.leaveZone ? [a.onHit, a.leaveZone.onTick] : [a.onHit];
@@ -51,7 +54,10 @@ const onHits = (a: Ability): OnHit[] => {
     case "recoil":
       return [a.cone.onHit];
     case "trap":
+    case "roll":
       return [a.onHit];
+    case "bristle":
+      return [a.retaliate.projectile.onHit];
     default:
       return [];
   }
@@ -80,7 +86,7 @@ describe("champion content", () => {
         const q = c.abilities.q!;
         const e = c.abilities.e!;
         // New defensive or offensive ability kinds get added to these lists together with the kind.
-        expect(q.kind === "counter" || (q.kind === "nova" && !!q.self?.some((s) => s.id === "shield")) || q.kind === "brace" || q.kind === "hover" || q.kind === "gravityWell" || q.kind === "veil" || q.kind === "reflect", q.id).toBe(true);
+        expect(q.kind === "counter" || (q.kind === "nova" && !!q.self?.some((s) => s.id === "shield")) || q.kind === "brace" || q.kind === "hover" || q.kind === "gravityWell" || q.kind === "veil" || q.kind === "reflect" || q.kind === "bristle", q.id).toBe(true);
         expect(e.kind === "cone" || e.kind === "groundAoe" || e.kind === "nova" || e.kind === "line" || e.kind === "trap", e.id).toBe(true);
       });
 
@@ -126,6 +132,24 @@ describe("champion content", () => {
             // A projectile must not skip over a champion between two ticks.
             expect(a.speed / rules.tickRate).toBeLessThan(a.radius + c.stats.radius);
           }
+          for (const fan of a.kind === "projectile" && a.fan ? [a.fan] : a.kind === "bristle" ? [a.retaliate.fan] : []) {
+            expect(fan.count, a.id).toBeGreaterThan(1);
+            expect(fan.spreadDeg, a.id).toBeGreaterThan(0);
+            // At most once round: two projectiles of a fan never fly the same way.
+            expect(fan.count * fan.spreadDeg, a.id).toBeLessThanOrEqual(360);
+          }
+          if (a.kind === "roll") {
+            expect(a.guard, a.id).toBeGreaterThan(0);
+            expect(a.guard, a.id).toBeLessThan(1);
+            expect(a.minRange, a.id).toBeLessThanOrEqual(a.maxRange);
+          }
+          if (a.kind === "bristle") {
+            expect(a.reduction, a.id).toBeGreaterThan(0);
+            expect(a.reduction, a.id).toBeLessThan(1);
+            // A stance that guards every side at once is a shield: it has to leave a side open.
+            expect(a.halfAngleDeg, a.id).toBeLessThan(180);
+            expect(a.retaliate.interval, a.id).toBeGreaterThan(0);
+          }
           if (a.kind === "chargeShot") {
             expect(a.minCharge, a.id).toBeGreaterThan(0);
             expect(a.minCharge, a.id).toBeLessThan(a.castTime ?? 0);
@@ -139,11 +163,15 @@ describe("champion content", () => {
       it("announces whatever can throw an enemy into the abyss: a wind-up, or a short shove from the defensive slot", () => {
         // A shove that comes with no warning is allowed only on Q, the defensive answer, and only a short one.
         const UNANNOUNCED_SHOVE = 3;
+        /** The shortest wind-up a shove is announced with anywhere else in the game (a charge). */
+        const REACTION_TO_SHOVE = 0.2;
         for (const slot of ABILITY_SLOTS) {
           const a = c.abilities[slot]!;
           if (a.kind === "dash") expect(a.castTime ?? 0, a.id).toBeGreaterThan(0);
+          // A roll spins up on the spot first: that is its warning.
+          if (a.kind === "roll") expect(a.windup, a.id).toBeGreaterThan(REACTION_TO_SHOVE);
           const shoves = onHits(a).some((h) => h.knockback !== undefined || h.pull !== undefined);
-          const warned = (a.castTime ?? 0) > 0 || a.kind === "brace" || a.kind === "leap" || a.kind === "counter";
+          const warned = (a.castTime ?? 0) > 0 || a.kind === "brace" || a.kind === "leap" || a.kind === "counter" || a.kind === "roll";
           if (shoves && !warned) {
             expect(slot, a.id).toBe("q");
             for (const h of onHits(a)) if (h.knockback) expect(h.knockback.distance, a.id).toBeLessThanOrEqual(UNANNOUNCED_SHOVE);
@@ -151,6 +179,14 @@ describe("champion content", () => {
         }
         const cmd = c.companion!.command;
         if (cmd.kind === "roll") expect(cmd.windup, c.companion!.id).toBeGreaterThan(0);
+        // A resting companion knocked on shoves without curling up first: the blow that sends it is the warning.
+        for (const slot of ABILITY_SLOTS) {
+          const a = c.abilities[slot]!;
+          if ((a.kind !== "smash" && a.kind !== "dash") || a.companionPush === undefined) continue;
+          expect(cmd.kind, a.id).toBe("roll");
+          expect(a.companionPush, a.id).toBeGreaterThan(0);
+          expect(a.castTime ?? 0, a.id).toBeGreaterThan(0);
+        }
       });
 
       it("keeps every dangerous ability dodgeable (pillar: readable and dodgeable)", () => {
@@ -243,6 +279,11 @@ describe("arena", () => {
           expect(arena.floor.crumbleTime, a.id).toBeGreaterThan(stunOf(a.onHit) + a.radius / slowest);
         }
         if (a?.kind === "line") expect(a.floorDamage, a.id).toBeGreaterThan(0);
+        if (a?.kind === "smash") {
+          expect(a.floorDamage, a.id).toBeGreaterThan(0);
+          // The blow lands in front of the caster, and from under his feet outward: nobody can stand inside its reach.
+          expect(a.radius, a.id).toBeGreaterThanOrEqual(a.distance - c.stats.radius * 2);
+        }
         if (a?.kind === "leap") {
           expect(a.landing.floorDamage, a.id).toBeGreaterThan(0);
           // The one who lands has to get off it too.

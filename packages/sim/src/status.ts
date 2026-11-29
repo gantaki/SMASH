@@ -6,7 +6,10 @@ import { STATUSES, STATUS_IDS, getChampion, type Ability, type AbilitySlot, type
 import { cancelCast, heal, hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { solidAt } from "./floor.ts";
+import { angleDiff } from "./math.ts";
 import { creditOf, unitById, type ChampionUnit, type StatusState, type Unit } from "./state.ts";
+
+const DEG = Math.PI / 180;
 
 /** Why a status came off before (or when) its time ran out. Reported in the statusEnd event. */
 export type StatusEndReason = "expired" | "consumed" | "broken" | "cleansed";
@@ -42,7 +45,7 @@ export const currentSlow = (u: Unit): number => statusStrength(u, "slow");
 export const statusSpeedFactor = (u: Unit): number => (1 - statusStrength(u, "slow")) * (1 + statusStrength(u, "haste"));
 
 /** The stance's ability, when the unit is a champion under it and the slot still holds an ability of that kind. */
-export function stanceAbility<K extends "counter" | "veil" | "hover" | "reflect">(u: Unit, id: K): Extract<Ability, { kind: K }> | undefined {
+export function stanceAbility<K extends "counter" | "veil" | "hover" | "reflect" | "bristle">(u: Unit, id: K): Extract<Ability, { kind: K }> | undefined {
   const slot = statusSlot(u, id);
   if (u.kind !== "champion" || !slot) return undefined;
   const a = getChampion(u.champion).abilities[slot];
@@ -54,6 +57,45 @@ function unstoppableChannel(u: ChampionUnit): boolean {
   if (!u.channel) return false;
   const a = getChampion(u.champion).abilities[u.channel.slot];
   return a?.kind === "channel" && a.unstoppable;
+}
+
+/** What a hit is, as far as damage reduction cares (a subset of combat.ts HurtOptions). */
+export interface HitShape {
+  /** Damage over time, a zone, a slam: it has no direction. */
+  dot?: boolean;
+  /** A ground strike: it comes from below, whatever side its centre is on. */
+  ground?: boolean;
+  /** Where it physically comes from. */
+  from?: { x: number; z: number };
+}
+
+/** The hit comes from inside the arc a bristling champion guards (around its facing). Only a direct hit has a side. */
+export function inBristleArc(u: Unit, hit: HitShape): boolean {
+  const a = stanceAbility(u, "bristle");
+  if (!a || hit.dot || hit.ground || !hit.from) return false;
+  const dx = hit.from.x - u.x;
+  const dz = hit.from.z - u.z;
+  // Right on top of it there is no side to speak of: the quills take it.
+  if (Math.hypot(dx, dz) < 1e-6) return true;
+  return Math.abs(angleDiff(Math.atan2(dx, dz), u.face)) <= a.halfAngleDeg * DEG;
+}
+
+/**
+ * The share of a hit's damage a unit takes (1 = all of it): damage reduction, in one place. `guard` cuts everything;
+ * a bristle stance cuts direct hits from inside its arc. They do not multiply: the stronger one counts.
+ */
+export function damageTaken(u: Unit, hit: HitShape): number {
+  const bristle = inBristleArc(u, hit) ? (stanceAbility(u, "bristle")?.reduction ?? 0) : 0;
+  return 1 - Math.min(1, Math.max(statusStrength(u, "guard"), bristle));
+}
+
+/** A roll is over, however it ended (it arrived, hit someone, was stopped): the guard it came with goes too. */
+export function endRoll(ctx: Ctx, u: Unit): void {
+  if (u.kind !== "champion" || !u.roll) return;
+  const slot = u.roll.slot;
+  u.roll = null;
+  if (statusSlot(u, "guard") === slot) removeStatus(ctx, u, "guard", "expired");
+  ctx.events.push({ t: "rollEnd", unit: u.id, x: u.x, z: u.z });
 }
 
 /** Takes no damage right now: invulnerable, or braced. */
@@ -80,7 +122,7 @@ export function blocked(u: Unit, what: keyof StatusBlocks): boolean {
 }
 
 export const isMobility = (a: Ability): boolean =>
-  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "swap" || a.kind === "recoil";
+  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "swap" || a.kind === "recoil" || a.kind === "roll";
 
 /** Statuses forbid using this ability right now (cooldowns, costs and what the champion is busy with aside). */
 export function abilityBlocked(u: Unit, slot: AbilitySlot, a: Ability): boolean {
@@ -196,10 +238,11 @@ function interrupt(ctx: Ctx, u: Unit, id: StatusId, source: number): void {
   if (u.kind !== "champion") return;
   const blocks = STATUSES[id].blocks;
   if (blocks.move) {
-    // A charge or a scurry was passing over a hole: stopped above it, it is a fall credited to whoever stopped it.
-    if ((u.dash || u.scurry) && !solidAt(ctx.state, u.x, u.z)) u.draggedBy = source;
+    // A charge, a scurry or a roll was passing over a hole: stopped above it, it is a fall credited to whoever stopped it.
+    if ((u.dash || u.scurry || u.roll?.phase === "go") && !solidAt(ctx.state, u.x, u.z)) u.draggedBy = source;
     u.dash = null;
     u.scurry = null;
+    endRoll(ctx, u);
   }
   if (u.cast && (u.cast.slot === "primary" ? blocks.basic : blocks.abilities)) cancelCast(ctx, u);
   if (u.channel && blocks.abilities && !unstoppableChannel(u)) {

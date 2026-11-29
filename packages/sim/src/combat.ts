@@ -6,7 +6,22 @@ import { floorTiles, rimPenetration, rimPoint, solidAt, tileAt } from "./floor.t
 import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
 import { surfaceAt, tileIndestructible } from "./surfaces.ts";
 import { championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
-import { addMark, applyStatus, applyStatuses, clearStatuses, hasStatus, isInvulnerable, isUnstoppable, markStacks, removeStatus, stanceAbility, statusOf } from "./status.ts";
+import {
+  addMark,
+  applyStatus,
+  applyStatuses,
+  clearStatuses,
+  damageTaken,
+  endRoll,
+  hasStatus,
+  inBristleArc,
+  isInvulnerable,
+  isUnstoppable,
+  markStacks,
+  removeStatus,
+  stanceAbility,
+  statusOf,
+} from "./status.ts";
 
 export type Target = Unit | "orb";
 
@@ -17,10 +32,11 @@ const HELD_GAP = 0.15;
 /** Where a released crate goes when the spot in front is taken: angles from the facing, tried in this order. */
 const RELEASE_TURNS = [0, Math.PI / 2, -Math.PI / 2, Math.PI, Math.PI / 4, -Math.PI / 4, (3 * Math.PI) / 4, (-3 * Math.PI) / 4];
 
-const clearGroundDash = (t: Unit): void => {
+const clearGroundDash = (ctx: Ctx, t: Unit): void => {
   if (t.kind === "champion") {
     t.dash = null;
     t.scurry = null;
+    endRoll(ctx, t);
   }
 };
 
@@ -29,8 +45,13 @@ export interface HurtOptions {
   dot?: boolean;
   /** A blow, though `dot` (a slam, a flying crate, a counter punish): it still ends a veil, as a direct hit does. */
   blow?: boolean;
-  /** Where the hit physically comes from, if it has a direction. Reported in the damage event for presentation. */
+  /**
+   * Where the hit physically comes from, if it has a direction. Reported in the damage event for presentation, and
+   * it decides which side of a bristling champion the hit lands on.
+   */
   from?: { x: number; z: number };
+  /** A ground strike (a blast, a line along the floor, a leap landing, a trap): it comes from below, so no stance turns it. */
+  ground?: boolean;
 }
 
 const fighting = (ctx: Ctx): boolean => ctx.state.phase === "fight";
@@ -79,7 +100,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     if (!orb.alive) return false;
     orb.hp -= damage;
     orb.lastHitter = creditId;
-    events.push({ t: "damage", target: -1, targetKind: "orb", source: creditId, amount: damage, absorbed: 0, x: orb.x, z: orb.z, dot, ...origin });
+    events.push({ t: "damage", target: -1, targetKind: "orb", source: creditId, amount: damage, absorbed: 0, reduced: 0, x: orb.x, z: orb.z, dot, ...origin });
     if (orb.hp <= 0) breakOrb(ctx);
     return true;
   }
@@ -93,10 +114,15 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // Invulnerable (or braced): nothing gets through.
   if (target.kind === "companion" && isInvulnerable(target)) return false;
 
+  // Damage reduction (a guard, a bristling back): what is left of the hit is what everything below works with.
+  const full = damage;
+  damage *= damageTaken(target, opts);
+  const reduced = full - damage;
+
   if (target.kind === "companion") {
     target.revealUntil = until;
     target.hp -= damage;
-    events.push({ t: "damage", target: target.id, targetKind: "companion", source: creditId, amount: damage, absorbed: 0, x: target.x, z: target.z, dot, ...origin });
+    events.push({ t: "damage", target: target.id, targetKind: "companion", source: creditId, amount: damage, absorbed: 0, reduced, x: target.x, z: target.z, dot, ...origin });
     if (credit && credit.team !== target.team) addEnergy(credit, damage * rules.energy.perCompanionDamage);
     if (target.hp <= 0) companionDie(ctx, target, credit);
     return true;
@@ -109,6 +135,9 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     counterHit(ctx, target, source);
     return false;
   }
+
+  // A hit in a bristling back is answered with a volley (units.ts fires it, on the stance's own clock).
+  if (source && source.team !== target.team && inBristleArc(target, opts)) target.retaliate.pending = true;
 
   let absorbed = 0;
   const shield = statusOf(target, "shield");
@@ -123,7 +152,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   target.hp -= damage;
   target.revealUntil = until;
   target.lastHurtAt = state.roundTime;
-  events.push({ t: "damage", target: target.id, targetKind: "champion", source: creditId, amount: damage, absorbed, x: target.x, z: target.z, dot, ...origin });
+  events.push({ t: "damage", target: target.id, targetKind: "champion", source: creditId, amount: damage, absorbed, reduced, x: target.x, z: target.z, dot, ...origin });
   if (credit && credit !== target) addEnergy(credit, damage * rules.energy.perDamage);
   if (target.hp <= 0) {
     target.hp = 0;
@@ -212,6 +241,8 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   u.leap = null;
   u.dash = null;
   u.scurry = null;
+  u.roll = null;
+  u.retaliate = { pending: false, timer: 0 };
   u.brace = null;
   clearStatuses(u);
   u.buffer = [];
@@ -256,7 +287,7 @@ export function knock(
   carried = false,
 ): void {
   if (!movable(t)) return;
-  clearGroundDash(t);
+  clearGroundDash(ctx, t);
   const weight = t.kind === "champion" && !carried ? getChampion(t.champion).stats.weight : 1;
   // Ice carries a shove further, mud cuts it short (the surface where the shove starts). A carry keeps pace with
   // the charge that carries it, so neither weight nor the floor changes it.
@@ -281,7 +312,7 @@ export function knock(
  */
 export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: number, duration: number, source = -1): void {
   if (!movable(t)) return;
-  clearGroundDash(t);
+  clearGroundDash(ctx, t);
   const dx = toX - t.x;
   const dz = toZ - t.z;
   const d = Math.hypot(dx, dz) || 1;
@@ -322,7 +353,8 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       t.z = u.z + nz * min;
       const source = f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null;
       hurt(ctx, u, rules.slam.structureDamage, source, { dot: true, blow: true });
-      slam(ctx, t, nx, nz, null, -1);
+      // A curled-up hoglet is a spiked wall.
+      slam(ctx, t, nx, nz, null, -1, companionDefOf(ctx, u)?.spiked ? rules.spikes.slamDamage : 0);
       return;
     }
     const wall = rimPenetration(ctx.state, t.x, t.z, arena.wallMargin);
@@ -348,8 +380,13 @@ function bounceOffBumper(ctx: Ctx, t: Unit, nx: number, nz: number, o: Obstacle)
   ctx.events.push({ t: "bumper", id: o.id, unit: t.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius });
 }
 
-/** `rimSegment`: the section of the arena wall that was hit, or -1 when it was an obstacle. */
-function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | null, rimSegment: number): void {
+const companionDefOf = (ctx: Ctx, c: CompanionUnit) => {
+  const owner = championById(ctx.state, c.owner);
+  return owner ? getChampion(owner.champion).companion : undefined;
+};
+
+/** `rimSegment`: the section of the arena wall that was hit, or -1 when it was an obstacle. `spiked`: extra damage of what it hit. */
+function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | null, rimSegment: number, spiked = 0): void {
   const f = t.forced!;
   t.forced = null;
   // A carry that ends against something next to a hole: the fall is the carrier's, as at the normal end of moveForced.
@@ -369,7 +406,7 @@ function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | nu
   // Inside a Colosseum the wall hits back harder.
   let factor = 1;
   for (const a of ctx.state.arenas) if (Math.hypot(t.x - a.x, t.z - a.z) < a.radius) factor = Math.max(factor, a.slamMultiplier);
-  const spikes = obstacle?.kind === "spikes" ? rules.spikes.slamDamage : 0;
+  const spikes = obstacle?.kind === "spikes" ? rules.spikes.slamDamage : spiked;
   hurt(ctx, t, (rules.slam.damage + f.slamDamage + spikes) * factor, source, { dot: true, blow: true });
 }
 
@@ -466,13 +503,14 @@ export function damageRim(ctx: Ctx, segment: number, damage: number, x: number, 
 /**
  * Something struck the ground: every tile with its centre inside the blast takes the damage (and the tile right
  * under it, however small the blast). A tile that runs out of health starts to crumble and drops a moment later.
+ * `spare`: a tile left alone (the one a melee striker stands on), or -1.
  */
-export function damageFloor(ctx: Ctx, x: number, z: number, radius: number, damage: number): void {
+export function damageFloor(ctx: Ctx, x: number, z: number, radius: number, damage: number, spare = -1): void {
   const under = tileAt(x, z);
   const tiles: number[] = [];
   for (let i = 0; i < floorTiles.length; i++) {
     const t = floorTiles[i]!;
-    if (i === under || Math.hypot(t.x - x, t.z - z) < radius) tiles.push(i);
+    if (i !== spare && (i === under || Math.hypot(t.x - x, t.z - z) < radius)) tiles.push(i);
   }
   damageFloorTiles(ctx, tiles, damage);
 }

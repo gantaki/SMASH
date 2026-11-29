@@ -1,4 +1,5 @@
-// Headless bot-vs-bot batch: `pnpm sim:batch [matches] [difficulty]`.
+// Headless bot-vs-bot batch: `pnpm sim:batch [matches] [difficulty] [champion]`.
+// With a champion id only its pairings are played (one kit under work), and the 2v2 table is skipped.
 // Run it after balance or bot changes and report the table (CLAUDE.md rule 6).
 import { playableChampions, type BotDifficulty } from "@smash/content";
 import { runBotMatch } from "@smash/sim";
@@ -6,6 +7,8 @@ import { runBotMatch } from "@smash/sim";
 const matches = Number(process.argv[2] ?? 40);
 const difficulty = (process.argv[3] ?? "normal") as BotDifficulty;
 const ids = playableChampions.map((c) => c.id);
+const only = process.argv[4];
+if (only && !ids.includes(only)) throw new Error(`Unknown champion: ${only}`);
 const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : "-");
 const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 
@@ -15,6 +18,7 @@ for (let i = 0; i < ids.length; i++) {
   for (let j = i; j < ids.length; j++) {
     const a = ids[i]!;
     const b = ids[j]!;
+    if (only && a !== only && b !== only) continue;
     let winsA = 0;
     let unfinished = 0;
     let rounds = 0;
@@ -64,7 +68,7 @@ for (let i = 0; i < ids.length; i++) {
 console.table(rows);
 
 // 2v2: every way to split the roster into two pairs (when there are four champions to split).
-if (ids.length === 4) {
+if (ids.length === 4 && !only) {
   const [a, b, c, d] = ids as [string, string, string, string];
   const splits: [[string, string], [string, string]][] = [
     [[a, b], [c, d]],

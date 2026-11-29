@@ -1,11 +1,12 @@
 // Scripted scenarios: each gameplay rule gets a small deterministic situation (CLAUDE.md rule 5).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { arena, boulder, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, owl, quill, training, wisp, type Ability, type AbilitySlot } from "@smash/content";
+import { arena, boulder, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, type Ability, type AbilitySlot, type Champion } from "@smash/content";
 import {
   TICK_DT,
   championOfSlot,
   championOfTeam,
   companionOf,
+  companionPushOf,
   createMatch,
   currentSlow,
   hasStatus,
@@ -1235,29 +1236,76 @@ describe("2v2", () => {
 });
 
 describe("Cairn", () => {
-  it("is a melee champion: the maul hits what is in front of him and bats a crate away", () => {
-    const maul = cairn.abilities.primary!;
-    if (maul.kind !== "cone") throw new Error("expected a melee cone");
+  const maul = cairn.abilities.primary!;
+  if (maul.kind !== "smash") throw new Error("expected a ground smash");
+
+  it("is a melee champion: the maul comes down on the ground in front of him and bats a crate away", () => {
     const s = scene("cairn", "pyra");
     place(s.a, -4.5, 12);
-    place(s.b, -4.5, 12 - maul.range + 0.5);
+    // At the far edge of the circle.
+    place(s.b, -4.5, 12 - maul.distance - maul.radius + 0.1);
     const crate = s.state.obstacles.find((o) => o.kind === "crate")!;
-    // Off to the side, so that it flies clear of the enemy.
-    crate.x = -2.4;
-    crate.z = 11.2;
+    // Inside the circle, off to the side, so that it flies clear of the enemy.
+    crate.x = -3.4;
+    crate.z = 10.6;
     s.press(0, "primary", -4.5, 9);
     const ev = s.run(maul.castTime! + 0.1);
+    expect(of(ev, "smash")).toHaveLength(1);
     expect(of(ev, "meleeHit")).toHaveLength(1);
     expect(s.b.hp).toBe(s.b.maxHp - maul.onHit.damage);
+    // Batted away from him, not from the middle of the blow.
     expect(Math.hypot(crate.vx, crate.vz)).toBeGreaterThan(rules.obstacles.crateHitSpeed);
+    expect(crate.vx).toBeGreaterThan(0);
+    expect(crate.vz).toBeLessThan(0);
     expect(crate.hp).toBe(crate.maxHp - maul.onHit.damage);
-    // Out of reach: nothing.
-    place(s.b, -4.5, 12 - maul.range - 2);
-    const hp = s.b.hp;
+    // Beside him, as close as in front: the blow lands ahead, not around.
+    place(s.b, -4.5 + maul.distance + maul.radius - 0.9, 12);
+    let hp = s.b.hp;
     s.a.cooldowns.primary = 0;
     s.press(0, "primary", -4.5, 9);
     s.run(maul.castTime! + 0.1);
     expect(s.b.hp).toBe(hp);
+    // Out of reach: nothing.
+    place(s.b, -4.5, 12 - maul.distance - maul.radius - 2);
+    hp = s.b.hp;
+    s.a.cooldowns.primary = 0;
+    s.press(0, "primary", -4.5, 9);
+    s.run(maul.castTime! + 0.1);
+    expect(s.b.hp).toBe(hp);
+  });
+
+  it("strikes the ground with the maul: the tiles under the blow lose health, the one he stands on does not", () => {
+    const s = scene("cairn", "pyra");
+    place(s.b, 12, -12);
+    // On the outer part of a tile, striking inward: the middle of his own tile is inside the circle.
+    const own = tileAt(-4.5, 12);
+    const tile = floorTiles[own]!;
+    const r = Math.hypot(tile.x, tile.z);
+    const ux = tile.x / r;
+    const uz = tile.z / r;
+    place(s.a, tile.x + ux * 0.6, tile.z + uz * 0.6);
+    expect(tileAt(s.a.x, s.a.z)).toBe(own);
+    const cx = s.a.x - ux * maul.distance;
+    const cz = s.a.z - uz * maul.distance;
+    expect(Math.hypot(tile.x - cx, tile.z - cz)).toBeLessThan(maul.radius);
+    const struck = tileAt(cx, cz);
+    expect(struck).not.toBe(own);
+    s.press(0, "primary", s.a.x - ux * 5, s.a.z - uz * 5);
+    const ev = s.run(maul.castTime! + 0.1);
+    expect(of(ev, "floorCrack")).toHaveLength(1);
+    expect(s.state.floor.hp[struck]).toBe(arena.floor.hp - maul.floorDamage);
+    expect(s.state.floor.hp[own]).toBe(arena.floor.hp);
+    // Blow after blow on the same spot opens it.
+    for (let i = 1; i < Math.ceil(arena.floor.hp / maul.floorDamage); i++) {
+      s.a.cooldowns.primary = 0;
+      s.press(0, "primary", s.a.x - ux * 5, s.a.z - uz * 5);
+      s.run(maul.castTime! + 0.1);
+    }
+    expect(s.state.floor.hp[struck]).toBe(0);
+    expect(s.state.floor.hp[own]).toBe(arena.floor.hp);
+    s.run(arena.floor.crumbleTime + 0.1);
+    expect(solidAt(s.state, cx, cz)).toBe(false);
+    expect(s.a.dead).toBe(false);
   });
 
   const wallA = cairn.abilities.secondary!;
@@ -1439,6 +1487,111 @@ describe("Cairn", () => {
     const bounced = b.run(1.5);
     expect(of(bounced, "companionBounce").length).toBeGreaterThan(0);
     expect(of(bounced, "fall")).toHaveLength(0);
+  });
+
+  it("knocks his resting Boulder on with the maul: it rolls again, over the enemy, and its cover time keeps running", () => {
+    if (boulder.command.kind !== "roll") throw new Error("expected roll");
+    const s = scene("cairn", "pyra", { companions: true });
+    const pet = out(companionOf(s.state, s.a)!);
+    place(s.a, -4.5, 12);
+    place(s.b, -4.5, 6);
+    const cover = 3;
+    Object.assign(pet, { x: -4.5, z: 10, mode: "cover", modeTime: cover });
+    s.press(0, "primary", -4.5, 9);
+    // While he winds up, the path it will take can be read (the client draws it).
+    s.run(maul.castTime! / 2);
+    const preview = companionPushOf(s.state, s.a, maul)!;
+    expect(preview.unit).toBe(pet);
+    expect(preview.nz).toBeCloseTo(-1);
+    expect(preview.distance).toBe(maul.companionPush);
+    expect(pet.mode).toBe("cover");
+    const ev = s.run(maul.castTime! / 2 + 0.05);
+    expect(of(ev, "companionPush")).toHaveLength(1);
+    expect(pet.mode).toBe("roll");
+    // The maul itself did not reach the enemy; the Boulder does.
+    expect(s.b.hp).toBe(s.b.maxHp);
+    const rolled = s.run(maul.companionPush! / boulder.commandSpeed + 0.1);
+    expect(s.b.hp).toBe(s.b.maxHp - boulder.command.onHit.damage);
+    expect(of(rolled, "companionAttack")).toHaveLength(1);
+    expect(pet.z).toBeCloseTo(10 - maul.companionPush!, 1);
+    // It lies again, for what was left of its time, not for a fresh one.
+    expect(pet.mode).toBe("cover");
+    expect(pet.modeTime).toBeLessThan(cover - maul.castTime! - maul.companionPush! / boulder.commandSpeed + 0.05);
+    expect(pet.modeTime).toBeGreaterThan(cover - 1.2);
+    const gone = s.run(pet.modeTime + 0.1);
+    expect(of(gone, "companionLeave")).toHaveLength(1);
+
+    // Knocked on with its last moments: it finishes the roll and is gone.
+    const late = scene("cairn", "pyra", { companions: true });
+    const pet2 = out(companionOf(late.state, late.a)!);
+    place(late.a, -4.5, 12);
+    place(late.b, -4.5, 6);
+    Object.assign(pet2, { x: -4.5, z: 10, mode: "cover", modeTime: maul.castTime! + 0.1 });
+    late.press(0, "primary", -4.5, 9);
+    const end = late.run(maul.castTime! + maul.companionPush! / boulder.commandSpeed + 0.2);
+    expect(of(end, "companionPush")).toHaveLength(1);
+    expect(late.b.hp).toBe(late.b.maxHp - boulder.command.onHit.damage);
+    expect(of(end, "companionLeave")).toHaveLength(1);
+    expect(pet2.dead).toBe(true);
+    // It left; it was not killed: it can be summoned again at once.
+    expect(pet2.respawn).toBe(0);
+  });
+
+  it("as a bot, knocks the Boulder on at an enemy beyond the maul's reach and does not call the blow off", () => {
+    const s = scene("cairn", "pyra", { companions: true, controllers: ["bot", "human"] });
+    const pet = out(companionOf(s.state, s.a)!);
+    // Nothing else to spend: the maul is the only thing ready.
+    for (const slot of ["secondary", "mobility", "q", "e", "companion"] as const) s.a.cooldowns[slot] = 60;
+    // Time after time: a wind-up the bot took for wasted would be called off most of the time.
+    const rounds = 6;
+    const ev: SimEvent[] = [];
+    for (let i = 0; i < rounds; i++) {
+      place(s.a, -4.5, 12);
+      place(s.b, -4.5, 5);
+      s.b.hp = s.b.maxHp;
+      s.b.forced = null;
+      s.a.cooldowns.primary = 0;
+      Object.assign(pet, { dead: false, x: -4.5, z: 10, mode: "cover", modeTime: 3 });
+      ev.push(...s.run(maul.castTime! + 0.1));
+      // Straight at the enemy: the bot stood still for the blow.
+      expect(pet.rollZ).toBeLessThan(-0.99);
+    }
+    expect(of(ev, "castCancel")).toHaveLength(0);
+    expect(of(ev, "companionPush")).toHaveLength(rounds);
+  });
+
+  it("rams his resting Boulder: it rolls along the charge and the charge ends there", () => {
+    if (boulder.command.kind !== "roll") throw new Error("expected roll");
+    const s = scene("cairn", "pyra", { companions: true });
+    const pet = out(companionOf(s.state, s.a)!);
+    place(s.a, -4.5, 13);
+    place(s.b, -4.5, 7);
+    Object.assign(pet, { x: -4.5, z: 10.5, mode: "cover", modeTime: 3 });
+    s.press(0, "mobility", -4.5, 13 - ram.maxRange);
+    s.run(ram.castTime! - 0.05);
+    expect(companionPushOf(s.state, s.a, ram)?.unit).toBe(pet);
+    const ev = s.run(0.05 + ram.duration + ram.companionPush! / boulder.commandSpeed + 0.1);
+    expect(of(ev, "companionPush")).toHaveLength(1);
+    // He stopped at the Boulder instead of running the whole charge...
+    expect(s.a.dash).toBeNull();
+    expect(s.a.z).toBeGreaterThan(10.5 + pet.radius);
+    // ...and the Boulder went on, further than off the maul, over the enemy.
+    expect(of(ev, "dashHit")).toHaveLength(0);
+    expect(s.b.hp).toBe(s.b.maxHp - boulder.command.onHit.damage);
+    expect(pet.z).toBeCloseTo(10.5 - ram.companionPush!, 1);
+    expect(pet.mode).toBe("cover");
+
+    // Charging away from it leaves it where it lies.
+    const away = scene("cairn", "pyra", { companions: true });
+    const pet2 = out(companionOf(away.state, away.a)!);
+    place(away.a, -4.5, 11);
+    place(away.b, 12, -12);
+    Object.assign(pet2, { x: -4.5, z: 11 + away.a.radius + pet2.radius + 0.05, mode: "cover", modeTime: 3 });
+    away.press(0, "mobility", -4.5, 11 - ram.maxRange);
+    const run = away.run(ram.castTime! + ram.duration + 0.1);
+    expect(of(run, "companionPush")).toHaveLength(0);
+    expect(pet2.mode).toBe("cover");
+    expect(away.a.z).toBeLessThan(11 - ram.maxRange + 0.5);
   });
 
   it("raises a Colosseum: a ring of walls where a slam hits twice as hard", () => {
@@ -2382,8 +2535,140 @@ describe("Gochu", () => {
   });
 });
 
-describe("Quill", () => {
-  const ab = quill.abilities;
+// The marksman kit Quill had before he became a bruiser. Its mechanics (a ricochet, a charged shot, a recoil, a reflect
+// stance, a hidden trap, the Owl that sees through veils) have no champion right now; the kinds stay in the game and
+// are tested on him here, as Lift and Shift are on Lune.
+const marksmanKit: Champion["abilities"] = {
+    primary: {
+      kind: "projectile",
+      id: "quill.quillShot",
+      name: "Quill Shot",
+      nameRu: "Игла",
+      descriptionRu: "",
+      icon: "needle",
+      cooldown: 0.36,
+      castTime: 0.24,
+      castMoveMultiplier: 0.6,
+      speed: 21,
+      range: 12,
+      radius: 0.22,
+      ricochet: 1,
+      onHit: { damage: 11, status: [{ id: "slow", amount: 0.25, duration: 0.6, fading: true }] },
+      visual: { core: "#f4f0dc", glow: "#e455c8", size: 0.14 },
+      cratePush: 1.5,
+      color: "#e455c8",
+      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "blade_hit" },
+    },
+    secondary: {
+      kind: "chargeShot",
+      id: "quill.longshot",
+      name: "Longshot",
+      nameRu: "Дальний выстрел",
+      descriptionRu: "",
+      icon: "longshot",
+      cooldown: 5,
+      castTime: 1.1,
+      castMoveMultiplier: 0.45,
+      minCharge: 0.22,
+      speed: 24,
+      radius: 0.3,
+      range: { min: 9, max: 17 },
+      damage: { min: 12, max: 24 },
+      onHit: { damage: 12, status: [{ id: "slow", amount: 0.3, duration: 0.8, fading: true }] },
+      fullOnHit: { damage: 30, knockback: { distance: 3, duration: 0.2, slamStun: 1.0, slamDamage: 10 } },
+      visual: { core: "#f4f0dc", glow: "#e455c8", size: 0.22, heavy: true },
+      cratePush: 8,
+      color: "#e455c8",
+      sfx: { cast: "hook_windup", fire: "hook_throw", hit: "heavy_hit" },
+    },
+    mobility: {
+      kind: "recoil",
+      id: "quill.recoil",
+      name: "Recoil",
+      nameRu: "Отскок",
+      descriptionRu: "",
+      icon: "recoil",
+      cooldown: 7,
+      recovery: 0.1,
+      distance: 5.5,
+      duration: 0.26,
+      cone: { range: 4, halfAngleDeg: 35, onHit: { damage: 8, status: [{ id: "slow", amount: 0.4, duration: 1 }] } },
+      color: "#e455c8",
+      sfx: { fire: "leap" },
+    },
+    q: {
+      kind: "reflect",
+      id: "quill.quillCoat",
+      name: "Quill Coat",
+      nameRu: "Иглы дыбом",
+      descriptionRu: "",
+      icon: "spines",
+      cooldown: 9.5,
+      duration: 0.9,
+      moveMultiplier: 0.7,
+      color: "#f4f0dc",
+      sfx: { fire: "counter_stance", hit: "counter_trigger" },
+    },
+    e: {
+      kind: "trap",
+      id: "quill.spikeTrap",
+      name: "Spike Trap",
+      nameRu: "Капкан",
+      descriptionRu: "",
+      icon: "trap",
+      cooldown: 8,
+      castTime: 0.25,
+      castMoveMultiplier: 0.6,
+      maxRange: 9,
+      radius: 1,
+      armTime: 0.8,
+      duration: 20,
+      revealRange: 3,
+      maxActive: 2,
+      onHit: { damage: 12, status: [{ id: "root", duration: 1.2 }] },
+      color: "#e455c8",
+      sfx: { cast: "windup_swing", fire: "aoe_mark", hit: "hook_hit" },
+    },
+    companion: {
+      kind: "companionCommand",
+      id: "quill.owl",
+      name: "Owl",
+      nameRu: "Сова",
+      descriptionRu: "",
+      icon: "owl",
+      cooldown: 6,
+      energyCost: 25,
+      color: "#c9b48a",
+      sfx: { fire: "companion_command" },
+    },
+    ultimate: {
+      kind: "projectile",
+      id: "quill.impaler",
+      name: "Impaler",
+      nameRu: "Пронзающий шип",
+      descriptionRu: "",
+      icon: "impaler",
+      cooldown: 0,
+      energyCost: 100,
+      castTime: 0.55,
+      castMoveMultiplier: 0.3,
+      speed: 26,
+      range: 18,
+      radius: 0.5,
+      pierce: true,
+      onHit: { damage: 32, knockback: { distance: 5, duration: 0.3, slamStun: 1.4, slamDamage: 15 } },
+      visual: { core: "#f4f0dc", glow: "#e455c8", size: 0.4, heavy: true },
+      cratePush: 12,
+      color: "#e455c8",
+      sfx: { cast: "ult_cast", fire: "hook_throw", hit: "heavy_hit" },
+    },
+  };
+
+describe("Kinds without a champion: ricochet, charged shot, recoil, reflect, trap (tested on Quill)", () => {
+  const ab = marksmanKit;
+  const kit = { abilities: quill.abilities, companion: quill.companion, bot: quill.bot };
+  beforeAll(() => void Object.assign(quill, { abilities: marksmanKit, companion: owl, bot: { style: "ranged", keepRange: { min: 6, max: 10 } } }));
+  afterAll(() => void Object.assign(quill, kit));
   const longshot = ab.secondary as Extract<Ability, { kind: "chargeShot" }>;
   const recoil = ab.mobility as Extract<Ability, { kind: "recoil" }>;
   const trap = ab.e as Extract<Ability, { kind: "trap" }>;
@@ -2652,6 +2937,349 @@ describe("Quill", () => {
     let fired = false;
     for (let i = 0; i < 600 && !fired; i++) fired = of(s.run(TICK_DT), "abilityFire").some((e) => e.abilityId === longshot.id);
     expect(fired).toBe(true);
+  });
+});
+
+describe("damage reduction (status `guard`)", () => {
+  it("takes its share off every hit, a burn tick included, and says so in the damage event", () => {
+    const s = scene("pyra", "grakk");
+    place(s.a, -6, -4);
+    place(s.b, -6, 2);
+    setStatus(s.b, "guard", { time: 5, amount: 0.3 });
+    s.press(0, "primary", -6, 2);
+    const ev = s.run(1);
+    const hit = of(ev, "damage").find((e) => e.target === s.b.id)!;
+    expect(hit.amount).toBeCloseTo(11 * 0.7);
+    expect(hit.reduced).toBeCloseTo(11 * 0.3);
+    expect(s.b.hp).toBeCloseTo(s.b.maxHp - 11 * 0.7);
+    // A burn has no side and no source to face: a guard cuts it all the same.
+    const before = s.b.hp;
+    setStatus(s.b, "burn", { time: 0.5, amount: 4, source: s.a.id });
+    s.run(0.6);
+    expect(s.b.hp).toBeCloseTo(before - 4 * 0.5 * 0.7);
+  });
+
+  it("does not stop a shove", () => {
+    const s = scene("lune", "grakk");
+    place(s.a, -6, -4);
+    place(s.b, -6, 0);
+    setStatus(s.b, "guard", { time: 5, amount: 0.5 });
+    s.press(0, "secondary", -6, 0);
+    s.run(1);
+    expect(s.b.z).toBeGreaterThan(2);
+  });
+});
+
+describe("Quill", () => {
+  const ab = quill.abilities;
+  const spray = ab.primary as Extract<Ability, { kind: "projectile" }>;
+  const longQuill = ab.secondary as Extract<Ability, { kind: "projectile" }>;
+  const tumble = ab.mobility as Extract<Ability, { kind: "roll" }>;
+  const bristle = ab.q as Extract<Ability, { kind: "bristle" }>;
+  const bed = ab.e as Extract<Ability, { kind: "groundAoe" }>;
+  const burst = ab.ultimate as Extract<Ability, { kind: "projectile" }>;
+  const quillDamage = spray.onHit.damage;
+  /** Quill with his quills up toward (aimX, aimZ). */
+  const bristled = (s: Scene, aimX: number, aimZ: number) => {
+    s.press(0, "q", aimX, aimZ);
+    s.run((bristle.castTime ?? 0) + TICK_DT);
+    expect(hasStatus(s.a, "bristle")).toBe(true);
+  };
+
+  it("Quill Spray is a fan of five: all of them land point-blank, three at mid range, one from afar", () => {
+    for (const [dist, quills] of [
+      [2, 5],
+      [4, 3],
+      [6.5, 1],
+    ] as const) {
+      const s = scene("quill", "grakk");
+      place(s.a, -6, -4);
+      place(s.b, -6, -4 + dist);
+      s.press(0, "primary", -6, -4 + dist);
+      const ev = s.run(1);
+      expect(of(ev, "projectileSpawn")).toHaveLength(spray.fan!.count);
+      expect(s.b.hp, `${dist} m`).toBe(s.b.maxHp - quills * quillDamage);
+      expect(currentSlow(s.b)).toBeGreaterThanOrEqual(0);
+    }
+  });
+
+  it("Long Quill throws the enemy along its flight; into a wall it nails them there for a second", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, -6, -4);
+    place(s.b, -6, 2);
+    s.press(0, "secondary", -6, 2);
+    s.run(1);
+    expect(s.b.hp).toBe(s.b.maxHp - longQuill.onHit.damage);
+    expect(s.b.z).toBeCloseTo(2 + longQuill.onHit.knockback!.distance / grakk.stats.weight, 1);
+    expect(hasStatus(s.b, "stun")).toBe(false);
+
+    // The concrete wall beside the middle has its face at x = 7.4.
+    const w = scene("quill", "grakk");
+    place(w.a, 1, 2);
+    place(w.b, 5, 2);
+    w.press(0, "secondary", 5, 2);
+    const ev = w.run(0.9);
+    expect(of(ev, "slam").some((e) => e.unit === w.b.id)).toBe(true);
+    expect(statusOf(w.b, "stun")?.total).toBe(longQuill.onHit.knockback!.slamStun);
+    expect(w.b.hp).toBe(w.b.maxHp - longQuill.onHit.damage - rules.slam.damage);
+  });
+
+  it("Bristle: a shot into his back takes half and is answered with a volley; a shot into his belly takes all", () => {
+    const s = scene("quill", "pyra");
+    place(s.a, -6, 2);
+    place(s.b, -6, 10);
+    s.press(1, "primary", -6, 2);
+    bristled(s, -6, 10);
+    const ev = s.run(0.8);
+    expect(s.a.hp).toBeCloseTo(s.a.maxHp - 11 * (1 - bristle.reduction));
+    expect(of(ev, "damage").find((e) => e.target === s.a.id)!.reduced).toBeCloseTo(11 * bristle.reduction);
+    expect(of(ev, "retaliate")).toHaveLength(1);
+    expect(of(ev, "projectileSpawn").filter((e) => e.owner === s.a.id)).toHaveLength(bristle.retaliate.fan.count);
+
+    // From the other side: the quills point away from her.
+    const o = scene("quill", "pyra");
+    place(o.a, -6, 2);
+    place(o.b, -6, -4);
+    o.inputs[1].aim = { x: -6, z: 2 };
+    o.press(1, "primary", -6, 2);
+    bristled(o, -6, 10);
+    const open = o.run(0.8);
+    expect(o.a.hp).toBe(o.a.maxHp - 11);
+    expect(of(open, "retaliate")).toHaveLength(0);
+  });
+
+  it("Bristle: a melee swing into the quills is halved too, and the answer lands on the swinger", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, -6, 0);
+    place(s.b, -6, 2.2);
+    s.press(0, "q", -6, 2.2);
+    s.run(0.1);
+    s.press(1, "primary", -6, 0);
+    const ev = s.run(0.9);
+    expect(s.a.hp).toBe(s.a.maxHp - 14 * (1 - bristle.reduction));
+    expect(of(ev, "retaliate")).toHaveLength(1);
+    expect(s.b.hp).toBe(s.b.maxHp - bristle.retaliate.fan.count * bristle.retaliate.projectile.onHit.damage);
+  });
+
+  it("Bristle answers once per interval: three shards 0.08 s apart get two answers, a whole Whirlwind five at most", () => {
+    const s = scene("quill", "lune");
+    place(s.a, -6, 2);
+    place(s.b, -6, 8);
+    bristled(s, -6, 8);
+    s.press(1, "primary", -6, 2);
+    const ev = s.run(0.62);
+    expect(of(ev, "damage").filter((e) => e.target === s.a.id)).toHaveLength(3);
+    // The first shard is answered at once; the two that land during the pause share one answer when it is over.
+    expect(of(ev, "retaliate")).toHaveLength(1);
+    expect(of(s.run(bristle.retaliate.interval), "retaliate")).toHaveLength(1);
+    expect(of(s.run(bristle.retaliate.interval * 2), "retaliate")).toHaveLength(0);
+
+    const w = scene("quill", "grakk");
+    place(w.a, -6, 0);
+    place(w.b, -6, 2);
+    w.b.energy = rules.energy.max;
+    w.press(1, "ultimate", -6, 0);
+    bristled(w, -6, 2);
+    const spin = w.run(bristle.duration + 0.5);
+    const answers = of(spin, "retaliate").length;
+    expect(answers).toBeGreaterThanOrEqual(4);
+    expect(answers).toBeLessThanOrEqual(Math.ceil(bristle.duration / bristle.retaliate.interval));
+  });
+
+  it("Bristle does not turn a ground strike: it comes from below", () => {
+    const s = scene("quill", "pyra");
+    place(s.a, -6, 2);
+    place(s.b, -6, 9);
+    s.press(1, "e", -6, 2);
+    bristled(s, -6, 9);
+    const ev = s.run(1.2);
+    expect(of(ev, "groundBurst")).toHaveLength(1);
+    expect(s.a.hp).toBe(s.a.maxHp - 18);
+    expect(of(ev, "retaliate")).toHaveLength(0);
+  });
+
+  it("Bristle: he cannot attack, turns slowly, and can drop the stance with a cancel", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, -6, 0);
+    place(s.b, 10, 10);
+    bristled(s, -6, 8);
+    expect(s.a.cooldowns.q).toBeGreaterThan(0);
+    s.press(0, "primary", -6, 8);
+    expect(of(s.run(0.3), "castStart")).toHaveLength(0);
+    // The cursor goes round to his other side: half a second later he has turned about 50 degrees, not 180.
+    const face = s.a.face;
+    s.inputs[0].aim = { x: -6, z: -8 };
+    s.run(0.5);
+    const turned = Math.abs(s.a.face - face) * (180 / Math.PI);
+    expect(turned).toBeGreaterThan(bristle.turnRateDeg * 0.5 - 5);
+    expect(turned).toBeLessThan(bristle.turnRateDeg * 0.5 + 5);
+    s.inputs[0].cancel = true;
+    s.run(TICK_DT);
+    s.inputs[0].cancel = false;
+    expect(hasStatus(s.a, "bristle")).toBe(false);
+    s.press(0, "primary", -6, 8);
+    expect(of(s.run(0.1), "castStart")).toHaveLength(1);
+  });
+
+  it("Tumble spins up on the spot, guarded and already paid for, then rolls into the enemy and throws them on", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, -6, -4);
+    place(s.b, -6, -1.5);
+    s.press(0, "mobility", -6, -1.5);
+    s.press(1, "primary", -6, -4);
+    s.run(TICK_DT);
+    expect(s.a.cooldowns.mobility).toBeGreaterThan(0);
+    expect(s.a.roll?.phase).toBe("spin");
+    expect(statusOf(s.a, "guard")?.amount).toBe(tumble.guard);
+    // Grakk's swing lands while he spins: half of it gets through. He has not moved.
+    s.run(0.4);
+    expect(s.a.hp).toBe(s.a.maxHp - 14 * (1 - tumble.guard));
+    expect(s.a.z).toBeCloseTo(-4);
+    const ev = s.run(tumble.windup + tumble.duration);
+    expect(of(ev, "rollGo")).toHaveLength(1);
+    expect(of(ev, "rollHit")[0]?.target).toBe(s.b.id);
+    expect(s.b.hp).toBe(s.b.maxHp - tumble.onHit.damage);
+    expect(s.b.z).toBeCloseTo(-1.5 + tumble.onHit.knockback!.distance / grakk.stats.weight, 0);
+    // The roll ended on the hit, and the guard went with it.
+    expect(s.a.roll).toBeNull();
+    expect(hasStatus(s.a, "guard")).toBe(false);
+    expect(s.a.z).toBeLessThan(-1.5);
+  });
+
+  it("Tumble into an enemy with a wall behind them is a slam", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, 1, 2);
+    place(s.b, 5.5, 2);
+    s.press(0, "mobility", 5.5, 2);
+    const ev = s.run(tumble.windup + tumble.duration + 0.3);
+    expect(of(ev, "slam").some((e) => e.unit === s.b.id)).toBe(true);
+    expect(statusOf(s.b, "stun")?.total).toBe(tumble.onHit.knockback!.slamStun);
+  });
+
+  it("Tumble covers its distance when nothing is in the way, and stops at a wall", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, -6, 4);
+    place(s.b, 10, 10);
+    s.press(0, "mobility", -6, -10);
+    s.run(tumble.windup + tumble.duration + 0.1);
+    expect(s.a.z).toBeCloseTo(4 - tumble.maxRange, 1);
+    expect(s.a.roll).toBeNull();
+    // Into the concrete wall beside the middle (its face at x = 7.4).
+    place(s.a, 3, 2);
+    s.a.cooldowns.mobility = 0;
+    s.press(0, "mobility", 12, 2);
+    s.run(tumble.windup + tumble.duration + 0.1);
+    expect(s.a.x).toBeCloseTo(7.4 - s.a.radius, 1);
+  });
+
+  it("Tumble: a stun during the spin ends it, and the cooldown stays paid", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, -6, -4);
+    place(s.b, -6, -1.8);
+    s.press(0, "mobility", -6, -1.8);
+    s.press(1, "e", -6, -4);
+    s.run(0.4);
+    expect(hasStatus(s.a, "stun")).toBe(true);
+    expect(s.a.roll).toBeNull();
+    expect(hasStatus(s.a, "guard")).toBe(false);
+    expect(s.a.cooldowns.mobility).toBeGreaterThan(tumble.cooldown - 1);
+    // The bash landed on the guard: half of its damage.
+    expect(s.a.hp).toBe(s.a.maxHp - 10 * (1 - tumble.guard));
+  });
+
+  it("Tumble passes over a hole, and ending on one is a fall", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, -6, 4);
+    place(s.b, 10, 10);
+    s.state.floor.hp[tileAt(-6, 0)] = 0;
+    s.press(0, "mobility", -6, -10);
+    s.run(tumble.windup + tumble.duration + 0.1);
+    expect(s.a.dead).toBe(false);
+    place(s.a, -6, 4);
+    s.a.cooldowns.mobility = 0;
+    s.state.floor.hp[tileAt(-6, 4 - tumble.maxRange)] = 0;
+    s.press(0, "mobility", -6, -10);
+    s.run(tumble.windup + tumble.duration + 0.1);
+    expect(s.a.dead).toBe(true);
+    expect(of(s.events, "fall").some((e) => e.unit === s.a.id)).toBe(true);
+  });
+
+  it("Quill Bed stabs the floor, slows, and leaves a zone of quills that keeps pricking and slowing", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, -6, -4);
+    place(s.b, -6, 2);
+    s.press(0, "e", -6, 2);
+    s.run((bed.castTime ?? 0) + bed.delay + TICK_DT * 2);
+    expect(s.b.hp).toBeLessThanOrEqual(s.b.maxHp - bed.onHit.damage);
+    expect(currentSlow(s.b)).toBeCloseTo(0.35);
+    expect(s.state.floor.hp[tileAt(-6, 2)]).toBe(arena.floor.hp - bed.floorDamage);
+    expect(s.state.zones).toHaveLength(1);
+    s.run(bed.leaveZone!.duration);
+    expect(s.b.hp).toBeLessThanOrEqual(s.b.maxHp - bed.onHit.damage - 5 * bed.leaveZone!.onTick.damage);
+    expect(s.state.zones).toHaveLength(0);
+  });
+
+  it("the Hoglet runs to its post and curls up: cover with spikes, a slam into it hurts more", () => {
+    const s = scene("quill", "grakk", { companions: true });
+    place(s.a, -6, -6);
+    place(s.b, 10, 10);
+    s.a.energy = rules.energy.commandCost;
+    s.press(0, "companion", -6, 2);
+    const ev = s.run(1.2);
+    const pet = companionOf(s.state, s.a)!;
+    expect(of(ev, "companionCover")).toHaveLength(1);
+    expect(pet.mode).toBe("cover");
+    expect(Math.hypot(pet.x + 6, pet.z - 2)).toBeLessThan(rules.companion.arriveDistance + 0.1);
+    // A Long Quill drives Grakk into it.
+    place(s.b, -6, 0);
+    s.press(0, "secondary", -6, 0);
+    const hit = s.run(0.9);
+    expect(of(hit, "slam").some((e) => e.unit === s.b.id)).toBe(true);
+    expect(s.b.hp).toBe(s.b.maxHp - longQuill.onHit.damage - rules.slam.damage - rules.spikes.slamDamage);
+    expect(wallBehind(s.state, s.a, { x: -6, z: 0 }, 2)).toBe(true);
+    // Its time up, it leaves.
+    s.run(hoglet.command.kind === "post" ? hoglet.command.coverTime : 0);
+    expect(pet.dead).toBe(true);
+  });
+
+  it("Quillburst: a ring of sixteen quills after a long wind-up; someone at arm's length takes exactly one and is thrown", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, -6, -4);
+    place(s.b, -6, -2.5);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", -6, -2.5);
+    s.run((burst.castTime ?? 0) - 0.1);
+    expect(s.state.projectiles).toHaveLength(0);
+    const ev = s.run(0.6);
+    expect(of(ev, "projectileSpawn")).toHaveLength(burst.fan!.count);
+    expect(of(ev, "damage").filter((e) => e.target === s.b.id)).toHaveLength(1);
+    expect(s.b.hp).toBe(s.b.maxHp - burst.onHit.damage);
+    expect(s.b.z).toBeCloseTo(-2.5 + burst.onHit.knockback!.distance / grakk.stats.weight, 0);
+    expect(s.a.energy).toBeLessThan(rules.energy.max);
+  });
+
+  it("Quillburst nails the enemy to the arena wall: the quills that reach it do not open it", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, 0, -14.6);
+    place(s.b, 0, -16.2);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 0, -16.2);
+    const ev = s.run((burst.castTime ?? 0) + 0.6);
+    expect(of(ev, "slam").some((e) => e.unit === s.b.id)).toBe(true);
+    expect(of(ev, "fall")).toHaveLength(0);
+    expect(s.b.dead).toBe(false);
+    expect(statusOf(s.b, "stun")?.total).toBe(burst.onHit.knockback!.slamStun);
+  });
+
+  it("a bot bristles, tumbles and posts its Hoglet", () => {
+    const used = new Set<string>();
+    for (const seed of [3, 4, 5]) {
+      const state = createMatch({ seed, mode: "duel", players: [{ champion: "quill", controller: "bot", difficulty: "hard" }, { champion: "grakk", controller: "bot", difficulty: "hard" }] });
+      for (let i = 0; i < 60 * 60 && state.phase !== "matchEnd"; i++) {
+        for (const e of step(state, [emptyInput(), emptyInput()])) if (e.t === "abilityFire" && e.abilityId.startsWith("quill.")) used.add(e.abilityId);
+      }
+    }
+    for (const a of Object.values(ab)) expect(used, a!.id).toContain(a!.id);
   });
 });
 

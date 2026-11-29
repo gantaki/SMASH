@@ -25,11 +25,13 @@ export type StatusId =
   | "empowered"
   | "unstoppable"
   | "invulnerable"
+  | "guard"
   // stances: put on by an ability kind of the same name, which also reads the ability's own numbers
   | "counter"
   | "veil"
   | "hover"
-  | "reflect";
+  | "reflect"
+  | "bristle";
 
 /**
  * - control: crowd control. Ignored by an unstoppable unit (status `unstoppable`, a brace, an unstoppable channel).
@@ -54,7 +56,7 @@ export type StatusStacking = "longest" | "strongest" | "replace";
  * ends soonest, so a short status cuts in ahead of a long one and gives the slot back when it is over.
  * - 4: the unit can do nothing (stun).
  * - 3: what the unit can do, or what hitting it does, is different right now (silence, root, disarm; invulnerable,
- *   unstoppable, a counter, a reflect).
+ *   unstoppable, a guard, a counter, a reflect, a bristle).
  * - 2: worth knowing while nothing of rank 3 is going on (a mark and its stacks, an empowered strike, a veil, a float).
  * - 1: what lingers in the background (slow, burn, haste, regen).
  * - 0: no tag; it is drawn elsewhere (a shield, on the health bar itself).
@@ -145,6 +147,11 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   unstoppable: { category: "buff", stacking: "longest", blocks: {}, companions: true, label: "steady", color: "#ff9457", rank: 3 },
   /** Takes no damage, no control and no debuffs. */
   invulnerable: { category: "buff", stacking: "longest", blocks: {}, companions: true, label: "immune", color: "#e6f0ff", rank: 3 },
+  /**
+   * Damage reduction: every hit takes `amount` (a fraction) less off, whatever it is and wherever it comes from
+   * (packages/sim/src/status.ts damageTaken). Control and forced movement are not damage: a shove still shoves.
+   */
+  guard: { category: "buff", stacking: "strongest", amount: "fraction", blocks: {}, companions: true, label: "guard", color: "#7fa8ff", rank: 3 },
 
   /** CounterAbility: the next direct hit is negated and punished. Moves at the ability's moveMultiplier. */
   counter: { category: "stance", stacking: "replace", blocks: {}, label: "parry", color: "#4fe3c1", rank: 3 },
@@ -154,6 +161,11 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   hover: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, label: "float", color: "#b9a4ff", rank: 2 },
   /** ReflectAbility: enemy projectiles that touch the unit go back at the shooter. Moves at the ability's moveMultiplier. */
   reflect: { category: "stance", stacking: "replace", blocks: {}, label: "mirror", color: "#ff7ad9", rank: 3 },
+  /**
+   * BristleAbility: direct hits that come from inside the ability's arc (around the facing) take its `reduction` less
+   * off and are answered with a volley. Cannot attack or cast; walks at the ability's moveMultiplier, turns slowly.
+   */
+  bristle: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, label: "spines", color: "#ff6b8b", rank: 3 },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */
@@ -164,8 +176,8 @@ export interface StatusSpec {
   id: StatusId;
   /** Seconds. */
   duration: number;
-  /** See StatusDef.amount: a fraction for slow and haste, per second for burn and regen, health for a shield, a count for a mark. */
+  /** See StatusDef.amount: a fraction for slow, haste and guard, per second for burn and regen, health for a shield, a count for a mark. */
   amount?: number;
-  /** Wears off linearly from `amount` to nothing over the duration (slow, haste). */
+  /** Wears off linearly from `amount` to nothing over the duration (slow, haste, guard). */
   fading?: boolean;
 }
