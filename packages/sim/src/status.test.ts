@@ -146,7 +146,7 @@ describe("immunities", () => {
     // Grakk's Shield Bash: damage lands, the stun and the shove do not.
     place(s.a, 4, 8);
     s.a.champion = "grakk";
-    s.press(0, "e", s.b.x, s.b.z);
+    s.press(0, "secondary", s.b.x, s.b.z);
     s.run(0.6);
     expect(s.b.hp).toBeLessThan(s.b.maxHp);
     expect(hasStatus(s.b, "stun")).toBe(false);

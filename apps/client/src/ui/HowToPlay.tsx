@@ -4,9 +4,10 @@ import { arena, rules } from "@smash/content";
 const CONTROLS: readonly { keys: readonly string[]; text: string }[] = [
   { keys: ["WASD"], text: "move" },
   { keys: ["Mouse"], text: "aim" },
-  { keys: ["LMB", "RMB", "Space", "Q", "E"], text: "abilities; LMB can be held" },
-  { keys: ["R", "Wheel"], text: `summon the companion to the cursor: ${rules.energy.commandCost} energy, a quarter of the bar` },
-  { keys: ["X"], text: `ultimate: the whole bar, ${rules.energy.max} energy` },
+  { keys: ["LMB", "RMB"], text: "basic attack (can be held) and the signature skill" },
+  { keys: ["Space", "Q"], text: "mobility and defence" },
+  { keys: ["E", "Wheel"], text: `summon the companion to the cursor: ${rules.energy.commandCost} energy, a quarter of the bar` },
+  { keys: ["R"], text: `ultimate: the whole bar, ${rules.energy.max} energy` },
   { keys: ["C"], text: "cancel a wind-up; the cooldown is not spent" },
   { keys: ["Esc", "P"], text: "pause" },
   { keys: ["Enter"], text: "chat: Shift+Enter for your team only, Tab switches the channel" },

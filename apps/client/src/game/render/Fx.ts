@@ -190,16 +190,6 @@ export class Fx {
     this.transient(m, dur, r, r, false);
   }
 
-  /** A strip on the ground from one point to another: shows exactly where a line ability struck. */
-  line(x0: number, z0: number, x1: number, z1: number, halfWidth: number, color: THREE.ColorRepresentation, dur = 0.35, opacity = 0.6): void {
-    const length = Math.hypot(x1 - x0, z1 - z0);
-    const geo = new THREE.PlaneGeometry(halfWidth * 2, length).rotateX(-Math.PI / 2).translate(0, 0, length / 2);
-    const m = new THREE.Mesh(geo, basic(color, opacity, true));
-    m.position.set(x0, 0.065, z0);
-    m.rotation.y = Math.atan2(x1 - x0, z1 - z0);
-    this.transient(m, dur, 1, 1, false);
-  }
-
   /** Dark burn mark left on the floor. */
   scorch(x: number, z: number, r: number, dur = 4.5): void {
     const m = new THREE.Mesh(G.circle, basic(0x180b05, 0.4));
@@ -416,21 +406,6 @@ export class Fx {
       const fill = new THREE.Mesh(G.ring, basic(a.color, 0.9, true));
       fill.position.y = 0.005;
       group.add(edge, fill);
-      progress = fill;
-    } else if (a.kind === "line") {
-      const w = a.halfWidth * 2;
-      const base = new THREE.Mesh(G.line, basic(team, 0.2));
-      base.scale.set(w, 1, a.range);
-      const fill = new THREE.Mesh(G.line, basic(a.color, 0.5, true));
-      fill.scale.set(w, 1, 0.01);
-      fill.position.y = 0.005;
-      for (const sx of [-1, 1]) {
-        const side = new THREE.Mesh(G.line, basic(team, 0.7));
-        side.scale.set(0.06, 1, a.range);
-        side.position.set((sx * w) / 2, 0.008, 0);
-        group.add(side);
-      }
-      group.add(base, fill);
       progress = fill;
     } else if (a.kind === "dash") {
       // The path of the charge, as wide as the charger: it follows the cursor, so its length is set every frame.
@@ -684,7 +659,7 @@ export class Fx {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
             if (a.kind === "projectile" && v.rays) for (const ray of v.rays) ray.scale.z = Math.max(0.01, a.range * k);
-            else if (a.kind === "projectile" || a.kind === "line") v.progress.scale.z = Math.max(0.01, a.range * k);
+            else if (a.kind === "projectile") v.progress.scale.z = Math.max(0.01, a.range * k);
             else if (a.kind === "cone") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
             else if (a.kind === "bristle") v.progress.scale.setScalar(Math.max(0.01, BRISTLE_ARC * k));
             else if (a.kind === "smash") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));

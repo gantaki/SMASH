@@ -23,7 +23,7 @@ import {
 } from "./combat.ts";
 import { commandCompanion, pushCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
-import { obstacleDistance, reach, resolveSolid, segmentHitsObstacle } from "./geometry.ts";
+import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { companionOf, enemiesOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
@@ -334,43 +334,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     u.brace = { slot, time: a.duration };
     u.mvx = u.mvz = 0;
     ctx.events.push({ t: "status", unit: u.id, status: "brace", duration: a.duration });
-  },
-
-  line(ctx, u, a) {
-    let dx = u.aim.x - u.x;
-    let dz = u.aim.z - u.z;
-    const d = Math.hypot(dx, dz);
-    dx = d > 0.01 ? dx / d : Math.sin(u.face);
-    dz = d > 0.01 ? dz / d : Math.cos(u.face);
-    const from = { x: u.x, z: u.z };
-    const to = { x: u.x + dx * a.range, z: u.z + dz * a.range };
-    for (const t of hittables(ctx, u.team)) {
-      const pos = targetPos(ctx, t);
-      if (segmentDistance(pos, from, to) < a.halfWidth + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onHit, u, u.x, u.z, { ground: true });
-    }
-    for (const o of ctx.state.obstacles) {
-      if (!o.alive || !segmentHitsObstacle(o, from, to, a.halfWidth)) continue;
-      if (o.kind === "wall" && o.owner === u.id && a.shatter) {
-        // The caster's own wall bursts: shards fly from it in every direction.
-        const { radius, onHit } = a.shatter;
-        ctx.events.push({ t: "wallShatter", id: o.id, x: o.x, z: o.z, radius, abilityId: a.id });
-        removeObstacle(ctx, o);
-        for (const t of hittables(ctx, u.team)) {
-          const pos = targetPos(ctx, t);
-          if (Math.hypot(pos.x - o.x, pos.z - o.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, o.x, o.z);
-        }
-        if (a.cratePush) pushCrates(ctx, o.x, o.z, radius, a.cratePush, u);
-        continue;
-      }
-      damageObstacle(ctx, o, a.onHit.damage);
-      if (o.kind === "crate" && o.alive && a.cratePush) {
-        o.vx = dx * a.cratePush;
-        o.vz = dz * a.cratePush;
-        o.pusher = u.id;
-        o.pusherTeam = u.team;
-      }
-    }
-    ctx.events.push({ t: "line", unit: u.id, x0: from.x, z0: from.z, x1: to.x, z1: to.z, halfWidth: a.halfWidth, abilityId: a.id });
   },
 
   ring(ctx, u, a) {

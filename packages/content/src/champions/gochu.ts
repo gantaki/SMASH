@@ -6,7 +6,8 @@ const BROTH = "#ff3d73";
 
 /**
  * Agile, elusive chili-crab skirmisher who escaped the boiling pot. Plays by ambush: vanishes in broth steam,
- * comes out with an empowered pinch, shoves the enemy into something solid and slips away sideways.
+ * comes out with an empowered pinch, shoves the enemy into something solid and slips away sideways. No ranged
+ * attack: what reaches further than his claws is the Kimchi Jar and the sauce he leaves behind.
  */
 export const gochu: Champion = {
   id: "gochu",
@@ -38,23 +39,20 @@ export const gochu: Champion = {
       sfx: { cast: "windup_swing", fire: "cleave", hit: "fire_hit" },
     },
     secondary: {
-      kind: "projectile",
-      id: "gochu.tteokbokki",
-      name: "Spicy Tteokbokki",
-      description: "Throws a scalding tteokbokki ({12 m}): {21 damage} and [burn] for {3 s} ({4 damage} a second).",
-      icon: "tteok",
-      cooldown: 4.2,
-      castTime: 0.32,
-      castMoveMultiplier: 0.55,
-      // 18 dmg at 17.5 m/s before: Gochu was the weakest bot in every pairing, and this is his only ranged pressure.
-      speed: 19,
-      range: 12,
-      radius: 0.4,
-      onHit: { damage: 21, status: [{ id: "burn", duration: 3, amount: 4 }] },
-      visual: { core: "#fff0d6", glow: "#ff4f79", size: 0.28, heavy: true },
-      cratePush: 4,
+      kind: "cone",
+      id: "gochu.spicyCrab",
+      name: "Spicy Crab",
+      description: "A heavy lunge: {18 damage} and *Knockback* {4 m}; flings crates. *Wall slam* (the *Kimchi Jar* counts): [stun] for {1 s} and {+10 damage}.",
+      icon: "spicycrab",
+      cooldown: 7.0,
+      castTime: 0.28,
+      castMoveMultiplier: 0.65,
+      range: 3.3,
+      halfAngleDeg: 52,
+      onHit: { damage: 18, knockback: { distance: 4, duration: 0.22, slamStun: 1.0, slamDamage: 10 } },
+      cratePush: 13,
       color: CHILI,
-      sfx: { cast: "windup_fire", fire: "fire_bolt", hit: "fire_explosion" },
+      sfx: { cast: "windup_bash", fire: "shield_bash", hit: "heavy_hit" },
     },
     mobility: {
       kind: "scurry",
@@ -93,22 +91,6 @@ export const gochu: Champion = {
       empowerDuration: 3,
       color: "#ffe3ec",
       sfx: { fire: "counter_stance" },
-    },
-    e: {
-      kind: "cone",
-      id: "gochu.spicyCrab",
-      name: "Spicy Crab",
-      description: "A heavy lunge: {18 damage} and *Knockback* {4 m}; flings crates. *Wall slam* (the *Kimchi Jar* counts): [stun] for {1 s} and {+10 damage}.",
-      icon: "spicycrab",
-      cooldown: 7.0,
-      castTime: 0.28,
-      castMoveMultiplier: 0.65,
-      range: 3.3,
-      halfAngleDeg: 52,
-      onHit: { damage: 18, knockback: { distance: 4, duration: 0.22, slamStun: 1.0, slamDamage: 10 } },
-      cratePush: 13,
-      color: CHILI,
-      sfx: { cast: "windup_bash", fire: "shield_bash", hit: "heavy_hit" },
     },
     companion: {
       kind: "companionCommand",

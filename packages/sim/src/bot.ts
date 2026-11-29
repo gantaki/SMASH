@@ -34,10 +34,10 @@ const PUSH_ALIGN = 0.94;
 const CANCEL_RATE = 12;
 /** Energy above which a bot stops paying for companion commands and saves for the ultimate. */
 const COMMAND_ENERGY_CAP = 60;
-/** Slots tried for offence, most valuable first. */
 /** Fog of war: an enemy out of sight for this long gives itself away by sound, and the bot learns where it is now. */
 const HEARING = 2.5;
-const OFFENCE_ORDER: readonly AbilitySlot[] = ["ultimate", "e", "q", "secondary", "mobility", "primary"];
+/** Slots tried for offence, most valuable first. */
+const OFFENCE_ORDER: readonly AbilitySlot[] = ["ultimate", "q", "secondary", "mobility", "primary"];
 
 interface Target {
   x: number;
@@ -280,7 +280,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const threatening = enemyAbility && enemyAbility.kind !== "groundAoe" && d < 12;
     // Bristle at the first sight of a blow that has a side (a ground strike comes from below): the stance outlasts
     // the wind-up, so it need not be timed, only turned the right way.
-    const fromBelow = enemyAbility?.kind === "groundAoe" || enemyAbility?.kind === "line" || enemyAbility?.kind === "leap";
+    const fromBelow = enemyAbility?.kind === "groundAoe" || enemyAbility?.kind === "leap";
     const inReach = enemyAbility?.kind === "cone" ? d < enemyAbility.range + 1.5 : d < 12;
     // A swing from arm's length is the best of it: the answer lands whole, and the swinger is still there for the next one.
     const eager = enemyAbility?.kind === "cone" ? 1.4 : 0.45;
@@ -600,11 +600,6 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         const shove = a.onHit.knockback ? a.onHit.knockback.distance / shoveWeight : 0;
         const chance = wallBehind(state, b, p, shove) ? dt * 5 : dt * 0.7 * D.rate;
         if (rng.next() < chance) return press(slot, p);
-        break;
-      }
-      case "line": {
-        if (!targetIsEnemy || d > a.range - 0.5) break;
-        if (controlled || hasStatus(p, "slow") || rng.next() < dt * 0.9 * D.rate) return press(slot, lead(d));
         break;
       }
       case "ring": {

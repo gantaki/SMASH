@@ -3,12 +3,12 @@ import type { Champion } from "../types.ts";
 
 const LILAC = "#b9a4ff";
 
-/** Moon priestess. Barely hits by herself: she moves the enemy, the objects on the field and herself. */
+/** Moon priestess. Marks her foe from range and cashes the marks in with what she moves: the enemy, the crates, herself. */
 export const lune: Champion = {
   id: "lune",
   name: "Lune",
   role: "Moon priestess · controller",
-  blurb: "Marks her foe with shards and cashes the marks in with Ebb, Surge, crates and Maelstrom. Moves her foe, objects and herself. The most fragile.",
+  blurb: "Marks her foe with shards and cashes the marks in with Ebb, crates and Maelstrom. Shoves from range and swallows shots. The most fragile.",
   playable: true,
   stats: { hp: 170, moveSpeed: 6.5, radius: 0.7, weight: 0.85 },
   color: LILAC,
@@ -20,7 +20,7 @@ export const lune: Champion = {
       kind: "projectile",
       id: "lune.moonshard",
       name: "Moonshard",
-      description: "A volley of {3} shards, {3 damage} each; every hit adds a [mark] stack (up to {3}, for {3 s}). Lune's next blow (*Ebb*, *Surge*, a crate, *Maelstrom*) spends them: {+4 damage} each.",
+      description: "A volley of {3} shards, {3 damage} each; every hit adds a [mark] stack (up to {3}, for {3 s}). Lune's next blow (*Ebb*, a crate, *Maelstrom*) spends them: {+4 damage} each.",
       icon: "shard",
       // Cooldown runs from the first shot: wind-up 0.2 + cooldown 0.34 = one volley every 0.54 s.
       cooldown: 0.34,
@@ -81,23 +81,6 @@ export const lune: Champion = {
       duration: 2,
       color: "#8f73ff",
       sfx: { fire: "aoe_mark" },
-    },
-    e: {
-      kind: "cone",
-      id: "lune.surge",
-      name: "Surge",
-      description: "A {3.2 m} cone: {10 damage} and *Knockback* {3.5 m}; crates are flung twice as far. Spends [mark] stacks.",
-      icon: "surge",
-      cooldown: 6.5,
-      castTime: 0.25,
-      castMoveMultiplier: 0.6,
-      range: 3.2,
-      halfAngleDeg: 45,
-      onHit: { damage: 10, knockback: { distance: 3.5, duration: 0.2 } },
-      // Enough for a crate to slide about 7 m against rules.obstacles.crateFriction.
-      cratePush: 13,
-      color: LILAC,
-      sfx: { cast: "windup_bash", fire: "nova" },
     },
     companion: {
       kind: "companionCommand",

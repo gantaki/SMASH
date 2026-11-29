@@ -1097,14 +1097,6 @@ export class GameView {
           p.emit(e.x, 0.8, e.z, { n: 26, spd: 2, up: 0.3, col: STONE[0], col2: STONE[1], life: 0.7, size: 0.45, grav: 7, jit: 1.2 });
           this.sound("stone_hit", e.x, e.z, 0.5);
           break;
-        case "wallShatter": {
-          const a = abilityById(e.abilityId);
-          fx.boom(e.x, e.z, e.radius, [STONE[0], STONE[1]], a?.color ?? 0xd9b48a);
-          p.emit(e.x, 1, e.z, { n: 70, spd: 9, up: 0.7, vy: 1.5, col: STONE[0], col2: STONE[1], life: 0.8, size: 0.55, grav: 9, drag: 1.5, jit: 1.2 });
-          this.shakeAt(e.x, e.z, 0.5);
-          this.sound("stone_break", e.x, e.z);
-          break;
-        }
         case "wellOpen": {
           const a = abilityById(e.abilityId);
           fx.wave(e.x, e.z, e.radius, a?.color ?? 0x8f73ff, 0.45, true);
@@ -1117,17 +1109,6 @@ export class GameView {
           const owner = state.units.find((u) => u.kind === "champion" && abilityOwner(u, e.abilityId));
           fx.colosseum.raise(e.x, e.z, e.radius, this.palette(owner, state), owner?.kind === "champion" ? getChampion(owner.champion).color : (a?.color ?? 0x8fc46b));
           this.shakeAt(e.x, e.z, 0.5);
-          break;
-        }
-        case "line": {
-          const a = abilityById(e.abilityId);
-          fx.line(e.x0, e.z0, e.x1, e.z1, e.halfWidth, a?.color ?? 0x8fc46b);
-          const n = Math.ceil(Math.hypot(e.x1 - e.x0, e.z1 - e.z0));
-          for (let i = 1; i <= n; i++) {
-            const k = i / n;
-            p.emit(e.x0 + (e.x1 - e.x0) * k, 0.2, e.z0 + (e.z1 - e.z0) * k, { n: 8, spd: 2.5, up: 1.4, col: DUST[0], col2: DUST[1], life: 0.6, size: 0.5, grav: 6, jit: 0.6 });
-          }
-          this.shakeAt((e.x0 + e.x1) / 2, (e.z0 + e.z1) / 2, 0.35);
           break;
         }
         case "rollGo": {

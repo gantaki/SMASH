@@ -106,12 +106,10 @@ export type SimEvent =
   | { t: "wallRaise"; id: number; x: number; z: number }
   /** A raised wall's time was up and it crumbled. */
   | { t: "wallExpire"; id: number; x: number; z: number }
-  /** A wall was burst by its owner's line ability: everything within `radius` was hit. */
-  | { t: "wallShatter"; id: number; x: number; z: number; radius: number; abilityId: string }
-  /** A ring of walls went up around (x, z). */
+  /** A gravity well opened at (x, z). */
   | { t: "wellOpen"; id: number; unit: number; x: number; z: number; radius: number; duration: number; abilityId: string }
+  /** A ring of walls went up around (x, z). */
   | { t: "ringRaise"; id: number; x: number; z: number; radius: number; duration: number; abilityId: string }
-  | { t: "line"; unit: number; x0: number; z0: number; x1: number; z1: number; halfWidth: number; abilityId: string }
   /** A roll's spin is over and it is on its way to (toX, toZ). */
   | { t: "rollGo"; unit: number; x: number; z: number; toX: number; toZ: number; abilityId: string }
   /** A roll ran into `target` and threw it on. */

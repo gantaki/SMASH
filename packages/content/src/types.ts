@@ -5,21 +5,20 @@
 
 import type { StatusSpec } from "./statuses.ts";
 
-export type AbilitySlot = "primary" | "secondary" | "mobility" | "q" | "e" | "companion" | "ultimate";
+export type AbilitySlot = "primary" | "secondary" | "mobility" | "q" | "companion" | "ultimate";
 
-export const ABILITY_SLOTS: readonly AbilitySlot[] = ["primary", "secondary", "mobility", "q", "e", "companion", "ultimate"];
+export const ABILITY_SLOTS: readonly AbilitySlot[] = ["primary", "secondary", "mobility", "q", "companion", "ultimate"];
 
 /**
- * Kit template every champion follows (keeps champions comparable and readable for opponents):
- * primary = spammable basic attack · secondary = heavier skill-shot on a cooldown · mobility = escape / gap closer
- * q = defence · e = strike or control · companion = summons the companion for one command · ultimate = costs full energy.
+ * Kit template every champion follows (keeps champions comparable and readable for opponents): six buttons.
+ * primary = spammable basic attack · secondary = the kit's signature skill on a cooldown · mobility = escape / gap closer
+ * q = defence · companion = summons the companion for one command · ultimate = costs full energy.
  */
 export const SLOT_ROLES: Record<AbilitySlot, string> = {
   primary: "basic attack",
-  secondary: "skill-shot",
+  secondary: "signature skill",
   mobility: "mobility",
   q: "defence",
-  e: "strike",
   companion: "companion command",
   ultimate: "ultimate",
 };
@@ -307,19 +306,6 @@ export interface BraceAbility extends AbilityCommon {
   cratePush?: number;
 }
 
-/**
- * A shock along the ground in a straight line from the caster. One of the caster's own walls on the line bursts:
- * everything within `shatter.radius` of it takes `shatter.onHit` (knockback is away from the wall).
- */
-export interface LineAbility extends AbilityCommon {
-  kind: "line";
-  range: number;
-  halfWidth: number;
-  onHit: OnHit;
-  shatter?: { radius: number; onHit: OnHit };
-  cratePush?: number;
-}
-
 /** A ring of walls around the aim point. Inside it, slam damage is multiplied (for everyone, the caster included). */
 export interface RingAbility extends AbilityCommon {
   kind: "ring";
@@ -452,7 +438,6 @@ export type Ability =
   | WallAbility
   | DashAbility
   | BraceAbility
-  | LineAbility
   | RingAbility
   | HoverAbility
   | GravityWellAbility

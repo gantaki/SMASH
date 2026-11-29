@@ -81,10 +81,10 @@ describe("the orb", () => {
     place(s.a, 0, 2.2, Math.PI);
     place(s.b, 12, 12);
     s.input.aim = { x: 0, z: 0 };
-    s.input.press = ["e"];
+    s.input.press = ["secondary"];
     const events = s.run(2);
     expect(of(events, "orbShove").length).toBe(1);
-    const bash = getChampion("grakk").abilities.e!;
+    const bash = getChampion("grakk").abilities.secondary!;
     const distance = bash.kind === "cone" ? bash.onHit.knockback!.distance : 0;
     expect(distance).toBeGreaterThan(0);
     // Straight away from Grakk, about distanceFactor × the shove.

@@ -810,10 +810,7 @@ export class ChampionView {
       // A bristle stance turns the back to the aim: half way round during its wind-up, all the way while it lasts.
       const casting = u.cast ? this.champion.abilities[u.cast.slot] : undefined;
       const turning = casting?.kind === "bristle" && u.cast ? 1 - u.cast.time / u.cast.total : 0;
-      // A jump taken back first (Back Drop) turns the back the way it goes.
-      const leapA = u.leap && !u.leap.pad ? this.champion.abilities[u.leap.slot] : undefined;
-      const backward = !!leapA && !!abilityClip(this.rig.anim?.setup, leapA.id)?.back;
-      const about = hasStatus(u, "bristle") || backward ? Math.PI : turning * Math.PI;
+      const about = hasStatus(u, "bristle") ? Math.PI : turning * Math.PI;
       this.about += (about - this.about) * Math.min(1, dt * ABOUT_TURN_RATE);
       // A ring of quills winding up: curled into a ball, spinning faster as it runs out. After it, the spin comes to
       // rest on the facing the long way round, not with a snap.

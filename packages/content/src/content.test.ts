@@ -33,8 +33,6 @@ const onHits = (a: Ability): OnHit[] => {
       return a.leaveZone ? [a.onHit, a.leaveZone.onTick] : [a.onHit];
     case "scurry":
       return a.trail ? [a.trail.zone.onTick] : [];
-    case "line":
-      return a.shatter ? [a.onHit, a.shatter.onHit] : [a.onHit];
     case "dash":
       // Carrying the target along is a knockback in everything but name.
       return [{ ...a.onHit, knockback: { distance: a.carry.beyond, duration: a.duration } }];
@@ -74,12 +72,14 @@ describe("champion content", () => {
         expect(c.companion).toBeDefined();
       });
 
-      it("follows the slot roles: Q protects the caster, E is a strike or an area hit (design guide, §3)", () => {
-        const q = c.abilities.q!;
-        const e = c.abilities.e!;
-        // New defensive or offensive ability kinds get added to these lists together with the kind.
-        expect(q.kind === "counter" || (q.kind === "nova" && !!q.self?.some((s) => s.id === "shield")) || q.kind === "brace" || q.kind === "hover" || q.kind === "gravityWell" || q.kind === "veil" || q.kind === "bristle", q.id).toBe(true);
-        expect(e.kind === "cone" || e.kind === "groundAoe" || e.kind === "nova" || e.kind === "line" || e.kind === "leap", e.id).toBe(true);
+      it("follows the slot roles: LMB attacks, RMB is the signature skill, Space moves, Q protects the caster (design guide, §3)", () => {
+        const { primary, secondary, mobility, q } = c.abilities;
+        // New ability kinds get added to these lists together with the kind.
+        expect(["projectile", "cone", "smash"], primary!.id).toContain(primary!.kind);
+        expect(["projectile", "cone", "wall"], secondary!.id).toContain(secondary!.kind);
+        expect(["blink", "leap", "dash", "scurry", "roll", "hover"], mobility!.id).toContain(mobility!.kind);
+        expect(q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle", q!.id).toBe(true);
+        expect(c.abilities.companion!.kind).toBe("companionCommand");
       });
 
       it("can move an enemy: at least one ability knocks back or pulls (knockback is the core mechanic, §2.3)", () => {
@@ -176,7 +176,7 @@ describe("champion content", () => {
       it("keeps every dangerous ability dodgeable (pillar: readable and dodgeable)", () => {
         // From the button press to the hit at mid range there must be time to react and step aside.
         const REACTION = 0.3;
-        for (const slot of ["secondary", "e", "ultimate"] as const) {
+        for (const slot of ["secondary", "ultimate"] as const) {
           const a = c.abilities[slot]!;
           const cast = a.castTime ?? 0;
           if (a.kind === "projectile") expect(cast + a.range / 2 / a.speed, a.id).toBeGreaterThan(REACTION);
