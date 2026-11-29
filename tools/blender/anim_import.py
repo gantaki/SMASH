@@ -247,7 +247,7 @@ CONFIGS = {
             "hit": ("anim_out/*.glb", "Hit_Reaction", (0, 26)),
         },
         # The maul rides the hand at one angle; "bend" tilts it per clip about the hand's axis MAUL_TILT (+ toward the
-        # forearm, down when the arm hangs): hanging head-down by his foot in the idle and walk, forward-down while
+        # forearm, down when the arm hangs): hanging head-down by his foot in the idle and walk, on his shoulder while
         # running, and lifted at the blow so the head meets the floor instead of going through it (attack, slam).
         # The soles are measured on the mesh: the toe bones stand 0.07 m above them, so the library clips stand on the
         # floor as they are; Block1 and Hit_Reaction sink 5 cm and go up. Library stances turned sideways are squared
@@ -255,9 +255,10 @@ CONFIGS = {
         "adjust": {
             "idle": {"bend": ("RightHand", MAUL_TILT, 75, [(0, 1)])},
             "walk": {"bend": ("RightHand", MAUL_TILT, -10, [(0, 1)]), "arms": {"Left": 0.5}},
-            # The run swings the maul overhead and out to the side: the maul arm keeps a quarter of its swing, the
-            # maul hangs forward-down, and the chest turns a little more against the stride (shoulders ±0.11 m).
-            "run": {"arms": {"Left": 0.25}, "twist": 6, "bend": ("RightHand", MAUL_TILT, 40, [(0, 1)])},
+            # The run swings the maul overhead and out to the side: the maul arm keeps a tenth of its swing, the hand
+            # in front of the chest, and the maul tilts back over his shoulder (head behind it); the free arm swings
+            # and the chest turns a little more against the stride (shoulders ±0.11 m).
+            "run": {"arms": {"Left": 0.1}, "twist": 6, "bend": ("RightHand", MAUL_TILT, -125, [(0, 1)])},
             "attack": {"bend": ("RightHand", MAUL_TILT, -55, [(32, 0), (38, 1)])},
             "slam": {"bend": ("RightHand", MAUL_TILT, -70, [(36, 0), (41, 1)])},
             "stomp": {"yaw": -40, "bend": ("RightHand", MAUL_TILT, 25, [(14, 0), (18, 1), (21, 1), (25, 0)])},
