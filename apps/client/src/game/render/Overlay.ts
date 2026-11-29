@@ -1,19 +1,36 @@
 // DOM layer over the canvas: health bars, cast bars, status tags, floating numbers, off-screen arrow.
 // Updated every frame through direct DOM writes (no React state in the hot path).
+//
+// Status tag: one short word in the status's colour with its countdown under it, in the place of the unit's name
+// while it lasts. Which status gets the slot is decided in statusTags.ts.
 
 import * as THREE from "three";
-import { STATUSES, STATUS_IDS, rules } from "@smash/content";
-import { hasStatus, statusStrength, type ChampionUnit, type CompanionUnit, type MatchState } from "@smash/sim";
+import { HEALTH_BLOCK, rules } from "@smash/content";
+import { statusStrength, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
+import { unitTag } from "./statusTags.ts";
+
+/** The status tag of one unit: what is in the DOM now, so a frame writes only what changed. */
+interface TagSlot {
+  el: HTMLElement;
+  word: HTMLElement;
+  fill: HTMLElement;
+  /** Key and text of the tag shown, "" for none. */
+  shown: string;
+}
 
 interface Bar {
   el: HTMLElement;
+  /** The health track, cut into blocks of HEALTH_BLOCK health for a unit; `maxHp` is the amount the whole track stood for when the cut was made. */
+  track: HTMLElement;
+  maxHp: number;
   fill: HTMLElement;
   shield?: HTMLElement;
   energy?: HTMLElement;
   cast?: HTMLElement;
   castFill?: HTMLElement;
-  status?: HTMLElement;
-  lastStatus: string;
+  /** The unit's name; a status tag takes its place while there is one. */
+  name?: HTMLElement;
+  tag?: TagSlot;
 }
 
 interface Float {
@@ -45,31 +62,51 @@ export class Overlay {
     private readonly camera: THREE.Camera,
   ) {
     root.replaceChildren();
-    this.orbBar = this.makeBar("hb orb", "Сфера", false);
+    this.orbBar = this.makeBar("hb orb", "Сфера", false, false);
     this.edge = document.createElement("div");
     this.edge.className = "edge";
     root.appendChild(this.edge);
   }
 
-  private makeBar(cls: string, name: string | null, full: boolean): Bar {
+  /** `full`: a champion's bar, with a shield, energy and a cast bar. `tag`: a unit's bar, with a status tag. */
+  private makeBar(cls: string, name: string | null, full: boolean, tag: boolean): Bar {
     const el = document.createElement("div");
     el.className = cls;
     el.innerHTML =
+      (tag ? `<div class="tag" hidden><span></span><div><i></i></div></div>` : "") +
       (name ? `<b></b>` : "") +
       `<div class="tr"><i class="f"></i>${full ? '<i class="s"></i>' : ""}</div>` +
-      (full ? `<div class="en"><i></i></div><div class="cast"><i></i></div><div class="st"></div>` : "");
-    if (name) el.querySelector("b")!.textContent = name;
+      (full ? `<div class="en"><i></i></div><div class="cast"><i></i></div>` : "");
     this.root.appendChild(el);
     const q = (s: string) => el.querySelector<HTMLElement>(s) ?? undefined;
-    return { el, fill: q(".f")!, shield: q(".s"), energy: q(".en i"), cast: q(".cast"), castFill: q(".cast i"), status: q(".st"), lastStatus: "" };
+    const bar: Bar = { el, track: q(".tr")!, maxHp: 0, fill: q(".f")!, shield: q(".s"), energy: q(".en i"), cast: q(".cast"), castFill: q(".cast i"), name: q("b") };
+    if (bar.name) bar.name.textContent = name;
+    if (tag) bar.tag = { el: q(".tag")!, word: q(".tag span")!, fill: q(".tag i")!, shown: "" };
+    return bar;
   }
 
   addChampion(u: ChampionUnit, name: string, ally: boolean): void {
-    this.bars.set(u.id, this.makeBar(`hb ${ally ? "me" : "foe"}`, name, true));
+    this.bars.set(u.id, this.makeBar(`hb ${ally ? "me" : "foe"}`, name, true, true));
   }
 
   addCompanion(c: CompanionUnit, ally: boolean): void {
-    this.bars.set(c.id, this.makeBar(`hb pet ${ally ? "me" : "foe"}`, null, false));
+    this.bars.set(c.id, this.makeBar(`hb pet ${ally ? "me" : "foe"}`, null, false, true));
+  }
+
+  /** The unit's status tag, in the place of its name. The word and colour are written only when they change; the countdown every frame. */
+  private drawTag(bar: Bar, slot: TagSlot, u: Unit): void {
+    const tag = unitTag(u);
+    const shown = tag ? `${tag.key}|${tag.text}` : "";
+    if (shown !== slot.shown) {
+      slot.el.hidden = !tag;
+      if (bar.name) bar.name.hidden = !!tag;
+      if (tag) {
+        slot.word.textContent = tag.text;
+        slot.el.style.setProperty("--c", tag.color);
+      }
+      slot.shown = shown;
+    }
+    if (tag) slot.fill.style.width = `${tag.left * 100}%`;
   }
 
   toScreen(x: number, y: number, z: number): ScreenPoint {
@@ -109,32 +146,26 @@ export class Overlay {
       if (!bar) continue;
       const p = pose(u);
       if (!this.place(bar, show && !u.dead && !hidden.has(u.id), p.x, height(u.id), p.z)) continue;
-      const hp = (u.hp / u.maxHp) * 100;
+      // A shield is a white stretch after the health. When the two do not fit in the bar (a shield on full health),
+      // the bar stands for health + shield instead of max health, and the blocks get narrower with it.
+      const shield = statusStrength(u, "shield");
+      const whole = Math.max(u.maxHp, u.hp + shield);
+      const hp = (u.hp / whole) * 100;
       bar.fill.style.width = `${hp}%`;
+      if (whole !== bar.maxHp) {
+        bar.track.style.setProperty("--blk", `${(HEALTH_BLOCK / whole) * 100}%`);
+        bar.maxHp = whole;
+      }
+      if (bar.tag) this.drawTag(bar, bar.tag, u);
       if (u.kind !== "champion") continue;
       if (bar.shield) {
         bar.shield.style.left = `${hp}%`;
-        bar.shield.style.width = `${Math.min(100 - hp, (statusStrength(u, "shield") / u.maxHp) * 100)}%`;
+        bar.shield.style.width = `${(shield / whole) * 100}%`;
       }
       if (bar.energy) bar.energy.style.width = `${(u.energy / rules.energy.max) * 100}%`;
       if (bar.cast && bar.castFill) {
         bar.cast.style.visibility = u.cast ? "visible" : "hidden";
         if (u.cast) bar.castFill.style.width = `${(1 - u.cast.time / u.cast.total) * 100}%`;
-      }
-      // Every status brings its own tag from content (statuses.ts), in English like the action tags below; a shield shows on the bar instead.
-      const tags: string[] = [];
-      for (const id of STATUS_IDS) {
-        if (id === "shield" || !hasStatus(u, id)) continue;
-        tags.push(id === "mark" ? `${STATUSES[id].label} ×${statusStrength(u, id)}` : STATUSES[id].label);
-      }
-      if (u.forced) tags.push("knocked back");
-      if (u.channel) tags.push("whirling");
-      if (u.brace) tags.push("braced");
-      if (u.held) tags.push("holding a crate");
-      const st = tags.join(" · ");
-      if (bar.status && st !== bar.lastStatus) {
-        bar.status.textContent = st;
-        bar.lastStatus = st;
       }
     }
     const orb = state.orb;
