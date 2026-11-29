@@ -277,10 +277,9 @@ describe("snapshot bandwidth and remote prediction", () => {
     let sawFullFloorAfterFirst = false;
 
     for (let t = 0; t < 360; t++) {
-      const hostIn: PlayerInput =
-        t === 185 || t === 250
-          ? { move: { x: 0, z: 0 }, aim: { x: 0, z: 0 }, press: ["e"], holdPrimary: false, cancel: false }
-          : emptyInput();
+      // Aimed off to the side the whole time (a ground strike lands where the aim is when it fires): the middle of
+      // the arena is the orb's dais, which never cracks. Clear of crates and walls, so only the floor changes.
+      const hostIn: PlayerInput = { ...emptyInput(), aim: { x: -4.5, z: 4.5 }, press: t === 185 || t === 250 ? ["e"] : [] };
       host.pushGuestInput(guest.stepLocal(emptyInput()));
       const { snapshot } = host.stepTick(hostIn);
       if (!snapshot) continue;

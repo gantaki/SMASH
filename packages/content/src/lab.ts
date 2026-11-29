@@ -71,6 +71,16 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
     hp: 1,
     indestructible: true,
   },
+  dais: {
+    name: "Orb dais",
+    description: "Solid stone around the orb: ground strikes don't break it.",
+    speed: 1,
+    traction: 1,
+    knockback: 1,
+    crateFriction: 1,
+    hp: 1,
+    indestructible: true,
+  },
   hot: {
     name: "Hot stone",
     description: "Sets you alight: 4 damage a second while you stand on it, and for a second after.",

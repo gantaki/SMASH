@@ -7,6 +7,7 @@ import { arena, rules } from "@smash/content";
 import { tileSolid, type MatchState, type Obstacle } from "@smash/sim";
 import { FLOOR_DEPTH, Floor } from "./Floor.ts";
 import { LabView } from "./Lab.ts";
+import { OrbClock } from "./OrbClock.ts";
 import { G, TAU, basic, canvasTexture, discard, keep, rand, rgb } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
 import { ENV_INK, addInk, inkMaterial, toon, toonFrom } from "./toon.ts";
@@ -169,6 +170,7 @@ export class World {
   private orbMats: THREE.MeshToonMaterial[] = [];
   private readonly orbLight = new THREE.PointLight(ORB_LIGHT, 0, 14, 1.6);
   private readonly pedestal = new THREE.Group();
+  private readonly clock = new OrbClock();
   private orbFlash = 0;
 
   constructor(state: MatchState, private readonly particles: Particles) {
@@ -177,6 +179,7 @@ export class World {
 
     add(this.floor.group);
     add(this.lab.group);
+    add(this.clock.mesh);
 
     // The abyss. The arena is the top of a hollow shaft: through a hole you look down into it, from outside it is
     // a column of rock. Across the chasm the stands rise from a cliff. Unlit and unfogged, so the glow far below shows.
@@ -479,6 +482,7 @@ export class World {
   update(state: MatchState, time: number, dt: number, pos: (o: { id: number; x: number; z: number }) => { x: number; z: number }): void {
     this.floor.update(state, time, dt);
     this.lab.update(state, time);
+    this.clock.update(state, time, dt);
     // The orb hovers; its pedestal goes with the slab it stands on.
     this.pedestal.visible = tileSolid(state, 0);
     const standing = new Set(state.obstacles.filter((o) => o.alive).map((o) => o.id));

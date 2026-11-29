@@ -5,11 +5,16 @@
 import { arena } from "./arena.ts";
 import type { ArenaLayout } from "./types.ts";
 
-/** The original arena: sandstone, six concrete walls with fog of war behind them. */
+/**
+ * The original arena: sandstone, six concrete walls with fog of war behind them. The orb stands on a dais of solid
+ * stone that never breaks (the slab and the first three rings, out to 5.6 m): the fight over the orb always has
+ * ground under it, and the floor comes apart around it. The orb's clock is drawn on the dais's edge.
+ */
 const classic: ArenaLayout = {
   name: "Stone Arena",
-  description: "Sandstone and concrete walls with the fog of war behind them.",
-  surfaces: [],
+  description: "Sandstone and concrete walls with the fog of war behind them. The orb's dais in the middle never breaks.",
+  // Takes every tile whose centre is inside: rings 0–3 (centres up to 4.9 m), not ring 4 (6.3 m).
+  surfaces: [{ surface: "dais", shape: "circle", x: 0, z: 0, radius: 5.6 }],
   obstacles: arena.obstacles,
   portals: [],
   pads: [],

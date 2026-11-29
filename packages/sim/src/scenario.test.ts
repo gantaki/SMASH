@@ -774,10 +774,11 @@ describe("destructible arena", () => {
 
   it("a ground blast cracks the floor; a second one breaks it, the tiles hang for a moment, then drop with whoever stands on them", () => {
     const s = scene();
+    // Outside the orb's dais (which never breaks).
     place(s.a, 0, 12);
-    place(s.b, 0, 4);
-    const under = tileAt(0, 4);
-    s.press(0, "e", 0, 4);
+    place(s.b, 0, 7);
+    const under = tileAt(0, 7);
+    s.press(0, "e", 0, 7);
     const first = s.run(ring.castTime! + ring.delay + 0.1);
     expect(of(first, "floorCrack")[0]!.tiles).toContain(under);
     expect(s.state.floor.hp[under]).toBe(arena.floor.hp - ring.floorDamage);
@@ -785,17 +786,17 @@ describe("destructible arena", () => {
 
     s.a.cooldowns.e = 0;
     delete s.b.status.stun;
-    s.press(0, "e", 0, 4);
+    s.press(0, "e", 0, 7);
     const second = s.run(ring.castTime! + ring.delay + 0.1);
     expect(of(second, "floorCrumble")[0]!.tiles).toContain(under);
     expect(s.state.floor.hp[under]).toBe(0);
     // Broken, but still there: this is the telegraph.
-    expect(solidAt(s.state, 0, 4)).toBe(true);
+    expect(solidAt(s.state, 0, 7)).toBe(true);
     expect(s.b.dead).toBe(false);
 
     const drop = s.run(arena.floor.crumbleTime);
     expect(of(drop, "floorDrop")[0]!.tiles).toContain(under);
-    expect(solidAt(s.state, 0, 4)).toBe(false);
+    expect(solidAt(s.state, 0, 7)).toBe(false);
     expect(of(drop, "fall").map((e) => e.unit)).toEqual([s.b.id]);
     expect(s.b.dead).toBe(true);
     expect(of(drop, "roundEnd")[0]!.winner).toBe(0);
@@ -842,9 +843,9 @@ describe("destructible arena", () => {
     place(s.b, 10, -10);
     const broke: boolean[] = [];
     for (let i = 0; i < 3; i++) {
-      place(s.a, 0, 9);
+      place(s.a, 0, 13);
       s.a.cooldowns.mobility = 0;
-      s.press(0, "mobility", 0, 4);
+      s.press(0, "mobility", 0, 8);
       broke.push(of(s.run(leap.duration + 0.1), "floorCrumble").length > 0);
     }
     expect(broke).toEqual([false, false, true]);
@@ -2484,13 +2485,13 @@ describe("Gochu", () => {
   it("Crab Ramen cracks the floor and leaves a simmering broth zone that damages, burns, and slows", () => {
     const s = scene("gochu", "grakk");
     place(s.a, 0, 12);
-    place(s.b, 0, 3);
+    place(s.b, 0, 7);
     s.a.energy = rules.energy.max;
-    s.press(0, "ultimate", 0, 3);
+    s.press(0, "ultimate", 0, 7);
     const burst = s.run(ramen.castTime! + ramen.delay + 0.05);
     expect(of(burst, "groundBurst")).toHaveLength(1);
     expect(of(burst, "zoneSpawn")).toHaveLength(1);
-    expect(s.state.floor.hp[tileAt(0, 3)]).toBe(arena.floor.hp - ramen.floorDamage);
+    expect(s.state.floor.hp[tileAt(0, 7)]).toBe(arena.floor.hp - ramen.floorDamage);
     const hpAfterBurst = s.b.hp;
     s.run(1.2);
     expect(s.b.hp).toBeLessThan(hpAfterBurst);
