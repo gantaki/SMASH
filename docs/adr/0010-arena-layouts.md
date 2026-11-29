@@ -1,6 +1,6 @@
 # ADR 0010: Arenas as layouts on one floor
 
-Status: accepted
+Status: accepted. Amended by [ADR 0012](0012-solid-arena-six-buttons.md): the glass hall, the resonator and the glass pane (decision 4's examples) were removed with the destructible floor; a layout now also lists its rifts, and the second arena is the Forge.
 
 ## Context
 

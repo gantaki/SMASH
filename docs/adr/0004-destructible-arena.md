@@ -1,6 +1,6 @@
 # ADR 0004: Destructible arena in the simulation state
 
-Status: accepted
+Status: superseded by [ADR 0012](0012-solid-arena-six-buttons.md) (November 2026): the destructible floor, the breaking wall and falls were removed. Kept as the record of how they worked and why they were built that way.
 
 ## Context
 

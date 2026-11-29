@@ -122,14 +122,14 @@ code: `render/World.ts` (obstacles, stands, orb) and `render/Floor.ts` (paving a
   champions still read first, by colour.
 - **Quiet palette.** Greyed stone (warm grey-beige), dark umber wood, iron. Low saturation and a narrow range of
   values, so a champion's palette is the loudest colour on screen. No champion's dominant hue, and never the reserved
-  ally cyan or enemy red. The only saturated colours are fire (braziers, the abyss far below) and the blue of the orb
+  ally cyan or enemy red. The only saturated colours are fire (braziers, rifts, the glow far below in the chasm) and the blue of the orb
   (a crystal in rune rings, `assets/props/orb.glb`), which is an objective and is lined like a champion.
 - **Lit tops are the lightest face.** From the game camera most of what shows is tops: a wall's cap is its light
   face, its sides step down into shadow. A dark top on a light floor reads as a hole.
-- **The floor is for gameplay.** Telegraphs, cracks, rifts, holes and shadows are drawn on it, so the paving stays
-  plain: tile seams as a soft ink line (they are where the floor comes apart), a little paper grain, no pattern,
-  no speckle. Cracks are the darkest marks on it.
-- **The edge reads.** The wall is darker than the paving, so the line between floor and abyss is clear at a glance.
+- **The floor is for gameplay.** Telegraphs, rifts, surfaces and shadows are drawn on it, so the paving stays
+  plain: tile seams as a soft ink line, a little paper grain, no pattern, no speckle. A rift's crack is the darkest
+  mark on it.
+- **The edge reads.** The wall is darker than the paving, so the edge of the arena is clear at a glance.
 - **The background recedes.** The stands across the chasm are cel-shaded but unlined and get darker with each tier.
 - **Damage is shown as wear**: worn parts darken toward the palette's dark tone (and wood sags), never by turning
   a champion's or a team colour.
