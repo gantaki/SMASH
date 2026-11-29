@@ -105,11 +105,13 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       weapon: "RightHand",
       gait: { walk: 2.2, run: 7.4 },
       abilities: {
-        "cairn.maul": "attack",
-        "cairn.shatter": "slam",
-        "cairn.raiseWall": "stomp",
+        // Measured with clip_review.py: the maul's head meets the floor at frame 15 of 18 (the swing from overhead),
+        // at 15.5 of 24 (the kneeling slam); the stomping foot lands at 10 of 20.
+        "cairn.maul": { clip: "attack", strike: 0.83 },
+        "cairn.shatter": { clip: "slam", strike: 0.65 },
+        "cairn.raiseWall": { clip: "stomp", strike: 0.5 },
         "cairn.stoneskin": "brace",
-        "cairn.colosseum": "stomp",
+        "cairn.colosseum": { clip: "stomp", strike: 0.5 },
       },
     },
   },

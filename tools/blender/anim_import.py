@@ -45,7 +45,9 @@ from mathutils import Matrix, Quaternion, Vector
 #   share) turns that hand so a long held prop keeps its direction from the idle's first frame (Pyra's staff stands
 #   upright however the library swings the arm); "loop" respaces a locomotion cycle to loop on a whole frame; "plant"
 #   puts the lower sole on the floor frame by frame (by at most this much); "twist" (degrees) turns the chest against
-#   the stride; the other options are explained where they are applied below.
+#   the stride; "bend" (bone, axis in its rest frame, degrees, keys as in "lean") turns one bone about its own axis, to
+#   tilt a held prop in a clip that holds it badly (Cairn's maul); the other options are explained where they are
+#   applied below.
 # attach: {"file", "bone", "turn", optionally "from_grip"}: a prop cut off before rigging (split_prop.py) and put back
 #   on its bone: the point of it at `from_grip` (in the file) goes to the palm, and it turns about it.
 # props: held weapons and shields made rigid, in the same space and before mirroring: {"bone", "zones", "blend"} and
@@ -59,6 +61,8 @@ from mathutils import Matrix, Quaternion, Vector
 # The plane between Gochu's upper and lower arms (rig_import.py has the derivation).
 UPPER_ARM = ((0.83, 1, 0), 1.38)
 UPPER_ARM_L = ((-0.83, 1, 0), 1.38)
+# The axis in Cairn's maul hand (its bone's rest frame) that tilts the maul in the plane of the forearm.
+MAUL_TILT = (-0.866, 0, -0.5)
 
 CONFIGS = {
     "gochu": {
@@ -224,12 +228,32 @@ CONFIGS = {
         "clips": {
             "walk": ("rig_out/walking_armature_glb.glb", None),
             "run": ("rig_out/running_armature_glb.glb", None),
-            "idle": ("anim_out/*.glb", "Combat_Stance"),
+            # A square, heavy stance (the Combat_Stance stood turned 60° with the maul held out level to the side).
+            "idle": ("anim_out2/*.glb", "Idle_02"),
             "attack": ("anim_out/*.glb", "Heavy_Hammer_Swing", (26, 44)),
-            "slam": ("anim_out/*.glb", "Charged_Ground_Slam", (26, 54)),
-            "stomp": ("anim_out/*.glb", "Angry_Ground_Stomp", (0, 32)),
+            "slam": ("anim_out/*.glb", "Charged_Ground_Slam", (26, 50)),
+            # Knee up and a stomp into a crouch (Angry_Ground_Stomp only waved its arms, the feet never left the floor).
+            "stomp": ("anim_out2/*.glb", "Angry_Ground_Stomp_2", (6, 26)),
             "brace": ("anim_out/*.glb", "Block1", (0, 30)),
             "hit": ("anim_out/*.glb", "Hit_Reaction", (0, 26)),
+        },
+        # The maul rides the hand at one angle; "bend" tilts it per clip about the hand's axis MAUL_TILT (+ toward the
+        # forearm, down when the arm hangs): hanging head-down by his foot in the idle and walk, forward-down while
+        # running, and lifted at the blow so the head meets the floor instead of going through it (attack, slam).
+        # The soles are measured on the mesh: the toe bones stand 0.07 m above them, so the library clips stand on the
+        # floor as they are; Block1 and Hit_Reaction sink 5 cm and go up. Library stances turned sideways are squared
+        # to the idle's facing (yaw).
+        "adjust": {
+            "idle": {"bend": ("RightHand", MAUL_TILT, 75, [(0, 1)])},
+            "walk": {"bend": ("RightHand", MAUL_TILT, -10, [(0, 1)]), "arms": {"Left": 0.5}},
+            # The run swings the maul overhead and out to the side: the maul arm keeps a quarter of its swing, the
+            # maul hangs forward-down, and the chest turns a little more against the stride (shoulders ±0.11 m).
+            "run": {"arms": {"Left": 0.25}, "twist": 6, "bend": ("RightHand", MAUL_TILT, 40, [(0, 1)])},
+            "attack": {"bend": ("RightHand", MAUL_TILT, -55, [(32, 0), (38, 1)])},
+            "slam": {"bend": ("RightHand", MAUL_TILT, -70, [(36, 0), (41, 1)])},
+            "stomp": {"yaw": -40, "bend": ("RightHand", MAUL_TILT, 25, [(14, 0), (18, 1), (21, 1), (25, 0)])},
+            "brace": {"yaw": 30, "drop": -0.037},
+            "hit": {"yaw": 50, "drop": -0.037},
         },
     },
     "lune": {
@@ -492,7 +516,7 @@ def quat_curves(act, bone):
     return [curves[i] for i in range(4)] if len(curves) == 4 else None
 
 
-def rotate_keys(act, bone, rot_at):
+def rotate_keys(act, bone, rot_at, local_at=None):
     curves = quat_curves(act, bone)
     if not curves:
         print(f"[anim] {act.name}: no rotation keys on {bone}, not adjusted")
@@ -502,7 +526,7 @@ def rotate_keys(act, bone, rot_at):
     for fc in curves:
         fc.keyframe_points.clear()
     for f in frames:
-        q = rot_at(f) @ values[f]
+        q = values[f] @ local_at(f) if local_at else rot_at(f) @ values[f]
         for i, fc in enumerate(curves):
             fc.keyframe_points.insert(f, q[i], options={"FAST"})
     for fc in curves:
@@ -554,6 +578,12 @@ for name, adj in cfg.get("adjust", {}).items():
         deg, keys = adj["lean"]
         axis = rig.data.bones[spine_base].matrix_local.to_quaternion().inverted() @ side
         rotate_keys(act, spine_base, lambda f: Quaternion(axis, math.radians(deg * eased(keys, f))))
+    if "bend" in adj:
+        # A held weapon tilted in its hand: the bone turns about an axis of its own (rest frame, q' = q·R) by this
+        # many degrees, eased between the keys as in "lean". A prop rides its bone at one fixed angle, which a library
+        # pose may hold too flat (a maul stuck out level in an idle) or drive through the floor (a slam's follow-through).
+        bone, axis, deg, keys = adj["bend"]
+        rotate_keys(act, bone, lambda f: None, lambda f: Quaternion(axis, math.radians(deg * eased(keys, f))))
     if adj.get("ground"):
         # The game draws the jump's arc itself: the hips do not rise above standing (location y up the hips bone,
         # 0 = rest), so the crouch before and after stays and the clip's own leap goes.
