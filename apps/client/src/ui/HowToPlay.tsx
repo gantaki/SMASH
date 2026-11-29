@@ -2,16 +2,16 @@ import { useEffect, useRef } from "react";
 import { arena, rules } from "@smash/content";
 
 const CONTROLS: readonly { keys: readonly string[]; text: string }[] = [
-  { keys: ["WASD"], text: "движение" },
-  { keys: ["Мышь"], text: "прицел" },
-  { keys: ["ЛКМ", "ПКМ", "Space", "Q", "E"], text: "способности; ЛКМ можно зажать" },
-  { keys: ["R", "Колесо"], text: `призвать компаньона к курсору — ${rules.energy.commandCost} энергии, четверть шкалы` },
-  { keys: ["X"], text: `ультимейт — вся шкала, ${rules.energy.max} энергии` },
-  { keys: ["C"], text: "отменить замах — перезарядка не тратится" },
-  { keys: ["Esc", "P"], text: "пауза" },
-  { keys: ["Enter"], text: "чат: Shift+Enter — только своей команде, Tab — сменить канал" },
-  { keys: ["M"], text: "звук" },
-  { keys: ["N"], text: "музыка" },
+  { keys: ["WASD"], text: "move" },
+  { keys: ["Mouse"], text: "aim" },
+  { keys: ["LMB", "RMB", "Space", "Q", "E"], text: "abilities; LMB can be held" },
+  { keys: ["R", "Wheel"], text: `summon the companion to the cursor: ${rules.energy.commandCost} energy, a quarter of the bar` },
+  { keys: ["X"], text: `ultimate: the whole bar, ${rules.energy.max} energy` },
+  { keys: ["C"], text: "cancel a wind-up; the cooldown is not spent" },
+  { keys: ["Esc", "P"], text: "pause" },
+  { keys: ["Enter"], text: "chat: Shift+Enter for your team only, Tab switches the channel" },
+  { keys: ["M"], text: "sound" },
+  { keys: ["N"], text: "music" },
 ];
 
 /** Controls and arena rules: everything the menu used to print on its front page. */
@@ -39,13 +39,13 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
     <div className="screen" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="panel how" role="dialog" aria-modal="true" aria-labelledby="how-title">
         <div className="how-head">
-          <h2 id="how-title">Как играть</h2>
+          <h2 id="how-title">How to play</h2>
           <button ref={close} className="pill" onClick={onClose}>
-            Закрыть
+            Close
           </button>
         </div>
 
-        <h3>Управление</h3>
+        <h3>Controls</h3>
         <dl className="controls">
           {CONTROLS.map((c) => (
             <div key={c.text}>
@@ -59,46 +59,46 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
           ))}
         </dl>
 
-        <h3>Арена</h3>
+        <h3>Arena</h3>
         <ul className="how-rules">
-          <li>Дуэль 1 на 1 или бой 2 на 2 (с ботами) до {rules.roundsToWin} побед в раундах. В бою 2 на 2 раунд идёт, пока жив хоть один из команды.</li>
+          <li>A 1v1 duel or a 2v2 fight (with bots), first to {rules.roundsToWin} rounds. In 2v2 a round goes on while anyone on a team is alive.</li>
           <li>
-            Компаньона на арене нет, пока его не призовут: он появляется рядом с хозяином, выполняет команду и уходит. Убитого нельзя
-            призвать {rules.companion.respawn} с.
+            A companion is not on the field until it is summoned: it appears beside its owner, carries out the command and leaves. A
+            killed one cannot be summoned for {rules.companion.respawn} s.
           </li>
-          <li>У каждой атаки есть замах: его видно по полосе на земле, от него можно уйти.</li>
+          <li>Every attack has a wind-up: it shows as a strip on the ground, and you can step out of it.</li>
           <li>
-            На {arena.orb.spawnAt}-й секунде в центре появляется сфера. Кто её разобьёт, получит {arena.orb.reward.heal} здоровья и{" "}
-            {arena.orb.reward.energy} энергии. Толчки отбрасывают сферу, крюк притягивает: разогнанная сфера сбивает врага с ног.
-          </li>
-          <li>
-            Стеклянный зал: пол из стекла трескается от ударов и понемногу под ногами, толчок по нему скользит дальше. Каменное кольцо и
-            решётки держат. Разбитый резонатор на фланге раскалывает стекло вокруг себя.
+            At {arena.orb.spawnAt} s an orb appears in the middle. Whoever breaks it gets {arena.orb.reward.heal} health and{" "}
+            {arena.orb.reward.energy} energy. Shoves push the orb and hooks pull it: an orb going fast knocks an enemy off their feet.
           </li>
           <li>
-            С {sd.startAt}-й секунды арена рушится: безопасная зона сжимается, а пол раскалывают разломы. Они светятся перед извержением и
-            обжигают всех, кто стоит на трещине.
-          </li>
-          <li>Отбрасывание в стену или препятствие оглушает.</li>
-          <li>Ящики можно толкать, тянуть и бросать во врага. Они ломаются от ударов и до конца раунда не возвращаются.</li>
-          <li>
-            Арена разрушается. Всё, что бьёт в землю (взрывы, приземление после прыжка), ломает плиты пола: треснувшая плита ещё
-            держит, разбитая дрожит {arena.floor.crumbleTime} с и падает. Всё, что летит над землёй (снаряды, удары оружием), ломает
-            только стены, заслоны и бортик.
+            Glass Hall: the glass floor cracks under blows and slowly underfoot, and a shove slides further on it. The stone ring and
+            the grates hold. A broken resonator on a flank shatters the glass around it.
           </li>
           <li>
-            Туман войны. За бетонной стеной соперника не видно: он пропадает, а на месте, где его видели, ненадолго остаётся метка.
-            Снаряды и области ударов видны всегда. Кто нанёс или получил урон, виден ещё {rules.vision.revealTime} с. Деревянные
-            заслоны обзор не закрывают.
+            From {sd.startAt} s the arena collapses: the safe zone shrinks and rifts split the floor. They glow before they erupt and
+            burn everyone standing on the crack.
+          </li>
+          <li>Knocked back into a wall or an obstacle, a fighter is stunned.</li>
+          <li>Crates can be pushed, pulled and thrown at the enemy. They break under blows and are gone until the round ends.</li>
+          <li>
+            The arena breaks. Whatever strikes the ground (blasts, landings) breaks floor tiles: a cracked tile still holds, a broken
+            one shakes for {arena.floor.crumbleTime} s and drops. Whatever flies above the ground (projectiles, weapon swings) breaks only
+            walls, barriers and the rim.
           </li>
           <li>
-            Под ареной бездна. Шагнул в дыру, прыгнул в неё или вылетел за сломанный бортик — раунд проигран. Столкнуть туда соперника
-            можно отбрасыванием или гарпуном.
+            Fog of war. Behind a concrete wall the enemy can't be seen: they vanish, and a mark stays briefly where they were last seen.
+            Projectiles and strike areas are always visible. Whoever dealt or took damage stays visible for {rules.vision.revealTime} s.
+            Wooden barriers don't block sight.
+          </li>
+          <li>
+            Under the arena is the abyss. Step into a hole, leap into one or fly out past a broken rim, and the round is lost. A
+            knockback can send the enemy there.
           </li>
         </ul>
 
         <p className="keys">
-          <a href="/prototype/">Старый прототип</a>
+          <a href="/prototype/">Old prototype</a>
         </p>
       </div>
     </div>

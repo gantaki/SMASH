@@ -140,9 +140,14 @@ export interface CompanionVfx {
 
 interface AbilityCommon {
   id: string;
+  /** The ability's name as the interface shows it. */
   name: string;
-  nameRu: string;
-  descriptionRu: string;
+  /**
+   * What it does, in the rich-text markup of rich.ts: `{0.8 s}` a value (every number goes in one, and must be one of
+   * the champion's own numbers: content.test.ts checks), `[stun]` a status (drawn as its tag), `*Knockback*` a term.
+   * It fits in four lines of the menu's ability panel (DESCRIPTION_MAX_LENGTH).
+   */
+  description: string;
   /** Icon id resolved by the client. */
   icon: string;
   /** Seconds. 0 for ultimates, which cost energy instead. */
@@ -614,7 +619,6 @@ export type CompanionCommand =
 export interface CompanionDef {
   id: string;
   name: string;
-  nameRu: string;
   hp: number;
   radius: number;
   moveSpeed: number;
@@ -674,8 +678,8 @@ export interface Champion {
   id: string;
   /** The champion's name: a proper noun, shown in the interface as it is (heroes are named in English and not translated). */
   name: string;
-  roleRu: string;
-  blurbRu: string;
+  role: string;
+  blurb: string;
   /** Shown in the champion picker. Training targets are not. */
   playable: boolean;
   stats: ChampionStats;
@@ -740,8 +744,8 @@ export type ObstacleDef =
 export type SurfaceKind = "stone" | "ice" | "water" | "mud" | "glass" | "tempered" | "grate" | "hot" | "conveyor" | "grass" | "pit";
 
 export interface SurfaceDef {
-  nameRu: string;
-  descriptionRu: string;
+  name: string;
+  description: string;
   /** Multiplies move speed. */
   speed: number;
   /** Multiplies acceleration and deceleration time: more is slipperier. */
@@ -804,8 +808,8 @@ export type LabConfig = LayoutConfig;
 
 /** An arena a match can be played on (GAME_DESIGN §2.7): a name for the menu and a layout. */
 export interface ArenaLayout extends LayoutConfig {
-  nameRu: string;
-  descriptionRu: string;
+  name: string;
+  description: string;
 }
 
 /**

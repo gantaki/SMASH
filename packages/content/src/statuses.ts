@@ -104,7 +104,7 @@ export interface StatusDef {
   periodic?: "damage" | "heal";
   /**
    * The tag over the unit's health bar, shown in capitals: one short word, the bare name of the thing ("stun", not
-   * "stunned"), at most LABEL_MAX_LETTERS letters. Status tags are English (the rest of the interface is Russian).
+   * "stunned"), at most LABEL_MAX_LETTERS letters. Ability descriptions name a status by its id, `[stun]`, and show this word (rich.ts).
    */
   label: string;
   /** The tag's colour (#rrggbb), its own for every status: the word is recognised by its colour before it is read. */

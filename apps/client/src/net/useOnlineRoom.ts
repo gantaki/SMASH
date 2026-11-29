@@ -57,7 +57,7 @@ export function codeFromUrl(): string | null {
 export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "classic") {
   const arenaRef = useRef(arena);
   arenaRef.current = arena;
-  const [name] = useState(() => `Игрок${Math.floor(Math.random() * 900 + 100)}`);
+  const [name] = useState(() => `Player${Math.floor(Math.random() * 900 + 100)}`);
   const [code, setCode] = useState<string | null>(null);
   const [status, setStatus] = useState<OnlineStatus>("idle");
   const [role, setRole] = useState<"host" | "guest" | null>(null);
@@ -189,9 +189,9 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
       room.onError((msg) => {
         if (roomRef.current !== room) return;
         if (msg.includes("turn") || msg.includes("peer-connect")) {
-          setError("Не удалось установить прямое P2P-соединение (возможен строгий NAT/файрвол).");
+          setError("Could not open a direct P2P connection (possibly a strict NAT or firewall).");
         } else {
-          setError(`Ошибка сети: ${msg}`);
+          setError(`Network error: ${msg}`);
         }
       });
 
@@ -371,7 +371,7 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     (rawCode: string, champion: ChampionId) => {
       const normalized = rawCode.trim().toUpperCase();
       if (!isRoomCode(normalized)) {
-        setError("Неверный код комнаты (нужны 4 символа).");
+        setError("Wrong room code (it has 4 characters).");
         return;
       }
       const nextMe = { ...meRef.current, champion, ready: false };

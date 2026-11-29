@@ -33,7 +33,7 @@ pnpm install
 pnpm dev          # client on http://localhost:5173, server on ws://localhost:2567
 ```
 
-Open the client, pick a champion from the tiles on the left, pick a mode in the bar at the bottom — **С ботом** (duel vs a bot), **2 на 2** (you and a bot against two bots), **Онлайн** (create a room or share `/r/CODE` over WebRTC P2P) or **Тренировка** (practice range; opens on the mechanics lab, **6** switches to the arena) — and press the big button. Controls and arena rules are under **Как играть**.
+Open the client, pick a champion from the tiles on the left, pick a mode in the bar at the bottom — **Vs bot** (duel vs a bot), **2v2** (you and a bot against two bots), **Online** (create a room or share `/r/CODE` over WebRTC P2P) or **Training** (practice range; opens on the mechanics lab, **6** switches to the arena) — and press the big button. Controls and arena rules are under **How to play**.
 
 | Command | What it does |
 |---|---|
@@ -49,7 +49,7 @@ Open the client, pick a champion from the tiles on the left, pick a mode in the 
 
 - **Client + prototype → Vercel.** Linked to this repo: every push to `main` deploys production, every branch/PR gets a preview URL. Config in [`vercel.json`](vercel.json). `pnpm build:web` builds the client and lays out the site: `/` = client, `/prototype/` = the old prototype, `/r/CODE` → client.
 - Vercel project settings: **Root Directory must stay empty** (repo root); build settings come from `vercel.json`.
-- **Game server → optional for the P2P prototype.** Vercel does not run long-lived WebSocket servers, so the **Онлайн 1 на 1** prototype runs P2P over WebRTC (`trystero` public Nostr signaling) directly from the static Vercel site. Optionally set `VITE_ICE_SERVERS` (JSON array of `RTCIceServer`) if you want a custom TURN relay for strict NATs. When hosting `apps/server` separately later, set `VITE_SERVER_URL=wss://…` in Vercel and redeploy.
+- **Game server → optional for the P2P prototype.** Vercel does not run long-lived WebSocket servers, so the **Online** 1v1 prototype runs P2P over WebRTC (`trystero` public Nostr signaling) directly from the static Vercel site. Optionally set `VITE_ICE_SERVERS` (JSON array of `RTCIceServer`) if you want a custom TURN relay for strict NATs. When hosting `apps/server` separately later, set `VITE_SERVER_URL=wss://…` in Vercel and redeploy.
 
 ## Layout
 

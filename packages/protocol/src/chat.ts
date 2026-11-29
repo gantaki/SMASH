@@ -17,7 +17,7 @@ export interface ChatPacket {
 /** Longest player name shown in the chat, in characters. */
 export const PLAYER_NAME_MAX_LENGTH = 24;
 /** Shown for a peer whose name is missing or empty after cleanup. */
-export const FALLBACK_PLAYER_NAME = "Соперник";
+export const FALLBACK_PLAYER_NAME = "Opponent";
 
 /** Chat flood guard: a player may send this many messages at once, then one more every CHAT_REFILL_MS. */
 export const CHAT_BURST = 5;

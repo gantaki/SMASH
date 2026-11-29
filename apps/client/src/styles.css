@@ -509,7 +509,7 @@ body.killcam::after {
   height: 9vh;
 }
 body.killcam::after {
-  content: "Пробел — пропустить повтор";
+  content: "Space: skip the replay";
 }
 .hud .top,
 .hud .dock {
@@ -921,9 +921,12 @@ a,
   font-size: clamp(56px, 8vw, 112px);
   line-height: 0.95;
 }
+/* Three lines high for every champion (BLURB_MAX_LENGTH), like .kit-info: switching champions does not move the panel. */
 .hero-blurb {
   margin: 0;
   max-width: 420px;
+  height: calc(3 * 1.45em);
+  overflow: hidden;
   font-size: 16px;
   line-height: 1.45;
   color: var(--soft);
@@ -1027,12 +1030,16 @@ a,
     0 0 0 5px var(--outline),
     0 9px 0 var(--outline);
 }
+/* Always four lines high (rich.ts DESCRIPTION_MAX_LENGTH keeps every description inside them): the champion panel
+   above is anchored to the bottom of the screen and would jump as the pointer moves between abilities. */
 .kit-info {
+  --lh: 1.5em;
   margin: 0;
   max-width: 440px;
-  min-height: 2.9em;
+  height: calc(4 * var(--lh));
+  overflow: hidden;
   font-size: 14px;
-  line-height: 1.45;
+  line-height: var(--lh);
   color: var(--mut);
 }
 .kit-info b {
@@ -1042,6 +1049,33 @@ a,
 .kit-info .cost {
   color: var(--gold);
   white-space: nowrap;
+}
+/* Rich text of a description (RichText.tsx). */
+.rt-value {
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.rt-value.damage {
+  color: #ff9a76;
+}
+.rt-value.time {
+  color: #9fdcff;
+}
+.rt-value.heal {
+  color: #8ff0a8;
+}
+/* A status reads like its tag over a health bar: the same word, in capitals, in the status's own colour. */
+.rt-status {
+  font: 400 0.86em/1 "Russo One", sans-serif;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--sc);
+}
+.rt-term {
+  color: var(--soft);
+  font-weight: 500;
 }
 
 /* ---------- play bar: drawn controls at the bottom centre ---------- */

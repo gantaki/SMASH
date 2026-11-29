@@ -149,7 +149,7 @@ export class GameView {
       const ally = u.team === viewerTeam;
       if (u.kind === "champion") {
         const view = this.addUnitView(u);
-        const bot = u.controller === "bot" ? " · бот" : "";
+        const bot = u.controller === "bot" ? " · bot" : "";
         this.overlay.addChampion(u, view.champion.name + bot, ally);
       } else {
         this.addUnitView(u);
@@ -571,6 +571,8 @@ export class GameView {
     const teamHex = (team: 0 | 1) => (team === this.viewerTeam ? ALLY : FOE);
     /** Units that went into the abyss in this batch: their death is a drop, not a burst. */
     const fell = new Set<number>();
+    /** Units slammed into a wall in this batch: the sim pushes the slam right before the stun it causes. */
+    const slammed = new Set<number>();
     /** A few of the tiles an event names, for effects: a big blast does not need a puff on every one. */
     const some = (tiles: readonly number[]) => {
       const step = Math.max(1, Math.ceil(tiles.length / TILE_PUFFS));
@@ -589,16 +591,16 @@ export class GameView {
           break;
         case "phase":
           if (e.phase === "fight") {
-            this.cb.message("В бой!", 0.8, true);
+            this.cb.message("Fight!", 0.8, true);
             this.sound("round_start");
           } else if (e.phase === "countdown") {
             this.reset(state);
-            this.cb.message(`Раунд ${e.round}`, 1.1, true);
+            this.cb.message(`Round ${e.round}`, 1.1, true);
           }
           break;
         case "roundEnd": {
           const won = e.winner === this.viewerTeam;
-          this.cb.message(e.winner === -1 ? "Ничья: раунд переигрывается" : won ? "Раунд твой" : "Раунд за соперником", 2.2, true);
+          this.cb.message(e.winner === -1 ? "Draw: the round is replayed" : won ? "Round won" : "Round lost", 2.2, true);
           this.sound(won ? "round_win" : "round_lose");
           break;
         }
@@ -615,7 +617,7 @@ export class GameView {
           if (!u || e.reason !== "cancelled") break;
           p.emit(u.x, 1.3, u.z, { n: 14, spd: 1.6, vy: 1.2, col: [0.8, 0.8, 0.85], col2: [0.25, 0.25, 0.3], life: 0.35, size: 0.4, jit: 0.5 });
           this.sound("cast_cancel", u.x, u.z);
-          if (u.id === me.id) overlay.floatText(u.x, 2.9, u.z, "отмена", "#d9d2c5");
+          if (u.id === me.id) overlay.floatText(u.x, 2.9, u.z, "cancel", "#d9d2c5");
           break;
         }
         case "abilityFire": {
@@ -683,7 +685,7 @@ export class GameView {
             p.emit(e.x, 1, e.z, { n: 50, spd: 8, up: 0.6, col: col[0], col2: col[1], life: 0.6, size: 0.5, drag: 3 });
             this.shakeAt(e.x, e.z, 0.25);
             if (!a.castTime) this.sound(a.sfx?.cast, e.x, e.z);
-            overlay.floatText(e.x, 3.6, e.z, a.nameRu + "!", a.color, true);
+            overlay.floatText(e.x, 3.6, e.z, a.name + "!", a.color, true);
           }
           break;
         }
@@ -710,7 +712,7 @@ export class GameView {
           fx.wave(e.x, e.z, 1.2 + 0.3 * e.stacks, hex, 0.3, true);
           fx.light(e.x, 1.5, e.z, hex, 60, 0.25);
           p.emit(e.x, 1.2, e.z, { n: 12 + 8 * e.stacks, spd: 4.5, up: 0.7, col: rgb("#f1ecff"), col2: rgb("#5b3fb3"), life: 0.45, size: 0.42, drag: 3 });
-          overlay.floatText(e.x, 3.2, e.z, `метки ×${e.stacks}`, "#c9b8ff", true);
+          overlay.floatText(e.x, 3.2, e.z, `marks ×${e.stacks}`, "#c9b8ff", true);
           this.sound("blink", e.x, e.z, 0.6 + 0.15 * e.stacks);
           break;
         }
@@ -793,7 +795,7 @@ export class GameView {
         case "reflect": {
           const u = unit(e.unit);
           if (!u) break;
-          overlay.floatText(u.x, 2.8, u.z, "Отражено!", "#f4f0dc", true);
+          overlay.floatText(u.x, 2.8, u.z, "Reflected!", "#f4f0dc", true);
           fx.wave(u.x, u.z, 2, 0xf4f0dc, 0.25, true);
           p.emit(e.x, 1.15, e.z, { n: 20, spd: 5, col: rgb("#f4f0dc"), col2: rgb("#e455c8"), life: 0.3, size: 0.32, drag: 3 });
           this.sound("counter_trigger", u.x, u.z, 0.8);
@@ -812,7 +814,7 @@ export class GameView {
           const a = abilityById(e.abilityId);
           p.emit(e.x, 0.4, e.z, { n: 26, spd: 4, up: 0.8, col: rgb("#e8e6dc"), col2: rgb("#3a3a34"), life: 0.35, size: 0.35, drag: 3 });
           fx.wave(e.x, e.z, 1.4, a?.color ?? 0xffffff, 0.25, true);
-          overlay.floatText(e.x, 2.6, e.z, (a?.nameRu ?? "Ловушка") + "!", a?.color ?? "#ffffff", true);
+          overlay.floatText(e.x, 2.6, e.z, (a?.name ?? "Trap") + "!", a?.color ?? "#ffffff", true);
           this.sound(a?.sfx?.hit, e.x, e.z);
           this.shakeAt(e.x, e.z, 0.15);
           break;
@@ -882,7 +884,7 @@ export class GameView {
           // A status on a champion the viewer does not see must not give away where it is (the veil's own cloud does, on purpose).
           if (e.status !== "veil" && this.unseen(state, u)) break;
           // The word itself ("ROOT", "MUTE") is the tag over the health bar (statusTags.ts), with its countdown.
-          if (e.status === "stun") this.sound("stun", u.x, u.z, 0.8);
+          if (e.status === "stun") this.sound(slammed.has(u.id) ? "stun_wall" : "stun", u.x, u.z, 0.8);
           if (e.status === "brace") {
             fx.wave(u.x, u.z, 1.6, 0xcfd6c2, 0.3, true);
             p.emit(u.x, 1, u.z, { n: 26, spd: 2.5, up: 0.4, col: STONE[0], col2: STONE[1], life: 0.5, size: 0.45, drag: 3, jit: 0.5 });
@@ -945,18 +947,19 @@ export class GameView {
           break;
         }
         case "slam":
+          slammed.add(e.unit);
           fx.colosseum.slam(e.x, e.z);
           p.emit(e.x, 1, e.z, { n: 30, spd: 4, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.55, drag: 3, grav: 4, jit: 0.4 });
           fx.wave(e.x, e.z, 1.7, 0xffd28a, 0.3, true);
           this.shakeAt(e.x, e.z, 0.5 + 0.08 * e.stacks);
-          overlay.floatText(e.x, 3, e.z, "Об стену!", "#ffd28a", true);
+          overlay.floatText(e.x, 3, e.z, "Wall slam!", "#ffd28a", true);
           this.sound("slam", e.x, e.z);
           if (e.stacks > 0) {
             // Quills stuck in the body driven in by the wall: a venom flare, bigger with every quill, and the count.
             fx.wave(e.x, e.z, 1.3 + 0.35 * e.stacks, 0xe455c8, 0.32, true);
             fx.light(e.x, 1.5, e.z, 0xe455c8, 50 + 15 * e.stacks, 0.25);
             p.emit(e.x, 1.2, e.z, { n: 10 + 8 * e.stacks, spd: 5, up: 0.6, col: rgb("#f4f0dc"), col2: rgb("#e455c8"), life: 0.45, size: 0.4, drag: 3 });
-            overlay.floatText(e.x, 3.6, e.z, `иглы ×${e.stacks}`, "#e455c8", true);
+            overlay.floatText(e.x, 3.6, e.z, `quills ×${e.stacks}`, "#e455c8", true);
           }
           break;
         case "blink": {
@@ -1031,7 +1034,7 @@ export class GameView {
           p.emit(e.x, 0.3, e.z, { n: 26, spd: 2.5, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.6, size: 0.5, drag: 2, grav: 5, jit: 0.5 });
           this.sound("abyss_fall", e.x, e.z, u.kind === "champion" ? 1 : 0.6);
           if (u.kind === "champion") {
-            overlay.floatText(e.x, 2.8, e.z, "В бездну!", "#ffd28a", true);
+            overlay.floatText(e.x, 2.8, e.z, "Into the abyss!", "#ffd28a", true);
             this.shakeAt(e.x, e.z, 0.3);
           } else this.pets.get(u.id)?.fall(e.x, e.z);
           break;
@@ -1072,7 +1075,7 @@ export class GameView {
             this.sound("companion_death", c.x, c.z);
           }
           const own = c.team === this.viewerTeam;
-          this.cb.message(own ? `Компаньон вернётся через ${rules.companion.respawn} с` : "Компаньон соперника повержен", 1.4);
+          this.cb.message(own ? `Your companion is back in ${rules.companion.respawn} s` : "Enemy companion down", 1.4);
           break;
         }
         case "companionSummon": {
@@ -1158,7 +1161,7 @@ export class GameView {
         }
         case "energy": {
           const u = unit(e.unit);
-          if (u) overlay.floatText(u.x, 3, u.z, `+${e.amount} энергии`, "#ffe066");
+          if (u) overlay.floatText(u.x, 3, u.z, `+${e.amount} energy`, "#ffe066");
           break;
         }
         case "obstacleHit": {
@@ -1309,7 +1312,7 @@ export class GameView {
           this.sound("floor_crumble", at.x, at.z);
           this.shakeAt(at.x, at.z, 0.3);
           // Only when it is the viewer's problem: the floor under them is about to go.
-          if (!me.dead && !this.orbit && e.tiles.includes(tileAt(me.x, me.z))) this.cb.message("Пол уходит из-под ног!", 1.2);
+          if (!me.dead && !this.orbit && e.tiles.includes(tileAt(me.x, me.z))) this.cb.message("The floor is giving way!", 1.2);
           break;
         }
         case "floorDrop": {
@@ -1347,7 +1350,7 @@ export class GameView {
           this.sound("heavy_hit", e.x, e.z);
           break;
         case "orbSpawn":
-          this.cb.message("В центре появилась сфера", 1.6);
+          this.cb.message("An orb has appeared in the middle", 1.6);
           fx.wave(0, 0, 2.2, GOLD, 0.5, true);
           this.sound("orb_spawn", 0, 0);
           break;
@@ -1376,11 +1379,11 @@ export class GameView {
           const u = unit(e.by);
           if (!u) break;
           overlay.floatText(u.x, 2.9, u.z, `+${e.heal}`, "#7dffa0", true);
-          this.cb.message(u.id === me.id ? `Сфера твоя: +${e.heal} здоровья, +${e.energy} энергии` : "Соперник забрал сферу", 1.8);
+          this.cb.message(u.id === me.id ? `Orb is yours: +${e.heal} health, +${e.energy} energy` : "The opponent took the orb", 1.8);
           break;
         }
         case "suddenDeath":
-          this.cb.message("Арена рушится!", 2.2, true);
+          this.cb.message("The arena is collapsing!", 2.2, true);
           this.sound("sudden_death");
           this.shake = Math.max(this.shake, 0.5);
           break;
