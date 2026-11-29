@@ -1,6 +1,6 @@
 // In-match HUD: score, clock, vitals, ability slots, centre message. Plain DOM, updated every frame.
 
-import { ABILITY_SLOTS, getChampion, rules, type AbilitySlot } from "@smash/content";
+import { ABILITY_SLOTS, HEALTH_BLOCK, getChampion, rules, type AbilitySlot } from "@smash/content";
 import { statusStrength, type ChampionUnit, type MatchState } from "@smash/sim";
 import { ABILITY_ART } from "../ui/art.ts";
 import { ABILITY_ICONS, KEY_LABELS } from "../ui/icons.ts";
@@ -54,7 +54,7 @@ export class Hud {
       <div class="msg"></div>
       <div class="dock">
         <div class="vitals">
-          <div class="vbar hp"><i></i><span></span></div>
+          <div class="vbar hp"><i></i><em></em><span></span></div>
           <div class="vbar en" style="--parts:${rules.energy.max / rules.energy.commandCost}"><i></i></div>
         </div>
         <div class="slots">${slotHtml}</div>
@@ -80,9 +80,22 @@ export class Hud {
     this.messageTime = seconds;
   }
 
+  /** The amount (max health, or health + shield) the health bar's blocks were cut for. */
+  private cutFor = 0;
+
   update(state: MatchState, me: ChampionUnit, dt: number): void {
     const champ = getChampion(me.champion);
-    this.q(".vbar.hp i").style.width = `${(me.hp / me.maxHp) * 100}%`;
+    // As over the units (Overlay.ts): a shield is a white stretch after the health, and the bar stands for both when they do not fit.
+    const shield = statusStrength(me, "shield");
+    const whole = Math.max(me.maxHp, me.hp + shield);
+    this.q(".vbar.hp i").style.width = `${(me.hp / whole) * 100}%`;
+    const sh = this.q(".vbar.hp em");
+    sh.style.left = `${(me.hp / whole) * 100}%`;
+    sh.style.width = `${(shield / whole) * 100}%`;
+    if (whole !== this.cutFor) {
+      this.q(".vbar.hp").style.setProperty("--blk", `${(HEALTH_BLOCK / whole) * 100}%`);
+      this.cutFor = whole;
+    }
     this.q(".vbar.hp span").textContent = `${Math.ceil(me.hp)} / ${me.maxHp}${statusStrength(me, "shield") > 0 ? `  +${Math.ceil(statusStrength(me, "shield"))} shield` : ""}`;
     const full = me.energy >= rules.energy.max;
     this.q(".vbar.en i").style.width = `${(me.energy / rules.energy.max) * 100}%`;

@@ -839,10 +839,8 @@ export class GameView {
           if (!u) break;
           // A status on a champion the viewer does not see must not give away where it is (the veil's own cloud does, on purpose).
           if (e.status !== "veil" && this.unseen(state, u)) break;
+          // The word itself ("ROOT", "MUTE") is the tag over the health bar (statusTags.ts), with its countdown.
           if (e.status === "stun") this.sound("stun", u.x, u.z, 0.8);
-          if (e.status === "root") overlay.floatText(u.x, 3, u.z, "Pinned!", "#ffe2b8", true);
-          if (e.status === "silence") overlay.floatText(u.x, 3, u.z, "Silenced!", "#d9c8ff", true);
-          if (e.status === "disarm") overlay.floatText(u.x, 3, u.z, "Disarmed!", "#ffe2b8", true);
           if (e.status === "brace") {
             fx.wave(u.x, u.z, 1.6, 0xcfd6c2, 0.3, true);
             p.emit(u.x, 1, u.z, { n: 26, spd: 2.5, up: 0.4, col: STONE[0], col2: STONE[1], life: 0.5, size: 0.45, drag: 3, jit: 0.5 });

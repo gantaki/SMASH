@@ -143,28 +143,28 @@ Kinds marked "no champion right now" were in a kit that changed (Lune's Lift and
 
 Every timed condition a unit can be under is a **status**, defined once in `packages/content/src/statuses.ts` and handled by `packages/sim/src/status.ts` ([ADR 0009](adr/0009-status-system.md)). Forced movement (`knockback`, `pull`) is not a status: it is a movement with a direction, on `OnHit`.
 
-| Status | Category | Stacking | What it does | Used by |
-|---|---|---|---|---|
-| `stun` | control | longest | No walking, turning, abilities or basic attack; interrupts a wind-up | Shield Bash, Counter punish, Fireball, Ring of Fire, Meteor, slams |
-| `root` | control | longest | "Pinned": no walking and no mobility, can still cast | Hound, Maelstrom |
-| `silence` | control | longest | No abilities (the basic attack and walking still work); loses an ability wind-up, ends a channel that can be stopped | — |
-| `disarm` | control | longest | No basic attack (a companion cannot bite or shoot); loses a basic-attack wind-up | — |
-| `slow` | control | strongest | Move speed × (1 − amount); `fading` wears off linearly | basic attacks, Cleave, Leap, zones, rifts |
-| `burn` | debuff | replace | `amount` damage per second in 0.5 s ticks; does not reveal a veil | Fireball, Ring of Fire, Gochu |
-| `revealed` | debuff | longest | Seen through the fog and through a veil | — |
-| `mark` | debuff | replace (the hit adds a stack, up to `maxStacks`) | Stacks from one champion's hits (`amount` = stacks). That champion's next blow without a mark of its own spends them for extra damage per stack; burns, zones and slams do not | Moonshard |
-| `haste` | buff | strongest | Move speed × (1 + amount) | — |
-| `regen` | buff | replace | Heals `amount` per second in ticks | — |
-| `shield` | buff | replace | Absorbs `amount` damage; breaks when used up | Flame Shield (`self`) |
-| `empowered` | buff | replace | The next cone with `empoweredOnHit` uses it | Counter, Broth Steam |
-| `unstoppable` | buff | longest | Ignores all control, knockback and pull | (Whirlwind and Stoneskin give the same immunity as actions) |
-| `invulnerable` | buff | longest | Takes no damage, no control, no debuffs | (Stoneskin's brace counts as invulnerable) |
-| `guard` | buff | strongest | **Damage reduction**: every hit takes `amount` (a fraction) less off, whatever it is and wherever it comes from. Not control: a shove still shoves, and a fall is still a fall | Tumble |
-| `counter` | stance | replace | Negates the next direct hit and punishes the attacker | Counter |
-| `veil` | stance | replace | Unseen beyond the ability's reveal range | Broth Steam |
-| `hover` | stance | replace | Off the ground (no knockback, pull or fall), cannot cast | Flight |
-| `reflect` | stance | replace | Enemy projectiles that touch it go back at the shooter as its own; melee goes through | — |
-| `bristle` | stance | replace | Direct hits from inside the stance's arc take its `reduction` less off and are answered with a volley; cannot attack or cast | Bristle |
+| Status | Tag (rank) | Category | Stacking | What it does | Used by |
+|---|---|---|---|---|---|
+| `stun` | STUN (4) | control | longest | No walking, turning, abilities or basic attack; interrupts a wind-up | Shield Bash, Counter punish, Fireball, Ring of Fire, Meteor, slams |
+| `root` | ROOT (3) | control | longest | No walking and no mobility, can still cast | Hound, Maelstrom |
+| `silence` | MUTE (3) | control | longest | No abilities (the basic attack and walking still work); loses an ability wind-up, ends a channel that can be stopped | — |
+| `disarm` | DISARM (3) | control | longest | No basic attack (a companion cannot bite or shoot); loses a basic-attack wind-up | — |
+| `slow` | SLOW (1) | control | strongest | Move speed × (1 − amount); `fading` wears off linearly | basic attacks, Cleave, Leap, zones, rifts |
+| `burn` | BURN (1) | debuff | replace | `amount` damage per second in 0.5 s ticks; does not reveal a veil | Fireball, Ring of Fire, Gochu |
+| `revealed` | REVEAL (2) | debuff | longest | Seen through the fog and through a veil | — |
+| `mark` | LUNE ×N (2) | debuff | replace (the hit adds a stack, up to `maxStacks`) | Stacks from one champion's hits (`amount` = stacks). That champion's next blow without a mark of its own spends them for extra damage per stack; burns, zones and slams do not | Moonshard |
+| `haste` | HASTE (1) | buff | strongest | Move speed × (1 + amount) | — |
+| `regen` | REGEN (1) | buff | replace | Heals `amount` per second in ticks | — |
+| `shield` | none (on the health bar) | buff | replace | Absorbs `amount` damage; breaks when used up | Flame Shield (`self`) |
+| `empowered` | POWER (2) | buff | replace | The next cone with `empoweredOnHit` uses it | Counter, Broth Steam |
+| `unstoppable` | STEADY (3) | buff | longest | Ignores all control, knockback and pull | (Whirlwind and Stoneskin give the same immunity as actions) |
+| `invulnerable` | IMMUNE (3) | buff | longest | Takes no damage, no control, no debuffs | (Stoneskin's brace counts as invulnerable) |
+| `guard` | GUARD (3) | buff | strongest | **Damage reduction**: every hit takes `amount` (a fraction) less off, whatever it is and wherever it comes from. Not control: a shove still shoves, and a fall is still a fall | Tumble |
+| `counter` | PARRY (3) | stance | replace | Negates the next direct hit and punishes the attacker | Counter |
+| `veil` | HIDDEN (2) | stance | replace | Unseen beyond the ability's reveal range | Broth Steam |
+| `hover` | FLOAT (2) | stance | replace | Off the ground (no knockback, pull or fall), cannot cast | Flight |
+| `reflect` | MIRROR (3) | stance | replace | Enemy projectiles that touch it go back at the shooter as its own; melee goes through | — |
+| `bristle` | SPINES (3) | stance | replace | Direct hits from inside the stance's arc take its `reduction` less off and are answered with a volley; cannot attack or cast | Bristle |
 
 - **Damage reduction is in one place** (`damageTaken` in `status.ts`, read by `hurt()`): `guard` cuts everything, a bristle stance cuts direct hits from inside its arc, and the two do not multiply (the stronger one counts). It comes before a shield, so a shield absorbs what is left. The `damage` event carries what was taken off (`reduced`). Reduction is always a visible, timed status with a tag over the health bar, never a permanent stat (§3: no hidden stats).
 - **Categories decide immunity.** Control is ignored by an unstoppable unit (the status, a brace, an unstoppable channel); debuffs only by an invulnerable one; buffs and stances always take. A cleanse removes control and debuffs.
@@ -172,7 +172,18 @@ Every timed condition a unit can be under is a **status**, defined once in `pack
 - **What a status blocks** is data (`blocks`: move, mobility, abilities, basic, turn). An `interrupts` status also stops what it blocks that is already under way: a wind-up in a blocked slot, a ground dash if it blocks moving, a channel that can be stopped if it blocks abilities. A root does not interrupt: a mobility wind-up started before it still goes off. Forced movement cancels any cast in progress.
 - Stances (counter, veil, hover, reflect, bristle) come only with their own ability kind; content cannot list them on a hit or a buff (`content.test.ts`).
 - Companions can be under stun, root, slow, disarm, haste, revealed, unstoppable, invulnerable and guard; not under silence, burn, regen, shield or the stances.
-- The health bar lists every status by its English `label` (status tags and status float texts are English; the rest of the interface is Russian); a new status shows up there without client code.
+- **A health bar is cut into blocks of 50 health** (`HEALTH_BLOCK` in content; the bars over units and the player's bar on the HUD): health is read off it by counting, a champion is three to five blocks and a hit of 25 is half a block (`content.test.ts`).
+- **How a status reads on the screen** is data too (`label`, `color`, `rank` in the status's row; decided by `apps/client/src/game/render/statusTags.ts`, drawn by `Overlay.ts`). A new status shows up without client code.
+  - **One slot.** A unit carries one line of text over its health bar. While it is under a status, that line is the status's tag, in the place of the unit's name: one word in capitals in the status's own colour, with a thin bar under it, as long as the health bar, that runs down as the status does. When nothing is on, the name is back.
+  - **Who gets the slot**: the status of the highest `rank`, and among equals the one that ends soonest. So a short status cuts in ahead of a long one and gives the slot back when it is over (a 0.6 s slow shows over a 3 s burn, then the burn is back), and a more important one cuts in ahead of a less important one however long either lasts.
+    - rank 4: the unit can do nothing (`stun`).
+    - rank 3: what the unit can do, or what hitting it does, is different right now (`silence`, `root`, `disarm`; `invulnerable`, `unstoppable`, `guard`, `counter`, `reflect`, `bristle`).
+    - rank 2: worth knowing while nothing of rank 3 is going on (`mark` with its stacks, `empowered`, `veil`, `hover`, `revealed`).
+    - rank 1: what lingers in the background (`slow`, `burn`, `haste`, `regen`).
+    - rank 0: no tag; a `shield` is a white stretch on the health bar, after the health. When health and shield together are more than max health (a shield on full health), the bar stands for the two together, so the shield is always seen in full.
+  - What does not get the slot is not listed anywhere else. The model shows it (flames for a burn, motes at the feet for a slow, moon motes round the head for marks): **a status that can be hidden by another needs a visual on the model**.
+  - **A tag is one short word: at most 6 letters** (`LABEL_MAX_LETTERS`; 7 only for a status that truly has no shorter word, listed with its reason in `content.test.ts`). The bare name of the thing, not a participle: STUN, not STUNNED; MUTE, not SILENCED; IMMUNE, not INVULNERABLE. Letters only, English (the rest of the interface is Russian), and no two statuses share a word or a colour (`content.test.ts`). The tags in use are in the table above.
+  - An action that gives an immunity reads as that immunity: a brace is IMMUNE, an unstoppable channel is STEADY. A held crate is CRATE, with the time before it is put down, while no status is on. A knockback or a pull has no tag: it is over before a word could be read.
 
 ### 2.1 Companions (prototype, under playtest)
 
@@ -505,7 +516,7 @@ Rules for inventing a champion. How one is drawn (line, palettes, portraits, ico
 - **Give the kit a way to move an enemy** and decide what it combines with: a wall (slam), a hole or a gap in the wall (ring-out), a rift, the zone, a delayed AoE, the companion (§2.3). A knockback with nothing to push into is a wasted button.
 - **Decide how the kit takes the arena apart** (§2.4): which abilities strike the ground and how hard (`floorDamage`), and which only break walls. A kit with no ground strike cannot make holes and has to use the ones the enemy makes.
 - **One hard defensive tool, not two, unless defence is what the champion is.** A kit with a counter and a shield and an escape has no weakness to play around. A veil (stealth) counts as the defensive tool. A champion whose concept is defence may have two defensive buttons (Quill: a stance and a guarded roll), on one condition: the kit names what its defence does *not* cover, and the rest of the kit does not cover it either (Quill's cut damage and never stop a shove, a ground strike or a kiter).
-- **Build control from the status table** (§2 "Status effects") before inventing a status. Hard control (`stun`, `silence`) on anything but a telegraphed or punishing ability makes a kit oppressive; a fading `slow` is the default on basic attacks. A genuinely new status is a design decision: it must read on the screen (a tag, and a visual on the model or a float text).
+- **Build control from the status table** (§2 "Status effects") before inventing a status. Hard control (`stun`, `silence`) on anything but a telegraphed or punishing ability makes a kit oppressive; a fading `slow` is the default on basic attacks. A genuinely new status is a design decision: it must read on the screen: a tag of at most 6 letters with a colour of its own (§2 "Status effects"), and a visual on the model, because another status can take the one slot over the health bar from it.
 - **The companion extends the kit** (§2.1); it never covers the kit's weakness for free.
 - **Pick a palette nobody else owns** before any art is made; it also sets the signature `color` in content (telegraphs, VFX, UI).
 - **Stats**: three numbers the player sees: `hp`, `moveSpeed` and `weight`, within the reference ranges above. A champion that is tougher or heavier is slower or shorter-ranged: rank the roster by HP and by speed, and a champion near the top of both (Grakk at 220 HP and 6.4 m/s) needs a reason or a nerf.
@@ -516,7 +527,7 @@ Rules for inventing a champion. How one is drawn (line, palettes, portraits, ico
 - **New champion from existing mechanics**: add `packages/content/src/champions/<id>.ts` (stats, seven abilities, optional companion, bot profile), register it in `packages/content/src/index.ts`, add a model in `apps/client/src/game/render/Units.ts` and an emblem and line icons in `ui/icons.ts`. Painted art is optional and comes later: a portrait, a select tile and ability icons in `assets/art/`, registered in `ui/art.ts` (the menu and the HUD fall back to the line icons without it). Decide the champion's palette first (`ART_STYLE.md`), then follow `assets/art/README.md`. The sim, the bot (it decides per ability *kind*), the HUD, telegraphs and the menu pick it up from the data. `content.test.ts` checks the kit is complete and dodgeable.
 - **New mechanic**: add a `kind` to the `Ability` union in `types.ts` and one function to `behaviors` in `packages/sim/src/abilities.ts` (TypeScript refuses to compile until every kind has one). Add a scenario test, a bot rule in `bot.ts` if bots should use it, and a telegraph in `Fx.ts` if it has a wind-up shape of its own. Decide which side of the §2.4 rule it is on: if it strikes the ground it takes a `floorDamage` number and calls `damageFloor`; either way it calls `damageStructuresInArea` (or `damageObstacle` / `damageRim`) for what it hits.
 - **Statuses on a hit, a zone or the caster**: list them as data, `status: [{ id: "slow", duration: 1.2, amount: 0.35 }]` on an `OnHit`, `self: [...]` on any ability, or a `buff` ability. `content.test.ts` checks each spec (a duration, an amount where the status takes one).
-- **New status**: a row in `STATUSES` (`statuses.ts`): category, stacking, what it blocks, its label. Most need nothing else: immunity, stacking, blocking, ticking, the health-bar tag and snapshots follow from the row. Only a status that does something the flags cannot say needs code, in one place: a periodic effect in `tickPeriodicStatuses`, a speed effect in `statusSpeedFactor`, a sight rule in `vision.ts` (`status.ts` has the queries). Add a test in `status.test.ts`.
+- **New status**: a row in `STATUSES` (`statuses.ts`): category, stacking, what it blocks, and how it reads (its `label`: one bare word of at most 6 letters; a `color` no other status has; its `rank`, which decides who gets the one slot over the health bar, §2 "Status effects"). Most need nothing else: immunity, stacking, blocking, ticking, the tag over the health bar and snapshots follow from the row. Damage or healing over time is a row as well (`tickInterval` + `periodic: "damage" | "heal"`, like burn and regen): a poison needs no sim code. Only a status that does something the flags cannot say needs code, in one place: a speed effect in `statusSpeedFactor`, a sight rule in `vision.ts` (`status.ts` has the queries). Add a test in `status.test.ts`.
 - **New on-hit effect that is not a status** (a new kind of displacement): add a field to `OnHit` and handle it in `applyOnHit` (`combat.ts`).
 - **New companion**: a `CompanionDef` in `companions.ts` (attack: none / ranged / melee; command: sentry / pounce / roll / well), and a model for its id in `CompanionView` (`render/Units.ts`). A rolling companion that its owner should be able to knock on while it lies: `companionPush` (meters) on the owner's ground smash or charge.
 - **New sound**: drop `assets/sfx/<id>.mp3` (variants as `<id>_2.mp3`, ...), add it to `apps/client/src/audio/manifest.ts`, reference the id from the ability's `sfx`. Sources and post-processing: `assets/sfx/README.md`.

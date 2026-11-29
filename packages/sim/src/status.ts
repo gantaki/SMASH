@@ -264,7 +264,7 @@ export function runDownStatuses(ctx: Ctx, u: Unit): void {
   }
 }
 
-/** The statuses that act on a clock (burn, regen) act and run down. Only for a living unit while the round is fought. */
+/** The statuses that act on a clock (`periodic`: burn, regen) act and run down. Only for a living unit while the round is fought. */
 export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
   if (ctx.state.phase !== "fight") return;
   for (const id of STATUS_IDS) {
@@ -276,8 +276,9 @@ export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
     if (s.tick <= 0) {
       s.tick += interval;
       const source = unitById(ctx.state, s.source) ?? null;
-      if (id === "burn") hurt(ctx, u, s.amount * interval, source, { dot: true });
-      else if (id === "regen") heal(ctx, u, s.amount * interval, source);
+      // What a tick does is the status's own data, so a new damage-over-time or heal-over-time status is only a row.
+      if (STATUSES[id].periodic === "damage") hurt(ctx, u, s.amount * interval, source, { dot: true });
+      else if (STATUSES[id].periodic === "heal") heal(ctx, u, s.amount * interval, source);
     }
     if (u.status[id] === s && s.time <= 0) removeStatus(ctx, u, id, "expired");
   }

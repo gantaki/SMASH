@@ -64,6 +64,13 @@ export const arena: ArenaConfig = {
   },
 };
 
+/**
+ * A health bar is cut into blocks of this much health, so an amount is read off it by counting: a champion is three
+ * to five blocks, a hit of 25 is half a block. Not a rule of the fight; it is here because it has to suit the
+ * champions' health (content.test.ts checks that it does).
+ */
+export const HEALTH_BLOCK = 50;
+
 export const rules: MatchRules = {
   tickRate: 60,
   roundsToWin: 2,

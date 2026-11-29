@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, STATUSES, STATUS_IDS, abilityById, arena, championList, playableChampions, rules, type Ability, type OnHit, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, STATUSES, STATUS_IDS, abilityById, arena, championList, playableChampions, rules, type Ability, type OnHit, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -244,6 +244,14 @@ describe("arena", () => {
     }
   });
 
+  it("cuts a champion's health bar into a few blocks that can be counted at a glance (HEALTH_BLOCK)", () => {
+    for (const c of playableChampions) {
+      const blocks = c.stats.hp / HEALTH_BLOCK;
+      expect(blocks, c.id).toBeGreaterThanOrEqual(3);
+      expect(blocks, c.id).toBeLessThanOrEqual(6);
+    }
+  });
+
   it("has a rim that two slams open: half as tough as a wood wall", () => {
     expect(arena.rim.hp).toBeLessThanOrEqual(rules.slam.structureDamage * 2);
     expect(arena.rim.hp).toBeGreaterThan(rules.slam.structureDamage);
@@ -299,6 +307,8 @@ describe("arena", () => {
         expect(def.amount, id).toBe("perSecond");
       }
       if (def.amount === "perSecond") expect(def.tickInterval, id).toBeDefined();
+      // ...and says what: a tick with nothing to do, or something to do and no clock, is a mistake in the row.
+      expect(def.periodic !== undefined, id).toBe(def.tickInterval !== undefined);
       // Fading and "strongest at this moment" only make sense for a strength.
       if (def.stacking === "strongest") expect(def.amount, id).toBeDefined();
       // A friendly status never takes anything away from its own unit, except a stance (floating cannot cast).
@@ -306,5 +316,28 @@ describe("arena", () => {
     }
     for (const s of arena.suddenDeath.rifts.status ?? []) validStatus(s, "rifts");
     validOnHit(rules.obstacles.crateHit, "crateHit");
+  });
+
+  it("gives every status a short word and a colour of its own for the tag over the health bar (statuses.ts)", () => {
+    const defs = STATUS_IDS.map((id) => STATUSES[id]);
+    // A status that truly has no word of LABEL_MAX_LETTERS letters goes here, with the reason. None so far.
+    const longer: readonly string[] = [];
+    for (const id of STATUS_IDS) {
+      const def = STATUSES[id];
+      // One bare word: letters only, written small (the interface puts it in capitals).
+      expect(def.label, id).toMatch(/^[a-z]+$/);
+      expect(def.label.length, `${id}: "${def.label}" is too long for a tag`).toBeLessThanOrEqual(longer.includes(id) ? LABEL_MAX_LETTERS_HARD : LABEL_MAX_LETTERS);
+      expect(def.color, id).toMatch(/^#[0-9a-f]{6}$/);
+      expect([0, 1, 2, 3, 4], id).toContain(def.rank);
+    }
+    // The word and the colour are how a tag is told apart at a glance.
+    expect(new Set(defs.map((d) => d.label)).size).toBe(defs.length);
+    expect(new Set(defs.map((d) => d.color)).size).toBe(defs.length);
+    for (const id of STATUS_IDS) {
+      const def = STATUSES[id];
+      // Losing control of the champion always takes the slot from what only lingers, and nothing takes it from a stun.
+      if (def.category === "control" && Object.values(def.blocks).some(Boolean)) expect(def.rank, id).toBeGreaterThanOrEqual(3);
+      if (id !== "stun") expect(def.rank, id).toBeLessThan(STATUSES.stun.rank);
+    }
   });
 });

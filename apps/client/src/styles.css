@@ -108,6 +108,13 @@ body,
   overflow: hidden;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
 }
+/* The track is cut into blocks of HEALTH_BLOCK health (--blk, set per unit): health is read off it by counting. */
+.hb .tr::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0, transparent calc(var(--blk, 200%) - 1px), rgba(0, 0, 0, 0.62) calc(var(--blk, 200%) - 1px), rgba(0, 0, 0, 0.62) var(--blk, 200%));
+}
 .hb .f {
   position: absolute;
   left: 0;
@@ -119,7 +126,7 @@ body,
   position: absolute;
   top: 0;
   bottom: 0;
-  background: #fff3d6;
+  background: #fff;
 }
 .hb.pet {
   width: 44px;
@@ -154,13 +161,48 @@ body,
   height: 100%;
   background: #fff;
 }
-.hb .st {
-  font: 600 11px/1.2 Rubik, sans-serif;
-  min-height: 14px;
-  margin-top: 2px;
-  color: #ffe2a8;
-  text-shadow: 0 1px 3px #000;
+/* Status tag (statusTags.ts): one short word in the status's own colour (--c, from its row in content) with its
+   countdown under it. It stands in the place of the unit's name while the status lasts, so a unit never carries more
+   than one line of text. The bar is anchored by its bottom edge: the health bar does not move when the tag comes. */
+.hb .tag {
+  margin-bottom: 4px;
+  font: 400 14px/1 "Russo One", sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   white-space: nowrap;
+  color: var(--c);
+  /* A dark rim all round: the word has to read on sand, on ice and on fire alike. */
+  text-shadow:
+    0 0 2px #000,
+    0 0 2px #000,
+    0 0 3px #000,
+    0 2px 3px rgba(0, 0, 0, 0.9);
+}
+/* The countdown is as long as the health bar under it, so the two read as one block; it is thinner and in the
+   status's colour, so it is not taken for health. */
+.hb .tag div {
+  height: 4px;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.78);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+}
+.hb .tag i {
+  display: block;
+  height: 100%;
+  background: var(--c);
+}
+/* A companion's bar is narrower than a word: the tag is centred on it and may be wider. */
+.hb.pet .tag {
+  width: 120px;
+  margin-left: -38px;
+  font-size: 12px;
+}
+.hb.pet .tag div {
+  width: 44px;
+  height: 3px;
+  margin-inline: auto;
 }
 .ft {
   position: absolute;
@@ -300,12 +342,25 @@ body,
   --part: calc(100% / var(--parts, 4));
   background: repeating-linear-gradient(90deg, transparent 0, transparent calc(var(--part) - 2px), rgba(8, 4, 2, 0.92) calc(var(--part) - 2px), rgba(8, 4, 2, 0.92) var(--part));
 }
+/* ...and the health bar into blocks of HEALTH_BLOCK health, like the bars over the units. */
+.vbar.hp::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0, transparent calc(var(--blk, 200%) - 2px), rgba(8, 4, 2, 0.5) calc(var(--blk, 200%) - 2px), rgba(8, 4, 2, 0.5) var(--blk, 200%));
+}
 .vbar i {
   position: absolute;
   left: 0;
   top: 0;
   bottom: 0;
   width: 100%;
+}
+.vbar.hp em {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #fff;
 }
 .vbar.hp i {
   background: linear-gradient(#5fe0ff, #1aa6d6);
@@ -321,6 +376,7 @@ body,
 .vbar span {
   position: absolute;
   inset: 0;
+  z-index: 1;
   display: grid;
   place-items: center;
   font: 600 12px/1 Rubik, sans-serif;
