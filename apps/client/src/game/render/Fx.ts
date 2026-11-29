@@ -6,6 +6,7 @@ import { abilityById, getChampion, type Ability, type ChannelAbility } from "@sm
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
 import { chargeLevel, companionPushOf, liftTarget, reach, stanceAbility, statusTime, swapTarget, trapVisibleTo, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
+import { propModel } from "./characters.ts";
 import type { Particles } from "./Particles.ts";
 import { Colosseum } from "./vfx/Colosseum.ts";
 import { Kit } from "./vfx/kit.ts";
@@ -32,6 +33,8 @@ interface ProjectileView {
   core?: ProjectileCore;
   /** Drawn as a quill: turned to the way it flies, with a thinner trail. */
   quill: boolean;
+  /** Drawn as a model cut from its champion's (a thrown axe): this part spins flat as it flies, with no trail. */
+  prop?: THREE.Object3D;
   chain?: THREE.Line;
   col: [RGB, RGB];
   heavy: boolean;
@@ -96,6 +99,11 @@ const QUILL = {
   cone: new THREE.ConeGeometry(1, 1, 7).rotateX(Math.PI / 2).translate(0, 0, 0.5),
   band: new THREE.CylinderGeometry(1, 1, 1, 7, 1, true).rotateX(Math.PI / 2),
 };
+/** A thrown prop's turns a second (an axe at 18 m/s turns about twice over 10 m). */
+const PROP_SPIN = 3.5;
+/** The core a prop is drawn as before its model has loaded (its `size` is the model's length). */
+const PROP_CORE = 0.26;
+
 /** Seconds a quill's trail lives: at a quill's speed, about a meter and a half behind it. */
 const QUILL_WISP = 0.07;
 /** The dark band between a quill's shaft and its tip. */
@@ -251,8 +259,13 @@ export class Fx {
   private makeProjectile(p: Projectile, state: MatchState): ProjectileView {
     const group = new THREE.Group();
     const quill = p.visual.shape === "quill";
-    const core = quill ? undefined : projectileCore(p.visual.core, p.visual.glow, p.visual.size, p.id);
-    if (quill) {
+    // Until the prop's model has loaded it is drawn as a plain core.
+    const prop = p.visual.shape === "prop" && p.visual.prop ? (propModel(p.visual.prop, p.visual.size) ?? undefined) : undefined;
+    const coreSize = p.visual.shape === "prop" ? PROP_CORE : p.visual.size;
+    const core = quill || prop ? undefined : projectileCore(p.visual.core, p.visual.glow, coreSize, p.id);
+    const spin = prop ? new THREE.Group().add(prop) : undefined;
+    if (spin) group.add(spin);
+    else if (quill) {
       // A quill, point first along +z (the view turns the group to the flight), from -len/2 to +len/2: mostly its
       // long tip in the glow colour, then a dark band, and a short bone root behind it (under a third of the length).
       const len = p.visual.length ?? 1;
@@ -287,6 +300,7 @@ export class Fx {
       group,
       core,
       quill,
+      prop: spin,
       col: champ ? [rgb(champ.particles[0]), rgb(champ.particles[1])] : [rgb(p.visual.glow), rgb(p.visual.glow)],
       heavy: !!p.visual.heavy,
     };
@@ -595,12 +609,13 @@ export class Fx {
       // A quill points the way it flies (a bounce or a reflection turns it). A core is a head, longer along its
       // flight; what trails behind it is the view's (a Spine loop) or sparks.
       if (v.quill) v.group.rotation.y = Math.atan2(p.vx, p.vz);
+      else if (v.prop) v.prop.rotation.y = -time * PROP_SPIN * Math.PI * 2;
       else if (v.core) {
         v.core.group.rotation.y = Math.atan2(p.vx, p.vz);
         v.core.update(time);
       }
       const trailed = this.onProjectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed) ?? false;
-      if (dt > 0 && !trailed) {
+      if (dt > 0 && !trailed && !v.prop) {
         // A quill leaves a wisp a little longer than itself, not a streak across the floor: the shaft is what is read.
         if (v.quill) this.particles.emit(q.x, 1.15, q.z, { n: 1, spd: 0.2, col: v.col[0], col2: v.col[1], life: v.heavy ? QUILL_WISP * 1.3 : QUILL_WISP, size: v.heavy ? 0.16 : 0.11, jit: 0.03 });
         else this.particles.emit(q.x, 1.15, q.z, { n: v.heavy ? 4 : 2, spd: 0.5, col: v.col[0], col2: v.col[1], life: v.heavy ? 0.5 : 0.3, size: v.heavy ? 0.65 : 0.36, jit: 0.15 });

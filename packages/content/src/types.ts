@@ -59,9 +59,13 @@ export interface ProjectileVisual {
   /**
    * "quill": drawn as a quill flying point first instead of a glowing ball, with no halo: a long tip in `glow` on a short
    * root in `core`, `size` its thickest radius and `length` its length in meters.
+   * "prop": drawn as a model cut from the champion's own (`prop`: assets/characters/<prop>.glb, made by
+   * tools/characters/extract_prop.py), spinning flat as it flies, `size` its length in meters; no halo, no trail.
    */
-  shape?: "quill";
+  shape?: "quill" | "prop";
   length?: number;
+  /** The model a "prop" shape is drawn as. */
+  prop?: string;
 }
 
 export interface ProjectileSpec {

@@ -1,5 +1,5 @@
 // Arenas (GAME_DESIGN §2.7): the glass hall's layout and objectives, and the orb that every arena's shoves can move.
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 import { arena, arenas, getChampion, rules, surfaces, type ArenaId } from "@smash/content";
 import { damageObstacle } from "./combat.ts";
 import type { Ctx } from "./context.ts";
@@ -19,6 +19,7 @@ import {
   type PlayerInput,
   type SimEvent,
 } from "./index.ts";
+import { harpoon, lendHarpoon } from "./testHarpoon.ts";
 
 const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter((e): e is Extract<SimEvent, { t: T }> => e.t === t);
 
@@ -99,6 +100,7 @@ describe("the orb", () => {
   });
 
   it("is dragged in by a hook (Harpoon) and stops short of the puller", () => {
+    onTestFinished(lendHarpoon());
     const s = scene("grakk");
     orbOut(s.state);
     // Clear of the wood barrier and the crates.
@@ -107,8 +109,7 @@ describe("the orb", () => {
     s.input.aim = { x: 0, z: 0 };
     s.input.press = ["secondary"];
     s.run(3);
-    const harpoon = getChampion("grakk").abilities.secondary!;
-    const stop = harpoon.kind === "projectile" ? harpoon.onHit.pull!.stopDistance : 0;
+    const stop = harpoon.onHit.pull.stopDistance;
     const orb = s.state.orb;
     expect(Math.hypot(orb.x, orb.z)).toBeGreaterThan(4);
     // Its edge ends about `stop` from Grakk's centre (the body in the way may hold it a little further out).

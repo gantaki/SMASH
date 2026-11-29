@@ -3,6 +3,7 @@
 
 const ABILITY_ICON_IDS = [
   ...["bolt", "orb", "blink", "ring", "shield", "wisp", "meteor"],
+  // Grakk: `hook` was the Harpoon's and has no ability right now; Axe Throw (`axethrow`) keeps its line icon until drawn.
   ...["cleave", "hook", "leap", "bash", "counter", "paw", "whirl"],
   ...["maul", "wall", "ram", "stoneskin", "shatter", "boulder", "colosseum"],
   ...["shard", "ebb", "lift", "swap", "float", "well", "surge", "moon", "maelstrom"],

@@ -93,7 +93,7 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
           </li>
           <li>
             Under the arena is the abyss. Step into a hole, leap into one or fly out past a broken rim, and the round is lost. A
-            knockback or a harpoon can send the enemy there.
+            knockback can send the enemy there.
           </li>
         </ul>
 
