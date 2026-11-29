@@ -57,9 +57,14 @@ export function App() {
   const pushChat = useCallback((line: Omit<ChatLine, "id" | "at">) => {
     setChat((lines) => appendChatLine(lines, { ...line, id: ++chatId.current, at: performance.now() }));
   }, []);
+  // No chat is shown in the menu: a message that arrives there would only turn up in the next match.
+  const inMenu = useRef(true);
+  inMenu.current = screen === "menu";
   useEffect(() => {
     // In a 1v1 room whatever reaches us came from the other side.
-    online.setChatListener((packet, from) => pushChat({ ...packet, from, side: "foe" }));
+    online.setChatListener((packet, from) => {
+      if (!inMenu.current) pushChat({ ...packet, from, side: "foe" });
+    });
     return () => online.setChatListener(null);
   }, [online.setChatListener, pushChat]);
   const sendChat = useCallback(

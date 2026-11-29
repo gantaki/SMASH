@@ -2,7 +2,7 @@
 // Enter sends, Esc closes. Closed, it shows the last few messages for a few seconds; open, the whole log.
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { CHAT_MAX_LENGTH, sanitizeChatText, type ChatChannel } from "@smash/protocol";
+import { CHAT_MAX_LENGTH, createChatLimiter, sanitizeChatText, type ChatChannel } from "@smash/protocol";
 import { CHAT_SHOW_MS, recentChatLines, type ChatLine } from "./chatLog.ts";
 
 const CHANNEL_LABEL: Record<ChatChannel, string> = { all: "Всем", team: "Команде" };
@@ -23,6 +23,8 @@ export function Chat({ lines, enabled, onSend }: { lines: readonly ChatLine[]; e
   const input = useRef<HTMLInputElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const lastChannel = useRef<ChatChannel>("all");
+  // The same flood guard the other side applies: a message it would drop is not sent, and stays in the field.
+  const limiter = useRef(createChatLimiter());
 
   useEffect(() => {
     if (!enabled) {
@@ -70,10 +72,13 @@ export function Chat({ lines, enabled, onSend }: { lines: readonly ChatLine[]; e
   };
 
   const onKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    // Enter that confirms an IME composition (Chinese, Japanese...) is not a send.
+    if (e.nativeEvent.isComposing) return;
     if (e.key === "Enter") {
       e.preventDefault();
       const text = sanitizeChatText(draft);
       if (text) {
+        if (!limiter.current.take(performance.now())) return;
         lastChannel.current = channel;
         onSend(channel, text);
       }
@@ -113,12 +118,16 @@ export function Chat({ lines, enabled, onSend }: { lines: readonly ChatLine[]; e
           <input
             ref={input}
             value={draft}
-            maxLength={CHAT_MAX_LENGTH}
             placeholder="Сообщение… (Tab — канал, Esc — закрыть)"
             aria-label="Сообщение в чат"
-            onChange={(e) => setDraft(e.target.value)}
+            // The limit counts characters (an emoji is one), which maxLength does not.
+            onChange={(e) => setDraft([...e.target.value].slice(0, CHAT_MAX_LENGTH).join(""))}
             onKeyDown={onKeyDown}
-            onBlur={() => setOpen(false)}
+            // Clicking away is closing: the draft goes too, so a later Enter cannot resend it by surprise.
+            onBlur={() => {
+              setDraft("");
+              setOpen(false);
+            }}
           />
         </div>
       )}

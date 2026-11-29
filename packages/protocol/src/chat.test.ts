@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { CHAT_MAX_LENGTH, chatReaches, sanitizeChatPacket, sanitizeChatText } from "./index.ts";
+import {
+  CHAT_BURST,
+  CHAT_MAX_LENGTH,
+  CHAT_REFILL_MS,
+  FALLBACK_PLAYER_NAME,
+  PLAYER_NAME_MAX_LENGTH,
+  chatReaches,
+  createChatLimiter,
+  sanitizeChatPacket,
+  sanitizeChatText,
+  sanitizePlayerName,
+} from "./index.ts";
 
 describe("chat", () => {
   it("flattens a message to one trimmed line", () => {
@@ -25,5 +36,26 @@ describe("chat", () => {
     expect(chatReaches("all", 0, 1)).toBe(true);
     expect(chatReaches("team", 0, 0)).toBe(true);
     expect(chatReaches("team", 0, 1)).toBe(false);
+  });
+
+  it("drops invisible and bidi characters, so a message cannot look blank or reversed", () => {
+    expect(sanitizeChatText("‮gg​")).toBe("gg");
+    expect(sanitizeChatPacket({ channel: "all", text: "​‍﻿" })).toBeNull();
+  });
+
+  it("cleans up a peer's name and never leaves it empty", () => {
+    expect(sanitizePlayerName("  Bob\n ")).toBe("Bob");
+    expect(sanitizePlayerName({ x: 1 })).toBe(FALLBACK_PLAYER_NAME);
+    expect(sanitizePlayerName("​")).toBe(FALLBACK_PLAYER_NAME);
+    expect([...sanitizePlayerName("x".repeat(500))]).toHaveLength(PLAYER_NAME_MAX_LENGTH);
+  });
+
+  it("limits a flood to a burst, then one message per refill", () => {
+    const limiter = createChatLimiter();
+    const sent = Array.from({ length: CHAT_BURST + 3 }, () => limiter.take(0)).filter(Boolean);
+    expect(sent).toHaveLength(CHAT_BURST);
+    expect(limiter.take(CHAT_REFILL_MS - 1)).toBe(false);
+    expect(limiter.take(CHAT_REFILL_MS)).toBe(true);
+    expect(limiter.take(CHAT_REFILL_MS)).toBe(false);
   });
 });

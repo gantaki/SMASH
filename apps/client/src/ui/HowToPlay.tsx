@@ -10,7 +10,7 @@ const CONTROLS: readonly { keys: readonly string[]; text: string }[] = [
   { keys: ["C"], text: "отменить замах — перезарядка не тратится" },
   { keys: ["Esc", "P"], text: "пауза" },
   { keys: ["Enter"], text: "чат: Shift+Enter — только своей команде, Tab — сменить канал" },
-    { keys: ["M"], text: "звук" },
+  { keys: ["M"], text: "звук" },
   { keys: ["N"], text: "музыка" },
 ];
 

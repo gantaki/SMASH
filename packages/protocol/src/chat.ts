@@ -14,11 +14,46 @@ export interface ChatPacket {
   text: string;
 }
 
-/** One line of text: control characters and line breaks become spaces, runs of spaces collapse, the ends are trimmed. */
-export function sanitizeChatText(raw: unknown): string {
+/** Longest player name shown in the chat, in characters. */
+export const PLAYER_NAME_MAX_LENGTH = 24;
+/** Shown for a peer whose name is missing or empty after cleanup. */
+export const FALLBACK_PLAYER_NAME = "Соперник";
+
+/** Chat flood guard: a player may send this many messages at once, then one more every CHAT_REFILL_MS. */
+export const CHAT_BURST = 5;
+export const CHAT_REFILL_MS = 800;
+
+/** Control characters (C0, C1) and line breaks: become spaces. */
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g;
+/** Invisible characters (zero-width, bidi overrides and isolates, word joiners, BOM): removed. */
+const INVISIBLE = /[­؜᠎​-‏‪-‮⁠-⁯﻿]/g;
+
+/** One line of visible text, cut to `max` characters: invisible characters go, control characters and line breaks
+ * become spaces, runs of spaces collapse, the ends are trimmed. */
+export function sanitizeChatText(raw: unknown, max = CHAT_MAX_LENGTH): string {
   if (typeof raw !== "string") return "";
-  const flat = raw.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").replace(/\s+/g, " ").trim();
-  return [...flat].slice(0, CHAT_MAX_LENGTH).join("").trimEnd();
+  const flat = raw.replace(INVISIBLE, "").replace(CONTROL, " ").replace(/\s+/g, " ").trim();
+  return [...flat].slice(0, max).join("").trimEnd();
+}
+
+/** A peer's self-chosen name, cleaned up like chat text; never empty. */
+export function sanitizePlayerName(raw: unknown): string {
+  return sanitizeChatText(raw, PLAYER_NAME_MAX_LENGTH) || FALLBACK_PLAYER_NAME;
+}
+
+/** Token bucket against chat floods. `now` is in ms; take() says whether one more message may go through. */
+export function createChatLimiter(burst = CHAT_BURST, refillMs = CHAT_REFILL_MS) {
+  let tokens = burst;
+  let last: number | null = null;
+  return {
+    take(now: number): boolean {
+      if (last !== null) tokens = Math.min(burst, tokens + Math.max(0, now - last) / refillMs);
+      last = now;
+      if (tokens < 1) return false;
+      tokens -= 1;
+      return true;
+    },
+  };
 }
 
 /** Validates an untrusted chat packet from the network; null if it carries nothing to show. */

@@ -7,7 +7,9 @@ import {
   generateRoomCode,
   isRoomCode,
   resolvePeerRole,
+  createChatLimiter,
   sanitizeChatPacket,
+  sanitizePlayerName,
   type ChatPacket,
   type PeerControlMessage,
 } from "@smash/protocol";
@@ -200,7 +202,7 @@ export function useOnlineRoom(initialChampion: ChampionId) {
             const champion = isPlayableChampionId(msg.champion) ? msg.champion : (opponentRef.current?.champion ?? "pyra");
             const opp: OnlinePlayer = {
               id: fromId,
-              name: msg.name,
+              name: sanitizePlayerName(msg.name),
               champion,
               ready: msg.ready,
             };
@@ -225,7 +227,7 @@ export function useOnlineRoom(initialChampion: ChampionId) {
           const champion = isPlayableChampionId(msg.champion) ? msg.champion : (prev?.champion ?? "pyra");
           const opp: OnlinePlayer = {
             id: fromId,
-            name: msg.name,
+            name: sanitizePlayerName(msg.name),
             champion,
             ready: msg.ready,
           };
@@ -287,10 +289,13 @@ export function useOnlineRoom(initialChampion: ChampionId) {
         }
       });
 
+      // A flood from the peer is dropped here, before it can re-render the app.
+      const chatLimiter = createChatLimiter();
       room.onChat((raw, fromId) => {
         if (roomRef.current !== room) return;
         const opp = opponentRef.current;
         if (!opp || opp.id !== fromId) return;
+        if (!chatLimiter.take(performance.now())) return;
         const packet = sanitizeChatPacket(raw);
         if (!packet || !chatReaches(packet.channel, peerTeam(roleRef.current), selfTeam(roleRef.current))) return;
         chatListenerRef.current?.(packet, opp.name);
