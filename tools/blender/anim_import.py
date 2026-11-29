@@ -337,19 +337,28 @@ CONFIGS = {
             # Windows read off the right hand's speed (clip_review.py): the quick first throw of the library's
             # over-shoulder throw (the hand ahead at frame 21; its second throw ends with the hand behind him), the
             # coiled throw (frame 129) and the throw down (frame 84).
-            "shot": ("anim_out/*.glb", "Over_Shoulder_Throw", (12, 28)),
-            "charge": ("anim_out/*.glb", "Crouch_Charge_and_Throw", (108, 140)),
+            "shot": ("anim_out/*.glb", "Over_Shoulder_Throw", (12, 40)),
+            "charge": ("anim_out/*.glb", "Crouch_Charge_and_Throw", (108, 152)),
             "hop": ("anim_out/*.glb", "Back_Jump_inplace", (0, 18)),
             "brace": ("anim_out/*.glb", "Block1", (0, 30)),
-            "trap": ("anim_out/*.glb", "Grip_and_Throw_Down", (74, 96)),
+            "trap": ("anim_out/*.glb", "Grip_and_Throw_Down", (68, 96)),
             "hit": ("anim_out/*.glb", "Hit_Reaction", (0, 26)),
         },
-        # The planted foot floats 3-8 cm in Meshy's walk, run, the over-shoulder throw and the back jump's landing.
+        # Meshy's clips float his soles 2-8 cm (the walk and the run most): `plant` puts the lower sole on the floor
+        # frame by frame, capped so the back jump keeps its flight. The walk and run loop on a whole frame. The library
+        # throws start and end in their own stances, 600-900 degrees from the idle: `ease` turns them in from the
+        # idle and back to it, short at the start so the throw keeps its timing. The windows run on past the blow (the hand
+        # held out after the quick throw, the coiled throw's follow-through, the still frames before the throw down) so the turn back is slower than it.
         "adjust": {
-            "walk": {"drop": 0.04},
-            "run": {"drop": 0.037},
-            "shot": {"drop": 0.052},
-            "hop": {"drop": 0.03},
+            "idle": {"plant": 0.05},
+            "walk": {"loop": True, "plant": 0.15},
+            "run": {"loop": True, "plant": 0.1},
+            "shot": {"ease": (4, 12), "plant": 0.1},
+            "charge": {"ease": (6, 18), "plant": 0.05},
+            "hop": {"ease": (3, 6), "plant": 0.05},
+            "brace": {"ease": (5, 8), "plant": 0.05},
+            "trap": {"ease": (8, 8), "plant": 0.05},
+            "hit": {"ease": (3, 8), "plant": 0.05},
         },
     },
 }

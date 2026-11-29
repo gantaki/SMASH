@@ -145,12 +145,12 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       gait: { walk: 1.9, run: 6.4 },
       abilities: {
         // Cut and measured with clip_review.py: the throwing hand is out ahead at these fractions of the clip.
-        "quill.quillShot": { clip: "shot", strike: 0.6 },
-        "quill.longshot": { clip: "charge", strike: 0.66 },
+        "quill.quillShot": { clip: "shot", strike: 0.34 },
+        "quill.longshot": { clip: "charge", strike: 0.47 },
         "quill.recoil": "hop",
         "quill.quillCoat": "brace",
-        "quill.spikeTrap": { clip: "trap", strike: 0.45 },
-        "quill.impaler": { clip: "charge", strike: 0.66 },
+        "quill.spikeTrap": { clip: "trap", strike: 0.57 },
+        "quill.impaler": { clip: "charge", strike: 0.47 },
       },
     },
   },
