@@ -70,10 +70,23 @@ CONFIGS = {
             "walk": ("rig_out/walking_armature_glb.glb", None),
             "run": ("rig_out/running_armature_glb.glb", None),
             "idle": ("anim_out/*.glb", "Combat_Stance"),
-            "attack": ("anim_out/*.glb", "Left_Slash", (8, 40)),
-            "heavy": ("anim_out/*.glb", "Charged_Slash", (14, 44)),
-            "cast": ("anim_out/*.glb", "Charged_Spell_Cast", (28, 52)),
+            "attack": ("anim_out/*.glb", "Left_Slash", (8, 26)),
+            "heavy": ("anim_out2/*.glb", "Boxing_Guard_Prep_Straight_Punch", (36, 56)),
+            "throw": ("anim_out2/*.glb", "Over_Shoulder_Throw", (9, 30)),
+            "cast": ("anim_out/*.glb", "Charged_Spell_Cast", (4, 24)),
             "hit": ("anim_out/*.glb", "Hit_Reaction", (0, 26)),
+        },
+        # The claw slash is the first of Left_Slash's two (it stops in the pause before the second); Spicy Crab is the
+        # boxing straight, a lunging thrust; the throw flings the arm forward from over the shoulder; the ultimate
+        # is the spell's arms-up-and-slam-down. The hit reaction is drawn turned to his right (turned back), sinking;
+        # walk, run, throw and the casts float the feet 3-7 cm; the run's chest hardly turns against the stride.
+        "adjust": {
+            "hit": {"yaw": 60, "drop": -0.025},
+            "heavy": {"drop": 0.02},
+            "throw": {"drop": 0.045},
+            "cast": {"drop": 0.027},
+            "walk": {"drop": 0.04},
+            "run": {"drop": 0.025, "twist": -10},
         },
     },
     "grakk": {
