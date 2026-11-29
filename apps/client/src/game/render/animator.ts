@@ -41,8 +41,12 @@ export class Animator {
   private shot: Halves | null = null;
   /** The one-shot drives the lower half too (it started while standing). */
   private shotFull = false;
-  /** A held one-shot (a cast being charged) stays on its last frame until released. */
+  /** A held one-shot (a cast being charged) stays on its last frame, or a looping one loops, until released. */
   private holding = false;
+  /** The looping clip that follows the playing one-shot when it ends (a channel's wind-up into its loop). */
+  private next: { name: string; duration?: number } | null = null;
+  /** The champion is moving: a clip chained or released into drives only the upper body. */
+  private moving = false;
 
   constructor(
     root: THREE.Object3D,
@@ -54,7 +58,12 @@ export class Animator {
       this.clips.set(clip.name, { lower: this.mixer.clipAction(half(clip, true)), upper: this.mixer.clipAction(half(clip, false)) });
     }
     this.mixer.addEventListener("finished", (e) => {
-      if (this.shot && e.action === this.shot.upper && !this.holding) this.endShot();
+      if (!this.shot || e.action !== this.shot.upper) return;
+      if (this.next) {
+        const { name, duration } = this.next;
+        this.next = null;
+        this.play(name, this.moving, { loop: true, duration });
+      } else if (!this.holding) this.endShot();
     });
     this.setBase("idle", 1, 0);
   }
@@ -65,6 +74,7 @@ export class Animator {
 
   /** Picks idle, walk or run for this ground speed and matches the stride to it. */
   locomote(speed: number): void {
+    this.moving = speed >= STILL;
     if (speed < STILL) return this.setBase("idle", 1);
     // A one-shot that began standing hands the legs back as soon as the champion moves.
     if (this.shot && this.shotFull) {
@@ -77,9 +87,15 @@ export class Animator {
 
   /**
    * Plays a one-shot over locomotion. `moving` gives it the upper body only. `hold` keeps it on its last frame (a
-   * cast wind-up) until `release`; `duration`, when given, fits the clip to that length.
+   * cast wind-up) until `release`; `loop` repeats it until `release`; `then` names a looping clip (and the length of
+   * one loop) that takes over when this one ends, held until `release` too. `duration`, when given, fits the clip to
+   * that length.
    */
-  play(name: string, moving: boolean, opts: { hold?: boolean; duration?: number } = {}): void {
+  play(
+    name: string,
+    moving: boolean,
+    opts: { hold?: boolean; loop?: boolean; duration?: number; then?: { name: string; duration?: number } } = {},
+  ): void {
     const s = this.clips.get(name);
     if (!s) return;
     if (this.shot && this.shot !== s) this.fadeHalves(this.shot, FADE, this.shotFull);
@@ -87,7 +103,7 @@ export class Animator {
     const parts = moving ? [s.upper] : [s.upper, s.lower];
     for (const a of parts) {
       a.reset();
-      a.setLoop(THREE.LoopOnce, 1);
+      a.setLoop(opts.loop ? THREE.LoopRepeat : THREE.LoopOnce, opts.loop ? Infinity : 1);
       a.clampWhenFinished = true;
       a.timeScale = scale;
       a.fadeIn(FADE * 0.5).play();
@@ -98,14 +114,22 @@ export class Animator {
     }
     this.shot = s;
     this.shotFull = !moving;
-    this.holding = !!opts.hold;
+    this.next = opts.then && this.clips.has(opts.then.name) ? opts.then : null;
+    this.holding = !!(opts.hold || opts.loop || this.next);
   }
 
-  /** Lets a held one-shot fade back to locomotion. */
-  release(): void {
+  /** Lets a held or looping one-shot fade back to locomotion, through `exit` (a one-shot, fitted to `duration`). */
+  release(exit?: { name: string; duration?: number }): void {
     if (!this.holding) return;
     this.holding = false;
-    if (this.shot) this.endShot();
+    this.next = null;
+    if (exit && this.clips.has(exit.name)) this.play(exit.name, this.moving, { duration: exit.duration });
+    else if (this.shot) this.endShot();
+  }
+
+  /** A clip's length in seconds at time scale 1, or 0 when the model has no such clip. */
+  duration(name: string): number {
+    return this.clips.get(name)?.upper.getClip().duration ?? 0;
   }
 
   /** A one-shot is playing. */

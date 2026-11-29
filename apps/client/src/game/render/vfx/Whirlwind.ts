@@ -51,17 +51,18 @@ export class Whirlwind {
     }
     if (dt > 0) {
       const p = this.kit.particles;
-      // Sparks thrown off the rim, tangentially.
+      // Sparks thrown off the rim, tangentially, the way the ribbons and the champion turn (counter-clockwise seen
+      // from above: rotation.y growing, which carries +x toward -z).
       for (let i = 0; i < 3; i++) {
         const a = rand(0, TAU);
         const rr = radius * rand(0.7, 0.95);
-        p.emit(x + Math.cos(a) * rr, rand(0.3, 1.6), z + Math.sin(a) * rr, { spd: 7, dx: -Math.sin(a), dz: Math.cos(a), cone: 0.15, vy: 1, col: col[0], col2: col[1], life: 0.3, size: 0.32, drag: 2 });
+        p.emit(x + Math.cos(a) * rr, rand(0.3, 1.6), z + Math.sin(a) * rr, { spd: 7, dx: Math.sin(a), dz: -Math.cos(a), cone: 0.15, vy: 1, col: col[0], col2: col[1], life: 0.3, size: 0.32, drag: 2 });
       }
       // Dust kicked up at the feet, dragged around.
       if (Math.random() < dt * 16) {
         const a = rand(0, TAU);
         const rr = radius * rand(0.45, 0.8);
-        const v = new THREE.Vector3(-Math.sin(a) * 5, rand(0.4, 1.2), Math.cos(a) * 5);
+        const v = new THREE.Vector3(Math.sin(a) * 5, rand(0.4, 1.2), -Math.cos(a) * 5);
         this.kit.puff(x + Math.cos(a) * rr, 0.3, z + Math.sin(a) * rr, { v, life: 0.55, s0: 0.6, s1: 1.4, tint: 0xc9b28c, opacity: 0.7 });
       }
     }

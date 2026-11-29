@@ -34,6 +34,14 @@ const CLIP_STRIKE = 0.42;
 const CLIP_INSTANT = 0.55;
 const CLIP_MIN = 0.4;
 const CLIP_MAX = 1.3;
+/**
+ * A spinning channel turns the body (radians a second) when its model has no spin clip to pace it (characters.ts
+ * SpinClip). When the channel ends the body turns on to the next whole turn, so the champion faces where he did: at
+ * the spin's own rate, easing in over the last radians (SPIN_EASE per second), never slower than SPIN_SETTLE_MIN.
+ */
+const SPIN_RATE = 16;
+const SPIN_EASE = 6;
+const SPIN_SETTLE_MIN = 1.5;
 const SLOW_A = rgb("#80ccff");
 const SLOW_B = rgb("#1a3380");
 const MARK_A = rgb("#f1ecff");
@@ -456,7 +464,12 @@ export class ChampionView {
   private flashOn = false;
   private swing = 0;
   private bash = 0;
+  /** A spinning channel's turn of the body on top of its facing (radians), how long it has run and how fast it turns. */
   private spin = 0;
+  private spinT = 0;
+  private spinRate = 0;
+  /** The clip a looping channel ends on (characters.ts SpinClip), played when the channel ends. */
+  private channelExit: { name: string; duration: number } | undefined;
   private readonly tmp = new THREE.Vector3();
   /** Smoothed height of a floating champion. */
   private lift = 0;
@@ -598,13 +611,21 @@ export class ChampionView {
   private animate(u: ChampionUnit, speed: number, dt: number): void {
     const animator = this.animator!;
     const action = u.cast ?? u.leap ?? u.channel;
-    if (action && action !== this.lastAction) {
+    // A channel starts when one appears (not by identity: a looping clip must not restart on a fresh state object).
+    const started = u.channel ? !this.lastChannel : action !== this.lastAction;
+    if (action && started) {
       const a = this.champion.abilities[action.slot];
       const entry = a && abilityClip(this.rig.anim?.setup, a.id);
+      this.channelExit = undefined;
       if (a && entry) {
         // A cast's blow lands as the wind-up ends: the clip is stretched so its strike point falls there.
-        // A channel's clip is a pose reached quickly and held for as long as the channel lasts.
-        if (u.channel && entry.hold) this.playClip(a, CLIP_MIN, true);
+        // A spinning channel winds up, loops for as long as it lasts and plays its exit when it ends (turnBody turns
+        // the body in step). Another channel's clip is a pose reached quickly and held for as long as it lasts.
+        const spin = u.channel && entry.spin;
+        if (spin) {
+          animator.play(spin.enter, this.moving, { duration: spin.enterTime, then: { name: entry.clip, duration: spin.loopTime } });
+          this.channelExit = { name: spin.exit, duration: spin.exitTime };
+        } else if (u.channel && entry.hold) this.playClip(a, CLIP_MIN, true);
         else {
           const duration = u.cast ? u.cast.total / (entry.strike ?? CLIP_STRIKE) : u.leap ? u.leap.duration : "duration" in a ? a.duration : CLIP_INSTANT;
           this.playClip(a, duration);
@@ -612,11 +633,34 @@ export class ChampionView {
         this.clipFor = a.id;
       }
     }
-    if (!u.channel && this.lastChannel) animator.release();
+    if (!u.channel && this.lastChannel) animator.release(this.channelExit);
     this.lastChannel = u.channel;
     this.lastAction = action;
     animator.locomote(speed);
     animator.update(dt);
+  }
+
+  /**
+   * A channel spins the body: at the pace of its spin clip's own turn (the wind-up's, then the loop's), or SPIN_RATE
+   * without one. When it ends the body turns on to the next whole turn, easing in.
+   */
+  private turnBody(u: ChampionUnit, dt: number): void {
+    if (u.channel) {
+      const a = this.champion.abilities[u.channel.slot];
+      const spin = this.animator && a ? abilityClip(this.rig.anim?.setup, a.id)?.spin : undefined;
+      this.spinRate = spin ? (TAU * (this.spinT < spin.enterTime ? spin.enterTurns / spin.enterTime : spin.turns / spin.loopTime)) : SPIN_RATE;
+      this.spinT += dt;
+      this.spin += this.spinRate * dt;
+      return;
+    }
+    this.spinT = 0;
+    if (this.spin === 0) return;
+    const dir = this.spinRate < 0 ? -1 : 1;
+    const whole = (dir > 0 ? Math.ceil(this.spin / TAU) : Math.floor(this.spin / TAU)) * TAU;
+    const left = Math.abs(whole - this.spin);
+    const step = dt * Math.max(SPIN_SETTLE_MIN, Math.min(Math.abs(this.spinRate), left * SPIN_EASE));
+    if (step >= left) this.spin = this.spinRate = 0;
+    else this.spin += dir * step;
   }
 
   update(u: ChampionUnit, pose: Pose, time: number, dt: number): void {
@@ -653,14 +697,14 @@ export class ChampionView {
 
     if (u.dead) {
       const k = Math.min(1, u.deadTime / 0.5);
+      this.spin = this.spinRate = 0;
       body.rotation.x = -k * 1.45;
       root.position.y = -k * 0.2;
     } else {
       // Leaning into a charge or banking sideways into a scurry.
       body.rotation.x = u.dash ? 0.45 : 0;
       body.rotation.z = u.scurry ? 0.32 : 0;
-      const spinning = !!u.channel;
-      this.spin = spinning ? this.spin + dt * 16 : 0;
+      this.turnBody(u, dt);
       body.rotation.y = pose.face + this.spin;
       const speed = Math.hypot(u.vx, u.vz);
       const moving = speed > 0.6 && !u.leap;
