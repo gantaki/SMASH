@@ -3,6 +3,9 @@ import { isChampionId, playableChampions, type ArenaId, type BotDifficulty, type
 import { AudioEngine } from "./audio/AudioEngine.ts";
 import { Game, type GameMode, type TrainingStats } from "./game/Game.ts";
 import { useOnlineRoom } from "./net/useOnlineRoom.ts";
+import type { ChatChannel } from "@smash/protocol";
+import { Chat } from "./ui/Chat.tsx";
+import { appendChatLine, type ChatLine } from "./ui/chatLog.ts";
 import { EndScreen } from "./ui/EndScreen.tsx";
 import { Menu, type PlayMode } from "./ui/Menu.tsx";
 import { SoundToggle } from "./ui/SoundToggle.tsx";
@@ -49,6 +52,29 @@ export function App() {
   const swap = useRef(0);
 
   const online = useOnlineRoom(champion, arenaId);
+
+  const [chat, setChat] = useState<ChatLine[]>([]);
+  const chatId = useRef(0);
+  const pushChat = useCallback((line: Omit<ChatLine, "id" | "at">) => {
+    setChat((lines) => appendChatLine(lines, { ...line, id: ++chatId.current, at: performance.now() }));
+  }, []);
+  // No chat is shown in the menu: a message that arrives there would only turn up in the next match.
+  const inMenu = useRef(true);
+  inMenu.current = screen === "menu";
+  useEffect(() => {
+    // In a 1v1 room whatever reaches us came from the other side.
+    online.setChatListener((packet, from) => {
+      if (!inMenu.current) pushChat({ ...packet, from, side: "foe" });
+    });
+    return () => online.setChatListener(null);
+  }, [online.setChatListener, pushChat]);
+  const sendChat = useCallback(
+    (channel: ChatChannel, text: string) => {
+      pushChat({ channel, text, from: online.me.name, side: "me" });
+      online.sendChat({ channel, text });
+    },
+    [online.me.name, online.sendChat, pushChat],
+  );
 
   const dropLeaving = useCallback(() => {
     window.clearTimeout(swap.current);
@@ -169,6 +195,7 @@ export function App() {
     setLastOnlineRole(null);
     setResult(null);
     setScreen("menu");
+    setChat([]);
     setFadeIn(true);
     setRun((n) => n + 1);
   }, [lastOnlineRole, online]);
@@ -222,6 +249,8 @@ export function App() {
       {leaving !== null && <canvas key={`stage-${leaving}`} className="stage leaving" aria-hidden="true" />}
       {leaving !== null && <div key={`ov-${leaving}`} className="ov leaving" />}
       <div ref={hud} className="hud" hidden={!inGame || screen === "end"} />
+
+      {screen !== "menu" && <Chat lines={chat} enabled={!paused && !(isOnlineMatch && opponentLeft)} onSend={sendChat} />}
 
       {screen === "menu" && (
         <Menu

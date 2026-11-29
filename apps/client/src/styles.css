@@ -1335,6 +1335,105 @@ a,
   color: var(--foe);
 }
 
+/* ---------- chat: bottom left, see-through; closed it only shows the last messages for a few seconds ---------- */
+.chat {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 6;
+  width: min(400px, calc(50vw - 240px));
+  min-width: 240px;
+  display: grid;
+  gap: 4px;
+  font: 14px/1.35 system-ui, sans-serif;
+  pointer-events: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.chat-log {
+  max-height: 168px;
+  overflow: hidden;
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+.chat.open .chat-log {
+  max-height: 240px;
+  overflow-y: auto;
+  background: rgba(10, 6, 4, 0.5);
+  pointer-events: auto;
+  scrollbar-width: thin;
+}
+.chat-line {
+  color: #fff;
+  text-shadow:
+    0 1px 2px #000,
+    0 0 3px #000;
+  overflow-wrap: anywhere;
+  transition: opacity 1.2s;
+}
+.chat-line.fading {
+  opacity: 0;
+}
+.chat-line.team {
+  color: #bfeaff;
+}
+.chat-line b {
+  font-weight: 600;
+}
+.chat-line b.me,
+.chat-line b.ally {
+  color: var(--ally);
+}
+.chat-line b.foe {
+  color: var(--foe);
+}
+.chat-ch {
+  color: var(--mut);
+}
+.chat-line.team .chat-ch,
+.chat-input.team .chat-ch {
+  color: var(--ally);
+}
+.chat-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  background: rgba(10, 6, 4, 0.62);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  pointer-events: auto;
+}
+.chat-input.team {
+  border-color: rgba(57, 208, 255, 0.45);
+}
+.chat-input button.chat-ch {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.chat-input input {
+  flex: 1;
+  padding: 3px 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: #fff;
+  font: inherit;
+}
+.chat-input input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+@media (max-width: 900px) {
+  .chat {
+    bottom: 150px;
+    width: min(400px, calc(100vw - 24px));
+  }
+}
+
 /* ---------- training range ---------- */
 .training {
   position: fixed;

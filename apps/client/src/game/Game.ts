@@ -95,6 +95,13 @@ const HOLD_MARGIN = 0.3;
 /** Online guest: how long to wait for the kill cam replay before showing the round's end without it. */
 const HELD_EVENTS_TIMEOUT = 0.6;
 
+/** Input types that take typed text; a slider or a checkbox with focus must not swallow the game's keys. */
+const TEXT_INPUT_TYPES = new Set(["text", "search", "email", "url", "tel", "password", "number"]);
+const isTextField = (t: EventTarget | null): boolean =>
+  (t instanceof HTMLInputElement && TEXT_INPUT_TYPES.has(t.type)) ||
+  t instanceof HTMLTextAreaElement ||
+  (t instanceof HTMLElement && t.isContentEditable);
+
 export class Game {
   state: MatchState;
   private readonly viewerTeam: 0 | 1;
@@ -252,6 +259,8 @@ export class Game {
   private bindInput(): void {
     const { canvas } = this.opts;
     this.listen(window, "keydown", (e) => {
+      // Typing in the chat (or any other field) is not playing.
+      if (isTextField(e.target)) return;
       const k = e.code;
       if (this.state.phase === "matchEnd") {
         if (k === "KeyM" && !e.repeat) this.opts.audio.setMuted(!this.opts.audio.muted);
@@ -274,6 +283,13 @@ export class Game {
       if (cmd) this.command(cmd);
     });
     this.listen(window, "keyup", (e) => this.keys.delete(e.code));
+    // Opening the chat lets go of everything held: the keys typed next will not reach the game to release them.
+    this.listen(window, "focusin", (e) => {
+      if (!isTextField(e.target)) return;
+      this.keys.clear();
+      this.holdPrimary = false;
+      this.letGoSecondary();
+    });
     // Pointer events are per pointer, not per button: pressing a second button while one is held, or letting go of one
     // while another is still down, comes as a pointermove. So every pointer event goes through `onButtons`, which reads
     // the presses and releases from the change in `buttons`.

@@ -43,8 +43,8 @@ export class Hud {
       })
       .join("");
     const hint = online
-      ? `C — отменить замах · Esc или P — меню · M — звук · <span class="net-ping">P2P</span>`
-      : "C — отменить замах · Esc или P — пауза · M — звук";
+      ? `C — отменить замах · Esc или P — меню · M — звук · Enter — чат · <span class="net-ping">P2P</span>`
+      : "C — отменить замах · Esc или P — пауза · M — звук · Enter — чат";
     root.innerHTML = `
       <div class="top">
         <div class="side me"><b>${sides ? sides[0] : champ.name}</b><span class="pips" data-team="${me.team}"></span></div>
