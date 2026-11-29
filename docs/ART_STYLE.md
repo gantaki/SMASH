@@ -122,8 +122,8 @@ code: `render/World.ts` (obstacles, stands, orb) and `render/Floor.ts` (paving a
   champions still read first, by colour.
 - **Quiet palette.** Greyed stone (warm grey-beige), dark umber wood, iron. Low saturation and a narrow range of
   values, so a champion's palette is the loudest colour on screen. No champion's dominant hue, and never the reserved
-  ally cyan or enemy red. The only saturated colours are fire (braziers, the abyss far below) and the gold of the orb,
-  which is an objective and is lined like a champion.
+  ally cyan or enemy red. The only saturated colours are fire (braziers, the abyss far below) and the blue of the orb
+  (a crystal in rune rings, `assets/props/orb.glb`), which is an objective and is lined like a champion.
 - **Lit tops are the lightest face.** From the game camera most of what shows is tops: a wall's cap is its light
   face, its sides step down into shadow. A dark top on a light floor reads as a hole.
 - **The floor is for gameplay.** Telegraphs, cracks, rifts, holes and shadows are drawn on it, so the paving stays
