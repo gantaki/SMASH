@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, STATUSES, STATUS_IDS, abilityById, arena, championList, playableChampions, rules, type Ability, type OnHit, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, BLURB_MAX_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, parseRich, playableChampions, richToPlain, rules, surfaces, type Ability, type OnHit, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -205,6 +205,75 @@ describe("champion content", () => {
       });
     });
   }
+});
+
+/** Every number anywhere inside a value (an ability, a champion with its companion), however deep. */
+const numbersIn = (v: unknown, out = new Set<number>()): Set<number> => {
+  if (typeof v === "number") out.add(v);
+  else if (v && typeof v === "object") for (const x of Object.values(v)) numbersIn(x, out);
+  return out;
+};
+
+describe("ability descriptions (rich.ts)", () => {
+  // A description may also name a rule its ability runs into: the default wall slam, a spiked companion.
+  const shared = numbersIn([rules.slam, rules.spikes]);
+  for (const c of championList) {
+    const own = numbersIn(c, new Set(shared));
+    for (const a of Object.values(c.abilities)) {
+      if (!a) continue;
+      it(`${a.id}: marks its numbers, which are the champion's own, and fits the menu's four lines`, () => {
+        const segments = parseRich(a.description);
+        for (const s of segments) {
+          // Every number goes in a {value}: that is what lets this test hold it to the data.
+          if (s.kind === "text") expect(s.text, `${a.id}: a bare number in "${s.text}"`).not.toMatch(/\d/);
+          if (s.kind === "value" && s.number !== null) expect(own.has(s.number), `${a.id}: {${s.text}} is none of ${c.name}'s numbers`).toBe(true);
+        }
+        // The name and the cost go in front of it in the same box (Menu.tsx).
+        expect(richToPlain(a.description).length, a.id).toBeLessThanOrEqual(DESCRIPTION_MAX_LENGTH);
+        expect(a.description, a.id).toMatch(/^[[A-Z]/);
+        expect(a.description, a.id).toMatch(/[.!]$/);
+      });
+    }
+  }
+
+  it("parses values by their unit, statuses into their tags, terms as they are", () => {
+    expect(parseRich("A {0.3 s} wind-up: {11 damage}, a {25%} [slow], *Knockback* {3 m}.")).toEqual([
+      { kind: "text", text: "A " },
+      { kind: "value", text: "0.3 s", tone: "time", number: 0.3 },
+      { kind: "text", text: " wind-up: " },
+      { kind: "value", text: "11 damage", tone: "damage", number: 11 },
+      { kind: "text", text: ", a " },
+      { kind: "value", text: "25%", tone: "value", number: 0.25 },
+      { kind: "text", text: " " },
+      { kind: "status", status: "slow", text: STATUSES.slow.label },
+      { kind: "text", text: ", " },
+      { kind: "term", text: "Knockback" },
+      { kind: "text", text: " " },
+      { kind: "value", text: "3 m", tone: "value", number: 3 },
+      { kind: "text", text: "." },
+    ]);
+    expect(parseRich("{+10 damage} {2×}").filter((s) => s.kind === "value").map((s) => s.kind === "value" && s.number)).toEqual([10, 2]);
+    expect(richToPlain("[stun] for {0.8 s}")).toBe(`${STATUSES.stun.label} for 0.8 s`);
+    expect(() => parseRich("[stunned]")).toThrow();
+  });
+});
+
+describe("interface text", () => {
+  it("is English: no Cyrillic in any name, role, blurb or description", () => {
+    const texts: string[] = [];
+    for (const c of championList) {
+      texts.push(c.name, c.role, c.blurb);
+      if (c.companion) texts.push(c.companion.name);
+      for (const a of Object.values(c.abilities)) if (a) texts.push(a.name, a.description);
+    }
+    for (const s of Object.values(surfaces)) texts.push(s.name, s.description);
+    for (const l of Object.values(arenas)) texts.push(l.name, l.description);
+    for (const t of texts) expect(t).not.toMatch(/[\u0400-\u04ff]/);
+  });
+
+  it("gives every champion a blurb that fits the menu's three lines", () => {
+    for (const c of playableChampions) expect(c.blurb.length, c.name).toBeLessThanOrEqual(BLURB_MAX_LENGTH);
+  });
 });
 
 describe("arena", () => {

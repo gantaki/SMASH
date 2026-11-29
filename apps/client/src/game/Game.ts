@@ -194,8 +194,8 @@ export class Game {
     // Presentation-only randomness: which battle track plays never reaches the sim.
     if (mode !== "demo" && MUSIC_IDS.length > 0) opts.audio.playMusic(MUSIC_IDS[Math.floor(Math.random() * MUSIC_IDS.length)]!, this);
     if (mode === "online" && opts.online) this.bindOnline(opts.online);
-    if (mode === "duel" || mode === "duel2" || mode === "online") this.hud?.message("Раунд 1", 1.1, true);
-    if (mode === "training") this.hud?.message("Тренировка: 1–6 — команды полигона, 6 — полигон механик или арена", 2.5);
+    if (mode === "duel" || mode === "duel2" || mode === "online") this.hud?.message("Round 1", 1.1, true);
+    if (mode === "training") this.hud?.message("Training: 1–6 are the range commands; 6 switches between the mechanics lab and the arena", 2.5);
     this.raf = requestAnimationFrame(this.frame);
   }
 

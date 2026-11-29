@@ -79,6 +79,8 @@ export const SOUNDS: Record<string, SoundDef> = {
   death: { ...s("death", 0.7, 0.03), bus: "cue", duck: 0.6 },
   slam: s("slam", 0.85, 0.05),
   stun: s("stun", 0.55, 0.05, 120),
+  /** The stun a slam puts on: replaces `stun` when the unit hit a wall in the same batch; `slam` still plays with it. */
+  stun_wall: s("stun_wall", 0.7, 0.04, 120),
   shield_block: s("shield_block", 0.5, 0.05, 60, 5),
   wood_hit: s("wood_hit", 0.45, 0.1, 60),
   wood_break: s("wood_break", 0.8, 0.05),

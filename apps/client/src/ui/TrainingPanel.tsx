@@ -20,15 +20,15 @@ interface Slider {
 }
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
-const ms = (v: number) => `${Math.round(v * 1000)} мс`;
+const ms = (v: number) => `${Math.round(v * 1000)} ms`;
 
 const SLIDERS: Slider[] = [
-  { key: "moveSpeed", label: "Скорость бега", min: 0.6, max: 1.5, step: 0.02, format: (v, c) => `${(getChampion(c).stats.moveSpeed * v).toFixed(1)} м/с` },
-  { key: "accelTime", label: "Разгон", min: 0, max: 0.3, step: 0.01, format: ms },
-  { key: "decelTime", label: "Торможение", min: 0, max: 0.3, step: 0.01, format: ms },
-  { key: "projectileSpeed", label: "Скорость снарядов", min: 0.4, max: 1.8, step: 0.02, format: pct },
-  { key: "castTime", label: "Длительность замаха", min: 0, max: 2, step: 0.05, format: pct },
-  { key: "cooldown", label: "Перезарядка", min: 0, max: 1.5, step: 0.05, format: pct },
+  { key: "moveSpeed", label: "Run speed", min: 0.6, max: 1.5, step: 0.02, format: (v, c) => `${(getChampion(c).stats.moveSpeed * v).toFixed(1)} m/s` },
+  { key: "accelTime", label: "Acceleration", min: 0, max: 0.3, step: 0.01, format: ms },
+  { key: "decelTime", label: "Deceleration", min: 0, max: 0.3, step: 0.01, format: ms },
+  { key: "projectileSpeed", label: "Projectile speed", min: 0.4, max: 1.8, step: 0.02, format: pct },
+  { key: "castTime", label: "Wind-up time", min: 0, max: 2, step: 0.05, format: pct },
+  { key: "cooldown", label: "Cooldown", min: 0, max: 1.5, step: 0.05, format: pct },
 ];
 
 /** Surfaces laid out on the mechanics lab, in the order a player walks past them. */
@@ -48,11 +48,11 @@ const SWATCH: Record<SurfaceKind, string> = {
   pit: "#16171b",
 };
 const LAB_OBJECTS = [
-  { name: "Бамперы", color: "#ff5fa8", text: `Коснулся — отбросит на ${rules.bumper.kick} м; брошенного в бампер отбрасывает на ${rules.bumper.bounce} м вместо удара о стену.` },
-  { name: "Шипы", color: "#9aa0a8", text: `Удар о шипы: +${rules.spikes.slamDamage} урона к удару о стену.` },
-  { name: "Пороховые бочки", color: "#c0392b", text: `Сломал — фитиль горит ${rules.barrel.fuse} с, потом взрыв: ${rules.barrel.onHit.damage} урона, толчок, дыра в полу.` },
-  { name: "Портал", color: "#9b74ef", text: "Вошёл в одно кольцо — вышел из другого. Снаряды и ящики тоже." },
-  { name: "Батуты", color: "#3f9fd8", text: "Бросают к синему кругу. В полёте дыры не страшны." },
+  { name: "Bumpers", color: "#ff5fa8", text: `Touch one and it kicks you ${rules.bumper.kick} m away; a fighter thrown into it bounces ${rules.bumper.bounce} m instead of a wall slam.` },
+  { name: "Spikes", color: "#9aa0a8", text: `A slam into spikes: +${rules.spikes.slamDamage} damage on top of the wall slam.` },
+  { name: "Powder barrels", color: "#c0392b", text: `Break one and the fuse burns for ${rules.barrel.fuse} s, then a blast: ${rules.barrel.onHit.damage} damage, a shove, a hole in the floor.` },
+  { name: "Portal", color: "#9b74ef", text: "In through one ring, out of the other. Projectiles and crates too." },
+  { name: "Jump pads", color: "#3f9fd8", text: "Throw you to the blue circle. Holes are harmless in the air." },
 ];
 
 /** Practice range controls: dummy, sudden death, and live feel tuning (multipliers applied on top of content data). */
@@ -68,50 +68,50 @@ export function TrainingPanel({ champion, stats, onCommand, onTuning }: Props) {
   };
   return (
     <aside className="training">
-      <h3>Полигон</h3>
+      <h3>Range</h3>
       <div className="dps">
         <div>
           <b>{stats.dps.toFixed(1)}</b>
-          <span>урон/с</span>
+          <span>dmg/s</span>
         </div>
         <div>
           <b>{Math.round(stats.lastHit)}</b>
-          <span>последний удар</span>
+          <span>last hit</span>
         </div>
         <div>
           <b>{Math.round(stats.total)}</b>
-          <span>всего</span>
+          <span>total</span>
         </div>
       </div>
       <div className="cmds">
         <button onClick={() => onCommand({ t: "resetCooldowns" })}>
-          <kbd>1</kbd> Сбросить перезарядки
+          <kbd>1</kbd> Reset cooldowns
         </button>
         <button onClick={() => onCommand({ t: "fillEnergy" })}>
-          <kbd>2</kbd> Полная энергия
+          <kbd>2</kbd> Full energy
         </button>
         <button aria-pressed={stats.dummyMoves} onClick={() => onCommand({ t: "toggleDummyMove" })}>
-          <kbd>3</kbd> Манекен ходит
+          <kbd>3</kbd> Dummy walks
         </button>
         <button aria-pressed={stats.suddenDeath} onClick={() => onCommand({ t: "toggleSuddenDeath" })}>
-          <kbd>4</kbd> Разломы и зона
+          <kbd>4</kbd> Rifts and zone
         </button>
         <button onClick={() => onCommand({ t: "resetArena" })}>
-          <kbd>5</kbd> Сбросить арену
+          <kbd>5</kbd> Reset arena
         </button>
         <button aria-pressed={stats.lab} onClick={() => onCommand({ t: "toggleLab" })}>
-          <kbd>6</kbd> Полигон механик
+          <kbd>6</kbd> Mechanics lab
         </button>
       </div>
       {stats.lab && (
         <details className="lab" open>
-          <summary>Что где на полигоне</summary>
+          <summary>What is where on the range</summary>
           <ul>
             {LAB_SURFACES.map((k) => (
               <li key={k}>
                 <i style={{ background: SWATCH[k] }} />
                 <span>
-                  <b>{surfaces[k].nameRu}.</b> {surfaces[k].descriptionRu}
+                  <b>{surfaces[k].name}.</b> {surfaces[k].description}
                 </span>
               </li>
             ))}
@@ -126,7 +126,7 @@ export function TrainingPanel({ champion, stats, onCommand, onTuning }: Props) {
           </ul>
         </details>
       )}
-      <h3>Ощущение</h3>
+      <h3>Feel</h3>
       {SLIDERS.map((s) => (
         <label key={s.key} className="tune">
           <span>
@@ -136,9 +136,9 @@ export function TrainingPanel({ champion, stats, onCommand, onTuning }: Props) {
         </label>
       ))}
       <button className="reset" onClick={reset}>
-        Вернуть значения по умолчанию
+        Restore defaults
       </button>
-      <p className="note">Ползунки меняют только эту тренировку. Понравившиеся значения переносятся в packages/content.</p>
+      <p className="note">The sliders change this practice session only. Values worth keeping go into packages/content.</p>
     </aside>
   );
 }

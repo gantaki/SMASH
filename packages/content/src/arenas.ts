@@ -11,8 +11,8 @@ import type { ArenaLayout } from "./types.ts";
  * ground under it, and the floor comes apart around it. The orb's clock is drawn on the dais's edge.
  */
 const classic: ArenaLayout = {
-  nameRu: "Каменная арена",
-  descriptionRu: "Песчаник и бетонные стены, за которыми прячется туман войны. Площадка сферы в центре не разрушается.",
+  name: "Stone Arena",
+  description: "Sandstone and concrete walls with the fog of war behind them. The orb's dais in the middle never breaks.",
   // Takes every tile whose centre is inside: rings 0–3 (centres up to 4.9 m), not ring 4 (6.3 m).
   surfaces: [{ surface: "dais", shape: "circle", x: 0, z: 0, radius: 5.6 }],
   obstacles: arena.obstacles,
@@ -32,8 +32,8 @@ const classic: ArenaLayout = {
  *   - Low glass panes in front of the spawns; a powder barrel and a crate in the outer glass of each half.
  */
 const glass: ArenaLayout = {
-  nameRu: "Стеклянный зал",
-  descriptionRu: "Пол из стекла над бездной: трескается под ударами и под ногами. Каменное кольцо — безопасный путь, в центре — сфера, на флангах — резонаторы.",
+  name: "Glass Hall",
+  description: "A glass floor over the abyss: it cracks under blows and underfoot. The stone ring is the safe way round; the orb is in the middle, resonators on the flanks.",
   surfaces: [
     { surface: "tempered", shape: "circle", x: 0, z: 0, radius: arena.radius + 1 },
     // The girders: a diamond through the spawns and the resonators.

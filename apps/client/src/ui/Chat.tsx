@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as Rea
 import { CHAT_MAX_LENGTH, createChatLimiter, sanitizeChatText, type ChatChannel } from "@smash/protocol";
 import { CHAT_SHOW_MS, recentChatLines, type ChatLine } from "./chatLog.ts";
 
-const CHANNEL_LABEL: Record<ChatChannel, string> = { all: "Всем", team: "Команде" };
+const CHANNEL_LABEL: Record<ChatChannel, string> = { all: "All", team: "Team" };
 /** How often the closed chat re-checks which lines have aged out (ms). */
 const TICK_MS = 250;
 
@@ -109,7 +109,7 @@ export function Chat({ lines, enabled, onSend }: { lines: readonly ChatLine[]; e
           <button
             type="button"
             className="chat-ch"
-            title="Сменить канал (Tab)"
+            title="Switch channel (Tab)"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => setChannel((c) => (c === "all" ? "team" : "all"))}
           >
@@ -118,8 +118,8 @@ export function Chat({ lines, enabled, onSend }: { lines: readonly ChatLine[]; e
           <input
             ref={input}
             value={draft}
-            placeholder="Сообщение… (Tab — канал, Esc — закрыть)"
-            aria-label="Сообщение в чат"
+            placeholder="Message… (Tab: channel, Esc: close)"
+            aria-label="Chat message"
             // The limit counts characters (an emoji is one), which maxLength does not.
             onChange={(e) => setDraft([...e.target.value].slice(0, CHAT_MAX_LENGTH).join(""))}
             onKeyDown={onKeyDown}

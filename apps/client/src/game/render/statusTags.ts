@@ -7,7 +7,7 @@
 // shows it (flames, slow motes, moon motes).
 //
 // A status brings its tag from content (`label`, `color`, `rank`), so a new status shows up without a line here.
-// Tags are English, like the status labels (the rest of the interface is Russian).
+// Tags are the status labels as they are, in capitals.
 
 import { STATUSES, STATUS_IDS, getChampion, type StatusId, type StatusRank } from "@smash/content";
 import { statusOf, type ChampionUnit, type Unit } from "@smash/sim";

@@ -1,22 +1,23 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { ABILITY_SLOTS, ARENA_IDS, BOT_DIFFICULTIES, arenas, getChampion, playableChampions, rules, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
+import { ABILITY_SLOTS, ARENA_IDS, BOT_DIFFICULTIES, arenas, getChampion, playableChampions, rules, type Ability, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
 import { ABILITY_ART, MODE_ART, PORTRAITS, TILES } from "./art.ts";
 import { HowToPlay } from "./HowToPlay.tsx";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, KEY_LABELS } from "./icons.ts";
 import { Lobby } from "./Lobby.tsx";
+import { RichText } from "./RichText.tsx";
 import { SoundToggle } from "./SoundToggle.tsx";
 
 export type PlayMode = "duel" | "duel2" | "online" | "training";
 
 const MODES: readonly { id: PlayMode; label: string }[] = [
-  { id: "duel", label: "С ботом" },
-  { id: "duel2", label: "2 на 2" },
-  { id: "online", label: "Онлайн" },
-  { id: "training", label: "Тренировка" },
+  { id: "duel", label: "Vs bot" },
+  { id: "duel2", label: "2v2" },
+  { id: "online", label: "Online" },
+  { id: "training", label: "Training" },
 ];
-const DIFFICULTY_LABELS: Record<BotDifficulty, string> = { easy: "Лёгкий", normal: "Средний", hard: "Сложный" };
+const DIFFICULTY_LABELS: Record<BotDifficulty, string> = { easy: "Easy", normal: "Normal", hard: "Hard" };
 /** How long the outgoing portrait stays mounted to fade out; matches `portrait-out` in styles.css. */
 const PORTRAIT_FADE_MS = 220;
 
@@ -32,6 +33,15 @@ interface Props {
   onDifficulty(d: BotDifficulty): void;
   onArena(id: ArenaId): void;
   onStart(): void;
+}
+
+/** What an ability costs: energy and the cooldown (left out for a basic attack's sub-second one). */
+function abilityCost(a: Ability): string | null {
+  if (a.energyCost === rules.energy.max) return "full energy bar";
+  const parts: string[] = [];
+  if (a.energyCost) parts.push(`${a.energyCost} energy`);
+  if (a.cooldown >= 1) parts.push(`${a.cooldown} s cooldown`);
+  return parts.length ? parts.join(", ") : null;
 }
 
 /** Drawn icon when the pack has one, the line icon otherwise. */
@@ -79,7 +89,7 @@ export function Menu(p: Props) {
               <circle cx="12" cy="12" r="9" />
               <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.01" />
             </svg>
-            Как играть
+            How to play
           </button>
         </div>
       </header>
@@ -88,7 +98,7 @@ export function Menu(p: Props) {
       {portrait && <img key={c.id} className="portrait" src={portrait} alt="" draggable={false} />}
 
       <main className="menu-main" inert={help}>
-        <section className="hero" aria-label="Чемпион">
+        <section className="hero" aria-label="Champion">
           <div className="champs">
             {playableChampions.map((ch) => {
               const tile = TILES[ch.id];
@@ -110,23 +120,23 @@ export function Menu(p: Props) {
           {/* Keyed by champion: the block replays its entrance when the pick changes. */}
           <div className="hero-info" key={c.id}>
             <div>
-              <div className="eyebrow">{c.roleRu}</div>
+              <div className="eyebrow">{c.role}</div>
               <h1 className="hero-name">{c.name}</h1>
             </div>
 
-            <p className="hero-blurb">{c.blurbRu}</p>
+            <p className="hero-blurb">{c.blurb}</p>
 
             <dl className="stats">
               <div>
-                <dt>здоровье</dt>
+                <dt>health</dt>
                 <dd>{c.stats.hp}</dd>
               </div>
               <div>
-                <dt>скорость</dt>
+                <dt>speed</dt>
                 <dd>{c.stats.moveSpeed}</dd>
               </div>
-              <div title="Чем больше вес, тем короче отлетает чемпион от толчка">
-                <dt>вес</dt>
+              <div title="The heavier the champion, the shorter a shove sends them">
+                <dt>weight</dt>
                 <dd>{c.stats.weight}</dd>
               </div>
             </dl>
@@ -140,7 +150,7 @@ export function Menu(p: Props) {
                       <button
                         className="tile"
                         aria-pressed={a === shown}
-                        aria-label={`${a.nameRu}, ${KEY_LABELS[s]}`}
+                        aria-label={`${a.name}, ${KEY_LABELS[s]}`}
                         style={{ "--c": a.color } as React.CSSProperties}
                         onPointerEnter={() => setSlot(s)}
                         onFocus={() => setSlot(s)}
@@ -153,17 +163,18 @@ export function Menu(p: Props) {
                   ) : null;
                 })}
               </div>
+              {/* A fixed four lines high, whatever the ability: the panel above does not jump as the pointer moves along the row. */}
               {shown && (
                 <p className="kit-info">
-                  <b>{shown.nameRu}</b> — {shown.descriptionRu}
-                  {shown.energyCost ? <span className="cost"> · {shown.energyCost === rules.energy.max ? "вся шкала энергии" : `${shown.energyCost} энергии`}</span> : null}
+                  <b>{shown.name}</b>
+                  {abilityCost(shown) && <span className="cost"> · {abilityCost(shown)}</span>} — <RichText text={shown.description} />
                 </p>
               )}
             </div>
           </div>
         </section>
 
-        <section className="playbar" aria-label="Режим игры">
+        <section className="playbar" aria-label="Game mode">
           <div className="modes">
             {MODES.map((m) => (
               <button key={m.id} className="mode" aria-pressed={p.mode === m.id} onClick={() => p.onMode(m.id)}>
@@ -174,17 +185,17 @@ export function Menu(p: Props) {
           </div>
 
           {/* Online, the host's pick is the one played. */}
-          <div className="levels arenas" role="group" aria-label="Арена">
+          <div className="levels arenas" role="group" aria-label="Arena">
             {ARENA_IDS.map((id) => (
-              <button key={id} aria-pressed={p.arena === id} title={arenas[id].descriptionRu} onClick={() => p.onArena(id)}>
-                {arenas[id].nameRu}
+              <button key={id} aria-pressed={p.arena === id} title={arenas[id].description} onClick={() => p.onArena(id)}>
+                {arenas[id].name}
               </button>
             ))}
           </div>
 
           {(p.mode === "duel" || p.mode === "duel2") && (
             <div className="playbar-row">
-              <div className="levels" role="group" aria-label="Сложность бота">
+              <div className="levels" role="group" aria-label="Bot difficulty">
                 {BOT_DIFFICULTIES.map((d) => (
                   <button key={d} aria-pressed={p.difficulty === d} onClick={() => p.onDifficulty(d)}>
                     {DIFFICULTY_LABELS[d]}
@@ -192,7 +203,7 @@ export function Menu(p: Props) {
                 ))}
               </div>
               <button className="go big" onClick={p.onStart}>
-                В бой
+                Fight
               </button>
             </div>
           )}
@@ -201,9 +212,9 @@ export function Menu(p: Props) {
 
           {p.mode === "training" && (
             <div className="playbar-row">
-              <p className="playbar-note">Манекен, счётчик урона и ползунки баланса</p>
+              <p className="playbar-note">Dummy, damage meter and balance sliders</p>
               <button className="go big" onClick={p.onStart}>
-                На полигон
+                To the range
               </button>
             </div>
           )}
