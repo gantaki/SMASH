@@ -19,7 +19,9 @@ import type { Gait } from "./animator.ts";
  * An animated model (ADR 0008): Meshy's humanoid skeleton with named clips (idle, walk, run, attack…).
  * - `weapon`: the bone the weapon hangs from; the wind-up glow sits on it.
  * - `gait`: how fast the walk and run clips travel at time scale 1, in m/s as drawn (the view's ×1.22 included),
- *   measured on the planted foot; the client matches the stride to the champion's speed with it.
+ *   measured on the planted foot; the client matches the stride to the champion's speed with it. Meshy's walk and run
+ *   are respaced to loop on whole frames (anim_import.py "loop": 24.8 -> 25 and 15.2 -> 15 frames), which slows the
+ *   walk by 0.8% and speeds the run by 1.3% against the source clips' measurement.
  * - `abilities`: ability id -> clip it plays, or the clip and where in it the blow falls (`strike`, a fraction of the
  *   clip; Units.ts assumes one when not given). A channel's clip with `hold` is a pose kept to the channel's end.
  *   Abilities not listed play nothing of their own.
@@ -52,7 +54,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "y",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.4, run: 8.2 },
+      gait: { walk: 2.38, run: 8.3 },
       abilities: {
         // Strike points measured with clip_review.py: the claw-arm's slash crosses straight ahead at frame 10.5 of
         // 22, the lunge's thrust is fully out at 9 of 20, the throw lets go at 12.5 of 25 and the two-handed
@@ -68,7 +70,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "y",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.3, run: 7.6 },
+      gait: { walk: 2.28, run: 7.7 },
       abilities: {
         // The chop starts with the axe raised overhead; the axe meets the ground at frame 12 of 21 (clip_review.py).
         "grakk.cleave": { clip: "attack", strike: 0.57 },
@@ -86,7 +88,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     anim: {
       // The staff rides her left hand; spells leave the free right one.
       weapon: "RightHand",
-      gait: { walk: 2.4, run: 8.1 },
+      gait: { walk: 2.38, run: 8.2 },
       abilities: {
         // Measured with clip_review.py: the casting hand's fastest frame, where the spell leaves it.
         "pyra.fireBolt": { clip: "bolt", strike: 0.39 },
@@ -103,7 +105,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "y",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.2, run: 7.4 },
+      gait: { walk: 2.18, run: 7.5 },
       abilities: {
         // Measured with clip_review.py: the maul's head meets the floor at frame 15 of 18 (the swing from overhead),
         // at 15.5 of 24 (the kneeling slam); the stomping foot lands at 10 of 20.
@@ -119,7 +121,6 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "x",
     anim: {
       weapon: "RightHand",
-      // The walk and run cycles were respaced to whole frames (anim_import.py "loop"): 24.8 -> 25 and 15.2 -> 15.
       gait: { walk: 2.28, run: 7.6 },
       abilities: {
         // Measured with clip_review.py: the right hand reaches ahead (shard), both hands meet ahead in the lunge

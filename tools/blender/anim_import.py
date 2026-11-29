@@ -101,8 +101,8 @@ CONFIGS = {
             "heavy": {"drop": -0.019, "settle": 8},
             "throw": {"drop": 0.006, "settle": 10},
             "cast": {"drop": -0.012, "settle": 6},
-            "walk": {"drop": 0.009},
-            "run": {"drop": -0.006, "twist": 10},
+            "walk": {"loop": True, "drop": 0.009},
+            "run": {"loop": True, "drop": -0.006, "twist": 10},
         },
     },
     "grakk": {
@@ -162,8 +162,8 @@ CONFIGS = {
             "hit": {"drop": -0.03},
             # The run's arms pump the shield across the body (damped: it stays at his side) and its chest hardly
             # turns with the stride.
-            "walk": {"drop": 0.008},
-            "run": {"drop": 0.002, "arms": {"Left": 0.3, "Right": 0.5}, "twist": 10},
+            "walk": {"loop": True, "drop": 0.008},
+            "run": {"loop": True, "drop": 0.002, "arms": {"Left": 0.3, "Right": 0.5}, "twist": 10},
         },
     },
     "pyra": {
@@ -208,8 +208,8 @@ CONFIGS = {
         # run's chest turns against the stride (shoulders travel about 0.24 m).
         "adjust": {
             "idle": {"staff": ("LeftHand", 0.6)},
-            "walk": {"arms": {"Left": 0.5}, "staff": ("LeftHand", 0.9), "drop": 0.03},
-            "run": {"staff": ("LeftHand", 0.8), "drop": 0.025, "twist": 4},
+            "walk": {"loop": True, "arms": {"Left": 0.5}, "staff": ("LeftHand", 0.9), "drop": 0.03},
+            "run": {"loop": True, "staff": ("LeftHand", 0.8), "drop": 0.025, "twist": 4},
             "bolt": {"staff": ("LeftHand", 1.0), "settle": 16},
             "fireball": {"staff": ("LeftHand", 1.0), "settle": 8},
             "ring": {"staff": ("LeftHand", 1.0), "settle": 10},
@@ -254,11 +254,11 @@ CONFIGS = {
         # to the idle's facing (yaw).
         "adjust": {
             "idle": {"bend": ("RightHand", MAUL_TILT, 75, [(0, 1)])},
-            "walk": {"bend": ("RightHand", MAUL_TILT, -10, [(0, 1)]), "arms": {"Left": 0.5}},
+            "walk": {"loop": True, "bend": ("RightHand", MAUL_TILT, -10, [(0, 1)]), "arms": {"Left": 0.5}},
             # The run swings the maul overhead and out to the side: the maul arm keeps a tenth of its swing, the hand
             # in front of the chest, and the maul tilts back over his shoulder (head behind it); the free arm swings
             # and the chest turns a little more against the stride (shoulders ±0.11 m).
-            "run": {"arms": {"Left": 0.1}, "twist": 6, "bend": ("RightHand", MAUL_TILT, -125, [(0, 1)])},
+            "run": {"loop": True, "arms": {"Left": 0.1}, "twist": 6, "bend": ("RightHand", MAUL_TILT, -125, [(0, 1)])},
             "attack": {"bend": ("RightHand", MAUL_TILT, -55, [(32, 0), (38, 1)])},
             "slam": {"bend": ("RightHand", MAUL_TILT, -70, [(36, 0), (41, 1)])},
             "stomp": {"yaw": -40, "bend": ("RightHand", MAUL_TILT, 25, [(14, 0), (18, 1), (21, 1), (25, 0)])},
