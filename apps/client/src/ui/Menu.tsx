@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ABILITY_SLOTS, BOT_DIFFICULTIES, getChampion, playableChampions, rules, type AbilitySlot, type BotDifficulty, type ChampionId } from "@smash/content";
+import type { AudioEngine } from "../audio/AudioEngine.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
 import { ABILITY_ART, MODE_ART, PORTRAITS, TILES } from "./art.ts";
 import { HowToPlay } from "./HowToPlay.tsx";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, KEY_LABELS } from "./icons.ts";
 import { Lobby } from "./Lobby.tsx";
+import { SoundToggle } from "./SoundToggle.tsx";
 
 export type PlayMode = "duel" | "duel2" | "online" | "training";
 
@@ -23,6 +25,7 @@ interface Props {
   mode: PlayMode;
   difficulty: BotDifficulty;
   online: OnlineRoomHandle;
+  audio: AudioEngine;
   onChampion(id: string): void;
   onMode(mode: PlayMode): void;
   onDifficulty(d: BotDifficulty): void;
@@ -67,13 +70,16 @@ export function Menu(p: Props) {
     <div className="menu" style={{ "--c": c.color } as React.CSSProperties}>
       <header className="menu-top" inert={help}>
         <div className="wordmark">SMASH</div>
-        <button className="pill" onClick={() => setHelp(true)}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <circle cx="12" cy="12" r="9" />
-            <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.01" />
-          </svg>
-          Как играть
-        </button>
+        <div className="menu-tools">
+          <SoundToggle audio={p.audio} />
+          <button className="pill" onClick={() => setHelp(true)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="9" />
+              <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.01" />
+            </svg>
+            Как играть
+          </button>
+        </div>
       </header>
 
       {leaving && <img key={`out-${prev}`} className="portrait out" src={leaving} alt="" draggable={false} />}

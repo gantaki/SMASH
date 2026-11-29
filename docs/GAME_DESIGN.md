@@ -130,7 +130,7 @@ Rules that follow from this:
 
 ### Status effects
 
-Every timed condition a unit can be under is a **status**, defined once in `packages/content/src/statuses.ts` and handled by `packages/sim/src/status.ts` ([ADR 0007](adr/0007-status-system.md)). Forced movement (`knockback`, `pull`) is not a status: it is a movement with a direction, on `OnHit`.
+Every timed condition a unit can be under is a **status**, defined once in `packages/content/src/statuses.ts` and handled by `packages/sim/src/status.ts` ([ADR 0009](adr/0009-status-system.md)). Forced movement (`knockback`, `pull`) is not a status: it is a movement with a direction, on `OnHit`.
 
 | Status | Category | Stacking | What it does | Used by |
 |---|---|---|---|---|
@@ -281,7 +281,8 @@ Numbers are in `rules.vision`; the rule is `visibleTo` in `packages/sim/src/visi
 - Every wind-up is also visible **on the caster**: a cast bar under the health bar, a charge glow growing on the weapon, the ability's HUD slot lit.
 - Projectiles carry a ground marker in the owner's team color, the size of their hitbox.
 - Area hits flash the exact area that was hit; ultimates announce themselves with a ring, the ability name and a sound.
-- Every gameplay event has a sound (`assets/sfx`), panned and attenuated by position.
+- Every gameplay event has a sound (`assets/sfx`), panned and attenuated by position. Round-flow cues (countdown, fight, round won or lost) and the knockout play on their own bus and duck the rest of the mix, music included.
+- Battle music: an energetic rock loop (`assets/music`), one picked at random per match; it sits lower under cues, in the kill cam and on pause, fades out at match end, and N toggles it.
 - Off-screen enemies get an edge arrow.
 - Floating damage numbers: white = dealt by you, red = taken by you.
 
@@ -425,7 +426,8 @@ Rules for inventing a champion. How one is drawn (line, palettes, portraits, ico
 - **New status**: a row in `STATUSES` (`statuses.ts`): category, stacking, what it blocks, its label. Most need nothing else: immunity, stacking, blocking, ticking, the health-bar tag and snapshots follow from the row. Only a status that does something the flags cannot say needs code, in one place: a periodic effect in `tickPeriodicStatuses`, a speed effect in `statusSpeedFactor`, a sight rule in `vision.ts` (`status.ts` has the queries). Add a test in `status.test.ts`.
 - **New on-hit effect that is not a status** (a new kind of displacement): add a field to `OnHit` and handle it in `applyOnHit` (`combat.ts`).
 - **New companion**: a `CompanionDef` in `companions.ts` (attack: none / ranged / melee; command: sentry / pounce / roll / well), and a model for its id in `CompanionView` (`render/Units.ts`).
-- **New sound**: drop `assets/sfx/<id>.mp3`, add it to `apps/client/src/audio/manifest.ts`, reference the id from the ability's `sfx`.
+- **New sound**: drop `assets/sfx/<id>.mp3` (variants as `<id>_2.mp3`, ...), add it to `apps/client/src/audio/manifest.ts`, reference the id from the ability's `sfx`. Sources and post-processing: `assets/sfx/README.md`.
+- **New music track**: put the download in `art-source/sfx/music/`, add it to `tools/sfx/import-music.mjs`, run it, list the id in `MUSIC` in the manifest and the source in `assets/music/README.md` (CC0 or equivalent only).
 
 ### Bots
 
@@ -452,7 +454,7 @@ Bots and the abyss (§2.4): a bot predicts its own path a third of a second ahea
 | Transport | WebSocket, binary messages | Upgrade path: WebRTC DataChannels (unreliable) or WebTransport if packet loss hurts. |
 | Serialization | Binary (DataView codecs or msgpack) | Shared in `packages/protocol`. |
 | Monorepo | pnpm workspaces | See layout below. |
-| Audio | Web Audio API, one-shot samples (`assets/sfx`, generated with ElevenLabs sound effects) | Engine in `apps/client/src/audio`; sound ids are referenced from ability data. |
+| Audio | Web Audio API: one-shot samples (`assets/sfx`: ElevenLabs sound effects, Kenney CC0 packs, cues synthesized by `tools/sfx/synth.mjs`) and streamed music loops (`assets/music`, CC0) | Engine in `apps/client/src/audio`; sound ids are referenced from ability data. |
 | Tests | **Vitest** (simulation scenarios), headless bot-vs-bot batches (`pnpm sim:batch`), Playwright smoke + screenshot tests | |
 | Hosting | Client: **Vercel** (static, auto-deploy from `main`, previews per PR). Game server: small VPS / container host close to players (Vercel does not run long-lived WebSocket servers) | |
 | Desktop (later) | Tauri or Electron wrapper | Only if Steam becomes a goal. |
@@ -538,6 +540,7 @@ packages/
 assets/
   art/           champion portraits, select tiles, ability and interface icons (WebP) + the generation recipe
   sfx/           sound effects (mp3)
+  music/         battle music loops (ogg)
   vfx/           Spine exports (.json/.skel + .atlas + .png)
   characters/    glTF + textures (M3)
 docs/
@@ -559,6 +562,12 @@ tests/           repo-wide guards (architecture rules)
 - **VFX pipeline**: BoneGyre → Spine 4.2 export → `spine-threejs`. Effects are camera-facing billboards, mirrored to the hit direction, drawn on top of characters.
   - Prototype scale: **175 Spine px = 1 m**. Ink Blade Hit spawns 0.35 m in front of the target, 1.25 m high, ×1.3 for empowered hits.
   - Always export the **`.atlas`** together with the PNG. (The Ink Blade Hit atlas in `assets/vfx/` is reconstructed from the PNG; replace it with the real export.)
+  - **Authored in code** when an effect is mostly volume and motion rather than a drawn frame sequence: Three.js meshes with small cel shaders (hard colour bands, an ink edge in the outline colour), the shared particle cloud and inked smoke sprites. They live in `apps/client/src/game/render/vfx/`, one module per effect on a shared kit (`kit.ts`: noise and cel shader chunks, the ribbon and burn shaders, textures, fades, puffs, debris and one permanent lamp, so an effect never changes the light count). Every ultimate has one:
+    - **Meteor** (Pyra): a molten inked rock with a banded flame trail dives in from the upper right, so the whole fall stays in frame; a flash, a fireball dome that burns away, shockwaves, debris, smoke, floor cracks that cool before the tiles crumble.
+    - **Whirlwind** (Grakk): a funnel of golden blade ribbons turns around him with gaps that keep him visible; dust and sparks at the rim, an arc flash per tick, a burst when it ends.
+    - **Maelstrom** (Lune): a whirlpool on the ground whose eye opens as the pull goes on, a ring of water at its rim; on the burst a spout, a breaking crown of water and falling droplets.
+    - **Colosseum** (Cairn): the earth splits and rubble flies along the ring as the walls rise; a ring of moss runes turns inside while it stands and flickers before the walls come down; a slam inside cracks the ground in his colour.
+    - **Crab Ramen** (Gochu): an inked cast-iron pot of broth tumbles down steaming, lands with a crown splash, flung noodles and steam, then sinks into its puddle, where bubbles swell and pop.
   - Lesson from the prototype: dark, small elements (ink puffs) get lost from the top-down camera and on dark targets. Check contrast and size at gameplay zoom before shipping an effect.
 
 ---

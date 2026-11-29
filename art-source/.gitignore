@@ -1,0 +1,6 @@
+# Source meshes from Meshy and the like are tens of megabytes: keep them out of git (back them up elsewhere).
+# The game model they produce (assets/characters/<id>.glb, via tools/blender/rig_import.py) is committed.
+*.glb
+*.fbx
+*.obj
+*.json

@@ -1,4 +1,4 @@
-# ADR 0007: One status system, defined as data
+# ADR 0009: One status system, defined as data
 
 Status: accepted
 

@@ -13,6 +13,7 @@ import {
   solidAt,
   tileAt,
   type ChampionUnit,
+  type CompanionUnit,
   type MatchState,
   type SimEvent,
   type Unit,
@@ -22,6 +23,7 @@ import { Fog } from "./Fog.ts";
 import { Fx } from "./Fx.ts";
 import { KILL_CAM, type KillShot } from "../killcam.ts";
 import { GOLD, ALLY, FOE, G, basic, clamp, rand, rgb, type RGB } from "./gfx.ts";
+import { setInkAmbient, setInkViewport } from "./toon.ts";
 import { Hazards } from "./Hazards.ts";
 import { Overlay } from "./Overlay.ts";
 import { Particles } from "./Particles.ts";
@@ -29,6 +31,7 @@ import { Floor } from "./Floor.ts";
 import { RAGDOLL, blowOf, fallImpulse, impulseFor, type Blow, type RagdollWorld } from "./Ragdoll.ts";
 import { SpineBillboard } from "./SpineBillboard.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
+import { charactersLoaded, preloadCharacters } from "./characters.ts";
 import { World } from "./World.ts";
 
 const DEG = Math.PI / 180;
@@ -92,6 +95,7 @@ export class GameView {
   private readonly lastHit = new Map<number, Blow>();
   /** Latest state seen, for ragdoll collisions against obstacles. */
   private latest: MatchState;
+  private disposed = false;
   /** Orbiting camera with no HUD: used behind the menu. */
   orbit = false;
   private shot: KillShot | null = null;
@@ -116,7 +120,9 @@ export class GameView {
     const scene = this.scene;
     scene.background = new THREE.Color(0x160e0a);
     scene.fog = new THREE.Fog(0x160e0a, 40, 78);
-    scene.add(new THREE.HemisphereLight(0xfff0dc, 0x3a2416, 1.25));
+    const hemi = new THREE.HemisphereLight(0xfff0dc, 0x3a2416, 1.25);
+    scene.add(hemi);
+    setInkAmbient(hemi);
     const sun = new THREE.DirectionalLight(0xffdcb0, 2.5);
     sun.position.set(-14, 30, 12);
     sun.castShadow = true;
@@ -136,20 +142,17 @@ export class GameView {
     for (const u of state.units) {
       const ally = u.team === viewerTeam;
       if (u.kind === "champion") {
-        const view = new ChampionView(u, ally, this.particles);
-        this.champs.set(u.id, view);
-        scene.add(view.root);
+        const view = this.addUnitView(u);
         const bot = u.controller === "bot" ? " · бот" : "";
         this.overlay.addChampion(u, view.champion.name + bot, ally);
       } else {
-        const owner = state.units.find((o) => o.id === u.owner) as ChampionUnit;
-        const def = getChampion(owner.champion).companion!;
-        const view = new CompanionView(u, ally, def.flying, this.particles, def.id);
-        this.pets.set(u.id, view);
-        scene.add(view.root);
+        this.addUnitView(u);
         this.overlay.addCompanion(u, ally);
       }
     }
+    // A match that starts before the glTF models arrive (the first one after the page loads, or the menu's demo)
+    // shows the placeholders; they are swapped for the models as soon as the models are in.
+    if (!charactersLoaded()) void preloadCharacters().then(() => this.swapInModels());
 
     const rr = new THREE.Mesh(G.ring, basic(ALLY, 0.85));
     rr.scale.setScalar(0.45);
@@ -170,7 +173,43 @@ export class GameView {
     this.camTarget.z = me.z + (viewerTeam === 0 ? -3 : 3);
   }
 
+  /** Builds and adds the view of a champion or companion (its model, or the placeholder while models load). */
+  private addUnitView(u: ChampionUnit): ChampionView;
+  private addUnitView(u: CompanionUnit): CompanionView;
+  private addUnitView(u: ChampionUnit | CompanionUnit): ChampionView | CompanionView {
+    const ally = u.team === this.viewerTeam;
+    if (u.kind === "champion") {
+      const view = new ChampionView(u, ally, this.particles);
+      this.champs.set(u.id, view);
+      this.scene.add(view.root);
+      return view;
+    }
+    const owner = this.latest.units.find((o) => o.id === u.owner) as ChampionUnit;
+    const def = getChampion(owner.champion).companion!;
+    const view = new CompanionView(u, ally, def.flying, this.particles, def.id);
+    this.pets.set(u.id, view);
+    this.scene.add(view.root);
+    return view;
+  }
+
+  /** Rebuilds every unit's view once the models have loaded, so placeholders give way to them. */
+  private swapInModels(): void {
+    if (this.disposed) return;
+    for (const views of [this.champs, this.pets] as Map<number, { root: THREE.Object3D }>[]) {
+      // A copy: the rebuilt view goes back into the same map under the same id.
+      for (const [id, view] of [...views]) {
+        const u = this.latest.units.find((o) => o.id === id);
+        if (!u || (u.kind !== "champion" && u.kind !== "companion")) continue;
+        this.scene.remove(view.root);
+        views.delete(id);
+        if (u.kind === "champion") this.addUnitView(u);
+        else this.addUnitView(u);
+      }
+    }
+  }
+
   dispose(): void {
+    this.disposed = true;
     this.resizeObserver.disconnect();
     this.overlay.dispose();
     this.particles.dispose();
@@ -192,6 +231,7 @@ export class GameView {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.particles.setViewport(h * this.renderer.getPixelRatio(), this.camera.fov);
+    setInkViewport(w, h, this.renderer.getPixelRatio());
   }
 
   /** Remembers where everything is before a tick, for render interpolation. */
@@ -557,7 +597,7 @@ export class GameView {
           if (!a || !u) break;
           this.castSounds.delete(e.unit);
           const col = this.palette(u, state);
-          this.champs.get(e.unit)?.attack(a.kind === "cone" && !!a.onHit.knockback);
+          this.champs.get(e.unit)?.attack(a);
           this.sound(a.sfx?.fire, e.x, e.z);
           const face = Math.atan2(e.aimX - e.x, e.aimZ - e.z);
           const dx = Math.sin(face);
@@ -581,6 +621,7 @@ export class GameView {
             fx.wave(e.x, e.z, 1.5, a.color, 0.28, true);
             p.emit(e.x, 0.6, e.z, { n: 18, spd: 4, dx: -dx, dz: -dz, cone: 0.8, col: col[0], col2: col[1], life: 0.35, size: 0.4 });
           }
+          if (a.kind === "groundAoe" && a.falling && !a.leaveZone) fx.meteor.flare(e.x, e.z, col);
           if (a.energyCost) {
             // Ultimates announce themselves.
             fx.wave(e.x, e.z, 4.5, a.color, 0.55, true);
@@ -620,9 +661,24 @@ export class GameView {
           const a = abilityById(e.abilityId);
           const g = state.units.find((u) => u.kind === "champion" && abilityOwner(u, e.abilityId));
           const col = this.palette(g, state);
-          fx.boom(e.x, e.z, e.radius, col, a?.color ?? 0xffa050);
           this.shakeAt(e.x, e.z, e.falling ? 0.85 : 0.35);
           this.sound(a?.sfx?.hit, e.x, e.z);
+          if (a?.kind === "groundAoe") {
+            // Ultimates with an effect of their own (vfx/).
+            if (e.falling && !a.leaveZone) {
+              fx.meteor.impact(e.id, e.x, e.z, e.radius, col);
+              break;
+            }
+            if (e.falling) {
+              fx.ramen.land(e.id, e.x, e.z, e.radius, col, a.color);
+              break;
+            }
+            if (a.drag) {
+              fx.maelstrom.burst(e.id, e.x, e.z, e.radius, col, a.color);
+              break;
+            }
+          }
+          fx.boom(e.x, e.z, e.radius, col, a?.color ?? 0xffa050);
           if (e.falling) p.emit(e.x, 0.5, e.z, { n: 70, spd: 9, up: 1.2, vy: 2, col: col[0], col2: col[1], life: 0.9, size: 0.65, drag: 1.5, grav: 7, jit: 2 });
           break;
         }
@@ -738,6 +794,7 @@ export class GameView {
           break;
         }
         case "slam":
+          fx.colosseum.slam(e.x, e.z);
           p.emit(e.x, 1, e.z, { n: 30, spd: 4, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.55, drag: 3, grav: 4, jit: 0.4 });
           fx.wave(e.x, e.z, 1.7, 0xffd28a, 0.3, true);
           this.shakeAt(e.x, e.z, 0.5);
@@ -779,7 +836,7 @@ export class GameView {
         }
         case "channelTick": {
           const a = abilityById(e.abilityId);
-          fx.wave(e.x, e.z, e.radius, a?.color ?? GOLD, 0.25);
+          fx.whirl.tick(e.x, e.z, e.radius, a?.color ?? GOLD);
           fx.disc(e.x, e.z, e.radius, a?.color ?? GOLD, 0.2, 0.22);
           this.sound("cleave", e.x, e.z, 0.7);
           break;
@@ -872,7 +929,7 @@ export class GameView {
           const c = unit(e.unit);
           const view = this.pets.get(e.unit);
           if (!c || !view) break;
-          view.attack();
+          view.attack(e.heavy);
           if (view.centerHeight > 1.5) {
             p.emit(c.x, 1.8, c.z, { n: 7, spd: 2, col: rgb("#ffcc66"), col2: rgb("#cc3305"), life: 0.3, size: 0.32 });
             this.sound("wisp_shot", c.x, c.z);
@@ -949,6 +1006,8 @@ export class GameView {
         case "ringRaise": {
           const a = abilityById(e.abilityId);
           fx.wave(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.5, true);
+          const owner = state.units.find((u) => u.kind === "champion" && abilityOwner(u, e.abilityId));
+          fx.colosseum.raise(e.x, e.z, e.radius, this.palette(owner, state), owner?.kind === "champion" ? getChampion(owner.champion).color : (a?.color ?? 0x8fc46b));
           this.shakeAt(e.x, e.z, 0.5);
           break;
         }
