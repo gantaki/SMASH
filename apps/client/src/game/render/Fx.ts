@@ -6,6 +6,12 @@ import { abilityById, getChampion, type Ability } from "@smash/content";
 import { chargeLevel, liftTarget, reach, swapTarget, trapVisibleTo, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
+import { Colosseum } from "./vfx/Colosseum.ts";
+import { Kit } from "./vfx/kit.ts";
+import { Maelstrom } from "./vfx/Maelstrom.ts";
+import { Meteor } from "./vfx/Meteor.ts";
+import { Ramen } from "./vfx/Ramen.ts";
+import { Whirlwind } from "./vfx/Whirlwind.ts";
 
 const DEG = Math.PI / 180;
 
@@ -28,12 +34,15 @@ interface ProjectileView {
 }
 
 interface GroundView {
+  id: number;
   group: THREE.Group;
   fill: THREE.Mesh;
   closing: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   edge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  meteor?: THREE.Group;
-  meteorCol?: [RGB, RGB];
+  /** Ultimates drawn by their own effect (vfx/): the Meteor's rock, the ramen pot, the Maelstrom's whirlpool. */
+  look?: "rock" | "pot" | "pool";
+  col: [RGB, RGB];
+  hex: string;
 }
 
 interface CastView {
@@ -80,6 +89,13 @@ const chainMat = keep(new THREE.LineBasicMaterial({ color: 0xd9b25a }));
 
 export class Fx {
   readonly group = new THREE.Group();
+  /** Effects drawn in code (vfx/), on one shared kit. */
+  readonly kit: Kit;
+  readonly meteor: Meteor;
+  readonly whirl: Whirlwind;
+  readonly maelstrom: Maelstrom;
+  readonly colosseum: Colosseum;
+  readonly ramen: Ramen;
   private readonly transients: Transient[] = [];
   private readonly projectiles = new Map<number, ProjectileView>();
   private readonly grounds = new Map<number, GroundView>();
@@ -104,7 +120,20 @@ export class Fx {
     private readonly particles: Particles,
     private readonly viewerTeam: 0 | 1,
   ) {
-    this.group.add(this.flash);
+    this.kit = new Kit(particles);
+    this.meteor = new Meteor(this.kit);
+    this.whirl = new Whirlwind(this.kit);
+    this.maelstrom = new Maelstrom(this.kit);
+    this.colosseum = new Colosseum(this.kit);
+    this.ramen = new Ramen(this.kit);
+    this.group.add(this.flash, this.kit.group);
+  }
+
+  /** A champion's particle pair and signature colour, for its effects. */
+  private paletteOf(state: MatchState, unitId: number, fallback: string): { col: [RGB, RGB]; hex: string } {
+    const owner = state.units.find((u) => u.id === unitId);
+    const champ = owner?.kind === "champion" ? getChampion(owner.champion) : undefined;
+    return champ ? { col: [rgb(champ.particles[0]), rgb(champ.particles[1])], hex: champ.color } : { col: [rgb(fallback), rgb("#fff0d6")], hex: fallback };
   }
 
   private teamColor(team: 0 | 1): number {
@@ -238,34 +267,8 @@ export class Fx {
     group.add(base, fill, edge, closing);
     group.position.set(g.x, 0.03, g.z);
     this.group.add(group);
-    const view: GroundView = { group, fill, edge, closing };
-    if (g.falling) {
-      const m = new THREE.Group();
-      const owner = state.units.find((u) => u.id === g.owner);
-      const champ = owner?.kind === "champion" ? getChampion(owner.champion) : undefined;
-      view.meteorCol = champ ? [rgb(champ.particles[0]), rgb(champ.particles[1])] : [rgb(color), rgb("#fff0d6")];
-      if (a?.kind === "groundAoe" && a.leaveZone) {
-        // Falling cast-iron ramen cauldron with boiling broth inside.
-        const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.72, 0.95, 14), basic(0x281e24));
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.11, 8, 16), basic(0x3a2b33));
-        rim.rotation.x = Math.PI / 2;
-        rim.position.y = 0.46;
-        const broth = new THREE.Mesh(G.circle, basic(color));
-        broth.scale.setScalar(0.86);
-        broth.position.y = 0.48;
-        const gl = new THREE.Mesh(G.sphere, basic(color, 0.35, true));
-        gl.scale.setScalar(1.9);
-        m.add(pot, rim, broth, gl);
-      } else {
-        const c = new THREE.Mesh(G.sphere, basic(0xffe0a0));
-        c.scale.setScalar(0.9);
-        const gl = new THREE.Mesh(G.sphere, basic(color, 0.45, true));
-        gl.scale.setScalar(2.1);
-        m.add(c, gl);
-      }
-      this.group.add(m);
-      view.meteor = m;
-    }
+    const look = g.falling ? (g.leaveZone ? "pot" : "rock") : g.drag > 0 ? "pool" : undefined;
+    const view: GroundView = { id: g.id, group, fill, edge, closing, look, ...this.paletteOf(state, g.owner, color) };
     return view;
   }
 
@@ -480,6 +483,9 @@ export class Fx {
         this.transients.splice(i, 1);
       }
     }
+    this.kit.update(dt, time);
+    this.meteor.update();
+    this.ramen.update();
     this.flashT += dt;
     this.flash.intensity = this.flashT < this.flashDur ? this.flashPeak * (1 - this.flashT / this.flashDur) ** 2 : 0;
 
@@ -527,7 +533,7 @@ export class Fx {
       v.closing.material.opacity = 0.25 + 0.65 * k;
       // The edge pulses faster as the explosion approaches.
       v.edge.material.opacity = 0.7 + 0.3 * Math.sin(time * (8 + 26 * k));
-      if (g.drag > 0 && dt > 0) {
+      if (g.drag > 0 && dt > 0 && v.look !== "pool") {
         // A whirl: streaks run from the rim to the middle, the way everything inside is being dragged.
         const col = rgb(abilityById(g.abilityId)?.color ?? "#8f73ff");
         for (let i = 0; i < 4; i++) {
@@ -536,17 +542,15 @@ export class Fx {
           this.particles.emit(g.x + Math.cos(a) * r, 0.25, g.z + Math.sin(a) * r, { spd: g.drag * 1.6, dx: -Math.cos(a), dz: -Math.sin(a), cone: 0, col, col2: rgb("#f1ecff"), life: 0.35, size: 0.4 });
         }
       }
-      if (v.meteor) {
-        v.meteor.position.set(g.x + 7 * (1 - k), 20 * (1 - k) + 0.5, g.z - 5 * (1 - k));
-        if (dt > 0) {
-          const mcol = v.meteorCol ?? [rgb("#ffb24d"), rgb("#991400")];
-          this.particles.emit(v.meteor.position.x, v.meteor.position.y, v.meteor.position.z, { n: 5, spd: 1, col: mcol[0], col2: mcol[1], life: 0.55, size: 1.1, jit: 0.6 });
-        }
-      }
+      const hex = abilityById(g.abilityId)?.color ?? v.hex;
+      if (v.look === "rock") this.meteor.fall(g.id, g.x, g.z, g.radius, g.t, g.delay, dt, v.col);
+      else if (v.look === "pot") this.ramen.fall(g.id, g.x, g.z, g.t, g.delay, dt, v.col, hex);
+      else if (v.look === "pool") this.maelstrom.swirl(g.id, g.x, g.z, g.radius, g.t, g.delay, dt, v.col, hex);
     }
-    this.prune(this.grounds, seen, (v) => {
-      if (v.meteor) discard(this.group, v.meteor);
-    });
+    this.prune(this.grounds, seen);
+    this.meteor.retain(seen);
+    this.ramen.retainFalls(seen);
+    this.maelstrom.retain(seen);
 
     // Lingering hazard zones (chili sauce trail, boiling ramen broth).
     seen.clear();
@@ -559,6 +563,8 @@ export class Fx {
       v.edge.material.opacity = 0.9 * fade;
       v.simmer.material.opacity = (0.35 + 0.2 * Math.sin(time * 10 + z.id)) * fade;
       v.simmer.scale.setScalar(z.radius * (0.45 + 0.45 * ((time * 1.4 + z.id * 0.23) % 1)));
+      // The ramen's puddle (a zone left by a ground AoE) simmers with bubbles and steam.
+      if (abilityById(z.abilityId)?.kind === "groundAoe") this.ramen.simmer(z.id, z.x, z.z, z.radius, dt, this.paletteOf(state, z.owner, z.color).col);
       if (dt > 0 && Math.random() < dt * (z.radius * 6)) {
         const a = Math.random() * Math.PI * 2;
         const r = Math.sqrt(Math.random()) * z.radius * 0.85;
@@ -574,6 +580,7 @@ export class Fx {
       }
     }
     this.prune(this.zones, seen);
+    this.ramen.retainSimmers(seen);
 
     // Traps: in plain sight while they arm, then only for their own side and for an enemy who is close.
     seen.clear();
@@ -651,7 +658,8 @@ export class Fx {
           }
         }
       }
-      if (u.leap) {
+      // A jump pad's flight has no landing blow to telegraph (its landing spot is marked on the floor).
+      if (u.leap && !u.leap.pad) {
         const a = champ.abilities[u.leap.slot];
         if (a?.kind === "leap") {
           leaping.add(u.id);
@@ -669,12 +677,15 @@ export class Fx {
           if (!v) this.channels.set(u.id, (v = this.makeArea(a.radius, u.team, a.color, false)));
           v.group.position.set(p.x, 0.035, p.z);
           v.group.rotation.y = time * 6;
+          const pal = this.paletteOf(state, u.id, a.color);
+          this.whirl.spin(u.id, p.x, p.z, a.radius, dt, pal.col, a.color);
         }
       }
     }
     this.prune(this.casts, seen);
     this.prune(this.leaps, leaping);
     this.prune(this.channels, channelling);
+    this.whirl.retain(channelling);
 
     // Bracing: the area that will be thrown back, filling up as the moment comes.
     seen.clear();
@@ -700,8 +711,10 @@ export class Fx {
       const champ = owner?.kind === "champion" ? getChampion(owner.champion) : undefined;
       if (!v) this.arenas.set(z.id, (v = this.makeArea(z.radius, owner?.team ?? 0, champ?.color ?? "#ffffff", false)));
       v.group.position.set(z.x, 0.035, z.z);
+      this.colosseum.hold(z.id, z.x, z.z, z.radius, z.time, dt, this.paletteOf(state, z.owner, "#8fc46b").col, champ?.color ?? "#8fc46b");
     }
     this.prune(this.arenas, seen);
+    this.colosseum.retain(seen);
 
     // Gravity wells: a turning ring as wide as the pull.
     seen.clear();
@@ -765,7 +778,9 @@ export class Fx {
     for (const f of this.transients) discard(this.group, f.mesh);
     this.transients.length = 0;
     this.prune(this.projectiles, none, (v) => v.chain && this.group.remove(v.chain));
-    this.prune(this.grounds, none, (v) => v.meteor && discard(this.group, v.meteor));
+    this.prune(this.grounds, none);
+    this.kit.clear();
+    for (const e of [this.meteor, this.whirl, this.maelstrom, this.colosseum, this.ramen]) e.clear();
     this.prune(this.zones, none);
     this.prune(this.traps, none);
     this.prune(this.casts, none);

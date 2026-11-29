@@ -1,11 +1,12 @@
 // Arena events: the orb, and sudden death (shrinking zone + rifts that erupt like geysers).
 
 import { arena, rules } from "@smash/content";
-import { hurt, slow } from "./combat.ts";
+import { hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { polylineDistance } from "./geometry.ts";
 import { TAU, type Vec2 } from "./math.ts";
 import { offGround, type MatchState, type Rift } from "./state.ts";
+import { applyStatuses } from "./status.ts";
 
 const DEG = Math.PI / 180;
 // Generation limits (not balance): how hard to look for a valid crack before waiting, and how finely to measure gaps.
@@ -165,7 +166,7 @@ function updateRifts(ctx: Ctx): void {
     u.riftTick -= dt;
     if (u.riftTick > 0) continue;
     u.riftTick = cfg.tickInterval;
-    if (hurt(ctx, u, cfg.damage, null, { dot: true }) && cfg.slow) slow(ctx, u, cfg.slow.amount, cfg.slow.duration);
+    if (hurt(ctx, u, cfg.damage, null, { dot: true })) applyStatuses(ctx, u, cfg.status);
   }
 }
 

@@ -10,6 +10,7 @@ const CONTROLS: readonly { keys: readonly string[]; text: string }[] = [
   { keys: ["C"], text: "отменить замах — перезарядка не тратится" },
   { keys: ["Esc", "P"], text: "пауза" },
   { keys: ["M"], text: "звук" },
+  { keys: ["N"], text: "музыка" },
 ];
 
 /** Controls and arena rules: everything the menu used to print on its front page. */

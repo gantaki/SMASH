@@ -5,13 +5,14 @@ import { Game, type GameMode, type TrainingStats } from "./game/Game.ts";
 import { useOnlineRoom } from "./net/useOnlineRoom.ts";
 import { EndScreen } from "./ui/EndScreen.tsx";
 import { Menu, type PlayMode } from "./ui/Menu.tsx";
+import { SoundToggle } from "./ui/SoundToggle.tsx";
 import { TrainingPanel } from "./ui/TrainingPanel.tsx";
 
 type Screen = "menu" | "game" | "end";
 
 /** How long the old demo fight keeps playing over the new one while it fades out; matches `stage-leave` in styles.css. */
 const LEAVE_MS = 650;
-const EMPTY_STATS: TrainingStats = { dps: 0, lastHit: 0, total: 0, dummyMoves: false, suddenDeath: false };
+const EMPTY_STATS: TrainingStats = { dps: 0, lastHit: 0, total: 0, dummyMoves: false, suddenDeath: false, lab: false };
 
 const defaultChampion = (): ChampionId => {
   const id = playableChampions[0]!.id;
@@ -212,6 +213,7 @@ export function App() {
           mode={mode}
           difficulty={difficulty}
           online={online}
+          audio={audio}
           onChampion={pick}
           onMode={setMode}
           onDifficulty={setDifficulty}
@@ -249,6 +251,9 @@ export function App() {
               <button className="ghost" onClick={toMenu}>
                 Выйти в меню
               </button>
+            </div>
+            <div className="row">
+              <SoundToggle audio={audio} />
             </div>
           </div>
         </div>

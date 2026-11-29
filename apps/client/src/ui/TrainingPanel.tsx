@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { defaultTuning, getChampion, type Tuning } from "@smash/content";
+import { defaultTuning, getChampion, rules, surfaces, type SurfaceKind, type Tuning } from "@smash/content";
 import type { TrainingCommand } from "@smash/sim";
 import type { TrainingStats } from "../game/Game.ts";
 
@@ -29,6 +29,28 @@ const SLIDERS: Slider[] = [
   { key: "projectileSpeed", label: "Скорость снарядов", min: 0.4, max: 1.8, step: 0.02, format: pct },
   { key: "castTime", label: "Длительность замаха", min: 0, max: 2, step: 0.05, format: pct },
   { key: "cooldown", label: "Перезарядка", min: 0, max: 1.5, step: 0.05, format: pct },
+];
+
+/** Surfaces laid out on the mechanics lab, in the order a player walks past them. */
+const LAB_SURFACES: SurfaceKind[] = ["ice", "water", "mud", "hot", "glass", "grate", "conveyor", "grass", "pit"];
+const SWATCH: Record<SurfaceKind, string> = {
+  stone: "#b5834f",
+  ice: "#c4e8fa",
+  water: "#468cc8",
+  mud: "#543a22",
+  glass: "#d2f0f8",
+  grate: "#3a4048",
+  hot: "#a8361a",
+  conveyor: "#ffce3c",
+  grass: "#4e8c3a",
+  pit: "#16171b",
+};
+const LAB_OBJECTS = [
+  { name: "Бамперы", color: "#ff5fa8", text: `Коснулся — отбросит на ${rules.bumper.kick} м; брошенного в бампер отбрасывает на ${rules.bumper.bounce} м вместо удара о стену.` },
+  { name: "Шипы", color: "#9aa0a8", text: `Удар о шипы: +${rules.spikes.slamDamage} урона к удару о стену.` },
+  { name: "Пороховые бочки", color: "#c0392b", text: `Сломал — фитиль горит ${rules.barrel.fuse} с, потом взрыв: ${rules.barrel.onHit.damage} урона, толчок, дыра в полу.` },
+  { name: "Портал", color: "#9b74ef", text: "Вошёл в одно кольцо — вышел из другого. Снаряды и ящики тоже." },
+  { name: "Батуты", color: "#3f9fd8", text: "Бросают к синему кругу. В полёте дыры не страшны." },
 ];
 
 /** Practice range controls: dummy, sudden death, and live feel tuning (multipliers applied on top of content data). */
@@ -75,7 +97,33 @@ export function TrainingPanel({ champion, stats, onCommand, onTuning }: Props) {
         <button onClick={() => onCommand({ t: "resetArena" })}>
           <kbd>5</kbd> Сбросить арену
         </button>
+        <button aria-pressed={stats.lab} onClick={() => onCommand({ t: "toggleLab" })}>
+          <kbd>6</kbd> Полигон механик
+        </button>
       </div>
+      {stats.lab && (
+        <details className="lab" open>
+          <summary>Что где на полигоне</summary>
+          <ul>
+            {LAB_SURFACES.map((k) => (
+              <li key={k}>
+                <i style={{ background: SWATCH[k] }} />
+                <span>
+                  <b>{surfaces[k].nameRu}.</b> {surfaces[k].descriptionRu}
+                </span>
+              </li>
+            ))}
+            {LAB_OBJECTS.map((o) => (
+              <li key={o.name}>
+                <i style={{ background: o.color }} />
+                <span>
+                  <b>{o.name}.</b> {o.text}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       <h3>Ощущение</h3>
       {SLIDERS.map((s) => (
         <label key={s.key} className="tune">

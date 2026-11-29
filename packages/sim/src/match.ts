@@ -11,7 +11,8 @@ import { updateObstacles } from "./obstacles.ts";
 import { updateGrounds, updateProjectiles, updateTraps, updateZones } from "./projectiles.ts";
 import { nearestSafe, safeAt } from "./floor.ts";
 import { createRng } from "./rng.ts";
-import { emptyInput, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
+import { updateBumpers, updatePortalsAndPads, updateSurfaces, layoutObstacles } from "./surfaces.ts";
+import { buildObstacles, emptyInput, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
 import { updateTerrain } from "./terrain.ts";
 import { TICK_DT } from "./tick.ts";
 import { collide, updateChampion } from "./units.ts";
@@ -155,7 +156,10 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
   }
   for (const u of champs) updateChampion(ctx, u);
   for (const u of state.units) if (u.kind === "companion") updateCompanion(ctx, u);
+  updateSurfaces(ctx);
   collide(ctx);
+  updateBumpers(ctx);
+  updatePortalsAndPads(ctx);
   updateObstacles(ctx);
   state.units.forEach((u, i) => {
     if (u.kind !== "champion") return;
@@ -189,6 +193,8 @@ export type TrainingCommand =
   | { t: "toggleDummyMove" }
   | { t: "toggleSuddenDeath" }
   | { t: "resetArena" }
+  /** Switches between the arena's own layout and the mechanics lab (surfaces, bumpers, barrels, portals, pads). */
+  | { t: "toggleLab" }
   | { t: "setTuning"; tuning: Partial<Tuning> };
 
 /** Debug helpers for the practice range. Ignored outside training mode. */
@@ -210,7 +216,12 @@ export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEve
       if (state.suddenDeath.active) stopSuddenDeath(state);
       else startSuddenDeath(ctx);
       break;
+    case "toggleLab":
     case "resetArena": {
+      if (cmd.t === "toggleLab") {
+        state.training.lab = !state.training.lab;
+        state.obstacles = buildObstacles(layoutObstacles(state.training.lab), () => state.nextId++);
+      }
       const tuning = state.tuning;
       const dummyMoves = state.training.dummyMoves;
       startRound(state);

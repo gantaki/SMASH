@@ -5,7 +5,9 @@ import { applyOnHit, damageFloor, damageObstacle, damageRim, damageStructuresInA
 import type { Ctx } from "./context.ts";
 import { rimPenetration, solidAt } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
+import { portalProjectile, surfaceAt } from "./surfaces.ts";
 import { champions, companionOf, creditOf, isAirborne, unitById, type ChampionUnit, type Projectile, type Unit } from "./state.ts";
+import { hasStatus } from "./status.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -57,6 +59,7 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     bounces: spec.ricochet ?? 0,
     pierce: !!spec.pierce,
     hits: [],
+    inPortal: false,
   };
   state.projectiles.push(p);
   ctx.events.push({ t: "projectileSpawn", id: p.id, owner: owner.id, abilityId: p.abilityId, x: p.x, z: p.z });
@@ -78,6 +81,7 @@ export function updateProjectiles(ctx: Ctx): void {
     p.x += p.vx * dt;
     p.z += p.vz * dt;
     p.dist += p.speed * dt;
+    portalProjectile(ctx, p);
     if (p.dist > p.range) {
       endProjectile(ctx, i, "expired");
       continue;
@@ -144,7 +148,9 @@ export function updateProjectiles(ctx: Ctx): void {
           const dx = owner.x - o.x;
           const dz = owner.z - o.z;
           const d = Math.hypot(dx, dz) || 1;
-          const v = Math.sqrt(2 * rules.obstacles.crateFriction * Math.max(0, d - owner.radius - o.radius - cfg.hookCrateStop));
+          // The friction it will slide on (ice, mud: mechanics lab) decides how hard to yank.
+          const friction = rules.obstacles.crateFriction * surfaceAt(state, o.x, o.z).crateFriction;
+          const v = Math.sqrt(2 * friction * Math.max(0, d - owner.radius - o.radius - cfg.hookCrateStop));
           o.vx = (dx / d) * v;
           o.vz = (dz / d) * v;
         } else {
@@ -201,7 +207,7 @@ function bounce(ctx: Ctx, p: Projectile, nx: number, nz: number, depth: number):
 /** The enemy champion turning this projectile back right now, if it touches one. */
 function reflector(ctx: Ctx, p: Projectile): ChampionUnit | null {
   for (const u of champions(ctx.state)) {
-    if (u.team === p.team || u.dead || u.reflect <= 0) continue;
+    if (u.team === p.team || u.dead || !hasStatus(u, "reflect")) continue;
     if (Math.hypot(p.x - u.x, p.z - u.z) < p.radius + u.radius) return u;
   }
   return null;

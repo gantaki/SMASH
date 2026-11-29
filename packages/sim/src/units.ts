@@ -1,51 +1,47 @@
 // Per-tick champion update: timers, movement, casting, channelling, collisions.
 
 import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
-import { abilityOf, fire, releaseCharge } from "./abilities.ts";
-import { applyOnHit, damageFloor, damageStructuresInArea, hittables, hurt, knock, moveForced, pushCrates, releaseHeld, slowFactor, targetPos } from "./combat.ts";
+import { abilityOf, fire, releaseCharge, shoot } from "./abilities.ts";
+import { applyOnHit, damageFloor, damageStructuresInArea, hittables, knock, moveForced, pushCrates, releaseHeld, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { rimPenetration, solidAt } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { angleDiff } from "./math.ts";
 import { spawnZone } from "./projectiles.ts";
-import { enemiesOf, unitById, type ChampionUnit, type Unit } from "./state.ts";
+import { surfaceAt } from "./surfaces.ts";
+import { enemiesOf, type ChampionUnit, type Unit } from "./state.ts";
+import { abilityBlocked, blocked, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 /** Extra reach when a charge catches someone (numerical: bodies touch a little before their circles do at 20 m/s). */
 const DASH_PAD = 0.2;
 
+/** A volley shot is due when its timer is this close to zero (numerical: intervals are not whole numbers of ticks). */
+const BURST_EPS = 1e-9;
+
 const dec = (v: number, dt: number): number => (v > dt ? v - dt : 0);
 
+/** Everything that changes how fast a champion walks: its wind-up, slow and haste, its stance, its channel. */
 function speedMultiplier(u: ChampionUnit): number {
   let m = 1;
   if (u.cast) m *= abilityOf(u, u.cast.slot)?.castMoveMultiplier ?? 1;
-  m *= slowFactor(u);
-  if (u.counter > 0 && u.counterSlot) {
-    const a = abilityOf(u, u.counterSlot);
-    if (a?.kind === "counter") m *= a.moveMultiplier;
-  }
+  else if (u.burst) m *= abilityOf(u, u.burst.slot)?.castMoveMultiplier ?? 1;
+  m *= statusSpeedFactor(u);
+  m *= stanceAbility(u, "counter")?.moveMultiplier ?? 1;
   if (u.channel) {
     const a = abilityOf(u, u.channel.slot);
     if (a?.kind === "channel") m *= a.moveMultiplier;
   }
-  if (u.hover > 0 && u.hoverSlot) {
-    const a = abilityOf(u, u.hoverSlot);
-    if (a?.kind === "hover") m *= a.moveMultiplier;
-  }
-  if (u.veil > 0 && u.veilSlot) {
-    const a = abilityOf(u, u.veilSlot);
-    if (a?.kind === "veil") m *= a.moveMultiplier;
-  }
-  if (u.reflect > 0 && u.reflectSlot) {
-    const a = abilityOf(u, u.reflectSlot);
-    if (a?.kind === "reflect") m *= a.moveMultiplier;
-  }
+  m *= stanceAbility(u, "hover")?.moveMultiplier ?? 1;
+  m *= stanceAbility(u, "veil")?.moveMultiplier ?? 1;
+  m *= stanceAbility(u, "reflect")?.moveMultiplier ?? 1;
   return m;
 }
 
 /** Moves the movement velocity toward the desired one. Near-instant by design: see rules.movement. */
 function walk(ctx: Ctx, u: ChampionUnit): void {
   const { tuning } = ctx.state;
-  const top = getChampion(u.champion).stats.moveSpeed * tuning.moveSpeed;
+  const surface = surfaceAt(ctx.state, u.x, u.z);
+  const top = getChampion(u.champion).stats.moveSpeed * tuning.moveSpeed * surface.speed;
   const speed = top * speedMultiplier(u);
   const tx = u.move.x * speed;
   const tz = u.move.z * speed;
@@ -53,7 +49,8 @@ function walk(ctx: Ctx, u: ChampionUnit): void {
   const dz = tz - u.mvz;
   const delta = Math.hypot(dx, dz);
   const stopping = tx === 0 && tz === 0;
-  const time = stopping ? tuning.decelTime : tuning.accelTime;
+  // Ice: slow to get going and slow to stop.
+  const time = (stopping ? tuning.decelTime : tuning.accelTime) * surface.traction;
   // A full reversal is twice the distance in velocity space but should not take twice as long.
   const reversing = tx * u.mvx + tz * u.mvz < 0;
   const maxDelta = time > 0 ? ((reversing ? 2 : 1) * top * ctx.dt) / time : Infinity;
@@ -68,8 +65,10 @@ function walk(ctx: Ctx, u: ChampionUnit): void {
   u.z += u.mvz * ctx.dt;
 }
 
-function land(ctx: Ctx, u: ChampionUnit, slot: NonNullable<ChampionUnit["leap"]>["slot"]): void {
-  const a = abilityOf(u, slot);
+function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>): void {
+  // A jump pad sets one down without a blow; a hole under the landing is still a fall (terrain.ts).
+  if (leap.pad) return;
+  const a = abilityOf(u, leap.slot);
   if (a?.kind !== "leap") return;
   // Coming down where the floor is gone: there is nothing to land on (terrain.ts takes it from here).
   if (!solidAt(ctx.state, u.x, u.z)) return;
@@ -180,28 +179,35 @@ function brace(ctx: Ctx, u: ChampionUnit): void {
   ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
 }
 
+/** The rest of a volley (ProjectileAbility.burst). A stun or forced movement cuts it short, as it cancels a wind-up. */
+function volley(ctx: Ctx, u: ChampionUnit): void {
+  const b = u.burst!;
+  const a = abilityOf(u, b.slot);
+  if (a?.kind !== "projectile" || !a.burst || abilityBlocked(u, b.slot, a) || u.forced || ctx.state.phase !== "fight") {
+    u.burst = null;
+    return;
+  }
+  b.timer -= ctx.dt;
+  while (b.left > 0 && b.timer <= BURST_EPS) {
+    const dx = u.aim.x - u.x;
+    const dz = u.aim.z - u.z;
+    if (Math.hypot(dx, dz) > 0.01) u.face = Math.atan2(dx, dz);
+    shoot(ctx, u, a);
+    ctx.events.push({ t: "burstShot", unit: u.id, slot: b.slot, abilityId: a.id, aimX: u.aim.x, aimZ: u.aim.z });
+    b.left--;
+    b.timer += a.burst.interval;
+  }
+  if (b.left <= 0) u.burst = null;
+}
+
 export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   const { state, dt } = ctx;
   for (const s of ABILITY_SLOTS) u.cooldowns[s] = dec(u.cooldowns[s], dt);
-  u.stun = dec(u.stun, dt);
-  u.slow = dec(u.slow, dt);
-  u.root = dec(u.root, dt);
-  u.empowered = dec(u.empowered, dt);
   u.recovery = dec(u.recovery, dt);
   u.cancelLock = dec(u.cancelLock, dt);
-  u.counter = dec(u.counter, dt);
-  if (u.counter <= 0) u.counterSlot = null;
-  u.hover = dec(u.hover, dt);
-  if (u.hover <= 0) u.hoverSlot = null;
-  u.veil = dec(u.veil, dt);
-  if (u.veil <= 0) u.veilSlot = null;
-  u.reflect = dec(u.reflect, dt);
-  if (u.reflect <= 0) u.reflectSlot = null;
-  if (u.shieldTime > 0) {
-    u.shieldTime = dec(u.shieldTime, dt);
-    if (u.shieldTime <= 0) u.shield = 0;
-  }
+  runDownStatuses(ctx, u);
   if (u.dead) {
+    u.burst = null;
     u.deadTime += dt;
     u.mvx = u.mvz = 0;
     return;
@@ -209,14 +215,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   const fight = state.phase === "fight";
   if (fight) {
     u.energy = Math.min(rules.energy.max, u.energy + rules.energy.passivePerSecond * dt);
-    if (u.burn > 0) {
-      u.burn = dec(u.burn, dt);
-      u.burnTick -= dt;
-      if (u.burnTick <= 0) {
-        u.burnTick += rules.burn.tickInterval;
-        hurt(ctx, u, u.burnDps * rules.burn.tickInterval, unitById(state, u.burnSource) ?? null, { dot: true });
-      }
-    }
+    tickPeriodicStatuses(ctx, u);
     if (u.dead) return;
   }
 
@@ -232,13 +231,13 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     u.z = L.z0 + (L.z1 - L.z0) * k;
     if (k >= 1) {
       u.leap = null;
-      land(ctx, u, L.slot);
+      land(ctx, u, L);
     }
   } else if (u.dash) {
     charge(ctx, u);
   } else if (u.scurry) {
     scurry(ctx, u);
-  } else if (u.stun <= 0 && u.root <= 0 && fight && !u.brace) {
+  } else if (!blocked(u, "move") && fight && !u.brace) {
     walk(ctx, u);
   } else {
     u.mvx = u.mvz = 0;
@@ -257,6 +256,8 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     }
     if (!o || held.time <= 0) releaseHeld(ctx, u);
   }
+
+  if (u.burst) volley(ctx, u);
 
   if (u.cast) {
     u.cast.time -= dt;
@@ -295,7 +296,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     }
   }
 
-  if (u.stun <= 0) {
+  if (!blocked(u, "turn")) {
     const ax = u.aim.x - u.x;
     const az = u.aim.z - u.z;
     if (Math.hypot(ax, az) > 0.05) {
@@ -308,7 +309,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
 /** Pushes a unit out of obstacles, the orb, resting cover companions, and the arena wall (where the wall still stands). */
 export function pushOut(ctx: Ctx, t: Unit): void {
   // A flying champion passes over crates and low barriers; what is tall enough to block sight still stops it.
-  const skipLow = t.kind === "champion" && t.hover > 0;
+  const skipLow = hasStatus(t, "hover");
   const p = resolveSolid(ctx.state, t.x, t.z, t.radius, { skipLow, skipUnitId: t.id });
   t.x = p.x;
   t.z = p.z;

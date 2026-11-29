@@ -1,0 +1,87 @@
+// The mechanics lab's fixtures (GAME_DESIGN §2.6): portal rings and jump pads with their landing marks.
+// Drawn from content and shown while the sim says the lab is on; they never move, so only the glow animates.
+
+import * as THREE from "three";
+import { lab } from "@smash/content";
+import { labOn, type MatchState } from "@smash/sim";
+import { G, TAU, basic } from "./gfx.ts";
+import { toon } from "./toon.ts";
+
+const PORTAL = 0x9b74ef;
+const PAD = 0x3f9fd8;
+
+/** A toon material with a glow, in the arena's inked look (ART_STYLE §8). */
+function glowing(color: THREE.ColorRepresentation, emissive: THREE.ColorRepresentation, intensity: number): THREE.MeshToonMaterial {
+  const m = toon(color);
+  m.emissive.set(emissive);
+  m.emissiveIntensity = intensity;
+  return m;
+}
+
+interface Spin {
+  mesh: THREE.Object3D;
+  speed: number;
+}
+
+export class LabView {
+  readonly group = new THREE.Group();
+  private readonly spins: Spin[] = [];
+  private readonly pulses: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>[] = [];
+
+  constructor() {
+    for (const p of lab.portals) {
+      for (const end of [p.a, p.b]) {
+        const g = new THREE.Group();
+        g.position.set(end.x, 0, end.z);
+        // A stone ring around a swirling violet pool, and a standing arch so it reads from far away.
+        const rim = new THREE.Mesh(G.band, basic(PORTAL, 0.9));
+        rim.scale.setScalar(p.radius);
+        rim.position.y = 0.03;
+        const pool = new THREE.Mesh(G.circle, basic(0x2a1650, 0.85));
+        pool.scale.setScalar(p.radius * 0.8);
+        pool.position.y = 0.025;
+        const swirl = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.75, 5, 1, 0, TAU * 0.8).rotateX(-Math.PI / 2), basic(0xc8b4ff, 0.5, true));
+        swirl.scale.setScalar(p.radius);
+        swirl.position.y = 0.04;
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(p.radius * 0.95, 0.09, 8, 32, Math.PI), glowing(PORTAL, PORTAL, 0.8));
+        arch.position.y = 0.02;
+        g.add(rim, pool, swirl, arch);
+        this.spins.push({ mesh: swirl, speed: 2.2 }, { mesh: arch, speed: 0.6 });
+        this.group.add(g);
+      }
+    }
+    for (const pad of lab.pads) {
+      const g = new THREE.Group();
+      g.position.set(pad.x, 0, pad.z);
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(pad.radius, pad.radius * 1.1, 0.16, 28), glowing(0x9fd6f5, 0x2a7fb8, 0.6));
+      plate.position.y = 0.08;
+      const glow = new THREE.Mesh(G.band, basic(PAD, 0.9));
+      glow.scale.setScalar(pad.radius * 0.85);
+      glow.position.y = 0.17;
+      // An arrow on the plate toward the landing spot.
+      const arrowMat = basic(0x0d3a5c, 0.95);
+      arrowMat.side = THREE.DoubleSide;
+      const arrow = new THREE.Mesh(G.arrow, arrowMat);
+      arrow.scale.setScalar(pad.radius * 0.7);
+      arrow.position.y = 0.18;
+      arrow.rotation.y = Math.atan2(pad.to.x - pad.x, pad.to.z - pad.z);
+      g.add(plate, glow, arrow);
+      this.pulses.push(glow);
+      this.group.add(g);
+      // The landing spot: a dashed blue ring, so where a champion comes down is never a surprise.
+      const mark = new THREE.Mesh(G.ring, basic(PAD, 0.7));
+      mark.scale.setScalar(0.9);
+      mark.position.set(pad.to.x, 0.03, pad.to.z);
+      this.group.add(mark);
+      this.pulses.push(mark);
+    }
+    this.group.visible = false;
+  }
+
+  update(state: MatchState, time: number): void {
+    this.group.visible = labOn(state);
+    if (!this.group.visible) return;
+    for (const s of this.spins) s.mesh.rotation.y = time * s.speed;
+    this.pulses.forEach((m, i) => (m.material.opacity = 0.55 + 0.35 * Math.sin(time * 4 + i)));
+  }
+}

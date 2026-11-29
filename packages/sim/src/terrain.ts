@@ -5,7 +5,7 @@ import { arena } from "@smash/content";
 import { kill } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { rimArc, solidAt } from "./floor.ts";
-import { isAirborne } from "./state.ts";
+import { isAirborne, skimming } from "./state.ts";
 
 export function updateTerrain(ctx: Ctx): void {
   const { state, events, dt } = ctx;
@@ -46,8 +46,9 @@ export function updateTerrain(ctx: Ctx): void {
   }
 
   for (const u of state.units) {
-    if (u.dead || isAirborne(state, u) || solidAt(state, u.x, u.z)) continue;
-    // Whoever is shoving, pulling or dragging the unit at this moment gets the credit.
+    // Over a hole during a charge, a scurry, a pull or a carry is not a fall yet: only where it ends counts.
+    if (u.dead || isAirborne(state, u) || skimming(u) || solidAt(state, u.x, u.z)) continue;
+    // Whoever is shoving, pulling or dragging the unit at this moment gets the credit (or just moved it, see moveForced).
     const by = u.forced && u.forced.source >= 0 ? u.forced.source : u.draggedBy;
     events.push({ t: "fall", unit: u.id, x: u.x, z: u.z, by });
     kill(ctx, u, by);

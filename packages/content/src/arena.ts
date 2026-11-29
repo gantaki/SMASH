@@ -59,7 +59,7 @@ export const arena: ArenaConfig = {
       openWarn: 1.8,
       damage: 8,
       tickInterval: 0.3,
-      slow: { amount: 0.3, duration: 0.6 },
+      status: [{ id: "slow", duration: 0.6, amount: 0.3 }],
     },
   },
 };
@@ -79,7 +79,6 @@ export const rules: MatchRules = {
   },
   energy: { max: 100, commandCost: 25, perDamage: 0.55, perCompanionDamage: 0.3, passivePerSecond: 1.2 },
   slam: { stun: 0.6, damage: 10, structureDamage: 20, crateImpulse: 4 },
-  burn: { tickInterval: 0.5 },
   areaBodyFactor: 0.5,
   projectile: {
     muzzleOffset: 0.7,
@@ -104,6 +103,16 @@ export const rules: MatchRules = {
     crateHitSpeed: 3.5,
     crateHit: { damage: 12, knockback: { distance: 2.5, duration: 0.18 } },
     crateRamDamagePerSpeed: 1.5,
+  },
+  bumper: { kick: 2.2, bounce: 4.5, duration: 0.22 },
+  spikes: { slamDamage: 15 },
+  barrel: {
+    fuse: 0.9,
+    radius: 2.6,
+    onHit: { damage: 15, knockback: { distance: 3.5, duration: 0.2 } },
+    structureDamage: 40,
+    floorRadius: 1.6,
+    floorDamage: 100,
   },
 };
 

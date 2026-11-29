@@ -1,6 +1,6 @@
 # Sound effects
 
-53 short one-shots, served at `/sfx/<id>.mp3`. Mix settings (volume, pitch variance, throttle) are in
+Short one-shots, served at `/sfx/<id>.mp3`. Mix settings (volume, pitch variance, throttle) are in
 `apps/client/src/audio/manifest.ts`; playback is `apps/client/src/audio/AudioEngine.ts`.
 
 ## Where they come from
@@ -8,6 +8,13 @@
 AI-generated with the **ElevenLabs sound effects** API (`/v1/sound-generation`), one generation per id, prompted as
 "punchy stylized fantasy arena-brawler SFX, dry, no reverb tail, no music, no voice". They are placeholders of
 usable quality: replace any of them freely.
+
+Exception: the musical cues `countdown_tick`, `round_start`, `round_win`, `round_lose` and the knockout `death` are
+synthesized by `tools/sfx/synth.mjs` (stereo, 128 kbps; `node tools/sfx/synth.mjs [id ...]` re-renders them). AI
+generators handle tonal stingers poorly; code gives clean, retunable tones with no license question.
+
+From Kenney packs (CC0, kenney.nl), five variants each: `hurt`, `heavy_hit`, `shield_block`, `ui_click`. `tools/sfx/import-kenney.mjs` maps them and applies the same post-processing; the zips go
+to `art-source/sfx/kenney/` (git-ignored) and are unzipped to `extracted/` next to them.
 
 Post-processing (ffmpeg): leading/trailing silence trimmed at −42 dB, gain set so the mean level is about −17 dB
 (peak capped at −1 dB), 3 ms fade-in and up to 50 ms fade-out, encoded mono 44.1 kHz MP3 at 96 kbps.
@@ -69,6 +76,14 @@ Post-processing (ffmpeg): leading/trailing silence trimmed at −42 dB, gain set
 | | `round_lose` | round lost |
 | | `energy_full` | ultimate ready |
 | | `ui_click` | UI click |
+
+## Mix
+
+Each id plays on a bus. `cue` (round flow) has no pitch variance and, while it rings, ducks the `sfx` bus to the
+id's `duck` gain so the stinger reads over the fight. Volume tiers are documented at the top of the manifest.
+
+Variants: `s(id, volume, variance, throttle, variants)` loads `<id>.mp3`, `<id>_2.mp3`, ... and plays a random one,
+never the same twice in a row. Use them for sounds heard many times a round (hits, hurt).
 
 ## Adding or replacing a sound
 

@@ -1,12 +1,14 @@
 // Gameplay events emitted by step(). The client turns them into VFX, SFX, floating text and messages.
 // They are plain data and carry positions so presentation never has to diff sim state.
 
-import type { AbilitySlot } from "@smash/content";
+import type { AbilitySlot, StatusId } from "@smash/content";
 import type { Phase } from "./state.ts";
+import type { StatusEndReason } from "./status.ts";
 
-export type StatusKind = "stun" | "slow" | "root" | "burn" | "shield" | "empowered" | "counter" | "brace" | "hover" | "veil" | "reflect";
+/** A status effect (statuses.ts), or "brace", reported when a champion braces (an action, not a status). */
+export type StatusKind = StatusId | "brace";
 
-export type ObstacleKind = "stone" | "wood" | "concrete" | "crate" | "wall";
+export type ObstacleKind = "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes";
 
 export type ProjectileEndReason = "hit" | "blocked" | "swallowed" | "expired" | "split" | "hook";
 
@@ -22,6 +24,8 @@ export type SimEvent =
   /** reason "cancelled": the player aborted it; "interrupted": stun, knockback, pull or death. */
   | { t: "castCancel"; unit: number; slot: AbilitySlot; abilityId: string; reason: "cancelled" | "interrupted" }
   | { t: "abilityFire"; unit: number; slot: AbilitySlot; abilityId: string; x: number; z: number; aimX: number; aimZ: number; empowered: boolean }
+  /** A later shot of a volley (ProjectileAbility.burst); the first one is the abilityFire. */
+  | { t: "burstShot"; unit: number; slot: AbilitySlot; abilityId: string; aimX: number; aimZ: number }
   | { t: "projectileSpawn"; id: number; owner: number; abilityId: string | null; x: number; z: number }
   | { t: "projectileEnd"; id: number; x: number; z: number; reason: ProjectileEndReason; heavy: boolean; abilityId: string | null; team: 0 | 1 }
   /** A piercing projectile went through a unit (it was hit) and flies on. */
@@ -58,8 +62,19 @@ export type SimEvent =
       fromZ?: number;
     }
   | { t: "meleeHit"; source: number; target: number; abilityId: string; empowered: boolean }
+  /** A status was put on (or a stronger / longer one replaced it). */
   | { t: "status"; unit: number; status: StatusKind; duration: number }
+  /** A status came off: its time ran out, it was used up (a counter, an empowered strike), broken (a shield) or cleansed. */
+  | { t: "statusEnd"; unit: number; status: StatusId; reason: StatusEndReason }
+  /** Health restored (regen). `source`: champion credited, or -1. */
+  | { t: "heal"; unit: number; source: number; amount: number; x: number; z: number }
+  /** A buff ability went off around (x, z); radius 0 = the caster alone. */
+  | { t: "buff"; unit: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "counter"; unit: number; attacker: number }
+  /** A mark stack landed on `unit` (OnHit.mark); `stacks` is how many it carries now. */
+  | { t: "mark"; unit: number; source: number; stacks: number }
+  /** `source` spent the marks on `unit` for `amount` extra damage. */
+  | { t: "markBurst"; unit: number; source: number; stacks: number; amount: number; x: number; z: number }
   /** A veiled champion is seen again (it started an ability or took a direct hit). */
   | { t: "unveil"; unit: number }
   | { t: "slam"; unit: number; x: number; z: number }
@@ -122,6 +137,17 @@ export type SimEvent =
   | { t: "suddenDeath" }
   | { t: "riftOpen"; id: number }
   | { t: "riftWarn"; id: number }
-  | { t: "riftErupt"; id: number };
+  | { t: "riftErupt"; id: number }
+  // ---------- the mechanics lab (GAME_DESIGN §2.6) ----------
+  /** A bumper kicked a unit away (it touched it, or was thrown into it). (x, z): the point of contact. */
+  | { t: "bumper"; id: number; unit: number; x: number; z: number }
+  /** Something went through a portal. `unit`: the unit, or -1 for a crate or a projectile. */
+  | { t: "portal"; unit: number; fromX: number; fromZ: number; toX: number; toZ: number }
+  /** A jump pad threw a champion toward (toX, toZ). */
+  | { t: "pad"; unit: number; x: number; z: number; toX: number; toZ: number }
+  /** A powder barrel was broken: its fuse burns (rules.barrel.fuse). */
+  | { t: "barrelLit"; id: number; x: number; z: number }
+  /** A powder barrel blew up. */
+  | { t: "explosion"; id: number; x: number; z: number; radius: number };
 
 export type SimEventType = SimEvent["t"];

@@ -16,6 +16,7 @@ import {
 } from "@smash/content";
 import {
   applyOnHit,
+  breakVeil,
   cancelCast,
   damageFloorTiles,
   damageObstacle,
@@ -35,6 +36,7 @@ import { blocker, obstacleDistance, reach, resolveSolid, segmentHitsObstacle } f
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { spawnProjectile, spawnZone } from "./projectiles.ts";
 import { companionOf, enemiesOf, type ChampionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
+import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, hasStatus, removeStatus } from "./status.ts";
 
 const DEG = Math.PI / 180;
 /** Extra angle when testing obstacles against a cone (they are tested by their centre). */
@@ -45,10 +47,14 @@ type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<
 
 export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefined => getChampion(u.champion).abilities[slot];
 
-/** Free to start a new ability (ignores cooldowns and costs). */
+/**
+ * Free to start a new ability (ignores cooldowns and costs): not busy with another action, not shoved, and no status
+ * stops it from using abilities at all (a stun, floating). Which slot a status still allows is `abilityBlocked`.
+ */
 export function canAct(ctx: Ctx, u: ChampionUnit): boolean {
-  if (u.dash || u.scurry || u.brace || u.hover > 0) return false;
-  return ctx.state.phase === "fight" && !u.dead && u.stun <= 0 && !u.forced && !u.leap && !u.cast && !u.channel && u.recovery <= 0;
+  if (u.dash || u.scurry || u.brace) return false;
+  if (blocked(u, "abilities") && blocked(u, "basic")) return false;
+  return ctx.state.phase === "fight" && !u.dead && !u.forced && !u.leap && !u.cast && !u.channel && u.recovery <= 0;
 }
 
 /** The crate a lift would pick up: the one nearest the cursor, close enough to it and to the caster. */
@@ -142,19 +148,13 @@ export function isReady(u: ChampionUnit, slot: AbilitySlot): boolean {
   return u.cooldowns[slot] <= 0 && (!a.energyCost || u.energy >= a.energyCost);
 }
 
-const isMovement = (a: Ability): boolean =>
-  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "swap" || a.kind === "recoil";
-
 /**
  * Starting anything but the veil itself gives a veiled champion away (a wind-up shows a telegraph). The ambush the
  * veil was saving is spent on the empowered strike only: anything else throws it away.
  */
 function unveil(ctx: Ctx, u: ChampionUnit, a: Ability): void {
-  if (u.veil <= 0 || a.kind === "veil") return;
-  u.veil = 0;
-  u.veilSlot = null;
-  if (!(a.kind === "cone" && a.empoweredOnHit)) u.empowered = 0;
-  ctx.events.push({ t: "unveil", unit: u.id });
+  if (a.kind === "veil") return;
+  breakVeil(ctx, u, !(a.kind === "cone" && a.empoweredOnHit));
 }
 
 /** Starts an ability if possible. Returns true if it started (or fired, for instant abilities). */
@@ -169,7 +169,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean {
   }
   if (a.kind === "lift" && u.held) {
     // Second press: throw what is held. The cooldown has been running since the pick-up.
-    if (!canAct(ctx, u)) return false;
+    if (!canAct(ctx, u) || abilityBlocked(u, slot, a)) return false;
     unveil(ctx, u, a);
     const dx = u.aim.x - u.x;
     const dz = u.aim.z - u.z;
@@ -179,9 +179,10 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean {
     return true;
   }
   if (!isReady(u, slot)) return false;
+  if (abilityBlocked(u, slot, a)) return false;
   if (a.kind === "companionCommand") {
     // Commands do not interrupt the champion: usable while casting or channelling.
-    if (ctx.state.phase !== "fight" || u.dead || u.stun > 0 || u.forced || u.brace || u.hover > 0) return false;
+    if (ctx.state.phase !== "fight" || u.dead || u.forced || u.brace) return false;
     // A companion that was killed cannot be summoned until it has recovered.
     const pet = companionOf(ctx.state, u);
     if (!pet || pet.respawn > 0) return false;
@@ -189,7 +190,6 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean {
     return true;
   }
   if (!canAct(ctx, u)) return false;
-  if (isMovement(a) && u.root > 0) return false;
   if (!hasTarget(ctx, u, a)) return false;
   const castTime = (a.castTime ?? 0) * ctx.state.tuning.castTime;
   unveil(ctx, u, a);
@@ -208,8 +208,12 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean {
  * only price is the time spent and the cancel's own cooldown. A cancelled channel keeps what it already cost.
  */
 export function cancelAction(ctx: Ctx, u: ChampionUnit): boolean {
-  if (u.dead || u.cancelLock > 0 || (!u.cast && !u.channel)) return false;
-  if (u.cast) cancelCast(ctx, u, "cancelled");
+  if (u.dead || u.cancelLock > 0 || (!u.cast && !u.channel && !u.burst)) return false;
+  if (u.burst) {
+    // The rest of a volley is dropped; what has been fired stays fired.
+    u.burst = null;
+    u.recovery = 0;
+  } else if (u.cast) cancelCast(ctx, u, "cancelled");
   else {
     u.channel = null;
     ctx.events.push({ t: "channelEnd", unit: u.id });
@@ -241,19 +245,31 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
     const dz = u.aim.z - u.z;
     if (Math.hypot(dx, dz) > 0.01) u.face = Math.atan2(dx, dz);
   }
-  const empowered = a.kind === "cone" && !!a.empoweredOnHit && u.empowered > 0;
+  const empowered = a.kind === "cone" && !!a.empoweredOnHit && hasStatus(u, "empowered");
   ctx.events.push({ t: "abilityFire", unit: u.id, slot, abilityId: a.id, x: u.x, z: u.z, aimX: u.aim.x, aimZ: u.aim.z, empowered });
+  // Before the behaviour: a shield that comes with a nova is already up if the nova runs into a counter.
+  applyStatuses(ctx, u, a.self, { source: u, slot });
   (behaviors[a.kind] as Behavior<AbilityKind>)(ctx, u, a, slot);
 }
 
+/** One projectile of a projectile ability, at the cursor as it is now. */
+export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">): void {
+  spawnProjectile(ctx, u, a, u.aim.x - u.x, u.aim.z - u.z, {
+    offset: rules.projectile.muzzleOffset,
+    hook: a.hook,
+    throughCompanion: a.throughCompanion,
+    abilityId: a.id,
+  });
+}
+
 const behaviors: { [K in AbilityKind]: Behavior<K> } = {
-  projectile(ctx, u, a) {
-    spawnProjectile(ctx, u, a, u.aim.x - u.x, u.aim.z - u.z, {
-      offset: rules.projectile.muzzleOffset,
-      hook: a.hook,
-      throughCompanion: a.throughCompanion,
-      abilityId: a.id,
-    });
+  projectile(ctx, u, a, slot) {
+    shoot(ctx, u, a);
+    if (a.burst && a.burst.count > 1) {
+      // The rest of the volley follows on its own clock (units.ts `volley`); nothing else starts until it is out.
+      u.burst = { slot, left: a.burst.count - 1, timer: a.burst.interval };
+      u.recovery = Math.max(u.recovery, (a.burst.count - 1) * a.burst.interval);
+    }
   },
 
   groundAoe(ctx, u, a) {
@@ -281,8 +297,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   cone(ctx, u, a) {
-    const empowered = !!a.empoweredOnHit && u.empowered > 0;
-    if (a.empoweredOnHit) u.empowered = 0;
+    const empowered = !!a.empoweredOnHit && hasStatus(u, "empowered");
+    if (a.empoweredOnHit) removeStatus(ctx, u, "empowered", "consumed");
     const onHit = empowered && a.empoweredOnHit ? a.empoweredOnHit : a.onHit;
     const half = a.halfAngleDeg * DEG;
     for (const t of hittables(ctx, u.team)) {
@@ -338,11 +354,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   nova(ctx, u, a) {
-    if (a.shield) {
-      u.shield = a.shield.amount;
-      u.shieldTime = a.shield.duration;
-      ctx.events.push({ t: "status", unit: u.id, status: "shield", duration: a.shield.duration });
-    }
     for (const t of enemiesOf(ctx.state, u.team)) {
       if (Math.hypot(t.x - u.x, t.z - u.z) < a.radius + t.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onHit, u, u.x, u.z);
     }
@@ -352,9 +363,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   counter(ctx, u, a, slot) {
-    u.counter = a.duration;
-    u.counterSlot = slot;
-    ctx.events.push({ t: "status", unit: u.id, status: "counter", duration: a.duration });
+    applyStatus(ctx, u, { id: "counter", duration: a.duration }, { slot });
   },
 
   channel(_ctx, u, a, slot) {
@@ -492,16 +501,21 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   veil(ctx, u, a, slot) {
-    u.veil = a.duration;
-    u.veilSlot = slot;
-    u.empowered = a.empowerDuration;
-    ctx.events.push({ t: "status", unit: u.id, status: "veil", duration: a.duration });
-    ctx.events.push({ t: "status", unit: u.id, status: "empowered", duration: a.empowerDuration });
+    applyStatus(ctx, u, { id: "veil", duration: a.duration }, { slot });
+    applyStatus(ctx, u, { id: "empowered", duration: a.empowerDuration });
   },
+
   hover(ctx, u, a, slot) {
-    u.hover = a.duration;
-    u.hoverSlot = slot;
-    ctx.events.push({ t: "status", unit: u.id, status: "hover", duration: a.duration });
+    applyStatus(ctx, u, { id: "hover", duration: a.duration }, { slot });
+  },
+
+  buff(ctx, u, a) {
+    const team = ctx.state.units.filter((t) => t.team === u.team && !t.dead && (t === u || Math.hypot(t.x - u.x, t.z - u.z) < a.radius + t.radius * rules.areaBodyFactor));
+    for (const t of a.radius > 0 ? team : [u]) {
+      if (a.cleanse) cleanse(ctx, t);
+      applyStatuses(ctx, t, a.status, { source: u });
+    }
+    ctx.events.push({ t: "buff", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
   },
 
   gravityWell(ctx, u, a) {
@@ -589,9 +603,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   reflect(ctx, u, a, slot) {
-    u.reflect = a.duration;
-    u.reflectSlot = slot;
-    ctx.events.push({ t: "status", unit: u.id, status: "reflect", duration: a.duration });
+    applyStatus(ctx, u, { id: "reflect", duration: a.duration }, { slot });
   },
 
   trap(ctx, u, a) {
@@ -674,6 +686,9 @@ function raiseWall(ctx: Ctx, u: ChampionUnit, source: string, x: number, z: numb
     owner: u.id,
     source,
     heldBy: -1,
+    explosive: false,
+    fuse: -1,
+    inPortal: false,
   };
   ctx.state.obstacles.push(o);
   ctx.events.push({ t: "wallRaise", id: o.id, x, z });

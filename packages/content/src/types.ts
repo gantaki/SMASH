@@ -1,6 +1,9 @@
 // Units: meters, seconds, meters/second. Angles in degrees. Colors are "#rrggbb".
 // Everything here is plain data: adding a champion, ability or companion is a data change.
 // New *mechanics* need a new `kind` here plus one behaviour in packages/sim/src/abilities.ts.
+// Status effects (stun, slow, burn, shield, ...) are described in ./statuses.ts.
+
+import type { StatusSpec } from "./statuses.ts";
 
 export type AbilitySlot = "primary" | "secondary" | "mobility" | "q" | "e" | "companion" | "ultimate";
 
@@ -24,12 +27,8 @@ export const SLOT_ROLES: Record<AbilitySlot, string> = {
 /** What happens to a target that gets hit. All fields are optional except damage. */
 export interface OnHit {
   damage: number;
-  stun?: number;
-  /** Cannot move or use mobility, can still cast. */
-  root?: number;
-  /** `fading`: a fading snare. It starts at `amount` and wears off linearly over `duration`. */
-  slow?: { amount: number; duration: number; fading?: boolean };
-  burn?: { dps: number; duration: number };
+  /** Status effects put on the target (statuses.ts), e.g. `[{ id: "stun", duration: 0.5 }]`. Only if the hit lands. */
+  status?: readonly StatusSpec[];
   /** Drags the target toward the source, stopping `stopDistance` away. */
   pull?: { stopDistance: number; duration: number };
   /**
@@ -37,6 +36,12 @@ export interface OnHit {
    * sliding over a hole in the floor or out through a broken wall is a fall into the abyss.
    */
   knockback?: { distance: number; duration: number; slamStun?: number; slamDamage?: number };
+  /**
+   * A mark that stacks on the target (one per hit, up to `maxStacks`, refreshed to `duration` by each hit). The next
+   * blow from the same champion that carries no mark of its own (another ability, a crate they sent) spends every
+   * stack for `burstDamage` each, on top of that blow's damage. Burns, zones and slams do not spend them.
+   */
+  mark?: { maxStacks: number; duration: number; burstDamage: number };
 }
 
 /** How a projectile looks; the client turns this into meshes and particles. */
@@ -89,6 +94,8 @@ interface AbilityCommon {
   castMoveMultiplier?: number;
   /** After the effect fires: seconds before another ability can start. Movement is not restricted. */
   recovery?: number;
+  /** Status effects the caster puts on itself when the ability fires (a shield with a nova, haste after a dash). */
+  self?: readonly StatusSpec[];
   /** Ability color for telegraph fills, particles and UI. */
   color: string;
   sfx?: AbilitySfx;
@@ -105,6 +112,11 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   kind: "projectile";
   /** Hook: draws a chain, pulls crates to the caster. */
   hook?: boolean;
+  /**
+   * A volley: `count` projectiles, the first when the wind-up ends and the rest `interval` seconds apart, each aimed
+   * at the cursor as it is then. Nothing else can be started until the volley is out; a stun or a shove cuts it short.
+   */
+  burst?: { count: number; interval: number };
   throughCompanion?: CompanionInteraction;
 }
 
@@ -166,7 +178,6 @@ export interface NovaAbility extends AbilityCommon {
   kind: "nova";
   radius: number;
   onHit: OnHit;
-  shield?: { amount: number; duration: number };
   cratePush?: number;
 }
 
@@ -351,7 +362,8 @@ export interface ChargeShotAbility extends AbilityCommon {
 
 /**
  * Fires a short spray in front (`cone`) and is thrown back the other way, `distance` meters in `duration` seconds,
- * along the ground: it stops at anything solid and a hole on the way is a fall. Champions are slipped past.
+ * along the ground, as a scurry does: it stops at anything solid, skims over holes on the way, and ending on one is a
+ * fall. Champions are slipped past.
  */
 export interface RecoilAbility extends AbilityCommon {
   kind: "recoil";
@@ -387,6 +399,17 @@ export interface TrapAbility extends AbilityCommon {
   onHit: OnHit;
 }
 
+/**
+ * Puts status effects on the caster, and on every ally within `radius` (0: the caster alone). `cleanse` first removes
+ * control and debuffs from all of them. A haste sprint, a team shield, a purge: all data, no new sim code.
+ */
+export interface BuffAbility extends AbilityCommon {
+  kind: "buff";
+  radius: number;
+  status: readonly StatusSpec[];
+  cleanse?: boolean;
+}
+
 /** Summons the champion's companion and sends it to the aim point. What it does there is in CompanionDef.command. */
 export interface CompanionCommandAbility extends AbilityCommon {
   kind: "companionCommand";
@@ -416,6 +439,7 @@ export type Ability =
   | RecoilAbility
   | ReflectAbility
   | TrapAbility
+  | BuffAbility
   | CompanionCommandAbility;
 
 export type AbilityKind = Ability["kind"];
@@ -521,8 +545,78 @@ export type ObstacleDef =
    * it is in the fog of war (rules.vision). Very tough; goes for the rest of the round when broken or when its floor drops.
    */
   | { kind: "concrete"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number; hp: number }
-  /** Movable. Pushed by knockbacks, pulled by hooks; hurts enemies when it flies into them. Breaks for good when its health runs out. */
-  | { kind: "crate"; x: number; z: number; radius: number; hp: number };
+  /**
+   * Movable. Pushed by knockbacks, pulled by hooks; hurts enemies when it flies into them. Breaks for good when its health runs out.
+   * `explosive`: a powder barrel. When its health runs out it burns for rules.barrel.fuse seconds (still movable), then blows up.
+   */
+  | { kind: "crate"; x: number; z: number; radius: number; hp: number; explosive?: boolean }
+  /** Bumper (round, cannot be broken): touching it kicks you away; a body shoved into it bounces off further instead of slamming (rules.bumper). */
+  | { kind: "bumper"; x: number; z: number; radius: number }
+  /** Low spiked wall (oriented box): like wood, but a slam into it hurts more (rules.spikes). Does not block sight. */
+  | { kind: "spikes"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number; hp: number };
+
+/**
+ * What a floor tile is made of. Stone is the default everywhere; the others are laid out by patches (the training
+ * range's mechanics lab for now, GAME_DESIGN §2.6). Effects apply to whatever has its centre over the tile and is on the ground.
+ */
+export type SurfaceKind = "stone" | "ice" | "water" | "mud" | "glass" | "grate" | "hot" | "conveyor" | "grass" | "pit";
+
+export interface SurfaceDef {
+  nameRu: string;
+  descriptionRu: string;
+  /** Multiplies move speed. */
+  speed: number;
+  /** Multiplies acceleration and deceleration time: more is slipperier. */
+  traction: number;
+  /** Multiplies the distance of a knockback that starts here. */
+  knockback: number;
+  /** Multiplies the friction of a crate sliding here. */
+  crateFriction: number;
+  /** Tile health at round start, as a share of arena.floor.hp. 0: a hole from the start. */
+  hp: number;
+  /** Ground strikes do not damage it. */
+  indestructible?: boolean;
+  /** Health the tile loses per second for every champion standing on it. */
+  wear?: number;
+  /** Champions standing on it burn. */
+  burn?: { dps: number; duration: number };
+  /** Puts out a burn. */
+  douse?: boolean;
+  /** Carries units and crates along the patch's direction at this speed, m/s. */
+  flow?: number;
+  /** A unit standing in it is unseen by enemies further than this (fog of war, rules like a veil). */
+  hideRange?: number;
+}
+
+/** A piece of the floor made of one surface. Tiles whose centre is inside get it; later patches cover earlier ones. */
+export type SurfacePatch =
+  | { surface: SurfaceKind; shape: "circle"; x: number; z: number; radius: number }
+  /** `flowDeg`: direction a conveyor carries, 0 = +z, 90 = +x. */
+  | { surface: SurfaceKind; shape: "rect"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number; flowDeg?: number };
+
+/** Two-way gate: whatever enters one ring comes out of the other with the same offset and velocity (units, crates, projectiles). */
+export interface PortalDef {
+  a: Vec2Data;
+  b: Vec2Data;
+  radius: number;
+}
+
+/** Jump pad: a champion that steps on it is thrown to `to` through the air (holes do not matter until it lands). */
+export interface JumpPadDef {
+  x: number;
+  z: number;
+  radius: number;
+  to: Vec2Data;
+  airTime: number;
+}
+
+/** A layout that replaces the arena's own obstacles and paints its floor: the training range's mechanics lab. */
+export interface LabConfig {
+  surfaces: readonly SurfacePatch[];
+  obstacles: readonly ObstacleDef[];
+  portals: readonly PortalDef[];
+  pads: readonly JumpPadDef[];
+}
 
 /**
  * The floor is a round slab in the middle with rings of tiles around it, out to the arena radius. Every tile has
@@ -612,7 +706,8 @@ export interface SuddenDeathConfig {
     openWarn: number;
     damage: number;
     tickInterval: number;
-    slow?: { amount: number; duration: number };
+    /** Status effects each eruption tick puts on who stands over it. */
+    status?: readonly StatusSpec[];
   };
 }
 
@@ -643,7 +738,6 @@ export interface MatchRules {
    * `structureDamage` is what the wall, pillar or rim section takes from the body thrown into it.
    */
   slam: { stun: number; damage: number; structureDamage: number; crateImpulse: number };
-  burn: { tickInterval: number };
   /** Area effects reach a target's centre within their radius plus this fraction of the target's radius. */
   areaBodyFactor: number;
   projectile: {
@@ -701,6 +795,12 @@ export interface MatchRules {
     /** Wood damage per m/s when a crate rams a wall. */
     crateRamDamagePerSpeed: number;
   };
+  /** Touching a bumper kicks a unit `kick` m away; a body shoved into one bounces back `bounce` m instead of slamming. */
+  bumper: { kick: number; bounce: number; duration: number };
+  /** Extra damage of a slam into a spiked wall. */
+  spikes: { slamDamage: number };
+  /** Powder barrel (explosive crate): burns `fuse` s once broken, then blows up. */
+  barrel: { fuse: number; radius: number; onHit: OnHit; structureDamage: number; floorRadius: number; floorDamage: number };
 }
 
 /** Runtime multipliers for feel tuning (training mode panel). 1 everywhere in real matches. */

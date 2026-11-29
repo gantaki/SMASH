@@ -39,7 +39,7 @@ export const hound: CompanionDef = {
   command: {
     kind: "pounce",
     maxRange: 11,
-    onHit: { damage: 8, root: 0.8 },
+    onHit: { damage: 8, status: [{ id: "root", duration: 0.8 }] },
     engageTime: 3,
     searchRange: 5,
     searchEngageTime: 2,
@@ -126,7 +126,7 @@ export const owl: CompanionDef = {
       speed: 12,
       range: 9,
       radius: 0.22,
-      onHit: { damage: 3, slow: { amount: 0.2, duration: 0.5, fading: true } },
+      onHit: { damage: 3, status: [{ id: "slow", amount: 0.2, duration: 0.5, fading: true }] },
       visual: { core: "#f4f0dc", glow: "#e455c8", size: 0.13 },
       cratePush: 1,
     },

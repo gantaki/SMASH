@@ -4,8 +4,10 @@
 
 import * as THREE from "three";
 import { arena } from "@smash/content";
-import { floorTiles, rimArc, type FloorTile, type MatchState } from "@smash/sim";
-import { G, TAU, rand, std } from "./gfx.ts";
+import { floorTiles, labOn, rimArc, surfaceOfTile, tileFlow, tileMaxHp, type FloorTile, type MatchState } from "@smash/sim";
+import type { SurfaceKind } from "@smash/content";
+import { G, TAU, rand } from "./gfx.ts";
+import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 
 /** How thick the slabs are (thick enough to read as a slab from above when a neighbour is gone), and how far down the rim's foundation goes. */
 export const FLOOR_DEPTH = 1.1;
@@ -15,11 +17,15 @@ const ARC_STEP = (6 * Math.PI) / 180;
 const GRAVITY = 26;
 /** Dropped tiles are removed once they are this deep: far out of sight. */
 const GONE_BELOW = -70;
+/** Where a broken wall block is parked. */
+const OUT_OF_SIGHT = -1000;
 const RIM_BLOCKS = 2;
 const RIM_FRESH = new THREE.Color(0xffffff);
-const RIM_WORN = new THREE.Color(0x6b3a22);
+const RIM_WORN = new THREE.Color(0x5a4334);
+/** The wall's stone: darker than the paving, so the edge of the arena reads at a glance. */
+const RIM_STONE = 0x6a5848;
 /** Tint of a slab's cut faces: lighter than the abyss below, so the thickness shows at the edge of a hole. */
-const SIDE: [number, number, number] = [0.62, 0.5, 0.42];
+const SIDE: [number, number, number] = [0.58, 0.5, 0.44];
 const HOT = new THREE.Color(0xff5a1f);
 
 /** What a tile looks like right now: 0–3 = standing, more cracked as health goes; then about to drop; then gone. */
@@ -140,28 +146,146 @@ function tilePath(g: CanvasRenderingContext2D, t: FloorTile, k: number, m: numbe
   g.closePath();
 }
 
-/** The sandstone paving, one slab per tile, so the seams in the picture are where the floor comes apart. */
+/**
+ * The paving, one slab per tile, so the seams in the picture are where the floor comes apart. Greyed stone in a
+ * narrow range of values (ART_STYLE §8): the champions, telegraphs and cracks are what stands out on it, and the seams
+ * are an ink line rather than a black grid.
+ */
 function paintBase(g: CanvasRenderingContext2D, S: number): void {
   const m = S / 2;
   const k = m / arena.radius;
   const grd = g.createRadialGradient(m, m, 0, m, m, m);
-  grd.addColorStop(0, "#c99a63");
-  grd.addColorStop(0.65, "#b5834f");
-  grd.addColorStop(1, "#8a5a30");
+  grd.addColorStop(0, "#a08f77");
+  grd.addColorStop(0.65, "#93826a");
+  grd.addColorStop(1, "#776753");
   g.fillStyle = grd;
   g.fillRect(0, 0, S, S);
-  g.lineWidth = 3;
+  g.lineWidth = 2.2;
+  g.lineJoin = "round";
   for (const t of floorTiles) {
     tilePath(g, t, k, m);
-    g.fillStyle = Math.random() < 0.5 ? `rgba(255,236,200,${rand(0.02, 0.09)})` : `rgba(80,44,18,${rand(0.03, 0.11)})`;
+    g.fillStyle = Math.random() < 0.5 ? `rgba(250,240,222,${rand(0.02, 0.06)})` : `rgba(60,46,34,${rand(0.02, 0.07)})`;
     g.fill();
-    g.strokeStyle = "rgba(60,32,12,.6)";
+    g.strokeStyle = "rgba(46,21,25,.42)";
     g.stroke();
   }
-  for (let i = 0; i < 11000; i++) {
-    g.fillStyle = Math.random() < 0.5 ? "rgba(255,238,205,.08)" : "rgba(70,38,14,.1)";
+  // A little paper grain, not speckle.
+  for (let i = 0; i < 5000; i++) {
+    g.fillStyle = Math.random() < 0.5 ? "rgba(250,240,222,.05)" : "rgba(46,30,22,.06)";
     g.fillRect(Math.random() * S, Math.random() * S, 2, 2);
   }
+}
+
+/** Colour of each lab surface laid over the sandstone (stone and pits are not painted). */
+const SURFACE_FILL: Partial<Record<SurfaceKind, string>> = {
+  ice: "rgba(232,246,255,.95)",
+  water: "rgba(70,140,200,.8)",
+  mud: "rgba(84,58,34,.9)",
+  glass: "rgba(64,170,205,.62)",
+  grate: "rgba(58,64,72,.95)",
+  hot: "rgba(120,30,12,.92)",
+  conveyor: "rgba(92,98,108,.95)",
+  grass: "rgba(78,140,58,.92)",
+};
+
+/** Paints the lab's surfaces over the paving: a fill per tile and a texture that says what it does. */
+function paintSurfaces(g: CanvasRenderingContext2D, state: MatchState, k: number, m: number): void {
+  floorTiles.forEach((t, i) => {
+    const kind = surfaceOfTile(state, i);
+    const fill = SURFACE_FILL[kind];
+    if (!fill) return;
+    g.save();
+    tilePath(g, t, k, m);
+    g.fillStyle = fill;
+    g.fill();
+    g.clip();
+    const cx = m + t.x * k;
+    const cz = m - t.z * k;
+    const s = 1.4 * k;
+    if (kind === "ice" || kind === "glass") {
+      // Ice: soft frosty streaks. Glass: sharp glints and a dark frame, so the two never read alike.
+      g.strokeStyle = kind === "ice" ? "rgba(150,200,230,.55)" : "rgba(235,252,255,.95)";
+      g.lineWidth = kind === "ice" ? 3 : 1.5;
+      if (kind === "glass") {
+        g.save();
+        tilePath(g, t, k, m);
+        g.lineWidth = 5;
+        g.strokeStyle = "rgba(10,60,80,.7)";
+        g.stroke();
+        g.restore();
+      }
+      for (let j = -1; j <= 1; j++) {
+        g.beginPath();
+        g.moveTo(cx - s + j * s * 0.6, cz + s);
+        g.lineTo(cx + s + j * s * 0.6, cz - s);
+        g.stroke();
+      }
+    } else if (kind === "water") {
+      g.strokeStyle = "rgba(200,235,255,.6)";
+      g.lineWidth = 2;
+      for (let j = -1; j <= 1; j++) {
+        g.beginPath();
+        g.arc(cx + hash(i + j) * 6, cz + j * s * 0.45, s * 0.35, Math.PI * 0.15, Math.PI * 0.85);
+        g.stroke();
+      }
+    } else if (kind === "mud") {
+      g.fillStyle = "rgba(40,24,10,.6)";
+      for (let j = 0; j < 4; j++) {
+        g.beginPath();
+        g.ellipse(cx + (hash(i * 3 + j) - 0.5) * s, cz + (hash(i * 5 + j) - 0.5) * s, s * 0.22, s * 0.14, hash(i + j) * TAU, 0, TAU);
+        g.fill();
+      }
+    } else if (kind === "grate") {
+      g.strokeStyle = "rgba(150,160,170,.9)";
+      g.lineWidth = 2;
+      for (let j = -3; j <= 3; j++) {
+        g.beginPath();
+        g.moveTo(cx + j * s * 0.3, cz - s);
+        g.lineTo(cx + j * s * 0.3, cz + s);
+        g.moveTo(cx - s, cz + j * s * 0.3);
+        g.lineTo(cx + s, cz + j * s * 0.3);
+        g.stroke();
+      }
+    } else if (kind === "hot") {
+      g.strokeStyle = "rgba(255,140,40,.85)";
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.moveTo(cx - s * 0.6, cz - s * 0.3);
+      g.lineTo(cx, cz + s * 0.1);
+      g.lineTo(cx + s * 0.5, cz - s * 0.4);
+      g.moveTo(cx, cz + s * 0.1);
+      g.lineTo(cx + s * 0.1, cz + s * 0.6);
+      g.stroke();
+    } else if (kind === "conveyor") {
+      // Chevrons pointing the way it carries. Canvas y runs toward -z.
+      const a = tileFlow(state, i);
+      const dx = Math.sin(a);
+      const dz = -Math.cos(a);
+      g.strokeStyle = "rgba(255,206,60,.95)";
+      g.lineWidth = 4;
+      for (const off of [-0.35, 0.35]) {
+        const tx = cx + dx * off * s;
+        const tz = cz + dz * off * s;
+        g.beginPath();
+        g.moveTo(tx - dx * s * 0.25 - dz * s * 0.3, tz - dz * s * 0.25 + dx * s * 0.3);
+        g.lineTo(tx, tz);
+        g.lineTo(tx - dx * s * 0.25 + dz * s * 0.3, tz - dz * s * 0.25 - dx * s * 0.3);
+        g.stroke();
+      }
+    } else if (kind === "grass") {
+      g.strokeStyle = "rgba(170,220,110,.8)";
+      g.lineWidth = 2;
+      for (let j = 0; j < 9; j++) {
+        const x = cx + (hash(i * 7 + j) - 0.5) * s * 1.4;
+        const z = cz + (hash(i * 11 + j) - 0.5) * s * 1.4;
+        g.beginPath();
+        g.moveTo(x, z + 4);
+        g.lineTo(x + (hash(i + j * 13) - 0.5) * 6, z - 7);
+        g.stroke();
+      }
+    }
+    g.restore();
+  });
 }
 
 /** Cracks over one tile: more and darker as `level` (1–3) goes up. */
@@ -203,7 +327,7 @@ function paintCracks(g: CanvasRenderingContext2D, t: FloorTile, index: number, l
 }
 
 interface LooseTile {
-  mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshToonMaterial>;
   falling: boolean;
   vy: number;
   spin: THREE.Vector3;
@@ -211,8 +335,8 @@ interface LooseTile {
 
 export class Floor {
   readonly group = new THREE.Group();
-  private readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
-  private readonly material: THREE.MeshStandardMaterial;
+  private readonly mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshToonMaterial>;
+  private readonly material: THREE.MeshToonMaterial;
   private readonly texture: THREE.CanvasTexture;
   private readonly canvas: HTMLCanvasElement;
   private readonly base: HTMLCanvasElement;
@@ -225,6 +349,8 @@ export class Floor {
   private readonly rim: THREE.InstancedMesh;
   private readonly rimShown: number[] = [];
   private readonly dummy = new THREE.Object3D();
+  /** Whether the base picture shows the lab's surfaces (repainted when the training range switches it). */
+  private lab = false;
   private readonly color = new THREE.Color();
 
   constructor() {
@@ -249,20 +375,28 @@ export class Floor {
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.anisotropy = 8;
-    this.material = std(0xffffff, { map: this.texture, roughness: 0.95, vertexColors: true });
+    this.material = Floor.paving(this.texture);
     this.mesh = new THREE.Mesh(geometry, this.material);
     this.mesh.receiveShadow = true;
     this.group.add(this.mesh);
 
     // The wall: two blocks per section, standing on a foundation that hangs on the side of the outer tiles.
     const n = arena.rim.segments * RIM_BLOCKS;
-    this.rim = new THREE.InstancedMesh(G.box, std(0x9a6a42, { roughness: 0.9 }), n);
+    this.rim = new THREE.InstancedMesh(G.box, toon(RIM_STONE), n);
     this.rim.castShadow = this.rim.receiveShadow = true;
     for (let s = 0; s < arena.rim.segments; s++) {
       this.rimShown.push(-1);
       for (let k = 0; k < RIM_BLOCKS; k++) this.rim.setColorAt(s * RIM_BLOCKS + k, RIM_FRESH);
     }
+    addInk(this.rim, inkMaterial(ENV_INK), true);
     this.group.add(this.rim);
+  }
+
+  /** The slabs' material: cel-shaded, the picture laid over the top, vertex colours darkening the cut faces. */
+  private static paving(map: THREE.Texture): THREE.MeshToonMaterial {
+    const m = toon(0xffffff, map);
+    m.vertexColors = true;
+    return m;
   }
 
   /** Top of wall block `k` of a section, for effects. */
@@ -281,7 +415,8 @@ export class Floor {
       // A worn section sags and darkens; a broken one is gone.
       const h = blk.height * (1 - 0.3 * worn);
       const d = this.dummy;
-      d.position.set(blk.x, (h - FLOOR_DEPTH) / 2, blk.z);
+      // A broken block also drops far out of sight: collapsed to a point, its outline would still leave a dot.
+      d.position.set(blk.x, hp > 0 ? (h - FLOOR_DEPTH) / 2 : OUT_OF_SIGHT, blk.z);
       d.rotation.set(0, blk.angle, 0);
       const w = (TAU * (arena.radius + 0.45)) / (arena.rim.segments * RIM_BLOCKS);
       d.scale.set(hp > 0 ? w * 1.02 : 0, hp > 0 ? h + FLOOR_DEPTH : 0, hp > 0 ? 0.9 : 0);
@@ -306,8 +441,9 @@ export class Floor {
     const t = floorTiles[tile]!;
     const b = emptyBuffers();
     addTile(b, t, t.x, t.z);
-    const material = this.material.clone();
-    material.emissive = HOT.clone();
+    // A fresh material rather than a clone: a clone drops the toon shader hooks.
+    const material = Floor.paving(this.texture);
+    material.emissive.copy(HOT);
     material.emissiveIntensity = 0;
     const mesh = new THREE.Mesh(toGeometry(b), material);
     mesh.position.set(t.x, 0, t.z);
@@ -344,9 +480,27 @@ export class Floor {
     const left = new Map<number, number>();
     for (const c of crumbling) left.set(c.tile, c.time);
     let dirty = false;
+    if (labOn(state) !== this.lab) {
+      this.lab = labOn(state);
+      const g = this.base.getContext("2d")!;
+      paintBase(g, TEXTURE_SIZE);
+      if (this.lab) paintSurfaces(g, state, TEXTURE_SIZE / 2 / arena.radius, TEXTURE_SIZE / 2);
+      dirty = true;
+    }
     for (let i = 0; i < floorTiles.length; i++) {
       const h = hp[i]!;
-      const want = h > 0 ? Math.min(3, Math.floor((1 - h / arena.floor.hp) * 3 + 0.999)) : left.has(i) ? CRUMBLING : GONE;
+      const max = tileMaxHp(state, i);
+      if (max <= 0) {
+        // A pit by design: no tile there from the start, so nothing to watch fall.
+        if (this.shown[i] !== GONE) {
+          this.shown[i] = GONE;
+          this.setStanding(i, false);
+          this.removeLoose(i);
+          dirty = true;
+        }
+        continue;
+      }
+      const want = h > 0 ? Math.min(3, Math.floor((1 - h / max) * 3 + 0.999)) : left.has(i) ? CRUMBLING : GONE;
       const was = this.shown[i]!;
       if (want === was) continue;
       this.shown[i] = want;

@@ -4,7 +4,9 @@ import { arena, getChampion, rules, type OnHit } from "@smash/content";
 import type { Ctx } from "./context.ts";
 import { floorTiles, rimPenetration, rimPoint, solidAt, tileAt } from "./floor.ts";
 import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
+import { surfaceAt, tileIndestructible } from "./surfaces.ts";
 import { championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
+import { addMark, applyStatus, applyStatuses, clearStatuses, hasStatus, isInvulnerable, isUnstoppable, markStacks, removeStatus, stanceAbility, statusOf } from "./status.ts";
 
 export type Target = Unit | "orb";
 
@@ -34,17 +36,10 @@ export interface HurtOptions {
 const fighting = (ctx: Ctx): boolean => ctx.state.phase === "fight";
 
 /** Units that crowd control can affect right now. */
-export const controllable = (u: Unit): boolean => !u.dead && !(u.kind === "champion" && isUnstoppable(u));
+export const controllable = (u: Unit): boolean => !u.dead && !isUnstoppable(u);
 
 /** Units that can be shoved, dragged or carried right now: controllable, and not floating. */
-export const movable = (u: Unit): boolean => controllable(u) && !(u.kind === "champion" && u.hover > 0);
-
-export function isUnstoppable(u: ChampionUnit): boolean {
-  if (u.brace) return true;
-  if (!u.channel) return false;
-  const a = getChampion(u.champion).abilities[u.channel.slot];
-  return a?.kind === "channel" && a.unstoppable;
-}
+export const movable = (u: Unit): boolean => controllable(u) && !hasStatus(u, "hover");
 
 export function cancelCast(ctx: Ctx, u: Unit, reason: "cancelled" | "interrupted" = "interrupted"): void {
   if (u.kind !== "champion" || !u.cast) return;
@@ -55,6 +50,16 @@ export function cancelCast(ctx: Ctx, u: Unit, reason: "cancelled" | "interrupted
 
 function addEnergy(u: ChampionUnit, amount: number): void {
   u.energy = Math.min(rules.energy.max, u.energy + amount);
+}
+
+/** Restores health, up to the maximum. Returns how much was actually healed. */
+export function heal(ctx: Ctx, u: Unit, amount: number, source: Unit | null): number {
+  if (u.dead || amount <= 0 || !fighting(ctx)) return 0;
+  const healed = Math.min(amount, u.maxHp - u.hp);
+  if (healed <= 0) return 0;
+  u.hp += healed;
+  ctx.events.push({ t: "heal", unit: u.id, source: creditOf(ctx.state, source ?? undefined)?.id ?? -1, amount: healed, x: u.x, z: u.z });
+  return healed;
 }
 
 /**
@@ -85,6 +90,9 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   const until = state.roundTime + rules.vision.revealTime;
   if (!dot) for (const who of [source, credit]) if (who) who.revealUntil = until;
 
+  // Invulnerable (or braced): nothing gets through.
+  if (target.kind === "companion" && isInvulnerable(target)) return false;
+
   if (target.kind === "companion") {
     target.revealUntil = until;
     target.hp -= damage;
@@ -94,28 +102,24 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     return true;
   }
 
-  // Braced: nothing gets through.
-  if (target.brace) return false;
+  // Invulnerable (or braced): nothing gets through.
+  if (isInvulnerable(target)) return false;
 
-  if (target.counter > 0 && !dot && source && source !== target) {
+  if (hasStatus(target, "counter") && !dot && source && source !== target) {
     counterHit(ctx, target, source);
     return false;
   }
 
   let absorbed = 0;
-  if (target.shield > 0) {
-    absorbed = Math.min(target.shield, damage);
-    target.shield -= absorbed;
+  const shield = statusOf(target, "shield");
+  if (shield && shield.amount > 0) {
+    absorbed = Math.min(shield.amount, damage);
+    shield.amount -= absorbed;
     damage -= absorbed;
-    if (target.shield <= 0) target.shieldTime = 0;
+    if (shield.amount <= 0) removeStatus(ctx, target, "shield", "broken");
   }
   // A direct hit or a blow shows where a veiled champion is; burns and zones do not. The ambush it was saving goes with it.
-  if ((!dot || opts.blow) && target.veil > 0) {
-    target.veil = 0;
-    target.veilSlot = null;
-    target.empowered = 0;
-    events.push({ t: "unveil", unit: target.id });
-  }
+  if ((!dot || opts.blow) && hasStatus(target, "veil")) breakVeil(ctx, target, true);
   target.hp -= damage;
   target.revealUntil = until;
   target.lastHurtAt = state.roundTime;
@@ -128,14 +132,23 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   return true;
 }
 
+/**
+ * A veiled champion is seen again (VeilAbility). `loseAmbush`: the empowered strike the veil was saving goes too
+ * (it is kept only when the champion opens with that very strike).
+ */
+export function breakVeil(ctx: Ctx, u: ChampionUnit, loseAmbush: boolean): void {
+  if (!hasStatus(u, "veil")) return;
+  removeStatus(ctx, u, "veil", "broken");
+  if (loseAmbush) removeStatus(ctx, u, "empowered", "broken");
+  ctx.events.push({ t: "unveil", unit: u.id });
+}
+
 function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
-  const a = t.counterSlot ? getChampion(t.champion).abilities[t.counterSlot] : undefined;
-  t.counter = 0;
-  t.counterSlot = null;
+  const a = stanceAbility(t, "counter");
+  removeStatus(ctx, t, "counter", "consumed");
   ctx.events.push({ t: "counter", unit: t.id, attacker: source.id });
-  if (a?.kind !== "counter") return;
-  t.empowered = a.empowerDuration;
-  ctx.events.push({ t: "status", unit: t.id, status: "empowered", duration: a.empowerDuration });
+  if (!a) return;
+  applyStatus(ctx, t, { id: "empowered", duration: a.empowerDuration });
   if (!source.dead && Math.hypot(source.x - t.x, source.z - t.z) < a.punishRange) {
     applyOnHit(ctx, source, a.punish, t, t.x, t.z, { dot: true, blow: true });
   }
@@ -144,6 +157,7 @@ function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
 function companionDie(ctx: Ctx, c: CompanionUnit, credit: ChampionUnit | undefined): void {
   c.hp = 0;
   c.dead = true;
+  clearStatuses(c);
   c.respawn = rules.companion.respawn;
   c.forced = null;
   c.target = -1;
@@ -199,11 +213,7 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   u.dash = null;
   u.scurry = null;
   u.brace = null;
-  u.hover = 0;
-  u.veil = 0;
-  u.veilSlot = null;
-  u.reflect = 0;
-  u.reflectSlot = null;
+  clearStatuses(u);
   u.buffer = null;
   ctx.events.push({ t: "death", unit: u.id });
 }
@@ -221,49 +231,11 @@ function breakOrb(ctx: Ctx): void {
   events.push({ t: "orbBreak", by: winner && !winner.dead ? winner.id : -1, heal: arena.orb.reward.heal, energy: arena.orb.reward.energy });
 }
 
-// ---------- status effects ----------
+// ---------- status effects (status.ts) ----------
 
-export function stun(ctx: Ctx, t: Unit, duration: number): void {
-  if (!controllable(t)) return;
-  clearGroundDash(t);
-  t.stun = Math.max(t.stun, duration);
-  cancelCast(ctx, t);
-  ctx.events.push({ t: "status", unit: t.id, status: "stun", duration });
-}
-
-/** How strong the unit's slow is right now (0..1). A fading snare wears off linearly. */
-export const currentSlow = (u: Unit): number =>
-  u.slow <= 0 ? 0 : u.slowFading && u.slowTotal > 0 ? u.slowAmount * (u.slow / u.slowTotal) : u.slowAmount;
-
-/** Move speed multiplier from slows. */
-export const slowFactor = (u: Unit): number => 1 - currentSlow(u);
-
-/** Slows do not stack: the stronger one at the moment of the hit wins, so a light snare never replaces a heavy slow. */
-export function slow(ctx: Ctx, t: Unit, amount: number, duration: number, fading = false): void {
-  if (!controllable(t)) return;
-  const now = currentSlow(t);
-  if (amount < now) return;
-  // Re-applying an equal flat slow keeps whichever lasts longer.
-  t.slow = !fading && !t.slowFading && amount === now ? Math.max(t.slow, duration) : duration;
-  t.slowAmount = amount;
-  t.slowTotal = t.slow;
-  t.slowFading = fading;
-  ctx.events.push({ t: "status", unit: t.id, status: "slow", duration });
-}
-
-export function root(ctx: Ctx, t: Unit, duration: number): void {
-  if (!controllable(t)) return;
-  t.root = Math.max(t.root, duration);
-  ctx.events.push({ t: "status", unit: t.id, status: "root", duration });
-}
-
-export function burn(ctx: Ctx, t: Unit, dps: number, duration: number, source: Unit | null): void {
-  if (t.kind !== "champion" || t.dead) return;
-  t.burn = duration;
-  t.burnDps = dps;
-  t.burnSource = creditOf(ctx.state, source ?? undefined)?.id ?? -1;
-  t.burnTick = rules.burn.tickInterval;
-  ctx.events.push({ t: "status", unit: t.id, status: "burn", duration });
+/** A stun: the one status the sim puts on by itself (a slam). `source` is credited if it stops a dash over a hole. */
+export function stun(ctx: Ctx, t: Unit, duration: number, source: Unit | null = null): void {
+  applyStatus(ctx, t, { id: "stun", duration }, { source });
 }
 
 /**
@@ -286,7 +258,9 @@ export function knock(
   if (!movable(t)) return;
   clearGroundDash(t);
   const weight = t.kind === "champion" && !carried ? getChampion(t.champion).stats.weight : 1;
-  const d = distance / weight;
+  // Ice carries a shove further, mud cuts it short (the surface where the shove starts). A carry keeps pace with
+  // the charge that carries it, so neither weight nor the floor changes it.
+  const d = carried ? distance : (distance / weight) * surfaceAt(ctx.state, t.x, t.z).knockback;
   t.forced = {
     vx: (nx * d) / duration,
     vz: (nz * d) / duration,
@@ -295,12 +269,14 @@ export function knock(
     source: creditOf(ctx.state, source ?? undefined)?.id ?? -1,
     slamStun: slamStun || rules.slam.stun,
     slamDamage,
+    skim: carried,
   };
   cancelCast(ctx, t);
 }
 
 /**
- * Drags `t` toward the point, stopping `stopDistance` short of it. Pulls do not slam, but a drag over a hole is a fall.
+ * Yanks `t` toward the point, stopping `stopDistance` short of it. Pulls do not slam, and fly over holes: only the
+ * spot where the pull ends has to be floor.
  * `source`: champion credited if it is (-1 when a champion pulls itself).
  */
 export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: number, duration: number, source = -1): void {
@@ -310,7 +286,7 @@ export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: 
   const dz = toZ - t.z;
   const d = Math.hypot(dx, dz) || 1;
   const go = Math.max(0, d - stopDistance);
-  t.forced = { vx: ((dx / d) * go) / duration, vz: ((dz / d) * go) / duration, time: duration, kind: "pull", source, slamStun: 0, slamDamage: 0 };
+  t.forced = { vx: ((dx / d) * go) / duration, vz: ((dz / d) * go) / duration, time: duration, kind: "pull", source, slamStun: 0, slamDamage: 0, skim: true };
   cancelCast(ctx, t);
 }
 
@@ -329,7 +305,8 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       if (!pen) continue;
       t.x += pen.nx * pen.depth;
       t.z += pen.nz * pen.depth;
-      slam(ctx, t, pen.nx, pen.nz, o, -1);
+      if (o.kind === "bumper") bounceOffBumper(ctx, t, pen.nx, pen.nz, o);
+      else slam(ctx, t, pen.nx, pen.nz, o, -1);
       return;
     }
     for (const u of ctx.state.units) {
@@ -356,13 +333,27 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       return;
     }
   }
-  if (f.time <= FORCED_EPS) t.forced = null;
+  if (f.time <= FORCED_EPS) {
+    // A pull or a carry that ends over a hole is a fall credited to whoever moved them (terrain.ts reads draggedBy).
+    if (f.skim) t.draggedBy = f.source;
+    t.forced = null;
+  }
+}
+
+/** Thrown into a bumper: no slam, it sends the body back out further, still credited to whoever threw it. */
+function bounceOffBumper(ctx: Ctx, t: Unit, nx: number, nz: number, o: Obstacle): void {
+  const source = t.forced && t.forced.source >= 0 ? (unitById(ctx.state, t.forced.source) ?? null) : null;
+  t.forced = null;
+  knock(ctx, t, nx, nz, rules.bumper.bounce, rules.bumper.duration, source);
+  ctx.events.push({ t: "bumper", id: o.id, unit: t.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius });
 }
 
 /** `rimSegment`: the section of the arena wall that was hit, or -1 when it was an obstacle. */
 function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | null, rimSegment: number): void {
   const f = t.forced!;
   t.forced = null;
+  // A carry that ends against something next to a hole: the fall is the carrier's, as at the normal end of moveForced.
+  if (f.skim) t.draggedBy = f.source;
   const source = f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null;
   // The body breaks what it is thrown into: the next shove the same way may go through.
   if (obstacle) damageObstacle(ctx, obstacle, rules.slam.structureDamage);
@@ -374,11 +365,12 @@ function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | nu
     obstacle.pusherTeam = source ? source.team : -1;
   }
   ctx.events.push({ t: "slam", unit: t.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius });
-  stun(ctx, t, f.slamStun);
+  stun(ctx, t, f.slamStun, source);
   // Inside a Colosseum the wall hits back harder.
   let factor = 1;
   for (const a of ctx.state.arenas) if (Math.hypot(t.x - a.x, t.z - a.z) < a.radius) factor = Math.max(factor, a.slamMultiplier);
-  hurt(ctx, t, (rules.slam.damage + f.slamDamage) * factor, source, { dot: true, blow: true });
+  const spikes = obstacle?.kind === "spikes" ? rules.spikes.slamDamage : 0;
+  hurt(ctx, t, (rules.slam.damage + f.slamDamage + spikes) * factor, source, { dot: true, blow: true });
 }
 
 /**
@@ -386,12 +378,18 @@ function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | nu
  * pull drags toward it. Returns false if the hit did not land (see hurt()).
  */
 export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit | null, ox: number, oz: number, opts: HurtOptions = {}): boolean {
-  if (!hurt(ctx, target, onHit.damage, source, { ...opts, from: opts.from ?? { x: ox, z: oz } })) return false;
+  const bonus = markBonus(ctx, target, onHit, source, opts);
+  // Read before the hit: a blow that kills clears the target's statuses.
+  const owner = creditOf(ctx.state, source ?? undefined)?.id ?? -1;
+  const stacks = bonus > 0 && target !== "orb" ? markStacks(target, owner) : 0;
+  if (!hurt(ctx, target, onHit.damage + bonus, source, { ...opts, from: opts.from ?? { x: ox, z: oz } })) return false;
   if (target === "orb") return true;
-  if (onHit.stun) stun(ctx, target, onHit.stun);
-  if (onHit.slow) slow(ctx, target, onHit.slow.amount, onHit.slow.duration, onHit.slow.fading);
-  if (onHit.root) root(ctx, target, onHit.root);
-  if (onHit.burn) burn(ctx, target, onHit.burn.dps, onHit.burn.duration, source);
+  if (bonus > 0) {
+    ctx.events.push({ t: "markBurst", unit: target.id, source: owner, stacks, amount: bonus, x: target.x, z: target.z });
+    removeStatus(ctx, target, "mark", "consumed");
+  }
+  if (onHit.mark) addMark(ctx, target, onHit.mark, source);
+  applyStatuses(ctx, target, onHit.status, { source });
   if (onHit.pull) pull(ctx, target, ox, oz, onHit.pull.stopDistance, onHit.pull.duration, creditOf(ctx.state, source ?? undefined)?.id ?? -1);
   if (onHit.knockback) {
     const dx = target.x - ox;
@@ -403,12 +401,42 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   return true;
 }
 
+/**
+ * Extra damage a blow deals by spending the marks its champion left on the target (OnHit.mark): only an on-hit blow
+ * that carries no mark of its own (an ability, a crate, a punish), not a burn or a zone tick. A slam is not an on-hit:
+ * the shove that caused it has already spent the marks.
+ */
+function markBonus(ctx: Ctx, target: Target, onHit: OnHit, source: Unit | null, opts: HurtOptions): number {
+  if (target === "orb" || onHit.mark || (opts.dot && !opts.blow)) return 0;
+  const credit = creditOf(ctx.state, source ?? undefined);
+  const stacks = credit ? markStacks(target, credit.id) : 0;
+  if (!credit || stacks <= 0) return 0;
+  return stacks * (markSpecOf(credit)?.burstDamage ?? 0);
+}
+
+/** The mark a champion's kit puts on (OnHit.mark), if any: its numbers say what a stack is worth. */
+function markSpecOf(u: ChampionUnit): OnHit["mark"] {
+  for (const a of Object.values(getChampion(u.champion).abilities)) {
+    const onHit = a && "onHit" in a ? (a.onHit as OnHit) : undefined;
+    if (onHit?.mark) return onHit.mark;
+  }
+  return undefined;
+}
+
 // ---------- the arena taking damage ----------
 
 /** Walls, pillars and crates lose health and break. Nothing is rebuilt during a round; a raised wall is taken off the field. */
 export function damageObstacle(ctx: Ctx, o: Obstacle, damage: number): void {
-  if (!o.alive || !fighting(ctx)) return;
+  if (!o.alive || !fighting(ctx) || o.kind === "bumper") return;
+  // A lit barrel is past caring: it is about to go.
+  if (o.explosive && o.fuse >= 0) return;
   o.hp -= damage;
+  if (o.hp <= 0 && o.explosive) {
+    o.hp = 0;
+    o.fuse = rules.barrel.fuse;
+    ctx.events.push({ t: "barrelLit", id: o.id, x: o.x, z: o.z });
+    return;
+  }
   if (o.hp <= 0) {
     o.alive = false;
     o.hp = 0;
@@ -456,7 +484,7 @@ export function damageFloorTiles(ctx: Ctx, tiles: readonly number[], damage: num
   const cracked: number[] = [];
   const broken: number[] = [];
   for (const i of tiles) {
-    if (floor.hp[i]! <= 0) continue;
+    if (floor.hp[i]! <= 0 || tileIndestructible(ctx.state, i)) continue;
     floor.hp[i] = Math.max(0, floor.hp[i]! - damage);
     if (floor.hp[i] === 0) {
       floor.crumbling.push({ tile: i, time: arena.floor.crumbleTime });
@@ -505,4 +533,26 @@ export function pushCrates(ctx: Ctx, x: number, z: number, radius: number, speed
     c.pusher = credit?.id ?? -1;
     c.pusherTeam = pusher.team;
   }
+}
+
+/**
+ * A powder barrel blows up: everyone around (both teams: the barrel takes no side) is hurt and thrown away from it,
+ * walls, crates and other barrels take damage, and the floor under it is blown out. Credited to whoever last moved it.
+ */
+export function explodeBarrel(ctx: Ctx, o: Obstacle): void {
+  const cfg = rules.barrel;
+  o.alive = false;
+  o.fuse = -1;
+  o.vx = o.vz = 0;
+  const pusher = o.pusher >= 0 ? (unitById(ctx.state, o.pusher) ?? null) : null;
+  ctx.events.push({ t: "explosion", id: o.id, x: o.x, z: o.z, radius: cfg.radius });
+  for (const u of ctx.state.units) {
+    if (u.dead || Math.hypot(u.x - o.x, u.z - o.z) >= cfg.radius + u.radius * rules.areaBodyFactor) continue;
+    // The pusher gets credit (energy, a kill) only for the other team; nobody gains from blowing up their own side.
+    // A blast is a blow but not an attack: a counter does not catch it, a veil ends.
+    const source = pusher && pusher.team !== u.team ? pusher : null;
+    applyOnHit(ctx, u, cfg.onHit, source, o.x, o.z, { dot: true, blow: true, from: { x: o.x, z: o.z } });
+  }
+  damageStructuresInArea(ctx, o.x, o.z, cfg.radius, cfg.structureDamage);
+  damageFloor(ctx, o.x, o.z, cfg.floorRadius, cfg.floorDamage);
 }

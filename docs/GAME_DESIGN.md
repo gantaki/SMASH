@@ -110,33 +110,60 @@ Rules that follow from this:
 
 | Type | Example | Notes |
 |---|---|---|
-| Projectile skill-shot | Fire Bolt, Fireball, Harpoon | Line telegraph during the wind-up (its width is the projectile's hitbox). Movement slowed while winding up. Blocked by pillars, walls, the arena wall and the orb, and damages what blocks it. Flies above the ground: never hurts the floor. |
+| Projectile skill-shot | Fire Bolt, Fireball, Harpoon, Moonshard (a volley: `burst`), Ebb (a shove shot) | Line telegraph during the wind-up (its width is the projectile's hitbox). Movement slowed while winding up. Blocked by pillars, walls, the arena wall and the orb, and damages what blocks it. Flies above the ground: never hurts the floor. |
 | Delayed ground AoE | Ring of Fire, Meteor | Circle telegraph that fills over the delay, with a ring closing in on its edge: when it touches, it explodes. **Strikes the ground**: damages the floor tiles under it as well as walls (§2.4). |
 | Melee cone | Cleave, Shield Bash | Short wind-up with a cone telegraph, then a cone flash. Above the ground: hurts walls, not the floor. |
 | Mobility | Blink, Leap | Teleport or arc movement. A leap is airborne (holes do not matter until it lands) and its landing strikes the ground. |
 | Stance / self-buff | Counter, Flame Shield | Timed windows. |
 | Channel | Whirlwind | Unstoppable, damage pulses. |
 | Raised wall | Raise Wall, Colosseum | A wall (or a ring of them) that stands for a few seconds: blocks both sides, can be broken, can be slammed into. Telegraph: its footprint. |
-| Charge | Ram | A short wind-up with the path drawn on the ground, then a run that carries the first enemy in front of it: into a wall it is a slam, over a hole a fall. The charger falls too if he runs over a hole. |
+| Charge | Ram | A short wind-up with the path drawn on the ground, then a run that carries the first enemy in front of it: into a wall it is a slam. Charger and carried enemy pass over holes on the way (§2.4): only where each of them ends matters, so a carry that ends over a hole is a fall. |
 | Brace | Stoneskin | A second of taking nothing (no damage, no control) and not moving (walking into him moves the walker), then a burst that throws everyone back. The burst's area fills up as it comes. |
 | Ground line | Shatter | A shock along a line: strikes the ground (cracks every tile it crosses), and bursts the caster's own wall if one stands on it. |
-| Lift and throw | Lift | Picks up the crate under the cursor; a second press throws it. No crate, no cast. |
+| Lift and throw | (no champion right now) | Picks up the crate under the cursor; a second press throws it. No crate, no cast. Was Lune's right click; the kind is kept and tested. |
 | Swap | (no champion right now) | Trades places with the unit or crate under the cursor, in plain sight. No target, no cast. Was Lune's Shift; the kind is kept and tested. |
 | Flight | Flight | Off the ground, like a leap that can be steered: cannot be shoved, pulled or dragged, passes over holes, crates, wood barriers and erupting rifts, cannot cast. Tall walls (whatever blocks sight, §2.5), the orb and the arena wall still stop it. Comes down where it ends.
 | Gravity well | Gravity Well | A circle in front of the caster for a few seconds: enemy projectiles that enter it are swallowed, and the floor under its middle takes damage on a clock until it breaks. Moves nobody. |
-| Scurry | Side Scuttle | Fast ground dash that slips past champions and leaves lingering chili-sauce hazard zones on solid ground. |
+| Scurry | Side Scuttle | Fast ground dash that slips past champions and leaves lingering chili-sauce hazard zones on solid ground. Passes over holes (§2.4); ending on one is a fall. |
 | Ground zone | Side Scuttle trail, Crab Ramen broth | Lingering floor puddle that ticks damage, burn, and slow on enemies standing inside (airborne/leaping units ignore it). |
 | Ricochet / piercing projectile | Quill Shot, Impaler | Projectile flags (`ricochet`, `pierce`). A ricochet bounces off walls, barriers and the arena wall instead of stopping (no damage to what it bounces off; crates are hit as usual): a shot banked round a corner into the fog. A piercing shot flies on through every unit it hits, each once; obstacles still stop it. |
 | Charged shot | Longshot | The wind-up is the charge: held, it grows from the shortest charge to the full one; let go (the button released, a second press for bots), it fires with the charge so far. Range and damage grow with it; a full charge has an on-hit of its own (Longshot: pierces and shoves). Telegraph: a line as long as the longest shot, filled to where it would fly now, throbbing when full. |
-| Recoil | Recoil | A short spray in front (a cone, above the ground) and a slide back the other way along the ground: stops at anything solid, slips past champions, and a hole on the way is a fall. A root stops it, like any movement. |
+| Recoil | Recoil | A short spray in front (a cone, above the ground) and a slide back the other way along the ground: stops at anything solid, slips past champions, skims over holes on the way (like any ground dash), and ending on a hole is a fall. A root stops it, like any movement. |
 | Reflect | Quill Coat | A short window in which enemy projectiles that touch the caster are turned back at whoever fired them and become the caster's (a reflected Harpoon pulls toward the caster). Melee, ground strikes and burns go through. |
 | Trap | Spike Trap | Set on the floor at the cursor, in plain sight while it arms; then hidden from enemies who are not within its reveal range. The first enemy that walks onto it (not one flying or leaping) takes its on-hit. Goes with the tile under it; a third one removes the oldest. Not on a hole. |
+| Buff | (no champion yet) | Puts statuses on the caster and allies within `radius` (haste, shield, regen, unstoppable…), optionally cleansing control and debuffs first. Data only: a sprint, a team shield or a purge needs no sim code. Any other ability can also put statuses on its caster with `self`. |
 
 ### Status effects
 
-`stun` · `slow` (flat or fading) · `root` ("pinned": cannot move or use mobility, can still cast) · `knockback` · `pull` · `burn` (damage over time) · `shield` (absorb) · `counter` (negates the next hit and punishes the attacker) · `empowered` · `unstoppable` (immune to crowd control) · `braced` (takes nothing at all, cannot move) · `floating` (cannot be shoved, pulled or dropped; cannot cast) · `reflecting` (enemy projectiles that touch it go back at the shooter).
+Every timed condition a unit can be under is a **status**, defined once in `packages/content/src/statuses.ts` and handled by `packages/sim/src/status.ts` ([ADR 0009](adr/0009-status-system.md)). Forced movement (`knockback`, `pull`) is not a status: it is a movement with a direction, on `OnHit`.
 
-A stun or forced movement **cancels a cast in progress**. Unstoppable ignores stun, slow, knockback and pull.
+| Status | Category | Stacking | What it does | Used by |
+|---|---|---|---|---|
+| `stun` | control | longest | No walking, turning, abilities or basic attack; interrupts a wind-up | Shield Bash, Counter punish, Fireball, Ring of Fire, Meteor, slams |
+| `root` | control | longest | "Pinned": no walking and no mobility, can still cast | Hound, Moonfall, Spike Trap |
+| `silence` | control | longest | No abilities (the basic attack and walking still work); loses an ability wind-up, ends a channel that can be stopped | — |
+| `disarm` | control | longest | No basic attack (a companion cannot bite or shoot); loses a basic-attack wind-up | — |
+| `slow` | control | strongest | Move speed × (1 − amount); `fading` wears off linearly | basic attacks, Cleave, Leap, zones, rifts |
+| `burn` | debuff | replace | `amount` damage per second in 0.5 s ticks; does not reveal a veil | Fireball, Ring of Fire, Gochu |
+| `revealed` | debuff | longest | Seen through the fog and through a veil | — |
+| `mark` | debuff | replace (the hit adds a stack, up to `maxStacks`) | Stacks from one champion's hits (`amount` = stacks). That champion's next blow without a mark of its own spends them for extra damage per stack; burns, zones and slams do not | Moonshard |
+| `haste` | buff | strongest | Move speed × (1 + amount) | — |
+| `regen` | buff | replace | Heals `amount` per second in ticks | — |
+| `shield` | buff | replace | Absorbs `amount` damage; breaks when used up | Flame Shield (`self`) |
+| `empowered` | buff | replace | The next cone with `empoweredOnHit` uses it | Counter, Broth Steam |
+| `unstoppable` | buff | longest | Ignores all control, knockback and pull | (Whirlwind and Stoneskin give the same immunity as actions) |
+| `invulnerable` | buff | longest | Takes no damage, no control, no debuffs | (Stoneskin's brace counts as invulnerable) |
+| `counter` | stance | replace | Negates the next direct hit and punishes the attacker | Counter |
+| `veil` | stance | replace | Unseen beyond the ability's reveal range | Broth Steam |
+| `hover` | stance | replace | Off the ground (no knockback, pull or fall), cannot cast | Flight |
+| `reflect` | stance | replace | Enemy projectiles that touch it go back at the shooter as its own; melee goes through | Quill Coat |
+
+- **Categories decide immunity.** Control is ignored by an unstoppable unit (the status, a brace, an unstoppable channel); debuffs only by an invulnerable one; buffs and stances always take. A cleanse removes control and debuffs.
+- **Stacking**: *longest* keeps the longer duration; *strongest* keeps whichever is stronger at this moment (so a light snare never replaces a heavy slow; an equal flat one keeps the longer); *replace* overwrites.
+- **What a status blocks** is data (`blocks`: move, mobility, abilities, basic, turn). An `interrupts` status also stops what it blocks that is already under way: a wind-up in a blocked slot, a ground dash if it blocks moving, a channel that can be stopped if it blocks abilities. A root does not interrupt: a mobility wind-up started before it still goes off. Forced movement cancels any cast in progress.
+- Stances (counter, veil, hover) come only with their own ability kind; content cannot list them on a hit or a buff (`content.test.ts`).
+- Companions can be under stun, root, slow, disarm, haste, revealed, unstoppable and invulnerable; not under silence, burn, regen, shield or the stances.
+- The health bar lists every status by its English `label` (status tags and status float texts are English; the rest of the interface is Russian); a new status shows up there without client code.
 
 ### 2.1 Companions (prototype, under playtest)
 
@@ -167,7 +194,7 @@ Material tells the rule at a glance:
 | **Concrete** walls (240 HP, 6 × 1.2 m, taller than a champion) | Block movement, projectiles and **sight** (§2.5). Take damage like everything else, darken as HP drops, and break **for the rest of the round**: opening a wall is possible, and expensive. |
 | **Stone** pillars (120 HP) | Round, block movement, projectiles and sight; break for the rest of the round. Not on the current arena; the kind is kept for others. |
 | **Wood** barriers (60 HP, low) | Block movement and projectiles, **not sight**. Take damage from projectiles, AoEs, melee, slams and flying crates; look damaged as HP drops; break **for the rest of the round**. |
-| **Crates** (40 HP) | Movable. Pushed by knockback abilities, pulled by Harpoon and by the Moon, picked up and thrown by Lune. A crate moving faster than 3.5 m/s hits an enemy for 12 dmg and knocks them back 2.5 m (which can chain into a slam). Everything that hits a crate also damages it; a broken crate is **gone for the rest of the round**, so crates are ammunition that runs out. |
+| **Crates** (40 HP) | Movable. Pushed by knockback abilities, pulled by Harpoon and by the Moon, sent flying by Lune's Ebb. A crate moving faster than 3.5 m/s hits an enemy for 12 dmg and knocks them back 2.5 m (which can chain into a slam). Everything that hits a crate also damages it; a broken crate is **gone for the rest of the round**, so crates are ammunition that runs out. |
 | **Raised walls** (40 HP) | Made by abilities (Cairn). Stand for a few seconds, block both sides **and sight**, can be broken and slammed into, then crumble. |
 
 Every obstacle **drops into the abyss when the floor tile under its centre goes** (§2.4): a pillar can be removed by breaking the floor it stands on, a crate that slides over a hole or out through a gap in the wall is gone.
@@ -233,7 +260,9 @@ Walls take the ability's damage number. The floor takes the ability's own `floor
 **The abyss.** Whatever has no floor under its centre falls, and a fall is **death on the spot**: no health, shield or counter matters. (Instant death is the rule *for now*; alternatives are in §8.)
 
 - Walking, blinking or landing a leap onto a hole or out through a gap: a fall.
-- A **knockback or a pull across a hole**, or out through a gap: a fall, credited to whoever did it (so is a fall while being dragged by a Maelstrom or the Moon's well). Where the wall section still stands, the same shove is a slam.
+- A **knockback across a hole**, or out through a gap: a fall, credited to whoever did it (so is a fall while being dragged by a Maelstrom or the Moon's well). Where the wall section still stands, the same shove is a slam.
+- **Fast movement passes over holes; only where it ends counts.** A pull (Harpoon, and Grakk pulled to his Hound), being carried by a charge (Ram), the charge itself and a scurry (Side Scuttle) travel over the holes on their way, as a leap does. If the movement ends over a hole it is a fall, credited to whoever pulled or carried (the charger or the scurrier falls on their own account, unless a stun stopped them over the hole: then it is the stunner's kill, like a Counter punishing a Ram). Why the split: a shove *pushes* the body along the floor, and a 3–5 m shove over a hole is the ring-out the arena is built around; a pull or a dash is a yank through the air, and dropping its victim into every crack on the way turned the Harpoon into an 11 m kill button (§8).
+- Slow drags (the Maelstrom's whirl, the Moon's well) are walking-speed, along the floor: a hole on the way is a fall.
 - A champion **in the air during a leap** is not falling: holes only matter where it lands. Landing on a hole is a fall, without the landing blow.
 - **Flying companions** (the Wisp) ignore holes. Walking ones (the Hound) fall when thrown or when the floor goes from under them, and come back after the usual 15 s on the nearest floor; on their own they walk along the edge of a hole, never into it.
 - Pillars, walls and crates fall with the tile under their centre (§2.2). The orb hovers and does not care.
@@ -256,6 +285,34 @@ What is behind a concrete wall is not seen, as in Battlerite: a wall is where co
 
 Numbers are in `rules.vision`; the rule is `visibleTo` in `packages/sim/src/vision.ts` (ADR 0006).
 
+### 2.6 Mechanics lab (training range, under playtest)
+
+A layout of the training range for trying floor surfaces and interactive objects by hand before any arena is built around them. The range opens on it; **6** (or the panel button «Полигон механик») switches between the lab and the arena's own layout and resets the range. It exists only in training: a real match never has it (`state.training.lab` is false), so duels, 2v2 and bots are unchanged. Data in `packages/content/src/lab.ts` (surfaces, layout) and `rules.bumper` / `rules.spikes` / `rules.barrel`; the rules in `packages/sim/src/surfaces.ts`; scenarios in `packages/sim/src/lab.test.ts`.
+
+**Surfaces** are per floor tile (a patch paints every tile whose centre it covers), apply to whatever has its centre on the tile and is on the ground, and never change during a match, so they are derived from content rather than stored in the state:
+
+| Surface | Effect |
+|---|---|
+| Ice | Acceleration and deceleration ×4 (0.6 s); a knockback that starts on it goes ×1.5; crates slide (friction ×0.25) |
+| Shallow water | Speed ×0.85; puts a burn out; knockback ×0.8 |
+| Mud | Speed ×0.6; knockback ×0.5 |
+| Glass | 30 HP instead of 100; loses 8 HP a second for every champion standing on it |
+| Grate | Ground strikes do not damage it |
+| Hot stone | Burns 4/s while you stand on it and 1 s after |
+| Conveyor | Carries units and crates 2.5 m/s along its arrows (not a unit being shoved) |
+| Tall grass | A unit in it is unseen by enemies further than 3 m (fog of war, like a veil; a hit still reveals it) |
+| Pit | No tile from the start of the round |
+
+**Objects:**
+
+- **Bumper** (cannot be broken): touching it kicks you 2.2 m away; a body shoved into it bounces back 4.5 m instead of slamming (no stun, no damage), still credited to whoever shoved.
+- **Spiked wall** (200 HP, low): a slam into it deals +15.
+- **Powder barrel** (an explosive crate, 20 HP): broken, it burns for 0.9 s (it can still be pushed, thrown, lifted), then explodes: r 2.6, 15 dmg and a 3.5 m knockback to everyone (both teams), 40 to structures (it sets off other barrels), floor 100 in r 1.6 (a hole). Credited to whoever last moved it. Answers a §8 question: melee kits get a way to open the floor.
+- **Portal pair** (two-way): whatever enters one ring (units, crates, projectiles) comes out of the other with the same offset and velocity, so walking, flying and being shoved carry on. It has to leave the ring before a portal takes it again. Leaping and floating champions pass over. Sight does not go through.
+- **Jump pad**: a champion that steps on it is thrown to a marked spot in 0.8 s, as a leap without a landing blow (holes under the flight do not matter; landing on one does).
+
+Layout: stations around the dummy (0, −4): ice with a crate on it in the west, water and the first portal north-west, mud and hot stone south-west, glass with a grate bridge in the east, a conveyor running into a pit north-east, grass and the second portal (with a pit right behind it) south-east; behind the dummy a spiked wall between two bumpers; two pads across the range; three barrels. Arena concepts to build from what proves itself, one signature mechanic each: an ice field (fire melts it), portal gates (two halves over a chasm, one breakable bridge), a forge (conveyors into shafts, barrels), a grass thicket (instead of concrete and fog), a pinball arena (bumpers, spiked rim), a quarry (islands joined by fragile decking).
+
 ### Readability rules
 
 - Team colors: **ally = cyan `#39d0ff`**, **enemy = red `#ff4d3d`**. Used for the ring under the feet, telegraph outlines and health bars.
@@ -263,7 +320,8 @@ Numbers are in `rules.vision`; the rule is `visibleTo` in `packages/sim/src/visi
 - Every wind-up is also visible **on the caster**: a cast bar under the health bar, a charge glow growing on the weapon, the ability's HUD slot lit.
 - Projectiles carry a ground marker in the owner's team color, the size of their hitbox.
 - Area hits flash the exact area that was hit; ultimates announce themselves with a ring, the ability name and a sound.
-- Every gameplay event has a sound (`assets/sfx`), panned and attenuated by position.
+- Every gameplay event has a sound (`assets/sfx`), panned and attenuated by position. Round-flow cues (countdown, fight, round won or lost) and the knockout play on their own bus and duck the rest of the mix, music included.
+- Battle music: an energetic rock loop (`assets/music`), one picked at random per match; it sits lower under cues, in the kill cam and on pause, fades out at match end, and N toggles it.
 - Off-screen enemies get an edge arrow.
 - Floating damage numbers: white = dealt by you, red = taken by you.
 
@@ -312,14 +370,14 @@ HP 170 · speed 6.0 m/s · weight 0.9 (light: shoved 11% further). Kites, applie
 
 ### Grakk — Warrior, melee
 
-HP 220 · speed 6.4 m/s · weight 1.2 (heavy: shoved 17% less). Closes distance, hooks, doesn't let go.
+HP 212 · speed 6.1 m/s · weight 1.2 (heavy: shoved 17% less). Was 220 HP and 6.4 m/s: the toughest-but-one and the fastest-but-one at once broke the "tougher is slower" rule, and bots won 85–90% of Grakk–Gochu games. Second pass (November 2026): HP 220 → 212, Counter stun 1 → 0.75 s, empowered Cleave 26 → 24; his bot average went from 64% to about 50% (100 matches a pairing: 42% against Pyra, 33% against Cairn, 53% against Lune, 74% against Gochu). Closes distance, hooks, doesn't let go.
 
 | Slot | Ability | Behaviour | Starting values |
 |---|---|---|---|
-| LMB | Cleave | Melee cone | Wind-up 0.28 s (move ×0.8), range 2.9 m, ±60°, 14 dmg + fading snare 25% over 0.6 s, cd 0.37 s. Empowered: 26 dmg + slow 50% 1.5 s. On-hit VFX: **Ink Blade Hit** (Spine) |
-| RMB | Harpoon | Hook | Wind-up 0.35 s (move ×0.4), 17.4 m/s, range 11 m, 10 dmg, pulls target to 1.5 m, cd 6 s. Pulls crates; hitting the Hound pulls Grakk to it |
+| LMB | Cleave | Melee cone | Wind-up 0.28 s (move ×0.8), range 2.9 m, ±60°, 14 dmg + fading snare 25% over 0.6 s, cd 0.37 s. Empowered: 24 dmg + slow 50% 1.5 s. On-hit VFX: **Ink Blade Hit** (Spine) |
+| RMB | Harpoon | Hook | Wind-up 0.35 s (move ×0.4), 17.4 m/s, range 11 m, 10 dmg, pulls target to 1.5 m (over holes: only the spot where the pull ends counts, §2.4), cd 6 s. Pulls crates; hitting the Hound pulls Grakk to it |
 | Space | Leap | Arc jump | Up to 8 m in 0.55 s, landing marker shown. Landing r 2.4 m: 14 dmg + slow 40% 1.5 s, **floor 34**, cd 7 s |
-| Q | Counter | Stance | 1 s, move ×0.5. Negates a hit; attacker within 8 m: stun 1 s + 12 dmg; empowers next LMB for 3 s, cd 9.5 s |
+| Q | Counter | Stance | 1 s, move ×0.5. Negates a hit; attacker within 8 m: stun 0.75 s + 12 dmg; empowers next LMB for 3 s, cd 9.5 s |
 | E | Shield Bash | Melee cone | Wind-up 0.25 s, range 3.1 m, ±52°, 10 dmg + stun 0.5 s, knockback 3 m; **slam: stun 1.2 s, +10 dmg**; pushes crates, cd 8 s |
 | R | Hound | Companion command | See §2.1 |
 | X | Whirlwind | Channel | 100 energy, 2.4 s, move ×1.15, unstoppable, 7 dmg every 0.3 s in r 3.2 m |
@@ -340,19 +398,21 @@ HP 240 · speed 5.9 m/s · weight 1.25 (the heaviest: shoved 20% less). Rebuilds
 
 ### Lune — Moon priestess, manipulator
 
-HP 170 · speed 6.5 m/s · weight 0.85 (the lightest: shoved 18% further). Barely hits by herself: she moves the enemy, the objects on the field and herself. Her kills are ring-outs and crates.
+HP 170 · speed 6.5 m/s · weight 0.85 (the lightest: shoved 18% further). Marks the enemy with her shards and cashes the marks in with what she moves: Ebb at range, Surge up close, crates, the Maelstrom. She moves the enemy, the objects on the field and herself. Her kills are ring-outs and crates.
+
+The volley and the mark replaced a single 8 dmg shard (16 dmg/s, the weakest basic attack): bots won about 40% of her matchups with it (20% against Grakk), and she had nothing to do between cooldowns. The shards alone are still modest; the damage is in the combo shards → Ebb (9 + 8 + 12 = 29, from range) or shards → Surge (9 + 10 + 12 = 31).
 
 | Slot | Ability | Behaviour | Starting values |
 |---|---|---|---|
-| LMB | Moonshard | Projectile | Wind-up 0.22 s (move ×0.65), 24 m/s, range 11 m, 8 dmg + fading snare 30% over 0.6 s, cd 0.28 s. The weakest basic attack in the game (16 dmg/s), on purpose |
-| RMB | Lift | Lift and throw | Wind-up 0.25 s. Picks up a crate within 2.5 m of the cursor and 9 m of her; second press throws it at 17 m/s (12 dmg + knockback 2.5 m, as any flying crate); put down after 2 s if not thrown. cd 5 s from the pick-up |
+| LMB | Moonshard | Projectile volley | Wind-up 0.2 s (move ×0.65, also while the volley is out), then **3 shards 0.08 s apart**, each aimed at the cursor as it is then: 26 m/s, range 11 m, 3 dmg + fading snare 25% over 0.5 s + **a moon mark**; cd 0.34 s from the first shard (a volley every 0.54 s, 16.7 dmg/s if all land). A stun, a shove or her own cancel (C) cuts the volley short. **Moon mark**: up to 3 stacks, 3 s, refreshed by each shard; her next blow that is not a shard (Surge, a crate she threw or sent flying, the Moon's crates, Maelstrom) spends them for **+4 dmg per stack** (+12 for a full volley). Burns, zones and slams do not spend them (the shove that caused a slam already did); another champion's blow neither |
+| RMB | Ebb | Shove shot | Wind-up 0.35 s (move ×0.5), heavy, 19 m/s, range 12 m, hitbox r 0.5 m, 8 dmg + knockback 3 m along its flight (slam); **spends moon marks** (8 + 12 after a full volley). A crate in its way is sent on at 16 m/s and hits like any flying crate. cd 5.5 s |
 | Space | Flight | Flight | 1.5 s, move ×1.25 (about 12 m): no knockback, no pull, no falling; passes over holes, crates and wood barriers, not over concrete or raised walls; cannot cast. Ending it over a hole is a fall. cd 7 s |
 | Q | Gravity Well | Gravity well | Instant. A well of r 1.8 m opens 2.6 m in front of her for 2 s: enemy projectiles that fly into it are swallowed (her own pass). Every 0.5 s the tiles within 1.3 m of its middle take **floor 50**: cracked at 0.5 s, crumbling from 1 s, a hole 3–4 tiles wide at 2.5 s. It moves nobody: the hole is a moat she chooses, and a ring-out for whoever is shoved over it. cd 9.5 s |
 | E | Surge | Melee cone | Wind-up 0.25 s, range 3.2 m, ±45°, 10 dmg + knockback 3.5 m; crates fly about 7 m. cd 6.5 s |
 | R | Moon | Companion command | See §2.1 |
 | X | Maelstrom | Delayed AoE | 100 energy, wind-up 0.3 s, max range 11 m, r 3.5 m; for 0.9 s enemies inside are dragged to the middle at 4.5 m/s, then 26 dmg + root 0.6 s, **floor 100 within 2.2 m**: the middle drops, the rim of it stays |
 
-Changed from the first concept sheets to fit the game as it is now: Cairn is a melee champion (the Pebble shot became a maul swing); Q and E trade places on both (Q defends, E strikes); the ultimate is on X; companions have no free default behaviour (§2.1), so the Boulder does not walk beside Cairn blocking shots and the Moon does not orbit Lune; Lift takes crates only (not companions, and there are no barrels); Maelstrom's hole is a real one (§2.4), so it stays for the round instead of closing after 4 s.
+Changed from the first concept sheets to fit the game as it is now: Cairn is a melee champion (the Pebble shot became a maul swing); Q and E trade places on both (Q defends, E strikes); the ultimate is on X; companions have no free default behaviour (§2.1), so the Boulder does not walk beside Cairn blocking shots and the Moon does not orbit Lune; the crate-lifting Lift was replaced by Ebb (it was a dead button once the four crates were broken, and gave her nothing against a melee dive); Maelstrom's hole is a real one (§2.4), so it stays for the round instead of closing after 4 s.
 
 ### Gochu — Crab infiltrator, melee skirmisher
 
@@ -361,7 +421,7 @@ HP 190 · speed 6.5 m/s · weight 0.9 (light). A small, wiry crab who stands upr
 | Slot | Ability | Behaviour | Starting values |
 |---|---|---|---|
 | LMB | Sear Claw | Melee cone | Wind-up 0.21 s (move ×0.85), range 2.75 m, ±55°, 12 dmg + fading snare 25% over 0.6 s, cd 0.30 s. **Ambush** (empowered by Broth Steam): 26 dmg + slow 45% (1 s) |
-| RMB | Spicy Tteokbokki | Projectile | Wind-up 0.32 s (move ×0.55), 17.5 m/s, range 12 m, 18 dmg + burn 4/s for 3 s, cd 4.2 s |
+| RMB | Spicy Tteokbokki | Projectile | Wind-up 0.32 s (move ×0.55), 19 m/s, range 12 m, 21 dmg + burn 4/s for 3 s, cd 4.2 s. Was 18 dmg at 17.5 m/s: he was the weakest bot in every pairing |
 | Space | Side Scuttle | Scurry dash | 2.5–6.5 m in 0.28 s, slips through champions, leaves 3 chili-sauce zones (r 1.5 m, 3 s: 5 dmg + burn 3/s + slow 25% every 0.5 s), cd 5.5 s |
 | Q | Broth Steam | Veil (stealth) | Instant. A steam cloud where it starts; unseen by enemies for 2.2 s unless one is within 2.5 m (they see a shimmer), move ×1.25, empowers the next Sear Claw for 3 s. Starting any other ability, a direct hit, a slam or a flying crate ends it (burns and zones do not), and with it the unspent ambush: only Sear Claw spends it. cd 9 s |
 | E | Spicy Crab | Melee cone | Wind-up 0.28 s, range 3.3 m, ±52°, 18 dmg + knockback 4 m (**slam: stun 1 s, +10 dmg**); shoves crates, cd 7.0 s |
@@ -388,7 +448,7 @@ HP 175 · speed 6.1 m/s · weight 0.95. An upright porcupine with a crown of bon
 |---|---|---|---|
 | LMB | Quill Shot | Projectile, **ricochet 1** | Wind-up 0.24 s (move ×0.6), 21 m/s, range 12 m, 11 dmg + fading snare 25% over 0.6 s, cd 0.36 s. Bounces once off a wall, a barrier or the arena wall (its range keeps counting) |
 | RMB | Longshot | Charged shot | Hold up to 1.1 s (move ×0.45), let go from 0.22 s: range 9→17 m, 12→24 dmg + fading snare 30% over 0.8 s, 24 m/s. **Full charge**: 30 dmg, **pierces**, knockback 3 m (**slam: stun 1 s, +10 dmg**). cd 5 s |
-| Space | Recoil | Recoil | Instant. Spray in front (4 m, ±35°): 8 dmg + slow 40% 1 s; then slides 5.5 m back in 0.26 s. A hole behind him is a fall. cd 7 s |
+| Space | Recoil | Recoil | Instant. Spray in front (4 m, ±35°): 8 dmg + slow 40% 1 s; then slides 5.5 m back in 0.26 s. Ending on a hole is a fall. cd 7 s |
 | Q | Quill Coat | Reflect | Instant, 0.9 s, move ×0.7: enemy projectiles that touch him go back at the shooter as his own. Melee goes through. cd 9.5 s |
 | E | Spike Trap | Trap | Wind-up 0.25 s, up to 9 m away, r 1 m, arms in 0.8 s, then hidden (seen within 3 m) for 20 s: 12 dmg + **root 1.2 s**. Two at most. cd 8 s |
 | R | Owl | Companion command | See §2.1 |
@@ -417,20 +477,27 @@ Rules for inventing a champion. How one is drawn (line, palettes, portraits, ico
 - **Anyone can be a champion.** Humans are not the default: beasts, constructs, spirits, undead, things with too many arms are all welcome, as long as the silhouette reads from the top-down camera and the kit fills the seven slots. (Pyra and Grakk happen to be human and stay human.)
 - **Start from one sentence**: what this champion does to the enemy's position. "Keeps them away and punishes where they stand" (Pyra), "drags them in and doesn't let go" (Grakk). The kit, the companion and the look follow from it.
 - **Fill the slots by their roles** (table above): LMB and RMB attack, Space escapes, Q defends, E strikes or controls. A new champion should feel familiar under the fingers in the first ten seconds.
+- **No button that depends on a resource that runs out.** Crates break and do not come back; a skill that does nothing without one is a dead slot for the rest of the round (Lune's Lift). Let objects *add* to a skill (Ebb sends a crate on), never *gate* it.
+- **Decide what each movement does over a hole** (§2.4): a shove (knockback) is the ring-out tool and drops the enemy into the first hole it slides over; a pull, a carry, a charge or a scurry flies over holes and only its end point counts; a slow drag (a whirl, a well) is along the floor. A long instant-death line from range (a pull through every hole on the way) is not allowed.
 - **Give the kit a way to move an enemy** and decide what it combines with: a wall (slam), a hole or a gap in the wall (ring-out), a rift, the zone, a delayed AoE, the companion (§2.3). A knockback with nothing to push into is a wasted button.
 - **Decide how the kit takes the arena apart** (§2.4): which abilities strike the ground and how hard (`floorDamage`), and which only break walls. A kit with no ground strike cannot make holes and has to use the ones the enemy makes.
 - **One hard defensive tool, not two.** A kit with a counter and a shield and an escape has no weakness to play around. A veil (stealth) counts as the defensive tool.
+- **Build control from the status table** (§2 "Status effects") before inventing a status. Hard control (`stun`, `silence`) on anything but a telegraphed or punishing ability makes a kit oppressive; a fading `slow` is the default on basic attacks. A genuinely new status is a design decision: it must read on the screen (a tag, and a visual on the model or a float text).
 - **The companion extends the kit** (§2.1); it never covers the kit's weakness for free.
 - **Pick a palette nobody else owns** before any art is made; it also sets the signature `color` in content (telegraphs, VFX, UI).
-- **Stats**: three numbers the player sees: `hp`, `moveSpeed` and `weight`, within the reference ranges above. A champion that is tougher or heavier is slower or shorter-ranged. No hidden stats (armour, crit, attack speed): the same hit always takes the same number off.
+- **Stats**: three numbers the player sees: `hp`, `moveSpeed` and `weight`, within the reference ranges above. A champion that is tougher or heavier is slower or shorter-ranged: rank the roster by HP and by speed, and a champion near the top of both (Grakk at 220 HP and 6.4 m/s) needs a reason or a nerf.
+- **Every basic attack gives the kit something to do between cooldowns.** If it is weak by design, it should set up the rest of the kit (Lune's marks are spent by her other blows), so the player is never only waiting. No hidden stats (armour, crit, attack speed): the same hit always takes the same number off.
 
 ### Adding content
 
 - **New champion from existing mechanics**: add `packages/content/src/champions/<id>.ts` (stats, seven abilities, optional companion, bot profile), register it in `packages/content/src/index.ts`, add a model in `apps/client/src/game/render/Units.ts` and an emblem and line icons in `ui/icons.ts`. Painted art is optional and comes later: a portrait, a select tile and ability icons in `assets/art/`, registered in `ui/art.ts` (the menu and the HUD fall back to the line icons without it). Decide the champion's palette first (`ART_STYLE.md`), then follow `assets/art/README.md`. The sim, the bot (it decides per ability *kind*), the HUD, telegraphs and the menu pick it up from the data. `content.test.ts` checks the kit is complete and dodgeable.
 - **New mechanic**: add a `kind` to the `Ability` union in `types.ts` and one function to `behaviors` in `packages/sim/src/abilities.ts` (TypeScript refuses to compile until every kind has one). Add a scenario test, a bot rule in `bot.ts` if bots should use it, and a telegraph in `Fx.ts` if it has a wind-up shape of its own. Decide which side of the §2.4 rule it is on: if it strikes the ground it takes a `floorDamage` number and calls `damageFloor`; either way it calls `damageStructuresInArea` (or `damageObstacle` / `damageRim`) for what it hits.
-- **New on-hit effect**: add a field to `OnHit` and handle it in `applyOnHit` (`combat.ts`).
+- **Statuses on a hit, a zone or the caster**: list them as data, `status: [{ id: "slow", duration: 1.2, amount: 0.35 }]` on an `OnHit`, `self: [...]` on any ability, or a `buff` ability. `content.test.ts` checks each spec (a duration, an amount where the status takes one).
+- **New status**: a row in `STATUSES` (`statuses.ts`): category, stacking, what it blocks, its label. Most need nothing else: immunity, stacking, blocking, ticking, the health-bar tag and snapshots follow from the row. Only a status that does something the flags cannot say needs code, in one place: a periodic effect in `tickPeriodicStatuses`, a speed effect in `statusSpeedFactor`, a sight rule in `vision.ts` (`status.ts` has the queries). Add a test in `status.test.ts`.
+- **New on-hit effect that is not a status** (a new kind of displacement): add a field to `OnHit` and handle it in `applyOnHit` (`combat.ts`).
 - **New companion**: a `CompanionDef` in `companions.ts` (attack: none / ranged / melee; command: sentry / pounce / roll / well), and a model for its id in `CompanionView` (`render/Units.ts`).
-- **New sound**: drop `assets/sfx/<id>.mp3`, add it to `apps/client/src/audio/manifest.ts`, reference the id from the ability's `sfx`.
+- **New sound**: drop `assets/sfx/<id>.mp3` (variants as `<id>_2.mp3`, ...), add it to `apps/client/src/audio/manifest.ts`, reference the id from the ability's `sfx`. Sources and post-processing: `assets/sfx/README.md`.
+- **New music track**: put the download in `art-source/sfx/music/`, add it to `tools/sfx/import-music.mjs`, run it, list the id in `MUSIC` in the manifest and the source in `assets/music/README.md` (CC0 or equivalent only).
 
 ### Bots
 
@@ -438,9 +505,9 @@ Same rules as players, no cheating: a bot produces the same per-tick input a hum
 
 Per kind, for Quill's mechanics: a charged shot is started at a target in the clear and let go once it reaches (held to the full charge when the target cannot step aside or has a wall or a hole behind it); a reflect answers a projectile about to hit or a heavy shot being wound up close by; a trap goes where the enemy is heading, or between the two at once when a melee champion is closing in; enemy traps a bot can see are stepped round; a recoil is a mobility skill aimed at the mirror point of where the bot wants to go, and only when the slide ends on floor; a projectile that shoves is fired eagerly at an enemy with a wall or a hole behind them.
 
-Per kind, for the newer mechanics: a gravity well is opened toward a shot that is about to hit, or in front of a heavy shot being wound up (as a wall is); a wall goes behind the enemy (something to slam them into) or in front of a heavy shot being wound up; a charge is used when it ends on floor, and eagerly when the enemy would be carried into a wall or a hole; a brace answers a hit it sees coming or a Leap landing on it, never on a tile that is about to drop; a held crate is thrown as soon as there is a line; a float answers a shove or a hook being wound up, or gets a bot off a tile that is about to drop; a swap takes a bot away from an enemy on top of it, to the crate furthest from that enemy. A charge is started only from close or at an enemy who cannot step aside, and is kept on the enemy through its wind-up. In 2v2 a bot fights the nearest enemy still standing.
+Per kind, for the newer mechanics: a gravity well is opened toward a shot that is about to hit, or in front of a heavy shot being wound up (as a wall is); a wall goes behind the enemy (something to slam them into) or in front of a heavy shot being wound up; a charge is used when it ends on floor (holes on the way do not matter), and eagerly when the carry would end in a wall or over a hole; a shove shot (Ebb) is fired eagerly at an enemy within 4 m or with a wall or a hole behind them; a brace answers a hit it sees coming or a Leap landing on it, never on a tile that is about to drop; a held crate is thrown as soon as there is a line; a float answers a shove or a hook being wound up, or gets a bot off a tile that is about to drop; a swap takes a bot away from an enemy on top of it, to the crate furthest from that enemy. A charge is started only from close or at an enemy who cannot step aside, and is kept on the enemy through its wind-up. In 2v2 a bot fights the nearest enemy still standing.
 
-Bots and the abyss (§2.4): a bot predicts its own path a third of a second ahead (with its momentum) and steers around holes, crumbling tiles and gaps in the wall; walks off a crumbling tile by the shortest way and jumps off if walking is too slow; never blinks or leaps onto a hole. It looks for ring-outs: it shoves when the enemy has a hole or a gap behind them, and throws the Harpoon when there is a hole between the two of them.
+Bots and the abyss (§2.4): a bot predicts its own path a third of a second ahead (with its momentum) and steers around holes, crumbling tiles and gaps in the wall; walks off a crumbling tile by the shortest way and jumps off if walking is too slow; never blinks, leaps, charges or scurries onto a hole. It looks for ring-outs: it shoves when the enemy has a hole or a gap behind them. (A pull flies over holes, so the Harpoon is no longer thrown for one.)
 
 ---
 
@@ -459,7 +526,7 @@ Bots and the abyss (§2.4): a bot predicts its own path a third of a second ahea
 | Transport | WebSocket, binary messages | Upgrade path: WebRTC DataChannels (unreliable) or WebTransport if packet loss hurts. |
 | Serialization | Binary (DataView codecs or msgpack) | Shared in `packages/protocol`. |
 | Monorepo | pnpm workspaces | See layout below. |
-| Audio | Web Audio API, one-shot samples (`assets/sfx`, generated with ElevenLabs sound effects) | Engine in `apps/client/src/audio`; sound ids are referenced from ability data. |
+| Audio | Web Audio API: one-shot samples (`assets/sfx`: ElevenLabs sound effects, Kenney CC0 packs, cues synthesized by `tools/sfx/synth.mjs`) and streamed music loops (`assets/music`, CC0) | Engine in `apps/client/src/audio`; sound ids are referenced from ability data. |
 | Tests | **Vitest** (simulation scenarios), headless bot-vs-bot batches (`pnpm sim:batch`), Playwright smoke + screenshot tests | |
 | Hosting | Client: **Vercel** (static, auto-deploy from `main`, previews per PR). Game server: small VPS / container host close to players (Vercel does not run long-lived WebSocket servers) | |
 | Desktop (later) | Tauri or Electron wrapper | Only if Steam becomes a goal. |
@@ -484,7 +551,8 @@ Bots and the abyss (§2.4): a bot predicts its own path a third of a second ahea
 | `match.ts` | `step`: phases, input, system order, round/match flow, training commands |
 | `abilities.ts` | `tryCast → wind-up → fire`, one behaviour per ability kind |
 | `vision.ts` | Fog of war: `visibleTo(state, team, unit)`, a pure query used by bots and the client (ADR 0006) |
-| `combat.ts` | `hurt`, statuses, knockback/pull, slams, `applyOnHit`; damage to walls, pillars, the arena wall and the floor |
+| `combat.ts` | `hurt`, `heal`, knockback/pull, slams, `applyOnHit`; damage to walls, pillars, the arena wall and the floor |
+| `status.ts` | Status effects: `applyStatus` (immunity, stacking, interrupts), ticking, cleanse, and the queries (`hasStatus`, `blocked`, `isUnstoppable`, `statusSpeedFactor`…) |
 | `units.ts` | Champion timers, movement, casting, channelling, collisions |
 | `projectiles.ts` | Projectiles, delayed ground effects, lingering hazard zones |
 | `companions.ts` | Companions: summoning, their commands (sentry, pounce, roll, gravity well), leaving |
@@ -544,6 +612,7 @@ packages/
 assets/
   art/           champion portraits, select tiles, ability and interface icons (WebP) + the generation recipe
   sfx/           sound effects (mp3)
+  music/         battle music loops (ogg)
   vfx/           Spine exports (.json/.skel + .atlas + .png)
   characters/    glTF + textures (M3)
 docs/
@@ -565,6 +634,12 @@ tests/           repo-wide guards (architecture rules)
 - **VFX pipeline**: BoneGyre → Spine 4.2 export → `spine-threejs`. Effects are camera-facing billboards, mirrored to the hit direction, drawn on top of characters.
   - Prototype scale: **175 Spine px = 1 m**. Ink Blade Hit spawns 0.35 m in front of the target, 1.25 m high, ×1.3 for empowered hits.
   - Always export the **`.atlas`** together with the PNG. (The Ink Blade Hit atlas in `assets/vfx/` is reconstructed from the PNG; replace it with the real export.)
+  - **Authored in code** when an effect is mostly volume and motion rather than a drawn frame sequence: Three.js meshes with small cel shaders (hard colour bands, an ink edge in the outline colour), the shared particle cloud and inked smoke sprites. They live in `apps/client/src/game/render/vfx/`, one module per effect on a shared kit (`kit.ts`: noise and cel shader chunks, the ribbon and burn shaders, textures, fades, puffs, debris and one permanent lamp, so an effect never changes the light count). Every ultimate has one:
+    - **Meteor** (Pyra): a molten inked rock with a banded flame trail dives in from the upper right, so the whole fall stays in frame; a flash, a fireball dome that burns away, shockwaves, debris, smoke, floor cracks that cool before the tiles crumble.
+    - **Whirlwind** (Grakk): a funnel of golden blade ribbons turns around him with gaps that keep him visible; dust and sparks at the rim, an arc flash per tick, a burst when it ends.
+    - **Maelstrom** (Lune): a whirlpool on the ground whose eye opens as the pull goes on, a ring of water at its rim; on the burst a spout, a breaking crown of water and falling droplets.
+    - **Colosseum** (Cairn): the earth splits and rubble flies along the ring as the walls rise; a ring of moss runes turns inside while it stands and flickers before the walls come down; a slam inside cracks the ground in his colour.
+    - **Crab Ramen** (Gochu): an inked cast-iron pot of broth tumbles down steaming, lands with a crown splash, flung noodles and steam, then sinks into its puddle, where bubbles swell and pop.
   - Lesson from the prototype: dark, small elements (ink puffs) get lost from the top-down camera and on dark targets. Check contrast and size at gameplay zoom before shipping an effect.
 
 ---
@@ -593,18 +668,19 @@ tests/           repo-wide guards (architecture rules)
 - Is WebSocket good enough at real-world latency, or is WebRTC needed early?
 - 3D character pipeline: who makes models and animations (Mixamo, AI-generated, outsourced)?
 - Companions are summon-only now (§2.1). Does a companion that is on the field for 3–6 s per 25 energy still feel like *your* companion, or like one more ability with a model? Should the cheapest thing it does (the Wisp's sparks) go up to make the summon worth it?
-- Crates are ammunition that runs out (40 HP, no respawn). Four per round is little for Lune, whose Lift needs one: more crates on the arena, or a crate drop during the round?
+- Crates are ammunition that runs out (40 HP, no respawn). Four per round is little; Lune's Ebb and Moon use them but no longer depend on them: more crates on the arena, or a crate drop during the round?
 - Quill is a first draft. In bot batches (normal, 40 matches a pairing) he wins 50% against Pyra, 52% against Lune, 55% against Gochu, 32% against Cairn and **7–22% against Grakk** (it swings between runs: 40 matches are few for a pairing this one-sided); his rounds against the other ranged kits reach sudden death 80–90% of the time: like the other ranged bots he loses to the hook-and-leap melee (Pyra 45% against Grakk, Lune 22%), and his bot does not hold its fire into a Counter. Playtest before tuning; the first changes to try are the bot (shooting into a counter stance, reflecting the Harpoon) rather than the numbers.
-- Cairn and Lune are first drafts, and after the Ram and the Boulder got their wind-ups the bots that play them are the weakest: in bot batches (normal, 40 matches a pairing) Cairn wins 47% against Grakk, 22% against Pyra and 60% against Lune; Lune wins 17% against Pyra and 5% against Grakk (her basic attack is the weakest in the game by design, and it is most of what a bot does with her). Cairn mirrors still end in the abyss far more than anything else. Bots do not play walls, swaps, crates or a telegraphed charge the way a person would, so these say more about the bots than about the kits: playtest before tuning.
+- Cairn and Lune are first drafts, and after the Ram and the Boulder got their wind-ups the bots that play them are the weakest: in bot batches (normal, 40 matches a pairing) Cairn wins 47% against Grakk, 22% against Pyra and 60% against Lune; Lune won 17% against Pyra and 5% against Grakk with her old single-shard basic attack; with the Moonshard volley, moon marks and Ebb, and Grakk at 6.1 m/s (November 2026, 100 matches a pairing) she wins 44% against Pyra, 36% against Grakk, 59% against Cairn and 76% against Gochu. Gochu is now the weakest bot; after the Tteokbokki buff (21 dmg, 19 m/s) he wins 54% against Pyra, 15% against Grakk, 21% against Cairn, 28% against Lune: his melee ambush runs into Counter and into heavier melee kits, which a ranged buff does not fix. Cairn mirrors still end in the abyss far more than anything else. Bots do not play walls, swaps, crates or a telegraphed charge the way a person would, so these say more about the bots than about the kits: playtest before tuning.
 - Lune's Gravity Well makes a hole on every cast (cd 9.5 s), where Ring of Fire needs two on the same spot. Does the floor run out too fast in her matches (tiles lost per round in bot batches)? If so: smaller `floorRadius`, or damage that only cracks.
 - 2v2: with four ground-strikers the floor may go too fast, and a Colosseum or a Maelstrom catches two. Is 100 HP per tile still right for four players? Should allies' walls block allies?
 - Slam frequency: with this obstacle density, are slams too common?
-- **A fall is instant death** (§2.4), by decision, for now. With it a round can end at full health from one shove, and Harpoon across a hole is a kill at 11 m. Alternatives if that proves too swingy: heavy damage plus a respawn at the edge, or a fall only being lethal below some health.
+- **A fall is instant death** (§2.4), by decision, for now. With it a round can end at full health from one shove, (Harpoon across a hole was a kill at 11 m until pulls started passing over holes.) Alternatives if that proves too swingy: heavy damage plus a respawn at the edge, or a fall only being lethal below some health.
 - Destruction pacing: tile 100 HP, Ring of Fire 50, Leap 34, Meteor 100, crumble 1.5 s. In bot batches Pyra loses 13–37 tiles a round, Grakk mirrors lose none (they end in 10 s, and Grakk needs three landings on one spot). Should every kit have a faster way to open the floor? Should basic attacks chip it?
 - Nothing is rebuilt during a round any more (wood walls used to come back after 20 s). With crates, walls and pillars all gone for good, does a long round run out of things to slam into and throw? Is that the point (the late round is about the abyss), or does the arena need more cover to start with?
 - Sudden death and destruction overlap: the message already says "the arena is collapsing", but the zone only deals damage and rifts only burn. Should sudden death drop the outer rings instead of shrinking a damage zone, and should a rift's eruption crack the tiles along it?
 - The arena wall: 36 sections of 30 HP (halved from 60, where a gap was too rare to matter), two slams or three Fire Bolts each. Is a gap now too cheap to open?
-- Should the first arenas start with holes or open edges already in them (pits as level design), not only the ones the fight makes?
+- Should the first arenas start with holes or open edges already in them (pits as level design), not only the ones the fight makes? The mechanics lab (§2.6) has pits from the start to try it.
+- Mechanics lab (§2.6): which surfaces and objects earn a place on a real arena? Candidates first: ice, powder barrels, bumpers and spikes (cheap, change where a shove ends); portals next.
 - `weight` is per champion (0.9 / 1.2) and now decides who reaches a hole from a shove. Is the spread right with ring-outs in the game, and should `radius` follow it (bigger and heavier, smaller and lighter)?
 - A summon costs 25 energy, and a round starts at 0: the first companion comes only after the first exchanges. Start rounds with one quarter filled?
 - More companions per champion: chosen before the match, or swapped mid-match?
