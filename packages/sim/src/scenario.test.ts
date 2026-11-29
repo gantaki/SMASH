@@ -516,6 +516,9 @@ describe("melee and control", () => {
     expect(of(ev, "slam")).toHaveLength(1);
     expect(s.b.hp).toBe(s.b.maxHp - 10 - (rules.slam.damage + 10));
     expect(statusTime(s.b, "stun")).toBeGreaterThan(0.6);
+    // The slam comes right before the stun it causes: the client keys the wall-stun sound on that order.
+    const at = ev.findIndex((e) => e.t === "slam");
+    expect(ev[at + 1]).toMatchObject({ t: "status", unit: s.b.id, status: "stun" });
   });
 
   it("Counter negates the hit, stuns the attacker and empowers the next Cleave", () => {

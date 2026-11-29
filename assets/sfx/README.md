@@ -5,9 +5,15 @@ Short one-shots, served at `/sfx/<id>.mp3`. Mix settings (volume, pitch variance
 
 ## Where they come from
 
-AI-generated with the **ElevenLabs sound effects** API (`/v1/sound-generation`), one generation per id, prompted as
-"punchy stylized fantasy arena-brawler SFX, dry, no reverb tail, no music, no voice". They are placeholders of
-usable quality: replace any of them freely.
+AI-generated with the **ElevenLabs sound effects** API (`/v1/sound-generation`), one generation per id. The first set
+was prompted as "punchy stylized fantasy arena-brawler SFX, dry, no reverb tail, no music, no voice"; those are
+placeholders of usable quality: replace any of them freely.
+
+**Prompting for new sounds**: describe a real object, a real strike and a real room, as a foley recording ("cast iron
+frying pan hit hard, long ringing vibration, natural room reverb, realistic close-miked foley recording, natural
+acoustic sound, no electronic or synthesized elements"). Words like "stylized", "cartoon", "magical", "shimmering"
+push the model toward synthetic-sounding results. Real sources can then be layered (aligned on their peaks) for
+weight plus brightness; avoid pitch/vibrato/echo effects in ffmpeg, they sound synthetic too.
 
 Exception: the musical cues `countdown_tick`, `round_start`, `round_win`, `round_lose` and the knockout `death` are
 synthesized by `tools/sfx/synth.mjs` (stereo, 128 kbps; `node tools/sfx/synth.mjs [id ...]` re-renders them). AI
@@ -53,7 +59,8 @@ Post-processing (ffmpeg): leading/trailing silence trimmed at −42 dB, gain set
 | Combat | `hurt` | player takes a hit |
 | | `death` | champion defeated |
 | | `slam` | knocked into a wall |
-| | `stun` | stunned |
+| | `stun` | stunned (by an ability) |
+| | `stun_wall` | stunned by a slam: ringing hit with a tail (~1.3 s), plays with `slam` |
 | | `shield_block` | shield absorbs a hit |
 | | `wood_hit` | wood wall hit |
 | | `wood_break` | wood wall breaks |
@@ -76,6 +83,10 @@ Post-processing (ffmpeg): leading/trailing silence trimmed at −42 dB, gain set
 | | `round_lose` | round lost |
 | | `energy_full` | ultimate ready |
 | | `ui_click` | UI click |
+
+`stun_wall` is three ElevenLabs foley takes layered: a cast iron frying pan (body), an anvil strike high-passed at
+1.5 kHz (brightness), and two stone-wall impacts (thud + crunch). Unlike the rest it keeps its natural reverb tail;
+the trailing trim is at −60 dB and it fades out over the last 0.35 s.
 
 ## Mix
 

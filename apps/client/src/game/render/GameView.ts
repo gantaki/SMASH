@@ -571,6 +571,8 @@ export class GameView {
     const teamHex = (team: 0 | 1) => (team === this.viewerTeam ? ALLY : FOE);
     /** Units that went into the abyss in this batch: their death is a drop, not a burst. */
     const fell = new Set<number>();
+    /** Units slammed into a wall in this batch: the sim pushes the slam right before the stun it causes. */
+    const slammed = new Set<number>();
     /** A few of the tiles an event names, for effects: a big blast does not need a puff on every one. */
     const some = (tiles: readonly number[]) => {
       const step = Math.max(1, Math.ceil(tiles.length / TILE_PUFFS));
@@ -882,7 +884,7 @@ export class GameView {
           // A status on a champion the viewer does not see must not give away where it is (the veil's own cloud does, on purpose).
           if (e.status !== "veil" && this.unseen(state, u)) break;
           // The word itself ("ROOT", "MUTE") is the tag over the health bar (statusTags.ts), with its countdown.
-          if (e.status === "stun") this.sound("stun", u.x, u.z, 0.8);
+          if (e.status === "stun") this.sound(slammed.has(u.id) ? "stun_wall" : "stun", u.x, u.z, 0.8);
           if (e.status === "brace") {
             fx.wave(u.x, u.z, 1.6, 0xcfd6c2, 0.3, true);
             p.emit(u.x, 1, u.z, { n: 26, spd: 2.5, up: 0.4, col: STONE[0], col2: STONE[1], life: 0.5, size: 0.45, drag: 3, jit: 0.5 });
@@ -945,6 +947,7 @@ export class GameView {
           break;
         }
         case "slam":
+          slammed.add(e.unit);
           fx.colosseum.slam(e.x, e.z);
           p.emit(e.x, 1, e.z, { n: 30, spd: 4, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.55, drag: 3, grav: 4, jit: 0.4 });
           fx.wave(e.x, e.z, 1.7, 0xffd28a, 0.3, true);
