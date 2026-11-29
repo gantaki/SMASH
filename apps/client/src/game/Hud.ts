@@ -1,6 +1,6 @@
 // In-match HUD: score, clock, vitals, ability slots, centre message. Plain DOM, updated every frame.
 
-import { ABILITY_SLOTS, HEALTH_BLOCK, getChampion, rules, type AbilitySlot } from "@smash/content";
+import { ABILITY_SLOTS, HEALTH_BLOCK, getChampion, richToPlain, rules, type AbilitySlot } from "@smash/content";
 import { statusStrength, type ChampionUnit, type MatchState } from "@smash/sim";
 import { ABILITY_ART } from "../ui/art.ts";
 import { ABILITY_ICONS, KEY_LABELS } from "../ui/icons.ts";
@@ -38,18 +38,18 @@ export class Hud {
         const art = ABILITY_ART[a.icon];
         const icon = art ? `<img src="${art}" alt="" draggable="false">` : `<svg viewBox="0 0 24 24">${ABILITY_ICONS[a.icon] ?? ""}</svg>`;
         const tier = s === "ultimate" ? " ult" : s === "companion" ? " pet" : "";
-        return `<div class="slot${tier}" data-slot="${s}" style="--c:${a.color}" title="${a.nameRu}: ${a.descriptionRu}">
+        return `<div class="slot${tier}" data-slot="${s}" style="--c:${a.color}" title="${a.name}: ${richToPlain(a.description)}">
           ${icon}<i class="cdv"></i><span class="cdt"></span><kbd>${KEY_LABELS[s]}</kbd></div>`;
       })
       .join("");
     const hint = online
-      ? `C — отменить замах · Esc или P — меню · M — звук · Enter — чат · <span class="net-ping">P2P</span>`
-      : "C — отменить замах · Esc или P — пауза · M — звук · Enter — чат";
+      ? `C cancel wind-up · Esc or P menu · M sound · Enter chat · <span class="net-ping">P2P</span>`
+      : "C cancel wind-up · Esc or P pause · M sound · Enter chat";
     root.innerHTML = `
       <div class="top">
         <div class="side me"><b>${sides ? sides[0] : champ.name}</b><span class="pips" data-team="${me.team}"></span></div>
         <div class="mid"><div class="rnd"></div><div class="clock">0:00</div></div>
-        <div class="side foe"><span class="pips" data-team="${enemy.team}"></span><b>${sides ? sides[1] : foe.name + (enemy.controller === "bot" ? " · бот" : "")}</b></div>
+        <div class="side foe"><span class="pips" data-team="${enemy.team}"></span><b>${sides ? sides[1] : foe.name + (enemy.controller === "bot" ? " · bot" : "")}</b></div>
       </div>
       <div class="msg"></div>
       <div class="dock">
@@ -69,7 +69,7 @@ export class Hud {
   setPing(ms: number | null): void {
     if (!this.online) return;
     const el = this.root.querySelector<HTMLElement>(".net-ping");
-    if (el) el.textContent = ms === null ? "P2P" : `P2P · ${ms} мс`;
+    if (el) el.textContent = ms === null ? "P2P" : `P2P · ${ms} ms`;
   }
 
   message(text: string, seconds: number, big = false): void {
@@ -145,7 +145,7 @@ export class Hud {
     const score = `${state.score[0]}:${state.score[1]}:${state.round}`;
     if (score !== this.lastScore) {
       this.lastScore = score;
-      this.q(".rnd").textContent = this.training ? "Тренировка" : `Раунд ${state.round}`;
+      this.q(".rnd").textContent = this.training ? "Training" : `Round ${state.round}`;
       for (const el of this.root.querySelectorAll<HTMLElement>(".pips")) {
         const won = state.score[Number(el.dataset.team) as 0 | 1];
         el.innerHTML = this.training

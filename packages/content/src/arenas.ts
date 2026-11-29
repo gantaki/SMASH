@@ -7,8 +7,8 @@ import type { ArenaLayout } from "./types.ts";
 
 /** The original arena: sandstone, six concrete walls with fog of war behind them. */
 const classic: ArenaLayout = {
-  nameRu: "Каменная арена",
-  descriptionRu: "Песчаник и бетонные стены, за которыми прячется туман войны.",
+  name: "Stone Arena",
+  description: "Sandstone and concrete walls with the fog of war behind them.",
   surfaces: [],
   obstacles: arena.obstacles,
   portals: [],
@@ -27,8 +27,8 @@ const classic: ArenaLayout = {
  *   - Low glass panes in front of the spawns; a powder barrel and a crate in the outer glass of each half.
  */
 const glass: ArenaLayout = {
-  nameRu: "Стеклянный зал",
-  descriptionRu: "Пол из стекла над бездной: трескается под ударами и под ногами. Каменное кольцо — безопасный путь, в центре — сфера, на флангах — резонаторы.",
+  name: "Glass Hall",
+  description: "A glass floor over the abyss: it cracks under blows and underfoot. The stone ring is the safe way round; the orb is in the middle, resonators on the flanks.",
   surfaces: [
     { surface: "tempered", shape: "circle", x: 0, z: 0, radius: arena.radius + 1 },
     // The girders: a diamond through the spawns and the resonators.

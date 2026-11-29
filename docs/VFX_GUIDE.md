@@ -327,7 +327,7 @@ attacker, so the body does not hide it), 0.08 m for something that belongs to th
   Do not edit source files while a check runs: the dev server reloads the page under it.
 
   *The real events.* Wrap `sp.play` and `sp.hold` to record `[id, result, tick]`, then use the abilities in the
-  training range (menu: the champion, "Тренировка", "В бой"; `Digit2` refills energy for the ultimate). Wait on
+  training range (menu: the champion, "Training", "To the range"; `Digit2` refills energy for the ultimate). Wait on
   `state.tick`, not on wall-clock time: the headless browser renders several times slower than real time, and
   fixed sleeps miss everything. An ability that needs an enemy to act (a counter) can only be played directly.
 

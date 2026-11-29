@@ -62,7 +62,7 @@ export class Overlay {
     private readonly camera: THREE.Camera,
   ) {
     root.replaceChildren();
-    this.orbBar = this.makeBar("hb orb", "Сфера", false, false);
+    this.orbBar = this.makeBar("hb orb", "Orb", false, false);
     this.edge = document.createElement("div");
     this.edge.className = "edge";
     root.appendChild(this.edge);

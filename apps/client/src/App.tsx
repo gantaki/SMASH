@@ -244,7 +244,7 @@ export function App() {
 
   return (
     <>
-      <canvas key={`stage-${run}`} ref={canvas} className={screen === "menu" && fadeIn ? "stage demo" : "stage"} tabIndex={0} aria-label="Арена" />
+      <canvas key={`stage-${run}`} ref={canvas} className={screen === "menu" && fadeIn ? "stage demo" : "stage"} tabIndex={0} aria-label="Arena" />
       <div key={`ov-${run}`} ref={overlay} className="ov" />
       {leaving !== null && <canvas key={`stage-${leaving}`} className="stage leaving" aria-hidden="true" />}
       {leaving !== null && <div key={`ov-${leaving}`} className="ov leaving" />}
@@ -275,11 +275,11 @@ export function App() {
       {screen === "game" && isOnlineMatch && opponentLeft && (
         <div className="screen">
           <div className="panel small">
-            <h1>Соперник отключился</h1>
-            <p className="sub">P2P-соединение с соперником прервано.</p>
+            <h1>Opponent disconnected</h1>
+            <p className="sub">The P2P connection to the opponent was lost.</p>
             <div className="row">
               <button className="go" onClick={toMenu}>
-                Выйти в меню
+                Back to menu
               </button>
             </div>
           </div>
@@ -289,14 +289,14 @@ export function App() {
       {screen === "game" && paused && !opponentLeft && (
         <div className="screen">
           <div className="panel small">
-            <h1>{isOnlineMatch ? "Меню" : "Пауза"}</h1>
-            {isOnlineMatch && <p className="sub">Матч продолжается в фоне</p>}
+            <h1>{isOnlineMatch ? "Menu" : "Paused"}</h1>
+            {isOnlineMatch && <p className="sub">The match goes on in the background</p>}
             <div className="row">
               <button className="go" onClick={() => game.current?.setPaused(false)}>
-                Продолжить
+                Resume
               </button>
               <button className="ghost" onClick={toMenu}>
-                Выйти в меню
+                Back to menu
               </button>
             </div>
             <div className="row">
