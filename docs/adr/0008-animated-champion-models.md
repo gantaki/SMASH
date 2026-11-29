@@ -12,28 +12,23 @@ GAME_DESIGN §7 plans a shared humanoid skeleton, clips and a state machine for 
 
 1. **The skeleton and the clips come from Meshy.** Meshy auto-rigs the same image-to-3D task (`rigging`, 5 credits)
    into its humanoid skeleton (Hips, Spine…, Left/RightArm…, 24 bones), which comes with walk and run clips. Other
-   motions come from Meshy's animation library applied to that rig (`animate`, 3 credits per action), and a motion the
-   library lacks from Meshy's text-to-motion applied the same way (10 credits, plus the `animate`; Grakk's Whirlwind:
-   the library's spin attacks are single turns). Every champion on this rig shares bone names, so clip handling in
-   the client is the same for all of them.
+   motions come from Meshy's animation library applied to that rig (`animate`, 3 credits per action). Every champion
+   on this rig shares bone names, so clip handling in the client is the same for all of them.
 2. **`tools/blender/anim_import.py` builds the game model** from the rig and the clips in
    `art-source/characters/<id>/` (`rig_out/`, `anim_out*/`, git-ignored): optionally mirror the model so the weapon
    is in the right hand (library attacks swing the right arm), re-weight parts the auto-rig misreads (Gochu's claws),
    keep only the colour texture, name the clips (`idle`, `walk`, `run`, `attack`, `cast`, `hit`, champion extras),
    cut each library clip down to its blow, turn or lean a clip whose motion is aimed off the champion's forward (Grakk's
    chop), make held weapons and shields rigid on their bone, hold the hips over the rest spot (the sim moves the champion), scale to the
-   roster's size and export one GLB with one animation per clip. A spinning clip has its net turn taken out
-   (`detrend`: the client turns the body) and a looping one has its seam blended closed (`seam`).
+   roster's size and export one GLB with one animation per clip.
 3. **The client plays clips with a two-layer animator** (`render/animator.ts`): locomotion (idle, walk or run picked
    by ground speed, the stride matched to it) and one-shots over it. Each clip is split into a lower half (hips and
    legs) and an upper half: standing, a one-shot drives the whole body; on the move it drives the upper half while the
    legs keep running.
 4. **Abilities map to clips per champion** (`render/characters.ts`). A clip starts with the ability's wind-up (cast,
    leap or channel) and is fitted so the blow lands as the ability goes off; an ability with no wind-up plays its clip
-   on release. A spinning channel plays a wind-up clip, then a loop for as long as it lasts, then an exit clip, and
-   the view turns the body at the pace of the turn the build took out of them, then on to the next whole turn so the
-   champion ends facing ahead. Hits play a flinch unless an attack is playing. All of it is presentation: the
-   animator reads unit state and never writes it.
+   on release. Hits play a flinch unless an attack is playing. All of it is presentation: the animator reads unit
+   state and never writes it.
 5. **Four-legged companions get their own skeleton.** Meshy's auto-rig refuses anything but a humanoid, so
    `tools/blender/hound_rig.py` builds the Hound's: bones placed in measure space, bone-heat weights computed on a
    voxel-remeshed copy and carried over to the mesh (each leg only on its side), and its clips (idle, trot, gallop,

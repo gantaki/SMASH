@@ -40,14 +40,6 @@ const CLIP_STRIKE = 0.42;
 const CLIP_INSTANT = 0.55;
 const CLIP_MIN = 0.4;
 const CLIP_MAX = 1.3;
-/**
- * A spinning channel turns the body (radians a second) when its model has no spin clip to pace it (characters.ts
- * SpinClip). When the channel ends the body turns on to the next whole turn, so the champion faces where he did: at
- * the spin's own rate, easing in over the last radians (SPIN_EASE per second), never slower than SPIN_SETTLE_MIN.
- */
-const SPIN_RATE = 16;
-const SPIN_EASE = 6;
-const SPIN_SETTLE_MIN = 1.5;
 const SLOW_A = rgb("#80ccff");
 const SLOW_B = rgb("#1a3380");
 const DUST_A = rgb("#cbb89a");
@@ -471,8 +463,6 @@ export class ChampionView {
   private lastCast: ChampionUnit["cast"] = null;
   /** The cast, leap, channel, dash, brace or jumping scurry seen last frame, to notice when a new one starts. */
   private lastAction: object | null = null;
-  /** The channel seen last frame: a looping channel clip starts when a channel appears and plays its exit when it ends. */
-  private lastChannel: ChampionUnit["channel"] = null;
   /** The ability whose held pose went up with its wind-up (a bristle stance) and is still held. */
   private stanceClip: string | null = null;
   private moving = false;
@@ -485,16 +475,11 @@ export class ChampionView {
   private flashOn = false;
   private swing = 0;
   private bash = 0;
-  /** A spinning channel's turn of the body on top of its facing (radians), how long it has run and how fast it turns. */
   private spin = 0;
   /** How far the body is turned away from its facing (a bristle stance shows its back): 0..PI, smoothed. */
   private about = 0;
   /** How far a rolling body has tumbled over. */
   private tumble = 0;
-  private spinT = 0;
-  private spinRate = 0;
-  /** The clip a looping channel ends on (characters.ts SpinClip), played when the channel ends. */
-  private channelExit: { name: string; duration: number } | undefined;
   private readonly tmp = new THREE.Vector3();
   /** Smoothed height of a floating champion. */
   private lift = 0;
@@ -651,26 +636,17 @@ export class ChampionView {
     const timed = u.dash ?? u.brace ?? u.roll;
     const held = u.channel ?? timed ?? statusOf(u, "bristle") ?? null;
     const action = u.cast ?? u.leap ?? held ?? (this.jumpingScurry(u) ? u.scurry : null);
-    // A channel starts when one appears (not by identity: a looping clip must not restart on a fresh state object).
-    const started = u.channel && action === u.channel ? !this.lastChannel : action !== this.lastAction;
-    if (action && started) {
+    if (action && action !== this.lastAction) {
       const a = action.slot ? this.champion.abilities[action.slot] : undefined;
       const entry = a && abilityClip(this.rig.anim?.setup, a.id);
-      this.channelExit = undefined;
       if (a && entry) {
         // A cast's blow lands as the wind-up ends: the clip is stretched so its strike point falls there.
-        // A spinning channel winds up, loops for as long as it lasts and plays its exit when it ends (turnBody turns
-        // the body in step).
         // A held clip is kept on its last pose until the state ends: a channel's is reached quickly, a dash's or a
         // brace's is fitted to the state's length. It plays with its state only, not in the wind-up before it.
         // A charged shot goes at any moment from its shortest charge on: its wind-up is reached by then and held,
         // and its own clip plays when it goes (attack), so it is not marked as played here.
         // Any other ability with a `charge` clip reaches it over its whole wind-up.
-        const spin = u.channel && action === u.channel ? entry.spin : undefined;
-        if (spin) {
-          animator.play(spin.enter, this.moving, { duration: spin.enterTime, then: { name: entry.clip, duration: spin.loopTime } });
-          this.channelExit = { name: spin.exit, duration: spin.exitTime };
-        } else if (u.cast && entry.charge) this.playClip(a, a.kind === "chargeShot" ? a.minCharge : u.cast.total, true, entry.charge);
+        if (u.cast && entry.charge) this.playClip(a, a.kind === "chargeShot" ? a.minCharge : u.cast.total, true, entry.charge);
         else if (entry.hold) {
           // A bristle stance's pose goes up with its wind-up and stays for the stance: the stance does not restart it.
           if (u.cast && a.kind === "bristle") {
@@ -684,43 +660,15 @@ export class ChampionView {
         }
       }
     }
-    // A held pose ends with its state (a spinning channel plays its exit clip then), or with its charge let go of or
-    // cancelled (a shot plays its own clip). A wind-up that goes straight into the state it was holding its pose for
-    // (a bristle stance) is not let go of.
-    if (!held && this.lastHeld) {
-      animator.release(this.channelExit);
-      this.channelExit = undefined;
-    } else if (!u.cast && this.lastCast && !held) animator.release();
+    // A held pose ends with its state, or with its charge let go of or cancelled (a shot plays its own clip).
+    // A wind-up that goes straight into the state it was holding its pose for (a bristle stance) is not let go of.
+    if ((!held && this.lastHeld) || (!u.cast && this.lastCast && !held)) animator.release();
     if (!held && !u.cast) this.stanceClip = null;
     this.lastHeld = held;
     this.lastCast = u.cast;
-    this.lastChannel = u.channel;
     this.lastAction = action;
     animator.locomote(speed);
     animator.update(dt);
-  }
-
-  /**
-   * A channel spins the body: at the pace of its spin clip's own turn (the wind-up's, then the loop's), or SPIN_RATE
-   * without one. When it ends the body turns on to the next whole turn, easing in.
-   */
-  private turnBody(u: ChampionUnit, dt: number): void {
-    if (u.channel) {
-      const a = this.champion.abilities[u.channel.slot];
-      const spin = this.animator && a ? abilityClip(this.rig.anim?.setup, a.id)?.spin : undefined;
-      this.spinRate = spin ? (TAU * (this.spinT < spin.enterTime ? spin.enterTurns / spin.enterTime : spin.turns / spin.loopTime)) : SPIN_RATE;
-      this.spinT += dt;
-      this.spin += this.spinRate * dt;
-      return;
-    }
-    this.spinT = 0;
-    if (this.spin === 0) return;
-    const dir = this.spinRate < 0 ? -1 : 1;
-    const whole = (dir > 0 ? Math.ceil(this.spin / TAU) : Math.floor(this.spin / TAU)) * TAU;
-    const left = Math.abs(whole - this.spin);
-    const step = dt * Math.max(SPIN_SETTLE_MIN, Math.min(Math.abs(this.spinRate), left * SPIN_EASE));
-    if (step >= left) this.spin = this.spinRate = 0;
-    else this.spin += dir * step;
   }
 
   update(u: ChampionUnit, pose: Pose, time: number, dt: number): void {
@@ -757,7 +705,6 @@ export class ChampionView {
 
     if (u.dead) {
       const k = Math.min(1, u.deadTime / 0.5);
-      this.spin = this.spinRate = 0;
       body.rotation.x = -k * 1.45;
       root.position.y = -k * 0.2;
     } else {
@@ -768,7 +715,8 @@ export class ChampionView {
       const jumping = this.jumpingScurry(u);
       body.rotation.x = u.dash && !charge ? 0.45 : 0;
       body.rotation.z = u.scurry && !jumping ? 0.32 : 0;
-      this.turnBody(u, dt);
+      const spinning = !!u.channel;
+      this.spin = spinning ? this.spin + dt * 16 : 0;
       // A bristle stance turns the back to the aim: half way round during its wind-up, all the way while it lasts.
       const casting = u.cast ? this.champion.abilities[u.cast.slot] : undefined;
       const turning = casting?.kind === "bristle" && u.cast ? 1 - u.cast.time / u.cast.total : 0;

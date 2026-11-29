@@ -21,7 +21,6 @@ import {
 import type { AudioEngine } from "../../audio/AudioEngine.ts";
 import { Fog } from "./Fog.ts";
 import { Fx } from "./Fx.ts";
-import { WHIRL_DISC } from "./vfx/Whirlwind.ts";
 import { KILL_CAM, type KillShot } from "../killcam.ts";
 import { GOLD, ALLY, FOE, G, basic, clamp, rand, rgb, type RGB } from "./gfx.ts";
 import { setInkAmbient, setInkViewport } from "./toon.ts";
@@ -652,8 +651,7 @@ export class GameView {
           if (a.energyCost) {
             // Ultimates announce themselves.
             fx.wave(e.x, e.z, 4.5, a.color, 0.55, true);
-            // A channel's whirl starts at once, over the champion: its flash is fainter, so he shows through.
-            fx.disc(e.x, e.z, 2.2, a.color, a.kind === "channel" ? WHIRL_DISC.announce : 0.4, 0.45);
+            fx.disc(e.x, e.z, 2.2, a.color, 0.4, 0.45);
             p.emit(e.x, 1, e.z, { n: 50, spd: 8, up: 0.6, col: col[0], col2: col[1], life: 0.6, size: 0.5, drag: 3 });
             this.shakeAt(e.x, e.z, 0.25);
             if (!a.castTime) this.sound(a.sfx?.cast, e.x, e.z);
@@ -953,7 +951,7 @@ export class GameView {
         case "channelTick": {
           const a = abilityById(e.abilityId);
           fx.whirl.tick(e.x, e.z, e.radius, a?.color ?? GOLD);
-          fx.disc(e.x, e.z, e.radius, a?.color ?? GOLD, WHIRL_DISC.tick, 0.22);
+          fx.disc(e.x, e.z, e.radius, a?.color ?? GOLD, 0.2, 0.22);
           this.sound("cleave", e.x, e.z, 0.7);
           break;
         }

@@ -43,24 +43,4 @@ describe("champion view", () => {
     expect(view.root.position.x).toBe(2);
     expect(view.root.position.z).toBe(5);
   });
-
-  it("spins the body through a channel and turns it on to face ahead again when the channel ends", () => {
-    const { unit, view } = setup();
-    const body = view.root.children[0]!;
-    const face = 0.7;
-    const dt = 1 / 60;
-    unit.channel = { slot: "ultimate", time: 1, tick: 0 };
-    for (let i = 0; i < 40; i++) view.update(unit, { x: 0, z: 0, face }, i * dt, dt);
-    const turned = body.rotation.y - face;
-    expect(turned).toBeGreaterThan(1);
-    unit.channel = null;
-    let last = body.rotation.y;
-    for (let i = 0; i < 120; i++) {
-      view.update(unit, { x: 0, z: 0, face }, 1 + i * dt, dt);
-      // It never turns back against the spin (reaching the whole turn puts the angle back to the facing itself).
-      if (body.rotation.y !== face) expect(body.rotation.y).toBeGreaterThanOrEqual(last - 1e-9);
-      last = body.rotation.y;
-    }
-    expect(body.rotation.y).toBe(face);
-  });
 });
