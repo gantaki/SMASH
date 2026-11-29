@@ -190,6 +190,19 @@ describe("casting", () => {
     expect(s.a.energy).toBeGreaterThanOrEqual(100);
   });
 
+  it("keeps a press made during a long wind-up until the wind-up is over", () => {
+    const s = scene("pyra", "grakk");
+    const bolt = pyra.abilities.primary!;
+    const heavy = pyra.abilities.secondary!;
+    expect((heavy.castTime ?? 0) + (heavy.recovery ?? 0)).toBeGreaterThan(rules.inputBuffer);
+    s.press(0, "secondary", 0, 10);
+    s.run(TICK_DT);
+    expect(s.a.cast?.slot).toBe("secondary");
+    s.press(0, "primary", 0, 10);
+    const ev = s.run((heavy.castTime ?? 0) + (heavy.recovery ?? 0) + (bolt.castTime ?? 0) + 0.1);
+    expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["secondary", "primary"]);
+  });
+
   it("buffers a press made slightly too early", () => {
     const s = scene();
     s.a.cooldowns.mobility = rules.inputBuffer - 0.05;
@@ -1489,6 +1502,25 @@ describe("Lune", () => {
     c.z = z;
     return c;
   };
+
+  it("Ebb pressed early in a Moonshard volley with LMB held fires after the volley, before the next one", () => {
+    const shard = lune.abilities.primary;
+    if (shard?.kind !== "projectile" || !shard.burst) throw new Error("unexpected Moonshard");
+    const s = scene("lune", "grakk");
+    place(s.a, 0, -4);
+    place(s.b, 10, 10);
+    s.inputs[0].holdPrimary = true;
+    s.inputs[0].aim = { x: 0, z: 6 };
+    s.run(TICK_DT);
+    expect(s.a.cast?.slot).toBe("primary");
+    // The wind-up and the volley together outlast the input buffer: the press has to wait them out.
+    const busy = (shard.castTime ?? 0) + (shard.burst.count - 1) * shard.burst.interval;
+    expect(busy).toBeGreaterThan(rules.inputBuffer);
+    s.press(0, "secondary", 0, 6);
+    const ev = s.run(busy + (ebb.castTime ?? 0) + 0.1);
+    expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["primary", "secondary"]);
+    s.inputs[0].holdPrimary = false;
+  });
 
   describe("Lift (the kind, kept and tested on her)", () => {
     withLift();

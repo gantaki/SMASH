@@ -41,7 +41,10 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
   if (pressed) u.buffer = { slot: pressed, time: rules.inputBuffer };
   if (u.buffer) {
     if (tryCast(ctx, u, u.buffer.slot)) u.buffer = null;
-    else {
+    // A press waits out the champion's own wind-up and volley, however long they are (a press during Lune's volley
+    // with LMB held would otherwise run out before it ends and be lost to the next volley). Only the time it is kept
+    // from acting by anything else (a cooldown, a stun, a channel) runs the buffer down.
+    else if (!u.cast && !u.burst && u.recovery <= 0) {
       u.buffer.time -= ctx.dt;
       if (u.buffer.time <= 0) u.buffer = null;
     }

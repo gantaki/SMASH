@@ -81,8 +81,10 @@ const DPS_WINDOW = 4;
 const KILLCAM_CLASS = "killcam";
 /** Seconds a release of RMB waits for the charged shot to start (the press and the release can land in one frame). */
 const RELEASE_WAIT = 0.4;
-/** The right mouse button in PointerEvent.buttons. */
+/** Mouse buttons in PointerEvent.buttons. */
+const LMB_BIT = 1;
 const RMB_BIT = 2;
+const MMB_BIT = 4;
 /** Online: the host holds the match this much longer than the kill cam lasts, so the guest's replay is over too. */
 const HOLD_MARGIN = 0.3;
 /** Online guest: how long to wait for the kill cam replay before showing the round's end without it. */
@@ -108,6 +110,8 @@ export class Game {
   private releaseUntil = -1;
   /** RMB is held (tracked from `buttons`, so a release while another button is down is not missed). */
   private holdSecondary = false;
+  /** PointerEvent.buttons as last seen: presses and releases are the bits that changed (see `onButtons`). */
+  private mouseButtons = 0;
   private cancelPressed = false;
   private paused = false;
   private menuOpen = false;
@@ -263,32 +267,25 @@ export class Game {
       if (cmd) this.command(cmd);
     });
     this.listen(window, "keyup", (e) => this.keys.delete(e.code));
+    // Pointer events are per pointer, not per button: pressing a second button while one is held, or letting go of one
+    // while another is still down, comes as a pointermove. So every pointer event goes through `onButtons`, which reads
+    // the presses and releases from the change in `buttons`.
     this.listen(window, "pointermove", (e) => {
       this.mouse.x = e.clientX;
       this.mouse.y = e.clientY;
-      // Letting go of one button while another is held comes as a move, not as a pointerup.
-      if (this.holdSecondary && (e.buttons & RMB_BIT) === 0) this.letGoSecondary();
+      this.onButtons(e.buttons, e.target === canvas);
     });
-    this.listen(canvas, "pointerdown", (e) => {
+    // On the window, so a button pressed over the interface is known to be down and dragging it onto the arena is no press.
+    this.listen(window, "pointerdown", (e) => {
       this.mouse.x = e.clientX;
       this.mouse.y = e.clientY;
-      this.opts.audio.unlock();
-      if (this.menuOpen) return;
-      if (e.button === 0) {
-        this.holdPrimary = true;
-        this.presses.push("primary");
-      } else if (e.button === 2) {
-        this.presses.push("secondary");
-        this.holdSecondary = true;
-      }
-      else if (e.button === 1) {
-        e.preventDefault();
-        this.presses.push("companion");
-      }
+      this.onButtons(e.buttons, e.target === canvas);
     });
-    this.listen(window, "pointerup", (e) => {
-      if (e.button === 0) this.holdPrimary = false;
-      if (e.button === 2 || (this.holdSecondary && (e.buttons & RMB_BIT) === 0)) this.letGoSecondary();
+    this.listen(canvas, "pointerdown", () => this.opts.audio.unlock());
+    this.listen(window, "pointerup", (e) => this.onButtons(e.buttons, false));
+    // Mouse events do come for every button: no autoscroll on a middle click, chorded or not.
+    this.listen(canvas, "mousedown", (e) => {
+      if (e.button === 1) e.preventDefault();
     });
     this.listen(window, "contextmenu", (e) => e.preventDefault());
     this.listen(window, "blur", () => {
@@ -362,6 +359,28 @@ export class Game {
     this.cancelPressed = false;
     const press = this.withRelease(this.presses.splice(0));
     return { move: l ? { x: x / l, z: z / l } : { x: 0, z: 0 }, aim: { ...this.aim }, press, holdPrimary: this.holdPrimary, cancel };
+  }
+
+  /**
+   * The mouse buttons now held. A button that has come down is a press (only over the canvas, and not behind the menu);
+   * one that has gone up ends its hold, wherever the pointer is.
+   */
+  private onButtons(buttons: number, overCanvas: boolean): void {
+    const down = buttons & ~this.mouseButtons;
+    const up = this.mouseButtons & ~buttons;
+    this.mouseButtons = buttons;
+    if (up & LMB_BIT) this.holdPrimary = false;
+    if (up & RMB_BIT) this.letGoSecondary();
+    if (!overCanvas || this.menuOpen) return;
+    if (down & LMB_BIT) {
+      this.holdPrimary = true;
+      this.presses.push("primary");
+    }
+    if (down & RMB_BIT) {
+      this.presses.push("secondary");
+      this.holdSecondary = true;
+    }
+    if (down & MMB_BIT) this.presses.push("companion");
   }
 
   /** RMB was let go: the second press that releases the charge, added as soon as the wind-up is under way (it may start in this very tick). */
