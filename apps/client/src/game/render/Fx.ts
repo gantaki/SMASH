@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 import { abilityById, getChampion, type Ability } from "@smash/content";
-import { chargeLevel, liftTarget, reach, swapTarget, trapVisibleTo, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
+import { chargeLevel, companionPushOf, liftTarget, reach, swapTarget, trapVisibleTo, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
 import { Colosseum } from "./vfx/Colosseum.ts";
@@ -311,6 +311,18 @@ export class Fx {
       const fill = new THREE.Mesh(sector(half), basic(a.color, 0.5, true));
       fill.position.y = 0.005;
       group.add(base, fill);
+      progress = fill;
+    } else if (a.kind === "smash") {
+      // The circle the blow lands on, ahead of the caster along the aim (the group turns with it).
+      const base = new THREE.Mesh(G.circle, basic(team, 0.2));
+      base.scale.setScalar(a.radius);
+      const edge = new THREE.Mesh(G.ring, basic(team, 0.8));
+      edge.scale.setScalar(a.radius);
+      edge.position.y = 0.008;
+      const fill = new THREE.Mesh(G.circle, basic(a.color, 0.5, true));
+      fill.position.y = 0.005;
+      for (const m of [base, edge, fill]) m.position.z = a.distance;
+      group.add(base, edge, fill);
       progress = fill;
     } else if (a.kind === "groundAoe") {
       const base = new THREE.Mesh(G.circle, basic(team, 0.1));
@@ -655,6 +667,7 @@ export class Fx {
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
             if (a.kind === "projectile" || a.kind === "line") v.progress.scale.z = Math.max(0.01, a.range * k);
             else if (a.kind === "cone") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
+            else if (a.kind === "smash") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
           }
         }
       }
@@ -749,17 +762,26 @@ export class Fx {
     // the line of the Hound's pounce.
     seen.clear();
     for (const c of state.units) {
-      if (c.kind !== "companion" || c.dead || (c.mode !== "roll" && c.mode !== "go")) continue;
+      if (c.kind !== "companion" || c.dead || (c.mode !== "roll" && c.mode !== "go" && c.mode !== "cover")) continue;
       const owner = state.units.find((u) => u.id === c.owner);
       const def = owner?.kind === "champion" ? getChampion(owner.champion).companion : undefined;
       const cmd = def?.command;
       if (!def || (cmd?.kind !== "roll" && cmd?.kind !== "pounce")) continue;
+      // Lying as cover: its owner winding up a blow that will knock it on shows where it will roll.
+      const winding = c.mode === "cover" && owner?.kind === "champion" && owner.cast ? owner : null;
+      const blow = winding ? getChampion(winding.champion).abilities[winding.cast!.slot] : undefined;
+      const push = winding && blow ? companionPushOf(state, winding, blow) : null;
+      if (c.mode === "cover" && !push) continue;
       seen.add(c.id);
       let v = this.paths.get(c.id);
       if (!v) this.paths.set(c.id, (v = this.makeStrip(c.team, def.color, c.radius * 2)));
       const q = pos(c);
       v.group.position.set(q.x, 0.04, q.z);
-      if (cmd.kind === "roll") {
+      if (push && winding) {
+        v.group.rotation.y = Math.atan2(push.nx, push.nz);
+        v.stretch.scale.z = Math.max(0.01, push.distance);
+        v.fill.scale.z = Math.max(0.01, 1 - winding.cast!.time / winding.cast!.total);
+      } else if (cmd.kind === "roll") {
         v.group.rotation.y = Math.atan2(c.rollX, c.rollZ);
         v.stretch.scale.z = Math.max(0.01, c.travel);
         v.fill.scale.z = cmd.windup > 0 ? Math.max(0.01, 1 - Math.max(0, c.modeTime) / cmd.windup) : 1;

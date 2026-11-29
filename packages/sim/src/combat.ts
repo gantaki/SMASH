@@ -466,13 +466,14 @@ export function damageRim(ctx: Ctx, segment: number, damage: number, x: number, 
 /**
  * Something struck the ground: every tile with its centre inside the blast takes the damage (and the tile right
  * under it, however small the blast). A tile that runs out of health starts to crumble and drops a moment later.
+ * `spare`: a tile left alone (the one a melee striker stands on), or -1.
  */
-export function damageFloor(ctx: Ctx, x: number, z: number, radius: number, damage: number): void {
+export function damageFloor(ctx: Ctx, x: number, z: number, radius: number, damage: number, spare = -1): void {
   const under = tileAt(x, z);
   const tiles: number[] = [];
   for (let i = 0; i < floorTiles.length; i++) {
     const t = floorTiles[i]!;
-    if (i === under || Math.hypot(t.x - x, t.z - z) < radius) tiles.push(i);
+    if (i !== spare && (i === under || Math.hypot(t.x - x, t.z - z) < radius)) tiles.push(i);
   }
   damageFloorTiles(ctx, tiles, damage);
 }

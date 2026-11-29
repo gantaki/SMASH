@@ -3,13 +3,14 @@
 import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
 import { abilityOf, fire, releaseCharge, shoot } from "./abilities.ts";
 import { applyOnHit, damageFloor, damageStructuresInArea, hittables, knock, moveForced, pushCrates, releaseHeld, targetPos } from "./combat.ts";
+import { pushCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import { rimPenetration, solidAt } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { angleDiff } from "./math.ts";
 import { spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { enemiesOf, type ChampionUnit, type Unit } from "./state.ts";
+import { companionOf, enemiesOf, type ChampionUnit, type Unit } from "./state.ts";
 import { abilityBlocked, blocked, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 /** Extra reach when a charge catches someone (numerical: bodies touch a little before their circles do at 20 m/s). */
@@ -115,6 +116,15 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
   }
   // A counter may have stunned the charger just now.
   if (!u.dash) return;
+  // Into his own companion lying as cover: it is sent rolling along the charge, and the charge ends there, like a
+  // cue ball that has passed everything on.
+  const pet = a.companionPush ? companionOf(state, u) : undefined;
+  if (pet && !pet.dead && pet.mode === "cover" && (pet.x - u.x) * dx + (pet.z - u.z) * dz > 0 && Math.hypot(pet.x - u.x, pet.z - u.z) < u.radius + pet.radius + DASH_PAD) {
+    if (pushCompanion(ctx, u, dx, dz, a.companionPush!)) {
+      u.dash = null;
+      return;
+    }
+  }
   let blocked = !!rimPenetration(state, u.x, u.z, arena.wallMargin);
   for (const o of state.obstacles) {
     if (!obstaclePenetration(o, u.x, u.z, u.radius)) continue;
