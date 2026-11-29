@@ -39,7 +39,7 @@ from mathutils import Matrix, Quaternion, Vector
 #   the rig takes the lower pair for the arms, leaving the claws stuck to the chest.
 # adjust: per clip, "yaw" (degrees, + turns the body from its right toward ahead) turns the whole clip about the
 #   vertical, and "lean" (degrees, [(frame, factor), ...]) bends the spine forward at its base, the factor eased
-#   between the keys.
+#   between the keys; "settle" (frames) eases the window's last frames into the idle's first pose.
 # attach: {"file", "bone", "turn", optionally "from_grip"}: a prop cut off before rigging (split_prop.py) and put back
 #   on its bone: the point of it at `from_grip` (in the file) goes to the palm, and it turns about it.
 # props: held weapons and shields made rigid, in the same space and before mirroring: {"bone", "zones", "blend"} and
@@ -70,21 +70,24 @@ CONFIGS = {
             "walk": ("rig_out/walking_armature_glb.glb", None),
             "run": ("rig_out/running_armature_glb.glb", None),
             "idle": ("anim_out/*.glb", "Combat_Stance"),
-            "attack": ("anim_out/*.glb", "Left_Slash", (8, 26)),
+            "attack": ("anim_out/*.glb", "Left_Slash", (8, 30)),
             "heavy": ("anim_out2/*.glb", "Boxing_Guard_Prep_Straight_Punch", (36, 56)),
-            "throw": ("anim_out2/*.glb", "Over_Shoulder_Throw", (9, 30)),
+            "throw": ("anim_out2/*.glb", "Over_Shoulder_Throw", (9, 34)),
             "cast": ("anim_out/*.glb", "Charged_Spell_Cast", (4, 24)),
             "hit": ("anim_out/*.glb", "Hit_Reaction", (0, 26)),
         },
-        # The claw slash is the first of Left_Slash's two (it stops in the pause before the second); Spicy Crab is the
+        # The claw slash is the first of Left_Slash's two (the window runs into the second only for the settle back to
+        # the idle, which crosses the front the same way); Spicy Crab is the
         # boxing straight, a lunging thrust; the throw flings the arm forward from over the shoulder; the ultimate
         # is the spell's arms-up-and-slam-down. The hit reaction is drawn turned to his right (turned back), sinking;
         # walk, run, throw and the casts float the feet 3-7 cm; the run's chest hardly turns against the stride.
         "adjust": {
-            "hit": {"yaw": 60, "drop": -0.025},
-            "heavy": {"drop": 0.02},
-            "throw": {"drop": 0.045},
-            "cast": {"drop": 0.027},
+            # The one-shots settle into the idle after the blow, so the fade back does not snap.
+            "attack": {"settle": 10},
+            "hit": {"yaw": 60, "drop": -0.025, "settle": 8},
+            "heavy": {"drop": 0.02, "settle": 8},
+            "throw": {"drop": 0.045, "settle": 10},
+            "cast": {"drop": 0.027, "settle": 6},
             "walk": {"drop": 0.04},
             "run": {"drop": 0.025, "twist": -10},
         },
@@ -554,6 +557,36 @@ for name, adj in cfg.get("adjust", {}).items():
                     k.co[1] -= local
                     k.handle_left[1] -= local
                     k.handle_right[1] -= local
+    if "settle" in adj:
+        # A one-shot that ends far from the idle pops back when the animator fades out: over the window's last
+        # `settle` frames every bone's rotation and the hips' height ease (smoothstep) to the idle's first frame.
+        idle = clips["idle"]
+        i0 = idle.frame_range[0]
+        end = cfg["clips"][name][2][1] if len(cfg["clips"][name]) > 2 else act.frame_range[1]
+        start = end - adj["settle"]
+        for pb in rig.pose.bones:
+            curves, rest = quat_curves(act, pb.name), quat_curves(idle, pb.name)
+            if curves and rest:
+                to = Quaternion([fc.evaluate(i0) for fc in rest])
+                frames = sorted({k.co[0] for fc in curves for k in fc.keyframe_points} | set(range(int(start) + 1, int(end) + 1)))
+                values = [Quaternion([fc.evaluate(f) for fc in curves]) for f in frames]
+                for fc in curves:
+                    fc.keyframe_points.clear()
+                for f, q in zip(frames, values):
+                    if f > start:
+                        q = q.slerp(to if to.dot(q) >= 0 else -to, smooth((f - start) / adj["settle"]))
+                    for i, fc in enumerate(curves):
+                        fc.keyframe_points.insert(f, q[i], options={"FAST"})
+                for fc in curves:
+                    fc.update()
+        path = f'pose.bones["{hips}"].location'
+        to_y = next(fc.evaluate(i0) for fc in clip_fcurves(idle) if fc.data_path == path and fc.array_index == 1)
+        for fc in clip_fcurves(act):
+            if fc.data_path == path and fc.array_index == 1:
+                for k in fc.keyframe_points:
+                    if k.co[0] > start:
+                        w = smooth((k.co[0] - start) / adj["settle"])
+                        k.co[1] = k.handle_left[1] = k.handle_right[1] = k.co[1] + (to_y - k.co[1]) * w
     print(f"[anim] {name}: adjusted {adj}")
 
 # Props kept upright in a clip: the bone's turn from rest to that clip's first frame is undone on the prop's rest

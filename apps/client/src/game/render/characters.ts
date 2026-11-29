@@ -55,12 +55,11 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       gait: { walk: 2.4, run: 8.2 },
       abilities: {
         // Strike points measured with clip_review.py: the claw-arm's slash crosses straight ahead at frame 10.5 of
-        // 18, the lunge's thrust is fully out at 9 of 20, the throw lets go at 12.5 of 21 and the two-handed
+        // 22, the lunge's thrust is fully out at 9 of 20, the throw lets go at 12.5 of 25 and the two-handed
         // slam that calls the pot down hits the bottom at 11.5 of 20.
-        "gochu.searClaw": { clip: "attack", strike: 0.58 },
+        "gochu.searClaw": { clip: "attack", strike: 0.48 },
         "gochu.spicyCrab": { clip: "heavy", strike: 0.45 },
-        "gochu.tteokbokki": { clip: "throw", strike: 0.6 },
-        "gochu.kimchiJar": { clip: "throw", strike: 0.6 },
+        "gochu.tteokbokki": { clip: "throw", strike: 0.5 },
         "gochu.crabRamen": { clip: "cast", strike: 0.57 },
       },
     },
