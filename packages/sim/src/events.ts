@@ -150,7 +150,13 @@ export type SimEvent =
   | { t: "crateBump"; id: number; x: number; z: number }
   | { t: "crateHit"; id: number; target: number; x: number; z: number }
   | { t: "orbSpawn" }
-  | { t: "orbBreak"; by: number; heal: number; energy: number }
+  | { t: "orbBreak"; by: number; heal: number; energy: number; x: number; z: number }
+  /** The orb was shoved or pulled: it slides off from (x, z) at this velocity. */
+  | { t: "orbShove"; x: number; z: number; vx: number; vz: number }
+  /** The sliding orb rammed a unit. */
+  | { t: "orbHit"; target: number; x: number; z: number }
+  /** A crystal resonator broke and rang out (rules.resonator). */
+  | { t: "resonator"; id: number; x: number; z: number; radius: number; floorRadius: number }
   | { t: "suddenDeath" }
   | { t: "riftOpen"; id: number }
   | { t: "riftWarn"; id: number }

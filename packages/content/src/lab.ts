@@ -51,6 +51,16 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
     hp: 0.3,
     wear: 8,
   },
+  tempered: {
+    nameRu: "Закалённое стекло",
+    descriptionRu: "Пол стеклянной арены: 60% прочности, понемногу трескается под ногами, толчок по нему скользит на 15% дальше.",
+    speed: 1,
+    traction: 1.3,
+    knockback: 1.15,
+    crateFriction: 0.6,
+    hp: 0.6,
+    wear: 2,
+  },
   grate: {
     nameRu: "Решётка",
     descriptionRu: "Удары по земле её не ломают.",

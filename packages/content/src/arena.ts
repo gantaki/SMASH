@@ -121,6 +121,21 @@ export const rules: MatchRules = {
     floorRadius: 1.6,
     floorDamage: 100,
   },
+  orbPush: {
+    distanceFactor: 1.5,
+    friction: 7,
+    bounce: 0.5,
+    hitSpeed: 4,
+    hit: { damage: 10, knockback: { distance: 3, duration: 0.2 } },
+    keepAfterHit: 0.3,
+  },
+  resonator: {
+    radius: 3.5,
+    onHit: { damage: 10, knockback: { distance: 3, duration: 0.2 } },
+    structureDamage: 30,
+    floorRadius: 4.5,
+    floorDamage: 60,
+  },
 };
 
 export const defaultTuning: Tuning = {

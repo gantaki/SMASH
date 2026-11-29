@@ -11,7 +11,7 @@ import { updateObstacles } from "./obstacles.ts";
 import { updateGrounds, updateProjectiles, updateTraps, updateZones } from "./projectiles.ts";
 import { nearestSafe, safeAt } from "./floor.ts";
 import { createRng } from "./rng.ts";
-import { updateBumpers, updatePortalsAndPads, updateSurfaces, layoutObstacles } from "./surfaces.ts";
+import { updateBumpers, updatePortalsAndPads, updateSurfaces, layoutIdOf, layoutObstacles } from "./surfaces.ts";
 import { buildObstacles, emptyInput, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
 import { updateTerrain } from "./terrain.ts";
 import { TICK_DT } from "./tick.ts";
@@ -229,7 +229,7 @@ export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEve
     case "resetArena": {
       if (cmd.t === "toggleLab") {
         state.training.lab = !state.training.lab;
-        state.obstacles = buildObstacles(layoutObstacles(state.training.lab), () => state.nextId++);
+        state.obstacles = buildObstacles(layoutObstacles(layoutIdOf(state)), () => state.nextId++);
       }
       const tuning = state.tuning;
       const dummyMoves = state.training.dummyMoves;

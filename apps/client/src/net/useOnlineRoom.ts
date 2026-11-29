@@ -1,7 +1,7 @@
 // React hook managing the WebRTC P2P room lifecycle (create/join by /r/CODE, ready, match start, rematch, ping).
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ChampionId } from "@smash/content";
+import { isArenaId, type ArenaId, type ChampionId } from "@smash/content";
 import {
   chatReaches,
   generateRoomCode,
@@ -39,6 +39,7 @@ export interface ActiveOnlineMatch {
   seed: number;
   hostChampion: ChampionId;
   guestChampion: ChampionId;
+  arena: ArenaId;
   role: "host" | "guest";
   room: P2PRoom;
 }
@@ -53,7 +54,9 @@ export function codeFromUrl(): string | null {
   return code && isRoomCode(code) ? code : null;
 }
 
-export function useOnlineRoom(initialChampion: ChampionId) {
+export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "classic") {
+  const arenaRef = useRef(arena);
+  arenaRef.current = arena;
   const [name] = useState(() => `Игрок${Math.floor(Math.random() * 900 + 100)}`);
   const [code, setCode] = useState<string | null>(null);
   const [status, setStatus] = useState<OnlineStatus>("idle");
@@ -89,7 +92,8 @@ export function useOnlineRoom(initialChampion: ChampionId) {
     const seed = (Math.random() * 0xffffffff) >>> 0;
     const hostChampion = meRef.current.champion;
     const guestChampion = opp.champion;
-    room.sendControl({ t: "matchStart", seed, hostChampion, guestChampion });
+    const arena = arenaRef.current;
+    room.sendControl({ t: "matchStart", seed, hostChampion, guestChampion, arena });
     const nextMe = { ...meRef.current, ready: false };
     meRef.current = nextMe;
     setMe(nextMe);
@@ -98,7 +102,7 @@ export function useOnlineRoom(initialChampion: ChampionId) {
     setOpponent(nextOpp);
     rematchRef.current = EMPTY_REMATCH;
     setRematchState(EMPTY_REMATCH);
-    setActiveMatch({ seed, hostChampion, guestChampion, role: "host", room });
+    setActiveMatch({ seed, hostChampion, guestChampion, arena, role: "host", room });
   }, []);
 
   const clearPing = useCallback(() => {
@@ -259,6 +263,7 @@ export function useOnlineRoom(initialChampion: ChampionId) {
             seed: msg.seed,
             hostChampion: msg.hostChampion,
             guestChampion: msg.guestChampion,
+            arena: msg.arena && isArenaId(msg.arena) ? msg.arena : "classic",
             role: "guest",
             room,
           });

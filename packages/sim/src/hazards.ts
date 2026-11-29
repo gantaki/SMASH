@@ -5,7 +5,7 @@ import { hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { polylineDistance } from "./geometry.ts";
 import { TAU, type Vec2 } from "./math.ts";
-import { offGround, type MatchState, type Rift } from "./state.ts";
+import { offGround, resetOrbMotion, type MatchState, type Rift } from "./state.ts";
 import { applyStatuses } from "./status.ts";
 
 const DEG = Math.PI / 180;
@@ -23,6 +23,7 @@ export function updateOrb(ctx: Ctx): void {
     orb.alive = true;
     orb.hp = orb.maxHp;
     orb.lastHitter = -1;
+    resetOrbMotion(orb);
     ctx.events.push({ t: "orbSpawn" });
   }
 }

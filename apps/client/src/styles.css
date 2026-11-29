@@ -1134,6 +1134,9 @@ a,
   background: var(--gold);
   color: #1c0f08;
 }
+.levels.arenas button {
+  min-height: 40px;
+}
 .playbar-note {
   margin: 0;
   align-self: center;

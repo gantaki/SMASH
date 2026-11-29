@@ -9,6 +9,7 @@ import {
   rules,
   training,
   type AbilitySlot,
+  type ArenaId,
   type BotDifficulty,
   type CompanionInteraction,
   type ObstacleDef,
@@ -19,7 +20,7 @@ import {
   type ZoneSpec,
 } from "@smash/content";
 import { floorTiles } from "./floor.ts";
-import { layoutObstacles, tileStartHp } from "./surfaces.ts";
+import { layoutIdOf, layoutObstacles, tileStartHp, type LayoutId } from "./surfaces.ts";
 import type { Vec2 } from "./math.ts";
 
 export type Phase = "countdown" | "fight" | "roundEnd" | "matchEnd";
@@ -44,6 +45,8 @@ export interface MatchConfig {
   tuning?: Partial<Tuning>;
   /** Training only: start on the mechanics lab layout (GAME_DESIGN §2.6) instead of the arena's own. */
   lab?: boolean;
+  /** Which arena (GAME_DESIGN §2.7); the original stone one when left out. */
+  arena?: ArenaId;
 }
 
 /** The team a player slot belongs to. */
@@ -349,6 +352,10 @@ export interface Obstacle {
   heldBy: number;
   /** A powder barrel: when broken it burns for `fuse` seconds (-1 = not lit), then blows up. */
   explosive: boolean;
+  /** A crystal resonator (stone kind): rings out when it breaks (rules.resonator). */
+  resonator: boolean;
+  /** A wood barrier drawn as a glass pane (presentation only). */
+  glass: boolean;
   fuse: number;
   inPortal: boolean;
 }
@@ -408,6 +415,19 @@ export interface Orb {
   maxHp: number;
   nextAt: number;
   lastHitter: number;
+  /** Sliding after a shove or a pull (rules.orbPush), m/s. */
+  vx: number;
+  vz: number;
+  /** Champion credited for what the sliding orb rams, and its team (-1: nobody). */
+  pusher: number;
+  pusherTeam: number;
+}
+
+/** The orb back at the centre, at rest. */
+export function resetOrbMotion(orb: Orb): void {
+  orb.x = orb.z = 0;
+  orb.vx = orb.vz = 0;
+  orb.pusher = orb.pusherTeam = -1;
 }
 
 /** What is left of the floor. The layout (where each tile is) is in floor.ts. */
@@ -630,6 +650,8 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
       source: "",
       heldBy: -1,
       explosive: o.kind === "crate" && !!o.explosive,
+      resonator: o.kind === "stone" && !!o.resonator,
+      glass: o.kind === "wood" && !!o.glass,
       fuse: -1,
       inPortal: false,
     };
@@ -651,8 +673,8 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
   });
 }
 
-/** The floor whole again; on the mechanics lab, glass starts weak and pits start as holes. */
-export const newFloor = (lab = false): FloorState => ({ hp: floorTiles.map((_, i) => tileStartHp(lab, i)), crumbling: [] });
+/** The floor whole again; glass starts weak and pits start as holes. */
+export const newFloor = (layout: LayoutId = "classic"): FloorState => ({ hp: floorTiles.map((_, i) => tileStartHp(layout, i)), crumbling: [] });
 export const newRim = (): number[] => Array.from({ length: arena.rim.segments }, () => arena.rim.hp);
 
 export function createMatch(config: MatchConfig): MatchState {
@@ -678,7 +700,8 @@ export function createMatch(config: MatchConfig): MatchState {
     units.push(c);
   }
   const lab = config.mode === "training" && !!config.lab;
-  const obstacles = buildObstacles(layoutObstacles(lab), nextId);
+  const layout: LayoutId = lab ? "lab" : (config.arena ?? "classic");
+  const obstacles = buildObstacles(layoutObstacles(layout), nextId);
   const state: MatchState = {
     config,
     tuning: { ...defaultTuning, ...config.tuning },
@@ -695,9 +718,9 @@ export function createMatch(config: MatchConfig): MatchState {
     grounds: [],
     zones: [],
     obstacles,
-    floor: newFloor(lab),
+    floor: newFloor(layout),
     rim: newRim(),
-    orb: { alive: false, x: 0, z: 0, radius: arena.orb.radius, hp: 0, maxHp: arena.orb.hp, nextAt: arena.orb.spawnAt, lastHitter: -1 },
+    orb: { alive: false, x: 0, z: 0, radius: arena.orb.radius, hp: 0, maxHp: arena.orb.hp, nextAt: arena.orb.spawnAt, lastHitter: -1, vx: 0, vz: 0, pusher: -1, pusherTeam: -1 },
     suddenDeath: { active: false, startedAt: 0, zoneRadius: arena.radius, pairsSpawned: 0, nextRiftAt: 0 },
     rifts: [],
     arenas: [],
@@ -738,7 +761,7 @@ export function startRound(state: MatchState): void {
   state.arenas = [];
   state.wells = [];
   state.traps = [];
-  state.floor = newFloor(state.training.lab);
+  state.floor = newFloor(layoutIdOf(state));
   state.rim = newRim();
   for (const o of state.obstacles) {
     o.alive = true;
@@ -758,6 +781,7 @@ export function startRound(state: MatchState): void {
   state.orb.hp = 0;
   state.orb.nextAt = arena.orb.spawnAt;
   state.orb.lastHitter = -1;
+  resetOrbMotion(state.orb);
   state.suddenDeath = { active: false, startedAt: 0, zoneRadius: arena.radius, pairsSpawned: 0, nextRiftAt: 0 };
   state.bots = state.config.players.map(() => newBotState());
   state.roundTime = 0;

@@ -14,7 +14,7 @@ Instructions for agents working in this repository.
 pnpm install
 pnpm dev         # client :5173 + server :2567
 pnpm check       # typecheck + test + build; must pass before every commit
-pnpm sim:batch   # headless bot-vs-bot batch (rule 6); args: [matches] [easy|normal|hard] [champion: only its pairings]
+pnpm sim:batch   # headless bot-vs-bot batch (rule 6); args: [matches] [easy|normal|hard] [champion: only its pairings, or all] [arena id]
 ```
 
 ## Architecture rules (enforced by tests/architecture.test.ts where possible)
