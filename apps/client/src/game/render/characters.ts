@@ -158,10 +158,10 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     },
   },
   // Grakk's companion (tools/blender/hound_rig.py: its own four-legged skeleton and clips idle, walk, run, bite,
-  // pounce, hit). Drawn unscaled, so its gait is as built.
+  // pounce, hit). Drawn unscaled, so its gait is as built: the planted paws' speed the script prints.
   hound: {
     swingAxis: "y",
-    anim: { weapon: "Head", gait: { walk: 1.79, run: 5.5 }, abilities: {} },
+    anim: { weapon: "Head", gait: { walk: 1.72, run: 5.95 }, abilities: {} },
   },
   // Quill's companion (tools/blender/owl_rig.py: its own skeleton and clips idle (hovering), walk and run (flying),
   // attack, hit). Its origin is the middle of the body, and the view lifts it to its flying height. The gait only

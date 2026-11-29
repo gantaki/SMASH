@@ -30,12 +30,14 @@ GAME_DESIGN §7 plans a shared humanoid skeleton, clips and a state machine for 
    on release. Hits play a flinch unless an attack is playing. All of it is presentation: the animator reads unit
    state and never writes it.
 5. **Four-legged companions get their own skeleton.** Meshy's auto-rig refuses anything but a humanoid, so
-   `tools/blender/hound_rig.py` builds the Hound's: bones placed in measure space, weights by distance to the bone
-   segments (each leg only on its side), and its clips (idle, trot, gallop, bite, pounce, hit) keyed from gait
-   functions. It plays through the same animator; a bite plays `bite`, the pounce landing `pounce`. Quill's Owl, a
-   flyer, is built the same way by `tools/blender/owl_rig.py`: body, head, tail, three bones a wing and the legs, and
-   clips idle (hovering beats), walk and run (flight, leant in, faster beats), attack (wings flung forward with its
-   feather volley) and hit; its origin is the middle of the body, lifted to its flying height by the view.
+   `tools/blender/hound_rig.py` builds the Hound's: bones placed in measure space, bone-heat weights computed on a
+   voxel-remeshed copy and carried over to the mesh (each leg only on its side), and its clips (idle, trot, gallop,
+   bite, pounce, hit) keyed from gait functions, the legs by a two-bone solve to where each paw should stand, so
+   planted paws neither slide nor sink. It plays through the same animator; a bite plays `bite`, the pounce landing
+   `pounce`. Quill's Owl, a flyer, is built the same way by `tools/blender/owl_rig.py`: body, head, tail, three bones
+   a wing and the legs, and clips idle (hovering beats), walk and run (flight, leant in, faster beats), attack (wings
+   flung forward with its feather volley) and hit; its origin is the middle of the body, lifted to its flying height
+   by the view.
 6. Rigid-pivot models (ADR 0007) and primitive placeholders keep working; a champion moves to an animated model by
    being given an `anim` entry.
 
