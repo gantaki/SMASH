@@ -1,0 +1,33 @@
+
+pyra_meteor_fx.png
+size: 516,1930
+filter: Linear,Linear
+pma: false
+smash_pyra_meteor_fx/n_cracks
+  bounds: 0,0,495,512
+smash_pyra_meteor_fx/n_ring_0
+  bounds: 0,514,256,256
+smash_pyra_meteor_fx/n_ring_1
+  bounds: 258,514,256,256
+smash_pyra_meteor_fx/n_ring_2
+  bounds: 0,772,256,256
+smash_pyra_meteor_fx/n_ring_3
+  bounds: 258,772,256,256
+smash_pyra_meteor_fx/n_ring_4
+  bounds: 0,1030,256,256
+smash_pyra_meteor_fx/n_ring_5
+  bounds: 258,1030,256,256
+smash_pyra_meteor_fx/n_ring_6
+  bounds: 0,1288,256,256
+smash_pyra_meteor_fx/n_ring_7
+  bounds: 258,1288,256,256
+smash_pyra_meteor_fx/n_ring_8
+  bounds: 0,1546,256,256
+smash_pyra_meteor_fx/n_ring_9
+  bounds: 258,1546,256,256
+smash_pyra_meteor_fx/n_glow
+  bounds: 0,1804,124,124
+smash_pyra_meteor_fx/n_glim
+  bounds: 126,1804,100,100
+smash_pyra_meteor_fx/n_spark
+  bounds: 228,1804,50,50

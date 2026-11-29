@@ -23,6 +23,8 @@ export const wisp: CompanionDef = {
   },
   command: { kind: "sentry", maxRange: 11, duration: 6, interval: 0.8, range: 9 },
   color: "#ff8a3a",
+  // Its sparks are small Fire Bolts.
+  vfx: { shot: "pyra_bolt_loop", shotHit: "pyra_bolt_hit" },
 };
 
 export const hound: CompanionDef = {

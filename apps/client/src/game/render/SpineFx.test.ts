@@ -58,10 +58,9 @@ describe("spine effects", () => {
       };
       // The game plays an effect on the event's own frame: nothing may be waiting for a later one.
       expect(visibleAt(0), `${id} at 0`).toBeGreaterThan(0);
-      // A one-shot leaves nothing behind; a loop is as full at its seam as anywhere, and so is a one-shot that is
-      // meant to be cut on a lit frame.
+      // A one-shot leaves nothing behind; a loop is as full at its seam as anywhere.
       const d: SpineEffectDef = def;
-      if (d.loop || d.endsLit) expect(visibleAt(animation.duration), `${id} at its last frame`).toBeGreaterThan(0);
+      if (d.loop) expect(visibleAt(animation.duration), `${id} at its seam`).toBeGreaterThan(0);
       else expect(visibleAt(animation.duration), `${id} at its end`).toBe(0);
     }
   });

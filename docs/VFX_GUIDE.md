@@ -109,6 +109,15 @@ Rules that cost time when ignored:
 - **Save.** `save_to_files {tab, open: true, name}` after opening. It has failed without a reason while the
   editor's browser tab was in the background, and an unsaved project was lost when the editor reloaded. If it
   fails, tell the owner to press Ctrl+S, and keep going.
+- **Export needs the owner's eyes on the project.** `export_spine` runs only on the project tab that is in front
+  in the editor, and with the browser tab in the background a big project takes over a minute: the client gives up
+  at 60 s and the download link in the late answer is lost (`get_state` shows that it finished, not the link). Ask
+  the owner to bring BoneGyre forward with that project open, then export. A project opened with
+  `open_in_editor {mode: "new"}` lands *behind* when the owner is working in another tab, so it is no way round.
+  Keep a project small enough to export in time: about 40 layers and 400 bones was already too slow in the
+  background.
+- `export_settings` answers with every layer's thresholds each time (5 KB on a 40-layer project): set what you
+  need in one call.
 - Look names up (`describe_kit {names: […]}`, `{topic: "lab"}`, `{topic: "technique", query: "…"}`) instead of
   guessing a setting.
 - Send `send_feedback` when a tool got in the way; tell the owner in one line that you did.
@@ -198,6 +207,30 @@ and seamless by itself) instead of bursts:
 No beat inside the loop: the beats are separate one-shots the game plays on top (`whirlwind_tick` on every damage
 tick, `whirlwind_end` when it stops). Check the seam with `look {animation, frames: [0, …, last]}`.
 
+### A loop on a projectile
+
+A projectile is drawn in two parts: a 3D core with a shader (`render/vfx/projectileCore.ts`, in the projectile's
+own `visual.core` / `visual.glow` colours) and a Spine loop held on it. Draw the loop with the origin on the
+projectile's centre, flying toward +X, everything trailing toward −X, and **keep the middle clear**: the core is
+there. Write the core radius you drew for (in px and meters) in the note; the manifest's `coreSize` takes the
+meters, and the game scales the loop to smaller shots of the same kind. Streams only, a loop of 12–18 frames;
+no particle may live as long as the loop (lint: keep lifetimes a frame or two under it).
+
+### A warning before a delayed area
+
+`vfx.mark` is a one-shot exactly as long as the area's delay (Meteor: 36 frames for 1.2 s): the game stretches it
+to the delay and draws it over the team-coloured marker. Build it up, do not fade it out: heat growing, cracks
+brightening, rings pulsing at shrinking intervals (0, 10, 18, 24), sparks in rising bursts. Set `endsLit: true` in
+the spec so that lint accepts the lit last frame. The export still ends on an empty key, which is what the game's
+test wants.
+
+### Fire
+
+The owner's verdict on fire sprites: they come out poor. Flame tongues (`flame`) are kept to the two projectile
+trails and were removed everywhere else. Draw fire as light: a core flash, a ring, sparks, embers, and the boiling
+`fireball` puff (two to eight of them, growing and fading in 0.3 s) where a body of fire is needed. Dark smoke is
+`fog` in the palette's dark tone, normal blend.
+
 ### What went wrong before
 
 - Flat toon fills with ink outlines and `toon-*` presets: rejected, redone as light.
@@ -226,7 +259,7 @@ so. Name every decision that is theirs (replace existing code or keep both, whic
 
 | Step | Where |
 |---|---|
-| An entry per effect: file, animation, `floor` / `billboard`, height, offset along the blow, `empoweredScale`, `loop` | `apps/client/src/game/render/vfx/spineManifest.ts` |
+| An entry per effect: file, animation, `floor` / `billboard`, height, offset along the blow, `empoweredScale`, `loop`, `scale` (one animation at two sizes is two entries), `coreSize` (the projectile core it was drawn around) | `apps/client/src/game/render/vfx/spineManifest.ts` |
 | The id on the ability | `vfx` in `packages/content/src/champions/<id>.ts` (ids only; content stays pure) |
 | The id on a companion's blows | `vfx: { attack, command }` in `packages/content/src/companions.ts` |
 | A hook, if the event has none yet | `GameView.ts`, as below |
@@ -237,8 +270,13 @@ Hooks that exist:
 | Sim event | Plays | Position, direction |
 |---|---|---|
 | `abilityFire` of a cone, a projectile or charge shot, a counter | `vfx.fire` | the caster, the aim |
+| a projectile in flight (every frame, `Fx.onProjectile`) | `vfx.loop`, held; a companion's shot: its `vfx.shot` | the projectile as drawn, its flight; scaled to its core |
+| `blink` | `vfx.fire` where it left, `vfx.hit` where it arrives | along the jump |
+| `nova` | `vfx.fire` | the caster |
+| `groundSpawn` | `vfx.mark`, stretched to the ability's delay | the area's centre |
+| `groundBurst` | `vfx.hit` (for Meteor: on top of the code-drawn impact) | the area's centre |
 | `meleeHit` | `vfx.hit` | the target, from source to target; empowered scale |
-| `projectileEnd` with reason `hit` | `vfx.hit` | where it landed, from the thrower |
+| `projectileEnd` with reason `hit` | `vfx.hit`; a companion's shot: its `vfx.shotHit` | where it landed, along its flight; scaled to its core |
 | `leapLand` | `vfx.hit` | the landing point |
 | `counter` | the counter ability's `vfx.hit` | the champion, toward the attacker |
 | a champion channelling (every frame, `Fx.onChannel`) | `vfx.loop`, held | the champion as drawn |
@@ -254,8 +292,11 @@ if (!this.spine.play(a?.vfx?.hit, this.camera, x, z, dx, dz, empowered)) {
 ```
 
 `play` returns false for an id that is missing, not in the manifest or not loaded yet, so nothing breaks while
-assets load. `(dx, dz)` is a unit vector. A loop is not played: call `this.spine.hold(id, unitId, camera, x, z)`
-every frame while it should show; it ends by itself on the first frame it is not held. Telegraphs that show a
+assets load. `(dx, dz)` is a unit vector; the last argument takes `{ empowered, scale, seconds }` (`seconds`
+stretches the effect to that length). A loop is not played: call
+`this.spine.hold(id, holderId, camera, x, z, dx, dz, scale)` every frame while it should show; it follows what it is
+given and ends by itself on the first frame it is not held. One skeleton file that fails to load does not stop the
+others. Telegraphs that show a
 hit area (`fx.cone`, a landing marker) stay: they are gameplay, the Spine effect is drawn over them.
 
 Heights that read: 1 m for a swing at axe height, 1.25 m for a hit on a chest with offset −0.35 m (toward the
@@ -281,7 +322,9 @@ attacker, so the body does not hide it), 0.08 m for something that belongs to th
 
   Play floor effects in several directions and billboards to the left and to the right. Read the size back
   from the mesh's vertices if it looks wrong. A held loop cannot be frozen this way (nobody holds it between
-  frames): judge it from a screenshot taken during a real channel.
+  frames): judge it from a screenshot taken during a real channel. A projectile is caught by screenshotting a tall
+  strip along its path as soon as `state.projectiles.length > 0`; pausing the game puts the pause menu over it.
+  Do not edit source files while a check runs: the dev server reloads the page under it.
 
   *The real events.* Wrap `sp.play` and `sp.hold` to record `[id, result, tick]`, then use the abilities in the
   training range (menu: the champion, "Тренировка", "В бой"; `Digit2` refills energy for the ultimate). Wait on

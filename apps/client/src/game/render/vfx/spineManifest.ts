@@ -32,8 +32,6 @@ export interface SpineEffectDef {
    * effect to the core of the projectile it is played on, so a smaller shot of the same kind gets a smaller one.
    */
   coreSize?: number;
-  /** A one-shot that is meant to be cut on a lit frame, because something brighter takes over there (a telegraph). */
-  endsLit?: boolean;
 }
 
 const grakk = (animation: string, place: SpinePlacement, height: number, offset: number, empoweredScale?: number): SpineEffectDef => ({
@@ -56,6 +54,27 @@ const skill = (animation: string, place: SpinePlacement, height: number, offset 
 
 /** Meters above the floor for an effect that belongs to the ground itself (cracks, a landing). */
 const ON_FLOOR = 0.08;
+/** Meters above the floor a projectile flies at, and the hand that throws it. */
+const SHOT_HEIGHT = 1.15;
+
+const pyra = (animation: string, place: SpinePlacement, height: number, extra: Partial<SpineEffectDef> = {}): SpineEffectDef => ({
+  file: "pyra_fx",
+  animation: `smash_pyra_fx_${animation}`,
+  place,
+  height,
+  offset: 0,
+  ...extra,
+});
+
+const meteor = (animation: string, height: number, extra: Partial<SpineEffectDef> = {}): SpineEffectDef => ({
+  file: "pyra_meteor_fx",
+  animation: `smash_pyra_meteor_fx_${animation}`,
+  place: "floor",
+  height,
+  offset: 0,
+  ...extra,
+});
+
 export const SPINE_VFX = {
   // The swing: a crescent in front of Grakk, at axe height. Its arc is drawn around the caster, so no offset.
   grakk_cleave_slash: grakk("cleave_slash", "floor", 1, 0, 1.12),
@@ -78,6 +97,25 @@ export const SPINE_VFX = {
   grakk_whirlwind_loop: skill("whirlwind_loop", "floor", 1, 0, true),
   grakk_whirlwind_tick: skill("whirlwind_tick", "floor", 1),
   grakk_whirlwind_end: skill("whirlwind_end", "floor", 1),
+  // Pyra's shots: a flash at the hand, flames held on the flying projectile (around its 3D core), fire where it lands.
+  // The Fireball's flash is the Fire Bolt's, bigger.
+  pyra_cast: pyra("cast", "floor", SHOT_HEIGHT, { offset: 0.9 }),
+  pyra_cast_big: pyra("cast", "floor", SHOT_HEIGHT, { offset: 0.9, scale: 1.5 }),
+  pyra_bolt_loop: pyra("bolt_loop", "floor", SHOT_HEIGHT, { loop: true, coreSize: 0.24 }),
+  pyra_bolt_hit: pyra("bolt_hit", "billboard", SHOT_HEIGHT, { offset: -0.2, coreSize: 0.24 }),
+  pyra_fireball_loop: pyra("fireball_loop", "floor", SHOT_HEIGHT, { loop: true, coreSize: 0.44 }),
+  pyra_fireball_hit: pyra("fireball_hit", "billboard", SHOT_HEIGHT, { offset: -0.2, coreSize: 0.44 }),
+  // Blink: where she left and where she arrives.
+  pyra_blink_out: pyra("blink_out", "floor", 1),
+  pyra_blink_in: pyra("blink_in", "floor", 1),
+  // Flame Shield: a ring of fire thrown out from her (3.4 m). Ring of Fire going off: on the ground it scorches (2.6 m).
+  pyra_nova: pyra("nova", "floor", 0.6),
+  pyra_ring_burst: pyra("ring_burst", "floor", ON_FLOOR),
+  // Meteor: the ground heating up for as long as the rock falls (stretched to the ability's delay; it is at its
+  // brightest on its last frames, where the impact takes over), and more sparks on the impact. The rock and the
+  // fireball are code (vfx/Meteor.ts).
+  pyra_meteor_warn: meteor("meteor_warn", ON_FLOOR),
+  pyra_meteor_sparks: meteor("meteor_sparks", 0.4),
 } satisfies Record<string, SpineEffectDef>;
 
 export type SpineVfxId = keyof typeof SPINE_VFX;

@@ -39,7 +39,9 @@ Options:
 4. **One-shots are played, loops are held.** `SpineFx.play` starts an effect that ends by itself. A manifest entry
    with `loop: true` is driven by `SpineFx.hold`, called every frame by whatever it belongs to (a channel, through
    `Fx.onChannel`): it follows the position given and is dropped on the first update it was not held for, so there is
-   no handle to leak and a rewind (kill cam) or a round reset cannot leave one behind.
+   no handle to leak and a rewind (kill cam) or a round reset cannot leave one behind. A projectile's trail is held
+   the same way (`Fx.onProjectile`), turned along its flight and scaled to its core; the core itself is a 3D mesh
+   with a shader (`render/vfx/projectileCore.ts`), because it is the part that needs depth.
 5. **Authoring contract** (GAME_DESIGN §6): 175 px = 1 m, the blow toward +X, something visible on frame 0, one
    atlas page per file. `SpineFx.test.ts` checks the shipped files against it.
 
