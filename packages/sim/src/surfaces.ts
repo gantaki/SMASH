@@ -3,7 +3,8 @@
 // not stored in the state; only "is the lab on" is (state.training.lab). Everything here is O(1) per query.
 
 import { arena, lab, rules, surfaces, type JumpPadDef, type ObstacleDef, type PortalDef, type SurfaceDef, type SurfaceKind } from "@smash/content";
-import { burn, cancelCast, damageFloorTiles, knock, movable } from "./combat.ts";
+import { cancelCast, damageFloorTiles, knock, movable } from "./combat.ts";
+import { applyStatus, hasStatus, removeStatus, statusOf } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { floorTiles, rimPenetration, tileAt } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
@@ -83,17 +84,16 @@ export function updateSurfaces(ctx: Ctx): void {
     const kind = labSurface[i]!;
     const s = surfaces[kind];
     if (u.kind === "champion") {
-      if (s.douse && u.burn > 0) {
-        u.burn = 0;
-        u.burnDps = 0;
-      }
+      if (s.douse && hasStatus(u, "burn")) removeStatus(ctx, u, "burn", "cleansed");
       if (s.burn) {
-        if (u.burn <= 0) burn(ctx, u, s.burn.dps, s.burn.duration, null);
+        const burning = statusOf(u, "burn");
+        if (!burning) applyStatus(ctx, u, { id: "burn", duration: s.burn.duration, amount: s.burn.dps });
         else {
           // The floor takes the burn over: what it deals from now on is nobody's credit.
-          u.burn = Math.max(u.burn, s.burn.duration);
-          u.burnDps = Math.max(u.burnDps, s.burn.dps);
-          u.burnSource = -1;
+          burning.time = Math.max(burning.time, s.burn.duration);
+          burning.total = Math.max(burning.total, burning.time);
+          burning.amount = Math.max(burning.amount, s.burn.dps);
+          burning.source = -1;
         }
       }
       if (s.wear && wearNow) worn.set(i, (worn.get(i) ?? 0) + s.wear * WEAR_STEP);
@@ -196,7 +196,7 @@ export function updatePortalsAndPads(ctx: Ctx): void {
   if (state.phase !== "fight") return;
   for (const pad of padsOf(state)) {
     for (const u of state.units) {
-      if (u.kind !== "champion" || u.dead || u.leap || u.forced || u.dash || u.scurry || u.brace || u.hover > 0) continue;
+      if (u.kind !== "champion" || u.dead || u.leap || u.forced || u.dash || u.scurry || u.brace || hasStatus(u, "hover")) continue;
       if (Math.hypot(u.x - pad.x, u.z - pad.z) >= pad.radius) continue;
       // Thrown off its feet: a wind-up is interrupted, a channel ends, as with any forced movement.
       cancelCast(ctx, u);

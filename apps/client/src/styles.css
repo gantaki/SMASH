@@ -704,6 +704,14 @@ a,
 .pill:hover {
   filter: brightness(1.25);
 }
+/* Muted: the control reads as switched off, like an idle icon (ART_STYLE §7). */
+.pill[aria-pressed="true"] {
+  color: var(--mut);
+}
+.menu-tools {
+  display: flex;
+  gap: 12px;
+}
 .pill svg {
   width: 18px;
   height: 18px;

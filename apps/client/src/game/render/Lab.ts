@@ -4,10 +4,19 @@
 import * as THREE from "three";
 import { lab } from "@smash/content";
 import { labOn, type MatchState } from "@smash/sim";
-import { G, TAU, basic, std } from "./gfx.ts";
+import { G, TAU, basic } from "./gfx.ts";
+import { toon } from "./toon.ts";
 
 const PORTAL = 0x9b74ef;
 const PAD = 0x3f9fd8;
+
+/** A toon material with a glow, in the arena's inked look (ART_STYLE §8). */
+function glowing(color: THREE.ColorRepresentation, emissive: THREE.ColorRepresentation, intensity: number): THREE.MeshToonMaterial {
+  const m = toon(color);
+  m.emissive.set(emissive);
+  m.emissiveIntensity = intensity;
+  return m;
+}
 
 interface Spin {
   mesh: THREE.Object3D;
@@ -34,7 +43,7 @@ export class LabView {
         const swirl = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.75, 5, 1, 0, TAU * 0.8).rotateX(-Math.PI / 2), basic(0xc8b4ff, 0.5, true));
         swirl.scale.setScalar(p.radius);
         swirl.position.y = 0.04;
-        const arch = new THREE.Mesh(new THREE.TorusGeometry(p.radius * 0.95, 0.09, 8, 32, Math.PI), std(PORTAL, { emissive: PORTAL, emissiveIntensity: 0.8 }));
+        const arch = new THREE.Mesh(new THREE.TorusGeometry(p.radius * 0.95, 0.09, 8, 32, Math.PI), glowing(PORTAL, PORTAL, 0.8));
         arch.position.y = 0.02;
         g.add(rim, pool, swirl, arch);
         this.spins.push({ mesh: swirl, speed: 2.2 }, { mesh: arch, speed: 0.6 });
@@ -44,7 +53,7 @@ export class LabView {
     for (const pad of lab.pads) {
       const g = new THREE.Group();
       g.position.set(pad.x, 0, pad.z);
-      const plate = new THREE.Mesh(new THREE.CylinderGeometry(pad.radius, pad.radius * 1.1, 0.16, 28), std(0x9fd6f5, { roughness: 0.4, emissive: 0x2a7fb8, emissiveIntensity: 0.6 }));
+      const plate = new THREE.Mesh(new THREE.CylinderGeometry(pad.radius, pad.radius * 1.1, 0.16, 28), glowing(0x9fd6f5, 0x2a7fb8, 0.6));
       plate.position.y = 0.08;
       const glow = new THREE.Mesh(G.band, basic(PAD, 0.9));
       glow.scale.setScalar(pad.radius * 0.85);

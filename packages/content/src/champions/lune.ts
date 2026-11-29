@@ -30,7 +30,7 @@ export const lune: Champion = {
       range: 11,
       radius: 0.28,
       // The weakest basic attack in the game, on purpose: she wins with what she moves, not with what she throws.
-      onHit: { damage: 8, slow: { amount: 0.3, duration: 0.6, fading: true } },
+      onHit: { damage: 8, status: [{ id: "slow", duration: 0.6, amount: 0.3, fading: true }] },
       visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.16 },
       cratePush: 2,
       color: LILAC,
@@ -129,7 +129,7 @@ export const lune: Champion = {
       radius: 3.5,
       delay: 0.9,
       drag: 4.5,
-      onHit: { damage: 26, root: 0.6 },
+      onHit: { damage: 26, status: [{ id: "root", duration: 0.6 }] },
       // The middle of the whirl goes at once; the rim of it stays to stand on.
       floorDamage: 100,
       floorRadius: 2.2,

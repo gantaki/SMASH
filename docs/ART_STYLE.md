@@ -1,6 +1,6 @@
 # Art Style Guide
 
-The approved look for champions, portraits and ability icons. What a champion *is* (kit, slot roles, stats) is in
+The approved look for champions, portraits, ability icons and the arena. What a champion *is* (kit, slot roles, stats) is in
 [`GAME_DESIGN.md`](GAME_DESIGN.md) §3; how the files are produced is in [`assets/art/README.md`](../assets/art/README.md).
 
 ## 1. Principles
@@ -109,7 +109,31 @@ Controls are drawn the same way as the art: flat, outlined, a little heavy.
 - **Motion**: nothing cuts. A champion swap moves the old portrait out before the new one comes in and cross-fades the arena (never through black);
   durations stay under half a second, and `prefers-reduced-motion` turns them off.
 
-## 8. Checklist for a new champion
+## 8. Arena
+
+The arena is drawn in the champions' style, but as a stage: it frames the fight and never competes with it. In
+code: `render/World.ts` (obstacles, stands, orb) and `render/Floor.ts` (paving and wall), on the materials from
+`render/toon.ts`.
+
+- **Same look.** Every solid part is cel-shaded with the champions' toon material and lined with the same ink
+  (`addInk` with `smooth`, so a block's outline stays closed at its corners). The line is a little heavier than a
+  champion's (`ENV_INK`): at the champions' weight it all but vanishes on a big block seen from the game camera. The
+  champions still read first, by colour.
+- **Quiet palette.** Greyed stone (warm grey-beige), dark umber wood, iron. Low saturation and a narrow range of
+  values, so a champion's palette is the loudest colour on screen. No champion's dominant hue, and never the reserved
+  ally cyan or enemy red. The only saturated colours are fire (braziers, the abyss far below) and the gold of the orb,
+  which is an objective and is lined like a champion.
+- **Lit tops are the lightest face.** From the game camera most of what shows is tops: a wall's cap is its light
+  face, its sides step down into shadow. A dark top on a light floor reads as a hole.
+- **The floor is for gameplay.** Telegraphs, cracks, rifts, holes and shadows are drawn on it, so the paving stays
+  plain: tile seams as a soft ink line (they are where the floor comes apart), a little paper grain, no pattern,
+  no speckle. Cracks are the darkest marks on it.
+- **The edge reads.** The wall is darker than the paving, so the line between floor and abyss is clear at a glance.
+- **The background recedes.** The stands across the chasm are cel-shaded but unlined and get darker with each tier.
+- **Damage is shown as wear**: worn parts darken toward the palette's dark tone (and wood sags), never by turning
+  a champion's or a team colour.
+
+## 9. Checklist for a new champion
 
 1. Palette chosen, checked against the table in §3, added to it.
 2. Cutout portrait, then the select tile from it.

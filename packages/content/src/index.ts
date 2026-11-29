@@ -7,6 +7,7 @@ import { gochu } from "./champions/gochu.ts";
 import type { Ability, Champion } from "./types.ts";
 
 export * from "./types.ts";
+export * from "./statuses.ts";
 export { arena, rules, defaultTuning } from "./arena.ts";
 export { botDifficulty, BOT_DIFFICULTIES, training } from "./bots.ts";
 export { lab, surfaces } from "./lab.ts";

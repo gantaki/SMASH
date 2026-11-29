@@ -1,10 +1,11 @@
 // Fog of war: what a team can see. Pure queries over the match state; nothing here changes it.
 // The rule lives in the sim so that bots, the client and (later) the server's per-player filtering all use the same one.
 
-import { getChampion, rules } from "@smash/content";
+import { rules } from "@smash/content";
 import { segmentHitsObstacle } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
 import { isAirborne, type MatchState, type Obstacle, type Team, type Unit } from "./state.ts";
+import { hasStatus, stanceAbility } from "./status.ts";
 import { surfaceAt } from "./surfaces.ts";
 
 /** True for what cuts a line of sight: concrete, pillars, and (rules.vision) walls raised by abilities. */
@@ -22,12 +23,12 @@ export const watchers = (state: MatchState, team: Team): Unit[] => state.units.f
 
 /**
  * A veiled champion (VeilAbility) is out of sight of every eye further than the veil's reveal range, line of sight or
- * not. Its own team always sees it.
+ * not. Its own team always sees it. A `revealed` status cuts through the veil.
  */
 export function veiledFrom(state: MatchState, team: Team, u: Unit): boolean {
-  if (u.kind !== "champion" || u.team === team || u.dead || u.veil <= 0 || !u.veilSlot) return false;
-  const a = getChampion(u.champion).abilities[u.veilSlot];
-  if (a?.kind !== "veil") return false;
+  if (u.team === team || u.dead || hasStatus(u, "revealed")) return false;
+  const a = stanceAbility(u, "veil");
+  if (!a) return false;
   return !watchers(state, team).some((w) => Math.hypot(w.x - u.x, w.z - u.z) <= a.revealRange);
 }
 
@@ -41,7 +42,7 @@ export function hiddenInGrass(state: MatchState, team: Team, u: Unit): boolean {
 
 /**
  * Whether `team` sees the unit. Its own units always; an enemy when any of the team's eyes has a line of sight to it,
- * or for rules.vision.revealTime after the enemy dealt or took damage. A veil hides it even then (a burn ticking on a
+ * for rules.vision.revealTime after the enemy dealt or took damage, or while it is `revealed`. A veil hides it even then (a burn ticking on a
  * veiled champion must not give it away; a direct hit ends the veil). A team with nobody left on the field sees
  * everything (it is watching, not playing).
  */
@@ -50,7 +51,7 @@ export function visibleTo(state: MatchState, team: Team, u: Unit): boolean {
   const eyes = watchers(state, team);
   if (eyes.length === 0) return true;
   if (veiledFrom(state, team, u)) return false;
-  if (state.roundTime < u.revealUntil) return true;
+  if (state.roundTime < u.revealUntil || hasStatus(u, "revealed")) return true;
   if (hiddenInGrass(state, team, u)) return false;
   return eyes.some((w) => sightLine(state, w, u));
 }

@@ -2,9 +2,12 @@
 // Views read sim state and animate; they never write to it.
 
 import * as THREE from "three";
-import { abilityById, getChampion, type Champion } from "@smash/content";
-import type { ChampionUnit, CompanionUnit } from "@smash/sim";
-import { ALLY, FOE, G, TAU, basic, rand, rgb, std, type RGB } from "./gfx.ts";
+import { abilityById, getChampion, type Ability, type Champion } from "@smash/content";
+import { hasStatus, stanceAbility, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
+import { ALLY, FOE, G, TAU, basic, rand, rgb, type RGB } from "./gfx.ts";
+import { abilityClip, characterModel, modelAnim, modelSwingAxis, type ModelAnim } from "./characters.ts";
+import { Animator } from "./animator.ts";
+import { addInk, inkMaterial, toon } from "./toon.ts";
 import type { Particles } from "./Particles.ts";
 import { Ragdoll, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
 
@@ -22,14 +25,23 @@ const RING_SCALE = 1.08;
 const COMPANION_FALL_TIME = 1.4;
 const COMPANION_FALL_GRAVITY = 24;
 const SWING_TIME = 0.22;
+/**
+ * Animated models: where the blow falls in an ability clip (a fraction of it; the clips are cut so it lands a little
+ * before the middle), how long a clip lasts when the ability has no wind-up, and the shortest and longest a clip is
+ * stretched to.
+ */
+const CLIP_STRIKE = 0.42;
+const CLIP_INSTANT = 0.55;
+const CLIP_MIN = 0.4;
+const CLIP_MAX = 1.3;
 const SLOW_A = rgb("#80ccff");
 const SLOW_B = rgb("#1a3380");
 
-type Mats = THREE.MeshStandardMaterial[];
+type Mats = THREE.MeshToonMaterial[];
 
 function builder(body: THREE.Object3D, mats: Mats) {
-  const M = (color: number, o?: THREE.MeshStandardMaterialParameters) => {
-    const m = std(color, o);
+  const M = (color: number) => {
+    const m = toon(color);
     mats.push(m);
     return m;
   };
@@ -54,12 +66,14 @@ interface Rig {
   /** Walking legs, each pivoting at its hip: they skitter while the champion moves. */
   legs?: THREE.Object3D[];
   swingAxis: "x" | "y";
+  /** An animated model: its skeleton root, clips and setup. The pivots above are then not driven. */
+  anim?: { root: THREE.Object3D; clips: readonly THREE.AnimationClip[]; setup: ModelAnim };
 }
 
 function buildPyra(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   // Copper, not gold: gold belongs to Grakk's palette (docs/ART_STYLE.md §3).
-  const copper = M(0xc8733a, { metalness: 0.55, roughness: 0.35 });
+  const copper = M(0xc8733a);
   add(new THREE.CylinderGeometry(0.3, 0.7, 1.3, 16), M(0x9b2f1f), 0, 0.65, 0);
   add(new THREE.CylinderGeometry(0.33, 0.36, 0.14, 16), copper, 0, 1.02, 0);
   add(G.sphere, M(0xa8382a), 0, 1.36, 0, [0.38, 0.32, 0.32]);
@@ -87,8 +101,8 @@ function buildPyra(body: THREE.Object3D, mats: Mats): Rig {
 
 function buildGrakk(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
-  const steel = M(0x8f9aa5, { metalness: 0.65, roughness: 0.35 });
-  const gold = M(0xc9a04a, { metalness: 0.7, roughness: 0.3 });
+  const steel = M(0x8f9aa5);
+  const gold = M(0xc9a04a);
   const leather = M(0x3a2a20);
   // Navy cloth and shield: Grakk's palette is steel, navy and gold (docs/ART_STYLE.md §3).
   const navy = M(0x24407a);
@@ -111,16 +125,16 @@ function buildGrakk(body: THREE.Object3D, mats: Mats): Rig {
   arm.position.set(0.55, 1.25, 0.05);
   body.add(arm);
   add(new THREE.CylinderGeometry(0.045, 0.05, 1.25, 6), M(0x4b2b17), 0, -0.12, 0.5, undefined, arm).rotation.x = Math.PI / 2;
-  add(G.box, M(0xd8dde2, { metalness: 0.8, roughness: 0.25 }), 0, -0.06, 1, [0.06, 0.46, 0.34], arm);
+  add(G.box, M(0xd8dde2), 0, -0.06, 1, [0.06, 0.46, 0.34], arm);
   return { arm, shield, focus: new THREE.Vector3(0, -0.06, 1), swingAxis: "y" };
 }
 
 function buildCairn(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   // Moss green, weathered stone and bronze: Cairn's palette (docs/ART_STYLE.md §3). Broad and square, like a tower.
-  const stone = M(0x8d9482, { roughness: 0.95 });
+  const stone = M(0x8d9482);
   const moss = M(0x5f8a45);
-  const bronze = M(0x9a6b3a, { metalness: 0.6, roughness: 0.4 });
+  const bronze = M(0x9a6b3a);
   const leather = M(0x3b3327);
   add(G.box, leather, -0.24, 0.36, 0, [0.3, 0.72, 0.34]);
   add(G.box, leather, 0.24, 0.36, 0, [0.3, 0.72, 0.34]);
@@ -149,7 +163,7 @@ function buildLune(body: THREE.Object3D, mats: Mats): Rig {
   // Lilac, deep indigo and silver: Lune's palette (docs/ART_STYLE.md §3). Slim, with a crescent over her head.
   const robe = M(0x3a2f7a);
   const lilac = M(0xb9a4ff);
-  const silver = M(0xd7dbe8, { metalness: 0.75, roughness: 0.25 });
+  const silver = M(0xd7dbe8);
   add(new THREE.CylinderGeometry(0.24, 0.62, 1.25, 16), robe, 0, 0.62, 0);
   add(new THREE.CylinderGeometry(0.27, 0.3, 0.12, 16), silver, 0, 1.0, 0);
   add(G.sphere, M(0x4a3d99), 0, 1.32, 0, [0.34, 0.3, 0.28]);
@@ -190,9 +204,9 @@ function buildGochu(body: THREE.Object3D, mats: Mats): Rig {
   // Chili-coral, cream noodles/headband and black cast-iron accents: Gochu's palette.
   // An upright crab, small and wiry (matches the portrait): two thin legs, a smooth shell chest, a head with tall
   // eye stalks and a chef headband, four arms: one big claw, one dainty claw, and a thinner pair below them.
-  const shell = M(0xe63b6e, { roughness: 0.45 });
-  const darkShell = M(0x9e1c47, { roughness: 0.6 });
-  const iron = M(0x281e24, { metalness: 0.6, roughness: 0.4 });
+  const shell = M(0xe63b6e);
+  const darkShell = M(0x9e1c47);
+  const iron = M(0x281e24);
   const cream = M(0xfff0d6);
   const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
   // Two thin jointed legs on pointed feet, each a hip group so they can stride.
@@ -263,7 +277,7 @@ function buildGochu(body: THREE.Object3D, mats: Mats): Rig {
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   const wood = M(0x7a5232);
-  const straw = M(0xd8b56a, { roughness: 1 });
+  const straw = M(0xd8b56a);
   add(new THREE.CylinderGeometry(0.5, 0.6, 0.16, 14), wood, 0, 0.08, 0);
   add(new THREE.CylinderGeometry(0.09, 0.11, 1.9, 8), wood, 0, 0.95, 0);
   add(new THREE.CylinderGeometry(0.36, 0.3, 0.9, 12), straw, 0, 1.05, 0);
@@ -286,6 +300,49 @@ function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, focus: new THREE.Vector3(0, 1.2, 0.4), swingAxis: "x" };
 }
 
+/**
+ * A champion drawn from its glTF model (characters.ts has the contract), or null to use the placeholder. The model's
+ * top-level parts become the body's children, so the ragdoll can take them apart like a placeholder's.
+ */
+function buildFromModel(id: string, body: THREE.Object3D, mats: Mats): Rig | null {
+  const got = characterModel(id);
+  if (!got) return null;
+  const { model, clips } = got;
+  const setup = modelAnim(id);
+  if (setup && clips.length) {
+    body.add(model);
+    collectToon(body, mats);
+    // The wind-up glow rides the weapon hand.
+    const arm = new THREE.Group();
+    (model.getObjectByName(setup.weapon) ?? model).add(arm);
+    return { arm, focus: new THREE.Vector3(0, 0.12, 0), swingAxis: modelSwingAxis(id), anim: { root: model, clips, setup } };
+  }
+  const arm = model.getObjectByName("arm");
+  if (!arm) return null;
+  // A skinned model stays in one piece: the ragdoll would otherwise tear the mesh from its bones.
+  let skinned = false;
+  model.traverse((o) => (skinned ||= (o as THREE.SkinnedMesh).isSkinnedMesh === true));
+  if (skinned) body.add(model);
+  else for (const part of [...model.children]) body.add(part);
+  collectToon(body, mats);
+  // The wind-up glow sits at `focus`; a real model has no idle gem, the claw itself is the object.
+  const focus = arm.getObjectByName("focus")?.position.clone() ?? new THREE.Vector3(0, 0, 0.5);
+  // Code animation sets pivot rotations outright: start them from the model's rest pose.
+  const legs = ["leg_L", "leg_R"].map((n) => body.getObjectByName(n)).filter((l): l is THREE.Object3D => !!l);
+  return { arm, shield: body.getObjectByName("shield"), legs: legs.length ? legs : undefined, focus, swingAxis: modelSwingAxis(id) };
+}
+
+/** Every toon material under `root`, for hit flashes. */
+function collectToon(root: THREE.Object3D, mats: Mats): void {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    for (const m of Array.isArray(mesh.material) ? mesh.material : [mesh.material]) {
+      if (m instanceof THREE.MeshToonMaterial && !mats.includes(m)) mats.push(m);
+    }
+  });
+}
+
 const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, dummy: buildDummy };
 
 /**
@@ -299,11 +356,22 @@ const VEIL_OPACITY: Record<VeilLook, number> = { none: 1, ghost: 0.35, shimmer: 
 export class ChampionView {
   readonly root = new THREE.Group();
   private veilLook: VeilLook = "none";
+  /** Where the off-hand prop rests; it pushes forward from there on a bash or a counter. */
+  private readonly shieldZ: number;
   private readonly veilMats: { mat: THREE.Material; opacity: number; transparent: boolean; depthWrite: boolean }[] = [];
   readonly champion: Champion;
   private readonly body = new THREE.Group();
   private readonly mats: Mats = [];
   private readonly rig: Rig;
+  /** Clip playback for an animated model, or null for pivots driven in code. */
+  private readonly animator: Animator | null;
+  /** The ability whose clip already started with its wind-up (cast, leap, channel): its release does not restart it. */
+  private clipFor: string | null = null;
+  /** The channel seen last frame, to let its held pose go when it ends. */
+  private lastChannel: ChampionUnit["channel"] = null;
+  /** The cast, leap or channel seen last frame, to notice when a new one starts. */
+  private lastAction: object | null = null;
+  private moving = false;
   private readonly bubble: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly stars = new THREE.Group();
   private readonly charge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -330,7 +398,9 @@ export class ChampionView {
     this.body.rotation.order = "YXZ";
     this.body.scale.setScalar(1.22);
     this.root.add(this.body);
-    this.rig = (RIGS[u.champion] ?? buildDummy)(this.body, this.mats);
+    this.rig = buildFromModel(u.champion, this.body, this.mats) ?? (RIGS[u.champion] ?? buildDummy)(this.body, this.mats);
+    this.shieldZ = this.rig.shield?.position.z ?? 0;
+    this.animator = this.rig.anim ? new Animator(this.rig.anim.root, this.rig.anim.clips, this.rig.anim.setup.gait) : null;
 
     const ring = new THREE.Mesh(G.ring, basic(team, 0.95));
     ring.position.y = 0.03;
@@ -367,6 +437,7 @@ export class ChampionView {
     this.empower.scale.setScalar(0.5);
     this.empower.visible = false;
     this.rig.arm.add(this.empower);
+    addInk(this.body, inkMaterial());
     // Every material of the model, kept here: a ragdoll moves the meshes out of `root`, and the veil look must still
     // reach them (and be undone) while they are elsewhere.
     this.root.traverse((o) => {
@@ -380,6 +451,8 @@ export class ChampionView {
 
   flash(): void {
     this.flashT = FLASH_TIME;
+    // A flinch, unless an attack is playing: the blow being dealt matters more than the one taken.
+    if (this.animator && !this.animator.busy) this.animator.play("hit", true);
   }
 
   /** Applies the veil look to every material of the model (kept as it was when it is `none`). */
@@ -397,9 +470,21 @@ export class ChampionView {
   }
 
   /** An ability fired: play the attack motion. */
-  attack(heavy: boolean): void {
+  attack(a: Ability): void {
     this.swing = SWING_TIME;
-    if (heavy) this.bash = 0.2;
+    if (a.kind === "cone" && a.onHit.knockback) this.bash = 0.2;
+    if (this.clipFor === a.id) {
+      this.clipFor = null;
+      return;
+    }
+    this.playClip(a);
+  }
+
+  /** Plays an ability's clip (animated models), fitted to last `duration`; `hold` keeps its last pose until released. */
+  private playClip(a: Ability, duration = CLIP_INSTANT, hold = false): void {
+    const entry = abilityClip(this.rig.anim?.setup, a.id);
+    if (!this.animator || !entry) return;
+    this.animator.play(entry.clip, this.moving, { duration: Math.min(CLIP_MAX, Math.max(CLIP_MIN, duration)), hold });
   }
 
   /**
@@ -414,7 +499,8 @@ export class ChampionView {
     this.root.position.set(at.x, Math.max(0, this.root.position.y), at.z);
     this.body.rotation.set(0, at.face, 0);
     this.body.position.y = 0;
-    const props = [this.rig.arm, ...(this.rig.shield ? [this.rig.shield] : [])];
+    // An animated model falls in one piece; its glow anchor is not a part to throw.
+    const props = this.animator ? [] : [this.rig.arm, ...(this.rig.shield ? [this.rig.shield] : [])];
     this.ragdoll = new Ragdoll(scene, this.body, props, [this.arrow], impulse, world, dropping);
     this.ring.visible = false;
   }
@@ -428,6 +514,34 @@ export class ChampionView {
     this.ragdoll?.restore();
     this.ragdoll = null;
     this.ring.visible = true;
+  }
+
+  /**
+   * Animated models: locomotion from the ground speed, and an ability's clip from the start of its wind-up (a cast),
+   * its jump or its channel, timed so the blow lands as the ability goes off.
+   */
+  private animate(u: ChampionUnit, speed: number, dt: number): void {
+    const animator = this.animator!;
+    const action = u.cast ?? u.leap ?? u.channel;
+    if (action && action !== this.lastAction) {
+      const a = this.champion.abilities[action.slot];
+      const entry = a && abilityClip(this.rig.anim?.setup, a.id);
+      if (a && entry) {
+        // A cast's blow lands as the wind-up ends: the clip is stretched so its strike point falls there.
+        // A channel's clip is a pose reached quickly and held for as long as the channel lasts.
+        if (u.channel && entry.hold) this.playClip(a, CLIP_MIN, true);
+        else {
+          const duration = u.cast ? u.cast.total / (entry.strike ?? CLIP_STRIKE) : u.leap ? u.leap.duration : "duration" in a ? a.duration : CLIP_INSTANT;
+          this.playClip(a, duration);
+        }
+        this.clipFor = a.id;
+      }
+    }
+    if (!u.channel && this.lastChannel) animator.release();
+    this.lastChannel = u.channel;
+    this.lastAction = action;
+    animator.locomote(speed);
+    animator.update(dt);
   }
 
   update(u: ChampionUnit, pose: Pose, time: number, dt: number): void {
@@ -450,15 +564,16 @@ export class ChampionView {
     this.bash = Math.max(0, this.bash - dt);
 
     // Off the ground: the arc of a leap, or floating.
-    const floating = u.hover > 0 ? HOVER_HEIGHT * Math.min(1, u.hover / 0.2) + Math.sin(time * 5) * 0.08 : 0;
+    const hoverLeft = statusTime(u, "hover");
+    const floating = hoverLeft > 0 ? HOVER_HEIGHT * Math.min(1, hoverLeft / 0.2) + Math.sin(time * 5) * 0.08 : 0;
     this.lift += (floating - this.lift) * Math.min(1, dt * 14);
     this.height = u.leap ? Math.sin(Math.min(1, u.leap.t / u.leap.duration) * Math.PI) * 2 : this.lift;
     root.position.set(pose.x, this.height, pose.z);
     // The ring stays on the ground under a floating champion: it marks where she really is.
     this.ring.position.y = 0.03 - (u.leap ? 0 : this.lift);
     // ...and it closes in as the float runs out: when it is gone, she comes down, floor or no floor.
-    const hover = u.hoverSlot ? this.champion.abilities[u.hoverSlot] : undefined;
-    const left = hover?.kind === "hover" && u.hover > 0 ? Math.min(1, u.hover / hover.duration) : 1;
+    const hover = stanceAbility(u, "hover");
+    const left = hover ? Math.min(1, hoverLeft / hover.duration) : 1;
     this.ring.scale.setScalar(RING_SCALE * (0.45 + 0.55 * left));
 
     if (u.dead) {
@@ -472,8 +587,11 @@ export class ChampionView {
       const spinning = !!u.channel;
       this.spin = spinning ? this.spin + dt * 16 : 0;
       body.rotation.y = pose.face + this.spin;
-      const moving = Math.hypot(u.vx, u.vz) > 0.6 && !u.leap;
-      body.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.06 : 0;
+      const speed = Math.hypot(u.vx, u.vz);
+      const moving = speed > 0.6 && !u.leap;
+      this.moving = moving;
+      if (this.animator) this.animate(u, moving ? speed : 0, dt);
+      else body.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.06 : 0;
       if (rig.legs) {
         // Legs stride in turn (alternate phases); a scurry is a fast sideways patter.
         const pace = u.scurry ? 34 : 14;
@@ -483,14 +601,17 @@ export class ChampionView {
       }
     }
 
-    const guarded = (u.shield > 0 || u.counter > 0 || !!u.brace) && !u.dead;
+    const countering = hasStatus(u, "counter");
+    const invulnerable = !!u.brace || hasStatus(u, "invulnerable");
+    const guarded = (statusStrength(u, "shield") > 0 || countering || invulnerable) && !u.dead;
     this.bubble.visible = guarded;
     if (guarded) {
-      this.bubble.material.opacity = ((u.brace ? 0.42 : u.counter > 0 ? 0.26 : 0.15) + 0.08 * Math.sin(time * 11)) * VEIL_OPACITY[this.veilLook];
+      this.bubble.material.opacity = ((invulnerable ? 0.42 : countering ? 0.26 : 0.15) + 0.08 * Math.sin(time * 11)) * VEIL_OPACITY[this.veilLook];
       this.bubble.scale.setScalar(1.35 + 0.05 * Math.sin(time * 6));
     }
-    this.stars.visible = u.stun > 0 && !u.dead;
-    if (u.stun > 0) this.stars.rotation.y += dt * 6;
+    const stunned = hasStatus(u, "stun");
+    this.stars.visible = stunned && !u.dead;
+    if (stunned) this.stars.rotation.y += dt * 6;
 
     if (this.flashT > 0 || this.flashOn) {
       const f = (this.flashT / FLASH_TIME) * 0.9;
@@ -500,9 +621,11 @@ export class ChampionView {
 
     // Arm: raised while winding up, swings through on release.
     const sw = this.swing / SWING_TIME;
-    if (rig.swingAxis === "x") rig.arm.rotation.x = u.cast ? 0.75 : this.swing > 0 ? 0.9 * sw : 0;
+    if (this.animator) {
+      // Clips move the weapon arm of an animated model.
+    } else if (rig.swingAxis === "x") rig.arm.rotation.x = u.cast ? 0.75 : this.swing > 0 ? 0.9 * sw : 0;
     else rig.arm.rotation.y = u.channel ? 1.57 : u.cast ? 1.5 : this.swing > 0 ? 1.3 - 2.5 * (1 - sw) : 0.35;
-    if (rig.shield) rig.shield.position.z = 0.36 + (this.bash > 0 ? 0.35 : 0) + (u.counter > 0 ? 0.1 : 0);
+    if (rig.shield) rig.shield.position.z = this.shieldZ + (this.bash > 0 ? 0.35 : 0) + (countering ? 0.1 : 0);
     if (rig.gem) rig.gem.scale.setScalar(0.15 * (1 + Math.sin(time * 13) * 0.1));
 
     // Wind-up glow: grows with cast progress in the ability's colour, so every cast is visible on the caster.
@@ -530,7 +653,7 @@ export class ChampionView {
         });
       }
     }
-    this.empower.visible = u.empowered > 0 && !u.dead;
+    this.empower.visible = hasStatus(u, "empowered") && !u.dead;
     if (this.empower.visible) this.empower.scale.setScalar(0.5 + Math.sin(time * 14) * 0.08);
 
     if (u.dead) return;
@@ -538,10 +661,10 @@ export class ChampionView {
       rig.gem.getWorldPosition(this.tmp);
       particles.emit(this.tmp.x, this.tmp.y, this.tmp.z, { spd: 0.4, vy: 1.2, col: this.pcol[0], col2: this.pcol[1], life: 0.5, size: 0.18 });
     }
-    if (u.burn > 0 && Math.random() < dt * 30) {
+    if (hasStatus(u, "burn") && Math.random() < dt * 30) {
       particles.emit(pose.x, rand(0.4, 1.6), pose.z, { spd: 0.5, vy: 1.6, col: rgb("#ff9933"), col2: rgb("#991400"), life: 0.45, size: 0.38, jit: 0.6 });
     }
-    if (u.slow > 0 && Math.random() < dt * 14) {
+    if (hasStatus(u, "slow") && Math.random() < dt * 14) {
       particles.emit(pose.x, 0.15, pose.z, { spd: 0.6, col: SLOW_A, col2: SLOW_B, life: 0.5, size: 0.3, jit: 1 });
     }
     if (u.scurry && Math.random() < dt * 50) {
@@ -574,6 +697,8 @@ export class CompanionView {
   /** How far a rolling companion has turned over. */
   private spin = 0;
   private readonly seed: number;
+  /** Clip playback when the companion has an animated model (the Hound), else null. */
+  private animator: Animator | null = null;
 
   /** `kind` is the companion's id in content: it picks the model. */
   constructor(c: CompanionUnit, ally: boolean, flying: boolean, private readonly particles: Particles, private readonly kind = "") {
@@ -599,8 +724,8 @@ export class CompanionView {
     } else if (kind === "boulder") {
       // A rock that walks: plates on a round back, curled up when it rolls.
       const { M, add } = builder(body, this.mats);
-      const rock = M(0x8d9482, { roughness: 1 });
-      const moss = M(0x5f8a45, { roughness: 1 });
+      const rock = M(0x8d9482);
+      const moss = M(0x5f8a45);
       add(G.sphere, rock, 0, 0.7, 0, [0.72, 0.66, 0.78]);
       add(G.sphere, moss, 0, 0.98, -0.12, [0.5, 0.36, 0.5]);
       add(G.box, rock, 0, 0.62, 0.62, [0.34, 0.3, 0.3]);
@@ -608,8 +733,8 @@ export class CompanionView {
     } else if (kind === "kimchiJar") {
       // Korean clay onggi jar with a tied chili-coral cloth lid.
       const { M, add } = builder(body, this.mats);
-      const clay = M(0x522b29, { roughness: 0.65 });
-      const iron = M(0x281e24, { metalness: 0.55, roughness: 0.45 });
+      const clay = M(0x522b29);
+      const iron = M(0x281e24);
       const cloth = M(0xff5c8a);
       const cream = M(0xfff0d6);
       add(new THREE.CylinderGeometry(0.42, 0.34, 0.72, 16), clay, 0, 0.42, 0);
@@ -630,11 +755,13 @@ export class CompanionView {
       shell.scale.setScalar(0.78);
       body.add(core, this.halo, shell);
       body.position.y = 1.8;
+    } else if (this.animatedModel(kind)) {
+      // The animated model is in the body now.
     } else {
       const { M, add } = builder(body, this.mats);
       const fur = M(0x9a7650);
       const dark = M(0x4a3626);
-      const gold = M(0xc9a04a, { metalness: 0.7, roughness: 0.3 });
+      const gold = M(0xc9a04a);
       add(G.box, fur, 0, 0.62, 0, [0.42, 0.36, 0.95]);
       const head = new THREE.Group();
       head.position.set(0, 0.86, 0.55);
@@ -660,6 +787,7 @@ export class CompanionView {
       body.scale.setScalar(1.4);
       this.head = head;
     }
+    addInk(body, inkMaterial());
   }
 
   /** Height of the health bar anchor. */
@@ -673,10 +801,24 @@ export class CompanionView {
 
   flash(): void {
     this.flashT = FLASH_TIME;
+    if (this.animator && !this.animator.busy) this.animator.play("hit", false);
   }
 
-  attack(): void {
+  /** It bit; `heavy` is the pounce landing on its target. */
+  attack(heavy = false): void {
     this.bite = 0.18;
+    this.animator?.play(heavy ? "pounce" : "bite", false);
+  }
+
+  /** Puts the companion's animated model in the body, if it has one loaded. */
+  private animatedModel(kind: string): boolean {
+    const setup = modelAnim(kind);
+    const got = setup ? characterModel(kind) : null;
+    if (!setup || !got?.clips.length) return false;
+    this.body.add(got.model);
+    collectToon(this.body, this.mats);
+    this.animator = new Animator(got.model, got.clips, setup.gait);
+    return true;
   }
 
   /** It went into the abyss at (x, z): show it going down instead of vanishing. */
@@ -748,7 +890,12 @@ export class CompanionView {
       }
       return;
     }
-    const moving = Math.hypot(c.vx, c.vz) > 0.8;
+    const speed = Math.hypot(c.vx, c.vz);
+    const moving = speed > 0.8;
+    if (this.animator) {
+      this.animator.locomote(moving ? speed : 0);
+      this.animator.update(dt);
+    }
     const sw = moving ? Math.sin(time * 16) * 0.7 : 0;
     this.legs.forEach((leg, i) => {
       leg.rotation.x = i === 0 || i === 3 ? sw : -sw;

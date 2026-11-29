@@ -2,8 +2,8 @@
 // Updated every frame through direct DOM writes (no React state in the hot path).
 
 import * as THREE from "three";
-import { rules } from "@smash/content";
-import type { ChampionUnit, CompanionUnit, MatchState } from "@smash/sim";
+import { STATUSES, STATUS_IDS, rules } from "@smash/content";
+import { hasStatus, statusStrength, type ChampionUnit, type CompanionUnit, type MatchState } from "@smash/sim";
 
 interface Bar {
   el: HTMLElement;
@@ -114,26 +114,20 @@ export class Overlay {
       if (u.kind !== "champion") continue;
       if (bar.shield) {
         bar.shield.style.left = `${hp}%`;
-        bar.shield.style.width = `${Math.min(100 - hp, (u.shield / u.maxHp) * 100)}%`;
+        bar.shield.style.width = `${Math.min(100 - hp, (statusStrength(u, "shield") / u.maxHp) * 100)}%`;
       }
       if (bar.energy) bar.energy.style.width = `${(u.energy / rules.energy.max) * 100}%`;
       if (bar.cast && bar.castFill) {
         bar.cast.style.visibility = u.cast ? "visible" : "hidden";
         if (u.cast) bar.castFill.style.width = `${(1 - u.cast.time / u.cast.total) * 100}%`;
       }
+      // Every status brings its own tag from content (statuses.ts), in English like the action tags below; a shield shows on the bar instead.
       const tags: string[] = [];
-      if (u.stun > 0) tags.push("оглушён");
-      if (u.root > 0) tags.push("прижат");
-      if (u.forced) tags.push("отброшен");
-      if (u.slow > 0) tags.push("замедлен");
-      if (u.burn > 0) tags.push("горит");
-      if (u.counter > 0) tags.push("контрстойка");
-      if (u.empowered > 0) tags.push("усилен");
-      if (u.channel) tags.push("вихрь");
-      if (u.brace) tags.push("неуязвим");
-      if (u.hover > 0) tags.push("парит");
-      if (u.veil > 0) tags.push("в пару");
-      if (u.held) tags.push("держит ящик");
+      for (const id of STATUS_IDS) if (id !== "shield" && hasStatus(u, id)) tags.push(STATUSES[id].label);
+      if (u.forced) tags.push("knocked back");
+      if (u.channel) tags.push("whirling");
+      if (u.brace) tags.push("braced");
+      if (u.held) tags.push("holding a crate");
       const st = tags.join(" · ");
       if (bar.status && st !== bar.lastStatus) {
         bar.status.textContent = st;

@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { arena, lab, pyra, rules, surfaces } from "@smash/content";
 import { knock } from "./combat.ts";
+import { hasStatus, setStatus, statusOf } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import {
@@ -148,12 +149,12 @@ describe("mechanics lab", () => {
     const hot = patch("hot");
     place(s.b, hot.x, hot.z);
     s.run(0.6);
-    expect(s.b.burn).toBeGreaterThan(0);
+    expect(hasStatus(s.b, "burn")).toBe(true);
     expect(s.b.hp).toBeLessThan(s.b.maxHp);
     const water = patch("water");
     place(s.b, water.x, water.z);
     s.run(TICK_DT * 2);
-    expect(s.b.burn).toBe(0);
+    expect(hasStatus(s.b, "burn")).toBe(false);
   });
 
   it("glass gives way under someone who stands on it; a grate does not crack under a blast", () => {
@@ -197,7 +198,7 @@ describe("mechanics lab", () => {
     const ev2 = t.run(0.6);
     expect(of(ev2, "slam")).toHaveLength(0);
     expect(of(ev2, "bumper").some((e) => e.unit === t.b.id)).toBe(true);
-    expect(t.b.stun).toBe(0);
+    expect(hasStatus(t.b, "stun")).toBe(false);
     expect(t.b.z).toBeGreaterThan(bump.z + bump.radius + rules.bumper.bounce * 0.8);
   });
 
@@ -325,12 +326,9 @@ describe("mechanics lab", () => {
       const s = labScene();
       const hot = patch("hot");
       place(s.b, hot.x, hot.z);
-      s.b.burn = 0.5;
-      s.b.burnDps = 2;
-      s.b.burnSource = s.a.id;
-      s.b.burnTick = 0.5;
+      setStatus(s.b, "burn", { time: 0.5, amount: 2, source: s.a.id });
       s.run(TICK_DT * 2);
-      expect(s.b.burnSource).toBe(-1);
+      expect(statusOf(s.b, "burn")?.source).toBe(-1);
     });
 
     it("a jump pad interrupts a wind-up with a castCancel event", () => {
