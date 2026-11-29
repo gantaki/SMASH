@@ -13,7 +13,7 @@ import {
   type AbilitySlot,
   type BotDifficultyConfig,
 } from "@smash/content";
-import { abilityOf, canAct, isReady } from "./abilities.ts";
+import { abilityOf, canAct, companionPushOf, isReady } from "./abilities.ts";
 import { hasStatus } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { dropTimeAt, floorTiles, nearestSafe, pathSolid, safeAt, solidAt, tileAt, voidAlong } from "./floor.ts";
@@ -580,6 +580,14 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       input.aim = leadAim(b, ai, D, tgt, td / (a.speed * speedScale));
       if (!holdFull && held >= want) input.press = [b.cast.slot];
       if (["stone", "concrete"].includes(blocker(state, b, tgt)?.kind ?? "") && b.cancelLock <= 0 && rng.next() < D.dodge * dt * CANCEL_RATE) input.cancel = true;
+      return input;
+    }
+    if (a?.kind === "smash" && td > a.distance + a.radius + tgt.radius * 0.5 && companionPushOf(state, b, a)) {
+      // The blow is for its own Boulder, the enemy being out of the maul's reach: it stays where it was aimed and
+      // is not called off. The bot stands still for it (unless the floor is going), since the Boulder rolls away
+      // from where the bot stands when the blow lands.
+      input.aim = { ...b.aim };
+      if (dropIn === Infinity) input.move = { x: 0, z: 0 };
       return input;
     }
     const left = a ? timeToHit(a, td, 0, speedScale) + b.cast.time : 0;

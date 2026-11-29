@@ -1537,6 +1537,29 @@ describe("Cairn", () => {
     expect(pet2.respawn).toBe(0);
   });
 
+  it("as a bot, knocks the Boulder on at an enemy beyond the maul's reach and does not call the blow off", () => {
+    const s = scene("cairn", "pyra", { companions: true, controllers: ["bot", "human"] });
+    const pet = out(companionOf(s.state, s.a)!);
+    // Nothing else to spend: the maul is the only thing ready.
+    for (const slot of ["secondary", "mobility", "q", "e", "companion"] as const) s.a.cooldowns[slot] = 60;
+    // Time after time: a wind-up the bot took for wasted would be called off most of the time.
+    const rounds = 6;
+    const ev: SimEvent[] = [];
+    for (let i = 0; i < rounds; i++) {
+      place(s.a, -4.5, 12);
+      place(s.b, -4.5, 5);
+      s.b.hp = s.b.maxHp;
+      s.b.forced = null;
+      s.a.cooldowns.primary = 0;
+      Object.assign(pet, { dead: false, x: -4.5, z: 10, mode: "cover", modeTime: 3 });
+      ev.push(...s.run(maul.castTime! + 0.1));
+      // Straight at the enemy: the bot stood still for the blow.
+      expect(pet.rollZ).toBeLessThan(-0.99);
+    }
+    expect(of(ev, "castCancel")).toHaveLength(0);
+    expect(of(ev, "companionPush")).toHaveLength(rounds);
+  });
+
   it("rams his resting Boulder: it rolls along the charge and the charge ends there", () => {
     if (boulder.command.kind !== "roll") throw new Error("expected roll");
     const s = scene("cairn", "pyra", { companions: true });
