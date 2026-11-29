@@ -27,7 +27,8 @@ export type StatusId =
   // stances: put on by an ability kind of the same name, which also reads the ability's own numbers
   | "counter"
   | "veil"
-  | "hover";
+  | "hover"
+  | "reflect";
 
 /**
  * - control: crowd control. Ignored by an unstoppable unit (status `unstoppable`, a brace, an unstoppable channel).
@@ -119,6 +120,8 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   veil: { category: "stance", stacking: "replace", blocks: {}, label: "veiled" },
   /** HoverAbility: off the ground (no knockback, pull or fall) and cannot cast. Moves at its moveMultiplier. */
   hover: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, label: "floating" },
+  /** ReflectAbility: enemy projectiles that touch the unit go back at the shooter. Moves at the ability's moveMultiplier. */
+  reflect: { category: "stance", stacking: "replace", blocks: {}, label: "reflecting" },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */

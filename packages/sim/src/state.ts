@@ -172,6 +172,13 @@ export interface ChampionUnit extends UnitBase {
   held: { id: number; time: number } | null;
   /** A volley in progress (ProjectileAbility.burst): shots still to fire and the seconds until the next one. An action, not a status (ADR 0009). */
   burst: { slot: AbilitySlot; left: number; timer: number } | null;
+  /**
+   * How far along a charged shot was when it fired (0 = shortest charge, 1 = full; see `chargeLevel`): set when it is
+   * let go early, read and reset to 1 by the chargeShot behaviour. A wind-up that runs its course is a full charge.
+   */
+  charge: number;
+  /** The charged shot in the wind-up was let go before its shortest charge: it fires as soon as that is reached. */
+  chargeRelease: boolean;
   zoneTick: number;
   riftTick: number;
   /** Round time of the last damage taken (training dummy regeneration). */
@@ -235,6 +242,11 @@ export interface Projectile {
   throughCompanion: CompanionInteraction | null;
   abilityId: string | null;
   inPortal: boolean;
+  /** Bounces off walls left (ProjectileSpec.ricochet). */
+  bounces: number;
+  /** Flies on through what it hits; `hits` are the units it has already hit. */
+  pierce: boolean;
+  hits: number[];
 }
 
 export interface GroundEffect {
@@ -309,6 +321,24 @@ export interface Obstacle {
   explosive: boolean;
   fuse: number;
   inPortal: boolean;
+}
+
+/** A trap set by an ability (TrapAbility): armed after `armTime`, then hidden from the enemy until stepped on. */
+export interface Trap {
+  id: number;
+  owner: number;
+  team: Team;
+  x: number;
+  z: number;
+  radius: number;
+  /** Seconds since it was set. */
+  age: number;
+  armTime: number;
+  /** Seconds it lasts once armed. */
+  duration: number;
+  revealRange: number;
+  onHit: OnHit;
+  abilityId: string;
 }
 
 /** A Colosseum: while it stands, slams inside its radius hit harder. */
@@ -418,6 +448,7 @@ export interface MatchState {
   rifts: Rift[];
   arenas: ArenaZone[];
   wells: GravityWell[];
+  traps: Trap[];
   /** Bot scratch data, by player slot. */
   bots: BotState[];
   /** `lab`: the mechanics lab layout is on (training only; always false in a match). */
@@ -489,6 +520,8 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     brace: null,
     held: null,
     burst: null,
+    charge: 1,
+    chargeRelease: false,
     zoneTick: 0,
     riftTick: 0,
     lastHurtAt: -1e9,
@@ -636,6 +669,7 @@ export function createMatch(config: MatchConfig): MatchState {
     rifts: [],
     arenas: [],
     wells: [],
+    traps: [],
     bots: config.players.map(() => newBotState()),
     training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab },
     nextId: id + 1,
@@ -670,6 +704,7 @@ export function startRound(state: MatchState): void {
   state.obstacles = state.obstacles.filter((o) => o.kind !== "wall");
   state.arenas = [];
   state.wells = [];
+  state.traps = [];
   state.floor = newFloor(state.training.lab);
   state.rim = newRim();
   for (const o of state.obstacles) {

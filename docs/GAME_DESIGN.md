@@ -126,6 +126,11 @@ Rules that follow from this:
 | Gravity well | Gravity Well | A circle in front of the caster for a few seconds: enemy projectiles that enter it are swallowed, and the floor under its middle takes damage on a clock until it breaks. Moves nobody. |
 | Scurry | Side Scuttle | Fast ground dash that slips past champions and leaves lingering chili-sauce hazard zones on solid ground. Passes over holes (§2.4); ending on one is a fall. |
 | Ground zone | Side Scuttle trail, Crab Ramen broth | Lingering floor puddle that ticks damage, burn, and slow on enemies standing inside (airborne/leaping units ignore it). |
+| Ricochet / piercing projectile | Quill Shot, Impaler | Projectile flags (`ricochet`, `pierce`). A ricochet bounces off walls, barriers and the arena wall instead of stopping (no damage to what it bounces off; crates are hit as usual): a shot banked round a corner into the fog. A piercing shot flies on through every unit it hits, each once; obstacles still stop it. |
+| Charged shot | Longshot | The wind-up is the charge: held, it grows from the shortest charge to the full one; let go (the button released, a second press for bots), it fires with the charge so far. Range and damage grow with it; a full charge has an on-hit of its own (Longshot: pierces and shoves). Telegraph: a line as long as the longest shot, filled to where it would fly now, throbbing when full. |
+| Recoil | Recoil | A short spray in front (a cone, above the ground) and a slide back the other way along the ground: stops at anything solid, slips past champions, skims over holes on the way (like any ground dash), and ending on a hole is a fall. A root stops it, like any movement. |
+| Reflect | Quill Coat | A short window in which enemy projectiles that touch the caster are turned back at whoever fired them and become the caster's (a reflected Harpoon pulls toward the caster). Melee, ground strikes and burns go through. |
+| Trap | Spike Trap | Set on the floor at the cursor, in plain sight while it arms; then hidden from enemies who are not within its reveal range. The first enemy that walks onto it (not one flying or leaping) takes its on-hit. Goes with the tile under it; a third one removes the oldest. Not on a hole. |
 | Buff | (no champion yet) | Puts statuses on the caster and allies within `radius` (haste, shield, regen, unstoppable…), optionally cleansing control and debuffs first. Data only: a sprint, a team shield or a purge needs no sim code. Any other ability can also put statuses on its caster with `self`. |
 
 ### Status effects
@@ -135,7 +140,7 @@ Every timed condition a unit can be under is a **status**, defined once in `pack
 | Status | Category | Stacking | What it does | Used by |
 |---|---|---|---|---|
 | `stun` | control | longest | No walking, turning, abilities or basic attack; interrupts a wind-up | Shield Bash, Counter punish, Fireball, Ring of Fire, Meteor, slams |
-| `root` | control | longest | "Pinned": no walking and no mobility, can still cast | Hound, Moonfall |
+| `root` | control | longest | "Pinned": no walking and no mobility, can still cast | Hound, Moonfall, Spike Trap |
 | `silence` | control | longest | No abilities (the basic attack and walking still work); loses an ability wind-up, ends a channel that can be stopped | — |
 | `disarm` | control | longest | No basic attack (a companion cannot bite or shoot); loses a basic-attack wind-up | — |
 | `slow` | control | strongest | Move speed × (1 − amount); `fading` wears off linearly | basic attacks, Cleave, Leap, zones, rifts |
@@ -151,6 +156,7 @@ Every timed condition a unit can be under is a **status**, defined once in `pack
 | `counter` | stance | replace | Negates the next direct hit and punishes the attacker | Counter |
 | `veil` | stance | replace | Unseen beyond the ability's reveal range | Broth Steam |
 | `hover` | stance | replace | Off the ground (no knockback, pull or fall), cannot cast | Flight |
+| `reflect` | stance | replace | Enemy projectiles that touch it go back at the shooter as its own; melee goes through | Quill Coat |
 
 - **Categories decide immunity.** Control is ignored by an unstoppable unit (the status, a brace, an unstoppable channel); debuffs only by an invulnerable one; buffs and stances always take. A cleanse removes control and debuffs.
 - **Stacking**: *longest* keeps the longer duration; *strongest* keeps whichever is stronger at this moment (so a light snare never replaces a heavy slow; an equal flat one keeps the longer); *replace* overwrites.
@@ -176,6 +182,7 @@ Each champion has a **unique companion** (more per champion later). Design rule:
 | **Hound** (Гончая) | Grakk | 55 | Sprints to a point (max 11 m); on contact bites 8 dmg and **pins (root) 0.8 s**, then fights for 3 s (5 dmg/s). cd 6 s | **Harpoon hitting the Hound pulls Grakk to it** (gap closer) |
 | **Boulder** (Валун) | Cairn | 80 | Curls up for 0.3 s where it appears, its path drawn on the ground, then rolls in a straight line to a point (max 12 m), bouncing off walls up to twice (each bounce adds 4 m): 14 dmg and a 3 m knockback (slam) to whoever it runs over; then lies there as solid cover for 4 s (blocks movement, enemy projectiles, and triggers slams). cd 6 s | **Billiards**: a wall raised at an angle sends it round a corner into the enemy, and the enemy into something solid |
 | **Moon** (Луна), flies | Lune | 45 | Flies to a point (max 11 m) and is a gravity well for 3 s, r 5 m: enemies drift toward it at 2.6 m/s, crates are flung at it at 10 m/s and hit who is in the way. cd 6 s | Drags the enemy off the spot they chose, toward a hole, into a Maelstrom, or into the path of the crates it pulls |
+| **Owl** (Сова), flies | Quill | 40 | Flies to a point (max 11 m) and holds it for 7 s as a sentry, pecking with feathers (3 dmg + light snare every 1 s, range 8 m). **Sees veiled champions and hidden traps within 6 m.** cd 6 s | A pair of eyes that misses nothing: put it where Gochu would come from, or on the path where the enemy's traps would be |
 | **Kimchi Jar** (Горшочек кимчи) | Gochu | 65 | Curls for 0.3 s, then rolls up to 12 m bouncing off walls up to twice: 14 dmg + knockback 3 m; then stands as solid cover for 4 s (blocks movement, enemy projectiles, and triggers slams). cd 6 s | Rolling obstruction and solid cover to slam enemies into with **Spicy Crab** |
 
 ### 2.2 Obstacles (prototype, under playtest)
@@ -237,7 +244,7 @@ The second half of the signature mechanic: knockback decides *where* a champion 
 | The attack… | Examples | Damages |
 |---|---|---|
 | **strikes the ground** | Ring of Fire, Meteor, Maelstrom, Shatter, the landing of a Leap | the **floor** tiles under it, and walls, pillars, crates and the arena wall in its area |
-| **travels above the ground** | projectiles (Fire Bolt, Fireball, Harpoon, Moonshard, companion shots), melee arcs (Cleave, Shield Bash, Maul, Surge), bursts around the caster (Flame Shield, Stoneskin), channels (Whirlwind), charges (Ram) | **only** walls, pillars, crates and the arena wall |
+| **travels above the ground** | projectiles (Fire Bolt, Fireball, Harpoon, Moonshard, Quill's shots, companion shots), melee arcs (Cleave, Shield Bash, Maul, Surge, Recoil's spray), bursts around the caster (Flame Shield, Stoneskin), channels (Whirlwind), charges (Ram) | **only** walls, pillars, crates and the arena wall |
 
 Walls take the ability's damage number. The floor takes the ability's own `floorDamage` (data, per ability), because the damage that suits a champion's health does not suit a tile.
 
@@ -274,6 +281,7 @@ What is behind a concrete wall is not seen, as in Battlerite: a wall is where co
 - **A hit reveals both ends for 1 s**: whoever deals or takes damage is seen wherever it stands (damage over time reveals only its victim).
 - The floor nobody on the team sees is darkened. The fog is lifted in the kill cam and between rounds, and a team with nobody left standing sees everything.
 - Bots play by the same rule: they do not aim at what they do not see, and walk round the wall to where the enemy was last seen.
+- **Traps are the one hidden danger** (Quill's Spike Trap), on purpose: a trap is set in plain sight (a wind-up with its circle on the ground, then 0.8 s of arming that everybody sees), and after that only its own side and an enemy within 3 m of it see it (`trapVisibleTo`). It is not seen along a line of sight from afar like a unit: hidden is the point of it. A companion with a `revealRange` (the Owl, 6 m) sees veiled champions and traps from further away.
 
 Numbers are in `rules.vision`; the rule is `visibleTo` in `packages/sim/src/vision.ts` (ADR 0006).
 
@@ -432,6 +440,32 @@ Combos the kit is built around:
 
 Stealth rules: the veil is part of fog of war (ADR 0006). `visibleTo` hides a veiled champion from every enemy eye further than the reveal range, line of sight or not, and before the 1 s reveal that damage gives (so a burn ticking on it does not show it). Bots therefore chase it to where they last saw it; the client hides its model, bar, edge arrow and damage numbers, draws a shimmer for an enemy within the reveal range and a see-through model for its own side. Online, the host still sends its position to the guest (the same prototype limitation as the fog).
 
+### Quill — Porcupine marksman, ranged
+
+HP 175 · speed 6.1 m/s · weight 0.95. An upright porcupine with a crown of bone quills tipped with venom magenta. One sentence: **pins the enemy where they stand: banks quills round walls, charges a shot that nails them to the stone, and leaves hidden jaws where they want to walk.** Weak up close (no stun, no shove at short range): a melee champion that gets through has to be sprayed and hopped away from.
+
+| Slot | Ability | Behaviour | Starting values |
+|---|---|---|---|
+| LMB | Quill Shot | Projectile, **ricochet 1** | Wind-up 0.24 s (move ×0.6), 21 m/s, range 12 m, 11 dmg + fading snare 25% over 0.6 s, cd 0.36 s. Bounces once off a wall, a barrier or the arena wall (its range keeps counting) |
+| RMB | Longshot | Charged shot | Hold up to 1.1 s (move ×0.45), let go from 0.22 s: range 9→17 m, 12→24 dmg + fading snare 30% over 0.8 s, 24 m/s. **Full charge**: 30 dmg, **pierces**, knockback 3 m (**slam: stun 1 s, +10 dmg**). cd 5 s |
+| Space | Recoil | Recoil | Instant. Spray in front (4 m, ±35°): 8 dmg + slow 40% 1 s; then slides 5.5 m back in 0.26 s. Ending on a hole is a fall. cd 7 s |
+| Q | Quill Coat | Reflect | Instant, 0.9 s, move ×0.7: enemy projectiles that touch him go back at the shooter as his own. Melee goes through. cd 9.5 s |
+| E | Spike Trap | Trap | Wind-up 0.25 s, up to 9 m away, r 1 m, arms in 0.8 s, then hidden (seen within 3 m) for 20 s: 12 dmg + **root 1.2 s**. Two at most. cd 8 s |
+| R | Owl | Companion command | See §2.1 |
+| X | Impaler | Projectile, **pierce** | 100 energy, wind-up 0.55 s (move ×0.3), 26 m/s, range 18 m, r 0.5 m, through everyone on the line: 32 dmg + knockback 5 m (**slam: stun 1.4 s, +15 dmg**) |
+
+Quill has **no ground strike**: he cannot open the floor himself and plays on the holes others make (a full Longshot or the Impaler across a hole is a ring-out). His shove is on the ranged, telegraphed abilities only.
+
+Combos the kit is built around:
+
+- **Jaws and the long shot**: Spike Trap where they walk → root 1.2 s → a full Longshot lands as the root ends: it cannot be stepped out of, and with a wall behind them it is a slam.
+- **Round the corner**: Quill Shot banked off a concrete wall into the fog; the Owl perched there sees what it hits.
+- **Back at you**: Quill Coat against a Fireball, a Harpoon or a Tteokbokki: the shot is his (a reflected Harpoon drags its own thrower to him).
+- **Get off me**: Recoil sprays the one in his face (slow 40%) and sends him 5.5 m away; a trap between the two of them keeps the melee off.
+- **Nail them**: Impaler down a line with a wall behind the enemy (5 m shove, 1.4 s slam stun) or a hole.
+
+Hold-to-charge in the client: RMB down starts the wind-up, RMB up is sent as a second press of the same slot once the wind-up is under way (`Game.ts`), so the sim and the netcode see only presses. A release before the shortest charge waits in the input buffer and fires the moment it is reached.
+
 ### Dummy (Манекен)
 
 Training target: 300 HP, no abilities, not pickable.
@@ -468,6 +502,8 @@ Rules for inventing a champion. How one is drawn (line, palettes, portraits, ico
 ### Bots
 
 Same rules as players, no cheating: a bot produces the same per-tick input a human does (move, aim, pressed slots) and waits out the same wind-ups. Ability usage is decided per ability kind, so a champion built from existing kinds gets a working bot. Difficulty scales reaction time, aim error, target leading, dodge chance and ability use rate. Behaviours: keep preferred range, strafe, dodge projectiles and AoEs, use mobility/counter defensively, contest the orb, avoid the zone and erupting rifts, command the companion, attack the player's companion when it is close, shoot through breakable wood cover, look for slams (Shield Bash / Flame Shield with a wall behind the target). Grakk bot combos *Hound pins → Harpoon to the Hound*.
+
+Per kind, for Quill's mechanics: a charged shot is started at a target in the clear and let go once it reaches (held to the full charge when the target cannot step aside or has a wall or a hole behind it); a reflect answers a projectile about to hit or a heavy shot being wound up close by; a trap goes where the enemy is heading, or between the two at once when a melee champion is closing in; enemy traps a bot can see are stepped round; a recoil is a mobility skill aimed at the mirror point of where the bot wants to go, and only when the slide ends on floor; a projectile that shoves is fired eagerly at an enemy with a wall or a hole behind them.
 
 Per kind, for the newer mechanics: a gravity well is opened toward a shot that is about to hit, or in front of a heavy shot being wound up (as a wall is); a wall goes behind the enemy (something to slam them into) or in front of a heavy shot being wound up; a charge is used when it ends on floor (holes on the way do not matter), and eagerly when the carry would end in a wall or over a hole; a shove shot (Ebb) is fired eagerly at an enemy within 4 m or with a wall or a hole behind them; a brace answers a hit it sees coming or a Leap landing on it, never on a tile that is about to drop; a held crate is thrown as soon as there is a line; a float answers a shove or a hook being wound up, or gets a bot off a tile that is about to drop; a swap takes a bot away from an enemy on top of it, to the crate furthest from that enemy. A charge is started only from close or at an enemy who cannot step aside, and is kept on the enemy through its wind-up. In 2v2 a bot fights the nearest enemy still standing.
 
@@ -633,6 +669,7 @@ tests/           repo-wide guards (architecture rules)
 - 3D character pipeline: who makes models and animations (Mixamo, AI-generated, outsourced)?
 - Companions are summon-only now (§2.1). Does a companion that is on the field for 3–6 s per 25 energy still feel like *your* companion, or like one more ability with a model? Should the cheapest thing it does (the Wisp's sparks) go up to make the summon worth it?
 - Crates are ammunition that runs out (40 HP, no respawn). Four per round is little; Lune's Ebb and Moon use them but no longer depend on them: more crates on the arena, or a crate drop during the round?
+- Quill is a first draft. In bot batches (normal, 40 matches a pairing) he wins 52% against Pyra, 62% against Lune, 37–55% against Gochu, 32% against Cairn and **7–22% against Grakk** (these swing between runs: 40 matches are few for a one-sided pairing); his rounds against the other ranged kits reach sudden death 80–90% of the time: like the other ranged bots he loses to the hook-and-leap melee (Pyra 45% against Grakk, Lune 22%), and his bot does not hold its fire into a Counter. Playtest before tuning; the first changes to try are the bot (shooting into a counter stance, reflecting the Harpoon) rather than the numbers.
 - Cairn and Lune are first drafts, and after the Ram and the Boulder got their wind-ups the bots that play them are the weakest: in bot batches (normal, 40 matches a pairing) Cairn wins 47% against Grakk, 22% against Pyra and 60% against Lune; Lune won 17% against Pyra and 5% against Grakk with her old single-shard basic attack; with the Moonshard volley, moon marks and Ebb, and Grakk at 6.1 m/s (November 2026, 100 matches a pairing) she wins 44% against Pyra, 36% against Grakk, 59% against Cairn and 76% against Gochu. Gochu is now the weakest bot; after the Tteokbokki buff (21 dmg, 19 m/s) he wins 54% against Pyra, 15% against Grakk, 21% against Cairn, 28% against Lune: his melee ambush runs into Counter and into heavier melee kits, which a ranged buff does not fix. Cairn mirrors still end in the abyss far more than anything else. Bots do not play walls, swaps, crates or a telegraphed charge the way a person would, so these say more about the bots than about the kits: playtest before tuning.
 - Lune's Gravity Well makes a hole on every cast (cd 9.5 s), where Ring of Fire needs two on the same spot. Does the floor run out too fast in her matches (tiles lost per round in bot batches)? If so: smaller `floorRadius`, or damage that only cracks.
 - 2v2: with four ground-strikers the floor may go too fast, and a Colosseum or a Maelstrom catches two. Is 100 HP per tile still right for four players? Should allies' walls block allies?

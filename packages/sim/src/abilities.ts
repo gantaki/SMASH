@@ -9,7 +9,9 @@ import {
   type Ability,
   type AbilityKind,
   type AbilitySlot,
+  type ChargeShotAbility,
   type LiftAbility,
+  type OnHit,
   type SwapAbility,
 } from "@smash/content";
 import {
@@ -105,6 +107,37 @@ export function swapTarget(state: MatchState, u: ChampionUnit, a: SwapAbility): 
 function hasTarget(ctx: Ctx, u: ChampionUnit, a: Ability): boolean {
   if (a.kind === "lift") return !!liftTarget(ctx.state, u, a);
   if (a.kind === "swap") return !!swapTarget(ctx.state, u, a);
+  if (a.kind === "trap") {
+    // A trap needs floor to lie on.
+    const p = reach(u, u.aim, a.maxRange);
+    return solidAt(ctx.state, p.x, p.z);
+  }
+  return true;
+}
+
+/** Seconds of the wind-up a charged shot must be held before it can be let go, with the wind-up's tuning applied. */
+const minChargeTime = (a: ChargeShotAbility, total: number): number => Math.min(total, a.minCharge * (total / (a.castTime || total)));
+
+/**
+ * How far along a charged shot is: 0 at the shortest charge (range.min, damage.min), 1 at the full one.
+ * `held` and `total` are the seconds held and the whole wind-up, as in CastState.
+ */
+export function chargeLevel(a: ChargeShotAbility, held: number, total: number): number {
+  const min = minChargeTime(a, total);
+  return total - min > 1e-9 ? Math.min(1, Math.max(0, (held - min) / (total - min))) : 1;
+}
+
+/** Lets a charged shot in its wind-up go now, if the shortest charge is reached. Returns whether it fired. */
+export function releaseCharge(ctx: Ctx, u: ChampionUnit, a: ChargeShotAbility): boolean {
+  const cast = u.cast;
+  if (!cast) return false;
+  const held = cast.total - cast.time;
+  if (held < minChargeTime(a, cast.total) - 1e-9) return false;
+  u.charge = chargeLevel(a, held, cast.total);
+  u.chargeRelease = false;
+  const slot = cast.slot;
+  u.cast = null;
+  fire(ctx, u, slot);
   return true;
 }
 
@@ -128,6 +161,12 @@ function unveil(ctx: Ctx, u: ChampionUnit, a: Ability): void {
 export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean {
   const a = abilityOf(u, slot);
   if (!a) return false;
+  if (a.kind === "chargeShot" && u.cast?.slot === slot) {
+    // Second press (the button let go): fire with the charge so far. Before the shortest charge it is kept on the
+    // champion and fires the moment the shortest charge is reached (units.ts), however long that is.
+    if (!releaseCharge(ctx, u, a)) u.chargeRelease = true;
+    return true;
+  }
   if (a.kind === "lift" && u.held) {
     // Second press: throw what is held. The cooldown has been running since the pick-up.
     if (!canAct(ctx, u) || abilityBlocked(u, slot, a)) return false;
@@ -156,6 +195,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean {
   unveil(ctx, u, a);
   if (castTime > 0) {
     u.cast = { slot, time: castTime, total: castTime };
+    u.chargeRelease = false;
     ctx.events.push({ t: "castStart", unit: u.id, slot, abilityId: a.id });
   } else {
     fire(ctx, u, slot);
@@ -513,6 +553,83 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     }
     u.scurry = { slot, vx, vz, time: total, total, dropped };
     u.mvx = u.mvz = 0;
+  },
+
+  chargeShot(ctx, u, a) {
+    const k = Math.min(1, Math.max(0, u.charge));
+    u.charge = 1;
+    const full = k >= 1 - 1e-9;
+    const lerp = (lo: number, hi: number) => lo + (hi - lo) * k;
+    const onHit: OnHit = full ? a.fullOnHit : { ...a.onHit, damage: Math.round(lerp(a.damage.min, a.damage.max)) };
+    const spec = {
+      speed: a.speed,
+      range: lerp(a.range.min, a.range.max),
+      radius: a.radius,
+      onHit,
+      visual: a.visual,
+      cratePush: a.cratePush ?? 0,
+      pierce: full,
+    };
+    spawnProjectile(ctx, u, spec, u.aim.x - u.x, u.aim.z - u.z, { offset: rules.projectile.muzzleOffset, abilityId: a.id });
+  },
+
+  recoil(ctx, u, a, slot) {
+    // The spray in front, a cone like any melee arc (above the ground: it hurts walls, not the floor).
+    const dx = u.aim.x - u.x;
+    const dz = u.aim.z - u.z;
+    const d = Math.hypot(dx, dz);
+    const nx = d > 0.05 ? dx / d : Math.sin(u.face);
+    const nz = d > 0.05 ? dz / d : Math.cos(u.face);
+    const half = a.cone.halfAngleDeg * DEG;
+    const face = Math.atan2(nx, nz);
+    for (const t of hittables(ctx, u.team)) {
+      const pos = targetPos(ctx, t);
+      const tx = pos.x - u.x;
+      const tz = pos.z - u.z;
+      const td = Math.hypot(tx, tz);
+      if (td > a.cone.range + pos.radius) continue;
+      if (td > 0.3 && Math.abs(angleDiff(Math.atan2(tx, tz), face)) > half + Math.atan2(pos.radius, td)) continue;
+      applyOnHit(ctx, t, a.cone.onHit, u, u.x, u.z);
+    }
+    for (const o of ctx.state.obstacles) {
+      if (!o.alive || obstacleDistance(o, u.x, u.z) > a.cone.range) continue;
+      if (Math.abs(angleDiff(Math.atan2(o.x - u.x, o.z - u.z), face)) > half + CONE_OBSTACLE_SLACK) continue;
+      damageObstacle(ctx, o, a.cone.onHit.damage);
+    }
+    // Then thrown back along the ground, the way a scurry runs (it shares its motion and its stop at solid things).
+    const speed = a.distance / a.duration;
+    u.scurry = { slot, vx: -nx * speed, vz: -nz * speed, time: a.duration, total: a.duration, dropped: 0 };
+    u.mvx = u.mvz = 0;
+  },
+
+  reflect(ctx, u, a, slot) {
+    applyStatus(ctx, u, { id: "reflect", duration: a.duration }, { slot });
+  },
+
+  trap(ctx, u, a) {
+    const p = reach(u, u.aim, a.maxRange);
+    const id = ctx.state.nextId++;
+    ctx.state.traps.push({
+      id,
+      owner: u.id,
+      team: u.team,
+      x: p.x,
+      z: p.z,
+      radius: a.radius,
+      age: 0,
+      armTime: a.armTime,
+      duration: a.duration,
+      revealRange: a.revealRange,
+      onHit: a.onHit,
+      abilityId: a.id,
+    });
+    ctx.events.push({ t: "trapSet", id, owner: u.id, x: p.x, z: p.z, radius: a.radius, abilityId: a.id });
+    // The oldest goes when there are too many.
+    const mine = ctx.state.traps.filter((t) => t.owner === u.id && t.abilityId === a.id);
+    for (const old of mine.slice(0, Math.max(0, mine.length - a.maxActive))) {
+      ctx.state.traps = ctx.state.traps.filter((t) => t !== old);
+      ctx.events.push({ t: "trapEnd", id: old.id, x: old.x, z: old.z, sprung: false, abilityId: old.abilityId });
+    }
   },
 
   companionCommand(ctx, u) {

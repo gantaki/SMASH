@@ -276,6 +276,79 @@ function buildGochu(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, shield, gem, legs, focus: new THREE.Vector3(0.09, -0.08, 0.62), swingAxis: "y" };
 }
 
+function buildQuill(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  // Umber fur, bone quills with venom-magenta tips, a dark snout: Quill's palette. A round, upright porcupine: from above
+  // the crown of quills fanning out behind him is the silhouette.
+  const fur = M(0x5a4330);
+  const belly = M(0xb09676);
+  const dark = M(0x2a211a);
+  const bone = M(0xf4f0dc);
+  const venom = M(0xe455c8);
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  // Short legs with big feet, each a hip group so they can stride.
+  const legs: THREE.Object3D[] = [];
+  for (const sx of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(sx * 0.2, 0.42, 0);
+    body.add(leg);
+    limb(leg, fur, V(0, 0, 0), V(0, -0.32, 0.02), 0.1, 0.08);
+    add(G.sphere, dark, 0, -0.38, 0.1, [0.11, 0.06, 0.17], leg);
+    legs.push(leg);
+  }
+  // A pear-shaped body: wide hips, round chest with a pale belly.
+  add(G.sphere, fur, 0, 0.78, -0.04, [0.44, 0.46, 0.42]);
+  add(G.sphere, belly, 0, 0.8, 0.2, [0.3, 0.36, 0.22]);
+  add(G.sphere, fur, 0, 1.24, 0.04, [0.27, 0.25, 0.26]);
+  // A pointed snout with a dark nose, small round ears, beady eyes.
+  limb(body, belly, V(0, 1.22, 0.2), V(0, 1.16, 0.46), 0.13, 0.05);
+  add(G.sphere, dark, 0, 1.16, 0.48, [0.05, 0.045, 0.05]);
+  for (const sx of [-1, 1]) {
+    add(G.sphere, dark, sx * 0.11, 1.3, 0.24, [0.035, 0.04, 0.03]);
+    add(G.sphere, fur, sx * 0.2, 1.42, -0.02, [0.07, 0.07, 0.04]);
+  }
+  // The quills: rows fanning back and out from the crown down the back, bone with venom-magenta tips.
+  const rows = [
+    { y: 1.4, n: 5, spread: 1.1, tilt: 0.55, len: 0.55 },
+    { y: 1.15, n: 7, spread: 1.7, tilt: 0.95, len: 0.75 },
+    { y: 0.85, n: 8, spread: 2.1, tilt: 1.25, len: 0.8 },
+    { y: 0.55, n: 6, spread: 1.9, tilt: 1.5, len: 0.6 },
+  ];
+  for (const r of rows) {
+    for (let i = 0; i < r.n; i++) {
+      const a = Math.PI + (i / (r.n - 1) - 0.5) * r.spread;
+      // From the back of the body outward and up: (sin a, cos a) is the direction round the body, tilt lifts it.
+      const base = V(Math.sin(a) * 0.3, r.y, Math.cos(a) * 0.3);
+      const dir = V(Math.sin(a) * Math.sin(r.tilt), Math.cos(r.tilt), Math.cos(a) * Math.sin(r.tilt));
+      const mid = base.clone().addScaledVector(dir, r.len * 0.75);
+      const tip = base.clone().addScaledVector(dir, r.len);
+      limb(body, bone, base, mid, 0.035, 0.022);
+      limb(body, venom, mid, tip, 0.022, 0.004);
+    }
+  }
+  // Left arm: a small paw held up (shield prop; its z is driven by the view, so it is built around z = 0).
+  const shield = new THREE.Group();
+  shield.position.set(-0.36, 1.0, 0.36);
+  body.add(shield);
+  limb(shield, fur, V(0.08, 0.04, -0.3), V(0, 0, -0.05), 0.06, 0.05);
+  add(G.sphere, dark, 0, 0, 0, [0.07, 0.06, 0.07], shield);
+  // Right arm: a paw gripping a bundle of three loose quills to throw (primary swing arm).
+  const arm = new THREE.Group();
+  arm.position.set(0.36, 1.05, 0.04);
+  body.add(arm);
+  limb(arm, fur, V(0, 0, 0), V(0.04, -0.06, 0.3), 0.065, 0.05);
+  add(G.sphere, dark, 0.04, -0.06, 0.34, [0.07, 0.065, 0.07], arm);
+  for (const dx of [-0.05, 0, 0.05]) {
+    limb(arm, bone, V(0.04 + dx, -0.08, 0.2), V(0.04 + dx * 1.6, -0.02, 0.62), 0.022, 0.016);
+    limb(arm, venom, V(0.04 + dx * 1.6, -0.02, 0.62), V(0.04 + dx * 1.8, 0, 0.74), 0.016, 0.003);
+  }
+  const gem = new THREE.Mesh(G.sphere, basic(0xf6b3ea));
+  gem.scale.setScalar(0.08);
+  gem.position.set(0.04, -0.01, 0.7);
+  arm.add(gem);
+  return { arm, shield, gem, legs, focus: new THREE.Vector3(0.04, -0.01, 0.7), swingAxis: "x" };
+}
+
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   const wood = M(0x7a5232);
@@ -345,7 +418,7 @@ function collectToon(root: THREE.Object3D, mats: Mats): void {
   });
 }
 
-const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, dummy: buildDummy };
+const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, dummy: buildDummy };
 
 /**
  * How a veiled champion is drawn for this viewer: `ghost` for its own side (see-through), `shimmer` for an enemy
@@ -603,7 +676,7 @@ export class ChampionView {
       }
     }
 
-    const countering = hasStatus(u, "counter");
+    const countering = hasStatus(u, "counter") || hasStatus(u, "reflect");
     const invulnerable = !!u.brace || hasStatus(u, "invulnerable");
     const guarded = (statusStrength(u, "shield") > 0 || countering || invulnerable) && !u.dead;
     this.bubble.visible = guarded;
@@ -728,6 +801,25 @@ export class CompanionView {
       this.halo = new THREE.Mesh(G.sphere, basic(0x8f73ff, 0.36, true));
       this.halo.scale.setScalar(0.55);
       body.add(core, shade, this.halo);
+      body.position.y = 1.8;
+    } else if (kind === "owl") {
+      // A round tawny owl with a pale face disc and big eyes, wings half open.
+      const { M, add } = builder(body, this.mats);
+      const tawny = M(0xc9b48a);
+      const brown = M(0x6e5638);
+      add(G.sphere, tawny, 0, 0, 0, [0.3, 0.34, 0.28]);
+      add(G.sphere, M(0xf4f0dc), 0, 0.1, 0.18, [0.22, 0.2, 0.1]);
+      for (const sx of [-1, 1]) {
+        add(G.sphere, basic(0xf6b3ea), sx * 0.09, 0.12, 0.26, [0.065, 0.065, 0.04]);
+        add(G.sphere, M(0x1c1712), sx * 0.09, 0.12, 0.29, [0.03, 0.03, 0.02]);
+        const wing = add(G.sphere, brown, sx * 0.34, 0.02, -0.04, [0.32, 0.07, 0.2]);
+        wing.rotation.z = sx * 0.35;
+        add(G.box, brown, sx * 0.11, 0.33, 0, [0.06, 0.12, 0.05]);
+      }
+      add(G.box, M(0x3a2e20), 0, 0.02, 0.3, [0.04, 0.06, 0.06]);
+      this.halo = new THREE.Mesh(G.sphere, basic(0xe455c8, 0.14, true));
+      this.halo.scale.setScalar(0.5);
+      body.add(this.halo);
       body.position.y = 1.8;
     } else if (kind === "boulder") {
       // A rock that walks: plates on a round back, curled up when it rolls.
@@ -883,6 +975,19 @@ export class CompanionView {
       if (this.kind === "kimchiJar" && Math.random() < dt * (rolling ? 36 : 10)) {
         this.particles.emit(pose.x, 0.85, pose.z, { spd: 0.5, vy: 1.3, col: rgb("#ff8fb3"), col2: rgb("#b8144a"), life: 0.4, size: 0.26, jit: 0.25 });
       }
+      if (this.flashT > 0 || this.flashOn) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
+    if (this.kind === "owl") {
+      // Hovering on slow wingbeats; perched on a sentry point it looks about, eyes glowing.
+      this.body.position.y = 1.8 + Math.sin(time * 4 + this.seed) * 0.1;
+      const watching = c.mode === "sentry";
+      this.halo?.scale.setScalar((watching ? 0.62 : 0.5) * (1 + Math.sin(time * 5) * 0.06) + (this.flashT > 0 ? 0.2 : 0));
+      if (watching) this.body.rotation.y = pose.face + Math.sin(time * 1.3 + this.seed) * 0.9;
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);

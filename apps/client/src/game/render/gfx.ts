@@ -49,6 +49,8 @@ export const G = {
   sphere: new THREE.SphereGeometry(1, 18, 12),
   box: new THREE.BoxGeometry(1, 1, 1),
   oct: new THREE.OctahedronGeometry(1, 0),
+  /** Unit cone (radius 1, height 1) pointing up +y, centred on its middle. */
+  cone: new THREE.ConeGeometry(1, 1, 8),
   circle: flat(new THREE.CircleGeometry(1, 56)),
   /** Thin ring, inner radius 0.9. */
   ring: flat(new THREE.RingGeometry(0.9, 1, 72)),

@@ -4,6 +4,7 @@ import { grakk } from "./champions/grakk.ts";
 import { cairn } from "./champions/cairn.ts";
 import { lune } from "./champions/lune.ts";
 import { gochu } from "./champions/gochu.ts";
+import { quill } from "./champions/quill.ts";
 import type { Ability, Champion } from "./types.ts";
 
 export * from "./types.ts";
@@ -11,11 +12,11 @@ export * from "./statuses.ts";
 export { arena, rules, defaultTuning } from "./arena.ts";
 export { botDifficulty, BOT_DIFFICULTIES, training } from "./bots.ts";
 export { lab, surfaces } from "./lab.ts";
-export { wisp, hound, boulder, moon, kimchiJar } from "./companions.ts";
-export { pyra, grakk, cairn, lune, gochu, dummy };
+export { wisp, hound, boulder, moon, kimchiJar, owl } from "./companions.ts";
+export { pyra, grakk, cairn, lune, gochu, quill, dummy };
 
 /** Register a new champion here; everything else (sim, bots, UI) picks it up from this map. */
-export const champions = { pyra, grakk, cairn, lune, gochu, dummy } satisfies Record<string, Champion>;
+export const champions = { pyra, grakk, cairn, lune, gochu, quill, dummy } satisfies Record<string, Champion>;
 
 export type ChampionId = keyof typeof champions;
 

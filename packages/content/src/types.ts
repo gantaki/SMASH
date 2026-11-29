@@ -61,6 +61,13 @@ export interface ProjectileSpec {
   visual: ProjectileVisual;
   /** Speed added to a crate it hits. */
   cratePush?: number;
+  /**
+   * Times it bounces off walls, pillars, barriers and the arena wall instead of stopping there (a bounce does not
+   * damage what it bounces off; crates, the orb and units are hit as usual). Its range keeps counting.
+   */
+  ricochet?: number;
+  /** Flies on through the units it hits (each is hit once); obstacles still stop it. */
+  pierce?: boolean;
 }
 
 /** Sound ids resolved by the client (apps/client/src/audio). */
@@ -335,6 +342,64 @@ export interface VeilAbility extends AbilityCommon {
 }
 
 /**
+ * A shot that charges while the button is held: the wind-up (`castTime`) is the full charge. Letting go (a second
+ * press) fires it early, not before `minCharge`; range and damage grow with the charge. A full charge fires
+ * `fullOnHit` instead and goes through whoever it hits.
+ */
+export interface ChargeShotAbility extends AbilityCommon {
+  kind: "chargeShot";
+  minCharge: number;
+  speed: number;
+  radius: number;
+  range: { min: number; max: number };
+  /** Damage of a partial charge, from `minCharge` to just short of full; the rest of `onHit` applies as it is. */
+  damage: { min: number; max: number };
+  onHit: OnHit;
+  fullOnHit: OnHit;
+  visual: ProjectileVisual;
+  cratePush?: number;
+}
+
+/**
+ * Fires a short spray in front (`cone`) and is thrown back the other way, `distance` meters in `duration` seconds,
+ * along the ground, as a scurry does: it stops at anything solid, skims over holes on the way, and ending on one is a
+ * fall. Champions are slipped past.
+ */
+export interface RecoilAbility extends AbilityCommon {
+  kind: "recoil";
+  distance: number;
+  duration: number;
+  cone: { range: number; halfAngleDeg: number; onHit: OnHit };
+}
+
+/**
+ * For `duration`, enemy projectiles that touch the caster are turned back at whoever fired them and become the
+ * caster's own (a reflected hook pulls toward the caster). Melee and ground strikes go through as usual.
+ */
+export interface ReflectAbility extends AbilityCommon {
+  kind: "reflect";
+  duration: number;
+  moveMultiplier: number;
+}
+
+/**
+ * Sets a trap on the floor at the aim point. It is seen by everyone while it arms (`armTime`), then only by its own
+ * team and by enemies within `revealRange` of it. The first enemy that walks onto it after that takes onHit.
+ * Flying and leaping units pass over it; it goes with the tile under it. A trap past `maxActive` removes the oldest.
+ */
+export interface TrapAbility extends AbilityCommon {
+  kind: "trap";
+  maxRange: number;
+  radius: number;
+  armTime: number;
+  /** Seconds it lies armed before it falls apart. */
+  duration: number;
+  revealRange: number;
+  maxActive: number;
+  onHit: OnHit;
+}
+
+/**
  * Puts status effects on the caster, and on every ally within `radius` (0: the caster alone). `cleanse` first removes
  * control and debuffs from all of them. A haste sprint, a team shield, a purge: all data, no new sim code.
  */
@@ -370,6 +435,10 @@ export type Ability =
   | GravityWellAbility
   | VeilAbility
   | ScurryAbility
+  | ChargeShotAbility
+  | RecoilAbility
+  | ReflectAbility
+  | TrapAbility
   | BuffAbility
   | CompanionCommandAbility;
 
@@ -416,6 +485,8 @@ export interface CompanionDef {
   follow: { angleDeg: number; distance: number };
   attack: CompanionAttack;
   command: CompanionCommand;
+  /** While it is on the field it sees veiled champions and hidden traps within this many meters (an eye that misses nothing). */
+  revealRange?: number;
   color: string;
 }
 
