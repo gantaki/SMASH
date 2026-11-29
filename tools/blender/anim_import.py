@@ -39,7 +39,9 @@ from mathutils import Matrix, Quaternion, Vector
 #   the rig takes the lower pair for the arms, leaving the claws stuck to the chest.
 # adjust: per clip, "yaw" (degrees, + turns the body from its right toward ahead) turns the whole clip about the
 #   vertical, and "lean" (degrees, [(frame, factor), ...]) bends the spine forward at its base, the factor eased
-#   between the keys; "settle" (frames) eases the window's last frames into the idle's first pose.
+#   between the keys; "settle" (frames) eases the window's last frames into the idle's first pose; "staff" (bone,
+#   share) turns that hand so a long held prop keeps its direction from the idle's first frame (Pyra's staff stands
+#   upright however the library swings the arm); the other options are explained where they are applied below.
 # attach: {"file", "bone", "turn", optionally "from_grip"}: a prop cut off before rigging (split_prop.py) and put back
 #   on its bone: the point of it at `from_grip` (in the file) goes to the palm, and it turns about it.
 # props: held weapons and shields made rigid, in the same space and before mirroring: {"bone", "zones", "blend"} and
@@ -171,12 +173,31 @@ CONFIGS = {
             "walk": ("rig_out/walking_armature_glb.glb", None),
             "run": ("rig_out/running_armature_glb.glb", None),
             "idle": ("anim_out/*.glb", "Idle"),
-            "bolt": ("anim_out/*.glb", "mage_soell_cast", (0, 28)),
-            "fireball": ("anim_out/*.glb", "mage_soell_cast_2", (8, 56)),
+            # A flick of the right hand forward, the body turning into it: the hand passes the chest at frame 20.
+            "bolt": ("anim_out2/*.glb", "mage_soell_cast_7", (8, 30)),
+            # A lunge with both hands thrust forward (the right hand fastest at frame 23).
+            "fireball": ("anim_out2/*.glb", "mage_soell_cast_3", (12, 32)),
             "ring": ("anim_out/*.glb", "mage_soell_cast_4", (0, 26)),
-            "meteor": ("anim_out/*.glb", "Charged_Spell_Cast", (30, 54)),
-            "shield": ("anim_out/*.glb", "Charged_Spell_Cast", (0, 34)),
+            # Arms raised to the sky and brought down into a crouch (frame 15): the meteor called down.
+            "meteor": ("anim_out/*.glb", "Charged_Spell_Cast", (0, 20)),
+            # The arms flung out wide at the end of a turn, from the first frame: the nova goes off on release.
+            "shield": ("anim_out2/*.glb", "mage_soell_cast_1", (34, 54)),
             "hit": ("anim_out/*.glb", "Hit_Reaction", (0, 26)),
+        },
+        # Library motions swing the staff hand like an empty one, which laid the staff flat or swept it through the
+        # body: "staff" turns the hand so the staff stands as in the idle (the whole way in the casts, most of the way
+        # on the move so it rocks a little with the stride). Meshy's walk and run float the feet 3-5 cm, the
+        # flinch sinks them 6.
+        "adjust": {
+            "idle": {"staff": ("LeftHand", 0.6)},
+            "walk": {"arms": {"Left": 0.5}, "staff": ("LeftHand", 0.9), "drop": 0.03},
+            "run": {"staff": ("LeftHand", 0.8), "drop": 0.025, "twist": -10},
+            "bolt": {"staff": ("LeftHand", 1.0)},
+            "fireball": {"staff": ("LeftHand", 1.0)},
+            "ring": {"staff": ("LeftHand", 1.0)},
+            "meteor": {"staff": ("LeftHand", 1.0)},
+            "shield": {"staff": ("LeftHand", 1.0)},
+            "hit": {"staff": ("LeftHand", 1.0), "drop": -0.035},
         },
     },
     "cairn": {
@@ -557,6 +578,33 @@ for name, adj in cfg.get("adjust", {}).items():
                     k.co[1] -= local
                     k.handle_left[1] -= local
                     k.handle_right[1] -= local
+    if "staff" in adj:
+        # A long held prop kept standing as it does in the idle: each key turns the hand (the least turn, about the
+        # wrist) by this share of the way from where the clip points the prop back to the idle's first frame's
+        # direction, so a staff stays upright however the arm swings; the hand still goes where the arm takes it.
+        bone, share = adj["staff"]
+        pb = rig.pose.bones[bone_name(bone)]
+        saved = (rig.animation_data.action, getattr(rig.animation_data, "action_slot", None))
+
+        def posed(a, f):
+            rig.animation_data.action = a
+            if a.slots:
+                rig.animation_data.action_slot = a.slots[0]
+            bpy.context.scene.frame_set(int(f))
+            bpy.context.view_layer.update()
+            return pb.matrix.to_quaternion(), pb.matrix_basis.to_quaternion()
+
+        axis = posed(clips["idle"], clips["idle"].frame_range[0])[0].inverted() @ up
+        curves = quat_curves(act, pb.name)
+        frames = sorted({k.co[0] for fc in curves for k in fc.keyframe_points})
+        turns = {}
+        for f in frames:
+            world, basis = posed(act, f)
+            parent = world @ basis.inverted()
+            fix = Quaternion().slerp((world @ axis).rotation_difference(up), share)
+            turns[f] = parent.inverted() @ fix @ parent
+        rig.animation_data.action = saved[0]
+        rotate_keys(act, pb.name, lambda f: turns[f])
     if "settle" in adj:
         # A one-shot that ends far from the idle pops back when the animator fades out: over the window's last
         # `settle` frames every bone's rotation and the hips' height ease (smoothstep) to the idle's first frame.
