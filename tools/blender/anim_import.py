@@ -45,9 +45,9 @@ from mathutils import Matrix, Quaternion, Vector
 #   share) turns that hand so a long held prop keeps its direction from the idle's first frame (Pyra's staff stands
 #   upright however the library swings the arm); "loop" respaces a locomotion cycle to loop on a whole frame; "plant"
 #   puts the lower sole on the floor frame by frame (by at most this much); "twist" (degrees) turns the chest against
-#   the stride; "bend" (bone, axis in its rest frame, degrees, keys as in "lean") turns one bone about its own axis, to
-#   tilt a held prop in a clip that holds it badly (Cairn's maul); the other options are explained where they are
-#   applied below.
+#   the stride; "bend" (bone, axis in its rest frame, degrees, keys as in "lean"; or a list of them) turns a bone about
+#   its own axis, to tilt a held prop in a clip that holds it badly (Cairn's maul) or set a limb; the other options are
+#   explained where they are applied below.
 # attach: {"file", "bone", "turn", optionally "from_grip"}: a prop cut off before rigging (split_prop.py) and put back
 #   on its bone: the point of it at `from_grip` (in the file) goes to the palm, and it turns about it.
 # props: held weapons and shields made rigid, in the same space and before mirroring: {"bone", "zones", "blend"} and
@@ -267,7 +267,18 @@ CONFIGS = {
             "stomp": {"yaw": -40, "bend": ("RightHand", MAUL_TILT, 25, [(14, 0), (18, 1), (21, 1), (25, 0)])},
             "brace": {"yaw": 30, "drop": -0.037},
             # The charge pumps the maul overhead and down through the floor: carried on the shoulder as in the run.
-            "ram": {"arms": {"Left": 0.1}, "bend": ("RightHand", MAUL_TILT, -125, [(0, 1)])},
+            # It hardly reads as more than a run, so the chest goes 35° further down and the free arm (raw LeftArm on
+            # this mirrored model) comes forward and in, the forearm folded across the front, braced for the impact.
+            "ram": {
+                "lean": (35, [(0, 1)]),
+                "arms": {"Left": 0.1, "Right": 0.2},
+                "bend": [
+                    ("RightHand", MAUL_TILT, -125, [(0, 1)]),
+                    ("LeftArm", (1, 0, 0), 40, [(0, 1)]),
+                    ("LeftArm", (0, 0, 1), -40, [(0, 1)]),
+                    ("LeftForeArm", (1, 0, 0), 60, [(0, 1)]),
+                ],
+            },
             "hit": {"yaw": 50, "drop": -0.037},
         },
     },
@@ -597,8 +608,10 @@ for name, adj in cfg.get("adjust", {}).items():
         # A held weapon tilted in its hand: the bone turns about an axis of its own (rest frame, q' = q·R) by this
         # many degrees, eased between the keys as in "lean". A prop rides its bone at one fixed angle, which a library
         # pose may hold too flat (a maul stuck out level in an idle) or drive through the floor (a slam's follow-through).
-        bone, axis, deg, keys = adj["bend"]
-        rotate_keys(act, bone, lambda f: None, lambda f: Quaternion(axis, math.radians(deg * eased(keys, f))))
+        # A list of them turns several bones (Cairn's Ram: the maul and the free arm).
+        for bone, axis, deg, keys in adj["bend"] if isinstance(adj["bend"], list) else [adj["bend"]]:
+            rotate_keys(act, bone, lambda f, a=axis, d=deg, k=keys: None,
+                        lambda f, a=axis, d=deg, k=keys: Quaternion(a, math.radians(d * eased(k, f))))
     if adj.get("ground"):
         # The game draws the jump's arc itself: the hips do not rise above standing (location y up the hips bone,
         # 0 = rest), so the crouch before and after stays and the clip's own leap goes.
@@ -612,9 +625,9 @@ for name, adj in cfg.get("adjust", {}).items():
     if "arms" in adj:
         # Arms that swing less: each arm bone's key goes from its pose toward the clip's mean pose, keeping this
         # share of the swing per side ({"Left": 0.3, "Right": 0.5}), so a carried shield stays at the side.
-        for side, keep in adj["arms"].items():
+        for arm_side, keep in adj["arms"].items():
             for part in ("Shoulder", "Arm", "ForeArm", "Hand"):
-                curves = quat_curves(act, bone_name(f"{side}{part}"))
+                curves = quat_curves(act, bone_name(f"{arm_side}{part}"))
                 if not curves:
                     continue
                 frames = sorted({k.co[0] for fc in curves for k in fc.keyframe_points})
