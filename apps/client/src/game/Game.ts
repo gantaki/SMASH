@@ -106,8 +106,9 @@ export class Game {
   private aim = { x: 0, z: 0 };
   private holdPrimary = false;
   /**
-   * Until this time (s), letting go of RMB is waiting to be sent as a second press: a charged shot (chargeShot)
-   * fires when the button is released. Sent once the charge has started, so a quick click is the shortest charge.
+   * Until this time (s), or for as long as the RMB press still waits in the input buffer, letting go of RMB is waiting
+   * to be sent as a second press: a charged shot (chargeShot) fires when the button is released. Sent once the charge
+   * has started, so a quick click is the shortest charge.
    */
   private releaseUntil = -1;
   /** RMB is held (tracked from `buttons`, so a release while another button is down is not missed). */
@@ -394,7 +395,11 @@ export class Game {
     if (me.cast?.slot === "secondary" && !press.includes("secondary")) {
       press.push("secondary");
       this.releaseUntil = -1;
-    } else if (this.time > this.releaseUntil) this.releaseUntil = -1;
+    } else if (this.time > this.releaseUntil && !me.buffer.some((b) => b.slot === "secondary")) {
+      // Not while the press still waits in the buffer (behind another wind-up, however long): the shot it starts is
+      // let go as soon as it is under way, not charged to the full with the button up.
+      this.releaseUntil = -1;
+    }
     return press;
   }
 
