@@ -25,7 +25,41 @@ Decide these from the code, not by eye:
   2.4 m landing 420 px, a champion is about 245 px wide.
 - **Its length.** No longer than the ability's own rhythm: Cleave has a 0.37 s cooldown, so its effects end in
   0.4–0.7 s. A loop's length is a multiple of the ability's tick (Whirlwind ticks every 0.3 s, its loop is 0.6 s).
-- **One-shot or loop.** Only something that lasts as long as the ability does (a channel) is a loop.
+- **One-shot or loop.** Only something that lasts as long as the ability does (a channel, a projectile in flight)
+  is a loop.
+- **The champion's palette.** Write the colours down before drawing anything (below).
+
+### The palette comes first
+
+**An ability's effect is in its champion's colours, every time.** A player reads whose spell it is by its colour
+before reading its shape; an effect in another champion's colours is a bug, however good it looks. The settings in
+§4 were made for Grakk and carry his gold: they are examples of *structure*. Never copy their colour values to
+another champion.
+
+Take the palette from three places and write it into the project's `note`:
+
+| Source | Gives |
+|---|---|
+| `ART_STYLE.md` §3 | The champion's two or three colours, the metal, the dark background colour |
+| The champion in `packages/content/src/champions/<id>.ts` | `color` (signature), `particles` (a light and a dark tone), each ability's own `color`, a projectile's `visual.core` / `visual.glow` |
+| What the game already draws for the ability | The tone players know it by |
+
+Build four tones from them and use only these:
+
+| Tone | Role | Grakk | Pyra |
+|---|---|---|---|
+| Hot | The core of a flash, the head of a spark. Near white, tinted with the palette; pure white only at the very centre | `#fff3c4` | `#ffe2a0` |
+| Main | The signature colour: bodies, rings, glow | `#ffc93c` | `#ff7a2b` |
+| Deep | Where light dies: the end of a gradient, afterglow, the last tone of a spark | `#d9730d` | `#cc2405` |
+| Dark | Normal-blend partners, smoke | `#1a1420` | `#3a0d14` |
+
+- A gradient over life runs hot → main → deep. A spark gradient is white → hot → main → deep.
+- A secondary palette colour (Pyra's violet lining) is an accent on **one** ability at most, never a second theme.
+- Reserved and never an effect's colour: ally cyan `#39d0ff`, enemy red `#ff4d3d`. Team colour belongs to the
+  telegraph the game draws under the effect, not to the effect.
+- A white tint on a sprite with a wide halo (`hot-core`) gives a grey halo. Start the tint at the hot tone.
+- Sprites that bake their own colours (the `fire` style: `flame`, `fireball`) take the palette in the recipe
+  (`styleParams.edgeColor`, `coreColor`), not from the particle.
 
 Is it a Spine effect at all? Flat light, flashes, slashes, rings, sparks: yes. Volume that the camera goes around
 (a falling rock, a pot, a dome): that is code, `render/vfx/` (GAME_DESIGN §6, "Authored in code").
@@ -41,7 +75,7 @@ Is it a Spine effect at all? Flat light, flashes, slashes, rings, sparks: yes. V
 | Floor effects have **no gravity** | They are seen from above; gravity would slide everything to one side |
 | Only **normal** and **additive** slots; regions (and meshes); **one atlas page** | What `SpineFx` draws. No clipping, no two-colour tint |
 | Look: **light, not ink** | Soft gradient sprites, additive, a white-hot core in the champion's signature colour. No flat toon fills, outlines or `toon-*` presets: the owner rejected them |
-| Colours from the champion's palette | `ART_STYLE.md` §3 and the champion's `color` / `particles` in content |
+| Colours from the champion's palette only | §1, "The palette comes first" |
 
 One skeleton holds several effects as animations. Group them by champion and keep a file under the limits in §4:
 Grakk has `grakk_fx` (basic strikes) and `grakk_skills_fx` (the rest and the ultimate).
@@ -113,6 +147,8 @@ Limits: 48 layers a spec, 8 animations beside the first, 12 Sprite Lab sprites, 
 an export handed to the agent. In the game one sheet draws at most 12 instances and 8192 vertices at once.
 
 ### Sprites that worked
+
+Colour values in this section are Grakk's. Swap them for the four tones of the champion you are working on (§1).
 
 All from Sprite Lab, baked in the project; a particle's Size multiplies the baked pixels.
 
