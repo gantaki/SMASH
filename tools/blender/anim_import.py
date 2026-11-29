@@ -174,12 +174,12 @@ CONFIGS = {
             "run": ("rig_out/running_armature_glb.glb", None),
             "idle": ("anim_out/*.glb", "Idle"),
             # A flick of the right hand forward, the body turning into it: the hand passes the chest at frame 20.
-            "bolt": ("anim_out2/*.glb", "mage_soell_cast_7", (8, 30)),
+            "bolt": ("anim_out2/*.glb", "mage_soell_cast_7", (8, 40)),
             # A lunge with both hands thrust forward (the right hand fastest at frame 23).
-            "fireball": ("anim_out2/*.glb", "mage_soell_cast_3", (12, 32)),
+            "fireball": ("anim_out2/*.glb", "mage_soell_cast_3", (12, 36)),
             "ring": ("anim_out/*.glb", "mage_soell_cast_4", (0, 26)),
             # Arms raised to the sky and brought down into a crouch (frame 15): the meteor called down.
-            "meteor": ("anim_out/*.glb", "Charged_Spell_Cast", (0, 20)),
+            "meteor": ("anim_out/*.glb", "Charged_Spell_Cast", (0, 28)),
             # The arms flung out wide at the end of a turn, from the first frame: the nova goes off on release.
             "shield": ("anim_out2/*.glb", "mage_soell_cast_1", (34, 54)),
             "hit": ("anim_out/*.glb", "Hit_Reaction", (0, 26)),
@@ -187,17 +187,17 @@ CONFIGS = {
         # Library motions swing the staff hand like an empty one, which laid the staff flat or swept it through the
         # body: "staff" turns the hand so the staff stands as in the idle (the whole way in the casts, most of the way
         # on the move so it rocks a little with the stride). Meshy's walk and run float the feet 3-5 cm, the
-        # flinch sinks them 6.
+        # flinch sinks them 6. The one-shots settle into the idle after the release, so the fade-out does not pop.
         "adjust": {
             "idle": {"staff": ("LeftHand", 0.6)},
             "walk": {"arms": {"Left": 0.5}, "staff": ("LeftHand", 0.9), "drop": 0.03},
             "run": {"staff": ("LeftHand", 0.8), "drop": 0.025, "twist": -10},
-            "bolt": {"staff": ("LeftHand", 1.0)},
-            "fireball": {"staff": ("LeftHand", 1.0)},
-            "ring": {"staff": ("LeftHand", 1.0)},
-            "meteor": {"staff": ("LeftHand", 1.0)},
-            "shield": {"staff": ("LeftHand", 1.0)},
-            "hit": {"staff": ("LeftHand", 1.0), "drop": -0.035},
+            "bolt": {"staff": ("LeftHand", 1.0), "settle": 16},
+            "fireball": {"staff": ("LeftHand", 1.0), "settle": 8},
+            "ring": {"staff": ("LeftHand", 1.0), "settle": 10},
+            "meteor": {"staff": ("LeftHand", 1.0), "settle": 10},
+            "shield": {"staff": ("LeftHand", 1.0), "settle": 10},
+            "hit": {"staff": ("LeftHand", 1.0), "drop": -0.035, "settle": 8},
         },
     },
     "cairn": {

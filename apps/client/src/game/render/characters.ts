@@ -89,13 +89,13 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       gait: { walk: 2.4, run: 8.1 },
       abilities: {
         // Measured with clip_review.py: the casting hand's fastest frame, where the spell leaves it.
-        "pyra.fireBolt": { clip: "bolt", strike: 0.57 },
-        "pyra.fireball": { clip: "fireball", strike: 0.55 },
-        "pyra.ringOfFire": { clip: "ring", strike: 0.5 },
+        "pyra.fireBolt": { clip: "bolt", strike: 0.39 },
+        "pyra.fireball": { clip: "fireball", strike: 0.44 },
+        "pyra.ringOfFire": { clip: "ring", strike: 0.48 },
         // No wind-up: the clip opens on the arms flung out as the nova goes off.
         "pyra.flameShield": "shield",
-        // The arms come down from the sky into a crouch at frame 15 of 20.
-        "pyra.meteor": { clip: "meteor", strike: 0.78 },
+        // The arms come down from the sky into a crouch at frame 15 of 28 (the rest settles into the idle).
+        "pyra.meteor": { clip: "meteor", strike: 0.55 },
       },
     },
   },
