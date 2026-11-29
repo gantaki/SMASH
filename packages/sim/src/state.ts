@@ -215,6 +215,11 @@ export interface CompanionUnit extends UnitBase {
   travel: number;
   bounces: number;
   rolledOver: number[];
+  /**
+   * Rolling because its owner knocked it on while it lay as cover: the seconds of cover it has left, still running
+   * down. -1 for a roll it was commanded to make (it lies for the full cover time afterwards).
+   */
+  coverLeft: number;
 }
 
 export type Unit = ChampionUnit | CompanionUnit;
@@ -564,6 +569,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     travel: 0,
     bounces: 0,
     rolledOver: [],
+    coverLeft: -1,
   } satisfies Partial<CompanionUnit>);
 }
 

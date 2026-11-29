@@ -8,7 +8,7 @@ import { nearestSafe, rimPenetration, safeAt } from "./floor.ts";
 import { clearLine, obstaclePenetration, reach } from "./geometry.ts";
 import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile } from "./projectiles.ts";
-import { championById, enemiesOf, offGround, resetCompanion, unitById, type ChampionUnit, type CompanionUnit, type Unit } from "./state.ts";
+import { championById, companionOf, enemiesOf, offGround, resetCompanion, unitById, type ChampionUnit, type CompanionUnit, type Unit } from "./state.ts";
 import { blocked, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
@@ -66,6 +66,7 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
     c.travel = Math.max(cmd.minRange, d);
     c.bounces = 0;
     c.rolledOver = [];
+    c.coverLeft = -1;
     c.mode = "roll";
     // It curls up first: the time everyone has to read where it is going.
     c.modeTime = cmd.windup;
@@ -87,6 +88,38 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   c.tx = t.x;
   c.tz = t.z;
   ctx.events.push({ t: "companionCommand", unit: c.id, x: t.x, z: t.z });
+}
+
+/**
+ * The owner knocks its companion on while it lies as cover (an ability with `companionPush`): it rolls again along
+ * (nx, nz) for `distance` meters, as on its first roll (over enemies, off walls) but without curling up: the blow
+ * that sent it was the warning. The cover time it had left keeps running, and it lies for what remains when the roll
+ * ends. Returns whether it went.
+ */
+export function pushCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: number, distance: number): boolean {
+  const c = companionOf(ctx.state, owner);
+  if (!c || c.dead || c.mode !== "cover" || c.forced || distance <= 0) return false;
+  if (companionDef(ctx.state, c).command.kind !== "roll") return false;
+  c.coverLeft = Math.max(0, c.modeTime);
+  c.mode = "roll";
+  c.modeTime = 0;
+  c.rollX = nx;
+  c.rollZ = nz;
+  c.travel = distance;
+  c.bounces = 0;
+  c.rolledOver = [];
+  c.face = Math.atan2(nx, nz);
+  ctx.events.push({ t: "companionPush", unit: c.id, x: c.x, z: c.z, dx: nx, dz: nz });
+  return true;
+}
+
+/** A roll is over: the companion lies as cover, for the full time or for what a roll it was knocked into left of it. */
+function rest(ctx: Ctx, c: CompanionUnit, coverTime: number): void {
+  const time = c.coverLeft < 0 ? coverTime : c.coverLeft;
+  c.coverLeft = -1;
+  if (time <= 0) return leave(ctx, c);
+  c.mode = "cover";
+  c.modeTime = time;
 }
 
 function nearestEnemy(ctx: Ctx, c: CompanionUnit, list: Unit[], range: number, needLine: boolean): Unit | null {
@@ -143,12 +176,12 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
     c.modeTime -= ctx.dt;
     return;
   }
+  // Knocked on by its owner: the cover time it had left runs on while it rolls.
+  if (c.coverLeft > 0) c.coverLeft = Math.max(0, c.coverLeft - ctx.dt);
   const step = Math.min(c.travel, def.commandSpeed * ctx.state.tuning.moveSpeed * statusSpeedFactor(c) * ctx.dt);
   // Like any walking companion it does not go off the floor by itself: at the edge of a hole it stops.
   if (safeAt(ctx.state, c.x, c.z) && !safeAt(ctx.state, c.x + c.rollX * (step + ROLL_LOOK), c.z + c.rollZ * (step + ROLL_LOOK))) {
-    c.mode = "cover";
-    c.modeTime = cmd.coverTime;
-    return;
+    return rest(ctx, c, cmd.coverTime);
   }
   c.x += c.rollX * step;
   c.z += c.rollZ * step;
@@ -183,10 +216,7 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
     }
   }
   c.face = Math.atan2(c.rollX, c.rollZ);
-  if (stop) {
-    c.mode = "cover";
-    c.modeTime = cmd.coverTime;
-  }
+  if (stop) rest(ctx, c, cmd.coverTime);
 }
 
 /** One tick of a gravity well: enemies drift toward it, crates are flung at it. */

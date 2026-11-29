@@ -28,6 +28,9 @@ const RIFT_MARGIN = 1.3;
 const AIM_ERROR_SCALE = 0.22;
 const DEG = Math.PI / 180;
 const CANCEL_SLACK = 0.6;
+/** Knocking its companion on: how far inside the blow's reach it must lie, and how well bot, companion and enemy must line up (cosine). */
+const PUSH_REACH_SLACK = 0.3;
+const PUSH_ALIGN = 0.94;
 const CANCEL_RATE = 12;
 /** Energy above which a bot stops paying for companion commands and saves for the ultimate. */
 const COMMAND_ENERGY_CAP = 60;
@@ -337,9 +340,10 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   }
 
   const acting = canAct(ctx, b);
-  // The guard a bot raises against a hit it sees coming: a counter stance, or bracing. Not on a tile that is cracked
-  // or about to drop: braced, it could not step off when the next ground strike takes the tile.
-  const firm = state.floor.hp[tileAt(b.x, b.z)] === arena.floor.hp;
+  // The guard a bot raises against a hit it sees coming: a counter stance, or bracing. Not on a tile that the next
+  // ground strike would take (half its health gone, or about to drop): braced, it could not step off. A tile only
+  // chipped by basic attacks still counts as firm.
+  const firm = state.floor.hp[tileAt(b.x, b.z)]! > arena.floor.hp / 2;
   const counterSlot = findSlot(b, (a) => a.kind === "counter" || (a.kind === "brace" && firm));
   const mobilitySlot = hasStatus(b, "root") ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "recoil");
   const reflectSlot = findSlot(b, (a) => a.kind === "reflect");
@@ -583,6 +587,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     // Cancel a wind-up that can no longer connect: the target walked out of a melee arc or behind stone.
     const wasted =
       (a?.kind === "cone" && td > a.range + tgt.radius + CANCEL_SLACK) ||
+      (a?.kind === "smash" && td > a.distance + a.radius + tgt.radius + CANCEL_SLACK) ||
       (a?.kind === "projectile" && ["stone", "concrete"].includes(blocker(state, b, tgt)?.kind ?? ""));
     if (wasted && b.cancelLock <= 0 && rng.next() < D.dodge * dt * CANCEL_RATE) input.cancel = true;
     return input;
@@ -614,6 +619,20 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const dry = pathSolid(state, b.x, b.z, pet.x, pet.z);
     if (hookSlot && acting && !pet.dead && pet.mode === "engage" && pet.target === p.id && d > 6 && dry && clearLine(state, b, pet) && rng.next() < dt * 2.5) {
       return press(hookSlot, { x: pet.x, z: pet.z });
+    }
+    // Its companion lying between the bot and the enemy: knocked on at them with the blow that does that, when it is
+    // in reach and the enemy is further along the same line, within the roll.
+    const pushSlot = findSlot(b, (a) => a.kind === "smash" && !!a.companionPush);
+    const smash = pushSlot ? abilityOf(b, pushSlot) : undefined;
+    if (pushSlot && smash?.kind === "smash" && acting && sees && !pet.dead && pet.mode === "cover") {
+      const bx = pet.x - b.x;
+      const bz = pet.z - b.z;
+      const bd = Math.hypot(bx, bz);
+      const ex = p.x - pet.x;
+      const ez = p.z - pet.z;
+      const ed = Math.hypot(ex, ez);
+      const inReach = bd > 0.05 && bd < smash.distance + smash.radius - PUSH_REACH_SLACK;
+      if (inReach && ed > 0.05 && ed < smash.companionPush! + 1 && (bx * ex + bz * ez) / (bd * ed) > PUSH_ALIGN) return press(pushSlot, { x: pet.x, z: pet.z });
     }
   }
 
@@ -676,6 +695,12 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         const shove = kb ? kb.distance / shoveWeight : 0;
         const slamChance = kb && (ringOut(shove) ? rng.next() < dt * 25 : wallBehind(state, b, p, shove) && rng.next() < dt * 6);
         if (p.cast || slamChance || rng.next() < dt * 1.2 * D.rate) return press(slot, { x: p.x, z: p.z });
+        break;
+      }
+      case "smash": {
+        // The circle reaches distance + radius; a little inside it, since the target moves during the wind-up.
+        if (td > a.distance + a.radius - (slot === "primary" ? 0.3 : 0.6)) break;
+        if (slot === "primary" || (targetIsEnemy && rng.next() < dt * 1.2 * D.rate)) return press(slot, { x: tgt.x, z: tgt.z });
         break;
       }
       case "leap": {

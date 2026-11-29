@@ -94,8 +94,10 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       weapon: "RightHand",
       gait: { walk: 2.2, run: 7.4 },
       abilities: {
-        "cairn.maul": "attack",
-        "cairn.shatter": "slam",
+        // The maul goes up over his head and comes down on the ground in front of him just before the clip's middle.
+        "cairn.maul": { clip: "slam", strike: 0.45 },
+        // The heavy forward swing that used to be the basic attack: it sends the shock along the ground.
+        "cairn.shatter": "attack",
         "cairn.raiseWall": "stomp",
         "cairn.stoneskin": "brace",
         "cairn.colosseum": "stomp",

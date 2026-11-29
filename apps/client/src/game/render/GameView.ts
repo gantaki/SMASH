@@ -920,6 +920,16 @@ export class GameView {
           if (a?.kind === "brace") this.sound(a.sfx?.hit, e.x, e.z);
           break;
         }
+        case "smash": {
+          // A blow into the ground: the circle it landed on, dust thrown up from it, a thud.
+          const a = abilityById(e.abilityId);
+          fx.disc(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.26, 0.5);
+          fx.wave(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.3);
+          p.emit(e.x, 0.2, e.z, { n: 18, spd: 3.2, up: 1.2, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.48, grav: 6, jit: e.radius * 0.6 });
+          this.sound("ground_slam", e.x, e.z, 0.45);
+          this.shakeAt(e.x, e.z, 0.14);
+          break;
+        }
         case "channelTick": {
           const a = abilityById(e.abilityId);
           fx.whirl.tick(e.x, e.z, e.radius, a?.color ?? GOLD);
@@ -998,6 +1008,14 @@ export class GameView {
           this.sound("crate_bump", e.x, e.z, 0.9);
           this.shakeAt(e.x, e.z, 0.15);
           break;
+        case "companionPush": {
+          // Knocked on by its owner: sparks where the blow met it, dust kicked back.
+          p.emit(e.x, 0.8, e.z, { n: 22, spd: 4.5, dx: e.dx, dz: e.dz, cone: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.35, size: 0.42 });
+          p.emit(e.x, 0.3, e.z, { n: 12, spd: 2.5, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.45, size: 0.45, jit: 0.4 });
+          this.sound("stone_break", e.x, e.z, 0.6);
+          this.shakeAt(e.x, e.z, 0.2);
+          break;
+        }
         case "companionWell": {
           const c = unit(e.unit);
           const col = this.palette(c, state);
