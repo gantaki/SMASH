@@ -83,6 +83,8 @@ function timeToHit(a: Ability, dist: number, castScale: number, speedScale: numb
     case "dash":
     case "scurry":
       return cast + (dist / a.maxRange) * a.duration;
+    case "roll":
+      return a.windup * castScale + (dist / a.maxRange) * a.duration;
     case "chargeShot":
       // Fired as soon as the charge reaches (see chargeFor).
       return chargeFor(a, dist) * castScale + dist / (a.speed * speedScale);
@@ -347,6 +349,10 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const counterSlot = findSlot(b, (a) => a.kind === "counter" || (a.kind === "brace" && firm));
   const mobilitySlot = hasStatus(b, "root") ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "recoil");
   const reflectSlot = findSlot(b, (a) => a.kind === "reflect");
+  const bristleSlot = findSlot(b, (a) => a.kind === "bristle");
+  const bristle = bristleSlot ? abilityOf(b, bristleSlot) : undefined;
+  /** Seconds a bristle stance needs before it is up. */
+  const bristleIn = (bristle?.castTime ?? 0) * state.tuning.castTime;
   const novaSlot = findSlot(b, (a) => a.kind === "nova");
   const hoverSlot = findSlot(b, (a) => a.kind === "hover");
   const wellSlot = findSlot(b, (a) => a.kind === "gravityWell");
@@ -376,6 +382,8 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     ai.dodgeX = px;
     ai.dodgeZ = pz;
     ai.dodgeTime = 0.35;
+    // Still on its way in under fire: turn the quills to the shot, if they are up before it lands.
+    if (bristleSlot && acting && tca > bristleIn && d > 3.5 && rng.next() < 0.5) return press(bristleSlot, { x: b.x - pr.vx, z: b.z - pr.vz });
     if (tca < 0.3 && acting) {
       if (counterSlot && rng.next() < 0.6) return press(counterSlot, p);
       // Bristle: the shot goes back at whoever fired it.
@@ -392,6 +400,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
 
   // ---------- react to the enemy winding up ----------
   if (p.cast) {
+    const first = !ai.castSeen;
     if (!ai.castSeen) {
       ai.castSeen = true;
       if (rng.next() < D.dodge * 0.8) {
@@ -403,6 +412,13 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     }
     const enemyAbility = abilityOf(p, p.cast.slot);
     const threatening = enemyAbility && enemyAbility.kind !== "groundAoe" && d < 12;
+    // Bristle at the first sight of a blow that has a side (a ground strike comes from below): the stance outlasts
+    // the wind-up, so it need not be timed, only turned the right way.
+    const fromBelow = enemyAbility?.kind === "groundAoe" || enemyAbility?.kind === "line" || enemyAbility?.kind === "leap";
+    const inReach = enemyAbility?.kind === "cone" ? d < enemyAbility.range + 1.5 : d < 12;
+    // A swing from arm's length is the best of it: the answer lands whole, and the swinger is still there for the next one.
+    const eager = enemyAbility?.kind === "cone" ? 1.4 : 0.45;
+    if (bristleSlot && acting && first && enemyAbility && !fromBelow && inReach && rng.next() < D.dodge * eager) return press(bristleSlot, p);
     if (counterSlot && acting && threatening && p.cast.time < 0.2 && rng.next() < D.dodge * 0.4) return press(counterSlot, p);
     // A heavy shot on its way from close by: bristle just before it flies.
     const shot = enemyAbility?.kind === "projectile" || enemyAbility?.kind === "chargeShot";
@@ -416,6 +432,8 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       enemyAbility?.kind === "dash" || (enemyAbility && "onHit" in enemyAbility && (enemyAbility.onHit.knockback || enemyAbility.onHit.pull));
     if (hoverSlot && acting && moves && d < 12 && p.cast.time < 0.2 && rng.next() < D.dodge * 0.5) return press(hoverSlot, p);
   } else ai.castSeen = false;
+  // A channel grinding away next to the bot: every tick of it into the quills is answered.
+  if (bristleSlot && acting && p.channel && d < 4 && rng.next() < D.dodge * dt * 8) return press(bristleSlot, p);
   // Someone is about to land on the bot: brace for it.
   if (p.leap && !p.leap.pad && counterSlot && acting && abilityOf(b, counterSlot)?.kind === "brace") {
     const lands = Math.hypot(p.leap.x1 - b.x, p.leap.z1 - b.z) < 3 && p.leap.duration - p.leap.t < 0.3;
@@ -619,6 +637,8 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (cmd.kind === "roll" && d > 2.5 && d < cmd.maxRange && clearLine(state, b, p) && pathSolid(state, b.x, b.z, p.x, p.z)) {
         return press(cmdSlot, leadAim(b, ai, D, p, d / petDef.commandSpeed));
       }
+      // A post goes just behind the enemy: something for the next shove to drive them into.
+      if (cmd.kind === "post" && d > 2 && d < cmd.maxRange - 2.5 && safeAt(state, p.x + nx * 2.2, p.z + nz * 2.2)) return press(cmdSlot, { x: p.x + nx * 2.2, z: p.z + nz * 2.2 });
       // A well goes just behind the enemy, to drag them away from where they want to be (and toward the bot's crates).
       if (cmd.kind === "well" && d < cmd.maxRange - 1) return press(cmdSlot, { x: p.x + nx * 1.5, z: p.z + nz * 1.5 });
     }
@@ -641,6 +661,24 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const ed = Math.hypot(ex, ez);
       const inReach = bd > 0.05 && bd < smash.distance + smash.radius - PUSH_REACH_SLACK;
       if (inReach && ed > 0.05 && ed < smash.companionPush! + 1 && (bx * ex + bz * ez) / (bd * ed) > PUSH_ALIGN) return press(pushSlot, { x: pet.x, z: pet.z });
+    }
+    // Its companion lying between the bot and the enemy, and a roll that sends it off: rolled into, at them.
+    const launchSlot = findSlot(b, (a) => a.kind === "roll" && !!a.launchCompanion);
+    const cmd = getChampion(b.champion).companion?.command;
+    const launch = cmd?.kind === "post" ? cmd.launch : undefined;
+    const rollA = launchSlot ? abilityOf(b, launchSlot) : undefined;
+    if (launchSlot && launch && rollA?.kind === "roll" && acting && sees && !pet.dead && pet.mode === "cover" && !hasStatus(b, "root")) {
+      const bx = pet.x - b.x;
+      const bz = pet.z - b.z;
+      const bd = Math.hypot(bx, bz);
+      const ex = p.x - pet.x;
+      const ez = p.z - pet.z;
+      const ed = Math.hypot(ex, ez);
+      const len = Math.min(rollA.maxRange, bd + 1);
+      const lands = safeAt(state, b.x + (bx / bd) * len, b.z + (bz / bd) * len);
+      if (lands && bd > 1.5 && bd < rollA.maxRange && ed > 0.05 && ed < launch.distance && (bx * ex + bz * ez) / (bd * ed) > PUSH_ALIGN && rng.next() < dt * 3) {
+        return press(launchSlot, { x: pet.x + (bx / bd), z: pet.z + (bz / bd) });
+      }
     }
   }
 
@@ -672,6 +710,15 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       case "projectile": {
         if (slot === "primary") {
           if ((clear || breakable) && td < a.range + 0.5) return press(slot, lead(td));
+        } else if (a.fan && a.fan.count * a.fan.spreadDeg >= 360) {
+          // A ring of shots all round: only from where no gap between two of them is wide enough to stand in, and
+          // at an enemy who will still be there when the wind-up is over.
+          const sure = (a.radius + tgt.radius) / Math.sin((a.fan.spreadDeg / 2) * DEG) - 0.6;
+          if (!targetIsEnemy || td > sure) break;
+          const shove = a.onHit.knockback ? a.onHit.knockback.distance / shoveWeight : 0;
+          const held = controlled || hasStatus(p, "slow") || td < 2.5;
+          const chance = !held ? dt * 0.3 : shove && (ringOut(shove) || wallBehind(state, b, p, shove)) ? dt * 8 : dt * 2.5;
+          if (rng.next() < chance) return press(slot, lead(td));
         } else if (a.onHit.pull) {
           // A pull flies over holes: it is a gap closer, not a ring-out.
           if (targetIsEnemy && clear && d > 3.5 && d < a.range - 0.5 && rng.next() < dt * 1.1 * D.rate) return press(slot, lead(d));
@@ -714,6 +761,16 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       case "leap": {
         // Gap closer for melee; ranged champions keep it for escapes.
         if (ranged || !targetIsEnemy || hasStatus(b, "root")) break;
+        // A landing that throws: come down just short of the enemy, so that they go on the way the bot faces them,
+        // into the wall or the hole behind them.
+        const kb = a.landing.onHit.knockback;
+        if (kb && d > 1.5 && d < a.maxRange) {
+          const shove = kb.distance / shoveWeight;
+          if ((ringOut(shove) || wallBehind(state, b, p, shove)) && rng.next() < dt * 6 * D.rate) {
+            const onto = jump(slot, { x: p.x - nx, z: p.z - nz });
+            if (onto) return onto;
+          }
+        }
         if (d > 4.5 && d < a.maxRange + 0.5 && rng.next() < dt * 1.5 * D.rate) {
           const onto = jump(slot, lead(d));
           if (onto) return onto;
@@ -726,6 +783,18 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const onto = jump(slot, { x: p.x - nz * 1.5 * ai.strafe, z: p.z + nx * 1.5 * ai.strafe });
           if (onto) return onto;
         }
+        break;
+      }
+      case "roll": {
+        // It spins up in plain sight, so it lands on an enemy who cannot step aside, or it is a way in: the spin and
+        // the roll are guarded, and it covers the ground a walk under fire would not.
+        if (!targetIsEnemy || hasStatus(b, "root") || !clear || d < 1.8 || d > a.maxRange + 1) break;
+        const len = Math.max(a.minRange, Math.min(a.maxRange, d));
+        if (!safeAt(state, b.x + nx * len, b.z + nz * len)) break;
+        const shove = a.onHit.knockback ? a.onHit.knockback.distance / shoveWeight : 0;
+        const lands = controlled || hasStatus(p, "slow");
+        const chance = lands && ringOut(shove) ? dt * 20 : lands && wallBehind(state, b, p, shove) ? dt * 6 : lands ? dt * 1.5 * D.rate : d > 4.5 ? dt * 1.2 * D.rate : 0;
+        if (rng.next() < chance) return press(slot, { x: p.x, z: p.z });
         break;
       }
       case "veil": {
@@ -798,7 +867,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         break;
       }
       default:
-        // blink, nova, counter, hover, swap and companion commands are used reactively above.
+        // blink, nova, counter, bristle, hover, swap and companion commands are used reactively above.
         break;
     }
   }

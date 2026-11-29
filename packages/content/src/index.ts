@@ -9,10 +9,11 @@ import type { Ability, Champion } from "./types.ts";
 
 export * from "./types.ts";
 export * from "./statuses.ts";
-export { arena, rules, defaultTuning } from "./arena.ts";
+export { HEALTH_BLOCK, arena, rules, defaultTuning } from "./arena.ts";
 export { botDifficulty, BOT_DIFFICULTIES, training } from "./bots.ts";
 export { lab, surfaces } from "./lab.ts";
-export { wisp, hound, boulder, moon, kimchiJar, owl } from "./companions.ts";
+export { arenas, ARENA_IDS, isArenaId, type ArenaId } from "./arenas.ts";
+export { wisp, hound, boulder, moon, kimchiJar, owl, hoglet } from "./companions.ts";
 export { pyra, grakk, cairn, lune, gochu, quill, dummy };
 
 /** Register a new champion here; everything else (sim, bots, UI) picks it up from this map. */

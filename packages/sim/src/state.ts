@@ -9,6 +9,7 @@ import {
   rules,
   training,
   type AbilitySlot,
+  type ArenaId,
   type BotDifficulty,
   type CompanionInteraction,
   type ObstacleDef,
@@ -19,7 +20,7 @@ import {
   type ZoneSpec,
 } from "@smash/content";
 import { floorTiles } from "./floor.ts";
-import { layoutObstacles, tileStartHp } from "./surfaces.ts";
+import { layoutIdOf, layoutObstacles, tileStartHp, type LayoutId } from "./surfaces.ts";
 import type { Vec2 } from "./math.ts";
 
 export type Phase = "countdown" | "fight" | "roundEnd" | "matchEnd";
@@ -44,6 +45,8 @@ export interface MatchConfig {
   tuning?: Partial<Tuning>;
   /** Training only: start on the mechanics lab layout (GAME_DESIGN §2.6) instead of the arena's own. */
   lab?: boolean;
+  /** Which arena (GAME_DESIGN §2.7); the original stone one when left out. */
+  arena?: ArenaId;
 }
 
 /** The team a player slot belongs to. */
@@ -173,6 +176,16 @@ export interface ChampionUnit extends UnitBase {
   scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number } | null;
   /** Braced: takes no damage and no crowd control, cannot move; bursts when the time runs out. */
   brace: { slot: AbilitySlot; time: number } | null;
+  /**
+   * A roll (RollAbility): spinning up on the spot (`spin`, seconds left in `time`), then rolling (`go`) at (vx, vz)
+   * for the seconds left. The direction and the distance are taken from the aim when the spin ends.
+   */
+  roll: { slot: AbilitySlot; phase: "spin" | "go"; time: number; vx: number; vz: number } | null;
+  /**
+   * Bristling (BristleAbility): a hit in the guarded arc is waiting to be answered with a volley, and the seconds
+   * before the next volley may fly.
+   */
+  retaliate: { pending: boolean; timer: number };
   /** The obstacle (a crate) held overhead and the seconds left before it is put down. */
   held: { id: number; time: number } | null;
   /** A volley in progress (ProjectileAbility.burst): shots still to fire and the seconds until the next one. An action, not a status (ADR 0009). */
@@ -257,6 +270,22 @@ export interface Projectile {
   /** Flies on through what it hits; `hits` are the units it has already hit. */
   pierce: boolean;
   hits: number[];
+  /**
+   * Projectiles of one volley that share its targets (FanSpec.onePerTarget) carry the same number, -1 otherwise:
+   * a unit one of them has hit is in the `hits` of all of them, and they fly through it.
+   */
+  volley: number;
+  /**
+   * Projectiles of one fan carry the same number (-1 for a single shot), and the units the fan has already left its
+   * quills in (OnHit.barbs) are listed in each of them: a whole spray leaves one quill a target.
+   */
+  salvo: number;
+  barbed: number[];
+  /** Where the shot was fired from (the shooter's centre). A volley that shares its targets throws them away from here. */
+  ox: number;
+  oz: number;
+  /** Damage to the wall or obstacle that stops it. */
+  structureDamage: number;
 }
 
 export interface GroundEffect {
@@ -329,6 +358,10 @@ export interface Obstacle {
   heldBy: number;
   /** A powder barrel: when broken it burns for `fuse` seconds (-1 = not lit), then blows up. */
   explosive: boolean;
+  /** A crystal resonator (stone kind): rings out when it breaks (rules.resonator). */
+  resonator: boolean;
+  /** A wood barrier drawn as a glass pane (presentation only). */
+  glass: boolean;
   fuse: number;
   inPortal: boolean;
 }
@@ -388,6 +421,19 @@ export interface Orb {
   maxHp: number;
   nextAt: number;
   lastHitter: number;
+  /** Sliding after a shove or a pull (rules.orbPush), m/s. */
+  vx: number;
+  vz: number;
+  /** Champion credited for what the sliding orb rams, and its team (-1: nobody). */
+  pusher: number;
+  pusherTeam: number;
+}
+
+/** The orb back at the centre, at rest. */
+export function resetOrbMotion(orb: Orb): void {
+  orb.x = orb.z = 0;
+  orb.vx = orb.vz = 0;
+  orb.pusher = orb.pusherTeam = -1;
 }
 
 /** What is left of the floor. The layout (where each tile is) is in floor.ts. */
@@ -528,6 +574,8 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     dash: null,
     scurry: null,
     brace: null,
+    roll: null,
+    retaliate: { pending: false, timer: 0 },
     held: null,
     burst: null,
     charge: 1,
@@ -608,6 +656,8 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
       source: "",
       heldBy: -1,
       explosive: o.kind === "crate" && !!o.explosive,
+      resonator: o.kind === "stone" && !!o.resonator,
+      glass: o.kind === "wood" && !!o.glass,
       fuse: -1,
       inPortal: false,
     };
@@ -629,8 +679,8 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
   });
 }
 
-/** The floor whole again; on the mechanics lab, glass starts weak and pits start as holes. */
-export const newFloor = (lab = false): FloorState => ({ hp: floorTiles.map((_, i) => tileStartHp(lab, i)), crumbling: [] });
+/** The floor whole again; glass starts weak and pits start as holes. */
+export const newFloor = (layout: LayoutId = "classic"): FloorState => ({ hp: floorTiles.map((_, i) => tileStartHp(layout, i)), crumbling: [] });
 export const newRim = (): number[] => Array.from({ length: arena.rim.segments }, () => arena.rim.hp);
 
 export function createMatch(config: MatchConfig): MatchState {
@@ -656,7 +706,8 @@ export function createMatch(config: MatchConfig): MatchState {
     units.push(c);
   }
   const lab = config.mode === "training" && !!config.lab;
-  const obstacles = buildObstacles(layoutObstacles(lab), nextId);
+  const layout: LayoutId = lab ? "lab" : (config.arena ?? "classic");
+  const obstacles = buildObstacles(layoutObstacles(layout), nextId);
   const state: MatchState = {
     config,
     tuning: { ...defaultTuning, ...config.tuning },
@@ -673,9 +724,9 @@ export function createMatch(config: MatchConfig): MatchState {
     grounds: [],
     zones: [],
     obstacles,
-    floor: newFloor(lab),
+    floor: newFloor(layout),
     rim: newRim(),
-    orb: { alive: false, x: 0, z: 0, radius: arena.orb.radius, hp: 0, maxHp: arena.orb.hp, nextAt: arena.orb.spawnAt, lastHitter: -1 },
+    orb: { alive: false, x: 0, z: 0, radius: arena.orb.radius, hp: 0, maxHp: arena.orb.hp, nextAt: arena.orb.spawnAt, lastHitter: -1, vx: 0, vz: 0, pusher: -1, pusherTeam: -1 },
     suddenDeath: { active: false, startedAt: 0, zoneRadius: arena.radius, pairsSpawned: 0, nextRiftAt: 0 },
     rifts: [],
     arenas: [],
@@ -716,7 +767,7 @@ export function startRound(state: MatchState): void {
   state.arenas = [];
   state.wells = [];
   state.traps = [];
-  state.floor = newFloor(state.training.lab);
+  state.floor = newFloor(layoutIdOf(state));
   state.rim = newRim();
   for (const o of state.obstacles) {
     o.alive = true;
@@ -736,6 +787,7 @@ export function startRound(state: MatchState): void {
   state.orb.hp = 0;
   state.orb.nextAt = arena.orb.spawnAt;
   state.orb.lastHitter = -1;
+  resetOrbMotion(state.orb);
   state.suddenDeath = { active: false, startedAt: 0, zoneRadius: arena.radius, pairsSpawned: 0, nextRiftAt: 0 };
   state.bots = state.config.players.map(() => newBotState());
   state.roundTime = 0;
@@ -765,10 +817,10 @@ export const championOfTeam = (state: MatchState, team: Team): ChampionUnit =>
   state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.team === team)!;
 
 /**
- * Moving over the holes rather than into them: a charge, a scurry, a pull or a carry in progress. The floor under it
+ * Moving over the holes rather than into them: a charge, a scurry, a roll, a pull or a carry in progress. The floor under it
  * is checked when the movement ends (terrain.ts).
  */
-export const skimming = (u: Unit): boolean => !!u.forced?.skim || (u.kind === "champion" && (!!u.dash || !!u.scurry));
+export const skimming = (u: Unit): boolean => !!u.forced?.skim || (u.kind === "champion" && (!!u.dash || !!u.scurry || u.roll?.phase === "go"));
 
 /** Off the ground: in the arc of a leap, or floating. Holes, rifts and sliding crates pass under such a champion. */
 export const offGround = (u: Unit): boolean => u.kind === "champion" && (!!u.leap || (u.status.hover?.time ?? 0) > 0);

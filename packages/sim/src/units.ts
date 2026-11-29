@@ -1,17 +1,19 @@
 // Per-tick champion update: timers, movement, casting, channelling, collisions.
 
 import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
-import { abilityOf, fire, releaseCharge, shoot } from "./abilities.ts";
+import { abilityOf, dashVector, fire, releaseCharge, shoot } from "./abilities.ts";
 import { applyOnHit, damageFloor, damageStructuresInArea, hittables, knock, moveForced, pushCrates, releaseHeld, targetPos } from "./combat.ts";
-import { pushCompanion } from "./companions.ts";
+import { launchCompanion, pushCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import { rimPenetration, solidAt } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { angleDiff } from "./math.ts";
-import { spawnZone } from "./projectiles.ts";
+import { spawnFan, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { companionOf, enemiesOf, type ChampionUnit, type Unit } from "./state.ts";
-import { abilityBlocked, blocked, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
+import { abilityBlocked, blocked, endRoll, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
+
+const DEG = Math.PI / 180;
 
 /** Extra reach when a charge catches someone (numerical: bodies touch a little before their circles do at 20 m/s). */
 const DASH_PAD = 0.2;
@@ -35,6 +37,7 @@ function speedMultiplier(u: ChampionUnit): number {
   m *= stanceAbility(u, "hover")?.moveMultiplier ?? 1;
   m *= stanceAbility(u, "veil")?.moveMultiplier ?? 1;
   m *= stanceAbility(u, "reflect")?.moveMultiplier ?? 1;
+  m *= stanceAbility(u, "bristle")?.moveMultiplier ?? 1;
   return m;
 }
 
@@ -76,7 +79,7 @@ function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>
   const { radius, onHit, floorDamage, cratePush } = a.landing;
   for (const t of hittables(ctx, u.team)) {
     const pos = targetPos(ctx, t);
-    if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z);
+    if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z, { ground: true });
   }
   damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage);
   damageFloor(ctx, u.x, u.z, radius, floorDamage);
@@ -172,6 +175,83 @@ function scurry(ctx: Ctx, u: ChampionUnit): void {
   if (S.time <= 0) u.scurry = null;
 }
 
+/**
+ * One tick of a roll (RollAbility): the spin on the spot, then the run. The first enemy in the way is thrown on and
+ * the roll ends there; so it does at anything solid (a crate is sent off), and where its distance is covered.
+ */
+function roll(ctx: Ctx, u: ChampionUnit): void {
+  const R = u.roll!;
+  const a = abilityOf(u, R.slot);
+  if (a?.kind !== "roll") return endRoll(ctx, u);
+  const { state } = ctx;
+  if (R.phase === "spin") {
+    R.time -= ctx.dt;
+    if (R.time > 0) return;
+    // Pinned while it spun up: it spins out where it is.
+    if (blocked(u, "move")) return endRoll(ctx, u);
+    const { vx, vz, total } = dashVector(u, a.minRange, a.maxRange, a.duration);
+    // The same roll going on (presentation follows it as one action), now on its way.
+    R.phase = "go";
+    R.time = total;
+    R.vx = vx;
+    R.vz = vz;
+    u.face = Math.atan2(vx, vz);
+    ctx.events.push({ t: "rollGo", unit: u.id, x: u.x, z: u.z, toX: u.x + vx * total, toZ: u.z + vz * total, abilityId: a.id });
+    return;
+  }
+  // The last step is cut to what is left, so the roll ends exactly where it was aimed.
+  const dt = Math.min(ctx.dt, R.time);
+  u.x += R.vx * dt;
+  u.z += R.vz * dt;
+  R.time -= ctx.dt;
+  const speed = Math.hypot(R.vx, R.vz);
+  const dx = R.vx / speed;
+  const dz = R.vz / speed;
+  for (const t of enemiesOf(state, u.team)) {
+    if ((t.kind === "champion" && t.leap) || Math.hypot(t.x - u.x, t.z - u.z) >= u.radius + t.radius + DASH_PAD) continue;
+    // Thrown the way the ball rolls.
+    if (applyOnHit(ctx, t, a.onHit, u, t.x - dx, t.z - dz)) ctx.events.push({ t: "rollHit", unit: u.id, target: t.id, abilityId: a.id });
+    return endRoll(ctx, u);
+  }
+  // Into his own companion lying as cover: it goes off ahead of the roll, and the roll carries on behind it.
+  const pet = a.launchCompanion ? companionOf(state, u) : undefined;
+  if (pet && !pet.dead && pet.mode === "cover" && (pet.x - u.x) * dx + (pet.z - u.z) * dz > 0 && Math.hypot(pet.x - u.x, pet.z - u.z) < u.radius + pet.radius + DASH_PAD) {
+    launchCompanion(ctx, u, dx, dz);
+  }
+  if (hitsSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id })) {
+    for (const o of state.obstacles) {
+      if (o.kind !== "crate" || !o.alive || !a.cratePush || !obstaclePenetration(o, u.x, u.z, u.radius)) continue;
+      o.vx = dx * a.cratePush;
+      o.vz = dz * a.cratePush;
+      o.pusher = u.id;
+      o.pusherTeam = u.team;
+    }
+    const resolved = resolveSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id });
+    u.x = resolved.x;
+    u.z = resolved.z;
+    return endRoll(ctx, u);
+  }
+  if (R.time <= 0) endRoll(ctx, u);
+}
+
+/** A bristling champion answers a hit in its guarded arc (combat.ts sets `pending`) with a volley along its facing. */
+function retaliate(ctx: Ctx, u: ChampionUnit): void {
+  const a = stanceAbility(u, "bristle");
+  if (!a) {
+    u.retaliate.pending = false;
+    u.retaliate.timer = 0;
+    return;
+  }
+  u.retaliate.timer = dec(u.retaliate.timer, ctx.dt);
+  if (!u.retaliate.pending || u.retaliate.timer > 0 || ctx.state.phase !== "fight") return;
+  u.retaliate.pending = false;
+  u.retaliate.timer = a.retaliate.interval;
+  const dx = Math.sin(u.face);
+  const dz = Math.cos(u.face);
+  spawnFan(ctx, u, a.retaliate.projectile, a.retaliate.fan, dx, dz, { offset: rules.projectile.muzzleOffset, abilityId: a.id });
+  ctx.events.push({ t: "retaliate", unit: u.id, x: u.x, z: u.z, aimX: u.x + dx, aimZ: u.z + dz, abilityId: a.id });
+}
+
 /** Braced: the time runs down, then everything around is thrown back. */
 function brace(ctx: Ctx, u: ChampionUnit): void {
   const b = u.brace!;
@@ -247,6 +327,9 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     charge(ctx, u);
   } else if (u.scurry) {
     scurry(ctx, u);
+  } else if (u.roll) {
+    u.mvx = u.mvz = 0;
+    roll(ctx, u);
   } else if (!blocked(u, "move") && fight && !u.brace) {
     walk(ctx, u);
   } else {
@@ -254,6 +337,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   }
   if (u.dead) return;
   if (u.brace) brace(ctx, u);
+  retaliate(ctx, u);
 
   if (u.held) {
     // The crate overhead goes where its holder goes, and is put down when the time is up.
@@ -310,8 +394,16 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     const ax = u.aim.x - u.x;
     const az = u.aim.z - u.z;
     if (Math.hypot(ax, az) > 0.05) {
-      const rate = u.cast ? rules.movement.castTurnRate : rules.movement.turnRate;
-      u.face += angleDiff(Math.atan2(ax, az), u.face) * Math.min(1, dt * rate);
+      const want = angleDiff(Math.atan2(ax, az), u.face);
+      const stance = stanceAbility(u, "bristle");
+      if (stance) {
+        // Bristling, it turns at a steady, slow rate: the guarded side can be walked round.
+        const max = stance.turnRateDeg * DEG * dt;
+        u.face += Math.max(-max, Math.min(max, want));
+      } else {
+        const rate = u.cast ? rules.movement.castTurnRate : rules.movement.turnRate;
+        u.face += want * Math.min(1, dt * rate);
+      }
     }
   }
 }

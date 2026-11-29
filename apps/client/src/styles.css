@@ -108,6 +108,13 @@ body,
   overflow: hidden;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
 }
+/* The track is cut into blocks of HEALTH_BLOCK health (--blk, set per unit): health is read off it by counting. */
+.hb .tr::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0, transparent calc(var(--blk, 200%) - 1px), rgba(0, 0, 0, 0.62) calc(var(--blk, 200%) - 1px), rgba(0, 0, 0, 0.62) var(--blk, 200%));
+}
 .hb .f {
   position: absolute;
   left: 0;
@@ -119,7 +126,7 @@ body,
   position: absolute;
   top: 0;
   bottom: 0;
-  background: #fff3d6;
+  background: #fff;
 }
 .hb.pet {
   width: 44px;
@@ -154,13 +161,48 @@ body,
   height: 100%;
   background: #fff;
 }
-.hb .st {
-  font: 600 11px/1.2 Rubik, sans-serif;
-  min-height: 14px;
-  margin-top: 2px;
-  color: #ffe2a8;
-  text-shadow: 0 1px 3px #000;
+/* Status tag (statusTags.ts): one short word in the status's own colour (--c, from its row in content) with its
+   countdown under it. It stands in the place of the unit's name while the status lasts, so a unit never carries more
+   than one line of text. The bar is anchored by its bottom edge: the health bar does not move when the tag comes. */
+.hb .tag {
+  margin-bottom: 4px;
+  font: 400 14px/1 "Russo One", sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   white-space: nowrap;
+  color: var(--c);
+  /* A dark rim all round: the word has to read on sand, on ice and on fire alike. */
+  text-shadow:
+    0 0 2px #000,
+    0 0 2px #000,
+    0 0 3px #000,
+    0 2px 3px rgba(0, 0, 0, 0.9);
+}
+/* The countdown is as long as the health bar under it, so the two read as one block; it is thinner and in the
+   status's colour, so it is not taken for health. */
+.hb .tag div {
+  height: 4px;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: rgba(0, 0, 0, 0.78);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+}
+.hb .tag i {
+  display: block;
+  height: 100%;
+  background: var(--c);
+}
+/* A companion's bar is narrower than a word: the tag is centred on it and may be wider. */
+.hb.pet .tag {
+  width: 120px;
+  margin-left: -38px;
+  font-size: 12px;
+}
+.hb.pet .tag div {
+  width: 44px;
+  height: 3px;
+  margin-inline: auto;
 }
 .ft {
   position: absolute;
@@ -300,12 +342,25 @@ body,
   --part: calc(100% / var(--parts, 4));
   background: repeating-linear-gradient(90deg, transparent 0, transparent calc(var(--part) - 2px), rgba(8, 4, 2, 0.92) calc(var(--part) - 2px), rgba(8, 4, 2, 0.92) var(--part));
 }
+/* ...and the health bar into blocks of HEALTH_BLOCK health, like the bars over the units. */
+.vbar.hp::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, transparent 0, transparent calc(var(--blk, 200%) - 2px), rgba(8, 4, 2, 0.5) calc(var(--blk, 200%) - 2px), rgba(8, 4, 2, 0.5) var(--blk, 200%));
+}
 .vbar i {
   position: absolute;
   left: 0;
   top: 0;
   bottom: 0;
   width: 100%;
+}
+.vbar.hp em {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: #fff;
 }
 .vbar.hp i {
   background: linear-gradient(#5fe0ff, #1aa6d6);
@@ -321,6 +376,7 @@ body,
 .vbar span {
   position: absolute;
   inset: 0;
+  z-index: 1;
   display: grid;
   place-items: center;
   font: 600 12px/1 Rubik, sans-serif;
@@ -1078,6 +1134,9 @@ a,
   background: var(--gold);
   color: #1c0f08;
 }
+.levels.arenas button {
+  min-height: 40px;
+}
 .playbar-note {
   margin: 0;
   align-self: center;
@@ -1274,6 +1333,105 @@ a,
 }
 .enemy {
   color: var(--foe);
+}
+
+/* ---------- chat: bottom left, see-through; closed it only shows the last messages for a few seconds ---------- */
+.chat {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  z-index: 6;
+  width: min(400px, calc(50vw - 240px));
+  min-width: 240px;
+  display: grid;
+  gap: 4px;
+  font: 14px/1.35 system-ui, sans-serif;
+  pointer-events: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+.chat-log {
+  max-height: 168px;
+  overflow: hidden;
+  padding: 4px 6px;
+  border-radius: 8px;
+}
+.chat.open .chat-log {
+  max-height: 240px;
+  overflow-y: auto;
+  background: rgba(10, 6, 4, 0.5);
+  pointer-events: auto;
+  scrollbar-width: thin;
+}
+.chat-line {
+  color: #fff;
+  text-shadow:
+    0 1px 2px #000,
+    0 0 3px #000;
+  overflow-wrap: anywhere;
+  transition: opacity 1.2s;
+}
+.chat-line.fading {
+  opacity: 0;
+}
+.chat-line.team {
+  color: #bfeaff;
+}
+.chat-line b {
+  font-weight: 600;
+}
+.chat-line b.me,
+.chat-line b.ally {
+  color: var(--ally);
+}
+.chat-line b.foe {
+  color: var(--foe);
+}
+.chat-ch {
+  color: var(--mut);
+}
+.chat-line.team .chat-ch,
+.chat-input.team .chat-ch {
+  color: var(--ally);
+}
+.chat-input {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  background: rgba(10, 6, 4, 0.62);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  pointer-events: auto;
+}
+.chat-input.team {
+  border-color: rgba(57, 208, 255, 0.45);
+}
+.chat-input button.chat-ch {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.chat-input input {
+  flex: 1;
+  padding: 3px 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: #fff;
+  font: inherit;
+}
+.chat-input input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+@media (max-width: 900px) {
+  .chat {
+    bottom: 150px;
+    width: min(400px, calc(100vw - 24px));
+  }
 }
 
 /* ---------- training range ---------- */

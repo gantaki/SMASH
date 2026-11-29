@@ -23,10 +23,11 @@ import type { Gait } from "./animator.ts";
  *   while it is within 2 cm of the floor (median over quarter-frame samples). The client matches the stride to the
  *   champion's speed with it.
  * - `abilities`: ability id -> clip it plays, or the clip and where in it the blow falls (`strike`, a fraction of the
- *   clip; Units.ts assumes one when not given). A channel's, dash's or brace's clip with `hold` is kept on its last
- *   pose to the state's end (a dash's and a brace's are fitted to its length). A charged shot's `charge` is a
- *   wind-up clip reached by its shortest charge and held however long the charge lasts; `clip` plays as the shot
- *   goes. A scurry with a clip is drawn as that clip (a jump), not run on the legs.
+ *   clip; Units.ts assumes one when not given). A channel's, dash's, brace's, roll's or bristle stance's clip with
+ *   `hold` is kept on its last pose to the state's end (a dash's, a brace's and a roll's are fitted to its length; a
+ *   bristle stance's is reached over its wind-up). `charge` is a wind-up clip that is reached and then held until
+ *   the ability goes, when `clip` plays: by the shortest charge of a charged shot, over the whole wind-up of any
+ *   other ability. A scurry with a clip is drawn as that clip (a jump), not run on the legs.
  *   Abilities not listed play nothing of their own.
  */
 export interface ModelAnim {
@@ -40,6 +41,8 @@ export interface AbilityClip {
   strike?: number;
   hold?: boolean;
   charge?: string;
+  /** The body is turned about while it plays: a jump taken back first (Back Drop), the clip a jump backward. */
+  back?: boolean;
 }
 
 /** The clip an ability plays on a model, if any. */
@@ -148,12 +151,18 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       gait: { walk: 1.9, run: 5.3 },
       abilities: {
         // Cut and measured with clip_review.py: the throwing hand is out ahead at these fractions of the clip.
-        "quill.quillShot": { clip: "shot", strike: 0.34 },
-        "quill.longshot": { clip: "release", charge: "coil" },
-        "quill.recoil": "hop",
-        "quill.quillCoat": "brace",
-        "quill.spikeTrap": { clip: "trap", strike: 0.57 },
-        "quill.impaler": { clip: "charge", strike: 0.47 },
+        // The clips were cut for his first, marksman kit (anim_import.py) and are mapped to the bruiser's abilities by
+        // what the body does: the quick throw for the spray, the coiled throw for the long quill, the throw down for
+        // the quills driven into the floor. The guard pose is held through the Bristle stance, and through the Tumble
+        // (the view turns the body over). The ring of quills crouches into the coil for its whole wind-up and lets go
+        // (the view curls the body into a spinning ball over it).
+        "quill.quillSpray": { clip: "shot", strike: 0.34 },
+        "quill.longQuill": { clip: "charge", strike: 0.47 },
+        "quill.tumble": { clip: "brace", hold: true },
+        "quill.bristle": { clip: "brace", hold: true },
+        // Back Drop is the library's jump backward, with the body turned about: he goes where his back points.
+        "quill.backDrop": { clip: "hop", back: true },
+        "quill.quillburst": { clip: "release", charge: "coil" },
       },
     },
   },

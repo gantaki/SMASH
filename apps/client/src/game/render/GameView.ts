@@ -57,6 +57,9 @@ const SPARK: [RGB, RGB] = [rgb("#fff2d9"), rgb("#b33319")];
 /** At most this many tiles of one blast get their own puff of dust. */
 const TILE_PUFFS = 14;
 const GOLDEN: [RGB, RGB] = [rgb("#fff299"), rgb("#e6800d")];
+/** The orb's sparks (as in World.ts) and a resonator's violet ring. */
+const ORB_SPARK = ["#9fc4ff", "#4a4adf"] as const;
+const RESONATOR = ["#e2d8ff", "#6a3cff"] as const;
 
 export interface ViewCallbacks {
   message(text: string, seconds: number, big?: boolean): void;
@@ -652,6 +655,18 @@ export class GameView {
             p.emit(e.x, 0.3, e.z, { n: 16, spd: 3, dx, dz, cone: 0.7, col: rgb("#cbb89a"), col2: rgb("#5a4a35"), life: 0.4, size: 0.45 });
           } else if (a.kind === "reflect") {
             fx.wave(e.x, e.z, 1.6, a.color, 0.3, true);
+          } else if (a.kind === "bristle") {
+            // Quills up on the side he has turned to the aim.
+            const half = a.halfAngleDeg * DEG;
+            fx.cone(e.x, e.z, face, 2.4, half, a.color, 0.4);
+            for (let i = 0; i < 14; i++) {
+              const ang = face + rand(-half, half);
+              p.emit(e.x + Math.sin(ang) * 0.6, 1.2, e.z + Math.cos(ang) * 0.6, { spd: 2.5, dx: Math.sin(ang), dz: Math.cos(ang), cone: 0.05, col: col[0], col2: col[1], life: 0.3, size: 0.3 });
+            }
+          } else if (a.kind === "roll") {
+            // Curling up: dust kicked out from under him as he starts to spin.
+            fx.wave(e.x, e.z, 1.5, a.color, 0.3, true);
+            p.emit(e.x, 0.3, e.z, { n: 20, spd: 3, up: 0.5, col: DUST[0], col2: DUST[1], life: 0.45, size: 0.45, jit: 0.5 });
           } else if (a.kind === "counter") {
             if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz)) fx.wave(e.x, e.z, 1.8, a.color, 0.3);
           } else if (a.kind === "channel") {
@@ -833,6 +848,11 @@ export class GameView {
             overlay.floatText(e.x, 2.4, e.z, "shield", "#ffd28a");
             this.sound("shield_block", e.x, e.z);
           }
+          if (e.reduced > 0 && !e.dot) {
+            // Part of the blow was turned (a guard, a bristling back): chips fly off where it landed.
+            p.emit(e.x, 1.2, e.z, { n: 8, spd: 4, up: 0.5, col: rgb("#f4f0dc"), col2: rgb("#8a8272"), life: 0.25, size: 0.28, drag: 3 });
+            this.sound("shield_block", e.x, e.z, 0.5);
+          }
           if (e.amount > 0) {
             const color = mine ? "#ff7b6b" : byMe ? "#fff4d6" : "#ffcf9e";
             overlay.floatText(e.x + rand(-0.3, 0.3), 2.5, e.z, String(Math.max(1, Math.round(e.amount))), color, e.amount >= 25);
@@ -861,10 +881,8 @@ export class GameView {
           if (!u) break;
           // A status on a champion the viewer does not see must not give away where it is (the veil's own cloud does, on purpose).
           if (e.status !== "veil" && this.unseen(state, u)) break;
+          // The word itself ("ROOT", "MUTE") is the tag over the health bar (statusTags.ts), with its countdown.
           if (e.status === "stun") this.sound("stun", u.x, u.z, 0.8);
-          if (e.status === "root") overlay.floatText(u.x, 3, u.z, "Pinned!", "#ffe2b8", true);
-          if (e.status === "silence") overlay.floatText(u.x, 3, u.z, "Silenced!", "#d9c8ff", true);
-          if (e.status === "disarm") overlay.floatText(u.x, 3, u.z, "Disarmed!", "#ffe2b8", true);
           if (e.status === "brace") {
             fx.wave(u.x, u.z, 1.6, 0xcfd6c2, 0.3, true);
             p.emit(u.x, 1, u.z, { n: 26, spd: 2.5, up: 0.4, col: STONE[0], col2: STONE[1], life: 0.5, size: 0.45, drag: 3, jit: 0.5 });
@@ -930,9 +948,16 @@ export class GameView {
           fx.colosseum.slam(e.x, e.z);
           p.emit(e.x, 1, e.z, { n: 30, spd: 4, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.55, drag: 3, grav: 4, jit: 0.4 });
           fx.wave(e.x, e.z, 1.7, 0xffd28a, 0.3, true);
-          this.shakeAt(e.x, e.z, 0.5);
+          this.shakeAt(e.x, e.z, 0.5 + 0.08 * e.stacks);
           overlay.floatText(e.x, 3, e.z, "Об стену!", "#ffd28a", true);
           this.sound("slam", e.x, e.z);
+          if (e.stacks > 0) {
+            // Quills stuck in the body driven in by the wall: a venom flare, bigger with every quill, and the count.
+            fx.wave(e.x, e.z, 1.3 + 0.35 * e.stacks, 0xe455c8, 0.32, true);
+            fx.light(e.x, 1.5, e.z, 0xe455c8, 50 + 15 * e.stacks, 0.25);
+            p.emit(e.x, 1.2, e.z, { n: 10 + 8 * e.stacks, spd: 5, up: 0.6, col: rgb("#f4f0dc"), col2: rgb("#e455c8"), life: 0.45, size: 0.4, drag: 3 });
+            overlay.floatText(e.x, 3.6, e.z, `иглы ×${e.stacks}`, "#e455c8", true);
+          }
           break;
         case "blink": {
           const u = unit(e.unit);
@@ -1070,6 +1095,12 @@ export class GameView {
           this.sound("crate_bump", e.x, e.z, 0.9);
           this.shakeAt(e.x, e.z, 0.15);
           break;
+        case "companionCover":
+          // Curled up at its post.
+          fx.wave(e.x, e.z, 1.2, 0xf4f0dc, 0.3, true);
+          p.emit(e.x, 0.4, e.z, { n: 14, spd: 2.5, up: 0.5, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.4, jit: 0.4 });
+          this.sound("crate_bump", e.x, e.z, 0.6);
+          break;
         case "companionPush": {
           // Knocked on by its owner: sparks where the blow met it, dust kicked back.
           p.emit(e.x, 0.8, e.z, { n: 22, spd: 4.5, dx: e.dx, dz: e.dz, cone: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.35, size: 0.42 });
@@ -1196,6 +1227,39 @@ export class GameView {
           this.shakeAt((e.x0 + e.x1) / 2, (e.z0 + e.z1) / 2, 0.35);
           break;
         }
+        case "rollGo": {
+          // Off it goes: a kick of dust behind, and the whoosh.
+          const dx = e.toX - e.x;
+          const dz = e.toZ - e.z;
+          const d = Math.hypot(dx, dz) || 1;
+          p.emit(e.x, 0.4, e.z, { n: 22, spd: 5, dx: -dx / d, dz: -dz / d, cone: 0.6, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.5 });
+          this.sound("leap", e.x, e.z);
+          break;
+        }
+        case "rollHit": {
+          const t = unit(e.target);
+          if (!t) break;
+          const a = abilityById(e.abilityId);
+          p.emit(t.x, 1.1, t.z, { n: 24, spd: 5, up: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.35, size: 0.45 });
+          this.sound(a?.sfx?.hit, t.x, t.z);
+          this.shakeAt(t.x, t.z, 0.3);
+          break;
+        }
+        case "rollEnd":
+          p.emit(e.x, 0.3, e.z, { n: 12, spd: 2.5, up: 0.4, col: DUST[0], col2: DUST[1], life: 0.35, size: 0.4, jit: 0.4 });
+          break;
+        case "retaliate": {
+          // The answer to a hit in the quills: the volley flies the way the back is turned.
+          const a = abilityById(e.abilityId);
+          const u = unit(e.unit);
+          if (!u) break;
+          const col = this.palette(u, state);
+          const dx = e.aimX - e.x;
+          const dz = e.aimZ - e.z;
+          p.emit(e.x + dx * 0.9, 1.15, e.z + dz * 0.9, { n: 14, spd: 5, dx, dz, cone: 0.5, col: col[0], col2: col[1], life: 0.25, size: 0.35 });
+          this.sound(a?.sfx?.hit, e.x, e.z, 0.8);
+          break;
+        }
         case "dashHit": {
           const t = unit(e.target);
           if (!t) break;
@@ -1287,9 +1351,28 @@ export class GameView {
           fx.wave(0, 0, 2.2, GOLD, 0.5, true);
           this.sound("orb_spawn", 0, 0);
           break;
+        case "orbShove":
+          p.emit(e.x, 1.5, e.z, { n: 14, spd: 2.5, col: rgb(ORB_SPARK[0]), col2: rgb(ORB_SPARK[1]), life: 0.5, size: 0.35, jit: 0.6 });
+          this.sound("stone_hit", e.x, e.z, 0.8);
+          break;
+        case "orbHit":
+          p.emit(e.x, 1, e.z, { n: 26, spd: 4.5, col: rgb(ORB_SPARK[0]), col2: rgb(ORB_SPARK[1]), life: 0.45, size: 0.45, jit: 0.4 });
+          this.shakeAt(e.x, e.z, 0.35);
+          this.sound("heavy_hit", e.x, e.z);
+          break;
+        case "resonator":
+          // Rings out: a violet shock and the floor around it shattering (the floorCrack/floorCrumble events follow).
+          fx.boom(e.x, e.z, e.radius, [rgb(RESONATOR[0]), rgb(RESONATOR[1])], 0x9a7cff);
+          fx.wave(e.x, e.z, e.floorRadius, 0xd8ccff, 0.6, true);
+          p.emit(e.x, 1.4, e.z, { n: 90, spd: 9, up: 0.8, vy: 2, col: rgb(RESONATOR[0]), col2: rgb(RESONATOR[1]), life: 1, size: 0.55, drag: 1.4, grav: 7, jit: 1 });
+          fx.light(e.x, 1.6, e.z, 0x9a7cff, 260, 0.6);
+          this.shakeAt(e.x, e.z, 0.7);
+          this.sound("orb_break", e.x, e.z);
+          this.sound("floor_collapse", e.x, e.z, 0.8);
+          break;
         case "orbBreak": {
-          fx.boom(0, 0, 2.2, GOLDEN, GOLD);
-          this.sound("orb_break", 0, 0);
+          fx.boom(e.x, e.z, 2.2, GOLDEN, GOLD);
+          this.sound("orb_break", e.x, e.z);
           const u = unit(e.by);
           if (!u) break;
           overlay.floatText(u.x, 2.9, u.z, `+${e.heal}`, "#7dffa0", true);

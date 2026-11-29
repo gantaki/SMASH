@@ -39,6 +39,7 @@ const SWATCH: Record<SurfaceKind, string> = {
   water: "#468cc8",
   mud: "#543a22",
   glass: "#d2f0f8",
+  tempered: "#16344a",
   grate: "#3a4048",
   hot: "#a8361a",
   conveyor: "#ffce3c",

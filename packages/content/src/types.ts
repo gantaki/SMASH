@@ -42,6 +42,11 @@ export interface OnHit {
    * stack for `burstDamage` each, on top of that blow's damage. Burns, zones and slams do not spend them.
    */
   mark?: { maxStacks: number; duration: number; burstDamage: number };
+  /**
+   * Quills left stuck in the target: this many stacks of the source champion's `barbs` (Champion.barbs) are added
+   * (status `quills`). The next slam the same champion causes drives them in and spends them all.
+   */
+  barbs?: number;
 }
 
 /** How a projectile looks; the client turns this into meshes and particles. */
@@ -51,6 +56,12 @@ export interface ProjectileVisual {
   /** Core radius in meters (the glow is drawn larger). */
   size: number;
   heavy?: boolean;
+  /**
+   * "quill": drawn as a quill flying point first instead of a glowing ball, with no halo: a long tip in `glow` on a short
+   * root in `core`, `size` its thickest radius and `length` its length in meters.
+   */
+  shape?: "quill";
+  length?: number;
 }
 
 export interface ProjectileSpec {
@@ -68,6 +79,22 @@ export interface ProjectileSpec {
   ricochet?: number;
   /** Flies on through the units it hits (each is hit once); obstacles still stop it. */
   pierce?: boolean;
+  /**
+   * Damage to the wall, obstacle or section of the arena wall that stops it, when that is not the damage of its hit
+   * (a volley of many shots would otherwise open the wall behind the very enemy it is about to throw into it).
+   */
+  structureDamage?: number;
+}
+
+/**
+ * Several projectiles from one shot, `spreadDeg` apart, laid out around the direction of the aim (one of them flies
+ * along it; with an even count the extra one is on one side). `count` × `spreadDeg` = 360 is a ring all round.
+ */
+export interface FanSpec {
+  count: number;
+  spreadDeg: number;
+  /** A unit is hit by one projectile of the volley at most; the rest fly through it. Without it every one that touches hits. */
+  onePerTarget?: boolean;
 }
 
 /** Sound ids resolved by the client (apps/client/src/audio). */
@@ -139,6 +166,11 @@ export type CompanionInteraction =
 
 export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   kind: "projectile";
+  /**
+   * The caster's own companion, if it lies as cover when this goes off, fires this volley from where it lies at the
+   * same moment, aimed the same way: a second centre for a ring.
+   */
+  companionEcho?: { fan: FanSpec; projectile: ProjectileSpec };
   /** Hook: draws a chain, pulls crates to the caster. */
   hook?: boolean;
   /**
@@ -146,6 +178,8 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
    * at the cursor as it is then. Nothing else can be started until the volley is out; a stun or a shove cuts it short.
    */
   burst?: { count: number; interval: number };
+  /** Every shot is a fan (or a ring) of projectiles instead of one. */
+  fan?: FanSpec;
   throughCompanion?: CompanionInteraction;
 }
 
@@ -448,6 +482,50 @@ export interface TrapAbility extends AbilityCommon {
 }
 
 /**
+ * Curls up and spins on the spot for `windup` seconds, then rolls along the ground toward the aim point as it is at
+ * that moment (`minRange`..`maxRange`). The spin is the telegraph, and part of the ability: the cooldown is paid when
+ * the button is pressed, so it cannot be started and dropped for free. The first enemy in the way takes onHit, thrown
+ * the way the roll goes, and the roll ends there. It stops at anything solid, passes over holes like any ground dash,
+ * and ending on one is a fall. From the start of the spin to the end of the roll the caster is under `guard`.
+ */
+export interface RollAbility extends AbilityCommon {
+  kind: "roll";
+  windup: number;
+  minRange: number;
+  maxRange: number;
+  /** Seconds the full distance takes. */
+  duration: number;
+  /** Fraction of damage not taken from the start of the spin to the end of the roll (status `guard`). */
+  guard: number;
+  onHit: OnHit;
+  cratePush?: number;
+  /**
+   * Rolling into the caster's own companion while it lies as cover sends it off the way the roll goes (its command's
+   * `launch`), and the roll carries on behind it.
+   */
+  launchCompanion?: boolean;
+}
+
+/**
+ * A stance: for `duration` the caster turns its guarded side to the aim (`halfAngleDeg` either side of its facing).
+ * A direct hit that comes from inside that arc takes `reduction` less off, and is answered with the `retaliate` volley
+ * along the facing, at most once per `interval`. Ground strikes come from below and are not turned; burns, zones and
+ * slams have no direction. The caster cannot attack or cast meanwhile, walks at `moveMultiplier` and turns at
+ * `turnRateDeg`, so the stance can be walked round. Cancelling (C) drops it.
+ */
+export interface BristleAbility extends AbilityCommon {
+  kind: "bristle";
+  duration: number;
+  moveMultiplier: number;
+  halfAngleDeg: number;
+  /** Fraction of a hit's damage not taken. */
+  reduction: number;
+  /** Degrees per second. */
+  turnRateDeg: number;
+  retaliate: { interval: number; fan: FanSpec; projectile: ProjectileSpec };
+}
+
+/**
  * Puts status effects on the caster, and on every ally within `radius` (0: the caster alone). `cleanse` first removes
  * control and debuffs from all of them. A haste sprint, a team shield, a purge: all data, no new sim code.
  */
@@ -488,6 +566,8 @@ export type Ability =
   | RecoilAbility
   | ReflectAbility
   | TrapAbility
+  | RollAbility
+  | BristleAbility
   | BuffAbility
   | CompanionCommandAbility;
 
@@ -518,7 +598,14 @@ export type CompanionCommand =
    * Flies to the point and becomes a gravity well for `duration`: enemies within `radius` drift toward it at
    * `unitPull` m/s, crates are flung toward it at `cratePull` m/s (and hit enemies on the way, like any flying crate).
    */
-  | { kind: "well"; maxRange: number; duration: number; radius: number; unitPull: number; cratePull: number };
+  | { kind: "well"; maxRange: number; duration: number; radius: number; unitPull: number; cratePull: number }
+  /**
+   * Runs to the point and curls up there as solid cover for `coverTime` (it blocks movement and enemy shots, and a body
+   * thrown into it is a slam). `launch`: its owner can send it off while it lies there (RollAbility.launchCompanion): it
+   * rolls `distance` meters straight at `speed` m/s, enemies it runs into take `onHit` thrown the way it rolls, and it
+   * lies again for the cover time it had left.
+   */
+  | { kind: "post"; maxRange: number; coverTime: number; launch?: { distance: number; speed: number; onHit: OnHit } };
 
 export interface CompanionDef {
   id: string;
@@ -535,6 +622,8 @@ export interface CompanionDef {
   follow: { angleDeg: number; distance: number };
   attack: CompanionAttack;
   command: CompanionCommand;
+  /** A body slammed into it while it lies as cover takes rules.spikes.slamDamage on top, like a spiked wall. */
+  spiked?: boolean;
   /** While it is on the field it sees veiled champions and hidden traps within this many meters (an eye that misses nothing). */
   revealRange?: number;
   color: string;
@@ -545,6 +634,20 @@ export interface CompanionDef {
  * The core numbers that define a champion's body. Everything else about a champion is its abilities.
  * Keep this list short: a new stat must be read by the sim and be visible to players.
  */
+/**
+ * Quills a champion leaves stuck in its enemies (OnHit.barbs, status `quills`): up to `maxStacks`, each hit refreshing
+ * them to `duration`. A slam that champion causes (its shove, its companion's, its crate's) drives them all in: per stack
+ * `slamDamage` more damage, `slamStun` more seconds of stun, and `structureFactor` more of the slam's damage to what the
+ * body is thrown into.
+ */
+export interface BarbsSpec {
+  maxStacks: number;
+  duration: number;
+  slamDamage: number;
+  slamStun: number;
+  structureFactor: number;
+}
+
 export interface ChampionStats {
   /** Health pool. Reference: squishy 170, average 195, tank 220. */
   hp: number;
@@ -578,6 +681,8 @@ export interface Champion {
   particles: readonly [string, string];
   abilities: Partial<Record<AbilitySlot, Ability>>;
   companion?: CompanionDef;
+  /** Quills this champion leaves stuck in its enemies, if its hits carry OnHit.barbs. */
+  barbs?: BarbsSpec;
   bot: BotProfile;
 }
 
@@ -588,9 +693,27 @@ export interface Vec2Data {
 
 export type ObstacleDef =
   /** Pillar. Blocks movement, projectiles and sight. Takes a lot of punishment, then breaks for the rest of the round. */
-  | { kind: "stone"; x: number; z: number; radius: number; hp: number }
+  | {
+      kind: "stone";
+      x: number;
+      z: number;
+      radius: number;
+      hp: number;
+      /** A crystal resonator (an arena objective): when it breaks it rings out, shoving everyone near it and shattering the floor around it (rules.resonator). */
+      resonator?: boolean;
+    }
   /** Low wooden barrier (oriented box): blocks movement and projectiles, not sight. Once broken it is gone for the round. rotDeg 0 = long side along x. */
-  | { kind: "wood"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number; hp: number }
+  | {
+      kind: "wood";
+      x: number;
+      z: number;
+      halfWidth: number;
+      halfDepth: number;
+      rotDeg: number;
+      hp: number;
+      /** Drawn as a glass pane instead of planks. Same rules as wood: presentation only. */
+      glass?: boolean;
+    }
   /**
    * Concrete wall (oriented box, taller than a champion). Blocks movement, projectiles and **sight**: an enemy behind
    * it is in the fog of war (rules.vision). Very tough; goes for the rest of the round when broken or when its floor drops.
@@ -610,7 +733,7 @@ export type ObstacleDef =
  * What a floor tile is made of. Stone is the default everywhere; the others are laid out by patches (the training
  * range's mechanics lab for now, GAME_DESIGN §2.6). Effects apply to whatever has its centre over the tile and is on the ground.
  */
-export type SurfaceKind = "stone" | "ice" | "water" | "mud" | "glass" | "grate" | "hot" | "conveyor" | "grass" | "pit";
+export type SurfaceKind = "stone" | "ice" | "water" | "mud" | "glass" | "tempered" | "grate" | "hot" | "conveyor" | "grass" | "pit";
 
 export interface SurfaceDef {
   nameRu: string;
@@ -661,12 +784,24 @@ export interface JumpPadDef {
   airTime: number;
 }
 
-/** A layout that replaces the arena's own obstacles and paints its floor: the training range's mechanics lab. */
-export interface LabConfig {
+/**
+ * What stands on the floor and what the floor is made of: an arena's own layout (`arenas`), or the training range's
+ * mechanics lab. The floor's shape (rings of tiles, the wall) is the same for every layout (`arena`).
+ */
+export interface LayoutConfig {
   surfaces: readonly SurfacePatch[];
   obstacles: readonly ObstacleDef[];
   portals: readonly PortalDef[];
   pads: readonly JumpPadDef[];
+}
+
+/** The training range's mechanics lab (GAME_DESIGN §2.6). */
+export type LabConfig = LayoutConfig;
+
+/** An arena a match can be played on (GAME_DESIGN §2.7): a name for the menu and a layout. */
+export interface ArenaLayout extends LayoutConfig {
+  nameRu: string;
+  descriptionRu: string;
 }
 
 /**
@@ -852,6 +987,18 @@ export interface MatchRules {
   spikes: { slamDamage: number };
   /** Powder barrel (explosive crate): burns `fuse` s once broken, then blows up. */
   barrel: { fuse: number; radius: number; onHit: OnHit; structureDamage: number; floorRadius: number; floorDamage: number };
+  /**
+   * The orb is shoved by whatever shoves (an on-hit knockback) and pulled by hooks. It slides `distanceFactor` × the
+   * knockback distance (a pull brings it `stopDistance` from the puller), slowing at `friction` m/s², and bounces off
+   * walls (`bounce`: share of the speed kept). It hovers: holes do not matter. Faster than `hitSpeed` it rams the first
+   * enemy of whoever moved it (`hit`) and keeps `keepAfterHit` of its speed.
+   */
+  orbPush: { distanceFactor: number; friction: number; bounce: number; hitSpeed: number; hit: OnHit; keepAfterHit: number };
+  /**
+   * A crystal resonator breaking: everyone within `radius` is hit (both teams: it takes no side), structures take
+   * `structureDamage`, and every tile within `floorRadius` takes `floorDamage`.
+   */
+  resonator: { radius: number; onHit: OnHit; structureDamage: number; floorRadius: number; floorDamage: number };
 }
 
 /** Runtime multipliers for feel tuning (training mode panel). 1 everywhere in real matches. */

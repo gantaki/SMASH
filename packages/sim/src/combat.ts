@@ -6,7 +6,24 @@ import { floorTiles, rimPenetration, rimPoint, solidAt, tileAt } from "./floor.t
 import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
 import { surfaceAt, tileIndestructible } from "./surfaces.ts";
 import { championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
-import { addMark, applyStatus, applyStatuses, clearStatuses, hasStatus, isInvulnerable, isUnstoppable, markStacks, removeStatus, stanceAbility, statusOf } from "./status.ts";
+import {
+  addBarbs,
+  addMark,
+  applyStatus,
+  barbStacks,
+  applyStatuses,
+  clearStatuses,
+  damageTaken,
+  endRoll,
+  hasStatus,
+  inBristleArc,
+  isInvulnerable,
+  isUnstoppable,
+  markStacks,
+  removeStatus,
+  stanceAbility,
+  statusOf,
+} from "./status.ts";
 
 export type Target = Unit | "orb";
 
@@ -17,10 +34,11 @@ const HELD_GAP = 0.15;
 /** Where a released crate goes when the spot in front is taken: angles from the facing, tried in this order. */
 const RELEASE_TURNS = [0, Math.PI / 2, -Math.PI / 2, Math.PI, Math.PI / 4, -Math.PI / 4, (3 * Math.PI) / 4, (-3 * Math.PI) / 4];
 
-const clearGroundDash = (t: Unit): void => {
+const clearGroundDash = (ctx: Ctx, t: Unit): void => {
   if (t.kind === "champion") {
     t.dash = null;
     t.scurry = null;
+    endRoll(ctx, t);
   }
 };
 
@@ -29,8 +47,15 @@ export interface HurtOptions {
   dot?: boolean;
   /** A blow, though `dot` (a slam, a flying crate, a counter punish): it still ends a veil, as a direct hit does. */
   blow?: boolean;
-  /** Where the hit physically comes from, if it has a direction. Reported in the damage event for presentation. */
+  /**
+   * Where the hit physically comes from, if it has a direction. Reported in the damage event for presentation, and
+   * it decides which side of a bristling champion the hit lands on.
+   */
   from?: { x: number; z: number };
+  /** A ground strike (a blast, a line along the floor, a leap landing, a trap): it comes from below, so no stance turns it. */
+  ground?: boolean;
+  /** Leaves no quills (OnHit.barbs): another shot of the same spray already left its one in this target. */
+  noBarbs?: boolean;
 }
 
 const fighting = (ctx: Ctx): boolean => ctx.state.phase === "fight";
@@ -79,7 +104,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     if (!orb.alive) return false;
     orb.hp -= damage;
     orb.lastHitter = creditId;
-    events.push({ t: "damage", target: -1, targetKind: "orb", source: creditId, amount: damage, absorbed: 0, x: orb.x, z: orb.z, dot, ...origin });
+    events.push({ t: "damage", target: -1, targetKind: "orb", source: creditId, amount: damage, absorbed: 0, reduced: 0, x: orb.x, z: orb.z, dot, ...origin });
     if (orb.hp <= 0) breakOrb(ctx);
     return true;
   }
@@ -93,10 +118,15 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // Invulnerable (or braced): nothing gets through.
   if (target.kind === "companion" && isInvulnerable(target)) return false;
 
+  // Damage reduction (a guard, a bristling back): what is left of the hit is what everything below works with.
+  const full = damage;
+  damage *= damageTaken(target, opts);
+  const reduced = full - damage;
+
   if (target.kind === "companion") {
     target.revealUntil = until;
     target.hp -= damage;
-    events.push({ t: "damage", target: target.id, targetKind: "companion", source: creditId, amount: damage, absorbed: 0, x: target.x, z: target.z, dot, ...origin });
+    events.push({ t: "damage", target: target.id, targetKind: "companion", source: creditId, amount: damage, absorbed: 0, reduced, x: target.x, z: target.z, dot, ...origin });
     if (credit && credit.team !== target.team) addEnergy(credit, damage * rules.energy.perCompanionDamage);
     if (target.hp <= 0) companionDie(ctx, target, credit);
     return true;
@@ -109,6 +139,9 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     counterHit(ctx, target, source);
     return false;
   }
+
+  // A hit in a bristling back is answered with a volley (units.ts fires it, on the stance's own clock).
+  if (source && source.team !== target.team && inBristleArc(target, opts)) target.retaliate.pending = true;
 
   let absorbed = 0;
   const shield = statusOf(target, "shield");
@@ -123,7 +156,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   target.hp -= damage;
   target.revealUntil = until;
   target.lastHurtAt = state.roundTime;
-  events.push({ t: "damage", target: target.id, targetKind: "champion", source: creditId, amount: damage, absorbed, x: target.x, z: target.z, dot, ...origin });
+  events.push({ t: "damage", target: target.id, targetKind: "champion", source: creditId, amount: damage, absorbed, reduced, x: target.x, z: target.z, dot, ...origin });
   if (credit && credit !== target) addEnergy(credit, damage * rules.energy.perDamage);
   if (target.hp <= 0) {
     target.hp = 0;
@@ -212,23 +245,63 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   u.leap = null;
   u.dash = null;
   u.scurry = null;
+  u.roll = null;
+  u.retaliate = { pending: false, timer: 0 };
   u.brace = null;
   clearStatuses(u);
   u.buffer = [];
   ctx.events.push({ t: "death", unit: u.id });
 }
 
+/** Starting speed that slides the orb `distance` before its friction stops it. */
+const orbLaunchSpeed = (distance: number): number => Math.sqrt(2 * rules.orbPush.friction * Math.max(0, distance));
+
+function creditOrb(ctx: Ctx, source: Unit | null): void {
+  const orb = ctx.state.orb;
+  const credit = creditOf(ctx.state, source ?? undefined);
+  orb.pusher = credit?.id ?? -1;
+  orb.pusherTeam = source ? source.team : -1;
+}
+
+/** Sends the orb sliding along (nx, nz) for about `distance` (it bounces off whatever is in the way). */
+export function shoveOrb(ctx: Ctx, nx: number, nz: number, distance: number, source: Unit | null): void {
+  const orb = ctx.state.orb;
+  if (!orb.alive) return;
+  const v = orbLaunchSpeed(distance);
+  orb.vx = nx * v;
+  orb.vz = nz * v;
+  creditOrb(ctx, source);
+  ctx.events.push({ t: "orbShove", x: orb.x, z: orb.z, vx: orb.vx, vz: orb.vz });
+}
+
+/** Drags the orb toward (x, z), to stop `stopDistance` short of it. */
+export function pullOrb(ctx: Ctx, x: number, z: number, stopDistance: number, source: Unit | null): void {
+  const orb = ctx.state.orb;
+  if (!orb.alive) return;
+  const dx = x - orb.x;
+  const dz = z - orb.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 1e-6) return;
+  // Stops with its edge `stopDistance` from the puller's centre, as a pulled champion does with its own.
+  const v = orbLaunchSpeed(d - stopDistance - orb.radius);
+  orb.vx = (dx / d) * v;
+  orb.vz = (dz / d) * v;
+  creditOrb(ctx, source);
+  ctx.events.push({ t: "orbShove", x: orb.x, z: orb.z, vx: orb.vx, vz: orb.vz });
+}
+
 function breakOrb(ctx: Ctx): void {
   const { state, events } = ctx;
   const orb = state.orb;
   orb.alive = false;
+  orb.vx = orb.vz = 0;
   orb.nextAt = state.roundTime + arena.orb.respawnDelay;
   const winner = championById(state, orb.lastHitter);
   if (winner && !winner.dead) {
     winner.hp = Math.min(winner.maxHp, winner.hp + arena.orb.reward.heal);
     addEnergy(winner, arena.orb.reward.energy);
   }
-  events.push({ t: "orbBreak", by: winner && !winner.dead ? winner.id : -1, heal: arena.orb.reward.heal, energy: arena.orb.reward.energy });
+  events.push({ t: "orbBreak", by: winner && !winner.dead ? winner.id : -1, heal: arena.orb.reward.heal, energy: arena.orb.reward.energy, x: orb.x, z: orb.z });
 }
 
 // ---------- status effects (status.ts) ----------
@@ -256,7 +329,7 @@ export function knock(
   carried = false,
 ): void {
   if (!movable(t)) return;
-  clearGroundDash(t);
+  clearGroundDash(ctx, t);
   const weight = t.kind === "champion" && !carried ? getChampion(t.champion).stats.weight : 1;
   // Ice carries a shove further, mud cuts it short (the surface where the shove starts). A carry keeps pace with
   // the charge that carries it, so neither weight nor the floor changes it.
@@ -281,7 +354,7 @@ export function knock(
  */
 export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: number, duration: number, source = -1): void {
   if (!movable(t)) return;
-  clearGroundDash(t);
+  clearGroundDash(ctx, t);
   const dx = toX - t.x;
   const dz = toZ - t.z;
   const d = Math.hypot(dx, dz) || 1;
@@ -322,7 +395,8 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       t.z = u.z + nz * min;
       const source = f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null;
       hurt(ctx, u, rules.slam.structureDamage, source, { dot: true, blow: true });
-      slam(ctx, t, nx, nz, null, -1);
+      // A curled-up hoglet is a spiked wall.
+      slam(ctx, t, nx, nz, null, -1, companionDefOf(ctx, u)?.spiked ? rules.spikes.slamDamage : 0);
       return;
     }
     const wall = rimPenetration(ctx.state, t.x, t.z, arena.wallMargin);
@@ -348,29 +422,47 @@ function bounceOffBumper(ctx: Ctx, t: Unit, nx: number, nz: number, o: Obstacle)
   ctx.events.push({ t: "bumper", id: o.id, unit: t.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius });
 }
 
-/** `rimSegment`: the section of the arena wall that was hit, or -1 when it was an obstacle. */
-function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | null, rimSegment: number): void {
+const companionDefOf = (ctx: Ctx, c: CompanionUnit) => {
+  const owner = championById(ctx.state, c.owner);
+  return owner ? getChampion(owner.champion).companion : undefined;
+};
+
+/** `rimSegment`: the section of the arena wall that was hit, or -1 when it was an obstacle. `spiked`: extra damage of what it hit. */
+function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | null, rimSegment: number, spiked = 0): void {
   const f = t.forced!;
   t.forced = null;
   // A carry that ends against something next to a hole: the fall is the carrier's, as at the normal end of moveForced.
   if (f.skim) t.draggedBy = f.source;
   const source = f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null;
+  // The thrower's quills stuck in the body are driven in: a harder knock on the wall, a harder slam, a longer stun.
+  const barbs = barbsDriven(ctx, t, f.source);
   // The body breaks what it is thrown into: the next shove the same way may go through.
-  if (obstacle) damageObstacle(ctx, obstacle, rules.slam.structureDamage);
-  if (rimSegment >= 0) damageRim(ctx, rimSegment, rules.slam.structureDamage, t.x - nx * t.radius, t.z - nz * t.radius);
+  const structure = rules.slam.structureDamage * barbs.structure;
+  if (obstacle) damageObstacle(ctx, obstacle, structure);
+  if (rimSegment >= 0) damageRim(ctx, rimSegment, structure, t.x - nx * t.radius, t.z - nz * t.radius);
   if (obstacle?.kind === "crate") {
     obstacle.vx -= nx * rules.slam.crateImpulse;
     obstacle.vz -= nz * rules.slam.crateImpulse;
     obstacle.pusher = f.source;
     obstacle.pusherTeam = source ? source.team : -1;
   }
-  ctx.events.push({ t: "slam", unit: t.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius });
-  stun(ctx, t, f.slamStun, source);
+  ctx.events.push({ t: "slam", unit: t.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius, stacks: barbs.stacks });
+  stun(ctx, t, f.slamStun + barbs.stun, source);
   // Inside a Colosseum the wall hits back harder.
   let factor = 1;
   for (const a of ctx.state.arenas) if (Math.hypot(t.x - a.x, t.z - a.z) < a.radius) factor = Math.max(factor, a.slamMultiplier);
-  const spikes = obstacle?.kind === "spikes" ? rules.spikes.slamDamage : 0;
-  hurt(ctx, t, (rules.slam.damage + f.slamDamage + spikes) * factor, source, { dot: true, blow: true });
+  const spikes = obstacle?.kind === "spikes" ? rules.spikes.slamDamage : spiked;
+  hurt(ctx, t, (rules.slam.damage + f.slamDamage + spikes + barbs.damage) * factor, source, { dot: true, blow: true });
+}
+
+/** What the quills `thrower` left in `t` add to a slam (Champion.barbs), spending them; nothing when there are none. */
+function barbsDriven(ctx: Ctx, t: Unit, thrower: number): { stacks: number; damage: number; stun: number; structure: number } {
+  const owner = thrower >= 0 ? championById(ctx.state, thrower) : undefined;
+  const spec = owner ? getChampion(owner.champion).barbs : undefined;
+  const stacks = owner ? barbStacks(t, owner.id) : 0;
+  if (!spec || stacks <= 0) return { stacks: 0, damage: 0, stun: 0, structure: 1 };
+  removeStatus(ctx, t, "quills", "consumed");
+  return { stacks, damage: stacks * spec.slamDamage, stun: stacks * spec.slamStun, structure: 1 + stacks * spec.structureFactor };
 }
 
 /**
@@ -383,13 +475,26 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   const owner = creditOf(ctx.state, source ?? undefined)?.id ?? -1;
   const stacks = bonus > 0 && target !== "orb" ? markStacks(target, owner) : 0;
   if (!hurt(ctx, target, onHit.damage + bonus, source, { ...opts, from: opts.from ?? { x: ox, z: oz } })) return false;
-  if (target === "orb") return true;
+  if (target === "orb") {
+    // What shoves a champion shoves the orb; a hook drags it in.
+    const orb = ctx.state.orb;
+    if (onHit.pull) pullOrb(ctx, ox, oz, onHit.pull.stopDistance, source);
+    else if (onHit.knockback) {
+      const dx = orb.x - ox;
+      const dz = orb.z - oz;
+      const d = Math.hypot(dx, dz);
+      if (d > 1e-6) shoveOrb(ctx, dx / d, dz / d, onHit.knockback.distance * rules.orbPush.distanceFactor, source);
+    }
+    return true;
+  }
   if (bonus > 0) {
     ctx.events.push({ t: "markBurst", unit: target.id, source: owner, stacks, amount: bonus, x: target.x, z: target.z });
     removeStatus(ctx, target, "mark", "consumed");
   }
   if (onHit.mark) addMark(ctx, target, onHit.mark, source);
   applyStatuses(ctx, target, onHit.status, { source });
+  // Before the shove: a slam it ends in drives in the quill this hit just left, too.
+  if (onHit.barbs && !opts.noBarbs) addBarbs(ctx, target, onHit.barbs, source);
   if (onHit.pull) pull(ctx, target, ox, oz, onHit.pull.stopDistance, onHit.pull.duration, creditOf(ctx.state, source ?? undefined)?.id ?? -1);
   if (onHit.knockback) {
     const dx = target.x - ox;
@@ -443,6 +548,7 @@ export function damageObstacle(ctx: Ctx, o: Obstacle, damage: number): void {
     o.vx = o.vz = 0;
     ctx.events.push({ t: "obstacleBreak", id: o.id, kind: o.kind, x: o.x, z: o.z });
     if (o.kind === "wall") removeObstacle(ctx, o);
+    if (o.resonator) ringResonator(ctx, o);
   } else {
     ctx.events.push({ t: "obstacleHit", id: o.id, kind: o.kind, x: o.x, z: o.z });
   }
@@ -534,6 +640,22 @@ export function pushCrates(ctx: Ctx, x: number, z: number, radius: number, speed
     c.pusher = credit?.id ?? -1;
     c.pusherTeam = pusher.team;
   }
+}
+
+/**
+ * A crystal resonator breaks and rings out: everyone near it is hurt and thrown away from it (both teams, and nobody
+ * is credited: it is the arena's), structures around it crack, and the floor around it shatters: glass drops, stone
+ * cracks.
+ */
+export function ringResonator(ctx: Ctx, o: Obstacle): void {
+  const cfg = rules.resonator;
+  ctx.events.push({ t: "resonator", id: o.id, x: o.x, z: o.z, radius: cfg.radius, floorRadius: cfg.floorRadius });
+  for (const u of ctx.state.units) {
+    if (u.dead || Math.hypot(u.x - o.x, u.z - o.z) >= cfg.radius + u.radius * rules.areaBodyFactor) continue;
+    applyOnHit(ctx, u, cfg.onHit, null, o.x, o.z, { dot: true, blow: true, from: { x: o.x, z: o.z } });
+  }
+  damageStructuresInArea(ctx, o.x, o.z, cfg.radius, cfg.structureDamage);
+  damageFloor(ctx, o.x, o.z, cfg.floorRadius, cfg.floorDamage);
 }
 
 /**

@@ -1,8 +1,18 @@
 // React hook managing the WebRTC P2P room lifecycle (create/join by /r/CODE, ready, match start, rematch, ping).
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ChampionId } from "@smash/content";
-import { generateRoomCode, isRoomCode, resolvePeerRole, type PeerControlMessage } from "@smash/protocol";
+import { isArenaId, type ArenaId, type ChampionId } from "@smash/content";
+import {
+  chatReaches,
+  generateRoomCode,
+  isRoomCode,
+  resolvePeerRole,
+  createChatLimiter,
+  sanitizeChatPacket,
+  sanitizePlayerName,
+  type ChatPacket,
+  type PeerControlMessage,
+} from "@smash/protocol";
 import { createP2PRoom, type P2PRoom } from "./p2p.ts";
 import {
   EMPTY_REMATCH,
@@ -29,9 +39,14 @@ export interface ActiveOnlineMatch {
   seed: number;
   hostChampion: ChampionId;
   guestChampion: ChampionId;
+  arena: ArenaId;
   role: "host" | "guest";
   room: P2PRoom;
 }
+
+/** In a 1v1 room the host plays team 0 and the guest team 1. */
+const selfTeam = (role: "host" | "guest" | null): 0 | 1 => (role === "guest" ? 1 : 0);
+const peerTeam = (role: "host" | "guest" | null): 0 | 1 => (role === "guest" ? 0 : 1);
 
 export function codeFromUrl(): string | null {
   const m = location.pathname.match(/^\/r\/([A-Za-z0-9]+)\/?$/);
@@ -39,7 +54,9 @@ export function codeFromUrl(): string | null {
   return code && isRoomCode(code) ? code : null;
 }
 
-export function useOnlineRoom(initialChampion: ChampionId) {
+export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "classic") {
+  const arenaRef = useRef(arena);
+  arenaRef.current = arena;
   const [name] = useState(() => `Игрок${Math.floor(Math.random() * 900 + 100)}`);
   const [code, setCode] = useState<string | null>(null);
   const [status, setStatus] = useState<OnlineStatus>("idle");
@@ -63,6 +80,7 @@ export function useOnlineRoom(initialChampion: ChampionId) {
   const activeMatchRef = useRef<ActiveOnlineMatch | null>(activeMatch);
   const rematchRef = useRef(rematchState);
   const pingListenerRef = useRef<((ms: number | null) => void) | null>(null);
+  const chatListenerRef = useRef<((packet: ChatPacket, from: string) => void) | null>(null);
 
   meRef.current = me;
   opponentRef.current = opponent;
@@ -74,7 +92,8 @@ export function useOnlineRoom(initialChampion: ChampionId) {
     const seed = (Math.random() * 0xffffffff) >>> 0;
     const hostChampion = meRef.current.champion;
     const guestChampion = opp.champion;
-    room.sendControl({ t: "matchStart", seed, hostChampion, guestChampion });
+    const arena = arenaRef.current;
+    room.sendControl({ t: "matchStart", seed, hostChampion, guestChampion, arena });
     const nextMe = { ...meRef.current, ready: false };
     meRef.current = nextMe;
     setMe(nextMe);
@@ -83,7 +102,7 @@ export function useOnlineRoom(initialChampion: ChampionId) {
     setOpponent(nextOpp);
     rematchRef.current = EMPTY_REMATCH;
     setRematchState(EMPTY_REMATCH);
-    setActiveMatch({ seed, hostChampion, guestChampion, role: "host", room });
+    setActiveMatch({ seed, hostChampion, guestChampion, arena, role: "host", room });
   }, []);
 
   const clearPing = useCallback(() => {
@@ -187,7 +206,7 @@ export function useOnlineRoom(initialChampion: ChampionId) {
             const champion = isPlayableChampionId(msg.champion) ? msg.champion : (opponentRef.current?.champion ?? "pyra");
             const opp: OnlinePlayer = {
               id: fromId,
-              name: msg.name,
+              name: sanitizePlayerName(msg.name),
               champion,
               ready: msg.ready,
             };
@@ -212,7 +231,7 @@ export function useOnlineRoom(initialChampion: ChampionId) {
           const champion = isPlayableChampionId(msg.champion) ? msg.champion : (prev?.champion ?? "pyra");
           const opp: OnlinePlayer = {
             id: fromId,
-            name: msg.name,
+            name: sanitizePlayerName(msg.name),
             champion,
             ready: msg.ready,
           };
@@ -244,6 +263,7 @@ export function useOnlineRoom(initialChampion: ChampionId) {
             seed: msg.seed,
             hostChampion: msg.hostChampion,
             guestChampion: msg.guestChampion,
+            arena: msg.arena && isArenaId(msg.arena) ? msg.arena : "classic",
             role: "guest",
             room,
           });
@@ -272,6 +292,18 @@ export function useOnlineRoom(initialChampion: ChampionId) {
           rematchRef.current = EMPTY_REMATCH;
           setRematchState(EMPTY_REMATCH);
         }
+      });
+
+      // A flood from the peer is dropped here, before it can re-render the app.
+      const chatLimiter = createChatLimiter();
+      room.onChat((raw, fromId) => {
+        if (roomRef.current !== room) return;
+        const opp = opponentRef.current;
+        if (!opp || opp.id !== fromId) return;
+        if (!chatLimiter.take(performance.now())) return;
+        const packet = sanitizeChatPacket(raw);
+        if (!packet || !chatReaches(packet.channel, peerTeam(roleRef.current), selfTeam(roleRef.current))) return;
+        chatListenerRef.current?.(packet, opp.name);
       });
 
       room.onPing((p) => {
@@ -409,6 +441,18 @@ export function useOnlineRoom(initialChampion: ChampionId) {
     pingListenerRef.current = fn;
   }, []);
 
+  const setChatListener = useCallback((fn: ((packet: ChatPacket, from: string) => void) | null) => {
+    chatListenerRef.current = fn;
+  }, []);
+
+  /** Sends a chat message to the peer if it is for them (a team message never leaves for the other team). */
+  const sendChat = useCallback((packet: ChatPacket) => {
+    const room = roomRef.current;
+    if (!room || !opponentRef.current) return;
+    if (!chatReaches(packet.channel, selfTeam(roleRef.current), peerTeam(roleRef.current))) return;
+    room.sendChat(packet);
+  }, []);
+
   return {
     code,
     status,
@@ -428,6 +472,8 @@ export function useOnlineRoom(initialChampion: ChampionId) {
     requestRematch,
     clearActiveMatch,
     setPingListener,
+    setChatListener,
+    sendChat,
   };
 }
 

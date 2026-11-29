@@ -2,7 +2,7 @@
 // Exposes typed channels matching packages/protocol so the transport can be swapped later.
 
 import { joinRoom, type JsonValue, type Room } from "trystero";
-import type { NetInput, PeerControlMessage, PingPacket } from "@smash/protocol";
+import type { ChatPacket, NetInput, PeerControlMessage, PingPacket } from "@smash/protocol";
 import type { GameSnapshot, KillCamPacket } from "./reconcile.ts";
 
 const APP_ID = "smash-arena-p2p-v1";
@@ -43,6 +43,9 @@ export interface P2PRoom {
   /** Host → guest when a round is decided: the replay for the kill cam. Untrusted on arrival: check with isReplay(). */
   sendKillCam(packet: KillCamPacket): void;
   onKillCam(fn: (packet: unknown, fromId: string) => void): () => void;
+  /** In-match chat. Untrusted on arrival: check with sanitizeChatPacket(). */
+  sendChat(packet: ChatPacket): void;
+  onChat(fn: (packet: unknown, fromId: string) => void): () => void;
   sendPing(p: PingPacket): void;
   onPing(fn: (p: PingPacket, fromId: string) => void): () => void;
   sendPong(p: PingPacket): void;
@@ -95,6 +98,7 @@ export function createP2PRoom(code: string): P2PRoom {
   const input = makeChannel<NetInput>(room, "inp");
   const snap = makeChannel<GameSnapshot>(room, "snap");
   const killCam = makeChannel<KillCamPacket>(room, "kcam");
+  const chat = makeChannel<ChatPacket>(room, "chat");
   const ping = makeChannel<PingPacket>(room, "ping");
   const pong = makeChannel<PingPacket>(room, "pong");
 
@@ -194,6 +198,8 @@ export function createP2PRoom(code: string): P2PRoom {
     onSnap: snap.on,
     sendKillCam: killCam.send,
     onKillCam: killCam.on,
+    sendChat: chat.send,
+    onChat: chat.on,
     sendPing: ping.send,
     onPing: ping.on,
     sendPong: pong.send,
@@ -226,6 +232,7 @@ export function createP2PRoom(code: string): P2PRoom {
       input.dispose();
       snap.dispose();
       killCam.dispose();
+      chat.dispose();
       ping.dispose();
       pong.dispose();
       joinListeners.clear();

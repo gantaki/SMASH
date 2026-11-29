@@ -91,7 +91,10 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
   orange, no red, no gold, no yellow, no green, no brown."
 - Quill: "Colours: bone white, venom magenta (#e455c8) and blackened iron grey, with black ink. Background: flat dark
   forest umber (#1e1712). No orange, no red, no yellow, no gold, no green, no blue." The trap icon gets his portrait
-  as a second reference (the trap on his belt).
+  as a second reference (the trap on his belt). His set was drawn for his first, marksman kit; three of its icons
+  serve the bruiser kit under new ids (`spray`, the fan of quills; `needle`; `tumble`, the curled-up porcupine), the
+  great spike (`impaler`) is still the ultimate's, and `longshot` and `trap` have no ability right now. To draw:
+  Bristle (`bristle`), Quill Bed (`caltrops`), the Hoglet (`hoglet`) and a ring of quills for the ultimate.
 
 A motion ability names its single trail in the subject and marks it "(asked for)": "ONE clean crescent swing arc
 behind the blade (asked for)". Without that the model either drops the trail or adds three.
@@ -101,8 +104,8 @@ portrait, livelier and more colourful than a normal ability icon. The creature's
 about 85% of the frame, looking at the viewer, full of character, with a thick black ink outline. Full colour: four
 or five saturated colours plus black ink and one highlight. Background: one flat, BRIGHT, saturated colour filling
 the whole square: <colour>. Plain, nothing else in it." Pyra: bright violet-purple. Grakk: bright gold-yellow.
-Cairn: bright spring green. Lune: bright periwinkle blue. Quill (the Owl, with the Owl's model reference
-`art-source/characters/owl/reference.png` as a second reference): tawny ochre (#d9a441).
+Cairn: bright spring green. Lune: bright periwinkle blue. Quill (the Hoglet; the Owl, his first companion, with the Owl's model
+reference `art-source/characters/owl/reference.png` as a second reference): tawny ochre (#d9a441).
 
 **Ultimate icon** (X): "Square icon of a hero's ULTIMATE ability … It must look much heavier, brighter and more
 powerful than a normal ability icon. One big object, centred, filling about 85% of the frame, with a solid closed

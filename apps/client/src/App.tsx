@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isChampionId, playableChampions, type BotDifficulty, type ChampionId } from "@smash/content";
+import { isChampionId, playableChampions, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import { AudioEngine } from "./audio/AudioEngine.ts";
 import { Game, type GameMode, type TrainingStats } from "./game/Game.ts";
 import { useOnlineRoom } from "./net/useOnlineRoom.ts";
+import type { ChatChannel } from "@smash/protocol";
+import { Chat } from "./ui/Chat.tsx";
+import { appendChatLine, type ChatLine } from "./ui/chatLog.ts";
 import { EndScreen } from "./ui/EndScreen.tsx";
 import { Menu, type PlayMode } from "./ui/Menu.tsx";
 import { SoundToggle } from "./ui/SoundToggle.tsx";
@@ -30,6 +33,7 @@ export function App() {
   const [champion, setChampion] = useState<ChampionId>(defaultChampion);
   const [mode, setMode] = useState<PlayMode>(() => (location.pathname.startsWith("/r/") ? "online" : "duel"));
   const [difficulty, setDifficulty] = useState<BotDifficulty>("normal");
+  const [arenaId, setArenaId] = useState<ArenaId>("classic");
   const [paused, setPaused] = useState(false);
   const [opponentLeft, setOpponentLeft] = useState(false);
   const [lastOnlineRole, setLastOnlineRole] = useState<"host" | "guest" | null>(null);
@@ -47,7 +51,30 @@ export function App() {
   const [fadeIn, setFadeIn] = useState(true);
   const swap = useRef(0);
 
-  const online = useOnlineRoom(champion);
+  const online = useOnlineRoom(champion, arenaId);
+
+  const [chat, setChat] = useState<ChatLine[]>([]);
+  const chatId = useRef(0);
+  const pushChat = useCallback((line: Omit<ChatLine, "id" | "at">) => {
+    setChat((lines) => appendChatLine(lines, { ...line, id: ++chatId.current, at: performance.now() }));
+  }, []);
+  // No chat is shown in the menu: a message that arrives there would only turn up in the next match.
+  const inMenu = useRef(true);
+  inMenu.current = screen === "menu";
+  useEffect(() => {
+    // In a 1v1 room whatever reaches us came from the other side.
+    online.setChatListener((packet, from) => {
+      if (!inMenu.current) pushChat({ ...packet, from, side: "foe" });
+    });
+    return () => online.setChatListener(null);
+  }, [online.setChatListener, pushChat]);
+  const sendChat = useCallback(
+    (channel: ChatChannel, text: string) => {
+      pushChat({ channel, text, from: online.me.name, side: "me" });
+      online.sendChat({ channel, text });
+    },
+    [online.me.name, online.sendChat, pushChat],
+  );
 
   const dropLeaving = useCallback(() => {
     window.clearTimeout(swap.current);
@@ -103,6 +130,8 @@ export function App() {
       ally: pick(2),
       opponent2: pick(1),
       difficulty,
+      // The demo fight behind the menu shows the arena that is picked.
+      arena: arenaId,
       canvas: canvas.current,
       overlay: overlay.current,
       hud: hud.current,
@@ -113,6 +142,7 @@ export function App() {
             seed: active.seed,
             hostChampion: active.hostChampion,
             guestChampion: active.guestChampion,
+            arena: active.arena,
             room: active.room,
             onOpponentLeft: () => setOpponentLeft(true),
           }
@@ -165,17 +195,13 @@ export function App() {
     setLastOnlineRole(null);
     setResult(null);
     setScreen("menu");
+    setChat([]);
     setFadeIn(true);
     setRun((n) => n + 1);
   }, [lastOnlineRole, online]);
 
   // The new demo fight starts at once; the old one plays on above it and fades away.
-  const pick = (id: string) => {
-    if (!isChampionId(id) || id === champion) return;
-    audio.unlock();
-    audio.play("ui_click");
-    setChampion(id);
-    online.setChampion(id);
+  const crossFade = () => {
     if (screen !== "menu") return;
     dropLeaving();
     leavingGame.current = game.current;
@@ -184,6 +210,23 @@ export function App() {
     setFadeIn(false);
     setRun((n) => n + 1);
     swap.current = window.setTimeout(dropLeaving, LEAVE_MS);
+  };
+
+  const pick = (id: string) => {
+    if (!isChampionId(id) || id === champion) return;
+    audio.unlock();
+    audio.play("ui_click");
+    setChampion(id);
+    online.setChampion(id);
+    crossFade();
+  };
+
+  const pickArena = (id: ArenaId) => {
+    if (id === arenaId) return;
+    audio.unlock();
+    audio.play("ui_click");
+    setArenaId(id);
+    crossFade();
   };
 
   const toggleOnlineRematch = useCallback(() => {
@@ -207,14 +250,18 @@ export function App() {
       {leaving !== null && <div key={`ov-${leaving}`} className="ov leaving" />}
       <div ref={hud} className="hud" hidden={!inGame || screen === "end"} />
 
+      {screen !== "menu" && <Chat lines={chat} enabled={!paused && !(isOnlineMatch && opponentLeft)} onSend={sendChat} />}
+
       {screen === "menu" && (
         <Menu
           champion={champion}
           mode={mode}
           difficulty={difficulty}
+          arena={arenaId}
           online={online}
           audio={audio}
           onChampion={pick}
+          onArena={pickArena}
           onMode={setMode}
           onDifficulty={setDifficulty}
           onStart={start}

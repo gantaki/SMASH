@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { ABILITY_SLOTS, BOT_DIFFICULTIES, getChampion, playableChampions, rules, type AbilitySlot, type BotDifficulty, type ChampionId } from "@smash/content";
+import { ABILITY_SLOTS, ARENA_IDS, BOT_DIFFICULTIES, arenas, getChampion, playableChampions, rules, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
 import { ABILITY_ART, MODE_ART, PORTRAITS, TILES } from "./art.ts";
@@ -24,11 +24,13 @@ interface Props {
   champion: ChampionId;
   mode: PlayMode;
   difficulty: BotDifficulty;
+  arena: ArenaId;
   online: OnlineRoomHandle;
   audio: AudioEngine;
   onChampion(id: string): void;
   onMode(mode: PlayMode): void;
   onDifficulty(d: BotDifficulty): void;
+  onArena(id: ArenaId): void;
   onStart(): void;
 }
 
@@ -167,6 +169,15 @@ export function Menu(p: Props) {
               <button key={m.id} className="mode" aria-pressed={p.mode === m.id} onClick={() => p.onMode(m.id)}>
                 <img src={MODE_ART[m.id]} alt="" draggable={false} />
                 {m.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Online, the host's pick is the one played. */}
+          <div className="levels arenas" role="group" aria-label="Арена">
+            {ARENA_IDS.map((id) => (
+              <button key={id} aria-pressed={p.arena === id} title={arenas[id].descriptionRu} onClick={() => p.onArena(id)}>
+                {arenas[id].nameRu}
               </button>
             ))}
           </div>

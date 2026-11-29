@@ -21,6 +21,7 @@ Every branch gets a stable preview alias that follows its latest push. Short bra
 **Status:** M1 done; **M2 online 1v1 prototype (WebRTC P2P)** is playable in the browser (create/join `/r/CODE`, host-authoritative 60 Hz sim + 20 Hz snapshots + Guest prediction/reconciliation, rematch, ping). See [`docs/adr/0003-webrtc-p2p-prototype.md`](docs/adr/0003-webrtc-p2p-prototype.md).
 Next: full **M2** dedicated server (`apps/server`) / binary protocol if needed.
 Six champions (Pyra, Grakk, Cairn, Lune, Gochu, Quill), **2v2 with bots**, companions that are summoned by their command ([`docs/adr/0005-player-slots-and-summoned-companions.md`](docs/adr/0005-player-slots-and-summoned-companions.md)).
+Two arenas, picked in the menu: the stone one and the **glass hall** (a glass floor over the abyss, resonators on the flanks; [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md) §2.7, [`docs/adr/0010-arena-layouts.md`](docs/adr/0010-arena-layouts.md)); the orb in the middle can be shoved and rams enemies.
 Also in: the training range's **mechanics lab** (floor surfaces: ice, water, mud, glass, grate, hot stone, conveyor, grass, pits; bumpers, spiked walls, powder barrels, portals, jump pads; [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md) §2.6), **fog of war** behind concrete walls ([`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md) §2.5, [`docs/adr/0006-fog-of-war.md`](docs/adr/0006-fog-of-war.md)) and the **destructible arena** (floor tiles, wall sections, pillars; a fall into the abyss under the arena is death): [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md) §2.4, [`docs/adr/0004-destructible-arena.md`](docs/adr/0004-destructible-arena.md).
 
 ## Quick start
@@ -41,7 +42,7 @@ Open the client, pick a champion from the tiles on the left, pick a mode in the 
 | `pnpm typecheck` | TypeScript across every package |
 | `pnpm build` | Production build of the client |
 | `pnpm check` | typecheck + test + build (what CI runs) |
-| `pnpm sim:batch [matches] [easy\|normal\|hard]` | Headless bot-vs-bot batch: win rates, round lengths, damage |
+| `pnpm sim:batch [matches] [easy\|normal\|hard] [champion\|all] [arena]` | Headless bot-vs-bot batch: win rates, round lengths, damage |
 | `pnpm prototype` | Serves the prototype at http://localhost:5180/prototype/ |
 
 ## Deployment

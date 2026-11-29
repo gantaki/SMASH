@@ -6,7 +6,10 @@ import { STATUSES, STATUS_IDS, getChampion, type Ability, type AbilitySlot, type
 import { cancelCast, heal, hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { solidAt } from "./floor.ts";
+import { angleDiff } from "./math.ts";
 import { creditOf, unitById, type ChampionUnit, type StatusState, type Unit } from "./state.ts";
+
+const DEG = Math.PI / 180;
 
 /** Why a status came off before (or when) its time ran out. Reported in the statusEnd event. */
 export type StatusEndReason = "expired" | "consumed" | "broken" | "cleansed";
@@ -42,7 +45,7 @@ export const currentSlow = (u: Unit): number => statusStrength(u, "slow");
 export const statusSpeedFactor = (u: Unit): number => (1 - statusStrength(u, "slow")) * (1 + statusStrength(u, "haste"));
 
 /** The stance's ability, when the unit is a champion under it and the slot still holds an ability of that kind. */
-export function stanceAbility<K extends "counter" | "veil" | "hover" | "reflect">(u: Unit, id: K): Extract<Ability, { kind: K }> | undefined {
+export function stanceAbility<K extends "counter" | "veil" | "hover" | "reflect" | "bristle">(u: Unit, id: K): Extract<Ability, { kind: K }> | undefined {
   const slot = statusSlot(u, id);
   if (u.kind !== "champion" || !slot) return undefined;
   const a = getChampion(u.champion).abilities[slot];
@@ -54,6 +57,45 @@ function unstoppableChannel(u: ChampionUnit): boolean {
   if (!u.channel) return false;
   const a = getChampion(u.champion).abilities[u.channel.slot];
   return a?.kind === "channel" && a.unstoppable;
+}
+
+/** What a hit is, as far as damage reduction cares (a subset of combat.ts HurtOptions). */
+export interface HitShape {
+  /** Damage over time, a zone, a slam: it has no direction. */
+  dot?: boolean;
+  /** A ground strike: it comes from below, whatever side its centre is on. */
+  ground?: boolean;
+  /** Where it physically comes from. */
+  from?: { x: number; z: number };
+}
+
+/** The hit comes from inside the arc a bristling champion guards (around its facing). Only a direct hit has a side. */
+export function inBristleArc(u: Unit, hit: HitShape): boolean {
+  const a = stanceAbility(u, "bristle");
+  if (!a || hit.dot || hit.ground || !hit.from) return false;
+  const dx = hit.from.x - u.x;
+  const dz = hit.from.z - u.z;
+  // Right on top of it there is no side to speak of: the quills take it.
+  if (Math.hypot(dx, dz) < 1e-6) return true;
+  return Math.abs(angleDiff(Math.atan2(dx, dz), u.face)) <= a.halfAngleDeg * DEG;
+}
+
+/**
+ * The share of a hit's damage a unit takes (1 = all of it): damage reduction, in one place. `guard` cuts everything;
+ * a bristle stance cuts direct hits from inside its arc. They do not multiply: the stronger one counts.
+ */
+export function damageTaken(u: Unit, hit: HitShape): number {
+  const bristle = inBristleArc(u, hit) ? (stanceAbility(u, "bristle")?.reduction ?? 0) : 0;
+  return 1 - Math.min(1, Math.max(statusStrength(u, "guard"), bristle));
+}
+
+/** A roll is over, however it ended (it arrived, hit someone, was stopped): the guard it came with goes too. */
+export function endRoll(ctx: Ctx, u: Unit): void {
+  if (u.kind !== "champion" || !u.roll) return;
+  const slot = u.roll.slot;
+  u.roll = null;
+  if (statusSlot(u, "guard") === slot) removeStatus(ctx, u, "guard", "expired");
+  ctx.events.push({ t: "rollEnd", unit: u.id, x: u.x, z: u.z });
 }
 
 /** Takes no damage right now: invulnerable, or braced. */
@@ -80,7 +122,7 @@ export function blocked(u: Unit, what: keyof StatusBlocks): boolean {
 }
 
 export const isMobility = (a: Ability): boolean =>
-  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "swap" || a.kind === "recoil";
+  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "swap" || a.kind === "recoil" || a.kind === "roll";
 
 /** Statuses forbid using this ability right now (cooldowns, costs and what the champion is busy with aside). */
 export function abilityBlocked(u: Unit, slot: AbilitySlot, a: Ability): boolean {
@@ -182,6 +224,22 @@ export function addMark(ctx: Ctx, u: Unit, spec: NonNullable<OnHit["mark"]>, sou
   ctx.events.push({ t: "mark", unit: u.id, source: owner, stacks });
 }
 
+/** Quills `owner` left stuck in the unit (status `quills`): 0 when there are none, or they are another champion's. */
+export function barbStacks(u: Unit, owner: number): number {
+  const s = statusOf(u, "quills");
+  return s && s.source === owner ? s.amount : 0;
+}
+
+/** `count` more quills (OnHit.barbs) of `source`'s champion stuck in the unit, up to its Champion.barbs; another champion's are replaced. */
+export function addBarbs(ctx: Ctx, u: Unit, count: number, source: Unit | null): void {
+  const credit = creditOf(ctx.state, source ?? undefined);
+  const spec = credit ? getChampion(credit.champion).barbs : undefined;
+  if (!credit || !spec || count <= 0 || !canReceive(u, "quills")) return;
+  const stacks = Math.min(spec.maxStacks, barbStacks(u, credit.id) + count);
+  applyStatus(ctx, u, { id: "quills", duration: spec.duration, amount: stacks }, { source });
+  ctx.events.push({ t: "barbs", unit: u.id, source: credit.id, stacks });
+}
+
 /** Drops everything (death, a new round). No events. */
 export function clearStatuses(u: Unit): void {
   u.status = {};
@@ -196,10 +254,11 @@ function interrupt(ctx: Ctx, u: Unit, id: StatusId, source: number): void {
   if (u.kind !== "champion") return;
   const blocks = STATUSES[id].blocks;
   if (blocks.move) {
-    // A charge or a scurry was passing over a hole: stopped above it, it is a fall credited to whoever stopped it.
-    if ((u.dash || u.scurry) && !solidAt(ctx.state, u.x, u.z)) u.draggedBy = source;
+    // A charge, a scurry or a roll was passing over a hole: stopped above it, it is a fall credited to whoever stopped it.
+    if ((u.dash || u.scurry || u.roll?.phase === "go") && !solidAt(ctx.state, u.x, u.z)) u.draggedBy = source;
     u.dash = null;
     u.scurry = null;
+    endRoll(ctx, u);
   }
   if (u.cast && (u.cast.slot === "primary" ? blocks.basic : blocks.abilities)) cancelCast(ctx, u);
   if (u.channel && blocks.abilities && !unstoppableChannel(u)) {
@@ -221,7 +280,7 @@ export function runDownStatuses(ctx: Ctx, u: Unit): void {
   }
 }
 
-/** The statuses that act on a clock (burn, regen) act and run down. Only for a living unit while the round is fought. */
+/** The statuses that act on a clock (`periodic`: burn, regen) act and run down. Only for a living unit while the round is fought. */
 export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
   if (ctx.state.phase !== "fight") return;
   for (const id of STATUS_IDS) {
@@ -233,8 +292,9 @@ export function tickPeriodicStatuses(ctx: Ctx, u: Unit): void {
     if (s.tick <= 0) {
       s.tick += interval;
       const source = unitById(ctx.state, s.source) ?? null;
-      if (id === "burn") hurt(ctx, u, s.amount * interval, source, { dot: true });
-      else if (id === "regen") heal(ctx, u, s.amount * interval, source);
+      // What a tick does is the status's own data, so a new damage-over-time or heal-over-time status is only a row.
+      if (STATUSES[id].periodic === "damage") hurt(ctx, u, s.amount * interval, source, { dot: true });
+      else if (STATUSES[id].periodic === "heal") heal(ctx, u, s.amount * interval, source);
     }
     if (u.status[id] === s && s.time <= 0) removeStatus(ctx, u, id, "expired");
   }

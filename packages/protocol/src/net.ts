@@ -45,7 +45,8 @@ export interface NetSnapshot<TState = unknown, TEvent = unknown> {
 export type PeerControlMessage =
   | { t: "hello"; name: string; champion: ChampionId; ready: boolean; wantsHost: boolean }
   | { t: "state"; name: string; champion: ChampionId; ready: boolean }
-  | { t: "matchStart"; seed: number; hostChampion: ChampionId; guestChampion: ChampionId }
+  /** `arena`: the host's pick (GAME_DESIGN §2.7); a guest that does not know it plays the stone arena. */
+  | { t: "matchStart"; seed: number; hostChampion: ChampionId; guestChampion: ChampionId; arena?: string }
   | { t: "rematch"; ready?: boolean; champion?: ChampionId }
   | { t: "leave" };
 

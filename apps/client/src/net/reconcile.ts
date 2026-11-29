@@ -5,7 +5,7 @@
 // snapshot (the obstacles and the floor are most of the state and rarely change). This relies on the channel
 // being reliable and ordered, which the WebRTC data channel is.
 
-import type { AbilitySlot, ChampionId } from "@smash/content";
+import type { AbilitySlot, ArenaId, ChampionId } from "@smash/content";
 import { NET_SNAPSHOT_EVERY_TICKS, sanitizeNetInput, type FloorDelta, type NetInput, type NetSnapshot } from "@smash/protocol";
 import { championOfTeam, createMatch, step, type MatchState, type PlayerInput, type SimEvent } from "@smash/sim";
 import { ReplayRecorder, isReplay, type Replay } from "./replay.ts";
@@ -30,6 +30,8 @@ export interface OnlineMatchConfig {
   seed: number;
   hostChampion: ChampionId;
   guestChampion: ChampionId;
+  /** The stone arena when left out. */
+  arena?: ArenaId;
 }
 
 const CRITICAL_EVENTS = new Set<SimEvent["t"]>(["phase", "roundEnd", "matchEnd"]);
@@ -77,6 +79,7 @@ function buildOnlineMatch(cfg: OnlineMatchConfig): MatchState {
   return createMatch({
     seed: cfg.seed,
     mode: "duel",
+    arena: cfg.arena,
     players: [
       { champion: cfg.hostChampion, controller: "human" },
       { champion: cfg.guestChampion, controller: "human" },

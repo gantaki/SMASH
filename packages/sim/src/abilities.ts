@@ -35,7 +35,7 @@ import type { Ctx } from "./context.ts";
 import { rimPenetration, rimPoint, safeAt, solidAt, tileAt } from "./floor.ts";
 import { blocker, obstacleDistance, reach, resolveSolid, segmentHitsObstacle } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
-import { spawnProjectile, spawnZone } from "./projectiles.ts";
+import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { companionOf, enemiesOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
 import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, hasStatus, removeStatus } from "./status.ts";
 
@@ -55,7 +55,7 @@ export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefin
  * stops it from using abilities at all (a stun, floating). Which slot a status still allows is `abilityBlocked`.
  */
 export function canAct(ctx: Ctx, u: ChampionUnit): boolean {
-  if (u.dash || u.scurry || u.brace) return false;
+  if (u.dash || u.scurry || u.brace || u.roll) return false;
   if (blocked(u, "abilities") && blocked(u, "basic")) return false;
   return ctx.state.phase === "fight" && !u.dead && !u.forced && !u.leap && !u.cast && !u.channel && u.recovery <= 0;
 }
@@ -239,12 +239,16 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean {
 }
 
 /**
- * The player aborts their own wind-up or channel. Nothing was paid for a wind-up (costs are paid on fire), so the
+ * The player aborts their own wind-up, channel or bristle stance. Nothing was paid for a wind-up (costs are paid on fire), so the
  * only price is the time spent and the cancel's own cooldown. A cancelled channel keeps what it already cost.
  */
 export function cancelAction(ctx: Ctx, u: ChampionUnit): boolean {
-  if (u.dead || u.cancelLock > 0 || (!u.cast && !u.channel && !u.burst)) return false;
-  if (u.burst) {
+  const bristling = hasStatus(u, "bristle");
+  if (u.dead || u.cancelLock > 0 || (!u.cast && !u.channel && !u.burst && !bristling)) return false;
+  if (bristling && !u.cast) {
+    // The quills come down early: the stance is given up (its cooldown is not).
+    removeStatus(ctx, u, "bristle", "broken");
+  } else if (u.burst) {
     // The rest of a volley is dropped; what has been fired stays fired.
     u.burst = null;
     u.recovery = 0;
@@ -289,12 +293,16 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
 
 /** One projectile of a projectile ability, at the cursor as it is now. */
 export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">): void {
-  spawnProjectile(ctx, u, a, u.aim.x - u.x, u.aim.z - u.z, {
-    offset: rules.projectile.muzzleOffset,
-    hook: a.hook,
-    throughCompanion: a.throughCompanion,
-    abilityId: a.id,
-  });
+  const opts = { offset: rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, abilityId: a.id };
+  if (a.fan) spawnFan(ctx, u, a, a.fan, u.aim.x - u.x, u.aim.z - u.z, opts);
+  else spawnProjectile(ctx, u, a, u.aim.x - u.x, u.aim.z - u.z, opts);
+  // His companion curled up somewhere answers with a volley of its own, from where it lies.
+  const pet = a.companionEcho ? companionOf(ctx.state, u) : undefined;
+  if (a.companionEcho && pet && !pet.dead && pet.mode === "cover") {
+    const echo = a.companionEcho;
+    spawnFan(ctx, pet, echo.projectile, echo.fan, u.aim.x - u.x, u.aim.z - u.z, { offset: rules.projectile.companionMuzzleOffset, abilityId: a.id });
+    ctx.events.push({ t: "companionAttack", unit: pet.id, target: -1, heavy: true, x: pet.x, z: pet.z });
+  }
 }
 
 const behaviors: { [K in AbilityKind]: Behavior<K> } = {
@@ -470,7 +478,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const to = { x: u.x + dx * a.range, z: u.z + dz * a.range };
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
-      if (segmentDistance(pos, from, to) < a.halfWidth + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onHit, u, u.x, u.z);
+      if (segmentDistance(pos, from, to) < a.halfWidth + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onHit, u, u.x, u.z, { ground: true });
     }
     for (const o of ctx.state.obstacles) {
       if (!o.alive || !segmentHitsObstacle(o, from, to, a.halfWidth)) continue;
@@ -670,6 +678,19 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     applyStatus(ctx, u, { id: "reflect", duration: a.duration }, { slot });
   },
 
+  roll(ctx, u, a, slot) {
+    // The spin on the spot comes first; where the roll goes is read from the aim when it ends (units.ts).
+    const windup = a.windup * ctx.state.tuning.castTime;
+    u.roll = { slot, phase: "spin", time: windup, vx: 0, vz: 0 };
+    u.mvx = u.mvz = 0;
+    applyStatus(ctx, u, { id: "guard", duration: windup + a.duration, amount: a.guard }, { source: u, slot });
+  },
+
+  bristle(ctx, u, a, slot) {
+    applyStatus(ctx, u, { id: "bristle", duration: a.duration }, { slot });
+    u.retaliate = { pending: false, timer: 0 };
+  },
+
   trap(ctx, u, a) {
     const p = reach(u, u.aim, a.maxRange);
     const id = ctx.state.nextId++;
@@ -702,8 +723,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 };
 
-/** Velocity and duration for ground dashes (`dash` and `scurry`) aimed at `u.aim` within `[minRange, maxRange]`. */
-function dashVector(u: ChampionUnit, minRange: number, maxRange: number, duration: number): { vx: number; vz: number; total: number } {
+/** Velocity and duration for ground dashes (`dash`, `scurry` and `roll`) aimed at `u.aim` within `[minRange, maxRange]`. */
+export function dashVector(u: ChampionUnit, minRange: number, maxRange: number, duration: number): { vx: number; vz: number; total: number } {
   const p = reach(u, u.aim, maxRange);
   let dx = p.x - u.x;
   let dz = p.z - u.z;
@@ -751,6 +772,8 @@ function raiseWall(ctx: Ctx, u: ChampionUnit, source: string, x: number, z: numb
     source,
     heldBy: -1,
     explosive: false,
+    resonator: false,
+    glass: false,
     fuse: -1,
     inPortal: false,
   };

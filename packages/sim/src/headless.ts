@@ -1,6 +1,6 @@
 // Runs matches without a renderer: bot-vs-bot batches for balance checks and scripted scenarios for tests.
 
-import type { BotDifficulty } from "@smash/content";
+import type { ArenaId, BotDifficulty } from "@smash/content";
 import type { SimEvent } from "./events.ts";
 import { step } from "./match.ts";
 import { createMatch, type MatchState } from "./state.ts";
@@ -33,6 +33,8 @@ export interface BotMatchOptions {
   champions: readonly string[];
   /** One difficulty for everyone, or one per team. */
   difficulty?: BotDifficulty | readonly [BotDifficulty, BotDifficulty];
+  /** The stone arena when left out. */
+  arena?: ArenaId;
   /** Safety cap in simulated seconds. */
   maxSeconds?: number;
   onEvent?: (e: SimEvent, state: MatchState) => void;
@@ -44,6 +46,7 @@ export function runBotMatch(opts: BotMatchOptions): MatchResult {
   const state = createMatch({
     seed: opts.seed,
     mode: "duel",
+    arena: opts.arena,
     players: opts.champions.map((champion, slot) => ({ champion, controller: "bot", difficulty: slot % 2 ? d1 : d0 })),
   });
   const result: MatchResult = { winner: -1, score: [0, 0], roundTimes: [], damage: [0, 0, 0], suddenDeathRounds: 0, falls: { pushed: 0, unforced: 0 }, tilesDropped: 0, rimBroken: 0, ticks: 0, events: {} };

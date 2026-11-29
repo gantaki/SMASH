@@ -1,4 +1,4 @@
-# ADR 0010: Spine effects through spine-core and our own batcher
+# ADR 0011: Spine effects through spine-core and our own batcher
 
 Status: accepted
 

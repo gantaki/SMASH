@@ -2,7 +2,7 @@
 
 How an agent makes an ability effect in BoneGyre through its MCP connector and brings it into the game. Written from
 making Grakk's two skeletons (`assets/vfx/grakk_fx`, `assets/vfx/grakk_skills_fx`); the rules behind it are in
-[`GAME_DESIGN.md`](GAME_DESIGN.md) §6 and [ADR 0010](adr/0010-spine-effects-runtime.md).
+[`GAME_DESIGN.md`](GAME_DESIGN.md) §6 and [ADR 0011](adr/0011-spine-effects-runtime.md).
 
 The order of work, always:
 
