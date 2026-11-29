@@ -901,9 +901,16 @@ export class GameView {
           fx.colosseum.slam(e.x, e.z);
           p.emit(e.x, 1, e.z, { n: 30, spd: 4, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.55, drag: 3, grav: 4, jit: 0.4 });
           fx.wave(e.x, e.z, 1.7, 0xffd28a, 0.3, true);
-          this.shakeAt(e.x, e.z, 0.5);
+          this.shakeAt(e.x, e.z, 0.5 + 0.08 * e.stacks);
           overlay.floatText(e.x, 3, e.z, "Об стену!", "#ffd28a", true);
           this.sound("slam", e.x, e.z);
+          if (e.stacks > 0) {
+            // Quills stuck in the body driven in by the wall: a venom flare, bigger with every quill, and the count.
+            fx.wave(e.x, e.z, 1.3 + 0.35 * e.stacks, 0xe455c8, 0.32, true);
+            fx.light(e.x, 1.5, e.z, 0xe455c8, 50 + 15 * e.stacks, 0.25);
+            p.emit(e.x, 1.2, e.z, { n: 10 + 8 * e.stacks, spd: 5, up: 0.6, col: rgb("#f4f0dc"), col2: rgb("#e455c8"), life: 0.45, size: 0.4, drag: 3 });
+            overlay.floatText(e.x, 3.6, e.z, `иглы ×${e.stacks}`, "#e455c8", true);
+          }
           break;
         case "blink": {
           const u = unit(e.unit);

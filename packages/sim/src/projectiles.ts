@@ -24,6 +24,8 @@ export interface ProjectileOptions {
   from?: { x: number; z: number };
   /** The volley it shares its targets with (Projectile.volley). */
   volley?: number;
+  /** The fan it was fired in (Projectile.salvo). */
+  salvo?: number;
 }
 
 export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dirX: number, dirZ: number, opts: ProjectileOptions): Projectile {
@@ -62,6 +64,8 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     pierce: !!spec.pierce,
     hits: [],
     volley: opts.volley ?? -1,
+    salvo: opts.salvo ?? -1,
+    barbed: [],
     ox: from.x,
     oz: from.z,
     structureDamage: spec.structureDamage ?? spec.onHit.damage,
@@ -79,10 +83,11 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
 export function spawnFan(ctx: Ctx, owner: Unit, spec: ProjectileSpec, fan: FanSpec, dirX: number, dirZ: number, opts: ProjectileOptions): void {
   const base = Math.hypot(dirX, dirZ) < 0.01 ? owner.face : Math.atan2(dirX, dirZ);
   const volley = fan.onePerTarget ? ctx.state.nextId++ : -1;
+  const salvo = ctx.state.nextId++;
   const first = -Math.floor(fan.count / 2);
   for (let k = 0; k < fan.count; k++) {
     const a = base + (first + k) * fan.spreadDeg * DEG;
-    spawnProjectile(ctx, owner, spec, Math.sin(a), Math.cos(a), { ...opts, volley });
+    spawnProjectile(ctx, owner, spec, Math.sin(a), Math.cos(a), { ...opts, volley, salvo });
   }
 }
 
@@ -198,7 +203,11 @@ export function updateProjectiles(ctx: Ctx): void {
       // Pulls drag the target to the caster, knockbacks push along the flight direction. Whichever shot of a volley
       // that shares its targets gets there first, the target is thrown straight away from where the volley was fired.
       const origin = p.onHit.pull && owner ? owner : p.volley >= 0 ? { x: p.ox, z: p.oz } : { x: p.x - p.vx, z: p.z - p.vz };
-      applyOnHit(ctx, t, p.onHit, credit ?? owner ?? null, origin.x, origin.z);
+      // One quill a target from a whole spray: the first shot of the fan to land leaves it, for all of them.
+      const noBarbs = p.barbed.includes(key);
+      if (applyOnHit(ctx, t, p.onHit, credit ?? owner ?? null, origin.x, origin.z, { noBarbs }) && p.onHit.barbs && p.salvo >= 0 && !noBarbs) {
+        for (const q of state.projectiles) if (q.salvo === p.salvo) q.barbed.push(key);
+      }
       // The rest of its volley flies through whoever this one hit.
       if (p.volley >= 0) for (const q of state.projectiles) if (q.volley === p.volley && q !== p) q.hits.push(key);
       // Through and on (the orb still stops it, as it stops every shot): the hit is shown, the shot keeps flying.

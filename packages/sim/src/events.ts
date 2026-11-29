@@ -76,11 +76,14 @@ export type SimEvent =
   | { t: "counter"; unit: number; attacker: number }
   /** A mark stack landed on `unit` (OnHit.mark); `stacks` is how many it carries now. */
   | { t: "mark"; unit: number; source: number; stacks: number }
+  /** Quills stuck in the unit (OnHit.barbs): `stacks` of them now. */
+  | { t: "barbs"; unit: number; source: number; stacks: number }
   /** `source` spent the marks on `unit` for `amount` extra damage. */
   | { t: "markBurst"; unit: number; source: number; stacks: number; amount: number; x: number; z: number }
   /** A veiled champion is seen again (it started an ability or took a direct hit). */
   | { t: "unveil"; unit: number }
-  | { t: "slam"; unit: number; x: number; z: number }
+  /** `stacks`: quills of the thrower's (status `quills`) the slam drove in, 0 when there were none. */
+  | { t: "slam"; unit: number; x: number; z: number; stacks: number }
   | { t: "blink"; unit: number; fromX: number; fromZ: number; toX: number; toZ: number }
   | { t: "leapLand"; unit: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "nova"; unit: number; x: number; z: number; radius: number; abilityId: string }

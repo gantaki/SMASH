@@ -42,6 +42,11 @@ export interface OnHit {
    * stack for `burstDamage` each, on top of that blow's damage. Burns, zones and slams do not spend them.
    */
   mark?: { maxStacks: number; duration: number; burstDamage: number };
+  /**
+   * Quills left stuck in the target: this many stacks of the source champion's `barbs` (Champion.barbs) are added
+   * (status `quills`). The next slam the same champion causes drives them in and spends them all.
+   */
+  barbs?: number;
 }
 
 /** How a projectile looks; the client turns this into meshes and particles. */
@@ -132,6 +137,11 @@ export type CompanionInteraction =
 
 export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   kind: "projectile";
+  /**
+   * The caster's own companion, if it lies as cover when this goes off, fires this volley from where it lies at the
+   * same moment, aimed the same way: a second centre for a ring.
+   */
+  companionEcho?: { fan: FanSpec; projectile: ProjectileSpec };
   /** Hook: draws a chain, pulls crates to the caster. */
   hook?: boolean;
   /**
@@ -460,6 +470,11 @@ export interface RollAbility extends AbilityCommon {
   guard: number;
   onHit: OnHit;
   cratePush?: number;
+  /**
+   * Rolling into the caster's own companion while it lies as cover sends it off the way the roll goes (its command's
+   * `launch`), and the roll carries on behind it.
+   */
+  launchCompanion?: boolean;
 }
 
 /**
@@ -555,8 +570,13 @@ export type CompanionCommand =
    * `unitPull` m/s, crates are flung toward it at `cratePull` m/s (and hit enemies on the way, like any flying crate).
    */
   | { kind: "well"; maxRange: number; duration: number; radius: number; unitPull: number; cratePull: number }
-  /** Runs to the point and curls up there as solid cover for `coverTime` (it blocks movement and enemy shots, and a body thrown into it is a slam). */
-  | { kind: "post"; maxRange: number; coverTime: number };
+  /**
+   * Runs to the point and curls up there as solid cover for `coverTime` (it blocks movement and enemy shots, and a body
+   * thrown into it is a slam). `launch`: its owner can send it off while it lies there (RollAbility.launchCompanion): it
+   * rolls `distance` meters straight at `speed` m/s, enemies it runs into take `onHit` thrown the way it rolls, and it
+   * lies again for the cover time it had left.
+   */
+  | { kind: "post"; maxRange: number; coverTime: number; launch?: { distance: number; speed: number; onHit: OnHit } };
 
 export interface CompanionDef {
   id: string;
@@ -584,6 +604,20 @@ export interface CompanionDef {
  * The core numbers that define a champion's body. Everything else about a champion is its abilities.
  * Keep this list short: a new stat must be read by the sim and be visible to players.
  */
+/**
+ * Quills a champion leaves stuck in its enemies (OnHit.barbs, status `quills`): up to `maxStacks`, each hit refreshing
+ * them to `duration`. A slam that champion causes (its shove, its companion's, its crate's) drives them all in: per stack
+ * `slamDamage` more damage, `slamStun` more seconds of stun, and `structureFactor` more of the slam's damage to what the
+ * body is thrown into.
+ */
+export interface BarbsSpec {
+  maxStacks: number;
+  duration: number;
+  slamDamage: number;
+  slamStun: number;
+  structureFactor: number;
+}
+
 export interface ChampionStats {
   /** Health pool. Reference: squishy 170, average 195, tank 220. */
   hp: number;
@@ -617,6 +651,8 @@ export interface Champion {
   particles: readonly [string, string];
   abilities: Partial<Record<AbilitySlot, Ability>>;
   companion?: CompanionDef;
+  /** Quills this champion leaves stuck in its enemies, if its hits carry OnHit.barbs. */
+  barbs?: BarbsSpec;
   bot: BotProfile;
 }
 

@@ -224,6 +224,22 @@ export function addMark(ctx: Ctx, u: Unit, spec: NonNullable<OnHit["mark"]>, sou
   ctx.events.push({ t: "mark", unit: u.id, source: owner, stacks });
 }
 
+/** Quills `owner` left stuck in the unit (status `quills`): 0 when there are none, or they are another champion's. */
+export function barbStacks(u: Unit, owner: number): number {
+  const s = statusOf(u, "quills");
+  return s && s.source === owner ? s.amount : 0;
+}
+
+/** `count` more quills (OnHit.barbs) of `source`'s champion stuck in the unit, up to its Champion.barbs; another champion's are replaced. */
+export function addBarbs(ctx: Ctx, u: Unit, count: number, source: Unit | null): void {
+  const credit = creditOf(ctx.state, source ?? undefined);
+  const spec = credit ? getChampion(credit.champion).barbs : undefined;
+  if (!credit || !spec || count <= 0 || !canReceive(u, "quills")) return;
+  const stacks = Math.min(spec.maxStacks, barbStacks(u, credit.id) + count);
+  applyStatus(ctx, u, { id: "quills", duration: spec.duration, amount: stacks }, { source });
+  ctx.events.push({ t: "barbs", unit: u.id, source: credit.id, stacks });
+}
+
 /** Drops everything (death, a new round). No events. */
 export function clearStatuses(u: Unit): void {
   u.status = {};

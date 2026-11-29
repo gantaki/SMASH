@@ -1,7 +1,7 @@
 // The status system (status.ts, content statuses.ts): stacking, immunities, what each status blocks, periodic
 // statuses, and the data-only "buff" ability kind. Each rule gets a small deterministic situation (CLAUDE.md rule 5).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { STATUSES, STATUS_IDS, gochu, grakk, pyra, rules, type Ability } from "@smash/content";
+import { STATUSES, STATUS_IDS, gochu, grakk, pyra, quill, rules, type Ability } from "@smash/content";
 import {
   TICK_DT,
   canReceive,
@@ -23,7 +23,7 @@ import {
   type PlayerInput,
   type SimEvent,
 } from "./index.ts";
-import { applyStatus } from "./status.ts";
+import { addBarbs, applyStatus, barbStacks } from "./status.ts";
 import type { Ctx } from "./context.ts";
 
 interface Scene {
@@ -435,5 +435,28 @@ describe("snapshots", () => {
     }
     expect(copy).toEqual(s.state);
     expect(grakk.id).toBe("grakk");
+  });
+});
+
+describe("quills (OnHit.barbs)", () => {
+  it("stack up to the thrower's maximum, belong to him, and are replaced by another thrower's", () => {
+    const s = scene(["quill", "grakk"]);
+    const max = quill.barbs!.maxStacks;
+    const ctx = s.ctx();
+    for (let i = 0; i < max + 3; i++) addBarbs(ctx, s.b, 1, s.a);
+    expect(barbStacks(s.b, s.a.id)).toBe(max);
+    expect(statusTime(s.b, "quills")).toBeCloseTo(quill.barbs!.duration);
+    // Someone else's quills count for nothing to him, and his next hit starts over from one.
+    setStatus(s.b, "quills", { time: 3, amount: 4, source: s.a.id + 1000 });
+    expect(barbStacks(s.b, s.a.id)).toBe(0);
+    addBarbs(ctx, s.b, 1, s.a);
+    expect(barbStacks(s.b, s.a.id)).toBe(1);
+  });
+
+  it("a champion without quills of its own leaves none, and companions take none", () => {
+    const s = scene(["grakk", "quill"]);
+    addBarbs(s.ctx(), s.b, 1, s.a);
+    expect(hasStatus(s.b, "quills")).toBe(false);
+    expect(STATUSES.quills.companions).toBeFalsy();
   });
 });

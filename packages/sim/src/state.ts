@@ -275,6 +275,12 @@ export interface Projectile {
    * a unit one of them has hit is in the `hits` of all of them, and they fly through it.
    */
   volley: number;
+  /**
+   * Projectiles of one fan carry the same number (-1 for a single shot), and the units the fan has already left its
+   * quills in (OnHit.barbs) are listed in each of them: a whole spray leaves one quill a target.
+   */
+  salvo: number;
+  barbed: number[];
   /** Where the shot was fired from (the shooter's centre). A volley that shares its targets throws them away from here. */
   ox: number;
   oz: number;

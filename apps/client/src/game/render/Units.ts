@@ -10,6 +10,7 @@ import { Animator } from "./animator.ts";
 import { addInk, inkMaterial, toon } from "./toon.ts";
 import type { Particles } from "./Particles.ts";
 import { Ragdoll, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
+import { installShedMask, type ShedMask } from "./quillShed.ts";
 
 export interface Pose {
   x: number;
@@ -29,6 +30,20 @@ const SWING_TIME = 0.22;
 const TUMBLE_HEIGHT = 0.95;
 const TUMBLE_SPIN = 14;
 const TUMBLE_ROLL = 26;
+/**
+ * A ring of quills thrown off the body (Quillburst): through the wind-up he curls into a ball about his middle,
+ * sinks, and spins faster and faster while a crown of quills stands out of the ball; when they fly they are gone from
+ * him, and his coat takes this long to grow back.
+ */
+const CURL_TILT = 1.15;
+const CURL_DROP = 0.3;
+const CURL_SPIN = 26;
+const CURL_RATE = 14;
+const SHED_REGROW = 3;
+/** The crown of quills that stands out of the curled ball: how many, from how far out of the middle, how long. */
+const CROWN_COUNT = 44;
+const CROWN_CORE = 0.42;
+const CROWN_LENGTH = 0.8;
 /** How fast a champion turns its back for a bristle stance, and comes round again (smoothing rate). */
 const ABOUT_TURN_RATE = 16;
 /**
@@ -433,6 +448,68 @@ function collectToon(root: THREE.Object3D, mats: Mats): void {
   });
 }
 
+/** A ring of quills thrown off the body: Quillburst. Its wind-up curls the porcupine up, and it leaves him bald a while. */
+function shedsQuills(a: Ability | undefined): boolean {
+  return a?.kind === "projectile" && !!a.fan && a.fan.count * a.fan.spreadDeg >= 360 && a.visual.shape === "quill";
+}
+
+/**
+ * The quills that stand out of the curled ball before they fly: spread evenly over the ball (a Fibonacci sphere), all
+ * but straight down into the floor. Hidden until a wind-up raises them.
+ */
+function buildCrown(body: THREE.Object3D, mats: Mats, core: string, tip: string): THREE.Group {
+  const { M } = builder(body, mats);
+  const bone = M(rgbHex(core));
+  const venom = M(rgbHex(tip));
+  const crown = new THREE.Group();
+  crown.position.set(0, TUMBLE_HEIGHT, 0);
+  crown.visible = false;
+  body.add(crown);
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < CROWN_COUNT; i++) {
+    const y = 1 - (i / (CROWN_COUNT - 1)) * 1.6;
+    const r = Math.sqrt(Math.max(0, 1 - y * y));
+    const dir = new THREE.Vector3(Math.cos(i * golden) * r, y, Math.sin(i * golden) * r).normalize();
+    const base = dir.clone().multiplyScalar(CROWN_CORE);
+    const len = CROWN_LENGTH * (0.8 + 0.4 * ((i * 7) % 5) / 4);
+    const mid = base.clone().addScaledVector(dir, len * 0.72);
+    const end = base.clone().addScaledVector(dir, len);
+    limb(crown, bone, base, mid, 0.04, 0.026).userData.noInk = true;
+    limb(crown, venom, mid, end, 0.026, 0.004).userData.noInk = true;
+  }
+  return crown;
+}
+
+const rgbHex = (c: string): number => parseInt(c.slice(1), 16);
+
+/**
+ * Quills stuck in a champion (status `quills`): one shows per stack, up in the chest and back at odd angles, bone with
+ * the thrower's venom tip, sunk a third of the way in. The thrower's colours come from the status's source.
+ */
+const STUCK_SPOTS: readonly [number, number, number][] = [
+  // [angle round the body from the front, height, how far it points up]
+  [0.5, 1.25, 0.35],
+  [-2.4, 1.45, 0.15],
+  [2.1, 1.05, 0.5],
+  [-0.9, 1.0, 0.4],
+  [3.0, 1.3, 0.25],
+];
+const STUCK_LENGTH = 0.55;
+
+function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
+  const bone = toon(0xf4f0dc);
+  const quills: THREE.Mesh[] = [];
+  for (const [a, y, tilt] of STUCK_SPOTS) {
+    const dir = new THREE.Vector3(Math.sin(a) * Math.cos(tilt), Math.sin(tilt), Math.cos(a) * Math.cos(tilt));
+    const inside = new THREE.Vector3(Math.sin(a) * 0.18, y, Math.cos(a) * 0.18);
+    const q = limb(body, bone, inside, inside.clone().addScaledVector(dir, STUCK_LENGTH), 0.03, 0.006);
+    q.userData.noInk = true;
+    q.visible = false;
+    quills.push(q);
+  }
+  return quills;
+}
+
 const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, dummy: buildDummy };
 
 /**
@@ -480,6 +557,15 @@ export class ChampionView {
   private about = 0;
   /** How far a rolling body has tumbled over. */
   private tumble = 0;
+  /** How curled up the body is for a ring of quills (0..1, smoothed), how far it has spun, and its quills. */
+  private curl = 0;
+  private curlSpin = 0;
+  private readonly crown: THREE.Group | null = null;
+  private readonly shedMask: ShedMask = { value: 0 };
+  /** Seconds since the quills flew, while they grow back. */
+  private shedT = SHED_REGROW;
+  /** Quills stuck in this champion, one per stack. */
+  private readonly stuck: THREE.Mesh[];
   private readonly tmp = new THREE.Vector3();
   /** Smoothed height of a floating champion. */
   private lift = 0;
@@ -536,6 +622,13 @@ export class ChampionView {
     this.empower.visible = false;
     this.rig.arm.add(this.empower);
     addInk(this.body, inkMaterial());
+    // After the outline: a quill this thin is not lined.
+    this.stuck = buildStuck(this.body);
+    const ult = this.champion.abilities.ultimate;
+    if (ult?.kind === "projectile" && shedsQuills(ult)) {
+      this.crown = buildCrown(this.body, this.mats, ult.visual.core, ult.visual.glow);
+      if (this.rig.anim) installShedMask(this.rig.anim.root, this.shedMask);
+    }
     // Every material of the model, kept here: a ragdoll moves the meshes out of `root`, and the veil look must still
     // reach them (and be undone) while they are elsewhere.
     this.root.traverse((o) => {
@@ -570,6 +663,7 @@ export class ChampionView {
   /** An ability fired: play the attack motion. */
   attack(a: Ability): void {
     this.swing = SWING_TIME;
+    if (this.crown && shedsQuills(a)) this.shedT = 0;
     if (a.kind === "cone" && a.onHit.knockback) this.bash = 0.2;
     if (this.clipFor === a.id) {
       this.clipFor = null;
@@ -720,9 +814,21 @@ export class ChampionView {
       // A bristle stance turns the back to the aim: half way round during its wind-up, all the way while it lasts.
       const casting = u.cast ? this.champion.abilities[u.cast.slot] : undefined;
       const turning = casting?.kind === "bristle" && u.cast ? 1 - u.cast.time / u.cast.total : 0;
-      const about = hasStatus(u, "bristle") ? Math.PI : turning * Math.PI;
+      // A jump taken back first (Back Drop) turns the back the way it goes.
+      const leapA = u.leap && !u.leap.pad ? this.champion.abilities[u.leap.slot] : undefined;
+      const backward = !!leapA && !!abilityClip(this.rig.anim?.setup, leapA.id)?.back;
+      const about = hasStatus(u, "bristle") || backward ? Math.PI : turning * Math.PI;
       this.about += (about - this.about) * Math.min(1, dt * ABOUT_TURN_RATE);
-      body.rotation.y = pose.face + this.spin + this.about;
+      // A ring of quills winding up: curled into a ball, spinning faster as it runs out. After it, the spin comes to
+      // rest on the facing the long way round, not with a snap.
+      const curling = this.crown && u.cast && shedsQuills(casting) ? 1 - u.cast.time / u.cast.total : 0;
+      this.curl += ((curling > 0 ? Math.min(1, curling * 3) : 0) - this.curl) * Math.min(1, dt * CURL_RATE);
+      if (curling > 0) this.curlSpin += dt * CURL_SPIN * curling * curling;
+      else {
+        const rest = Math.round(this.curlSpin / TAU) * TAU;
+        this.curlSpin += (rest - this.curlSpin) * Math.min(1, dt * CURL_RATE * 0.6);
+      }
+      body.rotation.y = pose.face + this.spin + this.about + this.curlSpin;
       const speed = Math.hypot(u.vx, u.vz);
       const moving = speed > 0.6 && !u.leap && !charge && !jumping && !u.roll;
       this.moving = moving;
@@ -740,6 +846,26 @@ export class ChampionView {
         const shake = casting?.kind === "projectile" && casting.fan && casting.fan.count * casting.fan.spreadDeg >= 360 && u.cast ? 1 - u.cast.time / u.cast.total : 0;
         body.position.x = shake ? Math.sin(time * 95) * 0.05 * shake : 0;
         body.position.z = shake ? Math.cos(time * 83) * 0.05 * shake : 0;
+        if (this.crown) {
+          // Curled forward about the middle of the body, as a roll does, and sunk toward the floor.
+          const tilt = CURL_TILT * this.curl;
+          const h = TUMBLE_HEIGHT * body.scale.y;
+          body.rotation.x = tilt;
+          body.position.x += Math.sin(body.rotation.y) * -Math.sin(tilt) * h;
+          body.position.z += Math.cos(body.rotation.y) * -Math.sin(tilt) * h;
+          body.position.y = (this.animator ? 0 : body.position.y) + h * (1 - Math.cos(tilt)) * 0.62 - CURL_DROP * this.curl;
+        }
+      }
+      if (this.crown) {
+        // The crown stands further out of the ball as the wind-up runs out, quivering; it goes with the quills.
+        const curling = u.cast && shedsQuills(casting) ? 1 - u.cast.time / u.cast.total : 0;
+        this.crown.visible = curling > 0 && !u.roll;
+        if (this.crown.visible) this.crown.scale.setScalar(0.35 + 0.95 * curling + Math.sin(time * 60) * 0.03 * curling);
+        // Thrown off: bald, then the coat grows back in patches. Never while they are standing out of the ball.
+        this.shedT = Math.min(SHED_REGROW, this.shedT + dt);
+        const k = this.shedT / SHED_REGROW;
+        this.shedMask.value = curling > 0 ? 0 : 1 - k * k;
+        if (rig.quills && !rig.anim) rig.quills.visible = this.shedMask.value < 0.5;
       }
       if (rig.quills) {
         // Quills out: standing on end in a stance, flat against the ball in a roll.
@@ -818,6 +944,8 @@ export class ChampionView {
     if (hasStatus(u, "burn") && Math.random() < dt * 30) {
       particles.emit(pose.x, rand(0.4, 1.6), pose.z, { spd: 0.5, vy: 1.6, col: rgb("#ff9933"), col2: rgb("#991400"), life: 0.45, size: 0.38, jit: 0.6 });
     }
+    const stuck = Math.round(statusStrength(u, "quills"));
+    this.stuck.forEach((q, i) => (q.visible = i < stuck));
     const marks = statusStrength(u, "mark");
     if (marks > 0 && Math.random() < dt * 9 * marks) {
       // Moon marks: motes circling the head, more of them with every stack.
@@ -1111,8 +1239,12 @@ export class CompanionView {
       return;
     }
     if (this.kind === "hoglet") {
-      // Running to its post on quick little legs; curled into a ball there, head tucked in, quills out.
-      const curled = c.mode === "cover";
+      // Running to its post on quick little legs; curled into a ball there, head tucked in, quills out. Sent off by a
+      // roll (Tumble), the ball goes over and over the way it rolls.
+      const rolling = c.mode === "roll";
+      const curled = c.mode === "cover" || rolling;
+      this.spin = rolling ? this.spin + Math.hypot(c.vx, c.vz) * dt * 1.6 : 0;
+      this.body.rotation.x = this.spin;
       const speed = Math.hypot(c.vx, c.vz);
       const sw = !curled && speed > 0.8 ? Math.sin(time * 26) * 0.8 : 0;
       this.legs.forEach((leg, i) => {

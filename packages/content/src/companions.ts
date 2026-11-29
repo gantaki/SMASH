@@ -148,7 +148,13 @@ export const hoglet: CompanionDef = {
   flying: false,
   follow: { angleDeg: 25, distance: 1.5 },
   attack: { kind: "none" },
-  command: { kind: "post", maxRange: 9, coverTime: 5 },
+  // Tumbled into, it goes off ahead of the roll as a spiked ball, faster than the roll that sent it.
+  command: {
+    kind: "post",
+    maxRange: 9,
+    coverTime: 5,
+    launch: { distance: 8, speed: 24, onHit: { damage: 14, knockback: { distance: 3.5, duration: 0.25, slamStun: 1 }, barbs: 1 } },
+  },
   spiked: true,
   color: "#c9b48a",
 };

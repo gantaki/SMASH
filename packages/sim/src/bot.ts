@@ -662,6 +662,24 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const inReach = bd > 0.05 && bd < smash.distance + smash.radius - PUSH_REACH_SLACK;
       if (inReach && ed > 0.05 && ed < smash.companionPush! + 1 && (bx * ex + bz * ez) / (bd * ed) > PUSH_ALIGN) return press(pushSlot, { x: pet.x, z: pet.z });
     }
+    // Its companion lying between the bot and the enemy, and a roll that sends it off: rolled into, at them.
+    const launchSlot = findSlot(b, (a) => a.kind === "roll" && !!a.launchCompanion);
+    const cmd = getChampion(b.champion).companion?.command;
+    const launch = cmd?.kind === "post" ? cmd.launch : undefined;
+    const rollA = launchSlot ? abilityOf(b, launchSlot) : undefined;
+    if (launchSlot && launch && rollA?.kind === "roll" && acting && sees && !pet.dead && pet.mode === "cover" && !hasStatus(b, "root")) {
+      const bx = pet.x - b.x;
+      const bz = pet.z - b.z;
+      const bd = Math.hypot(bx, bz);
+      const ex = p.x - pet.x;
+      const ez = p.z - pet.z;
+      const ed = Math.hypot(ex, ez);
+      const len = Math.min(rollA.maxRange, bd + 1);
+      const lands = safeAt(state, b.x + (bx / bd) * len, b.z + (bz / bd) * len);
+      if (lands && bd > 1.5 && bd < rollA.maxRange && ed > 0.05 && ed < launch.distance && (bx * ex + bz * ez) / (bd * ed) > PUSH_ALIGN && rng.next() < dt * 3) {
+        return press(launchSlot, { x: pet.x + (bx / bd), z: pet.z + (bz / bd) });
+      }
+    }
   }
 
   if (!acting) return input;
@@ -743,6 +761,16 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       case "leap": {
         // Gap closer for melee; ranged champions keep it for escapes.
         if (ranged || !targetIsEnemy || hasStatus(b, "root")) break;
+        // A landing that throws: come down just short of the enemy, so that they go on the way the bot faces them,
+        // into the wall or the hole behind them.
+        const kb = a.landing.onHit.knockback;
+        if (kb && d > 1.5 && d < a.maxRange) {
+          const shove = kb.distance / shoveWeight;
+          if ((ringOut(shove) || wallBehind(state, b, p, shove)) && rng.next() < dt * 6 * D.rate) {
+            const onto = jump(slot, { x: p.x - nx, z: p.z - nz });
+            if (onto) return onto;
+          }
+        }
         if (d > 4.5 && d < a.maxRange + 0.5 && rng.next() < dt * 1.5 * D.rate) {
           const onto = jump(slot, lead(d));
           if (onto) return onto;
