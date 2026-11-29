@@ -8,7 +8,9 @@
 # the champion's right side and from the front, eight frames to a sheet (<clip>_1.png, <clip>_2.png...), frame
 # numbers and seconds under each column.
 # Printed per clip, per sampled frame:
-#   feet     the lower foot's height above the floor (m): below 0 sinks, above about 0.05 while standing floats;
+#   feet     the soles' height above the floor (m): the lowest mesh vertex weighted (> 0.5) to the foot and toe
+#            bones, 0 in the rest pose; a planted foot should read about 0 (-0.01..+0.02): below sinks, above floats.
+#            Not the bones: the toe base's head stands about 0.07 m above the sole;
 #   hips     the hips' height (m), for crouches and jumps;
 #   hand R   the right hand's speed (m/s), whose peak is the blow (hand L: the left one's, and where it is);
 #   tip      where the weapon's farthest point is relative to the hips (x right, z forward), to check a swing lands
@@ -105,24 +107,33 @@ def set_action(act):
         arm.animation_data.action_slot = act.slots[0]
 
 
-def weapon_tip():
-    """The mesh point farthest from the hips among those the right hand carries (the weapon's tip or head)."""
-    group = mesh.vertex_groups.get("RightHand")
-    if not group:
-        return None
+def group_vertices(names, least):
+    """Indices of the vertices weighted more than `least` to any of these vertex groups (read once per model)."""
+    ids = {mesh.vertex_groups[n].index for n in names if n in mesh.vertex_groups}
+    return [v.index for v in mesh.data.vertices if any(g.group in ids and g.weight > least for g in v.groups)]
+
+
+# The soles: what the feet carry. The foot and toe bones' heads stand well above them (the toe base about 0.07 m on
+# the Meshy rig), so the floor contact is read off the mesh.
+SOLE = group_vertices([f"{s}{b}" for s in ("Left", "Right") for b in ("Foot", "ToeBase", "Toe_End")], 0.5)
+WEAPON = group_vertices(["RightHand"], 0.9)
+
+
+def mesh_measures():
+    """The soles' lowest height and the weapon point farthest from the hips (its tip or head), from the posed mesh."""
     dg = bpy.context.evaluated_depsgraph_get()
     ev = mesh.evaluated_get(dg)
     me = ev.to_mesh()
+    mw = ev.matrix_world
+    sole = min((mw @ me.vertices[i].co).z for i in SOLE) if SOLE else float("nan")
     hips = bone_world("Hips")
     best = None
-    for v in mesh.data.vertices:
-        if not any(g.group == group.index and g.weight > 0.9 for g in v.groups):
-            continue
-        p = ev.matrix_world @ me.vertices[v.index].co
+    for i in WEAPON:
+        p = mw @ me.vertices[i].co
         if best is None or (p - hips).length > (best - hips).length:
             best = p
     ev.to_mesh_clear()
-    return best - hips if best else None
+    return sole, (best - hips if best else None)
 
 
 idle_pose = None
@@ -146,7 +157,7 @@ for name, act in actions.items():
     for f in frames:
         scene.frame_set(f)
         bpy.context.view_layer.update()
-        feet = min(p.z for p in (bone_world("LeftToeBase"), bone_world("RightToeBase"), bone_world("LeftFoot"), bone_world("RightFoot")) if p)
+        feet, tip = mesh_measures()
         hips = bone_world("Hips")
         hand = bone_world("RightHand")
         speed = (hand - prev_hand).length * fps / every if prev_hand is not None else 0.0
@@ -154,7 +165,6 @@ for name, act in actions.items():
         left = bone_world("LeftHand") - hips
         lspeed = (left + hips - prev_left).length * fps / every if prev_left is not None else 0.0
         prev_left = left + hips
-        tip = weapon_tip()
         rows.append((f, feet, hips.z, speed, tip, left, lspeed))
         for view, (loc, rot) in VIEWS.items():
             cam.location, cam.rotation_euler = loc, rot

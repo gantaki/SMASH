@@ -72,7 +72,15 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     anim: {
       weapon: "RightHand",
       gait: { walk: 2.4, run: 8.2 },
-      abilities: { "gochu.searClaw": "attack", "gochu.spicyCrab": "heavy", "gochu.tteokbokki": "cast", "gochu.crabRamen": "cast" },
+      abilities: {
+        // Strike points measured with clip_review.py: the claw-arm's slash crosses straight ahead at frame 10.5 of
+        // 22, the lunge's thrust is fully out at 9 of 20, the throw lets go at 12.5 of 25 and the two-handed
+        // slam that calls the pot down hits the bottom at 11.5 of 20.
+        "gochu.searClaw": { clip: "attack", strike: 0.48 },
+        "gochu.spicyCrab": { clip: "heavy", strike: 0.45 },
+        "gochu.tteokbokki": { clip: "throw", strike: 0.5 },
+        "gochu.crabRamen": { clip: "cast", strike: 0.57 },
+      },
     },
   },
   grakk: {
@@ -105,11 +113,14 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       weapon: "RightHand",
       gait: { walk: 2.4, run: 8.1 },
       abilities: {
-        "pyra.fireBolt": "bolt",
-        "pyra.fireball": "fireball",
-        "pyra.ringOfFire": "ring",
+        // Measured with clip_review.py: the casting hand's fastest frame, where the spell leaves it.
+        "pyra.fireBolt": { clip: "bolt", strike: 0.39 },
+        "pyra.fireball": { clip: "fireball", strike: 0.44 },
+        "pyra.ringOfFire": { clip: "ring", strike: 0.48 },
+        // No wind-up: the clip opens on the arms flung out as the nova goes off.
         "pyra.flameShield": "shield",
-        "pyra.meteor": "meteor",
+        // The arms come down from the sky into a crouch at frame 15 of 28 (the rest settles into the idle).
+        "pyra.meteor": { clip: "meteor", strike: 0.55 },
       },
     },
   },
@@ -119,11 +130,13 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       weapon: "RightHand",
       gait: { walk: 2.2, run: 7.4 },
       abilities: {
-        "cairn.maul": "attack",
-        "cairn.shatter": "slam",
-        "cairn.raiseWall": "stomp",
+        // Measured with clip_review.py: the maul's head meets the floor at frame 15 of 18 (the swing from overhead),
+        // at 15.5 of 24 (the kneeling slam); the stomping foot lands at 10 of 20.
+        "cairn.maul": { clip: "attack", strike: 0.83 },
+        "cairn.shatter": { clip: "slam", strike: 0.65 },
+        "cairn.raiseWall": { clip: "stomp", strike: 0.5 },
         "cairn.stoneskin": "brace",
-        "cairn.colosseum": "stomp",
+        "cairn.colosseum": { clip: "stomp", strike: 0.5 },
       },
     },
   },
@@ -131,14 +144,17 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "x",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.3, run: 7.5 },
+      // The walk and run cycles were respaced to whole frames (anim_import.py "loop"): 24.8 -> 25 and 15.2 -> 15.
+      gait: { walk: 2.28, run: 7.6 },
       abilities: {
-        "lune.moonshard": "shard",
-        // Ebb is a shove at range: the same push as Surge (the "lift" clip was for the old crate Lift).
-        "lune.ebb": "surge",
-        "lune.surge": "surge",
+        // Measured with clip_review.py: the right hand reaches ahead (shard), both hands meet ahead in the lunge
+        // (push), both hands hit the floor (maelstrom). Gravity Well goes off at once: its thrust comes early.
+        "lune.moonshard": { clip: "shard", strike: 0.5 },
+        // Ebb is a shove at range: the same two-handed push as Surge.
+        "lune.ebb": { clip: "push", strike: 0.52 },
+        "lune.surge": { clip: "push", strike: 0.52 },
         "lune.gravityWell": "well",
-        "lune.maelstrom": "maelstrom",
+        "lune.maelstrom": { clip: "maelstrom", strike: 0.52 },
       },
     },
   },
