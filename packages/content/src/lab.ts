@@ -5,8 +5,8 @@ import type { LabConfig, SurfaceDef, SurfaceKind } from "./types.ts";
 
 export const surfaces: Record<SurfaceKind, SurfaceDef> = {
   stone: {
-    nameRu: "Камень",
-    descriptionRu: "Обычный пол.",
+    name: "Stone",
+    description: "Plain floor.",
     speed: 1,
     traction: 1,
     knockback: 1,
@@ -14,8 +14,8 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
     hp: 1,
   },
   ice: {
-    nameRu: "Лёд",
-    descriptionRu: "Разгон и торможение вчетверо дольше, толчок уносит в полтора раза дальше, ящики скользят.",
+    name: "Ice",
+    description: "Speeding up and stopping take four times as long, a shove carries half as far again, crates slide.",
     speed: 1,
     traction: 4,
     knockback: 1.5,
@@ -23,8 +23,8 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
     hp: 1,
   },
   water: {
-    nameRu: "Мелкая вода",
-    descriptionRu: "Замедляет на 15%, гасит горение, толчок короче.",
+    name: "Shallow water",
+    description: "Slows by 15%, puts out burning, a shove is shorter.",
     speed: 0.85,
     traction: 1,
     knockback: 0.8,
@@ -33,8 +33,8 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
     douse: true,
   },
   mud: {
-    nameRu: "Грязь",
-    descriptionRu: "Замедляет на 40%, толчок вдвое короче.",
+    name: "Mud",
+    description: "Slows by 40%, a shove is half as long.",
     speed: 0.6,
     traction: 1.5,
     knockback: 0.5,
@@ -42,8 +42,8 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
     hp: 1,
   },
   glass: {
-    nameRu: "Стекло",
-    descriptionRu: "Хрупкое: 30% прочности, трескается, пока на нём стоят.",
+    name: "Glass",
+    description: "Fragile: 30% strength, cracks while someone stands on it.",
     speed: 1,
     traction: 1,
     knockback: 1,
@@ -52,8 +52,8 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
     wear: 8,
   },
   tempered: {
-    nameRu: "Закалённое стекло",
-    descriptionRu: "Пол стеклянной арены: 60% прочности, понемногу трескается под ногами, толчок по нему скользит на 15% дальше.",
+    name: "Tempered glass",
+    description: "The glass arena's floor: 60% strength, cracks slowly underfoot, a shove slides 15% further on it.",
     speed: 1,
     traction: 1.3,
     knockback: 1.15,
@@ -62,8 +62,8 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
     wear: 2,
   },
   grate: {
-    nameRu: "Решётка",
-    descriptionRu: "Удары по земле её не ломают.",
+    name: "Grate",
+    description: "Ground strikes don't break it.",
     speed: 1,
     traction: 1,
     knockback: 1,
@@ -72,8 +72,8 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
     indestructible: true,
   },
   hot: {
-    nameRu: "Раскалённый камень",
-    descriptionRu: "Поджигает: 4 урона в секунду, пока стоишь, и ещё секунду после.",
+    name: "Hot stone",
+    description: "Sets you alight: 4 damage a second while you stand on it, and for a second after.",
     speed: 1,
     traction: 1,
     knockback: 1,
@@ -82,8 +82,8 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
     burn: { dps: 4, duration: 1 },
   },
   conveyor: {
-    nameRu: "Лента",
-    descriptionRu: "Несёт всё, что на ней, со скоростью 2,5 м/с по стрелкам.",
+    name: "Conveyor",
+    description: "Carries everything on it along the arrows at 2.5 m/s.",
     speed: 1,
     traction: 1,
     knockback: 1,
@@ -92,8 +92,8 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
     flow: 2.5,
   },
   grass: {
-    nameRu: "Высокая трава",
-    descriptionRu: "Стоящего в траве враг не видит дальше 3 м.",
+    name: "Tall grass",
+    description: "Enemies can't see you in the grass from further than 3 m.",
     speed: 1,
     traction: 1,
     knockback: 1,
@@ -102,8 +102,8 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
     hideRange: 3,
   },
   pit: {
-    nameRu: "Яма",
-    descriptionRu: "Дыра в полу с начала раунда.",
+    name: "Pit",
+    description: "A hole in the floor from the start of the round.",
     speed: 1,
     traction: 1,
     knockback: 1,

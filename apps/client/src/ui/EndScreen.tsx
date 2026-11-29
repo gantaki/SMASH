@@ -4,7 +4,7 @@ import { TILES } from "./art.ts";
 import { CHAMPION_EMBLEMS } from "./icons.ts";
 import type { PlayMode } from "./Menu.tsx";
 
-const DIFFICULTY_NAMES: Record<BotDifficulty, string> = { easy: "лёгкий", normal: "средний", hard: "сложный" };
+const DIFFICULTY_NAMES: Record<BotDifficulty, string> = { easy: "easy", normal: "normal", hard: "hard" };
 
 export interface EndScreenProps {
   won: boolean;
@@ -39,20 +39,20 @@ export function EndScreen({
   const showPicker = !onlineRole || onlineConnected;
 
   const modeLabel = onlineRole
-    ? "онлайн 1 на 1 (P2P)"
+    ? "online 1v1 (P2P)"
     : mode === "duel2"
-      ? `2 на 2 · бот (${DIFFICULTY_NAMES[difficulty]})`
-      : `бот (${DIFFICULTY_NAMES[difficulty]})`;
+      ? `2v2 · bot (${DIFFICULTY_NAMES[difficulty]})`
+      : `bot (${DIFFICULTY_NAMES[difficulty]})`;
 
   return (
     <div className="screen">
       <div className="panel end" style={{ "--c": picked.color } as React.CSSProperties}>
-        <h1 style={{ color: won ? "var(--ally)" : "var(--foe)" }}>{won ? "Победа" : "Поражение"}</h1>
+        <h1 style={{ color: won ? "var(--ally)" : "var(--foe)" }}>{won ? "Victory" : "Defeat"}</h1>
         <p className="sub">
-          Счёт {score[0]} : {score[1]} · {modeLabel}
+          Score {score[0]} : {score[1]} · {modeLabel}
         </p>
 
-        {onlineRole && online.status !== "connected" && <p className="keys warn">Соперник покинул комнату.</p>}
+        {onlineRole && online.status !== "connected" && <p className="keys warn">The opponent left the room.</p>}
 
         {onlineConnected && (
           <ul className="players end-players">
@@ -60,14 +60,14 @@ export function EndScreen({
               <span>
                 {online.me.name} · {picked.name}
               </span>
-              <i className={online.rematchState.mine ? "ready" : ""}>{online.rematchState.mine ? "готов к реваншу" : "выбирает"}</i>
+              <i className={online.rematchState.mine ? "ready" : ""}>{online.rematchState.mine ? "ready for a rematch" : "picking"}</i>
             </li>
             {online.opponent && (
               <li className="enemy">
                 <span>
                   {online.opponent.name} · {getChampion(online.opponent.champion).name}
                 </span>
-                <i className={online.rematchState.theirs ? "ready" : ""}>{online.rematchState.theirs ? "готов к реваншу" : "выбирает"}</i>
+                <i className={online.rematchState.theirs ? "ready" : ""}>{online.rematchState.theirs ? "ready for a rematch" : "picking"}</i>
               </li>
             )}
           </ul>
@@ -76,12 +76,12 @@ export function EndScreen({
         {showPicker && (
           <div className="end-pick">
             <div className="end-pick-head">
-              <span>Чемпион для реванша</span>
+              <span>Champion for the rematch</span>
               <b>
-                {picked.name} · {picked.roleRu}
+                {picked.name} · {picked.role}
               </b>
             </div>
-            <div className="champs end-champs" role="group" aria-label="Чемпион для реванша">
+            <div className="champs end-champs" role="group" aria-label="Champion for the rematch">
               {playableChampions.map((ch) => {
                 const tile = TILES[ch.id];
                 return (
@@ -113,29 +113,29 @@ export function EndScreen({
               {onlineConnected && (
                 <button className="go" aria-pressed={online.rematchState.mine} onClick={onToggleOnlineRematch}>
                   {online.rematchState.mine
-                    ? "Отменить"
+                    ? "Cancel"
                     : online.rematchState.theirs
-                      ? "Соперник ждёт — Реванш!"
-                      : "Реванш"}
+                      ? "Opponent is waiting: Rematch!"
+                      : "Rematch"}
                 </button>
               )}
               <button className="ghost" onClick={onMenu}>
-                Выйти в меню
+                Back to menu
               </button>
             </>
           ) : (
             <>
               <button className="go" onClick={onRematch}>
-                Реванш
+                Rematch
               </button>
               <button className="ghost" onClick={onMenu}>
-                Выйти в меню
+                Back to menu
               </button>
             </>
           )}
         </div>
 
-        {onlineConnected && online.rematchState.mine && <p className="play-note end-note">Ждём подтверждения соперника…</p>}
+        {onlineConnected && online.rematchState.mine && <p className="play-note end-note">Waiting for the opponent to confirm…</p>}
       </div>
     </div>
   );

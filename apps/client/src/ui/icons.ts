@@ -72,8 +72,8 @@ export const CHAMPION_EMBLEMS: Record<string, string> = {
 
 /** Key shown for each ability slot. The bindings themselves are `KEY_SLOTS` in game/Game.ts: change both together. */
 export const KEY_LABELS: Record<string, string> = {
-  primary: "ЛКМ",
-  secondary: "ПКМ",
+  primary: "LMB",
+  secondary: "RMB",
   mobility: "Space",
   q: "Q",
   e: "E",

@@ -3,7 +3,6 @@ import type { CompanionDef } from "./types.ts";
 export const wisp: CompanionDef = {
   id: "wisp",
   name: "Wisp",
-  nameRu: "Огонёк",
   hp: 40,
   radius: 0.45,
   moveSpeed: 7,
@@ -30,7 +29,6 @@ export const wisp: CompanionDef = {
 export const hound: CompanionDef = {
   id: "hound",
   name: "Hound",
-  nameRu: "Гончая",
   hp: 55,
   radius: 0.5,
   moveSpeed: 7.2,
@@ -53,7 +51,6 @@ export const hound: CompanionDef = {
 export const boulder: CompanionDef = {
   id: "boulder",
   name: "Boulder",
-  nameRu: "Валун",
   hp: 80,
   radius: 0.75,
   moveSpeed: 6,
@@ -77,7 +74,6 @@ export const boulder: CompanionDef = {
 export const moon: CompanionDef = {
   id: "moon",
   name: "Moon",
-  nameRu: "Луна",
   hp: 45,
   radius: 0.5,
   moveSpeed: 7,
@@ -92,7 +88,6 @@ export const moon: CompanionDef = {
 export const kimchiJar: CompanionDef = {
   id: "kimchiJar",
   name: "Kimchi Jar",
-  nameRu: "Горшочек кимчи",
   hp: 65,
   radius: 0.65,
   moveSpeed: 6.5,
@@ -117,7 +112,6 @@ export const kimchiJar: CompanionDef = {
 export const owl: CompanionDef = {
   id: "owl",
   name: "Owl",
-  nameRu: "Сова",
   hp: 40,
   radius: 0.45,
   moveSpeed: 7,
@@ -143,7 +137,6 @@ export const owl: CompanionDef = {
 export const hoglet: CompanionDef = {
   id: "hoglet",
   name: "Hoglet",
-  nameRu: "Ежонок",
   hp: 60,
   radius: 0.65,
   moveSpeed: 6.5,
