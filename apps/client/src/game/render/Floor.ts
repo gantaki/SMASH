@@ -312,6 +312,115 @@ function paintSurfaces(g: CanvasRenderingContext2D, state: MatchState, k: number
   });
 }
 
+/**
+ * The orb's dais, where the layout has one: a single piece of paler, finer stone laid over the tiles under it (they
+ * never break, so their seams would only lie). Big flagstones round a centre slab, a ring of carved runes, the sunk
+ * groove the orb's clock (OrbClock.ts) burns in, and a heavy edge: past it the floor can go.
+ */
+function paintDais(g: CanvasRenderingContext2D, state: MatchState, k: number, m: number): void {
+  let R = 0;
+  floorTiles.forEach((t, i) => {
+    if (surfaceOfTile(state, i) === "dais") R = Math.max(R, t.r1);
+  });
+  if (R <= 0) return;
+  const px = (r: number) => r * k;
+  const ring = (r: number) => {
+    g.beginPath();
+    g.arc(m, m, px(r), 0, TAU);
+  };
+  g.save();
+  ring(R);
+  const grd = g.createRadialGradient(m, m, 0, m, m, px(R));
+  grd.addColorStop(0, "#c2b496");
+  grd.addColorStop(0.7, "#b3a486");
+  grd.addColorStop(1, "#a29275");
+  g.fillStyle = grd;
+  g.fill();
+  g.clip();
+  // Fine grain: lighter flecks, so it reads as dressed stone rather than the rough paving.
+  for (let i = 0; i < 1600; i++) {
+    const a = hash(i * 3.1) * TAU;
+    const r = Math.sqrt(hash(i * 7.7)) * R;
+    g.fillStyle = hash(i * 1.3) < 0.5 ? "rgba(255,248,232,.10)" : "rgba(70,56,40,.08)";
+    g.fillRect(m + Math.sin(a) * px(r), m - Math.cos(a) * px(r), 2, 2);
+  }
+  const groove0 = R - 0.7;
+  const groove1 = R - 0.08;
+  g.lineCap = "round";
+  // Flagstones: a centre slab and eight wedges round it, out to the groove.
+  g.strokeStyle = "rgba(60,40,30,.5)";
+  g.lineWidth = 2;
+  ring(1.5);
+  g.stroke();
+  for (let j = 0; j < 8; j++) {
+    const a = (j / 8) * TAU + TAU / 16;
+    g.beginPath();
+    g.moveTo(m + Math.sin(a) * px(1.5), m - Math.cos(a) * px(1.5));
+    g.lineTo(m + Math.sin(a) * px(groove0), m - Math.cos(a) * px(groove0));
+    g.stroke();
+  }
+  // A band of carved runes between two fine circles.
+  const rune0 = 2.5;
+  const rune1 = 3.5;
+  g.strokeStyle = "rgba(70,52,38,.45)";
+  g.lineWidth = 1.4;
+  ring(rune0);
+  g.stroke();
+  ring(rune1);
+  g.stroke();
+  g.strokeStyle = "rgba(60,44,32,.55)";
+  g.lineWidth = 2;
+  const runes = 24;
+  for (let j = 0; j < runes; j++) {
+    const a = ((j + 0.5) / runes) * TAU;
+    const c = (rune0 + rune1) / 2;
+    const cx = m + Math.sin(a) * px(c);
+    const cz = m - Math.cos(a) * px(c);
+    const s = px(0.3);
+    g.save();
+    g.translate(cx, cz);
+    g.rotate(a);
+    g.beginPath();
+    // Three strokes from a small alphabet of marks, the same every time.
+    for (let n = 0; n < 3; n++) {
+      const h = hash(j * 13 + n * 5);
+      const x0 = (hash(j * 3 + n) - 0.5) * s;
+      if (h < 0.33) {
+        g.moveTo(x0, -s);
+        g.lineTo(x0, s);
+      } else if (h < 0.66) {
+        g.moveTo(-s * 0.6, x0);
+        g.lineTo(s * 0.6, x0 + (hash(j + n) - 0.5) * s);
+      } else {
+        g.moveTo(x0 + s * 0.35, -s * 0.2);
+        g.arc(x0, -s * 0.2, s * 0.35, 0, Math.PI);
+      }
+    }
+    g.stroke();
+    g.restore();
+  }
+  // The clock's groove: sunk, darker, with a light lip on its inner edge.
+  g.beginPath();
+  g.arc(m, m, px(groove1), 0, TAU);
+  g.arc(m, m, px(groove0), TAU, 0, true);
+  g.fillStyle = "rgba(40,28,24,.38)";
+  g.fill();
+  g.strokeStyle = "rgba(255,246,226,.35)";
+  g.lineWidth = 2;
+  ring(groove0 - 0.04);
+  g.stroke();
+  g.restore();
+  // The edge of safe ground: a heavy ink line, a pale bevel just inside.
+  g.strokeStyle = "rgba(255,244,220,.28)";
+  g.lineWidth = 3;
+  ring(R - 0.05);
+  g.stroke();
+  g.strokeStyle = "rgba(40,18,20,.75)";
+  g.lineWidth = 4;
+  ring(R);
+  g.stroke();
+}
+
 /** Cracks over one tile: more and darker as `level` (1–3) goes up. On glass they are white, as cracked glass is. */
 function paintCracks(g: CanvasRenderingContext2D, t: FloorTile, index: number, level: number, k: number, m: number, glass = false): void {
   g.save();
@@ -374,7 +483,7 @@ export class Floor {
   private readonly rimShown: number[] = [];
   private readonly dummy = new THREE.Object3D();
   /** The layout the base picture shows (repainted when the training range switches between the lab and the arena). */
-  private layout: LayoutId = "classic";
+  private layout: LayoutId | null = null;
   /** Tiles drawn with white cracks. */
   private glassy: boolean[] = floorTiles.map(() => false);
   private readonly color = new THREE.Color();
@@ -496,6 +605,7 @@ export class Floor {
     const g = this.base.getContext("2d")!;
     paintBase(g, TEXTURE_SIZE);
     paintSurfaces(g, state, TEXTURE_SIZE / 2 / arena.radius, TEXTURE_SIZE / 2);
+    paintDais(g, state, TEXTURE_SIZE / 2 / arena.radius, TEXTURE_SIZE / 2);
     this.glassy = floorTiles.map((_, i) => {
       const s = surfaceOfTile(state, i);
       return s === "tempered" || s === "glass";

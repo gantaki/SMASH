@@ -733,7 +733,7 @@ export type ObstacleDef =
  * What a floor tile is made of. Stone is the default everywhere; the others are laid out by patches (the training
  * range's mechanics lab for now, GAME_DESIGN §2.6). Effects apply to whatever has its centre over the tile and is on the ground.
  */
-export type SurfaceKind = "stone" | "ice" | "water" | "mud" | "glass" | "tempered" | "grate" | "hot" | "conveyor" | "grass" | "pit";
+export type SurfaceKind = "stone" | "ice" | "water" | "mud" | "glass" | "tempered" | "grate" | "dais" | "hot" | "conveyor" | "grass" | "pit";
 
 export interface SurfaceDef {
   nameRu: string;

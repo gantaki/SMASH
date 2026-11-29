@@ -1,7 +1,7 @@
 // Arenas (GAME_DESIGN §2.7): the glass hall's layout and objectives, and the orb that every arena's shoves can move.
 import { describe, expect, it } from "vitest";
 import { arena, arenas, getChampion, rules, surfaces, type ArenaId } from "@smash/content";
-import { damageObstacle } from "./combat.ts";
+import { damageFloor, damageObstacle } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import {
@@ -10,6 +10,7 @@ import {
   createMatch,
   emptyInput,
   floorTiles,
+  solidAt,
   step,
   surfaceOfTile,
   tileAt,
@@ -205,8 +206,29 @@ describe("the glass hall", () => {
     const glassTile = kinds.indexOf("tempered");
     expect(s.state.floor.hp[glassTile]).toBe(arena.floor.hp * surfaces.tempered.hp);
     const classic = scene("grakk");
-    expect(floorTiles.every((_, i) => surfaceOfTile(classic.state, i) === "stone")).toBe(true);
+    expect(floorTiles.every((_, i) => surfaceOfTile(classic.state, i) !== "tempered")).toBe(true);
     expect(classic.state.obstacles.some((o) => o.resonator)).toBe(false);
+  });
+
+  it("keeps the classic arena's orb dais whole: the middle never breaks, the floor around it does", () => {
+    const s = scene("grakk");
+    const ctx = ctxOf(s.state);
+    const dais = floorTiles.map((_, i) => surfaceOfTile(s.state, i) === "dais");
+    // The slab and the first three rings, nothing further out.
+    floorTiles.forEach((t, i) => expect(dais[i], `tile ${i}, ring ${t.ring}`).toBe(t.ring <= 3));
+    expect(Math.max(...floorTiles.filter((_, i) => dais[i]).map((t) => t.r1))).toBeGreaterThanOrEqual(5);
+    // A blast that would open any other floor: the dais stays full, the ring outside it crumbles.
+    damageFloor(ctx, 0, 0, 7, arena.floor.hp);
+    floorTiles.forEach((t, i) => {
+      if (Math.hypot(t.x, t.z) >= 7) return;
+      if (dais[i]) expect(s.state.floor.hp[i]).toBe(arena.floor.hp);
+      else expect(s.state.floor.hp[i], `tile ${i}`).toBe(0);
+    });
+    expect(s.state.floor.crumbling.length).toBeGreaterThan(0);
+    // Once the ring outside has dropped, the dais is an island: solid all the way to its edge.
+    s.run(arena.floor.crumbleTime + 0.1);
+    for (const [x, z] of [[0, 0], [3, 0], [0, -5], [-3.5, 3.5]] as const) expect(solidAt(s.state, x, z), `${x}, ${z}`).toBe(true);
+    expect(solidAt(s.state, 0, 6.5)).toBe(false);
   });
 
   it("cracks under a champion who stands on the glass, and a shove slides further on it", () => {

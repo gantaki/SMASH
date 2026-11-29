@@ -49,6 +49,7 @@ Direction: keep Battlerite's skill-shot core, but add **companions** (each champ
 - Circular arena, **radius 18 m** (36 m across; 20 m felt too roomy for a duel). Spawns at `z = ±12`.
 - The arena is a **slab floor over an abyss**, with a low wall around it. The floor is **469 tiles** and the wall **36 sections**; all of it can be destroyed, and a fall into the abyss is death (§2.4).
 - **6 concrete walls** that block sight (**fog of war**, §2.5), **2 low wood barriers** in front of the spawns and **4 crates**; layout in §2.2.
+- **Orb dais** (classic arena): the slab and the first three rings of tiles (out to 5.6 m) are one piece of solid stone, surface `dais`, that ground strikes never break. The fight over the orb always has ground under it; the floor comes apart around it. A ring set into the dais's edge is the **orb's clock**: it fills clockwise (from the top of the screen) as the spawn or respawn comes closer, flashes for the last 3 s, flares when the orb appears and stays lit while it is out (client only, `OrbClock.ts`, from `orb.nextAt`). On the glass hall the clock sits on the edge of the orb's stone island.
 - **Orb** (center): spawns at **15 s**, 40 HP, blocks movement and projectiles. The **last hitter** gets **+20 HP and +25 energy**. Respawns 20 s after being broken, back in the centre.
   - **It moves.** Whatever shoves a champion (an on-hit knockback: Shield Bash, Flame Shield, Ebb, a barrel…) shoves the orb **1.5× as far**; a hook (Harpoon) drags it in to 1.5 m. A hit that does not shove (a Fire Bolt) only damages it. It slides and slows (friction 7 m/s²), bounces off walls, crates and the arena wall, and hovers: holes and gaps in the wall do not matter, it stays inside the ring.
   - **It rams.** Faster than 4 m/s, it hits the first enemy of whoever moved it: **10 damage and a 3 m knockback** along its way (credited to the shover, so a ram into a hole is their kill). Allies of the shover are not hit. Numbers in `rules.orbPush`.
@@ -276,7 +277,7 @@ The second half of the signature mechanic: knockback decides *where* a champion 
 
 Walls take the ability's damage number. The floor takes the ability's own `floorDamage` (data, per ability), because the damage that suits a champion's health does not suit a tile.
 
-**The floor.** A round slab in the middle (r 1.5 m) and **12 rings** of tiles around it, ring *i* has 6 × *i* tiles: 469 tiles, each 1.4 m deep and 1.5–2.3 m wide, point-symmetric. A tile has **100 HP**.
+**The floor.** A round slab in the middle (r 1.5 m) and **12 rings** of tiles around it, ring *i* has 6 × *i* tiles: 469 tiles, each 1.4 m deep and 1.5–2.3 m wide, point-symmetric. A tile has **100 HP**. On the classic arena the middle (rings 0–3) is the orb's dais and never breaks (§1 Arena).
 
 - A damaged tile shows cracks (three stages) and still holds.
 - A tile at 0 HP **crumbles for 1.5 s**: it sags, shakes and glows, faster and brighter until it goes. It is still solid ground. This is the telegraph, and it is long enough to walk off the biggest blast even after that blast's stun (`content.test.ts` checks it).
@@ -784,5 +785,5 @@ tests/           repo-wide guards (architecture rules)
 - Every gameplay change comes with a sim test (unit test or scripted scenario).
 - The client never decides hits or damage; it predicts and presents.
 - Keep the simulation deterministic for a given seed and input stream (no wall-clock time, no unseeded randomness).
-- Run a headless bot-vs-bot batch (`pnpm sim:batch`) after balance or AI changes and report the results.
+- Run a headless bot-vs-bot batch (`pnpm sim:batch`) only when the user asks for one: it is slow. After balance or AI changes, suggest it instead of starting it.
 - Treat `prototype/` as reference only. Do not import from it.

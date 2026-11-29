@@ -71,6 +71,16 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
     hp: 1,
     indestructible: true,
   },
+  dais: {
+    nameRu: "Площадка сферы",
+    descriptionRu: "Цельный камень вокруг сферы: удары по земле его не ломают.",
+    speed: 1,
+    traction: 1,
+    knockback: 1,
+    crateFriction: 1,
+    hp: 1,
+    indestructible: true,
+  },
   hot: {
     nameRu: "Раскалённый камень",
     descriptionRu: "Поджигает: 4 урона в секунду, пока стоишь, и ещё секунду после.",
