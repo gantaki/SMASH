@@ -116,6 +116,7 @@ const fragment = /* glsl */ `
   uniform vec3 uFill;
   uniform vec3 uHot;
   uniform vec3 uCarved;
+  uniform vec3 uQuiet;
   varying vec2 vXZ;
   void main() {
     vec2 m = texture2D(uMask, (vXZ + uHalf) / (2.0 * uHalf)).rg;
@@ -131,11 +132,15 @@ const fragment = /* glsl */ `
     float newest = uFull > 0.5 ? 0.0 : lit * (1.0 - clamp(uProgress * uRunes - cell - 1.0, 0.0, 1.0));
     float glint = uFull * pow(max(0.0, cos((a - fract(uTime * 0.3)) * TAU)), 16.0);
     float blink = uWarn * (0.5 + 0.5 * sin(uTime * 16.0));
-    float heat = clamp(newest * 0.8 + glint + blink * 0.7 + uFlare, 0.0, 1.0);
+    float heat = clamp(newest * 0.3 + glint + blink * 0.7 + uFlare, 0.0, 1.0);
     vec3 glow = mix(uFill, uHot, heat) * (1.0 + 0.15 * uFull * sin(uTime * 2.4) + uFlare);
     // Unlit: a carved mark in the stone. Lit: the mark burns and a halo of light spills round it.
+    // While the orb is coming the lit runes stay quiet (muted, little halo): a clock to glance at, not a light.
+    // They get loud only in the last seconds, on the flare, and a little while the orb is out.
+    float loud = clamp(max(uFull * 0.6, max(blink, uFlare)), 0.0, 1.0);
+    glow = mix(uQuiet, glow, loud);
     vec3 col = mix(uCarved, glow, lit);
-    float alpha = core * mix(0.6, 1.0, lit) + halo * lit * (0.55 + 0.35 * heat) * (1.0 - core);
+    float alpha = core * mix(0.6, mix(0.75, 1.0, loud), lit) + halo * lit * mix(0.15, 0.55 + 0.35 * heat, loud) * (1.0 - core);
     col = mix(glow, col, core);
     gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
   }
@@ -187,6 +192,8 @@ export class OrbClock {
     uFill: { value: new THREE.Color(0x6a8cff) },
     uHot: { value: new THREE.Color(0xe2f0ff) },
     uCarved: { value: new THREE.Color(0x3a2a22) },
+    /** A lit rune while the orb is coming: a muted slate blue, plain against the brown carving, no glare. */
+    uQuiet: { value: new THREE.Color(0x5f74a8) },
   };
   private radius = -1;
   private wasAlive = false;
