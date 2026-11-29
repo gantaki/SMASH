@@ -137,10 +137,10 @@ export const quill: Champion = {
       id: "quill.backDrop",
       name: "Back Drop",
       nameRu: "Прыжок спиной",
-      descriptionRu: "прыгает спиной вперёд до 7 м и падает на иглы: 12 урона и отбрасывание на 2,5 м от места падения всем в радиусе 2,2 м. Пол трескается",
+      descriptionRu: "прыгает спиной вперёд до 4 м и падает на иглы: 12 урона и отбрасывание на 2,5 м от места падения всем в радиусе 2,2 м. Пол трескается",
       icon: "leap",
       cooldown: 8,
-      maxRange: 7,
+      maxRange: 4,
       duration: 0.5,
       // Four on the same spot open the floor, as Quill Bed's quills did.
       landing: { radius: 2.2, onHit: { damage: 12, knockback: { distance: 2.5, duration: 0.2 }, barbs: 1 }, floorDamage: 30, cratePush: 7 },
