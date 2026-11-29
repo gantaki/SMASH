@@ -2,13 +2,14 @@
 
 import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
 import { abilityOf, fire, shoot } from "./abilities.ts";
-import { applyOnHit, damageFloor, damageStructuresInArea, hittables, hurt, knock, moveForced, pushCrates, releaseHeld, slowFactor, targetPos } from "./combat.ts";
+import { applyOnHit, damageFloor, damageStructuresInArea, hittables, knock, moveForced, pushCrates, releaseHeld, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { rimPenetration, solidAt } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { angleDiff } from "./math.ts";
 import { spawnZone } from "./projectiles.ts";
-import { enemiesOf, unitById, type ChampionUnit, type Unit } from "./state.ts";
+import { enemiesOf, type ChampionUnit, type Unit } from "./state.ts";
+import { abilityBlocked, blocked, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 /** Extra reach when a charge catches someone (numerical: bodies touch a little before their circles do at 20 m/s). */
 const DASH_PAD = 0.2;
@@ -18,27 +19,19 @@ const BURST_EPS = 1e-9;
 
 const dec = (v: number, dt: number): number => (v > dt ? v - dt : 0);
 
+/** Everything that changes how fast a champion walks: its wind-up, slow and haste, its stance, its channel. */
 function speedMultiplier(u: ChampionUnit): number {
   let m = 1;
   if (u.cast) m *= abilityOf(u, u.cast.slot)?.castMoveMultiplier ?? 1;
   else if (u.burst) m *= abilityOf(u, u.burst.slot)?.castMoveMultiplier ?? 1;
-  m *= slowFactor(u);
-  if (u.counter > 0 && u.counterSlot) {
-    const a = abilityOf(u, u.counterSlot);
-    if (a?.kind === "counter") m *= a.moveMultiplier;
-  }
+  m *= statusSpeedFactor(u);
+  m *= stanceAbility(u, "counter")?.moveMultiplier ?? 1;
   if (u.channel) {
     const a = abilityOf(u, u.channel.slot);
     if (a?.kind === "channel") m *= a.moveMultiplier;
   }
-  if (u.hover > 0 && u.hoverSlot) {
-    const a = abilityOf(u, u.hoverSlot);
-    if (a?.kind === "hover") m *= a.moveMultiplier;
-  }
-  if (u.veil > 0 && u.veilSlot) {
-    const a = abilityOf(u, u.veilSlot);
-    if (a?.kind === "veil") m *= a.moveMultiplier;
-  }
+  m *= stanceAbility(u, "hover")?.moveMultiplier ?? 1;
+  m *= stanceAbility(u, "veil")?.moveMultiplier ?? 1;
   return m;
 }
 
@@ -181,7 +174,7 @@ function brace(ctx: Ctx, u: ChampionUnit): void {
 function volley(ctx: Ctx, u: ChampionUnit): void {
   const b = u.burst!;
   const a = abilityOf(u, b.slot);
-  if (a?.kind !== "projectile" || !a.burst || u.stun > 0 || u.forced || ctx.state.phase !== "fight") {
+  if (a?.kind !== "projectile" || !a.burst || abilityBlocked(u, b.slot, a) || u.forced || ctx.state.phase !== "fight") {
     u.burst = null;
     return;
   }
@@ -201,29 +194,11 @@ function volley(ctx: Ctx, u: ChampionUnit): void {
 export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   const { state, dt } = ctx;
   for (const s of ABILITY_SLOTS) u.cooldowns[s] = dec(u.cooldowns[s], dt);
-  u.stun = dec(u.stun, dt);
-  u.slow = dec(u.slow, dt);
-  u.root = dec(u.root, dt);
-  u.empowered = dec(u.empowered, dt);
   u.recovery = dec(u.recovery, dt);
   u.cancelLock = dec(u.cancelLock, dt);
-  u.counter = dec(u.counter, dt);
-  if (u.counter <= 0) u.counterSlot = null;
-  u.hover = dec(u.hover, dt);
-  if (u.hover <= 0) u.hoverSlot = null;
-  if (u.mark) {
-    u.mark.time -= dt;
-    if (u.mark.time <= 0) u.mark = null;
-  }
-  u.veil = dec(u.veil, dt);
-  if (u.veil <= 0) u.veilSlot = null;
-  if (u.shieldTime > 0) {
-    u.shieldTime = dec(u.shieldTime, dt);
-    if (u.shieldTime <= 0) u.shield = 0;
-  }
+  runDownStatuses(ctx, u);
   if (u.dead) {
     u.burst = null;
-    u.mark = null;
     u.deadTime += dt;
     u.mvx = u.mvz = 0;
     return;
@@ -231,14 +206,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   const fight = state.phase === "fight";
   if (fight) {
     u.energy = Math.min(rules.energy.max, u.energy + rules.energy.passivePerSecond * dt);
-    if (u.burn > 0) {
-      u.burn = dec(u.burn, dt);
-      u.burnTick -= dt;
-      if (u.burnTick <= 0) {
-        u.burnTick += rules.burn.tickInterval;
-        hurt(ctx, u, u.burnDps * rules.burn.tickInterval, unitById(state, u.burnSource) ?? null, { dot: true });
-      }
-    }
+    tickPeriodicStatuses(ctx, u);
     if (u.dead) return;
   }
 
@@ -260,7 +228,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     charge(ctx, u);
   } else if (u.scurry) {
     scurry(ctx, u);
-  } else if (u.stun <= 0 && u.root <= 0 && fight && !u.brace) {
+  } else if (!blocked(u, "move") && fight && !u.brace) {
     walk(ctx, u);
   } else {
     u.mvx = u.mvz = 0;
@@ -314,7 +282,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     }
   }
 
-  if (u.stun <= 0) {
+  if (!blocked(u, "turn")) {
     const ax = u.aim.x - u.x;
     const az = u.aim.z - u.z;
     if (Math.hypot(ax, az) > 0.05) {
@@ -327,7 +295,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
 /** Pushes a unit out of obstacles, the orb, resting cover companions, and the arena wall (where the wall still stands). */
 export function pushOut(ctx: Ctx, t: Unit): void {
   // A flying champion passes over crates and low barriers; what is tall enough to block sight still stops it.
-  const skipLow = t.kind === "champion" && t.hover > 0;
+  const skipLow = hasStatus(t, "hover");
   const p = resolveSolid(ctx.state, t.x, t.z, t.radius, { skipLow, skipUnitId: t.id });
   t.x = p.x;
   t.z = p.z;

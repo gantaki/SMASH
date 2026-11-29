@@ -33,7 +33,7 @@ export const lune: Champion = {
       range: 11,
       radius: 0.28,
       // Little on its own (9 a volley); the marks are what it is for: a full volley turns her next blow into +12.
-      onHit: { damage: 3, slow: { amount: 0.25, duration: 0.5, fading: true }, mark: { maxStacks: 3, duration: 3, burstDamage: 4 } },
+      onHit: { damage: 3, status: [{ id: "slow", duration: 0.5, amount: 0.25, fading: true }], mark: { maxStacks: 3, duration: 3, burstDamage: 4 } },
       visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.12 },
       cratePush: 1,
       color: LILAC,
@@ -137,7 +137,7 @@ export const lune: Champion = {
       radius: 3.5,
       delay: 0.9,
       drag: 4.5,
-      onHit: { damage: 26, root: 0.6 },
+      onHit: { damage: 26, status: [{ id: "root", duration: 0.6 }] },
       // The middle of the whirl goes at once; the rim of it stays to stand on.
       floorDamage: 100,
       floorRadius: 2.2,

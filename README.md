@@ -64,6 +64,7 @@ assets/
   art/         champion portraits, select tiles, ability and interface icons
   vfx/         Spine exports (Ink Blade Hit)
   sfx/         sound effects (mp3)
+  music/       battle music loops (ogg)
   characters/  glTF characters (M3)
 docs/          design doc, art style guide, ADRs
 prototype/     single-file Three.js prototype

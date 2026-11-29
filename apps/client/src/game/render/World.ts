@@ -5,8 +5,9 @@ import * as THREE from "three";
 import { arena } from "@smash/content";
 import { tileSolid, type MatchState, type Obstacle } from "@smash/sim";
 import { FLOOR_DEPTH, Floor } from "./Floor.ts";
-import { G, GOLD, TAU, basic, canvasTexture, discard, keep, rand, rgb, std } from "./gfx.ts";
+import { G, GOLD, TAU, basic, canvasTexture, discard, keep, rand, rgb } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
+import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 
 interface Fire {
   x: number;
@@ -21,7 +22,7 @@ interface Fire {
 interface ObstacleView {
   group: THREE.Group;
   /** Tinted as the obstacle loses health. */
-  mat?: THREE.MeshStandardMaterial;
+  mat?: THREE.MeshToonMaterial;
   rise: number;
   hit: number;
   /** Seconds since it started dropping into the abyss, or -1. */
@@ -31,15 +32,25 @@ interface ObstacleView {
 
 const FIRE_A = rgb("#ffb84d");
 const FIRE_B = rgb("#bf1f05");
+// The arena's palette (docs/ART_STYLE.md §8): quiet, greyed stone and wood, so the champions' colours carry the scene.
 const WOOD_FRESH = new THREE.Color(0xffffff);
-const WOOD_WORN = new THREE.Color(0x5a3a22);
-const STONE_FRESH = new THREE.Color(0xb27c4b);
-const STONE_WORN = new THREE.Color(0x4f3220);
-const WALL_FRESH = new THREE.Color(0x9aa38a);
+const WOOD_WORN = new THREE.Color(0x5a4232);
+const STONE_FRESH = new THREE.Color(0xa08872);
+const STONE_WORN = new THREE.Color(0x4a3c30);
+/** Cairn's raised walls keep a hint of his moss green: they are his. */
+const WALL_FRESH = new THREE.Color(0x96a088);
 const WALL_WORN = new THREE.Color(0x4a4a3c);
 const WALL_HEIGHT = 1.7;
-const CONCRETE_FRESH = new THREE.Color(0xa9a39a);
+const CONCRETE_FRESH = new THREE.Color(0x8c8780);
 const CONCRETE_WORN = new THREE.Color(0x4b4640);
+const CONCRETE_TRIM = 0x5a5650;
+const CONCRETE_CAP = 0x9b968d;
+/** Posts, beams, plinths and the braziers' pedestals; the braziers' bowls. */
+const DARK_WOOD = 0x5c4636;
+const IRON = 0x3a302a;
+const PEDESTAL = 0x9c8a72;
+/** The stands' tiers across the chasm, nearest first: darker and greyer with distance. */
+const STANDS = [0x5a4a3e, 0x4e4036, 0x43372e, 0x392f28];
 /** Taller than a champion: what stands behind it cannot be seen (fog of war). */
 const CONCRETE_HEIGHT = 3;
 /** Seconds a raised wall takes to come up out of the floor. */
@@ -115,13 +126,15 @@ export class World {
   private readonly floor = new Floor();
   private readonly fires: Fire[] = [];
   private readonly obstacles = new Map<number, ObstacleView>();
-  private readonly dark = keep(std(0x7a4f2e, { roughness: 0.9 }));
-  private readonly metal = keep(std(0x3a2b22, { roughness: 0.5, metalness: 0.6 }));
+  private readonly dark = keep(toon(DARK_WOOD));
+  private readonly metal = keep(toon(IRON));
   private readonly coalMat = keep(basic(0xff6a1c));
+  /** The arena's outline (ART_STYLE §8). */
+  private readonly ink = keep(inkMaterial(ENV_INK));
   private woodTex!: THREE.CanvasTexture;
   private crateTex!: THREE.CanvasTexture;
   private readonly orb = new THREE.Group();
-  private readonly orbCrystal: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+  private readonly orbCrystal: THREE.Mesh<THREE.BufferGeometry, THREE.MeshToonMaterial>;
   private readonly orbLight = new THREE.PointLight(0xffcf6a, 0, 14, 1.6);
   private readonly pedestal = new THREE.Group();
   private orbFlash = 0;
@@ -146,21 +159,24 @@ export class World {
     bottom.position.y = -ABYSS_DEPTH;
     add(bottom);
 
-    [0x5c3b26, 0x513421, 0x472d1c, 0x3d2717].forEach((col, i) => {
+    // Background: cel-shaded like the rest, but unlined, so it sits behind the arena.
+    STANDS.forEach((col, i) => {
       const r = R + CHASM + i * 3.2;
       const h = 1.4 + i * 1.5;
-      const wall = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 80, 1, true), std(col, { side: THREE.DoubleSide, roughness: 1 }));
+      const face = toon(col);
+      face.side = THREE.DoubleSide;
+      const wall = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 80, 1, true), face);
       wall.position.y = h / 2;
       add(wall);
-      const top = new THREE.Mesh(new THREE.RingGeometry(r, r + 3.2, 80), std(col, { roughness: 1 }));
+      const top = new THREE.Mesh(new THREE.RingGeometry(r, r + 3.2, 80), toon(col));
       top.rotation.x = -Math.PI / 2;
       top.position.y = h;
       add(top);
     });
 
-    const { dark, metal, coalMat } = this;
+    const { dark, metal, coalMat, ink } = this;
     this.woodTex = canvasTexture(256, 128, (g, w, h) => {
-      planks(g, w, h, 6, "#8b5a2c");
+      planks(g, w, h, 6, "#86603e");
       g.fillStyle = "#3b2a1c";
       for (const y of [h * 0.22, h * 0.78]) {
         for (let i = 0; i < 6; i++) {
@@ -171,7 +187,7 @@ export class World {
       }
     });
     this.crateTex = canvasTexture(128, 128, (g, w, h) => {
-      planks(g, w, h, 4, "#9a6534");
+      planks(g, w, h, 4, "#94693f");
       g.strokeStyle = "#4a3020";
       g.lineWidth = 12;
       g.strokeRect(6, 6, w - 12, h - 12);
@@ -197,6 +213,8 @@ export class World {
       const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.5, 0.5, 14), metal);
       bowl.position.set(x, y + 2.6, z);
       add(bowl);
+      addInk(ped, ink, true);
+      addInk(bowl, ink, true);
       const coal = new THREE.Mesh(G.circle, coalMat);
       coal.scale.setScalar(0.8);
       coal.position.set(x, y + 2.87, z);
@@ -207,18 +225,24 @@ export class World {
       this.fires.push({ x, y: y + 2.9, z, rate: 46, size: 1.1 });
     }
 
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.2, 0.18, 24), std(0xa47148, { roughness: 0.8 }));
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.2, 0.18, 24), toon(PEDESTAL));
     pedestal.position.y = 0.09;
     pedestal.receiveShadow = true;
+    addInk(pedestal, ink, true);
     const pr = new THREE.Mesh(G.ring, basic(0xe0a640, 0.9));
     pr.scale.setScalar(0.85);
     pr.position.y = 0.19;
     this.pedestal.add(pedestal, pr);
     add(this.pedestal);
 
-    this.orbCrystal = new THREE.Mesh(G.oct, std(0xffd36b, { emissive: 0xffb020, emissiveIntensity: 1.2, roughness: 0.25, metalness: 0.2 }));
+    const crystal = toon(0xffd36b);
+    crystal.emissive.set(0xffb020);
+    crystal.emissiveIntensity = 1.2;
+    this.orbCrystal = new THREE.Mesh(G.oct, crystal);
     this.orbCrystal.scale.set(0.6, 0.85, 0.6);
     this.orbCrystal.castShadow = true;
+    // The objective is lined like a champion: it is something to fight over, not scenery.
+    addInk(this.orbCrystal, keep(inkMaterial()), true);
     const halo = new THREE.Mesh(G.sphere, basic(0xffc34a, 0.25, true));
     halo.scale.setScalar(1.15);
     this.orb.add(this.orbCrystal, halo);
@@ -243,7 +267,7 @@ export class World {
     const view: ObstacleView = { group: g, rise: 0, hit: 0, fall: -1, tilt: { x: rand(-0.5, 0.5), z: rand(-0.5, 0.5) } };
     if (o.kind === "stone") {
       const k = o.radius / 1.3;
-      const stone = std(STONE_FRESH, { roughness: 0.85 });
+      const stone = toon(STONE_FRESH);
       view.mat = stone;
       part(new THREE.CylinderGeometry(1.65 * k, 1.75 * k, 0.45, 20), dark, 0.22);
       part(new THREE.CylinderGeometry(1.2 * k, 1.3 * k, 2.2, 20), stone, 1.55);
@@ -255,7 +279,7 @@ export class World {
       g.add(coal);
       this.fires.push({ x: o.x, y: 3.55, z: o.z, rate: 34, size: 0.85, obstacle: o.id });
     } else if (o.kind === "wood") {
-      const mat = std(0xffffff, { map: this.woodTex, roughness: 0.9 });
+      const mat = toon(0xffffff, this.woodTex);
       const wall = part(G.box, mat, 0.65);
       wall.scale.set(o.halfWidth * 2, 1.3, o.halfDepth * 2);
       for (const sx of [-1, 1]) {
@@ -269,15 +293,16 @@ export class World {
       view.mat = mat;
     } else if (o.kind === "concrete") {
       // A cast slab on a footing, with a dark cap: reads as "solid, and you cannot see over it".
-      const mat = std(CONCRETE_FRESH, { roughness: 0.95 });
-      const trim = std(0x5d5952, { roughness: 1 });
+      const mat = toon(CONCRETE_FRESH);
+      const trim = toon(CONCRETE_TRIM);
       const w = o.halfWidth * 2;
       const d = o.halfDepth * 2;
       const foot = part(G.box, trim, 0.2);
       foot.scale.set(w + 0.3, 0.4, d + 0.3);
       const slab = part(G.box, mat, CONCRETE_HEIGHT / 2);
       slab.scale.set(w, CONCRETE_HEIGHT, d);
-      const cap = part(G.box, trim, CONCRETE_HEIGHT + 0.1);
+      // The cap is the lit top a cel drawing shows brightest; dark trim is kept for the footing and the seams.
+      const cap = part(G.box, toon(CONCRETE_CAP), CONCRETE_HEIGHT + 0.1);
       cap.scale.set(w + 0.2, 0.2, d + 0.2);
       // Pour joints: thin dark seams that break the slab into panels.
       const panels = Math.max(2, Math.round(w / 2));
@@ -285,12 +310,13 @@ export class World {
         const seam = part(G.box, trim, CONCRETE_HEIGHT / 2);
         seam.scale.set(0.06, CONCRETE_HEIGHT - 0.1, d + 0.04);
         seam.position.x = -w / 2 + (w / panels) * i;
+        seam.userData.noInk = true;
       }
       g.rotation.y = -o.rot;
       view.mat = mat;
     } else if (o.kind === "wall") {
       // A slab of rough stone pushed up out of the floor: three blocks of uneven height.
-      const mat = std(WALL_FRESH, { roughness: 0.95 });
+      const mat = toon(WALL_FRESH);
       const n = 3;
       for (let i = 0; i < n; i++) {
         const h = WALL_HEIGHT * (i === 1 ? 1 : 0.86);
@@ -302,11 +328,12 @@ export class World {
       view.mat = mat;
       view.rise = WALL_RISE;
     } else {
-      const mat = std(0xffffff, { map: this.crateTex, roughness: 0.85 });
+      const mat = toon(0xffffff, this.crateTex);
       const c = part(G.box, mat, 0.525);
       c.scale.set(o.radius * 1.6, 1.05, o.radius * 1.6);
       view.mat = mat;
     }
+    addInk(g, this.ink, true);
     g.position.set(o.x, 0, o.z);
     this.group.add(g);
     this.obstacles.set(o.id, view);

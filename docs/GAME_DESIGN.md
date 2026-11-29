@@ -126,12 +126,38 @@ Rules that follow from this:
 | Gravity well | Gravity Well | A circle in front of the caster for a few seconds: enemy projectiles that enter it are swallowed, and the floor under its middle takes damage on a clock until it breaks. Moves nobody. |
 | Scurry | Side Scuttle | Fast ground dash that slips past champions and leaves lingering chili-sauce hazard zones on solid ground. Passes over holes (§2.4); ending on one is a fall. |
 | Ground zone | Side Scuttle trail, Crab Ramen broth | Lingering floor puddle that ticks damage, burn, and slow on enemies standing inside (airborne/leaping units ignore it). |
+| Buff | (no champion yet) | Puts statuses on the caster and allies within `radius` (haste, shield, regen, unstoppable…), optionally cleansing control and debuffs first. Data only: a sprint, a team shield or a purge needs no sim code. Any other ability can also put statuses on its caster with `self`. |
 
 ### Status effects
 
-`stun` · `slow` (flat or fading) · `mark` (stacks from one champion's hits; that champion's next other blow spends them for extra damage) · `root` ("pinned": cannot move or use mobility, can still cast) · `knockback` · `pull` · `burn` (damage over time) · `shield` (absorb) · `counter` (negates the next hit and punishes the attacker) · `empowered` · `unstoppable` (immune to crowd control) · `braced` (takes nothing at all, cannot move) · `floating` (cannot be shoved, pulled or dropped; cannot cast).
+Every timed condition a unit can be under is a **status**, defined once in `packages/content/src/statuses.ts` and handled by `packages/sim/src/status.ts` ([ADR 0009](adr/0009-status-system.md)). Forced movement (`knockback`, `pull`) is not a status: it is a movement with a direction, on `OnHit`.
 
-A stun or forced movement **cancels a cast in progress**. Unstoppable ignores stun, slow, knockback and pull.
+| Status | Category | Stacking | What it does | Used by |
+|---|---|---|---|---|
+| `stun` | control | longest | No walking, turning, abilities or basic attack; interrupts a wind-up | Shield Bash, Counter punish, Fireball, Ring of Fire, Meteor, slams |
+| `root` | control | longest | "Pinned": no walking and no mobility, can still cast | Hound, Moonfall |
+| `silence` | control | longest | No abilities (the basic attack and walking still work); loses an ability wind-up, ends a channel that can be stopped | — |
+| `disarm` | control | longest | No basic attack (a companion cannot bite or shoot); loses a basic-attack wind-up | — |
+| `slow` | control | strongest | Move speed × (1 − amount); `fading` wears off linearly | basic attacks, Cleave, Leap, zones, rifts |
+| `burn` | debuff | replace | `amount` damage per second in 0.5 s ticks; does not reveal a veil | Fireball, Ring of Fire, Gochu |
+| `revealed` | debuff | longest | Seen through the fog and through a veil | — |
+| `mark` | debuff | replace (the hit adds a stack, up to `maxStacks`) | Stacks from one champion's hits (`amount` = stacks). That champion's next blow without a mark of its own spends them for extra damage per stack; burns, zones and slams do not | Moonshard |
+| `haste` | buff | strongest | Move speed × (1 + amount) | — |
+| `regen` | buff | replace | Heals `amount` per second in ticks | — |
+| `shield` | buff | replace | Absorbs `amount` damage; breaks when used up | Flame Shield (`self`) |
+| `empowered` | buff | replace | The next cone with `empoweredOnHit` uses it | Counter, Broth Steam |
+| `unstoppable` | buff | longest | Ignores all control, knockback and pull | (Whirlwind and Stoneskin give the same immunity as actions) |
+| `invulnerable` | buff | longest | Takes no damage, no control, no debuffs | (Stoneskin's brace counts as invulnerable) |
+| `counter` | stance | replace | Negates the next direct hit and punishes the attacker | Counter |
+| `veil` | stance | replace | Unseen beyond the ability's reveal range | Broth Steam |
+| `hover` | stance | replace | Off the ground (no knockback, pull or fall), cannot cast | Flight |
+
+- **Categories decide immunity.** Control is ignored by an unstoppable unit (the status, a brace, an unstoppable channel); debuffs only by an invulnerable one; buffs and stances always take. A cleanse removes control and debuffs.
+- **Stacking**: *longest* keeps the longer duration; *strongest* keeps whichever is stronger at this moment (so a light snare never replaces a heavy slow; an equal flat one keeps the longer); *replace* overwrites.
+- **What a status blocks** is data (`blocks`: move, mobility, abilities, basic, turn). An `interrupts` status also stops what it blocks that is already under way: a wind-up in a blocked slot, a ground dash if it blocks moving, a channel that can be stopped if it blocks abilities. A root does not interrupt: a mobility wind-up started before it still goes off. Forced movement cancels any cast in progress.
+- Stances (counter, veil, hover) come only with their own ability kind; content cannot list them on a hit or a buff (`content.test.ts`).
+- Companions can be under stun, root, slow, disarm, haste, revealed, unstoppable and invulnerable; not under silence, burn, regen, shield or the stances.
+- The health bar lists every status by its English `label` (status tags and status float texts are English; the rest of the interface is Russian); a new status shows up there without client code.
 
 ### 2.1 Companions (prototype, under playtest)
 
@@ -258,7 +284,8 @@ Numbers are in `rules.vision`; the rule is `visibleTo` in `packages/sim/src/visi
 - Every wind-up is also visible **on the caster**: a cast bar under the health bar, a charge glow growing on the weapon, the ability's HUD slot lit.
 - Projectiles carry a ground marker in the owner's team color, the size of their hitbox.
 - Area hits flash the exact area that was hit; ultimates announce themselves with a ring, the ability name and a sound.
-- Every gameplay event has a sound (`assets/sfx`), panned and attenuated by position.
+- Every gameplay event has a sound (`assets/sfx`), panned and attenuated by position. Round-flow cues (countdown, fight, round won or lost) and the knockout play on their own bus and duck the rest of the mix, music included.
+- Battle music: an energetic rock loop (`assets/music`), one picked at random per match; it sits lower under cues, in the kill cam and on pause, fades out at match end, and N toggles it.
 - Off-screen enemies get an edge arrow.
 - Floating damage numbers: white = dealt by you, red = taken by you.
 
@@ -393,6 +420,7 @@ Rules for inventing a champion. How one is drawn (line, palettes, portraits, ico
 - **Give the kit a way to move an enemy** and decide what it combines with: a wall (slam), a hole or a gap in the wall (ring-out), a rift, the zone, a delayed AoE, the companion (§2.3). A knockback with nothing to push into is a wasted button.
 - **Decide how the kit takes the arena apart** (§2.4): which abilities strike the ground and how hard (`floorDamage`), and which only break walls. A kit with no ground strike cannot make holes and has to use the ones the enemy makes.
 - **One hard defensive tool, not two.** A kit with a counter and a shield and an escape has no weakness to play around. A veil (stealth) counts as the defensive tool.
+- **Build control from the status table** (§2 "Status effects") before inventing a status. Hard control (`stun`, `silence`) on anything but a telegraphed or punishing ability makes a kit oppressive; a fading `slow` is the default on basic attacks. A genuinely new status is a design decision: it must read on the screen (a tag, and a visual on the model or a float text).
 - **The companion extends the kit** (§2.1); it never covers the kit's weakness for free.
 - **Pick a palette nobody else owns** before any art is made; it also sets the signature `color` in content (telegraphs, VFX, UI).
 - **Stats**: three numbers the player sees: `hp`, `moveSpeed` and `weight`, within the reference ranges above. A champion that is tougher or heavier is slower or shorter-ranged: rank the roster by HP and by speed, and a champion near the top of both (Grakk at 220 HP and 6.4 m/s) needs a reason or a nerf.
@@ -402,9 +430,12 @@ Rules for inventing a champion. How one is drawn (line, palettes, portraits, ico
 
 - **New champion from existing mechanics**: add `packages/content/src/champions/<id>.ts` (stats, seven abilities, optional companion, bot profile), register it in `packages/content/src/index.ts`, add a model in `apps/client/src/game/render/Units.ts` and an emblem and line icons in `ui/icons.ts`. Painted art is optional and comes later: a portrait, a select tile and ability icons in `assets/art/`, registered in `ui/art.ts` (the menu and the HUD fall back to the line icons without it). Decide the champion's palette first (`ART_STYLE.md`), then follow `assets/art/README.md`. The sim, the bot (it decides per ability *kind*), the HUD, telegraphs and the menu pick it up from the data. `content.test.ts` checks the kit is complete and dodgeable.
 - **New mechanic**: add a `kind` to the `Ability` union in `types.ts` and one function to `behaviors` in `packages/sim/src/abilities.ts` (TypeScript refuses to compile until every kind has one). Add a scenario test, a bot rule in `bot.ts` if bots should use it, and a telegraph in `Fx.ts` if it has a wind-up shape of its own. Decide which side of the §2.4 rule it is on: if it strikes the ground it takes a `floorDamage` number and calls `damageFloor`; either way it calls `damageStructuresInArea` (or `damageObstacle` / `damageRim`) for what it hits.
-- **New on-hit effect**: add a field to `OnHit` and handle it in `applyOnHit` (`combat.ts`).
+- **Statuses on a hit, a zone or the caster**: list them as data, `status: [{ id: "slow", duration: 1.2, amount: 0.35 }]` on an `OnHit`, `self: [...]` on any ability, or a `buff` ability. `content.test.ts` checks each spec (a duration, an amount where the status takes one).
+- **New status**: a row in `STATUSES` (`statuses.ts`): category, stacking, what it blocks, its label. Most need nothing else: immunity, stacking, blocking, ticking, the health-bar tag and snapshots follow from the row. Only a status that does something the flags cannot say needs code, in one place: a periodic effect in `tickPeriodicStatuses`, a speed effect in `statusSpeedFactor`, a sight rule in `vision.ts` (`status.ts` has the queries). Add a test in `status.test.ts`.
+- **New on-hit effect that is not a status** (a new kind of displacement): add a field to `OnHit` and handle it in `applyOnHit` (`combat.ts`).
 - **New companion**: a `CompanionDef` in `companions.ts` (attack: none / ranged / melee; command: sentry / pounce / roll / well), and a model for its id in `CompanionView` (`render/Units.ts`).
-- **New sound**: drop `assets/sfx/<id>.mp3`, add it to `apps/client/src/audio/manifest.ts`, reference the id from the ability's `sfx`.
+- **New sound**: drop `assets/sfx/<id>.mp3` (variants as `<id>_2.mp3`, ...), add it to `apps/client/src/audio/manifest.ts`, reference the id from the ability's `sfx`. Sources and post-processing: `assets/sfx/README.md`.
+- **New music track**: put the download in `art-source/sfx/music/`, add it to `tools/sfx/import-music.mjs`, run it, list the id in `MUSIC` in the manifest and the source in `assets/music/README.md` (CC0 or equivalent only).
 
 ### Bots
 
@@ -431,7 +462,7 @@ Bots and the abyss (§2.4): a bot predicts its own path a third of a second ahea
 | Transport | WebSocket, binary messages | Upgrade path: WebRTC DataChannels (unreliable) or WebTransport if packet loss hurts. |
 | Serialization | Binary (DataView codecs or msgpack) | Shared in `packages/protocol`. |
 | Monorepo | pnpm workspaces | See layout below. |
-| Audio | Web Audio API, one-shot samples (`assets/sfx`, generated with ElevenLabs sound effects) | Engine in `apps/client/src/audio`; sound ids are referenced from ability data. |
+| Audio | Web Audio API: one-shot samples (`assets/sfx`: ElevenLabs sound effects, Kenney CC0 packs, cues synthesized by `tools/sfx/synth.mjs`) and streamed music loops (`assets/music`, CC0) | Engine in `apps/client/src/audio`; sound ids are referenced from ability data. |
 | Tests | **Vitest** (simulation scenarios), headless bot-vs-bot batches (`pnpm sim:batch`), Playwright smoke + screenshot tests | |
 | Hosting | Client: **Vercel** (static, auto-deploy from `main`, previews per PR). Game server: small VPS / container host close to players (Vercel does not run long-lived WebSocket servers) | |
 | Desktop (later) | Tauri or Electron wrapper | Only if Steam becomes a goal. |
@@ -456,7 +487,8 @@ Bots and the abyss (§2.4): a bot predicts its own path a third of a second ahea
 | `match.ts` | `step`: phases, input, system order, round/match flow, training commands |
 | `abilities.ts` | `tryCast → wind-up → fire`, one behaviour per ability kind |
 | `vision.ts` | Fog of war: `visibleTo(state, team, unit)`, a pure query used by bots and the client (ADR 0006) |
-| `combat.ts` | `hurt`, statuses, knockback/pull, slams, `applyOnHit`; damage to walls, pillars, the arena wall and the floor |
+| `combat.ts` | `hurt`, `heal`, knockback/pull, slams, `applyOnHit`; damage to walls, pillars, the arena wall and the floor |
+| `status.ts` | Status effects: `applyStatus` (immunity, stacking, interrupts), ticking, cleanse, and the queries (`hasStatus`, `blocked`, `isUnstoppable`, `statusSpeedFactor`…) |
 | `units.ts` | Champion timers, movement, casting, channelling, collisions |
 | `projectiles.ts` | Projectiles, delayed ground effects, lingering hazard zones |
 | `companions.ts` | Companions: summoning, their commands (sentry, pounce, roll, gravity well), leaving |
@@ -516,6 +548,7 @@ packages/
 assets/
   art/           champion portraits, select tiles, ability and interface icons (WebP) + the generation recipe
   sfx/           sound effects (mp3)
+  music/         battle music loops (ogg)
   vfx/           Spine exports (.json/.skel + .atlas + .png)
   characters/    glTF + textures (M3)
 docs/
@@ -537,6 +570,12 @@ tests/           repo-wide guards (architecture rules)
 - **VFX pipeline**: BoneGyre → Spine 4.2 export → `spine-threejs`. Effects are camera-facing billboards, mirrored to the hit direction, drawn on top of characters.
   - Prototype scale: **175 Spine px = 1 m**. Ink Blade Hit spawns 0.35 m in front of the target, 1.25 m high, ×1.3 for empowered hits.
   - Always export the **`.atlas`** together with the PNG. (The Ink Blade Hit atlas in `assets/vfx/` is reconstructed from the PNG; replace it with the real export.)
+  - **Authored in code** when an effect is mostly volume and motion rather than a drawn frame sequence: Three.js meshes with small cel shaders (hard colour bands, an ink edge in the outline colour), the shared particle cloud and inked smoke sprites. They live in `apps/client/src/game/render/vfx/`, one module per effect on a shared kit (`kit.ts`: noise and cel shader chunks, the ribbon and burn shaders, textures, fades, puffs, debris and one permanent lamp, so an effect never changes the light count). Every ultimate has one:
+    - **Meteor** (Pyra): a molten inked rock with a banded flame trail dives in from the upper right, so the whole fall stays in frame; a flash, a fireball dome that burns away, shockwaves, debris, smoke, floor cracks that cool before the tiles crumble.
+    - **Whirlwind** (Grakk): a funnel of golden blade ribbons turns around him with gaps that keep him visible; dust and sparks at the rim, an arc flash per tick, a burst when it ends.
+    - **Maelstrom** (Lune): a whirlpool on the ground whose eye opens as the pull goes on, a ring of water at its rim; on the burst a spout, a breaking crown of water and falling droplets.
+    - **Colosseum** (Cairn): the earth splits and rubble flies along the ring as the walls rise; a ring of moss runes turns inside while it stands and flickers before the walls come down; a slam inside cracks the ground in his colour.
+    - **Crab Ramen** (Gochu): an inked cast-iron pot of broth tumbles down steaming, lands with a crown splash, flung noodles and steam, then sinks into its puddle, where bubbles swell and pop.
   - Lesson from the prototype: dark, small elements (ink puffs) get lost from the top-down camera and on dark targets. Check contrast and size at gameplay zoom before shipping an effect.
 
 ---

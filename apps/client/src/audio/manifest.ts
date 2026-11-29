@@ -1,21 +1,42 @@
 // Sound manifest: id → file and mix settings. Ids are referenced from ability data (`sfx`) and from the event mapper.
 // Files live in assets/sfx/ and are served at /sfx/<id>.mp3 (Vite publicDir = repo-level assets/).
+//
+// Mix tiers (manifest volume, as a rule of thumb): UI and ticks 0.3-0.4, frequent combat hits 0.35-0.5,
+// ability casts 0.5-0.7, big impacts and cues 0.7-1. Files themselves sit near the same loudness, so the tier
+// is what keeps a click from being as loud as a meteor.
+
+/**
+ * "sfx": world and UI sounds. "cue": round-flow stingers and the knockout; they play on their own bus and duck "sfx"
+ * (and the music) while they ring. A ducking sound must not sit on "sfx" itself, or it would duck itself.
+ */
+export type SoundBus = "sfx" | "cue";
 
 export interface SoundDef {
-  file: string;
+  /** First file; variants add `<id>_2.mp3`, `<id>_3.mp3`, ... */
+  files: readonly string[];
   volume: number;
   /** random playback-rate spread, e.g. 0.08 = ±8% */
   variance?: number;
   /** minimum ms between two plays of this id */
   throttleMs?: number;
+  bus: SoundBus;
+  /** While this sound rings, the "sfx" bus drops to this gain (0..1). */
+  duck?: number;
 }
 
-const s = (id: string, volume: number, variance?: number, throttleMs?: number): SoundDef => ({
-  file: `/sfx/${id}.mp3`,
+const files = (id: string, variants: number): string[] =>
+  Array.from({ length: variants }, (_, i) => (i === 0 ? `/sfx/${id}.mp3` : `/sfx/${id}_${i + 1}.mp3`));
+
+const s = (id: string, volume: number, variance?: number, throttleMs?: number, variants = 1): SoundDef => ({
+  files: files(id, variants),
   volume,
+  bus: "sfx",
   ...(variance !== undefined ? { variance } : {}),
   ...(throttleMs !== undefined ? { throttleMs } : {}),
 });
+
+/** A round-flow stinger: no pitch variance, own bus, ducks the world under it. */
+const cue = (id: string, volume: number, duck: number): SoundDef => ({ files: files(id, 1), volume, bus: "cue", duck });
 
 export const SOUNDS: Record<string, SoundDef> = {
   // Wind-ups: quiet cues that start on the key press, so an attack is never silent until it lands.
@@ -44,7 +65,7 @@ export const SOUNDS: Record<string, SoundDef> = {
   leap: s("leap", 0.6, 0.04),
   ground_slam: s("ground_slam", 0.85, 0.04),
   shield_bash: s("shield_bash", 0.75, 0.04),
-  heavy_hit: s("heavy_hit", 0.7, 0.06, 60),
+  heavy_hit: s("heavy_hit", 0.7, 0.05, 60, 5),
   counter_stance: s("counter_stance", 0.7),
   counter_trigger: s("counter_trigger", 0.9),
   whirlwind: s("whirlwind", 0.8),
@@ -54,11 +75,11 @@ export const SOUNDS: Record<string, SoundDef> = {
   companion_command: s("companion_command", 0.5, 0.04),
   companion_death: s("companion_death", 0.65),
   // Combat / system
-  hurt: s("hurt", 0.4, 0.1, 70),
-  death: s("death", 1),
+  hurt: s("hurt", 0.45, 0.06, 70, 5),
+  death: { ...s("death", 0.7, 0.03), bus: "cue", duck: 0.6 },
   slam: s("slam", 0.85, 0.05),
   stun: s("stun", 0.55, 0.05, 120),
-  shield_block: s("shield_block", 0.55, 0.08, 60),
+  shield_block: s("shield_block", 0.5, 0.05, 60, 5),
   wood_hit: s("wood_hit", 0.45, 0.1, 60),
   wood_break: s("wood_break", 0.8, 0.05),
   crate_bump: s("crate_bump", 0.45, 0.1, 120),
@@ -71,16 +92,49 @@ export const SOUNDS: Record<string, SoundDef> = {
   abyss_fall: s("abyss_fall", 0.8, 0.04),
   orb_spawn: s("orb_spawn", 0.7),
   orb_break: s("orb_break", 0.85),
-  countdown_tick: s("countdown_tick", 0.6),
-  round_start: s("round_start", 0.85),
-  round_win: s("round_win", 0.9),
-  round_lose: s("round_lose", 0.9),
-  sudden_death: s("sudden_death", 1),
+  countdown_tick: cue("countdown_tick", 0.35, 0.8),
+  round_start: cue("round_start", 0.6, 0.5),
+  round_win: cue("round_win", 0.55, 0.4),
+  round_lose: cue("round_lose", 0.55, 0.4),
+  sudden_death: cue("sudden_death", 0.85, 0.5),
   rift_open: s("rift_open", 0.8, 0.06, 100),
   rift_warn: s("rift_warn", 0.5, 0.06, 150),
   rift_erupt: s("rift_erupt", 0.8, 0.06, 100),
-  energy_full: s("energy_full", 0.7),
-  ui_click: s("ui_click", 0.5, 0.04, 30),
+  energy_full: s("energy_full", 0.55),
+  ui_click: s("ui_click", 0.4, 0.03, 30, 5),
 };
 
 export const SOUND_IDS: readonly string[] = Object.keys(SOUNDS);
+
+// ---------- music ----------
+// Looping battle tracks, served at /music/<id>.ogg (assets/music/; OGG because MP3 leaves a gap at the loop point). One is picked at random per match.
+
+export interface MusicDef {
+  file: string;
+  volume: number;
+}
+
+const m = (id: string, volume: number): MusicDef => ({ file: `/music/${id}.ogg`, volume });
+
+/** Files are loudness-matched to -16 LUFS by tools/sfx/import-music.mjs, so one volume fits all. */
+export const MUSIC: Record<string, MusicDef> = {
+  jrpg_battle: m("jrpg_battle", 0.35),
+  rocky_loop: m("rocky_loop", 0.35),
+  rock_theme_3: m("rock_theme_3", 0.35),
+  metal_energetic: m("metal_energetic", 0.35),
+  megasong: m("megasong", 0.35),
+};
+
+export const MUSIC_IDS: readonly string[] = Object.keys(MUSIC);
+
+/** Music bus levels (0..1 of the track volume) and fade times, seconds. */
+export const MUSIC_MIX = {
+  /** While a round cue rings. */
+  cueDuck: 0.45,
+  /** During the kill cam's slow motion. */
+  killcam: 0.35,
+  /** While the game is paused. */
+  paused: 0.3,
+  fadeIn: 1.5,
+  fadeOut: 1.2,
+} as const;

@@ -73,6 +73,13 @@ export function sector(half: number): THREE.BufferGeometry {
 
 const shared = new Set<THREE.BufferGeometry>([...Object.values(G)]);
 
+/** Marks a geometry as shared so discard() leaves it alone. */
+export const share = <T extends THREE.BufferGeometry>(g: T): T => {
+  shared.add(g);
+  return g;
+};
+export const isShared = (g: THREE.BufferGeometry): boolean => shared.has(g);
+
 /** Removes an object and frees what it owns (shared geometries are kept). */
 export function discard(parent: THREE.Object3D, o: THREE.Object3D): void {
   parent.remove(o);

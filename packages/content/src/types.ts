@@ -1,6 +1,9 @@
 // Units: meters, seconds, meters/second. Angles in degrees. Colors are "#rrggbb".
 // Everything here is plain data: adding a champion, ability or companion is a data change.
 // New *mechanics* need a new `kind` here plus one behaviour in packages/sim/src/abilities.ts.
+// Status effects (stun, slow, burn, shield, ...) are described in ./statuses.ts.
+
+import type { StatusSpec } from "./statuses.ts";
 
 export type AbilitySlot = "primary" | "secondary" | "mobility" | "q" | "e" | "companion" | "ultimate";
 
@@ -24,12 +27,8 @@ export const SLOT_ROLES: Record<AbilitySlot, string> = {
 /** What happens to a target that gets hit. All fields are optional except damage. */
 export interface OnHit {
   damage: number;
-  stun?: number;
-  /** Cannot move or use mobility, can still cast. */
-  root?: number;
-  /** `fading`: a fading snare. It starts at `amount` and wears off linearly over `duration`. */
-  slow?: { amount: number; duration: number; fading?: boolean };
-  burn?: { dps: number; duration: number };
+  /** Status effects put on the target (statuses.ts), e.g. `[{ id: "stun", duration: 0.5 }]`. Only if the hit lands. */
+  status?: readonly StatusSpec[];
   /** Drags the target toward the source, stopping `stopDistance` away. */
   pull?: { stopDistance: number; duration: number };
   /**
@@ -88,6 +87,8 @@ interface AbilityCommon {
   castMoveMultiplier?: number;
   /** After the effect fires: seconds before another ability can start. Movement is not restricted. */
   recovery?: number;
+  /** Status effects the caster puts on itself when the ability fires (a shield with a nova, haste after a dash). */
+  self?: readonly StatusSpec[];
   /** Ability color for telegraph fills, particles and UI. */
   color: string;
   sfx?: AbilitySfx;
@@ -170,7 +171,6 @@ export interface NovaAbility extends AbilityCommon {
   kind: "nova";
   radius: number;
   onHit: OnHit;
-  shield?: { amount: number; duration: number };
   cratePush?: number;
 }
 
@@ -334,6 +334,17 @@ export interface VeilAbility extends AbilityCommon {
   empowerDuration: number;
 }
 
+/**
+ * Puts status effects on the caster, and on every ally within `radius` (0: the caster alone). `cleanse` first removes
+ * control and debuffs from all of them. A haste sprint, a team shield, a purge: all data, no new sim code.
+ */
+export interface BuffAbility extends AbilityCommon {
+  kind: "buff";
+  radius: number;
+  status: readonly StatusSpec[];
+  cleanse?: boolean;
+}
+
 /** Summons the champion's companion and sends it to the aim point. What it does there is in CompanionDef.command. */
 export interface CompanionCommandAbility extends AbilityCommon {
   kind: "companionCommand";
@@ -359,6 +370,7 @@ export type Ability =
   | GravityWellAbility
   | VeilAbility
   | ScurryAbility
+  | BuffAbility
   | CompanionCommandAbility;
 
 export type AbilityKind = Ability["kind"];
@@ -553,7 +565,8 @@ export interface SuddenDeathConfig {
     openWarn: number;
     damage: number;
     tickInterval: number;
-    slow?: { amount: number; duration: number };
+    /** Status effects each eruption tick puts on who stands over it. */
+    status?: readonly StatusSpec[];
   };
 }
 
@@ -584,7 +597,6 @@ export interface MatchRules {
    * `structureDamage` is what the wall, pillar or rim section takes from the body thrown into it.
    */
   slam: { stun: number; damage: number; structureDamage: number; crateImpulse: number };
-  burn: { tickInterval: number };
   /** Area effects reach a target's centre within their radius plus this fraction of the target's radius. */
   areaBodyFactor: number;
   projectile: {

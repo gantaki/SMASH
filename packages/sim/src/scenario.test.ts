@@ -8,6 +8,9 @@ import {
   companionOf,
   createMatch,
   currentSlow,
+  setStatus,
+  statusOf,
+  statusTime,
   polylineDistance,
   emptyInput,
   floorTiles,
@@ -153,7 +156,7 @@ describe("movement", () => {
     s.run(0.3);
     expect(s.a.cast?.slot).toBe("secondary");
     expect(s.a.vx).toBeCloseTo(pyra.stats.moveSpeed * pyra.abilities.secondary!.castMoveMultiplier!, 3);
-    s.a.stun = 1;
+    setStatus(s.a, "stun", { time: 1 });
     s.run(0.1);
     expect(s.a.vx).toBe(0);
   });
@@ -178,7 +181,7 @@ describe("casting", () => {
     s.press(0, "ultimate", 0, 0);
     s.run(0.1);
     expect(s.a.cast?.slot).toBe("ultimate");
-    s.a.stun = 0.5;
+    setStatus(s.a, "stun", { time: 0.5 });
     s.a.cast = null;
     s.run(1);
     expect(s.state.grounds).toHaveLength(0);
@@ -248,13 +251,14 @@ describe("slows", () => {
   it("a fading snare starts at full strength and wears off linearly", () => {
     const s = scene("grakk", "pyra");
     const cleave = grakk.abilities.primary!;
-    if (cleave.kind !== "cone" || !cleave.onHit.slow) throw new Error("expected a cone with a slow");
-    const { amount, duration } = cleave.onHit.slow;
+    const snare = cleave.kind === "cone" ? cleave.onHit.status?.find((st) => st.id === "slow") : undefined;
+    if (!snare) throw new Error("expected a cone with a slow");
+    const { amount = 0, duration } = snare;
     place(s.a, 0, 15);
     place(s.b, 0, 13);
     s.press(0, "primary", 0, 0);
     s.run(cleave.castTime! + TICK_DT);
-    expect(s.b.slowFading).toBe(true);
+    expect(statusOf(s.b, "slow")?.fading).toBe(true);
     expect(currentSlow(s.b)).toBeCloseTo(amount, 1);
     s.run(duration / 2);
     expect(currentSlow(s.b)).toBeCloseTo(amount / 2, 1);
@@ -268,11 +272,11 @@ describe("slows", () => {
     const s = scene("grakk", "pyra");
     place(s.a, 5, 14);
     place(s.b, 5, 12);
-    Object.assign(s.b, { slow: 1.5, slowAmount: 0.5, slowTotal: 1.5, slowFading: false });
+    setStatus(s.b, "slow", { time: 1.5, amount: 0.5 });
     s.press(0, "primary", 5, 0);
     s.run(0.4);
     expect(s.b.hp).toBeLessThan(s.b.maxHp);
-    expect(s.b.slowFading).toBe(false);
+    expect(statusOf(s.b, "slow")?.fading).toBe(false);
     expect(currentSlow(s.b)).toBe(0.5);
   });
 });
@@ -434,7 +438,7 @@ describe("damage events", () => {
 
   it("carry no origin for damage without a direction", () => {
     const s = scene();
-    Object.assign(s.b, { burn: 1, burnDps: 4, burnTick: 0, burnSource: s.a.id });
+    setStatus(s.b, "burn", { time: 1, amount: 4, tick: 0, source: s.a.id });
     const tick = of(s.run(0.2), "damage").find((e) => e.target === s.b.id)!;
     expect(tick.dot).toBe(true);
     expect(tick.fromX).toBeUndefined();
@@ -466,7 +470,7 @@ describe("melee and control", () => {
     const ev = s.run(0.6);
     expect(of(ev, "slam")).toHaveLength(1);
     expect(s.b.hp).toBe(s.b.maxHp - 10 - (rules.slam.damage + 10));
-    expect(s.b.stun).toBeGreaterThan(0.6);
+    expect(statusTime(s.b, "stun")).toBeGreaterThan(0.6);
   });
 
   it("Counter negates the hit, stuns the attacker and empowers the next Cleave", () => {
@@ -478,8 +482,8 @@ describe("melee and control", () => {
     const ev = s.run(0.9);
     expect(of(ev, "counter")).toHaveLength(1);
     expect(s.a.hp).toBe(s.a.maxHp);
-    expect(s.b.stun).toBeGreaterThan(0);
-    expect(s.a.empowered).toBeGreaterThan(0);
+    expect(statusTime(s.b, "stun")).toBeGreaterThan(0);
+    expect(statusTime(s.a, "empowered")).toBeGreaterThan(0);
   });
 
   it("Ring of Fire explodes after its delay and stuns", () => {
@@ -493,14 +497,14 @@ describe("melee and control", () => {
     expect(s.b.hp).toBe(s.b.maxHp);
     s.run(0.2);
     expect(s.b.hp).toBe(s.b.maxHp - ring.onHit.damage);
-    expect(s.b.stun).toBeGreaterThan(0);
+    expect(statusTime(s.b, "stun")).toBeGreaterThan(0);
   });
 
   it("a rooted champion cannot use mobility but can still attack", () => {
     const s = scene("grakk", "pyra");
     place(s.a, 0, 14);
     place(s.b, 0, 12);
-    s.a.root = 1;
+    setStatus(s.a, "root", { time: 1 });
     s.press(0, "mobility", 0, 0);
     s.run(0.2);
     expect(s.a.leap).toBeNull();
@@ -528,9 +532,7 @@ describe("rounds", () => {
     const s = scene();
     for (let round = 1; round <= 2; round++) {
       s.b.hp = 1;
-      s.b.burn = 1;
-      s.b.burnDps = 10;
-      s.b.burnTick = 0;
+      setStatus(s.b, "burn", { time: 1, amount: 10, tick: 0 });
       const ev = s.run(0.2);
       expect(of(ev, "roundEnd")[0]?.winner).toBe(0);
       s.run(rules.roundEndDelay + rules.countdown + 0.1);
@@ -543,9 +545,7 @@ describe("rounds", () => {
     const s = scene();
     for (const u of [s.a, s.b]) {
       u.hp = 1;
-      u.burn = 1;
-      u.burnDps = 10;
-      u.burnTick = 0;
+      setStatus(u, "burn", { time: 1, amount: 10, tick: 0 });
     }
     const ev = s.run(0.2);
     expect(of(ev, "roundEnd")[0]?.winner).toBe(-1);
@@ -687,7 +687,7 @@ describe("destructible arena", () => {
     expect(of(first, "floorCrumble")).toHaveLength(0);
 
     s.a.cooldowns.e = 0;
-    s.b.stun = 0;
+    delete s.b.status.stun;
     s.press(0, "e", 0, 4);
     const second = s.run(ring.castTime! + ring.delay + 0.1);
     expect(of(second, "floorCrumble")[0]!.tiles).toContain(under);
@@ -820,8 +820,7 @@ describe("destructible arena", () => {
     const s = scene("grakk", "pyra");
     place(s.a, 4, 2);
     place(s.b, 4, 4);
-    s.b.shield = 100;
-    s.b.shieldTime = 5;
+    setStatus(s.b, "shield", { time: 5, amount: 100 });
     hole(s, 4, 6.3);
     s.press(0, "e", 4, 4);
     const ev = s.run(0.6);
@@ -857,8 +856,7 @@ describe("destructible arena", () => {
     place(s.a, -4.5, 12);
     place(s.b, -4.5, 7.4);
     hole(s, -4.5, 9);
-    s.b.counter = 1;
-    s.b.counterSlot = "q";
+    setStatus(s.b, "counter", { time: 1, slot: "q" });
     s.press(0, "mobility", -4.5, 6);
     const ev = s.run(0.8);
     expect(of(ev, "counter")).toHaveLength(1);
@@ -1174,15 +1172,13 @@ describe("2v2", () => {
     expect(championOfSlot(state, 0).x).toBeCloseTo(-arena.spawnSpread / 2);
 
     championOfSlot(state, 1).hp = 0.5;
-    championOfSlot(state, 1).burn = 1;
-    championOfSlot(state, 1).burnDps = 10;
+    setStatus(championOfSlot(state, 1), "burn", { time: 1, amount: 10 });
     const ev: SimEvent[] = [];
     for (let i = 0; i < 60; i++) ev.push(...step(state, inputs));
     expect(championOfSlot(state, 1).dead).toBe(true);
     expect(of(ev, "roundEnd")).toHaveLength(0);
     championOfSlot(state, 3).hp = 0.5;
-    championOfSlot(state, 3).burn = 1;
-    championOfSlot(state, 3).burnDps = 10;
+    setStatus(championOfSlot(state, 3), "burn", { time: 1, amount: 10 });
     for (let i = 0; i < 60; i++) ev.push(...step(state, inputs));
     expect(of(ev, "roundEnd")[0]!.winner).toBe(0);
   });
@@ -1298,7 +1294,7 @@ describe("Cairn", () => {
     expect(of(start, "castStart").map((e) => e.slot)).toEqual(["mobility"]);
     expect(s.a.dash).toBeNull();
     expect(s.a.z).toBeGreaterThan(11.5);
-    s.a.stun = 0.3;
+    setStatus(s.a, "stun", { time: 0.3 });
     s.a.cast = null;
     s.run(0.5);
     expect(s.a.cooldowns.mobility).toBe(0);
@@ -1888,12 +1884,12 @@ describe("Lune: Moonshard volley and moon marks", () => {
     expect(spawns).toHaveLength(shard.burst!.count);
     expect(of(ev, "burstShot")).toHaveLength(shard.burst!.count - 1);
     expect(s.b.hp).toBe(s.b.maxHp - shard.burst!.count * shard.onHit.damage);
-    expect(s.b.mark).toMatchObject({ owner: s.a.id, stacks: mark.maxStacks });
+    expect(statusOf(s.b, "mark")).toMatchObject({ source: s.a.id, amount: mark.maxStacks });
     // Stacks stop at the cap.
     s.run(shard.cooldown);
     s.press(0, "primary", -4.5, 7);
     s.run(volleyTime + 0.4);
-    expect(s.b.mark?.stacks).toBe(mark.maxStacks);
+    expect(statusOf(s.b, "mark")?.amount).toBe(mark.maxStacks);
   });
 
   it("cannot start anything else until the volley is out", () => {
@@ -1924,7 +1920,7 @@ describe("Lune: Moonshard volley and moon marks", () => {
     s.press(0, "primary", -4.5, 7);
     const first = s.run((shard.castTime ?? 0) + TICK_DT);
     expect(of(first, "projectileSpawn")).toHaveLength(1);
-    s.a.stun = 0.5;
+    setStatus(s.a, "stun", { time: 0.5 });
     const rest = s.run(0.5);
     expect(of(rest, "projectileSpawn")).toHaveLength(0);
     expect(s.a.burst).toBeNull();
@@ -1934,7 +1930,7 @@ describe("Lune: Moonshard volley and moon marks", () => {
     const s = duel();
     s.press(0, "primary", -4.5, 7);
     s.run(volleyTime + 0.4);
-    expect(s.b.mark?.stacks).toBe(3);
+    expect(statusOf(s.b, "mark")?.amount).toBe(3);
     place(s.b, -4.5, 10);
     s.inputs[0].aim = { x: -4.5, z: 10 };
     s.run(0.3);
@@ -1947,33 +1943,31 @@ describe("Lune: Moonshard volley and moon marks", () => {
     const hit = of(ev, "damage").find((e) => e.target === s.b.id)!;
     expect(hit.amount).toBe(surge.onHit.damage + 3 * mark.burstDamage);
     expect(before - s.b.hp).toBeGreaterThanOrEqual(surge.onHit.damage + 3 * mark.burstDamage);
-    expect(s.b.mark).toBeNull();
+    expect(statusOf(s.b, "mark")).toBeUndefined();
   });
 
   it("burns do not spend the marks, and the marks wear off", () => {
     const s = duel();
     s.press(0, "primary", -4.5, 7);
     s.run(volleyTime + 0.4);
-    s.b.burn = 1;
-    s.b.burnDps = 4;
-    s.b.burnSource = s.a.id;
+    setStatus(s.b, "burn", { time: 1, amount: 4, source: s.a.id });
     const ev = s.run(0.6);
     expect(of(ev, "markBurst")).toHaveLength(0);
-    expect(s.b.mark?.stacks).toBe(3);
+    expect(statusOf(s.b, "mark")?.amount).toBe(3);
     s.run(mark.duration);
-    expect(s.b.mark).toBeNull();
+    expect(statusOf(s.b, "mark")).toBeUndefined();
   });
 
   it("another champion's blow does not spend them", () => {
     const s = scene("lune", "grakk", { mode: "duel" });
     place(s.a, -4.5, 12);
     place(s.b, -4.5, 7);
-    s.b.mark = { owner: s.b.id + 1000, stacks: 3, time: 3, burstDamage: mark.burstDamage };
+    setStatus(s.b, "mark", { time: 3, amount: 3, source: s.b.id + 1000 });
     s.press(0, "primary", -4.5, 7);
     const ev = s.run((shard.castTime ?? 0) + 0.3);
     expect(of(ev, "markBurst")).toHaveLength(0);
     // Her shard replaced the stranger's mark with one of her own.
-    expect(s.b.mark?.owner).toBe(s.a.id);
+    expect(statusOf(s.b, "mark")?.source).toBe(s.a.id);
   });
 });
 
@@ -1986,9 +1980,7 @@ describe("training mode", () => {
     s.run(training.dummy.regenDelay + 0.2);
     expect(s.b.hp).toBe(s.b.maxHp);
     s.b.hp = 1;
-    s.b.burn = 1;
-    s.b.burnDps = 10;
-    s.b.burnTick = 0;
+    setStatus(s.b, "burn", { time: 1, amount: 10, tick: 0 });
     const ev = s.run(3);
     expect(of(ev, "death")).toHaveLength(1);
     expect(of(ev, "respawn")).toHaveLength(1);
@@ -2056,13 +2048,13 @@ describe("Gochu", () => {
     // Slipped cleanly past Grakk to the far side instead of stopping in front of him.
     expect(s.a.z).toBeLessThan(s.b.z - 1);
     expect(s.b.hp).toBeLessThan(s.b.maxHp);
-    expect(s.b.burn).toBeGreaterThan(0);
-    expect(s.b.slow).toBeGreaterThan(0);
+    expect(statusTime(s.b, "burn")).toBeGreaterThan(0);
+    expect(statusTime(s.b, "slow")).toBeGreaterThan(0);
 
     // Airborne champions (mid-leap) ignore ground zones.
     s.b.hp = s.b.maxHp;
-    s.b.burn = 0;
-    s.b.slow = 0;
+    delete s.b.status.burn;
+    delete s.b.status.slow;
     s.b.leap = { slot: "mobility", x0: 4, z0: 7, x1: 4, z1: 12, t: 0.1, duration: 1 };
     s.run(scuttle.trail!.zone.tickInterval + 0.05);
     expect(s.b.hp).toBe(s.b.maxHp);
@@ -2088,7 +2080,7 @@ describe("Gochu", () => {
     expect(veiledFrom(s.state, s.b.team, s.a)).toBe(true);
     // Its own side always sees it.
     expect(veiledFrom(s.state, s.a.team, s.a)).toBe(false);
-    expect(s.a.empowered).toBeGreaterThan(0);
+    expect(statusTime(s.a, "empowered")).toBeGreaterThan(0);
 
     // Faster while veiled.
     s.inputs[0].move = { x: 0, z: -1 };
@@ -2108,7 +2100,7 @@ describe("Gochu", () => {
     s.press(0, "primary", 4, 2);
     const hit = s.run(0.35);
     expect(of(hit, "unveil")).toHaveLength(1);
-    expect(s.a.veil).toBe(0);
+    expect(statusTime(s.a, "veil")).toBe(0);
     expect(hpBefore - s.b.hp).toBeGreaterThanOrEqual(gochu.abilities.primary!.kind === "cone" ? gochu.abilities.primary!.empoweredOnHit!.damage : 0);
   });
 
@@ -2118,11 +2110,9 @@ describe("Gochu", () => {
     place(s.b, 4, 2);
     s.press(0, "q", 4, 2);
     s.run(0.05);
-    s.a.burn = 1;
-    s.a.burnDps = 4;
-    s.a.burnTick = 0;
+    setStatus(s.a, "burn", { time: 1, amount: 4, tick: 0 });
     s.run(0.3);
-    expect(s.a.veil).toBeGreaterThan(0);
+    expect(statusTime(s.a, "veil")).toBeGreaterThan(0);
     // Pyra fires blind straight at him: the hit gives him away.
     s.press(1, "primary", 4, 8);
     const ev = s.run(0.8);
@@ -2134,7 +2124,7 @@ describe("Gochu", () => {
     place(t.b, 4, 2);
     t.press(0, "q", 4, 2);
     t.run(steam.duration + 0.1);
-    expect(t.a.veil).toBe(0);
+    expect(statusTime(t.a, "veil")).toBe(0);
     expect(veiledFrom(t.state, t.b.team, t.a)).toBe(false);
   });
 
@@ -2150,8 +2140,8 @@ describe("Gochu", () => {
     crate.vz = 0;
     const ev = s.run(0.4);
     expect(of(ev, "unveil")).toHaveLength(1);
-    expect(s.a.veil).toBe(0);
-    expect(s.a.empowered).toBe(0);
+    expect(statusTime(s.a, "veil")).toBe(0);
+    expect(statusTime(s.a, "empowered")).toBe(0);
   });
 
   it("the ambush goes with the veil: a hit or another ability throws it away, only Sear Claw spends it", () => {
@@ -2161,11 +2151,11 @@ describe("Gochu", () => {
     place(s.b, 4, 2);
     s.press(0, "q", 4, 2);
     s.run(0.05);
-    expect(s.a.empowered).toBeGreaterThan(0);
+    expect(statusTime(s.a, "empowered")).toBeGreaterThan(0);
     s.press(1, "primary", 4, 8);
     s.run(0.8);
-    expect(s.a.veil).toBe(0);
-    expect(s.a.empowered).toBe(0);
+    expect(statusTime(s.a, "veil")).toBe(0);
+    expect(statusTime(s.a, "empowered")).toBe(0);
 
     // Another ability out of the steam: no ambush left either.
     const t = scene("gochu", "grakk");
@@ -2175,8 +2165,8 @@ describe("Gochu", () => {
     t.run(0.05);
     t.press(0, "secondary", 4, 2);
     t.run(0.05);
-    expect(t.a.veil).toBe(0);
-    expect(t.a.empowered).toBe(0);
+    expect(statusTime(t.a, "veil")).toBe(0);
+    expect(statusTime(t.a, "empowered")).toBe(0);
   });
 
   it("a bot chases a veiled enemy where it last saw it, not where it is", () => {
@@ -2213,13 +2203,13 @@ describe("Gochu", () => {
     place(s.b, -10, -0.8);
     place(s.a, -10, 1.2);
     s.b.forced = null;
-    s.b.stun = 0;
+    delete s.b.status.stun;
     const hpBefore = s.b.hp;
     const petHpBefore = pet.hp;
     s.press(0, "e", -10, -3);
     const slamEv = s.run(0.45);
     expect(of(slamEv, "slam")).toHaveLength(1);
-    expect(s.b.stun).toBeGreaterThan(0.8);
+    expect(statusTime(s.b, "stun")).toBeGreaterThan(0.8);
     expect(s.b.hp).toBeLessThan(hpBefore - spicy.onHit.damage);
     expect(pet.hp).toBe(petHpBefore - rules.slam.structureDamage);
   });
@@ -2237,8 +2227,8 @@ describe("Gochu", () => {
     const hpAfterBurst = s.b.hp;
     s.run(1.2);
     expect(s.b.hp).toBeLessThan(hpAfterBurst);
-    expect(s.b.slow).toBeGreaterThan(0);
-    expect(s.b.burn).toBeGreaterThan(0);
+    expect(statusTime(s.b, "slow")).toBeGreaterThan(0);
+    expect(statusTime(s.b, "burn")).toBeGreaterThan(0);
   });
 
   it("continues deterministically from a JSON snapshot while zones are active", () => {
