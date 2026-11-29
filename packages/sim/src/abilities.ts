@@ -168,8 +168,12 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean {
  * only price is the time spent and the cancel's own cooldown. A cancelled channel keeps what it already cost.
  */
 export function cancelAction(ctx: Ctx, u: ChampionUnit): boolean {
-  if (u.dead || u.cancelLock > 0 || (!u.cast && !u.channel)) return false;
-  if (u.cast) cancelCast(ctx, u, "cancelled");
+  if (u.dead || u.cancelLock > 0 || (!u.cast && !u.channel && !u.burst)) return false;
+  if (u.burst) {
+    // The rest of a volley is dropped; what has been fired stays fired.
+    u.burst = null;
+    u.recovery = 0;
+  } else if (u.cast) cancelCast(ctx, u, "cancelled");
   else {
     u.channel = null;
     ctx.events.push({ t: "channelEnd", unit: u.id });

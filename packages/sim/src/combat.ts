@@ -221,8 +221,10 @@ function breakOrb(ctx: Ctx): void {
 
 // ---------- status effects ----------
 
-export function stun(ctx: Ctx, t: Unit, duration: number): void {
+export function stun(ctx: Ctx, t: Unit, duration: number, source: Unit | null = null): void {
   if (!controllable(t)) return;
+  // A charge or a scurry stopped over a hole (it was passing over it) is a fall credited to whoever stopped it.
+  if (t.kind === "champion" && (t.dash || t.scurry) && !solidAt(ctx.state, t.x, t.z)) t.draggedBy = creditOf(ctx.state, source ?? undefined)?.id ?? -1;
   clearGroundDash(t);
   t.stun = Math.max(t.stun, duration);
   cancelCast(ctx, t);
@@ -367,6 +369,8 @@ export function moveForced(ctx: Ctx, t: Unit): void {
 function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | null, rimSegment: number): void {
   const f = t.forced!;
   t.forced = null;
+  // A carry that ends against something next to a hole: the fall is the carrier's, as at the normal end of moveForced.
+  if (f.skim) t.draggedBy = f.source;
   const source = f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null;
   // The body breaks what it is thrown into: the next shove the same way may go through.
   if (obstacle) damageObstacle(ctx, obstacle, rules.slam.structureDamage);
@@ -378,7 +382,7 @@ function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | nu
     obstacle.pusherTeam = source ? source.team : -1;
   }
   ctx.events.push({ t: "slam", unit: t.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius });
-  stun(ctx, t, f.slamStun);
+  stun(ctx, t, f.slamStun, source);
   // Inside a Colosseum the wall hits back harder.
   let factor = 1;
   for (const a of ctx.state.arenas) if (Math.hypot(t.x - a.x, t.z - a.z) < a.radius) factor = Math.max(factor, a.slamMultiplier);
@@ -398,7 +402,7 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     target.mark = null;
   }
   if (onHit.mark && target.kind === "champion" && !target.dead) addMark(ctx, target, onHit.mark, source);
-  if (onHit.stun) stun(ctx, target, onHit.stun);
+  if (onHit.stun) stun(ctx, target, onHit.stun, source);
   if (onHit.slow) slow(ctx, target, onHit.slow.amount, onHit.slow.duration, onHit.slow.fading);
   if (onHit.root) root(ctx, target, onHit.root);
   if (onHit.burn) burn(ctx, target, onHit.burn.dps, onHit.burn.duration, source);
@@ -414,8 +418,9 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
 }
 
 /**
- * Extra damage a blow deals by spending the marks its champion left on the target (OnHit.mark): only a blow that
- * carries no mark of its own, and not a burn or a zone tick (a slam, a crate or a punish is a blow and counts).
+ * Extra damage a blow deals by spending the marks its champion left on the target (OnHit.mark): only an on-hit blow
+ * that carries no mark of its own (an ability, a crate, a punish), not a burn or a zone tick. A slam is not an on-hit:
+ * the shove that caused it has already spent the marks.
  */
 function markBonus(ctx: Ctx, target: Target, onHit: OnHit, source: Unit | null, opts: HurtOptions): number {
   if (target === "orb" || target.kind !== "champion" || !target.mark || onHit.mark) return 0;

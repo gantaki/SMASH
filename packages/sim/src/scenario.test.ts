@@ -851,6 +851,20 @@ describe("destructible arena", () => {
     expect(of(end, "fall")[0]).toMatchObject({ unit: into.b.id, by: into.a.id });
   });
 
+  it("a charge stopped over a hole by a stun is a fall credited to whoever stunned", () => {
+    // Cairn rams over a hole into Grakk's Counter: the punish stuns him right above it.
+    const s = scene("cairn", "grakk");
+    place(s.a, -4.5, 12);
+    place(s.b, -4.5, 7.4);
+    hole(s, -4.5, 9);
+    s.b.counter = 1;
+    s.b.counterSlot = "q";
+    s.press(0, "mobility", -4.5, 6);
+    const ev = s.run(0.8);
+    expect(of(ev, "counter")).toHaveLength(1);
+    expect(of(ev, "fall")[0]).toMatchObject({ unit: s.a.id, by: s.b.id });
+  });
+
   it("a scurry passes over a hole, and ending one on a hole is a fall", () => {
     const s = scene("gochu", "pyra");
     place(s.a, -5, 12);
@@ -1890,6 +1904,19 @@ describe("Lune: Moonshard volley and moon marks", () => {
     s.press(0, "e", -4.5, 7);
     s.run(TICK_DT);
     expect(s.a.cast).toBeNull();
+  });
+
+  it("is cut short by the player's cancel", () => {
+    const s = duel();
+    s.press(0, "primary", -4.5, 7);
+    s.run((shard.castTime ?? 0) + TICK_DT);
+    expect(s.a.burst).not.toBeNull();
+    s.inputs[0].cancel = true;
+    s.run(TICK_DT);
+    s.inputs[0].cancel = false;
+    const rest = s.run(0.5);
+    expect(of(rest, "projectileSpawn")).toHaveLength(0);
+    expect(s.a.burst).toBeNull();
   });
 
   it("is cut short by a stun", () => {

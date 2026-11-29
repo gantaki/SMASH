@@ -39,8 +39,8 @@ export interface OnHit {
   knockback?: { distance: number; duration: number; slamStun?: number; slamDamage?: number };
   /**
    * A mark that stacks on the target (one per hit, up to `maxStacks`, refreshed to `duration` by each hit). The next
-   * blow from the same champion that carries no mark of its own (another ability, a crate they sent, a slam they
-   * caused) spends every stack for `burstDamage` each, on top of that blow's damage.
+   * blow from the same champion that carries no mark of its own (another ability, a crate they sent) spends every
+   * stack for `burstDamage` each, on top of that blow's damage. Burns, zones and slams do not spend them.
    */
   mark?: { maxStacks: number; duration: number; burstDamage: number };
 }

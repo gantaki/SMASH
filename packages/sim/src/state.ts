@@ -717,13 +717,13 @@ export const champions = (state: MatchState): ChampionUnit[] => state.units.filt
 export const championOfTeam = (state: MatchState, team: Team): ChampionUnit =>
   state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.team === team)!;
 
-/** Off the ground: in the arc of a leap, or floating. Holes, rifts and sliding crates pass under such a champion. */
 /**
  * Moving over the holes rather than into them: a charge, a scurry, a pull or a carry in progress. The floor under it
  * is checked when the movement ends (terrain.ts).
  */
 export const skimming = (u: Unit): boolean => !!u.forced?.skim || (u.kind === "champion" && (!!u.dash || !!u.scurry));
 
+/** Off the ground: in the arc of a leap, or floating. Holes, rifts and sliding crates pass under such a champion. */
 export const offGround = (u: Unit): boolean => u.kind === "champion" && (!!u.leap || u.hover > 0);
 
 /** Units that ground hazards, rifts, and floor holes ignore right now: leaping/floating champions or flying companions. */

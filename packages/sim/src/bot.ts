@@ -211,7 +211,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     if (a?.kind !== "blink" && a?.kind !== "leap" && a?.kind !== "dash" && a?.kind !== "scurry") return null;
     let land = reach(b, aim, a.maxRange);
     if (a.kind === "dash" || a.kind === "scurry") {
-      // Ground dashes cover at least their minimum distance: check where they end, and the way there.
+      // Ground dashes cover at least their minimum distance: check where they end (they pass over holes on the way).
       const lx = land.x - b.x;
       const lz = land.z - b.z;
       const l = Math.hypot(lx, lz);
