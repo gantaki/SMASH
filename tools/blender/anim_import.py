@@ -90,16 +90,19 @@ CONFIGS = {
         # the idle, which crosses the front the same way); Spicy Crab is the
         # boxing straight, a lunging thrust; the throw flings the arm forward from over the shoulder; the ultimate
         # is the spell's arms-up-and-slam-down. The hit reaction is drawn turned to his right (turned back), sinking;
-        # walk, run, throw and the casts float the feet 3-7 cm; the run's chest hardly turns against the stride.
+        # the library clips stand 2-8 cm into the floor; the run's chest hardly turns against the stride.
         "adjust": {
+            # The drops put the soles on the floor, measured on the mesh (clip_review.py `feet`); the idle goes first,
+            # since the one-shots settle into its pose and height.
+            "idle": {"drop": -0.053},
             # The one-shots settle into the idle after the blow, so the fade back does not snap.
-            "attack": {"settle": 10},
-            "hit": {"yaw": 60, "drop": -0.025, "settle": 8},
-            "heavy": {"drop": 0.02, "settle": 8},
-            "throw": {"drop": 0.045, "settle": 10},
-            "cast": {"drop": 0.027, "settle": 6},
-            "walk": {"drop": 0.04},
-            "run": {"drop": 0.025, "twist": 10},
+            "attack": {"drop": -0.039, "settle": 10},
+            "hit": {"yaw": 60, "drop": -0.068, "settle": 8},
+            "heavy": {"drop": -0.019, "settle": 8},
+            "throw": {"drop": 0.006, "settle": 10},
+            "cast": {"drop": -0.012, "settle": 6},
+            "walk": {"drop": 0.009},
+            "run": {"drop": -0.006, "twist": 10},
         },
     },
     "grakk": {
@@ -147,14 +150,20 @@ CONFIGS = {
         },
         # The chop is drawn from a stance turned to the right and lands beside the right foot, the chest leaning
         # back: turned to land ahead, and leaning into the blow from the top of the swing (frame 96) to the strike.
+        # The drops put the soles on the floor, measured on the mesh (clip_review.py `feet`): the library clips stand
+        # 3-7 cm into it (negative drop: raised), the walk and run hardly at all; the cast floats 8 cm.
         "adjust": {
-            "attack": {"yaw": 60, "lean": (40, [(95, 0), (106, 1), (111, 1), (116, 0.6)])},
-            "leap": {"ground": True},
-            "cast": {"drop": 0.06},
-            # Meshy's walk and run float the planted foot 6-7 cm; the run's arms pump the shield across the body
-            # (damped: it stays at his side) and its chest hardly turns with the stride.
-            "walk": {"drop": 0.046},
-            "run": {"drop": 0.04, "arms": {"Left": 0.3, "Right": 0.5}, "twist": 10},
+            "idle": {"drop": -0.051},
+            "attack": {"yaw": 60, "lean": (40, [(95, 0), (106, 1), (111, 1), (116, 0.6)]), "drop": -0.034},
+            "bash": {"drop": -0.023},
+            "leap": {"ground": True, "drop": -0.038},
+            "cast": {"drop": 0.026},
+            "spin": {"drop": -0.038},
+            "hit": {"drop": -0.03},
+            # The run's arms pump the shield across the body (damped: it stays at his side) and its chest hardly
+            # turns with the stride.
+            "walk": {"drop": 0.008},
+            "run": {"drop": 0.002, "arms": {"Left": 0.3, "Right": 0.5}, "twist": 10},
         },
     },
     "pyra": {
