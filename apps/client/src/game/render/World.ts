@@ -72,6 +72,13 @@ const ORB_SPARK_A = "#9fc4ff";
 const ORB_SPARK_B = "#4a4adf";
 /** How high a held crate floats over its holder's head. */
 const HELD_HEIGHT = 2.9;
+/** The glass hall's fixtures: crystal resonators and glass panes. */
+const CRYSTAL = 0xb9a8ff;
+const CRYSTAL_GLOW = 0x7a5cff;
+const PANE = 0xbfeeff;
+/** How fast the drawn orb catches up with the sim's (1/s); a jump further than ORB_SNAP is a respawn: no glide. */
+const ORB_FOLLOW = 25;
+const ORB_SNAP = 3;
 /** How deep the abyss is drawn, and how an obstacle drops into it. */
 const ABYSS_DEPTH = 70;
 const FALL_GRAVITY = 26;
@@ -314,7 +321,41 @@ export class World {
       return m;
     };
     const view: ObstacleView = { group: g, rise: 0, hit: 0, fall: -1, tilt: { x: rand(-0.5, 0.5), z: rand(-0.5, 0.5) } };
-    if (o.kind === "stone") {
+    if (o.resonator) {
+      // A crystal on an iron foot, glowing from within: reads as "not cover, a thing that goes off".
+      const crystal = glowing(CRYSTAL, CRYSTAL_GLOW, 0.6);
+      part(new THREE.CylinderGeometry(o.radius * 1.15, o.radius * 1.3, 0.35, 8), metal, 0.17);
+      const shard = part(new THREE.OctahedronGeometry(1, 0), crystal, 1.6);
+      shard.scale.set(o.radius * 0.85, 1.35, o.radius * 0.85);
+      for (const a of [0, (2 * Math.PI) / 3, (4 * Math.PI) / 3]) {
+        const small = part(new THREE.OctahedronGeometry(1, 0), crystal, 0.6);
+        small.scale.set(0.22, 0.5, 0.22);
+        small.position.set(Math.sin(a) * o.radius * 0.9, 0.6, Math.cos(a) * o.radius * 0.9);
+        small.rotation.z = Math.sin(a) * 0.5;
+        small.rotation.x = Math.cos(a) * -0.5;
+      }
+      view.mat = crystal;
+    } else if (o.kind === "wood" && o.glass) {
+      // A pane of glass in an iron frame: you see through it, shots do not go through.
+      const pane = toon(PANE);
+      pane.transparent = true;
+      pane.opacity = 0.42;
+      pane.depthWrite = false;
+      const glass = part(G.box, pane, 0.7);
+      glass.scale.set(o.halfWidth * 2, 1.25, o.halfDepth * 0.6);
+      glass.userData.noInk = true;
+      for (const sx of [-1, 0, 1]) {
+        const post = part(G.box, metal, 0.72);
+        post.scale.set(0.14, 1.45, o.halfDepth * 2);
+        post.position.x = sx * (o.halfWidth - 0.07);
+      }
+      for (const y of [0.06, 1.38]) {
+        const rail = part(G.box, metal, y);
+        rail.scale.set(o.halfWidth * 2, 0.12, o.halfDepth * 2);
+      }
+      g.rotation.y = -o.rot;
+      view.mat = pane;
+    } else if (o.kind === "stone") {
       const k = o.radius / 1.3;
       const stone = toon(STONE_FRESH);
       view.mat = stone;
@@ -501,7 +542,14 @@ export class World {
         v.group.position.set(o.x, 0, o.z);
         continue;
       }
-      if (o.kind === "spikes") v.mat?.color.copy(SPIKES_FRESH).lerp(SPIKES_WORN, 1 - k);
+      if (o.resonator) {
+        // Hums brighter as it is cracked: it is about to ring out.
+        if (v.mat) v.mat.emissiveIntensity = 0.5 + (1 - k) * (0.8 + 0.5 * Math.sin(time * (6 + 14 * (1 - k))));
+        v.group.rotation.y = time * 0.4;
+      } else if (o.glass) {
+        if (v.mat) v.mat.opacity = 0.25 + 0.2 * k;
+      }
+      else if (o.kind === "spikes") v.mat?.color.copy(SPIKES_FRESH).lerp(SPIKES_WORN, 1 - k);
       else if (o.kind === "wall") v.mat?.color.copy(WALL_FRESH).lerp(WALL_WORN, 1 - k);
       else if (o.kind === "concrete") v.mat?.color.copy(CONCRETE_FRESH).lerp(CONCRETE_WORN, 1 - k);
       else v.mat?.color.copy(wood ? WOOD_FRESH : STONE_FRESH).lerp(wood ? WOOD_WORN : STONE_WORN, 1 - k);
@@ -521,12 +569,20 @@ export class World {
     this.orb.visible = orb.alive;
     this.orbFlash = Math.max(0, this.orbFlash - dt);
     if (orb.alive) {
-      this.orb.rotation.y += dt * 1.3;
+      // It slides when shoved; drawn a step behind the sim so a 60 Hz position does not stutter on screen.
+      const dx = orb.x - this.orb.position.x;
+      const dz = orb.z - this.orb.position.z;
+      const follow = Math.hypot(dx, dz) > ORB_SNAP ? 1 : Math.min(1, dt * ORB_FOLLOW);
+      this.orb.position.x += dx * follow;
+      this.orb.position.z += dz * follow;
+      this.orbLight.position.x = this.orb.position.x;
+      this.orbLight.position.z = this.orb.position.z;
+      this.orb.rotation.y += dt * (1.3 + Math.hypot(orb.vx, orb.vz) * 0.8);
       this.orb.position.y = ORB_HOVER + Math.sin(time * 2) * 0.15;
       this.orbLight.intensity = 40 + Math.sin(time * 5) * 8;
       for (const m of this.orbMats) m.emissiveIntensity = ORB_GLOW + this.orbFlash * ORB_FLARE;
       if (Math.random() < dt * 10) {
-        this.particles.emit(rand(-0.6, 0.6), rand(0.8, 2.2), rand(-0.6, 0.6), { spd: 0.3, vy: 0.8, col: rgb(ORB_SPARK_A), col2: rgb(ORB_SPARK_B), life: 0.6, size: 0.22 });
+        this.particles.emit(this.orb.position.x + rand(-0.6, 0.6), rand(0.8, 2.2), this.orb.position.z + rand(-0.6, 0.6), { spd: 0.3, vy: 0.8, col: rgb(ORB_SPARK_A), col2: rgb(ORB_SPARK_B), life: 0.6, size: 0.22 });
       }
     } else this.orbLight.intensity = 0;
   }

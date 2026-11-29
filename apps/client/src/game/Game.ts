@@ -1,7 +1,7 @@
 // One running match on the client: fixed-tick sim loop, input, and the view. Used for duels vs a bot,
 // the training range and the bot-vs-bot demo behind the menu.
 
-import { getChampion, type AbilitySlot, type BotDifficulty, type ChampionId, type Tuning } from "@smash/content";
+import { getChampion, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId, type Tuning } from "@smash/content";
 import {
   TICK_DT,
   championOfTeam,
@@ -33,6 +33,7 @@ export interface OnlineGameOptions {
   seed: number;
   hostChampion: ChampionId;
   guestChampion: ChampionId;
+  arena: ArenaId;
   room: P2PRoom;
   onOpponentLeft?: () => void;
 }
@@ -56,6 +57,8 @@ export interface GameOptions {
   ally?: string;
   opponent2?: string;
   difficulty: BotDifficulty;
+  /** Which arena offline matches are played on (online: the host's pick, in `online`). */
+  arena: ArenaId;
   canvas: HTMLCanvasElement;
   overlay: HTMLElement;
   hud: HTMLElement;
@@ -160,6 +163,7 @@ export class Game {
         ],
         // The training range opens on the mechanics lab; 6 switches back to the arena's own layout.
         lab: mode === "training",
+        arena: opts.arena,
       });
     }
     this.killcamEnabled = (mode === "duel" || mode === "duel2" || mode === "online") && !matchMedia("(prefers-reduced-motion: reduce)").matches;

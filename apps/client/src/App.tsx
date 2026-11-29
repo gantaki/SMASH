@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isChampionId, playableChampions, type BotDifficulty, type ChampionId } from "@smash/content";
+import { isChampionId, playableChampions, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import { AudioEngine } from "./audio/AudioEngine.ts";
 import { Game, type GameMode, type TrainingStats } from "./game/Game.ts";
 import { useOnlineRoom } from "./net/useOnlineRoom.ts";
@@ -30,6 +30,7 @@ export function App() {
   const [champion, setChampion] = useState<ChampionId>(defaultChampion);
   const [mode, setMode] = useState<PlayMode>(() => (location.pathname.startsWith("/r/") ? "online" : "duel"));
   const [difficulty, setDifficulty] = useState<BotDifficulty>("normal");
+  const [arenaId, setArenaId] = useState<ArenaId>("classic");
   const [paused, setPaused] = useState(false);
   const [opponentLeft, setOpponentLeft] = useState(false);
   const [lastOnlineRole, setLastOnlineRole] = useState<"host" | "guest" | null>(null);
@@ -47,7 +48,7 @@ export function App() {
   const [fadeIn, setFadeIn] = useState(true);
   const swap = useRef(0);
 
-  const online = useOnlineRoom(champion);
+  const online = useOnlineRoom(champion, arenaId);
 
   const dropLeaving = useCallback(() => {
     window.clearTimeout(swap.current);
@@ -103,6 +104,8 @@ export function App() {
       ally: pick(2),
       opponent2: pick(1),
       difficulty,
+      // The demo fight behind the menu shows the arena that is picked.
+      arena: arenaId,
       canvas: canvas.current,
       overlay: overlay.current,
       hud: hud.current,
@@ -113,6 +116,7 @@ export function App() {
             seed: active.seed,
             hostChampion: active.hostChampion,
             guestChampion: active.guestChampion,
+            arena: active.arena,
             room: active.room,
             onOpponentLeft: () => setOpponentLeft(true),
           }
@@ -170,12 +174,7 @@ export function App() {
   }, [lastOnlineRole, online]);
 
   // The new demo fight starts at once; the old one plays on above it and fades away.
-  const pick = (id: string) => {
-    if (!isChampionId(id) || id === champion) return;
-    audio.unlock();
-    audio.play("ui_click");
-    setChampion(id);
-    online.setChampion(id);
+  const crossFade = () => {
     if (screen !== "menu") return;
     dropLeaving();
     leavingGame.current = game.current;
@@ -184,6 +183,23 @@ export function App() {
     setFadeIn(false);
     setRun((n) => n + 1);
     swap.current = window.setTimeout(dropLeaving, LEAVE_MS);
+  };
+
+  const pick = (id: string) => {
+    if (!isChampionId(id) || id === champion) return;
+    audio.unlock();
+    audio.play("ui_click");
+    setChampion(id);
+    online.setChampion(id);
+    crossFade();
+  };
+
+  const pickArena = (id: ArenaId) => {
+    if (id === arenaId) return;
+    audio.unlock();
+    audio.play("ui_click");
+    setArenaId(id);
+    crossFade();
   };
 
   const toggleOnlineRematch = useCallback(() => {
@@ -212,9 +228,11 @@ export function App() {
           champion={champion}
           mode={mode}
           difficulty={difficulty}
+          arena={arenaId}
           online={online}
           audio={audio}
           onChampion={pick}
+          onArena={pickArena}
           onMode={setMode}
           onDifficulty={setDifficulty}
           onStart={start}

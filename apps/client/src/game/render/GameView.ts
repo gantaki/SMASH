@@ -57,6 +57,9 @@ const SPARK: [RGB, RGB] = [rgb("#fff2d9"), rgb("#b33319")];
 /** At most this many tiles of one blast get their own puff of dust. */
 const TILE_PUFFS = 14;
 const GOLDEN: [RGB, RGB] = [rgb("#fff299"), rgb("#e6800d")];
+/** The orb's sparks (as in World.ts) and a resonator's violet ring. */
+const ORB_SPARK = ["#9fc4ff", "#4a4adf"] as const;
+const RESONATOR = ["#e2d8ff", "#6a3cff"] as const;
 
 export interface ViewCallbacks {
   message(text: string, seconds: number, big?: boolean): void;
@@ -1271,9 +1274,28 @@ export class GameView {
           fx.wave(0, 0, 2.2, GOLD, 0.5, true);
           this.sound("orb_spawn", 0, 0);
           break;
+        case "orbShove":
+          p.emit(e.x, 1.5, e.z, { n: 14, spd: 2.5, col: rgb(ORB_SPARK[0]), col2: rgb(ORB_SPARK[1]), life: 0.5, size: 0.35, jit: 0.6 });
+          this.sound("stone_hit", e.x, e.z, 0.8);
+          break;
+        case "orbHit":
+          p.emit(e.x, 1, e.z, { n: 26, spd: 4.5, col: rgb(ORB_SPARK[0]), col2: rgb(ORB_SPARK[1]), life: 0.45, size: 0.45, jit: 0.4 });
+          this.shakeAt(e.x, e.z, 0.35);
+          this.sound("heavy_hit", e.x, e.z);
+          break;
+        case "resonator":
+          // Rings out: a violet shock and the floor around it shattering (the floorCrack/floorCrumble events follow).
+          fx.boom(e.x, e.z, e.radius, [rgb(RESONATOR[0]), rgb(RESONATOR[1])], 0x9a7cff);
+          fx.wave(e.x, e.z, e.floorRadius, 0xd8ccff, 0.6, true);
+          p.emit(e.x, 1.4, e.z, { n: 90, spd: 9, up: 0.8, vy: 2, col: rgb(RESONATOR[0]), col2: rgb(RESONATOR[1]), life: 1, size: 0.55, drag: 1.4, grav: 7, jit: 1 });
+          fx.light(e.x, 1.6, e.z, 0x9a7cff, 260, 0.6);
+          this.shakeAt(e.x, e.z, 0.7);
+          this.sound("orb_break", e.x, e.z);
+          this.sound("floor_collapse", e.x, e.z, 0.8);
+          break;
         case "orbBreak": {
-          fx.boom(0, 0, 2.2, GOLDEN, GOLD);
-          this.sound("orb_break", 0, 0);
+          fx.boom(e.x, e.z, 2.2, GOLDEN, GOLD);
+          this.sound("orb_break", e.x, e.z);
           const u = unit(e.by);
           if (!u) break;
           overlay.floatText(u.x, 2.9, u.z, `+${e.heal}`, "#7dffa0", true);

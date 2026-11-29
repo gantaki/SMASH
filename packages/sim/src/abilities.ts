@@ -765,6 +765,8 @@ function raiseWall(ctx: Ctx, u: ChampionUnit, source: string, x: number, z: numb
     source,
     heldBy: -1,
     explosive: false,
+    resonator: false,
+    glass: false,
     fuse: -1,
     inPortal: false,
   };

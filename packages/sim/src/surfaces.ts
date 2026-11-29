@@ -1,8 +1,9 @@
-// What the floor is made of, and the interactive objects of a layout: the mechanics lab of the training range
-// (GAME_DESIGN §2.6). Surfaces are per tile and never change during a match, so they are derived from content,
-// not stored in the state; only "is the lab on" is (state.training.lab). Everything here is O(1) per query.
+// What the floor is made of, and the interactive objects of a layout: an arena's own (GAME_DESIGN §2.7) or the
+// mechanics lab of the training range (§2.6). Surfaces are per tile and never change during a match, so they are
+// derived from content, not stored in the state; only which layout is on is (state.config.arena, state.training.lab).
+// Everything here is O(1) per query.
 
-import { arena, lab, rules, surfaces, type JumpPadDef, type ObstacleDef, type PortalDef, type SurfaceDef, type SurfaceKind } from "@smash/content";
+import { arena, arenas, lab, rules, surfaces, type ArenaId, type JumpPadDef, type LayoutConfig, type ObstacleDef, type PortalDef, type SurfaceDef, type SurfaceKind, type SurfacePatch } from "@smash/content";
 import { cancelCast, damageFloorTiles, knock, movable } from "./combat.ts";
 import { applyStatus, hasStatus, removeStatus, statusOf } from "./status.ts";
 import type { Ctx } from "./context.ts";
@@ -16,7 +17,7 @@ const WEAR_STEP = 0.25;
 /** Bumpers kick a unit that comes this close to touching (numerical: the push-out keeps bodies exactly touching). */
 const BUMPER_TOUCH = 0.05;
 
-function insidePatch(p: (typeof lab.surfaces)[number], x: number, z: number): boolean {
+function insidePatch(p: SurfacePatch, x: number, z: number): boolean {
   if (p.shape === "circle") return Math.hypot(x - p.x, z - p.z) < p.radius;
   const a = p.rotDeg * DEG;
   const dx = x - p.x;
@@ -26,46 +27,67 @@ function insidePatch(p: (typeof lab.surfaces)[number], x: number, z: number): bo
   return Math.abs(lx) < p.halfWidth && Math.abs(lz) < p.halfDepth;
 }
 
-/** Surface of every tile in the lab, and the direction a conveyor tile carries (radians; 0 elsewhere). */
-const labSurface: SurfaceKind[] = floorTiles.map(() => "stone");
-const labFlow: number[] = floorTiles.map(() => 0);
-floorTiles.forEach((t, i) => {
-  for (const p of lab.surfaces) {
-    if (!insidePatch(p, t.x, t.z)) continue;
-    labSurface[i] = p.surface;
-    labFlow[i] = p.shape === "rect" && p.flowDeg !== undefined ? p.flowDeg * DEG : 0;
-  }
-});
+/** Which layout is on: the lab, or one of the arenas. */
+export type LayoutId = ArenaId | "lab";
+
+interface PaintedLayout {
+  config: LayoutConfig;
+  /** Surface of every tile, and the direction a conveyor tile carries (radians; 0 elsewhere). */
+  surface: SurfaceKind[];
+  flow: number[];
+  /** Any surface but stone: the per-tick surface rules have something to do. */
+  painted: boolean;
+}
+
+function paint(config: LayoutConfig): PaintedLayout {
+  const surface: SurfaceKind[] = floorTiles.map(() => "stone");
+  const flow: number[] = floorTiles.map(() => 0);
+  floorTiles.forEach((t, i) => {
+    for (const p of config.surfaces) {
+      if (!insidePatch(p, t.x, t.z)) continue;
+      surface[i] = p.surface;
+      flow[i] = p.shape === "rect" && p.flowDeg !== undefined ? p.flowDeg * DEG : 0;
+    }
+  });
+  return { config, surface, flow, painted: surface.some((k) => k !== "stone") };
+}
+
+const layouts = new Map<LayoutId, PaintedLayout>([["lab", paint(lab)], ...Object.entries(arenas).map(([id, a]) => [id as ArenaId, paint(a)] as const)]);
 
 const STONE = surfaces.stone;
 
 export const labOn = (state: MatchState): boolean => state.training.lab;
 
+/** The layout on in this match: the lab while the training range has it on, otherwise the match's arena. */
+export const layoutIdOf = (state: MatchState): LayoutId => (state.training.lab ? "lab" : (state.config.arena ?? "classic"));
+const layoutOf = (state: MatchState): PaintedLayout => layouts.get(layoutIdOf(state))!;
+
 /** What tile `i` is made of in this match. */
-export const surfaceOfTile = (state: MatchState, i: number): SurfaceKind => (i >= 0 && labOn(state) ? labSurface[i]! : "stone");
+export const surfaceOfTile = (state: MatchState, i: number): SurfaceKind => (i >= 0 ? layoutOf(state).surface[i]! : "stone");
 
 /** Direction a conveyor tile carries (radians, 0 = +z); 0 for any other tile. */
-export const tileFlow = (state: MatchState, i: number): number => (i >= 0 && labOn(state) ? labFlow[i]! : 0);
+export const tileFlow = (state: MatchState, i: number): number => (i >= 0 ? layoutOf(state).flow[i]! : 0);
 
 /** The surface under a point (stone beyond the edge: there is nothing there to change how one moves). */
 export function surfaceAt(state: MatchState, x: number, z: number): SurfaceDef {
-  if (!labOn(state)) return STONE;
+  const l = layoutOf(state);
+  if (!l.painted) return STONE;
   const i = tileAt(x, z);
-  return i < 0 ? STONE : surfaces[labSurface[i]!];
+  return i < 0 ? STONE : surfaces[l.surface[i]!];
 }
 
 /** Health of a tile at round start: arena.floor.hp scaled by its surface (a pit starts at 0, a hole). */
-export const tileStartHp = (lab_: boolean, i: number): number => arena.floor.hp * surfaces[lab_ ? labSurface[i]! : "stone"].hp;
-export const tileMaxHp = (state: MatchState, i: number): number => tileStartHp(labOn(state), i);
+export const tileStartHp = (layout: LayoutId, i: number): number => arena.floor.hp * surfaces[layouts.get(layout)!.surface[i]!].hp;
+export const tileMaxHp = (state: MatchState, i: number): number => tileStartHp(layoutIdOf(state), i);
 
 /** Ground strikes do not hurt this tile. */
 export const tileIndestructible = (state: MatchState, i: number): boolean => !!surfaces[surfaceOfTile(state, i)].indestructible;
 
-/** The layout's own obstacles: the lab's when it is on, otherwise the arena's. */
-export const layoutObstacles = (lab_: boolean): readonly ObstacleDef[] => (lab_ ? lab.obstacles : arena.obstacles);
+/** The layout's own obstacles. */
+export const layoutObstacles = (layout: LayoutId): readonly ObstacleDef[] => layouts.get(layout)!.config.obstacles;
 
-export const portalsOf = (state: MatchState): readonly PortalDef[] => (labOn(state) ? lab.portals : []);
-export const padsOf = (state: MatchState): readonly JumpPadDef[] => (labOn(state) ? lab.pads : []);
+export const portalsOf = (state: MatchState): readonly PortalDef[] => layoutOf(state).config.portals;
+export const padsOf = (state: MatchState): readonly JumpPadDef[] => layoutOf(state).config.pads;
 
 /**
  * Champions standing on the floor feel it: water puts a burn out, hot stone sets one, glass wears under them,
@@ -73,7 +95,8 @@ export const padsOf = (state: MatchState): readonly JumpPadDef[] => (labOn(state
  */
 export function updateSurfaces(ctx: Ctx): void {
   const { state, dt } = ctx;
-  if (!labOn(state) || state.phase !== "fight") return;
+  const layout = layoutOf(state);
+  if (!layout.painted || state.phase !== "fight") return;
   const wearTick = Math.round(WEAR_STEP / dt);
   const wearNow = state.tick % wearTick === 0;
   const worn = new Map<number, number>();
@@ -81,8 +104,7 @@ export function updateSurfaces(ctx: Ctx): void {
     if (u.dead || isAirborne(state, u)) continue;
     const i = tileAt(u.x, u.z);
     if (i < 0) continue;
-    const kind = labSurface[i]!;
-    const s = surfaces[kind];
+    const s = surfaces[layout.surface[i]!];
     if (u.kind === "champion") {
       if (s.douse && hasStatus(u, "burn")) removeStatus(ctx, u, "burn", "cleansed");
       if (s.burn) {
@@ -99,8 +121,8 @@ export function updateSurfaces(ctx: Ctx): void {
       if (s.wear && wearNow) worn.set(i, (worn.get(i) ?? 0) + s.wear * WEAR_STEP);
     }
     if (s.flow && !u.forced) {
-      u.x += Math.sin(labFlow[i]!) * s.flow * dt;
-      u.z += Math.cos(labFlow[i]!) * s.flow * dt;
+      u.x += Math.sin(layout.flow[i]!) * s.flow * dt;
+      u.z += Math.cos(layout.flow[i]!) * s.flow * dt;
     }
   }
   for (const [tile, damage] of worn) damageFloorTiles(ctx, [tile], damage);
@@ -108,10 +130,10 @@ export function updateSurfaces(ctx: Ctx): void {
     if (o.kind !== "crate" || !o.alive || o.heldBy >= 0) continue;
     const i = tileAt(o.x, o.z);
     if (i < 0) continue;
-    const s = surfaces[labSurface[i]!];
+    const s = surfaces[layout.surface[i]!];
     if (!s.flow) continue;
-    o.x += Math.sin(labFlow[i]!) * s.flow * dt;
-    o.z += Math.cos(labFlow[i]!) * s.flow * dt;
+    o.x += Math.sin(layout.flow[i]!) * s.flow * dt;
+    o.z += Math.cos(layout.flow[i]!) * s.flow * dt;
     for (const q of state.obstacles) {
       if (q === o) continue;
       const pen = obstaclePenetration(q, o.x, o.z, o.radius);
@@ -182,7 +204,7 @@ function travel(state: MatchState, e: Traveller, canEnter: boolean): { from: { x
 /** Portals take units and crates through; jump pads throw champions. Runs after collisions. */
 export function updatePortalsAndPads(ctx: Ctx): void {
   const { state } = ctx;
-  if (!labOn(state)) return;
+  if (portalsOf(state).length === 0 && padsOf(state).length === 0) return;
   for (const u of state.units) {
     if (u.dead) continue;
     const moved = travel(state, u, !isAirborne(state, u));
@@ -213,7 +235,7 @@ export function updatePortalsAndPads(ctx: Ctx): void {
 
 /** Projectiles go through portals too: a shot into one ring flies on out of the other. */
 export function portalProjectile(ctx: Ctx, p: Projectile): void {
-  if (!labOn(ctx.state)) return;
+  if (portalsOf(ctx.state).length === 0) return;
   const moved = travel(ctx.state, p, true);
   if (moved) ctx.events.push({ t: "portal", unit: -1, fromX: moved.from.x, fromZ: moved.from.z, toX: moved.to.x, toZ: moved.to.z });
 }

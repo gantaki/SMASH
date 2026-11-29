@@ -249,17 +249,55 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   ctx.events.push({ t: "death", unit: u.id });
 }
 
+/** Starting speed that slides the orb `distance` before its friction stops it. */
+const orbLaunchSpeed = (distance: number): number => Math.sqrt(2 * rules.orbPush.friction * Math.max(0, distance));
+
+function creditOrb(ctx: Ctx, source: Unit | null): void {
+  const orb = ctx.state.orb;
+  const credit = creditOf(ctx.state, source ?? undefined);
+  orb.pusher = credit?.id ?? -1;
+  orb.pusherTeam = source ? source.team : -1;
+}
+
+/** Sends the orb sliding along (nx, nz) for about `distance` (it bounces off whatever is in the way). */
+export function shoveOrb(ctx: Ctx, nx: number, nz: number, distance: number, source: Unit | null): void {
+  const orb = ctx.state.orb;
+  if (!orb.alive) return;
+  const v = orbLaunchSpeed(distance);
+  orb.vx = nx * v;
+  orb.vz = nz * v;
+  creditOrb(ctx, source);
+  ctx.events.push({ t: "orbShove", x: orb.x, z: orb.z, vx: orb.vx, vz: orb.vz });
+}
+
+/** Drags the orb toward (x, z), to stop `stopDistance` short of it. */
+export function pullOrb(ctx: Ctx, x: number, z: number, stopDistance: number, source: Unit | null): void {
+  const orb = ctx.state.orb;
+  if (!orb.alive) return;
+  const dx = x - orb.x;
+  const dz = z - orb.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 1e-6) return;
+  // Stops with its edge `stopDistance` from the puller's centre, as a pulled champion does with its own.
+  const v = orbLaunchSpeed(d - stopDistance - orb.radius);
+  orb.vx = (dx / d) * v;
+  orb.vz = (dz / d) * v;
+  creditOrb(ctx, source);
+  ctx.events.push({ t: "orbShove", x: orb.x, z: orb.z, vx: orb.vx, vz: orb.vz });
+}
+
 function breakOrb(ctx: Ctx): void {
   const { state, events } = ctx;
   const orb = state.orb;
   orb.alive = false;
+  orb.vx = orb.vz = 0;
   orb.nextAt = state.roundTime + arena.orb.respawnDelay;
   const winner = championById(state, orb.lastHitter);
   if (winner && !winner.dead) {
     winner.hp = Math.min(winner.maxHp, winner.hp + arena.orb.reward.heal);
     addEnergy(winner, arena.orb.reward.energy);
   }
-  events.push({ t: "orbBreak", by: winner && !winner.dead ? winner.id : -1, heal: arena.orb.reward.heal, energy: arena.orb.reward.energy });
+  events.push({ t: "orbBreak", by: winner && !winner.dead ? winner.id : -1, heal: arena.orb.reward.heal, energy: arena.orb.reward.energy, x: orb.x, z: orb.z });
 }
 
 // ---------- status effects (status.ts) ----------
@@ -420,7 +458,18 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   const owner = creditOf(ctx.state, source ?? undefined)?.id ?? -1;
   const stacks = bonus > 0 && target !== "orb" ? markStacks(target, owner) : 0;
   if (!hurt(ctx, target, onHit.damage + bonus, source, { ...opts, from: opts.from ?? { x: ox, z: oz } })) return false;
-  if (target === "orb") return true;
+  if (target === "orb") {
+    // What shoves a champion shoves the orb; a hook drags it in.
+    const orb = ctx.state.orb;
+    if (onHit.pull) pullOrb(ctx, ox, oz, onHit.pull.stopDistance, source);
+    else if (onHit.knockback) {
+      const dx = orb.x - ox;
+      const dz = orb.z - oz;
+      const d = Math.hypot(dx, dz);
+      if (d > 1e-6) shoveOrb(ctx, dx / d, dz / d, onHit.knockback.distance * rules.orbPush.distanceFactor, source);
+    }
+    return true;
+  }
   if (bonus > 0) {
     ctx.events.push({ t: "markBurst", unit: target.id, source: owner, stacks, amount: bonus, x: target.x, z: target.z });
     removeStatus(ctx, target, "mark", "consumed");
@@ -480,6 +529,7 @@ export function damageObstacle(ctx: Ctx, o: Obstacle, damage: number): void {
     o.vx = o.vz = 0;
     ctx.events.push({ t: "obstacleBreak", id: o.id, kind: o.kind, x: o.x, z: o.z });
     if (o.kind === "wall") removeObstacle(ctx, o);
+    if (o.resonator) ringResonator(ctx, o);
   } else {
     ctx.events.push({ t: "obstacleHit", id: o.id, kind: o.kind, x: o.x, z: o.z });
   }
@@ -571,6 +621,22 @@ export function pushCrates(ctx: Ctx, x: number, z: number, radius: number, speed
     c.pusher = credit?.id ?? -1;
     c.pusherTeam = pusher.team;
   }
+}
+
+/**
+ * A crystal resonator breaks and rings out: everyone near it is hurt and thrown away from it (both teams, and nobody
+ * is credited: it is the arena's), structures around it crack, and the floor around it shatters: glass drops, stone
+ * cracks.
+ */
+export function ringResonator(ctx: Ctx, o: Obstacle): void {
+  const cfg = rules.resonator;
+  ctx.events.push({ t: "resonator", id: o.id, x: o.x, z: o.z, radius: cfg.radius, floorRadius: cfg.floorRadius });
+  for (const u of ctx.state.units) {
+    if (u.dead || Math.hypot(u.x - o.x, u.z - o.z) >= cfg.radius + u.radius * rules.areaBodyFactor) continue;
+    applyOnHit(ctx, u, cfg.onHit, null, o.x, o.z, { dot: true, blow: true, from: { x: o.x, z: o.z } });
+  }
+  damageStructuresInArea(ctx, o.x, o.z, cfg.radius, cfg.structureDamage);
+  damageFloor(ctx, o.x, o.z, cfg.floorRadius, cfg.floorDamage);
 }
 
 /**
