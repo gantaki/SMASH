@@ -582,7 +582,8 @@ export class Fx {
           }
         }
       }
-      if (u.leap) {
+      // A jump pad's flight has no landing blow to telegraph (its landing spot is marked on the floor).
+      if (u.leap && !u.leap.pad) {
         const a = champ.abilities[u.leap.slot];
         if (a?.kind === "leap") {
           leaping.add(u.id);

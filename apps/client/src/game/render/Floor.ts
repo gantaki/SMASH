@@ -4,7 +4,8 @@
 
 import * as THREE from "three";
 import { arena } from "@smash/content";
-import { floorTiles, rimArc, type FloorTile, type MatchState } from "@smash/sim";
+import { floorTiles, labOn, rimArc, surfaceOfTile, tileFlow, tileMaxHp, type FloorTile, type MatchState } from "@smash/sim";
+import type { SurfaceKind } from "@smash/content";
 import { G, TAU, rand } from "./gfx.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 
@@ -175,6 +176,118 @@ function paintBase(g: CanvasRenderingContext2D, S: number): void {
   }
 }
 
+/** Colour of each lab surface laid over the sandstone (stone and pits are not painted). */
+const SURFACE_FILL: Partial<Record<SurfaceKind, string>> = {
+  ice: "rgba(232,246,255,.95)",
+  water: "rgba(70,140,200,.8)",
+  mud: "rgba(84,58,34,.9)",
+  glass: "rgba(64,170,205,.62)",
+  grate: "rgba(58,64,72,.95)",
+  hot: "rgba(120,30,12,.92)",
+  conveyor: "rgba(92,98,108,.95)",
+  grass: "rgba(78,140,58,.92)",
+};
+
+/** Paints the lab's surfaces over the paving: a fill per tile and a texture that says what it does. */
+function paintSurfaces(g: CanvasRenderingContext2D, state: MatchState, k: number, m: number): void {
+  floorTiles.forEach((t, i) => {
+    const kind = surfaceOfTile(state, i);
+    const fill = SURFACE_FILL[kind];
+    if (!fill) return;
+    g.save();
+    tilePath(g, t, k, m);
+    g.fillStyle = fill;
+    g.fill();
+    g.clip();
+    const cx = m + t.x * k;
+    const cz = m - t.z * k;
+    const s = 1.4 * k;
+    if (kind === "ice" || kind === "glass") {
+      // Ice: soft frosty streaks. Glass: sharp glints and a dark frame, so the two never read alike.
+      g.strokeStyle = kind === "ice" ? "rgba(150,200,230,.55)" : "rgba(235,252,255,.95)";
+      g.lineWidth = kind === "ice" ? 3 : 1.5;
+      if (kind === "glass") {
+        g.save();
+        tilePath(g, t, k, m);
+        g.lineWidth = 5;
+        g.strokeStyle = "rgba(10,60,80,.7)";
+        g.stroke();
+        g.restore();
+      }
+      for (let j = -1; j <= 1; j++) {
+        g.beginPath();
+        g.moveTo(cx - s + j * s * 0.6, cz + s);
+        g.lineTo(cx + s + j * s * 0.6, cz - s);
+        g.stroke();
+      }
+    } else if (kind === "water") {
+      g.strokeStyle = "rgba(200,235,255,.6)";
+      g.lineWidth = 2;
+      for (let j = -1; j <= 1; j++) {
+        g.beginPath();
+        g.arc(cx + hash(i + j) * 6, cz + j * s * 0.45, s * 0.35, Math.PI * 0.15, Math.PI * 0.85);
+        g.stroke();
+      }
+    } else if (kind === "mud") {
+      g.fillStyle = "rgba(40,24,10,.6)";
+      for (let j = 0; j < 4; j++) {
+        g.beginPath();
+        g.ellipse(cx + (hash(i * 3 + j) - 0.5) * s, cz + (hash(i * 5 + j) - 0.5) * s, s * 0.22, s * 0.14, hash(i + j) * TAU, 0, TAU);
+        g.fill();
+      }
+    } else if (kind === "grate") {
+      g.strokeStyle = "rgba(150,160,170,.9)";
+      g.lineWidth = 2;
+      for (let j = -3; j <= 3; j++) {
+        g.beginPath();
+        g.moveTo(cx + j * s * 0.3, cz - s);
+        g.lineTo(cx + j * s * 0.3, cz + s);
+        g.moveTo(cx - s, cz + j * s * 0.3);
+        g.lineTo(cx + s, cz + j * s * 0.3);
+        g.stroke();
+      }
+    } else if (kind === "hot") {
+      g.strokeStyle = "rgba(255,140,40,.85)";
+      g.lineWidth = 2.5;
+      g.beginPath();
+      g.moveTo(cx - s * 0.6, cz - s * 0.3);
+      g.lineTo(cx, cz + s * 0.1);
+      g.lineTo(cx + s * 0.5, cz - s * 0.4);
+      g.moveTo(cx, cz + s * 0.1);
+      g.lineTo(cx + s * 0.1, cz + s * 0.6);
+      g.stroke();
+    } else if (kind === "conveyor") {
+      // Chevrons pointing the way it carries. Canvas y runs toward -z.
+      const a = tileFlow(state, i);
+      const dx = Math.sin(a);
+      const dz = -Math.cos(a);
+      g.strokeStyle = "rgba(255,206,60,.95)";
+      g.lineWidth = 4;
+      for (const off of [-0.35, 0.35]) {
+        const tx = cx + dx * off * s;
+        const tz = cz + dz * off * s;
+        g.beginPath();
+        g.moveTo(tx - dx * s * 0.25 - dz * s * 0.3, tz - dz * s * 0.25 + dx * s * 0.3);
+        g.lineTo(tx, tz);
+        g.lineTo(tx - dx * s * 0.25 + dz * s * 0.3, tz - dz * s * 0.25 - dx * s * 0.3);
+        g.stroke();
+      }
+    } else if (kind === "grass") {
+      g.strokeStyle = "rgba(170,220,110,.8)";
+      g.lineWidth = 2;
+      for (let j = 0; j < 9; j++) {
+        const x = cx + (hash(i * 7 + j) - 0.5) * s * 1.4;
+        const z = cz + (hash(i * 11 + j) - 0.5) * s * 1.4;
+        g.beginPath();
+        g.moveTo(x, z + 4);
+        g.lineTo(x + (hash(i + j * 13) - 0.5) * 6, z - 7);
+        g.stroke();
+      }
+    }
+    g.restore();
+  });
+}
+
 /** Cracks over one tile: more and darker as `level` (1–3) goes up. */
 function paintCracks(g: CanvasRenderingContext2D, t: FloorTile, index: number, level: number, k: number, m: number): void {
   g.save();
@@ -236,6 +349,8 @@ export class Floor {
   private readonly rim: THREE.InstancedMesh;
   private readonly rimShown: number[] = [];
   private readonly dummy = new THREE.Object3D();
+  /** Whether the base picture shows the lab's surfaces (repainted when the training range switches it). */
+  private lab = false;
   private readonly color = new THREE.Color();
 
   constructor() {
@@ -365,9 +480,27 @@ export class Floor {
     const left = new Map<number, number>();
     for (const c of crumbling) left.set(c.tile, c.time);
     let dirty = false;
+    if (labOn(state) !== this.lab) {
+      this.lab = labOn(state);
+      const g = this.base.getContext("2d")!;
+      paintBase(g, TEXTURE_SIZE);
+      if (this.lab) paintSurfaces(g, state, TEXTURE_SIZE / 2 / arena.radius, TEXTURE_SIZE / 2);
+      dirty = true;
+    }
     for (let i = 0; i < floorTiles.length; i++) {
       const h = hp[i]!;
-      const want = h > 0 ? Math.min(3, Math.floor((1 - h / arena.floor.hp) * 3 + 0.999)) : left.has(i) ? CRUMBLING : GONE;
+      const max = tileMaxHp(state, i);
+      if (max <= 0) {
+        // A pit by design: no tile there from the start, so nothing to watch fall.
+        if (this.shown[i] !== GONE) {
+          this.shown[i] = GONE;
+          this.setStanding(i, false);
+          this.removeLoose(i);
+          dirty = true;
+        }
+        continue;
+      }
+      const want = h > 0 ? Math.min(3, Math.floor((1 - h / max) * 3 + 0.999)) : left.has(i) ? CRUMBLING : GONE;
       const was = this.shown[i]!;
       if (want === was) continue;
       this.shown[i] = want;

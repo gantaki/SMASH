@@ -555,6 +555,9 @@ function raiseWall(ctx: Ctx, u: ChampionUnit, source: string, x: number, z: numb
     owner: u.id,
     source,
     heldBy: -1,
+    explosive: false,
+    fuse: -1,
+    inPortal: false,
   };
   ctx.state.obstacles.push(o);
   ctx.events.push({ t: "wallRaise", id: o.id, x, z });

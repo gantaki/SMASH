@@ -172,7 +172,7 @@ describe("arena", () => {
     for (const o of concrete) {
       // A wall worth hiding behind: longer than a champion is wide several times over, and the toughest thing here.
       expect(o.halfWidth * 2).toBeGreaterThan(widest * 3);
-      for (const q of obstacles) if (q.kind !== "concrete") expect(o.hp).toBeGreaterThan(q.hp * 2);
+      for (const q of obstacles) if (q.kind !== "concrete" && "hp" in q) expect(o.hp).toBeGreaterThan(q.hp * 2);
     }
     for (const o of obstacles) {
       expect(Math.hypot(o.x, o.z) + reach(o), `${o.kind} at ${o.x},${o.z}`).toBeLessThan(radius - widest);

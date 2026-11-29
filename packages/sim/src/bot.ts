@@ -382,7 +382,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     if (hoverSlot && acting && moves && d < 12 && p.cast.time < 0.2 && rng.next() < D.dodge * 0.5) return press(hoverSlot, p);
   } else ai.castSeen = false;
   // Someone is about to land on the bot: brace for it.
-  if (p.leap && counterSlot && acting && abilityOf(b, counterSlot)?.kind === "brace") {
+  if (p.leap && !p.leap.pad && counterSlot && acting && abilityOf(b, counterSlot)?.kind === "brace") {
     const lands = Math.hypot(p.leap.x1 - b.x, p.leap.z1 - b.z) < 3 && p.leap.duration - p.leap.t < 0.3;
     if (lands && rng.next() < D.dodge) return press(counterSlot, p);
   }
@@ -576,7 +576,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // ---------- offence, by ability kind ----------
   const block = blocker(state, b, tgt);
   const clear = !block;
-  const breakable = !!block && block.kind === "wood" && td < 12;
+  const breakable = !!block && (block.kind === "wood" || block.kind === "spikes") && td < 12;
   const controlled = hasStatus(p, "stun") || !!p.forced || !!p.cast || hasStatus(p, "root");
   for (const slot of OFFENCE_ORDER) {
     const a = abilityOf(b, slot);

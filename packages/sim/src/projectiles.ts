@@ -5,6 +5,7 @@ import { applyOnHit, damageFloor, damageObstacle, damageRim, damageStructuresInA
 import type { Ctx } from "./context.ts";
 import { rimPenetration, solidAt } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
+import { portalProjectile, surfaceAt } from "./surfaces.ts";
 import { companionOf, creditOf, isAirborne, unitById, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
@@ -54,6 +55,7 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     hook: !!opts.hook,
     throughCompanion: opts.throughCompanion ?? null,
     abilityId: opts.abilityId ?? null,
+    inPortal: false,
   };
   state.projectiles.push(p);
   ctx.events.push({ t: "projectileSpawn", id: p.id, owner: owner.id, abilityId: p.abilityId, x: p.x, z: p.z });
@@ -75,6 +77,7 @@ export function updateProjectiles(ctx: Ctx): void {
     p.x += p.vx * dt;
     p.z += p.vz * dt;
     p.dist += p.speed * dt;
+    portalProjectile(ctx, p);
     if (p.dist > p.range) {
       endProjectile(ctx, i, "expired");
       continue;
@@ -126,7 +129,9 @@ export function updateProjectiles(ctx: Ctx): void {
           const dx = owner.x - o.x;
           const dz = owner.z - o.z;
           const d = Math.hypot(dx, dz) || 1;
-          const v = Math.sqrt(2 * rules.obstacles.crateFriction * Math.max(0, d - owner.radius - o.radius - cfg.hookCrateStop));
+          // The friction it will slide on (ice, mud: mechanics lab) decides how hard to yank.
+          const friction = rules.obstacles.crateFriction * surfaceAt(state, o.x, o.z).crateFriction;
+          const v = Math.sqrt(2 * friction * Math.max(0, d - owner.radius - o.radius - cfg.hookCrateStop));
           o.vx = (dx / d) * v;
           o.vz = (dz / d) * v;
         } else {

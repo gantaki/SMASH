@@ -8,7 +8,7 @@ import type { StatusEndReason } from "./status.ts";
 /** A status effect (statuses.ts), or "brace", reported when a champion braces (an action, not a status). */
 export type StatusKind = StatusId | "brace";
 
-export type ObstacleKind = "stone" | "wood" | "concrete" | "crate" | "wall";
+export type ObstacleKind = "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes";
 
 export type ProjectileEndReason = "hit" | "blocked" | "swallowed" | "expired" | "split" | "hook";
 
@@ -121,6 +121,17 @@ export type SimEvent =
   | { t: "suddenDeath" }
   | { t: "riftOpen"; id: number }
   | { t: "riftWarn"; id: number }
-  | { t: "riftErupt"; id: number };
+  | { t: "riftErupt"; id: number }
+  // ---------- the mechanics lab (GAME_DESIGN §2.6) ----------
+  /** A bumper kicked a unit away (it touched it, or was thrown into it). (x, z): the point of contact. */
+  | { t: "bumper"; id: number; unit: number; x: number; z: number }
+  /** Something went through a portal. `unit`: the unit, or -1 for a crate or a projectile. */
+  | { t: "portal"; unit: number; fromX: number; fromZ: number; toX: number; toZ: number }
+  /** A jump pad threw a champion toward (toX, toZ). */
+  | { t: "pad"; unit: number; x: number; z: number; toX: number; toZ: number }
+  /** A powder barrel was broken: its fuse burns (rules.barrel.fuse). */
+  | { t: "barrelLit"; id: number; x: number; z: number }
+  /** A powder barrel blew up. */
+  | { t: "explosion"; id: number; x: number; z: number; radius: number };
 
 export type SimEventType = SimEvent["t"];

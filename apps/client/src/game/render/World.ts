@@ -2,9 +2,10 @@
 // pillars with braziers, plus the obstacles and the orb that the sim moves.
 
 import * as THREE from "three";
-import { arena } from "@smash/content";
+import { arena, rules } from "@smash/content";
 import { tileSolid, type MatchState, type Obstacle } from "@smash/sim";
 import { FLOOR_DEPTH, Floor } from "./Floor.ts";
+import { LabView } from "./Lab.ts";
 import { G, GOLD, TAU, basic, canvasTexture, discard, keep, rand, rgb } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
@@ -41,6 +42,8 @@ const STONE_WORN = new THREE.Color(0x4a3c30);
 const WALL_FRESH = new THREE.Color(0x96a088);
 const WALL_WORN = new THREE.Color(0x4a4a3c);
 const WALL_HEIGHT = 1.7;
+const SPIKES_FRESH = new THREE.Color(0x6a6d72);
+const SPIKES_WORN = new THREE.Color(0x2e2c2a);
 const CONCRETE_FRESH = new THREE.Color(0x8c8780);
 const CONCRETE_WORN = new THREE.Color(0x4b4640);
 const CONCRETE_TRIM = 0x5a5650;
@@ -63,6 +66,14 @@ const FALL_GRAVITY = 26;
 const FALL_GONE = 2.4;
 /** Distance from the arena to the stands: the width of the chasm. */
 const CHASM = 7.6;
+
+/** A toon material that can glow (a bumper's band, a lit powder barrel). */
+function glowing(color: THREE.ColorRepresentation, emissive: THREE.ColorRepresentation, intensity: number): THREE.MeshToonMaterial {
+  const m = toon(color);
+  m.emissive.set(emissive);
+  m.emissiveIntensity = intensity;
+  return m;
+}
 
 /** Rock wall of the abyss: dark at the top, lit from far below. */
 function abyssWallTexture(): THREE.CanvasTexture {
@@ -124,6 +135,7 @@ function planks(g: CanvasRenderingContext2D, w: number, h: number, n: number, ba
 export class World {
   readonly group = new THREE.Group();
   private readonly floor = new Floor();
+  private readonly lab = new LabView();
   private readonly fires: Fire[] = [];
   private readonly obstacles = new Map<number, ObstacleView>();
   private readonly dark = keep(toon(DARK_WOOD));
@@ -144,6 +156,7 @@ export class World {
     const add = (m: THREE.Object3D) => this.group.add(m);
 
     add(this.floor.group);
+    add(this.lab.group);
 
     // The abyss. The arena is the top of a hollow shaft: through a hole you look down into it, from outside it is
     // a column of rock. Across the chasm the stands rise from a cliff. Unlit and unfogged, so the glow far below shows.
@@ -327,6 +340,42 @@ export class World {
       g.rotation.y = -o.rot;
       view.mat = mat;
       view.rise = WALL_RISE;
+    } else if (o.kind === "bumper") {
+      // A squat drum with a bright rubber band: reads as "bounces", not as cover.
+      const band = glowing(0xff5fa8, 0xd1407a, 0.5);
+      part(new THREE.CylinderGeometry(o.radius * 1.05, o.radius * 1.15, 0.25, 24), metal, 0.12);
+      part(new THREE.CylinderGeometry(o.radius, o.radius, 0.7, 24), band, 0.6);
+      part(new THREE.CylinderGeometry(o.radius * 0.7, o.radius * 0.9, 0.18, 24), toon(0xfff0f7), 1.04);
+      view.mat = band;
+    } else if (o.kind === "spikes") {
+      // A low iron-bound beam with spikes along both long faces.
+      const mat = toon(SPIKES_FRESH.getHex());
+      const beam = part(G.box, mat, 0.4);
+      beam.scale.set(o.halfWidth * 2, 0.8, o.halfDepth * 2);
+      const spike = toon(0xd6d9de);
+      const cone = new THREE.ConeGeometry(0.12, 0.55, 8);
+      const n = Math.max(2, Math.round(o.halfWidth * 2.4));
+      for (let i = 0; i < n; i++) {
+        const x = -o.halfWidth + ((i + 0.5) * o.halfWidth * 2) / n;
+        for (const side of [-1, 1]) {
+          for (const y of [0.25, 0.6]) {
+            const m = part(cone, spike, y);
+            m.position.set(x, y, side * (o.halfDepth + 0.22));
+            m.rotation.x = (side * Math.PI) / 2;
+          }
+        }
+        const top = part(cone, spike, 0.95);
+        top.position.x = x;
+      }
+      g.rotation.y = -o.rot;
+      view.mat = mat;
+    } else if (o.explosive) {
+      // Powder barrel: red, banded, with a fuse on top that lights when it is broken.
+      const mat = glowing(0xc0392b, 0xff5a1f, 0);
+      part(new THREE.CylinderGeometry(o.radius * 0.8, o.radius * 0.8, 1.1, 18), mat, 0.55);
+      for (const y of [0.2, 0.9]) part(new THREE.CylinderGeometry(o.radius * 0.83, o.radius * 0.83, 0.1, 18), metal, y);
+      part(new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6), dark, 1.25);
+      view.mat = mat;
     } else {
       const mat = toon(0xffffff, this.crateTex);
       const c = part(G.box, mat, 0.525);
@@ -352,6 +401,7 @@ export class World {
   /** `pos` gives the interpolated position of anything that moves (crates, and the unit that holds one). */
   update(state: MatchState, time: number, dt: number, pos: (o: { id: number; x: number; z: number }) => { x: number; z: number }): void {
     this.floor.update(state, time, dt);
+    this.lab.update(state, time);
     // The orb hovers; its pedestal goes with the slab it stands on.
     this.pedestal.visible = tileSolid(state, 0);
     const standing = new Set(state.obstacles.filter((o) => o.alive).map((o) => o.id));
@@ -394,6 +444,14 @@ export class World {
         const p = holder ? pos(holder) : pos(o);
         v.group.position.set(p.x, holder ? HELD_HEIGHT + Math.sin(time * 5) * 0.08 : 0, p.z);
         v.group.rotation.y = o.spin + (holder ? time * 1.5 : 0);
+        if (o.explosive) {
+          // Lit: it flashes faster and faster until it goes.
+          const lit = o.fuse >= 0;
+          const urgency = lit ? 1 - o.fuse / rules.barrel.fuse : 0;
+          if (v.mat) v.mat.emissiveIntensity = lit ? 0.4 + 0.8 * Math.max(0, Math.sin(time * (12 + 30 * urgency))) : 0;
+          if (lit && Math.random() < dt * 30) this.particles.emit(p.x, 1.45, p.z, { spd: 1.2, vy: 1.5, col: FIRE_A, col2: FIRE_B, life: 0.3, size: 0.25 });
+          continue;
+        }
         v.mat?.color.copy(WOOD_FRESH).lerp(WOOD_WORN, (1 - k) * 0.8);
         continue;
       }
@@ -401,7 +459,14 @@ export class World {
       if (!o.alive) continue;
       const wood = o.kind === "wood";
       if (wood) v.group.scale.y = 0.6 + 0.4 * k;
-      if (o.kind === "wall") v.mat?.color.copy(WALL_FRESH).lerp(WALL_WORN, 1 - k);
+      if (o.kind === "bumper") {
+        // Squashes for a moment when it kicks someone.
+        v.group.scale.set(1 + v.hit, 1 - v.hit * 1.5, 1 + v.hit);
+        v.group.position.set(o.x, 0, o.z);
+        continue;
+      }
+      if (o.kind === "spikes") v.mat?.color.copy(SPIKES_FRESH).lerp(SPIKES_WORN, 1 - k);
+      else if (o.kind === "wall") v.mat?.color.copy(WALL_FRESH).lerp(WALL_WORN, 1 - k);
       else if (o.kind === "concrete") v.mat?.color.copy(CONCRETE_FRESH).lerp(CONCRETE_WORN, 1 - k);
       else v.mat?.color.copy(wood ? WOOD_FRESH : STONE_FRESH).lerp(wood ? WOOD_WORN : STONE_WORN, 1 - k);
       v.rise = Math.max(0, v.rise - dt);

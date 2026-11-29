@@ -8,6 +8,7 @@ import { rimPenetration, solidAt } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { angleDiff } from "./math.ts";
 import { spawnZone } from "./projectiles.ts";
+import { surfaceAt } from "./surfaces.ts";
 import { enemiesOf, type ChampionUnit, type Unit } from "./state.ts";
 import { blocked, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
@@ -34,7 +35,8 @@ function speedMultiplier(u: ChampionUnit): number {
 /** Moves the movement velocity toward the desired one. Near-instant by design: see rules.movement. */
 function walk(ctx: Ctx, u: ChampionUnit): void {
   const { tuning } = ctx.state;
-  const top = getChampion(u.champion).stats.moveSpeed * tuning.moveSpeed;
+  const surface = surfaceAt(ctx.state, u.x, u.z);
+  const top = getChampion(u.champion).stats.moveSpeed * tuning.moveSpeed * surface.speed;
   const speed = top * speedMultiplier(u);
   const tx = u.move.x * speed;
   const tz = u.move.z * speed;
@@ -42,7 +44,8 @@ function walk(ctx: Ctx, u: ChampionUnit): void {
   const dz = tz - u.mvz;
   const delta = Math.hypot(dx, dz);
   const stopping = tx === 0 && tz === 0;
-  const time = stopping ? tuning.decelTime : tuning.accelTime;
+  // Ice: slow to get going and slow to stop.
+  const time = (stopping ? tuning.decelTime : tuning.accelTime) * surface.traction;
   // A full reversal is twice the distance in velocity space but should not take twice as long.
   const reversing = tx * u.mvx + tz * u.mvz < 0;
   const maxDelta = time > 0 ? ((reversing ? 2 : 1) * top * ctx.dt) / time : Infinity;
@@ -57,8 +60,10 @@ function walk(ctx: Ctx, u: ChampionUnit): void {
   u.z += u.mvz * ctx.dt;
 }
 
-function land(ctx: Ctx, u: ChampionUnit, slot: NonNullable<ChampionUnit["leap"]>["slot"]): void {
-  const a = abilityOf(u, slot);
+function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>): void {
+  // A jump pad sets one down without a blow; a hole under the landing is still a fall (terrain.ts).
+  if (leap.pad) return;
+  const a = abilityOf(u, leap.slot);
   if (a?.kind !== "leap") return;
   // Coming down where the floor is gone: there is nothing to land on (terrain.ts takes it from here).
   if (!solidAt(ctx.state, u.x, u.z)) return;
@@ -196,7 +201,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     u.z = L.z0 + (L.z1 - L.z0) * k;
     if (k >= 1) {
       u.leap = null;
-      land(ctx, u, L.slot);
+      land(ctx, u, L);
     }
   } else if (u.dash) {
     charge(ctx, u);

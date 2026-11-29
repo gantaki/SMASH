@@ -12,7 +12,7 @@ type Screen = "menu" | "game" | "end";
 
 /** How long the old demo fight keeps playing over the new one while it fades out; matches `stage-leave` in styles.css. */
 const LEAVE_MS = 650;
-const EMPTY_STATS: TrainingStats = { dps: 0, lastHit: 0, total: 0, dummyMoves: false, suddenDeath: false };
+const EMPTY_STATS: TrainingStats = { dps: 0, lastHit: 0, total: 0, dummyMoves: false, suddenDeath: false, lab: false };
 
 const defaultChampion = (): ChampionId => {
   const id = playableChampions[0]!.id;
