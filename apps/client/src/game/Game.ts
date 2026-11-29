@@ -85,6 +85,8 @@ const RELEASE_WAIT = 0.4;
 const LMB_BIT = 1;
 const RMB_BIT = 2;
 const MMB_BIT = 4;
+/** PointerEvent.button (0 left, 1 middle, 2 right) to its bit in PointerEvent.buttons. */
+const BUTTON_BITS = [LMB_BIT, MMB_BIT, RMB_BIT];
 /** Online: the host holds the match this much longer than the kill cam lasts, so the guest's replay is over too. */
 const HOLD_MARGIN = 0.3;
 /** Online guest: how long to wait for the kill cam replay before showing the round's end without it. */
@@ -276,10 +278,12 @@ export class Game {
       this.onButtons(e.buttons, e.target === canvas);
     });
     // On the window, so a button pressed over the interface is known to be down and dragging it onto the arena is no press.
+    // Its own button is always a press, even if the last known `buttons` had it down already: a release outside the
+    // window after it lost focus is never seen, and the next click may come without a move to catch up first.
     this.listen(window, "pointerdown", (e) => {
       this.mouse.x = e.clientX;
       this.mouse.y = e.clientY;
-      this.onButtons(e.buttons, e.target === canvas);
+      this.onButtons(e.buttons, e.target === canvas, BUTTON_BITS[e.button] ?? 0);
     });
     this.listen(canvas, "pointerdown", () => this.opts.audio.unlock());
     this.listen(window, "pointerup", (e) => this.onButtons(e.buttons, false));
@@ -363,10 +367,10 @@ export class Game {
 
   /**
    * The mouse buttons now held. A button that has come down is a press (only over the canvas, and not behind the menu);
-   * one that has gone up ends its hold, wherever the pointer is.
+   * one that has gone up ends its hold, wherever the pointer is. `pressed`: bits known to have just come down.
    */
-  private onButtons(buttons: number, overCanvas: boolean): void {
-    const down = buttons & ~this.mouseButtons;
+  private onButtons(buttons: number, overCanvas: boolean, pressed = 0): void {
+    const down = (buttons & ~this.mouseButtons) | pressed;
     const up = this.mouseButtons & ~buttons;
     this.mouseButtons = buttons;
     if (up & LMB_BIT) this.holdPrimary = false;
