@@ -30,6 +30,7 @@ const onHits = (a: Ability): OnHit[] => {
     case "projectile":
     case "nova":
     case "brace":
+    case "smash":
       return [a.onHit];
     case "groundAoe":
       return a.leaveZone ? [a.onHit, a.leaveZone.onTick] : [a.onHit];
@@ -178,6 +179,14 @@ describe("champion content", () => {
         }
         const cmd = c.companion!.command;
         if (cmd.kind === "roll") expect(cmd.windup, c.companion!.id).toBeGreaterThan(0);
+        // A resting companion knocked on shoves without curling up first: the blow that sends it is the warning.
+        for (const slot of ABILITY_SLOTS) {
+          const a = c.abilities[slot]!;
+          if ((a.kind !== "smash" && a.kind !== "dash") || a.companionPush === undefined) continue;
+          expect(cmd.kind, a.id).toBe("roll");
+          expect(a.companionPush, a.id).toBeGreaterThan(0);
+          expect(a.castTime ?? 0, a.id).toBeGreaterThan(0);
+        }
       });
 
       it("keeps every dangerous ability dodgeable (pillar: readable and dodgeable)", () => {
@@ -262,6 +271,11 @@ describe("arena", () => {
           expect(arena.floor.crumbleTime, a.id).toBeGreaterThan(stunOf(a.onHit) + a.radius / slowest);
         }
         if (a?.kind === "line") expect(a.floorDamage, a.id).toBeGreaterThan(0);
+        if (a?.kind === "smash") {
+          expect(a.floorDamage, a.id).toBeGreaterThan(0);
+          // The blow lands in front of the caster, and from under his feet outward: nobody can stand inside its reach.
+          expect(a.radius, a.id).toBeGreaterThanOrEqual(a.distance - c.stats.radius * 2);
+        }
         if (a?.kind === "leap") {
           expect(a.landing.floorDamage, a.id).toBeGreaterThan(0);
           // The one who lands has to get off it too.

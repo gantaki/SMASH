@@ -51,6 +51,12 @@ export interface ProjectileVisual {
   /** Core radius in meters (the glow is drawn larger). */
   size: number;
   heavy?: boolean;
+  /**
+   * "quill": drawn as a quill flying point first instead of a glowing ball: a shaft in `core` with a tip in `glow`,
+   * `size` its thickest radius and `length` its length in meters.
+   */
+  shape?: "quill";
+  length?: number;
 }
 
 export interface ProjectileSpec {
@@ -245,6 +251,25 @@ export interface DashAbility extends AbilityCommon {
   onHit: OnHit;
   carry: { beyond: number; slamStun?: number; slamDamage?: number };
   cratePush?: number;
+  /** Running into the caster's own resting companion sends it rolling along the charge (see SmashAbility); the charge ends there. */
+  companionPush?: number;
+}
+
+/**
+ * A blow into the ground in front of the caster: a circle of `radius` whose middle is `distance` meters ahead, toward
+ * the aim. It strikes the ground: every floor tile inside takes `floorDamage` (never the one the caster stands on).
+ * `companionPush`: the caster's own companion, if it lies as cover inside the circle (a `roll` command), is sent
+ * rolling again, away from the caster, this many meters. It runs over enemies as on its first roll, and the cover
+ * time it had left keeps running.
+ */
+export interface SmashAbility extends AbilityCommon {
+  kind: "smash";
+  distance: number;
+  radius: number;
+  onHit: OnHit;
+  floorDamage: number;
+  cratePush?: number;
+  companionPush?: number;
 }
 
 /** Stands still and takes no damage and no crowd control for `duration`; then everything around is hit with onHit. */
@@ -476,6 +501,7 @@ export type Ability =
   | ProjectileAbility
   | GroundAoeAbility
   | ConeAbility
+  | SmashAbility
   | BlinkAbility
   | LeapAbility
   | NovaAbility
@@ -520,7 +546,8 @@ export type CompanionCommand =
    * Curls up for `windup` seconds where it appeared (the telegraph: its path is drawn on the ground), then rolls in a
    * straight line toward the point (at least `minRange`), bouncing off obstacles and the arena wall up to `bounces` times
    * (each bounce adds `bounceExtra` meters to the roll). Enemies it runs into take onHit, knocked the way it rolls.
-   * Where it stops it lies as cover for `coverTime`.
+   * Where it stops it lies as cover for `coverTime`. While it lies there its owner can knock it on with an ability
+   * that has `companionPush` (SmashAbility, DashAbility).
    */
   | { kind: "roll"; windup: number; minRange: number; maxRange: number; bounces: number; bounceExtra: number; onHit: OnHit; coverTime: number }
   /**

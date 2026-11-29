@@ -6,6 +6,7 @@ import {
   championOfSlot,
   championOfTeam,
   companionOf,
+  companionPushOf,
   createMatch,
   currentSlow,
   hasStatus,
@@ -188,6 +189,48 @@ describe("casting", () => {
     s.run(1);
     expect(s.state.grounds).toHaveLength(0);
     expect(s.a.energy).toBeGreaterThanOrEqual(100);
+  });
+
+  it("keeps a press made during a long wind-up until the wind-up is over", () => {
+    const s = scene("pyra", "grakk");
+    const bolt = pyra.abilities.primary!;
+    const heavy = pyra.abilities.secondary!;
+    expect((heavy.castTime ?? 0) + (heavy.recovery ?? 0)).toBeGreaterThan(rules.inputBuffer);
+    s.press(0, "secondary", 0, 10);
+    s.run(TICK_DT);
+    expect(s.a.cast?.slot).toBe("secondary");
+    s.press(0, "primary", 0, 10);
+    const ev = s.run((heavy.castTime ?? 0) + (heavy.recovery ?? 0) + (bolt.castTime ?? 0) + 0.1);
+    expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["secondary", "primary"]);
+  });
+
+  it("uses every press of one tick, in order (two buttons in one frame)", () => {
+    const s = scene("lune", "grakk", { companions: true });
+    place(s.a, 0, -4);
+    place(s.b, 10, 10);
+    s.a.energy = rules.energy.max;
+    s.inputs[0].aim = { x: 0, z: 6 };
+    s.inputs[0].press = ["primary", "companion", "secondary"];
+    const first = s.run(TICK_DT);
+    // The command does not wait for the wind-up: it goes in the same tick.
+    expect(of(first, "castStart").map((e) => e.slot)).toEqual(["primary"]);
+    expect(of(first, "abilityFire").map((e) => e.slot)).toEqual(["companion"]);
+    // Ebb waits for the volley.
+    const rest = s.run(2);
+    expect(of(rest, "abilityFire").map((e) => e.slot)).toEqual(["primary", "secondary"]);
+  });
+
+  it("a press of one tick that cannot start yet does not hold back the next one, and goes once it can", () => {
+    const s = scene("lune", "grakk");
+    place(s.a, 0, -4);
+    place(s.b, 10, 10);
+    // Ready again before the volley is out.
+    s.a.cooldowns.secondary = 0.1;
+    s.inputs[0].aim = { x: 0, z: 6 };
+    s.inputs[0].press = ["secondary", "primary"];
+    const ev = s.run(TICK_DT);
+    expect(of(ev, "castStart").map((e) => e.slot)).toEqual(["primary"]);
+    expect(of(s.run(2), "abilityFire").map((e) => e.slot)).toEqual(["primary", "secondary"]);
   });
 
   it("buffers a press made slightly too early", () => {
@@ -1193,29 +1236,76 @@ describe("2v2", () => {
 });
 
 describe("Cairn", () => {
-  it("is a melee champion: the maul hits what is in front of him and bats a crate away", () => {
-    const maul = cairn.abilities.primary!;
-    if (maul.kind !== "cone") throw new Error("expected a melee cone");
+  const maul = cairn.abilities.primary!;
+  if (maul.kind !== "smash") throw new Error("expected a ground smash");
+
+  it("is a melee champion: the maul comes down on the ground in front of him and bats a crate away", () => {
     const s = scene("cairn", "pyra");
     place(s.a, -4.5, 12);
-    place(s.b, -4.5, 12 - maul.range + 0.5);
+    // At the far edge of the circle.
+    place(s.b, -4.5, 12 - maul.distance - maul.radius + 0.1);
     const crate = s.state.obstacles.find((o) => o.kind === "crate")!;
-    // Off to the side, so that it flies clear of the enemy.
-    crate.x = -2.4;
-    crate.z = 11.2;
+    // Inside the circle, off to the side, so that it flies clear of the enemy.
+    crate.x = -3.4;
+    crate.z = 10.6;
     s.press(0, "primary", -4.5, 9);
     const ev = s.run(maul.castTime! + 0.1);
+    expect(of(ev, "smash")).toHaveLength(1);
     expect(of(ev, "meleeHit")).toHaveLength(1);
     expect(s.b.hp).toBe(s.b.maxHp - maul.onHit.damage);
+    // Batted away from him, not from the middle of the blow.
     expect(Math.hypot(crate.vx, crate.vz)).toBeGreaterThan(rules.obstacles.crateHitSpeed);
+    expect(crate.vx).toBeGreaterThan(0);
+    expect(crate.vz).toBeLessThan(0);
     expect(crate.hp).toBe(crate.maxHp - maul.onHit.damage);
-    // Out of reach: nothing.
-    place(s.b, -4.5, 12 - maul.range - 2);
-    const hp = s.b.hp;
+    // Beside him, as close as in front: the blow lands ahead, not around.
+    place(s.b, -4.5 + maul.distance + maul.radius - 0.9, 12);
+    let hp = s.b.hp;
     s.a.cooldowns.primary = 0;
     s.press(0, "primary", -4.5, 9);
     s.run(maul.castTime! + 0.1);
     expect(s.b.hp).toBe(hp);
+    // Out of reach: nothing.
+    place(s.b, -4.5, 12 - maul.distance - maul.radius - 2);
+    hp = s.b.hp;
+    s.a.cooldowns.primary = 0;
+    s.press(0, "primary", -4.5, 9);
+    s.run(maul.castTime! + 0.1);
+    expect(s.b.hp).toBe(hp);
+  });
+
+  it("strikes the ground with the maul: the tiles under the blow lose health, the one he stands on does not", () => {
+    const s = scene("cairn", "pyra");
+    place(s.b, 12, -12);
+    // On the outer part of a tile, striking inward: the middle of his own tile is inside the circle.
+    const own = tileAt(-4.5, 12);
+    const tile = floorTiles[own]!;
+    const r = Math.hypot(tile.x, tile.z);
+    const ux = tile.x / r;
+    const uz = tile.z / r;
+    place(s.a, tile.x + ux * 0.6, tile.z + uz * 0.6);
+    expect(tileAt(s.a.x, s.a.z)).toBe(own);
+    const cx = s.a.x - ux * maul.distance;
+    const cz = s.a.z - uz * maul.distance;
+    expect(Math.hypot(tile.x - cx, tile.z - cz)).toBeLessThan(maul.radius);
+    const struck = tileAt(cx, cz);
+    expect(struck).not.toBe(own);
+    s.press(0, "primary", s.a.x - ux * 5, s.a.z - uz * 5);
+    const ev = s.run(maul.castTime! + 0.1);
+    expect(of(ev, "floorCrack")).toHaveLength(1);
+    expect(s.state.floor.hp[struck]).toBe(arena.floor.hp - maul.floorDamage);
+    expect(s.state.floor.hp[own]).toBe(arena.floor.hp);
+    // Blow after blow on the same spot opens it.
+    for (let i = 1; i < Math.ceil(arena.floor.hp / maul.floorDamage); i++) {
+      s.a.cooldowns.primary = 0;
+      s.press(0, "primary", s.a.x - ux * 5, s.a.z - uz * 5);
+      s.run(maul.castTime! + 0.1);
+    }
+    expect(s.state.floor.hp[struck]).toBe(0);
+    expect(s.state.floor.hp[own]).toBe(arena.floor.hp);
+    s.run(arena.floor.crumbleTime + 0.1);
+    expect(solidAt(s.state, cx, cz)).toBe(false);
+    expect(s.a.dead).toBe(false);
   });
 
   const wallA = cairn.abilities.secondary!;
@@ -1399,6 +1489,111 @@ describe("Cairn", () => {
     expect(of(bounced, "fall")).toHaveLength(0);
   });
 
+  it("knocks his resting Boulder on with the maul: it rolls again, over the enemy, and its cover time keeps running", () => {
+    if (boulder.command.kind !== "roll") throw new Error("expected roll");
+    const s = scene("cairn", "pyra", { companions: true });
+    const pet = out(companionOf(s.state, s.a)!);
+    place(s.a, -4.5, 12);
+    place(s.b, -4.5, 6);
+    const cover = 3;
+    Object.assign(pet, { x: -4.5, z: 10, mode: "cover", modeTime: cover });
+    s.press(0, "primary", -4.5, 9);
+    // While he winds up, the path it will take can be read (the client draws it).
+    s.run(maul.castTime! / 2);
+    const preview = companionPushOf(s.state, s.a, maul)!;
+    expect(preview.unit).toBe(pet);
+    expect(preview.nz).toBeCloseTo(-1);
+    expect(preview.distance).toBe(maul.companionPush);
+    expect(pet.mode).toBe("cover");
+    const ev = s.run(maul.castTime! / 2 + 0.05);
+    expect(of(ev, "companionPush")).toHaveLength(1);
+    expect(pet.mode).toBe("roll");
+    // The maul itself did not reach the enemy; the Boulder does.
+    expect(s.b.hp).toBe(s.b.maxHp);
+    const rolled = s.run(maul.companionPush! / boulder.commandSpeed + 0.1);
+    expect(s.b.hp).toBe(s.b.maxHp - boulder.command.onHit.damage);
+    expect(of(rolled, "companionAttack")).toHaveLength(1);
+    expect(pet.z).toBeCloseTo(10 - maul.companionPush!, 1);
+    // It lies again, for what was left of its time, not for a fresh one.
+    expect(pet.mode).toBe("cover");
+    expect(pet.modeTime).toBeLessThan(cover - maul.castTime! - maul.companionPush! / boulder.commandSpeed + 0.05);
+    expect(pet.modeTime).toBeGreaterThan(cover - 1.2);
+    const gone = s.run(pet.modeTime + 0.1);
+    expect(of(gone, "companionLeave")).toHaveLength(1);
+
+    // Knocked on with its last moments: it finishes the roll and is gone.
+    const late = scene("cairn", "pyra", { companions: true });
+    const pet2 = out(companionOf(late.state, late.a)!);
+    place(late.a, -4.5, 12);
+    place(late.b, -4.5, 6);
+    Object.assign(pet2, { x: -4.5, z: 10, mode: "cover", modeTime: maul.castTime! + 0.1 });
+    late.press(0, "primary", -4.5, 9);
+    const end = late.run(maul.castTime! + maul.companionPush! / boulder.commandSpeed + 0.2);
+    expect(of(end, "companionPush")).toHaveLength(1);
+    expect(late.b.hp).toBe(late.b.maxHp - boulder.command.onHit.damage);
+    expect(of(end, "companionLeave")).toHaveLength(1);
+    expect(pet2.dead).toBe(true);
+    // It left; it was not killed: it can be summoned again at once.
+    expect(pet2.respawn).toBe(0);
+  });
+
+  it("as a bot, knocks the Boulder on at an enemy beyond the maul's reach and does not call the blow off", () => {
+    const s = scene("cairn", "pyra", { companions: true, controllers: ["bot", "human"] });
+    const pet = out(companionOf(s.state, s.a)!);
+    // Nothing else to spend: the maul is the only thing ready.
+    for (const slot of ["secondary", "mobility", "q", "e", "companion"] as const) s.a.cooldowns[slot] = 60;
+    // Time after time: a wind-up the bot took for wasted would be called off most of the time.
+    const rounds = 6;
+    const ev: SimEvent[] = [];
+    for (let i = 0; i < rounds; i++) {
+      place(s.a, -4.5, 12);
+      place(s.b, -4.5, 5);
+      s.b.hp = s.b.maxHp;
+      s.b.forced = null;
+      s.a.cooldowns.primary = 0;
+      Object.assign(pet, { dead: false, x: -4.5, z: 10, mode: "cover", modeTime: 3 });
+      ev.push(...s.run(maul.castTime! + 0.1));
+      // Straight at the enemy: the bot stood still for the blow.
+      expect(pet.rollZ).toBeLessThan(-0.99);
+    }
+    expect(of(ev, "castCancel")).toHaveLength(0);
+    expect(of(ev, "companionPush")).toHaveLength(rounds);
+  });
+
+  it("rams his resting Boulder: it rolls along the charge and the charge ends there", () => {
+    if (boulder.command.kind !== "roll") throw new Error("expected roll");
+    const s = scene("cairn", "pyra", { companions: true });
+    const pet = out(companionOf(s.state, s.a)!);
+    place(s.a, -4.5, 13);
+    place(s.b, -4.5, 7);
+    Object.assign(pet, { x: -4.5, z: 10.5, mode: "cover", modeTime: 3 });
+    s.press(0, "mobility", -4.5, 13 - ram.maxRange);
+    s.run(ram.castTime! - 0.05);
+    expect(companionPushOf(s.state, s.a, ram)?.unit).toBe(pet);
+    const ev = s.run(0.05 + ram.duration + ram.companionPush! / boulder.commandSpeed + 0.1);
+    expect(of(ev, "companionPush")).toHaveLength(1);
+    // He stopped at the Boulder instead of running the whole charge...
+    expect(s.a.dash).toBeNull();
+    expect(s.a.z).toBeGreaterThan(10.5 + pet.radius);
+    // ...and the Boulder went on, further than off the maul, over the enemy.
+    expect(of(ev, "dashHit")).toHaveLength(0);
+    expect(s.b.hp).toBe(s.b.maxHp - boulder.command.onHit.damage);
+    expect(pet.z).toBeCloseTo(10.5 - ram.companionPush!, 1);
+    expect(pet.mode).toBe("cover");
+
+    // Charging away from it leaves it where it lies.
+    const away = scene("cairn", "pyra", { companions: true });
+    const pet2 = out(companionOf(away.state, away.a)!);
+    place(away.a, -4.5, 11);
+    place(away.b, 12, -12);
+    Object.assign(pet2, { x: -4.5, z: 11 + away.a.radius + pet2.radius + 0.05, mode: "cover", modeTime: 3 });
+    away.press(0, "mobility", -4.5, 11 - ram.maxRange);
+    const run = away.run(ram.castTime! + ram.duration + 0.1);
+    expect(of(run, "companionPush")).toHaveLength(0);
+    expect(pet2.mode).toBe("cover");
+    expect(away.a.z).toBeLessThan(11 - ram.maxRange + 0.5);
+  });
+
   it("raises a Colosseum: a ring of walls where a slam hits twice as hard", () => {
     const s = scene("cairn", "pyra");
     place(s.a, -4.5, 10);
@@ -1489,6 +1684,25 @@ describe("Lune", () => {
     c.z = z;
     return c;
   };
+
+  it("Ebb pressed early in a Moonshard volley with LMB held fires after the volley, before the next one", () => {
+    const shard = lune.abilities.primary;
+    if (shard?.kind !== "projectile" || !shard.burst) throw new Error("unexpected Moonshard");
+    const s = scene("lune", "grakk");
+    place(s.a, 0, -4);
+    place(s.b, 10, 10);
+    s.inputs[0].holdPrimary = true;
+    s.inputs[0].aim = { x: 0, z: 6 };
+    s.run(TICK_DT);
+    expect(s.a.cast?.slot).toBe("primary");
+    // The wind-up and the volley together outlast the input buffer: the press has to wait them out.
+    const busy = (shard.castTime ?? 0) + (shard.burst.count - 1) * shard.burst.interval;
+    expect(busy).toBeGreaterThan(rules.inputBuffer);
+    s.press(0, "secondary", 0, 6);
+    const ev = s.run(busy + (ebb.castTime ?? 0) + 0.1);
+    expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["primary", "secondary"]);
+    s.inputs[0].holdPrimary = false;
+  });
 
   describe("Lift (the kind, kept and tested on her)", () => {
     withLift();

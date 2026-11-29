@@ -84,6 +84,8 @@ export type SimEvent =
   | { t: "blink"; unit: number; fromX: number; fromZ: number; toX: number; toZ: number }
   | { t: "leapLand"; unit: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "nova"; unit: number; x: number; z: number; radius: number; abilityId: string }
+  /** A blow into the ground (SmashAbility) landed on the circle around (x, z). */
+  | { t: "smash"; unit: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "channelTick"; unit: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "channelEnd"; unit: number }
   | { t: "death"; unit: number }
@@ -97,6 +99,8 @@ export type SimEvent =
   | { t: "companionBounce"; unit: number; x: number; z: number }
   /** A companion curled up as cover where it was sent (the `post` command). */
   | { t: "companionCover"; unit: number; x: number; z: number; duration: number }
+  /** A companion lying as cover was knocked on by its owner and rolls again, along (dx, dz). */
+  | { t: "companionPush"; unit: number; x: number; z: number; dx: number; dz: number }
   /** A companion opened a gravity well. */
   | { t: "companionWell"; unit: number; x: number; z: number; radius: number; duration: number }
   | { t: "companionCommand"; unit: number; x: number; z: number }

@@ -7,8 +7,12 @@ const ABILITY_ICON_IDS = [
   ...["maul", "wall", "ram", "stoneskin", "shatter", "boulder", "colosseum"],
   ...["shard", "ebb", "lift", "swap", "float", "well", "surge", "moon", "maelstrom"],
   ...["claw", "tteok", "scuttle", "pot", "spicycrab", "kimchi", "ramen"],
+  // Quill: drawn for his first kit and kept where they still say what the button does: the fan of quills (spray), the
+  // single quill (needle), the curled-up porcupine (tumble), the great spike (impaler, the ultimate's frame). Bristle,
+  // Quill Bed and the Hoglet keep their line icons until theirs are drawn; longshot and trap have no ability right now.
+  ...["spray", "needle", "tumble", "impaler", "longshot", "trap"],
 ] as const;
-const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu"] as const;
+const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu", "quill"] as const;
 
 const index = (dir: string, ids: readonly string[]): Record<string, string> => Object.fromEntries(ids.map((id) => [id, `/art/${dir}/${id}.webp`]));
 

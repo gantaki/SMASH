@@ -153,7 +153,12 @@ export interface ChampionUnit extends UnitBase {
   /** Movement velocity (what acceleration works on); excludes forced movement. */
   mvx: number;
   mvz: number;
-  buffer: { slot: AbilitySlot; time: number } | null;
+  /**
+   * Presses waiting to be used, in the order they were made, one per slot, each with the seconds it has left. The
+   * presses of one tick are all kept (two buttons can land in one frame, or in one host tick online); a later press
+   * replaces the lot.
+   */
+  buffer: { slot: AbilitySlot; time: number }[];
   cast: CastState | null;
   /** Seconds before another ability can start. */
   recovery: number;
@@ -225,6 +230,11 @@ export interface CompanionUnit extends UnitBase {
   travel: number;
   bounces: number;
   rolledOver: number[];
+  /**
+   * Rolling because its owner knocked it on while it lay as cover: the seconds of cover it has left, still running
+   * down. -1 for a roll it was commanded to make (it lies for the full cover time afterwards).
+   */
+  coverLeft: number;
 }
 
 export type Unit = ChampionUnit | CompanionUnit;
@@ -529,7 +539,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     cooldowns: zeroCooldowns(),
     move: { x: 0, z: 0 },
     aim: { x: x + Math.sin(face), z: z + Math.cos(face) },
-    buffer: null,
+    buffer: [],
     cast: null,
     recovery: 0,
     cancelLock: 0,
@@ -586,6 +596,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     travel: 0,
     bounces: 0,
     rolledOver: [],
+    coverLeft: -1,
   } satisfies Partial<CompanionUnit>);
 }
 

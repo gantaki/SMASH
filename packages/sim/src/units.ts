@@ -3,13 +3,14 @@
 import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
 import { abilityOf, dashVector, fire, releaseCharge, shoot } from "./abilities.ts";
 import { applyOnHit, damageFloor, damageStructuresInArea, hittables, knock, moveForced, pushCrates, releaseHeld, targetPos } from "./combat.ts";
+import { pushCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import { rimPenetration, solidAt } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { angleDiff } from "./math.ts";
 import { spawnFan, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { enemiesOf, type ChampionUnit, type Unit } from "./state.ts";
+import { companionOf, enemiesOf, type ChampionUnit, type Unit } from "./state.ts";
 import { abilityBlocked, blocked, endRoll, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 const DEG = Math.PI / 180;
@@ -118,6 +119,15 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
   }
   // A counter may have stunned the charger just now.
   if (!u.dash) return;
+  // Into his own companion lying as cover: it is sent rolling along the charge, and the charge ends there, like a
+  // cue ball that has passed everything on.
+  const pet = a.companionPush ? companionOf(state, u) : undefined;
+  if (pet && !pet.dead && pet.mode === "cover" && (pet.x - u.x) * dx + (pet.z - u.z) * dz > 0 && Math.hypot(pet.x - u.x, pet.z - u.z) < u.radius + pet.radius + DASH_PAD) {
+    if (pushCompanion(ctx, u, dx, dz, a.companionPush!)) {
+      u.dash = null;
+      return;
+    }
+  }
   let blocked = !!rimPenetration(state, u.x, u.z, arena.wallMargin);
   for (const o of state.obstacles) {
     if (!obstaclePenetration(o, u.x, u.z, u.radius)) continue;
@@ -180,7 +190,11 @@ function roll(ctx: Ctx, u: ChampionUnit): void {
     // Pinned while it spun up: it spins out where it is.
     if (blocked(u, "move")) return endRoll(ctx, u);
     const { vx, vz, total } = dashVector(u, a.minRange, a.maxRange, a.duration);
-    u.roll = { slot: R.slot, phase: "go", time: total, vx, vz };
+    // The same roll going on (presentation follows it as one action), now on its way.
+    R.phase = "go";
+    R.time = total;
+    R.vx = vx;
+    R.vz = vz;
     u.face = Math.atan2(vx, vz);
     ctx.events.push({ t: "rollGo", unit: u.id, x: u.x, z: u.z, toX: u.x + vx * total, toZ: u.z + vz * total, abilityId: a.id });
     return;

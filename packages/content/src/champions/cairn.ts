@@ -17,20 +17,25 @@ export const cairn: Champion = {
   bot: { style: "melee", keepRange: { min: 0, max: 2.3 } },
   abilities: {
     primary: {
-      kind: "cone",
+      kind: "smash",
       id: "cairn.maul",
       name: "Maul",
       nameRu: "Кувалда",
-      descriptionRu: "замах 0,32 с, удар кувалдой по дуге: 18 урона и затухающее замедление; ящики отлетают",
+      descriptionRu: "замах 0,32 с, удар кувалдой в землю перед собой: 18 урона и затухающее замедление, плиты под ударом трескаются. Ящики отлетают, лежащий валун катится дальше",
       icon: "maul",
       cooldown: 0.42,
       castTime: 0.32,
       castMoveMultiplier: 0.8,
-      range: 3,
-      halfAngleDeg: 55,
+      // The circle starts under his feet and reaches about as far as the swing it replaced (3.5 m).
+      distance: 1.9,
+      radius: 1.6,
       onHit: { damage: 18, status: [{ id: "slow", duration: 0.6, amount: 0.25, fading: true }] },
-      // A crate in the arc is batted away: enough to hurt whoever it reaches.
+      // A basic attack that strikes the ground: a tenth of a tile, so ten blows on one spot open it.
+      floorDamage: 10,
+      // A crate under the blow is batted away: enough to hurt whoever it reaches.
       cratePush: 9,
+      // The Boulder lying there is knocked on, like a ball off a cue.
+      companionPush: 6,
       color: MOSS,
       sfx: { cast: "windup_swing", fire: "cleave", hit: "heavy_hit" },
     },
@@ -58,7 +63,7 @@ export const cairn: Champion = {
       id: "cairn.ram",
       name: "Ram",
       nameRu: "Таран",
-      descriptionRu: "замах 0,22 с, рывок до 6 м: первого соперника тащит перед собой. Упёрлись в стену — удар о стену, оказалась дыра — он в ней",
+      descriptionRu: "замах 0,22 с, рывок до 6 м: первого соперника тащит перед собой. Упёрлись в стену — удар о стену, оказалась дыра — он в ней. Лежащий валун от тарана катится дальше",
       icon: "ram",
       cooldown: 7,
       // A charge can end in the abyss for whoever it catches: it is announced like any other dangerous attack.
@@ -70,6 +75,8 @@ export const cairn: Champion = {
       onHit: { damage: 12 },
       carry: { beyond: 1.5, slamStun: 1, slamDamage: 10 },
       cratePush: 9,
+      // A charge hits harder than the maul: the Boulder goes further.
+      companionPush: 8,
       color: MOSS,
       sfx: { cast: "windup_bash", fire: "leap", hit: "shield_bash" },
     },
@@ -113,7 +120,7 @@ export const cairn: Champion = {
       id: "cairn.boulder",
       name: "Boulder",
       nameRu: "Валун",
-      descriptionRu: "валун сворачивается 0,3 с и катится к точке, отскакивая от стен до двух раз: 14 урона и отбрасывание на 3 м, затем 4 с лежит укрытием",
+      descriptionRu: "валун сворачивается 0,3 с и катится к точке, отскакивая от стен до двух раз: 14 урона и отбрасывание на 3 м, затем 4 с лежит укрытием. Пока лежит, Кувалда и Таран толкают его дальше",
       icon: "boulder",
       cooldown: 6,
       energyCost: 25,

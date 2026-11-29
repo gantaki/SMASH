@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 import { abilityById, getChampion, type Ability } from "@smash/content";
-import { chargeLevel, liftTarget, reach, stanceAbility, statusTime, swapTarget, trapVisibleTo, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
+import { chargeLevel, companionPushOf, liftTarget, reach, stanceAbility, statusTime, swapTarget, trapVisibleTo, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
 import { Colosseum } from "./vfx/Colosseum.ts";
@@ -28,6 +28,11 @@ interface Transient {
 
 interface ProjectileView {
   group: THREE.Group;
+  /** The halo that pulses as it flies, and its size at rest. */
+  glow: THREE.Mesh;
+  glowScale: THREE.Vector3;
+  /** Drawn as a quill: turned to the way it flies, with a thinner trail. */
+  quill: boolean;
   chain?: THREE.Line;
   col: [RGB, RGB];
   heavy: boolean;
@@ -83,6 +88,17 @@ interface ZoneView {
   edge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   simmer: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 }
+
+/**
+ * A quill-shaped projectile's parts, along +z: a cone with its base at the origin and its point at z = 1 (radius 1),
+ * and a short tube around the origin. Scaled to the quill's thickness and length.
+ */
+const QUILL = {
+  cone: new THREE.ConeGeometry(1, 1, 7).rotateX(Math.PI / 2).translate(0, 0, 0.5),
+  band: new THREE.CylinderGeometry(1, 1, 1, 7, 1, true).rotateX(Math.PI / 2),
+};
+/** The dark band between a quill's shaft and its tip. */
+const QUILL_BAND = 0x2a211a;
 
 /** How far out the guarded arc of a bristle stance is drawn (presentation: the stance has no reach of its own). */
 const BRISTLE_ARC = 2.4;
@@ -228,10 +244,37 @@ export class Fx {
 
   private makeProjectile(p: Projectile, state: MatchState): ProjectileView {
     const group = new THREE.Group();
-    const core = new THREE.Mesh(G.sphere, basic(p.visual.core));
-    core.scale.setScalar(p.visual.size);
-    const glow = new THREE.Mesh(G.sphere, basic(p.visual.glow, 0.45, true));
-    glow.scale.setScalar(p.visual.size * 2.6);
+    const quill = p.visual.shape === "quill";
+    const glow = new THREE.Mesh(G.sphere, basic(p.visual.glow, quill ? 0.32 : 0.45, true));
+    if (quill) {
+      // A quill, point first along +z (the view turns the group to the flight): a bone shaft that swells toward the
+      // front and tapers to its root, a dark band where the colour changes, and the tip in the glow colour.
+      const len = p.visual.length ?? 1;
+      const r = p.visual.size;
+      const shaft = new THREE.Mesh(QUILL.cone, basic(p.visual.core));
+      shaft.scale.set(r, r, len * 0.62);
+      shaft.position.z = -len * 0.12;
+      const root = new THREE.Mesh(QUILL.cone, basic(p.visual.core));
+      root.scale.set(r, r, len * 0.38);
+      root.rotation.y = Math.PI;
+      root.position.z = -len * 0.12;
+      const band = new THREE.Mesh(QUILL.band, basic(QUILL_BAND));
+      band.scale.set(r * 0.86, r * 0.86, len * 0.1);
+      band.position.z = len * 0.12;
+      const tip = new THREE.Mesh(QUILL.cone, basic(p.visual.glow));
+      tip.scale.set(r * 0.7, r * 0.7, len * 0.36);
+      tip.position.z = len * 0.16;
+      // The halo is a flat sliver under the quill, not a ball around it: seen from above it outlines the shaft
+      // instead of washing its colours out.
+      glow.scale.set(r * 2.1, r * 0.25, len * 0.56);
+      glow.position.y = -r * 1.6;
+      group.add(shaft, root, band, tip);
+    } else {
+      const core = new THREE.Mesh(G.sphere, basic(p.visual.core));
+      core.scale.setScalar(p.visual.size);
+      glow.scale.setScalar(p.visual.size * 2.6);
+      group.add(core);
+    }
     // Ground marker: the hitbox, in the owner's team colour.
     const marker = new THREE.Mesh(G.circle, basic(this.teamColor(p.team), 0.3));
     marker.scale.setScalar(p.radius);
@@ -239,12 +282,15 @@ export class Fx {
     const rim = new THREE.Mesh(G.ring, basic(this.teamColor(p.team), 0.85));
     rim.scale.setScalar(p.radius);
     rim.position.y = -1.095;
-    group.add(core, glow, marker, rim);
+    group.add(glow, marker, rim);
     this.group.add(group);
     const owner = state.units.find((u) => u.id === p.credit);
     const champ = owner?.kind === "champion" ? getChampion(owner.champion) : undefined;
     const view: ProjectileView = {
       group,
+      glow,
+      glowScale: glow.scale.clone(),
+      quill,
       col: champ ? [rgb(champ.particles[0]), rgb(champ.particles[1])] : [rgb(p.visual.glow), rgb(p.visual.glow)],
       heavy: !!p.visual.heavy,
     };
@@ -351,6 +397,18 @@ export class Fx {
       const fill = new THREE.Mesh(sector(half), basic(a.color, 0.5, true));
       fill.position.y = 0.005;
       group.add(base, fill);
+      progress = fill;
+    } else if (a.kind === "smash") {
+      // The circle the blow lands on, ahead of the caster along the aim (the group turns with it).
+      const base = new THREE.Mesh(G.circle, basic(team, 0.2));
+      base.scale.setScalar(a.radius);
+      const edge = new THREE.Mesh(G.ring, basic(team, 0.8));
+      edge.scale.setScalar(a.radius);
+      edge.position.y = 0.008;
+      const fill = new THREE.Mesh(G.circle, basic(a.color, 0.5, true));
+      fill.position.y = 0.005;
+      for (const m of [base, edge, fill]) m.position.z = a.distance;
+      group.add(base, edge, fill);
       progress = fill;
     } else if (a.kind === "groundAoe") {
       const base = new THREE.Mesh(G.circle, basic(team, 0.1));
@@ -538,9 +596,13 @@ export class Fx {
       const q = pos(p);
       v.group.position.set(q.x, 1.15, q.z);
       const pulse = 1 + Math.sin(time * 30 + p.id) * 0.08;
-      v.group.children[1]!.scale.setScalar(p.visual.size * 2.6 * pulse);
+      v.glow.scale.copy(v.glowScale).multiplyScalar(pulse);
+      // A quill points the way it flies (a bounce or a reflection turns it).
+      if (v.quill) v.group.rotation.y = Math.atan2(p.vx, p.vz);
       if (dt > 0) {
-        this.particles.emit(q.x, 1.15, q.z, { n: v.heavy ? 4 : 2, spd: 0.5, col: v.col[0], col2: v.col[1], life: v.heavy ? 0.5 : 0.3, size: v.heavy ? 0.65 : 0.36, jit: 0.15 });
+        // A quill leaves a thin streak, not a cloud: the shaft itself is what is read.
+        if (v.quill) this.particles.emit(q.x, 1.15, q.z, { n: 1, spd: 0.3, col: v.col[0], col2: v.col[1], life: v.heavy ? 0.3 : 0.2, size: v.heavy ? 0.3 : 0.2, jit: 0.05 });
+        else this.particles.emit(q.x, 1.15, q.z, { n: v.heavy ? 4 : 2, spd: 0.5, col: v.col[0], col2: v.col[1], life: v.heavy ? 0.5 : 0.3, size: v.heavy ? 0.65 : 0.36, jit: 0.15 });
       }
       if (v.chain) {
         const owner = state.units.find((u) => u.id === p.owner);
@@ -697,6 +759,7 @@ export class Fx {
             else if (a.kind === "projectile" || a.kind === "line") v.progress.scale.z = Math.max(0.01, a.range * k);
             else if (a.kind === "cone") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
             else if (a.kind === "bristle") v.progress.scale.setScalar(Math.max(0.01, BRISTLE_ARC * k));
+            else if (a.kind === "smash") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
           }
         }
       }
@@ -834,17 +897,26 @@ export class Fx {
     // the line of the Hound's pounce.
     seen.clear();
     for (const c of state.units) {
-      if (c.kind !== "companion" || c.dead || (c.mode !== "roll" && c.mode !== "go")) continue;
+      if (c.kind !== "companion" || c.dead || (c.mode !== "roll" && c.mode !== "go" && c.mode !== "cover")) continue;
       const owner = state.units.find((u) => u.id === c.owner);
       const def = owner?.kind === "champion" ? getChampion(owner.champion).companion : undefined;
       const cmd = def?.command;
       if (!def || (cmd?.kind !== "roll" && cmd?.kind !== "pounce")) continue;
+      // Lying as cover: its owner winding up a blow that will knock it on shows where it will roll.
+      const winding = c.mode === "cover" && owner?.kind === "champion" && owner.cast ? owner : null;
+      const blow = winding ? getChampion(winding.champion).abilities[winding.cast!.slot] : undefined;
+      const push = winding && blow ? companionPushOf(state, winding, blow) : null;
+      if (c.mode === "cover" && !push) continue;
       seen.add(c.id);
       let v = this.paths.get(c.id);
       if (!v) this.paths.set(c.id, (v = this.makeStrip(c.team, def.color, c.radius * 2)));
       const q = pos(c);
       v.group.position.set(q.x, 0.04, q.z);
-      if (cmd.kind === "roll") {
+      if (push && winding) {
+        v.group.rotation.y = Math.atan2(push.nx, push.nz);
+        v.stretch.scale.z = Math.max(0.01, push.distance);
+        v.fill.scale.z = Math.max(0.01, 1 - winding.cast!.time / winding.cast!.total);
+      } else if (cmd.kind === "roll") {
         v.group.rotation.y = Math.atan2(c.rollX, c.rollZ);
         v.stretch.scale.z = Math.max(0.01, c.travel);
         v.fill.scale.z = cmd.windup > 0 ? Math.max(0.01, 1 - Math.max(0, c.modeTime) / cmd.windup) : 1;
