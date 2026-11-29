@@ -444,7 +444,9 @@ export class ChampionView {
   private clipFor: string | null = null;
   /** The channel, dash or brace seen last frame, to let its held pose go when it ends. */
   private lastHeld: object | null = null;
-  /** The cast, leap, channel, dash or brace seen last frame, to notice when a new one starts. */
+  /** The cast seen last frame: a charged shot's held wind-up goes when its charge ends. */
+  private lastCast: ChampionUnit["cast"] = null;
+  /** The cast, leap, channel, dash, brace or jumping scurry seen last frame, to notice when a new one starts. */
   private lastAction: object | null = null;
   private moving = false;
   private readonly bubble: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -557,11 +559,20 @@ export class ChampionView {
     this.playClip(a);
   }
 
-  /** Plays an ability's clip (animated models), fitted to last `duration`; `hold` keeps its last pose until released. */
-  private playClip(a: Ability, duration = CLIP_INSTANT, hold = false): void {
+  /**
+   * Plays an ability's clip (animated models), fitted to last `duration`; `hold` keeps its last pose until released.
+   * `clip` names another of its clips to play (a charged shot's wind-up).
+   */
+  private playClip(a: Ability, duration = CLIP_INSTANT, hold = false, clip?: string): void {
     const entry = abilityClip(this.rig.anim?.setup, a.id);
     if (!this.animator || !entry) return;
-    this.animator.play(entry.clip, this.moving, { duration: Math.min(CLIP_MAX, Math.max(CLIP_MIN, duration)), hold });
+    this.animator.play(clip ?? entry.clip, this.moving, { duration: Math.min(CLIP_MAX, Math.max(CLIP_MIN, duration)), hold });
+  }
+
+  /** A scurry the model draws as a clip of its own (Quill's Recoil, a jump back) rather than run on the legs. */
+  private jumpingScurry(u: ChampionUnit): boolean {
+    const a = u.scurry && this.animator && this.champion.abilities[u.scurry.slot];
+    return !!a && !!abilityClip(this.rig.anim?.setup, a.id);
   }
 
   /**
@@ -602,7 +613,7 @@ export class ChampionView {
     // States with an end the clip waits for: a channel, a dash (the Ram) or a brace (Stoneskin).
     const timed = u.dash ?? u.brace;
     const held = u.channel ?? timed;
-    const action = u.cast ?? u.leap ?? held;
+    const action = u.cast ?? u.leap ?? held ?? (this.jumpingScurry(u) ? u.scurry : null);
     if (action && action !== this.lastAction) {
       const a = this.champion.abilities[action.slot];
       const entry = a && abilityClip(this.rig.anim?.setup, a.id);
@@ -610,7 +621,10 @@ export class ChampionView {
         // A cast's blow lands as the wind-up ends: the clip is stretched so its strike point falls there.
         // A held clip is kept on its last pose until the state ends: a channel's is reached quickly, a dash's or a
         // brace's is fitted to the state's length. It plays with its state only, not in the wind-up before it.
-        if (entry.hold) {
+        // A charged shot goes at any moment from its shortest charge on: its wind-up is reached by then and held,
+        // and its own clip plays when it goes (attack), so it is not marked as played here.
+        if (u.cast && entry.charge && a.kind === "chargeShot") this.playClip(a, a.minCharge, true, entry.charge);
+        else if (entry.hold) {
           if (action === held) this.playClip(a, action === timed ? timed.time : CLIP_MIN, true);
         } else {
           const duration = u.cast ? u.cast.total / (entry.strike ?? CLIP_STRIKE) : u.leap ? u.leap.duration : "duration" in a ? a.duration : CLIP_INSTANT;
@@ -619,8 +633,10 @@ export class ChampionView {
         }
       }
     }
-    if (!held && this.lastHeld) animator.release();
+    // A held pose ends with its state, or with its charge let go of or cancelled (a shot plays its own clip).
+    if ((!held && this.lastHeld) || (!u.cast && this.lastCast)) animator.release();
     this.lastHeld = held;
+    this.lastCast = u.cast;
     this.lastAction = action;
     animator.locomote(speed);
     animator.update(dt);
@@ -664,15 +680,17 @@ export class ChampionView {
       root.position.y = -k * 0.2;
     } else {
       // Leaning into a charge or banking sideways into a scurry. A charge with a clip of its own (the Ram) leans in
-      // the clip and drives the legs too: the champion is not running then, it is carried by the dash.
+      // the clip and drives the legs too: the champion is not running then, it is carried by the dash. A scurry with
+      // a clip of its own (Quill's Recoil, a jump back) is drawn by it, neither banked nor run on the legs.
       const charge = !!u.dash && !!this.animator && !!abilityClip(this.rig.anim?.setup, this.champion.abilities[u.dash.slot]?.id ?? "");
+      const jumping = this.jumpingScurry(u);
       body.rotation.x = u.dash && !charge ? 0.45 : 0;
-      body.rotation.z = u.scurry ? 0.32 : 0;
+      body.rotation.z = u.scurry && !jumping ? 0.32 : 0;
       const spinning = !!u.channel;
       this.spin = spinning ? this.spin + dt * 16 : 0;
       body.rotation.y = pose.face + this.spin;
       const speed = Math.hypot(u.vx, u.vz);
-      const moving = speed > 0.6 && !u.leap && !charge;
+      const moving = speed > 0.6 && !u.leap && !charge && !jumping;
       this.moving = moving;
       if (this.animator) this.animate(u, moving ? speed : 0, dt);
       else body.position.y = moving ? Math.abs(Math.sin(time * 10)) * 0.06 : 0;
@@ -811,27 +829,24 @@ export class CompanionView {
       this.halo.scale.setScalar(0.55);
       body.add(core, shade, this.halo);
       body.position.y = 1.8;
-    } else if (kind === "owl" && this.animatedModel(kind)) {
-      // The animated owl (owl_rig.py) is in the body; it keeps the faint venom halo of its sight.
-      this.halo = new THREE.Mesh(G.sphere, basic(0xe455c8, 0.14, true));
-      this.halo.scale.setScalar(0.5);
-      body.add(this.halo);
-      body.position.y = 1.8;
     } else if (kind === "owl") {
-      // A round tawny owl with a pale face disc and big eyes, wings half open.
-      const { M, add } = builder(body, this.mats);
-      const tawny = M(0xc9b48a);
-      const brown = M(0x6e5638);
-      add(G.sphere, tawny, 0, 0, 0, [0.3, 0.34, 0.28]);
-      add(G.sphere, M(0xf4f0dc), 0, 0.1, 0.18, [0.22, 0.2, 0.1]);
-      for (const sx of [-1, 1]) {
-        add(G.sphere, basic(0xf6b3ea), sx * 0.09, 0.12, 0.26, [0.065, 0.065, 0.04]);
-        add(G.sphere, M(0x1c1712), sx * 0.09, 0.12, 0.29, [0.03, 0.03, 0.02]);
-        const wing = add(G.sphere, brown, sx * 0.34, 0.02, -0.04, [0.32, 0.07, 0.2]);
-        wing.rotation.z = sx * 0.35;
-        add(G.box, brown, sx * 0.11, 0.33, 0, [0.06, 0.12, 0.05]);
+      // The animated owl (owl_rig.py) is in the body; without it, a round tawny owl with a pale face disc and big
+      // eyes, wings half open. Either keeps the faint venom halo of its sight.
+      if (!this.animatedModel(kind)) {
+        const { M, add } = builder(body, this.mats);
+        const tawny = M(0xc9b48a);
+        const brown = M(0x6e5638);
+        add(G.sphere, tawny, 0, 0, 0, [0.3, 0.34, 0.28]);
+        add(G.sphere, M(0xf4f0dc), 0, 0.1, 0.18, [0.22, 0.2, 0.1]);
+        for (const sx of [-1, 1]) {
+          add(G.sphere, basic(0xf6b3ea), sx * 0.09, 0.12, 0.26, [0.065, 0.065, 0.04]);
+          add(G.sphere, M(0x1c1712), sx * 0.09, 0.12, 0.29, [0.03, 0.03, 0.02]);
+          const wing = add(G.sphere, brown, sx * 0.34, 0.02, -0.04, [0.32, 0.07, 0.2]);
+          wing.rotation.z = sx * 0.35;
+          add(G.box, brown, sx * 0.11, 0.33, 0, [0.06, 0.12, 0.05]);
+        }
+        add(G.box, M(0x3a2e20), 0, 0.02, 0.3, [0.04, 0.06, 0.06]);
       }
-      add(G.box, M(0x3a2e20), 0, 0.02, 0.3, [0.04, 0.06, 0.06]);
       this.halo = new THREE.Mesh(G.sphere, basic(0xe455c8, 0.14, true));
       this.halo.scale.setScalar(0.5);
       body.add(this.halo);

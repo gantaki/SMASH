@@ -336,9 +336,12 @@ CONFIGS = {
             "idle": ("anim_out/*.glb", "Combat_Stance"),
             # Windows read off the right hand's speed (clip_review.py): the quick first throw of the library's
             # over-shoulder throw (the hand ahead at frame 21; its second throw ends with the hand behind him), the
-            # coiled throw (frame 129) and the throw down (frame 84).
-            "shot": ("anim_out/*.glb", "Over_Shoulder_Throw", (12, 40)),
+            # throw down (frame 84) and the coiled throw (frame 129): whole for Impaler's fixed wind-up, and cut in two
+            # for Longshot's charge of any length, the coil (the hand drawn back, held while charging) and the release.
             "charge": ("anim_out/*.glb", "Crouch_Charge_and_Throw", (108, 152)),
+            "shot": ("anim_out/*.glb", "Over_Shoulder_Throw", (12, 40)),
+            "coil": ("anim_out/*.glb", "Crouch_Charge_and_Throw", (108, 122)),
+            "release": ("anim_out/*.glb", "Crouch_Charge_and_Throw", (122, 152)),
             "hop": ("anim_out/*.glb", "Back_Jump_inplace", (0, 18)),
             "brace": ("anim_out/*.glb", "Block1", (0, 30)),
             "trap": ("anim_out/*.glb", "Grip_and_Throw_Down", (68, 96)),
@@ -347,14 +350,17 @@ CONFIGS = {
         # Meshy's clips float his soles 2-8 cm (the walk and the run most): `plant` puts the lower sole on the floor
         # frame by frame, capped so the back jump keeps its flight. The walk and run loop on a whole frame. The library
         # throws start and end in their own stances, 600-900 degrees from the idle: `ease` turns them in from the
-        # idle and back to it, short at the start so the throw keeps its timing. The windows run on past the blow (the hand
-        # held out after the quick throw, the coiled throw's follow-through, the still frames before the throw down) so the turn back is slower than it.
+        # idle and back to it, short at the start so the throw keeps its timing (the release starts where the coil
+        # ends, so it eases out only). The windows run on past the blow (the hand held out after the quick throw, the
+        # coiled throw's follow-through, the still frames before the throw down): the turn back is slower than it.
         "adjust": {
             "idle": {"plant": 0.05},
             "walk": {"loop": True, "plant": 0.15},
             "run": {"loop": True, "plant": 0.1},
             "shot": {"ease": (4, 12), "plant": 0.1},
             "charge": {"ease": (6, 18), "plant": 0.05},
+            "coil": {"ease": (6, 0), "plant": 0.05},
+            "release": {"ease": (0, 18), "plant": 0.05},
             "hop": {"ease": (3, 6), "plant": 0.05},
             "brace": {"ease": (5, 8), "plant": 0.05},
             "trap": {"ease": (8, 8), "plant": 0.05},

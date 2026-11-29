@@ -19,6 +19,8 @@ const LOWER = /^(Hips|(Left|Right)(UpLeg|Leg|Foot|ToeBase))\./;
 export interface Gait {
   walk: number;
   run: number;
+  /** The slowest a walk or run clip plays (a flyer's wingbeat never slower than its hover). Default 0. */
+  minScale?: number;
 }
 
 interface Halves {
@@ -71,8 +73,9 @@ export class Animator {
       this.shot.lower.fadeOut(FADE);
       this.shotFull = false;
     }
-    if (speed < WALK_MAX || !this.clips.has("run")) return this.setBase("walk", speed / this.gait.walk);
-    this.setBase("run", speed / this.gait.run);
+    const least = this.gait.minScale ?? 0;
+    if (speed < WALK_MAX || !this.clips.has("run")) return this.setBase("walk", Math.max(least, speed / this.gait.walk));
+    this.setBase("run", Math.max(least, speed / this.gait.run));
   }
 
   /**

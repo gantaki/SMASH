@@ -24,7 +24,9 @@ import type { Gait } from "./animator.ts";
  *   champion's speed with it.
  * - `abilities`: ability id -> clip it plays, or the clip and where in it the blow falls (`strike`, a fraction of the
  *   clip; Units.ts assumes one when not given). A channel's, dash's or brace's clip with `hold` is kept on its last
- *   pose to the state's end (a dash's and a brace's are fitted to its length).
+ *   pose to the state's end (a dash's and a brace's are fitted to its length). A charged shot's `charge` is a
+ *   wind-up clip reached by its shortest charge and held however long the charge lasts; `clip` plays as the shot
+ *   goes. A scurry with a clip is drawn as that clip (a jump), not run on the legs.
  *   Abilities not listed play nothing of their own.
  */
 export interface ModelAnim {
@@ -37,6 +39,7 @@ export interface AbilityClip {
   clip: string;
   strike?: number;
   hold?: boolean;
+  charge?: string;
 }
 
 /** The clip an ability plays on a model, if any. */
@@ -142,11 +145,11 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     anim: {
       weapon: "RightHand",
       // Short legs: a shorter stride than the rest of the roster.
-      gait: { walk: 1.9, run: 6.4 },
+      gait: { walk: 1.9, run: 5.3 },
       abilities: {
         // Cut and measured with clip_review.py: the throwing hand is out ahead at these fractions of the clip.
         "quill.quillShot": { clip: "shot", strike: 0.34 },
-        "quill.longshot": { clip: "charge", strike: 0.47 },
+        "quill.longshot": { clip: "release", charge: "coil" },
         "quill.recoil": "hop",
         "quill.quillCoat": "brace",
         "quill.spikeTrap": { clip: "trap", strike: 0.57 },
@@ -165,7 +168,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
   // sets how fast the wings beat: speed / run is the flight clip's time scale.
   owl: {
     swingAxis: "y",
-    anim: { weapon: "Head", gait: { walk: 3, run: 10 }, abilities: {} },
+    anim: { weapon: "Head", gait: { walk: 3, run: 7, minScale: 1 }, abilities: {} },
   },
 };
 const MODEL_IDS = Object.keys(MODELS);
