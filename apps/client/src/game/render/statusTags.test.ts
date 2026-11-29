@@ -92,7 +92,7 @@ describe("the status tag over a unit", () => {
   it("tags a held crate with the time before it is put down, behind any status; a knockback has no tag", () => {
     const u = champion("cairn");
     if (u.kind !== "champion") throw new Error("a champion");
-    u.forced = { vx: 1, vz: 0, time: 0.1, kind: "knock", source: -1, slamStun: 0, slamDamage: 0, skim: false };
+    u.forced = { vx: 1, vz: 0, time: 0.1, kind: "knock", source: -1, slamStun: 0, slamDamage: 0 };
     expect(unitTag(u)).toBeNull();
     u.held = { id: 0, time: 1 };
     expect(unitTag(u)).toMatchObject({ key: "crate", left: 1 });

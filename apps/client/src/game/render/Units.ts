@@ -23,8 +23,6 @@ const FLASH_TIME = 0.12;
 const HOVER_HEIGHT = 0.9;
 /** Size of the team ring under a champion. */
 const RING_SCALE = 1.08;
-const COMPANION_FALL_TIME = 1.4;
-const COMPANION_FALL_GRAVITY = 24;
 const SWING_TIME = 0.22;
 /** A roll tumbles the body about this height (the middle of it), and how fast: slower while it spins up, then with the ground. */
 const TUMBLE_HEIGHT = 0.95;
@@ -694,9 +692,8 @@ export class ChampionView {
    * The champion died: hand the model over to the ragdoll, launched by the killing blow.
    * `at` is where it died. The model is moved there first: it may not have been drawn for a while
    * (several ticks in one frame, or a skipped kill cam replay), and the body must fall where the death happened.
-   * `dropping`: it went into the abyss, so nothing catches the body on its way down.
    */
-  startRagdoll(scene: THREE.Object3D, impulse: Impulse, world: RagdollWorld, at: Pose, dropping = false): void {
+  startRagdoll(scene: THREE.Object3D, impulse: Impulse, world: RagdollWorld, at: Pose): void {
     if (this.ragdoll) return;
     this.setVeil("none");
     this.root.position.set(at.x, Math.max(0, this.root.position.y), at.z);
@@ -704,7 +701,7 @@ export class ChampionView {
     this.body.position.set(0, 0, 0);
     // An animated model falls in one piece; its glow anchor is not a part to throw.
     const props = this.animator ? [] : [this.rig.arm, ...(this.rig.shield ? [this.rig.shield] : [])];
-    this.ragdoll = new Ragdoll(scene, this.body, props, [this.arrow], impulse, world, dropping);
+    this.ragdoll = new Ragdoll(scene, this.body, props, [this.arrow], impulse, world);
     this.ring.visible = false;
   }
 
@@ -792,7 +789,7 @@ export class ChampionView {
     root.position.set(pose.x, this.height, pose.z);
     // The ring stays on the ground under a floating champion: it marks where she really is.
     this.ring.position.y = 0.03 - (u.leap ? 0 : this.lift);
-    // ...and it closes in as the float runs out: when it is gone, she comes down, floor or no floor.
+    // ...and it closes in as the float runs out: when it is gone, she comes down.
     const hover = stanceAbility(u, "hover");
     const left = hover ? Math.min(1, hoverLeft / hover.duration) : 1;
     this.ring.scale.setScalar(RING_SCALE * (0.45 + 0.55 * left));
@@ -984,8 +981,6 @@ export class CompanionView {
   private flashT = 0;
   private flashOn = false;
   private bite = 0;
-  /** Seconds since it went into the abyss, or -1: the model is shown dropping for a moment after it dies. */
-  private fallT = -1;
   /** How far a rolling companion has turned over. */
   private spin = 0;
   private readonly seed: number;
@@ -1177,26 +1172,9 @@ export class CompanionView {
     return true;
   }
 
-  /** It went into the abyss at (x, z): show it going down instead of vanishing. */
-  fall(x: number, z: number): void {
-    this.fallT = 0;
-    this.root.position.set(x, 0, z);
-  }
-
   update(c: CompanionUnit, pose: Pose, time: number, dt: number): void {
-    if (c.dead && this.fallT >= 0 && this.fallT < COMPANION_FALL_TIME) {
-      this.fallT += dt;
-      this.root.visible = true;
-      this.root.position.y = -0.5 * COMPANION_FALL_GRAVITY * this.fallT * this.fallT;
-      this.body.rotation.x += dt * 5;
-      return;
-    }
     this.root.visible = !c.dead;
     if (c.dead) return;
-    if (this.fallT >= 0) {
-      this.fallT = -1;
-      this.body.rotation.x = 0;
-    }
     this.flashT = Math.max(0, this.flashT - dt);
     this.bite = Math.max(0, this.bite - dt);
     this.root.position.set(pose.x, 0, pose.z);

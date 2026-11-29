@@ -14,13 +14,13 @@ import {
   type BotDifficultyConfig,
 } from "@smash/content";
 import { abilityOf, canAct, companionPushOf, isReady } from "./abilities.ts";
+import { breakable } from "./combat.ts";
 import { hasStatus } from "./status.ts";
 import type { Ctx } from "./context.ts";
-import { dropTimeAt, floorTiles, nearestSafe, pathSolid, safeAt, solidAt, tileAt, voidAlong } from "./floor.ts";
-import { blocker, clearLine, obstaclePenetration, polylineDistance, reach, wallBehind } from "./geometry.ts";
+import { blocker, clearLine, obstaclePenetration, polylineDistance, wallBehind } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
 import { trapVisibleTo, visibleTo } from "./vision.ts";
-import { champions, companionOf, emptyInput, type BotState, type ChampionUnit, type MatchState, type PlayerInput } from "./state.ts";
+import { champions, companionOf, emptyInput, type BotState, type ChampionUnit, type Obstacle, type PlayerInput } from "./state.ts";
 
 const EDGE_MARGIN = 3.5;
 const OBSTACLE_MARGIN = 1.1;
@@ -34,10 +34,6 @@ const PUSH_ALIGN = 0.94;
 const CANCEL_RATE = 12;
 /** Energy above which a bot stops paying for companion commands and saves for the ultimate. */
 const COMMAND_ENERGY_CAP = 60;
-/** The turns (degrees) a bot tries, in this order, when the way it wants to go is not safe floor. */
-const FLOOR_TURNS = [0, 35, -35, 70, -70, 110, -110, 150, -150, 180];
-/** Standing on a tile that drops sooner than the bot can walk off it plus this margin: jump off. */
-const FLOOR_PANIC = 0.25;
 /** Slots tried for offence, most valuable first. */
 /** Fog of war: an enemy out of sight for this long gives itself away by sound, and the bot learns where it is now. */
 const HEARING = 2.5;
@@ -102,91 +98,8 @@ function chargeFor(a: Extract<Ability, { kind: "chargeShot" }>, dist: number): n
 /** Meters a bot wants its charged shot to fly past the target. */
 const CHARGE_SLACK = 1.2;
 
-/** Seconds the path is predicted for, in steps of FLOOR_STEP. */
-const FLOOR_HORIZON = 0.35;
-const FLOOR_STEP = 0.05;
-/** Half-width of the strip of floor a bot wants under its path: it does not cut the corner of a missing tile. */
-const FLOOR_CLEARANCE = 0.45;
-
-/**
- * How long (seconds, up to FLOOR_HORIZON) a bot stays on safe floor if it steers along `dir` from now on.
- * Follows the same acceleration model as walking (units.ts), so momentum toward a hole is taken into account.
- */
-function safeTime(state: MatchState, b: ChampionUnit, dir: Vec2, top: number): number {
-  const accel = state.tuning.accelTime > 0 ? top / state.tuning.accelTime : Infinity;
-  let x = b.x;
-  let z = b.z;
-  let vx = b.mvx;
-  let vz = b.mvz;
-  for (let t = FLOOR_STEP; t <= FLOOR_HORIZON + 1e-9; t += FLOOR_STEP) {
-    const dx = dir.x * top - vx;
-    const dz = dir.z * top - vz;
-    const dv = Math.hypot(dx, dz);
-    const max = (dx * vx + dz * vz < 0 ? 2 : 1) * accel * FLOOR_STEP;
-    const k = dv <= max ? 1 : max / dv;
-    vx += dx * k;
-    vz += dz * k;
-    x += vx * FLOOR_STEP;
-    z += vz * FLOOR_STEP;
-    const v = Math.hypot(vx, vz);
-    // The strip is as wide across the heading as it is ahead of it.
-    const hx = v > 0.1 ? vx / v : dir.x;
-    const hz = v > 0.1 ? vz / v : dir.z;
-    const c = FLOOR_CLEARANCE;
-    const ok =
-      safeAt(state, x, z) && safeAt(state, x + hx * c, z + hz * c) && safeAt(state, x - hz * c, z + hx * c) && safeAt(state, x + hz * c, z - hx * c);
-    if (!ok) return t - FLOOR_STEP;
-  }
-  return FLOOR_HORIZON;
-}
-
-/** Where to run from a tile that is about to drop: the nearest safe tile with a straight, open way to it (any safe tile if there is none). */
-function escapeTile(state: MatchState, b: ChampionUnit): Vec2 | null {
-  const byDistance = floorTiles
-    .filter((_, i) => state.floor.hp[i]! > 0)
-    .map((t) => ({ t, d: Math.hypot(t.x - b.x, t.z - b.z) }))
-    .sort((p, q) => p.d - q.d);
-  for (const { t } of byDistance.slice(0, 24)) {
-    if (pathSolid(state, b.x, b.z, t.x, t.z) && !blocker(state, b, t)) return t;
-  }
-  return nearestSafe(state, b.x, b.z, true);
-}
-
-/**
- * Keeps a bot on the floor: turns the wanted direction away from holes, crumbling tiles and gaps in the wall,
- * and walks off a crumbling tile by the shortest way. `side` picks which way it turns first.
- */
-function steerOnFloor(state: MatchState, b: ChampionUnit, move: Vec2, side: 1 | -1): Vec2 {
-  if (!safeAt(state, b.x, b.z)) {
-    // The tile under the bot is going: head for the nearest floor that is not, by a way that is floor and not walled off.
-    const t = escapeTile(state, b);
-    if (!t) return move;
-    const d = Math.hypot(t.x - b.x, t.z - b.z) || 1;
-    return { x: (t.x - b.x) / d, z: (t.z - b.z) / d };
-  }
-  const top = getChampion(b.champion).stats.moveSpeed * state.tuning.moveSpeed;
-  const l = Math.hypot(move.x, move.z);
-  const stop = { x: 0, z: 0 };
-  if (l < 0.05) {
-    // Standing still, or drifting to a stop: fine unless the drift ends in a hole.
-    if (safeTime(state, b, stop, top) >= FLOOR_HORIZON) return move;
-  }
-  const base = l < 0.05 ? Math.atan2(-b.mvx, -b.mvz) : Math.atan2(move.x, move.z);
-  let best = stop;
-  let bestTime = l < 0.05 ? -1 : safeTime(state, b, stop, top) - 1e-6;
-  for (const turn of FLOOR_TURNS) {
-    const a = base + turn * DEG * side;
-    const dir = { x: Math.sin(a), z: Math.cos(a) };
-    const time = safeTime(state, b, dir, top);
-    if (time >= FLOOR_HORIZON) return dir;
-    if (time > bestTime) {
-      bestTime = time;
-      best = dir;
-    }
-  }
-  // Nothing is safe for long: take whatever keeps the bot on the floor longest.
-  return best;
-}
+/** A structure the bot cannot shoot down stands in the way (anything but a crate or a raised wall). */
+const walledOff = (o: Obstacle | null): boolean => !!o && !breakable(o);
 
 /** The enemy cannot step aside right now: stunned, shoved, rooted, or busy winding up. */
 const cannotDodge = (p: ChampionUnit): boolean => hasStatus(p, "stun") || !!p.forced || !!p.cast || hasStatus(p, "root");
@@ -225,10 +138,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     input.aim = aim;
     return input;
   };
-  /**
-   * A blink, a leap or a charge toward `aim`, unless it would end on a hole or on a tile that is about to drop.
-   * Charges and scurries pass over holes (GAME_DESIGN §2.4): only where they end matters.
-   */
+  /** A blink, a leap, a charge or a scurry toward `aim` (a recoil is aimed the other way). */
   const jump = (slot: AbilitySlot, aim: Vec2): PlayerInput | null => {
     const a = abilityOf(b, slot);
     if (a?.kind === "recoil") {
@@ -238,24 +148,11 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const wl = Math.hypot(wx, wz);
       const ux = wl > 0.2 ? wx / wl : -Math.sin(b.face);
       const uz = wl > 0.2 ? wz / wl : -Math.cos(b.face);
-      const end = { x: b.x + ux * a.distance, z: b.z + uz * a.distance };
-      if (!pathSolid(state, b.x, b.z, end.x, end.z) || !safeAt(state, end.x, end.z)) return null;
       return press(slot, { x: b.x - ux * 3, z: b.z - uz * 3 });
     }
     if (a?.kind !== "blink" && a?.kind !== "leap" && a?.kind !== "dash" && a?.kind !== "scurry") return null;
-    let land = reach(b, aim, a.maxRange);
-    if (a.kind === "dash" || a.kind === "scurry") {
-      // Ground dashes cover at least their minimum distance: check where they end (they pass over holes on the way).
-      const lx = land.x - b.x;
-      const lz = land.z - b.z;
-      const l = Math.hypot(lx, lz);
-      if (l < a.minRange) land = l > 0.2 ? { x: b.x + (lx / l) * a.minRange, z: b.z + (lz / l) * a.minRange } : { x: b.x + Math.sin(b.face) * a.minRange, z: b.z + Math.cos(b.face) * a.minRange };
-    }
-    if (!safeAt(state, land.x, land.z)) return null;
     return press(slot, aim);
   };
-  /** The way the enemy would be shoved from here leads into the abyss: over a hole, or out through a gap in the wall. */
-  const ringOut = (dist: number): boolean => voidAlong(state, p.x, p.z, nx, nz, dist);
 
   const dx = p.x - b.x;
   const dz = p.z - b.z;
@@ -268,9 +165,9 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     ai.think = D.think * rng.range(0.7, 1.3);
     ai.aimError = rng.range(-1, 1) * D.aimError;
   }
-  // A wall that cannot be shot down stands between them (or hides the enemy): keep going round it the same way.
+  // A wall stands between them (or hides the enemy): keep going round it the same way.
   const solid = blocker(state, b, p);
-  const walled = !sees || solid?.kind === "concrete" || solid?.kind === "stone";
+  const walled = !sees || (!!solid && !breakable(solid));
   if (!walled) ai.strafeTime -= dt;
   if (ai.strafeTime <= 0) {
     ai.strafe = ai.strafe === 1 ? -1 : 1;
@@ -342,11 +239,8 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   }
 
   const acting = canAct(ctx, b);
-  // The guard a bot raises against a hit it sees coming: a counter stance, or bracing. Not on a tile that the next
-  // ground strike would take (half its health gone, or about to drop): braced, it could not step off. A tile only
-  // chipped by basic attacks still counts as firm.
-  const firm = state.floor.hp[tileAt(b.x, b.z)]! > arena.floor.hp / 2;
-  const counterSlot = findSlot(b, (a) => a.kind === "counter" || (a.kind === "brace" && firm));
+  // The guard a bot raises against a hit it sees coming: a counter stance, or bracing.
+  const counterSlot = findSlot(b, (a) => a.kind === "counter" || a.kind === "brace");
   const mobilitySlot = hasStatus(b, "root") ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "recoil");
   const reflectSlot = findSlot(b, (a) => a.kind === "reflect");
   const bristleSlot = findSlot(b, (a) => a.kind === "bristle");
@@ -482,13 +376,13 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // ---------- ranged champions peel when the enemy is on top of them ----------
   const shoveSlot = findSlot(b, (a) => a.kind === "cone" && !!a.onHit.knockback);
   const swap = swapSlot ? abilityOf(b, swapSlot) : undefined;
-  if (sees && ranged && d < 3.3 && acting && swapSlot && swap?.kind === "swap" && safeAt(state, b.x, b.z) && rng.next() < D.dodge * dt * 4) {
+  if (sees && ranged && d < 3.3 && acting && swapSlot && swap?.kind === "swap" && rng.next() < D.dodge * dt * 4) {
     // Out of reach in one move: trade places with the crate furthest from the enemy.
     let far: { x: number; z: number } | null = null;
     let best = 5;
     for (const o of state.obstacles) {
       const od = Math.hypot(o.x - p.x, o.z - p.z);
-      if (o.kind !== "crate" || !o.alive || od <= best || Math.hypot(o.x - b.x, o.z - b.z) > swap.maxRange || !safeAt(state, o.x, o.z)) continue;
+      if (o.kind !== "crate" || !o.alive || od <= best || Math.hypot(o.x - b.x, o.z - b.z) > swap.maxRange) continue;
       const between = blocker(state, b, o);
       if (between && between !== o) continue;
       best = od;
@@ -499,12 +393,11 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   if (sees && ranged && d < 3.3 && acting) {
     const cone = shoveSlot ? abilityOf(b, shoveSlot) : undefined;
     if (shoveSlot && cone?.kind === "cone" && d < cone.range) {
-      const reachK = cone.onHit.knockback!.distance / shoveWeight;
-      if (rng.next() < D.dodge * dt * (ringOut(reachK) ? 30 : 10)) return press(shoveSlot, p);
+      if (rng.next() < D.dodge * dt * 10) return press(shoveSlot, p);
     } else if (novaSlot) {
       const a = abilityOf(b, novaSlot)!;
       const reachK = a.kind === "nova" && a.onHit.knockback ? a.onHit.knockback.distance / shoveWeight : 0;
-      const rate = ringOut(reachK) ? 30 : wallBehind(state, b, p, reachK) ? 16 : 8;
+      const rate = wallBehind(state, b, p, reachK) ? 16 : 8;
       if (rng.next() < D.dodge * dt * rate) return press(novaSlot, p);
     } else if (mobilitySlot && rng.next() < D.dodge * dt * 4) {
       const tx = b.x - nx * 7;
@@ -522,25 +415,6 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   }
   const fl = Math.hypot(fx, fz);
   if (fl > 0.05) input.move = { x: fx / fl, z: fz / fl };
-
-  // ---------- stay on the floor ----------
-  input.move = steerOnFloor(state, b, input.move, ai.strafe);
-  const dropIn = dropTimeAt(state, b.x, b.z);
-  if (dropIn < Infinity && acting && mobilitySlot) {
-    // The tile underfoot is crumbling and walking will not make it: jump to the nearest floor.
-    const t = nearestSafe(state, b.x, b.z);
-    const speed = getChampion(b.champion).stats.moveSpeed * state.tuning.moveSpeed;
-    if (t && (Math.hypot(t.x - b.x, t.z - b.z) / speed > dropIn - FLOOR_PANIC || !pathSolid(state, b.x, b.z, t.x, t.z))) {
-      const away = jump(mobilitySlot, t);
-      if (away) return away;
-    }
-  }
-  if (dropIn < Infinity && acting && hoverSlot) {
-    const t = nearestSafe(state, b.x, b.z);
-    const speed = getChampion(b.champion).stats.moveSpeed * state.tuning.moveSpeed;
-    // Walking will not make it: float off the tile. (A swap does not work from a tile that is going.)
-    if (t && hoverSlot && Math.hypot(t.x - b.x, t.z - b.z) / speed > dropIn - FLOOR_PANIC && dropIn < 0.4) return press(hoverSlot, t);
-  }
 
   // ---------- pick a target ----------
   let tgt: Target = p;
@@ -574,19 +448,11 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       return input;
     }
     if (a?.kind === "dash") {
-      // Keep the charge on the enemy as they move, the same length as it was planned, as long as the new end is
-      // floor; otherwise keep the end that was checked, and call the charge off if that one is gone too.
+      // Keep the charge on the enemy as they move, the same length as it was planned.
       const len = Math.max(a.minRange, Math.min(a.maxRange, Math.hypot(b.aim.x - b.x, b.aim.z - b.z)));
       const to = leadAim(b, ai, D, tgt, b.cast.time);
       const tl = Math.hypot(to.x - b.x, to.z - b.z) || 1;
-      const tracked = { x: b.x + ((to.x - b.x) / tl) * len, z: b.z + ((to.z - b.z) / tl) * len };
-      const open = (end: Vec2) => safeAt(state, end.x, end.z);
-      const planned = reach(b, b.aim, a.maxRange);
-      if (targetIsEnemy && open(tracked)) input.aim = tracked;
-      else {
-        input.aim = { ...b.aim };
-        if (!open(planned) && b.cancelLock <= 0) input.cancel = true;
-      }
+      input.aim = targetIsEnemy ? { x: b.x + ((to.x - b.x) / tl) * len, z: b.z + ((to.z - b.z) / tl) * len } : { ...b.aim };
       return input;
     }
     if (a?.kind === "chargeShot") {
@@ -594,27 +460,27 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const held = b.cast.total - b.cast.time;
       const want = chargeFor(a, td) * castScale;
       const pin = a.fullOnHit.knockback ? a.fullOnHit.knockback.distance / shoveWeight : 0;
-      const holdFull = targetIsEnemy && (cannotDodge(p) || ringOut(pin) || wallBehind(state, b, p, pin));
+      const holdFull = targetIsEnemy && (cannotDodge(p) || wallBehind(state, b, p, pin));
       input.aim = leadAim(b, ai, D, tgt, td / (a.speed * speedScale));
       if (!holdFull && held >= want) input.press = [b.cast.slot];
-      if (["stone", "concrete"].includes(blocker(state, b, tgt)?.kind ?? "") && b.cancelLock <= 0 && rng.next() < D.dodge * dt * CANCEL_RATE) input.cancel = true;
+      if (walledOff(blocker(state, b, tgt)) && b.cancelLock <= 0 && rng.next() < D.dodge * dt * CANCEL_RATE) input.cancel = true;
       return input;
     }
     if (a?.kind === "smash" && td > a.distance + a.radius + tgt.radius * 0.5 && companionPushOf(state, b, a)) {
       // The blow is for its own Boulder, the enemy being out of the maul's reach: it stays where it was aimed and
-      // is not called off. The bot stands still for it (unless the floor is going), since the Boulder rolls away
-      // from where the bot stands when the blow lands.
+      // is not called off. The bot stands still for it, since the Boulder rolls away from where the bot stands when
+      // the blow lands.
       input.aim = { ...b.aim };
-      if (dropIn === Infinity) input.move = { x: 0, z: 0 };
+      input.move = { x: 0, z: 0 };
       return input;
     }
     const left = a ? timeToHit(a, td, 0, speedScale) + b.cast.time : 0;
     input.aim = leadAim(b, ai, D, tgt, left);
-    // Cancel a wind-up that can no longer connect: the target walked out of a melee arc or behind stone.
+    // Cancel a wind-up that can no longer connect: the target walked out of a melee arc or behind a wall.
     const wasted =
       (a?.kind === "cone" && td > a.range + tgt.radius + CANCEL_SLACK) ||
       (a?.kind === "smash" && td > a.distance + a.radius + tgt.radius + CANCEL_SLACK) ||
-      (a?.kind === "projectile" && ["stone", "concrete"].includes(blocker(state, b, tgt)?.kind ?? ""));
+      (a?.kind === "projectile" && walledOff(blocker(state, b, tgt)));
     if (wasted && b.cancelLock <= 0 && rng.next() < D.dodge * dt * CANCEL_RATE) input.cancel = true;
     return input;
   }
@@ -633,19 +499,18 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const cmd = petDef.command;
       if (cmd.kind === "sentry" && d < 12) return press(cmdSlot, { x: p.x - nz * 3 * ai.strafe, z: p.z + nx * 3 * ai.strafe });
       if (cmd.kind === "pounce" && d > 3 && d < cmd.maxRange) return press(cmdSlot, leadAim(b, ai, D, p, d / petDef.commandSpeed));
-      // A boulder rolls straight: only over floor, and with a clear run at the enemy.
-      if (cmd.kind === "roll" && d > 2.5 && d < cmd.maxRange && clearLine(state, b, p) && pathSolid(state, b.x, b.z, p.x, p.z)) {
+      // A boulder rolls straight: only with a clear run at the enemy.
+      if (cmd.kind === "roll" && d > 2.5 && d < cmd.maxRange && clearLine(state, b, p)) {
         return press(cmdSlot, leadAim(b, ai, D, p, d / petDef.commandSpeed));
       }
       // A post goes just behind the enemy: something for the next shove to drive them into.
-      if (cmd.kind === "post" && d > 2 && d < cmd.maxRange - 2.5 && safeAt(state, p.x + nx * 2.2, p.z + nz * 2.2)) return press(cmdSlot, { x: p.x + nx * 2.2, z: p.z + nz * 2.2 });
+      if (cmd.kind === "post" && d > 2 && d < cmd.maxRange - 2.5) return press(cmdSlot, { x: p.x + nx * 2.2, z: p.z + nz * 2.2 });
       // A well goes just behind the enemy, to drag them away from where they want to be (and toward the bot's crates).
       if (cmd.kind === "well" && d < cmd.maxRange - 1) return press(cmdSlot, { x: p.x + nx * 1.5, z: p.z + nz * 1.5 });
     }
     // Hook to the companion while it holds the enemy.
     const hookSlot = findSlot(b, (a) => a.kind === "projectile" && a.throughCompanion?.kind === "pullCaster");
-    const dry = pathSolid(state, b.x, b.z, pet.x, pet.z);
-    if (hookSlot && acting && !pet.dead && pet.mode === "engage" && pet.target === p.id && d > 6 && dry && clearLine(state, b, pet) && rng.next() < dt * 2.5) {
+    if (hookSlot && acting && !pet.dead && pet.mode === "engage" && pet.target === p.id && d > 6 && clearLine(state, b, pet) && rng.next() < dt * 2.5) {
       return press(hookSlot, { x: pet.x, z: pet.z });
     }
     // Its companion lying between the bot and the enemy: knocked on at them with the blow that does that, when it is
@@ -674,9 +539,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const ex = p.x - pet.x;
       const ez = p.z - pet.z;
       const ed = Math.hypot(ex, ez);
-      const len = Math.min(rollA.maxRange, bd + 1);
-      const lands = safeAt(state, b.x + (bx / bd) * len, b.z + (bz / bd) * len);
-      if (lands && bd > 1.5 && bd < rollA.maxRange && ed > 0.05 && ed < launch.distance && (bx * ex + bz * ez) / (bd * ed) > PUSH_ALIGN && rng.next() < dt * 3) {
+      if (bd > 1.5 && bd < rollA.maxRange && ed > 0.05 && ed < launch.distance && (bx * ex + bz * ez) / (bd * ed) > PUSH_ALIGN && rng.next() < dt * 3) {
         return press(launchSlot, { x: pet.x + (bx / bd), z: pet.z + (bz / bd) });
       }
     }
@@ -694,7 +557,8 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // ---------- offence, by ability kind ----------
   const block = blocker(state, b, tgt);
   const clear = !block;
-  const breakable = !!block && (block.kind === "wood" || block.kind === "spikes") && td < 12;
+  // Something that can be shot down stands in the way (a crate, a raised wall): shoot it.
+  const shootable = !!block && breakable(block) && td < 12;
   const controlled = hasStatus(p, "stun") || !!p.forced || !!p.cast || hasStatus(p, "root");
   for (const slot of OFFENCE_ORDER) {
     const a = abilityOf(b, slot);
@@ -709,7 +573,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       }
       case "projectile": {
         if (slot === "primary") {
-          if ((clear || breakable) && td < a.range + 0.5) return press(slot, lead(td));
+          if ((clear || shootable) && td < a.range + 0.5) return press(slot, lead(td));
         } else if (a.fan && a.fan.count * a.fan.spreadDeg >= 360) {
           // A ring of shots all round: only from where no gap between two of them is wide enough to stand in, and
           // at an enemy who will still be there when the wind-up is over.
@@ -717,22 +581,22 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (!targetIsEnemy || td > sure) break;
           const shove = a.onHit.knockback ? a.onHit.knockback.distance / shoveWeight : 0;
           const held = controlled || hasStatus(p, "slow") || td < 2.5;
-          const chance = !held ? dt * 0.3 : shove && (ringOut(shove) || wallBehind(state, b, p, shove)) ? dt * 8 : dt * 2.5;
+          const chance = !held ? dt * 0.3 : shove && wallBehind(state, b, p, shove) ? dt * 8 : dt * 2.5;
           if (rng.next() < chance) return press(slot, lead(td));
         } else if (a.onHit.pull) {
-          // A pull flies over holes: it is a gap closer, not a ring-out.
+          // A pull is a gap closer.
           if (targetIsEnemy && clear && d > 3.5 && d < a.range - 0.5 && rng.next() < dt * 1.1 * D.rate) return press(slot, lead(d));
         } else if (a.onHit.knockback && targetIsEnemy && clear && td < a.range - 1) {
-          // A shove shot: eagerly at an enemy on top of the bot, or with a hole or a wall behind them.
+          // A shove shot: eagerly at an enemy on top of the bot, or with a wall behind them.
           const shove = a.onHit.knockback.distance / shoveWeight;
-          const eager = td < 4 || ringOut(shove) || wallBehind(state, b, p, shove);
+          const eager = td < 4 || wallBehind(state, b, p, shove);
           if (rng.next() < dt * (eager ? 6 : 1.2) * D.rate) return press(slot, lead(td));
         } else if (clear && td < a.range - 1 && rng.next() < dt * 1.2 * D.rate) return press(slot, lead(td));
         break;
       }
       case "chargeShot": {
         // Started here, let go while winding up (above).
-        if ((clear || breakable) && td < a.range.max - 1 && td > 2.5 && rng.next() < dt * 1.3 * D.rate) return press(slot, lead(td));
+        if ((clear || shootable) && td < a.range.max - 1 && td > 2.5 && rng.next() < dt * 1.3 * D.rate) return press(slot, lead(td));
         break;
       }
       case "trap": {
@@ -748,7 +612,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (!targetIsEnemy) break;
         const kb = a.onHit.knockback;
         const shove = kb ? kb.distance / shoveWeight : 0;
-        const slamChance = kb && (ringOut(shove) ? rng.next() < dt * 25 : wallBehind(state, b, p, shove) && rng.next() < dt * 6);
+        const slamChance = kb && wallBehind(state, b, p, shove) && rng.next() < dt * 6;
         if (p.cast || slamChance || rng.next() < dt * 1.2 * D.rate) return press(slot, { x: p.x, z: p.z });
         break;
       }
@@ -762,11 +626,11 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         // Gap closer for melee; ranged champions keep it for escapes.
         if (ranged || !targetIsEnemy || hasStatus(b, "root")) break;
         // A landing that throws: come down just short of the enemy, so that they go on the way the bot faces them,
-        // into the wall or the hole behind them.
+        // into the wall behind them.
         const kb = a.landing.onHit.knockback;
         if (kb && d > 1.5 && d < a.maxRange) {
           const shove = kb.distance / shoveWeight;
-          if ((ringOut(shove) || wallBehind(state, b, p, shove)) && rng.next() < dt * 6 * D.rate) {
+          if (wallBehind(state, b, p, shove) && rng.next() < dt * 6 * D.rate) {
             const onto = jump(slot, { x: p.x - nx, z: p.z - nz });
             if (onto) return onto;
           }
@@ -789,11 +653,9 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         // It spins up in plain sight, so it lands on an enemy who cannot step aside, or it is a way in: the spin and
         // the roll are guarded, and it covers the ground a walk under fire would not.
         if (!targetIsEnemy || hasStatus(b, "root") || !clear || d < 1.8 || d > a.maxRange + 1) break;
-        const len = Math.max(a.minRange, Math.min(a.maxRange, d));
-        if (!safeAt(state, b.x + nx * len, b.z + nz * len)) break;
         const shove = a.onHit.knockback ? a.onHit.knockback.distance / shoveWeight : 0;
         const lands = controlled || hasStatus(p, "slow");
-        const chance = lands && ringOut(shove) ? dt * 20 : lands && wallBehind(state, b, p, shove) ? dt * 6 : lands ? dt * 1.5 * D.rate : d > 4.5 ? dt * 1.2 * D.rate : 0;
+        const chance = lands && wallBehind(state, b, p, shove) ? dt * 6 : lands ? dt * 1.5 * D.rate : d > 4.5 ? dt * 1.2 * D.rate : 0;
         if (rng.next() < chance) return press(slot, { x: p.x, z: p.z });
         break;
       }
@@ -813,26 +675,22 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       }
       case "dash": {
         if (!targetIsEnemy || hasStatus(b, "root") || d > a.maxRange || d < 1.6) break;
-        // As far as the floor allows: the charger stops where the charge ends, what it carries goes a little further.
-        // Both pass over holes on the way; only the ends matter.
-        const run = [a.maxRange, (a.maxRange + d) / 2, d + 0.3].find((len) => safeAt(state, b.x + nx * len, b.z + nz * len));
-        if (run === undefined) break;
+        // The whole way: the charger stops where the charge ends, what it carries goes a little further.
+        const run = a.maxRange;
         const carried = run - d + a.carry.beyond;
-        const carryEnd = { x: p.x + nx * carried, z: p.z + nz * carried };
-        const dropsThem = !solidAt(state, carryEnd.x, carryEnd.z) && !wallBehind(state, b, p, carried);
         // A charge is wound up in plain sight: from far away the enemy just steps aside. It is worth starting only
         // from close, or at someone who cannot step aside.
         const lands = d < 4.2 || controlled || hasStatus(p, "slow");
         if (!lands) break;
-        const chance = dropsThem ? dt * 25 : wallBehind(state, b, p, carried) ? dt * 6 : dt * 0.9 * D.rate;
+        const chance = wallBehind(state, b, p, carried) ? dt * 6 : dt * 0.9 * D.rate;
         if (rng.next() < chance) return press(slot, { x: b.x + nx * run, z: b.z + nz * run });
         break;
       }
       case "brace": {
         // "Get off me": worth it when the shove at the end has somewhere to send them.
-        if (!targetIsEnemy || d > a.radius - 0.4 || !firm) break;
+        if (!targetIsEnemy || d > a.radius - 0.4) break;
         const shove = a.onHit.knockback ? a.onHit.knockback.distance / shoveWeight : 0;
-        const chance = ringOut(shove) ? dt * 20 : wallBehind(state, b, p, shove) ? dt * 5 : dt * 0.7 * D.rate;
+        const chance = wallBehind(state, b, p, shove) ? dt * 5 : dt * 0.7 * D.rate;
         if (rng.next() < chance) return press(slot, p);
         break;
       }

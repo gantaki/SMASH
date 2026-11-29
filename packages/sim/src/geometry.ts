@@ -2,7 +2,7 @@
 
 import { arena } from "@smash/content";
 import { clamp, type Vec2 } from "./math.ts";
-import { rimPenetration } from "./floor.ts";
+import { wallPenetration } from "./floor.ts";
 import type { MatchState, Obstacle } from "./state.ts";
 
 export interface Penetration {
@@ -165,7 +165,7 @@ export function wallBehind(state: MatchState, from: Vec2, target: Vec2, dist: nu
   const d = Math.hypot(dx, dz) || 1;
   const px = target.x + (dx / d) * dist;
   const pz = target.z + (dz / d) * dist;
-  if (rimPenetration(state, px, pz, 1.2)) return true;
+  if (wallPenetration(px, pz, 1.2)) return true;
   if (state.obstacles.some((o) => o.alive && obstacleDistance(o, px, pz) < 0.8)) return true;
   return state.units.some(
     (u) => u.kind === "companion" && !u.dead && u.mode === "cover" && pointSegmentDistance(u.x, u.z, target.x, target.z, px, pz) < u.radius + 0.8,
@@ -174,7 +174,7 @@ export function wallBehind(state: MatchState, from: Vec2, target: Vec2, dist: nu
 
 /** True if a circle at (x, z) overlaps a solid obstacle, the orb, a resting cover companion, or the arena wall. */
 export function hitsSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number }): boolean {
-  if (rimPenetration(state, x, z, arena.wallMargin)) return true;
+  if (wallPenetration(x, z, arena.wallMargin)) return true;
   for (const o of state.obstacles) {
     if (opts?.skipLow && !tall(o)) continue;
     if (obstaclePenetration(o, x, z, radius)) return true;
@@ -220,7 +220,7 @@ export function resolveSolid(state: MatchState, x: number, z: number, radius: nu
       z = u.z + (d > EPS ? dz / d : 0) * m;
     }
   }
-  const wall = rimPenetration(state, x, z, arena.wallMargin);
+  const wall = wallPenetration(x, z, arena.wallMargin);
   if (wall) {
     x += wall.nx * wall.depth;
     z += wall.nz * wall.depth;

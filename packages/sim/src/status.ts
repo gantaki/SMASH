@@ -5,7 +5,6 @@
 import { STATUSES, STATUS_IDS, getChampion, type Ability, type AbilitySlot, type OnHit, type StatusBlocks, type StatusId, type StatusSpec } from "@smash/content";
 import { cancelCast, heal, hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
-import { solidAt } from "./floor.ts";
 import { angleDiff } from "./math.ts";
 import { creditOf, unitById, type ChampionUnit, type StatusState, type Unit } from "./state.ts";
 
@@ -184,7 +183,7 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
   } else {
     setStatus(u, id, { time: duration, amount, fading, source, slot });
   }
-  if (def.interrupts) interrupt(ctx, u, id, source);
+  if (def.interrupts) interrupt(ctx, u, id);
   ctx.events.push({ t: "status", unit: u.id, status: id, duration });
   return true;
 }
@@ -250,12 +249,10 @@ export function clearStatuses(u: Unit): void {
  * basic attack, a disarm spares the rest), a ground dash ends if it blocks moving, and a channel that can be stopped
  * ends if it blocks abilities.
  */
-function interrupt(ctx: Ctx, u: Unit, id: StatusId, source: number): void {
+function interrupt(ctx: Ctx, u: Unit, id: StatusId): void {
   if (u.kind !== "champion") return;
   const blocks = STATUSES[id].blocks;
   if (blocks.move) {
-    // A charge, a scurry or a roll was passing over a hole: stopped above it, it is a fall credited to whoever stopped it.
-    if ((u.dash || u.scurry || u.roll?.phase === "go") && !solidAt(ctx.state, u.x, u.z)) u.draggedBy = source;
     u.dash = null;
     u.scurry = null;
     endRoll(ctx, u);

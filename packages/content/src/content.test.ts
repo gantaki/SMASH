@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, BLURB_MAX_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, parseRich, playableChampions, richToPlain, rules, surfaces, type Ability, type OnHit, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, BLURB_MAX_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, lab, parseRich, playableChampions, richToPlain, rules, surfaces, type Ability, type OnHit, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -21,9 +21,6 @@ const validOnHit = (h: OnHit, where = "onHit") => {
   for (const s of h.status ?? []) validStatus(s, where);
   if (h.knockback) expect(h.knockback.duration).toBeGreaterThan(0);
 };
-
-/** Seconds of stun an OnHit puts on. */
-const stunOf = (h: OnHit): number => h.status?.find((s) => s.id === "stun")?.duration ?? 0;
 
 const onHits = (a: Ability): OnHit[] => {
   switch (a.kind) {
@@ -117,7 +114,7 @@ describe("champion content", () => {
         // Playtested band: about 6 m/s feels right; nobody slower than 5.5 or faster than 6.5.
         expect(c.stats.moveSpeed).toBeGreaterThanOrEqual(5.5);
         expect(c.stats.moveSpeed).toBeLessThanOrEqual(6.5);
-        // Weight divides knockback distance: light 0.9, heavy 1.2. Outside this band a shove is either nothing or a ring-out.
+        // Weight divides knockback distance: light 0.9, heavy 1.2. Outside this band a shove is either nothing or crosses half the arena.
         expect(c.stats.weight).toBeGreaterThanOrEqual(0.8);
         expect(c.stats.weight).toBeLessThanOrEqual(1.3);
         for (const slot of ABILITY_SLOTS) {
@@ -160,7 +157,7 @@ describe("champion content", () => {
         }
       });
 
-      it("announces whatever can throw an enemy into the abyss: a wind-up, or a short shove from the defensive slot", () => {
+      it("announces every shove: a wind-up, or a short shove from the defensive slot", () => {
         // A shove that comes with no warning is allowed only on Q, the defensive answer, and only a short one.
         const UNANNOUNCED_SHOVE = 3;
         /** The shortest wind-up a shove is announced with anywhere else in the game (a charge). */
@@ -293,9 +290,8 @@ describe("arena", () => {
     const concrete = obstacles.filter((o) => o.kind === "concrete");
     expect(concrete.length).toBeGreaterThanOrEqual(4);
     for (const o of concrete) {
-      // A wall worth hiding behind: longer than a champion is wide several times over, and the toughest thing here.
+      // A wall worth hiding behind: longer than a champion is wide several times over.
       expect(o.halfWidth * 2).toBeGreaterThan(widest * 3);
-      for (const q of obstacles) if (q.kind !== "concrete" && "hp" in q) expect(o.hp).toBeGreaterThan(q.hp * 2);
     }
     for (const o of obstacles) {
       expect(Math.hypot(o.x, o.z) + reach(o), `${o.kind} at ${o.x},${o.z}`).toBeLessThan(radius - widest);
@@ -321,43 +317,25 @@ describe("arena", () => {
     }
   });
 
-  it("has a rim that two slams open: half as tough as a wood wall", () => {
-    expect(arena.rim.hp).toBeLessThanOrEqual(rules.slam.structureDamage * 2);
-    expect(arena.rim.hp).toBeGreaterThan(rules.slam.structureDamage);
-    for (const o of arena.obstacles) if (o.kind === "wood") expect(arena.rim.hp).toBe(o.hp / 2);
+  it("only what is movable has health: the arena's own structures stand for the whole match", () => {
+    for (const layout of [...Object.values(arenas), lab]) {
+      for (const o of layout.obstacles) expect("hp" in o, `${o.kind} at ${o.x},${o.z}`).toBe(o.kind === "crate");
+    }
+    expect(rules.slam.structureDamage).toBeGreaterThan(0);
     expect(rules.vision.revealTime).toBeGreaterThan(0);
   });
 
-  it("has a floor and a wall that come apart symmetrically", () => {
-    const { floor, rim } = arena;
+  it("has a floor laid out point-symmetrically", () => {
+    const { floor } = arena;
     expect(floor.tilesPerRing % 2).toBe(0);
-    expect(rim.segments % 2).toBe(0);
-    // Whole tiles under every section of the wall, so a section falls with exactly its own floor.
-    expect((floor.tilesPerRing * floor.rings) % rim.segments).toBe(0);
     expect(floor.centerRadius).toBeLessThan(arena.radius);
-    expect(floor.hp).toBeGreaterThan(0);
-    expect(rim.hp).toBeGreaterThan(0);
   });
 
-  it("gives time to walk off a floor that a ground blast has broken, even after its stun (pillar: readable and dodgeable)", () => {
-    const slowest = Math.min(...playableChampions.map((c) => c.stats.moveSpeed));
+  it("a ground smash leaves nowhere to stand inside its reach", () => {
     for (const c of playableChampions) {
       for (const a of Object.values(c.abilities)) {
-        if (a?.kind === "groundAoe") {
-          expect(a.floorDamage, a.id).toBeGreaterThan(0);
-          expect(arena.floor.crumbleTime, a.id).toBeGreaterThan(stunOf(a.onHit) + a.radius / slowest);
-        }
-        if (a?.kind === "line") expect(a.floorDamage, a.id).toBeGreaterThan(0);
-        if (a?.kind === "smash") {
-          expect(a.floorDamage, a.id).toBeGreaterThan(0);
-          // The blow lands in front of the caster, and from under his feet outward: nobody can stand inside its reach.
-          expect(a.radius, a.id).toBeGreaterThanOrEqual(a.distance - c.stats.radius * 2);
-        }
-        if (a?.kind === "leap") {
-          expect(a.landing.floorDamage, a.id).toBeGreaterThan(0);
-          // The one who lands has to get off it too.
-          expect(arena.floor.crumbleTime, a.id).toBeGreaterThan(a.landing.radius / slowest);
-        }
+        // The blow lands in front of the caster, and from under his feet outward: nobody can stand inside its reach.
+        if (a?.kind === "smash") expect(a.radius, a.id).toBeGreaterThanOrEqual(a.distance - c.stats.radius * 2);
       }
     }
   });

@@ -214,7 +214,6 @@ describe("snapshot bandwidth and remote prediction", () => {
     expect(sizes[sizes.length - 1]!).toBeLessThan(sizes[0]! / 2);
     // Everything the guest did not predict matches the host exactly.
     expect(JSON.stringify(guest.state.obstacles)).toBe(JSON.stringify(host.state.obstacles));
-    expect(JSON.stringify(guest.state.floor)).toBe(JSON.stringify(host.state.floor));
     expect(guest.state.score).toEqual(host.state.score);
   });
 
@@ -266,37 +265,6 @@ describe("snapshot bandwidth and remote prediction", () => {
     }
     expect(backSteps).toBe(0);
     expect(stallTicks).toBe(0);
-  });
-
-  it("sends tile-level floorPatch deltas instead of all 469 tiles when the floor cracks and crumbles", () => {
-    const host = new HostSession(CFG);
-    const guest = new GuestSession(CFG);
-    let firstSize = 0;
-    let patchCount = 0;
-    let maxPatchSnapSize = 0;
-    let sawFullFloorAfterFirst = false;
-
-    for (let t = 0; t < 360; t++) {
-      // Aimed off to the side the whole time (a ground strike lands where the aim is when it fires): the middle of
-      // the arena is the orb's dais, which never cracks. Clear of crates and walls, so only the floor changes.
-      const hostIn: PlayerInput = { ...emptyInput(), aim: { x: -4.5, z: 4.5 }, press: t === 185 || t === 250 ? ["e"] : [] };
-      host.pushGuestInput(guest.stepLocal(emptyInput()));
-      const { snapshot } = host.stepTick(hostIn);
-      if (!snapshot) continue;
-      const wire = JSON.stringify(snapshot);
-      if (firstSize === 0) firstSize = wire.length;
-      else if ("floor" in snapshot.state) sawFullFloorAfterFirst = true;
-      if (snapshot.floorPatch) {
-        patchCount++;
-        maxPatchSnapSize = Math.max(maxPatchSnapSize, wire.length);
-      }
-      guest.applySnapshot(JSON.parse(wire) as GameSnapshot);
-    }
-
-    expect(patchCount).toBeGreaterThan(0);
-    expect(sawFullFloorAfterFirst).toBe(false);
-    expect(maxPatchSnapSize).toBeLessThan(firstSize / 2);
-    expect(JSON.stringify(guest.state.floor)).toBe(JSON.stringify(host.state.floor));
   });
 
   it("adjusts guest clockScale toward target host queue depth", () => {

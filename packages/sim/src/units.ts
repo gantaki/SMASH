@@ -2,10 +2,10 @@
 
 import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
 import { abilityOf, dashVector, fire, releaseCharge, shoot } from "./abilities.ts";
-import { applyOnHit, damageFloor, damageStructuresInArea, hittables, knock, moveForced, pushCrates, releaseHeld, targetPos } from "./combat.ts";
+import { applyOnHit, damageStructuresInArea, hittables, knock, moveForced, pushCrates, releaseHeld, targetPos } from "./combat.ts";
 import { launchCompanion, pushCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
-import { rimPenetration, solidAt } from "./floor.ts";
+import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { angleDiff } from "./math.ts";
 import { spawnFan, spawnZone } from "./projectiles.ts";
@@ -70,19 +70,16 @@ function walk(ctx: Ctx, u: ChampionUnit): void {
 }
 
 function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>): void {
-  // A jump pad sets one down without a blow; a hole under the landing is still a fall (terrain.ts).
+  // A jump pad sets one down without a blow.
   if (leap.pad) return;
   const a = abilityOf(u, leap.slot);
   if (a?.kind !== "leap") return;
-  // Coming down where the floor is gone: there is nothing to land on (terrain.ts takes it from here).
-  if (!solidAt(ctx.state, u.x, u.z)) return;
-  const { radius, onHit, floorDamage, cratePush } = a.landing;
+  const { radius, onHit, cratePush } = a.landing;
   for (const t of hittables(ctx, u.team)) {
     const pos = targetPos(ctx, t);
     if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z, { ground: true });
   }
   damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage);
-  damageFloor(ctx, u.x, u.z, radius, floorDamage);
   if (cratePush) pushCrates(ctx, u.x, u.z, radius, cratePush, u);
   ctx.events.push({ t: "leapLand", unit: u.id, x: u.x, z: u.z, radius, abilityId: a.id });
 }
@@ -128,7 +125,7 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
       return;
     }
   }
-  let blocked = !!rimPenetration(state, u.x, u.z, arena.wallMargin);
+  let blocked = !!wallPenetration(u.x, u.z, arena.wallMargin);
   for (const o of state.obstacles) {
     if (!obstaclePenetration(o, u.x, u.z, u.radius)) continue;
     if (o.kind === "crate" && a.cratePush) {
@@ -142,8 +139,8 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
 }
 
 /**
- * One tick of an agile scurry: moves fast, slips past champions, leaves trail zones on solid ground, stops at solid
- * hits. A recoil (RecoilAbility) is the same motion without a trail.
+ * One tick of an agile scurry: moves fast, slips past champions, leaves trail zones, stops at solid hits. A recoil
+ * (RecoilAbility) is the same motion without a trail.
  */
 function scurry(ctx: Ctx, u: ChampionUnit): void {
   const S = u.scurry!;
@@ -168,7 +165,7 @@ function scurry(ctx: Ctx, u: ChampionUnit): void {
     const progress = (S.total - Math.max(0, S.time)) / S.total;
     const target = Math.min(a.trail.count, 1 + Math.floor(progress * (a.trail.count - 1) + 1e-6));
     while (S.dropped < target) {
-      if (solidAt(state, u.x, u.z)) spawnZone(ctx, u.id, u.team, u.x, u.z, a.trail.zone, a.id);
+      spawnZone(ctx, u.id, u.team, u.x, u.z, a.trail.zone, a.id);
       S.dropped++;
     }
   }
@@ -408,7 +405,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   }
 }
 
-/** Pushes a unit out of obstacles, the orb, resting cover companions, and the arena wall (where the wall still stands). */
+/** Pushes a unit out of obstacles, the orb, resting cover companions, and the arena wall. */
 export function pushOut(ctx: Ctx, t: Unit): void {
   // A flying champion passes over crates and low barriers; what is tall enough to block sight still stops it.
   const skipLow = hasStatus(t, "hover");

@@ -7,11 +7,7 @@ import {
   visibleTo,
   hasStatus,
   championOfTeam,
-  floorTiles,
   obstaclePenetration,
-  rimSegmentAt,
-  solidAt,
-  tileAt,
   type ChampionUnit,
   type CompanionUnit,
   type MatchState,
@@ -28,8 +24,7 @@ import { setInkAmbient, setInkViewport } from "./toon.ts";
 import { Hazards } from "./Hazards.ts";
 import { Overlay } from "./Overlay.ts";
 import { Particles } from "./Particles.ts";
-import { Floor } from "./Floor.ts";
-import { RAGDOLL, blowOf, fallImpulse, impulseFor, type Blow, type RagdollWorld } from "./Ragdoll.ts";
+import { RAGDOLL, blowOf, impulseFor, type Blow, type RagdollWorld } from "./Ragdoll.ts";
 import { SpineFx } from "./SpineFx.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
@@ -54,12 +49,9 @@ const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
 const WOOD: [RGB, RGB] = [rgb("#c0803f"), rgb("#593314")];
 const STONE: [RGB, RGB] = [rgb("#d9b48a"), rgb("#4a2f1c")];
 const SPARK: [RGB, RGB] = [rgb("#fff2d9"), rgb("#b33319")];
-/** At most this many tiles of one blast get their own puff of dust. */
-const TILE_PUFFS = 14;
 const GOLDEN: [RGB, RGB] = [rgb("#fff299"), rgb("#e6800d")];
-/** The orb's sparks (as in World.ts) and a resonator's violet ring. */
+/** The orb's sparks (as in World.ts). */
 const ORB_SPARK = ["#9fc4ff", "#4a4adf"] as const;
-const RESONATOR = ["#e2d8ff", "#6a3cff"] as const;
 
 export interface ViewCallbacks {
   message(text: string, seconds: number, big?: boolean): void;
@@ -359,7 +351,7 @@ export class GameView {
     this.drift.clear();
   }
 
-  /** What a ragdoll can bump into: obstacles (up to their height), the arena wall where it stands, the far cliff. */
+  /** What a ragdoll can bump into: obstacles (up to their height), the arena wall, the far cliff. */
   private readonly ragdollWorld: RagdollWorld = {
     collide: (x, y, z, radius) => {
       if (y < 0) return null;
@@ -368,14 +360,14 @@ export class GameView {
         const pen = obstaclePenetration(o, x, z, radius);
         if (pen) return pen;
       }
-      // A body thrown high enough clears the low wall (or flies out through a gap) and goes down the chasm.
+      // A body thrown high enough clears the low wall and goes down the chasm.
       const d = Math.hypot(x, z);
       const inside = d < arena.radius + RIM.thickness / 2;
-      const walled = inside && y < RIM.height && this.latest.rim[rimSegmentAt(x, z)]! > 0;
+      const walled = inside && y < RIM.height;
       const limit = walled ? arena.radius - radius : arena.radius + RIM.standsGap - radius;
       return d > limit && (inside || d > arena.radius + RIM.standsGap - radius) ? { nx: -x / d, nz: -z / d, depth: d - limit } : null;
     },
-    ground: (x, z) => solidAt(this.latest, x, z),
+    ground: (x, z) => Math.hypot(x, z) <= arena.radius,
     impact: (x, y, z, speed, kind) => {
       const k = Math.min(1, speed / (RAGDOLL.slamSpeed * 3));
       this.particles.emit(x, Math.max(0.2, y), z, { n: Math.round(8 + 18 * k), spd: 2 + 3 * k, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.45, drag: 3, grav: 4, jit: 0.4 });
@@ -569,20 +561,8 @@ export class GameView {
     const me = championOfTeam(state, this.viewerTeam);
     const unit = (id: number) => state.units.find((u) => u.id === id);
     const teamHex = (team: 0 | 1) => (team === this.viewerTeam ? ALLY : FOE);
-    /** Units that went into the abyss in this batch: their death is a drop, not a burst. */
-    const fell = new Set<number>();
     /** Units slammed into a wall in this batch: the sim pushes the slam right before the stun it causes. */
     const slammed = new Set<number>();
-    /** A few of the tiles an event names, for effects: a big blast does not need a puff on every one. */
-    const some = (tiles: readonly number[]) => {
-      const step = Math.max(1, Math.ceil(tiles.length / TILE_PUFFS));
-      return tiles.filter((_, i) => i % step === 0).map((i) => floorTiles[i]!);
-    };
-    const middle = (tiles: readonly number[]) => {
-      const list = tiles.map((i) => floorTiles[i]!);
-      return { x: list.reduce((a, t) => a + t.x, 0) / list.length, z: list.reduce((a, t) => a + t.z, 0) / list.length };
-    };
-
     for (const e of events) {
       switch (e.t) {
         case "countdown":
@@ -1027,28 +1007,9 @@ export class GameView {
           this.spine.play(a?.vfx?.end, this.camera, u.x, u.z, 1, 0);
           break;
         }
-        case "fall": {
-          fell.add(e.unit);
-          const u = unit(e.unit);
-          if (!u) break;
-          p.emit(e.x, 0.3, e.z, { n: 26, spd: 2.5, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.6, size: 0.5, drag: 2, grav: 5, jit: 0.5 });
-          this.sound("abyss_fall", e.x, e.z, u.kind === "champion" ? 1 : 0.6);
-          if (u.kind === "champion") {
-            overlay.floatText(e.x, 2.8, e.z, "Into the abyss!", "#ffd28a", true);
-            this.shakeAt(e.x, e.z, 0.3);
-          } else this.pets.get(u.id)?.fall(e.x, e.z);
-          break;
-        }
         case "death": {
           const u = unit(e.unit);
           if (!u) break;
-          if (fell.has(u.id)) {
-            // No burst and no launch: the body tips over the edge with what speed it had and is gone.
-            this.sound("death", u.x, u.z, 0.6);
-            this.lastHit.delete(u.id);
-            this.champs.get(u.id)?.startRagdoll(this.scene, fallImpulse(u.vx, u.vz), this.ragdollWorld, { x: u.x, z: u.z, face: u.face }, true);
-            break;
-          }
           const c: RGB = u.team === this.viewerTeam ? [0.3, 0.85, 1] : [1, 0.35, 0.25];
           p.emit(u.x, 1, u.z, { n: 80, spd: 6, up: 0.9, vy: 1, col: c, col2: [0.3, 0.1, 0.05], life: 0.8, size: 0.5, drag: 2, grav: 4, jit: 0.6 });
           fx.wave(u.x, u.z, 3, teamHex(u.team), 0.5, true);
@@ -1070,10 +1031,8 @@ export class GameView {
           const c = unit(e.unit);
           if (!c) break;
           const col = this.palette(c, state);
-          if (!fell.has(c.id)) {
-            p.emit(c.x, this.pets.get(c.id)?.centerHeight ?? 1, c.z, { n: 44, spd: 5, up: 0.8, col: col[0], col2: [0.3, 0.1, 0.05], life: 0.7, size: 0.45, drag: 2, grav: 3, jit: 0.4 });
-            this.sound("companion_death", c.x, c.z);
-          }
+          p.emit(c.x, this.pets.get(c.id)?.centerHeight ?? 1, c.z, { n: 44, spd: 5, up: 0.8, col: col[0], col2: [0.3, 0.1, 0.05], life: 0.7, size: 0.45, drag: 2, grav: 3, jit: 0.4 });
+          this.sound("companion_death", c.x, c.z);
           const own = c.team === this.viewerTeam;
           this.cb.message(own ? `Your companion is back in ${rules.companion.respawn} s` : "Enemy companion down", 1.4);
           break;
@@ -1291,55 +1250,6 @@ export class GameView {
           if (e.thrown) this.sound("hook_throw", e.x, e.z);
           else this.sound("crate_bump", e.x, e.z, 0.6);
           break;
-        case "obstacleFall":
-          p.emit(e.x, 0.4, e.z, { n: 40, spd: 4, up: 0.5, col: DUST[0], col2: DUST[1], life: 0.8, size: 0.6, drag: 2, grav: 4, jit: 1.2 });
-          this.shakeAt(e.x, e.z, 0.3);
-          this.sound("floor_collapse", e.x, e.z, 0.7);
-          break;
-        case "floorCrack": {
-          for (const t of some(e.tiles)) {
-            p.emit(t.x, 0.15, t.z, { n: 5, spd: 1.6, up: 0.9, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.4, drag: 2, grav: 3, jit: 0.6 });
-          }
-          const at = middle(e.tiles);
-          this.sound("floor_crack", at.x, at.z);
-          break;
-        }
-        case "floorCrumble": {
-          for (const t of some(e.tiles)) {
-            p.emit(t.x, 0.2, t.z, { n: 9, spd: 2.2, up: 1.1, col: DUST[0], col2: DUST[1], life: 0.7, size: 0.5, drag: 2, grav: 4, jit: 0.7 });
-          }
-          const at = middle(e.tiles);
-          this.sound("floor_crumble", at.x, at.z);
-          this.shakeAt(at.x, at.z, 0.3);
-          // Only when it is the viewer's problem: the floor under them is about to go.
-          if (!me.dead && !this.orbit && e.tiles.includes(tileAt(me.x, me.z))) this.cb.message("The floor is giving way!", 1.2);
-          break;
-        }
-        case "floorDrop": {
-          for (const t of some(e.tiles)) {
-            p.emit(t.x, 0, t.z, { n: 10, spd: 2.5, up: 0.4, col: DUST[0], col2: DUST[1], life: 0.9, size: 0.6, drag: 1.5, grav: 6, jit: 0.8 });
-          }
-          const at = middle(e.tiles);
-          this.sound("floor_collapse", at.x, at.z, Math.min(1, 0.5 + e.tiles.length * 0.05));
-          this.shakeAt(at.x, at.z, Math.min(0.7, 0.2 + e.tiles.length * 0.03));
-          break;
-        }
-        case "rimHit":
-          p.emit(e.x, 0.8, e.z, { n: 8, spd: 3, up: 0.8, col: STONE[0], col2: STONE[1], life: 0.5, size: 0.35, grav: 6, jit: 0.8 });
-          this.sound("stone_hit", e.x, e.z, 0.8);
-          break;
-        case "rimBreak": {
-          for (const k of [0, 1]) {
-            const b = Floor.rimBlock(e.segment, k);
-            p.emit(b.x, 0.6, b.z, { n: 30, spd: 5, up: 0.8, vy: e.fell ? 0 : 1.5, col: STONE[0], col2: STONE[1], life: 0.9, size: 0.55, grav: 9, drag: 1, jit: 1.2 });
-          }
-          if (!e.fell) {
-            fx.wave(e.x, e.z, 2.6, 0xd9b48a, 0.35, true);
-            this.sound("stone_break", e.x, e.z);
-          }
-          this.shakeAt(e.x, e.z, 0.4);
-          break;
-        }
         case "crateBump":
           p.emit(e.x, 0.4, e.z, { n: 10, spd: 2.5, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.4, jit: 0.6 });
           this.sound("crate_bump", e.x, e.z);
@@ -1363,16 +1273,6 @@ export class GameView {
           this.shakeAt(e.x, e.z, 0.35);
           this.sound("heavy_hit", e.x, e.z);
           break;
-        case "resonator":
-          // Rings out: a violet shock and the floor around it shattering (the floorCrack/floorCrumble events follow).
-          fx.boom(e.x, e.z, e.radius, [rgb(RESONATOR[0]), rgb(RESONATOR[1])], 0x9a7cff);
-          fx.wave(e.x, e.z, e.floorRadius, 0xd8ccff, 0.6, true);
-          p.emit(e.x, 1.4, e.z, { n: 90, spd: 9, up: 0.8, vy: 2, col: rgb(RESONATOR[0]), col2: rgb(RESONATOR[1]), life: 1, size: 0.55, drag: 1.4, grav: 7, jit: 1 });
-          fx.light(e.x, 1.6, e.z, 0x9a7cff, 260, 0.6);
-          this.shakeAt(e.x, e.z, 0.7);
-          this.sound("orb_break", e.x, e.z);
-          this.sound("floor_collapse", e.x, e.z, 0.8);
-          break;
         case "orbBreak": {
           fx.boom(e.x, e.z, 2.2, GOLDEN, GOLD);
           this.sound("orb_break", e.x, e.z);
@@ -1383,7 +1283,7 @@ export class GameView {
           break;
         }
         case "suddenDeath":
-          this.cb.message("The arena is collapsing!", 2.2, true);
+          this.cb.message("Sudden death!", 2.2, true);
           this.sound("sudden_death");
           this.shake = Math.max(this.shake, 0.5);
           break;

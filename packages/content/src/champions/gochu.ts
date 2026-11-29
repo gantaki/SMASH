@@ -125,7 +125,7 @@ export const gochu: Champion = {
       kind: "groundAoe",
       id: "gochu.crabRamen",
       name: "Crab Ramen",
-      description: "Ultimate. A boiling pot crashes down {0.8 s} later: {28 damage}, [burn], cracked floor. The broth pool stays {3.5 s}: {6 damage} every {0.5 s}, [slow] and [burn].",
+      description: "Ultimate. A boiling pot crashes down {0.8 s} later: {28 damage} and [burn]. The broth pool stays {3.5 s}: {6 damage} every {0.5 s}, [slow] and [burn].",
       icon: "ramen",
       cooldown: 0,
       energyCost: 100,
@@ -135,7 +135,6 @@ export const gochu: Champion = {
       radius: 3.4,
       delay: 0.8,
       onHit: { damage: 28, status: [{ id: "burn", duration: 3, amount: 5 }] },
-      floorDamage: 65,
       cratePush: 9,
       falling: true,
       leaveZone: {

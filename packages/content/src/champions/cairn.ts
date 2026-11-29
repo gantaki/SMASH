@@ -20,7 +20,7 @@ export const cairn: Champion = {
       kind: "smash",
       id: "cairn.maul",
       name: "Maul",
-      description: "After a {0.32 s} wind-up, slams the ground ahead: {18 damage}, a fading {25%} [slow], cracked tiles. Bats crates away and knocks a resting *Boulder* on.",
+      description: "After a {0.32 s} wind-up, slams the ground ahead: {18 damage} and a fading {25%} [slow]. Bats crates away and knocks a resting *Boulder* on.",
       icon: "maul",
       cooldown: 0.42,
       castTime: 0.32,
@@ -29,8 +29,6 @@ export const cairn: Champion = {
       distance: 1.9,
       radius: 1.6,
       onHit: { damage: 18, status: [{ id: "slow", duration: 0.6, amount: 0.25, fading: true }] },
-      // A basic attack that strikes the ground: a tenth of a tile, so ten blows on one spot open it.
-      floorDamage: 10,
       // A crate under the blow is batted away: enough to hurt whoever it reaches.
       cratePush: 9,
       // The Boulder lying there is knocked on, like a ball off a cue.
@@ -60,10 +58,10 @@ export const cairn: Champion = {
       kind: "dash",
       id: "cairn.ram",
       name: "Ram",
-      description: "After a {0.22 s} wind-up, charges up to {6 m}, carrying the first enemy hit ({12 damage}). *Wall slam*: [stun] for {1 s} and {+10 damage}; over a hole, they fall.",
+      description: "After a {0.22 s} wind-up, charges up to {6 m}, carrying the first enemy hit ({12 damage}). *Wall slam*: [stun] for {1 s} and {+10 damage}.",
       icon: "ram",
       cooldown: 7,
-      // A charge can end in the abyss for whoever it catches: it is announced like any other dangerous attack.
+      // A charge carries whoever it catches into a wall: it is announced like any other dangerous attack.
       castTime: 0.22,
       castMoveMultiplier: 0.5,
       minRange: 2,
@@ -95,7 +93,7 @@ export const cairn: Champion = {
       kind: "line",
       id: "cairn.shatter",
       name: "Shatter",
-      description: "A shock along the ground, {8 m}: {22 damage}, a {35%} [slow] for {1.2 s}, cracked tiles. His own wall in its path bursts: {14 damage} and *Knockback* {3.5 m} around it.",
+      description: "A shock along the ground, {8 m}: {22 damage} and a {35%} [slow] for {1.2 s}. His own wall in its path bursts: {14 damage} and *Knockback* {3.5 m} around it.",
       icon: "shatter",
       cooldown: 8,
       castTime: 0.4,
@@ -103,8 +101,6 @@ export const cairn: Champion = {
       range: 8,
       halfWidth: 0.9,
       onHit: { damage: 22, status: [{ id: "slow", duration: 1.2, amount: 0.35 }] },
-      // Half a tile's health along the whole line: the second one down the same line opens a trench.
-      floorDamage: 50,
       shatter: { radius: 3, onHit: { damage: 14, knockback: { distance: 3.5, duration: 0.2 } } },
       cratePush: 6,
       color: MOSS,

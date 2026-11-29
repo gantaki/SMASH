@@ -1,6 +1,6 @@
 // Headless bot-vs-bot batch: `pnpm sim:batch [matches] [difficulty] [champion|all] [arena]`.
 // With a champion id only its pairings are played (one kit under work), and the 2v2 table is skipped.
-// `arena` is an id from `arenas` (classic by default): `pnpm sim:batch 20 normal all glass`.
+// `arena` is an id from `arenas` (classic by default): `pnpm sim:batch 20 normal all classic`.
 // Run it after balance or bot changes and report the table (CLAUDE.md rule 6).
 import { isArenaId, playableChampions, type BotDifficulty } from "@smash/content";
 import { runBotMatch } from "@smash/sim";
@@ -28,13 +28,9 @@ for (let i = 0; i < ids.length; i++) {
     let sdRounds = 0;
     const times: number[] = [];
     const dmg = [0, 0, 0];
-    let pushed = 0;
-    let unforced = 0;
-    let tiles = 0;
-    let rim = 0;
+    let slams = 0;
     let orbShoves = 0;
     let orbHits = 0;
-    let resonators = 0;
     for (let m = 0; m < matches; m++) {
       // Alternate sides so spawn position does not bias the result.
       const flip = m % 2 === 1;
@@ -47,13 +43,9 @@ for (let i = 0; i < ids.length; i++) {
       dmg[0] += r.damage[flip ? 1 : 0];
       dmg[1] += r.damage[flip ? 0 : 1];
       dmg[2] += r.damage[2];
-      pushed += r.falls.pushed;
-      unforced += r.falls.unforced;
-      tiles += r.tilesDropped;
-      rim += r.rimBroken;
+      slams += r.slams;
       orbShoves += r.events.orbShove ?? 0;
       orbHits += r.events.orbHit ?? 0;
-      resonators += r.events.resonator ?? 0;
     }
     const sorted = [...times].sort((x, y) => x - y);
     rows.push({
@@ -65,14 +57,10 @@ for (let i = 0; i < ids.length; i++) {
       "dmg/round A": Math.round(dmg[0] / rounds),
       "dmg/round B": Math.round(dmg[1] / rounds),
       "env dmg/round": Math.round(dmg[2] / rounds),
-      // Rounds that ended in the abyss: shoved there by the enemy / fell on their own.
-      "ring-out": pct(pushed, rounds),
-      "fell alone": pct(unforced, rounds),
-      "tiles lost/round": (tiles / rounds).toFixed(1),
-      "rim lost/round": (rim / rounds).toFixed(1),
+      // The signature interaction: champions thrown into something solid.
+      "slams/round": (slams / rounds).toFixed(1),
       "orb shoves/round": (orbShoves / rounds).toFixed(1),
       "orb rams/round": (orbHits / rounds).toFixed(2),
-      ...(arena === "glass" ? { "resonators/round": (resonators / rounds).toFixed(2) } : {}),
       unfinished,
     });
   }

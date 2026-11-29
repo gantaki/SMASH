@@ -72,28 +72,22 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
             {arena.orb.reward.energy} energy. Shoves push the orb and hooks pull it: an orb going fast knocks an enemy off their feet.
           </li>
           <li>
-            Glass Hall: the glass floor cracks under blows and slowly underfoot, and a shove slides further on it. The stone ring and
-            the grates hold. A broken resonator on a flank shatters the glass around it.
-          </li>
-          <li>
-            From {sd.startAt} s the arena collapses: the safe zone shrinks and rifts split the floor. They glow before they erupt and
+            From {sd.startAt} s sudden death begins: the safe zone shrinks and rifts split the floor. They glow before they erupt and
             burn everyone standing on the crack.
           </li>
-          <li>Knocked back into a wall or an obstacle, a fighter is stunned.</li>
-          <li>Crates can be pushed, pulled and thrown at the enemy. They break under blows and are gone until the round ends.</li>
           <li>
-            The arena breaks. Whatever strikes the ground (blasts, landings) breaks floor tiles: a cracked tile still holds, a broken
-            one shakes for {arena.floor.crumbleTime} s and drops. Whatever flies above the ground (projectiles, weapon swings) breaks only
-            walls, barriers and the rim.
+            Knocked back into a wall, an obstacle or a companion lying as cover, a fighter is slammed: stunned for{" "}
+            {rules.slam.stun} s and hurt for {rules.slam.damage}, more for abilities that say so. Where you stand relative to the walls
+            matters as much as your health.
+          </li>
+          <li>
+            The arena's walls and barriers never break. Crates can be pushed and thrown at the enemy; they break under blows and are
+            gone until the round ends.
           </li>
           <li>
             Fog of war. Behind a concrete wall the enemy can't be seen: they vanish, and a mark stays briefly where they were last seen.
             Projectiles and strike areas are always visible. Whoever dealt or took damage stays visible for {rules.vision.revealTime} s.
             Wooden barriers don't block sight.
-          </li>
-          <li>
-            Under the arena is the abyss. Step into a hole, leap into one or fly out past a broken rim, and the round is lost. A
-            knockback can send the enemy there.
           </li>
         </ul>
 

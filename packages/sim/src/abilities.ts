@@ -18,10 +18,7 @@ import {
   applyOnHit,
   breakVeil,
   cancelCast,
-  damageFloor,
-  damageFloorTiles,
   damageObstacle,
-  damageRim,
   damageStructuresInArea,
   hittables,
   movable,
@@ -32,7 +29,6 @@ import {
 } from "./combat.ts";
 import { commandCompanion, pushCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
-import { rimPenetration, rimPoint, safeAt, solidAt, tileAt } from "./floor.ts";
 import { blocker, obstacleDistance, reach, resolveSolid, segmentHitsObstacle } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
@@ -76,12 +72,9 @@ export function liftTarget(state: MatchState, u: ChampionUnit, a: LiftAbility): 
 
 /**
  * What a swap would trade places with: the unit or crate nearest the cursor, within range and in plain sight.
- * Not a unit in the air, and not an enemy that cannot be moved (unstoppable, braced, floating). Nothing at all
- * while the caster's own tile is crumbling.
+ * Not a unit in the air, and not an enemy that cannot be moved (unstoppable, braced, floating).
  */
 export function swapTarget(state: MatchState, u: ChampionUnit, a: SwapAbility): { unit: Unit | null; obstacle: Obstacle | null } | null {
-  // Not from a tile that is crumbling (or from no floor at all): the one swapped in would have no time to leave it.
-  if (!safeAt(state, u.x, u.z)) return null;
   let unit: Unit | null = null;
   let obstacle: Obstacle | null = null;
   let bestD = a.pickRadius;
@@ -142,11 +135,6 @@ export function companionPushOf(state: MatchState, u: ChampionUnit, a: Ability):
 function hasTarget(ctx: Ctx, u: ChampionUnit, a: Ability): boolean {
   if (a.kind === "lift") return !!liftTarget(ctx.state, u, a);
   if (a.kind === "swap") return !!swapTarget(ctx.state, u, a);
-  if (a.kind === "trap") {
-    // A trap needs floor to lie on.
-    const p = reach(u, u.aim, a.maxRange);
-    return solidAt(ctx.state, p.x, p.z);
-  }
   return true;
 }
 
@@ -328,8 +316,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       delay: a.delay,
       t: 0,
       onHit: a.onHit,
-      floorDamage: a.floorDamage,
-      floorRadius: a.floorRadius ?? a.radius,
       drag: a.drag ?? 0,
       cratePush: a.cratePush ?? 0,
       falling: !!a.falling,
@@ -369,16 +355,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
         o.pusherTeam = u.team;
       }
     }
-    // The arena wall, section by section: the swing reaches the nearest point of a section.
-    if (Math.hypot(u.x, u.z) + a.range > arena.radius) {
-      for (let segment = 0; segment < ctx.state.rim.length; segment++) {
-        if (ctx.state.rim[segment]! <= 0) continue;
-        const p = rimPoint(segment, u.x, u.z);
-        if (Math.hypot(p.x - u.x, p.z - u.z) > a.range) continue;
-        if (Math.abs(angleDiff(Math.atan2(p.x - u.x, p.z - u.z), u.face)) > half) continue;
-        damageRim(ctx, segment, onHit.damage, p.x, p.z);
-      }
-    }
   },
 
   smash(ctx, u, a) {
@@ -404,8 +380,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
         o.pusherTeam = u.team;
       }
     }
-    // It strikes the ground, in front of him: the tile he stands on is left alone.
-    damageFloor(ctx, cx, cz, a.radius, a.floorDamage, tileAt(u.x, u.z));
     if (push) pushCompanion(ctx, u, push.nx, push.nz, push.distance);
     ctx.events.push({ t: "smash", unit: u.id, x: cx, z: cz, radius: a.radius, abilityId: a.id });
   },
@@ -502,25 +476,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
         o.pusherTeam = u.team;
       }
     }
-    // Where the line runs into the arena wall, that section takes the hit.
-    const tiles = new Set<number>();
-    for (let s = 0; s <= a.range; s += LINE_STEP) {
-      const x = u.x + dx * s;
-      const z = u.z + dz * s;
-      const wall = rimPenetration(ctx.state, x, z, 0);
-      if (wall) {
-        damageRim(ctx, wall.segment, a.onHit.damage, x, z);
-        break;
-      }
-      // It strikes the ground: every tile under the line.
-      for (const side of [-1, 0, 1]) {
-        const tile = tileAt(x - dz * side * a.halfWidth * LINE_SPREAD, z + dx * side * a.halfWidth * LINE_SPREAD);
-        if (tile >= 0) tiles.add(tile);
-      }
-    }
-    // Not the tile the caster stands on: the shock starts in front of him.
-    tiles.delete(tileAt(u.x, u.z));
-    damageFloorTiles(ctx, [...tiles], a.floorDamage);
     ctx.events.push({ t: "line", unit: u.id, x0: from.x, z0: from.z, x1: to.x, z1: to.z, halfWidth: a.halfWidth, abilityId: a.id });
   },
 
@@ -532,8 +487,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       const angle = (k * TAU) / a.segments;
       const x = p.x + Math.sin(angle) * a.radius;
       const z = p.z + Math.cos(angle) * a.radius;
-      // Only where there is floor to stand on: near the edge the arena wall closes the ring, a hole leaves a gap.
-      if (solidAt(ctx.state, x, z)) raiseWall(ctx, u, a.id, x, z, angle, halfWidth, a.halfDepth, a.hp, a.duration);
+      // Only inside the arena: near the edge the arena wall closes the ring.
+      if (Math.hypot(x, z) <= arena.radius) raiseWall(ctx, u, a.id, x, z, angle, halfWidth, a.halfDepth, a.hp, a.duration);
     }
     const id = ctx.state.nextId++;
     ctx.state.arenas.push({ id, owner: u.id, x: p.x, z: p.z, radius: a.radius, time: a.duration, slamMultiplier: a.slamMultiplier });
@@ -607,10 +562,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       z: p.z,
       radius: a.radius,
       time: a.duration,
-      floorRadius: a.floorRadius,
-      floorDamage: a.floorDamage,
-      floorTick: a.floorTick,
-      nextPull: a.floorTick,
       abilityId: a.id,
     });
     ctx.events.push({ t: "wellOpen", id, unit: u.id, x: p.x, z: p.z, radius: a.radius, duration: a.duration, abilityId: a.id });
@@ -620,7 +571,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const { vx, vz, total } = dashVector(u, a.minRange, a.maxRange, a.duration);
     let dropped = 0;
     if (a.trail && a.trail.count > 0) {
-      if (solidAt(ctx.state, u.x, u.z)) spawnZone(ctx, u.id, u.team, u.x, u.z, a.trail.zone, a.id);
+      spawnZone(ctx, u.id, u.team, u.x, u.z, a.trail.zone, a.id);
       dropped = 1;
     }
     u.scurry = { slot, vx, vz, time: total, total, dropped };
@@ -739,10 +690,6 @@ export function dashVector(u: ChampionUnit, minRange: number, maxRange: number, 
   return { vx: (dx / d) * speed, vz: (dz / d) * speed, total: dist / speed };
 }
 
-/** A line ability's footprint on the floor: sampled every LINE_STEP meters, across LINE_SPREAD of its half-width. */
-const LINE_STEP = 0.4;
-const LINE_SPREAD = 0.7;
-
 /** Stands a wall up at (x, z), its long side across the direction `facing` (radians). */
 function raiseWall(ctx: Ctx, u: ChampionUnit, source: string, x: number, z: number, facing: number, halfWidth: number, halfDepth: number, hp: number, duration: number): Obstacle {
   const o: Obstacle = {
@@ -757,7 +704,6 @@ function raiseWall(ctx: Ctx, u: ChampionUnit, source: string, x: number, z: numb
     // The box's long axis is (cos rot, sin rot); across the facing direction (sin f, cos f) that is rot = -f.
     rot: -facing,
     alive: true,
-    fallen: false,
     hp,
     maxHp: hp,
     homeX: x,
@@ -772,8 +718,6 @@ function raiseWall(ctx: Ctx, u: ChampionUnit, source: string, x: number, z: numb
     source,
     heldBy: -1,
     explosive: false,
-    resonator: false,
-    glass: false,
     fuse: -1,
     inPortal: false,
   };

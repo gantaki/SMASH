@@ -19,8 +19,7 @@ import {
   type Tuning,
   type ZoneSpec,
 } from "@smash/content";
-import { floorTiles } from "./floor.ts";
-import { layoutIdOf, layoutObstacles, tileStartHp, type LayoutId } from "./surfaces.ts";
+import { layoutObstacles, type LayoutId } from "./surfaces.ts";
 import type { Vec2 } from "./math.ts";
 
 export type Phase = "countdown" | "fight" | "roundEnd" | "matchEnd";
@@ -74,15 +73,10 @@ export interface Forced {
   vz: number;
   time: number;
   kind: "knock" | "pull";
-  /** Champion credited if the knockback ends in a slam, or if the unit goes into the abyss while it lasts; -1 = nobody. */
+  /** Champion credited if the knockback ends in a slam; -1 = nobody. */
   source: number;
   slamStun: number;
   slamDamage: number;
-  /**
-   * Over the ground rather than along it: a pull, or being carried by a charge. Holes on the way do not matter, only
-   * the spot where it ends (a shove, `false`, is a fall the moment it slides over a hole). GAME_DESIGN §2.4.
-   */
-  skim: boolean;
 }
 
 /** One status effect on a unit (see packages/content/src/statuses.ts and status.ts). */
@@ -122,11 +116,6 @@ interface UnitBase {
   forced: Forced | null;
   /** Seconds until this unit can take another HazardZone tick (prevents overlapping zone damage stacking). */
   hazardTick: number;
-  /**
-   * Champion whose whirl or gravity well moved this unit this tick, or -1. Unlike `forced` it is not a movement
-   * of its own; it only says who gets the credit if the unit ends up in the abyss. Cleared every tick (terrain.ts).
-   */
-  draggedBy: number;
   /** Fog of war: the enemy sees this unit wherever it is until the round clock passes this (it dealt or took damage). */
   revealUntil: number;
   /** Inside a portal ring: it has to step out before a portal takes it again (surfaces.ts). */
@@ -284,8 +273,6 @@ export interface Projectile {
   /** Where the shot was fired from (the shooter's centre). A volley that shares its targets throws them away from here. */
   ox: number;
   oz: number;
-  /** Damage to the wall or obstacle that stops it. */
-  structureDamage: number;
 }
 
 export interface GroundEffect {
@@ -298,9 +285,6 @@ export interface GroundEffect {
   delay: number;
   t: number;
   onHit: OnHit;
-  /** Damage to the floor tiles within floorRadius of the centre. */
-  floorDamage: number;
-  floorRadius: number;
   /** Speed at which enemies inside are dragged to the centre while the marker is on the ground. */
   drag: number;
   cratePush: number;
@@ -338,8 +322,7 @@ export interface Obstacle {
   /** Radians. */
   rot: number;
   alive: boolean;
-  /** Dropped into the abyss with the floor under it: gone for the rest of the round. */
-  fallen: boolean;
+  /** Health of what can be broken (crates, barrels, raised walls); 0 for what an arena is built of, which cannot. */
   hp: number;
   maxHp: number;
   homeX: number;
@@ -358,10 +341,6 @@ export interface Obstacle {
   heldBy: number;
   /** A powder barrel: when broken it burns for `fuse` seconds (-1 = not lit), then blows up. */
   explosive: boolean;
-  /** A crystal resonator (stone kind): rings out when it breaks (rules.resonator). */
-  resonator: boolean;
-  /** A wood barrier drawn as a glass pane (presentation only). */
-  glass: boolean;
   fuse: number;
   inPortal: boolean;
 }
@@ -395,7 +374,7 @@ export interface ArenaZone {
   slamMultiplier: number;
 }
 
-/** A gravity well opened by an ability: swallows the other team's projectiles and pulls the floor under it apart. */
+/** A gravity well opened by an ability: swallows the other team's projectiles. */
 export interface GravityWell {
   id: number;
   owner: number;
@@ -404,11 +383,6 @@ export interface GravityWell {
   z: number;
   radius: number;
   time: number;
-  floorRadius: number;
-  floorDamage: number;
-  floorTick: number;
-  /** Seconds to the next pull at the floor. */
-  nextPull: number;
   abilityId: string;
 }
 
@@ -434,14 +408,6 @@ export function resetOrbMotion(orb: Orb): void {
   orb.x = orb.z = 0;
   orb.vx = orb.vz = 0;
   orb.pusher = orb.pusherTeam = -1;
-}
-
-/** What is left of the floor. The layout (where each tile is) is in floor.ts. */
-export interface FloorState {
-  /** Health left per tile, indexed like `floorTiles`. 0 = broken. */
-  hp: number[];
-  /** Broken tiles that have not dropped yet: still solid ground until `time` runs out. A broken tile not listed here is a hole. */
-  crumbling: { tile: number; time: number }[];
 }
 
 export type RiftPhase = "dormant" | "warn" | "erupt" | "closing";
@@ -496,9 +462,6 @@ export interface MatchState {
   grounds: GroundEffect[];
   zones: HazardZone[];
   obstacles: Obstacle[];
-  floor: FloorState;
-  /** Health left per section of the arena wall. 0 = gone: a way out, into the abyss. */
-  rim: number[];
   orb: Orb;
   suddenDeath: { active: boolean; startedAt: number; zoneRadius: number; pairsSpawned: number; nextRiftAt: number };
   rifts: Rift[];
@@ -558,7 +521,6 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     status: {},
     forced: null,
     hazardTick: 0,
-    draggedBy: -1,
     revealUntil: 0,
     inPortal: false,
     energy: 0,
@@ -604,7 +566,6 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     status: {},
     forced: null,
     hazardTick: 0,
-    draggedBy: -1,
     revealUntil: 0,
     inPortal: false,
     respawn: 0,
@@ -641,7 +602,6 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
       halfDepth: 0,
       rot: 0,
       alive: true,
-      fallen: false,
       hp: 0,
       maxHp: 0,
       homeX: o.x,
@@ -656,32 +616,22 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
       source: "",
       heldBy: -1,
       explosive: o.kind === "crate" && !!o.explosive,
-      resonator: o.kind === "stone" && !!o.resonator,
-      glass: o.kind === "wood" && !!o.glass,
       fuse: -1,
       inPortal: false,
     };
-    if (o.kind === "bumper") {
-      // Cannot be broken (combat.ts); the health is only there to keep the shape of the data.
-      base.radius = o.radius;
-      base.hp = base.maxHp = 1;
-    } else if (box) {
+    if (box) {
       base.halfWidth = o.halfWidth;
       base.halfDepth = o.halfDepth;
       base.rot = o.rotDeg * DEG;
-      base.hp = base.maxHp = o.hp;
       base.radius = Math.hypot(o.halfWidth, o.halfDepth);
     } else {
       base.radius = o.radius;
-      base.hp = base.maxHp = o.hp;
+      // Only what is movable has health; what the arena is built of stands for the whole match (combat.ts).
+      if (o.kind === "crate") base.hp = base.maxHp = o.hp;
     }
     return base;
   });
 }
-
-/** The floor whole again; glass starts weak and pits start as holes. */
-export const newFloor = (layout: LayoutId = "classic"): FloorState => ({ hp: floorTiles.map((_, i) => tileStartHp(layout, i)), crumbling: [] });
-export const newRim = (): number[] => Array.from({ length: arena.rim.segments }, () => arena.rim.hp);
 
 export function createMatch(config: MatchConfig): MatchState {
   let id = 0;
@@ -724,8 +674,6 @@ export function createMatch(config: MatchConfig): MatchState {
     grounds: [],
     zones: [],
     obstacles,
-    floor: newFloor(layout),
-    rim: newRim(),
     orb: { alive: false, x: 0, z: 0, radius: arena.orb.radius, hp: 0, maxHp: arena.orb.hp, nextAt: arena.orb.spawnAt, lastHitter: -1, vx: 0, vz: 0, pusher: -1, pusherTeam: -1 },
     suddenDeath: { active: false, startedAt: 0, zoneRadius: arena.radius, pairsSpawned: 0, nextRiftAt: 0 },
     rifts: [],
@@ -767,11 +715,8 @@ export function startRound(state: MatchState): void {
   state.arenas = [];
   state.wells = [];
   state.traps = [];
-  state.floor = newFloor(layoutIdOf(state));
-  state.rim = newRim();
   for (const o of state.obstacles) {
     o.alive = true;
-    o.fallen = false;
     o.hp = o.maxHp;
     o.x = o.homeX;
     o.z = o.homeZ;
@@ -816,16 +761,10 @@ export const champions = (state: MatchState): ChampionUnit[] => state.units.filt
 export const championOfTeam = (state: MatchState, team: Team): ChampionUnit =>
   state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.team === team)!;
 
-/**
- * Moving over the holes rather than into them: a charge, a scurry, a roll, a pull or a carry in progress. The floor under it
- * is checked when the movement ends (terrain.ts).
- */
-export const skimming = (u: Unit): boolean => !!u.forced?.skim || (u.kind === "champion" && (!!u.dash || !!u.scurry || u.roll?.phase === "go"));
-
-/** Off the ground: in the arc of a leap, or floating. Holes, rifts and sliding crates pass under such a champion. */
+/** Off the ground: in the arc of a leap, or floating. Rifts and sliding crates pass under such a champion. */
 export const offGround = (u: Unit): boolean => u.kind === "champion" && (!!u.leap || (u.status.hover?.time ?? 0) > 0);
 
-/** Units that ground hazards, rifts, and floor holes ignore right now: leaping/floating champions or flying companions. */
+/** Units that ground hazards and rifts ignore right now: leaping/floating champions or flying companions. */
 export function isAirborne(state: MatchState, u: Unit): boolean {
   if (u.kind === "champion") return offGround(u);
   const owner = championById(state, u.owner);

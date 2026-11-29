@@ -4,8 +4,8 @@
 // skipped snapshot always shows the sim's time.
 
 import * as THREE from "three";
-import { arena } from "@smash/content";
-import { floorTiles, layoutIdOf, surfaceOfTile, type MatchState } from "@smash/sim";
+import { arena, arenas } from "@smash/content";
+import { layoutIdOf, type MatchState } from "@smash/sim";
 import { TAU } from "./gfx.ts";
 
 /** Runes round the ring. */
@@ -147,25 +147,12 @@ const fragment = /* glsl */ `
 `;
 
 /**
- * Where the clock goes on this layout: on the edge of the orb's ground. That is the dais where the layout has one
- * (the classic arena), else the edge of the middle's own surface (the glass hall's island); none on the lab.
+ * Where the clock goes on this layout: on the edge of the orb's dais (ArenaLayout.orbDais), a plate of dressed stone
+ * in the middle of the arena. None where the layout has no dais, and none on the lab.
  */
 export function clockRadius(state: MatchState): number | null {
   const layout = layoutIdOf(state);
-  if (layout === "lab") return null;
-  let dais = 0;
-  floorTiles.forEach((t, i) => {
-    if (surfaceOfTile(state, i) === "dais") dais = Math.max(dais, t.r1);
-  });
-  if (dais > 0) return dais;
-  const middle = surfaceOfTile(state, 0);
-  let edge = floorTiles[0]!.r1;
-  for (let i = 1; i < floorTiles.length; i++) {
-    const t = floorTiles[i]!;
-    if (surfaceOfTile(state, i) !== middle) break;
-    edge = t.r1;
-  }
-  return edge < arena.radius ? edge : null;
+  return layout === "lab" ? null : (arenas[layout].orbDais ?? null);
 }
 
 /** Share of the wait for the orb that has gone by: 0 when the round (or the respawn) starts, 1 when it appears. */

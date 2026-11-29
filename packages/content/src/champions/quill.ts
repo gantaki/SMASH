@@ -10,10 +10,9 @@ const SNARE: StatusSpec = { id: "slow", amount: 0.25, duration: 0.6, fading: tru
 
 /**
  * The quills he leaves stuck in an enemy: every hit of his adds one (a whole spray counts once), up to five, and the
- * next time he throws them into something solid the slam drives them all in. Five stacks: +15 damage, +0.3 s of stun,
- * and two and a half times the slam's damage to the wall.
+ * next time he throws them into something solid the slam drives them all in. Five stacks: +15 damage, +0.3 s of stun.
  */
-const BARBS: BarbsSpec = { maxStacks: 5, duration: 4, slamDamage: 3, slamStun: 0.06, structureFactor: 0.3 };
+const BARBS: BarbsSpec = { maxStacks: 5, duration: 4, slamDamage: 3, slamStun: 0.06 };
 
 /** One short quill: what the Quill Spray fans out, and what a hit in the back is answered with. */
 const SHORT_QUILL: ProjectileSpec = {
@@ -34,7 +33,6 @@ const ECHO_QUILL: ProjectileSpec = {
   range: 8,
   radius: 0.3,
   onHit: { damage: 14, knockback: { distance: 3.5, duration: 0.3, slamStun: 1 }, barbs: 1 },
-  structureDamage: 4,
   visual: { core: BONE, glow: VENOM, size: 0.09, heavy: true, shape: "quill", length: 1.1 },
   cratePush: 8,
 };
@@ -43,7 +41,7 @@ const ECHO_QUILL: ProjectileSpec = {
  * Porcupine bruiser. Backs into the enemy: at arm's length a fan of quills lands whole, a long quill nails them to
  * whatever is behind them, and a hit in his bristling back takes half and is answered with a volley. Two of his
  * buttons cut damage, none of them stops a shove: he is hard to burn down and as easy to throw as anyone. Weak to
- * being kited (one quill of five reaches at range), to ground strikes (they come from below the quills) and to the abyss.
+ * being kited (one quill of five reaches at range) and to ground strikes (they come from below the quills).
  * Every hit leaves a quill stuck in the enemy (up to five): the next time he throws them into a wall, they are driven in.
  */
 export const quill: Champion = {
@@ -132,13 +130,12 @@ export const quill: Champion = {
       kind: "leap",
       id: "quill.backDrop",
       name: "Back Drop",
-      description: "Leaps up to {4 m} backwards onto his quills: {12 damage} and *Knockback* {2.5 m} to everyone within {2.2 m}. Cracks the floor.",
+      description: "Leaps up to {4 m} backwards onto his quills: {12 damage} and *Knockback* {2.5 m} to everyone within {2.2 m}.",
       icon: "leap",
       cooldown: 8,
       maxRange: 4,
       duration: 0.5,
-      // Four on the same spot open the floor, as Quill Bed's quills did.
-      landing: { radius: 2.2, onHit: { damage: 12, knockback: { distance: 2.5, duration: 0.2 }, barbs: 1 }, floorDamage: 30, cratePush: 7 },
+      landing: { radius: 2.2, onHit: { damage: 12, knockback: { distance: 2.5, duration: 0.2 }, barbs: 1 }, cratePush: 7 },
       color: VENOM,
       sfx: { fire: "leap", hit: "ground_slam" },
     },
@@ -169,8 +166,6 @@ export const quill: Champion = {
       fan: { count: 16, spreadDeg: 22.5, onePerTarget: true },
       onHit: { damage: 24, knockback: { distance: 4.5, duration: 0.3, slamStun: 1.4, slamDamage: 15 }, barbs: 1 },
       companionEcho: { fan: { count: 8, spreadDeg: 45, onePerTarget: true }, projectile: ECHO_QUILL },
-      // Quills that reach the arena wall barely scratch it: the enemy is nailed to it, not thrown out through a gap they opened.
-      structureDamage: 4,
       visual: { core: BONE, glow: VENOM, size: 0.12, heavy: true, shape: "quill", length: 1.65 },
       cratePush: 10,
       color: VENOM,

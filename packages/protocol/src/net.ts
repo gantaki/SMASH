@@ -26,11 +26,6 @@ export interface NetInput {
   cancel: boolean;
 }
 
-export interface FloorDelta {
-  hp?: [tile: number, hp: number][];
-  crumbling: { tile: number; time: number }[];
-}
-
 export interface NetSnapshot<TState = unknown, TEvent = unknown> {
   tick: number;
   ackSeq: number;
@@ -38,8 +33,6 @@ export interface NetSnapshot<TState = unknown, TEvent = unknown> {
   events: TEvent[];
   /** Buffered guest inputs still waiting on the host, for gentle guest clock sync. */
   queueDepth?: number;
-  /** Compact tile-level floor update, used instead of resending the full 469-tile floor array. */
-  floorPatch?: FloorDelta;
 }
 
 export type PeerControlMessage =

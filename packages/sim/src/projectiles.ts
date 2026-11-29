@@ -1,9 +1,9 @@
 // Projectiles, delayed ground effects and lingering hazard zones.
 
-import { arena, rules, type CompanionInteraction, type FanSpec, type ProjectileSpec, type ZoneSpec } from "@smash/content";
-import { applyOnHit, damageFloor, damageObstacle, damageRim, damageStructuresInArea, hittables, movable, pull, pushCrates, targetPos } from "./combat.ts";
+import { rules, type CompanionInteraction, type FanSpec, type ProjectileSpec, type ZoneSpec } from "@smash/content";
+import { applyOnHit, damageObstacle, damageStructuresInArea, hittables, movable, pull, pushCrates, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
-import { rimPenetration, solidAt } from "./floor.ts";
+import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import { portalProjectile, surfaceAt } from "./surfaces.ts";
 import { champions, companionOf, creditOf, isAirborne, unitById, type ChampionUnit, type Projectile, type Unit } from "./state.ts";
@@ -68,7 +68,6 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     barbed: [],
     ox: from.x,
     oz: from.z,
-    structureDamage: spec.structureDamage ?? spec.onHit.damage,
     inPortal: false,
   };
   state.projectiles.push(p);
@@ -111,12 +110,11 @@ export function updateProjectiles(ctx: Ctx): void {
       endProjectile(ctx, i, "expired");
       continue;
     }
-    // The arena wall stops it and takes the hit (a ricochet bounces off); through a gap it flies on over the abyss.
-    const wall = rimPenetration(state, p.x, p.z, cfg.wallMargin);
+    // The arena wall stops it (a ricochet bounces off).
+    const wall = wallPenetration(p.x, p.z, cfg.wallMargin);
     if (wall) {
       if (p.bounces > 0) bounce(ctx, p, wall.nx, wall.nz, wall.depth);
       else {
-        damageRim(ctx, wall.segment, p.structureDamage, p.x, p.z);
         endProjectile(ctx, i, "blocked");
         continue;
       }
@@ -166,7 +164,7 @@ export function updateProjectiles(ctx: Ctx): void {
         bounce(ctx, p, pen.nx, pen.nz, pen.depth);
         break;
       }
-      damageObstacle(ctx, o, p.structureDamage);
+      damageObstacle(ctx, o, p.onHit.damage);
       if (o.kind === "crate" && o.alive) {
         if (p.hook && owner) {
           // Yank the crate so that friction stops it just in front of the caster.
@@ -277,14 +275,14 @@ function reflect(ctx: Ctx, p: Projectile, by: ChampionUnit): void {
 /** Room left between a reflector and the shot it turned back (numerical). */
 const REFLECT_GAP = 0.05;
 
-/** Traps age, arm, spring on the first enemy that walks onto them, and go with the floor under them. */
+/** Traps age, arm and spring on the first enemy that walks onto them. */
 export function updateTraps(ctx: Ctx): void {
   const { state, dt } = ctx;
   for (let i = state.traps.length - 1; i >= 0; i--) {
     const t = state.traps[i]!;
     t.age += dt;
-    // Gone with the floor under it, or worn out.
-    if (!solidAt(state, t.x, t.z) || t.age > t.armTime + t.duration) {
+    // Worn out.
+    if (t.age > t.armTime + t.duration) {
       state.traps.splice(i, 1);
       ctx.events.push({ t: "trapEnd", id: t.id, x: t.x, z: t.z, sprung: false, abilityId: t.abilityId });
       continue;
@@ -317,7 +315,6 @@ export function updateGrounds(ctx: Ctx): void {
           const move = Math.min(d - DRAG_STOP, g.drag * dt);
           t.x += (dx / d) * move;
           t.z += (dz / d) * move;
-          t.draggedBy = g.owner;
         }
       }
       continue;
@@ -328,10 +325,9 @@ export function updateGrounds(ctx: Ctx): void {
       if (Math.hypot(pos.x - g.x, pos.z - g.z) < g.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, g.onHit, owner, g.x, g.z, { ground: true });
     }
     damageStructuresInArea(ctx, g.x, g.z, g.radius, g.onHit.damage);
-    damageFloor(ctx, g.x, g.z, g.floorRadius, g.floorDamage);
     if (g.cratePush && owner) pushCrates(ctx, g.x, g.z, g.radius, g.cratePush, owner);
     ctx.events.push({ t: "groundBurst", id: g.id, x: g.x, z: g.z, radius: g.radius, abilityId: g.abilityId, falling: g.falling });
-    if (g.leaveZone && solidAt(state, g.x, g.z)) spawnZone(ctx, g.owner, g.team, g.x, g.z, g.leaveZone, g.abilityId);
+    if (g.leaveZone) spawnZone(ctx, g.owner, g.team, g.x, g.z, g.leaveZone, g.abilityId);
     state.grounds.splice(i, 1);
   }
 }
@@ -360,7 +356,7 @@ export function updateZones(ctx: Ctx): void {
   for (let i = state.zones.length - 1; i >= 0; i--) {
     const z = state.zones[i]!;
     z.time -= dt;
-    if (z.time <= 0 || !solidAt(state, z.x, z.z)) state.zones.splice(i, 1);
+    if (z.time <= 0) state.zones.splice(i, 1);
   }
   for (const u of state.units) {
     if (u.dead || isAirborne(state, u)) continue;

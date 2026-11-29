@@ -3,9 +3,8 @@ import type { ArenaConfig, MatchRules, Tuning } from "./types.ts";
 export const arena: ArenaConfig = {
   radius: 18,
   wallMargin: 0.75,
-  // 1 + 6 × (1 + … + 12) = 469 tiles, 1.375 m deep and 1.5–2.3 m wide. The outer ring has 72: two under each rim section.
-  floor: { centerRadius: 1.5, rings: 12, tilesPerRing: 6, hp: 100, crumbleTime: 1.5 },
-  rim: { segments: 36, hp: 30 },
+  // 1 + 6 × (1 + … + 12) = 469 tiles, 1.375 m deep and 1.5–2.3 m wide: the grid surfaces are painted on.
+  floor: { centerRadius: 1.5, rings: 12, tilesPerRing: 6 },
   spawns: [
     { x: 0, z: 12 },
     { x: 0, z: -12 },
@@ -14,14 +13,14 @@ export const arena: ArenaConfig = {
   // Point-symmetric for fairness. Six concrete walls shape the arena and cut sight (fog of war): two beside the
   // middle, four slanted across the diagonals. Wood is only a low barrier in front of each spawn.
   obstacles: [
-    { kind: "concrete", x: 8, z: 0, halfWidth: 3, halfDepth: 0.6, rotDeg: 90, hp: 240 },
-    { kind: "concrete", x: -8, z: 0, halfWidth: 3, halfDepth: 0.6, rotDeg: 90, hp: 240 },
-    { kind: "concrete", x: 9.5, z: 9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: -45, hp: 240 },
-    { kind: "concrete", x: -9.5, z: -9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: -45, hp: 240 },
-    { kind: "concrete", x: -9.5, z: 9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: 45, hp: 240 },
-    { kind: "concrete", x: 9.5, z: -9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: 45, hp: 240 },
-    { kind: "wood", x: 0, z: 6.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
-    { kind: "wood", x: 0, z: -6.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
+    { kind: "concrete", x: 8, z: 0, halfWidth: 3, halfDepth: 0.6, rotDeg: 90 },
+    { kind: "concrete", x: -8, z: 0, halfWidth: 3, halfDepth: 0.6, rotDeg: 90 },
+    { kind: "concrete", x: 9.5, z: 9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: -45 },
+    { kind: "concrete", x: -9.5, z: -9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: -45 },
+    { kind: "concrete", x: -9.5, z: 9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: 45 },
+    { kind: "concrete", x: 9.5, z: -9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: 45 },
+    { kind: "wood", x: 0, z: 6.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0 },
+    { kind: "wood", x: 0, z: -6.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0 },
     { kind: "crate", x: -4, z: 0, radius: 0.75, hp: 40 },
     { kind: "crate", x: 4, z: 0, radius: 0.75, hp: 40 },
     { kind: "crate", x: -12.5, z: 4, radius: 0.75, hp: 40 },
@@ -109,7 +108,6 @@ export const rules: MatchRules = {
     crateFriction: 12,
     crateHitSpeed: 3.5,
     crateHit: { damage: 12, knockback: { distance: 2.5, duration: 0.18 } },
-    crateRamDamagePerSpeed: 1.5,
   },
   bumper: { kick: 2.2, bounce: 4.5, duration: 0.22 },
   spikes: { slamDamage: 15 },
@@ -118,8 +116,6 @@ export const rules: MatchRules = {
     radius: 2.6,
     onHit: { damage: 15, knockback: { distance: 3.5, duration: 0.2 } },
     structureDamage: 40,
-    floorRadius: 1.6,
-    floorDamage: 100,
   },
   orbPush: {
     distanceFactor: 1.5,
@@ -128,13 +124,6 @@ export const rules: MatchRules = {
     hitSpeed: 4,
     hit: { damage: 10, knockback: { distance: 3, duration: 0.2 } },
     keepAfterHit: 0.3,
-  },
-  resonator: {
-    radius: 3.5,
-    onHit: { damage: 10, knockback: { distance: 3, duration: 0.2 } },
-    structureDamage: 30,
-    floorRadius: 4.5,
-    floorDamage: 60,
   },
 };
 

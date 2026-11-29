@@ -3,17 +3,15 @@
 // derived from content, not stored in the state; only which layout is on is (state.config.arena, state.training.lab).
 // Everything here is O(1) per query.
 
-import { arena, arenas, lab, rules, surfaces, type ArenaId, type JumpPadDef, type LayoutConfig, type ObstacleDef, type PortalDef, type SurfaceDef, type SurfaceKind, type SurfacePatch } from "@smash/content";
-import { cancelCast, damageFloorTiles, knock, movable } from "./combat.ts";
+import { arenas, lab, rules, surfaces, type ArenaId, type JumpPadDef, type LayoutConfig, type ObstacleDef, type PortalDef, type SurfaceDef, type SurfaceKind, type SurfacePatch } from "@smash/content";
+import { cancelCast, knock, movable } from "./combat.ts";
 import { applyStatus, hasStatus, removeStatus, statusOf } from "./status.ts";
 import type { Ctx } from "./context.ts";
-import { floorTiles, rimPenetration, tileAt } from "./floor.ts";
+import { floorTiles, tileAt, wallPenetration } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import { isAirborne, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 
 const DEG = Math.PI / 180;
-/** Glass wears in steps of this many seconds (fewer crack events than every tick; numerical, not balance). */
-const WEAR_STEP = 0.25;
 /** Bumpers kick a unit that comes this close to touching (numerical: the push-out keeps bodies exactly touching). */
 const BUMPER_TOUCH = 0.05;
 
@@ -76,13 +74,6 @@ export function surfaceAt(state: MatchState, x: number, z: number): SurfaceDef {
   return i < 0 ? STONE : surfaces[l.surface[i]!];
 }
 
-/** Health of a tile at round start: arena.floor.hp scaled by its surface (a pit starts at 0, a hole). */
-export const tileStartHp = (layout: LayoutId, i: number): number => arena.floor.hp * surfaces[layouts.get(layout)!.surface[i]!].hp;
-export const tileMaxHp = (state: MatchState, i: number): number => tileStartHp(layoutIdOf(state), i);
-
-/** Ground strikes do not hurt this tile. */
-export const tileIndestructible = (state: MatchState, i: number): boolean => !!surfaces[surfaceOfTile(state, i)].indestructible;
-
 /** The layout's own obstacles. */
 export const layoutObstacles = (layout: LayoutId): readonly ObstacleDef[] => layouts.get(layout)!.config.obstacles;
 
@@ -90,16 +81,13 @@ export const portalsOf = (state: MatchState): readonly PortalDef[] => layoutOf(s
 export const padsOf = (state: MatchState): readonly JumpPadDef[] => layoutOf(state).config.pads;
 
 /**
- * Champions standing on the floor feel it: water puts a burn out, hot stone sets one, glass wears under them,
- * conveyors carry units and crates. Runs after movement, before collisions.
+ * Champions standing on the floor feel it: water puts a burn out, hot stone sets one, conveyors carry units and
+ * crates. Runs after movement, before collisions.
  */
 export function updateSurfaces(ctx: Ctx): void {
   const { state, dt } = ctx;
   const layout = layoutOf(state);
   if (!layout.painted || state.phase !== "fight") return;
-  const wearTick = Math.round(WEAR_STEP / dt);
-  const wearNow = state.tick % wearTick === 0;
-  const worn = new Map<number, number>();
   for (const u of state.units) {
     if (u.dead || isAirborne(state, u)) continue;
     const i = tileAt(u.x, u.z);
@@ -118,14 +106,12 @@ export function updateSurfaces(ctx: Ctx): void {
           burning.source = -1;
         }
       }
-      if (s.wear && wearNow) worn.set(i, (worn.get(i) ?? 0) + s.wear * WEAR_STEP);
     }
     if (s.flow && !u.forced) {
       u.x += Math.sin(layout.flow[i]!) * s.flow * dt;
       u.z += Math.cos(layout.flow[i]!) * s.flow * dt;
     }
   }
-  for (const [tile, damage] of worn) damageFloorTiles(ctx, [tile], damage);
   for (const o of state.obstacles) {
     if (o.kind !== "crate" || !o.alive || o.heldBy >= 0) continue;
     const i = tileAt(o.x, o.z);
@@ -142,7 +128,7 @@ export function updateSurfaces(ctx: Ctx): void {
         o.z += pen.nz * pen.depth;
       }
     }
-    const wall = rimPenetration(state, o.x, o.z, rules.obstacles.crateWallMargin);
+    const wall = wallPenetration(o.x, o.z, rules.obstacles.crateWallMargin);
     if (wall) {
       o.x += wall.nx * wall.depth;
       o.z += wall.nz * wall.depth;

@@ -31,10 +31,7 @@ export interface OnHit {
   status?: readonly StatusSpec[];
   /** Drags the target toward the source, stopping `stopDistance` away. */
   pull?: { stopDistance: number; duration: number };
-  /**
-   * Pushes the target away. Hitting an obstacle or the arena wall on the way is a slam (see rules.slam);
-   * sliding over a hole in the floor or out through a broken wall is a fall into the abyss.
-   */
+  /** Pushes the target away. Hitting an obstacle or the arena wall on the way is a slam (see rules.slam). */
   knockback?: { distance: number; duration: number; slamStun?: number; slamDamage?: number };
   /**
    * A mark that stacks on the target (one per hit, up to `maxStacks`, refreshed to `duration` by each hit). The next
@@ -83,11 +80,6 @@ export interface ProjectileSpec {
   ricochet?: number;
   /** Flies on through the units it hits (each is hit once); obstacles still stop it. */
   pierce?: boolean;
-  /**
-   * Damage to the wall, obstacle or section of the arena wall that stops it, when that is not the damage of its hit
-   * (a volley of many shots would otherwise open the wall behind the very enemy it is about to throw into it).
-   */
-  structureDamage?: number;
 }
 
 /**
@@ -208,10 +200,6 @@ export interface GroundAoeAbility extends AbilityCommon {
   /** Seconds between the marker appearing and the explosion (after the cast time, if any). */
   delay: number;
   onHit: OnHit;
-  /** It strikes the ground: damage to every floor tile inside the blast (a tile has arena.floor.hp). */
-  floorDamage: number;
-  /** Only tiles within this radius take the floor damage (default: the whole blast). */
-  floorRadius?: number;
   /** While the marker is on the ground, enemies inside it are dragged toward its centre at this speed (m/s). */
   drag?: number;
   /** Speed given to crates inside the blast. */
@@ -242,8 +230,7 @@ export interface LeapAbility extends AbilityCommon {
   maxRange: number;
   /** Air time in seconds. The caster cannot be hit by ground effects' collision while airborne, but can be damaged. */
   duration: number;
-  /** The landing strikes the ground: `floorDamage` goes to every floor tile inside it (a tile has arena.floor.hp). */
-  landing: { radius: number; onHit: OnHit; floorDamage: number; cratePush?: number };
+  landing: { radius: number; onHit: OnHit; cratePush?: number };
 }
 
 export interface NovaAbility extends AbilityCommon {
@@ -272,7 +259,7 @@ export interface ChannelAbility extends AbilityCommon {
   onTick: OnHit;
 }
 
-/** Raises a wall across the line of aim. It blocks both sides, can be broken and slammed into, and crumbles when its time is up. */
+/** Raises a wall across the line of aim. It blocks both sides, can be broken and slammed into, and comes down when its time is up. */
 export interface WallAbility extends AbilityCommon {
   kind: "wall";
   maxRange: number;
@@ -287,7 +274,7 @@ export interface WallAbility extends AbilityCommon {
 
 /**
  * A charge along the ground toward the aim point. The first enemy touched takes onHit and is carried in front of the
- * caster to the end of the charge and `carry.beyond` meters further: into an obstacle it is a slam, over a hole a fall.
+ * caster to the end of the charge and `carry.beyond` meters further: into an obstacle it is a slam.
  */
 export interface DashAbility extends AbilityCommon {
   kind: "dash";
@@ -305,8 +292,7 @@ export interface DashAbility extends AbilityCommon {
 
 /**
  * A blow into the ground in front of the caster: a circle of `radius` whose middle is `distance` meters ahead, toward
- * the aim. It strikes the ground: every floor tile inside takes `floorDamage` (never the one the caster stands on).
- * `companionPush`: the caster's own companion, if it lies as cover inside the circle (a `roll` command), is sent
+ * the aim. `companionPush`: the caster's own companion, if it lies as cover inside the circle (a `roll` command), is sent
  * rolling again, away from the caster, this many meters. It runs over enemies as on its first roll, and the cover
  * time it had left keeps running.
  */
@@ -315,7 +301,6 @@ export interface SmashAbility extends AbilityCommon {
   distance: number;
   radius: number;
   onHit: OnHit;
-  floorDamage: number;
   cratePush?: number;
   companionPush?: number;
 }
@@ -330,16 +315,14 @@ export interface BraceAbility extends AbilityCommon {
 }
 
 /**
- * A shock along the ground in a straight line from the caster. It strikes the ground: every floor tile it crosses
- * takes `floorDamage`. One of the caster's own walls on the line bursts: everything within `shatter.radius` of it
- * takes `shatter.onHit` (knockback is away from the wall).
+ * A shock along the ground in a straight line from the caster. One of the caster's own walls on the line bursts:
+ * everything within `shatter.radius` of it takes `shatter.onHit` (knockback is away from the wall).
  */
 export interface LineAbility extends AbilityCommon {
   kind: "line";
   range: number;
   halfWidth: number;
   onHit: OnHit;
-  floorDamage: number;
   shatter?: { radius: number; onHit: OnHit };
   cratePush?: number;
 }
@@ -372,10 +355,7 @@ export interface LiftAbility extends AbilityCommon {
   throwSpeed: number;
 }
 
-/**
- * Trades places with the unit or movable object nearest the cursor. Does not fire without a target in sight, nor
- * while the caster stands on a tile that is crumbling: a floor about to drop cannot be handed to someone else.
- */
+/** Trades places with the unit or movable object nearest the cursor. Does not fire without a target in sight. */
 export interface SwapAbility extends AbilityCommon {
   kind: "swap";
   maxRange: number;
@@ -383,7 +363,7 @@ export interface SwapAbility extends AbilityCommon {
 }
 
 /**
- * Flies above the ground for `duration`: knockbacks and pulls do nothing, and holes, crates and low barriers (wood)
+ * Flies above the ground for `duration`: knockbacks and pulls do nothing, and crates and low barriers (wood)
  * are passed over. Tall walls (whatever blocks sight: concrete, pillars, raised walls), the orb and the arena wall
  * still stop it. Nothing can be cast meanwhile, and where it ends is where the champion comes down.
  */
@@ -395,17 +375,13 @@ export interface HoverAbility extends AbilityCommon {
 
 /**
  * Opens a gravity well `distance` meters in front of the caster (toward the aim) for `duration`. Enemy projectiles
- * that fly into it are swallowed, and every `floorTick` seconds the floor tiles within `floorRadius` of its middle
- * take `floorDamage`: the floor under it is pulled apart while it lasts. It does not move units.
+ * that fly into it are swallowed. It does not move units.
  */
 export interface GravityWellAbility extends AbilityCommon {
   kind: "gravityWell";
   distance: number;
   radius: number;
   duration: number;
-  floorRadius: number;
-  floorDamage: number;
-  floorTick: number;
 }
 
 /**
@@ -453,8 +429,7 @@ export interface ChargeShotAbility extends AbilityCommon {
 
 /**
  * Fires a short spray in front (`cone`) and is thrown back the other way, `distance` meters in `duration` seconds,
- * along the ground, as a scurry does: it stops at anything solid, skims over holes on the way, and ending on one is a
- * fall. Champions are slipped past.
+ * along the ground, as a scurry does: it stops at anything solid. Champions are slipped past.
  */
 export interface RecoilAbility extends AbilityCommon {
   kind: "recoil";
@@ -476,7 +451,7 @@ export interface ReflectAbility extends AbilityCommon {
 /**
  * Sets a trap on the floor at the aim point. It is seen by everyone while it arms (`armTime`), then only by its own
  * team and by enemies within `revealRange` of it. The first enemy that walks onto it after that takes onHit.
- * Flying and leaping units pass over it; it goes with the tile under it. A trap past `maxActive` removes the oldest.
+ * Flying and leaping units pass over it. A trap past `maxActive` removes the oldest.
  */
 export interface TrapAbility extends AbilityCommon {
   kind: "trap";
@@ -494,8 +469,8 @@ export interface TrapAbility extends AbilityCommon {
  * Curls up and spins on the spot for `windup` seconds, then rolls along the ground toward the aim point as it is at
  * that moment (`minRange`..`maxRange`). The spin is the telegraph, and part of the ability: the cooldown is paid when
  * the button is pressed, so it cannot be started and dropped for free. The first enemy in the way takes onHit, thrown
- * the way the roll goes, and the roll ends there. It stops at anything solid, passes over holes like any ground dash,
- * and ending on one is a fall. From the start of the spin to the end of the roll the caster is under `guard`.
+ * the way the roll goes, and the roll ends there. It stops at anything solid. From the start of the spin to the end
+ * of the roll the caster is under `guard`.
  */
 export interface RollAbility extends AbilityCommon {
   kind: "roll";
@@ -645,15 +620,13 @@ export interface CompanionDef {
 /**
  * Quills a champion leaves stuck in its enemies (OnHit.barbs, status `quills`): up to `maxStacks`, each hit refreshing
  * them to `duration`. A slam that champion causes (its shove, its companion's, its crate's) drives them all in: per stack
- * `slamDamage` more damage, `slamStun` more seconds of stun, and `structureFactor` more of the slam's damage to what the
- * body is thrown into.
+ * `slamDamage` more damage and `slamStun` more seconds of stun.
  */
 export interface BarbsSpec {
   maxStacks: number;
   duration: number;
   slamDamage: number;
   slamStun: number;
-  structureFactor: number;
 }
 
 export interface ChampionStats {
@@ -699,49 +672,36 @@ export interface Vec2Data {
   z: number;
 }
 
+/**
+ * What an arena is built of does not break: concrete, stone, wood, spikes and bumpers stand for the whole match, so
+ * the geometry a slam or an ambush is planned around is always there. Only what is movable (crates, barrels) or made
+ * by an ability (a raised wall) has health.
+ */
 export type ObstacleDef =
-  /** Pillar. Blocks movement, projectiles and sight. Takes a lot of punishment, then breaks for the rest of the round. */
-  | {
-      kind: "stone";
-      x: number;
-      z: number;
-      radius: number;
-      hp: number;
-      /** A crystal resonator (an arena objective): when it breaks it rings out, shoving everyone near it and shattering the floor around it (rules.resonator). */
-      resonator?: boolean;
-    }
-  /** Low wooden barrier (oriented box): blocks movement and projectiles, not sight. Once broken it is gone for the round. rotDeg 0 = long side along x. */
-  | {
-      kind: "wood";
-      x: number;
-      z: number;
-      halfWidth: number;
-      halfDepth: number;
-      rotDeg: number;
-      hp: number;
-      /** Drawn as a glass pane instead of planks. Same rules as wood: presentation only. */
-      glass?: boolean;
-    }
+  /** Pillar. Blocks movement, projectiles and sight. */
+  | { kind: "stone"; x: number; z: number; radius: number }
+  /** Low wooden barrier (oriented box): blocks movement and projectiles, not sight. rotDeg 0 = long side along x. */
+  | { kind: "wood"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number }
   /**
    * Concrete wall (oriented box, taller than a champion). Blocks movement, projectiles and **sight**: an enemy behind
-   * it is in the fog of war (rules.vision). Very tough; goes for the rest of the round when broken or when its floor drops.
+   * it is in the fog of war (rules.vision).
    */
-  | { kind: "concrete"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number; hp: number }
+  | { kind: "concrete"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number }
   /**
    * Movable. Pushed by knockbacks, pulled by hooks; hurts enemies when it flies into them. Breaks for good when its health runs out.
    * `explosive`: a powder barrel. When its health runs out it burns for rules.barrel.fuse seconds (still movable), then blows up.
    */
   | { kind: "crate"; x: number; z: number; radius: number; hp: number; explosive?: boolean }
-  /** Bumper (round, cannot be broken): touching it kicks you away; a body shoved into it bounces off further instead of slamming (rules.bumper). */
+  /** Bumper (round): touching it kicks you away; a body shoved into it bounces off further instead of slamming (rules.bumper). */
   | { kind: "bumper"; x: number; z: number; radius: number }
   /** Low spiked wall (oriented box): like wood, but a slam into it hurts more (rules.spikes). Does not block sight. */
-  | { kind: "spikes"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number; hp: number };
+  | { kind: "spikes"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number };
 
 /**
  * What a floor tile is made of. Stone is the default everywhere; the others are laid out by patches (the training
  * range's mechanics lab for now, GAME_DESIGN §2.6). Effects apply to whatever has its centre over the tile and is on the ground.
  */
-export type SurfaceKind = "stone" | "ice" | "water" | "mud" | "glass" | "tempered" | "grate" | "dais" | "hot" | "conveyor" | "grass" | "pit";
+export type SurfaceKind = "stone" | "ice" | "water" | "mud" | "hot" | "conveyor" | "grass";
 
 export interface SurfaceDef {
   name: string;
@@ -754,12 +714,6 @@ export interface SurfaceDef {
   knockback: number;
   /** Multiplies the friction of a crate sliding here. */
   crateFriction: number;
-  /** Tile health at round start, as a share of arena.floor.hp. 0: a hole from the start. */
-  hp: number;
-  /** Ground strikes do not damage it. */
-  indestructible?: boolean;
-  /** Health the tile loses per second for every champion standing on it. */
-  wear?: number;
   /** Champions standing on it burn. */
   burn?: { dps: number; duration: number };
   /** Puts out a burn. */
@@ -783,7 +737,7 @@ export interface PortalDef {
   radius: number;
 }
 
-/** Jump pad: a champion that steps on it is thrown to `to` through the air (holes do not matter until it lands). */
+/** Jump pad: a champion that steps on it is thrown to `to` through the air. */
 export interface JumpPadDef {
   x: number;
   z: number;
@@ -810,13 +764,16 @@ export type LabConfig = LayoutConfig;
 export interface ArenaLayout extends LayoutConfig {
   name: string;
   description: string;
+  /**
+   * Radius of the plate of dressed stone drawn under the orb, with the orb's clock carved round its edge.
+   * Presentation only: the floor is the same everywhere.
+   */
+  orbDais?: number;
 }
 
 /**
- * The floor is a round slab in the middle with rings of tiles around it, out to the arena radius. Every tile has
- * health; a broken tile drops into the abyss under the arena, and whatever stands on a hole falls with it.
- * Only what strikes the ground hurts tiles (`floorDamage` on ground blasts and leap landings); attacks that travel
- * above the ground (projectiles, melee arcs, novas, channels) only hurt walls, pillars and the rim.
+ * The floor is a round slab in the middle with rings of tiles around it, out to the arena radius. A tile is the unit
+ * a layout paints surfaces in (ice, mud, a conveyor…); the floor itself never changes during a match.
  */
 export interface FloorConfig {
   /** Radius of the round slab in the middle (one tile). */
@@ -825,15 +782,6 @@ export interface FloorConfig {
   rings: number;
   /** Must be even: the layout is then point-symmetric, like everything else in the arena. */
   tilesPerRing: number;
-  hp: number;
-  /** Seconds a broken tile hangs before it drops: the telegraph. It is still solid ground meanwhile. */
-  crumbleTime: number;
-}
-
-/** The wall around the arena, cut into equal sections that break one by one. A gap is a way out: into the abyss. */
-export interface RimConfig {
-  segments: number;
-  hp: number;
 }
 
 export interface ArenaConfig {
@@ -841,7 +789,6 @@ export interface ArenaConfig {
   /** Distance kept between a unit's centre and the arena wall. */
   wallMargin: number;
   floor: FloorConfig;
-  rim: RimConfig;
   /** Where each team stands at the start of a round (index = team). */
   spawns: readonly [Vec2Data, Vec2Data];
   /** Distance between team-mates at the spawn, side by side (2v2). */
@@ -929,7 +876,7 @@ export interface MatchRules {
   energy: { max: number; commandCost: number; perDamage: number; perCompanionDamage: number; passivePerSecond: number };
   /**
    * Knockback into an obstacle or the arena wall. Abilities can add to stun and damage.
-   * `structureDamage` is what the wall, pillar or rim section takes from the body thrown into it.
+   * `structureDamage` is what a crate, a raised wall or a companion lying as cover takes from the body thrown into it.
    */
   slam: { stun: number; damage: number; structureDamage: number; crateImpulse: number };
   /** Area effects reach a target's centre within their radius plus this fraction of the target's radius. */
@@ -986,27 +933,20 @@ export interface MatchRules {
     /** A crate faster than this hurts enemies it touches. */
     crateHitSpeed: number;
     crateHit: OnHit;
-    /** Wood damage per m/s when a crate rams a wall. */
-    crateRamDamagePerSpeed: number;
   };
   /** Touching a bumper kicks a unit `kick` m away; a body shoved into one bounces back `bounce` m instead of slamming. */
   bumper: { kick: number; bounce: number; duration: number };
   /** Extra damage of a slam into a spiked wall. */
   spikes: { slamDamage: number };
   /** Powder barrel (explosive crate): burns `fuse` s once broken, then blows up. */
-  barrel: { fuse: number; radius: number; onHit: OnHit; structureDamage: number; floorRadius: number; floorDamage: number };
+  barrel: { fuse: number; radius: number; onHit: OnHit; structureDamage: number };
   /**
    * The orb is shoved by whatever shoves (an on-hit knockback) and pulled by hooks. It slides `distanceFactor` × the
    * knockback distance (a pull brings it `stopDistance` from the puller), slowing at `friction` m/s², and bounces off
-   * walls (`bounce`: share of the speed kept). It hovers: holes do not matter. Faster than `hitSpeed` it rams the first
+   * walls (`bounce`: share of the speed kept). Faster than `hitSpeed` it rams the first
    * enemy of whoever moved it (`hit`) and keeps `keepAfterHit` of its speed.
    */
   orbPush: { distanceFactor: number; friction: number; bounce: number; hitSpeed: number; hit: OnHit; keepAfterHit: number };
-  /**
-   * A crystal resonator breaking: everyone within `radius` is hit (both teams: it takes no side), structures take
-   * `structureDamage`, and every tile within `floorRadius` takes `floorDamage`.
-   */
-  resonator: { radius: number; onHit: OnHit; structureDamage: number; floorRadius: number; floorDamage: number };
 }
 
 /** Runtime multipliers for feel tuning (training mode panel). 1 everywhere in real matches. */

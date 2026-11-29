@@ -17,7 +17,7 @@ const BACK = FROM.clone().normalize();
 const ROCK_SIZE = 0.95;
 /** The flame starts a little behind the rock, so the rock itself stays visible at its head. */
 const TRAIL = { width: 1.05, length: 10, behind: 0.55 };
-/** Seconds: the fireball, the cracks in the floor (shorter than the floor's crumble). */
+/** Seconds: the fireball, the cracks in the floor. */
 const DOME_TIME = 0.6;
 const CRATER_TIME = 1.4;
 
@@ -216,7 +216,7 @@ export class Meteor {
     kit.wave(x, z, r * 0.5, r * 1.9, 0.38, col[0], 0.95);
     kit.wave(x, z, r * 0.8, r * 2.6, 0.65, [1, 0.9, 0.7], 0.7, false);
 
-    // Cracks glowing in the floor, cooling down (gone before the tiles crumble), over a dark scorch.
+    // Cracks glowing in the floor, cooling down, over a dark scorch.
     kit.decal(x, z, r * 0.85, flatMat(0x1a0a06, { opacity: 0.55 }), CRATER_TIME, 0.022, 0.5);
     const crackMat = flatMat(HOT, { additive: true, map: tex().cracks });
     const lava = color(col[0]);

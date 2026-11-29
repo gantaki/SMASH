@@ -31,8 +31,6 @@ export const KILL_CAM = {
   distance: { min: 8.5, max: 13, base: 7.5, perMeterApart: 0.9 },
   /** Height the camera looks at: chest level. */
   lookHeight: 1.3,
-  /** A fall into the abyss is watched from above, looking down at the hole the body goes into. */
-  fall: { height: 6.5, lookHeight: -1.5 },
   /** Killer and victim are framed together when this close; otherwise the camera stays on the victim. */
   pairRange: 6.5,
   /** Slow push-in and drift around the scene while it plays. */
@@ -59,10 +57,10 @@ export interface KillShot {
 
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 
-/** Picks a side-on camera position with a clear view of the victim. `fell`: the victim went into the abyss. */
-export function frameKill(state: MatchState, victim: Unit, killer: Unit | undefined, fell = false): KillShot {
-  const height = fell ? KILL_CAM.fall.height : KILL_CAM.height;
-  const lookHeight = fell ? KILL_CAM.fall.lookHeight : KILL_CAM.lookHeight;
+/** Picks a side-on camera position with a clear view of the victim. */
+export function frameKill(state: MatchState, victim: Unit, killer: Unit | undefined): KillShot {
+  const height = KILL_CAM.height;
+  const lookHeight = KILL_CAM.lookHeight;
   let dx = Math.sin(victim.face);
   let dz = Math.cos(victim.face);
   let span = 2.5;
@@ -188,16 +186,10 @@ export function planKillCam(replay: Replay): KillCam | null {
   if (replay.inputs.length < 2) return null;
   const end = structuredClone(replay.start);
   const lastHitBy = new Map<number, number>();
-  const fell = new Set<number>();
   let victimId = -1;
   for (const inputs of replay.inputs) {
     for (const e of step(end, inputs)) {
       if (e.t === "damage" && e.targetKind === "champion") lastHitBy.set(e.target, e.source);
-      if (e.t === "fall") {
-        fell.add(e.unit);
-        // Whoever shoved or dragged the victim in is the killer, even if the hit itself landed before the replay starts.
-        if (e.by >= 0) lastHitBy.set(e.unit, e.by);
-      }
       // The last one to go down is the one that decided the round (in 2v2 a team-mate may have fallen a moment before).
       if (e.t === "death") victimId = e.unit;
     }
@@ -205,5 +197,5 @@ export function planKillCam(replay: Replay): KillCam | null {
   const victim = end.units.find((u) => u.id === victimId);
   if (!victim) return null;
   const killer = end.units.find((u) => u.id === lastHitBy.get(victimId));
-  return new KillCam(replay, frameKill(end, victim, killer, fell.has(victimId)));
+  return new KillCam(replay, frameKill(end, victim, killer));
 }

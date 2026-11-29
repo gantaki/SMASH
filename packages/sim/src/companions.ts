@@ -4,7 +4,7 @@
 import { arena, getChampion, rules, type CompanionDef, type OnHit } from "@smash/content";
 import { applyOnHit, hurt, movable, moveForced } from "./combat.ts";
 import type { Ctx } from "./context.ts";
-import { nearestSafe, rimPenetration, safeAt } from "./floor.ts";
+import { wallPenetration } from "./floor.ts";
 import { clearLine, obstaclePenetration, reach } from "./geometry.ts";
 import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile } from "./projectiles.ts";
@@ -16,8 +16,6 @@ const SLIDE_TIME = 0.6;
 const TURN_RATE = 12;
 /** A companion that has not reached its point in this many times the direct trip (plus a second) gives up: the way is cut off. */
 const GO_PATIENCE = 2;
-/** How far ahead of its centre a rolling companion looks for the edge of a hole (less than the gap kept to the arena wall). */
-const ROLL_LOOK = 0.3;
 /** Room a flying companion keeps between itself and an obstacle it was sent onto: the pad of the line-of-sight test. */
 const SIGHT_PAD = 0.4;
 /** Extra reach when a rolling companion runs into someone. */
@@ -46,12 +44,6 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   const cmd = def.command;
   if (c.dead) {
     resetCompanion(c, owner);
-    // A walking companion does not appear over a hole.
-    if (!def.flying && !safeAt(state, c.x, c.z)) {
-      const p = safeAt(state, owner.x, owner.z) ? owner : (nearestSafe(state, owner.x, owner.z) ?? owner);
-      c.x = p.x;
-      c.z = p.z;
-    }
     ctx.events.push({ t: "companionSummon", unit: c.id, x: c.x, z: c.z });
   }
   let t = reach(owner, aim, cmd.maxRange);
@@ -72,8 +64,6 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
     c.modeTime = cmd.windup;
     c.face = Math.atan2(c.rollX, c.rollZ);
   } else {
-    // A walking companion sent onto a hole goes to the nearest floor instead.
-    if (!def.flying && !safeAt(state, t.x, t.z)) t = nearestSafe(state, t.x, t.z) ?? t;
     // A flying one can hold a point over anything, but from inside a wall or a pillar it would see nothing: it
     // takes the nearest spot beside it.
     if (def.flying) {
@@ -176,7 +166,7 @@ function pushOut(ctx: Ctx, c: CompanionUnit, flying: boolean): Vec2 {
       nz += pen.nz;
     }
   }
-  const wall = rimPenetration(ctx.state, c.x, c.z, arena.wallMargin);
+  const wall = wallPenetration(c.x, c.z, arena.wallMargin);
   if (wall) {
     c.x += wall.nx * wall.depth;
     c.z += wall.nz * wall.depth;
@@ -197,10 +187,6 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
   // Knocked on by its owner: the cover time it had left runs on while it rolls.
   if (c.coverLeft > 0) c.coverLeft = Math.max(0, c.coverLeft - ctx.dt);
   const step = Math.min(c.travel, cmd.speed * ctx.state.tuning.moveSpeed * statusSpeedFactor(c) * ctx.dt);
-  // Like any walking companion it does not go off the floor by itself: at the edge of a hole it stops.
-  if (safeAt(ctx.state, c.x, c.z) && !safeAt(ctx.state, c.x + c.rollX * (step + ROLL_LOOK), c.z + c.rollZ * (step + ROLL_LOOK))) {
-    return rest(ctx, c, cmd.coverTime);
-  }
   c.x += c.rollX * step;
   c.z += c.rollZ * step;
   c.travel -= step;
@@ -250,7 +236,6 @@ function well(ctx: Ctx, c: CompanionUnit, def: CompanionDef, owner: ChampionUnit
     const move = Math.min(d - WELL_STOP, cmd.unitPull * ctx.dt);
     e.x += (dx / d) * move;
     e.z += (dz / d) * move;
-    e.draggedBy = owner.id;
   }
   for (const o of ctx.state.obstacles) {
     if (o.kind !== "crate" || !o.alive) continue;
@@ -436,26 +421,6 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
     }
   }
   if (c.slideTime > 0) c.slideTime -= dt;
-
-  // A walking companion never steps off the floor by itself (it can still be thrown off, or have the floor drop
-  // from under it). It walks along the edge of the hole until the way is clear, or gives up there.
-  if (!def.flying && !safeAt(state, c.x, c.z) && safeAt(state, ox, oz)) {
-    c.x = ox;
-    c.z = oz;
-    if (stepLen > 0) {
-      for (const k of [1, -1]) {
-        const px = ox - sz * k * stepLen;
-        const pz = oz + sx * k * stepLen;
-        if (!safeAt(state, px, pz)) continue;
-        c.x = px;
-        c.z = pz;
-        pushOut(ctx, c, false);
-        break;
-      }
-    }
-    // A command to a spot it cannot reach ends at the edge.
-    if (c.mode === "go" && c.x === ox && c.z === oz) return leave(ctx, c);
-  }
 
   const mx = c.x - ox;
   const mz = c.z - oz;

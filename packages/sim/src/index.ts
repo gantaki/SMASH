@@ -28,6 +28,6 @@ export {
 } from "./status.ts";
 export { blocker, clearLine, hitsSolid, obstacleDistance, obstaclePenetration, polylineDistance, reach, resolveSolid, tall, wallBehind } from "./geometry.ts";
 export { blocksSight, hiddenInGrass, pointVisibleTo, sightLine, trapVisibleTo, veiledFrom, visibleTo, watchers } from "./vision.ts";
-export { floorTiles, rimArc, rimSegmentAt, safeAt, solidAt, tileAt, tileSolid, type FloorTile } from "./floor.ts";
-export { labOn, layoutIdOf, padsOf, portalsOf, surfaceAt, surfaceOfTile, tileFlow, tileMaxHp, type LayoutId } from "./surfaces.ts";
+export { floorTiles, tileAt, type FloorTile } from "./floor.ts";
+export { labOn, layoutIdOf, padsOf, portalsOf, surfaceAt, surfaceOfTile, tileFlow, type LayoutId } from "./surfaces.ts";
 export { runBotMatch, type BotMatchOptions, type MatchResult } from "./headless.ts";
