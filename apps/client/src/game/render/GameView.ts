@@ -29,15 +29,13 @@ import { Overlay } from "./Overlay.ts";
 import { Particles } from "./Particles.ts";
 import { Floor } from "./Floor.ts";
 import { RAGDOLL, blowOf, fallImpulse, impulseFor, type Blow, type RagdollWorld } from "./Ragdoll.ts";
-import { SpineBillboard } from "./SpineBillboard.ts";
+import { SpineFx } from "./SpineFx.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
 import { charactersLoaded, preloadCharacters } from "./characters.ts";
 import { World } from "./World.ts";
 
 const DEG = Math.PI / 180;
 const CAMERA = { fov: 45, height: 26, back: 12.5, lookAhead: 0.28, lookAheadMax: 6, follow: 5 };
-/** Spine pixels per meter for BoneGyre hit effects (GAME_DESIGN §6). */
-const SPINE_PX_PER_M = 175;
 const TELEPORT_DISTANCE = 3;
 /**
  * Online guest: when a snapshot corrects the prediction, units glide to where they really are instead of jumping.
@@ -74,7 +72,8 @@ export class GameView {
   /** Enemy units the fog of war hides from the viewer right now. */
   private readonly hidden = new Set<number>();
   private readonly overlay: Overlay;
-  private readonly ink: SpineBillboard;
+  /** Spine effects (BoneGyre exports), played by the ids in ability data (`vfx`). */
+  private readonly spine: SpineFx;
   private readonly champs = new Map<number, ChampionView>();
   private readonly pets = new Map<number, CompanionView>();
   private readonly prev = new Map<number, Pose>();
@@ -161,8 +160,8 @@ export class GameView {
     this.reticle.add(rr, rd);
     scene.add(this.reticle);
 
-    this.ink = new SpineBillboard(scene, "/vfx/ink_blade_hit", "ink_blade_hit", SPINE_PX_PER_M, 0.05);
-    this.ink.load().catch((err) => console.warn("Ink Blade Hit failed to load; falling back to sparks", err));
+    this.spine = new SpineFx(scene);
+    this.spine.load().catch((err) => console.warn("Spine effects failed to load; falling back to particles", err));
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas);
@@ -336,7 +335,7 @@ export class GameView {
     this.fx.clear();
     this.particles.clear();
     this.overlay.clearFloats();
-    this.ink.clear();
+    this.spine.clear();
     for (const stop of this.castSounds.values()) stop();
     this.castSounds.clear();
     // Time may be about to rewind (kill cam): hits remembered from the future would be wrong.
@@ -469,7 +468,7 @@ export class GameView {
     this.reticle.visible = !this.orbit && !this.shot && (state.phase === "fight" || state.phase === "countdown");
     this.reticle.position.set(aim.x, 0.05, aim.z);
 
-    this.ink.update(this.camera, dt);
+    this.spine.update(this.camera, dt);
     // The off-screen arrow points at the nearest enemy still standing.
     const enemy = state.units
       .filter((u): u is ChampionUnit => u.kind === "champion" && u.team !== this.viewerTeam && !u.dead && !this.hidden.has(u.id))
@@ -506,7 +505,7 @@ export class GameView {
     this.fx.clear();
     this.particles.clear();
     this.overlay.clearFloats();
-    this.ink.clear();
+    this.spine.clear();
     this.prev.clear();
     this.drift.clear();
     this.snapshot(state);
@@ -604,14 +603,18 @@ export class GameView {
           const dz = Math.cos(face);
           if (a.kind === "cone") {
             fx.cone(e.x, e.z, face, a.range, a.halfAngleDeg * DEG, e.empowered ? 0xfff0a0 : a.color, e.empowered ? 0.75 : 0.55);
-            const half = a.halfAngleDeg * DEG;
-            for (let i = 0; i < 14; i++) {
-              const ang = face + rand(-half, half);
-              p.emit(e.x + Math.sin(ang) * a.range * 0.8, 1, e.z + Math.cos(ang) * a.range * 0.8, { spd: 2.4, col: col[0], col2: col[1], life: 0.32, size: 0.34 });
+            // The swing itself: its own effect, or a sprinkle of sparks along the arc.
+            if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz, e.empowered)) {
+              const half = a.halfAngleDeg * DEG;
+              for (let i = 0; i < 14; i++) {
+                const ang = face + rand(-half, half);
+                p.emit(e.x + Math.sin(ang) * a.range * 0.8, 1, e.z + Math.cos(ang) * a.range * 0.8, { spd: 2.4, col: col[0], col2: col[1], life: 0.32, size: 0.34 });
+              }
             }
           } else if (a.kind === "projectile" || a.kind === "chargeShot") {
-            // Muzzle flash.
-            p.emit(e.x + dx * 0.9, 1.15, e.z + dz * 0.9, { n: a.visual.heavy ? 22 : 10, spd: a.visual.heavy ? 5 : 3.5, dx, dz, cone: 0.45, col: col[0], col2: col[1], life: 0.3, size: a.visual.heavy ? 0.6 : 0.4 });
+            // Muzzle flash: the ability's own release effect, or sparks.
+            if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz))
+              p.emit(e.x + dx * 0.9, 1.15, e.z + dz * 0.9, { n: a.visual.heavy ? 22 : 10, spd: a.visual.heavy ? 5 : 3.5, dx, dz, cone: 0.45, col: col[0], col2: col[1], life: 0.3, size: a.visual.heavy ? 0.6 : 0.4 });
             fx.light(e.x + dx, 1.4, e.z + dz, a.color, a.visual.heavy ? 90 : 40, 0.2);
           } else if (a.kind === "recoil") {
             // The spray in front, the kick of it sending Quill back.
@@ -676,7 +679,13 @@ export class GameView {
           const owner = state.units.find((u) => u.kind === "champion" && u.team === e.team);
           const col = this.palette(owner, state);
           if (e.reason === "hit") {
-            fx.boom(e.x, e.z, e.heavy ? 1.7 : 0.75, col, a?.color ?? 0xffa050);
+            // An ability with a hit effect of its own plays it along the flight: from whoever threw it to here.
+            const from = (a && state.units.find((u) => u.team === e.team && abilityOwner(u, a.id))) || owner;
+            const fdx = from ? e.x - from.x : 0;
+            const fdz = from ? e.z - from.z : 0;
+            const fd = Math.hypot(fdx, fdz);
+            if (!(fd > 0 && this.spine.play(a?.vfx?.hit, this.camera, e.x, e.z, fdx / fd, fdz / fd)))
+              fx.boom(e.x, e.z, e.heavy ? 1.7 : 0.75, col, a?.color ?? 0xffa050);
             this.shakeAt(e.x, e.z, e.heavy ? 0.22 : 0.06);
             this.sound(a?.sfx?.hit ?? "fire_hit", e.x, e.z, e.heavy ? 1 : 0.8);
           } else if (e.reason === "swallowed") {
@@ -810,9 +819,7 @@ export class GameView {
           const dx = t.x - s.x;
           const dz = t.z - s.z;
           const d = Math.hypot(dx, dz) || 1;
-          const played =
-            a?.vfx?.onHit === "ink_blade_hit" && this.ink.play(this.camera, t.x - (dx / d) * 0.35, 1.25, t.z - (dz / d) * 0.35, dx, dz, e.empowered ? 1.3 : 1);
-          if (!played) p.emit(t.x, 1.1, t.z, { n: 14, spd: 4, dx: dx / d, dz: dz / d, cone: 0.6, col: SPARK[0], col2: SPARK[1], life: 0.3, size: 0.36 });
+          if (!this.spine.play(a?.vfx?.hit, this.camera, t.x, t.z, dx / d, dz / d, e.empowered)) p.emit(t.x, 1.1, t.z, { n: 14, spd: 4, dx: dx / d, dz: dz / d, cone: 0.6, col: SPARK[0], col2: SPARK[1], life: 0.3, size: 0.36 });
           this.sound(a?.sfx?.hit, t.x, t.z);
           this.shakeAt(t.x, t.z, e.empowered ? 0.2 : 0.08);
           break;

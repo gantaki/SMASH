@@ -62,7 +62,7 @@ packages/
   protocol/    client/server message types
 assets/
   art/         champion portraits, select tiles, ability and interface icons
-  vfx/         Spine exports (Ink Blade Hit)
+  vfx/         Spine exports (Grakk FX; Ink Blade Hit for the prototype)
   sfx/         sound effects (mp3)
   music/       battle music loops (ogg)
   characters/  glTF characters (M3)

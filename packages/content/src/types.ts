@@ -77,6 +77,15 @@ export interface AbilitySfx {
   hit?: string;
 }
 
+/**
+ * Spine effect ids resolved by the client (apps/client/src/game/render/vfx/spineManifest.ts): `fire` when the
+ * ability goes off, at the caster; `hit` where it lands on a target. Without one the client draws plain particles.
+ */
+export interface AbilityVfx {
+  fire?: string;
+  hit?: string;
+}
+
 interface AbilityCommon {
   id: string;
   name: string;
@@ -99,8 +108,7 @@ interface AbilityCommon {
   /** Ability color for telegraph fills, particles and UI. */
   color: string;
   sfx?: AbilitySfx;
-  /** Presentation ids, resolved by the client. */
-  vfx?: { onHit?: string };
+  vfx?: AbilityVfx;
 }
 
 /** What a projectile does when it touches the caster's own companion. */
