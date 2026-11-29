@@ -5,6 +5,7 @@ import { knock } from "./combat.ts";
 import { hasStatus, setStatus, statusOf } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
+import { lendHarpoon } from "./testHarpoon.ts";
 import {
   TICK_DT,
   championOfTeam,
@@ -292,6 +293,7 @@ describe("mechanics lab", () => {
     });
 
     it("a hooked crate on ice still stops in front of the caster", () => {
+      onTestFinished(lendHarpoon());
       const s = labScene("grakk");
       const crate = s.state.obstacles.find((o) => o.kind === "crate" && !o.explosive && surfaceAt(s.state, o.x, o.z) === surfaces.ice)!;
       // From the south, clear of the portal north-east of the crate.

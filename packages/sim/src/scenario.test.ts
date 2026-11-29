@@ -1,5 +1,5 @@
 // Scripted scenarios: each gameplay rule gets a small deterministic situation (CLAUDE.md rule 5).
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { arena, boulder, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, type Ability, type AbilitySlot, type Champion } from "@smash/content";
 import {
   TICK_DT,
@@ -32,6 +32,7 @@ import {
   type PlayerInput,
   type SimEvent,
 } from "./index.ts";
+import { lendHarpoon } from "./testHarpoon.ts";
 
 interface Scene {
   state: MatchState;
@@ -390,7 +391,8 @@ describe("projectiles", () => {
     expect(of(ev, "projectileSpawn").filter((e) => e.owner === s.a.id)).toHaveLength(4);
   });
 
-  it("pull Grakk to his Hound when the Harpoon hits it", () => {
+  it("pull Grakk to his Hound when a hook (the Harpoon) hits it", () => {
+    onTestFinished(lendHarpoon());
     const s = scene("grakk", "pyra", { companions: true });
     place(s.a, 0, 14);
     place(s.b, 14, -10);
@@ -401,6 +403,38 @@ describe("projectiles", () => {
     s.press(0, "secondary", 0, 8);
     s.run(1.2);
     expect(Math.hypot(s.a.x - hound.x, s.a.z - hound.z)).toBeLessThan(2.2);
+  });
+
+  it("Grakk's Axe Throw hits for its damage and a fading slow, and pulls nothing", () => {
+    const axe = grakk.abilities.secondary!;
+    if (axe.kind !== "projectile") throw new Error("expected a projectile");
+    const slow = axe.onHit.status?.find((st) => st.id === "slow");
+    expect(slow?.fading).toBe(true);
+    expect(axe.hook).toBeFalsy();
+    expect(axe.onHit.pull).toBeUndefined();
+    const s = scene("grakk", "pyra");
+    place(s.a, 0, 14);
+    place(s.b, 0, 7);
+    s.press(0, "secondary", 0, 7);
+    const ev = s.run(axe.castTime! + 7 / axe.speed + 0.1);
+    expect(of(ev, "damage").filter((e) => e.target === s.b.id).map((e) => e.amount)).toEqual([axe.onHit.damage]);
+    expect(statusOf(s.b, "slow")?.fading).toBe(true);
+    expect(currentSlow(s.b)).toBeGreaterThan(slow!.amount! * 0.8);
+    // Not dragged in: a hook would have left her 1.5 m from Grakk.
+    expect(s.a.z - s.b.z).toBeGreaterThan(5);
+  });
+
+  it("Grakk's Axe Throw through his own Hound flies on: it does not pull him to it", () => {
+    const s = scene("grakk", "pyra", { companions: true });
+    place(s.a, 0, 14);
+    place(s.b, 14, -10);
+    const hound = out(companionOf(s.state, s.a)!);
+    hound.mode = "cover";
+    hound.modeTime = 99;
+    place(hound, 0, 8);
+    s.press(0, "secondary", 0, 8);
+    s.run(1.2);
+    expect(Math.hypot(s.a.x, s.a.z - 14)).toBeLessThan(0.5);
   });
 });
 
@@ -492,6 +526,21 @@ describe("damage events", () => {
 });
 
 describe("melee and control", () => {
+  it("Cleave is a narrow chop: it hits straight ahead at full reach, not 45° off the aim", () => {
+    const cleave = grakk.abilities.primary!;
+    if (cleave.kind !== "cone") throw new Error("expected a cone");
+    const hits = (angle: number, dist: number) => {
+      const s = scene("grakk", "pyra");
+      place(s.a, -5, 10);
+      place(s.b, -5 + Math.sin(angle) * dist, 10 + Math.cos(angle) * dist);
+      s.press(0, "primary", -5, 20);
+      s.run(cleave.castTime! + 0.1);
+      return s.b.hp < s.b.maxHp;
+    };
+    expect(hits(0, cleave.range)).toBe(true);
+    expect(hits(Math.PI / 4, 2)).toBe(false);
+  });
+
   it("Cleave hits what is in front of Grakk, not behind him", () => {
     const s = scene("grakk", "pyra");
     place(s.a, 0, 14);
@@ -875,6 +924,7 @@ describe("destructible arena", () => {
   });
 
   it("a pull flies over a hole: only a pull that ends in one is a fall", () => {
+    onTestFinished(lendHarpoon());
     const h = scene("grakk", "pyra");
     place(h.a, -5, 1);
     place(h.b, -5, 9);

@@ -12,6 +12,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
+import { keep, share } from "./gfx.ts";
 import { toonFrom } from "./toon.ts";
 import type { Gait } from "./animator.ts";
 
@@ -81,9 +82,9 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       abilities: {
         // The chop starts with the axe raised overhead; the axe meets the ground at frame 12 of 21 (clip_review.py).
         "grakk.cleave": { clip: "attack", strike: 0.57 },
-        // Cut and measured with clip_review.py: the shield's push and the harpoon's fling come halfway.
+        // Cut and measured with clip_review.py: the shield's push and the over-shoulder throw's release come halfway.
         "grakk.shieldBash": { clip: "bash", strike: 0.5 },
-        "grakk.harpoon": { clip: "cast", strike: 0.52 },
+        "grakk.axeThrow": { clip: "cast", strike: 0.52 },
         "grakk.leap": "leap",
         // The axe swung out wide, held while the view spins the body for the whole Whirlwind.
         "grakk.whirlwind": { clip: "spin", hold: true },
@@ -193,6 +194,14 @@ export function modelAnim(id: string): ModelAnim | undefined {
 }
 
 const cache = new Map<string, { scene: THREE.Object3D; clips: THREE.AnimationClip[] }>();
+
+/**
+ * Props cut from a champion's model (tools/characters/extract_prop.py), served from assets/characters/<id>.glb: a
+ * thrown weapon drawn as the one in hand (a projectile's `visual.prop`). Laid out for flight: the long axis along +z,
+ * flat in XZ, the origin at the centre of mass.
+ */
+const PROP_IDS = ["grakk_axe"] as const;
+const props = new Map<string, { scene: THREE.Object3D; length: number }>();
 let loading: Promise<void> | null = null;
 let loaded = false;
 
@@ -205,8 +214,25 @@ export function charactersLoaded(): boolean {
 export function preloadCharacters(): Promise<void> {
   loading ??= (async () => {
     const loader = new GLTFLoader();
-    await Promise.all(
-      MODEL_IDS.map(async (id) => {
+    const loadProp = async (id: string) => {
+      try {
+        const gltf = await loader.loadAsync(`/characters/${id}.glb`);
+        // Shared by every copy: discard() of a projectile's view must leave them alone.
+        gltf.scene.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          share(mesh.geometry);
+          mesh.material = keep(toonFrom(mesh.material as THREE.Material));
+        });
+        const size = new THREE.Box3().setFromObject(gltf.scene).getSize(new THREE.Vector3());
+        props.set(id, { scene: gltf.scene, length: Math.max(size.x, size.z) });
+      } catch (err) {
+        console.warn(`[characters] ${id}.glb not loaded`, err);
+      }
+    };
+    await Promise.all([
+      ...PROP_IDS.map(loadProp),
+      ...MODEL_IDS.map(async (id) => {
         try {
           const gltf = await loader.loadAsync(`/characters/${id}.glb`);
           // The model's PBR materials become the inked cel look every champion uses (toon.ts).
@@ -219,10 +245,19 @@ export function preloadCharacters(): Promise<void> {
           console.warn(`[characters] ${id}.glb not loaded, using the placeholder`, err);
         }
       }),
-    );
+    ]);
     loaded = true;
   })();
   return loading;
+}
+
+/** A copy of a prop scaled to `length` meters (its long axis), or null when it is not loaded (yet). */
+export function propModel(id: string, length: number): THREE.Object3D | null {
+  const src = props.get(id);
+  if (!src) return null;
+  const copy = src.scene.clone();
+  copy.scale.setScalar(length / src.length);
+  return copy;
 }
 
 /**

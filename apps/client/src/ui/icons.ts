@@ -9,6 +9,8 @@ export const ABILITY_ICONS: Record<string, string> = {
   meteor: '<circle cx="15" cy="15" r="5"/><path d="M3 3l8.5 8.5M8 3l6 6M3 8l6 6"/>',
   cleave: '<path d="M3 15c3-7 15-7 18 0"/><path d="M16 8.5l5 6.5-7 .5"/>',
   hook: '<path d="M3 21l9-9"/><path d="M12 12V7a4 4 0 1 1 8 0v2l-3-2"/>',
+  // A thrown axe: the haft tipped over, the blade at its head, and the arc it tumbles along.
+  axethrow: '<path d="M8 20l8-8"/><path d="M13 9c2-3 6-3 8-1-1 2-4 4-6 3z"/><path d="M3 12c1-5 5-8 9-8"/>',
   leap: '<path d="M3 18c2-9 16-9 18 0"/><path d="M15 16l6 2 1-6"/><path d="M7 21h10"/>',
   bash: '<path d="M6 4h12v9c0 4-3 6-6 7-3-1-6-3-6-7z"/><path d="M12 8v6M9 11h6"/>',
   counter: '<circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/>',
