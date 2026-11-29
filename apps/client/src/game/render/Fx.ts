@@ -2,7 +2,8 @@
 // Readability rules (GAME_DESIGN §2): outline = team colour, fill = ability colour, fill progress = time left.
 
 import * as THREE from "three";
-import { abilityById, getChampion, type Ability } from "@smash/content";
+import { abilityById, getChampion, type Ability, type ChannelAbility } from "@smash/content";
+import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
 import { chargeLevel, companionPushOf, liftTarget, reach, stanceAbility, statusTime, swapTarget, trapVisibleTo, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
@@ -11,7 +12,6 @@ import { Kit } from "./vfx/kit.ts";
 import { Maelstrom } from "./vfx/Maelstrom.ts";
 import { Meteor } from "./vfx/Meteor.ts";
 import { Ramen } from "./vfx/Ramen.ts";
-import { Whirlwind } from "./vfx/Whirlwind.ts";
 
 const DEG = Math.PI / 180;
 
@@ -28,9 +28,8 @@ interface Transient {
 
 interface ProjectileView {
   group: THREE.Group;
-  /** The halo that pulses as it flies, and its size at rest. A quill has none: the shaft is what is read. */
-  glow?: THREE.Mesh;
-  glowScale: THREE.Vector3;
+  /** The boiling ball of light a projectile is, with its halo. A quill has none: the shaft is what is read. */
+  core?: ProjectileCore;
   /** Drawn as a quill: turned to the way it flies, with a thinner trail. */
   quill: boolean;
   chain?: THREE.Line;
@@ -115,7 +114,13 @@ export class Fx {
   /** Effects drawn in code (vfx/), on one shared kit. */
   readonly kit: Kit;
   readonly meteor: Meteor;
-  readonly whirl: Whirlwind;
+  /** Called every frame for each champion that is channelling, with where it is drawn: the view hangs the channel's own effect on it. */
+  onChannel: ((unit: number, x: number, z: number, ability: ChannelAbility) => void) | null = null;
+  /**
+   * Called every frame for each projectile in flight, with where it is drawn and its direction (a unit vector).
+   * Returns true when the view draws the projectile's trail itself, so the plain sparks are left out.
+   */
+  onProjectile: ((p: Projectile, x: number, z: number, dx: number, dz: number) => boolean) | null = null;
   readonly maelstrom: Maelstrom;
   readonly colosseum: Colosseum;
   readonly ramen: Ramen;
@@ -149,7 +154,6 @@ export class Fx {
   ) {
     this.kit = new Kit(particles);
     this.meteor = new Meteor(this.kit);
-    this.whirl = new Whirlwind(this.kit);
     this.maelstrom = new Maelstrom(this.kit);
     this.colosseum = new Colosseum(this.kit);
     this.ramen = new Ramen(this.kit);
@@ -247,7 +251,7 @@ export class Fx {
   private makeProjectile(p: Projectile, state: MatchState): ProjectileView {
     const group = new THREE.Group();
     const quill = p.visual.shape === "quill";
-    const glow = quill ? undefined : new THREE.Mesh(G.sphere, basic(p.visual.glow, 0.45, true));
+    const core = quill ? undefined : projectileCore(p.visual.core, p.visual.glow, p.visual.size, p.id);
     if (quill) {
       // A quill, point first along +z (the view turns the group to the flight), from -len/2 to +len/2: mostly its
       // long tip in the glow colour, then a dark band, and a short bone root behind it (under a third of the length).
@@ -267,12 +271,7 @@ export class Fx {
       tip.scale.set(r * 0.9, r * 0.9, len * 0.65);
       tip.position.z = -len * 0.13;
       group.add(shaft, root, band, tip);
-    } else if (glow) {
-      const core = new THREE.Mesh(G.sphere, basic(p.visual.core));
-      core.scale.setScalar(p.visual.size);
-      glow.scale.setScalar(p.visual.size * 2.6);
-      group.add(core, glow);
-    }
+    } else if (core) group.add(core.group);
     // Ground marker: the hitbox, in the owner's team colour.
     const marker = new THREE.Mesh(G.circle, basic(this.teamColor(p.team), 0.3));
     marker.scale.setScalar(p.radius);
@@ -286,8 +285,7 @@ export class Fx {
     const champ = owner?.kind === "champion" ? getChampion(owner.champion) : undefined;
     const view: ProjectileView = {
       group,
-      glow,
-      glowScale: glow?.scale.clone() ?? new THREE.Vector3(),
+      core,
       quill,
       col: champ ? [rgb(champ.particles[0]), rgb(champ.particles[1])] : [rgb(p.visual.glow), rgb(p.visual.glow)],
       heavy: !!p.visual.heavy,
@@ -593,11 +591,16 @@ export class Fx {
       if (!v) this.projectiles.set(p.id, (v = this.makeProjectile(p, state)));
       const q = pos(p);
       v.group.position.set(q.x, 1.15, q.z);
-      const pulse = 1 + Math.sin(time * 30 + p.id) * 0.08;
-      v.glow?.scale.copy(v.glowScale).multiplyScalar(pulse);
-      // A quill points the way it flies (a bounce or a reflection turns it).
+      const speed = Math.hypot(p.vx, p.vz) || 1;
+      // A quill points the way it flies (a bounce or a reflection turns it). A core is a head, longer along its
+      // flight; what trails behind it is the view's (a Spine loop) or sparks.
       if (v.quill) v.group.rotation.y = Math.atan2(p.vx, p.vz);
-      if (dt > 0) {
+      else if (v.core) {
+        v.core.group.rotation.y = Math.atan2(p.vx, p.vz);
+        v.core.update(time);
+      }
+      const trailed = this.onProjectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed) ?? false;
+      if (dt > 0 && !trailed) {
         // A quill leaves a wisp a little longer than itself, not a streak across the floor: the shaft is what is read.
         if (v.quill) this.particles.emit(q.x, 1.15, q.z, { n: 1, spd: 0.2, col: v.col[0], col2: v.col[1], life: v.heavy ? QUILL_WISP * 1.3 : QUILL_WISP, size: v.heavy ? 0.16 : 0.11, jit: 0.03 });
         else this.particles.emit(q.x, 1.15, q.z, { n: v.heavy ? 4 : 2, spd: 0.5, col: v.col[0], col2: v.col[1], life: v.heavy ? 0.5 : 0.3, size: v.heavy ? 0.65 : 0.36, jit: 0.15 });
@@ -614,6 +617,7 @@ export class Fx {
       }
     }
     this.prune(this.projectiles, seen, (v) => {
+      v.core?.dispose();
       if (v.chain) {
         this.group.remove(v.chain);
         v.chain.geometry.dispose();
@@ -780,15 +784,13 @@ export class Fx {
           if (!v) this.channels.set(u.id, (v = this.makeArea(a.radius, u.team, a.color, false)));
           v.group.position.set(p.x, 0.035, p.z);
           v.group.rotation.y = time * 6;
-          const pal = this.paletteOf(state, u.id, a.color);
-          this.whirl.spin(u.id, p.x, p.z, a.radius, dt, pal.col, a.color);
+          this.onChannel?.(u.id, p.x, p.z, a);
         }
       }
     }
     this.prune(this.casts, seen);
     this.prune(this.leaps, leaping);
     this.prune(this.channels, channelling);
-    this.whirl.retain(channelling);
 
     // Bracing: the area that will be thrown back, filling up as the moment comes.
     seen.clear();
@@ -932,10 +934,13 @@ export class Fx {
     const none = new Set<number>();
     for (const f of this.transients) discard(this.group, f.mesh);
     this.transients.length = 0;
-    this.prune(this.projectiles, none, (v) => v.chain && this.group.remove(v.chain));
+    this.prune(this.projectiles, none, (v) => {
+      v.core?.dispose();
+      if (v.chain) this.group.remove(v.chain);
+    });
     this.prune(this.grounds, none);
     this.kit.clear();
-    for (const e of [this.meteor, this.whirl, this.maelstrom, this.colosseum, this.ramen]) e.clear();
+    for (const e of [this.meteor, this.maelstrom, this.colosseum, this.ramen]) e.clear();
     this.prune(this.zones, none);
     this.prune(this.traps, none);
     this.prune(this.casts, none);

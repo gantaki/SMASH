@@ -1,6 +1,8 @@
 # Ink Blade Hit
 
-Hit effect for Grakk's Cleave. Authored in BoneGyre, exported as Spine 4.2.
+The first hit effect for Grakk's Cleave. Authored in BoneGyre, exported as Spine 4.2.
+
+**Only the prototype (`prototype/index.html`) still loads it.** The game uses `assets/vfx/grakk_fx/` instead.
 
 | File | Notes |
 |---|---|
@@ -15,7 +17,7 @@ The original `.atlas` was not exported with the PNG. `ink_blade_hit.atlas` was r
 
 Replace it with the real export from BoneGyre when possible.
 
-## In game
+## In the prototype
 
 - Plays at the hit point, 0.35 m in front of the target, 1.25 m high, camera-facing, mirrored to the strike direction.
 - Scale: 175 Spine px = 1 m; ×1.3 for the empowered Cleave.

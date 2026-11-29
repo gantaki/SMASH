@@ -3282,7 +3282,8 @@ describe("Quill", () => {
 
   it("Back Drop: a leap that comes down on the quills, throws everyone around away and cracks the floor", () => {
     const s = scene("quill", "grakk");
-    place(s.a, -6, -6);
+    // Within the Back Drop's reach of where he aims.
+    place(s.a, -6, -drop.maxRange + 0.5);
     place(s.b, -6, 1);
     // He comes down a metre short of Grakk, who is thrown on, away from where he landed.
     s.press(0, "e", -6, 0);

@@ -10,6 +10,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@esotericsoftware/spine-core": "4.2.120",
     "@smash/content": "workspace:*",
     "@smash/protocol": "workspace:*",
     "@smash/sim": "workspace:*",

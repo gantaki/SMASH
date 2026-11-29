@@ -1,0 +1,73 @@
+
+pyra_fx.png
+size: 779,1707
+filter: Linear,Linear
+pma: false
+smash_pyra_fx/n_cracks
+  bounds: 0,0,495,512
+smash_pyra_fx/n_ring_0
+  bounds: 497,0,256,256
+smash_pyra_fx/n_ring_1
+  bounds: 0,514,256,256
+smash_pyra_fx/n_ring_2
+  bounds: 258,514,256,256
+smash_pyra_fx/n_ring_3
+  bounds: 516,514,256,256
+smash_pyra_fx/n_ring_4
+  bounds: 0,772,256,256
+smash_pyra_fx/n_ring_5
+  bounds: 258,772,256,256
+smash_pyra_fx/n_ring_6
+  bounds: 516,772,256,256
+smash_pyra_fx/n_ring_7
+  bounds: 0,1030,256,256
+smash_pyra_fx/n_ring_8
+  bounds: 258,1030,256,256
+smash_pyra_fx/n_ring_9
+  bounds: 516,1030,256,256
+smash_pyra_fx/n_core
+  bounds: 0,1288,234,234
+smash_pyra_fx/n_glow
+  bounds: 236,1288,124,124
+smash_pyra_fx/n_fog
+  bounds: 362,1288,117,118
+smash_pyra_fx/p_fireball_02
+  bounds: 481,1288,96,101
+smash_pyra_fx/n_glim
+  bounds: 579,1288,100,100
+smash_pyra_fx/p_fireball_03
+  bounds: 681,1288,91,98
+smash_pyra_fx/p_fireball_01
+  bounds: 0,1524,90,98
+smash_pyra_fx/p_fireball_07
+  bounds: 92,1524,106,96
+smash_pyra_fx/p_fireball_04
+  bounds: 200,1524,94,93
+smash_pyra_fx/p_fireball_06
+  bounds: 296,1524,101,92
+smash_pyra_fx/p_fireball_00
+  bounds: 399,1524,97,91
+smash_pyra_fx/p_fireball_05
+  bounds: 498,1524,95,90
+smash_pyra_fx/p_flame_04
+  bounds: 595,1524,42,85
+smash_pyra_fx/p_flame_07
+  bounds: 639,1524,48,82
+smash_pyra_fx/p_flame_01
+  bounds: 689,1524,47,82
+smash_pyra_fx/p_flame_05
+  bounds: 738,1524,39,82
+smash_pyra_fx/p_flame_00
+  bounds: 0,1624,52,81
+smash_pyra_fx/p_flame_08
+  bounds: 54,1624,52,81
+smash_pyra_fx/p_flame_06
+  bounds: 108,1624,47,81
+smash_pyra_fx/p_flame_02
+  bounds: 157,1624,46,77
+smash_pyra_fx/p_flame_03
+  bounds: 205,1624,46,77
+smash_pyra_fx/n_spark
+  bounds: 253,1624,50,50
+smash_pyra_fx/p_tongue
+  bounds: 305,1624,86,44

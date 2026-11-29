@@ -30,7 +30,7 @@ export const grakk: Champion = {
       onHit: { damage: 14, status: [{ id: "slow", duration: 0.6, amount: 0.25, fading: true }] },
       empoweredOnHit: { damage: 24, status: [{ id: "slow", duration: 1.5, amount: 0.5 }] },
       color: GOLD,
-      vfx: { onHit: "ink_blade_hit" },
+      vfx: { fire: "grakk_cleave_slash", hit: "grakk_cleave_hit" },
       sfx: { cast: "windup_swing", fire: "cleave", hit: "blade_hit" },
     },
     secondary: {
@@ -51,6 +51,7 @@ export const grakk: Champion = {
       hook: true,
       throughCompanion: { kind: "pullCaster", stopDistance: 1.3 },
       color: GOLD,
+      vfx: { fire: "grakk_harpoon_throw", hit: "grakk_harpoon_hit" },
       sfx: { cast: "hook_windup", fire: "hook_throw", hit: "hook_hit" },
     },
     mobility: {
@@ -66,6 +67,7 @@ export const grakk: Champion = {
       // A third of a tile's health: the third landing on the same spot goes through the floor.
       landing: { radius: 2.4, onHit: { damage: 14, status: [{ id: "slow", duration: 1.5, amount: 0.4 }] }, floorDamage: 34, cratePush: 7 },
       color: GOLD,
+      vfx: { hit: "grakk_leap_land" },
       sfx: { fire: "leap", hit: "ground_slam" },
     },
     e: {
@@ -83,6 +85,7 @@ export const grakk: Champion = {
       onHit: { damage: 10, status: [{ id: "stun", duration: 0.5 }], knockback: { distance: 3, duration: 0.18, slamStun: 1.2, slamDamage: 10 } },
       cratePush: 12,
       color: "#fff0b0",
+      vfx: { hit: "grakk_bash_hit" },
       sfx: { cast: "windup_bash", fire: "shield_bash", hit: "heavy_hit" },
     },
     q: {
@@ -99,6 +102,7 @@ export const grakk: Champion = {
       punish: { damage: 12, status: [{ id: "stun", duration: 0.75 }] },
       empowerDuration: 3,
       color: GOLD,
+      vfx: { fire: "grakk_counter_stance", hit: "grakk_counter_hit" },
       sfx: { fire: "counter_stance", hit: "counter_trigger" },
     },
     companion: {
@@ -129,6 +133,7 @@ export const grakk: Champion = {
       unstoppable: true,
       onTick: { damage: 7 },
       color: GOLD,
+      vfx: { loop: "grakk_whirlwind_loop", tick: "grakk_whirlwind_tick", end: "grakk_whirlwind_end" },
       sfx: { cast: "ult_cast", fire: "whirlwind", hit: "blade_hit" },
     },
   },

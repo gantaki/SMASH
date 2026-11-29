@@ -1,0 +1,63 @@
+
+grakk_fx.png
+size: 836,1671
+filter: Linear,Linear
+pma: false
+smash_grakk_fx/n_edge
+  bounds: 0,0,258,482
+smash_grakk_fx/n_cres
+  bounds: 260,0,301,480
+smash_grakk_fx/n_ring_0
+  bounds: 563,0,256,256
+smash_grakk_fx/n_ring_1
+  bounds: 0,484,256,256
+smash_grakk_fx/n_ring_2
+  bounds: 258,484,256,256
+smash_grakk_fx/n_ring_3
+  bounds: 516,484,256,256
+smash_grakk_fx/n_ring_4
+  bounds: 0,742,256,256
+smash_grakk_fx/n_ring_5
+  bounds: 258,742,256,256
+smash_grakk_fx/n_ring_6
+  bounds: 516,742,256,256
+smash_grakk_fx/n_ring_7
+  bounds: 0,1000,256,256
+smash_grakk_fx/n_ring_8
+  bounds: 258,1000,256,256
+smash_grakk_fx/n_ring_9
+  bounds: 516,1000,256,256
+smash_grakk_fx/n_rays
+  bounds: 0,1258,242,242
+smash_grakk_fx/n_core
+  bounds: 244,1258,234,234
+smash_grakk_fx/n_dark
+  bounds: 480,1258,126,198
+smash_grakk_fx/n_glow
+  bounds: 608,1258,124,124
+smash_grakk_fx/n_glim
+  bounds: 734,1258,100,100
+smash_grakk_fx/n_cut
+  bounds: 0,1502,510,99
+smash_grakk_fx/n_arc_0
+  bounds: 512,1502,76,72
+smash_grakk_fx/n_arc_1
+  bounds: 590,1502,75,70
+smash_grakk_fx/n_arc_2
+  bounds: 667,1502,74,68
+smash_grakk_fx/n_arc_3
+  bounds: 743,1502,73,67
+smash_grakk_fx/n_arc_4
+  bounds: 0,1603,72,66
+smash_grakk_fx/n_arc_5
+  bounds: 74,1603,71,65
+smash_grakk_fx/n_arc_6
+  bounds: 147,1603,71,64
+smash_grakk_fx/n_arc_7
+  bounds: 220,1603,70,63
+smash_grakk_fx/n_arc_8
+  bounds: 292,1603,70,63
+smash_grakk_fx/n_arc_9
+  bounds: 364,1603,70,63
+smash_grakk_fx/n_spark
+  bounds: 436,1603,50,50

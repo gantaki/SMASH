@@ -32,6 +32,7 @@ export const pyra: Champion = {
       visual: { core: "#ffe2a0", glow: FIRE, size: 0.24 },
       cratePush: 2.5,
       color: FIRE,
+      vfx: { fire: "pyra_cast", loop: "pyra_bolt_loop", hit: "pyra_bolt_hit" },
       sfx: { cast: "windup_fire", fire: "fire_bolt", hit: "fire_hit" },
     },
     secondary: {
@@ -64,6 +65,7 @@ export const pyra: Champion = {
         },
       },
       color: "#ff5a1f",
+      vfx: { fire: "pyra_cast_big", loop: "pyra_fireball_loop", hit: "pyra_fireball_hit" },
       sfx: { cast: "fire_charge", fire: "fireball", hit: "fire_explosion" },
     },
     mobility: {
@@ -77,6 +79,7 @@ export const pyra: Champion = {
       recovery: 0.15,
       maxRange: 7,
       color: FIRE,
+      vfx: { fire: "pyra_blink_out", hit: "pyra_blink_in" },
       sfx: { fire: "blink" },
     },
     e: {
@@ -96,6 +99,7 @@ export const pyra: Champion = {
       // Half a tile's health: one ring cracks the floor, a second one on the same spot breaks it.
       floorDamage: 50,
       color: FIRE,
+      vfx: { hit: "pyra_ring_burst" },
       sfx: { cast: "windup_fire", fire: "aoe_mark", hit: "fire_explosion" },
     },
     q: {
@@ -113,6 +117,7 @@ export const pyra: Champion = {
       self: [{ id: "shield", duration: 2.5, amount: 25 }],
       cratePush: 14,
       color: FIRE,
+      vfx: { fire: "pyra_nova" },
       sfx: { fire: "nova" },
     },
     companion: {
@@ -147,6 +152,7 @@ export const pyra: Champion = {
       cratePush: 11,
       falling: true,
       color: "#ff4a1a",
+      vfx: { mark: "pyra_meteor_warn", hit: "pyra_meteor_sparks" },
       sfx: { cast: "ult_cast", fire: "meteor_fall", hit: "meteor_impact" },
     },
   },
