@@ -28,8 +28,8 @@ interface Transient {
 
 interface ProjectileView {
   group: THREE.Group;
-  /** The halo that pulses as it flies, and its size at rest. */
-  glow: THREE.Mesh;
+  /** The halo that pulses as it flies, and its size at rest. A quill has none: the shaft is what is read. */
+  glow?: THREE.Mesh;
   glowScale: THREE.Vector3;
   /** Drawn as a quill: turned to the way it flies, with a thinner trail. */
   quill: boolean;
@@ -97,6 +97,8 @@ const QUILL = {
   cone: new THREE.ConeGeometry(1, 1, 7).rotateX(Math.PI / 2).translate(0, 0, 0.5),
   band: new THREE.CylinderGeometry(1, 1, 1, 7, 1, true).rotateX(Math.PI / 2),
 };
+/** Seconds a quill's trail lives: at a quill's speed, about a meter and a half behind it. */
+const QUILL_WISP = 0.07;
 /** The dark band between a quill's shaft and its tip. */
 const QUILL_BAND = 0x2a211a;
 
@@ -245,35 +247,31 @@ export class Fx {
   private makeProjectile(p: Projectile, state: MatchState): ProjectileView {
     const group = new THREE.Group();
     const quill = p.visual.shape === "quill";
-    const glow = new THREE.Mesh(G.sphere, basic(p.visual.glow, quill ? 0.32 : 0.45, true));
+    const glow = quill ? undefined : new THREE.Mesh(G.sphere, basic(p.visual.glow, 0.45, true));
     if (quill) {
-      // A quill, point first along +z (the view turns the group to the flight): a bone shaft that swells toward the
-      // front and tapers to its root, a dark band where the colour changes, and the tip in the glow colour.
+      // A quill, point first along +z (the view turns the group to the flight), from -len/2 to +len/2: mostly its
+      // long tip in the glow colour, then a dark band, and a short bone root behind it (under a third of the length).
       const len = p.visual.length ?? 1;
       const r = p.visual.size;
       const shaft = new THREE.Mesh(QUILL.cone, basic(p.visual.core));
-      shaft.scale.set(r, r, len * 0.62);
-      shaft.position.z = -len * 0.12;
+      shaft.scale.set(r, r, len * 0.83);
+      shaft.position.z = -len * 0.33;
       const root = new THREE.Mesh(QUILL.cone, basic(p.visual.core));
-      root.scale.set(r, r, len * 0.38);
+      root.scale.set(r, r, len * 0.17);
       root.rotation.y = Math.PI;
-      root.position.z = -len * 0.12;
+      root.position.z = -len * 0.33;
       const band = new THREE.Mesh(QUILL.band, basic(QUILL_BAND));
-      band.scale.set(r * 0.86, r * 0.86, len * 0.1);
-      band.position.z = len * 0.12;
+      band.scale.set(r * 0.95, r * 0.95, len * 0.08);
+      band.position.z = -len * 0.16;
       const tip = new THREE.Mesh(QUILL.cone, basic(p.visual.glow));
-      tip.scale.set(r * 0.7, r * 0.7, len * 0.36);
-      tip.position.z = len * 0.16;
-      // The halo is a flat sliver under the quill, not a ball around it: seen from above it outlines the shaft
-      // instead of washing its colours out.
-      glow.scale.set(r * 2.1, r * 0.25, len * 0.56);
-      glow.position.y = -r * 1.6;
+      tip.scale.set(r * 0.9, r * 0.9, len * 0.65);
+      tip.position.z = -len * 0.13;
       group.add(shaft, root, band, tip);
-    } else {
+    } else if (glow) {
       const core = new THREE.Mesh(G.sphere, basic(p.visual.core));
       core.scale.setScalar(p.visual.size);
       glow.scale.setScalar(p.visual.size * 2.6);
-      group.add(core);
+      group.add(core, glow);
     }
     // Ground marker: the hitbox, in the owner's team colour.
     const marker = new THREE.Mesh(G.circle, basic(this.teamColor(p.team), 0.3));
@@ -282,14 +280,14 @@ export class Fx {
     const rim = new THREE.Mesh(G.ring, basic(this.teamColor(p.team), 0.85));
     rim.scale.setScalar(p.radius);
     rim.position.y = -1.095;
-    group.add(glow, marker, rim);
+    group.add(marker, rim);
     this.group.add(group);
     const owner = state.units.find((u) => u.id === p.credit);
     const champ = owner?.kind === "champion" ? getChampion(owner.champion) : undefined;
     const view: ProjectileView = {
       group,
       glow,
-      glowScale: glow.scale.clone(),
+      glowScale: glow?.scale.clone() ?? new THREE.Vector3(),
       quill,
       col: champ ? [rgb(champ.particles[0]), rgb(champ.particles[1])] : [rgb(p.visual.glow), rgb(p.visual.glow)],
       heavy: !!p.visual.heavy,
@@ -596,12 +594,12 @@ export class Fx {
       const q = pos(p);
       v.group.position.set(q.x, 1.15, q.z);
       const pulse = 1 + Math.sin(time * 30 + p.id) * 0.08;
-      v.glow.scale.copy(v.glowScale).multiplyScalar(pulse);
+      v.glow?.scale.copy(v.glowScale).multiplyScalar(pulse);
       // A quill points the way it flies (a bounce or a reflection turns it).
       if (v.quill) v.group.rotation.y = Math.atan2(p.vx, p.vz);
       if (dt > 0) {
-        // A quill leaves a thin streak, not a cloud: the shaft itself is what is read.
-        if (v.quill) this.particles.emit(q.x, 1.15, q.z, { n: 1, spd: 0.3, col: v.col[0], col2: v.col[1], life: v.heavy ? 0.3 : 0.2, size: v.heavy ? 0.3 : 0.2, jit: 0.05 });
+        // A quill leaves a wisp a little longer than itself, not a streak across the floor: the shaft is what is read.
+        if (v.quill) this.particles.emit(q.x, 1.15, q.z, { n: 1, spd: 0.2, col: v.col[0], col2: v.col[1], life: v.heavy ? QUILL_WISP * 1.3 : QUILL_WISP, size: v.heavy ? 0.16 : 0.11, jit: 0.03 });
         else this.particles.emit(q.x, 1.15, q.z, { n: v.heavy ? 4 : 2, spd: 0.5, col: v.col[0], col2: v.col[1], life: v.heavy ? 0.5 : 0.3, size: v.heavy ? 0.65 : 0.36, jit: 0.15 });
       }
       if (v.chain) {

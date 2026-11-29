@@ -14,7 +14,7 @@ const SHORT_QUILL: ProjectileSpec = {
   range: 7,
   radius: 0.18,
   onHit: { damage: 4, status: [SNARE] },
-  visual: { core: BONE, glow: VENOM, size: 0.09, shape: "quill", length: 1.25 },
+  visual: { core: BONE, glow: VENOM, size: 0.065, shape: "quill", length: 0.75 },
   cratePush: 0.5,
 };
 
@@ -68,7 +68,7 @@ export const quill: Champion = {
       range: 11,
       radius: 0.3,
       onHit: { damage: 14, knockback: { distance: 3, duration: 0.2, slamStun: 1 } },
-      visual: { core: BONE, glow: VENOM, size: 0.11, heavy: true, shape: "quill", length: 2.2 },
+      visual: { core: BONE, glow: VENOM, size: 0.11, heavy: true, shape: "quill", length: 1.5 },
       cratePush: 8,
       color: VENOM,
       sfx: { cast: "hook_windup", fire: "hook_throw", hit: "heavy_hit" },
@@ -166,7 +166,7 @@ export const quill: Champion = {
       onHit: { damage: 24, knockback: { distance: 4.5, duration: 0.3, slamStun: 1.4, slamDamage: 15 } },
       // Quills that reach the arena wall barely scratch it: the enemy is nailed to it, not thrown out through a gap they opened.
       structureDamage: 4,
-      visual: { core: BONE, glow: VENOM, size: 0.12, heavy: true, shape: "quill", length: 2.4 },
+      visual: { core: BONE, glow: VENOM, size: 0.12, heavy: true, shape: "quill", length: 1.65 },
       cratePush: 10,
       color: VENOM,
       sfx: { cast: "ult_cast", fire: "hook_throw", hit: "heavy_hit" },

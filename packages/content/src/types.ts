@@ -52,8 +52,8 @@ export interface ProjectileVisual {
   size: number;
   heavy?: boolean;
   /**
-   * "quill": drawn as a quill flying point first instead of a glowing ball: a shaft in `core` with a tip in `glow`,
-   * `size` its thickest radius and `length` its length in meters.
+   * "quill": drawn as a quill flying point first instead of a glowing ball, with no halo: a long tip in `glow` on a short
+   * root in `core`, `size` its thickest radius and `length` its length in meters.
    */
   shape?: "quill";
   length?: number;
