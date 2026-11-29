@@ -39,7 +39,15 @@ from mathutils import Matrix, Quaternion, Vector
 #   the rig takes the lower pair for the arms, leaving the claws stuck to the chest.
 # adjust: per clip, "yaw" (degrees, + turns the body from its right toward ahead) turns the whole clip about the
 #   vertical, and "lean" (degrees, [(frame, factor), ...]) bends the spine forward at its base, the factor eased
-#   between the keys.
+#   between the keys; "settle" (frames) eases only the window's last frames into the idle's first pose; "ease" ((in,
+#   out) frames) does it at both ends, turning a one-shot in from the idle's first pose over its first frames as well
+#   as back to it over its last (for clips that also start far from the idle, like Lune's mage casts); "staff" (bone,
+#   share) turns that hand so a long held prop keeps its direction from the idle's first frame (Pyra's staff stands
+#   upright however the library swings the arm); "loop" respaces a locomotion cycle to loop on a whole frame; "plant"
+#   puts the lower sole on the floor frame by frame (by at most this much); "twist" (degrees) turns the chest against
+#   the stride; "bend" (bone, axis in its rest frame, degrees, keys as in "lean"; or a list of them) turns a bone about
+#   its own axis, to tilt a held prop in a clip that holds it badly (Cairn's maul) or set a limb; the other options are
+#   explained where they are applied below.
 # attach: {"file", "bone", "turn", optionally "from_grip"}: a prop cut off before rigging (split_prop.py) and put back
 #   on its bone: the point of it at `from_grip` (in the file) goes to the palm, and it turns about it.
 # props: held weapons and shields made rigid, in the same space and before mirroring: {"bone", "zones", "blend"} and
@@ -53,6 +61,8 @@ from mathutils import Matrix, Quaternion, Vector
 # The plane between Gochu's upper and lower arms (rig_import.py has the derivation).
 UPPER_ARM = ((0.83, 1, 0), 1.38)
 UPPER_ARM_L = ((-0.83, 1, 0), 1.38)
+# The axis in Cairn's maul hand (its bone's rest frame) that tilts the maul in the plane of the forearm.
+MAUL_TILT = (-0.866, 0, -0.5)
 
 CONFIGS = {
     "gochu": {
@@ -70,10 +80,29 @@ CONFIGS = {
             "walk": ("rig_out/walking_armature_glb.glb", None),
             "run": ("rig_out/running_armature_glb.glb", None),
             "idle": ("anim_out/*.glb", "Combat_Stance"),
-            "attack": ("anim_out/*.glb", "Left_Slash", (8, 40)),
-            "heavy": ("anim_out/*.glb", "Charged_Slash", (14, 44)),
-            "cast": ("anim_out/*.glb", "Charged_Spell_Cast", (28, 52)),
+            "attack": ("anim_out/*.glb", "Left_Slash", (8, 30)),
+            "heavy": ("anim_out2/*.glb", "Boxing_Guard_Prep_Straight_Punch", (36, 56)),
+            "throw": ("anim_out2/*.glb", "Over_Shoulder_Throw", (9, 34)),
+            "cast": ("anim_out/*.glb", "Charged_Spell_Cast", (4, 24)),
             "hit": ("anim_out/*.glb", "Hit_Reaction", (0, 26)),
+        },
+        # The claw slash is the first of Left_Slash's two (the window runs into the second only for the settle back to
+        # the idle, which crosses the front the same way); Spicy Crab is the
+        # boxing straight, a lunging thrust; the throw flings the arm forward from over the shoulder; the ultimate
+        # is the spell's arms-up-and-slam-down. The hit reaction is drawn turned to his right (turned back), sinking;
+        # the library clips stand 2-8 cm into the floor; the run's chest hardly turns against the stride.
+        "adjust": {
+            # The drops put the soles on the floor, measured on the mesh (clip_review.py `feet`); the idle goes first,
+            # since the one-shots settle into its pose and height.
+            "idle": {"drop": -0.053},
+            # The one-shots settle into the idle after the blow, so the fade back does not snap.
+            "attack": {"drop": -0.039, "settle": 10},
+            "hit": {"yaw": 60, "drop": -0.068, "settle": 8},
+            "heavy": {"drop": -0.019, "settle": 8},
+            "throw": {"drop": 0.006, "settle": 10},
+            "cast": {"drop": -0.012, "settle": 6},
+            "walk": {"loop": True, "drop": 0.009},
+            "run": {"loop": True, "drop": -0.006, "twist": 10},
         },
     },
     "grakk": {
@@ -121,13 +150,20 @@ CONFIGS = {
         },
         # The chop is drawn from a stance turned to the right and lands beside the right foot, the chest leaning
         # back: turned to land ahead, and leaning into the blow from the top of the swing (frame 96) to the strike.
+        # The drops put the soles on the floor, measured on the mesh (clip_review.py `feet`): the library clips stand
+        # 3-7 cm into it (negative drop: raised), the walk and run hardly at all; the cast floats 8 cm.
         "adjust": {
-            "attack": {"yaw": 60, "lean": (40, [(95, 0), (106, 1), (111, 1), (116, 0.6)])},
-            "leap": {"ground": True},
-            "cast": {"drop": 0.06},
-            # Meshy's walk and run float the planted foot 6-7 cm; the run's arms pump the shield across the body.
-            "walk": {"drop": 0.046},
-            "run": {"drop": 0.04, "arms": ("idle", 0)},
+            "idle": {"drop": -0.051},
+            "attack": {"yaw": 60, "lean": (40, [(95, 0), (106, 1), (111, 1), (116, 0.6)]), "drop": -0.034},
+            "bash": {"drop": -0.023},
+            "leap": {"ground": True, "drop": -0.038},
+            "cast": {"drop": 0.026},
+            "spin": {"drop": -0.038},
+            "hit": {"drop": -0.03},
+            # The run's arms pump the shield across the body (damped: it stays at his side) and its chest hardly
+            # turns with the stride.
+            "walk": {"loop": True, "drop": 0.008},
+            "run": {"loop": True, "drop": 0.002, "arms": {"Left": 0.3, "Right": 0.5}, "twist": 10},
         },
     },
     "pyra": {
@@ -154,12 +190,32 @@ CONFIGS = {
             "walk": ("rig_out/walking_armature_glb.glb", None),
             "run": ("rig_out/running_armature_glb.glb", None),
             "idle": ("anim_out/*.glb", "Idle"),
-            "bolt": ("anim_out/*.glb", "mage_soell_cast", (0, 28)),
-            "fireball": ("anim_out/*.glb", "mage_soell_cast_2", (8, 56)),
+            # A flick of the right hand forward, the body turning into it: the hand passes the chest at frame 20.
+            "bolt": ("anim_out2/*.glb", "mage_soell_cast_7", (8, 40)),
+            # A lunge with both hands thrust forward (the right hand fastest at frame 23).
+            "fireball": ("anim_out2/*.glb", "mage_soell_cast_3", (12, 36)),
             "ring": ("anim_out/*.glb", "mage_soell_cast_4", (0, 26)),
-            "meteor": ("anim_out/*.glb", "Charged_Spell_Cast", (30, 54)),
-            "shield": ("anim_out/*.glb", "Charged_Spell_Cast", (0, 34)),
+            # Arms raised to the sky and brought down into a crouch (frame 15): the meteor called down.
+            "meteor": ("anim_out/*.glb", "Charged_Spell_Cast", (0, 28)),
+            # The arms flung out wide at the end of a turn, from the first frame: the nova goes off on release.
+            "shield": ("anim_out2/*.glb", "mage_soell_cast_1", (34, 54)),
             "hit": ("anim_out/*.glb", "Hit_Reaction", (0, 26)),
+        },
+        # Library motions swing the staff hand like an empty one, which laid the staff flat or swept it through the
+        # body: "staff" turns the hand so the staff stands as in the idle (the whole way in the casts, most of the way
+        # on the move so it rocks a little with the stride). Meshy's walk and run float the feet 3-5 cm, the
+        # flinch sinks them 6. The one-shots settle into the idle after the release, so the fade-out does not pop. The
+        # run's chest turns against the stride (shoulders travel about 0.24 m).
+        "adjust": {
+            "idle": {"staff": ("LeftHand", 0.6)},
+            "walk": {"loop": True, "arms": {"Left": 0.5}, "staff": ("LeftHand", 0.9), "drop": 0.03},
+            "run": {"loop": True, "staff": ("LeftHand", 0.8), "drop": 0.025, "twist": 4},
+            "bolt": {"staff": ("LeftHand", 1.0), "settle": 16},
+            "fireball": {"staff": ("LeftHand", 1.0), "settle": 8},
+            "ring": {"staff": ("LeftHand", 1.0), "settle": 10},
+            "meteor": {"staff": ("LeftHand", 1.0), "settle": 10},
+            "shield": {"staff": ("LeftHand", 1.0), "settle": 10},
+            "hit": {"staff": ("LeftHand", 1.0), "drop": -0.035, "settle": 8},
         },
     },
     "cairn": {
@@ -181,12 +237,49 @@ CONFIGS = {
         "clips": {
             "walk": ("rig_out/walking_armature_glb.glb", None),
             "run": ("rig_out/running_armature_glb.glb", None),
-            "idle": ("anim_out/*.glb", "Combat_Stance"),
+            # A square, heavy stance (the Combat_Stance stood turned 60° with the maul held out level to the side).
+            "idle": ("anim_out2/*.glb", "Idle_02"),
             "attack": ("anim_out/*.glb", "Heavy_Hammer_Swing", (26, 44)),
-            "slam": ("anim_out/*.glb", "Charged_Ground_Slam", (26, 54)),
-            "stomp": ("anim_out/*.glb", "Angry_Ground_Stomp", (0, 32)),
-            "brace": ("anim_out/*.glb", "Block1", (0, 30)),
+            "slam": ("anim_out/*.glb", "Charged_Ground_Slam", (26, 50)),
+            # Knee up and a stomp into a crouch (Angry_Ground_Stomp only waved its arms, the feet never left the floor).
+            "stomp": ("anim_out2/*.glb", "Angry_Ground_Stomp_2", (6, 26)),
+            # Guard up: the frames after 18 lower it, and the client holds the last frame while the brace lasts.
+            "brace": ("anim_out/*.glb", "Block1", (0, 18)),
+            # The Ram: hunched, shoulder first (Standard_Forward_Charge swung the maul overhead).
+            "ram": ("anim_out3/*.glb", "Male_Head_Down_Charge"),
             "hit": ("anim_out/*.glb", "Hit_Reaction", (0, 26)),
+        },
+        # The maul rides the hand at one angle; "bend" tilts it per clip about the hand's axis MAUL_TILT (+ toward the
+        # forearm, down when the arm hangs): hanging head-down by his foot in the idle and walk, on his shoulder while
+        # running, and lifted at the blow so the head meets the floor instead of going through it (attack, slam).
+        # The soles are measured on the mesh: the toe bones stand 0.07 m above them, so the library clips stand on the
+        # floor as they are; Block1 and Hit_Reaction sink 5 cm and go up. Library stances turned sideways are squared
+        # to the idle's facing (yaw).
+        "adjust": {
+            "idle": {"bend": ("RightHand", MAUL_TILT, 75, [(0, 1)])},
+            "walk": {"loop": True, "bend": ("RightHand", MAUL_TILT, -10, [(0, 1)]), "arms": {"Left": 0.5}},
+            # The run swings the maul overhead and out to the side: the maul arm keeps a tenth of its swing, the hand
+            # in front of the chest, and the maul tilts back over his shoulder (head behind it); the free arm swings
+            # and the chest turns a little more against the stride (shoulders ±0.11 m).
+            "run": {"loop": True, "arms": {"Left": 0.1}, "twist": 6, "bend": ("RightHand", MAUL_TILT, -125, [(0, 1)])},
+            "attack": {"bend": ("RightHand", MAUL_TILT, -55, [(32, 0), (38, 1)])},
+            "slam": {"bend": ("RightHand", MAUL_TILT, -70, [(36, 0), (41, 1)])},
+            "stomp": {"yaw": -40, "bend": ("RightHand", MAUL_TILT, 25, [(14, 0), (18, 1), (21, 1), (25, 0)])},
+            "brace": {"yaw": 30, "drop": -0.037},
+            # The charge pumps the maul overhead and down through the floor: carried on the shoulder as in the run.
+            # It hardly reads as more than a run, so the chest goes 35° further down and the free arm (raw LeftArm on
+            # this mirrored model) comes forward and in, the forearm folded across the front, braced for the impact.
+            "ram": {
+                "lean": (35, [(0, 1)]),
+                "arms": {"Left": 0.1, "Right": 0.2},
+                "bend": [
+                    ("RightHand", MAUL_TILT, -125, [(0, 1)]),
+                    ("LeftArm", (1, 0, 0), 40, [(0, 1)]),
+                    ("LeftArm", (0, 0, 1), -40, [(0, 1)]),
+                    ("LeftForeArm", (1, 0, 0), 60, [(0, 1)]),
+                ],
+            },
+            "hit": {"yaw": 50, "drop": -0.037},
         },
     },
     "lune": {
@@ -202,12 +295,76 @@ CONFIGS = {
             "walk": ("rig_out/walking_armature_glb.glb", None),
             "run": ("rig_out/running_armature_glb.glb", None),
             "idle": ("anim_out/*.glb", "Idle_02"),
-            "shard": ("anim_out/*.glb", "mage_soell_cast_7", (6, 32)),
-            "lift": ("anim_out/*.glb", "mage_soell_cast_3", (10, 36)),
-            "surge": ("anim_out/*.glb", "mage_soell_cast_1", (20, 46)),
-            "well": ("anim_out/*.glb", "Charged_Spell_Cast_1", (8, 30)),
-            "maelstrom": ("anim_out/*.glb", "Charged_Spell_Cast_1", (34, 56)),
+            # Moonshard: from the hand drawn back to the right arm flung forward, the release (hand at 2.6 m/s,
+            # reaching ahead) at frame 20-21 of the source.
+            "shard": ("anim_out/*.glb", "mage_soell_cast_7", (10, 32)),
+            # Ebb and Surge: the orb raised, then both hands thrust ahead in a lunge (hands meet ahead at frame 23).
+            "push": ("anim_out/*.glb", "mage_soell_cast_3", (10, 36)),
+            # Gravity Well goes off at once and its clip lasts 1.3 s: the right hand thrust ahead in a lunge (frame
+            # 46) and held there.
+            "well": ("anim_out/*.glb", "Charged_Spell_Cast_1", (42, 72)),
+            # Maelstrom: both hands raised overhead and slammed down into a crouch (hands at 5 m/s, frame 15-16).
+            "maelstrom": ("anim_out2/*.glb", "Charged_Spell_Cast", (2, 30)),
             "hit": ("anim_out/*.glb", "Hit_Reaction", (0, 26)),
+        },
+        # Meshy's clips float her soles 3-13 cm, the walk's right foot more than the left: `plant` puts the lower sole
+        # on the floor frame by frame (the run's flight is kept above a 10 cm cap). The walk and run loop on a whole
+        # frame. The run's arms swing a little less, the orb arm most, and her chest turns more against the stride
+        # (twist +10: positive turns the chest against the legs).
+        # The mage casts start and end in a stance turned 60 degrees with the orb held out, far from the idle: `ease`
+        # turns them in from the idle and back to it.
+        "adjust": {
+            "idle": {"plant": 0.05},
+            "walk": {"loop": True, "plant": 0.15},
+            "run": {"loop": True, "arms": {"Left": 0.6, "Right": 0.85}, "twist": 10, "plant": 0.1},
+            "shard": {"ease": (8, 6), "plant": 0.05},
+            "push": {"ease": (6, 8), "plant": 0.05},
+            "well": {"ease": (5, 10), "plant": 0.05},
+            "maelstrom": {"ease": (4, 8), "plant": 0.05},
+            "hit": {"ease": (3, 8), "plant": 0.05},
+        },
+    },
+    "quill": {
+        "height": 2.3,
+        "mirror": False,
+        "texture": 1024,
+        # Empty-handed A-pose (the quills he throws are projectiles): nothing to make rigid; the crown of quills on his
+        # back rides the spine and the head as the auto-rig weighted it.
+        "clips": {
+            "walk": ("rig_out/walking_armature_glb.glb", None),
+            "run": ("rig_out/running_armature_glb.glb", None),
+            "idle": ("anim_out/*.glb", "Combat_Stance"),
+            # Windows read off the right hand's speed (clip_review.py): the quick first throw of the library's
+            # over-shoulder throw (the hand ahead at frame 21; its second throw ends with the hand behind him), the
+            # throw down (frame 84) and the coiled throw (frame 129): whole for Impaler's fixed wind-up, and cut in two
+            # for Longshot's charge of any length, the coil (the hand drawn back, held while charging) and the release.
+            "charge": ("anim_out/*.glb", "Crouch_Charge_and_Throw", (108, 152)),
+            "shot": ("anim_out/*.glb", "Over_Shoulder_Throw", (12, 40)),
+            "coil": ("anim_out/*.glb", "Crouch_Charge_and_Throw", (108, 122)),
+            "release": ("anim_out/*.glb", "Crouch_Charge_and_Throw", (122, 152)),
+            "hop": ("anim_out/*.glb", "Back_Jump_inplace", (0, 18)),
+            "brace": ("anim_out/*.glb", "Block1", (0, 30)),
+            "trap": ("anim_out/*.glb", "Grip_and_Throw_Down", (68, 96)),
+            "hit": ("anim_out/*.glb", "Hit_Reaction", (0, 26)),
+        },
+        # Meshy's clips float his soles 2-8 cm (the walk and the run most): `plant` puts the lower sole on the floor
+        # frame by frame, capped so the back jump keeps its flight. The walk and run loop on a whole frame. The library
+        # throws start and end in their own stances, 600-900 degrees from the idle: `ease` turns them in from the
+        # idle and back to it, short at the start so the throw keeps its timing (the release starts where the coil
+        # ends, so it eases out only). The windows run on past the blow (the hand held out after the quick throw, the
+        # coiled throw's follow-through, the still frames before the throw down): the turn back is slower than it.
+        "adjust": {
+            "idle": {"plant": 0.05},
+            "walk": {"loop": True, "plant": 0.15},
+            "run": {"loop": True, "plant": 0.1},
+            "shot": {"ease": (4, 12), "plant": 0.1},
+            "charge": {"ease": (6, 18), "plant": 0.05},
+            "coil": {"ease": (6, 0), "plant": 0.05},
+            "release": {"ease": (0, 18), "plant": 0.05},
+            "hop": {"ease": (3, 6), "plant": 0.05},
+            "brace": {"ease": (5, 8), "plant": 0.05},
+            "trap": {"ease": (8, 8), "plant": 0.05},
+            "hit": {"ease": (3, 8), "plant": 0.05},
         },
     },
 }
@@ -428,7 +585,7 @@ def quat_curves(act, bone):
     return [curves[i] for i in range(4)] if len(curves) == 4 else None
 
 
-def rotate_keys(act, bone, rot_at):
+def rotate_keys(act, bone, rot_at, local_at=None):
     curves = quat_curves(act, bone)
     if not curves:
         print(f"[anim] {act.name}: no rotation keys on {bone}, not adjusted")
@@ -438,7 +595,7 @@ def rotate_keys(act, bone, rot_at):
     for fc in curves:
         fc.keyframe_points.clear()
     for f in frames:
-        q = rot_at(f) @ values[f]
+        q = values[f] @ local_at(f) if local_at else rot_at(f) @ values[f]
         for i, fc in enumerate(curves):
             fc.keyframe_points.insert(f, q[i], options={"FAST"})
     for fc in curves:
@@ -457,11 +614,31 @@ def eased(keys, f):
 up = (rig.matrix_world.inverted().to_3x3() @ Vector((0, 0, 1))).normalized()
 side = (rig.matrix_world.inverted().to_3x3() @ Vector((1, 0, 0))).normalized()
 spine_base = next(b.name for b in rig.data.bones if b.parent and b.parent.name == hips and "Spine" in b.name)
+# A bone named for the character's side (the model drawn mirrored has its sides' names swapped).
+def bone_name(bone):
+    if not cfg["mirror"]:
+        return bone
+    return bone.replace("Left", "@").replace("Right", "Left").replace("@", "Right")
+
+
 for name, adj in cfg.get("adjust", {}).items():
     act = clips.get(name)
     if not act:
         continue
     rig.animation_data_create()
+    if adj.get("loop"):
+        # A locomotion cycle that loops without a hitch. Meshy's walk and run are keyed at 30 fps from 0.8 (at 24 fps)
+        # to a last key that repeats the first: the keys move to start at 0 and are spread to end on a whole frame
+        # (the export samples whole frames; a walk of 24.8 frames becomes 25), so the clip ends where it starts.
+        curves = [fc for fc in clip_fcurves(act) if len(fc.keyframe_points)]
+        first = min(fc.keyframe_points[0].co[0] for fc in curves)
+        last = max(fc.keyframe_points[-1].co[0] for fc in curves)
+        k = round(last - first) / (last - first)
+        for fc in curves:
+            for p in fc.keyframe_points:
+                for co in (p.co, p.handle_left, p.handle_right):
+                    co[0] = (co[0] - first) * k
+            fc.update()
     if "yaw" in adj:
         b = rig.data.bones[hips].matrix_local.to_quaternion()
         turn = b.inverted() @ Quaternion(up, math.radians(adj["yaw"])) @ b
@@ -470,6 +647,14 @@ for name, adj in cfg.get("adjust", {}).items():
         deg, keys = adj["lean"]
         axis = rig.data.bones[spine_base].matrix_local.to_quaternion().inverted() @ side
         rotate_keys(act, spine_base, lambda f: Quaternion(axis, math.radians(deg * eased(keys, f))))
+    if "bend" in adj:
+        # A held weapon tilted in its hand: the bone turns about an axis of its own (rest frame, q' = q·R) by this
+        # many degrees, eased between the keys as in "lean". A prop rides its bone at one fixed angle, which a library
+        # pose may hold too flat (a maul stuck out level in an idle) or drive through the floor (a slam's follow-through).
+        # A list of them turns several bones (Cairn's Ram: the maul and the free arm).
+        for bone, axis, deg, keys in adj["bend"] if isinstance(adj["bend"], list) else [adj["bend"]]:
+            rotate_keys(act, bone, lambda f, a=axis, d=deg, k=keys: None,
+                        lambda f, a=axis, d=deg, k=keys: Quaternion(a, math.radians(d * eased(k, f))))
     if adj.get("ground"):
         # The game draws the jump's arc itself: the hips do not rise above standing (location y up the hips bone,
         # 0 = rest), so the crouch before and after stays and the clip's own leap goes.
@@ -481,19 +666,108 @@ for name, adj in cfg.get("adjust", {}).items():
                     k.handle_left[1] -= over
                     k.handle_right[1] -= over
     if "arms" in adj:
-        # The arms held as in another clip's frame (a shield carried in guard while running instead of flung about):
-        # their rotation keys become that pose, the legs and spine keep the clip's motion.
-        src_name, src_frame = adj["arms"]
-        src = clips[src_name]
-        for side in ("Left", "Right"):
+        # Arms that swing less: each arm bone's key goes from its pose toward the clip's mean pose, keeping this
+        # share of the swing per side ({"Left": 0.3, "Right": 0.5}), so a carried shield stays at the side.
+        for arm_side, keep in adj["arms"].items():
             for part in ("Shoulder", "Arm", "ForeArm", "Hand"):
-                bone = f"{side}{part}"
-                path = f'pose.bones["{bone}"].rotation_quaternion'
-                held = {fc.array_index: fc.evaluate(src_frame) for fc in clip_fcurves(src) if fc.data_path == path}
-                for fc in clip_fcurves(act):
-                    if fc.data_path == path and fc.array_index in held:
-                        for k in fc.keyframe_points:
-                            k.co[1] = k.handle_left[1] = k.handle_right[1] = held[fc.array_index]
+                curves = quat_curves(act, bone_name(f"{arm_side}{part}"))
+                if not curves:
+                    continue
+                frames = sorted({k.co[0] for fc in curves for k in fc.keyframe_points})
+                values = [Quaternion([fc.evaluate(f) for fc in curves]) for f in frames]
+                mean = Quaternion((0, 0, 0, 0))
+                for q in values:
+                    mean += q if q.dot(values[0]) >= 0 else -q
+                mean.normalize()
+                for fc in curves:
+                    fc.keyframe_points.clear()
+                for f, q in zip(frames, values):
+                    q = mean.slerp(q if q.dot(mean) >= 0 else -q, keep)
+                    for i, fc in enumerate(curves):
+                        fc.keyframe_points.insert(f, q[i], options={"FAST"})
+                for fc in curves:
+                    fc.update()
+    if "twist" in adj:
+        # More (or less) chest turn with the stride, in phase with the feet: degrees at the longest stride. Positive
+        # turns the chest against the legs (the shoulder opposite the leading foot comes forward), negative with them,
+        # for every model, mirrored or not: the stride is read off the skeleton's own feet (where they are, not which
+        # side of the character they carry), and the turn goes on the middle spine bone.
+        saved = (rig.animation_data.action, getattr(rig.animation_data, "action_slot", None))
+        rig.animation_data.action = act
+        if act.slots:
+            rig.animation_data.action_slot = act.slots[0]
+        curves = quat_curves(act, "Spine01")
+        frames = sorted({k.co[0] for fc in curves for k in fc.keyframe_points})
+        lead = {}
+        for f in frames:
+            bpy.context.scene.frame_set(int(f))
+            bpy.context.view_layer.update()
+            pb = rig.pose.bones
+            fwd = lambda b: -(rig.matrix_world @ pb[b].head).y
+            lead[f] = fwd("LeftFoot") - fwd("RightFoot")
+        span = max(abs(v) for v in lead.values()) or 1.0
+        rig.animation_data.action = saved[0]
+        axis = rig.data.bones["Spine01"].matrix_local.to_quaternion().inverted() @ up
+        rotate_keys(act, "Spine01", lambda f: Quaternion(axis, math.radians(adj["twist"] * lead[f] / span)))
+    if "ease" in adj:
+        # A one-shot drawn from a stance far from the idle (Meshy's mage casts start and end turned sideways, the orb
+        # held out): every bone turns from the idle's first pose over the window's first `n_in` frames and back to it
+        # over the last `n_out`, so the clip neither pops in nor out. The hips' height is left to `plant`.
+        n_in, n_out = adj["ease"]
+        w0, w1 = cfg["clips"][name][2]
+        ref = clips["idle"]
+        f_ref = ref.frame_range[0]
+        for pb in rig.pose.bones:
+            curves, ref_curves = quat_curves(act, pb.name), quat_curves(ref, pb.name)
+            if not curves or not ref_curves:
+                continue
+            rest = Quaternion([fc.evaluate(f_ref) for fc in ref_curves])
+            frames = sorted({k.co[0] for fc in curves for k in fc.keyframe_points})
+            values = [Quaternion([fc.evaluate(f) for fc in curves]) for f in frames]
+            for fc in curves:
+                fc.keyframe_points.clear()
+            for f, q in zip(frames, values):
+                w = min(smooth((f - w0) / n_in) if n_in else 1.0, smooth((w1 - f) / n_out) if n_out else 1.0)
+                q = rest.slerp(q if q.dot(rest) >= 0 else -q, w)
+                for i, fc in enumerate(curves):
+                    fc.keyframe_points.insert(f, q[i], options={"FAST"})
+            for fc in curves:
+                fc.update()
+    if "plant" in adj:
+        # Feet on the floor frame by frame: each frame the hips go down (or up, if a foot sinks) by the lower sole's
+        # height above the floor (the rest mesh's lowest point), at most `plant` (in the rig as imported, like
+        # `drop`). For a walk drawn with the planted foot afloat by a varying amount; a cap below the flight keeps a
+        # run's jump between strides.
+        cap = adj["plant"]
+        feet = {n for n in ("LeftFoot", "LeftToeBase", "RightFoot", "RightToeBase")}
+        soles = []
+        for o in meshes:
+            names = {g.index for g in o.vertex_groups if g.name in feet}
+            soles.append((o, [v.index for v in o.data.vertices if sum(g.weight for g in v.groups if g.group in names) > 0.5]))
+        floor = min((o.matrix_world @ v.co).z for o in meshes for v in o.data.vertices)
+        rig.animation_data.action = act
+        if act.slots:
+            rig.animation_data.action_slot = act.slots[0]
+        loc = [fc for fc in clip_fcurves(act) if fc.data_path == f'pose.bones["{hips}"].location' and fc.array_index == 1]
+        unit = (rig.matrix_world.to_3x3() @ Vector((0, 1, 0))).length
+        lower = {}
+        for f in sorted({k.co[0] for fc in loc for k in fc.keyframe_points}):
+            scene.frame_set(int(f), subframe=f - int(f))
+            dg = bpy.context.evaluated_depsgraph_get()
+            low = math.inf
+            for o, ids in soles:
+                ev = o.evaluated_get(dg)
+                me = ev.to_mesh()
+                low = min([low] + [(ev.matrix_world @ me.vertices[i].co).z for i in ids])
+                ev.to_mesh_clear()
+            lower[f] = min(low - floor, cap) / unit
+        rig.animation_data.action = None
+        for fc in loc:
+            values = {f: fc.evaluate(f) for f in lower}
+            fc.keyframe_points.clear()
+            for f, v in values.items():
+                fc.keyframe_points.insert(f, v - lower[f], options={"FAST"})
+            fc.update()
     if "drop" in adj:
         # A clip drawn with the feet off the floor: the hips go down by this much (in the rig as imported; the model
         # is scaled to its height after, so check the result with clip_review.py).
@@ -504,16 +778,67 @@ for name, adj in cfg.get("adjust", {}).items():
                     k.co[1] -= local
                     k.handle_left[1] -= local
                     k.handle_right[1] -= local
+    if "staff" in adj:
+        # A long held prop kept standing as it does in the idle: each key turns the hand (the least turn, about the
+        # wrist) by this share of the way from where the clip points the prop back to the idle's first frame's
+        # direction, so a staff stays upright however the arm swings; the hand still goes where the arm takes it.
+        bone, share = adj["staff"]
+        pb = rig.pose.bones[bone_name(bone)]
+        saved = (rig.animation_data.action, getattr(rig.animation_data, "action_slot", None))
+
+        def posed(a, f):
+            rig.animation_data.action = a
+            if a.slots:
+                rig.animation_data.action_slot = a.slots[0]
+            bpy.context.scene.frame_set(int(f))
+            bpy.context.view_layer.update()
+            return pb.matrix.to_quaternion(), pb.matrix_basis.to_quaternion()
+
+        axis = posed(clips["idle"], clips["idle"].frame_range[0])[0].inverted() @ up
+        curves = quat_curves(act, pb.name)
+        frames = sorted({k.co[0] for fc in curves for k in fc.keyframe_points})
+        turns = {}
+        for f in frames:
+            world, basis = posed(act, f)
+            parent = world @ basis.inverted()
+            fix = Quaternion().slerp((world @ axis).rotation_difference(up), share)
+            turns[f] = parent.inverted() @ fix @ parent
+        rig.animation_data.action = saved[0]
+        rotate_keys(act, pb.name, lambda f: turns[f])
+    if "settle" in adj:
+        # A one-shot that ends far from the idle pops back when the animator fades out: over the window's last
+        # `settle` frames every bone's rotation and the hips' height ease (smoothstep) to the idle's first frame.
+        idle = clips["idle"]
+        i0 = idle.frame_range[0]
+        end = cfg["clips"][name][2][1] if len(cfg["clips"][name]) > 2 else act.frame_range[1]
+        start = end - adj["settle"]
+        for pb in rig.pose.bones:
+            curves, rest = quat_curves(act, pb.name), quat_curves(idle, pb.name)
+            if curves and rest:
+                to = Quaternion([fc.evaluate(i0) for fc in rest])
+                frames = sorted({k.co[0] for fc in curves for k in fc.keyframe_points} | set(range(int(start) + 1, int(end) + 1)))
+                values = [Quaternion([fc.evaluate(f) for fc in curves]) for f in frames]
+                for fc in curves:
+                    fc.keyframe_points.clear()
+                for f, q in zip(frames, values):
+                    if f > start:
+                        q = q.slerp(to if to.dot(q) >= 0 else -to, smooth((f - start) / adj["settle"]))
+                    for i, fc in enumerate(curves):
+                        fc.keyframe_points.insert(f, q[i], options={"FAST"})
+                for fc in curves:
+                    fc.update()
+        path = f'pose.bones["{hips}"].location'
+        to_y = next(fc.evaluate(i0) for fc in clip_fcurves(idle) if fc.data_path == path and fc.array_index == 1)
+        for fc in clip_fcurves(act):
+            if fc.data_path == path and fc.array_index == 1:
+                for k in fc.keyframe_points:
+                    if k.co[0] > start:
+                        w = smooth((k.co[0] - start) / adj["settle"])
+                        k.co[1] = k.handle_left[1] = k.handle_right[1] = k.co[1] + (to_y - k.co[1]) * w
     print(f"[anim] {name}: adjusted {adj}")
 
 # Props kept upright in a clip: the bone's turn from rest to that clip's first frame is undone on the prop's rest
 # vertices (about the bone's head), so the pose turns them back to how they stand in the reference.
-def bone_name(bone):
-    if not cfg["mirror"]:
-        return bone
-    return bone.replace("Left", "@").replace("Right", "Left").replace("@", "Right")
-
-
 for prop in cfg.get("props", []):
     act = clips.get(prop.get("upright", ""))
     if not act:

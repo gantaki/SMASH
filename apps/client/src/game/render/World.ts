@@ -2,13 +2,14 @@
 // pillars with braziers, plus the obstacles and the orb that the sim moves.
 
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { arena, rules } from "@smash/content";
 import { tileSolid, type MatchState, type Obstacle } from "@smash/sim";
 import { FLOOR_DEPTH, Floor } from "./Floor.ts";
 import { LabView } from "./Lab.ts";
-import { G, GOLD, TAU, basic, canvasTexture, discard, keep, rand, rgb } from "./gfx.ts";
+import { G, TAU, basic, canvasTexture, discard, keep, rand, rgb } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
-import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
+import { ENV_INK, addInk, inkMaterial, toon, toonFrom } from "./toon.ts";
 
 interface Fire {
   x: number;
@@ -58,6 +59,17 @@ const STANDS = [0x5a4a3e, 0x4e4036, 0x43372e, 0x392f28];
 const CONCRETE_HEIGHT = 3;
 /** Seconds a raised wall takes to come up out of the floor. */
 const WALL_RISE = 0.2;
+/** The orb's model (assets/props/orb.glb, built by tools/blender/prop_import.py one meter tall): a blue crystal in
+ * rune rings. Scaled to about its hitbox's diameter, it hovers with its middle at ORB_HOVER. */
+const ORB_MODEL = "/props/orb.glb";
+const ORB_SIZE = 1.9;
+const ORB_HOVER = 1.5;
+/** The model's own colours, lit from inside: the crystal and the runes glow, a hit makes the whole of it flare. */
+const ORB_GLOW = 0.12;
+const ORB_FLARE = 6;
+const ORB_LIGHT = 0x6a8cff;
+const ORB_SPARK_A = "#9fc4ff";
+const ORB_SPARK_B = "#4a4adf";
 /** How high a held crate floats over its holder's head. */
 const HELD_HEIGHT = 2.9;
 /** How deep the abyss is drawn, and how an obstacle drops into it. */
@@ -146,8 +158,9 @@ export class World {
   private woodTex!: THREE.CanvasTexture;
   private crateTex!: THREE.CanvasTexture;
   private readonly orb = new THREE.Group();
-  private readonly orbCrystal: THREE.Mesh<THREE.BufferGeometry, THREE.MeshToonMaterial>;
-  private readonly orbLight = new THREE.PointLight(0xffcf6a, 0, 14, 1.6);
+  /** Lit by `flashOrb`: the model's materials once it has loaded, the placeholder's until then. */
+  private orbMats: THREE.MeshToonMaterial[] = [];
+  private readonly orbLight = new THREE.PointLight(ORB_LIGHT, 0, 14, 1.6);
   private readonly pedestal = new THREE.Group();
   private orbFlash = 0;
 
@@ -242,28 +255,51 @@ export class World {
     pedestal.position.y = 0.09;
     pedestal.receiveShadow = true;
     addInk(pedestal, ink, true);
-    const pr = new THREE.Mesh(G.ring, basic(0xe0a640, 0.9));
+    const pr = new THREE.Mesh(G.ring, basic(ORB_LIGHT, 0.9));
     pr.scale.setScalar(0.85);
     pr.position.y = 0.19;
     this.pedestal.add(pedestal, pr);
     add(this.pedestal);
 
-    const crystal = toon(0xffd36b);
-    crystal.emissive.set(0xffb020);
-    crystal.emissiveIntensity = 1.2;
-    this.orbCrystal = new THREE.Mesh(G.oct, crystal);
-    this.orbCrystal.scale.set(0.6, 0.85, 0.6);
-    this.orbCrystal.castShadow = true;
+    // Until the model loads (or if it fails), a plain crystal stands in.
+    const crystal = toon(0x8aa4ff);
+    crystal.emissive.set(0x3a50ff);
+    const placeholder = new THREE.Mesh(G.oct, crystal);
+    placeholder.scale.set(0.6, 0.85, 0.6);
+    placeholder.castShadow = true;
     // The objective is lined like a champion: it is something to fight over, not scenery.
-    addInk(this.orbCrystal, keep(inkMaterial()), true);
-    const halo = new THREE.Mesh(G.sphere, basic(0xffc34a, 0.25, true));
-    halo.scale.setScalar(1.15);
-    this.orb.add(this.orbCrystal, halo);
-    this.orb.position.set(0, 1.3, 0);
+    const orbInk = keep(inkMaterial());
+    addInk(placeholder, orbInk, true);
+    this.orbMats = [crystal];
+    this.orb.add(placeholder);
+    this.orb.position.set(0, ORB_HOVER, 0);
     this.orb.visible = false;
     add(this.orb);
-    this.orbLight.position.set(0, 1.8, 0);
+    // Above the model, not inside it: so close, the light would bleach its own colours.
+    this.orbLight.position.set(0, ORB_HOVER + ORB_SIZE * 0.8, 0);
     add(this.orbLight);
+    void new GLTFLoader()
+      .loadAsync(ORB_MODEL)
+      .then((gltf) => {
+        const model = gltf.scene;
+        const mats: THREE.MeshToonMaterial[] = [];
+        model.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const m = toonFrom(mesh.material as THREE.Material);
+          m.emissive.set(0xffffff);
+          m.emissiveMap = m.map;
+          mesh.material = m;
+          mesh.castShadow = true;
+          mats.push(m);
+        });
+        model.scale.setScalar(ORB_SIZE);
+        addInk(model, orbInk, true);
+        discard(this.orb, placeholder);
+        this.orb.add(model);
+        this.orbMats = mats;
+      })
+      .catch((err: unknown) => console.warn(`[world] ${ORB_MODEL} not loaded, using the placeholder`, err));
   }
 
   /** Builds the model of an obstacle: the arena's own at the start, a raised wall when it appears. */
@@ -486,11 +522,11 @@ export class World {
     this.orbFlash = Math.max(0, this.orbFlash - dt);
     if (orb.alive) {
       this.orb.rotation.y += dt * 1.3;
-      this.orb.position.y = 1.3 + Math.sin(time * 2) * 0.15;
-      this.orbLight.intensity = 60 + Math.sin(time * 5) * 10;
-      this.orbCrystal.material.emissiveIntensity = 1.2 + this.orbFlash * 12;
+      this.orb.position.y = ORB_HOVER + Math.sin(time * 2) * 0.15;
+      this.orbLight.intensity = 40 + Math.sin(time * 5) * 8;
+      for (const m of this.orbMats) m.emissiveIntensity = ORB_GLOW + this.orbFlash * ORB_FLARE;
       if (Math.random() < dt * 10) {
-        this.particles.emit(rand(-0.6, 0.6), rand(0.8, 1.8), rand(-0.6, 0.6), { spd: 0.3, vy: 0.8, col: rgb(GOLD), col2: rgb("#cc8a10"), life: 0.6, size: 0.22 });
+        this.particles.emit(rand(-0.6, 0.6), rand(0.8, 2.2), rand(-0.6, 0.6), { spd: 0.3, vy: 0.8, col: rgb(ORB_SPARK_A), col2: rgb(ORB_SPARK_B), life: 0.6, size: 0.22 });
       }
     } else this.orbLight.intensity = 0;
   }

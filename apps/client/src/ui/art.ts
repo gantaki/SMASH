@@ -7,8 +7,10 @@ const ABILITY_ICON_IDS = [
   ...["maul", "wall", "ram", "stoneskin", "shatter", "boulder", "colosseum"],
   ...["shard", "ebb", "lift", "swap", "float", "well", "surge", "moon", "maelstrom"],
   ...["claw", "tteok", "scuttle", "pot", "spicycrab", "kimchi", "ramen"],
+  // Quill's Owl ("owl") keeps its line icon until its drawn one exists.
+  ...["needle", "longshot", "recoil", "spines", "trap", "impaler"],
 ] as const;
-const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu"] as const;
+const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu", "quill"] as const;
 
 const index = (dir: string, ids: readonly string[]): Record<string, string> => Object.fromEntries(ids.map((id) => [id, `/art/${dir}/${id}.webp`]));
 

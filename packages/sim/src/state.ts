@@ -153,7 +153,12 @@ export interface ChampionUnit extends UnitBase {
   /** Movement velocity (what acceleration works on); excludes forced movement. */
   mvx: number;
   mvz: number;
-  buffer: { slot: AbilitySlot; time: number } | null;
+  /**
+   * Presses waiting to be used, in the order they were made, one per slot, each with the seconds it has left. The
+   * presses of one tick are all kept (two buttons can land in one frame, or in one host tick online); a later press
+   * replaces the lot.
+   */
+  buffer: { slot: AbilitySlot; time: number }[];
   cast: CastState | null;
   /** Seconds before another ability can start. */
   recovery: number;
@@ -514,7 +519,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     cooldowns: zeroCooldowns(),
     move: { x: 0, z: 0 },
     aim: { x: x + Math.sin(face), z: z + Math.cos(face) },
-    buffer: null,
+    buffer: [],
     cast: null,
     recovery: 0,
     cancelLock: 0,

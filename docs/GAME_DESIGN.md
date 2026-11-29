@@ -76,7 +76,7 @@ Design intent: the zone pushes players together, rifts cut the remaining space i
 | M | Mute |
 | 1–5 | Training range commands |
 
-Inputs are **buffered for 0.25 s**, so pressing during a cast or stun fires as soon as it becomes possible.
+Inputs are **buffered for 0.25 s**, so pressing during a cast or stun fires as soon as it becomes possible. The champion's own wind-up and volley (`cast`, `burst`, `recovery`) do not run the buffer down, however long they are: a press made during them always fires after them, and wins over a held LMB. All the presses of one tick are kept, in order (two buttons in one frame, or several guest inputs the host folds into one tick): each is tried every tick, one that cannot start yet does not hold back the ones after it, and a press in a later tick replaces whatever was still waiting. Mouse buttons are read from the change in `PointerEvent.buttons` on every pointer event (`Game.ts`): a second button pressed or let go while another is held comes as a `pointermove`, not as a `pointerdown`/`pointerup`.
 
 ### Movement and pacing (the Battlerite reference)
 

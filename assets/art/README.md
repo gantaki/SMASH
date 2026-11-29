@@ -18,7 +18,9 @@ for anything not listed there.
 
 ## Where it comes from
 
-AI-generated with the **OpenAI Images** API (`gpt-image-2.6-sunburst`, quality `high`). They are placeholders of
+AI-generated with the **OpenAI Images** API (`gpt-image-2.6-sunburst`, quality `high`); Quill's set and the latest
+portraits with the image tool of the `agy` CLI, the same prompts and references written to a `prompt.md` it is told
+to follow, the cutout drawn on flat chroma-key green (#00FF00) and keyed out. They are placeholders of
 usable quality until M3 brings final-style characters: replace any of them freely, but keep the set in one style.
 
 One style is kept with reference images, not with prompt wording alone. Every image goes through `/v1/images/edits`
@@ -87,6 +89,9 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
   green (#16241a). No fire, no orange, no red, no blue, no purple, no gold-yellow."
 - Lune: "Colours: lilac, moon-white and silver, with black ink. Background: flat dark indigo (#1a1730). No fire, no
   orange, no red, no gold, no yellow, no green, no brown."
+- Quill: "Colours: bone white, venom magenta (#e455c8) and blackened iron grey, with black ink. Background: flat dark
+  forest umber (#1e1712). No orange, no red, no yellow, no gold, no green, no blue." The trap icon gets his portrait
+  as a second reference (the trap on his belt).
 
 A motion ability names its single trail in the subject and marks it "(asked for)": "ONE clean crescent swing arc
 behind the blade (asked for)". Without that the model either drops the trail or adds three.
@@ -96,7 +101,8 @@ portrait, livelier and more colourful than a normal ability icon. The creature's
 about 85% of the frame, looking at the viewer, full of character, with a thick black ink outline. Full colour: four
 or five saturated colours plus black ink and one highlight. Background: one flat, BRIGHT, saturated colour filling
 the whole square: <colour>. Plain, nothing else in it." Pyra: bright violet-purple. Grakk: bright gold-yellow.
-Cairn: bright spring green. Lune: bright periwinkle blue.
+Cairn: bright spring green. Lune: bright periwinkle blue. Quill (the Owl, with the Owl's model reference
+`art-source/characters/owl/reference.png` as a second reference): tawny ochre (#d9a441).
 
 **Ultimate icon** (X): "Square icon of a hero's ULTIMATE ability … It must look much heavier, brighter and more
 powerful than a normal ability icon. One big object, centred, filling about 85% of the frame, with a solid closed
@@ -105,7 +111,7 @@ a white-hot highlight. Background: BRIGHT and saturated, filling the whole squar
 alternating rays behind the object, in <colours>. The background is clearly lighter than the object's outline, never
 dark. No small clutter … The sunburst rays are the only thing besides the object." Pyra: hot yellow and bright
 orange rays. Grakk: bright gold and pale yellow rays. Cairn: bright lime green and pale yellow-green rays. Lune: bright
-lilac and pale silver-white rays.
+lilac and pale silver-white rays. Quill: hot venom magenta and pale pink rays.
 
 **Interface icon**: the plain icon rules with "Three or four flat colours plus black ink" and, instead of the
 background line, "Transparent background: the object is a clean cutout with nothing behind it and an empty margin on

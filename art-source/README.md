@@ -5,3 +5,5 @@ Inputs for generated game assets. Not served and not part of the build (`assets/
 - `characters/<id>/reference.png`: the image the 3D model was generated from.
 - `characters/<id>/meshy.glb`: the raw image-to-3D mesh (git-ignored with the task JSON: size and signed URLs). Turn it into the game model
   with `blender -b --factory-startup --python tools/blender/rig_import.py -- <id> art-source/characters/<id>/meshy.glb assets/characters/<id>.glb`.
+- `magic_orb.glb`: the arena orb's source mesh (git-ignored). Turn it into the game model with
+  `blender -b --factory-startup --python tools/blender/prop_import.py -- art-source/magic_orb.glb assets/props/orb.glb 1 8000 512`.

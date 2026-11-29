@@ -19,9 +19,14 @@ import type { Gait } from "./animator.ts";
  * An animated model (ADR 0008): Meshy's humanoid skeleton with named clips (idle, walk, run, attack…).
  * - `weapon`: the bone the weapon hangs from; the wind-up glow sits on it.
  * - `gait`: how fast the walk and run clips travel at time scale 1, in m/s as drawn (the view's ×1.22 included),
- *   measured on the planted foot; the client matches the stride to the champion's speed with it.
+ *   measured on the built clip's planted foot: the backward speed, relative to the hips, of the sole's contact patch
+ *   while it is within 2 cm of the floor (median over quarter-frame samples). The client matches the stride to the
+ *   champion's speed with it.
  * - `abilities`: ability id -> clip it plays, or the clip and where in it the blow falls (`strike`, a fraction of the
- *   clip; Units.ts assumes one when not given). A channel's clip with `hold` is a pose kept to the channel's end.
+ *   clip; Units.ts assumes one when not given). A channel's, dash's or brace's clip with `hold` is kept on its last
+ *   pose to the state's end (a dash's and a brace's are fitted to its length). A charged shot's `charge` is a
+ *   wind-up clip reached by its shortest charge and held however long the charge lasts; `clip` plays as the shot
+ *   goes. A scurry with a clip is drawn as that clip (a jump), not run on the legs.
  *   Abilities not listed play nothing of their own.
  */
 export interface ModelAnim {
@@ -34,6 +39,7 @@ export interface AbilityClip {
   clip: string;
   strike?: number;
   hold?: boolean;
+  charge?: string;
 }
 
 /** The clip an ability plays on a model, if any. */
@@ -52,15 +58,23 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "y",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.4, run: 8.2 },
-      abilities: { "gochu.searClaw": "attack", "gochu.spicyCrab": "heavy", "gochu.tteokbokki": "cast", "gochu.crabRamen": "cast" },
+      gait: { walk: 2.38, run: 8.7 },
+      abilities: {
+        // Strike points measured with clip_review.py: the claw-arm's slash crosses straight ahead at frame 10.5 of
+        // 22, the lunge's thrust is fully out at 9 of 20, the throw lets go at 12.5 of 25 and the two-handed
+        // slam that calls the pot down hits the bottom at 11.5 of 20.
+        "gochu.searClaw": { clip: "attack", strike: 0.48 },
+        "gochu.spicyCrab": { clip: "heavy", strike: 0.45 },
+        "gochu.tteokbokki": { clip: "throw", strike: 0.5 },
+        "gochu.crabRamen": { clip: "cast", strike: 0.57 },
+      },
     },
   },
   grakk: {
     swingAxis: "y",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.3, run: 7.6 },
+      gait: { walk: 2.28, run: 8.2 },
       abilities: {
         // The chop starts with the axe raised overhead; the axe meets the ground at frame 12 of 21 (clip_review.py).
         "grakk.cleave": { clip: "attack", strike: 0.57 },
@@ -78,13 +92,16 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     anim: {
       // The staff rides her left hand; spells leave the free right one.
       weapon: "RightHand",
-      gait: { walk: 2.4, run: 8.1 },
+      gait: { walk: 2.38, run: 8.8 },
       abilities: {
-        "pyra.fireBolt": "bolt",
-        "pyra.fireball": "fireball",
-        "pyra.ringOfFire": "ring",
+        // Measured with clip_review.py: the casting hand's fastest frame, where the spell leaves it.
+        "pyra.fireBolt": { clip: "bolt", strike: 0.39 },
+        "pyra.fireball": { clip: "fireball", strike: 0.44 },
+        "pyra.ringOfFire": { clip: "ring", strike: 0.48 },
+        // No wind-up: the clip opens on the arms flung out as the nova goes off.
         "pyra.flameShield": "shield",
-        "pyra.meteor": "meteor",
+        // The arms come down from the sky into a crouch at frame 15 of 28 (the rest settles into the idle).
+        "pyra.meteor": { clip: "meteor", strike: 0.55 },
       },
     },
   },
@@ -92,15 +109,17 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "y",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.2, run: 7.4 },
+      gait: { walk: 2.34, run: 8.9 },
       abilities: {
-        // The maul goes up over his head and comes down on the ground in front of him just before the clip's middle.
-        "cairn.maul": { clip: "slam", strike: 0.45 },
-        // The heavy forward swing that used to be the basic attack: it sends the shock along the ground.
-        "cairn.shatter": "attack",
-        "cairn.raiseWall": "stomp",
-        "cairn.stoneskin": "brace",
-        "cairn.colosseum": "stomp",
+        // Measured with clip_review.py: the maul's head meets the floor at frame 15 of 18 (the swing from overhead),
+        // at 15.5 of 24 (the kneeling slam); the stomping foot lands at 10 of 20. The Ram's charge and the Stoneskin
+        // guard last as long as the dash and the brace.
+        "cairn.maul": { clip: "attack", strike: 0.83 },
+        "cairn.ram": { clip: "ram", hold: true },
+        "cairn.shatter": { clip: "slam", strike: 0.65 },
+        "cairn.raiseWall": { clip: "stomp", strike: 0.5 },
+        "cairn.stoneskin": { clip: "brace", hold: true },
+        "cairn.colosseum": { clip: "stomp", strike: 0.5 },
       },
     },
   },
@@ -108,22 +127,48 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "x",
     anim: {
       weapon: "RightHand",
-      gait: { walk: 2.3, run: 7.5 },
+      gait: { walk: 2.28, run: 7.6 },
       abilities: {
-        "lune.moonshard": "shard",
-        // Ebb is a shove at range: the same push as Surge (the "lift" clip was for the old crate Lift).
-        "lune.ebb": "surge",
-        "lune.surge": "surge",
+        // Measured with clip_review.py: the right hand reaches ahead (shard), both hands meet ahead in the lunge
+        // (push), both hands hit the floor (maelstrom). Gravity Well goes off at once: its thrust comes early.
+        "lune.moonshard": { clip: "shard", strike: 0.5 },
+        // Ebb is a shove at range: the same two-handed push as Surge.
+        "lune.ebb": { clip: "push", strike: 0.52 },
+        "lune.surge": { clip: "push", strike: 0.52 },
         "lune.gravityWell": "well",
-        "lune.maelstrom": "maelstrom",
+        "lune.maelstrom": { clip: "maelstrom", strike: 0.52 },
+      },
+    },
+  },
+  quill: {
+    swingAxis: "x",
+    anim: {
+      weapon: "RightHand",
+      // Short legs: a shorter stride than the rest of the roster.
+      gait: { walk: 1.9, run: 5.3 },
+      abilities: {
+        // Cut and measured with clip_review.py: the throwing hand is out ahead at these fractions of the clip.
+        "quill.quillShot": { clip: "shot", strike: 0.34 },
+        "quill.longshot": { clip: "release", charge: "coil" },
+        "quill.recoil": "hop",
+        "quill.quillCoat": "brace",
+        "quill.spikeTrap": { clip: "trap", strike: 0.57 },
+        "quill.impaler": { clip: "charge", strike: 0.47 },
       },
     },
   },
   // Grakk's companion (tools/blender/hound_rig.py: its own four-legged skeleton and clips idle, walk, run, bite,
-  // pounce, hit). Drawn unscaled, so its gait is as built.
+  // pounce, hit). Drawn unscaled, so its gait is as built: the planted paws' speed the script prints.
   hound: {
     swingAxis: "y",
-    anim: { weapon: "Head", gait: { walk: 1.79, run: 5.5 }, abilities: {} },
+    anim: { weapon: "Head", gait: { walk: 1.72, run: 5.95 }, abilities: {} },
+  },
+  // Quill's companion (tools/blender/owl_rig.py: its own skeleton and clips idle (hovering), walk and run (flying),
+  // attack, hit). Its origin is the middle of the body, and the view lifts it to its flying height. The gait only
+  // sets how fast the wings beat: speed / run is the flight clip's time scale.
+  owl: {
+    swingAxis: "y",
+    anim: { weapon: "Head", gait: { walk: 3, run: 7, minScale: 1 }, abilities: {} },
   },
 };
 const MODEL_IDS = Object.keys(MODELS);
