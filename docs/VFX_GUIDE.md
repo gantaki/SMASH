@@ -1,0 +1,255 @@
+# VFX Guide: Spine effects from BoneGyre, through MCP
+
+How an agent makes an ability effect in BoneGyre through its MCP connector and brings it into the game. Written from
+making Grakk's two skeletons (`assets/vfx/grakk_fx`, `assets/vfx/grakk_skills_fx`); the rules behind it are in
+[`GAME_DESIGN.md`](GAME_DESIGN.md) §6 and [ADR 0010](adr/0010-spine-effects-runtime.md).
+
+The order of work, always:
+
+1. Read the ability and its events (§1).
+2. Draft in BoneGyre, look at the sheets, open the draft in the owner's editor (§3–§5).
+3. **Stop and ask for approval.** The owner looks at it in BoneGyre and approves or asks for changes.
+4. Only then export, wire it into the game, check it in the browser, commit (§6–§8).
+
+## 1. Before opening BoneGyre
+
+Decide these from the code, not by eye:
+
+- **Which event plays it.** Find the ability in `packages/content/src/champions/<id>.ts` and the event the sim emits
+  for it in `packages/sim/src/events.ts`; see how `apps/client/src/game/render/GameView.ts` draws that event now.
+  That code stays as the fallback.
+- **Floor or billboard.** A swing, a release, a landing, anything around the caster: `floor`. A hit on a body:
+  `billboard`. This decides whether the effect may use gravity (floor: never) and how you draw it (floor: seen from
+  straight above; billboard: seen from the side).
+- **Its size in pixels.** 175 px = 1 m. Take the radius or range from the ability data: a 2.9 m cone is 507 px, a
+  2.4 m landing 420 px, a champion is about 245 px wide.
+- **Its length.** No longer than the ability's own rhythm: Cleave has a 0.37 s cooldown, so its effects end in
+  0.4–0.7 s. A loop's length is a multiple of the ability's tick (Whirlwind ticks every 0.3 s, its loop is 0.6 s).
+- **One-shot or loop.** Only something that lasts as long as the ability does (a channel) is a loop.
+
+Is it a Spine effect at all? Flat light, flashes, slashes, rings, sparks: yes. Volume that the camera goes around
+(a falling rock, a pot, a dome): that is code, `render/vfx/` (GAME_DESIGN §6, "Authored in code").
+
+## 2. The contract an effect must meet
+
+| Rule | Why |
+|---|---|
+| 175 px = 1 m | `SPINE_PX_PER_M`; sizes in the game come out right without per-effect scale |
+| The blow goes toward **+X**; the origin is the event's point | The game turns +X to the aim (floor) or mirrors it to the blow (billboard) |
+| Something is visible on **frame 0** | The game plays the effect on the event's own frame. The character's wind-up is the anticipation; do not build one into the effect |
+| A one-shot is **empty on its last frame**; a loop is seamless | A test checks both |
+| Floor effects have **no gravity** | They are seen from above; gravity would slide everything to one side |
+| Only **normal** and **additive** slots; regions (and meshes); **one atlas page** | What `SpineFx` draws. No clipping, no two-colour tint |
+| Look: **light, not ink** | Soft gradient sprites, additive, a white-hot core in the champion's signature colour. No flat toon fills, outlines or `toon-*` presets: the owner rejected them |
+| Colours from the champion's palette | `ART_STYLE.md` §3 and the champion's `color` / `particles` in content |
+
+One skeleton holds several effects as animations. Group them by champion and keep a file under the limits in §4:
+Grakk has `grakk_fx` (basic strikes) and `grakk_skills_fx` (the rest and the ultimate).
+
+## 3. Working with the connector
+
+The tools are `mcp__Preview_BoneGyre_Connector__*` (load their schemas with ToolSearch). They act on the editor
+the owner has open in a browser.
+
+**Every session starts the same way**, and a session ends after about 30 minutes without a call (its builds, patch
+base and view are gone, and the guides must be read again):
+
+1. `describe_kit {topic: "guide", entry: "essentials"}` and `{topic: "guide", entry: "workflow"}`. The building
+   tools refuse until both are read. Send a refused call again unchanged afterwards.
+2. `get_state`: which tabs are open, what is saved.
+3. `get_project {tab, summary: true, sheet: false}` before any `build_effect` or edit.
+
+Rules that cost time when ignored:
+
+- **Send `tab` with every call.** Without it a call goes to whatever tab the owner is looking at.
+- **`build_effect` does not change the project.** It builds a draft and returns sheets. Iterate with `patch`
+  (`"#layerId.setting"` paths); send `brief: true` when you only need the lint, then `look` for pictures.
+- **Look at sprites before building with them:** `look {lab: [recipe, …]}` draws up to four Sprite Lab recipes.
+- **Look at every animation.** A build draws the first animation large and the others as one small row each;
+  only four of them. Use `look {animation: "<name>", frames: […]}` for each of the rest.
+- **`open_in_editor {mode: "new", ifUnsaved: "cancel"}`** puts a build in a tab of its own; the answer gives the
+  tab id. `mode: "replace"` swaps a rework into the same tab (one undo step for the owner).
+- **A multi-animation project cannot be patched in place.** `edit_project` refuses ("changes the animations"),
+  and `replace` with `rebase` fails as soon as the owner has switched the animation they are viewing. Call
+  `get_project` again, then `build_effect` with the whole spec, then `open_in_editor {mode: "replace"}`.
+- **Save.** `save_to_files {tab, open: true, name}` after opening. It has failed without a reason while the
+  editor's browser tab was in the background, and an unsaved project was lost when the editor reloaded. If it
+  fails, tell the owner to press Ctrl+S, and keep going.
+- Look names up (`describe_kit {names: […]}`, `{topic: "lab"}`, `{topic: "technique", query: "…"}`) instead of
+  guessing a setting.
+- Send `send_feedback` when a tool got in the way; tell the owner in one line that you did.
+
+Lint lines that are fine to leave for these effects: "no events" (bursts use plain frames, see §4), a hit ring
+"suits a subject of N px" when N is the size you meant, and "baked as one still frame" for the `fog` sprite.
+
+## 4. The spec
+
+One project, one animation per effect. The shape that builds:
+
+```json
+{
+  "name": "SMASH <Champion> FX", "frames": 20, "loop": false,
+  "animationName": "cleave_slash",
+  "note": "175 px = 1 m; which animation is floor / billboard; what each origin and +X mean",
+  "labSprites": [ { "name": "n_core", "preset": "hot-core", "size": 256 } ],
+  "layers": [
+    { "$playsIn": [ { "$particle": ["ch_core", "Hit - Core flash", { "$bursts": [[1, 1]] }, { "$lab": ["n_core"] }, { "blendMode": "additive", "…": "…" }] }, "cleave_hit" ] }
+  ],
+  "animations": [ { "name": "cleave_hit", "frames": 22, "loop": false } ],
+  "drawOrder": ["ch_core"],
+  "budget": { "bones": 220, "atlasMP": 2 }
+}
+```
+
+- **Every layer is wrapped in `$playsIn`** with the one animation it belongs to. Layer ids carry a prefix per
+  animation (`cs_`, `ch_`, `ww_`) and names say the effect ("Hit - Core flash"), so the owner finds them.
+- **Bursts use plain frame numbers** (`{"$bursts": [[1, 28]]}`). Events belong to one animation each; with five
+  animations in a project they are more trouble than they are worth.
+- `drawOrder` lists **every** layer, top first: flashes and cuts on top, rings, dust and afterglow at the bottom.
+- The exported animation is named `<project key>_<animation>`: project "SMASH Grakk FX" gives
+  `smash_grakk_fx_cleave_hit`. The manifest uses that name.
+
+Limits: 48 layers a spec, 8 animations beside the first, 12 Sprite Lab sprites, 150 operations a patch, 3 MB for
+an export handed to the agent. In the game one sheet draws at most 12 instances and 8192 vertices at once.
+
+### Sprites that worked
+
+All from Sprite Lab, baked in the project; a particle's Size multiplies the baked pixels.
+
+| Sprite | Recipe | Used for |
+|---|---|---|
+| Crescent body | shape `arc`, radius 0.33, thickness 0.11, `startAngle` 288 → `endAngle` 72, taper 1, `taperCenter` 0.62; style `gradient` (core `#ffffff`, edge `#9a9a9a`, depth 0.4, glow 0.45, glowSize 0.7); `mask: false`, size 512 | Slashes, whirl blades; tint it with the particle's colour |
+| Crescent edge | the same arc at radius 0.372, thickness 0.024, white, glow 0.35 | The white leading edge over the body |
+| Dark partner | the same arc, thickness 0.13, `edgeSoftness` 0.06, style `none`, size 256, **normal** blend, alpha 0.42 | Under a slash, so it reads on a bright floor |
+| Cut | shape `path`, points `[[-1.7,-0.05,0.1],[0.3,0.06,1],[1.7,-0.02,0.1]]`, width 0.16, taper 1; style `gradient` (core white, edge gold, glow 0.7, glowSize 1.2); aspect `4:1`, size 512 | Cuts, claw marks, speed lines, a throw's streak |
+| Presets | `hot-core` 256, `ray-burst` 256, `soft-glow` 128, `thinning-ring` 256 (10 frames), `thinning-arc` 128, `spark-dot` 64, `glimmer` 128, `impact-cracks` 512, `fog` 128 | Flash, rays, afterglow, shock ring, thrown arcs, sparks, glitter and embers, ground cracks, dust |
+
+- **An arc runs counter-clockwise from `startAngle` to `endAngle`.** 288 → 72 is a 144° crescent bulging toward
+  +X; 62 → 298 goes the long way round the left.
+- **Keep `radius + thickness` under about 0.44** with `mask: false`, or the frame cuts the arc flat.
+- **The arc is drawn around the sprite's centre.** Put the particle on the caster and the crescent sits at its
+  radius; spin the particle (`initialSpinMode`, degrees per second) and the crescent sweeps around the caster.
+  Outer radius in px = (radius + thickness / 2) × baked size × particle Size: 0.385 × 512 × 2.3 = 453 px.
+- An animated preset is used as `{"$lab": ["n_ring", "particle", "hold"]}` on a particle that lives as long as
+  the sequence should play.
+
+### Layer patterns that worked
+
+Values at 30 fps; lifetimes in seconds.
+
+| Layer | Settings |
+|---|---|
+| Core flash | `hot-core`, one particle, life 0.17–0.2, size curve `[[0,1.4],[0.3,0.95],[0.6,1.02],[1,1]]` (the punch), colour white → gold, alpha `[[0,1],[0.5,0.9],[1,0]]` |
+| Rays | `ray-burst`, life 0.23, the same punch curve, a **warm** gradient (`#ffe9a0` → `#ffb52e`): white rays read cold blue on a dark plate |
+| Shock ring | `thinning-ring` hold, life 0.3–0.33, size curve `[[0,0.5],[0.2,0.86],[0.5,0.96],[1,1]]` (fast, then easing), alpha `[[0,0.3],[0.3,1],[0.6,0.8],[1,0]]`. The low start hides the fat first frames. Ring diameter ≈ 230 px × Size; about 2× what is hit |
+| Sparks | `spark-dot`, 16–32 in one burst from a small circle, speed `R[800, 2300]`, life `R[0.2, 0.45]`, drag 3–4, velocity stretch (amount 1.2, max 5, volume 0.6, align), size `OL[0.75, 1.15]` (bigger reads as blobs and lint says so), gradient white → `#ffe073` → `#ffc93c` → `#d9730d`. Gravity 700–900 on a billboard, none on the floor |
+| Slash | dark partner + body (life 0.27, colour over life pale gold → gold → orange) + edge (life 0.17), all on frame 0, no rotation, size growing 0.93 → 1.06; glitter (`glimmer`, bursts on frames 1–4 from a circle edge on the arc: `circleArc`, `radialBlend: 1`, the orbital module) as it breaks up |
+| Afterglow | `soft-glow`, born 2 frames after the hit, life 0.5, alpha 0.3–0.4 fading: the end that dissolves |
+| Embers | 6–8 `glimmer`, born 3 frames after the hit, life 0.33–0.5, twinkling alpha |
+| Dust (floor) | `fog`, **normal** blend, born on a circle edge, pushed outward with drag, born at half size and faded in over 2–3 frames |
+| Direction | Throw things along the blow: `angle: 0` with a spread for "forward", `angle: 180` for a pull back. Emission on an arc: `shape: "circle"`, `emissionMode: "edge"`, `shapeRadius`, `circleArc`, `shapeRotation`, `radialBlend: 1` |
+
+### A loop
+
+Whirlwind is the model. The animation has `"loop": true`; its layers emit with `{"$stream": rate}` (prewarmed
+and seamless by itself) instead of bursts:
+
+- blades: the crescent body, `spawnAngleMode: "random"`, `initialSpinMode: {"$K": 520}`, life `R[0.2, 0.27]`, alpha
+  in and out, so arcs keep appearing at new angles and sweep about 120° each;
+- the white edges on the same spin; smaller, fainter inner blades on a faster one;
+- glitter orbiting the rim (orbital module) and sparks thrown off it.
+
+No beat inside the loop: the beats are separate one-shots the game plays on top (`whirlwind_tick` on every damage
+tick, `whirlwind_end` when it stops). Check the seam with `look {animation, frames: [0, …, last]}`.
+
+### What went wrong before
+
+- Flat toon fills with ink outlines and `toon-*` presets: rejected, redone as light.
+- `toon-puff` dust: a dark clump that hung in the middle of a hit. Use `fog`, or no dust.
+- A comic star with blunt points read as a sheriff's badge. A hit is a core, rays and a ring.
+- A ring and a flash on the same frame at full alpha: one white disc. Start the ring's alpha low.
+- Additive gold on the arena's light floor burns to white. Keep the dark partner under a slash; check in the game.
+
+## 5. Handing over for approval
+
+Open the build (`open_in_editor`), save it, then stop. Tell the owner, in a table: each animation, when it plays,
+what is in it. Say what you think is weak and what you did not look at. A sheet of frames is not motion: say
+so. Name every decision that is theirs (replace existing code or keep both, which abilities are covered).
+
+## 6. Export and files
+
+1. `export_settings {tab, settings: {exportSpineBundle: true, includeHtmlViewer: false}}`.
+2. `export_spine {tab, forAgent: true}` returns a `curl` line; the link lives 10 minutes. Download and unzip it in
+   the scratchpad, never inside the repository.
+3. Copy `bundle/*.{skel,json,atlas,png}` to `assets/vfx/<file>/` under the name `<file>` (`grakk_fx.skel`, …) and
+   set the first line of the atlas to `<file>.png`. The zip's root JSON and `images/` are for the Spine editor
+   and are not kept.
+4. Write `assets/vfx/<file>/README.md`: the animations, their ids, when they play, how they are placed.
+
+## 7. Into the game
+
+| Step | Where |
+|---|---|
+| An entry per effect: file, animation, `floor` / `billboard`, height, offset along the blow, `empoweredScale`, `loop` | `apps/client/src/game/render/vfx/spineManifest.ts` |
+| The id on the ability | `vfx` in `packages/content/src/champions/<id>.ts` (ids only; content stays pure) |
+| The id on a companion's blows | `vfx: { attack, command }` in `packages/content/src/companions.ts` |
+| A hook, if the event has none yet | `GameView.ts`, as below |
+| Champion table and §6 | `docs/GAME_DESIGN.md` |
+
+Hooks that exist:
+
+| Sim event | Plays | Position, direction |
+|---|---|---|
+| `abilityFire` of a cone, a projectile or charge shot, a counter | `vfx.fire` | the caster, the aim |
+| `meleeHit` | `vfx.hit` | the target, from source to target; empowered scale |
+| `projectileEnd` with reason `hit` | `vfx.hit` | where it landed, from the thrower |
+| `leapLand` | `vfx.hit` | the landing point |
+| `counter` | the counter ability's `vfx.hit` | the champion, toward the attacker |
+| a champion channelling (every frame, `Fx.onChannel`) | `vfx.loop`, held | the champion as drawn |
+| `channelTick`, `channelEnd` | `vfx.tick`, `vfx.end` | the champion |
+| `companionAttack` of a ground companion | the companion's `vfx.attack`, or `vfx.command` when `heavy` | the target, from the companion |
+
+A new hook follows one pattern: the Spine effect, or what was drawn before.
+
+```ts
+if (!this.spine.play(a?.vfx?.hit, this.camera, x, z, dx, dz, empowered)) {
+  // the particles that were here
+}
+```
+
+`play` returns false for an id that is missing, not in the manifest or not loaded yet, so nothing breaks while
+assets load. `(dx, dz)` is a unit vector. A loop is not played: call `this.spine.hold(id, unitId, camera, x, z)`
+every frame while it should show; it ends by itself on the first frame it is not held. Telegraphs that show a
+hit area (`fx.cone`, a landing marker) stay: they are gameplay, the Spine effect is drawn over them.
+
+Heights that read: 1 m for a swing at axe height, 1.25 m for a hit on a chest with offset −0.35 m (toward the
+attacker, so the body does not hide it), 0.08 m for something that belongs to the ground.
+
+## 8. Checks
+
+- **`pnpm check`** before the commit. Do not trust `pnpm -s typecheck`: `-s` hid real errors once.
+- **`apps/client/src/game/render/SpineFx.test.ts`** loads the shipped files through the runtime. It fails when an
+  id in content is not in the manifest, an animation name is wrong, a one-shot is empty on frame 0 or not empty
+  at its end, a loop is on a non-loop hook, or a slot uses a blend mode the renderer does not draw.
+- **In the browser** (`pnpm --filter @smash/client dev`, Playwright, `window.__smash`), two things:
+
+  *Each effect at fixed frames.* Freeze the player's clock and step it by hand, then screenshot:
+
+  ```js
+  const sp = window.__smash.view.spine;
+  const step = sp.update.bind(sp);
+  sp.update = (cam) => step(cam, 0);                       // the game no longer advances it
+  sp.clear(); sp.play("grakk_cleave_hit", view.camera, x, z, 1, 0);
+  step(view.camera, 3 / 30);                               // now it shows frame 3
+  ```
+
+  Play floor effects in several directions and billboards to the left and to the right. Read the size back
+  from the mesh's vertices if it looks wrong. A held loop cannot be frozen this way (nobody holds it between
+  frames): judge it from a screenshot taken during a real channel.
+
+  *The real events.* Wrap `sp.play` and `sp.hold` to record `[id, result, tick]`, then use the abilities in the
+  training range (menu: the champion, "Тренировка", "В бой"; `Digit2` refills energy for the ultimate). Wait on
+  `state.tick`, not on wall-clock time: the headless browser renders several times slower than real time, and
+  fixed sleeps miss everything. An ability that needs an enemy to act (a counter) can only be played directly.
+
+- Say in the report what was seen only as frames. Motion at real speed is the owner's to judge.
