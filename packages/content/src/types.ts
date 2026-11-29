@@ -640,6 +640,17 @@ export interface JumpPadDef {
 }
 
 /**
+ * A rift: a crack in the floor that erupts like a geyser on a clock, for the whole match (rules.rifts). It burns
+ * whoever stands over it while it erupts; a shove onto it, or a slam beside it, is how it is used.
+ */
+export interface RiftDef {
+  /** Polyline of the crack. */
+  points: readonly Vec2Data[];
+  /** Seconds of fighting before its first warning. Rifts with different delays erupt in turn. */
+  delay: number;
+}
+
+/**
  * What stands on the floor and what the floor is made of: an arena's own layout (`arenas`), or the training range's
  * mechanics lab. The floor's shape (rings of tiles, the wall) is the same for every layout (`arena`).
  */
@@ -648,6 +659,7 @@ export interface LayoutConfig {
   obstacles: readonly ObstacleDef[];
   portals: readonly PortalDef[];
   pads: readonly JumpPadDef[];
+  rifts: readonly RiftDef[];
 }
 
 /** The training range's mechanics lab (GAME_DESIGN §2.6). */
@@ -697,10 +709,7 @@ export interface ArenaConfig {
   suddenDeath: SuddenDeathConfig;
 }
 
-/**
- * Sudden death ends rounds that drag on: the safe zone shrinks and rifts crack the floor open.
- * Rifts are spawned in point-symmetric pairs so neither side is favoured.
- */
+/** Sudden death ends rounds that drag on: the safe zone shrinks, and whoever is outside it takes damage. */
 export interface SuddenDeathConfig {
   /** Round time at which it starts. */
   startAt: number;
@@ -709,39 +718,6 @@ export interface SuddenDeathConfig {
     minRadius: number;
     damage: number;
     tickInterval: number;
-  };
-  rifts: {
-    /** Seconds after sudden death starts when the first pair opens. */
-    firstAfter: number;
-    /** Seconds between pairs. */
-    interval: number;
-    /** When a new pair opens beyond this many, the oldest pair closes: the floor never fills up with cracks. */
-    maxActivePairs: number;
-    /** Seconds a closing rift takes to seal (harmless while it does). */
-    closeTime: number;
-    /** Also capped by the current zone radius, so late rifts are not longer than the play area. */
-    length: { min: number; max: number };
-    segments: number;
-    /** Max heading change between segments. */
-    jitterDeg: number;
-    /** A rift starts between this fraction of the zone radius and the zone edge. */
-    startRadiusMin: number;
-    /** A rift heads toward the centre turned aside by this much, so it cuts across the arena beside the middle. */
-    headingOffsetDeg: { min: number; max: number };
-    /** No rift comes closer than this to the arena centre: the middle (and the orb) always stays safe ground. */
-    centerClear: number;
-    /** Minimum gap between a new rift and the ones already open. */
-    minSeparation: number;
-    /** Half of the crack's width; a unit is "over the rift" within halfWidth + part of its radius. */
-    halfWidth: number;
-    /** Geyser cycle: dormant → warn (telegraph) → erupt (damage) → dormant. */
-    cycle: { dormant: number; warn: number; erupt: number };
-    /** The first warning after a rift opens lasts this long instead of cycle.warn. */
-    openWarn: number;
-    damage: number;
-    tickInterval: number;
-    /** Status effects each eruption tick puts on who stands over it. */
-    status?: readonly StatusSpec[];
   };
 }
 
@@ -766,7 +742,15 @@ export interface MatchRules {
   cancelCast: { cooldown: number };
   movement: MovementConfig;
   /** `commandCost` is what a companion command costs: one part of the bar (max / commandCost parts are drawn on it). */
-  energy: { max: number; commandCost: number; perDamage: number; perCompanionDamage: number; passivePerSecond: number };
+  energy: {
+    max: number;
+    /** What a champion has when a round starts: enough for one companion command, so the companion is in play from the first exchange. */
+    start: number;
+    commandCost: number;
+    perDamage: number;
+    perCompanionDamage: number;
+    passivePerSecond: number;
+  };
   /**
    * Knockback into an obstacle or the arena wall. Abilities can add to stun and damage.
    * `structureDamage` is what a crate, a raised wall or a companion lying as cover takes from the body thrown into it.
@@ -840,6 +824,17 @@ export interface MatchRules {
    * enemy of whoever moved it (`hit`) and keeps `keepAfterHit` of its speed.
    */
   orbPush: { distanceFactor: number; friction: number; bounce: number; hitSpeed: number; hit: OnHit; keepAfterHit: number };
+  /** Rifts (RiftDef), where a layout has them. */
+  rifts: {
+    /** Half of the crack's width; a unit is "over the rift" within halfWidth + part of its radius. */
+    halfWidth: number;
+    /** Geyser cycle: dormant → warn (the telegraph) → erupt (damage) → dormant. */
+    cycle: { dormant: number; warn: number; erupt: number };
+    damage: number;
+    tickInterval: number;
+    /** Status effects each eruption tick puts on who stands over it. */
+    status?: readonly StatusSpec[];
+  };
 }
 
 /** Runtime multipliers for feel tuning (training mode panel). 1 everywhere in real matches. */

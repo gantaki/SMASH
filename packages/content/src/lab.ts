@@ -68,9 +68,9 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
 
 /**
  * Stations around the dummy (0, -4); the player stands at (0, 12). Not symmetric: it is a test bench, not an arena.
- * West: ice with a crate on it. North-west: water and a portal. South-west: mud, hot stone. North-east: a conveyor.
- * South-east: grass, and the portal's other end. Behind the dummy: a spiked wall between two bumpers. Two jump pads
- * cross the range.
+ * West: ice with a crate on it. North-west: water and a portal. South-west: mud, hot stone. East: a rift.
+ * North-east: a conveyor. South-east: grass, and the portal's other end. Behind the dummy: a spiked wall between two
+ * bumpers. Two jump pads cross the range.
  */
 export const lab: LabConfig = {
   surfaces: [
@@ -96,4 +96,6 @@ export const lab: LabConfig = {
     { x: 4, z: 14, radius: 1, to: { x: 13, z: -1.5 }, airTime: 0.8 },
     { x: 1, z: -15, radius: 1, to: { x: -1.5, z: 8.5 }, airTime: 0.8 },
   ],
+  // East: a rift to try (it erupts on its clock from the start).
+  rifts: [{ points: [{ x: 9.5, z: 0.5 }, { x: 11, z: 3 }, { x: 12.5, z: 5.5 }], delay: 1 }],
 };

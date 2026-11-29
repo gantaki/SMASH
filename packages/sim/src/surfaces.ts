@@ -3,7 +3,7 @@
 // derived from content, not stored in the state; only which layout is on is (state.config.arena, state.training.lab).
 // Everything here is O(1) per query.
 
-import { arenas, lab, rules, surfaces, type ArenaId, type JumpPadDef, type LayoutConfig, type ObstacleDef, type PortalDef, type SurfaceDef, type SurfaceKind, type SurfacePatch } from "@smash/content";
+import { arenas, lab, rules, surfaces, type ArenaId, type JumpPadDef, type LayoutConfig, type ObstacleDef, type PortalDef, type RiftDef, type SurfaceDef, type SurfaceKind, type SurfacePatch } from "@smash/content";
 import { cancelCast, knock, movable } from "./combat.ts";
 import { applyStatus, hasStatus, removeStatus, statusOf } from "./status.ts";
 import type { Ctx } from "./context.ts";
@@ -76,6 +76,9 @@ export function surfaceAt(state: MatchState, x: number, z: number): SurfaceDef {
 
 /** The layout's own obstacles. */
 export const layoutObstacles = (layout: LayoutId): readonly ObstacleDef[] => layouts.get(layout)!.config.obstacles;
+
+/** The layout's rifts. */
+export const layoutRifts = (layout: LayoutId): readonly RiftDef[] => layouts.get(layout)!.config.rifts;
 
 export const portalsOf = (state: MatchState): readonly PortalDef[] => layoutOf(state).config.portals;
 export const padsOf = (state: MatchState): readonly JumpPadDef[] => layoutOf(state).config.pads;

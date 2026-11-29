@@ -1,0 +1,186 @@
+// The slam cue (GAME_DESIGN §2.3): what the interface is told about a shove before it happens has to be what happens.
+import { describe, expect, it } from "vitest";
+import { arena, grakk, pyra, rules } from "@smash/content";
+import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, shoveOutcome, slamCues, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+
+interface Scene {
+  state: MatchState;
+  a: ChampionUnit;
+  b: ChampionUnit;
+  input: PlayerInput;
+  run(seconds: number): SimEvent[];
+}
+
+/** `champ` (team 0, human) against `foe` (team 1, standing still), past the countdown. */
+function scene(champ: string, foe = "pyra", lab = false): Scene {
+  const state = createMatch({
+    seed: 9,
+    mode: lab ? "training" : "duel",
+    lab,
+    players: [
+      { champion: champ, controller: "human" },
+      { champion: lab ? "dummy" : foe, controller: lab ? "dummy" : "human" },
+    ],
+  });
+  const input = emptyInput();
+  const s: Scene = {
+    state,
+    a: championOfTeam(state, 0),
+    b: championOfTeam(state, 1),
+    input,
+    run(seconds) {
+      const out: SimEvent[] = [];
+      for (let i = 0, n = Math.round(seconds / TICK_DT); i < n; i++) {
+        out.push(...step(state, [input, null]));
+        input.press = [];
+      }
+      return out;
+    },
+  };
+  if (!lab) s.run(rules.countdown + 0.1);
+  expect(state.phase).toBe("fight");
+  return s;
+}
+
+const place = (u: { x: number; z: number }, x: number, z: number) => {
+  u.x = x;
+  u.z = z;
+};
+const slams = (ev: SimEvent[]) => ev.filter((e) => e.t === "slam");
+
+describe("shoveOutcome", () => {
+  it("in the open, ends where the shove ends: its distance divided by the target's weight", () => {
+    const s = scene("pyra", "grakk");
+    place(s.b, -4.5, 12);
+    const out = shoveOutcome(s.state, s.b, 0, -1, 3);
+    expect(out.slam).toBe(false);
+    expect(out.x).toBeCloseTo(-4.5);
+    expect(out.z).toBeCloseTo(12 - 3 / grakk.stats.weight);
+    // Carried by a charge, the weight does not count.
+    expect(shoveOutcome(s.state, s.b, 0, -1, 3, true).z).toBeCloseTo(9);
+  });
+
+  it("is a slam into a wall, into the arena wall and into a companion lying as cover, where the body stops", () => {
+    const s = scene("cairn");
+    const wall = s.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0)!;
+    place(s.b, wall.x - 2.5, 0);
+    const intoWall = shoveOutcome(s.state, s.b, 1, 0, 4);
+    expect(intoWall.slam).toBe(true);
+    expect(intoWall.x).toBeCloseTo(wall.x - wall.halfDepth - s.b.radius, 1);
+
+    place(s.b, 0, arena.radius - 2.5);
+    const intoRim = shoveOutcome(s.state, s.b, 0, 1, 4);
+    expect(intoRim.slam).toBe(true);
+    expect(Math.hypot(intoRim.x, intoRim.z)).toBeCloseTo(arena.radius - arena.wallMargin, 1);
+
+    const boulder = companionOf(s.state, s.a)!;
+    Object.assign(boulder, { dead: false, respawn: 0, mode: "cover", modeTime: 9, x: -4.5, z: 6 });
+    place(s.b, -4.5, 9);
+    expect(shoveOutcome(s.state, s.b, 0, -1, 3).slam).toBe(true);
+    expect(shoveOutcome(s.state, s.b, 0, 1, 3).slam).toBe(false);
+  });
+
+  it("a bumper is not a slam: it throws the body back out", () => {
+    const s = scene("grakk", "pyra", true);
+    const bumper = s.state.obstacles.find((o) => o.kind === "bumper")!;
+    place(s.b, bumper.x, bumper.z + bumper.radius + s.b.radius + 1);
+    expect(shoveOutcome(s.state, s.b, 0, -1, 3).slam).toBe(false);
+  });
+});
+
+describe("slamCues", () => {
+  /** Grakk two meters from Pyra, who has the concrete wall at x = 8 a little behind her. */
+  const bashAtWall = () => {
+    const s = scene("grakk");
+    place(s.a, 4.3, 0);
+    place(s.b, 6, 0);
+    s.input.aim = { x: 6, z: 0 };
+    s.run(TICK_DT);
+    return s;
+  };
+
+  it("names the ability that would slam the enemy as it is aimed now, and where the body would hit", () => {
+    const s = bashAtWall();
+    const cues = slamCues(s.state, s.a);
+    expect(cues).toHaveLength(1);
+    expect(cues[0]).toMatchObject({ slot: "secondary", target: s.b.id });
+    expect(cues[0]!.nx).toBeCloseTo(1);
+    // What it promised is what happens.
+    s.input.press = ["secondary"];
+    const ev = s.run(0.6);
+    expect(slams(ev)).toHaveLength(1);
+    expect(s.b.x).toBeCloseTo(cues[0]!.x, 1);
+  });
+
+  it("says nothing when the shove would end in the open, is aimed elsewhere, or is on cooldown", () => {
+    const open = scene("grakk");
+    place(open.a, -4.5, 12);
+    place(open.b, -4.5, 10.3);
+    open.input.aim = { x: -4.5, z: 10.3 };
+    open.run(TICK_DT);
+    expect(slamCues(open.state, open.a)).toHaveLength(0);
+
+    const s = bashAtWall();
+    // Aimed the other way: the bash would not touch her.
+    s.input.aim = { x: 0, z: 0 };
+    s.run(TICK_DT);
+    expect(slamCues(s.state, s.a)).toHaveLength(0);
+    s.input.aim = { x: 6, z: 0 };
+    s.run(TICK_DT);
+    s.a.cooldowns.secondary = 3;
+    expect(slamCues(s.state, s.a)).toHaveLength(0);
+  });
+
+  it("follows the wind-up: while an ability is being wound up, only that one counts", () => {
+    const s = bashAtWall();
+    s.input.press = ["secondary"];
+    s.run(TICK_DT * 2);
+    expect(s.a.cast?.slot).toBe("secondary");
+    expect(slamCues(s.state, s.a).map((c) => c.slot)).toEqual(["secondary"]);
+    // Winding up the Cleave instead (it does not shove): no cue, though the bash is ready.
+    const c = bashAtWall();
+    c.input.press = ["primary"];
+    c.run(TICK_DT * 2);
+    expect(c.a.cast?.slot).toBe("primary");
+    expect(slamCues(c.state, c.a)).toHaveLength(0);
+  });
+
+  it("does not give away an enemy the viewer cannot see, and is silent about one that cannot be moved", () => {
+    const s = bashAtWall();
+    // Unstoppable: the shove would do nothing.
+    s.b.status.unstoppable = { time: 2, total: 2, amount: 0, fading: false, source: -1, slot: null, tick: 0 };
+    expect(slamCues(s.state, s.a)).toHaveLength(0);
+    delete s.b.status.unstoppable;
+    expect(slamCues(s.state, s.a)).toHaveLength(1);
+    // Behind the wall, out of sight.
+    place(s.b, 9.5, 0);
+    s.b.revealUntil = 0;
+    expect(slamCues(s.state, s.a)).toHaveLength(0);
+  });
+
+  it("knows a projectile shoves along its flight and a charge carries to its end", () => {
+    // Lune's Ebb down the line toward the wall at x = 8 (clear of the crate in the middle).
+    const l = scene("lune", "grakk");
+    place(l.a, 0, 2);
+    place(l.b, 6, 2);
+    l.input.aim = { x: 6, z: 2 };
+    l.run(TICK_DT);
+    expect(slamCues(l.state, l.a)[0]).toMatchObject({ slot: "secondary", target: l.b.id });
+    l.input.press = ["secondary"];
+    expect(slams(l.run(1))).toHaveLength(1);
+
+    // Cairn's Ram: aimed short of the wall it only carries her a little way; aimed past her, into it.
+    const c = scene("cairn");
+    place(c.a, -2, 2);
+    place(c.b, 0, 2);
+    c.input.aim = { x: 0, z: 2 };
+    c.run(TICK_DT);
+    expect(slamCues(c.state, c.a).filter((q) => q.slot === "mobility")).toHaveLength(0);
+    c.input.aim = { x: 8, z: 2 };
+    c.run(TICK_DT);
+    expect(slamCues(c.state, c.a).some((q) => q.slot === "mobility")).toBe(true);
+    c.input.press = ["mobility"];
+    expect(slams(c.run(1))).toHaveLength(1);
+    expect(pyra.stats.weight).toBeLessThan(1);
+  });
+});

@@ -13,7 +13,6 @@ import {
   setStatus,
   statusOf,
   statusTime,
-  polylineDistance,
   emptyInput,
   floorTiles,
   veiledFrom,
@@ -420,6 +419,36 @@ describe("energy and weight", () => {
     expect(s.a.energy).toBe(rules.energy.max);
   });
 
+  it("a round starts with a quarter of the bar: the companion can be summoned from the first second, once", () => {
+    expect(rules.energy.start).toBe(rules.energy.commandCost);
+    const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "pyra", controller: "human" }, { champion: "grakk", controller: "human" }] });
+    const me = championOfTeam(state, 0);
+    expect(me.energy).toBe(rules.energy.start);
+    const input = emptyInput();
+    input.aim = { x: 0, z: 4 };
+    // Through the countdown (nothing is gained while it runs), then the command on the first tick of the fight.
+    while (state.phase === "countdown") step(state, [input, emptyInput()]);
+    expect(me.energy).toBeCloseTo(rules.energy.start, 0);
+    input.press = ["companion"];
+    const ev = step(state, [input, emptyInput()]);
+    expect(of(ev, "companionSummon")).toHaveLength(1);
+    expect(me.energy).toBeLessThan(rules.energy.commandCost);
+    // The next round starts with the same quarter, whatever was left.
+    me.energy = 80;
+    const foe = championOfTeam(state, 1);
+    foe.hp = 1;
+    foe.x = me.x;
+    foe.z = me.z - 3;
+    input.press = ["primary"];
+    input.aim = { x: foe.x, z: foe.z };
+    for (let i = 0; i < Math.round((2 + rules.roundEndDelay) / TICK_DT) && state.round === 1; i++) {
+      step(state, [input, emptyInput()]);
+      input.press = [];
+    }
+    expect(state.round).toBe(2);
+    expect(me.energy).toBe(rules.energy.start);
+  });
+
   it("the same shove moves a heavy champion less than a light one", () => {
     const bash = grakk.abilities.secondary!;
     if (bash.kind !== "cone" || !bash.onHit.knockback) throw new Error("expected a knockback cone");
@@ -641,63 +670,77 @@ describe("sudden death", () => {
     expect(zoneHits.length).toBeGreaterThanOrEqual(10);
   });
 
-  it("opens rifts in point-symmetric pairs", () => {
-    const s = scene();
-    s.state.roundTime = cfg.startAt;
-    s.run(cfg.rifts.firstAfter + cfg.rifts.interval + 0.2);
-    expect(s.state.rifts).toHaveLength(4);
-    const [r0, r1] = s.state.rifts;
-    r0!.points.forEach((p, i) => {
-      expect(r1!.points[i]!.x).toBeCloseTo(-p.x);
-      expect(r1!.points[i]!.z).toBeCloseTo(-p.z);
-    });
-  });
-
-  it("keeps the centre free of rifts and never has more than the allowed number open", () => {
+  it("is the zone alone: no rifts open on an arena that has none", () => {
     const s = scene();
     place(s.a, 0, 2);
     place(s.b, 0, -2);
     s.state.roundTime = cfg.startAt;
-    let most = 0;
-    for (let i = 0; i < 80; i++) {
-      // Keep both champions alive so the round (and the rifts) keep going.
-      s.a.hp = s.a.maxHp;
-      s.b.hp = s.b.maxHp;
-      s.run(1);
-      const open = s.state.rifts.filter((r) => !r.closing && r.phase !== "closing");
-      most = Math.max(most, open.length);
-      for (const r of s.state.rifts) expect(polylineDistance(r.points, 0, 0)).toBeGreaterThanOrEqual(cfg.rifts.centerClear - 1e-9);
-    }
-    expect(most).toBe(cfg.rifts.maxActivePairs * 2);
-    // Old rifts really go away: far fewer exist than were ever opened.
-    expect(s.state.suddenDeath.pairsSpawned).toBeGreaterThan(cfg.rifts.maxActivePairs * 3);
-    expect(s.state.rifts.length).toBeLessThanOrEqual((cfg.rifts.maxActivePairs + 1) * 2);
+    const ev = s.run(12);
+    expect(s.state.suddenDeath.active).toBe(true);
+    expect(s.state.rifts).toHaveLength(0);
+    expect(of(ev, "riftWarn")).toHaveLength(0);
+    // Inside the zone nothing hurts.
+    expect(s.a.hp).toBe(s.a.maxHp);
   });
+});
 
-  it("a rift only hurts while erupting, and only who stands over the crack", () => {
+describe("rifts", () => {
+  const cfg = rules.rifts;
+  /** A rift laid under champion A, about to warn. */
+  const withRift = () => {
     const s = scene();
-    s.state.roundTime = cfg.startAt;
     place(s.a, 0, 3);
     place(s.b, 0, -3);
-    s.run(cfg.rifts.firstAfter + 0.1);
-    const rift = s.state.rifts[0]!;
-    // Lay the crack under champion A; B stands 6 m away from it.
-    rift.points = [
-      { x: -3, z: 3 },
-      { x: 3, z: 3 },
-    ];
-    s.state.rifts.length = 1;
+    s.state.rifts.push({ id: 900, points: [{ x: -3, z: 3 }, { x: 3, z: 3 }], phase: "dormant", time: 0.1, total: 0.1 });
+    return { s, rift: s.state.rifts[0]! };
+  };
+
+  it("runs its cycle for the whole round: dormant, a warning, an eruption, dormant again", () => {
+    const { s, rift } = withRift();
+    const ev = s.run(0.2);
+    expect(of(ev, "riftWarn")).toHaveLength(1);
     expect(rift.phase).toBe("warn");
-    s.run(rift.time - 0.1);
+    s.run(cfg.cycle.warn);
+    expect(rift.phase).toBe("erupt");
+    s.run(cfg.cycle.erupt);
+    expect(rift.phase).toBe("dormant");
+    // Keep both alive, and it comes round again and again.
+    const later: SimEvent[] = [];
+    for (let i = 0; i < 3; i++) {
+      s.a.hp = s.a.maxHp;
+      later.push(...s.run(cfg.cycle.dormant + cfg.cycle.warn + cfg.cycle.erupt));
+    }
+    expect(of(later, "riftErupt")).toHaveLength(3);
+  });
+
+  it("only hurts while erupting, and only who stands over the crack", () => {
+    const { s, rift } = withRift();
+    s.run(0.1 + cfg.cycle.warn - 0.1);
+    expect(rift.phase).toBe("warn");
     expect(s.a.hp).toBe(s.a.maxHp);
-    const ev = s.run(0.2 + cfg.rifts.cycle.erupt);
+    const ev = s.run(0.2 + cfg.cycle.erupt);
     expect(of(ev, "riftErupt")).toHaveLength(1);
-    expect(s.a.hp).toBeLessThanOrEqual(s.a.maxHp - cfg.rifts.damage * 2);
+    expect(s.a.hp).toBeLessThanOrEqual(s.a.maxHp - cfg.damage * 2);
+    // Nobody is credited, and the one 6 m away is untouched.
+    expect(of(ev, "damage").filter((e) => e.target === s.a.id).every((e) => e.source === -1)).toBe(true);
     expect(s.b.hp).toBe(s.b.maxHp);
     const hp = s.a.hp;
-    s.run(cfg.rifts.cycle.dormant - 0.2);
+    s.run(cfg.cycle.dormant - 0.2);
     expect(rift.phase).toBe("dormant");
     expect(s.a.hp).toBe(hp);
+  });
+
+  it("a slam beside an erupting rift holds the body in the fire", () => {
+    // Grakk bashes Pyra into the concrete wall at x = 8; a rift runs along the wall's face.
+    const s = scene("grakk", "pyra");
+    place(s.a, 4.6, 0);
+    place(s.b, 6.3, 0);
+    s.state.rifts.push({ id: 901, points: [{ x: 6.7, z: -2.5 }, { x: 6.7, z: 2.5 }], phase: "erupt", time: cfg.cycle.erupt, total: cfg.cycle.erupt });
+    s.press(0, "secondary", 6.3, 0);
+    const ev = s.run(0.25 + 0.4 + cfg.cycle.erupt);
+    expect(of(ev, "slam")).toHaveLength(1);
+    const burned = of(ev, "damage").filter((e) => e.target === s.b.id && e.source === -1);
+    expect(burned.length).toBeGreaterThanOrEqual(2);
   });
 });
 
@@ -1305,8 +1348,7 @@ describe("Lune", () => {
     h.press(0, "mobility", -4.5, 6);
     h.run(0.05);
     // An erupting rift under her does not burn her: she is off the ground, like someone mid-leap.
-    h.state.suddenDeath = { active: true, startedAt: 0, zoneRadius: arena.radius, pairsSpawned: 0, nextRiftAt: 1e9 };
-    h.state.rifts.push({ id: 900, pair: 0, closing: false, points: [{ x: -6, z: 8 }, { x: -3, z: 8 }], phase: "erupt", time: 5, total: 5, age: 1 });
+    h.state.rifts.push({ id: 900, points: [{ x: -6, z: 8 }, { x: -3, z: 8 }], phase: "erupt", time: 5, total: 5 });
     // (The same rift does burn someone standing on it.)
     place(h.b, -5.5, 8);
     h.run(float.duration - 0.2);
@@ -1540,10 +1582,10 @@ describe("training mode", () => {
     s.run(0.5);
     expect(s.state.suddenDeath.active).toBe(false);
     trainingCommand(s.state, { t: "toggleSuddenDeath" });
-    s.run(arena.suddenDeath.rifts.firstAfter + 0.2);
-    expect(s.state.rifts.length).toBe(2);
+    s.run(0.2);
+    expect(s.state.suddenDeath.active).toBe(true);
     trainingCommand(s.state, { t: "toggleSuddenDeath" });
-    expect(s.state.rifts.length).toBe(0);
+    expect(s.state.suddenDeath.active).toBe(false);
   });
 
   it("applies tuning multipliers and ignores commands in a real match", () => {

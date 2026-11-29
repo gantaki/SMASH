@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { abilityById, getChampion, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { companionPushOf, reach, stanceAbility, statusTime, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
+import { companionPushOf, reach, stanceAbility, statusTime, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile, type SlamCue } from "@smash/sim";
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { propModel } from "./characters.ts";
 import type { Particles } from "./Particles.ts";
@@ -102,6 +102,19 @@ const QUILL_WISP = 0.07;
 /** The dark band between a quill's shaft and its tip. */
 const QUILL_BAND = 0x2a211a;
 
+/**
+ * The slam cue: a pale gold line from an enemy to where one of the viewer's shoves would throw it into something
+ * solid, the body's outline there, and a bar on what it would hit. Seen by the viewer alone.
+ */
+const SLAM_CUE = { color: 0xfff2b0, width: 0.14, bar: 1.7, lift: 0.05, pulse: 9 } as const;
+
+interface SlamCueView {
+  group: THREE.Group;
+  path: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  body: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  bar: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+}
+
 /** How far out the guarded arc of a bristle stance is drawn (presentation: the stance has no reach of its own). */
 const BRISTLE_ARC = 2.4;
 
@@ -140,6 +153,8 @@ export class Fx {
   /** Where a commanded companion is about to go: the Boulder's roll, the Hound's pounce. */
   private readonly paths = new Map<number, StripView>();
   private readonly channels = new Map<number, AreaView>();
+  /** Slam cues, by the unit that would be thrown. */
+  private readonly slams = new Map<number, SlamCueView>();
   private readonly flash = new THREE.PointLight(0xffa050, 0, 22, 1.6);
   private flashT = 0;
   private flashDur = 1;
@@ -480,6 +495,50 @@ export class Fx {
     group.position.set(z.x, 0.025, z.z);
     this.group.add(group);
     return { group, fill, edge, simmer };
+  }
+
+  /**
+   * Draws the slams the viewer has in hand (sim: `slamCues`): for each, a line from the enemy along the way it would
+   * be thrown, its outline where it would stop, and a bar across the wall there. Called every frame; an empty list
+   * clears them.
+   */
+  slamCue(cues: readonly SlamCue[], state: MatchState, time: number, pos: (e: { id: number; x: number; z: number }) => { x: number; z: number }): void {
+    const seen = new Set<number>();
+    for (const c of cues) {
+      const t = state.units.find((u) => u.id === c.target);
+      if (!t) continue;
+      seen.add(t.id);
+      let v = this.slams.get(t.id);
+      if (!v) {
+        const group = new THREE.Group();
+        const path = new THREE.Mesh(G.line, basic(SLAM_CUE.color, 0.5, true));
+        const body = new THREE.Mesh(G.ring, basic(SLAM_CUE.color, 0.7, true));
+        body.scale.setScalar(t.radius);
+        const bar = new THREE.Mesh(G.line, basic(SLAM_CUE.color, 0.9, true));
+        // The bar lies at the foot of what the body would hit, inside its footprint: drawn over it, or the wall hides it.
+        bar.material.depthTest = false;
+        bar.renderOrder = 5;
+        group.add(path, body, bar);
+        this.group.add(group);
+        this.slams.set(t.id, (v = { group, path, body, bar }));
+      }
+      const p = pos(t);
+      const dx = c.x - p.x;
+      const dz = c.z - p.z;
+      const length = Math.hypot(dx, dz);
+      v.group.position.set(p.x, SLAM_CUE.lift, p.z);
+      v.group.rotation.y = length > 0.05 ? Math.atan2(dx, dz) : Math.atan2(c.nx, c.nz);
+      v.path.scale.set(SLAM_CUE.width, 1, Math.max(0.01, length));
+      v.body.position.z = length;
+      // Across the way it flies, on the far side of the body: the face of what it hits.
+      v.bar.scale.set(SLAM_CUE.bar, 1, SLAM_CUE.width);
+      v.bar.position.z = length + t.radius;
+      const beat = 0.5 + 0.5 * Math.sin(time * SLAM_CUE.pulse);
+      v.path.material.opacity = 0.35 + 0.25 * beat;
+      v.body.material.opacity = 0.5 + 0.3 * beat;
+      v.bar.material.opacity = 0.7 + 0.3 * beat;
+    }
+    this.prune(this.slams, seen);
   }
 
   private prune<V extends { group: THREE.Object3D }>(map: Map<number, V>, alive: Set<number>, extra?: (v: V) => void): void {
@@ -849,6 +908,7 @@ export class Fx {
     this.prune(this.braces, none);
     this.prune(this.bristles, none);
     this.prune(this.rolls, none);
+    this.prune(this.slams, none);
     this.prune(this.arenas, none);
     this.prune(this.wells, none);
     this.prune(this.sinks, none);

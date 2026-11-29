@@ -41,25 +41,6 @@ export const arena: ArenaConfig = {
       damage: 5,
       tickInterval: 0.5,
     },
-    rifts: {
-      firstAfter: 1.5,
-      interval: 7,
-      maxActivePairs: 2,
-      closeTime: 1,
-      length: { min: 7, max: 10 },
-      segments: 4,
-      jitterDeg: 24,
-      startRadiusMin: 0.55,
-      headingOffsetDeg: { min: 25, max: 75 },
-      centerClear: 3.5,
-      minSeparation: 2.5,
-      halfWidth: 0.7,
-      cycle: { dormant: 3.2, warn: 1.1, erupt: 0.9 },
-      openWarn: 1.8,
-      damage: 8,
-      tickInterval: 0.3,
-      status: [{ id: "slow", duration: 0.6, amount: 0.3 }],
-    },
   },
 };
 
@@ -83,7 +64,7 @@ export const rules: MatchRules = {
     turnRate: 14,
     castTurnRate: 30,
   },
-  energy: { max: 100, commandCost: 25, perDamage: 0.55, perCompanionDamage: 0.3, passivePerSecond: 1.2 },
+  energy: { max: 100, start: 25, commandCost: 25, perDamage: 0.55, perCompanionDamage: 0.3, passivePerSecond: 1.2 },
   slam: { stun: 0.6, damage: 10, structureDamage: 20, crateImpulse: 4 },
   areaBodyFactor: 0.5,
   projectile: {
@@ -124,6 +105,14 @@ export const rules: MatchRules = {
     hitSpeed: 4,
     hit: { damage: 10, knockback: { distance: 3, duration: 0.2 } },
     keepAfterHit: 0.3,
+  },
+  rifts: {
+    halfWidth: 0.7,
+    // A longer rest than a blast's cooldown: the fire is a place to be thrown into, not a wall across the arena.
+    cycle: { dormant: 4, warn: 1.2, erupt: 0.9 },
+    damage: 8,
+    tickInterval: 0.3,
+    status: [{ id: "slow", duration: 0.6, amount: 0.3 }],
   },
 };
 

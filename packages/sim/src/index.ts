@@ -30,4 +30,5 @@ export { blocker, clearLine, hitsSolid, obstacleDistance, obstaclePenetration, p
 export { blocksSight, hiddenInGrass, pointVisibleTo, sightLine, veiledFrom, visibleTo, watchers } from "./vision.ts";
 export { floorTiles, tileAt, type FloorTile } from "./floor.ts";
 export { labOn, layoutIdOf, padsOf, portalsOf, surfaceAt, surfaceOfTile, tileFlow, type LayoutId } from "./surfaces.ts";
+export { shoveOutcome, slamCues, type ShoveOutcome, type SlamCue } from "./preview.ts";
 export { runBotMatch, type BotMatchOptions, type MatchResult } from "./headless.ts";

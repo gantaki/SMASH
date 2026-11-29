@@ -6,7 +6,7 @@ import { botInput } from "./bot.ts";
 import { updateCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import type { SimEvent } from "./events.ts";
-import { startSuddenDeath, stopSuddenDeath, updateOrb, updateSuddenDeath } from "./hazards.ts";
+import { startSuddenDeath, stopSuddenDeath, updateOrb, updateRifts, updateSuddenDeath } from "./hazards.ts";
 import { updateObstacles } from "./obstacles.ts";
 import { updateGrounds, updateProjectiles, updateZones } from "./projectiles.ts";
 import { createRng } from "./rng.ts";
@@ -168,7 +168,10 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
   updateProjectiles(ctx);
   updateGrounds(ctx);
   updateZones(ctx);
-  if (state.phase === "fight") updateSuddenDeath(ctx);
+  if (state.phase === "fight") {
+    updateRifts(ctx);
+    updateSuddenDeath(ctx);
+  }
 
   if (state.config.mode === "training") updateTraining(ctx);
   else if (state.phase === "fight") {

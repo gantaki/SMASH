@@ -48,6 +48,7 @@ const LAB_OBJECTS = [
   { name: "Powder barrels", color: "#c0392b", text: `Break one and the fuse burns for ${rules.barrel.fuse} s, then a blast: ${rules.barrel.onHit.damage} damage and a shove, to everyone near.` },
   { name: "Portal", color: "#9b74ef", text: "In through one ring, out of the other. Projectiles and crates too." },
   { name: "Jump pads", color: "#3f9fd8", text: "Throw you to the blue circle." },
+  { name: "Rift", color: "#ff5a1f", text: `Glows for ${rules.rifts.cycle.warn} s, then erupts: ${rules.rifts.damage} damage every ${rules.rifts.tickInterval} s to whoever stands on it.` },
 ];
 
 /** Practice range controls: dummy, sudden death, and live feel tuning (multipliers applied on top of content data). */
@@ -89,7 +90,7 @@ export function TrainingPanel({ champion, stats, onCommand, onTuning }: Props) {
           <kbd>3</kbd> Dummy walks
         </button>
         <button aria-pressed={stats.suddenDeath} onClick={() => onCommand({ t: "toggleSuddenDeath" })}>
-          <kbd>4</kbd> Rifts and zone
+          <kbd>4</kbd> Sudden death zone
         </button>
         <button onClick={() => onCommand({ t: "resetArena" })}>
           <kbd>5</kbd> Reset arena

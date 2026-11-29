@@ -344,7 +344,7 @@ describe("arena", () => {
       // A friendly status never takes anything away from its own unit, except a stance (floating cannot cast).
       if (def.category === "buff") expect(Object.values(def.blocks).some(Boolean), id).toBe(false);
     }
-    for (const s of arena.suddenDeath.rifts.status ?? []) validStatus(s, "rifts");
+    for (const s of rules.rifts.status ?? []) validStatus(s, "rifts");
     validOnHit(rules.obstacles.crateHit, "crateHit");
   });
 

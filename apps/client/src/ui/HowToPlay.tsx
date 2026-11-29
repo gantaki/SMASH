@@ -65,7 +65,8 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
           <li>A 1v1 duel or a 2v2 fight (with bots), first to {rules.roundsToWin} rounds. In 2v2 a round goes on while anyone on a team is alive.</li>
           <li>
             A companion is not on the field until it is summoned: it appears beside its owner, carries out the command and leaves. A
-            killed one cannot be summoned for {rules.companion.respawn} s.
+            round starts with {rules.energy.start} energy, enough for one command. A killed companion cannot be summoned for{" "}
+            {rules.companion.respawn} s.
           </li>
           <li>Every attack has a wind-up: it shows as a strip on the ground, and you can step out of it.</li>
           <li>
@@ -73,8 +74,11 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
             {arena.orb.reward.energy} energy. Shoves push the orb and hooks pull it: an orb going fast knocks an enemy off their feet.
           </li>
           <li>
-            From {sd.startAt} s sudden death begins: the safe zone shrinks and rifts split the floor. They glow before they erupt and
-            burn everyone standing on the crack.
+            From {sd.startAt} s sudden death begins: the safe zone shrinks, and whoever is outside it takes damage.
+          </li>
+          <li>
+            The Forge: fire rifts ring the orb. Each glows for {rules.rifts.cycle.warn} s, then erupts and burns everyone standing on
+            it. They erupt in turn for the whole match: shove your foe into one, or slam them into the pillar behind it.
           </li>
           <li>
             Knocked back into a wall, an obstacle or a companion lying as cover, a fighter is slammed: stunned for{" "}

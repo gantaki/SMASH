@@ -129,7 +129,6 @@ export type SimEvent =
   /** The sliding orb rammed a unit. */
   | { t: "orbHit"; target: number; x: number; z: number }
   | { t: "suddenDeath" }
-  | { t: "riftOpen"; id: number }
   | { t: "riftWarn"; id: number }
   | { t: "riftErupt"; id: number }
   // ---------- the mechanics lab (GAME_DESIGN §2.6) ----------

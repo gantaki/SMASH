@@ -68,7 +68,6 @@ Post-processing (ffmpeg): leading/trailing silence trimmed at −42 dB, gain set
 | Arena | `orb_spawn` | orb appears |
 | | `orb_break` | orb broken, reward |
 | | `sudden_death` | sudden death starts |
-| | `rift_open` | floor cracks open |
 | | `rift_warn` | geyser pressure building |
 | | `rift_erupt` | geyser erupts |
 | | `stone_hit` | raised wall hit, the orb shoved |

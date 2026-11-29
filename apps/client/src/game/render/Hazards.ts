@@ -1,7 +1,7 @@
-// Sudden death visuals: the closing zone and the rifts (cracks that erupt like geysers).
+// Arena hazards: sudden death's closing zone, and a layout's rifts (cracks that erupt like geysers).
 
 import * as THREE from "three";
-import { arena } from "@smash/content";
+import { arena, rules } from "@smash/content";
 import type { MatchState, Rift } from "@smash/sim";
 import { basic, discard, rgb } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
@@ -82,7 +82,7 @@ export class Hazards {
   }
 
   private makeRift(r: Rift): RiftView {
-    const hw = arena.suddenDeath.rifts.halfWidth;
+    const hw = rules.rifts.halfWidth;
     const group = new THREE.Group();
     // Danger area (matches the hitbox), hot core, and the dark crack itself.
     const glow = new THREE.Mesh(ribbon(r.points, hw, 0.15, r.id), basic(0xff5a1f, 0.2, true));
@@ -139,8 +139,6 @@ export class Hazards {
       seen.add(r.id);
       let v = this.rifts.get(r.id);
       if (!v) this.rifts.set(r.id, (v = this.makeRift(r)));
-      // Fade in when it opens, fade out while it seals.
-      const appear = r.phase === "closing" ? Math.max(0, r.time / r.total) : Math.min(1, r.age / 0.5);
       const k = 1 - r.time / r.total;
       let glow = 0.1;
       let core = 0.35 + 0.1 * Math.sin(time * 3 + r.id);
@@ -165,10 +163,9 @@ export class Hazards {
           }
         }
       }
-      v.glow.material.opacity = glow * appear;
+      v.glow.material.opacity = glow;
       v.glow.material.color.set(r.phase === "erupt" ? 0xffd27a : 0xff5a1f);
-      v.core.material.opacity = core * appear;
-      v.crack.material.opacity = 0.92 * appear;
+      v.core.material.opacity = core;
     }
     for (const [id, v] of this.rifts) {
       if (seen.has(id)) continue;

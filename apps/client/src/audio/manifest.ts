@@ -95,7 +95,6 @@ export const SOUNDS: Record<string, SoundDef> = {
   round_win: cue("round_win", 0.55, 0.4),
   round_lose: cue("round_lose", 0.55, 0.4),
   sudden_death: cue("sudden_death", 0.85, 0.5),
-  rift_open: s("rift_open", 0.8, 0.06, 100),
   rift_warn: s("rift_warn", 0.5, 0.06, 150),
   rift_erupt: s("rift_erupt", 0.8, 0.06, 100),
   energy_full: s("energy_full", 0.55),

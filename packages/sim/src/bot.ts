@@ -9,6 +9,7 @@ import {
   arena,
   botDifficulty,
   getChampion,
+  rules,
   type Ability,
   type AbilitySlot,
   type BotDifficultyConfig,
@@ -194,7 +195,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     }
   }
   // Rifts: get off a crack that is erupting or about to.
-  const riftCfg = arena.suddenDeath.rifts;
+  const riftCfg = rules.rifts;
   for (const r of state.rifts) {
     const hot = r.phase === "erupt" || (r.phase === "warn" && r.total - r.time > D.reaction);
     if (!hot) continue;

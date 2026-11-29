@@ -8,6 +8,7 @@ import {
   hasStatus,
   championOfTeam,
   obstaclePenetration,
+  slamCues,
   type ChampionUnit,
   type CompanionUnit,
   type MatchState,
@@ -424,6 +425,8 @@ export class GameView {
     this.world.update(state, time, dt, this.pose);
     this.hazards.update(state, time, dt);
     this.fx.sync(state, time, dt, this.pose);
+    // The slam cue is the viewer's own: only while they are playing (not in the menu's demo, the kill cam or between rounds).
+    this.fx.slamCue(fogTeam !== null && state.phase === "fight" ? slamCues(state, me) : [], state, time, this.pose);
     this.particles.update(dt);
 
     // Camera.
@@ -1190,15 +1193,6 @@ export class GameView {
           this.sound("sudden_death");
           this.shake = Math.max(this.shake, 0.5);
           break;
-        case "riftOpen": {
-          const r = state.rifts.find((x) => x.id === e.id);
-          if (!r) break;
-          for (const pt of r.points) p.emit(pt.x, 0.3, pt.z, { n: 16, spd: 3, up: 1, col: DUST[0], col2: DUST[1], life: 0.7, size: 0.55, grav: 5, jit: 1.2 });
-          const mid = r.points[Math.floor(r.points.length / 2)]!;
-          this.sound("rift_open", mid.x, mid.z, 0.9);
-          this.shakeAt(mid.x, mid.z, 0.35);
-          break;
-        }
         case "riftWarn": {
           const r = state.rifts.find((x) => x.id === e.id);
           const mid = r?.points[Math.floor(r.points.length / 2)];
@@ -1211,7 +1205,8 @@ export class GameView {
           const mid = r?.points[Math.floor(r.points.length / 2)];
           if (!mid) break;
           this.sound("rift_erupt", mid.x, mid.z);
-          this.shakeAt(mid.x, mid.z, 0.3);
+          // A rift erupts every few seconds for the whole match: a nudge, not a jolt.
+          this.shakeAt(mid.x, mid.z, 0.18);
           fx.light(mid.x, 2, mid.z, 0xff7a2b, 220, 0.6);
           break;
         }

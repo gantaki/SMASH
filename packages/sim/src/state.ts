@@ -19,7 +19,7 @@ import {
   type Tuning,
   type ZoneSpec,
 } from "@smash/content";
-import { layoutObstacles, type LayoutId } from "./surfaces.ts";
+import { layoutIdOf, layoutObstacles, layoutRifts, type LayoutId } from "./surfaces.ts";
 import type { Vec2 } from "./math.ts";
 
 export type Phase = "countdown" | "fight" | "roundEnd" | "matchEnd";
@@ -377,21 +377,17 @@ export function resetOrbMotion(orb: Orb): void {
   orb.pusher = orb.pusherTeam = -1;
 }
 
-export type RiftPhase = "dormant" | "warn" | "erupt" | "closing";
+export type RiftPhase = "dormant" | "warn" | "erupt";
 
+/** A rift of the layout (RiftDef) and where it is in its cycle: dormant → warn → erupt → dormant, for the whole round. */
 export interface Rift {
   id: number;
-  /** Both rifts of a mirrored pair share this number. */
-  pair: number;
-  /** Marked to seal: it finishes its current eruption, then closes instead of going dormant. */
-  closing: boolean;
   /** Polyline of the crack. */
   points: Vec2[];
   phase: RiftPhase;
   /** Seconds left in the phase, and the phase's full length (for telegraph progress). */
   time: number;
   total: number;
-  age: number;
 }
 
 export interface BotState {
@@ -430,7 +426,7 @@ export interface MatchState {
   zones: HazardZone[];
   obstacles: Obstacle[];
   orb: Orb;
-  suddenDeath: { active: boolean; startedAt: number; zoneRadius: number; pairsSpawned: number; nextRiftAt: number };
+  suddenDeath: { active: boolean; startedAt: number; zoneRadius: number };
   rifts: Rift[];
   arenas: ArenaZone[];
   wells: GravityWell[];
@@ -489,7 +485,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     hazardTick: 0,
     revealUntil: 0,
     inPortal: false,
-    energy: 0,
+    energy: rules.energy.start,
     cooldowns: zeroCooldowns(),
     move: { x: 0, z: 0 },
     aim: { x: x + Math.sin(face), z: z + Math.cos(face) },
@@ -637,7 +633,7 @@ export function createMatch(config: MatchConfig): MatchState {
     zones: [],
     obstacles,
     orb: { alive: false, x: 0, z: 0, radius: arena.orb.radius, hp: 0, maxHp: arena.orb.hp, nextAt: arena.orb.spawnAt, lastHitter: -1, vx: 0, vz: 0, pusher: -1, pusherTeam: -1 },
-    suddenDeath: { active: false, startedAt: 0, zoneRadius: arena.radius, pairsSpawned: 0, nextRiftAt: 0 },
+    suddenDeath: { active: false, startedAt: 0, zoneRadius: arena.radius },
     rifts: [],
     arenas: [],
     wells: [],
@@ -656,7 +652,14 @@ export function startRound(state: MatchState): void {
   state.projectiles = [];
   state.grounds = [];
   state.zones = [];
-  state.rifts = [];
+  // The layout's rifts, quiet until their first warning is due.
+  state.rifts = layoutRifts(layoutIdOf(state)).map((def) => ({
+    id: state.nextId++,
+    points: def.points.map((p) => ({ x: p.x, z: p.z })),
+    phase: "dormant",
+    time: def.delay,
+    total: def.delay,
+  }));
   const all = champions(state);
   for (const u of all) {
     const spawn = isTraining && u.controller === "dummy" ? training.dummy.spawn : arena.spawns[u.team];
@@ -692,7 +695,7 @@ export function startRound(state: MatchState): void {
   state.orb.nextAt = arena.orb.spawnAt;
   state.orb.lastHitter = -1;
   resetOrbMotion(state.orb);
-  state.suddenDeath = { active: false, startedAt: 0, zoneRadius: arena.radius, pairsSpawned: 0, nextRiftAt: 0 };
+  state.suddenDeath = { active: false, startedAt: 0, zoneRadius: arena.radius };
   state.bots = state.config.players.map(() => newBotState());
   state.roundTime = 0;
   state.lastCount = 0;

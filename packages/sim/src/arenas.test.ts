@@ -7,6 +7,8 @@ import {
   createMatch,
   emptyInput,
   floorTiles,
+  polylineDistance,
+  runBotMatch,
   step,
   surfaceOfTile,
   tileAt,
@@ -182,6 +184,13 @@ describe("every arena", () => {
         const j = tileAt(-t.x, -t.z);
         expect(surfaceOfTile(s.state, j), `${id}: tile ${i} at ${t.x.toFixed(1)},${t.z.toFixed(1)}`).toBe(surfaceOfTile(s.state, i));
       });
+      // Every rift has its mirror image, erupting at the same moment.
+      for (const r of arenas[id].rifts) {
+        expect(
+          arenas[id].rifts.some((q) => q.delay === r.delay && q.points.length === r.points.length && q.points.every((p, i) => Math.abs(p.x + r.points[i]!.x) < 1e-9 && Math.abs(p.z + r.points[i]!.z) < 1e-9)),
+          `${id}: rift from ${r.points[0]!.x},${r.points[0]!.z}`,
+        ).toBe(true);
+      }
       const obstacles = arenas[id].obstacles;
       for (const o of obstacles) {
         expect(
@@ -200,5 +209,65 @@ describe("every arena", () => {
       expect(state.training.lab).toBe(false);
       expect(state.obstacles.map((o) => o.kind).sort()).toEqual(arenas[id].obstacles.map((o) => o.kind).sort());
     }
+  });
+});
+
+describe("the Forge", () => {
+  const cycle = rules.rifts.cycle;
+
+  it("has rifts from the start of a round, the classic arena none", () => {
+    expect(scene("grakk").state.rifts).toHaveLength(0);
+    const s = scene("grakk", "forge");
+    expect(s.state.rifts).toHaveLength(arenas.forge.rifts.length);
+    expect(s.state.rifts.every((r) => r.phase === "dormant")).toBe(true);
+  });
+
+  it("keeps the spawns, the ways to the orb and every structure clear of the fire", () => {
+    const s = scene("grakk", "forge");
+    const reach = rules.rifts.halfWidth + s.a.radius;
+    const clear = (x: number, z: number) => s.state.rifts.every((r) => polylineDistance(r.points, x, z) > reach);
+    for (const sp of arena.spawns) for (const side of [-1, 0, 1]) expect(clear(sp.x + (side * arena.spawnSpread) / 2, sp.z)).toBe(true);
+    // Straight from a spawn and straight from a flank, all the way to the orb.
+    for (let d = 0; d <= 12; d += 0.5) for (const [x, z] of [[0, d], [0, -d], [d, 0], [-d, 0]] as const) expect(clear(x, z), `${x}, ${z}`).toBe(true);
+    for (const o of s.state.obstacles) expect(s.state.rifts.every((r) => polylineDistance(r.points, o.x, o.z) > rules.rifts.halfWidth + o.radius), `${o.kind} at ${o.x},${o.z}`).toBe(true);
+  });
+
+  it("erupts in turn: opposite rifts together, the two pairs half a cycle apart", () => {
+    const s = scene("grakk", "forge");
+    place(s.a, 0, 12);
+    place(s.b, 0, -12);
+    const first = Math.min(...arenas.forge.rifts.map((r) => r.delay));
+    const erupted = of(s.run(first + cycle.warn + 0.1), "riftErupt").map((e) => e.id);
+    expect(erupted).toHaveLength(2);
+    const [a, b] = erupted.map((id) => s.state.rifts.find((r) => r.id === id)!);
+    a!.points.forEach((p, i) => {
+      expect(b!.points[i]!.x).toBeCloseTo(-p.x);
+      expect(b!.points[i]!.z).toBeCloseTo(-p.z);
+    });
+    const rest = of(s.run((cycle.dormant + cycle.warn + cycle.erupt) / 2), "riftErupt").map((e) => e.id);
+    expect(rest).toHaveLength(2);
+    expect(rest.some((id) => erupted.includes(id))).toBe(false);
+  });
+
+  it("a body bashed into the pillar behind a rift is stunned on the rift's edge", () => {
+    const s = scene("grakk", "forge");
+    const pillar = s.state.obstacles.find((o) => o.kind === "stone" && o.x > 0 && o.z > 0)!;
+    const k = Math.SQRT1_2;
+    // Pyra stands on the rift, Grakk on the orb's side of her; the pillar is right behind her.
+    place(s.b, 4.7, 4.7);
+    place(s.a, 4.7 - 1.7 * k, 4.7 - 1.7 * k, Math.PI / 4);
+    const rift = s.state.rifts.find((r) => polylineDistance(r.points, s.b.x, s.b.z) < 0.2)!;
+    Object.assign(rift, { phase: "erupt", time: cycle.erupt, total: cycle.erupt });
+    s.input.aim = { x: pillar.x, z: pillar.z };
+    s.input.press = ["secondary"];
+    const ev = s.run(0.25 + 0.5);
+    expect(of(ev, "slam")).toHaveLength(1);
+    expect(polylineDistance(rift.points, s.b.x, s.b.z)).toBeLessThan(rules.rifts.halfWidth + s.b.radius * rules.areaBodyFactor);
+    expect(of(ev, "damage").filter((e) => e.target === s.b.id && e.source === -1).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("bots finish a match on it", () => {
+    const r = runBotMatch({ seed: 11, champions: ["grakk", "pyra"], arena: "forge" });
+    expect(r.winner).not.toBe(-1);
   });
 });
