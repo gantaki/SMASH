@@ -324,6 +324,34 @@ CONFIGS = {
             "hit": {"ease": (3, 8), "plant": 0.05},
         },
     },
+    "quill": {
+        "height": 2.3,
+        "mirror": False,
+        "texture": 1024,
+        # Empty-handed A-pose (the quills he throws are projectiles): nothing to make rigid; the crown of quills on his
+        # back rides the spine and the head as the auto-rig weighted it.
+        "clips": {
+            "walk": ("rig_out/walking_armature_glb.glb", None),
+            "run": ("rig_out/running_armature_glb.glb", None),
+            "idle": ("anim_out/*.glb", "Combat_Stance"),
+            # Windows read off the right hand's speed (clip_review.py): the quick first throw of the library's
+            # over-shoulder throw (the hand ahead at frame 21; its second throw ends with the hand behind him), the
+            # coiled throw (frame 129) and the throw down (frame 84).
+            "shot": ("anim_out/*.glb", "Over_Shoulder_Throw", (12, 28)),
+            "charge": ("anim_out/*.glb", "Crouch_Charge_and_Throw", (108, 140)),
+            "hop": ("anim_out/*.glb", "Back_Jump_inplace", (0, 18)),
+            "brace": ("anim_out/*.glb", "Block1", (0, 30)),
+            "trap": ("anim_out/*.glb", "Grip_and_Throw_Down", (74, 96)),
+            "hit": ("anim_out/*.glb", "Hit_Reaction", (0, 26)),
+        },
+        # The planted foot floats 3-8 cm in Meshy's walk, run, the over-shoulder throw and the back jump's landing.
+        "adjust": {
+            "walk": {"drop": 0.04},
+            "run": {"drop": 0.037},
+            "shot": {"drop": 0.052},
+            "hop": {"drop": 0.03},
+        },
+    },
 }
 
 args = sys.argv[sys.argv.index("--") + 1 :]

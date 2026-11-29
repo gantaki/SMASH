@@ -1,6 +1,6 @@
 # ADR 0008: Animated champion models on Meshy's humanoid rig, with clips played by an AnimationMixer
 
-Status: accepted (all five champions and the Hound)
+Status: accepted (every champion, the Hound and the Owl)
 
 ## Context
 
@@ -32,7 +32,10 @@ GAME_DESIGN §7 plans a shared humanoid skeleton, clips and a state machine for 
 5. **Four-legged companions get their own skeleton.** Meshy's auto-rig refuses anything but a humanoid, so
    `tools/blender/hound_rig.py` builds the Hound's: bones placed in measure space, weights by distance to the bone
    segments (each leg only on its side), and its clips (idle, trot, gallop, bite, pounce, hit) keyed from gait
-   functions. It plays through the same animator; a bite plays `bite`, the pounce landing `pounce`.
+   functions. It plays through the same animator; a bite plays `bite`, the pounce landing `pounce`. Quill's Owl, a
+   flyer, is built the same way by `tools/blender/owl_rig.py`: body, head, tail, three bones a wing and the legs, and
+   clips idle (hovering beats), walk and run (flight, leant in, faster beats), attack (wings flung forward with its
+   feather volley) and hit; its origin is the middle of the body, lifted to its flying height by the view.
 6. Rigid-pivot models (ADR 0007) and primitive placeholders keep working; a champion moves to an animated model by
    being given an `anim` entry.
 

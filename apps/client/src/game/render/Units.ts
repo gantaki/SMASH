@@ -787,7 +787,7 @@ export class CompanionView {
   /** How far a rolling companion has turned over. */
   private spin = 0;
   private readonly seed: number;
-  /** Clip playback when the companion has an animated model (the Hound), else null. */
+  /** Clip playback when the companion has an animated model (the Hound, the Owl), else null. */
   private animator: Animator | null = null;
 
   /** `kind` is the companion's id in content: it picks the model. */
@@ -810,6 +810,12 @@ export class CompanionView {
       this.halo = new THREE.Mesh(G.sphere, basic(0x8f73ff, 0.36, true));
       this.halo.scale.setScalar(0.55);
       body.add(core, shade, this.halo);
+      body.position.y = 1.8;
+    } else if (kind === "owl" && this.animatedModel(kind)) {
+      // The animated owl (owl_rig.py) is in the body; it keeps the faint venom halo of its sight.
+      this.halo = new THREE.Mesh(G.sphere, basic(0xe455c8, 0.14, true));
+      this.halo.scale.setScalar(0.5);
+      body.add(this.halo);
       body.position.y = 1.8;
     } else if (kind === "owl") {
       // A round tawny owl with a pale face disc and big eyes, wings half open.
@@ -913,10 +919,10 @@ export class CompanionView {
     if (this.animator && !this.animator.busy) this.animator.play("hit", false);
   }
 
-  /** It bit; `heavy` is the pounce landing on its target. */
+  /** It bit (the Owl: threw its feathers); `heavy` is the pounce landing on its target. */
   attack(heavy = false): void {
     this.bite = 0.18;
-    this.animator?.play(heavy ? "pounce" : "bite", false);
+    this.animator?.play(this.kind === "owl" ? "attack" : heavy ? "pounce" : "bite", false);
   }
 
   /** Puts the companion's animated model in the body, if it has one loaded. */
@@ -997,6 +1003,11 @@ export class CompanionView {
       const watching = c.mode === "sentry";
       this.halo?.scale.setScalar((watching ? 0.62 : 0.5) * (1 + Math.sin(time * 5) * 0.06) + (this.flashT > 0 ? 0.2 : 0));
       if (watching) this.body.rotation.y = pose.face + Math.sin(time * 1.3 + this.seed) * 0.9;
+      if (this.animator) {
+        // Hovering beats on the spot, flying beats on the way, quicker the faster it goes.
+        this.animator.locomote(Math.hypot(c.vx, c.vz));
+        this.animator.update(dt);
+      }
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);

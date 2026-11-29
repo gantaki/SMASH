@@ -136,6 +136,7 @@ def mesh_measures():
     return sole, (best - hips if best else None)
 
 
+HUMANOID = bone_world("Hips") is not None
 idle_pose = None
 if "idle" in actions:
     set_action(actions["idle"])
@@ -157,6 +158,14 @@ for name, act in actions.items():
     for f in frames:
         scene.frame_set(f)
         bpy.context.view_layer.update()
+        for view, (loc, rot) in VIEWS.items():
+            cam.location, cam.rotation_euler = loc, rot
+            scene.render.filepath = os.path.join(out_dir, f"_{name}_{view}_{f:03d}.png")
+            bpy.ops.render.render(write_still=True)
+        # The numbers are read off Meshy's humanoid skeleton; a companion's own skeleton (the Hound, the Owl) gets
+        # the sheets only.
+        if not HUMANOID:
+            continue
         feet, tip = mesh_measures()
         hips = bone_world("Hips")
         hand = bone_world("RightHand")
@@ -166,10 +175,6 @@ for name, act in actions.items():
         lspeed = (left + hips - prev_left).length * fps / every if prev_left is not None else 0.0
         prev_left = left + hips
         rows.append((f, feet, hips.z, speed, tip, left, lspeed))
-        for view, (loc, rot) in VIEWS.items():
-            cam.location, cam.rotation_euler = loc, rot
-            scene.render.filepath = os.path.join(out_dir, f"_{name}_{view}_{f:03d}.png")
-            bpy.ops.render.render(write_still=True)
     print(f"[review] {name}: frames {f0}-{f1} ({(f1 - f0) / fps:.2f} s)")
     for f, feet, hz, speed, tip, left, lspeed in rows:
         t = f" tip x {tip.x:+.2f} z {-tip.y:+.2f} h {tip.z:+.2f}" if tip is not None else ""

@@ -137,11 +137,35 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       },
     },
   },
+  quill: {
+    swingAxis: "x",
+    anim: {
+      weapon: "RightHand",
+      // Short legs: a shorter stride than the rest of the roster.
+      gait: { walk: 1.9, run: 6.4 },
+      abilities: {
+        // Cut and measured with clip_review.py: the throwing hand is out ahead at these fractions of the clip.
+        "quill.quillShot": { clip: "shot", strike: 0.6 },
+        "quill.longshot": { clip: "charge", strike: 0.66 },
+        "quill.recoil": "hop",
+        "quill.quillCoat": "brace",
+        "quill.spikeTrap": { clip: "trap", strike: 0.45 },
+        "quill.impaler": { clip: "charge", strike: 0.66 },
+      },
+    },
+  },
   // Grakk's companion (tools/blender/hound_rig.py: its own four-legged skeleton and clips idle, walk, run, bite,
   // pounce, hit). Drawn unscaled, so its gait is as built.
   hound: {
     swingAxis: "y",
     anim: { weapon: "Head", gait: { walk: 1.79, run: 5.5 }, abilities: {} },
+  },
+  // Quill's companion (tools/blender/owl_rig.py: its own skeleton and clips idle (hovering), walk and run (flying),
+  // attack, hit). Its origin is the middle of the body, and the view lifts it to its flying height. The gait only
+  // sets how fast the wings beat: speed / run is the flight clip's time scale.
+  owl: {
+    swingAxis: "y",
+    anim: { weapon: "Head", gait: { walk: 3, run: 10 }, abilities: {} },
   },
 };
 const MODEL_IDS = Object.keys(MODELS);
