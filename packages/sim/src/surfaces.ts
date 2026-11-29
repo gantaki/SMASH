@@ -3,7 +3,7 @@
 // not stored in the state; only "is the lab on" is (state.training.lab). Everything here is O(1) per query.
 
 import { arena, lab, rules, surfaces, type JumpPadDef, type ObstacleDef, type PortalDef, type SurfaceDef, type SurfaceKind } from "@smash/content";
-import { burn, damageFloorTiles, knock, movable } from "./combat.ts";
+import { burn, cancelCast, damageFloorTiles, knock, movable } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { floorTiles, rimPenetration, tileAt } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
@@ -90,8 +90,10 @@ export function updateSurfaces(ctx: Ctx): void {
       if (s.burn) {
         if (u.burn <= 0) burn(ctx, u, s.burn.dps, s.burn.duration, null);
         else {
+          // The floor takes the burn over: what it deals from now on is nobody's credit.
           u.burn = Math.max(u.burn, s.burn.duration);
           u.burnDps = Math.max(u.burnDps, s.burn.dps);
+          u.burnSource = -1;
         }
       }
       if (s.wear && wearNow) worn.set(i, (worn.get(i) ?? 0) + s.wear * WEAR_STEP);
@@ -196,8 +198,12 @@ export function updatePortalsAndPads(ctx: Ctx): void {
     for (const u of state.units) {
       if (u.kind !== "champion" || u.dead || u.leap || u.forced || u.dash || u.scurry || u.brace || u.hover > 0) continue;
       if (Math.hypot(u.x - pad.x, u.z - pad.z) >= pad.radius) continue;
-      u.cast = null;
-      u.channel = null;
+      // Thrown off its feet: a wind-up is interrupted, a channel ends, as with any forced movement.
+      cancelCast(ctx, u);
+      if (u.channel) {
+        u.channel = null;
+        ctx.events.push({ t: "channelEnd", unit: u.id });
+      }
       u.mvx = u.mvz = 0;
       u.leap = { slot: "mobility", x0: u.x, z0: u.z, x1: pad.to.x, z1: pad.to.z, t: 0, duration: pad.airTime, pad: true };
       ctx.events.push({ t: "pad", unit: u.id, x: pad.x, z: pad.z, toX: pad.to.x, toZ: pad.to.z });

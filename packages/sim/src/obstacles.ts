@@ -36,14 +36,19 @@ export function updateObstacles(ctx: Ctx): void {
       }
       continue;
     }
-    if (o.kind !== "crate" || !o.alive) continue;
-    if (o.fuse >= 0) {
+    if (o.kind !== "crate") continue;
+    // A lit barrel keeps burning overhead too (lifted crates are off the field), and goes off in the holder's hands.
+    if (o.fuse >= 0 && (o.alive || o.heldBy >= 0)) {
       o.fuse -= dt;
       if (o.fuse <= 0) {
+        const holder = o.heldBy >= 0 ? unitById(state, o.heldBy) : undefined;
+        if (holder?.kind === "champion") holder.held = null;
+        o.heldBy = -1;
         explodeBarrel(ctx, o);
         continue;
       }
     }
+    if (!o.alive) continue;
     const speed = Math.hypot(o.vx, o.vz);
     if (speed <= CRATE_REST_SPEED) {
       o.vx = o.vz = 0;
@@ -76,7 +81,7 @@ export function updateObstacles(ctx: Ctx): void {
         }
         o.vx *= cfg.crateKeepAfterBounce;
         o.vz *= cfg.crateKeepAfterBounce;
-        if (q.kind === "wood") damageObstacle(ctx, q, speed * cfg.crateRamDamagePerSpeed);
+        if (q.kind === "wood" || q.kind === "spikes") damageObstacle(ctx, q, speed * cfg.crateRamDamagePerSpeed);
       }
       ctx.events.push({ t: "crateBump", id: o.id, x: o.x, z: o.z });
     }

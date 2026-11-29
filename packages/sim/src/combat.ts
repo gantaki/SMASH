@@ -285,8 +285,9 @@ export function knock(
   if (!movable(t)) return;
   clearGroundDash(t);
   const weight = t.kind === "champion" && !carried ? getChampion(t.champion).stats.weight : 1;
-  // Ice carries a shove further, mud cuts it short (the surface where the shove starts).
-  const d = (distance / weight) * surfaceAt(ctx.state, t.x, t.z).knockback;
+  // Ice carries a shove further, mud cuts it short (the surface where the shove starts). A carry keeps pace with
+  // the charge that carries it, so neither weight nor the floor changes it.
+  const d = carried ? distance : (distance / weight) * surfaceAt(ctx.state, t.x, t.z).knockback;
   t.forced = {
     vx: (nx * d) / duration,
     vz: (nz * d) / duration,
@@ -534,11 +535,14 @@ export function explodeBarrel(ctx: Ctx, o: Obstacle): void {
   o.alive = false;
   o.fuse = -1;
   o.vx = o.vz = 0;
-  const source = o.pusher >= 0 ? (unitById(ctx.state, o.pusher) ?? null) : null;
+  const pusher = o.pusher >= 0 ? (unitById(ctx.state, o.pusher) ?? null) : null;
   ctx.events.push({ t: "explosion", id: o.id, x: o.x, z: o.z, radius: cfg.radius });
   for (const u of ctx.state.units) {
     if (u.dead || Math.hypot(u.x - o.x, u.z - o.z) >= cfg.radius + u.radius * rules.areaBodyFactor) continue;
-    applyOnHit(ctx, u, cfg.onHit, source, o.x, o.z, { from: { x: o.x, z: o.z } });
+    // The pusher gets credit (energy, a kill) only for the other team; nobody gains from blowing up their own side.
+    // A blast is a blow but not an attack: a counter does not catch it, a veil ends.
+    const source = pusher && pusher.team !== u.team ? pusher : null;
+    applyOnHit(ctx, u, cfg.onHit, source, o.x, o.z, { dot: true, blow: true, from: { x: o.x, z: o.z } });
   }
   damageStructuresInArea(ctx, o.x, o.z, cfg.radius, cfg.structureDamage);
   damageFloor(ctx, o.x, o.z, cfg.floorRadius, cfg.floorDamage);

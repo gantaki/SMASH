@@ -273,4 +273,78 @@ describe("mechanics lab", () => {
     s.run(TICK_DT);
     expect(visibleTo(s.state, 0, s.b)).toBe(true);
   });
+
+  describe("review fixes", () => {
+    it("a carry keeps pace with the charge on ice and mud", () => {
+      const carry = (x: number, z: number) => {
+        const s = labScene();
+        place(s.b, x, z);
+        knock(ctxOf(s.state), s.b, 0, -1, 2, 0.2, s.a, 0, 0, true);
+        s.run(0.4);
+        return z - s.b.z;
+      };
+      const ice = patch("ice");
+      const mud = patch("mud");
+      const stone = carry(0, 7);
+      expect(carry(ice.x, ice.z + 2)).toBeCloseTo(stone, 3);
+      expect(carry(mud.x, mud.z + 1)).toBeCloseTo(stone, 3);
+    });
+
+    it("a hooked crate on ice still stops in front of the caster", () => {
+      const s = labScene("grakk");
+      const crate = s.state.obstacles.find((o) => o.kind === "crate" && !o.explosive && surfaceAt(s.state, o.x, o.z) === surfaces.ice)!;
+      // From the south, clear of the portal north-east of the crate.
+      place(s.a, crate.x, crate.z - 6);
+      s.input.aim = { x: crate.x, z: crate.z };
+      s.input.press = ["secondary"];
+      const start = { x: s.a.x, z: s.a.z };
+      s.run(3);
+      expect(crate.alive).toBe(true);
+      // Stopped just short of the caster: it did not slide on into them and shove them back.
+      expect(Math.hypot(s.a.x - start.x, s.a.z - start.z)).toBeLessThan(0.05);
+      expect(crate.z).toBeGreaterThan(s.a.z);
+      expect(crate.z - s.a.z).toBeLessThan(3);
+    });
+
+    it("a lit barrel lifted overhead keeps burning and goes off in the holder's hands", () => {
+      const s = labScene("lune");
+      const barrel = s.state.obstacles.find((o) => o.explosive)!;
+      place(s.a, barrel.x, barrel.z + 2);
+      barrel.hp = 0;
+      barrel.fuse = rules.barrel.fuse;
+      s.input.aim = { x: barrel.x, z: barrel.z };
+      s.input.press = ["secondary"];
+      const ev = s.run(rules.barrel.fuse + 0.2);
+      expect(of(ev, "lift").length).toBe(1);
+      expect(of(ev, "explosion").some((e) => e.id === barrel.id)).toBe(true);
+      expect(s.a.held).toBeNull();
+      expect(barrel.heldBy).toBe(-1);
+    });
+
+    it("hot stone takes an enemy's burn over, so the floor's damage is nobody's credit", () => {
+      const s = labScene();
+      const hot = patch("hot");
+      place(s.b, hot.x, hot.z);
+      s.b.burn = 0.5;
+      s.b.burnDps = 2;
+      s.b.burnSource = s.a.id;
+      s.b.burnTick = 0.5;
+      s.run(TICK_DT * 2);
+      expect(s.b.burnSource).toBe(-1);
+    });
+
+    it("a jump pad interrupts a wind-up with a castCancel event", () => {
+      const s = labScene();
+      const pad = lab.pads[0]!;
+      place(s.a, pad.x, pad.z + pad.radius + 1);
+      s.input.aim = { x: pad.x, z: pad.z - 5 };
+      s.input.press = ["secondary"];
+      s.run(TICK_DT * 2);
+      expect(s.a.cast).not.toBeNull();
+      place(s.a, pad.x, pad.z);
+      const ev = s.run(TICK_DT * 2);
+      expect(of(ev, "pad")).toHaveLength(1);
+      expect(of(ev, "castCancel").some((e) => e.unit === s.a.id && e.reason === "interrupted")).toBe(true);
+    });
+  });
 });
