@@ -123,7 +123,10 @@ export class Overlay {
       }
       // Every status brings its own tag from content (statuses.ts), in English like the action tags below; a shield shows on the bar instead.
       const tags: string[] = [];
-      for (const id of STATUS_IDS) if (id !== "shield" && hasStatus(u, id)) tags.push(STATUSES[id].label);
+      for (const id of STATUS_IDS) {
+        if (id === "shield" || !hasStatus(u, id)) continue;
+        tags.push(id === "mark" ? `${STATUSES[id].label} ×${statusStrength(u, id)}` : STATUSES[id].label);
+      }
       if (u.forced) tags.push("knocked back");
       if (u.channel) tags.push("whirling");
       if (u.brace) tags.push("braced");

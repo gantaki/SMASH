@@ -24,6 +24,8 @@ export type SimEvent =
   /** reason "cancelled": the player aborted it; "interrupted": stun, knockback, pull or death. */
   | { t: "castCancel"; unit: number; slot: AbilitySlot; abilityId: string; reason: "cancelled" | "interrupted" }
   | { t: "abilityFire"; unit: number; slot: AbilitySlot; abilityId: string; x: number; z: number; aimX: number; aimZ: number; empowered: boolean }
+  /** A later shot of a volley (ProjectileAbility.burst); the first one is the abilityFire. */
+  | { t: "burstShot"; unit: number; slot: AbilitySlot; abilityId: string; aimX: number; aimZ: number }
   | { t: "projectileSpawn"; id: number; owner: number; abilityId: string | null; x: number; z: number }
   | { t: "projectileEnd"; id: number; x: number; z: number; reason: ProjectileEndReason; heavy: boolean; abilityId: string | null; team: 0 | 1 }
   | { t: "groundSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }
@@ -59,6 +61,10 @@ export type SimEvent =
   /** A buff ability went off around (x, z); radius 0 = the caster alone. */
   | { t: "buff"; unit: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "counter"; unit: number; attacker: number }
+  /** A mark stack landed on `unit` (OnHit.mark); `stacks` is how many it carries now. */
+  | { t: "mark"; unit: number; source: number; stacks: number }
+  /** `source` spent the marks on `unit` for `amount` extra damage. */
+  | { t: "markBurst"; unit: number; source: number; stacks: number; amount: number; x: number; z: number }
   /** A veiled champion is seen again (it started an ability or took a direct hit). */
   | { t: "unveil"; unit: number }
   | { t: "slam"; unit: number; x: number; z: number }

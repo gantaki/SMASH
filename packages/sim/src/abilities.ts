@@ -168,8 +168,12 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean {
  * only price is the time spent and the cancel's own cooldown. A cancelled channel keeps what it already cost.
  */
 export function cancelAction(ctx: Ctx, u: ChampionUnit): boolean {
-  if (u.dead || u.cancelLock > 0 || (!u.cast && !u.channel)) return false;
-  if (u.cast) cancelCast(ctx, u, "cancelled");
+  if (u.dead || u.cancelLock > 0 || (!u.cast && !u.channel && !u.burst)) return false;
+  if (u.burst) {
+    // The rest of a volley is dropped; what has been fired stays fired.
+    u.burst = null;
+    u.recovery = 0;
+  } else if (u.cast) cancelCast(ctx, u, "cancelled");
   else {
     u.channel = null;
     ctx.events.push({ t: "channelEnd", unit: u.id });
@@ -208,14 +212,24 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
   (behaviors[a.kind] as Behavior<AbilityKind>)(ctx, u, a, slot);
 }
 
+/** One projectile of a projectile ability, at the cursor as it is now. */
+export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">): void {
+  spawnProjectile(ctx, u, a, u.aim.x - u.x, u.aim.z - u.z, {
+    offset: rules.projectile.muzzleOffset,
+    hook: a.hook,
+    throughCompanion: a.throughCompanion,
+    abilityId: a.id,
+  });
+}
+
 const behaviors: { [K in AbilityKind]: Behavior<K> } = {
-  projectile(ctx, u, a) {
-    spawnProjectile(ctx, u, a, u.aim.x - u.x, u.aim.z - u.z, {
-      offset: rules.projectile.muzzleOffset,
-      hook: a.hook,
-      throughCompanion: a.throughCompanion,
-      abilityId: a.id,
-    });
+  projectile(ctx, u, a, slot) {
+    shoot(ctx, u, a);
+    if (a.burst && a.burst.count > 1) {
+      // The rest of the volley follows on its own clock (units.ts `volley`); nothing else starts until it is out.
+      u.burst = { slot, left: a.burst.count - 1, timer: a.burst.interval };
+      u.recovery = Math.max(u.recovery, (a.burst.count - 1) * a.burst.interval);
+    }
   },
 
   groundAoe(ctx, u, a) {

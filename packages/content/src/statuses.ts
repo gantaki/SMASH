@@ -16,6 +16,7 @@ export type StatusId =
   // debuffs: an enemy does it to you; only invulnerable keeps them off
   | "burn"
   | "revealed"
+  | "mark"
   // buffs: you (or an ally) do it to yourself
   | "haste"
   | "regen"
@@ -63,7 +64,7 @@ export interface StatusDef {
   category: StatusCategory;
   stacking: StatusStacking;
   /** What `amount` means, when the status uses it. */
-  amount?: "fraction" | "perSecond" | "absorb";
+  amount?: "fraction" | "perSecond" | "absorb" | "stacks";
   blocks: StatusBlocks;
   /**
    * Putting it on stops what it blocks that is already under way: a wind-up in a blocked slot, a ground dash (if it
@@ -93,6 +94,11 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   burn: { category: "debuff", stacking: "replace", amount: "perSecond", blocks: {}, tickInterval: 0.5, label: "burning" },
   /** Seen by the enemy through the fog of war and through a veil. */
   revealed: { category: "debuff", stacking: "longest", blocks: {}, companions: true, label: "revealed" },
+  /**
+   * OnHit.mark: `amount` stacks left by `source`'s hits. That champion's next blow without a mark of its own spends
+   * them for the mark's burstDamage each (packages/sim/src/status.ts addMark / spendMarks). Not for companions.
+   */
+  mark: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, label: "moon-marked" },
 
   /** Move speed × (1 + amount). `fading`: wears off linearly. */
   haste: { category: "buff", stacking: "strongest", amount: "fraction", blocks: {}, companions: true, label: "hasted" },
@@ -123,7 +129,7 @@ export interface StatusSpec {
   id: StatusId;
   /** Seconds. */
   duration: number;
-  /** See StatusDef.amount: a fraction for slow and haste, per second for burn and regen, health for a shield. */
+  /** See StatusDef.amount: a fraction for slow and haste, per second for burn and regen, health for a shield, a count for a mark. */
   amount?: number;
   /** Wears off linearly from `amount` to nothing over the duration (slow, haste). */
   fading?: boolean;

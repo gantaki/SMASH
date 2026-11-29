@@ -75,6 +75,11 @@ export interface Forced {
   source: number;
   slamStun: number;
   slamDamage: number;
+  /**
+   * Over the ground rather than along it: a pull, or being carried by a charge. Holes on the way do not matter, only
+   * the spot where it ends (a shove, `false`, is a fall the moment it slides over a hole). GAME_DESIGN §2.4.
+   */
+  skim: boolean;
 }
 
 /** One status effect on a unit (see packages/content/src/statuses.ts and status.ts). */
@@ -165,6 +170,8 @@ export interface ChampionUnit extends UnitBase {
   brace: { slot: AbilitySlot; time: number } | null;
   /** The obstacle (a crate) held overhead and the seconds left before it is put down. */
   held: { id: number; time: number } | null;
+  /** A volley in progress (ProjectileAbility.burst): shots still to fire and the seconds until the next one. An action, not a status (ADR 0009). */
+  burst: { slot: AbilitySlot; left: number; timer: number } | null;
   zoneTick: number;
   riftTick: number;
   /** Round time of the last damage taken (training dummy regeneration). */
@@ -481,6 +488,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     scurry: null,
     brace: null,
     held: null,
+    burst: null,
     zoneTick: 0,
     riftTick: 0,
     lastHurtAt: -1e9,
@@ -709,6 +717,12 @@ export const champions = (state: MatchState): ChampionUnit[] => state.units.filt
 /** The first champion of a team: in a duel, the only one. */
 export const championOfTeam = (state: MatchState, team: Team): ChampionUnit =>
   state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.team === team)!;
+
+/**
+ * Moving over the holes rather than into them: a charge, a scurry, a pull or a carry in progress. The floor under it
+ * is checked when the movement ends (terrain.ts).
+ */
+export const skimming = (u: Unit): boolean => !!u.forced?.skim || (u.kind === "champion" && (!!u.dash || !!u.scurry));
 
 /** Off the ground: in the arc of a leap, or floating. Holes, rifts and sliding crates pass under such a champion. */
 export const offGround = (u: Unit): boolean => u.kind === "champion" && (!!u.leap || (u.status.hover?.time ?? 0) > 0);

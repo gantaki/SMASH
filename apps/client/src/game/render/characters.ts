@@ -109,7 +109,8 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       gait: { walk: 2.3, run: 7.5 },
       abilities: {
         "lune.moonshard": "shard",
-        "lune.lift": "lift",
+        // Ebb is a shove at range: the same push as Surge (the "lift" clip was for the old crate Lift).
+        "lune.ebb": "surge",
         "lune.surge": "surge",
         "lune.gravityWell": "well",
         "lune.maelstrom": "maelstrom",

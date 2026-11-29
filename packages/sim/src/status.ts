@@ -2,9 +2,10 @@
 // What each status *is* (category, stacking, what it blocks) is data in packages/content/src/statuses.ts.
 // Nothing else in the sim reads or writes `unit.status` directly: it goes through these functions.
 
-import { STATUSES, STATUS_IDS, getChampion, type Ability, type AbilitySlot, type StatusBlocks, type StatusId, type StatusSpec } from "@smash/content";
+import { STATUSES, STATUS_IDS, getChampion, type Ability, type AbilitySlot, type OnHit, type StatusBlocks, type StatusId, type StatusSpec } from "@smash/content";
 import { cancelCast, heal, hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
+import { solidAt } from "./floor.ts";
 import { creditOf, unitById, type ChampionUnit, type StatusState, type Unit } from "./state.ts";
 
 /** Why a status came off before (or when) its time ran out. Reported in the statusEnd event. */
@@ -141,7 +142,7 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
   } else {
     setStatus(u, id, { time: duration, amount, fading, source, slot });
   }
-  if (def.interrupts) interrupt(ctx, u, id);
+  if (def.interrupts) interrupt(ctx, u, id, source);
   ctx.events.push({ t: "status", unit: u.id, status: id, duration });
   return true;
 }
@@ -166,6 +167,21 @@ export function cleanse(ctx: Ctx, u: Unit): void {
   }
 }
 
+/** Stacks of `owner`'s mark on the unit: 0 when there is none, or it is another champion's. */
+export function markStacks(u: Unit, owner: number): number {
+  const s = statusOf(u, "mark");
+  return s && s.source === owner ? s.amount : 0;
+}
+
+/** One more stack of a mark (OnHit.mark) from `source`'s champion; another champion's mark is replaced. */
+export function addMark(ctx: Ctx, u: Unit, spec: NonNullable<OnHit["mark"]>, source: Unit | null): void {
+  const owner = creditOf(ctx.state, source ?? undefined)?.id ?? -1;
+  if (owner < 0 || !canReceive(u, "mark")) return;
+  const stacks = Math.min(spec.maxStacks, markStacks(u, owner) + 1);
+  applyStatus(ctx, u, { id: "mark", duration: spec.duration, amount: stacks }, { source });
+  ctx.events.push({ t: "mark", unit: u.id, source: owner, stacks });
+}
+
 /** Drops everything (death, a new round). No events. */
 export function clearStatuses(u: Unit): void {
   u.status = {};
@@ -176,10 +192,12 @@ export function clearStatuses(u: Unit): void {
  * basic attack, a disarm spares the rest), a ground dash ends if it blocks moving, and a channel that can be stopped
  * ends if it blocks abilities.
  */
-function interrupt(ctx: Ctx, u: Unit, id: StatusId): void {
+function interrupt(ctx: Ctx, u: Unit, id: StatusId, source: number): void {
   if (u.kind !== "champion") return;
   const blocks = STATUSES[id].blocks;
   if (blocks.move) {
+    // A charge or a scurry was passing over a hole: stopped above it, it is a fall credited to whoever stopped it.
+    if ((u.dash || u.scurry) && !solidAt(ctx.state, u.x, u.z)) u.draggedBy = source;
     u.dash = null;
     u.scurry = null;
   }

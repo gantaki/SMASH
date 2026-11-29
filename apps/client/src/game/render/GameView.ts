@@ -633,6 +633,33 @@ export class GameView {
           }
           break;
         }
+        case "burstShot": {
+          // The later shots of a volley: the same release, a little quieter.
+          const a = abilityById(e.abilityId);
+          const u = unit(e.unit);
+          if (!a || !u || a.kind !== "projectile") break;
+          const col = this.palette(u, state);
+          this.champs.get(e.unit)?.attack(a);
+          this.sound(a.sfx?.fire, u.x, u.z, 0.7);
+          const face = Math.atan2(e.aimX - u.x, e.aimZ - u.z);
+          const dx = Math.sin(face);
+          const dz = Math.cos(face);
+          p.emit(u.x + dx * 0.9, 1.15, u.z + dz * 0.9, { n: 8, spd: 3.5, dx, dz, cone: 0.45, col: col[0], col2: col[1], life: 0.25, size: 0.35 });
+          break;
+        }
+        case "markBurst": {
+          // The marks are torn off: a lilac flare on the target and the extra damage spelled out.
+          const u = unit(e.unit);
+          if (!u) break;
+          const src = unit(e.source);
+          const hex = src?.kind === "champion" ? getChampion(src.champion).color : 0xb9a4ff;
+          fx.wave(e.x, e.z, 1.2 + 0.3 * e.stacks, hex, 0.3, true);
+          fx.light(e.x, 1.5, e.z, hex, 60, 0.25);
+          p.emit(e.x, 1.2, e.z, { n: 12 + 8 * e.stacks, spd: 4.5, up: 0.7, col: rgb("#f1ecff"), col2: rgb("#5b3fb3"), life: 0.45, size: 0.42, drag: 3 });
+          overlay.floatText(e.x, 3.2, e.z, `метки ×${e.stacks}`, "#c9b8ff", true);
+          this.sound("blink", e.x, e.z, 0.6 + 0.15 * e.stacks);
+          break;
+        }
         case "projectileEnd": {
           const a = e.abilityId ? abilityById(e.abilityId) : undefined;
           const owner = state.units.find((u) => u.kind === "champion" && u.team === e.team);

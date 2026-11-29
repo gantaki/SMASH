@@ -1,7 +1,7 @@
 // Per-tick champion update: timers, movement, casting, channelling, collisions.
 
 import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
-import { abilityOf, fire } from "./abilities.ts";
+import { abilityOf, fire, shoot } from "./abilities.ts";
 import { applyOnHit, damageFloor, damageStructuresInArea, hittables, knock, moveForced, pushCrates, releaseHeld, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { rimPenetration, solidAt } from "./floor.ts";
@@ -10,10 +10,13 @@ import { angleDiff } from "./math.ts";
 import { spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { enemiesOf, type ChampionUnit, type Unit } from "./state.ts";
-import { blocked, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
+import { abilityBlocked, blocked, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 /** Extra reach when a charge catches someone (numerical: bodies touch a little before their circles do at 20 m/s). */
 const DASH_PAD = 0.2;
+
+/** A volley shot is due when its timer is this close to zero (numerical: intervals are not whole numbers of ticks). */
+const BURST_EPS = 1e-9;
 
 const dec = (v: number, dt: number): number => (v > dt ? v - dt : 0);
 
@@ -21,6 +24,7 @@ const dec = (v: number, dt: number): number => (v > dt ? v - dt : 0);
 function speedMultiplier(u: ChampionUnit): number {
   let m = 1;
   if (u.cast) m *= abilityOf(u, u.cast.slot)?.castMoveMultiplier ?? 1;
+  else if (u.burst) m *= abilityOf(u, u.burst.slot)?.castMoveMultiplier ?? 1;
   m *= statusSpeedFactor(u);
   m *= stanceAbility(u, "counter")?.moveMultiplier ?? 1;
   if (u.channel) {
@@ -171,6 +175,27 @@ function brace(ctx: Ctx, u: ChampionUnit): void {
   ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
 }
 
+/** The rest of a volley (ProjectileAbility.burst). A stun or forced movement cuts it short, as it cancels a wind-up. */
+function volley(ctx: Ctx, u: ChampionUnit): void {
+  const b = u.burst!;
+  const a = abilityOf(u, b.slot);
+  if (a?.kind !== "projectile" || !a.burst || abilityBlocked(u, b.slot, a) || u.forced || ctx.state.phase !== "fight") {
+    u.burst = null;
+    return;
+  }
+  b.timer -= ctx.dt;
+  while (b.left > 0 && b.timer <= BURST_EPS) {
+    const dx = u.aim.x - u.x;
+    const dz = u.aim.z - u.z;
+    if (Math.hypot(dx, dz) > 0.01) u.face = Math.atan2(dx, dz);
+    shoot(ctx, u, a);
+    ctx.events.push({ t: "burstShot", unit: u.id, slot: b.slot, abilityId: a.id, aimX: u.aim.x, aimZ: u.aim.z });
+    b.left--;
+    b.timer += a.burst.interval;
+  }
+  if (b.left <= 0) u.burst = null;
+}
+
 export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   const { state, dt } = ctx;
   for (const s of ABILITY_SLOTS) u.cooldowns[s] = dec(u.cooldowns[s], dt);
@@ -178,6 +203,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   u.cancelLock = dec(u.cancelLock, dt);
   runDownStatuses(ctx, u);
   if (u.dead) {
+    u.burst = null;
     u.deadTime += dt;
     u.mvx = u.mvz = 0;
     return;
@@ -226,6 +252,8 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     }
     if (!o || held.time <= 0) releaseHeld(ctx, u);
   }
+
+  if (u.burst) volley(ctx, u);
 
   if (u.cast) {
     u.cast.time -= dt;

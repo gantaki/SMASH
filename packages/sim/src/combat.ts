@@ -6,7 +6,7 @@ import { floorTiles, rimPenetration, rimPoint, solidAt, tileAt } from "./floor.t
 import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
 import { surfaceAt, tileIndestructible } from "./surfaces.ts";
 import { championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
-import { applyStatus, applyStatuses, clearStatuses, hasStatus, isInvulnerable, isUnstoppable, removeStatus, stanceAbility, statusOf } from "./status.ts";
+import { addMark, applyStatus, applyStatuses, clearStatuses, hasStatus, isInvulnerable, isUnstoppable, markStacks, removeStatus, stanceAbility, statusOf } from "./status.ts";
 
 export type Target = Unit | "orb";
 
@@ -233,9 +233,9 @@ function breakOrb(ctx: Ctx): void {
 
 // ---------- status effects (status.ts) ----------
 
-/** A stun: the one status the sim puts on by itself (a slam). */
-export function stun(ctx: Ctx, t: Unit, duration: number): void {
-  applyStatus(ctx, t, { id: "stun", duration });
+/** A stun: the one status the sim puts on by itself (a slam). `source` is credited if it stops a dash over a hole. */
+export function stun(ctx: Ctx, t: Unit, duration: number, source: Unit | null = null): void {
+  applyStatus(ctx, t, { id: "stun", duration }, { source });
 }
 
 /**
@@ -269,12 +269,14 @@ export function knock(
     source: creditOf(ctx.state, source ?? undefined)?.id ?? -1,
     slamStun: slamStun || rules.slam.stun,
     slamDamage,
+    skim: carried,
   };
   cancelCast(ctx, t);
 }
 
 /**
- * Drags `t` toward the point, stopping `stopDistance` short of it. Pulls do not slam, but a drag over a hole is a fall.
+ * Yanks `t` toward the point, stopping `stopDistance` short of it. Pulls do not slam, and fly over holes: only the
+ * spot where the pull ends has to be floor.
  * `source`: champion credited if it is (-1 when a champion pulls itself).
  */
 export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: number, duration: number, source = -1): void {
@@ -284,7 +286,7 @@ export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: 
   const dz = toZ - t.z;
   const d = Math.hypot(dx, dz) || 1;
   const go = Math.max(0, d - stopDistance);
-  t.forced = { vx: ((dx / d) * go) / duration, vz: ((dz / d) * go) / duration, time: duration, kind: "pull", source, slamStun: 0, slamDamage: 0 };
+  t.forced = { vx: ((dx / d) * go) / duration, vz: ((dz / d) * go) / duration, time: duration, kind: "pull", source, slamStun: 0, slamDamage: 0, skim: true };
   cancelCast(ctx, t);
 }
 
@@ -331,7 +333,11 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       return;
     }
   }
-  if (f.time <= FORCED_EPS) t.forced = null;
+  if (f.time <= FORCED_EPS) {
+    // A pull or a carry that ends over a hole is a fall credited to whoever moved them (terrain.ts reads draggedBy).
+    if (f.skim) t.draggedBy = f.source;
+    t.forced = null;
+  }
 }
 
 /** Thrown into a bumper: no slam, it sends the body back out further, still credited to whoever threw it. */
@@ -346,6 +352,8 @@ function bounceOffBumper(ctx: Ctx, t: Unit, nx: number, nz: number, o: Obstacle)
 function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | null, rimSegment: number): void {
   const f = t.forced!;
   t.forced = null;
+  // A carry that ends against something next to a hole: the fall is the carrier's, as at the normal end of moveForced.
+  if (f.skim) t.draggedBy = f.source;
   const source = f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null;
   // The body breaks what it is thrown into: the next shove the same way may go through.
   if (obstacle) damageObstacle(ctx, obstacle, rules.slam.structureDamage);
@@ -357,7 +365,7 @@ function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | nu
     obstacle.pusherTeam = source ? source.team : -1;
   }
   ctx.events.push({ t: "slam", unit: t.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius });
-  stun(ctx, t, f.slamStun);
+  stun(ctx, t, f.slamStun, source);
   // Inside a Colosseum the wall hits back harder.
   let factor = 1;
   for (const a of ctx.state.arenas) if (Math.hypot(t.x - a.x, t.z - a.z) < a.radius) factor = Math.max(factor, a.slamMultiplier);
@@ -370,8 +378,17 @@ function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | nu
  * pull drags toward it. Returns false if the hit did not land (see hurt()).
  */
 export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit | null, ox: number, oz: number, opts: HurtOptions = {}): boolean {
-  if (!hurt(ctx, target, onHit.damage, source, { ...opts, from: opts.from ?? { x: ox, z: oz } })) return false;
+  const bonus = markBonus(ctx, target, onHit, source, opts);
+  // Read before the hit: a blow that kills clears the target's statuses.
+  const owner = creditOf(ctx.state, source ?? undefined)?.id ?? -1;
+  const stacks = bonus > 0 && target !== "orb" ? markStacks(target, owner) : 0;
+  if (!hurt(ctx, target, onHit.damage + bonus, source, { ...opts, from: opts.from ?? { x: ox, z: oz } })) return false;
   if (target === "orb") return true;
+  if (bonus > 0) {
+    ctx.events.push({ t: "markBurst", unit: target.id, source: owner, stacks, amount: bonus, x: target.x, z: target.z });
+    removeStatus(ctx, target, "mark", "consumed");
+  }
+  if (onHit.mark) addMark(ctx, target, onHit.mark, source);
   applyStatuses(ctx, target, onHit.status, { source });
   if (onHit.pull) pull(ctx, target, ox, oz, onHit.pull.stopDistance, onHit.pull.duration, creditOf(ctx.state, source ?? undefined)?.id ?? -1);
   if (onHit.knockback) {
@@ -382,6 +399,28 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     knock(ctx, target, dx / d, dz / d, k.distance, k.duration, source, k.slamStun, k.slamDamage);
   }
   return true;
+}
+
+/**
+ * Extra damage a blow deals by spending the marks its champion left on the target (OnHit.mark): only an on-hit blow
+ * that carries no mark of its own (an ability, a crate, a punish), not a burn or a zone tick. A slam is not an on-hit:
+ * the shove that caused it has already spent the marks.
+ */
+function markBonus(ctx: Ctx, target: Target, onHit: OnHit, source: Unit | null, opts: HurtOptions): number {
+  if (target === "orb" || onHit.mark || (opts.dot && !opts.blow)) return 0;
+  const credit = creditOf(ctx.state, source ?? undefined);
+  const stacks = credit ? markStacks(target, credit.id) : 0;
+  if (!credit || stacks <= 0) return 0;
+  return stacks * (markSpecOf(credit)?.burstDamage ?? 0);
+}
+
+/** The mark a champion's kit puts on (OnHit.mark), if any: its numbers say what a stack is worth. */
+function markSpecOf(u: ChampionUnit): OnHit["mark"] {
+  for (const a of Object.values(getChampion(u.champion).abilities)) {
+    const onHit = a && "onHit" in a ? (a.onHit as OnHit) : undefined;
+    if (onHit?.mark) return onHit.mark;
+  }
+  return undefined;
 }
 
 // ---------- the arena taking damage ----------
