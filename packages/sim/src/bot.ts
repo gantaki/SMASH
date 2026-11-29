@@ -85,11 +85,11 @@ function timeToHit(a: Ability, dist: number, castScale: number, speedScale: numb
   }
 }
 
-/** Seconds a charged shot has to be held to reach `dist` (plus a little), at least its shortest charge. */
+/** Seconds a charged shot has to be held to reach `dist` (plus a little): its shortest charge, plus a share of the rest (see chargeLevel). */
 function chargeFor(a: Extract<Ability, { kind: "chargeShot" }>, dist: number): number {
   const total = a.castTime ?? 0;
   const k = Math.min(1, Math.max(0, (dist + CHARGE_SLACK - a.range.min) / (a.range.max - a.range.min)));
-  return Math.max(a.minCharge, total * k);
+  return a.minCharge + (total - a.minCharge) * k;
 }
 /** Meters a bot wants its charged shot to fly past the target. */
 const CHARGE_SLACK = 1.2;

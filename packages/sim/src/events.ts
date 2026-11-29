@@ -33,7 +33,7 @@ export type SimEvent =
   /** A trap was set: in plain sight until it arms. */
   | { t: "trapSet"; id: number; owner: number; x: number; z: number; radius: number; abilityId: string }
   /** A trap is gone: `sprung` on someone (an onHit follows), or worn out / dropped with its tile / replaced. */
-  | { t: "trapEnd"; id: number; x: number; z: number; sprung: boolean }
+  | { t: "trapEnd"; id: number; x: number; z: number; sprung: boolean; abilityId: string }
   | { t: "groundSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "groundBurst"; id: number; x: number; z: number; radius: number; abilityId: string; falling: boolean }
   | { t: "zoneSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }

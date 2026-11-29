@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 import { abilityById, getChampion, type Ability } from "@smash/content";
-import { liftTarget, reach, swapTarget, trapVisibleTo, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
+import { chargeLevel, liftTarget, reach, swapTarget, trapVisibleTo, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
 
@@ -620,7 +620,8 @@ export class Fx {
           } else if (a.kind === "chargeShot") {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
-            const reachNow = a.range.min + (a.range.max - a.range.min) * k;
+            const level = chargeLevel(a, u.cast.total - u.cast.time, u.cast.total);
+            const reachNow = a.range.min + (a.range.max - a.range.min) * level;
             v.progress.scale.z = Math.max(0.01, reachNow);
             // Full: the fill brightens and throbs (it will go through and shove).
             const mat = (v.progress as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material;

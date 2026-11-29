@@ -9,6 +9,7 @@ import {
   type Ability,
   type AbilityKind,
   type AbilitySlot,
+  type ChargeShotAbility,
   type LiftAbility,
   type OnHit,
   type SwapAbility,
@@ -108,6 +109,32 @@ function hasTarget(ctx: Ctx, u: ChampionUnit, a: Ability): boolean {
   return true;
 }
 
+/** Seconds of the wind-up a charged shot must be held before it can be let go, with the wind-up's tuning applied. */
+const minChargeTime = (a: ChargeShotAbility, total: number): number => Math.min(total, a.minCharge * (total / (a.castTime || total)));
+
+/**
+ * How far along a charged shot is: 0 at the shortest charge (range.min, damage.min), 1 at the full one.
+ * `held` and `total` are the seconds held and the whole wind-up, as in CastState.
+ */
+export function chargeLevel(a: ChargeShotAbility, held: number, total: number): number {
+  const min = minChargeTime(a, total);
+  return total - min > 1e-9 ? Math.min(1, Math.max(0, (held - min) / (total - min))) : 1;
+}
+
+/** Lets a charged shot in its wind-up go now, if the shortest charge is reached. Returns whether it fired. */
+export function releaseCharge(ctx: Ctx, u: ChampionUnit, a: ChargeShotAbility): boolean {
+  const cast = u.cast;
+  if (!cast) return false;
+  const held = cast.total - cast.time;
+  if (held < minChargeTime(a, cast.total) - 1e-9) return false;
+  u.charge = chargeLevel(a, held, cast.total);
+  u.chargeRelease = false;
+  const slot = cast.slot;
+  u.cast = null;
+  fire(ctx, u, slot);
+  return true;
+}
+
 /** Cooldown over and enough energy. */
 export function isReady(u: ChampionUnit, slot: AbilitySlot): boolean {
   const a = abilityOf(u, slot);
@@ -135,13 +162,9 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean {
   const a = abilityOf(u, slot);
   if (!a) return false;
   if (a.kind === "chargeShot" && u.cast?.slot === slot) {
-    // Second press (the button let go): fire with the charge so far, but not before the shortest charge. Until then
-    // the press waits in the input buffer and fires the moment the shortest charge is reached.
-    const held = u.cast.total - u.cast.time;
-    if (held < a.minCharge * ctx.state.tuning.castTime - 1e-9) return false;
-    u.charge = Math.min(1, held / u.cast.total);
-    u.cast = null;
-    fire(ctx, u, slot);
+    // Second press (the button let go): fire with the charge so far. Before the shortest charge it is kept on the
+    // champion and fires the moment the shortest charge is reached (units.ts), however long that is.
+    if (!releaseCharge(ctx, u, a)) u.chargeRelease = true;
     return true;
   }
   if (a.kind === "lift" && u.held) {
@@ -172,6 +195,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean {
   unveil(ctx, u, a);
   if (castTime > 0) {
     u.cast = { slot, time: castTime, total: castTime };
+    u.chargeRelease = false;
     ctx.events.push({ t: "castStart", unit: u.id, slot, abilityId: a.id });
   } else {
     fire(ctx, u, slot);
@@ -592,7 +616,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const mine = ctx.state.traps.filter((t) => t.owner === u.id && t.abilityId === a.id);
     for (const old of mine.slice(0, Math.max(0, mine.length - a.maxActive))) {
       ctx.state.traps = ctx.state.traps.filter((t) => t !== old);
-      ctx.events.push({ t: "trapEnd", id: old.id, x: old.x, z: old.z, sprung: false });
+      ctx.events.push({ t: "trapEnd", id: old.id, x: old.x, z: old.z, sprung: false, abilityId: old.abilityId });
     }
   },
 

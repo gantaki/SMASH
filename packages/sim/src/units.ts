@@ -1,7 +1,7 @@
 // Per-tick champion update: timers, movement, casting, channelling, collisions.
 
 import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
-import { abilityOf, fire } from "./abilities.ts";
+import { abilityOf, fire, releaseCharge } from "./abilities.ts";
 import { applyOnHit, damageFloor, damageStructuresInArea, hittables, hurt, knock, moveForced, pushCrates, releaseHeld, slowFactor, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { rimPenetration, solidAt } from "./floor.ts";
@@ -260,6 +260,11 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
 
   if (u.cast) {
     u.cast.time -= dt;
+    const a = abilityOf(u, u.cast.slot);
+    // A charged shot let go too early fires the moment its shortest charge is reached.
+    if (u.chargeRelease && a?.kind === "chargeShot" && u.cast.time > 0) releaseCharge(ctx, u, a);
+  }
+  if (u.cast) {
     if (u.cast.time <= 0) {
       const slot = u.cast.slot;
       u.cast = null;

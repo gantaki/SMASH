@@ -7,7 +7,7 @@ export * from "./tick.ts";
 export * from "./events.ts";
 export * from "./state.ts";
 export { step, trainingCommand, type TrainingCommand } from "./match.ts";
-export { abilityOf, canAct, isReady, liftTarget, swapTarget } from "./abilities.ts";
+export { abilityOf, canAct, chargeLevel, isReady, liftTarget, swapTarget } from "./abilities.ts";
 export { currentSlow, isUnstoppable } from "./combat.ts";
 export { blocker, clearLine, hitsSolid, obstacleDistance, obstaclePenetration, polylineDistance, reach, resolveSolid, tall, wallBehind } from "./geometry.ts";
 export { blocksSight, pointVisibleTo, sightLine, trapVisibleTo, veiledFrom, visibleTo, watchers } from "./vision.ts";

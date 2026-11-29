@@ -2148,7 +2148,9 @@ describe("Quill", () => {
     s.press(0, "secondary", -6, 10);
     s.run(TICK_DT);
     const short = s.state.projectiles[0]!;
-    expect(short.range).toBeLessThan(12);
+    // 0.3 s of 1.1 s, past the shortest charge of 0.22 s: a little more than the shortest range.
+    expect(short.range).toBeGreaterThan(longshot.range.min);
+    expect(short.range).toBeLessThan(longshot.range.min + 1.5);
     expect(short.pierce).toBe(false);
     expect(short.onHit.knockback).toBeUndefined();
     s.run(1.5);
@@ -2180,6 +2182,39 @@ describe("Quill", () => {
     s.run(longshot.minCharge);
     expect(s.state.projectiles.length).toBe(1);
     expect(s.a.cast).toBeNull();
+  });
+
+  it("Longshot at its shortest charge is exactly range.min and damage.min", () => {
+    const s = scene("quill", "grakk");
+    place(s.a, -6, -4);
+    place(s.b, -6, 4);
+    s.press(0, "secondary", -6, 4);
+    s.run(TICK_DT);
+    s.press(0, "secondary", -6, 4);
+    s.run(longshot.minCharge + TICK_DT);
+    const shot = s.state.projectiles[0]!;
+    // Within a tick of the shortest charge.
+    expect(shot.range).toBeGreaterThanOrEqual(longshot.range.min);
+    expect(shot.range).toBeLessThan(longshot.range.min + 0.2);
+    expect(shot.onHit.damage).toBe(longshot.damage.min);
+  });
+
+  it("Longshot let go early still fires at its shortest charge when the wind-up is slowed (no full charge by accident)", () => {
+    const s = scene("quill", "grakk", { mode: "training" });
+    trainingCommand(s.state, { t: "setTuning", tuning: { castTime: 2 } });
+    place(s.a, -6, -4);
+    place(s.b, -6, 4);
+    s.press(0, "secondary", -6, 4);
+    s.run(0.05);
+    s.press(0, "secondary", -6, 4);
+    // Longer than the input buffer, shorter than the slowed shortest charge (0.44 s).
+    s.run(0.3);
+    expect(s.state.projectiles.length).toBe(0);
+    s.run(0.2);
+    const shot = s.state.projectiles[0]!;
+    expect(shot).toBeDefined();
+    expect(shot.pierce).toBe(false);
+    expect(shot.range).toBeLessThan(longshot.range.min + 1);
   });
 
   it("Recoil sprays in front and throws Quill back the other way", () => {

@@ -162,10 +162,12 @@ export interface ChampionUnit extends UnitBase {
   reflect: number;
   reflectSlot: AbilitySlot | null;
   /**
-   * How full a charged shot was when it fired (0..1): set when it is let go early, read and reset to 1 by the
-   * chargeShot behaviour. A wind-up that runs its course is a full charge.
+   * How far along a charged shot was when it fired (0 = shortest charge, 1 = full; see `chargeLevel`): set when it is
+   * let go early, read and reset to 1 by the chargeShot behaviour. A wind-up that runs its course is a full charge.
    */
   charge: number;
+  /** The charged shot in the wind-up was let go before its shortest charge: it fires as soon as that is reached. */
+  chargeRelease: boolean;
   empowered: number;
   zoneTick: number;
   riftTick: number;
@@ -520,6 +522,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     reflect: 0,
     reflectSlot: null,
     charge: 1,
+    chargeRelease: false,
     empowered: 0,
     zoneTick: 0,
     riftTick: 0,

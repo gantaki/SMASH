@@ -82,16 +82,15 @@ export function updateProjectiles(ctx: Ctx): void {
       endProjectile(ctx, i, "expired");
       continue;
     }
-    // The arena wall stops it and takes the hit; through a gap it flies on over the abyss until its range runs out.
+    // The arena wall stops it and takes the hit (a ricochet bounces off); through a gap it flies on over the abyss.
     const wall = rimPenetration(state, p.x, p.z, cfg.wallMargin);
     if (wall) {
-      if (p.bounces > 0) {
-        bounce(ctx, p, wall.nx, wall.nz, wall.depth);
+      if (p.bounces > 0) bounce(ctx, p, wall.nx, wall.nz, wall.depth);
+      else {
+        damageRim(ctx, wall.segment, p.onHit.damage, p.x, p.z);
+        endProjectile(ctx, i, "blocked");
         continue;
       }
-      damageRim(ctx, wall.segment, p.onHit.damage, p.x, p.z);
-      endProjectile(ctx, i, "blocked");
-      continue;
     }
     // A gravity well of the other team swallows it.
     if (state.wells.some((w) => w.team !== p.team && Math.hypot(p.x - w.x, p.z - w.z) < w.radius + p.radius)) {
@@ -130,13 +129,12 @@ export function updateProjectiles(ctx: Ctx): void {
     }
 
     let blocked = false;
-    let bounced = false;
     for (const o of state.obstacles) {
       const pen = obstaclePenetration(o, p.x, p.z, p.radius);
       if (!pen) continue;
       if (p.bounces > 0 && o.kind !== "crate") {
+        // Bounced: it still hits a unit it touches right there (one pressed against the wall).
         bounce(ctx, p, pen.nx, pen.nz, pen.depth);
-        bounced = true;
         break;
       }
       damageObstacle(ctx, o, p.onHit.damage);
@@ -163,7 +161,6 @@ export function updateProjectiles(ctx: Ctx): void {
       endProjectile(ctx, i, "blocked");
       continue;
     }
-    if (bounced) continue;
 
     let hit = false;
     for (const t of hittables(ctx, p.team)) {
@@ -250,7 +247,7 @@ export function updateTraps(ctx: Ctx): void {
     // Gone with the floor under it, or worn out.
     if (!solidAt(state, t.x, t.z) || t.age > t.armTime + t.duration) {
       state.traps.splice(i, 1);
-      ctx.events.push({ t: "trapEnd", id: t.id, x: t.x, z: t.z, sprung: false });
+      ctx.events.push({ t: "trapEnd", id: t.id, x: t.x, z: t.z, sprung: false, abilityId: t.abilityId });
       continue;
     }
     if (t.age < t.armTime || state.phase !== "fight") continue;
@@ -259,7 +256,7 @@ export function updateTraps(ctx: Ctx): void {
     );
     if (!victim) continue;
     state.traps.splice(i, 1);
-    ctx.events.push({ t: "trapEnd", id: t.id, x: t.x, z: t.z, sprung: true });
+    ctx.events.push({ t: "trapEnd", id: t.id, x: t.x, z: t.z, sprung: true, abilityId: t.abilityId });
     applyOnHit(ctx, victim, t.onHit, unitById(state, t.owner) ?? null, t.x, t.z);
   }
 }

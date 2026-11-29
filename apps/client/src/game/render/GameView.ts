@@ -669,10 +669,11 @@ export class GameView {
         case "trapEnd": {
           // Only a sprung trap is shown going off; one that wears out unseen must not give away where it was.
           if (!e.sprung) break;
+          const a = abilityById(e.abilityId);
           p.emit(e.x, 0.4, e.z, { n: 26, spd: 4, up: 0.8, col: rgb("#e8e6dc"), col2: rgb("#3a3a34"), life: 0.35, size: 0.35, drag: 3 });
-          fx.wave(e.x, e.z, 1.4, 0xe455c8, 0.25, true);
-          overlay.floatText(e.x, 2.6, e.z, "Капкан!", "#f6b3ea", true);
-          this.sound("hook_hit", e.x, e.z);
+          fx.wave(e.x, e.z, 1.4, a?.color ?? 0xffffff, 0.25, true);
+          overlay.floatText(e.x, 2.6, e.z, (a?.nameRu ?? "Ловушка") + "!", a?.color ?? "#ffffff", true);
+          this.sound(a?.sfx?.hit, e.x, e.z);
           this.shakeAt(e.x, e.z, 0.15);
           break;
         }
