@@ -92,6 +92,9 @@ const HOLD_MARGIN = 0.3;
 /** Online guest: how long to wait for the kill cam replay before showing the round's end without it. */
 const HELD_EVENTS_TIMEOUT = 0.6;
 
+const isTextField = (t: EventTarget | null): boolean =>
+  t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement || (t instanceof HTMLElement && t.isContentEditable);
+
 export class Game {
   state: MatchState;
   private readonly viewerTeam: 0 | 1;
@@ -248,6 +251,8 @@ export class Game {
   private bindInput(): void {
     const { canvas } = this.opts;
     this.listen(window, "keydown", (e) => {
+      // Typing in the chat (or any other field) is not playing.
+      if (isTextField(e.target)) return;
       const k = e.code;
       if (this.state.phase === "matchEnd") {
         if (k === "KeyM" && !e.repeat) this.opts.audio.setMuted(!this.opts.audio.muted);

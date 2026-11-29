@@ -54,5 +54,6 @@ export function decode<T extends ClientMessage | ServerMessage>(raw: string): T 
   }
 }
 
+export * from "./chat.ts";
 export * from "./net.ts";
 

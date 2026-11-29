@@ -9,7 +9,8 @@ const CONTROLS: readonly { keys: readonly string[]; text: string }[] = [
   { keys: ["X"], text: `ультимейт — вся шкала, ${rules.energy.max} энергии` },
   { keys: ["C"], text: "отменить замах — перезарядка не тратится" },
   { keys: ["Esc", "P"], text: "пауза" },
-  { keys: ["M"], text: "звук" },
+  { keys: ["Enter"], text: "чат: Shift+Enter — только своей команде, Tab — сменить канал" },
+    { keys: ["M"], text: "звук" },
   { keys: ["N"], text: "музыка" },
 ];
 
