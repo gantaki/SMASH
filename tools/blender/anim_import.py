@@ -50,6 +50,18 @@ from mathutils import Matrix, Quaternion, Vector
 #   explained where they are applied below.
 # attach: {"file", "bone", "turn", optionally "from_grip"}: a prop cut off before rigging (split_prop.py) and put back
 #   on its bone: the point of it at `from_grip` (in the file) goes to the palm, and it turns about it.
+# helpers: bones added to the skeleton, each a copy of its `parent` (same rest, no keys of its own, so it moves
+#   with it), whose only job is to be hidden: {"name", "parent", "hidden": [clips]} or "shown": [clips]. In every
+#   other clip the bone's scale is keyed to 0 for the whole window (glTF animates scale), which folds whatever rides
+#   it into a point. A `props` entry may name a helper as its bone (a revolver put away while a rifle is out).
+# carry: props modelled apart (their own GLB and texture), each riding a helper bone of its own (the keys above
+#   apply: "name", "parent", "hidden" or "shown"). {"file" (relative to the champion folder; the prop lies along
+#   its x axis, muzzle or tip at +x or, with "tip": -1, at -x; its top +z), "tris" (decimated to about this many triangles), "texture" (largest
+#   side), "length" (in the measuring space), "anchor" (0 to 1 along the length from the -x end: the point set at
+#   the place)} and the place, either "at": {"point", "dir", "up"} in the measuring space at rest (a rifle slung on
+#   the back), or "hold": {"clip", "frame", "toward" or "dir", "up"} (the anchor at the parent hand's palm in that
+#   clip's frame, pointing at the `toward` bone's palm or along `dir`, its top toward `up`, both measuring-space
+#   directions in that posed frame): a long gun held in the hands. All carried props are joined into one extra mesh with their own material.
 # props: held weapons and shields made rigid, in the same space and before mirroring: {"bone", "zones", "blend"} and
 #   optionally "grip" (a point) and "turn" (from direction, to direction), or "upright": a clip name, turning the
 #   prop about its bone so that in that clip's first frame it stands as it does in the reference (a staff held
@@ -375,9 +387,28 @@ CONFIGS = {
         # The revolver hangs from her right hand along the forearm in the reference, which is already how it points
         # with the arm held out: the zone (the gun's barrel and grip, left of her right thigh at hand height) rides the
         # hand rigid with no turn, so the barrel does not bend with the fingers or the thigh. Every library clip used
-        # shoots or gestures with the right hand, so nothing is mirrored.
+        # shoots or gestures with the right hand, so nothing is mirrored. It rides a helper copy of the hand, so it
+        # can be put away while the rifle is out.
+        "helpers": [{"name": "Revolver", "parent": "RightHand", "hidden": ["aim", "kick"]}],
         "props": [
-            {"bone": "RightHand", "zones": [[("x", "<", -0.33), ("y", "<", 0.87), ("y", ">", 0.58)]], "blend": 0.02},
+            {"bone": "Revolver", "zones": [[("x", "<", -0.33), ("y", "<", 0.87), ("y", ">", 0.58)]], "blend": 0.02},
+        ],
+        # The portrait's lever-action rifle, made apart (rifle/reference.png redrawn from the portrait, image-to-3D,
+        # rifle/rifle.glb): slung across her back as in the portrait, the muzzle up past her left shoulder and the
+        # butt at her right hip, behind the duster's back (rearmost at -0.11 to -0.16 from the waist to the hat brim);
+        # in the Longshot and Drumfire clips a second copy is shouldered instead, gripped at the receiver by the right
+        # hand and laid toward the left palm as the aim clip's last frame holds them, and the back copy is put away.
+        "carry": [
+            {
+                "name": "RifleBack", "parent": "Spine01", "hidden": ["aim", "kick"],
+                "file": "rifle/rifle.glb", "tip": -1, "tris": 1500, "texture": 512, "length": 0.76, "anchor": 0.5,
+                "at": {"point": (0.0, 1.12, -0.17), "dir": (0.3, 0.95, 0.0), "up": (-0.95, 0.3, 0.0)},
+            },
+            {
+                "name": "RifleHand", "parent": "RightHand", "shown": ["aim", "kick"],
+                "file": "rifle/rifle.glb", "tip": -1, "tris": 1500, "texture": 512, "length": 0.82, "anchor": 0.31,
+                "hold": {"clip": "aim", "frame": 74, "dir": (0, 0.05, 1), "up": (0, 1, 0)},
+            },
         ],
         "clips": {
             "walk": ("rig_out/walking_armature_glb.glb", None),
@@ -389,13 +420,16 @@ CONFIGS = {
             # the EX's hammer fanned from the hip. Draw_and_Shoot_Left was the other draw, but it shoots left-handed.
             "shot": ("anim_out/*.glb", "Cowboy_Quick_Draw_Shooting", (60, 80)),
             "fan": ("anim_out/*.glb", "Cowboy_Quick_Draw_Shooting", (48, 80)),
-            # Longshot and each Drumfire slug: a crouched, braced two-handed hold (she has no rifle, so the long shot is
-            # the revolver steadied in both hands). "aim" reaches the hold and is held over the wind-up; "kick" starts
-            # in it, the recoil added as a lean back, and turns back to the idle before the clip's own left turn.
-            "aim": ("anim_out/*.glb", "Gun_Hold_Left_Turn", (0, 14)),
-            "kick": ("anim_out/*.glb", "Gun_Hold_Left_Turn", (0, 20)),
-            # Kickback: the blast throws her back; a leap back with the arms flung out, the slide moving her.
-            "kickback": ("anim_out/*.glb", "Back_Jump_inplace", (0, 20)),
+            # Longshot and each Drumfire slug: the rifle shouldered, both hands on it at eye level, in a bladed stance.
+            # The library clip turns about 190 degrees to its left (frames 26-56) into that hold and keeps it from
+            # frame 58: the windows take the still hold and `yaw` turns it back to face ahead. "aim" reaches the hold
+            # over the wind-up and holds it; "kick" starts in it with a snap back for the shot.
+            "aim": ("anim_out/*.glb", "Gun_Hold_Left_Turn", (60, 74)),
+            "kick": ("anim_out/*.glb", "Gun_Hold_Left_Turn", (60, 80)),
+            # Kickback: the blast throws her back, facing the foe. The library's hit reaction reels back (its root
+            # motion, stripped here, carries the hips 1 m straight back in frames 2-20), so it reads with the slide;
+            # Back_Jump_inplace was tried first, but its split leap leans ahead and read as a leap forward.
+            "kickback": ("anim_out/*.glb", "Hit_Reaction", (0, 22)),
             # Overwind: her clockwork wound up; fists pumped down into a crouched flex.
             "wind": ("anim_out/*.glb", "Victory_Fist_Pump", (3, 30)),
             # Ticker: the bomb lobbed; the throw of a crouched pick-and-throw, a wide overhand fling (pick-up cut off).
@@ -409,8 +443,11 @@ CONFIGS = {
         # with the hammer). Holds and throws start and end in their own stances, 600-750 degrees from the idle:
         # `ease` turns them in and out. "shot" does not ease in (it replays from its start for every shot) and ends 21
         # degrees from the idle, which the client's fade covers; "aim" eases in only and "kick" out only. The toss
-        # crouches deep and Meshy floats its sole up to 8 cm, so its `plant` cap is higher than the rest. The kickback
-        # is `ground`ed: the slide is the move, the leap must not lift her off it.
+        # crouches deep and Meshy floats its sole up to 8 cm, so its `plant` cap is higher than the rest. The hit
+        # reaction stands turned 58 degrees to her right throughout (measured on the pelvis): `yaw` faces it ahead, for
+        # the hit and the kickback alike; the kickback first holds the gun out (the blast) and is thrown back from it.
+        # The kick (a Longshot or Drumfire shot) snaps the chest back and the forearms up over a frame and recovers.
+        # The fist pump bows her head down to the fists: a lean back keeps the face up through it.
         "adjust": {
             "idle": {"yaw": 35, "plant": 0.05},
             "walk": {"loop": True, "plant": 0.15},
@@ -435,12 +472,27 @@ CONFIGS = {
                 "ease": (5, 10),
                 "plant": 0.05,
             },
-            "aim": {"ease": (12, 0), "plant": 0.05},
-            "kick": {"lean": (-14, [(0, 0), (2, 1), (8, 0)]), "ease": (0, 8), "plant": 0.05},
-            "kickback": {"ground": True, "ease": (2, 6), "plant": 0.05},
-            "wind": {"ease": (4, 8), "plant": 0.05},
+            "aim": {"yaw": -189, "ease": (12, 0), "plant": 0.05},
+            "kick": {
+                "yaw": -189,
+                "lean": (-16, [(60, 0), (61, 1), (63, 0.8), (69, 0)]),
+                "bend": ("RightForeArm", (1, 0, 0), 6, [(60, 0), (61, 1), (63, 0.6), (68, 0)]),
+                "ease": (0, 8),
+                "plant": 0.05,
+            },
+            "kickback": {
+                "yaw": 58,
+                "bend": [
+                    ("RightArm", (1, 0, 0), 65, [(0, 0), (3, 1), (5, 1), (10, 0)]),
+                    ("RightForeArm", (1, 0, 0), -55, [(0, 0), (3, 1), (5, 1), (10, 0)]),
+                ],
+                "lean": (-18, [(3, 0), (5, 1), (12, 0.4), (20, 0)]),
+                "ease": (2, 6),
+                "plant": 0.05,
+            },
+            "wind": {"lean": (-22, [(9, 0), (13, 1), (26, 1), (30, 0)]), "ease": (4, 8), "plant": 0.05},
             "toss": {"ease": (4, 8), "plant": 0.12},
-            "hit": {"ease": (3, 8), "plant": 0.05},
+            "hit": {"yaw": 58, "ease": (3, 8), "plant": 0.05},
         },
     },
 }
@@ -499,7 +551,7 @@ def zone_weight(g, rules, blend):
     return w
 
 
-if cfg.get("reweight") or cfg.get("props") or cfg.get("attach"):
+if cfg.get("reweight") or cfg.get("props") or cfg.get("attach") or cfg.get("carry"):
     # The measuring space: Blender world (z up, -y forward) normalised like ortho_views.py.
     cos = [(o, v.index, o.matrix_world @ v.co) for o in meshes for v in o.data.vertices]
     lo = min(c.z for _, _, c in cos)
@@ -598,9 +650,9 @@ if cfg["mirror"]:
 # ---------- materials ----------
 # Only the colour texture is used (the client draws characters in its own cel look).
 
-for mat in bpy.data.materials:
+def colour_only(mat):
     if not mat.use_nodes:
-        continue
+        return
     for node in mat.node_tree.nodes:
         if node.type != "BSDF_PRINCIPLED":
             continue
@@ -609,6 +661,10 @@ for mat in bpy.data.materials:
                 for link in list(inp.links):
                     mat.node_tree.links.remove(link)
         node.inputs["Metallic"].default_value = 0.0
+
+
+for mat in bpy.data.materials:
+    colour_only(mat)
 
 # ---------- clips ----------
 
@@ -939,6 +995,142 @@ for prop in cfg.get("props", []):
     rig.animation_data.action = None
     print(f"[anim] {prop['bone']} prop upright in {prop['upright']}")
 
+# ---------- helpers and carried props ----------
+# Helper bones copy their parent's rest (a child at the same head, tail and roll), so they move with it untouched.
+# Carried props are placed in the rest pose (directly, or from a posed clip frame mapped back through the parent's
+# pose) and weighted fully to their helper. Then every clip keys each helper's scale: 1 where it is shown, 0 elsewhere,
+# constant over the window.
+
+helpers = cfg.get("helpers", []) + cfg.get("carry", [])
+carried = []
+if helpers:
+    bpy.context.view_layer.objects.active = rig
+    bpy.ops.object.mode_set(mode="EDIT")
+    for h in helpers:
+        p = rig.data.edit_bones[bone_name(h["parent"])]
+        b = rig.data.edit_bones.new(h["name"])
+        b.head, b.tail, b.roll = p.head.copy(), p.tail.copy(), p.roll
+        b.parent = p
+        b.use_deform = True
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+    def palm(bone):
+        # A hand's length (9 cm at the rig's size) past the wrist, along the bone, as in `attach`.
+        pb = rig.pose.bones[bone_name(bone)]
+        wrist = rig.matrix_world @ pb.head
+        return wrist + (rig.matrix_world @ pb.tail - wrist).normalized() * 0.09
+
+    def pose_at(name, f):
+        act = clips[name]
+        rig.animation_data.action = act
+        if act.slots:
+            rig.animation_data.action_slot = act.slots[0]
+        scene.frame_set(int(f))
+        bpy.context.view_layer.update()
+
+    def from_measure(d):
+        return Vector((d[0], -d[2], d[1])).normalized()
+
+    rig.animation_data_create()
+    # Each file is imported and decimated once; a second copy of it shares its material and texture.
+    sources = {}
+    for c in cfg.get("carry", []):
+        if c["file"] not in sources:
+            objs, _ = import_glb(os.path.join(src_dir, c["file"]))
+            src = next(o for o in objs if o.type == "MESH")
+            world = src.matrix_world.copy()
+            for o in objs:
+                if o is not src:
+                    bpy.data.objects.remove(o)
+            src.parent = None
+            src.matrix_world = world
+            bpy.ops.object.select_all(action="DESELECT")
+            bpy.context.view_layer.objects.active = src
+            src.select_set(True)
+            tris = sum(len(f.vertices) - 2 for f in src.data.polygons)
+            if c.get("tris") and tris > c["tris"]:
+                mod = src.modifiers.new("decimate", "DECIMATE")
+                mod.ratio = c["tris"] / tris
+                bpy.ops.object.modifier_apply(modifier=mod.name)
+            for slot in src.material_slots:
+                colour_only(slot.material)
+                for node in slot.material.node_tree.nodes:
+                    if node.type == "TEX_IMAGE" and node.image and node.image.size[0] > c["texture"]:
+                        node.image.scale(c["texture"], c["texture"])
+            sources[c["file"]] = src
+        src = sources[c["file"]]
+        piece = src.copy()
+        piece.data = src.data.copy()
+        scene.collection.objects.link(piece)
+        fs = [piece.matrix_world @ v.co for v in piece.data.vertices]
+        if c.get("tip", 1) < 0:
+            # The tip at -x in the file: a half turn about z puts it at +x and keeps the top up.
+            fs = [Vector((-f.x, -f.y, f.z)) for f in fs]
+        x0, x1 = min(f.x for f in fs), max(f.x for f in fs)
+        mid_y = (min(f.y for f in fs) + max(f.y for f in fs)) / 2
+        mid_z = (min(f.z for f in fs) + max(f.z for f in fs)) / 2
+        ax = x0 + c["anchor"] * (x1 - x0)
+        s = c["length"] / k / (x1 - x0)
+        if "at" in c:
+            point = to_world(Vector(c["at"]["point"]))
+            d, u = from_measure(c["at"]["dir"]), from_measure(c["at"]["up"])
+            to_rest = Matrix.Identity(4)
+        else:
+            hold = c["hold"]
+            pose_at(hold["clip"], hold["frame"])
+            point = palm(c["parent"])
+            d = from_measure(hold["dir"]) if "dir" in hold else (palm(hold["toward"]) - point).normalized()
+            u = from_measure(hold["up"])
+            pb = rig.pose.bones[bone_name(c["parent"])]
+            # Posed world -> rest world for anything riding the parent bone.
+            to_rest = (rig.matrix_world @ pb.bone.matrix_local) @ (rig.matrix_world @ pb.matrix).inverted()
+        u = (u - d * u.dot(d)).normalized()
+        y = u.cross(d)
+        for v, f in zip(piece.data.vertices, fs):
+            w = point + s * ((f.x - ax) * d + (f.y - mid_y) * y + (f.z - mid_z) * u)
+            v.co = to_rest @ w
+        piece.matrix_world = Matrix.Identity(4)
+        piece.vertex_groups.clear()
+        piece.vertex_groups.new(name=c["name"]).add(list(range(len(piece.data.vertices))), 1.0, "REPLACE")
+        piece.data.update()
+        carried.append(piece)
+        tris = sum(len(f.vertices) - 2 for f in piece.data.polygons)
+        print(f"[anim] carried {c['file']} on {c['name']} ({c['parent']}), {tris} triangles")
+    rig.animation_data.action = None
+    for src in sources.values():
+        bpy.data.objects.remove(src)
+    if carried:
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in carried:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = carried[0]
+        if len(carried) > 1:
+            bpy.ops.object.join()
+        carried = [carried[0]]
+        props_mesh = carried[0]
+        props_mesh.name = "carried"
+        props_mesh.parent = rig
+        props_mesh.matrix_parent_inverse = rig.matrix_world.inverted()
+        props_mesh.modifiers.new("armature", "ARMATURE").object = rig
+
+    for name, act in clips.items():
+        rig.animation_data.action = act
+        if act.slots:
+            rig.animation_data.action_slot = act.slots[0]
+        window = cfg["clips"][name][2] if len(cfg["clips"][name]) > 2 else act.frame_range
+        for h in helpers:
+            on = name in h["shown"] if "shown" in h else name not in h.get("hidden", [])
+            pb = rig.pose.bones[h["name"]]
+            pb.scale = (1.0, 1.0, 1.0) if on else (0.0, 0.0, 0.0)
+            for f in (window[0], window[1]):
+                pb.keyframe_insert("scale", frame=f)
+        for fc in clip_fcurves(act):
+            if fc.data_path.endswith(".scale") and any(f'"{h["name"]}"' in fc.data_path for h in helpers):
+                for kp in fc.keyframe_points:
+                    kp.interpolation = "CONSTANT"
+    rig.animation_data.action = None
+    print(f"[anim] helpers: {', '.join(h['name'] for h in helpers)}")
+
 # Each clip goes on its own NLA track: the exporter writes one glTF animation per track, named after it. Tracks the
 # importer left (the rig's own rest clip) go first.
 rig.animation_data_create()
@@ -982,7 +1174,7 @@ for img in bpy.data.images:
 
 bpy.ops.object.select_all(action="DESELECT")
 rig.select_set(True)
-for o in meshes:
+for o in meshes + carried:
     o.select_set(True)
 bpy.ops.export_scene.gltf(
     filepath=out,
