@@ -367,6 +367,82 @@ CONFIGS = {
             "hit": {"ease": (3, 8), "plant": 0.05},
         },
     },
+    "tally": {
+        "height": 2.3,
+        "mirror": False,
+        "texture": 1024,
+        "blend": 0.06,
+        # The revolver hangs from her right hand along the forearm in the reference, which is already how it points
+        # with the arm held out: the zone (the gun's barrel and grip, left of her right thigh at hand height) rides the
+        # hand rigid with no turn, so the barrel does not bend with the fingers or the thigh. Every library clip used
+        # shoots or gestures with the right hand, so nothing is mirrored.
+        "props": [
+            {"bone": "RightHand", "zones": [[("x", "<", -0.33), ("y", "<", 0.87), ("y", ">", 0.58)]], "blend": 0.02},
+        ],
+        "clips": {
+            "walk": ("rig_out/walking_armature_glb.glb", None),
+            "run": ("rig_out/running_armature_glb.glb", None),
+            # A gunslinger's ready stance: feet apart, hands out by the hips, over an 8 s loop.
+            "idle": ("anim_out/*.glb", "Idle_8"),
+            # Six-Shooter: the aim held after the cowboy quick draw (the right hand out, the shot at frame 61), short so
+            # it replays for every shot. Fanfire: the same clip from the draw itself (frame 48), the hip draw reading as
+            # the EX's hammer fanned from the hip. Draw_and_Shoot_Left was the other draw, but it shoots left-handed.
+            "shot": ("anim_out/*.glb", "Cowboy_Quick_Draw_Shooting", (60, 80)),
+            "fan": ("anim_out/*.glb", "Cowboy_Quick_Draw_Shooting", (48, 80)),
+            # Longshot and each Drumfire slug: a crouched, braced two-handed hold (she has no rifle, so the long shot is
+            # the revolver steadied in both hands). "aim" reaches the hold and is held over the wind-up; "kick" starts
+            # in it, the recoil added as a lean back, and turns back to the idle before the clip's own left turn.
+            "aim": ("anim_out/*.glb", "Gun_Hold_Left_Turn", (0, 14)),
+            "kick": ("anim_out/*.glb", "Gun_Hold_Left_Turn", (0, 20)),
+            # Kickback: the blast throws her back; a leap back with the arms flung out, the slide moving her.
+            "kickback": ("anim_out/*.glb", "Back_Jump_inplace", (0, 20)),
+            # Overwind: her clockwork wound up; fists pumped down into a crouched flex.
+            "wind": ("anim_out/*.glb", "Victory_Fist_Pump", (3, 30)),
+            # Ticker: the bomb lobbed; the throw of a crouched pick-and-throw, a wide overhand fling (pick-up cut off).
+            "toss": ("anim_out/*.glb", "Female_Crouch_Pick_Throw_Forward", (51, 75)),
+            "hit": ("anim_out/*.glb", "Hit_Reaction", (0, 26)),
+        },
+        # Idle_8 stands turned 35 degrees to her left, the gun hand back: `yaw` squares her to her facing. The library
+        # holds keep the gun close to the chest, which the top-down camera loses against the duster: the bends swing
+        # the upper arm forward and straighten the elbow (about the bones' local +x on this rig), so the gun is held
+        # out, and a forearm flick with a lean back kicks it up for each shot (one in "shot", four in "fan", in time
+        # with the hammer). Holds and throws start and end in their own stances, 600-750 degrees from the idle:
+        # `ease` turns them in and out. "shot" does not ease in (it replays from its start for every shot) and ends 21
+        # degrees from the idle, which the client's fade covers; "aim" eases in only and "kick" out only. The toss
+        # crouches deep and Meshy floats its sole up to 8 cm, so its `plant` cap is higher than the rest. The kickback
+        # is `ground`ed: the slide is the move, the leap must not lift her off it.
+        "adjust": {
+            "idle": {"yaw": 35, "plant": 0.05},
+            "walk": {"loop": True, "plant": 0.15},
+            "run": {"loop": True, "plant": 0.1},
+            "shot": {
+                "lean": (-8, [(60, 0), (62, 1), (67, 0)]),
+                "bend": [
+                    ("RightArm", (1, 0, 0), 65, [(0, 1)]),
+                    ("RightForeArm", (1, 0, 0), -55, [(0, 1)]),
+                    ("RightForeArm", (1, 0, 0), 30, [(60, 0), (62, 1), (67, 0)]),
+                ],
+                "ease": (0, 8),
+                "plant": 0.05,
+            },
+            "fan": {
+                "lean": (-8, [(59, 0), (61, 1), (62, 0.3), (63, 1), (64, 0.3), (65, 1), (66, 0.3), (67, 1), (71, 0)]),
+                "bend": [
+                    ("RightArm", (1, 0, 0), 65, [(54, 0), (59, 1)]),
+                    ("RightForeArm", (1, 0, 0), -55, [(54, 0), (59, 1)]),
+                    ("RightForeArm", (1, 0, 0), 25, [(59, 0), (61, 1), (62, 0.3), (63, 1), (64, 0.3), (65, 1), (66, 0.3), (67, 1), (71, 0)]),
+                ],
+                "ease": (5, 10),
+                "plant": 0.05,
+            },
+            "aim": {"ease": (12, 0), "plant": 0.05},
+            "kick": {"lean": (-14, [(0, 0), (2, 1), (8, 0)]), "ease": (0, 8), "plant": 0.05},
+            "kickback": {"ground": True, "ease": (2, 6), "plant": 0.05},
+            "wind": {"ease": (4, 8), "plant": 0.05},
+            "toss": {"ease": (4, 8), "plant": 0.12},
+            "hit": {"ease": (3, 8), "plant": 0.05},
+        },
+    },
 }
 
 args = sys.argv[sys.argv.index("--") + 1 :]

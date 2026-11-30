@@ -160,6 +160,30 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       },
     },
   },
+  tally: {
+    swingAxis: "x",
+    anim: {
+      // The revolver rides her right hand.
+      weapon: "RightHand",
+      gait: { walk: 2.38, run: 7.7 },
+      abilities: {
+        // Measured with clip_review.py. The bullet leaves as the recoil throws the gun up, frame 2 of 20 of the shot;
+        // shots come faster than the clip, and each starts it again from the aim, so a drum is the arm held out and
+        // kicking. Fanfire's draw snaps up and the hammer is fanned from frame 13 of 32.
+        "tally.sixShooter": { clip: "shot", strike: 0.12 },
+        "tally.sixShooter.ex": { clip: "fan", strike: 0.4 },
+        // The two-handed braced hold is reached over the wind-up and held; every shot (each slug of the Drumfire)
+        // plays the kick from it.
+        "tally.longshot": { clip: "kick", charge: "aim" },
+        "tally.drumfire": { clip: "kick", charge: "aim" },
+        // The blast as she leaves the floor (frame 6 of 20), then thrown back with the arms flung out; the slide back
+        // goes on with the clip (Units.ts).
+        "tally.kickback": { clip: "kickback", strike: 0.3 },
+        "tally.overwind": "wind",
+        "tally.ticker": "toss",
+      },
+    },
+  },
   // Grakk's companion (tools/blender/hound_rig.py: its own four-legged skeleton and clips idle, walk, run, bite,
   // pounce, hit). Drawn unscaled, so its gait is as built: the planted paws' speed the script prints.
   hound: {

@@ -815,7 +815,10 @@ export class ChampionView {
     const timed = u.dash ?? u.brace ?? u.roll;
     const held = u.channel ?? timed ?? statusOf(u, "bristle") ?? null;
     const action = u.cast ?? u.leap ?? held ?? (this.jumpingScurry(u) ? u.scurry : null);
-    if (action && action !== this.lastAction) {
+    // A slide that its own wind-up led into (Tally's Kickback: the blast, then thrown back) goes on with the clip the
+    // wind-up started, fitted so the blast fell as it went off; it is not started again.
+    const carriesOn = !!action && action === u.scurry && this.lastAction === this.lastCast && this.lastCast?.slot === u.scurry.slot;
+    if (action && action !== this.lastAction && !carriesOn) {
       const a = action.slot ? abilityOf(u, action.slot) : undefined;
       const entry = a && abilityClip(this.rig.anim?.setup, a.id);
       if (a && entry) {
