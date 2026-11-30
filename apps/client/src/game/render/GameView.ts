@@ -673,10 +673,13 @@ export class GameView {
               }
             }
           } else if (a.kind === "projectile" && a.visual.shape === "bullet") {
-            // A gunshot: a short hard flash at the muzzle and a puff of powder smoke, bigger for a rifle or a slug.
+            // A gunshot: the ability's own muzzle flash, or a short hard flash and a puff of powder smoke, bigger for
+            // a rifle or a slug.
             const big = !!a.visual.heavy;
-            p.emit(e.x + dx * 0.95, 1.15, e.z + dz * 0.95, { n: big ? 9 : 4, spd: big ? 9 : 7, dx, dz, cone: 0.3, col: SPARK[0], col2: col[1], life: big ? 0.14 : 0.09, size: big ? 0.34 : 0.22 });
-            p.emit(e.x + dx * 0.9, 1.15, e.z + dz * 0.9, { n: big ? 4 : 1, spd: 0.8, up: 0.6, col: DUST[0], col2: DUST[1], life: big ? 0.5 : 0.3, size: big ? 0.42 : 0.26, jit: 0.15 });
+            if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz)) {
+              p.emit(e.x + dx * 0.95, 1.15, e.z + dz * 0.95, { n: big ? 9 : 4, spd: big ? 9 : 7, dx, dz, cone: 0.3, col: SPARK[0], col2: col[1], life: big ? 0.14 : 0.09, size: big ? 0.34 : 0.22 });
+              p.emit(e.x + dx * 0.9, 1.15, e.z + dz * 0.9, { n: big ? 4 : 1, spd: 0.8, up: 0.6, col: DUST[0], col2: DUST[1], life: big ? 0.5 : 0.3, size: big ? 0.42 : 0.26, jit: 0.15 });
+            }
             fx.light(e.x + dx, 1.4, e.z + dz, a.color, big ? 110 : 45, big ? 0.16 : 0.08);
           } else if (a.kind === "projectile") {
             // Muzzle flash: the ability's own release effect, or sparks.
@@ -767,15 +770,18 @@ export class GameView {
             const fdz = flight ? flight.dz : from ? e.z - from.z : 0;
             const fd = Math.hypot(fdx, fdz);
             const hit = flight ? flight.hit : a?.vfx?.hit;
-            if (a?.kind === "projectile" && a.visual.shape === "bullet" && !hit) {
-              // A bullet strikes: sparks thrown back off what it hit, no ball of light. A rifle shot or a slug hits harder.
-              const nx = fd > 0 ? -fdx / fd : 0;
-              const nz = fd > 0 ? -fdz / fd : 0;
-              p.emit(e.x, 1.1, e.z, { n: e.heavy ? 16 : 6, spd: e.heavy ? 6 : 4.5, dx: nx, dz: nz, cone: 0.9, col: SPARK[0], col2: col[1], life: e.heavy ? 0.3 : 0.2, size: e.heavy ? 0.36 : 0.24 });
-              if (e.heavy) fx.wave(e.x, e.z, 1.1, a.color, 0.2);
+            const played = fd > 0 && this.spine.play(hit, this.camera, e.x, e.z, fdx / fd, fdz / fd, { scale: coreScale(hit, flight?.size) });
+            if (a?.kind === "projectile" && a.visual.shape === "bullet") {
+              // A bullet strikes: its own effect, or sparks thrown back off what it hit; never a ball of light. A rifle
+              // shot or a slug hits harder.
+              if (!played) {
+                const nx = fd > 0 ? -fdx / fd : 0;
+                const nz = fd > 0 ? -fdz / fd : 0;
+                p.emit(e.x, 1.1, e.z, { n: e.heavy ? 16 : 6, spd: e.heavy ? 6 : 4.5, dx: nx, dz: nz, cone: 0.9, col: SPARK[0], col2: col[1], life: e.heavy ? 0.3 : 0.2, size: e.heavy ? 0.36 : 0.24 });
+                if (e.heavy) fx.wave(e.x, e.z, 1.1, a.color, 0.2);
+              }
               fx.light(e.x, 1.2, e.z, a.color, e.heavy ? 80 : 30, 0.12);
-            } else if (!(fd > 0 && this.spine.play(hit, this.camera, e.x, e.z, fdx / fd, fdz / fd, { scale: coreScale(hit, flight?.size) })))
-              fx.boom(e.x, e.z, e.heavy ? 1.7 : 0.75, col, a?.color ?? 0xffa050);
+            } else if (!played) fx.boom(e.x, e.z, e.heavy ? 1.7 : 0.75, col, a?.color ?? 0xffa050);
             this.shakeAt(e.x, e.z, e.heavy ? 0.22 : 0.06);
             this.sound(a?.sfx?.hit ?? "fire_hit", e.x, e.z, e.heavy ? 1 : 0.8);
           } else if (e.reason === "swallowed") {

@@ -75,6 +75,15 @@ const meteor = (animation: string, height: number, extra: Partial<SpineEffectDef
   ...extra,
 });
 
+const tally = (animation: string, place: SpinePlacement, height: number, extra: Partial<SpineEffectDef> = {}): SpineEffectDef => ({
+  file: "tally_fx",
+  animation: `smash_tally_fx_${animation}`,
+  place,
+  height,
+  offset: 0,
+  ...extra,
+});
+
 export const SPINE_VFX = {
   // The swing: a crescent in front of Grakk, at axe height. Its arc is drawn around the caster, so no offset.
   grakk_cleave_slash: grakk("cleave_slash", "floor", 1, 0, 1.12),
@@ -115,6 +124,11 @@ export const SPINE_VFX = {
   // fireball are code (vfx/Meteor.ts).
   pyra_meteor_warn: meteor("meteor_warn", ON_FLOOR),
   pyra_meteor_sparks: meteor("meteor_sparks", 0.4),
+  // Tally's revolver: a small fast flash at the muzzle for every shot (one every 0.18 s), the whole drum fanned out
+  // at once for the Fanfire, and one strike for any of its bullets, on the body they hit.
+  tally_six_fire: tally("six_fire", "floor", SHOT_HEIGHT, { offset: 0.9 }),
+  tally_fanfire: tally("fanfire", "floor", SHOT_HEIGHT, { offset: 0.9 }),
+  tally_six_hit: tally("six_hit", "billboard", SHOT_HEIGHT, { offset: -0.2 }),
 } satisfies Record<string, SpineEffectDef>;
 
 export type SpineVfxId = keyof typeof SPINE_VFX;
