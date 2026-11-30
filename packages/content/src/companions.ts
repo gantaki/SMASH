@@ -165,8 +165,9 @@ export const ticker: CompanionDef = {
   name: "Ticker",
   hp: 30,
   radius: 0.4,
-  // Running at its prey: faster than any champion walks, so only what was out of its reach when it woke gets away.
-  moveSpeed: 7.5,
+  // Running at its prey: as fast as the fastest champions walk. Them it does not catch; the slower ones it gains on
+  // by a step a second, so what it mostly does is make its prey keep walking until the fuse is out.
+  moveSpeed: 6.5,
   // Thrown, not walked: it is in the air for less than half a second.
   commandSpeed: 20,
   flying: false,
@@ -179,7 +180,7 @@ export const ticker: CompanionDef = {
     acquireRadius: 3,
     fuse: 3,
     radius: 2.2,
-    onHit: { damage: 16, knockback: { distance: 3, duration: 0.2 } },
+    onHit: { damage: 12, knockback: { distance: 3, duration: 0.2 } },
     structureDamage: 40,
     // Kicked on by the Kickback: straight ahead, faster than a walk, and it goes off on the first foe in its way.
     kick: { distance: 6, speed: 22 },

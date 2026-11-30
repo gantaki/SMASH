@@ -5,7 +5,7 @@ import { STATUSES, rules, tally, ticker, type AbilitySlot } from "@smash/content
 import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, step, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
-import { hurt } from "./combat.ts";
+import { hurt, shoveDistance } from "./combat.ts";
 import { applyStatus } from "./status.ts";
 
 interface Scene {
@@ -141,12 +141,33 @@ describe("Fanfire: the EX of the basic attack", () => {
     const ev = s.run((fanfire.castTime ?? 0) + 0.3);
     expect(fired(ev, s.a)).toEqual([fanfire.id]);
     expect(of(ev, "projectileSpawn")).toHaveLength(drum.rounds);
-    // Paid in full: what is on the bar now is what the hits and the clock gave back.
-    expect(s.a.energy - drum.rounds * fanfire.onHit.damage * rules.energy.perDamage).toBeLessThan(1.5);
+    // Paid in full: what is on the bar now is what the hit and the clock gave back.
+    expect(s.a.energy - fanfire.onHit.damage * rules.energy.perDamage).toBeLessThan(1.5);
     expect(s.a.ammo).toBe(0);
     expect(hasStatus(s.a, "reload")).toBe(true);
-    // Point-blank the whole fan lands.
-    expect(s.b.hp).toBe(s.b.maxHp - drum.rounds * fanfire.onHit.damage);
+    // One blast, however many bullets of it touch: a shove, not six hits.
+    expect(s.b.hp).toBe(s.b.maxHp - fanfire.onHit.damage);
+  });
+
+  it("shoves hardest at the muzzle and least at the end of its reach", () => {
+    const blast = fanfire.onHit.knockback!;
+    const thrown = (gap: number): number => {
+      const s = scene("quill");
+      place(s.a, -6, 4.5);
+      place(s.b, -6 + gap, 4.5);
+      s.a.energy = rules.energy.exCost;
+      s.press(0, "primary", -6 + gap, 4.5, true);
+      s.run((fanfire.castTime ?? 0) + 1);
+      return s.b.x - (-6 + gap);
+    };
+    // Quill weighs 1: he flies what the shove says.
+    expect(thrown(1.6)).toBeCloseTo(blast.distance, 1);
+    const far = thrown(8);
+    expect(far).toBeGreaterThan(blast.falloff!.min - 0.05);
+    expect(far).toBeLessThan(blast.distance / 2);
+    expect(shoveDistance(blast, 0)).toBe(blast.distance);
+    expect(shoveDistance(blast, 100)).toBe(blast.falloff!.min);
+    expect(shoveDistance(blast, (blast.falloff!.from + blast.falloff!.to) / 2)).toBeCloseTo((blast.distance + blast.falloff!.min) / 2);
   });
 
   it("fires only what is left: three rounds after three shots", () => {
@@ -316,6 +337,64 @@ describe("Ticker: a mine on legs", () => {
     // And she went the other way.
     expect(s.a.x).toBeCloseTo(-3 - kickback.distance, 1);
   });
+
+  it("is knocked on by her bullets, a step a bullet, and is not woken by them", () => {
+    const s = scene();
+    place(s.a, -5, 4.5);
+    place(s.b, 0, -12);
+    s.press(0, "companion", -2, 4.5);
+    s.run(0.25);
+    expect(s.pet.mode).toBe("arm");
+    const x0 = s.pet.x;
+    const asleep = s.pet.modeTime;
+    s.press(0, "primary", 5, 4.5);
+    const ev = s.run(0.3);
+    expect(of(ev, "companionInteract").map((e) => e.kind)).toEqual(["nudge"]);
+    if (shot.throughCompanion?.kind !== "nudge") throw new Error("her bullets knock the mine on");
+    expect(s.pet.x - x0).toBeCloseTo(shot.throughCompanion.distance, 1);
+    // Still lying, with the time it had left less what has passed: a bullet is no way round the half second.
+    expect(of(ev, "companionArmed")).toEqual([]);
+    expect(s.pet.mode).toBe("arm");
+    expect(s.pet.modeTime).toBeLessThan(asleep);
+    expect(of(ev, "companionBlast")).toEqual([]);
+    // The bullet flew on.
+    expect(of(ev, "projectileEnd").some((e) => e.reason === "expired")).toBe(false);
+    expect(s.state.projectiles.length).toBe(1);
+  });
+
+  it("a drum walks it to the enemy, and there it goes off", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 5, 4.5);
+    s.press(0, "companion", -3, 4.5);
+    // Awake, with nobody within its reach.
+    s.run(0.25 + mine.armTime + 0.1);
+    expect(s.pet.mode).toBe("chase");
+    expect(s.pet.target).toBe(-1);
+    s.inputs[0].holdPrimary = true;
+    s.inputs[0].aim = { x: 5, z: 4.5 };
+    const ev = s.run(cadence * drum.rounds + 0.6);
+    expect(of(ev, "companionInteract").length).toBeGreaterThanOrEqual(3);
+    expect(of(ev, "companionBlast")).toHaveLength(1);
+    expect(s.b.hp).toBeLessThanOrEqual(s.b.maxHp - mine.onHit.damage);
+  });
+
+  it("is set off by the Longshot at once, asleep or awake, and the shot flies on", () => {
+    const s = scene();
+    place(s.a, -3, 4.5);
+    place(s.b, 5, 4.5);
+    // The mine a step from the enemy: within its blast, and it has only just landed when the rifle goes off.
+    s.press(0, "secondary", 5, 4.5);
+    s.run((longshot.castTime ?? 0) - 0.3);
+    s.press(0, "companion", 3.6, 4.5);
+    const ev = s.run(0.75);
+    expect(of(ev, "companionInteract").map((e) => e.kind)).toEqual(["detonate"]);
+    expect(of(ev, "companionArmed")).toEqual([]);
+    expect(of(ev, "companionBlast")).toHaveLength(1);
+    if (longshot.kind !== "projectile") throw new Error("Longshot is a projectile");
+    // The blast, and the shot that went on into them.
+    expect(s.b.hp).toBe(s.b.maxHp - mine.onHit.damage - longshot.onHit.damage);
+  });
 });
 
 describe("Longshot and Drumfire", () => {
@@ -328,6 +407,56 @@ describe("Longshot and Drumfire", () => {
     s.run(0.8);
     if (longshot.kind !== "projectile") throw new Error("Longshot is a projectile");
     expect(s.b.hp).toBe(s.b.maxHp - longshot.onHit.damage);
+  });
+
+  it("Longshot goes through two things, weaker each time, and the third stops it", () => {
+    if (longshot.kind !== "projectile" || !longshot.pierce) throw new Error("Longshot pierces");
+    const { damageLoss, count } = longshot.pierce;
+    expect(count).toBe(2);
+    // A crate stands at (4, 0); the enemy behind it on the same line, far enough for the crate not to slide into him.
+    const setup = () => {
+      const s = scene("grakk");
+      place(s.a, 4, -6);
+      place(s.b, 4, 5);
+      const crate = s.state.obstacles.find((o) => o.kind === "crate" && Math.abs(o.x - 4) < 0.1 && Math.abs(o.z) < 0.1)!;
+      s.press(0, "secondary", 4, 5);
+      return { s, crate, ev: s.run((longshot.castTime ?? 0) + 0.02) };
+    };
+    const one = setup();
+    one.ev.push(...one.s.run(0.7));
+    expect(of(one.ev, "projectilePierce")).toHaveLength(2);
+    // The crate took the full shot, the enemy behind it one step less; and the shot flew on to the end of its reach.
+    expect(one.crate.hp).toBe(one.crate.maxHp - longshot.onHit.damage);
+    expect(one.s.b.hp).toBe(one.s.b.maxHp - (longshot.onHit.damage - damageLoss));
+    expect(of(one.ev, "projectileEnd").map((e) => e.reason)).toEqual(["expired"]);
+    // A shot that has already gone through one thing: the crate is its second, and the enemy stops it.
+    const two = setup();
+    expect(two.s.state.projectiles).toHaveLength(1);
+    two.s.state.projectiles[0]!.pierced = 1;
+    two.ev.push(...two.s.run(0.7));
+    expect(of(two.ev, "projectilePierce")).toHaveLength(1);
+    expect(two.s.b.hp).toBe(two.s.b.maxHp - (longshot.onHit.damage - damageLoss * 2));
+    expect(of(two.ev, "projectileEnd").map((e) => e.reason)).toEqual(["hit"]);
+  });
+
+  it("Longshot goes through a wood barrier, and concrete stops it", () => {
+    if (longshot.kind !== "projectile" || !longshot.pierce) throw new Error("Longshot pierces");
+    const s = scene();
+    // The wood barrier in front of the spawn stands at (0, 6.5); the enemy behind it.
+    place(s.a, 0, 2);
+    place(s.b, 0, 9);
+    s.press(0, "secondary", 0, 9);
+    const through = s.run((longshot.castTime ?? 0) + 0.5);
+    expect(of(through, "projectilePierce").length).toBeGreaterThanOrEqual(1);
+    expect(s.b.hp).toBe(s.b.maxHp - (longshot.onHit.damage - longshot.pierce.damageLoss));
+    // Concrete: the wall at x = 8.
+    const t = scene();
+    place(t.a, 4, 0);
+    place(t.b, 11, 0);
+    t.press(0, "secondary", 11, 0);
+    const stopped = t.run((longshot.castTime ?? 0) + 0.5);
+    expect(of(stopped, "projectilePierce")).toEqual([]);
+    expect(t.b.hp).toBe(t.b.maxHp);
   });
 
   it("Drumfire: three slugs slow, the fourth throws", () => {

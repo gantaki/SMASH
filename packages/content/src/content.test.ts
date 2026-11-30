@@ -20,6 +20,13 @@ const validOnHit = (h: OnHit, where = "onHit") => {
   expect(h.damage).toBeGreaterThanOrEqual(0);
   for (const s of h.status ?? []) validStatus(s, where);
   if (h.knockback) expect(h.knockback.duration).toBeGreaterThan(0);
+  // A shove that fades with distance fades from its full strength down, between two distances that are apart.
+  const f = h.knockback?.falloff;
+  if (f) {
+    expect(f.to, where).toBeGreaterThan(f.from);
+    expect(f.min, where).toBeGreaterThan(0);
+    expect(f.min, where).toBeLessThan(h.knockback!.distance);
+  }
 };
 
 const onHits = (a: Ability): OnHit[] => {
@@ -175,6 +182,14 @@ describe("champion content", () => {
             // Topping up by waiting is never quicker than emptying the drum and reloading.
             expect(a.magazine.idle, a.id).toBeGreaterThanOrEqual(a.magazine.reload);
           }
+          if (a.kind === "projectile" && a.pierce) {
+            expect(a.pierce.count, a.id).toBeGreaterThan(0);
+            // The last thing it reaches is still hit for something.
+            expect(a.onHit.damage - a.pierce.count * a.pierce.damageLoss, a.id).toBeGreaterThan(0);
+          }
+          const through = a.kind === "projectile" ? a.throughCompanion : undefined;
+          // A shot that knocks a mine on or sets it off needs a mine to do it to.
+          if (through?.kind === "nudge" || through?.kind === "detonate") expect(c.companion!.command.kind, a.id).toBe("chase");
           if (a.kind === "projectile" && a.unload) {
             // Every round left flies at once: the fan is the full drum.
             expect(a.fan?.count, a.id).toBe(a.magazine?.rounds);

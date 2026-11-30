@@ -121,20 +121,36 @@ export function launchCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: n
  * The owner kicks its mine on (RecoilAbility.kicksCompanion): from where it lies or runs, it flies its command's
  * `kick` distance along (nx, nz), armed, and goes off on the first enemy in its way. Returns whether it went.
  */
-export function kickCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: number): boolean {
+export function kickCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: number, how?: { distance: number; speed: number; wake: boolean }): boolean {
   const c = companionOf(ctx.state, owner);
   const cmd = c ? companionDef(ctx.state, c).command : undefined;
-  if (!c || c.dead || c.forced || cmd?.kind !== "chase" || !cmd.kick) return false;
-  if (c.mode !== "arm" && c.mode !== "chase") return false;
-  // Kicked before it woke, it wakes in the air: the kick was the warning.
-  if (c.mode === "arm") c.modeTime = cmd.fuse;
+  if (!c || c.dead || c.forced || cmd?.kind !== "chase") return false;
+  // The kick of a recoil is the command's own, and wakes it; a shot that knocks it on (`how`) does not.
+  const kick = how ?? (cmd.kick ? { ...cmd.kick, wake: true } : undefined);
+  if (!kick || (c.mode !== "arm" && c.mode !== "chase" && c.mode !== "kicked")) return false;
+  if (c.mode === "arm") {
+    // Kicked before it woke, it wakes in the air: the kick was the warning. Knocked on by a shot, it goes on
+    // sleeping for the time it had left, wherever it comes to rest.
+    c.armLeft = kick.wake ? 0 : c.modeTime;
+    c.modeTime = cmd.fuse;
+  } else if (kick.wake) c.armLeft = 0;
   c.mode = "kicked";
   c.target = -1;
   c.rollX = nx;
   c.rollZ = nz;
-  c.travel = cmd.kick.distance;
+  c.travel = kick.distance;
+  c.kickSpeed = kick.speed;
   c.face = Math.atan2(nx, nz);
-  ctx.events.push({ t: "companionKick", unit: c.id, x: c.x, z: c.z, dx: nx, dz: nz });
+  if (kick.wake) ctx.events.push({ t: "companionKick", unit: c.id, x: c.x, z: c.z, dx: nx, dz: nz });
+  return true;
+}
+
+/** The owner sets its mine off (a shot with `throughCompanion: detonate`): at once, awake or not. Returns whether it went. */
+export function detonateCompanion(ctx: Ctx, owner: ChampionUnit): boolean {
+  const c = companionOf(ctx.state, owner);
+  const cmd = c ? companionDef(ctx.state, c).command : undefined;
+  if (!c || c.dead || cmd?.kind !== "chase" || (c.mode !== "arm" && c.mode !== "chase" && c.mode !== "kicked")) return false;
+  blast(ctx, c, cmd);
   return true;
 }
 
@@ -167,16 +183,26 @@ function blast(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"],
 /** One tick of a mine that was kicked on: straight ahead until it has gone its distance, hits something solid, or touches an enemy. */
 function kicked(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): void {
   const cmd = def.command;
-  if (cmd.kind !== "chase" || !cmd.kick) return leave(ctx, c);
-  c.modeTime -= ctx.dt;
-  const step = Math.min(c.travel, cmd.kick.speed * ctx.state.tuning.moveSpeed * ctx.dt);
+  if (cmd.kind !== "chase") return leave(ctx, c);
+  // Still asleep (knocked on by a shot before it woke): its time to lie runs on in the air, and it harms nobody yet.
+  const asleep = c.armLeft > 0;
+  if (asleep) {
+    c.armLeft = Math.max(0, c.armLeft - ctx.dt);
+    if (c.armLeft <= 0) ctx.events.push({ t: "companionArmed", unit: c.id, x: c.x, z: c.z, acquireRadius: cmd.acquireRadius, fuse: cmd.fuse });
+  } else c.modeTime -= ctx.dt;
+  const step = Math.min(c.travel, c.kickSpeed * ctx.state.tuning.moveSpeed * ctx.dt);
   c.x += c.rollX * step;
   c.z += c.rollZ * step;
   c.travel -= step;
   const n = pushOut(ctx, c, false);
-  if (touched(c, enemies) || c.modeTime <= 0) return blast(ctx, c, cmd);
-  // Where it comes down it is awake, with what is left of its fuse.
-  if (c.travel <= 0 || n.x * c.rollX + n.z * c.rollZ < 0) c.mode = "chase";
+  if (!asleep && (touched(c, enemies) || c.modeTime <= 0)) return blast(ctx, c, cmd);
+  if (c.travel > 0 && n.x * c.rollX + n.z * c.rollZ >= 0) return;
+  // Where it comes to rest it is awake, with what is left of its fuse; or lies on for what it had left to sleep.
+  if (c.armLeft > 0) {
+    c.mode = "arm";
+    c.modeTime = c.armLeft;
+    c.armLeft = 0;
+  } else c.mode = "chase";
 }
 
 /** How a companion rolls, when it does: on its own roll command, or sent off from its post (CompanionCommand `launch`). */

@@ -262,6 +262,12 @@ export interface CompanionUnit extends UnitBase {
    * down. -1 for a roll it was commanded to make (it lies for the full cover time afterwards).
    */
   coverLeft: number;
+  /**
+   * A mine knocked on (`kicked`): how fast it flies, and the seconds it still has to lie before it is awake when it
+   * was knocked on asleep by something that does not wake it (0: awake, its fuse running).
+   */
+  kickSpeed: number;
+  armLeft: number;
 }
 
 export type Unit = ChampionUnit | CompanionUnit;
@@ -304,6 +310,13 @@ export interface Projectile {
   /** Where the shot was fired from (the shooter's centre). A volley that shares its targets throws them away from here. */
   ox: number;
   oz: number;
+  /**
+   * A shot that goes through what it hits (ProjectileSpec.pierce): its numbers, how many things it has gone through,
+   * and which (unit and obstacle ids; -1 the orb), so that each is hit once.
+   */
+  pierce: { count: number; damageLoss: number } | null;
+  pierced: number;
+  passed: number[];
 }
 
 export interface GroundEffect {
@@ -590,6 +603,8 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     bounces: 0,
     rolledOver: [],
     coverLeft: -1,
+    kickSpeed: 0,
+    armLeft: 0,
   } satisfies Partial<CompanionUnit>);
 }
 

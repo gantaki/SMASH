@@ -35,7 +35,18 @@ export interface OnHit {
    * `toward`: the shove is turned round, back the way the blow came (toward its source, and no further than up
    * against it): a tug. Anything solid on the way is a slam all the same.
    */
-  knockback?: { distance: number; duration: number; slamStun?: number; slamDamage?: number; toward?: boolean };
+  knockback?: {
+    distance: number;
+    duration: number;
+    slamStun?: number;
+    slamDamage?: number;
+    toward?: boolean;
+    /**
+     * A shove that is strongest up close: `distance` within `from` meters of where the blow came from, falling evenly
+     * to `min` at `to` meters and beyond. For a blow that has a place it comes from (a blast, a volley fired as one).
+     */
+    falloff?: { from: number; to: number; min: number };
+  };
   /**
    * A mark that stacks on the target (one per hit, up to `maxStacks`, refreshed to `duration` by each hit). The next
    * blow from the same champion that carries no mark of its own (another ability, a crate they sent) spends every
@@ -61,8 +72,10 @@ export interface ProjectileVisual {
    * root in `core`, `size` its thickest radius and `length` its length in meters.
    * "prop": drawn as a model cut from the champion's own (`prop`: assets/characters/<prop>.glb, made by
    * tools/characters/extract_prop.py), spinning flat as it flies, `size` its length in meters; no halo, no trail.
+   * "bullet": a small bright point with a short tracer behind it and nothing else: `size` its thickness (radius) and
+   * `length` the tracer's length in meters. No ball, no halo, no sparks along the way.
    */
-  shape?: "quill" | "prop";
+  shape?: "quill" | "prop" | "bullet";
   length?: number;
   /** The model a "prop" shape is drawn as. */
   prop?: string;
@@ -76,6 +89,12 @@ export interface ProjectileSpec {
   visual: ProjectileVisual;
   /** Speed added to a crate it hits. */
   cratePush?: number;
+  /**
+   * Goes through what it hits instead of stopping there: units (each hit once), crates and wood barriers, up to
+   * `count` of them; whatever comes after that stops it, as does anything else solid. Every one it has gone through
+   * takes `damageLoss` off what the next one is hit for.
+   */
+  pierce?: { count: number; damageLoss: number };
 }
 
 /**
@@ -167,7 +186,14 @@ interface AbilityCommon {
 /** What a projectile does when it touches the caster's own companion. */
 export type CompanionInteraction =
   | { kind: "split"; count: number; spreadDeg: number; projectile: ProjectileSpec }
-  | { kind: "pullCaster"; stopDistance: number };
+  | { kind: "pullCaster"; stopDistance: number }
+  /**
+   * A mine (the `chase` command) is knocked on along the shot, `distance` meters at `speed` m/s, and the shot flies
+   * on. It does not wake the mine: one still lying goes on lying where it stops.
+   */
+  | { kind: "nudge"; distance: number; speed: number }
+  /** A mine goes off at once, wherever it is and whether it is awake or not, and the shot flies on. */
+  | { kind: "detonate" };
 
 /**
  * A drum: the ability fires `rounds` times, then its champion reloads for `reload` seconds (status `reload`: no basic

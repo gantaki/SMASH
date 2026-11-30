@@ -15,7 +15,7 @@ import {
   type BotDifficultyConfig,
 } from "@smash/content";
 import { abilityOf, canAct, companionPushOf, isReady, kitAbility } from "./abilities.ts";
-import { breakable } from "./combat.ts";
+import { breakable, shoveDistance } from "./combat.ts";
 import { shoveOutcome } from "./preview.ts";
 import { abilityBlocked, blocked, hasStatus } from "./status.ts";
 import type { Ctx } from "./context.ts";
@@ -48,9 +48,9 @@ const EX_VEIL_SLACK = 1.5;
 const HEARING = 2.5;
 /** A shot with a wind-up at least this long is a heavy one to line up: fired eagerly at an enemy who cannot step aside. */
 const SLOW_SHOT = 0.7;
-/** A drum is unloaded at once from this close (most of the fan lands), with at least this many rounds in it. */
+/** A drum is unloaded at once (a blast that shoves hardest up close) from this close, with at least this many rounds in it. */
 const UNLOAD_RANGE = 3.6;
-const UNLOAD_ROUNDS = 4;
+const UNLOAD_ROUNDS = 2;
 /** Slots tried for offence, most valuable first. */
 const OFFENCE_ORDER: readonly AbilitySlot[] = ["ultimate", "q", "secondary", "mobility", "primary"];
 
@@ -499,6 +499,13 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     if (hookSlot && acting && !pet.dead && pet.mode === "engage" && pet.target === p.id && d > 6 && clearLine(state, b, pet) && rng.next() < dt * 2.5) {
       return press(hookSlot, { x: pet.x, z: pet.z });
     }
+    // Its own mine with the enemy inside its blast: set off with the shot that does that, if there is a line to it.
+    const fuseSlot = findSlot(b, (a) => a.kind === "projectile" && a.throughCompanion?.kind === "detonate");
+    const mineCmd = petDef.command;
+    if (fuseSlot && mineCmd.kind === "chase" && acting && sees && !pet.dead && (pet.mode === "arm" || pet.mode === "chase" || pet.mode === "kicked")) {
+      const near = Math.hypot(p.x - pet.x, p.z - pet.z) < mineCmd.radius;
+      if (near && clearLine(state, b, pet) && rng.next() < dt * 4 * D.rate) return press(fuseSlot, { x: pet.x, z: pet.z });
+    }
     // Its companion lying between the bot and the enemy: knocked on at them with the blow that does that, when it is
     // in reach and the enemy is further along the same line, within the roll.
     const pushSlot = findSlot(b, (a) => a.kind === "smash" && !!a.companionPush);
@@ -550,10 +557,12 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       switch (a.kind) {
         case "projectile": {
           if (a.unload) {
-            // The whole drum at once: from close, with most of it still in, at an enemy who cannot step out of it
-            // (or, below the cap, at any enemy that close).
-            if (block || d > UNLOAD_RANGE || b.ammo < UNLOAD_ROUNDS) break;
-            const chance = controlled ? dt * 10 : b.energy < EX_ENERGY_CAP ? dt * 2.5 * D.rate : 0;
+            // The drum unloaded at once is a shove, hardest up close: when it would end in something solid, or (below
+            // the cap) to get an enemy that close off the bot.
+            const blast = a.onHit.knockback;
+            if (!blast || block || d > a.range - 1 || b.ammo < UNLOAD_ROUNDS) break;
+            const slam = shoveOutcome(state, p, nx, nz, shoveDistance(blast, d)).slam;
+            const chance = slam ? dt * 8 : d < UNLOAD_RANGE && b.energy < EX_ENERGY_CAP ? dt * 2 * D.rate : 0;
             if (rng.next() < chance) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
             break;
           }
@@ -637,7 +646,8 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (!targetIsEnemy || !clear || td > a.range - 0.5) break;
           const swinging = p.cast?.slot === "primary" || td < 4;
           if (rng.next() < dt * (swinging ? 5 : 0.8) * D.rate) return press(slot, lead(td));
-        } else if (clear && td < a.range - 1) {
+        } else if ((clear || (!!a.pierce && !!block && (block.kind === "crate" || block.kind === "wood"))) && td < a.range - 1) {
+          // (A shot that pierces goes through a crate or a wood barrier in its way.)
           // A shot that is slow to line up, or a volley that ends in a shove, is for an enemy who cannot step aside.
           const heavy = (a.castTime ?? 0) >= SLOW_SHOT || !!a.burst?.last?.knockback;
           const chance = heavy && targetIsEnemy && controlled ? dt * 10 : dt * 1.2 * D.rate;
