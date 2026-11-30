@@ -49,7 +49,10 @@ Rules for a new palette:
   moss, and brass and patina are nothing like his sandstone. Her telegraphs next to an ally ring are still to check.
 - Hush's foxfire sits in the last gap on the wheel, between Grakk's gold and Cairn's moss. It is the only saturated
   colour she has (the rest is ash and soot, the dullest palette in the table), so it carries her on its own: check
-  her telegraphs beside Cairn's. Her pewter is dull and dark, next to Lune's bright silver.
+  her telegraphs beside Cairn's. Her pewter is dull and dark, next to Lune's bright silver. Her plain icons hold
+  beside Cairn's (soot-olive reads near black, his moss green), but her two bright tiers do not by colour alone: her
+  foxfire sunburst and companion ground sit next to his lime sunburst and spring green, and only the objects tell them
+  apart.
 
 ## 4. Characters
 

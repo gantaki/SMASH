@@ -116,7 +116,11 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
   no brass, no gold, no brown." Her portrait is the B concept of two (`art-source/characters/hush/`, drawn with Lune's
   portrait as the style reference and the design written out in full: a giant upright night moth, four arms, the
   lantern at the chest), her tile drawn from it; the Lantern Moth's icon (background: bright foxfire lime, #cfe35a) is
-  the same concept's companion. Her six ability icons are to do.
+  the same concept's companion. Her other five (1 December 2026) used Lune's `shard` (Vigil: Pyra's `meteor`) as the
+  style guide and her portrait as the second reference: a fat comet of dust with a tail of three puffs (`mothdust`; a
+  round head on a thin tail reads as something else entirely), one closed eye with lashes and no fur around it
+  (`lullaby`; drawn in fur it reads as a hat), a moth in flight over a dotted trail of dust (`flit`), one wing spread
+  like a fan with one gust arc (`wingbeat`), and her pewter lantern with a moth's shadow in the light (`vigil`).
 
 A motion ability names its single trail in the subject and marks it "(asked for)": "ONE clean crescent swing arc
 behind the blade (asked for)". Without that the model either drops the trail or adds three. Grakk's Axe Throw
@@ -140,7 +144,9 @@ alternating rays behind the object, in <colours>. The background is clearly ligh
 dark. No small clutter … The sunburst rays are the only thing besides the object." Pyra: hot yellow and bright
 orange rays. Grakk: bright gold and pale yellow rays. Cairn: bright lime green and pale yellow-green rays. Lune: bright
 lilac and pale silver-white rays. Quill: hot venom magenta and pale pink rays. Tally (the drum of her revolver, end-on,
-six white-hot slugs): bright patina mint green and pale cream rays.
+six white-hot slugs): bright patina mint green and pale cream rays. Hush (her lantern): bright foxfire sulphur-lime and
+pale cream-yellow rays. Saying "twelve wide straight rays with hard inked edges, flat colour, no gradient, no vignette,
+exactly like the reference's sunburst" keeps the model from fading the rays into a soft glow.
 
 **Interface icon**: the plain icon rules with "Three or four flat colours plus black ink" and, instead of the
 background line, "Transparent background: the object is a clean cutout with nothing behind it and an empty margin on
