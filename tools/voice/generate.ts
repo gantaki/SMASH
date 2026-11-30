@@ -220,7 +220,8 @@ for (const pack of Object.values(VOICE_PACKS)) {
       const take = join(tmp, "take.mp3");
       const kept = join(tmp, "kept.mp3");
       const maxSeconds = VOICE_RULES[event].maxSeconds;
-      let best: { record: LineRecord; wrong: string[] } | null = null;
+      /** `over`: how far past its limits a take is, as shares of them: between takes with as many problems, the lesser one. */
+      let best: { record: LineRecord; wrong: string[]; over: number } | null = null;
       let tried = 0;
       while (tried < takes && (!best || best.wrong.length > 0)) {
         tried++;
@@ -233,11 +234,25 @@ for (const pack of Object.values(VOICE_PACKS)) {
           record.heard = transcribe(take, tmp);
           if (words(record.heard) !== words(lineText(line))) wrong.push(`heard "${record.heard}"`);
         }
-        if (pack.tts.maxPitch !== undefined && pitch > pack.tts.maxPitch) wrong.push(`pitch ${pitch} Hz, over ${pack.tts.maxPitch}`);
-        if (maxSeconds !== undefined && length > maxSeconds) wrong.push(`${length.toFixed(2)} s, over ${maxSeconds}`);
-        if (lead > MAX_LEAD) wrong.push(`starts ${lead.toFixed(2)} s in`);
-        if (!best || wrong.length < best.wrong.length) {
-          best = { record, wrong };
+        let over = 0;
+        if (pack.tts.maxPitch !== undefined) {
+          // A take with nothing voiced in it (a whisper) cannot be held to the register: not passed unheard.
+          if (pitch === 0) wrong.push("no pitch could be measured");
+          else if (pitch > pack.tts.maxPitch) {
+            wrong.push(`pitch ${pitch} Hz, over ${pack.tts.maxPitch}`);
+            over += pitch / pack.tts.maxPitch - 1;
+          }
+        }
+        if (maxSeconds !== undefined && length > maxSeconds) {
+          wrong.push(`${length.toFixed(2)} s, over ${maxSeconds}`);
+          over += length / maxSeconds - 1;
+        }
+        if (lead > MAX_LEAD) {
+          wrong.push(`starts ${lead.toFixed(2)} s in`);
+          over += lead / MAX_LEAD - 1;
+        }
+        if (!best || wrong.length < best.wrong.length || (wrong.length === best.wrong.length && over < best.over)) {
+          best = { record, wrong, over };
           copyFileSync(take, kept);
         }
       }

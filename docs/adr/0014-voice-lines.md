@@ -32,6 +32,9 @@ choose between them; and a line that is said every time its moment comes round i
    or enters a match, not all at start.
 5. **The player's champion is heard in the middle at full volume; the others quieter, from where they stand.**
    Lines keep their pitch in the kill cam's slow motion (the sound effects are pitched down there).
+   A champion the viewer cannot see (fog of war, a veil) says only what the game announces anyway (its ultimate, a
+   kill, its death, a win; `VoiceRule.unseen`): a line about its health or its companion would give away what the fog
+   hides. What the kill cam replays is not said a second time.
 6. **Recordings are generated, and the repository can tell when they are stale.** `pnpm voice:gen`
    (`tools/voice/generate.ts`) turns the texts into files with ElevenLabs text to speech, post-processes them like the
    sound effects and holds each take to what can be measured: its words (transcribed back), its register (median

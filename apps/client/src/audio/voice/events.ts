@@ -26,6 +26,11 @@ export interface VoiceRule {
   /** "viewer": only the player's own champion says it. "anyone": every champion in the fight does. */
   who: "viewer" | "anyone";
   /**
+   * Heard from a champion the viewer cannot see (fog of war, a veil). Only for what the game announces anyway: a
+   * line that tells of a hidden enemy's health or where it stands gives away what the fog hides.
+   */
+  unseen?: boolean;
+  /**
    * The longest a recording of this event may be, seconds: a bark in the middle of a fight has to be over while its
    * moment still is. The generator takes it again until it fits; voice.test.ts holds the recordings to it.
    */
@@ -36,13 +41,13 @@ export const VOICE_RULES: Record<VoiceEvent, VoiceRule> = {
   select: { about: "Picked in the champion select.", priority: 5, chance: 1, cooldown: 0, delay: 0, who: "viewer" },
   intro: { about: "The match begins: the first round's countdown.", priority: 2, chance: 1, cooldown: 0, delay: 0.5, who: "viewer" },
   // The quickest ultimate lands 1.5 s after its wind-up starts.
-  ultimate: { about: "Starts the ultimate. Two or three words, with power and not a scream: over before the ultimate lands.", priority: 4, chance: 1, cooldown: 5, delay: 0, who: "anyone", maxSeconds: 1.4 },
+  ultimate: { about: "Starts the ultimate. Two or three words, with power and not a scream: over before the ultimate lands.", priority: 4, chance: 1, cooldown: 5, delay: 0, who: "anyone", unseen: true, maxSeconds: 1.4 },
   // After the chime of the full bar (`energy_full`), not over it.
   energyFull: { about: "The energy bar filled up: the ultimate is ready.", priority: 2, chance: 1, cooldown: 20, delay: 0.45, who: "viewer" },
   // After the knockout cue and the victim's own last words.
-  kill: { about: "Killed an enemy champion (a round won).", priority: 3, chance: 1, cooldown: 0, delay: 0.9, who: "anyone" },
-  death: { about: "Killed. Last words: short, cut off.", priority: 6, chance: 1, cooldown: 0, delay: 0, who: "anyone" },
-  victory: { about: "The match is won.", priority: 5, chance: 1, cooldown: 0, delay: 0.6, who: "anyone" },
+  kill: { about: "Killed an enemy champion (a round won).", priority: 3, chance: 1, cooldown: 0, delay: 0.9, who: "anyone", unseen: true },
+  death: { about: "Killed. Last words: short, cut off.", priority: 6, chance: 1, cooldown: 0, delay: 0, who: "anyone", unseen: true },
+  victory: { about: "The match is won.", priority: 5, chance: 1, cooldown: 0, delay: 0.6, who: "anyone", unseen: true },
   slam: { about: "Threw an enemy champion into a wall.", priority: 2, chance: 0.75, cooldown: 8, delay: 0.25, who: "anyone" },
   companion: { about: "Sends the companion out. An order snapped mid-fight: two or three words, no names.", priority: 1, chance: 0.5, cooldown: 12, delay: 0, who: "anyone", maxSeconds: 1.2 },
   lowHealth: { about: "Nearly dead and well behind, in a lull of the fight (VOICE_MIX.lowHealth). Defiance, not fear.", priority: 3, chance: 1, cooldown: 30, delay: 0, who: "anyone" },

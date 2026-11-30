@@ -391,5 +391,7 @@ export class AudioEngine {
     );
     const buffers = loaded.filter((b): b is AudioBuffer => b !== null);
     if (!this.disposed && buffers.length > 0) this.buffers.set(id, buffers);
+    // Nothing came in (the network dropped): the next `load` of this sound tries again.
+    else this.loads.delete(id);
   }
 }

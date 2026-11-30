@@ -182,7 +182,16 @@ export class GameView {
     const me = championOfTeam(state, viewerTeam);
     this.camTarget.x = me.x;
     this.camTarget.z = me.z + (viewerTeam === 0 ? -3 : 3);
-    this.voice = voice && audio ? new MatchVoice(voice, state, viewerTeam, (x, z) => this.placeSound(x, z)) : null;
+    this.voice = voice && audio ? new MatchVoice(
+          voice,
+          state,
+          viewerTeam,
+          (x, z) => this.placeSound(x, z),
+          (s, id) => {
+            const u = s.units.find((o) => o.id === id);
+            return !!u && this.unseen(s, u);
+          },
+        ) : null;
   }
 
   /** Builds and adds the view of a champion or companion (its model, or the placeholder while models load). */
