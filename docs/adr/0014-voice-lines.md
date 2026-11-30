@@ -1,0 +1,50 @@
+# ADR 0014: Champion voice lines
+
+Status: accepted (the system); the recordings are a test voiceover for one champion.
+
+## Context
+
+The champions were silent: a fight had sound effects, cues and music, and nothing that said who these people are. The
+owner asked for a test voiceover for Pyra (ElevenLabs, the voice "Eliza") on a handful of moments (picked in the menu,
+death, kill, ultimate, full energy), at least three lines for each, and for the plumbing to be built so that more
+moments and more champions are data, not code.
+
+Voice lines differ from sound effects in three ways that the existing `sfx` ids on abilities do not cover: a line
+belongs to a champion and a moment, not to an ability; two lines of one champion must not overlap, so something has to
+choose between them; and a line that is said every time its moment comes round is unbearable by the third round.
+
+## Decision
+
+1. **Three kinds of data, three places.** *Events* (`audio/voice/events.ts`): the list of moments and one rule each
+   (priority, chance, cooldown, delay, who says it). *Packs* (`audio/voice/packs/<championId>.ts`): a champion's lines
+   by event, and the synthetic voice they are generated with. *Recordings* (`assets/voice/<championId>/`): one file a
+   line. All of it is in the client: nothing about voices reaches `packages/sim` or `packages/content`.
+2. **What happened and what is said are separate steps.** `MatchCues` (pure, tested like the simulation) reads the
+   simulation's events and state and reports cues: this champion has reason to say that. `VoiceDirector` applies the
+   event's rule and decides whether a line is said. Neither knows the other's business: a new trigger touches
+   `matchCues.ts` only, a new rule field `VoiceDirector.ts` only.
+3. **A champion says one line at a time.** A line of higher priority cuts the one being said; anything else is
+   dropped, not queued (a queued bark arrives after its moment). A cooldown runs from a line that was actually said.
+   Death outranks everything and silences whatever that champion still had waiting.
+4. **A line is a sound.** The audio engine got a registry (`register`, `load`) and a `voice` bus; a pack becomes one
+   sound per event with a variant per line, so the engine's own "never the same variant twice in a row" picks the
+   line. Voice sounds are not in `manifest.ts`: a pack registers its own and its files load when a champion is picked
+   or enters a match, not all at start.
+5. **The player's champion is heard in the middle at full volume; the others quieter, from where they stand.**
+   Lines keep their pitch in the kill cam's slow motion (the sound effects are pitched down there).
+6. **Recordings are generated, and the repository can tell when they are stale.** `pnpm voice:gen`
+   (`tools/voice/generate.ts`) turns the texts into files with ElevenLabs text to speech, post-processes them like the
+   sound effects and transcribes each take back as a check. `lines.json` next to the files records the text each was
+   made from; `voice.test.ts` fails when a line has no recording or the recording says an older text.
+7. **A pack may leave an event out** (that champion is silent on it), but an event it voices has at least three lines.
+
+## Consequences
+
+- A new champion's voice is one pack file and one command. A new moment is an id, a rule, a trigger and its lines.
+- Files are named by position (`kill_2`): removing a line from the middle of a list makes the tool generate the ones
+  after it again. Accepted for texts that read as plain arrays; if hand-picked takes become precious, lines get ids.
+- The test voiceover is synthetic and unlistened-to by anyone but its author's transcript check. Whether a line is
+  acted well, and whether Eliza is Pyra's voice at all, is the owner's call after hearing it in a fight.
+- Not built yet: a voice volume slider or a "voices off" setting (the `voice` bus is where it would go), subtitles
+  (`lineText` gives a line's words without its tags), wordless efforts (grunts on a hit), lines addressed to a
+  particular enemy champion.

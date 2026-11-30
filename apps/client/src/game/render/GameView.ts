@@ -15,7 +15,9 @@ import {
   type SimEvent,
   type Unit,
 } from "@smash/sim";
-import type { AudioEngine } from "../../audio/AudioEngine.ts";
+import type { AudioEngine, PlayOptions } from "../../audio/AudioEngine.ts";
+import { MatchVoice } from "../../audio/voice/MatchVoice.ts";
+import type { VoiceDirector } from "../../audio/voice/VoiceDirector.ts";
 import { Fog } from "./Fog.ts";
 import { Fx } from "./Fx.ts";
 import { KILL_CAM, type KillShot } from "../killcam.ts";
@@ -100,6 +102,8 @@ export class GameView {
   private shotTime = 0;
   /** Playback rate for positional sounds (lowered during the kill cam's slow motion). */
   private soundRate = 1;
+  /** The champions' voice lines (audio/voice/); none behind the menu. */
+  private readonly voice: MatchVoice | null;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
@@ -108,6 +112,7 @@ export class GameView {
     private readonly viewerTeam: 0 | 1,
     private readonly audio: AudioEngine | null,
     private readonly cb: ViewCallbacks,
+    voice: VoiceDirector | null = null,
   ) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -177,6 +182,7 @@ export class GameView {
     const me = championOfTeam(state, viewerTeam);
     this.camTarget.x = me.x;
     this.camTarget.z = me.z + (viewerTeam === 0 ? -3 : 3);
+    this.voice = voice && audio ? new MatchVoice(voice, state, viewerTeam, (x, z) => this.placeSound(x, z)) : null;
   }
 
   /** Builds and adds the view of a champion or companion (its model, or the placeholder while models load). */
@@ -216,6 +222,7 @@ export class GameView {
 
   dispose(): void {
     this.disposed = true;
+    this.voice?.dispose();
     this.resizeObserver.disconnect();
     this.overlay.dispose();
     this.particles.dispose();
@@ -393,6 +400,7 @@ export class GameView {
   render(state: MatchState, alpha: number, dt: number, time: number, aim: { x: number; z: number }, realDt = dt): void {
     this.alpha = alpha;
     this.latest = state;
+    this.voice?.update();
     if (this.shot) this.shotTime += realDt;
     this.decayDrift(realDt);
     const me = championOfTeam(state, this.viewerTeam);
@@ -529,8 +537,14 @@ export class GameView {
   private sound(id: string | undefined, x?: number, z?: number, volume = 1): (() => void) | null {
     if (!id || !this.audio) return null;
     if (x === undefined || z === undefined) return this.audio.play(id, { volume });
+    const at = this.placeSound(x, z);
+    return this.audio.play(id, { volume: volume * at.volume, pan: at.pan, rate: this.soundRate });
+  }
+
+  /** How loud and where in the stereo field a sound at (x, z) is: quieter with distance from the camera's target, panned by its side. */
+  private placeSound(x: number, z: number): Required<Pick<PlayOptions, "volume" | "pan">> {
     const d = Math.hypot(x - this.camTarget.x, z - this.camTarget.z);
-    return this.audio.play(id, { volume: volume * clamp(1.1 - d / 34, 0.35, 1), pan: clamp((x - this.camTarget.x) / 16, -0.8, 0.8), rate: this.soundRate });
+    return { volume: clamp(1.1 - d / 34, 0.35, 1), pan: clamp((x - this.camTarget.x) / 16, -0.8, 0.8) };
   }
 
   private shakeAt(x: number, z: number, amount: number): void {
@@ -561,6 +575,8 @@ export class GameView {
     const me = championOfTeam(state, this.viewerTeam);
     const unit = (id: number) => state.units.find((u) => u.id === id);
     const teamHex = (team: 0 | 1) => (team === this.viewerTeam ? ALLY : FOE);
+    // Voice lines keep their pitch in the kill cam's slow motion: they are not played through `sound`.
+    this.voice?.handle(events, state);
     /** Units slammed into a wall in this batch: the sim pushes the slam right before the stun it causes. */
     const slammed = new Set<number>();
     for (const e of events) {

@@ -8,8 +8,9 @@
 /**
  * "sfx": world and UI sounds. "cue": round-flow stingers and the knockout; they play on their own bus and duck "sfx"
  * (and the music) while they ring. A ducking sound must not sit on "sfx" itself, or it would duck itself.
+ * "voice": the champions' lines (audio/voice/); their sounds are not listed here, each voice pack registers its own.
  */
-export type SoundBus = "sfx" | "cue";
+export type SoundBus = "sfx" | "cue" | "voice";
 
 export interface SoundDef {
   /** First file; variants add `<id>_2.mp3`, `<id>_3.mp3`, ... */

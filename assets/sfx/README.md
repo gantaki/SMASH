@@ -85,6 +85,8 @@ the trailing trim is at −60 dB and it fades out over the last 0.35 s.
 
 ## Mix
 
+Champion voice lines are not here: they live in `assets/voice/` and have their own bus, `voice` (`assets/voice/README.md`).
+
 Each id plays on a bus. `cue` (round flow) has no pitch variance and, while it rings, ducks the `sfx` bus to the
 id's `duck` gain so the stinger reads over the fight. Volume tiers are documented at the top of the manifest.
 
