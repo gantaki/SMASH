@@ -35,7 +35,18 @@ export interface OnHit {
    * `toward`: the shove is turned round, back the way the blow came (toward its source, and no further than up
    * against it): a tug. Anything solid on the way is a slam all the same.
    */
-  knockback?: { distance: number; duration: number; slamStun?: number; slamDamage?: number; toward?: boolean };
+  knockback?: {
+    distance: number;
+    duration: number;
+    slamStun?: number;
+    slamDamage?: number;
+    toward?: boolean;
+    /**
+     * A shove that is strongest up close: `distance` within `from` meters of where the blow came from, falling evenly
+     * to `min` at `to` meters and beyond. For a blow that has a place it comes from (a blast, a volley fired as one).
+     */
+    falloff?: { from: number; to: number; min: number };
+  };
   /**
    * A mark that stacks on the target (one per hit, up to `maxStacks`, refreshed to `duration` by each hit). The next
    * blow from the same champion that carries no mark of its own (another ability, a crate they sent) spends every
@@ -61,8 +72,10 @@ export interface ProjectileVisual {
    * root in `core`, `size` its thickest radius and `length` its length in meters.
    * "prop": drawn as a model cut from the champion's own (`prop`: assets/characters/<prop>.glb, made by
    * tools/characters/extract_prop.py), spinning flat as it flies, `size` its length in meters; no halo, no trail.
+   * "bullet": a small bright point with a short tracer behind it and nothing else: `size` its thickness (radius) and
+   * `length` the tracer's length in meters. No ball, no halo, no sparks along the way.
    */
-  shape?: "quill" | "prop";
+  shape?: "quill" | "prop" | "bullet";
   length?: number;
   /** The model a "prop" shape is drawn as. */
   prop?: string;
@@ -76,6 +89,12 @@ export interface ProjectileSpec {
   visual: ProjectileVisual;
   /** Speed added to a crate it hits. */
   cratePush?: number;
+  /**
+   * Goes through what it hits instead of stopping there: units (each hit once), crates and wood barriers, up to
+   * `count` of them; whatever comes after that stops it, as does anything else solid. Every one it has gone through
+   * takes `damageLoss` off what the next one is hit for.
+   */
+  pierce?: { count: number; damageLoss: number };
 }
 
 /**
@@ -167,10 +186,41 @@ interface AbilityCommon {
 /** What a projectile does when it touches the caster's own companion. */
 export type CompanionInteraction =
   | { kind: "split"; count: number; spreadDeg: number; projectile: ProjectileSpec }
-  | { kind: "pullCaster"; stopDistance: number };
+  | { kind: "pullCaster"; stopDistance: number }
+  /**
+   * A mine (the `chase` command) is knocked on along the shot, `distance` meters at `speed` m/s, and the shot flies
+   * on. It does not wake the mine: one still lying goes on lying where it stops.
+   */
+  | { kind: "nudge"; distance: number; speed: number }
+  /** A mine goes off at once, wherever it is and whether it is awake or not, and the shot flies on. */
+  | { kind: "detonate" };
+
+/**
+ * A drum: the ability fires `rounds` times, then its champion reloads for `reload` seconds (status `reload`: no basic
+ * attack meanwhile, and everyone sees it). Left alone for `idle` seconds with rounds missing, the drum is topped up
+ * without the pause. The rounds left are shown to everyone (pips over the health bar): counting them is the game.
+ */
+export interface MagazineSpec {
+  rounds: number;
+  reload: number;
+  idle: number;
+  /**
+   * What each round of the drum is hit for, from the first out of a full drum to the last, in place of the ability's
+   * own damage: a drum that runs hotter as it empties. A reload, a top-up or anything else that fills the drum starts
+   * it from the first again, so the pips say how hard the next shots are as well as how many are left.
+   */
+  damage?: readonly number[];
+}
 
 export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   kind: "projectile";
+  /** The ability is fired from a drum of rounds (see MagazineSpec): each shot takes one. */
+  magazine?: MagazineSpec;
+  /**
+   * With a magazine and a fan: one press fires every round left in the drum at once, as a fan of that many (`fan.count`
+   * is the full drum), and leaves it empty.
+   */
+  unload?: boolean;
   /**
    * The caster's own companion, if it lies as cover when this goes off, fires this volley from where it lies at the
    * same moment, aimed the same way: a second centre for a ring.
@@ -181,8 +231,9 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   /**
    * A volley: `count` projectiles, the first when the wind-up ends and the rest `interval` seconds apart, each aimed
    * at the cursor as it is then. Nothing else can be started until the volley is out; a stun or a shove cuts it short.
+   * `last`: what the last shot of the volley lands, in place of `onHit` (three to pin, the fourth throws).
    */
-  burst?: { count: number; interval: number };
+  burst?: { count: number; interval: number; last?: OnHit };
   /** Every shot is a fan (or a ring) of projectiles instead of one. */
   fan?: FanSpec;
   throughCompanion?: CompanionInteraction;
@@ -369,6 +420,23 @@ export interface ScurryAbility extends AbilityCommon {
 }
 
 /**
+ * A blast in front and a slide back the other way: a cone toward the aim (`cone`), and the caster is thrown `distance`
+ * meters in `duration` seconds away from where it aimed, along the ground, as a scurry runs: it stops at anything
+ * solid and slips past champions. The wind-up draws both the cone and the way back.
+ * `reloads`: the caster's magazine (ProjectileAbility.magazine) is full again, at once.
+ * `kicksCompanion`: the caster's own companion inside the cone is kicked on along the aim (its command's `kick`).
+ */
+export interface RecoilAbility extends AbilityCommon {
+  kind: "recoil";
+  distance: number;
+  duration: number;
+  cone: { range: number; halfAngleDeg: number; onHit: OnHit };
+  cratePush?: number;
+  reloads?: boolean;
+  kicksCompanion?: boolean;
+}
+
+/**
  * Vanishes in a cloud: unseen by enemies for `duration` unless one of them is within `revealRange` (then they see a
  * shimmer). Moves faster meanwhile, and the next empowered strike is ready for `empowerDuration`. Starting any other
  * ability or taking a direct hit ends it. The cloud where it began stays visible: the enemy knows where it started.
@@ -440,6 +508,12 @@ export interface BuffAbility extends AbilityCommon {
   radius: number;
   status: readonly StatusSpec[];
   cleanse?: boolean;
+  /**
+   * Paid for with the caster's drum (ProjectileAbility.magazine): every round left in it is spent, and each status
+   * lasts `perRound` seconds a round instead of its own duration (which is written for a full drum). The drum is
+   * empty after it and reloads. It does not start on an empty drum.
+   */
+  spendsMagazine?: { perRound: number };
 }
 
 /** Summons the champion's companion and sends it to the aim point. What it does there is in CompanionDef.command. */
@@ -465,6 +539,7 @@ export type Ability =
   | GravityWellAbility
   | VeilAbility
   | ScurryAbility
+  | RecoilAbility
   | RollAbility
   | BristleAbility
   | BuffAbility
@@ -504,7 +579,28 @@ export type CompanionCommand =
    * rolls `distance` meters straight at `speed` m/s, enemies it runs into take `onHit` thrown the way it rolls, and it
    * lies again for the cover time it had left.
    */
-  | { kind: "post"; maxRange: number; coverTime: number; launch?: { distance: number; speed: number; onHit: OnHit } };
+  | { kind: "post"; maxRange: number; coverTime: number; launch?: { distance: number; speed: number; onHit: OnHit } }
+  /**
+   * A mine on legs. Thrown to the point (it flies there over anything, at the companion's commandSpeed), it lies still
+   * for `armTime`: the warning, its reach drawn on the ground. Then it is armed for `fuse` seconds: it runs (at the
+   * companion's moveSpeed) at the nearest enemy champion that is, or comes, within `acquireRadius` of it, and does not
+   * let go of the one it has picked. It blows up when it touches an enemy, or when the fuse is over, wherever it is
+   * then: everyone of the other team within `radius` takes `onHit`, thrown away from it; crates and raised walls take
+   * `structureDamage`. Killed before that, it does not blow up. `kick`: its owner can kick it on while it is out
+   * (RecoilAbility.kicksCompanion): it flies `distance` meters straight at `speed` m/s, armed, and goes off on the
+   * first enemy in its way.
+   */
+  | {
+      kind: "chase";
+      maxRange: number;
+      armTime: number;
+      acquireRadius: number;
+      fuse: number;
+      radius: number;
+      onHit: OnHit;
+      structureDamage: number;
+      kick?: { distance: number; speed: number };
+    };
 
 export interface CompanionDef {
   id: string;

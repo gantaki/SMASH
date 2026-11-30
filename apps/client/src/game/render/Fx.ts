@@ -33,6 +33,8 @@ interface ProjectileView {
   core?: ProjectileCore;
   /** Drawn as a quill: turned to the way it flies, with a thinner trail. */
   quill: boolean;
+  /** Drawn as a bullet: a bright point with a short tracer behind it, turned to the way it flies; nothing else trails it. */
+  bullet: boolean;
   /** Drawn as a model cut from its champion's (a thrown axe): this part spins flat as it flies, with no trail. */
   prop?: THREE.Object3D;
   chain?: THREE.Line;
@@ -136,6 +138,9 @@ export class Fx {
   private readonly rolls = new Map<number, StripView>();
   private readonly arenas = new Map<number, AreaView>();
   private readonly wells = new Map<number, AreaView>();
+  /** A mine (the `chase` command): how near is too near while it lies, and how far its blast reaches once it runs. */
+  private readonly mines = new Map<number, AreaView>();
+  private readonly mineBlasts = new Map<number, AreaView>();
   private readonly sinks = new Map<number, AreaView>();
   /** Where a commanded companion is about to go: the Boulder's roll, the Hound's pounce. */
   private readonly paths = new Map<number, StripView>();
@@ -238,10 +243,11 @@ export class Fx {
   private makeProjectile(p: Projectile, state: MatchState): ProjectileView {
     const group = new THREE.Group();
     const quill = p.visual.shape === "quill";
+    const bullet = p.visual.shape === "bullet";
     // Until the prop's model has loaded it is drawn as a plain core.
     const prop = p.visual.shape === "prop" && p.visual.prop ? (propModel(p.visual.prop, p.visual.size) ?? undefined) : undefined;
     const coreSize = p.visual.shape === "prop" ? PROP_CORE : p.visual.size;
-    const core = quill || prop ? undefined : projectileCore(p.visual.core, p.visual.glow, coreSize, p.id);
+    const core = quill || bullet || prop ? undefined : projectileCore(p.visual.core, p.visual.glow, coreSize, p.id);
     const spin = prop ? new THREE.Group().add(prop) : undefined;
     if (spin) group.add(spin);
     else if (quill) {
@@ -263,6 +269,20 @@ export class Fx {
       tip.scale.set(r * 0.9, r * 0.9, len * 0.65);
       tip.position.z = -len * 0.13;
       group.add(shaft, root, band, tip);
+    } else if (bullet) {
+      // A bullet, flying along +z (the view turns the group to the flight): a small hot point, and behind it a tracer
+      // that tapers to nothing: a soft wide one in the glow colour and a thin bright one inside it.
+      const len = p.visual.length ?? 1;
+      const r = p.visual.size;
+      const head = new THREE.Mesh(G.sphere, basic(p.visual.core));
+      head.scale.set(r * 1.5, r * 1.5, r * 2.6);
+      const glow = new THREE.Mesh(QUILL.cone, basic(p.visual.glow, 0.55, true));
+      glow.scale.set(r * 2.2, r * 2.2, len);
+      glow.rotation.y = Math.PI;
+      const streak = new THREE.Mesh(QUILL.cone, basic(p.visual.core, 0.9, true));
+      streak.scale.set(r * 0.9, r * 0.9, len * 0.7);
+      streak.rotation.y = Math.PI;
+      group.add(glow, streak, head);
     } else if (core) group.add(core.group);
     // Ground marker: the hitbox, in the owner's team colour.
     const marker = new THREE.Mesh(G.circle, basic(this.teamColor(p.team), 0.3));
@@ -279,6 +299,7 @@ export class Fx {
       group,
       core,
       quill,
+      bullet,
       prop: spin,
       col: champ ? [rgb(champ.particles[0]), rgb(champ.particles[1])] : [rgb(p.visual.glow), rgb(p.visual.glow)],
       heavy: !!p.visual.heavy,
@@ -377,6 +398,21 @@ export class Fx {
       const fill = new THREE.Mesh(sector(half), basic(a.color, 0.5, true));
       fill.position.y = 0.005;
       group.add(base, fill);
+      progress = fill;
+    } else if (a.kind === "recoil") {
+      // The blast in front, and behind the caster the way it will be thrown, as wide as it is, to where it comes to rest.
+      const half = a.cone.halfAngleDeg * DEG;
+      const base = new THREE.Mesh(sector(half), basic(team, 0.22));
+      base.scale.setScalar(a.cone.range);
+      const fill = new THREE.Mesh(sector(half), basic(a.color, 0.5, true));
+      fill.position.y = 0.005;
+      const back = new THREE.Mesh(G.line, basic(team, 0.14));
+      back.scale.set(u.radius * 2, 1, a.distance);
+      back.rotation.y = Math.PI;
+      const rest = new THREE.Mesh(G.ring, basic(team, 0.8));
+      rest.scale.setScalar(u.radius);
+      rest.position.set(0, 0.008, -a.distance);
+      group.add(base, fill, back, rest);
       progress = fill;
     } else if (a.kind === "smash") {
       // The circle the blow lands on, ahead of the caster along the aim (the group turns with it).
@@ -535,14 +571,15 @@ export class Fx {
       const speed = Math.hypot(p.vx, p.vz) || 1;
       // A quill points the way it flies (a bounce or a reflection turns it). A core is a head, longer along its
       // flight; what trails behind it is the view's (a Spine loop) or sparks.
-      if (v.quill) v.group.rotation.y = Math.atan2(p.vx, p.vz);
+      if (v.quill || v.bullet) v.group.rotation.y = Math.atan2(p.vx, p.vz);
       else if (v.prop) v.prop.rotation.y = -time * PROP_SPIN * Math.PI * 2;
       else if (v.core) {
         v.core.group.rotation.y = Math.atan2(p.vx, p.vz);
         v.core.update(time);
       }
       const trailed = this.onProjectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed) ?? false;
-      if (dt > 0 && !trailed && !v.prop) {
+      // A bullet's trail is its tracer: nothing is left behind it on the way.
+      if (dt > 0 && !trailed && !v.prop && !v.bullet) {
         // A quill leaves a wisp a little longer than itself, not a streak across the floor: the shaft is what is read.
         if (v.quill) this.particles.emit(q.x, 1.15, q.z, { n: 1, spd: 0.2, col: v.col[0], col2: v.col[1], life: v.heavy ? QUILL_WISP * 1.3 : QUILL_WISP, size: v.heavy ? 0.16 : 0.11, jit: 0.03 });
         else this.particles.emit(q.x, 1.15, q.z, { n: v.heavy ? 4 : 2, spd: 0.5, col: v.col[0], col2: v.col[1], life: v.heavy ? 0.5 : 0.3, size: v.heavy ? 0.65 : 0.36, jit: 0.15 });
@@ -676,6 +713,7 @@ export class Fx {
             if (a.kind === "projectile" && v.rays) for (const ray of v.rays) ray.scale.z = Math.max(0.01, a.range * k);
             else if (a.kind === "projectile") v.progress.scale.z = Math.max(0.01, a.range * k);
             else if (a.kind === "cone") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
+            else if (a.kind === "recoil") v.progress.scale.setScalar(Math.max(0.01, a.cone.range * k));
             else if (a.kind === "bristle") v.progress.scale.setScalar(Math.max(0.01, BRISTLE_ARC * k));
             else if (a.kind === "smash") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
           }
@@ -796,6 +834,34 @@ export class Fx {
     }
     this.prune(this.wells, seen);
 
+    // Mines: while one lies (waking, or awake with nobody near), the reach within which it will pick its prey, filling
+    // up as it wakes; once it runs or flies at somebody, the reach of its blast, carried along with it.
+    seen.clear();
+    const running = new Set<number>();
+    for (const c of state.units) {
+      if (c.kind !== "companion" || c.dead || (c.mode !== "arm" && c.mode !== "chase" && c.mode !== "kicked")) continue;
+      const owner = state.units.find((u) => u.id === c.owner);
+      const def = owner?.kind === "champion" ? getChampion(owner.champion).companion : undefined;
+      const cmd = def?.command;
+      if (!def || cmd?.kind !== "chase") continue;
+      const q = pos(c);
+      if (c.mode === "kicked" || c.target >= 0) {
+        running.add(c.id);
+        let v = this.mineBlasts.get(c.id);
+        if (!v) this.mineBlasts.set(c.id, (v = this.makeArea(cmd.radius, c.team, def.color, false)));
+        v.group.position.set(q.x, 0.035, q.z);
+      } else {
+        seen.add(c.id);
+        let v = this.mines.get(c.id);
+        if (!v) this.mines.set(c.id, (v = this.makeArea(cmd.acquireRadius, c.team, def.color, true)));
+        v.group.position.set(q.x, 0.035, q.z);
+        const k = c.mode === "arm" ? 1 - Math.max(0, c.modeTime) / cmd.armTime : 1 - ((time * 1.6) % 1) * 0.25;
+        v.fill?.scale.setScalar(Math.max(0.01, cmd.acquireRadius * k));
+      }
+    }
+    this.prune(this.mines, seen);
+    this.prune(this.mineBlasts, running);
+
     // Gravity wells opened by an ability: the same breathing ring, closing in as the well runs out.
     seen.clear();
     for (const w of state.wells) {
@@ -866,6 +932,8 @@ export class Fx {
     this.prune(this.rolls, none);
     this.prune(this.arenas, none);
     this.prune(this.wells, none);
+    this.prune(this.mines, none);
+    this.prune(this.mineBlasts, none);
     this.prune(this.sinks, none);
     this.prune(this.paths, none);
   }

@@ -97,6 +97,10 @@ interface Rig {
   swingAxis: "x" | "y";
   /** Quills that stand up while their owner bristles. */
   quills?: THREE.Object3D;
+  /** The chambers of a drum (ProjectileAbility.magazine), one light each: lit while it holds a round. */
+  rounds?: THREE.Mesh[];
+  /** A winding key that turns while its owner is alive. */
+  key?: THREE.Object3D;
   /** An animated model: its skeleton root, clips and setup. The pivots above are then not driven. */
   anim?: { root: THREE.Object3D; clips: readonly THREE.AnimationClip[]; setup: ModelAnim };
 }
@@ -383,6 +387,84 @@ function buildQuill(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, shield, gem, legs, quills, focus: new THREE.Vector3(0.04, -0.01, 0.7), swingAxis: "x" };
 }
 
+function buildTally(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  // Patina over brass and a canvas duster: Tally's palette, and her portrait's design: a brass automaton in the shape
+  // of a woman, a patina bodice and trousers, the drum of a revolver as her corset, long brass-wire hair under a wide
+  // hat. From above the hat is the silhouette, and the six chambers round her waist are lit while they hold a round,
+  // so the count is on the body as well as over the health bar.
+  const patina = M(0x2f9d7a);
+  const darkPatina = M(0x1c5c4b);
+  const canvas = M(0xe6dcc3);
+  const brass = M(0xc9a23f);
+  const iron = M(0x363b38);
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  // Thin jointed legs under the duster, each a hip group so they can stride.
+  const legs: THREE.Object3D[] = [];
+  for (const sx of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(sx * 0.16, 0.72, 0);
+    body.add(leg);
+    limb(leg, patina, V(0, 0, 0), V(0, -0.36, 0.03), 0.07, 0.05);
+    add(G.sphere, brass, 0, -0.36, 0.03, [0.055, 0.055, 0.055], leg);
+    limb(leg, patina, V(0, -0.36, 0.03), V(0, -0.66, 0), 0.05, 0.045);
+    add(G.box, iron, 0, -0.69, 0.07, [0.12, 0.06, 0.24], leg);
+    legs.push(leg);
+  }
+  // The duster: canvas, hanging open from the shoulders, wider at the hem.
+  add(new THREE.CylinderGeometry(0.34, 0.5, 0.86, 14, 1, true, Math.PI * 0.72, Math.PI * 1.56), canvas, 0, 0.98, -0.02);
+  // Hips, then the drum that is her corset, between two patina bands, and the bodice above it.
+  add(G.sphere, patina, 0, 0.86, 0, [0.27, 0.16, 0.22]);
+  add(new THREE.CylinderGeometry(0.25, 0.22, 0.3, 18), brass, 0, 1.14, 0);
+  add(new THREE.CylinderGeometry(0.265, 0.245, 0.05, 18), darkPatina, 0, 0.99, 0);
+  add(new THREE.CylinderGeometry(0.275, 0.275, 0.05, 18), darkPatina, 0, 1.29, 0);
+  const rounds: THREE.Mesh[] = [];
+  for (let i = 0; i < 6; i++) {
+    const a = ((i + 0.5) / 6) * TAU;
+    const round = new THREE.Mesh(G.sphere, basic(0xfff3c4));
+    round.scale.set(0.065, 0.1, 0.065);
+    round.position.set(Math.sin(a) * 0.24, 1.14, Math.cos(a) * 0.24);
+    body.add(round);
+    rounds.push(round);
+  }
+  add(G.sphere, patina, 0, 1.42, 0.02, [0.27, 0.17, 0.21]);
+  for (const sx of [-1, 1]) add(G.sphere, brass, sx * 0.33, 1.47, 0, [0.09, 0.09, 0.09]);
+  // A slender jointed neck, a brass face with pale-gold eyes, long brass-wire hair down the back and over one shoulder.
+  add(new THREE.CylinderGeometry(0.06, 0.07, 0.16, 8), brass, 0, 1.58, 0);
+  add(G.sphere, brass, 0, 1.75, 0.01, [0.17, 0.19, 0.17]);
+  for (const sx of [-1, 1]) add(G.sphere, basic(0xfff3c4), sx * 0.065, 1.77, 0.15, [0.03, 0.02, 0.02]);
+  const hair = M(0xd9b358);
+  add(G.sphere, hair, 0, 1.72, -0.1, [0.21, 0.22, 0.19]);
+  limb(body, hair, V(-0.02, 1.7, -0.16), V(0.02, 1.2, -0.3), 0.17, 0.09);
+  limb(body, hair, V(0.16, 1.72, -0.02), V(0.26, 1.34, 0.12), 0.09, 0.05);
+  add(new THREE.CylinderGeometry(0.58, 0.62, 0.05, 22), patina, 0, 1.9, 0);
+  add(new THREE.CylinderGeometry(0.22, 0.28, 0.24, 16), patina, 0, 2.03, 0);
+  add(new THREE.CylinderGeometry(0.29, 0.29, 0.05, 16), brass, 0, 1.95, 0);
+  // The winding key in her back, and the rifle slung across it.
+  const key = new THREE.Group();
+  key.position.set(0, 1.36, -0.44);
+  body.add(key);
+  add(new THREE.CylinderGeometry(0.03, 0.03, 0.18, 6), iron, 0, 0, 0.05, undefined, key).rotation.x = Math.PI / 2;
+  for (const sx of [-1, 1]) add(new THREE.TorusGeometry(0.1, 0.03, 6, 12), brass, sx * 0.1, 0, -0.05, undefined, key);
+  limb(body, iron, V(-0.36, 0.98, -0.34), V(0.36, 1.82, -0.34), 0.04, 0.028);
+  // Left arm: a jointed brass one, hand on her hip.
+  limb(body, brass, V(-0.33, 1.45, 0), V(-0.42, 1.18, 0.02), 0.05, 0.04);
+  limb(body, brass, V(-0.42, 1.18, 0.02), V(-0.27, 0.98, 0.12), 0.04, 0.035);
+  // Right arm: the revolver (primary swing arm).
+  const arm = new THREE.Group();
+  arm.position.set(0.34, 1.44, 0.04);
+  body.add(arm);
+  limb(arm, brass, V(0, 0, 0), V(0.04, -0.1, 0.26), 0.055, 0.045);
+  add(G.box, iron, 0.04, -0.14, 0.38, [0.07, 0.14, 0.09], arm);
+  add(G.box, iron, 0.04, -0.06, 0.48, [0.09, 0.1, 0.14], arm);
+  add(G.box, iron, 0.04, -0.04, 0.68, [0.05, 0.05, 0.3], arm);
+  const gem = new THREE.Mesh(G.sphere, basic(0xfff3c4));
+  gem.scale.setScalar(0.045);
+  gem.position.set(0.04, -0.04, 0.85);
+  arm.add(gem);
+  return { arm, gem, legs, rounds, key, focus: new THREE.Vector3(0.04, -0.04, 0.85), swingAxis: "x" };
+}
+
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   const wood = M(0x7a5232);
@@ -514,7 +596,7 @@ function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
   return quills;
 }
 
-const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, dummy: buildDummy };
+const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, dummy: buildDummy };
 
 /**
  * How a veiled champion is drawn for this viewer: `ghost` for its own side (see-through), `shimmer` for an enemy
@@ -871,6 +953,12 @@ export class ChampionView {
         const out = hasStatus(u, "bristle") ? 1.3 + Math.sin(time * 40) * 0.03 : u.roll ? 0.8 : 1;
         rig.quills.scale.setScalar(rig.quills.scale.x + (out - rig.quills.scale.x) * Math.min(1, dt * 18));
       }
+      if (rig.rounds) {
+        // The drum on the body: a chamber is lit while it holds a round, dark when it has been fired.
+        rig.rounds.forEach((round, i) => (round.visible = i < u.ammo));
+      }
+      // Wound up and running: the key turns, faster while the drum is being filled, and fastest while she is overwound.
+      if (rig.key) rig.key.rotation.z = time * (hasStatus(u, "haste") ? 26 : hasStatus(u, "reload") ? 14 : 2.5);
       if (rig.legs) {
         // Legs stride in turn (alternate phases); a scurry is a fast sideways patter.
         const pace = u.scurry ? 34 : 14;
@@ -992,7 +1080,15 @@ export class CompanionView {
   private animator: Animator | null = null;
 
   /** `kind` is the companion's id in content: it picks the model. */
-  constructor(c: CompanionUnit, ally: boolean, flying: boolean, private readonly particles: Particles, private readonly kind = "") {
+  constructor(
+    c: CompanionUnit,
+    ally: boolean,
+    flying: boolean,
+    private readonly particles: Particles,
+    private readonly kind = "",
+    /** A mine's fuse in seconds (the `chase` command's): its light blinks faster as it runs down. */
+    private readonly fuse = 1,
+  ) {
     this.flying = flying;
     this.seed = c.team * 1.7;
     const { body, root } = this;
@@ -1074,6 +1170,38 @@ export class CompanionView {
         leg.position.set(x, 0.2, z);
         body.add(leg);
         add(G.sphere, dark, 0, -0.1, 0.03, [0.08, 0.1, 0.1], leg);
+        this.legs.push(leg);
+      }
+    } else if (kind === "ticker") {
+      // A wind-up mine: a round brass shell with a patina band and a fuse light on top, a key in its back, four little
+      // legs. The light is the tell: dark while it lies, lit and quicker as its fuse runs down.
+      const { M, add } = builder(body, this.mats);
+      const brass = M(0xc9a23f);
+      const patina = M(0x2f9d7a);
+      const iron = M(0x363b38);
+      add(G.sphere, brass, 0, 0.42, 0, [0.34, 0.3, 0.34]);
+      add(new THREE.TorusGeometry(0.335, 0.045, 6, 18), patina, 0, 0.42, 0).rotation.x = Math.PI / 2;
+      add(new THREE.CylinderGeometry(0.07, 0.09, 0.1, 8), iron, 0, 0.72, 0);
+      this.halo = new THREE.Mesh(G.sphere, basic(0xff5f4c, 0.9));
+      this.halo.scale.setScalar(0.07);
+      this.halo.position.y = 0.8;
+      body.add(this.halo);
+      const key = new THREE.Group();
+      key.position.set(0, 0.46, -0.36);
+      body.add(key);
+      add(new THREE.CylinderGeometry(0.022, 0.022, 0.12, 6), iron, 0, 0, 0.04, undefined, key).rotation.x = Math.PI / 2;
+      for (const sx of [-1, 1]) add(new THREE.TorusGeometry(0.07, 0.022, 6, 10), brass, sx * 0.07, 0, -0.03, undefined, key);
+      this.head = key;
+      for (const [x, z] of [
+        [-0.2, 0.2],
+        [0.2, 0.2],
+        [-0.2, -0.2],
+        [0.2, -0.2],
+      ] as const) {
+        const leg = new THREE.Group();
+        leg.position.set(x, 0.24, z);
+        body.add(leg);
+        add(G.box, iron, 0, -0.12, 0.02, [0.06, 0.24, 0.07], leg);
         this.legs.push(leg);
       }
     } else if (kind === "boulder") {
@@ -1214,6 +1342,38 @@ export class CompanionView {
       this.body.position.y = rolling ? 0.2 : 0;
       if (this.kind === "kimchiJar" && Math.random() < dt * (rolling ? 36 : 10)) {
         this.particles.emit(pose.x, 0.85, pose.z, { spd: 0.5, vy: 1.3, col: rgb("#ff8fb3"), col2: rgb("#b8144a"), life: 0.4, size: 0.26, jit: 0.25 });
+      }
+      if (this.flashT > 0 || this.flashOn) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
+    if (this.kind === "ticker") {
+      // Thrown: tumbling through the air with its legs tucked in. Lying: still, its light dark. Awake: the key spins,
+      // the light blinks faster as the fuse runs down, and it runs on quick little legs. Kicked: it flies low and spins.
+      const thrown = c.mode === "go";
+      const kicked = c.mode === "kicked";
+      const awake = c.mode === "chase" || kicked;
+      const speed = Math.hypot(c.vx, c.vz);
+      this.spin = thrown || kicked ? this.spin + dt * 14 : 0;
+      this.body.rotation.x = this.spin;
+      // The arc of the throw: highest half way, by how far it still has to go.
+      const left = Math.hypot(c.tx - c.x, c.tz - c.z);
+      this.body.position.y = thrown ? Math.min(1.6, 0.25 + left * 0.3) : kicked ? 0.35 : 0;
+      const sw = awake && !kicked && speed > 0.8 ? Math.sin(time * 34) * 0.9 : 0;
+      this.legs.forEach((leg, i) => {
+        leg.rotation.x = i === 0 || i === 3 ? sw : -sw;
+        leg.visible = !thrown && !kicked;
+      });
+      if (this.head) this.head.rotation.z = awake ? time * 16 : 0;
+      if (this.halo) {
+        // The fuse light: off while it lies, blinking quicker and quicker once it is awake.
+        const rate = awake ? 6 + 20 * (1 - Math.max(0, Math.min(1, c.modeTime / this.fuse))) : 0;
+        const on = awake ? Math.sin(time * rate) > -0.2 : false;
+        this.halo.visible = on || thrown;
+        this.halo.scale.setScalar(awake ? 0.1 : 0.06);
       }
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;

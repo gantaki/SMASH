@@ -422,6 +422,17 @@ function barbsDriven(ctx: Ctx, t: Unit, thrower: number): { stacks: number; dama
 }
 
 /**
+ * How far a shove throws a target `far` meters from where the blow came from: the knockback's own distance, or, with
+ * a `falloff`, less of it the further away the target is.
+ */
+export function shoveDistance(k: NonNullable<OnHit["knockback"]>, far: number): number {
+  const f = k.falloff;
+  if (!f) return k.distance;
+  const t = Math.max(0, Math.min(1, (far - f.from) / (f.to - f.from)));
+  return k.distance + (f.min - k.distance) * t;
+}
+
+/**
  * Applies an ability's on-hit data to a target. (ox, oz) is where the hit comes from: knockback pushes away from it,
  * pull drags toward it. Returns false if the hit did not land (see hurt()).
  */
@@ -440,7 +451,7 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
       const dz = orb.z - oz;
       const d = Math.hypot(dx, dz);
       const way = onHit.knockback.toward ? -1 : 1;
-      if (d > 1e-6) shoveOrb(ctx, (way * dx) / d, (way * dz) / d, onHit.knockback.distance * rules.orbPush.distanceFactor, source);
+      if (d > 1e-6) shoveOrb(ctx, (way * dx) / d, (way * dz) / d, shoveDistance(onHit.knockback, d) * rules.orbPush.distanceFactor, source);
     }
     return true;
   }
@@ -458,11 +469,12 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     const dz = target.z - oz;
     const d = Math.hypot(dx, dz) || 1;
     const k = onHit.knockback;
+    const far = shoveDistance(k, d);
     if (k.toward) {
       // A tug: back the way the blow came, and no further than up against whoever dealt it.
       const gap = source ? Math.max(0, Math.hypot(target.x - source.x, target.z - source.z) - target.radius - source.radius) : Infinity;
-      knock(ctx, target, -dx / d, -dz / d, k.distance, k.duration, source, k.slamStun, k.slamDamage, false, gap);
-    } else knock(ctx, target, dx / d, dz / d, k.distance, k.duration, source, k.slamStun, k.slamDamage);
+      knock(ctx, target, -dx / d, -dz / d, far, k.duration, source, k.slamStun, k.slamDamage, false, gap);
+    } else knock(ctx, target, dx / d, dz / d, far, k.duration, source, k.slamStun, k.slamDamage);
   }
   return true;
 }

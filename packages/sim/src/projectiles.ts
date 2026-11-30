@@ -6,6 +6,7 @@ import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import { portalProjectile, surfaceAt } from "./surfaces.ts";
+import { detonateCompanion, kickCompanion } from "./companions.ts";
 import { companionOf, creditOf, isAirborne, unitById, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
@@ -66,6 +67,9 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     ox: from.x,
     oz: from.z,
     inPortal: false,
+    pierce: spec.pierce ?? null,
+    pierced: 0,
+    passed: [],
   };
   state.projectiles.push(p);
   ctx.events.push({ t: "projectileSpawn", id: p.id, owner: owner.id, abilityId: p.abilityId, x: p.x, z: p.z });
@@ -85,6 +89,19 @@ export function spawnFan(ctx: Ctx, owner: Unit, spec: ProjectileSpec, fan: FanSp
     const a = base + (first + k) * fan.spreadDeg * DEG;
     spawnProjectile(ctx, owner, spec, Math.sin(a), Math.cos(a), { ...opts, volley, salvo });
   }
+}
+
+/** What a shot is hit for now: its own damage, less what it lost on everything it has gone through. */
+const damageNow = (p: Projectile): number => (p.pierce ? Math.max(0, p.onHit.damage - p.pierced * p.pierce.damageLoss) : p.onHit.damage);
+
+/** A piercing shot has room to go through one more thing. */
+const pierces = (p: Projectile): boolean => !!p.pierce && p.pierced < p.pierce.count;
+
+/** The shot went through `id` (a unit, an obstacle; -1 the orb): it is not hit again, and the next thing is hit for less. */
+function passThrough(ctx: Ctx, p: Projectile, id: number): void {
+  p.passed.push(id);
+  p.pierced++;
+  ctx.events.push({ t: "projectilePierce", id: p.id, x: p.x, z: p.z, abilityId: p.abilityId, team: p.team });
 }
 
 function endProjectile(ctx: Ctx, index: number, reason: ProjectileEndReason): void {
@@ -123,8 +140,15 @@ export function updateProjectiles(ctx: Ctx): void {
     // The caster's own companion: split or hook-to-companion.
     if (p.throughCompanion && owner?.kind === "champion" && p.dist > cfg.companionArmDistance) {
       const pet = companionOf(state, owner);
-      if (pet && !pet.dead && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
-        const inter = p.throughCompanion;
+      const inter = p.throughCompanion;
+      const flyOn = inter.kind === "nudge" || inter.kind === "detonate";
+      if (pet && !pet.dead && flyOn && !p.hits.includes(pet.id) && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
+        // Her own mine: knocked on along the shot, or set off; either way the shot flies on, and it (with the rest of
+        // its volley) does this once.
+        const went = inter.kind === "nudge" ? kickCompanion(ctx, owner, p.vx / p.speed, p.vz / p.speed, { distance: inter.distance, speed: inter.speed, wake: false }) : detonateCompanion(ctx, owner);
+        if (went) ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
+        for (const q of state.projectiles) if (q === p || (p.volley >= 0 && q.volley === p.volley)) q.hits.push(pet.id);
+      } else if (pet && !pet.dead && !flyOn && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
         ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
         if (inter.kind === "split") {
           const base = Math.atan2(p.vx, p.vz);
@@ -134,7 +158,7 @@ export function updateProjectiles(ctx: Ctx): void {
             const a = base + (k - (inter.count - 1) / 2) * inter.spreadDeg * DEG;
             spawnProjectile(ctx, owner, inter.projectile, Math.sin(a), Math.cos(a), { offset: cfg.companionMuzzleOffset, from: pet, abilityId });
           }
-        } else {
+        } else if (inter.kind === "pullCaster") {
           pull(ctx, owner, pet.x, pet.z, inter.stopDistance, cfg.pullCasterDuration);
           endProjectile(ctx, i, "hook");
         }
@@ -144,9 +168,10 @@ export function updateProjectiles(ctx: Ctx): void {
 
     let blocked = false;
     for (const o of state.obstacles) {
+      if (p.passed.includes(o.id)) continue;
       const pen = obstaclePenetration(o, p.x, p.z, p.radius);
       if (!pen) continue;
-      damageObstacle(ctx, o, p.onHit.damage);
+      damageObstacle(ctx, o, damageNow(p));
       if (o.kind === "crate" && o.alive) {
         if (p.hook && owner) {
           // Yank the crate so that friction stops it just in front of the caster.
@@ -167,6 +192,11 @@ export function updateProjectiles(ctx: Ctx): void {
         o.pusher = p.credit;
         o.pusherTeam = p.team;
       }
+      // A piercing shot goes on through a crate or a wood barrier; anything else solid stops it.
+      if (pierces(p) && (o.kind === "crate" || o.kind === "wood")) {
+        passThrough(ctx, p, o.id);
+        continue;
+      }
       blocked = true;
       break;
     }
@@ -178,8 +208,8 @@ export function updateProjectiles(ctx: Ctx): void {
     let hit = false;
     for (const t of hittables(ctx, p.team)) {
       const key = t === "orb" ? -1 : t.id;
-      // Already hit by another shot of its volley.
-      if (p.volley >= 0 && p.hits.includes(key)) continue;
+      // Already hit by another shot of its volley, or gone through by this one.
+      if ((p.volley >= 0 && p.hits.includes(key)) || p.passed.includes(key)) continue;
       const pos = targetPos(ctx, t);
       if (Math.hypot(p.x - pos.x, p.z - pos.z) >= p.radius + pos.radius) continue;
       // Pulls drag the target to the caster, knockbacks push along the flight direction. Whichever shot of a volley
@@ -187,11 +217,17 @@ export function updateProjectiles(ctx: Ctx): void {
       const origin = p.onHit.pull && owner ? owner : p.volley >= 0 ? { x: p.ox, z: p.oz } : { x: p.x - p.vx, z: p.z - p.vz };
       // One quill a target from a whole spray: the first shot of the fan to land leaves it, for all of them.
       const noBarbs = p.barbed.includes(key);
-      if (applyOnHit(ctx, t, p.onHit, credit ?? owner ?? null, origin.x, origin.z, { noBarbs }) && p.onHit.barbs && p.salvo >= 0 && !noBarbs) {
+      const onHit = p.pierced > 0 ? { ...p.onHit, damage: damageNow(p) } : p.onHit;
+      if (applyOnHit(ctx, t, onHit, credit ?? owner ?? null, origin.x, origin.z, { noBarbs }) && p.onHit.barbs && p.salvo >= 0 && !noBarbs) {
         for (const q of state.projectiles) if (q.salvo === p.salvo) q.barbed.push(key);
       }
       // The rest of its volley flies through whoever this one hit.
       if (p.volley >= 0) for (const q of state.projectiles) if (q.volley === p.volley && q !== p) q.hits.push(key);
+      // A piercing shot goes on through them; the next in its way is hit for less.
+      if (pierces(p)) {
+        passThrough(ctx, p, key);
+        continue;
+      }
       hit = true;
       break;
     }

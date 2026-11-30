@@ -2,14 +2,14 @@
 // command out (CompanionDef.command) and leaves. Killed while out, it cannot be summoned again for a while.
 
 import { arena, getChampion, rules, type CompanionDef, type OnHit } from "@smash/content";
-import { applyOnHit, hurt, movable, moveForced } from "./combat.ts";
+import { applyOnHit, damageStructuresInArea, hittables, hurt, movable, moveForced, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
-import { clearLine, obstaclePenetration, reach } from "./geometry.ts";
+import { clearLine, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile } from "./projectiles.ts";
 import { championById, companionOf, enemiesOf, offGround, resetCompanion, unitById, type ChampionUnit, type CompanionUnit, type Unit } from "./state.ts";
-import { blocked, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
+import { blocked, clearStatuses, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
 const SLIDE_TIME = 0.6;
@@ -22,6 +22,8 @@ const SIGHT_PAD = 0.4;
 const ROLL_PAD = 0.15;
 /** Things pulled by a gravity well stop this close to it. */
 const WELL_STOP = 0.8;
+/** Extra reach when a mine touches someone (numerical: it stops a little short of its prey, like anything that walks up to a unit). */
+const MINE_PAD = 0.2;
 
 export const companionDef = (state: Ctx["state"], c: CompanionUnit): CompanionDef => {
   const owner = championById(state, c.owner)!;
@@ -64,6 +66,8 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
     c.modeTime = cmd.windup;
     c.face = Math.atan2(c.rollX, c.rollZ);
   } else {
+    // A mine is thrown over whatever stands in the way, and comes down beside what it cannot lie inside.
+    if (cmd.kind === "chase") t = resolveSolid(state, t.x, t.z, c.radius);
     // A flying one can hold a point over anything, but from inside a wall or a pillar it would see nothing: it
     // takes the nearest spot beside it.
     if (def.flying) {
@@ -111,6 +115,94 @@ export function launchCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: n
   const c = companionOf(ctx.state, owner);
   const cmd = c ? companionDef(ctx.state, c).command : undefined;
   return cmd?.kind === "post" && !!cmd.launch && pushCompanion(ctx, owner, nx, nz, cmd.launch.distance);
+}
+
+/**
+ * The owner kicks its mine on (RecoilAbility.kicksCompanion): from where it lies or runs, it flies its command's
+ * `kick` distance along (nx, nz), armed, and goes off on the first enemy in its way. Returns whether it went.
+ */
+export function kickCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: number, how?: { distance: number; speed: number; wake: boolean }): boolean {
+  const c = companionOf(ctx.state, owner);
+  const cmd = c ? companionDef(ctx.state, c).command : undefined;
+  if (!c || c.dead || c.forced || cmd?.kind !== "chase") return false;
+  // The kick of a recoil is the command's own, and wakes it; a shot that knocks it on (`how`) does not.
+  const kick = how ?? (cmd.kick ? { ...cmd.kick, wake: true } : undefined);
+  if (!kick || (c.mode !== "arm" && c.mode !== "chase" && c.mode !== "kicked")) return false;
+  if (c.mode === "arm") {
+    // Kicked before it woke, it wakes in the air: the kick was the warning. Knocked on by a shot, it goes on
+    // sleeping for the time it had left, wherever it comes to rest.
+    c.armLeft = kick.wake ? 0 : c.modeTime;
+    c.modeTime = cmd.fuse;
+  } else if (kick.wake) c.armLeft = 0;
+  c.mode = "kicked";
+  c.target = -1;
+  c.rollX = nx;
+  c.rollZ = nz;
+  c.travel = kick.distance;
+  c.kickSpeed = kick.speed;
+  c.face = Math.atan2(nx, nz);
+  if (kick.wake) ctx.events.push({ t: "companionKick", unit: c.id, x: c.x, z: c.z, dx: nx, dz: nz });
+  return true;
+}
+
+/** The owner sets its mine off (a shot with `throughCompanion: detonate`): at once, awake or not. Returns whether it went. */
+export function detonateCompanion(ctx: Ctx, owner: ChampionUnit): boolean {
+  const c = companionOf(ctx.state, owner);
+  const cmd = c ? companionDef(ctx.state, c).command : undefined;
+  if (!c || c.dead || cmd?.kind !== "chase" || (c.mode !== "arm" && c.mode !== "chase" && c.mode !== "kicked")) return false;
+  blast(ctx, c, cmd);
+  return true;
+}
+
+/** The enemy a mine has run into, if any: whoever is on the ground within its touch. */
+function touched(c: CompanionUnit, enemies: Unit[]): Unit | undefined {
+  return enemies.find((e) => !(e.kind === "champion" && e.leap) && Math.hypot(e.x - c.x, e.z - c.z) < c.radius + e.radius + MINE_PAD);
+}
+
+/**
+ * A mine goes off: everyone of the other team around it is hit and thrown away from it, and it is gone from the field
+ * (not killed: it can be thrown again as soon as its command is ready).
+ */
+function blast(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"], { kind: "chase" }>): void {
+  // Gone before the blow lands: a counter that answers it finds nothing to punish.
+  c.dead = true;
+  c.forced = null;
+  c.target = -1;
+  c.vx = c.vz = 0;
+  clearStatuses(c);
+  ctx.events.push({ t: "companionBlast", unit: c.id, x: c.x, z: c.z, radius: cmd.radius });
+  if (ctx.state.phase !== "fight") return;
+  for (const t of hittables(ctx, c.team)) {
+    const pos = targetPos(ctx, t);
+    // A blast comes from below, like any ground strike: no stance turns it.
+    if (Math.hypot(pos.x - c.x, pos.z - c.z) < cmd.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, cmd.onHit, c, c.x, c.z, { ground: true });
+  }
+  damageStructuresInArea(ctx, c.x, c.z, cmd.radius, cmd.structureDamage);
+}
+
+/** One tick of a mine that was kicked on: straight ahead until it has gone its distance, hits something solid, or touches an enemy. */
+function kicked(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): void {
+  const cmd = def.command;
+  if (cmd.kind !== "chase") return leave(ctx, c);
+  // Still asleep (knocked on by a shot before it woke): its time to lie runs on in the air, and it harms nobody yet.
+  const asleep = c.armLeft > 0;
+  if (asleep) {
+    c.armLeft = Math.max(0, c.armLeft - ctx.dt);
+    if (c.armLeft <= 0) ctx.events.push({ t: "companionArmed", unit: c.id, x: c.x, z: c.z, acquireRadius: cmd.acquireRadius, fuse: cmd.fuse });
+  } else c.modeTime -= ctx.dt;
+  const step = Math.min(c.travel, c.kickSpeed * ctx.state.tuning.moveSpeed * ctx.dt);
+  c.x += c.rollX * step;
+  c.z += c.rollZ * step;
+  c.travel -= step;
+  const n = pushOut(ctx, c, false);
+  if (!asleep && (touched(c, enemies) || c.modeTime <= 0)) return blast(ctx, c, cmd);
+  if (c.travel > 0 && n.x * c.rollX + n.z * c.rollZ >= 0) return;
+  // Where it comes to rest it is awake, with what is left of its fuse; or lies on for what it had left to sleep.
+  if (c.armLeft > 0) {
+    c.mode = "arm";
+    c.modeTime = c.armLeft;
+    c.armLeft = 0;
+  } else c.mode = "chase";
 }
 
 /** How a companion rolls, when it does: on its own roll command, or sent off from its post (CompanionCommand `launch`). */
@@ -291,6 +383,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   let gz = c.z;
   let speed = def.moveSpeed;
   let target: Unit | undefined;
+  // A mine on its way to the point was thrown: it passes over what a walker goes round.
+  const aloft = def.flying || (def.command.kind === "chase" && c.mode === "go");
 
   switch (c.mode) {
     case "go": {
@@ -326,6 +420,11 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           c.mode = "well";
           c.modeTime = cmd.duration;
           ctx.events.push({ t: "companionWell", unit: c.id, x: c.x, z: c.z, radius: cmd.radius, duration: cmd.duration });
+        } else if (cmd.kind === "chase") {
+          // Down where it was thrown: it lies there in plain sight until it wakes.
+          c.mode = "arm";
+          c.modeTime = cmd.armTime;
+          c.target = -1;
         } else if (cmd.kind === "pounce") {
           const t = nearestEnemy(
             ctx,
@@ -388,6 +487,48 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       if (c.modeTime <= 0) return leave(ctx, c);
       finish();
       return;
+    case "arm": {
+      const cmd = def.command;
+      if (cmd.kind !== "chase") return leave(ctx, c);
+      c.modeTime -= dt;
+      pushOut(ctx, c, false);
+      if (c.modeTime <= 0) {
+        c.mode = "chase";
+        c.modeTime = cmd.fuse;
+        ctx.events.push({ t: "companionArmed", unit: c.id, x: c.x, z: c.z, acquireRadius: cmd.acquireRadius, fuse: cmd.fuse });
+      }
+      finish();
+      return;
+    }
+    case "chase": {
+      const cmd = def.command;
+      if (cmd.kind !== "chase") return leave(ctx, c);
+      c.modeTime -= dt;
+      // Out of time, or up against somebody: it goes off where it is.
+      if (c.modeTime <= 0 || (fight && touched(c, enemies))) {
+        blast(ctx, c, cmd);
+        finish();
+        return;
+      }
+      target = c.target >= 0 ? unitById(state, c.target) : undefined;
+      if (target?.dead) target = undefined;
+      if (!target && fight) {
+        // Whoever is within its reach when it looks (centre to centre), the nearest first; once picked, it does not let go.
+        const near = enemies.filter((e) => e.kind === "champion" && Math.hypot(e.x - c.x, e.z - c.z) <= cmd.acquireRadius);
+        target = nearestEnemy(ctx, c, near, cmd.acquireRadius, false) ?? undefined;
+        if (target) ctx.events.push({ t: "companionChase", unit: c.id, target: target.id });
+      }
+      c.target = target?.id ?? -1;
+      if (target) {
+        gx = target.x;
+        gz = target.z;
+      }
+      break;
+    }
+    case "kicked":
+      kicked(ctx, c, def, enemies);
+      finish();
+      return;
   }
 
   let stepLen = 0;
@@ -406,7 +547,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       c.z += sz * stepLen;
     }
   }
-  const n = pushOut(ctx, c, def.flying);
+  const n = pushOut(ctx, c, aloft);
   const nl = Math.hypot(n.x, n.z);
   if (stepLen > 0 && nl > 0) {
     // Head-on into an obstacle: slide around it on the side that leads toward the goal.
@@ -417,7 +558,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       c.slideTime = SLIDE_TIME;
       c.x += -uz * c.slideDir * stepLen;
       c.z += ux * c.slideDir * stepLen;
-      pushOut(ctx, c, def.flying);
+      pushOut(ctx, c, aloft);
     }
   }
   if (c.slideTime > 0) c.slideTime -= dt;

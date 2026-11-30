@@ -10,7 +10,7 @@ import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { angleDiff } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { companionOf, enemiesOf, type ChampionUnit, type Unit } from "./state.ts";
+import { companionOf, enemiesOf, magazineOf, type ChampionUnit, type Unit } from "./state.ts";
 import { abilityBlocked, blocked, drivenWalk, endRoll, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 const DEG = Math.PI / 180;
@@ -139,11 +139,14 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
   if (D.time <= 0 || blocked) u.dash = null;
 }
 
-/** One tick of an agile scurry: moves fast, slips past champions, leaves trail zones, stops at solid hits. */
+/**
+ * One tick of an agile scurry: moves fast, slips past champions, leaves trail zones, stops at solid hits. The slide
+ * back of a recoil (RecoilAbility) is the same motion without a trail.
+ */
 function scurry(ctx: Ctx, u: ChampionUnit): void {
   const S = u.scurry!;
   const a = abilityOf(u, S.slot);
-  if (a?.kind !== "scurry") {
+  if (a?.kind !== "scurry" && a?.kind !== "recoil") {
     u.scurry = null;
     return;
   }
@@ -159,7 +162,7 @@ function scurry(ctx: Ctx, u: ChampionUnit): void {
     u.scurry = null;
     return;
   }
-  if (a.trail && a.trail.count > 1 && S.total > 0) {
+  if (a.kind === "scurry" && a.trail && a.trail.count > 1 && S.total > 0) {
     const progress = (S.total - Math.max(0, S.time)) / S.total;
     const target = Math.min(a.trail.count, 1 + Math.floor(progress * (a.trail.count - 1) + 1e-6));
     while (S.dropped < target) {
@@ -279,12 +282,30 @@ function volley(ctx: Ctx, u: ChampionUnit): void {
     const dx = u.aim.x - u.x;
     const dz = u.aim.z - u.z;
     if (Math.hypot(dx, dz) > 0.01) u.face = Math.atan2(dx, dz);
-    shoot(ctx, u, a);
+    // The last one out may land a blow of its own (three to pin, the fourth throws).
+    shoot(ctx, u, a, b.left === 1 ? a.burst.last : undefined);
     ctx.events.push({ t: "burstShot", unit: u.id, slot: b.slot, abilityId: a.id, aimX: u.aim.x, aimZ: u.aim.z });
     b.left--;
     b.timer += a.burst.interval;
   }
   if (b.left <= 0) u.burst = null;
+}
+
+/**
+ * The drum of the basic attack (ProjectileAbility.magazine): full again when its reload is over, and topped up when
+ * it has been left alone for a while with rounds missing.
+ */
+function magazine(ctx: Ctx, u: ChampionUnit): void {
+  const mag = magazineOf(u.champion);
+  if (!mag || u.ammo >= mag.rounds) return;
+  if (u.ammo <= 0) {
+    if (!hasStatus(u, "reload")) u.ammo = mag.rounds;
+    return;
+  }
+  // A wind-up of the basic attack is a shot on its way, not a pause.
+  if (u.cast?.slot === "primary") return;
+  u.ammoIdle += ctx.dt;
+  if (u.ammoIdle >= mag.idle) u.ammo = mag.rounds;
 }
 
 export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
@@ -293,6 +314,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   u.recovery = dec(u.recovery, dt);
   u.cancelLock = dec(u.cancelLock, dt);
   runDownStatuses(ctx, u);
+  if (!u.dead && state.phase === "fight") magazine(ctx, u);
   if (u.dead) {
     u.burst = null;
     u.deadTime += dt;

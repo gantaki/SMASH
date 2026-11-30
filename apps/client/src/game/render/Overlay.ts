@@ -6,8 +6,19 @@
 
 import * as THREE from "three";
 import { HEALTH_BLOCK, rules } from "@smash/content";
-import { statusStrength, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
+import { magazineOf, statusStrength, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
 import { unitTag } from "./statusTags.ts";
+
+/**
+ * Whether the pip at `index` stands for one of a drum's hot rounds. Pips go out from the last to the first, so pip 0
+ * is the last round fired: the hot ones are those that hit for more than the drum's average.
+ */
+export function hotRound(mag: { rounds: number; damage?: readonly number[] }, index: number): boolean {
+  const heat = mag.damage;
+  if (!heat) return false;
+  const mean = heat.reduce((sum, d) => sum + d, 0) / heat.length;
+  return (heat[mag.rounds - 1 - index] ?? 0) > mean;
+}
 
 /** The status tag of one unit: what is in the DOM now, so a frame writes only what changed. */
 interface TagSlot {
@@ -31,6 +42,9 @@ interface Bar {
   /** The unit's name; a status tag takes its place while there is one. */
   name?: HTMLElement;
   tag?: TagSlot;
+  /** The rounds of a champion's drum (ProjectileAbility.magazine), one pip each, and how many are lit now. */
+  ammo?: HTMLElement[];
+  ammoShown?: number;
 }
 
 interface Float {
@@ -86,7 +100,18 @@ export class Overlay {
   }
 
   addChampion(u: ChampionUnit, name: string, ally: boolean): void {
-    this.bars.set(u.id, this.makeBar(`hb ${ally ? "me" : "foe"}`, name, true, true));
+    const bar = this.makeBar(`hb ${ally ? "me" : "foe"}`, name, true, true);
+    this.bars.set(u.id, bar);
+    // A drum is counted by everyone: its rounds sit over the health bar, for the enemy as for its owner.
+    const mag = magazineOf(u.champion);
+    if (mag) {
+      const row = document.createElement("div");
+      row.className = "ammo";
+      // A drum that runs hotter as it empties: the pips of its hardest rounds are marked, so few pips left reads as danger.
+      row.innerHTML = Array.from({ length: mag.rounds }, (_, i) => `<i${hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("");
+      bar.el.insertBefore(row, bar.track);
+      bar.ammo = [...row.querySelectorAll<HTMLElement>("i")];
+    }
   }
 
   addCompanion(c: CompanionUnit, ally: boolean): void {
@@ -163,6 +188,10 @@ export class Overlay {
         bar.shield.style.width = `${(shield / whole) * 100}%`;
       }
       if (bar.energy) bar.energy.style.width = `${(u.energy / rules.energy.max) * 100}%`;
+      if (bar.ammo && bar.ammoShown !== u.ammo) {
+        bar.ammo.forEach((pip, i) => pip.classList.toggle("on", i < u.ammo));
+        bar.ammoShown = u.ammo;
+      }
       if (bar.cast && bar.castFill) {
         bar.cast.style.visibility = u.cast ? "visible" : "hidden";
         if (u.cast) bar.castFill.style.width = `${(1 - u.cast.time / u.cast.total) * 100}%`;

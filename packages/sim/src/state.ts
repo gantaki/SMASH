@@ -13,6 +13,7 @@ import {
   type ArenaId,
   type BotDifficulty,
   type CompanionInteraction,
+  type MagazineSpec,
   type ObstacleDef,
   type OnHit,
   type ProjectileVisual,
@@ -190,6 +191,13 @@ export interface ChampionUnit extends UnitBase {
   retaliate: { pending: boolean; timer: number };
   /** A volley in progress (ProjectileAbility.burst): shots still to fire and the seconds until the next one. An action, not a status (ADR 0009). */
   burst: { slot: AbilitySlot; left: number; timer: number } | null;
+  /**
+   * Rounds left in the drum of the basic attack (ProjectileAbility.magazine; 0 for a champion without one), and the
+   * seconds since the last shot (the drum is topped up after the magazine's `idle`). Empty, the champion is under
+   * `reload` until the drum is full again.
+   */
+  ammo: number;
+  ammoIdle: number;
   zoneTick: number;
   riftTick: number;
   /** Round time of the last damage taken (training dummy regeneration). */
@@ -207,11 +215,22 @@ export function kitAbility(u: ChampionUnit, slot: AbilitySlot, ex = false): Abil
   return ex && a?.ex ? a.ex : a;
 }
 
+/** The drum the champion's basic attack is fired from (ProjectileAbility.magazine), if its kit has one. */
+export function magazineOf(champion: string): MagazineSpec | undefined {
+  const a = getChampion(champion).abilities.primary;
+  return a?.kind === "projectile" ? a.magazine : undefined;
+}
+
 /** The ability in play in a slot: the version that was started there last (ChampionUnit.ex). */
 export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefined => kitAbility(u, slot, u.ex.includes(slot));
 
 /** What a summoned companion is doing. (One that is not on the field has `dead` set.) */
-export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well";
+/**
+ * `arm`, `chase`, `kicked`: a mine (the `chase` command). Lying where it landed until it is armed; armed and
+ * waiting for, or running at, its prey (`target`), `modeTime` its fuse; kicked on by its owner, flying straight
+ * (`rollX`, `rollZ`, `travel`), the fuse still running.
+ */
+export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked";
 
 /**
  * A companion is on the field only while it carries out a command. `dead` means "not on the field": not summoned
@@ -243,6 +262,12 @@ export interface CompanionUnit extends UnitBase {
    * down. -1 for a roll it was commanded to make (it lies for the full cover time afterwards).
    */
   coverLeft: number;
+  /**
+   * A mine knocked on (`kicked`): how fast it flies, and the seconds it still has to lie before it is awake when it
+   * was knocked on asleep by something that does not wake it (0: awake, its fuse running).
+   */
+  kickSpeed: number;
+  armLeft: number;
 }
 
 export type Unit = ChampionUnit | CompanionUnit;
@@ -285,6 +310,13 @@ export interface Projectile {
   /** Where the shot was fired from (the shooter's centre). A volley that shares its targets throws them away from here. */
   ox: number;
   oz: number;
+  /**
+   * A shot that goes through what it hits (ProjectileSpec.pierce): its numbers, how many things it has gone through,
+   * and which (unit and obstacle ids; -1 the orb), so that each is hit once.
+   */
+  pierce: { count: number; damageLoss: number } | null;
+  pierced: number;
+  passed: number[];
 }
 
 export interface GroundEffect {
@@ -527,6 +559,8 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     roll: null,
     retaliate: { pending: false, timer: 0 },
     burst: null,
+    ammo: magazineOf(u.champion)?.rounds ?? 0,
+    ammoIdle: 0,
     zoneTick: 0,
     riftTick: 0,
     lastHurtAt: -1e9,
@@ -569,6 +603,8 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     bounces: 0,
     rolledOver: [],
     coverLeft: -1,
+    kickSpeed: 0,
+    armLeft: 0,
   } satisfies Partial<CompanionUnit>);
 }
 

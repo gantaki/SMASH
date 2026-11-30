@@ -15,7 +15,7 @@ import {
   type BotDifficultyConfig,
 } from "@smash/content";
 import { abilityOf, canAct, companionPushOf, isReady, kitAbility } from "./abilities.ts";
-import { breakable } from "./combat.ts";
+import { breakable, shoveDistance } from "./combat.ts";
 import { shoveOutcome } from "./preview.ts";
 import { abilityBlocked, blocked, hasStatus } from "./status.ts";
 import type { Ctx } from "./context.ts";
@@ -46,6 +46,11 @@ const EX_BLINK_GAP = 0.5;
 const EX_VEIL_SLACK = 1.5;
 /** Fog of war: an enemy out of sight for this long gives itself away by sound, and the bot learns where it is now. */
 const HEARING = 2.5;
+/** A shot with a wind-up at least this long is a heavy one to line up: fired eagerly at an enemy who cannot step aside. */
+const SLOW_SHOT = 0.7;
+/** A drum is unloaded at once (a blast that shoves hardest up close) from this close, with at least this many rounds in it. */
+const UNLOAD_RANGE = 3.6;
+const UNLOAD_ROUNDS = 2;
 /** Slots tried for offence, most valuable first. */
 const OFFENCE_ORDER: readonly AbilitySlot[] = ["ultimate", "q", "secondary", "mobility", "primary"];
 
@@ -139,9 +144,18 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const a = kitAbility(b, slot, true);
     return a && a !== kitAbility(b, slot) && isReady(b, slot, true) && !abilityBlocked(b, slot, a) ? a : null;
   };
-  /** A blink, a leap, a charge or a scurry toward `aim`. */
+  /** A blink, a leap, a charge or a scurry toward `aim` (a recoil is aimed the other way). */
   const jump = (slot: AbilitySlot, aim: Vec2): PlayerInput | null => {
     const a = kitAbility(b, slot);
+    if (a?.kind === "recoil") {
+      // A recoil goes the other way from where it is aimed: aim at the mirror point of where the bot wants to go.
+      const wx = aim.x - b.x;
+      const wz = aim.z - b.z;
+      const wl = Math.hypot(wx, wz);
+      const ux = wl > 0.2 ? wx / wl : -Math.sin(b.face);
+      const uz = wl > 0.2 ? wz / wl : -Math.cos(b.face);
+      return press(slot, { x: b.x - ux * 3, z: b.z - uz * 3 });
+    }
     if (a?.kind !== "blink" && a?.kind !== "leap" && a?.kind !== "dash" && a?.kind !== "scurry") return null;
     return press(slot, aim);
   };
@@ -233,7 +247,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const acting = canAct(ctx, b);
   // The guard a bot raises against a hit it sees coming: a counter stance, or bracing.
   const counterSlot = findSlot(b, (a) => a.kind === "counter" || a.kind === "brace");
-  const mobilitySlot = blocked(b, "mobility") ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry");
+  const mobilitySlot = blocked(b, "mobility") ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "recoil");
   const bristleSlot = findSlot(b, (a) => a.kind === "bristle");
   const bristle = bristleSlot ? kitAbility(b, bristleSlot) : undefined;
   // The EX stance answers with a shot that reaches a ranged attacker: paid for against one, below the cap.
@@ -351,6 +365,25 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
 
   // ---------- ranged champions peel when the enemy is on top of them ----------
   const shoveSlot = findSlot(b, (a) => a.kind === "cone" && !!a.onHit.knockback);
+  const recoilSlot = blocked(b, "mobility") ? null : findSlot(b, (a) => a.kind === "recoil");
+  const recoil = recoilSlot ? kitAbility(b, recoilSlot) : undefined;
+  if (sees && recoilSlot && recoil?.kind === "recoil" && acting) {
+    // Its own mine lying between the bot and the enemy: kicked on at them.
+    const mine = companionOf(state, b);
+    const kick = getChampion(b.champion).companion?.command;
+    if (recoil.kicksCompanion && kick?.kind === "chase" && kick.kick && mine && !mine.dead && (mine.mode === "arm" || mine.mode === "chase")) {
+      const mx = mine.x - b.x;
+      const mz = mine.z - b.z;
+      const md = Math.hypot(mx, mz);
+      if (md > 0.05 && md < recoil.cone.range && d < md + kick.kick.distance && (mx * nx + mz * nz) / md > PUSH_ALIGN && rng.next() < dt * 6) return press(recoilSlot, p);
+    }
+    // The blast itself: at an enemy inside the cone, eagerly with something solid behind them.
+    if (d < recoil.cone.range + p.radius - 0.4) {
+      const kb = recoil.cone.onHit.knockback;
+      const slam = !!kb && shoveOutcome(state, p, nx, nz, kb.distance).slam;
+      if (rng.next() < D.dodge * dt * (slam ? 16 : 6)) return press(recoilSlot, p);
+    }
+  }
   if (sees && ranged && d < 3.3 && acting) {
     const cone = shoveSlot ? kitAbility(b, shoveSlot) : undefined;
     if (shoveSlot && cone?.kind === "cone" && d < cone.range) {
@@ -456,6 +489,8 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       }
       // A post goes just behind the enemy: something for the next shove to drive them into.
       if (cmd.kind === "post" && d > 2 && d < cmd.maxRange - 2.5) return press(cmdSlot, { x: p.x + nx * 2.2, z: p.z + nz * 2.2 });
+      // A mine is thrown at the enemy's feet: on one who is held it lands for certain, and up close it is the way out.
+      if (cmd.kind === "chase" && d < cmd.maxRange && (blocked(p, "move") || d < 5 || rng.next() < 0.3)) return press(cmdSlot, leadAim(b, ai, D, p, cmd.armTime * 0.5));
       // A well goes just behind the enemy, to drag them away from where they want to be (and toward the bot's crates).
       if (cmd.kind === "well" && d < cmd.maxRange - 1) return press(cmdSlot, { x: p.x + nx * 1.5, z: p.z + nz * 1.5 });
     }
@@ -463,6 +498,13 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const hookSlot = findSlot(b, (a) => a.kind === "projectile" && a.throughCompanion?.kind === "pullCaster");
     if (hookSlot && acting && !pet.dead && pet.mode === "engage" && pet.target === p.id && d > 6 && clearLine(state, b, pet) && rng.next() < dt * 2.5) {
       return press(hookSlot, { x: pet.x, z: pet.z });
+    }
+    // Its own mine with the enemy inside its blast: set off with the shot that does that, if there is a line to it.
+    const fuseSlot = findSlot(b, (a) => a.kind === "projectile" && a.throughCompanion?.kind === "detonate");
+    const mineCmd = petDef.command;
+    if (fuseSlot && mineCmd.kind === "chase" && acting && sees && !pet.dead && (pet.mode === "arm" || pet.mode === "chase" || pet.mode === "kicked")) {
+      const near = Math.hypot(p.x - pet.x, p.z - pet.z) < mineCmd.radius;
+      if (near && clearLine(state, b, pet) && rng.next() < dt * 4 * D.rate) return press(fuseSlot, { x: pet.x, z: pet.z });
     }
     // Its companion lying between the bot and the enemy: knocked on at them with the blow that does that, when it is
     // in reach and the enemy is further along the same line, within the roll.
@@ -514,6 +556,16 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (!a) continue;
       switch (a.kind) {
         case "projectile": {
+          if (a.unload) {
+            // The drum unloaded at once is a shove, hardest up close: when it would end in something solid, or (below
+            // the cap) to get an enemy that close off the bot.
+            const blast = a.onHit.knockback;
+            if (!blast || block || d > a.range - 1 || b.ammo < UNLOAD_ROUNDS) break;
+            const slam = shoveOutcome(state, p, nx, nz, shoveDistance(blast, d)).slam;
+            const chance = slam ? dt * 8 : d < UNLOAD_RANGE && b.energy < EX_ENERGY_CAP ? dt * 2 * D.rate : 0;
+            if (rng.next() < chance) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
+            break;
+          }
           // A shove shot, away or back toward the bot: when the body would end in something solid.
           const kb = a.onHit.knockback;
           if (!kb || block || d > a.range - 1) break;
@@ -559,7 +611,8 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
 
   for (const slot of OFFENCE_ORDER) {
     const a = kitAbility(b, slot);
-    if (!a || !isReady(b, slot)) continue;
+    // A button a status forbids (a drum being reloaded, a silence) is not pressed.
+    if (!a || !isReady(b, slot) || abilityBlocked(b, slot, a)) continue;
     const lead = (dist: number) => leadAim(b, ai, D, tgt, timeToHit(a, dist, castScale, speedScale));
     switch (a.kind) {
       case "groundAoe": {
@@ -588,7 +641,13 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const shove = a.onHit.knockback.distance / shoveWeight;
           const eager = td < 4 || wallBehind(state, b, p, shove);
           if (rng.next() < dt * (eager ? 6 : 1.2) * D.rate) return press(slot, lead(td));
-        } else if (clear && td < a.range - 1 && rng.next() < dt * 1.2 * D.rate) return press(slot, lead(td));
+        } else if ((clear || (!!a.pierce && !!block && (block.kind === "crate" || block.kind === "wood"))) && td < a.range - 1) {
+          // (A shot that pierces goes through a crate or a wood barrier in its way.)
+          // A shot that is slow to line up, or a volley that ends in a shove, is for an enemy who cannot step aside.
+          const heavy = (a.castTime ?? 0) >= SLOW_SHOT || !!a.burst?.last?.knockback;
+          const chance = heavy && targetIsEnemy && controlled ? dt * 10 : dt * 1.2 * D.rate;
+          if (rng.next() < chance) return press(slot, lead(td));
+        }
         break;
       }
       case "cone": {
@@ -687,6 +746,15 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       case "buff": {
         // A purge as soon as something holds the bot; any other buff on the way into a fight.
         const held = !!a.cleanse && STATUS_IDS.some((id) => STATUSES[id].category !== "buff" && STATUSES[id].category !== "stance" && hasStatus(b, id));
+        if (a.spendsMagazine) {
+          // Paid for with the drum: to throw off what holds the bot, or to get away from an enemy on top of it, and
+          // then with a drum worth spending; never just on the way into a fight.
+          // An empty drum buys nothing (and the press would not start): the bot goes on to what it can do.
+          if (b.ammo <= 0) break;
+          const crowded = ranged && sees && d < 3.5 && b.ammo >= UNLOAD_ROUNDS + 1;
+          if (held || (crowded && rng.next() < dt * 3 * D.rate)) return press(slot, p);
+          break;
+        }
         if (held || (targetIsEnemy && d < 9 && rng.next() < dt * 0.8 * D.rate)) return press(slot, p);
         break;
       }

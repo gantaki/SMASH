@@ -22,12 +22,12 @@ import {
   removeObstacle,
   targetPos,
 } from "./combat.ts";
-import { commandCompanion, pushCompanion } from "./companions.ts";
+import { commandCompanion, kickCompanion, pushCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
-import { abilityOf, companionOf, enemiesOf, kitAbility, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
+import { abilityOf, companionOf, enemiesOf, kitAbility, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
 import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, hasStatus, removeStatus, statusSlot } from "./status.ts";
 
 export { abilityOf, kitAbility };
@@ -135,6 +135,9 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
     return true;
   }
   if (!canAct(ctx, u)) return false;
+  // A shot from a drum needs a round in it (an empty one is being reloaded, and the status says so); so does a buff
+  // that is paid for with the rounds left.
+  if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return false;
   // From here on the slot plays this version: the wind-up, the blow and whatever follows read it through abilityOf.
   u.ex = u.ex.filter((s) => s !== slot);
   if (a !== kitAbility(u, slot)) u.ex.push(slot);
@@ -197,11 +200,16 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
   (behaviors[a.kind] as Behavior<AbilityKind>)(ctx, u, a, slot);
 }
 
-/** One projectile of a projectile ability, at the cursor as it is now. */
-export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">): void {
+/**
+ * One shot of a projectile ability, at the cursor as it is now. `onHit`: what this shot lands in place of the
+ * ability's own (the last of a volley, ProjectileAbility.burst.last). `rounds`: how many projectiles its fan is this
+ * time (a drum unloaded at once fires what is left in it).
+ */
+export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onHit?: OnHit, rounds?: number): void {
   const opts = { offset: rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, abilityId: a.id };
-  if (a.fan) spawnFan(ctx, u, a, a.fan, u.aim.x - u.x, u.aim.z - u.z, opts);
-  else spawnProjectile(ctx, u, a, u.aim.x - u.x, u.aim.z - u.z, opts);
+  const spec = onHit ? { ...a, onHit } : a;
+  if (a.fan) spawnFan(ctx, u, spec, rounds === undefined ? a.fan : { ...a.fan, count: rounds }, u.aim.x - u.x, u.aim.z - u.z, opts);
+  else spawnProjectile(ctx, u, spec, u.aim.x - u.x, u.aim.z - u.z, opts);
   // His companion curled up somewhere answers with a volley of its own, from where it lies.
   const pet = a.companionEcho ? companionOf(ctx.state, u) : undefined;
   if (a.companionEcho && pet && !pet.dead && pet.mode === "cover") {
@@ -213,7 +221,18 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">): vo
 
 const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   projectile(ctx, u, a, slot) {
-    shoot(ctx, u, a);
+    if (a.magazine) {
+      // From the drum: one round a shot, or all that is left at once. The last one out starts the reload.
+      const rounds = a.unload ? u.ammo : 1;
+      // A drum that runs hotter as it empties: this round's own damage, by how many have left it before.
+      const heat = a.unload ? undefined : a.magazine.damage?.[a.magazine.rounds - u.ammo];
+      shoot(ctx, u, a, heat === undefined ? undefined : { ...a.onHit, damage: heat }, a.unload ? rounds : undefined);
+      u.ammo = Math.max(0, u.ammo - rounds);
+      u.ammoIdle = 0;
+      if (u.ammo <= 0) applyStatus(ctx, u, { id: "reload", duration: a.magazine.reload }, { source: u, slot });
+      return;
+    }
+    shoot(ctx, u, a, a.burst?.count === 1 ? a.burst.last : undefined);
     if (a.burst && a.burst.count > 1) {
       // The rest of the volley follows on its own clock (units.ts `volley`); nothing else starts until it is out.
       u.burst = { slot, left: a.burst.count - 1, timer: a.burst.interval };
@@ -399,9 +418,18 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
 
   buff(ctx, u, a) {
     const team = ctx.state.units.filter((t) => t.team === u.team && !t.dead && (t === u || Math.hypot(t.x - u.x, t.z - u.z) < a.radius + t.radius * rules.areaBodyFactor));
+    // Paid for with the drum: every round left buys its share of the time, and the drum reloads.
+    const mag = a.spendsMagazine ? magazineOf(u.champion) : undefined;
+    const spent = mag ? u.ammo : 0;
+    const status = mag && a.spendsMagazine ? a.status.map((s) => ({ ...s, duration: a.spendsMagazine!.perRound * spent })) : a.status;
     for (const t of a.radius > 0 ? team : [u]) {
       if (a.cleanse) cleanse(ctx, t);
-      applyStatuses(ctx, t, a.status, { source: u });
+      applyStatuses(ctx, t, status, { source: u });
+    }
+    if (mag) {
+      u.ammo = 0;
+      u.ammoIdle = 0;
+      applyStatus(ctx, u, { id: "reload", duration: mag.reload }, { source: u, slot: "primary" });
     }
     ctx.events.push({ t: "buff", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
   },
@@ -436,6 +464,53 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       dropped = 1;
     }
     u.scurry = { slot, vx, vz, time: total, total, dropped };
+    u.mvx = u.mvz = 0;
+  },
+
+  recoil(ctx, u, a, slot) {
+    // The blast in front: a cone along the aim, like any melee arc.
+    const aim = aimDir(u);
+    const face = Math.atan2(aim.x, aim.z);
+    const half = a.cone.halfAngleDeg * DEG;
+    const inCone = (x: number, z: number, radius: number): boolean => {
+      const dx = x - u.x;
+      const dz = z - u.z;
+      const d = Math.hypot(dx, dz);
+      if (d > a.cone.range + radius) return false;
+      return d <= 0.3 || Math.abs(angleDiff(Math.atan2(dx, dz), face)) <= half + Math.atan2(radius, d);
+    };
+    for (const t of hittables(ctx, u.team)) {
+      const pos = targetPos(ctx, t);
+      if (!inCone(pos.x, pos.z, pos.radius)) continue;
+      if (applyOnHit(ctx, t, a.cone.onHit, u, u.x, u.z) && t !== "orb") ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered: false });
+    }
+    for (const o of ctx.state.obstacles) {
+      if (!o.alive || obstacleDistance(o, u.x, u.z) > a.cone.range) continue;
+      const ox = o.x - u.x;
+      const oz = o.z - u.z;
+      if (Math.abs(angleDiff(Math.atan2(ox, oz), face)) > half + CONE_OBSTACLE_SLACK) continue;
+      damageObstacle(ctx, o, a.cone.onHit.damage);
+      if (o.kind === "crate" && o.alive && a.cratePush) {
+        const d = Math.hypot(ox, oz) || 1;
+        o.vx = (ox / d) * a.cratePush;
+        o.vz = (oz / d) * a.cratePush;
+        o.pusher = u.id;
+        o.pusherTeam = u.team;
+      }
+    }
+    // Her own mine in the blast is kicked on, the way the barrels point.
+    const pet = a.kicksCompanion ? companionOf(ctx.state, u) : undefined;
+    if (pet && !pet.dead && inCone(pet.x, pet.z, pet.radius)) kickCompanion(ctx, u, aim.x, aim.z);
+    // The drum is full again: a round in every chamber, whatever the reload still had to run.
+    const mag = a.reloads ? magazineOf(u.champion) : undefined;
+    if (mag) {
+      u.ammo = mag.rounds;
+      u.ammoIdle = 0;
+      removeStatus(ctx, u, "reload", "consumed");
+    }
+    // Then thrown back the other way along the ground, as a scurry runs (it shares its motion and its stop at solid things).
+    const speed = a.distance / a.duration;
+    u.scurry = { slot, vx: -aim.x * speed, vz: -aim.z * speed, time: a.duration, total: a.duration, dropped: 0 };
     u.mvx = u.mvz = 0;
   },
 
