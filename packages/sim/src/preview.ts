@@ -7,7 +7,7 @@ import { movable } from "./combat.ts";
 import { wallPenetration } from "./floor.ts";
 import { blocker, obstaclePenetration, reach } from "./geometry.ts";
 import { angleDiff, segmentDistance } from "./math.ts";
-import { champions, offGround, type ChampionUnit, type MatchState, type Unit } from "./state.ts";
+import { champions, companionOf, offGround, type ChampionUnit, type MatchState, type Unit } from "./state.ts";
 import { abilityBlocked } from "./status.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { visibleTo } from "./vision.ts";
@@ -62,6 +62,48 @@ interface Shove {
   carried: boolean;
 }
 
+/**
+ * Something else would take a shot fired from `u` at `t` before it gets there: an obstacle, the orb, or another
+ * enemy unit standing nearer on the line (a projectile stops at the first thing it hits).
+ */
+function shotBlocked(state: MatchState, u: ChampionUnit, t: Unit, radius: number): boolean {
+  if (blocker(state, u, t)) return true;
+  const reachT = Math.hypot(t.x - u.x, t.z - u.z);
+  const nearer = (o: { x: number; z: number; radius: number }): boolean =>
+    Math.hypot(o.x - u.x, o.z - u.z) < reachT && segmentDistance(o, u, t) < radius + o.radius;
+  if (state.orb.alive && nearer(state.orb)) return true;
+  return state.units.some((o) => o !== t && o.team !== u.team && !o.dead && nearer(o));
+}
+
+/**
+ * A charge or a roll from `u` along (nx, nz) would be stopped before it has covered `distance`: by the arena wall, an
+ * obstacle, a companion lying as cover, or another enemy it would catch first. As in charge() and roll() (units.ts):
+ * a charge that pushes crates goes through them, a roll that launches its own companion carries on behind it.
+ */
+function runBlocked(state: MatchState, u: ChampionUnit, a: Extract<Ability, { kind: "dash" | "roll" }>, t: Unit, nx: number, nz: number, distance: number): boolean {
+  const own = companionOf(state, u);
+  for (let done = STEP; done < distance; done += STEP) {
+    const x = u.x + nx * done;
+    const z = u.z + nz * done;
+    if (wallPenetration(x, z, arena.wallMargin)) return true;
+    for (const o of state.obstacles) {
+      if (a.kind === "dash" && o.kind === "crate" && a.cratePush) continue;
+      if (obstaclePenetration(o, x, z, u.radius)) return true;
+    }
+    if (a.kind === "roll" && state.orb.alive && Math.hypot(x - state.orb.x, z - state.orb.z) < state.orb.radius + u.radius) return true;
+    for (const o of state.units) {
+      if (o === u || o === t || o.dead) continue;
+      const gap = Math.hypot(x - o.x, z - o.z);
+      if (o.kind === "companion" && o.mode === "cover") {
+        // Its own companion: a roll that launches it follows it; anything else ends there (a charge knocks it on).
+        if (o === own && a.kind === "roll" && a.launchCompanion) continue;
+        if (gap < u.radius + o.radius + (o === own ? CATCH_PAD : 0)) return true;
+      } else if (o.team !== u.team && !(o.kind === "champion" && o.leap) && gap < u.radius + o.radius + CATCH_PAD) return true;
+    }
+  }
+  return false;
+}
+
 /** Unit vector from the caster toward its aim point (its facing when the cursor is on top of it). */
 function aimOf(u: ChampionUnit): { x: number; z: number } {
   const dx = u.aim.x - u.x;
@@ -100,7 +142,7 @@ function shoveOf(state: MatchState, u: ChampionUnit, a: Ability, t: Unit): Shove
     }
     case "projectile": {
       const kb = a.onHit.knockback;
-      if (!kb || d > a.range || blocker(state, u, t)) return null;
+      if (!kb || d > a.range || shotBlocked(state, u, t, a.radius)) return null;
       // A ring that shares its targets throws whoever it reaches straight away from the caster.
       if (a.fan?.onePerTarget) return { ...away, distance: kb.distance, carried: false };
       if (a.fan) return null;
@@ -130,7 +172,7 @@ function shoveOf(state: MatchState, u: ChampionUnit, a: Ability, t: Unit): Shove
       const side = Math.abs(dx * dir.nz - dz * dir.nx);
       if (along < 0 || side >= touch) return null;
       const at = along - Math.sqrt(touch * touch - side * side);
-      if (at > length) return null;
+      if (at > length || runBlocked(state, u, a, t, dir.nx, dir.nz, at)) return null;
       if (a.kind === "roll") return a.onHit.knockback ? { ...dir, distance: a.onHit.knockback.distance, carried: false } : null;
       // Carried at the charge's own speed to where it ends, and a little further.
       return { ...dir, distance: length - Math.max(0, at) + a.carry.beyond, carried: true };

@@ -4,7 +4,7 @@ import { arena, rules } from "@smash/content";
 import { hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { polylineDistance } from "./geometry.ts";
-import { offGround, resetOrbMotion, type MatchState, type Rift } from "./state.ts";
+import { isAirborne, resetOrbMotion, type MatchState, type Rift } from "./state.ts";
 import { applyStatuses } from "./status.ts";
 
 export function updateOrb(ctx: Ctx): void {
@@ -60,7 +60,7 @@ export function updateRifts(ctx: Ctx): void {
   const erupting = state.rifts.filter((r) => r.phase === "erupt");
   for (const u of state.units) {
     if (u.dead) continue;
-    const over = !offGround(u) && erupting.some((r) => polylineDistance(r.points, u.x, u.z) < cfg.halfWidth + u.radius * rules.areaBodyFactor);
+    const over = !isAirborne(state, u) && erupting.some((r) => polylineDistance(r.points, u.x, u.z) < cfg.halfWidth + u.radius * rules.areaBodyFactor);
     if (!over) {
       // Reset, so stepping onto an erupting rift hurts immediately.
       u.riftTick = 0;

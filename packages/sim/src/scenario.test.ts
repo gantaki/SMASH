@@ -784,6 +784,22 @@ describe("rifts", () => {
     expect(s.a.hp).toBe(hp);
   });
 
+  it("burns what walks and passes under what flies: a Hound on the crack is hurt, a Wisp over it is not", () => {
+    const hurtOver = (champ: string): boolean => {
+      const s = scene(champ, "lune", { companions: true });
+      place(s.a, 0, 12);
+      place(s.b, 0, -12);
+      const pet = out(companionOf(s.state, s.a)!);
+      Object.assign(pet, { mode: "cover", modeTime: 99 });
+      place(pet, 10, 3);
+      s.state.rifts.push({ id: 902, points: [{ x: 8, z: 3 }, { x: 12, z: 3 }], phase: "erupt", time: cfg.cycle.erupt, total: cfg.cycle.erupt });
+      s.run(cfg.cycle.erupt - 0.1);
+      return pet.hp < pet.maxHp;
+    };
+    expect(hurtOver("grakk")).toBe(true);
+    expect(hurtOver("pyra")).toBe(false);
+  });
+
   it("a slam beside an erupting rift holds the body in the fire", () => {
     // Quill nails Pyra to the concrete wall at x = 8 with a Long Quill; a rift runs along the wall's face.
     const s = scene("quill", "pyra");

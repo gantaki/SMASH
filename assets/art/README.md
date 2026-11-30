@@ -107,7 +107,7 @@ the whole square: <colour>. Plain, nothing else in it." Pyra: bright violet-purp
 Cairn: bright spring green. Lune: bright periwinkle blue. Quill (the Hoglet; the Owl, his first companion, with the Owl's model
 reference `art-source/characters/owl/reference.png` as a second reference): tawny ochre (#d9a441).
 
-**Ultimate icon** (X): "Square icon of a hero's ULTIMATE ability … It must look much heavier, brighter and more
+**Ultimate icon** (R): "Square icon of a hero's ULTIMATE ability … It must look much heavier, brighter and more
 powerful than a normal ability icon. One big object, centred, filling about 85% of the frame, with a solid closed
 silhouette and an extra-thick black ink outline. Full, rich colour: four or five saturated colours plus black ink and
 a white-hot highlight. Background: BRIGHT and saturated, filling the whole square: a bold hand-inked sunburst of wide

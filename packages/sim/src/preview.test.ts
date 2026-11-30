@@ -1,6 +1,6 @@
 // The slam cue (GAME_DESIGN §2.3): what the interface is told about a shove before it happens has to be what happens.
 import { describe, expect, it } from "vitest";
-import { arena, grakk, pyra, rules } from "@smash/content";
+import { ABILITY_SLOTS, arena, cairn, grakk, pyra, quill, rules, type ArenaId } from "@smash/content";
 import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, shoveOutcome, slamCues, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 
 interface Scene {
@@ -12,11 +12,12 @@ interface Scene {
 }
 
 /** `champ` (team 0, human) against `foe` (team 1, standing still), past the countdown. */
-function scene(champ: string, foe = "pyra", lab = false): Scene {
+function scene(champ: string, foe = "pyra", lab = false, arenaId: ArenaId = "classic"): Scene {
   const state = createMatch({
     seed: 9,
     mode: lab ? "training" : "duel",
     lab,
+    arena: arenaId,
     players: [
       { champion: champ, controller: "human" },
       { champion: lab ? "dummy" : foe, controller: lab ? "dummy" : "human" },
@@ -192,5 +193,55 @@ describe("slamCues", () => {
     c.input.press = ["mobility"];
     expect(slams(c.run(1))).toHaveLength(1);
     expect(pyra.stats.weight).toBeLessThan(1);
+  });
+
+  it("says nothing when the way to the enemy is blocked: a charge or a roll that would stop short, a shot something else would take", () => {
+    // The Forge: the wood barrier in front of the spawn stands between Cairn and Pyra, who has a pillar behind her.
+    for (const champ of ["cairn", "quill"]) {
+      const s = scene(champ, "pyra", false, "forge");
+      place(s.a, -2, 9.9);
+      place(s.b, 3, 7.73);
+      s.input.aim = { x: 6.3, z: 6.3 };
+      s.run(TICK_DT);
+      expect(slamCues(s.state, s.a).filter((c) => c.slot === "mobility"), champ).toHaveLength(0);
+      s.input.press = ["mobility"];
+      expect(slams(s.run(1.5)), champ).toHaveLength(0);
+    }
+    // Lune's Ebb at Pyra against the wall, with the orb on the line: the orb takes the shot.
+    const l = scene("lune");
+    place(l.a, 1, 2);
+    place(l.b, 6, 2);
+    Object.assign(l.state.orb, { alive: true, hp: l.state.orb.maxHp, x: 3.5, z: 2 });
+    l.input.aim = { x: 6, z: 2 };
+    l.run(TICK_DT);
+    expect(slamCues(l.state, l.a)).toHaveLength(0);
+    l.state.orb.alive = false;
+    expect(slamCues(l.state, l.a)).toHaveLength(1);
+  });
+
+  it("knows every shove in the roster: Flame Shield, Stoneskin, Tumble and Quillburst", () => {
+    /** `champ` beside Pyra, who stands 1.6 m from the concrete wall's face; the cue for `slot`, then the press. */
+    const check = (champ: string, slot: "q" | "mobility" | "ultimate", gap: number, wait: number) => {
+      const s = scene(champ);
+      place(s.b, 5.1, 2);
+      place(s.a, 5.1 - gap, 2);
+      s.input.aim = { x: 5.1, z: 2 };
+      s.a.energy = rules.energy.max;
+      // One cue an enemy: the first slot that slams. Everything else is on cooldown, so that it is this one.
+      for (const other of ABILITY_SLOTS) if (other !== slot) s.a.cooldowns[other] = 9;
+      s.run(TICK_DT);
+      const cue = slamCues(s.state, s.a).find((c) => c.slot === slot);
+      expect(cue, `${champ} ${slot}`).toMatchObject({ target: s.b.id });
+      expect(cue!.nx, `${champ} ${slot}`).toBeCloseTo(1, 1);
+      s.input.press = [slot];
+      expect(slams(s.run(wait)), `${champ} ${slot}`).toHaveLength(1);
+    };
+    const tumble = quill.abilities.mobility!;
+    const skin = cairn.abilities.q!;
+    if (tumble.kind !== "roll" || skin.kind !== "brace") throw new Error("unexpected kits");
+    check("pyra", "q", 2, 0.5);
+    check("cairn", "q", 2, skin.duration + 0.5);
+    check("quill", "mobility", 3, tumble.windup + tumble.duration + 0.5);
+    check("quill", "ultimate", 2.5, 1.6);
   });
 });

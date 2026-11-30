@@ -73,9 +73,9 @@ the tier must be readable before the picture is.
 
 | Tier | Slots | Background | Colour | Shape in the UI |
 |---|---|---|---|---|
-| **Plain** | LMB, RMB, Space, Q, E | The palette's dark flat background, empty | Three colours plus ink | Square |
-| **Companion** | R | One flat **bright** colour, empty (Pyra: violet; Grakk: gold-yellow; Cairn: spring green; Lune: periwinkle blue; Gochu: coral-rose; Quill: tawny ochre) | Full colour, four or five | **Round** |
-| **Ultimate** | X | **Bright sunburst** of wide inked rays in the palette's hot colours | Full colour plus a white-hot highlight | **Bigger square in a gold frame** |
+| **Plain** | LMB, RMB, Space, Q | The palette's dark flat background, empty | Three colours plus ink | Square |
+| **Companion** | E | One flat **bright** colour, empty (Pyra: violet; Grakk: gold-yellow; Cairn: spring green; Lune: periwinkle blue; Gochu: coral-rose; Quill: tawny ochre) | Full colour, four or five | **Round** |
+| **Ultimate** | R | **Bright sunburst** of wide inked rays in the palette's hot colours | Full colour plus a white-hot highlight | **Bigger square in a gold frame** |
 
 Rules for every tier:
 
@@ -89,7 +89,7 @@ Rules for every tier:
 - The **companion** icon is a portrait: the creature's head and shoulders, looking at the viewer, with an expression.
 - The **ultimate** must be the loudest thing in the row. If it does not win a squint test against the other six,
   redraw it.
-- The five plain icons of one kit share a palette and a background, so they differ in **silhouette**: a dart, a ball,
+- The four plain icons of one kit share a palette and a background, so they differ in **silhouette**: a dart, a ball,
   chevrons, a ring, a shield. Two icons of one kit never share an outline.
 - An icon that shows the champion's gear shows the same gear as the portrait.
 - Judge every icon at 52 px next to the rest of its kit, not at full size.
@@ -138,6 +138,6 @@ code: `render/World.ts` (obstacles, stands, orb) and `render/Floor.ts` (paving a
 
 1. Palette chosen, checked against the table in §3, added to it.
 2. Cutout portrait, then the select tile from it.
-3. Seven icons: five plain ones on the palette's background, the companion's portrait, the ultimate on its sunburst. Laid out in a row at 52 px, every silhouette is different and the ultimate is the loudest.
+3. Six icons: four plain ones on the palette's background, the companion's portrait, the ultimate on its sunburst. Laid out in a row at 52 px, every silhouette is different and the ultimate is the loudest.
 4. Model colours in `Units.ts` and the signature `color` in content match the palette.
 5. Files registered in `apps/client/src/ui/art.ts`; looked at in the menu and in the HUD.

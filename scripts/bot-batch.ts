@@ -1,7 +1,7 @@
 // Headless bot-vs-bot batch: `pnpm sim:batch [matches] [difficulty] [champion|all] [arena]`.
 // With a champion id only its pairings are played (one kit under work), and the 2v2 table is skipped.
 // `arena` is an id from `arenas` (classic by default): `pnpm sim:batch 20 normal all classic`.
-// Run it after balance or bot changes and report the table (CLAUDE.md rule 6).
+// Slow: run it only when the user asks for one (CLAUDE.md rule 6), then report the table.
 import { isArenaId, playableChampions, type BotDifficulty } from "@smash/content";
 import { runBotMatch } from "@smash/sim";
 
