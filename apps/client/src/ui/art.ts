@@ -3,15 +3,15 @@
 
 const ABILITY_ICON_IDS = [
   ...["bolt", "orb", "blink", "shield", "wisp", "meteor"],
-  // Grakk: Axe Throw (`axethrow`) keeps its line icon until one is drawn.
-  ...["cleave", "leap", "counter", "paw", "whirl"],
+  ...["cleave", "axethrow", "leap", "counter", "paw", "whirl"],
   ...["maul", "wall", "ram", "stoneskin", "boulder", "colosseum"],
   ...["shard", "ebb", "float", "well", "moon", "maelstrom"],
-  ...["claw", "tteok", "scuttle", "kimchi", "ramen"],
-  // Quill: drawn for his first kit and kept where they still say what the button does: the fan of quills (spray), the
-  // single quill (needle), the curled-up porcupine (tumble), the great spike (impaler, the ultimate's frame). Bristle
-  // and the Hoglet keep their line icons until theirs are drawn. Gochu's Broth Steam keeps its line icon too.
-  ...["spray", "needle", "tumble", "impaler"],
+  ...["claw", "tteok", "scuttle", "steam", "kimchi", "ramen"],
+  // Quill: the fan of quills (spray), the single quill (needle) and the curled-up porcupine (tumble) were drawn for his
+  // first kit and kept where they still say what the button does; the great spike (impaler) frames the ultimate.
+  ...["spray", "needle", "tumble", "bristle", "hoglet", "impaler"],
+  // Tally: `longshot` is hers; the icon of that id drawn for Quill's first kit was replaced.
+  ...["bullet", "longshot", "kickback", "overwind", "ticker", "drumfire"],
 ] as const;
 const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu", "quill", "tally"] as const;
 

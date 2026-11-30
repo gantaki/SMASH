@@ -44,8 +44,8 @@ Rules for a new palette:
 - The palette is decided before any art is made and is written into the table above.
 - Tally's patina green is the closest call in the table: it sits between Cairn's moss and the ally cyan, her brass is
   next to Grakk's gold, and her icon background next to Cairn's. It was taken because the gap it sits in is the widest
-  one left on the wheel. Before her portrait and icons are drawn, check it on screen beside those three (her telegraphs
-  next to an ally ring, her slot icons next to Cairn's), and move it if it does not hold.
+  one left on the wheel. Her slot icons were checked at 52 px beside Cairn's and hold: her background reads teal, his
+  moss, and brass and patina are nothing like his sandstone. Her telegraphs next to an ally ring are still to check.
 
 ## 4. Characters
 
