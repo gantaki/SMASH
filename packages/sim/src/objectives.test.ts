@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { ARENA_IDS, arena, arenas, getChampion, lab, playableChampions, rules, type ArenaId } from "@smash/content";
 import { TICK_DT, champions, createMatch, createRng, daisRadius, emptyInput, step, trainingCommand, type ChampionUnit, type MatchMode, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
-import { heal, hurt, knock } from "./combat.ts";
+import { breakable, heal, hurt, knock } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { applyStatus } from "./status.ts";
 
@@ -17,13 +17,20 @@ interface Scene {
   run(seconds: number): SimEvent[];
 }
 
-/** Humans who stand still, past the countdown, companions away. Two players are a duel, four a 2v2. */
-function scene(players = 2, arenaId: ArenaId = "classic", mode: MatchMode = "duel"): Scene {
+/**
+ * Humans who stand still, past the countdown, companions away. Two players are a duel, four a 2v2.
+ * `bot`: the first player is a bot playing that champion instead.
+ */
+function scene(players = 2, arenaId: ArenaId = "classic", mode: MatchMode = "duel", bot?: string): Scene {
   const state = createMatch({
     seed: 3,
     mode,
     arena: arenaId,
-    players: Array.from({ length: players }, (_, i) => ({ champion: "grakk", controller: mode === "training" && i === 1 ? ("dummy" as const) : ("human" as const) })),
+    players: Array.from({ length: players }, (_, i) =>
+      bot && i === 0
+        ? { champion: bot, controller: "bot" as const, difficulty: "normal" as const }
+        : { champion: "grakk", controller: mode === "training" && i === 1 ? ("dummy" as const) : ("human" as const) },
+    ),
   });
   const inputs = state.config.players.map(() => emptyInput());
   const s: Scene = {
@@ -129,6 +136,12 @@ describe("energy", () => {
     expect(dummy.energy).toBe(rules.energy.start);
     trainingCommand(s.state, { t: "toggleLab" });
     expect(daisRadius(s.state)).toBe(0);
+    // The lab has no dais: the whole range charges, wherever the champion stands, so what costs energy can be tried.
+    place(a, 9, 9);
+    const before = a.energy;
+    s.run(2);
+    expect(a.energy).toBeCloseTo(before + rate * 2, 5);
+    expect(dummy.energy).toBe(rules.energy.start);
   });
 });
 
@@ -192,7 +205,7 @@ describe("shards", () => {
     expect(of(s.run(0.6), "shardSpawn").map((e) => e.id)).toEqual([energy.id]);
   });
 
-  it("are left lying by a champion they would give nothing: full health, a full bar", () => {
+  it("are left lying by a champion that cannot use the whole of one: full or nearly full health, a full or nearly full bar", () => {
     const s = scene();
     const [a, b] = s.units as [ChampionUnit, ChampionUnit];
     place(b, 0, -12);
@@ -206,12 +219,19 @@ describe("shards", () => {
     place(a, energy.x, energy.z);
     s.run(0.5);
     expect(energy.alive).toBe(true);
-    // Hurt, the health shard is his: he does not have to step off it and on again.
+    // A little short of full is not enough: one scratch does not let whoever is ahead walk a shard away.
+    a.energy = rules.energy.max - cfg.energy + 1;
+    s.run(0.5);
+    expect(energy.alive).toBe(true);
     place(a, health.x, health.z);
-    hurt(s.ctx, a, 30, null);
+    hurt(s.ctx, a, cfg.health - 1, null);
+    s.run(0.5);
+    expect(health.alive).toBe(true);
+    // Missing a whole shard's worth, it is his: he does not have to step off it and on again, and none is wasted.
+    hurt(s.ctx, a, 1, null);
     const ev = s.run(0.1);
     expect(of(ev, "shardTake").map((e) => e.kind)).toEqual(["health"]);
-    expect(a.hp).toBe(a.maxHp - 30 + cfg.health);
+    expect(a.hp).toBe(a.maxHp);
   });
 
   it("start every round afresh", () => {
@@ -336,7 +356,24 @@ describe("wood", () => {
     const ev = s.run(0.4);
     expect(of(ev, "slam").some((e) => e.unit === b.id)).toBe(true);
     expect(wood.hp).toBe(wood.maxHp - rules.slam.structureDamage);
-    for (const o of s.state.obstacles) if (o.kind === "concrete" || o.kind === "stone" || o.kind === "spikes") expect(o.maxHp, o.kind).toBe(0);
+    // On the Forge, which has all three: nothing of stone, concrete or iron has health, and a slam into a spiked
+    // wall hurts the body and leaves the wall as it was.
+    for (const id of ARENA_IDS) for (const o of scene(2, id).state.obstacles) if (o.kind !== "crate" && o.kind !== "wood") expect(breakable(o) || o.maxHp > 0, `${id}: ${o.kind}`).toBe(false);
+    const f = scene(2, "forge");
+    const [fa, fb] = f.units as [ChampionUnit, ChampionUnit];
+    const spikes = f.state.obstacles.find((o) => o.kind === "spikes" && o.x > 0)!;
+    const pillar = f.state.obstacles.find((o) => o.kind === "stone")!;
+    expect(spikes).toBeDefined();
+    expect(pillar).toBeDefined();
+    place(fa, spikes.x - 5, spikes.z);
+    place(fb, spikes.x - 1.6, spikes.z);
+    knock(f.ctx, fb, 1, 0, 3, 0.2, fa);
+    const hit = f.run(0.4);
+    expect(of(hit, "slam").some((e) => e.unit === fb.id)).toBe(true);
+    expect(fb.hp).toBe(fb.maxHp - rules.slam.damage - rules.spikes.slamDamage);
+    expect(of(hit, "obstacleHit")).toHaveLength(0);
+    expect(of(hit, "obstacleBreak")).toHaveLength(0);
+    expect(spikes.alive && pillar.alive).toBe(true);
   });
 
   it("is back whole in the next round", () => {
@@ -350,5 +387,81 @@ describe("wood", () => {
     expect(s.state.round).toBe(2);
     expect(wood.alive).toBe(true);
     expect(wood.hp).toBe(wood.maxHp);
+  });
+});
+
+describe("bots and the objectives", () => {
+  /** The human stands where it is put and cannot be killed: the bot is what is watched. */
+  const immortal = (u: ChampionUnit) => {
+    u.maxHp = u.hp = u.healCap = 1e6;
+  };
+  const shardsOut = (s: Scene) => {
+    for (const sh of s.state.shards) sh.alive = true;
+  };
+
+  it("a bot out of the fight goes round the wall to a shard it can use, instead of walking into the wall", () => {
+    const s = scene(2, "classic", "duel", "grakk");
+    const [bot, foe] = s.units as [ChampionUnit, ChampionUnit];
+    immortal(foe);
+    shardsOut(s);
+    const health = s.state.shards.find((sh) => sh.kind === "health" && sh.x > 0)!;
+    const wall = s.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z > 0)!;
+    // On the middle's side of the diagonal wall, the shard right behind it; the enemy far across the arena.
+    place(bot, 6.5, 6.5);
+    place(foe, -12, -12);
+    bot.hp = bot.maxHp - 60;
+    expect(Math.hypot(wall.x, wall.z)).toBeLessThan(Math.hypot(health.x, health.z));
+    const ev = s.run(6);
+    expect(of(ev, "shardTake").some((e) => e.unit === bot.id && e.kind === "health")).toBe(true);
+  });
+
+  it("a bot in a fight does not leave it for a shard", () => {
+    const s = scene(2, "classic", "duel", "pyra");
+    const [bot, foe] = s.units as [ChampionUnit, ChampionUnit];
+    immortal(foe);
+    shardsOut(s);
+    const energy = s.state.shards.find((sh) => sh.kind === "energy" && sh.x > 0)!;
+    // The energy shard is close and the bot could use it, but the enemy is in sight and within its reach.
+    place(bot, 13.5, -5);
+    place(foe, 13.5, 4);
+    expect(Math.hypot(energy.x - bot.x, energy.z - bot.z)).toBeLessThan(8);
+    let nearest = Infinity;
+    for (let i = 0; i < 12; i++) {
+      s.run(0.25);
+      nearest = Math.min(nearest, Math.hypot(energy.x - bot.x, energy.z - bot.z));
+    }
+    expect(energy.alive).toBe(true);
+    expect(nearest).toBeGreaterThan(3);
+    expect(foe.hp).toBeLessThan(foe.maxHp);
+  });
+
+  it("a melee bot goes round the wooden barrier in front of its spawn: it cannot shoot it down", () => {
+    const s = scene(2, "classic", "duel", "grakk");
+    const [bot, foe] = s.units as [ChampionUnit, ChampionUnit];
+    immortal(foe);
+    const wood = s.state.obstacles.find((o) => o.kind === "wood" && o.z > 0)!;
+    place(bot, arena.spawns[0].x, arena.spawns[0].z);
+    place(foe, arena.spawns[1].x, arena.spawns[1].z);
+    // The barrier is on the straight line between them. Past it within a few seconds, and it still stands whole.
+    let passed = -1;
+    for (let i = 0; i < 16 && passed < 0; i++) {
+      s.run(0.25);
+      if (bot.z < wood.z - 1.5) passed = (i + 1) * 0.25;
+    }
+    expect(passed).toBeGreaterThan(0);
+    expect(passed).toBeLessThanOrEqual(2.5);
+    expect(wood.hp).toBe(wood.maxHp);
+  });
+
+  it("a bot leans toward the dais while it keeps its range", () => {
+    const s = scene(2, "classic", "duel", "pyra");
+    const [bot, foe] = s.units as [ChampionUnit, ChampionUnit];
+    immortal(foe);
+    // The enemy holds the middle; the bot starts at the far end of its range, where nothing but the lean moves it in.
+    place(foe, 0, 0);
+    place(bot, 4.6, 11.1);
+    const from = Math.hypot(bot.x, bot.z);
+    s.run(6);
+    expect(Math.hypot(bot.x, bot.z)).toBeLessThan(from - 1.5);
   });
 });

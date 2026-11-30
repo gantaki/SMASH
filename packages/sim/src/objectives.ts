@@ -18,10 +18,12 @@ export interface CenterHold {
 /**
  * The dais is held by a team while its champions are the only ones on it. Living champions count, by where their
  * centre is; companions do not, and neither does the training dummy (the range would never charge).
+ * The training range's lab has no dais: there the whole floor charges, so that what costs energy can be tried.
  */
 export function centerHold(state: MatchState): CenterHold {
   const radius = daisRadius(state);
-  const on = radius > 0 ? champions(state).filter((u) => !u.dead && u.controller !== "dummy" && Math.hypot(u.x, u.z) <= radius) : [];
+  const everywhere = radius <= 0 && state.config.mode === "training";
+  const on = radius > 0 || everywhere ? champions(state).filter((u) => !u.dead && u.controller !== "dummy" && (everywhere || Math.hypot(u.x, u.z) <= radius)) : [];
   const teams = new Set(on.map((u) => u.team));
   if (teams.size !== 1) return { team: -1, contested: teams.size > 1, holders: [] };
   return { team: on[0]!.team, contested: false, holders: on };
@@ -41,8 +43,13 @@ export function updateCenter(ctx: Ctx): void {
   for (const u of hold.holders) addEnergy(u, each);
 }
 
-/** Would the shard give this champion anything? One that would not is left lying. */
-export const shardUseful = (u: ChampionUnit, s: Shard): boolean => (s.kind === "health" ? u.hp < u.maxHp : u.energy < rules.energy.max);
+/**
+ * Can the champion use the whole of the shard? Only then does it take it: a shard is left lying by a champion that is
+ * missing less than it gives, so that one scratch does not let the side that is ahead walk a health shard away from
+ * the side that needs it, and nothing of a shard is ever wasted.
+ */
+export const shardUseful = (u: ChampionUnit, s: Shard): boolean =>
+  s.kind === "health" ? u.maxHp - u.hp >= rules.shards.health : rules.energy.max - u.energy >= rules.shards.energy;
 
 export function updateShards(ctx: Ctx): void {
   const { state, events } = ctx;

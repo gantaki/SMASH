@@ -77,7 +77,7 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
           <li>
             Away from the middle lie shards, from {rules.shards.firstAt} s on: walk over a green one for {rules.shards.health} health,
             a gold one for {rules.shards.energy} energy. One comes back {rules.shards.respawn} s after it is taken, and is left lying
-            by a fighter it would give nothing.
+            by a fighter who is missing less than it gives.
           </li>
           <li>
             Damage wears health down for good: a heal brings it back only to {rules.healCap.margin} above the lowest it has been this

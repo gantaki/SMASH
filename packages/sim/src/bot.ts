@@ -21,9 +21,10 @@ import { abilityBlocked, blocked, hasStatus } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { blocker, clearLine, obstaclePenetration, polylineDistance, wallBehind } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
+import { shardUseful } from "./objectives.ts";
 import { daisRadius } from "./surfaces.ts";
 import { visibleTo } from "./vision.ts";
-import { champions, companionOf, emptyInput, type BotState, type ChampionUnit, type Obstacle, type PlayerInput } from "./state.ts";
+import { champions, companionOf, emptyInput, type BotState, type ChampionUnit, type MatchState, type Obstacle, type PlayerInput, type Shard } from "./state.ts";
 
 const EDGE_MARGIN = 3.5;
 const OBSTACLE_MARGIN = 1.1;
@@ -49,10 +50,20 @@ const EX_VEIL_SLACK = 1.5;
 const HEARING = 2.5;
 /** How hard a bot outside the dais leans toward it (rules.energy.center): enough to drift there while it fights, not to walk off a fight. */
 const CENTER_PULL = 0.4;
-/** A bot goes for a shard that would help it from this close, and only while the enemy is at least `SHARD_SAFE` away. */
+/**
+ * A bot goes for a shard it can use from this close, and only while it is out of the fight: the enemy out of sight,
+ * or further than `SHARD_SAFE` and than the bot's own reach (`SHARD_DISENGAGED` past its keep range). Badly hurt
+ * (below `SHARD_HURT` of its health) it leaves a fight for a health shard once the enemy is `SHARD_SAFE` away.
+ * On its way it walks at the shard (`SHARD_PULL`) and what else it wanted only nudges it (`SHARD_REST`).
+ */
 const SHARD_REACH = 8;
 const SHARD_SAFE = 5;
-const SHARD_PULL = 1.6;
+const SHARD_DISENGAGED = 1.5;
+const SHARD_HURT = 0.4;
+const SHARD_PULL = 2;
+const SHARD_REST = 0.25;
+/** Going round what stands between a bot and a shard: how far clear of its end or its side the bot aims, beyond its own radius. */
+const ROUND_CLEARANCE = 0.8;
 /** Slots tried for offence, most valuable first. */
 const OFFENCE_ORDER: readonly AbilitySlot[] = ["ultimate", "q", "secondary", "mobility", "primary"];
 
@@ -62,6 +73,36 @@ interface Target {
   vx: number;
   vz: number;
   radius: number;
+}
+
+/**
+ * Where to walk to get to `goal`: straight at it when nothing stands in the way, otherwise at the nearer way round
+ * what does: past the end of a wall on the goal's side of it, or beside a pillar. Shards lie behind walls, so a
+ * straight line at one is a walk into the wall's face.
+ */
+function wayTo(state: MatchState, from: ChampionUnit, goal: Vec2): Vec2 {
+  const o = blocker(state, from, goal);
+  if (!o) return goal;
+  const clear = from.radius + ROUND_CLEARANCE;
+  let ways: Vec2[];
+  if (o.shape === "box") {
+    const co = Math.cos(o.rot);
+    const si = Math.sin(o.rot);
+    // The goal's side of the wall, in the wall's own frame (x along it, z across it).
+    const side = -(goal.x - o.x) * si + (goal.z - o.z) * co >= 0 ? 1 : -1;
+    const along = o.halfWidth + clear;
+    const across = side * (o.halfDepth + clear);
+    ways = [1, -1].map((end) => ({ x: o.x + end * along * co - across * si, z: o.z + end * along * si + across * co }));
+  } else {
+    const dx = goal.x - from.x;
+    const dz = goal.z - from.z;
+    const l = Math.hypot(dx, dz) || 1;
+    const r = o.radius + clear;
+    ways = [1, -1].map((s) => ({ x: o.x - ((s * dz) / l) * r, z: o.z + ((s * dx) / l) * r }));
+  }
+  const length = (w: Vec2) => Math.hypot(w.x - from.x, w.z - from.z) + Math.hypot(goal.x - w.x, goal.z - w.z);
+  const inside = ways.filter((w) => Math.hypot(w.x, w.z) < arena.radius - arena.wallMargin - from.radius);
+  return (inside.length ? inside : ways).reduce((a, w) => (length(w) < length(a) ? w : a));
 }
 
 function findSlot(b: ChampionUnit, pred: (a: Ability) => boolean): AbilitySlot | null {
@@ -166,7 +207,10 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   }
   // A wall stands between them (or hides the enemy): keep going round it the same way.
   const solid = blocker(state, b, p);
-  const walled = !sees || (!!solid && !breakable(solid));
+  // Only a bot whose basic attack is a shot can open what breaks (a crate, a wooden barrier, a raised wall): any
+  // other goes round it, as round concrete.
+  const shoots = kitAbility(b, "primary")?.kind === "projectile";
+  const walled = !sees || (!!solid && !(shoots && breakable(solid)));
   if (!walled) ai.strafeTime -= dt;
   if (ai.strafeTime <= 0) {
     ai.strafe = ai.strafe === 1 ? -1 : 1;
@@ -209,17 +253,21 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     fx -= (b.x / bc) * CENTER_PULL;
     fz -= (b.z / bc) * CENTER_PULL;
   }
-  // A shard close by that would give something, with the enemy not on top of the bot: go and take it. One whole
-  // shard's worth has to be missing, and the zone must not have passed over it.
-  const want = (s: (typeof state.shards)[number]): boolean =>
-    s.alive && (s.kind === "health" ? b.maxHp - b.hp >= rules.shards.health : rules.energy.max - b.energy >= rules.shards.energy) && Math.hypot(s.x, s.z) < lim + EDGE_MARGIN;
-  let shard: (typeof state.shards)[number] | null = null;
-  for (const s of state.shards) if (want(s) && (!shard || Math.hypot(s.x - b.x, s.z - b.z) < Math.hypot(shard.x - b.x, shard.z - b.z))) shard = s;
-  if (shard && d > SHARD_SAFE) {
-    const sd = Math.hypot(shard.x - b.x, shard.z - b.z);
-    if (sd < SHARD_REACH && sd > 0.05) {
-      fx += ((shard.x - b.x) / sd) * SHARD_PULL;
-      fz += ((shard.z - b.z) / sd) * SHARD_PULL;
+  // A shard close by that the bot can use, while it is out of the fight (or badly hurt and after health): go and
+  // take it, round whatever stands in the way. The zone must not have passed over it.
+  let shard: Shard | null = null;
+  for (const s of state.shards) {
+    if (!s.alive || !shardUseful(b, s) || Math.hypot(s.x, s.z) >= lim + EDGE_MARGIN) continue;
+    const hurt = s.kind === "health" && b.hp < b.maxHp * SHARD_HURT;
+    if (!(d > SHARD_SAFE && (hurt || !sees || d > profile.keepRange.max + SHARD_DISENGAGED))) continue;
+    if (!shard || Math.hypot(s.x - b.x, s.z - b.z) < Math.hypot(shard.x - b.x, shard.z - b.z)) shard = s;
+  }
+  if (shard && Math.hypot(shard.x - b.x, shard.z - b.z) < SHARD_REACH) {
+    const to = wayTo(state, b, shard);
+    const td = Math.hypot(to.x - b.x, to.z - b.z);
+    if (td > 0.05) {
+      fx = fx * SHARD_REST + ((to.x - b.x) / td) * SHARD_PULL;
+      fz = fz * SHARD_REST + ((to.z - b.z) / td) * SHARD_PULL;
     }
   }
   if (bc > lim) {
