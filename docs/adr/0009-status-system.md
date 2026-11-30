@@ -23,6 +23,10 @@ Status effects had grown one field at a time on the unit: `stun`, `slow` + `slow
 
    Considered and not taken: a headline plus a row of small tags for what lingers (nothing hidden, but two lines of text and a row over the head of every unit), a line with a bar per status (four statuses is a tower), coloured bars without words (the colours have to be learnt first). The owner chose the least noise on the screen over showing everything. An action that gives an immunity is tagged as that immunity (a brace reads IMMUNE), as the queries of decision 6 already say.
 
+## Later
+
+[ADR 0014](0014-status-modifiers-and-hooks.md) (November 2026) adds to this one: a stacking rule for what acts over time (`most`, in place of `replace` for burn and regen), modifiers and hooks as fields of the row, the model's visual as data, and six statuses. `silence` and `revealed`, listed below as unused, are in kits since then.
+
 ## Consequences
 
 - The refactor was checked to be behaviour-preserving: a 600-match bot batch (`pnpm sim:batch 40 normal`) gives byte-identical results before and after.
