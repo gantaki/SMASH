@@ -80,8 +80,8 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
             by a fighter it would give nothing.
           </li>
           <li>
-            Damage wears the health bar down for good: a heal brings health back only to {rules.healCap.margin} above the lowest it has
-            been this round (the striped end of the bar is gone). The orb and the shards are not held back by this.
+            Damage wears health down for good: a heal brings it back only to {rules.healCap.margin} above the lowest it has been this
+            round. The orb and the shards are not held back by this.
           </li>
           <li>
             At {arena.orb.spawnAt} s an orb appears in the middle. Whoever breaks it gets {arena.orb.reward.heal} health and{" "}
@@ -100,8 +100,8 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
             matters as much as your health.
           </li>
           <li>
-            The arena's walls and barriers never break. Crates can be pushed and thrown at the enemy; they break under blows and are
-            gone until the round ends.
+            Stone and concrete never break. Everything wooden does: a barrier is cover until it is chopped or shot down, crates can
+            also be pushed and thrown at the enemy. What breaks is gone until the round ends.
           </li>
           <li>
             Fog of war. Behind a concrete wall the enemy can't be seen: they vanish, and a mark stays briefly where they were last seen.

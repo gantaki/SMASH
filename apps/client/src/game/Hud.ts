@@ -1,8 +1,9 @@
 // In-match HUD: score, clock, vitals, ability slots, centre message. Plain DOM, updated every frame.
 
-import { ABILITY_SLOTS, HEALTH_BLOCK, STATUSES, getChampion, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
+import { ABILITY_SLOTS, ENERGY_TICK, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
 import { abilityBlocker, centerIncome, statusStrength, type ChampionUnit, type MatchState } from "@smash/sim";
 import { ABILITY_ART } from "../ui/art.ts";
+import { BlockBar } from "./render/blockBar.ts";
 import { ABILITY_ICONS, EX_KEY_LABEL, KEY_LABELS } from "../ui/icons.ts";
 
 /**
@@ -38,6 +39,7 @@ export class Hud {
   private messageTime = 0;
   private lastClock = "";
   private lastScore = "";
+  private lastVitals = "";
   private wasFull = false;
   /** Fired once each time the energy bar fills up. */
   onEnergyFull: (() => void) | null = null;
@@ -78,13 +80,15 @@ export class Hud {
       <div class="msg"></div>
       <div class="dock">
         <div class="vitals">
-          <div class="vbar hp"><i></i><u></u><em></em><span></span></div>
-          <div class="vbar en" style="--parts:${rules.energy.max / rules.energy.commandCost}"><i></i></div>
+          <div class="vbar hp"><div class="blks"></div><span></span></div>
+          <div class="vbar en" style="--ticks:${rules.energy.commandCost / ENERGY_TICK}"><div class="blks"></div></div>
         </div>
         <div class="slots">${slotHtml}</div>
         <div class="hint">${hint}</div>
       </div>`;
     this.q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    this.health = new BlockBar(this.q(".vbar.hp .blks"), true);
+    this.energy = new BlockBar(this.q(".vbar.en .blks"), false);
     for (const el of root.querySelectorAll<HTMLElement>(".slot")) {
       this.slots.set(el.dataset.slot as AbilitySlot, { el, text: el.querySelector<HTMLElement>(".cdt")!, last: "", blocker: null });
     }
@@ -123,31 +127,23 @@ export class Hud {
     this.messageTime = seconds;
   }
 
-  /** The amount (max health, or health + shield) the health bar's blocks were cut for. */
-  private cutFor = 0;
+  /** The health in equal blocks, as over the units (Overlay.ts), and the energy in parts of one command's cost. */
+  private readonly health: BlockBar;
+  private readonly energy: BlockBar;
 
   /** `exHeld`: the EX modifier is down, so the slots that would play their EX version show it. */
   update(state: MatchState, me: ChampionUnit, dt: number, exHeld = false): void {
     const champ = getChampion(me.champion);
-    // As over the units (Overlay.ts): a shield is a white stretch after the health, and the bar stands for both when they do not fit.
+    // As over the units (Overlay.ts): a shield is a white stretch after the health.
     const shield = statusStrength(me, "shield");
-    const whole = Math.max(me.maxHp, me.hp + shield);
-    this.q(".vbar.hp i").style.width = `${(me.hp / whole) * 100}%`;
-    const sh = this.q(".vbar.hp em");
-    sh.style.left = `${(me.hp / whole) * 100}%`;
-    sh.style.width = `${(shield / whole) * 100}%`;
-    // Health that no heal brings back this round (the heal cap, rules.healCap): the burnt-out end of the bar.
-    const lost = this.q(".vbar.hp u");
-    lost.style.left = `${(me.healCap / whole) * 100}%`;
-    lost.style.width = `${((me.maxHp - me.healCap) / whole) * 100}%`;
-    if (whole !== this.cutFor) {
-      this.q(".vbar.hp").style.setProperty("--blk", `${(HEALTH_BLOCK / whole) * 100}%`);
-      this.cutFor = whole;
+    this.health.update(me.hp, shield, me.maxHp, healthBlocks(me.maxHp));
+    const vitals = `${Math.ceil(me.hp)} / ${me.maxHp}${shield > 0 ? `  +${Math.ceil(shield)} shield` : ""}`;
+    if (vitals !== this.lastVitals) {
+      this.q(".vbar.hp span").textContent = vitals;
+      this.lastVitals = vitals;
     }
-    // The number after the slash is what the health can still be healed back to.
-    this.q(".vbar.hp span").textContent = `${Math.ceil(me.hp)} / ${Math.ceil(me.healCap)}${statusStrength(me, "shield") > 0 ? `  +${Math.ceil(statusStrength(me, "shield"))} shield` : ""}`;
     const full = me.energy >= rules.energy.max;
-    this.q(".vbar.en i").style.width = `${(me.energy / rules.energy.max) * 100}%`;
+    this.energy.update(me.energy, 0, rules.energy.max, rules.energy.max / rules.energy.commandCost);
     this.q(".vbar.en").classList.toggle("full", full);
     // Charging on the dais (rules.energy.center): the bar is lit a little for as long as it lasts.
     this.q(".vbar.en").classList.toggle("charging", !full && !me.dead && centerIncome(state, me) > 0);

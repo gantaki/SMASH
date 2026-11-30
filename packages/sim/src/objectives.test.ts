@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { ARENA_IDS, arena, arenas, getChampion, lab, playableChampions, rules, type ArenaId } from "@smash/content";
 import { TICK_DT, champions, createMatch, createRng, daisRadius, emptyInput, step, trainingCommand, type ChampionUnit, type MatchMode, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
-import { heal, hurt } from "./combat.ts";
+import { heal, hurt, knock } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { applyStatus } from "./status.ts";
 
@@ -294,5 +294,61 @@ describe("the heal cap", () => {
     s.run(rules.roundEndDelay + rules.countdown + 0.2);
     expect(a.hp).toBe(a.maxHp);
     expect(a.healCap).toBe(a.maxHp);
+  });
+});
+
+describe("wood", () => {
+  const barrier = (s: Scene) => s.state.obstacles.find((o) => o.kind === "wood" && o.z > 0)!;
+
+  it("a wooden barrier takes every hit that lands on it and is gone for the round when its health runs out", () => {
+    for (const id of ARENA_IDS) {
+      const s = scene(2, id);
+      const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+      const wood = barrier(s);
+      expect(wood.maxHp, id).toBeGreaterThan(0);
+      expect(wood.hp).toBe(wood.maxHp);
+      // Grakk on the middle's side of it, swinging into it; the other champion out of the way.
+      place(a, wood.x, wood.z - 1.6);
+      place(b, 14, -6);
+      s.inputs[0]!.aim = { x: wood.x, z: wood.z };
+      s.inputs[0]!.holdPrimary = true;
+      const first = s.run(1);
+      expect(of(first, "obstacleHit").some((e) => e.id === wood.id), id).toBe(true);
+      expect(wood.hp).toBeLessThan(wood.maxHp);
+      const rest = s.run(8);
+      expect(of(rest, "obstacleBreak").map((e) => e.id), id).toEqual([wood.id]);
+      expect(wood.alive).toBe(false);
+      // Nothing stands there any more: he walks through where it was.
+      s.inputs[0]!.holdPrimary = false;
+      s.inputs[0]!.move = { x: 0, z: 1 };
+      s.run(0.8);
+      expect(a.z, id).toBeGreaterThan(wood.z + 1);
+    }
+  });
+
+  it("a body slammed into a barrier damages it, and stone and concrete take nothing", () => {
+    const s = scene();
+    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+    const wood = barrier(s);
+    place(a, 0, 0);
+    place(b, wood.x, wood.z - 1.5);
+    knock(s.ctx, b, 0, 1, 3, 0.2, a);
+    const ev = s.run(0.4);
+    expect(of(ev, "slam").some((e) => e.unit === b.id)).toBe(true);
+    expect(wood.hp).toBe(wood.maxHp - rules.slam.structureDamage);
+    for (const o of s.state.obstacles) if (o.kind === "concrete" || o.kind === "stone" || o.kind === "spikes") expect(o.maxHp, o.kind).toBe(0);
+  });
+
+  it("is back whole in the next round", () => {
+    const s = scene();
+    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+    const wood = barrier(s);
+    wood.alive = false;
+    wood.hp = 0;
+    hurt(s.ctx, b, b.maxHp + 1, a);
+    s.run(rules.roundEndDelay + rules.countdown + 0.2);
+    expect(s.state.round).toBe(2);
+    expect(wood.alive).toBe(true);
+    expect(wood.hp).toBe(wood.maxHp);
   });
 });

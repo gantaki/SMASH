@@ -626,11 +626,9 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
       base.halfDepth = o.halfDepth;
       base.rot = o.rotDeg * DEG;
       base.radius = Math.hypot(o.halfWidth, o.halfDepth);
-    } else {
-      base.radius = o.radius;
-      // Only what is movable has health; what the arena is built of stands for the whole match (combat.ts).
-      if (o.kind === "crate") base.hp = base.maxHp = o.hp;
-    }
+    } else base.radius = o.radius;
+    // Wood has health (crates, barrels, wooden barriers); stone and concrete stand for the whole match (combat.ts).
+    if (o.kind === "crate" || o.kind === "wood") base.hp = base.maxHp = o.hp;
     return base;
   });
 }

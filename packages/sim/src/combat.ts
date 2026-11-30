@@ -508,10 +508,13 @@ function markSpecOf(u: ChampionUnit): OnHit["mark"] {
 
 // ---------- obstacles taking damage ----------
 
-/** What can be broken: crates and barrels (gone for the round) and walls raised by an ability. The arena's own structures stand. */
-export const breakable = (o: Obstacle): boolean => o.kind === "crate" || o.kind === "wall";
+/**
+ * What can be broken: everything wooden (crates, barrels and wooden barriers, gone for the round) and walls raised by
+ * an ability. Stone, concrete and spiked walls stand (ADR 0016).
+ */
+export const breakable = (o: Obstacle): boolean => o.kind === "crate" || o.kind === "wood" || o.kind === "wall";
 
-/** Crates and raised walls lose health and break; what the arena is built of takes nothing. A raised wall is taken off the field. */
+/** What can be broken loses health and breaks; stone and concrete take nothing. A raised wall is taken off the field. */
 export function damageObstacle(ctx: Ctx, o: Obstacle, damage: number): void {
   if (!o.alive || !fighting(ctx) || !breakable(o)) return;
   // A lit barrel is past caring: it is about to go.
@@ -551,7 +554,7 @@ export function hittables(ctx: Ctx, team: 0 | 1): Target[] {
 
 export const targetPos = (ctx: Ctx, t: Target): { x: number; z: number; radius: number } => (t === "orb" ? ctx.state.orb : t);
 
-/** Damages what can be broken within `radius` of a point: crates, barrels and raised walls. */
+/** Damages what can be broken within `radius` of a point: crates, barrels, wooden barriers and raised walls. */
 export function damageStructuresInArea(ctx: Ctx, x: number, z: number, radius: number, damage: number): void {
   for (const o of ctx.state.obstacles) {
     if (o.alive && obstacleDistance(o, x, z) < radius) damageObstacle(ctx, o, damage);

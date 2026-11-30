@@ -588,15 +588,19 @@ export interface Vec2Data {
 }
 
 /**
- * What an arena is built of does not break: concrete, stone, wood, spikes and bumpers stand for the whole match, so
- * the geometry a slam or an ambush is planned around is always there. Only what is movable (crates, barrels) or made
- * by an ability (a raised wall) has health.
+ * Stone and concrete do not break: pillars, concrete walls, spiked walls and bumpers stand for the whole match, so the
+ * geometry a slam or an ambush is planned around is always there. **Wood breaks** (ADR 0016): crates, barrels and
+ * wooden barriers have health and are gone for the rest of the round when it runs out. So does a wall raised by an
+ * ability.
  */
 export type ObstacleDef =
   /** Pillar. Blocks movement, projectiles and sight. */
   | { kind: "stone"; x: number; z: number; radius: number }
-  /** Low wooden barrier (oriented box): blocks movement and projectiles, not sight. rotDeg 0 = long side along x. */
-  | { kind: "wood"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number }
+  /**
+   * Low wooden barrier (oriented box): blocks movement and projectiles, not sight. rotDeg 0 = long side along x.
+   * It takes damage from whatever hits it and from a body slammed into it, and is gone for the round at 0 health.
+   */
+  | { kind: "wood"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number; hp: number }
   /**
    * Concrete wall (oriented box, taller than a champion). Blocks movement, projectiles and **sight**: an enemy behind
    * it is in the fog of war (rules.vision).
@@ -609,7 +613,7 @@ export type ObstacleDef =
   | { kind: "crate"; x: number; z: number; radius: number; hp: number; explosive?: boolean }
   /** Bumper (round): touching it kicks you away; a body shoved into it bounces off further instead of slamming (rules.bumper). */
   | { kind: "bumper"; x: number; z: number; radius: number }
-  /** Low spiked wall (oriented box): like wood, but a slam into it hurts more (rules.spikes). Does not block sight. */
+  /** Low spiked wall (an iron-bound beam, oriented box): low like a barrier, but it does not break, and a slam into it hurts more (rules.spikes). Does not block sight. */
   | { kind: "spikes"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number };
 
 /**
