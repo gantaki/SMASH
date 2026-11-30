@@ -11,7 +11,7 @@ import { angleDiff } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { companionOf, enemiesOf, type ChampionUnit, type Unit } from "./state.ts";
-import { abilityBlocked, blocked, endRoll, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
+import { abilityBlocked, blocked, drivenWalk, endRoll, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 const DEG = Math.PI / 180;
 
@@ -46,8 +46,10 @@ function walk(ctx: Ctx, u: ChampionUnit): void {
   const surface = surfaceAt(ctx.state, u.x, u.z);
   const top = getChampion(u.champion).stats.moveSpeed * tuning.moveSpeed * surface.speed;
   const speed = top * speedMultiplier(u);
-  const tx = u.move.x * speed;
-  const tz = u.move.z * speed;
+  // A status can walk the champion for its player (a fear: away from whoever caused it).
+  const move = drivenWalk(ctx.state, u) ?? u.move;
+  const tx = move.x * speed;
+  const tz = move.z * speed;
   const dx = tx - u.mvx;
   const dz = tz - u.mvz;
   const delta = Math.hypot(dx, dz);
@@ -368,7 +370,11 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     }
   }
 
-  if (!blocked(u, "turn")) {
+  const driven = u.forced || u.dead ? null : drivenWalk(state, u);
+  if (driven && (driven.x !== 0 || driven.z !== 0)) {
+    // Walked by a status, it looks where it is going, not where its player aims.
+    u.face += angleDiff(Math.atan2(driven.x, driven.z), u.face) * Math.min(1, dt * rules.movement.turnRate);
+  } else if (!blocked(u, "turn")) {
     const ax = u.aim.x - u.x;
     const az = u.aim.z - u.z;
     if (Math.hypot(ax, az) > 0.05) {

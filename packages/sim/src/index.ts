@@ -10,15 +10,20 @@ export { step, trainingCommand, type TrainingCommand } from "./match.ts";
 export { canAct, coneOnHit, companionPushOf, isReady } from "./abilities.ts";
 export {
   abilityBlocked,
+  abilityBlocker,
   blocked,
+  blockerOf,
   canReceive,
   currentSlow,
+  damageDealt,
   hasStatus,
   isInvulnerable,
   isMobility,
   isUnstoppable,
   setStatus,
+  sightRange,
   stanceAbility,
+  statFactor,
   statusOf,
   statusSlot,
   statusSpeedFactor,
@@ -27,7 +32,7 @@ export {
   type StatusEndReason,
 } from "./status.ts";
 export { blocker, clearLine, hitsSolid, obstacleDistance, obstaclePenetration, polylineDistance, reach, resolveSolid, tall, wallBehind } from "./geometry.ts";
-export { blocksSight, hiddenInGrass, pointVisibleTo, sightLine, veiledFrom, visibleTo, watchers } from "./vision.ts";
+export { blocksSight, eyeSees, hiddenInGrass, pointVisibleTo, sightLine, veiledFrom, visibleTo, watchers } from "./vision.ts";
 export { floorTiles, tileAt, type FloorTile } from "./floor.ts";
 export { labOn, layoutIdOf, padsOf, portalsOf, surfaceAt, surfaceOfTile, tileFlow, type LayoutId } from "./surfaces.ts";
 export { shoveOutcome, type ShoveOutcome } from "./preview.ts";

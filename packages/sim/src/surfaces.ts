@@ -5,7 +5,7 @@
 
 import { arenas, lab, rules, surfaces, type ArenaId, type JumpPadDef, type LayoutConfig, type ObstacleDef, type PortalDef, type RiftDef, type SurfaceDef, type SurfaceKind, type SurfacePatch } from "@smash/content";
 import { cancelCast, knock, movable } from "./combat.ts";
-import { applyStatus, hasStatus, removeStatus, statusOf } from "./status.ts";
+import { applyStatus, hasStatus, removeStatus } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { floorTiles, tileAt, wallPenetration } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
@@ -99,15 +99,10 @@ export function updateSurfaces(ctx: Ctx): void {
     if (u.kind === "champion") {
       if (s.douse && hasStatus(u, "burn")) removeStatus(ctx, u, "burn", "cleansed");
       if (s.burn) {
-        const burning = statusOf(u, "burn");
-        if (!burning) applyStatus(ctx, u, { id: "burn", duration: s.burn.duration, amount: s.burn.dps });
-        else {
-          // The floor takes the burn over: what it deals from now on is nobody's credit.
-          burning.time = Math.max(burning.time, s.burn.duration);
-          burning.total = Math.max(burning.total, burning.time);
-          burning.amount = Math.max(burning.amount, s.burn.dps);
-          burning.source = -1;
-        }
+        // Put on afresh every tick it is stood on. A burn's own stacking rule (statuses.ts, "most") does the rest: a
+        // heavier burn an enemy left stays that enemy's until the floor's has more left to deal, and from then on the
+        // damage is nobody's credit. The clock of the ticks is not reset.
+        applyStatus(ctx, u, { id: "burn", duration: s.burn.duration, amount: s.burn.dps });
       }
     }
     if (s.flow && !u.forced) {

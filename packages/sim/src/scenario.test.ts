@@ -981,6 +981,26 @@ describe("companions are summoned", () => {
     expect(of(s.run(0.2), "companionSummon")).toHaveLength(1);
     expect(hound.command.kind).toBe("pounce");
   });
+
+  it("the Hound's pounce roots its prey and has its scent: seen through steam for as long as it bites", () => {
+    const s = scene("grakk", "gochu", { companions: true });
+    place(s.a, -4.5, 13);
+    place(s.b, -4.5, 6);
+    s.a.energy = rules.energy.max;
+    s.press(0, "companion", s.b.x, s.b.z);
+    s.run(1.2);
+    expect(hasStatus(s.b, "revealed")).toBe(true);
+    expect(statusTime(s.b, "revealed")).toBeGreaterThan(1.5);
+    // The crab goes into its steam with the Hound called off and Grakk far away: still seen.
+    const pet = companionOf(s.state, s.a)!;
+    Object.assign(pet, { dead: true, respawn: 99 });
+    s.b.status.root = undefined;
+    s.press(1, "q", 0, 0);
+    s.run(0.1);
+    expect(hasStatus(s.b, "veil")).toBe(true);
+    expect(veiledFrom(s.state, s.a.team, s.b)).toBe(false);
+    expect(visibleTo(s.state, s.a.team, s.b)).toBe(true);
+  });
 });
 
 describe("2v2", () => {
@@ -1500,7 +1520,7 @@ describe("Lune", () => {
     expect(pet.dead).toBe(true);
   });
 
-  it("Maelstrom drags enemies to its middle, then bursts and roots them", () => {
+  it("Maelstrom drags enemies to its middle, then bursts, roots and silences them", () => {
     const s = scene("lune", "grakk");
     place(s.a, -4.5, 13);
     place(s.b, -4.5 + 3, 5);
@@ -1511,6 +1531,15 @@ describe("Lune", () => {
     expect(Math.abs(s.b.x + 4.5)).toBeLessThan(1);
     expect(s.b.hp).toBe(s.b.maxHp - maelstrom.onHit.damage);
     expect(hasStatus(s.b, "root")).toBe(true);
+    // Silenced a little longer than rooted: no Counter to answer what she cashes in, but the axe still swings.
+    expect(statusTime(s.b, "silence")).toBeGreaterThan(statusTime(s.b, "root"));
+    s.run(statusTime(s.b, "root") + TICK_DT);
+    s.press(1, "q", s.a.x, s.a.z);
+    s.run(0.05);
+    expect(hasStatus(s.b, "counter")).toBe(false);
+    s.press(1, "primary", s.a.x, s.a.z);
+    s.run(0.05);
+    expect(s.b.cast?.slot).toBe("primary");
   });
 });
 

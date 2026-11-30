@@ -12,7 +12,9 @@ import {
   applyStatus,
   barbStacks,
   applyStatuses,
+  breakOnDamage,
   clearStatuses,
+  damageDealt,
   damageTaken,
   endRoll,
   hasStatus,
@@ -93,6 +95,9 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   const creditId = credit?.id ?? -1;
   const dot = !!opts.dot;
   const origin = opts.from ? { fromX: opts.from.x, fromZ: opts.from.z } : {};
+  // A weakened unit's own blows land lighter, on whatever they land. What it has already set going (a burn, a zone,
+  // a slam) is not a blow of its own any more.
+  if (source && !dot) damage *= damageDealt(source);
 
   if (target === "orb") {
     const orb = state.orb;
@@ -121,6 +126,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   if (target.kind === "companion") {
     target.revealUntil = until;
     target.hp -= damage;
+    breakOnDamage(ctx, target);
     events.push({ t: "damage", target: target.id, targetKind: "companion", source: creditId, amount: damage, absorbed: 0, reduced, x: target.x, z: target.z, dot, ...origin });
     if (credit && credit.team !== target.team) addEnergy(credit, damage * rules.energy.perCompanionDamage);
     if (target.hp <= 0) companionDie(ctx, target, credit);
@@ -149,6 +155,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // A direct hit or a blow shows where a veiled champion is; burns and zones do not. The ambush it was saving goes with it.
   if ((!dot || opts.blow) && hasStatus(target, "veil")) breakVeil(ctx, target, true);
   target.hp -= damage;
+  breakOnDamage(ctx, target);
   target.revealUntil = until;
   target.lastHurtAt = state.roundTime;
   events.push({ t: "damage", target: target.id, targetKind: "champion", source: creditId, amount: damage, absorbed, reduced, x: target.x, z: target.z, dot, ...origin });
