@@ -28,6 +28,8 @@ export type SimEvent =
   | { t: "burstShot"; unit: number; slot: AbilitySlot; abilityId: string; aimX: number; aimZ: number }
   | { t: "projectileSpawn"; id: number; owner: number; abilityId: string | null; x: number; z: number }
   | { t: "projectileEnd"; id: number; x: number; z: number; reason: ProjectileEndReason; heavy: boolean; abilityId: string | null; team: 0 | 1 }
+  /** A piercing projectile went through something at (x, z) (a unit, a crate, a wood barrier) and flies on. */
+  | { t: "projectilePierce"; id: number; x: number; z: number; abilityId: string | null; team: 0 | 1 }
   | { t: "groundSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "groundBurst"; id: number; x: number; z: number; radius: number; abilityId: string; falling: boolean }
   | { t: "zoneSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }
@@ -98,7 +100,7 @@ export type SimEvent =
   | { t: "companionWell"; unit: number; x: number; z: number; radius: number; duration: number }
   | { t: "companionCommand"; unit: number; x: number; z: number }
   | { t: "companionAttack"; unit: number; target: number; heavy: boolean; x: number; z: number }
-  | { t: "companionInteract"; kind: "split" | "pullCaster"; unit: number; x: number; z: number }
+  | { t: "companionInteract"; kind: "split" | "pullCaster" | "nudge" | "detonate"; unit: number; x: number; z: number }
   | { t: "energy"; unit: number; amount: number }
   | { t: "obstacleHit"; id: number; kind: ObstacleKind; x: number; z: number }
   | { t: "obstacleBreak"; id: number; kind: ObstacleKind; x: number; z: number }
@@ -118,6 +120,14 @@ export type SimEvent =
   | { t: "rollEnd"; unit: number; x: number; z: number }
   /** A bristling champion answered a hit in its guarded arc with a volley toward (aimX, aimZ). */
   | { t: "retaliate"; unit: number; x: number; z: number; aimX: number; aimZ: number; abilityId: string }
+  /** A mine (the `chase` command) is armed: it lies awake at (x, z) for `fuse` seconds, with this reach. */
+  | { t: "companionArmed"; unit: number; x: number; z: number; acquireRadius: number; fuse: number }
+  /** A mine picked its prey and runs at it. */
+  | { t: "companionChase"; unit: number; target: number }
+  /** A mine was kicked on by its owner and flies along (dx, dz). */
+  | { t: "companionKick"; unit: number; x: number; z: number; dx: number; dz: number }
+  /** A mine blew up at (x, z). */
+  | { t: "companionBlast"; unit: number; x: number; z: number; radius: number }
   /** A charge caught `target` and is carrying it along. */
   | { t: "dashHit"; unit: number; target: number; abilityId: string }
   | { t: "crateBump"; id: number; x: number; z: number }

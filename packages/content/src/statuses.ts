@@ -40,7 +40,9 @@ export type StatusId =
   | "counter"
   | "veil"
   | "hover"
-  | "bristle";
+  | "bristle"
+  // ...and one that comes with a magazine (ProjectileAbility.magazine) instead of an ability kind
+  | "reload";
 
 /**
  * - control: crowd control. Ignored by an unstoppable unit (status `unstoppable`, a brace, an unstoppable channel).
@@ -226,6 +228,13 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * off and are answered with a volley. Cannot attack or cast; walks at the ability's moveMultiplier, turns slowly.
    */
   bristle: { category: "stance", stacking: "replace", blocks: { abilities: true, basic: true }, label: "spines", color: "#ff6b8b", rank: 3 },
+  /**
+   * ProjectileAbility.magazine: the drum is empty and being filled. No basic attack until it is; everything else works.
+   * Put on by the sim when the last round is fired, for the magazine's `reload`; a recoil that `reloads` takes it off.
+   * A stance in the sense that it belongs to a slot (the basic attack) and nothing but its own rule ends it early: no
+   * cleanse, no immunity.
+   */
+  reload: { category: "stance", stacking: "replace", blocks: { basic: true }, mote: "body", label: "reload", color: "#c9a53c", rank: 3 },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */

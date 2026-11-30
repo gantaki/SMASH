@@ -20,15 +20,25 @@ const validOnHit = (h: OnHit, where = "onHit") => {
   expect(h.damage).toBeGreaterThanOrEqual(0);
   for (const s of h.status ?? []) validStatus(s, where);
   if (h.knockback) expect(h.knockback.duration).toBeGreaterThan(0);
+  // A shove that fades with distance fades from its full strength down, between two distances that are apart.
+  const f = h.knockback?.falloff;
+  if (f) {
+    expect(f.to, where).toBeGreaterThan(f.from);
+    expect(f.min, where).toBeGreaterThan(0);
+    expect(f.min, where).toBeLessThan(h.knockback!.distance);
+  }
 };
 
 const onHits = (a: Ability): OnHit[] => {
   switch (a.kind) {
     case "projectile":
+      return a.burst?.last ? [a.onHit, a.burst.last] : [a.onHit];
     case "nova":
     case "brace":
     case "smash":
       return [a.onHit];
+    case "recoil":
+      return [a.cone.onHit];
     case "groundAoe":
       return a.leaveZone ? [a.onHit, a.leaveZone.onTick] : [a.onHit];
     case "scurry":
@@ -84,8 +94,10 @@ describe("champion content", () => {
         // New ability kinds get added to these lists together with the kind.
         expect(["projectile", "cone", "smash"], primary!.id).toContain(primary!.kind);
         expect(["projectile", "cone", "wall"], secondary!.id).toContain(secondary!.kind);
-        expect(["blink", "leap", "dash", "scurry", "roll", "hover"], mobility!.id).toContain(mobility!.kind);
-        expect(q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle", q!.id).toBe(true);
+        expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil"], mobility!.id).toContain(mobility!.kind);
+        // A buff that throws off what holds the caster (a cleanse) defends too: it is the answer to a snare or a pin.
+        const purge = q!.kind === "buff" && !!q!.cleanse;
+        expect(q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge, q!.id).toBe(true);
         expect(c.abilities.companion!.kind).toBe("companionCommand");
       });
 
@@ -95,7 +107,7 @@ describe("champion content", () => {
         const NO_SHOVE: Record<string, string> = {};
         const shoves = (h: OnHit) => h.knockback !== undefined || h.pull !== undefined;
         const cmd = c.companion!.command;
-        const companion = cmd.kind === "roll" || cmd.kind === "pounce" ? shoves(cmd.onHit) : cmd.kind === "post" && !!cmd.launch && shoves(cmd.launch.onHit);
+        const companion = cmd.kind === "roll" || cmd.kind === "pounce" || cmd.kind === "chase" ? shoves(cmd.onHit) : cmd.kind === "post" && !!cmd.launch && shoves(cmd.launch.onHit);
         // An EX version counts: Grakk's one shove is his Felling Axe.
         const moves = companion || ABILITY_SLOTS.some((slot) => versions(c.abilities[slot]!).some((a) => onHits(a).some(shoves)));
         expect(moves, c.id).toBe(!(c.id in NO_SHOVE));
@@ -153,6 +165,13 @@ describe("champion content", () => {
           onHits(a).forEach((h) => validOnHit(h, a.id));
           for (const st of a.self ?? []) validStatus(st, `${a.id} self`);
           if (a.kind === "buff") for (const st of a.status) validStatus(st, a.id);
+          if (a.kind === "buff" && a.spendsMagazine) {
+            // What it spends has to be in the kit, and its statuses are written for a full drum.
+            const drum = c.abilities.primary!.kind === "projectile" ? c.abilities.primary!.magazine : undefined;
+            expect(drum, a.id).toBeDefined();
+            expect(a.spendsMagazine.perRound, a.id).toBeGreaterThan(0);
+            for (const st of a.status) expect(st.duration, a.id).toBeCloseTo(a.spendsMagazine.perRound * drum!.rounds);
+          }
           if (a.kind === "projectile") {
             expect(a.range).toBeLessThan(arena.radius * 2);
             // A projectile must not skip over a champion between two ticks.
@@ -163,6 +182,40 @@ describe("champion content", () => {
             expect(fan.spreadDeg, a.id).toBeGreaterThan(0);
             // At most once round: two projectiles of a fan never fly the same way.
             expect(fan.count * fan.spreadDeg, a.id).toBeLessThanOrEqual(360);
+          }
+          if (a.kind === "projectile" && a.magazine) {
+            expect(a.magazine.rounds, a.id).toBeGreaterThan(1);
+            expect(a.magazine.reload, a.id).toBeGreaterThan(0);
+            // Topping up by waiting is never quicker than emptying the drum and reloading.
+            expect(a.magazine.idle, a.id).toBeGreaterThanOrEqual(a.magazine.reload);
+            // A drum that runs hotter: a number for every round, the first the ability's own, never cooler than the one before.
+            const heat = a.magazine.damage;
+            if (heat && !a.unload) {
+              expect(heat, a.id).toHaveLength(a.magazine.rounds);
+              expect(heat[0], a.id).toBe(a.onHit.damage);
+              for (let k = 1; k < heat.length; k++) expect(heat[k]!, a.id).toBeGreaterThanOrEqual(heat[k - 1]!);
+            }
+          }
+          if (a.kind === "projectile" && a.pierce) {
+            expect(a.pierce.count, a.id).toBeGreaterThan(0);
+            // The last thing it reaches is still hit for something.
+            expect(a.onHit.damage - a.pierce.count * a.pierce.damageLoss, a.id).toBeGreaterThan(0);
+          }
+          const through = a.kind === "projectile" ? a.throughCompanion : undefined;
+          // A shot that knocks a mine on or sets it off needs a mine to do it to.
+          if (through?.kind === "nudge" || through?.kind === "detonate") expect(c.companion!.command.kind, a.id).toBe("chase");
+          if (a.kind === "projectile" && a.unload) {
+            // Every round left flies at once: the fan is the full drum.
+            expect(a.fan?.count, a.id).toBe(a.magazine?.rounds);
+            expect(a.burst, a.id).toBeUndefined();
+          }
+          if (a.kind === "recoil") {
+            expect(a.distance, a.id).toBeGreaterThan(0);
+            expect(a.duration, a.id).toBeGreaterThan(0);
+            expect(a.cone.halfAngleDeg, a.id).toBeLessThan(90);
+            // What it refills or kicks on has to be in the kit.
+            if (a.reloads) expect(c.abilities.primary!.kind === "projectile" && !!c.abilities.primary!.magazine, a.id).toBe(true);
+            if (a.kicksCompanion) expect(c.companion!.command.kind === "chase" && !!c.companion!.command.kick, a.id).toBe(true);
           }
           if (a.kind === "roll") {
             expect(a.guard, a.id).toBeGreaterThan(0);
@@ -199,6 +252,16 @@ describe("champion content", () => {
         }
         const cmd = c.companion!.command;
         if (cmd.kind === "roll") expect(cmd.windup, c.companion!.id).toBeGreaterThan(0);
+        // A mine lies in plain sight before it wakes, for longer than the shortest wind-up of a shove, and its reach
+        // is no more than the fastest champion walks in that time: whoever walks away at once is out of it. Its blast
+        // is smaller than its reach, so a mine that picked nobody hurts nobody who kept that distance.
+        if (cmd.kind === "chase") {
+          expect(cmd.armTime, c.companion!.id).toBeGreaterThan(REACTION_TO_SHOVE);
+          const fastest = Math.max(...playableChampions.map((p) => p.stats.moveSpeed));
+          expect(cmd.acquireRadius, c.companion!.id).toBeLessThanOrEqual(cmd.armTime * fastest);
+          expect(cmd.radius, c.companion!.id).toBeLessThan(cmd.acquireRadius);
+          expect(cmd.fuse, c.companion!.id).toBeGreaterThan(0);
+        }
         // A resting companion knocked on shoves without curling up first: the blow that sends it is the warning.
         for (const slot of ABILITY_SLOTS) {
           const a = c.abilities[slot]!;

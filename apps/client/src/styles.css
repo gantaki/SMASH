@@ -191,6 +191,34 @@ body,
     animation: none;
   }
 }
+/* The rounds of a drum (ProjectileAbility.magazine), over the health bar: lit while they are in it. Everyone counts them. */
+.hb .ammo {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+  margin-bottom: 3px;
+}
+.hb .ammo i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.7);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.75);
+}
+.hb .ammo i.on {
+  background: #f0cf78;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.75),
+    0 0 5px rgba(240, 207, 120, 0.7);
+}
+/* A hot round (a drum that hits harder as it empties): white-hot and a little bigger while it is in the drum. */
+.hb .ammo i.hot.on {
+  background: #fff6d8;
+  transform: scale(1.25);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.75),
+    0 0 7px 1px rgba(255, 214, 120, 0.95);
+}
 /* Cast bar: every wind-up is visible above the caster. */
 .hb .cast {
   height: 5px;
@@ -618,6 +646,34 @@ body.killcam .hud .hurt {
   font: 700 16px Rubik, sans-serif;
   color: #fff;
   text-shadow: 0 1px 3px #000;
+}
+/* The same rounds in the drum's own slot. */
+.slot .ammo {
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: 0;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  pointer-events: none;
+}
+.slot .ammo i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.75);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.8);
+}
+.slot .ammo i.on {
+  background: #f0cf78;
+}
+.slot .ammo i.hot.on {
+  background: #fff6d8;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.8),
+    0 0 5px rgba(255, 214, 120, 0.95);
 }
 .slot kbd {
   position: absolute;

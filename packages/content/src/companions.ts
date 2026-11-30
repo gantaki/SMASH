@@ -155,3 +155,35 @@ export const hoglet: CompanionDef = {
   spiked: true,
   color: "#c9b48a",
 };
+
+/**
+ * Tally's clockwork mine: thrown, it lies for half a second, then runs at whoever is near and goes off.
+ * Small and fragile on purpose: shooting it before it wakes is the answer to it.
+ */
+export const ticker: CompanionDef = {
+  id: "ticker",
+  name: "Ticker",
+  hp: 30,
+  radius: 0.4,
+  // Running at its prey: as fast as the fastest champions walk. Them it does not catch; the slower ones it gains on
+  // by a step a second, so what it mostly does is make its prey keep walking until the fuse is out.
+  moveSpeed: 6.5,
+  // Thrown, not walked: it is in the air for less than half a second.
+  commandSpeed: 20,
+  flying: false,
+  follow: { angleDeg: 0, distance: 0.9 },
+  attack: { kind: "none" },
+  command: {
+    kind: "chase",
+    maxRange: 9,
+    armTime: 0.5,
+    acquireRadius: 3,
+    fuse: 3,
+    radius: 2.2,
+    onHit: { damage: 12, knockback: { distance: 3, duration: 0.2 } },
+    structureDamage: 40,
+    // Kicked on by the Kickback: straight ahead, faster than a walk, and it goes off on the first foe in its way.
+    kick: { distance: 6, speed: 22 },
+  },
+  color: "#d9b358",
+};

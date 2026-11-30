@@ -8,6 +8,7 @@ import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
 import { unitTag } from "./render/statusTags.ts";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL, KEY_LABELS } from "../ui/icons.ts";
+import { hotRound } from "./render/Overlay.ts";
 
 /**
  * Motes of light around the ultimate's slot while it is ready: where each starts (% of the box around the slot), how
@@ -34,6 +35,9 @@ interface SlotView {
   el: HTMLElement;
   text: HTMLElement;
   last: string;
+  /** The rounds of a drum (ProjectileAbility.magazine), one pip each, and how many are lit now. */
+  ammo: HTMLElement[];
+  ammoShown: number;
   /** The status striking the slot through right now (its colour is on the element), or null. */
   blocker: StatusId | null;
   /** What a press would cost, as plates over the slot (one per command's cost), and the cost they were cut for. */
@@ -109,8 +113,11 @@ export class Hud {
         const exTitle = a.ex ? `&#10;${EX_KEY_LABEL} + ${KEY_LABELS[s]}: ${a.ex.name} (${a.ex.energyCost} energy): ${richToPlain(a.ex.description)}` : "";
         // What the button costs is drawn over it as plates of the energy bar (one for a command or an EX, four for the ultimate).
         const cost = a.energyCost || a.ex?.energyCost ? `<span class="cost" hidden></span>` : "";
+        // A drum shows its rounds in the slot, as over the champion's head.
+        const mag = a.kind === "projectile" ? a.magazine : undefined;
+        const ammo = mag ? `<span class="ammo">${Array.from({ length: mag.rounds }, (_, i) => `<i${hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("")}</span>` : "";
         return `<div class="slot${tier}" data-slot="${s}" style="--c:${a.color}" title="${a.name}: ${richToPlain(a.description)}${exTitle}">
-          ${icon}<i class="cdv"></i><span class="cdt"></span>${ex}${cost}<kbd>${KEY_LABELS[s]}</kbd></div>`;
+          ${icon}<i class="cdv"></i><span class="cdt"></span>${ammo}${ex}${cost}<kbd>${KEY_LABELS[s]}</kbd></div>`;
       })
       .join("");
     const hint = online
@@ -148,7 +155,17 @@ export class Hud {
     }
     for (const el of root.querySelectorAll<HTMLElement>(".slot")) {
       const costEl = el.querySelector<HTMLElement>(".cost");
-      this.slots.set(el.dataset.slot as AbilitySlot, { el, text: el.querySelector<HTMLElement>(".cdt")!, last: "", blocker: null, costEl, cost: costEl ? new BlockBar(costEl, false) : null, price: -1 });
+      this.slots.set(el.dataset.slot as AbilitySlot, {
+        el,
+        text: el.querySelector<HTMLElement>(".cdt")!,
+        last: "",
+        blocker: null,
+        costEl,
+        cost: costEl ? new BlockBar(costEl, false) : null,
+        price: -1,
+        ammo: [...el.querySelectorAll<HTMLElement>(".ammo i")],
+        ammoShown: -1,
+      });
     }
     const motes = document.createElement("span");
     motes.className = "motes";
@@ -268,7 +285,9 @@ export class Hud {
       view.el.classList.toggle("casting", me.cast?.slot === slot);
       // A status forbids the button (a silence, a disarm, a ground, a stance): struck through in that status's colour,
       // so a press that does nothing is explained before it is made.
-      const blocker = me.dead ? null : abilityBlocker(me, slot, a);
+      // A buff paid for with the drum cannot start on an empty one: struck through like the basic attack beside it.
+      const dry = a.kind === "buff" && !!a.spendsMagazine && me.ammo <= 0;
+      const blocker = me.dead ? null : (abilityBlocker(me, slot, a) ?? (dry ? "reload" : null));
       view.el.classList.toggle("blocked", !!blocker);
       if (blocker !== view.blocker) {
         if (blocker) view.el.style.setProperty("--bar", STATUSES[blocker].color);
@@ -296,6 +315,10 @@ export class Hud {
       if (view.last !== text) {
         view.text.textContent = text;
         view.last = text;
+      }
+      if (view.ammo.length && view.ammoShown !== me.ammo) {
+        view.ammo.forEach((pip, i) => pip.classList.toggle("on", i < me.ammo));
+        view.ammoShown = me.ammo;
       }
     }
 
