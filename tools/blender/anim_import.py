@@ -389,33 +389,34 @@ CONFIGS = {
     "tally": {
         "height": 2.3,
         "mirror": False,
-        "texture": 1024,
+        # The face is a small island of the atlas: shipped at 2048 (from Meshy's 4096) so it keeps its ink lines.
+        "texture": 2048,
         "blend": 0.06,
         # The revolver hangs from her right hand along the forearm in the reference, which is already how it points
-        # with the arm held out: the zone (the gun's barrel and grip, left of her right thigh at hand height) rides the
+        # with the arm held out: the zone (the gun and the fist, left of her right thigh at hand height) rides the
         # hand rigid with no turn, so the barrel does not bend with the fingers or the thigh. Every library clip used
-        # shoots or gestures with the right hand, so nothing is mirrored. The barrel (under y 0.745, where the mesh has a
-        # gap between it and the fist) rides a helper copy of the hand, so it is put away while the rifle is out; the
-        # grip, frame and cylinder stay in the fist, rigid on the hand. The rig has no finger bones, the fingers wrap the
-        # frame down to about y 0.77, and the auto-rig gave them to the hand: a cut at 0.795 already folded the
-        # fingertips into the wrist (spikes in the close-ups), so the cut stays in the gap. It is hard (blend 0 on that
-        # rule, from both sides): a vertex at the border split between the hand and the helper would be pulled into
-        # the wrist when the helper folds.
+        # shoots or gestures with the right hand, so nothing is mirrored. The fingers close on the grip from y 0.88 down
+        # to about 0.815; below them hang the cylinder (0.76-0.80) and the barrel (to 0.595). Everything under y 0.805
+        # rides a helper copy of the hand, so the gun is put away while the rifle is out; the grip stays in the fist,
+        # rigid on the hand. The cut is hard (blend 0 on that rule, from both sides): a vertex at the border split
+        # between the hand and the helper would be pulled into the wrist when the helper folds. The duster's front edge
+        # stays right of x -0.31 at these heights, outside both zones.
         "helpers": [{"name": "Revolver", "parent": "RightHand", "hidden": ["aim", "kick"]}],
         "props": [
-            {"bone": "RightHand", "zones": [[("x", "<", -0.33), ("y", "<", 0.87), ("y", ">", 0.745, 0)]], "blend": 0.02},
-            {"bone": "Revolver", "zones": [[("x", "<", -0.33), ("y", "<", 0.745, 0), ("y", ">", 0.58)]], "blend": 0.005},
+            {"bone": "RightHand", "zones": [[("x", "<", -0.325), ("y", "<", 0.87), ("y", ">", 0.805, 0)]], "blend": 0.02},
+            {"bone": "Revolver", "zones": [[("x", "<", -0.345), ("y", "<", 0.805, 0), ("y", ">", 0.58)]], "blend": 0.005},
         ],
         # The portrait's lever-action rifle, made apart (rifle/reference.png redrawn from the portrait, image-to-3D,
         # rifle/rifle.glb): slung across her back as in the portrait, the muzzle up past her left shoulder and the
-        # butt at her right hip, behind the duster's back (rearmost at -0.11 to -0.16 from the waist to the hat brim);
-        # in the Longshot and Drumfire clips a second copy is shouldered instead, gripped at the receiver by the right
+        # butt at her right hip, behind the duster's back (rearmost at -0.11 to -0.15 at the waist) and over the hair
+        # that falls down her upper back (rearmost -0.21 at y 1.30-1.45): leaning back 7 degrees, the butt rests on the
+        # coat and the muzzle clears the hair; in the Longshot and Drumfire clips a second copy is shouldered instead, gripped at the receiver by the right
         # hand and laid toward the left palm as the aim clip's last frame holds them, and the back copy is put away.
         "carry": [
             {
-                "name": "RifleBack", "parent": "Spine01", "hidden": ["aim", "kick"],
+                "name": "RifleBack", "parent": "Spine02", "hidden": ["aim", "kick"],
                 "file": "rifle/rifle.glb", "tip": -1, "tris": 1500, "texture": 512, "length": 0.76, "anchor": 0.5,
-                "at": {"point": (0.0, 1.12, -0.17), "dir": (0.3, 0.95, 0.0), "up": (-0.95, 0.3, 0.0)},
+                "at": {"point": (0.0, 1.16, -0.14), "dir": (0.3, 0.95, 0.0), "up": (-0.95, 0.3, 0.0)},
             },
             {
                 "name": "RifleHand", "parent": "RightHand", "shown": ["aim", "kick"],
@@ -460,9 +461,23 @@ CONFIGS = {
         # reaction stands turned 58 degrees to her right throughout (measured on the pelvis): `yaw` faces it ahead, for
         # the hit and the kickback alike; the kickback first holds the gun out (the blast) and is thrown back from it.
         # The kick (a Longshot or Drumfire shot) snaps the chest back and the forearms up over a frame and recovers.
-        # The fist pump bows her head down to the fists: a lean back keeps the face up through it.
+        # The fist pump bows her head down to the fists: a lean back keeps the face up through it. Idle_8 holds the
+        # head bowed 23 degrees and turned 37 to her left of the hips, so the brim hides the face: the neck and head
+        # (shared equally) lift it to about level and turn it ahead (measured on the head bone; the idle's glance
+        # around at frames 80-112 stays). The rifle hold sights down the barrel with the head pitched 40 degrees
+        # down, which hides the face under the brim and swings the hair over it: lifted 15 over the aim's wind-up and
+        # kept through the kick.
         "adjust": {
-            "idle": {"yaw": 35, "plant": 0.05},
+            "idle": {
+                "yaw": 35,
+                "bend": [
+                    ("neck", (1, 0, 0), -11, [(0, 1)]),
+                    ("Head", (1, 0, 0), -11, [(0, 1)]),
+                    ("neck", (0, 1, 0), -17, [(0, 1)]),
+                    ("Head", (0, 1, 0), -17, [(0, 1)]),
+                ],
+                "plant": 0.05,
+            },
             "walk": {"loop": True, "plant": 0.15},
             "run": {"loop": True, "plant": 0.1},
             "shot": {
@@ -485,11 +500,20 @@ CONFIGS = {
                 "ease": (5, 10),
                 "plant": 0.05,
             },
-            "aim": {"yaw": -189, "ease": (12, 0), "plant": 0.05},
+            "aim": {
+                "yaw": -189,
+                "bend": [("neck", (1, 0, 0), -8, [(60, 0), (72, 1)]), ("Head", (1, 0, 0), -8, [(60, 0), (72, 1)])],
+                "ease": (12, 0),
+                "plant": 0.05,
+            },
             "kick": {
                 "yaw": -189,
                 "lean": (-16, [(60, 0), (61, 1), (63, 0.8), (69, 0)]),
-                "bend": ("RightForeArm", (1, 0, 0), 6, [(60, 0), (61, 1), (63, 0.6), (68, 0)]),
+                "bend": [
+                    ("RightForeArm", (1, 0, 0), 6, [(60, 0), (61, 1), (63, 0.6), (68, 0)]),
+                    ("neck", (1, 0, 0), -8, [(60, 1), (72, 1), (80, 0)]),
+                    ("Head", (1, 0, 0), -8, [(60, 1), (72, 1), (80, 0)]),
+                ],
                 "ease": (0, 8),
                 "plant": 0.05,
             },

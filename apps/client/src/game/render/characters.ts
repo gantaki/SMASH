@@ -166,7 +166,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // The revolver rides her right hand (a helper bone under it, hidden while the rifle is out); the rifle rides her
       // back, and a second copy rides the right hand in the Longshot and Drumfire clips (anim_import.py `carry`).
       weapon: "RightHand",
-      gait: { walk: 2.38, run: 7.7 },
+      gait: { walk: 2.4, run: 7.7 },
       abilities: {
         // Measured with clip_review.py. The shot opens on the aim and the recoil throws the gun up over frames 0-3 of
         // 20 (the hand fastest at frame 1, 3.4 m/s; still again by frame 3): 0.12 (frame 2.4) lands the bullet in that
