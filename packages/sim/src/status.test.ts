@@ -11,7 +11,9 @@ import {
   createRng,
   emptyInput,
   hasStatus,
+  pointVisibleTo,
   setStatus,
+  statFactor,
   statusOf,
   statusStrength,
   statusTime,
@@ -23,7 +25,8 @@ import {
   type PlayerInput,
   type SimEvent,
 } from "./index.ts";
-import { addBarbs, applyStatus, barbStacks } from "./status.ts";
+import { applyOnHit } from "./combat.ts";
+import { addBarbs, addStacks, applyStatus, barbStacks, cleanse, stacksOf } from "./status.ts";
 import type { Ctx } from "./context.ts";
 
 interface Scene {
@@ -117,12 +120,51 @@ describe("stacking", () => {
     expect(veiledFrom(s.state, s.b.team, s.a)).toBe(true);
   });
 
-  it("replace: a new burn replaces the old one, with its own damage and source", () => {
+  it("replace: a new shield replaces the old one entirely", () => {
+    const s = scene();
+    const ctx = s.ctx();
+    applyStatus(ctx, s.b, { id: "shield", duration: 3, amount: 40 });
+    applyStatus(ctx, s.b, { id: "shield", duration: 1, amount: 10 });
+    expect(statusOf(s.b, "shield")).toMatchObject({ time: 1, amount: 10 });
+  });
+
+  it("most: a lighter burn never puts a heavier one out; one with more left to deal takes over, with its own credit", () => {
     const s = scene();
     const ctx = s.ctx();
     applyStatus(ctx, s.b, { id: "burn", duration: 3, amount: 5 }, { source: s.a });
-    applyStatus(ctx, s.b, { id: "burn", duration: 1, amount: 2 });
-    expect(statusOf(s.b, "burn")).toMatchObject({ time: 1, amount: 2, source: -1 });
+    // 3/s for 2 s is 6 left to deal against 15: nothing changes, and the call says so.
+    expect(applyStatus(ctx, s.b, { id: "burn", duration: 2, amount: 3 })).toBe(false);
+    expect(statusOf(s.b, "burn")).toMatchObject({ time: 3, amount: 5, source: s.a.id });
+    // Late in the heavy burn the light one has more left: it takes over.
+    statusOf(s.b, "burn")!.time = 0.4;
+    expect(applyStatus(ctx, s.b, { id: "burn", duration: 2, amount: 3 })).toBe(true);
+    expect(statusOf(s.b, "burn")).toMatchObject({ time: 2, amount: 3, source: -1 });
+    // A heavier one always does.
+    expect(applyStatus(ctx, s.b, { id: "burn", duration: 3, amount: 5 }, { source: s.a })).toBe(true);
+    expect(statusOf(s.b, "burn")).toMatchObject({ time: 3, amount: 5, source: s.a.id });
+  });
+
+  it("most: putting a burn on again and again never holds its tick back", () => {
+    const s = scene();
+    let dealt = 0;
+    // Every 0.4 s, sooner than the burn's own 0.5 s tick: it used to start its clock over each time and deal nothing.
+    for (let i = 0; i < 10; i++) {
+      applyStatus(s.ctx(), s.b, { id: "burn", duration: 3, amount: 4 }, { source: s.a });
+      for (const e of of(s.run(0.4), "damage")) if (e.target === s.b.id) dealt += e.amount;
+    }
+    // 4 s at 4 a second, in ticks of 2.
+    expect(dealt).toBeGreaterThanOrEqual(14);
+    expect(dealt).toBeLessThanOrEqual(16);
+  });
+
+  it("most: a regen put on again keeps healing on its clock", () => {
+    const s = scene();
+    s.a.hp = s.a.maxHp - 50;
+    for (let i = 0; i < 5; i++) {
+      applyStatus(s.ctx(), s.a, { id: "regen", duration: 2, amount: 6 });
+      s.run(0.3);
+    }
+    expect(s.a.hp).toBeGreaterThanOrEqual(s.a.maxHp - 50 + 6);
   });
 
   it("runs out and comes off with a statusEnd event", () => {
@@ -295,6 +337,175 @@ describe("movement statuses", () => {
     setStatus(s.a, "slow", { time: 5, amount: 0.5 });
     s.run(0.3);
     expect(s.a.vx).toBeCloseTo(pyra.stats.moveSpeed * 1.3 * 0.5, 3);
+  });
+});
+
+describe("what a status's strength changes (StatusDef.modifies)", () => {
+  it("statuses that change the same thing multiply, each at its strength right now", () => {
+    const s = scene();
+    expect(statFactor(s.a, "moveSpeed")).toBe(1);
+    setStatus(s.a, "slow", { time: 2, amount: 0.5 });
+    setStatus(s.a, "haste", { time: 2, amount: 0.3 });
+    expect(statFactor(s.a, "moveSpeed")).toBeCloseTo(0.5 * 1.3);
+    setStatus(s.a, "guard", { time: 2, amount: 0.25 });
+    expect(statFactor(s.a, "damageTaken")).toBe(0.75);
+    expect(statFactor(s.a, "damageDealt")).toBe(1);
+    // Every status that says it changes something has a strength to change it by.
+    for (const id of STATUS_IDS) if (STATUSES[id].modifies) expect(STATUSES[id].amount, id).toBe("fraction");
+  });
+
+  it("weaken: its direct hits take less off; a burn it already left burns as it did", () => {
+    const s = scene();
+    const bolt = pyra.abilities.primary!;
+    if (bolt.kind !== "projectile") throw new Error("expected a projectile");
+    applyStatus(s.ctx(), s.b, { id: "burn", duration: 2, amount: 4 }, { source: s.a });
+    applyStatus(s.ctx(), s.a, { id: "weaken", duration: 3, amount: 0.4 });
+    s.press(0, "primary", s.b.x, s.b.z);
+    const hits = of(s.run(1.2), "damage").filter((e) => e.target === s.b.id);
+    expect(hits.filter((e) => !e.dot).map((e) => e.amount)).toEqual([bolt.onHit.damage * 0.6]);
+    expect(hits.filter((e) => e.dot).every((e) => e.amount === 2)).toBe(true);
+    expect(hits.filter((e) => e.dot).length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("the statuses of ADR 0014", () => {
+  it("ground: no mobility, but walking and casting go on", () => {
+    const s = scene();
+    setStatus(s.a, "ground", { time: 2 });
+    s.press(0, "mobility", s.a.x + 5, s.a.z);
+    s.run(0.4);
+    expect(s.a.cooldowns.mobility).toBe(0);
+    expect(s.a.x).toBe(4);
+    s.press(0, "secondary", s.b.x, s.b.z);
+    s.run(0.05);
+    expect(s.a.cast?.slot).toBe("secondary");
+    s.run(1);
+    s.inputs[0]!.move = { x: 1, z: 0 };
+    s.run(0.3);
+    expect(s.a.x).toBeGreaterThan(4.5);
+  });
+
+  it("sleep: nothing can be done under it, and the first damage ends it; the hit that put it on does not", () => {
+    const s = scene();
+    const ctx = s.ctx();
+    expect(applyOnHit(ctx, s.b, { damage: 5, status: [{ id: "sleep", duration: 2 }] }, s.a, s.a.x, s.a.z)).toBe(true);
+    expect(hasStatus(s.b, "sleep")).toBe(true);
+    s.press(1, "primary", s.a.x, s.a.z);
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    s.run(0.3);
+    expect(s.b.cast).toBeNull();
+    expect(s.b.x).toBe(4);
+    const ev: SimEvent[] = [];
+    applyOnHit({ ...s.ctx(), events: ev }, s.b, { damage: 1 }, s.a, s.a.x, s.a.z);
+    expect(hasStatus(s.b, "sleep")).toBe(false);
+    expect(of(ev, "statusEnd")).toContainEqual({ t: "statusEnd", unit: s.b.id, status: "sleep", reason: "broken" });
+  });
+
+  it("sleep: a burn's tick wakes too", () => {
+    const s = scene();
+    setStatus(s.b, "sleep", { time: 3 });
+    setStatus(s.b, "burn", { time: 2, amount: 4 });
+    s.run(0.6);
+    expect(hasStatus(s.b, "sleep")).toBe(false);
+  });
+
+  it("fear: walks away from whoever caused it, facing where it goes, and can do nothing else", () => {
+    const s = scene();
+    s.press(1, "secondary", s.a.x, s.a.z);
+    s.run(0.1);
+    expect(s.b.cast).not.toBeNull();
+    applyStatus(s.ctx(), s.b, { id: "fear", duration: 1 }, { source: s.a });
+    expect(s.b.cast).toBeNull();
+    // Its player pulls toward the enemy and aims at it: neither counts.
+    s.inputs[1]!.move = { x: 0, z: 1 };
+    s.inputs[1]!.aim = { x: s.a.x, z: s.a.z };
+    s.press(1, "primary", s.a.x, s.a.z);
+    s.run(0.6);
+    expect(s.b.cast).toBeNull();
+    expect(s.b.z).toBeLessThan(6 - 2);
+    expect(Math.cos(s.b.face)).toBeLessThan(-0.9);
+    // When it is over the champion is its player's again.
+    s.run(0.6);
+    const z = s.b.z;
+    s.run(0.3);
+    expect(s.b.z).toBeGreaterThan(z);
+  });
+
+  it("fear with nobody to run from stands still", () => {
+    const s = scene();
+    applyStatus(s.ctx(), s.b, { id: "fear", duration: 1 });
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    s.run(0.4);
+    expect(s.b.x).toBe(4);
+  });
+
+  it("doom: its damage lands when the time runs out, credited to whoever put it on; cleansed in time, it does nothing", () => {
+    const s = scene();
+    applyStatus(s.ctx(), s.b, { id: "doom", duration: 0.5, amount: 30 }, { source: s.a });
+    expect(of(s.run(0.4), "damage")).toHaveLength(0);
+    const hits = of(s.run(0.2), "damage").filter((e) => e.target === s.b.id);
+    expect(hits.map((e) => [e.amount, e.source])).toEqual([[30, s.a.id]]);
+    expect(hasStatus(s.b, "doom")).toBe(false);
+
+    applyStatus(s.ctx(), s.b, { id: "doom", duration: 0.5, amount: 30 }, { source: s.a });
+    cleanse(s.ctx(), s.b);
+    expect(of(s.run(0.7), "damage")).toHaveLength(0);
+  });
+
+  it("doom: a heavier one takes over, a lighter one changes nothing", () => {
+    const s = scene();
+    const ctx = s.ctx();
+    applyStatus(ctx, s.b, { id: "doom", duration: 2, amount: 30 });
+    expect(applyStatus(ctx, s.b, { id: "doom", duration: 0.2, amount: 10 })).toBe(false);
+    expect(applyStatus(ctx, s.b, { id: "doom", duration: 1, amount: 40 })).toBe(true);
+    expect(statusOf(s.b, "doom")).toMatchObject({ time: 1, amount: 40 });
+  });
+
+  it("blind: its own eyes reach only so far; a companion's see as ever", () => {
+    const s = scene();
+    expect(visibleTo(s.state, s.a.team, s.b)).toBe(true);
+    applyStatus(s.ctx(), s.a, { id: "blind", duration: 2, amount: 4 });
+    // 8 m apart with a clear line: out of reach.
+    expect(visibleTo(s.state, s.a.team, s.b)).toBe(false);
+    expect(pointVisibleTo(s.state, s.a.team, { x: s.b.x, z: s.b.z })).toBe(false);
+    expect(pointVisibleTo(s.state, s.a.team, { x: s.a.x, z: s.a.z - 3 })).toBe(true);
+    place(s.b, 4, 11);
+    expect(visibleTo(s.state, s.a.team, s.b)).toBe(true);
+    place(s.b, 4, 6);
+    // The enemy still sees the blinded one.
+    expect(visibleTo(s.state, s.b.team, s.a)).toBe(true);
+    const pet = s.state.units.find((u) => u.kind === "companion" && u.team === s.a.team)!;
+    Object.assign(pet, { dead: false, respawn: 0, x: 4, z: 9 });
+    expect(visibleTo(s.state, s.a.team, s.b)).toBe(true);
+    s.run(2.1);
+    Object.assign(pet, { dead: true });
+    expect(visibleTo(s.state, s.a.team, s.b)).toBe(true);
+  });
+
+  it("unstoppable keeps the new control off, invulnerable the new debuffs too", () => {
+    const s = scene();
+    setStatus(s.b, "unstoppable", { time: 2 });
+    for (const id of ["ground", "sleep", "fear"] as const) expect(canReceive(s.b, id), id).toBe(false);
+    for (const id of ["blind", "weaken", "doom"] as const) expect(canReceive(s.b, id), id).toBe(true);
+    setStatus(s.b, "invulnerable", { time: 2 });
+    for (const id of ["blind", "weaken", "doom"] as const) expect(canReceive(s.b, id), id).toBe(false);
+  });
+});
+
+describe("stacks (a status that counts)", () => {
+  it("count up to the maximum for one champion, start the time afresh, and are replaced by another champion's", () => {
+    const s = scene();
+    const ctx = s.ctx();
+    expect(addStacks(ctx, s.b, "mark", 2, 3, 3, s.a)).toEqual({ owner: s.a.id, stacks: 2 });
+    s.run(1);
+    expect(addStacks(ctx, s.b, "mark", 2, 3, 3, s.a)).toEqual({ owner: s.a.id, stacks: 3 });
+    expect(statusTime(s.b, "mark")).toBe(3);
+    expect(stacksOf(s.b, "mark", s.a.id)).toBe(3);
+    expect(stacksOf(s.b, "mark", s.b.id)).toBe(0);
+    // Nobody to credit, or a unit that cannot take it: none are left.
+    expect(addStacks(ctx, s.b, "mark", 1, 3, 3, null)).toBeNull();
+    setStatus(s.b, "invulnerable", { time: 1 });
+    expect(addStacks(ctx, s.b, "mark", 1, 3, 3, s.a)).toBeNull();
   });
 });
 

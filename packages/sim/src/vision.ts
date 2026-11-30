@@ -5,7 +5,7 @@ import { getChampion, rules } from "@smash/content";
 import { segmentHitsObstacle } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
 import { championById, isAirborne, type MatchState, type Obstacle, type Team, type Unit } from "./state.ts";
-import { hasStatus, stanceAbility } from "./status.ts";
+import { hasStatus, sightRange, stanceAbility } from "./status.ts";
 import { surfaceAt } from "./surfaces.ts";
 
 /** True for what cuts a line of sight: concrete, pillars, and (rules.vision) walls raised by abilities. */
@@ -17,6 +17,13 @@ export function sightLine(state: MatchState, a: Vec2, b: Vec2): boolean {
   for (const o of state.obstacles) if (blocksSight(o) && segmentHitsObstacle(o, a, b, 0)) return false;
   return true;
 }
+
+/**
+ * This eye sees the point: it is within the eye's reach (no limit, unless the unit is blinded: status `blind`) and
+ * nothing opaque is in between.
+ */
+export const eyeSees = (state: MatchState, w: Unit, p: Vec2): boolean =>
+  Math.hypot(w.x - p.x, w.z - p.z) <= sightRange(w) && sightLine(state, w, p);
 
 /** The eyes of a team: its champions and companions that are on the field. */
 export const watchers = (state: MatchState, team: Team): Unit[] => state.units.filter((u) => u.team === team && !u.dead);
@@ -65,11 +72,11 @@ export function visibleTo(state: MatchState, team: Team, u: Unit): boolean {
   if (veiledFrom(state, team, u)) return false;
   if (state.roundTime < u.revealUntil || hasStatus(u, "revealed")) return true;
   if (hiddenInGrass(state, team, u)) return false;
-  return eyes.some((w) => sightLine(state, w, u));
+  return eyes.some((w) => eyeSees(state, w, u));
 }
 
 /** Any point on the floor, for drawing the fog. */
 export function pointVisibleTo(state: MatchState, team: Team, p: Vec2): boolean {
   const eyes = watchers(state, team);
-  return eyes.length === 0 || eyes.some((w) => sightLine(state, w, p));
+  return eyes.length === 0 || eyes.some((w) => eyeSees(state, w, p));
 }

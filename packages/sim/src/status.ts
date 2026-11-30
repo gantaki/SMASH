@@ -2,11 +2,11 @@
 // What each status *is* (category, stacking, what it blocks) is data in packages/content/src/statuses.ts.
 // Nothing else in the sim reads or writes `unit.status` directly: it goes through these functions.
 
-import { STATUSES, STATUS_IDS, getChampion, type Ability, type AbilitySlot, type OnHit, type StatusBlocks, type StatusId, type StatusSpec } from "@smash/content";
+import { STATUSES, STATUS_IDS, getChampion, type Ability, type AbilitySlot, type OnHit, type StatusBlocks, type StatusId, type StatusSpec, type StatusStat } from "@smash/content";
 import { cancelCast, heal, hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { angleDiff } from "./math.ts";
-import { abilityOf, creditOf, unitById, type ChampionUnit, type StatusState, type Unit } from "./state.ts";
+import { abilityOf, creditOf, unitById, type ChampionUnit, type MatchState, type StatusState, type Unit } from "./state.ts";
 
 const DEG = Math.PI / 180;
 
@@ -40,8 +40,49 @@ export const statusStrength = (u: Unit, id: StatusId): number => strengthOf(u.st
 /** How strong the unit's slow is right now (0..1). A fading snare wears off linearly. */
 export const currentSlow = (u: Unit): number => statusStrength(u, "slow");
 
-/** Move speed multiplier from slow and haste. */
-export const statusSpeedFactor = (u: Unit): number => (1 - statusStrength(u, "slow")) * (1 + statusStrength(u, "haste"));
+/**
+ * What the unit's statuses make of one of its numbers (StatusDef.modifies): 1 when nothing changes it, and every
+ * status that does multiplies in, at its strength right now. A new status that changes one of these is only a row.
+ */
+export function statFactor(u: Unit, stat: StatusStat): number {
+  let f = 1;
+  for (const id of STATUS_IDS) {
+    const way = STATUSES[id].modifies?.[stat];
+    if (!way) continue;
+    const k = strengthOf(u.status[id]);
+    if (k > 0) f *= way === "less" ? Math.max(0, 1 - k) : 1 + k;
+  }
+  return f;
+}
+
+/** Move speed multiplier from the statuses that change it (slow, haste). */
+export const statusSpeedFactor = (u: Unit): number => statFactor(u, "moveSpeed");
+
+/** The share of its direct hits' damage the unit deals right now (1 = all of it; less while it is weakened). */
+export const damageDealt = (u: Unit): number => statFactor(u, "damageDealt");
+
+/** How far the unit's own eyes reach (packages/sim/src/vision.ts): no limit, unless it is blinded. */
+export const sightRange = (u: Unit): number => statusOf(u, "blind")?.amount ?? Infinity;
+
+/**
+ * Where a status walks its champion, whatever the player wants (StatusDef.walks): a unit vector, or null when no
+ * status does. A fear walks away from the champion that put it on; with nobody to run from, it stands.
+ */
+export function drivenWalk(state: MatchState, u: ChampionUnit): { x: number; z: number } | null {
+  for (const id of STATUS_IDS) {
+    if (STATUSES[id].walks !== "away") continue;
+    const s = statusOf(u, id);
+    if (!s) continue;
+    const from = unitById(state, s.source);
+    if (!from) return { x: 0, z: 0 };
+    const dx = u.x - from.x;
+    const dz = u.z - from.z;
+    const d = Math.hypot(dx, dz);
+    // Standing right on it there is no way that is "away": it backs off the way it faces away from.
+    return d > 1e-6 ? { x: dx / d, z: dz / d } : { x: -Math.sin(u.face), z: -Math.cos(u.face) };
+  }
+  return null;
+}
 
 /** The stance's ability, when the unit is a champion under it and the slot still holds an ability of that kind. */
 export function stanceAbility<K extends "counter" | "veil" | "hover" | "bristle">(u: Unit, id: K): Extract<Ability, { kind: K }> | undefined {
@@ -84,12 +125,13 @@ export function inBristleArc(u: Unit, hit: HitShape): boolean {
 }
 
 /**
- * The share of a hit's damage a unit takes (1 = all of it): damage reduction, in one place. `guard` cuts everything;
- * a bristle stance cuts direct hits from inside its arc. They do not multiply: the stronger one counts.
+ * The share of a hit's damage a unit takes (1 = all of it): damage reduction, in one place. The statuses that change
+ * what it takes (`guard`) cut everything; a bristle stance cuts direct hits from inside its arc. A stance and a status
+ * do not multiply: the stronger one counts.
  */
 export function damageTaken(u: Unit, hit: HitShape): number {
   const bristle = inBristleArc(u, hit) ? (stanceAbility(u, "bristle")?.reduction ?? 0) : 0;
-  return 1 - Math.min(1, Math.max(statusStrength(u, "guard"), bristle));
+  return Math.max(0, Math.min(statFactor(u, "damageTaken"), 1 - bristle));
 }
 
 /** A roll is over, however it ended (it arrived, hit someone, was stopped): the guard it came with goes too. */
@@ -184,6 +226,12 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
     // Re-applying an equal flat one keeps whichever lasts longer.
     const time = old && !fading && !old.fading && amount === now ? Math.max(old.time, duration) : duration;
     setStatus(u, id, { time, total: time, amount, fading, source, slot });
+  } else if (def.stacking === "most") {
+    // What each still has to give. The one already on wins a tie only by having more: an equal one put on again
+    // (a puddle's tick) takes over, with its fresh time and its own credit.
+    if (old && old.amount * old.time > amount * duration) return false;
+    // The clock of the ticks runs on: putting it on again never holds the next tick back.
+    setStatus(u, id, { time: duration, amount, fading, source, slot, ...(old ? { tick: old.tick } : {}) });
   } else {
     setStatus(u, id, { time: duration, amount, fading, source, slot });
   }
@@ -212,35 +260,52 @@ export function cleanse(ctx: Ctx, u: Unit): void {
   }
 }
 
-/** Stacks of `owner`'s mark on the unit: 0 when there is none, or it is another champion's. */
-export function markStacks(u: Unit, owner: number): number {
-  const s = statusOf(u, "mark");
+/** The unit took damage: what any damage ends (StatusDef.breaksOnDamage: a sleep) is over. */
+export function breakOnDamage(ctx: Ctx, u: Unit): void {
+  for (const id of STATUS_IDS) if (STATUSES[id].breaksOnDamage && u.status[id]) removeStatus(ctx, u, id, "broken");
+}
+
+// ---------- stacks ----------
+// A status that counts (`amount: "stacks"`: a mark, quills) belongs to the champion whose hits left it: `amount` is
+// how many, `source` is whose. What spends them is the status's own rule (combat.ts); counting them is the same for all.
+
+/** Stacks of `owner`'s on the unit: 0 when there are none, or they are another champion's. */
+export function stacksOf(u: Unit, id: StatusId, owner: number): number {
+  const s = statusOf(u, id);
   return s && s.source === owner ? s.amount : 0;
 }
+
+/**
+ * `count` more stacks from `source`'s champion, up to `max`, the time started afresh; another champion's are replaced.
+ * Returns the stacks now on and whose they are, or null when none could be left (nobody to credit, or the unit cannot take the status).
+ */
+export function addStacks(ctx: Ctx, u: Unit, id: StatusId, count: number, max: number, duration: number, source: Unit | null): { owner: number; stacks: number } | null {
+  const owner = creditOf(ctx.state, source ?? undefined)?.id ?? -1;
+  if (owner < 0 || count <= 0 || !canReceive(u, id)) return null;
+  const stacks = Math.min(max, stacksOf(u, id, owner) + count);
+  if (!applyStatus(ctx, u, { id, duration, amount: stacks }, { source })) return null;
+  return { owner, stacks };
+}
+
+/** Stacks of `owner`'s mark on the unit: 0 when there is none, or it is another champion's. */
+export const markStacks = (u: Unit, owner: number): number => stacksOf(u, "mark", owner);
 
 /** One more stack of a mark (OnHit.mark) from `source`'s champion; another champion's mark is replaced. */
 export function addMark(ctx: Ctx, u: Unit, spec: NonNullable<OnHit["mark"]>, source: Unit | null): void {
-  const owner = creditOf(ctx.state, source ?? undefined)?.id ?? -1;
-  if (owner < 0 || !canReceive(u, "mark")) return;
-  const stacks = Math.min(spec.maxStacks, markStacks(u, owner) + 1);
-  applyStatus(ctx, u, { id: "mark", duration: spec.duration, amount: stacks }, { source });
-  ctx.events.push({ t: "mark", unit: u.id, source: owner, stacks });
+  const on = addStacks(ctx, u, "mark", 1, spec.maxStacks, spec.duration, source);
+  if (on) ctx.events.push({ t: "mark", unit: u.id, source: on.owner, stacks: on.stacks });
 }
 
 /** Quills `owner` left stuck in the unit (status `quills`): 0 when there are none, or they are another champion's. */
-export function barbStacks(u: Unit, owner: number): number {
-  const s = statusOf(u, "quills");
-  return s && s.source === owner ? s.amount : 0;
-}
+export const barbStacks = (u: Unit, owner: number): number => stacksOf(u, "quills", owner);
 
 /** `count` more quills (OnHit.barbs) of `source`'s champion stuck in the unit, up to its Champion.barbs; another champion's are replaced. */
 export function addBarbs(ctx: Ctx, u: Unit, count: number, source: Unit | null): void {
   const credit = creditOf(ctx.state, source ?? undefined);
   const spec = credit ? getChampion(credit.champion).barbs : undefined;
-  if (!credit || !spec || count <= 0 || !canReceive(u, "quills")) return;
-  const stacks = Math.min(spec.maxStacks, barbStacks(u, credit.id) + count);
-  applyStatus(ctx, u, { id: "quills", duration: spec.duration, amount: stacks }, { source });
-  ctx.events.push({ t: "barbs", unit: u.id, source: credit.id, stacks });
+  if (!spec) return;
+  const on = addStacks(ctx, u, "quills", count, spec.maxStacks, spec.duration, source);
+  if (on) ctx.events.push({ t: "barbs", unit: u.id, source: on.owner, stacks: on.stacks });
 }
 
 /** Drops everything (death, a new round). No events. */
@@ -278,7 +343,10 @@ export function runDownStatuses(ctx: Ctx, u: Unit): void {
     const s = u.status[id];
     if (!s || STATUSES[id].tickInterval) continue;
     s.time = dec(s.time, ctx.dt);
-    if (s.time <= 0) removeStatus(ctx, u, id, "expired");
+    if (s.time > 0) continue;
+    removeStatus(ctx, u, id, "expired");
+    // What its time running out does (a doom): after it is off, so a blow that kills finds nothing left to clear.
+    if (STATUSES[id].onExpire === "damage") hurt(ctx, u, s.amount, unitById(ctx.state, s.source) ?? null, { dot: true, blow: true });
   }
 }
 
