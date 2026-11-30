@@ -311,7 +311,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     // A shove, a charge or a hook is coming: float through it.
     const moves =
       enemyAbility?.kind === "dash" || (enemyAbility && "onHit" in enemyAbility && (enemyAbility.onHit.knockback || enemyAbility.onHit.pull));
-    if (hoverSlot && acting && moves && d < 12 && p.cast.time < 0.2 && rng.next() < D.dodge * 0.5) return press(hoverSlot, p);
+    if (hoverSlot && acting && moves && !blocked(b, "mobility") && d < 12 && p.cast.time < 0.2 && rng.next() < D.dodge * 0.5) return press(hoverSlot, p);
   } else ai.castSeen = false;
   // A channel grinding away next to the bot: every tick of it into the quills is answered.
   if (bristleSlot && acting && p.channel && d < 4 && rng.next() < D.dodge * dt * 8) return press(bristleSlot, p);

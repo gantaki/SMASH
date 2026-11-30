@@ -96,7 +96,7 @@ export const LABEL_MAX_LETTERS_HARD = 7;
 export interface StatusBlocks {
   /** Walking. Forced movement (knockback, pull, a charge carrying it) still moves it. */
   move?: boolean;
-  /** Mobility abilities (blink, leap, dash, scurry, roll). */
+  /** Mobility abilities (blink, leap, dash, scurry, roll, flight). */
   mobility?: boolean;
   /** Every ability except the basic attack, the companion command included. */
   abilities?: boolean;
@@ -161,7 +161,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   disarm: { category: "control", stacking: "longest", blocks: { basic: true }, interrupts: true, companions: true, mote: "body", label: "disarm", color: "#b9c8dc", rank: 3 },
   /** Move speed × (1 − amount). `fading`: wears off linearly. */
   slow: { category: "control", stacking: "strongest", amount: "fraction", modifies: { moveSpeed: "less" }, blocks: {}, companions: true, label: "slow", color: "#80ccff", rank: 1 },
-  /** Cannot use mobility (blink, leap, dash, scurry, roll); walks, attacks and casts as ever. What has started finishes. */
+  /** Cannot use mobility (blink, leap, dash, scurry, roll, flight); walks, attacks and casts as ever. What has started finishes. */
   ground: { category: "control", stacking: "longest", blocks: { mobility: true }, mote: "feet", label: "ground", color: "#d2a679", rank: 3 },
   /** A stun that any damage ends: nothing can be done under it, and the first hit (or a burn's tick) wakes the unit. */
   sleep: { category: "control", stacking: "longest", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, breaksOnDamage: true, companions: true, mote: "head", label: "sleep", color: "#5f6fd9", rank: 4 },

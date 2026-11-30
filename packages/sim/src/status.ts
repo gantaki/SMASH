@@ -176,8 +176,12 @@ export function blocked(u: Unit, what: keyof StatusBlocks): boolean {
   return false;
 }
 
+/**
+ * An ability that takes its champion somewhere, or off the ground: what a root or a ground forbids. A flight counts:
+ * it is how its champion gets away (over crates, out of a shove's reach), whatever it is drawn as.
+ */
 export const isMobility = (a: Ability): boolean =>
-  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "roll";
+  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "roll" || a.kind === "hover";
 
 /** Statuses forbid using this ability right now (cooldowns, costs and what the champion is busy with aside). */
 export function abilityBlocked(u: Unit, slot: AbilitySlot, a: Ability): boolean {

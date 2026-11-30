@@ -163,11 +163,11 @@ Every timed condition a unit can be under is a **status**, defined once in `pack
 | Status | Tag (rank) | Category | Stacking | What it does | Used by |
 |---|---|---|---|---|---|
 | `stun` | STUN (4) | control | longest | No walking, turning, abilities or basic attack; interrupts a wind-up | Counter punish, Meteor, slams |
-| `root` | ROOT (3) | control | longest | No walking and no mobility, can still cast | Hound, Maelstrom |
+| `root` | ROOT (3) | control | longest | No walking and no mobility (a Flight included: a rooted Lune stays on the ground, where a shove reaches her), can still cast | Hound, Maelstrom |
 | `silence` | MUTE (3) | control | longest | No abilities (the basic attack and walking still work); loses an ability wind-up, ends a channel that can be stopped | Maelstrom |
 | `disarm` | DISARM (3) | control | longest | No basic attack (a companion cannot bite or shoot); loses a basic-attack wind-up | — |
 | `slow` | SLOW (1) | control | strongest | Move speed × (1 − amount); `fading` wears off linearly | basic attacks, Cleave, Leap, zones, rifts |
-| `ground` | GROUND (3) | control | longest | No mobility (blink, leap, dash, scurry, roll); walks, attacks and casts as ever. Does not interrupt: what has started finishes | — |
+| `ground` | GROUND (3) | control | longest | No mobility (blink, leap, dash, scurry, roll, flight); walks, attacks and casts as ever. Does not interrupt: what has started finishes | — |
 | `sleep` | SLEEP (4) | control | longest | A stun that **any damage ends** (a burn's tick too). The hit that puts it on has already landed and does not | — |
 | `fear` | FEAR (4) | control | longest | **Walks away from the champion that put it on**, at its own speed, facing where it goes; no abilities, no basic attack, no aiming. With nobody to run from it stands. Champions only | — |
 | `burn` | BURN (1) | debuff | most | `amount` damage per second in 0.5 s ticks; does not reveal a veil | Fireball, Gochu's sauce and broth, hot stone |

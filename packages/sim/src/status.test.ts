@@ -1,7 +1,7 @@
 // The status system (status.ts, content statuses.ts): stacking, immunities, what each status blocks, periodic
 // statuses, and the data-only "buff" ability kind. Each rule gets a small deterministic situation (CLAUDE.md rule 5).
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { STATUSES, STATUS_IDS, gochu, grakk, pyra, quill, rules, type Ability } from "@smash/content";
+import { STATUSES, STATUS_IDS, gochu, grakk, lune, pyra, quill, rules, type Ability } from "@smash/content";
 import {
   TICK_DT,
   abilityBlocked,
@@ -385,6 +385,31 @@ describe("the statuses of ADR 0014", () => {
     s.inputs[0]!.move = { x: 1, z: 0 };
     s.run(0.3);
     expect(s.a.x).toBeGreaterThan(4.5);
+  });
+
+  it("a root and a ground keep a Flight down, as they do every other way out", () => {
+    for (const id of ["root", "ground"] as const) {
+      const s = scene(["lune", "grakk"]);
+      setStatus(s.a, id, { time: 1 });
+      expect(abilityBlocker(s.a, "mobility", lune.abilities.mobility!)).toBe(id);
+      s.press(0, "mobility", s.a.x, s.a.z);
+      s.run(0.2);
+      expect(hasStatus(s.a, "hover")).toBe(false);
+      expect(s.a.cooldowns.mobility).toBe(0);
+      // Once it is over she flies as ever.
+      s.run(1);
+      s.press(0, "mobility", s.a.x, s.a.z);
+      s.run(0.1);
+      expect(hasStatus(s.a, "hover")).toBe(true);
+    }
+  });
+
+  it("a status put on in the air does not bring a Flight down: what has started finishes", () => {
+    const s = scene(["lune", "grakk"]);
+    s.press(0, "mobility", s.a.x, s.a.z);
+    s.run(0.1);
+    applyStatus(s.ctx(), s.a, { id: "ground", duration: 1 });
+    expect(hasStatus(s.a, "hover")).toBe(true);
   });
 
   it("sleep: nothing can be done under it, and the first damage ends it; the hit that put it on does not", () => {
