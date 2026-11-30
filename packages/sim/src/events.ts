@@ -28,16 +28,6 @@ export type SimEvent =
   | { t: "burstShot"; unit: number; slot: AbilitySlot; abilityId: string; aimX: number; aimZ: number }
   | { t: "projectileSpawn"; id: number; owner: number; abilityId: string | null; x: number; z: number }
   | { t: "projectileEnd"; id: number; x: number; z: number; reason: ProjectileEndReason; heavy: boolean; abilityId: string | null; team: 0 | 1 }
-  /** A piercing projectile went through a unit (it was hit) and flies on. */
-  | { t: "projectilePierce"; id: number; x: number; z: number; abilityId: string | null; team: 0 | 1 }
-  /** A ricocheting projectile bounced off a wall at (x, z). */
-  | { t: "projectileBounce"; id: number; x: number; z: number; abilityId: string | null }
-  /** `unit` turned an enemy projectile back: it is its own now. */
-  | { t: "reflect"; unit: number; projectile: number; x: number; z: number }
-  /** A trap was set: in plain sight until it arms. */
-  | { t: "trapSet"; id: number; owner: number; x: number; z: number; radius: number; abilityId: string }
-  /** A trap is gone: `sprung` on someone (an onHit follows), or worn out / dropped with its tile / replaced. */
-  | { t: "trapEnd"; id: number; x: number; z: number; sprung: boolean; abilityId: string }
   | { t: "groundSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "groundBurst"; id: number; x: number; z: number; radius: number; abilityId: string; falling: boolean }
   | { t: "zoneSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }
@@ -116,12 +106,10 @@ export type SimEvent =
   | { t: "wallRaise"; id: number; x: number; z: number }
   /** A raised wall's time was up and it crumbled. */
   | { t: "wallExpire"; id: number; x: number; z: number }
-  /** A wall was burst by its owner's line ability: everything within `radius` was hit. */
-  | { t: "wallShatter"; id: number; x: number; z: number; radius: number; abilityId: string }
-  /** A ring of walls went up around (x, z). */
+  /** A gravity well opened at (x, z). */
   | { t: "wellOpen"; id: number; unit: number; x: number; z: number; radius: number; duration: number; abilityId: string }
+  /** A ring of walls went up around (x, z). */
   | { t: "ringRaise"; id: number; x: number; z: number; radius: number; duration: number; abilityId: string }
-  | { t: "line"; unit: number; x0: number; z0: number; x1: number; z1: number; halfWidth: number; abilityId: string }
   /** A roll's spin is over and it is on its way to (toX, toZ). */
   | { t: "rollGo"; unit: number; x: number; z: number; toX: number; toZ: number; abilityId: string }
   /** A roll ran into `target` and threw it on. */
@@ -132,24 +120,6 @@ export type SimEvent =
   | { t: "retaliate"; unit: number; x: number; z: number; aimX: number; aimZ: number; abilityId: string }
   /** A charge caught `target` and is carrying it along. */
   | { t: "dashHit"; unit: number; target: number; abilityId: string }
-  /** Two things traded places. `target` is a unit id, `obstacle` an obstacle id; the one that does not apply is -1. */
-  | { t: "swap"; unit: number; target: number; obstacle: number; ax: number; az: number; bx: number; bz: number }
-  | { t: "lift"; unit: number; obstacle: number; x: number; z: number }
-  /** A held crate was thrown, or put down (`thrown` false). */
-  | { t: "release"; unit: number; obstacle: number; x: number; z: number; thrown: boolean }
-  /** The floor under the obstacle is gone and it went down with it. */
-  | { t: "obstacleFall"; id: number; x: number; z: number }
-  /** Floor tiles (ids = indices into floorTiles) took damage and still hold. */
-  | { t: "floorCrack"; tiles: number[] }
-  /** Tiles broke: they stay solid for arena.floor.crumbleTime, then drop. */
-  | { t: "floorCrumble"; tiles: number[] }
-  /** Tiles dropped into the abyss: holes from now on. */
-  | { t: "floorDrop"; tiles: number[] }
-  | { t: "rimHit"; segment: number; x: number; z: number }
-  /** A section of the arena wall is gone. `fell`: the floor under it dropped, rather than it being broken. */
-  | { t: "rimBreak"; segment: number; x: number; z: number; fell: boolean }
-  /** A unit went into the abyss (a death or companionDeath event follows). `by`: champion who shoved or pulled it there, or -1. */
-  | { t: "fall"; unit: number; x: number; z: number; by: number }
   | { t: "crateBump"; id: number; x: number; z: number }
   | { t: "crateHit"; id: number; target: number; x: number; z: number }
   | { t: "orbSpawn" }
@@ -158,10 +128,7 @@ export type SimEvent =
   | { t: "orbShove"; x: number; z: number; vx: number; vz: number }
   /** The sliding orb rammed a unit. */
   | { t: "orbHit"; target: number; x: number; z: number }
-  /** A crystal resonator broke and rang out (rules.resonator). */
-  | { t: "resonator"; id: number; x: number; z: number; radius: number; floorRadius: number }
   | { t: "suddenDeath" }
-  | { t: "riftOpen"; id: number }
   | { t: "riftWarn"; id: number }
   | { t: "riftErupt"; id: number }
   // ---------- the mechanics lab (GAME_DESIGN §2.6) ----------

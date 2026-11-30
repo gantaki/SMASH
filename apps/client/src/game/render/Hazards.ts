@@ -1,7 +1,7 @@
-// Sudden death visuals: the closing zone and the rifts (cracks that erupt like geysers).
+// Arena hazards: sudden death's closing zone, and a layout's rifts (cracks that erupt like geysers).
 
 import * as THREE from "three";
-import { arena } from "@smash/content";
+import { arena, playableChampions, rules } from "@smash/content";
 import type { MatchState, Rift } from "@smash/sim";
 import { basic, discard, rgb } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
@@ -20,6 +20,8 @@ const LAVA_A = rgb("#ffb347");
 const LAVA_B = rgb("#c21a00");
 const EMBER = rgb("#ff7a2b");
 const ZONE_COLOR = 0xff3b2a;
+/** Every champion's collision radius (content reference value): the danger area is drawn for it. */
+const CHAMPION_RADIUS = Math.max(...playableChampions.map((c) => c.stats.radius));
 
 /** Small deterministic hash so a rift's jagged edge is stable from frame to frame. */
 const hash = (n: number): number => {
@@ -27,8 +29,19 @@ const hash = (n: number): number => {
   return s - Math.floor(s);
 };
 
-/** A ribbon of the given half-width along a polyline, lying on the ground. */
-function ribbon(points: readonly { x: number; z: number }[], halfWidth: number, jag: number, seed: number): THREE.BufferGeometry {
+/**
+ * A ribbon of the given half-width along a polyline, lying on the ground. A crack tapers to a point at both ends and
+ * has jagged edges; with `full` it keeps its width all along and runs `halfWidth` past both ends, which is the shape
+ * the sim measures (a capsule around the polyline): the danger area must not be drawn smaller than where it burns.
+ */
+function ribbon(points: readonly { x: number; z: number }[], halfWidth: number, jag: number, seed: number, full = false): THREE.BufferGeometry {
+  if (full && points.length > 1) {
+    const cap = (from: { x: number; z: number }, to: { x: number; z: number }) => {
+      const l = Math.hypot(to.x - from.x, to.z - from.z) || 1;
+      return { x: to.x + ((to.x - from.x) / l) * halfWidth, z: to.z + ((to.z - from.z) / l) * halfWidth };
+    };
+    points = [cap(points[1]!, points[0]!), ...points, cap(points[points.length - 2]!, points[points.length - 1]!)];
+  }
   const pts: { x: number; z: number }[] = [];
   for (let i = 0; i + 1 < points.length; i++) {
     const a = points[i]!;
@@ -48,7 +61,7 @@ function ribbon(points: readonly { x: number; z: number }[], halfWidth: number, 
     const nx = -dz / l;
     const nz = dx / l;
     // Taper to a point at both ends; jitter the edges.
-    const taper = Math.min(1, i / 2, (pts.length - 1 - i) / 2);
+    const taper = full ? 1 : Math.min(1, i / 2, (pts.length - 1 - i) / 2);
     const wl = halfWidth * taper * (1 - jag * hash(seed + i * 2));
     const wr = halfWidth * taper * (1 - jag * hash(seed + i * 2 + 1));
     pos.push(p.x + nx * wl, 0, p.z + nz * wl, p.x - nx * wr, 0, p.z - nz * wr);
@@ -82,10 +95,12 @@ export class Hazards {
   }
 
   private makeRift(r: Rift): RiftView {
-    const hw = arena.suddenDeath.rifts.halfWidth;
+    const hw = rules.rifts.halfWidth;
     const group = new THREE.Group();
-    // Danger area (matches the hitbox), hot core, and the dark crack itself.
-    const glow = new THREE.Mesh(ribbon(r.points, hw, 0.15, r.id), basic(0xff5a1f, 0.2, true));
+    // Danger area (where a unit's centre is burned: the crack's half-width plus the share of a body that counts),
+    // hot core, and the dark crack itself.
+    const reach = hw + CHAMPION_RADIUS * rules.areaBodyFactor;
+    const glow = new THREE.Mesh(ribbon(r.points, reach, 0, r.id, true), basic(0xff5a1f, 0.2, true));
     glow.position.y = 0.024;
     const crack = new THREE.Mesh(ribbon(r.points, hw * 0.42, 0.55, r.id + 50), basic(0x120805, 0.92));
     crack.position.y = 0.03;
@@ -134,17 +149,19 @@ export class Hazards {
       this.outside = null;
     }
 
+    // Between rounds the rifts' clocks stand still: one caught mid-eruption must not go on spouting.
+    const live = state.phase === "fight";
     const seen = new Set<number>();
     for (const r of state.rifts) {
       seen.add(r.id);
       let v = this.rifts.get(r.id);
       if (!v) this.rifts.set(r.id, (v = this.makeRift(r)));
-      // Fade in when it opens, fade out while it seals.
-      const appear = r.phase === "closing" ? Math.max(0, r.time / r.total) : Math.min(1, r.age / 0.5);
       const k = 1 - r.time / r.total;
       let glow = 0.1;
       let core = 0.35 + 0.1 * Math.sin(time * 3 + r.id);
-      if (r.phase === "warn") {
+      if (!live) {
+        // Quiet: just the crack and a dim core.
+      } else if (r.phase === "warn") {
         // Telegraph: the danger area brightens and flickers faster until it blows.
         glow = 0.18 + 0.45 * k + 0.12 * Math.sin(time * (10 + 30 * k));
         core = 0.6 + 0.4 * k;
@@ -165,10 +182,9 @@ export class Hazards {
           }
         }
       }
-      v.glow.material.opacity = glow * appear;
-      v.glow.material.color.set(r.phase === "erupt" ? 0xffd27a : 0xff5a1f);
-      v.core.material.opacity = core * appear;
-      v.crack.material.opacity = 0.92 * appear;
+      v.glow.material.opacity = glow;
+      v.glow.material.color.set(live && r.phase === "erupt" ? 0xffd27a : 0xff5a1f);
+      v.core.material.opacity = core;
     }
     for (const [id, v] of this.rifts) {
       if (seen.has(id)) continue;

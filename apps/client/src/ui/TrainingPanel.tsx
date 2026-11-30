@@ -32,27 +32,23 @@ const SLIDERS: Slider[] = [
 ];
 
 /** Surfaces laid out on the mechanics lab, in the order a player walks past them. */
-const LAB_SURFACES: SurfaceKind[] = ["ice", "water", "mud", "hot", "glass", "grate", "conveyor", "grass", "pit"];
+const LAB_SURFACES: SurfaceKind[] = ["ice", "water", "mud", "hot", "conveyor", "grass"];
 const SWATCH: Record<SurfaceKind, string> = {
   stone: "#b5834f",
   ice: "#c4e8fa",
   water: "#468cc8",
   mud: "#543a22",
-  glass: "#d2f0f8",
-  tempered: "#16344a",
-  grate: "#3a4048",
-  dais: "#c9b48e",
   hot: "#a8361a",
   conveyor: "#ffce3c",
   grass: "#4e8c3a",
-  pit: "#16171b",
 };
 const LAB_OBJECTS = [
   { name: "Bumpers", color: "#ff5fa8", text: `Touch one and it kicks you ${rules.bumper.kick} m away; a fighter thrown into it bounces ${rules.bumper.bounce} m instead of a wall slam.` },
   { name: "Spikes", color: "#9aa0a8", text: `A slam into spikes: +${rules.spikes.slamDamage} damage on top of the wall slam.` },
-  { name: "Powder barrels", color: "#c0392b", text: `Break one and the fuse burns for ${rules.barrel.fuse} s, then a blast: ${rules.barrel.onHit.damage} damage, a shove, a hole in the floor.` },
+  { name: "Powder barrels", color: "#c0392b", text: `Break one and the fuse burns for ${rules.barrel.fuse} s, then a blast: ${rules.barrel.onHit.damage} damage and a shove, to everyone near.` },
   { name: "Portal", color: "#9b74ef", text: "In through one ring, out of the other. Projectiles and crates too." },
-  { name: "Jump pads", color: "#3f9fd8", text: "Throw you to the blue circle. Holes are harmless in the air." },
+  { name: "Jump pads", color: "#3f9fd8", text: "Throw you to the blue circle." },
+  { name: "Rift", color: "#ff5a1f", text: `Glows for ${rules.rifts.cycle.warn} s, then erupts: ${rules.rifts.damage} damage every ${rules.rifts.tickInterval} s to whoever stands on it.` },
 ];
 
 /** Practice range controls: dummy, sudden death, and live feel tuning (multipliers applied on top of content data). */
@@ -94,7 +90,7 @@ export function TrainingPanel({ champion, stats, onCommand, onTuning }: Props) {
           <kbd>3</kbd> Dummy walks
         </button>
         <button aria-pressed={stats.suddenDeath} onClick={() => onCommand({ t: "toggleSuddenDeath" })}>
-          <kbd>4</kbd> Rifts and zone
+          <kbd>4</kbd> Sudden death zone
         </button>
         <button onClick={() => onCommand({ t: "resetArena" })}>
           <kbd>5</kbd> Reset arena

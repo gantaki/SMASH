@@ -3,7 +3,7 @@
 import { ABILITY_SLOTS, HEALTH_BLOCK, getChampion, richToPlain, rules, type AbilitySlot } from "@smash/content";
 import { statusStrength, type ChampionUnit, type MatchState } from "@smash/sim";
 import { ABILITY_ART } from "../ui/art.ts";
-import { ABILITY_ICONS, KEY_LABELS } from "../ui/icons.ts";
+import { ABILITY_ICONS, EX_KEY_LABEL, KEY_LABELS } from "../ui/icons.ts";
 
 interface SlotView {
   el: HTMLElement;
@@ -38,13 +38,16 @@ export class Hud {
         const art = ABILITY_ART[a.icon];
         const icon = art ? `<img src="${art}" alt="" draggable="false">` : `<svg viewBox="0 0 24 24">${ABILITY_ICONS[a.icon] ?? ""}</svg>`;
         const tier = s === "ultimate" ? " ult" : s === "companion" ? " pet" : "";
-        return `<div class="slot${tier}" data-slot="${s}" style="--c:${a.color}" title="${a.name}: ${richToPlain(a.description)}">
-          ${icon}<i class="cdv"></i><span class="cdt"></span><kbd>${KEY_LABELS[s]}</kbd></div>`;
+        // A slot with an EX version carries its mark; it lights up when the EX can be paid for.
+        const ex = a.ex ? `<b class="exm">EX</b>` : "";
+        const exTitle = a.ex ? `&#10;${EX_KEY_LABEL} + ${KEY_LABELS[s]}: ${a.ex.name} (${a.ex.energyCost} energy): ${richToPlain(a.ex.description)}` : "";
+        return `<div class="slot${tier}" data-slot="${s}" style="--c:${a.color}" title="${a.name}: ${richToPlain(a.description)}${exTitle}">
+          ${icon}<i class="cdv"></i><span class="cdt"></span>${ex}<kbd>${KEY_LABELS[s]}</kbd></div>`;
       })
       .join("");
     const hint = online
-      ? `C cancel wind-up · Esc or P menu · M sound · Enter chat · <span class="net-ping">P2P</span>`
-      : "C cancel wind-up · Esc or P pause · M sound · Enter chat";
+      ? `${EX_KEY_LABEL} + key EX · C cancel wind-up · Esc or P menu · M sound · Enter chat · <span class="net-ping">P2P</span>`
+      : `${EX_KEY_LABEL} + key EX · C cancel wind-up · Esc or P pause · M sound · Enter chat`;
     root.innerHTML = `
       <div class="top">
         <div class="side me"><b>${sides ? sides[0] : champ.name}</b><span class="pips" data-team="${me.team}"></span></div>
@@ -83,7 +86,8 @@ export class Hud {
   /** The amount (max health, or health + shield) the health bar's blocks were cut for. */
   private cutFor = 0;
 
-  update(state: MatchState, me: ChampionUnit, dt: number): void {
+  /** `exHeld`: the EX modifier is down, so the slots that would play their EX version show it. */
+  update(state: MatchState, me: ChampionUnit, dt: number, exHeld = false): void {
     const champ = getChampion(me.champion);
     // As over the units (Overlay.ts): a shield is a white stretch after the health, and the bar stands for both when they do not fit.
     const shield = statusStrength(me, "shield");
@@ -110,11 +114,7 @@ export class Hud {
       let text = "";
       const cd = me.cooldowns[slot];
       const paid = !a.energyCost || me.energy >= a.energyCost;
-      if (a.kind === "lift" && me.held) {
-        // A crate is overhead: the same key throws it now, whatever the cooldown says.
-        p = 0;
-        text = "↗";
-      } else if (a.kind === "companionCommand" && pet?.kind === "companion" && pet.respawn > 0) {
+      if (a.kind === "companionCommand" && pet?.kind === "companion" && pet.respawn > 0) {
         // The companion was killed: the slot counts down until it can be summoned again.
         p = pet.respawn / rules.companion.respawn;
         text = String(Math.ceil(pet.respawn));
@@ -126,9 +126,13 @@ export class Hud {
         p = a.energyCost ? 1 - me.energy / a.energyCost : 0;
       }
       view.el.style.setProperty("--p", Math.max(0, Math.min(1, p)).toFixed(3));
-      view.el.classList.toggle("ready", (slot === "ultimate" && full) || (a.kind === "lift" && !!me.held));
+      view.el.classList.toggle("ready", slot === "ultimate" && full);
       view.el.classList.toggle("broke", !paid);
       view.el.classList.toggle("casting", me.cast?.slot === slot);
+      const exReady = !!a.ex && cd <= 0 && me.energy >= (a.ex.energyCost ?? 0);
+      view.el.classList.toggle("ex-ready", exReady);
+      view.el.classList.toggle("ex-armed", exReady && exHeld);
+      view.el.classList.toggle("ex-short", !!a.ex && exHeld && !exReady);
       if (view.last !== text) {
         view.text.textContent = text;
         view.last = text;

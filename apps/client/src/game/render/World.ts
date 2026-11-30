@@ -1,10 +1,10 @@
-// The arena: a slab floor over an abyss (Floor.ts draws the tiles and the wall), the stands across the chasm,
+// The arena: a slab floor on a column of rock (Floor.ts draws the paving and the wall), the stands across the chasm,
 // pillars with braziers, plus the obstacles and the orb that the sim moves.
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { arena, rules } from "@smash/content";
-import { tileSolid, type MatchState, type Obstacle } from "@smash/sim";
+import type { MatchState, Obstacle } from "@smash/sim";
 import { FLOOR_DEPTH, Floor } from "./Floor.ts";
 import { LabView } from "./Lab.ts";
 import { OrbClock } from "./OrbClock.ts";
@@ -24,13 +24,10 @@ interface Fire {
 
 interface ObstacleView {
   group: THREE.Group;
-  /** Tinted as the obstacle loses health. */
+  /** Tinted as the obstacle loses health (what can lose it: crates and raised walls). */
   mat?: THREE.MeshToonMaterial;
   rise: number;
   hit: number;
-  /** Seconds since it started dropping into the abyss, or -1. */
-  fall: number;
-  tilt: { x: number; z: number };
 }
 
 const FIRE_A = rgb("#ffb84d");
@@ -39,15 +36,12 @@ const FIRE_B = rgb("#bf1f05");
 const WOOD_FRESH = new THREE.Color(0xffffff);
 const WOOD_WORN = new THREE.Color(0x5a4232);
 const STONE_FRESH = new THREE.Color(0xa08872);
-const STONE_WORN = new THREE.Color(0x4a3c30);
 /** Cairn's raised walls keep a hint of his moss green: they are his. */
 const WALL_FRESH = new THREE.Color(0x96a088);
 const WALL_WORN = new THREE.Color(0x4a4a3c);
 const WALL_HEIGHT = 1.7;
 const SPIKES_FRESH = new THREE.Color(0x6a6d72);
-const SPIKES_WORN = new THREE.Color(0x2e2c2a);
 const CONCRETE_FRESH = new THREE.Color(0x8c8780);
-const CONCRETE_WORN = new THREE.Color(0x4b4640);
 const CONCRETE_TRIM = 0x5a5650;
 const CONCRETE_CAP = 0x9b968d;
 /** Posts, beams, plinths and the braziers' pedestals; the braziers' bowls. */
@@ -71,19 +65,11 @@ const ORB_FLARE = 6;
 const ORB_LIGHT = 0x6a8cff;
 const ORB_SPARK_A = "#9fc4ff";
 const ORB_SPARK_B = "#4a4adf";
-/** How high a held crate floats over its holder's head. */
-const HELD_HEIGHT = 2.9;
-/** The glass hall's fixtures: crystal resonators and glass panes. */
-const CRYSTAL = 0xb9a8ff;
-const CRYSTAL_GLOW = 0x7a5cff;
-const PANE = 0xbfeeff;
 /** How fast the drawn orb catches up with the sim's (1/s); a jump further than ORB_SNAP is a respawn: no glide. */
 const ORB_FOLLOW = 25;
 const ORB_SNAP = 3;
-/** How deep the abyss is drawn, and how an obstacle drops into it. */
+/** How deep the chasm round the arena is drawn. */
 const ABYSS_DEPTH = 70;
-const FALL_GRAVITY = 26;
-const FALL_GONE = 2.4;
 /** Distance from the arena to the stands: the width of the chasm. */
 const CHASM = 7.6;
 
@@ -181,8 +167,8 @@ export class World {
     add(this.lab.group);
     add(this.clock.mesh);
 
-    // The abyss. The arena is the top of a hollow shaft: through a hole you look down into it, from outside it is
-    // a column of rock. Across the chasm the stands rise from a cliff. Unlit and unfogged, so the glow far below shows.
+    // The chasm. The arena is the top of a column of rock; across the chasm the stands rise from a cliff. Unlit and
+    // unfogged, so the glow far below shows.
     const rock = (side: THREE.Side) => new THREE.MeshBasicMaterial({ map: abyssWallTexture(), side, fog: false });
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.1, R * 0.82, ABYSS_DEPTH, 72, 1, true), rock(THREE.DoubleSide));
     shaft.position.y = -FLOOR_DEPTH - ABYSS_DEPTH / 2;
@@ -323,42 +309,8 @@ export class World {
       g.add(m);
       return m;
     };
-    const view: ObstacleView = { group: g, rise: 0, hit: 0, fall: -1, tilt: { x: rand(-0.5, 0.5), z: rand(-0.5, 0.5) } };
-    if (o.resonator) {
-      // A crystal on an iron foot, glowing from within: reads as "not cover, a thing that goes off".
-      const crystal = glowing(CRYSTAL, CRYSTAL_GLOW, 0.6);
-      part(new THREE.CylinderGeometry(o.radius * 1.15, o.radius * 1.3, 0.35, 8), metal, 0.17);
-      const shard = part(new THREE.OctahedronGeometry(1, 0), crystal, 1.6);
-      shard.scale.set(o.radius * 0.85, 1.35, o.radius * 0.85);
-      for (const a of [0, (2 * Math.PI) / 3, (4 * Math.PI) / 3]) {
-        const small = part(new THREE.OctahedronGeometry(1, 0), crystal, 0.6);
-        small.scale.set(0.22, 0.5, 0.22);
-        small.position.set(Math.sin(a) * o.radius * 0.9, 0.6, Math.cos(a) * o.radius * 0.9);
-        small.rotation.z = Math.sin(a) * 0.5;
-        small.rotation.x = Math.cos(a) * -0.5;
-      }
-      view.mat = crystal;
-    } else if (o.kind === "wood" && o.glass) {
-      // A pane of glass in an iron frame: you see through it, shots do not go through.
-      const pane = toon(PANE);
-      pane.transparent = true;
-      pane.opacity = 0.42;
-      pane.depthWrite = false;
-      const glass = part(G.box, pane, 0.7);
-      glass.scale.set(o.halfWidth * 2, 1.25, o.halfDepth * 0.6);
-      glass.userData.noInk = true;
-      for (const sx of [-1, 0, 1]) {
-        const post = part(G.box, metal, 0.72);
-        post.scale.set(0.14, 1.45, o.halfDepth * 2);
-        post.position.x = sx * (o.halfWidth - 0.07);
-      }
-      for (const y of [0.06, 1.38]) {
-        const rail = part(G.box, metal, y);
-        rail.scale.set(o.halfWidth * 2, 0.12, o.halfDepth * 2);
-      }
-      g.rotation.y = -o.rot;
-      view.mat = pane;
-    } else if (o.kind === "stone") {
+    const view: ObstacleView = { group: g, rise: 0, hit: 0 };
+    if (o.kind === "stone") {
       const k = o.radius / 1.3;
       const stone = toon(STONE_FRESH);
       view.mat = stone;
@@ -480,11 +432,9 @@ export class World {
 
   /** `pos` gives the interpolated position of anything that moves (crates, and the unit that holds one). */
   update(state: MatchState, time: number, dt: number, pos: (o: { id: number; x: number; z: number }) => { x: number; z: number }): void {
-    this.floor.update(state, time, dt);
+    this.floor.update(state);
     this.lab.update(state, time);
     this.clock.update(state, time, dt);
-    // The orb hovers; its pedestal goes with the slab it stands on.
-    this.pedestal.visible = tileSolid(state, 0);
     const standing = new Set(state.obstacles.filter((o) => o.alive).map((o) => o.id));
     for (const f of this.fires) {
       if (f.obstacle !== undefined && !standing.has(f.obstacle)) continue;
@@ -496,35 +446,15 @@ export class World {
       present.add(o.id);
       // A wall raised since the last frame gets its model now.
       const v = this.obstacles.get(o.id) ?? this.addObstacle(o);
-      if (o.fallen) {
-        // Dropped with the floor under it: it tips over and goes down. (A wall that was already broken has nothing to drop.)
-        if (v.fall < 0 && v.group.visible) v.fall = 0;
-        if (v.fall < 0 || v.fall > FALL_GONE) {
-          v.group.visible = false;
-          continue;
-        }
-        v.fall += dt;
-        v.group.position.y = -0.5 * FALL_GRAVITY * v.fall * v.fall;
-        v.group.rotation.x = v.tilt.x * v.fall;
-        v.group.rotation.z = v.tilt.z * v.fall;
-        continue;
-      }
-      if (v.fall >= 0) {
-        // Standing again (next round, kill cam rewind).
-        v.fall = -1;
-        v.group.rotation.x = v.group.rotation.z = 0;
-        v.group.position.y = 0;
-      }
-      const k = Math.max(0, o.hp / o.maxHp);
+      // How much health is left, for what has any (crates, raised walls); the arena's own structures never wear.
+      const k = o.maxHp > 0 ? Math.max(0, o.hp / o.maxHp) : 1;
       v.hit = Math.max(0, v.hit - dt);
       if (o.kind === "crate") {
-        // Held overhead by a champion, or on the floor.
-        const holder = o.heldBy >= 0 ? state.units.find((u) => u.id === o.heldBy) : undefined;
-        v.group.visible = o.alive || !!holder;
+        v.group.visible = o.alive;
         if (!v.group.visible) continue;
-        const p = holder ? pos(holder) : pos(o);
-        v.group.position.set(p.x, holder ? HELD_HEIGHT + Math.sin(time * 5) * 0.08 : 0, p.z);
-        v.group.rotation.y = o.spin + (holder ? time * 1.5 : 0);
+        const p = pos(o);
+        v.group.position.set(p.x, 0, p.z);
+        v.group.rotation.y = o.spin;
         if (o.explosive) {
           // Lit: it flashes faster and faster until it goes.
           const lit = o.fuse >= 0;
@@ -539,24 +469,13 @@ export class World {
       v.group.visible = o.alive;
       if (!o.alive) continue;
       const wood = o.kind === "wood";
-      if (wood) v.group.scale.y = 0.6 + 0.4 * k;
       if (o.kind === "bumper") {
         // Squashes for a moment when it kicks someone.
         v.group.scale.set(1 + v.hit, 1 - v.hit * 1.5, 1 + v.hit);
         v.group.position.set(o.x, 0, o.z);
         continue;
       }
-      if (o.resonator) {
-        // Hums brighter as it is cracked: it is about to ring out.
-        if (v.mat) v.mat.emissiveIntensity = 0.5 + (1 - k) * (0.8 + 0.5 * Math.sin(time * (6 + 14 * (1 - k))));
-        v.group.rotation.y = time * 0.4;
-      } else if (o.glass) {
-        if (v.mat) v.mat.opacity = 0.25 + 0.2 * k;
-      }
-      else if (o.kind === "spikes") v.mat?.color.copy(SPIKES_FRESH).lerp(SPIKES_WORN, 1 - k);
-      else if (o.kind === "wall") v.mat?.color.copy(WALL_FRESH).lerp(WALL_WORN, 1 - k);
-      else if (o.kind === "concrete") v.mat?.color.copy(CONCRETE_FRESH).lerp(CONCRETE_WORN, 1 - k);
-      else v.mat?.color.copy(wood ? WOOD_FRESH : STONE_FRESH).lerp(wood ? WOOD_WORN : STONE_WORN, 1 - k);
+      if (o.kind === "wall") v.mat?.color.copy(WALL_FRESH).lerp(WALL_WORN, 1 - k);
       v.rise = Math.max(0, v.rise - dt);
       const shake = v.hit > 0 && dt > 0 ? (wood ? 0.06 : 0.035) : 0;
       // A raised wall comes up out of the floor.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { LABEL_MAX_LETTERS, STATUSES, STATUS_IDS, getChampion } from "@smash/content";
+import { STATUSES, STATUS_IDS, getChampion } from "@smash/content";
 import { championOfTeam, createMatch, setStatus } from "@smash/sim";
-import { CRATE_TAG, unitTag } from "./statusTags.ts";
+import { unitTag } from "./statusTags.ts";
 
 const champion = (id: string) => championOfTeam(createMatch({ seed: 1, mode: "duel", players: [{ champion: id, controller: "bot" }, { champion: "pyra", controller: "bot" }] }), 0);
 
@@ -89,16 +89,12 @@ describe("the status tag over a unit", () => {
     expect(unitTag(grakk)).toMatchObject({ key: "unstoppable", left: 1 });
   });
 
-  it("tags a held crate with the time before it is put down, behind any status; a knockback has no tag", () => {
+  it("a knockback has no tag: it is over before a word could be read, and the slam that follows brings its own", () => {
     const u = champion("cairn");
     if (u.kind !== "champion") throw new Error("a champion");
-    u.forced = { vx: 1, vz: 0, time: 0.1, kind: "knock", source: -1, slamStun: 0, slamDamage: 0, skim: false };
+    u.forced = { vx: 1, vz: 0, time: 0.1, kind: "knock", source: -1, slamStun: 0, slamDamage: 0 };
     expect(unitTag(u)).toBeNull();
-    u.held = { id: 0, time: 1 };
-    expect(unitTag(u)).toMatchObject({ key: "crate", left: 1 });
     setStatus(u, "burn", { time: 3, amount: 4 });
     expect(unitTag(u)?.key).toBe("burn");
-    // The crate's word follows the rule for status words.
-    expect(CRATE_TAG.text.length).toBeLessThanOrEqual(LABEL_MAX_LETTERS);
   });
 });

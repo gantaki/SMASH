@@ -1,6 +1,7 @@
 import { hoglet } from "../companions.ts";
 import type { StatusSpec } from "../statuses.ts";
-import type { BarbsSpec, Champion, FanSpec, ProjectileSpec } from "../types.ts";
+import type { BarbsSpec, BristleAbility, Champion, FanSpec, ProjectileSpec } from "../types.ts";
+import { withEx } from "./ex.ts";
 
 const VENOM = "#e455c8";
 const BONE = "#f4f0dc";
@@ -10,10 +11,9 @@ const SNARE: StatusSpec = { id: "slow", amount: 0.25, duration: 0.6, fading: tru
 
 /**
  * The quills he leaves stuck in an enemy: every hit of his adds one (a whole spray counts once), up to five, and the
- * next time he throws them into something solid the slam drives them all in. Five stacks: +15 damage, +0.3 s of stun,
- * and two and a half times the slam's damage to the wall.
+ * next time he throws them into something solid the slam drives them all in. Five stacks: +15 damage, +0.3 s of stun.
  */
-const BARBS: BarbsSpec = { maxStacks: 5, duration: 4, slamDamage: 3, slamStun: 0.06, structureFactor: 0.3 };
+const BARBS: BarbsSpec = { maxStacks: 5, duration: 4, slamDamage: 3, slamStun: 0.06 };
 
 /** One short quill: what the Quill Spray fans out, and what a hit in the back is answered with. */
 const SHORT_QUILL: ProjectileSpec = {
@@ -25,6 +25,16 @@ const SHORT_QUILL: ProjectileSpec = {
   cratePush: 0.5,
 };
 
+/** The Long Quill: what RMB throws, and what the Barbed Bristle (the EX stance) answers a hit in the back with. */
+const LONG_QUILL: ProjectileSpec = {
+  speed: 22,
+  range: 11,
+  radius: 0.3,
+  onHit: { damage: 14, knockback: { distance: 3, duration: 0.2, slamStun: 1 }, barbs: 1 },
+  visual: { core: BONE, glow: VENOM, size: 0.11, heavy: true, shape: "quill", length: 1.5 },
+  cratePush: 8,
+};
+
 /** The fan the short quills fly in: five of them, nine degrees apart. */
 const SPRAY: FanSpec = { count: 5, spreadDeg: 9 };
 
@@ -34,7 +44,6 @@ const ECHO_QUILL: ProjectileSpec = {
   range: 8,
   radius: 0.3,
   onHit: { damage: 14, knockback: { distance: 3.5, duration: 0.3, slamStun: 1 }, barbs: 1 },
-  structureDamage: 4,
   visual: { core: BONE, glow: VENOM, size: 0.09, heavy: true, shape: "quill", length: 1.1 },
   cratePush: 8,
 };
@@ -43,7 +52,7 @@ const ECHO_QUILL: ProjectileSpec = {
  * Porcupine bruiser. Backs into the enemy: at arm's length a fan of quills lands whole, a long quill nails them to
  * whatever is behind them, and a hit in his bristling back takes half and is answered with a volley. Two of his
  * buttons cut damage, none of them stops a shove: he is hard to burn down and as easy to throw as anyone. Weak to
- * being kited (one quill of five reaches at range), to ground strikes (they come from below the quills) and to the abyss.
+ * being kited (one quill of five reaches at range) and to ground strikes (they come from below the quills).
  * Every hit leaves a quill stuck in the enemy (up to five): the next time he throws them into a wall, they are driven in.
  */
 export const quill: Champion = {
@@ -82,12 +91,7 @@ export const quill: Champion = {
       cooldown: 5.5,
       castTime: 0.4,
       castMoveMultiplier: 0.5,
-      speed: 22,
-      range: 11,
-      radius: 0.3,
-      onHit: { damage: 14, knockback: { distance: 3, duration: 0.2, slamStun: 1 }, barbs: 1 },
-      visual: { core: BONE, glow: VENOM, size: 0.11, heavy: true, shape: "quill", length: 1.5 },
-      cratePush: 8,
+      ...LONG_QUILL,
       color: VENOM,
       sfx: { cast: "hook_windup", fire: "hook_throw", hit: "heavy_hit" },
     },
@@ -110,38 +114,33 @@ export const quill: Champion = {
       color: VENOM,
       sfx: { fire: "windup_bash", hit: "shield_bash" },
     },
-    q: {
-      kind: "bristle",
-      id: "quill.bristle",
-      name: "Bristle",
-      description: "Turns his back to the cursor and bristles ([bristle]) for {1.5 s}: hits from behind deal {50%} less and are answered with a *Quill Spray*. Can't attack; C drops it.",
-      icon: "bristle",
-      cooldown: 9.5,
-      castTime: 0.3,
-      castMoveMultiplier: 0.6,
-      duration: 1.5,
-      moveMultiplier: 0.6,
-      halfAngleDeg: 75,
-      reduction: 0.5,
-      turnRateDeg: 100,
-      retaliate: { interval: 0.3, fan: SPRAY, projectile: SHORT_QUILL },
-      color: BONE,
-      sfx: { cast: "windup_swing", fire: "counter_stance", hit: "counter_trigger" },
-    },
-    e: {
-      kind: "leap",
-      id: "quill.backDrop",
-      name: "Back Drop",
-      description: "Leaps up to {4 m} backwards onto his quills: {12 damage} and *Knockback* {2.5 m} to everyone within {2.2 m}. Cracks the floor.",
-      icon: "leap",
-      cooldown: 8,
-      maxRange: 4,
-      duration: 0.5,
-      // Four on the same spot open the floor, as Quill Bed's quills did.
-      landing: { radius: 2.2, onHit: { damage: 12, knockback: { distance: 2.5, duration: 0.2 }, barbs: 1 }, floorDamage: 30, cratePush: 7 },
-      color: VENOM,
-      sfx: { fire: "leap", hit: "ground_slam" },
-    },
+    q: withEx<BristleAbility>(
+      {
+        kind: "bristle",
+        id: "quill.bristle",
+        name: "Bristle",
+        description: "Turns his back to the cursor and bristles ([bristle]) for {1.5 s}: hits from behind deal {50%} less and are answered with a *Quill Spray*. Can't attack; C drops it.",
+        icon: "bristle",
+        cooldown: 9.5,
+        castTime: 0.3,
+        castMoveMultiplier: 0.6,
+        duration: 1.5,
+        moveMultiplier: 0.6,
+        halfAngleDeg: 75,
+        reduction: 0.5,
+        turnRateDeg: 100,
+        retaliate: { interval: 0.3, fan: SPRAY, projectile: SHORT_QUILL },
+        color: BONE,
+        sfx: { cast: "windup_swing", fire: "counter_stance", hit: "counter_trigger" },
+      },
+      {
+        id: "quill.bristle.ex",
+        name: "Barbed Bristle",
+        description: "The same stance, but a hit from behind is answered with a *Long Quill* ({11 m}): {14 damage} and *Knockback* {3 m}, once every {0.6 s}. Into a wall: nailed, [stun] for {1 s}.",
+        // An answer that reaches whoever shot him: the spray's seven meters were never enough against a ranged champion.
+        retaliate: { interval: 0.6, projectile: LONG_QUILL },
+      },
+    ),
     companion: {
       kind: "companionCommand",
       id: "quill.hoglet",
@@ -169,8 +168,6 @@ export const quill: Champion = {
       fan: { count: 16, spreadDeg: 22.5, onePerTarget: true },
       onHit: { damage: 24, knockback: { distance: 4.5, duration: 0.3, slamStun: 1.4, slamDamage: 15 }, barbs: 1 },
       companionEcho: { fan: { count: 8, spreadDeg: 45, onePerTarget: true }, projectile: ECHO_QUILL },
-      // Quills that reach the arena wall barely scratch it: the enemy is nailed to it, not thrown out through a gap they opened.
-      structureDamage: 4,
       visual: { core: BONE, glow: VENOM, size: 0.12, heavy: true, shape: "quill", length: 1.65 },
       cratePush: 10,
       color: VENOM,

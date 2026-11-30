@@ -24,11 +24,8 @@ export interface NetInput {
   press: AbilitySlot[];
   holdPrimary: boolean;
   cancel: boolean;
-}
-
-export interface FloorDelta {
-  hp?: [tile: number, hp: number][];
-  crumbling: { tile: number; time: number }[];
+  /** Those of `press` made with the EX modifier held: they ask for the EX versions. */
+  ex: AbilitySlot[];
 }
 
 export interface NetSnapshot<TState = unknown, TEvent = unknown> {
@@ -38,8 +35,6 @@ export interface NetSnapshot<TState = unknown, TEvent = unknown> {
   events: TEvent[];
   /** Buffered guest inputs still waiting on the host, for gentle guest clock sync. */
   queueDepth?: number;
-  /** Compact tile-level floor update, used instead of resending the full 469-tile floor array. */
-  floorPatch?: FloorDelta;
 }
 
 export type PeerControlMessage =
@@ -94,6 +89,10 @@ export function sanitizeNetInput(raw: unknown): NetInput | null {
     }
   }
 
+  // Only what was pressed can have been pressed with the modifier.
+  const ex: AbilitySlot[] = [];
+  if (Array.isArray(r.ex)) for (const s of r.ex) if (typeof s === "string" && press.includes(s as AbilitySlot) && !ex.includes(s as AbilitySlot)) ex.push(s as AbilitySlot);
+
   return {
     seq,
     moveX,
@@ -103,5 +102,6 @@ export function sanitizeNetInput(raw: unknown): NetInput | null {
     press,
     holdPrimary: r.holdPrimary === true,
     cancel: r.cancel === true,
+    ex,
   };
 }

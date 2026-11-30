@@ -6,7 +6,7 @@
 // being reliable and ordered, which the WebRTC data channel is.
 
 import type { AbilitySlot, ArenaId, ChampionId } from "@smash/content";
-import { NET_SNAPSHOT_EVERY_TICKS, sanitizeNetInput, type FloorDelta, type NetInput, type NetSnapshot } from "@smash/protocol";
+import { NET_SNAPSHOT_EVERY_TICKS, sanitizeNetInput, type NetInput, type NetSnapshot } from "@smash/protocol";
 import { championOfTeam, createMatch, step, type MatchState, type PlayerInput, type SimEvent } from "@smash/sim";
 import { ReplayRecorder, isReplay, type Replay } from "./replay.ts";
 
@@ -62,6 +62,7 @@ export function toNetInput(seq: number, input: PlayerInput): NetInput {
     press: [...input.press],
     holdPrimary: input.holdPrimary,
     cancel: input.cancel,
+    ex: [...input.ex],
   };
 }
 
@@ -72,6 +73,7 @@ export function fromNetInput(net: NetInput): PlayerInput {
     press: [...net.press],
     holdPrimary: net.holdPrimary,
     cancel: net.cancel,
+    ex: [...net.ex],
   };
 }
 
@@ -99,8 +101,6 @@ export class HostSession {
   private holding = false;
   /** JSON of each top-level state field as last sent: unchanged fields are left out of the next snapshot. */
   private readonly sent = new Map<string, string>();
-  private sentFloorHp: number[] | null = null;
-  private sentCrumbling = "";
   private sentInitial = false;
 
   constructor(cfg: OnlineMatchConfig) {
@@ -112,6 +112,7 @@ export class HostSession {
       press: [],
       holdPrimary: false,
       cancel: false,
+      ex: [],
     };
   }
 
@@ -139,13 +140,21 @@ export class HostSession {
       const dropCount = this.guestQueue.length - TRIM_GUEST_QUEUE_TO;
       const head = this.guestQueue[dropCount]!;
       const mergedPress: AbilitySlot[] = [];
+      const mergedEx: AbilitySlot[] = [];
       let mergedCancel = false;
       for (let i = 0; i < dropCount; i++) {
         const dropped = this.guestQueue[i]!;
-        if (dropped.press.length) mergedPress.push(...dropped.press);
+        if (dropped.press.length) {
+          // Each press keeps its own modifier; of two presses of one slot the earlier counts (as in the sim's buffer).
+          for (const slot of dropped.press) if (!mergedPress.includes(slot) && dropped.ex.includes(slot)) mergedEx.push(slot);
+          mergedPress.push(...dropped.press);
+        }
         if (dropped.cancel) mergedCancel = true;
       }
-      if (mergedPress.length) head.press = [...mergedPress, ...head.press];
+      if (mergedPress.length) {
+        head.ex = [...mergedEx, ...head.ex.filter((slot) => !mergedPress.includes(slot))];
+        head.press = [...mergedPress, ...head.press];
+      }
       if (mergedCancel) head.cancel = true;
       this.guestQueue.splice(0, dropCount);
     }
@@ -161,6 +170,7 @@ export class HostSession {
         press: [],
         holdPrimary: guestInput.holdPrimary,
         cancel: false,
+        ex: [],
       };
     } else {
       guestInput = {
@@ -169,6 +179,7 @@ export class HostSession {
         press: [],
         holdPrimary: this.lastGuestContinuous.holdPrimary,
         cancel: false,
+        ex: [],
       };
     }
 
@@ -181,14 +192,12 @@ export class HostSession {
 
     let snapshot: GameSnapshot | null = null;
     if (shouldSnap) {
-      const { state, floorPatch } = this.changedFields();
       snapshot = {
         tick: this.state.tick,
         ackSeq: this.ackSeq,
-        state,
+        state: this.changedFields(),
         events: this.pendingEvents.splice(0),
         queueDepth: this.guestQueue.length,
-        ...(floorPatch ? { floorPatch } : {}),
       };
     }
 
@@ -205,54 +214,26 @@ export class HostSession {
     return { events, snapshot, replay };
   }
 
-  /** A copy of the state fields that changed since the last snapshot (plus compact tile-level floor deltas). */
-  private changedFields(): { state: Partial<MatchState>; floorPatch?: FloorDelta } {
+  /** A copy of the state fields that changed since the last snapshot. */
+  private changedFields(): Partial<MatchState> {
     const out: Record<string, unknown> = {};
     if (!this.sentInitial) {
       for (const [key, value] of Object.entries(this.state)) {
-        if (key !== "config" && key !== "bots" && key !== "training" && key !== "floor") {
-          this.sent.set(key, JSON.stringify(value));
-        }
+        if (key !== "config" && key !== "bots" && key !== "training") this.sent.set(key, JSON.stringify(value));
         out[key] = structuredClone(value);
       }
-      this.sentFloorHp = [...this.state.floor.hp];
-      this.sentCrumbling = JSON.stringify(this.state.floor.crumbling);
       this.sentInitial = true;
-      return { state: out as Partial<MatchState> };
+      return out as Partial<MatchState>;
     }
-
-    let floorPatch: FloorDelta | undefined;
     for (const [key, value] of Object.entries(this.state)) {
       if (key === "config" || key === "bots" || key === "training") continue;
-      if (key === "floor") {
-        const floor = this.state.floor;
-        const prevHp = this.sentFloorHp!;
-        const hpChanges: [number, number][] = [];
-        for (let i = 0; i < floor.hp.length; i++) {
-          const h = floor.hp[i]!;
-          if (h !== prevHp[i]) {
-            prevHp[i] = h;
-            hpChanges.push([i, h]);
-          }
-        }
-        const crumbJson = floor.crumbling.length === 0 && this.sentCrumbling === "[]" ? "[]" : JSON.stringify(floor.crumbling);
-        const crumbChanged = crumbJson !== this.sentCrumbling;
-        if (crumbChanged) this.sentCrumbling = crumbJson;
-        if (hpChanges.length > 0 || crumbChanged) {
-          floorPatch = {
-            ...(hpChanges.length ? { hp: hpChanges } : {}),
-            crumbling: structuredClone(floor.crumbling),
-          };
-        }
-        continue;
-      }
       if (Array.isArray(value) && value.length === 0 && this.sent.get(key) === "[]") continue;
       const json = JSON.stringify(value);
       if (this.sent.get(key) === json) continue;
       this.sent.set(key, json);
       out[key] = structuredClone(value);
     }
-    return { state: out as Partial<MatchState>, floorPatch };
+    return out as Partial<MatchState>;
   }
 }
 
@@ -283,6 +264,7 @@ export class GuestSession {
       press: [],
       holdPrimary: false,
       cancel: false,
+      ex: [],
     };
     this.remoteStill = { ...this.remoteHold, move: { x: 0, z: 0 } };
   }
@@ -337,20 +319,6 @@ export class GuestSession {
       this.emaQueue = this.emaQueue * (1 - QUEUE_EMA_ALPHA) + snap.queueDepth * QUEUE_EMA_ALPHA;
     }
     const auth = { ...this.lastAuth, ...snap.state } as MatchState;
-    if (snap.floorPatch && typeof snap.floorPatch === "object") {
-      const hp = [...this.lastAuth.floor.hp];
-      if (Array.isArray(snap.floorPatch.hp)) {
-        for (const entry of snap.floorPatch.hp) {
-          if (!Array.isArray(entry) || entry.length !== 2) continue;
-          const [tile, val] = entry;
-          if (Number.isInteger(tile) && tile >= 0 && tile < hp.length && typeof val === "number" && Number.isFinite(val)) {
-            hp[tile] = val;
-          }
-        }
-      }
-      const crumbling = Array.isArray(snap.floorPatch.crumbling) ? structuredClone(snap.floorPatch.crumbling) : this.lastAuth.floor.crumbling;
-      auth.floor = { hp, crumbling };
-    }
     this.lastAuth = auth;
     if (this.frozenAt >= 0) {
       if (snap.tick <= this.frozenAt) {
@@ -370,6 +338,7 @@ export class GuestSession {
       press: [],
       holdPrimary: false,
       cancel: false,
+      ex: [],
     };
     this.remoteStill = { ...this.remoteHold, move: { x: 0, z: 0 } };
     this.remoteCap = Math.min(MAX_REMOTE_EXTRAPOLATION_TICKS, Math.max(REMOTE_EXTRAPOLATION_TICKS, this.pendingInputs.length + REMOTE_STEP_SLACK));

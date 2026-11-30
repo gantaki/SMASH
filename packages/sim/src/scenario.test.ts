@@ -1,6 +1,6 @@
 // Scripted scenarios: each gameplay rule gets a small deterministic situation (CLAUDE.md rule 5).
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
-import { arena, boulder, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, type Ability, type AbilitySlot, type Champion } from "@smash/content";
+import { arena, boulder, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, type Ability, type AbilitySlot } from "@smash/content";
 import {
   TICK_DT,
   championOfSlot,
@@ -8,22 +8,19 @@ import {
   companionOf,
   companionPushOf,
   createMatch,
+  createRng,
   currentSlow,
   hasStatus,
   setStatus,
   statusOf,
   statusTime,
-  polylineDistance,
   emptyInput,
   floorTiles,
   veiledFrom,
-  rimSegmentAt,
   runBotMatch,
-  solidAt,
   step,
   tileAt,
   trainingCommand,
-  trapVisibleTo,
   visibleTo,
   wallBehind,
   type ChampionUnit,
@@ -32,6 +29,9 @@ import {
   type PlayerInput,
   type SimEvent,
 } from "./index.ts";
+import { knock } from "./combat.ts";
+import type { Ctx } from "./context.ts";
+import { applyStatus } from "./status.ts";
 import { lendHarpoon } from "./testHarpoon.ts";
 
 interface Scene {
@@ -108,6 +108,8 @@ const place = (u: { x: number; z: number }, x: number, z: number) => {
   u.x = x;
   u.z = z;
 };
+/** A context for calling sim functions directly; what they emit is collected in `events`. */
+const ctxOf = (state: MatchState): Ctx => ({ state, events: [], rng: createRng(1), dt: TICK_DT });
 const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter((e): e is Extract<SimEvent, { t: T }> => e.t === t);
 
 describe("determinism", () => {
@@ -239,7 +241,8 @@ describe("casting", () => {
     s.a.cooldowns.mobility = rules.inputBuffer - 0.05;
     const before = { x: s.a.x, z: s.a.z };
     s.press(0, "mobility", 5, 10);
-    s.run(rules.inputBuffer);
+    // The press waits out the cooldown, then the Blink's own short wind-up.
+    s.run(rules.inputBuffer + pyra.abilities.mobility!.castTime! + TICK_DT);
     expect(Math.hypot(s.a.x - before.x, s.a.z - before.z)).toBeGreaterThan(3);
   });
 });
@@ -287,9 +290,11 @@ describe("cancelling a cast", () => {
     place(s.b, 5, 8);
     s.press(1, "secondary", 5, 10);
     s.run(0.1);
-    s.press(0, "e", 5, 8);
-    const ev = s.run(0.5);
-    expect(of(ev, "castCancel").map((e) => e.reason)).toEqual(["interrupted"]);
+    expect(s.b.cast?.slot).toBe("secondary");
+    const ctx = ctxOf(s.state);
+    applyStatus(ctx, s.b, { id: "stun", duration: 0.5 }, { source: s.a });
+    expect(of(ctx.events, "castCancel").map((e) => e.reason)).toEqual(["interrupted"]);
+    expect(s.b.cast).toBeNull();
   });
 });
 
@@ -352,26 +357,16 @@ describe("projectiles", () => {
     expect(s.b.hp).toBe(s.b.maxHp);
   });
 
-  it("break wood walls, which stay broken until the next round", () => {
+  it("are stopped by a wood barrier, which does not break", () => {
     const s = scene();
     place(s.a, 0, 10.5);
-    place(s.b, 13, -5);
+    place(s.b, 0, 3);
     const wall = s.state.obstacles.find((o) => o.kind === "wood" && o.z > 0)!;
     s.inputs[0].holdPrimary = true;
-    s.inputs[0].aim = { x: 0, z: wall.z };
+    s.inputs[0].aim = { x: 0, z: 3 };
     s.run(5);
-    expect(wall.alive).toBe(false);
-    // Nothing is rebuilt during a round (wood used to come back after 20 s).
-    s.inputs[0].holdPrimary = false;
-    s.run(25);
-    expect(wall.alive).toBe(false);
-    s.b.hp = 1;
-    place(s.b, 0, 3);
-    s.press(0, "primary", 0, 3);
-    s.run(1 + rules.roundEndDelay + 0.2);
-    expect(s.state.round).toBe(2);
     expect(wall.alive).toBe(true);
-    expect(wall.hp).toBe(wall.maxHp);
+    expect(s.b.hp).toBe(s.b.maxHp);
   });
 
   it("split into three when Pyra's Fireball passes through her Wisp", () => {
@@ -464,19 +459,49 @@ describe("energy and weight", () => {
     expect(s.a.energy).toBe(rules.energy.max);
   });
 
+  it("a round starts with a quarter of the bar: the companion can be summoned from the first second, once", () => {
+    expect(rules.energy.start).toBe(rules.energy.commandCost);
+    const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "pyra", controller: "human" }, { champion: "grakk", controller: "human" }] });
+    const me = championOfTeam(state, 0);
+    expect(me.energy).toBe(rules.energy.start);
+    const input = emptyInput();
+    input.aim = { x: 0, z: 4 };
+    // Through the countdown (nothing is gained while it runs), then the command on the first tick of the fight.
+    while (state.phase === "countdown") step(state, [input, emptyInput()]);
+    expect(me.energy).toBeCloseTo(rules.energy.start, 0);
+    input.press = ["companion"];
+    const ev = step(state, [input, emptyInput()]);
+    expect(of(ev, "companionSummon")).toHaveLength(1);
+    expect(me.energy).toBeLessThan(rules.energy.commandCost);
+    // The next round starts with the same quarter, whatever was left.
+    me.energy = 80;
+    const foe = championOfTeam(state, 1);
+    foe.hp = 1;
+    foe.x = me.x;
+    foe.z = me.z - 3;
+    input.press = ["primary"];
+    input.aim = { x: foe.x, z: foe.z };
+    for (let i = 0; i < Math.round((2 + rules.roundEndDelay) / TICK_DT) && state.round === 1; i++) {
+      step(state, [input, emptyInput()]);
+      input.press = [];
+    }
+    expect(state.round).toBe(2);
+    expect(me.energy).toBe(rules.energy.start);
+  });
+
   it("the same shove moves a heavy champion less than a light one", () => {
-    const bash = grakk.abilities.e!;
-    if (bash.kind !== "cone" || !bash.onHit.knockback) throw new Error("expected a knockback cone");
-    const distance = bash.onHit.knockback.distance;
+    const ebb = lune.abilities.secondary!;
+    if (ebb.kind !== "projectile" || !ebb.onHit.knockback) throw new Error("expected a shove shot");
+    const distance = ebb.onHit.knockback.distance;
     // Out in the open: nothing to slam into.
     const shove = (target: "pyra" | "grakk") => {
-      const s = scene("grakk", target);
-      place(s.a, 2, 10);
-      place(s.b, 2, 12);
-      s.press(0, "e", 2, 12);
+      const s = scene("lune", target);
+      place(s.a, 5, 7);
+      place(s.b, 5, 10);
+      s.press(0, "secondary", 5, 10);
       const ev = s.run(1);
       expect(of(ev, "slam")).toHaveLength(0);
-      return s.b.z - 12;
+      return s.b.z - 10;
     };
     const light = shove("pyra");
     const heavy = shove("grakk");
@@ -555,19 +580,34 @@ describe("melee and control", () => {
     expect(s.b.hp).toBe(s.b.maxHp - 14);
   });
 
-  it("Shield Bash into the arena wall is a slam: longer stun and extra damage", () => {
-    const s = scene("grakk", "pyra");
+  it("a shove into the arena wall is a slam: a stun and extra damage, the stun right after the slam", () => {
+    const ebb = lune.abilities.secondary!;
+    if (ebb.kind !== "projectile") throw new Error("expected a projectile");
+    const s = scene("lune", "pyra");
     const edge = arena.radius - arena.wallMargin;
-    place(s.a, 0, edge - 2.4);
+    place(s.a, 0, edge - 4);
     place(s.b, 0, edge - 0.5);
-    s.press(0, "e", 0, edge);
-    const ev = s.run(0.6);
+    s.press(0, "secondary", 0, edge);
+    const ev = s.run(0.8);
     expect(of(ev, "slam")).toHaveLength(1);
-    expect(s.b.hp).toBe(s.b.maxHp - 10 - (rules.slam.damage + 10));
-    expect(statusTime(s.b, "stun")).toBeGreaterThan(0.6);
+    expect(s.b.hp).toBe(s.b.maxHp - ebb.onHit.damage - rules.slam.damage);
     // The slam comes right before the stun it causes: the client keys the wall-stun sound on that order.
     const at = ev.findIndex((e) => e.t === "slam");
-    expect(ev[at + 1]).toMatchObject({ t: "status", unit: s.b.id, status: "stun" });
+    expect(ev[at + 1]).toMatchObject({ t: "status", unit: s.b.id, status: "stun", duration: rules.slam.stun });
+  });
+
+  it("an ability can make its slam worse: Cairn's Ram stuns longer and hurts more", () => {
+    const ram = cairn.abilities.mobility!;
+    if (ram.kind !== "dash") throw new Error("expected a charge");
+    const s = scene("cairn", "pyra");
+    const edge = arena.radius - arena.wallMargin;
+    place(s.a, 0, edge - 4);
+    place(s.b, 0, edge - 2);
+    s.press(0, "mobility", 0, edge);
+    const ev = s.run(1);
+    expect(of(ev, "slam")).toHaveLength(1);
+    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - (rules.slam.damage + ram.carry.slamDamage!));
+    expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBe(ram.carry.slamStun);
   });
 
   it("Counter negates the hit, stuns the attacker and empowers the next Cleave", () => {
@@ -583,18 +623,20 @@ describe("melee and control", () => {
     expect(statusTime(s.a, "empowered")).toBeGreaterThan(0);
   });
 
-  it("Ring of Fire explodes after its delay and stuns", () => {
+  it("Meteor explodes after its delay and stuns", () => {
     const s = scene();
     place(s.a, 0, 8);
     place(s.b, 0, 0.5);
-    const ring = pyra.abilities.e!;
-    if (ring.kind !== "groundAoe") throw new Error("expected groundAoe");
-    s.press(0, "e", 0, 0.5);
-    s.run(ring.castTime! + ring.delay - 0.1);
+    const meteor = pyra.abilities.ultimate!;
+    if (meteor.kind !== "groundAoe") throw new Error("expected groundAoe");
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 0, 0.5);
+    s.run(meteor.castTime! + meteor.delay - 0.1);
     expect(s.b.hp).toBe(s.b.maxHp);
     s.run(0.2);
-    expect(s.b.hp).toBe(s.b.maxHp - ring.onHit.damage);
+    expect(s.b.hp).toBe(s.b.maxHp - meteor.onHit.damage);
     expect(statusTime(s.b, "stun")).toBeGreaterThan(0);
+    expect(s.a.energy).toBeLessThan(rules.energy.max);
   });
 
   it("a rooted champion cannot use mobility but can still attack", () => {
@@ -683,75 +725,98 @@ describe("sudden death", () => {
     expect(zoneHits.length).toBeGreaterThanOrEqual(10);
   });
 
-  it("opens rifts in point-symmetric pairs", () => {
-    const s = scene();
-    s.state.roundTime = cfg.startAt;
-    s.run(cfg.rifts.firstAfter + cfg.rifts.interval + 0.2);
-    expect(s.state.rifts).toHaveLength(4);
-    const [r0, r1] = s.state.rifts;
-    r0!.points.forEach((p, i) => {
-      expect(r1!.points[i]!.x).toBeCloseTo(-p.x);
-      expect(r1!.points[i]!.z).toBeCloseTo(-p.z);
-    });
-  });
-
-  it("keeps the centre free of rifts and never has more than the allowed number open", () => {
+  it("is the zone alone: no rifts open on an arena that has none", () => {
     const s = scene();
     place(s.a, 0, 2);
     place(s.b, 0, -2);
     s.state.roundTime = cfg.startAt;
-    let most = 0;
-    for (let i = 0; i < 80; i++) {
-      // Keep both champions alive so the round (and the rifts) keep going.
-      s.a.hp = s.a.maxHp;
-      s.b.hp = s.b.maxHp;
-      s.run(1);
-      const open = s.state.rifts.filter((r) => !r.closing && r.phase !== "closing");
-      most = Math.max(most, open.length);
-      for (const r of s.state.rifts) expect(polylineDistance(r.points, 0, 0)).toBeGreaterThanOrEqual(cfg.rifts.centerClear - 1e-9);
-    }
-    expect(most).toBe(cfg.rifts.maxActivePairs * 2);
-    // Old rifts really go away: far fewer exist than were ever opened.
-    expect(s.state.suddenDeath.pairsSpawned).toBeGreaterThan(cfg.rifts.maxActivePairs * 3);
-    expect(s.state.rifts.length).toBeLessThanOrEqual((cfg.rifts.maxActivePairs + 1) * 2);
-  });
-
-  it("a rift only hurts while erupting, and only who stands over the crack", () => {
-    const s = scene();
-    s.state.roundTime = cfg.startAt;
-    place(s.a, 0, 3);
-    place(s.b, 0, -3);
-    s.run(cfg.rifts.firstAfter + 0.1);
-    const rift = s.state.rifts[0]!;
-    // Lay the crack under champion A; B stands 6 m away from it.
-    rift.points = [
-      { x: -3, z: 3 },
-      { x: 3, z: 3 },
-    ];
-    s.state.rifts.length = 1;
-    expect(rift.phase).toBe("warn");
-    s.run(rift.time - 0.1);
+    const ev = s.run(12);
+    expect(s.state.suddenDeath.active).toBe(true);
+    expect(s.state.rifts).toHaveLength(0);
+    expect(of(ev, "riftWarn")).toHaveLength(0);
+    // Inside the zone nothing hurts.
     expect(s.a.hp).toBe(s.a.maxHp);
-    const ev = s.run(0.2 + cfg.rifts.cycle.erupt);
-    expect(of(ev, "riftErupt")).toHaveLength(1);
-    expect(s.a.hp).toBeLessThanOrEqual(s.a.maxHp - cfg.rifts.damage * 2);
-    expect(s.b.hp).toBe(s.b.maxHp);
-    const hp = s.a.hp;
-    s.run(cfg.rifts.cycle.dormant - 0.2);
-    expect(rift.phase).toBe("dormant");
-    expect(s.a.hp).toBe(hp);
   });
 });
 
-describe("destructible arena", () => {
-  /** Knocks a tile out at once (no crumbling): a hole. */
-  const hole = (s: Scene, x: number, z: number) => {
-    s.state.floor.hp[tileAt(x, z)] = 0;
+describe("rifts", () => {
+  const cfg = rules.rifts;
+  /** A rift laid under champion A, about to warn. */
+  const withRift = () => {
+    const s = scene();
+    place(s.a, 0, 3);
+    place(s.b, 0, -3);
+    s.state.rifts.push({ id: 900, points: [{ x: -3, z: 3 }, { x: 3, z: 3 }], phase: "dormant", time: 0.1, total: 0.1 });
+    return { s, rift: s.state.rifts[0]! };
   };
-  const intact = (s: Scene) => s.state.floor.hp.every((hp) => hp === arena.floor.hp);
-  const ring = pyra.abilities.e!;
-  if (ring.kind !== "groundAoe") throw new Error("expected groundAoe");
 
+  it("runs its cycle for the whole round: dormant, a warning, an eruption, dormant again", () => {
+    const { s, rift } = withRift();
+    const ev = s.run(0.2);
+    expect(of(ev, "riftWarn")).toHaveLength(1);
+    expect(rift.phase).toBe("warn");
+    s.run(cfg.cycle.warn);
+    expect(rift.phase).toBe("erupt");
+    s.run(cfg.cycle.erupt);
+    expect(rift.phase).toBe("dormant");
+    // Keep both alive, and it comes round again and again.
+    const later: SimEvent[] = [];
+    for (let i = 0; i < 3; i++) {
+      s.a.hp = s.a.maxHp;
+      later.push(...s.run(cfg.cycle.dormant + cfg.cycle.warn + cfg.cycle.erupt));
+    }
+    expect(of(later, "riftErupt")).toHaveLength(3);
+  });
+
+  it("only hurts while erupting, and only who stands over the crack", () => {
+    const { s, rift } = withRift();
+    s.run(0.1 + cfg.cycle.warn - 0.1);
+    expect(rift.phase).toBe("warn");
+    expect(s.a.hp).toBe(s.a.maxHp);
+    const ev = s.run(0.2 + cfg.cycle.erupt);
+    expect(of(ev, "riftErupt")).toHaveLength(1);
+    expect(s.a.hp).toBeLessThanOrEqual(s.a.maxHp - cfg.damage * 2);
+    // Nobody is credited, and the one 6 m away is untouched.
+    expect(of(ev, "damage").filter((e) => e.target === s.a.id).every((e) => e.source === -1)).toBe(true);
+    expect(s.b.hp).toBe(s.b.maxHp);
+    const hp = s.a.hp;
+    s.run(cfg.cycle.dormant - 0.2);
+    expect(rift.phase).toBe("dormant");
+    expect(s.a.hp).toBe(hp);
+  });
+
+  it("burns what walks and passes under what flies: a Hound on the crack is hurt, a Wisp over it is not", () => {
+    const hurtOver = (champ: string): boolean => {
+      const s = scene(champ, "lune", { companions: true });
+      place(s.a, 0, 12);
+      place(s.b, 0, -12);
+      const pet = out(companionOf(s.state, s.a)!);
+      Object.assign(pet, { mode: "cover", modeTime: 99 });
+      place(pet, 10, 3);
+      s.state.rifts.push({ id: 902, points: [{ x: 8, z: 3 }, { x: 12, z: 3 }], phase: "erupt", time: cfg.cycle.erupt, total: cfg.cycle.erupt });
+      s.run(cfg.cycle.erupt - 0.1);
+      return pet.hp < pet.maxHp;
+    };
+    expect(hurtOver("grakk")).toBe(true);
+    expect(hurtOver("pyra")).toBe(false);
+  });
+
+  it("a slam beside an erupting rift holds the body in the fire", () => {
+    // Quill nails Pyra to the concrete wall at x = 8 with a Long Quill; a rift runs along the wall's face.
+    const s = scene("quill", "pyra");
+    place(s.a, 4.4, 2);
+    place(s.b, 6.3, 2);
+    const erupting = 0.4 + 0.3 + cfg.cycle.erupt;
+    s.state.rifts.push({ id: 901, points: [{ x: 6.7, z: -0.5 }, { x: 6.7, z: 4.5 }], phase: "erupt", time: erupting, total: erupting });
+    s.press(0, "secondary", 6.3, 2);
+    const ev = s.run(erupting);
+    expect(of(ev, "slam")).toHaveLength(1);
+    const burned = of(ev, "damage").filter((e) => e.target === s.b.id && e.source === -1);
+    expect(burned.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("the arena stands", () => {
   it("lays the floor out in rings: every point of the arena is on exactly one tile, point-symmetrically", () => {
     const f = arena.floor;
     expect(f.tilesPerRing % 2).toBe(0);
@@ -764,380 +829,58 @@ describe("destructible arena", () => {
     });
     expect(tileAt(0, arena.radius + 0.01)).toBe(-1);
     expect(tileAt(arena.radius - 0.01, 0)).toBeGreaterThan(0);
-    // Two tiles of the outer ring under every section of the arena wall.
-    const outer = floorTiles.filter((t) => t.ring === f.rings);
-    expect(outer).toHaveLength(arena.rim.segments * 2);
-    const perSection = new Map<number, number>();
-    for (const t of outer) perSection.set(rimSegmentAt(t.x, t.z), (perSection.get(rimSegmentAt(t.x, t.z)) ?? 0) + 1);
-    expect([...perSection.values()].every((n) => n === 2)).toBe(true);
   });
 
-  it("a ground blast cracks the floor; a second one breaks it, the tiles hang for a moment, then drop with whoever stands on them", () => {
-    const s = scene();
-    // Outside the orb's dais (which never breaks).
-    place(s.a, 0, 12);
-    place(s.b, 0, 7);
-    const under = tileAt(0, 7);
-    s.press(0, "e", 0, 7);
-    const first = s.run(ring.castTime! + ring.delay + 0.1);
-    expect(of(first, "floorCrack")[0]!.tiles).toContain(under);
-    expect(s.state.floor.hp[under]).toBe(arena.floor.hp - ring.floorDamage);
-    expect(of(first, "floorCrumble")).toHaveLength(0);
-
-    s.a.cooldowns.e = 0;
-    delete s.b.status.stun;
-    s.press(0, "e", 0, 7);
-    const second = s.run(ring.castTime! + ring.delay + 0.1);
-    expect(of(second, "floorCrumble")[0]!.tiles).toContain(under);
-    expect(s.state.floor.hp[under]).toBe(0);
-    // Broken, but still there: this is the telegraph.
-    expect(solidAt(s.state, 0, 7)).toBe(true);
-    expect(s.b.dead).toBe(false);
-
-    const drop = s.run(arena.floor.crumbleTime);
-    expect(of(drop, "floorDrop")[0]!.tiles).toContain(under);
-    expect(solidAt(s.state, 0, 7)).toBe(false);
-    expect(of(drop, "fall").map((e) => e.unit)).toEqual([s.b.id]);
-    expect(s.b.dead).toBe(true);
-    expect(of(drop, "roundEnd")[0]!.winner).toBe(0);
-  });
-
-  it("there is time to walk off a crumbling tile", () => {
-    const s = scene();
-    place(s.a, 0, 12);
-    place(s.b, 0, 4);
-    hole(s, 0, 4);
-    s.state.floor.crumbling.push({ tile: tileAt(0, 4), time: arena.floor.crumbleTime });
-    s.inputs[1].move = { x: 1, z: 0 };
-    const ev = s.run(arena.floor.crumbleTime + 0.2);
-    expect(of(ev, "floorDrop")).toHaveLength(1);
-    expect(s.b.dead).toBe(false);
-  });
-
-  it("only what strikes the ground hurts the floor: projectiles, melee, novas and channels do not", () => {
-    const cases: [string, string, AbilitySlot][] = [
-      ["pyra", "grakk", "primary"],
-      ["pyra", "grakk", "secondary"],
-      ["pyra", "grakk", "q"],
-      ["grakk", "pyra", "primary"],
-      ["grakk", "pyra", "e"],
-      ["grakk", "pyra", "ultimate"],
-    ];
-    for (const [caster, target, slot] of cases) {
-      const s = scene(caster, target);
-      place(s.a, -5, 3);
-      place(s.b, -5, 1);
-      s.a.energy = rules.energy.max;
-      s.press(0, slot, -5, 1);
-      const ev = s.run(3);
-      expect(of(ev, "abilityFire"), `${caster} ${slot}`).toHaveLength(1);
-      expect(s.b.hp, `${caster} ${slot}`).toBeLessThan(s.b.maxHp);
-      expect(intact(s), `${caster} ${slot}`).toBe(true);
+  it("what the arena is built of takes no damage: concrete, wood and the wall around it stand whatever hits them", () => {
+    const s = scene("pyra", "grakk");
+    const concrete = s.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0)!;
+    const wood = s.state.obstacles.find((o) => o.kind === "wood" && o.z > 0)!;
+    place(s.b, -12, -12);
+    s.a.energy = rules.energy.max;
+    // A Meteor on the concrete wall, then bolts into the wood barrier for a while.
+    place(s.a, concrete.x, 8);
+    s.press(0, "ultimate", concrete.x, concrete.z);
+    const blast = s.run(2.5);
+    expect(of(blast, "groundBurst")).toHaveLength(1);
+    place(s.a, 0, 10.5);
+    s.inputs[0].holdPrimary = true;
+    s.inputs[0].aim = { x: wood.x, z: wood.z };
+    const shots = s.run(4);
+    expect(of(shots, "projectileEnd").every((e) => e.reason === "blocked")).toBe(true);
+    for (const ev of [blast, shots]) {
+      // (A crate near the blast is another matter: crates break.)
+      expect(of(ev, "obstacleHit").filter((e) => e.kind !== "crate")).toHaveLength(0);
+      expect(of(ev, "obstacleBreak").filter((e) => e.kind !== "crate")).toHaveLength(0);
     }
+    expect(concrete.alive && wood.alive).toBe(true);
+    // A shot at the arena wall just stops there.
+    s.inputs[0].holdPrimary = false;
+    s.run(0.5);
+    place(s.a, 0, 14);
+    s.press(0, "primary", 0, 30);
+    const out = of(s.run(1), "projectileEnd")[0]!;
+    expect(out.reason).toBe("blocked");
+    expect(Math.hypot(out.x, out.z)).toBeLessThanOrEqual(arena.radius);
   });
 
-  it("a leap landing strikes the ground: the third one on the same spot goes through", () => {
-    const s = scene("grakk", "pyra");
-    const leap = grakk.abilities.mobility!;
-    if (leap.kind !== "leap") throw new Error("expected leap");
-    place(s.b, 10, -10);
-    const broke: boolean[] = [];
-    for (let i = 0; i < 3; i++) {
-      place(s.a, 0, 13);
-      s.a.cooldowns.mobility = 0;
-      s.press(0, "mobility", 0, 8);
-      broke.push(of(s.run(leap.duration + 0.1), "floorCrumble").length > 0);
-    }
-    expect(broke).toEqual([false, false, true]);
-  });
-
-  it("a projectile hits the arena wall, breaks its section, and the next one flies out through the gap", () => {
-    const s = scene();
-    const bolt = pyra.abilities.primary!;
-    if (bolt.kind !== "projectile") throw new Error("expected projectile");
-    // Straight at the middle of a section, from 6 m away.
-    const section = 2;
-    const a = (section * Math.PI * 2) / arena.rim.segments;
-    const at = (r: number) => ({ x: Math.sin(a) * r, z: Math.cos(a) * r });
-    place(s.a, at(12).x, at(12).z);
-    place(s.b, -10, -10);
-    expect(rimSegmentAt(at(18).x, at(18).z)).toBe(section);
-    s.state.rim[section] = bolt.onHit.damage + 1;
-    s.press(0, "primary", at(30).x, at(30).z);
-    const hit = s.run(0.8);
-    expect(of(hit, "rimHit")[0]!.segment).toBe(section);
-    expect(of(hit, "projectileEnd")[0]!.reason).toBe("blocked");
-    expect(s.state.rim[section]).toBe(1);
-
-    s.press(0, "primary", at(30).x, at(30).z);
-    const broke = s.run(0.8);
-    expect(of(broke, "rimBreak")[0]).toMatchObject({ segment: section, fell: false });
-    expect(s.state.rim[section]).toBe(0);
-
-    s.press(0, "primary", at(30).x, at(30).z);
-    const through = of(s.run(1.2), "projectileEnd")[0]!;
-    expect(through.reason).toBe("expired");
-    expect(Math.hypot(through.x, through.z)).toBeGreaterThan(arena.radius);
-    expect(intact(s)).toBe(true);
-  });
-
-  it("a slam damages the wall section; with the section gone the same shove is a ring-out, credited to the pusher", () => {
+  it("the wall around the arena is solid all the way round: every shove into it is a slam, and nobody leaves", () => {
     const edge = arena.radius - arena.wallMargin;
-    const bash = (prepare: (s: Scene) => void) => {
-      const s = scene("grakk", "pyra");
-      place(s.a, 0.5, edge - 2.4);
-      place(s.b, 0.5, edge - 0.5);
-      prepare(s);
-      s.press(0, "e", 0.5, edge);
-      return { s, ev: s.run(0.6) };
-    };
-    const section = rimSegmentAt(0.5, edge);
-    const wall = bash(() => {});
-    expect(of(wall.ev, "slam")).toHaveLength(1);
-    expect(wall.s.state.rim[section]).toBe(arena.rim.hp - rules.slam.structureDamage);
-    expect(wall.s.b.dead).toBe(false);
-
-    // A section that has taken one body gives way under the second.
-    const second = bash((s) => {
-      s.state.rim[section] = arena.rim.hp - rules.slam.structureDamage;
-    });
-    expect(of(second.ev, "slam")).toHaveLength(1);
-    expect(of(second.ev, "rimBreak")[0]).toMatchObject({ segment: section });
-    expect(second.s.state.rim[section]).toBe(0);
-
-    const gap = bash((s) => {
-      s.state.rim[section] = 0;
-    });
-    expect(of(gap.ev, "slam")).toHaveLength(0);
-    expect(of(gap.ev, "fall")[0]).toMatchObject({ unit: gap.s.b.id, by: gap.s.a.id });
-    expect(gap.s.b.dead).toBe(true);
-    expect(of(gap.ev, "roundEnd")[0]!.winner).toBe(0);
-  });
-
-  it("a knockback across a hole ends in it; a shield does not help", () => {
-    const s = scene("grakk", "pyra");
-    place(s.a, 4, 2);
-    place(s.b, 4, 4);
-    setStatus(s.b, "shield", { time: 5, amount: 100 });
-    hole(s, 4, 6.3);
-    s.press(0, "e", 4, 4);
-    const ev = s.run(0.6);
-    expect(of(ev, "fall")[0]).toMatchObject({ unit: s.b.id, by: s.a.id });
-    expect(s.b.dead).toBe(true);
-
-  });
-
-  it("a pull flies over a hole: only a pull that ends in one is a fall", () => {
-    onTestFinished(lendHarpoon());
-    const h = scene("grakk", "pyra");
-    place(h.a, -5, 1);
-    place(h.b, -5, 9);
-    hole(h, -5, 5);
-    h.press(0, "secondary", -5, 9);
-    const pulled = h.run(1.5);
-    expect(of(pulled, "fall")).toHaveLength(0);
-    expect(h.b.dead).toBe(false);
-    expect(h.b.z).toBeLessThan(4);
-
-    const into = scene("grakk", "pyra");
-    place(into.a, -5, 1);
-    place(into.b, -5, 9);
-    expect(tileAt(-5, 2.5)).not.toBe(tileAt(-5, 1));
-    hole(into, -5, 2.5);
-    into.press(0, "secondary", -5, 9);
-    const end = into.run(1.5);
-    expect(of(end, "fall")[0]).toMatchObject({ unit: into.b.id, by: into.a.id });
-  });
-
-  it("a charge stopped over a hole by a stun is a fall credited to whoever stunned", () => {
-    // Cairn rams over a hole into Grakk's Counter: the punish stuns him right above it.
-    const s = scene("cairn", "grakk");
-    place(s.a, -4.5, 12);
-    place(s.b, -4.5, 7.4);
-    hole(s, -4.5, 9);
-    setStatus(s.b, "counter", { time: 1, slot: "q" });
-    s.press(0, "mobility", -4.5, 6);
-    const ev = s.run(0.8);
-    expect(of(ev, "counter")).toHaveLength(1);
-    expect(of(ev, "fall")[0]).toMatchObject({ unit: s.a.id, by: s.b.id });
-  });
-
-  it("a scurry passes over a hole, and ending one on a hole is a fall", () => {
-    const s = scene("gochu", "pyra");
-    place(s.a, -5, 12);
-    place(s.b, 10, -10);
-    hole(s, -5, 9);
-    s.press(0, "mobility", -5, 6);
-    s.run(0.8);
-    expect(s.a.dead).toBe(false);
-    expect(s.a.z).toBeCloseTo(6, 1);
-
-    const d = scene("gochu", "pyra");
-    place(d.a, -5, 12);
-    place(d.b, 10, -10);
-    hole(d, -5, 6);
-    d.press(0, "mobility", -5, 6);
-    const ev = d.run(0.8);
-    expect(of(ev, "fall")[0]).toMatchObject({ unit: d.a.id, by: -1 });
-  });
-
-  it("a leap carries over a hole, but coming down in one is a fall (and no landing blow)", () => {
-    const over = scene("grakk", "pyra");
-    place(over.a, 0, 12);
-    place(over.b, 10, -10);
-    hole(over, 0, 9);
-    over.press(0, "mobility", 0, 5.5);
-    const ev = over.run(1);
-    expect(of(ev, "leapLand")).toHaveLength(1);
-    expect(over.a.dead).toBe(false);
-
-    const into = scene("grakk", "pyra");
-    place(into.a, 0, 12);
-    place(into.b, 0.5, 6);
-    hole(into, 0, 7);
-    into.press(0, "mobility", 0, 7);
-    const down = into.run(1);
-    expect(of(down, "leapLand")).toHaveLength(0);
-    expect(of(down, "fall")[0]).toMatchObject({ unit: into.a.id, by: -1 });
-    expect(into.b.hp).toBe(into.b.maxHp);
-    expect(of(down, "roundEnd")[0]!.winner).toBe(1);
-  });
-
-  it("walking or blinking onto a hole is a fall too", () => {
-    const s = scene();
-    place(s.a, 0, 12);
-    hole(s, 0, 10);
-    s.inputs[0].move = { x: 0, z: -1 };
-    expect(of(s.run(0.8), "fall")[0]!.unit).toBe(s.a.id);
-
-    const b = scene();
-    place(b.a, 0, 12);
-    hole(b, 0, 7);
-    b.press(0, "mobility", 0, 7);
-    expect(of(b.run(0.2), "fall")[0]!.unit).toBe(b.a.id);
-  });
-
-  it("concrete can be broken, and concrete, wood and crates go down with the floor under them", () => {
-    const s = scene();
-    const pillar = s.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0)!;
-    place(s.a, pillar.x, pillar.z + 5.5);
-    place(s.b, -10, -10);
-    pillar.hp = 5;
-    s.press(0, "primary", pillar.x, pillar.z);
-    const ev = s.run(0.8);
-    expect(of(ev, "obstacleBreak")[0]!.id).toBe(pillar.id);
-    expect(pillar.alive).toBe(false);
-
-    const other = s.state.obstacles.find((o) => o.kind === "concrete" && o.x < 0 && o.z === 0)!;
-    const wood = s.state.obstacles.find((o) => o.kind === "wood")!;
-    const crate = s.state.obstacles.find((o) => o.kind === "crate")!;
-    for (const o of [other, wood, crate]) hole(s, o.x, o.z);
-    const fell = of(s.run(0.1), "obstacleFall").map((e) => e.id);
-    expect(fell.sort()).toEqual([other.id, wood.id, crate.id].sort());
-    expect([other, wood, crate].every((o) => o.fallen && !o.alive)).toBe(true);
-    expect(wood.alive).toBe(false);
-  });
-
-  it("a section of the arena wall goes with the floor it stands on", () => {
-    const s = scene();
-    place(s.a, 0, 5);
-    place(s.b, 0, -5);
-    const section = 4;
-    const tiles = floorTiles.map((t, i) => ({ t, i })).filter(({ t }) => t.ring === arena.floor.rings && rimSegmentAt(t.x, t.z) === section);
-    s.state.floor.hp[tiles[0]!.i] = 0;
-    s.state.floor.crumbling.push({ tile: tiles[0]!.i, time: 0.05 });
-    expect(of(s.run(0.2), "rimBreak")).toHaveLength(0);
-    s.state.floor.hp[tiles[1]!.i] = 0;
-    s.state.floor.crumbling.push({ tile: tiles[1]!.i, time: 0.05 });
-    expect(of(s.run(0.2), "rimBreak")[0]).toMatchObject({ segment: section, fell: true });
-    expect(s.state.rim[section]).toBe(0);
-  });
-
-  it("a flying companion does not care about holes; a walking one falls in when thrown, but will not walk in", () => {
-    const e = scene("pyra", "grakk", { companions: true });
-    const wisp = out(companionOf(e.state, e.a)!);
-    const hound = out(companionOf(e.state, e.b)!);
-    Object.assign(wisp, { mode: "sentry", modeTime: 99, tx: 3, tz: 12 });
-    Object.assign(hound, { mode: "cover", modeTime: 99 });
-    place(e.a, 0, 12);
-    place(e.b, 0, -12);
-    place(wisp, 3, 12);
-    place(hound, 3, -12);
-    hole(e, 3, 12);
-    hole(e, 3, -12);
-    const ev = e.run(0.1);
-    expect(of(ev, "fall").map((f) => f.unit)).toEqual([hound.id]);
-    expect(hound.dead).toBe(true);
-    expect(wisp.dead).toBe(false);
-
-    // A moat between Grakk and the point the Hound is sent to: it stops at the edge.
-    const f = scene("grakk", "pyra", { companions: true });
-    const dog = companionOf(f.state, f.a)!;
-    place(f.a, 0, 12);
-    place(f.b, -12, -8);
-    floorTiles.forEach((t, i) => {
-      if (t.ring === 6) f.state.floor.hp[i] = 0;
-    });
-    f.a.energy = rules.energy.max;
-    f.press(0, "companion", 0, 5);
-    const sent = f.run(3);
-    expect(of(sent, "companionCommand")).toHaveLength(1);
-    expect(of(sent, "fall")).toHaveLength(0);
-    // It gave up at the edge and left, unharmed: it can be summoned again.
-    expect(of(sent, "companionLeave")).toHaveLength(1);
-    expect(dog.respawn).toBe(0);
-  });
-
-  it("a bot does not walk into a moat to reach its enemy", () => {
-    const state = createMatch({
-      seed: 3,
-      mode: "duel",
-      players: [
-        { champion: "grakk", controller: "bot", difficulty: "hard" },
-        { champion: "pyra", controller: "human" },
-      ],
-    });
-    const bot = championOfTeam(state, 0);
-    const still = emptyInput();
-    still.aim = { x: 0, z: 0 };
-    for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, [null, still]);
-    // Three rings gone: a moat about 4 m wide between the bot and the enemy in the middle.
-    floorTiles.forEach((t, i) => {
-      if (t.ring >= 3 && t.ring <= 5) state.floor.hp[i] = 0;
-    });
-    expect(solidAt(state, bot.x, bot.z)).toBe(true);
-    const enemy = championOfTeam(state, 1);
-    enemy.x = 0;
-    enemy.z = 0;
-    const falls: SimEvent[] = [];
-    for (let i = 0; i < Math.round(12 / TICK_DT); i++) {
-      // The target stands in the middle and does nothing; keep it alive so the round goes on.
-      enemy.hp = enemy.maxHp;
-      falls.push(...of(step(state, [null, still]), "fall"));
+    for (const angle of [0, 1.3, 2.9, 4.4]) {
+      const at = (r: number) => ({ x: Math.sin(angle) * r, z: Math.cos(angle) * r });
+      const s = scene("lune", "pyra");
+      place(s.a, at(edge - 4.5).x, at(edge - 4.5).z);
+      place(s.b, at(edge - 0.5).x, at(edge - 0.5).z);
+      // Twice against the same stretch of wall: it does not give way.
+      for (let i = 0; i < 2; i++) {
+        s.a.cooldowns.secondary = 0;
+        delete s.b.status.stun;
+        s.press(0, "secondary", at(edge).x, at(edge).z);
+        const ev = s.run(0.9);
+        expect(of(ev, "slam"), `angle ${angle}`).toHaveLength(1);
+        expect(Math.hypot(s.b.x, s.b.z)).toBeLessThanOrEqual(edge + 1e-6);
+        expect(s.b.dead).toBe(false);
+      }
     }
-    // (What it does do is drag or shove the enemy into the moat: those falls are the enemy's.)
-    expect(falls.filter((e) => e.t === "fall" && e.unit === bot.id)).toHaveLength(0);
-    expect(bot.dead).toBe(false);
-  });
-
-  it("is whole again when the next round starts", () => {
-    const s = scene();
-    hole(s, 0, 0);
-    s.state.rim[3] = 0;
-    const pillar = s.state.obstacles.find((o) => o.kind === "concrete")!;
-    hole(s, pillar.x, pillar.z);
-    s.run(0.1);
-    expect(pillar.fallen).toBe(true);
-    s.b.hp = 1;
-    place(s.a, 0, 12);
-    place(s.b, 0, 8);
-    s.press(0, "primary", 0, 8);
-    s.run(1 + rules.roundEndDelay + 0.2);
-    expect(s.state.round).toBe(2);
-    expect(intact(s)).toBe(true);
-    expect(s.state.floor.crumbling).toHaveLength(0);
-    expect(s.state.rim.every((hp) => hp === arena.rim.hp)).toBe(true);
-    expect(pillar.alive && !pillar.fallen).toBe(true);
   });
 });
 
@@ -1328,46 +1071,11 @@ describe("Cairn", () => {
     expect(s.b.hp).toBe(hp);
   });
 
-  it("strikes the ground with the maul: the tiles under the blow lose health, the one he stands on does not", () => {
-    const s = scene("cairn", "pyra");
-    place(s.b, 12, -12);
-    // On the outer part of a tile, striking inward: the middle of his own tile is inside the circle.
-    const own = tileAt(-4.5, 12);
-    const tile = floorTiles[own]!;
-    const r = Math.hypot(tile.x, tile.z);
-    const ux = tile.x / r;
-    const uz = tile.z / r;
-    place(s.a, tile.x + ux * 0.6, tile.z + uz * 0.6);
-    expect(tileAt(s.a.x, s.a.z)).toBe(own);
-    const cx = s.a.x - ux * maul.distance;
-    const cz = s.a.z - uz * maul.distance;
-    expect(Math.hypot(tile.x - cx, tile.z - cz)).toBeLessThan(maul.radius);
-    const struck = tileAt(cx, cz);
-    expect(struck).not.toBe(own);
-    s.press(0, "primary", s.a.x - ux * 5, s.a.z - uz * 5);
-    const ev = s.run(maul.castTime! + 0.1);
-    expect(of(ev, "floorCrack")).toHaveLength(1);
-    expect(s.state.floor.hp[struck]).toBe(arena.floor.hp - maul.floorDamage);
-    expect(s.state.floor.hp[own]).toBe(arena.floor.hp);
-    // Blow after blow on the same spot opens it.
-    for (let i = 1; i < Math.ceil(arena.floor.hp / maul.floorDamage); i++) {
-      s.a.cooldowns.primary = 0;
-      s.press(0, "primary", s.a.x - ux * 5, s.a.z - uz * 5);
-      s.run(maul.castTime! + 0.1);
-    }
-    expect(s.state.floor.hp[struck]).toBe(0);
-    expect(s.state.floor.hp[own]).toBe(arena.floor.hp);
-    s.run(arena.floor.crumbleTime + 0.1);
-    expect(solidAt(s.state, cx, cz)).toBe(false);
-    expect(s.a.dead).toBe(false);
-  });
-
   const wallA = cairn.abilities.secondary!;
   const ram = cairn.abilities.mobility!;
   const skin = cairn.abilities.q!;
-  const shatter = cairn.abilities.e!;
   const colosseum = cairn.abilities.ultimate!;
-  if (wallA.kind !== "wall" || ram.kind !== "dash" || skin.kind !== "brace" || shatter.kind !== "line" || colosseum.kind !== "ring") throw new Error("unexpected Cairn kit");
+  if (wallA.kind !== "wall" || ram.kind !== "dash" || skin.kind !== "brace" || colosseum.kind !== "ring") throw new Error("unexpected Cairn kit");
   const walls = (s: Scene) => s.state.obstacles.filter((o) => o.kind === "wall");
 
   it("raises a wall across his aim that stops shots, keeps at most two, and lets them crumble in time", () => {
@@ -1398,7 +1106,7 @@ describe("Cairn", () => {
     expect(walls(s)).toHaveLength(0);
   });
 
-  it("rams an enemy along: into a wall it is a slam; over a hole both pass, ending on one is a fall", () => {
+  it("rams an enemy along: into a wall it is a slam", () => {
     const s = scene("cairn", "pyra");
     place(s.a, -4.5, 12);
     place(s.b, -4.5, 9.5);
@@ -1410,25 +1118,6 @@ describe("Cairn", () => {
     expect(of(ev, "slam")).toHaveLength(1);
     expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - (rules.slam.damage + ram.carry.slamDamage!));
     expect(s.a.z).toBeGreaterThan(7);
-
-    const h = scene("cairn", "pyra");
-    place(h.a, -4.5, 12);
-    place(h.b, -4.5, 9.5);
-    h.state.floor.hp[tileAt(-4.5, 5.2)] = 0;
-    h.press(0, "mobility", -4.5, 6.6);
-    const over = h.run(0.8);
-    // Carried over the hole and set down beyond it.
-    expect(of(over, "fall")).toHaveLength(0);
-    expect(h.b.z).toBeLessThan(4.5);
-
-    const e = scene("cairn", "pyra");
-    place(e.a, -4.5, 12);
-    place(e.b, -4.5, 9.5);
-    e.state.floor.hp[tileAt(-4.5, 3.6)] = 0;
-    e.press(0, "mobility", -4.5, 6.6);
-    const fell = e.run(0.8);
-    expect(of(fell, "fall")[0]).toMatchObject({ unit: e.b.id, by: e.a.id });
-    expect(e.a.dead).toBe(false);
   });
 
   it("winds the Ram up like any other dangerous attack: a stun during the wind-up stops it for free", () => {
@@ -1458,7 +1147,7 @@ describe("Cairn", () => {
     place(s.b, -4.5, 6);
     s.press(0, "q", -4.5, 6);
     s.run(0.05);
-    s.press(1, "e", -4.5, 8);
+    s.press(1, "secondary", -4.5, 8);
     s.inputs[0].move = { x: 1, z: 0 };
     const during = s.run(skin.duration - 0.1);
     expect(s.a.hp).toBe(s.a.maxHp);
@@ -1482,34 +1171,6 @@ describe("Cairn", () => {
     expect(s.b.z).toBeLessThanOrEqual(8 - s.a.radius - s.b.radius + 1e-6);
   });
 
-  it("cracks the floor along a line, and bursts his own wall on it into shards", () => {
-    const s = scene("cairn", "pyra");
-    place(s.a, -4.5, 13);
-    place(s.b, 10, -10);
-    s.press(0, "e", -4.5, 0);
-    const ev = s.run(shatter.castTime! + 0.1);
-    expect(of(ev, "line")).toHaveLength(1);
-    for (const z of [11, 9, 7]) expect(s.state.floor.hp[tileAt(-4.5, z)]).toBe(arena.floor.hp - shatter.floorDamage);
-    expect(s.state.floor.hp[tileAt(-4.5, 13)]).toBe(arena.floor.hp);
-    expect(s.state.floor.hp[tileAt(-4.5, 13 - shatter.range - 2)]).toBe(arena.floor.hp);
-    expect(s.state.floor.hp[tileAt(-1, 9)]).toBe(arena.floor.hp);
-
-    const w = scene("cairn", "pyra");
-    place(w.a, -4.5, 13);
-    place(w.b, -2.3, 10);
-    w.press(0, "secondary", -4.5, 9);
-    w.run(wallA.castTime! + 0.1);
-    w.a.cooldowns.e = 0;
-    w.press(0, "e", -4.5, 0);
-    const burst = w.run(shatter.castTime! + 0.2);
-    expect(of(burst, "wallShatter")).toHaveLength(1);
-    expect(w.state.obstacles.some((o) => o.kind === "wall")).toBe(false);
-    // Out of the line itself, but inside the burst.
-    expect(w.b.hp).toBe(w.b.maxHp - shatter.shatter!.onHit.damage);
-    // ...and thrown away from the wall.
-    expect(Math.hypot(w.b.x + 2.3, w.b.z - 10)).toBeGreaterThan(2);
-  });
-
   it("rolls his Boulder through an enemy, bounces it off a wall, and leaves it as cover for a while", () => {
     const s = scene("cairn", "pyra", { companions: true });
     const pet = companionOf(s.state, s.a)!;
@@ -1524,7 +1185,7 @@ describe("Cairn", () => {
     expect(pet.mode).toBe("roll");
     expect(Math.hypot(pet.vx, pet.vz)).toBe(0);
     expect(s.b.hp).toBe(s.b.maxHp);
-    const ev = s.run(1.2);
+    s.run(1.2);
     expect(s.b.hp).toBe(s.b.maxHp - boulder.command.onHit.damage);
     expect(s.b.z).toBeLessThan(6);
     expect(pet.mode).toBe("cover");
@@ -1540,7 +1201,7 @@ describe("Cairn", () => {
     b.press(0, "companion", 2, 30);
     const bounced = b.run(1.5);
     expect(of(bounced, "companionBounce").length).toBeGreaterThan(0);
-    expect(of(bounced, "fall")).toHaveLength(0);
+    expect(Math.hypot(companionOf(b.state, b.a)!.x, companionOf(b.state, b.a)!.z)).toBeLessThanOrEqual(arena.radius);
   });
 
   it("knocks his resting Boulder on with the maul: it rolls again, over the enemy, and its cover time keeps running", () => {
@@ -1595,7 +1256,7 @@ describe("Cairn", () => {
     const s = scene("cairn", "pyra", { companions: true, controllers: ["bot", "human"] });
     const pet = out(companionOf(s.state, s.a)!);
     // Nothing else to spend: the maul is the only thing ready.
-    for (const slot of ["secondary", "mobility", "q", "e", "companion"] as const) s.a.cooldowns[slot] = 60;
+    for (const slot of ["secondary", "mobility", "q", "companion"] as const) s.a.cooldowns[slot] = 60;
     // Time after time: a wind-up the bot took for wasted would be called off most of the time.
     const rounds = 6;
     const ev: SimEvent[] = [];
@@ -1668,18 +1329,17 @@ describe("Cairn", () => {
     expect(s.state.obstacles.some((o) => o.kind === "wall")).toBe(false);
     expect(s.state.arenas).toHaveLength(0);
 
-    // At the edge of the arena only the pieces that have floor under them go up; none is raised just to fall.
+    // At the edge of the arena only the pieces inside it go up: the arena wall closes the ring.
     const e = scene("cairn", "pyra");
     place(e.a, 0.5, 12);
     place(e.b, -10, -10);
     e.a.energy = rules.energy.max;
     e.press(0, "ultimate", 0.5, 17);
-    const edge = e.run(colosseum.castTime! + 0.2);
+    e.run(colosseum.castTime! + 0.2);
     const raised = e.state.obstacles.filter((o) => o.kind === "wall");
     expect(raised.length).toBeGreaterThan(0);
     expect(raised.length).toBeLessThan(colosseum.segments);
-    expect(raised.every((o) => o.alive && solidAt(e.state, o.x, o.z))).toBe(true);
-    expect(of(edge, "obstacleFall")).toHaveLength(0);
+    expect(raised.every((o) => o.alive && Math.hypot(o.x, o.z) <= arena.radius)).toBe(true);
   });
 });
 
@@ -1687,49 +1347,8 @@ describe("Lune", () => {
   const ebb = lune.abilities.secondary!;
   const float = lune.abilities.mobility!;
   const well = lune.abilities.q!;
-  const surge = lune.abilities.e!;
   const maelstrom = lune.abilities.ultimate!;
-  if (ebb.kind !== "projectile" || float.kind !== "hover" || well.kind !== "gravityWell" || surge.kind !== "cone" || maelstrom.kind !== "groundAoe") throw new Error("unexpected Lune kit");
-  // Shift left Lune's kit when Flight took its slot; the "swap" kind stays in the game, so it is tested on her here.
-  const shift = {
-    kind: "swap",
-    id: "test.shift",
-    name: "Shift",
-    description: "",
-    icon: "swap",
-    cooldown: 7,
-    castTime: 0.25,
-    castMoveMultiplier: 0.7,
-    maxRange: 8,
-    pickRadius: 2.6,
-    color: "#b9a4ff",
-  } satisfies Ability;
-  // Lift left Lune's kit when Ebb took her right click; the "lift" kind stays in the game and is tested on her here.
-  const lift = {
-    kind: "lift",
-    id: "test.lift",
-    name: "Lift",
-    description: "",
-    icon: "lift",
-    cooldown: 5,
-    castTime: 0.25,
-    castMoveMultiplier: 0.7,
-    range: 9,
-    pickRadius: 2.5,
-    holdTime: 2,
-    throwSpeed: 17,
-    color: "#b9a4ff",
-  } satisfies Ability;
-  const withLift = () => {
-    const kit = lune.abilities as { secondary?: Ability };
-    beforeAll(() => void (kit.secondary = lift));
-    afterAll(() => void (kit.secondary = ebb));
-  };
-  const withShift = () => {
-    const kit = lune.abilities as { mobility?: Ability };
-    beforeAll(() => void (kit.mobility = shift));
-    afterAll(() => void (kit.mobility = float));
-  };
+  if (ebb.kind !== "projectile" || float.kind !== "hover" || well.kind !== "gravityWell" || maelstrom.kind !== "groundAoe") throw new Error("unexpected Lune kit");
   const crateAt = (s: Scene, x: number, z: number) => {
     const c = s.state.obstacles.find((o) => o.kind === "crate")!;
     c.x = x;
@@ -1756,66 +1375,6 @@ describe("Lune", () => {
     s.inputs[0].holdPrimary = false;
   });
 
-  describe("Lift (the kind, kept and tested on her)", () => {
-    withLift();
-
-    it("lifts a crate and throws it; without a crate under the cursor nothing happens and nothing is paid", () => {
-      const s = scene("lune", "grakk");
-      place(s.a, -4.5, 12);
-      place(s.b, -4.5, 4);
-      s.press(0, "secondary", -9, 9);
-      expect(of(s.run(0.4), "lift")).toHaveLength(0);
-      expect(s.a.cooldowns.secondary).toBe(0);
-
-      const crate = crateAt(s, -9, 10);
-      s.press(0, "secondary", -9, 10);
-      const up = s.run(lift.castTime! + 0.1);
-      expect(of(up, "lift")[0]!.obstacle).toBe(crate.id);
-      expect(s.a.held?.id).toBe(crate.id);
-      expect(crate.alive).toBe(false);
-      expect(s.a.cooldowns.secondary).toBeGreaterThan(0);
-
-      s.press(0, "secondary", -4.5, 4);
-      const thrown = s.run(1);
-      expect(of(thrown, "release")[0]).toMatchObject({ obstacle: crate.id, thrown: true });
-      expect(of(thrown, "crateHit")[0]!.target).toBe(s.b.id);
-      expect(s.b.hp).toBe(s.b.maxHp - rules.obstacles.crateHit.damage);
-      expect(crate.alive).toBe(true);
-    });
-
-    it("puts the crate down if it is not thrown in time", () => {
-      const s = scene("lune", "grakk");
-      place(s.a, -4.5, 12);
-      place(s.b, 10, -10);
-      const crate = crateAt(s, -8, 11);
-      s.press(0, "secondary", -8, 11);
-      const ev = s.run(lift.castTime! + lift.holdTime + 0.2);
-      expect(of(ev, "release")[0]).toMatchObject({ obstacle: crate.id, thrown: false });
-      expect(s.a.held).toBeNull();
-      expect(crate.alive).toBe(true);
-      expect(Math.hypot(crate.x - s.a.x, crate.z - s.a.z)).toBeLessThan(2);
-    });
-
-    it("never passes a crate through the arena wall: held at the wall, it is put down beside her", () => {
-      const s = scene("lune", "grakk");
-      const edge = arena.radius - arena.wallMargin;
-      place(s.a, 0.5, edge - 2);
-      place(s.b, 10, -10);
-      const crate = crateAt(s, 0.5, edge - 4);
-      s.press(0, "secondary", 0.5, edge - 4);
-      s.run(lift.castTime! + 0.1);
-      expect(s.a.held?.id).toBe(crate.id);
-      // Up against the wall, looking out over it.
-      s.inputs[0].move = { x: 0, z: 1 };
-      s.inputs[0].aim = { x: 0.5, z: 40 };
-      const ev = s.run(lift.holdTime + 0.3);
-      expect(of(ev, "release")).toHaveLength(1);
-      expect(of(ev, "obstacleFall")).toHaveLength(0);
-      expect(crate.alive).toBe(true);
-      expect(Math.hypot(crate.x, crate.z)).toBeLessThan(arena.radius);
-    });
-  });
-
   it("Ebb shoves the enemy along its flight and sends a crate in its way on", () => {
     const s = scene("lune", "grakk");
     place(s.a, -4.5, 12);
@@ -1839,98 +1398,15 @@ describe("Lune", () => {
     expect(crate.z).toBeLessThan(8);
   });
 
-  describe("Shift (the swap kind)", () => {
-    withShift();
-    it("trades places with an enemy or a crate in sight, and does not fire without a target", () => {
-      const s = scene("lune", "grakk");
-      place(s.a, -4.5, 12);
-      place(s.b, -4.5, 6);
-      s.press(0, "mobility", 0, 12);
-      s.run(0.4);
-      expect(s.a.cooldowns.mobility).toBe(0);
-      s.press(0, "mobility", -4.5, 6);
-      const ev = s.run(shift.castTime! + 0.1);
-      expect(of(ev, "swap")[0]).toMatchObject({ unit: s.a.id, target: s.b.id });
-      expect(s.a.z).toBeCloseTo(6, 0);
-      expect(s.b.z).toBeCloseTo(12, 0);
-
-      const c = scene("lune", "grakk");
-      place(c.a, -4.5, 12);
-      place(c.b, 10, -10);
-      const crate = crateAt(c, -8, 7);
-      c.press(0, "mobility", -8, 7);
-      c.run(shift.castTime! + 0.1);
-      expect(c.a.x).toBeCloseTo(-8);
-      expect(crate.x).toBeCloseTo(-4.5);
-    });
-
-    it("cannot hand a floor that is about to drop to someone else: no Shift from a crumbling tile", () => {
-      const s = scene("lune", "grakk");
-      place(s.a, -4.5, 9);
-      place(s.b, -4.5, 3);
-      // Her own Maelstrom on herself: the middle of it crumbles under her.
-      s.a.energy = rules.energy.max;
-      s.press(0, "ultimate", -4.5, 9);
-      s.run(maelstrom.castTime! + maelstrom.delay + 0.05);
-      expect(s.state.floor.crumbling.some((c) => c.tile === tileAt(-4.5, 9))).toBe(true);
-      s.press(0, "mobility", -4.5, 3);
-      const ev = s.run(shift.castTime! + 0.2);
-      expect(of(ev, "swap")).toHaveLength(0);
-      expect(s.a.cooldowns.mobility).toBe(0);
-      expect(s.b.z).toBeCloseTo(3);
-      // From firm floor beside it the same Shift works.
-      place(s.a, -4.5, 13);
-      place(s.b, -4.5, 6);
-      s.press(0, "mobility", -4.5, 6);
-      expect(of(s.run(shift.castTime! + 0.2), "swap")).toHaveLength(1);
-    });
-
-    it("bot keeps Shift aimed at a far crate during wind-up instead of swapping with the melee enemy", () => {
-      const state = createMatch({
-        seed: 7,
-        mode: "duel",
-        players: [
-          { champion: "lune", controller: "bot", difficulty: "hard" },
-          { champion: "grakk", controller: "human" },
-        ],
-      });
-      const bot = championOfTeam(state, 0);
-      const enemy = championOfTeam(state, 1);
-      const chase = emptyInput();
-      for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, [null, chase]);
-      for (const u of state.units) {
-        if (u.kind === "companion") {
-          u.dead = true;
-          u.respawn = 1e9;
-        }
-      }
-      place(bot, -4.5, 6);
-      place(enemy, -4.5, 4);
-      const crate = state.obstacles.find((o) => o.kind === "crate")!;
-      crate.x = -4.5;
-      crate.z = 12;
-      for (const slot of ["primary", "secondary", "q", "e", "companion"] as const) bot.cooldowns[slot] = 10;
-
-      const ev: SimEvent[] = [];
-      for (let i = 0; i < Math.round(4 / TICK_DT); i++) {
-        chase.move = { x: bot.x - enemy.x, z: bot.z - enemy.z };
-        chase.aim = { x: bot.x, z: bot.z };
-        ev.push(...step(state, [null, chase]));
-        if (of(ev, "swap").length > 0) break;
-      }
-      expect(of(ev, "swap")[0]).toMatchObject({ unit: bot.id, obstacle: crate.id, target: -1 });
-      expect(of(ev, "castCancel").filter((e) => e.abilityId === shift.id)).toHaveLength(0);
-    });
-  });
-
-  it("flies: cannot be shoved, passes over a hole, cannot cast, and comes down where the flight ends", () => {
-    const s = scene("lune", "grakk");
+  it("flies: cannot be shoved, is not burned by a rift under her, and cannot cast", () => {
+    // Quill's Long Quill would throw her 3 m.
+    const s = scene("lune", "quill");
     place(s.a, -4.5, 8);
     place(s.b, -4.5, 6);
     s.press(0, "mobility", -4.5, 6);
     s.run(0.05);
-    s.press(1, "e", -4.5, 8);
-    s.run(0.5);
+    s.press(1, "secondary", -4.5, 8);
+    s.run(0.7);
     expect(s.a.forced).toBeNull();
     expect(s.a.z).toBeCloseTo(8);
     // Damage still lands: it is not a shield.
@@ -1943,18 +1419,13 @@ describe("Lune", () => {
     place(h.b, 10, -10);
     h.press(0, "mobility", -4.5, 6);
     h.run(0.05);
-    h.state.floor.hp[tileAt(-4.5, 8)] = 0;
-    // Nor does an erupting rift under her burn her: she is off the ground, like someone mid-leap.
-    h.state.suddenDeath = { active: true, startedAt: 0, zoneRadius: arena.radius, pairsSpawned: 0, nextRiftAt: 1e9 };
-    h.state.rifts.push({ id: 900, pair: 0, closing: false, points: [{ x: -6, z: 8 }, { x: -3, z: 8 }], phase: "erupt", time: 5, total: 5, age: 1 });
+    // An erupting rift under her does not burn her: she is off the ground, like someone mid-leap.
+    h.state.rifts.push({ id: 900, points: [{ x: -6, z: 8 }, { x: -3, z: 8 }], phase: "erupt", time: 5, total: 5 });
     // (The same rift does burn someone standing on it.)
     place(h.b, -5.5, 8);
-    h.state.floor.hp[tileAt(-5.5, 8)] = arena.floor.hp;
-    const over = h.run(float.duration - 0.2);
-    expect(of(over, "fall")).toHaveLength(0);
+    h.run(float.duration - 0.2);
     expect(h.a.hp).toBe(h.a.maxHp);
     expect(h.b.hp).toBeLessThan(h.b.maxHp);
-    expect(of(h.run(0.4), "fall")[0]!.unit).toBe(h.a.id);
   });
 
   it("flies over crates and wood barriers, but not over a concrete wall", () => {
@@ -2011,38 +1482,6 @@ describe("Lune", () => {
     expect(s.a.hp).toBeLessThan(s.a.maxHp);
   });
 
-  it("the well pulls the floor under it apart while it lasts: cracked, crumbling, then a hole; her own tile holds", () => {
-    const s = scene("lune", "pyra");
-    place(s.a, -4.5, 13);
-    place(s.b, 10, -10);
-    s.press(0, "q", -4.5, 0);
-    s.run(well.floorTick + 0.1);
-    const under = tileAt(-4.5, 13 - well.distance);
-    expect(s.state.floor.hp[under]).toBe(arena.floor.hp - well.floorDamage);
-    // Broken before the well closes...
-    s.run(well.duration - well.floorTick - 0.2);
-    expect(s.state.wells).toHaveLength(1);
-    expect(s.state.floor.hp[under]).toBe(0);
-    expect(s.state.floor.crumbling.some((c) => c.tile === under)).toBe(true);
-    // ...and a hole once the tile has had its time to crumble.
-    s.run(arena.floor.crumbleTime + 0.3);
-    expect(solidAt(s.state, -4.5, 13 - well.distance)).toBe(false);
-    expect(s.state.floor.hp[tileAt(-4.5, 13)]).toBe(arena.floor.hp);
-    expect(s.a.dead).toBe(false);
-  });
-
-  it("Surge throws an enemy back and a crate about twice as far", () => {
-    const s = scene("lune", "grakk");
-    place(s.a, -1.5, 14.5);
-    place(s.b, -0.7, 12.5);
-    const crate = crateAt(s, -2.3, 12.5);
-    s.press(0, "e", -1.5, 12.5);
-    s.run(2);
-    const shove = surge.onHit.knockback!.distance / grakk.stats.weight;
-    expect(Math.hypot(s.b.x + 0.7, s.b.z - 12.5)).toBeCloseTo(shove, 0);
-    expect(Math.hypot(crate.x + 2.3, crate.z - 12.5)).toBeGreaterThan(shove * 1.8);
-  });
-
   it("sends the Moon to open a gravity well: enemies drift in, crates fly in and hit what is in their way", () => {
     const s = scene("lune", "grakk", { companions: true });
     const pet = companionOf(s.state, s.a)!;
@@ -2061,19 +1500,7 @@ describe("Lune", () => {
     expect(pet.dead).toBe(true);
   });
 
-  it("gets the credit for a fall she drags someone into, with the Maelstrom or the Moon", () => {
-    const s = scene("lune", "grakk");
-    place(s.a, -4.5, 13);
-    place(s.b, -4.5 + 3, 5);
-    // A hole between the enemy and the middle of the whirl.
-    s.state.floor.hp[tileAt(-4.5 + 1.4, 5)] = 0;
-    s.a.energy = rules.energy.max;
-    s.press(0, "ultimate", -4.5, 5);
-    const ev = s.run(maelstrom.castTime! + maelstrom.delay);
-    expect(of(ev, "fall")[0]).toMatchObject({ unit: s.b.id, by: s.a.id });
-  });
-
-  it("Maelstrom drags enemies to its middle, then the middle of the floor goes", () => {
+  it("Maelstrom drags enemies to its middle, then bursts and roots them", () => {
     const s = scene("lune", "grakk");
     place(s.a, -4.5, 13);
     place(s.b, -4.5 + 3, 5);
@@ -2083,56 +1510,14 @@ describe("Lune", () => {
     expect(of(ev, "groundBurst")).toHaveLength(1);
     expect(Math.abs(s.b.x + 4.5)).toBeLessThan(1);
     expect(s.b.hp).toBe(s.b.maxHp - maelstrom.onHit.damage);
-    expect(s.state.floor.hp[tileAt(-4.5, 5)]).toBe(0);
-    // The rim of the whirl stays to stand on.
-    expect(s.state.floor.hp[tileAt(-4.5 + maelstrom.radius - 0.3, 5)]).toBe(arena.floor.hp);
-  });
-
-  describe("Lift bot", () => {
-    withLift();
-
-    it("bot keeps Lift aimed at the crate during wind-up instead of snapping onto the enemy", () => {
-      const state = createMatch({
-        seed: 7,
-        mode: "duel",
-        players: [
-          { champion: "lune", controller: "bot", difficulty: "hard" },
-          { champion: "grakk", controller: "human" },
-        ],
-      });
-      const bot = championOfTeam(state, 0);
-      const enemy = championOfTeam(state, 1);
-      const still = emptyInput();
-      for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, [null, still]);
-      for (const u of state.units) {
-        if (u.kind === "companion") {
-          u.dead = true;
-          u.respawn = 1e9;
-        }
-      }
-      place(bot, -4.5, 6);
-      place(enemy, -4.5, -4);
-      const crate = state.obstacles.find((o) => o.kind === "crate")!;
-      crate.x = -4.5;
-      crate.z = 11;
-      for (const slot of ["primary", "mobility", "q", "e", "companion"] as const) bot.cooldowns[slot] = 10;
-
-      const ev: SimEvent[] = [];
-      for (let i = 0; i < Math.round(4 / TICK_DT); i++) {
-        still.aim = { x: bot.x, z: bot.z };
-        ev.push(...step(state, [null, still]));
-        if (of(ev, "lift").length > 0) break;
-      }
-      expect(of(ev, "lift")[0]).toMatchObject({ unit: bot.id, obstacle: crate.id });
-      expect(of(ev, "castCancel").filter((e) => e.abilityId === lift.id)).toHaveLength(0);
-    });
+    expect(hasStatus(s.b, "root")).toBe(true);
   });
 });
 
 describe("Lune: Moonshard volley and moon marks", () => {
   const shard = lune.abilities.primary!;
-  const surge = lune.abilities.e!;
-  if (shard.kind !== "projectile" || !shard.burst || !shard.onHit.mark || surge.kind !== "cone") throw new Error("unexpected Lune kit");
+  const ebb = lune.abilities.secondary!;
+  if (shard.kind !== "projectile" || !shard.burst || !shard.onHit.mark || ebb.kind !== "projectile") throw new Error("unexpected Lune kit");
   const mark = shard.onHit.mark;
   const volleyTime = (shard.castTime ?? 0) + (shard.burst.count - 1) * shard.burst.interval;
   /** Lune at (-4.5, 12) facing Grakk 5 m away, in the open. */
@@ -2165,7 +1550,7 @@ describe("Lune: Moonshard volley and moon marks", () => {
     s.press(0, "primary", -4.5, 7);
     s.run((shard.castTime ?? 0) + TICK_DT);
     expect(s.a.burst).not.toBeNull();
-    s.press(0, "e", -4.5, 7);
+    s.press(0, "secondary", -4.5, 7);
     s.run(TICK_DT);
     expect(s.a.cast).toBeNull();
   });
@@ -2194,23 +1579,20 @@ describe("Lune: Moonshard volley and moon marks", () => {
     expect(s.a.burst).toBeNull();
   });
 
-  it("Surge spends the marks for extra damage", () => {
+  it("Ebb spends the marks for extra damage", () => {
     const s = duel();
     s.press(0, "primary", -4.5, 7);
     s.run(volleyTime + 0.4);
     expect(statusOf(s.b, "mark")?.amount).toBe(3);
-    place(s.b, -4.5, 10);
-    s.inputs[0].aim = { x: -4.5, z: 10 };
-    s.run(0.3);
     const before = s.b.hp;
-    s.press(0, "e", -4.5, 10);
-    const ev = s.run((surge.castTime ?? 0) + 0.05);
+    s.press(0, "secondary", s.b.x, s.b.z);
+    const ev = s.run((ebb.castTime ?? 0) + 0.6);
     const burst = of(ev, "markBurst");
     expect(burst).toHaveLength(1);
     expect(burst[0]!.amount).toBe(3 * mark.burstDamage);
     const hit = of(ev, "damage").find((e) => e.target === s.b.id)!;
-    expect(hit.amount).toBe(surge.onHit.damage + 3 * mark.burstDamage);
-    expect(before - s.b.hp).toBeGreaterThanOrEqual(surge.onHit.damage + 3 * mark.burstDamage);
+    expect(hit.amount).toBe(ebb.onHit.damage + 3 * mark.burstDamage);
+    expect(before - s.b.hp).toBeGreaterThanOrEqual(ebb.onHit.damage + 3 * mark.burstDamage);
     expect(statusOf(s.b, "mark")).toBeUndefined();
   });
 
@@ -2256,19 +1638,14 @@ describe("training mode", () => {
     expect(s.b.dead).toBe(false);
   });
 
-  it("stands a fallen champion back up on floor that is still there, and the arena reset mends the floor", () => {
+  it("the arena reset puts broken crates back", () => {
     const s = scene("pyra", "dummy", { mode: "training" });
-    place(s.a, 0, 12);
-    for (let i = 0; i < floorTiles.length; i++) if (Math.hypot(floorTiles[i]!.x, floorTiles[i]!.z - 12) < 3) s.state.floor.hp[i] = 0;
-    const ev = s.run(training.respawn + 0.2);
-    expect(of(ev, "fall")).toHaveLength(1);
-    expect(of(ev, "respawn")).toHaveLength(1);
-    expect(s.a.dead).toBe(false);
-    expect(solidAt(s.state, s.a.x, s.a.z)).toBe(true);
-    s.run(1);
-    expect(s.a.dead).toBe(false);
+    const crate = s.state.obstacles.find((o) => o.kind === "crate")!;
+    crate.alive = false;
+    crate.hp = 0;
     trainingCommand(s.state, { t: "resetArena" });
-    expect(s.state.floor.hp.every((hp) => hp === arena.floor.hp)).toBe(true);
+    expect(crate.alive).toBe(true);
+    expect(crate.hp).toBe(crate.maxHp);
   });
 
   it("does not start sudden death on its own, but the range can toggle it", () => {
@@ -2277,10 +1654,10 @@ describe("training mode", () => {
     s.run(0.5);
     expect(s.state.suddenDeath.active).toBe(false);
     trainingCommand(s.state, { t: "toggleSuddenDeath" });
-    s.run(arena.suddenDeath.rifts.firstAfter + 0.2);
-    expect(s.state.rifts.length).toBe(2);
+    s.run(0.2);
+    expect(s.state.suddenDeath.active).toBe(true);
     trainingCommand(s.state, { t: "toggleSuddenDeath" });
-    expect(s.state.rifts.length).toBe(0);
+    expect(s.state.suddenDeath.active).toBe(false);
   });
 
   it("applies tuning multipliers and ignores commands in a real match", () => {
@@ -2299,9 +1676,9 @@ describe("training mode", () => {
 describe("Gochu", () => {
   const scuttle = gochu.abilities.mobility!;
   const steam = gochu.abilities.q!;
-  const spicy = gochu.abilities.e!;
+  const tteok = gochu.abilities.secondary!;
   const ramen = gochu.abilities.ultimate!;
-  if (scuttle.kind !== "scurry" || steam.kind !== "veil" || spicy.kind !== "cone" || ramen.kind !== "groundAoe") {
+  if (scuttle.kind !== "scurry" || steam.kind !== "veil" || tteok.kind !== "projectile" || ramen.kind !== "groundAoe") {
     throw new Error("unexpected gochu kit");
   }
 
@@ -2453,10 +1830,20 @@ describe("Gochu", () => {
     expect(ai.lastZ).toBeCloseTo(9, 0);
   });
 
-  it("Kimchi Jar rolls and knocks enemies back, then serves as cover for a Spicy Crab slam", () => {
+  it("Spicy Tteokbokki burns from range", () => {
+    const s = scene("gochu", "grakk");
+    place(s.a, -10, 8);
+    place(s.b, -10, 0);
+    s.press(0, "secondary", -10, 0);
+    const ev = s.run(tteok.castTime! + 8 / tteok.speed + 0.1);
+    expect(of(ev, "damage").filter((e) => e.target === s.b.id && !e.dot).map((e) => e.amount)).toEqual([tteok.onHit.damage]);
+    expect(hasStatus(s.b, "burn")).toBe(true);
+  });
+
+  it("Kimchi Jar rolls and knocks enemies back, then stands as cover: a body thrown into it is slammed", () => {
     const s = scene("gochu", "grakk", { companions: true });
     const pet = companionOf(s.state, s.a)!;
-    // Open lane at x = -10 (clear of crates at (-3.5, 0) / (-12, 7) and pillars at (-7.5, ±7.5)).
+    // An open lane at x = -10, clear of crates and walls.
     place(s.a, -10, 8);
     place(s.b, -10, 2);
     if (kimchiJar.command.kind !== "roll") throw new Error("expected roll");
@@ -2466,7 +1853,7 @@ describe("Gochu", () => {
     expect(of(rollEv, "companionAttack").length).toBeGreaterThanOrEqual(1);
     expect(pet.mode).toBe("cover");
 
-    // Place Gochu in front of Grakk with the Kimchi Jar right behind Grakk, then hit with Spicy Crab.
+    // Grakk between Gochu and the jar, shoved at it (any shove will do).
     place(pet, -10, -2.5);
     place(s.b, -10, -0.8);
     place(s.a, -10, 1.2);
@@ -2474,15 +1861,15 @@ describe("Gochu", () => {
     delete s.b.status.stun;
     const hpBefore = s.b.hp;
     const petHpBefore = pet.hp;
-    s.press(0, "e", -10, -3);
+    knock(ctxOf(s.state), s.b, 0, -1, 3, 0.2, s.a);
     const slamEv = s.run(0.45);
     expect(of(slamEv, "slam")).toHaveLength(1);
-    expect(statusTime(s.b, "stun")).toBeGreaterThan(0.8);
-    expect(s.b.hp).toBeLessThan(hpBefore - spicy.onHit.damage);
+    expect(statusTime(s.b, "stun")).toBeGreaterThan(0);
+    expect(s.b.hp).toBe(hpBefore - rules.slam.damage);
     expect(pet.hp).toBe(petHpBefore - rules.slam.structureDamage);
   });
 
-  it("Crab Ramen cracks the floor and leaves a simmering broth zone that damages, burns, and slows", () => {
+  it("Crab Ramen leaves a simmering broth zone that damages, burns, and slows", () => {
     const s = scene("gochu", "grakk");
     place(s.a, 0, 12);
     place(s.b, 0, 7);
@@ -2491,7 +1878,6 @@ describe("Gochu", () => {
     const burst = s.run(ramen.castTime! + ramen.delay + 0.05);
     expect(of(burst, "groundBurst")).toHaveLength(1);
     expect(of(burst, "zoneSpawn")).toHaveLength(1);
-    expect(s.state.floor.hp[tileAt(0, 7)]).toBe(arena.floor.hp - ramen.floorDamage);
     const hpAfterBurst = s.b.hp;
     s.run(1.2);
     expect(s.b.hp).toBeLessThan(hpAfterBurst);
@@ -2537,7 +1923,7 @@ describe("Gochu", () => {
     expect(newZones.every((z) => Math.abs(z.z - 5) > 0.35)).toBe(true);
   });
 
-  it("HazardZones ignore flying companions, never spawn on holes, and vanish when floor drops", () => {
+  it("HazardZones ignore flying companions", () => {
     const s = scene("gochu", "pyra", { companions: true });
     const wispPet = out(companionOf(s.state, s.b)!);
     wispPet.mode = "sentry";
@@ -2547,21 +1933,6 @@ describe("Gochu", () => {
     s.press(0, "mobility", 4, 6);
     s.run(0.8);
     expect(wispPet.hp).toBe(wispPet.maxHp);
-
-    // Crab Ramen over a hole does not spawn a lingering zone; over intact floor vanishes if floor drops.
-    s.a.energy = rules.energy.max;
-    s.state.floor.hp[tileAt(-4, 4)] = 0;
-    s.press(0, "ultimate", -4, 4);
-    s.run(ramen.castTime! + ramen.delay + 0.1);
-    expect(s.state.zones.some((z) => Math.hypot(z.x + 4, z.z - 4) < 0.5)).toBe(false);
-
-    s.a.energy = rules.energy.max;
-    s.press(0, "ultimate", 4, -4);
-    s.run(ramen.castTime! + ramen.delay + 0.1);
-    expect(s.state.zones.some((z) => Math.hypot(z.x - 4, z.z + 4) < 0.5)).toBe(true);
-    s.state.floor.hp[tileAt(4, -4)] = 0;
-    s.run(0.05);
-    expect(s.state.zones.some((z) => Math.hypot(z.x - 4, z.z + 4) < 0.5)).toBe(false);
   });
 
   it("resting Kimchi Jar blocks champion movement and scurry, and wallBehind detects it", () => {
@@ -2587,360 +1958,13 @@ describe("Gochu", () => {
   });
 });
 
-// The marksman kit Quill had before he became a bruiser. Its mechanics (a ricochet, a charged shot, a recoil, a reflect
-// stance, a hidden trap, the Owl that sees through veils) have no champion right now; the kinds stay in the game and
-// are tested on him here, as Lift and Shift are on Lune.
-const marksmanKit: Champion["abilities"] = {
-    primary: {
-      kind: "projectile",
-      id: "quill.quillShot",
-      name: "Quill Shot",
-      description: "",
-      icon: "needle",
-      cooldown: 0.36,
-      castTime: 0.24,
-      castMoveMultiplier: 0.6,
-      speed: 21,
-      range: 12,
-      radius: 0.22,
-      ricochet: 1,
-      onHit: { damage: 11, status: [{ id: "slow", amount: 0.25, duration: 0.6, fading: true }] },
-      visual: { core: "#f4f0dc", glow: "#e455c8", size: 0.14 },
-      cratePush: 1.5,
-      color: "#e455c8",
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "blade_hit" },
-    },
-    secondary: {
-      kind: "chargeShot",
-      id: "quill.longshot",
-      name: "Longshot",
-      description: "",
-      icon: "longshot",
-      cooldown: 5,
-      castTime: 1.1,
-      castMoveMultiplier: 0.45,
-      minCharge: 0.22,
-      speed: 24,
-      radius: 0.3,
-      range: { min: 9, max: 17 },
-      damage: { min: 12, max: 24 },
-      onHit: { damage: 12, status: [{ id: "slow", amount: 0.3, duration: 0.8, fading: true }] },
-      fullOnHit: { damage: 30, knockback: { distance: 3, duration: 0.2, slamStun: 1.0, slamDamage: 10 } },
-      visual: { core: "#f4f0dc", glow: "#e455c8", size: 0.22, heavy: true },
-      cratePush: 8,
-      color: "#e455c8",
-      sfx: { cast: "hook_windup", fire: "hook_throw", hit: "heavy_hit" },
-    },
-    mobility: {
-      kind: "recoil",
-      id: "quill.recoil",
-      name: "Recoil",
-      description: "",
-      icon: "recoil",
-      cooldown: 7,
-      recovery: 0.1,
-      distance: 5.5,
-      duration: 0.26,
-      cone: { range: 4, halfAngleDeg: 35, onHit: { damage: 8, status: [{ id: "slow", amount: 0.4, duration: 1 }] } },
-      color: "#e455c8",
-      sfx: { fire: "leap" },
-    },
-    q: {
-      kind: "reflect",
-      id: "quill.quillCoat",
-      name: "Quill Coat",
-      description: "",
-      icon: "spines",
-      cooldown: 9.5,
-      duration: 0.9,
-      moveMultiplier: 0.7,
-      color: "#f4f0dc",
-      sfx: { fire: "counter_stance", hit: "counter_trigger" },
-    },
-    e: {
-      kind: "trap",
-      id: "quill.spikeTrap",
-      name: "Spike Trap",
-      description: "",
-      icon: "trap",
-      cooldown: 8,
-      castTime: 0.25,
-      castMoveMultiplier: 0.6,
-      maxRange: 9,
-      radius: 1,
-      armTime: 0.8,
-      duration: 20,
-      revealRange: 3,
-      maxActive: 2,
-      onHit: { damage: 12, status: [{ id: "root", duration: 1.2 }] },
-      color: "#e455c8",
-      sfx: { cast: "windup_swing", fire: "aoe_mark", hit: "hook_hit" },
-    },
-    companion: {
-      kind: "companionCommand",
-      id: "quill.owl",
-      name: "Owl",
-      description: "",
-      icon: "owl",
-      cooldown: 6,
-      energyCost: 25,
-      color: "#c9b48a",
-      sfx: { fire: "companion_command" },
-    },
-    ultimate: {
-      kind: "projectile",
-      id: "quill.impaler",
-      name: "Impaler",
-      description: "",
-      icon: "impaler",
-      cooldown: 0,
-      energyCost: 100,
-      castTime: 0.55,
-      castMoveMultiplier: 0.3,
-      speed: 26,
-      range: 18,
-      radius: 0.5,
-      pierce: true,
-      onHit: { damage: 32, knockback: { distance: 5, duration: 0.3, slamStun: 1.4, slamDamage: 15 } },
-      visual: { core: "#f4f0dc", glow: "#e455c8", size: 0.4, heavy: true },
-      cratePush: 12,
-      color: "#e455c8",
-      sfx: { cast: "ult_cast", fire: "hook_throw", hit: "heavy_hit" },
-    },
-  };
+describe("the Owl (a companion without a champion)", () => {
+  // It was Quill's; its eye for what is hidden is kept, so it is lent to him here.
+  const own = quill.companion;
+  beforeAll(() => void Object.assign(quill, { companion: owl }));
+  afterAll(() => void Object.assign(quill, { companion: own }));
 
-describe("Kinds without a champion: ricochet, charged shot, recoil, reflect, trap (tested on Quill)", () => {
-  const ab = marksmanKit;
-  const kit = { abilities: quill.abilities, companion: quill.companion, bot: quill.bot };
-  beforeAll(() => void Object.assign(quill, { abilities: marksmanKit, companion: owl, bot: { style: "ranged", keepRange: { min: 6, max: 10 } } }));
-  afterAll(() => void Object.assign(quill, kit));
-  const longshot = ab.secondary as Extract<Ability, { kind: "chargeShot" }>;
-  const recoil = ab.mobility as Extract<Ability, { kind: "recoil" }>;
-  const trap = ab.e as Extract<Ability, { kind: "trap" }>;
-  const impaler = ab.ultimate as Extract<Ability, { kind: "projectile" }>;
-
-  it("Quill Shot bounces once off a wall and hits what it was banked at", () => {
-    const s = scene("quill", "grakk");
-    // The concrete wall beside the middle has its face at x = 7.4: bank the shot off it.
-    place(s.a, 3, -1.5);
-    place(s.b, 3, 1.5);
-    s.press(0, "primary", 7.4, 0);
-    s.run(1);
-    expect(of(s.events, "projectileBounce").length).toBe(1);
-    expect(s.b.hp).toBe(s.b.maxHp - 11);
-  });
-
-  it("a ricochet is spent after one bounce: the next wall stops the shot", () => {
-    const s = scene("quill", "grakk");
-    place(s.a, 3, 2);
-    place(s.b, -14, 2);
-    // Straight into the wall: it comes straight back, past Quill, and stops at nothing on the way to its range.
-    s.press(0, "primary", 8, 2);
-    const ev = s.run(1.2);
-    expect(of(ev, "projectileBounce").length).toBe(1);
-    expect(of(ev, "projectileEnd")[0]?.reason).toBe("expired");
-    expect(s.a.hp).toBe(s.a.maxHp);
-  });
-
-  it("Longshot let go early flies short and soft; held to the end it goes through and pins against a wall", () => {
-    const s = scene("quill", "grakk");
-    // A lane with nothing in the way (the wood barriers stand in front of the spawns, the crates beside the middle).
-    place(s.a, -6, -4);
-    place(s.b, -6, 10);
-    s.press(0, "secondary", -6, 10);
-    s.run(0.3);
-    s.press(0, "secondary", -6, 10);
-    s.run(TICK_DT);
-    const short = s.state.projectiles[0]!;
-    // 0.3 s of 1.1 s, past the shortest charge of 0.22 s: a little more than the shortest range.
-    expect(short.range).toBeGreaterThan(longshot.range.min);
-    expect(short.range).toBeLessThan(longshot.range.min + 1.5);
-    expect(short.pierce).toBe(false);
-    expect(short.onHit.knockback).toBeUndefined();
-    s.run(1.5);
-    // 14 m away: the short shot falls short of him.
-    expect(s.b.hp).toBe(s.b.maxHp);
-
-    s.a.cooldowns.secondary = 0;
-    place(s.b, -6, 5);
-    s.press(0, "secondary", -6, 5);
-    s.run((longshot.castTime ?? 0) + TICK_DT);
-    const full = s.state.projectiles[0]!;
-    expect(full.pierce).toBe(true);
-    expect(full.range).toBeCloseTo(longshot.range.max);
-    s.run(0.6);
-    expect(s.b.hp).toBe(s.b.maxHp - longshot.fullOnHit.damage);
-    expect(s.b.z).toBeGreaterThan(5 + 2);
-  });
-
-  it("Longshot released before its shortest charge waits for it, then fires at once", () => {
-    const s = scene("quill", "grakk");
-    place(s.a, 0, -4);
-    place(s.b, 10, 8);
-    s.press(0, "secondary", 0, 8);
-    s.run(0.05);
-    s.press(0, "secondary", 0, 8);
-    s.run(0.1);
-    expect(s.state.projectiles.length).toBe(0);
-    expect(s.a.cast).not.toBeNull();
-    s.run(longshot.minCharge);
-    expect(s.state.projectiles.length).toBe(1);
-    expect(s.a.cast).toBeNull();
-  });
-
-  it("Longshot at its shortest charge is exactly range.min and damage.min", () => {
-    const s = scene("quill", "grakk");
-    place(s.a, -6, -4);
-    place(s.b, -6, 4);
-    s.press(0, "secondary", -6, 4);
-    s.run(TICK_DT);
-    s.press(0, "secondary", -6, 4);
-    s.run(longshot.minCharge + TICK_DT);
-    const shot = s.state.projectiles[0]!;
-    // Within a tick of the shortest charge.
-    expect(shot.range).toBeGreaterThanOrEqual(longshot.range.min);
-    expect(shot.range).toBeLessThan(longshot.range.min + 0.2);
-    expect(shot.onHit.damage).toBe(longshot.damage.min);
-  });
-
-  it("Longshot let go early still fires at its shortest charge when the wind-up is slowed (no full charge by accident)", () => {
-    const s = scene("quill", "grakk", { mode: "training" });
-    trainingCommand(s.state, { t: "setTuning", tuning: { castTime: 2 } });
-    place(s.a, -6, -4);
-    place(s.b, -6, 4);
-    s.press(0, "secondary", -6, 4);
-    s.run(0.05);
-    s.press(0, "secondary", -6, 4);
-    // Longer than the input buffer, shorter than the slowed shortest charge (0.44 s).
-    s.run(0.3);
-    expect(s.state.projectiles.length).toBe(0);
-    s.run(0.2);
-    const shot = s.state.projectiles[0]!;
-    expect(shot).toBeDefined();
-    expect(shot.pierce).toBe(false);
-    expect(shot.range).toBeLessThan(longshot.range.min + 1);
-  });
-
-  it("Recoil sprays in front and throws Quill back the other way", () => {
-    const s = scene("quill", "grakk");
-    place(s.a, 0, 2);
-    place(s.b, 0, 4.5);
-    s.press(0, "mobility", 0, 4.5);
-    s.run(0.5);
-    expect(s.b.hp).toBe(s.b.maxHp - recoil.cone.onHit.damage);
-    expect(currentSlow(s.b)).toBeGreaterThan(0);
-    expect(s.a.z).toBeCloseTo(2 - recoil.distance, 1);
-    expect(s.a.cooldowns.mobility).toBeGreaterThan(0);
-  });
-
-  it("Recoil skims over a hole but ending on one is a fall, and a root keeps Quill from recoiling", () => {
-    const s = scene("quill", "grakk");
-    place(s.a, 0, 2);
-    place(s.b, 10, 10);
-    setStatus(s.a, "root", { time: 1 });
-    s.press(0, "mobility", 0, 4);
-    s.run(0.1);
-    expect(s.a.scurry).toBeNull();
-    setStatus(s.a, "root", { time: 0 });
-    // A hole on the way is skimmed over (like any ground dash): only where the slide ends counts.
-    place(s.a, -6, 2);
-    s.state.floor.hp[tileAt(-6, -1)] = 0;
-    s.press(0, "mobility", -6, 4);
-    s.run(0.5);
-    expect(s.a.dead).toBe(false);
-    expect(s.a.z).toBeCloseTo(2 - recoil.distance, 1);
-    // From the same spot again, onto a hole where the slide ends.
-    place(s.a, -6, 2);
-    s.a.cooldowns.mobility = 0;
-    s.state.floor.hp[tileAt(-6, 2 - recoil.distance)] = 0;
-    s.press(0, "mobility", -6, 4);
-    s.run(0.5);
-    expect(s.a.dead).toBe(true);
-    expect(of(s.events, "fall").some((e) => e.unit === s.a.id)).toBe(true);
-  });
-
-  it("Quill Coat turns a Fireball back at Pyra; it is Quill's shot now", () => {
-    const s = scene("quill", "pyra");
-    place(s.a, -6, 2);
-    place(s.b, -6, 10);
-    s.press(1, "secondary", -6, 2);
-    // Bristle when the fireball is close.
-    for (let i = 0; i < 120 && !s.state.projectiles.some((p) => Math.abs(p.z - s.a.z) < 3); i++) s.run(TICK_DT);
-    expect(s.state.projectiles.length).toBe(1);
-    s.press(0, "q", -6, 10);
-    s.run(1.2);
-    expect(of(s.events, "reflect").length).toBe(1);
-    expect(s.a.hp).toBe(s.a.maxHp);
-    expect(s.b.hp).toBeLessThanOrEqual(s.b.maxHp - 20);
-    expect(of(s.events, "damage").some((e) => e.target === s.b.id && e.source === s.a.id)).toBe(true);
-  });
-
-  it("Quill Coat does nothing against a melee swing", () => {
-    const s = scene("quill", "grakk");
-    place(s.a, 0, 0);
-    place(s.b, 0, 2);
-    s.press(0, "q", 0, 2);
-    s.run(TICK_DT);
-    expect(hasStatus(s.a, "reflect")).toBe(true);
-    s.press(1, "primary", 0, 0);
-    s.run(0.5);
-    expect(s.a.hp).toBe(s.a.maxHp - 14);
-  });
-
-  it("Spike Trap is seen while it arms, then only up close; it roots the first enemy that walks onto it", () => {
-    const s = scene("quill", "grakk");
-    place(s.a, 0, -6);
-    place(s.b, 0, 6);
-    s.press(0, "e", 0, 0);
-    s.run((trap.castTime ?? 0) + 0.1);
-    const t = s.state.traps[0]!;
-    expect(t).toBeDefined();
-    expect(trapVisibleTo(s.state, 1, t)).toBe(true);
-    s.run(trap.armTime);
-    expect(trapVisibleTo(s.state, 1, t)).toBe(false);
-    expect(trapVisibleTo(s.state, 0, t)).toBe(true);
-    // Grakk walks toward it: he makes it out within 3 m, but too late.
-    s.inputs[1].move = { x: 0, z: -1 };
-    for (let i = 0; i < 120 && Math.hypot(s.b.x - t.x, s.b.z - t.z) > trap.revealRange - 0.1; i++) s.run(TICK_DT);
-    expect(trapVisibleTo(s.state, 1, t)).toBe(true);
-    s.run(1);
-    expect(s.state.traps.length).toBe(0);
-    expect(s.b.hp).toBe(s.b.maxHp - trap.onHit.damage);
-    expect(of(s.events, "trapEnd").some((e) => e.sprung)).toBe(true);
-    expect(of(s.events, "status").some((e) => e.unit === s.b.id && e.status === "root")).toBe(true);
-  });
-
-  it("Spike Trap: not on a hole, two at most, gone with its tile, and a leap passes over it", () => {
-    const s = scene("quill", "grakk");
-    place(s.a, 0, -6);
-    place(s.b, 12, 6);
-    s.state.floor.hp[tileAt(0, 0)] = 0;
-    s.press(0, "e", 0, 0);
-    s.run(0.5);
-    expect(s.state.traps.length).toBe(0);
-    expect(s.a.cooldowns.e).toBe(0);
-    for (const x of [-3, 3, 5]) {
-      s.a.cooldowns.e = 0;
-      s.press(0, "e", x, -3);
-      s.run(0.5);
-    }
-    expect(s.state.traps.map((t) => t.x)).toEqual([3, 5]);
-    // The tile under one drops: the trap goes with it.
-    const tile = tileAt(3, -3);
-    s.state.floor.hp[tile] = 0;
-    s.state.floor.crumbling.push({ tile, time: TICK_DT });
-    s.run(0.1);
-    expect(s.state.traps.map((t) => t.x)).toEqual([5]);
-    // Grakk leaps right over the other one.
-    place(s.b, 5, 1);
-    s.press(1, "mobility", 5, -7);
-    s.run(0.2);
-    expect(s.b.leap).not.toBeNull();
-    const leapedOver = s.state.traps.length;
-    expect(leapedOver).toBe(1);
-  });
-
-  it("the Owl sees a veiled champion and a hidden trap from 6 m", () => {
+  it("sees a veiled champion from 6 m", () => {
     const s = scene("gochu", "quill", { companions: true });
     place(s.a, 0, 0);
     place(s.b, 0, 12);
@@ -2955,33 +1979,6 @@ describe("Kinds without a champion: ricochet, charged shot, recoil, reflect, tra
     bird.tz = bird.z;
     expect(veiledFrom(s.state, 1, s.a)).toBe(false);
     expect(visibleTo(s.state, 1, s.a)).toBe(true);
-  });
-
-  it("Impaler goes through a champion and the companion behind him, shoving both", () => {
-    const s = scene("quill", "grakk", { companions: true });
-    place(s.a, 0, -6);
-    place(s.b, 0, 0);
-    const dog = out(companionOf(s.state, s.b)!);
-    place(dog, 0, 3);
-    dog.mode = "sentry";
-    dog.modeTime = 5;
-    dog.tx = 0;
-    dog.tz = 3;
-    s.a.energy = rules.energy.max;
-    s.press(0, "ultimate", 0, 0);
-    s.run((impaler.castTime ?? 0) + 0.6);
-    expect(of(s.events, "projectilePierce").length).toBe(2);
-    expect(s.b.hp).toBeLessThanOrEqual(s.b.maxHp - impaler.onHit.damage);
-    expect(dog.hp).toBeLessThan(hound.hp);
-  });
-
-  it("a bot charges Longshot and lets it go", () => {
-    const s = scene("quill", "pyra", { controllers: ["bot", "human"] });
-    place(s.a, 0, -5);
-    place(s.b, 0, 6);
-    let fired = false;
-    for (let i = 0; i < 600 && !fired; i++) fired = of(s.run(TICK_DT), "abilityFire").some((e) => e.abilityId === longshot.id);
-    expect(fired).toBe(true);
   });
 });
 
@@ -3021,7 +2018,6 @@ describe("Quill", () => {
   const longQuill = ab.secondary as Extract<Ability, { kind: "projectile" }>;
   const tumble = ab.mobility as Extract<Ability, { kind: "roll" }>;
   const bristle = ab.q as Extract<Ability, { kind: "bristle" }>;
-  const drop = ab.e as Extract<Ability, { kind: "leap" }>;
   const burst = ab.ultimate as Extract<Ability, { kind: "projectile" }>;
   const quillDamage = spray.onHit.damage;
   const barbs = quill.barbs!;
@@ -3091,17 +2087,15 @@ describe("Quill", () => {
     expect(hasStatus(s.b, "quills")).toBe(false);
   });
 
-  it("five quills driven in by a slam: more damage, a longer stun, a harder knock on the wall, and they are spent", () => {
+  it("five quills driven in by a slam: more damage, a longer stun, and they are spent", () => {
     const hitWall = (stacks: number) => {
       const w = scene("quill", "grakk");
       place(w.a, 1, 2);
       place(w.b, 5, 2);
       if (stacks) setStatus(w.b, "quills", { time: barbs.duration, amount: stacks, source: w.a.id });
-      const wall = w.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0)!;
-      const hp0 = wall.hp;
       w.press(0, "secondary", 5, 2);
       w.run(0.9);
-      return { hp: w.b.hp, max: w.b.maxHp, stun: statusOf(w.b, "stun")?.total ?? 0, wall: hp0 - wall.hp, left: hasStatus(w.b, "quills") };
+      return { hp: w.b.hp, max: w.b.maxHp, stun: statusOf(w.b, "stun")?.total ?? 0, left: hasStatus(w.b, "quills") };
     };
     const none = hitWall(0);
     // Four already in him, and the Long Quill leaves the fifth.
@@ -3109,8 +2103,6 @@ describe("Quill", () => {
     expect(none.max - none.hp).toBe(longQuill.onHit.damage + rules.slam.damage + barbs.slamDamage);
     expect(full.max - full.hp).toBe(longQuill.onHit.damage + rules.slam.damage + barbs.maxStacks * barbs.slamDamage);
     expect(full.stun).toBeCloseTo(longQuill.onHit.knockback!.slamStun! + barbs.maxStacks * barbs.slamStun);
-    // The wall takes the Long Quill's own damage and the body's, harder with every quill.
-    expect(full.wall - none.wall).toBeCloseTo(rules.slam.structureDamage * (barbs.maxStacks - 1) * barbs.structureFactor);
     expect(full.left).toBe(false);
   });
 
@@ -3134,7 +2126,7 @@ describe("Quill", () => {
     expect(s.a.hp).toBeCloseTo(s.a.maxHp - 11 * (1 - bristle.reduction));
     expect(of(ev, "damage").find((e) => e.target === s.a.id)!.reduced).toBeCloseTo(11 * bristle.reduction);
     expect(of(ev, "retaliate")).toHaveLength(1);
-    expect(of(ev, "projectileSpawn").filter((e) => e.owner === s.a.id)).toHaveLength(bristle.retaliate.fan.count);
+    expect(of(ev, "projectileSpawn").filter((e) => e.owner === s.a.id)).toHaveLength(bristle.retaliate.fan!.count);
 
     // From the other side: the quills point away from her.
     const o = scene("quill", "pyra");
@@ -3158,7 +2150,7 @@ describe("Quill", () => {
     const ev = s.run(0.9);
     expect(s.a.hp).toBe(s.a.maxHp - 14 * (1 - bristle.reduction));
     expect(of(ev, "retaliate")).toHaveLength(1);
-    expect(s.b.hp).toBe(s.b.maxHp - bristle.retaliate.fan.count * bristle.retaliate.projectile.onHit.damage);
+    expect(s.b.hp).toBe(s.b.maxHp - bristle.retaliate.fan!.count * bristle.retaliate.projectile.onHit.damage);
   });
 
   it("Bristle answers once per interval: three shards 0.08 s apart get two answers, a whole Whirlwind five at most", () => {
@@ -3187,14 +2179,19 @@ describe("Quill", () => {
   });
 
   it("Bristle does not turn a ground strike: it comes from below", () => {
+    const meteor = pyra.abilities.ultimate!;
+    if (meteor.kind !== "groundAoe") throw new Error("expected a ground blast");
     const s = scene("quill", "pyra");
     place(s.a, -6, 2);
     place(s.b, -6, 9);
-    s.press(1, "e", -6, 2);
+    s.b.energy = rules.energy.max;
+    s.press(1, "ultimate", -6, 2);
+    // The stance goes up as the meteor is on its way, and is still up when it lands.
+    s.run(meteor.castTime! + meteor.delay - (bristle.castTime ?? 0) - 0.4);
     bristled(s, -6, 9);
-    const ev = s.run(1.2);
+    const ev = s.run(0.6);
     expect(of(ev, "groundBurst")).toHaveLength(1);
-    expect(s.a.hp).toBe(s.a.maxHp - 18);
+    expect(s.a.hp).toBe(s.a.maxHp - meteor.onHit.damage);
     expect(of(ev, "retaliate")).toHaveLength(0);
   });
 
@@ -3298,50 +2295,30 @@ describe("Quill", () => {
     place(s.a, -6, -4);
     place(s.b, -6, -1.8);
     s.press(0, "mobility", -6, -1.8);
-    s.press(1, "e", -6, -4);
-    s.run(0.4);
+    s.run(0.2);
+    expect(s.a.roll?.phase).toBe("spin");
+    applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 0.5 }, { source: s.b });
+    s.run(0.2);
     expect(hasStatus(s.a, "stun")).toBe(true);
     expect(s.a.roll).toBeNull();
     expect(hasStatus(s.a, "guard")).toBe(false);
     expect(s.a.cooldowns.mobility).toBeGreaterThan(tumble.cooldown - 1);
-    // The bash landed on the guard: half of its damage.
-    expect(s.a.hp).toBe(s.a.maxHp - 10 * (1 - tumble.guard));
   });
 
-  it("Tumble passes over a hole, and ending on one is a fall", () => {
+  it("Tumble: a hit during the spin lands on the guard", () => {
+    const axe = grakk.abilities.secondary!;
+    if (axe.kind !== "projectile") throw new Error("expected a projectile");
     const s = scene("quill", "grakk");
-    place(s.a, -6, 4);
-    place(s.b, 10, 10);
-    s.state.floor.hp[tileAt(-6, 0)] = 0;
-    s.press(0, "mobility", -6, -10);
-    s.run(tumble.windup + tumble.duration + 0.1);
-    expect(s.a.dead).toBe(false);
-    place(s.a, -6, 4);
-    s.a.cooldowns.mobility = 0;
-    s.state.floor.hp[tileAt(-6, 4 - tumble.maxRange)] = 0;
-    s.press(0, "mobility", -6, -10);
-    s.run(tumble.windup + tumble.duration + 0.1);
-    expect(s.a.dead).toBe(true);
-    expect(of(s.events, "fall").some((e) => e.unit === s.a.id)).toBe(true);
-  });
-
-  it("Back Drop: a leap that comes down on the quills, throws everyone around away and cracks the floor", () => {
-    const s = scene("quill", "grakk");
-    // Within the Back Drop's reach of where he aims.
-    place(s.a, -6, -drop.maxRange + 0.5);
-    place(s.b, -6, 1);
-    // He comes down a metre short of Grakk, who is thrown on, away from where he landed.
-    s.press(0, "e", -6, 0);
-    expect(s.run(TICK_DT * 2).some((e) => e.t === "abilityFire")).toBe(true);
-    expect(s.a.leap).not.toBeNull();
-    const ev = s.run(drop.duration + 0.4);
-    expect(of(ev, "leapLand")).toHaveLength(1);
-    expect(s.b.hp).toBe(s.b.maxHp - drop.landing.onHit.damage);
-    expect(s.b.z).toBeCloseTo(1 + drop.landing.onHit.knockback!.distance / grakk.stats.weight, 0);
-    expect(statusOf(s.b, "quills")?.amount).toBe(1);
-    expect(s.state.floor.hp[tileAt(-6, 0)]).toBe(arena.floor.hp - drop.landing.floorDamage);
-    // It comes from above: no stance turns it.
-    expect(of(ev, "damage").find((e) => e.target === s.b.id)?.reduced ?? 0).toBe(0);
+    place(s.a, -6, -4);
+    place(s.b, -6, 0);
+    s.press(1, "secondary", -6, -4);
+    // The spin starts as the axe is about to fly: it is still up when the axe lands.
+    s.run(axe.castTime! - 0.1);
+    s.press(0, "mobility", -6, 4);
+    const ev = s.run(0.1 + 4 / axe.speed + 0.1);
+    const hit = of(ev, "damage").find((e) => e.target === s.a.id)!;
+    expect(hit.amount).toBe(axe.onHit.damage * (1 - tumble.guard));
+    expect(hit.reduced).toBe(axe.onHit.damage * tumble.guard);
   });
 
   it("the Hoglet runs to its post and curls up: cover with spikes, a slam into it hurts more", () => {
@@ -3383,7 +2360,7 @@ describe("Quill", () => {
     expect(s.a.energy).toBeLessThan(rules.energy.max);
   });
 
-  it("Quillburst nails the enemy to the arena wall: the quills that reach it do not open it", () => {
+  it("Quillburst nails the enemy to the arena wall", () => {
     const s = scene("quill", "grakk");
     place(s.a, 0, -14.6);
     place(s.b, 0, -16.2);
@@ -3391,7 +2368,6 @@ describe("Quill", () => {
     s.press(0, "ultimate", 0, -16.2);
     const ev = s.run((burst.castTime ?? 0) + 0.6);
     expect(of(ev, "slam").some((e) => e.unit === s.b.id)).toBe(true);
-    expect(of(ev, "fall")).toHaveLength(0);
     expect(s.b.dead).toBe(false);
     expect(statusOf(s.b, "stun")?.total).toBeCloseTo(burst.onHit.knockback!.slamStun! + barbs.slamStun);
   });
@@ -3489,12 +2465,13 @@ describe("fog of war", () => {
 
   it("a hit gives away both the one who dealt it and the one who took it, for a moment", () => {
     const s = scene();
-    const ring = pyra.abilities.e!;
+    const ring = pyra.abilities.ultimate!;
     if (ring.kind !== "groundAoe") throw new Error("expected a ground blast");
     place(s.a, 4, 0);
     place(s.b, 12, 0);
     // A blast dropped over the wall.
-    s.press(0, "e", 12, 0);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 12, 0);
     const ev = s.run(ring.castTime! + ring.delay + 0.1);
     expect(of(ev, "damage").some((e) => e.target === s.b.id)).toBe(true);
     expect(visibleTo(s.state, 0, s.b)).toBe(true);

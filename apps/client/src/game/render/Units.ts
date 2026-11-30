@@ -2,8 +2,8 @@
 // Views read sim state and animate; they never write to it.
 
 import * as THREE from "three";
-import { abilityById, getChampion, type Ability, type Champion } from "@smash/content";
-import { hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
+import { getChampion, type Ability, type Champion } from "@smash/content";
+import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, type RGB } from "./gfx.ts";
 import { abilityClip, characterModel, modelAnim, modelSwingAxis, type ModelAnim } from "./characters.ts";
 import { Animator } from "./animator.ts";
@@ -23,8 +23,6 @@ const FLASH_TIME = 0.12;
 const HOVER_HEIGHT = 0.9;
 /** Size of the team ring under a champion. */
 const RING_SCALE = 1.08;
-const COMPANION_FALL_TIME = 1.4;
-const COMPANION_FALL_GRAVITY = 24;
 const SWING_TIME = 0.22;
 /** A roll tumbles the body about this height (the middle of it), and how fast: slower while it spins up, then with the ground. */
 const TUMBLE_HEIGHT = 0.95;
@@ -686,7 +684,7 @@ export class ChampionView {
 
   /** A scurry the model draws as a clip of its own (Quill's Recoil, a jump back) rather than run on the legs. */
   private jumpingScurry(u: ChampionUnit): boolean {
-    const a = u.scurry && this.animator && this.champion.abilities[u.scurry.slot];
+    const a = u.scurry && this.animator && abilityOf(u, u.scurry.slot);
     return !!a && !!abilityClip(this.rig.anim?.setup, a.id);
   }
 
@@ -694,9 +692,8 @@ export class ChampionView {
    * The champion died: hand the model over to the ragdoll, launched by the killing blow.
    * `at` is where it died. The model is moved there first: it may not have been drawn for a while
    * (several ticks in one frame, or a skipped kill cam replay), and the body must fall where the death happened.
-   * `dropping`: it went into the abyss, so nothing catches the body on its way down.
    */
-  startRagdoll(scene: THREE.Object3D, impulse: Impulse, world: RagdollWorld, at: Pose, dropping = false): void {
+  startRagdoll(scene: THREE.Object3D, impulse: Impulse, world: RagdollWorld, at: Pose): void {
     if (this.ragdoll) return;
     this.setVeil("none");
     this.root.position.set(at.x, Math.max(0, this.root.position.y), at.z);
@@ -704,7 +701,7 @@ export class ChampionView {
     this.body.position.set(0, 0, 0);
     // An animated model falls in one piece; its glow anchor is not a part to throw.
     const props = this.animator ? [] : [this.rig.arm, ...(this.rig.shield ? [this.rig.shield] : [])];
-    this.ragdoll = new Ragdoll(scene, this.body, props, [this.arrow], impulse, world, dropping);
+    this.ragdoll = new Ragdoll(scene, this.body, props, [this.arrow], impulse, world);
     this.ring.visible = false;
   }
 
@@ -731,16 +728,15 @@ export class ChampionView {
     const held = u.channel ?? timed ?? statusOf(u, "bristle") ?? null;
     const action = u.cast ?? u.leap ?? held ?? (this.jumpingScurry(u) ? u.scurry : null);
     if (action && action !== this.lastAction) {
-      const a = action.slot ? this.champion.abilities[action.slot] : undefined;
+      const a = action.slot ? abilityOf(u, action.slot) : undefined;
       const entry = a && abilityClip(this.rig.anim?.setup, a.id);
       if (a && entry) {
         // A cast's blow lands as the wind-up ends: the clip is stretched so its strike point falls there.
         // A held clip is kept on its last pose until the state ends: a channel's is reached quickly, a dash's or a
         // brace's is fitted to the state's length. It plays with its state only, not in the wind-up before it.
-        // A charged shot goes at any moment from its shortest charge on: its wind-up is reached by then and held,
-        // and its own clip plays when it goes (attack), so it is not marked as played here.
-        // Any other ability with a `charge` clip reaches it over its whole wind-up.
-        if (u.cast && entry.charge) this.playClip(a, a.kind === "chargeShot" ? a.minCharge : u.cast.total, true, entry.charge);
+        // An ability with a `charge` clip reaches it over its whole wind-up and holds it; its own clip plays when it
+        // goes (attack), so it is not marked as played here.
+        if (u.cast && entry.charge) this.playClip(a, u.cast.total, true, entry.charge);
         else if (entry.hold) {
           // A bristle stance's pose goes up with its wind-up and stays for the stance: the stance does not restart it.
           if (u.cast && a.kind === "bristle") {
@@ -792,7 +788,7 @@ export class ChampionView {
     root.position.set(pose.x, this.height, pose.z);
     // The ring stays on the ground under a floating champion: it marks where she really is.
     this.ring.position.y = 0.03 - (u.leap ? 0 : this.lift);
-    // ...and it closes in as the float runs out: when it is gone, she comes down, floor or no floor.
+    // ...and it closes in as the float runs out: when it is gone, she comes down.
     const hover = stanceAbility(u, "hover");
     const left = hover ? Math.min(1, hoverLeft / hover.duration) : 1;
     this.ring.scale.setScalar(RING_SCALE * (0.45 + 0.55 * left));
@@ -805,19 +801,16 @@ export class ChampionView {
       // Leaning into a charge or banking sideways into a scurry. A charge with a clip of its own (the Ram) leans in
       // the clip and drives the legs too: the champion is not running then, it is carried by the dash. A scurry with
       // a clip of its own (Quill's Recoil, a jump back) is drawn by it, neither banked nor run on the legs.
-      const charge = !!u.dash && !!this.animator && !!abilityClip(this.rig.anim?.setup, this.champion.abilities[u.dash.slot]?.id ?? "");
+      const charge = !!u.dash && !!this.animator && !!abilityClip(this.rig.anim?.setup, abilityOf(u, u.dash.slot)?.id ?? "");
       const jumping = this.jumpingScurry(u);
       body.rotation.x = u.dash && !charge ? 0.45 : 0;
       body.rotation.z = u.scurry && !jumping ? 0.32 : 0;
       const spinning = !!u.channel;
       this.spin = spinning ? this.spin + dt * 16 : 0;
       // A bristle stance turns the back to the aim: half way round during its wind-up, all the way while it lasts.
-      const casting = u.cast ? this.champion.abilities[u.cast.slot] : undefined;
+      const casting = u.cast ? abilityOf(u, u.cast.slot) : undefined;
       const turning = casting?.kind === "bristle" && u.cast ? 1 - u.cast.time / u.cast.total : 0;
-      // A jump taken back first (Back Drop) turns the back the way it goes.
-      const leapA = u.leap && !u.leap.pad ? this.champion.abilities[u.leap.slot] : undefined;
-      const backward = !!leapA && !!abilityClip(this.rig.anim?.setup, leapA.id)?.back;
-      const about = hasStatus(u, "bristle") || backward ? Math.PI : turning * Math.PI;
+      const about = hasStatus(u, "bristle") ? Math.PI : turning * Math.PI;
       this.about += (about - this.about) * Math.min(1, dt * ABOUT_TURN_RATE);
       // A ring of quills winding up: curled into a ball, spinning faster as it runs out. After it, the spin comes to
       // rest on the facing the long way round, not with a snap.
@@ -881,7 +874,7 @@ export class ChampionView {
       }
     }
 
-    const countering = hasStatus(u, "counter") || hasStatus(u, "reflect");
+    const countering = hasStatus(u, "counter");
     const invulnerable = !!u.brace || hasStatus(u, "invulnerable");
     const guarded = (statusStrength(u, "shield") > 0 || statusStrength(u, "guard") > 0 || countering || invulnerable) && !u.dead;
     this.bubble.visible = guarded;
@@ -912,7 +905,7 @@ export class ChampionView {
     const cast = u.cast && !u.dead ? u.cast : null;
     this.charge.visible = !!cast;
     if (cast) {
-      const a = this.champion.abilities[cast.slot];
+      const a = abilityOf(u, cast.slot);
       const k = 1 - cast.time / cast.total;
       this.charge.material.color.set(a?.color ?? this.champion.color);
       this.charge.scale.setScalar(0.12 + 0.34 * k + Math.sin(time * 40) * 0.02);
@@ -963,7 +956,7 @@ export class ChampionView {
       particles.emit(pose.x, 0.35, pose.z, { spd: 1.4, vy: 0.9, col: this.pcol[0], col2: this.pcol[1], life: 0.35, size: 0.34, jit: 0.4 });
     }
     if (u.channel) {
-      const a = abilityById(this.champion.abilities[u.channel.slot]?.id ?? "");
+      const a = abilityOf(u, u.channel.slot);
       const r = a?.kind === "channel" ? a.radius * 0.82 : 2.6;
       for (let i = 0; i < 3; i++) {
         const ang = Math.random() * TAU;
@@ -984,8 +977,6 @@ export class CompanionView {
   private flashT = 0;
   private flashOn = false;
   private bite = 0;
-  /** Seconds since it went into the abyss, or -1: the model is shown dropping for a moment after it dies. */
-  private fallT = -1;
   /** How far a rolling companion has turned over. */
   private spin = 0;
   private readonly seed: number;
@@ -1177,26 +1168,9 @@ export class CompanionView {
     return true;
   }
 
-  /** It went into the abyss at (x, z): show it going down instead of vanishing. */
-  fall(x: number, z: number): void {
-    this.fallT = 0;
-    this.root.position.set(x, 0, z);
-  }
-
   update(c: CompanionUnit, pose: Pose, time: number, dt: number): void {
-    if (c.dead && this.fallT >= 0 && this.fallT < COMPANION_FALL_TIME) {
-      this.fallT += dt;
-      this.root.visible = true;
-      this.root.position.y = -0.5 * COMPANION_FALL_GRAVITY * this.fallT * this.fallT;
-      this.body.rotation.x += dt * 5;
-      return;
-    }
     this.root.visible = !c.dead;
     if (c.dead) return;
-    if (this.fallT >= 0) {
-      this.fallT = -1;
-      this.body.rotation.x = 0;
-    }
     this.flashT = Math.max(0, this.flashT - dt);
     this.bite = Math.max(0, this.bite - dt);
     this.root.position.set(pose.x, 0, pose.z);

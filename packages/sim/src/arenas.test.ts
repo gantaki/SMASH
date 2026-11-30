@@ -1,16 +1,14 @@
-// Arenas (GAME_DESIGN §2.7): the glass hall's layout and objectives, and the orb that every arena's shoves can move.
+// Arenas (GAME_DESIGN §2.7): their layouts, and the orb that every arena's shoves can move.
 import { describe, expect, it, onTestFinished } from "vitest";
-import { arena, arenas, getChampion, rules, surfaces, type ArenaId } from "@smash/content";
-import { damageFloor, damageObstacle } from "./combat.ts";
-import type { Ctx } from "./context.ts";
-import { createRng } from "./rng.ts";
+import { ARENA_IDS, arena, arenas, getChampion, rules, type ArenaId } from "@smash/content";
 import {
   TICK_DT,
   championOfTeam,
   createMatch,
   emptyInput,
   floorTiles,
-  solidAt,
+  polylineDistance,
+  runBotMatch,
   step,
   surfaceOfTile,
   tileAt,
@@ -78,22 +76,20 @@ const orbOut = (state: MatchState) => {
   orb.x = orb.z = orb.vx = orb.vz = 0;
 };
 
-const ctxOf = (state: MatchState): Ctx => ({ state, events: [], rng: createRng(1), dt: TICK_DT });
-
 describe("the orb", () => {
-  it("is shoved by a knockback: Shield Bash sends it sliding further than it shoves a champion", () => {
-    const s = scene("grakk");
+  it("is shoved by a knockback: Lune's Ebb sends it sliding further than it shoves a champion", () => {
+    const s = scene("lune");
     orbOut(s.state);
-    place(s.a, 0, 2.2, Math.PI);
+    place(s.a, 0, 4, Math.PI);
     place(s.b, 12, 12);
     s.input.aim = { x: 0, z: 0 };
-    s.input.press = ["e"];
-    const events = s.run(2);
+    s.input.press = ["secondary"];
+    const events = s.run(2.5);
     expect(of(events, "orbShove").length).toBe(1);
-    const bash = getChampion("grakk").abilities.e!;
-    const distance = bash.kind === "cone" ? bash.onHit.knockback!.distance : 0;
+    const ebb = getChampion("lune").abilities.secondary!;
+    const distance = ebb.kind === "projectile" ? ebb.onHit.knockback!.distance : 0;
     expect(distance).toBeGreaterThan(0);
-    // Straight away from Grakk, about distanceFactor × the shove.
+    // Along the shot, about distanceFactor × the shove.
     expect(Math.abs(s.state.orb.x)).toBeLessThan(0.05);
     expect(-s.state.orb.z).toBeCloseTo(distance * rules.orbPush.distanceFactor, 0);
     expect(Math.hypot(s.state.orb.vx, s.state.orb.vz)).toBe(0);
@@ -162,10 +158,9 @@ describe("the orb", () => {
     expect(s.a.hp).toBe(own);
   });
 
-  it("bounces off structures and stays inside the ring even where the wall is gone, and is back in the middle when it respawns", () => {
+  it("bounces off structures and the arena wall, and is back in the middle when it respawns", () => {
     const s = scene("grakk");
     orbOut(s.state);
-    s.state.rim.fill(0);
     place(s.a, 0, 12);
     place(s.b, 0, -12);
     const orb = s.state.orb;
@@ -181,99 +176,99 @@ describe("the orb", () => {
   });
 });
 
-describe("the glass hall", () => {
+describe("every arena", () => {
   it("is point-symmetric, tile for tile and structure for structure", () => {
-    const s = scene("grakk", "glass");
-    floorTiles.forEach((t, i) => {
-      const j = tileAt(-t.x, -t.z);
-      expect(surfaceOfTile(s.state, j), `tile ${i} at ${t.x.toFixed(1)},${t.z.toFixed(1)}`).toBe(surfaceOfTile(s.state, i));
-    });
-    for (const o of arenas.glass.obstacles) {
-      expect(arenas.glass.obstacles.some((q) => q.kind === o.kind && Math.abs(q.x + o.x) < 1e-9 && Math.abs(q.z + o.z) < 1e-9 && JSON.stringify({ ...q, x: 0, z: 0 }) === JSON.stringify({ ...o, x: 0, z: 0 }))).toBe(true);
+    for (const id of ARENA_IDS) {
+      const s = scene("grakk", id);
+      floorTiles.forEach((t, i) => {
+        const j = tileAt(-t.x, -t.z);
+        expect(surfaceOfTile(s.state, j), `${id}: tile ${i} at ${t.x.toFixed(1)},${t.z.toFixed(1)}`).toBe(surfaceOfTile(s.state, i));
+      });
+      // Every rift has its mirror image, erupting at the same moment.
+      for (const r of arenas[id].rifts) {
+        expect(
+          arenas[id].rifts.some((q) => q.delay === r.delay && q.points.length === r.points.length && q.points.every((p, i) => Math.abs(p.x + r.points[i]!.x) < 1e-9 && Math.abs(p.z + r.points[i]!.z) < 1e-9)),
+          `${id}: rift from ${r.points[0]!.x},${r.points[0]!.z}`,
+        ).toBe(true);
+      }
+      const obstacles = arenas[id].obstacles;
+      for (const o of obstacles) {
+        expect(
+          obstacles.some((q) => q.kind === o.kind && Math.abs(q.x + o.x) < 1e-9 && Math.abs(q.z + o.z) < 1e-9 && JSON.stringify({ ...q, x: 0, z: 0 }) === JSON.stringify({ ...o, x: 0, z: 0 })),
+          `${id}: ${o.kind} at ${o.x},${o.z}`,
+        ).toBe(true);
+      }
     }
   });
 
-  it("is mostly glass, with spawns that never break, a stone island under the orb and a stone way round", () => {
-    const s = scene("grakk", "glass");
-    const kinds = floorTiles.map((_, i) => surfaceOfTile(s.state, i));
-    expect(kinds.filter((k) => k === "tempered").length / kinds.length).toBeGreaterThan(0.5);
-    for (const sp of arena.spawns) {
-      for (const side of [-1, 0, 1]) expect(surfaceOfTile(s.state, tileAt(sp.x + (side * arena.spawnSpread) / 2, sp.z))).toBe("grate");
+  it("is what the training range switches to from the lab", () => {
+    for (const id of ARENA_IDS) {
+      const state = createMatch({ seed: 1, mode: "training", lab: true, arena: id, players: [{ champion: "grakk", controller: "human" }, { champion: "dummy", controller: "dummy" }] });
+      expect(state.training.lab).toBe(true);
+      trainingCommand(state, { t: "toggleLab" });
+      expect(state.training.lab).toBe(false);
+      expect(state.obstacles.map((o) => o.kind).sort()).toEqual(arenas[id].obstacles.map((o) => o.kind).sort());
     }
-    expect(surfaceOfTile(s.state, tileAt(0, 0))).toBe("stone");
-    // The girders: stone all the way along the diamond from a spawn to a flank.
-    for (let k = 0.1; k < 0.9; k += 0.05) expect(surfaceOfTile(s.state, tileAt(12 * k, 12 * (1 - k))), `at ${k}`).not.toBe("tempered");
-    // Glass starts weaker than stone; the classic arena has none of it.
-    const glassTile = kinds.indexOf("tempered");
-    expect(s.state.floor.hp[glassTile]).toBe(arena.floor.hp * surfaces.tempered.hp);
-    const classic = scene("grakk");
-    expect(floorTiles.every((_, i) => surfaceOfTile(classic.state, i) !== "tempered")).toBe(true);
-    expect(classic.state.obstacles.some((o) => o.resonator)).toBe(false);
+  });
+});
+
+describe("the Forge", () => {
+  const cycle = rules.rifts.cycle;
+
+  it("has rifts from the start of a round, the classic arena none", () => {
+    expect(scene("grakk").state.rifts).toHaveLength(0);
+    const s = scene("grakk", "forge");
+    expect(s.state.rifts).toHaveLength(arenas.forge.rifts.length);
+    expect(s.state.rifts.every((r) => r.phase === "dormant")).toBe(true);
   });
 
-  it("keeps the classic arena's orb dais whole: the middle never breaks, the floor around it does", () => {
-    const s = scene("grakk");
-    const ctx = ctxOf(s.state);
-    const dais = floorTiles.map((_, i) => surfaceOfTile(s.state, i) === "dais");
-    // The slab and the first three rings, nothing further out.
-    floorTiles.forEach((t, i) => expect(dais[i], `tile ${i}, ring ${t.ring}`).toBe(t.ring <= 3));
-    expect(Math.max(...floorTiles.filter((_, i) => dais[i]).map((t) => t.r1))).toBeGreaterThanOrEqual(5);
-    // A blast that would open any other floor: the dais stays full, the ring outside it crumbles.
-    damageFloor(ctx, 0, 0, 7, arena.floor.hp);
-    floorTiles.forEach((t, i) => {
-      if (Math.hypot(t.x, t.z) >= 7) return;
-      if (dais[i]) expect(s.state.floor.hp[i]).toBe(arena.floor.hp);
-      else expect(s.state.floor.hp[i], `tile ${i}`).toBe(0);
+  it("keeps the spawns, the ways to the orb and every structure clear of the fire", () => {
+    const s = scene("grakk", "forge");
+    const reach = rules.rifts.halfWidth + s.a.radius;
+    const clear = (x: number, z: number) => s.state.rifts.every((r) => polylineDistance(r.points, x, z) > reach);
+    for (const sp of arena.spawns) for (const side of [-1, 0, 1]) expect(clear(sp.x + (side * arena.spawnSpread) / 2, sp.z)).toBe(true);
+    // Straight from a spawn and straight from a flank, all the way to the orb.
+    for (let d = 0; d <= 12; d += 0.5) for (const [x, z] of [[0, d], [0, -d], [d, 0], [-d, 0]] as const) expect(clear(x, z), `${x}, ${z}`).toBe(true);
+    for (const o of s.state.obstacles) expect(s.state.rifts.every((r) => polylineDistance(r.points, o.x, o.z) > rules.rifts.halfWidth + o.radius), `${o.kind} at ${o.x},${o.z}`).toBe(true);
+  });
+
+  it("erupts in turn: opposite rifts together, the two pairs half a cycle apart", () => {
+    const s = scene("grakk", "forge");
+    place(s.a, 0, 12);
+    place(s.b, 0, -12);
+    const first = Math.min(...arenas.forge.rifts.map((r) => r.delay));
+    const erupted = of(s.run(first + cycle.warn + 0.1), "riftErupt").map((e) => e.id);
+    expect(erupted).toHaveLength(2);
+    const [a, b] = erupted.map((id) => s.state.rifts.find((r) => r.id === id)!);
+    a!.points.forEach((p, i) => {
+      expect(b!.points[i]!.x).toBeCloseTo(-p.x);
+      expect(b!.points[i]!.z).toBeCloseTo(-p.z);
     });
-    expect(s.state.floor.crumbling.length).toBeGreaterThan(0);
-    // Once the ring outside has dropped, the dais is an island: solid all the way to its edge.
-    s.run(arena.floor.crumbleTime + 0.1);
-    for (const [x, z] of [[0, 0], [3, 0], [0, -5], [-3.5, 3.5]] as const) expect(solidAt(s.state, x, z), `${x}, ${z}`).toBe(true);
-    expect(solidAt(s.state, 0, 6.5)).toBe(false);
+    const rest = of(s.run((cycle.dormant + cycle.warn + cycle.erupt) / 2), "riftErupt").map((e) => e.id);
+    expect(rest).toHaveLength(2);
+    expect(rest.some((id) => erupted.includes(id))).toBe(false);
   });
 
-  it("cracks under a champion who stands on the glass, and a shove slides further on it", () => {
-    const s = scene("grakk", "glass");
-    const i = floorTiles.findIndex((t, k) => surfaceOfTile(s.state, k) === "tempered" && Math.hypot(t.x - 14, t.z - 6) < 1.5);
-    expect(i).toBeGreaterThanOrEqual(0);
-    const t = floorTiles[i]!;
-    place(s.a, t.x, t.z);
-    place(s.b, -12, 0);
-    const start = s.state.floor.hp[i]!;
-    s.run(2);
-    expect(start - s.state.floor.hp[i]!).toBeCloseTo(surfaces.tempered.wear! * 2, 0);
-    expect(surfaces.tempered.knockback).toBeGreaterThan(1);
+  it("a body nailed to the pillar behind a rift is stunned on the rift's edge", () => {
+    const s = scene("quill", "forge");
+    const pillar = s.state.obstacles.find((o) => o.kind === "stone" && o.x > 0 && o.z > 0)!;
+    const k = Math.SQRT1_2;
+    // Pyra stands on the rift, Quill on the orb's side of her; the pillar is right behind her.
+    place(s.b, 4.7, 4.7);
+    place(s.a, 4.7 - 2.2 * k, 4.7 - 2.2 * k, Math.PI / 4);
+    const rift = s.state.rifts.find((r) => polylineDistance(r.points, s.b.x, s.b.z) < 0.2)!;
+    const erupting = 0.4 + 0.3 + cycle.erupt;
+    Object.assign(rift, { phase: "erupt", time: erupting, total: erupting });
+    s.input.aim = { x: pillar.x, z: pillar.z };
+    s.input.press = ["secondary"];
+    const ev = s.run(erupting);
+    expect(of(ev, "slam")).toHaveLength(1);
+    expect(polylineDistance(rift.points, s.b.x, s.b.z)).toBeLessThan(rules.rifts.halfWidth + s.b.radius * rules.areaBodyFactor);
+    expect(of(ev, "damage").filter((e) => e.target === s.b.id && e.source === -1).length).toBeGreaterThanOrEqual(2);
   });
 
-  it("has resonators that ring out when broken: everyone near is thrown, the glass around shatters, stone only cracks", () => {
-    const s = scene("grakk", "glass");
-    const res = s.state.obstacles.find((o) => o.resonator && o.x > 0)!;
-    place(s.a, -12, 12);
-    place(s.b, res.x + 1.8, res.z);
-    const hp = s.b.hp;
-    const ctx = ctxOf(s.state);
-    damageObstacle(ctx, res, res.maxHp);
-    expect(res.alive).toBe(false);
-    expect(of(ctx.events, "resonator").length).toBe(1);
-    expect(hp - s.b.hp).toBe(rules.resonator.onHit.damage);
-    expect(s.b.forced?.kind).toBe("knock");
-    const { floorRadius, floorDamage } = rules.resonator;
-    floorTiles.forEach((t, i) => {
-      if (Math.hypot(t.x - res.x, t.z - res.z) >= floorRadius) return;
-      const kind = surfaceOfTile(s.state, i);
-      const max = arena.floor.hp * surfaces[kind].hp;
-      if (surfaces[kind].indestructible) expect(s.state.floor.hp[i]).toBe(max);
-      else expect(s.state.floor.hp[i], `${kind} tile ${i}`).toBe(Math.max(0, max - floorDamage));
-    });
-    expect(s.state.floor.crumbling.length).toBeGreaterThan(0);
-  });
-
-  it("is what the training range switches to from the lab when the match is set on it", () => {
-    const state = createMatch({ seed: 1, mode: "training", lab: true, arena: "glass", players: [{ champion: "grakk", controller: "human" }, { champion: "dummy", controller: "dummy" }] });
-    expect(state.obstacles.some((o) => o.resonator)).toBe(false);
-    trainingCommand(state, { t: "toggleLab" });
-    expect(state.training.lab).toBe(false);
-    expect(state.obstacles.filter((o) => o.resonator).length).toBe(2);
-    expect(surfaceOfTile(state, tileAt(0, 6))).toBe("tempered");
+  it("bots finish a match on it", () => {
+    const r = runBotMatch({ seed: 11, champions: ["grakk", "pyra"], arena: "forge" });
+    expect(r.winner).not.toBe(-1);
   });
 });

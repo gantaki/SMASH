@@ -1,5 +1,6 @@
 import { hound } from "../companions.ts";
-import type { Champion } from "../types.ts";
+import type { Champion, ProjectileAbility } from "../types.ts";
+import { withEx } from "./ex.ts";
 
 const GOLD = "#ffc93c";
 
@@ -33,58 +34,49 @@ export const grakk: Champion = {
       vfx: { fire: "grakk_cleave_slash", hit: "grakk_cleave_hit" },
       sfx: { cast: "windup_swing", fire: "cleave", hit: "blade_hit" },
     },
-    secondary: {
-      kind: "projectile",
-      id: "grakk.axeThrow",
-      name: "Axe Throw",
-      description: "Throws his axe ({10 m}): {12 damage} and a fading {40%} [slow] for {1.5 s}.",
-      icon: "axethrow",
-      cooldown: 6,
-      castTime: 0.35,
-      castMoveMultiplier: 0.5,
-      speed: 18,
-      range: 10,
-      radius: 0.45,
-      onHit: { damage: 12, status: [{ id: "slow", duration: 1.5, amount: 0.4, fading: true }] },
-      // Grakk's own axe, twice as large as in his hand (1.1 m drawn): seen from the tilted camera it lies flat and
-      // looks shorter than it is, and it has to read at a glance as it spins.
-      visual: { core: "#dfe6f0", glow: GOLD, size: 2.2, shape: "prop", prop: "grakk_axe" },
-      cratePush: 6,
-      color: GOLD,
-      vfx: { fire: "grakk_axe_throw", hit: "grakk_axe_hit" },
-      sfx: { cast: "hook_windup", fire: "hook_throw", hit: "blade_hit" },
-    },
+    secondary: withEx<ProjectileAbility>(
+      {
+        kind: "projectile",
+        id: "grakk.axeThrow",
+        name: "Axe Throw",
+        description: "Throws his axe ({10 m}): {12 damage} and a fading {40%} [slow] for {1.5 s}.",
+        icon: "axethrow",
+        cooldown: 6,
+        castTime: 0.35,
+        castMoveMultiplier: 0.5,
+        speed: 18,
+        range: 10,
+        radius: 0.45,
+        onHit: { damage: 12, status: [{ id: "slow", duration: 1.5, amount: 0.4, fading: true }] },
+        // Grakk's own axe, twice as large as in his hand (1.1 m drawn): seen from the tilted camera it lies flat and
+        // looks shorter than it is, and it has to read at a glance as it spins.
+        visual: { core: "#dfe6f0", glow: GOLD, size: 2.2, shape: "prop", prop: "grakk_axe" },
+        cratePush: 6,
+        color: GOLD,
+        vfx: { fire: "grakk_axe_throw", hit: "grakk_axe_hit" },
+        sfx: { cast: "hook_windup", fire: "hook_throw", hit: "blade_hit" },
+      },
+      {
+        id: "grakk.axeThrow.ex",
+        name: "Felling Axe",
+        description: "A heavier throw: {14 damage}, the fading [slow] and *Knockback* {3 m} along its flight. *Wall slam*: [stun] for {1 s} and {+10 damage}.",
+        // The same throw with his weight behind it: it knocks whoever it hits back, and nails them to a wall.
+        onHit: { damage: 14, status: [{ id: "slow", duration: 1.5, amount: 0.4, fading: true }], knockback: { distance: 3, duration: 0.2, slamStun: 1 } },
+      },
+    ),
     mobility: {
       kind: "leap",
       id: "grakk.leap",
       name: "Leap",
-      description: "Leaps up to {8 m}. The landing hits everyone within {2.4 m}: {14 damage} and a {40%} [slow] for {1.5 s}. The third landing on one spot breaks the floor.",
+      description: "Leaps up to {8 m}. The landing hits everyone within {2.4 m}: {14 damage} and a {40%} [slow] for {1.5 s}.",
       icon: "leap",
       cooldown: 7,
       maxRange: 8,
       duration: 0.55,
-      // A third of a tile's health: the third landing on the same spot goes through the floor.
-      landing: { radius: 2.4, onHit: { damage: 14, status: [{ id: "slow", duration: 1.5, amount: 0.4 }] }, floorDamage: 34, cratePush: 7 },
+      landing: { radius: 2.4, onHit: { damage: 14, status: [{ id: "slow", duration: 1.5, amount: 0.4 }] }, cratePush: 7 },
       color: GOLD,
       vfx: { hit: "grakk_leap_land" },
       sfx: { fire: "leap", hit: "ground_slam" },
-    },
-    e: {
-      kind: "cone",
-      id: "grakk.shieldBash",
-      name: "Shield Bash",
-      description: "A shield blow: {10 damage}, [stun] for {0.5 s} and *Knockback* {3 m}. *Wall slam*: [stun] for {1.2 s} and {+10 damage}.",
-      icon: "bash",
-      cooldown: 8,
-      castTime: 0.25,
-      castMoveMultiplier: 0.6,
-      range: 3.1,
-      halfAngleDeg: 52,
-      onHit: { damage: 10, status: [{ id: "stun", duration: 0.5 }], knockback: { distance: 3, duration: 0.18, slamStun: 1.2, slamDamage: 10 } },
-      cratePush: 12,
-      color: "#fff0b0",
-      vfx: { hit: "grakk_bash_hit" },
-      sfx: { cast: "windup_bash", fire: "shield_bash", hit: "heavy_hit" },
     },
     q: {
       kind: "counter",

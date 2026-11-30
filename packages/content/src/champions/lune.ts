@@ -1,14 +1,15 @@
 import { moon } from "../companions.ts";
-import type { Champion } from "../types.ts";
+import type { Champion, ProjectileAbility } from "../types.ts";
+import { withEx } from "./ex.ts";
 
 const LILAC = "#b9a4ff";
 
-/** Moon priestess. Barely hits by herself: she moves the enemy, the objects on the field and herself. */
+/** Moon priestess. Marks her foe from range and cashes the marks in with what she moves: the enemy, the crates, herself. */
 export const lune: Champion = {
   id: "lune",
   name: "Lune",
   role: "Moon priestess · controller",
-  blurb: "Marks her foe with shards and cashes the marks in with Ebb, Surge, crates and Maelstrom. Moves her foe, objects and herself. The most fragile.",
+  blurb: "Marks her foe with shards and cashes the marks in with Ebb, crates and Maelstrom. Shoves from range and swallows shots. The most fragile.",
   playable: true,
   stats: { hp: 170, moveSpeed: 6.5, radius: 0.7, weight: 0.85 },
   color: LILAC,
@@ -20,7 +21,7 @@ export const lune: Champion = {
       kind: "projectile",
       id: "lune.moonshard",
       name: "Moonshard",
-      description: "A volley of {3} shards, {3 damage} each; every hit adds a [mark] stack (up to {3}, for {3 s}). Lune's next blow (*Ebb*, *Surge*, a crate, *Maelstrom*) spends them: {+4 damage} each.",
+      description: "A volley of {3} shards, {3 damage} each; every hit adds a [mark] stack (up to {3}, for {3 s}). Lune's next blow (*Ebb*, a crate, *Maelstrom*) spends them: {+4 damage} each.",
       icon: "shard",
       // Cooldown runs from the first shot: wind-up 0.2 + cooldown 0.34 = one volley every 0.54 s.
       cooldown: 0.34,
@@ -37,31 +38,41 @@ export const lune: Champion = {
       color: LILAC,
       sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
     },
-    secondary: {
-      kind: "projectile",
-      id: "lune.ebb",
-      name: "Ebb",
-      description: "A heavy moon wave ({12 m}): {8 damage} and *Knockback* {3 m} along its flight; spends [mark] stacks. A crate in its path flies on and hits like a thrown one.",
-      icon: "ebb",
-      cooldown: 5.5,
-      castTime: 0.35,
-      castMoveMultiplier: 0.5,
-      speed: 19,
-      range: 12,
-      radius: 0.5,
-      // Her ranged answer to a melee dive and her way to cash in the marks at range (8 + 12 after a full volley).
-      onHit: { damage: 8, knockback: { distance: 3, duration: 0.2 } },
-      visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.34, heavy: true },
-      // A crate it meets is sent on at about Lift's old throw speed: still the crate thrower, from 12 m.
-      cratePush: 16,
-      color: LILAC,
-      sfx: { cast: "windup_fire", fire: "nova", hit: "hook_throw" },
-    },
+    secondary: withEx<ProjectileAbility>(
+      {
+        kind: "projectile",
+        id: "lune.ebb",
+        name: "Ebb",
+        description: "A heavy moon wave ({12 m}): {8 damage} and *Knockback* {3 m} along its flight; spends [mark] stacks. A crate in its path flies on and hits like a thrown one.",
+        icon: "ebb",
+        cooldown: 5.5,
+        castTime: 0.35,
+        castMoveMultiplier: 0.5,
+        speed: 19,
+        range: 12,
+        radius: 0.5,
+        // Her ranged answer to a melee dive and her way to cash in the marks at range (8 + 12 after a full volley).
+        onHit: { damage: 8, knockback: { distance: 3, duration: 0.2 } },
+        visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.34, heavy: true },
+        // A crate it meets is sent on hard enough to hurt whoever it reaches: the crate thrower, from 12 m.
+        cratePush: 16,
+        color: LILAC,
+        sfx: { cast: "windup_fire", fire: "nova", hit: "hook_throw" },
+      },
+      {
+        id: "lune.ebb.ex",
+        name: "Undertow",
+        description: "The wave drags instead: {8 damage} and the target is pulled {3 m} toward Lune, back along its flight, never past her; spends [mark] stacks.",
+        // The only pull in the roster: out of cover, off a wall, into the Moon, the Maelstrom or a rift. What the wave
+        // passed the body mostly passes too, so it rarely slams: it is a tool for position, not for the wall.
+        onHit: { damage: 8, knockback: { distance: 3, duration: 0.2, toward: true } },
+      },
+    ),
     mobility: {
       kind: "hover",
       id: "lune.flight",
       name: "Flight",
-      description: "[hover] for {1.5 s} at {125%} speed: passes over holes, crates and wooden barriers and can't be knocked back or pulled. Tall walls still block. No casting meanwhile.",
+      description: "[hover] for {1.5 s} at {125%} speed: passes over crates and wooden barriers and can't be knocked back or pulled. Tall walls still block. No casting meanwhile.",
       icon: "float",
       cooldown: 7,
       duration: 1.5,
@@ -73,35 +84,14 @@ export const lune: Champion = {
       kind: "gravityWell",
       id: "lune.gravityWell",
       name: "Gravity Well",
-      description: "Opens a well ahead for {2 s}: it swallows enemy projectiles and pulls the floor under it apart. A hole opens there soon after.",
+      description: "Opens a well ahead for {2 s} that swallows every enemy projectile flying into it. Her own shots pass through.",
       icon: "well",
       cooldown: 9.5,
       distance: 2.6,
       radius: 1.8,
       duration: 2,
-      // Three or four tiles. Cracked at 0.5 s, crumbling from 1 s: the hole opens half a second after the well closes.
-      floorRadius: 1.3,
-      floorDamage: 50,
-      floorTick: 0.5,
       color: "#8f73ff",
       sfx: { fire: "aoe_mark" },
-    },
-    e: {
-      kind: "cone",
-      id: "lune.surge",
-      name: "Surge",
-      description: "A {3.2 m} cone: {10 damage} and *Knockback* {3.5 m}; crates are flung twice as far. Spends [mark] stacks.",
-      icon: "surge",
-      cooldown: 6.5,
-      castTime: 0.25,
-      castMoveMultiplier: 0.6,
-      range: 3.2,
-      halfAngleDeg: 45,
-      onHit: { damage: 10, knockback: { distance: 3.5, duration: 0.2 } },
-      // Enough for a crate to slide about 7 m against rules.obstacles.crateFriction.
-      cratePush: 13,
-      color: LILAC,
-      sfx: { cast: "windup_bash", fire: "nova" },
     },
     companion: {
       kind: "companionCommand",
@@ -118,7 +108,7 @@ export const lune: Champion = {
       kind: "groundAoe",
       id: "lune.maelstrom",
       name: "Maelstrom",
-      description: "Ultimate. Drags everyone within {3.5 m} to the point for {0.9 s}, then {26 damage} and [root] for {0.6 s}. The floor in the middle falls away.",
+      description: "Ultimate. Drags everyone within {3.5 m} to the point for {0.9 s}, then {26 damage} and [root] for {0.6 s}.",
       icon: "maelstrom",
       cooldown: 0,
       energyCost: 100,
@@ -129,9 +119,6 @@ export const lune: Champion = {
       delay: 0.9,
       drag: 4.5,
       onHit: { damage: 26, status: [{ id: "root", duration: 0.6 }] },
-      // The middle of the whirl goes at once; the rim of it stays to stand on.
-      floorDamage: 100,
-      floorRadius: 2.2,
       color: "#8f73ff",
       sfx: { cast: "ult_cast", fire: "aoe_mark", hit: "meteor_impact" },
     },

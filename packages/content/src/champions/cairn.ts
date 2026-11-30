@@ -1,5 +1,6 @@
 import { boulder } from "../companions.ts";
-import type { Champion } from "../types.ts";
+import type { Champion, DashAbility } from "../types.ts";
+import { withEx } from "./ex.ts";
 
 const MOSS = "#8fc46b";
 
@@ -20,7 +21,7 @@ export const cairn: Champion = {
       kind: "smash",
       id: "cairn.maul",
       name: "Maul",
-      description: "After a {0.32 s} wind-up, slams the ground ahead: {18 damage}, a fading {25%} [slow], cracked tiles. Bats crates away and knocks a resting *Boulder* on.",
+      description: "After a {0.32 s} wind-up, slams the ground ahead: {18 damage} and a fading {25%} [slow]. Bats crates away and knocks a resting *Boulder* on.",
       icon: "maul",
       cooldown: 0.42,
       castTime: 0.32,
@@ -29,8 +30,6 @@ export const cairn: Champion = {
       distance: 1.9,
       radius: 1.6,
       onHit: { damage: 18, status: [{ id: "slow", duration: 0.6, amount: 0.25, fading: true }] },
-      // A basic attack that strikes the ground: a tenth of a tile, so ten blows on one spot open it.
-      floorDamage: 10,
       // A crate under the blow is batted away: enough to hurt whoever it reaches.
       cratePush: 9,
       // The Boulder lying there is knocked on, like a ball off a cue.
@@ -56,27 +55,38 @@ export const cairn: Champion = {
       color: MOSS,
       sfx: { cast: "windup_bash", fire: "ground_slam" },
     },
-    mobility: {
-      kind: "dash",
-      id: "cairn.ram",
-      name: "Ram",
-      description: "After a {0.22 s} wind-up, charges up to {6 m}, carrying the first enemy hit ({12 damage}). *Wall slam*: [stun] for {1 s} and {+10 damage}; over a hole, they fall.",
-      icon: "ram",
-      cooldown: 7,
-      // A charge can end in the abyss for whoever it catches: it is announced like any other dangerous attack.
-      castTime: 0.22,
-      castMoveMultiplier: 0.5,
-      minRange: 2,
-      maxRange: 6,
-      duration: 0.3,
-      onHit: { damage: 12 },
-      carry: { beyond: 1.5, slamStun: 1, slamDamage: 10 },
-      cratePush: 9,
-      // A charge hits harder than the maul: the Boulder goes further.
-      companionPush: 8,
-      color: MOSS,
-      sfx: { cast: "windup_bash", fire: "leap", hit: "shield_bash" },
-    },
+    mobility: withEx<DashAbility>(
+      {
+        kind: "dash",
+        id: "cairn.ram",
+        name: "Ram",
+        description: "After a {0.22 s} wind-up, charges up to {6 m}, carrying the first enemy hit ({12 damage}). *Wall slam*: [stun] for {1 s} and {+10 damage}.",
+        icon: "ram",
+        cooldown: 7,
+        // A charge carries whoever it catches into a wall: it is announced like any other dangerous attack.
+        castTime: 0.22,
+        castMoveMultiplier: 0.5,
+        minRange: 2,
+        maxRange: 6,
+        duration: 0.3,
+        onHit: { damage: 12 },
+        carry: { beyond: 1.5, slamStun: 1, slamDamage: 10 },
+        cratePush: 9,
+        // A charge hits harder than the maul: the Boulder goes further.
+        companionPush: 8,
+        color: MOSS,
+        sfx: { cast: "windup_bash", fire: "leap", hit: "shield_bash" },
+      },
+      {
+        id: "cairn.ram.ex",
+        name: "Landslide",
+        description: "Charges up to {9 m}, and no control stops him from the wind-up to the end. Carries the first enemy hit ({12 damage}). *Wall slam*: [stun] for {1 s} and {+10 damage}.",
+        // His way to a ranged champion: half as far again at the same speed, and a slow or a shove does not end it.
+        maxRange: 9,
+        duration: 0.45,
+        unstoppable: true,
+      },
+    ),
     q: {
       kind: "brace",
       id: "cairn.stoneskin",
@@ -90,25 +100,6 @@ export const cairn: Champion = {
       cratePush: 8,
       color: MOSS,
       sfx: { fire: "counter_stance", hit: "nova" },
-    },
-    e: {
-      kind: "line",
-      id: "cairn.shatter",
-      name: "Shatter",
-      description: "A shock along the ground, {8 m}: {22 damage}, a {35%} [slow] for {1.2 s}, cracked tiles. His own wall in its path bursts: {14 damage} and *Knockback* {3.5 m} around it.",
-      icon: "shatter",
-      cooldown: 8,
-      castTime: 0.4,
-      castMoveMultiplier: 0.5,
-      range: 8,
-      halfWidth: 0.9,
-      onHit: { damage: 22, status: [{ id: "slow", duration: 1.2, amount: 0.35 }] },
-      // Half a tile's health along the whole line: the second one down the same line opens a trench.
-      floorDamage: 50,
-      shatter: { radius: 3, onHit: { damage: 14, knockback: { distance: 3.5, duration: 0.2 } } },
-      cratePush: 6,
-      color: MOSS,
-      sfx: { cast: "windup_bash", fire: "ground_slam", hit: "stone_break" },
     },
     companion: {
       kind: "companionCommand",

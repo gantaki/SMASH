@@ -2,10 +2,10 @@
 
 import { arena, getChampion, rules, type OnHit } from "@smash/content";
 import type { Ctx } from "./context.ts";
-import { floorTiles, rimPenetration, rimPoint, solidAt, tileAt } from "./floor.ts";
+import { wallPenetration } from "./floor.ts";
 import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
-import { surfaceAt, tileIndestructible } from "./surfaces.ts";
-import { championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
+import { surfaceAt } from "./surfaces.ts";
+import { abilityOf, championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
 import {
   addBarbs,
   addMark,
@@ -29,11 +29,6 @@ export type Target = Unit | "orb";
 
 /** A forced movement with less than this left is over (numerical: 0.2 s is not a whole number of ticks in floating point). */
 const FORCED_EPS = 1e-9;
-/** Gap left between a champion and the crate it puts down or throws (numerical, so they do not start overlapped). */
-const HELD_GAP = 0.15;
-/** Where a released crate goes when the spot in front is taken: angles from the facing, tried in this order. */
-const RELEASE_TURNS = [0, Math.PI / 2, -Math.PI / 2, Math.PI, Math.PI / 4, -Math.PI / 4, (3 * Math.PI) / 4, (-3 * Math.PI) / 4];
-
 const clearGroundDash = (ctx: Ctx, t: Unit): void => {
   if (t.kind === "champion") {
     t.dash = null;
@@ -52,7 +47,7 @@ export interface HurtOptions {
    * it decides which side of a bristling champion the hit lands on.
    */
   from?: { x: number; z: number };
-  /** A ground strike (a blast, a line along the floor, a leap landing, a trap): it comes from below, so no stance turns it. */
+  /** A ground strike (a blast, a leap landing): it comes from below, so no stance turns it. */
   ground?: boolean;
   /** Leaves no quills (OnHit.barbs): another shot of the same spray already left its one in this target. */
   noBarbs?: boolean;
@@ -68,7 +63,7 @@ export const movable = (u: Unit): boolean => controllable(u) && !hasStatus(u, "h
 
 export function cancelCast(ctx: Ctx, u: Unit, reason: "cancelled" | "interrupted" = "interrupted"): void {
   if (u.kind !== "champion" || !u.cast) return;
-  const a = getChampion(u.champion).abilities[u.cast.slot];
+  const a = abilityOf(u, u.cast.slot);
   ctx.events.push({ t: "castCancel", unit: u.id, slot: u.cast.slot, abilityId: a?.id ?? "", reason });
   u.cast = null;
 }
@@ -201,45 +196,10 @@ function companionDie(ctx: Ctx, c: CompanionUnit, credit: ChampionUnit | undefin
   }
 }
 
-/** Kills a unit outright (a fall into the abyss): no shield, counter or health pool stands in the way. */
-export function kill(ctx: Ctx, u: Unit, creditId: number): void {
-  if (u.dead) return;
-  u.hp = 0;
-  if (u.kind === "companion") companionDie(ctx, u, championById(ctx.state, creditId));
-  else die(ctx, u);
-}
-
-/** Puts the crate a champion holds back on the field in front of it; `speed` > 0 throws it along (dx, dz). */
-export function releaseHeld(ctx: Ctx, u: ChampionUnit, dx = Math.sin(u.face), dz = Math.cos(u.face), speed = 0): void {
-  const held = u.held;
-  u.held = null;
-  const o = held ? ctx.state.obstacles.find((q) => q.id === held.id) : undefined;
-  if (!o || o.heldBy !== u.id) return;
-  o.heldBy = -1;
-  o.alive = true;
-  const reach = u.radius + o.radius + HELD_GAP;
-  // In front of the holder, unless that spot is beyond the arena wall, inside an obstacle or over the edge: then
-  // the nearest free spot around the holder, so a crate is never passed through a wall.
-  const free = (x: number, z: number): boolean =>
-    solidAt(ctx.state, x, z) &&
-    !rimPenetration(ctx.state, x, z, rules.obstacles.crateWallMargin) &&
-    !ctx.state.obstacles.some((q) => q !== o && obstaclePenetration(q, x, z, o.radius));
-  const facing = Math.atan2(dx, dz);
-  const turn = RELEASE_TURNS.find((t) => free(u.x + Math.sin(facing + t) * reach, u.z + Math.cos(facing + t) * reach)) ?? 0;
-  o.x = u.x + Math.sin(facing + turn) * reach;
-  o.z = u.z + Math.cos(facing + turn) * reach;
-  o.vx = dx * speed;
-  o.vz = dz * speed;
-  o.pusher = speed > 0 ? u.id : -1;
-  o.pusherTeam = speed > 0 ? u.team : -1;
-  ctx.events.push({ t: "release", unit: u.id, obstacle: o.id, x: o.x, z: o.z, thrown: speed > 0 });
-}
-
 function die(ctx: Ctx, u: ChampionUnit): void {
   u.dead = true;
   u.deadTime = 0;
   cancelCast(ctx, u);
-  releaseHeld(ctx, u);
   u.channel = null;
   u.forced = null;
   u.leap = null;
@@ -306,15 +266,12 @@ function breakOrb(ctx: Ctx): void {
 
 // ---------- status effects (status.ts) ----------
 
-/** A stun: the one status the sim puts on by itself (a slam). `source` is credited if it stops a dash over a hole. */
+/** A stun: the one status the sim puts on by itself (a slam). */
 export function stun(ctx: Ctx, t: Unit, duration: number, source: Unit | null = null): void {
   applyStatus(ctx, t, { id: "stun", duration }, { source });
 }
 
-/**
- * Knockback along (nx, nz). Hitting an obstacle or the arena wall on the way is a slam; where the wall is gone,
- * or over a hole in the floor, the target goes into the abyss instead (terrain.ts).
- */
+/** Knockback along (nx, nz). Hitting an obstacle, a companion lying as cover or the arena wall on the way is a slam. */
 export function knock(
   ctx: Ctx,
   t: Unit,
@@ -327,13 +284,15 @@ export function knock(
   slamDamage = 0,
   /** Carried rather than shoved (a charge): the distance is not divided by the target's weight. */
   carried = false,
+  /** The body travels no further than this, whatever its weight and the floor make of the distance (a tug that ends against its source). */
+  limit = Infinity,
 ): void {
   if (!movable(t)) return;
   clearGroundDash(ctx, t);
   const weight = t.kind === "champion" && !carried ? getChampion(t.champion).stats.weight : 1;
   // Ice carries a shove further, mud cuts it short (the surface where the shove starts). A carry keeps pace with
   // the charge that carries it, so neither weight nor the floor changes it.
-  const d = carried ? distance : (distance / weight) * surfaceAt(ctx.state, t.x, t.z).knockback;
+  const d = Math.min(carried ? distance : (distance / weight) * surfaceAt(ctx.state, t.x, t.z).knockback, limit);
   t.forced = {
     vx: (nx * d) / duration,
     vz: (nz * d) / duration,
@@ -342,15 +301,13 @@ export function knock(
     source: creditOf(ctx.state, source ?? undefined)?.id ?? -1,
     slamStun: slamStun || rules.slam.stun,
     slamDamage,
-    skim: carried,
   };
   cancelCast(ctx, t);
 }
 
 /**
- * Yanks `t` toward the point, stopping `stopDistance` short of it. Pulls do not slam, and fly over holes: only the
- * spot where the pull ends has to be floor.
- * `source`: champion credited if it is (-1 when a champion pulls itself).
+ * Yanks `t` toward the point, stopping `stopDistance` short of it. Pulls do not slam.
+ * `source`: the champion who pulls (-1 when a champion pulls itself).
  */
 export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: number, duration: number, source = -1): void {
   if (!movable(t)) return;
@@ -359,7 +316,7 @@ export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: 
   const dz = toZ - t.z;
   const d = Math.hypot(dx, dz) || 1;
   const go = Math.max(0, d - stopDistance);
-  t.forced = { vx: ((dx / d) * go) / duration, vz: ((dz / d) * go) / duration, time: duration, kind: "pull", source, slamStun: 0, slamDamage: 0, skim: true };
+  t.forced = { vx: ((dx / d) * go) / duration, vz: ((dz / d) * go) / duration, time: duration, kind: "pull", source, slamStun: 0, slamDamage: 0 };
   cancelCast(ctx, t);
 }
 
@@ -379,7 +336,7 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       t.x += pen.nx * pen.depth;
       t.z += pen.nz * pen.depth;
       if (o.kind === "bumper") bounceOffBumper(ctx, t, pen.nx, pen.nz, o);
-      else slam(ctx, t, pen.nx, pen.nz, o, -1);
+      else slam(ctx, t, pen.nx, pen.nz, o);
       return;
     }
     for (const u of ctx.state.units) {
@@ -396,22 +353,18 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       const source = f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null;
       hurt(ctx, u, rules.slam.structureDamage, source, { dot: true, blow: true });
       // A curled-up hoglet is a spiked wall.
-      slam(ctx, t, nx, nz, null, -1, companionDefOf(ctx, u)?.spiked ? rules.spikes.slamDamage : 0);
+      slam(ctx, t, nx, nz, null, companionDefOf(ctx, u)?.spiked ? rules.spikes.slamDamage : 0);
       return;
     }
-    const wall = rimPenetration(ctx.state, t.x, t.z, arena.wallMargin);
+    const wall = wallPenetration(t.x, t.z, arena.wallMargin);
     if (wall) {
       t.x += wall.nx * wall.depth;
       t.z += wall.nz * wall.depth;
-      slam(ctx, t, wall.nx, wall.nz, null, wall.segment);
+      slam(ctx, t, wall.nx, wall.nz, null);
       return;
     }
   }
-  if (f.time <= FORCED_EPS) {
-    // A pull or a carry that ends over a hole is a fall credited to whoever moved them (terrain.ts reads draggedBy).
-    if (f.skim) t.draggedBy = f.source;
-    t.forced = null;
-  }
+  if (f.time <= FORCED_EPS) t.forced = null;
 }
 
 /** Thrown into a bumper: no slam, it sends the body back out further, still credited to whoever threw it. */
@@ -427,19 +380,15 @@ const companionDefOf = (ctx: Ctx, c: CompanionUnit) => {
   return owner ? getChampion(owner.champion).companion : undefined;
 };
 
-/** `rimSegment`: the section of the arena wall that was hit, or -1 when it was an obstacle. `spiked`: extra damage of what it hit. */
-function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | null, rimSegment: number, spiked = 0): void {
+/** `obstacle`: what the body was thrown into, or null for the arena wall or a companion. `spiked`: extra damage of what it hit. */
+function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | null, spiked = 0): void {
   const f = t.forced!;
   t.forced = null;
-  // A carry that ends against something next to a hole: the fall is the carrier's, as at the normal end of moveForced.
-  if (f.skim) t.draggedBy = f.source;
   const source = f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null;
-  // The thrower's quills stuck in the body are driven in: a harder knock on the wall, a harder slam, a longer stun.
+  // The thrower's quills stuck in the body are driven in: a harder slam, a longer stun.
   const barbs = barbsDriven(ctx, t, f.source);
-  // The body breaks what it is thrown into: the next shove the same way may go through.
-  const structure = rules.slam.structureDamage * barbs.structure;
-  if (obstacle) damageObstacle(ctx, obstacle, structure);
-  if (rimSegment >= 0) damageRim(ctx, rimSegment, structure, t.x - nx * t.radius, t.z - nz * t.radius);
+  // The body hurts what it is thrown into, if that can break (a crate, a raised wall).
+  if (obstacle) damageObstacle(ctx, obstacle, rules.slam.structureDamage);
   if (obstacle?.kind === "crate") {
     obstacle.vx -= nx * rules.slam.crateImpulse;
     obstacle.vz -= nz * rules.slam.crateImpulse;
@@ -456,13 +405,13 @@ function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | nu
 }
 
 /** What the quills `thrower` left in `t` add to a slam (Champion.barbs), spending them; nothing when there are none. */
-function barbsDriven(ctx: Ctx, t: Unit, thrower: number): { stacks: number; damage: number; stun: number; structure: number } {
+function barbsDriven(ctx: Ctx, t: Unit, thrower: number): { stacks: number; damage: number; stun: number } {
   const owner = thrower >= 0 ? championById(ctx.state, thrower) : undefined;
   const spec = owner ? getChampion(owner.champion).barbs : undefined;
   const stacks = owner ? barbStacks(t, owner.id) : 0;
-  if (!spec || stacks <= 0) return { stacks: 0, damage: 0, stun: 0, structure: 1 };
+  if (!spec || stacks <= 0) return { stacks: 0, damage: 0, stun: 0 };
   removeStatus(ctx, t, "quills", "consumed");
-  return { stacks, damage: stacks * spec.slamDamage, stun: stacks * spec.slamStun, structure: 1 + stacks * spec.structureFactor };
+  return { stacks, damage: stacks * spec.slamDamage, stun: stacks * spec.slamStun };
 }
 
 /**
@@ -476,14 +425,15 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   const stacks = bonus > 0 && target !== "orb" ? markStacks(target, owner) : 0;
   if (!hurt(ctx, target, onHit.damage + bonus, source, { ...opts, from: opts.from ?? { x: ox, z: oz } })) return false;
   if (target === "orb") {
-    // What shoves a champion shoves the orb; a hook drags it in.
+    // What shoves a champion shoves the orb (a tug tugs it); a hook drags it in.
     const orb = ctx.state.orb;
     if (onHit.pull) pullOrb(ctx, ox, oz, onHit.pull.stopDistance, source);
     else if (onHit.knockback) {
       const dx = orb.x - ox;
       const dz = orb.z - oz;
       const d = Math.hypot(dx, dz);
-      if (d > 1e-6) shoveOrb(ctx, dx / d, dz / d, onHit.knockback.distance * rules.orbPush.distanceFactor, source);
+      const way = onHit.knockback.toward ? -1 : 1;
+      if (d > 1e-6) shoveOrb(ctx, (way * dx) / d, (way * dz) / d, onHit.knockback.distance * rules.orbPush.distanceFactor, source);
     }
     return true;
   }
@@ -501,7 +451,11 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     const dz = target.z - oz;
     const d = Math.hypot(dx, dz) || 1;
     const k = onHit.knockback;
-    knock(ctx, target, dx / d, dz / d, k.distance, k.duration, source, k.slamStun, k.slamDamage);
+    if (k.toward) {
+      // A tug: back the way the blow came, and no further than up against whoever dealt it.
+      const gap = source ? Math.max(0, Math.hypot(target.x - source.x, target.z - source.z) - target.radius - source.radius) : Infinity;
+      knock(ctx, target, -dx / d, -dz / d, k.distance, k.duration, source, k.slamStun, k.slamDamage, false, gap);
+    } else knock(ctx, target, dx / d, dz / d, k.distance, k.duration, source, k.slamStun, k.slamDamage);
   }
   return true;
 }
@@ -528,11 +482,14 @@ function markSpecOf(u: ChampionUnit): OnHit["mark"] {
   return undefined;
 }
 
-// ---------- the arena taking damage ----------
+// ---------- obstacles taking damage ----------
 
-/** Walls, pillars and crates lose health and break. Nothing is rebuilt during a round; a raised wall is taken off the field. */
+/** What can be broken: crates and barrels (gone for the round) and walls raised by an ability. The arena's own structures stand. */
+export const breakable = (o: Obstacle): boolean => o.kind === "crate" || o.kind === "wall";
+
+/** Crates and raised walls lose health and break; what the arena is built of takes nothing. A raised wall is taken off the field. */
 export function damageObstacle(ctx: Ctx, o: Obstacle, damage: number): void {
-  if (!o.alive || !fighting(ctx) || o.kind === "bumper") return;
+  if (!o.alive || !fighting(ctx) || !breakable(o)) return;
   // A lit barrel is past caring: it is about to go.
   if (o.explosive && o.fuse >= 0) return;
   o.hp -= damage;
@@ -548,7 +505,6 @@ export function damageObstacle(ctx: Ctx, o: Obstacle, damage: number): void {
     o.vx = o.vz = 0;
     ctx.events.push({ t: "obstacleBreak", id: o.id, kind: o.kind, x: o.x, z: o.z });
     if (o.kind === "wall") removeObstacle(ctx, o);
-    if (o.resonator) ringResonator(ctx, o);
   } else {
     ctx.events.push({ t: "obstacleHit", id: o.id, kind: o.kind, x: o.x, z: o.z });
   }
@@ -558,48 +514,6 @@ export function damageObstacle(ctx: Ctx, o: Obstacle, damage: number): void {
 export function removeObstacle(ctx: Ctx, o: Obstacle): void {
   o.alive = false;
   ctx.state.obstacles = ctx.state.obstacles.filter((q) => q !== o);
-}
-
-/** A section of the arena wall takes damage at (x, z). A broken section is a gap for the rest of the round. */
-export function damageRim(ctx: Ctx, segment: number, damage: number, x: number, z: number): void {
-  const rim = ctx.state.rim;
-  if (rim[segment]! <= 0 || !fighting(ctx)) return;
-  rim[segment] = Math.max(0, rim[segment]! - damage);
-  if (rim[segment] === 0) ctx.events.push({ t: "rimBreak", segment, x, z, fell: false });
-  else ctx.events.push({ t: "rimHit", segment, x, z });
-}
-
-/**
- * Something struck the ground: every tile with its centre inside the blast takes the damage (and the tile right
- * under it, however small the blast). A tile that runs out of health starts to crumble and drops a moment later.
- * `spare`: a tile left alone (the one a melee striker stands on), or -1.
- */
-export function damageFloor(ctx: Ctx, x: number, z: number, radius: number, damage: number, spare = -1): void {
-  const under = tileAt(x, z);
-  const tiles: number[] = [];
-  for (let i = 0; i < floorTiles.length; i++) {
-    const t = floorTiles[i]!;
-    if (i !== spare && (i === under || Math.hypot(t.x - x, t.z - z) < radius)) tiles.push(i);
-  }
-  damageFloorTiles(ctx, tiles, damage);
-}
-
-/** The named tiles take damage (a ground strike with a shape of its own, like a line). */
-export function damageFloorTiles(ctx: Ctx, tiles: readonly number[], damage: number): void {
-  if (damage <= 0 || !fighting(ctx)) return;
-  const floor = ctx.state.floor;
-  const cracked: number[] = [];
-  const broken: number[] = [];
-  for (const i of tiles) {
-    if (floor.hp[i]! <= 0 || tileIndestructible(ctx.state, i)) continue;
-    floor.hp[i] = Math.max(0, floor.hp[i]! - damage);
-    if (floor.hp[i] === 0) {
-      floor.crumbling.push({ tile: i, time: arena.floor.crumbleTime });
-      broken.push(i);
-    } else cracked.push(i);
-  }
-  if (cracked.length) ctx.events.push({ t: "floorCrack", tiles: cracked });
-  if (broken.length) ctx.events.push({ t: "floorCrumble", tiles: broken });
 }
 
 // ---------- area helpers ----------
@@ -613,16 +527,10 @@ export function hittables(ctx: Ctx, team: 0 | 1): Target[] {
 
 export const targetPos = (ctx: Ctx, t: Target): { x: number; z: number; radius: number } => (t === "orb" ? ctx.state.orb : t);
 
-/** Damages what stands within `radius` of a point: walls, pillars, crates and sections of the arena wall. */
+/** Damages what can be broken within `radius` of a point: crates, barrels and raised walls. */
 export function damageStructuresInArea(ctx: Ctx, x: number, z: number, radius: number, damage: number): void {
   for (const o of ctx.state.obstacles) {
     if (o.alive && obstacleDistance(o, x, z) < radius) damageObstacle(ctx, o, damage);
-  }
-  if (Math.hypot(x, z) + radius <= arena.radius) return;
-  for (let segment = 0; segment < ctx.state.rim.length; segment++) {
-    if (ctx.state.rim[segment]! <= 0) continue;
-    const p = rimPoint(segment, x, z);
-    if (Math.hypot(p.x - x, p.z - z) < radius) damageRim(ctx, segment, damage, p.x, p.z);
   }
 }
 
@@ -643,24 +551,8 @@ export function pushCrates(ctx: Ctx, x: number, z: number, radius: number, speed
 }
 
 /**
- * A crystal resonator breaks and rings out: everyone near it is hurt and thrown away from it (both teams, and nobody
- * is credited: it is the arena's), structures around it crack, and the floor around it shatters: glass drops, stone
- * cracks.
- */
-export function ringResonator(ctx: Ctx, o: Obstacle): void {
-  const cfg = rules.resonator;
-  ctx.events.push({ t: "resonator", id: o.id, x: o.x, z: o.z, radius: cfg.radius, floorRadius: cfg.floorRadius });
-  for (const u of ctx.state.units) {
-    if (u.dead || Math.hypot(u.x - o.x, u.z - o.z) >= cfg.radius + u.radius * rules.areaBodyFactor) continue;
-    applyOnHit(ctx, u, cfg.onHit, null, o.x, o.z, { dot: true, blow: true, from: { x: o.x, z: o.z } });
-  }
-  damageStructuresInArea(ctx, o.x, o.z, cfg.radius, cfg.structureDamage);
-  damageFloor(ctx, o.x, o.z, cfg.floorRadius, cfg.floorDamage);
-}
-
-/**
  * A powder barrel blows up: everyone around (both teams: the barrel takes no side) is hurt and thrown away from it,
- * walls, crates and other barrels take damage, and the floor under it is blown out. Credited to whoever last moved it.
+ * and crates, raised walls and other barrels take damage. Credited to whoever last moved it.
  */
 export function explodeBarrel(ctx: Ctx, o: Obstacle): void {
   const cfg = rules.barrel;
@@ -677,5 +569,4 @@ export function explodeBarrel(ctx: Ctx, o: Obstacle): void {
     applyOnHit(ctx, u, cfg.onHit, source, o.x, o.z, { dot: true, blow: true, from: { x: o.x, z: o.z } });
   }
   damageStructuresInArea(ctx, o.x, o.z, cfg.radius, cfg.structureDamage);
-  damageFloor(ctx, o.x, o.z, cfg.floorRadius, cfg.floorDamage);
 }

@@ -107,7 +107,7 @@ the whole square: <colour>. Plain, nothing else in it." Pyra: bright violet-purp
 Cairn: bright spring green. Lune: bright periwinkle blue. Quill (the Hoglet; the Owl, his first companion, with the Owl's model
 reference `art-source/characters/owl/reference.png` as a second reference): tawny ochre (#d9a441).
 
-**Ultimate icon** (X): "Square icon of a hero's ULTIMATE ability … It must look much heavier, brighter and more
+**Ultimate icon** (R): "Square icon of a hero's ULTIMATE ability … It must look much heavier, brighter and more
 powerful than a normal ability icon. One big object, centred, filling about 85% of the frame, with a solid closed
 silhouette and an extra-thick black ink outline. Full, rich colour: four or five saturated colours plus black ink and
 a white-hot highlight. Background: BRIGHT and saturated, filling the whole square: a bold hand-inked sunburst of wide
@@ -123,6 +123,6 @@ all four sides."
 ## Post-processing
 
 - Portraits: alpha below 16/255 set to zero (the model leaves a faint haze around a cutout), saved as WebP quality 90 with alpha. No drop shadow is added in the client either: a soft dark halo around an inked cutout reads as a bad key.
-- Select tiles: downscaled 1024 → 512 px (Lanczos), WebP quality 88.
+- Select tiles: downscaled 1024 → 512 px (Lanczos), WebP quality 88. A tile is redrawn whenever its champion's portrait is (Cairn's and Lune's were, on 30 November 2026, after their portraits had been redesigned without them).
 - Icons: downscaled 1024 → 192 px (Lanczos), WebP quality 90.
 - Interface icons: alpha cleaned as for portraits, cropped to the object, padded to a square, 160 px.

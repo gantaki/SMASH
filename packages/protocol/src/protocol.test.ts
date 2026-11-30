@@ -68,6 +68,7 @@ describe("protocol", () => {
       press: ["q", "bogus", "ultimate"],
       holdPrimary: 1,
       cancel: true,
+      ex: ["ultimate", "mobility", "bogus", "ultimate"],
     });
     expect(ok).not.toBeNull();
     expect(ok!.seq).toBe(5);
@@ -77,5 +78,9 @@ describe("protocol", () => {
     expect(ok!.press).toEqual(["q", "ultimate"]);
     expect(ok!.holdPrimary).toBe(false);
     expect(ok!.cancel).toBe(true);
+    // The modifier goes with a press: a slot that was not pressed, or is not a slot, cannot carry it.
+    expect(ok!.ex).toEqual(["ultimate"]);
+    expect(sanitizeNetInput({ seq: 6, press: ["q"], ex: true })!.ex).toEqual([]);
+    expect(sanitizeNetInput({ seq: 7 })!.ex).toEqual([]);
   });
 });

@@ -4,15 +4,13 @@ export const ABILITY_ICONS: Record<string, string> = {
   bolt: '<path d="M4 20 15 9"/><path d="M10 5h9v9"/>',
   orb: '<circle cx="14" cy="10" r="6"/><path d="M4 20l5-5M3 15l3-2M9 21l2-3"/>',
   blink: '<path d="M5 6l6 6-6 6M13 6l6 6-6 6"/>',
-  ring: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/>',
   shield: '<path d="M12 3l7 3v6c0 4.5-3 7.6-7 9-4-1.4-7-4.5-7-9V6z"/>',
   meteor: '<circle cx="15" cy="15" r="5"/><path d="M3 3l8.5 8.5M8 3l6 6M3 8l6 6"/>',
   cleave: '<path d="M3 15c3-7 15-7 18 0"/><path d="M16 8.5l5 6.5-7 .5"/>',
   hook: '<path d="M3 21l9-9"/><path d="M12 12V7a4 4 0 1 1 8 0v2l-3-2"/>',
+  leap: '<path d="M3 18c2-9 16-9 18 0"/><path d="M15 16l6 2 1-6"/><path d="M7 21h10"/>',
   // A thrown axe: the haft tipped over, the blade at its head, and the arc it tumbles along.
   axethrow: '<path d="M8 20l8-8"/><path d="M13 9c2-3 6-3 8-1-1 2-4 4-6 3z"/><path d="M3 12c1-5 5-8 9-8"/>',
-  leap: '<path d="M3 18c2-9 16-9 18 0"/><path d="M15 16l6 2 1-6"/><path d="M7 21h10"/>',
-  bash: '<path d="M6 4h12v9c0 4-3 6-6 7-3-1-6-3-6-7z"/><path d="M12 8v6M9 11h6"/>',
   counter: '<circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/>',
   whirl: '<path d="M12 12a2 2 0 1 1 2 2 4 4 0 1 1-4-6 6 6 0 1 1-6 6"/>',
   wisp: '<path d="M12 21c-4 0-6-3-6-6 0-4 4-5 4-10 3 2 4 4 4 7 1-1 2-2 2-4 2 2 2 4 2 7 0 3-2 6-6 6z"/><circle cx="12" cy="16" r="1.6"/>',
@@ -21,26 +19,21 @@ export const ABILITY_ICONS: Record<string, string> = {
   wall: '<path d="M3 8h18v10H3z"/><path d="M3 13h18M9 8v5M15 8v5M12 13v5"/>',
   ram: '<path d="M3 12h13"/><path d="M11 6l6 6-6 6"/><path d="M21 5v14"/>',
   stoneskin: '<path d="M12 3l7 4v6c0 4-3 6.5-7 8-4-1.5-7-4-7-8V7z"/><path d="M10 8l3 3-2 3 2 3"/>',
-  shatter: '<path d="M3 19 21 5"/><path d="M9 14l-2-4M13 11l4 2M6 17l-3-1M16 9l1-4"/>',
   boulder: '<circle cx="12" cy="13" r="7"/><path d="M8 10l3 2-1 3M14 9l2 3"/>',
   colosseum: '<circle cx="12" cy="12" r="8.5" stroke-dasharray="4 2.6"/><circle cx="12" cy="12" r="2"/>',
   // Lune
   shard: '<path d="M4 20 13 11"/><path d="M11 4c5 1 8 4 9 9-4-1-7-4-9-9z"/>',
-  lift: '<path d="M6 21h12v-8H6z"/><path d="M12 9V3M9 6l3-3 3 3"/>',
-  swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
   well: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1"/>',
   float: '<circle cx="12" cy="9" r="5"/><path d="M6 19c2-1 4-1 6 0s4 1 6 0"/>',
   ebb: '<path d="M14 4a8 8 0 1 0 0 16a6 6 0 1 1 0-16z"/><path d="M15 12h7M19 9l3 3-3 3"/>',
-  surge: '<path d="M3 16c3 0 3-4 6-4s3 4 6 4 3-4 6-4"/><path d="M3 10c3 0 3-4 6-4s3 4 6 4 3-4 6-4"/>',
   moon: '<path d="M16 3a9 9 0 1 0 5 13 7 7 0 0 1-5-13z"/>',
   maelstrom: '<path d="M12 12a1.5 1.5 0 1 1 1.5 1.5 3.5 3.5 0 1 1-3.5-5 5.5 5.5 0 1 1-5.5 5.5 7.5 7.5 0 0 1 7.5-7.5"/>',
   // Gochu
   claw: '<path d="M5 17c1-7 6-12 13-12-2 4-2 7 1 10-5 2-9 3-14 2z"/><path d="M18 5c-4 2-6 5-6 8"/>',
-  tteok: '<path d="M4 20 19 5"/><rect x="10" y="6" width="8" height="4" rx="2" transform="rotate(-45 14 8)"/>',
   scuttle: '<path d="M4 15c3-5 13-5 16 0"/><path d="M14 9l6 6-6 3"/><path d="M3 19c4-2 8-2 12 0"/>',
   pot: '<path d="M5 11h14l-1.5 8h-11z"/><path d="M4 8l14-4"/><path d="M12 4V2M9 5L8 3"/>',
   steam: '<path d="M6 20c-2-3 2-4 0-7s2-4 0-7"/><path d="M12 20c-2-3 2-4 0-7s2-4 0-7"/><path d="M18 20c-2-3 2-4 0-7s2-4 0-7"/>',
-  spicycrab: '<path d="M7 18c-3-4-3-10 1-13 0 4 2 6 4 7"/><path d="M17 18c3-4 3-10-1-13 0 4-2 6-4 7"/><path d="M8 18h8"/>',
+  tteok: '<path d="M4 20 19 5"/><rect x="10" y="6" width="8" height="4" rx="2" transform="rotate(-45 14 8)"/>',
   kimchi: '<path d="M8 5h8v3l2 4v6c0 2-2 3-6 3s-6-1-6-3v-6l2-4z"/><path d="M6 8h12"/>',
   ramen: '<path d="M4 12h16c0 5-3 8-8 8s-8-3-8-8z"/><path d="M7 12c0-3 2-5 5-5s5 2 5 5"/><path d="M16 4l-4 6M19 5l-5 5"/>',
   // Quill
@@ -52,10 +45,6 @@ export const ABILITY_ICONS: Record<string, string> = {
   hoglet: '<path d="M4 16c0-5 4-9 9-9 4 0 7 3 7 7l2 2h-5c-1 2-3 3-6 3-4 0-7-1-7-3z"/><path d="M8 8 7 4M12 7V3M16 8l2-4"/><circle cx="18" cy="13" r=".8"/>',
   impaler: '<path d="M2 12h17"/><path d="M15 8l7 4-7 4z"/><path d="M5 9v6M8 10v4"/>',
   // Kinds without a champion right now (tests and whoever takes them next).
-  longshot: '<path d="M3 21 20 4"/><path d="M16 3l5 0 0 5"/><path d="M6 12c3-6 9-9 12-9"/><path d="M12 18c6-3 9-9 9-12"/>',
-  recoil: '<path d="M20 12H8"/><path d="M12 8l-4 4 4 4"/><path d="M4 6v12"/><path d="M17 7l3-3M17 17l3 3"/>',
-  spines: '<circle cx="12" cy="13" r="4"/><path d="M12 9V3M8 10 4 6M16 10l4-4M7 13H2M17 13h5M8 16l-3 4M16 16l3 4"/>',
-  trap: '<path d="M4 15c2-6 14-6 16 0"/><path d="M6 13l1 3M9 11l.5 3M12 10.5V14M15 11l-.5 3M18 13l-1 3"/><path d="M3 18h18"/>',
   owl: '<circle cx="12" cy="13" r="7"/><circle cx="9.5" cy="11.5" r="2"/><circle cx="14.5" cy="11.5" r="2"/><path d="M12 14v2M8 6l1 2M16 6l-1 2"/>',
   paw: '<circle cx="6.5" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="17.5" cy="10" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5-2 3-4 3-4 0-4-3z"/>',
 };
@@ -73,12 +62,14 @@ export const CHAMPION_EMBLEMS: Record<string, string> = {
 };
 
 /** Key shown for each ability slot. The bindings themselves are `KEY_SLOTS` in game/Game.ts: change both together. */
+/** The EX modifier, as it is printed in front of a slot's key. */
+export const EX_KEY_LABEL = "Shift";
+
 export const KEY_LABELS: Record<string, string> = {
   primary: "LMB",
   secondary: "RMB",
   mobility: "Space",
   q: "Q",
-  e: "E",
-  companion: "R",
-  ultimate: "X",
+  companion: "E",
+  ultimate: "R",
 };

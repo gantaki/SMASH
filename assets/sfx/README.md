@@ -68,15 +68,10 @@ Post-processing (ffmpeg): leading/trailing silence trimmed at −42 dB, gain set
 | Arena | `orb_spawn` | orb appears |
 | | `orb_break` | orb broken, reward |
 | | `sudden_death` | sudden death starts |
-| | `rift_open` | floor cracks open |
 | | `rift_warn` | geyser pressure building |
 | | `rift_erupt` | geyser erupts |
-| | `stone_hit` | pillar or arena wall hit |
-| | `stone_break` | pillar or wall section shatters |
-| | `floor_crack` | floor tile cracks under a ground strike |
-| | `floor_crumble` | broken tiles shaking before they drop (about 1.5 s) |
-| | `floor_collapse` | tiles (or a pillar) dropping into the abyss |
-| | `abyss_fall` | someone falls into the abyss |
+| | `stone_hit` | raised wall hit, the orb shoved |
+| | `stone_break` | raised wall shatters |
 | Flow / UI | `countdown_tick` | countdown tick |
 | | `round_start` | fight! |
 | | `round_win` | round won |

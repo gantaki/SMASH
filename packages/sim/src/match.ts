@@ -6,20 +6,16 @@ import { botInput } from "./bot.ts";
 import { updateCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import type { SimEvent } from "./events.ts";
-import { startSuddenDeath, stopSuddenDeath, updateOrb, updateSuddenDeath } from "./hazards.ts";
+import { startSuddenDeath, stopSuddenDeath, updateOrb, updateRifts, updateSuddenDeath } from "./hazards.ts";
 import { updateObstacles } from "./obstacles.ts";
-import { updateGrounds, updateProjectiles, updateTraps, updateZones } from "./projectiles.ts";
-import { nearestSafe, safeAt } from "./floor.ts";
+import { updateGrounds, updateProjectiles, updateZones } from "./projectiles.ts";
 import { createRng } from "./rng.ts";
 import { updateBumpers, updatePortalsAndPads, updateSurfaces, layoutIdOf, layoutObstacles } from "./surfaces.ts";
 import { buildObstacles, emptyInput, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
-import { updateTerrain } from "./terrain.ts";
 import { TICK_DT } from "./tick.ts";
 import { collide, updateChampion } from "./units.ts";
 
 const finite = (v: number): number => (Number.isFinite(v) ? v : 0);
-/** How far ahead the strafing training dummy checks the floor (a helper for the range, not balance). */
-const DUMMY_LOOK_AHEAD = 1.2;
 
 function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
   let mx = finite(input.move.x);
@@ -40,14 +36,14 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
   if (input.press.length) {
     // All of this tick's presses, in order, in place of whatever was still waiting.
     const buffer: ChampionUnit["buffer"] = [];
-    for (const slot of input.press) if (!buffer.some((b) => b.slot === slot)) buffer.push({ slot, time: rules.inputBuffer });
+    for (const slot of input.press) if (!buffer.some((b) => b.slot === slot)) buffer.push({ slot, time: rules.inputBuffer, ex: input.ex.includes(slot) });
     u.buffer = buffer;
   }
   if (u.buffer.length) {
     // Each waiting press is tried in the order it was made: the first that can start does (and usually keeps the rest
     // waiting, busy with its wind-up); one that cannot does not hold back the ones after it.
     u.buffer = u.buffer.filter((b) => {
-      if (u.dead || tryCast(ctx, u, b.slot)) return false;
+      if (u.dead || tryCast(ctx, u, b.slot, b.ex)) return false;
       // A press waits out the champion's own wind-up and volley, however long they are (a press during Lune's volley
       // with LMB held would otherwise run out before it ends and be lost to the next volley). Only the time it is kept
       // from acting by anything else (a cooldown, a stun, a channel) runs it down.
@@ -55,6 +51,7 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
       return b.time > 0;
     });
   } else if (input.holdPrimary) {
+    // Held, the basic attack repeats as its base version: an EX is a press of its own.
     tryCast(ctx, u, "primary");
   }
 }
@@ -69,11 +66,6 @@ function dummyInput(state: MatchState, u: ChampionUnit): PlayerInput {
     t.dummyTime = training.dummy.strafeInterval;
     t.dummyDir = t.dummyDir === 1 ? -1 : 1;
   }
-  // Turns around early rather than strafing into a hole.
-  if (!safeAt(state, u.x + t.dummyDir * DUMMY_LOOK_AHEAD, u.z)) {
-    t.dummyDir = t.dummyDir === 1 ? -1 : 1;
-    t.dummyTime = training.dummy.strafeInterval;
-  }
   input.move = { x: t.dummyDir, z: 0 };
   return input;
 }
@@ -84,9 +76,8 @@ function updateTraining(ctx: Ctx): void {
     if (u.kind !== "champion") continue;
     if (u.dead) {
       if (u.deadTime < training.respawn) continue;
-      // Back where it stood, or on the nearest floor that is left if that spot is a hole now.
-      const wanted = u.controller === "dummy" ? training.dummy.spawn : { x: u.x, z: u.z };
-      const spawn = safeAt(state, wanted.x, wanted.z) ? wanted : (nearestSafe(state, wanted.x, wanted.z) ?? wanted);
+      // Back where it stood (the dummy: at its post).
+      const spawn = u.controller === "dummy" ? training.dummy.spawn : { x: u.x, z: u.z };
       const energy = u.energy;
       const cooldowns = u.cooldowns;
       resetChampion(u, spawn.x, spawn.z, u.face);
@@ -178,9 +169,10 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
   updateProjectiles(ctx);
   updateGrounds(ctx);
   updateZones(ctx);
-  updateTraps(ctx);
-  if (state.phase === "fight") updateSuddenDeath(ctx);
-  updateTerrain(ctx);
+  if (state.phase === "fight") {
+    updateRifts(ctx);
+    updateSuddenDeath(ctx);
+  }
 
   if (state.config.mode === "training") updateTraining(ctx);
   else if (state.phase === "fight") {

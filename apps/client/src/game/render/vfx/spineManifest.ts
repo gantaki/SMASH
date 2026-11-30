@@ -80,7 +80,6 @@ export const SPINE_VFX = {
   grakk_cleave_slash: grakk("cleave_slash", "floor", 1, 0, 1.12),
   // The hit: on the target's chest, a little toward the attacker so that the body does not hide it.
   grakk_cleave_hit: grakk("cleave_hit", "billboard", 1.25, -0.35, 1.3),
-  grakk_bash_hit: grakk("bash_hit", "billboard", 1.25, -0.35),
   // Axe Throw: the release at the hand, where the muzzle flash of other projectiles is, and the blow where the axe
   // lands. Still the Harpoon's two animations (a fling and a bite) until the axe's own are drawn.
   grakk_axe_throw: grakk("harpoon_throw", "floor", 1.15, 0.9),
@@ -109,9 +108,8 @@ export const SPINE_VFX = {
   // Blink: where she left and where she arrives.
   pyra_blink_out: pyra("blink_out", "floor", 1),
   pyra_blink_in: pyra("blink_in", "floor", 1),
-  // Flame Shield: a ring of fire thrown out from her (3.4 m). Ring of Fire going off: on the ground it scorches (2.6 m).
+  // Flame Shield: a ring of fire thrown out from her (3.4 m).
   pyra_nova: pyra("nova", "floor", 0.6),
-  pyra_ring_burst: pyra("ring_burst", "floor", ON_FLOOR),
   // Meteor: the ground heating up for as long as the rock falls (stretched to the ability's delay; it is at its
   // brightest on its last frames, where the impact takes over), and more sparks on the impact. The rock and the
   // fireball are code (vfx/Meteor.ts).

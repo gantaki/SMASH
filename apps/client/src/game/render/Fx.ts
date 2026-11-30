@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { abilityById, getChampion, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { chargeLevel, companionPushOf, liftTarget, reach, stanceAbility, statusTime, swapTarget, trapVisibleTo, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile, type Trap } from "@smash/sim";
+import { abilityOf, companionPushOf, reach, stanceAbility, statusTime, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { propModel } from "./characters.ts";
 import type { Particles } from "./Particles.ts";
@@ -77,13 +77,6 @@ interface AreaView {
   fill?: THREE.Mesh;
 }
 
-interface TrapView {
-  group: THREE.Group;
-  /** Fills up while the trap arms; full = armed. */
-  fill: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  spikes: THREE.Group;
-}
-
 interface ZoneView {
   group: THREE.Group;
   fill: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -112,9 +105,6 @@ const QUILL_BAND = 0x2a211a;
 /** How far out the guarded arc of a bristle stance is drawn (presentation: the stance has no reach of its own). */
 const BRISTLE_ARC = 2.4;
 
-/** Spikes around a trap's jaws. */
-const SPIKES = 8;
-
 const chainMat = keep(new THREE.LineBasicMaterial({ color: 0xd9b25a }));
 
 export class Fx {
@@ -136,7 +126,6 @@ export class Fx {
   private readonly projectiles = new Map<number, ProjectileView>();
   private readonly grounds = new Map<number, GroundView>();
   private readonly zones = new Map<number, ZoneView>();
-  private readonly traps = new Map<number, TrapView>();
   private readonly casts = new Map<number, CastView>();
   private readonly leaps = new Map<number, AreaView>();
   /** Bracing champions (the burst to come), Colosseums and gravity wells: areas that last a while. */
@@ -199,16 +188,6 @@ export class Fx {
     const m = new THREE.Mesh(G.circle, basic(color, opacity, true));
     m.position.set(x, 0.06, z);
     this.transient(m, dur, r, r, false);
-  }
-
-  /** A strip on the ground from one point to another: shows exactly where a line ability struck. */
-  line(x0: number, z0: number, x1: number, z1: number, halfWidth: number, color: THREE.ColorRepresentation, dur = 0.35, opacity = 0.6): void {
-    const length = Math.hypot(x1 - x0, z1 - z0);
-    const geo = new THREE.PlaneGeometry(halfWidth * 2, length).rotateX(-Math.PI / 2).translate(0, 0, length / 2);
-    const m = new THREE.Mesh(geo, basic(color, opacity, true));
-    m.position.set(x0, 0.065, z0);
-    m.rotation.y = Math.atan2(x1 - x0, z1 - z0);
-    this.transient(m, dur, 1, 1, false);
   }
 
   /** Dark burn mark left on the floor. */
@@ -372,9 +351,8 @@ export class Fx {
       fill.position.y = 0.005;
       group.add(base, fill);
       progress = fill;
-    } else if (a.kind === "projectile" || a.kind === "chargeShot") {
-      // A charged shot shows its longest reach; the fill is how far it would fly if let go now.
-      const range = a.kind === "projectile" ? a.range : a.range.max;
+    } else if (a.kind === "projectile") {
+      const range = a.range;
       const w = Math.max(a.radius * 2, 0.5);
       const base = new THREE.Mesh(G.line, basic(team, 0.2));
       base.scale.set(w, 1, range);
@@ -391,14 +369,6 @@ export class Fx {
         group.add(side);
       }
       group.add(base, fill, tip);
-      progress = fill;
-    } else if (a.kind === "trap") {
-      // Where the trap will lie.
-      const edge = new THREE.Mesh(G.band, basic(team, 0.85));
-      edge.scale.setScalar(a.radius);
-      const fill = new THREE.Mesh(G.circle, basic(a.color, 0.4, true));
-      fill.position.y = 0.005;
-      group.add(edge, fill);
       progress = fill;
     } else if (a.kind === "cone") {
       const half = a.halfAngleDeg * DEG;
@@ -429,6 +399,17 @@ export class Fx {
       fill.position.y = 0.005;
       group.add(base, edge, fill);
       progress = fill;
+    } else if (a.kind === "blink") {
+      // Where the caster will arrive: a spot its own size, or the reach of the blast it arrives in.
+      const r = a.arrival?.radius ?? u.radius;
+      const base = new THREE.Mesh(G.circle, basic(team, a.arrival ? 0.14 : 0.08));
+      base.scale.setScalar(r);
+      const edge = new THREE.Mesh(G.ring, basic(team, 0.8));
+      edge.scale.setScalar(r);
+      const fill = new THREE.Mesh(G.circle, basic(a.color, a.arrival ? 0.4 : 0.25, true));
+      fill.position.y = 0.005;
+      group.add(base, edge, fill);
+      progress = fill;
     } else if (a.kind === "ring") {
       // Where the ring of walls will stand.
       const edge = new THREE.Mesh(G.band, basic(team, 0.8));
@@ -436,21 +417,6 @@ export class Fx {
       const fill = new THREE.Mesh(G.ring, basic(a.color, 0.9, true));
       fill.position.y = 0.005;
       group.add(edge, fill);
-      progress = fill;
-    } else if (a.kind === "line") {
-      const w = a.halfWidth * 2;
-      const base = new THREE.Mesh(G.line, basic(team, 0.2));
-      base.scale.set(w, 1, a.range);
-      const fill = new THREE.Mesh(G.line, basic(a.color, 0.5, true));
-      fill.scale.set(w, 1, 0.01);
-      fill.position.y = 0.005;
-      for (const sx of [-1, 1]) {
-        const side = new THREE.Mesh(G.line, basic(team, 0.7));
-        side.scale.set(0.06, 1, a.range);
-        side.position.set((sx * w) / 2, 0.008, 0);
-        group.add(side);
-      }
-      group.add(base, fill);
       progress = fill;
     } else if (a.kind === "dash") {
       // The path of the charge, as wide as the charger: it follows the cursor, so its length is set every frame.
@@ -465,14 +431,6 @@ export class Fx {
       fill.scale.set(0.01, 1, a.halfDepth * 2);
       fill.position.set(0, 0.005, -a.halfDepth);
       group.add(base, fill);
-      progress = fill;
-    } else if (a.kind === "swap" || a.kind === "lift") {
-      // A ring around what will be swapped with or picked up.
-      const edge = new THREE.Mesh(G.band, basic(team, 0.9));
-      edge.scale.setScalar(1.1);
-      const fill = new THREE.Mesh(G.circle, basic(a.color, 0.45, true));
-      fill.position.y = 0.005;
-      group.add(edge, fill);
       progress = fill;
     } else return null;
     this.group.add(group);
@@ -519,30 +477,6 @@ export class Fx {
     return view;
   }
 
-  /** Iron jaws on the ground: a ring of spikes inside the team-coloured edge. */
-  private makeTrap(t: Trap): TrapView {
-    const a = abilityById(t.abilityId);
-    const color = a?.color ?? "#e455c8";
-    const group = new THREE.Group();
-    const edge = new THREE.Mesh(G.ring, basic(this.teamColor(t.team), 0.8));
-    edge.scale.setScalar(t.radius);
-    edge.position.y = 0.008;
-    const fill = new THREE.Mesh(G.circle, basic(color, 0.4, true));
-    const spikes = new THREE.Group();
-    const iron = basic(0x3a3a34);
-    for (let i = 0; i < SPIKES; i++) {
-      const ang = (i / SPIKES) * Math.PI * 2;
-      const spike = new THREE.Mesh(G.cone, iron);
-      spike.scale.set(0.09, 0.32, 0.09);
-      spike.position.set(Math.cos(ang) * t.radius * 0.62, 0.16, Math.sin(ang) * t.radius * 0.62);
-      spikes.add(spike);
-    }
-    group.add(edge, fill, spikes);
-    group.position.set(t.x, 0.03, t.z);
-    this.group.add(group);
-    return { group, fill, spikes };
-  }
-
   private makeZone(z: HazardZone): ZoneView {
     const group = new THREE.Group();
     const fill = new THREE.Mesh(G.circle, basic(z.color, 0.36, true));
@@ -568,14 +502,7 @@ export class Fx {
     }
   }
 
-  /** `fogTeam`: whose eyes decide what hidden things are drawn (traps), or null when the fog is lifted. */
-  sync(
-    state: MatchState,
-    time: number,
-    dt: number,
-    pos: (e: { id: number; x: number; z: number }) => { x: number; z: number },
-    fogTeam: 0 | 1 | null = null,
-  ): void {
+  sync(state: MatchState, time: number, dt: number, pos: (e: { id: number; x: number; z: number }) => { x: number; z: number }): void {
     // Transients.
     for (let i = this.transients.length - 1; i >= 0; i--) {
       const f = this.transients[i]!;
@@ -701,21 +628,6 @@ export class Fx {
     this.prune(this.zones, seen);
     this.ramen.retainSimmers(seen);
 
-    // Traps: in plain sight while they arm, then only for their own side and for an enemy who is close.
-    seen.clear();
-    for (const t of state.traps) {
-      seen.add(t.id);
-      let v = this.traps.get(t.id);
-      if (!v) this.traps.set(t.id, (v = this.makeTrap(t)));
-      const own = t.team === this.viewerTeam;
-      v.group.visible = fogTeam === null || trapVisibleTo(state, fogTeam, t);
-      const k = Math.min(1, t.age / t.armTime);
-      v.fill.scale.setScalar(Math.max(0.01, t.radius * k));
-      v.fill.material.opacity = k < 1 ? 0.4 : own ? 0.12 : 0.3 + 0.15 * Math.sin(time * 9);
-      v.spikes.scale.y = k < 1 ? 0.2 + 0.8 * k : 1;
-    }
-    this.prune(this.traps, seen);
-
     // Wind-ups, leap landing markers, channel areas.
     seen.clear();
     const leaping = new Set<number>();
@@ -725,7 +637,7 @@ export class Fx {
       const champ = getChampion(u.champion);
       const p = pos(u);
       if (u.cast) {
-        const a = champ.abilities[u.cast.slot];
+        const a = abilityOf(u, u.cast.slot);
         let v = this.casts.get(u.id);
         if (v && v.abilityId !== a?.id) {
           discard(this.group, v.group);
@@ -739,30 +651,19 @@ export class Fx {
         if (v && a) {
           seen.add(u.id);
           const k = 1 - u.cast.time / u.cast.total;
-          if (a.kind === "groundAoe" || a.kind === "ring" || a.kind === "trap") {
+          if (a.kind === "groundAoe" || a.kind === "ring") {
             const t = reach(u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);
             v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
-          } else if (a.kind === "chargeShot") {
-            v.group.position.set(p.x, 0.04, p.z);
-            v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
-            const level = chargeLevel(a, u.cast.total - u.cast.time, u.cast.total);
-            const reachNow = a.range.min + (a.range.max - a.range.min) * level;
-            v.progress.scale.z = Math.max(0.01, reachNow);
-            // Full: the fill brightens and throbs (it will go through and shove).
-            const mat = (v.progress as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>).material;
-            mat.opacity = k >= 1 ? 0.75 + 0.2 * Math.sin(time * 30) : 0.45;
+          } else if (a.kind === "blink") {
+            const t = reach(u, u.aim, a.maxRange);
+            v.group.position.set(t.x, 0.04, t.z);
+            v.progress.scale.setScalar(Math.max(0.01, (a.arrival?.radius ?? u.radius) * k));
           } else if (a.kind === "wall") {
             const t = reach(u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);
             v.group.rotation.y = Math.atan2(t.x - u.x, t.z - u.z);
             v.progress.scale.x = Math.max(0.01, a.halfWidth * 2 * k);
-          } else if (a.kind === "swap" || a.kind === "lift") {
-            const found = a.kind === "swap" ? swapTarget(state, u, a) : null;
-            const t = a.kind === "lift" ? liftTarget(state, u, a) : (found?.unit ?? found?.obstacle ?? null);
-            v.group.visible = !!t;
-            if (t) v.group.position.set(t.x, 0.04, t.z);
-            v.progress.scale.setScalar(Math.max(0.01, 1.1 * k));
           } else if (a.kind === "dash") {
             const t = reach(u, u.aim, a.maxRange);
             v.group.position.set(p.x, 0.04, p.z);
@@ -773,7 +674,7 @@ export class Fx {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
             if (a.kind === "projectile" && v.rays) for (const ray of v.rays) ray.scale.z = Math.max(0.01, a.range * k);
-            else if (a.kind === "projectile" || a.kind === "line") v.progress.scale.z = Math.max(0.01, a.range * k);
+            else if (a.kind === "projectile") v.progress.scale.z = Math.max(0.01, a.range * k);
             else if (a.kind === "cone") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
             else if (a.kind === "bristle") v.progress.scale.setScalar(Math.max(0.01, BRISTLE_ARC * k));
             else if (a.kind === "smash") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
@@ -782,7 +683,7 @@ export class Fx {
       }
       // A jump pad's flight has no landing blow to telegraph (its landing spot is marked on the floor).
       if (u.leap && !u.leap.pad) {
-        const a = champ.abilities[u.leap.slot];
+        const a = abilityOf(u, u.leap.slot);
         if (a?.kind === "leap") {
           leaping.add(u.id);
           let v = this.leaps.get(u.id);
@@ -792,7 +693,7 @@ export class Fx {
         }
       }
       if (u.channel) {
-        const a = champ.abilities[u.channel.slot];
+        const a = abilityOf(u, u.channel.slot);
         if (a?.kind === "channel") {
           channelling.add(u.id);
           let v = this.channels.get(u.id);
@@ -811,7 +712,7 @@ export class Fx {
     seen.clear();
     for (const u of state.units) {
       if (u.kind !== "champion" || u.dead || !u.brace) continue;
-      const a = getChampion(u.champion).abilities[u.brace.slot];
+      const a = abilityOf(u, u.brace.slot);
       if (a?.kind !== "brace") continue;
       seen.add(u.id);
       let v = this.braces.get(u.id);
@@ -851,7 +752,7 @@ export class Fx {
     seen.clear();
     for (const u of state.units) {
       if (u.kind !== "champion" || u.dead || u.roll?.phase !== "spin") continue;
-      const a = getChampion(u.champion).abilities[u.roll.slot];
+      const a = abilityOf(u, u.roll.slot);
       if (a?.kind !== "roll") continue;
       seen.add(u.id);
       let v = this.rolls.get(u.id);
@@ -919,7 +820,7 @@ export class Fx {
       if (!def || (cmd?.kind !== "roll" && cmd?.kind !== "pounce")) continue;
       // Lying as cover: its owner winding up a blow that will knock it on shows where it will roll.
       const winding = c.mode === "cover" && owner?.kind === "champion" && owner.cast ? owner : null;
-      const blow = winding ? getChampion(winding.champion).abilities[winding.cast!.slot] : undefined;
+      const blow = winding ? abilityOf(winding, winding.cast!.slot) : undefined;
       const push = winding && blow ? companionPushOf(state, winding, blow) : null;
       if (c.mode === "cover" && !push) continue;
       seen.add(c.id);
@@ -957,7 +858,6 @@ export class Fx {
     this.kit.clear();
     for (const e of [this.meteor, this.maelstrom, this.colosseum, this.ramen]) e.clear();
     this.prune(this.zones, none);
-    this.prune(this.traps, none);
     this.prune(this.casts, none);
     this.prune(this.leaps, none);
     this.prune(this.channels, none);

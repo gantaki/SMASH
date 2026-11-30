@@ -1,6 +1,6 @@
 // The training range's mechanics lab (GAME_DESIGN §2.6): floor surfaces and interactive objects, one scenario each.
 import { describe, expect, it, onTestFinished } from "vitest";
-import { arena, lab, lune, pyra, rules, surfaces, type Ability } from "@smash/content";
+import { arena, lab, pyra, rules, surfaces } from "@smash/content";
 import { knock } from "./combat.ts";
 import { hasStatus, setStatus, statusOf } from "./status.ts";
 import type { Ctx } from "./context.ts";
@@ -11,8 +11,6 @@ import {
   championOfTeam,
   createMatch,
   emptyInput,
-  floorTiles,
-  solidAt,
   step,
   surfaceAt,
   surfaceOfTile,
@@ -82,31 +80,24 @@ describe("mechanics lab", () => {
     expect(s.state.obstacles.map((o) => o.kind).sort()).toEqual(lab.obstacles.map((o) => o.kind).sort());
     const ice = patch("ice");
     expect(surfaceAt(s.state, ice.x, ice.z)).toBe(surfaces.ice);
-    const pit = patch("pit");
-    expect(solidAt(s.state, pit.x, pit.z)).toBe(false);
-    const glass = patch("glass");
-    // The glass field has a grate bridge through its middle; test away from it.
-    const gi = tileAt(glass.x, glass.z + 2.5);
-    expect(surfaceOfTile(s.state, gi)).toBe("glass");
-    expect(s.state.floor.hp[gi]).toBeCloseTo(arena.floor.hp * surfaces.glass.hp);
+    expect(surfaceOfTile(s.state, tileAt(ice.x, ice.z))).toBe("ice");
 
     trainingCommand(s.state, { t: "toggleLab" });
     expect(s.state.training.lab).toBe(false);
     expect(s.state.obstacles).toHaveLength(arena.obstacles.length);
-    expect(s.state.floor.hp.every((hp) => hp === arena.floor.hp)).toBe(true);
-    expect(solidAt(s.state, pit.x, pit.z)).toBe(true);
+    expect(surfaceAt(s.state, ice.x, ice.z)).toBe(surfaces.stone);
     trainingCommand(s.state, { t: "toggleLab" });
     expect(s.state.obstacles.some((o) => o.kind === "bumper")).toBe(true);
   });
 
-  it("puts every station on floor that holds: pads land on plain stone, portals and objects stand clear of the pits", () => {
+  it("puts every station inside the arena: pads land on plain stone, the spawn is plain stone", () => {
     const s = labScene();
     for (const pad of lab.pads) {
       expect(surfaceAt(s.state, pad.to.x, pad.to.z), `pad to ${pad.to.x},${pad.to.z}`).toBe(surfaces.stone);
-      expect(solidAt(s.state, pad.x, pad.z)).toBe(true);
+      expect(tileAt(pad.x, pad.z)).toBeGreaterThanOrEqual(0);
     }
-    for (const p of lab.portals) for (const end of [p.a, p.b]) expect(solidAt(s.state, end.x, end.z)).toBe(true);
-    for (const o of s.state.obstacles) expect(solidAt(s.state, o.x, o.z), `${o.kind} at ${o.x},${o.z}`).toBe(true);
+    for (const p of lab.portals) for (const end of [p.a, p.b]) expect(tileAt(end.x, end.z)).toBeGreaterThanOrEqual(0);
+    for (const o of s.state.obstacles) expect(tileAt(o.x, o.z), `${o.kind} at ${o.x},${o.z}`).toBeGreaterThanOrEqual(0);
     const spawn = arena.spawns[0];
     expect(surfaceAt(s.state, spawn.x, spawn.z)).toBe(surfaces.stone);
   });
@@ -158,29 +149,14 @@ describe("mechanics lab", () => {
     expect(hasStatus(s.b, "burn")).toBe(false);
   });
 
-  it("glass gives way under someone who stands on it; a grate does not crack under a blast", () => {
-    const s = labScene();
-    const glass = patch("glass");
-    place(s.b, glass.x, glass.z + 2.5);
-    const ev = s.run(arena.floor.hp * surfaces.glass.hp / surfaces.glass.wear! + arena.floor.crumbleTime + 0.6);
-    expect(of(ev, "fall").some((e) => e.unit === s.b.id)).toBe(true);
-
-    const t = labScene();
-    const grate = tileAt(glass.x + 4, glass.z);
-    expect(surfaceOfTile(t.state, grate)).toBe("grate");
-    place(t.a, glass.x + 4, glass.z + 6);
-    t.input.aim = { x: floorTiles[grate]!.x, z: floorTiles[grate]!.z };
-    t.input.press = ["e"];
-    t.run(1.5);
-    expect(t.state.floor.hp[grate]).toBe(arena.floor.hp);
-  });
-
-  it("a conveyor carries whoever stands on it into the pit at its end", () => {
+  it("a conveyor carries whoever stands on it along its arrows", () => {
     const s = labScene();
     const belt = patch("conveyor");
+    if (belt.shape !== "rect" || belt.flowDeg === undefined) throw new Error("expected a conveyor with a direction");
     place(s.b, belt.x, belt.z);
-    const ev = s.run(4);
-    expect(of(ev, "fall").some((e) => e.unit === s.b.id)).toBe(true);
+    s.run(1);
+    const a = (belt.flowDeg * Math.PI) / 180;
+    expect((s.b.x - belt.x) * Math.sin(a) + (s.b.z - belt.z) * Math.cos(a)).toBeCloseTo(surfaces.conveyor.flow!, 0);
   });
 
   it("a bumper kicks away whoever touches it, and a shove into it bounces instead of slamming", () => {
@@ -214,7 +190,7 @@ describe("mechanics lab", () => {
     expect(hit.amount).toBe(rules.slam.damage + rules.spikes.slamDamage);
   });
 
-  it("a powder barrel burns for its fuse once broken, then blows up the floor and everyone near", () => {
+  it("a powder barrel burns for its fuse once broken, then blows up and throws everyone near", () => {
     const s = labScene();
     const barrel = s.state.obstacles.find((o) => o.explosive)!;
     place(s.a, barrel.x, barrel.z + 6);
@@ -229,7 +205,6 @@ describe("mechanics lab", () => {
     expect(of(boom, "explosion").some((e) => e.id === barrel.id)).toBe(true);
     expect(barrel.alive).toBe(false);
     expect(of(boom, "damage").some((e) => e.target === s.b.id && e.amount >= rules.barrel.onHit.damage)).toBe(true);
-    expect(s.state.floor.hp[tileAt(barrel.x, barrel.z)]).toBe(0);
     expect(crate.alive).toBe(true);
   });
 
@@ -245,7 +220,6 @@ describe("mechanics lab", () => {
     const t = labScene();
     place(t.a, portal.a.x - 4, portal.a.z);
     place(t.b, portal.b.x + 1.7, portal.b.z);
-    expect(solidAt(t.state, t.b.x, t.b.z)).toBe(true);
     t.input.aim = { x: portal.a.x, z: portal.a.z };
     t.input.press = ["primary"];
     const shot = t.run(1);
@@ -307,40 +281,6 @@ describe("mechanics lab", () => {
       expect(Math.hypot(s.a.x - start.x, s.a.z - start.z)).toBeLessThan(0.05);
       expect(crate.z).toBeGreaterThan(s.a.z);
       expect(crate.z - s.a.z).toBeLessThan(3);
-    });
-
-    it("a lit barrel lifted overhead keeps burning and goes off in the holder's hands", () => {
-      // Lift left Lune's kit when Ebb took her right click; the kind stays in the game and is tested on her here.
-      const kit = lune.abilities as { secondary?: Ability };
-      const ebb = kit.secondary;
-      kit.secondary = {
-        kind: "lift",
-        id: "test.labLift",
-        name: "Lift",
-        description: "",
-        icon: "lift",
-        cooldown: 5,
-        castTime: 0.25,
-        castMoveMultiplier: 0.7,
-        range: 9,
-        pickRadius: 2.5,
-        holdTime: 2,
-        throwSpeed: 17,
-        color: "#b9a4ff",
-      };
-      onTestFinished(() => void (kit.secondary = ebb));
-      const s = labScene("lune");
-      const barrel = s.state.obstacles.find((o) => o.explosive)!;
-      place(s.a, barrel.x, barrel.z + 2);
-      barrel.hp = 0;
-      barrel.fuse = rules.barrel.fuse;
-      s.input.aim = { x: barrel.x, z: barrel.z };
-      s.input.press = ["secondary"];
-      const ev = s.run(rules.barrel.fuse + 0.2);
-      expect(of(ev, "lift").length).toBe(1);
-      expect(of(ev, "explosion").some((e) => e.id === barrel.id)).toBe(true);
-      expect(s.a.held).toBeNull();
-      expect(barrel.heldBy).toBe(-1);
     });
 
     it("hot stone takes an enemy's burn over, so the floor's damage is nobody's credit", () => {

@@ -5,9 +5,8 @@
 import { STATUSES, STATUS_IDS, getChampion, type Ability, type AbilitySlot, type OnHit, type StatusBlocks, type StatusId, type StatusSpec } from "@smash/content";
 import { cancelCast, heal, hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
-import { solidAt } from "./floor.ts";
 import { angleDiff } from "./math.ts";
-import { creditOf, unitById, type ChampionUnit, type StatusState, type Unit } from "./state.ts";
+import { abilityOf, creditOf, unitById, type ChampionUnit, type StatusState, type Unit } from "./state.ts";
 
 const DEG = Math.PI / 180;
 
@@ -45,18 +44,22 @@ export const currentSlow = (u: Unit): number => statusStrength(u, "slow");
 export const statusSpeedFactor = (u: Unit): number => (1 - statusStrength(u, "slow")) * (1 + statusStrength(u, "haste"));
 
 /** The stance's ability, when the unit is a champion under it and the slot still holds an ability of that kind. */
-export function stanceAbility<K extends "counter" | "veil" | "hover" | "reflect" | "bristle">(u: Unit, id: K): Extract<Ability, { kind: K }> | undefined {
+export function stanceAbility<K extends "counter" | "veil" | "hover" | "bristle">(u: Unit, id: K): Extract<Ability, { kind: K }> | undefined {
   const slot = statusSlot(u, id);
   if (u.kind !== "champion" || !slot) return undefined;
-  const a = getChampion(u.champion).abilities[slot];
+  const a = abilityOf(u, slot);
   return a?.kind === id ? (a as Extract<Ability, { kind: K }>) : undefined;
 }
 
-/** A channel that cannot be stopped is running. */
-function unstoppableChannel(u: ChampionUnit): boolean {
-  if (!u.channel) return false;
-  const a = getChampion(u.champion).abilities[u.channel.slot];
-  return a?.kind === "channel" && a.unstoppable;
+/** A channel that cannot be stopped is running, or a charge that cannot be: from the start of its wind-up to its end. */
+function unstoppableAction(u: ChampionUnit): boolean {
+  if (u.channel) {
+    const a = abilityOf(u, u.channel.slot);
+    if (a?.kind === "channel" && a.unstoppable) return true;
+  }
+  const slot = u.dash?.slot ?? u.cast?.slot;
+  const a = slot ? abilityOf(u, slot) : undefined;
+  return a?.kind === "dash" && !!a.unstoppable;
 }
 
 /** What a hit is, as far as damage reduction cares (a subset of combat.ts HurtOptions). */
@@ -101,9 +104,9 @@ export function endRoll(ctx: Ctx, u: Unit): void {
 /** Takes no damage right now: invulnerable, or braced. */
 export const isInvulnerable = (u: Unit): boolean => hasStatus(u, "invulnerable") || (u.kind === "champion" && !!u.brace);
 
-/** Ignores control right now: unstoppable, invulnerable, braced, or in an unstoppable channel. */
+/** Ignores control right now: unstoppable, invulnerable, braced, or in an unstoppable channel or charge. */
 export const isUnstoppable = (u: Unit): boolean =>
-  hasStatus(u, "unstoppable") || isInvulnerable(u) || (u.kind === "champion" && unstoppableChannel(u));
+  hasStatus(u, "unstoppable") || isInvulnerable(u) || (u.kind === "champion" && unstoppableAction(u));
 
 /** Whether `id` would take on this unit right now (it is alive, can carry it, and is not immune to it). */
 export function canReceive(u: Unit, id: StatusId): boolean {
@@ -122,7 +125,7 @@ export function blocked(u: Unit, what: keyof StatusBlocks): boolean {
 }
 
 export const isMobility = (a: Ability): boolean =>
-  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "swap" || a.kind === "recoil" || a.kind === "roll";
+  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "roll";
 
 /** Statuses forbid using this ability right now (cooldowns, costs and what the champion is busy with aside). */
 export function abilityBlocked(u: Unit, slot: AbilitySlot, a: Ability): boolean {
@@ -184,7 +187,7 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
   } else {
     setStatus(u, id, { time: duration, amount, fading, source, slot });
   }
-  if (def.interrupts) interrupt(ctx, u, id, source);
+  if (def.interrupts) interrupt(ctx, u, id);
   ctx.events.push({ t: "status", unit: u.id, status: id, duration });
   return true;
 }
@@ -250,18 +253,17 @@ export function clearStatuses(u: Unit): void {
  * basic attack, a disarm spares the rest), a ground dash ends if it blocks moving, and a channel that can be stopped
  * ends if it blocks abilities.
  */
-function interrupt(ctx: Ctx, u: Unit, id: StatusId, source: number): void {
-  if (u.kind !== "champion") return;
+function interrupt(ctx: Ctx, u: Unit, id: StatusId): void {
+  // An unstoppable channel or charge is not stopped by whatever did take hold.
+  if (u.kind !== "champion" || unstoppableAction(u)) return;
   const blocks = STATUSES[id].blocks;
   if (blocks.move) {
-    // A charge, a scurry or a roll was passing over a hole: stopped above it, it is a fall credited to whoever stopped it.
-    if ((u.dash || u.scurry || u.roll?.phase === "go") && !solidAt(ctx.state, u.x, u.z)) u.draggedBy = source;
     u.dash = null;
     u.scurry = null;
     endRoll(ctx, u);
   }
   if (u.cast && (u.cast.slot === "primary" ? blocks.basic : blocks.abilities)) cancelCast(ctx, u);
-  if (u.channel && blocks.abilities && !unstoppableChannel(u)) {
+  if (u.channel && blocks.abilities) {
     u.channel = null;
     ctx.events.push({ t: "channelEnd", unit: u.id });
   }

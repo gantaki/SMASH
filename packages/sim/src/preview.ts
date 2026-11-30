@@ -1,0 +1,48 @@
+// Read-only forecasts: where a shove would take a unit as things stand. Nothing here changes the state; the rules it
+// mirrors are knock() and moveForced() in combat.ts. Bots ask it whether a shove would end in something solid.
+
+import { arena, getChampion } from "@smash/content";
+import { wallPenetration } from "./floor.ts";
+import { obstaclePenetration } from "./geometry.ts";
+import type { MatchState, Unit } from "./state.ts";
+import { surfaceAt } from "./surfaces.ts";
+
+/** The path of a shove is walked in steps this long (numerical: well under a body's radius). */
+const STEP = 0.1;
+
+export interface ShoveOutcome {
+  /** Where the body ends up. */
+  x: number;
+  z: number;
+  /** It runs into something solid on the way: an obstacle, a companion lying as cover, the arena wall. */
+  slam: boolean;
+}
+
+/**
+ * Where a shove of `distance` meters along (nx, nz) would take `t` as things stand. As in knock(): the distance is
+ * divided by a champion's weight and scaled by the floor it starts on, unless it is `carried` (a charge). A bumper
+ * ends the path without a slam: it throws the body back out instead. `limit`: the body goes no further than this (a tug).
+ */
+export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number, distance: number, carried = false, limit = Infinity): ShoveOutcome {
+  const weight = t.kind === "champion" && !carried ? getChampion(t.champion).stats.weight : 1;
+  const total = Math.min(carried ? distance : (distance / weight) * surfaceAt(state, t.x, t.z).knockback, limit);
+  let x = t.x;
+  let z = t.z;
+  for (let done = 0; done < total - 1e-9; ) {
+    const step = Math.min(STEP, total - done);
+    done += step;
+    x += nx * step;
+    z += nz * step;
+    for (const o of state.obstacles) {
+      const pen = obstaclePenetration(o, x, z, t.radius);
+      if (pen) return { x: x + pen.nx * pen.depth, z: z + pen.nz * pen.depth, slam: o.kind !== "bumper" };
+    }
+    for (const c of state.units) {
+      if (c.kind !== "companion" || c.dead || c.mode !== "cover" || c === t) continue;
+      if (Math.hypot(x - c.x, z - c.z) < t.radius + c.radius) return { x, z, slam: true };
+    }
+    const wall = wallPenetration(x, z, arena.wallMargin);
+    if (wall) return { x: x + wall.nx * wall.depth, z: z + wall.nz * wall.depth, slam: true };
+  }
+  return { x, z, slam: false };
+}

@@ -9,6 +9,7 @@
 //   `leg_R` (stride, optional); a node named `focus` inside `arm` marks where wind-up glows sit.
 // - Animated (ADR 0008): Meshy's humanoid skeleton and named clips instead of pivots; see ModelAnim.
 
+import { exBaseOf } from "@smash/content";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
@@ -26,9 +27,9 @@ import type { Gait } from "./animator.ts";
  * - `abilities`: ability id -> clip it plays, or the clip and where in it the blow falls (`strike`, a fraction of the
  *   clip; Units.ts assumes one when not given). A channel's, dash's, brace's, roll's or bristle stance's clip with
  *   `hold` is kept on its last pose to the state's end (a dash's, a brace's and a roll's are fitted to its length; a
- *   bristle stance's is reached over its wind-up). `charge` is a wind-up clip that is reached and then held until
- *   the ability goes, when `clip` plays: by the shortest charge of a charged shot, over the whole wind-up of any
- *   other ability. A scurry with a clip is drawn as that clip (a jump), not run on the legs.
+ *   bristle stance's is reached over its wind-up). `charge` is a wind-up clip that is reached over the wind-up and
+ *   then held until the ability goes, when `clip` plays. A scurry with a clip is drawn as that clip (a jump), not
+ *   run on the legs.
  *   Abilities not listed play nothing of their own.
  */
 export interface ModelAnim {
@@ -42,13 +43,12 @@ export interface AbilityClip {
   strike?: number;
   hold?: boolean;
   charge?: string;
-  /** The body is turned about while it plays: a jump taken back first (Back Drop), the clip a jump backward. */
-  back?: boolean;
 }
 
 /** The clip an ability plays on a model, if any. */
 export function abilityClip(setup: ModelAnim | undefined, abilityId: string): AbilityClip | undefined {
-  const entry = setup?.abilities[abilityId];
+  // An EX version plays its base ability's clip unless it has been given one of its own.
+  const entry = setup?.abilities[abilityId] ?? setup?.abilities[exBaseOf(abilityId)?.id ?? ""];
   return typeof entry === "string" ? { clip: entry } : entry;
 }
 
@@ -65,10 +65,9 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       gait: { walk: 2.38, run: 8.7 },
       abilities: {
         // Strike points measured with clip_review.py: the claw-arm's slash crosses straight ahead at frame 10.5 of
-        // 22, the lunge's thrust is fully out at 9 of 20, the throw lets go at 12.5 of 25 and the two-handed
-        // slam that calls the pot down hits the bottom at 11.5 of 20.
+        // 22, the throw lets go at 12.5 of 25 and the two-handed slam that calls the pot down hits the bottom at
+        // 11.5 of 20.
         "gochu.searClaw": { clip: "attack", strike: 0.48 },
-        "gochu.spicyCrab": { clip: "heavy", strike: 0.45 },
         "gochu.tteokbokki": { clip: "throw", strike: 0.5 },
         "gochu.crabRamen": { clip: "cast", strike: 0.57 },
       },
@@ -82,8 +81,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       abilities: {
         // The chop starts with the axe raised overhead; the axe meets the ground at frame 12 of 21 (clip_review.py).
         "grakk.cleave": { clip: "attack", strike: 0.57 },
-        // Cut and measured with clip_review.py: the shield's push and the over-shoulder throw's release come halfway.
-        "grakk.shieldBash": { clip: "bash", strike: 0.5 },
+        // Cut and measured with clip_review.py: the over-shoulder throw's release comes halfway.
         "grakk.axeThrow": { clip: "cast", strike: 0.52 },
         "grakk.leap": "leap",
         // The axe swung out wide, held while the view spins the body for the whole Whirlwind.
@@ -101,7 +99,6 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // Measured with clip_review.py: the casting hand's fastest frame, where the spell leaves it.
         "pyra.fireBolt": { clip: "bolt", strike: 0.39 },
         "pyra.fireball": { clip: "fireball", strike: 0.44 },
-        "pyra.ringOfFire": { clip: "ring", strike: 0.48 },
         // No wind-up: the clip opens on the arms flung out as the nova goes off.
         "pyra.flameShield": "shield",
         // The arms come down from the sky into a crouch at frame 15 of 28 (the rest settles into the idle).
@@ -115,12 +112,11 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       weapon: "RightHand",
       gait: { walk: 2.34, run: 8.9 },
       abilities: {
-        // Measured with clip_review.py: the maul's head meets the floor at frame 15 of 18 (the swing from overhead),
-        // at 15.5 of 24 (the kneeling slam); the stomping foot lands at 10 of 20. The Ram's charge and the Stoneskin
-        // guard last as long as the dash and the brace.
+        // Measured with clip_review.py: the maul's head meets the floor at frame 15 of 18 (the swing from overhead);
+        // the stomping foot lands at 10 of 20. The Ram's charge and the Stoneskin guard last as long as the dash and
+        // the brace.
         "cairn.maul": { clip: "attack", strike: 0.83 },
         "cairn.ram": { clip: "ram", hold: true },
-        "cairn.shatter": { clip: "slam", strike: 0.65 },
         "cairn.raiseWall": { clip: "stomp", strike: 0.5 },
         "cairn.stoneskin": { clip: "brace", hold: true },
         "cairn.colosseum": { clip: "stomp", strike: 0.5 },
@@ -136,9 +132,8 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // Measured with clip_review.py: the right hand reaches ahead (shard), both hands meet ahead in the lunge
         // (push), both hands hit the floor (maelstrom). Gravity Well goes off at once: its thrust comes early.
         "lune.moonshard": { clip: "shard", strike: 0.5 },
-        // Ebb is a shove at range: the same two-handed push as Surge.
+        // Ebb is a shove at range: a two-handed push.
         "lune.ebb": { clip: "push", strike: 0.52 },
-        "lune.surge": { clip: "push", strike: 0.52 },
         "lune.gravityWell": "well",
         "lune.maelstrom": { clip: "maelstrom", strike: 0.52 },
       },
@@ -153,16 +148,14 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       abilities: {
         // Cut and measured with clip_review.py: the throwing hand is out ahead at these fractions of the clip.
         // The clips were cut for his first, marksman kit (anim_import.py) and are mapped to the bruiser's abilities by
-        // what the body does: the quick throw for the spray, the coiled throw for the long quill, the throw down for
-        // the quills driven into the floor. The guard pose is held through the Bristle stance, and through the Tumble
+        // what the body does: the quick throw for the spray, the coiled throw for the long quill. The guard pose is
+        // held through the Bristle stance, and through the Tumble
         // (the view turns the body over). The ring of quills crouches into the coil for its whole wind-up and lets go
         // (the view curls the body into a spinning ball over it).
         "quill.quillSpray": { clip: "shot", strike: 0.34 },
         "quill.longQuill": { clip: "charge", strike: 0.47 },
         "quill.tumble": { clip: "brace", hold: true },
         "quill.bristle": { clip: "brace", hold: true },
-        // Back Drop is the library's jump backward, with the body turned about: he goes where his back points.
-        "quill.backDrop": { clip: "hop", back: true },
         "quill.quillburst": { clip: "release", charge: "coil" },
       },
     },

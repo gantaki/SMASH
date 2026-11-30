@@ -1,9 +1,9 @@
 // Raised walls and Colosseums running out of time, and crates sliding around.
 
 import { arena, rules } from "@smash/content";
-import { applyOnHit, damageFloor, damageObstacle, explodeBarrel, removeObstacle } from "./combat.ts";
+import { applyOnHit, explodeBarrel, removeObstacle } from "./combat.ts";
 import type { Ctx } from "./context.ts";
-import { rimPenetration, solidAt } from "./floor.ts";
+import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import { offGround, unitById } from "./state.ts";
 import { surfaceAt } from "./surfaces.ts";
@@ -11,10 +11,7 @@ import { surfaceAt } from "./surfaces.ts";
 /** Below this speed a crate is considered at rest (numerical cut-off). */
 const CRATE_REST_SPEED = 0.05;
 
-/**
- * The orb sliding after a shove or a pull: it slows down, bounces off whatever stands (it hovers, so holes and the
- * gaps in the arena wall do not matter: it stays inside the ring), and rams the first enemy of whoever moved it.
- */
+/** The orb sliding after a shove or a pull: it slows down, bounces off whatever stands, and rams the first enemy of whoever moved it. */
 export function updateOrbMotion(ctx: Ctx): void {
   const { state, dt } = ctx;
   const orb = state.orb;
@@ -75,15 +72,7 @@ export function updateObstacles(ctx: Ctx): void {
   updateOrbMotion(ctx);
   for (const a of state.arenas) a.time -= dt;
   state.arenas = state.arenas.filter((a) => a.time > 0);
-  for (const w of state.wells) {
-    w.time -= dt;
-    w.nextPull -= dt;
-    // The last pull lands as the well closes (numerical slack for the tick it ends on).
-    if (w.nextPull <= 1e-9 && w.time > -dt) {
-      w.nextPull += w.floorTick;
-      damageFloor(ctx, w.x, w.z, w.floorRadius, w.floorDamage);
-    }
-  }
+  for (const w of state.wells) w.time -= dt;
   state.wells = state.wells.filter((w) => w.time > 0);
   for (const o of [...state.obstacles]) {
     if (o.kind === "wall") {
@@ -95,13 +84,10 @@ export function updateObstacles(ctx: Ctx): void {
       continue;
     }
     if (o.kind !== "crate") continue;
-    // A lit barrel keeps burning overhead too (lifted crates are off the field), and goes off in the holder's hands.
-    if (o.fuse >= 0 && (o.alive || o.heldBy >= 0)) {
+    // A lit barrel burns down and goes off.
+    if (o.fuse >= 0 && o.alive) {
       o.fuse -= dt;
       if (o.fuse <= 0) {
-        const holder = o.heldBy >= 0 ? unitById(state, o.heldBy) : undefined;
-        if (holder?.kind === "champion") holder.held = null;
-        o.heldBy = -1;
         explodeBarrel(ctx, o);
         continue;
       }
@@ -139,12 +125,11 @@ export function updateObstacles(ctx: Ctx): void {
         }
         o.vx *= cfg.crateKeepAfterBounce;
         o.vz *= cfg.crateKeepAfterBounce;
-        if (q.kind === "wood" || q.kind === "spikes") damageObstacle(ctx, q, speed * cfg.crateRamDamagePerSpeed);
       }
       ctx.events.push({ t: "crateBump", id: o.id, x: o.x, z: o.z });
     }
-    // Bounces off the arena wall; through a gap it slides out and drops (terrain.ts).
-    const wall = rimPenetration(state, o.x, o.z, cfg.crateWallMargin);
+    // Bounces off the arena wall.
+    const wall = wallPenetration(o.x, o.z, cfg.crateWallMargin);
     if (wall) {
       o.x += wall.nx * wall.depth;
       o.z += wall.nz * wall.depth;

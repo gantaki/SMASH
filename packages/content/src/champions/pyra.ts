@@ -1,5 +1,6 @@
 import { wisp } from "../companions.ts";
-import type { Champion } from "../types.ts";
+import type { BlinkAbility, Champion } from "../types.ts";
+import { withEx } from "./ex.ts";
 
 const FIRE = "#ff7a2b";
 
@@ -66,38 +67,32 @@ export const pyra: Champion = {
       vfx: { fire: "pyra_cast_big", loop: "pyra_fireball_loop", hit: "pyra_fireball_hit" },
       sfx: { cast: "fire_charge", fire: "fireball", hit: "fire_explosion" },
     },
-    mobility: {
-      kind: "blink",
-      id: "pyra.blink",
-      name: "Blink",
-      description: "Teleports to the cursor, up to {7 m} away.",
-      icon: "blink",
-      cooldown: 7,
-      recovery: 0.15,
-      maxRange: 7,
-      color: FIRE,
-      vfx: { fire: "pyra_blink_out", hit: "pyra_blink_in" },
-      sfx: { fire: "blink" },
-    },
-    e: {
-      kind: "groundAoe",
-      id: "pyra.ringOfFire",
-      name: "Ring of Fire",
-      description: "Marks a spot up to {11 m} away that bursts {0.85 s} later: {18 damage} and [stun] for {0.8 s}. A second ring on the same spot breaks the floor.",
-      icon: "ring",
-      cooldown: 8,
-      castTime: 0.2,
-      castMoveMultiplier: 0.6,
-      maxRange: 11,
-      radius: 2.6,
-      delay: 0.85,
-      onHit: { damage: 18, status: [{ id: "stun", duration: 0.8 }] },
-      // Half a tile's health: one ring cracks the floor, a second one on the same spot breaks it.
-      floorDamage: 50,
-      color: FIRE,
-      vfx: { hit: "pyra_ring_burst" },
-      sfx: { cast: "windup_fire", fire: "aoe_mark", hit: "fire_explosion" },
-    },
+    mobility: withEx<BlinkAbility>(
+      {
+        kind: "blink",
+        id: "pyra.blink",
+        name: "Blink",
+        description: "After a {0.2 s} wind-up, teleports to the cursor, up to {7 m} away.",
+        icon: "blink",
+        cooldown: 7,
+        // A beat to place the cursor (and, for the EX, for the enemy to see it coming): it can be interrupted.
+        castTime: 0.2,
+        castMoveMultiplier: 0.8,
+        recovery: 0.15,
+        maxRange: 7,
+        color: FIRE,
+        vfx: { fire: "pyra_blink_out", hit: "pyra_blink_in" },
+        sfx: { fire: "blink" },
+      },
+      {
+        id: "pyra.blink.ex",
+        name: "Flash Fire",
+        description: "The same teleport, and she arrives in a blast: enemies within {2.5 m} take {6 damage} and *Knockback* {3 m} away from her. *Wall slam*: [stun] for {0.6 s} and {+10 damage}.",
+        // The mage's own slam, and it costs her the escape: she has to land next to them, on the side away from the wall.
+        arrival: { radius: 2.5, onHit: { damage: 6, knockback: { distance: 3, duration: 0.2 } }, cratePush: 10 },
+        sfx: { fire: "blink", hit: "nova" },
+      },
+    ),
     q: {
       kind: "nova",
       id: "pyra.flameShield",
@@ -130,7 +125,7 @@ export const pyra: Champion = {
       kind: "groundAoe",
       id: "pyra.meteor",
       name: "Meteor",
-      description: "Ultimate. A meteor strikes the point {1.2 s} later: {45 damage} and [stun] for {0.5 s} within {3.6 m}. The floor under it falls away.",
+      description: "Ultimate. A meteor strikes the point {1.2 s} later: {45 damage} and [stun] for {0.5 s} within {3.6 m}.",
       icon: "meteor",
       cooldown: 0,
       energyCost: 100,
@@ -140,8 +135,6 @@ export const pyra: Champion = {
       radius: 3.6,
       delay: 1.2,
       onHit: { damage: 45, status: [{ id: "stun", duration: 0.5 }] },
-      // A whole tile's health: the crater drops out of the arena.
-      floorDamage: 100,
       cratePush: 11,
       falling: true,
       color: "#ff4a1a",

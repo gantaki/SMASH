@@ -15,6 +15,7 @@ const moveInput = (x: number, z: number, aimX = 0, aimZ = 0): PlayerInput => ({
   press: [],
   holdPrimary: false,
   cancel: false,
+  ex: [],
 });
 
 describe("netcode reconciliation", () => {
@@ -159,6 +160,33 @@ describe("netcode reconciliation", () => {
     expect(castQ || guest.cast?.slot === "q" || guest.cooldowns.q > 0).toBe(true);
   });
 
+  it("keeps each press's own EX modifier when a burst is trimmed: a plain press stays plain, an EX press stays EX", () => {
+    /** The guest's Axe Throw pressed on a tick that gets dropped, with or without the modifier; the head has another press with it. */
+    const started = (withModifier: boolean) => {
+      const host = new HostSession(CFG);
+      for (let t = 0; t < 180; t++) host.stepTick(emptyInput());
+      const guest = championOfTeam(host.state, 1);
+      guest.energy = 100;
+      for (let seq = 1; seq <= 8; seq++) {
+        host.pushGuestInput({
+          seq,
+          moveX: 0,
+          moveZ: 0,
+          aimX: 0,
+          aimZ: 5,
+          press: seq === 1 ? ["secondary"] : seq === 5 ? ["q"] : [],
+          holdPrimary: false,
+          cancel: false,
+          ex: seq === 1 && withModifier ? ["secondary"] : seq === 5 ? ["q"] : [],
+        });
+      }
+      const { events } = host.stepTick(emptyInput());
+      return events.find((e) => e.t === "castStart" && e.unit === guest.id && e.slot === "secondary");
+    };
+    expect(started(false)).toMatchObject({ abilityId: "grakk.axeThrow" });
+    expect(started(true)).toMatchObject({ abilityId: "grakk.axeThrow.ex" });
+  });
+
   it("delivers authoritative SimEvents exactly once per snapshot batch", () => {
     const host = new HostSession(CFG);
     const guest = new GuestSession(CFG);
@@ -214,7 +242,6 @@ describe("snapshot bandwidth and remote prediction", () => {
     expect(sizes[sizes.length - 1]!).toBeLessThan(sizes[0]! / 2);
     // Everything the guest did not predict matches the host exactly.
     expect(JSON.stringify(guest.state.obstacles)).toBe(JSON.stringify(host.state.obstacles));
-    expect(JSON.stringify(guest.state.floor)).toBe(JSON.stringify(host.state.floor));
     expect(guest.state.score).toEqual(host.state.score);
   });
 
@@ -266,37 +293,6 @@ describe("snapshot bandwidth and remote prediction", () => {
     }
     expect(backSteps).toBe(0);
     expect(stallTicks).toBe(0);
-  });
-
-  it("sends tile-level floorPatch deltas instead of all 469 tiles when the floor cracks and crumbles", () => {
-    const host = new HostSession(CFG);
-    const guest = new GuestSession(CFG);
-    let firstSize = 0;
-    let patchCount = 0;
-    let maxPatchSnapSize = 0;
-    let sawFullFloorAfterFirst = false;
-
-    for (let t = 0; t < 360; t++) {
-      // Aimed off to the side the whole time (a ground strike lands where the aim is when it fires): the middle of
-      // the arena is the orb's dais, which never cracks. Clear of crates and walls, so only the floor changes.
-      const hostIn: PlayerInput = { ...emptyInput(), aim: { x: -4.5, z: 4.5 }, press: t === 185 || t === 250 ? ["e"] : [] };
-      host.pushGuestInput(guest.stepLocal(emptyInput()));
-      const { snapshot } = host.stepTick(hostIn);
-      if (!snapshot) continue;
-      const wire = JSON.stringify(snapshot);
-      if (firstSize === 0) firstSize = wire.length;
-      else if ("floor" in snapshot.state) sawFullFloorAfterFirst = true;
-      if (snapshot.floorPatch) {
-        patchCount++;
-        maxPatchSnapSize = Math.max(maxPatchSnapSize, wire.length);
-      }
-      guest.applySnapshot(JSON.parse(wire) as GameSnapshot);
-    }
-
-    expect(patchCount).toBeGreaterThan(0);
-    expect(sawFullFloorAfterFirst).toBe(false);
-    expect(maxPatchSnapSize).toBeLessThan(firstSize / 2);
-    expect(JSON.stringify(guest.state.floor)).toBe(JSON.stringify(host.state.floor));
   });
 
   it("adjusts guest clockScale toward target host queue depth", () => {

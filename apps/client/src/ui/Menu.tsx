@@ -1,10 +1,10 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ABILITY_SLOTS, ARENA_IDS, BOT_DIFFICULTIES, arenas, getChampion, playableChampions, rules, type Ability, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
 import { ABILITY_ART, MODE_ART, PORTRAITS, TILES } from "./art.ts";
 import { HowToPlay } from "./HowToPlay.tsx";
-import { ABILITY_ICONS, CHAMPION_EMBLEMS, KEY_LABELS } from "./icons.ts";
+import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL, KEY_LABELS } from "./icons.ts";
 import { Lobby } from "./Lobby.tsx";
 import { RichText } from "./RichText.tsx";
 import { SoundToggle } from "./SoundToggle.tsx";
@@ -44,6 +44,25 @@ function abilityCost(a: Ability): string | null {
   return parts.length ? parts.join(", ") : null;
 }
 
+/** Shift is down: the EX modifier, in the menu as in a fight. Let go of when the window loses focus. */
+function useShiftHeld(): boolean {
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    // Typing a capital letter in a field (the room code) is not asking to see the EX versions.
+    const onKey = (e: KeyboardEvent) => setHeld(e.shiftKey && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement));
+    const off = () => setHeld(false);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKey);
+    window.addEventListener("blur", off);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+      window.removeEventListener("blur", off);
+    };
+  }, []);
+  return held;
+}
+
 /** Drawn icon when the pack has one, the line icon otherwise. */
 export function AbilityIcon({ icon }: { icon: string }) {
   const art = ABILITY_ART[icon];
@@ -71,10 +90,13 @@ function usePrevious(id: ChampionId): ChampionId | null {
  */
 export function Menu(p: Props) {
   const [slot, setSlot] = useState<AbilitySlot>("primary");
+  // As in a fight: with Shift held, a button that has an EX version shows that version.
+  const shift = useShiftHeld();
   const [help, setHelp] = useState(false);
   const c = getChampion(p.champion);
   const prev = usePrevious(p.champion);
-  const shown = c.abilities[slot] ?? c.abilities.primary;
+  const base = c.abilities[slot] ?? c.abilities.primary;
+  const shown = shift && base?.ex ? base.ex : base;
   const portrait = PORTRAITS[c.id];
   const leaving = prev ? PORTRAITS[prev] : undefined;
 
@@ -145,22 +167,26 @@ export function Menu(p: Props) {
               <div className="kit-row">
                 {ABILITY_SLOTS.map((s) => {
                   const a = c.abilities[s];
-                  return a ? (
-                    <div className={`kit-slot ${s}`} key={s}>
+                  if (!a) return null;
+                  // The version on the button right now: its EX with Shift held.
+                  const v = shift && a.ex ? a.ex : a;
+                  const state = a.ex ? (shift ? " has-ex ex-on" : " has-ex") : "";
+                  return (
+                    <div className={`kit-slot ${s}${state}`} key={s}>
                       <button
                         className="tile"
-                        aria-pressed={a === shown}
-                        aria-label={`${a.name}, ${KEY_LABELS[s]}`}
-                        style={{ "--c": a.color } as React.CSSProperties}
+                        aria-pressed={v === shown}
+                        aria-label={`${v.name}, ${a.ex && shift ? `${EX_KEY_LABEL} + ` : ""}${KEY_LABELS[s]}`}
+                        style={{ "--c": v.color } as React.CSSProperties}
                         onPointerEnter={() => setSlot(s)}
                         onFocus={() => setSlot(s)}
                         onClick={() => setSlot(s)}
                       >
-                        <AbilityIcon icon={a.icon} />
+                        <AbilityIcon icon={v.icon} />
                       </button>
                       <kbd>{KEY_LABELS[s]}</kbd>
                     </div>
-                  ) : null;
+                  );
                 })}
               </div>
               {/* A fixed four lines high, whatever the ability: the panel above does not jump as the pointer moves along the row. */}
@@ -170,6 +196,15 @@ export function Menu(p: Props) {
                   {abilityCost(shown) && <span className="cost"> · {abilityCost(shown)}</span>} — <RichText text={shown.description} />
                 </p>
               )}
+              {/* One quiet line under it, kept even when it is empty (the panel must not jump): a button's plain
+                  version says that it has another one. */}
+              <p className="kit-alt">
+                {shown && shown === base && base.ex && (
+                  <>
+                    Hold {EX_KEY_LABEL} for its EX version: <b>{base.ex.name}</b>.
+                  </>
+                )}
+              </p>
             </div>
           </div>
         </section>
