@@ -5,7 +5,8 @@ import { joinRoom, type JsonValue, type Room } from "trystero";
 import type { ChatPacket, NetInput, PeerControlMessage, PingPacket } from "@smash/protocol";
 import type { GameSnapshot, KillCamPacket } from "./reconcile.ts";
 
-const APP_ID = "smash-arena-p2p-v1";
+/** v2: rooms can play co-op against bots (four player slots); a v1 client would read such a match as a duel. */
+const APP_ID = "smash-arena-p2p-v2";
 /** SCTP channel id for unreliable/unordered fast input (high id avoids trystero's auto-assigned data channel). */
 const FAST_INPUT_CHANNEL_ID = 100;
 /** Number of most recent inputs bundled into each unreliable packet to absorb packet loss without HoL blocking. */

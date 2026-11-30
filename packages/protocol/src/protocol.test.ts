@@ -5,6 +5,8 @@ import {
   decode,
   encode,
   generateRoomCode,
+  isBotDifficulty,
+  isOnlineMode,
   isRoomCode,
   resolvePeerRole,
   sanitizeNetInput,
@@ -12,6 +14,16 @@ import {
 } from "./index.ts";
 
 describe("protocol", () => {
+  it("knows the room modes and the bot difficulties", () => {
+    expect(isOnlineMode("duel")).toBe(true);
+    expect(isOnlineMode("coop")).toBe(true);
+    expect(isOnlineMode("ffa")).toBe(false);
+    expect(isOnlineMode(undefined)).toBe(false);
+    expect(isBotDifficulty("hard")).toBe(true);
+    expect(isBotDifficulty("insane")).toBe(false);
+  });
+
+
   it("round-trips messages", () => {
     const msg: ClientMessage = { t: "pick", champion: "grakk" };
     expect(decode<ClientMessage>(encode(msg))).toEqual(msg);

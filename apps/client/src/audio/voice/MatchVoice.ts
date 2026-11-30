@@ -1,7 +1,7 @@
 // The voices of one match: feeds the simulation's events through MatchCues and hands the cues to the director,
 // telling it whose champion speaks and where from.
 
-import { championOfTeam, champions, type MatchState, type SimEvent } from "@smash/sim";
+import { championOfSlot, champions, type MatchState, type SimEvent } from "@smash/sim";
 import type { PlayOptions } from "../AudioEngine.ts";
 import { VOICE_RULES } from "./events.ts";
 import { MatchCues, type VoiceCue } from "./matchCues.ts";
@@ -22,14 +22,15 @@ export class MatchVoice {
   private readonly told = new Map<string, number>();
   private readonly unseen: Unseen;
   private readonly director: VoiceDirector;
-  private readonly viewerTeam: 0 | 1;
+  /** The player slot the match is watched from: its champion's lines are the player's own. */
+  private readonly viewerSlot: number;
   private readonly place: PlaceSound;
   private latest: MatchState;
 
-  constructor(director: VoiceDirector, state: MatchState, viewerTeam: 0 | 1, place: PlaceSound, unseen: Unseen = () => false) {
+  constructor(director: VoiceDirector, state: MatchState, viewerSlot: number, place: PlaceSound, unseen: Unseen = () => false) {
     this.unseen = unseen;
     this.director = director;
-    this.viewerTeam = viewerTeam;
+    this.viewerSlot = viewerSlot;
     this.place = place;
     this.latest = state;
     // A new match: whatever was being said (the menu's line, the last match's) stops.
@@ -54,7 +55,7 @@ export class MatchVoice {
   }
 
   private speak(cues: readonly VoiceCue[]): void {
-    const me = championOfTeam(this.latest, this.viewerTeam).id;
+    const me = championOfSlot(this.latest, this.viewerSlot).id;
     const tick = this.latest.tick;
     for (const [key, at] of this.told) if (at < tick - REMEMBER_TICKS) this.told.delete(key);
     for (const c of cues) {
