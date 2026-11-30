@@ -50,8 +50,10 @@ describe("match voice cues", () => {
   });
 
   it("a kill: the victim's last words, and a line for the champion whose hit it was", () => {
-    const { pyra, grakk, play } = scene();
+    const { state, pyra, grakk, play } = scene();
     grakk.hp = 5;
+    // Brought this low a moment ago, not left alone at it (that would be his low-health moment).
+    grakk.lastHurtAt = state.roundTime;
     const cues = play("primary", (events) => events.some((e) => e.t === "death"));
     expect(said(cues, grakk)).toEqual(["death"]);
     expect(said(cues, pyra)).toContain("kill");
@@ -84,20 +86,45 @@ describe("match voice cues", () => {
     expect(said(cues, pyra)).toEqual(["companion"]);
   });
 
-  it("low health is said once, on the hit that crosses the mark", () => {
+  it("low health: nearly dead, left alone for a moment, and an enemy still has half its health", () => {
+    const { state, pyra, cues } = scene();
+    const { self, quiet } = VOICE_MIX.lowHealth;
+    const read = () => said(cues.read([], state), pyra);
+    pyra.hp = pyra.maxHp * self - 1;
+    // Just hit: no breath to say it.
+    pyra.lastHurtAt = state.roundTime;
+    expect(read()).toEqual([]);
+    state.roundTime += quiet - 0.5;
+    expect(read()).toEqual([]);
+    state.roundTime += 1;
+    expect(read()).toEqual(["lowHealth"]);
+    // Said as the moment begins, not for as long as it lasts.
+    expect(read()).toEqual([]);
+    // Hit again and left alone again: it is a new moment.
+    pyra.lastHurtAt = state.roundTime;
+    expect(read()).toEqual([]);
+    state.roundTime += quiet + 0.5;
+    expect(read()).toEqual(["lowHealth"]);
+  });
+
+  it("low health is not said by a champion that is not losing, not that low, or dead", () => {
     const { state, pyra, grakk, cues } = scene();
-    const mark = pyra.maxHp * VOICE_MIX.lowHealth;
-    pyra.hp = mark + 20;
-    expect(cues.read([damage(pyra, grakk.id, 10)], state)).toEqual([]);
-    // Two hits in one tick cross it together.
-    pyra.hp = mark - 4;
-    expect(said(cues.read([damage(pyra, grakk.id, 12), damage(pyra, grakk.id, 12)], state), pyra)).toEqual(["lowHealth"]);
-    pyra.hp = mark - 14;
-    expect(cues.read([damage(pyra, grakk.id, 10)], state)).toEqual([]);
-    // The hit that kills is not a close call.
+    const { self, quiet, enemy } = VOICE_MIX.lowHealth;
+    const read = () => said(cues.read([], state), pyra);
+    pyra.lastHurtAt = state.roundTime;
+    state.roundTime += quiet + 1;
+    // The only enemy is under half of its health: an even fight.
+    pyra.hp = pyra.maxHp * self - 1;
+    grakk.hp = grakk.maxHp * enemy - 1;
+    expect(read()).toEqual([]);
+    grakk.hp = grakk.maxHp;
+    pyra.hp = pyra.maxHp * self + 1;
+    expect(read()).toEqual([]);
     pyra.hp = 0;
     pyra.dead = true;
-    expect(said(cues.read([damage(pyra, grakk.id, 30)], state), pyra)).toEqual([]);
+    expect(read()).toEqual([]);
+    // The enemy that is ahead says nothing either.
+    expect(said(cues.read([], state), grakk)).toEqual([]);
   });
 
   it("a full energy bar is announced once each time it fills", () => {

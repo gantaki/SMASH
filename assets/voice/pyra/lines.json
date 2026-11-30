@@ -6,210 +6,246 @@
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "seconds": 2.17,
-      "heard": "Let's turn up the heat."
+      "heard": "Let's turn up the heat.",
+      "pitch": 254
     },
     "select_2": {
       "text": "[amused] Someone is about to get burned.",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "seconds": 2.46,
-      "heard": "Someone is about to get burned."
+      "heard": "Someone is about to get burned.",
+      "pitch": 184
     },
     "select_3": {
       "text": "[calm, confident] Stand back, and watch.",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "seconds": 2.19,
-      "heard": "Stand back and watch."
+      "heard": "Stand back and watch.",
+      "pitch": 198
     },
     "intro_1": {
       "text": "[cold, amused] Keep your distance. I insist.",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "seconds": 3.37,
-      "heard": "Keep your distance. I insist."
+      "heard": "Keep your distance. I insist.",
+      "pitch": 200
     },
     "intro_2": {
       "text": "[confident] I'll make this quick. And bright.",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "seconds": 2.69,
-      "heard": "I'll make this quick and bright."
+      "heard": "I'll make this quick and bright.",
+      "pitch": 242
     },
     "intro_3": {
       "text": "[teasing] Do try not to stand still.",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "seconds": 1.93,
-      "heard": "Do try not to stand still."
+      "heard": "Do try not to stand still.",
+      "pitch": 216
     },
     "ultimate_1": {
-      "text": "[shouting] Look up!",
+      "text": "[low, commanding, powerful] Look up!",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
-      "seconds": 0.97,
+      "tempo": 1.15,
+      "seconds": 1.25,
+      "pitch": 216,
       "heard": "Look up."
     },
     "ultimate_2": {
-      "text": "[shouting] The sky is falling!",
+      "text": "[low, menacing, booming] Burn it all!",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
-      "seconds": 2.61,
-      "heard": "The sky is falling."
+      "tempo": 1.15,
+      "seconds": 1.25,
+      "pitch": 213,
+      "heard": "Burn it all."
     },
     "ultimate_3": {
-      "text": "[shouting] Burn it all!",
+      "text": "[low, thunderous, commanding] Rain fire!",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
-      "seconds": 1.18,
-      "heard": "Burn it all."
+      "tempo": 1.15,
+      "seconds": 1.25,
+      "pitch": 235,
+      "heard": "Rain fire."
     },
     "energyFull_1": {
       "text": "[eager] Oh, this one is going to hurt.",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "seconds": 2.53,
-      "heard": "Oh, this one is going to hurt."
+      "heard": "Oh, this one is going to hurt.",
+      "pitch": 195
     },
     "energyFull_2": {
       "text": "[low, dangerous] The sky is ready.",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "seconds": 2.27,
-      "heard": "The sky is ready."
+      "heard": "The sky is ready.",
+      "pitch": 176
     },
     "energyFull_3": {
       "text": "[excited] I'm burning to begin.",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "seconds": 2.04,
-      "heard": "I'm burning to begin."
+      "heard": "I'm burning to begin.",
+      "pitch": 242
     },
     "kill_1": {
       "text": "[satisfied] Ashes. As promised.",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "seconds": 2.8,
-      "heard": "Ashes, as promised."
+      "heard": "Ashes, as promised.",
+      "pitch": 208
     },
     "kill_2": {
       "text": "[dry, amused] Too slow. And far too flammable.",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "seconds": 3.4,
-      "heard": "Too slow and far too flammable."
+      "heard": "Too slow and far too flammable.",
+      "pitch": 205
     },
     "kill_3": {
       "text": "[mocking] And that is why you keep moving.",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "seconds": 3.13,
-      "heard": "And that is why you keep moving."
+      "heard": "And that is why you keep moving.",
+      "pitch": 205
     },
     "death_1": {
-      "text": "[gasping, in pain] No... not like this!",
+      "text": "[low, scornful, strained] You got lucky.",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
-      "seconds": 3.79,
-      "heard": "Ugh, no, not like this."
+      "seconds": 1.88,
+      "pitch": 208,
+      "heard": "You got lucky."
     },
     "death_2": {
-      "text": "[weak, fading] The fire... goes out...",
+      "text": "[low, cold, defiant] This changes nothing.",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
-      "seconds": 3.71,
-      "heard": "The fire goes out."
+      "seconds": 2.09,
+      "pitch": 188,
+      "heard": "This changes nothing."
     },
     "death_3": {
-      "text": "[weak, in pain] Impossible...",
+      "text": "[low, venomous, fading] You will burn for this.",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
-      "seconds": 1.65,
-      "heard": "Impossible."
+      "seconds": 2.19,
+      "pitch": 186,
+      "heard": "You will burn for this."
     },
     "victory_1": {
       "text": "[satisfied] Nothing left but smoke.",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "seconds": 2.59,
-      "heard": "Nothing left but smoke."
+      "heard": "Nothing left but smoke.",
+      "pitch": 246
     },
     "victory_2": {
       "text": "[amused] Was that everyone? Pity.",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "seconds": 2.32,
-      "heard": "Was that everyone? Pity."
+      "heard": "Was that everyone? Pity.",
+      "pitch": 258
     },
     "victory_3": {
       "text": "[smug] I did tell you to keep your distance.",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "seconds": 2.59,
-      "heard": "I did tell you to keep your distance."
+      "heard": "I did tell you to keep your distance.",
+      "pitch": 200
     },
     "slam_1": {
       "text": "[sharp, mocking] Mind the wall!",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "seconds": 1.96,
-      "heard": "Mind the wall."
+      "heard": "Mind the wall.",
+      "pitch": 250
     },
     "slam_2": {
       "text": "[commanding] Back off!",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "seconds": 1.38,
-      "heard": "Back off."
+      "heard": "Back off.",
+      "pitch": 281
     },
     "slam_3": {
       "text": "[amused] Walls hurt, don't they?",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "seconds": 2.19,
-      "heard": "Walls hurt, don't they?"
+      "heard": "Walls hurt, don't they?",
+      "pitch": 211
     },
     "companion_1": {
-      "text": "[commanding] Wisp, light them up!",
+      "text": "[low, sharp, commanding] Light them up!",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
-      "seconds": 1.8,
-      "heard": "Wisp, light them up."
+      "tempo": 1.1,
+      "seconds": 1.2,
+      "pitch": 258,
+      "heard": "Light them up."
     },
     "companion_2": {
-      "text": "[fondly] Go on, little spark.",
+      "text": "[low, sharp, commanding] Burn them!",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
-      "seconds": 2.59,
-      "heard": "Go on, little spark."
+      "tempo": 1.1,
+      "seconds": 0.71,
+      "pitch": 254,
+      "heard": "Burn them."
     },
     "companion_3": {
-      "text": "[sharp] Wisp! There!",
+      "text": "[low, sharp, commanding] Get them!",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
-      "seconds": 2.32,
-      "heard": "Wisp, there."
+      "tempo": 1.1,
+      "seconds": 0.84,
+      "pitch": 184,
+      "heard": "Get them."
     },
     "lowHealth_1": {
-      "text": "[strained, breathless] Too close... far too close!",
+      "text": "[low, cold, scornful] Is that all you have?",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
-      "seconds": 3.71,
-      "heard": "Uh, too close. Far too close."
+      "seconds": 2.19,
+      "pitch": 190,
+      "heard": "Is that all you have?"
     },
     "lowHealth_2": {
-      "text": "[defiant, breathless] I am not finished!",
+      "text": "[low, dangerous] I am not finished with you.",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
-      "seconds": 2.27,
-      "heard": "I am not finished."
+      "seconds": 2.69,
+      "pitch": 193,
+      "heard": "I am not finished with you."
     },
     "lowHealth_3": {
-      "text": "[through gritted teeth] Still burning!",
+      "text": "[low, haughty, amused] Enjoy it while it lasts.",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
-      "seconds": 2.56,
-      "heard": "Still burning."
+      "seconds": 2.12,
+      "pitch": 203,
+      "heard": "Enjoy it while it lasts."
     }
   }
 }

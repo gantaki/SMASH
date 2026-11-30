@@ -1,20 +1,25 @@
 import type { VoicePack } from "../packs.ts";
 
-// Pyra: a fire mage who keeps her distance and punishes where the enemy stands. Poised, dry, a little superior;
-// she never raises her voice except to call the meteor down. Square brackets are delivery tags for the speech model.
+// Pyra: a fire mage who keeps her distance and punishes where the enemy stands. Sure of herself and always a little
+// haughty, also when she is losing: she fights to the end and never pleads, whines or panics. Nearly dead she is
+// scornful; dying, she is contemptuous. Power is a low, commanding voice, never a scream.
+// Square brackets are delivery tags for the speech model. "shouting" and the like send this voice up to twice its
+// pitch (`maxPitch` rejects such a take): ask for "low" and "commanding" where a line has to hit hard.
 export const pyraVoice: VoicePack = {
   champion: "pyra",
-  tts: { voice: "Eliza", voiceId: "4qGY1svUBZLI7l8Ei9WW", model: "eleven_v3" },
+  // Her spoken lines sit at 180-280 Hz.
+  tts: { voice: "Eliza", voiceId: "4qGY1svUBZLI7l8Ei9WW", model: "eleven_v3", maxPitch: 300 },
+  tempo: { ultimate: 1.15, companion: 1.1 },
   lines: {
     select: ["[confident] Let's turn up the heat.", "[amused] Someone is about to get burned.", "[calm, confident] Stand back, and watch."],
     intro: ["[cold, amused] Keep your distance. I insist.", "[confident] I'll make this quick. And bright.", "[teasing] Do try not to stand still."],
-    ultimate: ["[shouting] Look up!", "[shouting] The sky is falling!", "[shouting] Burn it all!"],
+    ultimate: ["[low, commanding, powerful] Look up!", "[low, menacing, booming] Burn it all!", "[low, thunderous, commanding] Rain fire!"],
     energyFull: ["[eager] Oh, this one is going to hurt.", "[low, dangerous] The sky is ready.", "[excited] I'm burning to begin."],
     kill: ["[satisfied] Ashes. As promised.", "[dry, amused] Too slow. And far too flammable.", "[mocking] And that is why you keep moving."],
-    death: ["[gasping, in pain] No... not like this!", "[weak, fading] The fire... goes out...", "[weak, in pain] Impossible..."],
+    death: ["[low, scornful, strained] You got lucky.", "[low, cold, defiant] This changes nothing.", "[low, venomous, fading] You will burn for this."],
     victory: ["[satisfied] Nothing left but smoke.", "[amused] Was that everyone? Pity.", "[smug] I did tell you to keep your distance."],
     slam: ["[sharp, mocking] Mind the wall!", "[commanding] Back off!", "[amused] Walls hurt, don't they?"],
-    companion: ["[commanding] Wisp, light them up!", "[fondly] Go on, little spark.", "[sharp] Wisp! There!"],
-    lowHealth: ["[strained, breathless] Too close... far too close!", "[defiant, breathless] I am not finished!", "[through gritted teeth] Still burning!"],
+    companion: ["[low, sharp, commanding] Light them up!", "[low, sharp, commanding] Burn them!", "[low, sharp, commanding] Get them!"],
+    lowHealth: ["[low, cold, scornful] Is that all you have?", "[low, dangerous] I am not finished with you.", "[low, haughty, amused] Enjoy it while it lasts."],
   },
 };

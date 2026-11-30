@@ -48,7 +48,7 @@ describe("voice packs", () => {
 
       it("every line has its recording, made from the text as it is now", () => {
         const dir = join(ASSETS, id);
-        const sidecar = JSON.parse(readFileSync(join(dir, "lines.json"), "utf8")) as { lines: Record<string, { text: string; voiceId: string; model: string }> };
+        const sidecar = JSON.parse(readFileSync(join(dir, "lines.json"), "utf8")) as { lines: Record<string, { text: string; voiceId: string; model: string; seconds: number }> };
         const expected = new Set<string>();
         for (const event of VOICE_EVENTS) {
           (pack.lines[event] ?? []).forEach((line, i) => {
@@ -57,6 +57,9 @@ describe("voice packs", () => {
             expect(existsSync(join(dir, `${name}.mp3`)), `${name}.mp3 is missing: run pnpm voice:gen ${id}`).toBe(true);
             // A text edited after its recording was made: the recording says the old words.
             expect(sidecar.lines[name], `${name} is stale: run pnpm voice:gen ${id}`).toMatchObject({ text: line, voiceId: pack.tts.voiceId, model: pack.tts.model });
+            // A bark that outlasts its moment: take it again (pnpm voice:gen ... --force) or shorten the line.
+            const max = VOICE_RULES[event].maxSeconds;
+            if (max !== undefined) expect(sidecar.lines[name]!.seconds, `${name} is longer than ${event} allows`).toBeLessThanOrEqual(max);
           });
         }
         const onDisk = readdirSync(dir).filter((f) => f.endsWith(".mp3"));

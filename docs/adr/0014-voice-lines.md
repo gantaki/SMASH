@@ -34,8 +34,11 @@ choose between them; and a line that is said every time its moment comes round i
    Lines keep their pitch in the kill cam's slow motion (the sound effects are pitched down there).
 6. **Recordings are generated, and the repository can tell when they are stale.** `pnpm voice:gen`
    (`tools/voice/generate.ts`) turns the texts into files with ElevenLabs text to speech, post-processes them like the
-   sound effects and transcribes each take back as a check. `lines.json` next to the files records the text each was
-   made from; `voice.test.ts` fails when a line has no recording or the recording says an older text.
+   sound effects and holds each take to what can be measured: its words (transcribed back), its register (median
+   pitch under the pack's ceiling: a synthetic voice asked to shout doubles its pitch and stops being the character),
+   its length (an event's `maxSeconds`) and its start. A take that fails is generated again. `lines.json` next to the
+   files records the text each was made from; `voice.test.ts` fails when a line has no recording, the recording says
+   an older text, or it is longer than its event allows.
 7. **A pack may leave an event out** (that champion is silent on it), but an event it voices has at least three lines.
 
 ## Consequences
@@ -43,7 +46,7 @@ choose between them; and a line that is said every time its moment comes round i
 - A new champion's voice is one pack file and one command. A new moment is an id, a rule, a trigger and its lines.
 - Files are named by position (`kill_2`): removing a line from the middle of a list makes the tool generate the ones
   after it again. Accepted for texts that read as plain arrays; if hand-picked takes become precious, lines get ids.
-- The test voiceover is synthetic and unlistened-to by anyone but its author's transcript check. Whether a line is
+- The test voiceover is synthetic, and the generator's checks only keep measurable failures out. Whether a line is
   acted well, and whether Eliza is Pyra's voice at all, is the owner's call after hearing it in a fight.
 - Not built yet: a voice volume slider or a "voices off" setting (the `voice` bus is where it would go), subtitles
   (`lineText` gives a line's words without its tags), wordless efforts (grunts on a hit), lines addressed to a

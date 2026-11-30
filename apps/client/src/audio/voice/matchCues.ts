@@ -18,6 +18,8 @@ export class MatchCues {
   private readonly lastHitBy = new Map<number, { source: number; tick: number }>();
   /** Champions whose energy bar was full when last looked at. */
   private readonly full = new Set<number>();
+  /** Champions that were nearly dead, behind and left alone (the `lowHealth` moment) when last looked at. */
+  private readonly low = new Set<number>();
 
   /** The match begins. */
   start(state: MatchState): VoiceCue[] {
@@ -38,8 +40,6 @@ export class MatchCues {
       const by = champion(hit.source);
       return by && !by.dead && by.team !== victim.team ? by : undefined;
     };
-    /** Health each champion lost in this batch. */
-    const lost = new Map<number, number>();
 
     for (const e of events) {
       switch (e.t) {
@@ -52,7 +52,6 @@ export class MatchCues {
         }
         case "damage": {
           if (e.targetKind !== "champion") break;
-          lost.set(e.target, (lost.get(e.target) ?? 0) + e.amount);
           if (e.source >= 0 && e.source !== e.target) this.lastHitBy.set(e.target, { source: e.source, tick: state.tick });
           break;
         }
@@ -85,11 +84,19 @@ export class MatchCues {
       }
     }
 
-    for (const u of champions(state)) {
-      // Hurt across the low-health mark in this batch, and still standing.
-      const mark = u.maxHp * VOICE_MIX.lowHealth;
-      const hurt = lost.get(u.id) ?? 0;
-      if (hurt > 0 && !u.dead && u.hp > 0 && u.hp <= mark && u.hp + hurt > mark) out.push(cue(u, "lowHealth"));
+    const all = champions(state);
+    const { self, quiet, enemy } = VOICE_MIX.lowHealth;
+    for (const u of all) {
+      // Nearly dead, well behind, and nobody has hit her for a moment: said as the moment begins.
+      const low =
+        state.phase === "fight" &&
+        !u.dead &&
+        u.hp <= u.maxHp * self &&
+        state.roundTime - u.lastHurtAt >= quiet &&
+        all.some((o) => o.team !== u.team && !o.dead && o.hp >= o.maxHp * enemy);
+      if (low && !this.low.has(u.id)) out.push(cue(u, "lowHealth"));
+      if (low) this.low.add(u.id);
+      else this.low.delete(u.id);
 
       const full = !u.dead && u.energy >= rules.energy.max;
       if (full && !this.full.has(u.id)) out.push(cue(u, "energyFull"));

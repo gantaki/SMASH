@@ -17,7 +17,14 @@ export interface VoicePack {
     model: string;
     /** The model's voice settings (stability and the like), when its defaults do not fit. */
     settings?: Readonly<Record<string, number | boolean>>;
+    /**
+     * Median pitch, Hz, above which a take is not this character any more and is generated again: a voice asked to
+     * shout climbs out of its register (a grown woman at twice her pitch sounds like a child).
+     */
+    maxPitch?: number;
   };
+  /** Events whose recordings are sped up by this factor after generation (pitch kept): barks said faster than the voice speaks. */
+  tempo?: Partial<Record<VoiceEvent, number>>;
   /** Manifest volume of this champion's lines, when the common one does not fit the voice. */
   volume?: number;
   /**
