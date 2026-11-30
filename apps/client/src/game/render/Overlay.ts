@@ -6,7 +6,7 @@
 
 import * as THREE from "three";
 import { healthBlocks, rules } from "@smash/content";
-import { statusStrength, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
+import { centerIncome, statusStrength, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
 import { BlockBar } from "./blockBar.ts";
 import { unitTag } from "./statusTags.ts";
 
@@ -23,7 +23,9 @@ interface Bar {
   el: HTMLElement;
   /** The health, in equal blocks (healthBlocks); a champion's also shows its shield after the health. */
   health: BlockBar;
-  energy?: HTMLElement;
+  /** A champion's energy, in parts of one command's cost; its element is lit while it charges on the dais and when it is full. */
+  energy?: BlockBar;
+  energyEl?: HTMLElement;
   cast?: HTMLElement;
   castFill?: HTMLElement;
   /** The unit's name; a status tag takes its place while there is one. */
@@ -74,10 +76,11 @@ export class Overlay {
       (tag ? `<div class="tag" hidden><span></span><div><i></i></div></div>` : "") +
       (name ? `<b></b>` : "") +
       `<div class="tr"></div>` +
-      (full ? `<div class="en" style="--parts:${rules.energy.max / rules.energy.commandCost}"><i></i></div><div class="cast"><i></i></div>` : "");
+      (full ? `<div class="en"></div><div class="cast"><i></i></div>` : "");
     this.root.appendChild(el);
     const q = (s: string) => el.querySelector<HTMLElement>(s) ?? undefined;
-    const bar: Bar = { el, health: new BlockBar(q(".tr")!, full), energy: q(".en i"), cast: q(".cast"), castFill: q(".cast i"), name: q("b") };
+    const bar: Bar = { el, health: new BlockBar(q(".tr")!, full), energyEl: q(".en"), cast: q(".cast"), castFill: q(".cast i"), name: q("b") };
+    if (bar.energyEl) bar.energy = new BlockBar(bar.energyEl, false);
     if (bar.name) bar.name.textContent = name;
     if (tag) bar.tag = { el: q(".tag")!, word: q(".tag span")!, fill: q(".tag i")!, shown: "" };
     return bar;
@@ -149,7 +152,12 @@ export class Overlay {
       bar.health.update(u.hp, u.kind === "champion" ? statusStrength(u, "shield") : 0, u.maxHp, healthBlocks(u.maxHp));
       if (bar.tag) this.drawTag(bar, bar.tag, u);
       if (u.kind !== "champion") continue;
-      if (bar.energy) bar.energy.style.width = `${(u.energy / rules.energy.max) * 100}%`;
+      if (bar.energy && bar.energyEl) {
+        bar.energy.update(u.energy, 0, rules.energy.max, rules.energy.max / rules.energy.commandCost);
+        const charged = u.energy >= rules.energy.max;
+        bar.energyEl.classList.toggle("full", charged);
+        bar.energyEl.classList.toggle("charging", !charged && centerIncome(state, u) > 0);
+      }
       if (bar.cast && bar.castFill) {
         bar.cast.style.visibility = u.cast ? "visible" : "hidden";
         if (u.cast) bar.castFill.style.width = `${(1 - u.cast.time / u.cast.total) * 100}%`;

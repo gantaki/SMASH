@@ -1,10 +1,12 @@
-// In-match HUD: score, clock, vitals, ability slots, centre message. Plain DOM, updated every frame.
+// In-match HUD: round wins and clock, the two teams' frames (portrait, health, an ally's energy), ability slots,
+// centre message. A champion's own health and energy are read over its head (Overlay.ts), as in Battlerite: there is
+// no bar at the bottom of the screen. Plain DOM, updated every frame.
 
-import { ABILITY_SLOTS, ENERGY_TICK, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
+import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
 import { abilityBlocker, centerIncome, statusStrength, type ChampionUnit, type MatchState } from "@smash/sim";
-import { ABILITY_ART } from "../ui/art.ts";
+import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
-import { ABILITY_ICONS, EX_KEY_LABEL, KEY_LABELS } from "../ui/icons.ts";
+import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL, KEY_LABELS } from "../ui/icons.ts";
 
 /**
  * Motes of light around the ultimate's slot while it is ready: where each starts (% of the box around the slot), how
@@ -33,13 +35,26 @@ interface SlotView {
   blocker: StatusId | null;
 }
 
+/** One champion's frame at the side of the screen: what is in the DOM now, so a frame writes only what changed. */
+interface Frame {
+  id: number;
+  el: HTMLElement;
+  health: BlockBar;
+  /** Allies only: the enemy's bar is not the viewer's to plan with at a glance (it is over their head). */
+  energy: BlockBar | null;
+  num: HTMLElement;
+  shown: string;
+}
+
+const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
 export class Hud {
+  private readonly frames: Frame[] = [];
   private readonly slots = new Map<AbilitySlot, SlotView>();
   private readonly q: <T extends HTMLElement = HTMLElement>(s: string) => T;
   private messageTime = 0;
   private lastClock = "";
   private lastScore = "";
-  private lastVitals = "";
   private wasFull = false;
   /** Fired once each time the energy bar fills up. */
   onEnergyFull: (() => void) | null = null;
@@ -50,11 +65,27 @@ export class Hud {
     enemy: ChampionUnit,
     private readonly training: boolean,
     private readonly online = false,
-    /** Names for the two sides of the scoreboard (2v2); by default the two champions. */
-    sides?: [string, string],
+    /** Every champion of the match: each gets a frame, the viewer's team on the left (the viewer first), the other on the right. */
+    champs: readonly ChampionUnit[] = [me, enemy],
   ) {
     const champ = getChampion(me.champion);
-    const foe = getChampion(enemy.champion);
+    const frameHtml = (u: ChampionUnit): string => {
+      const c = getChampion(u.champion);
+      const ally = u.team === me.team;
+      const tile = TILES[u.champion];
+      const face = tile ? `<img src="${tile}" alt="" draggable="false">` : `<svg viewBox="0 0 48 48" aria-hidden="true">${CHAMPION_EMBLEMS[u.champion] ?? ""}</svg>`;
+      const name = esc(c.name) + (u.controller === "bot" ? " · bot" : "");
+      return `<div class="frame${u.id === me.id ? " you" : ""}" data-unit="${u.id}">
+        <b>${name}</b><div class="face">${face}</div>
+        <div class="fhp"><div class="blks"></div><span></span></div>${ally ? `<div class="fen"><div class="blks"></div></div>` : ""}</div>`;
+    };
+    const team = (mine: boolean): string =>
+      champs
+        // The training dummy gets no frame: the range's own panel stands on that side and shows what it takes.
+        .filter((u) => (u.team === me.team) === mine && u.controller !== "dummy")
+        .sort((a, b) => Number(b.id === me.id) - Number(a.id === me.id))
+        .map(frameHtml)
+        .join("");
     const slotHtml = ABILITY_SLOTS.filter((s) => champ.abilities[s])
       .map((s) => {
         const a = champ.abilities[s]!;
@@ -73,22 +104,29 @@ export class Hud {
       : `${EX_KEY_LABEL} + key EX · C cancel wind-up · Esc or P pause · M sound · Enter chat`;
     root.innerHTML = `
       <div class="top">
-        <div class="side me"><b>${sides ? sides[0] : champ.name}</b><span class="pips" data-team="${me.team}"></span></div>
+        <div class="side me"><span class="pips" data-team="${me.team}"></span></div>
         <div class="mid"><div class="rnd"></div><div class="clock">0:00</div></div>
-        <div class="side foe"><span class="pips" data-team="${enemy.team}"></span><b>${sides ? sides[1] : foe.name + (enemy.controller === "bot" ? " · bot" : "")}</b></div>
+        <div class="side foe"><span class="pips" data-team="${enemy.team}"></span></div>
       </div>
+      <div class="team me">${team(true)}</div>
+      <div class="team foe">${team(false)}</div>
       <div class="msg"></div>
       <div class="dock">
-        <div class="vitals">
-          <div class="vbar hp"><div class="blks"></div><span></span></div>
-          <div class="vbar en" style="--ticks:${rules.energy.commandCost / ENERGY_TICK}"><div class="blks"></div></div>
-        </div>
         <div class="slots">${slotHtml}</div>
         <div class="hint">${hint}</div>
       </div>`;
     this.q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
-    this.health = new BlockBar(this.q(".vbar.hp .blks"), true);
-    this.energy = new BlockBar(this.q(".vbar.en .blks"), false);
+    for (const el of root.querySelectorAll<HTMLElement>(".frame")) {
+      const en = el.querySelector<HTMLElement>(".fen .blks");
+      this.frames.push({
+        id: Number(el.dataset.unit),
+        el,
+        health: new BlockBar(el.querySelector<HTMLElement>(".fhp .blks")!, true),
+        energy: en ? new BlockBar(en, false) : null,
+        num: el.querySelector<HTMLElement>(".fhp span")!,
+        shown: "",
+      });
+    }
     for (const el of root.querySelectorAll<HTMLElement>(".slot")) {
       this.slots.set(el.dataset.slot as AbilitySlot, { el, text: el.querySelector<HTMLElement>(".cdt")!, last: "", blocker: null });
     }
@@ -127,26 +165,31 @@ export class Hud {
     this.messageTime = seconds;
   }
 
-  /** The health in equal blocks, as over the units (Overlay.ts), and the energy in parts of one command's cost. */
-  private readonly health: BlockBar;
-  private readonly energy: BlockBar;
 
   /** `exHeld`: the EX modifier is down, so the slots that would play their EX version show it. */
   update(state: MatchState, me: ChampionUnit, dt: number, exHeld = false): void {
     const champ = getChampion(me.champion);
-    // As over the units (Overlay.ts): a shield is a white stretch after the health.
-    const shield = statusStrength(me, "shield");
-    this.health.update(me.hp, shield, me.maxHp, healthBlocks(me.maxHp));
-    const vitals = `${Math.ceil(me.hp)} / ${me.maxHp}${shield > 0 ? `  +${Math.ceil(shield)} shield` : ""}`;
-    if (vitals !== this.lastVitals) {
-      this.q(".vbar.hp span").textContent = vitals;
-      this.lastVitals = vitals;
+    // The frames: the same bars as over the units (Overlay.ts), with the health as a number. A fallen champion's
+    // frame goes dark. An enemy's health is shown here even while the fog hides the enemy: the frame says how the
+    // round stands, not where anyone is.
+    for (const f of this.frames) {
+      const u = state.units.find((x) => x.id === f.id);
+      if (u?.kind !== "champion") continue;
+      f.health.update(u.hp, statusStrength(u, "shield"), u.maxHp, healthBlocks(u.maxHp));
+      const shown = u.dead ? "" : String(Math.ceil(u.hp));
+      if (shown !== f.shown) {
+        f.num.textContent = shown;
+        f.shown = shown;
+      }
+      f.el.classList.toggle("dead", u.dead);
+      if (!f.energy) continue;
+      f.energy.update(u.energy, 0, rules.energy.max, rules.energy.max / rules.energy.commandCost);
+      const charged = u.energy >= rules.energy.max;
+      f.el.classList.toggle("full", charged);
+      // Charging on the dais (rules.energy.center): the bar is lit a little for as long as it lasts.
+      f.el.classList.toggle("charging", !charged && !u.dead && centerIncome(state, u) > 0);
     }
     const full = me.energy >= rules.energy.max;
-    this.energy.update(me.energy, 0, rules.energy.max, rules.energy.max / rules.energy.commandCost);
-    this.q(".vbar.en").classList.toggle("full", full);
-    // Charging on the dais (rules.energy.center): the bar is lit a little for as long as it lasts.
-    this.q(".vbar.en").classList.toggle("charging", !full && !me.dead && centerIncome(state, me) > 0);
     if (full && !this.wasFull) {
       this.burst();
       this.onEnergyFull?.();

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, BLURB_MAX_LENGTH, DESCRIPTION_MAX_LENGTH, ENERGY_TICK, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, surfaces, type Ability, type OnHit, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, BLURB_MAX_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, surfaces, type Ability, type OnHit, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -335,9 +335,8 @@ describe("arena", () => {
       // Equal blocks, each close enough to HEALTH_BLOCK that "a block is about 50" stays true.
       expect(Math.abs(c.stats.hp / blocks - HEALTH_BLOCK) / HEALTH_BLOCK, c.id).toBeLessThan(0.15);
     }
-    // The energy bar's faint ticks cut a part of the bar into whole steps.
-    expect(Number.isInteger(rules.energy.commandCost / ENERGY_TICK)).toBe(true);
-    expect(rules.energy.commandCost / ENERGY_TICK).toBeGreaterThan(1);
+    // The energy bar is cut into whole parts of one command's cost.
+    expect(Number.isInteger(rules.energy.max / rules.energy.commandCost)).toBe(true);
   });
 
   it("only wood has health: crates and wooden barriers break, stone and concrete stand for the whole match", () => {

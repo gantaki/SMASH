@@ -59,15 +59,10 @@ export const HEALTH_BLOCK = 50;
  */
 export const healthBlocks = (maxHp: number): number => Math.max(1, Math.round(maxHp / HEALTH_BLOCK));
 
-/**
- * The energy bar is cut into parts of rules.energy.commandCost (what a command or an EX costs); inside a part, a
- * faint tick every this much energy, to see how far the next part is.
- */
-export const ENERGY_TICK = 5;
 
 export const rules: MatchRules = {
   tickRate: 60,
-  roundsToWin: 2,
+  roundsToWin: 3,
   countdown: 3,
   roundEndDelay: 2,
   inputBuffer: 0.25,

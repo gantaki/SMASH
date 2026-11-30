@@ -10,7 +10,7 @@ import type { Ability, Champion } from "./types.ts";
 export * from "./types.ts";
 export * from "./statuses.ts";
 export * from "./rich.ts";
-export { ENERGY_TICK, HEALTH_BLOCK, arena, healthBlocks, rules, defaultTuning } from "./arena.ts";
+export { HEALTH_BLOCK, arena, healthBlocks, rules, defaultTuning } from "./arena.ts";
 export { botDifficulty, BOT_DIFFICULTIES, training } from "./bots.ts";
 export { lab, surfaces } from "./lab.ts";
 export { arenas, ARENA_IDS, isArenaId, type ArenaId } from "./arenas.ts";

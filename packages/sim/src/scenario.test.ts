@@ -677,9 +677,11 @@ describe("melee and control", () => {
 });
 
 describe("rounds", () => {
-  it("ends the round when a champion dies and the match at two wins", () => {
+  it("ends the round when a champion dies and the match at the wins it takes (rules.roundsToWin)", () => {
     const s = scene();
-    for (let round = 1; round <= 2; round++) {
+    expect(rules.roundsToWin).toBe(3);
+    for (let round = 1; round <= rules.roundsToWin; round++) {
+      expect(s.state.phase).toBe("fight");
       s.b.hp = 1;
       setStatus(s.b, "burn", { time: 1, amount: 10, tick: 0 });
       const ev = s.run(0.2);
