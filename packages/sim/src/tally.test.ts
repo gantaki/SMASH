@@ -69,6 +69,8 @@ if (shot.kind !== "projectile" || !shot.magazine || fanfire.kind !== "projectile
   throw new Error("Tally's kit changed shape: these tests are written for a drum, a recoil, a buff paid with the drum, a volley and a mine");
 }
 const drum = shot.magazine;
+/** Seconds of the Overwind a round in the drum buys. */
+const perRound = overwind.spendsMagazine.perRound;
 const heat = drum.damage!;
 /** What a whole drum deals when every round lands. */
 const drumDamage = heat.reduce((sum, d) => sum + d, 0);
@@ -274,7 +276,6 @@ describe("The drum runs hotter as it empties", () => {
 
 describe("Overwind: the rounds left, fed to her spring", () => {
   const haste = overwind.status.find((st) => st.id === "haste")!;
-  const perRound = overwind.spendsMagazine.perRound;
 
   it("gives haste for every round in the drum, empties it and starts the reload", () => {
     const s = scene();
