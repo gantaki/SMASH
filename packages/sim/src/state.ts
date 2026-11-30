@@ -64,11 +64,15 @@ export interface PlayerInput {
   holdPrimary: boolean;
   /** Cancel key pressed this tick: aborts the current wind-up or channel. */
   cancel: boolean;
-  /** The EX modifier is held (Shift): this tick's presses ask for the EX version of their ability, where it has one. */
-  ex: boolean;
+  /**
+   * Those of this tick's presses that were made with the EX modifier held (Shift): they ask for the EX version of
+   * their ability, where it has one. Per press, not per tick: inputs are merged and replayed (online), and a press
+   * has to keep its own modifier through that.
+   */
+  ex: readonly AbilitySlot[];
 }
 
-export const emptyInput = (): PlayerInput => ({ move: { x: 0, z: 0 }, aim: { x: 0, z: 0 }, press: [], holdPrimary: false, cancel: false, ex: false });
+export const emptyInput = (): PlayerInput => ({ move: { x: 0, z: 0 }, aim: { x: 0, z: 0 }, press: [], holdPrimary: false, cancel: false, ex: [] });
 
 /** Knockback or pull in progress. */
 export interface Forced {

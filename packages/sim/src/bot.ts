@@ -131,7 +131,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const press = (slot: AbilitySlot, aim: Vec2, ex = false): PlayerInput => {
     input.press = [slot];
     input.aim = aim;
-    input.ex = ex;
+    input.ex = ex ? [slot] : [];
     return input;
   };
   /** The slot's EX version, when it has one and it can be started now. */
@@ -411,6 +411,12 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       input.aim = targetIsEnemy ? { x: b.x + ((to.x - b.x) / tl) * len, z: b.z + ((to.z - b.z) / tl) * len } : { ...b.aim };
       return input;
     }
+    if (a?.kind === "blink") {
+      // Where it goes was decided when it was pressed (away from a shot, or just short of the enemy): it stays there
+      // through the wind-up instead of following the target.
+      input.aim = { ...b.aim };
+      return input;
+    }
     if (a?.kind === "smash" && td > a.distance + a.radius + tgt.radius * 0.5 && companionPushOf(state, b, a)) {
       // The blow is for its own Boulder, the enemy being out of the maul's reach: it stays where it was aimed and
       // is not called off. The bot stands still for it, since the Boulder rolls away from where the bot stands when
@@ -500,8 +506,8 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const controlled = hasStatus(p, "stun") || !!p.forced || !!p.cast || hasStatus(p, "root");
   // ---------- EX versions ----------
   // A quarter of the bar: spent when it buys a slam, or (below the cap, where the bar is not being kept for the
-  // ultimate) what the base version cannot do at all.
-  if (sees) {
+  // ultimate) what the base version cannot do at all. Only at the enemy champion: `block` is the line to the target.
+  if (sees && targetIsEnemy) {
     for (const slot of ABILITY_SLOTS) {
       const a = exOf(slot);
       if (!a) continue;
@@ -511,8 +517,8 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const kb = a.onHit.knockback;
           if (!kb || block || d > a.range - 1) break;
           const dir = kb.toward ? -1 : 1;
-          const reachK = kb.toward ? Math.min(kb.distance, Math.max(0, d - b.radius - p.radius) * shoveWeight) : kb.distance;
-          if (shoveOutcome(state, p, nx * dir, nz * dir, reachK).slam && rng.next() < dt * 6 * D.rate) {
+          const limit = kb.toward ? Math.max(0, d - b.radius - p.radius) : Infinity;
+          if (shoveOutcome(state, p, nx * dir, nz * dir, kb.distance, false, limit).slam && rng.next() < dt * 6 * D.rate) {
             return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
           }
           break;

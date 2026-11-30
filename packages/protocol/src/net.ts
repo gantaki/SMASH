@@ -24,8 +24,8 @@ export interface NetInput {
   press: AbilitySlot[];
   holdPrimary: boolean;
   cancel: boolean;
-  /** The EX modifier is held: this input's presses ask for the EX versions. */
-  ex: boolean;
+  /** Those of `press` made with the EX modifier held: they ask for the EX versions. */
+  ex: AbilitySlot[];
 }
 
 export interface NetSnapshot<TState = unknown, TEvent = unknown> {
@@ -89,6 +89,10 @@ export function sanitizeNetInput(raw: unknown): NetInput | null {
     }
   }
 
+  // Only what was pressed can have been pressed with the modifier.
+  const ex: AbilitySlot[] = [];
+  if (Array.isArray(r.ex)) for (const s of r.ex) if (typeof s === "string" && press.includes(s as AbilitySlot) && !ex.includes(s as AbilitySlot)) ex.push(s as AbilitySlot);
+
   return {
     seq,
     moveX,
@@ -98,6 +102,6 @@ export function sanitizeNetInput(raw: unknown): NetInput | null {
     press,
     holdPrimary: r.holdPrimary === true,
     cancel: r.cancel === true,
-    ex: r.ex === true,
+    ex,
   };
 }

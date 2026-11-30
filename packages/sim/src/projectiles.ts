@@ -159,8 +159,10 @@ export function updateProjectiles(ctx: Ctx): void {
           o.vx = (dx / d) * v;
           o.vz = (dz / d) * v;
         } else {
-          o.vx += (p.vx / p.speed) * p.cratePush;
-          o.vz += (p.vz / p.speed) * p.cratePush;
+          // Sent on along the flight; by a shot that tugs, back the way it came.
+          const way = p.onHit.knockback?.toward ? -1 : 1;
+          o.vx += way * (p.vx / p.speed) * p.cratePush;
+          o.vz += way * (p.vz / p.speed) * p.cratePush;
         }
         o.pusher = p.credit;
         o.pusherTeam = p.team;

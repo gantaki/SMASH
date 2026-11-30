@@ -26,8 +26,10 @@ shoves *and* for other ideas, with one EX a champion to start with.
    the version in play; everything a started ability goes on to do (its wind-up, its landing, its stance, its answer)
    already asked for its numbers by slot, so it gets the right ones without knowing about EX. `kitAbility(u, slot, ex)` is
    what a press would start: the bot, the slam cue and the HUD ask that.
-4. **The input carries one flag** (`PlayerInput.ex`, `NetInput.ex`): the modifier is held, so this input's presses ask for EX
-   versions. A press keeps the flag while it waits in the buffer.
+4. **The modifier goes with each press** (`PlayerInput.ex`, `NetInput.ex`: the slots among `press` that were pressed with
+   it held), not with the tick: the client reads Shift from the event that makes the press, and online a host that
+   merges a backed-up queue of guest inputs keeps each press's own modifier. A press keeps it while it waits in the
+   buffer. `PROTOCOL_VERSION` went to 2 with it (the input and the snapshotted state both changed shape).
 5. **An EX that cannot be paid for does not start**, and the base version is not played instead. A button without an EX
    ignores the modifier.
 6. **Energy a wind-up is about to take is reserved**: a companion command, the one thing that can be used during a wind-up,
@@ -40,6 +42,10 @@ shoves *and* for other ideas, with one EX a champion to start with.
   competition is an open question (`GAME_DESIGN.md` §8).
 - New optional fields: `OnHit.knockback.toward`, `BlinkAbility.arrival`, `DashAbility.unstoppable`, `VeilAbility.ambush`;
   `BristleAbility.retaliate.fan` became optional. `isUnstoppable` now covers an unstoppable charge from its wind-up on.
+- **Shift + right click opens Firefox's context menu.** Firefox shows its menu on a right click with Shift held whatever
+  the page does (`contextmenu` is not sent to it), and two of the six EX abilities are on RMB (Felling Axe, Undertow).
+  Not solved: it needs another modifier, a rebindable one, or a second key for the same thing (`GAME_DESIGN.md` §8).
+  Chromium is unaffected.
 - Pyra's Blink got a 0.2 s wind-up in both versions (the owner's call: a beat to aim). It can now be interrupted.
 - Events carry the EX ability's own id, so effects, sounds and clips can differ; until they do, an EX uses its base
   ability's (the clip through `exBaseOf`).

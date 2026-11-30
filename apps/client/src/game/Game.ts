@@ -109,7 +109,10 @@ export class Game {
   private readonly hud: Hud | null;
   private readonly clock = createTickClock();
   private readonly keys = new Set<string>();
-  private readonly presses: AbilitySlot[] = [];
+  /** Presses since the last frame, each with whether the EX modifier (Shift) was down when it was made. */
+  private readonly presses: { slot: AbilitySlot; ex: boolean }[] = [];
+  /** Shift as the last keyboard or pointer event reported it (for the HUD: the slots that would play their EX version). */
+  private exHeld = false;
   private readonly mouse = { x: innerWidth / 2, y: innerHeight / 2 };
   private aim = { x: 0, z: 0 };
   private holdPrimary = false;
@@ -252,6 +255,7 @@ export class Game {
       // Typing in the chat (or any other field) is not playing.
       if (isTextField(e.target)) return;
       const k = e.code;
+      this.exHeld = e.shiftKey;
       if (this.state.phase === "matchEnd") {
         if (k === "KeyM" && !e.repeat) this.opts.audio.setMuted(!this.opts.audio.muted);
         if (k === "KeyN" && !e.repeat) this.opts.audio.setMusicEnabled(!this.opts.audio.musicEnabled);
@@ -268,11 +272,14 @@ export class Game {
       if (k === "Space" && this.killcam) return this.endKillcam(true);
       this.keys.add(k);
       const slot = KEY_SLOTS[k];
-      if (slot) this.presses.push(slot);
+      if (slot) this.presses.push({ slot, ex: e.shiftKey });
       const cmd = TRAINING_KEYS[k];
       if (cmd) this.command(cmd);
     });
-    this.listen(window, "keyup", (e) => this.keys.delete(e.code));
+    this.listen(window, "keyup", (e) => {
+      this.keys.delete(e.code);
+      this.exHeld = e.shiftKey;
+    });
     // Opening the chat lets go of everything held: the keys typed next will not reach the game to release them.
     this.listen(window, "focusin", (e) => {
       if (!isTextField(e.target)) return;
@@ -285,7 +292,8 @@ export class Game {
     this.listen(window, "pointermove", (e) => {
       this.mouse.x = e.clientX;
       this.mouse.y = e.clientY;
-      this.onButtons(e.buttons, e.target === canvas);
+      this.exHeld = e.shiftKey;
+      this.onButtons(e.buttons, e.target === canvas, 0, e.shiftKey);
     });
     // On the window, so a button pressed over the interface is known to be down and dragging it onto the arena is no press.
     // Its own button is always a press, even if the last known `buttons` had it down already: a release outside the
@@ -293,7 +301,8 @@ export class Game {
     this.listen(window, "pointerdown", (e) => {
       this.mouse.x = e.clientX;
       this.mouse.y = e.clientY;
-      this.onButtons(e.buttons, e.target === canvas, BUTTON_BITS[e.button] ?? 0);
+      this.exHeld = e.shiftKey;
+      this.onButtons(e.buttons, e.target === canvas, BUTTON_BITS[e.button] ?? 0, e.shiftKey);
     });
     this.listen(canvas, "pointerdown", () => this.opts.audio.unlock());
     this.listen(window, "pointerup", (e) => this.onButtons(e.buttons, false));
@@ -354,7 +363,7 @@ export class Game {
     if (this.menuOpen) {
       this.presses.length = 0;
       this.cancelPressed = false;
-      return { move: { x: 0, z: 0 }, aim: { ...this.aim }, press: [], holdPrimary: false, cancel: false, ex: false };
+      return { move: { x: 0, z: 0 }, aim: { ...this.aim }, press: [], holdPrimary: false, cancel: false, ex: [] };
     }
     const k = this.keys;
     let x = 0;
@@ -367,9 +376,10 @@ export class Game {
     const l = Math.hypot(x, z);
     const cancel = this.cancelPressed;
     this.cancelPressed = false;
-    const press = this.presses.splice(0);
-    // Shift held: the presses of this frame ask for the EX versions.
-    const ex = k.has("ShiftLeft") || k.has("ShiftRight");
+    const made = this.presses.splice(0);
+    const press = made.map((m) => m.slot);
+    // A press made with Shift down asks for the EX version.
+    const ex = made.filter((m) => m.ex).map((m) => m.slot);
     return { move: l ? { x: x / l, z: z / l } : { x: 0, z: 0 }, aim: { ...this.aim }, press, holdPrimary: this.holdPrimary, cancel, ex };
   }
 
@@ -377,7 +387,7 @@ export class Game {
    * The mouse buttons now held. A button that has come down is a press (only over the canvas, and not behind the menu);
    * one that has gone up ends its hold, wherever the pointer is. `pressed`: bits known to have just come down.
    */
-  private onButtons(buttons: number, overCanvas: boolean, pressed = 0): void {
+  private onButtons(buttons: number, overCanvas: boolean, pressed = 0, shift = false): void {
     const down = (buttons & ~this.mouseButtons) | pressed;
     const up = this.mouseButtons & ~buttons;
     this.mouseButtons = buttons;
@@ -385,10 +395,10 @@ export class Game {
     if (!overCanvas || this.menuOpen) return;
     if (down & LMB_BIT) {
       this.holdPrimary = true;
-      this.presses.push("primary");
+      this.presses.push({ slot: "primary", ex: shift });
     }
-    if (down & RMB_BIT) this.presses.push("secondary");
-    if (down & MMB_BIT) this.presses.push("companion");
+    if (down & RMB_BIT) this.presses.push({ slot: "secondary", ex: shift });
+    if (down & MMB_BIT) this.presses.push({ slot: "companion", ex: shift });
   }
 
   private track(events: SimEvent[]): void {
@@ -477,7 +487,7 @@ export class Game {
         }
         continue;
       }
-      const tickInput = input && i > 0 ? { ...input, press: [], cancel: false } : input;
+      const tickInput = input && i > 0 ? { ...input, press: [], cancel: false, ex: [] } : input;
       if (this.hostSession) {
         this.view.snapshot(this.state);
         const { events, snapshot, replay } = this.hostSession.stepTick(tickInput ?? emptyInput());
@@ -538,7 +548,7 @@ export class Game {
     const me = championOfTeam(this.state, this.viewerTeam);
     const shown = this.killcam?.replaying ? this.killcam.state : this.state;
     this.view.render(shown, this.paused ? 1 : this.clock.alpha, simDt, this.time, this.aim, dt);
-    this.hud?.update(this.state, me, dt, !this.menuOpen && (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight")));
+    this.hud?.update(this.state, me, dt, !this.menuOpen && this.exHeld);
     this.statsTimer -= dt;
     if (this.statsTimer <= 0) {
       this.statsTimer = 0.25;

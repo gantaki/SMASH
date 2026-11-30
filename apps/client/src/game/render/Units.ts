@@ -905,7 +905,7 @@ export class ChampionView {
     const cast = u.cast && !u.dead ? u.cast : null;
     this.charge.visible = !!cast;
     if (cast) {
-      const a = this.champion.abilities[cast.slot];
+      const a = abilityOf(u, cast.slot);
       const k = 1 - cast.time / cast.total;
       this.charge.material.color.set(a?.color ?? this.champion.color);
       this.charge.scale.setScalar(0.12 + 0.34 * k + Math.sin(time * 40) * 0.02);
@@ -956,7 +956,7 @@ export class ChampionView {
       particles.emit(pose.x, 0.35, pose.z, { spd: 1.4, vy: 0.9, col: this.pcol[0], col2: this.pcol[1], life: 0.35, size: 0.34, jit: 0.4 });
     }
     if (u.channel) {
-      const a = abilityById(this.champion.abilities[u.channel.slot]?.id ?? "");
+      const a = abilityOf(u, u.channel.slot);
       const r = a?.kind === "channel" ? a.radius * 0.82 : 2.6;
       for (let i = 0; i < 3; i++) {
         const ang = Math.random() * TAU;

@@ -1,9 +1,11 @@
 // EX abilities (GAME_DESIGN §2, "EX abilities"): a version of a button played with the modifier held, for a quarter of the bar.
 import { describe, expect, it } from "vitest";
 import { cairn, exBaseOf, gochu, grakk, lune, playableChampions, pyra, quill, rules, type AbilitySlot } from "@smash/content";
-import { TICK_DT, championOfTeam, createMatch, emptyInput, hasStatus, slamCues, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, championOfTeam, createMatch, emptyInput, hasStatus, shoveOutcome, slamCues, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
+import { botInput } from "./bot.ts";
+import { knock } from "./combat.ts";
 import { applyStatus } from "./status.ts";
 
 interface Scene {
@@ -28,7 +30,7 @@ function scene(champ: string, foe = "pyra"): Scene {
     press(who, slot, x, z, ex = false) {
       inputs[who].press = [slot];
       inputs[who].aim = { x, z };
-      inputs[who].ex = ex;
+      inputs[who].ex = ex ? [slot] : [];
     },
     run(seconds) {
       const out: SimEvent[] = [];
@@ -36,7 +38,7 @@ function scene(champ: string, foe = "pyra"): Scene {
         out.push(...step(state, inputs));
         for (const input of inputs) {
           input.press = [];
-          input.ex = false;
+          input.ex = [];
         }
       }
       return out;
@@ -286,7 +288,65 @@ describe("the six EX abilities", () => {
   });
 });
 
+describe("a tug (knockback.toward)", () => {
+  it("tugs the orb and a crate back toward her, as it does a champion", () => {
+    const s = scene("lune", "grakk");
+    place(s.a, 0, 2);
+    place(s.b, 0, -10);
+    const orb = s.state.orb;
+    Object.assign(orb, { alive: true, hp: 40, x: 5, z: 2, vx: 0, vz: 0 });
+    s.a.energy = cost;
+    s.press(0, "secondary", 5, 2, true);
+    s.run(1.2);
+    expect(orb.alive).toBe(true);
+    expect(orb.x).toBeLessThan(5);
+
+    // The crate at (4, 0): the plain Ebb sends it on, the Undertow brings it back.
+    const pulled = scene("lune", "grakk");
+    place(pulled.a, 0, 0);
+    place(pulled.b, 0, -10);
+    pulled.a.energy = cost;
+    pulled.press(0, "secondary", 4, 0, true);
+    pulled.run(1.2);
+    const crate = (st: MatchState) => st.obstacles.find((o) => o.kind === "crate" && Math.abs(o.homeX - 4) < 1e-6 && Math.abs(o.homeZ) < 1e-6)!;
+    expect(crate(pulled.state).x).toBeLessThan(4);
+    const pushed = scene("lune", "grakk");
+    place(pushed.a, 0, 0);
+    place(pushed.b, 0, -10);
+    pushed.press(0, "secondary", 4, 0);
+    pushed.run(1.2);
+    expect(crate(pushed.state).x).toBeGreaterThan(4);
+  });
+
+  it("ends against its source whatever the weight and the floor make of the distance", () => {
+    const s = scene("lune", "grakk");
+    place(s.a, 0, 2);
+    place(s.b, 5, 2);
+    // A shove of thirty meters with a meter to travel: a meter.
+    knock(ctxOf(s.state), s.b, -1, 0, 30, 0.2, s.a, 0, 0, false, 1);
+    s.run(0.4);
+    expect(s.b.x).toBeCloseTo(4);
+    expect(shoveOutcome(s.state, s.b, -1, 0, 30, false, 1).x).toBeCloseTo(3);
+  });
+});
+
 describe("bots and EX abilities", () => {
+  it("a bot's Blink goes where it was aimed when pressed: the wind-up does not turn it onto the enemy", () => {
+    const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "pyra", controller: "bot" }, { champion: "grakk", controller: "human" }] });
+    for (let t = 0; t < (rules.countdown + 0.1) / TICK_DT; t++) step(state, [null, emptyInput()]);
+    const bot = championOfTeam(state, 0);
+    const foe = championOfTeam(state, 1);
+    place(bot, 0, 2);
+    place(foe, 4, 2);
+    // Half way through the wind-up of a blink away from the enemy.
+    bot.aim = { x: -6, z: 2 };
+    bot.cast = { slot: "mobility", time: 0.1, total: 0.2 };
+    const input = botInput({ state, events: [], rng: createRng(1), dt: TICK_DT }, bot);
+    expect(input.aim).toEqual({ x: -6, z: 2 });
+    expect(input.press).toEqual([]);
+  });
+
+
   it("every champion's bot plays its EX version", () => {
     for (const c of playableChampions) {
       let seen = false;

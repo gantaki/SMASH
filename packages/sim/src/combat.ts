@@ -284,13 +284,15 @@ export function knock(
   slamDamage = 0,
   /** Carried rather than shoved (a charge): the distance is not divided by the target's weight. */
   carried = false,
+  /** The body travels no further than this, whatever its weight and the floor make of the distance (a tug that ends against its source). */
+  limit = Infinity,
 ): void {
   if (!movable(t)) return;
   clearGroundDash(ctx, t);
   const weight = t.kind === "champion" && !carried ? getChampion(t.champion).stats.weight : 1;
   // Ice carries a shove further, mud cuts it short (the surface where the shove starts). A carry keeps pace with
   // the charge that carries it, so neither weight nor the floor changes it.
-  const d = carried ? distance : (distance / weight) * surfaceAt(ctx.state, t.x, t.z).knockback;
+  const d = Math.min(carried ? distance : (distance / weight) * surfaceAt(ctx.state, t.x, t.z).knockback, limit);
   t.forced = {
     vx: (nx * d) / duration,
     vz: (nz * d) / duration,
@@ -423,14 +425,15 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   const stacks = bonus > 0 && target !== "orb" ? markStacks(target, owner) : 0;
   if (!hurt(ctx, target, onHit.damage + bonus, source, { ...opts, from: opts.from ?? { x: ox, z: oz } })) return false;
   if (target === "orb") {
-    // What shoves a champion shoves the orb; a hook drags it in.
+    // What shoves a champion shoves the orb (a tug tugs it); a hook drags it in.
     const orb = ctx.state.orb;
     if (onHit.pull) pullOrb(ctx, ox, oz, onHit.pull.stopDistance, source);
     else if (onHit.knockback) {
       const dx = orb.x - ox;
       const dz = orb.z - oz;
       const d = Math.hypot(dx, dz);
-      if (d > 1e-6) shoveOrb(ctx, dx / d, dz / d, onHit.knockback.distance * rules.orbPush.distanceFactor, source);
+      const way = onHit.knockback.toward ? -1 : 1;
+      if (d > 1e-6) shoveOrb(ctx, (way * dx) / d, (way * dz) / d, onHit.knockback.distance * rules.orbPush.distanceFactor, source);
     }
     return true;
   }
@@ -451,8 +454,7 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     if (k.toward) {
       // A tug: back the way the blow came, and no further than up against whoever dealt it.
       const gap = source ? Math.max(0, Math.hypot(target.x - source.x, target.z - source.z) - target.radius - source.radius) : Infinity;
-      const weight = target.kind === "champion" ? getChampion(target.champion).stats.weight : 1;
-      knock(ctx, target, -dx / d, -dz / d, Math.min(k.distance, gap * weight), k.duration, source, k.slamStun, k.slamDamage);
+      knock(ctx, target, -dx / d, -dz / d, k.distance, k.duration, source, k.slamStun, k.slamDamage, false, gap);
     } else knock(ctx, target, dx / d, dz / d, k.distance, k.duration, source, k.slamStun, k.slamDamage);
   }
   return true;

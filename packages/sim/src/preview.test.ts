@@ -174,7 +174,7 @@ describe("slamCues", () => {
     expect(cues[0]).toMatchObject({ slot: "secondary", ex: true, target: s.b.id });
     // And what it says is what happens.
     s.input.press = ["secondary"];
-    s.input.ex = true;
+    s.input.ex = ["secondary"];
     const ev = s.run(1);
     expect(slams(ev)).toHaveLength(1);
   });
@@ -268,7 +268,7 @@ describe("slamCues", () => {
     expect(flash).toMatchObject([{ slot: "mobility", ex: true, target: p.b.id }]);
     expect(flash[0]!.nx).toBeCloseTo(1, 1);
     p.input.press = ["mobility"];
-    p.input.ex = true;
+    p.input.ex = ["mobility"];
     expect(slams(p.run(1))).toHaveLength(1);
     expect(p.b.x).toBeCloseTo(flash[0]!.x, 1);
 
@@ -282,9 +282,9 @@ describe("slamCues", () => {
     g.run(TICK_DT);
     expect(slamCues(g.state, g.a)).toHaveLength(0);
     g.input.press = ["q"];
-    g.input.ex = true;
+    g.input.ex = ["q"];
     g.run(2 * TICK_DT);
-    g.input.ex = false;
+    g.input.ex = [];
     expect(slamCues(g.state, g.a)).toMatchObject([{ slot: "primary", ex: false, target: g.b.id }]);
     g.input.press = ["primary"];
     expect(slams(g.run(1))).toHaveLength(1);
@@ -301,7 +301,36 @@ describe("slamCues", () => {
     c.a.energy = cost;
     expect(slamCues(c.state, c.a)).toMatchObject([{ slot: "mobility", ex: true, target: c.b.id }]);
     c.input.press = ["mobility"];
-    c.input.ex = true;
+    c.input.ex = ["mobility"];
     expect(slams(c.run(1.5))).toHaveLength(1);
+  });
+
+  it("knows a tug (Undertow) throws back toward the caster: a slam only where the body clips what the wave cleared", () => {
+    const cost = rules.energy.exCost;
+    // Along x = 5.3 the wave (r 0.5) clears the crate at (4, 0), and a body (r 0.7) dragged back past it does not.
+    // The plain Ebb would send him on up the same line, into the open: the cue is the EX version's alone.
+    const s = scene("lune", "grakk");
+    place(s.a, 5.3, -4);
+    place(s.b, 5.3, 1.6);
+    s.input.aim = { x: 5.3, z: 1.6 };
+    s.a.energy = cost;
+    s.a.cooldowns.companion = 9;
+    s.run(TICK_DT);
+    const cues = slamCues(s.state, s.a);
+    expect(cues).toMatchObject([{ slot: "secondary", ex: true, target: s.b.id }]);
+    expect(cues[0]!.nz).toBeCloseTo(-1, 1);
+    s.input.press = ["secondary"];
+    s.input.ex = ["secondary"];
+    expect(slams(s.run(1.2))).toHaveLength(1);
+
+    // In the open the same tug ends short of her and slams nothing: no cue.
+    const o = scene("lune", "grakk");
+    place(o.a, -2, 2);
+    place(o.b, 3, 2);
+    o.input.aim = { x: 3, z: 2 };
+    o.a.energy = cost;
+    o.a.cooldowns.companion = 9;
+    o.run(TICK_DT);
+    expect(slamCues(o.state, o.a)).toHaveLength(0);
   });
 });

@@ -15,7 +15,7 @@ const moveInput = (x: number, z: number, aimX = 0, aimZ = 0): PlayerInput => ({
   press: [],
   holdPrimary: false,
   cancel: false,
-  ex: false,
+  ex: [],
 });
 
 describe("netcode reconciliation", () => {
@@ -158,6 +158,33 @@ describe("netcode reconciliation", () => {
     // On this tick, tryCast('q') starts or cancel ran before buffer; verify 'q' was processed (cast or cooldown started).
     const castQ = events.some((e) => e.t === "castStart" && e.unit === guest.id && e.slot === "q");
     expect(castQ || guest.cast?.slot === "q" || guest.cooldowns.q > 0).toBe(true);
+  });
+
+  it("keeps each press's own EX modifier when a burst is trimmed: a plain press stays plain, an EX press stays EX", () => {
+    /** The guest's Axe Throw pressed on a tick that gets dropped, with or without the modifier; the head has another press with it. */
+    const started = (withModifier: boolean) => {
+      const host = new HostSession(CFG);
+      for (let t = 0; t < 180; t++) host.stepTick(emptyInput());
+      const guest = championOfTeam(host.state, 1);
+      guest.energy = 100;
+      for (let seq = 1; seq <= 8; seq++) {
+        host.pushGuestInput({
+          seq,
+          moveX: 0,
+          moveZ: 0,
+          aimX: 0,
+          aimZ: 5,
+          press: seq === 1 ? ["secondary"] : seq === 5 ? ["q"] : [],
+          holdPrimary: false,
+          cancel: false,
+          ex: seq === 1 && withModifier ? ["secondary"] : seq === 5 ? ["q"] : [],
+        });
+      }
+      const { events } = host.stepTick(emptyInput());
+      return events.find((e) => e.t === "castStart" && e.unit === guest.id && e.slot === "secondary");
+    };
+    expect(started(false)).toMatchObject({ abilityId: "grakk.axeThrow" });
+    expect(started(true)).toMatchObject({ abilityId: "grakk.axeThrow.ex" });
   });
 
   it("delivers authoritative SimEvents exactly once per snapshot batch", () => {

@@ -29,11 +29,11 @@ export interface ShoveOutcome {
 /**
  * Where a shove of `distance` meters along (nx, nz) would take `t` as things stand. As in knock(): the distance is
  * divided by a champion's weight and scaled by the floor it starts on, unless it is `carried` (a charge). A bumper
- * ends the path without a slam: it throws the body back out instead.
+ * ends the path without a slam: it throws the body back out instead. `limit`: the body goes no further than this (a tug).
  */
-export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number, distance: number, carried = false): ShoveOutcome {
+export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number, distance: number, carried = false, limit = Infinity): ShoveOutcome {
   const weight = t.kind === "champion" && !carried ? getChampion(t.champion).stats.weight : 1;
-  const total = carried ? distance : (distance / weight) * surfaceAt(state, t.x, t.z).knockback;
+  const total = Math.min(carried ? distance : (distance / weight) * surfaceAt(state, t.x, t.z).knockback, limit);
   let x = t.x;
   let z = t.z;
   for (let done = 0; done < total - 1e-9; ) {
@@ -60,6 +60,8 @@ interface Shove {
   nz: number;
   distance: number;
   carried: boolean;
+  /** The body goes no further than this (a tug ends against the caster). */
+  limit?: number;
 }
 
 /**
@@ -151,8 +153,7 @@ function shoveOf(state: MatchState, u: ChampionUnit, a: Ability, t: Unit): Shove
       if (segmentDistance(t, u, end) >= a.radius + t.radius) return null;
       if (kb.toward) {
         // A tug: back along the flight, and no further than up against the caster (as applyOnHit in combat.ts).
-        const weight = t.kind === "champion" ? getChampion(t.champion).stats.weight : 1;
-        return { nx: -aim.x, nz: -aim.z, distance: Math.min(kb.distance, Math.max(0, d - t.radius - u.radius) * weight), carried: false };
+        return { nx: -aim.x, nz: -aim.z, distance: kb.distance, carried: false, limit: Math.max(0, d - t.radius - u.radius) };
       }
       return { nx: aim.x, nz: aim.z, distance: kb.distance, carried: false };
     }
@@ -196,6 +197,8 @@ function shoveOf(state: MatchState, u: ChampionUnit, a: Ability, t: Unit): Shove
       return { ...dir, distance: length - Math.max(0, at) + a.carry.beyond, carried: true };
     }
     default:
+      // A reaction is not forecast: the Counter's punish and a bristle stance's answer go off when the enemy strikes,
+      // not when the player presses, and where they throw depends on where that enemy stands then.
       return null;
   }
 }
@@ -241,7 +244,7 @@ export function slamCues(state: MatchState, u: ChampionUnit): SlamCue[] {
     for (const { slot, ex, a } of options) {
       const shove = shoveOf(state, u, a, t);
       if (!shove) continue;
-      const out = shoveOutcome(state, t, shove.nx, shove.nz, shove.distance, shove.carried);
+      const out = shoveOutcome(state, t, shove.nx, shove.nz, shove.distance, shove.carried, shove.limit);
       if (!out.slam) continue;
       cues.push({ slot, ex, target: t.id, x: out.x, z: out.z, nx: shove.nx, nz: shove.nz });
       break;

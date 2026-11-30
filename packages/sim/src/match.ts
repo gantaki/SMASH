@@ -36,7 +36,7 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
   if (input.press.length) {
     // All of this tick's presses, in order, in place of whatever was still waiting.
     const buffer: ChampionUnit["buffer"] = [];
-    for (const slot of input.press) if (!buffer.some((b) => b.slot === slot)) buffer.push({ slot, time: rules.inputBuffer, ex: !!input.ex });
+    for (const slot of input.press) if (!buffer.some((b) => b.slot === slot)) buffer.push({ slot, time: rules.inputBuffer, ex: input.ex.includes(slot) });
     u.buffer = buffer;
   }
   if (u.buffer.length) {
