@@ -53,7 +53,8 @@ from mathutils import Matrix, Quaternion, Vector
 # helpers: bones added to the skeleton, each a copy of its `parent` (same rest, no keys of its own, so it moves
 #   with it), whose only job is to be hidden: {"name", "parent", "hidden": [clips]} or "shown": [clips]. In every
 #   other clip the bone's scale is keyed to 0 for the whole window (glTF animates scale), which folds whatever rides
-#   it into a point. A `props` entry may name a helper as its bone (a revolver put away while a rifle is out).
+#   it into a point. A `props` entry may name a helper as its bone (a revolver put away while a rifle is out); its
+#   "upright" is measured on the helper's parent, which it moves with.
 # carry: props modelled apart (their own GLB and texture), each riding a helper bone of its own (the keys above
 #   apply: "name", "parent", "hidden" or "shown"). {"file" (relative to the champion folder; the prop lies along
 #   its x axis, muzzle or tip at +x or, with "tip": -1, at -x; its top +z), "tris" (decimated to about this many triangles), "texture" (largest
@@ -71,6 +72,10 @@ from mathutils import Matrix, Quaternion, Vector
 #   and forearm, so it bends with the wrist; a prop rides one bone outright. A turn swings the prop about the grip:
 #   library motions expect a weapon held across the fist, pointing forward, and an A-pose reference has it hanging
 #   down along the arm, which makes every swing run in the wrong plane.
+#   A zone is a list of rules (axis, "<" or ">", value), the axis "x", "y", "z" or a direction; each blends over its
+#   entry's "blend" (a smoothstep across the plane) unless it gives a blend of its own as a fourth item, where 0 is a
+#   hard cut. Two props meeting along a plane (a fist and the barrel below it on a helper) cut it hard from both
+#   sides: a vertex shared between them would be pulled toward the bone when the helper folds to a point.
 
 # The plane between Gochu's upper and lower arms (rig_import.py has the derivation).
 UPPER_ARM = ((0.83, 1, 0), 1.38)
@@ -393,11 +398,13 @@ CONFIGS = {
         # gap between it and the fist) rides a helper copy of the hand, so it is put away while the rifle is out; the
         # grip, frame and cylinder stay in the fist, rigid on the hand. The rig has no finger bones, the fingers wrap the
         # frame down to about y 0.77, and the auto-rig gave them to the hand: a cut at 0.795 already folded the
-        # fingertips into the wrist (spikes in the close-ups), so the cut stays in the gap.
+        # fingertips into the wrist (spikes in the close-ups), so the cut stays in the gap. It is hard (blend 0 on that
+        # rule, from both sides): a vertex at the border split between the hand and the helper would be pulled into
+        # the wrist when the helper folds.
         "helpers": [{"name": "Revolver", "parent": "RightHand", "hidden": ["aim", "kick"]}],
         "props": [
-            {"bone": "RightHand", "zones": [[("x", "<", -0.33), ("y", "<", 0.87), ("y", ">", 0.745)]], "blend": 0.02},
-            {"bone": "Revolver", "zones": [[("x", "<", -0.33), ("y", "<", 0.745), ("y", ">", 0.58)]], "blend": 0.005},
+            {"bone": "RightHand", "zones": [[("x", "<", -0.33), ("y", "<", 0.87), ("y", ">", 0.745, 0)]], "blend": 0.02},
+            {"bone": "Revolver", "zones": [[("x", "<", -0.33), ("y", "<", 0.745, 0), ("y", ">", 0.58)]], "blend": 0.005},
         ],
         # The portrait's lever-action rifle, made apart (rifle/reference.png redrawn from the portrait, image-to-3D,
         # rifle/rifle.glb): slung across her back as in the portrait, the muzzle up past her left shoulder and the
@@ -547,13 +554,20 @@ def smooth(t):
 
 def zone_weight(g, rules, blend):
     w = 1.0
-    for axis, op, value in rules:
+    for rule in rules:
+        axis, op, value = rule[:3]
+        b = rule[3] if len(rule) > 3 else blend
         if isinstance(axis, tuple):
             d = axis[0] * g[0] + axis[1] * g[1] + axis[2] * g[2]
         else:
             d = g["xyz".index(axis)]
         side = d - value if op == ">" else value - d
-        w = min(w, smooth(0.5 + side / blend))
+        if b <= 0:
+            # A hard cut: all or nothing, a point on the plane itself going to the ">" side, so two zones cut along
+            # the same plane from either side share no vertex.
+            w = min(w, 1.0 if side > 0 or (side == 0 and op == ">") else 0.0)
+        else:
+            w = min(w, smooth(0.5 + side / b))
     return w
 
 
@@ -976,7 +990,9 @@ for name, adj in cfg.get("adjust", {}).items():
     print(f"[anim] {name}: adjusted {adj}")
 
 # Props kept upright in a clip: the bone's turn from rest to that clip's first frame is undone on the prop's rest
-# vertices (about the bone's head), so the pose turns them back to how they stand in the reference.
+# vertices (about the bone's head), so the pose turns them back to how they stand in the reference. The helper bones
+# are not made yet: a prop on one is measured on its parent, whose rest and pose it copies.
+helper_parent = {h["name"]: h["parent"] for h in cfg.get("helpers", []) + cfg.get("carry", [])}
 for prop in cfg.get("props", []):
     act = clips.get(prop.get("upright", ""))
     if not act:
@@ -987,7 +1003,7 @@ for prop in cfg.get("props", []):
         rig.animation_data.action_slot = act.slots[0]
     scene.frame_set(int(act.frame_range[0]))
     bpy.context.view_layer.update()
-    pb = rig.pose.bones[bone_name(prop["bone"])]
+    pb = rig.pose.bones[bone_name(helper_parent.get(prop["bone"], prop["bone"]))]
     posed = rig.matrix_world @ pb.matrix
     rest_m = rig.matrix_world @ pb.bone.matrix_local
     back = (posed.to_quaternion() @ rest_m.to_quaternion().inverted()).inverted()
@@ -1043,16 +1059,24 @@ if helpers:
     for c in cfg.get("carry", []):
         if c["file"] not in sources:
             objs, _ = import_glb(os.path.join(src_dir, c["file"]))
-            src = next(o for o in objs if o.type == "MESH")
-            world = src.matrix_world.copy()
+            parts = [o for o in objs if o.type == "MESH"]
+            # Every mesh of the file, unparented with its world transform kept, then joined into one before decimating.
+            worlds = [o.matrix_world.copy() for o in parts]
+            for o, world in zip(parts, worlds):
+                o.parent = None
+                o.matrix_world = world
             for o in objs:
-                if o is not src:
+                if o not in parts:
                     bpy.data.objects.remove(o)
-            src.parent = None
-            src.matrix_world = world
+            src = parts[0]
             bpy.ops.object.select_all(action="DESELECT")
+            for o in parts:
+                o.select_set(True)
             bpy.context.view_layer.objects.active = src
-            src.select_set(True)
+            if len(parts) > 1:
+                bpy.ops.object.join()
+                bpy.ops.object.select_all(action="DESELECT")
+                src.select_set(True)
             tris = sum(len(f.vertices) - 2 for f in src.data.polygons)
             if c.get("tris") and tris > c["tris"]:
                 mod = src.modifiers.new("decimate", "DECIMATE")

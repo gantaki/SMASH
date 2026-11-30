@@ -126,6 +126,11 @@ export class Animator {
     return this.shot ? this.shotName : null;
   }
 
+  /** The one-shot playing drives the whole body (it started standing and the champion has not moved since). */
+  get full(): boolean {
+    return this.shot !== null && this.shotFull;
+  }
+
   update(dt: number): void {
     this.mixer.update(dt);
   }

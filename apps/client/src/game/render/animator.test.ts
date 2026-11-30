@@ -51,4 +51,18 @@ describe("animator", () => {
     animator.update(2);
     expect(animator.current).toBeNull();
   });
+
+  it("tells whether the one-shot drives the whole body", () => {
+    const { animator } = setup({ walk: 2, run: 8 });
+    expect(animator.full).toBe(false);
+    // Started standing: the whole body, until the champion moves and the legs go back to the walk.
+    animator.play("kickback", false, { duration: 1 });
+    expect(animator.full).toBe(true);
+    animator.locomote(2);
+    expect(animator.full).toBe(false);
+    expect(animator.current).toBe("kickback");
+    // Started on the move: the upper half only.
+    animator.play("kickback", true, { duration: 1 });
+    expect(animator.full).toBe(false);
+  });
 });
