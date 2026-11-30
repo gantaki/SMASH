@@ -5,8 +5,9 @@
 // while it lasts. Which status gets the slot is decided in statusTags.ts.
 
 import * as THREE from "three";
-import { HEALTH_BLOCK, rules } from "@smash/content";
-import { magazineOf, statusStrength, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
+import { healthBlocks, rules } from "@smash/content";
+import { centerIncome, magazineOf, statusStrength, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
+import { BlockBar } from "./blockBar.ts";
 import { unitTag } from "./statusTags.ts";
 
 /**
@@ -31,12 +32,11 @@ interface TagSlot {
 
 interface Bar {
   el: HTMLElement;
-  /** The health track, cut into blocks of HEALTH_BLOCK health for a unit; `maxHp` is the amount the whole track stood for when the cut was made. */
-  track: HTMLElement;
-  maxHp: number;
-  fill: HTMLElement;
-  shield?: HTMLElement;
-  energy?: HTMLElement;
+  /** The health, in equal blocks (healthBlocks); a champion's also shows its shield after the health. */
+  health: BlockBar;
+  /** A champion's energy, in parts of one command's cost; its element is lit while it charges on the dais and when it is full. */
+  energy?: BlockBar;
+  energyEl?: HTMLElement;
   cast?: HTMLElement;
   castFill?: HTMLElement;
   /** The unit's name; a status tag takes its place while there is one. */
@@ -82,25 +82,30 @@ export class Overlay {
     root.appendChild(this.edge);
   }
 
-  /** `full`: a champion's bar, with a shield, energy and a cast bar. `tag`: a unit's bar, with a status tag. */
-  private makeBar(cls: string, name: string | null, full: boolean, tag: boolean): Bar {
+  /**
+   * `full`: a champion's bar, with a shield and a cast bar. `tag`: a unit's bar, with a status tag. `energy`: with the
+   * energy under the health: the viewer's team only. How much energy an enemy has is not shown anywhere.
+   */
+  private makeBar(cls: string, name: string | null, full: boolean, tag: boolean, energy = false): Bar {
     const el = document.createElement("div");
     el.className = cls;
     el.innerHTML =
       (tag ? `<div class="tag" hidden><span></span><div><i></i></div></div>` : "") +
       (name ? `<b></b>` : "") +
-      `<div class="tr"><i class="f"></i>${full ? '<i class="s"></i>' : ""}</div>` +
-      (full ? `<div class="en"><i></i></div><div class="cast"><i></i></div>` : "");
+      `<div class="tr"></div>` +
+      (energy ? `<div class="en"></div>` : "") +
+      (full ? `<div class="cast"><i></i></div>` : "");
     this.root.appendChild(el);
     const q = (s: string) => el.querySelector<HTMLElement>(s) ?? undefined;
-    const bar: Bar = { el, track: q(".tr")!, maxHp: 0, fill: q(".f")!, shield: q(".s"), energy: q(".en i"), cast: q(".cast"), castFill: q(".cast i"), name: q("b") };
+    const bar: Bar = { el, health: new BlockBar(q(".tr")!, full), energyEl: q(".en"), cast: q(".cast"), castFill: q(".cast i"), name: q("b") };
+    if (bar.energyEl) bar.energy = new BlockBar(bar.energyEl, false);
     if (bar.name) bar.name.textContent = name;
     if (tag) bar.tag = { el: q(".tag")!, word: q(".tag span")!, fill: q(".tag i")!, shown: "" };
     return bar;
   }
 
   addChampion(u: ChampionUnit, name: string, ally: boolean): void {
-    const bar = this.makeBar(`hb ${ally ? "me" : "foe"}`, name, true, true);
+    const bar = this.makeBar(`hb ${ally ? "me" : "foe"}`, name, true, true, ally);
     this.bars.set(u.id, bar);
     // A drum is counted by everyone: its rounds sit over the health bar, for the enemy as for its owner.
     const mag = magazineOf(u.champion);
@@ -109,7 +114,7 @@ export class Overlay {
       row.className = "ammo";
       // A drum that runs hotter as it empties: the pips of its hardest rounds are marked, so few pips left reads as danger.
       row.innerHTML = Array.from({ length: mag.rounds }, (_, i) => `<i${hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("");
-      bar.el.insertBefore(row, bar.track);
+      bar.el.insertBefore(row, bar.el.querySelector(".tr"));
       bar.ammo = [...row.querySelectorAll<HTMLElement>("i")];
     }
   }
@@ -171,23 +176,17 @@ export class Overlay {
       if (!bar) continue;
       const p = pose(u);
       if (!this.place(bar, show && !u.dead && !hidden.has(u.id), p.x, height(u.id), p.z)) continue;
-      // A shield is a white stretch after the health. When the two do not fit in the bar (a shield on full health),
-      // the bar stands for health + shield instead of max health, and the blocks get narrower with it.
-      const shield = statusStrength(u, "shield");
-      const whole = Math.max(u.maxHp, u.hp + shield);
-      const hp = (u.hp / whole) * 100;
-      bar.fill.style.width = `${hp}%`;
-      if (whole !== bar.maxHp) {
-        bar.track.style.setProperty("--blk", `${(HEALTH_BLOCK / whole) * 100}%`);
-        bar.maxHp = whole;
-      }
+      // A shield is a white stretch after the health. What of it does not fit in the bar (a shield on full health)
+      // gets a block of its own after the last one, and the others get narrower with it.
+      bar.health.update(u.hp, u.kind === "champion" ? statusStrength(u, "shield") : 0, u.maxHp, healthBlocks(u.maxHp));
       if (bar.tag) this.drawTag(bar, bar.tag, u);
       if (u.kind !== "champion") continue;
-      if (bar.shield) {
-        bar.shield.style.left = `${hp}%`;
-        bar.shield.style.width = `${(shield / whole) * 100}%`;
+      if (bar.energy && bar.energyEl) {
+        bar.energy.update(u.energy, 0, rules.energy.max, rules.energy.max / rules.energy.commandCost);
+        const charged = u.energy >= rules.energy.max;
+        bar.energyEl.classList.toggle("full", charged);
+        bar.energyEl.classList.toggle("charging", !charged && centerIncome(state, u) > 0);
       }
-      if (bar.energy) bar.energy.style.width = `${(u.energy / rules.energy.max) * 100}%`;
       if (bar.ammo && bar.ammoShown !== u.ammo) {
         bar.ammo.forEach((pip, i) => pip.classList.toggle("on", i < u.ammo));
         bar.ammoShown = u.ammo;
@@ -198,7 +197,7 @@ export class Overlay {
       }
     }
     const orb = state.orb;
-    if (this.place(this.orbBar, show && orb.alive, orb.x, 2.5, orb.z)) this.orbBar.fill.style.width = `${(orb.hp / orb.maxHp) * 100}%`;
+    if (this.place(this.orbBar, show && orb.alive, orb.x, 2.5, orb.z)) this.orbBar.health.update(orb.hp, 0, orb.maxHp, 1);
 
     // Arrow at the screen edge pointing to an off-screen enemy.
     let arrow = false;

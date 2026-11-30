@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, BLURB_MAX_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, lab, parseRich, playableChampions, richToPlain, rules, surfaces, type Ability, type OnHit, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, BLURB_MAX_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, surfaces, type Ability, type OnHit, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -391,15 +391,24 @@ describe("arena", () => {
 
   it("cuts a champion's health bar into a few blocks that can be counted at a glance (HEALTH_BLOCK)", () => {
     for (const c of playableChampions) {
-      const blocks = c.stats.hp / HEALTH_BLOCK;
+      const blocks = healthBlocks(c.stats.hp);
+      expect(Number.isInteger(blocks), c.id).toBe(true);
       expect(blocks, c.id).toBeGreaterThanOrEqual(3);
-      expect(blocks, c.id).toBeLessThanOrEqual(6);
+      expect(blocks, c.id).toBeLessThanOrEqual(5);
+      // Equal blocks, each close enough to HEALTH_BLOCK that "a block is about 50" stays true.
+      expect(Math.abs(c.stats.hp / blocks - HEALTH_BLOCK) / HEALTH_BLOCK, c.id).toBeLessThan(0.15);
     }
+    // The energy bar is cut into whole parts of one command's cost.
+    expect(Number.isInteger(rules.energy.max / rules.energy.commandCost)).toBe(true);
   });
 
-  it("only what is movable has health: the arena's own structures stand for the whole match", () => {
+  it("only wood has health: crates and wooden barriers break, stone and concrete stand for the whole match", () => {
     for (const layout of [...Object.values(arenas), lab]) {
-      for (const o of layout.obstacles) expect("hp" in o, `${o.kind} at ${o.x},${o.z}`).toBe(o.kind === "crate");
+      for (const o of layout.obstacles) {
+        expect("hp" in o, `${o.kind} at ${o.x},${o.z}`).toBe(o.kind === "crate" || o.kind === "wood");
+        // A barrier outlasts a crate: it is cover first, and takes a few blows to open.
+        if (o.kind === "wood") expect(o.hp).toBeGreaterThan(Math.max(...layout.obstacles.map((q) => (q.kind === "crate" ? q.hp : 0))));
+      }
     }
     expect(rules.slam.structureDamage).toBeGreaterThan(0);
     expect(rules.vision.revealTime).toBeGreaterThan(0);

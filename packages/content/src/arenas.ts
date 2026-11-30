@@ -15,6 +15,14 @@ const classic: ArenaLayout = {
   portals: [],
   pads: [],
   rifts: [],
+  // One against the back of each diagonal wall (a step from its outer face), where the middle neither sees nor
+  // reaches it without going round the wall: health on one diagonal, energy on the other.
+  shards: [
+    { kind: "health", x: 10.5, z: 10.5 },
+    { kind: "health", x: -10.5, z: -10.5 },
+    { kind: "energy", x: -10.5, z: 10.5 },
+    { kind: "energy", x: 10.5, z: -10.5 },
+  ],
 };
 
 const DEG = Math.PI / 180;
@@ -32,6 +40,8 @@ const FORGE_RING = 6.6;
 const FORGE_ARC = 24;
 /** The pillar behind each rift stands this far out: a body slammed into it from the middle lies on the rift's edge. */
 const FORGE_PILLAR = 6.3;
+/** A shard lies this far out on each diagonal: a step behind its pillar. */
+const FORGE_SHARD = 7.7;
 /** The two pairs of rifts erupt in turn: half the cycle apart. */
 const FORGE_FIRST = 2;
 const FORGE_TURN = (rules.rifts.cycle.dormant + rules.rifts.cycle.warn + rules.rifts.cycle.erupt) / 2;
@@ -58,8 +68,8 @@ const forge: ArenaLayout = {
     { kind: "stone", x: FORGE_PILLAR, z: -FORGE_PILLAR, radius: 0.9 },
     { kind: "spikes", x: 13, z: 0, halfWidth: 2.2, halfDepth: 0.4, rotDeg: 90 },
     { kind: "spikes", x: -13, z: 0, halfWidth: 2.2, halfDepth: 0.4, rotDeg: 90 },
-    { kind: "wood", x: 0, z: 8.6, halfWidth: 2, halfDepth: 0.35, rotDeg: 0 },
-    { kind: "wood", x: 0, z: -8.6, halfWidth: 2, halfDepth: 0.35, rotDeg: 0 },
+    { kind: "wood", x: 0, z: 8.6, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
+    { kind: "wood", x: 0, z: -8.6, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
     { kind: "crate", x: 10.5, z: 4.5, radius: 0.75, hp: 40 },
     { kind: "crate", x: -10.5, z: -4.5, radius: 0.75, hp: 40 },
     { kind: "crate", x: 10.5, z: -4.5, radius: 0.75, hp: 40 },
@@ -67,6 +77,13 @@ const forge: ArenaLayout = {
   ],
   portals: [],
   pads: [],
+  // One against the back of each pillar: from the middle, across the rift and round the stone.
+  shards: [
+    { kind: "health", x: FORGE_SHARD, z: FORGE_SHARD },
+    { kind: "health", x: -FORGE_SHARD, z: -FORGE_SHARD },
+    { kind: "energy", x: -FORGE_SHARD, z: FORGE_SHARD },
+    { kind: "energy", x: FORGE_SHARD, z: -FORGE_SHARD },
+  ],
   rifts: [
     { points: arc(45, FORGE_ARC, FORGE_RING), delay: FORGE_FIRST },
     { points: arc(225, FORGE_ARC, FORGE_RING), delay: FORGE_FIRST },

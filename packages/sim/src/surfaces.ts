@@ -3,7 +3,7 @@
 // derived from content, not stored in the state; only which layout is on is (state.config.arena, state.training.lab).
 // Everything here is O(1) per query.
 
-import { arenas, lab, rules, surfaces, type ArenaId, type JumpPadDef, type LayoutConfig, type ObstacleDef, type PortalDef, type RiftDef, type SurfaceDef, type SurfaceKind, type SurfacePatch } from "@smash/content";
+import { arenas, lab, rules, surfaces, type ArenaId, type JumpPadDef, type LayoutConfig, type ObstacleDef, type PortalDef, type RiftDef, type ShardDef, type SurfaceDef, type SurfaceKind, type SurfacePatch } from "@smash/content";
 import { cancelCast, knock, movable } from "./combat.ts";
 import { applyStatus, hasStatus, removeStatus } from "./status.ts";
 import type { Ctx } from "./context.ts";
@@ -79,6 +79,12 @@ export const layoutObstacles = (layout: LayoutId): readonly ObstacleDef[] => lay
 
 /** The layout's rifts. */
 export const layoutRifts = (layout: LayoutId): readonly RiftDef[] => layouts.get(layout)!.config.rifts;
+
+/** The layout's shards. */
+export const layoutShards = (layout: LayoutId): readonly ShardDef[] => layouts.get(layout)!.config.shards;
+
+/** Radius of the dais in the middle, the ground energy is charged on (rules.energy.center); 0 on a layout without one. */
+export const daisRadius = (state: MatchState): number => layoutOf(state).config.orbDais ?? 0;
 
 export const portalsOf = (state: MatchState): readonly PortalDef[] => layoutOf(state).config.portals;
 export const padsOf = (state: MatchState): readonly JumpPadDef[] => layoutOf(state).config.pads;
