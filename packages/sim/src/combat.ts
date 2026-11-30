@@ -2,7 +2,7 @@
 
 import { arena, getChampion, rules, type OnHit } from "@smash/content";
 import type { Ctx } from "./context.ts";
-import { wallPenetration } from "./floor.ts";
+import { spikedWall, wallPenetration } from "./floor.ts";
 import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { abilityOf, championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
@@ -251,7 +251,8 @@ function creditOrb(ctx: Ctx, source: Unit | null): void {
 export function shoveOrb(ctx: Ctx, nx: number, nz: number, distance: number, source: Unit | null): void {
   const orb = ctx.state.orb;
   if (!orb.alive) return;
-  const v = orbLaunchSpeed(distance);
+  // Like a body, the orb goes further on ice (the floor where the shove starts).
+  const v = orbLaunchSpeed(distance * surfaceAt(ctx.state, orb.x, orb.z).knockback);
   orb.vx = nx * v;
   orb.vz = nz * v;
   creditOrb(ctx, source);
@@ -380,15 +381,32 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       slam(ctx, t, nx, nz, null, companionDefOf(ctx, u)?.spiked ? rules.spikes.slamDamage : 0);
       return;
     }
-    const wall = wallPenetration(t.x, t.z, arena.wallMargin);
+    const wall = wallPenetration(ctx.state, t.x, t.z, arena.wallMargin);
     if (wall) {
       t.x += wall.nx * wall.depth;
       t.z += wall.nz * wall.depth;
-      slam(ctx, t, wall.nx, wall.nz, null);
+      // On an arena with a spiked wall, every stretch of it is a spiked wall.
+      slam(ctx, t, wall.nx, wall.nz, null, spikedWall(ctx.state) ? rules.spikes.slamDamage : 0);
       return;
     }
   }
-  if (f.time <= FORCED_EPS) t.forced = null;
+  if (f.time <= FORCED_EPS) {
+    t.forced = null;
+    if (f.kind === "knock") glide(ctx, t, f.vx, f.vz);
+  }
+}
+
+/**
+ * A champion whose shove ends on a gliding floor (ice) slides on along it at the floor's glide speed; its walk then
+ * stops it as slowly as the floor lets it (units.ts), and its player can steer against it as against a run.
+ */
+function glide(ctx: Ctx, t: Unit, vx: number, vz: number): void {
+  if (t.kind !== "champion") return;
+  const speed = surfaceAt(ctx.state, t.x, t.z).glide;
+  const v = Math.hypot(vx, vz);
+  if (!speed || v < 1e-6) return;
+  t.mvx = (vx / v) * speed;
+  t.mvz = (vz / v) * speed;
 }
 
 /** Thrown into a bumper: no slam, it sends the body back out further, still credited to whoever threw it. */

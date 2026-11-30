@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { arena, rules } from "@smash/content";
-import type { MatchState, Obstacle } from "@smash/sim";
+import { arenaShape, wallReach, type MatchState, type Obstacle } from "@smash/sim";
 import { FLOOR_DEPTH, Floor } from "./Floor.ts";
 import { LabView } from "./Lab.ts";
 import { OrbClock } from "./OrbClock.ts";
@@ -140,8 +140,8 @@ function planks(g: CanvasRenderingContext2D, w: number, h: number, n: number, ba
 
 export class World {
   readonly group = new THREE.Group();
-  private readonly floor = new Floor();
-  private readonly lab = new LabView();
+  private readonly floor: Floor;
+  private readonly lab: LabView;
   private readonly fires: Fire[] = [];
   private readonly obstacles = new Map<number, ObstacleView>();
   private readonly dark = keep(toon(DARK_WOOD));
@@ -160,8 +160,12 @@ export class World {
   private orbFlash = 0;
 
   constructor(state: MatchState, private readonly particles: Particles) {
-    const R = arena.radius;
+    const shape = arenaShape(state);
+    // Everything round the arena stands back from its furthest point: a polygon's corners.
+    const R = wallReach(shape);
     const add = (m: THREE.Object3D) => this.group.add(m);
+    this.floor = new Floor(state);
+    this.lab = new LabView(state);
 
     add(this.floor.group);
     add(this.lab.group);
@@ -170,7 +174,11 @@ export class World {
     // The chasm. The arena is the top of a column of rock; across the chasm the stands rise from a cliff. Unlit and
     // unfogged, so the glow far below shows.
     const rock = (side: THREE.Side) => new THREE.MeshBasicMaterial({ map: abyssWallTexture(), side, fog: false });
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.1, R * 0.82, ABYSS_DEPTH, 72, 1, true), rock(THREE.DoubleSide));
+    // Under a polygonal arena the column has its sides (a cylinder's segments put corners at thetaStart + k·TAU/n).
+    const round = shape.kind === "circle";
+    const shaftSides = round ? 72 : shape.sides;
+    const shaftStart = round ? 0 : Math.PI / shape.sides;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.1, R * 0.82, ABYSS_DEPTH, shaftSides, 1, true, shaftStart), rock(THREE.DoubleSide));
     shaft.position.y = -FLOOR_DEPTH - ABYSS_DEPTH / 2;
     add(shaft);
     const cliff = new THREE.Mesh(new THREE.CylinderGeometry(R + CHASM, R + CHASM, ABYSS_DEPTH, 80, 1, true), rock(THREE.BackSide));

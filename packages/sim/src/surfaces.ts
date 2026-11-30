@@ -30,6 +30,8 @@ export type LayoutId = ArenaId | "lab";
 
 interface PaintedLayout {
   config: LayoutConfig;
+  /** What the floor is made of where no patch says otherwise, and beyond the grid of tiles. */
+  base: SurfaceKind;
   /** Surface of every tile, and the direction a conveyor tile carries (radians; 0 elsewhere). */
   surface: SurfaceKind[];
   flow: number[];
@@ -38,7 +40,8 @@ interface PaintedLayout {
 }
 
 function paint(config: LayoutConfig): PaintedLayout {
-  const surface: SurfaceKind[] = floorTiles.map(() => "stone");
+  const base = config.floor ?? "stone";
+  const surface: SurfaceKind[] = floorTiles.map(() => base);
   const flow: number[] = floorTiles.map(() => 0);
   floorTiles.forEach((t, i) => {
     for (const p of config.surfaces) {
@@ -47,7 +50,7 @@ function paint(config: LayoutConfig): PaintedLayout {
       flow[i] = p.shape === "rect" && p.flowDeg !== undefined ? p.flowDeg * DEG : 0;
     }
   });
-  return { config, surface, flow, painted: surface.some((k) => k !== "stone") };
+  return { config, base, surface, flow, painted: base !== "stone" || surface.some((k) => k !== "stone") };
 }
 
 const layouts = new Map<LayoutId, PaintedLayout>([["lab", paint(lab)], ...Object.entries(arenas).map(([id, a]) => [id as ArenaId, paint(a)] as const)]);
@@ -60,18 +63,18 @@ export const labOn = (state: MatchState): boolean => state.training.lab;
 export const layoutIdOf = (state: MatchState): LayoutId => (state.training.lab ? "lab" : (state.config.arena ?? "classic"));
 const layoutOf = (state: MatchState): PaintedLayout => layouts.get(layoutIdOf(state))!;
 
-/** What tile `i` is made of in this match. */
-export const surfaceOfTile = (state: MatchState, i: number): SurfaceKind => (i >= 0 ? layoutOf(state).surface[i]! : "stone");
+/** What tile `i` is made of in this match; for -1 (beyond the grid of tiles), the layout's own floor. */
+export const surfaceOfTile = (state: MatchState, i: number): SurfaceKind => (i >= 0 ? layoutOf(state).surface[i]! : layoutOf(state).base);
 
 /** Direction a conveyor tile carries (radians, 0 = +z); 0 for any other tile. */
 export const tileFlow = (state: MatchState, i: number): number => (i >= 0 ? layoutOf(state).flow[i]! : 0);
 
-/** The surface under a point (stone beyond the edge: there is nothing there to change how one moves). */
+/** The surface under a point. Beyond the grid of tiles (an arena wider than it) the layout's own floor goes on. */
 export function surfaceAt(state: MatchState, x: number, z: number): SurfaceDef {
   const l = layoutOf(state);
   if (!l.painted) return STONE;
   const i = tileAt(x, z);
-  return i < 0 ? STONE : surfaces[l.surface[i]!];
+  return surfaces[i < 0 ? l.base : l.surface[i]!];
 }
 
 /** The layout's own obstacles. */
@@ -100,8 +103,7 @@ export function updateSurfaces(ctx: Ctx): void {
   for (const u of state.units) {
     if (u.dead || isAirborne(state, u)) continue;
     const i = tileAt(u.x, u.z);
-    if (i < 0) continue;
-    const s = surfaces[layout.surface[i]!];
+    const s = surfaces[i < 0 ? layout.base : layout.surface[i]!];
     if (u.kind === "champion") {
       if (s.douse && hasStatus(u, "burn")) removeStatus(ctx, u, "burn", "cleansed");
       if (s.burn) {
@@ -111,7 +113,7 @@ export function updateSurfaces(ctx: Ctx): void {
         applyStatus(ctx, u, { id: "burn", duration: s.burn.duration, amount: s.burn.dps });
       }
     }
-    if (s.flow && !u.forced) {
+    if (s.flow && i >= 0 && !u.forced) {
       u.x += Math.sin(layout.flow[i]!) * s.flow * dt;
       u.z += Math.cos(layout.flow[i]!) * s.flow * dt;
     }
@@ -132,7 +134,7 @@ export function updateSurfaces(ctx: Ctx): void {
         o.z += pen.nz * pen.depth;
       }
     }
-    const wall = wallPenetration(o.x, o.z, rules.obstacles.crateWallMargin);
+    const wall = wallPenetration(state, o.x, o.z, rules.obstacles.crateWallMargin);
     if (wall) {
       o.x += wall.nx * wall.depth;
       o.z += wall.nz * wall.depth;

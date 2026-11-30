@@ -48,7 +48,7 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
     resetCompanion(c, owner);
     ctx.events.push({ t: "companionSummon", unit: c.id, x: c.x, z: c.z });
   }
-  let t = reach(owner, aim, cmd.maxRange);
+  let t = reach(state, owner, aim, cmd.maxRange);
   c.target = -1;
   if (cmd.kind === "roll") {
     // A straight line from where it is, whatever lies on it.
@@ -258,7 +258,7 @@ function pushOut(ctx: Ctx, c: CompanionUnit, flying: boolean): Vec2 {
       nz += pen.nz;
     }
   }
-  const wall = wallPenetration(c.x, c.z, arena.wallMargin);
+  const wall = wallPenetration(ctx.state, c.x, c.z, arena.wallMargin);
   if (wall) {
     c.x += wall.nx * wall.depth;
     c.z += wall.nz * wall.depth;

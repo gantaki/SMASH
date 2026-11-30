@@ -22,13 +22,16 @@ import type { Ctx } from "./context.ts";
 import { blocker, clearLine, obstaclePenetration, polylineDistance, wallBehind } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
 import { shardUseful } from "./objectives.ts";
-import { daisRadius } from "./surfaces.ts";
+import { arenaShape, wallDistance } from "./floor.ts";
+import { daisRadius, portalsOf } from "./surfaces.ts";
 import { visibleTo } from "./vision.ts";
 import { champions, companionOf, emptyInput, type BotState, type ChampionUnit, type MatchState, type Obstacle, type PlayerInput, type Shard } from "./state.ts";
 
 const EDGE_MARGIN = 3.5;
 const OBSTACLE_MARGIN = 1.1;
 const RIFT_MARGIN = 1.3;
+/** How far clear of a portal's ring a bot keeps, beyond its own radius. */
+const PORTAL_MARGIN = 0.6;
 const AIM_ERROR_SCALE = 0.22;
 const DEG = Math.PI / 180;
 const CANCEL_SLACK = 0.6;
@@ -106,7 +109,8 @@ function wayTo(state: MatchState, from: ChampionUnit, goal: Vec2): Vec2 {
     ways = [1, -1].map((s) => ({ x: o.x - ((s * dz) / l) * r, z: o.z + ((s * dx) / l) * r }));
   }
   const length = (w: Vec2) => Math.hypot(w.x - from.x, w.z - from.z) + Math.hypot(goal.x - w.x, goal.z - w.z);
-  const inside = ways.filter((w) => Math.hypot(w.x, w.z) < arena.radius - arena.wallMargin - from.radius);
+  const shape = arenaShape(state);
+  const inside = ways.filter((w) => wallDistance(shape, w.x, w.z).distance > arena.wallMargin + from.radius);
   return (inside.length ? inside : ways).reduce((a, w) => (length(w) < length(a) ? w : a));
 }
 
@@ -261,7 +265,9 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   }
   // Stay away from the wall / the closing zone.
   const bc = Math.hypot(b.x, b.z) || 0.001;
-  const lim = (state.suddenDeath.active ? state.suddenDeath.zoneRadius : arena.radius) - EDGE_MARGIN;
+  const zone = state.suddenDeath.active ? state.suddenDeath.zoneRadius : Infinity;
+  const lim = zone - EDGE_MARGIN;
+  const wall = wallDistance(arenaShape(state), b.x, b.z);
   // The dais is where energy comes from (or where the enemy has to be kept from getting it): lean toward it.
   if (bc > daisRadius(state) && daisRadius(state) > 0) {
     fx -= (b.x / bc) * CENTER_PULL;
@@ -271,7 +277,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // take it, round whatever stands in the way. The zone must not have passed over it.
   let shard: Shard | null = null;
   for (const s of state.shards) {
-    if (!s.alive || !shardUseful(b, s) || Math.hypot(s.x, s.z) >= lim + EDGE_MARGIN) continue;
+    if (!s.alive || !shardUseful(b, s) || Math.hypot(s.x, s.z) >= zone) continue;
     const hurt = s.kind === "health" && b.hp < b.maxHp * SHARD_HURT;
     if (!(d > SHARD_SAFE && (hurt || !sees || d > profile.keepRange.max + SHARD_DISENGAGED))) continue;
     if (!shard || Math.hypot(s.x - b.x, s.z - b.z) < Math.hypot(shard.x - b.x, shard.z - b.z)) shard = s;
@@ -284,16 +290,33 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       fz = fz * SHARD_REST + ((to.z - b.z) / td) * SHARD_PULL;
     }
   }
-  if (bc > lim) {
-    const k = (bc - lim) * 0.8 + 0.6;
-    fx -= (b.x / bc) * k;
-    fz -= (b.z / bc) * k;
+  // The nearer of the two pushes the harder: in along the wall's normal, or in toward the centre from the zone.
+  const kWall = wall.distance < EDGE_MARGIN ? (EDGE_MARGIN - wall.distance) * 0.8 + 0.6 : 0;
+  const kZone = bc > lim ? (bc - lim) * 0.8 + 0.6 : 0;
+  if (kWall > 0 && kWall >= kZone) {
+    fx += wall.nx * kWall;
+    fz += wall.nz * kWall;
+  } else if (kZone > 0) {
+    fx -= (b.x / bc) * kZone;
+    fz -= (b.z / bc) * kZone;
   }
   for (const o of state.obstacles) {
     const pen = obstaclePenetration(o, b.x, b.z, b.radius + OBSTACLE_MARGIN);
     if (pen) {
       fx += pen.nx;
       fz += pen.nz;
+    }
+  }
+  // Portals: a bot does not walk into one by chance (it would come out somewhere it did not choose).
+  for (const p of portalsOf(state)) {
+    for (const end of [p.a, p.b]) {
+      const dx = b.x - end.x;
+      const dz = b.z - end.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 1e-4 && d < p.radius + b.radius + PORTAL_MARGIN) {
+        fx += dx / d;
+        fz += dz / d;
+      }
     }
   }
   // Rifts: get off a crack that is erupting or about to.
@@ -469,7 +492,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     } else if (mobilitySlot && rng.next() < D.dodge * dt * 4) {
       const tx = b.x - nx * 7;
       const tz = b.z - nz * 7;
-      const inside = Math.hypot(tx, tz) < arena.radius - 2;
+      const inside = wallDistance(arenaShape(state), tx, tz).distance > 2;
       const away = jump(mobilitySlot, inside ? { x: tx, z: tz } : { x: b.x - nz * 7 * ai.strafe, z: b.z + nx * 7 * ai.strafe });
       if (away) return away;
     }

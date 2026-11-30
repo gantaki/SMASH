@@ -2,8 +2,8 @@
 // sim's (vision.ts); this only draws it, per pixel, from the same eyes and the same sight-blocking obstacles.
 
 import * as THREE from "three";
-import { arena } from "@smash/content";
-import { blocksSight, sightRange, watchers, type MatchState } from "@smash/sim";
+import type { ArenaShape } from "@smash/content";
+import { blocksSight, sightRange, wallReach, watchers, type MatchState } from "@smash/sim";
 import { FOE, G, basic, discard } from "./gfx.ts";
 
 const MAX_EYES = 6;
@@ -100,7 +100,8 @@ export class Fog {
   private readonly ghosts: Ghost[] = [];
   private level = 0;
 
-  constructor() {
+  /** `shape`: the arena wall's outline, which the sheet of fog covers. */
+  constructor(shape: ArenaShape) {
     this.mat = new THREE.ShaderMaterial({
       vertexShader: vertex,
       fragmentShader: fragment,
@@ -118,8 +119,11 @@ export class Fog {
         uColor: { value: new THREE.Color(0x04060b) },
       },
     });
-    this.sheet = new THREE.Mesh(G.circle, this.mat);
-    this.sheet.scale.setScalar(arena.radius);
+    // A circle's sheet is the unit circle; a polygon's has its corners where the wall's are (CircleGeometry starts at
+    // +x and turns toward -z once laid flat, so a quarter turn back puts the first corner half a side past +z).
+    const sheet = shape.kind === "circle" ? G.circle : new THREE.CircleGeometry(1, shape.sides, Math.PI / shape.sides - Math.PI / 2).rotateX(-Math.PI / 2);
+    this.sheet = new THREE.Mesh(sheet, this.mat);
+    this.sheet.scale.setScalar(wallReach(shape));
     this.sheet.position.y = FOG_HEIGHT;
     // Under the telegraphs and markers, which lie on the floor too.
     this.sheet.renderOrder = -1;

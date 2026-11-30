@@ -737,6 +737,11 @@ export interface SurfaceDef {
   flow?: number;
   /** A unit standing in it is unseen by enemies further than this (fog of war, rules like a veil). */
   hideRange?: number;
+  /**
+   * A champion whose shove ends here slides on at this speed (m/s) along the shove, and slows as the floor's
+   * traction lets it stop, as after a run. Only a shove that ends on its own: a slam stops the body dead.
+   */
+  glide?: number;
 }
 
 /** A piece of the floor made of one surface. Tiles whose centre is inside get it; later patches cover earlier ones. */
@@ -774,9 +779,15 @@ export interface RiftDef {
 
 /**
  * What stands on the floor and what the floor is made of: an arena's own layout (`arenas`), or the training range's
- * mechanics lab. The floor's shape (rings of tiles, the wall) is the same for every layout (`arena`).
+ * mechanics lab. The floor's grid of tiles is the same for every layout (`arena.floor`); the wall's shape is the
+ * arena's (`ArenaLayout.shape`).
  */
 export interface LayoutConfig {
+  /**
+   * What the floor is made of where no patch says otherwise: every tile no patch covers, and the floor beyond the
+   * grid of tiles (an arena wider than `arena.radius`). Stone when left out.
+   */
+  floor?: SurfaceKind;
   surfaces: readonly SurfacePatch[];
   obstacles: readonly ObstacleDef[];
   portals: readonly PortalDef[];
@@ -804,10 +815,22 @@ export type ShardKind = "health" | "energy";
 /** The training range's mechanics lab (GAME_DESIGN §2.6). */
 export type LabConfig = LayoutConfig;
 
+/**
+ * The outline of the arena wall (ADR 0018). A circle, or a regular polygon with a flat side facing +z: its sides
+ * face 0°, 360°/sides, … (0 = +z, 90 = +x), each `apothem` meters from the centre.
+ */
+export type ArenaShape = { kind: "circle"; radius: number } | { kind: "polygon"; sides: number; apothem: number };
+
 /** An arena a match can be played on (GAME_DESIGN §2.7): a name for the menu and a layout. */
 export interface ArenaLayout extends LayoutConfig {
   name: string;
   description: string;
+  /** The wall's outline: a circle of `arena.radius` when left out. The training range's lab stands inside it too. */
+  shape?: ArenaShape;
+  /** The whole arena wall is spiked: a slam into it deals rules.spikes.slamDamage more, like a spiked wall. */
+  spikedWall?: boolean;
+  /** Where each team stands at the start of a round (index = team): `arena.spawns` when left out. */
+  spawns?: readonly [Vec2Data, Vec2Data];
 }
 
 /**

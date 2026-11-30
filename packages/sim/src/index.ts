@@ -33,7 +33,7 @@ export {
 } from "./status.ts";
 export { blocker, clearLine, hitsSolid, obstacleDistance, obstaclePenetration, polylineDistance, reach, resolveSolid, tall, wallBehind } from "./geometry.ts";
 export { blocksSight, eyeSees, hiddenInGrass, pointVisibleTo, sightLine, veiledFrom, visibleTo, watchers } from "./vision.ts";
-export { floorTiles, tileAt, type FloorTile } from "./floor.ts";
+export { arenaOf, arenaShape, floorTiles, spawnsOf, spikedWall, tileAt, wallCorners, wallDistance, wallInradius, wallReach, type FloorTile, type WallDistance } from "./floor.ts";
 export { daisRadius, labOn, layoutIdOf, padsOf, portalsOf, surfaceAt, surfaceOfTile, tileFlow, type LayoutId } from "./surfaces.ts";
 export { centerHold, centerIncome, shardUseful, type CenterHold } from "./objectives.ts";
 export { shoveOutcome, type ShoveOutcome } from "./preview.ts";

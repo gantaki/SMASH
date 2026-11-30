@@ -48,18 +48,18 @@ Direction: keep Battlerite's skill-shot core, with fewer buttons (six a champion
 
 ### Arena
 
-- Circular arena, **radius 18 m** (36 m across; 20 m felt too roomy for a duel). Spawns at `z = ±12`.
+- Circular arena, **radius 18 m** (36 m across; 20 m felt too roomy for a duel). Spawns at `z = ±12`. An arena may give the wall another shape and its spawns other places (the Frost Gates: an octagon 38 m across, spawns at `z = ±13`; §2.7, ADR 0018).
 - A slab of stone with a low wall around it. **Stone and concrete do not break**: the floor, the wall, concrete walls, pillars and spiked walls stand for the whole match, so the geometry a slam or an ambush is planned around is always there. **Wood does**: crates, barrels and the wooden barriers have health, and so does a wall raised by an ability (§2.2). The floor is laid out in **469 tiles**, which is only the grid a layout paints surfaces on (§2.6).
 - **6 concrete walls** that block sight (**fog of war**, §2.5), **2 low wood barriers** in front of the spawns (60 HP: they can be chopped or shot down) and **4 crates**; layout in §2.2.
 - **The dais**: a plate of dressed stone in the middle, 5.6 m in radius on the stone arena and 4.2 m on the Forge (`LayoutConfig.orbDais`). It is the ground a team **charges its energy** on ("Objectives" below). A ring of 24 runes carved near its edge is the **orb's clock**: they light up one by one, clockwise from the top of the screen, as the spawn or respawn comes closer (the next one kindles over its share of the wait), blink for the last 3 s, flare when the orb appears and all burn while it is out (client only, `OrbClock.ts`, from `orb.nextAt`).
 - **Orb** (center): spawns at **15 s**, 40 HP, blocks movement and projectiles. The **last hitter** gets **+20 HP and +25 energy**. Respawns 20 s after being broken, back in the centre.
-  - **It moves.** Whatever shoves a champion (an on-hit knockback: Flame Shield, Ebb, Long Quill, a barrel…) shoves the orb **1.5× as far**; a hook drags it in to its stop distance (no champion has a hook right now; the kind is tested on a test Harpoon). A hit that does not shove (a Fire Bolt) only damages it. It slides and slows (friction 7 m/s²) and bounces off walls, crates and the arena wall.
+  - **It moves.** Whatever shoves a champion (an on-hit knockback: Flame Shield, Ebb, Long Quill, a barrel…) shoves the orb **1.5× as far** (and, like a body, further again on ice: the floor's knockback factor where it lies); a hook drags it in to its stop distance (no champion has a hook right now; the kind is tested on a test Harpoon). A hit that does not shove (a Fire Bolt) only damages it. It slides and slows (friction 7 m/s²) and bounces off walls, crates and the arena wall.
   - **It rams.** Faster than 4 m/s, it hits the first enemy of whoever moved it: **10 damage and a 3 m knockback** along its way (credited to the shover; a ram into a wall is a slam). Allies of the shover are not hit. Numbers in `rules.orbPush`.
 - **Shards**: four small pickups away from the middle, health and energy ("Objectives" below).
-- **Which arena**: the stone one described here, or **the Forge** (§2.7). Picked in the menu; online, the host's pick is played.
+- **Which arena**: the stone one described here, **the Forge** or **the Frost Gates** (§2.7). Picked in the menu; online, the host's pick is played.
 - **Sudden death** from **30 s** (ends rounds that drag on; see below).
 
-**Sudden death** is the zone: the safe radius shrinks by 0.3 m/s from 18 m down to 7 m. Outside: 5 damage every 0.5 s. It pushes the fighters together, into the middle, where the orb is. (It used to open random rifts as well; rifts are now an arena's own hazard, §2.7.)
+**Sudden death** is the zone: the safe radius shrinks by 0.3 m/s from 18 m (from the corners, 20.6 m, on the Frost Gates) down to 7 m. Outside: 5 damage every 0.5 s. It pushes the fighters together, into the middle, where the orb is. (It used to open random rifts as well; rifts are now an arena's own hazard, §2.7.)
 
 ### Objectives: the middle and the rim
 
@@ -363,7 +363,7 @@ A layout of the training range for trying floor surfaces and interactive objects
 
 | Surface | Effect |
 |---|---|
-| Ice | Acceleration and deceleration ×4 (0.6 s); a knockback that starts on it goes ×1.5; crates slide (friction ×0.25) |
+| Ice | Acceleration and deceleration ×6 (0.9 s: a run let go slides 2.7 m); a knockback that starts on it goes ×1.75, and a champion whose shove ends on it **slides on** at 6 m/s along the shove, slowing as a run does (`glide`; a slam stops the body dead, its player can steer against the slide); crates slide (friction ×0.15) |
 | Shallow water | Speed ×0.85; puts a burn out; knockback ×0.8 |
 | Mud | Speed ×0.6; knockback ×0.5 |
 | Hot stone | Burns 4/s while you stand on it and 1 s after |
@@ -381,9 +381,9 @@ A layout of the training range for trying floor surfaces and interactive objects
 
 Layout: stations around the dummy (0, −4): ice with a crate on it in the west, water and the first portal north-west, mud and hot stone south-west, a rift in the east, a conveyor north-east, grass and the second portal south-east; behind the dummy a spiked wall between two bumpers; two pads across the range; three barrels. Arena concepts to build from what proves itself, one signature mechanic each: an ice field, portal gates, a conveyor floor with barrels, a grass thicket (instead of concrete and fog), a pinball arena (bumpers, spiked rim).
 
-### 2.7 Arenas: the Forge
+### 2.7 Arenas: the Forge, the Frost Gates
 
-Every arena shares the floor's shape, the wall, the spawns, the orb and sudden death (`arena` in `packages/content/src/arena.ts`). An arena's own **layout** says what the floor is made of, what stands on it and where its rifts run: `arenas` in `packages/content/src/arenas.ts`, the same shape as the mechanics lab (surfaces, obstacles, portals, pads, rifts). The match picks one with `MatchConfig.arena` (`classic` when left out); the training range opens on the lab and **6** switches to the picked arena. Layouts are point-symmetric, tile for tile, structure for structure and rift for rift (`arenas.test.ts`). ADR 0010.
+Every arena shares the grid of floor tiles, the orb and sudden death (`arena` in `packages/content/src/arena.ts`). An arena's own **layout** says what the floor is made of, what stands on it and where its rifts run: `arenas` in `packages/content/src/arenas.ts`, the same shape as the mechanics lab (its own floor `floor`, surfaces, obstacles, portals, pads, rifts). An arena may also give the wall its own **shape** (a circle of 18 m when left out, or a regular polygon), make the whole wall **spiked**, and put its **spawns** elsewhere (ADR 0018); the training range's lab stands inside the picked arena's wall. The match picks one with `MatchConfig.arena` (`classic` when left out); the training range opens on the lab and **6** switches to the picked arena. Layouts are point-symmetric, tile for tile, structure for structure and rift for rift (`arenas.test.ts`). ADR 0010.
 
 An arena has **one signature mechanic**, and it is a new answer to the game's one question (what happens when a body is thrown here, §2.2), not a new system of rules. An arena is variety, not the game's identity: each one costs bot work and readability, so they come one at a time, from what proved itself on the lab.
 
@@ -412,6 +412,28 @@ An arena has **one signature mechanic**, and it is a new answer to the game's on
 Rifts used to be part of sudden death on every arena (random cracks, opening in mirrored pairs as the zone closed). As a rule of every late round they were noise on top of the zone; as one arena's geometry they are something to play around from the first second.
 
 The glass hall, the first second arena (a glass floor over the abyss that cracked underfoot, resonators that shattered it), was built on the breaking floor and left with it (§2.4).
+
+**The Frost Gates** (`frost`). One signature mechanic: **the corners go through.**
+
+```
+               ╱‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾╲              ‾╱╲  the wall, spiked all round (icicles)
+          (2) ╱      ▒▒ spawn ▒▒   ╲ (1)          (1) (2)  gates: a portal pair each, opposite corners
+            ╱  e      ═══════     h  ╲            ▒  stone under packed snow (does not slide)
+           │      c             c     │           ═  wood barrier (low)    c  crate
+           │   ▌       (▒orb▒)      ▌  │           ▌  ice wall (concrete: cover, fog of war)
+           │      c             c     │           h e  health / energy shards, before the gates
+            ╲  h      ═══════     e  ╱            everything else: ice
+          (1) ╲      ▒▒ spawn ▒▒   ╱ (2)
+               ╲_________________╱
+```
+
+- **An octagon**, 19 m from the centre to each side (38 m across, 20.6 m to a corner): 18% more floor than the stone arena. Spawns at `z = ±13`.
+- **Ice from wall to wall**, beyond the grid of tiles too (the layout's own floor is ice), but for packed snow on stone: the dais (4.5 m) and a pad round each spawn, the ground to stand still and aim on. Ice is where a shove carries 75% further and ends in a slide (§2.6), so a fight drifts toward the wall and the corners.
+- **Four gates**, one in each diagonal side (rings of 1.5 m, 16.4 m out on the diagonals): opposite gates are a portal pair (north-east ↔ south-west, north-west ↔ south-east; each pair drawn in its own colour). Whatever goes into one comes out of the other at the same offset and still moving the same way, which is back across the ice toward the middle: a body shoved into a corner does not slam, it comes out of the opposite corner sliding at the thrower's ally. A ring ends short of where a body's centre stops against the wall, so a body thrown into a corner goes through the gate before it can reach the wall. Shots fly through too. The shove forecast (`preview.ts`) follows a body through a gate, so a bot does not count a gate as a wall to slam into; bots keep out of the rings when they walk.
+- **The whole outer wall is spiked** (`spikedWall`): a slam into it anywhere deals `rules.spikes.slamDamage` (+15) more, like a spiked wall. The gates are the only stretch of the edge that does not hurt.
+- **Two ice walls** (concrete, `x = ±8.5`) beside the middle cut sight between the flanks; **low wood barriers** before the spawns; **four crates**, which slide far on the ice.
+- **Shards** on the diagonals in front of the gates, at `(±8.5, ±8.5)`: whoever goes for one stands a shove from being sent across the arena.
+- **Sudden death** closes from the corners (20.6 m) to 7 m.
 
 ### Readability rules
 

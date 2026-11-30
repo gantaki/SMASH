@@ -3,8 +3,7 @@
 // (state, then the inputs of each tick) is re-simulated (net/replay.ts). Presentation only: nothing here feeds back
 // into the match.
 
-import { arena } from "@smash/content";
-import { TICK_DT, blocker, step, type MatchState, type SimEvent, type Unit } from "@smash/sim";
+import { TICK_DT, arenaShape, blocker, step, wallDistance, type MatchState, type SimEvent, type Unit } from "@smash/sim";
 import { REPLAY_SECONDS, type Replay } from "../net/replay.ts";
 
 /** Presentation tuning. Times marked "sim" are simulated seconds; the rest is real time. */
@@ -55,6 +54,9 @@ export interface KillShot {
   lookHeight: number;
 }
 
+/** The kill cam stands at least this far inside the arena wall. */
+const WALL_CLEARANCE = 1.2;
+
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 
 /** Picks a side-on camera position with a clear view of the victim. */
@@ -83,14 +85,15 @@ export function frameKill(state: MatchState, victim: Unit, killer: Unit | undefi
     { x: -dz, z: dx },
     { x: dz, z: -dx },
   ].sort((a, b) => b.z - a.z);
-  const limit = arena.radius - 1.2;
+  const shape = arenaShape(state);
   for (const side of sides) {
     let cx = focus.x + side.x * distance;
     let cz = focus.z + side.z * distance;
-    const r = Math.hypot(cx, cz);
-    if (r > limit) {
-      cx *= limit / r;
-      cz *= limit / r;
+    // Kept inside the arena wall, along its normal.
+    const wall = wallDistance(shape, cx, cz);
+    if (wall.distance < WALL_CLEARANCE) {
+      cx += wall.nx * (WALL_CLEARANCE - wall.distance);
+      cz += wall.nz * (WALL_CLEARANCE - wall.distance);
     }
     const d = Math.hypot(cx - focus.x, cz - focus.z);
     if (d < KILL_CAM.distance.min * 0.75) continue; // squeezed against the wall

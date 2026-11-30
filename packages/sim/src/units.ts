@@ -126,7 +126,7 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
       return;
     }
   }
-  let blocked = !!wallPenetration(u.x, u.z, arena.wallMargin);
+  let blocked = !!wallPenetration(ctx.state, u.x, u.z, arena.wallMargin);
   for (const o of state.obstacles) {
     if (!obstaclePenetration(o, u.x, u.z, u.radius)) continue;
     if (o.kind === "crate" && a.cratePush) {
@@ -187,7 +187,7 @@ function roll(ctx: Ctx, u: ChampionUnit): void {
     if (R.time > 0) return;
     // Pinned while it spun up: it spins out where it is.
     if (blocked(u, "move")) return endRoll(ctx, u);
-    const { vx, vz, total } = dashVector(u, a.minRange, a.maxRange, a.duration);
+    const { vx, vz, total } = dashVector(ctx.state, u, a.minRange, a.maxRange, a.duration);
     // The same roll going on (presentation follows it as one action), now on its way.
     R.phase = "go";
     R.time = total;

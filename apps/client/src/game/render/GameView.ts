@@ -9,6 +9,8 @@ import {
   championOfSlot,
   teamOfSlot,
   obstaclePenetration,
+  arenaShape,
+  wallDistance,
   type ChampionUnit,
   type CompanionUnit,
   type MatchState,
@@ -73,7 +75,7 @@ export class GameView {
   private readonly fx: Fx;
   private readonly hazards: Hazards;
   private readonly objectives: ObjectivesView;
-  private readonly fog = new Fog();
+  private readonly fog: Fog;
   /** Enemy units the fog of war hides from the viewer right now. */
   private readonly hidden = new Set<number>();
   private readonly overlay: Overlay;
@@ -150,6 +152,7 @@ export class GameView {
 
     this.latest = state;
     this.world = new World(state, this.particles);
+    this.fog = new Fog(arenaShape(state));
     this.fx = new Fx(this.particles, viewerTeam);
     this.hazards = new Hazards(this.particles);
     this.objectives = new ObjectivesView(viewerTeam);
@@ -391,13 +394,14 @@ export class GameView {
         if (pen) return pen;
       }
       // A body thrown high enough clears the low wall and goes down the chasm.
-      const d = Math.hypot(x, z);
-      const inside = d < arena.radius + RIM.thickness / 2;
+      const w = wallDistance(arenaShape(this.latest), x, z);
+      const inside = w.distance > -RIM.thickness / 2;
       const walled = inside && y < RIM.height;
-      const limit = walled ? arena.radius - radius : arena.radius + RIM.standsGap - radius;
-      return d > limit && (inside || d > arena.radius + RIM.standsGap - radius) ? { nx: -x / d, nz: -z / d, depth: d - limit } : null;
+      // How far in from the wall's line a body's centre stays: its radius against the wall, or past the chasm the cliff.
+      const min = walled ? radius : radius - RIM.standsGap;
+      return w.distance < min && (inside || w.distance < radius - RIM.standsGap) ? { nx: w.nx, nz: w.nz, depth: min - w.distance } : null;
     },
-    ground: (x, z) => Math.hypot(x, z) <= arena.radius,
+    ground: (x, z) => wallDistance(arenaShape(this.latest), x, z).distance >= 0,
     impact: (x, y, z, speed, kind) => {
       const k = Math.min(1, speed / (RAGDOLL.slamSpeed * 3));
       this.particles.emit(x, Math.max(0.2, y), z, { n: Math.round(8 + 18 * k), spd: 2 + 3 * k, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.45, drag: 3, grav: 4, jit: 0.4 });

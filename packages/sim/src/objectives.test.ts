@@ -338,10 +338,10 @@ describe("wood", () => {
       const rest = s.run(8);
       expect(of(rest, "obstacleBreak").map((e) => e.id), id).toEqual([wood.id]);
       expect(wood.alive).toBe(false);
-      // Nothing stands there any more: he walks through where it was.
+      // Nothing stands there any more: he walks through where it was (slow to get going where it stood on ice).
       s.inputs[0]!.holdPrimary = false;
       s.inputs[0]!.move = { x: 0, z: 1 };
-      s.run(0.8);
+      s.run(1.5);
       expect(a.z, id).toBeGreaterThan(wood.z + 1);
     }
   });

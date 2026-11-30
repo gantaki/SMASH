@@ -23,6 +23,7 @@ import {
   type ZoneSpec,
 } from "@smash/content";
 import { layoutIdOf, layoutObstacles, layoutRifts, layoutShards, type LayoutId } from "./surfaces.ts";
+import { arenaShape, spawnsOf, wallReach } from "./floor.ts";
 import type { Vec2 } from "./math.ts";
 
 export type Phase = "countdown" | "fight" | "roundEnd" | "matchEnd";
@@ -743,7 +744,7 @@ export function startRound(state: MatchState): void {
   state.shards = layoutShards(layoutIdOf(state)).map((def) => ({ id: state.nextId++, kind: def.kind, x: def.x, z: def.z, alive: false, nextAt: rules.shards.firstAt }));
   const all = champions(state);
   for (const u of all) {
-    const spawn = isTraining && u.controller === "dummy" ? training.dummy.spawn : arena.spawns[u.team];
+    const spawn = isTraining && u.controller === "dummy" ? training.dummy.spawn : spawnsOf(state)[u.team];
     // Team-mates stand side by side.
     const mates = all.filter((m) => m.team === u.team);
     const offset = (mates.indexOf(u) - (mates.length - 1) / 2) * arena.spawnSpread;
@@ -776,7 +777,7 @@ export function startRound(state: MatchState): void {
   state.orb.nextAt = arena.orb.spawnAt;
   state.orb.lastHitter = -1;
   resetOrbMotion(state.orb);
-  state.suddenDeath = { active: false, startedAt: 0, zoneRadius: arena.radius };
+  state.suddenDeath = { active: false, startedAt: 0, zoneRadius: wallReach(arenaShape(state)) };
   state.bots = state.config.players.map(() => newBotState());
   state.roundTime = 0;
   state.lastCount = 0;
