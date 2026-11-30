@@ -102,7 +102,7 @@ CONFIGS = {
         },
         "regions": {
             # Sleeve and hand; the staff below the sleeve stands just outside the robe's hem (|x| 0.27); the staff
-            # head rises past the hat brim (x 0.22).
+            # head rises past the shoulder (x 0.22).
             "arm": [
                 [("x", ">", 0.17), ("y", ">", 0.85), ("y", "<", 1.38)],
                 [("x", ">", 0.29), ("y", "<", 0.9)],

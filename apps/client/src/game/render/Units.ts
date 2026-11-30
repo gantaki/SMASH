@@ -116,12 +116,19 @@ function buildPyra(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   // Copper, not gold: gold belongs to Grakk's palette (docs/ART_STYLE.md §3).
   const copper = M(0xc8733a);
-  add(new THREE.CylinderGeometry(0.3, 0.7, 1.3, 16), M(0x9b2f1f), 0, 0.65, 0);
-  add(new THREE.CylinderGeometry(0.33, 0.36, 0.14, 16), copper, 0, 1.02, 0);
-  add(G.sphere, M(0xa8382a), 0, 1.36, 0, [0.38, 0.32, 0.32]);
-  add(new THREE.TorusGeometry(0.3, 0.08, 8, 18), copper, 0, 1.55, 0).rotation.x = Math.PI / 2;
+  // A light knee-length dress over tall boots, bare off-the-shoulder shoulders.
+  const boot = M(0x4a2222);
+  add(new THREE.CylinderGeometry(0.09, 0.11, 0.6, 8), boot, -0.13, 0.3, 0);
+  add(new THREE.CylinderGeometry(0.09, 0.11, 0.6, 8), boot, 0.13, 0.3, 0);
+  add(new THREE.CylinderGeometry(0.28, 0.42, 0.55, 16), M(0x9b2f1f), 0, 0.92, 0);
+  add(new THREE.CylinderGeometry(0.29, 0.29, 0.1, 16), copper, 0, 1.2, 0);
+  add(G.sphere, M(0xa8382a), 0, 1.38, 0, [0.34, 0.3, 0.28]);
+  add(G.sphere, M(0xf0c29a), 0, 1.56, 0, [0.38, 0.1, 0.22]);
   add(G.sphere, M(0xf0c29a), 0, 1.78, 0.04, [0.23, 0.25, 0.23]);
-  add(new THREE.ConeGeometry(0.36, 0.85, 16), M(0x6d1c13), 0, 1.98, -0.04).rotation.x = -0.18;
+  // No hat: a mass of red curls and a copper circlet with a red gem at the hairline.
+  add(G.sphere, M(0xc2401a), 0, 1.84, -0.05, [0.29, 0.27, 0.27]);
+  add(new THREE.TorusGeometry(0.22, 0.02, 6, 18), copper, 0, 1.9, 0.02).rotation.x = Math.PI / 2 - 0.25;
+  add(G.sphere, M(0xd0202a), 0, 1.9, 0.24, [0.04, 0.05, 0.03]);
   const arm = new THREE.Group();
   arm.position.set(0.48, 1.2, 0.12);
   body.add(arm);

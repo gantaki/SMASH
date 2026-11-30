@@ -45,9 +45,12 @@ from mathutils import Matrix, Quaternion, Vector
 #   share) turns that hand so a long held prop keeps its direction from the idle's first frame (Pyra's staff stands
 #   upright however the library swings the arm); "loop" respaces a locomotion cycle to loop on a whole frame; "plant"
 #   puts the lower sole on the floor frame by frame (by at most this much); "twist" (degrees) turns the chest against
-#   the stride; "bend" (bone, axis in its rest frame, degrees, keys as in "lean"; or a list of them) turns a bone about
-#   its own axis, to tilt a held prop in a clip that holds it badly (Cairn's maul) or set a limb; the other options are
+#   the stride; "hold" ({side: share}) keeps an arm near its pose in the idle's first frame with that share of the
+#   clip's motion (the arm that carries a staff through a cast); "bend" (bone, axis in its rest frame, degrees,
+#   keys as in "lean"; or a list of them) turns a bone about its own axis, to tilt a held prop in a clip that holds it badly (Cairn's maul) or set a limb; the other options are
 #   explained where they are applied below.
+# wrists: {hand bone: meters}: a Hand joint the auto-rig put too high slides that far down its forearm (measuring
+#   space), and the skin above the new wrist goes back to the forearm (fading over "wrist_blend", default 0.04).
 # attach: {"file", "bone", "turn", optionally "from_grip"}: a prop cut off before rigging (split_prop.py) and put back
 #   on its bone: the point of it at `from_grip` (in the file) goes to the palm, and it turns about it.
 # helpers: bones added to the skeleton, each a copy of its `parent` (same rest, no keys of its own, so it moves
@@ -71,7 +74,8 @@ from mathutils import Matrix, Quaternion, Vector
 #   upright in the idle instead of across the body). The auto-rig spreads a weapon over the hand
 #   and forearm, so it bends with the wrist; a prop rides one bone outright. A turn swings the prop about the grip:
 #   library motions expect a weapon held across the fist, pointing forward, and an A-pose reference has it hanging
-#   down along the arm, which makes every swing run in the wrong plane.
+#   down along the arm, which makes every swing run in the wrong plane. "lengthen" ({"from", "base", "lift",
+#   "scale", optionally "lean"}) makes a staff taller: explained where it is applied.
 #   A zone is a list of rules (axis, "<" or ">", value), the axis "x", "y", "z" or a direction; each blends over its
 #   entry's "blend" (a smoothstep across the plane) unless it gives a blend of its own as a fourth item, where 0 is a
 #   hard cut. Two props meeting along a plane (a fist and the barrel below it on a helper) cut it hard from both
@@ -80,6 +84,8 @@ from mathutils import Matrix, Quaternion, Vector
 # The plane between Gochu's upper and lower arms (rig_import.py has the derivation).
 UPPER_ARM = ((0.83, 1, 0), 1.38)
 UPPER_ARM_L = ((-0.83, 1, 0), 1.38)
+# Pyra's head lifted a little in every clip (her Head bone, about its own x axis, as in "bend").
+CHIN = ("Head", (1, 0, 0), -14, [(0, 1)])
 # The axis in Cairn's maul hand (its bone's rest frame) that tilts the maul in the plane of the forearm.
 MAUL_TILT = (-0.866, 0, -0.5)
 
@@ -186,22 +192,35 @@ CONFIGS = {
         },
     },
     "pyra": {
-        "height": 2.4,
+        # Bare-headed since her hat went: 2.3 keeps her head and shoulders where the 2.4 tall model with the hat had
+        # them.
+        "height": 2.3,
         "mirror": False,
         "texture": 1024,
-        # The staff stands in her left hand (+x): the shaft past the sleeve (x 0.3), the head above the hat brim and
-        # the foot of the shaft below the sleeve, told from the robe's edge by standing in front of it (z 0.05), ride
-        # the hand, so it stays straight; her right hand is free for the library's casts.
+        # The staff stands in her left hand (+x), its foot on the floor beside her boot and its head at shoulder
+        # height, clear of the face. The shaft (x 0.24-0.28) runs through the fist (x 0.17-0.29, y 0.89-1.04): the
+        # shaft below the fist (past the boot, x 0.20), the shaft and fingers from there up (past the forearm, x 0.18)
+        # and the claw head with its orb, which starts past the upper arm (x 0.19 above y 1.15), ride the hand, so it
+        # stays straight; her right hand is free for the library's casts.
         "blend": 0.06,
+        # The auto-rig took the top of her bronze bracers for the wrists: the right Hand joint sat mid-forearm (8 cm
+        # short of the wrist at game size), the left 4 cm short, and every turn of the hand folded the forearm in two.
+        # Measured on the rest pose's front view: the bracers' lower edge, along the forearm.
+        "wrists": {"RightHand": 0.063, "LeftHand": 0.032},
         "props": [
             {
                 "bone": "LeftHand",
                 "zones": [
-                    [("x", ">", 0.3), ("y", "<", 1.38)],
-                    [("x", ">", 0.25), ("y", ">", 1.38)],
-                    [("x", ">", 0.25), ("y", "<", 0.8), ("z", ">", 0.05)],
+                    [("x", ">", 0.22), ("y", "<", 0.89)],
+                    [("x", ">", 0.235), ("y", "<", 1.15)],
+                    [("x", ">", 0.15), ("y", ">", 1.15)],
                 ],
                 "blend": 0.02,
+                # The reference's staff stops at her shoulder (head top at y 1.45 of 1.72): the shaft between the fist
+                # and the claw head grows, and the head goes up 45 cm, a quarter bigger, so the staff stands taller
+                # than she does, as a fire mage's should, its orb above her head rather than beside her face; the
+                # shaft above the fist leans 6 degrees out, so the head stays clear of hers when she sways toward it.
+                "lengthen": {"from": 1.05, "base": 1.15, "lift": 0.45, "scale": 1.25, "lean": 6},
                 "upright": "idle",
             },
         ],
@@ -222,19 +241,26 @@ CONFIGS = {
         },
         # Library motions swing the staff hand like an empty one, which laid the staff flat or swept it through the
         # body: "staff" turns the hand so the staff stands as in the idle (the whole way in the casts, most of the way
-        # on the move so it rocks a little with the stride). Meshy's walk and run float the feet 3-5 cm, the
-        # flinch sinks them 6. The one-shots settle into the idle after the release, so the fade-out does not pop. The
-        # run's chest turns against the stride (shoulders travel about 0.24 m).
+        # on the move so it rocks a little with the stride). The casts and the flinch also bring the staff arm up
+        # beside her head, the orb across her face: "hold" keeps that arm near the idle's pose (a quarter to a third of
+        # the clip's swing), and the run swings it less. On this rig the mage casts lift the hips as they go (the soles
+        # up to 11 cm off the floor) and the ring sinks them 6: "plant" keeps the lower sole on the floor in every
+        # one-shot. Meshy's walk and run float the feet 3 cm. The one-shots settle into the idle after the release, so
+        # the fade-out does not pop. The run's chest turns against the stride (shoulders travel about 0.24 m).
         "adjust": {
-            "idle": {"staff": ("LeftHand", 0.6)},
-            "walk": {"loop": True, "arms": {"Left": 0.5}, "staff": ("LeftHand", 0.9), "drop": 0.03},
-            "run": {"loop": True, "staff": ("LeftHand", 0.8), "drop": 0.025, "twist": 4},
-            "bolt": {"staff": ("LeftHand", 1.0), "settle": 16},
-            "fireball": {"staff": ("LeftHand", 1.0), "settle": 8},
-            "ring": {"staff": ("LeftHand", 1.0), "settle": 10},
-            "meteor": {"staff": ("LeftHand", 1.0), "settle": 10},
-            "shield": {"staff": ("LeftHand", 1.0), "settle": 10},
-            "hit": {"staff": ("LeftHand", 1.0), "drop": -0.035, "settle": 8},
+            "idle": {"bend": CHIN, "staff": ("LeftHand", 0.6, 80)},
+            "walk": {"bend": CHIN, "loop": True, "arms": {"Left": 0.5}, "staff": ("LeftHand", 0.9, 80), "drop": 0.03},
+            "run": {"bend": CHIN, "loop": True, "arms": {"Left": 0.4},
+                "staff": ("LeftHand", 0.8, 80), "drop": 0.025, "twist": 4},
+            "bolt": {"bend": CHIN, "hold": {"Left": 0.3}, "staff": ("LeftHand", 1.0, 80), "plant": 0.15, "settle": 16},
+            "fireball": {"bend": CHIN, "hold": {"Left": 0.3}, "staff": ("LeftHand", 1.0, 80),
+                "plant": 0.15, "settle": 8},
+            "ring": {"bend": CHIN, "hold": {"Left": 0.3}, "staff": ("LeftHand", 1.0, 80), "plant": 0.15, "settle": 10},
+            "meteor": {"bend": CHIN, "hold": {"Left": 0.3}, "staff": ("LeftHand", 1.0, 80),
+                "plant": 0.15, "settle": 10},
+            "shield": {"bend": CHIN, "hold": {"Left": 0.3}, "staff": ("LeftHand", 1.0, 80),
+                "plant": 0.15, "settle": 10},
+            "hit": {"bend": CHIN, "hold": {"Left": 0.1}, "staff": ("LeftHand", 1.0, 80), "plant": 0.15, "settle": 8},
         },
     },
     "cairn": {
@@ -595,7 +621,7 @@ def zone_weight(g, rules, blend):
     return w
 
 
-if cfg.get("reweight") or cfg.get("props") or cfg.get("attach") or cfg.get("carry"):
+if cfg.get("reweight") or cfg.get("props") or cfg.get("attach") or cfg.get("carry") or cfg.get("wrists"):
     # The measuring space: Blender world (z up, -y forward) normalised like ortho_views.py.
     cos = [(o, v.index, o.matrix_world @ v.co) for o in meshes for v in o.data.vertices]
     lo = min(c.z for _, _, c in cos)
@@ -646,6 +672,45 @@ if cfg.get("reweight") or cfg.get("props") or cfg.get("attach") or cfg.get("carr
         bpy.ops.object.join()
         print(f"[anim] attached {att['file']} to {att['bone']}")
 
+    # A wrist the auto-rig put too high: the Hand joint slides this far (meters, measuring space) down the forearm,
+    # from the elbow through the old wrist, and the skin above the new wrist goes from the hand back to the forearm,
+    # fading over `wrist_blend` across the joint. Only the joint's head moves: Meshy's hand bones end meters away, so
+    # the bone keeps its direction and the clips' turns apply as before.
+    if cfg.get("wrists"):
+        bpy.context.view_layer.objects.active = rig
+        bpy.ops.object.mode_set(mode="EDIT")
+        mw = rig.matrix_world
+        fixes = []
+        for bone, slide in cfg["wrists"].items():
+            eb = rig.data.edit_bones[bone]
+            fa = eb.parent
+            old = mw @ eb.head
+            axis = (old - mw @ fa.head).normalized()
+            new = old + axis * (slide / k)
+            if (fa.tail - eb.head).length < 1e-4:
+                fa.tail = mw.inverted() @ new
+            eb.head = mw.inverted() @ new
+            fixes.append((bone, fa.name, new, axis, slide))
+        bpy.ops.object.mode_set(mode="OBJECT")
+        blend = cfg.get("wrist_blend", 0.04)
+        for bone, forearm, new, axis, slide in fixes:
+            n = 0
+            for o, i, c in cos:
+                d = c - new
+                t = d.dot(axis) * k
+                r = (d - axis * d.dot(axis)).length * k
+                if r > 0.08 or not -(slide + 0.1) < t < blend:
+                    continue
+                gh = o.vertex_groups.get(bone)
+                ge = next((e for e in o.data.vertices[i].groups if gh and e.group == gh.index), None)
+                if not ge or ge.weight <= 0:
+                    continue
+                w = ge.weight * smooth(0.5 - t / blend)
+                ge.weight -= w
+                (o.vertex_groups.get(forearm) or o.vertex_groups.new(name=forearm)).add([i], w, "ADD")
+                n += 1
+            print(f"[anim] {bone}: wrist {slide * 100:.1f} cm lower, {n} vertices back to {forearm}")
+
     moved = 0
     prop_verts = {id(p): [] for p in cfg.get("props", [])}
     for o, i, c in cos:
@@ -667,6 +732,32 @@ if cfg.get("reweight") or cfg.get("props") or cfg.get("attach") or cfg.get("carr
                 turn = Vector(prop["turn"][0]).rotation_difference(Vector(prop["turn"][1]))
                 turned = grip + turn @ (g - grip)
                 o.data.vertices[i].co = o.matrix_world.inverted() @ to_world(g.lerp(turned, w))
+    # A held staff drawn too short: above the fist (`from`) the shaft up to the head's base (`base`) is stretched by
+    # `lift`, and the head above it goes up as much and grows by `scale` about the shaft (heights in measuring space).
+    for prop in cfg.get("props", []):
+        if "lengthen" not in prop:
+            continue
+        y0, y1, lift, scale = (prop["lengthen"][key] for key in ("from", "base", "lift", "scale"))
+        # And it curves away from the body above the fist by `lean` degrees (a shear outward along x), so its head
+        # stands clear of the bearer's.
+        lean = math.tan(math.radians(prop["lengthen"].get("lean", 0)))
+        shaft = [to_measure(o.matrix_world @ o.data.vertices[i].co) for o, i, w in prop_verts[id(prop)]]
+        shaft = [g for g in shaft if y0 <= g.y <= y1]
+        ax = sum(g.x for g in shaft) / len(shaft)
+        az = sum(g.z for g in shaft) / len(shaft)
+        for o, i, w in prop_verts[id(prop)]:
+            g = to_measure(o.matrix_world @ o.data.vertices[i].co)
+            if g.y <= y0:
+                continue
+            if g.y <= y1:
+                to = Vector((g.x, y0 + (g.y - y0) * (y1 + lift - y0) / (y1 - y0), g.z))
+            else:
+                # The head widens from its base over 6 cm, so the shaft does not step where it enters it.
+                s = 1 + (scale - 1) * smooth((g.y - y1) / 0.06)
+                to = Vector((ax + (g.x - ax) * s, y1 + lift + (g.y - y1) * scale, az + (g.z - az) * s))
+            to.x += math.copysign(lean, ax) * (to.y - y0)
+            o.data.vertices[i].co = o.matrix_world.inverted() @ to_world(g.lerp(to, w))
+        print(f"[anim] {prop['bone']} prop: head {lift * 100:.0f} cm higher, {scale:.2f}x")
     for o in meshes:
         o.data.update()
     print(f"[anim] reweighted {moved} vertices")
@@ -863,6 +954,30 @@ for name, adj in cfg.get("adjust", {}).items():
                         fc.keyframe_points.insert(f, q[i], options={"FAST"})
                 for fc in curves:
                     fc.update()
+    if "hold" in adj:
+        # An arm kept near its pose in the idle's first frame, with this share of the clip's own motion ({"Left":
+        # 0.3}): the shoulder, upper arm and forearm turn from the idle's pose toward the clip's by `keep`. For the arm
+        # that carries a long prop through a library cast that swings both arms (Pyra's staff hand came up beside her
+        # face, the orb across it); the hand is left to "staff".
+        ref = clips["idle"]
+        f_ref = ref.frame_range[0]
+        for arm_side, keep in adj["hold"].items():
+            for part in ("Shoulder", "Arm", "ForeArm"):
+                bone = bone_name(f"{arm_side}{part}")
+                curves, ref_curves = quat_curves(act, bone), quat_curves(ref, bone)
+                if not curves or not ref_curves:
+                    continue
+                rest = Quaternion([fc.evaluate(f_ref) for fc in ref_curves])
+                frames = sorted({k.co[0] for fc in curves for k in fc.keyframe_points})
+                values = [Quaternion([fc.evaluate(f) for fc in curves]) for f in frames]
+                for fc in curves:
+                    fc.keyframe_points.clear()
+                for f, q in zip(frames, values):
+                    q = rest.slerp(q if q.dot(rest) >= 0 else -q, keep)
+                    for i, fc in enumerate(curves):
+                        fc.keyframe_points.insert(f, q[i], options={"FAST"})
+                for fc in curves:
+                    fc.update()
     if "twist" in adj:
         # More (or less) chest turn with the stride, in phase with the feet: degrees at the longest stride. Positive
         # turns the chest against the legs (the shoulder opposite the leading foot comes forward), negative with them,
@@ -909,41 +1024,6 @@ for name, adj in cfg.get("adjust", {}).items():
                     fc.keyframe_points.insert(f, q[i], options={"FAST"})
             for fc in curves:
                 fc.update()
-    if "plant" in adj:
-        # Feet on the floor frame by frame: each frame the hips go down (or up, if a foot sinks) by the lower sole's
-        # height above the floor (the rest mesh's lowest point), at most `plant` (in the rig as imported, like
-        # `drop`). For a walk drawn with the planted foot afloat by a varying amount; a cap below the flight keeps a
-        # run's jump between strides.
-        cap = adj["plant"]
-        feet = {n for n in ("LeftFoot", "LeftToeBase", "RightFoot", "RightToeBase")}
-        soles = []
-        for o in meshes:
-            names = {g.index for g in o.vertex_groups if g.name in feet}
-            soles.append((o, [v.index for v in o.data.vertices if sum(g.weight for g in v.groups if g.group in names) > 0.5]))
-        floor = min((o.matrix_world @ v.co).z for o in meshes for v in o.data.vertices)
-        rig.animation_data.action = act
-        if act.slots:
-            rig.animation_data.action_slot = act.slots[0]
-        loc = [fc for fc in clip_fcurves(act) if fc.data_path == f'pose.bones["{hips}"].location' and fc.array_index == 1]
-        unit = (rig.matrix_world.to_3x3() @ Vector((0, 1, 0))).length
-        lower = {}
-        for f in sorted({k.co[0] for fc in loc for k in fc.keyframe_points}):
-            scene.frame_set(int(f), subframe=f - int(f))
-            dg = bpy.context.evaluated_depsgraph_get()
-            low = math.inf
-            for o, ids in soles:
-                ev = o.evaluated_get(dg)
-                me = ev.to_mesh()
-                low = min([low] + [(ev.matrix_world @ me.vertices[i].co).z for i in ids])
-                ev.to_mesh_clear()
-            lower[f] = min(low - floor, cap) / unit
-        rig.animation_data.action = None
-        for fc in loc:
-            values = {f: fc.evaluate(f) for f in lower}
-            fc.keyframe_points.clear()
-            for f, v in values.items():
-                fc.keyframe_points.insert(f, v - lower[f], options={"FAST"})
-            fc.update()
     if "drop" in adj:
         # A clip drawn with the feet off the floor: the hips go down by this much (in the rig as imported; the model
         # is scaled to its height after, so check the result with clip_review.py).
@@ -958,7 +1038,16 @@ for name, adj in cfg.get("adjust", {}).items():
         # A long held prop kept standing as it does in the idle: each key turns the hand (the least turn, about the
         # wrist) by this share of the way from where the clip points the prop back to the idle's first frame's
         # direction, so a staff stays upright however the arm swings; the hand still goes where the arm takes it.
-        bone, share = adj["staff"]
+        bone, share, *rest = adj["staff"]
+        # The wrist only bends so far: a hand turned more than `limit` degrees from its rest pose is brought back to it
+        # along the same turn, and the prop leans with the arm instead. Without it a raised or thrust arm kept the
+        # staff upright by folding the hand back 110-130 degrees, and the arm looked broken (Pyra's fireball, meteor
+        # and nova; the library's own hand flicks add to it).
+        limit = math.radians(rest[0]) if rest else math.pi
+
+        def bent(q):
+            return min(q.angle, 2 * math.pi - q.angle)
+
         pb = rig.pose.bones[bone_name(bone)]
         saved = (rig.animation_data.action, getattr(rig.animation_data, "action_slot", None))
 
@@ -974,11 +1063,20 @@ for name, adj in cfg.get("adjust", {}).items():
         curves = quat_curves(act, pb.name)
         frames = sorted({k.co[0] for fc in curves for k in fc.keyframe_points})
         turns = {}
+        worst = [0.0, 0.0]
         for f in frames:
             world, basis = posed(act, f)
             parent = world @ basis.inverted()
             fix = Quaternion().slerp((world @ axis).rotation_difference(up), share)
-            turns[f] = parent.inverted() @ fix @ parent
+            hand = parent.inverted() @ fix @ parent @ basis
+            if hand.w < 0:
+                hand.negate()
+            if bent(hand) > limit:
+                hand = Quaternion().slerp(hand, limit / bent(hand))
+            worst = [max(worst[0], bent(parent.inverted() @ fix @ parent @ basis)), max(worst[1], bent(hand))]
+            turns[f] = hand @ basis.inverted()
+        if rest:
+            print(f"[anim] {act.name}: staff wrist at most {math.degrees(worst[0]):.0f} -> {math.degrees(worst[1]):.0f} deg")
         rig.animation_data.action = saved[0]
         rotate_keys(act, pb.name, lambda f: turns[f])
     if "settle" in adj:
@@ -1011,6 +1109,41 @@ for name, adj in cfg.get("adjust", {}).items():
                     if k.co[0] > start:
                         w = smooth((k.co[0] - start) / adj["settle"])
                         k.co[1] = k.handle_left[1] = k.handle_right[1] = k.co[1] + (to_y - k.co[1]) * w
+    if "plant" in adj:
+        # Feet on the floor frame by frame: each frame the hips go down (or up, if a foot sinks) by the lower sole's
+        # height above the floor (the rest mesh's lowest point), at most `plant` (in the rig as imported, like
+        # `drop`). For a walk drawn with the planted foot afloat by a varying amount; a cap below the flight keeps a
+        # run's jump between strides. It goes last: a settle's eased hips height or a hand's turn moves the soles.
+        cap = adj["plant"]
+        feet = {n for n in ("LeftFoot", "LeftToeBase", "RightFoot", "RightToeBase")}
+        soles = []
+        for o in meshes:
+            names = {g.index for g in o.vertex_groups if g.name in feet}
+            soles.append((o, [v.index for v in o.data.vertices if sum(g.weight for g in v.groups if g.group in names) > 0.5]))
+        floor = min((o.matrix_world @ v.co).z for o in meshes for v in o.data.vertices)
+        rig.animation_data.action = act
+        if act.slots:
+            rig.animation_data.action_slot = act.slots[0]
+        loc = [fc for fc in clip_fcurves(act) if fc.data_path == f'pose.bones["{hips}"].location' and fc.array_index == 1]
+        unit = (rig.matrix_world.to_3x3() @ Vector((0, 1, 0))).length
+        lower = {}
+        for f in sorted({k.co[0] for fc in loc for k in fc.keyframe_points}):
+            scene.frame_set(int(f), subframe=f - int(f))
+            dg = bpy.context.evaluated_depsgraph_get()
+            low = math.inf
+            for o, ids in soles:
+                ev = o.evaluated_get(dg)
+                me = ev.to_mesh()
+                low = min([low] + [(ev.matrix_world @ me.vertices[i].co).z for i in ids])
+                ev.to_mesh_clear()
+            lower[f] = min(low - floor, cap) / unit
+        rig.animation_data.action = None
+        for fc in loc:
+            values = {f: fc.evaluate(f) for f in lower}
+            fc.keyframe_points.clear()
+            for f, v in values.items():
+                fc.keyframe_points.insert(f, v - lower[f], options={"FAST"})
+            fc.update()
     print(f"[anim] {name}: adjusted {adj}")
 
 # Props kept upright in a clip: the bone's turn from rest to that clip's first frame is undone on the prop's rest
@@ -1211,8 +1344,11 @@ print("[anim] clips:", ", ".join(f"{t.name} {t.strips[0].frame_end - t.strips[0]
 # Scale the armature object (the mesh rides it) so the model stands `height` tall with its feet on the ground.
 
 bpy.context.view_layer.update()
+# The top is the body's: a held prop (a staff taller than its bearer) does not count.
+held = {(o.name, i) for vs in (prop_verts.values() if "prop_verts" in globals() else []) for o, i, w in vs if w > 0.5}
 zs = [(o.matrix_world @ v.co).z for o in meshes for v in o.data.vertices]
-lo, hi = min(zs), max(zs)
+tops = [(o.matrix_world @ v.co).z for o in meshes for v in o.data.vertices if (o.name, v.index) not in held]
+lo, hi = min(zs), max(tops)
 k = cfg["height"] / (hi - lo)
 rig.scale = [s * k for s in rig.scale]
 rig.location.z -= lo * k

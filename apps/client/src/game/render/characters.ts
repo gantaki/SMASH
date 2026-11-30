@@ -94,7 +94,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     anim: {
       // The staff rides her left hand; spells leave the free right one.
       weapon: "RightHand",
-      gait: { walk: 2.38, run: 8.8 },
+      gait: { walk: 2.34, run: 8.5 },
       abilities: {
         // Measured with clip_review.py: the casting hand's fastest frame, where the spell leaves it.
         "pyra.fireBolt": { clip: "bolt", strike: 0.39 },
