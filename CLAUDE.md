@@ -25,7 +25,7 @@ pnpm sim:batch   # headless bot-vs-bot batch, only on the user's request (rule 6
 3. All gameplay numbers live in `packages/content`. No magic numbers in sim or client code. (Bot heuristics in `packages/sim/src/bot.ts` and numerical tolerances are the exception: they are not balance.)
 4. The server decides hits and damage. The client predicts and presents; it never mutates sim state from rendering code.
 5. Every gameplay change comes with a sim test (unit test or scripted scenario).
-6. Run a headless bot-vs-bot batch (`pnpm sim:batch`) **only when the user asks for one**. It is slow; never start it on your own, not even after balance or bot AI changes. After such changes, say that a batch would be worth running and let the user decide.
+6. Run a headless bot-vs-bot batch (`pnpm sim:batch`) **only when the user asks for one**. It is slow; never start it on your own, not even after balance or bot AI changes. After such changes, say that a batch would be worth running and let the user decide. Read its table as `docs/GAME_DESIGN.md` §8 "How to read a bot batch" says: people play nothing like the bots, so only strong skews mean anything, and no number is tuned toward a batch.
 7. `prototype/` is reference only. Read it for feel and numbers; never import from it.
 
 ## Conventions

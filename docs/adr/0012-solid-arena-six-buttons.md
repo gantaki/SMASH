@@ -38,7 +38,7 @@ Arenas with one mechanic each are variety, not identity; they are added one at a
 ## Consequences
 
 - The code got smaller: about 4,800 lines removed and 1,400 added across the sim, the content, the client and their tests (the additions are mostly the Forge, the slam cue and their tests).
-- **Balance is unverified.** Every win rate in `GAME_DESIGN.md` predates the cuts. Each kit lost a damage button; Grakk and Gochu lost the one that shoved (and Grakk a stun); Lune lost both of her floor tools' second purpose. A bot batch on both arenas comes before any tuning (CLAUDE.md rule 6: on request).
+- **Balance is unverified.** Every win rate in `GAME_DESIGN.md` predates the cuts. Each kit lost a damage button; Grakk and Gochu lost the one that shoved (and Grakk a stun); Lune lost both of her floor tools' second purpose. A bot batch on both arenas was run on 30 November 2026; its strong skews, and how much weight a batch gets (little: people play nothing like the bots), are in `GAME_DESIGN.md` §8.
 - The slam is now the only payoff of a shove. If 0.6 s and 10 damage prove too little, the levers are the default stun and damage, spiked walls and rifts, not a new system.
 - `MatchState` lost `floor`, `rim`, `traps` and the per-unit fall bookkeeping; snapshots lost the floor delta (`NetSnapshot.floorPatch`). Rifts are in the state from the start of a round on a layout that has them.
 - Some art is no longer used and was left on disk for a later decision: the painted icons of the cut abilities in `assets/art/abilities/` (`ring`, `bash`, `shatter`, `surge`, `spicycrab`, and the older `hook`, `lift`, `swap`, `longshot`, `trap`, `pot`), and the `ring_burst` and `bash_hit` animations inside the shared Spine files.

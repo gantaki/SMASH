@@ -714,9 +714,26 @@ tests/           repo-wide guards (architecture rules)
 
 ## 8. Open Questions
 
-**After the simplification of November 2026** (solid arena, six buttons, the Forge, [ADR 0012](adr/0012-solid-arena-six-buttons.md)). No bot batch has been run on the new kits yet: every win rate quoted below and in §3 is from before it, and is kept as history, not as the state of balance.
+**After the simplification of November 2026** (solid arena, six buttons, the Forge, [ADR 0012](adr/0012-solid-arena-six-buttons.md)). Every win rate quoted in §3 and in the history below is from before it, and is kept as history, not as the state of balance.
 
-- **Balance after the cuts.** Each kit lost a damage button; Grakk and Gochu lost the one that shoved. Run `pnpm sim:batch` on both arenas and read the table before touching numbers. Suspects: Grakk (no shove, one stun fewer), Gochu (weakest before; his burst after a slam is gone), Lune (her two floor tools became one defence).
+**How to read a bot batch.** A batch is a smoke test for strong skews, not a measurement of balance. People play nothing like the bots: a bot aims almost perfectly, kites without a mistake, never baits, does not play walls or the slam cue and repeats one plan, so a small edge becomes a lopsided win rate, and a hard counter between bots may not exist between people.
+
+- **Only strong skews mean anything**: a pairing at about 80% or more (20% or less) that shows on every arena run; a number at or near zero (a mechanic nobody uses); a number several times off its neighbours (round length, damage dealt). Everything else is noise or bot behaviour: 40 matches a pairing is ±15 points by itself.
+- A strong skew is a reason to look at the kit and to play it, not a number to tune toward. Never tune toward 50% in a batch, and never justify a small number change with one.
+- Batch win rates do not rank champions. What people do with a kit decides that.
+- Write down only a batch's strong skews here, with its date, arena, difficulty and match count.
+
+**Batch of 30 November 2026** (the first on the new kits; 40 matches a pairing, normal bots, the classic arena and the Forge). Strong skews only:
+
+- Gochu loses to everyone: 0% against Grakk on both arenas, 0–12% against Cairn, 15–25% against the other three.
+- Grakk and Gochu do not slam: 0.0–0.2 slams a round in their mirrors and against each other, where Cairn's mirror has 2.4–2.8. Pyra's mirror has none either.
+- Cairn cannot reach a ranged kit: 7–10% against Pyra and 13–18% against Lune, dealing about 100 damage a round to their 225–235.
+- Lune wins 82–87% against Pyra.
+- Round length is off both ways: melee pairings end in 10–14 s; ranged mirrors last about 50 s on the classic arena and 85–93% of their rounds reach the zone (38–40 s and 69–78% on the Forge).
+- Nobody shoves the orb (about 0 a round), and the Forge's rifts do 2–6 damage a round.
+
+- **EX abilities (decided November 2026, not built).** The shoves that were cut, and other ideas, come back as EX abilities, as in Battlerite: an enhanced or changed version of one of a champion's buttons, paid for with energy. One EX per champion for now. Proposed and not yet settled: Shift + the slot's button, a quarter of the bar, a cooldown shared with the base ability, and no EX on a basic attack (with a 0.3–0.45 s cooldown only energy would limit it: a full bar would be four shoves in a row). Open with it: the companion command already costs a quarter of the bar, so the two compete for the same energy.
+- **Balance after the cuts.** Each kit lost a damage button; Grakk and Gochu lost the one that shoved. The batch above names the suspects (Gochu first); none of it is a reason to move a number before people have played the kits.
 - **Round length.** Bot mirrors of Grakk ended in ≈10 s before the cuts. A game about position needs rounds long enough for position to matter (30–60 s). One damage button less helps; if rounds are still a burst race once people dodge, raise health or lower damage across the board rather than adding a mechanic.
 - **Grakk shoves nobody.** In a game whose core is the slam, the Warrior takes part in it only as the one thrown, and the slam cue never lights up for whoever plays him. Cheapest fixes, if it bothers in play: a knockback on the Leap's landing (land short of them and they go on into the wall; the leap kind already has it as data), or on the Axe Throw (a third shove shot, next to Ebb and Long Quill), or on the Hound's pounce. Or leave him as the kit that holds an enemy still for a team-mate's wall in 2v2.
 - **Gochu's shove is his companion.** One shove per 25 energy and 6 s, 3 m, announced by the jar's curl. Is that a kit with a slam in it, or one without?
