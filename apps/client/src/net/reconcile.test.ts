@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { championOfTeam, emptyInput, setStatus, step, type PlayerInput } from "@smash/sim";
-import { GuestSession, HostSession, isKillCamPacket, type GameSnapshot, type KillCamPacket, type OnlineMatchConfig } from "./reconcile.ts";
+import { championOfSlot, championOfTeam, champions, emptyInput, setStatus, step, type PlayerInput } from "@smash/sim";
+import {
+  GuestSession,
+  HostSession,
+  guestSlotOf,
+  isKillCamPacket,
+  pickCoopBots,
+  type GameSnapshot,
+  type KillCamPacket,
+  type OnlineMatchConfig,
+} from "./reconcile.ts";
 import { REPLAY_TICKS } from "./replay.ts";
 
 const CFG: OnlineMatchConfig = {
@@ -459,5 +468,130 @@ describe("kill cam over the network", () => {
     expect(isKillCamPacket({ tick: "5", start: { units: [] }, inputs: [[null, null], [null, null]] })).toBe(false);
     expect(isKillCamPacket({ tick: 5, start: { units: [] }, inputs: [[null, null], [null]] })).toBe(false);
     expect(isKillCamPacket({ tick: 5, start: { units: [] }, inputs: Array.from({ length: 5000 }, () => [null, null]) })).toBe(false);
+  });
+});
+
+describe("co-op online: both players against two bots", () => {
+  const COOP: OnlineMatchConfig = {
+    seed: 98765,
+    hostChampion: "pyra",
+    guestChampion: "grakk",
+    mode: "coop",
+    bots: ["cairn", "lune"],
+    difficulty: "hard",
+  };
+
+  it("puts the host and the guest on one team and the bots on the other", () => {
+    const host = new HostSession(COOP);
+    const guest = new GuestSession(COOP);
+    expect(guestSlotOf(COOP)).toBe(2);
+    expect(guestSlotOf(CFG)).toBe(1);
+    for (const s of [host.state, guest.state]) {
+      const champs = champions(s);
+      expect(champs.map((u) => [u.slot, u.team, u.champion, u.controller])).toEqual([
+        [0, 0, "pyra", "human"],
+        [1, 1, "cairn", "bot"],
+        [2, 0, "grakk", "human"],
+        [3, 1, "lune", "bot"],
+      ]);
+      expect(s.config.players[1]!.difficulty).toBe("hard");
+    }
+    expect(championOfSlot(host.state, guest.guestSlot).champion).toBe("grakk");
+  });
+
+  it("steers the guest's own champion with the guest's input, not the host's", () => {
+    const host = new HostSession(COOP);
+    const guest = new GuestSession(COOP);
+    for (let t = 0; t < 180; t++) {
+      host.pushGuestInput(guest.stepLocal(emptyInput()));
+      const { snapshot } = host.stepTick(emptyInput());
+      if (snapshot) guest.applySnapshot(snapshot);
+    }
+    const before = championOfSlot(host.state, 2).x;
+    const hostBefore = championOfSlot(host.state, 0).x;
+    for (let t = 0; t < 30; t++) {
+      host.pushGuestInput(guest.stepLocal(moveInput(1, 0)));
+      host.stepTick(emptyInput());
+    }
+    expect(championOfSlot(host.state, 2).x).toBeGreaterThan(before + 1);
+    expect(championOfSlot(host.state, 0).x).toBeCloseTo(hostBefore, 1);
+  });
+
+  it("predicts the bots exactly as the host plays them (their memory travels in the snapshots)", () => {
+    const host = new HostSession(COOP);
+    const guest = new GuestSession(COOP);
+    // Both players stand still, aiming where they start out aiming: every input the guest predicts is the real one,
+    // so whatever the guest predicts differently from the host is the bots deciding on stale memory.
+    const idle = (slot: number): PlayerInput => {
+      const u = championOfSlot(host.state, slot);
+      return { ...emptyInput(), aim: { x: u.x, z: u.z - 6 } };
+    };
+    const hostIdle = idle(0);
+    const guestIdle = idle(2);
+    const delay = 4;
+    const predicted = new Map<number, string>();
+    const wire: { at: number; run: () => void }[] = [];
+    let mismatches = 0;
+    let compared = 0;
+    for (let t = 0; t < 900; t++) {
+      for (const p of wire.filter((w) => w.at <= t)) {
+        wire.splice(wire.indexOf(p), 1);
+        p.run();
+      }
+      const net = JSON.parse(JSON.stringify(guest.stepLocal(guestIdle))) as unknown;
+      wire.push({ at: t + delay, run: () => host.pushGuestInput(net) });
+      predicted.set(guest.state.tick, JSON.stringify(guest.state.units));
+      const out = host.stepTick(hostIdle);
+      if (out.replay) host.release();
+      const guess = predicted.get(host.state.tick);
+      if (guess !== undefined && t > 2 * delay) {
+        compared++;
+        if (guess !== JSON.stringify(host.state.units)) mismatches++;
+      }
+      if (out.snapshot) {
+        const snap = JSON.parse(JSON.stringify(out.snapshot)) as GameSnapshot;
+        wire.push({ at: t + delay, run: () => guest.applySnapshot(snap) });
+      }
+    }
+    // The bots fought: someone was hurt.
+    expect(champions(host.state).some((u) => u.hp < u.maxHp || u.dead) || host.state.round > 1).toBe(true);
+    expect(compared).toBeGreaterThan(500);
+    expect(mismatches).toBe(0);
+  });
+
+  it("sends a four-slot kill cam that replays into the host's state", () => {
+    const host = new HostSession(COOP);
+    let packet: KillCamPacket | null = null;
+    for (let i = 0; i < 900 && !packet; i++) {
+      if (i === 240) {
+        // Both bots burn down slowly: the round is the players' once the whole team is out.
+        for (const slot of [1, 3]) {
+          const bot = championOfSlot(host.state, slot);
+          bot.hp = 14;
+          setStatus(bot, "burn", { time: 5, amount: 10, tick: 0.5 });
+        }
+      }
+      packet = host.stepTick(emptyInput()).replay;
+    }
+    expect(packet).not.toBeNull();
+    const wire = JSON.parse(JSON.stringify(packet)) as unknown;
+    expect(isKillCamPacket(wire)).toBe(true);
+    const k = wire as KillCamPacket;
+    expect(k.inputs.every((p) => p.length === 4)).toBe(true);
+    const replayed = structuredClone(k.start);
+    for (const inputs of k.inputs) step(replayed, inputs);
+    expect(replayed).toEqual(JSON.parse(JSON.stringify(host.state)));
+    expect(host.state.score).toEqual([1, 0]);
+  });
+
+  it("picks two bots that neither player plays", () => {
+    let seed = 1;
+    const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+    for (let i = 0; i < 50; i++) {
+      const bots = pickCoopBots(["pyra", "grakk"], random);
+      expect(bots).toHaveLength(2);
+      expect(bots[0]).not.toBe(bots[1]);
+      for (const b of bots) expect(["pyra", "grakk"]).not.toContain(b);
+    }
   });
 });

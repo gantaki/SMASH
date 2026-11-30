@@ -243,7 +243,9 @@ export function Menu(p: Props) {
             </div>
           )}
 
-          {p.mode === "online" && <Lobby champion={p.champion} online={p.online} />}
+          {p.mode === "online" && (
+            <Lobby champion={p.champion} online={p.online} difficulty={p.difficulty} onDifficulty={p.onDifficulty} difficultyLabels={DIFFICULTY_LABELS} />
+          )}
 
           {p.mode === "training" && (
             <div className="playbar-row">

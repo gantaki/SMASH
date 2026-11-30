@@ -1,19 +1,24 @@
-// React hook managing the WebRTC P2P room lifecycle (create/join by /r/CODE, ready, match start, rematch, ping).
+// React hook managing the WebRTC P2P room lifecycle (create/join by /r/CODE, mode, ready, match start, rematch, ping).
+// A room plays a duel or co-op (both players on one team against two bots); the host picks which.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { isArenaId, type ArenaId, type ChampionId } from "@smash/content";
+import { isArenaId, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import {
   chatReaches,
   generateRoomCode,
   isRoomCode,
   resolvePeerRole,
   createChatLimiter,
+  isBotDifficulty,
+  isOnlineMode,
   sanitizeChatPacket,
   sanitizePlayerName,
   type ChatPacket,
+  type OnlineMode,
   type PeerControlMessage,
 } from "@smash/protocol";
 import { createP2PRoom, type P2PRoom } from "./p2p.ts";
+import { pickCoopBots } from "./reconcile.ts";
 import {
   EMPTY_REMATCH,
   applyLocalChampionPick,
@@ -40,13 +45,18 @@ export interface ActiveOnlineMatch {
   hostChampion: ChampionId;
   guestChampion: ChampionId;
   arena: ArenaId;
+  mode: OnlineMode;
+  /** Co-op: the two bots' champions and how well they play. */
+  bots: ChampionId[];
+  difficulty: BotDifficulty;
   role: "host" | "guest";
   room: P2PRoom;
 }
 
-/** In a 1v1 room the host plays team 0 and the guest team 1. */
-const selfTeam = (role: "host" | "guest" | null): 0 | 1 => (role === "guest" ? 1 : 0);
-const peerTeam = (role: "host" | "guest" | null): 0 | 1 => (role === "guest" ? 0 : 1);
+/** In a duel the host plays team 0 and the guest team 1; in co-op both play team 0. */
+const selfTeam = (role: "host" | "guest" | null, mode: OnlineMode): 0 | 1 => (mode === "duel" && role === "guest" ? 1 : 0);
+const peerTeam = (role: "host" | "guest" | null, mode: OnlineMode): 0 | 1 => (mode === "duel" && role !== "guest" ? 1 : 0);
+
 
 export function codeFromUrl(): string | null {
   const m = location.pathname.match(/^\/r\/([A-Za-z0-9]+)\/?$/);
@@ -54,9 +64,11 @@ export function codeFromUrl(): string | null {
   return code && isRoomCode(code) ? code : null;
 }
 
-export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "classic") {
+export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "classic", difficulty: BotDifficulty = "normal") {
   const arenaRef = useRef(arena);
   arenaRef.current = arena;
+  const difficultyRef = useRef(difficulty);
+  difficultyRef.current = difficulty;
   const [name] = useState(() => `Player${Math.floor(Math.random() * 900 + 100)}`);
   const [code, setCode] = useState<string | null>(null);
   const [status, setStatus] = useState<OnlineStatus>("idle");
@@ -71,6 +83,8 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
   const [activeMatch, setActiveMatch] = useState<ActiveOnlineMatch | null>(null);
   const [rematchState, setRematchState] = useState<RematchState>(EMPTY_REMATCH);
   const [error, setError] = useState<string | null>(null);
+  /** What the room plays: our own pick while we host (or before a room), the host's once we are its guest. */
+  const [mode, setModeState] = useState<OnlineMode>("duel");
 
   const roomRef = useRef<P2PRoom | null>(null);
   const wantsHostRef = useRef(false);
@@ -79,6 +93,7 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
   const opponentRef = useRef<OnlinePlayer | null>(opponent);
   const activeMatchRef = useRef<ActiveOnlineMatch | null>(activeMatch);
   const rematchRef = useRef(rematchState);
+  const modeRef = useRef(mode);
   const pingListenerRef = useRef<((ms: number | null) => void) | null>(null);
   const chatListenerRef = useRef<((packet: ChatPacket, from: string) => void) | null>(null);
 
@@ -87,13 +102,24 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
   activeMatchRef.current = activeMatch;
   rematchRef.current = rematchState;
   roleRef.current = role;
+  modeRef.current = mode;
+
+  /** The guest takes the room's mode from the host; a host keeps its own. */
+  const adoptPeerMode = useCallback((peerMode: unknown) => {
+    if (roleRef.current !== "guest" || !isOnlineMode(peerMode) || peerMode === modeRef.current) return;
+    modeRef.current = peerMode;
+    setModeState(peerMode);
+  }, []);
 
   const startMatchAsHost = useCallback((room: P2PRoom, opp: OnlinePlayer) => {
     const seed = (Math.random() * 0xffffffff) >>> 0;
     const hostChampion = meRef.current.champion;
     const guestChampion = opp.champion;
     const arena = arenaRef.current;
-    room.sendControl({ t: "matchStart", seed, hostChampion, guestChampion, arena });
+    const mode = modeRef.current;
+    const bots = mode === "coop" ? pickCoopBots([hostChampion, guestChampion]) : [];
+    const difficulty = difficultyRef.current;
+    room.sendControl({ t: "matchStart", seed, hostChampion, guestChampion, arena, mode, bots, difficulty });
     const nextMe = { ...meRef.current, ready: false };
     meRef.current = nextMe;
     setMe(nextMe);
@@ -102,7 +128,7 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     setOpponent(nextOpp);
     rematchRef.current = EMPTY_REMATCH;
     setRematchState(EMPTY_REMATCH);
-    setActiveMatch({ seed, hostChampion, guestChampion, arena, role: "host", room });
+    setActiveMatch({ seed, hostChampion, guestChampion, arena, mode, bots, difficulty, role: "host", room });
   }, []);
 
   const clearPing = useCallback(() => {
@@ -167,6 +193,7 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
           champion: cur.champion,
           ready: cur.ready,
           wantsHost: wantsHostRef.current,
+          mode: modeRef.current,
         });
       };
 
@@ -213,12 +240,13 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
             roleRef.current = resolved;
             opponentRef.current = opp;
             setRole(resolved);
+            adoptPeerMode(msg.mode);
             setOpponent(opp);
             setStatus("connected");
             setError(null);
             // Reply with current state so the peer always has our latest pick & ready flag.
             const cur = meRef.current;
-            room.sendControl({ t: "state", name: cur.name, champion: cur.champion, ready: cur.ready });
+            room.sendControl({ t: "state", name: cur.name, champion: cur.champion, ready: cur.ready, mode: modeRef.current });
             if (resolved === "host" && !activeMatchRef.current && cur.ready && opp.ready) {
               startMatchAsHost(room, opp);
             }
@@ -238,6 +266,7 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
           opponentRef.current = opp;
           setOpponent(opp);
           setStatus("connected");
+          adoptPeerMode(msg.mode);
           const nextRematch = applyPeerStateRematch(prev, opp.champion, rematchRef.current);
           if (nextRematch !== rematchRef.current) {
             rematchRef.current = nextRematch;
@@ -259,11 +288,18 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
           setOpponent(nextOpp);
           rematchRef.current = EMPTY_REMATCH;
           setRematchState(EMPTY_REMATCH);
+          // A co-op start names the bots; one that does not (or names an unknown champion) is played as a duel.
+          const bots = Array.isArray(msg.bots) ? msg.bots.filter(isPlayableChampionId) : [];
+          const mode: OnlineMode = msg.mode === "coop" && bots.length === 2 ? "coop" : "duel";
+          adoptPeerMode(mode);
           setActiveMatch({
             seed: msg.seed,
             hostChampion: msg.hostChampion,
             guestChampion: msg.guestChampion,
             arena: msg.arena && isArenaId(msg.arena) ? msg.arena : "classic",
+            mode,
+            bots: mode === "coop" ? bots : [],
+            difficulty: isBotDifficulty(msg.difficulty) ? msg.difficulty : "normal",
             role: "guest",
             room,
           });
@@ -302,7 +338,7 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
         if (!opp || opp.id !== fromId) return;
         if (!chatLimiter.take(performance.now())) return;
         const packet = sanitizeChatPacket(raw);
-        if (!packet || !chatReaches(packet.channel, peerTeam(roleRef.current), selfTeam(roleRef.current))) return;
+        if (!packet || !chatReaches(packet.channel, peerTeam(roleRef.current, modeRef.current), selfTeam(roleRef.current, modeRef.current))) return;
         chatListenerRef.current?.(packet, opp.name);
       });
 
@@ -316,7 +352,7 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
         if (!activeMatchRef.current) setPingMs(ms);
       });
     },
-    [clearPing, startMatchAsHost, teardownRoom],
+    [adoptPeerMode, clearPing, startMatchAsHost, teardownRoom],
   );
 
   // Periodic ping while connected.
@@ -406,7 +442,7 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
       setMe(next);
       const room = roomRef.current;
       if (!room) return;
-      room.sendControl({ t: "state", name: next.name, champion: next.champion, ready });
+      room.sendControl({ t: "state", name: next.name, champion: next.champion, ready, mode: modeRef.current });
       if (ready && roleRef.current === "host" && opponentRef.current?.ready && !activeMatchRef.current) {
         startMatchAsHost(room, opponentRef.current);
       }
@@ -431,6 +467,23 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
 
   const requestRematch = useCallback(() => setRematch(true), [setRematch]);
 
+  /**
+   * Picks what the room plays. Only before a room or as its host; a change in a room takes back our "ready" and
+   * tells the guest, so nobody starts a match they did not agree to.
+   */
+  const setMode = useCallback((next: OnlineMode) => {
+    if (next === modeRef.current || activeMatchRef.current) return;
+    if (roomRef.current && roleRef.current !== "host") return;
+    modeRef.current = next;
+    setModeState(next);
+    const room = roomRef.current;
+    if (!room) return;
+    const cur = { ...meRef.current, ready: false };
+    meRef.current = cur;
+    setMe(cur);
+    room.sendControl({ t: "state", name: cur.name, champion: cur.champion, ready: false, mode: next });
+  }, []);
+
   const clearActiveMatch = useCallback(() => {
     setActiveMatch(null);
     rematchRef.current = EMPTY_REMATCH;
@@ -449,7 +502,7 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
   const sendChat = useCallback((packet: ChatPacket) => {
     const room = roomRef.current;
     if (!room || !opponentRef.current) return;
-    if (!chatReaches(packet.channel, selfTeam(roleRef.current), peerTeam(roleRef.current))) return;
+    if (!chatReaches(packet.channel, selfTeam(roleRef.current, modeRef.current), peerTeam(roleRef.current, modeRef.current))) return;
     room.sendChat(packet);
   }, []);
 
@@ -457,6 +510,7 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     code,
     status,
     role,
+    mode,
     pingMs,
     me,
     opponent,
@@ -470,6 +524,7 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     setReady,
     setRematch,
     requestRematch,
+    setMode,
     clearActiveMatch,
     setPingListener,
     setChatListener,

@@ -55,7 +55,7 @@ export function App() {
   const [fadeIn, setFadeIn] = useState(true);
   const swap = useRef(0);
 
-  const online = useOnlineRoom(champion, arenaId);
+  const online = useOnlineRoom(champion, arenaId, difficulty);
 
   const [chat, setChat] = useState<ChatLine[]>([]);
   const chatId = useRef(0);
@@ -65,13 +65,14 @@ export function App() {
   // No chat is shown in the menu: a message that arrives there would only turn up in the next match.
   const inMenu = useRef(true);
   inMenu.current = screen === "menu";
+  // In a duel whatever reaches us came from the other side; in co-op from our team-mate.
+  const peerSide = online.mode === "coop" ? "ally" : "foe";
   useEffect(() => {
-    // In a 1v1 room whatever reaches us came from the other side.
     online.setChatListener((packet, from) => {
-      if (!inMenu.current) pushChat({ ...packet, from, side: "foe" });
+      if (!inMenu.current) pushChat({ ...packet, from, side: peerSide });
     });
     return () => online.setChatListener(null);
-  }, [online.setChatListener, pushChat]);
+  }, [online.setChatListener, pushChat, peerSide]);
   const sendChat = useCallback(
     (channel: ChatChannel, text: string) => {
       pushChat({ channel, text, from: online.me.name, side: "me" });
@@ -153,6 +154,9 @@ export function App() {
             hostChampion: active.hostChampion,
             guestChampion: active.guestChampion,
             arena: active.arena,
+            mode: active.mode,
+            bots: active.bots,
+            difficulty: active.difficulty,
             room: active.room,
             onOpponentLeft: () => setOpponentLeft(true),
           }
@@ -250,8 +254,10 @@ export function App() {
   }, [audio, online]);
 
   const inGame = screen !== "menu";
+  // The score reads "us : them": a duel's guest is team 1, a co-op guest is on the host's team.
+  const coop = online.activeMatch?.mode === "coop";
   const displayScore: [number, number] | null = result
-    ? lastOnlineRole === "guest"
+    ? lastOnlineRole === "guest" && !coop
       ? [result.score[1], result.score[0]]
       : result.score
     : null;
@@ -289,8 +295,8 @@ export function App() {
       {screen === "game" && isOnlineMatch && opponentLeft && (
         <div className="screen">
           <div className="panel small">
-            <h1>Opponent disconnected</h1>
-            <p className="sub">The P2P connection to the opponent was lost.</p>
+            <h1>{coop ? "Team-mate disconnected" : "Opponent disconnected"}</h1>
+            <p className="sub">The P2P connection to the {coop ? "team-mate" : "opponent"} was lost.</p>
             <div className="row">
               <button className="go" onClick={toMenu}>
                 Back to menu
@@ -328,6 +334,7 @@ export function App() {
           difficulty={difficulty}
           champion={champion}
           onlineRole={lastOnlineRole}
+          onlineCoop={coop}
           online={online}
           onChampion={pick}
           onRematch={start}

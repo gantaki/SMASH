@@ -1670,6 +1670,12 @@ a,
 .levels.arenas button {
   min-height: 40px;
 }
+.levels button:disabled {
+  cursor: default;
+}
+.levels button:disabled:not([aria-pressed="true"]):hover {
+  color: var(--mut);
+}
 .playbar-note {
   margin: 0;
   align-self: center;

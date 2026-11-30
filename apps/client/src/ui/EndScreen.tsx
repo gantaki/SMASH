@@ -13,6 +13,8 @@ export interface EndScreenProps {
   difficulty: BotDifficulty;
   champion: ChampionId;
   onlineRole: "host" | "guest" | null;
+  /** Online: the two players were a team against bots. */
+  onlineCoop: boolean;
   online: OnlineRoomHandle;
   onChampion(id: string): void;
   onRematch(): void;
@@ -28,6 +30,7 @@ export function EndScreen({
   difficulty,
   champion,
   onlineRole,
+  onlineCoop,
   online,
   onChampion,
   onRematch,
@@ -38,8 +41,12 @@ export function EndScreen({
   const onlineConnected = onlineRole !== null && online.status === "connected";
   const showPicker = !onlineRole || onlineConnected;
 
+  // The other player: a team-mate in co-op, the opponent in a duel.
+  const peer = onlineCoop ? "team-mate" : "opponent";
   const modeLabel = onlineRole
-    ? "online 1v1 (P2P)"
+    ? onlineCoop
+      ? "online 2v2 vs bots (P2P)"
+      : "online 1v1 (P2P)"
     : mode === "duel2"
       ? `2v2 · bot (${DIFFICULTY_NAMES[difficulty]})`
       : `bot (${DIFFICULTY_NAMES[difficulty]})`;
@@ -52,7 +59,7 @@ export function EndScreen({
           Score {score[0]} : {score[1]} · {modeLabel}
         </p>
 
-        {onlineRole && online.status !== "connected" && <p className="keys warn">The opponent left the room.</p>}
+        {onlineRole && online.status !== "connected" && <p className="keys warn">The {peer} left the room.</p>}
 
         {onlineConnected && (
           <ul className="players end-players">
@@ -63,7 +70,7 @@ export function EndScreen({
               <i className={online.rematchState.mine ? "ready" : ""}>{online.rematchState.mine ? "ready for a rematch" : "picking"}</i>
             </li>
             {online.opponent && (
-              <li className="enemy">
+              <li className={onlineCoop ? "ally" : "enemy"}>
                 <span>
                   {online.opponent.name} · {getChampion(online.opponent.champion).name}
                 </span>
@@ -115,7 +122,7 @@ export function EndScreen({
                   {online.rematchState.mine
                     ? "Cancel"
                     : online.rematchState.theirs
-                      ? "Opponent is waiting: Rematch!"
+                      ? `${onlineCoop ? "Team-mate" : "Opponent"} is waiting: Rematch!`
                       : "Rematch"}
                 </button>
               )}
@@ -135,7 +142,7 @@ export function EndScreen({
           )}
         </div>
 
-        {onlineConnected && online.rematchState.mine && <p className="play-note end-note">Waiting for the opponent to confirm…</p>}
+        {onlineConnected && online.rematchState.mine && <p className="play-note end-note">Waiting for the {peer} to confirm…</p>}
       </div>
     </div>
   );
