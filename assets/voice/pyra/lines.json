@@ -50,30 +50,30 @@
       "pitch": 216
     },
     "ultimate_1": {
-      "text": "[low, commanding, powerful] Look up!",
+      "text": "[low, excited, powerful] Look up!",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "tempo": 1.15,
-      "seconds": 1.25,
-      "pitch": 216,
+      "seconds": 1.36,
+      "pitch": 291,
       "heard": "Look up."
     },
     "ultimate_2": {
-      "text": "[low, menacing, booming] Burn it all!",
+      "text": "[low, excited, menacing] Burn it all!",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "tempo": 1.15,
-      "seconds": 1.25,
-      "pitch": 213,
+      "seconds": 1.23,
+      "pitch": 182,
       "heard": "Burn it all."
     },
     "ultimate_3": {
-      "text": "[low, thunderous, commanding] Rain fire!",
+      "text": "[low, excited, fierce] Rain fire!",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "tempo": 1.15,
-      "seconds": 1.25,
-      "pitch": 235,
+      "seconds": 1.23,
+      "pitch": 219,
       "heard": "Rain fire."
     },
     "energyFull_1": {

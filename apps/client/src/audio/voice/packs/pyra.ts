@@ -13,7 +13,7 @@ export const pyraVoice: VoicePack = {
   lines: {
     select: ["[confident] Let's turn up the heat.", "[amused] Someone is about to get burned.", "[calm, confident] Stand back, and watch."],
     intro: ["[cold, amused] Keep your distance. I insist.", "[confident] I'll make this quick. And bright.", "[teasing] Do try not to stand still."],
-    ultimate: ["[low, commanding, powerful] Look up!", "[low, menacing, booming] Burn it all!", "[low, thunderous, commanding] Rain fire!"],
+    ultimate: ["[low, excited, powerful] Look up!", "[low, excited, menacing] Burn it all!", "[low, excited, fierce] Rain fire!"],
     energyFull: ["[eager] Oh, this one is going to hurt.", "[low, dangerous] The sky is ready.", "[excited] I'm burning to begin."],
     kill: ["[satisfied] Ashes. As promised.", "[dry, amused] Too slow. And far too flammable.", "[mocking] And that is why you keep moving."],
     death: ["[low, scornful, strained] You got lucky.", "[low, cold, defiant] This changes nothing.", "[low, venomous, fading] You will burn for this."],
