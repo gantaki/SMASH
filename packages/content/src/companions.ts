@@ -186,4 +186,6 @@ export const ticker: CompanionDef = {
     kick: { distance: 6, speed: 22 },
   },
   color: "#d9b358",
+  // Its blast: the command's own blow.
+  vfx: { command: "tally_ticker_blast" },
 };

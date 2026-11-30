@@ -15,4 +15,4 @@ apart from Grakk's gold.
 | `fanfire` | `tally_fanfire` | Fanfire (EX Six-Shooter): the drum fanned out at once | floor, 0.9 m in front of Tally, 1.15 m up; jets and tracers spread over about 30° (a full drum) and reach about 2 m |
 | `six_hit` | `tally_six_hit` | a Six-Shooter or Fanfire bullet lands | billboard where it landed, 1.15 m up, 0.2 m back toward the shooter; sparks thrown back the way it came |
 
-Longshot, Kickback, Overwind, the Ticker's blast and Drumfire have no Spine effect yet: the game draws them in code.
+Kickback, Overwind and the Ticker's blast are in `../tally_skills_fx`. Longshot and Drumfire have no Spine effect yet: the game draws them in code.

@@ -130,6 +130,7 @@ export const tally: Champion = {
       kicksCompanion: true,
       color: BRASS,
       sfx: { cast: "windup_bash", fire: "shield_bash", hit: "heavy_hit" },
+      vfx: { fire: "tally_kickback" },
     },
     q: {
       kind: "buff",
@@ -145,6 +146,7 @@ export const tally: Champion = {
       spendsMagazine: { perRound: 0.4 },
       color: PATINA,
       sfx: { fire: "counter_stance" },
+      vfx: { fire: "tally_overwind" },
     },
     companion: {
       kind: "companionCommand",

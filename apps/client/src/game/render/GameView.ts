@@ -703,14 +703,17 @@ export class GameView {
           } else if (a.kind === "channel") {
             fx.wave(e.x, e.z, a.radius, a.color, 0.4, true);
           } else if (a.kind === "recoil") {
-            // Both barrels: the cone flashes, powder smoke and sparks fly out of it, and a light goes off at the muzzle.
+            // Both barrels: the cone flashes, and its own blast goes off over it; or powder smoke and sparks fly out of
+            // it. A light goes off at the muzzle either way.
             const half = a.cone.halfAngleDeg * DEG;
             fx.cone(e.x, e.z, face, a.cone.range, half, a.color, 0.7);
-            for (let i = 0; i < 22; i++) {
-              const ang = face + rand(-half, half);
-              p.emit(e.x + Math.sin(ang) * 0.9, 1.15, e.z + Math.cos(ang) * 0.9, { spd: rand(5, 11), dx: Math.sin(ang), dz: Math.cos(ang), cone: 0.08, col: col[0], col2: SPARK[1], life: 0.3, size: 0.4 });
+            if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz)) {
+              for (let i = 0; i < 22; i++) {
+                const ang = face + rand(-half, half);
+                p.emit(e.x + Math.sin(ang) * 0.9, 1.15, e.z + Math.cos(ang) * 0.9, { spd: rand(5, 11), dx: Math.sin(ang), dz: Math.cos(ang), cone: 0.08, col: col[0], col2: SPARK[1], life: 0.3, size: 0.4 });
+              }
+              p.emit(e.x + dx * 0.9, 1.1, e.z + dz * 0.9, { n: 16, spd: 2.2, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.55, size: 0.6, jit: 0.4 });
             }
-            p.emit(e.x + dx * 0.9, 1.1, e.z + dz * 0.9, { n: 16, spd: 2.2, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.55, size: 0.6, jit: 0.4 });
             fx.light(e.x + dx, 1.4, e.z + dz, a.color, 140, 0.25);
             this.shakeAt(e.x, e.z, 0.3);
           } else if (a.kind === "scurry") {
@@ -920,8 +923,8 @@ export class GameView {
           if (!u || this.unseen(state, u)) break;
           const a = abilityById(e.abilityId);
           const color = a ? parseInt(a.color.slice(1), 16) : GOLD;
-          // The fire sound already played on abilityFire.
-          fx.wave(e.x, e.z, Math.max(1.4, e.radius), color, 0.35);
+          // The fire sound already played on abilityFire. The buff's own effect around its caster, or a wave.
+          if (!this.spine.play(a?.vfx?.fire, this.camera, e.x, e.z, 1, 0)) fx.wave(e.x, e.z, Math.max(1.4, e.radius), color, 0.35);
           break;
         }
         case "unveil": {
@@ -1128,15 +1131,22 @@ export class GameView {
           p.emit(e.x, 0.3, e.z, { n: 10, spd: 2.5, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.45, jit: 0.4 });
           this.sound("crate_bump", e.x, e.z, 0.9);
           break;
-        case "companionBlast":
-          fx.boom(e.x, e.z, e.radius, [rgb("#ffe9a8"), rgb("#c0582b")], 0xffb347);
-          p.emit(e.x, 0.6, e.z, { n: 60, spd: 9, up: 1, vy: 2.5, col: rgb("#ffd36b"), col2: rgb("#4a2a12"), life: 0.8, size: 0.6, drag: 1.5, grav: 6, jit: 1 });
-          // Springs and cogs.
+        case "companionBlast": {
+          // The mine's own blast (its command's effect), or a boom and a spray of fire.
+          const c = unit(e.unit);
+          const owner = c?.kind === "companion" ? state.units.find((o) => o.kind === "champion" && o.id === c.owner) : undefined;
+          const blast = owner?.kind === "champion" ? getChampion(owner.champion).companion?.vfx?.command : undefined;
+          if (!this.spine.play(blast, this.camera, e.x, e.z, 1, 0)) {
+            fx.boom(e.x, e.z, e.radius, [rgb("#ffe9a8"), rgb("#c0582b")], 0xffb347);
+            p.emit(e.x, 0.6, e.z, { n: 60, spd: 9, up: 1, vy: 2.5, col: rgb("#ffd36b"), col2: rgb("#4a2a12"), life: 0.8, size: 0.6, drag: 1.5, grav: 6, jit: 1 });
+          }
+          // Springs and cogs, thrown up and falling back: what a Spine effect laid on the floor cannot do.
           p.emit(e.x, 0.6, e.z, { n: 14, spd: 6, up: 1.4, vy: 4, col: rgb("#d9b358"), col2: rgb("#2f9d7a"), life: 1, size: 0.28, grav: 9, jit: 0.6 });
           fx.light(e.x, 1.3, e.z, 0xffb347, 200, 0.45);
           this.shakeAt(e.x, e.z, 0.6);
           this.sound("fire_explosion", e.x, e.z, 0.85);
           break;
+        }
         case "companionAttack": {
           const c = unit(e.unit);
           const view = this.pets.get(e.unit);

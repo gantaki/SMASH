@@ -84,6 +84,14 @@ const tally = (animation: string, place: SpinePlacement, height: number, extra: 
   ...extra,
 });
 
+const tallySkill = (animation: string, height: number): SpineEffectDef => ({
+  file: "tally_skills_fx",
+  animation: `smash_tally_skills_fx_${animation}`,
+  place: "floor",
+  height,
+  offset: 0,
+});
+
 export const SPINE_VFX = {
   // The swing: a crescent in front of Grakk, at axe height. Its arc is drawn around the caster, so no offset.
   grakk_cleave_slash: grakk("cleave_slash", "floor", 1, 0, 1.12),
@@ -129,6 +137,11 @@ export const SPINE_VFX = {
   tally_six_fire: tally("six_fire", "floor", SHOT_HEIGHT, { offset: 0.9 }),
   tally_fanfire: tally("fanfire", "floor", SHOT_HEIGHT, { offset: 0.9 }),
   tally_six_hit: tally("six_hit", "billboard", SHOT_HEIGHT, { offset: -0.2 }),
+  // Her skills, all laid flat on Tally or on the mine: both barrels into the cone (3.5 m) at gun height, her spring
+  // let go around her waist, and the Ticker going off (2.2 m) just over the ground.
+  tally_kickback: tallySkill("kickback", SHOT_HEIGHT),
+  tally_overwind: tallySkill("overwind", 1),
+  tally_ticker_blast: tallySkill("ticker_blast", 0.4),
 } satisfies Record<string, SpineEffectDef>;
 
 export type SpineVfxId = keyof typeof SPINE_VFX;
