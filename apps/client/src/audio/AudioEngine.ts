@@ -1,9 +1,10 @@
 // Small Web Audio sample player. Presentation only: the game loop calls play() and never waits on it.
-// Routing: source → per-play gain (→ optional stereo panner) → bus gain ("sfx" or "cue") → master gain
+// Routing: source → per-play gain (→ optional stereo panner) → bus gain ("sfx", "cue" or "voice") → master gain
 // → compressor (gentle limiter) → destination. A cue with `duck` lowers the "sfx" bus while it rings.
+// The sounds of manifest.ts load on the first gesture; a set registered later (a champion's voice pack) loads when asked for.
 // Music streams from an <audio> element: element → fade gain → dim gain (pause, kill cam) → duck gain → master.
 
-import { MUSIC, MUSIC_MIX, SOUNDS, SOUND_IDS, type SoundBus } from "./manifest.ts";
+import { MUSIC, MUSIC_MIX, SOUNDS, SOUND_IDS, type SoundBus, type SoundDef } from "./manifest.ts";
 
 export interface PlayOptions {
   /** Multiplies the manifest volume. */
@@ -12,6 +13,8 @@ export interface PlayOptions {
   rate?: number;
   /** Stereo position, -1 (left) .. 1 (right). */
   pan?: number;
+  /** Called once when the sound is over, whether it played out or was stopped. */
+  onEnded?: () => void;
 }
 
 const STORAGE_KEY = "smash.audio";
@@ -39,10 +42,15 @@ export class AudioEngine {
   private musicOn = true;
   private duckLevel = 1;
   private duckUntil = 0;
+  /** Every sound that can be played: the manifest's, and those registered later. */
+  private readonly defs = new Map<string, SoundDef>(Object.entries(SOUNDS));
+  /** Ids whose files are wanted: the manifest's from the start, a registered one once `load` asks for it. */
+  private readonly wanted = new Set<string>(SOUND_IDS);
+  /** Loads started (or finished), by id: a sound is fetched once. */
+  private readonly loads = new Map<string, Promise<void>>();
   private readonly buffers = new Map<string, AudioBuffer[]>();
   private readonly lastVariant = new Map<string, number>();
   private readonly lastPlayed = new Map<string, number>();
-  private loading = false;
   private voices = 0;
   private volume = 0.8;
   private mute = false;
@@ -95,9 +103,11 @@ export class AudioEngine {
         limiter.connect(ctx.destination);
         const sfx = ctx.createGain();
         const cue = ctx.createGain();
+        const voice = ctx.createGain();
         sfx.connect(master);
         cue.connect(master);
-        this.buses = { sfx, cue };
+        voice.connect(master);
+        this.buses = { sfx, cue, voice };
         this.ctx = ctx;
         this.master = master;
         this.limiter = limiter;
@@ -105,13 +115,42 @@ export class AudioEngine {
       }
       if (this.ctx.state === "suspended") void this.ctx.resume().catch(() => undefined);
       if (this.wantMusic && this.music?.id !== this.wantMusic) this.startMusic(this.wantMusic);
-      if (!this.loading) {
-        this.loading = true;
-        void this.loadAll(this.ctx);
-      }
+      void this.load([...this.wanted]);
     } catch {
       // No audio on this device: stay silent.
     }
+  }
+
+  /** Adds sounds to the ones that can be played (a champion's voice pack). Their files load when `load` asks for them. */
+  register(defs: Readonly<Record<string, SoundDef>>): void {
+    for (const [id, def] of Object.entries(defs)) if (!this.defs.has(id)) this.defs.set(id, def);
+  }
+
+  /**
+   * Fetches and decodes these sounds, each once. Before the first gesture there is nothing to decode with: they are
+   * remembered and load on `unlock`. Resolves when the ones that could be started are in (or have failed).
+   */
+  load(ids: readonly string[]): Promise<void> {
+    for (const id of ids) if (this.defs.has(id)) this.wanted.add(id);
+    const ctx = this.ctx;
+    if (!ctx || this.disposed) return Promise.resolve();
+    return Promise.all(
+      ids.map((id) => {
+        const def = this.defs.get(id);
+        if (!def) return undefined;
+        let pending = this.loads.get(id);
+        if (!pending) {
+          pending = this.loadSound(ctx, id, def);
+          this.loads.set(id, pending);
+        }
+        return pending;
+      }),
+    ).then(() => undefined);
+  }
+
+  /** Whether `play` would find this sound's files decoded. */
+  isLoaded(id: string): boolean {
+    return this.buffers.has(id);
   }
 
   /** Plays a sound now. Returns a function that fades it out early (for wind-up cues that get cancelled), or null. */
@@ -119,7 +158,7 @@ export class AudioEngine {
     const ctx = this.ctx;
     const buses = this.buses;
     if (!ctx || !buses || this.mute || this.disposed || ctx.state !== "running") return null;
-    const def = SOUNDS[id];
+    const def = this.defs.get(id);
     const buffer = this.pickVariant(id);
     if (!def || !buffer) return null;
     if (this.voices >= MAX_VOICES) return null;
@@ -157,6 +196,7 @@ export class AudioEngine {
         source.disconnect();
         gain.disconnect();
         if (tail !== gain) tail.disconnect();
+        opts.onEnded?.();
       };
       source.start();
       return () => {
@@ -248,6 +288,7 @@ export class AudioEngine {
     this.music?.el.pause();
     this.music = null;
     this.buffers.clear();
+    this.loads.clear();
     this.lastPlayed.clear();
     const ctx = this.ctx;
     this.ctx = null;
@@ -335,26 +376,22 @@ export class AudioEngine {
     }
   }
 
-  private async loadAll(ctx: AudioContext): Promise<void> {
-    await Promise.all(
-      SOUND_IDS.map(async (id) => {
-        const def = SOUNDS[id];
-        if (!def) return;
-        const loaded = await Promise.all(
-          def.files.map(async (file) => {
-            try {
-              const res = await fetch(file);
-              if (!res.ok) return null;
-              return await ctx.decodeAudioData(await res.arrayBuffer());
-            } catch {
-              // Missing or undecodable file: this variant stays out.
-              return null;
-            }
-          }),
-        );
-        const buffers = loaded.filter((b): b is AudioBuffer => b !== null);
-        if (!this.disposed && buffers.length > 0) this.buffers.set(id, buffers);
+  private async loadSound(ctx: AudioContext, id: string, def: SoundDef): Promise<void> {
+    const loaded = await Promise.all(
+      def.files.map(async (file) => {
+        try {
+          const res = await fetch(file);
+          if (!res.ok) return null;
+          return await ctx.decodeAudioData(await res.arrayBuffer());
+        } catch {
+          // Missing or undecodable file: this variant stays out.
+          return null;
+        }
       }),
     );
+    const buffers = loaded.filter((b): b is AudioBuffer => b !== null);
+    if (!this.disposed && buffers.length > 0) this.buffers.set(id, buffers);
+    // Nothing came in (the network dropped): the next `load` of this sound tries again.
+    else this.loads.delete(id);
   }
 }
