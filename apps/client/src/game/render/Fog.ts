@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 import { arena } from "@smash/content";
-import { blocksSight, watchers, type MatchState } from "@smash/sim";
+import { blocksSight, sightRange, watchers, type MatchState } from "@smash/sim";
 import { FOE, G, basic, discard } from "./gfx.ts";
 
 const MAX_EYES = 6;
@@ -15,6 +15,8 @@ const MAX_CIRCLES = 6;
 const FOG_OPACITY = 0.68;
 const FOG_FADE = 4;
 const FOG_HEIGHT = 0.035;
+/** An eye's reach when nothing limits it: further than any two points of the arena are apart (a uniform cannot be infinite). */
+const NO_LIMIT = 1e4;
 /** The mark left where an enemy went out of sight. */
 const GHOST_LIFE = 1.4;
 
@@ -27,7 +29,8 @@ void main() {
 }`;
 
 const fragment = /* glsl */ `
-uniform vec2 uEyes[${MAX_EYES}];
+// xy: where the eye is; z: how far it reaches (a blinded unit sees only so far; otherwise further than the arena is wide).
+uniform vec3 uEyes[${MAX_EYES}];
 uniform int uEyeCount;
 uniform vec4 uBoxes[${MAX_BOXES}];
 uniform vec2 uHalf[${MAX_BOXES}];
@@ -67,7 +70,7 @@ bool cut(vec2 a, vec2 b) {
 float dark(vec2 p) {
   for (int i = 0; i < ${MAX_EYES}; i++) {
     if (i >= uEyeCount) break;
-    if (!cut(uEyes[i], p)) return 0.0;
+    if (distance(uEyes[i].xy, p) <= uEyes[i].z && !cut(uEyes[i].xy, p)) return 0.0;
   }
   return 1.0;
 }
@@ -90,7 +93,7 @@ export class Fog {
   readonly group = new THREE.Group();
   private readonly mat: THREE.ShaderMaterial;
   private readonly sheet: THREE.Mesh;
-  private readonly eyes = Array.from({ length: MAX_EYES }, () => new THREE.Vector2());
+  private readonly eyes = Array.from({ length: MAX_EYES }, () => new THREE.Vector3());
   private readonly boxes = Array.from({ length: MAX_BOXES }, () => new THREE.Vector4());
   private readonly half = Array.from({ length: MAX_BOXES }, () => new THREE.Vector2());
   private readonly circles = Array.from({ length: MAX_CIRCLES }, () => new THREE.Vector3());
@@ -144,7 +147,7 @@ export class Fog {
       const n = Math.min(eyes.length, MAX_EYES);
       for (let i = 0; i < n; i++) {
         const p = pose(eyes[i]!);
-        this.eyes[i]!.set(p.x, p.z);
+        this.eyes[i]!.set(p.x, p.z, Math.min(sightRange(eyes[i]!), NO_LIMIT));
       }
       u.uEyeCount!.value = n;
       let nb = 0;

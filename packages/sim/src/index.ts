@@ -10,7 +10,9 @@ export { step, trainingCommand, type TrainingCommand } from "./match.ts";
 export { canAct, coneOnHit, companionPushOf, isReady } from "./abilities.ts";
 export {
   abilityBlocked,
+  abilityBlocker,
   blocked,
+  blockerOf,
   canReceive,
   currentSlow,
   damageDealt,

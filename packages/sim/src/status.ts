@@ -160,6 +160,16 @@ export function canReceive(u: Unit, id: StatusId): boolean {
   return true;
 }
 
+/** The status that stops the unit from doing this right now, if one does: of several, the one that reads first (the highest rank). */
+export function blockerOf(u: Unit, what: keyof StatusBlocks): StatusId | null {
+  let best: StatusId | null = null;
+  for (const id of STATUS_IDS) {
+    if (!STATUSES[id].blocks[what] || !hasStatus(u, id)) continue;
+    if (!best || STATUSES[id].rank > STATUSES[best].rank) best = id;
+  }
+  return best;
+}
+
 /** Some status the unit is under stops it from doing this. */
 export function blocked(u: Unit, what: keyof StatusBlocks): boolean {
   for (const id of STATUS_IDS) if (STATUSES[id].blocks[what] && hasStatus(u, id)) return true;
@@ -173,6 +183,11 @@ export const isMobility = (a: Ability): boolean =>
 export function abilityBlocked(u: Unit, slot: AbilitySlot, a: Ability): boolean {
   if (blocked(u, slot === "primary" ? "basic" : "abilities")) return true;
   return isMobility(a) && blocked(u, "mobility");
+}
+
+/** The status that forbids this ability right now (see abilityBlocked), for the interface to name it; null when none does. */
+export function abilityBlocker(u: Unit, slot: AbilitySlot, a: Ability): StatusId | null {
+  return blockerOf(u, slot === "primary" ? "basic" : "abilities") ?? (isMobility(a) ? blockerOf(u, "mobility") : null);
 }
 
 // ---------- changing them ----------

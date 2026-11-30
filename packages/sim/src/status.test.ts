@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { STATUSES, STATUS_IDS, gochu, grakk, pyra, quill, rules, type Ability } from "@smash/content";
 import {
   TICK_DT,
+  abilityBlocked,
+  abilityBlocker,
   canReceive,
   championOfSlot,
   championOfTeam,
@@ -489,6 +491,31 @@ describe("the statuses of ADR 0014", () => {
     for (const id of ["blind", "weaken", "doom"] as const) expect(canReceive(s.b, id), id).toBe(true);
     setStatus(s.b, "invulnerable", { time: 2 });
     for (const id of ["blind", "weaken", "doom"] as const) expect(canReceive(s.b, id), id).toBe(false);
+  });
+});
+
+describe("which status forbids a button (abilityBlocker)", () => {
+  it("names the status behind each forbidden slot, the one that reads first when there are several", () => {
+    const s = scene();
+    const kit = pyra.abilities;
+    const blocker = (slot: "primary" | "secondary" | "mobility") => abilityBlocker(s.a, slot, kit[slot]!);
+    expect(blocker("primary")).toBeNull();
+    setStatus(s.a, "silence", { time: 2 });
+    expect(blocker("primary")).toBeNull();
+    expect(blocker("secondary")).toBe("silence");
+    expect(blocker("mobility")).toBe("silence");
+    s.a.status = {};
+    setStatus(s.a, "ground", { time: 2 });
+    expect(blocker("secondary")).toBeNull();
+    expect(blocker("mobility")).toBe("ground");
+    setStatus(s.a, "disarm", { time: 2 });
+    expect(blocker("primary")).toBe("disarm");
+    // A stun forbids everything and outranks the rest.
+    setStatus(s.a, "stun", { time: 1 });
+    for (const slot of ["primary", "secondary", "mobility"] as const) {
+      expect(blocker(slot)).toBe("stun");
+      expect(abilityBlocked(s.a, slot, kit[slot]!)).toBe(true);
+    }
   });
 });
 
