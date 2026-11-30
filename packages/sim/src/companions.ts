@@ -189,7 +189,7 @@ export function blowCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: num
   }
   c.tx = tx;
   c.tz = tz;
-  ctx.events.push({ t: "companionPush", unit: c.id, x: c.x, z: c.z, dx: nx, dz: nz });
+  ctx.events.push({ t: "companionBlow", unit: c.id, x: c.x, z: c.z, dx: nx, dz: nz });
   return true;
 }
 
@@ -422,6 +422,11 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   }
   if (blocked(c, "move") && blocked(c, "basic")) {
     // Can neither move nor attack (a stun): it does nothing at all. Rooted, it still bites what is in reach (below).
+    // A command that holds a point for a time (a sentry, a lantern) loses that time all the same.
+    if (c.mode === "sentry" || c.mode === "lantern") {
+      c.modeTime -= dt;
+      if (c.modeTime <= 0) return leave(ctx, c);
+    }
     finish();
     return;
   }

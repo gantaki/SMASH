@@ -193,6 +193,8 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const ranged = profile.style === "ranged";
   // A knockback travels its distance divided by the target's weight (combat.ts, knock).
   const shoveWeight = getChampion(p.champion).stats.weight;
+  // Asleep for a while yet: any blow would wake it. Only a shove into something solid is worth that (WAKE_SLACK).
+  const sleeper = statusTime(p, "sleep") > WAKE_SLACK;
   const press = (slot: AbilitySlot, aim: Vec2, ex = false): PlayerInput => {
     input.press = [slot];
     input.aim = aim;
@@ -466,18 +468,21 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     if (d < recoil.cone.range + p.radius - 0.4) {
       const kb = recoil.cone.onHit.knockback;
       const slam = !!kb && shoveOutcome(state, p, nx, nz, kb.distance).slam;
-      if (rng.next() < D.dodge * dt * (slam ? 16 : 6)) return press(recoilSlot, p);
+      if ((slam || !sleeper) && rng.next() < D.dodge * dt * (slam ? 16 : 6)) return press(recoilSlot, p);
     }
   }
   if (sees && ranged && d < 3.3 && acting) {
     const cone = shoveSlot ? kitAbility(b, shoveSlot) : undefined;
     if (shoveSlot && cone?.kind === "cone" && d < cone.range) {
-      if (rng.next() < D.dodge * dt * 10) return press(shoveSlot, p);
+      // A sleeper next to the bot is no threat: it is only shoved off into something solid.
+      const slams = !!cone.onHit.knockback && wallBehind(state, b, p, cone.onHit.knockback.distance / shoveWeight);
+      if ((slams || !sleeper) && rng.next() < D.dodge * dt * 10) return press(shoveSlot, p);
     } else if (novaSlot) {
       const a = kitAbility(b, novaSlot)!;
       const reachK = a.kind === "nova" && a.onHit.knockback ? a.onHit.knockback.distance / shoveWeight : 0;
-      const rate = wallBehind(state, b, p, reachK) ? 16 : 8;
-      if (rng.next() < D.dodge * dt * rate) return press(novaSlot, p);
+      const slams = reachK > 0 && wallBehind(state, b, p, reachK);
+      const rate = slams ? 16 : 8;
+      if ((slams || !sleeper) && rng.next() < D.dodge * dt * rate) return press(novaSlot, p);
     } else if (mobilitySlot && rng.next() < D.dodge * dt * 4) {
       const tx = b.x - nx * 7;
       const tz = b.z - nz * 7;
@@ -588,7 +593,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     }
     // Hook to the companion while it holds the enemy.
     const hookSlot = findSlot(b, (a) => a.kind === "projectile" && a.throughCompanion?.kind === "pullCaster");
-    if (hookSlot && acting && !pet.dead && pet.mode === "engage" && pet.target === p.id && d > 6 && clearLine(state, b, pet) && rng.next() < dt * 2.5) {
+    if (hookSlot && acting && !sleeper && !pet.dead && pet.mode === "engage" && pet.target === p.id && d > 6 && clearLine(state, b, pet) && rng.next() < dt * 2.5) {
       return press(hookSlot, { x: pet.x, z: pet.z });
     }
     // Its own mine with the enemy inside its blast: set off with the shot that does that, if there is a line to it.
@@ -640,7 +645,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // Held where it stands, by whatever status does that (a stun, a root, a sleep), or busy with its own wind-up.
   const controlled = blocked(p, "move") || !!p.forced || !!p.cast;
   // Asleep for a while yet: any damage would wake it. Only a shove into something solid is worth that.
-  const asleep = targetIsEnemy && statusTime(p, "sleep") > WAKE_SLACK;
+  const asleep = targetIsEnemy && sleeper;
   // ---------- EX versions ----------
   // A quarter of the bar: spent when it buys a slam, or (below the cap, where the bar is not being kept for the
   // ultimate) what the base version cannot do at all. Only at the enemy champion: `block` is the line to the target.
@@ -656,7 +661,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
             const blast = a.onHit.knockback;
             if (!blast || block || d > a.range - 1 || b.ammo < UNLOAD_ROUNDS) break;
             const slam = shoveOutcome(state, p, nx, nz, shoveDistance(blast, d)).slam;
-            const chance = slam ? dt * 8 : d < UNLOAD_RANGE && b.energy < EX_ENERGY_CAP ? dt * 2 * D.rate : 0;
+            const chance = slam ? dt * 8 : d < UNLOAD_RANGE && b.energy < EX_ENERGY_CAP && !sleeper ? dt * 2 * D.rate : 0;
             if (rng.next() < chance) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
             break;
           }
@@ -692,7 +697,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const carried = a.maxRange - d + a.carry.beyond;
           const slam = shoveOutcome(state, p, nx, nz, carried, true).slam;
           const lands = controlled || hasStatus(p, "slow");
-          const chance = slam && lands ? dt * 6 : b.energy < EX_ENERGY_CAP && (slam || lands) ? dt * 1.5 * D.rate : 0;
+          const chance = slam && lands ? dt * 6 : b.energy < EX_ENERGY_CAP && (slam || (lands && !sleeper)) ? dt * 1.5 * D.rate : 0;
           if (rng.next() < chance) return press(slot, { x: b.x + nx * a.maxRange, z: b.z + nz * a.maxRange }, true);
           break;
         }

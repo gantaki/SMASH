@@ -8,7 +8,7 @@ import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { botInput } from "./bot.ts";
 import { hurt } from "./combat.ts";
-import { applyStatus, statusOf } from "./status.ts";
+import { applyStatus, removeStatus, statusOf } from "./status.ts";
 
 interface Scene {
   state: MatchState;
@@ -196,6 +196,16 @@ describe("Lantern Moth: a light that heals", () => {
     expect(statusOf(s.ally!, "regen")?.amount ?? 0).toBeGreaterThan(0);
   });
 
+  it("stunned, it shines no more and its time runs on all the same", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 6, -10);
+    hangLantern(s, -5, 4.5);
+    applyStatus(ctxOf(s.state), s.pet, { id: "stun", duration: lamp.duration }, { source: s.b });
+    s.run(lamp.duration);
+    expect(s.pet.dead).toBe(true);
+  });
+
   it("Wingbeat blows it on along the aim, and it hangs there for the time it had left", () => {
     const s = scene();
     place(s.a, -6, 4.5);
@@ -225,6 +235,18 @@ describe("Lullaby: sleep that any damage breaks", () => {
     expect(hasStatus(s.b, "sleep")).toBe(true);
     hurt(ctxOf(s.state), s.b, 1, s.a);
     expect(hasStatus(s.b, "sleep")).toBe(false);
+  });
+
+  it("is a ground strike: a parry does not turn it", () => {
+    const s = scene("grakk");
+    place(s.a, -6, 4.5);
+    place(s.b, 2, 4.5);
+    s.press(0, "secondary", 2, 4.5);
+    s.run((lullaby.castTime ?? 0) + lullaby.delay - 0.2);
+    applyStatus(ctxOf(s.state), s.b, { id: "counter", duration: 1 }, { slot: "q" });
+    const ev = s.run(0.4);
+    expect(of(ev, "counter")).toEqual([]);
+    expect(hasStatus(s.b, "sleep")).toBe(true);
   });
 
   it("whoever walks out of the circle before it goes off is not put to sleep", () => {
@@ -303,6 +325,27 @@ describe("Vigil: a channel that heals", () => {
     expect(s.pet.light).toBe(lamp.light.max);
   });
 
+  it("does not wake an enemy asleep in it, and a parry does not turn its slowing tick: a touch that deals nothing is no blow", () => {
+    const s = scene("grakk");
+    place(s.a, -6, 4.5);
+    place(s.b, -3, 4.5);
+    const ctx = ctxOf(s.state);
+    applyStatus(ctx, s.b, { id: "sleep", duration: 3 }, { source: s.a });
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", -3, 4.5);
+    const ev = s.run(1.2);
+    expect(hasStatus(s.b, "sleep")).toBe(true);
+    expect(hasStatus(s.b, "slow")).toBe(true);
+    expect(of(ev, "damage").filter((e) => e.target === s.b.id)).toEqual([]);
+    // Awake and parrying: the tick slows it all the same, and the parry is still up for a real blow.
+    removeStatus(ctx, s.b, "sleep", "broken");
+    applyStatus(ctx, s.b, { id: "counter", duration: 1 }, { slot: "q" });
+    const more = s.run(0.6);
+    expect(of(more, "counter")).toEqual([]);
+    expect(hasStatus(s.b, "counter")).toBe(true);
+    expect(s.a.channel).not.toBeNull();
+  });
+
   it("can be stopped: a stun ends it", () => {
     const s = scene();
     place(s.a, -6, 4.5);
@@ -342,6 +385,27 @@ describe("Bots and sleep", () => {
       pressed = botInput(ctx, bot).press.includes("primary");
     }
     expect(pressed).toBe(true);
+  });
+
+  it("a ranged bot does not peel a sleeper off itself unless the shove ends in something solid", () => {
+    const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "pyra", controller: "bot" }, { champion: "grakk", controller: "human" }] });
+    const bot = championOfTeam(state, 0);
+    const foe = championOfTeam(state, 1);
+    const inputs = [null, emptyInput()];
+    for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, inputs);
+    // Open floor all round: no wall within a shove of the sleeper.
+    place(bot, -6, 4.5);
+    place(foe, -4, 4.5);
+    const ctx = ctxOf(state);
+    applyStatus(ctx, foe, { id: "sleep", duration: 5 }, { source: bot });
+    let peeled = false;
+    for (let i = 0; i < 240; i++) {
+      bot.cooldowns.q = 0;
+      bot.cooldowns.primary = 0;
+      const press = botInput(ctx, bot).press;
+      if (press.includes("q") || press.includes("primary")) peeled = true;
+    }
+    expect(peeled).toBe(false);
   });
 
   it("Hush's bot hangs its lantern, feeds it and heals with it in a whole match", () => {
