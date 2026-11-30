@@ -204,6 +204,12 @@ export interface MagazineSpec {
   rounds: number;
   reload: number;
   idle: number;
+  /**
+   * What each round of the drum is hit for, from the first out of a full drum to the last, in place of the ability's
+   * own damage: a drum that runs hotter as it empties. A reload, a top-up or anything else that fills the drum starts
+   * it from the first again, so the pips say how hard the next shots are as well as how many are left.
+   */
+  damage?: readonly number[];
 }
 
 export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
@@ -502,6 +508,12 @@ export interface BuffAbility extends AbilityCommon {
   radius: number;
   status: readonly StatusSpec[];
   cleanse?: boolean;
+  /**
+   * Paid for with the caster's drum (ProjectileAbility.magazine): every round left in it is spent, and each status
+   * lasts `perRound` seconds a round instead of its own duration (which is written for a full drum). The drum is
+   * empty after it and reloads. It does not start on an empty drum.
+   */
+  spendsMagazine?: { perRound: number };
 }
 
 /** Summons the champion's companion and sends it to the aim point. What it does there is in CompanionDef.command. */

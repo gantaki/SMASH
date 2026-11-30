@@ -6,8 +6,13 @@ const PATINA = "#40d9a0";
 const BRASS = "#d9b358";
 const POWDER = "#fff3c4";
 
-/** The drum of her revolver: six rounds, under a second to reload, topped up when she has not fired for a moment. */
-const DRUM: MagazineSpec = { rounds: 6, reload: 0.8, idle: 1 };
+/**
+ * The drum of her revolver: six rounds, under a second to reload, topped up when she has not fired for a moment.
+ * It runs hotter as it empties: the first round out of a full drum is a tap, the last one is the shot to fear. 36 a
+ * drum, as six sixes were; what changed is that every pip says something to both players. A fresh drum starts cold,
+ * whatever filled it: the reload, a pause, or the Kickback.
+ */
+const DRUM: MagazineSpec = { rounds: 6, reload: 0.8, idle: 1, damage: [3, 4, 5, 6, 8, 10] };
 
 /**
  * What her bullets do to her own Ticker: they knock it on along the shot, a meter and a half a bullet, without waking
@@ -23,7 +28,8 @@ const BULLET: ProjectileSpec = {
   speed: 30,
   range: 9,
   radius: 0.2,
-  onHit: { damage: 6 },
+  // The first round of the drum; the rest are in DRUM.damage.
+  onHit: { damage: 3 },
   // A bullet, not a ball of light: a bright point and a short tracer.
   visual: { core: POWDER, glow: BRASS, size: 0.045, shape: "bullet", length: 1.1 },
   cratePush: 0.8,
@@ -53,7 +59,7 @@ export const tally: Champion = {
         kind: "projectile",
         id: "tally.sixShooter",
         name: "Six-Shooter",
-        description: "A drum of {6} fast bullets ({9 m}): {6 damage} each. Empty, it takes {0.8 s} to fill again ([reload]): no basic attack meanwhile. *Kickback* fills it at once.",
+        description: "A drum of {6} fast bullets ({9 m}), each harder than the last: from {3 damage} up to {10 damage}. Empty, it takes {0.8 s} to fill ([reload]). A full drum starts cold again.",
         icon: "bullet",
         // A shot every 0.18 s: the drum is out in about a second.
         cooldown: 0.1,
@@ -124,23 +130,19 @@ export const tally: Champion = {
       sfx: { cast: "windup_bash", fire: "shield_bash", hit: "heavy_hit" },
     },
     q: {
-      kind: "projectile",
-      id: "tally.wingShot",
-      name: "Wing Shot",
-      description: "A quick shot at the hands ({7 m}): {6 damage} and [disarm] for {1.5 s}: no basic attack, and a swing being wound up is lost. Abilities still work.",
-      icon: "wingshot",
+      kind: "buff",
+      id: "tally.overwind",
+      name: "Overwind",
+      description: "Feeds the rounds left in the drum to her spring: throws off whatever slows or holds her, and [haste] {35%} for {0.4 s} a round ({2.4 s} on a full drum). Empties the drum.",
+      icon: "overwind",
       cooldown: 9.5,
-      castTime: 0.15,
-      castMoveMultiplier: 0.7,
-      speed: 30,
-      range: 7,
-      radius: 0.22,
-      onHit: { damage: 6, status: [{ id: "disarm", duration: 1.5 }] },
-      visual: { core: "#f2f6ff", glow: "#b9c8dc", size: 0.05, shape: "bullet", length: 1.3 },
-      cratePush: 0.8,
-      throughCompanion: NUDGE,
-      color: "#b9c8dc",
-      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "counter_trigger" },
+      radius: 0,
+      // Written for a full drum; what she gets is 0.4 s a round (spendsMagazine).
+      status: [{ id: "haste", amount: 0.35, duration: 2.4 }],
+      cleanse: true,
+      spendsMagazine: { perRound: 0.4 },
+      color: PATINA,
+      sfx: { fire: "counter_stance" },
     },
     companion: {
       kind: "companionCommand",

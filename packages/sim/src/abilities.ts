@@ -135,8 +135,9 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
     return true;
   }
   if (!canAct(ctx, u)) return false;
-  // A shot from a drum needs a round in it (an empty one is being reloaded, and the status says so).
-  if (a.kind === "projectile" && a.magazine && u.ammo <= 0) return false;
+  // A shot from a drum needs a round in it (an empty one is being reloaded, and the status says so); so does a buff
+  // that is paid for with the rounds left.
+  if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return false;
   // From here on the slot plays this version: the wind-up, the blow and whatever follows read it through abilityOf.
   u.ex = u.ex.filter((s) => s !== slot);
   if (a !== kitAbility(u, slot)) u.ex.push(slot);
@@ -223,7 +224,9 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     if (a.magazine) {
       // From the drum: one round a shot, or all that is left at once. The last one out starts the reload.
       const rounds = a.unload ? u.ammo : 1;
-      shoot(ctx, u, a, undefined, a.unload ? rounds : undefined);
+      // A drum that runs hotter as it empties: this round's own damage, by how many have left it before.
+      const heat = a.unload ? undefined : a.magazine.damage?.[a.magazine.rounds - u.ammo];
+      shoot(ctx, u, a, heat === undefined ? undefined : { ...a.onHit, damage: heat }, a.unload ? rounds : undefined);
       u.ammo = Math.max(0, u.ammo - rounds);
       u.ammoIdle = 0;
       if (u.ammo <= 0) applyStatus(ctx, u, { id: "reload", duration: a.magazine.reload }, { source: u, slot });
@@ -415,9 +418,18 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
 
   buff(ctx, u, a) {
     const team = ctx.state.units.filter((t) => t.team === u.team && !t.dead && (t === u || Math.hypot(t.x - u.x, t.z - u.z) < a.radius + t.radius * rules.areaBodyFactor));
+    // Paid for with the drum: every round left buys its share of the time, and the drum reloads.
+    const mag = a.spendsMagazine ? magazineOf(u.champion) : undefined;
+    const spent = mag ? u.ammo : 0;
+    const status = mag && a.spendsMagazine ? a.status.map((s) => ({ ...s, duration: a.spendsMagazine!.perRound * spent })) : a.status;
     for (const t of a.radius > 0 ? team : [u]) {
       if (a.cleanse) cleanse(ctx, t);
-      applyStatuses(ctx, t, a.status, { source: u });
+      applyStatuses(ctx, t, status, { source: u });
+    }
+    if (mag) {
+      u.ammo = 0;
+      u.ammoIdle = 0;
+      applyStatus(ctx, u, { id: "reload", duration: mag.reload }, { source: u, slot: "primary" });
     }
     ctx.events.push({ t: "buff", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
   },

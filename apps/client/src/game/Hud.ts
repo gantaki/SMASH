@@ -4,6 +4,7 @@ import { ABILITY_SLOTS, HEALTH_BLOCK, STATUSES, getChampion, richToPlain, rules,
 import { abilityBlocker, statusStrength, type ChampionUnit, type MatchState } from "@smash/sim";
 import { ABILITY_ART } from "../ui/art.ts";
 import { ABILITY_ICONS, EX_KEY_LABEL, KEY_LABELS } from "../ui/icons.ts";
+import { hotRound } from "./render/Overlay.ts";
 
 /**
  * Motes of light around the ultimate's slot while it is ready: where each starts (% of the box around the slot), how
@@ -66,7 +67,8 @@ export class Hud {
         const ex = a.ex ? `<b class="exm">EX</b>` : "";
         const exTitle = a.ex ? `&#10;${EX_KEY_LABEL} + ${KEY_LABELS[s]}: ${a.ex.name} (${a.ex.energyCost} energy): ${richToPlain(a.ex.description)}` : "";
         // A drum shows its rounds in the slot, as over the champion's head.
-        const ammo = a.kind === "projectile" && a.magazine ? `<span class="ammo">${"<i></i>".repeat(a.magazine.rounds)}</span>` : "";
+        const mag = a.kind === "projectile" ? a.magazine : undefined;
+        const ammo = mag ? `<span class="ammo">${Array.from({ length: mag.rounds }, (_, i) => `<i${hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("")}</span>` : "";
         return `<div class="slot${tier}" data-slot="${s}" style="--c:${a.color}" title="${a.name}: ${richToPlain(a.description)}${exTitle}">
           ${icon}<i class="cdv"></i><span class="cdt"></span>${ammo}${ex}<kbd>${KEY_LABELS[s]}</kbd></div>`;
       })

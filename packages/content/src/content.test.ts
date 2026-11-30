@@ -95,9 +95,9 @@ describe("champion content", () => {
         expect(["projectile", "cone", "smash"], primary!.id).toContain(primary!.kind);
         expect(["projectile", "cone", "wall"], secondary!.id).toContain(secondary!.kind);
         expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil"], mobility!.id).toContain(mobility!.kind);
-        // A shot that takes the enemy's attack away (a disarm, a weaken) defends as a shield does: by what does not land.
-        const disarms = q!.kind === "projectile" && !!q!.onHit.status?.some((s) => s.id === "disarm" || s.id === "weaken");
-        expect(q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || disarms, q!.id).toBe(true);
+        // A buff that throws off what holds the caster (a cleanse) defends too: it is the answer to a snare or a pin.
+        const purge = q!.kind === "buff" && !!q!.cleanse;
+        expect(q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge, q!.id).toBe(true);
         expect(c.abilities.companion!.kind).toBe("companionCommand");
       });
 
@@ -165,6 +165,13 @@ describe("champion content", () => {
           onHits(a).forEach((h) => validOnHit(h, a.id));
           for (const st of a.self ?? []) validStatus(st, `${a.id} self`);
           if (a.kind === "buff") for (const st of a.status) validStatus(st, a.id);
+          if (a.kind === "buff" && a.spendsMagazine) {
+            // What it spends has to be in the kit, and its statuses are written for a full drum.
+            const drum = c.abilities.primary!.kind === "projectile" ? c.abilities.primary!.magazine : undefined;
+            expect(drum, a.id).toBeDefined();
+            expect(a.spendsMagazine.perRound, a.id).toBeGreaterThan(0);
+            for (const st of a.status) expect(st.duration, a.id).toBeCloseTo(a.spendsMagazine.perRound * drum!.rounds);
+          }
           if (a.kind === "projectile") {
             expect(a.range).toBeLessThan(arena.radius * 2);
             // A projectile must not skip over a champion between two ticks.
@@ -181,6 +188,13 @@ describe("champion content", () => {
             expect(a.magazine.reload, a.id).toBeGreaterThan(0);
             // Topping up by waiting is never quicker than emptying the drum and reloading.
             expect(a.magazine.idle, a.id).toBeGreaterThanOrEqual(a.magazine.reload);
+            // A drum that runs hotter: a number for every round, the first the ability's own, never cooler than the one before.
+            const heat = a.magazine.damage;
+            if (heat && !a.unload) {
+              expect(heat, a.id).toHaveLength(a.magazine.rounds);
+              expect(heat[0], a.id).toBe(a.onHit.damage);
+              for (let k = 1; k < heat.length; k++) expect(heat[k]!, a.id).toBeGreaterThanOrEqual(heat[k - 1]!);
+            }
           }
           if (a.kind === "projectile" && a.pierce) {
             expect(a.pierce.count, a.id).toBeGreaterThan(0);

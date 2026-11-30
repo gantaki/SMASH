@@ -9,6 +9,17 @@ import { HEALTH_BLOCK, rules } from "@smash/content";
 import { magazineOf, statusStrength, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
 import { unitTag } from "./statusTags.ts";
 
+/**
+ * Whether the pip at `index` stands for one of a drum's hot rounds. Pips go out from the last to the first, so pip 0
+ * is the last round fired: the hot ones are those that hit for more than the drum's average.
+ */
+export function hotRound(mag: { rounds: number; damage?: readonly number[] }, index: number): boolean {
+  const heat = mag.damage;
+  if (!heat) return false;
+  const mean = heat.reduce((sum, d) => sum + d, 0) / heat.length;
+  return (heat[mag.rounds - 1 - index] ?? 0) > mean;
+}
+
 /** The status tag of one unit: what is in the DOM now, so a frame writes only what changed. */
 interface TagSlot {
   el: HTMLElement;
@@ -96,7 +107,8 @@ export class Overlay {
     if (mag) {
       const row = document.createElement("div");
       row.className = "ammo";
-      row.innerHTML = "<i></i>".repeat(mag.rounds);
+      // A drum that runs hotter as it empties: the pips of its hardest rounds are marked, so few pips left reads as danger.
+      row.innerHTML = Array.from({ length: mag.rounds }, (_, i) => `<i${hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("");
       bar.el.insertBefore(row, bar.track);
       bar.ammo = [...row.querySelectorAll<HTMLElement>("i")];
     }

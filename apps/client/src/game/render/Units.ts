@@ -957,8 +957,8 @@ export class ChampionView {
         // The drum on the body: a chamber is lit while it holds a round, dark when it has been fired.
         rig.rounds.forEach((round, i) => (round.visible = i < u.ammo));
       }
-      // Wound up and running: the key turns, faster while the drum is being filled.
-      if (rig.key) rig.key.rotation.z = time * (hasStatus(u, "reload") ? 14 : 2.5);
+      // Wound up and running: the key turns, faster while the drum is being filled, and fastest while she is overwound.
+      if (rig.key) rig.key.rotation.z = time * (hasStatus(u, "haste") ? 26 : hasStatus(u, "reload") ? 14 : 2.5);
       if (rig.legs) {
         // Legs stride in turn (alternate phases); a scurry is a fast sideways patter.
         const pace = u.scurry ? 34 : 14;

@@ -51,8 +51,8 @@ export const ABILITY_ICONS: Record<string, string> = {
   longshot: '<path d="M3 20 15 8"/><circle cx="17.5" cy="6.5" r="3.5"/><path d="M17.5 1.5v3M17.5 8.5v3M12.5 6.5h3M19.5 6.5h3"/>',
   // The blast one way, the body thrown the other.
   kickback: '<path d="M13 12l8-5v10z"/><path d="M11 12H3"/><path d="M6 8l-4 4 4 4"/>',
-  // An open hand with a line through it: what was in it is gone.
-  wingshot: '<path d="M8 20v-7l-2-3 1-1 3 2V5h2v5h1V4h2v6h1V6h2v8c0 3-2 6-5 6z"/><path d="M3 21 21 3"/>',
+  // A butterfly winding key, and the turn it is given.
+  overwind: '<circle cx="7.5" cy="7.5" r="3.5"/><circle cx="16.5" cy="7.5" r="3.5"/><path d="M12 9v9"/><path d="M6 19c2 2.5 10 2.5 12 0"/><path d="M16 17.5l2 1.5-.5 2.5"/>',
   // A round mine on four little legs, its key on top.
   ticker: '<circle cx="12" cy="13" r="5"/><path d="M12 8V5M10 4h4M8 17l-2 3M16 17l2 3M7 12H4M17 12h3"/><path d="M12 11v2l1.5 1"/>',
   // The drum from its end: six chambers round the pin.

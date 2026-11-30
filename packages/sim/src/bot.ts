@@ -641,11 +641,6 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const shove = a.onHit.knockback.distance / shoveWeight;
           const eager = td < 4 || wallBehind(state, b, p, shove);
           if (rng.next() < dt * (eager ? 6 : 1.2) * D.rate) return press(slot, lead(td));
-        } else if (a.onHit.status?.some((st) => st.id === "disarm" || st.id === "weaken")) {
-          // A shot that takes the enemy's attack away: at one who is swinging, or close enough to.
-          if (!targetIsEnemy || !clear || td > a.range - 0.5) break;
-          const swinging = p.cast?.slot === "primary" || td < 4;
-          if (rng.next() < dt * (swinging ? 5 : 0.8) * D.rate) return press(slot, lead(td));
         } else if ((clear || (!!a.pierce && !!block && (block.kind === "crate" || block.kind === "wood"))) && td < a.range - 1) {
           // (A shot that pierces goes through a crate or a wood barrier in its way.)
           // A shot that is slow to line up, or a volley that ends in a shove, is for an enemy who cannot step aside.
@@ -751,6 +746,13 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       case "buff": {
         // A purge as soon as something holds the bot; any other buff on the way into a fight.
         const held = !!a.cleanse && STATUS_IDS.some((id) => STATUSES[id].category !== "buff" && STATUSES[id].category !== "stance" && hasStatus(b, id));
+        if (a.spendsMagazine) {
+          // Paid for with the drum: to throw off what holds the bot, or to get away from an enemy on top of it, and
+          // then with a drum worth spending; never just on the way into a fight.
+          const crowded = ranged && sees && d < 3.5 && b.ammo >= UNLOAD_ROUNDS + 1;
+          if (held || (crowded && rng.next() < dt * 3 * D.rate)) return press(slot, p);
+          break;
+        }
         if (held || (targetIsEnemy && d < 9 && rng.next() < dt * 0.8 * D.rate)) return press(slot, p);
         break;
       }

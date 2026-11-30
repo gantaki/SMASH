@@ -166,6 +166,14 @@ body,
     0 0 0 1px rgba(0, 0, 0, 0.75),
     0 0 5px rgba(240, 207, 120, 0.7);
 }
+/* A hot round (a drum that hits harder as it empties): white-hot and a little bigger while it is in the drum. */
+.hb .ammo i.hot.on {
+  background: #fff6d8;
+  transform: scale(1.25);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.75),
+    0 0 7px 1px rgba(255, 214, 120, 0.95);
+}
 /* Cast bar: every wind-up is visible above the caster. */
 .hb .cast {
   height: 5px;
@@ -487,6 +495,12 @@ body,
 }
 .slot .ammo i.on {
   background: #f0cf78;
+}
+.slot .ammo i.hot.on {
+  background: #fff6d8;
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.8),
+    0 0 5px rgba(255, 214, 120, 0.95);
 }
 .slot kbd {
   position: absolute;

@@ -63,12 +63,15 @@ const shot = tally.abilities.primary!;
 const fanfire = shot.ex!;
 const longshot = tally.abilities.secondary!;
 const kickback = tally.abilities.mobility!;
-const wingShot = tally.abilities.q!;
+const overwind = tally.abilities.q!;
 const drumfire = tally.abilities.ultimate!;
-if (shot.kind !== "projectile" || !shot.magazine || fanfire.kind !== "projectile" || kickback.kind !== "recoil" || wingShot.kind !== "projectile" || drumfire.kind !== "projectile" || ticker.command.kind !== "chase") {
-  throw new Error("Tally's kit changed shape: these tests are written for a drum, a recoil, a disarm shot, a volley and a mine");
+if (shot.kind !== "projectile" || !shot.magazine || fanfire.kind !== "projectile" || kickback.kind !== "recoil" || overwind.kind !== "buff" || !overwind.spendsMagazine || drumfire.kind !== "projectile" || ticker.command.kind !== "chase") {
+  throw new Error("Tally's kit changed shape: these tests are written for a drum, a recoil, a buff paid with the drum, a volley and a mine");
 }
 const drum = shot.magazine;
+const heat = drum.damage!;
+/** What a whole drum deals when every round lands. */
+const drumDamage = heat.reduce((sum, d) => sum + d, 0);
 const mine = ticker.command;
 /** Seconds from one shot of a held basic attack to the next. */
 const cadence = (shot.castTime ?? 0) + shot.cooldown;
@@ -236,23 +239,102 @@ describe("Kickback: a blast in front, thrown back the other way", () => {
   });
 });
 
-describe("Wing Shot: a shot at the hands", () => {
-  it("disarms: the basic attack is forbidden, a swing being wound up is lost, abilities still work", () => {
+describe("The drum runs hotter as it empties", () => {
+  it("every round is hit harder than the one before, and the count is the drum's own", () => {
+    const s = scene("cairn");
+    place(s.a, 0, 4.5);
+    place(s.b, 4, 4.5);
+    s.inputs[0].holdPrimary = true;
+    s.inputs[0].aim = { x: 4, z: 4.5 };
+    const ev = s.run(cadence * drum.rounds + 0.3);
+    const hits = of(ev, "damage").filter((e) => e.target === s.b.id).map((e) => e.amount);
+    expect(hits).toEqual([...heat]);
+    expect(s.b.hp).toBe(s.b.maxHp - drumDamage);
+  });
+
+  it("a full drum starts cold again, whatever filled it: the Kickback gives the rounds back and takes the heat away", () => {
+    const s = scene("cairn");
+    place(s.a, 0, 4.5);
+    place(s.b, 0, -12);
+    s.inputs[0].holdPrimary = true;
+    s.inputs[0].aim = { x: 5, z: 4.5 };
+    // Four rounds out: the next would be the fifth, a hot one.
+    s.run(cadence * 4);
+    s.inputs[0].holdPrimary = false;
+    expect(s.a.ammo).toBe(2);
+    s.press(0, "mobility", 5, 4.5);
+    s.run((kickback.castTime ?? 0) + kickback.duration + 0.2);
+    expect(s.a.ammo).toBe(drum.rounds);
+    place(s.b, s.a.x + 4, s.a.z);
+    s.press(0, "primary", s.b.x, s.b.z);
+    const ev = s.run(0.5);
+    expect(of(ev, "damage").filter((e) => e.target === s.b.id).map((e) => e.amount)).toEqual([heat[0]]);
+  });
+});
+
+describe("Overwind: the rounds left, fed to her spring", () => {
+  const haste = overwind.status.find((st) => st.id === "haste")!;
+  const perRound = overwind.spendsMagazine.perRound;
+
+  it("gives haste for every round in the drum, empties it and starts the reload", () => {
     const s = scene();
     place(s.a, 0, 4.5);
-    place(s.b, 5, 4.5);
+    place(s.b, 0, -12);
     s.press(0, "q", 5, 4.5);
-    s.run(0.1);
-    // The enemy starts a basic attack that would go off just after the shot lands.
-    s.press(1, "primary", 0, 4.5);
-    const ev = s.run(0.4);
-    expect(hasStatus(s.b, "disarm")).toBe(true);
-    expect(of(ev, "castCancel").some((e) => e.unit === s.b.id && e.reason === "interrupted")).toBe(true);
-    expect(s.b.hp).toBe(s.b.maxHp - wingShot.onHit.damage);
-    s.press(1, "primary", 0, 4.5);
-    expect(of(s.run(0.2), "castStart").filter((e) => e.unit === s.b.id)).toEqual([]);
-    s.press(1, "secondary", 0, 4.5);
-    expect(of(s.run(0.1), "castStart").filter((e) => e.unit === s.b.id)).toHaveLength(1);
+    const ev = s.run(TICK_DT * 2);
+    expect(fired(ev, s.a)).toEqual([overwind.id]);
+    expect(of(ev, "status").find((e) => e.status === "haste")?.duration).toBeCloseTo(perRound * drum.rounds);
+    expect(haste.duration).toBeCloseTo(perRound * drum.rounds);
+    expect(s.a.ammo).toBe(0);
+    expect(hasStatus(s.a, "reload")).toBe(true);
+    // The drum is back long before the spring has run down: she shoots again on the run.
+    s.run(drum.reload + 0.1);
+    expect(s.a.ammo).toBe(drum.rounds);
+    expect(hasStatus(s.a, "haste")).toBe(true);
+  });
+
+  it("with two rounds left it lasts a third as long", () => {
+    const s = scene();
+    place(s.a, 0, 4.5);
+    place(s.b, 0, -12);
+    s.inputs[0].holdPrimary = true;
+    s.inputs[0].aim = { x: 5, z: 4.5 };
+    s.run(cadence * 4);
+    s.inputs[0].holdPrimary = false;
+    expect(s.a.ammo).toBe(2);
+    s.press(0, "q", 5, 4.5);
+    const ev = s.run(TICK_DT * 2);
+    expect(of(ev, "status").find((e) => e.status === "haste")?.duration).toBeCloseTo(perRound * 2);
+  });
+
+  it("throws off what slows or holds her, and makes her faster", () => {
+    const s = scene();
+    place(s.a, 0, 4.5);
+    place(s.b, 0, -12);
+    const ctx = ctxOf(s.state);
+    applyStatus(ctx, s.a, { id: "slow", duration: 3, amount: 0.4 }, { source: s.b });
+    applyStatus(ctx, s.a, { id: "root", duration: 3 }, { source: s.b });
+    s.press(0, "q", 5, 4.5);
+    s.inputs[0].move = { x: 1, z: 0 };
+    s.run(1);
+    expect(hasStatus(s.a, "slow")).toBe(false);
+    expect(hasStatus(s.a, "root")).toBe(false);
+    // A second of running at 35% over her own pace (less the moment it takes to get going).
+    expect(s.a.x).toBeGreaterThan(tally.stats.moveSpeed * (1 + haste.amount!) * 0.9);
+  });
+
+  it("does not start on an empty drum", () => {
+    const s = scene();
+    place(s.a, 0, 4.5);
+    place(s.b, 0, -12);
+    s.inputs[0].holdPrimary = true;
+    s.inputs[0].aim = { x: 5, z: 4.5 };
+    s.run(cadence * drum.rounds + 0.05);
+    s.inputs[0].holdPrimary = false;
+    expect(hasStatus(s.a, "reload")).toBe(true);
+    s.press(0, "q", 5, 4.5);
+    expect(fired(s.run(0.2), s.a)).toEqual([]);
+    expect(hasStatus(s.a, "haste")).toBe(false);
   });
 });
 
