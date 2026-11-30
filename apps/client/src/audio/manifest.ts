@@ -100,6 +100,8 @@ export const SOUNDS: Record<string, SoundDef> = {
   rift_erupt: s("rift_erupt", 0.8, 0.06, 100),
   /** The level-up chime of a full energy bar (tools/sfx/synth.mjs): a tone, so no pitch variance. */
   energy_full: s("energy_full", 0.6),
+  /** A shard picked up (tools/sfx/synth.mjs). */
+  shard_take: s("shard_take", 0.5),
   ui_click: s("ui_click", 0.4, 0.03, 30, 5),
 };
 

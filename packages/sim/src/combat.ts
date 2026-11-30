@@ -70,18 +70,33 @@ export function cancelCast(ctx: Ctx, u: Unit, reason: "cancelled" | "interrupted
   u.cast = null;
 }
 
-function addEnergy(u: ChampionUnit, amount: number): void {
+export function addEnergy(u: ChampionUnit, amount: number): void {
   u.energy = Math.min(rules.energy.max, u.energy + amount);
 }
 
-/** Restores health, up to the maximum. Returns how much was actually healed. */
+/**
+ * Restores health, up to the champion's heal cap (rules.healCap): damage takes the cap down with it, so a heal gives
+ * back only part of what was lost. Returns how much was actually healed.
+ */
 export function heal(ctx: Ctx, u: Unit, amount: number, source: Unit | null): number {
   if (u.dead || amount <= 0 || !fighting(ctx)) return 0;
-  const healed = Math.min(amount, u.maxHp - u.hp);
+  const healed = Math.min(amount, (u.kind === "champion" ? u.healCap : u.maxHp) - u.hp);
   if (healed <= 0) return 0;
   u.hp += healed;
   ctx.events.push({ t: "heal", unit: u.id, source: creditOf(ctx.state, source ?? undefined)?.id ?? -1, amount: healed, x: u.x, z: u.z });
   return healed;
+}
+
+/**
+ * Health from the arena itself (the orb, a health shard): the heal cap does not hold it back, and rises by as much.
+ * Returns how much health it gave. The caller reports it (its own event).
+ */
+export function restore(u: ChampionUnit, amount: number): number {
+  if (u.dead || amount <= 0) return 0;
+  u.healCap = Math.min(u.maxHp, u.healCap + amount);
+  const restored = Math.min(amount, u.maxHp - u.hp);
+  u.hp += restored;
+  return restored;
 }
 
 /**
@@ -155,6 +170,8 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // A direct hit or a blow shows where a veiled champion is; burns and zones do not. The ambush it was saving goes with it.
   if ((!dot || opts.blow) && hasStatus(target, "veil")) breakVeil(ctx, target, true);
   target.hp -= damage;
+  // The heal cap follows the health down: what is lost beyond the margin is lost for the round.
+  target.healCap = Math.min(target.healCap, Math.max(0, target.hp) + rules.healCap.margin);
   breakOnDamage(ctx, target);
   target.revealUntil = until;
   target.lastHurtAt = state.roundTime;
@@ -265,7 +282,7 @@ function breakOrb(ctx: Ctx): void {
   orb.nextAt = state.roundTime + arena.orb.respawnDelay;
   const winner = championById(state, orb.lastHitter);
   if (winner && !winner.dead) {
-    winner.hp = Math.min(winner.maxHp, winner.hp + arena.orb.reward.heal);
+    restore(winner, arena.orb.reward.heal);
     addEnergy(winner, arena.orb.reward.energy);
   }
   events.push({ t: "orbBreak", by: winner && !winner.dead ? winner.id : -1, heal: arena.orb.reward.heal, energy: arena.orb.reward.energy, x: orb.x, z: orb.z });
@@ -503,10 +520,13 @@ function markSpecOf(u: ChampionUnit): OnHit["mark"] {
 
 // ---------- obstacles taking damage ----------
 
-/** What can be broken: crates and barrels (gone for the round) and walls raised by an ability. The arena's own structures stand. */
-export const breakable = (o: Obstacle): boolean => o.kind === "crate" || o.kind === "wall";
+/**
+ * What can be broken: everything wooden (crates, barrels and wooden barriers, gone for the round) and walls raised by
+ * an ability. Stone, concrete and spiked walls stand (ADR 0016).
+ */
+export const breakable = (o: Obstacle): boolean => o.kind === "crate" || o.kind === "wood" || o.kind === "wall";
 
-/** Crates and raised walls lose health and break; what the arena is built of takes nothing. A raised wall is taken off the field. */
+/** What can be broken loses health and breaks; stone and concrete take nothing. A raised wall is taken off the field. */
 export function damageObstacle(ctx: Ctx, o: Obstacle, damage: number): void {
   if (!o.alive || !fighting(ctx) || !breakable(o)) return;
   // A lit barrel is past caring: it is about to go.
@@ -546,7 +566,7 @@ export function hittables(ctx: Ctx, team: 0 | 1): Target[] {
 
 export const targetPos = (ctx: Ctx, t: Target): { x: number; z: number; radius: number } => (t === "orb" ? ctx.state.orb : t);
 
-/** Damages what can be broken within `radius` of a point: crates, barrels and raised walls. */
+/** Damages what can be broken within `radius` of a point: crates, barrels, wooden barriers and raised walls. */
 export function damageStructuresInArea(ctx: Ctx, x: number, z: number, radius: number, damage: number): void {
   for (const o of ctx.state.obstacles) {
     if (o.alive && obstacleDistance(o, x, z) < radius) damageObstacle(ctx, o, damage);

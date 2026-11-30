@@ -446,7 +446,7 @@ export class World {
       present.add(o.id);
       // A wall raised since the last frame gets its model now.
       const v = this.obstacles.get(o.id) ?? this.addObstacle(o);
-      // How much health is left, for what has any (crates, raised walls); the arena's own structures never wear.
+      // How much health is left, for what has any (crates, wooden barriers, raised walls); stone and concrete never wear.
       const k = o.maxHp > 0 ? Math.max(0, o.hp / o.maxHp) : 1;
       v.hit = Math.max(0, v.hit - dt);
       if (o.kind === "crate") {
@@ -476,6 +476,8 @@ export class World {
         continue;
       }
       if (o.kind === "wall") v.mat?.color.copy(WALL_FRESH).lerp(WALL_WORN, 1 - k);
+      // A wooden barrier darkens as it is chopped down (its texture is tinted by the material's colour).
+      else if (wood) v.mat?.color.setScalar(1).lerp(WOOD_WORN, (1 - k) * 0.7);
       v.rise = Math.max(0, v.rise - dt);
       const shake = v.hit > 0 && dt > 0 ? (wood ? 0.06 : 0.035) : 0;
       // A raised wall comes up out of the floor.

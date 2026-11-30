@@ -70,7 +70,7 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
  * Stations around the dummy (0, -4); the player stands at (0, 12). Not symmetric: it is a test bench, not an arena.
  * West: ice with a crate on it. North-west: water and a portal. South-west: mud, hot stone. East: a rift.
  * North-east: a conveyor. South-east: grass, and the portal's other end. Behind the dummy: a spiked wall between two
- * bumpers. Two jump pads cross the range.
+ * bumpers. Two jump pads cross the range. Behind the player: a health shard and an energy shard.
  */
 export const lab: LabConfig = {
   surfaces: [
@@ -98,4 +98,9 @@ export const lab: LabConfig = {
   ],
   // East: a rift to try (it erupts on its clock from the start).
   rifts: [{ points: [{ x: 9.5, z: 0.5 }, { x: 11, z: 3 }, { x: 12.5, z: 5.5 }], delay: 1 }],
+  // Behind the player's spawn: one shard of each kind to walk over.
+  shards: [
+    { kind: "health", x: -3, z: 14.5 },
+    { kind: "energy", x: -0.5, z: 15.5 },
+  ],
 };

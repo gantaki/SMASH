@@ -1,5 +1,5 @@
 // Procedural sound synth for the musical cues: an overdriven power-chord "band" for the round start and win, soft
-// tones for the countdown and the loss, a body thump for the knockout, a quick rising chime for a full energy bar. AI generators are poor at tonal stingers, so
+// tones for the countdown and the loss, a body thump for the knockout, a quick rising chime for a full energy bar, two small bells for a shard picked up. AI generators are poor at tonal stingers, so
 // these are rendered from code: deterministic, license-free, easy to retune.
 //
 // Usage: node tools/sfx/synth.mjs [id ...]      (no ids = all)
@@ -308,6 +308,23 @@ const SOUNDS = {
     const air = biquad(noise(0.32, 31), "bp", (t) => 1200 + 9000 * (t / 0.32) ** 2, 1.4);
     b.add(mul(air, env(0.32, { attack: 0.2, decay: 0.05, release: 0.06 })), 0, 0.2);
     room(b, { mix: 0.13, size: 0.7 });
+    return b;
+  },
+
+  /**
+   * A shard picked up: two quick bells a fifth apart, the second ringing a little. Small and bright, far below the
+   * full-bar chime it is related to (the same E major), so a pickup is heard and does not announce anything.
+   */
+  shard_take() {
+    const b = new Buf(0.5);
+    [
+      [88, 0, 0.2, 0.05, 0.4],
+      [95, 0.07, 0.4, 0.11, 0.5],
+    ].forEach(([n, at, len, decay, gain], i) => {
+      b.add(mul(tone(midi(n), len, BELL, { glide: 0.99, glideTime: 0.015 }), env(len, { attack: 0.002, decay })), at, gain, i ? 0.2 : -0.2);
+      b.add(mul(tone(midi(n - 12), len, SOFT), env(len, { attack: 0.004, decay: decay * 0.8 })), at, 0.16);
+    });
+    room(b, { mix: 0.1, size: 0.5 });
     return b;
   },
 

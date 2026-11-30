@@ -357,16 +357,26 @@ describe("projectiles", () => {
     expect(s.b.hp).toBe(s.b.maxHp);
   });
 
-  it("are stopped by a wood barrier, which does not break", () => {
+  it("are stopped by a wood barrier until they have shot it down", () => {
     const s = scene();
     place(s.a, 0, 10.5);
     place(s.b, 0, 3);
     const wall = s.state.obstacles.find((o) => o.kind === "wood" && o.z > 0)!;
     s.inputs[0].holdPrimary = true;
     s.inputs[0].aim = { x: 0, z: 3 };
-    s.run(5);
+    s.run(1.2);
+    // It is cover while it stands, and every bolt takes its damage off it.
     expect(wall.alive).toBe(true);
+    expect(wall.hp).toBeLessThan(wall.maxHp);
+    const bolt = pyra.abilities.primary!;
+    if (bolt.kind !== "projectile") throw new Error("Pyra's basic attack is a projectile");
+    expect((wall.maxHp - wall.hp) % bolt.onHit.damage).toBe(0);
     expect(s.b.hp).toBe(s.b.maxHp);
+    const ev = s.run(5);
+    expect(of(ev, "obstacleBreak").map((e) => e.id)).toEqual([wall.id]);
+    expect(wall.alive).toBe(false);
+    // With the barrier gone the bolts reach who stood behind it.
+    expect(s.b.hp).toBeLessThan(s.b.maxHp);
   });
 
   it("split into three when Pyra's Fireball passes through her Wisp", () => {
@@ -667,9 +677,11 @@ describe("melee and control", () => {
 });
 
 describe("rounds", () => {
-  it("ends the round when a champion dies and the match at two wins", () => {
+  it("ends the round when a champion dies and the match at the wins it takes (rules.roundsToWin)", () => {
     const s = scene();
-    for (let round = 1; round <= 2; round++) {
+    expect(rules.roundsToWin).toBe(3);
+    for (let round = 1; round <= rules.roundsToWin; round++) {
+      expect(s.state.phase).toBe("fight");
       s.b.hp = 1;
       setStatus(s.b, "burn", { time: 1, amount: 10, tick: 0 });
       const ev = s.run(0.2);
@@ -831,20 +843,19 @@ describe("the arena stands", () => {
     expect(tileAt(arena.radius - 0.01, 0)).toBeGreaterThan(0);
   });
 
-  it("what the arena is built of takes no damage: concrete, wood and the wall around it stand whatever hits them", () => {
+  it("stone and concrete take no damage: a concrete wall and the wall around the arena stand whatever hits them", () => {
     const s = scene("pyra", "grakk");
     const concrete = s.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0)!;
-    const wood = s.state.obstacles.find((o) => o.kind === "wood" && o.z > 0)!;
     place(s.b, -12, -12);
     s.a.energy = rules.energy.max;
-    // A Meteor on the concrete wall, then bolts into the wood barrier for a while.
+    // A Meteor on the concrete wall, then bolts into it for a while.
     place(s.a, concrete.x, 8);
     s.press(0, "ultimate", concrete.x, concrete.z);
     const blast = s.run(2.5);
     expect(of(blast, "groundBurst")).toHaveLength(1);
-    place(s.a, 0, 10.5);
+    place(s.a, concrete.x + 4.5, 1);
     s.inputs[0].holdPrimary = true;
-    s.inputs[0].aim = { x: wood.x, z: wood.z };
+    s.inputs[0].aim = { x: concrete.x, z: concrete.z };
     const shots = s.run(4);
     expect(of(shots, "projectileEnd").every((e) => e.reason === "blocked")).toBe(true);
     for (const ev of [blast, shots]) {
@@ -852,7 +863,7 @@ describe("the arena stands", () => {
       expect(of(ev, "obstacleHit").filter((e) => e.kind !== "crate")).toHaveLength(0);
       expect(of(ev, "obstacleBreak").filter((e) => e.kind !== "crate")).toHaveLength(0);
     }
-    expect(concrete.alive && wood.alive).toBe(true);
+    expect(concrete.alive).toBe(true);
     // A shot at the arena wall just stops there.
     s.inputs[0].holdPrimary = false;
     s.run(0.5);
@@ -2084,7 +2095,7 @@ describe("Quill", () => {
     expect(s.b.z).toBeCloseTo(2 + longQuill.onHit.knockback!.distance / grakk.stats.weight, 1);
     expect(hasStatus(s.b, "stun")).toBe(false);
 
-    // The concrete wall beside the middle has its face at x = 7.4.
+    // Into the concrete wall beside the middle.
     const w = scene("quill", "grakk");
     place(w.a, 1, 2);
     place(w.b, 5, 2);
@@ -2311,12 +2322,14 @@ describe("Quill", () => {
     s.run(tumble.windup + tumble.duration + 0.1);
     expect(s.a.z).toBeCloseTo(4 - tumble.maxRange, 1);
     expect(s.a.roll).toBeNull();
-    // Into the concrete wall beside the middle (its face at x = 7.4).
+    // Into the concrete wall beside the middle.
+    const wall = arena.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0);
+    if (wall?.kind !== "concrete") throw new Error("no concrete wall beside the middle");
     place(s.a, 3, 2);
     s.a.cooldowns.mobility = 0;
     s.press(0, "mobility", 12, 2);
     s.run(tumble.windup + tumble.duration + 0.1);
-    expect(s.a.x).toBeCloseTo(7.4 - s.a.radius, 1);
+    expect(s.a.x).toBeCloseTo(wall.x - wall.halfDepth - s.a.radius, 1);
   });
 
   it("Tumble: a stun during the spin ends it, and the cooldown stays paid", () => {

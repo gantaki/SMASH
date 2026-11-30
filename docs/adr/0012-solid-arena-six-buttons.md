@@ -1,6 +1,6 @@
 # ADR 0012: A solid arena and six buttons
 
-Status: accepted. Supersedes [ADR 0004](0004-destructible-arena.md) (the destructible arena); changes the layout contract of [ADR 0010](0010-arena-layouts.md) (no surfaces or flags that exist only for destruction; rifts are part of a layout).
+Status: accepted; decision 2 is amended by [ADR 0016](0016-wood-breaks.md) (wooden barriers break again). Supersedes [ADR 0004](0004-destructible-arena.md) (the destructible arena); changes the layout contract of [ADR 0010](0010-arena-layouts.md) (no surfaces or flags that exist only for destruction; rifts are part of a layout).
 
 ## Context
 

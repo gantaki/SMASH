@@ -71,6 +71,19 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
           </li>
           <li>Every attack has a wind-up: it shows as a strip on the ground, and you can step out of it.</li>
           <li>
+            Energy comes from landing hits, and from the stone dais in the middle: the team that stands on it alone charges{" "}
+            {rules.energy.center.perSecond} energy a second, shared between its fighters there. With both teams on it, nobody charges.
+          </li>
+          <li>
+            Away from the middle lie shards, from {rules.shards.firstAt} s on: walk over a green one for {rules.shards.health} health,
+            a gold one for {rules.shards.energy} energy. One comes back {rules.shards.respawn} s after it is taken, and is left lying
+            by a fighter who is missing less than it gives.
+          </li>
+          <li>
+            Damage wears health down for good: a heal brings it back only to {rules.healCap.margin} above the lowest it has been this
+            round. The orb and the shards are not held back by this.
+          </li>
+          <li>
             At {arena.orb.spawnAt} s an orb appears in the middle. Whoever breaks it gets {arena.orb.reward.heal} health and{" "}
             {arena.orb.reward.energy} energy. Shoves push the orb and hooks pull it: an orb going fast knocks an enemy off their feet.
           </li>
@@ -87,8 +100,8 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
             matters as much as your health.
           </li>
           <li>
-            The arena's walls and barriers never break. Crates can be pushed and thrown at the enemy; they break under blows and are
-            gone until the round ends.
+            Stone and concrete never break. Everything wooden does: a barrier is cover until it is chopped or shot down, crates can
+            also be pushed and thrown at the enemy. What breaks is gone until the round ends.
           </li>
           <li>
             Fog of war. Behind a concrete wall the enemy can't be seen: they vanish, and a mark stays briefly where they were last seen.
