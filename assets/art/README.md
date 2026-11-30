@@ -92,10 +92,12 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
 - Quill: "Colours: bone white, venom magenta (#e455c8) and blackened iron grey, with black ink. Background: flat dark
   forest umber (#1e1712). No orange, no red, no yellow, no gold, no green, no blue." The trap icon gets his portrait
   as a second reference (the trap on his belt). His set was drawn for his first, marksman kit; three of its icons
-  serve the bruiser kit under new ids (`spray`, the fan of quills; `needle`; `tumble`, the curled-up porcupine), the
-  great spike (`impaler`) is still the ultimate's, and `trap` has no ability right now (his `longshot` was replaced by
-  Tally's). Bristle (`bristle`, a half-dome of raised quills on a fur base) and the Hoglet were drawn on 30 November
-  2026 with his portrait as the second reference. Still to draw: a ring of quills for the ultimate.
+  serve the bruiser kit under new ids (`spray`, the fan of quills; `needle`; `tumble`, the curled-up porcupine);
+  the great spike (`impaler`) and `trap` have no ability right now (his `longshot` was replaced by Tally's). Bristle
+  (`bristle`, a half-dome of raised quills on a fur base), the Hoglet and the ultimate's ring of quills (`quillburst`:
+  sixteen quills pointing outward, bound by an iron band) were drawn on 30 November 2026 with his portrait as the
+  second reference. A ring of quills drawn round a ball of fur in the middle reads as a daisy, or, with thin quills, as
+  a burr too close to `tumble`; the iron band is what makes it a weapon.
 
 - Gochu: "Colours: chili-coral pink, creamy noodle-white and black cast iron, with black ink. Background: flat deep
   plum (#2b1020). No orange, no yellow, no gold, no green, no blue." Broth Steam (`steam`) is a billowing column of

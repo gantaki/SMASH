@@ -157,7 +157,7 @@ export const quill: Champion = {
       id: "quill.quillburst",
       name: "Quillburst",
       description: "Ultimate. Spins for {1 s}, then {16} long quills fly {10 m}: {24 damage} and *Knockback* {4.5 m}, one per target. *Wall slam*: [stun] for {1.4 s} and {+15 damage}.",
-      icon: "impaler",
+      icon: "quillburst",
       cooldown: 0,
       energyCost: 100,
       castTime: 1,

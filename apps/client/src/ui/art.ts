@@ -8,8 +8,8 @@ const ABILITY_ICON_IDS = [
   ...["shard", "ebb", "float", "well", "moon", "maelstrom"],
   ...["claw", "tteok", "scuttle", "steam", "kimchi", "ramen"],
   // Quill: the fan of quills (spray), the single quill (needle) and the curled-up porcupine (tumble) were drawn for his
-  // first kit and kept where they still say what the button does; the great spike (impaler) frames the ultimate.
-  ...["spray", "needle", "tumble", "bristle", "hoglet", "impaler"],
+  // first kit and kept where they still say what the button does. The great spike (impaler) is drawn and unused.
+  ...["spray", "needle", "tumble", "bristle", "hoglet", "quillburst"],
   // Tally: `longshot` is hers; the icon of that id drawn for Quill's first kit was replaced.
   ...["bullet", "longshot", "kickback", "overwind", "ticker", "drumfire"],
 ] as const;
