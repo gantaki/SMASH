@@ -21,6 +21,7 @@ import { abilityBlocked, blocked, hasStatus } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { blocker, clearLine, obstaclePenetration, polylineDistance, wallBehind } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
+import { daisRadius } from "./surfaces.ts";
 import { visibleTo } from "./vision.ts";
 import { champions, companionOf, emptyInput, type BotState, type ChampionUnit, type Obstacle, type PlayerInput } from "./state.ts";
 
@@ -46,6 +47,12 @@ const EX_BLINK_GAP = 0.5;
 const EX_VEIL_SLACK = 1.5;
 /** Fog of war: an enemy out of sight for this long gives itself away by sound, and the bot learns where it is now. */
 const HEARING = 2.5;
+/** How hard a bot outside the dais leans toward it (rules.energy.center): enough to drift there while it fights, not to walk off a fight. */
+const CENTER_PULL = 0.4;
+/** A bot goes for a shard that would help it from this close, and only while the enemy is at least `SHARD_SAFE` away. */
+const SHARD_REACH = 8;
+const SHARD_SAFE = 5;
+const SHARD_PULL = 1.6;
 /** Slots tried for offence, most valuable first. */
 const OFFENCE_ORDER: readonly AbilitySlot[] = ["ultimate", "q", "secondary", "mobility", "primary"];
 
@@ -197,6 +204,24 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // Stay away from the wall / the closing zone.
   const bc = Math.hypot(b.x, b.z) || 0.001;
   const lim = (state.suddenDeath.active ? state.suddenDeath.zoneRadius : arena.radius) - EDGE_MARGIN;
+  // The dais is where energy comes from (or where the enemy has to be kept from getting it): lean toward it.
+  if (bc > daisRadius(state) && daisRadius(state) > 0) {
+    fx -= (b.x / bc) * CENTER_PULL;
+    fz -= (b.z / bc) * CENTER_PULL;
+  }
+  // A shard close by that would give something, with the enemy not on top of the bot: go and take it. One whole
+  // shard's worth has to be missing, and the zone must not have passed over it.
+  const want = (s: (typeof state.shards)[number]): boolean =>
+    s.alive && (s.kind === "health" ? b.maxHp - b.hp >= rules.shards.health : rules.energy.max - b.energy >= rules.shards.energy) && Math.hypot(s.x, s.z) < lim + EDGE_MARGIN;
+  let shard: (typeof state.shards)[number] | null = null;
+  for (const s of state.shards) if (want(s) && (!shard || Math.hypot(s.x - b.x, s.z - b.z) < Math.hypot(shard.x - b.x, shard.z - b.z))) shard = s;
+  if (shard && d > SHARD_SAFE) {
+    const sd = Math.hypot(shard.x - b.x, shard.z - b.z);
+    if (sd < SHARD_REACH && sd > 0.05) {
+      fx += ((shard.x - b.x) / sd) * SHARD_PULL;
+      fz += ((shard.z - b.z) / sd) * SHARD_PULL;
+    }
+  }
   if (bc > lim) {
     const k = (bc - lim) * 0.8 + 0.6;
     fx -= (b.x / bc) * k;

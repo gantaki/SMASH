@@ -682,7 +682,24 @@ export interface LayoutConfig {
   portals: readonly PortalDef[];
   pads: readonly JumpPadDef[];
   rifts: readonly RiftDef[];
+  /** Pickups away from the middle (rules.shards). */
+  shards: readonly ShardDef[];
+  /**
+   * Radius of the dais: the plate of dressed stone in the middle, under the orb, with the orb's clock carved round
+   * its edge. It is the ground a team charges its energy on (rules.energy.center). A layout without one (the lab)
+   * has no such ground.
+   */
+  orbDais?: number;
 }
+
+/** A shard's place on a layout, and what it gives (rules.shards). */
+export interface ShardDef {
+  kind: ShardKind;
+  x: number;
+  z: number;
+}
+
+export type ShardKind = "health" | "energy";
 
 /** The training range's mechanics lab (GAME_DESIGN §2.6). */
 export type LabConfig = LayoutConfig;
@@ -691,11 +708,6 @@ export type LabConfig = LayoutConfig;
 export interface ArenaLayout extends LayoutConfig {
   name: string;
   description: string;
-  /**
-   * Radius of the plate of dressed stone drawn under the orb, with the orb's clock carved round its edge.
-   * Presentation only: the floor is the same everywhere.
-   */
-  orbDais?: number;
 }
 
 /**
@@ -775,8 +787,26 @@ export interface MatchRules {
     exCost: number;
     perDamage: number;
     perCompanionDamage: number;
-    passivePerSecond: number;
+    /**
+     * The only energy that comes with time: `perSecond` to the team that alone has champions on the layout's dais
+     * (LayoutConfig.orbDais), shared equally between those of them standing on it. With champions of both teams on
+     * it, nobody gets any. Everywhere else energy comes from hits and pickups only.
+     */
+    center: { perSecond: number };
   };
+  /**
+   * The heal cap (Battlerite's "recovery health"): damage takes the most a champion can be healed back to down with
+   * it. A heal restores health up to the lowest health the champion has had this round plus `margin`, never more.
+   * What the arena gives (the orb, a health shard) is not held back by it and raises the cap by as much.
+   */
+  healCap: { margin: number };
+  /**
+   * Shards (LayoutConfig.shards): small pickups away from the middle. A champion that walks over one takes it:
+   * `health` (not held back by the heal cap) or `energy`. One that would give nothing (full health, a full bar) is
+   * left lying, so a champion that is ahead cannot take it away from one that needs it. A shard first appears
+   * `firstAt` seconds into the round and comes back `respawn` seconds after it was taken, each on its own clock.
+   */
+  shards: { radius: number; firstAt: number; respawn: number; health: number; energy: number };
   /**
    * Knockback into an obstacle or the arena wall. Abilities can add to stun and damage.
    * `structureDamage` is what a crate, a raised wall or a companion lying as cover takes from the body thrown into it.

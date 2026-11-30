@@ -71,6 +71,19 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
           </li>
           <li>Every attack has a wind-up: it shows as a strip on the ground, and you can step out of it.</li>
           <li>
+            Energy comes from landing hits, and from the stone dais in the middle: the team that stands on it alone charges{" "}
+            {rules.energy.center.perSecond} energy a second, shared between its fighters there. With both teams on it, nobody charges.
+          </li>
+          <li>
+            Away from the middle lie shards, from {rules.shards.firstAt} s on: walk over a green one for {rules.shards.health} health,
+            a gold one for {rules.shards.energy} energy. One comes back {rules.shards.respawn} s after it is taken, and is left lying
+            by a fighter it would give nothing.
+          </li>
+          <li>
+            Damage wears the health bar down for good: a heal brings health back only to {rules.healCap.margin} above the lowest it has
+            been this round (the striped end of the bar is gone). The orb and the shards are not held back by this.
+          </li>
+          <li>
             At {arena.orb.spawnAt} s an orb appears in the middle. Whoever breaks it gets {arena.orb.reward.heal} health and{" "}
             {arena.orb.reward.energy} energy. Shoves push the orb and hooks pull it: an orb going fast knocks an enemy off their feet.
           </li>

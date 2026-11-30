@@ -1,7 +1,7 @@
 // Gameplay events emitted by step(). The client turns them into VFX, SFX, floating text and messages.
 // They are plain data and carry positions so presentation never has to diff sim state.
 
-import type { AbilitySlot, StatusId } from "@smash/content";
+import type { AbilitySlot, ShardKind, StatusId } from "@smash/content";
 import type { Phase } from "./state.ts";
 import type { StatusEndReason } from "./status.ts";
 
@@ -128,6 +128,10 @@ export type SimEvent =
   | { t: "orbShove"; x: number; z: number; vx: number; vz: number }
   /** The sliding orb rammed a unit. */
   | { t: "orbHit"; target: number; x: number; z: number }
+  /** A shard is out again. */
+  | { t: "shardSpawn"; id: number; kind: ShardKind; x: number; z: number }
+  /** A champion walked over a shard and took it: `amount` health or energy (what it gives, not what was missing). */
+  | { t: "shardTake"; id: number; kind: ShardKind; unit: number; amount: number; x: number; z: number }
   | { t: "suddenDeath" }
   | { t: "riftWarn"; id: number }
   | { t: "riftErupt"; id: number }

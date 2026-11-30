@@ -15,6 +15,13 @@ const classic: ArenaLayout = {
   portals: [],
   pads: [],
   rifts: [],
+  // One behind each diagonal wall, out of sight from the middle: health on one diagonal, energy on the other.
+  shards: [
+    { kind: "health", x: 10.9, z: 10.9 },
+    { kind: "health", x: -10.9, z: -10.9 },
+    { kind: "energy", x: -10.9, z: 10.9 },
+    { kind: "energy", x: 10.9, z: -10.9 },
+  ],
 };
 
 const DEG = Math.PI / 180;
@@ -67,6 +74,13 @@ const forge: ArenaLayout = {
   ],
   portals: [],
   pads: [],
+  // Out on the diagonals, behind the pillars and their rifts.
+  shards: [
+    { kind: "health", x: 10, z: 10 },
+    { kind: "health", x: -10, z: -10 },
+    { kind: "energy", x: -10, z: 10 },
+    { kind: "energy", x: 10, z: -10 },
+  ],
   rifts: [
     { points: arc(45, FORGE_ARC, FORGE_RING), delay: FORGE_FIRST },
     { points: arc(225, FORGE_ARC, FORGE_RING), delay: FORGE_FIRST },

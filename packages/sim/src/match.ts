@@ -7,6 +7,7 @@ import { updateCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import type { SimEvent } from "./events.ts";
 import { startSuddenDeath, stopSuddenDeath, updateOrb, updateRifts, updateSuddenDeath } from "./hazards.ts";
+import { updateCenter, updateShards } from "./objectives.ts";
 import { updateObstacles } from "./obstacles.ts";
 import { updateGrounds, updateProjectiles, updateZones } from "./projectiles.ts";
 import { createRng } from "./rng.ts";
@@ -85,7 +86,7 @@ function updateTraining(ctx: Ctx): void {
       u.cooldowns = cooldowns;
       ctx.events.push({ t: "respawn", unit: u.id });
     } else if (u.hp < u.maxHp && state.roundTime - u.lastHurtAt > training.dummy.regenDelay) {
-      u.hp = u.maxHp;
+      u.hp = u.healCap = u.maxHp;
     }
   }
 }
@@ -172,6 +173,8 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
   if (state.phase === "fight") {
     updateRifts(ctx);
     updateSuddenDeath(ctx);
+    updateCenter(ctx);
+    updateShards(ctx);
   }
 
   if (state.config.mode === "training") updateTraining(ctx);

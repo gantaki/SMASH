@@ -24,6 +24,8 @@ interface Bar {
   track: HTMLElement;
   maxHp: number;
   fill: HTMLElement;
+  /** The end of a champion's bar that no heal brings back this round (the heal cap). */
+  lost?: HTMLElement;
   shield?: HTMLElement;
   energy?: HTMLElement;
   cast?: HTMLElement;
@@ -75,11 +77,11 @@ export class Overlay {
     el.innerHTML =
       (tag ? `<div class="tag" hidden><span></span><div><i></i></div></div>` : "") +
       (name ? `<b></b>` : "") +
-      `<div class="tr"><i class="f"></i>${full ? '<i class="s"></i>' : ""}</div>` +
+      `<div class="tr"><i class="f"></i>${full ? '<i class="l"></i><i class="s"></i>' : ""}</div>` +
       (full ? `<div class="en"><i></i></div><div class="cast"><i></i></div>` : "");
     this.root.appendChild(el);
     const q = (s: string) => el.querySelector<HTMLElement>(s) ?? undefined;
-    const bar: Bar = { el, track: q(".tr")!, maxHp: 0, fill: q(".f")!, shield: q(".s"), energy: q(".en i"), cast: q(".cast"), castFill: q(".cast i"), name: q("b") };
+    const bar: Bar = { el, track: q(".tr")!, maxHp: 0, fill: q(".f")!, lost: q(".l"), shield: q(".s"), energy: q(".en i"), cast: q(".cast"), castFill: q(".cast i"), name: q("b") };
     if (bar.name) bar.name.textContent = name;
     if (tag) bar.tag = { el: q(".tag")!, word: q(".tag span")!, fill: q(".tag i")!, shown: "" };
     return bar;
@@ -158,6 +160,10 @@ export class Overlay {
       }
       if (bar.tag) this.drawTag(bar, bar.tag, u);
       if (u.kind !== "champion") continue;
+      if (bar.lost) {
+        bar.lost.style.left = `${(u.healCap / whole) * 100}%`;
+        bar.lost.style.width = `${((u.maxHp - u.healCap) / whole) * 100}%`;
+      }
       if (bar.shield) {
         bar.shield.style.left = `${hp}%`;
         bar.shield.style.width = `${(shield / whole) * 100}%`;

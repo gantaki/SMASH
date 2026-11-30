@@ -301,7 +301,6 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   }
   const fight = state.phase === "fight";
   if (fight) {
-    u.energy = Math.min(rules.energy.max, u.energy + rules.energy.passivePerSecond * dt);
     tickPeriodicStatuses(ctx, u);
     if (u.dead) return;
   }

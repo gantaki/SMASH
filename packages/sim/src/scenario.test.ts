@@ -2084,7 +2084,7 @@ describe("Quill", () => {
     expect(s.b.z).toBeCloseTo(2 + longQuill.onHit.knockback!.distance / grakk.stats.weight, 1);
     expect(hasStatus(s.b, "stun")).toBe(false);
 
-    // The concrete wall beside the middle has its face at x = 7.4.
+    // Into the concrete wall beside the middle.
     const w = scene("quill", "grakk");
     place(w.a, 1, 2);
     place(w.b, 5, 2);
@@ -2311,12 +2311,14 @@ describe("Quill", () => {
     s.run(tumble.windup + tumble.duration + 0.1);
     expect(s.a.z).toBeCloseTo(4 - tumble.maxRange, 1);
     expect(s.a.roll).toBeNull();
-    // Into the concrete wall beside the middle (its face at x = 7.4).
+    // Into the concrete wall beside the middle.
+    const wall = arena.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0);
+    if (wall?.kind !== "concrete") throw new Error("no concrete wall beside the middle");
     place(s.a, 3, 2);
     s.a.cooldowns.mobility = 0;
     s.press(0, "mobility", 12, 2);
     s.run(tumble.windup + tumble.duration + 0.1);
-    expect(s.a.x).toBeCloseTo(7.4 - s.a.radius, 1);
+    expect(s.a.x).toBeCloseTo(wall.x - wall.halfDepth - s.a.radius, 1);
   });
 
   it("Tumble: a stun during the spin ends it, and the cooldown stays paid", () => {

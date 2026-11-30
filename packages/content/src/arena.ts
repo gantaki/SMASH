@@ -11,14 +11,15 @@ export const arena: ArenaConfig = {
   ],
   spawnSpread: 5,
   // Point-symmetric for fairness. Six concrete walls shape the arena and cut sight (fog of war): two beside the
-  // middle, four slanted across the diagonals. Wood is only a low barrier in front of each spawn.
+  // middle, four slanted across the diagonals; 0.7 m thick, as thin as a wall that still reads as one from above
+  // (1.2 m looked like a block). Wood is only a low barrier in front of each spawn.
   obstacles: [
-    { kind: "concrete", x: 8, z: 0, halfWidth: 3, halfDepth: 0.6, rotDeg: 90 },
-    { kind: "concrete", x: -8, z: 0, halfWidth: 3, halfDepth: 0.6, rotDeg: 90 },
-    { kind: "concrete", x: 9.5, z: 9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: -45 },
-    { kind: "concrete", x: -9.5, z: -9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: -45 },
-    { kind: "concrete", x: -9.5, z: 9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: 45 },
-    { kind: "concrete", x: 9.5, z: -9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: 45 },
+    { kind: "concrete", x: 8, z: 0, halfWidth: 3, halfDepth: 0.35, rotDeg: 90 },
+    { kind: "concrete", x: -8, z: 0, halfWidth: 3, halfDepth: 0.35, rotDeg: 90 },
+    { kind: "concrete", x: 9.5, z: 9.5, halfWidth: 3, halfDepth: 0.35, rotDeg: -45 },
+    { kind: "concrete", x: -9.5, z: -9.5, halfWidth: 3, halfDepth: 0.35, rotDeg: -45 },
+    { kind: "concrete", x: -9.5, z: 9.5, halfWidth: 3, halfDepth: 0.35, rotDeg: 45 },
+    { kind: "concrete", x: 9.5, z: -9.5, halfWidth: 3, halfDepth: 0.35, rotDeg: 45 },
     { kind: "wood", x: 0, z: 6.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0 },
     { kind: "wood", x: 0, z: -6.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0 },
     { kind: "crate", x: -4, z: 0, radius: 0.75, hp: 40 },
@@ -64,7 +65,9 @@ export const rules: MatchRules = {
     turnRate: 14,
     castTurnRate: 30,
   },
-  energy: { max: 100, start: 25, commandCost: 25, exCost: 25, perDamage: 0.55, perCompanionDamage: 0.3, passivePerSecond: 1.2 },
+  energy: { max: 100, start: 25, commandCost: 25, exCost: 25, perDamage: 0.55, perCompanionDamage: 0.3, center: { perSecond: 3 } },
+  healCap: { margin: 40 },
+  shards: { radius: 0.55, firstAt: 10, respawn: 20, health: 10, energy: 10 },
   slam: { stun: 0.6, damage: 10, structureDamage: 20, crateImpulse: 4 },
   areaBodyFactor: 0.5,
   projectile: {

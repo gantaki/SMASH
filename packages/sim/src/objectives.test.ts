@@ -1,0 +1,298 @@
+// What a round is fought over besides the orb (GAME_DESIGN §2 "Objectives"): the dais that charges energy, the
+// shards away from it, and the heal cap that damage takes down.
+import { describe, expect, it } from "vitest";
+import { ARENA_IDS, arena, arenas, getChampion, lab, playableChampions, rules, type ArenaId } from "@smash/content";
+import { TICK_DT, champions, createMatch, createRng, daisRadius, emptyInput, step, trainingCommand, type ChampionUnit, type MatchMode, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { heal, hurt } from "./combat.ts";
+import type { Ctx } from "./context.ts";
+import { applyStatus } from "./status.ts";
+
+const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter((e): e is Extract<SimEvent, { t: T }> => e.t === t);
+
+interface Scene {
+  state: MatchState;
+  units: ChampionUnit[];
+  inputs: PlayerInput[];
+  ctx: Ctx;
+  run(seconds: number): SimEvent[];
+}
+
+/** Humans who stand still, past the countdown, companions away. Two players are a duel, four a 2v2. */
+function scene(players = 2, arenaId: ArenaId = "classic", mode: MatchMode = "duel"): Scene {
+  const state = createMatch({
+    seed: 3,
+    mode,
+    arena: arenaId,
+    players: Array.from({ length: players }, (_, i) => ({ champion: "grakk", controller: mode === "training" && i === 1 ? ("dummy" as const) : ("human" as const) })),
+  });
+  const inputs = state.config.players.map(() => emptyInput());
+  const s: Scene = {
+    state,
+    units: champions(state),
+    inputs,
+    ctx: { state, events: [], rng: createRng(1), dt: TICK_DT },
+    run(seconds) {
+      const out: SimEvent[] = [];
+      for (let i = 0, n = Math.round(seconds / TICK_DT); i < n; i++) out.push(...step(state, inputs));
+      return out;
+    },
+  };
+  for (const u of state.units) if (u.kind === "companion") u.respawn = 1e9;
+  if (state.phase === "countdown") s.run(rules.countdown + TICK_DT);
+  expect(state.phase).toBe("fight");
+  return s;
+}
+
+const place = (u: ChampionUnit, x: number, z: number) => {
+  u.x = x;
+  u.z = z;
+  u.mvx = u.mvz = 0;
+};
+
+const rate = rules.energy.center.perSecond;
+
+describe("energy", () => {
+  it("does not come with time away from the dais", () => {
+    const s = scene();
+    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+    place(a, 0, 12);
+    place(b, 0, -12);
+    s.run(5);
+    expect(a.energy).toBe(rules.energy.start);
+    expect(b.energy).toBe(rules.energy.start);
+  });
+
+  it("charges for the one team on the dais, and for nobody while both stand on it", () => {
+    for (const id of ARENA_IDS) {
+      const s = scene(2, id);
+      const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+      const r = daisRadius(s.state);
+      expect(r).toBe(arenas[id].orbDais);
+      // On a diagonal: nothing stands there on either arena.
+      const k = Math.SQRT1_2;
+      place(a, k * (r - 0.2), k * (r - 0.2));
+      place(b, -k * (r + 0.2), -k * (r + 0.2));
+      s.run(4);
+      expect(a.energy, id).toBeCloseTo(rules.energy.start + rate * 4, 5);
+      expect(b.energy, id).toBe(rules.energy.start);
+      // The other steps on: contested.
+      place(b, -k * (r - 0.2), -k * (r - 0.2));
+      s.run(4);
+      expect(a.energy, id).toBeCloseTo(rules.energy.start + rate * 4, 5);
+      expect(b.energy, id).toBe(rules.energy.start);
+      // The holder is driven off: now it is the other's.
+      place(a, k * (r + 0.2), k * (r + 0.2));
+      s.run(2);
+      expect(b.energy, id).toBeCloseTo(rules.energy.start + rate * 2, 5);
+    }
+  });
+
+  it("is shared between team-mates on the dais: the team's rate is the same however many stand there", () => {
+    const s = scene(4);
+    const [a0, b0, a1, b1] = s.units as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    expect(a0.team).toBe(a1.team);
+    place(a0, 1, 0);
+    place(a1, -1, 0);
+    place(b0, 5, -14);
+    place(b1, -5, -14);
+    s.run(4);
+    expect(a0.energy).toBeCloseTo(rules.energy.start + (rate / 2) * 4, 5);
+    expect(a1.energy).toBeCloseTo(rules.energy.start + (rate / 2) * 4, 5);
+    // One enemy on it is enough to stop both.
+    place(b0, 0, 3);
+    s.run(2);
+    expect(a0.energy).toBeCloseTo(rules.energy.start + (rate / 2) * 4, 5);
+    expect(b0.energy).toBe(rules.energy.start);
+    // A dead champion holds nothing and contests nothing.
+    b0.dead = true;
+    a1.dead = true;
+    s.run(2);
+    expect(a0.energy).toBeCloseTo(rules.energy.start + (rate / 2) * 4 + rate * 2, 5);
+  });
+
+  it("still comes from hits, wherever they land", () => {
+    const s = scene();
+    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+    place(a, 12, 3);
+    place(b, 13, 3);
+    hurt(s.ctx, b, 20, a);
+    expect(a.energy).toBeCloseTo(rules.energy.start + 20 * rules.energy.perDamage);
+  });
+
+  it("the training range charges on the dais with the dummy standing on it, and has no dais on the lab", () => {
+    const s = scene(2, "classic", "training");
+    const [a, dummy] = s.units as [ChampionUnit, ChampionUnit];
+    place(a, 0, 1);
+    place(dummy, 0, -1);
+    s.run(2);
+    expect(a.energy).toBeCloseTo(rules.energy.start + rate * 2, 5);
+    expect(dummy.energy).toBe(rules.energy.start);
+    trainingCommand(s.state, { t: "toggleLab" });
+    expect(daisRadius(s.state)).toBe(0);
+  });
+});
+
+describe("shards", () => {
+  const cfg = rules.shards;
+
+  it("lie on every arena in point-symmetric pairs of a kind, away from the dais, clear of structures and spawns", () => {
+    for (const id of ARENA_IDS) {
+      const layout = arenas[id];
+      const widest = Math.max(...playableChampions.map((c) => c.stats.radius)) * 2;
+      expect(layout.shards.filter((s) => s.kind === "health").length, id).toBeGreaterThan(0);
+      expect(layout.shards.filter((s) => s.kind === "energy").length, id).toBeGreaterThan(0);
+      for (const sh of layout.shards) {
+        expect(layout.shards.some((q) => q.kind === sh.kind && Math.abs(q.x + sh.x) < 1e-9 && Math.abs(q.z + sh.z) < 1e-9), `${id}: ${sh.kind} at ${sh.x},${sh.z}`).toBe(true);
+        const out = Math.hypot(sh.x, sh.z);
+        // Not something to pick up on the way to the middle, and reachable without hugging the wall.
+        expect(out, id).toBeGreaterThan((layout.orbDais ?? 0) + 4);
+        expect(out, id).toBeLessThan(arena.radius - arena.wallMargin - widest / 2);
+        for (const sp of arena.spawns) expect(Math.hypot(sh.x - sp.x, sh.z - sp.z), id).toBeGreaterThan(arena.spawnSpread);
+        // A champion can stand on it: no structure within a body's width of it.
+        for (const o of layout.obstacles) {
+          const reach = "radius" in o ? o.radius : Math.hypot(o.halfWidth, o.halfDepth);
+          if ("radius" in o) expect(Math.hypot(o.x - sh.x, o.z - sh.z), `${id}: ${o.kind}`).toBeGreaterThan(reach + cfg.radius);
+          else {
+            const a = (o.rotDeg * Math.PI) / 180;
+            const dx = sh.x - o.x;
+            const dz = sh.z - o.z;
+            const lx = Math.abs(dx * Math.cos(a) + dz * Math.sin(a)) - o.halfWidth;
+            const lz = Math.abs(-dx * Math.sin(a) + dz * Math.cos(a)) - o.halfDepth;
+            expect(Math.max(lx, lz), `${id}: ${o.kind} at ${o.x},${o.z}`).toBeGreaterThan(widest / 2);
+          }
+        }
+      }
+    }
+    expect(lab.shards.length).toBeGreaterThan(0);
+  });
+
+  it("appear a while into the round, are taken by walking over them and come back on their own clock", () => {
+    const s = scene();
+    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+    place(a, 0, 12);
+    place(b, 0, -12);
+    expect(s.state.shards).toHaveLength(arenas.classic.shards.length);
+    expect(s.state.shards.some((sh) => sh.alive)).toBe(false);
+    const spawned = of(s.run(cfg.firstAt + 0.1), "shardSpawn");
+    expect(spawned).toHaveLength(s.state.shards.length);
+    expect(s.state.shards.every((sh) => sh.alive)).toBe(true);
+
+    const energy = s.state.shards.find((sh) => sh.kind === "energy")!;
+    const before = a.energy;
+    place(a, energy.x, energy.z);
+    const taken = of(s.run(0.1), "shardTake");
+    expect(taken).toEqual([{ t: "shardTake", id: energy.id, kind: "energy", unit: a.id, amount: cfg.energy, x: energy.x, z: energy.z }]);
+    expect(a.energy).toBeCloseTo(before + cfg.energy);
+    expect(energy.alive).toBe(false);
+    // Gone until its own clock brings it back; the others are still out.
+    s.run(cfg.respawn - 0.5);
+    expect(energy.alive).toBe(false);
+    expect(s.state.shards.filter((sh) => sh.alive)).toHaveLength(s.state.shards.length - 1);
+    place(a, 0, 12);
+    expect(of(s.run(0.6), "shardSpawn").map((e) => e.id)).toEqual([energy.id]);
+  });
+
+  it("are left lying by a champion they would give nothing: full health, a full bar", () => {
+    const s = scene();
+    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+    place(b, 0, -12);
+    s.run(cfg.firstAt + 0.1);
+    const health = s.state.shards.find((sh) => sh.kind === "health")!;
+    const energy = s.state.shards.find((sh) => sh.kind === "energy")!;
+    place(a, health.x, health.z);
+    s.run(0.5);
+    expect(health.alive).toBe(true);
+    a.energy = rules.energy.max;
+    place(a, energy.x, energy.z);
+    s.run(0.5);
+    expect(energy.alive).toBe(true);
+    // Hurt, the health shard is his: he does not have to step off it and on again.
+    place(a, health.x, health.z);
+    hurt(s.ctx, a, 30, null);
+    const ev = s.run(0.1);
+    expect(of(ev, "shardTake").map((e) => e.kind)).toEqual(["health"]);
+    expect(a.hp).toBe(a.maxHp - 30 + cfg.health);
+  });
+
+  it("start every round afresh", () => {
+    const s = scene();
+    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+    place(a, 0, 12);
+    place(b, 0, -12);
+    s.run(cfg.firstAt + 0.1);
+    hurt(s.ctx, b, b.maxHp + 1, a);
+    s.run(rules.roundEndDelay + rules.countdown + 0.2);
+    expect(s.state.round).toBe(2);
+    expect(s.state.shards.some((sh) => sh.alive)).toBe(false);
+  });
+});
+
+describe("the heal cap", () => {
+  const margin = rules.healCap.margin;
+
+  it("follows the health down: a heal gives back at most the margin above the lowest health of the round", () => {
+    const s = scene();
+    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+    place(a, 0, 12);
+    place(b, 0, -12);
+    expect(a.healCap).toBe(a.maxHp);
+    // A scratch does not touch it.
+    hurt(s.ctx, a, margin - 10, b);
+    expect(a.healCap).toBe(a.maxHp);
+    hurt(s.ctx, a, 60, b);
+    const low = a.maxHp - (margin - 10) - 60;
+    expect(a.hp).toBe(low);
+    expect(a.healCap).toBe(low + margin);
+    expect(heal(s.ctx, a, 500, null)).toBe(margin);
+    expect(a.hp).toBe(low + margin);
+    // Healed up and hit again for less than the margin: the cap stays where the lowest point put it.
+    hurt(s.ctx, a, 15, b);
+    expect(a.healCap).toBe(low + margin);
+    // Regeneration is a heal like any other.
+    applyStatus(s.ctx, a, { id: "regen", duration: 5, amount: 20 });
+    s.run(5.2);
+    expect(a.hp).toBe(low + margin);
+  });
+
+  it("does not hold back what the arena gives: the orb and a health shard raise it by as much", () => {
+    const s = scene();
+    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+    place(a, 0, 12);
+    place(b, 0, -12);
+    hurt(s.ctx, a, 120, b);
+    heal(s.ctx, a, 500, null);
+    const top = a.maxHp - 120 + margin;
+    expect(a.hp).toBe(top);
+    s.state.orb.alive = true;
+    s.state.orb.hp = 1;
+    hurt(s.ctx, "orb", 5, a);
+    expect(a.hp).toBe(top + arena.orb.reward.heal);
+    expect(a.healCap).toBe(top + arena.orb.reward.heal);
+    s.run(rules.shards.firstAt);
+    const health = s.state.shards.find((sh) => sh.kind === "health")!;
+    place(a, health.x, health.z);
+    s.run(0.1);
+    expect(a.hp).toBe(top + arena.orb.reward.heal + rules.shards.health);
+    expect(a.healCap).toBe(a.hp);
+    // Never above max health.
+    hurt(s.ctx, "orb", 0, a);
+    for (let i = 0; i < 10; i++) {
+      s.state.orb.alive = true;
+      s.state.orb.hp = 1;
+      hurt(s.ctx, "orb", 5, a);
+    }
+    expect(a.hp).toBe(a.maxHp);
+    expect(a.healCap).toBe(a.maxHp);
+  });
+
+  it("is whole again in the next round, and for every champion is its max health", () => {
+    for (const c of playableChampions) expect(getChampion(c.id).stats.hp, c.id).toBeGreaterThan(margin * 2);
+    const s = scene();
+    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+    hurt(s.ctx, a, 100, b);
+    hurt(s.ctx, b, b.maxHp + 1, a);
+    s.run(rules.roundEndDelay + rules.countdown + 0.2);
+    expect(a.hp).toBe(a.maxHp);
+    expect(a.healCap).toBe(a.maxHp);
+  });
+});

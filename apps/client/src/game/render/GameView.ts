@@ -24,6 +24,7 @@ import { KILL_CAM, type KillShot } from "../killcam.ts";
 import { GOLD, ALLY, FOE, G, basic, clamp, rand, rgb, type RGB } from "./gfx.ts";
 import { setInkAmbient, setInkViewport } from "./toon.ts";
 import { Hazards } from "./Hazards.ts";
+import { ObjectivesView } from "./Objectives.ts";
 import { Overlay } from "./Overlay.ts";
 import { Particles } from "./Particles.ts";
 import { RAGDOLL, blowOf, impulseFor, type Blow, type RagdollWorld } from "./Ragdoll.ts";
@@ -54,6 +55,8 @@ const SPARK: [RGB, RGB] = [rgb("#fff2d9"), rgb("#b33319")];
 const GOLDEN: [RGB, RGB] = [rgb("#fff299"), rgb("#e6800d")];
 /** The orb's sparks (as in World.ts). */
 const ORB_SPARK = ["#9fc4ff", "#4a4adf"] as const;
+/** A shard's colour, by what it gives (as in Objectives.ts). */
+const SHARD_COLOR = { health: 0x2fd46a, energy: 0xffb21f } as const;
 
 export interface ViewCallbacks {
   message(text: string, seconds: number, big?: boolean): void;
@@ -67,6 +70,7 @@ export class GameView {
   private readonly world: World;
   private readonly fx: Fx;
   private readonly hazards: Hazards;
+  private readonly objectives: ObjectivesView;
   private readonly fog = new Fog();
   /** Enemy units the fog of war hides from the viewer right now. */
   private readonly hidden = new Set<number>();
@@ -139,7 +143,8 @@ export class GameView {
     this.world = new World(state, this.particles);
     this.fx = new Fx(this.particles, viewerTeam);
     this.hazards = new Hazards(this.particles);
-    scene.add(this.world.group, this.fog.group, this.hazards.group, this.fx.group, this.particles.points);
+    this.objectives = new ObjectivesView(viewerTeam);
+    scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.fx.group, this.particles.points);
     this.overlay = new Overlay(overlayRoot, canvas, this.camera);
 
     for (const u of state.units) {
@@ -440,6 +445,7 @@ export class GameView {
     this.fog.update(state, fogTeam, this.pose, realDt);
     this.world.update(state, time, dt, this.pose);
     this.hazards.update(state, time, dt);
+    this.objectives.update(state, time, dt);
     this.fx.sync(state, time, dt, this.pose);
     this.particles.update(dt);
 
@@ -1232,6 +1238,18 @@ export class GameView {
           // A rift erupts every few seconds for the whole match: a nudge, not a jolt.
           this.shakeAt(mid.x, mid.z, 0.18);
           fx.light(mid.x, 2, mid.z, 0xff7a2b, 220, 0.6);
+          break;
+        }
+        case "shardSpawn":
+          fx.wave(e.x, e.z, 1.1, SHARD_COLOR[e.kind], 0.3, true);
+          break;
+        case "shardTake": {
+          const col = SHARD_COLOR[e.kind];
+          p.emit(e.x, 0.8, e.z, { n: 18, spd: 2.2, vy: 3, col: rgb("#ffffff"), col2: rgb(col), life: 0.45, size: 0.4, drag: 2, jit: 0.5 });
+          fx.wave(e.x, e.z, 1.3, col, 0.3, true);
+          this.sound("shard_take", e.x, e.z);
+          const u = unit(e.unit);
+          if (u && !this.hidden.has(u.id)) overlay.floatText(u.x, 2.9, u.z, `+${e.amount}`, e.kind === "health" ? "#7dffa0" : "#ffd35a", u.id === me.id);
           break;
         }
         // ---------- the mechanics lab ----------

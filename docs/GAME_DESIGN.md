@@ -51,14 +51,34 @@ Direction: keep Battlerite's skill-shot core, with fewer buttons (six a champion
 - Circular arena, **radius 18 m** (36 m across; 20 m felt too roomy for a duel). Spawns at `z = ±12`.
 - A slab of stone with a low wall around it. **Nothing of it breaks**: the floor, the wall and every structure an arena is built of (concrete, stone, wood, spikes) stand for the whole match, so the geometry a slam or an ambush is planned around is always there. Only what is movable (crates, barrels) or made by an ability (a raised wall) has health (§2.2). The floor is laid out in **469 tiles**, which is only the grid a layout paints surfaces on (§2.6).
 - **6 concrete walls** that block sight (**fog of war**, §2.5), **2 low wood barriers** in front of the spawns and **4 crates**; layout in §2.2.
-- **Orb dais** (classic arena): a plate of dressed stone in the middle, 5.6 m in radius (`ArenaLayout.orbDais`, presentation only). A ring of 24 runes carved near its edge is the **orb's clock**: they light up one by one, clockwise from the top of the screen, as the spawn or respawn comes closer (the next one kindles over its share of the wait), blink for the last 3 s, flare when the orb appears and all burn while it is out (client only, `OrbClock.ts`, from `orb.nextAt`).
+- **The dais**: a plate of dressed stone in the middle, 5.6 m in radius on the stone arena and 4.2 m on the Forge (`LayoutConfig.orbDais`). It is the ground a team **charges its energy** on ("Objectives" below). A ring of 24 runes carved near its edge is the **orb's clock**: they light up one by one, clockwise from the top of the screen, as the spawn or respawn comes closer (the next one kindles over its share of the wait), blink for the last 3 s, flare when the orb appears and all burn while it is out (client only, `OrbClock.ts`, from `orb.nextAt`).
 - **Orb** (center): spawns at **15 s**, 40 HP, blocks movement and projectiles. The **last hitter** gets **+20 HP and +25 energy**. Respawns 20 s after being broken, back in the centre.
   - **It moves.** Whatever shoves a champion (an on-hit knockback: Flame Shield, Ebb, Long Quill, a barrel…) shoves the orb **1.5× as far**; a hook drags it in to its stop distance (no champion has a hook right now; the kind is tested on a test Harpoon). A hit that does not shove (a Fire Bolt) only damages it. It slides and slows (friction 7 m/s²) and bounces off walls, crates and the arena wall.
   - **It rams.** Faster than 4 m/s, it hits the first enemy of whoever moved it: **10 damage and a 3 m knockback** along its way (credited to the shover; a ram into a wall is a slam). Allies of the shover are not hit. Numbers in `rules.orbPush`.
+- **Shards**: four small pickups away from the middle, health and energy ("Objectives" below).
 - **Which arena**: the stone one described here, or **the Forge** (§2.7). Picked in the menu; online, the host's pick is played.
 - **Sudden death** from **30 s** (ends rounds that drag on; see below).
 
 **Sudden death** is the zone: the safe radius shrinks by 0.3 m/s from 18 m down to 7 m. Outside: 5 damage every 0.5 s. It pushes the fighters together, into the middle, where the orb is. (It used to open random rifts as well; rifts are now an arena's own hazard, §2.7.)
+
+### Objectives: the middle and the rim
+
+A round is fought over three things, and they pull in opposite directions. Since November 2026.
+
+| Objective | Where | What it gives | To whom |
+|---|---|---|---|
+| **The dais** | The middle, all round long | **3 energy a second** (`rules.energy.center`) | The team that stands on it **alone**, shared equally between its champions there (1.5 each for two, 1 each for three). With champions of both teams on it, nobody |
+| **The orb** | The middle, from 15 s, back 20 s after it is broken | +20 health, +25 energy | Whoever lands the last hit |
+| **Shards** | Out by the rim, from 10 s, each back 20 s after it is taken | +10 health (green) or +10 energy (gold) (`rules.shards`) | Whoever walks over it and needs it |
+
+- **Energy no longer comes with time.** It used to trickle in at 1.2 a second wherever a champion stood. Now time gives energy only on the dais; everywhere else it comes from hits (0.55 per point of damage), the orb, a companion kill and the gold shards. Holding the middle is paid; hiding is not.
+- **Holding is being there alone.** Living champions count, by where their centre is; a companion does not hold and does not contest (a summon is not a way to block a charge), and neither does the training dummy. One enemy champion on the dais stops the whole team's charge. The team's rate is the same however many of it stand there, so nothing is gained by stacking.
+- **It is seen.** The edge of the dais is lit in the holder's team colour (cyan for the viewer's team, red for the enemy), breathing slowly; contested, it flickers pale; with nobody on it, it is a faint line. The holder's energy bar on the HUD is lit and a sheen runs along it for as long as the charge lasts. The lit edge shows through the fog: that somebody is charging is known to everyone, like the orb's clock.
+- **Shards are the rim's answer to the middle.** They lie where the middle cannot see them (behind the diagonal walls on the stone arena, out on the diagonals behind the pillars on the Forge), two of each kind, point-symmetric. A champion on the ground takes one by walking over it; one that would give nothing (full health for a green one, a full bar for a gold one) is **left lying**, so the side that is ahead cannot take a health shard away from the side that needs it. They are drawn while away as a faint ring, so the spots are learned once. Sudden death passes over them: from about 40 s the zone has closed past them, and the fight is over the middle only.
+- **Why both.** The dais and the orb reward the side that controls the middle, which is usually the side that is winning. Alone they would only make a lead bigger. The shards pay the side that gave the middle up: a walk out to the rim costs the charge, and brings back health that the heal cap does not hold back ("Resources") or 10 energy.
+- Bots lean toward the dais while they fight, and go for a shard that would help them when it is within 8 m and the enemy is not on top of them.
+
+Rules in `packages/sim/src/objectives.ts`, scenarios in `objectives.test.ts`, the view in `render/Objectives.ts`.
 
 ### Controls
 
@@ -103,12 +123,13 @@ Rules that follow from this:
 - **Cast cancelling (C)**, as in Battlerite: aborts your own wind-up or channel. A cancelled wind-up costs nothing (see above), a cancelled channel is not refunded. The cancel itself has a 1 s cooldown, so it is a feint, not a stutter-step. Bots cancel a wind-up that can no longer connect.
 - **Fading snare**: a slow that starts at full strength and wears off linearly. Both basic attacks apply a light one (25% over 0.6–0.7 s), so a hit lets melee stay on its target and lets ranged keep its distance. Slows do not stack: the stronger one at the moment of the hit wins.
 - **Sound follows the key press**: every wind-up starts a quiet cue immediately and the release sound plays when it fires. A cancelled or interrupted wind-up cuts its cue short.
-- Not copied (yet): mounts, EX abilities, recovery health. Candidates for later.
+- Copied since: EX abilities, recovery health (the heal cap, "Resources" below), the small orbs by the walls (shards, "Objectives" above). Not copied (yet): mounts.
 
 ### Resources
 
 - **HP**: per champion (170–220 in the prototype).
-- **Energy (0–100)**: +0.55 per point of damage dealt, +1.2/s passive. Every round starts at **25** (`rules.energy.start`): one companion command from the first second, so the companion is part of the opening and not a reward for the first exchanges. The bar is cut into **four quarters**: a **companion command costs one quarter (25)**, an **EX ability costs one quarter (25)**, the **ultimate costs the whole bar (100)**. So the bar is a choice: four commands or EX abilities, or one ultimate, or something in between. A command also keeps its own cooldown, and an EX runs on its button's. The HUD shows the quarters on the bar, dims a slot that cannot be paid for, and draws the companion's slot round and the ultimate's bigger and framed.
+- **The heal cap** (Battlerite's "recovery health"; `rules.healCap`, since November 2026): damage takes the most a champion can be healed back to down with it. A heal (an ability's, a `regen`) restores health only up to **the lowest health the champion has had this round plus 40**; the rest of the bar is gone until the next round. So a scratch can be healed off whole, a beating cannot: a healer buys time, not a second health bar, and a long round still ends. **What the arena gives is not held back**: the orb's 20 health and a shard's 10 raise the cap by as much as they heal ("true healing" in Battlerite), which is what makes them worth walking for. On the bars the lost end is striped dark red, and the number after the slash on the HUD is the cap (`132 / 172`). No kit heals yet: today the cap is seen on the bar and is the rule the first healing ability will be written against. Champions only; a companion has no heals.
+- **Energy (0–100)**: +0.55 per point of damage dealt; +3 a second to the team alone on the dais, and +10 for a gold shard ("Objectives" above). No energy comes with time anywhere else. Every round starts at **25** (`rules.energy.start`): one companion command from the first second, so the companion is part of the opening and not a reward for the first exchanges. The bar is cut into **four quarters**: a **companion command costs one quarter (25)**, an **EX ability costs one quarter (25)**, the **ultimate costs the whole bar (100)**. So the bar is a choice: four commands or EX abilities, or one ultimate, or something in between. A command also keeps its own cooldown, and an EX runs on its button's. The HUD shows the quarters on the bar, dims a slot that cannot be paid for, and draws the companion's slot round and the ultimate's bigger and framed.
 
 ### EX abilities
 
@@ -199,7 +220,7 @@ Every timed condition a unit can be under is a **status**, defined once in `pack
 - **What a status blocks** is data (`blocks`: move, mobility, abilities, basic, turn). An `interrupts` status also stops what it blocks that is already under way: a wind-up in a blocked slot, a ground dash if it blocks moving, a channel that can be stopped if it blocks abilities. A root does not interrupt: a mobility wind-up started before it still goes off. Forced movement cancels any cast in progress.
 - Stances (counter, veil, hover, bristle) come only with their own ability kind; content cannot list them on a hit or a buff (`content.test.ts`).
 - Companions can be under stun, root, slow, disarm, sleep, blind, weaken, haste, revealed, unstoppable, invulnerable and guard; not under silence, ground, fear, burn, doom, regen, shield or the stances.
-- **A health bar is cut into blocks of 50 health** (`HEALTH_BLOCK` in content; the bars over units and the player's bar on the HUD): health is read off it by counting, a champion is three to five blocks and a hit of 25 is half a block (`content.test.ts`).
+- **A health bar is cut into blocks of 50 health** (`HEALTH_BLOCK` in content; the bars over units and the player's bar on the HUD): health is read off it by counting, a champion is three to five blocks and a hit of 25 is half a block (`content.test.ts`). The end of a champion's bar that the heal cap has taken ("Resources") is striped dark red: empty and healable is plain dark, empty and gone is striped.
 - **How a status reads on the screen** is data too (`label`, `color`, `rank` in the status's row; decided by `apps/client/src/game/render/statusTags.ts`, drawn by `Overlay.ts`). A new status shows up without client code.
   - **One slot.** A unit carries one line of text over its health bar. While it is under a status, that line is the status's tag, in the place of the unit's name: one word in capitals in the status's own colour, with a thin bar under it, as long as the health bar, that runs down as the status does. When nothing is on, the name is back.
   - **Who gets the slot**: the status of the highest `rank`, and among equals the one that ends soonest. So a short status cuts in ahead of a long one and gives the slot back when it is over (a 0.6 s slow shows over a 3 s burn, then the burn is back), and a more important one cuts in ahead of a less important one however long either lasts.
@@ -241,7 +262,7 @@ One rule: **what an arena is built of does not break; what is movable or made by
 
 | Material | Behaviour |
 |---|---|
-| **Concrete** walls (6 × 1.2 m, taller than a champion) | Block movement, projectiles and **sight** (§2.5). Stand for the whole match. |
+| **Concrete** walls (6 × 0.7 m, taller than a champion; 1.2 m thick until November 2026, which read as blocks rather than walls) | Block movement, projectiles and **sight** (§2.5). Stand for the whole match. |
 | **Stone** pillars | Round, block movement, projectiles and sight. Stand for the whole match. On the Forge (§2.7). |
 | **Wood** barriers (low) | Block movement and projectiles, **not sight**. Stand for the whole match. |
 | **Spiked** walls (low) | Like wood, and a slam into one deals **+15**. On the Forge and the lab. |
@@ -255,10 +276,11 @@ Why nothing built breaks (since November 2026, [ADR 0012](adr/0012-solid-arena-s
 
 Layout (point-symmetric for fairness; `content.test.ts` checks the symmetry, clear spawns and room to walk between structures). Concrete shapes the arena, wood and crates fill it in:
 
-- **Beside the middle**: two concrete walls along z at `(±8, 0)`. The open middle between them is 14.8 m wide.
-- **The diagonals**: four concrete walls at `(±9.5, ±9.5)`, slanted across the diagonal (±45°). The passages between a side wall and a diagonal one are 5.4 m wide; behind the diagonal walls there is 3.4 m to the arena wall.
+- **Beside the middle**: two concrete walls along z at `(±8, 0)`. The open middle between them is 15.3 m wide.
+- **The diagonals**: four concrete walls at `(±9.5, ±9.5)`, slanted across the diagonal (±45°). The passages between a side wall and a diagonal one are 5.1 m wide; behind the diagonal walls there is about 4 m to the arena wall, and a shard lies there, out of sight from the middle.
 - **In front of the spawns**: two wood barriers 4 × 0.7 m at `(0, ±6.5)`. They stop the opening shots, not the view.
 - **Crates**: two in the middle at `(±4, 0)`, two on the flanks at `(−12.5, 4)` and `(12.5, −4)`.
+- **Shards**: health at `(10.9, 10.9)` and `(−10.9, −10.9)`, energy at `(−10.9, 10.9)` and `(10.9, −10.9)`.
 
 Only the barriers and the crates are inside the last sudden-death zone (7 m): by then the walls are behind the fighters and the fight is in the open.
 
@@ -373,6 +395,7 @@ An arena has **one signature mechanic**, and it is a new answer to the game's on
 - **The straight ways are clear**: from a spawn to the orb and from a flank to the orb there is no fire. A fight over the orb has fire on every diagonal.
 - **A stone pillar stands right behind each rift** (6.3 m out on both axes): a body slammed into it from the middle is stunned with its feet on the rift's edge. That is the arena's play: bash them across the fire into the stone. The pillars are also the only sight cover (§2.5).
 - **Spiked walls on both flanks** (x = ±13): a slam there is +15. Low wood barriers in front of the spawns; four crates near the spikes.
+- **The dais** is smaller here (4.2 m): it has to fit inside the ring of fire. **Shards** lie out on the diagonals at `(±10, ±10)`, behind the pillars: the way to one from the middle is across a rift.
 - **Sudden death** as everywhere: the zone closes to 7 m, which leaves the fighters inside the ring of fire.
 
 Rifts used to be part of sudden death on every arena (random cracks, opening in mirrored pairs as the zone closed). As a rule of every late round they were noise on top of the zone; as one arena's geometry they are something to play around from the first second.
@@ -387,6 +410,7 @@ The glass hall, the first second arena (a glass floor over the abyss that cracke
 - Projectiles carry a ground marker in the owner's team color, the size of their hitbox.
 - Area hits flash the exact area that was hit; ultimates announce themselves with a ring, the ability name and a sound.
 - Every gameplay event has a sound (`assets/sfx`), panned and attenuated by position. Round-flow cues (countdown, fight, round won or lost) and the knockout play on their own bus and duck the rest of the mix, music included.
+- The dais says who is charging on it: its edge is lit in the holder's team colour, flickers pale when contested, and the charging champion's energy bar is lit ("Objectives"). A shard is a small crystal over a ring: green for health, gold for energy; taken, it leaves the ring.
 - A full energy bar is announced three ways at once: a quick level-up chime (`energy_full`), the ultimate's slot throwing a ring of light and sparks and then keeping motes of light rising around it for as long as it is ready (`Hud.ts`, `.motes` / `.burst` in `styles.css`; no motion with `prefers-reduced-motion`), and the champion's own line a moment later.
 - **Champions speak** ([ADR 0015](adr/0015-voice-lines.md); a test voiceover: only Pyra so far). A champion has lines for the moments in `audio/voice/events.ts`: picked in the menu, the match begins, starting the ultimate, a full energy bar, a kill, death, a match won, a slam they caused, sending the companion, and being nearly dead and well behind (20% health or less, not hurt for 3 s, an enemy at half health or more: a line of defiance in a lull, not a cry on the hit). Each has at least three lines and the same one is never said twice in a row. A champion says one line at a time: a more important line cuts in, a lesser one is dropped; frequent moments are voiced by chance and on a cooldown. The player's own champion is heard in the middle; the others quieter and from where they stand. A full bar and the intro are said by the player's champion only.
 - Battle music: an energetic rock loop (`assets/music`), one picked at random per match; it sits lower under cues, in the kill cam and on pause, fades out at match end, and N toggles it.
@@ -593,7 +617,7 @@ Rules for inventing a champion. How one is drawn (line, palettes, portraits, ico
 
 ### Bots
 
-Same rules as players, no cheating: a bot produces the same per-tick input a human does (move, aim, pressed slots) and waits out the same wind-ups. Ability usage is decided per ability kind, so a champion built from existing kinds gets a working bot. Difficulty scales reaction time, aim error, target leading, dodge chance and ability use rate. Behaviours: keep preferred range, strafe, dodge projectiles and AoEs, use mobility/counter defensively, contest the orb, avoid the zone and erupting rifts, command the companion, attack the player's companion when it is close, shoot a crate or a raised wall that is in the way, look for slams (a shove shot or Flame Shield with a wall behind the target). (Grakk's bot combo *Hound pins → Harpoon to the Hound* sleeps with the Harpoon gone: it fires for any projectile with `throughCompanion: pullCaster`.)
+Same rules as players, no cheating: a bot produces the same per-tick input a human does (move, aim, pressed slots) and waits out the same wind-ups. Ability usage is decided per ability kind, so a champion built from existing kinds gets a working bot. Difficulty scales reaction time, aim error, target leading, dodge chance and ability use rate. Behaviours: keep preferred range, strafe, dodge projectiles and AoEs, use mobility/counter defensively, contest the orb, lean toward the dais, pick up a shard that would help when it is close and the enemy is not, avoid the zone and erupting rifts, command the companion, attack the player's companion when it is close, shoot a crate or a raised wall that is in the way, look for slams (a shove shot or Flame Shield with a wall behind the target). (Grakk's bot combo *Hound pins → Harpoon to the Hound* sleeps with the Harpoon gone: it fires for any projectile with `throughCompanion: pullCaster`.)
 
 Per kind: a fan is fired like any basic projectile, a ring only from where no gap between two of its shots is wide enough to stand in, and at an enemy who is held (stunned, slowed, winding up) or point-blank, eagerly with a wall behind them; a bristle stance goes up at the first sight of a blow that has a side (eagerly against a melee swing from within reach, never against a ground strike), toward a shot that will land after the stance is up, and against a channel grinding next to the bot; a roll is started at an enemy who cannot step aside, or from further than 4.5 m as a way in; a post companion is sent just behind the enemy, as a wall is; a projectile that shoves is fired eagerly at an enemy within 4 m or with a wall behind them.
 
@@ -636,7 +660,7 @@ Bots and the arena: a bot walks round what it cannot shoot down (every structure
 - **Players are slots.** `config.players` has two entries (a duel) or four (2v2); slots alternate teams (even = team 0, odd = team 1), so in a duel the slot is the team. Inputs and bot state are indexed by slot.
 - The state is **plain serializable data**: no classes, no functions, entities refer to each other by id. `JSON.parse(JSON.stringify(state))` continues identically (tested), which is what snapshots and rollback need in M2.
 - Owns all gameplay: movement, collisions (circles vs circles, obstacles and the arena wall), abilities, projectiles, ground effects, statuses, orb, zone, rifts, rounds.
-- Emits **gameplay events**: `abilityFire`, `projectileSpawn`, `damage`, `status`, `slam`, `death`, `orbBreak`, `riftErupt`, `roundEnd`, …
+- Emits **gameplay events**: `abilityFire`, `projectileSpawn`, `damage`, `status`, `slam`, `death`, `orbBreak`, `shardTake`, `riftErupt`, `roundEnd`, …
 - Runs identically on the server (authoritative) and on the client (prediction, bots, offline practice).
 
 | Module | Owns |
@@ -645,7 +669,7 @@ Bots and the arena: a bot walks round what it cannot shoot down (every structure
 | `match.ts` | `step`: phases, input, system order, round/match flow, training commands |
 | `abilities.ts` | `tryCast → wind-up → fire`, one behaviour per ability kind |
 | `vision.ts` | Fog of war: `visibleTo(state, team, unit)`, a pure query used by bots and the client (ADR 0006) |
-| `combat.ts` | `hurt`, `heal`, knockback/pull, slams, `applyOnHit`; damage to what can break (crates, barrels, raised walls) |
+| `combat.ts` | `hurt`, `heal` (up to the heal cap), `restore` (the arena's own healing, past it), knockback/pull, slams, `applyOnHit`; damage to what can break (crates, barrels, raised walls) |
 | `status.ts` | Status effects: `applyStatus` (immunity, stacking, interrupts), ticking, expiry, cleanse, stacks (`addStacks`), and the queries (`hasStatus`, `blocked`, `abilityBlocker`, `isUnstoppable`, `statFactor`, `sightRange`, `drivenWalk`…) |
 | `units.ts` | Champion timers, movement, casting, channelling, collisions |
 | `projectiles.ts` | Projectiles, delayed ground effects, lingering hazard zones |
@@ -654,6 +678,7 @@ Bots and the arena: a bot walks round what it cannot shoot down (every structure
 | `floor.ts` | The floor's tile grid (what surfaces are painted on) and the arena wall as geometry |
 | `surfaces.ts` | A layout's surfaces, bumpers, portals and jump pads; which layout is on |
 | `hazards.ts` | Orb, sudden death (the zone), a layout's rifts |
+| `objectives.ts` | The dais (who holds it, the energy it charges) and the shards |
 | `preview.ts` | Read-only forecast of where a shove would end: `shoveOutcome` (bots go by it, §2.3) |
 | `bot.ts` | Bot AI |
 | `headless.ts` | `runBotMatch` for batches and tests |
@@ -678,7 +703,7 @@ Bots and the arena: a bot walks round what it cannot shoot down (every structure
 ### 5.4 Client (`apps/client`)
 
 - Reads sim state, interpolates and drives meshes, animations, VFX, audio and HUD. **Never mutates sim state.**
-- `game/Game.ts` runs the loop (fixed ticks + render interpolation) and input; `game/render/GameView.ts` owns the scene and maps events to effects and sounds; `render/Fx.ts` draws telegraphs, `render/Hazards.ts` the zone and rifts, `render/Floor.ts` the floor and the arena wall, `render/Overlay.ts` health and cast bars; `game/Hud.ts` the HUD; `ui/` the React menu and training panel.
+- `game/Game.ts` runs the loop (fixed ticks + render interpolation) and input; `game/render/GameView.ts` owns the scene and maps events to effects and sounds; `render/Fx.ts` draws telegraphs, `render/Hazards.ts` the zone and rifts, `render/Objectives.ts` the dais's lit edge and the shards, `render/Floor.ts` the floor and the arena wall, `render/Overlay.ts` health and cast bars; `game/Hud.ts` the HUD; `ui/` the React menu and training panel.
 - **The floor** (`render/Floor.ts`) is one mesh with one painted texture: the paving, the layout's surfaces laid over it tile by tile, and the orb's dais. It is repainted only when the layout changes (the training range switching between the lab and the arena). The wall is a ring of stone blocks.
 - The main menu (`ui/Menu.tsx`) has no panel over the scene: the bot-vs-bot demo fight is the backdrop and stays visible in the middle. Left: the champion picker (a row of portrait tiles that wraps as the roster grows) and the picked champion (name, role, the three stats, the kit as an icon row that mirrors the HUD slots). Right: the champion's portrait. Bottom centre: the play bar (mode, bot difficulty or the online lobby, the start button), drawn in the ink style. Switching champions is never a cut: the portrait and the text cross-fade, the outgoing portrait leaves first and the new one follows, and the demo fight cross-fades: the old fight keeps playing above the restarted one while it fades away, so the screen never goes dark and never freezes. Reference text never goes on the front page: ability descriptions show one at a time under the icon row, controls and arena rules live in the "How to play" dialog (`ui/HowToPlay.tsx`).
 - **Text chat** (`ui/Chat.tsx`, bottom left, see-through): Enter opens it, Shift+Enter opens it on the team channel, Tab switches "all"/"team". Closed, it shows new lines for 10 s and fades them out. Online the text goes over its own P2P channel (`chat`) as `ChatPacket` (`packages/protocol/src/chat.ts`): no name travels with it, the receiver labels a line by the peer it came from; the sender never sends a team message to a peer on the other team, and the receiver drops one anyway. Text and the peer's name are cleaned up (one line, no control or invisible characters, 200 / 24 characters); a flood guard (a burst of 5, then one message per 0.8 s) holds back sending and drops excess on arrival. In a 1v1 room the opponent is always on the other team, so team messages stay local until there are human teammates.
@@ -779,6 +804,15 @@ tests/           repo-wide guards (architecture rules)
 - Round length is off both ways: melee pairings end in 10–14 s; ranged mirrors last about 50 s on the classic arena and 85–93% of their rounds reach the zone (38–40 s and 69–78% on the Forge).
 - Nobody shoves the orb (about 0 a round), and the Forge's rifts do 2–6 damage a round.
 
+- **The middle and the rim are a first draft** (November 2026, "Objectives" in §2; no batch and no playtest yet, and the batch above was played with the old trickle of energy). Open:
+  - **Fewer companions and EX?** The trickle gave a quarter of the bar every 21 s for nothing; a 40 s round has about 48 energy less in it for whoever stays off the dais. The companion is half the game's identity: if commands get rare, raise `perDamage` or the start, not the trickle.
+  - **Does the dais favour a kit?** It is open ground, 15 m between the side walls: a ranged kit shoots into it from cover, a melee kit has to stand in it. But contesting it only takes a step onto its edge, and a ranged kit holding it is where a melee kit wants it. Watch who actually ends up charging.
+  - **Is 3 a second the right pull?** A landed basic attack is about 6 energy, so the dais matters in the lulls, not in the exchanges: 25 energy for 8 s alone on it. It should start fights, not decide them.
+  - **Do the shards bring a round back, or only stretch it?** 10 health is a fifth of a block. Levers: the amounts, the respawn (20 s), a third pair on the flanks, how early they appear (10 s). And the rule that a shard is left lying by whoever does not need it: does anyone notice it, and does it feel fair to the side that is ahead?
+  - **The wood barriers stand on the dais's edge** on the stone arena (5.6 m against 6.15 m): cover right where the charge is, for whoever comes from a spawn. Intended, or should the dais or the barriers move?
+  - **The lit edge shows through the fog** who holds the dais. Is that knowledge too cheap?
+  - **More to fight over**, candidates not built: energy for damage *taken* (a revenge meter, a number in content); the loser of a round starting the next with more energy; a crate that drops a shard when it breaks (crates are ammunition that runs out); an arena whose two daises are on the flanks instead of one in the middle.
+- **The heal cap has nothing to cap yet**: no kit heals. It is in so that the first healing ability, and `regen`, are written against it. Is 40 the right margin for 170–220 health (Battlerite's number, at about the same health)?
 - **EX abilities are a first draft** (November 2026, "EX abilities" in §2; no batch and no playtest on them yet). Open: does the EX compete fairly with the companion command for the same quarter of the bar, or does one of the two go unused (lever: a cheaper or free command)? Is Shift under the little finger, next to WASD, comfortable together with Space and Q? **Shift + RMB opens Firefox's own context menu** (Firefox does not let a page cancel it with Shift held), and Felling Axe and Undertow are on RMB: the modifier has to change, become rebindable or get a second key before the game is played in Firefox. Is one EX a champion enough, and which button should a second one go on? Per kit: is the Landslide's 9 m carry a guaranteed wall; does the Undertow do enough when it so rarely slams; does a Blink with a 0.2 s wind-up still work as Pyra's escape (it can now be interrupted); is the Barbed Bristle's answer too much against a ranged kit (up to three Long Quills a stance).
 - **Balance after the cuts.** Each kit lost a damage button; Grakk and Gochu lost the one that shoved. The batch above names the suspects (Gochu first); none of it is a reason to move a number before people have played the kits.
 - **Round length.** Bot mirrors of Grakk ended in ≈10 s before the cuts. A game about position needs rounds long enough for position to matter (30–60 s). One damage button less helps; if rounds are still a burst race once people dodge, raise health or lower damage across the board rather than adding a mechanic.
