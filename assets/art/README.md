@@ -111,6 +111,13 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
   with one turning arc (`overwind`). "Sawn-off shotgun" in a prompt is refused by the image API's moderation; "the
   stubby twin barrels of a steampunk brass hand-cannon" is not.
 
+- Hush: "Colours: ash grey, soot black, pewter, with ONE glowing accent of foxfire sulphur-lime (#d4e35a), with black
+  ink. Background: flat dark soot-olive (#191b10). No orange, no red, no fire, no purple, no lilac, no blue, no pink,
+  no brass, no gold, no brown." Her portrait is the B concept of two (`art-source/characters/hush/`, drawn with Lune's
+  portrait as the style reference and the design written out in full: a giant upright night moth, four arms, the
+  lantern at the chest), her tile drawn from it; the Lantern Moth's icon (background: bright foxfire lime, #cfe35a) is
+  the same concept's companion. Her six ability icons are to do.
+
 A motion ability names its single trail in the subject and marks it "(asked for)": "ONE clean crescent swing arc
 behind the blade (asked for)". Without that the model either drops the trail or adds three. Grakk's Axe Throw
 (`axethrow`) is the axe inside ONE circular spin trail: a full ring, so it does not share Cleave's crescent outline.

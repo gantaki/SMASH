@@ -187,3 +187,34 @@ export const ticker: CompanionDef = {
   },
   color: "#d9b358",
 };
+
+/**
+ * Hush's Lantern Moth: a fat little moth whose belly is the lantern. It hangs where it is sent and heals whoever of its
+ * side stands in its light; her dust feeds it, a little stronger with every shot that passes through. It has no blow
+ * of its own and is the one thing on the field that heals: kill it, and her duel has no heal left.
+ */
+export const lanternMoth: CompanionDef = {
+  id: "lanternMoth",
+  name: "Lantern Moth",
+  hp: 40,
+  radius: 0.4,
+  moveSpeed: 7,
+  // Flown to its point: quick enough to be where she wants the light by the time a fight needs it.
+  commandSpeed: 12,
+  flying: true,
+  follow: { angleDeg: 150, distance: 1.5 },
+  attack: { kind: "none" },
+  command: {
+    kind: "lantern",
+    maxRange: 10,
+    duration: 6,
+    radius: 3.5,
+    // Put on again every half second, for a little longer than that: step out of the light and it is soon over.
+    interval: 0.5,
+    linger: 0.75,
+    // 3 health a second as it comes; four Mothdust through it make it 7 (about the most the heal cap lets through).
+    light: { base: 3, max: 7 },
+    feed: { light: 1, heal: 5 },
+  },
+  color: "#d4e35a",
+};

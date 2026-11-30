@@ -12,8 +12,10 @@ const ABILITY_ICON_IDS = [
   ...["spray", "needle", "tumble", "bristle", "hoglet", "quillburst"],
   // Tally: `longshot` is hers; the icon of that id drawn for Quill's first kit was replaced.
   ...["bullet", "longshot", "kickback", "overwind", "ticker", "drumfire"],
+  // Hush: only the Lantern Moth's portrait so far (the B concept's companion); the rest keep their line icons.
+  ...["lanternMoth"],
 ] as const;
-const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu", "quill", "tally"] as const;
+const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu", "quill", "tally", "hush"] as const;
 
 const index = (dir: string, ids: readonly string[]): Record<string, string> => Object.fromEntries(ids.map((id) => [id, `/art/${dir}/${id}.webp`]));
 
