@@ -223,6 +223,14 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "y",
     anim: { weapon: "Head", gait: { walk: 3, run: 7, minScale: 1 }, abilities: {} },
   },
+  // Hush's companion (tools/blender/lantern_moth_rig.py: its own skeleton and clips idle (hovering), walk and run
+  // (flying), hang (holding its light, played instead of idle while it hangs), hit). Wings spread flat for the camera
+  // above; the glowing abdomen and eye-spots carry an emissive map. Its origin is the middle of the body, lifted to its
+  // flying height by the view, and as for the Owl the gait only sets how fast the wings beat.
+  lanternMoth: {
+    swingAxis: "y",
+    anim: { weapon: "Head", gait: { walk: 3, run: 7, minScale: 1 }, abilities: {} },
+  },
 };
 const MODEL_IDS = Object.keys(MODELS);
 

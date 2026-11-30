@@ -66,6 +66,11 @@ arm.animation_data_create()
 for t in list(arm.animation_data.nla_tracks):
     arm.animation_data.nla_tracks.remove(t)
 actions = {a.name: a for a in bpy.data.actions if "|" not in a.name}
+# The workbench draws a material's active image: make it the colour texture, not an emissive map (the Lantern Moth's).
+for mat in bpy.data.materials:
+    for node in mat.node_tree.nodes if mat.use_nodes else []:
+        if node.type == "BSDF_PRINCIPLED" and node.inputs["Base Color"].links:
+            mat.node_tree.nodes.active = node.inputs["Base Color"].links[0].from_node
 
 scene.render.engine = "BLENDER_WORKBENCH"
 scene.display.shading.color_type = "TEXTURE"
