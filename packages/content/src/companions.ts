@@ -39,7 +39,8 @@ export const hound: CompanionDef = {
   command: {
     kind: "pounce",
     maxRange: 11,
-    onHit: { damage: 8, status: [{ id: "root", duration: 0.8 }] },
+    // It has the scent: whoever it pinned is seen through fog and steam for as long as it would go on biting.
+    onHit: { damage: 8, status: [{ id: "root", duration: 0.8 }, { id: "revealed", duration: 3 }] },
     engageTime: 3,
     searchRange: 5,
     searchEngageTime: 2,
