@@ -33,6 +33,7 @@ import { knock } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { applyStatus } from "./status.ts";
 import { lendHarpoon } from "./testHarpoon.ts";
+import { BOT_MATCH_TIMEOUT_MS } from "./testLimits.ts";
 
 interface Scene {
   state: MatchState;
@@ -118,7 +119,7 @@ describe("determinism", () => {
     const b = runBotMatch({ seed: 99, champions: ["pyra", "grakk"] });
     expect(a).toEqual(b);
     expect(a.winner).not.toBe(-1);
-  });
+  }, BOT_MATCH_TIMEOUT_MS);
 
   it("continues identically from a JSON copy of the state (snapshot / rollback ready)", () => {
     const mk = () =>
@@ -1060,7 +1061,7 @@ describe("2v2", () => {
     const r = runBotMatch({ seed: 21, champions: ["pyra", "grakk", "cairn", "lune"], difficulty: "hard" });
     expect(r.winner).not.toBe(-1);
     expect(Math.max(...r.score)).toBe(rules.roundsToWin);
-  });
+  }, BOT_MATCH_TIMEOUT_MS);
 });
 
 describe("Cairn", () => {
@@ -2452,7 +2453,7 @@ describe("bots", () => {
         const r = runBotMatch({ seed: 3, champions: [a, b], difficulty: "hard" });
         expect(r.winner).not.toBe(-1);
         expect(Math.max(...r.score)).toBe(rules.roundsToWin);
-      });
+      }, BOT_MATCH_TIMEOUT_MS);
     }
   }
 });

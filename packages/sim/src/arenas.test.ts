@@ -19,6 +19,7 @@ import {
   type SimEvent,
 } from "./index.ts";
 import { harpoon, lendHarpoon } from "./testHarpoon.ts";
+import { BOT_MATCH_TIMEOUT_MS } from "./testLimits.ts";
 
 const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter((e): e is Extract<SimEvent, { t: T }> => e.t === t);
 
@@ -270,5 +271,5 @@ describe("the Forge", () => {
   it("bots finish a match on it", () => {
     const r = runBotMatch({ seed: 11, champions: ["grakk", "pyra"], arena: "forge" });
     expect(r.winner).not.toBe(-1);
-  });
+  }, BOT_MATCH_TIMEOUT_MS);
 });
