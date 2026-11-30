@@ -98,7 +98,7 @@ export const grakk: Champion = {
       kind: "companionCommand",
       id: "grakk.hound",
       name: "Hound",
-      description: "Companion. Pounces on the enemy near the point: {8 damage} and [root] for {0.8 s}, then bites for {5 damage} a second for {3 s}.",
+      description: "Companion. Pounces on the enemy near the point: {8 damage}, [root] for {0.8 s} and [revealed] for {3 s}. Then bites for {5 damage} a second for {3 s}.",
       icon: "paw",
       cooldown: 6,
       energyCost: 25,

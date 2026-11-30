@@ -108,7 +108,7 @@ export const lune: Champion = {
       kind: "groundAoe",
       id: "lune.maelstrom",
       name: "Maelstrom",
-      description: "Ultimate. Drags everyone within {3.5 m} to the point for {0.9 s}, then {26 damage} and [root] for {0.6 s}.",
+      description: "Ultimate. Drags everyone within {3.5 m} to the point for {0.9 s}, then {26 damage}, [root] for {0.6 s} and [silence] for {1 s}.",
       icon: "maelstrom",
       cooldown: 0,
       energyCost: 100,
@@ -118,7 +118,9 @@ export const lune: Champion = {
       radius: 3.5,
       delay: 0.9,
       drag: 4.5,
-      onHit: { damage: 26, status: [{ id: "root", duration: 0.6 }] },
+      // The tide closes over them: held for a moment and, a little longer, with no button to answer what she cashes in
+      // (a basic attack still works). Announced for more than a second, on the whole energy bar.
+      onHit: { damage: 26, status: [{ id: "root", duration: 0.6 }, { id: "silence", duration: 1 }] },
       color: "#8f73ff",
       sfx: { cast: "ult_cast", fire: "aoe_mark", hit: "meteor_impact" },
     },

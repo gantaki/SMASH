@@ -1,7 +1,7 @@
 // In-match HUD: score, clock, vitals, ability slots, centre message. Plain DOM, updated every frame.
 
-import { ABILITY_SLOTS, HEALTH_BLOCK, getChampion, richToPlain, rules, type AbilitySlot } from "@smash/content";
-import { statusStrength, type ChampionUnit, type MatchState } from "@smash/sim";
+import { ABILITY_SLOTS, HEALTH_BLOCK, STATUSES, getChampion, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
+import { abilityBlocker, statusStrength, type ChampionUnit, type MatchState } from "@smash/sim";
 import { ABILITY_ART } from "../ui/art.ts";
 import { ABILITY_ICONS, EX_KEY_LABEL, KEY_LABELS } from "../ui/icons.ts";
 
@@ -28,6 +28,8 @@ interface SlotView {
   el: HTMLElement;
   text: HTMLElement;
   last: string;
+  /** The status striking the slot through right now (its colour is on the element), or null. */
+  blocker: StatusId | null;
 }
 
 export class Hud {
@@ -84,7 +86,7 @@ export class Hud {
       </div>`;
     this.q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
     for (const el of root.querySelectorAll<HTMLElement>(".slot")) {
-      this.slots.set(el.dataset.slot as AbilitySlot, { el, text: el.querySelector<HTMLElement>(".cdt")!, last: "" });
+      this.slots.set(el.dataset.slot as AbilitySlot, { el, text: el.querySelector<HTMLElement>(".cdt")!, last: "", blocker: null });
     }
     const motes = document.createElement("span");
     motes.className = "motes";
@@ -170,6 +172,14 @@ export class Hud {
       view.el.classList.toggle("ready", slot === "ultimate" && full);
       view.el.classList.toggle("broke", !paid);
       view.el.classList.toggle("casting", me.cast?.slot === slot);
+      // A status forbids the button (a silence, a disarm, a ground, a stance): struck through in that status's colour,
+      // so a press that does nothing is explained before it is made.
+      const blocker = me.dead ? null : abilityBlocker(me, slot, a);
+      view.el.classList.toggle("blocked", !!blocker);
+      if (blocker !== view.blocker) {
+        if (blocker) view.el.style.setProperty("--bar", STATUSES[blocker].color);
+        view.blocker = blocker;
+      }
       const exReady = !!a.ex && cd <= 0 && me.energy >= (a.ex.energyCost ?? 0);
       view.el.classList.toggle("ex-ready", exReady);
       view.el.classList.toggle("ex-armed", exReady && exHeld);

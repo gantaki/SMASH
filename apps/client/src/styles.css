@@ -461,6 +461,21 @@ body,
     0 0 0 2px #fff,
     0 0 14px var(--c);
 }
+/* A status forbids the button (Hud.ts): its icon goes dark and a bar in that status's colour (--bar) strikes it through. */
+.slot.blocked img,
+.slot.blocked svg {
+  filter: saturate(0.15) brightness(0.45);
+}
+.slot.blocked::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  background: linear-gradient(to top right, transparent calc(50% - 2.5px), #1a0f0a calc(50% - 2.5px), var(--bar, #fff) calc(50% - 1.5px), var(--bar, #fff) calc(50% + 1.5px), #1a0f0a calc(50% + 2.5px), transparent calc(50% + 2.5px));
+  box-shadow: inset 0 0 0 2px var(--bar, #fff);
+  pointer-events: none;
+}
 /* The mark of a slot that has an EX version: dim until the EX can be paid for, bright while Shift is held. */
 .slot .exm {
   position: absolute;

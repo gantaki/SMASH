@@ -17,7 +17,7 @@ import {
 import { abilityOf, canAct, companionPushOf, isReady, kitAbility } from "./abilities.ts";
 import { breakable } from "./combat.ts";
 import { shoveOutcome } from "./preview.ts";
-import { abilityBlocked, hasStatus } from "./status.ts";
+import { abilityBlocked, blocked, hasStatus } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { blocker, clearLine, obstaclePenetration, polylineDistance, wallBehind } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
@@ -233,7 +233,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const acting = canAct(ctx, b);
   // The guard a bot raises against a hit it sees coming: a counter stance, or bracing.
   const counterSlot = findSlot(b, (a) => a.kind === "counter" || a.kind === "brace");
-  const mobilitySlot = hasStatus(b, "root") ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry");
+  const mobilitySlot = blocked(b, "mobility") ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry");
   const bristleSlot = findSlot(b, (a) => a.kind === "bristle");
   const bristle = bristleSlot ? kitAbility(b, bristleSlot) : undefined;
   // The EX stance answers with a shot that reaches a ranged attacker: paid for against one, below the cap.
@@ -311,7 +311,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     // A shove, a charge or a hook is coming: float through it.
     const moves =
       enemyAbility?.kind === "dash" || (enemyAbility && "onHit" in enemyAbility && (enemyAbility.onHit.knockback || enemyAbility.onHit.pull));
-    if (hoverSlot && acting && moves && d < 12 && p.cast.time < 0.2 && rng.next() < D.dodge * 0.5) return press(hoverSlot, p);
+    if (hoverSlot && acting && moves && !blocked(b, "mobility") && d < 12 && p.cast.time < 0.2 && rng.next() < D.dodge * 0.5) return press(hoverSlot, p);
   } else ai.castSeen = false;
   // A channel grinding away next to the bot: every tick of it into the quills is answered.
   if (bristleSlot && acting && p.channel && d < 4 && rng.next() < D.dodge * dt * 8) return press(bristleSlot, p);
@@ -483,7 +483,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const cmd = getChampion(b.champion).companion?.command;
     const launch = cmd?.kind === "post" ? cmd.launch : undefined;
     const rollA = launchSlot ? kitAbility(b, launchSlot) : undefined;
-    if (launchSlot && launch && rollA?.kind === "roll" && acting && sees && !pet.dead && pet.mode === "cover" && !hasStatus(b, "root")) {
+    if (launchSlot && launch && rollA?.kind === "roll" && acting && sees && !pet.dead && pet.mode === "cover" && !blocked(b, "mobility")) {
       const bx = pet.x - b.x;
       const bz = pet.z - b.z;
       const bd = Math.hypot(bx, bz);
@@ -503,7 +503,8 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const clear = !block;
   // Something that can be shot down stands in the way (a crate, a raised wall): shoot it.
   const shootable = !!block && breakable(block) && td < 12;
-  const controlled = hasStatus(p, "stun") || !!p.forced || !!p.cast || hasStatus(p, "root");
+  // Held where it stands, by whatever status does that (a stun, a root, a sleep), or busy with its own wind-up.
+  const controlled = blocked(p, "move") || !!p.forced || !!p.cast;
   // ---------- EX versions ----------
   // A quarter of the bar: spent when it buys a slam, or (below the cap, where the bar is not being kept for the
   // ultimate) what the base version cannot do at all. Only at the enemy champion: `block` is the line to the target.
@@ -527,14 +528,14 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           // Arrive just short of the enemy, on the bot's side of them: the blast throws them on, into what is behind.
           const kb = a.arrival?.onHit.knockback;
           const gap = b.radius + p.radius + EX_BLINK_GAP;
-          if (!kb || hasStatus(b, "root") || d < gap + 1 || d - gap > a.maxRange) break;
+          if (!kb || blocked(b, "mobility") || d < gap + 1 || d - gap > a.maxRange) break;
           if (shoveOutcome(state, p, nx, nz, kb.distance).slam && rng.next() < dt * 4 * D.rate) return press(slot, { x: p.x - nx * gap, z: p.z - nz * gap }, true);
           break;
         }
         case "dash": {
           // The longer charge, from where the base one does not reach.
           const base = kitAbility(b, slot);
-          if (base?.kind !== "dash" || hasStatus(b, "root") || d <= base.maxRange || d > a.maxRange - 0.5) break;
+          if (base?.kind !== "dash" || blocked(b, "mobility") || d <= base.maxRange || d > a.maxRange - 0.5) break;
           const carried = a.maxRange - d + a.carry.beyond;
           const slam = shoveOutcome(state, p, nx, nz, carried, true).slam;
           const lands = controlled || hasStatus(p, "slow");
@@ -608,7 +609,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       }
       case "leap": {
         // Gap closer for melee; ranged champions keep it for escapes.
-        if (ranged || !targetIsEnemy || hasStatus(b, "root")) break;
+        if (ranged || !targetIsEnemy || blocked(b, "mobility")) break;
         // A landing that throws: come down just short of the enemy, so that they go on the way the bot faces them,
         // into the wall behind them.
         const kb = a.landing.onHit.knockback;
@@ -626,7 +627,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         break;
       }
       case "scurry": {
-        if (ranged || !targetIsEnemy || hasStatus(b, "root")) break;
+        if (ranged || !targetIsEnemy || blocked(b, "mobility")) break;
         if (d > 4 && d < a.maxRange + 1.5 && rng.next() < dt * 1.4 * D.rate) {
           const onto = jump(slot, { x: p.x - nz * 1.5 * ai.strafe, z: p.z + nx * 1.5 * ai.strafe });
           if (onto) return onto;
@@ -636,7 +637,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       case "roll": {
         // It spins up in plain sight, so it lands on an enemy who cannot step aside, or it is a way in: the spin and
         // the roll are guarded, and it covers the ground a walk under fire would not.
-        if (!targetIsEnemy || hasStatus(b, "root") || !clear || d < 1.8 || d > a.maxRange + 1) break;
+        if (!targetIsEnemy || blocked(b, "mobility") || !clear || d < 1.8 || d > a.maxRange + 1) break;
         const shove = a.onHit.knockback ? a.onHit.knockback.distance / shoveWeight : 0;
         const lands = controlled || hasStatus(p, "slow");
         const chance = lands && wallBehind(state, b, p, shove) ? dt * 6 : lands ? dt * 1.5 * D.rate : d > 4.5 ? dt * 1.2 * D.rate : 0;
@@ -658,7 +659,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         return press(slot, { x: p.x + nx * 2.2, z: p.z + nz * 2.2 });
       }
       case "dash": {
-        if (!targetIsEnemy || hasStatus(b, "root") || d > a.maxRange || d < 1.6) break;
+        if (!targetIsEnemy || blocked(b, "mobility") || d > a.maxRange || d < 1.6) break;
         // The whole way: the charger stops where the charge ends, what it carries goes a little further.
         const run = a.maxRange;
         const carried = run - d + a.carry.beyond;

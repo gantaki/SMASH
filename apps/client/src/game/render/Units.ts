@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { getChampion, type Ability, type Champion } from "@smash/content";
 import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, type RGB } from "./gfx.ts";
+import { emitStatusMotes } from "./statusMotes.ts";
 import { abilityClip, characterModel, modelAnim, modelSwingAxis, type ModelAnim } from "./characters.ts";
 import { Animator } from "./animator.ts";
 import { addInk, inkMaterial, toon } from "./toon.ts";
@@ -53,6 +54,11 @@ const CLIP_STRIKE = 0.42;
 const CLIP_INSTANT = 0.55;
 const CLIP_MIN = 0.4;
 const CLIP_MAX = 1.3;
+/** Where a champion's head is, for what circles it (moon marks, status motes). */
+const HEAD_HEIGHT = 2.1;
+/** The same for a companion: one that walks, and one that flies (its body hangs at 1.8 m). */
+const COMPANION_HEAD = 1.2;
+const COMPANION_HEAD_FLYING = 2.2;
 const SLOW_A = rgb("#80ccff");
 const SLOW_B = rgb("#1a3380");
 const DUST_A = rgb("#cbb89a");
@@ -943,11 +949,13 @@ export class ChampionView {
     if (marks > 0 && Math.random() < dt * 9 * marks) {
       // Moon marks: motes circling the head, more of them with every stack.
       const ang = time * 4 + Math.random() * TAU;
-      particles.emit(pose.x + Math.cos(ang) * 0.55, 2.1, pose.z + Math.sin(ang) * 0.55, { spd: 0.2, vy: 0.3, col: MARK_A, col2: MARK_B, life: 0.4, size: 0.26 });
+      particles.emit(pose.x + Math.cos(ang) * 0.55, HEAD_HEIGHT, pose.z + Math.sin(ang) * 0.55, { spd: 0.2, vy: 0.3, col: MARK_A, col2: MARK_B, life: 0.4, size: 0.26 });
     }
     if (hasStatus(u, "slow") && Math.random() < dt * 14) {
       particles.emit(pose.x, 0.15, pose.z, { spd: 0.6, col: SLOW_A, col2: SLOW_B, life: 0.5, size: 0.3, jit: 1 });
     }
+    // Every status without a drawing of its own above: motes in its colour, where its row says (statusMotes.ts).
+    emitStatusMotes(particles, u, pose.x, pose.z, HEAD_HEIGHT, time, dt);
     if (u.roll && Math.random() < dt * (u.roll.phase === "go" ? 70 : 30)) {
       // Dust from under the ball.
       particles.emit(pose.x, 0.2, pose.z, { spd: 1.6, vy: 0.8, col: DUST_A, col2: DUST_B, life: 0.4, size: 0.4, jit: 0.5 });
@@ -1175,6 +1183,8 @@ export class CompanionView {
     this.bite = Math.max(0, this.bite - dt);
     this.root.position.set(pose.x, 0, pose.z);
     this.body.rotation.y = pose.face;
+    // A companion has no drawing of its own for any status: all it can be under show as motes (a stun and a slow too).
+    emitStatusMotes(this.particles, c, pose.x, pose.z, this.flying ? COMPANION_HEAD_FLYING : COMPANION_HEAD, time, dt, true);
     if (this.kind === "moon") {
       const pulling = c.mode === "well";
       this.body.position.y = 1.8 + Math.sin(time * 3 + this.seed) * 0.12;

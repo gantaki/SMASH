@@ -375,6 +375,14 @@ describe("arena", () => {
       expect(def.periodic !== undefined, id).toBe(def.tickInterval !== undefined);
       // Fading and "strongest at this moment" only make sense for a strength.
       if (def.stacking === "strongest") expect(def.amount, id).toBeDefined();
+      // "The one with more left to give" is for what gives over time: a status on a clock.
+      if (def.stacking === "most") expect(def.tickInterval, id).toBeDefined();
+      // What a status changes on its unit (speed, damage) it changes by a fraction.
+      if (def.modifies) expect(def.amount, id).toBe("fraction");
+      // What its time running out does, it does with its amount.
+      if (def.onExpire === "damage") expect(def.amount, id).toBe("damage");
+      // A status that walks its unit is for champions: a companion goes where its owner sends it.
+      if (def.walks) expect(def.companions, id).toBeFalsy();
       // A friendly status never takes anything away from its own unit, except a stance (floating cannot cast).
       if (def.category === "buff") expect(Object.values(def.blocks).some(Boolean), id).toBe(false);
     }
@@ -399,9 +407,12 @@ describe("arena", () => {
     expect(new Set(defs.map((d) => d.color)).size).toBe(defs.length);
     for (const id of STATUS_IDS) {
       const def = STATUSES[id];
-      // Losing control of the champion always takes the slot from what only lingers, and nothing takes it from a stun.
+      // Losing control of the champion always takes the slot from what only lingers.
       if (def.category === "control" && Object.values(def.blocks).some(Boolean)) expect(def.rank, id).toBeGreaterThanOrEqual(3);
-      if (id !== "stun") expect(def.rank, id).toBeLessThan(STATUSES.stun.rank);
+      // The top rank is for a unit that can do nothing of its own (it cannot act, and does not walk where it wants):
+      // a stun, a sleep, a fear. Nothing else takes the slot from those.
+      const helpless = !!def.blocks.abilities && !!def.blocks.basic && def.category === "control" && (!!def.blocks.move || !!def.walks);
+      expect(def.rank === STATUSES.stun.rank, id).toBe(helpless);
     }
   });
 });

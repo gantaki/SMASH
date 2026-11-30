@@ -1,8 +1,11 @@
 // Status effects: every timed condition a unit can be under, in one table.
 // The sim reads only this table to decide who can receive a status, how a second application combines with the
 // first, and what it stops the unit from doing (packages/sim/src/status.ts). The client reads only this table to
-// decide how it reads over the unit (`label`, `color`, `rank`). A new status is a row here; only one that does
-// something the flags below cannot say (a speed change, hiding from sight) needs a line of sim code.
+// decide how it reads over the unit (`label`, `color`, `rank`, `mote`). A new status is a row here; only one that does
+// something the fields below cannot say (hiding from sight, spending stacks) needs a line of sim code. What the fields
+// can say: what it stops (`blocks`, `interrupts`), what its strength changes (`modifies`), what it does on a clock
+// (`periodic`) or when its time is up (`onExpire`), what ends it early (`breaksOnDamage`) and where it walks its unit
+// (`walks`). See docs/adr/0014-status-modifiers-and-hooks.md.
 //
 // Forced movement (knockback, pull) is not a status: it is a movement with a direction, see OnHit.
 
@@ -14,11 +17,17 @@ export type StatusId =
   | "silence"
   | "disarm"
   | "slow"
+  | "ground"
+  | "sleep"
+  | "fear"
   // debuffs: an enemy does it to you; only invulnerable keeps them off
   | "burn"
   | "revealed"
   | "mark"
   | "quills"
+  | "blind"
+  | "weaken"
+  | "doom"
   // buffs: you (or an ally) do it to yourself
   | "haste"
   | "regen"
@@ -46,18 +55,31 @@ export type StatusCategory = "control" | "debuff" | "buff" | "stance";
  * - longest: the duration becomes the longer of the two (stun, root). `amount` is not used.
  * - strongest: the stronger one *at this moment* wins (a fading status counts at its current strength). An equal flat
  *   one keeps whichever lasts longer. So a light snare never replaces a heavy slow.
- * - replace: the new one replaces the old one entirely (burn, shield).
+ * - most: the one with more left to give stays (`amount` × seconds left), and the clock of its ticks is not reset. For
+ *   what acts over time (burn, regen): a small burn never puts a big one out, a big one always takes over, and putting
+ *   it on again and again (a puddle) never holds a tick back.
+ * - replace: the new one replaces the old one entirely (a shield, a count of stacks).
  */
-export type StatusStacking = "longest" | "strongest" | "replace";
+export type StatusStacking = "longest" | "strongest" | "most" | "replace";
+
+/**
+ * What a status's strength can change on its unit. `amount` is then a fraction: "less" multiplies by (1 − amount),
+ * "more" by (1 + amount). Statuses that change the same thing multiply (packages/sim/src/status.ts statFactor).
+ * - moveSpeed: how fast it walks (slow, haste).
+ * - damageTaken: what every hit takes off it (guard).
+ * - damageDealt: what its own direct hits take off others (weaken). What already burns, burns as it did.
+ */
+export type StatusStat = "moveSpeed" | "damageTaken" | "damageDealt";
 
 /**
  * How much a status matters to whoever is looking at the unit. There is one slot for a status over a health bar
  * (apps/client/src/game/render/statusTags.ts): it shows the status of the highest rank, and among equals the one that
  * ends soonest, so a short status cuts in ahead of a long one and gives the slot back when it is over.
- * - 4: the unit can do nothing (stun).
- * - 3: what the unit can do, or what hitting it does, is different right now (silence, root, disarm; invulnerable,
- *   unstoppable, a guard, a counter, a bristle).
- * - 2: worth knowing while nothing of rank 3 is going on (a mark and its stacks, an empowered strike, a veil, a float).
+ * - 4: the unit can do nothing of its own (stun, sleep, fear).
+ * - 3: what the unit can do, or what hitting it does, is different right now (silence, root, disarm, ground, blind,
+ *   weaken; invulnerable, unstoppable, a guard, a counter, a bristle).
+ * - 2: worth knowing while nothing of rank 3 is going on (a mark and its stacks, an empowered strike, a veil, a float,
+ *   a doom counting down).
  * - 1: what lingers in the background (slow, burn, haste, regen).
  * - 0: no tag; it is drawn elsewhere (a shield, on the health bar itself).
  */
@@ -74,7 +96,7 @@ export const LABEL_MAX_LETTERS_HARD = 7;
 export interface StatusBlocks {
   /** Walking. Forced movement (knockback, pull, a charge carrying it) still moves it. */
   move?: boolean;
-  /** Mobility abilities (blink, leap, dash, scurry, roll). */
+  /** Mobility abilities (blink, leap, dash, scurry, roll, flight). */
   mobility?: boolean;
   /** Every ability except the basic attack, the companion command included. */
   abilities?: boolean;
@@ -88,8 +110,10 @@ export interface StatusDef {
   category: StatusCategory;
   stacking: StatusStacking;
   /** What `amount` means, when the status uses it. */
-  amount?: "fraction" | "perSecond" | "absorb" | "stacks";
+  amount?: "fraction" | "perSecond" | "absorb" | "stacks" | "meters" | "damage";
   blocks: StatusBlocks;
+  /** What its strength changes on the unit, and which way; see StatusStat. Needs `amount: "fraction"`. */
+  modifies?: Partial<Record<StatusStat, "less" | "more">>;
   /**
    * Putting it on stops what it blocks that is already under way: a wind-up in a blocked slot, a ground dash (if it
    * blocks moving), a channel that can be stopped (if it blocks abilities). Without it (a root) what has started finishes.
@@ -101,6 +125,21 @@ export interface StatusDef {
   tickInterval?: number;
   /** What a tick does with `amount`: damage credited to the status's source (it does not give a veil away), or healing. */
   periodic?: "damage" | "heal";
+  /** Any damage the unit takes ends it (a sleep). The hit that put it on has already landed, and does not. */
+  breaksOnDamage?: boolean;
+  /** What happens when its time runs out, and only then (not when it is cleansed): `amount` damage, credited to its source. */
+  onExpire?: "damage";
+  /**
+   * The unit walks by itself while under it, at its own speed, whatever its player wants: away from the champion that
+   * put it on. Only for champions (a companion goes where its owner sends it).
+   */
+  walks?: "away";
+  /**
+   * Where the model shows it, as motes in the status's colour: the fallback for a status that has no drawing of its
+   * own on the model (flames, stars, a bubble: apps/client/src/game/render/Units.ts). A status that another can take
+   * the tag from needs one or the other.
+   */
+  mote?: "feet" | "body" | "head";
   /**
    * The tag over the unit's health bar, shown in capitals: one short word, the bare name of the thing ("stun", not
    * "stunned"), at most LABEL_MAX_LETTERS letters. Ability descriptions name a status by its id, `[stun]`, and show this word (rich.ts).
@@ -115,18 +154,24 @@ export interface StatusDef {
 export const STATUSES: Record<StatusId, StatusDef> = {
   stun: { category: "control", stacking: "longest", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, companions: true, label: "stun", color: "#ffd23f", rank: 4 },
   /** Cannot walk or use mobility, can still cast. */
-  root: { category: "control", stacking: "longest", blocks: { move: true, mobility: true }, companions: true, label: "root", color: "#9be564", rank: 3 },
+  root: { category: "control", stacking: "longest", blocks: { move: true, mobility: true }, companions: true, mote: "feet", label: "root", color: "#9be564", rank: 3 },
   /** Cannot use abilities; can walk and use the basic attack. Not for companions: what they do is their owner's command. */
-  silence: { category: "control", stacking: "longest", blocks: { abilities: true }, interrupts: true, label: "mute", color: "#d98cff", rank: 3 },
+  silence: { category: "control", stacking: "longest", blocks: { abilities: true }, interrupts: true, mote: "head", label: "mute", color: "#d98cff", rank: 3 },
   /** Cannot use the basic attack. A companion cannot bite or shoot. */
-  disarm: { category: "control", stacking: "longest", blocks: { basic: true }, interrupts: true, companions: true, label: "disarm", color: "#b9c8dc", rank: 3 },
+  disarm: { category: "control", stacking: "longest", blocks: { basic: true }, interrupts: true, companions: true, mote: "body", label: "disarm", color: "#b9c8dc", rank: 3 },
   /** Move speed × (1 − amount). `fading`: wears off linearly. */
-  slow: { category: "control", stacking: "strongest", amount: "fraction", blocks: {}, companions: true, label: "slow", color: "#80ccff", rank: 1 },
+  slow: { category: "control", stacking: "strongest", amount: "fraction", modifies: { moveSpeed: "less" }, blocks: {}, companions: true, label: "slow", color: "#80ccff", rank: 1 },
+  /** Cannot use mobility (blink, leap, dash, scurry, roll, flight); walks, attacks and casts as ever. What has started finishes. */
+  ground: { category: "control", stacking: "longest", blocks: { mobility: true }, mote: "feet", label: "ground", color: "#d2a679", rank: 3 },
+  /** A stun that any damage ends: nothing can be done under it, and the first hit (or a burn's tick) wakes the unit. */
+  sleep: { category: "control", stacking: "longest", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, breaksOnDamage: true, companions: true, mote: "head", label: "sleep", color: "#5f6fd9", rank: 4 },
+  /** Walks away from the champion that put it on, and can do nothing else: no abilities, no basic attack, no aiming. */
+  fear: { category: "control", stacking: "longest", blocks: { mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, walks: "away", mote: "head", label: "fear", color: "#39c6d6", rank: 4 },
 
   /** Takes `amount` damage per second, in ticks. Does not give a veiled champion away. */
-  burn: { category: "debuff", stacking: "replace", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "damage", label: "burn", color: "#ff8a3d", rank: 1 },
+  burn: { category: "debuff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "damage", label: "burn", color: "#ff8a3d", rank: 1 },
   /** Seen by the enemy through the fog of war and through a veil. */
-  revealed: { category: "debuff", stacking: "longest", blocks: {}, companions: true, label: "reveal", color: "#f4f0dc", rank: 2 },
+  revealed: { category: "debuff", stacking: "longest", blocks: {}, companions: true, mote: "head", label: "reveal", color: "#f4f0dc", rank: 2 },
   /**
    * OnHit.mark: `amount` stacks left by `source`'s hits. That champion's next blow without a mark of its own spends
    * them for the mark's burstDamage each (packages/sim/src/status.ts addMark / spendMarks). Not for companions.
@@ -139,24 +184,36 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * drives them in and spends them (packages/sim/src/status.ts addBarbs, combat.ts slam). Not for companions.
    */
   quills: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, label: "quill", color: "#e455c8", rank: 2 },
+  /**
+   * Sees no further than `amount` meters: beyond that the fog of war hides everything from this unit's eyes, line of
+   * sight or not (packages/sim/src/vision.ts). Its team's other eyes (a companion, an ally) see as ever.
+   */
+  blind: { category: "debuff", stacking: "replace", amount: "meters", blocks: {}, companions: true, mote: "head", label: "blind", color: "#8a93a6", rank: 3 },
+  /** Its direct hits take `amount` (a fraction) less off. Burns, zones and slams it has already caused are not changed. */
+  weaken: { category: "debuff", stacking: "strongest", amount: "fraction", modifies: { damageDealt: "less" }, blocks: {}, companions: true, mote: "body", label: "weak", color: "#a8b56a", rank: 3 },
+  /**
+   * When its time runs out: `amount` damage, credited to whoever put it on. Cleansed in time, it does nothing. A
+   * heavier one takes over with its own time; a lighter one changes nothing.
+   */
+  doom: { category: "debuff", stacking: "strongest", amount: "damage", blocks: {}, onExpire: "damage", mote: "head", label: "doom", color: "#e0424a", rank: 2 },
 
   /** Move speed × (1 + amount). `fading`: wears off linearly. */
-  haste: { category: "buff", stacking: "strongest", amount: "fraction", blocks: {}, companions: true, label: "haste", color: "#c6f36b", rank: 1 },
+  haste: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { moveSpeed: "more" }, blocks: {}, companions: true, mote: "feet", label: "haste", color: "#c6f36b", rank: 1 },
   /** Heals `amount` per second, in ticks. */
-  regen: { category: "buff", stacking: "replace", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "heal", label: "regen", color: "#7dffa0", rank: 1 },
+  regen: { category: "buff", stacking: "most", amount: "perSecond", blocks: {}, tickInterval: 0.5, periodic: "heal", mote: "body", label: "regen", color: "#7dffa0", rank: 1 },
   /** Absorbs up to `amount` damage; gone when used up or when the time runs out. */
   shield: { category: "buff", stacking: "replace", amount: "absorb", blocks: {}, label: "shield", color: "#ffffff", rank: 0 },
   /** The next empowered strike (a cone's `empoweredOnHit`) is ready. */
   empowered: { category: "buff", stacking: "replace", blocks: {}, label: "power", color: "#ffe066", rank: 2 },
   /** Ignores control: stun, root, silence, disarm, slow, knockback, pull. */
-  unstoppable: { category: "buff", stacking: "longest", blocks: {}, companions: true, label: "steady", color: "#ff9457", rank: 3 },
+  unstoppable: { category: "buff", stacking: "longest", blocks: {}, companions: true, mote: "feet", label: "steady", color: "#ff9457", rank: 3 },
   /** Takes no damage, no control and no debuffs. */
   invulnerable: { category: "buff", stacking: "longest", blocks: {}, companions: true, label: "immune", color: "#e6f0ff", rank: 3 },
   /**
    * Damage reduction: every hit takes `amount` (a fraction) less off, whatever it is and wherever it comes from
    * (packages/sim/src/status.ts damageTaken). Control and forced movement are not damage: a shove still shoves.
    */
-  guard: { category: "buff", stacking: "strongest", amount: "fraction", blocks: {}, companions: true, label: "guard", color: "#7fa8ff", rank: 3 },
+  guard: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { damageTaken: "less" }, blocks: {}, companions: true, label: "guard", color: "#7fa8ff", rank: 3 },
 
   /** CounterAbility: the next direct hit is negated and punished. Moves at the ability's moveMultiplier. */
   counter: { category: "stance", stacking: "replace", blocks: {}, label: "parry", color: "#4fe3c1", rank: 3 },
@@ -179,7 +236,10 @@ export interface StatusSpec {
   id: StatusId;
   /** Seconds. */
   duration: number;
-  /** See StatusDef.amount: a fraction for slow, haste and guard, per second for burn and regen, health for a shield, a count for a mark. */
+  /**
+   * See StatusDef.amount: a fraction for slow, haste, guard and weaken, per second for burn and regen, health for a
+   * shield, a count for a mark, meters for a blind (how far it still sees), damage for a doom.
+   */
   amount?: number;
   /** Wears off linearly from `amount` to nothing over the duration (slow, haste, guard). */
   fading?: boolean;
