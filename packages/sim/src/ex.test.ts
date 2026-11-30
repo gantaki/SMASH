@@ -229,6 +229,39 @@ describe("the six EX abilities", () => {
     expect(o.a.x).toBeCloseTo(-6);
   });
 
+  it("Cairn, Landslide: from where the Ram falls short it catches the enemy and carries them into the wall", () => {
+    // Eight meters from her, and she stands 1.4 m in front of the wall at x = 8.
+    const s = scene("cairn");
+    place(s.a, -2, 2);
+    place(s.b, 6, 2);
+    s.a.energy = cost;
+    s.press(0, "mobility", 7, 2, true);
+    const ev = s.run(1.5);
+    expect(of(ev, "dashHit")).toHaveLength(1);
+    expect(of(ev, "slam").filter((e) => e.unit === s.b.id)).toHaveLength(1);
+
+    const o = scene("cairn");
+    place(o.a, -2, 2);
+    place(o.b, 6, 2);
+    o.press(0, "mobility", 7, 2);
+    const plain = o.run(1.5);
+    expect(of(plain, "dashHit")).toHaveLength(0);
+    expect(of(plain, "slam")).toHaveLength(0);
+  });
+
+  it("Lune, Undertow: a body dragged back into something the wave cleared is slammed into it", () => {
+    // Along x = 5.3 the wave (r 0.5) clears the crate at (4, 0); a body (r 0.7) pulled back past it does not.
+    const s = scene("lune", "grakk");
+    place(s.a, 5.3, -4);
+    place(s.b, 5.3, 1.6);
+    s.a.energy = cost;
+    s.press(0, "secondary", 5.3, 1.6, true);
+    const ev = s.run(1.2);
+    expect(of(ev, "slam").filter((e) => e.unit === s.b.id)).toHaveLength(1);
+    expect(s.b.z).toBeLessThan(1.6);
+    expect(s.b.z).toBeGreaterThan(0);
+  });
+
   it("Lune, Undertow: the wave pulls the target back along its flight, by the shove's distance over their weight, never past her", () => {
     const ebb = lune.abilities.secondary!;
     const kb = ebb.ex!.kind === "projectile" ? ebb.ex!.onHit.knockback! : null;

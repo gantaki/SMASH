@@ -48,7 +48,8 @@ function abilityCost(a: Ability): string | null {
 function useShiftHeld(): boolean {
   const [held, setHeld] = useState(false);
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => setHeld(e.shiftKey);
+    // Typing a capital letter in a field (the room code) is not asking to see the EX versions.
+    const onKey = (e: KeyboardEvent) => setHeld(e.shiftKey && !(e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement));
     const off = () => setHeld(false);
     window.addEventListener("keydown", onKey);
     window.addEventListener("keyup", onKey);
@@ -176,7 +177,6 @@ export function Menu(p: Props) {
                         className="tile"
                         aria-pressed={v === shown}
                         aria-label={`${v.name}, ${a.ex && shift ? `${EX_KEY_LABEL} + ` : ""}${KEY_LABELS[s]}`}
-                        title={a.ex ? `Hold ${EX_KEY_LABEL}: ${a.ex.name}, its EX version` : undefined}
                         style={{ "--c": v.color } as React.CSSProperties}
                         onPointerEnter={() => setSlot(s)}
                         onFocus={() => setSlot(s)}
