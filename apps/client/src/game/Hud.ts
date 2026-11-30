@@ -1,9 +1,13 @@
-// In-match HUD: score, clock, vitals, ability slots, centre message. Plain DOM, updated every frame.
+// In-match HUD: round wins and clock, the two teams' frames (portrait, health, an ally's energy), ability slots,
+// centre message. A champion's own health and energy are read over its head (Overlay.ts), as in Battlerite: there is
+// no bar at the bottom of the screen. Plain DOM, updated every frame.
 
-import { ABILITY_SLOTS, HEALTH_BLOCK, STATUSES, getChampion, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
-import { abilityBlocker, statusStrength, type ChampionUnit, type MatchState } from "@smash/sim";
-import { ABILITY_ART } from "../ui/art.ts";
-import { ABILITY_ICONS, EX_KEY_LABEL, KEY_LABELS } from "../ui/icons.ts";
+import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
+import { abilityBlocker, centerIncome, statusStrength, type ChampionUnit, type MatchState } from "@smash/sim";
+import { ABILITY_ART, TILES } from "../ui/art.ts";
+import { BlockBar } from "./render/blockBar.ts";
+import { unitTag } from "./render/statusTags.ts";
+import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL, KEY_LABELS } from "../ui/icons.ts";
 import { hotRound } from "./render/Overlay.ts";
 
 /**
@@ -21,6 +25,8 @@ const MOTES: readonly [x: number, y: number, dx: number, size: number, time: num
   [38, 4, -4, 5, 2.6, 1.9],
   [64, 4, 4, 5, 2.4, 1.1],
 ];
+/** The edge of the screen goes red while the viewer's champion is at or below this share of its health: there is no health bar at the bottom to catch the eye. */
+const LOW_HEALTH = 0.25;
 /** Sparks thrown out of the slot the moment the bar fills, and how long they live (ms; `spark` in styles.css). */
 const BURST_SPARKS = 14;
 const BURST_MS = 700;
@@ -34,9 +40,30 @@ interface SlotView {
   ammoShown: number;
   /** The status striking the slot through right now (its colour is on the element), or null. */
   blocker: StatusId | null;
+  /** What a press would cost, as plates over the slot (one per command's cost), and the cost they were cut for. */
+  costEl: HTMLElement | null;
+  cost: BlockBar | null;
+  price: number;
 }
 
+/** One champion's frame at the side of the screen: what is in the DOM now, so a frame writes only what changed. */
+interface Frame {
+  id: number;
+  el: HTMLElement;
+  health: BlockBar;
+  /** Allies only: the enemy's bar is not the viewer's to plan with at a glance (it is over their head). */
+  energy: BlockBar | null;
+  num: HTMLElement;
+  shown: string;
+  /** A team-mate's status tag under its portrait (team fights; the viewer's own is over its champion). */
+  tag: HTMLElement | null;
+  tagShown: string;
+}
+
+const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
 export class Hud {
+  private readonly frames: Frame[] = [];
   private readonly slots = new Map<AbilitySlot, SlotView>();
   private readonly q: <T extends HTMLElement = HTMLElement>(s: string) => T;
   private messageTime = 0;
@@ -52,11 +79,29 @@ export class Hud {
     enemy: ChampionUnit,
     private readonly training: boolean,
     private readonly online = false,
-    /** Names for the two sides of the scoreboard (2v2); by default the two champions. */
-    sides?: [string, string],
+    /** Every champion of the match: each gets a frame, the viewer's team on the left (the viewer first), the other on the right. */
+    champs: readonly ChampionUnit[] = [me, enemy],
   ) {
     const champ = getChampion(me.champion);
-    const foe = getChampion(enemy.champion);
+    // A team fight (2v2): the scoreboard also shows each team's health as a whole, and a mate's frame its status.
+    const teams = champs.filter((u) => u.team === me.team).length > 1;
+    const frameHtml = (u: ChampionUnit): string => {
+      const c = getChampion(u.champion);
+      const ally = u.team === me.team;
+      const tile = TILES[u.champion];
+      const face = tile ? `<img src="${tile}" alt="" draggable="false">` : `<svg viewBox="0 0 48 48" aria-hidden="true">${CHAMPION_EMBLEMS[u.champion] ?? ""}</svg>`;
+      const name = esc(c.name) + (u.controller === "bot" ? " · bot" : "");
+      return `<div class="frame${u.id === me.id ? " you" : ""}" data-unit="${u.id}">
+        <b>${name}</b><div class="face">${face}</div>${teams && ally && u.id !== me.id ? `<em class="st" hidden></em>` : ""}
+        <div class="fhp"><div class="blks"></div><span></span></div>${ally ? `<div class="fen"><div class="blks"></div></div>` : ""}</div>`;
+    };
+    const team = (mine: boolean): string =>
+      champs
+        // The training dummy gets no frame: the range's own panel stands on that side and shows what it takes.
+        .filter((u) => (u.team === me.team) === mine && u.controller !== "dummy")
+        .sort((a, b) => Number(b.id === me.id) - Number(a.id === me.id))
+        .map(frameHtml)
+        .join("");
     const slotHtml = ABILITY_SLOTS.filter((s) => champ.abilities[s])
       .map((s) => {
         const a = champ.abilities[s]!;
@@ -66,34 +111,61 @@ export class Hud {
         // A slot with an EX version carries its mark; it lights up when the EX can be paid for.
         const ex = a.ex ? `<b class="exm">EX</b>` : "";
         const exTitle = a.ex ? `&#10;${EX_KEY_LABEL} + ${KEY_LABELS[s]}: ${a.ex.name} (${a.ex.energyCost} energy): ${richToPlain(a.ex.description)}` : "";
+        // What the button costs is drawn over it as plates of the energy bar (one for a command or an EX, four for the ultimate).
+        const cost = a.energyCost || a.ex?.energyCost ? `<span class="cost" hidden></span>` : "";
         // A drum shows its rounds in the slot, as over the champion's head.
         const mag = a.kind === "projectile" ? a.magazine : undefined;
         const ammo = mag ? `<span class="ammo">${Array.from({ length: mag.rounds }, (_, i) => `<i${hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("")}</span>` : "";
         return `<div class="slot${tier}" data-slot="${s}" style="--c:${a.color}" title="${a.name}: ${richToPlain(a.description)}${exTitle}">
-          ${icon}<i class="cdv"></i><span class="cdt"></span>${ammo}${ex}<kbd>${KEY_LABELS[s]}</kbd></div>`;
+          ${icon}<i class="cdv"></i><span class="cdt"></span>${ammo}${ex}${cost}<kbd>${KEY_LABELS[s]}</kbd></div>`;
       })
       .join("");
     const hint = online
       ? `${EX_KEY_LABEL} + key EX · C cancel wind-up · Esc or P menu · M sound · Enter chat · <span class="net-ping">P2P</span>`
       : `${EX_KEY_LABEL} + key EX · C cancel wind-up · Esc or P pause · M sound · Enter chat`;
     root.innerHTML = `
+      <div class="hurt"></div>
       <div class="top">
-        <div class="side me"><b>${sides ? sides[0] : champ.name}</b><span class="pips" data-team="${me.team}"></span></div>
+        ${teams ? `<div class="tsum me" data-team="${me.team}"><i></i><span></span></div>` : ""}
+        <div class="side me"><span class="pips" data-team="${me.team}"></span></div>
         <div class="mid"><div class="rnd"></div><div class="clock">0:00</div></div>
-        <div class="side foe"><span class="pips" data-team="${enemy.team}"></span><b>${sides ? sides[1] : foe.name + (enemy.controller === "bot" ? " · bot" : "")}</b></div>
+        <div class="side foe"><span class="pips" data-team="${enemy.team}"></span></div>
+        ${teams ? `<div class="tsum foe" data-team="${enemy.team}"><i></i><span></span></div>` : ""}
       </div>
+      <div class="team me">${team(true)}</div>
+      <div class="team foe">${team(false)}</div>
       <div class="msg"></div>
       <div class="dock">
-        <div class="vitals">
-          <div class="vbar hp"><i></i><em></em><span></span></div>
-          <div class="vbar en" style="--parts:${rules.energy.max / rules.energy.commandCost}"><i></i></div>
-        </div>
         <div class="slots">${slotHtml}</div>
         <div class="hint">${hint}</div>
       </div>`;
     this.q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    for (const el of root.querySelectorAll<HTMLElement>(".frame")) {
+      const en = el.querySelector<HTMLElement>(".fen .blks");
+      this.frames.push({
+        id: Number(el.dataset.unit),
+        el,
+        health: new BlockBar(el.querySelector<HTMLElement>(".fhp .blks")!, true),
+        energy: en ? new BlockBar(en, false) : null,
+        num: el.querySelector<HTMLElement>(".fhp span")!,
+        shown: "",
+        tag: el.querySelector<HTMLElement>(".st"),
+        tagShown: "",
+      });
+    }
     for (const el of root.querySelectorAll<HTMLElement>(".slot")) {
-      this.slots.set(el.dataset.slot as AbilitySlot, { el, text: el.querySelector<HTMLElement>(".cdt")!, last: "", blocker: null, ammo: [...el.querySelectorAll<HTMLElement>(".ammo i")], ammoShown: -1 });
+      const costEl = el.querySelector<HTMLElement>(".cost");
+      this.slots.set(el.dataset.slot as AbilitySlot, {
+        el,
+        text: el.querySelector<HTMLElement>(".cdt")!,
+        last: "",
+        blocker: null,
+        costEl,
+        cost: costEl ? new BlockBar(costEl, false) : null,
+        price: -1,
+        ammo: [...el.querySelectorAll<HTMLElement>(".ammo i")],
+        ammoShown: -1,
+      });
     }
     const motes = document.createElement("span");
     motes.className = "motes";
@@ -130,27 +202,59 @@ export class Hud {
     this.messageTime = seconds;
   }
 
-  /** The amount (max health, or health + shield) the health bar's blocks were cut for. */
-  private cutFor = 0;
 
   /** `exHeld`: the EX modifier is down, so the slots that would play their EX version show it. */
   update(state: MatchState, me: ChampionUnit, dt: number, exHeld = false): void {
     const champ = getChampion(me.champion);
-    // As over the units (Overlay.ts): a shield is a white stretch after the health, and the bar stands for both when they do not fit.
-    const shield = statusStrength(me, "shield");
-    const whole = Math.max(me.maxHp, me.hp + shield);
-    this.q(".vbar.hp i").style.width = `${(me.hp / whole) * 100}%`;
-    const sh = this.q(".vbar.hp em");
-    sh.style.left = `${(me.hp / whole) * 100}%`;
-    sh.style.width = `${(shield / whole) * 100}%`;
-    if (whole !== this.cutFor) {
-      this.q(".vbar.hp").style.setProperty("--blk", `${(HEALTH_BLOCK / whole) * 100}%`);
-      this.cutFor = whole;
+    // The frames: the same bars as over the units (Overlay.ts), with the health as a number. A fallen champion's
+    // frame goes dark. An enemy's health is shown here even while the fog hides the enemy: the frame says how the
+    // round stands, not where anyone is.
+    for (const f of this.frames) {
+      const u = state.units.find((x) => x.id === f.id);
+      if (u?.kind !== "champion") continue;
+      f.health.update(u.hp, statusStrength(u, "shield"), u.maxHp, healthBlocks(u.maxHp));
+      const shown = u.dead ? "" : String(Math.ceil(u.hp));
+      if (shown !== f.shown) {
+        f.num.textContent = shown;
+        f.shown = shown;
+      }
+      f.el.classList.toggle("dead", u.dead);
+      if (f.tag) {
+        const tag = u.dead ? null : unitTag(u);
+        const key = tag ? `${tag.text}|${tag.color}` : "";
+        if (key !== f.tagShown) {
+          f.tag.hidden = !tag;
+          f.tag.textContent = tag?.text ?? "";
+          if (tag) f.tag.style.color = tag.color;
+          f.tagShown = key;
+        }
+      }
+      if (!f.energy) continue;
+      f.energy.update(u.energy, 0, rules.energy.max, rules.energy.max / rules.energy.commandCost);
+      const charged = u.energy >= rules.energy.max;
+      f.el.classList.toggle("full", charged);
+      // Charging on the dais (rules.energy.center): the bar is lit a little for as long as it lasts.
+      f.el.classList.toggle("charging", !charged && !u.dead && centerIncome(state, u) > 0);
     }
-    this.q(".vbar.hp span").textContent = `${Math.ceil(me.hp)} / ${me.maxHp}${statusStrength(me, "shield") > 0 ? `  +${Math.ceil(statusStrength(me, "shield"))} shield` : ""}`;
+    // Each team's health as a whole, beside its round wins (team fights only: in a duel it is the frame's own bar).
+    for (const el of this.root.querySelectorAll<HTMLElement>(".tsum")) {
+      let hp = 0;
+      let max = 0;
+      for (const u of state.units) {
+        if (u.kind !== "champion" || u.team !== Number(el.dataset.team)) continue;
+        hp += u.dead ? 0 : u.hp;
+        max += u.maxHp;
+      }
+      const share = `${Math.round((hp / (max || 1)) * 100)}%`;
+      if (el.dataset.shown !== share) {
+        el.dataset.shown = share;
+        (el.firstElementChild as HTMLElement).style.width = share;
+        el.lastElementChild!.textContent = share;
+      }
+    }
+    // Nearly dead: the edge of the screen says so, wherever the eyes are.
+    this.q(".hurt").classList.toggle("on", state.phase === "fight" && !me.dead && me.hp <= me.maxHp * LOW_HEALTH);
     const full = me.energy >= rules.energy.max;
-    this.q(".vbar.en i").style.width = `${(me.energy / rules.energy.max) * 100}%`;
-    this.q(".vbar.en").classList.toggle("full", full);
     if (full && !this.wasFull) {
       this.burst();
       this.onEnergyFull?.();
@@ -188,6 +292,21 @@ export class Hud {
       if (blocker !== view.blocker) {
         if (blocker) view.el.style.setProperty("--bar", STATUSES[blocker].color);
         view.blocker = blocker;
+      }
+      // What a press would cost right now: the button's own cost, or its EX version's while the modifier is held.
+      // One plate for each part of the energy bar it takes, filling as the energy comes in; the ultimate's four are
+      // the whole bar, so they are also where the player reads their energy among the buttons.
+      if (view.cost && view.costEl) {
+        const price = (exHeld && a.ex ? a.ex.energyCost : a.energyCost) ?? 0;
+        if (price !== view.price) {
+          view.costEl.hidden = price <= 0;
+          view.costEl.style.setProperty("--n", String(Math.max(1, Math.round(price / rules.energy.commandCost))));
+          view.price = price;
+        }
+        if (price > 0) {
+          view.cost.update(Math.min(me.energy, price), 0, price, Math.max(1, Math.round(price / rules.energy.commandCost)));
+          view.costEl.classList.toggle("paid", me.energy >= price);
+        }
       }
       const exReady = !!a.ex && cd <= 0 && me.energy >= (a.ex.energyCost ?? 0);
       view.el.classList.toggle("ex-ready", exReady);

@@ -11,16 +11,17 @@ export const arena: ArenaConfig = {
   ],
   spawnSpread: 5,
   // Point-symmetric for fairness. Six concrete walls shape the arena and cut sight (fog of war): two beside the
-  // middle, four slanted across the diagonals. Wood is only a low barrier in front of each spawn.
+  // middle, four slanted across the diagonals; 0.7 m thick, as thin as a wall that still reads as one from above
+  // (1.2 m looked like a block). Wood is only a low barrier in front of each spawn, and it breaks.
   obstacles: [
-    { kind: "concrete", x: 8, z: 0, halfWidth: 3, halfDepth: 0.6, rotDeg: 90 },
-    { kind: "concrete", x: -8, z: 0, halfWidth: 3, halfDepth: 0.6, rotDeg: 90 },
-    { kind: "concrete", x: 9.5, z: 9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: -45 },
-    { kind: "concrete", x: -9.5, z: -9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: -45 },
-    { kind: "concrete", x: -9.5, z: 9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: 45 },
-    { kind: "concrete", x: 9.5, z: -9.5, halfWidth: 3, halfDepth: 0.6, rotDeg: 45 },
-    { kind: "wood", x: 0, z: 6.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0 },
-    { kind: "wood", x: 0, z: -6.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0 },
+    { kind: "concrete", x: 8, z: 0, halfWidth: 3, halfDepth: 0.35, rotDeg: 90 },
+    { kind: "concrete", x: -8, z: 0, halfWidth: 3, halfDepth: 0.35, rotDeg: 90 },
+    { kind: "concrete", x: 9.5, z: 9.5, halfWidth: 3, halfDepth: 0.35, rotDeg: -45 },
+    { kind: "concrete", x: -9.5, z: -9.5, halfWidth: 3, halfDepth: 0.35, rotDeg: -45 },
+    { kind: "concrete", x: -9.5, z: 9.5, halfWidth: 3, halfDepth: 0.35, rotDeg: 45 },
+    { kind: "concrete", x: 9.5, z: -9.5, halfWidth: 3, halfDepth: 0.35, rotDeg: 45 },
+    { kind: "wood", x: 0, z: 6.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
+    { kind: "wood", x: 0, z: -6.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
     { kind: "crate", x: -4, z: 0, radius: 0.75, hp: 40 },
     { kind: "crate", x: 4, z: 0, radius: 0.75, hp: 40 },
     { kind: "crate", x: -12.5, z: 4, radius: 0.75, hp: 40 },
@@ -45,15 +46,23 @@ export const arena: ArenaConfig = {
 };
 
 /**
- * A health bar is cut into blocks of this much health, so an amount is read off it by counting: a champion is three
- * to five blocks, a hit of 25 is half a block. Not a rule of the fight; it is here because it has to suit the
- * champions' health (content.test.ts checks that it does).
+ * A health bar is cut into equal blocks of about this much health each, so an amount is read off it by counting: a
+ * champion is three to five blocks, a hit of 25 is about half a block. Not a rule of the fight; it is here because it
+ * has to suit the champions' health (content.test.ts checks that it does).
  */
 export const HEALTH_BLOCK = 50;
 
+/**
+ * How many blocks a health bar of `maxHp` is cut into: as many as make a block closest to HEALTH_BLOCK, all of them
+ * the same width. Equal blocks, so no bar ends in a sliver (212 health was four blocks and a twelve); the count still
+ * follows the health, so a tougher champion has more blocks and a block is never far from HEALTH_BLOCK.
+ */
+export const healthBlocks = (maxHp: number): number => Math.max(1, Math.round(maxHp / HEALTH_BLOCK));
+
+
 export const rules: MatchRules = {
   tickRate: 60,
-  roundsToWin: 2,
+  roundsToWin: 3,
   countdown: 3,
   roundEndDelay: 2,
   inputBuffer: 0.25,
@@ -64,7 +73,9 @@ export const rules: MatchRules = {
     turnRate: 14,
     castTurnRate: 30,
   },
-  energy: { max: 100, start: 25, commandCost: 25, exCost: 25, perDamage: 0.55, perCompanionDamage: 0.3, passivePerSecond: 1.2 },
+  energy: { max: 100, start: 25, commandCost: 25, exCost: 25, perDamage: 0.55, perCompanionDamage: 0.3, center: { perSecond: 3 } },
+  healCap: { margin: 40 },
+  shards: { radius: 0.55, firstAt: 10, respawn: 20, health: 10, energy: 10 },
   slam: { stun: 0.6, damage: 10, structureDamage: 20, crateImpulse: 4 },
   areaBodyFactor: 0.5,
   projectile: {

@@ -16,7 +16,7 @@ push the model toward synthetic-sounding results. Real sources can then be layer
 weight plus brightness; avoid pitch/vibrato/echo effects in ffmpeg, they sound synthetic too.
 
 Exception: the musical cues `countdown_tick`, `round_start`, `round_win`, `round_lose`, the knockout `death` and the
-full-bar chime `energy_full` are synthesized by `tools/sfx/synth.mjs` (stereo, 128 kbps; `node tools/sfx/synth.mjs [id ...]` re-renders them). AI
+full-bar chime `energy_full` and the pickup `shard_take` are synthesized by `tools/sfx/synth.mjs` (stereo, 128 kbps; `node tools/sfx/synth.mjs [id ...]` re-renders them). AI
 generators handle tonal stingers poorly; code gives clean, retunable tones with no license question.
 
 From Kenney packs (CC0, kenney.nl), five variants each: `hurt`, `heavy_hit`, `shield_block`, `ui_click`. `tools/sfx/import-kenney.mjs` maps them and applies the same post-processing; the zips go
@@ -77,6 +77,7 @@ Post-processing (ffmpeg): leading/trailing silence trimmed at −42 dB, gain set
 | | `round_win` | round won |
 | | `round_lose` | round lost |
 | | `energy_full` | the energy bar is full: a quick level-up chime (an E major arpeggio in bells: 0.2 s up, the top note ringing, 0.8 s in all) |
+| | `shard_take` | a shard picked up: two small bells a fifth apart (0.5 s) |
 | | `ui_click` | UI click |
 
 `stun_wall` is three ElevenLabs foley takes layered: a cast iron frying pan (body), an anvil strike high-passed at

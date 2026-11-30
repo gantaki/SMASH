@@ -17,11 +17,12 @@ import {
   type ObstacleDef,
   type OnHit,
   type ProjectileVisual,
+  type ShardKind,
   type StatusId,
   type Tuning,
   type ZoneSpec,
 } from "@smash/content";
-import { layoutIdOf, layoutObstacles, layoutRifts, type LayoutId } from "./surfaces.ts";
+import { layoutIdOf, layoutObstacles, layoutRifts, layoutShards, type LayoutId } from "./surfaces.ts";
 import type { Vec2 } from "./math.ts";
 
 export type Phase = "countdown" | "fight" | "roundEnd" | "matchEnd";
@@ -146,6 +147,11 @@ export interface ChampionUnit extends UnitBase {
   /** Id of this champion's companion unit, or -1. */
   companion: number;
   energy: number;
+  /**
+   * The most health a heal can bring this champion back to (rules.healCap): max health at the start of a round,
+   * taken down by damage, raised again only by what the arena gives (the orb, a health shard).
+   */
+  healCap: number;
   cooldowns: Record<AbilitySlot, number>;
   /**
    * The slots whose EX version (AbilityCommon.ex) is the one in play: set when an EX is started, cleared when the
@@ -434,6 +440,16 @@ export function resetOrbMotion(orb: Orb): void {
   orb.pusher = orb.pusherTeam = -1;
 }
 
+/** A shard of the layout (ShardDef, rules.shards): lying there to be taken, or due back when the round clock passes `nextAt`. */
+export interface Shard {
+  id: number;
+  kind: ShardKind;
+  x: number;
+  z: number;
+  alive: boolean;
+  nextAt: number;
+}
+
 export type RiftPhase = "dormant" | "warn" | "erupt";
 
 /** A rift of the layout (RiftDef) and where it is in its cycle: dormant → warn → erupt → dormant, for the whole round. */
@@ -485,6 +501,7 @@ export interface MatchState {
   orb: Orb;
   suddenDeath: { active: boolean; startedAt: number; zoneRadius: number };
   rifts: Rift[];
+  shards: Shard[];
   arenas: ArenaZone[];
   wells: GravityWell[];
   /** Bot scratch data, by player slot. */
@@ -543,6 +560,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     revealUntil: 0,
     inPortal: false,
     energy: rules.energy.start,
+    healCap: stats.hp,
     cooldowns: zeroCooldowns(),
     ex: [],
     move: { x: 0, z: 0 },
@@ -644,11 +662,9 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
       base.halfDepth = o.halfDepth;
       base.rot = o.rotDeg * DEG;
       base.radius = Math.hypot(o.halfWidth, o.halfDepth);
-    } else {
-      base.radius = o.radius;
-      // Only what is movable has health; what the arena is built of stands for the whole match (combat.ts).
-      if (o.kind === "crate") base.hp = base.maxHp = o.hp;
-    }
+    } else base.radius = o.radius;
+    // Wood has health (crates, barrels, wooden barriers); stone and concrete stand for the whole match (combat.ts).
+    if (o.kind === "crate" || o.kind === "wood") base.hp = base.maxHp = o.hp;
     return base;
   });
 }
@@ -697,6 +713,7 @@ export function createMatch(config: MatchConfig): MatchState {
     orb: { alive: false, x: 0, z: 0, radius: arena.orb.radius, hp: 0, maxHp: arena.orb.hp, nextAt: arena.orb.spawnAt, lastHitter: -1, vx: 0, vz: 0, pusher: -1, pusherTeam: -1 },
     suddenDeath: { active: false, startedAt: 0, zoneRadius: arena.radius },
     rifts: [],
+    shards: [],
     arenas: [],
     wells: [],
     bots: config.players.map(() => newBotState()),
@@ -722,6 +739,8 @@ export function startRound(state: MatchState): void {
     time: def.delay,
     total: def.delay,
   }));
+  // The layout's shards, none of them out yet.
+  state.shards = layoutShards(layoutIdOf(state)).map((def) => ({ id: state.nextId++, kind: def.kind, x: def.x, z: def.z, alive: false, nextAt: rules.shards.firstAt }));
   const all = champions(state);
   for (const u of all) {
     const spawn = isTraining && u.controller === "dummy" ? training.dummy.spawn : arena.spawns[u.team];

@@ -172,14 +172,7 @@ export class Game {
     this.killcamEnabled = (mode === "duel" || mode === "duel2" || mode === "online") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     const me = championOfTeam(this.state, this.viewerTeam);
     const enemy = championOfTeam(this.state, this.viewerTeam === 0 ? 1 : 0);
-    // 2v2: the scoreboard names both sides' champions.
-    const names = (team: 0 | 1) =>
-      champions(this.state)
-        .filter((u) => u.team === team)
-        .map((u) => getChampion(u.champion).name)
-        .join(" + ");
-    const sides: [string, string] | undefined = mode === "duel2" ? [names(this.viewerTeam), names(this.viewerTeam === 0 ? 1 : 0)] : undefined;
-    this.hud = mode === "demo" ? null : new Hud(opts.hud, me, enemy, mode === "training", mode === "online", sides);
+    this.hud = mode === "demo" ? null : new Hud(opts.hud, me, enemy, mode === "training", mode === "online", champions(this.state));
     if (this.hud) this.hud.onEnergyFull = () => opts.audio.play("energy_full");
     // The demo behind the menu is silent: no sounds, no voices.
     this.view = new GameView(
@@ -321,6 +314,14 @@ export class Game {
       if (e.button === 1) e.preventDefault();
     });
     this.listen(window, "contextmenu", (e) => e.preventDefault());
+    // The wheel brings the camera close to the viewer's champion, outside the fight only (render/zoomCam.ts).
+    // Not passive, so the page does not scroll (and the browser does not pinch-zoom on ctrl+wheel).
+    const onWheel = (e: WheelEvent): void => {
+      e.preventDefault();
+      if (!this.isPaused) this.view.wheel(e.deltaY, e.deltaMode);
+    };
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+    this.cleanup.push(() => canvas.removeEventListener("wheel", onWheel));
     this.listen(window, "blur", () => {
       this.keys.clear();
       this.holdPrimary = false;
