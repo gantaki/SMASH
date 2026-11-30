@@ -114,6 +114,14 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // a slam) is not a blow of its own any more.
   if (source && !dot) damage *= damageDealt(source);
 
+  // A touch that deals nothing (a lullaby's circle, a vigil's slowing tick) is not a blow: it wakes nobody, breaks no
+  // veil, is not turned by a parry and gives nobody away. What it carries (its statuses) still lands, unless the
+  // target takes nothing at all.
+  if (damage <= 0) {
+    if (target === "orb") return state.orb.alive;
+    return !target.dead && !isInvulnerable(target);
+  }
+
   if (target === "orb") {
     const orb = state.orb;
     if (!orb.alive) return false;
@@ -151,7 +159,8 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // Invulnerable (or braced): nothing gets through.
   if (isInvulnerable(target)) return false;
 
-  if (hasStatus(target, "counter") && !dot && source && source !== target) {
+  // A ground strike comes from below: no stance turns it, a parry included.
+  if (hasStatus(target, "counter") && !dot && !opts.ground && source && source !== target) {
     counterHit(ctx, target, source);
     return false;
   }

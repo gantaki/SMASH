@@ -3,7 +3,7 @@
 import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
 import { abilityOf, dashVector, fire, shoot } from "./abilities.ts";
 import { applyOnHit, damageStructuresInArea, hittables, knock, moveForced, pushCrates, targetPos } from "./combat.ts";
-import { launchCompanion, pushCompanion } from "./companions.ts";
+import { feedCompanion, launchCompanion, pushCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
@@ -11,7 +11,7 @@ import { angleDiff } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { companionOf, enemiesOf, magazineOf, type ChampionUnit, type Unit } from "./state.ts";
-import { abilityBlocked, blocked, drivenWalk, endRoll, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
+import { abilityBlocked, applyStatuses, blocked, drivenWalk, endRoll, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 const DEG = Math.PI / 180;
 
@@ -382,6 +382,18 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
           if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onTick, u, u.x, u.z);
         }
         damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onTick.damage);
+        // Its own side inside the circle, the caster included: what each tick leaves on allies.
+        if (a.allyTick) {
+          for (const t of state.units) {
+            if (t.kind !== "champion" || t.team !== u.team || t.dead) continue;
+            if (Math.hypot(t.x - u.x, t.z - u.z) < a.radius + t.radius * rules.areaBodyFactor) applyStatuses(ctx, t, a.allyTick, { source: u });
+          }
+        }
+        // Its lantern inside the circle is fed by every tick.
+        if (a.feedsCompanion) {
+          const pet = companionOf(state, u);
+          if (pet && !pet.dead && Math.hypot(pet.x - u.x, pet.z - u.z) < a.radius + pet.radius) feedCompanion(ctx, u);
+        }
         ctx.events.push({ t: "channelTick", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
       }
       if (c.time <= 0) {

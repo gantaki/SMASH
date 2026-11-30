@@ -17,7 +17,7 @@ import {
 import { abilityOf, canAct, companionPushOf, isReady, kitAbility } from "./abilities.ts";
 import { breakable, shoveDistance } from "./combat.ts";
 import { shoveOutcome } from "./preview.ts";
-import { abilityBlocked, blocked, hasStatus } from "./status.ts";
+import { abilityBlocked, blocked, hasStatus, statusTime } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { blocker, clearLine, obstaclePenetration, polylineDistance, wallBehind } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
@@ -69,6 +69,18 @@ const SLOW_SHOT = 0.7;
 /** A drum is unloaded at once (a blast that shoves hardest up close) from this close, with at least this many rounds in it. */
 const UNLOAD_RANGE = 3.6;
 const UNLOAD_ROUNDS = 2;
+/** A fan that does not shove is a shotgun: worth its quarter of the bar from this close, where most of it lands. */
+const SHOTGUN_RANGE = 5;
+/**
+ * A sleeping enemy is not woken by a stray hit: the bot holds its blows until the sleep is about to end anyway (this
+ * many seconds left), or until a shove would throw the sleeper into something solid.
+ */
+const WAKE_SLACK = 0.3;
+/** A lantern goes between the bot and an ally this close; alone, this far behind the bot, away from the enemy. */
+const LANTERN_ALLY_RANGE = 7;
+const LANTERN_BEHIND = 1.5;
+/** A channel that heals is worth the whole bar when someone of its side inside it could take back this much health (heal cap). */
+const VIGIL_WORTH = 20;
 /** Slots tried for offence, most valuable first. */
 const OFFENCE_ORDER: readonly AbilitySlot[] = ["ultimate", "q", "secondary", "mobility", "primary"];
 
@@ -181,6 +193,8 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const ranged = profile.style === "ranged";
   // A knockback travels its distance divided by the target's weight (combat.ts, knock).
   const shoveWeight = getChampion(p.champion).stats.weight;
+  // Asleep for a while yet: any blow would wake it. Only a shove into something solid is worth that (WAKE_SLACK).
+  const sleeper = statusTime(p, "sleep") > WAKE_SLACK;
   const press = (slot: AbilitySlot, aim: Vec2, ex = false): PlayerInput => {
     input.press = [slot];
     input.aim = aim;
@@ -454,18 +468,21 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     if (d < recoil.cone.range + p.radius - 0.4) {
       const kb = recoil.cone.onHit.knockback;
       const slam = !!kb && shoveOutcome(state, p, nx, nz, kb.distance).slam;
-      if (rng.next() < D.dodge * dt * (slam ? 16 : 6)) return press(recoilSlot, p);
+      if ((slam || !sleeper) && rng.next() < D.dodge * dt * (slam ? 16 : 6)) return press(recoilSlot, p);
     }
   }
   if (sees && ranged && d < 3.3 && acting) {
     const cone = shoveSlot ? kitAbility(b, shoveSlot) : undefined;
     if (shoveSlot && cone?.kind === "cone" && d < cone.range) {
-      if (rng.next() < D.dodge * dt * 10) return press(shoveSlot, p);
+      // A sleeper next to the bot is no threat: it is only shoved off into something solid.
+      const slams = !!cone.onHit.knockback && wallBehind(state, b, p, cone.onHit.knockback.distance / shoveWeight);
+      if ((slams || !sleeper) && rng.next() < D.dodge * dt * 10) return press(shoveSlot, p);
     } else if (novaSlot) {
       const a = kitAbility(b, novaSlot)!;
       const reachK = a.kind === "nova" && a.onHit.knockback ? a.onHit.knockback.distance / shoveWeight : 0;
-      const rate = wallBehind(state, b, p, reachK) ? 16 : 8;
-      if (rng.next() < D.dodge * dt * rate) return press(novaSlot, p);
+      const slams = reachK > 0 && wallBehind(state, b, p, reachK);
+      const rate = slams ? 16 : 8;
+      if ((slams || !sleeper) && rng.next() < D.dodge * dt * rate) return press(novaSlot, p);
     } else if (mobilitySlot && rng.next() < D.dodge * dt * 4) {
       const tx = b.x - nx * 7;
       const tz = b.z - nz * 7;
@@ -552,7 +569,9 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     // A companion is summoned by its command. It is paid from the first part of the bar; above the cap the bot saves
     // for the ultimate. One that is already out is left to finish what it is doing.
     const free = pet.dead && pet.respawn <= 0;
-    if (cmdSlot && free && isReady(b, cmdSlot) && b.energy < COMMAND_ENERGY_CAP && rng.next() < dt * 0.9 * D.rate) {
+    // A command that bites or blows up would wake a sleeper.
+    const wakes = (petDef.command.kind === "pounce" || petDef.command.kind === "roll" || petDef.command.kind === "chase") && hasStatus(p, "sleep");
+    if (cmdSlot && free && !wakes && isReady(b, cmdSlot) && b.energy < COMMAND_ENERGY_CAP && rng.next() < dt * 0.9 * D.rate) {
       const cmd = petDef.command;
       if (cmd.kind === "sentry" && d < 12) return press(cmdSlot, { x: p.x - nz * 3 * ai.strafe, z: p.z + nx * 3 * ai.strafe });
       if (cmd.kind === "pounce" && d > 3 && d < cmd.maxRange) return press(cmdSlot, leadAim(b, ai, D, p, d / petDef.commandSpeed));
@@ -566,10 +585,15 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (cmd.kind === "chase" && d < cmd.maxRange && (blocked(p, "move") || d < 5 || rng.next() < 0.3)) return press(cmdSlot, leadAim(b, ai, D, p, cmd.armTime * 0.5));
       // A well goes just behind the enemy, to drag them away from where they want to be (and toward the bot's crates).
       if (cmd.kind === "well" && d < cmd.maxRange - 1) return press(cmdSlot, { x: p.x + nx * 1.5, z: p.z + nz * 1.5 });
+      // A lantern lights the bot's side: between it and an ally close by, or just behind the bot, away from the enemy.
+      if (cmd.kind === "lantern" && d < 12) {
+        const ally = champions(state).find((t) => t.team === b.team && t !== b && !t.dead && Math.hypot(t.x - b.x, t.z - b.z) < LANTERN_ALLY_RANGE);
+        return press(cmdSlot, ally ? { x: (b.x + ally.x) / 2, z: (b.z + ally.z) / 2 } : { x: b.x - nx * LANTERN_BEHIND, z: b.z - nz * LANTERN_BEHIND });
+      }
     }
     // Hook to the companion while it holds the enemy.
     const hookSlot = findSlot(b, (a) => a.kind === "projectile" && a.throughCompanion?.kind === "pullCaster");
-    if (hookSlot && acting && !pet.dead && pet.mode === "engage" && pet.target === p.id && d > 6 && clearLine(state, b, pet) && rng.next() < dt * 2.5) {
+    if (hookSlot && acting && !sleeper && !pet.dead && pet.mode === "engage" && pet.target === p.id && d > 6 && clearLine(state, b, pet) && rng.next() < dt * 2.5) {
       return press(hookSlot, { x: pet.x, z: pet.z });
     }
     // Its own mine with the enemy inside its blast: set off with the shot that does that, if there is a line to it.
@@ -620,6 +644,8 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const shootable = !!block && breakable(block) && td < 12;
   // Held where it stands, by whatever status does that (a stun, a root, a sleep), or busy with its own wind-up.
   const controlled = blocked(p, "move") || !!p.forced || !!p.cast;
+  // Asleep for a while yet: any damage would wake it. Only a shove into something solid is worth that.
+  const asleep = targetIsEnemy && sleeper;
   // ---------- EX versions ----------
   // A quarter of the bar: spent when it buys a slam, or (below the cap, where the bar is not being kept for the
   // ultimate) what the base version cannot do at all. Only at the enemy champion: `block` is the line to the target.
@@ -635,8 +661,15 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
             const blast = a.onHit.knockback;
             if (!blast || block || d > a.range - 1 || b.ammo < UNLOAD_ROUNDS) break;
             const slam = shoveOutcome(state, p, nx, nz, shoveDistance(blast, d)).slam;
-            const chance = slam ? dt * 8 : d < UNLOAD_RANGE && b.energy < EX_ENERGY_CAP ? dt * 2 * D.rate : 0;
+            const chance = slam ? dt * 8 : d < UNLOAD_RANGE && b.energy < EX_ENERGY_CAP && !sleeper ? dt * 2 * D.rate : 0;
             if (rng.next() < chance) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
+            break;
+          }
+          if (a.fan && !a.onHit.knockback) {
+            // A shotgun that does not shove: up close, where most of it lands, while the bar is not kept for the ultimate.
+            if (asleep || block || d > SHOTGUN_RANGE || b.energy >= EX_ENERGY_CAP) break;
+            // Weighed once a basic attack is ready again (every half second or so): about one shot in six goes as the fan.
+            if (rng.next() < dt * 10 * D.rate) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
             break;
           }
           // A shove shot, away or back toward the bot: when the body would end in something solid.
@@ -664,7 +697,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const carried = a.maxRange - d + a.carry.beyond;
           const slam = shoveOutcome(state, p, nx, nz, carried, true).slam;
           const lands = controlled || hasStatus(p, "slow");
-          const chance = slam && lands ? dt * 6 : b.energy < EX_ENERGY_CAP && (slam || lands) ? dt * 1.5 * D.rate : 0;
+          const chance = slam && lands ? dt * 6 : b.energy < EX_ENERGY_CAP && (slam || (lands && !sleeper)) ? dt * 1.5 * D.rate : 0;
           if (rng.next() < chance) return press(slot, { x: b.x + nx * a.maxRange, z: b.z + nz * a.maxRange }, true);
           break;
         }
@@ -682,14 +715,33 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     }
   }
 
+  // Its lantern hangs with room to grow, and the enemy is out of reach (or asleep): the basic attack feeds it.
+  const lamp = petDef?.command;
+  const dust = kitAbility(b, "primary");
+  if (pet && !pet.dead && pet.mode === "lantern" && lamp?.kind === "lantern" && pet.light < lamp.light.max && dust?.kind === "projectile" && dust.throughCompanion?.kind === "feed") {
+    const pd = Math.hypot(pet.x - b.x, pet.z - b.z);
+    const free = isReady(b, "primary") && !abilityBlocked(b, "primary", dust);
+    const reachable = pd < dust.range - 1 && pd > rules.projectile.companionArmDistance + 0.5 && clearLine(state, b, pet);
+    if (free && reachable && (td > dust.range || asleep) && rng.next() < dt * 6) return press("primary", { x: pet.x, z: pet.z });
+  }
+
   for (const slot of OFFENCE_ORDER) {
     const a = kitAbility(b, slot);
     // A button a status forbids (a drum being reloaded, a silence) is not pressed.
     if (!a || !isReady(b, slot) || abilityBlocked(b, slot, a)) continue;
     const lead = (dist: number) => leadAim(b, ai, D, tgt, timeToHit(a, dist, castScale, speedScale));
+    if (asleep) {
+      // A sleeper is left asleep: only a shove that throws it into something solid is worth waking it for. A heal
+      // channel does not touch it.
+      const kb = "onHit" in a ? a.onHit.knockback : undefined;
+      const slams = !!kb && (a.kind === "cone" || a.kind === "projectile") && wallBehind(state, b, p, kb.distance / shoveWeight);
+      if (!slams && !(a.kind === "channel" && a.allyTick)) continue;
+    }
     switch (a.kind) {
       case "groundAoe": {
         if (!targetIsEnemy || d > a.maxRange - (slot === "ultimate" ? 0.5 : 0)) break;
+        // Another sleep on one still asleep is wasted.
+        if (hasStatus(p, "sleep") && a.onHit.status?.some((st) => st.id === "sleep")) break;
         const chance = slot === "ultimate" ? dt * 0.7 : dt * 0.5 * D.rate;
         if (controlled || (slot !== "ultimate" && hasStatus(p, "slow")) || rng.next() < chance) return press(slot, lead(d));
         break;
@@ -782,6 +834,12 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         return press(slot, p);
       }
       case "channel": {
+        if (a.allyTick) {
+          // A channel that heals: when someone of its side inside it has health a heal would still bring back.
+          const worth = champions(state).some((t) => t.team === b.team && !t.dead && Math.hypot(t.x - b.x, t.z - b.z) < a.radius && t.healCap - t.hp >= VIGIL_WORTH);
+          if (worth && rng.next() < dt * 3 * D.rate) return press(slot, p);
+          break;
+        }
         if (targetIsEnemy && d < a.radius + 0.3) return press(slot, p);
         break;
       }

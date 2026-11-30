@@ -96,6 +96,16 @@ export type SimEvent =
   | { t: "companionCover"; unit: number; x: number; z: number; duration: number }
   /** A companion lying as cover was knocked on by its owner and rolls again, along (dx, dz). */
   | { t: "companionPush"; unit: number; x: number; z: number; dx: number; dz: number }
+  /** A puff of dust where a champion blinked from (BlinkAbility.departure). */
+  | { t: "puff"; unit: number; x: number; z: number; radius: number; abilityId: string }
+  /** A lantern began to hang and shine where it was sent (the `lantern` command). */
+  | { t: "companionLantern"; unit: number; x: number; z: number; radius: number; duration: number }
+  /** A hanging lantern was blown on by its owner along (dx, dz) (ConeAbility.blowsCompanion). */
+  | { t: "companionBlow"; unit: number; x: number; z: number; dx: number; dz: number }
+  /** A lantern was fed by its owner: its light is `light` health a second now. */
+  | { t: "companionFeed"; unit: number; x: number; z: number; light: number }
+  /** A shot passed through an allied champion and left what it carries for allies on it (ProjectileAbility.throughAlly). */
+  | { t: "throughAlly"; unit: number; x: number; z: number; abilityId: string | null }
   /** A companion opened a gravity well. */
   | { t: "companionWell"; unit: number; x: number; z: number; radius: number; duration: number }
   | { t: "companionCommand"; unit: number; x: number; z: number }

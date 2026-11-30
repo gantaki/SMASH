@@ -57,12 +57,28 @@ export const ABILITY_ICONS: Record<string, string> = {
   ticker: '<circle cx="12" cy="13" r="5"/><path d="M12 8V5M10 4h4M8 17l-2 3M16 17l2 3M7 12H4M17 12h3"/><path d="M12 11v2l1.5 1"/>',
   // The drum from its end: six chambers round the pin.
   drumfire: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="6.5" r="1.6"/><circle cx="16.8" cy="9.2" r="1.6"/><circle cx="16.8" cy="14.8" r="1.6"/><circle cx="12" cy="17.5" r="1.6"/><circle cx="7.2" cy="14.8" r="1.6"/><circle cx="7.2" cy="9.2" r="1.6"/><circle cx="12" cy="12" r="1"/>',
+  // Hush
+  // A puff of dust flying on: a drifting trail and the bolt at its head.
+  mothdust: '<circle cx="17" cy="7" r="3"/><path d="M3 21c3-1 5-4 8-5M6 15c2-1 4-3 6-4"/><circle cx="5" cy="19" r=".8"/><circle cx="9" cy="13" r=".8"/>',
+  // A circle filling, and the z of a sleeper over it.
+  lullaby: '<circle cx="12" cy="14" r="7" stroke-dasharray="3 2.4"/><path d="M9 11h6l-6 6h6"/><path d="M16 3h4l-4 4h4"/>',
+  // Gone in a puff: chevrons away, a cloud left behind.
+  flit: '<path d="M13 6l6 6-6 6"/><path d="M3 15c0-2 1.5-3 3-3 .5-1.5 2-2 3-1.5 1.5 0 2.5 1.5 2 3H3z"/>',
+  // A wing beating forward.
+  wingbeat: '<path d="M4 20C4 11 9 5 18 4c-1 3-3 5-6 6 3 0 5 1 7 3-3 1-6 1-8 0 1 2 1 4 0 6-2-2-4-2-7 1z"/>',
+  // A round lantern on its ring.
+  lanternMoth: '<circle cx="12" cy="4" r="1.6"/><path d="M8 7h8l1 3H7z"/><path d="M7 10c0 7 1.5 9 5 9s5-2 5-9"/><path d="M10 10v8M14 10v8"/>',
+  // A lantern held high, its light all round.
+  vigil: '<path d="M9 9h6l1 2H8z"/><path d="M8 11c0 5 1 7 4 7s4-2 4-7"/><path d="M12 3v3M4 12H2M22 12h-2M5.5 5.5l1.5 1.5M18.5 5.5 17 7"/>',
   // Kinds without a champion right now (tests and whoever takes them next).
   owl: '<circle cx="12" cy="13" r="7"/><circle cx="9.5" cy="11.5" r="2"/><circle cx="14.5" cy="11.5" r="2"/><path d="M12 14v2M8 6l1 2M16 6l-1 2"/>',
   paw: '<circle cx="6.5" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="17.5" cy="10" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5-2 3-4 3-4 0-4-3z"/>',
 };
 
 export const CHAMPION_EMBLEMS: Record<string, string> = {
+  // A moth spread wide, its wings' eye-spots, the antennae up.
+  hush:
+    '<path d="M24 14v26"/><path d="M24 18C16 6 4 8 6 20c1 6 8 8 18 4M24 18C32 6 44 8 42 20c-1 6-8 8-18 4"/><path d="M24 26c-6 2-12 6-10 12 3 3 8-2 10-8M24 26c6 2 12 6 10 12-3 3-8-2-10-8"/><circle cx="14" cy="16" r="2.5"/><circle cx="34" cy="16" r="2.5"/><path d="M22 13c-2-4-5-6-8-6M26 13c2-4 5-6 8-6"/>',
   // A sheriff's star over the six chambers of a drum.
   tally:
     '<circle cx="24" cy="24" r="17"/><path d="M24 11l3.5 8.5 9 .5-7 5.8 2.3 8.9L24 29.8l-7.8 4.9 2.3-8.9-7-5.8 9-.5z"/>',

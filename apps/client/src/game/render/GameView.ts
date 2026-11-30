@@ -1121,6 +1121,35 @@ export class GameView {
           this.sound("countdown_tick", c.x, c.z, 1);
           break;
         }
+        case "puff": {
+          // Moth dust where Hush blinked from: a grey cloud that hangs a moment, foxfire motes in it. Always drawn, like
+          // the veil's cloud: it says where she left from, not where she went (she may be in the fog by now).
+          p.emit(e.x, 0.8, e.z, { n: 50, spd: 2.4, vy: 0.8, col: rgb("#d8d5cc"), col2: rgb("#4a4843"), life: 1.2, size: 0.9, drag: 2.5, jit: e.radius * 0.6 });
+          p.emit(e.x, 1, e.z, { n: 18, spd: 1.5, vy: 0.4, col: rgb("#f2f7b8"), col2: rgb("#8a9a20"), life: 1, size: 0.22, jit: e.radius * 0.7 });
+          fx.disc(e.x, e.z, e.radius, 0xd8d5cc, 0.8, 0.3);
+          break;
+        }
+        case "companionFeed": {
+          // Dust through the lantern: it flares up. Not where the viewer cannot see it: it would give the lantern away.
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          p.emit(e.x, 1.6, e.z, { n: 12, spd: 2, vy: 0.6, col: rgb("#f2f7b8"), col2: rgb("#d4e35a"), life: 0.4, size: 0.3 });
+          break;
+        }
+        case "companionBlow": {
+          // Blown on by a wingbeat: a gust of dust the way it goes.
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          p.emit(e.x, 1.6, e.z, { n: 18, spd: 5, dx: e.dx, dz: e.dz, cone: 0.5, col: rgb("#d8d5cc"), col2: rgb("#4a4843"), life: 0.45, size: 0.4 });
+          break;
+        }
+        case "throughAlly": {
+          // Dust through a friend: motes settle on them. Not on a friend the viewer cannot see (fog, a veil).
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          p.emit(e.x, 1.4, e.z, { n: 10, spd: 1.2, vy: -0.3, col: rgb("#f2f7b8"), col2: rgb("#7dffa0"), life: 0.6, size: 0.25, jit: 0.4 });
+          break;
+        }
         case "companionKick":
           // Kicked on: sparks the way it goes, dust where it lay.
           p.emit(e.x, 0.6, e.z, { n: 20, spd: 6, dx: e.dx, dz: e.dz, cone: 0.4, col: SPARK[0], col2: SPARK[1], life: 0.3, size: 0.4 });
