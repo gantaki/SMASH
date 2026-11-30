@@ -17,7 +17,7 @@ function setup(gait: Gait) {
     bone.name = name;
     root.add(bone);
   }
-  const animator = new Animator(root, ["idle", "walk", "run"].map(clip), gait);
+  const animator = new Animator(root, ["idle", "walk", "run", "kickback", "hit"].map(clip), gait);
   const clips = (animator as unknown as { clips: Map<string, { lower: THREE.AnimationAction }> }).clips;
   return { animator, scale: (name: string) => clips.get(name)!.lower.timeScale };
 }
@@ -39,5 +39,16 @@ describe("animator", () => {
     expect(scale("run")).toBe(1);
     animator.locomote(14);
     expect(scale("run")).toBeCloseTo(2);
+  });
+
+  it("names the one-shot playing, so a slide can tell its wind-up's clip was replaced", () => {
+    const { animator } = setup({ walk: 2, run: 8 });
+    expect(animator.current).toBeNull();
+    animator.play("kickback", false, { duration: 1 });
+    expect(animator.current).toBe("kickback");
+    animator.play("hit", false);
+    expect(animator.current).toBe("hit");
+    animator.update(2);
+    expect(animator.current).toBeNull();
   });
 });

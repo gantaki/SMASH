@@ -44,6 +44,7 @@ export class Animator {
   private readonly clips = new Map<string, Halves>();
   private base: Halves | null = null;
   private shot: Halves | null = null;
+  private shotName = "";
   /** The one-shot drives the lower half too (it started while standing). */
   private shotFull = false;
   /** A held one-shot (a cast being charged) stays on its last frame until released. */
@@ -103,6 +104,7 @@ export class Animator {
       if (!moving) this.base.lower.fadeOut(FADE * 0.5);
     }
     this.shot = s;
+    this.shotName = name;
     this.shotFull = !moving;
     this.holding = !!opts.hold;
   }
@@ -117,6 +119,11 @@ export class Animator {
   /** A one-shot is playing. */
   get busy(): boolean {
     return this.shot !== null;
+  }
+
+  /** The name of the one-shot playing, or null. */
+  get current(): string | null {
+    return this.shot ? this.shotName : null;
   }
 
   update(dt: number): void {

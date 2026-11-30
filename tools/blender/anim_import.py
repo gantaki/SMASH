@@ -61,7 +61,9 @@ from mathutils import Matrix, Quaternion, Vector
 #   the place)} and the place, either "at": {"point", "dir", "up"} in the measuring space at rest (a rifle slung on
 #   the back), or "hold": {"clip", "frame", "toward" or "dir", "up"} (the anchor at the parent hand's palm in that
 #   clip's frame, pointing at the `toward` bone's palm or along `dir`, its top toward `up`, both measuring-space
-#   directions in that posed frame): a long gun held in the hands. All carried props are joined into one extra mesh with their own material.
+#   directions in that posed frame): a long gun held in the hands. All carried props are joined into one extra mesh
+#   with their own material. Carried props are placed after mirroring: their points and directions are in the model as
+#   built (+x its left), while "parent" and "toward" name bones by the reference's sides, as `props` does.
 # props: held weapons and shields made rigid, in the same space and before mirroring: {"bone", "zones", "blend"} and
 #   optionally "grip" (a point) and "turn" (from direction, to direction), or "upright": a clip name, turning the
 #   prop about its bone so that in that clip's first frame it stands as it does in the reference (a staff held
@@ -387,11 +389,15 @@ CONFIGS = {
         # The revolver hangs from her right hand along the forearm in the reference, which is already how it points
         # with the arm held out: the zone (the gun's barrel and grip, left of her right thigh at hand height) rides the
         # hand rigid with no turn, so the barrel does not bend with the fingers or the thigh. Every library clip used
-        # shoots or gestures with the right hand, so nothing is mirrored. It rides a helper copy of the hand, so it
-        # can be put away while the rifle is out.
+        # shoots or gestures with the right hand, so nothing is mirrored. The barrel (under y 0.745, where the mesh has a
+        # gap between it and the fist) rides a helper copy of the hand, so it is put away while the rifle is out; the
+        # grip, frame and cylinder stay in the fist, rigid on the hand. The rig has no finger bones, the fingers wrap the
+        # frame down to about y 0.77, and the auto-rig gave them to the hand: a cut at 0.795 already folded the
+        # fingertips into the wrist (spikes in the close-ups), so the cut stays in the gap.
         "helpers": [{"name": "Revolver", "parent": "RightHand", "hidden": ["aim", "kick"]}],
         "props": [
-            {"bone": "Revolver", "zones": [[("x", "<", -0.33), ("y", "<", 0.87), ("y", ">", 0.58)]], "blend": 0.02},
+            {"bone": "RightHand", "zones": [[("x", "<", -0.33), ("y", "<", 0.87), ("y", ">", 0.745)]], "blend": 0.02},
+            {"bone": "Revolver", "zones": [[("x", "<", -0.33), ("y", "<", 0.745), ("y", ">", 0.58)]], "blend": 0.005},
         ],
         # The portrait's lever-action rifle, made apart (rifle/reference.png redrawn from the portrait, image-to-3D,
         # rifle/rifle.glb): slung across her back as in the portrait, the muzzle up past her left shoulder and the
@@ -556,16 +562,16 @@ if cfg.get("reweight") or cfg.get("props") or cfg.get("attach") or cfg.get("carr
     cos = [(o, v.index, o.matrix_world @ v.co) for o in meshes for v in o.data.vertices]
     lo = min(c.z for _, _, c in cos)
     hi = max(c.z for _, _, c in cos)
-    k = MEASURE_HEIGHT / (hi - lo)
+    measure_k = MEASURE_HEIGHT / (hi - lo)
     feet = [c for _, _, c in cos if c.z < lo + (hi - lo) * 0.15]
     cx = sum(c.x for c in feet) / len(feet)
     cy = sum(c.y for c in feet) / len(feet)
 
     def to_measure(c):
-        return Vector(((c.x - cx) * k, (c.z - lo) * k, -(c.y - cy) * k))
+        return Vector(((c.x - cx) * measure_k, (c.z - lo) * measure_k, -(c.y - cy) * measure_k))
 
     def to_world(g):
-        return Vector((g.x / k + cx, -g.z / k + cy, g.y / k + lo))
+        return Vector((g.x / measure_k + cx, -g.z / measure_k + cy, g.y / measure_k + lo))
 
     def move_to(o, i, bone, w):
         target = o.vertex_groups.get(bone) or o.vertex_groups.new(name=bone)
@@ -1053,6 +1059,8 @@ if helpers:
                 mod.ratio = c["tris"] / tris
                 bpy.ops.object.modifier_apply(modifier=mod.name)
             for slot in src.material_slots:
+                if not slot.material or not slot.material.use_nodes:
+                    continue
                 colour_only(slot.material)
                 for node in slot.material.node_tree.nodes:
                     if node.type == "TEX_IMAGE" and node.image and node.image.size[0] > c["texture"]:
@@ -1070,7 +1078,7 @@ if helpers:
         mid_y = (min(f.y for f in fs) + max(f.y for f in fs)) / 2
         mid_z = (min(f.z for f in fs) + max(f.z for f in fs)) / 2
         ax = x0 + c["anchor"] * (x1 - x0)
-        s = c["length"] / k / (x1 - x0)
+        s = c["length"] / measure_k / (x1 - x0)
         if "at" in c:
             point = to_world(Vector(c["at"]["point"]))
             d, u = from_measure(c["at"]["dir"]), from_measure(c["at"]["up"])
