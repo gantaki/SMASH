@@ -92,32 +92,48 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
 - Quill: "Colours: bone white, venom magenta (#e455c8) and blackened iron grey, with black ink. Background: flat dark
   forest umber (#1e1712). No orange, no red, no yellow, no gold, no green, no blue." The trap icon gets his portrait
   as a second reference (the trap on his belt). His set was drawn for his first, marksman kit; three of its icons
-  serve the bruiser kit under new ids (`spray`, the fan of quills; `needle`; `tumble`, the curled-up porcupine), the
-  great spike (`impaler`) is still the ultimate's, and `longshot` and `trap` have no ability right now. To draw:
-  Bristle (`bristle`), Quill Bed (`caltrops`), the Hoglet (`hoglet`) and a ring of quills for the ultimate.
+  serve the bruiser kit under new ids (`spray`, the fan of quills; `needle`; `tumble`, the curled-up porcupine);
+  the great spike (`impaler`) and `trap` have no ability right now (his `longshot` was replaced by Tally's). Bristle
+  (`bristle`, a half-dome of raised quills on a fur base), the Hoglet and the ultimate's ring of quills (`quillburst`:
+  sixteen quills pointing outward, bound by an iron band) were drawn on 30 November 2026 with his portrait as the
+  second reference. A ring of quills drawn round a ball of fur in the middle reads as a daisy, or, with thin quills, as
+  a burr too close to `tumble`; the iron band is what makes it a weapon.
 
+- Gochu: "Colours: chili-coral pink, creamy noodle-white and black cast iron, with black ink. Background: flat deep
+  plum (#2b1020). No orange, no yellow, no gold, no green, no blue." Broth Steam (`steam`) is a billowing column of
+  stacked cloud lobes: a single curl of steam reads as a worm at 52 px.
 - Tally: "Colours: patina verdigris green, sun-bleached canvas cream and polished brass, with black ink. Background:
   flat dark verdigris (#0f2a26). No red, no orange, no fire, no blue, no purple, no pink, no silver steel." Her
   portrait was drawn with Lune's as the style reference and the design written out in full (a brass automaton in the
-  shape of a woman, the drum of a revolver as her corset); her tile from her own portrait. No icons of hers are drawn
-  yet: the six of her kit and the Ticker's portrait (background: bright canvas cream) are to do.
+  shape of a woman, the drum of a revolver as her corset); her tile from her own portrait. Her icons (30 November
+  2026) used Lune's `shard` as the style guide and her portrait as the second reference for her gear: the revolver
+  (`bullet`), the scoped rifle (`longshot`), the twin barrels with one backward arrow (`kickback`), the wind-up key
+  with one turning arc (`overwind`). "Sawn-off shotgun" in a prompt is refused by the image API's moderation; "the
+  stubby twin barrels of a steampunk brass hand-cannon" is not.
 
 - Hush: "Colours: ash grey, soot black, pewter, with ONE glowing accent of foxfire sulphur-lime (#d4e35a), with black
   ink. Background: flat dark soot-olive (#191b10). No orange, no red, no fire, no purple, no lilac, no blue, no pink,
   no brass, no gold, no brown." Her portrait is the B concept of two (`art-source/characters/hush/`, drawn with Lune's
   portrait as the style reference and the design written out in full: a giant upright night moth, four arms, the
   lantern at the chest), her tile drawn from it; the Lantern Moth's icon (background: bright foxfire lime, #cfe35a) is
-  the same concept's companion. Her six ability icons are to do.
+  the same concept's companion. Her other five (1 December 2026) used Lune's `shard` (Vigil: Pyra's `meteor`) as the
+  style guide and her portrait as the second reference: a fat comet of dust with a tail of three puffs (`mothdust`; a
+  round head on a thin tail reads as something else entirely), one closed eye with lashes and no fur around it
+  (`lullaby`; drawn in fur it reads as a hat), a moth in flight over a dotted trail of dust (`flit`), one wing spread
+  like a fan with one gust arc (`wingbeat`), and her pewter lantern with a moth's shadow in the light (`vigil`).
 
 A motion ability names its single trail in the subject and marks it "(asked for)": "ONE clean crescent swing arc
-behind the blade (asked for)". Without that the model either drops the trail or adds three.
+behind the blade (asked for)". Without that the model either drops the trail or adds three. Grakk's Axe Throw
+(`axethrow`) is the axe inside ONE circular spin trail: a full ring, so it does not share Cleave's crescent outline.
 
 **Companion icon** (R) replaces the icon rules with: "Square icon of a hero's COMPANION creature … It is a character
 portrait, livelier and more colourful than a normal ability icon. The creature's head and shoulders, centred, filling
 about 85% of the frame, looking at the viewer, full of character, with a thick black ink outline. Full colour: four
 or five saturated colours plus black ink and one highlight. Background: one flat, BRIGHT, saturated colour filling
 the whole square: <colour>. Plain, nothing else in it." Pyra: bright violet-purple. Grakk: bright gold-yellow.
-Cairn: bright spring green. Lune: bright periwinkle blue. Quill (the Hoglet; the Owl, his first companion, with the Owl's model
+Cairn: bright spring green. Lune: bright periwinkle blue. Tally (the Ticker, drawn from its model in `Units.ts`: a brass
+bomb shell, a patina band with the eyes, a fuse light, a key in its back, four iron legs): bright canvas cream
+(#f2e6c4). Quill (the Hoglet; the Owl, his first companion, with the Owl's model
 reference `art-source/characters/owl/reference.png` as a second reference): tawny ochre (#d9a441).
 
 **Ultimate icon** (R): "Square icon of a hero's ULTIMATE ability … It must look much heavier, brighter and more
@@ -127,7 +143,10 @@ a white-hot highlight. Background: BRIGHT and saturated, filling the whole squar
 alternating rays behind the object, in <colours>. The background is clearly lighter than the object's outline, never
 dark. No small clutter … The sunburst rays are the only thing besides the object." Pyra: hot yellow and bright
 orange rays. Grakk: bright gold and pale yellow rays. Cairn: bright lime green and pale yellow-green rays. Lune: bright
-lilac and pale silver-white rays. Quill: hot venom magenta and pale pink rays.
+lilac and pale silver-white rays. Quill: hot venom magenta and pale pink rays. Tally (the drum of her revolver, end-on,
+six white-hot slugs): bright patina mint green and pale cream rays. Hush (her lantern): bright foxfire sulphur-lime and
+pale cream-yellow rays. Saying "twelve wide straight rays with hard inked edges, flat colour, no gradient, no vignette,
+exactly like the reference's sunburst" keeps the model from fading the rays into a soft glow.
 
 **Interface icon**: the plain icon rules with "Three or four flat colours plus black ink" and, instead of the
 background line, "Transparent background: the object is a clean cutout with nothing behind it and an empty margin on

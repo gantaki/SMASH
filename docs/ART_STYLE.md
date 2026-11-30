@@ -45,11 +45,14 @@ Rules for a new palette:
 - The palette is decided before any art is made and is written into the table above.
 - Tally's patina green is the closest call in the table: it sits between Cairn's moss and the ally cyan, her brass is
   next to Grakk's gold, and her icon background next to Cairn's. It was taken because the gap it sits in is the widest
-  one left on the wheel. Before her portrait and icons are drawn, check it on screen beside those three (her telegraphs
-  next to an ally ring, her slot icons next to Cairn's), and move it if it does not hold.
+  one left on the wheel. Her slot icons were checked at 52 px beside Cairn's and hold: her background reads teal, his
+  moss, and brass and patina are nothing like his sandstone. Her telegraphs next to an ally ring are still to check.
 - Hush's foxfire sits in the last gap on the wheel, between Grakk's gold and Cairn's moss. It is the only saturated
   colour she has (the rest is ash and soot, the dullest palette in the table), so it carries her on its own: check
-  her telegraphs beside Cairn's. Her pewter is dull and dark, next to Lune's bright silver.
+  her telegraphs beside Cairn's. Her pewter is dull and dark, next to Lune's bright silver. Her plain icons hold
+  beside Cairn's (soot-olive reads near black, his moss green), but her two bright tiers do not by colour alone: her
+  foxfire sunburst and companion ground sit next to his lime sunburst and spring green, and only the objects tell them
+  apart.
 
 ## 4. Characters
 

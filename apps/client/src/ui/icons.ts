@@ -43,6 +43,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   bristle: '<circle cx="12" cy="13" r="4"/><path d="M12 9V3M8 10 4 6M16 10l4-4M7 13H2M17 13h5M8 16l-3 4M16 16l3 4"/>',
   caltrops: '<path d="M3 20h18"/><path d="M6 20 8 9M12 20V6M18 20 16 9"/><path d="M9 20l1-6M15 20l-1-6"/>',
   hoglet: '<path d="M4 16c0-5 4-9 9-9 4 0 7 3 7 7l2 2h-5c-1 2-3 3-6 3-4 0-7-1-7-3z"/><path d="M8 8 7 4M12 7V3M16 8l2-4"/><circle cx="18" cy="13" r=".8"/>',
+  quillburst: '<circle cx="12" cy="12" r="4"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5M4.9 4.9l3.5 3.5M15.6 15.6l3.5 3.5M4.9 19.1l3.5-3.5M15.6 8.4l3.5-3.5"/>',
   impaler: '<path d="M2 12h17"/><path d="M15 8l7 4-7 4z"/><path d="M5 9v6M8 10v4"/>',
   // Tally
   // A cartridge standing on its rim.
