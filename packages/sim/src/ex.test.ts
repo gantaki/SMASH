@@ -383,5 +383,6 @@ describe("bots and EX abilities", () => {
       }
       expect(seen, c.id).toBe(true);
     }
-  });
+    // Whole bot matches for six champions: about 2 s alone, and past the default 5 s on a loaded CI runner.
+  }, 30_000);
 });

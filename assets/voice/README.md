@@ -2,7 +2,7 @@
 
 What the champions say, served at `/voice/<championId>/<event>_<n>.mp3`. The texts are the voice packs
 (`apps/client/src/audio/voice/packs/<championId>.ts`), the rules by which a line gets said are in
-`apps/client/src/audio/voice/events.ts`, and the decision behind it all is [ADR 0014](../../docs/adr/0014-voice-lines.md).
+`apps/client/src/audio/voice/events.ts`, and the decision behind it all is [ADR 0015](../../docs/adr/0015-voice-lines.md).
 
 **Status: a test voiceover.** Only Pyra speaks, in a stock synthetic voice. The lines are placeholders for the
 system to be heard working: rewrite and regenerate them freely.
