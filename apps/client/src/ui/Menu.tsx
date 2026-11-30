@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ABILITY_SLOTS, ARENA_IDS, BOT_DIFFICULTIES, arenas, getChampion, playableChampions, rules, type Ability, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
@@ -44,6 +44,24 @@ function abilityCost(a: Ability): string | null {
   return parts.length ? parts.join(", ") : null;
 }
 
+/** Shift is down: the EX modifier, in the menu as in a fight. Let go of when the window loses focus. */
+function useShiftHeld(): boolean {
+  const [held, setHeld] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => setHeld(e.shiftKey);
+    const off = () => setHeld(false);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("keyup", onKey);
+    window.addEventListener("blur", off);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+      window.removeEventListener("blur", off);
+    };
+  }, []);
+  return held;
+}
+
 /** Drawn icon when the pack has one, the line icon otherwise. */
 export function AbilityIcon({ icon }: { icon: string }) {
   const art = ABILITY_ART[icon];
@@ -71,17 +89,13 @@ function usePrevious(id: ChampionId): ChampionId | null {
  */
 export function Menu(p: Props) {
   const [slot, setSlot] = useState<AbilitySlot>("primary");
-  /** The tile looked at is the slot's EX version. */
-  const [ex, setEx] = useState(false);
-  const pick = (s: AbilitySlot, isEx = false) => {
-    setSlot(s);
-    setEx(isEx);
-  };
+  // As in a fight: with Shift held, a button that has an EX version shows that version.
+  const shift = useShiftHeld();
   const [help, setHelp] = useState(false);
   const c = getChampion(p.champion);
   const prev = usePrevious(p.champion);
   const base = c.abilities[slot] ?? c.abilities.primary;
-  const shown = ex && base?.ex ? base.ex : base;
+  const shown = shift && base?.ex ? base.ex : base;
   const portrait = PORTRAITS[c.id];
   const leaving = prev ? PORTRAITS[prev] : undefined;
 
@@ -152,44 +166,27 @@ export function Menu(p: Props) {
               <div className="kit-row">
                 {ABILITY_SLOTS.map((s) => {
                   const a = c.abilities[s];
-                  return a ? (
-                    <div className={`kit-slot ${s}`} key={s}>
+                  if (!a) return null;
+                  // The version on the button right now: its EX with Shift held.
+                  const v = shift && a.ex ? a.ex : a;
+                  const state = a.ex ? (shift ? " has-ex ex-on" : " has-ex") : "";
+                  return (
+                    <div className={`kit-slot ${s}${state}`} key={s}>
                       <button
                         className="tile"
-                        aria-pressed={a === shown}
-                        aria-label={`${a.name}, ${KEY_LABELS[s]}`}
-                        style={{ "--c": a.color } as React.CSSProperties}
-                        onPointerEnter={() => pick(s)}
-                        onFocus={() => pick(s)}
-                        onClick={() => pick(s)}
+                        aria-pressed={v === shown}
+                        aria-label={`${v.name}, ${a.ex && shift ? `${EX_KEY_LABEL} + ` : ""}${KEY_LABELS[s]}`}
+                        title={a.ex ? `Hold ${EX_KEY_LABEL}: ${a.ex.name}, its EX version` : undefined}
+                        style={{ "--c": v.color } as React.CSSProperties}
+                        onPointerEnter={() => setSlot(s)}
+                        onFocus={() => setSlot(s)}
+                        onClick={() => setSlot(s)}
                       >
-                        <AbilityIcon icon={a.icon} />
+                        <AbilityIcon icon={v.icon} />
                       </button>
                       <kbd>{KEY_LABELS[s]}</kbd>
                     </div>
-                  ) : null;
-                })}
-                {/* The EX versions, after the six buttons: the same button with Shift held, for energy. */}
-                {ABILITY_SLOTS.map((s) => {
-                  const e = c.abilities[s]?.ex;
-                  return e ? (
-                    <div className="kit-slot ex" key={`${s}-ex`}>
-                      <button
-                        className="tile"
-                        aria-pressed={e === shown}
-                        aria-label={`${e.name}, ${EX_KEY_LABEL} + ${KEY_LABELS[s]}`}
-                        style={{ "--c": e.color } as React.CSSProperties}
-                        onPointerEnter={() => pick(s, true)}
-                        onFocus={() => pick(s, true)}
-                        onClick={() => pick(s, true)}
-                      >
-                        <AbilityIcon icon={e.icon} />
-                      </button>
-                      <kbd>
-                        {EX_KEY_LABEL} + {KEY_LABELS[s]}
-                      </kbd>
-                    </div>
-                  ) : null;
+                  );
                 })}
               </div>
               {/* A fixed four lines high, whatever the ability: the panel above does not jump as the pointer moves along the row. */}

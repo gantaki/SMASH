@@ -8,7 +8,6 @@ import {
   hasStatus,
   championOfTeam,
   obstaclePenetration,
-  slamCues,
   type ChampionUnit,
   type CompanionUnit,
   type MatchState,
@@ -425,8 +424,6 @@ export class GameView {
     this.world.update(state, time, dt, this.pose);
     this.hazards.update(state, time, dt);
     this.fx.sync(state, time, dt, this.pose);
-    // The slam cue is the viewer's own: only while they are playing (not in the menu's demo, the kill cam or between rounds).
-    this.fx.slamCue(fogTeam !== null && state.phase === "fight" ? slamCues(state, me) : [], state, time, this.pose);
     this.particles.update(dt);
 
     // Camera.

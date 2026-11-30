@@ -2,7 +2,7 @@
 // Views read sim state and animate; they never write to it.
 
 import * as THREE from "three";
-import { abilityById, getChampion, type Ability, type Champion } from "@smash/content";
+import { getChampion, type Ability, type Champion } from "@smash/content";
 import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, type RGB } from "./gfx.ts";
 import { abilityClip, characterModel, modelAnim, modelSwingAxis, type ModelAnim } from "./characters.ts";

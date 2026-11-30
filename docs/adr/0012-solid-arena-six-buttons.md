@@ -24,7 +24,7 @@ What the data and the code said:
 5. **Ability kinds without a champion are deleted**, with their state, events, bot rules, telegraphs and tests: lift, swap, charged shot, recoil, reflect, trap, the ricochet and pierce flags, and the ground line (Shatter was its only user). Git keeps what is needed to bring one back. Kept without a champion: the hook (it is small and the orb's pull depends on it), `buff` (data only) and the Owl.
 6. **Rifts move from sudden death to the layout.** `LayoutConfig.rifts` + `rules.rifts`: a rift runs its cycle (dormant, warn, erupt) for the whole round. Sudden death is the shrinking zone alone. **The Forge** is a second arena built on them: four rifts round the orb erupting in turn, a pillar right behind each.
 7. **A round starts with a quarter of the energy bar** (`rules.energy.start`): one companion command from the first second.
-8. **The slam is shown before it happens.** `packages/sim/src/preview.ts` (`shoveOutcome`, `slamCues`) forecasts, read-only, where a shove would take a unit and which of a champion's shoves would slam an enemy as it is aimed now; the client draws it for the viewer. It lives in the sim so that it uses the sim's own geometry, and it is tested against what the sim then does.
+8. **The slam is shown before it happens.** `packages/sim/src/preview.ts` (`shoveOutcome`, `slamCues`) forecasts, read-only, where a shove would take a unit and which of a champion's shoves would slam an enemy as it is aimed now; the client draws it for the viewer. It lives in the sim so that it uses the sim's own geometry, and it is tested against what the sim then does. *(The cue itself was removed on 30 November 2026 at the owner's call; `shoveOutcome` stays, for the bots.)*
 
 ## What the game is after this
 

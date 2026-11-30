@@ -1042,30 +1042,121 @@ a,
 .kit-slot.companion .tile {
   border-radius: 50%;
 }
-/* The EX version of one of the buttons: its tile stands apart at the end of the row, marked and keyed with Shift. */
-.kit-slot.ex {
-  margin-left: 6px;
-}
-.kit-slot.ex .tile {
+/* A button with an EX version: a second, gold-edged tile shows from behind it, as a card under another. With Shift
+   held the tile is that version (Menu.tsx swaps its icon and text): the gold frame comes to the front and the icon is
+   lit up (.ex-on, below). */
+.kit-slot.has-ex {
   position: relative;
-  overflow: visible;
-  border-color: var(--gold);
 }
-.kit-slot.ex .tile img {
-  border-radius: 9px;
-}
-.kit-slot.ex .tile::after {
-  content: "EX";
+.kit-slot.has-ex::before {
+  content: "";
   position: absolute;
-  top: -8px;
-  right: -8px;
-  padding: 1px 4px;
-  border-radius: 6px;
-  font: 700 9px Rubik, sans-serif;
-  letter-spacing: 0.04em;
-  color: #21150e;
-  background: var(--gold);
-  box-shadow: 0 0 0 1.5px var(--outline);
+  top: -7px;
+  left: calc(50% - 19px);
+  width: 52px;
+  height: 52px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 2.5px solid var(--gold);
+  background: #4a3114;
+  transition:
+    border-color 0.12s,
+    background 0.12s;
+}
+.kit-slot.has-ex .tile {
+  position: relative;
+  z-index: 1;
+}
+.kit-slot.ex-on::before {
+  border-color: var(--outline);
+  background: var(--plate);
+}
+.kit-slot.ex-on .tile {
+  border-color: var(--gold);
+  box-shadow:
+    0 0 0 1.5px #fff3c4,
+    0 0 16px 3px rgba(255, 190, 50, 0.7),
+    0 3px 0 var(--outline);
+  animation: ex-pop 0.22s ease-out;
+}
+.kit-slot.ex-on .tile[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2.5px #fff3c4,
+    0 0 18px 4px rgba(255, 190, 50, 0.8),
+    0 5px 0 var(--outline);
+}
+.kit-slot.ex-on kbd {
+  color: var(--gold);
+}
+/* An EX icon is its button's own icon with more power in it: brighter and more saturated, a hot rim inside the frame
+   and a sheen that crosses it once. The same in the HUD while the modifier is held (.slot.ex-armed). */
+.kit-slot.ex-on .tile img,
+.slot.ex-armed img {
+  filter: saturate(1.4) brightness(1.24) contrast(1.06);
+}
+.kit-slot.ex-on .tile svg,
+.slot.ex-armed svg {
+  stroke: #fff3c4;
+  filter: drop-shadow(0 0 4px var(--gold));
+}
+.kit-slot.ex-on .tile::after,
+.slot.ex-armed::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.55) 50%, transparent 65%) no-repeat,
+    radial-gradient(circle at 50% 50%, transparent 52%, rgba(255, 196, 60, 0.5) 100%);
+  background-size:
+    260% 100%,
+    100% 100%;
+  background-position:
+    130% 0,
+    0 0;
+  mix-blend-mode: screen;
+  animation:
+    ex-sheen 0.5s ease-out,
+    ex-rim 1.1s ease-in-out infinite alternate;
+}
+@keyframes ex-pop {
+  from {
+    transform: scale(0.9);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes ex-sheen {
+  from {
+    background-position:
+      -30% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      130% 0,
+      0 0;
+  }
+}
+@keyframes ex-rim {
+  from {
+    opacity: 0.7;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kit-slot.ex-on .tile,
+  .kit-slot.ex-on .tile::after,
+  .slot.ex-armed::after {
+    animation: none;
+  }
 }
 .kit-slot.ultimate .tile {
   width: 64px;

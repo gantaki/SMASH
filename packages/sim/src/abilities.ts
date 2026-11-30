@@ -90,12 +90,6 @@ export function isReady(u: ChampionUnit, slot: AbilitySlot, ex = false): boolean
   return u.cooldowns[slot] <= 0 && (!a.energyCost || u.energy >= a.energyCost);
 }
 
-/** The slot has an EX version and it can be afforded right now (the cooldown aside). */
-export function exAffordable(u: ChampionUnit, slot: AbilitySlot): boolean {
-  const ex = kitAbility(u, slot)?.ex;
-  return !!ex && u.energy >= (ex.energyCost ?? 0);
-}
-
 /** Energy a wind-up in progress will take when it fires: it is not there to be spent on anything else meanwhile. */
 const reserved = (u: ChampionUnit): number => (u.cast ? (abilityOf(u, u.cast.slot)?.energyCost ?? 0) : 0);
 

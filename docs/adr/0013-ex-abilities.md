@@ -25,7 +25,7 @@ shoves *and* for other ideas, with one EX a champion to start with.
 3. **The sim keeps which version a slot is playing** (`ChampionUnit.ex`, set when a cast starts). `abilityOf(u, slot)` returns
    the version in play; everything a started ability goes on to do (its wind-up, its landing, its stance, its answer)
    already asked for its numbers by slot, so it gets the right ones without knowing about EX. `kitAbility(u, slot, ex)` is
-   what a press would start: the bot, the slam cue and the HUD ask that.
+   what a press would start: the bot and the interface ask that.
 4. **The modifier goes with each press** (`PlayerInput.ex`, `NetInput.ex`: the slots among `press` that were pressed with
    it held), not with the tick: the client reads Shift from the event that makes the press, and online a host that
    merges a backed-up queue of guest inputs keeps each press's own modifier. A press keeps it while it waits in the

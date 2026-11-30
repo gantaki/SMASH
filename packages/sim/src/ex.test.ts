@@ -1,7 +1,7 @@
 // EX abilities (GAME_DESIGN §2, "EX abilities"): a version of a button played with the modifier held, for a quarter of the bar.
 import { describe, expect, it } from "vitest";
 import { cairn, exBaseOf, gochu, grakk, lune, playableChampions, pyra, quill, rules, type AbilitySlot } from "@smash/content";
-import { TICK_DT, championOfTeam, createMatch, emptyInput, hasStatus, shoveOutcome, slamCues, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, championOfTeam, createMatch, emptyInput, hasStatus, shoveOutcome, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { botInput } from "./bot.ts";
@@ -121,18 +121,6 @@ describe("EX abilities: the rule", () => {
     s.press(0, "companion", 6, 2);
     const ev = s.run(felling.castTime! + TICK_DT);
     expect(fired(ev, s.a)).toEqual([felling.id]);
-  });
-
-  it("the slam cue names an EX version only when it can be paid for, and says that it is one", () => {
-    const s = scene("grakk");
-    place(s.a, 3, 2);
-    place(s.b, 6, 2);
-    s.inputs[0].aim = { x: 6, z: 2 };
-    s.a.energy = cost - 1;
-    s.run(TICK_DT);
-    expect(slamCues(s.state, s.a)).toHaveLength(0);
-    s.a.energy = cost;
-    expect(slamCues(s.state, s.a)).toMatchObject([{ slot: "secondary", ex: true, target: s.b.id }]);
   });
 });
 
