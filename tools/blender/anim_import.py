@@ -209,15 +209,15 @@ CONFIGS = {
         # flinch sinks them 6. The one-shots settle into the idle after the release, so the fade-out does not pop. The
         # run's chest turns against the stride (shoulders travel about 0.24 m).
         "adjust": {
-            "idle": {"staff": ("LeftHand", 0.6)},
-            "walk": {"loop": True, "arms": {"Left": 0.5}, "staff": ("LeftHand", 0.9), "drop": 0.03},
-            "run": {"loop": True, "staff": ("LeftHand", 0.8), "drop": 0.025, "twist": 4},
-            "bolt": {"staff": ("LeftHand", 1.0), "settle": 16},
-            "fireball": {"staff": ("LeftHand", 1.0), "settle": 8},
-            "ring": {"staff": ("LeftHand", 1.0), "settle": 10},
-            "meteor": {"staff": ("LeftHand", 1.0), "settle": 10},
-            "shield": {"staff": ("LeftHand", 1.0), "settle": 10},
-            "hit": {"staff": ("LeftHand", 1.0), "drop": -0.035, "settle": 8},
+            "idle": {"staff": ("LeftHand", 0.6, 80)},
+            "walk": {"loop": True, "arms": {"Left": 0.5}, "staff": ("LeftHand", 0.9, 80), "drop": 0.03},
+            "run": {"loop": True, "staff": ("LeftHand", 0.8, 80), "drop": 0.025, "twist": 4},
+            "bolt": {"staff": ("LeftHand", 1.0, 80), "settle": 16},
+            "fireball": {"staff": ("LeftHand", 1.0, 80), "settle": 8},
+            "ring": {"staff": ("LeftHand", 1.0, 80), "settle": 10},
+            "meteor": {"staff": ("LeftHand", 1.0, 80), "settle": 10},
+            "shield": {"staff": ("LeftHand", 1.0, 80), "settle": 10},
+            "hit": {"staff": ("LeftHand", 1.0, 80), "drop": -0.035, "settle": 8},
         },
     },
     "cairn": {
@@ -784,7 +784,16 @@ for name, adj in cfg.get("adjust", {}).items():
         # A long held prop kept standing as it does in the idle: each key turns the hand (the least turn, about the
         # wrist) by this share of the way from where the clip points the prop back to the idle's first frame's
         # direction, so a staff stays upright however the arm swings; the hand still goes where the arm takes it.
-        bone, share = adj["staff"]
+        bone, share, *rest = adj["staff"]
+        # The wrist only bends so far: a hand turned more than `limit` degrees from its rest pose is brought back to it
+        # along the same turn, and the prop leans with the arm instead. Without it a raised or thrust arm kept the
+        # staff upright by folding the hand back 110-130 degrees, and the arm looked broken (Pyra's fireball, meteor
+        # and nova; the library's own hand flicks add to it).
+        limit = math.radians(rest[0]) if rest else math.pi
+
+        def bent(q):
+            return min(q.angle, 2 * math.pi - q.angle)
+
         pb = rig.pose.bones[bone_name(bone)]
         saved = (rig.animation_data.action, getattr(rig.animation_data, "action_slot", None))
 
@@ -800,11 +809,20 @@ for name, adj in cfg.get("adjust", {}).items():
         curves = quat_curves(act, pb.name)
         frames = sorted({k.co[0] for fc in curves for k in fc.keyframe_points})
         turns = {}
+        worst = [0.0, 0.0]
         for f in frames:
             world, basis = posed(act, f)
             parent = world @ basis.inverted()
             fix = Quaternion().slerp((world @ axis).rotation_difference(up), share)
-            turns[f] = parent.inverted() @ fix @ parent
+            hand = parent.inverted() @ fix @ parent @ basis
+            if hand.w < 0:
+                hand.negate()
+            if bent(hand) > limit:
+                hand = Quaternion().slerp(hand, limit / bent(hand))
+            worst = [max(worst[0], bent(parent.inverted() @ fix @ parent @ basis)), max(worst[1], bent(hand))]
+            turns[f] = hand @ basis.inverted()
+        if rest:
+            print(f"[anim] {act.name}: staff wrist at most {math.degrees(worst[0]):.0f} -> {math.degrees(worst[1]):.0f} deg")
         rig.animation_data.action = saved[0]
         rotate_keys(act, pb.name, lambda f: turns[f])
     if "settle" in adj:
