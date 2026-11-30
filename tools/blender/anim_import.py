@@ -42,8 +42,9 @@ from mathutils import Matrix, Quaternion, Vector
 #   between the keys; "settle" (frames) eases only the window's last frames into the idle's first pose; "ease" ((in,
 #   out) frames) does it at both ends, turning a one-shot in from the idle's first pose over its first frames as well
 #   as back to it over its last (for clips that also start far from the idle, like Lune's mage casts); "staff" (bone,
-#   share) turns that hand so a long held prop keeps its direction from the idle's first frame (Pyra's staff stands
-#   upright however the library swings the arm); "loop" respaces a locomotion cycle to loop on a whole frame; "plant"
+#   share, optionally the wrist's limit in degrees and "rest") turns that hand so a long held prop keeps its
+#   direction from the idle's first frame, or from the rest pose with "rest" (Pyra's staff stands upright however the
+#   library swings the arm; Hush's lantern hangs); "loop" respaces a locomotion cycle to loop on a whole frame; "plant"
 #   puts the lower sole on the floor frame by frame (by at most this much); "twist" (degrees) turns the chest against
 #   the stride; "hold" ({side: share}) keeps an arm near its pose in the idle's first frame with that share of the
 #   clip's motion (the arm that carries a staff through a cast); "bend" (bone, axis in its rest frame, degrees,
@@ -68,6 +69,10 @@ from mathutils import Matrix, Quaternion, Vector
 #   directions in that posed frame): a long gun held in the hands. All carried props are joined into one extra mesh
 #   with their own material. Carried props are placed after mirroring: their points and directions are in the model as
 #   built (+x its left), while "parent" and "toward" name bones by the reference's sides, as `props` does.
+# parts: whole mesh islands (a smart-topology body is built of separate pieces) made rigid on one bone: {"bone", "box"
+#   (rules as in a zone; an island is taken when every vertex lies inside), optionally "pivot" and "turns" ((axis,
+#   degrees) about the pivot in measuring space, applied in order)}. Hush's wings, which the auto-rig gave to the
+#   upper arms and image-to-3D stood upright, ride the chest, turned to face the game camera.
 # props: held weapons and shields made rigid, in the same space and before mirroring: {"bone", "zones", "blend"} and
 #   optionally "grip" (a point) and "turn" (from direction, to direction), or "upright": a clip name, turning the
 #   prop about its bone so that in that clip's first frame it stands as it does in the reference (a staff held
@@ -558,6 +563,66 @@ CONFIGS = {
             "hit": {"yaw": 58, "ease": (3, 8), "plant": 0.05},
         },
     },
+    "hush": {
+        "height": 2.3,
+        "mirror": False,
+        "texture": 2048,
+        "blend": 0.06,
+        # The wings come out of image-to-3D as upright sheets swept 46 degrees back from her shoulders (x 0.10-0.53,
+        # y 1.04-1.59, z -0.58 to -0.10), which the game camera (64 degrees down) sees nearly edge-on; the auto-rig
+        # gave them to the upper arms. Each rides the chest bone rigid, leant back about the shoulder line and tipped
+        # up at the tip, so its face (and the eye-spot) turns toward the camera. The hind wings came out as one tail
+        # behind her hips (z to -0.62), which the rig gave to a thigh: it rides the hips.
+        "parts": [
+            {"bone": "Spine", "box": [("x", ">", 0.09), ("y", ">", 1.0), ("z", "<", -0.09)],
+                "pivot": (0.15, 1.22, -0.16), "turns": [((0, 1, 0), -16), ((1, 0, 0), -55), ((0, 0, 1), 10)]},
+            {"bone": "Spine", "box": [("x", "<", -0.09), ("y", ">", 1.0), ("z", "<", -0.09)],
+                "pivot": (-0.15, 1.22, -0.16), "turns": [((0, 1, 0), 16), ((1, 0, 0), -55), ((0, 0, 1), -10)]},
+            {"bone": "Hips", "box": [("x", ">", -0.15), ("x", "<", 0.15), ("y", ">", 0.6), ("y", "<", 1.0), ("z", "<", -0.15)]},
+        ],
+        # The lantern hangs from her right hand (-x) by its ring: the fist and the lantern ride the hand rigid.
+        "props": [
+            {"bone": "RightHand", "zones": [[("x", "<", -0.36), ("y", "<", 0.83)]], "blend": 0.02},
+        ],
+        "clips": {
+            "walk": ("rig_out/walking_armature_glb.glb", None),
+            "run": ("rig_out/running_armature_glb.glb", None),
+            # A calm stance, the lantern hand a little forward (the library's Idle looks around, turning the hips 80
+            # degrees).
+            "idle": ("anim_out2/*.glb", "Idle_02"),
+            # Windows read off the lantern hand's speed (clip_review.py). Mothdust: Pyra's flick of the right hand
+            # forward (the hand ahead at frame 20 of the source), the dust flung from the lantern.
+            "dust": ("anim_out/*.glb", "mage_soell_cast_7", (8, 40)),
+            # Lullaby: the lantern thrust toward the far circle and held there while it sings (thrust at frame 46).
+            "lull": ("anim_out/*.glb", "Charged_Spell_Cast_1", (38, 72)),
+            # Flit: a crouch and a spring up with the arms flung open (off the floor at frame 36), the blink at the
+            # take-off, then the landing in a crouch where she arrives.
+            "flit": ("anim_out/*.glb", "Jump_with_Arms_Open", (22, 62)),
+            # Wingbeat: Pyra's lunge with both hands thrust ahead (they meet ahead at frame 23), the gust.
+            "beat": ("anim_out/*.glb", "mage_soell_cast_3", (12, 36)),
+            # Lantern Moth: a sweep of the lantern across the front (ahead at frame 15), sending the moth off.
+            "moth": ("anim_out/*.glb", "mage_soell_cast_4", (4, 30)),
+            # Vigil: both arms raised to the sky, the lantern held high, kept through the channel.
+            "vigil": ("anim_out/*.glb", "Charged_Spell_Cast", (0, 12)),
+            "hit": ("anim_out/*.glb", "Hit_Reaction", (0, 26)),
+        },
+        # The lantern hangs from the fist by its ring: "staff" (from the rest pose) turns the hand so it keeps hanging
+        # however the library swings the arm, the wrist capped at 80 degrees (a raised arm tips it aside instead). The
+        # mage casts start and end in a stance turned 58 degrees: `ease` turns them in from the idle and back. Idle_02
+        # stands turned 25 degrees at the hips and 12 at the chest to her right: squared to her facing at the chest.
+        "adjust": {
+            "idle": {"yaw": 12, "staff": ("RightHand", 1.0, 80, "rest"), "plant": 0.05},
+            "walk": {"loop": True, "staff": ("RightHand", 0.9, 80, "rest"), "plant": 0.15},
+            "run": {"loop": True, "staff": ("RightHand", 0.8, 80, "rest"), "plant": 0.1},
+            "dust": {"staff": ("RightHand", 1.0, 80, "rest"), "ease": (6, 8), "plant": 0.05},
+            "lull": {"staff": ("RightHand", 1.0, 80, "rest"), "ease": (6, 10), "plant": 0.05},
+            "flit": {"staff": ("RightHand", 1.0, 80, "rest"), "ease": (4, 10), "plant": 0.05},
+            "beat": {"staff": ("RightHand", 1.0, 80, "rest"), "ease": (6, 8), "plant": 0.05},
+            "moth": {"staff": ("RightHand", 1.0, 80, "rest"), "ease": (4, 8), "plant": 0.05},
+            "vigil": {"staff": ("RightHand", 1.0, 80, "rest"), "ease": (4, 0), "plant": 0.05},
+            "hit": {"staff": ("RightHand", 1.0, 80, "rest"), "ease": (3, 8), "plant": 0.05},
+        },
+    },
 }
 
 args = sys.argv[sys.argv.index("--") + 1 :]
@@ -621,7 +686,7 @@ def zone_weight(g, rules, blend):
     return w
 
 
-if cfg.get("reweight") or cfg.get("props") or cfg.get("attach") or cfg.get("carry") or cfg.get("wrists"):
+if cfg.get("reweight") or cfg.get("props") or cfg.get("attach") or cfg.get("carry") or cfg.get("wrists") or cfg.get("parts"):
     # The measuring space: Blender world (z up, -y forward) normalised like ortho_views.py.
     cos = [(o, v.index, o.matrix_world @ v.co) for o in meshes for v in o.data.vertices]
     lo = min(c.z for _, _, c in cos)
@@ -710,6 +775,49 @@ if cfg.get("reweight") or cfg.get("props") or cfg.get("attach") or cfg.get("carr
                 (o.vertex_groups.get(forearm) or o.vertex_groups.new(name=forearm)).add([i], w, "ADD")
                 n += 1
             print(f"[anim] {bone}: wrist {slide * 100:.1f} cm lower, {n} vertices back to {forearm}")
+
+    # Parts: whole mesh islands (smart topology builds a body of separate pieces) that ride one bone rigidly,
+    # optionally turned about a pivot first. An island is taken when every vertex of it lies inside the part's `box`
+    # (rules as in a zone, all hard), so a piece is never split between bones. `turns` are (axis, degrees) about the
+    # `pivot`, in the measuring space, applied in order (right-handed: about x, + tips up toward forward).
+    for part in cfg.get("parts", []):
+        turn = Quaternion()
+        for axis, deg in part.get("turns", []):
+            turn = Quaternion(Vector(axis).normalized(), math.radians(deg)) @ turn
+        pivot = Vector(part.get("pivot", (0, 0, 0)))
+        taken = 0
+        for o in meshes:
+            n = len(o.data.vertices)
+            root = list(range(n))
+
+            def find(a):
+                while root[a] != a:
+                    root[a] = root[root[a]]
+                    a = root[a]
+                return a
+
+            for poly in o.data.polygons:
+                r = find(poly.vertices[0])
+                for vi in poly.vertices[1:]:
+                    s = find(vi)
+                    if s != r:
+                        root[s] = r
+            islands = {}
+            for vi in range(n):
+                islands.setdefault(find(vi), []).append(vi)
+            bone = o.vertex_groups.get(part["bone"]) or o.vertex_groups.new(name=part["bone"])
+            for idx in islands.values():
+                gs = [to_measure(o.matrix_world @ o.data.vertices[vi].co) for vi in idx]
+                if not all(zone_weight(g, [(*r[:3], 0) for r in part["box"]], 0) > 0 for g in gs):
+                    continue
+                for vi, g in zip(idx, gs):
+                    v = o.data.vertices[vi]
+                    for ge in v.groups:
+                        ge.weight = 0.0
+                    bone.add([vi], 1.0, "REPLACE")
+                    v.co = o.matrix_world.inverted() @ to_world(pivot + turn @ (g - pivot))
+                taken += len(idx)
+        print(f"[anim] part on {part['bone']}: {taken} vertices")
 
     moved = 0
     prop_verts = {id(p): [] for p in cfg.get("props", [])}
@@ -1059,7 +1167,12 @@ for name, adj in cfg.get("adjust", {}).items():
             bpy.context.view_layer.update()
             return pb.matrix.to_quaternion(), pb.matrix_basis.to_quaternion()
 
-        axis = posed(clips["idle"], clips["idle"].frame_range[0])[0].inverted() @ up
+        # The direction to keep: as in the idle's first frame, or (a fourth item "rest") as drawn in the reference,
+        # for a prop that hangs straight down at rest (Hush's lantern) and that the idle turns aside.
+        if len(rest) > 1 and rest[1] == "rest":
+            axis = pb.bone.matrix_local.to_quaternion().inverted() @ up
+        else:
+            axis = posed(clips["idle"], clips["idle"].frame_range[0])[0].inverted() @ up
         curves = quat_curves(act, pb.name)
         frames = sorted({k.co[0] for fc in curves for k in fc.keyframe_points})
         turns = {}
