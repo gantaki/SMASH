@@ -11,7 +11,7 @@ rifle's, in `../tally_rifle_fx`.
 
 | Animation (`smash_tally_drumfire_fx_…`) | Manifest id | Plays on | Placement |
 |---|---|---|---|
-| `drumfire_fire` | `tally_drumfire_fire` | every slug leaving the rifle (`abilityFire`, then `burstShot`) | floor, 1.1 m in front of Tally, 1.15 m up: a flash, a 2.8 m jet, side jets, a brass ring, sparks, a spent casing flipped out to the side |
+| `drumfire_fire` | `tally_drumfire_fire` | every slug leaving the rifle (`abilityFire`, then `burstShot`) | floor, 1.1 m in front of Tally, 1.15 m up: a flash, a 2.8 m jet, side jets, sparks, a spent casing flipped out to the side |
 | `drumfire_loop` | `tally_drumfire_loop` | a slug in flight | floor, held on the slug, along its flight; drawn for its 0.075 m head, over the tracer the game draws |
 | `drumfire_hit` | `tally_drumfire_hit` | slugs one to three landing | billboard where it landed, 1.15 m up, 0.2 m back toward the shooter |
 | `drumfire_last_hit` | `tally_drumfire_last_hit` (`vfx.lastHit`) | the fourth slug landing, the one that throws | billboard as above: a bigger flash, a streak the way the target is thrown, two rings, sparks all round, dark smoke |
