@@ -1042,34 +1042,20 @@ a,
 .kit-slot.companion .tile {
   border-radius: 50%;
 }
-/* A button with an EX version: a second, gold-edged tile shows from behind it, as a card under another. With Shift
-   held the tile is that version (Menu.tsx swaps its icon and text): the gold frame comes to the front and the icon is
-   lit up (.ex-on, below). */
-.kit-slot.has-ex {
-  position: relative;
-}
-.kit-slot.has-ex::before {
-  content: "";
-  position: absolute;
-  top: -7px;
-  left: calc(50% - 19px);
-  width: 52px;
-  height: 52px;
-  box-sizing: border-box;
-  border-radius: 12px;
-  border: 2.5px solid var(--gold);
-  background: #4a3114;
-  transition:
-    border-color 0.12s,
-    background 0.12s;
-}
+/* A button with an EX version glows a little, in gold: enough to be noticed, not enough to pull the eye from the row.
+   With Shift held the tile is that version (Menu.tsx swaps its icon and text): only then does it get the bright frame
+   and the lit-up icon (.ex-on, below). */
 .kit-slot.has-ex .tile {
   position: relative;
-  z-index: 1;
+  box-shadow:
+    0 3px 0 var(--outline),
+    0 0 10px 1px rgba(255, 201, 60, 0.32);
 }
-.kit-slot.ex-on::before {
-  border-color: var(--outline);
-  background: var(--plate);
+.kit-slot.has-ex .tile[aria-pressed="true"] {
+  box-shadow:
+    0 0 0 2.5px var(--c),
+    0 5px 0 var(--outline),
+    0 0 12px 3px rgba(255, 201, 60, 0.34);
 }
 .kit-slot.ex-on .tile {
   border-color: var(--gold);
