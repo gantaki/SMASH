@@ -2,14 +2,14 @@
 // command out (CompanionDef.command) and leaves. Killed while out, it cannot be summoned again for a while.
 
 import { arena, getChampion, rules, type CompanionDef, type OnHit } from "@smash/content";
-import { applyOnHit, damageStructuresInArea, hittables, hurt, movable, moveForced, targetPos } from "./combat.ts";
+import { applyOnHit, damageStructuresInArea, heal, hittables, hurt, movable, moveForced, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { clearLine, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile } from "./projectiles.ts";
 import { championById, companionOf, enemiesOf, offGround, resetCompanion, unitById, type ChampionUnit, type CompanionUnit, type Unit } from "./state.ts";
-import { blocked, clearStatuses, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
+import { applyStatus, blocked, clearStatuses, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
 const SLIDE_TIME = 0.6;
@@ -24,6 +24,8 @@ const ROLL_PAD = 0.15;
 const WELL_STOP = 0.8;
 /** Extra reach when a mine touches someone (numerical: it stops a little short of its prey, like anything that walks up to a unit). */
 const MINE_PAD = 0.2;
+/** Room a lantern blown on keeps from the arena wall (numerical: it hangs over the floor, not in the wall). */
+const LANTERN_WALL_PAD = 1;
 
 export const companionDef = (state: Ctx["state"], c: CompanionUnit): CompanionDef => {
   const owner = championById(state, c.owner)!;
@@ -48,6 +50,8 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
     resetCompanion(c, owner);
     ctx.events.push({ t: "companionSummon", unit: c.id, x: c.x, z: c.z });
   }
+  // A lantern comes with its light at the base; one already out keeps what it was fed.
+  if (cmd.kind === "lantern" && c.light <= 0) c.light = cmd.light.base;
   let t = reach(state, owner, aim, cmd.maxRange);
   c.target = -1;
   if (cmd.kind === "roll") {
@@ -152,6 +156,51 @@ export function detonateCompanion(ctx: Ctx, owner: ChampionUnit): boolean {
   if (!c || c.dead || cmd?.kind !== "chase" || (c.mode !== "arm" && c.mode !== "chase" && c.mode !== "kicked")) return false;
   blast(ctx, c, cmd);
   return true;
+}
+
+/**
+ * Its owner feeds its lantern (a shot with `throughCompanion: feed`, a channel that `feedsCompanion`): the light grows,
+ * up to its most, and the lantern gets some health back. Returns whether there was a lantern to feed.
+ */
+export function feedCompanion(ctx: Ctx, owner: ChampionUnit): boolean {
+  const c = companionOf(ctx.state, owner);
+  const cmd = c ? companionDef(ctx.state, c).command : undefined;
+  if (!c || c.dead || cmd?.kind !== "lantern" || (c.mode !== "lantern" && c.mode !== "go")) return false;
+  c.light = Math.min(cmd.light.max, c.light + cmd.feed.light);
+  heal(ctx, c, cmd.feed.heal, owner);
+  ctx.events.push({ t: "companionFeed", unit: c.id, x: c.x, z: c.z, light: c.light });
+  return true;
+}
+
+/**
+ * Its owner blows its hanging lantern on (ConeAbility.blowsCompanion): it flies `distance` meters along (nx, nz),
+ * stopping short of the arena wall, and hangs there for the time it had left. Returns whether it went.
+ */
+export function blowCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: number, distance: number): boolean {
+  const c = companionOf(ctx.state, owner);
+  if (!c || c.dead || c.mode !== "lantern" || distance <= 0) return false;
+  let tx = c.tx + nx * distance;
+  let tz = c.tz + nz * distance;
+  // Twice: past a polygon's corner the first push-out lands on one side's line, the second clears the other.
+  for (let i = 0; i < 2; i++) {
+    const wall = wallPenetration(ctx.state, tx, tz, arena.wallMargin + LANTERN_WALL_PAD);
+    if (!wall) break;
+    tx += wall.nx * wall.depth;
+    tz += wall.nz * wall.depth;
+  }
+  c.tx = tx;
+  c.tz = tz;
+  ctx.events.push({ t: "companionBlow", unit: c.id, x: c.x, z: c.z, dx: nx, dz: nz });
+  return true;
+}
+
+/** A lantern's light falls on its side: allied champions within its reach are healed at its strength for a moment. */
+function shine(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"], { kind: "lantern" }>, owner: ChampionUnit): void {
+  for (const u of ctx.state.units) {
+    if (u.kind !== "champion" || u.team !== c.team || u.dead) continue;
+    if (Math.hypot(u.x - c.x, u.z - c.z) >= cmd.radius + u.radius * rules.areaBodyFactor) continue;
+    applyStatus(ctx, u, { id: "regen", amount: c.light, duration: cmd.linger }, { source: owner });
+  }
 }
 
 /** The enemy a mine has run into, if any: whoever is on the ground within its touch. */
@@ -374,6 +423,11 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   }
   if (blocked(c, "move") && blocked(c, "basic")) {
     // Can neither move nor attack (a stun): it does nothing at all. Rooted, it still bites what is in reach (below).
+    // A command that holds a point for a time (a sentry, a lantern) loses that time all the same.
+    if (c.mode === "sentry" || c.mode === "lantern") {
+      c.modeTime -= dt;
+      if (c.modeTime <= 0) return leave(ctx, c);
+    }
     finish();
     return;
   }
@@ -420,6 +474,12 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           c.mode = "well";
           c.modeTime = cmd.duration;
           ctx.events.push({ t: "companionWell", unit: c.id, x: c.x, z: c.z, radius: cmd.radius, duration: cmd.duration });
+        } else if (cmd.kind === "lantern") {
+          // Where it was sent, it hangs and shines, at once and then every interval.
+          c.mode = "lantern";
+          c.modeTime = cmd.duration;
+          c.attackTimer = 0;
+          ctx.events.push({ t: "companionLantern", unit: c.id, x: c.x, z: c.z, radius: cmd.radius, duration: cmd.duration });
         } else if (cmd.kind === "chase") {
           // Down where it was thrown: it lies there in plain sight until it wakes.
           c.mode = "arm";
@@ -529,6 +589,21 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       kicked(ctx, c, def, enemies);
       finish();
       return;
+    case "lantern": {
+      const cmd = def.command;
+      if (cmd.kind !== "lantern") return leave(ctx, c);
+      // It hangs where it was sent (or flies there, blown on), its clock running down.
+      gx = c.tx;
+      gz = c.tz;
+      speed = def.commandSpeed;
+      c.modeTime -= dt;
+      if (fight && c.attackTimer <= 0) {
+        shine(ctx, c, cmd, owner);
+        c.attackTimer = cmd.interval;
+      }
+      if (c.modeTime <= 0) return leave(ctx, c);
+      break;
+    }
   }
 
   let stepLen = 0;

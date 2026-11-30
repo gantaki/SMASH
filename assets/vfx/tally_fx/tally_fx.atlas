@@ -1,0 +1,17 @@
+
+tally_fx.png
+size: 583,330
+filter: Linear,Linear
+pma: false
+smash_tally_fx/n_core
+  bounds: 0,0,234,234
+smash_tally_fx/n_glow
+  bounds: 236,0,124,124
+smash_tally_fx/n_fog
+  bounds: 362,0,117,118
+smash_tally_fx/n_glim
+  bounds: 481,0,100,100
+smash_tally_fx/n_jet
+  bounds: 0,236,470,92
+smash_tally_fx/n_spark
+  bounds: 472,236,50,50

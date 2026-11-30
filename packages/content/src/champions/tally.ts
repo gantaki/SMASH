@@ -70,6 +70,7 @@ export const tally: Champion = {
         throughCompanion: NUDGE,
         color: BRASS,
         sfx: { fire: "wisp_shot", hit: "blade_hit" },
+        vfx: { fire: "tally_six_fire", hit: "tally_six_hit" },
       },
       {
         id: "tally.sixShooter.ex",
@@ -85,6 +86,7 @@ export const tally: Champion = {
         // Hardest at the muzzle: point-blank it throws further than anything of hers, at the end of its reach it nudges.
         onHit: { damage: 8, knockback: { distance: 4.5, duration: 0.25, slamStun: 1, falloff: { from: 2, to: 9, min: 1.5 } } },
         sfx: { cast: "windup_fire", fire: "hook_throw", hit: "blade_hit" },
+        vfx: { fire: "tally_fanfire", hit: "tally_six_hit" },
       },
     ),
     secondary: {
@@ -108,6 +110,7 @@ export const tally: Champion = {
       cratePush: 6,
       color: PATINA,
       sfx: { cast: "hook_windup", fire: "hook_throw", hit: "heavy_hit" },
+      vfx: { cast: "tally_rifle_aim", fire: "tally_longshot_fire", loop: "tally_longshot_loop", hit: "tally_longshot_hit" },
     },
     mobility: {
       kind: "recoil",
@@ -128,6 +131,7 @@ export const tally: Champion = {
       kicksCompanion: true,
       color: BRASS,
       sfx: { cast: "windup_bash", fire: "shield_bash", hit: "heavy_hit" },
+      vfx: { fire: "tally_kickback" },
     },
     q: {
       kind: "buff",
@@ -143,6 +147,7 @@ export const tally: Champion = {
       spendsMagazine: { perRound: 0.4 },
       color: PATINA,
       sfx: { fire: "counter_stance" },
+      vfx: { fire: "tally_overwind" },
     },
     companion: {
       kind: "companionCommand",
@@ -177,6 +182,7 @@ export const tally: Champion = {
       throughCompanion: { kind: "nudge", distance: 2.5, speed: 16 },
       color: BRASS,
       sfx: { cast: "ult_cast", fire: "hook_throw", hit: "heavy_hit" },
+      vfx: { cast: "tally_rifle_aim", fire: "tally_drumfire_fire", loop: "tally_drumfire_loop", hit: "tally_drumfire_hit", lastHit: "tally_drumfire_last_hit" },
     },
   },
 };

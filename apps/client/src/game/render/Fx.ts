@@ -117,6 +117,11 @@ export class Fx {
   /** Called every frame for each champion that is channelling, with where it is drawn: the view hangs the channel's own effect on it. */
   onChannel: ((unit: number, x: number, z: number, ability: ChannelAbility) => void) | null = null;
   /**
+   * Called every frame for each champion winding up an ability, with where it is drawn, its aim (a unit vector) and
+   * how far the wind-up has filled (0 to 1): the view hangs the ability's own wind-up effect on it.
+   */
+  onCast: ((unit: number, x: number, z: number, dx: number, dz: number, ability: Ability, k: number) => void) | null = null;
+  /**
    * Called every frame for each projectile in flight, with where it is drawn and its direction (a unit vector).
    * Returns true when the view draws the projectile's trail itself, so the plain sparks are left out.
    */
@@ -688,6 +693,10 @@ export class Fx {
         if (v && a) {
           seen.add(u.id);
           const k = 1 - u.cast.time / u.cast.total;
+          const ax = u.aim.x - u.x;
+          const az = u.aim.z - u.z;
+          const ad = Math.hypot(ax, az);
+          if (ad > 0) this.onCast?.(u.id, p.x, p.z, ax / ad, az / ad, a, k);
           if (a.kind === "groundAoe" || a.kind === "ring") {
             const t = reach(state, u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);

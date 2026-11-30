@@ -187,6 +187,29 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       },
     },
   },
+  hush: {
+    swingAxis: "x",
+    anim: {
+      // The lantern hangs from her right hand, kept hanging through every clip (anim_import.py "staff" from the rest
+      // pose); the wind-up glow sits on it.
+      weapon: "RightHand",
+      gait: { walk: 2.49, run: 7.62 },
+      abilities: {
+        // Measured with clip_review.py. Mothdust (and the Swarm): the lantern hand flicked out ahead at frame 12 of
+        // 32. Lullaby: the lantern thrust toward the circle, ahead by frame 9 of 34, then held. Flit: the feet leave
+        // the floor at frame 13.5 of 40, where she blinks; she lands in a crouch where she arrives. Wingbeat: both
+        // hands meet ahead at frame 11 of 24.
+        "hush.mothdust": { clip: "dust", strike: 0.36 },
+        "hush.lullaby": { clip: "lull", strike: 0.27 },
+        "hush.flit": { clip: "flit", strike: 0.34 },
+        "hush.wingbeat": { clip: "beat", strike: 0.46 },
+        // No wind-up: the lantern sweeps across the front as the moth goes.
+        "hush.lanternMoth": "moth",
+        // The lantern raised high with both arms, held through the channel.
+        "hush.vigil": { clip: "vigil", hold: true },
+      },
+    },
+  },
   // Grakk's companion (tools/blender/hound_rig.py: its own four-legged skeleton and clips idle, walk, run, bite,
   // pounce, hit). Drawn unscaled, so its gait is as built: the planted paws' speed the script prints.
   hound: {

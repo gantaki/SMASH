@@ -2,7 +2,7 @@
 // Views read sim state and animate; they never write to it.
 
 import * as THREE from "three";
-import { getChampion, type Ability, type Champion } from "@smash/content";
+import { getChampion, lanternMoth, type Ability, type Champion } from "@smash/content";
 import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, type RGB } from "./gfx.ts";
 import { emitStatusMotes } from "./statusMotes.ts";
@@ -479,6 +479,90 @@ function buildTally(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, gem, legs, rounds, key, focus: new THREE.Vector3(0.04, -0.04, 0.85), swingAxis: "x" };
 }
 
+function buildHush(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  // Her design is the owner's pick of two (art-source/characters/hush/concept_b_portrait.webp): not a woman with wings
+  // but a giant night moth upright, a round body of ash-grey fur, an enormous ruff, a small head with glossy black
+  // eyes and two great feathered antennae, four thin arms, and wings spread behind like a cape with foxfire eye-spots.
+  // From above the wings and the ruff are the silhouette; the lantern she holds to her chest glows foxfire.
+  const ash = M(0xb9b6ae);
+  const pale = M(0xd8d5cc);
+  const soot = M(0x2b2a27);
+  const pewter = M(0x8d9396);
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  // Two short legs under the fur, each a hip group so they can stride.
+  const legs: THREE.Object3D[] = [];
+  for (const sx of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(sx * 0.15, 0.5, 0);
+    body.add(leg);
+    limb(leg, soot, V(0, 0, 0), V(0, -0.46, 0.04), 0.06, 0.045);
+    add(G.sphere, soot, 0, -0.48, 0.08, [0.08, 0.05, 0.13], leg);
+    legs.push(leg);
+  }
+  // The round body of fur, banded with soot, and the great ruff above it.
+  add(G.sphere, ash, 0, 0.95, 0, [0.46, 0.5, 0.42]);
+  add(new THREE.TorusGeometry(0.4, 0.06, 6, 18), soot, 0, 0.82, 0).rotation.x = Math.PI / 2;
+  add(G.sphere, pale, 0, 1.42, 0.02, [0.5, 0.26, 0.44]);
+  // A small head with two glossy black eyes, a foxfire glint in each, and a smug little mouth.
+  add(G.sphere, ash, 0, 1.68, 0.06, [0.2, 0.18, 0.18]);
+  for (const sx of [-1, 1]) {
+    add(G.sphere, soot, sx * 0.1, 1.71, 0.18, [0.085, 0.07, 0.06]);
+    add(G.sphere, basic(0xd4e35a), sx * 0.11, 1.72, 0.235, [0.025, 0.018, 0.015]);
+    // A feathered antenna: a stalk sweeping up and back, a broad plume along it.
+    limb(body, soot, V(sx * 0.07, 1.82, 0.08), V(sx * 0.3, 2.35, -0.12), 0.018, 0.012);
+    const plume = add(G.sphere, pale, sx * 0.2, 2.12, -0.03, [0.06, 0.26, 0.03]);
+    plume.rotation.z = -sx * 0.45;
+    plume.rotation.x = 0.25;
+  }
+  // The wings, spread behind her like a cape: a big upper pair and a smaller lower one, a soot band and a foxfire eye-spot.
+  const spot = basic(0xd4e35a);
+  for (const sx of [-1, 1]) {
+    const upper = add(G.sphere, ash, sx * 0.62, 1.42, -0.32, [0.55, 0.42, 0.04]);
+    upper.rotation.z = -sx * 0.35;
+    upper.rotation.y = -sx * 0.3;
+    const band = add(G.sphere, soot, sx * 0.66, 1.4, -0.35, [0.4, 0.3, 0.035]);
+    band.rotation.copy(upper.rotation);
+    const eye = add(G.sphere, spot, sx * 0.7, 1.45, -0.385, [0.13, 0.13, 0.02]);
+    eye.rotation.copy(upper.rotation);
+    add(G.sphere, soot, sx * 0.71, 1.45, -0.4, [0.06, 0.06, 0.02]).rotation.copy(upper.rotation);
+    const lower = add(G.sphere, ash, sx * 0.45, 0.92, -0.3, [0.32, 0.36, 0.04]);
+    lower.rotation.z = sx * 0.4;
+    lower.rotation.y = -sx * 0.25;
+  }
+  // Four thin arms: the upper pair holds the lantern to her chest, the lower left one hushes, the lower right throws dust.
+  for (const sx of [-1, 1]) {
+    limb(body, soot, V(sx * 0.36, 1.3, 0.1), V(sx * 0.3, 1.1, 0.42), 0.045, 0.035);
+    limb(body, soot, V(sx * 0.3, 1.1, 0.42), V(sx * 0.13, 1.08, 0.5), 0.035, 0.03);
+  }
+  const lantern = new THREE.Group();
+  lantern.position.set(0, 1.06, 0.55);
+  body.add(lantern);
+  add(new THREE.CylinderGeometry(0.06, 0.1, 0.06, 10), pewter, 0, 0.17, 0, undefined, lantern);
+  add(new THREE.TorusGeometry(0.05, 0.015, 6, 10), pewter, 0, 0.24, 0, undefined, lantern);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * TAU;
+    add(new THREE.CylinderGeometry(0.012, 0.012, 0.28, 4), pewter, Math.sin(a) * 0.12, 0, Math.cos(a) * 0.12, undefined, lantern);
+  }
+  add(new THREE.CylinderGeometry(0.11, 0.08, 0.05, 10), pewter, 0, -0.15, 0, undefined, lantern);
+  const gem = new THREE.Mesh(G.sphere, basic(0xe9f37a));
+  gem.scale.setScalar(0.11);
+  lantern.add(gem);
+  const glow = new THREE.Mesh(G.sphere, basic(0xd4e35a, 0.3, true));
+  glow.scale.setScalar(0.22);
+  lantern.add(glow);
+  limb(body, soot, V(-0.34, 1.0, 0.12), V(-0.12, 1.55, 0.26), 0.035, 0.025);
+  const arm = new THREE.Group();
+  arm.position.set(0.34, 1.0, 0.12);
+  body.add(arm);
+  limb(arm, soot, V(0, 0, 0), V(0.08, -0.05, 0.4), 0.035, 0.028);
+  const hand = new THREE.Mesh(G.sphere, basic(0xf2f7b8, 0.9));
+  hand.scale.setScalar(0.07);
+  hand.position.set(0.08, -0.05, 0.44);
+  arm.add(hand);
+  return { arm, gem, legs, focus: new THREE.Vector3(0.08, -0.05, 0.44), swingAxis: "x" };
+}
+
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   const wood = M(0x7a5232);
@@ -610,7 +694,7 @@ function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
   return quills;
 }
 
-const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, dummy: buildDummy };
+const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, dummy: buildDummy };
 
 /**
  * How a veiled champion is drawn for this viewer: `ghost` for its own side (see-through), `shimmer` for an enemy
@@ -1100,6 +1184,10 @@ export class CompanionView {
   private readonly seed: number;
   /** Clip playback when the companion has an animated model (the Hound, the Owl), else null. */
   private animator: Animator | null = null;
+  /** A lantern's light on the ground (the Lantern Moth): its reach, brighter the stronger the light. */
+  private readonly lightDisc?: THREE.Mesh;
+  private readonly lightRing?: THREE.Mesh;
+  private readonly wings: THREE.Object3D[] = [];
 
   /** `kind` is the companion's id in content: it picks the model. */
   constructor(
@@ -1119,7 +1207,41 @@ export class CompanionView {
     ring.scale.setScalar(c.radius + 0.18);
     ring.position.y = 0.03;
     root.add(ring);
-    if (kind === "moon") {
+    if (kind === "lanternMoth") {
+      // A fat little moth whose belly is the lantern: ash-grey fur, glossy black eyes, two small wings, a foxfire
+      // bulb banded with pewter under it that swells as the light grows. Its reach is drawn on the ground while it hangs.
+      const { M, add } = builder(body, this.mats);
+      const ash = M(0xb9b6ae);
+      const soot = M(0x2b2a27);
+      const pewter = M(0x8d9396);
+      add(G.sphere, ash, 0, 0.12, 0, [0.24, 0.2, 0.22]);
+      for (const sx of [-1, 1]) {
+        add(G.sphere, soot, sx * 0.08, 0.16, 0.17, [0.06, 0.06, 0.04]);
+        const wing = new THREE.Group();
+        wing.position.set(sx * 0.15, 0.16, -0.05);
+        body.add(wing);
+        add(G.sphere, ash, sx * 0.2, 0, 0, [0.24, 0.03, 0.16], wing);
+        add(G.sphere, soot, sx * 0.24, 0.005, 0, [0.12, 0.03, 0.08], wing);
+        this.wings.push(wing);
+        add(G.sphere, ash, sx * 0.08, 0.38, 0.02, [0.03, 0.12, 0.02]).rotation.z = -sx * 0.5;
+      }
+      add(new THREE.TorusGeometry(0.17, 0.025, 6, 14), pewter, 0, -0.12, 0).rotation.x = Math.PI / 2;
+      add(new THREE.TorusGeometry(0.14, 0.022, 6, 14), pewter, 0, -0.3, 0).rotation.x = Math.PI / 2;
+      this.halo = new THREE.Mesh(G.sphere, basic(0xe9f37a, 0.95));
+      this.halo.scale.setScalar(0.2);
+      this.halo.position.y = -0.2;
+      body.add(this.halo);
+      body.position.y = 1.8;
+      const cmd = lanternMoth.command;
+      const reach = cmd.kind === "lantern" ? cmd.radius : 3;
+      this.lightDisc = new THREE.Mesh(new THREE.CircleGeometry(reach, 48), basic(0xd4e35a, 0.12, true));
+      this.lightDisc.rotation.x = -Math.PI / 2;
+      this.lightDisc.position.y = 0.04;
+      this.lightRing = new THREE.Mesh(G.ring, basic(0xd4e35a, 0.7));
+      this.lightRing.scale.setScalar(reach);
+      this.lightRing.position.y = 0.05;
+      root.add(this.lightDisc, this.lightRing);
+    } else if (kind === "moon") {
       // A small pale moon with a dark side, and a halo that swells while it pulls.
       const core = new THREE.Mesh(G.sphere, basic(0xf1ecff));
       core.scale.setScalar(0.3);
@@ -1335,6 +1457,31 @@ export class CompanionView {
     this.body.rotation.y = pose.face;
     // A companion has no drawing of its own for any status: all it can be under show as motes (a stun and a slow too).
     emitStatusMotes(this.particles, c, pose.x, pose.z, this.flying ? COMPANION_HEAD_FLYING : COMPANION_HEAD, time, dt, true);
+    if (this.kind === "lanternMoth") {
+      // Bobbing on quick wingbeats; the bulb and the light on the ground grow with what it was fed.
+      const cmd = lanternMoth.command;
+      const span = cmd.kind === "lantern" ? cmd.light.max - cmd.light.base : 1;
+      const base = cmd.kind === "lantern" ? cmd.light.base : 0;
+      const k = Math.max(0, Math.min(1, (c.light - base) / span));
+      const hanging = c.mode === "lantern";
+      this.body.position.y = 1.8 + Math.sin(time * 4 + this.seed) * 0.1;
+      this.wings.forEach((w, i) => (w.rotation.z = (i === 0 ? 1 : -1) * Math.sin(time * 30) * 0.5));
+      this.halo?.scale.setScalar((0.18 + 0.1 * k) * (1 + Math.sin(time * 7) * 0.06) + (this.flashT > 0 ? 0.08 : 0));
+      if (this.lightDisc && this.lightRing) {
+        this.lightDisc.visible = this.lightRing.visible = hanging;
+        (this.lightDisc.material as THREE.MeshBasicMaterial).opacity = 0.08 + 0.14 * k;
+        (this.lightRing.material as THREE.MeshBasicMaterial).opacity = 0.45 + 0.4 * k;
+      }
+      if (hanging && Math.random() < dt * (8 + 20 * k)) {
+        this.particles.emit(pose.x + rand(-0.3, 0.3), this.body.position.y - 0.3, pose.z + rand(-0.3, 0.3), { spd: 0.4, vy: -0.6, col: rgb("#f2f7b8"), col2: rgb("#5a6120"), life: 0.7, size: 0.18, jit: 0.2 });
+      }
+      if (this.flashT > 0 || this.flashOn) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
     if (this.kind === "moon") {
       const pulling = c.mode === "well";
       this.body.position.y = 1.8 + Math.sin(time * 3 + this.seed) * 0.12;

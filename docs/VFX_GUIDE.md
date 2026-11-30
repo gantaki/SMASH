@@ -269,19 +269,24 @@ Hooks that exist:
 
 | Sim event | Plays | Position, direction |
 |---|---|---|
-| `abilityFire` of a cone, a projectile or charge shot, a counter | `vfx.fire` | the caster, the aim |
+| a champion winding up (every frame, `Fx.onCast`) | `vfx.cast`, held, growing from ×0.6 to ×1.3 as the wind-up fills | the champion as drawn, the aim |
+| `abilityFire` of a cone, a projectile (a bullet too) or charge shot, a counter, a recoil | `vfx.fire` | the caster, the aim |
+| `burstShot` (every later shot of a volley) | `vfx.fire` | the caster, the aim |
+| `buff` | `vfx.fire` | the caster |
 | a projectile in flight (every frame, `Fx.onProjectile`) | `vfx.loop`, held; a companion's shot: its `vfx.shot` | the projectile as drawn, its flight; scaled to its core |
 | `blink` | `vfx.fire` where it left, `vfx.hit` where it arrives | along the jump |
 | `nova` | `vfx.fire` | the caster |
 | `groundSpawn` | `vfx.mark`, stretched to the ability's delay | the area's centre |
 | `groundBurst` | `vfx.hit` (for Meteor: on top of the code-drawn impact) | the area's centre |
 | `meleeHit` | `vfx.hit` | the target, from source to target; empowered scale |
-| `projectileEnd` with reason `hit` | `vfx.hit`; a companion's shot: its `vfx.shotHit` | where it landed, along its flight; scaled to its core |
+| `projectileEnd` with reason `hit` | `vfx.hit` (the last shot of a volley: `vfx.lastHit` if it has one); a companion's shot: its `vfx.shotHit` | where it landed, along its flight; scaled to its core |
+| `projectilePierce` | the shot's hit effect at ×0.7 | where it went through, along its flight |
 | `leapLand` | `vfx.hit` | the landing point |
 | `counter` | the counter ability's `vfx.hit` | the champion, toward the attacker |
 | a champion channelling (every frame, `Fx.onChannel`) | `vfx.loop`, held | the champion as drawn |
 | `channelTick`, `channelEnd` | `vfx.tick`, `vfx.end` | the champion |
 | `companionAttack` of a ground companion | the companion's `vfx.attack`, or `vfx.command` when `heavy` | the target, from the companion |
+| `companionBlast` (a mine going off) | the companion's `vfx.command` | the mine |
 
 A new hook follows one pattern: the Spine effect, or what was drawn before.
 

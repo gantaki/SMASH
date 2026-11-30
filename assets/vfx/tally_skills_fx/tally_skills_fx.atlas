@@ -1,0 +1,41 @@
+
+tally_skills_fx.png
+size: 774,1586
+filter: Linear,Linear
+pma: false
+smash_tally_skills_fx/n_cres
+  bounds: 0,0,301,480
+smash_tally_skills_fx/n_front
+  bounds: 303,0,178,338
+smash_tally_skills_fx/n_ring_0
+  bounds: 483,0,256,256
+smash_tally_skills_fx/n_ring_1
+  bounds: 0,482,256,256
+smash_tally_skills_fx/n_ring_2
+  bounds: 258,482,256,256
+smash_tally_skills_fx/n_ring_3
+  bounds: 516,482,256,256
+smash_tally_skills_fx/n_ring_4
+  bounds: 0,740,256,256
+smash_tally_skills_fx/n_ring_5
+  bounds: 258,740,256,256
+smash_tally_skills_fx/n_ring_6
+  bounds: 516,740,256,256
+smash_tally_skills_fx/n_ring_7
+  bounds: 0,998,256,256
+smash_tally_skills_fx/n_ring_8
+  bounds: 258,998,256,256
+smash_tally_skills_fx/n_ring_9
+  bounds: 516,998,256,256
+smash_tally_skills_fx/n_core
+  bounds: 0,1256,234,234
+smash_tally_skills_fx/n_glow
+  bounds: 236,1256,124,124
+smash_tally_skills_fx/n_fog
+  bounds: 362,1256,117,118
+smash_tally_skills_fx/n_glim
+  bounds: 481,1256,100,100
+smash_tally_skills_fx/n_jet
+  bounds: 0,1492,470,92
+smash_tally_skills_fx/n_spark
+  bounds: 472,1492,50,50

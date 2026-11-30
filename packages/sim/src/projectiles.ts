@@ -1,12 +1,13 @@
 // Projectiles, delayed ground effects and lingering hazard zones.
 
-import { rules, type CompanionInteraction, type FanSpec, type ProjectileSpec, type ZoneSpec } from "@smash/content";
+import { rules, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type ZoneSpec } from "@smash/content";
 import { applyOnHit, damageObstacle, damageStructuresInArea, hittables, movable, pull, pushCrates, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import { portalProjectile, surfaceAt } from "./surfaces.ts";
-import { detonateCompanion, kickCompanion } from "./companions.ts";
+import { detonateCompanion, feedCompanion, kickCompanion } from "./companions.ts";
+import { applyStatuses } from "./status.ts";
 import { companionOf, creditOf, isAirborne, unitById, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
@@ -19,6 +20,8 @@ export interface ProjectileOptions {
   offset: number;
   hook?: boolean;
   throughCompanion?: CompanionInteraction;
+  /** Statuses it puts on an allied champion it passes through (ProjectileAbility.throughAlly). */
+  throughAlly?: readonly StatusSpec[];
   abilityId?: string;
   /** Spawn point, if not the shooter's position. */
   from?: { x: number; z: number };
@@ -70,6 +73,8 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     pierce: spec.pierce ?? null,
     pierced: 0,
     passed: [],
+    throughAlly: opts.throughAlly ?? null,
+    helped: [],
   };
   state.projectiles.push(p);
   ctx.events.push({ t: "projectileSpawn", id: p.id, owner: owner.id, abilityId: p.abilityId, x: p.x, z: p.z });
@@ -141,8 +146,12 @@ export function updateProjectiles(ctx: Ctx): void {
     if (p.throughCompanion && owner?.kind === "champion" && p.dist > cfg.companionArmDistance) {
       const pet = companionOf(state, owner);
       const inter = p.throughCompanion;
-      const flyOn = inter.kind === "nudge" || inter.kind === "detonate";
-      if (pet && !pet.dead && flyOn && !p.hits.includes(pet.id) && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
+      const flyOn = inter.kind === "nudge" || inter.kind === "detonate" || inter.kind === "feed";
+      if (pet && !pet.dead && inter.kind === "feed" && !p.hits.includes(pet.id) && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
+        // Her lantern: every shot that passes through feeds it, each shot of a fan on its own, and flies on.
+        feedCompanion(ctx, owner);
+        p.hits.push(pet.id);
+      } else if (pet && !pet.dead && flyOn && inter.kind !== "feed" && !p.hits.includes(pet.id) && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
         // Her own mine: knocked on along the shot, or set off; either way the shot flies on, and it (with the rest of
         // its volley) does this once.
         const went = inter.kind === "nudge" ? kickCompanion(ctx, owner, p.vx / p.speed, p.vz / p.speed, { distance: inter.distance, speed: inter.speed, wake: false }) : detonateCompanion(ctx, owner);
@@ -203,6 +212,17 @@ export function updateProjectiles(ctx: Ctx): void {
     if (blocked) {
       endProjectile(ctx, i, "blocked");
       continue;
+    }
+
+    // An allied champion in its way: the shot leaves what it carries for allies on it, once, and flies on through.
+    if (p.throughAlly) {
+      for (const a of state.units) {
+        if (a.kind !== "champion" || a.team !== p.team || a.dead || a.id === p.owner || a.id === p.credit || p.helped.includes(a.id)) continue;
+        if (Math.hypot(p.x - a.x, p.z - a.z) >= p.radius + a.radius) continue;
+        applyStatuses(ctx, a, p.throughAlly, { source: credit ?? owner ?? null });
+        ctx.events.push({ t: "throughAlly", unit: a.id, x: a.x, z: a.z, abilityId: p.abilityId });
+        for (const q of state.projectiles) if (q === p || (p.volley >= 0 && q.volley === p.volley)) q.helped.push(a.id);
+      }
     }
 
     let hit = false;

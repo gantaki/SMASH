@@ -19,6 +19,7 @@ import {
   type ProjectileVisual,
   type ShardKind,
   type StatusId,
+  type StatusSpec,
   type Tuning,
   type ZoneSpec,
 } from "@smash/content";
@@ -236,8 +237,10 @@ export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefin
  * `arm`, `chase`, `kicked`: a mine (the `chase` command). Lying where it landed until it is armed; armed and
  * waiting for, or running at, its prey (`target`), `modeTime` its fuse; kicked on by its owner, flying straight
  * (`rollX`, `rollZ`, `travel`), the fuse still running.
+ * `lantern`: a lantern hanging at (`tx`, `tz`), `modeTime` the seconds it has left there, `attackTimer` the seconds to
+ * the next time its light is put on; blown on, it flies to the new point and the clock runs on.
  */
-export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked";
+export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern";
 
 /**
  * A companion is on the field only while it carries out a command. `dead` means "not on the field": not summoned
@@ -275,6 +278,8 @@ export interface CompanionUnit extends UnitBase {
    */
   kickSpeed: number;
   armLeft: number;
+  /** A lantern (the `lantern` command): the light's strength, health a second it heals with (0 for any other companion). */
+  light: number;
 }
 
 export type Unit = ChampionUnit | CompanionUnit;
@@ -324,6 +329,13 @@ export interface Projectile {
   pierce: { count: number; damageLoss: number } | null;
   pierced: number;
   passed: number[];
+  /**
+   * What the shot puts on an allied champion it passes through (ProjectileSpec.throughAlly), or null: it ignores
+   * allies. `helped`: the allies it (or, for a volley that shares its targets, any shot of the volley) has already
+   * passed through.
+   */
+  throughAlly: readonly StatusSpec[] | null;
+  helped: number[];
 }
 
 export interface GroundEffect {
@@ -624,6 +636,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     coverLeft: -1,
     kickSpeed: 0,
     armLeft: 0,
+    light: 0,
   } satisfies Partial<CompanionUnit>);
 }
 
