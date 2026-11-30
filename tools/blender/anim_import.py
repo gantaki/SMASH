@@ -167,20 +167,22 @@ CONFIGS = {
         },
     },
     "pyra": {
-        "height": 2.4,
+        # Bare-headed since her hat went: 2.3 keeps her head and shoulders where the 2.4 tall model with the hat had
+        # them.
+        "height": 2.3,
         "mirror": False,
         "texture": 1024,
-        # The staff stands in her left hand (+x): the shaft past the sleeve (x 0.3), the head above the hat brim and
-        # the foot of the shaft below the sleeve, told from the robe's edge by standing in front of it (z 0.05), ride
-        # the hand, so it stays straight; her right hand is free for the library's casts.
+        # The staff stands in her left hand (+x), its foot on the floor beside her boot and its head at shoulder
+        # height, clear of the face: the shaft past the sleeve and the fist (x 0.29) and the claw head with its orb,
+        # which starts past the shoulder (x 0.23 above y 1.15), ride the hand, so it stays straight; her right hand
+        # is free for the library's casts.
         "blend": 0.06,
         "props": [
             {
                 "bone": "LeftHand",
                 "zones": [
-                    [("x", ">", 0.3), ("y", "<", 1.38)],
-                    [("x", ">", 0.25), ("y", ">", 1.38)],
-                    [("x", ">", 0.25), ("y", "<", 0.8), ("z", ">", 0.05)],
+                    [("x", ">", 0.29), ("y", "<", 1.15)],
+                    [("x", ">", 0.23), ("y", ">", 1.15)],
                 ],
                 "blend": 0.02,
                 "upright": "idle",
