@@ -6,6 +6,7 @@ import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules,
 import { abilityBlocker, centerIncome, statusStrength, type ChampionUnit, type MatchState } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
+import { unitTag } from "./render/statusTags.ts";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL, KEY_LABELS } from "../ui/icons.ts";
 
 /**
@@ -23,6 +24,8 @@ const MOTES: readonly [x: number, y: number, dx: number, size: number, time: num
   [38, 4, -4, 5, 2.6, 1.9],
   [64, 4, 4, 5, 2.4, 1.1],
 ];
+/** The edge of the screen goes red while the viewer's champion is at or below this share of its health: there is no health bar at the bottom to catch the eye. */
+const LOW_HEALTH = 0.25;
 /** Sparks thrown out of the slot the moment the bar fills, and how long they live (ms; `spark` in styles.css). */
 const BURST_SPARKS = 14;
 const BURST_MS = 700;
@@ -33,6 +36,10 @@ interface SlotView {
   last: string;
   /** The status striking the slot through right now (its colour is on the element), or null. */
   blocker: StatusId | null;
+  /** What a press would cost, as plates over the slot (one per command's cost), and the cost they were cut for. */
+  costEl: HTMLElement | null;
+  cost: BlockBar | null;
+  price: number;
 }
 
 /** One champion's frame at the side of the screen: what is in the DOM now, so a frame writes only what changed. */
@@ -44,6 +51,9 @@ interface Frame {
   energy: BlockBar | null;
   num: HTMLElement;
   shown: string;
+  /** A team-mate's status tag under its portrait (team fights; the viewer's own is over its champion). */
+  tag: HTMLElement | null;
+  tagShown: string;
 }
 
 const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -69,6 +79,8 @@ export class Hud {
     champs: readonly ChampionUnit[] = [me, enemy],
   ) {
     const champ = getChampion(me.champion);
+    // A team fight (2v2): the scoreboard also shows each team's health as a whole, and a mate's frame its status.
+    const teams = champs.filter((u) => u.team === me.team).length > 1;
     const frameHtml = (u: ChampionUnit): string => {
       const c = getChampion(u.champion);
       const ally = u.team === me.team;
@@ -76,7 +88,7 @@ export class Hud {
       const face = tile ? `<img src="${tile}" alt="" draggable="false">` : `<svg viewBox="0 0 48 48" aria-hidden="true">${CHAMPION_EMBLEMS[u.champion] ?? ""}</svg>`;
       const name = esc(c.name) + (u.controller === "bot" ? " · bot" : "");
       return `<div class="frame${u.id === me.id ? " you" : ""}" data-unit="${u.id}">
-        <b>${name}</b><div class="face">${face}</div>
+        <b>${name}</b><div class="face">${face}</div>${teams && ally && u.id !== me.id ? `<em class="st" hidden></em>` : ""}
         <div class="fhp"><div class="blks"></div><span></span></div>${ally ? `<div class="fen"><div class="blks"></div></div>` : ""}</div>`;
     };
     const team = (mine: boolean): string =>
@@ -95,18 +107,23 @@ export class Hud {
         // A slot with an EX version carries its mark; it lights up when the EX can be paid for.
         const ex = a.ex ? `<b class="exm">EX</b>` : "";
         const exTitle = a.ex ? `&#10;${EX_KEY_LABEL} + ${KEY_LABELS[s]}: ${a.ex.name} (${a.ex.energyCost} energy): ${richToPlain(a.ex.description)}` : "";
+        // What the button costs is drawn over it as plates of the energy bar (one for a command or an EX, four for the ultimate).
+        const cost = a.energyCost || a.ex?.energyCost ? `<span class="cost" hidden></span>` : "";
         return `<div class="slot${tier}" data-slot="${s}" style="--c:${a.color}" title="${a.name}: ${richToPlain(a.description)}${exTitle}">
-          ${icon}<i class="cdv"></i><span class="cdt"></span>${ex}<kbd>${KEY_LABELS[s]}</kbd></div>`;
+          ${icon}<i class="cdv"></i><span class="cdt"></span>${ex}${cost}<kbd>${KEY_LABELS[s]}</kbd></div>`;
       })
       .join("");
     const hint = online
       ? `${EX_KEY_LABEL} + key EX · C cancel wind-up · Esc or P menu · M sound · Enter chat · <span class="net-ping">P2P</span>`
       : `${EX_KEY_LABEL} + key EX · C cancel wind-up · Esc or P pause · M sound · Enter chat`;
     root.innerHTML = `
+      <div class="hurt"></div>
       <div class="top">
+        ${teams ? `<div class="tsum me" data-team="${me.team}"><i></i><span></span></div>` : ""}
         <div class="side me"><span class="pips" data-team="${me.team}"></span></div>
         <div class="mid"><div class="rnd"></div><div class="clock">0:00</div></div>
         <div class="side foe"><span class="pips" data-team="${enemy.team}"></span></div>
+        ${teams ? `<div class="tsum foe" data-team="${enemy.team}"><i></i><span></span></div>` : ""}
       </div>
       <div class="team me">${team(true)}</div>
       <div class="team foe">${team(false)}</div>
@@ -125,10 +142,13 @@ export class Hud {
         energy: en ? new BlockBar(en, false) : null,
         num: el.querySelector<HTMLElement>(".fhp span")!,
         shown: "",
+        tag: el.querySelector<HTMLElement>(".st"),
+        tagShown: "",
       });
     }
     for (const el of root.querySelectorAll<HTMLElement>(".slot")) {
-      this.slots.set(el.dataset.slot as AbilitySlot, { el, text: el.querySelector<HTMLElement>(".cdt")!, last: "", blocker: null });
+      const costEl = el.querySelector<HTMLElement>(".cost");
+      this.slots.set(el.dataset.slot as AbilitySlot, { el, text: el.querySelector<HTMLElement>(".cdt")!, last: "", blocker: null, costEl, cost: costEl ? new BlockBar(costEl, false) : null, price: -1 });
     }
     const motes = document.createElement("span");
     motes.className = "motes";
@@ -182,6 +202,16 @@ export class Hud {
         f.shown = shown;
       }
       f.el.classList.toggle("dead", u.dead);
+      if (f.tag) {
+        const tag = u.dead ? null : unitTag(u);
+        const key = tag ? `${tag.text}|${tag.color}` : "";
+        if (key !== f.tagShown) {
+          f.tag.hidden = !tag;
+          f.tag.textContent = tag?.text ?? "";
+          if (tag) f.tag.style.color = tag.color;
+          f.tagShown = key;
+        }
+      }
       if (!f.energy) continue;
       f.energy.update(u.energy, 0, rules.energy.max, rules.energy.max / rules.energy.commandCost);
       const charged = u.energy >= rules.energy.max;
@@ -189,6 +219,24 @@ export class Hud {
       // Charging on the dais (rules.energy.center): the bar is lit a little for as long as it lasts.
       f.el.classList.toggle("charging", !charged && !u.dead && centerIncome(state, u) > 0);
     }
+    // Each team's health as a whole, beside its round wins (team fights only: in a duel it is the frame's own bar).
+    for (const el of this.root.querySelectorAll<HTMLElement>(".tsum")) {
+      let hp = 0;
+      let max = 0;
+      for (const u of state.units) {
+        if (u.kind !== "champion" || u.team !== Number(el.dataset.team)) continue;
+        hp += u.dead ? 0 : u.hp;
+        max += u.maxHp;
+      }
+      const share = `${Math.round((hp / (max || 1)) * 100)}%`;
+      if (el.dataset.shown !== share) {
+        el.dataset.shown = share;
+        (el.firstElementChild as HTMLElement).style.width = share;
+        el.lastElementChild!.textContent = share;
+      }
+    }
+    // Nearly dead: the edge of the screen says so, wherever the eyes are.
+    this.q(".hurt").classList.toggle("on", state.phase === "fight" && !me.dead && me.hp <= me.maxHp * LOW_HEALTH);
     const full = me.energy >= rules.energy.max;
     if (full && !this.wasFull) {
       this.burst();
@@ -225,6 +273,21 @@ export class Hud {
       if (blocker !== view.blocker) {
         if (blocker) view.el.style.setProperty("--bar", STATUSES[blocker].color);
         view.blocker = blocker;
+      }
+      // What a press would cost right now: the button's own cost, or its EX version's while the modifier is held.
+      // One plate for each part of the energy bar it takes, filling as the energy comes in; the ultimate's four are
+      // the whole bar, so they are also where the player reads their energy among the buttons.
+      if (view.cost && view.costEl) {
+        const price = (exHeld && a.ex ? a.ex.energyCost : a.energyCost) ?? 0;
+        if (price !== view.price) {
+          view.costEl.hidden = price <= 0;
+          view.costEl.style.setProperty("--n", String(Math.max(1, Math.round(price / rules.energy.commandCost))));
+          view.price = price;
+        }
+        if (price > 0) {
+          view.cost.update(Math.min(me.energy, price), 0, price, Math.max(1, Math.round(price / rules.energy.commandCost)));
+          view.costEl.classList.toggle("paid", me.energy >= price);
+        }
       }
       const exReady = !!a.ex && cd <= 0 && me.energy >= (a.ex.energyCost ?? 0);
       view.el.classList.toggle("ex-ready", exReady);

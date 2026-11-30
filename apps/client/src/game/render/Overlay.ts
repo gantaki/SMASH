@@ -68,15 +68,19 @@ export class Overlay {
     root.appendChild(this.edge);
   }
 
-  /** `full`: a champion's bar, with a shield, energy and a cast bar. `tag`: a unit's bar, with a status tag. */
-  private makeBar(cls: string, name: string | null, full: boolean, tag: boolean): Bar {
+  /**
+   * `full`: a champion's bar, with a shield and a cast bar. `tag`: a unit's bar, with a status tag. `energy`: with the
+   * energy under the health: the viewer's team only. How much energy an enemy has is not shown anywhere.
+   */
+  private makeBar(cls: string, name: string | null, full: boolean, tag: boolean, energy = false): Bar {
     const el = document.createElement("div");
     el.className = cls;
     el.innerHTML =
       (tag ? `<div class="tag" hidden><span></span><div><i></i></div></div>` : "") +
       (name ? `<b></b>` : "") +
       `<div class="tr"></div>` +
-      (full ? `<div class="en"></div><div class="cast"><i></i></div>` : "");
+      (energy ? `<div class="en"></div>` : "") +
+      (full ? `<div class="cast"><i></i></div>` : "");
     this.root.appendChild(el);
     const q = (s: string) => el.querySelector<HTMLElement>(s) ?? undefined;
     const bar: Bar = { el, health: new BlockBar(q(".tr")!, full), energyEl: q(".en"), cast: q(".cast"), castFill: q(".cast i"), name: q("b") };
@@ -87,7 +91,7 @@ export class Overlay {
   }
 
   addChampion(u: ChampionUnit, name: string, ally: boolean): void {
-    this.bars.set(u.id, this.makeBar(`hb ${ally ? "me" : "foe"}`, name, true, true));
+    this.bars.set(u.id, this.makeBar(`hb ${ally ? "me" : "foe"}`, name, true, true, ally));
   }
 
   addCompanion(c: CompanionUnit, ally: boolean): void {
