@@ -23,6 +23,8 @@ export interface SayOptions {
   own?: boolean;
   /** Where the line comes from, asked when it starts (a delayed line starts where the champion is by then). */
   place?: () => Pick<PlayOptions, "volume" | "pan">;
+  /** Asked when the line starts: false drops it (the speaker went out of the viewer's sight while it waited). */
+  still?: () => boolean;
 }
 
 interface Request {
@@ -104,9 +106,11 @@ export class VoiceDirector {
     const waiting: Request[] = [];
     for (const r of this.pending) {
       if (now < r.at) waiting.push(r);
+      // Its moment has passed (a slow download, a tab left in the background): better silence than a stale line.
+      else if (now >= r.at + VOICE_MIX.late) continue;
       else if (this.audio.isLoaded(r.id)) this.start(r);
-      // Its file is still on the way: said late rather than not at all, while it is not too late.
-      else if (now < r.at + VOICE_MIX.late) waiting.push(r);
+      // Its file is still on the way: said late rather than not at all.
+      else waiting.push(r);
     }
     this.pending = waiting;
   }
@@ -129,6 +133,7 @@ export class VoiceDirector {
   private start(r: Request): void {
     const current = this.speaking.get(r.speaker);
     if (current && r.priority <= current.priority) return;
+    if (r.opts.still && !r.opts.still()) return;
     const place = r.opts.place?.() ?? {};
     const volume = (place.volume ?? 1) * (r.opts.own === false ? VOICE_MIX.others : 1);
     const spoken: Spoken = { priority: r.priority, stop: () => undefined };

@@ -65,4 +65,21 @@ describe("MatchVoice", () => {
     voice.handle([ultimate(foe.id)], state);
     expect(played).toEqual([voiceSoundId("pyra", "ultimate")]);
   });
+
+  it("a line that waits for its delay is dropped if its champion goes out of sight meanwhile", () => {
+    const hidden = { on: false };
+    const { state, voice, played, wait, me, foe } = setup((id) => hidden.on && id === 2);
+    expect(foe.id).toBe(2);
+    wait(5);
+    played.length = 0;
+    // The enemy threw the viewer's champion into a wall: its line comes a moment later.
+    const slam: SimEvent[] = [
+      { t: "damage", target: me.id, targetKind: "champion", source: foe.id, amount: 6, absorbed: 0, reduced: 0, x: 0, z: 0, dot: false },
+      { t: "slam", unit: me.id, x: 0, z: 0, stacks: 0 },
+    ];
+    voice.handle(slam, state);
+    hidden.on = true;
+    wait(1);
+    expect(played).toEqual([]);
+  });
 });

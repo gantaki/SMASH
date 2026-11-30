@@ -142,5 +142,24 @@ describe("VoiceDirector", () => {
     tooLate.state.loaded = true;
     tooLate.wait(0.1);
     expect(tooLate.played).toHaveLength(0);
+
+    // In the menu nothing calls `update` while the file loads: the load itself brings the line up, long after.
+    const menu = setup({ loaded: false });
+    menu.director.say("menu", "pyra", "select");
+    menu.state.time += 10;
+    menu.state.loaded = true;
+    menu.state.loads.forEach((done) => done());
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(menu.played).toHaveLength(0);
+  });
+
+  it("drops a delayed line that may no longer be said when its turn comes", () => {
+    const { director, played, wait } = setup();
+    let seen = true;
+    director.say(2, "pyra", "kill", { own: false, still: () => seen });
+    seen = false;
+    wait(VOICE_RULES.kill.delay + 0.1);
+    expect(played).toHaveLength(0);
   });
 });

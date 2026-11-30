@@ -63,7 +63,8 @@ export class MatchVoice {
       if (this.told.has(key)) continue;
       this.told.set(key, tick);
       // What the fog hides stays hidden: no line that tells of an enemy the viewer cannot see.
-      if (!VOICE_RULES[c.event].unseen && this.unseen(this.latest, c.unit)) continue;
+      const hides = !VOICE_RULES[c.event].unseen;
+      if (hides && this.unseen(this.latest, c.unit)) continue;
       // The dead say their last words and nothing after them.
       if (c.event === "death") this.director.hush(c.unit);
       const own = c.unit === me;
@@ -76,6 +77,8 @@ export class MatchVoice {
           ? { own }
           : {
               own,
+              // A line waits for its delay: by then the champion may have stepped into the fog.
+              ...(hides ? { still: () => !this.unseen(this.latest, c.unit) } : {}),
               place: () => {
                 const u = this.latest.units.find((o) => o.id === c.unit);
                 return u ? this.place(u.x, u.z) : {};
