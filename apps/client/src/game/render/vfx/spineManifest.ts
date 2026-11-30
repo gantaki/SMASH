@@ -75,6 +75,44 @@ const meteor = (animation: string, height: number, extra: Partial<SpineEffectDef
   ...extra,
 });
 
+const tally = (animation: string, place: SpinePlacement, height: number, extra: Partial<SpineEffectDef> = {}): SpineEffectDef => ({
+  file: "tally_fx",
+  animation: `smash_tally_fx_${animation}`,
+  place,
+  height,
+  offset: 0,
+  ...extra,
+});
+
+const tallySkill = (animation: string, height: number): SpineEffectDef => ({
+  file: "tally_skills_fx",
+  animation: `smash_tally_skills_fx_${animation}`,
+  place: "floor",
+  height,
+  offset: 0,
+});
+
+const rifle = (animation: string, place: SpinePlacement, height: number, extra: Partial<SpineEffectDef> = {}): SpineEffectDef => ({
+  file: "tally_rifle_fx",
+  animation: `smash_tally_rifle_fx_${animation}`,
+  place,
+  height,
+  offset: 0,
+  ...extra,
+});
+
+const drumfire = (animation: string, place: SpinePlacement, height: number, extra: Partial<SpineEffectDef> = {}): SpineEffectDef => ({
+  file: "tally_drumfire_fx",
+  animation: `smash_tally_drumfire_fx_${animation}`,
+  place,
+  height,
+  offset: 0,
+  ...extra,
+});
+
+/** Meters from Tally to the muzzle of her shouldered rifle, along the aim. */
+const RIFLE_MUZZLE = 1.1;
+
 export const SPINE_VFX = {
   // The swing: a crescent in front of Grakk, at axe height. Its arc is drawn around the caster, so no offset.
   grakk_cleave_slash: grakk("cleave_slash", "floor", 1, 0, 1.12),
@@ -115,6 +153,28 @@ export const SPINE_VFX = {
   // fireball are code (vfx/Meteor.ts).
   pyra_meteor_warn: meteor("meteor_warn", ON_FLOOR),
   pyra_meteor_sparks: meteor("meteor_sparks", 0.4),
+  // Tally's revolver: a small fast flash at the muzzle for every shot (one every 0.18 s), the whole drum fanned out
+  // at once for the Fanfire, and one strike for any of its bullets, on the body they hit.
+  tally_six_fire: tally("six_fire", "floor", SHOT_HEIGHT, { offset: 0.9 }),
+  tally_fanfire: tally("fanfire", "floor", SHOT_HEIGHT, { offset: 0.9 }),
+  tally_six_hit: tally("six_hit", "billboard", SHOT_HEIGHT, { offset: -0.2 }),
+  // Her skills, all laid flat on Tally or on the mine: both barrels into the cone (3.5 m) at gun height, her spring
+  // let go around her waist, and the Ticker going off (2.2 m) just over the ground.
+  tally_kickback: tallySkill("kickback", SHOT_HEIGHT),
+  tally_overwind: tallySkill("overwind", 1),
+  tally_ticker_blast: tallySkill("ticker_blast", 0.4),
+  // Her rifle: a glint held on the muzzle through a wind-up (it grows as the wind-up fills), the Longshot's shot, its
+  // patina wake held on the flying bullet (drawn for its 0.07 m head), and its strike, smaller where it goes through.
+  tally_rifle_aim: rifle("rifle_aim", "floor", SHOT_HEIGHT, { offset: RIFLE_MUZZLE, loop: true }),
+  tally_longshot_fire: rifle("longshot_fire", "floor", SHOT_HEIGHT, { offset: RIFLE_MUZZLE }),
+  tally_longshot_loop: rifle("longshot_loop", "floor", SHOT_HEIGHT, { loop: true, coreSize: 0.07 }),
+  tally_longshot_hit: rifle("longshot_hit", "billboard", SHOT_HEIGHT, { offset: -0.2 }),
+  // Drumfire, her ultimate: every slug's shot (a spent casing flips out), the brass trail held on a slug, the strike of
+  // the three that pin and the heavier one of the fourth, which throws.
+  tally_drumfire_fire: drumfire("drumfire_fire", "floor", SHOT_HEIGHT, { offset: RIFLE_MUZZLE }),
+  tally_drumfire_loop: drumfire("drumfire_loop", "floor", SHOT_HEIGHT, { loop: true, coreSize: 0.075 }),
+  tally_drumfire_hit: drumfire("drumfire_hit", "billboard", SHOT_HEIGHT, { offset: -0.2 }),
+  tally_drumfire_last_hit: drumfire("drumfire_last_hit", "billboard", SHOT_HEIGHT, { offset: -0.2 }),
 } satisfies Record<string, SpineEffectDef>;
 
 export type SpineVfxId = keyof typeof SPINE_VFX;

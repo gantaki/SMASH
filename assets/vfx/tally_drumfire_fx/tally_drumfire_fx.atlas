@@ -1,0 +1,39 @@
+
+tally_drumfire_fx.png
+size: 774,1134
+filter: Linear,Linear
+pma: false
+smash_tally_drumfire_fx/n_ring_0
+  bounds: 0,0,256,256
+smash_tally_drumfire_fx/n_ring_1
+  bounds: 258,0,256,256
+smash_tally_drumfire_fx/n_ring_2
+  bounds: 516,0,256,256
+smash_tally_drumfire_fx/n_ring_3
+  bounds: 0,258,256,256
+smash_tally_drumfire_fx/n_ring_4
+  bounds: 258,258,256,256
+smash_tally_drumfire_fx/n_ring_5
+  bounds: 516,258,256,256
+smash_tally_drumfire_fx/n_ring_6
+  bounds: 0,516,256,256
+smash_tally_drumfire_fx/n_ring_7
+  bounds: 258,516,256,256
+smash_tally_drumfire_fx/n_ring_8
+  bounds: 516,516,256,256
+smash_tally_drumfire_fx/n_ring_9
+  bounds: 0,774,256,256
+smash_tally_drumfire_fx/n_core
+  bounds: 258,774,234,234
+smash_tally_drumfire_fx/n_glow
+  bounds: 494,774,124,124
+smash_tally_drumfire_fx/n_fog
+  bounds: 620,774,117,118
+smash_tally_drumfire_fx/n_glim
+  bounds: 0,1032,100,100
+smash_tally_drumfire_fx/n_jet
+  bounds: 102,1032,470,92
+smash_tally_drumfire_fx/n_spark
+  bounds: 574,1032,50,50
+smash_tally_drumfire_fx/n_case
+  bounds: 626,1032,58,24
