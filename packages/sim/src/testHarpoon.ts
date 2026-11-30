@@ -1,4 +1,4 @@
-// Test data only, imported by the sim's tests. The Harpoon left Grakk's kit (his right click is Shield Bash now); the
+// Test data only, imported by the sim's tests. The Harpoon left Grakk's kit when Axe Throw took his right click; the
 // hook (`hook`, `onHit.pull`, `throughCompanion: pullCaster`) stays in the game and is tested on him with this spec,
 // the Harpoon's last numbers.
 import { grakk, type Ability } from "@smash/content";

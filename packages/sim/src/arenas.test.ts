@@ -77,19 +77,19 @@ const orbOut = (state: MatchState) => {
 };
 
 describe("the orb", () => {
-  it("is shoved by a knockback: Shield Bash sends it sliding further than it shoves a champion", () => {
-    const s = scene("grakk");
+  it("is shoved by a knockback: Lune's Ebb sends it sliding further than it shoves a champion", () => {
+    const s = scene("lune");
     orbOut(s.state);
-    place(s.a, 0, 2.2, Math.PI);
+    place(s.a, 0, 4, Math.PI);
     place(s.b, 12, 12);
     s.input.aim = { x: 0, z: 0 };
     s.input.press = ["secondary"];
-    const events = s.run(2);
+    const events = s.run(2.5);
     expect(of(events, "orbShove").length).toBe(1);
-    const bash = getChampion("grakk").abilities.secondary!;
-    const distance = bash.kind === "cone" ? bash.onHit.knockback!.distance : 0;
+    const ebb = getChampion("lune").abilities.secondary!;
+    const distance = ebb.kind === "projectile" ? ebb.onHit.knockback!.distance : 0;
     expect(distance).toBeGreaterThan(0);
-    // Straight away from Grakk, about distanceFactor × the shove.
+    // Along the shot, about distanceFactor × the shove.
     expect(Math.abs(s.state.orb.x)).toBeLessThan(0.05);
     expect(-s.state.orb.z).toBeCloseTo(distance * rules.orbPush.distanceFactor, 0);
     expect(Math.hypot(s.state.orb.vx, s.state.orb.vz)).toBe(0);
@@ -249,18 +249,19 @@ describe("the Forge", () => {
     expect(rest.some((id) => erupted.includes(id))).toBe(false);
   });
 
-  it("a body bashed into the pillar behind a rift is stunned on the rift's edge", () => {
-    const s = scene("grakk", "forge");
+  it("a body nailed to the pillar behind a rift is stunned on the rift's edge", () => {
+    const s = scene("quill", "forge");
     const pillar = s.state.obstacles.find((o) => o.kind === "stone" && o.x > 0 && o.z > 0)!;
     const k = Math.SQRT1_2;
-    // Pyra stands on the rift, Grakk on the orb's side of her; the pillar is right behind her.
+    // Pyra stands on the rift, Quill on the orb's side of her; the pillar is right behind her.
     place(s.b, 4.7, 4.7);
-    place(s.a, 4.7 - 1.7 * k, 4.7 - 1.7 * k, Math.PI / 4);
+    place(s.a, 4.7 - 2.2 * k, 4.7 - 2.2 * k, Math.PI / 4);
     const rift = s.state.rifts.find((r) => polylineDistance(r.points, s.b.x, s.b.z) < 0.2)!;
-    Object.assign(rift, { phase: "erupt", time: cycle.erupt, total: cycle.erupt });
+    const erupting = 0.4 + 0.3 + cycle.erupt;
+    Object.assign(rift, { phase: "erupt", time: erupting, total: erupting });
     s.input.aim = { x: pillar.x, z: pillar.z };
     s.input.press = ["secondary"];
-    const ev = s.run(0.25 + 0.5);
+    const ev = s.run(erupting);
     expect(of(ev, "slam")).toHaveLength(1);
     expect(polylineDistance(rift.points, s.b.x, s.b.z)).toBeLessThan(rules.rifts.halfWidth + s.b.radius * rules.areaBodyFactor);
     expect(of(ev, "damage").filter((e) => e.target === s.b.id && e.source === -1).length).toBeGreaterThanOrEqual(2);

@@ -82,9 +82,17 @@ describe("champion content", () => {
         expect(c.abilities.companion!.kind).toBe("companionCommand");
       });
 
-      it("can move an enemy: at least one ability knocks back or pulls (knockback is the core mechanic, §2.3)", () => {
-        const moves = ABILITY_SLOTS.some((slot) => onHits(c.abilities[slot]!).some((h) => h.knockback !== undefined || h.pull !== undefined));
-        expect(moves, c.id).toBe(true);
+      it("can move an enemy: an ability or the companion knocks back or pulls (the slam is the core mechanic, §2.3)", () => {
+        // A champion that cannot shove at all goes here, with the reason. It can still be slammed, and its kit should
+        // then hold an enemy in place for someone else's wall (design guide, §3).
+        const NO_SHOVE: Record<string, string> = {
+          grakk: "Shield Bash was cut for Axe Throw (November 2026): he pins with the Hound and slows, and shoves nobody",
+        };
+        const shoves = (h: OnHit) => h.knockback !== undefined || h.pull !== undefined;
+        const cmd = c.companion!.command;
+        const companion = cmd.kind === "roll" || cmd.kind === "pounce" ? shoves(cmd.onHit) : cmd.kind === "post" && !!cmd.launch && shoves(cmd.launch.onHit);
+        const moves = companion || ABILITY_SLOTS.some((slot) => onHits(c.abilities[slot]!).some(shoves));
+        expect(moves, c.id).toBe(!(c.id in NO_SHOVE));
       });
 
       it("uses energy for the ultimate, energy and a cooldown for the command, cooldowns for the rest", () => {

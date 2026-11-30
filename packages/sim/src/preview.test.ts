@@ -89,56 +89,56 @@ describe("shoveOutcome", () => {
 });
 
 describe("slamCues", () => {
-  /** Grakk two meters from Pyra, who has the concrete wall at x = 8 a little behind her. */
-  const bashAtWall = () => {
-    const s = scene("grakk");
-    place(s.a, 4.3, 0);
-    place(s.b, 6, 0);
-    s.input.aim = { x: 6, z: 0 };
+  /** Lune three meters from Pyra, who has the concrete wall at x = 8 a little behind her (clear of the middle crate). */
+  const ebbAtWall = () => {
+    const s = scene("lune");
+    place(s.a, 3, 2);
+    place(s.b, 6, 2);
+    s.input.aim = { x: 6, z: 2 };
     s.run(TICK_DT);
     return s;
   };
 
   it("names the ability that would slam the enemy as it is aimed now, and where the body would hit", () => {
-    const s = bashAtWall();
+    const s = ebbAtWall();
     const cues = slamCues(s.state, s.a);
     expect(cues).toHaveLength(1);
     expect(cues[0]).toMatchObject({ slot: "secondary", target: s.b.id });
     expect(cues[0]!.nx).toBeCloseTo(1);
     // What it promised is what happens.
     s.input.press = ["secondary"];
-    const ev = s.run(0.6);
+    const ev = s.run(1);
     expect(slams(ev)).toHaveLength(1);
     expect(s.b.x).toBeCloseTo(cues[0]!.x, 1);
   });
 
   it("says nothing when the shove would end in the open, is aimed elsewhere, or is on cooldown", () => {
-    const open = scene("grakk");
-    place(open.a, -4.5, 12);
+    const open = scene("lune");
+    place(open.a, -4.5, 13);
     place(open.b, -4.5, 10.3);
     open.input.aim = { x: -4.5, z: 10.3 };
     open.run(TICK_DT);
     expect(slamCues(open.state, open.a)).toHaveLength(0);
 
-    const s = bashAtWall();
-    // Aimed the other way: the bash would not touch her.
-    s.input.aim = { x: 0, z: 0 };
+    const s = ebbAtWall();
+    // Aimed the other way: the shot would not touch her.
+    s.input.aim = { x: 0, z: 2 };
     s.run(TICK_DT);
     expect(slamCues(s.state, s.a)).toHaveLength(0);
-    s.input.aim = { x: 6, z: 0 };
+    s.input.aim = { x: 6, z: 2 };
     s.run(TICK_DT);
     s.a.cooldowns.secondary = 3;
     expect(slamCues(s.state, s.a)).toHaveLength(0);
   });
 
   it("follows the wind-up: while an ability is being wound up, only that one counts", () => {
-    const s = bashAtWall();
+    const s = ebbAtWall();
     s.input.press = ["secondary"];
     s.run(TICK_DT * 2);
     expect(s.a.cast?.slot).toBe("secondary");
     expect(slamCues(s.state, s.a).map((c) => c.slot)).toEqual(["secondary"]);
-    // Winding up the Cleave instead (it does not shove): no cue, though the bash is ready.
-    const c = bashAtWall();
+    // Winding up the Moonshard instead (it does not shove): no cue, though the Ebb is ready.
+    const c = ebbAtWall();
     c.input.press = ["primary"];
     c.run(TICK_DT * 2);
     expect(c.a.cast?.slot).toBe("primary");
@@ -146,15 +146,25 @@ describe("slamCues", () => {
   });
 
   it("does not give away an enemy the viewer cannot see, and is silent about one that cannot be moved", () => {
-    const s = bashAtWall();
+    const s = ebbAtWall();
     // Unstoppable: the shove would do nothing.
     s.b.status.unstoppable = { time: 2, total: 2, amount: 0, fading: false, source: -1, slot: null, tick: 0 };
     expect(slamCues(s.state, s.a)).toHaveLength(0);
     delete s.b.status.unstoppable;
     expect(slamCues(s.state, s.a)).toHaveLength(1);
     // Behind the wall, out of sight.
-    place(s.b, 9.5, 0);
+    place(s.b, 9.5, 2);
     s.b.revealUntil = 0;
+    expect(slamCues(s.state, s.a)).toHaveLength(0);
+  });
+
+  it("has nothing to say for a kit that shoves nobody (Grakk)", () => {
+    const s = scene("grakk");
+    place(s.a, 4.3, 2);
+    place(s.b, 6, 2);
+    s.input.aim = { x: 6, z: 2 };
+    s.a.energy = rules.energy.max;
+    s.run(TICK_DT);
     expect(slamCues(s.state, s.a)).toHaveLength(0);
   });
 

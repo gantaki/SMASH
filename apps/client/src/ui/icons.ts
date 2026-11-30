@@ -9,7 +9,8 @@ export const ABILITY_ICONS: Record<string, string> = {
   cleave: '<path d="M3 15c3-7 15-7 18 0"/><path d="M16 8.5l5 6.5-7 .5"/>',
   hook: '<path d="M3 21l9-9"/><path d="M12 12V7a4 4 0 1 1 8 0v2l-3-2"/>',
   leap: '<path d="M3 18c2-9 16-9 18 0"/><path d="M15 16l6 2 1-6"/><path d="M7 21h10"/>',
-  bash: '<path d="M6 4h12v9c0 4-3 6-6 7-3-1-6-3-6-7z"/><path d="M12 8v6M9 11h6"/>',
+  // A thrown axe: the haft tipped over, the blade at its head, and the arc it tumbles along.
+  axethrow: '<path d="M8 20l8-8"/><path d="M13 9c2-3 6-3 8-1-1 2-4 4-6 3z"/><path d="M3 12c1-5 5-8 9-8"/>',
   counter: '<circle cx="12" cy="12" r="9"/><path d="M8 8l8 8M16 8l-8 8"/>',
   whirl: '<path d="M12 12a2 2 0 1 1 2 2 4 4 0 1 1-4-6 6 6 0 1 1-6 6"/>',
   wisp: '<path d="M12 21c-4 0-6-3-6-6 0-4 4-5 4-10 3 2 4 4 4 7 1-1 2-2 2-4 2 2 2 4 2 7 0 3-2 6-6 6z"/><circle cx="12" cy="16" r="1.6"/>',
@@ -32,7 +33,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   scuttle: '<path d="M4 15c3-5 13-5 16 0"/><path d="M14 9l6 6-6 3"/><path d="M3 19c4-2 8-2 12 0"/>',
   pot: '<path d="M5 11h14l-1.5 8h-11z"/><path d="M4 8l14-4"/><path d="M12 4V2M9 5L8 3"/>',
   steam: '<path d="M6 20c-2-3 2-4 0-7s2-4 0-7"/><path d="M12 20c-2-3 2-4 0-7s2-4 0-7"/><path d="M18 20c-2-3 2-4 0-7s2-4 0-7"/>',
-  spicycrab: '<path d="M7 18c-3-4-3-10 1-13 0 4 2 6 4 7"/><path d="M17 18c3-4 3-10-1-13 0 4-2 6-4 7"/><path d="M8 18h8"/>',
+  tteok: '<path d="M4 20 19 5"/><rect x="10" y="6" width="8" height="4" rx="2" transform="rotate(-45 14 8)"/>',
   kimchi: '<path d="M8 5h8v3l2 4v6c0 2-2 3-6 3s-6-1-6-3v-6l2-4z"/><path d="M6 8h12"/>',
   ramen: '<path d="M4 12h16c0 5-3 8-8 8s-8-3-8-8z"/><path d="M7 12c0-3 2-5 5-5s5 2 5 5"/><path d="M16 4l-4 6M19 5l-5 5"/>',
   // Quill

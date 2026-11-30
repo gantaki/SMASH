@@ -8,6 +8,7 @@ import {
   companionOf,
   companionPushOf,
   createMatch,
+  createRng,
   currentSlow,
   hasStatus,
   setStatus,
@@ -28,6 +29,9 @@ import {
   type PlayerInput,
   type SimEvent,
 } from "./index.ts";
+import { knock } from "./combat.ts";
+import type { Ctx } from "./context.ts";
+import { applyStatus } from "./status.ts";
 import { lendHarpoon } from "./testHarpoon.ts";
 
 interface Scene {
@@ -104,6 +108,8 @@ const place = (u: { x: number; z: number }, x: number, z: number) => {
   u.x = x;
   u.z = z;
 };
+/** A context for calling sim functions directly; what they emit is collected in `events`. */
+const ctxOf = (state: MatchState): Ctx => ({ state, events: [], rng: createRng(1), dt: TICK_DT });
 const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter((e): e is Extract<SimEvent, { t: T }> => e.t === t);
 
 describe("determinism", () => {
@@ -283,9 +289,11 @@ describe("cancelling a cast", () => {
     place(s.b, 5, 8);
     s.press(1, "secondary", 5, 10);
     s.run(0.1);
-    s.press(0, "secondary", 5, 8);
-    const ev = s.run(0.5);
-    expect(of(ev, "castCancel").map((e) => e.reason)).toEqual(["interrupted"]);
+    expect(s.b.cast?.slot).toBe("secondary");
+    const ctx = ctxOf(s.state);
+    applyStatus(ctx, s.b, { id: "stun", duration: 0.5 }, { source: s.a });
+    expect(of(ctx.events, "castCancel").map((e) => e.reason)).toEqual(["interrupted"]);
+    expect(s.b.cast).toBeNull();
   });
 });
 
@@ -391,6 +399,37 @@ describe("projectiles", () => {
     expect(Math.hypot(s.a.x - hound.x, s.a.z - hound.z)).toBeLessThan(2.2);
   });
 
+  it("Grakk's Axe Throw hits for its damage and a fading slow, and pulls nothing", () => {
+    const axe = grakk.abilities.secondary!;
+    if (axe.kind !== "projectile") throw new Error("expected a projectile");
+    const slow = axe.onHit.status?.find((st) => st.id === "slow");
+    expect(slow?.fading).toBe(true);
+    expect(axe.hook).toBeFalsy();
+    expect(axe.onHit.pull).toBeUndefined();
+    const s = scene("grakk", "pyra");
+    place(s.a, 0, 14);
+    place(s.b, 0, 7);
+    s.press(0, "secondary", 0, 7);
+    const ev = s.run(axe.castTime! + 7 / axe.speed + 0.1);
+    expect(of(ev, "damage").filter((e) => e.target === s.b.id).map((e) => e.amount)).toEqual([axe.onHit.damage]);
+    expect(statusOf(s.b, "slow")?.fading).toBe(true);
+    expect(currentSlow(s.b)).toBeGreaterThan(slow!.amount! * 0.8);
+    // Not dragged in: a hook would have left her 1.5 m from Grakk.
+    expect(s.a.z - s.b.z).toBeGreaterThan(5);
+  });
+
+  it("Grakk's Axe Throw through his own Hound flies on: it does not pull him to it", () => {
+    const s = scene("grakk", "pyra", { companions: true });
+    place(s.a, 0, 14);
+    place(s.b, 14, -10);
+    const hound = out(companionOf(s.state, s.a)!);
+    hound.mode = "cover";
+    hound.modeTime = 99;
+    place(hound, 0, 8);
+    s.press(0, "secondary", 0, 8);
+    s.run(1.2);
+    expect(Math.hypot(s.a.x, s.a.z - 14)).toBeLessThan(0.5);
+  });
 });
 
 describe("energy and weight", () => {
@@ -450,18 +489,18 @@ describe("energy and weight", () => {
   });
 
   it("the same shove moves a heavy champion less than a light one", () => {
-    const bash = grakk.abilities.secondary!;
-    if (bash.kind !== "cone" || !bash.onHit.knockback) throw new Error("expected a knockback cone");
-    const distance = bash.onHit.knockback.distance;
+    const ebb = lune.abilities.secondary!;
+    if (ebb.kind !== "projectile" || !ebb.onHit.knockback) throw new Error("expected a shove shot");
+    const distance = ebb.onHit.knockback.distance;
     // Out in the open: nothing to slam into.
     const shove = (target: "pyra" | "grakk") => {
-      const s = scene("grakk", target);
-      place(s.a, 2, 10);
-      place(s.b, 2, 12);
-      s.press(0, "secondary", 2, 12);
+      const s = scene("lune", target);
+      place(s.a, 5, 7);
+      place(s.b, 5, 10);
+      s.press(0, "secondary", 5, 10);
       const ev = s.run(1);
       expect(of(ev, "slam")).toHaveLength(0);
-      return s.b.z - 12;
+      return s.b.z - 10;
     };
     const light = shove("pyra");
     const heavy = shove("grakk");
@@ -540,19 +579,34 @@ describe("melee and control", () => {
     expect(s.b.hp).toBe(s.b.maxHp - 14);
   });
 
-  it("Shield Bash into the arena wall is a slam: longer stun and extra damage", () => {
-    const s = scene("grakk", "pyra");
+  it("a shove into the arena wall is a slam: a stun and extra damage, the stun right after the slam", () => {
+    const ebb = lune.abilities.secondary!;
+    if (ebb.kind !== "projectile") throw new Error("expected a projectile");
+    const s = scene("lune", "pyra");
     const edge = arena.radius - arena.wallMargin;
-    place(s.a, 0, edge - 2.4);
+    place(s.a, 0, edge - 4);
     place(s.b, 0, edge - 0.5);
     s.press(0, "secondary", 0, edge);
-    const ev = s.run(0.6);
+    const ev = s.run(0.8);
     expect(of(ev, "slam")).toHaveLength(1);
-    expect(s.b.hp).toBe(s.b.maxHp - 10 - (rules.slam.damage + 10));
-    expect(statusTime(s.b, "stun")).toBeGreaterThan(0.6);
+    expect(s.b.hp).toBe(s.b.maxHp - ebb.onHit.damage - rules.slam.damage);
     // The slam comes right before the stun it causes: the client keys the wall-stun sound on that order.
     const at = ev.findIndex((e) => e.t === "slam");
-    expect(ev[at + 1]).toMatchObject({ t: "status", unit: s.b.id, status: "stun" });
+    expect(ev[at + 1]).toMatchObject({ t: "status", unit: s.b.id, status: "stun", duration: rules.slam.stun });
+  });
+
+  it("an ability can make its slam worse: Cairn's Ram stuns longer and hurts more", () => {
+    const ram = cairn.abilities.mobility!;
+    if (ram.kind !== "dash") throw new Error("expected a charge");
+    const s = scene("cairn", "pyra");
+    const edge = arena.radius - arena.wallMargin;
+    place(s.a, 0, edge - 4);
+    place(s.b, 0, edge - 2);
+    s.press(0, "mobility", 0, edge);
+    const ev = s.run(1);
+    expect(of(ev, "slam")).toHaveLength(1);
+    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - (rules.slam.damage + ram.carry.slamDamage!));
+    expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBe(ram.carry.slamStun);
   });
 
   it("Counter negates the hit, stuns the attacker and empowers the next Cleave", () => {
@@ -731,13 +785,14 @@ describe("rifts", () => {
   });
 
   it("a slam beside an erupting rift holds the body in the fire", () => {
-    // Grakk bashes Pyra into the concrete wall at x = 8; a rift runs along the wall's face.
-    const s = scene("grakk", "pyra");
-    place(s.a, 4.6, 0);
-    place(s.b, 6.3, 0);
-    s.state.rifts.push({ id: 901, points: [{ x: 6.7, z: -2.5 }, { x: 6.7, z: 2.5 }], phase: "erupt", time: cfg.cycle.erupt, total: cfg.cycle.erupt });
-    s.press(0, "secondary", 6.3, 0);
-    const ev = s.run(0.25 + 0.4 + cfg.cycle.erupt);
+    // Quill nails Pyra to the concrete wall at x = 8 with a Long Quill; a rift runs along the wall's face.
+    const s = scene("quill", "pyra");
+    place(s.a, 4.4, 2);
+    place(s.b, 6.3, 2);
+    const erupting = 0.4 + 0.3 + cfg.cycle.erupt;
+    s.state.rifts.push({ id: 901, points: [{ x: 6.7, z: -0.5 }, { x: 6.7, z: 4.5 }], phase: "erupt", time: erupting, total: erupting });
+    s.press(0, "secondary", 6.3, 2);
+    const ev = s.run(erupting);
     expect(of(ev, "slam")).toHaveLength(1);
     const burned = of(ev, "damage").filter((e) => e.target === s.b.id && e.source === -1);
     expect(burned.length).toBeGreaterThanOrEqual(2);
@@ -795,16 +850,15 @@ describe("the arena stands", () => {
     const edge = arena.radius - arena.wallMargin;
     for (const angle of [0, 1.3, 2.9, 4.4]) {
       const at = (r: number) => ({ x: Math.sin(angle) * r, z: Math.cos(angle) * r });
-      const s = scene("grakk", "pyra");
-      place(s.a, at(edge - 2.4).x, at(edge - 2.4).z);
+      const s = scene("lune", "pyra");
+      place(s.a, at(edge - 4.5).x, at(edge - 4.5).z);
       place(s.b, at(edge - 0.5).x, at(edge - 0.5).z);
-      s.a.cooldowns.secondary = 0;
       // Twice against the same stretch of wall: it does not give way.
       for (let i = 0; i < 2; i++) {
         s.a.cooldowns.secondary = 0;
         delete s.b.status.stun;
         s.press(0, "secondary", at(edge).x, at(edge).z);
-        const ev = s.run(0.6);
+        const ev = s.run(0.9);
         expect(of(ev, "slam"), `angle ${angle}`).toHaveLength(1);
         expect(Math.hypot(s.b.x, s.b.z)).toBeLessThanOrEqual(edge + 1e-6);
         expect(s.b.dead).toBe(false);
@@ -1328,13 +1382,14 @@ describe("Lune", () => {
   });
 
   it("flies: cannot be shoved, is not burned by a rift under her, and cannot cast", () => {
-    const s = scene("lune", "grakk");
+    // Quill's Long Quill would throw her 3 m.
+    const s = scene("lune", "quill");
     place(s.a, -4.5, 8);
     place(s.b, -4.5, 6);
     s.press(0, "mobility", -4.5, 6);
     s.run(0.05);
     s.press(1, "secondary", -4.5, 8);
-    s.run(0.5);
+    s.run(0.7);
     expect(s.a.forced).toBeNull();
     expect(s.a.z).toBeCloseTo(8);
     // Damage still lands: it is not a shield.
@@ -1604,9 +1659,9 @@ describe("training mode", () => {
 describe("Gochu", () => {
   const scuttle = gochu.abilities.mobility!;
   const steam = gochu.abilities.q!;
-  const spicy = gochu.abilities.secondary!;
+  const tteok = gochu.abilities.secondary!;
   const ramen = gochu.abilities.ultimate!;
-  if (scuttle.kind !== "scurry" || steam.kind !== "veil" || spicy.kind !== "cone" || ramen.kind !== "groundAoe") {
+  if (scuttle.kind !== "scurry" || steam.kind !== "veil" || tteok.kind !== "projectile" || ramen.kind !== "groundAoe") {
     throw new Error("unexpected gochu kit");
   }
 
@@ -1758,10 +1813,20 @@ describe("Gochu", () => {
     expect(ai.lastZ).toBeCloseTo(9, 0);
   });
 
-  it("Kimchi Jar rolls and knocks enemies back, then serves as cover for a Spicy Crab slam", () => {
+  it("Spicy Tteokbokki burns from range", () => {
+    const s = scene("gochu", "grakk");
+    place(s.a, -10, 8);
+    place(s.b, -10, 0);
+    s.press(0, "secondary", -10, 0);
+    const ev = s.run(tteok.castTime! + 8 / tteok.speed + 0.1);
+    expect(of(ev, "damage").filter((e) => e.target === s.b.id && !e.dot).map((e) => e.amount)).toEqual([tteok.onHit.damage]);
+    expect(hasStatus(s.b, "burn")).toBe(true);
+  });
+
+  it("Kimchi Jar rolls and knocks enemies back, then stands as cover: a body thrown into it is slammed", () => {
     const s = scene("gochu", "grakk", { companions: true });
     const pet = companionOf(s.state, s.a)!;
-    // Open lane at x = -10 (clear of crates at (-3.5, 0) / (-12, 7) and pillars at (-7.5, ±7.5)).
+    // An open lane at x = -10, clear of crates and walls.
     place(s.a, -10, 8);
     place(s.b, -10, 2);
     if (kimchiJar.command.kind !== "roll") throw new Error("expected roll");
@@ -1771,7 +1836,7 @@ describe("Gochu", () => {
     expect(of(rollEv, "companionAttack").length).toBeGreaterThanOrEqual(1);
     expect(pet.mode).toBe("cover");
 
-    // Place Gochu in front of Grakk with the Kimchi Jar right behind Grakk, then hit with Spicy Crab.
+    // Grakk between Gochu and the jar, shoved at it (Gochu has no shove of his own but the jar's roll: any shove will do).
     place(pet, -10, -2.5);
     place(s.b, -10, -0.8);
     place(s.a, -10, 1.2);
@@ -1779,11 +1844,11 @@ describe("Gochu", () => {
     delete s.b.status.stun;
     const hpBefore = s.b.hp;
     const petHpBefore = pet.hp;
-    s.press(0, "secondary", -10, -3);
+    knock(ctxOf(s.state), s.b, 0, -1, 3, 0.2, s.a);
     const slamEv = s.run(0.45);
     expect(of(slamEv, "slam")).toHaveLength(1);
-    expect(statusTime(s.b, "stun")).toBeGreaterThan(0.8);
-    expect(s.b.hp).toBeLessThan(hpBefore - spicy.onHit.damage);
+    expect(statusTime(s.b, "stun")).toBeGreaterThan(0);
+    expect(s.b.hp).toBe(hpBefore - rules.slam.damage);
     expect(pet.hp).toBe(petHpBefore - rules.slam.structureDamage);
   });
 
@@ -2213,14 +2278,30 @@ describe("Quill", () => {
     place(s.a, -6, -4);
     place(s.b, -6, -1.8);
     s.press(0, "mobility", -6, -1.8);
-    s.press(1, "secondary", -6, -4);
-    s.run(0.4);
+    s.run(0.2);
+    expect(s.a.roll?.phase).toBe("spin");
+    applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 0.5 }, { source: s.b });
+    s.run(0.2);
     expect(hasStatus(s.a, "stun")).toBe(true);
     expect(s.a.roll).toBeNull();
     expect(hasStatus(s.a, "guard")).toBe(false);
     expect(s.a.cooldowns.mobility).toBeGreaterThan(tumble.cooldown - 1);
-    // The bash landed on the guard: half of its damage.
-    expect(s.a.hp).toBe(s.a.maxHp - 10 * (1 - tumble.guard));
+  });
+
+  it("Tumble: a hit during the spin lands on the guard", () => {
+    const axe = grakk.abilities.secondary!;
+    if (axe.kind !== "projectile") throw new Error("expected a projectile");
+    const s = scene("quill", "grakk");
+    place(s.a, -6, -4);
+    place(s.b, -6, 0);
+    s.press(1, "secondary", -6, -4);
+    // The spin starts as the axe is about to fly: it is still up when the axe lands.
+    s.run(axe.castTime! - 0.1);
+    s.press(0, "mobility", -6, 4);
+    const ev = s.run(0.1 + 4 / axe.speed + 0.1);
+    const hit = of(ev, "damage").find((e) => e.target === s.a.id)!;
+    expect(hit.amount).toBe(axe.onHit.damage * (1 - tumble.guard));
+    expect(hit.reduced).toBe(axe.onHit.damage * tumble.guard);
   });
 
   it("the Hoglet runs to its post and curls up: cover with spikes, a slam into it hurts more", () => {

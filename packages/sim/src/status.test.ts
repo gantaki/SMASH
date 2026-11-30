@@ -143,14 +143,16 @@ describe("immunities", () => {
     expect(applyStatus(ctx, s.b, { id: "stun", duration: 1 })).toBe(false);
     expect(applyStatus(ctx, s.b, { id: "slow", duration: 1, amount: 0.5 })).toBe(false);
     expect(applyStatus(ctx, s.b, { id: "burn", duration: 1, amount: 4 })).toBe(true);
-    // Grakk's Shield Bash: damage lands, the stun and the shove do not.
-    place(s.a, 4, 8);
-    s.a.champion = "grakk";
+    // Lune's Ebb (a shove shot): the damage lands, the shove does not.
+    place(s.a, 4, 9);
+    s.a.champion = "lune";
     s.press(0, "secondary", s.b.x, s.b.z);
-    s.run(0.6);
+    const ev = s.run(0.8);
     expect(s.b.hp).toBeLessThan(s.b.maxHp);
     expect(hasStatus(s.b, "stun")).toBe(false);
     expect(s.b.forced).toBeNull();
+    expect(s.b.z).toBe(6);
+    expect(ev.some((e) => e.t === "slam")).toBe(false);
   });
 
   it("invulnerable takes no damage, no control and no debuffs", () => {

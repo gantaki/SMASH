@@ -63,10 +63,10 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       gait: { walk: 2.38, run: 8.7 },
       abilities: {
         // Strike points measured with clip_review.py: the claw-arm's slash crosses straight ahead at frame 10.5 of
-        // 22, the lunge's thrust is fully out at 9 of 20 and the two-handed slam that calls the pot down hits the
-        // bottom at 11.5 of 20.
+        // 22, the throw lets go at 12.5 of 25 and the two-handed slam that calls the pot down hits the bottom at
+        // 11.5 of 20.
         "gochu.searClaw": { clip: "attack", strike: 0.48 },
-        "gochu.spicyCrab": { clip: "heavy", strike: 0.45 },
+        "gochu.tteokbokki": { clip: "throw", strike: 0.5 },
         "gochu.crabRamen": { clip: "cast", strike: 0.57 },
       },
     },
@@ -79,8 +79,8 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       abilities: {
         // The chop starts with the axe raised overhead; the axe meets the ground at frame 12 of 21 (clip_review.py).
         "grakk.cleave": { clip: "attack", strike: 0.57 },
-        // Cut and measured with clip_review.py: the shield's push comes halfway.
-        "grakk.shieldBash": { clip: "bash", strike: 0.5 },
+        // Cut and measured with clip_review.py: the over-shoulder throw's release comes halfway.
+        "grakk.axeThrow": { clip: "cast", strike: 0.52 },
         "grakk.leap": "leap",
         // The axe swung out wide, held while the view spins the body for the whole Whirlwind.
         "grakk.whirlwind": { clip: "spin", hold: true },
@@ -191,8 +191,7 @@ const cache = new Map<string, { scene: THREE.Object3D; clips: THREE.AnimationCli
  * thrown weapon drawn as the one in hand (a projectile's `visual.prop`). Laid out for flight: the long axis along +z,
  * flat in XZ, the origin at the centre of mass.
  */
-// None in use right now: Grakk's thrown axe (assets/characters/grakk_axe.glb) left the game with Axe Throw.
-const PROP_IDS: readonly string[] = [];
+const PROP_IDS = ["grakk_axe"] as const;
 const props = new Map<string, { scene: THREE.Object3D; length: number }>();
 let loading: Promise<void> | null = null;
 let loaded = false;

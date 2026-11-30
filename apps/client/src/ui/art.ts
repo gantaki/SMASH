@@ -3,10 +3,11 @@
 
 const ABILITY_ICON_IDS = [
   ...["bolt", "orb", "blink", "shield", "wisp", "meteor"],
-  ...["cleave", "leap", "bash", "counter", "paw", "whirl"],
+  // Grakk: Axe Throw (`axethrow`) keeps its line icon until one is drawn.
+  ...["cleave", "leap", "counter", "paw", "whirl"],
   ...["maul", "wall", "ram", "stoneskin", "boulder", "colosseum"],
   ...["shard", "ebb", "float", "well", "moon", "maelstrom"],
-  ...["claw", "scuttle", "spicycrab", "kimchi", "ramen"],
+  ...["claw", "tteok", "scuttle", "kimchi", "ramen"],
   // Quill: drawn for his first kit and kept where they still say what the button does: the fan of quills (spray), the
   // single quill (needle), the curled-up porcupine (tumble), the great spike (impaler, the ultimate's frame). Bristle
   // and the Hoglet keep their line icons until theirs are drawn. Gochu's Broth Steam keeps its line icon too.
