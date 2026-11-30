@@ -163,6 +163,12 @@ export const SPINE_VFX = {
   tally_kickback: tallySkill("kickback", SHOT_HEIGHT),
   tally_overwind: tallySkill("overwind", 1),
   tally_ticker_blast: tallySkill("ticker_blast", 0.4),
+  // Her rifle: a glint held on the muzzle through a wind-up (it grows as the wind-up fills), the Longshot's shot, its
+  // patina wake held on the flying bullet (drawn for its 0.07 m head), and its strike, smaller where it goes through.
+  tally_rifle_aim: rifle("rifle_aim", "floor", SHOT_HEIGHT, { offset: RIFLE_MUZZLE, loop: true }),
+  tally_longshot_fire: rifle("longshot_fire", "floor", SHOT_HEIGHT, { offset: RIFLE_MUZZLE }),
+  tally_longshot_loop: rifle("longshot_loop", "floor", SHOT_HEIGHT, { loop: true, coreSize: 0.07 }),
+  tally_longshot_hit: rifle("longshot_hit", "billboard", SHOT_HEIGHT, { offset: -0.2 }),
   // Drumfire, her ultimate: every slug's shot (a spent casing flips out), the brass trail held on a slug, the strike of
   // the three that pin and the heavier one of the fourth, which throws.
   tally_drumfire_fire: drumfire("drumfire_fire", "floor", SHOT_HEIGHT, { offset: RIFLE_MUZZLE }),
