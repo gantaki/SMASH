@@ -15,6 +15,7 @@ const moveInput = (x: number, z: number, aimX = 0, aimZ = 0): PlayerInput => ({
   press: [],
   holdPrimary: false,
   cancel: false,
+  ex: false,
 });
 
 describe("netcode reconciliation", () => {

@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 import { abilityById, getChampion, type Ability, type Champion } from "@smash/content";
-import { hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
+import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, type RGB } from "./gfx.ts";
 import { abilityClip, characterModel, modelAnim, modelSwingAxis, type ModelAnim } from "./characters.ts";
 import { Animator } from "./animator.ts";
@@ -684,7 +684,7 @@ export class ChampionView {
 
   /** A scurry the model draws as a clip of its own (Quill's Recoil, a jump back) rather than run on the legs. */
   private jumpingScurry(u: ChampionUnit): boolean {
-    const a = u.scurry && this.animator && this.champion.abilities[u.scurry.slot];
+    const a = u.scurry && this.animator && abilityOf(u, u.scurry.slot);
     return !!a && !!abilityClip(this.rig.anim?.setup, a.id);
   }
 
@@ -728,7 +728,7 @@ export class ChampionView {
     const held = u.channel ?? timed ?? statusOf(u, "bristle") ?? null;
     const action = u.cast ?? u.leap ?? held ?? (this.jumpingScurry(u) ? u.scurry : null);
     if (action && action !== this.lastAction) {
-      const a = action.slot ? this.champion.abilities[action.slot] : undefined;
+      const a = action.slot ? abilityOf(u, action.slot) : undefined;
       const entry = a && abilityClip(this.rig.anim?.setup, a.id);
       if (a && entry) {
         // A cast's blow lands as the wind-up ends: the clip is stretched so its strike point falls there.
@@ -801,14 +801,14 @@ export class ChampionView {
       // Leaning into a charge or banking sideways into a scurry. A charge with a clip of its own (the Ram) leans in
       // the clip and drives the legs too: the champion is not running then, it is carried by the dash. A scurry with
       // a clip of its own (Quill's Recoil, a jump back) is drawn by it, neither banked nor run on the legs.
-      const charge = !!u.dash && !!this.animator && !!abilityClip(this.rig.anim?.setup, this.champion.abilities[u.dash.slot]?.id ?? "");
+      const charge = !!u.dash && !!this.animator && !!abilityClip(this.rig.anim?.setup, abilityOf(u, u.dash.slot)?.id ?? "");
       const jumping = this.jumpingScurry(u);
       body.rotation.x = u.dash && !charge ? 0.45 : 0;
       body.rotation.z = u.scurry && !jumping ? 0.32 : 0;
       const spinning = !!u.channel;
       this.spin = spinning ? this.spin + dt * 16 : 0;
       // A bristle stance turns the back to the aim: half way round during its wind-up, all the way while it lasts.
-      const casting = u.cast ? this.champion.abilities[u.cast.slot] : undefined;
+      const casting = u.cast ? abilityOf(u, u.cast.slot) : undefined;
       const turning = casting?.kind === "bristle" && u.cast ? 1 - u.cast.time / u.cast.total : 0;
       const about = hasStatus(u, "bristle") ? Math.PI : turning * Math.PI;
       this.about += (about - this.about) * Math.min(1, dt * ABOUT_TURN_RATE);

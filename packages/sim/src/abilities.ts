@@ -9,6 +9,7 @@ import {
   type Ability,
   type AbilityKind,
   type AbilitySlot,
+  type OnHit,
 } from "@smash/content";
 import {
   applyOnHit,
@@ -26,8 +27,10 @@ import type { Ctx } from "./context.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
-import { companionOf, enemiesOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
-import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, hasStatus, removeStatus } from "./status.ts";
+import { abilityOf, companionOf, enemiesOf, kitAbility, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
+import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, hasStatus, removeStatus, statusSlot } from "./status.ts";
+
+export { abilityOf, kitAbility };
 
 const DEG = Math.PI / 180;
 /** Extra angle when testing obstacles against a cone (they are tested by their centre). */
@@ -37,8 +40,6 @@ const PUSH_PAD = 0.2;
 
 type AbilityOf<K extends AbilityKind> = Extract<Ability, { kind: K }>;
 type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<K>, slot: AbilitySlot) => void;
-
-export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefined => getChampion(u.champion).abilities[slot];
 
 /**
  * Free to start a new ability (ignores cooldowns and costs): not busy with another action, not shoved, and no status
@@ -82,11 +83,31 @@ export function companionPushOf(state: MatchState, u: ChampionUnit, a: Ability):
   return { unit: c, nx: aim.x, nz: aim.z, distance: a.companionPush };
 }
 
-/** Cooldown over and enough energy. */
-export function isReady(u: ChampionUnit, slot: AbilitySlot): boolean {
-  const a = abilityOf(u, slot);
+/** Cooldown over and enough energy for the slot's ability as a press would start it (`ex`: its EX version). */
+export function isReady(u: ChampionUnit, slot: AbilitySlot, ex = false): boolean {
+  const a = kitAbility(u, slot, ex);
   if (!a) return false;
   return u.cooldowns[slot] <= 0 && (!a.energyCost || u.energy >= a.energyCost);
+}
+
+/** The slot has an EX version and it can be afforded right now (the cooldown aside). */
+export function exAffordable(u: ChampionUnit, slot: AbilitySlot): boolean {
+  const ex = kitAbility(u, slot)?.ex;
+  return !!ex && u.energy >= (ex.energyCost ?? 0);
+}
+
+/** Energy a wind-up in progress will take when it fires: it is not there to be spent on anything else meanwhile. */
+const reserved = (u: ChampionUnit): number => (u.cast ? (abilityOf(u, u.cast.slot)?.energyCost ?? 0) : 0);
+
+/**
+ * What a cone lands right now: the empowered blow when the caster is empowered and the cone has one, and then the
+ * ambush of the veil that empowered it, if that veil brings its own (VeilAbility.ambush).
+ */
+export function coneOnHit(u: ChampionUnit, a: AbilityOf<"cone">): { onHit: OnHit; empowered: boolean } {
+  if (!a.empoweredOnHit || !hasStatus(u, "empowered")) return { onHit: a.onHit, empowered: false };
+  const slot = statusSlot(u, "empowered");
+  const giver = slot ? abilityOf(u, slot) : undefined;
+  return { onHit: (giver?.kind === "veil" ? giver.ambush : undefined) ?? a.empoweredOnHit, empowered: true };
 }
 
 /**
@@ -98,15 +119,21 @@ function unveil(ctx: Ctx, u: ChampionUnit, a: Ability): void {
   breakVeil(ctx, u, !(a.kind === "cone" && a.empoweredOnHit));
 }
 
-/** Starts an ability if possible. Returns true if it started (or fired, for instant abilities). */
-export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean {
-  const a = abilityOf(u, slot);
+/**
+ * Starts an ability if possible. Returns true if it started (or fired, for instant abilities). `ex`: its EX version,
+ * where the slot has one (a slot without one plays its ability as ever). An EX that cannot be paid for does not
+ * start, and the base version is not played in its place: the player asked for the other one.
+ */
+export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false): boolean {
+  const a = kitAbility(u, slot, ex);
   if (!a) return false;
-  if (!isReady(u, slot)) return false;
+  if (!isReady(u, slot, ex)) return false;
   if (abilityBlocked(u, slot, a)) return false;
   if (a.kind === "companionCommand") {
     // Commands do not interrupt the champion: usable while casting or channelling.
     if (ctx.state.phase !== "fight" || u.dead || u.forced || u.brace) return false;
+    // The energy a wind-up in progress is about to take is spoken for.
+    if (u.energy < (a.energyCost ?? 0) + reserved(u)) return false;
     // A companion that was killed cannot be summoned until it has recovered.
     const pet = companionOf(ctx.state, u);
     if (!pet || pet.respawn > 0) return false;
@@ -114,6 +141,9 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolean {
     return true;
   }
   if (!canAct(ctx, u)) return false;
+  // From here on the slot plays this version: the wind-up, the blow and whatever follows read it through abilityOf.
+  u.ex = u.ex.filter((s) => s !== slot);
+  if (a !== kitAbility(u, slot)) u.ex.push(slot);
   const castTime = (a.castTime ?? 0) * ctx.state.tuning.castTime;
   unveil(ctx, u, a);
   if (castTime > 0) {
@@ -166,7 +196,7 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
     const dz = u.aim.z - u.z;
     if (Math.hypot(dx, dz) > 0.01) u.face = Math.atan2(dx, dz);
   }
-  const empowered = a.kind === "cone" && !!a.empoweredOnHit && hasStatus(u, "empowered");
+  const empowered = a.kind === "cone" && coneOnHit(u, a).empowered;
   ctx.events.push({ t: "abilityFire", unit: u.id, slot, abilityId: a.id, x: u.x, z: u.z, aimX: u.aim.x, aimZ: u.aim.z, empowered });
   // Before the behaviour: a shield that comes with a nova is already up if the nova runs into a counter.
   applyStatuses(ctx, u, a.self, { source: u, slot });
@@ -220,9 +250,9 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   cone(ctx, u, a) {
-    const empowered = !!a.empoweredOnHit && hasStatus(u, "empowered");
+    // Read before the buff is spent: which blow this is.
+    const { onHit, empowered } = coneOnHit(u, a);
     if (a.empoweredOnHit) removeStatus(ctx, u, "empowered", "consumed");
-    const onHit = empowered && a.empoweredOnHit ? a.empoweredOnHit : a.onHit;
     const half = a.halfAngleDeg * DEG;
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
@@ -285,6 +315,17 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     u.x = p.x;
     u.z = p.z;
     u.mvx = u.mvz = 0;
+    if (a.arrival) {
+      // She arrives in a blast: everyone around the point is thrown away from it.
+      const { radius, onHit, cratePush } = a.arrival;
+      for (const t of hittables(ctx, u.team)) {
+        const pos = targetPos(ctx, t);
+        if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z);
+      }
+      damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage);
+      if (cratePush) pushCrates(ctx, u.x, u.z, radius, cratePush, u);
+      ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius, abilityId: a.id });
+    }
   },
 
   leap(_ctx, u, a, slot) {
@@ -354,7 +395,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
 
   veil(ctx, u, a, slot) {
     applyStatus(ctx, u, { id: "veil", duration: a.duration }, { slot });
-    applyStatus(ctx, u, { id: "empowered", duration: a.empowerDuration });
+    // The slot is kept with the buff: the strike it empowers asks this veil what its ambush is (coneOnHit).
+    applyStatus(ctx, u, { id: "empowered", duration: a.empowerDuration }, { slot });
   },
 
   hover(ctx, u, a, slot) {

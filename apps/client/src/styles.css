@@ -461,6 +461,33 @@ body,
     0 0 0 2px #fff,
     0 0 14px var(--c);
 }
+/* The mark of a slot that has an EX version: dim until the EX can be paid for, bright while Shift is held. */
+.slot .exm {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  padding: 1px 4px;
+  border-radius: 6px;
+  font: 700 9px Rubik, sans-serif;
+  letter-spacing: 0.04em;
+  color: var(--mut);
+  background: #21150e;
+  box-shadow: 0 0 0 1.5px var(--line);
+}
+.slot.ex-ready .exm {
+  color: #21150e;
+  background: var(--gold);
+  box-shadow: 0 0 0 1.5px var(--outline);
+}
+.slot.ex-armed {
+  box-shadow:
+    0 0 0 2.5px var(--gold),
+    0 0 16px var(--gold);
+}
+.slot.ex-short img,
+.slot.ex-short svg {
+  filter: saturate(0.4) brightness(0.65);
+}
 .slot.ult.ready {
   box-shadow:
     0 0 0 2.5px var(--gold),
@@ -1014,6 +1041,31 @@ a,
 /* Same tiers as the HUD: the companion's tile is round, the ultimate's is bigger and framed in gold. */
 .kit-slot.companion .tile {
   border-radius: 50%;
+}
+/* The EX version of one of the buttons: its tile stands apart at the end of the row, marked and keyed with Shift. */
+.kit-slot.ex {
+  margin-left: 6px;
+}
+.kit-slot.ex .tile {
+  position: relative;
+  overflow: visible;
+  border-color: var(--gold);
+}
+.kit-slot.ex .tile img {
+  border-radius: 9px;
+}
+.kit-slot.ex .tile::after {
+  content: "EX";
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  padding: 1px 4px;
+  border-radius: 6px;
+  font: 700 9px Rubik, sans-serif;
+  letter-spacing: 0.04em;
+  color: #21150e;
+  background: var(--gold);
+  box-shadow: 0 0 0 1.5px var(--outline);
 }
 .kit-slot.ultimate .tile {
   width: 64px;

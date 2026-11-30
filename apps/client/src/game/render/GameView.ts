@@ -916,7 +916,8 @@ export class GameView {
         case "nova": {
           const a = abilityById(e.abilityId);
           const col = this.palette(unit(e.unit), state);
-          if (!this.spine.play(a?.vfx?.fire, this.camera, e.x, e.z, 1, 0)) {
+          // A blast a blink arrives in has no effect of its own yet: its `fire` is the puff where the blink left from.
+          if (!this.spine.play(a?.kind === "blink" ? undefined : a?.vfx?.fire, this.camera, e.x, e.z, 1, 0)) {
             fx.wave(e.x, e.z, e.radius, a?.color ?? 0xff7a2b, 0.38, true);
             fx.disc(e.x, e.z, e.radius, a?.color ?? 0xff7a2b, 0.32, 0.5);
             p.emit(e.x, 1, e.z, { n: 50, spd: 8, col: col[0], col2: col[1], life: 0.5, size: 0.52, drag: 3 });
@@ -924,7 +925,8 @@ export class GameView {
           fx.light(e.x, 1.5, e.z, a?.color ?? 0xff7a2b, 160, 0.35);
           this.shakeAt(e.x, e.z, 0.2);
           // A brace bursts a second after it was raised: its sound belongs here, not to the key press.
-          if (a?.kind === "brace") this.sound(a.sfx?.hit, e.x, e.z);
+          // So does the blast a blink arrives in.
+          if (a?.kind === "brace" || a?.kind === "blink") this.sound(a.sfx?.hit, e.x, e.z);
           break;
         }
         case "smash": {

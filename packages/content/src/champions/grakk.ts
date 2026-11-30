@@ -1,5 +1,6 @@
 import { hound } from "../companions.ts";
-import type { Champion } from "../types.ts";
+import type { Champion, ProjectileAbility } from "../types.ts";
+import { withEx } from "./ex.ts";
 
 const GOLD = "#ffc93c";
 
@@ -33,27 +34,36 @@ export const grakk: Champion = {
       vfx: { fire: "grakk_cleave_slash", hit: "grakk_cleave_hit" },
       sfx: { cast: "windup_swing", fire: "cleave", hit: "blade_hit" },
     },
-    secondary: {
-      kind: "projectile",
-      id: "grakk.axeThrow",
-      name: "Axe Throw",
-      description: "Throws his axe ({10 m}): {12 damage} and a fading {40%} [slow] for {1.5 s}.",
-      icon: "axethrow",
-      cooldown: 6,
-      castTime: 0.35,
-      castMoveMultiplier: 0.5,
-      speed: 18,
-      range: 10,
-      radius: 0.45,
-      onHit: { damage: 12, status: [{ id: "slow", duration: 1.5, amount: 0.4, fading: true }] },
-      // Grakk's own axe, twice as large as in his hand (1.1 m drawn): seen from the tilted camera it lies flat and
-      // looks shorter than it is, and it has to read at a glance as it spins.
-      visual: { core: "#dfe6f0", glow: GOLD, size: 2.2, shape: "prop", prop: "grakk_axe" },
-      cratePush: 6,
-      color: GOLD,
-      vfx: { fire: "grakk_axe_throw", hit: "grakk_axe_hit" },
-      sfx: { cast: "hook_windup", fire: "hook_throw", hit: "blade_hit" },
-    },
+    secondary: withEx<ProjectileAbility>(
+      {
+        kind: "projectile",
+        id: "grakk.axeThrow",
+        name: "Axe Throw",
+        description: "Throws his axe ({10 m}): {12 damage} and a fading {40%} [slow] for {1.5 s}.",
+        icon: "axethrow",
+        cooldown: 6,
+        castTime: 0.35,
+        castMoveMultiplier: 0.5,
+        speed: 18,
+        range: 10,
+        radius: 0.45,
+        onHit: { damage: 12, status: [{ id: "slow", duration: 1.5, amount: 0.4, fading: true }] },
+        // Grakk's own axe, twice as large as in his hand (1.1 m drawn): seen from the tilted camera it lies flat and
+        // looks shorter than it is, and it has to read at a glance as it spins.
+        visual: { core: "#dfe6f0", glow: GOLD, size: 2.2, shape: "prop", prop: "grakk_axe" },
+        cratePush: 6,
+        color: GOLD,
+        vfx: { fire: "grakk_axe_throw", hit: "grakk_axe_hit" },
+        sfx: { cast: "hook_windup", fire: "hook_throw", hit: "blade_hit" },
+      },
+      {
+        id: "grakk.axeThrow.ex",
+        name: "Felling Axe",
+        description: "A heavier throw: {14 damage}, the fading [slow] and *Knockback* {3 m} along its flight. *Wall slam*: [stun] for {1 s} and {+10 damage}.",
+        // The same throw with his weight behind it: it knocks whoever it hits back, and nails them to a wall.
+        onHit: { damage: 14, status: [{ id: "slow", duration: 1.5, amount: 0.4, fading: true }], knockback: { distance: 3, duration: 0.2, slamStun: 1 } },
+      },
+    ),
     mobility: {
       kind: "leap",
       id: "grakk.leap",

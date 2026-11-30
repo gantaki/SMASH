@@ -159,14 +159,24 @@ describe("slamCues", () => {
     expect(slamCues(s.state, s.a)).toHaveLength(0);
   });
 
-  it("has nothing to say for a kit that shoves nobody (Grakk)", () => {
+  it("has nothing to say for a kit whose base buttons shove nobody (Grakk), until its EX can be paid for", () => {
     const s = scene("grakk");
     place(s.a, 4.3, 2);
     place(s.b, 6, 2);
     s.input.aim = { x: 6, z: 2 };
-    s.a.energy = rules.energy.max;
+    s.a.energy = 0;
     s.run(TICK_DT);
     expect(slamCues(s.state, s.a)).toHaveLength(0);
+    // The Felling Axe (EX Axe Throw) would nail them to the wall at x = 8: the cue says which version it takes.
+    s.a.energy = rules.energy.exCost;
+    const cues = slamCues(s.state, s.a);
+    expect(cues).toHaveLength(1);
+    expect(cues[0]).toMatchObject({ slot: "secondary", ex: true, target: s.b.id });
+    // And what it says is what happens.
+    s.input.press = ["secondary"];
+    s.input.ex = true;
+    const ev = s.run(1);
+    expect(slams(ev)).toHaveLength(1);
   });
 
   it("knows a projectile shoves along its flight and a charge carries to its end", () => {
@@ -243,5 +253,55 @@ describe("slamCues", () => {
     check("cairn", "q", 2, skin.duration + 0.5);
     check("quill", "mobility", 3, tumble.windup + tumble.duration + 0.5);
     check("quill", "ultimate", 2.5, 1.6);
+  });
+
+  it("knows the EX shoves: Flash Fire's arrival, the ambush out of Crab Ambush, the reach of Landslide", () => {
+    const cost = rules.energy.exCost;
+    // Pyra blinks in beside her: the blast throws away from where she arrives, not from where she stands.
+    const p = scene("pyra");
+    place(p.a, 0, 2);
+    place(p.b, 6, 2);
+    p.input.aim = { x: 4.6, z: 2 };
+    p.a.energy = cost;
+    p.run(TICK_DT);
+    const flash = slamCues(p.state, p.a);
+    expect(flash).toMatchObject([{ slot: "mobility", ex: true, target: p.b.id }]);
+    expect(flash[0]!.nx).toBeCloseTo(1, 1);
+    p.input.press = ["mobility"];
+    p.input.ex = true;
+    expect(slams(p.run(1))).toHaveLength(1);
+    expect(p.b.x).toBeCloseTo(flash[0]!.x, 1);
+
+    // Gochu: nothing to say until the EX veil is up; then his plain pinch is the shove.
+    const g = scene("gochu");
+    place(g.a, 4.3, 2);
+    place(g.b, 6, 2);
+    g.input.aim = { x: 6, z: 2 };
+    g.a.energy = cost;
+    g.a.cooldowns.companion = 9;
+    g.run(TICK_DT);
+    expect(slamCues(g.state, g.a)).toHaveLength(0);
+    g.input.press = ["q"];
+    g.input.ex = true;
+    g.run(2 * TICK_DT);
+    g.input.ex = false;
+    expect(slamCues(g.state, g.a)).toMatchObject([{ slot: "primary", ex: false, target: g.b.id }]);
+    g.input.press = ["primary"];
+    expect(slams(g.run(1))).toHaveLength(1);
+
+    // Cairn from where the Ram falls short: only the Landslide gets there, and carries her into the wall.
+    const c = scene("cairn");
+    place(c.a, -2, 2);
+    place(c.b, 6, 2);
+    c.input.aim = { x: 7, z: 2 };
+    c.a.energy = 0;
+    c.a.cooldowns.companion = 9;
+    c.run(TICK_DT);
+    expect(slamCues(c.state, c.a)).toHaveLength(0);
+    c.a.energy = cost;
+    expect(slamCues(c.state, c.a)).toMatchObject([{ slot: "mobility", ex: true, target: c.b.id }]);
+    c.input.press = ["mobility"];
+    c.input.ex = true;
+    expect(slams(c.run(1.5))).toHaveLength(1);
   });
 });

@@ -1,5 +1,6 @@
 import { boulder } from "../companions.ts";
-import type { Champion } from "../types.ts";
+import type { Champion, DashAbility } from "../types.ts";
+import { withEx } from "./ex.ts";
 
 const MOSS = "#8fc46b";
 
@@ -54,27 +55,38 @@ export const cairn: Champion = {
       color: MOSS,
       sfx: { cast: "windup_bash", fire: "ground_slam" },
     },
-    mobility: {
-      kind: "dash",
-      id: "cairn.ram",
-      name: "Ram",
-      description: "After a {0.22 s} wind-up, charges up to {6 m}, carrying the first enemy hit ({12 damage}). *Wall slam*: [stun] for {1 s} and {+10 damage}.",
-      icon: "ram",
-      cooldown: 7,
-      // A charge carries whoever it catches into a wall: it is announced like any other dangerous attack.
-      castTime: 0.22,
-      castMoveMultiplier: 0.5,
-      minRange: 2,
-      maxRange: 6,
-      duration: 0.3,
-      onHit: { damage: 12 },
-      carry: { beyond: 1.5, slamStun: 1, slamDamage: 10 },
-      cratePush: 9,
-      // A charge hits harder than the maul: the Boulder goes further.
-      companionPush: 8,
-      color: MOSS,
-      sfx: { cast: "windup_bash", fire: "leap", hit: "shield_bash" },
-    },
+    mobility: withEx<DashAbility>(
+      {
+        kind: "dash",
+        id: "cairn.ram",
+        name: "Ram",
+        description: "After a {0.22 s} wind-up, charges up to {6 m}, carrying the first enemy hit ({12 damage}). *Wall slam*: [stun] for {1 s} and {+10 damage}.",
+        icon: "ram",
+        cooldown: 7,
+        // A charge carries whoever it catches into a wall: it is announced like any other dangerous attack.
+        castTime: 0.22,
+        castMoveMultiplier: 0.5,
+        minRange: 2,
+        maxRange: 6,
+        duration: 0.3,
+        onHit: { damage: 12 },
+        carry: { beyond: 1.5, slamStun: 1, slamDamage: 10 },
+        cratePush: 9,
+        // A charge hits harder than the maul: the Boulder goes further.
+        companionPush: 8,
+        color: MOSS,
+        sfx: { cast: "windup_bash", fire: "leap", hit: "shield_bash" },
+      },
+      {
+        id: "cairn.ram.ex",
+        name: "Landslide",
+        description: "Charges up to {9 m}, and no control stops him from the wind-up to the end. Carries the first enemy hit ({12 damage}). *Wall slam*: [stun] for {1 s} and {+10 damage}.",
+        // His way to a ranged champion: half as far again at the same speed, and a slow or a shove does not end it.
+        maxRange: 9,
+        duration: 0.45,
+        unstoppable: true,
+      },
+    ),
     q: {
       kind: "brace",
       id: "cairn.stoneskin",

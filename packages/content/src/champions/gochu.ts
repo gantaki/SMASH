@@ -1,12 +1,13 @@
 import { kimchiJar } from "../companions.ts";
-import type { Champion } from "../types.ts";
+import type { Champion, VeilAbility } from "../types.ts";
+import { withEx } from "./ex.ts";
 
 const CHILI = "#ff5c8a";
 const BROTH = "#ff3d73";
 
 /**
  * Agile, elusive chili-crab skirmisher who escaped the boiling pot. Plays by ambush: burns from range, vanishes in
- * broth steam, comes out with an empowered pinch and slips away sideways. His one shove is the Kimchi Jar he rolls.
+ * broth steam, comes out with an empowered pinch and slips away sideways. His shoves are the Kimchi Jar he rolls and, for energy, the lunge out of the EX veil (Crab Ambush).
  */
 export const gochu: Champion = {
   id: "gochu",
@@ -80,25 +81,34 @@ export const gochu: Champion = {
       color: CHILI,
       sfx: { fire: "leap" },
     },
-    q: {
-      kind: "veil",
-      id: "gochu.brothSteam",
-      name: "Broth Steam",
-      description: "[veil] for {2.2 s}: unseen by enemies further than {2.5 m}, runs at {125%} speed, and the next pinch is an ambush ([empowered]). Any ability or direct hit ends it.",
-      icon: "steam",
-      cooldown: 9,
-      duration: 2.2,
-      moveMultiplier: 1.25,
-      revealRange: 2.5,
-      empowerDuration: 3,
-      color: "#ffe3ec",
-      sfx: { fire: "counter_stance" },
-    },
+    q: withEx<VeilAbility>(
+      {
+        kind: "veil",
+        id: "gochu.brothSteam",
+        name: "Broth Steam",
+        description: "[veil] for {2.2 s}: unseen by enemies further than {2.5 m}, runs at {125%} speed, and the next pinch is an ambush ([empowered]). Any ability or direct hit ends it.",
+        icon: "steam",
+        cooldown: 9,
+        duration: 2.2,
+        moveMultiplier: 1.25,
+        revealRange: 2.5,
+        empowerDuration: 3,
+        color: "#ffe3ec",
+        sfx: { fire: "counter_stance" },
+      },
+      {
+        id: "gochu.brothSteam.ex",
+        name: "Crab Ambush",
+        description: "The same [veil], but the pinch out of it is a heavy lunge: {18 damage} and *Knockback* {4 m}. *Wall slam* (the *Kimchi Jar* counts): [stun] for {1 s} and {+10 damage}.",
+        // The Spicy Crab that was cut from E, as what the steam hides: less damage than the ambush pinch, and a throw.
+        ambush: { damage: 18, knockback: { distance: 4, duration: 0.22, slamStun: 1 } },
+      },
+    ),
     companion: {
       kind: "companionCommand",
       id: "gochu.kimchiJar",
       name: "Kimchi Jar",
-      description: "Companion. Rolls to the point, bouncing up to {2} times: {14 damage} and *Knockback* {3 m} to enemies in its way. Then stands as solid cover for {4 s}. It is his one shove.",
+      description: "Companion. Rolls to the point, bouncing up to {2} times: {14 damage} and *Knockback* {3 m} to enemies in its way. Then stands as solid cover for {4 s}.",
       icon: "kimchi",
       cooldown: 6,
       energyCost: 25,

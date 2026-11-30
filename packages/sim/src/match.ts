@@ -36,14 +36,14 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
   if (input.press.length) {
     // All of this tick's presses, in order, in place of whatever was still waiting.
     const buffer: ChampionUnit["buffer"] = [];
-    for (const slot of input.press) if (!buffer.some((b) => b.slot === slot)) buffer.push({ slot, time: rules.inputBuffer });
+    for (const slot of input.press) if (!buffer.some((b) => b.slot === slot)) buffer.push({ slot, time: rules.inputBuffer, ex: !!input.ex });
     u.buffer = buffer;
   }
   if (u.buffer.length) {
     // Each waiting press is tried in the order it was made: the first that can start does (and usually keeps the rest
     // waiting, busy with its wind-up); one that cannot does not hold back the ones after it.
     u.buffer = u.buffer.filter((b) => {
-      if (u.dead || tryCast(ctx, u, b.slot)) return false;
+      if (u.dead || tryCast(ctx, u, b.slot, b.ex)) return false;
       // A press waits out the champion's own wind-up and volley, however long they are (a press during Lune's volley
       // with LMB held would otherwise run out before it ends and be lost to the next volley). Only the time it is kept
       // from acting by anything else (a cooldown, a stun, a channel) runs it down.
@@ -51,6 +51,7 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
       return b.time > 0;
     });
   } else if (input.holdPrimary) {
+    // Held, the basic attack repeats as its base version: an EX is a press of its own.
     tryCast(ctx, u, "primary");
   }
 }

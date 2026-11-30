@@ -62,6 +62,7 @@ export function toNetInput(seq: number, input: PlayerInput): NetInput {
     press: [...input.press],
     holdPrimary: input.holdPrimary,
     cancel: input.cancel,
+    ex: input.ex,
   };
 }
 
@@ -72,6 +73,7 @@ export function fromNetInput(net: NetInput): PlayerInput {
     press: [...net.press],
     holdPrimary: net.holdPrimary,
     cancel: net.cancel,
+    ex: net.ex,
   };
 }
 
@@ -110,6 +112,7 @@ export class HostSession {
       press: [],
       holdPrimary: false,
       cancel: false,
+      ex: false,
     };
   }
 
@@ -138,12 +141,18 @@ export class HostSession {
       const head = this.guestQueue[dropCount]!;
       const mergedPress: AbilitySlot[] = [];
       let mergedCancel = false;
+      let mergedEx = false;
       for (let i = 0; i < dropCount; i++) {
         const dropped = this.guestQueue[i]!;
-        if (dropped.press.length) mergedPress.push(...dropped.press);
+        if (dropped.press.length) {
+          mergedPress.push(...dropped.press);
+          // The modifier goes with the presses it was held for.
+          if (dropped.ex) mergedEx = true;
+        }
         if (dropped.cancel) mergedCancel = true;
       }
       if (mergedPress.length) head.press = [...mergedPress, ...head.press];
+      if (mergedEx) head.ex = true;
       if (mergedCancel) head.cancel = true;
       this.guestQueue.splice(0, dropCount);
     }
@@ -159,6 +168,7 @@ export class HostSession {
         press: [],
         holdPrimary: guestInput.holdPrimary,
         cancel: false,
+        ex: false,
       };
     } else {
       guestInput = {
@@ -167,6 +177,7 @@ export class HostSession {
         press: [],
         holdPrimary: this.lastGuestContinuous.holdPrimary,
         cancel: false,
+        ex: false,
       };
     }
 
@@ -251,6 +262,7 @@ export class GuestSession {
       press: [],
       holdPrimary: false,
       cancel: false,
+      ex: false,
     };
     this.remoteStill = { ...this.remoteHold, move: { x: 0, z: 0 } };
   }
@@ -324,6 +336,7 @@ export class GuestSession {
       press: [],
       holdPrimary: false,
       cancel: false,
+      ex: false,
     };
     this.remoteStill = { ...this.remoteHold, move: { x: 0, z: 0 } };
     this.remoteCap = Math.min(MAX_REMOTE_EXTRAPOLATION_TICKS, Math.max(REMOTE_EXTRAPOLATION_TICKS, this.pendingInputs.length + REMOTE_STEP_SLACK));

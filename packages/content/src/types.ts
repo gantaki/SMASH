@@ -30,8 +30,12 @@ export interface OnHit {
   status?: readonly StatusSpec[];
   /** Drags the target toward the source, stopping `stopDistance` away. */
   pull?: { stopDistance: number; duration: number };
-  /** Pushes the target away. Hitting an obstacle or the arena wall on the way is a slam (see rules.slam). */
-  knockback?: { distance: number; duration: number; slamStun?: number; slamDamage?: number };
+  /**
+   * Pushes the target away. Hitting an obstacle or the arena wall on the way is a slam (see rules.slam).
+   * `toward`: the shove is turned round, back the way the blow came (toward its source, and no further than up
+   * against it): a tug. Anything solid on the way is a slam all the same.
+   */
+  knockback?: { distance: number; duration: number; slamStun?: number; slamDamage?: number; toward?: boolean };
   /**
    * A mark that stacks on the target (one per hit, up to `maxStacks`, refreshed to `duration` by each hit). The next
    * blow from the same champion that carries no mark of its own (another ability, a crate they sent) spends every
@@ -150,6 +154,14 @@ interface AbilityCommon {
   color: string;
   sfx?: AbilitySfx;
   vfx?: AbilityVfx;
+  /**
+   * The EX version of this ability: an enhanced or changed version, played from the same button with the EX modifier
+   * held (Shift) and paid for with energy (`energyCost`: rules.energy.exCost, a quarter of the bar). It is a whole
+   * ability with its own id, name and description, usually the base one with a few fields changed (`...base`), and
+   * may be of another kind. It runs on the slot's cooldown: whichever version is played, the button is on cooldown.
+   * One EX per champion for now; an EX has no EX of its own (content.test.ts).
+   */
+  ex?: Ability;
 }
 
 /** What a projectile does when it touches the caster's own companion. */
@@ -215,6 +227,8 @@ export interface ConeAbility extends AbilityCommon {
 export interface BlinkAbility extends AbilityCommon {
   kind: "blink";
   maxRange: number;
+  /** A blast where the caster arrives: everyone within `radius` of that point takes onHit, thrown away from it. */
+  arrival?: { radius: number; onHit: OnHit; cratePush?: number };
 }
 
 export interface LeapAbility extends AbilityCommon {
@@ -277,6 +291,8 @@ export interface DashAbility extends AbilityCommon {
   duration: number;
   onHit: OnHit;
   carry: { beyond: number; slamStun?: number; slamDamage?: number };
+  /** From the start of the wind-up to the end of the charge no control stops the caster (no stun, no shove, no root). */
+  unstoppable?: boolean;
   cratePush?: number;
   /** Running into the caster's own resting companion sends it rolling along the charge (see SmashAbility); the charge ends there. */
   companionPush?: number;
@@ -363,6 +379,11 @@ export interface VeilAbility extends AbilityCommon {
   moveMultiplier: number;
   revealRange: number;
   empowerDuration: number;
+  /**
+   * What the empowered strike out of this veil lands, in place of the strike's own `empoweredOnHit`: an ambush of
+   * another kind (a shove instead of a heavy pinch).
+   */
+  ambush?: OnHit;
 }
 
 /**
@@ -406,7 +427,8 @@ export interface BristleAbility extends AbilityCommon {
   reduction: number;
   /** Degrees per second. */
   turnRateDeg: number;
-  retaliate: { interval: number; fan: FanSpec; projectile: ProjectileSpec };
+  /** `fan`: the answer is a fan of these; without it, one projectile. */
+  retaliate: { interval: number; fan?: FanSpec; projectile: ProjectileSpec };
 }
 
 /**
@@ -741,12 +763,16 @@ export interface MatchRules {
   /** Cancelling your own wind-up or channel (C). The cooldown is on the cancel itself. */
   cancelCast: { cooldown: number };
   movement: MovementConfig;
-  /** `commandCost` is what a companion command costs: one part of the bar (max / commandCost parts are drawn on it). */
+  /**
+   * `commandCost` is what a companion command costs: one part of the bar (max / commandCost parts are drawn on it).
+   * `exCost` is what an EX ability costs (AbilityCommon.ex): one part of the bar as well.
+   */
   energy: {
     max: number;
-    /** What a champion has when a round starts: enough for one companion command, so the companion is in play from the first exchange. */
+    /** What a champion has when a round starts: enough for one companion command or one EX ability, so both are in play from the first exchange. */
     start: number;
     commandCost: number;
+    exCost: number;
     perDamage: number;
     perCompanionDamage: number;
     passivePerSecond: number;

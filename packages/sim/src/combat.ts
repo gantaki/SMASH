@@ -5,7 +5,7 @@ import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
+import { abilityOf, championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
 import {
   addBarbs,
   addMark,
@@ -63,7 +63,7 @@ export const movable = (u: Unit): boolean => controllable(u) && !hasStatus(u, "h
 
 export function cancelCast(ctx: Ctx, u: Unit, reason: "cancelled" | "interrupted" = "interrupted"): void {
   if (u.kind !== "champion" || !u.cast) return;
-  const a = getChampion(u.champion).abilities[u.cast.slot];
+  const a = abilityOf(u, u.cast.slot);
   ctx.events.push({ t: "castCancel", unit: u.id, slot: u.cast.slot, abilityId: a?.id ?? "", reason });
   u.cast = null;
 }
@@ -448,7 +448,12 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     const dz = target.z - oz;
     const d = Math.hypot(dx, dz) || 1;
     const k = onHit.knockback;
-    knock(ctx, target, dx / d, dz / d, k.distance, k.duration, source, k.slamStun, k.slamDamage);
+    if (k.toward) {
+      // A tug: back the way the blow came, and no further than up against whoever dealt it.
+      const gap = source ? Math.max(0, Math.hypot(target.x - source.x, target.z - source.z) - target.radius - source.radius) : Infinity;
+      const weight = target.kind === "champion" ? getChampion(target.champion).stats.weight : 1;
+      knock(ctx, target, -dx / d, -dz / d, Math.min(k.distance, gap * weight), k.duration, source, k.slamStun, k.slamDamage);
+    } else knock(ctx, target, dx / d, dz / d, k.distance, k.duration, source, k.slamStun, k.slamDamage);
   }
   return true;
 }

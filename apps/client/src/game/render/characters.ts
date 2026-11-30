@@ -9,6 +9,7 @@
 //   `leg_R` (stride, optional); a node named `focus` inside `arm` marks where wind-up glows sit.
 // - Animated (ADR 0008): Meshy's humanoid skeleton and named clips instead of pivots; see ModelAnim.
 
+import { exBaseOf } from "@smash/content";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
@@ -46,7 +47,8 @@ export interface AbilityClip {
 
 /** The clip an ability plays on a model, if any. */
 export function abilityClip(setup: ModelAnim | undefined, abilityId: string): AbilityClip | undefined {
-  const entry = setup?.abilities[abilityId];
+  // An EX version plays its base ability's clip unless it has been given one of its own.
+  const entry = setup?.abilities[abilityId] ?? setup?.abilities[exBaseOf(abilityId)?.id ?? ""];
   return typeof entry === "string" ? { clip: entry } : entry;
 }
 

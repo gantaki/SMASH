@@ -354,7 +354,7 @@ export class Game {
     if (this.menuOpen) {
       this.presses.length = 0;
       this.cancelPressed = false;
-      return { move: { x: 0, z: 0 }, aim: { ...this.aim }, press: [], holdPrimary: false, cancel: false };
+      return { move: { x: 0, z: 0 }, aim: { ...this.aim }, press: [], holdPrimary: false, cancel: false, ex: false };
     }
     const k = this.keys;
     let x = 0;
@@ -368,7 +368,9 @@ export class Game {
     const cancel = this.cancelPressed;
     this.cancelPressed = false;
     const press = this.presses.splice(0);
-    return { move: l ? { x: x / l, z: z / l } : { x: 0, z: 0 }, aim: { ...this.aim }, press, holdPrimary: this.holdPrimary, cancel };
+    // Shift held: the presses of this frame ask for the EX versions.
+    const ex = k.has("ShiftLeft") || k.has("ShiftRight");
+    return { move: l ? { x: x / l, z: z / l } : { x: 0, z: 0 }, aim: { ...this.aim }, press, holdPrimary: this.holdPrimary, cancel, ex };
   }
 
   /**
@@ -536,7 +538,7 @@ export class Game {
     const me = championOfTeam(this.state, this.viewerTeam);
     const shown = this.killcam?.replaying ? this.killcam.state : this.state;
     this.view.render(shown, this.paused ? 1 : this.clock.alpha, simDt, this.time, this.aim, dt);
-    this.hud?.update(this.state, me, dt);
+    this.hud?.update(this.state, me, dt, !this.menuOpen && (this.keys.has("ShiftLeft") || this.keys.has("ShiftRight")));
     this.statsTimer -= dt;
     if (this.statsTimer <= 0) {
       this.statsTimer = 0.25;

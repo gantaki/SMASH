@@ -8,6 +8,7 @@ import {
   getChampion,
   rules,
   training,
+  type Ability,
   type AbilitySlot,
   type ArenaId,
   type BotDifficulty,
@@ -63,9 +64,11 @@ export interface PlayerInput {
   holdPrimary: boolean;
   /** Cancel key pressed this tick: aborts the current wind-up or channel. */
   cancel: boolean;
+  /** The EX modifier is held (Shift): this tick's presses ask for the EX version of their ability, where it has one. */
+  ex: boolean;
 }
 
-export const emptyInput = (): PlayerInput => ({ move: { x: 0, z: 0 }, aim: { x: 0, z: 0 }, press: [], holdPrimary: false, cancel: false });
+export const emptyInput = (): PlayerInput => ({ move: { x: 0, z: 0 }, aim: { x: 0, z: 0 }, press: [], holdPrimary: false, cancel: false, ex: false });
 
 /** Knockback or pull in progress. */
 export interface Forced {
@@ -139,6 +142,12 @@ export interface ChampionUnit extends UnitBase {
   companion: number;
   energy: number;
   cooldowns: Record<AbilitySlot, number>;
+  /**
+   * The slots whose EX version (AbilityCommon.ex) is the one in play: set when an EX is started, cleared when the
+   * slot's base version is started next. Everything a started ability goes on to do reads its numbers through
+   * `abilityOf`, which looks here.
+   */
+  ex: AbilitySlot[];
   /** Latest input. */
   move: Vec2;
   aim: Vec2;
@@ -148,9 +157,9 @@ export interface ChampionUnit extends UnitBase {
   /**
    * Presses waiting to be used, in the order they were made, one per slot, each with the seconds it has left. The
    * presses of one tick are all kept (two buttons can land in one frame, or in one host tick online); a later press
-   * replaces the lot.
+   * replaces the lot. `ex`: made with the EX modifier held.
    */
-  buffer: { slot: AbilitySlot; time: number }[];
+  buffer: { slot: AbilitySlot; time: number; ex: boolean }[];
   cast: CastState | null;
   /** Seconds before another ability can start. */
   recovery: number;
@@ -184,6 +193,18 @@ export interface ChampionUnit extends UnitBase {
   /** Seconds since death (training respawn, death animation). */
   deadTime: number;
 }
+
+/**
+ * The kit's ability in a slot as a press would start it: its EX version when `ex` is asked for and the slot has one,
+ * the base version otherwise.
+ */
+export function kitAbility(u: ChampionUnit, slot: AbilitySlot, ex = false): Ability | undefined {
+  const a = getChampion(u.champion).abilities[slot];
+  return ex && a?.ex ? a.ex : a;
+}
+
+/** The ability in play in a slot: the version that was started there last (ChampionUnit.ex). */
+export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefined => kitAbility(u, slot, u.ex.includes(slot));
 
 /** What a summoned companion is doing. (One that is not on the field has `dead` set.) */
 export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well";
@@ -487,6 +508,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     inPortal: false,
     energy: rules.energy.start,
     cooldowns: zeroCooldowns(),
+    ex: [],
     move: { x: 0, z: 0 },
     aim: { x: x + Math.sin(face), z: z + Math.cos(face) },
     buffer: [],

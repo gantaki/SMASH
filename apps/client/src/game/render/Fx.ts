@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { abilityById, getChampion, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { companionPushOf, reach, stanceAbility, statusTime, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile, type SlamCue } from "@smash/sim";
+import { abilityOf, companionPushOf, reach, stanceAbility, statusTime, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile, type SlamCue } from "@smash/sim";
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { propModel } from "./characters.ts";
 import type { Particles } from "./Particles.ts";
@@ -103,10 +103,11 @@ const QUILL_WISP = 0.07;
 const QUILL_BAND = 0x2a211a;
 
 /**
- * The slam cue: a pale gold line from an enemy to where one of the viewer's shoves would throw it into something
- * solid, the body's outline there, and a bar on what it would hit. Seen by the viewer alone.
+ * The slam cue: a pale gold line (pale blue when only an EX version would do it) from an enemy to where one of the
+ * viewer's shoves would throw it into something solid, the body's outline there, and a bar on what it would hit. Seen
+ * by the viewer alone.
  */
-const SLAM_CUE = { color: 0xfff2b0, width: 0.14, bar: 1.7, lift: 0.05, pulse: 9 } as const;
+const SLAM_CUE = { color: 0xfff2b0, exColor: 0x8fe6ff, width: 0.14, bar: 1.7, lift: 0.05, pulse: 9 } as const;
 
 interface SlamCueView {
   group: THREE.Group;
@@ -414,6 +415,17 @@ export class Fx {
       fill.position.y = 0.005;
       group.add(base, edge, fill);
       progress = fill;
+    } else if (a.kind === "blink") {
+      // Where the caster will arrive: a spot its own size, or the reach of the blast it arrives in.
+      const r = a.arrival?.radius ?? u.radius;
+      const base = new THREE.Mesh(G.circle, basic(team, a.arrival ? 0.14 : 0.08));
+      base.scale.setScalar(r);
+      const edge = new THREE.Mesh(G.ring, basic(team, 0.8));
+      edge.scale.setScalar(r);
+      const fill = new THREE.Mesh(G.circle, basic(a.color, a.arrival ? 0.4 : 0.25, true));
+      fill.position.y = 0.005;
+      group.add(base, edge, fill);
+      progress = fill;
     } else if (a.kind === "ring") {
       // Where the ring of walls will stand.
       const edge = new THREE.Mesh(G.band, basic(team, 0.8));
@@ -533,6 +545,8 @@ export class Fx {
       // Across the way it flies, on the far side of the body: the face of what it hits.
       v.bar.scale.set(SLAM_CUE.bar, 1, SLAM_CUE.width);
       v.bar.position.z = length + t.radius;
+      // A slam only the EX version would make is drawn in another colour: it has to be asked for (Shift) and paid for.
+      for (const m of [v.path, v.body, v.bar]) m.material.color.setHex(c.ex ? SLAM_CUE.exColor : SLAM_CUE.color);
       const beat = 0.5 + 0.5 * Math.sin(time * SLAM_CUE.pulse);
       v.path.material.opacity = 0.35 + 0.25 * beat;
       v.body.material.opacity = 0.5 + 0.3 * beat;
@@ -685,7 +699,7 @@ export class Fx {
       const champ = getChampion(u.champion);
       const p = pos(u);
       if (u.cast) {
-        const a = champ.abilities[u.cast.slot];
+        const a = abilityOf(u, u.cast.slot);
         let v = this.casts.get(u.id);
         if (v && v.abilityId !== a?.id) {
           discard(this.group, v.group);
@@ -703,6 +717,10 @@ export class Fx {
             const t = reach(u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);
             v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
+          } else if (a.kind === "blink") {
+            const t = reach(u, u.aim, a.maxRange);
+            v.group.position.set(t.x, 0.04, t.z);
+            v.progress.scale.setScalar(Math.max(0.01, (a.arrival?.radius ?? u.radius) * k));
           } else if (a.kind === "wall") {
             const t = reach(u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);
@@ -727,7 +745,7 @@ export class Fx {
       }
       // A jump pad's flight has no landing blow to telegraph (its landing spot is marked on the floor).
       if (u.leap && !u.leap.pad) {
-        const a = champ.abilities[u.leap.slot];
+        const a = abilityOf(u, u.leap.slot);
         if (a?.kind === "leap") {
           leaping.add(u.id);
           let v = this.leaps.get(u.id);
@@ -737,7 +755,7 @@ export class Fx {
         }
       }
       if (u.channel) {
-        const a = champ.abilities[u.channel.slot];
+        const a = abilityOf(u, u.channel.slot);
         if (a?.kind === "channel") {
           channelling.add(u.id);
           let v = this.channels.get(u.id);
@@ -756,7 +774,7 @@ export class Fx {
     seen.clear();
     for (const u of state.units) {
       if (u.kind !== "champion" || u.dead || !u.brace) continue;
-      const a = getChampion(u.champion).abilities[u.brace.slot];
+      const a = abilityOf(u, u.brace.slot);
       if (a?.kind !== "brace") continue;
       seen.add(u.id);
       let v = this.braces.get(u.id);
@@ -796,7 +814,7 @@ export class Fx {
     seen.clear();
     for (const u of state.units) {
       if (u.kind !== "champion" || u.dead || u.roll?.phase !== "spin") continue;
-      const a = getChampion(u.champion).abilities[u.roll.slot];
+      const a = abilityOf(u, u.roll.slot);
       if (a?.kind !== "roll") continue;
       seen.add(u.id);
       let v = this.rolls.get(u.id);
@@ -864,7 +882,7 @@ export class Fx {
       if (!def || (cmd?.kind !== "roll" && cmd?.kind !== "pounce")) continue;
       // Lying as cover: its owner winding up a blow that will knock it on shows where it will roll.
       const winding = c.mode === "cover" && owner?.kind === "champion" && owner.cast ? owner : null;
-      const blow = winding ? getChampion(winding.champion).abilities[winding.cast!.slot] : undefined;
+      const blow = winding ? abilityOf(winding, winding.cast!.slot) : undefined;
       const push = winding && blow ? companionPushOf(state, winding, blow) : null;
       if (c.mode === "cover" && !push) continue;
       seen.add(c.id);

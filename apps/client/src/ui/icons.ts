@@ -62,6 +62,9 @@ export const CHAMPION_EMBLEMS: Record<string, string> = {
 };
 
 /** Key shown for each ability slot. The bindings themselves are `KEY_SLOTS` in game/Game.ts: change both together. */
+/** The EX modifier, as it is printed in front of a slot's key. */
+export const EX_KEY_LABEL = "Shift";
+
 export const KEY_LABELS: Record<string, string> = {
   primary: "LMB",
   secondary: "RMB",

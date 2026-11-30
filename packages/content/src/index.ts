@@ -36,7 +36,21 @@ export const getChampion = (id: string): Champion => {
 };
 
 const abilityIndex = new Map<string, Ability>();
-for (const c of championList) for (const a of Object.values(c.abilities)) if (a) abilityIndex.set(a.id, a);
+/** EX ability id → the ability it is the EX version of. */
+const exIndex = new Map<string, Ability>();
+for (const c of championList) {
+  for (const a of Object.values(c.abilities)) {
+    if (!a) continue;
+    abilityIndex.set(a.id, a);
+    if (a.ex) {
+      abilityIndex.set(a.ex.id, a.ex);
+      exIndex.set(a.ex.id, a);
+    }
+  }
+}
 
-/** Looks an ability up by its id ("pyra.fireBolt"). Presentation uses it to resolve events to data. */
+/** Looks an ability up by its id ("pyra.fireBolt"; an EX version has its own: "pyra.blink.ex"). Presentation uses it to resolve events to data. */
 export const abilityById = (id: string): Ability | undefined => abilityIndex.get(id);
+
+/** The ability an EX version belongs to (AbilityCommon.ex), or undefined when `id` is not an EX ability. */
+export const exBaseOf = (id: string): Ability | undefined => exIndex.get(id);

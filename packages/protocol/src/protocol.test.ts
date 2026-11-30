@@ -68,6 +68,7 @@ describe("protocol", () => {
       press: ["q", "bogus", "ultimate"],
       holdPrimary: 1,
       cancel: true,
+      ex: true,
     });
     expect(ok).not.toBeNull();
     expect(ok!.seq).toBe(5);
@@ -77,5 +78,9 @@ describe("protocol", () => {
     expect(ok!.press).toEqual(["q", "ultimate"]);
     expect(ok!.holdPrimary).toBe(false);
     expect(ok!.cancel).toBe(true);
+    expect(ok!.ex).toBe(true);
+    // Anything but `true` is "not held".
+    expect(sanitizeNetInput({ seq: 6, ex: "yes" })!.ex).toBe(false);
+    expect(sanitizeNetInput({ seq: 7 })!.ex).toBe(false);
   });
 });

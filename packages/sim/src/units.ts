@@ -8,7 +8,7 @@ import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { angleDiff } from "./math.ts";
-import { spawnFan, spawnZone } from "./projectiles.ts";
+import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { companionOf, enemiesOf, type ChampionUnit, type Unit } from "./state.ts";
 import { abilityBlocked, blocked, endRoll, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
@@ -241,7 +241,9 @@ function retaliate(ctx: Ctx, u: ChampionUnit): void {
   u.retaliate.timer = a.retaliate.interval;
   const dx = Math.sin(u.face);
   const dz = Math.cos(u.face);
-  spawnFan(ctx, u, a.retaliate.projectile, a.retaliate.fan, dx, dz, { offset: rules.projectile.muzzleOffset, abilityId: a.id });
+  const opts = { offset: rules.projectile.muzzleOffset, abilityId: a.id };
+  if (a.retaliate.fan) spawnFan(ctx, u, a.retaliate.projectile, a.retaliate.fan, dx, dz, opts);
+  else spawnProjectile(ctx, u, a.retaliate.projectile, dx, dz, opts);
   ctx.events.push({ t: "retaliate", unit: u.id, x: u.x, z: u.z, aimX: u.x + dx, aimZ: u.z + dz, abilityId: a.id });
 }
 

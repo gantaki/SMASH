@@ -24,7 +24,7 @@ Six champions (Pyra, Grakk, Cairn, Lune, Gochu, Quill), **2v2 with bots**, compa
 Six buttons a champion (LMB, RMB, Space, Q, E for the companion, R for the ultimate), and a **slam** wherever a shove meets something solid, shown to the player before it happens ([`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md) §2.3).
 Two arenas, picked in the menu: the stone one and **the Forge** (fire rifts round the orb that erupt in turn, a pillar behind each; [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md) §2.7, [`docs/adr/0010-arena-layouts.md`](docs/adr/0010-arena-layouts.md)); the orb in the middle can be shoved and rams enemies.
 Also in: the training range's **mechanics lab** (floor surfaces: ice, water, mud, hot stone, conveyor, grass; bumpers, spiked walls, powder barrels, portals, jump pads, a rift; [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md) §2.6) and **fog of war** behind concrete walls ([`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md) §2.5, [`docs/adr/0006-fog-of-war.md`](docs/adr/0006-fog-of-war.md)).
-The arena itself is solid: the destructible floor over an abyss, a seventh ability slot and the ability kinds no champion used were taken out in November 2026 ([`docs/adr/0012-solid-arena-six-buttons.md`](docs/adr/0012-solid-arena-six-buttons.md)).
+The arena itself is solid: the destructible floor over an abyss, a seventh ability slot and the ability kinds no champion used were taken out in November 2026 ([`docs/adr/0012-solid-arena-six-buttons.md`](docs/adr/0012-solid-arena-six-buttons.md)). Each champion has one EX ability: a version of one of its buttons, played with Shift for a quarter of the energy bar ([`docs/adr/0013-ex-abilities.md`](docs/adr/0013-ex-abilities.md)).
 
 ## Quick start
 

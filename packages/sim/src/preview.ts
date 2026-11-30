@@ -2,10 +2,10 @@
 // state; the rules it mirrors are knock() and moveForced() in combat.ts. The client draws the slam cue from it.
 
 import { ABILITY_SLOTS, arena, getChampion, rules, type Ability, type AbilitySlot } from "@smash/content";
-import { abilityOf, dashVector, isReady } from "./abilities.ts";
+import { abilityOf, coneOnHit, dashVector, isReady, kitAbility } from "./abilities.ts";
 import { movable } from "./combat.ts";
 import { wallPenetration } from "./floor.ts";
-import { blocker, obstaclePenetration, reach } from "./geometry.ts";
+import { blocker, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { angleDiff, segmentDistance } from "./math.ts";
 import { champions, companionOf, offGround, type ChampionUnit, type MatchState, type Unit } from "./state.ts";
 import { abilityBlocked } from "./status.ts";
@@ -124,7 +124,8 @@ function shoveOf(state: MatchState, u: ChampionUnit, a: Ability, t: Unit): Shove
   const aim = aimOf(u);
   switch (a.kind) {
     case "cone": {
-      const kb = a.onHit.knockback;
+      // The blow it would land right now: an ambush out of a veil may shove where the plain one does not.
+      const kb = coneOnHit(u, a).onHit.knockback;
       if (!kb || d > a.range + t.radius) return null;
       if (d > 0.3 && Math.abs(angleDiff(Math.atan2(dx, dz), Math.atan2(aim.x, aim.z))) > a.halfAngleDeg * DEG + Math.atan2(t.radius, d)) return null;
       return { ...away, distance: kb.distance, carried: false };
@@ -148,7 +149,24 @@ function shoveOf(state: MatchState, u: ChampionUnit, a: Ability, t: Unit): Shove
       if (a.fan) return null;
       const end = { x: u.x + aim.x * a.range, z: u.z + aim.z * a.range };
       if (segmentDistance(t, u, end) >= a.radius + t.radius) return null;
+      if (kb.toward) {
+        // A tug: back along the flight, and no further than up against the caster (as applyOnHit in combat.ts).
+        const weight = t.kind === "champion" ? getChampion(t.champion).stats.weight : 1;
+        return { nx: -aim.x, nz: -aim.z, distance: Math.min(kb.distance, Math.max(0, d - t.radius - u.radius) * weight), carried: false };
+      }
       return { nx: aim.x, nz: aim.z, distance: kb.distance, carried: false };
+    }
+    case "blink": {
+      // A blast where the caster arrives: thrown away from that point.
+      const kb = a.arrival?.onHit.knockback;
+      if (!a.arrival || !kb) return null;
+      const to = reach(u, u.aim, a.maxRange);
+      const p = resolveSolid(state, to.x, to.z, u.radius);
+      const bx = t.x - p.x;
+      const bz = t.z - p.z;
+      const b = Math.hypot(bx, bz);
+      if (b >= a.arrival.radius + t.radius * rules.areaBodyFactor) return null;
+      return b > 0.05 ? { nx: bx / b, nz: bz / b, distance: kb.distance, carried: false } : { ...away, distance: kb.distance, carried: false };
     }
     case "leap": {
       const kb = a.landing.onHit.knockback;
@@ -185,6 +203,8 @@ function shoveOf(state: MatchState, u: ChampionUnit, a: Ability, t: Unit): Shove
 export interface SlamCue {
   /** The ability that would do it. */
   slot: AbilitySlot;
+  /** It is the slot's EX version that would (the base one would not): it has to be pressed with the EX modifier. */
+  ex: boolean;
   /** The enemy champion that would be thrown. */
   target: number;
   /** Where its body would hit, and the way it would be flying. */
@@ -197,21 +217,33 @@ export interface SlamCue {
 /**
  * The slams `u` has in hand right now: for every enemy champion it can see, the first of its abilities that would
  * throw that enemy into something solid if it went off as it is aimed. An ability counts while it is being wound up
- * (then only that one is looked at), or when it is ready to be pressed. One cue per enemy at most.
+ * (then only that one is looked at, in the version being wound up), or when it is ready to be pressed: every base
+ * version first, then the EX versions that can be paid for. One cue per enemy at most.
  */
 export function slamCues(state: MatchState, u: ChampionUnit): SlamCue[] {
   if (state.phase !== "fight" || u.dead) return [];
-  const slots = u.cast ? [u.cast.slot] : ABILITY_SLOTS.filter((s) => isReady(u, s) && !abilityBlocked(u, s, abilityOf(u, s)!));
+  const options: { slot: AbilitySlot; ex: boolean; a: Ability }[] = [];
+  if (u.cast) {
+    const a = abilityOf(u, u.cast.slot);
+    if (a) options.push({ slot: u.cast.slot, ex: u.ex.includes(u.cast.slot), a });
+  } else {
+    for (const ex of [false, true]) {
+      for (const slot of ABILITY_SLOTS) {
+        const a = kitAbility(u, slot, ex);
+        if (!a || (ex && a === kitAbility(u, slot)) || !isReady(u, slot, ex) || abilityBlocked(u, slot, a)) continue;
+        options.push({ slot, ex, a });
+      }
+    }
+  }
   const cues: SlamCue[] = [];
   for (const t of champions(state)) {
     if (t.team === u.team || t.dead || !movable(t) || offGround(t) || !visibleTo(state, u.team, t)) continue;
-    for (const slot of slots) {
-      const a = abilityOf(u, slot);
-      const shove = a ? shoveOf(state, u, a, t) : null;
+    for (const { slot, ex, a } of options) {
+      const shove = shoveOf(state, u, a, t);
       if (!shove) continue;
       const out = shoveOutcome(state, t, shove.nx, shove.nz, shove.distance, shove.carried);
       if (!out.slam) continue;
-      cues.push({ slot, target: t.id, x: out.x, z: out.z, nx: shove.nx, nz: shove.nz });
+      cues.push({ slot, ex, target: t.id, x: out.x, z: out.z, nx: shove.nx, nz: shove.nz });
       break;
     }
   }

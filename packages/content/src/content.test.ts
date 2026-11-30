@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, BLURB_MAX_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, lab, parseRich, playableChampions, richToPlain, rules, surfaces, type Ability, type OnHit, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, BLURB_MAX_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, lab, parseRich, playableChampions, richToPlain, rules, surfaces, type Ability, type OnHit, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -48,14 +48,21 @@ const onHits = (a: Ability): OnHit[] => {
       return [a.onHit];
     case "bristle":
       return [a.retaliate.projectile.onHit];
+    case "blink":
+      return a.arrival ? [a.arrival.onHit] : [];
+    case "veil":
+      return a.ambush ? [a.ambush] : [];
     default:
       return [];
   }
 };
 
+/** A slot's ability and, when it has one, its EX version: every rule about an ability holds for both. */
+const versions = (a: Ability): Ability[] => (a.ex ? [a, a.ex] : [a]);
+
 describe("champion content", () => {
   it("has unique champion and ability ids", () => {
-    const ids = championList.flatMap((c) => [c.id, ...Object.values(c.abilities).map((a) => a!.id)]);
+    const ids = championList.flatMap((c) => [c.id, ...Object.values(c.abilities).flatMap((a) => versions(a!).map((v) => v.id))]);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids.filter((i) => i.includes("."))) expect(abilityById(id)?.id).toBe(id);
   });
@@ -85,13 +92,12 @@ describe("champion content", () => {
       it("can move an enemy: an ability or the companion knocks back or pulls (the slam is the core mechanic, §2.3)", () => {
         // A champion that cannot shove at all goes here, with the reason. It can still be slammed, and its kit should
         // then hold an enemy in place for someone else's wall (design guide, §3).
-        const NO_SHOVE: Record<string, string> = {
-          grakk: "Shield Bash was cut for Axe Throw (November 2026): he pins with the Hound and slows, and shoves nobody",
-        };
+        const NO_SHOVE: Record<string, string> = {};
         const shoves = (h: OnHit) => h.knockback !== undefined || h.pull !== undefined;
         const cmd = c.companion!.command;
         const companion = cmd.kind === "roll" || cmd.kind === "pounce" ? shoves(cmd.onHit) : cmd.kind === "post" && !!cmd.launch && shoves(cmd.launch.onHit);
-        const moves = companion || ABILITY_SLOTS.some((slot) => onHits(c.abilities[slot]!).some(shoves));
+        // An EX version counts: Grakk's one shove is his Felling Axe.
+        const moves = companion || ABILITY_SLOTS.some((slot) => versions(c.abilities[slot]!).some((a) => onHits(a).some(shoves)));
         expect(moves, c.id).toBe(!(c.id in NO_SHOVE));
       });
 
@@ -112,6 +118,28 @@ describe("champion content", () => {
         }
       });
 
+      it("has one EX ability: a version of one of its buttons for a quarter of the bar, on that button's cooldown (GAME_DESIGN §2, EX abilities)", () => {
+        const withEx = ABILITY_SLOTS.filter((slot) => c.abilities[slot]!.ex);
+        // One per champion for now.
+        expect(withEx, c.id).toHaveLength(1);
+        for (const slot of withEx) {
+          const base = c.abilities[slot]!;
+          const ex = base.ex!;
+          // The command and the ultimate are already paid for with energy.
+          expect(["primary", "secondary", "mobility", "q"], ex.id).toContain(slot);
+          expect(ex.energyCost, ex.id).toBe(rules.energy.exCost);
+          // Whichever version is played, the button is on the same cooldown.
+          expect(ex.cooldown, ex.id).toBe(base.cooldown);
+          expect(ex.ex, ex.id).toBeUndefined();
+          expect(ex.id, ex.id).not.toBe(base.id);
+          expect(ex.name, ex.id).not.toBe(base.name);
+          expect(exBaseOf(ex.id), ex.id).toBe(base);
+          expect(exBaseOf(base.id), base.id).toBeUndefined();
+        }
+        expect(rules.energy.max % rules.energy.exCost).toBe(0);
+        expect(rules.energy.start).toBeGreaterThanOrEqual(rules.energy.exCost);
+      });
+
       it("has sane numbers", () => {
         expect(c.stats.hp).toBeGreaterThan(0);
         // Playtested band: about 6 m/s feels right; nobody slower than 5.5 or faster than 6.5.
@@ -120,8 +148,7 @@ describe("champion content", () => {
         // Weight divides knockback distance: light 0.9, heavy 1.2. Outside this band a shove is either nothing or crosses half the arena.
         expect(c.stats.weight).toBeGreaterThanOrEqual(0.8);
         expect(c.stats.weight).toBeLessThanOrEqual(1.3);
-        for (const slot of ABILITY_SLOTS) {
-          const a = c.abilities[slot]!;
+        for (const a of ABILITY_SLOTS.flatMap((slot) => versions(c.abilities[slot]!))) {
           if (a.castTime !== undefined) expect(a.castMoveMultiplier, a.id).toBeDefined();
           onHits(a).forEach((h) => validOnHit(h, a.id));
           for (const st of a.self ?? []) validStatus(st, `${a.id} self`);
@@ -131,7 +158,7 @@ describe("champion content", () => {
             // A projectile must not skip over a champion between two ticks.
             expect(a.speed / rules.tickRate).toBeLessThan(a.radius + c.stats.radius);
           }
-          for (const fan of a.kind === "projectile" && a.fan ? [a.fan] : a.kind === "bristle" ? [a.retaliate.fan] : []) {
+          for (const fan of a.kind === "projectile" && a.fan ? [a.fan] : a.kind === "bristle" && a.retaliate.fan ? [a.retaliate.fan] : []) {
             expect(fan.count, a.id).toBeGreaterThan(1);
             expect(fan.spreadDeg, a.id).toBeGreaterThan(0);
             // At most once round: two projectiles of a fan never fly the same way.
@@ -157,13 +184,14 @@ describe("champion content", () => {
         const UNANNOUNCED_SHOVE = 3;
         /** The shortest wind-up a shove is announced with anywhere else in the game (a charge). */
         const REACTION_TO_SHOVE = 0.2;
-        for (const slot of ABILITY_SLOTS) {
-          const a = c.abilities[slot]!;
+        for (const [slot, a] of ABILITY_SLOTS.flatMap((s) => versions(c.abilities[s]!).map((v) => [s, v] as const))) {
           if (a.kind === "dash") expect(a.castTime ?? 0, a.id).toBeGreaterThan(0);
           // A roll spins up on the spot first: that is its warning.
           if (a.kind === "roll") expect(a.windup, a.id).toBeGreaterThan(REACTION_TO_SHOVE);
           const shoves = onHits(a).some((h) => h.knockback !== undefined || h.pull !== undefined);
-          const warned = (a.castTime ?? 0) > 0 || a.kind === "brace" || a.kind === "leap" || a.kind === "counter" || a.kind === "roll";
+          // A veil's ambush is landed by the basic attack, which has its own wind-up (checked below).
+          const warned = (a.castTime ?? 0) > 0 || a.kind === "brace" || a.kind === "leap" || a.kind === "counter" || a.kind === "roll" || a.kind === "veil";
+          if (a.kind === "veil" && a.ambush) expect(c.abilities.primary!.castTime ?? 0, a.id).toBeGreaterThanOrEqual(REACTION_TO_SHOVE);
           if (shoves && !warned) {
             expect(slot, a.id).toBe("q");
             for (const h of onHits(a)) if (h.knockback) expect(h.knockback.distance, a.id).toBeLessThanOrEqual(UNANNOUNCED_SHOVE);
@@ -184,8 +212,7 @@ describe("champion content", () => {
       it("keeps every dangerous ability dodgeable (pillar: readable and dodgeable)", () => {
         // From the button press to the hit at mid range there must be time to react and step aside.
         const REACTION = 0.3;
-        for (const slot of ["secondary", "ultimate"] as const) {
-          const a = c.abilities[slot]!;
+        for (const a of (["secondary", "ultimate"] as const).flatMap((slot) => versions(c.abilities[slot]!))) {
           const cast = a.castTime ?? 0;
           if (a.kind === "projectile") expect(cast + a.range / 2 / a.speed, a.id).toBeGreaterThan(REACTION);
           if (a.kind === "groundAoe") expect(cast + a.delay, a.id).toBeGreaterThan(REACTION * 2);
@@ -207,8 +234,7 @@ describe("ability descriptions (rich.ts)", () => {
   const shared = numbersIn([rules.slam, rules.spikes]);
   for (const c of championList) {
     const own = numbersIn(c, new Set(shared));
-    for (const a of Object.values(c.abilities)) {
-      if (!a) continue;
+    for (const a of Object.values(c.abilities).flatMap((b) => (b ? versions(b) : []))) {
       it(`${a.id}: marks its numbers, which are the champion's own, and fits the menu's four lines`, () => {
         const segments = parseRich(a.description);
         for (const s of segments) {
@@ -252,7 +278,7 @@ describe("interface text", () => {
     for (const c of championList) {
       texts.push(c.name, c.role, c.blurb);
       if (c.companion) texts.push(c.companion.name);
-      for (const a of Object.values(c.abilities)) if (a) texts.push(a.name, a.description);
+      for (const a of Object.values(c.abilities)) if (a) for (const v of versions(a)) texts.push(v.name, v.description);
     }
     for (const s of Object.values(surfaces)) texts.push(s.name, s.description);
     for (const l of Object.values(arenas)) texts.push(l.name, l.description);

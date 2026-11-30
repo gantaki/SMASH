@@ -1,6 +1,7 @@
 import { hoglet } from "../companions.ts";
 import type { StatusSpec } from "../statuses.ts";
-import type { BarbsSpec, Champion, FanSpec, ProjectileSpec } from "../types.ts";
+import type { BarbsSpec, BristleAbility, Champion, FanSpec, ProjectileSpec } from "../types.ts";
+import { withEx } from "./ex.ts";
 
 const VENOM = "#e455c8";
 const BONE = "#f4f0dc";
@@ -22,6 +23,16 @@ const SHORT_QUILL: ProjectileSpec = {
   onHit: { damage: 4, status: [SNARE], barbs: 1 },
   visual: { core: BONE, glow: VENOM, size: 0.065, shape: "quill", length: 0.75 },
   cratePush: 0.5,
+};
+
+/** The Long Quill: what RMB throws, and what the Barbed Bristle (the EX stance) answers a hit in the back with. */
+const LONG_QUILL: ProjectileSpec = {
+  speed: 22,
+  range: 11,
+  radius: 0.3,
+  onHit: { damage: 14, knockback: { distance: 3, duration: 0.2, slamStun: 1 }, barbs: 1 },
+  visual: { core: BONE, glow: VENOM, size: 0.11, heavy: true, shape: "quill", length: 1.5 },
+  cratePush: 8,
 };
 
 /** The fan the short quills fly in: five of them, nine degrees apart. */
@@ -80,12 +91,7 @@ export const quill: Champion = {
       cooldown: 5.5,
       castTime: 0.4,
       castMoveMultiplier: 0.5,
-      speed: 22,
-      range: 11,
-      radius: 0.3,
-      onHit: { damage: 14, knockback: { distance: 3, duration: 0.2, slamStun: 1 }, barbs: 1 },
-      visual: { core: BONE, glow: VENOM, size: 0.11, heavy: true, shape: "quill", length: 1.5 },
-      cratePush: 8,
+      ...LONG_QUILL,
       color: VENOM,
       sfx: { cast: "hook_windup", fire: "hook_throw", hit: "heavy_hit" },
     },
@@ -108,24 +114,33 @@ export const quill: Champion = {
       color: VENOM,
       sfx: { fire: "windup_bash", hit: "shield_bash" },
     },
-    q: {
-      kind: "bristle",
-      id: "quill.bristle",
-      name: "Bristle",
-      description: "Turns his back to the cursor and bristles ([bristle]) for {1.5 s}: hits from behind deal {50%} less and are answered with a *Quill Spray*. Can't attack; C drops it.",
-      icon: "bristle",
-      cooldown: 9.5,
-      castTime: 0.3,
-      castMoveMultiplier: 0.6,
-      duration: 1.5,
-      moveMultiplier: 0.6,
-      halfAngleDeg: 75,
-      reduction: 0.5,
-      turnRateDeg: 100,
-      retaliate: { interval: 0.3, fan: SPRAY, projectile: SHORT_QUILL },
-      color: BONE,
-      sfx: { cast: "windup_swing", fire: "counter_stance", hit: "counter_trigger" },
-    },
+    q: withEx<BristleAbility>(
+      {
+        kind: "bristle",
+        id: "quill.bristle",
+        name: "Bristle",
+        description: "Turns his back to the cursor and bristles ([bristle]) for {1.5 s}: hits from behind deal {50%} less and are answered with a *Quill Spray*. Can't attack; C drops it.",
+        icon: "bristle",
+        cooldown: 9.5,
+        castTime: 0.3,
+        castMoveMultiplier: 0.6,
+        duration: 1.5,
+        moveMultiplier: 0.6,
+        halfAngleDeg: 75,
+        reduction: 0.5,
+        turnRateDeg: 100,
+        retaliate: { interval: 0.3, fan: SPRAY, projectile: SHORT_QUILL },
+        color: BONE,
+        sfx: { cast: "windup_swing", fire: "counter_stance", hit: "counter_trigger" },
+      },
+      {
+        id: "quill.bristle.ex",
+        name: "Barbed Bristle",
+        description: "The same stance, but a hit from behind is answered with a *Long Quill* ({11 m}): {14 damage} and *Knockback* {3 m}, once every {0.6 s}. Into a wall: nailed, [stun] for {1 s}.",
+        // An answer that reaches whoever shot him: the spray's seven meters were never enough against a ranged champion.
+        retaliate: { interval: 0.6, projectile: LONG_QUILL },
+      },
+    ),
     companion: {
       kind: "companionCommand",
       id: "quill.hoglet",

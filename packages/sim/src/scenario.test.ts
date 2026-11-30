@@ -241,7 +241,8 @@ describe("casting", () => {
     s.a.cooldowns.mobility = rules.inputBuffer - 0.05;
     const before = { x: s.a.x, z: s.a.z };
     s.press(0, "mobility", 5, 10);
-    s.run(rules.inputBuffer);
+    // The press waits out the cooldown, then the Blink's own short wind-up.
+    s.run(rules.inputBuffer + pyra.abilities.mobility!.castTime! + TICK_DT);
     expect(Math.hypot(s.a.x - before.x, s.a.z - before.z)).toBeGreaterThan(3);
   });
 });
@@ -1852,7 +1853,7 @@ describe("Gochu", () => {
     expect(of(rollEv, "companionAttack").length).toBeGreaterThanOrEqual(1);
     expect(pet.mode).toBe("cover");
 
-    // Grakk between Gochu and the jar, shoved at it (Gochu has no shove of his own but the jar's roll: any shove will do).
+    // Grakk between Gochu and the jar, shoved at it (any shove will do).
     place(pet, -10, -2.5);
     place(s.b, -10, -0.8);
     place(s.a, -10, 1.2);
@@ -2125,7 +2126,7 @@ describe("Quill", () => {
     expect(s.a.hp).toBeCloseTo(s.a.maxHp - 11 * (1 - bristle.reduction));
     expect(of(ev, "damage").find((e) => e.target === s.a.id)!.reduced).toBeCloseTo(11 * bristle.reduction);
     expect(of(ev, "retaliate")).toHaveLength(1);
-    expect(of(ev, "projectileSpawn").filter((e) => e.owner === s.a.id)).toHaveLength(bristle.retaliate.fan.count);
+    expect(of(ev, "projectileSpawn").filter((e) => e.owner === s.a.id)).toHaveLength(bristle.retaliate.fan!.count);
 
     // From the other side: the quills point away from her.
     const o = scene("quill", "pyra");
@@ -2149,7 +2150,7 @@ describe("Quill", () => {
     const ev = s.run(0.9);
     expect(s.a.hp).toBe(s.a.maxHp - 14 * (1 - bristle.reduction));
     expect(of(ev, "retaliate")).toHaveLength(1);
-    expect(s.b.hp).toBe(s.b.maxHp - bristle.retaliate.fan.count * bristle.retaliate.projectile.onHit.damage);
+    expect(s.b.hp).toBe(s.b.maxHp - bristle.retaliate.fan!.count * bristle.retaliate.projectile.onHit.damage);
   });
 
   it("Bristle answers once per interval: three shards 0.08 s apart get two answers, a whole Whirlwind five at most", () => {

@@ -1,5 +1,6 @@
 import { moon } from "../companions.ts";
-import type { Champion } from "../types.ts";
+import type { Champion, ProjectileAbility } from "../types.ts";
+import { withEx } from "./ex.ts";
 
 const LILAC = "#b9a4ff";
 
@@ -37,26 +38,36 @@ export const lune: Champion = {
       color: LILAC,
       sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
     },
-    secondary: {
-      kind: "projectile",
-      id: "lune.ebb",
-      name: "Ebb",
-      description: "A heavy moon wave ({12 m}): {8 damage} and *Knockback* {3 m} along its flight; spends [mark] stacks. A crate in its path flies on and hits like a thrown one.",
-      icon: "ebb",
-      cooldown: 5.5,
-      castTime: 0.35,
-      castMoveMultiplier: 0.5,
-      speed: 19,
-      range: 12,
-      radius: 0.5,
-      // Her ranged answer to a melee dive and her way to cash in the marks at range (8 + 12 after a full volley).
-      onHit: { damage: 8, knockback: { distance: 3, duration: 0.2 } },
-      visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.34, heavy: true },
-      // A crate it meets is sent on hard enough to hurt whoever it reaches: the crate thrower, from 12 m.
-      cratePush: 16,
-      color: LILAC,
-      sfx: { cast: "windup_fire", fire: "nova", hit: "hook_throw" },
-    },
+    secondary: withEx<ProjectileAbility>(
+      {
+        kind: "projectile",
+        id: "lune.ebb",
+        name: "Ebb",
+        description: "A heavy moon wave ({12 m}): {8 damage} and *Knockback* {3 m} along its flight; spends [mark] stacks. A crate in its path flies on and hits like a thrown one.",
+        icon: "ebb",
+        cooldown: 5.5,
+        castTime: 0.35,
+        castMoveMultiplier: 0.5,
+        speed: 19,
+        range: 12,
+        radius: 0.5,
+        // Her ranged answer to a melee dive and her way to cash in the marks at range (8 + 12 after a full volley).
+        onHit: { damage: 8, knockback: { distance: 3, duration: 0.2 } },
+        visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.34, heavy: true },
+        // A crate it meets is sent on hard enough to hurt whoever it reaches: the crate thrower, from 12 m.
+        cratePush: 16,
+        color: LILAC,
+        sfx: { cast: "windup_fire", fire: "nova", hit: "hook_throw" },
+      },
+      {
+        id: "lune.ebb.ex",
+        name: "Undertow",
+        description: "The wave drags instead: {8 damage} and the target is pulled {3 m} toward Lune, back along its flight, never past her; spends [mark] stacks.",
+        // The only pull in the roster: out of cover, off a wall, into the Moon, the Maelstrom or a rift. What the wave
+        // passed the body mostly passes too, so it rarely slams: it is a tool for position, not for the wall.
+        onHit: { damage: 8, knockback: { distance: 3, duration: 0.2, toward: true } },
+      },
+    ),
     mobility: {
       kind: "hover",
       id: "lune.flight",

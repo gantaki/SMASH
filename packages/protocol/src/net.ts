@@ -24,6 +24,8 @@ export interface NetInput {
   press: AbilitySlot[];
   holdPrimary: boolean;
   cancel: boolean;
+  /** The EX modifier is held: this input's presses ask for the EX versions. */
+  ex: boolean;
 }
 
 export interface NetSnapshot<TState = unknown, TEvent = unknown> {
@@ -96,5 +98,6 @@ export function sanitizeNetInput(raw: unknown): NetInput | null {
     press,
     holdPrimary: r.holdPrimary === true,
     cancel: r.cancel === true,
+    ex: r.ex === true,
   };
 }
