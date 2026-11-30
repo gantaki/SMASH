@@ -123,6 +123,6 @@ all four sides."
 ## Post-processing
 
 - Portraits: alpha below 16/255 set to zero (the model leaves a faint haze around a cutout), saved as WebP quality 90 with alpha. No drop shadow is added in the client either: a soft dark halo around an inked cutout reads as a bad key.
-- Select tiles: downscaled 1024 → 512 px (Lanczos), WebP quality 88.
+- Select tiles: downscaled 1024 → 512 px (Lanczos), WebP quality 88. A tile is redrawn whenever its champion's portrait is (Cairn's and Lune's were, on 30 November 2026, after their portraits had been redesigned without them).
 - Icons: downscaled 1024 → 192 px (Lanczos), WebP quality 90.
 - Interface icons: alpha cleaned as for portraits, cropped to the object, padded to a square, 160 px.

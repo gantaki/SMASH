@@ -1175,6 +1175,20 @@ a,
   font-weight: 600;
   color: var(--ink);
 }
+/* Under the description: that this button has an EX version. Quieter than the description, and one line high whether
+   it says anything or not. */
+.kit-alt {
+  margin: -4px 0 0;
+  height: 1.5em;
+  overflow: hidden;
+  font-size: 12.5px;
+  line-height: 1.5em;
+  color: var(--mut);
+  opacity: 0.75;
+}
+.kit-alt b {
+  font-weight: 600;
+}
 .kit-info .cost {
   color: var(--gold);
   white-space: nowrap;

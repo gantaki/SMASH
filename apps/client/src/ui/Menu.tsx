@@ -196,6 +196,15 @@ export function Menu(p: Props) {
                   {abilityCost(shown) && <span className="cost"> · {abilityCost(shown)}</span>} — <RichText text={shown.description} />
                 </p>
               )}
+              {/* One quiet line under it, kept even when it is empty (the panel must not jump): a button's plain
+                  version says that it has another one. */}
+              <p className="kit-alt">
+                {shown && shown === base && base.ex && (
+                  <>
+                    Hold {EX_KEY_LABEL} for its EX version: <b>{base.ex.name}</b>.
+                  </>
+                )}
+              </p>
             </div>
           </div>
         </section>
