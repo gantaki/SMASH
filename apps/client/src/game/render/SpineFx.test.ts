@@ -17,9 +17,9 @@ describe("spine effects", () => {
     for (const c of Object.values(champions)) {
       for (const a of Object.values(c.abilities)) {
         for (const id of Object.values(a.vfx ?? {})) if (!isSpineVfx(id)) missing.push(`${a.id}: ${id}`);
-        // Only the `loop` hook is held; every other hook plays once and must end by itself.
+        // Only the `loop` and `cast` hooks are held; every other hook plays once and must end by itself.
         for (const [hook, id] of Object.entries(a.vfx ?? {}))
-          if (isSpineVfx(id) && !!(SPINE_VFX[id] as SpineEffectDef).loop !== (hook === "loop")) wrong.push(`${a.id}.${hook}: ${id}`);
+          if (isSpineVfx(id) && !!(SPINE_VFX[id] as SpineEffectDef).loop !== (hook === "loop" || hook === "cast")) wrong.push(`${a.id}.${hook}: ${id}`);
       }
       // A companion's `shot` is held on its projectile; its other hooks play once.
       const pet: Champion = c;

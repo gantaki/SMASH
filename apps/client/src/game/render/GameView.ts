@@ -54,6 +54,10 @@ const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
 const WOOD: [RGB, RGB] = [rgb("#c0803f"), rgb("#593314")];
 const STONE: [RGB, RGB] = [rgb("#d9b48a"), rgb("#4a2f1c")];
 const SPARK: [RGB, RGB] = [rgb("#fff2d9"), rgb("#b33319")];
+/** Size of a held wind-up effect when the wind-up starts and when it is full (`vfx.cast`). */
+const CAST_GROW: [number, number] = [0.6, 1.3];
+/** Size of a projectile's hit effect where it goes through a target and flies on (`vfx.hit`). */
+const PIERCE_HIT = 0.7;
 const GOLDEN: [RGB, RGB] = [rgb("#fff299"), rgb("#e6800d")];
 /** The orb's sparks (as in World.ts). */
 const ORB_SPARK = ["#9fc4ff", "#4a4adf"] as const;
@@ -181,6 +185,8 @@ export class GameView {
     this.spine = new SpineFx(scene);
     // A channel's own effect turns around the champion for as long as the channel lasts.
     this.fx.onChannel = (id, x, z, a) => this.spine.hold(a.vfx?.loop, id, this.camera, x, z);
+    // A wind-up's own effect is held along the aim and grows as the wind-up fills.
+    this.fx.onCast = (id, x, z, dx, dz, a, k) => this.spine.hold(a.vfx?.cast, id, this.camera, x, z, dx, dz, CAST_GROW[0] + (CAST_GROW[1] - CAST_GROW[0]) * k);
     // A projectile's own trail is held on it, turned along its flight and sized to its core.
     this.fx.onProjectile = (p, x, z, dx, dz) => {
       const vfx = this.shotVfx(p);
@@ -595,8 +601,17 @@ export class GameView {
   /** The effects of a projectile in flight: its ability's, or for a companion's shot the companion's own. */
   private shotVfx(p: Projectile): { loop: string | undefined; hit: string | undefined } {
     if (p.abilityId) {
-      const vfx = abilityById(p.abilityId)?.vfx;
-      return { loop: vfx?.loop, hit: vfx?.hit };
+      const a = abilityById(p.abilityId);
+      const vfx = a?.vfx;
+      // The last shot of a volley carries the volley's last blow (ProjectileAbility.burst.last). Compared by what
+      // it does, not by reference: a projectile that came over the network is a copy.
+      const last =
+        a?.kind === "projectile" &&
+        !!a.burst?.last &&
+        p.onHit.damage === a.burst.last.damage &&
+        !!p.onHit.knockback === !!a.burst.last.knockback &&
+        (p.onHit.damage !== a.onHit.damage || !!p.onHit.knockback !== !!a.onHit.knockback);
+      return { loop: vfx?.loop, hit: (last && vfx?.lastHit) || vfx?.hit };
     }
     const owner = this.latest.units.find((u) => u.id === p.credit);
     const pet = owner?.kind === "champion" ? getChampion(owner.champion).companion?.vfx : undefined;
@@ -678,11 +693,15 @@ export class GameView {
               }
             }
           } else if (a.kind === "projectile" && a.visual.shape === "bullet") {
-            // A gunshot: a short hard flash at the muzzle and a puff of powder smoke, bigger for a rifle or a slug.
+            // A gunshot: the ability's own muzzle flash, or a short hard flash, a puff of powder smoke and a light,
+            // bigger for a rifle or a slug. No light under the Spine flash: on the toon floor a point light is a
+            // hard-edged disc, and the effect has its own glow.
             const big = !!a.visual.heavy;
-            p.emit(e.x + dx * 0.95, 1.15, e.z + dz * 0.95, { n: big ? 9 : 4, spd: big ? 9 : 7, dx, dz, cone: 0.3, col: SPARK[0], col2: col[1], life: big ? 0.14 : 0.09, size: big ? 0.34 : 0.22 });
-            p.emit(e.x + dx * 0.9, 1.15, e.z + dz * 0.9, { n: big ? 4 : 1, spd: 0.8, up: 0.6, col: DUST[0], col2: DUST[1], life: big ? 0.5 : 0.3, size: big ? 0.42 : 0.26, jit: 0.15 });
-            fx.light(e.x + dx, 1.4, e.z + dz, a.color, big ? 110 : 45, big ? 0.16 : 0.08);
+            if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz)) {
+              p.emit(e.x + dx * 0.95, 1.15, e.z + dz * 0.95, { n: big ? 9 : 4, spd: big ? 9 : 7, dx, dz, cone: 0.3, col: SPARK[0], col2: col[1], life: big ? 0.14 : 0.09, size: big ? 0.34 : 0.22 });
+              p.emit(e.x + dx * 0.9, 1.15, e.z + dz * 0.9, { n: big ? 4 : 1, spd: 0.8, up: 0.6, col: DUST[0], col2: DUST[1], life: big ? 0.5 : 0.3, size: big ? 0.42 : 0.26, jit: 0.15 });
+              fx.light(e.x + dx, 1.4, e.z + dz, a.color, big ? 110 : 45, big ? 0.16 : 0.08);
+            }
           } else if (a.kind === "projectile") {
             // Muzzle flash: the ability's own release effect, or sparks.
             if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz))
@@ -705,14 +724,17 @@ export class GameView {
           } else if (a.kind === "channel") {
             fx.wave(e.x, e.z, a.radius, a.color, 0.4, true);
           } else if (a.kind === "recoil") {
-            // Both barrels: the cone flashes, powder smoke and sparks fly out of it, and a light goes off at the muzzle.
+            // Both barrels: the cone flashes, and its own blast goes off over it; or powder smoke and sparks fly out of
+            // it. A light goes off at the muzzle either way.
             const half = a.cone.halfAngleDeg * DEG;
             fx.cone(e.x, e.z, face, a.cone.range, half, a.color, 0.7);
-            for (let i = 0; i < 22; i++) {
-              const ang = face + rand(-half, half);
-              p.emit(e.x + Math.sin(ang) * 0.9, 1.15, e.z + Math.cos(ang) * 0.9, { spd: rand(5, 11), dx: Math.sin(ang), dz: Math.cos(ang), cone: 0.08, col: col[0], col2: SPARK[1], life: 0.3, size: 0.4 });
+            if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz)) {
+              for (let i = 0; i < 22; i++) {
+                const ang = face + rand(-half, half);
+                p.emit(e.x + Math.sin(ang) * 0.9, 1.15, e.z + Math.cos(ang) * 0.9, { spd: rand(5, 11), dx: Math.sin(ang), dz: Math.cos(ang), cone: 0.08, col: col[0], col2: SPARK[1], life: 0.3, size: 0.4 });
+              }
+              p.emit(e.x + dx * 0.9, 1.1, e.z + dz * 0.9, { n: 16, spd: 2.2, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.55, size: 0.6, jit: 0.4 });
             }
-            p.emit(e.x + dx * 0.9, 1.1, e.z + dz * 0.9, { n: 16, spd: 2.2, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.55, size: 0.6, jit: 0.4 });
             fx.light(e.x + dx, 1.4, e.z + dz, a.color, 140, 0.25);
             this.shakeAt(e.x, e.z, 0.3);
           } else if (a.kind === "scurry") {
@@ -742,7 +764,8 @@ export class GameView {
           const face = Math.atan2(e.aimX - u.x, e.aimZ - u.z);
           const dx = Math.sin(face);
           const dz = Math.cos(face);
-          p.emit(u.x + dx * 0.9, 1.15, u.z + dz * 0.9, { n: 8, spd: 3.5, dx, dz, cone: 0.45, col: col[0], col2: col[1], life: 0.25, size: 0.35 });
+          if (!this.spine.play(a.vfx?.fire, this.camera, u.x, u.z, dx, dz))
+            p.emit(u.x + dx * 0.9, 1.15, u.z + dz * 0.9, { n: 8, spd: 3.5, dx, dz, cone: 0.45, col: col[0], col2: col[1], life: 0.25, size: 0.35 });
           break;
         }
         case "markBurst": {
@@ -772,15 +795,18 @@ export class GameView {
             const fdz = flight ? flight.dz : from ? e.z - from.z : 0;
             const fd = Math.hypot(fdx, fdz);
             const hit = flight ? flight.hit : a?.vfx?.hit;
-            if (a?.kind === "projectile" && a.visual.shape === "bullet" && !hit) {
-              // A bullet strikes: sparks thrown back off what it hit, no ball of light. A rifle shot or a slug hits harder.
-              const nx = fd > 0 ? -fdx / fd : 0;
-              const nz = fd > 0 ? -fdz / fd : 0;
-              p.emit(e.x, 1.1, e.z, { n: e.heavy ? 16 : 6, spd: e.heavy ? 6 : 4.5, dx: nx, dz: nz, cone: 0.9, col: SPARK[0], col2: col[1], life: e.heavy ? 0.3 : 0.2, size: e.heavy ? 0.36 : 0.24 });
-              if (e.heavy) fx.wave(e.x, e.z, 1.1, a.color, 0.2);
-              fx.light(e.x, 1.2, e.z, a.color, e.heavy ? 80 : 30, 0.12);
-            } else if (!(fd > 0 && this.spine.play(hit, this.camera, e.x, e.z, fdx / fd, fdz / fd, { scale: coreScale(hit, flight?.size) })))
-              fx.boom(e.x, e.z, e.heavy ? 1.7 : 0.75, col, a?.color ?? 0xffa050);
+            const played = fd > 0 && this.spine.play(hit, this.camera, e.x, e.z, fdx / fd, fdz / fd, { scale: coreScale(hit, flight?.size) });
+            if (a?.kind === "projectile" && a.visual.shape === "bullet") {
+              // A bullet strikes: its own effect, or sparks thrown back off what it hit; never a ball of light. A rifle
+              // shot or a slug hits harder.
+              if (!played) {
+                const nx = fd > 0 ? -fdx / fd : 0;
+                const nz = fd > 0 ? -fdz / fd : 0;
+                p.emit(e.x, 1.1, e.z, { n: e.heavy ? 16 : 6, spd: e.heavy ? 6 : 4.5, dx: nx, dz: nz, cone: 0.9, col: SPARK[0], col2: col[1], life: e.heavy ? 0.3 : 0.2, size: e.heavy ? 0.36 : 0.24 });
+                if (e.heavy) fx.wave(e.x, e.z, 1.1, a.color, 0.2);
+                fx.light(e.x, 1.2, e.z, a.color, e.heavy ? 80 : 30, 0.12);
+              }
+            } else if (!played) fx.boom(e.x, e.z, e.heavy ? 1.7 : 0.75, col, a?.color ?? 0xffa050);
             this.shakeAt(e.x, e.z, e.heavy ? 0.22 : 0.06);
             this.sound(a?.sfx?.hit ?? "fire_hit", e.x, e.z, e.heavy ? 1 : 0.8);
           } else if (e.reason === "swallowed") {
@@ -919,8 +945,8 @@ export class GameView {
           if (!u || this.unseen(state, u)) break;
           const a = abilityById(e.abilityId);
           const color = a ? parseInt(a.color.slice(1), 16) : GOLD;
-          // The fire sound already played on abilityFire.
-          fx.wave(e.x, e.z, Math.max(1.4, e.radius), color, 0.35);
+          // The fire sound already played on abilityFire. The buff's own effect around its caster, or a wave.
+          if (!this.spine.play(a?.vfx?.fire, this.camera, e.x, e.z, 1, 0)) fx.wave(e.x, e.z, Math.max(1.4, e.radius), color, 0.35);
           break;
         }
         case "unveil": {
@@ -1156,15 +1182,22 @@ export class GameView {
           p.emit(e.x, 0.3, e.z, { n: 10, spd: 2.5, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.45, jit: 0.4 });
           this.sound("crate_bump", e.x, e.z, 0.9);
           break;
-        case "companionBlast":
-          fx.boom(e.x, e.z, e.radius, [rgb("#ffe9a8"), rgb("#c0582b")], 0xffb347);
-          p.emit(e.x, 0.6, e.z, { n: 60, spd: 9, up: 1, vy: 2.5, col: rgb("#ffd36b"), col2: rgb("#4a2a12"), life: 0.8, size: 0.6, drag: 1.5, grav: 6, jit: 1 });
-          // Springs and cogs.
+        case "companionBlast": {
+          // The mine's own blast (its command's effect), or a boom and a spray of fire.
+          const c = unit(e.unit);
+          const owner = c?.kind === "companion" ? state.units.find((o) => o.kind === "champion" && o.id === c.owner) : undefined;
+          const blast = owner?.kind === "champion" ? getChampion(owner.champion).companion?.vfx?.command : undefined;
+          if (!this.spine.play(blast, this.camera, e.x, e.z, 1, 0)) {
+            fx.boom(e.x, e.z, e.radius, [rgb("#ffe9a8"), rgb("#c0582b")], 0xffb347);
+            p.emit(e.x, 0.6, e.z, { n: 60, spd: 9, up: 1, vy: 2.5, col: rgb("#ffd36b"), col2: rgb("#4a2a12"), life: 0.8, size: 0.6, drag: 1.5, grav: 6, jit: 1 });
+          }
+          // Springs and cogs, thrown up and falling back: what a Spine effect laid on the floor cannot do.
           p.emit(e.x, 0.6, e.z, { n: 14, spd: 6, up: 1.4, vy: 4, col: rgb("#d9b358"), col2: rgb("#2f9d7a"), life: 1, size: 0.28, grav: 9, jit: 0.6 });
           fx.light(e.x, 1.3, e.z, 0xffb347, 200, 0.45);
           this.shakeAt(e.x, e.z, 0.6);
           this.sound("fire_explosion", e.x, e.z, 0.85);
           break;
+        }
         case "companionAttack": {
           const c = unit(e.unit);
           const view = this.pets.get(e.unit);
@@ -1190,9 +1223,13 @@ export class GameView {
         }
         case "projectilePierce": {
           // Through and out the other side: a spray of sparks, and the shot flies on.
+          // The shot's own hit, smaller, along its flight; or sparks and a small wave.
           const a = e.abilityId ? abilityById(e.abilityId) : undefined;
-          p.emit(e.x, 1.1, e.z, { n: 12, spd: 5, up: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.25, size: 0.3 });
-          fx.wave(e.x, e.z, 0.8, a?.color ?? 0xffffff, 0.18);
+          const flight = this.flights.get(e.id);
+          if (!(flight && this.spine.play(flight.hit, this.camera, e.x, e.z, flight.dx, flight.dz, { scale: PIERCE_HIT * coreScale(flight.hit, flight.size) }))) {
+            p.emit(e.x, 1.1, e.z, { n: 12, spd: 5, up: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.25, size: 0.3 });
+            fx.wave(e.x, e.z, 0.8, a?.color ?? 0xffffff, 0.18);
+          }
           this.sound("blade_hit", e.x, e.z, 0.7);
           break;
         }
