@@ -92,6 +92,27 @@ const tallySkill = (animation: string, height: number): SpineEffectDef => ({
   offset: 0,
 });
 
+const rifle = (animation: string, place: SpinePlacement, height: number, extra: Partial<SpineEffectDef> = {}): SpineEffectDef => ({
+  file: "tally_rifle_fx",
+  animation: `smash_tally_rifle_fx_${animation}`,
+  place,
+  height,
+  offset: 0,
+  ...extra,
+});
+
+const drumfire = (animation: string, place: SpinePlacement, height: number, extra: Partial<SpineEffectDef> = {}): SpineEffectDef => ({
+  file: "tally_drumfire_fx",
+  animation: `smash_tally_drumfire_fx_${animation}`,
+  place,
+  height,
+  offset: 0,
+  ...extra,
+});
+
+/** Meters from Tally to the muzzle of her shouldered rifle, along the aim. */
+const RIFLE_MUZZLE = 1.1;
+
 export const SPINE_VFX = {
   // The swing: a crescent in front of Grakk, at axe height. Its arc is drawn around the caster, so no offset.
   grakk_cleave_slash: grakk("cleave_slash", "floor", 1, 0, 1.12),
@@ -142,6 +163,12 @@ export const SPINE_VFX = {
   tally_kickback: tallySkill("kickback", SHOT_HEIGHT),
   tally_overwind: tallySkill("overwind", 1),
   tally_ticker_blast: tallySkill("ticker_blast", 0.4),
+  // Drumfire, her ultimate: every slug's shot (a spent casing flips out), the brass trail held on a slug, the strike of
+  // the three that pin and the heavier one of the fourth, which throws.
+  tally_drumfire_fire: drumfire("drumfire_fire", "floor", SHOT_HEIGHT, { offset: RIFLE_MUZZLE }),
+  tally_drumfire_loop: drumfire("drumfire_loop", "floor", SHOT_HEIGHT, { loop: true, coreSize: 0.075 }),
+  tally_drumfire_hit: drumfire("drumfire_hit", "billboard", SHOT_HEIGHT, { offset: -0.2 }),
+  tally_drumfire_last_hit: drumfire("drumfire_last_hit", "billboard", SHOT_HEIGHT, { offset: -0.2 }),
 } satisfies Record<string, SpineEffectDef>;
 
 export type SpineVfxId = keyof typeof SPINE_VFX;

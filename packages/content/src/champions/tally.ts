@@ -181,6 +181,7 @@ export const tally: Champion = {
       throughCompanion: { kind: "nudge", distance: 2.5, speed: 16 },
       color: BRASS,
       sfx: { cast: "ult_cast", fire: "hook_throw", hit: "heavy_hit" },
+      vfx: { fire: "tally_drumfire_fire", loop: "tally_drumfire_loop", hit: "tally_drumfire_hit", lastHit: "tally_drumfire_last_hit" },
     },
   },
 };

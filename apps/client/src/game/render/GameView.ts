@@ -53,6 +53,10 @@ const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
 const WOOD: [RGB, RGB] = [rgb("#c0803f"), rgb("#593314")];
 const STONE: [RGB, RGB] = [rgb("#d9b48a"), rgb("#4a2f1c")];
 const SPARK: [RGB, RGB] = [rgb("#fff2d9"), rgb("#b33319")];
+/** Size of a held wind-up effect when the wind-up starts and when it is full (`vfx.cast`). */
+const CAST_GROW: [number, number] = [0.6, 1.3];
+/** Size of a projectile's hit effect where it goes through a target and flies on (`vfx.hit`). */
+const PIERCE_HIT = 0.7;
 const GOLDEN: [RGB, RGB] = [rgb("#fff299"), rgb("#e6800d")];
 /** The orb's sparks (as in World.ts). */
 const ORB_SPARK = ["#9fc4ff", "#4a4adf"] as const;
@@ -176,6 +180,8 @@ export class GameView {
     this.spine = new SpineFx(scene);
     // A channel's own effect turns around the champion for as long as the channel lasts.
     this.fx.onChannel = (id, x, z, a) => this.spine.hold(a.vfx?.loop, id, this.camera, x, z);
+    // A wind-up's own effect is held along the aim and grows as the wind-up fills.
+    this.fx.onCast = (id, x, z, dx, dz, a, k) => this.spine.hold(a.vfx?.cast, id, this.camera, x, z, dx, dz, CAST_GROW[0] + (CAST_GROW[1] - CAST_GROW[0]) * k);
     // A projectile's own trail is held on it, turned along its flight and sized to its core.
     this.fx.onProjectile = (p, x, z, dx, dz) => {
       const vfx = this.shotVfx(p);
@@ -590,8 +596,17 @@ export class GameView {
   /** The effects of a projectile in flight: its ability's, or for a companion's shot the companion's own. */
   private shotVfx(p: Projectile): { loop: string | undefined; hit: string | undefined } {
     if (p.abilityId) {
-      const vfx = abilityById(p.abilityId)?.vfx;
-      return { loop: vfx?.loop, hit: vfx?.hit };
+      const a = abilityById(p.abilityId);
+      const vfx = a?.vfx;
+      // The last shot of a volley carries the volley's last blow (ProjectileAbility.burst.last). Compared by what
+      // it does, not by reference: a projectile that came over the network is a copy.
+      const last =
+        a?.kind === "projectile" &&
+        !!a.burst?.last &&
+        p.onHit.damage === a.burst.last.damage &&
+        !!p.onHit.knockback === !!a.burst.last.knockback &&
+        (p.onHit.damage !== a.onHit.damage || !!p.onHit.knockback !== !!a.onHit.knockback);
+      return { loop: vfx?.loop, hit: (last && vfx?.lastHit) || vfx?.hit };
     }
     const owner = this.latest.units.find((u) => u.id === p.credit);
     const pet = owner?.kind === "champion" ? getChampion(owner.champion).companion?.vfx : undefined;
@@ -743,7 +758,8 @@ export class GameView {
           const face = Math.atan2(e.aimX - u.x, e.aimZ - u.z);
           const dx = Math.sin(face);
           const dz = Math.cos(face);
-          p.emit(u.x + dx * 0.9, 1.15, u.z + dz * 0.9, { n: 8, spd: 3.5, dx, dz, cone: 0.45, col: col[0], col2: col[1], life: 0.25, size: 0.35 });
+          if (!this.spine.play(a.vfx?.fire, this.camera, u.x, u.z, dx, dz))
+            p.emit(u.x + dx * 0.9, 1.15, u.z + dz * 0.9, { n: 8, spd: 3.5, dx, dz, cone: 0.45, col: col[0], col2: col[1], life: 0.25, size: 0.35 });
           break;
         }
         case "markBurst": {
@@ -1172,9 +1188,13 @@ export class GameView {
         }
         case "projectilePierce": {
           // Through and out the other side: a spray of sparks, and the shot flies on.
+          // The shot's own hit, smaller, along its flight; or sparks and a small wave.
           const a = e.abilityId ? abilityById(e.abilityId) : undefined;
-          p.emit(e.x, 1.1, e.z, { n: 12, spd: 5, up: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.25, size: 0.3 });
-          fx.wave(e.x, e.z, 0.8, a?.color ?? 0xffffff, 0.18);
+          const flight = this.flights.get(e.id);
+          if (!(flight && this.spine.play(flight.hit, this.camera, e.x, e.z, flight.dx, flight.dz, { scale: PIERCE_HIT * coreScale(flight.hit, flight.size) }))) {
+            p.emit(e.x, 1.1, e.z, { n: 12, spd: 5, up: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.25, size: 0.3 });
+            fx.wave(e.x, e.z, 0.8, a?.color ?? 0xffffff, 0.18);
+          }
           this.sound("blade_hit", e.x, e.z, 0.7);
           break;
         }

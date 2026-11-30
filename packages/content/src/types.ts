@@ -118,16 +118,20 @@ export interface AbilitySfx {
 /**
  * Spine effect ids resolved by the client (apps/client/src/game/render/vfx/spineManifest.ts). Without one the client
  * draws plain particles.
- * - `fire`: when the ability goes off, at the caster (a blink: where it leaves from);
- * - `hit`: where it lands (a target struck, a projectile's end, a leap's landing, a blink's arrival, a delayed area
- *   going off, a stance that was struck);
+ * - `cast`: held on the caster for as long as its wind-up lasts, along the aim, growing as the wind-up fills;
+ * - `fire`: when the ability goes off, at the caster (a blink: where it leaves from; a volley: every shot of it);
+ * - `hit`: where it lands (a target struck, a projectile's end or, smaller, a target it pierces, a leap's landing,
+ *   a blink's arrival, a delayed area going off, a stance that was struck);
+ * - `lastHit`: where the last shot of a volley lands, in place of `hit` (the one with a blow of its own);
  * - `mark`: on the ground where a delayed area will go off, stretched to the length of its delay;
  * - `loop`: held for as long as the ability lasts: around a channelling caster, or on a projectile in flight;
  * - `tick`, `end`: a channel: on every tick, and when it stops.
  */
 export interface AbilityVfx {
+  cast?: string;
   fire?: string;
   hit?: string;
+  lastHit?: string;
   mark?: string;
   loop?: string;
   tick?: string;
