@@ -22,7 +22,7 @@ import {
   removeObstacle,
   targetPos,
 } from "./combat.ts";
-import { commandCompanion, kickCompanion, pushCompanion } from "./companions.ts";
+import { blowCompanion, commandCompanion, kickCompanion, pushCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
@@ -206,7 +206,7 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
  * time (a drum unloaded at once fires what is left in it).
  */
 export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onHit?: OnHit, rounds?: number): void {
-  const opts = { offset: rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, abilityId: a.id };
+  const opts = { offset: rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, abilityId: a.id };
   const spec = onHit ? { ...a, onHit } : a;
   if (a.fan) spawnFan(ctx, u, spec, rounds === undefined ? a.fan : { ...a.fan, count: rounds }, u.aim.x - u.x, u.aim.z - u.z, opts);
   else spawnProjectile(ctx, u, spec, u.aim.x - u.x, u.aim.z - u.z, opts);
@@ -267,6 +267,16 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const { onHit, empowered } = coneOnHit(u, a);
     if (a.empoweredOnHit) removeStatus(ctx, u, "empowered", "consumed");
     const half = a.halfAngleDeg * DEG;
+    // Her own lantern in the gust is blown on along the aim.
+    const pet = a.blowsCompanion ? companionOf(ctx.state, u) : undefined;
+    if (pet && !pet.dead && a.blowsCompanion) {
+      const dx = pet.x - u.x;
+      const dz = pet.z - u.z;
+      const d = Math.hypot(dx, dz);
+      if (d <= a.range + pet.radius && (d <= 0.3 || Math.abs(angleDiff(Math.atan2(dx, dz), u.face)) <= half + Math.atan2(pet.radius, d))) {
+        blowCompanion(ctx, u, Math.sin(u.face), Math.cos(u.face), a.blowsCompanion);
+      }
+    }
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
       const dx = pos.x - u.x;
@@ -324,6 +334,14 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   blink(ctx, u, a) {
     const reached = reach(u, u.aim, a.maxRange);
     const p = resolveSolid(ctx.state, reached.x, reached.z, u.radius);
+    if (a.departure) {
+      // A puff where she was: not a hit (nothing to counter, nothing to give her away), only what it leaves on enemies.
+      const { radius, status } = a.departure;
+      for (const t of enemiesOf(ctx.state, u.team)) {
+        if (Math.hypot(t.x - u.x, t.z - u.z) < radius + t.radius * rules.areaBodyFactor) applyStatuses(ctx, t, status, { source: u });
+      }
+      ctx.events.push({ t: "puff", unit: u.id, x: u.x, z: u.z, radius, abilityId: a.id });
+    }
     ctx.events.push({ t: "blink", unit: u.id, fromX: u.x, fromZ: u.z, toX: p.x, toZ: p.z });
     u.x = p.x;
     u.z = p.z;

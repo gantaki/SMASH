@@ -102,6 +102,13 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
   shape of a woman, the drum of a revolver as her corset); her tile from her own portrait. No icons of hers are drawn
   yet: the six of her kit and the Ticker's portrait (background: bright canvas cream) are to do.
 
+- Hush: "Colours: ash grey, soot black, pewter, with ONE glowing accent of foxfire sulphur-lime (#d4e35a), with black
+  ink. Background: flat dark soot-olive (#191b10). No orange, no red, no fire, no purple, no lilac, no blue, no pink,
+  no brass, no gold, no brown." Her portrait is the B concept of two (`art-source/characters/hush/`, drawn with Lune's
+  portrait as the style reference and the design written out in full: a giant upright night moth, four arms, the
+  lantern at the chest), her tile drawn from it; the Lantern Moth's icon (background: bright foxfire lime, #cfe35a) is
+  the same concept's companion. Her six ability icons are to do.
+
 A motion ability names its single trail in the subject and marks it "(asked for)": "ONE clean crescent swing arc
 behind the blade (asked for)". Without that the model either drops the trail or adds three.
 
