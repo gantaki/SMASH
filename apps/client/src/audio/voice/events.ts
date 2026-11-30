@@ -37,7 +37,8 @@ export const VOICE_RULES: Record<VoiceEvent, VoiceRule> = {
   intro: { about: "The match begins: the first round's countdown.", priority: 2, chance: 1, cooldown: 0, delay: 0.5, who: "viewer" },
   // The quickest ultimate lands 1.5 s after its wind-up starts.
   ultimate: { about: "Starts the ultimate. Two or three words, with power and not a scream: over before the ultimate lands.", priority: 4, chance: 1, cooldown: 5, delay: 0, who: "anyone", maxSeconds: 1.4 },
-  energyFull: { about: "The energy bar filled up: the ultimate is ready.", priority: 2, chance: 1, cooldown: 20, delay: 0.2, who: "viewer" },
+  // After the chime of the full bar (`energy_full`), not over it.
+  energyFull: { about: "The energy bar filled up: the ultimate is ready.", priority: 2, chance: 1, cooldown: 20, delay: 0.45, who: "viewer" },
   // After the knockout cue and the victim's own last words.
   kill: { about: "Killed an enemy champion (a round won).", priority: 3, chance: 1, cooldown: 0, delay: 0.9, who: "anyone" },
   death: { about: "Killed. Last words: short, cut off.", priority: 6, chance: 1, cooldown: 0, delay: 0, who: "anyone" },

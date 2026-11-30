@@ -1,5 +1,5 @@
 // Procedural sound synth for the musical cues: an overdriven power-chord "band" for the round start and win, soft
-// tones for the countdown and the loss, a body thump for the knockout. AI generators are poor at tonal stingers, so
+// tones for the countdown and the loss, a body thump for the knockout, a quick rising chime for a full energy bar. AI generators are poor at tonal stingers, so
 // these are rendered from code: deterministic, license-free, easy to retune.
 //
 // Usage: node tools/sfx/synth.mjs [id ...]      (no ids = all)
@@ -280,6 +280,34 @@ const SOUNDS = {
     b.add(mul(low, env(1.5, { attack: 0.03, hold: 0.2, decay: 0.5, release: 0.2 })), 0.4, 0.45);
     b.add(kick(0.5, { f0: 90, f1: 40, tc: 0.06, decay: 0.2 }), 0.4, 0.4);
     room(b, { mix: 0.25, size: 1.2 });
+    return b;
+  },
+
+  /**
+   * The energy bar is full: a level-up chime, and a quick one (the fight does not stop for it). An E major arpeggio
+   * run up in bells, the top note ringing, a breath of air rising under it. E, like the band's chords.
+   */
+  energy_full() {
+    const b = new Buf(0.8);
+    const step = 0.058;
+    const notes = [76, 80, 83, 88];
+    notes.forEach((n, i) => {
+      const last = i === notes.length - 1;
+      const len = last ? 0.6 : 0.3;
+      const bell = mul(tone(midi(n), len, BELL, { glide: 0.985, glideTime: 0.02 }), env(len, { attack: 0.002, hold: last ? 0.04 : 0, decay: last ? 0.15 : 0.07 }));
+      b.add(bell, i * step, last ? 0.6 : 0.42, (i - 1.5) * 0.22);
+      // A soft body an octave down, so the run is a chime and not a toy.
+      const body = mul(tone(midi(n - 12), len, SOFT), env(len, { attack: 0.004, decay: last ? 0.12 : 0.06 }));
+      b.add(body, i * step, 0.22, (1.5 - i) * 0.15);
+    });
+    // The sparkle on the top note: its octave and fifth, late and quiet.
+    const top = notes.length - 1;
+    b.add(mul(tone(midi(100), 0.45, [[1, 1], [2, 0.2]]), env(0.45, { attack: 0.004, decay: 0.11 })), top * step + 0.03, 0.16, 0.35);
+    b.add(mul(tone(midi(95), 0.45, [[1, 1], [2, 0.2]]), env(0.45, { attack: 0.004, decay: 0.1 })), top * step + 0.06, 0.12, -0.35);
+    // Air rising into the top note.
+    const air = biquad(noise(0.32, 31), "bp", (t) => 1200 + 9000 * (t / 0.32) ** 2, 1.4);
+    b.add(mul(air, env(0.32, { attack: 0.2, decay: 0.05, release: 0.06 })), 0, 0.2);
+    room(b, { mix: 0.13, size: 0.7 });
     return b;
   },
 

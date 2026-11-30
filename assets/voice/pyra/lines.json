@@ -50,13 +50,13 @@
       "pitch": 216
     },
     "ultimate_1": {
-      "text": "[low, excited, powerful] Look up!",
+      "text": "[low, excited, powerful] Take this!",
       "voiceId": "4qGY1svUBZLI7l8Ei9WW",
       "model": "eleven_v3",
       "tempo": 1.15,
       "seconds": 1.36,
-      "pitch": 291,
-      "heard": "Look up."
+      "pitch": 205,
+      "heard": "Take this."
     },
     "ultimate_2": {
       "text": "[low, excited, menacing] Burn it all!",

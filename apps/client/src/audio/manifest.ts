@@ -98,7 +98,8 @@ export const SOUNDS: Record<string, SoundDef> = {
   sudden_death: cue("sudden_death", 0.85, 0.5),
   rift_warn: s("rift_warn", 0.5, 0.06, 150),
   rift_erupt: s("rift_erupt", 0.8, 0.06, 100),
-  energy_full: s("energy_full", 0.55),
+  /** The level-up chime of a full energy bar (tools/sfx/synth.mjs): a tone, so no pitch variance. */
+  energy_full: s("energy_full", 0.6),
   ui_click: s("ui_click", 0.4, 0.03, 30, 5),
 };
 

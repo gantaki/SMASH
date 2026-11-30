@@ -5,6 +5,25 @@ import { statusStrength, type ChampionUnit, type MatchState } from "@smash/sim";
 import { ABILITY_ART } from "../ui/art.ts";
 import { ABILITY_ICONS, EX_KEY_LABEL, KEY_LABELS } from "../ui/icons.ts";
 
+/**
+ * Motes of light around the ultimate's slot while it is ready: where each starts (% of the box around the slot), how
+ * far it drifts sideways (px), how big it is (px), how long one rise takes and how late it starts (s).
+ */
+const MOTES: readonly [x: number, y: number, dx: number, size: number, time: number, delay: number][] = [
+  [8, 78, -6, 7, 1.9, 0],
+  [26, 96, 4, 6, 2.3, 0.7],
+  [50, 100, -3, 8, 2.1, 1.3],
+  [74, 96, 5, 6, 2.5, 0.3],
+  [92, 78, 6, 7, 2, 1],
+  [2, 40, -5, 6, 2.4, 1.6],
+  [98, 40, 5, 6, 2.2, 0.5],
+  [38, 4, -4, 5, 2.6, 1.9],
+  [64, 4, 4, 5, 2.4, 1.1],
+];
+/** Sparks thrown out of the slot the moment the bar fills, and how long they live (ms; `spark` in styles.css). */
+const BURST_SPARKS = 14;
+const BURST_MS = 700;
+
 interface SlotView {
   el: HTMLElement;
   text: HTMLElement;
@@ -67,6 +86,25 @@ export class Hud {
     for (const el of root.querySelectorAll<HTMLElement>(".slot")) {
       this.slots.set(el.dataset.slot as AbilitySlot, { el, text: el.querySelector<HTMLElement>(".cdt")!, last: "" });
     }
+    const motes = document.createElement("span");
+    motes.className = "motes";
+    motes.innerHTML = MOTES.map(([x, y, dx, size, time, delay]) => `<i style="--x:${x}%;--y:${y}%;--dx:${dx}px;--s:${size}px;--t:${time}s;--dl:${delay}s"></i>`).join("");
+    this.slots.get("ultimate")?.el.append(motes);
+  }
+
+  /** The bar has just filled: a ring of light and a burst of sparks out of the ultimate's slot. */
+  private burst(): void {
+    const slot = this.slots.get("ultimate")?.el;
+    if (!slot || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const burst = document.createElement("span");
+    burst.className = "burst";
+    // Presentation-only randomness: no two bursts look the same.
+    burst.innerHTML = Array.from({ length: BURST_SPARKS }, (_, i) => {
+      const angle = (i + Math.random() * 0.7) * (360 / BURST_SPARKS);
+      return `<i style="--a:${angle.toFixed(1)}deg;--d:${(26 + Math.random() * 22).toFixed(0)}px;--s:${(6 + Math.random() * 5).toFixed(1)}px;--dl:${(Math.random() * 0.08).toFixed(2)}s"></i>`;
+    }).join("");
+    slot.append(burst);
+    setTimeout(() => burst.remove(), BURST_MS);
   }
 
   setPing(ms: number | null): void {
@@ -104,7 +142,10 @@ export class Hud {
     const full = me.energy >= rules.energy.max;
     this.q(".vbar.en i").style.width = `${(me.energy / rules.energy.max) * 100}%`;
     this.q(".vbar.en").classList.toggle("full", full);
-    if (full && !this.wasFull) this.onEnergyFull?.();
+    if (full && !this.wasFull) {
+      this.burst();
+      this.onEnergyFull?.();
+    }
     this.wasFull = full;
 
     const pet = state.units.find((u) => u.id === me.companion);
