@@ -8,8 +8,9 @@
 /**
  * "sfx": world and UI sounds. "cue": round-flow stingers and the knockout; they play on their own bus and duck "sfx"
  * (and the music) while they ring. A ducking sound must not sit on "sfx" itself, or it would duck itself.
+ * "voice": the champions' lines (audio/voice/); their sounds are not listed here, each voice pack registers its own.
  */
-export type SoundBus = "sfx" | "cue";
+export type SoundBus = "sfx" | "cue" | "voice";
 
 export interface SoundDef {
   /** First file; variants add `<id>_2.mp3`, `<id>_3.mp3`, ... */
@@ -97,7 +98,8 @@ export const SOUNDS: Record<string, SoundDef> = {
   sudden_death: cue("sudden_death", 0.85, 0.5),
   rift_warn: s("rift_warn", 0.5, 0.06, 150),
   rift_erupt: s("rift_erupt", 0.8, 0.06, 100),
-  energy_full: s("energy_full", 0.55),
+  /** The level-up chime of a full energy bar (tools/sfx/synth.mjs): a tone, so no pitch variance. */
+  energy_full: s("energy_full", 0.6),
   ui_click: s("ui_click", 0.4, 0.03, 30, 5),
 };
 

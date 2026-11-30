@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isChampionId, playableChampions, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import { AudioEngine } from "./audio/AudioEngine.ts";
+import { VoiceDirector } from "./audio/voice/VoiceDirector.ts";
 import { Game, type GameMode, type TrainingStats } from "./game/Game.ts";
 import { useOnlineRoom } from "./net/useOnlineRoom.ts";
 import type { ChatChannel } from "@smash/protocol";
@@ -15,6 +16,8 @@ type Screen = "menu" | "game" | "end";
 
 /** How long the old demo fight keeps playing over the new one while it fades out; matches `stage-leave` in styles.css. */
 const LEAVE_MS = 650;
+/** Who says the champion select's lines, for the voice director. */
+const MENU_SPEAKER = "menu";
 const EMPTY_STATS: TrainingStats = { dps: 0, lastHit: 0, total: 0, dummyMoves: false, suddenDeath: false, lab: false };
 
 const defaultChampion = (): ChampionId => {
@@ -24,6 +27,7 @@ const defaultChampion = (): ChampionId => {
 
 export function App() {
   const audio = useMemo(() => new AudioEngine(), []);
+  const voice = useMemo(() => new VoiceDirector(audio), [audio]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const overlay = useRef<HTMLDivElement>(null);
   const hud = useRef<HTMLDivElement>(null);
@@ -90,6 +94,11 @@ export function App() {
     return () => window.removeEventListener("pointerdown", unlock);
   }, [audio]);
 
+  // A pick is answered at once, so every champion's select lines are fetched up front; the rest of a pack comes with
+  // the pick, in time for the fight.
+  useEffect(() => voice.preload(playableChampions.map((c) => c.id), ["select"]), [voice]);
+  useEffect(() => voice.preload([champion]), [voice, champion]);
+
   useEffect(() => {
     if (!online.activeMatch) return;
     dropLeaving();
@@ -136,6 +145,7 @@ export function App() {
       overlay: overlay.current,
       hud: hud.current,
       audio,
+      voice,
       online: active
         ? {
             role: active.role,
@@ -213,9 +223,13 @@ export function App() {
   };
 
   const pick = (id: string) => {
-    if (!isChampionId(id) || id === champion) return;
+    if (!isChampionId(id)) return;
     audio.unlock();
     audio.play("ui_click");
+    // The champion answers the pick, also when it is picked again; whoever was talking stops.
+    voice.clear();
+    voice.say(MENU_SPEAKER, id, "select");
+    if (id === champion) return;
     setChampion(id);
     online.setChampion(id);
     crossFade();

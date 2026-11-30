@@ -17,7 +17,8 @@
     "test:watch": "vitest",
     "prototype": "node scripts/serve-prototype.mjs",
     "check": "pnpm typecheck && pnpm test && pnpm build",
-    "sim:batch": "node scripts/bot-batch.ts"
+    "sim:batch": "node scripts/bot-batch.ts",
+    "voice:gen": "node tools/voice/generate.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

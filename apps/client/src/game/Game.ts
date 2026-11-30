@@ -18,6 +18,7 @@ import {
 } from "@smash/sim";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
 import { MUSIC_IDS, MUSIC_MIX } from "../audio/manifest.ts";
+import type { VoiceDirector } from "../audio/voice/VoiceDirector.ts";
 import type { P2PRoom } from "../net/p2p.ts";
 import { GuestSession, HostSession, isKillCamPacket } from "../net/reconcile.ts";
 import { ReplayRecorder, type Replay } from "../net/replay.ts";
@@ -63,6 +64,8 @@ export interface GameOptions {
   overlay: HTMLElement;
   hud: HTMLElement;
   audio: AudioEngine;
+  /** The champions' voice lines; shared with the menu, so that a match starting cuts the menu's line. */
+  voice: VoiceDirector;
   online?: OnlineGameOptions;
   onMatchEnd?: (won: boolean, score: [number, number]) => void;
   onPause?: (paused: boolean) => void;
@@ -178,9 +181,16 @@ export class Game {
     const sides: [string, string] | undefined = mode === "duel2" ? [names(this.viewerTeam), names(this.viewerTeam === 0 ? 1 : 0)] : undefined;
     this.hud = mode === "demo" ? null : new Hud(opts.hud, me, enemy, mode === "training", mode === "online", sides);
     if (this.hud) this.hud.onEnergyFull = () => opts.audio.play("energy_full");
-    this.view = new GameView(opts.canvas, opts.overlay, this.state, this.viewerTeam, mode === "demo" ? null : opts.audio, {
-      message: (text, seconds, big) => this.hud?.message(text, seconds, big),
-    });
+    // The demo behind the menu is silent: no sounds, no voices.
+    this.view = new GameView(
+      opts.canvas,
+      opts.overlay,
+      this.state,
+      this.viewerTeam,
+      mode === "demo" ? null : opts.audio,
+      { message: (text, seconds, big) => this.hud?.message(text, seconds, big) },
+      mode === "demo" ? null : opts.voice,
+    );
     this.view.orbit = mode === "demo";
     this.aim = { x: me.x, z: me.z + (this.viewerTeam === 0 ? -6 : 6) };
     if (mode !== "demo") this.bindInput();
