@@ -160,6 +160,33 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       },
     },
   },
+  tally: {
+    swingAxis: "x",
+    anim: {
+      // The revolver rides her right hand (a helper bone under it, hidden while the rifle is out); the rifle rides her
+      // back, and a second copy rides the right hand in the Longshot and Drumfire clips (anim_import.py `carry`).
+      weapon: "RightHand",
+      gait: { walk: 2.4, run: 7.7 },
+      abilities: {
+        // Measured with clip_review.py. The shot opens on the aim and the recoil throws the gun up over frames 0-3 of
+        // 20 (the hand fastest at frame 1, 3.4 m/s; still again by frame 3): 0.12 (frame 2.4) lands the bullet in that
+        // kick, past its start, so a 0.08 s wind-up plays the clip in 0.67 s rather than stretching it to CLIP_MAX.
+        // Shots come faster than the clip, and each starts it again from the aim, so a drum is the arm held out and
+        // kicking. Fanfire's draw snaps up and the hammer is fanned from frame 13 of 32.
+        "tally.sixShooter": { clip: "shot", strike: 0.12 },
+        "tally.sixShooter.ex": { clip: "fan", strike: 0.4 },
+        // The rifle shouldered: the hold is reached over the wind-up and held; every shot (each slug of the Drumfire)
+        // plays the kick from it, the chest and the muzzle snapping up.
+        "tally.longshot": { clip: "kick", charge: "aim" },
+        "tally.drumfire": { clip: "kick", charge: "aim" },
+        // The blast with the revolver held out (frame 4 of 22), then reeling back from it, facing ahead; the slide
+        // back goes on with the clip (Units.ts).
+        "tally.kickback": { clip: "kickback", strike: 0.18 },
+        "tally.overwind": "wind",
+        "tally.ticker": "toss",
+      },
+    },
+  },
   // Grakk's companion (tools/blender/hound_rig.py: its own four-legged skeleton and clips idle, walk, run, bite,
   // pounce, hit). Drawn unscaled, so its gait is as built: the planted paws' speed the script prints.
   hound: {

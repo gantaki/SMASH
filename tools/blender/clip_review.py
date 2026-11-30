@@ -60,7 +60,8 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=src)
 scene = bpy.context.scene
 arm = next(o for o in scene.objects if o.type == "ARMATURE")
-mesh = next(o for o in scene.objects if o.type == "MESH")
+# The body: the largest mesh (a model with carried props has another, smaller one with no feet).
+mesh = max((o for o in scene.objects if o.type == "MESH"), key=lambda o: len(o.data.vertices))
 arm.animation_data_create()
 for t in list(arm.animation_data.nla_tracks):
     arm.animation_data.nla_tracks.remove(t)

@@ -54,6 +54,13 @@ const CLIP_STRIKE = 0.42;
 const CLIP_INSTANT = 0.55;
 const CLIP_MIN = 0.4;
 const CLIP_MAX = 1.3;
+/**
+ * A slide (scurry) goes on with the clip its own wind-up started instead of starting it again: when the wind-up led
+ * straight into it (`fromWindup`), the clip is still the one playing and it still drives the whole body.
+ */
+export function slideCarriesOn(clip: string | undefined, fromWindup: boolean, animator: { current: string | null; full: boolean }): boolean {
+  return !!clip && fromWindup && animator.current === clip && animator.full;
+}
 /** Where a champion's head is, for what circles it (moon marks, status motes). */
 const HEAD_HEIGHT = 2.1;
 /** The same for a companion: one that walks, and one that flies (its body hangs at 1.8 m). */
@@ -815,7 +822,15 @@ export class ChampionView {
     const timed = u.dash ?? u.brace ?? u.roll;
     const held = u.channel ?? timed ?? statusOf(u, "bristle") ?? null;
     const action = u.cast ?? u.leap ?? held ?? (this.jumpingScurry(u) ? u.scurry : null);
-    if (action && action !== this.lastAction) {
+    // A slide that its own wind-up led into (Tally's Kickback: the blast, then thrown back) goes on with the clip the
+    // wind-up started, fitted so the blast fell as it went off; it is not started again. Only while that clip still
+    // drives the whole body: one started on the move (upper half only), or whose legs went back to the walk when she
+    // moved in the wind-up, would leave the legs standing in the idle while she is carried back, so the slide starts
+    // it afresh, full body.
+    const scurryAbility = action && action === u.scurry ? abilityOf(u, u.scurry.slot) : undefined;
+    const scurryClip = scurryAbility && abilityClip(this.rig.anim?.setup, scurryAbility.id)?.clip;
+    const carriesOn = slideCarriesOn(scurryClip, this.lastAction === this.lastCast && this.lastCast?.slot === u.scurry?.slot, animator);
+    if (action && action !== this.lastAction && !carriesOn) {
       const a = action.slot ? abilityOf(u, action.slot) : undefined;
       const entry = a && abilityClip(this.rig.anim?.setup, a.id);
       if (a && entry) {

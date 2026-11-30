@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { championOfTeam, createMatch } from "@smash/sim";
 import { Particles } from "./Particles.ts";
 import { launchFor, type RagdollWorld } from "./Ragdoll.ts";
-import { ChampionView } from "./Units.ts";
+import { ChampionView, slideCarriesOn } from "./Units.ts";
 
 const world: RagdollWorld = { collide: () => null, impact: () => undefined };
 
@@ -42,5 +42,18 @@ describe("champion view", () => {
     expect(view.ragdollCenter).toBeNull();
     expect(view.root.position.x).toBe(2);
     expect(view.root.position.z).toBe(5);
+  });
+
+  it("carries a slide on with its wind-up's clip only while that clip drives the whole body", () => {
+    const playing = (current: string | null, full: boolean) => ({ current, full });
+    expect(slideCarriesOn("kickback", true, playing("kickback", true))).toBe(true);
+    // Wound up on the move (upper half only): the slide starts it again, legs and all.
+    expect(slideCarriesOn("kickback", true, playing("kickback", false))).toBe(false);
+    // Another clip replaced it, or none plays any more.
+    expect(slideCarriesOn("kickback", true, playing("hit", true))).toBe(false);
+    expect(slideCarriesOn("kickback", true, playing(null, false))).toBe(false);
+    // Not led into by its own wind-up, or the slide has no clip of its own.
+    expect(slideCarriesOn("kickback", false, playing("kickback", true))).toBe(false);
+    expect(slideCarriesOn(undefined, true, playing("kickback", true))).toBe(false);
   });
 });
