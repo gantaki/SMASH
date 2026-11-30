@@ -1080,7 +1080,15 @@ export class CompanionView {
   private animator: Animator | null = null;
 
   /** `kind` is the companion's id in content: it picks the model. */
-  constructor(c: CompanionUnit, ally: boolean, flying: boolean, private readonly particles: Particles, private readonly kind = "") {
+  constructor(
+    c: CompanionUnit,
+    ally: boolean,
+    flying: boolean,
+    private readonly particles: Particles,
+    private readonly kind = "",
+    /** A mine's fuse in seconds (the `chase` command's): its light blinks faster as it runs down. */
+    private readonly fuse = 1,
+  ) {
     this.flying = flying;
     this.seed = c.team * 1.7;
     const { body, root } = this;
@@ -1362,7 +1370,7 @@ export class CompanionView {
       if (this.head) this.head.rotation.z = awake ? time * 16 : 0;
       if (this.halo) {
         // The fuse light: off while it lies, blinking quicker and quicker once it is awake.
-        const rate = awake ? 6 + 20 * (1 - Math.max(0, Math.min(1, c.modeTime / 3))) : 0;
+        const rate = awake ? 6 + 20 * (1 - Math.max(0, Math.min(1, c.modeTime / this.fuse))) : 0;
         const on = awake ? Math.sin(time * rate) > -0.2 : false;
         this.halo.visible = on || thrown;
         this.halo.scale.setScalar(awake ? 0.1 : 0.06);

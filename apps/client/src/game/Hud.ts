@@ -181,7 +181,9 @@ export class Hud {
       view.el.classList.toggle("casting", me.cast?.slot === slot);
       // A status forbids the button (a silence, a disarm, a ground, a stance): struck through in that status's colour,
       // so a press that does nothing is explained before it is made.
-      const blocker = me.dead ? null : abilityBlocker(me, slot, a);
+      // A buff paid for with the drum cannot start on an empty one: struck through like the basic attack beside it.
+      const dry = a.kind === "buff" && !!a.spendsMagazine && me.ammo <= 0;
+      const blocker = me.dead ? null : (abilityBlocker(me, slot, a) ?? (dry ? "reload" : null));
       view.el.classList.toggle("blocked", !!blocker);
       if (blocker !== view.blocker) {
         if (blocker) view.el.style.setProperty("--bar", STATUSES[blocker].color);

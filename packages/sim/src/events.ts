@@ -120,8 +120,6 @@ export type SimEvent =
   | { t: "rollEnd"; unit: number; x: number; z: number }
   /** A bristling champion answered a hit in its guarded arc with a volley toward (aimX, aimZ). */
   | { t: "retaliate"; unit: number; x: number; z: number; aimX: number; aimZ: number; abilityId: string }
-  /** A recoil went off at (x, z): its cone points along (dx, dz), and the caster is thrown the other way. */
-  | { t: "recoil"; unit: number; x: number; z: number; dx: number; dz: number; range: number; halfAngleDeg: number; abilityId: string }
   /** A mine (the `chase` command) is armed: it lies awake at (x, z) for `fuse` seconds, with this reach. */
   | { t: "companionArmed"; unit: number; x: number; z: number; acquireRadius: number; fuse: number }
   /** A mine picked its prey and runs at it. */

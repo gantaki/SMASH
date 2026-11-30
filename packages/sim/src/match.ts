@@ -11,7 +11,8 @@ import { updateObstacles } from "./obstacles.ts";
 import { updateGrounds, updateProjectiles, updateZones } from "./projectiles.ts";
 import { createRng } from "./rng.ts";
 import { updateBumpers, updatePortalsAndPads, updateSurfaces, layoutIdOf, layoutObstacles } from "./surfaces.ts";
-import { buildObstacles, emptyInput, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
+import { buildObstacles, emptyInput, magazineOf, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
+import { removeStatus } from "./status.ts";
 import { TICK_DT } from "./tick.ts";
 import { collide, updateChampion } from "./units.ts";
 
@@ -205,7 +206,16 @@ export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEve
   const champs = state.units.filter((u): u is ChampionUnit => u.kind === "champion");
   switch (cmd.t) {
     case "resetCooldowns":
-      for (const u of champs) for (const k of Object.keys(u.cooldowns) as AbilitySlot[]) u.cooldowns[k] = 0;
+      for (const u of champs) {
+        for (const k of Object.keys(u.cooldowns) as AbilitySlot[]) u.cooldowns[k] = 0;
+        // A drum is ready again as well: full, and not being reloaded.
+        const mag = magazineOf(u.champion);
+        if (mag) {
+          u.ammo = mag.rounds;
+          u.ammoIdle = 0;
+          removeStatus(ctx, u, "reload", "consumed");
+        }
+      }
       break;
     case "fillEnergy":
       for (const u of champs) u.energy = rules.energy.max;

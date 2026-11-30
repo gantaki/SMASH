@@ -749,6 +749,8 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (a.spendsMagazine) {
           // Paid for with the drum: to throw off what holds the bot, or to get away from an enemy on top of it, and
           // then with a drum worth spending; never just on the way into a fight.
+          // An empty drum buys nothing (and the press would not start): the bot goes on to what it can do.
+          if (b.ammo <= 0) break;
           const crowded = ranged && sees && d < 3.5 && b.ammo >= UNLOAD_ROUNDS + 1;
           if (held || (crowded && rng.next() < dt * 3 * D.rate)) return press(slot, p);
           break;

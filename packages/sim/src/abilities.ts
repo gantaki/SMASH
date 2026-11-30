@@ -512,7 +512,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const speed = a.distance / a.duration;
     u.scurry = { slot, vx: -aim.x * speed, vz: -aim.z * speed, time: a.duration, total: a.duration, dropped: 0 };
     u.mvx = u.mvz = 0;
-    ctx.events.push({ t: "recoil", unit: u.id, x: u.x, z: u.z, dx: aim.x, dz: aim.z, range: a.cone.range, halfAngleDeg: a.cone.halfAngleDeg, abilityId: a.id });
   },
 
   roll(ctx, u, a, slot) {

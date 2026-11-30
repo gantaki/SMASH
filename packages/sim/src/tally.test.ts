@@ -1,10 +1,11 @@
 // Tally, the clockwork sheriff (GAME_DESIGN §3): a drum that empties and reloads, a blast that throws both ways, a
 // shot that disarms, a mine that runs its prey down, and a volley whose last slug throws.
 import { describe, expect, it } from "vitest";
-import { STATUSES, rules, tally, ticker, type AbilitySlot } from "@smash/content";
-import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, step, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { STATUSES, STATUS_IDS, rules, tally, ticker, type AbilitySlot } from "@smash/content";
+import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, step, trainingCommand, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
+import { botInput } from "./bot.ts";
 import { hurt, shoveDistance } from "./combat.ts";
 import { applyStatus } from "./status.ts";
 
@@ -127,7 +128,7 @@ describe("Six-Shooter: a drum of six", () => {
     s.press(0, "primary", 4, 4.5);
     s.run(0.5);
     expect(s.b.hp).toBe(s.b.maxHp - shot.onHit.damage);
-    expect(Object.keys(s.b.status)).toEqual([]);
+    expect(STATUS_IDS.filter((id) => hasStatus(s.b, id))).toEqual([]);
   });
 
   it("reload is a status of its own kind: it forbids the basic attack and nothing else, and a cleanse does not lift it", () => {
@@ -336,6 +337,35 @@ describe("Overwind: the rounds left, fed to her spring", () => {
     s.press(0, "q", 5, 4.5);
     expect(fired(s.run(0.2), s.a)).toEqual([]);
     expect(hasStatus(s.a, "haste")).toBe(false);
+  });
+});
+
+describe("Around the drum", () => {
+  it("a bot does not press the Overwind on an empty drum: it goes on to what it can do", () => {
+    const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "tally", controller: "bot" }, { champion: "grakk", controller: "human" }] });
+    for (let t = 0; t < (rules.countdown + 0.1) / TICK_DT; t++) step(state, [null, emptyInput()]);
+    const bot = championOfTeam(state, 0);
+    const foe = championOfTeam(state, 1);
+    place(bot, 0, 4.5);
+    place(foe, 6, 4.5);
+    const ctx = ctxOf(state);
+    bot.ammo = 0;
+    applyStatus(ctx, bot, { id: "reload", duration: drum.reload }, { source: bot, slot: "primary" });
+    applyStatus(ctx, bot, { id: "slow", duration: 2, amount: 0.3 }, { source: foe });
+    for (let seed = 1; seed <= 40; seed++) {
+      const input = botInput({ state, events: [], rng: createRng(seed), dt: TICK_DT }, bot);
+      expect(input.press).not.toContain("q");
+    }
+  });
+
+  it("on the training range, resetting cooldowns fills the drum and ends the reload", () => {
+    const state = createMatch({ seed: 5, mode: "training", players: [{ champion: "tally", controller: "human" }, { champion: "dummy", controller: "dummy" }] });
+    const me = championOfTeam(state, 0);
+    me.ammo = 0;
+    applyStatus(ctxOf(state), me, { id: "reload", duration: drum.reload }, { source: me, slot: "primary" });
+    trainingCommand(state, { t: "resetCooldowns" });
+    expect(me.ammo).toBe(drum.rounds);
+    expect(hasStatus(me, "reload")).toBe(false);
   });
 });
 

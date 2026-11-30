@@ -207,7 +207,7 @@ export class GameView {
     }
     const owner = this.latest.units.find((o) => o.id === u.owner) as ChampionUnit;
     const def = getChampion(owner.champion).companion!;
-    const view = new CompanionView(u, ally, def.flying, this.particles, def.id);
+    const view = new CompanionView(u, ally, def.flying, this.particles, def.id, def.command.kind === "chase" ? def.command.fuse : undefined);
     this.pets.set(u.id, view);
     this.scene.add(view.root);
     return view;
