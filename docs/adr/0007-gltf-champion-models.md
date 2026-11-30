@@ -36,7 +36,8 @@ quality needs either an artist or image-to-3D generation.
 6. **Characters are drawn in an inked cel look** (`render/toon.ts`), placeholders and models alike: `MeshToonMaterial`
    with three hard light bands, a flat ambient tone instead of the hemisphere gradient, and a warm dark outline drawn
    as an inverted hull. The outline has a fixed world thickness capped at a few pixels close up, so thin limbs are
-   not swallowed by it at the game camera's distance. A loaded model's PBR materials are converted on load, so a
+   not swallowed by it at the game camera's distance. The hull sits a few line widths behind the model in depth, so
+   it shows past the silhouette but not through small reliefs of the surface (a face seen close up). A loaded model's PBR materials are converted on load, so a
    model only brings colours and a texture; the look stays one for the whole roster. The arena keeps its standard
    materials.
 
