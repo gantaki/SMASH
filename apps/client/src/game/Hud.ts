@@ -9,6 +9,9 @@ interface SlotView {
   el: HTMLElement;
   text: HTMLElement;
   last: string;
+  /** The rounds of a drum (ProjectileAbility.magazine), one pip each, and how many are lit now. */
+  ammo: HTMLElement[];
+  ammoShown: number;
   /** The status striking the slot through right now (its colour is on the element), or null. */
   blocker: StatusId | null;
 }
@@ -43,8 +46,10 @@ export class Hud {
         // A slot with an EX version carries its mark; it lights up when the EX can be paid for.
         const ex = a.ex ? `<b class="exm">EX</b>` : "";
         const exTitle = a.ex ? `&#10;${EX_KEY_LABEL} + ${KEY_LABELS[s]}: ${a.ex.name} (${a.ex.energyCost} energy): ${richToPlain(a.ex.description)}` : "";
+        // A drum shows its rounds in the slot, as over the champion's head.
+        const ammo = a.kind === "projectile" && a.magazine ? `<span class="ammo">${"<i></i>".repeat(a.magazine.rounds)}</span>` : "";
         return `<div class="slot${tier}" data-slot="${s}" style="--c:${a.color}" title="${a.name}: ${richToPlain(a.description)}${exTitle}">
-          ${icon}<i class="cdv"></i><span class="cdt"></span>${ex}<kbd>${KEY_LABELS[s]}</kbd></div>`;
+          ${icon}<i class="cdv"></i><span class="cdt"></span>${ammo}${ex}<kbd>${KEY_LABELS[s]}</kbd></div>`;
       })
       .join("");
     const hint = online
@@ -67,7 +72,7 @@ export class Hud {
       </div>`;
     this.q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
     for (const el of root.querySelectorAll<HTMLElement>(".slot")) {
-      this.slots.set(el.dataset.slot as AbilitySlot, { el, text: el.querySelector<HTMLElement>(".cdt")!, last: "", blocker: null });
+      this.slots.set(el.dataset.slot as AbilitySlot, { el, text: el.querySelector<HTMLElement>(".cdt")!, last: "", blocker: null, ammo: [...el.querySelectorAll<HTMLElement>(".ammo i")], ammoShown: -1 });
     }
   }
 
@@ -146,6 +151,10 @@ export class Hud {
       if (view.last !== text) {
         view.text.textContent = text;
         view.last = text;
+      }
+      if (view.ammo.length && view.ammoShown !== me.ammo) {
+        view.ammo.forEach((pip, i) => pip.classList.toggle("on", i < me.ammo));
+        view.ammoShown = me.ammo;
       }
     }
 

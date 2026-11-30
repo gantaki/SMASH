@@ -136,6 +136,9 @@ export class Fx {
   private readonly rolls = new Map<number, StripView>();
   private readonly arenas = new Map<number, AreaView>();
   private readonly wells = new Map<number, AreaView>();
+  /** A mine (the `chase` command): how near is too near while it lies, and how far its blast reaches once it runs. */
+  private readonly mines = new Map<number, AreaView>();
+  private readonly mineBlasts = new Map<number, AreaView>();
   private readonly sinks = new Map<number, AreaView>();
   /** Where a commanded companion is about to go: the Boulder's roll, the Hound's pounce. */
   private readonly paths = new Map<number, StripView>();
@@ -377,6 +380,21 @@ export class Fx {
       const fill = new THREE.Mesh(sector(half), basic(a.color, 0.5, true));
       fill.position.y = 0.005;
       group.add(base, fill);
+      progress = fill;
+    } else if (a.kind === "recoil") {
+      // The blast in front, and behind the caster the way it will be thrown, as wide as it is, to where it comes to rest.
+      const half = a.cone.halfAngleDeg * DEG;
+      const base = new THREE.Mesh(sector(half), basic(team, 0.22));
+      base.scale.setScalar(a.cone.range);
+      const fill = new THREE.Mesh(sector(half), basic(a.color, 0.5, true));
+      fill.position.y = 0.005;
+      const back = new THREE.Mesh(G.line, basic(team, 0.14));
+      back.scale.set(u.radius * 2, 1, a.distance);
+      back.rotation.y = Math.PI;
+      const rest = new THREE.Mesh(G.ring, basic(team, 0.8));
+      rest.scale.setScalar(u.radius);
+      rest.position.set(0, 0.008, -a.distance);
+      group.add(base, fill, back, rest);
       progress = fill;
     } else if (a.kind === "smash") {
       // The circle the blow lands on, ahead of the caster along the aim (the group turns with it).
@@ -676,6 +694,7 @@ export class Fx {
             if (a.kind === "projectile" && v.rays) for (const ray of v.rays) ray.scale.z = Math.max(0.01, a.range * k);
             else if (a.kind === "projectile") v.progress.scale.z = Math.max(0.01, a.range * k);
             else if (a.kind === "cone") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
+            else if (a.kind === "recoil") v.progress.scale.setScalar(Math.max(0.01, a.cone.range * k));
             else if (a.kind === "bristle") v.progress.scale.setScalar(Math.max(0.01, BRISTLE_ARC * k));
             else if (a.kind === "smash") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
           }
@@ -796,6 +815,34 @@ export class Fx {
     }
     this.prune(this.wells, seen);
 
+    // Mines: while one lies (waking, or awake with nobody near), the reach within which it will pick its prey, filling
+    // up as it wakes; once it runs or flies at somebody, the reach of its blast, carried along with it.
+    seen.clear();
+    const running = new Set<number>();
+    for (const c of state.units) {
+      if (c.kind !== "companion" || c.dead || (c.mode !== "arm" && c.mode !== "chase" && c.mode !== "kicked")) continue;
+      const owner = state.units.find((u) => u.id === c.owner);
+      const def = owner?.kind === "champion" ? getChampion(owner.champion).companion : undefined;
+      const cmd = def?.command;
+      if (!def || cmd?.kind !== "chase") continue;
+      const q = pos(c);
+      if (c.mode === "kicked" || c.target >= 0) {
+        running.add(c.id);
+        let v = this.mineBlasts.get(c.id);
+        if (!v) this.mineBlasts.set(c.id, (v = this.makeArea(cmd.radius, c.team, def.color, false)));
+        v.group.position.set(q.x, 0.035, q.z);
+      } else {
+        seen.add(c.id);
+        let v = this.mines.get(c.id);
+        if (!v) this.mines.set(c.id, (v = this.makeArea(cmd.acquireRadius, c.team, def.color, true)));
+        v.group.position.set(q.x, 0.035, q.z);
+        const k = c.mode === "arm" ? 1 - Math.max(0, c.modeTime) / cmd.armTime : 1 - ((time * 1.6) % 1) * 0.25;
+        v.fill?.scale.setScalar(Math.max(0.01, cmd.acquireRadius * k));
+      }
+    }
+    this.prune(this.mines, seen);
+    this.prune(this.mineBlasts, running);
+
     // Gravity wells opened by an ability: the same breathing ring, closing in as the well runs out.
     seen.clear();
     for (const w of state.wells) {
@@ -866,6 +913,8 @@ export class Fx {
     this.prune(this.rolls, none);
     this.prune(this.arenas, none);
     this.prune(this.wells, none);
+    this.prune(this.mines, none);
+    this.prune(this.mineBlasts, none);
     this.prune(this.sinks, none);
     this.prune(this.paths, none);
   }

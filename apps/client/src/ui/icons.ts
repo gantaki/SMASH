@@ -44,12 +44,28 @@ export const ABILITY_ICONS: Record<string, string> = {
   caltrops: '<path d="M3 20h18"/><path d="M6 20 8 9M12 20V6M18 20 16 9"/><path d="M9 20l1-6M15 20l-1-6"/>',
   hoglet: '<path d="M4 16c0-5 4-9 9-9 4 0 7 3 7 7l2 2h-5c-1 2-3 3-6 3-4 0-7-1-7-3z"/><path d="M8 8 7 4M12 7V3M16 8l2-4"/><circle cx="18" cy="13" r=".8"/>',
   impaler: '<path d="M2 12h17"/><path d="M15 8l7 4-7 4z"/><path d="M5 9v6M8 10v4"/>',
+  // Tally
+  // A cartridge standing on its rim.
+  bullet: '<path d="M9 21V10c0-4 1.5-6.5 3-7.5 1.5 1 3 3.5 3 7.5v11z"/><path d="M9 17h6M8 21h8"/>',
+  // A long barrel with a sight ring at its muzzle.
+  longshot: '<path d="M3 20 15 8"/><circle cx="17.5" cy="6.5" r="3.5"/><path d="M17.5 1.5v3M17.5 8.5v3M12.5 6.5h3M19.5 6.5h3"/>',
+  // The blast one way, the body thrown the other.
+  kickback: '<path d="M13 12l8-5v10z"/><path d="M11 12H3"/><path d="M6 8l-4 4 4 4"/>',
+  // An open hand with a line through it: what was in it is gone.
+  wingshot: '<path d="M8 20v-7l-2-3 1-1 3 2V5h2v5h1V4h2v6h1V6h2v8c0 3-2 6-5 6z"/><path d="M3 21 21 3"/>',
+  // A round mine on four little legs, its key on top.
+  ticker: '<circle cx="12" cy="13" r="5"/><path d="M12 8V5M10 4h4M8 17l-2 3M16 17l2 3M7 12H4M17 12h3"/><path d="M12 11v2l1.5 1"/>',
+  // The drum from its end: six chambers round the pin.
+  drumfire: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="6.5" r="1.6"/><circle cx="16.8" cy="9.2" r="1.6"/><circle cx="16.8" cy="14.8" r="1.6"/><circle cx="12" cy="17.5" r="1.6"/><circle cx="7.2" cy="14.8" r="1.6"/><circle cx="7.2" cy="9.2" r="1.6"/><circle cx="12" cy="12" r="1"/>',
   // Kinds without a champion right now (tests and whoever takes them next).
   owl: '<circle cx="12" cy="13" r="7"/><circle cx="9.5" cy="11.5" r="2"/><circle cx="14.5" cy="11.5" r="2"/><path d="M12 14v2M8 6l1 2M16 6l-1 2"/>',
   paw: '<circle cx="6.5" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="17.5" cy="10" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5-2 3-4 3-4 0-4-3z"/>',
 };
 
 export const CHAMPION_EMBLEMS: Record<string, string> = {
+  // A sheriff's star over the six chambers of a drum.
+  tally:
+    '<circle cx="24" cy="24" r="17"/><path d="M24 11l3.5 8.5 9 .5-7 5.8 2.3 8.9L24 29.8l-7.8 4.9 2.3-8.9-7-5.8 9-.5z"/>',
   quill:
     '<path d="M24 40c-8 0-13-5-13-11s5-11 13-11 13 5 13 11-5 11-13 11z"/><path d="M24 18 24 5M18 19l-5-11M30 19l5-11M14 23 6 15M34 23l8-8M12 29H4M36 29h8"/>',
   pyra:

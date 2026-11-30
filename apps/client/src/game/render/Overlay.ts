@@ -6,7 +6,7 @@
 
 import * as THREE from "three";
 import { HEALTH_BLOCK, rules } from "@smash/content";
-import { statusStrength, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
+import { magazineOf, statusStrength, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
 import { unitTag } from "./statusTags.ts";
 
 /** The status tag of one unit: what is in the DOM now, so a frame writes only what changed. */
@@ -31,6 +31,9 @@ interface Bar {
   /** The unit's name; a status tag takes its place while there is one. */
   name?: HTMLElement;
   tag?: TagSlot;
+  /** The rounds of a champion's drum (ProjectileAbility.magazine), one pip each, and how many are lit now. */
+  ammo?: HTMLElement[];
+  ammoShown?: number;
 }
 
 interface Float {
@@ -86,7 +89,17 @@ export class Overlay {
   }
 
   addChampion(u: ChampionUnit, name: string, ally: boolean): void {
-    this.bars.set(u.id, this.makeBar(`hb ${ally ? "me" : "foe"}`, name, true, true));
+    const bar = this.makeBar(`hb ${ally ? "me" : "foe"}`, name, true, true);
+    this.bars.set(u.id, bar);
+    // A drum is counted by everyone: its rounds sit over the health bar, for the enemy as for its owner.
+    const mag = magazineOf(u.champion);
+    if (mag) {
+      const row = document.createElement("div");
+      row.className = "ammo";
+      row.innerHTML = "<i></i>".repeat(mag.rounds);
+      bar.el.insertBefore(row, bar.track);
+      bar.ammo = [...row.querySelectorAll<HTMLElement>("i")];
+    }
   }
 
   addCompanion(c: CompanionUnit, ally: boolean): void {
@@ -163,6 +176,10 @@ export class Overlay {
         bar.shield.style.width = `${(shield / whole) * 100}%`;
       }
       if (bar.energy) bar.energy.style.width = `${(u.energy / rules.energy.max) * 100}%`;
+      if (bar.ammo && bar.ammoShown !== u.ammo) {
+        bar.ammo.forEach((pip, i) => pip.classList.toggle("on", i < u.ammo));
+        bar.ammoShown = u.ammo;
+      }
       if (bar.cast && bar.castFill) {
         bar.cast.style.visibility = u.cast ? "visible" : "hidden";
         if (u.cast) bar.castFill.style.width = `${(1 - u.cast.time / u.cast.total) * 100}%`;

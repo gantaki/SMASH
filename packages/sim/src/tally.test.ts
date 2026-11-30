@@ -1,0 +1,349 @@
+// Tally, the clockwork sheriff (GAME_DESIGN §3): a drum that empties and reloads, a blast that throws both ways, a
+// shot that disarms, a mine that runs its prey down, and a volley whose last slug throws.
+import { describe, expect, it } from "vitest";
+import { STATUSES, rules, tally, ticker, type AbilitySlot } from "@smash/content";
+import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, step, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import type { Ctx } from "./context.ts";
+import { createRng } from "./rng.ts";
+import { hurt } from "./combat.ts";
+import { applyStatus } from "./status.ts";
+
+interface Scene {
+  state: MatchState;
+  a: ChampionUnit;
+  b: ChampionUnit;
+  pet: CompanionUnit;
+  inputs: [PlayerInput, PlayerInput];
+  press(who: 0 | 1, slot: AbilitySlot, x: number, z: number, ex?: boolean): void;
+  run(seconds: number): SimEvent[];
+}
+
+/** Tally (team 0) against `foe` (team 1), both human and standing still, past the countdown. */
+function scene(foe = "pyra"): Scene {
+  const state = createMatch({ seed: 5, mode: "duel", players: [{ champion: "tally", controller: "human" }, { champion: foe, controller: "human" }] });
+  const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
+  const a = championOfTeam(state, 0);
+  const s: Scene = {
+    state,
+    a,
+    b: championOfTeam(state, 1),
+    pet: companionOf(state, a)!,
+    inputs,
+    press(who, slot, x, z, ex = false) {
+      inputs[who].press = [slot];
+      inputs[who].aim = { x, z };
+      inputs[who].ex = ex ? [slot] : [];
+    },
+    run(seconds) {
+      const out: SimEvent[] = [];
+      for (let i = 0, n = Math.round(seconds / TICK_DT); i < n; i++) {
+        out.push(...step(state, inputs));
+        for (const input of inputs) {
+          input.press = [];
+          input.ex = [];
+        }
+      }
+      return out;
+    },
+  };
+  s.run(rules.countdown + 0.1);
+  expect(state.phase).toBe("fight");
+  return s;
+}
+
+const place = (u: { x: number; z: number }, x: number, z: number) => {
+  u.x = x;
+  u.z = z;
+};
+const ctxOf = (state: MatchState): Ctx => ({ state, events: [], rng: createRng(1), dt: TICK_DT });
+const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter((e): e is Extract<SimEvent, { t: T }> => e.t === t);
+const fired = (ev: SimEvent[], unit: ChampionUnit) => of(ev, "abilityFire").filter((e) => e.unit === unit.id).map((e) => e.abilityId);
+
+const shot = tally.abilities.primary!;
+const fanfire = shot.ex!;
+const longshot = tally.abilities.secondary!;
+const kickback = tally.abilities.mobility!;
+const wingShot = tally.abilities.q!;
+const drumfire = tally.abilities.ultimate!;
+if (shot.kind !== "projectile" || !shot.magazine || fanfire.kind !== "projectile" || kickback.kind !== "recoil" || wingShot.kind !== "projectile" || drumfire.kind !== "projectile" || ticker.command.kind !== "chase") {
+  throw new Error("Tally's kit changed shape: these tests are written for a drum, a recoil, a disarm shot, a volley and a mine");
+}
+const drum = shot.magazine;
+const mine = ticker.command;
+/** Seconds from one shot of a held basic attack to the next. */
+const cadence = (shot.castTime ?? 0) + shot.cooldown;
+
+// The classic arena: a concrete wall stands at x = 8 for z in [-3, 3] (its face at x = 7.4); the line z = 2 up to it
+// is clear, and so is the line z = 4.5 from x = -9 to x = 6.
+
+describe("Six-Shooter: a drum of six", () => {
+  it("fires six rounds, then reloads: no basic attack until the drum is full again, and the status says so", () => {
+    const s = scene();
+    place(s.a, 0, 4.5);
+    place(s.b, 0, -12);
+    expect(s.a.ammo).toBe(drum.rounds);
+    s.inputs[0].holdPrimary = true;
+    s.inputs[0].aim = { x: 5, z: 4.5 };
+    // Long enough for a seventh shot, were there one.
+    const volley = s.run(cadence * drum.rounds + 0.2);
+    expect(fired(volley, s.a)).toEqual(Array(drum.rounds).fill(shot.id));
+    expect(s.a.ammo).toBe(0);
+    expect(hasStatus(s.a, "reload")).toBe(true);
+    // The rest of the reload: still nothing.
+    expect(fired(s.run(drum.reload - 0.4), s.a)).toEqual([]);
+    const after = s.run(0.6);
+    expect(hasStatus(s.a, "reload")).toBe(false);
+    expect(fired(after, s.a).length).toBeGreaterThanOrEqual(1);
+    expect(s.a.ammo).toBeLessThan(drum.rounds);
+  });
+
+  it("is topped up when left alone with rounds missing, without the reload", () => {
+    const s = scene();
+    place(s.a, 0, 4.5);
+    place(s.b, 0, -12);
+    s.inputs[0].holdPrimary = true;
+    s.inputs[0].aim = { x: 5, z: 4.5 };
+    const two = s.run(cadence * 2);
+    expect(fired(two, s.a)).toHaveLength(2);
+    s.inputs[0].holdPrimary = false;
+    expect(s.a.ammo).toBe(drum.rounds - 2);
+    // The pause is counted from the last shot, which left a moment before the button was let go.
+    const idle = s.run(drum.idle - cadence);
+    expect(s.a.ammo).toBe(drum.rounds - 2);
+    idle.push(...s.run(cadence + 0.1));
+    expect(s.a.ammo).toBe(drum.rounds);
+    expect(of(idle, "status").some((e) => e.status === "reload")).toBe(false);
+  });
+
+  it("does not slow: a bullet takes its damage off and nothing else", () => {
+    const s = scene();
+    place(s.a, 0, 4.5);
+    place(s.b, 4, 4.5);
+    s.press(0, "primary", 4, 4.5);
+    s.run(0.5);
+    expect(s.b.hp).toBe(s.b.maxHp - shot.onHit.damage);
+    expect(Object.keys(s.b.status)).toEqual([]);
+  });
+
+  it("reload is a status of its own kind: it forbids the basic attack and nothing else, and a cleanse does not lift it", () => {
+    expect(STATUSES.reload.blocks).toEqual({ basic: true });
+    expect(STATUSES.reload.category).toBe("stance");
+  });
+});
+
+describe("Fanfire: the EX of the basic attack", () => {
+  it("fires every round left at once, as a fan, and leaves the drum empty and reloading", () => {
+    const s = scene();
+    place(s.a, 0, 4.5);
+    place(s.b, 2, 4.5);
+    s.a.energy = rules.energy.exCost;
+    s.press(0, "primary", 2, 4.5, true);
+    const ev = s.run((fanfire.castTime ?? 0) + 0.3);
+    expect(fired(ev, s.a)).toEqual([fanfire.id]);
+    expect(of(ev, "projectileSpawn")).toHaveLength(drum.rounds);
+    // Paid in full: what is on the bar now is what the hits and the clock gave back.
+    expect(s.a.energy - drum.rounds * fanfire.onHit.damage * rules.energy.perDamage).toBeLessThan(1.5);
+    expect(s.a.ammo).toBe(0);
+    expect(hasStatus(s.a, "reload")).toBe(true);
+    // Point-blank the whole fan lands.
+    expect(s.b.hp).toBe(s.b.maxHp - drum.rounds * fanfire.onHit.damage);
+  });
+
+  it("fires only what is left: three rounds after three shots", () => {
+    const s = scene();
+    place(s.a, 0, 4.5);
+    place(s.b, 0, -12);
+    s.inputs[0].holdPrimary = true;
+    s.inputs[0].aim = { x: 5, z: 4.5 };
+    s.run(cadence * 3);
+    s.inputs[0].holdPrimary = false;
+    expect(s.a.ammo).toBe(3);
+    s.a.energy = rules.energy.exCost;
+    s.press(0, "primary", 5, 4.5, true);
+    const ev = s.run((fanfire.castTime ?? 0) + 0.3);
+    expect(fired(ev, s.a)).toEqual([fanfire.id]);
+    expect(of(ev, "projectileSpawn")).toHaveLength(3);
+    expect(s.a.ammo).toBe(0);
+  });
+
+  it("does not start on an empty drum, and costs nothing then", () => {
+    const s = scene();
+    place(s.a, 0, 4.5);
+    place(s.b, 0, -12);
+    s.inputs[0].holdPrimary = true;
+    s.inputs[0].aim = { x: 5, z: 4.5 };
+    s.run(cadence * drum.rounds + 0.05);
+    s.inputs[0].holdPrimary = false;
+    expect(hasStatus(s.a, "reload")).toBe(true);
+    s.a.energy = rules.energy.exCost;
+    s.press(0, "primary", 5, 4.5, true);
+    const ev = s.run(0.2);
+    expect(fired(ev, s.a)).toEqual([]);
+    expect(s.a.energy).toBeGreaterThanOrEqual(rules.energy.exCost);
+  });
+});
+
+describe("Kickback: a blast in front, thrown back the other way", () => {
+  it("throws the enemy into the wall behind them, throws her back, and fills the drum", () => {
+    const s = scene();
+    place(s.a, 4.4, 2);
+    place(s.b, 6.2, 2);
+    // An empty drum, half way through its reload.
+    s.a.ammo = 0;
+    applyStatus(ctxOf(s.state), s.a, { id: "reload", duration: drum.reload }, { source: s.a, slot: "primary" });
+    s.press(0, "mobility", 6.2, 2);
+    const ev = s.run((kickback.castTime ?? 0) + kickback.duration + 0.2);
+    expect(fired(ev, s.a)).toEqual([kickback.id]);
+    expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
+    expect(hasStatus(s.b, "stun")).toBe(true);
+    expect(s.b.hp).toBe(s.b.maxHp - kickback.cone.onHit.damage - rules.slam.damage);
+    // She went the other way, the whole distance: nothing stands on that line.
+    expect(s.a.x).toBeCloseTo(4.4 - kickback.distance, 1);
+    expect(s.a.z).toBeCloseTo(2, 1);
+    expect(s.a.ammo).toBe(drum.rounds);
+    expect(hasStatus(s.a, "reload")).toBe(false);
+  });
+
+  it("is mobility: a root keeps her where she is", () => {
+    const s = scene();
+    place(s.a, 0, 4.5);
+    place(s.b, 1.8, 4.5);
+    applyStatus(ctxOf(s.state), s.a, { id: "root", duration: 2 }, { source: s.b });
+    s.press(0, "mobility", 1.8, 4.5);
+    expect(fired(s.run(0.6), s.a)).toEqual([]);
+    expect(s.a.x).toBeCloseTo(0);
+  });
+});
+
+describe("Wing Shot: a shot at the hands", () => {
+  it("disarms: the basic attack is forbidden, a swing being wound up is lost, abilities still work", () => {
+    const s = scene();
+    place(s.a, 0, 4.5);
+    place(s.b, 5, 4.5);
+    s.press(0, "q", 5, 4.5);
+    s.run(0.1);
+    // The enemy starts a basic attack that would go off just after the shot lands.
+    s.press(1, "primary", 0, 4.5);
+    const ev = s.run(0.4);
+    expect(hasStatus(s.b, "disarm")).toBe(true);
+    expect(of(ev, "castCancel").some((e) => e.unit === s.b.id && e.reason === "interrupted")).toBe(true);
+    expect(s.b.hp).toBe(s.b.maxHp - wingShot.onHit.damage);
+    s.press(1, "primary", 0, 4.5);
+    expect(of(s.run(0.2), "castStart").filter((e) => e.unit === s.b.id)).toEqual([]);
+    s.press(1, "secondary", 0, 4.5);
+    expect(of(s.run(0.1), "castStart").filter((e) => e.unit === s.b.id)).toHaveLength(1);
+  });
+});
+
+describe("Ticker: a mine on legs", () => {
+  it("lies where it was thrown, wakes, runs at a foe within reach and blows up on touch", () => {
+    const s = scene();
+    place(s.a, -5, 4.5);
+    place(s.b, 2, 4.5);
+    s.press(0, "companion", 0, 4.5);
+    const flight = s.run(0.35);
+    expect(of(flight, "companionSummon")).toHaveLength(1);
+    expect(s.pet.mode).toBe("arm");
+    expect(Math.hypot(s.pet.x - 0, s.pet.z - 4.5)).toBeLessThan(rules.companion.arriveDistance);
+    // Not before it has lain its time.
+    const lying = s.run(mine.armTime - 0.15);
+    expect(of(lying, "companionArmed")).toEqual([]);
+    expect(s.b.hp).toBe(s.b.maxHp);
+    const ev = s.run(0.7);
+    expect(of(ev, "companionArmed")).toHaveLength(1);
+    expect(of(ev, "companionChase").map((e) => e.target)).toEqual([s.b.id]);
+    expect(of(ev, "companionBlast")).toHaveLength(1);
+    expect(s.b.hp).toBe(s.b.maxHp - mine.onHit.damage);
+    // Thrown away from it: further along the line it came running on.
+    s.run(0.3);
+    expect(s.b.x).toBeGreaterThan(2 + 2.5);
+    // Gone, not killed: it can be thrown again as soon as the command is ready.
+    expect(s.pet.dead).toBe(true);
+    expect(s.pet.respawn).toBe(0);
+  });
+
+  it("with nobody within reach it waits, and goes off when its fuse is over", () => {
+    const s = scene();
+    place(s.a, -5, 4.5);
+    place(s.b, 0, -12);
+    s.press(0, "companion", 0, 4.5);
+    const early = s.run(0.35 + mine.armTime + mine.fuse - 0.3);
+    expect(of(early, "companionBlast")).toEqual([]);
+    expect(of(early, "companionChase")).toEqual([]);
+    expect(of(s.run(0.5), "companionBlast")).toHaveLength(1);
+    expect(s.b.hp).toBe(s.b.maxHp);
+  });
+
+  it("whoever is out of its reach when it wakes is not followed", () => {
+    const s = scene("lune");
+    place(s.a, -6, 4.5);
+    place(s.b, 1, 4.5);
+    s.press(0, "companion", 0, 4.5);
+    // She walks away the moment it is thrown.
+    s.inputs[1].move = { x: 1, z: 0 };
+    const ev = s.run(0.35 + mine.armTime + 0.3);
+    expect(of(ev, "companionArmed")).toHaveLength(1);
+    expect(Math.hypot(s.b.x - s.pet.x, s.b.z - s.pet.z)).toBeGreaterThan(mine.acquireRadius);
+    expect(of(ev, "companionChase")).toEqual([]);
+    expect(s.pet.target).toBe(-1);
+  });
+
+  it("killed before it goes off, it does not blow up, and cannot be thrown for a while", () => {
+    const s = scene();
+    place(s.a, -5, 4.5);
+    place(s.b, 0, -12);
+    s.press(0, "companion", 0, 4.5);
+    s.run(0.5);
+    hurt(ctxOf(s.state), s.pet, ticker.hp, s.b);
+    expect(s.pet.dead).toBe(true);
+    expect(s.pet.respawn).toBe(rules.companion.respawn);
+    expect(of(s.run(mine.armTime + mine.fuse + 0.5), "companionBlast")).toEqual([]);
+  });
+
+  it("is kicked on by the Kickback: straight at the enemy, and it goes off on them", () => {
+    const s = scene();
+    place(s.a, -3, 4.5);
+    place(s.b, 3, 4.5);
+    // Just in front of her: too far from the enemy to pick it up by itself.
+    s.press(0, "companion", -1.5, 4.5);
+    s.run(0.3);
+    expect(s.pet.mode).toBe("arm");
+    s.press(0, "mobility", 3, 4.5);
+    const ev = s.run((kickback.castTime ?? 0) + 0.5);
+    expect(of(ev, "companionKick")).toHaveLength(1);
+    expect(of(ev, "companionBlast")).toHaveLength(1);
+    expect(s.b.hp).toBe(s.b.maxHp - mine.onHit.damage);
+    // And she went the other way.
+    expect(s.a.x).toBeCloseTo(-3 - kickback.distance, 1);
+  });
+});
+
+describe("Longshot and Drumfire", () => {
+  it("Longshot reaches across the arena, after the longest wind-up there is", () => {
+    const s = scene();
+    place(s.a, -9, 4.5);
+    place(s.b, 6, 4.5);
+    s.press(0, "secondary", 6, 4.5);
+    expect(s.run((longshot.castTime ?? 0) - 0.1).some((e) => e.t === "abilityFire")).toBe(false);
+    s.run(0.8);
+    if (longshot.kind !== "projectile") throw new Error("Longshot is a projectile");
+    expect(s.b.hp).toBe(s.b.maxHp - longshot.onHit.damage);
+  });
+
+  it("Drumfire: three slugs slow, the fourth throws", () => {
+    const s = scene();
+    place(s.a, -5, 4.5);
+    place(s.b, 0, 4.5);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 0, 4.5);
+    const burst = drumfire.burst!;
+    // The first three have landed, the fourth is not out yet.
+    s.run((drumfire.castTime ?? 0) + burst.interval * 2 + 0.3);
+    expect(s.b.hp).toBe(s.b.maxHp - drumfire.onHit.damage * 3);
+    expect(hasStatus(s.b, "slow")).toBe(true);
+    expect(s.b.x).toBeCloseTo(0);
+    s.run(burst.interval + 0.4);
+    expect(s.b.hp).toBe(s.b.maxHp - drumfire.onHit.damage * 3 - burst.last!.damage);
+    expect(s.b.x).toBeGreaterThan(4);
+  });
+});
