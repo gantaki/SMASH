@@ -384,7 +384,7 @@ A layout of the training range for trying floor surfaces and interactive objects
 
 Layout: stations around the dummy (0, −4): ice with a crate on it in the west, water and the first portal north-west, mud and hot stone south-west, a rift in the east, a conveyor north-east, grass and the second portal south-east; behind the dummy a spiked wall between two bumpers; two pads across the range; three barrels. Arena concepts to build from what proves itself, one signature mechanic each: an ice field, portal gates, a conveyor floor with barrels, a grass thicket (instead of concrete and fog), a pinball arena (bumpers, spiked rim).
 
-### 2.7 Arenas: the Forge, the Frost Gates
+### 2.7 Arenas: the Forge, the Frost Gates, the Carom table
 
 Every arena shares the grid of floor tiles, the orb and sudden death (`arena` in `packages/content/src/arena.ts`). An arena's own **layout** says what the floor is made of, what stands on it and where its rifts run: `arenas` in `packages/content/src/arenas.ts`, the same shape as the mechanics lab (its own floor `floor`, surfaces, obstacles, portals, pads, rifts). An arena may also give the wall its own **shape** (a circle of 18 m when left out, or a regular polygon), make the whole wall **spiked**, and put its **spawns** elsewhere (ADR 0018); the training range's lab stands inside the picked arena's wall. The match picks one with `MatchConfig.arena` (`classic` when left out); the training range opens on the lab and **6** switches to the picked arena. Layouts are point-symmetric, tile for tile, structure for structure and rift for rift (`arenas.test.ts`). ADR 0010.
 
@@ -437,6 +437,29 @@ The glass hall, the first second arena (a glass floor over the abyss that cracke
 - **Two ice walls** (concrete, `x = ±8.5`) beside the middle cut sight between the flanks; **low wood barriers** before the spawns; **four crates**, which slide far on the ice.
 - **Shards** on the diagonals in front of the gates, at `(±8.5, ±8.5)`: whoever goes for one stands a shove from being sent across the arena.
 - **Sudden death** closes from the corners (20.6 m) to 7 m.
+
+**The Carom table** (`carom`). **An experiment, not a fourth arena of the same game**: its own rules (`ArenaLayout.ruleset: "carom"`, ADR 0019), to find out whether the play the companions showed (bodies and things bounced off each other and into walls) carries a game of its own, between an arena brawler, billiards and pinball. Picking the arena picks the rules, in every mode.
+
+```
+   (P)‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾(P)          (P)  pocket (4 corners, 2 sides)
+    │            spawn            │           ○  light ball (ivory)    ●  heavy ball (charcoal)
+    │    B                   B    │           B  bumper: kicks a ball on faster
+    │              ○ ○            │           ═  the wooden rail (the cushion)
+   (P)    ●      ○ ● ○      ●    (P)          felt everywhere
+    │              ○ ○            │
+    │    B                   B    │
+    │            spawn            │
+   (P)___________________________(P)
+```
+
+- **Only impacts hurt.** A direct hit of an ability lands and carries what it carries (a shove, a status) but deals `rules.carom.directDamage` (0) of its damage; a slam, a ball's ram, a blast deal all of theirs. Every ability is a cue.
+- **Damage does not kill; a pocket does.** Health still goes down, to 0 at the least, and the less a champion has, the further a shove carries them: up to `1 + knockbackGrowth` (2.5×) at none, like a fighting game's damage percent. A body shoved or pulled over a pocket falls in and is out of the round; nobody walks in (a champion on its own feet stops at the lip). A companion that falls in is killed.
+- **The balls** (`ObstacleDef` `ball`, `rules.carom.balls`): moved by whatever moves a crate, and by any blow at all at `cueSpeed` (9 m/s) at the least, a basic attack that pushes no crate included. They do not break, roll far on the felt, bounce off cushions and obstacles, and knock each other on by their masses (a light one off a heavy one comes back). Faster than their `hitSpeed` they ram the first enemy of whoever moved them, with damage and a shove that grow with their speed. A body thrown into a ball passes its speed on. A ball that rolls into a pocket is potted: `ballEnergy` (15) to whoever moved it last, and back on its spot `ballRespawn` (6 s) later. A bumper kicks a ball out faster than it came.
+- **A square of felt** (14 m to each cushion, 28 m across: smaller than the round arenas); pockets in the four corners and in the middle of the east and west cushions, placed so that a body pinned in a corner or against the middle of a side cushion is over one. The rack in the middle (a heavy ball, six light ones round it), a heavy ball before each side pocket, four bumpers between the middle and the corners.
+- **No orb, no dais, no shards**: the balls are what is fought over, and energy comes from impacts and pots.
+- **Sudden death widens the pockets** (`pocketGrowth`: 0.06 m/s, up to 1.2 m wider) in place of the zone, which never closes here.
+- Bots play it as a brawl, with one thing taught: the shove forecast (`shoveOutcome().pocket`, `wallBehind`) counts a pocket as a payoff, so they shove toward pockets as they shove toward walls. They do not aim balls.
+- **What to test**: is it fun in its first 30 s, before any ability matters (the break, a body knocked into a ball)? Do people bank shots on purpose? If the answer is no, kits will not save it; if yes, the next step is kits built for it (how a fighter changes the physics) rather than for damage.
 
 ### Readability rules
 
@@ -824,7 +847,8 @@ Bots and the arena: a bot walks round what it cannot shoot down: stone and concr
 | `units.ts` | Champion timers, movement, casting, channelling, collisions |
 | `projectiles.ts` | Projectiles, delayed ground effects, lingering hazard zones |
 | `companions.ts` | Companions: summoning, their commands (sentry, pounce, roll, gravity well), leaving |
-| `obstacles.ts` | Raised walls and Colosseums running out, crates |
+| `obstacles.ts` | Raised walls and Colosseums running out, crates, the Carom table's balls |
+| `carom.ts` | The Carom table's pockets (where, how wide, the lip) and how far a shove carries a hurt champion (ADR 0019) |
 | `floor.ts` | The floor's tile grid (what surfaces are painted on) and the arena wall as geometry |
 | `surfaces.ts` | A layout's surfaces, bumpers, portals and jump pads; which layout is on |
 | `hazards.ts` | Orb, sudden death (the zone), a layout's rifts |

@@ -66,6 +66,14 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
     crateFriction: 1,
     hideRange: 3,
   },
+  felt: {
+    name: "Felt",
+    description: "The cloth of the Carom table. Underfoot it plays like stone.",
+    speed: 1,
+    traction: 1,
+    knockback: 1,
+    crateFriction: 1,
+  },
 };
 
 /**

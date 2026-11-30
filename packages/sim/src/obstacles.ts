@@ -1,15 +1,159 @@
-// Raised walls and Colosseums running out of time, and crates sliding around.
+// Raised walls and Colosseums running out of time, crates sliding around, and the balls of the Carom table rolling.
 
-import { arena, rules } from "@smash/content";
-import { applyOnHit, explodeBarrel, removeObstacle } from "./combat.ts";
+import { arena, rules, type OnHit, type PocketDef } from "@smash/content";
+import { pocketAt } from "./carom.ts";
+import { addEnergy, applyOnHit, explodeBarrel, removeObstacle } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
-import { offGround, unitById } from "./state.ts";
+import { championById, offGround, slides, unitById, type MatchState, type Obstacle } from "./state.ts";
 import { surfaceAt } from "./surfaces.ts";
 
 /** Below this speed a crate is considered at rest (numerical cut-off). */
 const CRATE_REST_SPEED = 0.05;
+/** A crate's mass, when a ball knocks into one (a ball's own is in rules.carom.balls). */
+const CRATE_MASS = 1;
+/** A potted ball whose spot is taken tries again this many seconds later. */
+const BALL_RETRY = 0.25;
+
+/** How hard the floor holds back what slides on it here, m/s²: a ball rolls, a crate drags. */
+export function slideFriction(state: MatchState, o: Obstacle): number {
+  const base = o.ball ? rules.carom.balls[o.ball].friction : rules.obstacles.crateFriction;
+  return base * surfaceAt(state, o.x, o.z).crateFriction;
+}
+
+const massOf = (o: Obstacle): number => (o.ball ? rules.carom.balls[o.ball].mass : CRATE_MASS);
+
+/**
+ * Two things that slide knock into each other: they part along `n` (from `b` toward `a`), sharing the knock by their
+ * masses, with `restitution` of the speed they closed at.
+ */
+function knockApart(a: Obstacle, b: Obstacle, nx: number, nz: number, restitution: number): void {
+  const closing = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
+  if (closing >= 0) return;
+  const ma = massOf(a);
+  const mb = massOf(b);
+  const j = (-(1 + restitution) * closing) / (1 / ma + 1 / mb);
+  a.vx += (j / ma) * nx;
+  a.vz += (j / ma) * nz;
+  b.vx -= (j / mb) * nx;
+  b.vz -= (j / mb) * nz;
+}
+
+/** A ram scaled by how fast the ball goes: the spec's own at its reference speed, up to `maxScale` times that. */
+function ramAt(spec: (typeof rules.carom.balls)[keyof typeof rules.carom.balls], speed: number): OnHit {
+  const k = Math.min(spec.maxScale, speed / spec.refSpeed);
+  const kb = spec.hit.knockback;
+  return { ...spec.hit, damage: spec.hit.damage * k, ...(kb ? { knockback: { ...kb, distance: kb.distance * k } } : {}) };
+}
+
+/** A ball drops into a pocket: off the table until its spot is free again, and energy to whoever sent it there. */
+function pot(ctx: Ctx, o: Obstacle, p: PocketDef): void {
+  o.alive = false;
+  o.vx = o.vz = 0;
+  o.back = rules.carom.ballRespawn;
+  const by = championById(ctx.state, o.pusher);
+  if (by && !by.dead) {
+    addEnergy(by, rules.carom.ballEnergy);
+    ctx.events.push({ t: "energy", unit: by.id, amount: rules.carom.ballEnergy });
+  }
+  ctx.events.push({ t: "potted", id: o.id, by: by?.id ?? -1, x: p.x, z: p.z });
+}
+
+/** One tick of a ball of the Carom table: back on its spot after a pot, or rolling, bouncing, knocking and ramming. */
+function updateBall(ctx: Ctx, o: Obstacle): void {
+  const { state, dt } = ctx;
+  const cfg = rules.carom;
+  const spec = cfg.balls[o.ball!];
+  if (!o.alive) {
+    if (o.back < 0) return;
+    o.back -= dt;
+    if (o.back > 0) return;
+    const taken =
+      state.obstacles.some((q) => q !== o && q.alive && obstaclePenetration(q, o.homeX, o.homeZ, o.radius)) ||
+      state.units.some((u) => !u.dead && Math.hypot(u.x - o.homeX, u.z - o.homeZ) < u.radius + o.radius);
+    if (taken) {
+      o.back = BALL_RETRY;
+      return;
+    }
+    o.back = -1;
+    o.alive = true;
+    o.x = o.homeX;
+    o.z = o.homeZ;
+    o.vx = o.vz = 0;
+    o.pusher = o.pusherTeam = -1;
+    ctx.events.push({ t: "ballBack", id: o.id, x: o.x, z: o.z });
+    return;
+  }
+  let speed = Math.hypot(o.vx, o.vz);
+  if (speed > cfg.maxSpeed) {
+    o.vx *= cfg.maxSpeed / speed;
+    o.vz *= cfg.maxSpeed / speed;
+    speed = cfg.maxSpeed;
+  }
+  if (speed <= CRATE_REST_SPEED) {
+    o.vx = o.vz = 0;
+    return;
+  }
+  const next = Math.max(0, speed - slideFriction(state, o) * dt);
+  o.vx *= next / speed;
+  o.vz *= next / speed;
+  o.x += o.vx * dt;
+  o.z += o.vz * dt;
+  // How far it has rolled, as an angle: the renderer turns the ball by it.
+  o.spin += (next * dt) / o.radius;
+  const pocket = pocketAt(state, o.x, o.z);
+  if (pocket) return pot(ctx, o, pocket);
+  for (const q of state.obstacles) {
+    if (q === o) continue;
+    const pen = obstaclePenetration(q, o.x, o.z, o.radius);
+    if (!pen) continue;
+    o.x += pen.nx * pen.depth;
+    o.z += pen.nz * pen.depth;
+    if (slides(q)) {
+      knockApart(o, q, pen.nx, pen.nz, cfg.restitution);
+      // The credit goes on down the line: a ball knocked on by a ball is still the shooter's.
+      q.pusher = o.pusher;
+      q.pusherTeam = o.pusherTeam;
+    } else {
+      const vn = o.vx * pen.nx + o.vz * pen.nz;
+      if (vn < 0) {
+        o.vx -= (1 + spec.bounce) * vn * pen.nx;
+        o.vz -= (1 + spec.bounce) * vn * pen.nz;
+      }
+      // A bumper kicks it back out faster than it came.
+      if (q.kind === "bumper") {
+        o.vx += pen.nx * cfg.bumperBoost;
+        o.vz += pen.nz * cfg.bumperBoost;
+        ctx.events.push({ t: "bumper", id: q.id, unit: -1, x: o.x - pen.nx * o.radius, z: o.z - pen.nz * o.radius });
+      }
+    }
+    ctx.events.push({ t: "crateBump", id: o.id, x: o.x, z: o.z });
+  }
+  const wall = wallPenetration(state, o.x, o.z, o.radius);
+  if (wall) {
+    o.x += wall.nx * wall.depth;
+    o.z += wall.nz * wall.depth;
+    const vn = o.vx * wall.nx + o.vz * wall.nz;
+    if (vn < 0) {
+      o.vx -= (1 + spec.bounce) * vn * wall.nx;
+      o.vz -= (1 + spec.bounce) * vn * wall.nz;
+      ctx.events.push({ t: "crateBump", id: o.id, x: o.x, z: o.z });
+    }
+  }
+  if (next <= spec.hitSpeed || state.phase !== "fight") return;
+  for (const t of state.units) {
+    if (t.dead || (o.pusherTeam !== -1 && t.team === o.pusherTeam) || offGround(t)) continue;
+    if (Math.hypot(t.x - o.x, t.z - o.z) >= o.radius + t.radius) continue;
+    const pusher = o.pusher >= 0 ? (unitById(state, o.pusher) ?? null) : null;
+    // Thrown along the ball's direction of travel, as hard as it was going.
+    applyOnHit(ctx, t, ramAt(spec, next), pusher, t.x - o.vx / next, t.z - o.vz / next, { dot: true, blow: true });
+    ctx.events.push({ t: "crateHit", id: o.id, target: t.id, x: t.x, z: t.z });
+    o.vx *= spec.keepAfterHit;
+    o.vz *= spec.keepAfterHit;
+    break;
+  }
+}
 
 /** The orb sliding after a shove or a pull: it slows down, bounces off whatever stands, and rams the first enemy of whoever moved it. */
 export function updateOrbMotion(ctx: Ctx): void {
@@ -80,6 +224,10 @@ export function updateObstacles(ctx: Ctx): void {
       }
       continue;
     }
+    if (o.kind === "ball") {
+      updateBall(ctx, o);
+      continue;
+    }
     if (o.kind !== "crate") continue;
     // A lit barrel burns down and goes off.
     if (o.fuse >= 0 && o.alive) {
@@ -95,7 +243,7 @@ export function updateObstacles(ctx: Ctx): void {
       o.vx = o.vz = 0;
       continue;
     }
-    const next = Math.max(0, speed - cfg.crateFriction * surfaceAt(state, o.x, o.z).crateFriction * dt);
+    const next = Math.max(0, speed - slideFriction(state, o) * dt);
     o.vx *= next / speed;
     o.vz *= next / speed;
     o.x += o.vx * dt;
@@ -107,7 +255,7 @@ export function updateObstacles(ctx: Ctx): void {
       if (!pen) continue;
       o.x += pen.nx * pen.depth;
       o.z += pen.nz * pen.depth;
-      if (q.kind === "crate") {
+      if (slides(q)) {
         q.vx += o.vx * cfg.crateTransfer;
         q.vz += o.vz * cfg.crateTransfer;
         q.pusher = o.pusher;

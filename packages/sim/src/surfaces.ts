@@ -9,7 +9,7 @@ import { applyStatus, hasStatus, removeStatus } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { floorTiles, tileAt, wallPenetration } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
-import { isAirborne, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
+import { isAirborne, slides, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 
 const DEG = Math.PI / 180;
 /** Bumpers kick a unit that comes this close to touching (numerical: the push-out keeps bodies exactly touching). */
@@ -119,7 +119,7 @@ export function updateSurfaces(ctx: Ctx): void {
     }
   }
   for (const o of state.obstacles) {
-    if (o.kind !== "crate" || !o.alive) continue;
+    if (!slides(o) || !o.alive) continue;
     const i = tileAt(o.x, o.z);
     if (i < 0) continue;
     const s = surfaces[layout.surface[i]!];
@@ -203,7 +203,7 @@ export function updatePortalsAndPads(ctx: Ctx): void {
     if (moved) ctx.events.push({ t: "portal", unit: u.id, fromX: moved.from.x, fromZ: moved.from.z, toX: moved.to.x, toZ: moved.to.z });
   }
   for (const o of state.obstacles) {
-    if (o.kind !== "crate" || !o.alive) continue;
+    if (!slides(o) || !o.alive) continue;
     const moved = travel(state, o, true);
     if (moved) ctx.events.push({ t: "portal", unit: -1, fromX: moved.from.x, fromZ: moved.from.z, toX: moved.to.x, toZ: moved.to.z });
   }

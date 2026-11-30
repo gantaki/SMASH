@@ -2,13 +2,15 @@
 
 import { rules, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type ZoneSpec } from "@smash/content";
 import { applyOnHit, damageObstacle, damageStructuresInArea, hittables, movable, pull, pushCrates, targetPos } from "./combat.ts";
+import { cueSpeed } from "./carom.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import { portalProjectile, surfaceAt } from "./surfaces.ts";
 import { detonateCompanion, feedCompanion, kickCompanion } from "./companions.ts";
 import { applyStatuses } from "./status.ts";
-import { companionOf, creditOf, isAirborne, unitById, type Projectile, type Unit } from "./state.ts";
+import { companionOf, creditOf, isAirborne, slides, unitById, type Projectile, type Unit } from "./state.ts";
+import { slideFriction } from "./obstacles.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -181,22 +183,23 @@ export function updateProjectiles(ctx: Ctx): void {
       const pen = obstaclePenetration(o, p.x, p.z, p.radius);
       if (!pen) continue;
       damageObstacle(ctx, o, damageNow(p));
-      if (o.kind === "crate" && o.alive) {
+      if (slides(o) && o.alive) {
         if (p.hook && owner) {
           // Yank the crate so that friction stops it just in front of the caster.
           const dx = owner.x - o.x;
           const dz = owner.z - o.z;
           const d = Math.hypot(dx, dz) || 1;
           // The friction it will slide on (ice, mud: mechanics lab) decides how hard to yank.
-          const friction = rules.obstacles.crateFriction * surfaceAt(state, o.x, o.z).crateFriction;
+          const friction = slideFriction(state, o);
           const v = Math.sqrt(2 * friction * Math.max(0, d - owner.radius - o.radius - cfg.hookCrateStop));
           o.vx = (dx / d) * v;
           o.vz = (dz / d) * v;
         } else {
           // Sent on along the flight; by a shot that tugs, back the way it came.
           const way = p.onHit.knockback?.toward ? -1 : 1;
-          o.vx += way * (p.vx / p.speed) * p.cratePush;
-          o.vz += way * (p.vz / p.speed) * p.cratePush;
+          const push = cueSpeed(o, p.cratePush);
+          o.vx += way * (p.vx / p.speed) * push;
+          o.vz += way * (p.vz / p.speed) * push;
         }
         o.pusher = p.credit;
         o.pusherTeam = p.team;
@@ -282,7 +285,7 @@ export function updateGrounds(ctx: Ctx): void {
       if (Math.hypot(pos.x - g.x, pos.z - g.z) < g.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, g.onHit, owner, g.x, g.z, { ground: true });
     }
     damageStructuresInArea(ctx, g.x, g.z, g.radius, g.onHit.damage);
-    if (g.cratePush && owner) pushCrates(ctx, g.x, g.z, g.radius, g.cratePush, owner);
+    if (owner) pushCrates(ctx, g.x, g.z, g.radius, g.cratePush, owner);
     ctx.events.push({ t: "groundBurst", id: g.id, x: g.x, z: g.z, radius: g.radius, abilityId: g.abilityId, falling: g.falling });
     if (g.leaveZone) spawnZone(ctx, g.owner, g.team, g.x, g.z, g.leaveZone, g.abilityId);
     state.grounds.splice(i, 1);

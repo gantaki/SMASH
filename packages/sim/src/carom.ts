@@ -1,0 +1,61 @@
+// The Carom table's rules (ArenaLayout.ruleset "carom", ADR 0019): its pockets, and how far a shove carries a
+// champion who has lost health. The rest of the ruleset sits where the rule it changes is: only impacts hurt and
+// nobody dies of damage (hurt() in combat.ts), the balls roll (obstacles.ts), no orb, and the pockets widen in place of
+// the shrinking zone (hazards.ts).
+
+import { rules, type PocketDef } from "@smash/content";
+import { arenaOf, caromOn } from "./floor.ts";
+import type { Vec2 } from "./math.ts";
+import type { MatchState, Obstacle, Unit } from "./state.ts";
+
+const NONE: readonly PocketDef[] = [];
+
+/** The pockets of the layout that is on (none on the training range's lab, which is not the table). */
+export const pocketsOf = (state: MatchState): readonly PocketDef[] => (state.training.lab ? NONE : (arenaOf(state).pockets ?? NONE));
+
+/** How wide a pocket is now: its own radius, widening once sudden death has started (rules.carom.pocketGrowth). */
+export function pocketRadius(state: MatchState, p: PocketDef): number {
+  const sd = state.suddenDeath;
+  if (!sd.active) return p.radius;
+  const g = rules.carom.pocketGrowth;
+  return p.radius + Math.min(g.max, Math.max(0, state.roundTime - sd.startedAt) * g.rate);
+}
+
+/** The pocket a point is over (inside its mouth), or null. A body or a ball whose centre is there falls in. */
+export function pocketAt(state: MatchState, x: number, z: number): PocketDef | null {
+  for (const p of pocketsOf(state)) if (Math.hypot(x - p.x, z - p.z) < pocketRadius(state, p)) return p;
+  return null;
+}
+
+/** A point moved out to the lip of any pocket it is over: nobody walks into a pocket, they are shoved in. */
+export function keepOutOfPockets(state: MatchState, x: number, z: number): Vec2 {
+  for (const p of pocketsOf(state)) {
+    const dx = x - p.x;
+    const dz = z - p.z;
+    const d = Math.hypot(dx, dz);
+    const r = pocketRadius(state, p);
+    if (d >= r) continue;
+    // Straight out from the pocket's centre (toward the middle of the table, from the very centre).
+    const nx = d > 1e-6 ? dx / d : -Math.sign(p.x) || 0;
+    const nz = d > 1e-6 ? dz / d : nx === 0 ? -Math.sign(p.z) || 1 : 0;
+    x = p.x + nx * r;
+    z = p.z + nz * r;
+  }
+  return { x, z };
+}
+
+/**
+ * How fast a blow sends something that slides (`cratePush`: the ability's own push, m/s). A ball of the Carom table
+ * is a cue's target: any blow that reaches it sends it at least rules.carom.cueSpeed, so every ability is a cue, a
+ * basic attack that pushes no crate included.
+ */
+export const cueSpeed = (o: Obstacle, cratePush: number): number => (o.ball ? Math.max(cratePush, rules.carom.cueSpeed) : cratePush);
+
+/**
+ * How much further than usual a shove carries `t`: on the Carom table, a champion is shoved further the less health
+ * it has left (rules.carom.knockbackGrowth), so damage is what sets up the pocket. 1 everywhere else.
+ */
+export function shoveGrowth(state: MatchState, t: Unit): number {
+  if (t.kind !== "champion" || !caromOn(state) || t.maxHp <= 0) return 1;
+  return 1 + rules.carom.knockbackGrowth * (1 - Math.max(0, t.hp) / t.maxHp);
+}

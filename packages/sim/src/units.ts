@@ -4,13 +4,14 @@ import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
 import { abilityOf, dashVector, fire, shoot } from "./abilities.ts";
 import { applyOnHit, damageStructuresInArea, hittables, knock, moveForced, pushCrates, targetPos } from "./combat.ts";
 import { feedCompanion, launchCompanion, pushCompanion } from "./companions.ts";
+import { cueSpeed } from "./carom.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { angleDiff } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { companionOf, enemiesOf, magazineOf, type ChampionUnit, type Unit } from "./state.ts";
+import { companionOf, enemiesOf, magazineOf, slides, type ChampionUnit, type Unit } from "./state.ts";
 import { abilityBlocked, applyStatuses, blocked, drivenWalk, endRoll, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 const DEG = Math.PI / 180;
@@ -81,7 +82,7 @@ function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>
     if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z, { ground: true });
   }
   damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage);
-  if (cratePush) pushCrates(ctx, u.x, u.z, radius, cratePush, u);
+  pushCrates(ctx, u.x, u.z, radius, cratePush ?? 0, u);
   ctx.events.push({ t: "leapLand", unit: u.id, x: u.x, z: u.z, radius, abilityId: a.id });
 }
 
@@ -129,9 +130,10 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
   let blocked = !!wallPenetration(ctx.state, u.x, u.z, arena.wallMargin);
   for (const o of state.obstacles) {
     if (!obstaclePenetration(o, u.x, u.z, u.radius)) continue;
-    if (o.kind === "crate" && a.cratePush) {
-      o.vx = dx * a.cratePush;
-      o.vz = dz * a.cratePush;
+    const push = cueSpeed(o, a.cratePush ?? 0);
+    if (slides(o) && push) {
+      o.vx = dx * push;
+      o.vz = dz * push;
       o.pusher = u.id;
       o.pusherTeam = u.team;
     } else blocked = true;
@@ -218,9 +220,10 @@ function roll(ctx: Ctx, u: ChampionUnit): void {
   }
   if (hitsSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id })) {
     for (const o of state.obstacles) {
-      if (o.kind !== "crate" || !o.alive || !a.cratePush || !obstaclePenetration(o, u.x, u.z, u.radius)) continue;
-      o.vx = dx * a.cratePush;
-      o.vz = dz * a.cratePush;
+      const push = cueSpeed(o, a.cratePush ?? 0);
+      if (!slides(o) || !o.alive || !push || !obstaclePenetration(o, u.x, u.z, u.radius)) continue;
+      o.vx = dx * push;
+      o.vz = dz * push;
       o.pusher = u.id;
       o.pusherTeam = u.team;
     }
@@ -265,7 +268,7 @@ function brace(ctx: Ctx, u: ChampionUnit): void {
     if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onHit, u, u.x, u.z);
   }
   damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onHit.damage);
-  if (a.cratePush) pushCrates(ctx, u.x, u.z, a.radius, a.cratePush, u);
+  pushCrates(ctx, u.x, u.z, a.radius, a.cratePush ?? 0, u);
   ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
 }
 

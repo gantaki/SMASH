@@ -1,0 +1,326 @@
+// The Carom table (ADR 0019): its layout, the balls that roll on it, the pockets, and the rules it is fought by.
+import { describe, expect, it } from "vitest";
+import { arena, arenas, rules } from "@smash/content";
+import {
+  TICK_DT,
+  championOfTeam,
+  createMatch,
+  createRng,
+  emptyInput,
+  pocketAt,
+  pocketRadius,
+  pocketsOf,
+  shoveGrowth,
+  shoveOutcome,
+  step,
+  trainingCommand,
+  wallDistance,
+  arenaShape,
+  type ChampionUnit,
+  type MatchState,
+  type Obstacle,
+  type PlayerInput,
+  type SimEvent,
+} from "./index.ts";
+import { hurt, knock } from "./combat.ts";
+import type { Ctx } from "./context.ts";
+
+const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter((e): e is Extract<SimEvent, { t: T }> => e.t === t);
+
+const table = arenas.carom;
+const side = table.pockets!.find((p) => p.z === 0 && p.x > 0)!;
+const corner = table.pockets!.find((p) => p.x > 0 && p.z > 0)!;
+
+interface Scene {
+  state: MatchState;
+  a: ChampionUnit;
+  b: ChampionUnit;
+  input: PlayerInput;
+  ctx: Ctx;
+  run(seconds: number): SimEvent[];
+}
+
+/** A duel on the Carom table between two humans (Grakk and Pyra), already past the countdown, companions away. */
+function scene(): Scene {
+  const state = createMatch({
+    seed: 9,
+    mode: "duel",
+    arena: "carom",
+    players: [
+      { champion: "grakk", controller: "human" },
+      { champion: "pyra", controller: "human" },
+    ],
+  });
+  const input = emptyInput();
+  const s: Scene = {
+    state,
+    a: championOfTeam(state, 0),
+    b: championOfTeam(state, 1),
+    input,
+    ctx: { state, events: [], rng: createRng(1), dt: TICK_DT },
+    run(seconds) {
+      const out: SimEvent[] = [];
+      for (let i = 0, n = Math.round(seconds / TICK_DT); i < n; i++) out.push(...step(state, [input, emptyInput()]));
+      return out;
+    },
+  };
+  for (const u of state.units) if (u.kind === "companion") u.respawn = 1e9;
+  s.run(rules.countdown + TICK_DT);
+  expect(state.phase).toBe("fight");
+  return s;
+}
+
+const place = (u: ChampionUnit, x: number, z: number) => {
+  u.x = x;
+  u.z = z;
+  u.mvx = u.mvz = 0;
+};
+
+const balls = (s: Scene): Obstacle[] => s.state.obstacles.filter((o) => o.kind === "ball");
+/** Takes every ball off the table but `keep`, so a test sees only the ones it is about. */
+const only = (s: Scene, ...keep: Obstacle[]) => {
+  for (const o of balls(s)) if (!keep.includes(o)) o.alive = false;
+};
+
+describe("the Carom table's layout", () => {
+  it("is a square fought by the carom rules, with pockets in the corners and in the east and west cushions", () => {
+    expect(table.ruleset).toBe("carom");
+    expect(table.shape).toEqual({ kind: "polygon", sides: 4, apothem: expect.any(Number) });
+    expect(table.pockets).toHaveLength(6);
+    for (const p of table.pockets!) {
+      // In point-symmetric pairs, like everything on an arena.
+      expect(table.pockets!.some((q) => q.radius === p.radius && Math.abs(q.x + p.x) < 1e-9 && Math.abs(q.z + p.z) < 1e-9)).toBe(true);
+    }
+    // No orb, no dais, no shards: the balls are the objective.
+    expect(table.orbDais).toBeUndefined();
+    expect(table.shards).toHaveLength(0);
+  });
+
+  it("swallows a body pinned in a corner or against the middle of a side cushion", () => {
+    const s = scene();
+    const shape = arenaShape(s.state);
+    // Where a body's centre stops against the cushions: arena.wallMargin inside them.
+    const stop = (shape.kind === "polygon" ? shape.apothem : 0) - arena.wallMargin;
+    expect(pocketAt(s.state, stop, stop)).toBe(corner);
+    expect(pocketAt(s.state, stop, 0)).toBe(side);
+    // The spawns are well clear of every pocket.
+    for (const sp of table.spawns!) for (const p of table.pockets!) expect(Math.hypot(sp.x - p.x, sp.z - p.z)).toBeGreaterThan(p.radius + 6);
+  });
+
+  it("racks its balls at the start of every round: a heavy one in the middle and light ones round it, all inside the cushions", () => {
+    const s = scene();
+    const bs = balls(s);
+    expect(bs.filter((o) => o.ball === "heavy").length).toBeGreaterThan(0);
+    expect(bs.filter((o) => o.ball === "light").length).toBeGreaterThan(0);
+    expect(bs.find((o) => o.x === 0 && o.z === 0)?.ball).toBe("heavy");
+    for (const o of bs) {
+      expect(o.radius).toBe(rules.carom.balls[o.ball!].radius);
+      expect(wallDistance(arenaShape(s.state), o.x, o.z).distance).toBeGreaterThan(o.radius);
+      expect(pocketAt(s.state, o.x, o.z)).toBeNull();
+    }
+  });
+
+  it("has no orb", () => {
+    const s = scene();
+    s.run(arena.orb.spawnAt + 1);
+    expect(s.state.orb.alive).toBe(false);
+  });
+});
+
+describe("the carom rules", () => {
+  it("a direct hit deals nothing, an impact deals all of it", () => {
+    const { a, b, ctx } = scene();
+    const hp = b.hp;
+    // A direct hit still lands (whatever it carries goes on), but takes nothing off.
+    expect(hurt(ctx, b, 30, a)).toBe(true);
+    expect(b.hp).toBe(hp);
+    // A slam, a ram, a blast: an impact (a blow that is not a direct hit).
+    hurt(ctx, b, 30, a, { dot: true, blow: true });
+    expect(b.hp).toBe(hp - 30);
+    // A burn or a zone tick is not an impact either.
+    hurt(ctx, b, 30, null, { dot: true });
+    expect(b.hp).toBe(hp - 30);
+  });
+
+  it("damage does not kill: a champion with no health left is shoved the furthest", () => {
+    const { a, b, ctx, state } = scene();
+    expect(shoveGrowth(state, b)).toBe(1);
+    knock(ctx, b, 1, 0, 2, 0.2, a);
+    const full = Math.hypot(b.forced!.vx, b.forced!.vz);
+    b.forced = null;
+    hurt(ctx, b, b.maxHp * 10, a, { dot: true, blow: true });
+    expect(b.hp).toBe(0);
+    expect(b.dead).toBe(false);
+    expect(shoveGrowth(state, b)).toBeCloseTo(1 + rules.carom.knockbackGrowth, 9);
+    knock(ctx, b, 1, 0, 2, 0.2, a);
+    expect(Math.hypot(b.forced!.vx, b.forced!.vz)).toBeCloseTo(full * (1 + rules.carom.knockbackGrowth), 6);
+  });
+
+  it("a champion shoved into a pocket falls in and loses the round for its team", () => {
+    const s = scene();
+    only(s);
+    place(s.b, side.x - side.radius - 1.5, 0);
+    knock(s.ctx, s.b, 1, 0, 4, 0.2, s.a);
+    const events = s.run(0.5);
+    const fall = of(events, "pocket");
+    expect(fall).toHaveLength(1);
+    expect(fall[0]).toMatchObject({ unit: s.b.id, by: s.a.id });
+    expect(s.b.dead).toBe(true);
+    expect(of(events, "roundEnd")[0]?.winner).toBe(0);
+  });
+
+  it("nobody walks into a pocket: a champion running at one stops at its lip", () => {
+    const s = scene();
+    only(s);
+    place(s.a, corner.x - 4, corner.z - 4);
+    s.input.move = { x: Math.SQRT1_2, z: Math.SQRT1_2 };
+    s.run(2);
+    expect(s.a.dead).toBe(false);
+    expect(Math.hypot(s.a.x - corner.x, s.a.z - corner.z)).toBeGreaterThanOrEqual(corner.radius - 1e-6);
+    // ...where the bot's forecast and a nudge both see the pocket right behind it.
+    expect(shoveOutcome(s.state, s.a, Math.SQRT1_2, Math.SQRT1_2, 1).pocket).toBe(true);
+  });
+
+  it("widens the pockets once sudden death starts, in place of the shrinking zone", () => {
+    const s = scene();
+    only(s);
+    expect(pocketRadius(s.state, side)).toBe(side.radius);
+    // Both champions out of the way, where a zone would have burnt them by now.
+    place(s.a, -12, 12);
+    place(s.b, 12, -12);
+    const hp = [s.a.hp, s.b.hp];
+    const events = s.run(arena.suddenDeath.startAt + 10);
+    expect(of(events, "suddenDeath")).toHaveLength(1);
+    expect(pocketRadius(s.state, side)).toBeCloseTo(side.radius + 10 * rules.carom.pocketGrowth.rate, 1);
+    expect([s.a.hp, s.b.hp]).toEqual(hp);
+    s.run(60);
+    expect(pocketRadius(s.state, side)).toBeCloseTo(side.radius + rules.carom.pocketGrowth.max, 9);
+  });
+
+  it("are off on the training range's lab, which is not the table", () => {
+    const state = createMatch({ seed: 1, mode: "training", arena: "carom", players: [{ champion: "grakk", controller: "human" }, { champion: "dummy", controller: "dummy" }] });
+    expect(pocketsOf(state)).toHaveLength(6);
+    trainingCommand(state, { t: "toggleLab" });
+    expect(pocketsOf(state)).toHaveLength(0);
+    expect(state.obstacles.some((o) => o.kind === "ball")).toBe(false);
+  });
+});
+
+describe("the balls", () => {
+  it("roll far, bounce off the cushion and keep most of their speed", () => {
+    const s = scene();
+    const ball = balls(s).find((o) => o.ball === "light")!;
+    only(s, ball);
+    place(s.a, -10, 10);
+    place(s.b, 10, -10);
+    ball.x = 0;
+    ball.z = -3;
+    ball.vx = 0;
+    ball.vz = -10;
+    let bumped = false;
+    for (let i = 0; i < 120 && !bumped; i++) bumped = of(s.run(TICK_DT), "crateBump").length > 0;
+    // A crate thrown as fast would have stopped within 4 m; the ball has run 10 m to the cushion.
+    expect(bumped).toBe(true);
+    // Off the south cushion, now rolling north with most of the speed it came in at.
+    const incoming = Math.sqrt(10 ** 2 - 2 * rules.carom.balls.light.friction * Math.abs(ball.z + 3));
+    expect(ball.vz).toBeGreaterThan(incoming * rules.carom.balls.light.bounce * 0.9);
+  });
+
+  it("knock each other on: a light ball into a resting heavy one sends it off and comes back", () => {
+    const s = scene();
+    const light = balls(s).find((o) => o.ball === "light")!;
+    const heavy = balls(s).find((o) => o.ball === "heavy")!;
+    only(s, light, heavy);
+    heavy.x = 0;
+    heavy.z = 0;
+    light.x = 0;
+    light.z = 3;
+    light.vx = 0;
+    light.vz = -10;
+    light.pusher = s.a.id;
+    light.pusherTeam = s.a.team;
+    s.run(0.4);
+    expect(heavy.vz).toBeLessThan(0);
+    // Lighter than what it hit: it bounces back.
+    expect(light.vz).toBeGreaterThan(0);
+    // The heavy ball rolls on as the shooter's.
+    expect(heavy.pusher).toBe(s.a.id);
+  });
+
+  it("ram an enemy of whoever moved them, harder the faster they go", () => {
+    const hitAt = (speed: number): number => {
+      const s = scene();
+      const ball = balls(s).find((o) => o.ball === "heavy")!;
+      only(s, ball);
+      place(s.b, 0, 0);
+      ball.x = 0;
+      ball.z = 2.5;
+      ball.vx = 0;
+      ball.vz = -speed;
+      ball.pusher = s.a.id;
+      ball.pusherTeam = s.a.team;
+      const hp = s.b.hp;
+      const events = s.run(0.3);
+      expect(of(events, "crateHit").length).toBe(1);
+      return hp - s.b.hp;
+    };
+    const slow = hitAt(6);
+    const fast = hitAt(12);
+    expect(slow).toBeGreaterThan(0);
+    expect(fast).toBeGreaterThan(slow * 1.5);
+  });
+
+  it("drop into a pocket: energy to the shooter, and back on their spot a while later", () => {
+    const s = scene();
+    const ball = balls(s).find((o) => o.ball === "light")!;
+    only(s, ball);
+    const home = { x: ball.x, z: ball.z };
+    ball.x = side.x - 4;
+    ball.z = 0;
+    ball.vx = 10;
+    ball.vz = 0;
+    ball.pusher = s.a.id;
+    ball.pusherTeam = s.a.team;
+    const energy = s.a.energy;
+    const events = s.run(1);
+    expect(of(events, "potted")).toEqual([expect.objectContaining({ id: ball.id, by: s.a.id })]);
+    expect(ball.alive).toBe(false);
+    expect(s.a.energy).toBe(Math.min(rules.energy.max, energy + rules.carom.ballEnergy));
+    const back = s.run(rules.carom.ballRespawn);
+    expect(of(back, "ballBack")).toHaveLength(1);
+    expect(ball.alive).toBe(true);
+    expect({ x: ball.x, z: ball.z }).toEqual(home);
+  });
+
+  it("are sent off by any blow, a basic attack that pushes no crate included", () => {
+    const s = scene();
+    const ball = balls(s).find((o) => o.ball === "light")!;
+    only(s, ball);
+    // Grakk's Cleave pushes no crate; on the table it is a cue all the same.
+    place(s.a, 0, 3);
+    s.a.face = Math.PI;
+    ball.x = 0;
+    ball.z = 1.5;
+    s.input.aim = { x: 0, z: -5 };
+    s.input.press = ["primary"];
+    s.run(TICK_DT);
+    s.input.press = [];
+    s.run(0.4);
+    expect(ball.vz).toBeLessThan(-rules.carom.cueSpeed / 2);
+    expect(ball.pusher).toBe(s.a.id);
+  });
+
+  it("take the speed of a body thrown into them", () => {
+    const s = scene();
+    const ball = balls(s).find((o) => o.ball === "light")!;
+    only(s, ball);
+    place(s.b, 0, 2);
+    ball.x = 0;
+    ball.z = 0;
+    knock(s.ctx, s.b, 0, -1, 3, 0.2, s.a);
+    const events = s.run(0.2);
+    expect(of(events, "slam").length).toBe(1);
+    expect(ball.vz).toBeLessThan(-rules.carom.cueSpeed / 2);
+    expect(ball.pusher).toBe(s.a.id);
+  });
+});

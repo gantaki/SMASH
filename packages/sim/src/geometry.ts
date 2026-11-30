@@ -2,6 +2,7 @@
 
 import { arena } from "@smash/content";
 import { clamp, type Vec2 } from "./math.ts";
+import { keepOutOfPockets, pocketAt } from "./carom.ts";
 import { wallPenetration } from "./floor.ts";
 import type { MatchState, Obstacle } from "./state.ts";
 
@@ -169,15 +170,21 @@ export function wallBehind(state: MatchState, from: Vec2, target: Vec2, dist: nu
   const px = target.x + (dx / d) * dist;
   const pz = target.z + (dz / d) * dist;
   if (wallPenetration(state, px, pz, 1.2)) return true;
+  // A pocket where it would land is better still than a wall (carom.ts).
+  if (pocketAt(state, px, pz)) return true;
   if (state.obstacles.some((o) => o.alive && obstacleDistance(o, px, pz) < 0.8)) return true;
   return state.units.some(
     (u) => u.kind === "companion" && !u.dead && u.mode === "cover" && pointSegmentDistance(u.x, u.z, target.x, target.z, px, pz) < u.radius + 0.8,
   );
 }
 
-/** True if a circle at (x, z) overlaps a solid obstacle, the orb, a resting cover companion, or the arena wall. */
+/**
+ * True if a circle at (x, z) overlaps a solid obstacle, the orb, a resting cover companion, or the arena wall, or its
+ * centre is over a pocket (nobody walks into one).
+ */
 export function hitsSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number }): boolean {
   if (wallPenetration(state, x, z, arena.wallMargin)) return true;
+  if (pocketAt(state, x, z)) return true;
   for (const o of state.obstacles) {
     if (opts?.skipLow && !tall(o)) continue;
     if (obstaclePenetration(o, x, z, radius)) return true;
@@ -191,7 +198,7 @@ export function hitsSolid(state: MatchState, x: number, z: number, radius: numbe
   return false;
 }
 
-/** Pushes a circle out of obstacles, the orb, resting cover companions, and the arena wall. */
+/** Pushes a circle out of obstacles, the orb, resting cover companions and the arena wall, and its centre out of pockets. */
 export function resolveSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number }): Vec2 {
   for (const o of state.obstacles) {
     if (opts?.skipLow && !tall(o)) continue;
@@ -228,5 +235,6 @@ export function resolveSolid(state: MatchState, x: number, z: number, radius: nu
     x += wall.nx * wall.depth;
     z += wall.nz * wall.depth;
   }
-  return { x, z };
+  // Last: a pocket's lip lies inside the wall, so this stays where the wall put it.
+  return keepOutOfPockets(state, x, z);
 }

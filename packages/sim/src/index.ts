@@ -33,8 +33,9 @@ export {
 } from "./status.ts";
 export { blocker, clearLine, hitsSolid, obstacleDistance, obstaclePenetration, polylineDistance, reach, resolveSolid, tall, wallBehind } from "./geometry.ts";
 export { blocksSight, eyeSees, hiddenInGrass, pointVisibleTo, sightLine, veiledFrom, visibleTo, watchers } from "./vision.ts";
-export { arenaOf, arenaShape, floorTiles, spawnsOf, spikedWall, tileAt, wallCorners, wallDistance, wallInradius, wallReach, type FloorTile, type WallDistance } from "./floor.ts";
+export { arenaOf, arenaShape, caromOn, floorTiles, spawnsOf, spikedWall, tileAt, wallCorners, wallDistance, wallInradius, wallReach, type FloorTile, type WallDistance } from "./floor.ts";
 export { daisRadius, labOn, layoutIdOf, padsOf, portalsOf, surfaceAt, surfaceOfTile, tileFlow, type LayoutId } from "./surfaces.ts";
 export { centerHold, centerIncome, shardUseful, type CenterHold } from "./objectives.ts";
-export { shoveOutcome, type ShoveOutcome } from "./preview.ts";
+export { shoveOutcome, shovePays, type ShoveOutcome } from "./preview.ts";
+export { keepOutOfPockets, pocketAt, pocketRadius, pocketsOf, shoveGrowth } from "./carom.ts";
 export { runBotMatch, type BotMatchOptions, type MatchResult } from "./headless.ts";

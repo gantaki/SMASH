@@ -2,6 +2,7 @@
 // mirrors are knock() and moveForced() in combat.ts. Bots ask it whether a shove would end in something solid.
 
 import { arena, getChampion } from "@smash/content";
+import { pocketAt, shoveGrowth } from "./carom.ts";
 import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import type { MatchState, Unit } from "./state.ts";
@@ -16,7 +17,12 @@ export interface ShoveOutcome {
   z: number;
   /** It runs into something solid on the way: an obstacle, a companion lying as cover, the arena wall. */
   slam: boolean;
+  /** It goes over a pocket of the Carom table on the way, and the body falls in (carom.ts). */
+  pocket: boolean;
 }
+
+/** The shove ends in something that pays off: a slam, or a fall into a pocket. */
+export const shovePays = (o: ShoveOutcome): boolean => o.slam || o.pocket;
 
 /**
  * Where a shove of `distance` meters along (nx, nz) would take `t` as things stand. As in knock(): the distance is
@@ -26,7 +32,7 @@ export interface ShoveOutcome {
  */
 export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number, distance: number, carried = false, limit = Infinity): ShoveOutcome {
   const weight = t.kind === "champion" && !carried ? getChampion(t.champion).stats.weight : 1;
-  const total = Math.min(carried ? distance : (distance / weight) * surfaceAt(state, t.x, t.z).knockback, limit);
+  const total = Math.min(carried ? distance : (distance / weight) * surfaceAt(state, t.x, t.z).knockback * shoveGrowth(state, t), limit);
   let x = t.x;
   let z = t.z;
   const portals = portalsOf(state);
@@ -49,16 +55,17 @@ export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number,
       break;
     }
     inPortal = inside;
+    if (pocketAt(state, x, z)) return { x, z, slam: false, pocket: true };
     for (const o of state.obstacles) {
       const pen = obstaclePenetration(o, x, z, t.radius);
-      if (pen) return { x: x + pen.nx * pen.depth, z: z + pen.nz * pen.depth, slam: o.kind !== "bumper" };
+      if (pen) return { x: x + pen.nx * pen.depth, z: z + pen.nz * pen.depth, slam: o.kind !== "bumper", pocket: false };
     }
     for (const c of state.units) {
       if (c.kind !== "companion" || c.dead || c.mode !== "cover" || c === t) continue;
-      if (Math.hypot(x - c.x, z - c.z) < t.radius + c.radius) return { x, z, slam: true };
+      if (Math.hypot(x - c.x, z - c.z) < t.radius + c.radius) return { x, z, slam: true, pocket: false };
     }
     const wall = wallPenetration(state, x, z, arena.wallMargin);
-    if (wall) return { x: x + wall.nx * wall.depth, z: z + wall.nz * wall.depth, slam: true };
+    if (wall) return { x: x + wall.nx * wall.depth, z: z + wall.nz * wall.depth, slam: true, pocket: false };
   }
-  return { x, z, slam: false };
+  return { x, z, slam: false, pocket: false };
 }

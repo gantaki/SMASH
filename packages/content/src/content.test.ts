@@ -389,7 +389,7 @@ describe("arena", () => {
 
   it("is shaped by concrete walls, with room to walk between structures and clear spawns", () => {
     const { obstacles, spawns, spawnSpread, radius } = arena;
-    const reach = (o: (typeof obstacles)[number]) => ("radius" in o ? o.radius : Math.hypot(o.halfWidth, o.halfDepth));
+    const reach = (o: (typeof obstacles)[number]) => (o.kind === "ball" ? rules.carom.balls[o.weight].radius : "radius" in o ? o.radius : Math.hypot(o.halfWidth, o.halfDepth));
     const widest = Math.max(...playableChampions.map((c) => c.stats.radius)) * 2;
     const concrete = obstacles.filter((o) => o.kind === "concrete");
     expect(concrete.length).toBeGreaterThanOrEqual(4);

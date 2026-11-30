@@ -11,6 +11,7 @@ import {
   type Ability,
   type AbilitySlot,
   type ArenaId,
+  type BallWeight,
   type BotDifficulty,
   type CompanionInteraction,
   type MagazineSpec,
@@ -374,8 +375,11 @@ export interface HazardZone {
 
 export interface Obstacle {
   id: number;
-  /** "wall": raised by an ability, stands for `temp` seconds. "bumper" and "spikes": the mechanics lab. */
-  kind: "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes";
+  /**
+   * "wall": raised by an ability, stands for `temp` seconds. "bumper" and "spikes": the mechanics lab. "ball": a
+   * billiard ball of the Carom table (ObstacleDef "ball"); it slides as a crate does (`slides`).
+   */
+  kind: "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes" | "ball";
   shape: "circle" | "box";
   x: number;
   z: number;
@@ -404,7 +408,14 @@ export interface Obstacle {
   explosive: boolean;
   fuse: number;
   inPortal: boolean;
+  /** A ball: which one (rules.carom.balls); null for anything else. */
+  ball: BallWeight | null;
+  /** A potted ball: seconds before it is back on its spot (-1 = on the table). */
+  back: number;
 }
+
+/** What slides when it is knocked: crates (and barrels) and the balls of the Carom table. */
+export const slides = (o: Obstacle): boolean => o.kind === "crate" || o.kind === "ball";
 
 /** A Colosseum: while it stands, slams inside its radius hit harder. */
 export interface ArenaZone {
@@ -670,8 +681,11 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
       explosive: o.kind === "crate" && !!o.explosive,
       fuse: -1,
       inPortal: false,
+      ball: o.kind === "ball" ? o.weight : null,
+      back: -1,
     };
-    if (box) {
+    if (o.kind === "ball") base.radius = rules.carom.balls[o.weight].radius;
+    else if (box) {
       base.halfWidth = o.halfWidth;
       base.halfDepth = o.halfDepth;
       base.rot = o.rotDeg * DEG;
@@ -783,6 +797,7 @@ export function startRound(state: MatchState): void {
     o.pusherTeam = -1;
     o.fuse = -1;
     o.inPortal = false;
+    o.back = -1;
     o.spin = (o.homeX * 7 + o.homeZ * 3) % (Math.PI * 2);
   }
   state.orb.alive = false;

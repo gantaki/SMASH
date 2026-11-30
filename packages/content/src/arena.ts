@@ -117,6 +117,43 @@ export const rules: MatchRules = {
     hit: { damage: 10, knockback: { distance: 3, duration: 0.2 } },
     keepAfterHit: 0.3,
   },
+  carom: {
+    // Only impacts hurt on the Carom table: an ability is a cue, not a weapon.
+    directDamage: 0,
+    knockbackGrowth: 1.5,
+    pocketGrowth: { rate: 0.06, max: 1.2 },
+    ballEnergy: 15,
+    ballRespawn: 6,
+    bodyTransfer: 0.6,
+    maxSpeed: 20,
+    cueSpeed: 9,
+    restitution: 0.92,
+    bumperBoost: 5,
+    balls: {
+      light: {
+        radius: 0.55,
+        mass: 0.6,
+        friction: 2.5,
+        bounce: 0.85,
+        hitSpeed: 3,
+        hit: { damage: 8, knockback: { distance: 2.5, duration: 0.18 } },
+        refSpeed: 8,
+        maxScale: 2,
+        keepAfterHit: 0.4,
+      },
+      heavy: {
+        radius: 0.9,
+        mass: 2,
+        friction: 4,
+        bounce: 0.7,
+        hitSpeed: 2.5,
+        hit: { damage: 14, knockback: { distance: 4, duration: 0.22 } },
+        refSpeed: 6,
+        maxScale: 2,
+        keepAfterHit: 0.6,
+      },
+    },
+  },
   rifts: {
     halfWidth: 0.7,
     // A longer rest than a blast's cooldown: the fire is a place to be thrown into, not a wall across the arena.

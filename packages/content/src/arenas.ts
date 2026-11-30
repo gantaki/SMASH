@@ -4,7 +4,7 @@
 // Layouts are point-symmetric about the centre, so neither team is favoured (content.test.ts checks it).
 
 import { arena, rules } from "./arena.ts";
-import type { ArenaLayout, Vec2Data } from "./types.ts";
+import type { ArenaLayout, ObstacleDef, Vec2Data } from "./types.ts";
 
 /** The original arena: sandstone, six concrete walls with fog of war behind them, the orb in the open middle. */
 const classic: ArenaLayout = {
@@ -160,8 +160,72 @@ const frost: ArenaLayout = {
   ],
 };
 
+/** The Carom table: a square, this far from the centre to each cushion (28 m across, smaller than the round arenas). */
+const CAROM_APOTHEM = 14;
+const CAROM_SPAWN = 10.5;
+/** A corner pocket's centre lies this far out along both axes: a body pinned in the corner is inside it. */
+const CAROM_CORNER = 12.9;
+const CAROM_CORNER_RADIUS = 1.7;
+/** A side pocket's centre: in the middle of the east and west cushions, just inside the line a body stops on. */
+const CAROM_SIDE = 13.5;
+const CAROM_SIDE_RADIUS = 1.5;
+/** The rack in the middle: the heavy ball, and six light ones round it this far out. */
+const CAROM_RACK = 1.75;
+const rack: ObstacleDef[] = [0, 60, 120, 180, 240, 300].map((deg) => ({
+  kind: "ball",
+  // Rounded, so that a ball and its mirror image are the same numbers with the signs turned.
+  x: Math.round(Math.sin(deg * DEG) * CAROM_RACK * 1000) / 1000,
+  z: Math.round(Math.cos(deg * DEG) * CAROM_RACK * 1000) / 1000,
+  weight: "light",
+}));
+
+/**
+ * The Carom table (ADR 0019): the experimental ruleset of billiards and pinball. **Only impacts hurt** (a slam, a ball,
+ * a blast), health is how far a shove carries you, and the way out of a round is one of the six pockets.
+ *
+ *   - A square of felt, 14 m to each cushion; pockets in the four corners and in the middle of the east and west
+ *     cushions. They widen once sudden death starts, in place of the shrinking zone.
+ *   - The rack in the middle (a heavy ball and six light ones round it), a heavy ball in front of each side pocket.
+ *   - Four bumpers between the middle and the corners: they kick a ball on faster.
+ *   - No orb, no dais, no shards: the balls are the objective.
+ */
+const carom: ArenaLayout = {
+  name: "Carom Table",
+  description: "Experimental rules: abilities only shove, only impacts hurt, and the way out of a round is a pocket. Knock the balls, bank the shots.",
+  shape: { kind: "polygon", sides: 4, apothem: CAROM_APOTHEM },
+  ruleset: "carom",
+  spawns: [
+    { x: 0, z: CAROM_SPAWN },
+    { x: 0, z: -CAROM_SPAWN },
+  ],
+  floor: "felt",
+  surfaces: [],
+  obstacles: [
+    { kind: "ball", x: 0, z: 0, weight: "heavy" },
+    ...rack,
+    { kind: "ball", x: 7, z: 0, weight: "heavy" },
+    { kind: "ball", x: -7, z: 0, weight: "heavy" },
+    { kind: "bumper", x: 7.5, z: 7, radius: 0.8 },
+    { kind: "bumper", x: -7.5, z: -7, radius: 0.8 },
+    { kind: "bumper", x: -7.5, z: 7, radius: 0.8 },
+    { kind: "bumper", x: 7.5, z: -7, radius: 0.8 },
+  ],
+  pockets: [
+    { x: CAROM_CORNER, z: CAROM_CORNER, radius: CAROM_CORNER_RADIUS },
+    { x: -CAROM_CORNER, z: -CAROM_CORNER, radius: CAROM_CORNER_RADIUS },
+    { x: -CAROM_CORNER, z: CAROM_CORNER, radius: CAROM_CORNER_RADIUS },
+    { x: CAROM_CORNER, z: -CAROM_CORNER, radius: CAROM_CORNER_RADIUS },
+    { x: CAROM_SIDE, z: 0, radius: CAROM_SIDE_RADIUS },
+    { x: -CAROM_SIDE, z: 0, radius: CAROM_SIDE_RADIUS },
+  ],
+  portals: [],
+  pads: [],
+  rifts: [],
+  shards: [],
+};
+
 /** Register a new arena here; the menu, the sim and the renderer pick it up from this map. */
-export const arenas = { classic, forge, frost } satisfies Record<string, ArenaLayout>;
+export const arenas = { classic, forge, frost, carom } satisfies Record<string, ArenaLayout>;
 
 export type ArenaId = keyof typeof arenas;
 

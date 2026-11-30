@@ -8,7 +8,7 @@ import type { StatusEndReason } from "./status.ts";
 /** A status effect (statuses.ts), or "brace", reported when a champion braces (an action, not a status). */
 export type StatusKind = StatusId | "brace";
 
-export type ObstacleKind = "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes";
+export type ObstacleKind = "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes" | "ball";
 
 export type ProjectileEndReason = "hit" | "blocked" | "swallowed" | "expired" | "split" | "hook";
 
@@ -142,6 +142,12 @@ export type SimEvent =
   | { t: "dashHit"; unit: number; target: number; abilityId: string }
   | { t: "crateBump"; id: number; x: number; z: number }
   | { t: "crateHit"; id: number; target: number; x: number; z: number }
+  /** A body shoved or pulled into a pocket of the Carom table (rules.carom): out of the round. `by`: the champion credited, or -1. */
+  | { t: "pocket"; unit: number; by: number; x: number; z: number }
+  /** A ball rolled into a pocket (`x, z`: the pocket); `by` is the champion credited (rules.carom.ballEnergy), or -1. */
+  | { t: "potted"; id: number; by: number; x: number; z: number }
+  /** A potted ball is back on its spot. */
+  | { t: "ballBack"; id: number; x: number; z: number }
   | { t: "orbSpawn" }
   | { t: "orbBreak"; by: number; heal: number; energy: number; x: number; z: number }
   /** The orb was shoved or pulled: it slides off from (x, z) at this velocity. */

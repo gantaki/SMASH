@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { arena, rules } from "@smash/content";
-import { arenaShape, wallReach, type MatchState, type Obstacle } from "@smash/sim";
+import { arenaShape, caromOn, pocketRadius, pocketsOf, slides, wallReach, type MatchState, type Obstacle } from "@smash/sim";
 import { FLOOR_DEPTH, Floor } from "./Floor.ts";
 import { LabView } from "./Lab.ts";
 import { OrbClock } from "./OrbClock.ts";
@@ -28,6 +28,14 @@ interface ObstacleView {
   mat?: THREE.MeshToonMaterial;
   rise: number;
   hit: number;
+  /** A ball: the sphere that turns as it rolls, and where it was drawn last frame (it turns by the distance since). */
+  ball?: { mesh: THREE.Mesh; x: number; z: number };
+}
+
+/** A pocket of the Carom table as drawn: a hole in the felt with a rail round its mouth, scaled as it widens. */
+interface PocketView {
+  group: THREE.Group;
+  radius: number;
 }
 
 const FIRE_A = rgb("#ffb84d");
@@ -72,6 +80,14 @@ const ORB_SNAP = 3;
 const ABYSS_DEPTH = 70;
 /** Distance from the arena to the stands: the width of the chasm. */
 const CHASM = 7.6;
+/** The balls of the Carom table: an ivory light ball with an amber band, a charcoal heavy one with ivory spots. */
+const BALL_IVORY = "#efe6d0";
+const BALL_BAND = "#d39a3a";
+const BALL_DARK = "#2e2c33";
+/** A pocket: the dark of the hole, and the worn brass round its mouth. */
+const POCKET_HOLE = 0x0c0806;
+const POCKET_RIM = 0x9a7a44;
+const POCKET_RIM_WIDTH = 0.18;
 
 /** A toon material that can glow (a bumper's band, a lit powder barrel). */
 function glowing(color: THREE.ColorRepresentation, emissive: THREE.ColorRepresentation, intensity: number): THREE.MeshToonMaterial {
@@ -151,6 +167,9 @@ export class World {
   private readonly ink = keep(inkMaterial(ENV_INK));
   private woodTex!: THREE.CanvasTexture;
   private crateTex!: THREE.CanvasTexture;
+  private lightBallTex!: THREE.CanvasTexture;
+  private heavyBallTex!: THREE.CanvasTexture;
+  private readonly pockets: PocketView[] = [];
   private readonly orb = new THREE.Group();
   /** Lit by `flashOrb`: the model's materials once it has loaded, the placeholder's until then. */
   private orbMats: THREE.MeshToonMaterial[] = [];
@@ -228,7 +247,39 @@ export class World {
       g.stroke();
     });
 
+    // Laid over a sphere's UVs: u round the equator, v from pole to pole.
+    this.lightBallTex = canvasTexture(256, 128, (g, w, h) => {
+      g.fillStyle = BALL_IVORY;
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = BALL_BAND;
+      g.fillRect(0, h * 0.36, w, h * 0.28);
+    });
+    this.heavyBallTex = canvasTexture(256, 128, (g, w, h) => {
+      g.fillStyle = BALL_DARK;
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = BALL_IVORY;
+      for (const x of [w * 0.25, w * 0.75]) {
+        g.beginPath();
+        g.ellipse(x, h / 2, w * 0.09, h * 0.18, 0, 0, TAU);
+        g.fill();
+      }
+    });
+
     for (const o of state.obstacles) this.addObstacle(o);
+
+    // The Carom table's pockets: drawn once, at their own size; update() widens them and hides them on the lab.
+    for (const p of pocketsOf(state)) {
+      const g = new THREE.Group();
+      const hole = new THREE.Mesh(G.circle, basic(POCKET_HOLE));
+      hole.position.y = 0.02;
+      const rim = new THREE.Mesh(new THREE.RingGeometry(1, 1 + POCKET_RIM_WIDTH / p.radius, 40).rotateX(-Math.PI / 2), toon(POCKET_RIM));
+      rim.position.y = 0.03;
+      g.add(hole, rim);
+      g.position.set(p.x, 0, p.z);
+      g.scale.setScalar(p.radius);
+      add(g);
+      this.pockets.push({ group: g, radius: p.radius });
+    }
 
     for (let k = 0; k < 4; k++) {
       const a = TAU / 8 + (k * TAU) / 4;
@@ -258,6 +309,8 @@ export class World {
     const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.2, 0.18, 24), toon(PEDESTAL));
     pedestal.position.y = 0.09;
     pedestal.receiveShadow = true;
+    // The orb's pedestal: none on the Carom table, which has no orb.
+    this.pedestal.visible = !caromOn(state);
     addInk(pedestal, ink, true);
     const pr = new THREE.Mesh(G.ring, basic(ORB_LIGHT, 0.9));
     pr.scale.setScalar(0.85);
@@ -409,6 +462,11 @@ export class World {
       }
       g.rotation.y = -o.rot;
       view.mat = mat;
+    } else if (o.kind === "ball") {
+      const mat = toon(0xffffff, o.ball === "heavy" ? this.heavyBallTex : this.lightBallTex);
+      const mesh = part(new THREE.SphereGeometry(o.radius, 24, 16), mat, o.radius);
+      view.mat = mat;
+      view.ball = { mesh, x: o.x, z: o.z };
     } else if (o.explosive) {
       // Powder barrel: red, banded, with a fuse on top that lights when it is broken.
       const mat = glowing(0xc0392b, 0xff5a1f, 0);
@@ -457,6 +515,20 @@ export class World {
       // How much health is left, for what has any (crates, wooden barriers, raised walls); stone and concrete never wear.
       const k = o.maxHp > 0 ? Math.max(0, o.hp / o.maxHp) : 1;
       v.hit = Math.max(0, v.hit - dt);
+      if (o.kind === "ball" && v.ball) {
+        v.group.visible = o.alive;
+        const p = pos(o);
+        // Rolls without slipping: turned about the axis across its way by the distance over its radius.
+        const dx = p.x - v.ball.x;
+        const dz = p.z - v.ball.z;
+        const d = Math.hypot(dx, dz);
+        // A jump (a pot and a respawn, a correction online) is not rolled.
+        if (d > 1e-5 && d < 2) v.ball.mesh.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dz / d, 0, -dx / d), d / o.radius));
+        v.ball.x = p.x;
+        v.ball.z = p.z;
+        v.group.position.set(p.x, 0, p.z);
+        continue;
+      }
       if (o.kind === "crate") {
         v.group.visible = o.alive;
         if (!v.group.visible) continue;
@@ -492,6 +564,13 @@ export class World {
       const sunk = o.kind === "wall" ? WALL_HEIGHT * (v.rise / WALL_RISE) : 0;
       v.group.position.set(o.x + rand(-shake, shake), -sunk, o.z + rand(-shake, shake));
     }
+    // The pockets widen once sudden death starts; the training range's lab has none.
+    const defs = pocketsOf(state);
+    this.pockets.forEach((pv, i) => {
+      const def = defs[i];
+      pv.group.visible = !!def;
+      if (def) pv.group.scale.setScalar(pocketRadius(state, def));
+    });
     // Walls that are gone (time up, broken, burst) take their models with them.
     for (const [id, v] of this.obstacles) {
       if (present.has(id)) continue;

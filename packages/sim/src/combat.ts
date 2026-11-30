@@ -1,11 +1,12 @@
 // Damage, status effects, forced movement and slams. Every hit in the game goes through hurt().
 
-import { arena, getChampion, rules, type OnHit } from "@smash/content";
+import { arena, getChampion, rules, type OnHit, type PocketDef } from "@smash/content";
+import { cueSpeed, pocketAt, shoveGrowth } from "./carom.ts";
 import type { Ctx } from "./context.ts";
-import { spikedWall, wallPenetration } from "./floor.ts";
+import { caromOn, spikedWall, wallPenetration } from "./floor.ts";
 import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { abilityOf, championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
+import { abilityOf, championById, creditOf, isAirborne, slides, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
 import {
   addBarbs,
   addMark,
@@ -113,6 +114,9 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // A weakened unit's own blows land lighter, on whatever they land. What it has already set going (a burn, a zone,
   // a slam) is not a blow of its own any more.
   if (source && !dot) damage *= damageDealt(source);
+  // On the Carom table only impacts hurt (a slam, a ram, a blast): a direct hit still lands and carries what it
+  // carries (a shove, a status), with only this share of its damage.
+  if (target !== "orb" && caromOn(state) && !(dot && opts.blow)) damage *= rules.carom.directDamage;
 
   // A touch that deals nothing (a lullaby's circle, a vigil's slowing tick) is not a blow: it wakes nobody, breaks no
   // veil, is not turned by a parry and gives nobody away. What it carries (its statuses) still lands, unless the
@@ -188,7 +192,8 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   if (credit && credit !== target) addEnergy(credit, damage * rules.energy.perDamage);
   if (target.hp <= 0) {
     target.hp = 0;
-    die(ctx, target);
+    // On the Carom table damage does not kill: it only makes the next shove carry further (carom.ts). A pocket does.
+    if (!caromOn(state)) die(ctx, target);
   }
   return true;
 }
@@ -326,7 +331,8 @@ export function knock(
   const weight = t.kind === "champion" && !carried ? getChampion(t.champion).stats.weight : 1;
   // Ice carries a shove further, mud cuts it short (the surface where the shove starts). A carry keeps pace with
   // the charge that carries it, so neither weight nor the floor changes it.
-  const d = Math.min(carried ? distance : (distance / weight) * surfaceAt(ctx.state, t.x, t.z).knockback, limit);
+  // On the Carom table a champion who has lost health is shoved further.
+  const d = Math.min(carried ? distance : (distance / weight) * surfaceAt(ctx.state, t.x, t.z).knockback * shoveGrowth(ctx.state, t), limit);
   t.forced = {
     vx: (nx * d) / duration,
     vz: (nz * d) / duration,
@@ -363,6 +369,9 @@ export function moveForced(ctx: Ctx, t: Unit): void {
   t.x += f.vx * dt;
   t.z += f.vz * dt;
   f.time -= ctx.dt;
+  // Shoved or pulled over a pocket of the Carom table: in it goes.
+  const pocket = fighting(ctx) && !isAirborne(ctx.state, t) ? pocketAt(ctx.state, t.x, t.z) : null;
+  if (pocket) return fallIntoPocket(ctx, t, pocket, f.source);
   if (f.kind === "knock") {
     for (const o of ctx.state.obstacles) {
       const pen = obstaclePenetration(o, t.x, t.z, t.radius);
@@ -418,6 +427,22 @@ function glide(ctx: Ctx, t: Unit, vx: number, vz: number): void {
   t.mvz = (vz / v) * speed;
 }
 
+/**
+ * A body falls into a pocket (rules.carom): out of the round, credited to `by` (the champion whose shove or pull put it
+ * there, -1 for nobody). A companion is killed, as if by that champion.
+ */
+export function fallIntoPocket(ctx: Ctx, t: Unit, p: PocketDef, by: number): void {
+  t.forced = null;
+  ctx.events.push({ t: "pocket", unit: t.id, by, x: t.x, z: t.z });
+  // Down the middle of the hole: the body is drawn falling from there.
+  t.x = p.x;
+  t.z = p.z;
+  if (t.kind === "champion") {
+    t.hp = 0;
+    die(ctx, t);
+  } else companionDie(ctx, t, championById(ctx.state, by));
+}
+
 /** Thrown into a bumper: no slam, it sends the body back out further, still credited to whoever threw it. */
 function bounceOffBumper(ctx: Ctx, t: Unit, nx: number, nz: number, o: Obstacle): void {
   const source = t.forced && t.forced.source >= 0 ? (unitById(ctx.state, t.forced.source) ?? null) : null;
@@ -443,6 +468,13 @@ function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | nu
   if (obstacle?.kind === "crate") {
     obstacle.vx -= nx * rules.slam.crateImpulse;
     obstacle.vz -= nz * rules.slam.crateImpulse;
+    obstacle.pusher = f.source;
+    obstacle.pusherTeam = source ? source.team : -1;
+  } else if (obstacle?.ball) {
+    // A ball takes the body's speed on, the more the lighter it is: a body is a cue too.
+    const v = Math.min(rules.carom.maxSpeed, (Math.hypot(f.vx, f.vz) * rules.carom.bodyTransfer) / rules.carom.balls[obstacle.ball].mass);
+    obstacle.vx -= nx * v;
+    obstacle.vz -= nz * v;
     obstacle.pusher = f.source;
     obstacle.pusherTeam = source ? source.team : -1;
   }
@@ -600,17 +632,18 @@ export function damageStructuresInArea(ctx: Ctx, x: number, z: number, radius: n
   }
 }
 
-/** Sends crates within `radius` flying away from a point. */
+/** Sends crates (and balls, carom.ts cueSpeed) within `radius` flying away from a point at `speed`. */
 export function pushCrates(ctx: Ctx, x: number, z: number, radius: number, speed: number, pusher: Unit): void {
   const credit = creditOf(ctx.state, pusher);
   for (const c of ctx.state.obstacles) {
-    if (c.kind !== "crate" || !c.alive) continue;
+    const v = cueSpeed(c, speed);
+    if (!slides(c) || !c.alive || v <= 0) continue;
     const dx = c.x - x;
     const dz = c.z - z;
     const d = Math.hypot(dx, dz) || 1;
     if (d >= radius + c.radius) continue;
-    c.vx = (dx / d) * speed;
-    c.vz = (dz / d) * speed;
+    c.vx = (dx / d) * v;
+    c.vz = (dz / d) * v;
     c.pusher = credit?.id ?? -1;
     c.pusherTeam = pusher.team;
   }

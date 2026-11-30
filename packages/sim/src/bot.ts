@@ -16,7 +16,7 @@ import {
 } from "@smash/content";
 import { abilityOf, canAct, companionPushOf, isReady, kitAbility } from "./abilities.ts";
 import { breakable, shoveDistance } from "./combat.ts";
-import { shoveOutcome } from "./preview.ts";
+import { shoveOutcome, shovePays } from "./preview.ts";
 import { abilityBlocked, blocked, hasStatus, statusTime } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { blocker, clearLine, obstaclePenetration, polylineDistance, wallBehind } from "./geometry.ts";
@@ -490,7 +490,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     // The blast itself: at an enemy inside the cone, eagerly with something solid behind them.
     if (d < recoil.cone.range + p.radius - 0.4) {
       const kb = recoil.cone.onHit.knockback;
-      const slam = !!kb && shoveOutcome(state, p, nx, nz, kb.distance).slam;
+      const slam = !!kb && shovePays(shoveOutcome(state, p, nx, nz, kb.distance));
       if ((slam || !sleeper) && rng.next() < D.dodge * dt * (slam ? 16 : 6)) return press(recoilSlot, p);
     }
   }
@@ -683,7 +683,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
             // the cap) to get an enemy that close off the bot.
             const blast = a.onHit.knockback;
             if (!blast || block || d > a.range - 1 || b.ammo < UNLOAD_ROUNDS) break;
-            const slam = shoveOutcome(state, p, nx, nz, shoveDistance(blast, d)).slam;
+            const slam = shovePays(shoveOutcome(state, p, nx, nz, shoveDistance(blast, d)));
             const chance = slam ? dt * 8 : d < UNLOAD_RANGE && b.energy < EX_ENERGY_CAP && !sleeper ? dt * 2 * D.rate : 0;
             if (rng.next() < chance) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
             break;
@@ -700,7 +700,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (!kb || block || d > a.range - 1) break;
           const dir = kb.toward ? -1 : 1;
           const limit = kb.toward ? Math.max(0, d - b.radius - p.radius) : Infinity;
-          if (shoveOutcome(state, p, nx * dir, nz * dir, kb.distance, false, limit).slam && rng.next() < dt * 6 * D.rate) {
+          if (shovePays(shoveOutcome(state, p, nx * dir, nz * dir, kb.distance, false, limit)) && rng.next() < dt * 6 * D.rate) {
             return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
           }
           break;
@@ -710,7 +710,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const kb = a.arrival?.onHit.knockback;
           const gap = b.radius + p.radius + EX_BLINK_GAP;
           if (!kb || blocked(b, "mobility") || d < gap + 1 || d - gap > a.maxRange) break;
-          if (shoveOutcome(state, p, nx, nz, kb.distance).slam && rng.next() < dt * 4 * D.rate) return press(slot, { x: p.x - nx * gap, z: p.z - nz * gap }, true);
+          if (shovePays(shoveOutcome(state, p, nx, nz, kb.distance)) && rng.next() < dt * 4 * D.rate) return press(slot, { x: p.x - nx * gap, z: p.z - nz * gap }, true);
           break;
         }
         case "dash": {
@@ -718,7 +718,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const base = kitAbility(b, slot);
           if (base?.kind !== "dash" || blocked(b, "mobility") || d <= base.maxRange || d > a.maxRange - 0.5) break;
           const carried = a.maxRange - d + a.carry.beyond;
-          const slam = shoveOutcome(state, p, nx, nz, carried, true).slam;
+          const slam = shovePays(shoveOutcome(state, p, nx, nz, carried, true));
           const lands = controlled || hasStatus(p, "slow");
           const chance = slam && lands ? dt * 6 : b.energy < EX_ENERGY_CAP && (slam || (lands && !sleeper)) ? dt * 1.5 * D.rate : 0;
           if (rng.next() < chance) return press(slot, { x: b.x + nx * a.maxRange, z: b.z + nz * a.maxRange }, true);
@@ -728,7 +728,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           // The ambush that throws, when the enemy stands in front of something to be thrown into.
           const kb = a.ambush?.knockback;
           if (!kb || d < 3.5 || d > 10) break;
-          if (shoveOutcome(state, p, nx, nz, kb.distance + EX_VEIL_SLACK).slam && rng.next() < dt * 1.2 * D.rate) return press(slot, p, true);
+          if (shovePays(shoveOutcome(state, p, nx, nz, kb.distance + EX_VEIL_SLACK)) && rng.next() < dt * 1.2 * D.rate) return press(slot, p, true);
           break;
         }
         default:

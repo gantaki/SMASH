@@ -11,6 +11,9 @@ import {
   obstaclePenetration,
   arenaShape,
   wallDistance,
+  caromOn,
+  pocketAt,
+  slides,
   type ChampionUnit,
   type CompanionUnit,
   type MatchState,
@@ -49,7 +52,7 @@ const CORRECTION_SMOOTH_TIME = 0.1;
 /** Below this many meters a leftover correction is dropped. */
 const CORRECTION_EPSILON = 0.001;
 /** How tall obstacles are, for ragdolls flying over or into them (matches the meshes in World.ts). */
-const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2, bumper: 1.2, spikes: 1.3 } as const;
+const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2, bumper: 1.2, spikes: 1.3, ball: 1.8 } as const;
 const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
 
 const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
@@ -284,7 +287,7 @@ export class GameView {
     this.prev.clear();
     for (const u of state.units) this.prev.set(u.id, { x: u.x, z: u.z, face: u.face });
     for (const p of state.projectiles) this.prev.set(p.id, { x: p.x, z: p.z, face: 0 });
-    for (const o of state.obstacles) if (o.kind === "crate") this.prev.set(o.id, { x: o.x, z: o.z, face: 0 });
+    for (const o of state.obstacles) if (slides(o)) this.prev.set(o.id, { x: o.x, z: o.z, face: 0 });
   }
 
   private pose = (e: { id: number; x: number; z: number; face?: number }): Pose => {
@@ -339,7 +342,7 @@ export class GameView {
     glideList(
       before.obstacles,
       after.obstacles,
-      (a, b) => a.kind === "crate" && b.kind === "crate" && a.alive && b.alive,
+      (a, b) => slides(a) && slides(b) && a.alive && b.alive,
     );
     glideList(
       before.projectiles,
@@ -407,7 +410,8 @@ export class GameView {
       const min = walled ? radius : radius - RIM.standsGap;
       return w.distance < min && (inside || w.distance < radius - RIM.standsGap) ? { nx: w.nx, nz: w.nz, depth: min - w.distance } : null;
     },
-    ground: (x, z) => wallDistance(arenaShape(this.latest), x, z).distance >= 0,
+    // A pocket of the Carom table has no floor: a body that falls in goes down it.
+    ground: (x, z) => wallDistance(arenaShape(this.latest), x, z).distance >= 0 && !pocketAt(this.latest, x, z),
     impact: (x, y, z, speed, kind) => {
       const k = Math.min(1, speed / (RAGDOLL.slamSpeed * 3));
       this.particles.emit(x, Math.max(0.2, y), z, { n: Math.round(8 + 18 * k), spd: 2 + 3 * k, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.45, drag: 3, grav: 4, jit: 0.4 });
@@ -646,7 +650,9 @@ export class GameView {
           break;
         case "phase":
           if (e.phase === "fight") {
-            this.cb.message("Fight!", 0.8, true);
+            // The Carom table is fought by its own rules (ADR 0019): said once, as the first round starts.
+            if (caromOn(state) && e.round === 1) this.cb.message("Abilities only shove: knock them into a pocket!", 2.6, true);
+            else this.cb.message("Fight!", 0.8, true);
             this.sound("round_start");
           } else if (e.phase === "countdown") {
             this.reset(state);
@@ -1358,6 +1364,26 @@ export class GameView {
           this.shakeAt(e.x, e.z, 0.3);
           this.sound("heavy_hit", e.x, e.z);
           break;
+        // ---------- the Carom table ----------
+        case "pocket": {
+          const u = unit(e.unit);
+          fx.wave(e.x, e.z, 2.2, u ? teamHex(u.team) : GOLD, 0.45, true);
+          p.emit(e.x, 0.4, e.z, { n: 40, spd: 3, up: 0.9, vy: 3, col: DUST[0], col2: DUST[1], life: 0.6, size: 0.5, drag: 2, jit: 0.6 });
+          this.shakeAt(e.x, e.z, 0.5);
+          if (u?.kind === "champion") overlay.floatText(e.x, 2.6, e.z, "Pocketed!", "#ffd28a", true);
+          break;
+        }
+        case "potted": {
+          fx.wave(e.x, e.z, 1.6, GOLD, 0.35, true);
+          p.emit(e.x, 0.3, e.z, { n: 18, spd: 2, vy: 2.5, col: rgb("#fff2c4"), col2: rgb("#b88a2e"), life: 0.45, size: 0.35, jit: 0.5 });
+          this.sound("shard_take", e.x, e.z);
+          const by = unit(e.by);
+          if (by) overlay.floatText(by.x, 2.9, by.z, `+${rules.carom.ballEnergy}`, "#ffd35a", by.id === me.id);
+          break;
+        }
+        case "ballBack":
+          fx.wave(e.x, e.z, 1, GOLD, 0.25, true);
+          break;
         case "orbSpawn":
           this.cb.message("An orb has appeared in the middle", 1.6);
           fx.wave(0, 0, 2.2, GOLD, 0.5, true);
@@ -1382,7 +1408,7 @@ export class GameView {
           break;
         }
         case "suddenDeath":
-          this.cb.message("Sudden death!", 2.2, true);
+          this.cb.message(caromOn(state) ? "Sudden death: the pockets widen!" : "Sudden death!", 2.2, true);
           this.sound("sudden_death");
           this.shake = Math.max(this.shake, 0.5);
           break;
