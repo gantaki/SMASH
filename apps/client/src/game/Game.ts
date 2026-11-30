@@ -1,10 +1,11 @@
 // One running match on the client: fixed-tick sim loop, input, and the view. Used for duels vs a bot,
-// the training range and the bot-vs-bot demo behind the menu.
+// 2v2 with bots, online rooms (a duel, or both players against two bots), the training range and the bot-vs-bot
+// demo behind the menu.
 
 import { getChampion, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId, type Tuning } from "@smash/content";
 import {
   TICK_DT,
-  championOfTeam,
+  championOfSlot,
   champions,
   createMatch,
   createTickClock,
@@ -15,12 +16,14 @@ import {
   type PlayerInput,
   type SimEvent,
   type TrainingCommand,
+  teamOfSlot,
 } from "@smash/sim";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
 import { MUSIC_IDS, MUSIC_MIX } from "../audio/manifest.ts";
 import type { VoiceDirector } from "../audio/voice/VoiceDirector.ts";
 import type { P2PRoom } from "../net/p2p.ts";
-import { GuestSession, HostSession, isKillCamPacket } from "../net/reconcile.ts";
+import type { OnlineMode } from "@smash/protocol";
+import { GuestSession, HOST_SLOT, HostSession, guestSlotOf, isKillCamPacket } from "../net/reconcile.ts";
 import { ReplayRecorder, type Replay } from "../net/replay.ts";
 import { Hud } from "./Hud.ts";
 import { killCamDuration, planKillCam, type KillCam } from "./killcam.ts";
@@ -35,6 +38,10 @@ export interface OnlineGameOptions {
   hostChampion: ChampionId;
   guestChampion: ChampionId;
   arena: ArenaId;
+  /** A duel when left out; "coop": host and guest together against `bots`. */
+  mode?: OnlineMode;
+  bots?: readonly ChampionId[];
+  difficulty?: BotDifficulty;
   room: P2PRoom;
   onOpponentLeft?: () => void;
 }
@@ -105,6 +112,8 @@ const isTextField = (t: EventTarget | null): boolean =>
 
 export class Game {
   state: MatchState;
+  /** The player slot this client plays (and watches from): 0 offline and for the host, the guest's online. */
+  private readonly viewerSlot: number;
   private readonly viewerTeam: 0 | 1;
   private readonly hostSession: HostSession | null = null;
   private readonly guestSession: GuestSession | null = null;
@@ -144,7 +153,8 @@ export class Game {
 
   constructor(private readonly opts: GameOptions) {
     const { mode } = opts;
-    this.viewerTeam = mode === "online" && opts.online?.role === "guest" ? 1 : 0;
+    this.viewerSlot = mode === "online" && opts.online?.role === "guest" ? guestSlotOf(opts.online) : HOST_SLOT;
+    this.viewerTeam = teamOfSlot(this.viewerSlot);
     if (mode === "online" && opts.online) {
       if (opts.online.role === "host") {
         this.hostSession = new HostSession(opts.online);
@@ -170,8 +180,8 @@ export class Game {
       });
     }
     this.killcamEnabled = (mode === "duel" || mode === "duel2" || mode === "online") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const me = championOfTeam(this.state, this.viewerTeam);
-    const enemy = championOfTeam(this.state, this.viewerTeam === 0 ? 1 : 0);
+    const me = championOfSlot(this.state, this.viewerSlot);
+    const enemy = champions(this.state).find((u) => u.team !== this.viewerTeam)!;
     this.hud = mode === "demo" ? null : new Hud(opts.hud, me, enemy, mode === "training", mode === "online", champions(this.state));
     if (this.hud) this.hud.onEnergyFull = () => opts.audio.play("energy_full");
     // The demo behind the menu is silent: no sounds, no voices.
@@ -179,7 +189,7 @@ export class Game {
       opts.canvas,
       opts.overlay,
       this.state,
-      this.viewerTeam,
+      this.viewerSlot,
       mode === "demo" ? null : opts.audio,
       { message: (text, seconds, big) => this.hud?.message(text, seconds, big) },
       mode === "demo" ? null : opts.voice,
@@ -413,7 +423,7 @@ export class Game {
   }
 
   private track(events: SimEvent[]): void {
-    const dummy = championOfTeam(this.state, 1);
+    const dummy = championOfSlot(this.state, 1);
     for (const e of events) {
       if (e.t === "matchEnd") {
         this.opts.audio.stopMusic(this);
@@ -556,7 +566,7 @@ export class Game {
       this.opts.onMatchEnd?.(false, [0, 0]);
       return;
     }
-    const me = championOfTeam(this.state, this.viewerTeam);
+    const me = championOfSlot(this.state, this.viewerSlot);
     const shown = this.killcam?.replaying ? this.killcam.state : this.state;
     this.view.render(shown, this.paused ? 1 : this.clock.alpha, simDt, this.time, this.aim, dt);
     this.hud?.update(this.state, me, dt, !this.menuOpen && this.exHeld);

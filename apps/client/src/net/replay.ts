@@ -4,14 +4,14 @@
 
 import { TICK_DT, step, type MatchState, type PlayerInput } from "@smash/sim";
 
-/** What each team's player held during one tick (null for bots, which decide for themselves). */
-export type InputPair = [PlayerInput | null, PlayerInput | null];
+/** What each player slot held during one tick (null for bots, which decide for themselves). */
+export type TickInputs = (PlayerInput | null)[];
 
 export interface Replay {
   /** State before the first recorded tick. */
   start: MatchState;
   /** Inputs of each recorded tick, oldest first. Stepping `start` through them reproduces the fight. */
-  inputs: InputPair[];
+  inputs: TickInputs[];
 }
 
 /** How much of the fight is replayed when a round is decided, in seconds of game time. */
@@ -25,11 +25,11 @@ const KEYFRAME_STEP = 6;
 
 /** Keeps the last REPLAY_TICKS ticks of a round. */
 export class ReplayRecorder {
-  private inputs: InputPair[] = [];
+  private inputs: TickInputs[] = [];
   private keyframes: { offset: number; state: MatchState }[] = [];
 
   /** Call before stepping the tick, with the inputs it is about to be stepped with. */
-  record(state: MatchState, inputs: InputPair): void {
+  record(state: MatchState, inputs: TickInputs): void {
     const idx = this.inputs.length;
     const lastKf = this.keyframes[this.keyframes.length - 1];
     if (!lastKf || idx - lastKf.offset >= KEYFRAME_STEP) {
@@ -75,5 +75,11 @@ export function isReplay(raw: unknown): raw is Replay {
   if (typeof raw !== "object" || raw === null) return false;
   const r = raw as { start?: unknown; inputs?: unknown };
   if (typeof r.start !== "object" || r.start === null || !Array.isArray((r.start as { units?: unknown }).units)) return false;
-  return Array.isArray(r.inputs) && r.inputs.length >= 2 && r.inputs.length <= MAX_REPLAY_TICKS && r.inputs.every((p) => Array.isArray(p) && p.length === 2);
+  // One input per player slot: two in a duel, four in 2v2.
+  return (
+    Array.isArray(r.inputs) &&
+    r.inputs.length >= 2 &&
+    r.inputs.length <= MAX_REPLAY_TICKS &&
+    r.inputs.every((p) => Array.isArray(p) && (p.length === 2 || p.length === 4))
+  );
 }

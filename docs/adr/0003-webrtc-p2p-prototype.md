@@ -1,6 +1,6 @@
 # ADR 0003: WebRTC P2P online 1v1 prototype on static Vercel
 
-- **Status:** accepted · M2 prototype
+- **Status:** accepted · M2 prototype · extended by ADR 0017 (co-op against bots: players addressed by slot, the guest is slot 2 there)
 - **Date:** 2026-11-27
 
 ## Context

@@ -1,7 +1,7 @@
-// Transport-agnostic online 1v1 gameplay & P2P room messages.
+// Transport-agnostic online gameplay & P2P room messages (1v1, or the two players together against two bots).
 // Shared across WebRTC P2P now and the WebSocket room server later.
 
-import { ABILITY_SLOTS, type AbilitySlot, type ChampionId } from "@smash/content";
+import { ABILITY_SLOTS, BOT_DIFFICULTIES, type AbilitySlot, type BotDifficulty, type ChampionId } from "@smash/content";
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from "./index.ts";
 
 /** Send an authoritative snapshot every N simulation ticks (20 Hz at 60 Hz sim). */
@@ -37,11 +37,33 @@ export interface NetSnapshot<TState = unknown, TEvent = unknown> {
   queueDepth?: number;
 }
 
+/**
+ * What a room plays: "duel" is the two players against each other; "coop" is the two of them on one team against two
+ * bots (2v2). The host's pick is the one played.
+ */
+export type OnlineMode = "duel" | "coop";
+export const ONLINE_MODES: readonly OnlineMode[] = ["duel", "coop"];
+export const isOnlineMode = (v: unknown): v is OnlineMode => typeof v === "string" && (ONLINE_MODES as readonly string[]).includes(v);
+export const isBotDifficulty = (v: unknown): v is BotDifficulty => typeof v === "string" && (BOT_DIFFICULTIES as readonly string[]).includes(v);
+
 export type PeerControlMessage =
-  | { t: "hello"; name: string; champion: ChampionId; ready: boolean; wantsHost: boolean }
-  | { t: "state"; name: string; champion: ChampionId; ready: boolean }
-  /** `arena`: the host's pick (GAME_DESIGN §2.7); a guest that does not know it plays the stone arena. */
-  | { t: "matchStart"; seed: number; hostChampion: ChampionId; guestChampion: ChampionId; arena?: string }
+  /** `mode`: the room's mode as the sender would host it; only the host's counts. */
+  | { t: "hello"; name: string; champion: ChampionId; ready: boolean; wantsHost: boolean; mode?: OnlineMode }
+  | { t: "state"; name: string; champion: ChampionId; ready: boolean; mode?: OnlineMode }
+  /**
+   * `arena`: the host's pick (GAME_DESIGN §2.7); a guest that does not know it plays the stone arena.
+   * `mode` "coop": the two players against `bots` (two champions) at `difficulty`; a duel when left out.
+   */
+  | {
+      t: "matchStart";
+      seed: number;
+      hostChampion: ChampionId;
+      guestChampion: ChampionId;
+      arena?: string;
+      mode?: OnlineMode;
+      bots?: ChampionId[];
+      difficulty?: BotDifficulty;
+    }
   | { t: "rematch"; ready?: boolean; champion?: ChampionId }
   | { t: "leave" };
 
@@ -50,7 +72,7 @@ export interface PingPacket {
   sentAt: number;
 }
 
-/** Deterministic host/guest role resolution between two peers in a 1v1 room. */
+/** Deterministic host/guest role resolution between the two peers of a room. */
 export function resolvePeerRole(
   selfId: string,
   selfWantsHost: boolean,

@@ -6,7 +6,8 @@ import { abilityById, arena, getChampion, rules } from "@smash/content";
 import {
   visibleTo,
   hasStatus,
-  championOfTeam,
+  championOfSlot,
+  teamOfSlot,
   obstaclePenetration,
   type ChampionUnit,
   type CompanionUnit,
@@ -112,16 +113,20 @@ export class GameView {
   private soundRate = 1;
   /** The champions' voice lines (audio/voice/); none behind the menu. */
   private readonly voice: MatchVoice | null;
+  private readonly viewerTeam: 0 | 1;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     overlayRoot: HTMLElement,
     state: MatchState,
-    private readonly viewerTeam: 0 | 1,
+    /** The player slot the match is watched from: its champion is "me", its team the allies. */
+    private readonly viewerSlot: number,
     private readonly audio: AudioEngine | null,
     private readonly cb: ViewCallbacks,
     voice: VoiceDirector | null = null,
   ) {
+    const viewerTeam = teamOfSlot(viewerSlot);
+    this.viewerTeam = viewerTeam;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
@@ -188,13 +193,13 @@ export class GameView {
     this.resizeObserver.observe(canvas);
     this.resize();
     this.snapshot(state);
-    const me = championOfTeam(state, viewerTeam);
+    const me = championOfSlot(state, viewerSlot);
     this.camTarget.x = me.x;
     this.camTarget.z = me.z + (viewerTeam === 0 ? -3 : 3);
     this.voice = voice && audio ? new MatchVoice(
           voice,
           state,
-          viewerTeam,
+          viewerSlot,
           (x, z) => this.placeSound(x, z),
           (s, id) => {
             const u = s.units.find((o) => o.id === id);
@@ -427,7 +432,7 @@ export class GameView {
     this.voice?.update();
     if (this.shot) this.shotTime += realDt;
     this.decayDrift(realDt);
-    const me = championOfTeam(state, this.viewerTeam);
+    const me = championOfSlot(state, this.viewerSlot);
     const mePose = this.pose(me);
 
     // Fog of war: lifted behind the menu, in the kill cam and between rounds.
@@ -561,7 +566,7 @@ export class GameView {
     this.prev.clear();
     this.drift.clear();
     this.snapshot(state);
-    const me = championOfTeam(state, this.viewerTeam);
+    const me = championOfSlot(state, this.viewerSlot);
     this.camTarget.x = me.x;
     this.camTarget.z = me.z + (this.viewerTeam === 0 ? -3 : 3);
     this.shake = 0;
@@ -607,7 +612,7 @@ export class GameView {
 
   handle(events: readonly SimEvent[], state: MatchState): void {
     const { fx, particles: p, overlay } = this;
-    const me = championOfTeam(state, this.viewerTeam);
+    const me = championOfSlot(state, this.viewerSlot);
     const unit = (id: number) => state.units.find((u) => u.id === id);
     const teamHex = (team: 0 | 1) => (team === this.viewerTeam ? ALLY : FOE);
     // Voice lines keep their pitch in the kill cam's slow motion: they are not played through `sound`.
