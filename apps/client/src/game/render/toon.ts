@@ -12,6 +12,11 @@ const BANDS = [0.32, 0.64, 1];
 const INK_WIDTH = 3.2;
 /** Outline thickness in meters; at the game camera's distance this is about a pixel. */
 const INK_WORLD = 0.012;
+/**
+ * How far the outline hull sits behind the model, in line widths. The hull only needs to lose to the model's own
+ * surface; anything this much nearer than the hull hides it, so small reliefs (nose, lips, eye sockets) draw no line.
+ */
+const INK_DEPTH = 4;
 /** A warm dark brown rather than black: at a distance the line blends with the colours instead of reading as a blot. */
 const INK_COLOR = 0x2e1519;
 /**
@@ -112,7 +117,14 @@ export function inkMaterial(weight = 1): THREE.MeshBasicMaterial {
         vec2 inkDir = inkN.xy * inkResolution;
         // INK_WORLD meters seen at this depth, in pixels; never more than the close-up width.
         float inkPx = min(inkWidth, inkWorld * projectionMatrix[1][1] / gl_Position.w * inkResolution.y * 0.5) * inkWeight;
-        if (dot(inkDir, inkDir) > 1e-8) gl_Position.xy += normalize(inkDir) * inkPx * 2.0 / inkResolution * gl_Position.w;`,
+        if (dot(inkDir, inkDir) > 1e-8) gl_Position.xy += normalize(inkDir) * inkPx * 2.0 / inkResolution * gl_Position.w;
+        // Sink the hull behind the model by INK_DEPTH line widths (in meters at this depth). Only the depth moves,
+        // not the line on screen: the line still shows wherever the model stands in front of something farther
+        // away, but no longer over the model's own surface where a fold or a small relief (the side of the nose,
+        // under the eyes, the lips) is nearer than that, which drew dark streaks across a face seen close up.
+        float inkDepth = ${INK_DEPTH.toFixed(1)} * inkPx * 2.0 / inkResolution.y * gl_Position.w / projectionMatrix[1][1];
+        vec4 inkBack = projectionMatrix * vec4(mvPosition.xy, mvPosition.z - inkDepth, 1.0);
+        gl_Position.z = inkBack.z / inkBack.w * gl_Position.w;`,
       );
   };
   m.customProgramCacheKey = () => "ink";
