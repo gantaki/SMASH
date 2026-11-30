@@ -1185,8 +1185,8 @@ export class CompanionView {
   /** Clip playback when the companion has an animated model (the Hound, the Owl), else null. */
   private animator: Animator | null = null;
   /** A lantern's light on the ground (the Lantern Moth): its reach, brighter the stronger the light. */
-  private readonly lightDisc?: THREE.Mesh;
-  private readonly lightRing?: THREE.Mesh;
+  private lightDisc?: THREE.Mesh;
+  private lightRing?: THREE.Mesh;
   private readonly wings: THREE.Object3D[] = [];
 
   /** `kind` is the companion's id in content: it picks the model. */
@@ -1207,7 +1207,12 @@ export class CompanionView {
     ring.scale.setScalar(c.radius + 0.18);
     ring.position.y = 0.03;
     root.add(ring);
-    if (kind === "lanternMoth") {
+    if (kind === "lanternMoth" && this.animatedModel(kind)) {
+      // The animated moth (lantern_moth_rig.py) is in the body: its glowing abdomen is the lantern, brighter the
+      // stronger the light (update). Its reach is drawn on the ground while it hangs, as below.
+      body.position.y = 1.8;
+      this.addLightDisc();
+    } else if (kind === "lanternMoth") {
       // A fat little moth whose belly is the lantern: ash-grey fur, glossy black eyes, two small wings, a foxfire
       // bulb banded with pewter under it that swells as the light grows. Its reach is drawn on the ground while it hangs.
       const { M, add } = builder(body, this.mats);
@@ -1232,15 +1237,7 @@ export class CompanionView {
       this.halo.position.y = -0.2;
       body.add(this.halo);
       body.position.y = 1.8;
-      const cmd = lanternMoth.command;
-      const reach = cmd.kind === "lantern" ? cmd.radius : 3;
-      this.lightDisc = new THREE.Mesh(new THREE.CircleGeometry(reach, 48), basic(0xd4e35a, 0.12, true));
-      this.lightDisc.rotation.x = -Math.PI / 2;
-      this.lightDisc.position.y = 0.04;
-      this.lightRing = new THREE.Mesh(G.ring, basic(0xd4e35a, 0.7));
-      this.lightRing.scale.setScalar(reach);
-      this.lightRing.position.y = 0.05;
-      root.add(this.lightDisc, this.lightRing);
+      this.addLightDisc();
     } else if (kind === "moon") {
       // A small pale moon with a dark side, and a halo that swells while it pulls.
       const core = new THREE.Mesh(G.sphere, basic(0xf1ecff));
@@ -1437,6 +1434,19 @@ export class CompanionView {
     this.animator?.play(this.kind === "owl" ? "attack" : heavy ? "pounce" : "bite", false);
   }
 
+  /** The Lantern Moth's reach, drawn on the ground while it hangs its light. */
+  private addLightDisc(): void {
+    const cmd = lanternMoth.command;
+    const reach = cmd.kind === "lantern" ? cmd.radius : 3;
+    this.lightDisc = new THREE.Mesh(new THREE.CircleGeometry(reach, 48), basic(0xd4e35a, 0.12, true));
+    this.lightDisc.rotation.x = -Math.PI / 2;
+    this.lightDisc.position.y = 0.04;
+    this.lightRing = new THREE.Mesh(G.ring, basic(0xd4e35a, 0.7));
+    this.lightRing.scale.setScalar(reach);
+    this.lightRing.position.y = 0.05;
+    this.root.add(this.lightDisc, this.lightRing);
+  }
+
   /** Puts the companion's animated model in the body, if it has one loaded. */
   private animatedModel(kind: string): boolean {
     const setup = modelAnim(kind);
@@ -1464,9 +1474,29 @@ export class CompanionView {
       const base = cmd.kind === "lantern" ? cmd.light.base : 0;
       const k = Math.max(0, Math.min(1, (c.light - base) / span));
       const hanging = c.mode === "lantern";
-      this.body.position.y = 1.8 + Math.sin(time * 4 + this.seed) * 0.1;
-      this.wings.forEach((w, i) => (w.rotation.z = (i === 0 ? 1 : -1) * Math.sin(time * 30) * 0.5));
-      this.halo?.scale.setScalar((0.18 + 0.1 * k) * (1 + Math.sin(time * 7) * 0.06) + (this.flashT > 0 ? 0.08 : 0));
+      if (this.animator) {
+        // The model flutters and bobs on its own beats; hanging its light, it tips up with the abdomen hanging.
+        this.body.position.y = 1.8 + Math.sin(time * 4 + this.seed) * 0.05;
+        this.animator.locomote(Math.hypot(c.vx, c.vz), hanging ? "hang" : "idle");
+        this.animator.update(dt);
+        // The glow (emissive map) brightens with the light; a hit flash takes the map off so the whole moth flashes.
+        const flashing = this.flashT > 0;
+        const glow = 0.8 + 0.5 * k + Math.sin(time * 7 + this.seed) * 0.06;
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) {
+          const map = m.userData.glow as THREE.Texture | undefined;
+          if (map && (m.emissiveMap === null) !== flashing) {
+            m.emissiveMap = flashing ? null : map;
+            m.needsUpdate = true;
+          }
+          if (flashing) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+          else if (map) m.emissive.setScalar(glow);
+        }
+      } else {
+        this.body.position.y = 1.8 + Math.sin(time * 4 + this.seed) * 0.1;
+        this.wings.forEach((w, i) => (w.rotation.z = (i === 0 ? 1 : -1) * Math.sin(time * 30) * 0.5));
+        this.halo?.scale.setScalar((0.18 + 0.1 * k) * (1 + Math.sin(time * 7) * 0.06) + (this.flashT > 0 ? 0.08 : 0));
+      }
       if (this.lightDisc && this.lightRing) {
         this.lightDisc.visible = this.lightRing.visible = hanging;
         (this.lightDisc.material as THREE.MeshBasicMaterial).opacity = 0.08 + 0.14 * k;
@@ -1475,7 +1505,7 @@ export class CompanionView {
       if (hanging && Math.random() < dt * (8 + 20 * k)) {
         this.particles.emit(pose.x + rand(-0.3, 0.3), this.body.position.y - 0.3, pose.z + rand(-0.3, 0.3), { spd: 0.4, vy: -0.6, col: rgb("#f2f7b8"), col2: rgb("#5a6120"), life: 0.7, size: 0.18, jit: 0.2 });
       }
-      if (this.flashT > 0 || this.flashOn) {
+      if (!this.animator && (this.flashT > 0 || this.flashOn)) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
         this.flashOn = this.flashT > 0;

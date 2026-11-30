@@ -69,9 +69,12 @@ export class Animator {
     return this.clips.has(name);
   }
 
-  /** Picks idle, walk or run for this ground speed and matches the stride to it. */
-  locomote(speed: number): void {
-    if (speed < STILL) return this.setBase("idle", 1);
+  /**
+   * Picks idle, walk or run for this ground speed and matches the stride to it. `still` is the clip played standing
+   * (the Lantern Moth's `hang` while it holds its light); a model without it stands in its idle.
+   */
+  locomote(speed: number, still = "idle"): void {
+    if (speed < STILL) return this.setBase(still, 1);
     // A one-shot that began standing hands the legs back as soon as the champion moves.
     if (this.shot && this.shotFull) {
       this.shot.lower.fadeOut(FADE);

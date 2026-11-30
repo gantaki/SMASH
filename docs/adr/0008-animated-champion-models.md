@@ -1,6 +1,6 @@
 # ADR 0008: Animated champion models on Meshy's humanoid rig, with clips played by an AnimationMixer
 
-Status: accepted (every champion, the Hound and the Owl)
+Status: accepted (every champion, the Hound, the Owl and the Lantern Moth)
 
 ## Context
 
@@ -37,7 +37,11 @@ GAME_DESIGN §7 plans a shared humanoid skeleton, clips and a state machine for 
    `pounce`. The Owl (Quill's first companion; no champion has it right now), a flyer, is built the same way by `tools/blender/owl_rig.py`: body, head, tail, three bones
    a wing and the legs, and clips idle (hovering beats), walk and run (flight, leant in, faster beats), attack (wings
    flung forward with its feather volley) and hit; its origin is the middle of the body, lifted to its flying height
-   by the view.
+   by the view. The Lantern Moth (Hush's) is built by `tools/blender/lantern_moth_rig.py` from a reference
+   drawn from above (wings flat for the game camera): body, head, abdomen, antennae, a forewing of two bones and a
+   hindwing a side, clips idle, walk, run, hit and `hang`, which the view plays standing in place of the idle while the
+   moth holds its light (`Animator.locomote`'s `still`). Its glowing parts are an emissive map, the one a toon material
+   keeps (`toonFrom`).
 6. Rigid-pivot models (ADR 0007) and primitive placeholders keep working; a champion moves to an animated model by
    being given an `anim` entry.
 

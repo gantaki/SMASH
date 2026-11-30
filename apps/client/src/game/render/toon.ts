@@ -70,6 +70,13 @@ export function toonFrom(m: THREE.Material): THREE.MeshToonMaterial {
   const s = m as THREE.MeshStandardMaterial;
   const t = toon(s.color ?? 0xffffff, s.map ?? null);
   t.name = m.name;
+  // A glowing part (the Lantern Moth's abdomen and eye-spots) comes as an emissive map: it stays lit in the bands'
+  // shadow. Kept in userData too, so a hit flash can take it off and put it back (Units.ts).
+  if (s.emissiveMap) {
+    t.emissiveMap = s.emissiveMap;
+    t.emissive.copy(s.emissive);
+    t.userData.glow = s.emissiveMap;
+  }
   return t;
 }
 
