@@ -14,11 +14,13 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
   },
   ice: {
     name: "Ice",
-    description: "Speeding up and stopping take four times as long, a shove carries half as far again, crates slide.",
+    description: "Speeding up and stopping take six times as long, a shove carries 75% further and slides on after it, crates slide.",
     speed: 1,
-    traction: 4,
-    knockback: 1.5,
-    crateFriction: 0.25,
+    traction: 6,
+    knockback: 1.75,
+    crateFriction: 0.15,
+    // As fast as a champion runs: a shove ends in the slide of a run let go (0.9 s, 2.7 m at 6 m/s).
+    glide: 6,
   },
   water: {
     name: "Shallow water",

@@ -1,11 +1,12 @@
-// The floor and the wall around it: a slab of paving cut into the sim's tiles (so the seams in the picture are where
-// a layout's surfaces begin and end), and a ring of stone blocks. Neither changes during a match; the picture is
-// repainted only when the layout does (the training range switching between the lab and the arena).
+// The floor and the wall around it. On a round arena: a slab of paving cut into the sim's tiles (so the seams in the
+// picture are where a layout's surfaces begin and end) and a ring of stone blocks. On a polygonal one (ADR 0018): one
+// slab of the arena's shape with the tiles painted on it, and the blocks laid along its sides. A spiked wall bristles
+// with icicles. Neither changes during a match; the picture is repainted only when the layout does (the training
+// range switching between the lab and the arena).
 
 import * as THREE from "three";
-import { arena } from "@smash/content";
-import { floorTiles, layoutIdOf, surfaceOfTile, tileFlow, type FloorTile, type LayoutId, type MatchState } from "@smash/sim";
-import type { SurfaceKind } from "@smash/content";
+import type { ArenaShape, SurfaceKind } from "@smash/content";
+import { arenaOf, arenaShape, floorTiles, layoutIdOf, spikedWall, surfaceOfTile, tileFlow, wallCorners, wallInradius, wallReach, type FloorTile, type LayoutId, type MatchState } from "@smash/sim";
 import { G, TAU, rand } from "./gfx.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 import { clockRadius, runeBand } from "./OrbClock.ts";
@@ -19,6 +20,16 @@ const ARC_STEP = (6 * Math.PI) / 180;
 const RIM_BLOCKS = 72;
 /** The wall's stone: darker than the paving, so the edge of the arena reads at a glance. */
 const RIM_STONE = 0x6a5848;
+/** The same wall round an arena of ice: frozen grey-blue stone. */
+const RIM_FROZEN = 0x56697a;
+/** A polygonal wall's blocks are about this long. */
+const RIM_BLOCK = 1.6;
+/** Icicles along a spiked wall: how far apart, how long and thick, and the two heights they jut out at. */
+const ICICLE_STEP = 0.5;
+const ICICLE_LENGTH = 0.42;
+const ICICLE_RADIUS = 0.1;
+const ICICLE_HEIGHTS = [0.3, 0.68] as const;
+const ICICLE = 0xdff4ff;
 /** Tint of the slab's cut faces. */
 const SIDE: [number, number, number] = [0.58, 0.5, 0.44];
 
@@ -37,8 +48,8 @@ interface Buffers {
 }
 
 /** Appends one tile (top, underside and the four sides) to the buffers. `ox, oz` are subtracted from positions. */
-function addTile(b: Buffers, t: FloorTile, ox: number, oz: number): void {
-  const R2 = arena.radius * 2;
+function addTile(b: Buffers, t: FloorTile, ox: number, oz: number, reach: number): void {
+  const R2 = reach * 2;
   const vertex = (x: number, y: number, z: number, nx: number, ny: number, nz: number, c: readonly [number, number, number]): number => {
     b.pos.push(x - ox, y, z - oz);
     b.normal.push(nx, ny, nz);
@@ -109,6 +120,88 @@ function addTile(b: Buffers, t: FloorTile, ox: number, oz: number): void {
   }
 }
 
+/** Appends a slab of a polygon's shape (top, underside and its sides), the texture laid over it from above. */
+function addSlab(b: Buffers, corners: readonly { x: number; z: number }[], reach: number): void {
+  const R2 = reach * 2;
+  const vertex = (x: number, y: number, z: number, nx: number, ny: number, nz: number, c: readonly [number, number, number]): number => {
+    b.pos.push(x, y, z);
+    b.normal.push(nx, ny, nz);
+    b.uv.push(0.5 + x / R2, 0.5 + z / R2);
+    b.color.push(c[0], c[1], c[2]);
+    return b.pos.length / 3 - 1;
+  };
+  const top: [number, number, number] = [1, 1, 1];
+  const n = corners.length;
+  for (const [y, ny] of [
+    [0, 1],
+    [-FLOOR_DEPTH, -1],
+  ] as const) {
+    const col = ny > 0 ? top : SIDE;
+    const centre = vertex(0, y, 0, 0, ny, 0, col);
+    const ring = corners.map((c) => vertex(c.x, y, c.z, 0, ny, 0, col));
+    // Corners run from +z toward +x: (centre, corner, next corner) faces up.
+    for (let i = 0; i < n; i++) {
+      const a = ring[i]!;
+      const c = ring[(i + 1) % n]!;
+      if (ny > 0) b.index.push(centre, a, c);
+      else b.index.push(centre, c, a);
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    const p = corners[i]!;
+    const q = corners[(i + 1) % n]!;
+    const mx = (p.x + q.x) / 2;
+    const mz = (p.z + q.z) / 2;
+    const ml = Math.hypot(mx, mz) || 1;
+    const nx = mx / ml;
+    const nz = mz / ml;
+    const v = [
+      vertex(p.x, 0, p.z, nx, 0, nz, SIDE),
+      vertex(p.x, -FLOOR_DEPTH, p.z, nx, 0, nz, SIDE),
+      vertex(q.x, -FLOOR_DEPTH, q.z, nx, 0, nz, SIDE),
+      vertex(q.x, 0, q.z, nx, 0, nz, SIDE),
+    ] as const;
+    b.index.push(v[0], v[1], v[2], v[0], v[2], v[3]);
+  }
+}
+
+/** A place along the inside of the wall: a point on it, and the inward-facing angle there (0 = facing -z from +z). */
+interface WallSpot {
+  x: number;
+  z: number;
+  /** Angle of the wall's outward normal (0 = +z, PI/2 = +x). */
+  out: number;
+}
+
+/** Spots every `step` meters along the inner face of the wall, `inset` meters in from it. */
+function wallSpots(shape: ArenaShape, step: number, inset: number): WallSpot[] {
+  const spots: WallSpot[] = [];
+  if (shape.kind === "circle") {
+    const r = shape.radius - inset;
+    const n = Math.round((TAU * shape.radius) / step);
+    for (let i = 0; i < n; i++) {
+      const a = ((i + 0.5) / n) * TAU;
+      spots.push({ x: Math.sin(a) * r, z: Math.cos(a) * r, out: a });
+    }
+    return spots;
+  }
+  const half = shape.apothem * Math.tan(Math.PI / shape.sides);
+  const n = Math.max(1, Math.round((half * 2) / step));
+  for (let k = 0; k < shape.sides; k++) {
+    const a = (k * TAU) / shape.sides;
+    const sx = Math.sin(a);
+    const sz = Math.cos(a);
+    const r = shape.apothem - inset;
+    // Clear of the corners, where two sides' rows would cross.
+    for (let i = 0; i < n; i++) {
+      const t = -half + ((i + 0.5) * half * 2) / n;
+      if (Math.abs(t) > half - step * 0.5) continue;
+      spots.push({ x: sx * r + sz * t, z: sz * r - sx * t, out: a });
+    }
+  }
+  return spots;
+}
+
 function toGeometry(b: Buffers): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(b.pos, 3));
@@ -141,9 +234,9 @@ function tilePath(g: CanvasRenderingContext2D, t: FloorTile, k: number, m: numbe
  * narrow range of values (ART_STYLE §8): the champions, telegraphs and cracks are what stands out on it, and the seams
  * are an ink line rather than a black grid.
  */
-function paintBase(g: CanvasRenderingContext2D, S: number): void {
+function paintBase(g: CanvasRenderingContext2D, S: number, reach: number): void {
   const m = S / 2;
-  const k = m / arena.radius;
+  const k = m / reach;
   const grd = g.createRadialGradient(m, m, 0, m, m, m);
   grd.addColorStop(0, "#a08f77");
   grd.addColorStop(0.65, "#93826a");
@@ -176,10 +269,78 @@ const SURFACE_FILL: Partial<Record<SurfaceKind, string>> = {
   grass: "rgba(78,140,58,.92)",
 };
 
-/** Paints the lab's surfaces over the paving: a fill per tile and a texture that says what it does. */
-function paintSurfaces(g: CanvasRenderingContext2D, state: MatchState, k: number, m: number): void {
+/**
+ * A floor of ice from wall to wall (a layout whose own floor is ice): one sheet, pale in the middle and bluer toward
+ * the wall, with long skate-worn streaks and a few cracks, and no seams: it is not paved.
+ */
+function paintIceSheet(g: CanvasRenderingContext2D, S: number): void {
+  const m = S / 2;
+  const grd = g.createRadialGradient(m, m * 0.9, 0, m, m, m * 1.05);
+  grd.addColorStop(0, "#c4e6f7");
+  grd.addColorStop(0.6, "#a3d3ee");
+  grd.addColorStop(1, "#78b4dc");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, S, S);
+  g.lineCap = "round";
+  // Streaks: long faint curves, as skates and slides leave them.
+  for (let i = 0; i < 70; i++) {
+    const x = hash(i * 2.1) * S;
+    const y = hash(i * 3.7) * S;
+    const a = hash(i * 5.3) * TAU;
+    const l = (0.08 + hash(i * 7.9) * 0.18) * S;
+    g.strokeStyle = `rgba(255,255,255,${0.18 + hash(i * 1.7) * 0.25})`;
+    g.lineWidth = 1.5 + hash(i * 9.1) * 2.5;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo(x + Math.cos(a + 0.4) * l * 0.6, y + Math.sin(a + 0.4) * l * 0.6, x + Math.cos(a) * l, y + Math.sin(a) * l);
+    g.stroke();
+  }
+  // Cracks: thin ink-blue lines that branch, few enough to stay quiet under the fight.
+  g.lineJoin = "round";
+  for (let i = 0; i < 26; i++) {
+    let x = hash(i * 11.3) * S;
+    let y = hash(i * 13.1) * S;
+    let a = hash(i * 17.7) * TAU;
+    g.strokeStyle = "rgba(40,90,140,.4)";
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.moveTo(x, y);
+    for (let j = 0; j < 5; j++) {
+      a += (hash(i * 19 + j) - 0.5) * 1.3;
+      const l = 10 + hash(i * 23 + j) * 26;
+      x += Math.cos(a) * l;
+      y += Math.sin(a) * l;
+      g.lineTo(x, y);
+    }
+    g.stroke();
+  }
+  // Glints.
+  for (let i = 0; i < 900; i++) {
+    g.fillStyle = `rgba(255,255,255,${0.25 + hash(i * 3.3) * 0.4})`;
+    g.fillRect(hash(i * 1.9) * S, hash(i * 2.7) * S, 2, 2);
+  }
+}
+
+/** Stone under packed snow, where a floor of ice leaves paving bare of it: snow-white slabs with grey seams. */
+const SNOW_FILL = "rgba(250,251,252,.98)";
+
+/**
+ * Paints the layout's surfaces over the floor: a fill per tile and a texture that says what it does. Tiles of the
+ * layout's own floor are left as painted (`base`); on a floor of ice, stone is drawn as paving under packed snow.
+ */
+function paintSurfaces(g: CanvasRenderingContext2D, state: MatchState, k: number, m: number, base: SurfaceKind): void {
   floorTiles.forEach((t, i) => {
     const kind = surfaceOfTile(state, i);
+    if (kind === base) return;
+    if (kind === "stone") {
+      tilePath(g, t, k, m);
+      g.fillStyle = SNOW_FILL;
+      g.fill();
+      g.strokeStyle = "rgba(120,140,155,.45)";
+      g.lineWidth = 2;
+      g.stroke();
+      return;
+    }
     const fill = SURFACE_FILL[kind];
     if (!fill) return;
     g.save();
@@ -321,12 +482,18 @@ export class Floor {
   /** The layout the picture shows (repainted when the training range switches between the lab and the arena). */
   private layout: LayoutId | null = null;
 
-  constructor() {
+  /** The wall's furthest point from the centre: the texture is laid over a square this far out each way. */
+  private readonly reach: number;
+
+  constructor(state: MatchState) {
+    const shape = arenaShape(state);
+    this.reach = wallReach(shape);
     const b = emptyBuffers();
-    for (const t of floorTiles) addTile(b, t, 0, 0);
+    if (shape.kind === "circle") for (const t of floorTiles) addTile(b, t, 0, 0, this.reach);
+    else addSlab(b, wallCorners(shape), this.reach);
     this.canvas = document.createElement("canvas");
     this.canvas.width = this.canvas.height = TEXTURE_SIZE;
-    paintBase(this.canvas.getContext("2d")!, TEXTURE_SIZE);
+    paintBase(this.canvas.getContext("2d")!, TEXTURE_SIZE, this.reach);
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.anisotropy = 8;
@@ -337,33 +504,84 @@ export class Floor {
     mesh.receiveShadow = true;
     this.group.add(mesh);
 
-    // The wall: a ring of blocks of two heights, standing on a foundation that hangs on the side of the slab.
-    const rim = new THREE.InstancedMesh(G.box, toon(RIM_STONE), RIM_BLOCKS);
+    // The wall: blocks of two heights standing on a foundation that hangs on the side of the slab, in a ring or
+    // along the polygon's sides.
+    const blocks: { x: number; z: number; angle: number; width: number }[] = [];
+    if (shape.kind === "circle") {
+      const r = shape.radius + 0.45;
+      const width = (TAU * r) / RIM_BLOCKS;
+      for (let i = 0; i < RIM_BLOCKS; i++) {
+        const angle = ((i + 0.5) / RIM_BLOCKS) * TAU;
+        blocks.push({ x: Math.sin(angle) * r, z: Math.cos(angle) * r, angle, width });
+      }
+    } else {
+      // Each side's row runs out to where its outer face meets the next side's, so the corners close.
+      const half = (wallInradius(shape) + 0.9) * Math.tan(Math.PI / shape.sides);
+      const n = Math.max(1, Math.round((half * 2) / RIM_BLOCK));
+      const r = shape.apothem + 0.45;
+      for (let k = 0; k < shape.sides; k++) {
+        const angle = (k * TAU) / shape.sides;
+        const sx = Math.sin(angle);
+        const sz = Math.cos(angle);
+        for (let i = 0; i < n; i++) {
+          const t = -half + ((i + 0.5) * half * 2) / n;
+          blocks.push({ x: sx * r + sz * t, z: sz * r - sx * t, angle, width: (half * 2) / n });
+        }
+      }
+    }
+    // The arena's own floor, whichever layout is on when the wall is built (the training range opens on the lab).
+    const frozen = arenaOf(state).floor === "ice";
+    const rim = new THREE.InstancedMesh(G.box, toon(frozen ? RIM_FROZEN : RIM_STONE), blocks.length);
     rim.castShadow = rim.receiveShadow = true;
     const dummy = new THREE.Object3D();
-    const r = arena.radius + 0.45;
-    const width = (TAU * r) / RIM_BLOCKS;
-    for (let i = 0; i < RIM_BLOCKS; i++) {
-      const angle = ((i + 0.5) / RIM_BLOCKS) * TAU;
+    blocks.forEach((p, i) => {
       const height = i % 2 ? 1.25 : 0.85;
-      dummy.position.set(Math.sin(angle) * r, (height - FLOOR_DEPTH) / 2, Math.cos(angle) * r);
-      dummy.rotation.set(0, angle, 0);
-      dummy.scale.set(width * 1.02, height + FLOOR_DEPTH, 0.9);
+      dummy.position.set(p.x, (height - FLOOR_DEPTH) / 2, p.z);
+      dummy.rotation.set(0, p.angle, 0);
+      dummy.scale.set(p.width * 1.02, height + FLOOR_DEPTH, 0.9);
       dummy.updateMatrix();
       rim.setMatrixAt(i, dummy.matrix);
-    }
+    });
     rim.instanceMatrix.needsUpdate = true;
     addInk(rim, inkMaterial(ENV_INK), true);
     this.group.add(rim);
+
+    // A spiked wall: two staggered rows of icicles jutting in from its face (a slam into it hurts more).
+    if (spikedWall(state)) {
+      const spots = wallSpots(shape, ICICLE_STEP, ICICLE_LENGTH / 2 - 0.05);
+      const cone = new THREE.ConeGeometry(ICICLE_RADIUS, ICICLE_LENGTH, 6);
+      const icicles = new THREE.InstancedMesh(cone, toon(ICICLE), spots.length * ICICLE_HEIGHTS.length);
+      icicles.castShadow = true;
+      let i = 0;
+      spots.forEach((p, j) => {
+        ICICLE_HEIGHTS.forEach((y, row) => {
+          // The upper row sits between the lower one's spikes.
+          const shift = row % 2 ? ICICLE_STEP / 2 : 0;
+          const tx = Math.cos(p.out);
+          const tz = -Math.sin(p.out);
+          dummy.position.set(p.x + tx * shift, y + (j % 3) * 0.04, p.z + tz * shift);
+          // The cone's tip (+y) turned to point in, away from the wall.
+          dummy.rotation.set(-Math.PI / 2, p.out, 0, "YXZ");
+          dummy.scale.setScalar(1);
+          dummy.updateMatrix();
+          icicles.setMatrixAt(i++, dummy.matrix);
+        });
+      });
+      icicles.instanceMatrix.needsUpdate = true;
+      addInk(icicles, inkMaterial(ENV_INK), true);
+      this.group.add(icicles);
+    }
   }
 
   /** The paving and what the layout lays over it. */
   private paintLayout(state: MatchState): void {
     this.layout = layoutIdOf(state);
     const g = this.canvas.getContext("2d")!;
-    paintBase(g, TEXTURE_SIZE);
-    paintSurfaces(g, state, TEXTURE_SIZE / 2 / arena.radius, TEXTURE_SIZE / 2);
-    paintDais(g, state, TEXTURE_SIZE / 2 / arena.radius, TEXTURE_SIZE / 2);
+    const base = surfaceOfTile(state, -1);
+    if (base === "ice") paintIceSheet(g, TEXTURE_SIZE);
+    else paintBase(g, TEXTURE_SIZE, this.reach);
+    paintSurfaces(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2, base);
+    paintDais(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2);
     this.texture.needsUpdate = true;
   }
 

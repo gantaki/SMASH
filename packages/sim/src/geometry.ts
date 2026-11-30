@@ -13,6 +13,8 @@ export interface Penetration {
 }
 
 const EPS = 1e-4;
+/** An aim point is kept this far inside the arena wall. */
+const REACH_WALL = 1;
 
 /** Too tall to fly over (and to see over, see vision.ts): concrete, pillars and raised walls. Wood barriers and crates are low. */
 export const tall = (o: Obstacle): boolean => o.kind === "concrete" || o.kind === "stone" || o.kind === "wall";
@@ -127,8 +129,8 @@ export function blocker(state: MatchState, a: Vec2, b: Vec2, pad = 0.35): Obstac
 
 export const clearLine = (state: MatchState, a: Vec2, b: Vec2): boolean => !blocker(state, a, b);
 
-/** Clamps an aim point to `max` meters from `from` and keeps it inside the arena. */
-export function reach(from: Vec2, aim: Vec2, max: number): Vec2 {
+/** Clamps an aim point to `max` meters from `from` and keeps it inside the arena, a meter from the wall. */
+export function reach(state: MatchState, from: Vec2, aim: Vec2, max: number): Vec2 {
   let dx = aim.x - from.x;
   let dz = aim.z - from.z;
   const d = Math.hypot(dx, dz);
@@ -138,11 +140,12 @@ export function reach(from: Vec2, aim: Vec2, max: number): Vec2 {
   }
   let x = from.x + dx;
   let z = from.z + dz;
-  const c = Math.hypot(x, z);
-  const R = arena.radius - 1;
-  if (c > R) {
-    x *= R / c;
-    z *= R / c;
+  // Twice: past a polygon's corner the first push-out lands on one side's line, the second clears the other.
+  for (let i = 0; i < 2; i++) {
+    const wall = wallPenetration(state, x, z, REACH_WALL);
+    if (!wall) break;
+    x += wall.nx * wall.depth;
+    z += wall.nz * wall.depth;
   }
   return { x, z };
 }
@@ -165,7 +168,7 @@ export function wallBehind(state: MatchState, from: Vec2, target: Vec2, dist: nu
   const d = Math.hypot(dx, dz) || 1;
   const px = target.x + (dx / d) * dist;
   const pz = target.z + (dz / d) * dist;
-  if (wallPenetration(px, pz, 1.2)) return true;
+  if (wallPenetration(state, px, pz, 1.2)) return true;
   if (state.obstacles.some((o) => o.alive && obstacleDistance(o, px, pz) < 0.8)) return true;
   return state.units.some(
     (u) => u.kind === "companion" && !u.dead && u.mode === "cover" && pointSegmentDistance(u.x, u.z, target.x, target.z, px, pz) < u.radius + 0.8,
@@ -174,7 +177,7 @@ export function wallBehind(state: MatchState, from: Vec2, target: Vec2, dist: nu
 
 /** True if a circle at (x, z) overlaps a solid obstacle, the orb, a resting cover companion, or the arena wall. */
 export function hitsSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number }): boolean {
-  if (wallPenetration(x, z, arena.wallMargin)) return true;
+  if (wallPenetration(state, x, z, arena.wallMargin)) return true;
   for (const o of state.obstacles) {
     if (opts?.skipLow && !tall(o)) continue;
     if (obstaclePenetration(o, x, z, radius)) return true;
@@ -220,7 +223,7 @@ export function resolveSolid(state: MatchState, x: number, z: number, radius: nu
       z = u.z + (d > EPS ? dz / d : 0) * m;
     }
   }
-  const wall = wallPenetration(x, z, arena.wallMargin);
+  const wall = wallPenetration(state, x, z, arena.wallMargin);
   if (wall) {
     x += wall.nx * wall.depth;
     z += wall.nz * wall.depth;

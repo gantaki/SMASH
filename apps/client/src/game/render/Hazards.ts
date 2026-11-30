@@ -2,7 +2,7 @@
 
 import * as THREE from "three";
 import { arena, playableChampions, rules } from "@smash/content";
-import type { MatchState, Rift } from "@smash/sim";
+import { arenaShape, wallReach, type MatchState, type Rift } from "@smash/sim";
 import { basic, discard, rgb } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
 
@@ -138,7 +138,7 @@ export class Hazards {
       // Tint everything outside the safe zone. Rebuilt only when the radius has moved visibly.
       if (!this.outside || Math.abs(this.outsideRadius - r) > 0.04) {
         if (this.outside) discard(this.group, this.outside);
-        this.outside = new THREE.Mesh(new THREE.RingGeometry(r, arena.radius + 0.2, 96).rotateX(-Math.PI / 2), basic(ZONE_COLOR, 0.2));
+        this.outside = new THREE.Mesh(new THREE.RingGeometry(r, wallReach(arenaShape(state)) + 0.2, 96).rotateX(-Math.PI / 2), basic(ZONE_COLOR, 0.2));
         this.outside.position.y = 0.045;
         this.group.add(this.outside);
         this.outsideRadius = r;

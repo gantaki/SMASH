@@ -698,20 +698,20 @@ export class Fx {
           const ad = Math.hypot(ax, az);
           if (ad > 0) this.onCast?.(u.id, p.x, p.z, ax / ad, az / ad, a, k);
           if (a.kind === "groundAoe" || a.kind === "ring") {
-            const t = reach(u, u.aim, a.maxRange);
+            const t = reach(state, u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);
             v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
           } else if (a.kind === "blink") {
-            const t = reach(u, u.aim, a.maxRange);
+            const t = reach(state, u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);
             v.progress.scale.setScalar(Math.max(0.01, (a.arrival?.radius ?? u.radius) * k));
           } else if (a.kind === "wall") {
-            const t = reach(u, u.aim, a.maxRange);
+            const t = reach(state, u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);
             v.group.rotation.y = Math.atan2(t.x - u.x, t.z - u.z);
             v.progress.scale.x = Math.max(0.01, a.halfWidth * 2 * k);
           } else if (a.kind === "dash") {
-            const t = reach(u, u.aim, a.maxRange);
+            const t = reach(state, u, u.aim, a.maxRange);
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
             if (v.stretch) v.stretch.scale.z = Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
@@ -805,7 +805,7 @@ export class Fx {
       let v = this.rolls.get(u.id);
       if (!v) this.rolls.set(u.id, (v = this.makeStrip(u.team, a.color, u.radius * 2)));
       const p = pos(u);
-      const t = reach(u, u.aim, a.maxRange);
+      const t = reach(state, u, u.aim, a.maxRange);
       v.group.position.set(p.x, 0.04, p.z);
       v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
       v.stretch.scale.z = Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));

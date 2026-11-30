@@ -24,6 +24,7 @@ import {
 } from "./combat.ts";
 import { blowCompanion, commandCompanion, kickCompanion, pushCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
+import { arenaShape, wallDistance } from "./floor.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
@@ -77,7 +78,7 @@ export function companionPushOf(state: MatchState, u: ChampionUnit, a: Ability):
     const d = Math.hypot(dx, dz);
     return { unit: c, nx: d > 0.05 ? dx / d : aim.x, nz: d > 0.05 ? dz / d : aim.z, distance: a.companionPush };
   }
-  const { vx, vz, total } = dashVector(u, a.minRange, a.maxRange, a.duration);
+  const { vx, vz, total } = dashVector(state, u, a.minRange, a.maxRange, a.duration);
   const to = { x: u.x + vx * total, z: u.z + vz * total };
   if (segmentDistance(c, u, to) >= u.radius + c.radius + PUSH_PAD) return null;
   return { unit: c, nx: aim.x, nz: aim.z, distance: a.companionPush };
@@ -241,7 +242,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   groundAoe(ctx, u, a) {
-    const p = reach(u, u.aim, a.maxRange);
+    const p = reach(ctx.state, u, u.aim, a.maxRange);
     const id = ctx.state.nextId++;
     ctx.state.grounds.push({
       id,
@@ -332,7 +333,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   blink(ctx, u, a) {
-    const reached = reach(u, u.aim, a.maxRange);
+    const reached = reach(ctx.state, u, u.aim, a.maxRange);
     const p = resolveSolid(ctx.state, reached.x, reached.z, u.radius);
     if (a.departure) {
       // A puff where she was: not a hit (nothing to counter, nothing to give her away), only what it leaves on enemies.
@@ -359,8 +360,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     }
   },
 
-  leap(_ctx, u, a, slot) {
-    const p = reach(u, u.aim, a.maxRange);
+  leap(ctx, u, a, slot) {
+    const p = reach(ctx.state, u, u.aim, a.maxRange);
     u.leap = { slot, x0: u.x, z0: u.z, x1: p.x, z1: p.z, t: 0, duration: a.duration };
     u.mvx = u.mvz = 0;
   },
@@ -383,7 +384,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   wall(ctx, u, a) {
-    const p = reach(u, u.aim, a.maxRange);
+    const p = reach(ctx.state, u, u.aim, a.maxRange);
     const dx = p.x - u.x;
     const dz = p.z - u.z;
     const facing = Math.hypot(dx, dz) > 0.2 ? Math.atan2(dx, dz) : u.face;
@@ -396,8 +397,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     }
   },
 
-  dash(_ctx, u, a, slot) {
-    const { vx, vz, total } = dashVector(u, a.minRange, a.maxRange, a.duration);
+  dash(ctx, u, a, slot) {
+    const { vx, vz, total } = dashVector(ctx.state, u, a.minRange, a.maxRange, a.duration);
     u.dash = { slot, vx, vz, time: total, hit: false };
     u.mvx = u.mvz = 0;
   },
@@ -409,7 +410,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   ring(ctx, u, a) {
-    const p = reach(u, u.aim, a.maxRange);
+    const p = reach(ctx.state, u, u.aim, a.maxRange);
     // Wide enough for neighbouring pieces to meet.
     const halfWidth = a.radius * Math.tan(Math.PI / a.segments) + a.halfDepth;
     for (let k = 0; k < a.segments; k++) {
@@ -417,7 +418,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       const x = p.x + Math.sin(angle) * a.radius;
       const z = p.z + Math.cos(angle) * a.radius;
       // Only inside the arena: near the edge the arena wall closes the ring.
-      if (Math.hypot(x, z) <= arena.radius) raiseWall(ctx, u, a.id, x, z, angle, halfWidth, a.halfDepth, a.hp, a.duration);
+      if (wallDistance(arenaShape(ctx.state), x, z).distance >= 0) raiseWall(ctx, u, a.id, x, z, angle, halfWidth, a.halfDepth, a.hp, a.duration);
     }
     const id = ctx.state.nextId++;
     ctx.state.arenas.push({ id, owner: u.id, x: p.x, z: p.z, radius: a.radius, time: a.duration, slamMultiplier: a.slamMultiplier });
@@ -459,7 +460,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const d = Math.hypot(dx, dz);
     const nx = d > 0.05 ? dx / d : Math.sin(u.face);
     const nz = d > 0.05 ? dz / d : Math.cos(u.face);
-    const p = reach(u, { x: u.x + nx * a.distance, z: u.z + nz * a.distance }, a.distance);
+    const p = reach(ctx.state, u, { x: u.x + nx * a.distance, z: u.z + nz * a.distance }, a.distance);
     const id = ctx.state.nextId++;
     ctx.state.wells.push({
       id,
@@ -475,7 +476,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   scurry(ctx, u, a, slot) {
-    const { vx, vz, total } = dashVector(u, a.minRange, a.maxRange, a.duration);
+    const { vx, vz, total } = dashVector(ctx.state, u, a.minRange, a.maxRange, a.duration);
     let dropped = 0;
     if (a.trail && a.trail.count > 0) {
       spawnZone(ctx, u.id, u.team, u.x, u.z, a.trail.zone, a.id);
@@ -552,8 +553,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
 };
 
 /** Velocity and duration for ground dashes (`dash`, `scurry` and `roll`) aimed at `u.aim` within `[minRange, maxRange]`. */
-export function dashVector(u: ChampionUnit, minRange: number, maxRange: number, duration: number): { vx: number; vz: number; total: number } {
-  const p = reach(u, u.aim, maxRange);
+export function dashVector(state: MatchState, u: ChampionUnit, minRange: number, maxRange: number, duration: number): { vx: number; vz: number; total: number } {
+  const p = reach(state, u, u.aim, maxRange);
   let dx = p.x - u.x;
   let dz = p.z - u.z;
   let d = Math.hypot(dx, dz);

@@ -1,23 +1,30 @@
 // Arenas (GAME_DESIGN §2.7): their layouts, and the orb that every arena's shoves can move.
 import { describe, expect, it, onTestFinished } from "vitest";
-import { ARENA_IDS, arena, arenas, getChampion, rules, type ArenaId } from "@smash/content";
+import { ARENA_IDS, arena, arenas, getChampion, rules, surfaces, type ArenaId } from "@smash/content";
 import {
   TICK_DT,
+  arenaShape,
   championOfTeam,
   createMatch,
   emptyInput,
   floorTiles,
   polylineDistance,
   runBotMatch,
+  shoveOutcome,
   step,
+  surfaceAt,
   surfaceOfTile,
   tileAt,
   trainingCommand,
+  wallDistance,
+  wallReach,
   type ChampionUnit,
   type MatchState,
   type PlayerInput,
   type SimEvent,
 } from "./index.ts";
+import { knock } from "./combat.ts";
+import { createRng } from "./rng.ts";
 import { harpoon, lendHarpoon } from "./testHarpoon.ts";
 import { BOT_MATCH_TIMEOUT_MS } from "./testLimits.ts";
 
@@ -192,6 +199,17 @@ describe("every arena", () => {
           `${id}: rift from ${r.points[0]!.x},${r.points[0]!.z}`,
         ).toBe(true);
       }
+      // Every portal pair ends where its mirror pair does: a pair is its own mirror, or another pair is.
+      const portals = arenas[id].portals;
+      const mirrored = (p: { x: number; z: number }, q: { x: number; z: number }) => Math.abs(p.x + q.x) < 1e-9 && Math.abs(p.z + q.z) < 1e-9;
+      for (const p of portals) {
+        expect(
+          portals.some((q) => q.radius === p.radius && ((mirrored(p.a, q.a) && mirrored(p.b, q.b)) || (mirrored(p.a, q.b) && mirrored(p.b, q.a)))),
+          `${id}: portal ${p.a.x},${p.a.z} ↔ ${p.b.x},${p.b.z}`,
+        ).toBe(true);
+      }
+      const spawns = arenas[id].spawns ?? arena.spawns;
+      expect(mirrored(spawns[0], spawns[1]), `${id}: spawns`).toBe(true);
       const obstacles = arenas[id].obstacles;
       for (const o of obstacles) {
         expect(
@@ -272,4 +290,111 @@ describe("the Forge", () => {
     const r = runBotMatch({ seed: 11, champions: ["grakk", "pyra"], arena: "forge" });
     expect(r.winner).not.toBe(-1);
   }, BOT_MATCH_TIMEOUT_MS);
+});
+
+describe("the Frost Gates", () => {
+  const frost = arenas.frost;
+  const gate = frost.portals[0]!;
+  const shape = frost.shape!;
+
+  it("is an octagon wider than the round arenas: a body stands further out than 18 m, and the wall holds it on every side", () => {
+    expect(shape.kind).toBe("polygon");
+    const s = scene("grakk", "frost");
+    expect(arenaShape(s.state)).toEqual(shape);
+    // Walk east along the middle to the side's wall (the ice wall at x = 8.5 is out of the way at z = 5).
+    place(s.b, -12, -5);
+    place(s.a, 12, 5);
+    s.input.move = { x: 1, z: 0 };
+    s.run(3);
+    const side = shape.kind === "polygon" ? shape.apothem : 0;
+    expect(s.a.x).toBeGreaterThan(arena.radius - arena.wallMargin + 0.5);
+    expect(s.a.x).toBeCloseTo(side - arena.wallMargin, 2);
+    // Straight at the north side, and at the north-west corner side well clear of its gate: held there too.
+    const k = Math.SQRT1_2;
+    for (const [x, z, move] of [
+      [0, 12, { x: 0, z: 1 }],
+      [-2, 10, { x: -k, z: k }],
+    ] as const) {
+      place(s.a, x, z);
+      s.input.move = move;
+      s.run(3);
+      expect(wallDistance(shape, s.a.x, s.a.z).distance).toBeCloseTo(arena.wallMargin, 2);
+    }
+  });
+
+  it("is ice from wall to wall, the corners beyond the tiles too, but for the stone of the dais and the spawns", () => {
+    const s = scene("grakk", "frost");
+    expect(surfaceAt(s.state, 0, 0)).toBe(surfaces.stone);
+    for (const spawn of frost.spawns!) expect(surfaceAt(s.state, spawn.x, spawn.z)).toBe(surfaces.stone);
+    expect(surfaceAt(s.state, 7, 7)).toBe(surfaces.ice);
+    // Past the grid of tiles (18 m), in a corner and against a side.
+    expect(tileAt(0, 18.6)).toBe(-1);
+    expect(surfaceAt(s.state, 0, 18.6)).toBe(surfaces.ice);
+    expect(surfaceAt(s.state, 13.5, 13.5)).toBe(surfaces.ice);
+    // Its teams start on their spawns.
+    expect(s.a.z).toBeCloseTo(frost.spawns![0].z, 0);
+    expect(s.b.z).toBeCloseTo(frost.spawns![1].z, 0);
+  });
+
+  it("has a spiked wall all round: a slam into it hurts as much as one into a spiked wall, on the classic arena it does not", () => {
+    const slamDamage = (id: ArenaId) => {
+      const s = scene("grakk", id);
+      place(s.b, 0, -16.4);
+      place(s.a, 8, 8);
+      const hp = s.b.hp;
+      knock({ state: s.state, events: [], rng: createRng(1), dt: TICK_DT }, s.b, 0, -1, 3, 0.2, null);
+      const ev = s.run(0.4);
+      expect(of(ev, "slam"), id).toHaveLength(1);
+      return hp - s.b.hp;
+    };
+    expect(slamDamage("frost") - slamDamage("classic")).toBe(rules.spikes.slamDamage);
+  });
+
+  it("throws a body shoved into a corner out of the opposite gate, still sliding the same way, back toward the middle", () => {
+    const s = scene("grakk", "frost");
+    const k = Math.SQRT1_2;
+    // Pyra a step in front of the north-east gate, shoved toward it from the middle side.
+    place(s.a, -8, 8);
+    place(s.b, gate.a.x - 2.6 * k, gate.a.z - 2.6 * k);
+    const ctx = { state: s.state, events: [], rng: createRng(1), dt: TICK_DT };
+    // The forecast follows it through.
+    const forecast = shoveOutcome(s.state, s.b, k, k, 3);
+    expect(forecast.slam).toBe(false);
+    expect(Math.hypot(forecast.x - gate.b.x, forecast.z - gate.b.z)).toBeLessThan(4);
+    knock(ctx, s.b, k, k, 3, 0.2, s.a);
+    const ev = s.run(0.2 + TICK_DT);
+    expect(of(ev, "portal").map((e) => e.unit)).toEqual([s.b.id]);
+    expect(of(ev, "slam")).toHaveLength(0);
+    // Out of the south-west gate where the forecast said, and sliding on north-east, into the arena.
+    expect(Math.hypot(s.b.x - forecast.x, s.b.z - forecast.z)).toBeLessThan(0.3);
+    expect(s.b.mvx).toBeGreaterThan(0);
+    expect(s.b.mvz).toBeGreaterThan(0);
+    s.run(1);
+    expect(Math.hypot(s.b.x, s.b.z)).toBeLessThan(Math.hypot(gate.b.x, gate.b.z) - 1);
+    expect(wallDistance(shape, s.b.x, s.b.z).distance).toBeGreaterThan(arena.wallMargin);
+  });
+
+  it("lets a shot through a gate: fired into one, it flies on out of the other", () => {
+    const s = scene("pyra", "frost");
+    const k = Math.SQRT1_2;
+    place(s.a, gate.a.x - 4 * k, gate.a.z - 4 * k, Math.PI / 4);
+    // Pyra's enemy stands just past the south-west gate, on the shot's line.
+    place(s.b, gate.b.x + 2.4 * k, gate.b.z + 2.4 * k);
+    s.input.aim = { x: gate.a.x, z: gate.a.z };
+    s.input.press = ["primary"];
+    const ev = s.run(1.5);
+    expect(of(ev, "portal").some((e) => e.unit === -1)).toBe(true);
+    expect(of(ev, "damage").some((e) => e.target === s.b.id && e.source === s.a.id)).toBe(true);
+  });
+
+  it("closes the sudden death zone from its corners", () => {
+    const s = scene("grakk", "frost");
+    expect(s.state.suddenDeath.zoneRadius).toBeCloseTo(wallReach(shape), 6);
+    expect(wallReach(shape)).toBeGreaterThan(arena.radius);
+  });
+
+  it("bots finish a match on it, and a 2v2", () => {
+    expect(runBotMatch({ seed: 7, champions: ["grakk", "pyra"], arena: "frost" }).winner).not.toBe(-1);
+    expect(runBotMatch({ seed: 8, champions: ["quill", "lune", "tally", "gochu"], arena: "frost" }).winner).not.toBe(-1);
+  }, BOT_MATCH_TIMEOUT_MS * 2);
 });

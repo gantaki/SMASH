@@ -42,14 +42,11 @@ export function updateOrbMotion(ctx: Ctx): void {
     bounce(pen.nx, pen.nz);
     ctx.events.push({ t: "crateBump", id: -1, x: orb.x, z: orb.z });
   }
-  const limit = arena.radius - arena.wallMargin - orb.radius;
-  const r = Math.hypot(orb.x, orb.z);
-  if (r > limit) {
-    const nx = -orb.x / r;
-    const nz = -orb.z / r;
-    orb.x = -nx * limit;
-    orb.z = -nz * limit;
-    bounce(nx, nz);
+  const wall = wallPenetration(state, orb.x, orb.z, arena.wallMargin + orb.radius);
+  if (wall) {
+    orb.x += wall.nx * wall.depth;
+    orb.z += wall.nz * wall.depth;
+    bounce(wall.nx, wall.nz);
   }
   if (next <= cfg.hitSpeed || state.phase !== "fight") return;
   for (const t of state.units) {
@@ -129,7 +126,7 @@ export function updateObstacles(ctx: Ctx): void {
       ctx.events.push({ t: "crateBump", id: o.id, x: o.x, z: o.z });
     }
     // Bounces off the arena wall.
-    const wall = wallPenetration(o.x, o.z, cfg.crateWallMargin);
+    const wall = wallPenetration(state, o.x, o.z, cfg.crateWallMargin);
     if (wall) {
       o.x += wall.nx * wall.depth;
       o.z += wall.nz * wall.depth;

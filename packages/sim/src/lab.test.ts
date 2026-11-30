@@ -109,12 +109,14 @@ describe("mechanics lab", () => {
     expect(surfaceAt(s.state, ice.x, ice.z)).toBe(surfaces.stone);
   });
 
-  it("ice carries a shove half as far again and is slow to get going on; mud cuts both down", () => {
+  it("ice carries a shove further and is slow to get going on; mud cuts both down", () => {
+    // Measured as the shove ends: on ice the body then slides on (the next test).
     const shove = (x: number, z: number) => {
       const s = labScene();
       place(s.b, x, z);
       knock(ctxOf(s.state), s.b, 0, -1, 2, 0.2, null);
-      s.run(0.4);
+      s.run(0.2);
+      expect(s.b.forced).toBeNull();
       return z - s.b.z;
     };
     const ice = patch("ice");
@@ -250,13 +252,40 @@ describe("mechanics lab", () => {
     expect(visibleTo(s.state, 0, s.b)).toBe(true);
   });
 
+  it("a shove that ends on ice slides on along it, slows like a run let go, and can be steered out of; on stone it stops dead", () => {
+    const slide = (x: number, z: number, steer?: { x: number; z: number }) => {
+      const s = labScene();
+      place(s.a, x, z);
+      knock(ctxOf(s.state), s.a, 0, -1, 2, 0.2, null);
+      s.run(0.2);
+      const end = s.a.z;
+      const speed = -s.a.mvz;
+      if (steer) s.input.move = steer;
+      s.run(2);
+      return { speed, after: end - s.a.z, still: Math.hypot(s.a.mvx, s.a.mvz) };
+    };
+    const ice = patch("ice");
+    const onIce = slide(ice.x, ice.z + 2);
+    expect(onIce.speed).toBeCloseTo(surfaces.ice.glide!, 3);
+    // From the floor's glide speed down to rest at the rate the floor stops a run: v² / 2a with a = top / (decel × traction).
+    const top = pyra.stats.moveSpeed;
+    const decel = top / (rules.movement.decelTime * surfaces.ice.traction);
+    expect(onIce.after).toBeCloseTo(surfaces.ice.glide! ** 2 / (2 * decel), 0);
+    expect(onIce.still).toBe(0);
+    const onStone = slide(0, 7);
+    expect(Math.abs(onStone.speed)).toBe(0);
+    expect(onStone.after).toBeCloseTo(0, 5);
+    // Walking against the slide stops it sooner than letting it run out.
+    expect(slide(ice.x, ice.z + 2, { x: 0, z: 1 }).after).toBeLessThan(onIce.after);
+  });
+
   describe("review fixes", () => {
     it("a carry keeps pace with the charge on ice and mud", () => {
       const carry = (x: number, z: number) => {
         const s = labScene();
         place(s.b, x, z);
         knock(ctxOf(s.state), s.b, 0, -1, 2, 0.2, s.a, 0, 0, true);
-        s.run(0.4);
+        s.run(0.2);
         return z - s.b.z;
       };
       const ice = patch("ice");

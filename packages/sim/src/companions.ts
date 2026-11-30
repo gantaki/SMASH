@@ -52,7 +52,7 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   }
   // A lantern comes with its light at the base; one already out keeps what it was fed.
   if (cmd.kind === "lantern" && c.light <= 0) c.light = cmd.light.base;
-  let t = reach(owner, aim, cmd.maxRange);
+  let t = reach(state, owner, aim, cmd.maxRange);
   c.target = -1;
   if (cmd.kind === "roll") {
     // A straight line from where it is, whatever lies on it.
@@ -181,11 +181,12 @@ export function blowCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: num
   if (!c || c.dead || c.mode !== "lantern" || distance <= 0) return false;
   let tx = c.tx + nx * distance;
   let tz = c.tz + nz * distance;
-  const limit = arena.radius - arena.wallMargin - LANTERN_WALL_PAD;
-  const r = Math.hypot(tx, tz);
-  if (r > limit) {
-    tx *= limit / r;
-    tz *= limit / r;
+  // Twice: past a polygon's corner the first push-out lands on one side's line, the second clears the other.
+  for (let i = 0; i < 2; i++) {
+    const wall = wallPenetration(ctx.state, tx, tz, arena.wallMargin + LANTERN_WALL_PAD);
+    if (!wall) break;
+    tx += wall.nx * wall.depth;
+    tz += wall.nz * wall.depth;
   }
   c.tx = tx;
   c.tz = tz;
@@ -306,7 +307,7 @@ function pushOut(ctx: Ctx, c: CompanionUnit, flying: boolean): Vec2 {
       nz += pen.nz;
     }
   }
-  const wall = wallPenetration(c.x, c.z, arena.wallMargin);
+  const wall = wallPenetration(ctx.state, c.x, c.z, arena.wallMargin);
   if (wall) {
     c.x += wall.nx * wall.depth;
     c.z += wall.nz * wall.depth;

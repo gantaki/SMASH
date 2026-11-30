@@ -130,7 +130,7 @@ export function updateProjectiles(ctx: Ctx): void {
       continue;
     }
     // The arena wall stops it.
-    if (wallPenetration(p.x, p.z, cfg.wallMargin)) {
+    if (wallPenetration(ctx.state, p.x, p.z, cfg.wallMargin)) {
       endProjectile(ctx, i, "blocked");
       continue;
     }
