@@ -96,6 +96,12 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
   great spike (`impaler`) is still the ultimate's, and `longshot` and `trap` have no ability right now. To draw:
   Bristle (`bristle`), Quill Bed (`caltrops`), the Hoglet (`hoglet`) and a ring of quills for the ultimate.
 
+- Tally: "Colours: patina verdigris green, sun-bleached canvas cream and polished brass, with black ink. Background:
+  flat dark verdigris (#0f2a26). No red, no orange, no fire, no blue, no purple, no pink, no silver steel." Her
+  portrait was drawn with Lune's as the style reference and the design written out in full (a brass automaton in the
+  shape of a woman, the drum of a revolver as her corset); her tile from her own portrait. No icons of hers are drawn
+  yet: the six of her kit and the Ticker's portrait (background: bright canvas cream) are to do.
+
 A motion ability names its single trail in the subject and marks it "(asked for)": "ONE clean crescent swing arc
 behind the blade (asked for)". Without that the model either drops the trail or adds three.
 

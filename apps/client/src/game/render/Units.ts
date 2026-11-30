@@ -389,8 +389,9 @@ function buildQuill(body: THREE.Object3D, mats: Mats): Rig {
 
 function buildTally(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
-  // Patina over brass and a canvas duster: Tally's palette. A clockwork sheriff built around the drum of a revolver:
-  // from above the wide hat is the silhouette, and the six chambers round her chest are lit while they hold a round,
+  // Patina over brass and a canvas duster: Tally's palette, and her portrait's design: a brass automaton in the shape
+  // of a woman, a patina bodice and trousers, the drum of a revolver as her corset, long brass-wire hair under a wide
+  // hat. From above the hat is the silhouette, and the six chambers round her waist are lit while they hold a round,
   // so the count is on the body as well as over the health bar.
   const patina = M(0x2f9d7a);
   const darkPatina = M(0x1c5c4b);
@@ -404,45 +405,54 @@ function buildTally(body: THREE.Object3D, mats: Mats): Rig {
     const leg = new THREE.Group();
     leg.position.set(sx * 0.16, 0.72, 0);
     body.add(leg);
-    limb(leg, brass, V(0, 0, 0), V(0, -0.36, 0.03), 0.055, 0.04);
-    add(G.sphere, iron, 0, -0.36, 0.03, [0.055, 0.055, 0.055], leg);
-    limb(leg, brass, V(0, -0.36, 0.03), V(0, -0.66, 0), 0.04, 0.045);
+    limb(leg, patina, V(0, 0, 0), V(0, -0.36, 0.03), 0.07, 0.05);
+    add(G.sphere, brass, 0, -0.36, 0.03, [0.055, 0.055, 0.055], leg);
+    limb(leg, patina, V(0, -0.36, 0.03), V(0, -0.66, 0), 0.05, 0.045);
     add(G.box, iron, 0, -0.69, 0.07, [0.12, 0.06, 0.24], leg);
     legs.push(leg);
   }
-  // The duster: a canvas skirt, wider at the hem.
-  add(new THREE.CylinderGeometry(0.3, 0.47, 0.6, 14), canvas, 0, 0.84, -0.03);
-  // The drum she is built around, between two patina bands.
-  add(new THREE.CylinderGeometry(0.36, 0.36, 0.4, 18), brass, 0, 1.3, 0);
-  add(new THREE.CylinderGeometry(0.385, 0.385, 0.07, 18), darkPatina, 0, 1.1, 0);
-  add(new THREE.CylinderGeometry(0.385, 0.385, 0.07, 18), darkPatina, 0, 1.5, 0);
+  // The duster: canvas, hanging open from the shoulders, wider at the hem.
+  add(new THREE.CylinderGeometry(0.34, 0.5, 0.86, 14, 1, true, Math.PI * 0.72, Math.PI * 1.56), canvas, 0, 0.98, -0.02);
+  // Hips, then the drum that is her corset, between two patina bands, and the bodice above it.
+  add(G.sphere, patina, 0, 0.86, 0, [0.27, 0.16, 0.22]);
+  add(new THREE.CylinderGeometry(0.25, 0.22, 0.3, 18), brass, 0, 1.14, 0);
+  add(new THREE.CylinderGeometry(0.265, 0.245, 0.05, 18), darkPatina, 0, 0.99, 0);
+  add(new THREE.CylinderGeometry(0.275, 0.275, 0.05, 18), darkPatina, 0, 1.29, 0);
   const rounds: THREE.Mesh[] = [];
   for (let i = 0; i < 6; i++) {
     const a = ((i + 0.5) / 6) * TAU;
     const round = new THREE.Mesh(G.sphere, basic(0xfff3c4));
-    round.scale.set(0.08, 0.12, 0.08);
-    round.position.set(Math.sin(a) * 0.35, 1.3, Math.cos(a) * 0.35);
+    round.scale.set(0.065, 0.1, 0.065);
+    round.position.set(Math.sin(a) * 0.24, 1.14, Math.cos(a) * 0.24);
     body.add(round);
     rounds.push(round);
   }
-  // A brass dome of a head with a dark visor slit, under a wide patina hat with a brass band.
-  add(G.sphere, brass, 0, 1.72, 0, [0.2, 0.2, 0.2]);
-  add(G.box, iron, 0, 1.73, 0.16, [0.24, 0.05, 0.08]);
+  add(G.sphere, patina, 0, 1.42, 0.02, [0.27, 0.17, 0.21]);
+  for (const sx of [-1, 1]) add(G.sphere, brass, sx * 0.33, 1.47, 0, [0.09, 0.09, 0.09]);
+  // A slender jointed neck, a brass face with pale-gold eyes, long brass-wire hair down the back and over one shoulder.
+  add(new THREE.CylinderGeometry(0.06, 0.07, 0.16, 8), brass, 0, 1.58, 0);
+  add(G.sphere, brass, 0, 1.75, 0.01, [0.17, 0.19, 0.17]);
+  for (const sx of [-1, 1]) add(G.sphere, basic(0xfff3c4), sx * 0.065, 1.77, 0.15, [0.03, 0.02, 0.02]);
+  const hair = M(0xd9b358);
+  add(G.sphere, hair, 0, 1.72, -0.1, [0.21, 0.22, 0.19]);
+  limb(body, hair, V(-0.02, 1.7, -0.16), V(0.02, 1.2, -0.3), 0.17, 0.09);
+  limb(body, hair, V(0.16, 1.72, -0.02), V(0.26, 1.34, 0.12), 0.09, 0.05);
   add(new THREE.CylinderGeometry(0.58, 0.62, 0.05, 22), patina, 0, 1.9, 0);
   add(new THREE.CylinderGeometry(0.22, 0.28, 0.24, 16), patina, 0, 2.03, 0);
   add(new THREE.CylinderGeometry(0.29, 0.29, 0.05, 16), brass, 0, 1.95, 0);
   // The winding key in her back, and the rifle slung across it.
   const key = new THREE.Group();
-  key.position.set(0, 1.3, -0.44);
+  key.position.set(0, 1.36, -0.44);
   body.add(key);
   add(new THREE.CylinderGeometry(0.03, 0.03, 0.18, 6), iron, 0, 0, 0.05, undefined, key).rotation.x = Math.PI / 2;
   for (const sx of [-1, 1]) add(new THREE.TorusGeometry(0.1, 0.03, 6, 12), brass, sx * 0.1, 0, -0.05, undefined, key);
   limb(body, iron, V(-0.36, 0.98, -0.34), V(0.36, 1.82, -0.34), 0.04, 0.028);
-  // Left arm: a plain brass one, held ready.
-  limb(body, brass, V(-0.4, 1.38, 0.02), V(-0.44, 1.02, 0.12), 0.055, 0.045);
+  // Left arm: a jointed brass one, hand on her hip.
+  limb(body, brass, V(-0.33, 1.45, 0), V(-0.42, 1.18, 0.02), 0.05, 0.04);
+  limb(body, brass, V(-0.42, 1.18, 0.02), V(-0.27, 0.98, 0.12), 0.04, 0.035);
   // Right arm: the revolver (primary swing arm).
   const arm = new THREE.Group();
-  arm.position.set(0.42, 1.36, 0.04);
+  arm.position.set(0.34, 1.44, 0.04);
   body.add(arm);
   limb(arm, brass, V(0, 0, 0), V(0.04, -0.1, 0.26), 0.055, 0.045);
   add(G.box, iron, 0.04, -0.14, 0.38, [0.07, 0.14, 0.09], arm);

@@ -13,7 +13,7 @@ const ABILITY_ICON_IDS = [
   // and the Hoglet keep their line icons until theirs are drawn. Gochu's Broth Steam keeps its line icon too.
   ...["spray", "needle", "tumble", "impaler"],
 ] as const;
-const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu", "quill"] as const;
+const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu", "quill", "tally"] as const;
 
 const index = (dir: string, ids: readonly string[]): Record<string, string> => Object.fromEntries(ids.map((id) => [id, `/art/${dir}/${id}.webp`]));
 
