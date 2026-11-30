@@ -321,6 +321,14 @@ export class Game {
       if (e.button === 1) e.preventDefault();
     });
     this.listen(window, "contextmenu", (e) => e.preventDefault());
+    // The wheel brings the camera close to the viewer's champion, outside the fight only (render/zoomCam.ts).
+    // Not passive, so the page does not scroll (and the browser does not pinch-zoom on ctrl+wheel).
+    const onWheel = (e: WheelEvent): void => {
+      e.preventDefault();
+      if (!this.isPaused) this.view.wheel(e.deltaY, e.deltaMode);
+    };
+    canvas.addEventListener("wheel", onWheel, { passive: false });
+    this.cleanup.push(() => canvas.removeEventListener("wheel", onWheel));
     this.listen(window, "blur", () => {
       this.keys.clear();
       this.holdPrimary = false;
