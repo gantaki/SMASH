@@ -12,8 +12,10 @@ const ABILITY_ICON_IDS = [
   // single quill (needle), the curled-up porcupine (tumble), the great spike (impaler, the ultimate's frame). Bristle
   // and the Hoglet keep their line icons until theirs are drawn. Gochu's Broth Steam keeps its line icon too.
   ...["spray", "needle", "tumble", "impaler"],
+  // Hush: only the Lantern Moth's portrait so far (the B concept's companion); the rest keep their line icons.
+  ...["lanternMoth"],
 ] as const;
-const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu", "quill", "tally"] as const;
+const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu", "quill", "tally", "hush"] as const;
 
 const index = (dir: string, ids: readonly string[]): Record<string, string> => Object.fromEntries(ids.map((id) => [id, `/art/${dir}/${id}.webp`]));
 

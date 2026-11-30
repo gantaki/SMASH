@@ -6,7 +6,8 @@ import { abilityById, arena, getChampion, rules } from "@smash/content";
 import {
   visibleTo,
   hasStatus,
-  championOfTeam,
+  championOfSlot,
+  teamOfSlot,
   obstaclePenetration,
   type ChampionUnit,
   type CompanionUnit,
@@ -116,16 +117,20 @@ export class GameView {
   private soundRate = 1;
   /** The champions' voice lines (audio/voice/); none behind the menu. */
   private readonly voice: MatchVoice | null;
+  private readonly viewerTeam: 0 | 1;
 
   constructor(
     private readonly canvas: HTMLCanvasElement,
     overlayRoot: HTMLElement,
     state: MatchState,
-    private readonly viewerTeam: 0 | 1,
+    /** The player slot the match is watched from: its champion is "me", its team the allies. */
+    private readonly viewerSlot: number,
     private readonly audio: AudioEngine | null,
     private readonly cb: ViewCallbacks,
     voice: VoiceDirector | null = null,
   ) {
+    const viewerTeam = teamOfSlot(viewerSlot);
+    this.viewerTeam = viewerTeam;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
@@ -194,13 +199,13 @@ export class GameView {
     this.resizeObserver.observe(canvas);
     this.resize();
     this.snapshot(state);
-    const me = championOfTeam(state, viewerTeam);
+    const me = championOfSlot(state, viewerSlot);
     this.camTarget.x = me.x;
     this.camTarget.z = me.z + (viewerTeam === 0 ? -3 : 3);
     this.voice = voice && audio ? new MatchVoice(
           voice,
           state,
-          viewerTeam,
+          viewerSlot,
           (x, z) => this.placeSound(x, z),
           (s, id) => {
             const u = s.units.find((o) => o.id === id);
@@ -433,7 +438,7 @@ export class GameView {
     this.voice?.update();
     if (this.shot) this.shotTime += realDt;
     this.decayDrift(realDt);
-    const me = championOfTeam(state, this.viewerTeam);
+    const me = championOfSlot(state, this.viewerSlot);
     const mePose = this.pose(me);
 
     // Fog of war: lifted behind the menu, in the kill cam and between rounds.
@@ -567,7 +572,7 @@ export class GameView {
     this.prev.clear();
     this.drift.clear();
     this.snapshot(state);
-    const me = championOfTeam(state, this.viewerTeam);
+    const me = championOfSlot(state, this.viewerSlot);
     this.camTarget.x = me.x;
     this.camTarget.z = me.z + (this.viewerTeam === 0 ? -3 : 3);
     this.shake = 0;
@@ -622,7 +627,7 @@ export class GameView {
 
   handle(events: readonly SimEvent[], state: MatchState): void {
     const { fx, particles: p, overlay } = this;
-    const me = championOfTeam(state, this.viewerTeam);
+    const me = championOfSlot(state, this.viewerSlot);
     const unit = (id: number) => state.units.find((u) => u.id === id);
     const teamHex = (team: 0 | 1) => (team === this.viewerTeam ? ALLY : FOE);
     // Voice lines keep their pitch in the kill cam's slow motion: they are not played through `sound`.
@@ -1140,6 +1145,35 @@ export class GameView {
           if (!c) break;
           p.emit(c.x, 0.9, c.z, { n: 10, spd: 2.5, vy: 2, col: SPARK[0], col2: SPARK[1], life: 0.3, size: 0.3 });
           this.sound("countdown_tick", c.x, c.z, 1);
+          break;
+        }
+        case "puff": {
+          // Moth dust where Hush blinked from: a grey cloud that hangs a moment, foxfire motes in it. Always drawn, like
+          // the veil's cloud: it says where she left from, not where she went (she may be in the fog by now).
+          p.emit(e.x, 0.8, e.z, { n: 50, spd: 2.4, vy: 0.8, col: rgb("#d8d5cc"), col2: rgb("#4a4843"), life: 1.2, size: 0.9, drag: 2.5, jit: e.radius * 0.6 });
+          p.emit(e.x, 1, e.z, { n: 18, spd: 1.5, vy: 0.4, col: rgb("#f2f7b8"), col2: rgb("#8a9a20"), life: 1, size: 0.22, jit: e.radius * 0.7 });
+          fx.disc(e.x, e.z, e.radius, 0xd8d5cc, 0.8, 0.3);
+          break;
+        }
+        case "companionFeed": {
+          // Dust through the lantern: it flares up. Not where the viewer cannot see it: it would give the lantern away.
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          p.emit(e.x, 1.6, e.z, { n: 12, spd: 2, vy: 0.6, col: rgb("#f2f7b8"), col2: rgb("#d4e35a"), life: 0.4, size: 0.3 });
+          break;
+        }
+        case "companionBlow": {
+          // Blown on by a wingbeat: a gust of dust the way it goes.
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          p.emit(e.x, 1.6, e.z, { n: 18, spd: 5, dx: e.dx, dz: e.dz, cone: 0.5, col: rgb("#d8d5cc"), col2: rgb("#4a4843"), life: 0.45, size: 0.4 });
+          break;
+        }
+        case "throughAlly": {
+          // Dust through a friend: motes settle on them. Not on a friend the viewer cannot see (fog, a veil).
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          p.emit(e.x, 1.4, e.z, { n: 10, spd: 1.2, vy: -0.3, col: rgb("#f2f7b8"), col2: rgb("#7dffa0"), life: 0.6, size: 0.25, jit: 0.4 });
           break;
         }
         case "companionKick":

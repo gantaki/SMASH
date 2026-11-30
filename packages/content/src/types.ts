@@ -197,7 +197,12 @@ export type CompanionInteraction =
    */
   | { kind: "nudge"; distance: number; speed: number }
   /** A mine goes off at once, wherever it is and whether it is awake or not, and the shot flies on. */
-  | { kind: "detonate" };
+  | { kind: "detonate" }
+  /**
+   * A lantern (the `lantern` command) is fed: its light grows by the command's `feed.light` (up to `light.max`) and it
+   * gets `feed.heal` health back. The shot flies on. Each shot of a fan feeds it on its own.
+   */
+  | { kind: "feed" };
 
 /**
  * A drum: the ability fires `rounds` times, then its champion reloads for `reload` seconds (status `reload`: no basic
@@ -241,6 +246,11 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   /** Every shot is a fan (or a ring) of projectiles instead of one. */
   fan?: FanSpec;
   throughCompanion?: CompanionInteraction;
+  /**
+   * The shot passes through an allied champion (never its own caster) and puts these statuses on it, once a shot (once
+   * a volley, for a fan that shares its targets); it flies on to whatever is behind. Without it a shot ignores allies.
+   */
+  throughAlly?: readonly StatusSpec[];
 }
 
 /** Ground hazard zone (boiling ramen broth, spilled chili sauce) that ticks periodically on enemies inside. */
@@ -277,6 +287,11 @@ export interface ConeAbility extends AbilityCommon {
   /** Used instead of onHit while the caster is empowered (consumes the buff). */
   empoweredOnHit?: OnHit;
   cratePush?: number;
+  /**
+   * The caster's own companion hanging in the cone (a `lantern`) is blown this many meters on along the aim, and hangs
+   * there for the time it had left.
+   */
+  blowsCompanion?: number;
 }
 
 export interface BlinkAbility extends AbilityCommon {
@@ -284,6 +299,11 @@ export interface BlinkAbility extends AbilityCommon {
   maxRange: number;
   /** A blast where the caster arrives: everyone within `radius` of that point takes onHit, thrown away from it. */
   arrival?: { radius: number; onHit: OnHit; cratePush?: number };
+  /**
+   * A puff where the caster was: enemies within `radius` of the point it leaves are put under these statuses. Not a
+   * hit: no damage, nothing to counter, and it does not give the caster away.
+   */
+  departure?: { radius: number; status: readonly StatusSpec[] };
 }
 
 export interface LeapAbility extends AbilityCommon {
@@ -318,6 +338,10 @@ export interface ChannelAbility extends AbilityCommon {
   radius: number;
   unstoppable: boolean;
   onTick: OnHit;
+  /** What each tick puts on allied champions inside, the caster included (a heal over time while they stay in). */
+  allyTick?: readonly StatusSpec[];
+  /** Each tick feeds the caster's lantern if it hangs inside (as a shot with `throughCompanion: feed` does). */
+  feedsCompanion?: boolean;
 }
 
 /** Raises a wall across the line of aim. It blocks both sides, can be broken and slammed into, and comes down when its time is up. */
@@ -604,6 +628,24 @@ export type CompanionCommand =
       onHit: OnHit;
       structureDamage: number;
       kick?: { distance: number; speed: number };
+    }
+  /**
+   * A lantern. Flies to the point and hangs there for `duration`; every `interval` seconds it puts `regen` at its
+   * light's strength on allied champions within `radius` (its owner included), for `linger` seconds, so that stepping
+   * out of the light ends it soon after. The light starts at `light.base` health a second when it is summoned; each
+   * feed (CompanionInteraction `feed`, a channel's `feedsCompanion`) adds `feed.light`, up to `light.max`, and gives it
+   * `feed.heal` health back. Blown on by its owner (ConeAbility.blowsCompanion), it flies to the new point and hangs
+   * there for the time it had left.
+   */
+  | {
+      kind: "lantern";
+      maxRange: number;
+      duration: number;
+      radius: number;
+      interval: number;
+      linger: number;
+      light: { base: number; max: number };
+      feed: { light: number; heal: number };
     };
 
 export interface CompanionDef {

@@ -35,6 +35,7 @@ accents) all come from it.
 | Gochu | chili-coral pink, creamy noodle-white | black cast iron | deep plum `#2b1020` | `#ff5c8a` |
 | Quill | umber-brown fur, bone-white quills with venom-magenta tips | blackened iron | dark forest umber `#1e1712` | `#e455c8` |
 | Tally | patina green, sun-bleached canvas | brass | dark verdigris `#0f2a26` | `#40d9a0` |
+| Hush | ash grey, soot charcoal; foxfire sulphur-lime (lantern light, eye-spots) | pewter | dark soot-olive `#191b10` | `#d4e35a` |
 
 Rules for a new palette:
 
@@ -46,6 +47,9 @@ Rules for a new palette:
   next to Grakk's gold, and her icon background next to Cairn's. It was taken because the gap it sits in is the widest
   one left on the wheel. Before her portrait and icons are drawn, check it on screen beside those three (her telegraphs
   next to an ally ring, her slot icons next to Cairn's), and move it if it does not hold.
+- Hush's foxfire sits in the last gap on the wheel, between Grakk's gold and Cairn's moss. It is the only saturated
+  colour she has (the rest is ash and soot, the dullest palette in the table), so it carries her on its own: check
+  her telegraphs beside Cairn's. Her pewter is dull and dark, next to Lune's bright silver.
 
 ## 4. Characters
 
@@ -79,7 +83,7 @@ the tier must be readable before the picture is.
 | Tier | Slots | Background | Colour | Shape in the UI |
 |---|---|---|---|---|
 | **Plain** | LMB, RMB, Space, Q | The palette's dark flat background, empty | Three colours plus ink | Square |
-| **Companion** | E | One flat **bright** colour, empty (Pyra: violet; Grakk: gold-yellow; Cairn: spring green; Lune: periwinkle blue; Gochu: coral-rose; Quill: tawny ochre; Tally: canvas cream) | Full colour, four or five | **Round** |
+| **Companion** | E | One flat **bright** colour, empty (Pyra: violet; Grakk: gold-yellow; Cairn: spring green; Lune: periwinkle blue; Gochu: coral-rose; Quill: tawny ochre; Tally: canvas cream; Hush: bright foxfire lime) | Full colour, four or five | **Round** |
 | **Ultimate** | R | **Bright sunburst** of wide inked rays in the palette's hot colours | Full colour plus a white-hot highlight | **Bigger square in a gold frame** |
 
 Rules for every tier:

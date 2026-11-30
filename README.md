@@ -20,7 +20,7 @@ Every branch gets a stable preview alias that follows its latest push. Short bra
 
 **Status:** M1 done; **M2 online 1v1 prototype (WebRTC P2P)** is playable in the browser (create/join `/r/CODE`, host-authoritative 60 Hz sim + 20 Hz snapshots + Guest prediction/reconciliation, rematch, ping). See [`docs/adr/0003-webrtc-p2p-prototype.md`](docs/adr/0003-webrtc-p2p-prototype.md).
 Next: full **M2** dedicated server (`apps/server`) / binary protocol if needed.
-Seven champions (Pyra, Grakk, Cairn, Lune, Gochu, Quill, Tally), **2v2 with bots**, companions that are summoned by their command ([`docs/adr/0005-player-slots-and-summoned-companions.md`](docs/adr/0005-player-slots-and-summoned-companions.md)).
+Eight champions (Pyra, Grakk, Cairn, Lune, Gochu, Quill, Tally, Hush), **2v2 with bots** (offline, or online: two friends against two bots, [`docs/adr/0017-online-coop-vs-bots.md`](docs/adr/0017-online-coop-vs-bots.md)), companions that are summoned by their command ([`docs/adr/0005-player-slots-and-summoned-companions.md`](docs/adr/0005-player-slots-and-summoned-companions.md)).
 Six buttons a champion (LMB, RMB, Space, Q, E for the companion, R for the ultimate), and a **slam** wherever a shove meets something solid, shown to the player before it happens ([`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md) §2.3).
 Two arenas, picked in the menu: the stone one and **the Forge** (fire rifts round the orb that erupt in turn, a pillar behind each; [`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md) §2.7, [`docs/adr/0010-arena-layouts.md`](docs/adr/0010-arena-layouts.md)); the orb in the middle can be shoved and rams enemies.
 A round is fought over the middle and the rim: energy charges only for the team alone on the dais in the middle, and health and energy shards lie out by the walls; damage also takes down what a heal can restore (the heal cap) ([`docs/GAME_DESIGN.md`](docs/GAME_DESIGN.md) §2 "Objectives", "Resources").
@@ -37,7 +37,7 @@ pnpm install
 pnpm dev          # client on http://localhost:5173, server on ws://localhost:2567
 ```
 
-Open the client, pick a champion from the tiles on the left, pick a mode in the bar at the bottom — **Vs bot** (duel vs a bot), **2v2** (you and a bot against two bots), **Online** (create a room or share `/r/CODE` over WebRTC P2P) or **Training** (practice range; opens on the mechanics lab, **6** switches to the arena) — and press the big button. Controls and arena rules are under **How to play**.
+Open the client, pick a champion from the tiles on the left, pick a mode in the bar at the bottom — **Vs bot** (duel vs a bot), **2v2** (you and a bot against two bots), **Online** (create a room or share `/r/CODE` over WebRTC P2P; the host picks **1v1** or **2v2 vs bots**, the two of you against two bots) or **Training** (practice range; opens on the mechanics lab, **6** switches to the arena) — and press the big button. Controls and arena rules are under **How to play**.
 
 | Command | What it does |
 |---|---|

@@ -93,11 +93,14 @@ describe("champion content", () => {
         const { primary, secondary, mobility, q } = c.abilities;
         // New ability kinds get added to these lists together with the kind.
         expect(["projectile", "cone", "smash"], primary!.id).toContain(primary!.kind);
-        expect(["projectile", "cone", "wall"], secondary!.id).toContain(secondary!.kind);
+        // A delayed circle is a signature too when it is control, not a second blast (Hush's Lullaby).
+        expect(["projectile", "cone", "wall", "groundAoe"], secondary!.id).toContain(secondary!.kind);
         expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil"], mobility!.id).toContain(mobility!.kind);
         // A buff that throws off what holds the caster (a cleanse) defends too: it is the answer to a snare or a pin.
         const purge = q!.kind === "buff" && !!q!.cleanse;
-        expect(q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge, q!.id).toBe(true);
+        // A gust that throws the attacker off and takes the teeth out of their next blows defends too (Wingbeat).
+        const gust = q!.kind === "cone" && !!q!.onHit.knockback && !!q!.onHit.status?.some((s) => s.id === "weaken");
+        expect(q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge || gust, q!.id).toBe(true);
         expect(c.abilities.companion!.kind).toBe("companionCommand");
       });
 
@@ -165,6 +168,18 @@ describe("champion content", () => {
           onHits(a).forEach((h) => validOnHit(h, a.id));
           for (const st of a.self ?? []) validStatus(st, `${a.id} self`);
           if (a.kind === "buff") for (const st of a.status) validStatus(st, a.id);
+          // What a kit puts on its own side or leaves behind as it goes: statuses like any other.
+          for (const st of a.kind === "projectile" ? (a.throughAlly ?? []) : a.kind === "channel" ? (a.allyTick ?? []) : a.kind === "blink" ? (a.departure?.status ?? []) : []) validStatus(st, a.id);
+          // Healing over time and the like go to allies; a puff left behind is for enemies.
+          for (const st of a.kind === "projectile" ? (a.throughAlly ?? []) : a.kind === "channel" ? (a.allyTick ?? []) : []) expect(STATUSES[st.id].category, a.id).toBe("buff");
+          if (a.kind === "blink" && a.departure) for (const st of a.departure.status) expect(STATUSES[st.id].category, a.id).not.toBe("buff");
+          // Feeding or blowing a lantern needs a lantern.
+          const lantern = c.companion!.command.kind === "lantern";
+          if ((a.kind === "projectile" && a.throughCompanion?.kind === "feed") || (a.kind === "channel" && a.feedsCompanion)) expect(lantern, a.id).toBe(true);
+          if (a.kind === "cone" && a.blowsCompanion !== undefined) {
+            expect(lantern, a.id).toBe(true);
+            expect(a.blowsCompanion, a.id).toBeGreaterThan(0);
+          }
           if (a.kind === "buff" && a.spendsMagazine) {
             // What it spends has to be in the kit, and its statuses are written for a full drum.
             const drum = c.abilities.primary!.kind === "projectile" ? c.abilities.primary!.magazine : undefined;
@@ -252,6 +267,15 @@ describe("champion content", () => {
         }
         const cmd = c.companion!.command;
         if (cmd.kind === "roll") expect(cmd.windup, c.companion!.id).toBeGreaterThan(0);
+        // A lantern's light is put on again before it runs out, so standing in it heals without a gap; it grows from
+        // its base to its most by feeding, and it heals no more than the heal cap would let through anyway.
+        if (cmd.kind === "lantern") {
+          expect(cmd.linger, c.companion!.id).toBeGreaterThan(cmd.interval);
+          expect(cmd.light.max, c.companion!.id).toBeGreaterThan(cmd.light.base);
+          expect(cmd.feed.light, c.companion!.id).toBeGreaterThan(0);
+          expect(cmd.feed.heal, c.companion!.id).toBeLessThanOrEqual(c.companion!.hp);
+          expect(cmd.light.base * cmd.duration, c.companion!.id).toBeLessThanOrEqual(rules.healCap.margin);
+        }
         // A mine lies in plain sight before it wakes, for longer than the shortest wind-up of a shove, and its reach
         // is no more than the fastest champion walks in that time: whoever walks away at once is out of it. Its blast
         // is smaller than its reach, so a mine that picked nobody hurts nobody who kept that distance.
