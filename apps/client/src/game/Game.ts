@@ -28,7 +28,7 @@ import { ReplayRecorder, type Replay } from "../net/replay.ts";
 import { Hud } from "./Hud.ts";
 import { killCamDuration, planKillCam, type KillCam } from "./killcam.ts";
 import { GameView } from "./render/GameView.ts";
-import type { ViewFeel } from "./render/feel.ts";
+import { DEFAULT_FEEL, DeathSlowMo, type ViewFeel } from "./render/feel.ts";
 
 /** "duel2": 2v2, the player with a bot ally against two bots. */
 export type GameMode = "duel" | "duel2" | "training" | "demo" | "online";
@@ -149,6 +149,10 @@ export class Game {
   /** Offline: the last moments of the round, for the kill cam replay. Online the host session records them. */
   private readonly recorder = new ReplayRecorder();
   private killcam: KillCam | null = null;
+  /** A champion's death slows the whole game for a moment (feel.ts): paces the ticks, never changes them. */
+  private readonly deathSlow = new DeathSlowMo();
+  /** How the picture answers the fight; the training range's panel changes it, every other match keeps the defaults. */
+  private feel: ViewFeel = { ...DEFAULT_FEEL };
   private readonly killcamEnabled: boolean;
   /** Online host: real seconds left before the match held for the kill cam is released. */
   private hostHold = 0;
@@ -183,6 +187,7 @@ export class Game {
         arena: opts.arena,
       });
     }
+    this.deathSlow.reset(this.state.units);
     this.killcamEnabled = (mode === "duel" || mode === "duel2" || mode === "online") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     const me = championOfSlot(this.state, this.viewerSlot);
     const enemy = champions(this.state).find((u) => u.team !== this.viewerTeam)!;
@@ -220,6 +225,7 @@ export class Game {
           const res = this.guestSession!.applySnapshot(snap);
           if (!res) return;
           this.state = this.guestSession!.state;
+          this.deathSlow.observe(this.state.units);
           this.view.correct(before, this.state);
           this.track(res.events);
           if (this.killcamEnabled && res.events.some((e) => e.t === "roundEnd")) {
@@ -386,6 +392,7 @@ export class Game {
 
   /** The training range's panel: how the camera answers the fight (presentation only, never the sim). */
   setFeel(feel: Partial<ViewFeel>): void {
+    this.feel = { ...this.feel, ...feel };
     this.view.setFeel(feel);
   }
 
@@ -500,8 +507,12 @@ export class Game {
     this.last = now;
     if (this.paused) dt = 0;
     this.time += dt;
-    // Slow motion scales game time; the guest gently matches its sim rate to the host's input buffer.
-    const simDt = this.killcam ? dt * this.killcam.timeScale() : this.guestSession ? dt * this.guestSession.clockScale : dt;
+    // Slow motion scales game time; the guest gently matches its sim rate to the host's input buffer. A death slows
+    // everything for a moment (on the host and the guest alike, from the same state), unless the kill cam has it.
+    this.deathSlow.advance(dt);
+    const deathScale = this.opts.mode === "demo" || this.killcam ? 1 : this.deathSlow.scale(this.feel);
+    if (!this.killcam && this.opts.mode !== "demo") this.view.setTimeSoundRate(this.deathSlow.soundRate(this.feel));
+    const simDt = this.killcam ? dt * this.killcam.timeScale() : (this.guestSession ? dt * this.guestSession.clockScale : dt) * deathScale;
 
     const aim = this.view.aimAt(this.mouse.x, this.mouse.y);
     if (aim && this.opts.mode !== "demo" && !this.killcam) this.aim = aim;
@@ -523,6 +534,7 @@ export class Game {
       if (this.hostSession) {
         this.view.snapshot(this.state);
         const { events, snapshot, replay } = this.hostSession.stepTick(tickInput ?? emptyInput());
+        this.deathSlow.observe(this.state.units);
         this.track(events);
         const room = this.opts.online!.room;
         if (snapshot) room.sendSnap(snapshot);
@@ -541,12 +553,14 @@ export class Game {
         this.view.snapshot(this.state);
         const net = this.guestSession.stepLocal(tickInput ?? emptyInput());
         this.state = this.guestSession.state;
+        this.deathSlow.observe(this.state.units);
         if (net) this.opts.online!.room.sendInput(net);
         continue;
       }
       this.view.snapshot(this.state);
       if (this.killcamEnabled && this.state.phase === "fight") this.recorder.record(this.state, [tickInput, null]);
       const events = step(this.state, [tickInput, null]);
+      this.deathSlow.observe(this.state.units);
       this.track(events);
       if (cam) {
         cam.advance(TICK_DT);

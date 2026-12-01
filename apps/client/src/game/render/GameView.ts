@@ -398,6 +398,11 @@ export class GameView {
     this.soundRate = 1;
   }
 
+  /** Sounds that start now play at this rate (lower while a death slows time); the kill cam keeps its own. */
+  setTimeSoundRate(rate: number): void {
+    if (!this.shot) this.soundRate = rate;
+  }
+
   /** Drops short-lived effects, e.g. before rewinding for the kill cam. */
   clearTransients(): void {
     this.fx.clear();

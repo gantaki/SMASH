@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CameraKick, DEFAULT_FEEL, kickAmount } from "./feel.ts";
+import { CameraKick, DEFAULT_FEEL, DeathSlowMo, deathTimeScale, kickAmount } from "./feel.ts";
 
 const settle = (kick: CameraKick, seconds: number, frame: number) => {
   for (let i = 0, n = Math.round(seconds / frame); i < n; i++) kick.update(frame, DEFAULT_FEEL.kickReturn, DEFAULT_FEEL.kickDamping);
@@ -32,5 +32,50 @@ describe("camera kick", () => {
       return kick.x;
     };
     expect(at(1 / 120)).toBeCloseTo(at(1 / 20), 4);
+  });
+});
+
+describe("death slow motion", () => {
+  const f = DEFAULT_FEEL;
+  it("freezes, holds slow, eases back to full speed, and never runs faster", () => {
+    expect(deathTimeScale(f, 0)).toBe(0);
+    expect(deathTimeScale(f, f.deathFreeze + f.deathSlowHold / 2)).toBe(f.deathSlow);
+    const end = f.deathFreeze + f.deathSlowHold + f.deathSlowReturn;
+    let last = f.deathSlow;
+    for (let t = f.deathFreeze + f.deathSlowHold; t <= end; t += 0.01) {
+      const k = deathTimeScale(f, t);
+      expect(k).toBeGreaterThanOrEqual(last - 1e-9);
+      expect(k).toBeLessThanOrEqual(1);
+      last = k;
+    }
+    expect(deathTimeScale(f, end + 0.01)).toBe(1);
+    // Nothing set: no slow motion at all.
+    expect(deathTimeScale({ ...f, deathFreeze: 0, deathSlow: 1, deathSlowHold: 0, deathSlowReturn: 0 }, 0)).toBe(1);
+  });
+
+  it("starts on a champion newly dead (not one dead already, not a companion), and again on the next death", () => {
+    const slow = new DeathSlowMo();
+    const units = [
+      { id: 1, kind: "champion", dead: false },
+      { id: 2, kind: "champion", dead: true },
+      { id: 3, kind: "companion", dead: false },
+    ];
+    slow.reset(units);
+    expect(slow.scale(f)).toBe(1);
+    units[2]!.dead = true;
+    expect(slow.observe(units)).toBe(false);
+    units[0]!.dead = true;
+    expect(slow.observe(units)).toBe(true);
+    expect(slow.scale(f)).toBe(0);
+    expect(slow.soundRate(f)).toBeLessThan(1);
+    // Still dead on the next tick: not a new death.
+    slow.advance(5);
+    expect(slow.observe(units)).toBe(false);
+    expect(slow.scale(f)).toBe(1);
+    // Back (a new round, a respawn), and down again.
+    units[0]!.dead = false;
+    slow.observe(units);
+    units[0]!.dead = true;
+    expect(slow.observe(units)).toBe(true);
   });
 });

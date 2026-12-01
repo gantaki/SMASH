@@ -2202,6 +2202,22 @@ input.tp-value {
   background: rgba(255, 201, 60, 0.16);
   color: var(--ink);
 }
+.tp-note {
+  margin: 0 0 4px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--mut);
+}
+.tp-action {
+  height: 26px;
+  margin-top: 6px;
+  border: 1px solid var(--gold);
+  border-radius: 7px;
+  background: rgba(255, 201, 60, 0.12);
+}
+.tp-action:hover {
+  background: rgba(255, 201, 60, 0.22);
+}
 .tp-legend {
   margin: 0;
   padding: 0;

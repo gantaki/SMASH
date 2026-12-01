@@ -1737,6 +1737,24 @@ describe("training mode", () => {
     expect(s.a.cooldowns.secondary).toBeGreaterThan(0);
   });
 
+  it("the range can strike the dummy down on the spot, whatever the damage tuning, and it comes back", () => {
+    const s = scene("pyra", "dummy", { mode: "training" });
+    s.state.tuning.damage = 0.1;
+    const ev = trainingCommand(s.state, { t: "killDummy" });
+    expect(s.b.dead).toBe(true);
+    expect(of(ev, "death").map((e) => e.unit)).toEqual([s.b.id]);
+    // The blow comes from the player, so the body is thrown away from them.
+    expect(of(ev, "damage")).toHaveLength(1);
+    expect(of(ev, "damage")[0]).toMatchObject({ source: s.a.id, fromX: s.a.x, fromZ: s.a.z });
+    expect(of(ev, "damage")[0]!.amount).toBeCloseTo(s.b.maxHp, 6);
+    s.run(training.respawn + 0.1);
+    expect(s.b.dead).toBe(false);
+    // Outside the range it does nothing.
+    const duel = scene();
+    trainingCommand(duel.state, { t: "killDummy" });
+    expect(duel.b.dead).toBe(false);
+  });
+
   it("the range's combat tuning scales damage and shoves", () => {
     const ebb = lune.abilities.secondary!;
     if (ebb.kind !== "projectile" || !ebb.onHit.knockback) throw new Error("expected a shove shot");

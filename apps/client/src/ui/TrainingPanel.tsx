@@ -32,14 +32,14 @@ interface Range {
   format(v: number, champion: string): string;
 }
 
-type Row = Param | { heading: string } | { choice: "kickDirection" };
+type Row = Param | { heading: string } | { choice: "kickDirection" } | { action: TrainingCommand["t"]; label: string; hint: string } | { note: string };
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const ms = (v: number) => `${Math.round(v * 1000)} ms`;
 const m = (v: number) => `${v.toFixed(2)} m`;
 const perS = (v: number) => `${v.toFixed(v < 10 ? 1 : 0)}/s`;
 
-type TabId = "move" | "combat" | "camera" | "lab";
+type TabId = "move" | "combat" | "camera" | "death" | "lab";
 
 const TABS: { id: TabId; label: string; rows: Row[] }[] = [
   {
@@ -85,6 +85,18 @@ const TABS: { id: TabId; label: string; rows: Row[] }[] = [
       { src: "view", key: "lookAhead", label: "Look-ahead", hint: "How far the camera leans toward the cursor, as a share of the distance to it.", min: 0, max: 0.6, step: 0.01, format: pct },
       { src: "view", key: "lookAheadMax", label: "Look-ahead max", hint: "The most it leans toward the cursor.", min: 0, max: 12, step: 0.5, format: (v) => `${v.toFixed(1)} m` },
       { src: "view", key: "distance", label: "Distance", hint: "The camera's height and distance: more sees more of the arena.", min: 0.6, max: 1.6, step: 0.02, format: pct },
+    ],
+  },
+  {
+    id: "death",
+    label: "Death",
+    rows: [
+      { note: "When any champion dies, in any mode, the whole game stops, runs slow, then eases back. Where a death decides the round, the kill cam takes over." },
+      { src: "view", key: "deathFreeze", label: "Freeze", hint: "How long everything stands still the moment a champion dies.", min: 0, max: 0.4, step: 0.01, format: ms },
+      { src: "view", key: "deathSlow", label: "Slow to", hint: "How fast the game runs after the freeze: 100% is no slow motion.", min: 0.05, max: 1, step: 0.05, format: pct },
+      { src: "view", key: "deathSlowHold", label: "Hold", hint: "How long it stays that slow.", min: 0, max: 1.5, step: 0.05, format: ms },
+      { src: "view", key: "deathSlowReturn", label: "Ease back", hint: "How long it takes to get back to full speed.", min: 0, max: 1.5, step: 0.05, format: ms },
+      { action: "killDummy", label: "Kill the dummy", hint: "Strike the dummy down on the spot, to see the death again" },
     ],
   },
 ];
@@ -211,6 +223,14 @@ export function TrainingPanel({ champion, stats, tuning, feel, onCommand, onTuni
       <div className="tp-rows">
         {rows.map((r, i) => {
           if ("heading" in r) return <h4 key={i}>{r.heading}</h4>;
+          if ("note" in r) return <p key={i} className="tp-note">{r.note}</p>;
+          if ("action" in r) {
+            return (
+              <button key={i} className="tp-action" title={r.hint} onClick={(e) => (onCommand({ t: r.action } as TrainingCommand), blur(e))}>
+                {r.label}
+              </button>
+            );
+          }
           if ("choice" in r) {
             return (
               <div key={i} className="tp-row" title="Which way the picture jumps when your hit lands.">

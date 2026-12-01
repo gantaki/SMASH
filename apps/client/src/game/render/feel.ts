@@ -1,5 +1,7 @@
-// How the camera answers the fight: presentation only, so it lives in the client and never touches the sim.
-// The training range's panel changes these live (GameView.setFeel); real matches use the defaults.
+// How the picture answers the fight: the camera, and the moment time slows when a champion dies. None of it touches
+// the sim's rules: the slow motion only paces the ticks (fewer of them a second), and the sim stays deterministic.
+// The training range's panel changes these live (GameView.setFeel, Game.setFeel); every other match uses the defaults,
+// which online is also what keeps the host and the guest slowing down alike.
 
 export interface ViewFeel {
   /** The viewer's own hit kicks the camera, by this many meters, plus `kickPerDamage` for each point dealt. */
@@ -24,6 +26,15 @@ export interface ViewFeel {
   lookAheadMax: number;
   /** Multiplies the camera's height and distance: more sees more of the arena. */
   distance: number;
+  /**
+   * A champion dies (any team, any mode): the whole game stops for `deathFreeze` seconds, runs at `deathSlow` of its
+   * speed for `deathSlowHold`, then eases back to full speed over `deathSlowReturn`. The kill cam, where a death
+   * decides the round, takes over from it.
+   */
+  deathFreeze: number;
+  deathSlow: number;
+  deathSlowHold: number;
+  deathSlowReturn: number;
 }
 
 export const DEFAULT_FEEL: Readonly<ViewFeel> = {
@@ -39,6 +50,10 @@ export const DEFAULT_FEEL: Readonly<ViewFeel> = {
   lookAhead: 0.28,
   lookAheadMax: 6,
   distance: 1,
+  deathFreeze: 0.08,
+  deathSlow: 0.3,
+  deathSlowHold: 0.3,
+  deathSlowReturn: 0.5,
 };
 
 /** Integration step for the kick's spring, so it behaves the same at any frame rate. */
@@ -88,4 +103,65 @@ export class CameraKick {
 /** How hard the viewer's own hit kicks the camera, in meters. */
 export function kickAmount(feel: ViewFeel, damage: number): number {
   return Math.min(feel.kickMax, Math.max(0, feel.kick + feel.kickPerDamage * damage));
+}
+
+/** How fast game time runs `t` seconds (real time) after a champion died: 0 frozen, 1 full speed. */
+export function deathTimeScale(feel: ViewFeel, t: number): number {
+  if (t < 0) return 1;
+  if (t < feel.deathFreeze) return 0;
+  const s = t - feel.deathFreeze;
+  if (s < feel.deathSlowHold) return feel.deathSlow;
+  const back = s - feel.deathSlowHold;
+  if (back >= feel.deathSlowReturn) return 1;
+  // Smoothstep from the slow speed back to full.
+  const k = back / feel.deathSlowReturn;
+  return feel.deathSlow + (1 - feel.deathSlow) * k * k * (3 - 2 * k);
+}
+
+/** Sound is pitched down with time: at most this much lower while the game is slowed. */
+const DEATH_SOUND_DROP = 0.35;
+
+/**
+ * Watches the champions for one that has just died and slows the game down for it (deathTimeScale). It reads only
+ * what the state says (who is dead now), so it works the same on the host, offline and on the online guest, whose
+ * prediction may see a death before the host's snapshot confirms it.
+ */
+export class DeathSlowMo {
+  private readonly dead = new Set<number>();
+  private since = Infinity;
+
+  /** Takes note of who is dead already (a new match), without slowing anything. */
+  reset(units: readonly { id: number; kind: string; dead: boolean }[]): void {
+    this.dead.clear();
+    for (const u of units) if (u.kind === "champion" && u.dead) this.dead.add(u.id);
+    this.since = Infinity;
+  }
+
+  /** Looks at the units after a tick or a snapshot: a champion newly dead starts the slow motion (again). */
+  observe(units: readonly { id: number; kind: string; dead: boolean }[]): boolean {
+    let died = false;
+    for (const u of units) {
+      if (u.kind !== "champion") continue;
+      if (u.dead && !this.dead.has(u.id)) {
+        this.dead.add(u.id);
+        died = true;
+      } else if (!u.dead) this.dead.delete(u.id);
+    }
+    if (died) this.since = 0;
+    return died;
+  }
+
+  /** Real time passes (not game time, or the slow motion would never end). */
+  advance(dt: number): void {
+    this.since += dt;
+  }
+
+  scale(feel: ViewFeel): number {
+    return deathTimeScale(feel, this.since);
+  }
+
+  /** Playback rate for sounds that start now: lower while time is slow. */
+  soundRate(feel: ViewFeel): number {
+    return 1 - DEATH_SOUND_DROP * (1 - this.scale(feel));
+  }
 }

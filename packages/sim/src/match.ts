@@ -2,6 +2,7 @@
 
 import { rules, training, type AbilitySlot, type Tuning } from "@smash/content";
 import { cancelAction, releaseCharge, tryCast } from "./abilities.ts";
+import { hurt } from "./combat.ts";
 import { updatePockets, updateTilt } from "./carom.ts";
 import { botInput } from "./bot.ts";
 import { updateCompanion } from "./companions.ts";
@@ -228,6 +229,8 @@ export type TrainingCommand =
   | { t: "toggleFreeCooldowns" }
   /** The energy bar always full, on or off. */
   | { t: "toggleFreeEnergy" }
+  /** The player strikes the dummy down on the spot (to try what a death looks like). */
+  | { t: "killDummy" }
   | { t: "toggleDummyMove" }
   | { t: "toggleSuddenDeath" }
   | { t: "resetArena" }
@@ -262,6 +265,18 @@ export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEve
       state.training.freeCooldowns = !state.training.freeCooldowns;
       if (state.training.freeCooldowns) for (const u of champs) readyAgain(ctx, u);
       break;
+    case "killDummy": {
+      const player = champs.find((u) => u.controller === "human");
+      const dummy = champs.find((u) => u.controller === "dummy" && !u.dead);
+      if (!player || !dummy) break;
+      // Just what it has left, whatever the range's damage multiplier makes of it, from where the player stands;
+      // a second, heavier blow if something took part of the first.
+      const scale = 1 / Math.max(state.tuning.damage, 1e-3);
+      const from = { x: player.x, z: player.z };
+      hurt(ctx, dummy, dummy.hp * scale, player, { from });
+      if (!dummy.dead) hurt(ctx, dummy, dummy.maxHp * 10 * scale, player, { from });
+      break;
+    }
     case "toggleFreeEnergy":
       state.training.freeEnergy = !state.training.freeEnergy;
       if (state.training.freeEnergy) for (const u of champs) u.energy = rules.energy.max;
