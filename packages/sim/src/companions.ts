@@ -3,13 +3,12 @@
 
 import { arena, getChampion, rules, type CompanionDef, type OnHit } from "@smash/content";
 import { applyOnHit, damageStructuresInArea, heal, hittables, hurt, movable, moveForced, targetPos } from "./combat.ts";
-import { keepOutOfPockets } from "./carom.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { clearLine, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile } from "./projectiles.ts";
-import { championById, companionOf, enemiesOf, offGround, resetCompanion, slides, unitById, type ChampionUnit, type CompanionUnit, type Unit } from "./state.ts";
+import { championById, companionOf, enemiesOf, offGround, resetCompanion, unitById, type ChampionUnit, type CompanionUnit, type Unit } from "./state.ts";
 import { applyStatus, blocked, clearStatuses, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
@@ -315,14 +314,6 @@ function pushOut(ctx: Ctx, c: CompanionUnit, flying: boolean): Vec2 {
     nx += wall.nx;
     nz += wall.nz;
   }
-  if (!flying) {
-    // On its own legs it stops at a pocket's lip, as a champion does.
-    const lip = keepOutOfPockets(ctx.state, c.x, c.z);
-    nx += lip.x - c.x;
-    nz += lip.z - c.z;
-    c.x = lip.x;
-    c.z = lip.z;
-  }
   return { x: nx, z: nz };
 }
 
@@ -388,7 +379,7 @@ function well(ctx: Ctx, c: CompanionUnit, def: CompanionDef, owner: ChampionUnit
     e.z += (dz / d) * move;
   }
   for (const o of ctx.state.obstacles) {
-    if (!slides(o) || !o.alive) continue;
+    if (o.kind !== "crate" || !o.alive) continue;
     const dx = c.x - o.x;
     const dz = c.z - o.z;
     const d = Math.hypot(dx, dz);

@@ -1,12 +1,11 @@
 // Damage, status effects, forced movement and slams. Every hit in the game goes through hurt().
 
-import { arena, getChampion, rules, type OnHit, type PocketDef } from "@smash/content";
-import { bumperScale, cueSpeed, hitstop, pocketAt, shoveGrowth } from "./carom.ts";
+import { arena, getChampion, rules, type OnHit } from "@smash/content";
 import type { Ctx } from "./context.ts";
-import { caromOn, spikedWall, wallPenetration } from "./floor.ts";
+import { spikedWall, wallPenetration } from "./floor.ts";
 import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { abilityOf, championById, creditOf, isAirborne, slides, unitById, type ChampionUnit, type CompanionUnit, type Forced, type Obstacle, type Unit } from "./state.ts";
+import { abilityOf, championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
 import {
   addBarbs,
   addMark,
@@ -30,9 +29,6 @@ import {
 
 export type Target = Unit | "orb";
 
-const DEG = Math.PI / 180;
-/** Directional influence: a hold shorter than this, or this little across the flight (sine), does not bend it. */
-const DI_DEADZONE = 0.2;
 /** A forced movement with less than this left is over (numerical: 0.2 s is not a whole number of ticks in floating point). */
 const FORCED_EPS = 1e-9;
 const clearGroundDash = (ctx: Ctx, t: Unit): void => {
@@ -117,9 +113,6 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // A weakened unit's own blows land lighter, on whatever they land. What it has already set going (a burn, a zone,
   // a slam) is not a blow of its own any more.
   if (source && !dot) damage *= damageDealt(source);
-  // On the Carom table only impacts hurt (a slam, a ram, a blast): a direct hit still lands and carries what it
-  // carries (a shove, a status), with only this share of its damage.
-  if (target !== "orb" && caromOn(state) && !(dot && opts.blow)) damage *= rules.carom.directDamage;
 
   // A touch that deals nothing (a lullaby's circle, a vigil's slowing tick) is not a blow: it wakes nobody, breaks no
   // veil, is not turned by a parry and gives nobody away. What it carries (its statuses) still lands, unless the
@@ -195,8 +188,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   if (credit && credit !== target) addEnergy(credit, damage * rules.energy.perDamage);
   if (target.hp <= 0) {
     target.hp = 0;
-    // On the Carom table damage does not kill: it only makes the next shove carry further (carom.ts). A pocket does.
-    if (!caromOn(state)) die(ctx, target);
+    die(ctx, target);
   }
   return true;
 }
@@ -330,18 +322,11 @@ export function knock(
   limit = Infinity,
 ): void {
   if (!movable(t)) return;
+  clearGroundDash(ctx, t);
   const weight = t.kind === "champion" && !carried ? getChampion(t.champion).stats.weight : 1;
   // Ice carries a shove further, mud cuts it short (the surface where the shove starts). A carry keeps pace with
   // the charge that carries it, so neither weight nor the floor changes it.
-  // On the Carom table a champion who has lost health is shoved further.
-  const d = Math.min(carried ? distance : (distance / weight) * surfaceAt(ctx.state, t.x, t.z).knockback * shoveGrowth(ctx.state, t), limit);
-  // On the Carom table a body on its way (a roll, a charge, a scurry) has momentum: a shove bends its way, it does not
-  // stop it. One still spinning up is thrown, and spins on where it lands.
-  if (caromOn(ctx.state) && t.kind === "champion") {
-    const moving = t.roll?.phase === "go" ? t.roll : (t.dash ?? t.scurry);
-    if (moving) return bend(moving, (nx * d) / duration, (nz * d) / duration);
-  }
-  if (!(caromOn(ctx.state) && t.kind === "champion" && t.roll?.phase === "spin")) clearGroundDash(ctx, t);
+  const d = Math.min(carried ? distance : (distance / weight) * surfaceAt(ctx.state, t.x, t.z).knockback, limit);
   t.forced = {
     vx: (nx * d) / duration,
     vz: (nz * d) / duration,
@@ -351,46 +336,7 @@ export function knock(
     slamStun: slamStun || rules.slam.stun,
     slamDamage,
   };
-  // On the Carom table a shove does not break a wind-up: the blow goes off from wherever it carries the caster.
-  if (!caromOn(ctx.state)) cancelCast(ctx, t);
-}
-
-/** A shove on a body on its way (Carom table momentum): added to its velocity, then back to the speed it had. */
-function bend(m: { vx: number; vz: number }, px: number, pz: number): void {
-  const speed = Math.hypot(m.vx, m.vz);
-  const vx = m.vx + px;
-  const vz = m.vz + pz;
-  const l = Math.hypot(vx, vz);
-  if (l < 1e-6 || speed < 1e-6) return;
-  m.vx = (vx / l) * speed;
-  m.vz = (vz / l) * speed;
-}
-
-/**
- * Directional influence (rules.carom.di): a champion in flight bends it toward the way its player holds, a little a
- * tick, never more than `maxDeg` off the line it was thrown along. Holding along the line (or straight back) does not bend it.
- */
-function steer(ctx: Ctx, t: ChampionUnit, f: Forced): void {
-  const mx = t.move.x;
-  const mz = t.move.z;
-  const speed = Math.hypot(f.vx, f.vz);
-  if (Math.hypot(mx, mz) < DI_DEADZONE || speed < 1e-6) return;
-  const a = Math.atan2(f.vx, f.vz);
-  let diff = Math.atan2(mx, mz) - a;
-  while (diff > Math.PI) diff -= 2 * Math.PI;
-  while (diff < -Math.PI) diff += 2 * Math.PI;
-  // Only what the hold has across the flight bends it.
-  if (Math.abs(Math.sin(diff)) < DI_DEADZONE) return;
-  const cfg = rules.carom.di;
-  const max = cfg.maxDeg * DEG;
-  const bent = f.bent ?? 0;
-  const want = Math.max(-max, Math.min(max, bent + Math.sign(Math.sin(diff)) * cfg.rateDeg * DEG * ctx.dt));
-  const turn = want - bent;
-  if (turn === 0) return;
-  f.bent = want;
-  const b = a + turn;
-  f.vx = Math.sin(b) * speed;
-  f.vz = Math.cos(b) * speed;
+  cancelCast(ctx, t);
 }
 
 /**
@@ -405,36 +351,25 @@ export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: 
   const d = Math.hypot(dx, dz) || 1;
   const go = Math.max(0, d - stopDistance);
   t.forced = { vx: ((dx / d) * go) / duration, vz: ((dz / d) * go) / duration, time: duration, kind: "pull", source, slamStun: 0, slamDamage: 0 };
-  if (!caromOn(ctx.state)) cancelCast(ctx, t);
+  cancelCast(ctx, t);
 }
 
 /** Advances a knockback/pull by one tick. */
 export function moveForced(ctx: Ctx, t: Unit): void {
   const f = t.forced;
   if (!f) return;
-  // The Carom table: a champion in flight steers it a little (directional influence).
-  if (f.kind === "knock" && t.kind === "champion" && caromOn(ctx.state)) steer(ctx, t, f);
   // The last step is cut to what is left, so a shove covers exactly the distance it was given.
   const dt = Math.min(ctx.dt, Math.max(0, f.time));
   t.x += f.vx * dt;
   t.z += f.vz * dt;
   f.time -= ctx.dt;
-  // Shoved over a pocket of the Carom table: in it goes. A pull passes over (carom.ts updatePockets: where it ends counts).
-  const pocket = f.kind === "knock" && fighting(ctx) && !isAirborne(ctx.state, t) ? pocketAt(ctx.state, t.x, t.z) : null;
-  if (pocket) return fallIntoPocket(ctx, t, pocket, f.source);
   if (f.kind === "knock") {
     for (const o of ctx.state.obstacles) {
       const pen = obstaclePenetration(o, t.x, t.z, t.radius);
       if (!pen) continue;
       t.x += pen.nx * pen.depth;
       t.z += pen.nz * pen.depth;
-      // A ball is no wall: the body knocks it on, passes its speed to it, and flies on, unstunned (a bowling ball).
-      if (o.ball) {
-        knockBall(ctx, o, f, pen.nx, pen.nz);
-        continue;
-      }
-      // A bumper, or a springy wall, throws the body back out instead.
-      if (o.kind === "bumper" || o.springy) bounceOffBumper(ctx, t, pen.nx, pen.nz, o);
+      if (o.kind === "bumper") bounceOffBumper(ctx, t, pen.nx, pen.nz, o);
       else slam(ctx, t, pen.nx, pen.nz, o);
       return;
     }
@@ -466,7 +401,6 @@ export function moveForced(ctx: Ctx, t: Unit): void {
   }
   if (f.time <= FORCED_EPS) {
     t.forced = null;
-    t.movedBy = f.source;
     if (f.kind === "knock") glide(ctx, t, f.vx, f.vz);
   }
 }
@@ -484,28 +418,11 @@ function glide(ctx: Ctx, t: Unit, vx: number, vz: number): void {
   t.mvz = (vz / v) * speed;
 }
 
-/**
- * A body falls into a pocket (rules.carom): out of the round, credited to `by` (the champion whose shove or pull put it
- * there, -1 for nobody). A companion is killed, as if by that champion.
- */
-export function fallIntoPocket(ctx: Ctx, t: Unit, p: PocketDef, by: number): void {
-  t.forced = null;
-  ctx.events.push({ t: "pocket", unit: t.id, by, x: t.x, z: t.z });
-  // Down the middle of the hole: the body is drawn falling from there.
-  t.x = p.x;
-  t.z = p.z;
-  if (t.kind === "champion") {
-    t.hp = 0;
-    die(ctx, t);
-    hitstop(ctx, rules.carom.hitstop.pocket);
-  } else companionDie(ctx, t, championById(ctx.state, by));
-}
-
 /** Thrown into a bumper: no slam, it sends the body back out further, still credited to whoever threw it. */
 function bounceOffBumper(ctx: Ctx, t: Unit, nx: number, nz: number, o: Obstacle): void {
   const source = t.forced && t.forced.source >= 0 ? (unitById(ctx.state, t.forced.source) ?? null) : null;
   t.forced = null;
-  knock(ctx, t, nx, nz, rules.bumper.bounce * bumperScale(ctx.state), rules.bumper.duration, source);
+  knock(ctx, t, nx, nz, rules.bumper.bounce, rules.bumper.duration, source);
   ctx.events.push({ t: "bumper", id: o.id, unit: t.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius });
 }
 
@@ -513,22 +430,6 @@ const companionDefOf = (ctx: Ctx, c: CompanionUnit) => {
   const owner = championById(ctx.state, c.owner);
   return owner ? getChampion(owner.champion).companion : undefined;
 };
-
-/**
- * A body thrown into a ball (the Carom table): the ball takes the body's speed on, the more the lighter it is (a body is
- * a cue too), along the line between them, credited to whoever threw the body. Not a slam: no stun, no damage.
- */
-function knockBall(ctx: Ctx, o: Obstacle, f: Forced, nx: number, nz: number): void {
-  const v = Math.min(rules.carom.maxSpeed, (Math.hypot(f.vx, f.vz) * rules.carom.bodyTransfer) / rules.carom.balls[o.ball!].mass);
-  // Already rolling away faster than that: nothing more to give it.
-  if (-(o.vx * nx + o.vz * nz) >= v) return;
-  o.vx = -nx * v;
-  o.vz = -nz * v;
-  const source = f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null;
-  o.pusher = f.source;
-  o.pusherTeam = source ? source.team : -1;
-  ctx.events.push({ t: "ballClack", x: o.x + nx * o.radius, z: o.z + nz * o.radius, speed: v });
-}
 
 /** `obstacle`: what the body was thrown into, or null for the arena wall or a companion. `spiked`: extra damage of what it hit. */
 function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | null, spiked = 0): void {
@@ -546,7 +447,6 @@ function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | nu
     obstacle.pusherTeam = source ? source.team : -1;
   }
   ctx.events.push({ t: "slam", unit: t.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius, stacks: barbs.stacks });
-  if (t.kind === "champion") hitstop(ctx, rules.carom.hitstop.slam);
   stun(ctx, t, f.slamStun + barbs.stun, source);
   // Inside a Colosseum the wall hits back harder.
   let factor = 1;
@@ -700,18 +600,17 @@ export function damageStructuresInArea(ctx: Ctx, x: number, z: number, radius: n
   }
 }
 
-/** Sends crates (and balls, carom.ts cueSpeed) within `radius` flying away from a point at `speed`. */
+/** Sends crates within `radius` flying away from a point. */
 export function pushCrates(ctx: Ctx, x: number, z: number, radius: number, speed: number, pusher: Unit): void {
   const credit = creditOf(ctx.state, pusher);
   for (const c of ctx.state.obstacles) {
-    const v = cueSpeed(c, speed);
-    if (!slides(c) || !c.alive || v <= 0) continue;
+    if (c.kind !== "crate" || !c.alive) continue;
     const dx = c.x - x;
     const dz = c.z - z;
     const d = Math.hypot(dx, dz) || 1;
     if (d >= radius + c.radius) continue;
-    c.vx = (dx / d) * v;
-    c.vz = (dz / d) * v;
+    c.vx = (dx / d) * speed;
+    c.vz = (dz / d) * speed;
     c.pusher = credit?.id ?? -1;
     c.pusherTeam = pusher.team;
   }

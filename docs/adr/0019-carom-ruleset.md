@@ -1,6 +1,6 @@
 # ADR 0019: The Carom table, a ruleset of its own
 
-- **Status:** accepted (experimental)
+- **Status:** withdrawn: the table was removed on 1 December 2026 (see the end)
 - **Date:** 2026-11-30
 - Builds on [ADR 0010](0010-arena-layouts.md) (arena layouts), [ADR 0012](0012-solid-arena-six-buttons.md) (the solid arena) and [ADR 0018](0018-arena-shapes.md) (arena shapes).
 
@@ -31,3 +31,8 @@ Playtests found the most fun in shoving companions and bodies into walls and int
 - A potted ball's spot can be taken when it is due back; it waits until it is free.
 - Numbers in `rules.carom` are first guesses: tuning them toward a bot batch would be meaningless (bots play it as a brawl).
 - If the experiment holds, the next step is kits designed for the table (how a fighter changes the physics: spin, weight, sticky blows) rather than reusing kits built around damage; if it does not, removing it is deleting the arena, `carom.ts`, the ball branch in `obstacles.ts` and the `caromOn` checks.
+
+## Withdrawn (1 December 2026)
+
+The owner called off the experiment and the table was removed whole, as the last consequence above foresaw: the arena and its layout fixtures (pockets, feeders, balls), the ruleset and `caromOn`, `carom.ts` and `strike.ts`, Cue and Rail with the mechanics only they used (ricochet, bouncing rolls, springy walls, `tilt`, `cueStrike`, the charge), the ball physics in `obstacles.ts`, hitstop, the per-arena roster (`rosterFor`, `fitChampion`), the Carom mode in the menu, the trails and aim lines, the billiard sounds and their tests. The sim, content and client are back where they were before it, so the ordinary arenas play as they did. This record stays so the number is not reused; git keeps the code (the merge `0218510`) if the idea comes back.
+

@@ -41,7 +41,6 @@ const SWATCH: Record<SurfaceKind, string> = {
   hot: "#a8361a",
   conveyor: "#ffce3c",
   grass: "#4e8c3a",
-  felt: "#3f7a58",
 };
 const LAB_OBJECTS = [
   { name: "Bumpers", color: "#ff5fa8", text: `Touch one and it kicks you ${rules.bumper.kick} m away; a fighter thrown into it bounces ${rules.bumper.bounce} m instead of a wall slam.` },

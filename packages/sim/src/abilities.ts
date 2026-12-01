@@ -23,14 +23,12 @@ import {
   targetPos,
 } from "./combat.ts";
 import { blowCompanion, commandCompanion, kickCompanion, pushCompanion } from "./companions.ts";
-import { cueSpeed } from "./carom.ts";
-import { chargeLevel, strike } from "./strike.ts";
 import type { Ctx } from "./context.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
-import { abilityOf, companionOf, enemiesOf, kitAbility, magazineOf, slides, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
+import { abilityOf, companionOf, enemiesOf, kitAbility, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
 import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, hasStatus, removeStatus, statusSlot } from "./status.ts";
 
 export { abilityOf, kitAbility };
@@ -49,7 +47,7 @@ type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<
  * stops it from using abilities at all (a stun, floating). Which slot a status still allows is `abilityBlocked`.
  */
 export function canAct(ctx: Ctx, u: ChampionUnit): boolean {
-  if (u.dash || u.scurry || u.brace || u.roll || u.charge) return false;
+  if (u.dash || u.scurry || u.brace || u.roll) return false;
   if (blocked(u, "abilities") && blocked(u, "basic")) return false;
   return ctx.state.phase === "fight" && !u.dead && !u.forced && !u.leap && !u.cast && !u.channel && u.recovery <= 0;
 }
@@ -137,20 +135,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
     fire(ctx, u, slot);
     return true;
   }
-  // Charging the cue: another ability drops the charge (and goes ahead); the cue itself is already in hand.
-  if (u.charge) {
-    if (u.charge.slot === slot) return false;
-    u.charge = null;
-    ctx.events.push({ t: "chargeCancel", unit: u.id });
-  }
   if (!canAct(ctx, u)) return false;
-  // The cue is held to charge: the strike goes off when it is let go (match.ts), with what it was charged to.
-  if (a.kind === "cueStrike") {
-    u.ex = u.ex.filter((s) => s !== slot);
-    u.charge = { slot, time: 0 };
-    ctx.events.push({ t: "chargeStart", unit: u.id, abilityId: a.id });
-    return true;
-  }
   // A shot from a drum needs a round in it (an empty one is being reloaded, and the status says so); so does a buff
   // that is paid for with the rounds left.
   if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return false;
@@ -166,17 +151,6 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
     fire(ctx, u, slot);
   }
   return true;
-}
-
-/** The cue is let go (CueStrikeAbility): it strikes with what it was charged to, and its cooldown starts. */
-export function releaseCharge(ctx: Ctx, u: ChampionUnit): void {
-  const c = u.charge;
-  if (!c) return;
-  u.charge = null;
-  const a = kitAbility(u, c.slot);
-  if (a?.kind !== "cueStrike" || u.dead || ctx.state.phase !== "fight") return;
-  u.strike = chargeLevel(a, c.time);
-  fire(ctx, u, c.slot);
 }
 
 /**
@@ -321,11 +295,10 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       const oz = o.z - u.z;
       if (Math.abs(angleDiff(Math.atan2(ox, oz), u.face)) > half + CONE_OBSTACLE_SLACK) continue;
       damageObstacle(ctx, o, onHit.damage);
-      const push = cueSpeed(o, a.cratePush ?? 0);
-      if (slides(o) && o.alive && push) {
+      if (o.kind === "crate" && o.alive && a.cratePush) {
         const d = Math.hypot(ox, oz) || 1;
-        o.vx = (ox / d) * push;
-        o.vz = (oz / d) * push;
+        o.vx = (ox / d) * a.cratePush;
+        o.vz = (oz / d) * a.cratePush;
         o.pusher = u.id;
         o.pusherTeam = u.team;
       }
@@ -344,15 +317,16 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       if (applyOnHit(ctx, t, a.onHit, u, u.x, u.z) && t !== "orb") ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered: false });
     }
     damageStructuresInArea(ctx, cx, cz, a.radius, a.onHit.damage);
-    // Batted away from the caster, not from the middle of the blow.
-    for (const o of ctx.state.obstacles) {
-      const push = cueSpeed(o, a.cratePush ?? 0);
-      if (!push || !slides(o) || !o.alive || obstacleDistance(o, cx, cz) >= a.radius) continue;
-      const d = Math.hypot(o.x - u.x, o.z - u.z) || 1;
-      o.vx = ((o.x - u.x) / d) * push;
-      o.vz = ((o.z - u.z) / d) * push;
-      o.pusher = u.id;
-      o.pusherTeam = u.team;
+    if (a.cratePush) {
+      // Batted away from the caster, not from the middle of the blow.
+      for (const o of ctx.state.obstacles) {
+        if (o.kind !== "crate" || !o.alive || obstacleDistance(o, cx, cz) >= a.radius) continue;
+        const d = Math.hypot(o.x - u.x, o.z - u.z) || 1;
+        o.vx = ((o.x - u.x) / d) * a.cratePush;
+        o.vz = ((o.z - u.z) / d) * a.cratePush;
+        o.pusher = u.id;
+        o.pusherTeam = u.team;
+      }
     }
     if (push) pushCompanion(ctx, u, push.nx, push.nz, push.distance);
     ctx.events.push({ t: "smash", unit: u.id, x: cx, z: cz, radius: a.radius, abilityId: a.id });
@@ -381,7 +355,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
         if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z);
       }
       damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage);
-      pushCrates(ctx, u.x, u.z, radius, cratePush ?? 0, u);
+      if (cratePush) pushCrates(ctx, u.x, u.z, radius, cratePush, u);
       ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius, abilityId: a.id });
     }
   },
@@ -397,7 +371,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       if (Math.hypot(t.x - u.x, t.z - u.z) < a.radius + t.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onHit, u, u.x, u.z);
     }
     damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onHit.damage);
-    pushCrates(ctx, u.x, u.z, a.radius, a.cratePush ?? 0, u);
+    if (a.cratePush) pushCrates(ctx, u.x, u.z, a.radius, a.cratePush, u);
     ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
   },
 
@@ -414,8 +388,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const dx = p.x - u.x;
     const dz = p.z - u.z;
     const facing = Math.hypot(dx, dz) > 0.2 ? Math.atan2(dx, dz) : u.face;
-    const w = raiseWall(ctx, u, a.id, p.x, p.z, facing, a.halfWidth, a.halfDepth, a.hp, a.duration);
-    w.springy = !!a.springy;
+    raiseWall(ctx, u, a.id, p.x, p.z, facing, a.halfWidth, a.halfDepth, a.hp, a.duration);
     // The oldest one crumbles when there are too many.
     const mine = ctx.state.obstacles.filter((o) => o.kind === "wall" && o.owner === u.id && o.source === a.id);
     for (const old of mine.slice(0, Math.max(0, mine.length - a.maxActive))) {
@@ -536,11 +509,10 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       const oz = o.z - u.z;
       if (Math.abs(angleDiff(Math.atan2(ox, oz), face)) > half + CONE_OBSTACLE_SLACK) continue;
       damageObstacle(ctx, o, a.cone.onHit.damage);
-      const push = cueSpeed(o, a.cratePush ?? 0);
-      if (slides(o) && o.alive && push) {
+      if (o.kind === "crate" && o.alive && a.cratePush) {
         const d = Math.hypot(ox, oz) || 1;
-        o.vx = (ox / d) * push;
-        o.vz = (oz / d) * push;
+        o.vx = (ox / d) * a.cratePush;
+        o.vz = (oz / d) * a.cratePush;
         o.pusher = u.id;
         o.pusherTeam = u.team;
       }
@@ -564,7 +536,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   roll(ctx, u, a, slot) {
     // The spin on the spot comes first; where the roll goes is read from the aim when it ends (units.ts).
     const windup = a.windup * ctx.state.tuning.castTime;
-    u.roll = { slot, phase: "spin", time: windup, vx: 0, vz: 0, bounces: a.bounces ?? 0 };
+    u.roll = { slot, phase: "spin", time: windup, vx: 0, vz: 0 };
     u.mvx = u.mvz = 0;
     applyStatus(ctx, u, { id: "guard", duration: windup + a.duration, amount: a.guard }, { source: u, slot });
   },
@@ -572,16 +544,6 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   bristle(ctx, u, a, slot) {
     applyStatus(ctx, u, { id: "bristle", duration: a.duration }, { slot });
     u.retaliate = { pending: false, timer: 0 };
-  },
-
-  tilt(ctx, u, a) {
-    const dir = aimDir(u);
-    ctx.state.tilt = { x: dir.x, z: dir.z, speed: a.speed, time: a.duration, owner: u.id };
-    ctx.events.push({ t: "tilt", unit: u.id, x: dir.x, z: dir.z, duration: a.duration });
-  },
-
-  cueStrike(ctx, u, a) {
-    strike(ctx, u, a, u.strike);
   },
 
   companionCommand(ctx, u) {
@@ -635,13 +597,8 @@ function raiseWall(ctx: Ctx, u: ChampionUnit, source: string, x: number, z: numb
     explosive: false,
     fuse: -1,
     inPortal: false,
-    ball: null,
-    back: -1,
-    springy: false,
-    feeder: -1,
   };
   ctx.state.obstacles.push(o);
   ctx.events.push({ t: "wallRaise", id: o.id, x, z });
   return o;
 }
-
