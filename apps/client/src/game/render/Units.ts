@@ -10,7 +10,8 @@ import { abilityClip, characterModel, modelAnim, modelSwingAxis, type ModelAnim 
 import { Animator } from "./animator.ts";
 import { addInk, inkMaterial, toon } from "./toon.ts";
 import type { Particles } from "./Particles.ts";
-import { Ragdoll, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
+import { BoneRagdoll, humanoidBones } from "./BoneRagdoll.ts";
+import { Ragdoll, collapse, type DeadBody, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
 import { installShedMask, type ShedMask } from "./quillShed.ts";
 
 export interface Pose {
@@ -590,8 +591,9 @@ function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
 }
 
 /**
- * A champion drawn from its glTF model (characters.ts has the contract), or null to use the placeholder. The model's
- * top-level parts become the body's children, so the ragdoll can take them apart like a placeholder's.
+ * A champion drawn from its glTF model (characters.ts has the contract), or null to use the placeholder. A rigid
+ * model's top-level parts become the body's children, so the ragdoll can take them apart like a placeholder's; an
+ * animated one goes limp on its own skeleton (BoneRagdoll.ts).
  */
 function buildFromModel(id: string, body: THREE.Object3D, mats: Mats): Rig | null {
   const got = characterModel(id);
@@ -753,7 +755,9 @@ export class ChampionView {
   private readonly tmp = new THREE.Vector3();
   /** Smoothed height of a floating champion. */
   private lift = 0;
-  private ragdoll: Ragdoll | null = null;
+  private ragdoll: DeadBody | null = null;
+  /** The ragdoll was started without the death's own blow (it came late): the blow may still take it over. */
+  private provisional = false;
   private readonly ring: THREE.Object3D;
   private readonly arrow: THREE.Object3D;
   /** Height of the body above the ground this frame (leaps); the overlay uses it for the health bar. */
@@ -878,17 +882,52 @@ export class ChampionView {
    * The champion died: hand the model over to the ragdoll, launched by the killing blow.
    * `at` is where it died. The model is moved there first: it may not have been drawn for a while
    * (several ticks in one frame, or a skipped kill cam replay), and the body must fall where the death happened.
+   * A `provisional` ragdoll is one started for a champion found dead without its death having been handled (an online
+   * guest whose own sim saw the death first, or one holding the deciding tick for the kill cam): the death's own blow,
+   * when it comes, lands on the body where it is now, which goes on falling rather than standing up to fall again.
    */
-  startRagdoll(scene: THREE.Object3D, impulse: Impulse, world: RagdollWorld, at: Pose): void {
-    if (this.ragdoll) return;
+  startRagdoll(scene: THREE.Object3D, impulse: Impulse, world: RagdollWorld, at: Pose, provisional = false): void {
+    if (this.ragdoll) {
+      if (this.provisional && !provisional) {
+        this.ragdoll.kick(impulse);
+        this.provisional = false;
+      }
+      return;
+    }
+    this.provisional = provisional;
     this.setVeil("none");
     this.root.position.set(at.x, Math.max(0, this.root.position.y), at.z);
     this.body.rotation.set(0, at.face, 0);
     this.body.position.set(0, 0, 0);
-    // An animated model falls in one piece; its glow anchor is not a part to throw.
+    this.ring.visible = false;
+    const anim = this.rig.anim;
+    const bones = anim && humanoidBones(anim.root);
+    if (anim && bones) {
+      // An animated model goes limp on its own skeleton, from the pose it was in (applied now, in case the model was
+      // not drawn since it came in). Quills stuck in it go with the chest; the facing arrow and the quill crown go.
+      this.animator?.update(0);
+      this.ragdoll = new BoneRagdoll(anim.root, bones, impulse, world, this.stuck, [this.arrow, ...(this.crown ? [this.crown] : [])]);
+      return;
+    }
+    // A placeholder (or a model without a humanoid skeleton) is taken apart over a chain. An animated model's glow
+    // anchor is not a part to throw.
     const props = this.animator ? [] : [this.rig.arm, ...(this.rig.shield ? [this.rig.shield] : [])];
     this.ragdoll = new Ragdoll(scene, this.body, props, [this.arrow], impulse, world);
-    this.ring.visible = false;
+  }
+
+  /**
+   * Called every frame before `update`: a dead champion whose body is not a ragdoll yet gets one. `death` is its death
+   * as it was handled (the blow and the spot), kept for a view rebuilt while the body flew; without it, the champion
+   * was found dead before its death was handled and crumples where it is, provisionally.
+   */
+  ensureRagdoll(u: ChampionUnit, scene: THREE.Object3D, world: RagdollWorld, pose: Pose, death?: { impulse: Impulse; at: Pose }): void {
+    if (!u.dead || this.ragdoll) return;
+    this.startRagdoll(scene, death?.impulse ?? collapse(), world, death?.at ?? pose, !death);
+  }
+
+  /** The champion's body is a ragdoll (it is dead). */
+  get ragdolling(): boolean {
+    return this.ragdoll !== null;
   }
 
   /** Where the ragdoll's body is, or null while the champion is on its feet. */
@@ -896,9 +935,15 @@ export class ChampionView {
     return this.ragdoll?.center ?? null;
   }
 
+  /** The view is going away: give back what the ragdoll took out of it (a placeholder's parts sit in the scene). */
+  dispose(): void {
+    this.endRagdoll();
+  }
+
   private endRagdoll(): void {
     this.ragdoll?.restore();
     this.ragdoll = null;
+    this.provisional = false;
     this.ring.visible = true;
   }
 
@@ -987,11 +1032,8 @@ export class ChampionView {
     const left = hover ? Math.min(1, hoverLeft / hover.duration) : 1;
     this.ring.scale.setScalar(RING_SCALE * (0.45 + 0.55 * left));
 
-    if (u.dead) {
-      const k = Math.min(1, u.deadTime / 0.5);
-      body.rotation.x = -k * 1.45;
-      root.position.y = -k * 0.2;
-    } else {
+    // A dead champion is drawn by its ragdoll (GameView starts one for every death); this is only the frame before.
+    if (!u.dead) {
       // Leaning into a charge or banking sideways into a scurry. A charge with a clip of its own (the Ram) leans in
       // the clip and drives the legs too: the champion is not running then, it is carried by the dash. A scurry with
       // a clip of its own (Quill's Recoil, a jump back) is drawn by it, neither banked nor run on the legs.

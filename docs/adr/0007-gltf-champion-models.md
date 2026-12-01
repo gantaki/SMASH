@@ -19,7 +19,7 @@ quality needs either an artist or image-to-3D generation.
 3. **The pivot contract.** The model keeps the placeholders' body space (Y up, facing +Z, meters, scaled ×1.22 by the
    view). Named pivots, nodes or bones, carry the existing code animation: `arm` (swing), `shield` (off-hand),
    `leg_L` / `leg_R` (stride), and `focus` inside `arm` for the wind-up glow. A rigid-part model's top-level nodes are
-   body parts the ragdoll takes apart; a skinned model is not split and falls as one piece. Materials are cloned per
+   body parts the ragdoll takes apart; a skinned model is not split (an animated one goes limp on its skeleton, ADR 0008). Materials are cloned per
    champion (hit flash, veil).
 4. **Source meshes come from image-to-3D (Meshy).** A full-body front reference in the champion's art style
    (generated, A-pose, limbs apart, plain background) goes through Meshy image-to-3D with smart topology (about 18k

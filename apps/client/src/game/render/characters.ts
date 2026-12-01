@@ -4,7 +4,8 @@
 // Model contract (what the Blender script in tools/blender/ exports):
 // - Y up, facing +Z, meters, in the same body space as the placeholders (the view scales the body by 1.22).
 // - Rigid parts: the scene's top-level nodes are the body parts, and the ragdoll spreads them over its chain by
-//   height. Skinned: one mesh on an armature; the ragdoll then carries the whole model as one piece.
+//   height. Skinned: one mesh on an armature; an animated one on Meshy's humanoid skeleton goes limp on its bones
+//   (BoneRagdoll.ts), any other skinned one is carried by the chain as one piece.
 // - Named pivots (nodes or bones): `arm` (weapon arm, swings), `shield` (off-hand prop, optional), `leg_L` /
 //   `leg_R` (stride, optional); a node named `focus` inside `arm` marks where wind-up glows sit.
 // - Animated (ADR 0008): Meshy's humanoid skeleton and named clips instead of pivots; see ModelAnim.

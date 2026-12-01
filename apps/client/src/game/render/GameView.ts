@@ -33,7 +33,7 @@ import { Hazards } from "./Hazards.ts";
 import { ObjectivesView } from "./Objectives.ts";
 import { Overlay } from "./Overlay.ts";
 import { Particles } from "./Particles.ts";
-import { RAGDOLL, blowOf, impulseFor, type Blow, type RagdollWorld } from "./Ragdoll.ts";
+import { RAGDOLL, blowOf, impulseFor, type Blow, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
 import { SpineFx } from "./SpineFx.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
@@ -130,6 +130,14 @@ export class GameView {
   private readonly castSounds = new Map<number, () => void>();
   /** The last direct hit each champion took: where it came from and how hard. Launches the ragdoll on death. */
   private readonly lastHit = new Map<number, Blow>();
+  /**
+   * Each living champion's speed as of the last tick seen: a body keeps some of it when it dies. Taken here, before a
+   * tick, because the state a death is handled with may be ticks later (a guest's snapshot, a skipped kill cam), when
+   * the dead champion stands still.
+   */
+  private readonly motion = new Map<number, { vx: number; vz: number }>();
+  /** Each dead champion's death as handled (blow and spot), for a view rebuilt while its body flew. */
+  private readonly deaths = new Map<number, { impulse: Impulse; at: Pose }>();
   /** Latest state seen, for ragdoll collisions against obstacles. */
   private latest: MatchState;
   private disposed = false;
@@ -266,6 +274,8 @@ export class GameView {
       for (const [id, view] of [...views]) {
         const u = this.latest.units.find((o) => o.id === id);
         if (!u || (u.kind !== "champion" && u.kind !== "companion")) continue;
+        // A placeholder's ragdoll keeps its parts in the scene: they go back before the view does.
+        if (view instanceof ChampionView) view.dispose();
         this.scene.remove(view.root);
         views.delete(id);
         if (u.kind === "champion") this.addUnitView(u);
@@ -304,7 +314,10 @@ export class GameView {
   /** Remembers where everything is before a tick, for render interpolation. */
   snapshot(state: MatchState): void {
     this.prev.clear();
-    for (const u of state.units) this.prev.set(u.id, { x: u.x, z: u.z, face: u.face });
+    for (const u of state.units) {
+      this.prev.set(u.id, { x: u.x, z: u.z, face: u.face });
+      if (u.kind === "champion" && !u.dead) this.motion.set(u.id, { vx: u.vx, vz: u.vz });
+    }
     for (const p of state.projectiles) this.prev.set(p.id, { x: p.x, z: p.z, face: 0 });
     for (const o of state.obstacles) if (slides(o)) this.prev.set(o.id, { x: o.x, z: o.z, face: 0 });
   }
@@ -414,6 +427,7 @@ export class GameView {
     this.castSounds.clear();
     // Time may be about to rewind (kill cam): hits remembered from the future would be wrong.
     this.lastHit.clear();
+    this.motion.clear();
     this.drift.clear();
   }
 
@@ -476,6 +490,8 @@ export class GameView {
     // Fog of war: lifted behind the menu, in the kill cam and between rounds.
     const fogTeam = !this.orbit && !this.shot && (state.phase === "fight" || state.phase === "countdown") ? this.viewerTeam : null;
     for (const u of state.units) {
+      // A death is forgotten once the champion is up again, seen or not: a later one must not reuse its blow.
+      if (!u.dead) this.deaths.delete(u.id);
       const view = u.kind === "champion" ? this.champs.get(u.id) : this.pets.get(u.id);
       if (!view) continue;
       const hide = fogTeam !== null && !u.dead && !visibleTo(state, fogTeam, u);
@@ -490,9 +506,11 @@ export class GameView {
       }
       this.hidden.delete(u.id);
       if (u.kind === "champion") {
+        const champ = view as ChampionView;
         view.root.visible = true;
-        (view as ChampionView).setVeil(this.veilLook(u));
-        (view as ChampionView).update(u, this.pose(u), time, dt);
+        champ.ensureRagdoll(u, this.scene, this.ragdollWorld, this.pose(u), this.deaths.get(u.id));
+        champ.setVeil(this.veilLook(u));
+        champ.update(u, this.pose(u), time, dt);
       } else (view as CompanionView).update(u, this.pose(u), time, dt);
     }
     this.fog.update(state, fogTeam, this.pose, realDt);
@@ -1132,9 +1150,12 @@ export class GameView {
           this.shakeAt(u.x, u.z, 0.3);
           // The blow that just landed throws the body. Without one (burn, zone, rift, or a hit from a while ago
           // followed by damage over time) it crumples.
-          const impulse = impulseFor(this.lastHit.get(u.id), state.tick / rules.tickRate);
+          // The body also goes on the way it was moving (cut down at a run, or slammed into spikes by a shove).
+          const impulse = impulseFor(this.lastHit.get(u.id), state.tick / rules.tickRate, this.motion.get(u.id));
           this.lastHit.delete(u.id);
-          this.champs.get(u.id)?.startRagdoll(this.scene, impulse, this.ragdollWorld, { x: u.x, z: u.z, face: u.face });
+          const at = { x: u.x, z: u.z, face: u.face };
+          this.deaths.set(u.id, { impulse, at });
+          this.champs.get(u.id)?.startRagdoll(this.scene, impulse, this.ragdollWorld, at);
           break;
         }
         case "respawn": {
