@@ -1,0 +1,177 @@
+// The match score (GAME_DESIGN §2 "Match score"): what each champion did over the match. Damage, protection and kills
+// are counted from the events of every tick, control by looking at who is under it at every tick of a fight. It lives
+// in MatchState so it is deterministic and reaches an online guest with the host's snapshots. The weights are content
+// (`score` in packages/content/src/score.ts).
+
+import { STATUSES, score as rulesOf, type StatusId } from "@smash/content";
+import type { SimEvent } from "./events.ts";
+import type { MatchState, Team } from "./state.ts";
+import { statusOf, statusStrength } from "./status.ts";
+import { TICK_DT } from "./tick.ts";
+
+export interface PlayerStats {
+  /** The champion's unit id. */
+  unit: number;
+  /** Damage dealt to enemy champions: what got through plus what a shield took. */
+  damage: number;
+  /** Health healed on yourself or an ally, plus damage your shields and guards took off a hit. */
+  protection: number;
+  /** Seconds of control put on enemy champions, weighted by how hard it is (score.control). */
+  control: number;
+  kills: number;
+  deaths: number;
+}
+
+export interface MatchStats {
+  players: PlayerStats[];
+  /** Who won each round so far, in order: a team, or -1 for a round both teams lost at once (replayed). */
+  rounds: (Team | -1)[];
+  /** By target unit id: the last enemy champion that hurt it. */
+  lastHit: Record<number, number>;
+  /** By target unit id: who gave the shield it has (a shield that breaks is reported before the hit that broke it). */
+  shield: Record<number, number>;
+}
+
+export function createStats(state: Pick<MatchState, "units">): MatchStats {
+  const players = state.units
+    .filter((u) => u.kind === "champion")
+    .map((u) => ({ unit: u.id, damage: 0, protection: 0, control: 0, kills: 0, deaths: 0 }));
+  return { players, rounds: [], lastHit: {}, shield: {} };
+}
+
+const teamOf = (state: MatchState, id: number): Team | null => {
+  const u = state.units.find((v) => v.id === id && v.kind === "champion");
+  return u ? u.team : null;
+};
+
+const CONTROL = Object.entries(rulesOf.control) as [StatusId, number][];
+
+/**
+ * One tick of control: each champion under control credits the tick to whoever put on the strongest control it is
+ * under (weight × strength for a status with a fraction, a slow). Only during a fight; time it did not spend under
+ * it (cleansed, dead, the round over) is never counted, and two at once count once.
+ */
+function sampleControl(state: MatchState): void {
+  if (state.phase !== "fight") return;
+  for (const u of state.units) {
+    if (u.kind !== "champion" || u.dead) continue;
+    let best = 0;
+    let source = -1;
+    for (const [id, weight] of CONTROL) {
+      const st = statusOf(u, id);
+      if (!st) continue;
+      const k = STATUSES[id].amount === "fraction" ? weight * statusStrength(u, id) : weight;
+      if (k > best) {
+        best = k;
+        source = st.source;
+      }
+    }
+    if (source < 0 || teamOf(state, source) === u.team) continue;
+    const p = state.stats.players.find((v) => v.unit === source);
+    if (p) p.control += best * TICK_DT;
+  }
+}
+
+/** Folds one tick's events into `state.stats`: damage, protection, kills, deaths, the rounds. */
+export function foldEvents(state: MatchState, events: readonly SimEvent[]): void {
+  const stats = state.stats;
+  const player = (id: number) => stats.players.find((p) => p.unit === id);
+  // Who gave a shield that broke is forgotten after the whole tick (its hit comes after it in the list).
+  const ended: number[] = [];
+  for (const e of events) {
+    switch (e.t) {
+      case "damage": {
+        if (e.targetKind !== "champion") break;
+        const team = teamOf(state, e.target);
+        if (e.absorbed > 0) {
+          const giver = player(stats.shield[e.target] ?? -1);
+          if (giver && teamOf(state, giver.unit) === team) giver.protection += e.absorbed;
+        }
+        if (e.reduced > 0) {
+          // A guard is credited to whoever gave it; a reduction without one is the champion's own stance.
+          const target = state.units.find((u) => u.id === e.target);
+          const guard = target ? statusOf(target, "guard") : undefined;
+          const giver = player(guard && guard.source >= 0 ? guard.source : e.target);
+          if (giver && teamOf(state, giver.unit) === team) giver.protection += e.reduced;
+        }
+        const src = player(e.source);
+        if (src && teamOf(state, src.unit) !== team) {
+          src.damage += e.amount + e.absorbed;
+          stats.lastHit[e.target] = src.unit;
+        }
+        break;
+      }
+      case "heal": {
+        const src = player(e.source);
+        if (src && teamOf(state, e.unit) === teamOf(state, src.unit)) src.protection += e.amount;
+        break;
+      }
+      case "status":
+        if (e.status !== "shield") break;
+        // A shield nobody is credited with replaces the old one too: its giver gets nothing more for it.
+        if (e.source >= 0) stats.shield[e.unit] = e.source;
+        else delete stats.shield[e.unit];
+        for (let i = ended.length - 1; i >= 0; i--) if (ended[i] === e.unit) ended.splice(i, 1);
+        break;
+      case "statusEnd":
+        if (e.status === "shield") ended.push(e.unit);
+        break;
+      case "death": {
+        const dead = player(e.unit);
+        if (!dead) break;
+        dead.deaths++;
+        const killer = player(stats.lastHit[e.unit] ?? -1);
+        if (killer) killer.kills++;
+        delete stats.lastHit[e.unit];
+        delete stats.shield[e.unit];
+        break;
+      }
+      case "roundEnd":
+        stats.rounds.push(e.winner);
+        stats.lastHit = {};
+        stats.shield = {};
+        break;
+    }
+  }
+  for (const unit of ended) delete stats.shield[unit];
+}
+
+/** Called by step() at the end of every tick of a match. */
+export function recordStats(state: MatchState, events: readonly SimEvent[]): void {
+  foldEvents(state, events);
+  sampleControl(state);
+}
+
+/** A player's score: one number to compare who did the most (score in content). */
+export function scoreOf(p: PlayerStats): number {
+  return Math.round(
+    p.damage * rulesOf.perDamage + p.protection * rulesOf.perProtection + p.control * rulesOf.perControlSecond + p.kills * rulesOf.perKill,
+  );
+}
+
+export interface SummaryRow extends PlayerStats {
+  champion: string;
+  team: Team;
+  /** The player slot (index in config.players). */
+  slot: number;
+  score: number;
+  mvp: boolean;
+}
+
+/**
+ * The end-of-match table: one row a champion, by team and then by score. The MVP is the best score on the winning
+ * team (on both teams when there is no winner).
+ */
+export function summarizeMatch(state: MatchState): SummaryRow[] {
+  const rows: SummaryRow[] = [];
+  for (const p of state.stats.players) {
+    const u = state.units.find((v) => v.id === p.unit);
+    if (!u || u.kind !== "champion") continue;
+    rows.push({ ...p, champion: u.champion, team: u.team, slot: u.slot, score: scoreOf(p), mvp: false });
+  }
+  rows.sort((a, b) => a.team - b.team || b.score - a.score);
+  const pool = rows.filter((r) => state.winner === -1 || r.team === state.winner);
+  const best = pool.reduce<SummaryRow | null>((m, r) => (!m || r.score > m.score ? r : m), null);
+  if (best && best.score > 0) best.mvp = true;
+  return rows;
+}

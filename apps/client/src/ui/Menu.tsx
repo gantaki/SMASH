@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ABILITY_SLOTS, ARENA_IDS, BOT_DIFFICULTIES, arenas, getChampion, playableChampions, rules, type Ability, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
-import { ABILITY_ART, MODE_ART, PORTRAITS, TILES } from "./art.ts";
+import { ABILITY_ART, LOGO, MODE_ART, PORTRAITS, TILES } from "./art.ts";
 import { HowToPlay } from "./HowToPlay.tsx";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL, KEY_LABELS } from "./icons.ts";
 import { Lobby } from "./Lobby.tsx";
@@ -103,7 +103,7 @@ export function Menu(p: Props) {
   return (
     <div className="menu" style={{ "--c": c.color } as React.CSSProperties}>
       <header className="menu-top" inert={help}>
-        <div className="wordmark">SMASH</div>
+        <img className="logo" src={LOGO} alt="SMASH" draggable={false} />
         <div className="menu-tools">
           <SoundToggle audio={p.audio} />
           <button className="pill" onClick={() => setHelp(true)}>

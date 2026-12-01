@@ -11,7 +11,7 @@
 A fast, top-down **arena brawler** in the spirit of Battlerite, built for **quick PvP sessions with friends**.
 Send a link → friend joins in seconds → first-to-three fight in a few minutes. No install, no farming, no levels: pure skill-shot combat.
 
-In one sentence: **Battlerite from a link in the browser, where every fighter is two (a champion and its companion) and a shove into a wall is worth more than the damage.**
+In one sentence: **Battlerite from a link in the browser, where every fighter is two: a champion and its companion.**
 
 ### Pillars
 
@@ -39,12 +39,15 @@ In one sentence: **Battlerite from a link in the browser, where every fighter is
 | Round | Fight until one team is dead. |
 | Round end | **Kill cam**: the final blow is replayed from the side in slow motion (≈3 s, Space skips it), then 2 s, then the next round. |
 | Match | **First to 3 round wins** (best of 5; `rules.roundsToWin`; it was first to 2 until November 2026). |
+| Match end | The **match score** (below), then rematch or menu. |
+
+**Match score.** A short summary on the end screen, to name the MVP and to compare who played well, not a statistics sheet. One row a champion, the viewer's team first: **K/D**, **Damage** (dealt to enemy champions, including what a shield took), **Protection** (health healed on yourself or an ally, plus what your shields and guards took off a hit, and your own damage-reducing stance), **Control** (seconds of control on enemy champions, by the time it actually held: every tick of a fight, a champion under control credits the tick to whoever put on the strongest control it is under, so a cleanse or a death ends the count and two at once count once) and **Score** = damage + protection + 20 a second of control + 50 a kill. A kill goes to the last enemy champion that hurt the one who died. Control is weighted: stun, sleep, fear and silence count a full second, root, ground and disarm 0.6, a slow 0.6 times its strength (a 50% slow, 0.3). The **MVP** is the best score on the winning team. Weights in `score` (`packages/content/src/score.ts`); counted by `packages/sim/src/stats.ts` from every tick's events into `MatchState.stats`, so an online guest gets the host's numbers with the snapshots. Why these columns: in Battlerite the per-round stats were damage done and received, healing, disables, energy, kills and deaths, and a player's analysis of its data found that a team's damage taken and protection decided rounds more than damage dealt.
 
 Modes: **1v1 duel** (vs a bot, or online) and **2v2 with bots** (the player and a bot ally against two bots, or online two friends together against two bots; the round goes on while anyone of a team stands). 3v3 and online 2v2 between people later. Bots come in three difficulties, and play a champion drawn from the rest of the roster.
 
 **Training range**: no countdown and no round end. The opponent is a **dummy** (300 HP, heals to full 3 s after the last hit, can be told to strafe). A compact side panel (`ui/TrainingPanel.tsx`, foldable) shows damage per second and exposes range commands (keys 1–6: **no cooldowns** and **full energy**, switches that keep every button but the basic attack ready (the basic attack keeps its cooldown and Tally's drum still reloads, so it plays as in a match) and the energy bar full until switched off, and remembered for the next training match; dummy strafes, sudden death on/off, reset arena, mechanics lab) and **live feel tuning** in tabs: **Move** (run speed, acceleration, deceleration, turn rate walking and winding up), **Combat** (wind-up, cooldown, projectile speed, input buffer, damage, knockback, slam stun) **Camera** (the hit kick, shake, follow, look-ahead, distance) and **Death** (the death slow motion, with a button that strikes the dummy down to see it again); a **Lab** tab holds the legend of the mechanics lab while it is laid out. Move and Combat are the sim's `Tuning` (in `MatchState`, so they stay deterministic), Camera and Death are the client's `ViewFeel` (`render/feel.ts`, presentation only). The values last for the browser session (a pause, a restart, another champion) and apply to training only; a changed value is marked, each one resets on its own (or by double-clicking its slider), a click on a value types an exact one, and **Copy changes** copies the changed values as JSON, to write the ones worth keeping into `packages/content` (Move, Combat) or `DEFAULT_FEEL` (Camera, Death).
 
-Direction: keep Battlerite's skill-shot core, with fewer buttons (six a champion), and build the identity on two things Battlerite does not have: **companions** (each champion is two: a fighter and the companion its kit plays off, §2.1) and the **slam** (every shove in the game, from every champion, into anything solid, is a stun: where you stand relative to the walls matters as much as your health, §2.3). The arena itself is solid: an earlier version had a floor that broke apart over an abyss, taken out in November 2026 (§2.4, [ADR 0012](adr/0012-solid-arena-six-buttons.md)).
+Direction: keep Battlerite's skill-shot core, with fewer buttons (six a champion), and build the identity on what Battlerite does not have: **companions** (each champion is two: a fighter and the companion its kit plays off, §2.1). Around them sit several mechanics, none of which is the centre of the game on its own: the fight for the middle and the rim (§2 "Objectives"), EX abilities, the arena's obstacles and surfaces (§2.2, §2.6, §2.7), fog of war (§2.5) and the **slam** (a shove into anything solid stuns, §2.3). The arena itself is solid: an earlier version had a floor that broke apart over an abyss, taken out in November 2026 (§2.4, [ADR 0012](adr/0012-solid-arena-six-buttons.md)).
 
 ### Arena
 
@@ -303,11 +306,11 @@ Earlier layouts: four stone pillars at `(±7.5, ±7.5)` with four wood walls (to
 
 Every obstacle answers one question, **"what happens when a body is thrown into me?"**: a wall stuns, spikes hurt more, a bumper bounces, a crate flies on, a rift burns. A new arena object should be a new answer to it, not a new system.
 
-### 2.3 Knockback and the slam: the core mechanic
+### 2.3 Knockback and the slam
 
-Moving the enemy is the game's signature interaction: where you stand relative to the walls matters as much as your health. A hit that deals 10 damage and shoves 3 m into a wall is worth more than a hit that deals 25: the stun is a free follow-up, and nobody chooses to be next to a wall twice.
+Moving the enemy is one of the game's mechanics, next to the objectives, the companions and the arena's hazards. A shove that ends in a wall turns into a short stun and a follow-up, so standing next to a wall is a risk worth keeping in mind.
 
-In Battlerite a wall stun belongs to a few champions' abilities. Here it is a **rule of the arena**: every shove, from every champion, into anything solid.
+In Battlerite a wall stun belongs to a few champions' abilities. Here it is a rule of the arena: every shove, from every champion, into anything solid.
 
 What a knockback or a pull can do with the arena:
 
@@ -389,7 +392,7 @@ Layout: stations around the dummy (0, −4): ice with a crate on it in the west,
 
 Every arena shares the grid of floor tiles, the orb and sudden death (`arena` in `packages/content/src/arena.ts`). An arena's own **layout** says what the floor is made of, what stands on it and where its rifts run: `arenas` in `packages/content/src/arenas.ts`, the same shape as the mechanics lab (its own floor `floor`, surfaces, obstacles, portals, pads, rifts). An arena may also give the wall its own **shape** (a circle of 18 m when left out, or a regular polygon), make the whole wall **spiked**, and put its **spawns** elsewhere (ADR 0018); the training range's lab stands inside the picked arena's wall. The match picks one with `MatchConfig.arena` (`classic` when left out); the training range opens on the lab and **6** switches to the picked arena. Layouts are point-symmetric, tile for tile, structure for structure and rift for rift (`arenas.test.ts`). ADR 0010.
 
-An arena has **one signature mechanic**, and it is a new answer to the game's one question (what happens when a body is thrown here, §2.2), not a new system of rules. An arena is variety, not the game's identity: each one costs bot work and readability, so they come one at a time, from what proved itself on the lab.
+An arena has **one signature mechanic**, and it is a new answer to a question the game already asks (what the ground and the obstacles do to whoever fights over them, §2.2), not a new system of rules. An arena is variety, not the game's identity: each one costs bot work and readability, so they come one at a time, from what proved itself on the lab.
 
 **The Forge** (`forge`). One signature mechanic: **fire in the floor.**
 
@@ -487,7 +490,7 @@ Every kit fills the same **six slots**, and a slot means the same thing on every
 
 There were seven slots until November 2026: a second cooldown ability on E ("strike or area skill"), with the companion on R and the ultimate on X. The ability on E was cut from every kit ([ADR 0012](adr/0012-solid-arena-six-buttons.md)): Ring of Fire (Pyra), Shield Bash (Grakk), Shatter (Cairn), Surge (Lune), Spicy Crab (Gochu), Back Drop (Quill). (A first version cut by role instead, taking Axe Throw and Spicy Tteokbokki so that Grakk and Gochu kept their shoves on RMB; it was reversed the next day: both kept their ranged attack, and the cost is that Grakk has no shove at all and Gochu's only one is the Kimchi Jar.) Why six: a kit of six with a companion its other buttons play off has more to do between cooldowns than a kit of seven where two buttons do the same job; and the game is meant to be picked up from a link in fifteen seconds.
 
-Where the knockback sits is a choice: on RMB (Ebb, Long Quill), on the defensive Q as a "get off me" (Flame Shield, Stoneskin), on Space (Ram, Tumble, Kickback) or on the companion (Boulder, Kimchi Jar, Hoglet, Ticker). What matters is that the kit has one (§2.3). For Grakk it is his EX (the Felling Axe); Gochu has the jar, and a second one in his EX (the Crab Ambush).
+Where the knockback sits is a choice: on RMB (Ebb, Long Quill), on the defensive Q as a "get off me" (Flame Shield, Stoneskin), on Space (Ram, Tumble, Kickback) or on the companion (Boulder, Kimchi Jar, Hoglet, Ticker). Every kit has one (§2.3). For Grakk it is his EX (the Felling Axe); Gochu has the jar, and a second one in his EX (the Crab Ambush).
 
 ### Pyra — Fire Mage, ranged
 
@@ -832,6 +835,7 @@ Bots and the arena: a bot walks round what it cannot shoot down: stone and concr
 | `objectives.ts` | The dais (who holds it, the energy it charges) and the shards |
 | `preview.ts` | Read-only forecast of where a shove would end: `shoveOutcome` (bots go by it, §2.3) |
 | `bot.ts` | Bot AI |
+| `stats.ts` | The match score (§2 "Match score"): `recordStats` folds each tick's events into `MatchState.stats` and counts the tick's control, `summarizeMatch` makes the end screen's rows and picks the MVP |
 | `headless.ts` | `runBotMatch` for batches and tests |
 
 ### 5.2 Content as data (`packages/content`)
@@ -985,7 +989,7 @@ tests/           repo-wide guards (architecture rules)
 - **EX abilities are a first draft** (November 2026, "EX abilities" in §2; no batch and no playtest on them yet). Open: does the EX compete fairly with the companion command for the same quarter of the bar, or does one of the two go unused (lever: a cheaper or free command)? Is Shift under the little finger, next to WASD, comfortable together with Space and Q? **Shift + RMB opens Firefox's own context menu** (Firefox does not let a page cancel it with Shift held), and Felling Axe and Undertow are on RMB: the modifier has to change, become rebindable or get a second key before the game is played in Firefox. Is one EX a champion enough, and which button should a second one go on? Per kit: is the Landslide's 9 m carry a guaranteed wall; does the Undertow do enough when it so rarely slams; does a Blink with a 0.2 s wind-up still work as Pyra's escape (it can now be interrupted); is the Barbed Bristle's answer too much against a ranged kit (up to three Long Quills a stance).
 - **Balance after the cuts.** Each kit lost a damage button; Grakk and Gochu lost the one that shoved. The batch above names the suspects (Gochu first); none of it is a reason to move a number before people have played the kits.
 - **Round length.** Bot mirrors of Grakk ended in ≈10 s before the cuts. A game about position needs rounds long enough for position to matter (30–60 s). One damage button less helps; if rounds are still a burst race once people dodge, raise health or lower damage across the board rather than adding a mechanic.
-- **Grakk's and Gochu's shoves cost energy.** Grakk's only shove is the Felling Axe (EX); Gochu's are the Kimchi Jar and the Crab Ambush (EX): a quarter of the bar each time. The other four shove for free. Is a slam that has to be paid for still the core of their kits, or should each get a free one as well (the Leap's landing is the cheapest place for Grakk: the leap kind already has it as data)?
+- **Grakk's and Gochu's shoves cost energy.** Grakk's only shove is the Felling Axe (EX); Gochu's are the Kimchi Jar and the Crab Ambush (EX): a quarter of the bar each time. The other four shove for free. Is a slam that has to be paid for enough for their kits, or should each get a free one as well (the Leap's landing is the cheapest place for Grakk: the leap kind already has it as data)?
 - **Is the slam enough of a payoff** now that it is the only one (0.6 s and 10 damage by default)? It decides nothing alone; it buys the follow-up. Levers if it is too little: the default stun, slam damage, more spiked walls.
 - **Slam density.** Six concrete walls, the rim and the companions: is something to be thrown into within reach often enough on the classic arena, and too often on the Forge (four pillars in the middle)?
 - **The Forge.** Rifts at 4 s dormant, 1.2 s warning, 0.9 s eruption, 8 damage per 0.3 s: pressure or noise? Are the pillars behind them too strong an anvil (a 1 s Long Quill stun on the rift's edge is a whole eruption)? Bots step off a rift but do not shove an enemy onto one.

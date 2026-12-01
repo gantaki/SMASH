@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { defaultTuning, isChampionId, playableChampions, type ArenaId, type BotDifficulty, type ChampionId, type Tuning } from "@smash/content";
 import { AudioEngine } from "./audio/AudioEngine.ts";
 import { VoiceDirector } from "./audio/voice/VoiceDirector.ts";
-import { Game, type GameMode, type TrainingStats } from "./game/Game.ts";
+import { Game, type GameMode, type MatchSummary, type TrainingStats } from "./game/Game.ts";
 import { DEFAULT_FEEL, type ViewFeel } from "./game/render/feel.ts";
 import { useOnlineRoom } from "./net/useOnlineRoom.ts";
 import type { ChatChannel } from "@smash/protocol";
@@ -10,7 +10,7 @@ import { Chat } from "./ui/Chat.tsx";
 import { appendChatLine, type ChatLine } from "./ui/chatLog.ts";
 import { EndScreen } from "./ui/EndScreen.tsx";
 import { Menu, type PlayMode } from "./ui/Menu.tsx";
-import { SoundToggle } from "./ui/SoundToggle.tsx";
+import { PauseMenu } from "./ui/PauseMenu.tsx";
 import { TrainingPanel } from "./ui/TrainingPanel.tsx";
 
 type Screen = "menu" | "game" | "end";
@@ -42,7 +42,7 @@ export function App() {
   const [paused, setPaused] = useState(false);
   const [opponentLeft, setOpponentLeft] = useState(false);
   const [lastOnlineRole, setLastOnlineRole] = useState<"host" | "guest" | null>(null);
-  const [result, setResult] = useState<{ won: boolean; score: [number, number] } | null>(null);
+  const [result, setResult] = useState<{ won: boolean; score: [number, number]; summary: MatchSummary } | null>(null);
   const [stats, setStats] = useState<TrainingStats>(EMPTY_STATS);
   // The training range's tuning (its panel): kept here so that it outlives the panel (a pause) and the match (a
   // restart, another champion). Applied to every training match; never to any other.
@@ -168,13 +168,13 @@ export function App() {
             onOpponentLeft: () => setOpponentLeft(true),
           }
         : undefined,
-      onMatchEnd: (won, score) => {
+      onMatchEnd: (won, score, summary) => {
         // A demo that is fading out may still finish its match: only the current one restarts the loop.
         if (gameMode === "demo") {
           if (game.current === g) setRun((n) => n + 1);
         }
         else {
-          setResult({ won, score });
+          setResult({ won, score, summary });
           setScreen("end");
         }
       },
@@ -339,29 +339,14 @@ export function App() {
       )}
 
       {screen === "game" && paused && !opponentLeft && (
-        <div className="screen">
-          <div className="panel small">
-            <h1>{isOnlineMatch ? "Menu" : "Paused"}</h1>
-            {isOnlineMatch && <p className="sub">The match goes on in the background</p>}
-            <div className="row">
-              <button className="go" onClick={() => game.current?.setPaused(false)}>
-                Resume
-              </button>
-              <button className="ghost" onClick={toMenu}>
-                Back to menu
-              </button>
-            </div>
-            <div className="row">
-              <SoundToggle audio={audio} />
-            </div>
-          </div>
-        </div>
+        <PauseMenu online={isOnlineMatch} audio={audio} onResume={() => game.current?.setPaused(false)} onLeave={toMenu} />
       )}
 
       {screen === "end" && result && displayScore && (
         <EndScreen
           won={result.won}
           score={displayScore}
+          summary={result.summary}
           mode={mode}
           difficulty={difficulty}
           champion={champion}
