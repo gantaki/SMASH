@@ -24,6 +24,7 @@ import {
 } from "./combat.ts";
 import { blowCompanion, commandCompanion, kickCompanion, pushCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
+import type { DenyReason } from "./events.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
@@ -114,6 +115,29 @@ export function coneOnHit(u: ChampionUnit, a: AbilityOf<"cone">): { onHit: OnHit
 function unveil(ctx: Ctx, u: ChampionUnit, a: Ability): void {
   if (a.kind === "veil") return;
   breakVeil(ctx, u, !(a.kind === "cone" && a.empoweredOnHit));
+}
+
+/**
+ * Why a press of `slot` cannot start now, once tryCast has said no: "busy" while the champion's own action runs (a
+ * wind-up, a volley, a recovery, a channel, a dash, a leap, a shove it is under), which the press waits out;
+ * otherwise what refuses it, with the seconds until it would be ready where there is such a time (a cooldown, a
+ * companion recovering). Null: nothing on that button, or nothing to say (the fight has not started, the unit is dead).
+ */
+export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false): { reason: DenyReason; time: number } | null {
+  const a = kitAbility(u, slot, ex);
+  if (!a || u.dead || ctx.state.phase !== "fight") return null;
+  if (u.cooldowns[slot] > 0) return { reason: "cooldown", time: u.cooldowns[slot] };
+  if (a.energyCost && u.energy < a.energyCost) return { reason: "energy", time: 0 };
+  if (abilityBlocked(u, slot, a)) return { reason: "blocked", time: 0 };
+  if (a.kind === "companionCommand") {
+    const pet = companionOf(ctx.state, u);
+    if (pet && pet.respawn > 0) return { reason: "cooldown", time: pet.respawn };
+    if (u.energy < (a.energyCost ?? 0) + reserved(u)) return { reason: "energy", time: 0 };
+    return u.forced || u.brace ? { reason: "busy", time: 0 } : null;
+  }
+  if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return { reason: "reload", time: 0 };
+  if (blocked(u, "abilities") && blocked(u, "basic")) return { reason: "blocked", time: 0 };
+  return { reason: "busy", time: 0 };
 }
 
 /**

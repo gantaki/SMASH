@@ -65,7 +65,6 @@ export const rules: MatchRules = {
   roundsToWin: 3,
   countdown: 3,
   roundEndDelay: 2,
-  inputBuffer: 0.25,
   cancelCast: { cooldown: 1 },
   movement: {
     speed: 6.6,
@@ -139,7 +138,6 @@ export const defaultTuning: Tuning = {
   decelTime: rules.movement.decelTime,
   turnRate: rules.movement.turnRate,
   castTurnRate: rules.movement.castTurnRate,
-  inputBuffer: rules.inputBuffer,
   damage: 1,
   knockback: 1,
   slamStun: 1,

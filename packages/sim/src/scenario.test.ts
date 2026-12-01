@@ -58,7 +58,7 @@ function scene(
     mode: opts.mode ?? "duel",
     players: [
       { champion: champA, controller: opts.controllers?.[0] ?? "human" },
-      { champion: champB, controller: opts.mode === "training" ? "dummy" : (opts.controllers?.[1] ?? "human") },
+      { champion: champB, controller: opts.mode === "training" && !opts.controllers ? "dummy" : (opts.controllers?.[1] ?? "human") },
     ],
   });
   const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
@@ -200,13 +200,14 @@ describe("casting", () => {
     const s = scene("pyra", "grakk");
     const bolt = pyra.abilities.primary!;
     const heavy = pyra.abilities.secondary!;
-    expect((heavy.castTime ?? 0) + (heavy.recovery ?? 0)).toBeGreaterThan(rules.inputBuffer);
     s.press(0, "secondary", 0, 10);
     s.run(TICK_DT);
     expect(s.a.cast?.slot).toBe("secondary");
     s.press(0, "primary", 0, 10);
     const ev = s.run((heavy.castTime ?? 0) + (heavy.recovery ?? 0) + (bolt.castTime ?? 0) + 0.1);
     expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["secondary", "primary"]);
+    // Waiting out its own wind-up is not a refusal.
+    expect(of(ev, "pressDenied")).toHaveLength(0);
   });
 
   it("uses every press of one tick, in order (two buttons in one frame)", () => {
@@ -225,27 +226,44 @@ describe("casting", () => {
     expect(of(rest, "abilityFire").map((e) => e.slot)).toEqual(["primary", "secondary"]);
   });
 
-  it("a press of one tick that cannot start yet does not hold back the next one, and goes once it can", () => {
+  it("a refused press of one tick does not hold back the next one", () => {
     const s = scene("lune", "grakk");
     place(s.a, 0, -4);
     place(s.b, 10, 10);
-    // Ready again before the volley is out.
     s.a.cooldowns.secondary = 0.1;
     s.inputs[0].aim = { x: 0, z: 6 };
     s.inputs[0].press = ["secondary", "primary"];
     const ev = s.run(TICK_DT);
     expect(of(ev, "castStart").map((e) => e.slot)).toEqual(["primary"]);
-    expect(of(s.run(2), "abilityFire").map((e) => e.slot)).toEqual(["primary", "secondary"]);
+    expect(of(ev, "pressDenied").map((e) => e.slot)).toEqual(["secondary"]);
+    // Dropped, not kept: ready again during the volley, it still does not go.
+    expect(of(s.run(2), "abilityFire").map((e) => e.slot)).toEqual(["primary"]);
   });
 
-  it("buffers a press made slightly too early", () => {
+  it("drops a press made on cooldown, however close to ready, and says how long is left: there is no input buffer", () => {
     const s = scene();
-    s.a.cooldowns.mobility = rules.inputBuffer - 0.05;
+    s.a.cooldowns.mobility = 0.2;
     const before = { x: s.a.x, z: s.a.z };
     s.press(0, "mobility", 5, 10);
-    // The press waits out the cooldown, then the Blink's own short wind-up.
-    s.run(rules.inputBuffer + pyra.abilities.mobility!.castTime! + TICK_DT);
-    expect(Math.hypot(s.a.x - before.x, s.a.z - before.z)).toBeGreaterThan(3);
+    const ev = s.run(TICK_DT);
+    const denied = of(ev, "pressDenied");
+    expect(denied).toHaveLength(1);
+    expect(denied[0]).toMatchObject({ unit: s.a.id, slot: "mobility", reason: "cooldown" });
+    expect(denied[0]!.time).toBeCloseTo(0.2, 3);
+    s.run(0.2 + pyra.abilities.mobility!.castTime! + 0.1);
+    expect(Math.hypot(s.a.x - before.x, s.a.z - before.z)).toBeLessThan(0.01);
+  });
+
+  it("says why a press is refused: a short bar, a stun", () => {
+    const s = scene();
+    s.a.energy = 0;
+    s.press(0, "ultimate", 0, 0);
+    expect(of(s.run(TICK_DT), "pressDenied")[0]).toMatchObject({ slot: "ultimate", reason: "energy", time: 0 });
+    applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 0.4 }, { source: s.b });
+    s.press(0, "secondary", s.b.x, s.b.z);
+    expect(of(s.run(TICK_DT), "pressDenied")[0]).toMatchObject({ slot: "secondary", reason: "blocked" });
+    // Dropped, not waiting for the stun to end.
+    expect(of(s.run(0.6), "castStart").some((e) => e.unit === s.a.id)).toBe(false);
   });
 });
 
@@ -1394,9 +1412,8 @@ describe("Lune", () => {
     s.inputs[0].aim = { x: 0, z: 6 };
     s.run(TICK_DT);
     expect(s.a.cast?.slot).toBe("primary");
-    // The wind-up and the volley together outlast the input buffer: the press has to wait them out.
+    // The press waits out the wind-up and the volley, however long they are.
     const busy = (shard.castTime ?? 0) + (shard.burst.count - 1) * shard.burst.interval;
-    expect(busy).toBeGreaterThan(rules.inputBuffer);
     s.press(0, "secondary", 0, 6);
     const ev = s.run(busy + (ebb.castTime ?? 0) + 0.1);
     expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["primary", "secondary"]);
@@ -1777,6 +1794,25 @@ describe("training mode", () => {
     expect(s.state.suddenDeath.active).toBe(false);
   });
 
+  it("a sparring bot fights back, plays by a match's rules under the range's switches, and can be struck down", () => {
+    const s = scene("pyra", "grakk", { mode: "training", controllers: ["human", "bot"] });
+    trainingCommand(s.state, { t: "toggleFreeCooldowns" });
+    trainingCommand(s.state, { t: "toggleFreeEnergy" });
+    place(s.a, 0, 4);
+    place(s.b, 0, 0);
+    s.a.energy = s.b.energy = 0;
+    const ev = s.run(6);
+    // It hurt the player: the range is for taking damage too.
+    expect(of(ev, "damage").some((e) => e.target === s.a.id)).toBe(true);
+    // The switches are the player's: its buttons and bar stay its own.
+    expect(s.a.energy).toBe(rules.energy.max);
+    expect(s.b.energy).toBeLessThan(rules.energy.max);
+    trainingCommand(s.state, { t: "killDummy" });
+    expect(s.b.dead).toBe(true);
+    s.run(training.respawn + 0.1);
+    expect(s.b.dead).toBe(false);
+  });
+
   it("the strafing dummy walks at its own pace, slower than a champion runs", () => {
     const s = scene("pyra", "dummy", { mode: "training" });
     place(s.b, 0, 0);
@@ -1888,19 +1924,6 @@ describe("training mode", () => {
     const ev = s.run(0.8);
     expect(of(ev, "slam")).toHaveLength(1);
     expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBeCloseTo(rules.slam.stun * 0.5, 6);
-  });
-
-  it("the range's input buffer decides how long a press waits out a stun", () => {
-    const pressDuringStun = (buffer: number) => {
-      const s = scene("pyra", "grakk");
-      s.state.tuning.inputBuffer = buffer;
-      applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 0.4 }, { source: s.b });
-      s.press(0, "secondary", s.b.x, s.b.z);
-      return of(s.run(0.6), "castStart").some((e) => e.unit === s.a.id);
-    };
-    expect(rules.inputBuffer).toBeLessThan(0.4);
-    expect(pressDuringStun(rules.inputBuffer)).toBe(false);
-    expect(pressDuringStun(0.5)).toBe(true);
   });
 
   it("the range's turn rate decides how fast a champion turns to the cursor", () => {
@@ -2370,6 +2393,8 @@ describe("Quill", () => {
     expect(s.b.hp).toBe(s.b.maxHp - spray.fan!.count * quillDamage);
     expect(statusOf(s.b, "quills")).toMatchObject({ amount: 1, source: s.a.id });
     for (let i = 0; i < barbs.maxStacks + 2; i++) {
+      // A press on cooldown is dropped (no input buffer): each spray waits for the button.
+      s.run(s.a.cooldowns.primary + TICK_DT);
       s.press(0, "primary", -6, -2);
       s.run(0.6);
       place(s.b, -6, -2);

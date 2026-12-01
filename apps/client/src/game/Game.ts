@@ -50,10 +50,12 @@ export interface OnlineGameOptions {
 }
 
 export interface TrainingStats {
-  /** Damage per second to the dummy over the last few seconds. */
+  /** Damage per second to the opponent (the dummy or a sparring bot) over the last few seconds. */
   dps: number;
   lastHit: number;
   total: number;
+  /** Damage the player has taken in this training match (a sparring bot hits back). */
+  taken: number;
   dummyMoves: boolean;
   suddenDeath: boolean;
   /** The mechanics lab layout is on. */
@@ -80,6 +82,8 @@ export interface GameOptions {
   ally?: string;
   opponent2?: string;
   difficulty: BotDifficulty;
+  /** Training only: a bot to spar with in place of the dummy, and how well it plays. */
+  sparring?: { champion: string; difficulty: BotDifficulty };
   /** Which arena offline matches are played on (online: the host's pick, in `online`). */
   arena: ArenaId;
   canvas: HTMLCanvasElement;
@@ -155,6 +159,7 @@ export class Game {
   private disposed = false;
   private readonly hits: { t: number; amount: number }[] = [];
   private totalDamage = 0;
+  private taken = 0;
   private lastHit = 0;
   private statsTimer = 0;
   private readonly cleanup: (() => void)[] = [];
@@ -191,7 +196,11 @@ export class Game {
         // Slots alternate teams: the player, an opponent, then (2v2) the player's ally and the second opponent.
         players: [
           { champion: opts.champion, controller: mode === "demo" ? "bot" : "human", difficulty: opts.difficulty },
-          mode === "training" ? { champion: "dummy", controller: "dummy" } : bot(opts.opponent),
+          mode !== "training"
+            ? bot(opts.opponent)
+            : opts.sparring
+              ? { champion: opts.sparring.champion, controller: "bot" as const, difficulty: opts.sparring.difficulty }
+              : { champion: "dummy", controller: "dummy" as const },
           ...(mode === "duel2" ? [bot(opts.ally ?? opts.champion), bot(opts.opponent2 ?? opts.opponent)] : []),
         ],
         // The training range opens on the mechanics lab; 6 switches back to the arena's own layout.
@@ -462,6 +471,7 @@ export class Game {
         this.totalDamage += e.amount + e.absorbed;
         this.lastHit = e.amount + e.absorbed;
       }
+      if (this.opts.mode === "training" && e.t === "damage" && e.target === championOfSlot(this.state, this.viewerSlot).id) this.taken += e.amount + e.absorbed;
     }
   }
 
@@ -473,6 +483,7 @@ export class Game {
       dps: sum / DPS_WINDOW,
       lastHit: this.lastHit,
       total: this.totalDamage,
+      taken: this.taken,
       dummyMoves: this.state.training.dummyMoves,
       suddenDeath: this.state.suddenDeath.active,
       lab: this.state.training.lab,
@@ -548,6 +559,7 @@ export class Game {
         const { events, snapshot, replay } = this.hostSession.stepTick(tickInput ?? emptyInput());
         this.deathSlow.observe(this.state.units);
         this.track(events);
+        this.view.denied(events, this.state);
         const room = this.opts.online!.room;
         if (snapshot) room.sendSnap(snapshot);
         if (replay) {
@@ -565,6 +577,8 @@ export class Game {
         this.view.snapshot(this.state);
         const net = this.guestSession.stepLocal(tickInput ?? emptyInput());
         this.state = this.guestSession.state;
+        // A refused press is answered at once from the prediction; the host's report of it comes too late to matter.
+        this.view.denied(this.guestSession.localEvents, this.state);
         this.deathSlow.observe(this.state.units);
         if (net) this.opts.online!.room.sendInput(net);
         continue;
@@ -574,6 +588,7 @@ export class Game {
       const events = step(this.state, [tickInput, null]);
       this.deathSlow.observe(this.state.units);
       this.track(events);
+      if (!cam) this.view.denied(events, this.state);
       if (cam) {
         cam.advance(TICK_DT);
         if (cam.settled) this.view.normalSoundRate();

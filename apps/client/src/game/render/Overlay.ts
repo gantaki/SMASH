@@ -45,6 +45,8 @@ interface Bar {
   /** The rounds of a champion's drum (ProjectileAbility.magazine), one pip each, and how many are lit now. */
   ammo?: HTMLElement[];
   ammoShown?: number;
+  /** A refused press (pressDenied): the button's icon and why, beside the bar, for a moment. The viewer's own only. */
+  deny?: { el: HTMLElement; icon: HTMLElement; text: HTMLElement; t: number };
 }
 
 interface Float {
@@ -56,6 +58,9 @@ interface Float {
 }
 
 const FLOAT_LIFE = 0.9;
+/** How long a refused press stays beside the bar, and the last part of it, in which it fades. */
+const DENY_LIFE = 0.9;
+const DENY_FADE = 0.3;
 
 export interface ScreenPoint {
   x: number;
@@ -123,6 +128,32 @@ export class Overlay {
     this.bars.set(c.id, this.makeBar(`hb pet ${ally ? "me" : "foe"}`, null, false, true));
   }
 
+  /**
+   * A press the viewer made that was refused: the button's icon (`iconHtml`, an <img> or an inline <svg>) and `text`
+   * (the seconds left on its cooldown, or why) beside the champion's bar. A new refusal replaces the one shown.
+   */
+  deny(unitId: number, iconHtml: string, text: string): void {
+    const bar = this.bars.get(unitId);
+    if (!bar) return;
+    if (!bar.deny) {
+      const el = document.createElement("div");
+      el.className = "deny";
+      el.innerHTML = `<div class="ic"></div><span></span>`;
+      bar.el.appendChild(el);
+      bar.deny = { el, icon: el.querySelector<HTMLElement>(".ic")!, text: el.querySelector<HTMLElement>("span")!, t: DENY_LIFE };
+    }
+    const d = bar.deny;
+    d.icon.innerHTML = iconHtml;
+    d.text.textContent = text;
+    d.t = 0;
+    d.el.style.opacity = "1";
+    d.el.style.display = "";
+    // Restart the little shake on every refusal, the same button mashed included.
+    d.el.classList.remove("pop");
+    void d.el.offsetWidth;
+    d.el.classList.add("pop");
+  }
+
   /** The unit's status tag, in the place of its name. The word and colour are written only when they change; the countdown every frame. */
   private drawTag(bar: Bar, slot: TagSlot, u: Unit): void {
     const tag = unitTag(u);
@@ -171,6 +202,13 @@ export class Overlay {
     arrowTarget: ChampionUnit | undefined,
     hidden: ReadonlySet<number>,
   ): void {
+    for (const bar of this.bars.values()) {
+      const d = bar.deny;
+      if (!d || d.t >= DENY_LIFE) continue;
+      d.t += dt;
+      d.el.style.opacity = String(Math.min(1, (DENY_LIFE - d.t) / DENY_FADE));
+      if (d.t >= DENY_LIFE) d.el.style.display = "none";
+    }
     for (const u of state.units) {
       const bar = this.bars.get(u.id);
       if (!bar) continue;

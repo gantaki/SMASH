@@ -1031,7 +1031,6 @@ export interface MatchRules {
   roundsToWin: number;
   countdown: number;
   roundEndDelay: number;
-  inputBuffer: number;
   /** Cancelling your own wind-up or channel (C). The cooldown is on the cancel itself. */
   cancelCast: { cooldown: number };
   movement: MovementConfig;
@@ -1178,8 +1177,6 @@ export interface Tuning {
   /** How fast a champion turns to the cursor, walking and winding up (rules.movement), per second. */
   turnRate: number;
   castTurnRate: number;
-  /** Seconds a press waits for its button (rules.inputBuffer). */
-  inputBuffer: number;
   /** Multiplies all damage dealt. */
   damage: number;
   /** Multiplies the distance of every shove (not a charge's carry, which keeps pace with the charge). */

@@ -1,7 +1,7 @@
 // The tick: phases, input, systems in a fixed order, round and match flow.
 
 import { rules, training, type AbilitySlot, type Tuning } from "@smash/content";
-import { cancelAction, tryCast } from "./abilities.ts";
+import { cancelAction, pressDenial, tryCast } from "./abilities.ts";
 import { hurt } from "./combat.ts";
 import { botInput } from "./bot.ts";
 import { updateCompanion } from "./companions.ts";
@@ -40,19 +40,20 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
   if (input.press.length) {
     // All of this tick's presses, in order, in place of whatever was still waiting.
     const buffer: ChampionUnit["buffer"] = [];
-    for (const slot of input.press) if (!buffer.some((b) => b.slot === slot)) buffer.push({ slot, time: ctx.state.tuning.inputBuffer, ex: input.ex.includes(slot) });
+    for (const slot of input.press) if (!buffer.some((b) => b.slot === slot)) buffer.push({ slot, ex: input.ex.includes(slot) });
     u.buffer = buffer;
   }
   if (u.buffer.length) {
-    // Each waiting press is tried in the order it was made: the first that can start does (and usually keeps the rest
-    // waiting, busy with its wind-up); one that cannot does not hold back the ones after it.
+    // Each press is tried in the order it was made: the first that can start does (and usually keeps the rest
+    // waiting, busy with its wind-up); one that cannot does not hold back the ones after it. A press waits out the
+    // champion's own action only; anything else that refuses it (a cooldown, a stun, a short bar) drops it at once,
+    // and says so.
     u.buffer = u.buffer.filter((b) => {
       if (u.dead || tryCast(ctx, u, b.slot, b.ex)) return false;
-      // A press waits out the champion's own wind-up and volley, however long they are (a press during Lune's volley
-      // with LMB held would otherwise run out before it ends and be lost to the next volley). Only the time it is kept
-      // from acting by anything else (a cooldown, a stun, a channel) runs it down.
-      if (!u.cast && !u.burst && u.recovery <= 0) b.time -= ctx.dt;
-      return b.time > 0;
+      const denial = pressDenial(ctx, u, b.slot, b.ex);
+      if (denial?.reason === "busy") return true;
+      if (denial) ctx.events.push({ t: "pressDenied", unit: u.id, slot: b.slot, ex: b.ex, reason: denial.reason, time: denial.time });
+      return false;
     });
   } else if (input.holdPrimary) {
     // Held, the basic attack repeats as its base version: an EX is a press of its own.
@@ -152,10 +153,11 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
 
   const champs = state.units.filter((u): u is ChampionUnit => u.kind === "champion");
   const before = state.units.map((u) => ({ x: u.x, z: u.z }));
-  // The range's free buttons and energy: ready before this tick's presses are tried.
+  // The range's free buttons and energy: ready before this tick's presses are tried. The player's only: a bot
+  // sparring partner plays by the rules of a match.
   if (state.config.mode === "training") {
     for (const u of champs) {
-      if (u.dead) continue;
+      if (u.dead || u.controller === "bot") continue;
       if (state.training.freeCooldowns) freeButtons(u);
       if (state.training.freeEnergy) u.energy = rules.energy.max;
     }
@@ -211,7 +213,7 @@ export type TrainingCommand =
   | { t: "toggleFreeCooldowns" }
   /** The energy bar always full, on or off. */
   | { t: "toggleFreeEnergy" }
-  /** The player strikes the dummy down on the spot (to try what a death looks like). */
+  /** The player strikes the opponent (the dummy or a sparring bot) down on the spot (to try what a death looks like). */
   | { t: "killDummy" }
   | { t: "toggleDummyMove" }
   | { t: "toggleSuddenDeath" }
@@ -253,11 +255,11 @@ export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEve
       break;
     case "toggleFreeCooldowns":
       state.training.freeCooldowns = !state.training.freeCooldowns;
-      if (state.training.freeCooldowns) for (const u of champs) freeButtons(u);
+      if (state.training.freeCooldowns) for (const u of champs) if (u.controller !== "bot") freeButtons(u);
       break;
     case "killDummy": {
       const player = champs.find((u) => u.controller === "human");
-      const dummy = champs.find((u) => u.controller === "dummy" && !u.dead);
+      const dummy = player && champs.find((u) => u.team !== player.team && !u.dead);
       if (!player || !dummy) break;
       // Just what it has left, as it is (no weakening, no damage multiplier), from where the player stands. The
       // energy a blow would earn is not earned: the button is for looking at a death, not for filling the bar.
@@ -268,7 +270,7 @@ export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEve
     }
     case "toggleFreeEnergy":
       state.training.freeEnergy = !state.training.freeEnergy;
-      if (state.training.freeEnergy) for (const u of champs) u.energy = rules.energy.max;
+      if (state.training.freeEnergy) for (const u of champs) if (u.controller !== "bot") u.energy = rules.energy.max;
       break;
     case "toggleDummyMove":
       state.training.dummyMoves = !state.training.dummyMoves;
