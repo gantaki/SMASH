@@ -1,4 +1,4 @@
-// Pyra's Blink in flight (code effect `pyra_blink_trail`, drawn beside the Spine flashes where she leaves and lands):
+// Pyra's Blink in flight (code effect `pyra_blink`, drawn beside the Spine flashes where she leaves and lands):
 // three ribbons of fire braid along the jump, wound around its line and meeting at both ends. Their heads race from
 // where she left to where she lands, then their tails are drawn in after her and fade. Embers fall along the path.
 // Drawn as light (GAME_DESIGN §6).

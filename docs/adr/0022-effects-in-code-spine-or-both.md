@@ -39,8 +39,10 @@ ray at a random offset per pixel: it hid the slices but left a grain that shimme
 
 ## Consequences
 
-- Pyra's Blink is the first hybrid: Spine flashes where she leaves and lands, three ribbons of fire braided along the
-  jump in code (`pyra_blink_trail`).
+- Pyra's whole kit went this way first: Blink, Fire Bolt and Fireball as hybrids with their Spine flashes, Flame
+  Shield and the Wisp in code alone, the Meteor and the Firewall in code chosen by kind. A code effect names the hooks it
+  draws on (`cast`, `flight`, `hit`, `blink`, `nova`, `shield`, `companion`); a companion names its own in
+  `CompanionVfx.code`.
 - A code effect is not approved in BoneGyre. It is shown first as a live preview: a standalone page with the game's
   camera and palette. It goes into the game only once the owner has seen it.
 - Code effects cost GPU time per pixel, which Spine effects do not. Keep ray-march boxes tight and steps at 24–40.

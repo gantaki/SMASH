@@ -32,6 +32,8 @@ import { Overlay } from "./Overlay.ts";
 import { Particles } from "./Particles.ts";
 import { RAGDOLL, blowOf, impulseFor, type Blow, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
 import { SpineFx } from "./SpineFx.ts";
+import { codeOn } from "./vfx/codeEffects.ts";
+import { flameNova } from "./vfx/light.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
 import { charactersLoaded, preloadCharacters } from "./characters.ts";
@@ -244,7 +246,9 @@ export class GameView {
     }
     const owner = this.latest.units.find((o) => o.id === u.owner) as ChampionUnit;
     const def = getChampion(owner.champion).companion!;
-    const view = new CompanionView(u, ally, def.flying, this.particles, def.id, def.command.kind === "chase" ? def.command.fuse : undefined);
+    // A companion whose body is a code effect (the Wisp) is drawn in its owner's colours.
+    const body = codeOn(def.vfx?.code, "companion") ? this.palette(owner, this.latest) : undefined;
+    const view = new CompanionView(u, ally, def.flying, this.particles, def.id, def.command.kind === "chase" ? def.command.fuse : undefined, body);
     this.pets.set(u.id, view);
     this.scene.add(view.root);
     return view;
@@ -253,13 +257,13 @@ export class GameView {
   /** Rebuilds every unit's view once the models have loaded, so placeholders give way to them. */
   private swapInModels(): void {
     if (this.disposed) return;
-    for (const views of [this.champs, this.pets] as Map<number, { root: THREE.Object3D }>[]) {
+    for (const views of [this.champs, this.pets] as Map<number, { root: THREE.Object3D; dispose(): void }>[]) {
       // A copy: the rebuilt view goes back into the same map under the same id.
       for (const [id, view] of [...views]) {
         const u = this.latest.units.find((o) => o.id === id);
         if (!u || (u.kind !== "champion" && u.kind !== "companion")) continue;
         // A placeholder's ragdoll keeps its parts in the scene: they go back before the view does.
-        if (view instanceof ChampionView) view.dispose();
+        view.dispose();
         this.scene.remove(view.root);
         views.delete(id);
         if (u.kind === "champion") this.addUnitView(u);
@@ -839,7 +843,10 @@ export class GameView {
             const fdz = flight ? flight.dz : from ? e.z - from.z : 0;
             const fd = Math.hypot(fdx, fdz);
             const hit = flight ? flight.hit : a?.vfx?.hit;
-            const played = fd > 0 && this.spine.play(hit, this.camera, e.x, e.z, fdx / fd, fdz / fd, { scale: coreScale(hit, flight?.size) });
+            // A shot whose blast is a code effect (the Fireball and its shards): a ball of fire that cools, cracks.
+            const blast = codeOn(a?.vfx?.code, "hit");
+            if (blast) fx.fireShots.blast(e.x, e.z, flight?.size ?? (a?.kind === "projectile" ? a.visual.size : 0.4), col);
+            const played = blast || (fd > 0 && this.spine.play(hit, this.camera, e.x, e.z, fdx / fd, fdz / fd, { scale: coreScale(hit, flight?.size) }));
             if (a?.kind === "projectile" && a.visual.shape === "bullet") {
               // A bullet strikes: its own effect, or sparks thrown back off what it hit; never a ball of light. A rifle
               // shot or a slug hits harder.
@@ -1101,7 +1108,7 @@ export class GameView {
             fx.wave(e.toX, e.toZ, 1.8, hex, 0.32, true);
           }
           // A hybrid: the code effect it names is drawn along the jump, beside the Spine flashes at its ends.
-          if (a?.vfx?.code === "pyra_blink_trail") {
+          if (codeOn(a?.vfx?.code, "blink")) {
             fx.blinkTrail.play(e.fromX, e.fromZ, e.toX, e.toZ, col);
             fx.light(e.toX, 1.2, e.toZ, hex, 40, 0.25);
           }
@@ -1117,8 +1124,10 @@ export class GameView {
         case "nova": {
           const a = abilityById(e.abilityId);
           const col = this.palette(unit(e.unit), state);
-          // A blast a blink arrives in has no effect of its own yet: its `fire` is the puff where the blink left from.
-          if (!this.spine.play(a?.kind === "blink" ? undefined : a?.vfx?.fire, this.camera, e.x, e.z, 1, 0)) {
+          // A blast drawn by a code effect: a ring of flames rushing out (Flame Shield, the blast Flash Fire arrives in).
+          if (codeOn(a?.vfx?.code, "nova")) flameNova(fx.kit, e.x, e.z, e.radius, col);
+          // A blast a blink arrives in has no Spine effect of its own: its `fire` is the puff where the blink left from.
+          else if (!this.spine.play(a?.kind === "blink" ? undefined : a?.vfx?.fire, this.camera, e.x, e.z, 1, 0)) {
             fx.wave(e.x, e.z, e.radius, a?.color ?? 0xff7a2b, 0.38, true);
             fx.disc(e.x, e.z, e.radius, a?.color ?? 0xff7a2b, 0.32, 0.5);
             p.emit(e.x, 1, e.z, { n: 50, spd: 8, col: col[0], col2: col[1], life: 0.5, size: 0.52, drag: 3 });

@@ -4,12 +4,15 @@
 import * as THREE from "three";
 import { abilityById, getChampion, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { abilityOf, companionPushOf, reach, stanceAbility, statusTime, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
+import { abilityOf, companionPushOf, reach, stanceAbility, statusStrength, statusTime, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { propModel } from "./characters.ts";
 import type { Particles } from "./Particles.ts";
 import { Colosseum } from "./vfx/Colosseum.ts";
 import { BlinkTrail } from "./vfx/BlinkTrail.ts";
+import { codeOn } from "./vfx/codeEffects.ts";
+import { FireShots } from "./vfx/FireShots.ts";
+import { FlameShield } from "./vfx/FlameShield.ts";
 import { Firewall } from "./vfx/Firewall.ts";
 import { Kit } from "./vfx/kit.ts";
 import { Maelstrom } from "./vfx/Maelstrom.ts";
@@ -128,6 +131,8 @@ export class Fx {
   readonly firewall: Firewall;
   /** Code effects an ability names through `vfx.code` (vfx/codeEffects.ts). */
   readonly blinkTrail: BlinkTrail;
+  readonly fireShots: FireShots;
+  readonly flameShield: FlameShield;
   /** Called every frame for each champion that is channelling, with where it is drawn: the view hangs the channel's own effect on it. */
   onChannel: ((unit: number, x: number, z: number, ability: ChannelAbility) => void) | null = null;
   /**
@@ -177,6 +182,8 @@ export class Fx {
     this.meteor = new Meteor(this.kit);
     this.firewall = new Firewall(this.kit);
     this.blinkTrail = new BlinkTrail(this.kit);
+    this.fireShots = new FireShots(this.kit);
+    this.flameShield = new FlameShield(this.kit);
     this.maelstrom = new Maelstrom(this.kit);
     this.colosseum = new Colosseum(this.kit);
     this.ramen = new Ramen(this.kit);
@@ -268,7 +275,8 @@ export class Fx {
     // Until the prop's model has loaded it is drawn as a plain core.
     const prop = p.visual.shape === "prop" && p.visual.prop ? (propModel(p.visual.prop, p.visual.size) ?? undefined) : undefined;
     const coreSize = p.visual.shape === "prop" ? PROP_CORE : p.visual.size;
-    const core = quill || bullet || prop ? undefined : projectileCore(p.visual.core, p.visual.glow, coreSize, p.id);
+    // A shot drawn by a code effect in flight has no core: the effect draws its head.
+    const core = quill || bullet || prop || codeOn(this.shotCode(p, state), "flight") ? undefined : projectileCore(p.visual.core, p.visual.glow, coreSize, p.id);
     const spin = prop ? new THREE.Group().add(prop) : undefined;
     if (spin) group.add(spin);
     else if (quill) {
@@ -618,7 +626,11 @@ export class Fx {
         v.core.group.rotation.y = Math.atan2(p.vx, p.vz);
         v.core.update(time);
       }
-      const trailed = this.onProjectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed) ?? false;
+      let trailed = this.onProjectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed) ?? false;
+      if (codeOn(this.shotCode(p, state), "flight")) {
+        this.fireShots.fly(p.id, q.x, 1.15, q.z, p.vx / speed, p.vz / speed, p.visual.size, !!p.visual.heavy, p.kindled, v.col, dt);
+        trailed = true;
+      }
       // A bullet's trail is its tracer: nothing is left behind it on the way.
       if (dt > 0 && !trailed && !v.prop && !v.bullet) {
         // A quill leaves a wisp a little longer than itself, not a streak across the floor: the shaft is what is read.
@@ -742,6 +754,7 @@ export class Fx {
           const az = u.aim.z - u.z;
           const ad = Math.hypot(ax, az);
           if (ad > 0) this.onCast?.(u.id, p.x, p.z, ax / ad, az / ad, a, k);
+          if (ad > 0 && codeOn(a.vfx?.code, "cast")) this.fireShots.gather(u.id, p.x, p.z, ax / ad, az / ad, k, this.paletteOf(state, u.id, a.color).col, dt);
           if (a.kind === "groundAoe" || a.kind === "ring") {
             const t = reach(state, u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);
@@ -978,6 +991,24 @@ export class Fx {
       }
     }
     this.prune(this.paths, seen);
+
+    // A shield a code effect draws (Flame Shield): its shell around the champion while it holds.
+    for (const u of state.units) {
+      if (u.kind !== "champion" || u.dead || statusStrength(u, "shield") <= 0) continue;
+      if (!Object.values(getChampion(u.champion).abilities).some((a) => codeOn(a.vfx?.code, "shield"))) continue;
+      const q = pos(u);
+      this.flameShield.hold(u.id, q.x, q.z, this.paletteOf(state, u.id, "#ff7a2b").col, dt);
+    }
+    // Code effects not drawn this frame have ended.
+    this.fireShots.endFrame();
+    this.flameShield.endFrame();
+  }
+
+  /** The code effect that draws projectile `p`: its ability's, or for a companion's shot the companion's. */
+  private shotCode(p: Projectile, state: MatchState): string | undefined {
+    if (p.abilityId) return abilityById(p.abilityId)?.vfx?.code;
+    const owner = state.units.find((u) => u.id === p.credit);
+    return owner?.kind === "champion" ? getChampion(owner.champion).companion?.vfx?.code : undefined;
   }
 
   clear(): void {
@@ -990,7 +1021,7 @@ export class Fx {
     });
     this.prune(this.grounds, none);
     this.kit.clear();
-    for (const e of [this.meteor, this.firewall, this.maelstrom, this.colosseum, this.ramen]) e.clear();
+    for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen]) e.clear();
     this.prune(this.zones, none);
     this.prune(this.casts, none);
     this.prune(this.leaps, none);

@@ -144,7 +144,7 @@ export interface AbilitySfx {
 export interface AbilityVfx {
   /**
    * A code effect drawn for this ability (apps/client/src/game/render/vfx/codeEffects.ts), beside its Spine ids or
-   * alone: the effect knows which event it is drawn on (docs/VFX_GUIDE.md, ADR 0022).
+   * alone: the effect knows which hooks it is drawn on (docs/VFX_GUIDE.md, ADR 0022).
    */
   code?: string;
   cast?: string;
@@ -162,6 +162,8 @@ export interface AbilityVfx {
  * shoots, the loop held on its shot and where the shot lands.
  */
 export interface CompanionVfx {
+  /** A code effect drawn for the companion (its body, its shots): apps/client/src/game/render/vfx/codeEffects.ts. */
+  code?: string;
   attack?: string;
   command?: string;
   shot?: string;

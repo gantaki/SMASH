@@ -28,7 +28,9 @@ When in doubt, Spine: it is approved in the owner's editor and costs nothing per
 | Pyra's Firewall | Code (`Firewall.ts`) | A wall of any direction and length that opens, surges on its ticks and cools |
 | Pyra's Meteor | Code (`Meteor.ts`) | A rock seen from the side as it falls, a ball of fire, rings counting down the delay |
 | Pyra's Blink | Both | Spine flashes where she leaves and lands; three ribbons of fire braided along the jump in code |
-| Every projectile | Both | A code core (`projectileCore.ts`) with the ability's Spine `vfx.loop` held on it |
+| Pyra's Fire Bolt, Fireball | Both | Spine flashes at the release (and where a bolt lands); in code the flight, the ball gathered in her hand, the Fireball's blast |
+| Pyra's Flame Shield, the Wisp | Code | A ring of flames rushing out and a shell of heat that lasts the shield; a companion's body that is a living flame |
+| Most projectiles | Both | A code core (`projectileCore.ts`) with the ability's Spine `vfx.loop` held on it (a shot whose `vfx.code` draws its flight has no core) |
 
 ### Rules for every effect, whichever way it is made
 
@@ -445,6 +447,7 @@ where it is built from `light.ts` and checked again.
     const ku = kit.update.bind(kit); kit.update = (dt, t) => ku(dt * 0.1, t);
     const pu = p.update.bind(p); p.update = (dt) => pu(dt * 0.1);
     fx.blinkTrail.play(-6.5, 9, 0.5, 9, [[1, 0.62, 0.2], [0.8, 0.14, 0.02]]);
+    // A held effect lives on the sim: wait on `state.tick`, not on the clock (60 ticks a second).
     ```
 
   - *Every direction.* An effect that has a direction (a wall, a jump) is looked at across the screen, along it and
@@ -453,16 +456,31 @@ where it is built from `light.ts` and checked again.
 
 ## 10. Hybrids
 
+Code hooks (`CodeHook` in `codeEffects.ts`) and where they are drawn:
+
+| Hook | Drawn | By |
+|---|---|---|
+| `cast` | every frame of the ability's wind-up | `Fx` beside `onCast` |
+| `flight` | every frame its projectile flies (the core is not made); a companion's shots through the companion's `vfx.code` | `Fx`'s projectile loop |
+| `hit` | where its projectile lands, in place of the Spine hit | `GameView`, `projectileEnd` |
+| `blink` | on the jump, beside the Spine ends | `GameView`, `blink` |
+| `nova` | on its blast, or on the blast its EX blink arrives in, in place of the Spine one | `GameView`, `nova` |
+| `shield` | every frame its champion holds a shield, in place of the plain bubble | `Fx`, the end of `sync`; `Units` drops the bubble |
+| `companion` | the companion's body, in place of a model | `CompanionView` (`Units.ts`) |
+
+A held code effect (a flight, a wind-up, a shell) ends on the first frame nobody draws it: `endFrame()` after the
+frame's draws, the pattern of Spine's held loops.
+
 One ability, Spine and code together: each does what it is better at. Pyra's Blink plays its Spine `vfx.fire` where
-she leaves and `vfx.hit` where she lands, and its `vfx.code` (`pyra_blink_trail`, `BlinkTrail.ts`) braids three
-ribbons of fire along the jump between them. Its EX (Flash Fire) inherits all three.
+she leaves and `vfx.hit` where she lands, and its `vfx.code` (`pyra_blink`, `BlinkTrail.ts`) braids three
+ribbons of fire along the jump between them, and the blast its EX (Flash Fire) arrives in is a ring of flames: one id, `pyra_blink`, drawn on two hooks.
 
 To add one:
 
 1. Content: the Spine ids as usual and `code: "<id>"` in the ability's `vfx`.
-2. `CODE_VFX` in `codeEffects.ts`: the id, the event it is drawn on, its module.
+2. `CODE_VFX` in `codeEffects.ts`: the id, the hooks it is drawn on, its module.
 3. `Fx.ts`: a field for the effect, built on the kit.
-4. `GameView.ts`, in that event's case and beside its `spine.play` calls: `if (a?.vfx?.code === "<id>") fx.<effect>.play(…)`.
+4. Where its hook is drawn (the table above), beside the Spine call: `if (codeOn(a?.vfx?.code, "<hook>")) fx.<effect>.play(…)`.
    The Spine fallback (`play` returned false) still stands for the Spine half; the code half does not depend on it.
 5. Keep the two from doing the same job. The Meteor's Spine warning was dropped when its code effect began to warm
    the floor and count down with rings: two warnings at once is noise.

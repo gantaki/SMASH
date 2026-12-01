@@ -400,3 +400,103 @@ export function flareAt(kit: Kit, glowMap: THREE.Texture, x: number, y: number, 
   });
 }
 
+
+/**
+ * A ring of low flames on the floor, ray-marched: flames uH high around radius uR (m), uW thick, under uLife (0 to 1).
+ * Its own space is the floor around its centre, up to `rmax` out.
+ */
+const RING_FLAMES_FRAG = /* glsl */ `
+uniform float uTime, uR, uW, uH, uLife, uSeed;
+${FIRE_HEAD}
+float field(vec3 p) {
+  float r = length(p.xz);
+  vec2 d = p.xz / max(r, 0.001);
+  float h = uH * (0.55 + 0.6 * noise(vec3(d * 3.0, uTime * 1.5 + uSeed))) * uLife;
+  if (h < 0.03) return -1.0;
+  float y = p.y / h;
+  float w = abs(r - uR) / (uW * (1.15 - 0.75 * clamp(y, 0.0, 1.0)));
+  float n = fbm(vec3(d.x * uR * 1.4 + uSeed, p.y * 1.15 - uTime * 3.6, d.y * uR * 1.4));
+  return (1.0 - y) + (n - 0.5) * (0.8 + 1.3 * clamp(y, 0.0, 1.2)) - w * w * 0.85 - 0.08;
+}
+vec3 shade(float v) { return fireCol(v); }
+${marchMain(32)}`;
+
+export type RingFlames = THREE.Mesh<THREE.BoxGeometry, THREE.ShaderMaterial>;
+
+export function ringFlames(col: [RGB, RGB], rmax: number, height: number): RingFlames {
+  const m = marched(
+    RING_FLAMES_FRAG,
+    { ...firePalette(col), uTime: { value: 0 }, uR: { value: 0.5 }, uW: { value: 0.45 }, uH: { value: height }, uLife: { value: 0 }, uSeed: { value: rand(0, 40) } },
+    new THREE.Vector3(-rmax, 0, -rmax),
+    new THREE.Vector3(rmax, height * 2.2, rmax),
+  );
+  m.material.uniforms.uGain!.value = 1.2;
+  return m;
+}
+
+/** Seconds: a nova's ring of flames rushing out, then sinking. */
+const NOVA_OUT = 0.22;
+const NOVA_SINK = 0.38;
+
+/**
+ * A blast out from (x, z) to `radius`: a ring of low flames rushing out and sinking, a ring of light ahead of it,
+ * light cracks and char under where it started, sparks thrown flat. Flame Shield, Flash Fire.
+ */
+export function flameNova(kit: Kit, x: number, z: number, radius: number, col: [RGB, RGB]): void {
+  const rmax = radius + 0.8;
+  const ring = ringFlames(col, rmax, 1.1);
+  ring.position.set(x, 0, z);
+  const u = ring.material.uniforms;
+  kit.fade(ring, [ring.material], NOVA_OUT + NOVA_SINK, (k) => {
+    const t = k * (NOVA_OUT + NOVA_SINK);
+    u.uTime!.value = kit.time;
+    u.uR!.value = 0.6 + (radius - 0.6) * (1 - (1 - Math.min(1, t / NOVA_OUT)) ** 2);
+    u.uLife!.value = t < NOVA_OUT ? 1.1 : Math.max(0, 1 - (t - NOVA_OUT) / NOVA_SINK);
+    if (k >= 1) ring.geometry.dispose();
+  });
+  ringWave(kit, x, z, 0.5, rmax, 0.35, col, 0.35, 1);
+  scorch(kit, x, z, radius * 0.75, 1.2, col);
+  kit.particles.emit(x, 0.4, z, { n: 60, spd: 9, up: 0.3, col: [1, 0.95, 0.78], col2: col[0], life: 0.45, size: 0.4, drag: 2.2 });
+}
+
+/** A shell of heat (on a sphere): bright on its rim, flames licking up from its lower half, no edge anywhere. */
+const SHELL_VERT = /* glsl */ `
+varying vec3 vN; varying vec3 vV; varying vec3 vW;
+void main() {
+  vN = normalize(normalMatrix * normal);
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vV = normalize(-mv.xyz);
+  vW = position;
+  gl_Position = projectionMatrix * mv;
+}`;
+const SHELL_FRAG = /* glsl */ `
+uniform float uTime, uA, uSeed;
+varying vec3 vN; varying vec3 vV; varying vec3 vW;
+${FIRE_HEAD}
+void main() {
+  float rim = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+  float n = fbm(vec3(vW.x * 2.2, vW.y * 2.0 - uTime * 2.4, vW.z * 2.2 + uSeed));
+  float lick = smoothstep(0.35, 0.95, n + (0.2 - vW.y) * 0.9);
+  float g = (pow(rim, 2.6) * 0.9 + lick * 0.55 * rim + 0.05) * uA;
+  vec3 c = mix(uEdge, uMid, smoothstep(0.1, 0.5, g));
+  c = mix(c, uYel, smoothstep(0.55, 0.95, g));
+  gl_FragColor = vec4(c * g, 1.0);
+  #include <colorspace_fragment>
+}`;
+
+export type Shell = THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
+
+/** A shell of heat of radius 1 (scale it); `uA` is how strongly it burns. */
+export function heatShell(col: [RGB, RGB]): Shell {
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: SHELL_VERT,
+    fragmentShader: SHELL_FRAG,
+    uniforms: { ...firePalette(col), uTime: { value: 0 }, uA: { value: 0 }, uSeed: { value: rand(0, 40) } },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 24), mat);
+  m.renderOrder = 4;
+  return m;
+}

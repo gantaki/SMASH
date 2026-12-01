@@ -25,7 +25,7 @@ describe("spine effects", () => {
       }
       // A companion's `shot` is held on its projectile; its other hooks play once.
       const pet: Champion = c;
-      for (const [hook, id] of Object.entries(pet.companion?.vfx ?? {})) {
+      for (const [hook, id] of Object.entries(pet.companion?.vfx ?? {}).filter(([h]) => h !== "code")) {
         if (!isSpineVfx(id)) missing.push(`${c.id} companion: ${id}`);
         else if (!!(SPINE_VFX[id] as SpineEffectDef).loop !== (hook === "shot")) wrong.push(`${c.id} companion.${hook}: ${id}`);
       }
