@@ -266,8 +266,8 @@ describe("Rail", () => {
     s.run(0.3);
     const wall = s.state.obstacles.find((o) => o.kind === "wall" && o.springy);
     expect(wall).toBeDefined();
-    // Cue is shoved into it: he bounces off.
-    place(s.a, 0, 2.5);
+    // Cue is shoved into it (from just off the spot, where he would have footing): he bounces off.
+    place(s.a, 0, 3.3);
     knock(s.ctx, s.a, 0, 1, 3, 0.2, s.b);
     let events = s.run(0.3);
     expect(of(events, "slam")).toHaveLength(0);

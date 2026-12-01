@@ -124,14 +124,15 @@ export const rules: MatchRules = {
     pocketGrowth: { startAt: 25, rate: 0.06, max: 1.2 },
     ballEnergy: 15,
     ballRespawn: 4,
-    feed: { warn: 1, speed: 20 },
+    feed: { warn: 1, speed: 17 },
     bumperScale: 2,
     bodyTransfer: 0.6,
-    maxSpeed: 34,
-    // Speeds, rams and frictions doubled together on 1 December 2026: twice as fast, about twice as far.
-    cueSpeed: 16,
+    maxSpeed: 30,
+    // Speeds, rams and frictions doubled together on 1 December 2026 (twice as fast, about twice as far), then the
+    // speeds taken down by about 15% the same day: a little too much.
+    cueSpeed: 14,
     restitution: 0.92,
-    bumperBoost: 10,
+    bumperBoost: 8.5,
     anchor: 0.6,
     balls: {
       light: {
