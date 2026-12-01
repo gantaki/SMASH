@@ -2,7 +2,7 @@
 
 import { arena } from "@smash/content";
 import { clamp, type Vec2 } from "./math.ts";
-import { keepOutOfPockets, pocketAt } from "./carom.ts";
+import { pocketAt } from "./carom.ts";
 import { wallPenetration } from "./floor.ts";
 import type { MatchState, Obstacle } from "./state.ts";
 
@@ -178,13 +178,9 @@ export function wallBehind(state: MatchState, from: Vec2, target: Vec2, dist: nu
   );
 }
 
-/**
- * True if a circle at (x, z) overlaps a solid obstacle, the orb, a resting cover companion, or the arena wall, or its
- * centre is over a pocket (nobody walks into one).
- */
+/** True if a circle at (x, z) overlaps a solid obstacle, the orb, a resting cover companion, or the arena wall. */
 export function hitsSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number }): boolean {
   if (wallPenetration(state, x, z, arena.wallMargin)) return true;
-  if (pocketAt(state, x, z)) return true;
   for (const o of state.obstacles) {
     if (opts?.skipLow && !tall(o)) continue;
     if (obstaclePenetration(o, x, z, radius)) return true;
@@ -198,7 +194,7 @@ export function hitsSolid(state: MatchState, x: number, z: number, radius: numbe
   return false;
 }
 
-/** Pushes a circle out of obstacles, the orb, resting cover companions and the arena wall, and its centre out of pockets. */
+/** Pushes a circle out of obstacles, the orb, resting cover companions, and the arena wall. */
 export function resolveSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number }): Vec2 {
   for (const o of state.obstacles) {
     if (opts?.skipLow && !tall(o)) continue;
@@ -235,6 +231,5 @@ export function resolveSolid(state: MatchState, x: number, z: number, radius: nu
     x += wall.nx * wall.depth;
     z += wall.nz * wall.depth;
   }
-  // Last: a pocket's lip lies inside the wall, so this stays where the wall put it.
-  return keepOutOfPockets(state, x, z);
+  return { x, z };
 }

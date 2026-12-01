@@ -132,6 +132,8 @@ interface UnitBase {
   revealUntil: number;
   /** Inside a portal ring: it has to step out before a portal takes it again (surfaces.ts). */
   inPortal: boolean;
+  /** The champion credited for a shove or pull that ended this tick (-1: none): a fall into a pocket right after is theirs. */
+  movedBy: number;
 }
 
 export interface CastState {
@@ -583,6 +585,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     hazardTick: 0,
     revealUntil: 0,
     inPortal: false,
+    movedBy: -1,
     energy: rules.energy.start,
     healCap: stats.hp,
     cooldowns: zeroCooldowns(),
@@ -629,6 +632,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     hazardTick: 0,
     revealUntil: 0,
     inPortal: false,
+    movedBy: -1,
     respawn: 0,
     mode: "go",
     modeTime: 0,

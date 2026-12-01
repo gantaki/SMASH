@@ -121,7 +121,7 @@ export const rules: MatchRules = {
     // Only impacts hurt on the Carom table: an ability is a cue, not a weapon.
     directDamage: 0,
     knockbackGrowth: 1.5,
-    pocketGrowth: { rate: 0.06, max: 1.2 },
+    pocketGrowth: { startAt: 25, rate: 0.06, max: 1.2 },
     ballEnergy: 15,
     ballRespawn: 6,
     bodyTransfer: 0.6,

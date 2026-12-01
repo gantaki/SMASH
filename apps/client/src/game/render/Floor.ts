@@ -6,7 +6,7 @@
 
 import * as THREE from "three";
 import type { ArenaShape, SurfaceKind } from "@smash/content";
-import { arenaOf, arenaShape, floorTiles, layoutIdOf, spikedWall, surfaceOfTile, tileFlow, wallCorners, wallInradius, wallReach, type FloorTile, type LayoutId, type MatchState } from "@smash/sim";
+import { arenaOf, arenaShape, floorTiles, layoutIdOf, spawnsOf, spikedWall, surfaceOfTile, tileFlow, wallCorners, wallInradius, wallReach, type FloorTile, type LayoutId, type MatchState } from "@smash/sim";
 import { G, TAU, rand } from "./gfx.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 import { clockRadius, runeBand } from "./OrbClock.ts";
@@ -328,7 +328,7 @@ function paintIceSheet(g: CanvasRenderingContext2D, S: number): void {
  * colours to carry the scene (ART_STYLE §8), worn paler in the middle and shadowed under the cushions, with its nap
  * and the spots a rack and a break are played from.
  */
-function paintFeltSheet(g: CanvasRenderingContext2D, S: number, reach: number): void {
+function paintFeltSheet(g: CanvasRenderingContext2D, S: number, reach: number, state: MatchState): void {
   const m = S / 2;
   const grd = g.createRadialGradient(m, m, 0, m, m, m);
   grd.addColorStop(0, "#4a8a64");
@@ -346,11 +346,12 @@ function paintFeltSheet(g: CanvasRenderingContext2D, S: number, reach: number): 
   g.strokeStyle = "rgba(225,235,215,.22)";
   g.lineWidth = 2;
   g.beginPath();
-  g.moveTo(m - 13 * k, m);
-  g.lineTo(m + 13 * k, m);
+  const half = wallInradius(arenaShape(state)) - 1;
+  g.moveTo(m - half * k, m);
+  g.lineTo(m + half * k, m);
   g.stroke();
   g.fillStyle = "rgba(235,240,225,.55)";
-  for (const z of [-10.5, 0, 10.5]) {
+  for (const z of [0, ...spawnsOf(state).map((s) => s.z)]) {
     g.beginPath();
     g.arc(m, m + z * k, 3, 0, TAU);
     g.fill();
@@ -615,7 +616,7 @@ export class Floor {
     const g = this.canvas.getContext("2d")!;
     const base = surfaceOfTile(state, -1);
     if (base === "ice") paintIceSheet(g, TEXTURE_SIZE);
-    else if (base === "felt") paintFeltSheet(g, TEXTURE_SIZE, this.reach);
+    else if (base === "felt") paintFeltSheet(g, TEXTURE_SIZE, this.reach, state);
     else paintBase(g, TEXTURE_SIZE, this.reach);
     paintSurfaces(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2, base);
     paintDais(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2);

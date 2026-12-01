@@ -369,8 +369,8 @@ export function moveForced(ctx: Ctx, t: Unit): void {
   t.x += f.vx * dt;
   t.z += f.vz * dt;
   f.time -= ctx.dt;
-  // Shoved or pulled over a pocket of the Carom table: in it goes.
-  const pocket = fighting(ctx) && !isAirborne(ctx.state, t) ? pocketAt(ctx.state, t.x, t.z) : null;
+  // Shoved over a pocket of the Carom table: in it goes. A pull passes over (carom.ts updatePockets: where it ends counts).
+  const pocket = f.kind === "knock" && fighting(ctx) && !isAirborne(ctx.state, t) ? pocketAt(ctx.state, t.x, t.z) : null;
   if (pocket) return fallIntoPocket(ctx, t, pocket, f.source);
   if (f.kind === "knock") {
     for (const o of ctx.state.obstacles) {
@@ -410,6 +410,7 @@ export function moveForced(ctx: Ctx, t: Unit): void {
   }
   if (f.time <= FORCED_EPS) {
     t.forced = null;
+    t.movedBy = f.source;
     if (f.kind === "knock") glide(ctx, t, f.vx, f.vz);
   }
 }

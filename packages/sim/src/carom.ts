@@ -4,9 +4,11 @@
 // the shrinking zone (hazards.ts).
 
 import { rules, type PocketDef } from "@smash/content";
+import { fallIntoPocket } from "./combat.ts";
+import type { Ctx } from "./context.ts";
 import { arenaOf, caromOn } from "./floor.ts";
 import type { Vec2 } from "./math.ts";
-import type { MatchState, Obstacle, Unit } from "./state.ts";
+import { isAirborne, type MatchState, type Obstacle, type Unit } from "./state.ts";
 
 const NONE: readonly PocketDef[] = [];
 
@@ -27,7 +29,34 @@ export function pocketAt(state: MatchState, x: number, z: number): PocketDef | n
   return null;
 }
 
-/** A point moved out to the lip of any pocket it is over: nobody walks into a pocket, they are shoved in. */
+/**
+ * Passing over a hole rather than standing on it (the fall rule of ADR 0004, brought back for pockets): pulled, or on a
+ * charge, a scurry or a roll. Only where the move ends counts.
+ */
+export const skimming = (u: Unit): boolean => u.forced?.kind === "pull" || (u.kind === "champion" && (!!u.dash || !!u.scurry || u.roll?.phase === "go"));
+
+/**
+ * A pocket is a hole down to the abyss: whoever has their centre over one at the end of a tick, on the ground and not
+ * passing over it, falls in. A shove drops a body the moment it crosses a mouth (combat.ts moveForced); this catches
+ * the rest: a champion who walks in, a pull or a charge that ends over one, a leap that lands in one. Credit goes to
+ * whoever is moving the body, if anyone. A companion on its own legs keeps to the lip (`keepOutOfPockets`).
+ */
+export function updatePockets(ctx: Ctx): void {
+  const { state } = ctx;
+  if (state.phase !== "fight" || pocketsOf(state).length === 0) {
+    for (const u of state.units) u.movedBy = -1;
+    return;
+  }
+  for (const u of state.units) {
+    const by = u.forced ? u.forced.source : u.movedBy;
+    u.movedBy = -1;
+    if (u.dead || isAirborne(state, u) || skimming(u)) continue;
+    const p = pocketAt(state, u.x, u.z);
+    if (p) fallIntoPocket(ctx, u, p, by);
+  }
+}
+
+/** A point moved out to the lip of any pocket it is over: where a companion on its own legs stops. */
 export function keepOutOfPockets(state: MatchState, x: number, z: number): Vec2 {
   for (const p of pocketsOf(state)) {
     const dx = x - p.x;

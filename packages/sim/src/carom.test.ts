@@ -169,27 +169,78 @@ describe("the carom rules", () => {
     expect(of(events, "roundEnd")[0]?.winner).toBe(0);
   });
 
-  it("nobody walks into a pocket: a champion running at one stops at its lip", () => {
+  it("a pocket is a hole: a champion who walks into one falls, with nobody credited", () => {
     const s = scene();
     only(s);
     place(s.a, corner.x - 4, corner.z - 4);
     s.input.move = { x: Math.SQRT1_2, z: Math.SQRT1_2 };
-    s.run(2);
-    expect(s.a.dead).toBe(false);
-    expect(Math.hypot(s.a.x - corner.x, s.a.z - corner.z)).toBeGreaterThanOrEqual(corner.radius - 1e-6);
-    // ...where the bot's forecast and a nudge both see the pocket right behind it.
-    expect(shoveOutcome(s.state, s.a, Math.SQRT1_2, Math.SQRT1_2, 1).pocket).toBe(true);
+    const events = s.run(2);
+    expect(of(events, "pocket")).toEqual([expect.objectContaining({ unit: s.a.id, by: -1 })]);
+    expect(s.a.dead).toBe(true);
+    expect(of(events, "roundEnd")[0]?.winner).toBe(1);
   });
 
-  it("widens the pockets once sudden death starts, in place of the shrinking zone", () => {
+  it("a pull passes over a pocket: only where it ends counts", () => {
+    const s = scene();
+    only(s);
+    // Pulled across the side pocket's mouth, toward a puller on the far side of it.
+    place(s.b, side.x, side.radius + 1.2);
+    place(s.a, side.x - 1, -side.radius - 3);
+    s.b.forced = { vx: -1 * 5, vz: -(side.radius * 2 + 2.2) * 5, time: 0.2, kind: "pull", source: s.a.id, slamStun: 0, slamDamage: 0 };
+    let over = false;
+    for (let i = 0; i < 12; i++) {
+      s.run(TICK_DT);
+      over ||= !!pocketAt(s.state, s.b.x, s.b.z) && !s.b.dead;
+    }
+    expect(over).toBe(true);
+    expect(s.b.dead).toBe(false);
+    expect(pocketAt(s.state, s.b.x, s.b.z)).toBeNull();
+  });
+
+  it("a pull that ends over a pocket drops the body, credited to the puller", () => {
+    const s = scene();
+    only(s);
+    place(s.b, side.x - 0.5, side.radius + 1.5);
+    s.b.forced = { vx: 0, vz: -(side.radius + 1.5) * 5, time: 0.2, kind: "pull", source: s.a.id, slamStun: 0, slamDamage: 0 };
+    const events = s.run(0.4);
+    expect(of(events, "pocket")).toEqual([expect.objectContaining({ unit: s.b.id, by: s.a.id })]);
+  });
+
+  it("a bot does not walk into a pocket", () => {
+    const state = createMatch({
+      seed: 4,
+      mode: "duel",
+      arena: "carom",
+      players: [
+        { champion: "grakk", controller: "bot", difficulty: "hard" },
+        { champion: "pyra", controller: "human" },
+      ],
+    });
+    for (const u of state.units) if (u.kind === "companion") u.respawn = 1e9;
+    for (const o of state.obstacles) if (o.kind === "ball") o.alive = false;
+    const bot = championOfTeam(state, 0);
+    const foe = championOfTeam(state, 1);
+    for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, []);
+    // The enemy across the side pocket from it: the straight way to them runs over the hole.
+    place(bot, side.x - 1, side.radius + 2.5);
+    place(foe, side.x - 1, -side.radius - 2.5);
+    for (let i = 0; i < Math.round(6 / TICK_DT); i++) {
+      step(state, [null, emptyInput()]);
+      place(foe, side.x - 1, -side.radius - 2.5);
+      if (bot.dead) break;
+    }
+    expect(bot.dead).toBe(false);
+  });
+
+  it("widens the pockets from 25 s into the round (sudden death on the table), in place of the shrinking zone", () => {
     const s = scene();
     only(s);
     expect(pocketRadius(s.state, side)).toBe(side.radius);
     // Both champions out of the way, where a zone would have burnt them by now.
-    place(s.a, -12, 12);
-    place(s.b, 12, -12);
+    place(s.a, -9, 4);
+    place(s.b, 9, -4);
     const hp = [s.a.hp, s.b.hp];
-    const events = s.run(arena.suddenDeath.startAt + 10);
+    const events = s.run(rules.carom.pocketGrowth.startAt + 10);
     expect(of(events, "suddenDeath")).toHaveLength(1);
     expect(pocketRadius(s.state, side)).toBeCloseTo(side.radius + 10 * rules.carom.pocketGrowth.rate, 1);
     expect([s.a.hp, s.b.hp]).toEqual(hp);

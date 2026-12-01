@@ -81,7 +81,9 @@ export function updateSuddenDeath(ctx: Ctx): void {
   const cfg = arena.suddenDeath;
   const sd = state.suddenDeath;
   if (!sd.active) {
-    if (state.config.mode === "training" || state.roundTime < cfg.startAt) return;
+    // On the Carom table it comes sooner: it is when the pockets start to widen.
+    const startAt = caromOn(state) ? rules.carom.pocketGrowth.startAt : cfg.startAt;
+    if (state.config.mode === "training" || state.roundTime < startAt) return;
     startSuddenDeath(ctx);
   }
   // On the Carom table the pockets widen instead (carom.ts): there is no zone to stand outside.

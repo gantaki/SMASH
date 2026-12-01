@@ -2,6 +2,7 @@
 
 import { rules, training, type AbilitySlot, type Tuning } from "@smash/content";
 import { cancelAction, tryCast } from "./abilities.ts";
+import { updatePockets } from "./carom.ts";
 import { botInput } from "./bot.ts";
 import { updateCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
@@ -163,6 +164,7 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
   updateBumpers(ctx);
   updatePortalsAndPads(ctx);
   updateObstacles(ctx);
+  updatePockets(ctx);
   state.units.forEach((u, i) => {
     if (u.kind !== "champion") return;
     u.vx = (u.x - before[i]!.x) / dt;

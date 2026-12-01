@@ -1117,8 +1117,11 @@ export interface CaromRules {
   directDamage: number;
   /** A champion with no health left is shoved this much further (1 + knockbackGrowth times); in between, in proportion. */
   knockbackGrowth: number;
-  /** Once sudden death starts, the pockets widen by `rate` m/s, to `max` meters wider. */
-  pocketGrowth: { rate: number; max: number };
+  /**
+   * Sudden death on the table starts `startAt` seconds into the round (in place of arena.suddenDeath.startAt), and
+   * from then on the pockets widen by `rate` m/s, to `max` meters wider.
+   */
+  pocketGrowth: { startAt: number; rate: number; max: number };
   /** Energy to whoever moved a ball into a pocket (a ball is never anybody's own). */
   ballEnergy: number;
   /** Seconds a potted ball is gone before it is back on its spot. */

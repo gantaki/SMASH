@@ -84,8 +84,7 @@ const CHASM = 7.6;
 const BALL_IVORY = "#efe6d0";
 const BALL_BAND = "#d39a3a";
 const BALL_DARK = "#2e2c33";
-/** A pocket: the dark of the hole, and the worn brass round its mouth. */
-const POCKET_HOLE = 0x0c0806;
+/** A pocket: a hole down to the abyss (dark at the mouth, the glow far below), and the worn brass round its mouth. */
 const POCKET_RIM = 0x9a7a44;
 const POCKET_RIM_WIDTH = 0.18;
 
@@ -169,6 +168,17 @@ export class World {
   private crateTex!: THREE.CanvasTexture;
   private lightBallTex!: THREE.CanvasTexture;
   private heavyBallTex!: THREE.CanvasTexture;
+  /** Looking down a pocket: the shaft's dark walls closing in on the abyss's glow. */
+  private readonly pocketTex = canvasTexture(128, 128, (g, w) => {
+    const m = w / 2;
+    const grd = g.createRadialGradient(m, m, 0, m, m, m);
+    grd.addColorStop(0, "#6e260c");
+    grd.addColorStop(0.22, "#34100a");
+    grd.addColorStop(0.55, "#150906");
+    grd.addColorStop(1, "#050302");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, w, w);
+  });
   private readonly pockets: PocketView[] = [];
   private readonly orb = new THREE.Group();
   /** Lit by `flashOrb`: the model's materials once it has loaded, the placeholder's until then. */
@@ -270,7 +280,7 @@ export class World {
     // The Carom table's pockets: drawn once, at their own size; update() widens them and hides them on the lab.
     for (const p of pocketsOf(state)) {
       const g = new THREE.Group();
-      const hole = new THREE.Mesh(G.circle, basic(POCKET_HOLE));
+      const hole = new THREE.Mesh(G.circle, new THREE.MeshBasicMaterial({ map: this.pocketTex, fog: false }));
       hole.position.y = 0.02;
       const rim = new THREE.Mesh(new THREE.RingGeometry(1, 1 + POCKET_RIM_WIDTH / p.radius, 40).rotateX(-Math.PI / 2), toon(POCKET_RIM));
       rim.position.y = 0.03;

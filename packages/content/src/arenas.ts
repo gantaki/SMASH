@@ -160,14 +160,14 @@ const frost: ArenaLayout = {
   ],
 };
 
-/** The Carom table: a square, this far from the centre to each cushion (28 m across, smaller than the round arenas). */
-const CAROM_APOTHEM = 14;
-const CAROM_SPAWN = 10.5;
+/** The Carom table: a square, this far from the centre to each cushion (25 m across, smaller than the round arenas). */
+const CAROM_APOTHEM = 12.5;
+const CAROM_SPAWN = 9.3;
 /** A corner pocket's centre lies this far out along both axes: a body pinned in the corner is inside it. */
-const CAROM_CORNER = 12.9;
+const CAROM_CORNER = 11.4;
 const CAROM_CORNER_RADIUS = 1.7;
 /** A side pocket's centre: in the middle of the east and west cushions, just inside the line a body stops on. */
-const CAROM_SIDE = 13.5;
+const CAROM_SIDE = 12;
 const CAROM_SIDE_RADIUS = 1.5;
 /** The rack in the middle: the heavy ball, and six light ones round it this far out. */
 const CAROM_RACK = 1.75;
@@ -183,8 +183,10 @@ const rack: ObstacleDef[] = [0, 60, 120, 180, 240, 300].map((deg) => ({
  * The Carom table (ADR 0019): the experimental ruleset of billiards and pinball. **Only impacts hurt** (a slam, a ball,
  * a blast), health is how far a shove carries you, and the way out of a round is one of the six pockets.
  *
- *   - A square of felt, 14 m to each cushion; pockets in the four corners and in the middle of the east and west
- *     cushions. They widen once sudden death starts, in place of the shrinking zone.
+ *   - A square of felt, 12.5 m to each cushion; pockets in the four corners and in the middle of the east and west
+ *     cushions. A pocket is a hole down to the abyss: a body shoved over it falls, and so does one that walks in; a
+ *     pull, a charge or a roll passes over it, and only where it ends counts. The pockets widen from 25 s into the
+ *     round (sudden death on the table), in place of the shrinking zone.
  *   - The rack in the middle (a heavy ball and six light ones round it), a heavy ball in front of each side pocket.
  *   - Four bumpers between the middle and the corners: they kick a ball on faster.
  *   - No orb, no dais, no shards: the balls are the objective.
@@ -203,12 +205,12 @@ const carom: ArenaLayout = {
   obstacles: [
     { kind: "ball", x: 0, z: 0, weight: "heavy" },
     ...rack,
-    { kind: "ball", x: 7, z: 0, weight: "heavy" },
-    { kind: "ball", x: -7, z: 0, weight: "heavy" },
-    { kind: "bumper", x: 7.5, z: 7, radius: 0.8 },
-    { kind: "bumper", x: -7.5, z: -7, radius: 0.8 },
-    { kind: "bumper", x: -7.5, z: 7, radius: 0.8 },
-    { kind: "bumper", x: 7.5, z: -7, radius: 0.8 },
+    { kind: "ball", x: 6, z: 0, weight: "heavy" },
+    { kind: "ball", x: -6, z: 0, weight: "heavy" },
+    { kind: "bumper", x: 6.5, z: 6, radius: 0.8 },
+    { kind: "bumper", x: -6.5, z: -6, radius: 0.8 },
+    { kind: "bumper", x: -6.5, z: 6, radius: 0.8 },
+    { kind: "bumper", x: 6.5, z: -6, radius: 0.8 },
   ],
   pockets: [
     { x: CAROM_CORNER, z: CAROM_CORNER, radius: CAROM_CORNER_RADIUS },

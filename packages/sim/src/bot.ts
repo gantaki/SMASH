@@ -16,6 +16,7 @@ import {
 } from "@smash/content";
 import { abilityOf, canAct, companionPushOf, isReady, kitAbility } from "./abilities.ts";
 import { breakable, shoveDistance } from "./combat.ts";
+import { pocketAt, pocketRadius, pocketsOf } from "./carom.ts";
 import { shoveOutcome, shovePays } from "./preview.ts";
 import { abilityBlocked, blocked, hasStatus, statusTime } from "./status.ts";
 import type { Ctx } from "./context.ts";
@@ -32,6 +33,9 @@ const OBSTACLE_MARGIN = 1.1;
 const RIFT_MARGIN = 1.3;
 /** How far clear of a portal's ring a bot keeps, beyond its own radius. */
 const PORTAL_MARGIN = 0.6;
+/** How far clear of a pocket's mouth a bot keeps, and how far ahead of its feet it looks for one. */
+const POCKET_MARGIN = 1.6;
+const POCKET_LOOKAHEAD = 1.2;
 const AIM_ERROR_SCALE = 0.22;
 const DEG = Math.PI / 180;
 const CANCEL_SLACK = 0.6;
@@ -124,6 +128,25 @@ function wayTo(state: MatchState, from: ChampionUnit, goal: Vec2): Vec2 {
   const shape = arenaShape(state);
   const inside = ways.filter((w) => wallDistance(shape, w.x, w.z).distance > arena.wallMargin + from.radius);
   return (inside.length ? inside : ways).reduce((a, w) => (length(w) < length(a) ? w : a));
+}
+
+/**
+ * The way a bot walks, with what leads into a pocket taken out of it: a step ahead of its feet over a mouth, the part
+ * of the walk toward that pocket's centre is dropped (it keeps the part along the lip).
+ */
+function keepFromPockets(state: MatchState, b: ChampionUnit, move: Vec2): Vec2 {
+  let { x, z } = move;
+  for (const p of pocketsOf(state)) {
+    const ax = b.x + x * POCKET_LOOKAHEAD - p.x;
+    const az = b.z + z * POCKET_LOOKAHEAD - p.z;
+    const ad = Math.hypot(ax, az);
+    if (ad >= pocketRadius(state, p) + b.radius || ad < 1e-6) continue;
+    const toward = -(x * ax + z * az) / ad;
+    if (toward <= 0) continue;
+    x += (ax / ad) * toward;
+    z += (az / ad) * toward;
+  }
+  return { x, z };
 }
 
 function findSlot(b: ChampionUnit, pred: (a: Ability) => boolean): AbilitySlot | null {
@@ -333,6 +356,18 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       }
     }
   }
+  // Pockets: holes a bot does not walk near, the harder the closer it is.
+  for (const p of pocketsOf(state)) {
+    const dx = b.x - p.x;
+    const dz = b.z - p.z;
+    const d = Math.hypot(dx, dz);
+    const clear = pocketRadius(state, p) + POCKET_MARGIN;
+    if (d > 1e-4 && d < clear) {
+      const k = 1 + ((clear - d) / POCKET_MARGIN) * 3;
+      fx += (dx / d) * k;
+      fz += (dz / d) * k;
+    }
+  }
   // Rifts: get off a crack that is erupting or about to.
   const riftCfg = rules.rifts;
   for (const r of state.rifts) {
@@ -509,7 +544,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     } else if (mobilitySlot && rng.next() < D.dodge * dt * 4) {
       const tx = b.x - nx * 7;
       const tz = b.z - nz * 7;
-      const inside = wallDistance(arenaShape(state), tx, tz).distance > 2;
+      const inside = wallDistance(arenaShape(state), tx, tz).distance > 2 && !pocketAt(state, tx, tz);
       const away = jump(mobilitySlot, inside ? { x: tx, z: tz } : { x: b.x - nz * 7 * ai.strafe, z: b.z + nx * 7 * ai.strafe });
       if (away) return away;
     }
@@ -521,7 +556,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     fz = fz * 0.35 + ai.dodgeZ * 2.2;
   }
   const fl = Math.hypot(fx, fz);
-  if (fl > 0.05) input.move = { x: fx / fl, z: fz / fl };
+  if (fl > 0.05) input.move = keepFromPockets(state, b, { x: fx / fl, z: fz / fl });
 
   // ---------- pick a target ----------
   let tgt: Target = p;
