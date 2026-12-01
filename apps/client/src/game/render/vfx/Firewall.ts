@@ -7,7 +7,8 @@
 
 import * as THREE from "three";
 import { rand, type RGB } from "../gfx.ts";
-import { HOT, NOISE, color, type Kit } from "./kit.ts";
+import { NOISE, type Kit } from "./kit.ts";
+import { FIRE_HEAD, LOCAL_VERT, firePalette, marched, marchMain } from "./light.ts";
 
 /** The flames over the fissure: height (m, before the noise), how far they reach out from the line (× half width), brightness. */
 const FLAME = { height: 0.95, width: 0.9, gain: 1.4 };
@@ -18,24 +19,18 @@ const OPEN_TIME = 0.24;
 const SINK_TIME = 0.45;
 const COOL_TIME = 1.1;
 const CHAR_TIME = 1.6;
-/** The flame yellow between white-hot and the champion's orange. */
-const YELLOW = "#ffc23a";
 /** The plane the fissure and its char are drawn on reaches this far past the wall's ends and sides (m). */
 const GROUND_MARGIN = { along: 0.7, across: 1.2 };
-/** Ray-march steps through the flames. */
-const STEPS = 26;
-
-const VERT = /* glsl */ `varying vec3 vL; void main(){ vL = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+/** Ray-march steps through the flames (from the middle of each step: no per-pixel offset, so no grain). */
+const STEPS = 36;
 
 /**
  * The flame field in the wall's own metres (x along it, z across, y up): positive inside a flame, higher toward its
  * hot heart. Noise stretched upward and rising makes tongues, torn apart more the higher they go.
  */
 const FLAMES_FRAG = /* glsl */ `
-uniform float uTime, uHL, uHW, uHeight, uOpen, uLife, uSurgePos, uSurgeAmp, uSeed, uGain;
-uniform vec3 uCam, uMin, uMax, uCore, uYel, uMid, uEdge;
-varying vec3 vL;
-${NOISE}
+uniform float uTime, uHL, uHW, uHeight, uOpen, uLife, uSurgePos, uSurgeAmp, uSeed;
+${FIRE_HEAD}
 float field(vec3 p) {
   float s = p.x;
   float open = smoothstep(uOpen + 0.2, uOpen - 0.9, abs(s));
@@ -49,39 +44,17 @@ float field(vec3 p) {
   float n = fbm(vec3(s * 2.6 + uSeed, p.y * 1.15 - uTime * 3.6, p.z * 2.0 + uTime * 0.6));
   return (1.0 - y) + (n - 0.5) * (0.8 + 1.3 * clamp(y, 0.0, 1.2)) - w * w * 0.85 - 0.08;
 }
-vec2 box(vec3 ro, vec3 rd) {
-  vec3 a = (uMin - ro) / rd, b = (uMax - ro) / rd;
-  vec3 lo = min(a, b), hi = max(a, b);
-  return vec2(max(max(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
-}
-void main() {
-  vec3 ro = uCam, rd = normalize(vL - uCam);
-  vec2 t = box(ro, rd);
-  float t0 = max(t.x, 0.0), t1 = t.y;
-  if (t1 <= t0) discard;
-  const int N = ${STEPS};
-  float dt = (t1 - t0) / float(N);
-  float j = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-  vec3 acc = vec3(0.0);
-  for (int i = 0; i < N; i++) {
-    float v = field(ro + rd * (t0 + (float(i) + j) * dt));
-    if (v > 0.0) {
-      vec3 c = mix(uEdge, uMid, smoothstep(0.08, 0.4, v));
-      c = mix(c, uYel, smoothstep(0.5, 0.85, v));
-      c = mix(c, uCore, smoothstep(1.0, 1.35, v));
-      acc += c * smoothstep(0.0, 0.3, v) * dt;
-    }
-  }
-  gl_FragColor = vec4(acc * uGain, 1.0);
-  #include <colorspace_fragment>
-}`;
+vec3 shade(float v) { return fireCol(v); }
+${marchMain(STEPS)}`;
 
-/** The fissure (additive): a wavering white-hot line, side cracks, a glow around it; it narrows and cools with uCool. */
+/**
+ * The fissure (additive): a wavering white-hot line, side cracks, a glow around it; it narrows and cools with uCool.
+ * Its heat varies slowly along it and in time, never in bands that run.
+ */
 const FISSURE_FRAG = /* glsl */ `
 uniform float uTime, uHL, uHW, uOpen, uCool, uSeed;
-uniform vec3 uCore, uYel, uMid, uEdge;
 varying vec3 vL;
-${NOISE}
+${FIRE_HEAD}
 void main() {
   float s = vL.x, z = vL.z;
   float m = smoothstep(uOpen + 0.2, uOpen - 0.6, abs(s)) * (1.0 - smoothstep(uHL - 0.4, uHL + 0.35, abs(s)));
@@ -92,7 +65,7 @@ void main() {
   float crack = (1.0 - smoothstep(0.0, 0.03, abs(cr - 0.5))) * (1.0 - smoothstep(uHW * 0.5, uHW * 1.5, abs(z))) * m * (1.0 - uCool);
   float core = 1.0 - smoothstep(wid * 0.45, wid, d);
   float halo = exp(-d * d / (0.04 + wid * wid * 8.0)) * m * (1.0 - 0.8 * uCool);
-  float pulse = 0.85 + 0.15 * sin(uTime * 9.0 + s * 2.0);
+  float pulse = 0.88 + 0.12 * noise(vec3(s * 0.7, uTime * 1.2, uSeed));
   float heat = max(core * (1.0 - 0.75 * uCool), crack * 0.55) * pulse;
   vec3 c = mix(uEdge, uMid, smoothstep(0.1, 0.4, heat));
   c = mix(c, uYel, smoothstep(0.4, 0.7, heat));
@@ -214,11 +187,11 @@ export class Firewall {
     const half = 1.65 * w.halfWidth * FLAME.width;
     const min = new THREE.Vector3(-w.halfLength - 0.2, 0, -half);
     const max = new THREE.Vector3(w.halfLength + 0.2, top, half);
-    const palette = { uCore: { value: HOT.clone() }, uYel: { value: new THREE.Color(YELLOW) }, uMid: { value: color(col[0]) }, uEdge: { value: color(col[1]) } };
-    const flamesMat = new THREE.ShaderMaterial({
-      vertexShader: VERT,
-      fragmentShader: FLAMES_FRAG,
-      uniforms: {
+    const palette = firePalette(col);
+    // The flames march in the wall's own metres (the box is not scaled).
+    const flames = marched(
+      FLAMES_FRAG,
+      {
         ...palette,
         uTime: { value: 0 },
         uHL: { value: w.halfLength },
@@ -229,25 +202,15 @@ export class Firewall {
         uSurgePos: { value: -99 },
         uSurgeAmp: { value: 0 },
         uSeed: { value: seed },
-        uGain: { value: FLAME.gain },
-        uCam: { value: new THREE.Vector3() },
-        uMin: { value: min },
-        uMax: { value: max },
       },
-      transparent: true,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-    });
-    const flames = new THREE.Mesh(new THREE.BoxGeometry(max.x * 2, top, half * 2).translate(0, top / 2, 0), flamesMat);
+      min,
+      max,
+    );
+    flames.material.uniforms.uGain!.value = FLAME.gain;
     flames.renderOrder = 3;
-    // The shader marches in the wall's own metres: bring the camera into them.
-    flames.onBeforeRender = (_r, _s, camera) => {
-      const c = flamesMat.uniforms.uCam!.value as THREE.Vector3;
-      flames.worldToLocal(c.copy(camera.position));
-    };
     const groundW = (w.halfLength + GROUND_MARGIN.along) * 2;
     const fissureMat = new THREE.ShaderMaterial({
-      vertexShader: VERT,
+      vertexShader: LOCAL_VERT,
       fragmentShader: FISSURE_FRAG,
       uniforms: { ...palette, uTime: { value: 0 }, uHL: { value: w.halfLength }, uHW: { value: w.halfWidth }, uOpen: { value: -1 }, uCool: { value: 0 }, uSeed: { value: seed } },
       transparent: true,
@@ -258,7 +221,7 @@ export class Firewall {
     fissure.position.y = 0.03;
     fissure.renderOrder = 2;
     const charMat = new THREE.ShaderMaterial({
-      vertexShader: VERT,
+      vertexShader: LOCAL_VERT,
       fragmentShader: CHAR_FRAG,
       uniforms: { uHL: { value: w.halfLength }, uHW: { value: w.halfWidth }, uOpen: { value: -1 }, uAlpha: { value: 0 }, uSeed: { value: seed } },
       transparent: true,

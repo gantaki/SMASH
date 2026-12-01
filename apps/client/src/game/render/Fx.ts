@@ -593,7 +593,6 @@ export class Fx {
       }
     }
     this.kit.update(dt, time);
-    this.meteor.update();
     this.ramen.update();
     this.flashT += dt;
     this.flash.intensity = this.flashT < this.flashDur ? this.flashPeak * (1 - this.flashT / this.flashDur) ** 2 : 0;

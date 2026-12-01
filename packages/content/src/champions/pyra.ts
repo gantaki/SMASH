@@ -165,7 +165,7 @@ export const pyra: Champion = {
       cratePush: 11,
       falling: true,
       color: "#ff4a1a",
-      vfx: { mark: "pyra_meteor_warn", hit: "pyra_meteor_sparks" },
+      // Drawn in code from the cast to the smoke (render/vfx/Meteor.ts): its warning and impact are no Spine effects.
       sfx: { cast: "ult_cast", fire: "meteor_fall", hit: "meteor_impact" },
     },
   },

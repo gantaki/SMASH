@@ -313,6 +313,8 @@ export interface PuffOpts {
   opacity?: number;
   delay?: number;
   lift?: number;
+  /** The sprite's picture: the inked cartoon puff unless given (light.ts has soft smoke without an edge). */
+  map?: THREE.Texture;
 }
 
 export class Kit {
@@ -380,7 +382,7 @@ export class Kit {
 
   puff(x: number, y: number, z: number, o: PuffOpts = {}): void {
     const opacity = o.opacity ?? 0.8;
-    const mat = new THREE.SpriteMaterial({ map: tex().puff, color: o.tint ?? 0x8a7470, transparent: true, depthWrite: false, opacity, rotation: rand(0, TAU) });
+    const mat = new THREE.SpriteMaterial({ map: o.map ?? tex().puff, color: o.tint ?? 0x8a7470, transparent: true, depthWrite: false, opacity, rotation: rand(0, TAU) });
     const sprite = new THREE.Sprite(mat);
     const s0 = o.s0 ?? 1;
     sprite.position.set(x, y, z);
