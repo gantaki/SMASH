@@ -406,7 +406,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   const driven = u.forced || u.dead ? null : drivenWalk(state, u);
   if (driven && (driven.x !== 0 || driven.z !== 0)) {
     // Walked by a status, it looks where it is going, not where its player aims.
-    u.face += angleDiff(Math.atan2(driven.x, driven.z), u.face) * Math.min(1, dt * rules.movement.turnRate);
+    u.face += angleDiff(Math.atan2(driven.x, driven.z), u.face) * Math.min(1, dt * state.tuning.turnRate);
   } else if (!blocked(u, "turn")) {
     const ax = u.aim.x - u.x;
     const az = u.aim.z - u.z;
@@ -418,7 +418,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
         const max = stance.turnRateDeg * DEG * dt;
         u.face += Math.max(-max, Math.min(max, want));
       } else {
-        const rate = u.cast ? rules.movement.castTurnRate : rules.movement.turnRate;
+        const rate = u.cast ? state.tuning.castTurnRate : state.tuning.turnRate;
         u.face += want * Math.min(1, dt * rate);
       }
     }

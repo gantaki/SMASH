@@ -2,6 +2,7 @@
 
 import { rules, training, type AbilitySlot, type Tuning } from "@smash/content";
 import { cancelAction, tryCast } from "./abilities.ts";
+import { hurt } from "./combat.ts";
 import { botInput } from "./bot.ts";
 import { updateCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
@@ -13,7 +14,7 @@ import { updateGrounds, updateProjectiles, updateZones } from "./projectiles.ts"
 import { createRng } from "./rng.ts";
 import { updateBumpers, updatePortalsAndPads, updateSurfaces, layoutIdOf, layoutObstacles } from "./surfaces.ts";
 import { buildObstacles, emptyInput, magazineOf, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
-import { removeStatus } from "./status.ts";
+import { hasStatus, removeStatus } from "./status.ts";
 import { TICK_DT } from "./tick.ts";
 import { collide, updateChampion } from "./units.ts";
 
@@ -38,7 +39,7 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
   if (input.press.length) {
     // All of this tick's presses, in order, in place of whatever was still waiting.
     const buffer: ChampionUnit["buffer"] = [];
-    for (const slot of input.press) if (!buffer.some((b) => b.slot === slot)) buffer.push({ slot, time: rules.inputBuffer, ex: input.ex.includes(slot) });
+    for (const slot of input.press) if (!buffer.some((b) => b.slot === slot)) buffer.push({ slot, time: ctx.state.tuning.inputBuffer, ex: input.ex.includes(slot) });
     u.buffer = buffer;
   }
   if (u.buffer.length) {
@@ -149,6 +150,14 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
 
   const champs = state.units.filter((u): u is ChampionUnit => u.kind === "champion");
   const before = state.units.map((u) => ({ x: u.x, z: u.z }));
+  // The range's free buttons and energy: ready before this tick's presses are tried.
+  if (state.config.mode === "training") {
+    for (const u of champs) {
+      if (u.dead) continue;
+      if (state.training.freeCooldowns) freeButtons(u);
+      if (state.training.freeEnergy) u.energy = rules.energy.max;
+    }
+  }
 
   for (const u of champs) {
     if (u.dead) continue;
@@ -195,12 +204,37 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
 export type TrainingCommand =
   | { t: "resetCooldowns" }
   | { t: "fillEnergy" }
+  /** Every button but the basic attack ready at every tick, on or off. */
+  | { t: "toggleFreeCooldowns" }
+  /** The energy bar always full, on or off. */
+  | { t: "toggleFreeEnergy" }
+  /** The player strikes the dummy down on the spot (to try what a death looks like). */
+  | { t: "killDummy" }
   | { t: "toggleDummyMove" }
   | { t: "toggleSuddenDeath" }
   | { t: "resetArena" }
   /** Switches between the arena's own layout and the mechanics lab (surfaces, bumpers, barrels, portals, pads). */
   | { t: "toggleLab" }
   | { t: "setTuning"; tuning: Partial<Tuning> };
+
+/** Every button ready again, and a drum full and not being reloaded (the range's commands). */
+function readyAgain(ctx: Ctx, u: ChampionUnit): void {
+  for (const k of Object.keys(u.cooldowns) as AbilitySlot[]) u.cooldowns[k] = 0;
+  const mag = magazineOf(u.champion);
+  if (mag) {
+    u.ammo = mag.rounds;
+    u.ammoIdle = 0;
+    if (hasStatus(u, "reload")) removeStatus(ctx, u, "reload", "consumed");
+  }
+}
+
+/**
+ * The range's "No CD": every button but the basic attack is ready again. The basic attack keeps its own rhythm (its
+ * cooldown, and a drum that runs dry and reloads), so how it plays is still what it is in a match.
+ */
+function freeButtons(u: ChampionUnit): void {
+  for (const k of Object.keys(u.cooldowns) as AbilitySlot[]) if (k !== "primary") u.cooldowns[k] = 0;
+}
 
 /** Debug helpers for the practice range. Ignored outside training mode. */
 export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEvent[] {
@@ -209,19 +243,29 @@ export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEve
   const champs = state.units.filter((u): u is ChampionUnit => u.kind === "champion");
   switch (cmd.t) {
     case "resetCooldowns":
-      for (const u of champs) {
-        for (const k of Object.keys(u.cooldowns) as AbilitySlot[]) u.cooldowns[k] = 0;
-        // A drum is ready again as well: full, and not being reloaded.
-        const mag = magazineOf(u.champion);
-        if (mag) {
-          u.ammo = mag.rounds;
-          u.ammoIdle = 0;
-          removeStatus(ctx, u, "reload", "consumed");
-        }
-      }
+      for (const u of champs) readyAgain(ctx, u);
       break;
     case "fillEnergy":
       for (const u of champs) u.energy = rules.energy.max;
+      break;
+    case "toggleFreeCooldowns":
+      state.training.freeCooldowns = !state.training.freeCooldowns;
+      if (state.training.freeCooldowns) for (const u of champs) freeButtons(u);
+      break;
+    case "killDummy": {
+      const player = champs.find((u) => u.controller === "human");
+      const dummy = champs.find((u) => u.controller === "dummy" && !u.dead);
+      if (!player || !dummy) break;
+      // Just what it has left, as it is (no weakening, no damage multiplier), from where the player stands. The
+      // energy a blow would earn is not earned: the button is for looking at a death, not for filling the bar.
+      const energy = player.energy;
+      hurt(ctx, dummy, dummy.hp, player, { from: { x: player.x, z: player.z }, exact: true });
+      player.energy = energy;
+      break;
+    }
+    case "toggleFreeEnergy":
+      state.training.freeEnergy = !state.training.freeEnergy;
+      if (state.training.freeEnergy) for (const u of champs) u.energy = rules.energy.max;
       break;
     case "toggleDummyMove":
       state.training.dummyMoves = !state.training.dummyMoves;
@@ -237,10 +281,10 @@ export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEve
         state.obstacles = buildObstacles(layoutObstacles(layoutIdOf(state)), () => state.nextId++);
       }
       const tuning = state.tuning;
-      const dummyMoves = state.training.dummyMoves;
+      const { dummyMoves, freeCooldowns, freeEnergy } = state.training;
       startRound(state);
       state.tuning = tuning;
-      state.training.dummyMoves = dummyMoves;
+      Object.assign(state.training, { dummyMoves, freeCooldowns, freeEnergy });
       for (const u of state.units) if (u.kind === "companion") resetCompanion(u, champs.find((c) => c.id === u.owner)!, true);
       break;
     }

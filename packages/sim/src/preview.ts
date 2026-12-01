@@ -26,7 +26,7 @@ export interface ShoveOutcome {
  */
 export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number, distance: number, carried = false, limit = Infinity): ShoveOutcome {
   const weight = t.kind === "champion" && !carried ? getChampion(t.champion).stats.weight : 1;
-  const total = Math.min(carried ? distance : (distance / weight) * surfaceAt(state, t.x, t.z).knockback, limit);
+  const total = Math.min(carried ? distance : ((distance * state.tuning.knockback) / weight) * surfaceAt(state, t.x, t.z).knockback, limit);
   let x = t.x;
   let z = t.z;
   const portals = portalsOf(state);

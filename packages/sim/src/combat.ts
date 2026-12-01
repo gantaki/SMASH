@@ -53,6 +53,8 @@ export interface HurtOptions {
   ground?: boolean;
   /** Leaves no quills (OnHit.barbs): another shot of the same spray already left its one in this target. */
   noBarbs?: boolean;
+  /** The amount is final: no weakening of the source, no range multiplier (the training range's own blows). */
+  exact?: boolean;
 }
 
 const fighting = (ctx: Ctx): boolean => ctx.state.phase === "fight";
@@ -112,7 +114,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   const origin = opts.from ? { fromX: opts.from.x, fromZ: opts.from.z } : {};
   // A weakened unit's own blows land lighter, on whatever they land. What it has already set going (a burn, a zone,
   // a slam) is not a blow of its own any more.
-  if (source && !dot) damage *= damageDealt(source);
+  if (source && !dot && !opts.exact) damage *= damageDealt(source);
 
   // A touch that deals nothing (a lullaby's circle, a vigil's slowing tick) is not a blow: it wakes nobody, breaks no
   // veil, is not turned by a parry and gives nobody away. What it carries (its statuses) still lands, unless the
@@ -121,6 +123,9 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     if (target === "orb") return state.orb.alive;
     return !target.dead && !isInvulnerable(target);
   }
+  // The training range's damage multiplier, after that test: at 0% a blow is still a blow (it breaks a veil, wakes a
+  // sleeper, can be parried), it only takes no health.
+  if (!opts.exact) damage *= state.tuning.damage;
 
   if (target === "orb") {
     const orb = state.orb;
@@ -326,7 +331,7 @@ export function knock(
   const weight = t.kind === "champion" && !carried ? getChampion(t.champion).stats.weight : 1;
   // Ice carries a shove further, mud cuts it short (the surface where the shove starts). A carry keeps pace with
   // the charge that carries it, so neither weight nor the floor changes it.
-  const d = Math.min(carried ? distance : (distance / weight) * surfaceAt(ctx.state, t.x, t.z).knockback, limit);
+  const d = Math.min(carried ? distance : ((distance * ctx.state.tuning.knockback) / weight) * surfaceAt(ctx.state, t.x, t.z).knockback, limit);
   t.forced = {
     vx: (nx * d) / duration,
     vz: (nz * d) / duration,
@@ -447,7 +452,7 @@ function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | nu
     obstacle.pusherTeam = source ? source.team : -1;
   }
   ctx.events.push({ t: "slam", unit: t.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius, stacks: barbs.stacks });
-  stun(ctx, t, f.slamStun + barbs.stun, source);
+  stun(ctx, t, (f.slamStun + barbs.stun) * ctx.state.tuning.slamStun, source);
   // Inside a Colosseum the wall hits back harder.
   let factor = 1;
   for (const a of ctx.state.arenas) if (Math.hypot(t.x - a.x, t.z - a.z) < a.radius) factor = Math.max(factor, a.slamMultiplier);

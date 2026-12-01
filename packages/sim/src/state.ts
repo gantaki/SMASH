@@ -519,8 +519,12 @@ export interface MatchState {
   wells: GravityWell[];
   /** Bot scratch data, by player slot. */
   bots: BotState[];
-  /** `lab`: the mechanics lab layout is on (training only; always false in a match). */
-  training: { dummyMoves: boolean; dummyDir: 1 | -1; dummyTime: number; lab: boolean };
+  /**
+   * `lab`: the mechanics lab layout is on (training only; always false in a match). `freeCooldowns`: every button but the
+   * basic attack is ready again at the start of every tick (the basic attack keeps its cooldown and its drum);
+   * `freeEnergy`: the energy bar is always full.
+   */
+  training: { dummyMoves: boolean; dummyDir: 1 | -1; dummyTime: number; lab: boolean; freeCooldowns: boolean; freeEnergy: boolean };
   nextId: number;
   rng: number;
 }
@@ -731,7 +735,7 @@ export function createMatch(config: MatchConfig): MatchState {
     arenas: [],
     wells: [],
     bots: config.players.map(() => newBotState()),
-    training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab },
+    training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab, freeCooldowns: false, freeEnergy: false },
     nextId: id + 1,
     rng: config.seed >>> 0,
   };
