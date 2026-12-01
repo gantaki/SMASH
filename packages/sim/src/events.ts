@@ -159,6 +159,10 @@ export type SimEvent =
   | { t: "potted"; id: number; by: number; x: number; z: number }
   /** A potted ball is back on its spot. */
   | { t: "ballBack"; id: number; x: number; z: number }
+  /** A feeder (LayoutConfig.feeders) warns: a ball will be shot out of the chute at (x, z) along (dirX, dirZ). */
+  | { t: "ballFeedWarn"; id: number; x: number; z: number; dirX: number; dirZ: number }
+  /** ...and shoots it in. */
+  | { t: "ballFeed"; id: number; x: number; z: number; vx: number; vz: number }
   | { t: "orbSpawn" }
   | { t: "orbBreak"; by: number; heal: number; energy: number; x: number; z: number }
   /** The orb was shoved or pulled: it slides off from (x, z) at this velocity. */

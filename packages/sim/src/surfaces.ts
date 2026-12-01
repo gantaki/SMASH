@@ -4,6 +4,7 @@
 // Everything here is O(1) per query.
 
 import { arenas, lab, rules, surfaces, type ArenaId, type JumpPadDef, type LayoutConfig, type ObstacleDef, type PortalDef, type RiftDef, type ShardDef, type SurfaceDef, type SurfaceKind, type SurfacePatch } from "@smash/content";
+import { bumperScale } from "./carom.ts";
 import { cancelCast, knock, movable } from "./combat.ts";
 import { applyStatus, hasStatus, removeStatus } from "./status.ts";
 import type { Ctx } from "./context.ts";
@@ -155,7 +156,7 @@ export function updateBumpers(ctx: Ctx): void {
       if (d > o.radius + u.radius + BUMPER_TOUCH) continue;
       const nx = d > 1e-4 ? dx / d : 1;
       const nz = d > 1e-4 ? dz / d : 0;
-      knock(ctx, u, nx, nz, rules.bumper.kick, rules.bumper.duration, null);
+      knock(ctx, u, nx, nz, rules.bumper.kick * bumperScale(state), rules.bumper.duration, null);
       ctx.events.push({ t: "bumper", id: o.id, unit: u.id, x: o.x + nx * o.radius, z: o.z + nz * o.radius });
     }
   }

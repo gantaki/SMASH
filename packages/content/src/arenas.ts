@@ -171,6 +171,9 @@ const CAROM_SIDE = 12;
 const CAROM_SIDE_RADIUS = 1.5;
 /** The rack in the middle: the heavy ball, and six light ones round it this far out. */
 const CAROM_RACK = 1.75;
+/** The feeders: chutes in the east and west cushions, this far either side of the side pocket, shooting a little across. */
+const CAROM_FEED_Z = 6;
+const CAROM_FEED_ANGLE = 14;
 const rack: ObstacleDef[] = [0, 60, 120, 180, 240, 300].map((deg) => ({
   kind: "ball",
   // Rounded, so that a ball and its mirror image are the same numbers with the signs turned.
@@ -187,7 +190,8 @@ const rack: ObstacleDef[] = [0, 60, 120, 180, 240, 300].map((deg) => ({
  *     cushions. A pocket is a hole down to the abyss: a body shoved over it falls, and so does one that walks in; a
  *     pull, a charge or a roll passes over it, and only where it ends counts. The pockets widen from 25 s into the
  *     round (sudden death on the table), in place of the shrinking zone.
- *   - The rack in the middle (a heavy ball and six light ones round it), a heavy ball in front of each side pocket.
+ *   - The rack in the middle (the wild ball and six light ones round it), a heavy ball in front of each side pocket.
+ *   - Four feeders in the east and west cushions: a potted ball comes back out of one, fast, after a warning.
  *   - Four bumpers between the middle and the corners: they kick a ball on faster.
  *   - No orb, no dais, no shards: the balls are the objective.
  */
@@ -205,7 +209,8 @@ const carom: ArenaLayout = {
   orbDais: 3,
   surfaces: [],
   obstacles: [
-    { kind: "ball", x: 0, z: 0, weight: "heavy" },
+    // The wild ball in the middle of the rack: the break sets it going, and nothing but a pocket stops it.
+    { kind: "ball", x: 0, z: 0, weight: "wild" },
     ...rack,
     { kind: "ball", x: 6, z: 0, weight: "heavy" },
     { kind: "ball", x: -6, z: 0, weight: "heavy" },
@@ -221,6 +226,13 @@ const carom: ArenaLayout = {
     { x: CAROM_CORNER, z: -CAROM_CORNER, radius: CAROM_CORNER_RADIUS },
     { x: CAROM_SIDE, z: 0, radius: CAROM_SIDE_RADIUS },
     { x: -CAROM_SIDE, z: 0, radius: CAROM_SIDE_RADIUS },
+  ],
+  // A potted ball comes back fast out of one of these, after a warning: whoever stands in its way is knocked over.
+  feeders: [
+    { x: CAROM_APOTHEM, z: CAROM_FEED_Z, dirDeg: 270 - CAROM_FEED_ANGLE },
+    { x: -CAROM_APOTHEM, z: -CAROM_FEED_Z, dirDeg: 90 - CAROM_FEED_ANGLE },
+    { x: CAROM_APOTHEM, z: -CAROM_FEED_Z, dirDeg: 270 + CAROM_FEED_ANGLE },
+    { x: -CAROM_APOTHEM, z: CAROM_FEED_Z, dirDeg: 90 + CAROM_FEED_ANGLE },
   ],
   portals: [],
   pads: [],

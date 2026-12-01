@@ -1384,6 +1384,15 @@ export class GameView {
         case "ballBack":
           fx.wave(e.x, e.z, 1, GOLD, 0.25, true);
           break;
+        case "ballFeedWarn":
+          fx.wave(e.x, e.z, 1.4, 0xff6a3d, 0.4, true);
+          this.sound("rift_warn", e.x, e.z, 0.6);
+          break;
+        case "ballFeed":
+          p.emit(e.x, 0.6, e.z, { n: 26, spd: 5, col: rgb("#ffe0b0"), col2: rgb("#7a3a12"), life: 0.4, size: 0.45, jit: 0.5 });
+          this.sound("heavy_hit", e.x, e.z, 0.8);
+          this.shakeAt(e.x, e.z, 0.2);
+          break;
         case "projectileBounce":
           p.emit(e.x, 0.6, e.z, { n: 12, spd: 3, col: rgb("#fff4d6"), col2: rgb("#c9973f"), life: 0.3, size: 0.35, jit: 0.4 });
           this.sound("crate_bump", e.x, e.z, 0.7);

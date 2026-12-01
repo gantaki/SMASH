@@ -1,7 +1,7 @@
 // Raised walls and Colosseums running out of time, crates sliding around, and the balls of the Carom table rolling.
 
-import { arena, rules, type OnHit, type PocketDef } from "@smash/content";
-import { pocketAt } from "./carom.ts";
+import { arena, rules, type FeederDef, type OnHit, type PocketDef } from "@smash/content";
+import { feedersOf, pocketAt } from "./carom.ts";
 import { addEnergy, applyOnHit, explodeBarrel, removeObstacle } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
@@ -11,6 +11,7 @@ import { surfaceAt } from "./surfaces.ts";
 
 /** Below this speed a crate is considered at rest (numerical cut-off). */
 const CRATE_REST_SPEED = 0.05;
+const DEG = Math.PI / 180;
 /** A crate's mass, when a ball knocks into one (a ball's own is in rules.carom.balls). */
 const CRATE_MASS = 1;
 /** A potted ball whose spot is taken tries again this many seconds later. */
@@ -75,6 +76,45 @@ function pot(ctx: Ctx, o: Obstacle, p: PocketDef): void {
   ctx.events.push({ t: "potted", id: o.id, by: by?.id ?? -1, x: p.x, z: p.z });
 }
 
+/** Seconds a feeder whose chute is blocked waits before it tries again; how far inside the cushion a fed ball starts. */
+const FEED_RETRY = 0.25;
+const FEED_INSET = 0.05;
+
+/**
+ * A potted ball comes back through a feeder (rules.carom.feed): one is picked and warns (its chute glows, the way it
+ * shoots is drawn) for `warn` seconds, then shoots the ball in at `speed`. Nobody's ball: it rams whoever is in its way.
+ */
+function feed(ctx: Ctx, o: Obstacle, feeders: readonly FeederDef[]): void {
+  const { state } = ctx;
+  const cfg = rules.carom.feed;
+  if (o.feeder < 0) {
+    o.feeder = Math.min(feeders.length - 1, Math.floor(ctx.rng.next() * feeders.length));
+    o.back = cfg.warn;
+    const f = feeders[o.feeder]!;
+    ctx.events.push({ t: "ballFeedWarn", id: o.id, x: f.x, z: f.z, dirX: Math.sin(f.dirDeg * DEG), dirZ: Math.cos(f.dirDeg * DEG) });
+    return;
+  }
+  const f = feeders[o.feeder]!;
+  const dx = Math.sin(f.dirDeg * DEG);
+  const dz = Math.cos(f.dirDeg * DEG);
+  const x = f.x + dx * (o.radius + FEED_INSET);
+  const z = f.z + dz * (o.radius + FEED_INSET);
+  // Another ball in the mouth of the chute: a moment later.
+  if (state.obstacles.some((q) => q !== o && q.alive && obstaclePenetration(q, x, z, o.radius))) {
+    o.back = FEED_RETRY;
+    return;
+  }
+  o.feeder = -1;
+  o.back = -1;
+  o.alive = true;
+  o.x = x;
+  o.z = z;
+  o.vx = dx * cfg.speed;
+  o.vz = dz * cfg.speed;
+  o.pusher = o.pusherTeam = -1;
+  ctx.events.push({ t: "ballFeed", id: o.id, x, z, vx: o.vx, vz: o.vz });
+}
+
 /** One tick of a ball of the Carom table: back on its spot after a pot, or rolling, bouncing, knocking and ramming. */
 function updateBall(ctx: Ctx, o: Obstacle): void {
   const { state, dt } = ctx;
@@ -84,6 +124,9 @@ function updateBall(ctx: Ctx, o: Obstacle): void {
     if (o.back < 0) return;
     o.back -= dt;
     if (o.back > 0) return;
+    // On a layout with feeders it comes back fast out of a chute in the cushion, after a warning.
+    const feeders = feedersOf(state);
+    if (feeders.length) return feed(ctx, o, feeders);
     const taken =
       state.obstacles.some((q) => q !== o && q.alive && obstaclePenetration(q, o.homeX, o.homeZ, o.radius)) ||
       state.units.some((u) => !u.dead && Math.hypot(u.x - o.homeX, u.z - o.homeZ) < u.radius + o.radius);
@@ -134,7 +177,21 @@ function updateBall(ctx: Ctx, o: Obstacle): void {
     o.x += pen.nx * pen.depth;
     o.z += pen.nz * pen.depth;
     if (slides(q)) {
+      const before = Math.hypot(o.vx, o.vz);
       knockApart(o, q, pen.nx, pen.nz, cfg.restitution);
+      // A wild ball only ever gets faster: it gives the ball it knocks its share, and comes off it faster still, the way
+      // the knock sent it, as off a cushion.
+      if (spec.wild) {
+        const after = Math.hypot(o.vx, o.vz);
+        const want = Math.max(before, after) * spec.bounce;
+        if (after > 1e-6) {
+          o.vx *= want / after;
+          o.vz *= want / after;
+        } else {
+          o.vx = pen.nx * want;
+          o.vz = pen.nz * want;
+        }
+      }
       // The credit goes on down the line: a ball knocked on by a ball is still the shooter's.
       if (q.ball !== "cue") {
         q.pusher = o.pusher;
@@ -168,14 +225,25 @@ function updateBall(ctx: Ctx, o: Obstacle): void {
   }
   if (next <= spec.hitSpeed || state.phase !== "fight") return;
   for (const t of state.units) {
-    if (t.dead || (o.pusherTeam !== -1 && t.team === o.pusherTeam) || offGround(t)) continue;
-    if (Math.hypot(t.x - o.x, t.z - o.z) >= o.radius + t.radius) continue;
+    // A wild ball takes no side: it rams whoever is in its way, credited to whoever moved it last.
+    if (t.dead || (!spec.wild && o.pusherTeam !== -1 && t.team === o.pusherTeam) || offGround(t)) continue;
+    const d = Math.hypot(t.x - o.x, t.z - o.z);
+    if (d >= o.radius + t.radius) continue;
     const pusher = o.pusher >= 0 ? (unitById(state, o.pusher) ?? null) : null;
     // Thrown along the ball's direction of travel, as hard as it was going.
     applyOnHit(ctx, t, ramAt(spec, next), pusher, t.x - o.vx / next, t.z - o.vz / next, { dot: true, blow: true });
     ctx.events.push({ t: "crateHit", id: o.id, target: t.id, x: t.x, z: t.z });
-    o.vx *= spec.keepAfterHit;
-    o.vz *= spec.keepAfterHit;
+    const nx = d > 1e-6 ? (o.x - t.x) / d : -o.vx / next;
+    const nz = d > 1e-6 ? (o.z - t.z) / d : -o.vz / next;
+    const vn = o.vx * nx + o.vz * nz;
+    if (spec.wild && vn < 0) {
+      // A wild ball comes off the body it rams, as off a cushion: faster.
+      o.vx -= (1 + spec.bounce) * vn * nx;
+      o.vz -= (1 + spec.bounce) * vn * nz;
+    } else {
+      o.vx *= spec.keepAfterHit;
+      o.vz *= spec.keepAfterHit;
+    }
     break;
   }
 }

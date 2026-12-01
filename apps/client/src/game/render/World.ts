@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { arena, rules } from "@smash/content";
-import { arenaShape, caromOn, pocketRadius, pocketsOf, slides, wallDistance, wallReach, type MatchState, type Obstacle } from "@smash/sim";
+import { arenaShape, caromOn, feedersOf, pocketRadius, pocketsOf, slides, wallDistance, wallReach, type MatchState, type Obstacle } from "@smash/sim";
 import { FLOOR_DEPTH, Floor } from "./Floor.ts";
 import { LabView } from "./Lab.ts";
 import { OrbClock } from "./OrbClock.ts";
@@ -86,6 +86,13 @@ const BALL_BAND = "#d39a3a";
 const BALL_DARK = "#2e2c33";
 /** Cue's own ball: his amber, with a dark spot. */
 const BALL_CUE = "#e8a33d";
+/** The wild ball: hot red with a white band, lit from inside; sparks trail it faster than WILD_TRAIL m/s. */
+const BALL_WILD = "#e0352b";
+const WILD_GLOW = 0xff3b1f;
+const WILD_TRAIL = 6;
+/** A feeder: the dark mouth of its chute in the rail, and the warning drawn on the felt before it shoots. */
+const CHUTE = 0x140c08;
+const FEED_WARN = 0xff6a3d;
 /** A ball lifted by telekinesis floats this high. */
 const HELD_LIFT = 0.9;
 /** Rail's springy wall: the pink of a bumper's band, so it reads as "bounces". */
@@ -181,6 +188,9 @@ export class World {
   private lightBallTex!: THREE.CanvasTexture;
   private heavyBallTex!: THREE.CanvasTexture;
   private cueBallTex!: THREE.CanvasTexture;
+  private wildBallTex!: THREE.CanvasTexture;
+  /** Each feeder's warning: chevrons on the felt along the way it will shoot, shown while a ball waits in it. */
+  private readonly feedWarn: THREE.Group[] = [];
   /** Chevrons over the whole floor while the table is tilted (TiltAbility), turned downhill. */
   private readonly tilt = new THREE.Group();
   private tiltPhase = 0;
@@ -280,6 +290,36 @@ export class World {
       g.fillStyle = BALL_BAND;
       g.fillRect(0, h * 0.36, w, h * 0.28);
     });
+    this.wildBallTex = canvasTexture(256, 128, (g, w, h) => {
+      g.fillStyle = BALL_WILD;
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = "#fff1dc";
+      g.fillRect(0, h * 0.42, w, h * 0.16);
+    });
+    // The feeders: a chute's mouth in the rail, and its warning on the felt.
+    const warnMat = basic(FEED_WARN, 0.85);
+    for (const f of feedersOf(state)) {
+      const dir = (f.dirDeg * Math.PI) / 180;
+      const mouth = new THREE.Mesh(G.box, toon(CHUTE));
+      mouth.scale.set(1.6, 0.9, 0.5);
+      mouth.position.set(f.x - Math.sin(dir) * 0.2, 0.45, f.z - Math.cos(dir) * 0.2);
+      mouth.rotation.y = dir;
+      add(mouth);
+      const warn = new THREE.Group();
+      for (let k = 0; k < 4; k++) {
+        const arrow = new THREE.Mesh(G.arrow, warnMat);
+        arrow.scale.setScalar(1.6);
+        arrow.rotation.y = Math.PI;
+        // G.arrow's head sits 1.02–1.32 m behind its origin: turned round and scaled, it lies ahead of it.
+        arrow.position.set(0, 0.05, k * 1.4 - 1);
+        warn.add(arrow);
+      }
+      warn.position.set(f.x, 0, f.z);
+      warn.rotation.y = dir;
+      warn.visible = false;
+      add(warn);
+      this.feedWarn.push(warn);
+    }
     this.cueBallTex = canvasTexture(256, 128, (g, w, h) => {
       g.fillStyle = BALL_CUE;
       g.fillRect(0, 0, w, h);
@@ -518,7 +558,11 @@ export class World {
       g.rotation.y = -o.rot;
       view.mat = mat;
     } else if (o.kind === "ball") {
-      const mat = toon(0xffffff, o.ball === "heavy" ? this.heavyBallTex : o.ball === "cue" ? this.cueBallTex : this.lightBallTex);
+      const mat = toon(0xffffff, o.ball === "heavy" ? this.heavyBallTex : o.ball === "cue" ? this.cueBallTex : o.ball === "wild" ? this.wildBallTex : this.lightBallTex);
+      if (o.ball === "wild") {
+        mat.emissive.set(WILD_GLOW);
+        mat.emissiveIntensity = 0.35;
+      }
       const mesh = part(new THREE.SphereGeometry(o.radius, 24, 16), mat, o.radius);
       view.mat = mat;
       view.ball = { mesh, x: o.x, z: o.z };
@@ -582,6 +626,12 @@ export class World {
         v.ball.x = p.x;
         v.ball.z = p.z;
         v.group.position.set(p.x, o.heldBy >= 0 ? HELD_LIFT : 0, p.z);
+        // The wild ball burns brighter and sheds sparks the faster it goes.
+        if (o.ball === "wild" && o.alive) {
+          const speed = Math.hypot(o.vx, o.vz);
+          if (v.mat) v.mat.emissiveIntensity = 0.35 + Math.min(1.2, speed / rules.carom.maxSpeed) + Math.sin(time * 12) * 0.08;
+          if (speed > WILD_TRAIL && Math.random() < dt * speed * 3) this.particles.emit(p.x, o.radius, p.z, { spd: 0.6, vy: 0.6, col: rgb("#ffd36b"), col2: rgb("#c0392b"), life: 0.35, size: 0.3, jit: 0.2 });
+        }
         continue;
       }
       if (o.kind === "crate") {
@@ -637,6 +687,11 @@ export class World {
         c.visible = wallDistance(shape, wx, wz).distance > TILT_CLEAR;
       }
     }
+    // A feeder warns while a ball waits in it: its arrows pulse on the felt.
+    this.feedWarn.forEach((w, i) => {
+      w.visible = state.obstacles.some((o) => o.feeder === i && !o.alive);
+      if (w.visible) w.children.forEach((c, k) => ((c as THREE.Mesh).visible = Math.floor(time * 10 - k) % 4 !== 0));
+    });
     // The pockets widen once sudden death starts; the training range's lab has none.
     const defs = pocketsOf(state);
     this.pockets.forEach((pv, i) => {

@@ -3,7 +3,7 @@
 // nobody dies of damage (hurt() in combat.ts), the balls roll (obstacles.ts), no orb, and the pockets widen in place of
 // the shrinking zone (hazards.ts).
 
-import { rules, type PocketDef } from "@smash/content";
+import { rules, type FeederDef, type PocketDef } from "@smash/content";
 import { abilityOf } from "./abilities.ts";
 import { fallIntoPocket } from "./combat.ts";
 import type { Ctx } from "./context.ts";
@@ -13,6 +13,13 @@ import { isAirborne, slides, type ChampionUnit, type MatchState, type Obstacle, 
 import { blocked } from "./status.ts";
 
 const NONE: readonly PocketDef[] = [];
+const NO_FEEDERS: readonly FeederDef[] = [];
+
+/** The feeders of the layout that is on (rules.carom.feed): none on the lab. */
+export const feedersOf = (state: MatchState): readonly FeederDef[] => (state.training.lab ? NO_FEEDERS : (arenaOf(state).feeders ?? NO_FEEDERS));
+
+/** How many times as far a bumper kicks or bounces a body here: further on the Carom table (rules.carom.bumperScale). */
+export const bumperScale = (state: MatchState): number => (caromOn(state) ? rules.carom.bumperScale : 1);
 
 /** The pockets of the layout that is on (none on the training range's lab, which is not the table). */
 export const pocketsOf = (state: MatchState): readonly PocketDef[] => (state.training.lab ? NONE : (arenaOf(state).pockets ?? NONE));

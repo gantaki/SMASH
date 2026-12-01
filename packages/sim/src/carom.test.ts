@@ -107,12 +107,12 @@ describe("the Carom table's layout", () => {
     for (const sp of table.spawns!) for (const p of table.pockets!) expect(Math.hypot(sp.x - p.x, sp.z - p.z)).toBeGreaterThan(p.radius + 6);
   });
 
-  it("racks its balls at the start of every round: a heavy one in the middle and light ones round it, all inside the cushions", () => {
+  it("racks its balls at the start of every round: the wild one in the middle, light ones round it, heavy ones beside, all inside the cushions", () => {
     const s = scene();
     const bs = balls(s);
     expect(bs.filter((o) => o.ball === "heavy").length).toBeGreaterThan(0);
     expect(bs.filter((o) => o.ball === "light").length).toBeGreaterThan(0);
-    expect(bs.find((o) => o.x === 0 && o.z === 0)?.ball).toBe("heavy");
+    expect(bs.find((o) => o.x === 0 && o.z === 0)?.ball).toBe("wild");
     for (const o of bs) {
       expect(o.radius).toBe(rules.carom.balls[o.ball!].radius);
       expect(wallDistance(arenaShape(s.state), o.x, o.z).distance).toBeGreaterThan(o.radius);
@@ -321,7 +321,7 @@ describe("the balls", () => {
     expect(fast).toBeGreaterThan(slow * 1.5);
   });
 
-  it("drop into a pocket: energy to the shooter, and back on their spot a while later", () => {
+  it("drop into a pocket: energy to the shooter, and a while later one is shot back in out of a feeder, after a warning", () => {
     const s = scene();
     const ball = balls(s).find((o) => o.ball === "light")!;
     only(s, ball);
@@ -337,10 +337,63 @@ describe("the balls", () => {
     expect(of(events, "potted")).toEqual([expect.objectContaining({ id: ball.id, by: s.a.id })]);
     expect(ball.alive).toBe(false);
     expect(s.a.energy).toBe(Math.min(rules.energy.max, energy + rules.carom.ballEnergy));
-    const back = s.run(rules.carom.ballRespawn);
-    expect(of(back, "ballBack")).toHaveLength(1);
+    void home;
+    const warned = s.run(rules.carom.ballRespawn);
+    const warn = of(warned, "ballFeedWarn");
+    expect(warn).toHaveLength(1);
+    expect(ball.alive).toBe(false);
+    // The warning comes from one of the table's feeders.
+    expect(table.feeders!.some((f) => f.x === warn[0]!.x && f.z === warn[0]!.z)).toBe(true);
+    const fed = of(s.run(rules.carom.feed.warn + TICK_DT), "ballFeed");
+    expect(fed).toHaveLength(1);
     expect(ball.alive).toBe(true);
-    expect({ x: ball.x, z: ball.z }).toEqual(home);
+    // Fast, inward, and nobody's: it rams whoever is in its way.
+    expect(Math.hypot(fed[0]!.vx, fed[0]!.vz)).toBeCloseTo(rules.carom.feed.speed, 6);
+    expect(fed[0]!.x * fed[0]!.vx).toBeLessThan(0);
+    expect(ball.pusherTeam).toBe(-1);
+  });
+
+  it("have a wild one: no friction, faster off every cushion, and it rams either side", () => {
+    const s = scene();
+    const wild = balls(s).find((o) => o.ball === "wild")!;
+    only(s, wild);
+    place(s.a, -9, 8);
+    place(s.b, 9, -8);
+    Object.assign(wild, { x: 0, z: 3, vx: 0, vz: -8 });
+    const before = 8;
+    let bumped = 0;
+    for (let i = 0; i < 120 && !bumped; i++) bumped = of(s.run(TICK_DT), "crateBump").length;
+    expect(bumped).toBeGreaterThan(0);
+    // Nothing slowed it on the way, and the cushion sent it back faster.
+    expect(wild.vz).toBeCloseTo(before * rules.carom.balls.wild.bounce, 6);
+    // Sent at Pyra by her own side or not, it rams her.
+    place(s.b, wild.x, wild.z + 5);
+    wild.pusher = s.b.id;
+    wild.pusherTeam = s.b.team;
+    const hit = s.run(1.2);
+    expect(of(hit, "crateHit").some((e) => e.target === s.b.id)).toBe(true);
+  });
+
+  it("a wild ball knocking another one on loses no speed: it comes off faster", () => {
+    const s = scene();
+    const wild = balls(s).find((o) => o.ball === "wild")!;
+    const heavy = balls(s).find((o) => o.ball === "heavy")!;
+    only(s, wild, heavy);
+    place(s.a, -9, 8);
+    place(s.b, 9, -8);
+    Object.assign(heavy, { x: 0, z: 0, vx: 0, vz: 0 });
+    Object.assign(wild, { x: 0, z: 3, vx: 0, vz: -10 });
+    s.run(0.35);
+    expect(Math.hypot(heavy.vx, heavy.vz)).toBeGreaterThan(0);
+    expect(Math.hypot(wild.vx, wild.vz)).toBeCloseTo(10 * rules.carom.balls.wild.bounce, 6);
+  });
+
+  it("are shot back in onto the table, on every feeder in point-symmetric pairs, inward", () => {
+    for (const f of table.feeders!) {
+      expect(table.feeders!.some((q) => Math.abs(q.x + f.x) < 1e-9 && Math.abs(q.z + f.z) < 1e-9 && Math.abs(((q.dirDeg - f.dirDeg + 360) % 360) - 180) < 1e-9)).toBe(true);
+      const dx = Math.sin((f.dirDeg * Math.PI) / 180);
+      expect(dx * f.x).toBeLessThan(0);
+    }
   });
 
   it("are sent off by any blow, a basic attack that pushes no crate included", () => {

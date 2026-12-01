@@ -1,7 +1,7 @@
 // Damage, status effects, forced movement and slams. Every hit in the game goes through hurt().
 
 import { arena, getChampion, rules, type OnHit, type PocketDef } from "@smash/content";
-import { cueSpeed, pocketAt, shoveGrowth } from "./carom.ts";
+import { bumperScale, cueSpeed, pocketAt, shoveGrowth } from "./carom.ts";
 import type { Ctx } from "./context.ts";
 import { caromOn, spikedWall, wallPenetration } from "./floor.ts";
 import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
@@ -449,7 +449,7 @@ export function fallIntoPocket(ctx: Ctx, t: Unit, p: PocketDef, by: number): voi
 function bounceOffBumper(ctx: Ctx, t: Unit, nx: number, nz: number, o: Obstacle): void {
   const source = t.forced && t.forced.source >= 0 ? (unitById(ctx.state, t.forced.source) ?? null) : null;
   t.forced = null;
-  knock(ctx, t, nx, nz, rules.bumper.bounce, rules.bumper.duration, source);
+  knock(ctx, t, nx, nz, rules.bumper.bounce * bumperScale(ctx.state), rules.bumper.duration, source);
   ctx.events.push({ t: "bumper", id: o.id, unit: t.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius });
 }
 

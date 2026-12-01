@@ -423,6 +423,8 @@ export interface Obstacle {
   springy: boolean;
   /** A ball lifted by telekinesis (GripAbility): the champion holding it (-1: nobody). It floats: nothing touches it. */
   heldBy: number;
+  /** A potted ball about to be shot back in: the feeder (LayoutConfig.feeders) warning for it, or -1. */
+  feeder: number;
 }
 
 /** What slides when it is knocked: crates (and barrels) and the balls of the Carom table. */
@@ -701,6 +703,7 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
       back: -1,
       springy: false,
       heldBy: -1,
+      feeder: -1,
     };
     if (o.kind === "ball") base.radius = rules.carom.balls[o.weight].radius;
     else if (box) {
@@ -819,6 +822,7 @@ export function startRound(state: MatchState): void {
     o.inPortal = false;
     o.back = -1;
     o.heldBy = -1;
+    o.feeder = -1;
     o.spin = (o.homeX * 7 + o.homeZ * 3) % (Math.PI * 2);
   }
   state.orb.alive = false;

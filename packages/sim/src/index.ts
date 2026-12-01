@@ -37,5 +37,5 @@ export { arenaOf, arenaShape, caromOn, floorTiles, spawnsOf, spikedWall, tileAt,
 export { daisRadius, labOn, layoutIdOf, padsOf, portalsOf, surfaceAt, surfaceOfTile, tileFlow, type LayoutId } from "./surfaces.ts";
 export { centerHold, centerIncome, shardUseful, type CenterHold } from "./objectives.ts";
 export { shoveOutcome, shovePays, type ShoveOutcome } from "./preview.ts";
-export { keepOutOfPockets, pocketAt, pocketRadius, pocketsOf, shoveGrowth } from "./carom.ts";
+export { bumperScale, feedersOf, keepOutOfPockets, pocketAt, pocketRadius, pocketsOf, shoveGrowth } from "./carom.ts";
 export { runBotMatch, type BotMatchOptions, type MatchResult } from "./headless.ts";

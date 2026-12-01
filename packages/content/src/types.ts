@@ -835,7 +835,17 @@ export type ObstacleDef =
   | { kind: "ball"; x: number; z: number; weight: BallWeight };
 
 /** The two balls of the Carom table: a light one that rolls far and a heavy one that hits hard (rules.carom.balls). */
-export type BallWeight = "light" | "heavy" | "cue";
+export type BallWeight = "light" | "heavy" | "cue" | "wild";
+
+/**
+ * A feeder of the Carom table (rules.carom.feed): a chute in the cushion at (x, z) that shoots a potted ball back onto
+ * the table along `dirDeg` (0 = +z, 90 = +x), after a warning.
+ */
+export interface FeederDef {
+  x: number;
+  z: number;
+  dirDeg: number;
+}
 
 /**
  * A pocket of the Carom table (rules.carom): a hole by the wall. A body shoved or pulled into it falls in and is out of
@@ -938,6 +948,8 @@ export interface LayoutConfig {
   shards: readonly ShardDef[];
   /** Holes a body falls into and a ball is potted in (rules.carom); none when left out. */
   pockets?: readonly PocketDef[];
+  /** Chutes that shoot potted balls back onto the table (rules.carom.feed). Without them a ball comes back on its spot. */
+  feeders?: readonly FeederDef[];
   /**
    * Radius of the dais: the plate of dressed stone in the middle, under the orb, with the orb's clock carved round
    * its edge. It is the ground a team charges its energy on (rules.energy.center). A layout without one (the lab)
@@ -1180,6 +1192,11 @@ export interface BallSpec {
   maxScale: number;
   /** Share of its speed it keeps after a ram. */
   keepAfterHit: number;
+  /**
+   * A wild ball: it bounces off a body it rams instead of going on through, and nothing stops it but a pocket (its
+   * `friction` is 0 and its `bounce` above 1: every bounce makes it faster, up to rules.carom.maxSpeed).
+   */
+  wild?: boolean;
 }
 
 export interface CaromRules {
@@ -1194,8 +1211,12 @@ export interface CaromRules {
   pocketGrowth: { startAt: number; rate: number; max: number };
   /** Energy to whoever moved a ball into a pocket (a ball is never anybody's own). */
   ballEnergy: number;
-  /** Seconds a potted ball is gone before it is back on its spot. */
+  /** Seconds a potted ball is gone before it comes back (from a feeder, or on its spot on a layout without one). */
   ballRespawn: number;
+  /** A feeder (FeederDef) warns for `warn` seconds (its chute glows, the way it shoots is drawn), then shoots the ball in at `speed` m/s. */
+  feed: { warn: number; speed: number };
+  /** Bumpers kick and bounce bodies this many times as far on the table (rules.bumper). */
+  bumperScale: number;
   /** Speed a ball takes from a body thrown into it, as a share of the body's speed (divided by the ball's mass). */
   bodyTransfer: number;
   /** No ball rolls faster than this, m/s. */

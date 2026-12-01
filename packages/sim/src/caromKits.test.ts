@@ -144,8 +144,9 @@ describe("Cue", () => {
     }
     expect(bounced).toBe(1);
     expect(hitSpeed).toBeGreaterThan(0);
-    // 2 m + 1.5 m for the bounce, over the knockback's duration, against Rail's weight.
-    expect(hitSpeed).toBeCloseTo((kb!.distance + 1.5) / rail.stats.weight / kb!.duration, 3);
+    // The knockback and one bounce's worth more, over the knockback's duration, against Rail's weight.
+    const per = cue.abilities.secondary!.kind === "projectile" ? cue.abilities.secondary!.ricochet!.knockbackPerBounce : 0;
+    expect(hitSpeed).toBeCloseTo((kb!.distance + per) / rail.stats.weight / kb!.duration, 3);
   });
 
   it("Roll bounces off the cushion and sends on a ball in its way", () => {
@@ -233,7 +234,8 @@ describe("Rail", () => {
     const thrown = s.run(0.3);
     const thrownAt = of(thrown, "gripThrow");
     expect(thrownAt).toHaveLength(1);
-    expect(thrownAt[0]!.vx).toBeCloseTo(-15, 0);
+    const grip = rail.abilities.secondary!;
+    expect(thrownAt[0]!.vx).toBeCloseTo(-(grip.kind === "grip" ? grip.throwSpeed : 0), 0);
     expect(b.heldBy).toBe(-1);
     // Let go over the mouth, it drops in: a lifted ball floats only while it is held.
     expect(of(thrown, "potted")).toEqual([expect.objectContaining({ id: b.id, by: s.b.id })]);
@@ -257,24 +259,26 @@ describe("Rail", () => {
 
   it("Spring Rail throws a body back without a slam, and turns a shot back as his", () => {
     const s = scene();
-    place(s.b, 0, 0);
-    place(s.a, 0, -6);
-    s.press(1, "q", 0, -3, true);
+    // The wall across the south half, with room in front of it for a bounce on the table's doubled bumpers.
+    place(s.b, 0, 8);
+    place(s.a, -9, -8);
+    s.press(1, "q", 0, 5, true);
     s.run(0.3);
     const wall = s.state.obstacles.find((o) => o.kind === "wall" && o.springy);
     expect(wall).toBeDefined();
     // Cue is shoved into it: he bounces off.
-    place(s.a, 0, -5);
+    place(s.a, 0, 2.5);
     knock(s.ctx, s.a, 0, 1, 3, 0.2, s.b);
     let events = s.run(0.3);
     expect(of(events, "slam")).toHaveLength(0);
     expect(of(events, "bumper").some((e) => e.unit === s.a.id)).toBe(true);
     // Cue's Bank Shot into it comes back his way as Rail's.
-    place(s.a, 0, -7);
+    place(s.a, 0, -2);
     s.a.forced = null;
     s.a.cooldowns.secondary = 0;
     s.run(0.6);
-    s.press(0, "secondary", 0, 0);
+    place(s.a, 0, -2);
+    s.press(0, "secondary", 0, 8);
     events = s.run(0.5);
     expect(of(events, "projectileBounce").length).toBeGreaterThan(0);
     expect(shoveSpeed(s.a) > 0 || s.state.projectiles.some((p) => p.team === s.b.team)).toBe(true);

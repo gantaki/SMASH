@@ -636,6 +636,7 @@ function raiseWall(ctx: Ctx, u: ChampionUnit, source: string, x: number, z: numb
     back: -1,
     springy: false,
     heldBy: -1,
+    feeder: -1,
   };
   ctx.state.obstacles.push(o);
   ctx.events.push({ t: "wallRaise", id: o.id, x, z });
@@ -674,6 +675,7 @@ function placeRound(ctx: Ctx, u: ChampionUnit, source: string, kind: "bumper" | 
     back: -1,
     springy: false,
     heldBy: -1,
+    feeder: -1,
   };
   ctx.state.obstacles.push(o);
   return o;
