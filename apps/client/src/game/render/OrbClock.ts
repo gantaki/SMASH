@@ -152,7 +152,8 @@ const fragment = /* glsl */ `
  */
 export function clockRadius(state: MatchState): number | null {
   const layout = layoutIdOf(state);
-  return layout === "lab" ? null : (arenas[layout].orbDais ?? null);
+  // An arena with rules of its own has no orb to count down to (the Carom table's dais is its spot, painted on the felt).
+  return layout === "lab" || arenas[layout].ruleset ? null : (arenas[layout].orbDais ?? null);
 }
 
 /** Share of the wait for the orb that has gone by: 0 when the round (or the respawn) starts, 1 when it appears. */

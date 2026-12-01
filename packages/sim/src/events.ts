@@ -8,7 +8,7 @@ import type { StatusEndReason } from "./status.ts";
 /** A status effect (statuses.ts), or "brace", reported when a champion braces (an action, not a status). */
 export type StatusKind = StatusId | "brace";
 
-export type ObstacleKind = "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes";
+export type ObstacleKind = "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes" | "ball";
 
 export type ProjectileEndReason = "hit" | "blocked" | "swallowed" | "expired" | "split" | "hook";
 
@@ -28,6 +28,17 @@ export type SimEvent =
   | { t: "burstShot"; unit: number; slot: AbilitySlot; abilityId: string; aimX: number; aimZ: number }
   | { t: "projectileSpawn"; id: number; owner: number; abilityId: string | null; x: number; z: number }
   | { t: "projectileEnd"; id: number; x: number; z: number; reason: ProjectileEndReason; heavy: boolean; abilityId: string | null; team: 0 | 1 }
+  /** A bouncing projectile (ProjectileSpec.ricochet) or one turned back by a springy wall came off something at (x, z). */
+  | { t: "projectileBounce"; id: number; x: number; z: number; abilityId: string | null }
+  /** A roll that bounces (RollAbility.bounces) came off something at (x, z). */
+  | { t: "rollBounce"; unit: number; x: number; z: number }
+  /** The cue (CueStrikeAbility): charging starts, is dropped, and the strike along its lines (`hit`: it hit something). */
+  | { t: "chargeStart"; unit: number; abilityId: string }
+  | { t: "chargeCancel"; unit: number }
+  | { t: "cueStrike"; unit: number; level: number; lines: { x0: number; z0: number; x1: number; z1: number; hit: boolean }[]; abilityId: string }
+  /** The table tilts (TiltAbility) along (x, z) for `duration` seconds; `tiltEnd` when it is level again. */
+  | { t: "tilt"; unit: number; x: number; z: number; duration: number }
+  | { t: "tiltEnd" }
   /** A piercing projectile went through something at (x, z) (a unit, a crate, a wood barrier) and flies on. */
   | { t: "projectilePierce"; id: number; x: number; z: number; abilityId: string | null; team: 0 | 1 }
   | { t: "groundSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }
@@ -142,6 +153,19 @@ export type SimEvent =
   | { t: "dashHit"; unit: number; target: number; abilityId: string }
   | { t: "crateBump"; id: number; x: number; z: number }
   | { t: "crateHit"; id: number; target: number; x: number; z: number }
+  /** A body shoved or pulled into a pocket of the Carom table (rules.carom): out of the round. `by`: the champion credited, or -1. */
+  | { t: "pocket"; unit: number; by: number; x: number; z: number }
+  /** A ball rolled into a pocket (`x, z`: the pocket); `by` is the champion credited (rules.carom.ballEnergy), or -1. */
+  | { t: "potted"; id: number; by: number; x: number; z: number }
+  /** A ball of the Carom table knocked another ball (or was knocked by a body), and hit a cushion or a wall: how fast. */
+  | { t: "ballClack"; x: number; z: number; speed: number }
+  | { t: "ballCushion"; x: number; z: number; speed: number }
+  /** A potted ball is back on its spot. */
+  | { t: "ballBack"; id: number; x: number; z: number }
+  /** A feeder (LayoutConfig.feeders) warns: a ball will be shot out of the chute at (x, z) along (dirX, dirZ). */
+  | { t: "ballFeedWarn"; id: number; x: number; z: number; dirX: number; dirZ: number }
+  /** ...and shoots it in. */
+  | { t: "ballFeed"; id: number; x: number; z: number; vx: number; vz: number }
   | { t: "orbSpawn" }
   | { t: "orbBreak"; by: number; heal: number; energy: number; x: number; z: number }
   /** The orb was shoved or pulled: it slides off from (x, z) at this velocity. */

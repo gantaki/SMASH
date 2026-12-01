@@ -95,6 +95,12 @@ export interface ProjectileSpec {
    * takes `damageLoss` off what the next one is hit for.
    */
   pierce?: { count: number; damageLoss: number };
+  /**
+   * Bounces off the arena wall and anything solid (not a ball, a crate or a body: those it hits) up to `bounces` times
+   * instead of ending there, a reflection each time. Every bounce adds `knockbackPerBounce` meters to its knockback:
+   * a bank shot hits harder than a straight one.
+   */
+  ricochet?: { bounces: number; knockbackPerBounce: number };
 }
 
 /**
@@ -355,6 +361,11 @@ export interface WallAbility extends AbilityCommon {
   duration: number;
   /** One more than this many makes the caster's oldest wall crumble. */
   maxActive: number;
+  /**
+   * A springy wall: a body thrown into it bounces off as off a bumper (rules.bumper) instead of slamming, a ball comes
+   * off it faster (rules.carom.bumperBoost), and a shot is turned back and becomes the wall's owner's.
+   */
+  springy?: boolean;
 }
 
 /**
@@ -505,6 +516,11 @@ export interface RollAbility extends AbilityCommon {
    * `launch`), and the roll carries on behind it.
    */
   launchCompanion?: boolean;
+  /**
+   * Bounces off the arena wall and anything solid up to this many times instead of stopping there, and rolls through
+   * whatever slides (a crate, a ball), sending it on. Without it the roll ends at the first solid thing.
+   */
+  bounces?: number;
 }
 
 /**
@@ -544,6 +560,36 @@ export interface BuffAbility extends AbilityCommon {
   spendsMagazine?: { perRound: number };
 }
 
+/**
+ * The cue (the Carom table's basic attack): held to charge, struck when let go. From `charge.min` seconds of holding
+ * it is stronger, to its strongest at `charge.full`. It strikes along `lines` lines (one: a thrust; more: a fan,
+ * `spreadDeg` apart) that reach `reach` meters; each hits the first thing in its way within `width` of it (a ball or
+ * an enemy; anything solid stops it): an enemy is shoved `knockback` meters along it, a ball sent at `ballSpeed` m/s.
+ * The caster walks at `chargeMoveMultiplier` while charging; starting another ability drops the charge.
+ */
+export interface CueStrikeAbility extends AbilityCommon {
+  kind: "cueStrike";
+  charge: { min: number; full: number };
+  reach: { min: number; max: number };
+  width: number;
+  knockback: { min: number; max: number; duration: number };
+  ballSpeed: { min: number; max: number };
+  lines: number;
+  spreadDeg: number;
+  chargeMoveMultiplier: number;
+}
+
+/**
+ * Tilts the table: after the wind-up (the telegraph, arrows over the whole floor), for `duration` seconds everything on
+ * the ground drifts the way the caster aimed at `speed` m/s: bodies of both teams (the caster's own included) and balls.
+ * A body being shoved, and anything in the air, is not carried.
+ */
+export interface TiltAbility extends AbilityCommon {
+  kind: "tilt";
+  duration: number;
+  speed: number;
+}
+
 /** Summons the champion's companion and sends it to the aim point. What it does there is in CompanionDef.command. */
 export interface CompanionCommandAbility extends AbilityCommon {
   kind: "companionCommand";
@@ -571,6 +617,8 @@ export type Ability =
   | RollAbility
   | BristleAbility
   | BuffAbility
+  | CueStrikeAbility
+  | TiltAbility
   | CompanionCommandAbility;
 
 export type AbilityKind = Ability["kind"];
@@ -721,6 +769,11 @@ export interface Champion {
   companion?: CompanionDef;
   /** Quills this champion leaves stuck in its enemies, if its hits carry OnHit.barbs. */
   barbs?: BarbsSpec;
+  /**
+   * Made for an arena's rules (ArenaLayout.ruleset): picked only on arenas of that ruleset, and only such champions
+   * are picked there. Without it, the ordinary roster.
+   */
+  ruleset?: Ruleset;
   bot: BotProfile;
 }
 
@@ -756,13 +809,48 @@ export type ObstacleDef =
   /** Bumper (round): touching it kicks you away; a body shoved into it bounces off further instead of slamming (rules.bumper). */
   | { kind: "bumper"; x: number; z: number; radius: number }
   /** Low spiked wall (an iron-bound beam, oriented box): low like a barrier, but it does not break, and a slam into it hurts more (rules.spikes). Does not block sight. */
-  | { kind: "spikes"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number };
+  | { kind: "spikes"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number }
+  /**
+   * A billiard ball of the Carom table (rules.carom.balls): moved by whatever moves a crate, but it does not break,
+   * rolls far, bounces off what it hits and knocks the next ball on. It rams enemies of whoever moved it, harder the
+   * faster it goes, and drops into a pocket (PocketDef), to come back to its spot a while later.
+   */
+  | { kind: "ball"; x: number; z: number; weight: BallWeight };
+
+/** The two balls of the Carom table: a light one that rolls far and a heavy one that hits hard (rules.carom.balls). */
+export type BallWeight = "light" | "heavy" | "wild";
+
+/**
+ * A feeder of the Carom table (rules.carom.feed): a chute in the cushion at (x, z) that shoots a potted ball back onto
+ * the table along `dirDeg` (0 = +z, 90 = +x), after a warning.
+ */
+export interface FeederDef {
+  x: number;
+  z: number;
+  dirDeg: number;
+}
+
+/**
+ * A pocket of the Carom table (rules.carom): a hole by the wall. A body shoved or pulled into it falls in and is out of
+ * the round; a ball that rolls into it is potted. Nobody walks into it: a champion on its own feet stops at its lip.
+ */
+export interface PocketDef {
+  x: number;
+  z: number;
+  radius: number;
+}
+
+/**
+ * The rules a match is fought by. "carom" (the Carom table, ADR 0019): only impacts hurt, health is how far a shove
+ * carries, and the only way out of a round is a pocket (rules.carom).
+ */
+export type Ruleset = "carom";
 
 /**
  * What a floor tile is made of. Stone is the default everywhere; the others are laid out by patches (the training
  * range's mechanics lab for now, GAME_DESIGN §2.6). Effects apply to whatever has its centre over the tile and is on the ground.
  */
-export type SurfaceKind = "stone" | "ice" | "water" | "mud" | "hot" | "conveyor" | "grass";
+export type SurfaceKind = "stone" | "ice" | "water" | "mud" | "hot" | "conveyor" | "grass" | "felt";
 
 export interface SurfaceDef {
   name: string;
@@ -841,6 +929,10 @@ export interface LayoutConfig {
   rifts: readonly RiftDef[];
   /** Pickups away from the middle (rules.shards). */
   shards: readonly ShardDef[];
+  /** Holes a body falls into and a ball is potted in (rules.carom); none when left out. */
+  pockets?: readonly PocketDef[];
+  /** Chutes that shoot potted balls back onto the table (rules.carom.feed). Without them a ball comes back on its spot. */
+  feeders?: readonly FeederDef[];
   /**
    * Radius of the dais: the plate of dressed stone in the middle, under the orb, with the orb's clock carved round
    * its edge. It is the ground a team charges its energy on (rules.energy.center). A layout without one (the lab)
@@ -877,6 +969,8 @@ export interface ArenaLayout extends LayoutConfig {
   spikedWall?: boolean;
   /** Where each team stands at the start of a round (index = team): `arena.spawns` when left out. */
   spawns?: readonly [Vec2Data, Vec2Data];
+  /** The rules fought by on this arena (Ruleset): the ordinary fight when left out. */
+  ruleset?: Ruleset;
 }
 
 /**
@@ -1049,6 +1143,8 @@ export interface MatchRules {
    * enemy of whoever moved it (`hit`) and keeps `keepAfterHit` of its speed.
    */
   orbPush: { distanceFactor: number; friction: number; bounce: number; hitSpeed: number; hit: OnHit; keepAfterHit: number };
+  /** The Carom table's rules (Ruleset "carom", ADR 0019). */
+  carom: CaromRules;
   /** Rifts (RiftDef), where a layout has them. */
   rifts: {
     /** Half of the crack's width; a unit is "over the rift" within halfWidth + part of its radius. */
@@ -1060,6 +1156,77 @@ export interface MatchRules {
     /** Status effects each eruption tick puts on who stands over it. */
     status?: readonly StatusSpec[];
   };
+}
+
+/** One kind of ball of the Carom table (BallWeight). */
+export interface BallSpec {
+  radius: number;
+  /** Shares a knock between two balls: the heavier one is moved less and moves the other more. */
+  mass: number;
+  /** Deceleration while it rolls, m/s² (times the floor's crateFriction). */
+  friction: number;
+  /** Share of the speed into a wall or an obstacle it keeps when it bounces off. */
+  bounce: number;
+  /** Faster than this (m/s) it rams the first enemy of whoever moved it. */
+  hitSpeed: number;
+  /** The ram at `refSpeed`; faster or slower it scales with the speed, up to `maxScale` times. */
+  hit: OnHit;
+  refSpeed: number;
+  maxScale: number;
+  /** Share of its speed it keeps after a ram. */
+  keepAfterHit: number;
+  /**
+   * A wild ball: it bounces off a body it rams instead of going on through, and nothing stops it but a pocket (its
+   * `friction` is 0 and its `bounce` above 1: every bounce makes it faster, up to rules.carom.maxSpeed).
+   */
+  wild?: boolean;
+}
+
+export interface CaromRules {
+  /** What a direct hit of an ability deals, as a share of its damage. Impacts (slams, rams, blasts) deal all of theirs. */
+  directDamage: number;
+  /** A champion with no health left is shoved this much further (1 + knockbackGrowth times); in between, in proportion. */
+  knockbackGrowth: number;
+  /**
+   * Sudden death on the table starts `startAt` seconds into the round (in place of arena.suddenDeath.startAt), and
+   * from then on the pockets widen by `rate` m/s, to `max` meters wider.
+   */
+  pocketGrowth: { startAt: number; rate: number; max: number };
+  /** Energy to whoever moved a ball into a pocket (a ball is never anybody's own). */
+  ballEnergy: number;
+  /** Seconds a potted ball is gone before it comes back (from a feeder, or on its spot on a layout without one). */
+  ballRespawn: number;
+  /** A feeder (FeederDef) warns for `warn` seconds (its chute glows, the way it shoots is drawn), then shoots the ball in at `speed` m/s. */
+  feed: { warn: number; speed: number };
+  /** Bumpers kick and bounce bodies this many times as far on the table (rules.bumper). */
+  bumperScale: number;
+  /**
+   * Hitstop: the whole table freezes for a moment on a big impact (presses made meanwhile are kept). A champion falling
+   * into a pocket, a champion slammed, and a ball ramming a champion: from `ram.min` seconds at `ram.from` m/s to
+   * `ram.max` at `ram.to` m/s and above (slower rams do not freeze it).
+   */
+  hitstop: { pocket: number; slam: number; ram: { min: number; max: number; from: number; to: number } };
+  /**
+   * Directional influence: a champion being shoved bends its flight toward the way its player holds, up to `maxDeg`
+   * off the line it was thrown along, turning at most `rateDeg` degrees a second.
+   */
+  di: { rateDeg: number; maxDeg: number };
+  /** Speed a ball takes from a body thrown into it, as a share of the body's speed (divided by the ball's mass). */
+  bodyTransfer: number;
+  /** No ball rolls faster than this, m/s. */
+  maxSpeed: number;
+  /** Any blow that reaches a ball sends it at least this fast, m/s, whether or not the ability pushes crates. */
+  cueSpeed: number;
+  /** Share of the closing speed two balls part with (1 = a perfect bounce). */
+  restitution: number;
+  /** A ball that hits a bumper is kicked out of it this much faster, m/s. */
+  bumperBoost: number;
+  /**
+   * The spot in the middle (the layout's dais, LayoutConfig.orbDais): a champion standing on it is shoved this share
+   * of the distance. Energy for the one team on it is the dais's own rule (rules.energy.center).
+   */
+  anchor: number;
+  balls: Record<BallWeight, BallSpec>;
 }
 
 /** Runtime multipliers for feel tuning (training mode panel). 1 everywhere in real matches. */

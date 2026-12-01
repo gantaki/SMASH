@@ -1,4 +1,4 @@
-import { getChampion, playableChampions, type BotDifficulty, type ChampionId } from "@smash/content";
+import { getChampion, rosterFor, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
 import { TILES } from "./art.ts";
 import { CHAMPION_EMBLEMS } from "./icons.ts";
@@ -12,6 +12,8 @@ export interface EndScreenProps {
   mode: PlayMode;
   difficulty: BotDifficulty;
   champion: ChampionId;
+  /** The arena of the match: the rematch picker offers its roster (rosterFor). */
+  arena: ArenaId;
   onlineRole: "host" | "guest" | null;
   /** Online: the two players were a team against bots. */
   onlineCoop: boolean;
@@ -29,6 +31,7 @@ export function EndScreen({
   mode,
   difficulty,
   champion,
+  arena,
   onlineRole,
   onlineCoop,
   online,
@@ -89,7 +92,7 @@ export function EndScreen({
               </b>
             </div>
             <div className="champs end-champs" role="group" aria-label="Champion for the rematch">
-              {playableChampions.map((ch) => {
+              {rosterFor(arena).map((ch) => {
                 const tile = TILES[ch.id];
                 return (
                   <button

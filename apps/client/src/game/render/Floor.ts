@@ -6,7 +6,7 @@
 
 import * as THREE from "three";
 import type { ArenaShape, SurfaceKind } from "@smash/content";
-import { arenaOf, arenaShape, floorTiles, layoutIdOf, spikedWall, surfaceOfTile, tileFlow, wallCorners, wallInradius, wallReach, type FloorTile, type LayoutId, type MatchState } from "@smash/sim";
+import { arenaOf, arenaShape, floorTiles, layoutIdOf, spawnsOf, spikedWall, surfaceOfTile, tileFlow, wallCorners, wallInradius, wallReach, type FloorTile, type LayoutId, type MatchState } from "@smash/sim";
 import { G, TAU, rand } from "./gfx.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 import { clockRadius, runeBand } from "./OrbClock.ts";
@@ -22,6 +22,8 @@ const RIM_BLOCKS = 72;
 const RIM_STONE = 0x6a5848;
 /** The same wall round an arena of ice: frozen grey-blue stone. */
 const RIM_FROZEN = 0x56697a;
+/** Round a table of felt: the dark wooden rail of a billiard table. */
+const RIM_RAIL = 0x5a3a26;
 /** A polygonal wall's blocks are about this long. */
 const RIM_BLOCK = 1.6;
 /** Icicles along a spiked wall: how far apart, how long and thick, and the two heights they jut out at. */
@@ -321,6 +323,54 @@ function paintIceSheet(g: CanvasRenderingContext2D, S: number): void {
   }
 }
 
+/**
+ * A floor of felt from cushion to cushion (the Carom table): one cloth, a muted green that leaves the champions'
+ * colours to carry the scene (ART_STYLE §8), worn paler in the middle and shadowed under the cushions, with its nap
+ * and the spots a rack and a break are played from.
+ */
+function paintFeltSheet(g: CanvasRenderingContext2D, S: number, reach: number, state: MatchState): void {
+  const m = S / 2;
+  const grd = g.createRadialGradient(m, m, 0, m, m, m);
+  grd.addColorStop(0, "#4a8a64");
+  grd.addColorStop(0.55, "#3f7a58");
+  grd.addColorStop(1, "#2a5a41");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, S, S);
+  // The nap: short strokes, all one way, as a brush leaves them.
+  for (let i = 0; i < 2400; i++) {
+    g.fillStyle = hash(i * 1.3) < 0.5 ? `rgba(20,50,34,${0.12 + hash(i * 2.9) * 0.12})` : `rgba(160,210,170,${0.05 + hash(i * 3.1) * 0.06})`;
+    g.fillRect(hash(i * 4.7) * S, hash(i * 6.1) * S, 1.5, 4 + hash(i * 8.3) * 5);
+  }
+  const k = m / reach;
+  // The head string across the table, and the spots: the rack in the middle, a break from either end.
+  g.strokeStyle = "rgba(225,235,215,.22)";
+  g.lineWidth = 2;
+  g.beginPath();
+  // The spot in the middle (the dais): the safest ground on the table, ringed in worn brass.
+  const spot = arenaOf(state).orbDais ?? 0;
+  if (spot > 0) {
+    g.fillStyle = "rgba(255,255,255,.06)";
+    g.beginPath();
+    g.arc(m, m, spot * k, 0, TAU);
+    g.fill();
+    g.strokeStyle = "rgba(201,151,63,.7)";
+    g.lineWidth = 4;
+    g.setLineDash([14, 10]);
+    g.stroke();
+    g.setLineDash([]);
+  }
+  const half = wallInradius(arenaShape(state)) - 1;
+  g.moveTo(m - half * k, m);
+  g.lineTo(m + half * k, m);
+  g.stroke();
+  g.fillStyle = "rgba(235,240,225,.55)";
+  for (const z of [0, ...spawnsOf(state).map((s) => s.z)]) {
+    g.beginPath();
+    g.arc(m, m + z * k, 3, 0, TAU);
+    g.fill();
+  }
+}
+
 /** Stone under packed snow, where a floor of ice leaves paving bare of it: snow-white slabs with grey seams. */
 const SNOW_FILL = "rgba(250,251,252,.98)";
 
@@ -530,8 +580,8 @@ export class Floor {
       }
     }
     // The arena's own floor, whichever layout is on when the wall is built (the training range opens on the lab).
-    const frozen = arenaOf(state).floor === "ice";
-    const rim = new THREE.InstancedMesh(G.box, toon(frozen ? RIM_FROZEN : RIM_STONE), blocks.length);
+    const own = arenaOf(state).floor;
+    const rim = new THREE.InstancedMesh(G.box, toon(own === "ice" ? RIM_FROZEN : own === "felt" ? RIM_RAIL : RIM_STONE), blocks.length);
     rim.castShadow = rim.receiveShadow = true;
     const dummy = new THREE.Object3D();
     blocks.forEach((p, i) => {
@@ -579,6 +629,7 @@ export class Floor {
     const g = this.canvas.getContext("2d")!;
     const base = surfaceOfTile(state, -1);
     if (base === "ice") paintIceSheet(g, TEXTURE_SIZE);
+    else if (base === "felt") paintFeltSheet(g, TEXTURE_SIZE, this.reach, state);
     else paintBase(g, TEXTURE_SIZE, this.reach);
     paintSurfaces(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2, base);
     paintDais(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2);

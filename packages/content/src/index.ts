@@ -7,6 +7,9 @@ import { gochu } from "./champions/gochu.ts";
 import { quill } from "./champions/quill.ts";
 import { tally } from "./champions/tally.ts";
 import { hush } from "./champions/hush.ts";
+import { cue } from "./champions/cue.ts";
+import { rail } from "./champions/rail.ts";
+import { arenas, type ArenaId } from "./arenas.ts";
 import type { Ability, Champion } from "./types.ts";
 
 export * from "./types.ts";
@@ -17,17 +20,33 @@ export { botDifficulty, BOT_DIFFICULTIES, training } from "./bots.ts";
 export { lab, surfaces } from "./lab.ts";
 export { arenas, ARENA_IDS, isArenaId, type ArenaId } from "./arenas.ts";
 export { wisp, hound, boulder, moon, kimchiJar, owl, hoglet, ticker, lanternMoth } from "./companions.ts";
-export { pyra, grakk, cairn, lune, gochu, quill, tally, hush, dummy };
+export { pyra, grakk, cairn, lune, gochu, quill, tally, hush, dummy, cue, rail };
 
 /** Register a new champion here; everything else (sim, bots, UI) picks it up from this map. */
-export const champions = { pyra, grakk, cairn, lune, gochu, quill, tally, hush, dummy } satisfies Record<string, Champion>;
+export const champions = { pyra, grakk, cairn, lune, gochu, quill, tally, hush, dummy, cue, rail } satisfies Record<string, Champion>;
 
 export type ChampionId = keyof typeof champions;
 
 export const championList: readonly Champion[] = Object.values(champions);
 
-/** Champions a player can pick. */
-export const playableChampions: readonly Champion[] = championList.filter((c) => c.playable);
+/** The ordinary roster: champions a player can pick on the arenas fought by the ordinary rules. */
+export const playableChampions: readonly Champion[] = championList.filter((c) => c.playable && !c.ruleset);
+
+/**
+ * Champions a player (or a bot) can pick on an arena: those made for its rules (Champion.ruleset) on an arena with a
+ * ruleset (the Carom table: Cue and Rail), the ordinary roster everywhere else.
+ */
+export const rosterFor = (arena: ArenaId): readonly Champion[] => {
+  const ruleset = arenas[arena].ruleset;
+  return championList.filter((c) => c.playable && c.ruleset === ruleset);
+};
+
+/** `id` if it can be picked on the arena, otherwise the arena roster's `nth` champion (round the roster). */
+export const fitChampion = (id: string, arena: ArenaId, nth = 0): ChampionId => {
+  const roster = rosterFor(arena);
+  if (roster.some((c) => c.id === id)) return id as ChampionId;
+  return roster[nth % roster.length]!.id as ChampionId;
+};
 
 export const isChampionId = (id: string): id is ChampionId => Object.hasOwn(champions, id);
 

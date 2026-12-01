@@ -65,6 +65,9 @@ Post-processing (ffmpeg): leading/trailing silence trimmed at −42 dB, gain set
 | | `wood_hit` | wood wall hit |
 | | `wood_break` | wood wall breaks |
 | | `crate_bump` | crate slides and bumps |
+| Carom table | `ball_clack` (2) | billiard ball on ball, a sharp click (volume by the knock's speed) |
+| | `ball_cushion` | billiard ball into the cushion: thump and a wooden knock |
+| | `ball_pocket` | billiard ball rattling down a pocket |
 | Arena | `orb_spawn` | orb appears |
 | | `orb_break` | orb broken, reward |
 | | `sudden_death` | sudden death starts |

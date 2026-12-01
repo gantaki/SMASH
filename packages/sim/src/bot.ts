@@ -16,7 +16,8 @@ import {
 } from "@smash/content";
 import { abilityOf, canAct, companionPushOf, isReady, kitAbility } from "./abilities.ts";
 import { breakable, shoveDistance } from "./combat.ts";
-import { shoveOutcome } from "./preview.ts";
+import { pocketAt, pocketRadius, pocketsOf } from "./carom.ts";
+import { shoveOutcome, shovePays } from "./preview.ts";
 import { abilityBlocked, blocked, hasStatus, statusTime } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { blocker, clearLine, obstaclePenetration, polylineDistance, wallBehind } from "./geometry.ts";
@@ -32,6 +33,12 @@ const OBSTACLE_MARGIN = 1.1;
 const RIFT_MARGIN = 1.3;
 /** How far clear of a portal's ring a bot keeps, beyond its own radius. */
 const PORTAL_MARGIN = 0.6;
+/** How far clear of a pocket's mouth a bot keeps, and how far ahead of its feet it looks for one. */
+const POCKET_MARGIN = 1.6;
+const POCKET_LOOKAHEAD = 1.2;
+/** The Carom table's kits: how near a pocket the enemy has to stand for a tilt to be worth it; the least a bot charges the cue to. */
+const TILT_NEAR_POCKET = 4.5;
+const CUE_LEVEL = 0.35;
 const AIM_ERROR_SCALE = 0.22;
 const DEG = Math.PI / 180;
 const CANCEL_SLACK = 0.6;
@@ -126,6 +133,25 @@ function wayTo(state: MatchState, from: ChampionUnit, goal: Vec2): Vec2 {
   return (inside.length ? inside : ways).reduce((a, w) => (length(w) < length(a) ? w : a));
 }
 
+/**
+ * The way a bot walks, with what leads into a pocket taken out of it: a step ahead of its feet over a mouth, the part
+ * of the walk toward that pocket's centre is dropped (it keeps the part along the lip).
+ */
+function keepFromPockets(state: MatchState, b: ChampionUnit, move: Vec2): Vec2 {
+  let { x, z } = move;
+  for (const p of pocketsOf(state)) {
+    const ax = b.x + x * POCKET_LOOKAHEAD - p.x;
+    const az = b.z + z * POCKET_LOOKAHEAD - p.z;
+    const ad = Math.hypot(ax, az);
+    if (ad >= pocketRadius(state, p) + b.radius || ad < 1e-6) continue;
+    const toward = -(x * ax + z * az) / ad;
+    if (toward <= 0) continue;
+    x += (ax / ad) * toward;
+    z += (az / ad) * toward;
+  }
+  return { x, z };
+}
+
 function findSlot(b: ChampionUnit, pred: (a: Ability) => boolean): AbilitySlot | null {
   for (const s of ABILITY_SLOTS) {
     const a = kitAbility(b, s);
@@ -205,6 +231,13 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     input.ex = ex ? [slot] : [];
     return input;
   };
+  // Charging the cue: hold it, at the enemy, until it is charged as much as the bot meant; then let go (it strikes).
+  if (b.charge) {
+    ai.hold -= dt;
+    input.holdPrimary = ai.hold > 0;
+    input.aim = { x: p.x, z: p.z };
+    return input;
+  }
   /** The slot's EX version, when it has one and it can be started now. */
   const exOf = (slot: AbilitySlot): Ability | null => {
     const a = kitAbility(b, slot, true);
@@ -331,6 +364,18 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         fx += dx / d;
         fz += dz / d;
       }
+    }
+  }
+  // Pockets: holes a bot does not walk near, the harder the closer it is.
+  for (const p of pocketsOf(state)) {
+    const dx = b.x - p.x;
+    const dz = b.z - p.z;
+    const d = Math.hypot(dx, dz);
+    const clear = pocketRadius(state, p) + POCKET_MARGIN;
+    if (d > 1e-4 && d < clear) {
+      const k = 1 + ((clear - d) / POCKET_MARGIN) * 3;
+      fx += (dx / d) * k;
+      fz += (dz / d) * k;
     }
   }
   // Rifts: get off a crack that is erupting or about to.
@@ -490,7 +535,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     // The blast itself: at an enemy inside the cone, eagerly with something solid behind them.
     if (d < recoil.cone.range + p.radius - 0.4) {
       const kb = recoil.cone.onHit.knockback;
-      const slam = !!kb && shoveOutcome(state, p, nx, nz, kb.distance).slam;
+      const slam = !!kb && shovePays(shoveOutcome(state, p, nx, nz, kb.distance));
       if ((slam || !sleeper) && rng.next() < D.dodge * dt * (slam ? 16 : 6)) return press(recoilSlot, p);
     }
   }
@@ -509,7 +554,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     } else if (mobilitySlot && rng.next() < D.dodge * dt * 4) {
       const tx = b.x - nx * 7;
       const tz = b.z - nz * 7;
-      const inside = wallDistance(arenaShape(state), tx, tz).distance > 2;
+      const inside = wallDistance(arenaShape(state), tx, tz).distance > 2 && !pocketAt(state, tx, tz);
       const away = jump(mobilitySlot, inside ? { x: tx, z: tz } : { x: b.x - nz * 7 * ai.strafe, z: b.z + nx * 7 * ai.strafe });
       if (away) return away;
     }
@@ -521,7 +566,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     fz = fz * 0.35 + ai.dodgeZ * 2.2;
   }
   const fl = Math.hypot(fx, fz);
-  if (fl > 0.05) input.move = { x: fx / fl, z: fz / fl };
+  if (fl > 0.05) input.move = keepFromPockets(state, b, { x: fx / fl, z: fz / fl });
 
   // ---------- pick a target ----------
   let tgt: Target = p;
@@ -683,7 +728,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
             // the cap) to get an enemy that close off the bot.
             const blast = a.onHit.knockback;
             if (!blast || block || d > a.range - 1 || b.ammo < UNLOAD_ROUNDS) break;
-            const slam = shoveOutcome(state, p, nx, nz, shoveDistance(blast, d)).slam;
+            const slam = shovePays(shoveOutcome(state, p, nx, nz, shoveDistance(blast, d)));
             const chance = slam ? dt * 8 : d < UNLOAD_RANGE && b.energy < EX_ENERGY_CAP && !sleeper ? dt * 2 * D.rate : 0;
             if (rng.next() < chance) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
             break;
@@ -700,7 +745,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (!kb || block || d > a.range - 1) break;
           const dir = kb.toward ? -1 : 1;
           const limit = kb.toward ? Math.max(0, d - b.radius - p.radius) : Infinity;
-          if (shoveOutcome(state, p, nx * dir, nz * dir, kb.distance, false, limit).slam && rng.next() < dt * 6 * D.rate) {
+          if (shovePays(shoveOutcome(state, p, nx * dir, nz * dir, kb.distance, false, limit)) && rng.next() < dt * 6 * D.rate) {
             return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
           }
           break;
@@ -710,7 +755,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const kb = a.arrival?.onHit.knockback;
           const gap = b.radius + p.radius + EX_BLINK_GAP;
           if (!kb || blocked(b, "mobility") || d < gap + 1 || d - gap > a.maxRange) break;
-          if (shoveOutcome(state, p, nx, nz, kb.distance).slam && rng.next() < dt * 4 * D.rate) return press(slot, { x: p.x - nx * gap, z: p.z - nz * gap }, true);
+          if (shovePays(shoveOutcome(state, p, nx, nz, kb.distance)) && rng.next() < dt * 4 * D.rate) return press(slot, { x: p.x - nx * gap, z: p.z - nz * gap }, true);
           break;
         }
         case "dash": {
@@ -718,7 +763,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const base = kitAbility(b, slot);
           if (base?.kind !== "dash" || blocked(b, "mobility") || d <= base.maxRange || d > a.maxRange - 0.5) break;
           const carried = a.maxRange - d + a.carry.beyond;
-          const slam = shoveOutcome(state, p, nx, nz, carried, true).slam;
+          const slam = shovePays(shoveOutcome(state, p, nx, nz, carried, true));
           const lands = controlled || hasStatus(p, "slow");
           const chance = slam && lands ? dt * 6 : b.energy < EX_ENERGY_CAP && (slam || (lands && !sleeper)) ? dt * 1.5 * D.rate : 0;
           if (rng.next() < chance) return press(slot, { x: b.x + nx * a.maxRange, z: b.z + nz * a.maxRange }, true);
@@ -728,7 +773,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           // The ambush that throws, when the enemy stands in front of something to be thrown into.
           const kb = a.ambush?.knockback;
           if (!kb || d < 3.5 || d > 10) break;
-          if (shoveOutcome(state, p, nx, nz, kb.distance + EX_VEIL_SLACK).slam && rng.next() < dt * 1.2 * D.rate) return press(slot, p, true);
+          if (shovePays(shoveOutcome(state, p, nx, nz, kb.distance + EX_VEIL_SLACK)) && rng.next() < dt * 1.2 * D.rate) return press(slot, p, true);
           break;
         }
         default:
@@ -912,12 +957,48 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (held || (targetIsEnemy && d < 9 && rng.next() < dt * 0.8 * D.rate)) return press(slot, p);
         break;
       }
+      // ---------- the Carom table's kits ----------
+      case "cueStrike": {
+        // Struck along a line: at an enemy within its longest reach; charged the more, the further they are and the
+        // more a full strike would pay (a wall or a pocket behind them).
+        if (!targetIsEnemy || td > a.reach.max + tgt.radius) break;
+        const full = shovePays(shoveOutcome(state, p, nx, nz, a.knockback.max));
+        const need = Math.max(0, Math.min(1, (td - a.reach.min) / (a.reach.max - a.reach.min)));
+        const level = full ? 1 : Math.max(need, CUE_LEVEL);
+        ai.hold = a.charge.min + (a.charge.full - a.charge.min) * level;
+        const pressed = press(slot, { x: tgt.x, z: tgt.z });
+        pressed.holdPrimary = true;
+        return pressed;
+      }
+      case "tilt": {
+        // When an enemy stands near a pocket and the bot itself is not between them and it: tilt the table that way.
+        if (!targetIsEnemy) break;
+        const hole = nearestPocket(state, p);
+        if (!hole || hole.d > TILT_NEAR_POCKET) break;
+        const mine = nearestPocket(state, b);
+        if (mine && mine.d < hole.d) break;
+        if (rng.next() < dt * 2 * D.rate) return press(slot, { x: b.x + hole.nx * 5, z: b.z + hole.nz * 5 });
+        break;
+      }
       default:
         // blink, nova, counter, bristle, hover and companion commands are used reactively above.
         break;
     }
   }
   return input;
+}
+
+/** The pocket nearest a unit: how far its mouth is, and the way to it. */
+function nearestPocket(state: MatchState, u: { x: number; z: number }): { d: number; nx: number; nz: number } | null {
+  let best: { d: number; nx: number; nz: number } | null = null;
+  for (const p of pocketsOf(state)) {
+    const dx = p.x - u.x;
+    const dz = p.z - u.z;
+    const l = Math.hypot(dx, dz) || 1;
+    const d = l - pocketRadius(state, p);
+    if (!best || d < best.d) best = { d, nx: dx / l, nz: dz / l };
+  }
+  return best;
 }
 
 // Re-exported for tests.

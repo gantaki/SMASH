@@ -1,0 +1,106 @@
+import type { Champion, ProjectileAbility } from "../types.ts";
+import { withEx } from "./ex.ts";
+
+const AMBER = "#e8a33d";
+
+/**
+ * A mannequin for the Carom table (ADR 0019, GAME_DESIGN §3): the striker. A cue ball with legs: a long, precise cue,
+ * a shot banked off the cushions, a roll that bounces. Made to try the table's mechanics, not a hero yet: no art, no
+ * voice, no model. Only impacts hurt on the table, so his blows deal nothing themselves: what they do is move things.
+ * Four buttons, not six (1 December 2026): the cue and the table are the game, the kit only adds to them.
+ */
+export const cue: Champion = {
+  id: "cue",
+  name: "Cue",
+  role: "Striker · Carom table",
+  blurb: "A long, precise cue, shots banked off the cushions and a roll that bounces. A prototype for the Carom table.",
+  playable: true,
+  ruleset: "carom",
+  // Heavier than any champion of the ordinary roster (0.8–1.3): on the table everything shoves twice as hard.
+  stats: { hp: 180, moveSpeed: 7.6, radius: 0.65, weight: 1.35 },
+  color: AMBER,
+  particles: ["#ffd27a", "#b5651d"],
+  bot: { style: "melee", keepRange: { min: 2.5, max: 5 } },
+  abilities: {
+    primary: {
+      kind: "cueStrike",
+      id: "cue.cue",
+      name: "Cue",
+      description: "Hold to charge, let go to strike along a line of {4 m} to {7 m}: the first thing in it is shoved {2 m} to {7 m}, a ball sent at {10 m/s} to {26 m/s}.",
+      icon: "jab",
+      cooldown: 0.35,
+      charge: { min: 0.1, full: 0.9 },
+      reach: { min: 4, max: 7 },
+      width: 0.35,
+      knockback: { min: 2, max: 7, duration: 0.24 },
+      ballSpeed: { min: 10, max: 26 },
+      lines: 1,
+      spreadDeg: 0,
+      chargeMoveMultiplier: 0.45,
+      color: AMBER,
+      sfx: { fire: "cleave", hit: "heavy_hit" },
+    },
+    secondary: withEx<ProjectileAbility>(
+      {
+        kind: "projectile",
+        id: "cue.bankShot",
+        name: "Bank Shot",
+        description: "A shot that bounces off walls up to {2} times. *Knockback* {4 m}, and {3 m} more for every bounce. A ball it hits is sent on at {19 m/s}.",
+        icon: "bank",
+        cooldown: 4,
+        castTime: 0.2,
+        castMoveMultiplier: 0.6,
+        speed: 26,
+        range: 32,
+        radius: 0.35,
+        onHit: { damage: 0, knockback: { distance: 4, duration: 0.2 } },
+        ricochet: { bounces: 2, knockbackPerBounce: 3 },
+        cratePush: 19,
+        visual: { core: "#fff4d6", glow: AMBER, size: 0.3 },
+        color: AMBER,
+        sfx: { cast: "hook_windup", fire: "hook_throw", hit: "heavy_hit" },
+      },
+      {
+        id: "cue.bankShot.ex",
+        name: "Trick Shot",
+        description: "Bounces up to {4} times and goes through up to {3} balls or bodies, shoving each. *Knockback* {4 m}, {3 m} more for every bounce.",
+        ricochet: { bounces: 4, knockbackPerBounce: 3 },
+        pierce: { count: 3, damageLoss: 0 },
+      },
+    ),
+    mobility: {
+      kind: "roll",
+      id: "cue.roll",
+      name: "Roll",
+      description: "Curls up for {0.25 s}, then rolls up to {16 m}, bouncing off walls up to {2} times and sending balls on. The first enemy: *Knockback* {6 m}. A shove only bends it.",
+      icon: "roll",
+      cooldown: 7,
+      windup: 0.25,
+      minRange: 5,
+      maxRange: 16,
+      duration: 0.8,
+      guard: 0.3,
+      bounces: 2,
+      onHit: { damage: 0, knockback: { distance: 6, duration: 0.24 } },
+      cratePush: 20,
+      color: AMBER,
+      sfx: { cast: "windup_swing", fire: "dash", hit: "heavy_hit" },
+    },
+    ultimate: {
+      kind: "nova",
+      id: "cue.break",
+      name: "Break",
+      description: "After {0.4 s}, everything within {8 m} is blown away from him: balls at {26 m/s}, enemies with *Knockback* {8 m}.",
+      icon: "break",
+      cooldown: 0,
+      energyCost: 100,
+      castTime: 0.4,
+      castMoveMultiplier: 0,
+      radius: 8,
+      onHit: { damage: 0, knockback: { distance: 8, duration: 0.28 } },
+      cratePush: 26,
+      color: "#ffb347",
+      sfx: { cast: "ult_cast", fire: "ground_slam", hit: "heavy_hit" },
+    },
+  },
+};

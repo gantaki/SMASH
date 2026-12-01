@@ -384,7 +384,7 @@ A layout of the training range for trying floor surfaces and interactive objects
 
 Layout: stations around the dummy (0, −4): ice with a crate on it in the west, water and the first portal north-west, mud and hot stone south-west, a rift in the east, a conveyor north-east, grass and the second portal south-east; behind the dummy a spiked wall between two bumpers; two pads across the range; three barrels. Arena concepts to build from what proves itself, one signature mechanic each: an ice field, portal gates, a conveyor floor with barrels, a grass thicket (instead of concrete and fog), a pinball arena (bumpers, spiked rim).
 
-### 2.7 Arenas: the Forge, the Frost Gates
+### 2.7 Arenas: the Forge, the Frost Gates, the Carom table
 
 Every arena shares the grid of floor tiles, the orb and sudden death (`arena` in `packages/content/src/arena.ts`). An arena's own **layout** says what the floor is made of, what stands on it and where its rifts run: `arenas` in `packages/content/src/arenas.ts`, the same shape as the mechanics lab (its own floor `floor`, surfaces, obstacles, portals, pads, rifts). An arena may also give the wall its own **shape** (a circle of 18 m when left out, or a regular polygon), make the whole wall **spiked**, and put its **spawns** elsewhere (ADR 0018); the training range's lab stands inside the picked arena's wall. The match picks one with `MatchConfig.arena` (`classic` when left out); the training range opens on the lab and **6** switches to the picked arena. Layouts are point-symmetric, tile for tile, structure for structure and rift for rift (`arenas.test.ts`). ADR 0010.
 
@@ -437,6 +437,38 @@ The glass hall, the first second arena (a glass floor over the abyss that cracke
 - **Two ice walls** (concrete, `x = ±8.5`) beside the middle cut sight between the flanks; **low wood barriers** before the spawns; **four crates**, which slide far on the ice.
 - **Shards** on the diagonals in front of the gates, at `(±8.5, ±8.5)`: whoever goes for one stands a shove from being sent across the arena.
 - **Sudden death** closes from the corners (20.6 m) to 7 m.
+
+**The Carom table** (`carom`). **An experiment, not a fourth arena of the same game**: its own rules (`ArenaLayout.ruleset: "carom"`, ADR 0019), to find out whether the play the companions showed (bodies and things bounced off each other and into walls) carries a game of its own, between an arena brawler, billiards and pinball. **A mode of its own** (the menu's **Carom** button): a duel against a bot on the table, with its own roster. The table is in none of the ordinary modes' arena lists, so the ordinary game is untouched by it (`carom.test.ts` "isolation from the ordinary game"); not online or on the training range for now. In the sim the rules belong to the arena (`ruleset`), so a match created on it plays them whatever started it.
+
+```
+   (P)‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾(P)          (P)  pocket (4 corners, 2 sides)
+    │            spawn            │           ○  light ball (ivory)    ●  heavy ball (charcoal)    ◉  the wild ball (red)
+    │    B                   B    │           B  bumper: kicks a ball on faster
+    │              ○ ○            │           ═  the wooden rail (the cushion)
+   (P)    ●      ○ ◉ ○      ●    (P)          felt everywhere; feeders in the east and west rails
+    │              ○ ○            │
+    │    B                   B    │
+    │            spawn            │
+   (P)___________________________(P)
+```
+
+- **Only impacts hurt.** A direct hit of an ability lands and carries what it carries (a shove, a status) but deals `rules.carom.directDamage` (0) of its damage; a slam, a ball's ram, a blast deal all of theirs. Every ability is a cue.
+- **Damage does not kill; a pocket does.** Health still goes down, to 0 at the least, and the less a champion has, the further a shove carries them: up to `1 + knockbackGrowth` (2.5×) at none, like a fighting game's damage percent. **A pocket is a hole down to the abyss**, with the fall rules of the old destructible floor (ADR 0004): a body shoved across its mouth falls the moment it crosses it; one that walks in falls too; a pull, a charge, a scurry or a roll passes over it and only where it ends counts; a leap that lands in it falls. A fall is out of the round, credited to whoever moved the body (a shove or pull that ended that tick included). A companion on its own legs keeps to the lip; one knocked in is killed. Bots steer clear of the mouths.
+- **The balls** (`ObstacleDef` `ball`, `rules.carom.balls`): moved by whatever moves a crate, and by any blow at all at `cueSpeed` (14 m/s) at the least, a basic attack that pushes no crate included. They do not break, roll far on the felt, bounce off cushions and obstacles, and knock each other on by their masses (light 0.4, heavy 1.2: a light one off a heavy one comes back). Faster than their `hitSpeed` they ram the first enemy of whoever moved them, with damage and a shove that grow with their speed (up to 30 m/s, `maxSpeed`). A body thrown into a ball is no slam: the ball takes the body's speed on and the body flies on, unstunned and unhurt (a bowling ball; `knockBall`, combat.ts). A ball that rolls into a pocket is potted: `ballEnergy` (15) to whoever moved it last. A bumper kicks a ball out 8.5 m/s faster than it came, and a body twice as far as elsewhere (`bumperScale`). Speeds, rams and frictions were doubled together on 1 December 2026 (everything on the table about twice as fast and as far), then the speeds taken down by about 15%.
+- **The wild ball** (`balls.wild`), in the middle of the rack: no friction, and every bounce (off a cushion, an obstacle, a body, another ball) makes it 12% faster; knocking another ball on costs it nothing. It rams either side, and only a pocket stops it.
+- **Feeders** (`LayoutConfig.feeders`, `rules.carom.feed`): four chutes in the east and west cushions, either side of the side pockets. A potted ball comes back `ballRespawn` (4 s) later out of one of them (drawn by the sim's rng): its chute warns for 1 s (arrows on the felt the way it will shoot), then the ball comes in at 17 m/s, nobody's, and rams whoever is in its way.
+- **A square of felt** (12.5 m to each cushion, 25 m across: much smaller than the round arenas; spawns at `z = ±9.3`); pockets in the four corners and in the middle of the east and west cushions, placed so that a body pinned in a corner or against the middle of a side cushion is over one. The rack in the middle (a heavy ball, six light ones round it), a heavy ball before each side pocket, four bumpers between the middle and the corners.
+- **The spot in the middle** (the layout's dais, 3 m): the safest ground on the table. On it a champion is shoved `rules.carom.anchor` (0.6) of the distance, and the one team standing on it alone charges energy (`rules.energy.center`, as on any dais). The rack stands on it when a round starts.
+- **Feel.** *Hitstop* (`rules.carom.hitstop`, `MatchState.hitstop`): the whole table freezes for a moment on a big impact, in the sim, so it is the same online: 0.14 s when a champion falls into a pocket, 0.07 s when one is slammed, 0.03–0.09 s when a ball rams one (by its speed, none below 8 m/s); presses made meanwhile wait in the buffer, and the camera kicks as it starts. Ball impacts carry their speed (`ballClack`, `ballCushion`): billiard sounds (`ball_clack`, `ball_cushion`, `ball_pocket`) louder, sparks bigger and the camera shaking the harder the knock. Fading *trails* behind fast balls and thrown bodies (`Trails.ts`).
+- **Aim lines** (`AimLines.ts`, from the sim's read-only forecasts in `preview.ts`), for the viewer only: where the basic attack would send whatever it reaches as aimed now: an enemy thrown (`shoveOutcome`), a ball rolled off the cushions and bumpers (`ballPath`); red, pulsing, with a ring where that ends in a pocket, gold into a wall or onto an enemy. While Bank Shot is ready, its path off the cushions (`shotPath`). (The slam cue was taken out of the ordinary game on 30 November 2026; on the table the line is the game.)
+- **Momentum** (`knock`): a champion on its way (a roll, a charge, a scurry) is not stopped by a shove: the shove bends its way and it goes on at its speed. One still spinning up is thrown, and spins on where it lands.
+- **Directional influence** (`rules.carom.di`, `steer` in combat.ts): a champion being shoved bends its flight toward the way its player holds, up to 20° off the line it was thrown along (turning up to 240°/s). A shove toward a pocket can be steered off its mouth; bots do it by walking away from pockets.
+- **A shove does not break a wind-up** on the table (`knock`, `pull`): the blow goes off from wherever it carried the caster. A stun still does.
+- **No orb and no shards**: the balls are what is fought over, and energy comes from impacts, pots and the spot.
+- **Its own roster**: Cue and Rail, and only they (§3 "Cue and Rail"). An online player who picked someone else plays the table's roster.
+- **Sudden death comes at 25 s and widens the pockets** (`pocketGrowth`: from `startAt` 25 s, 0.06 m/s, up to 1.2 m wider) in place of the zone, which never closes here.
+- Bots play it as a brawl, with one thing taught: the shove forecast (`shoveOutcome().pocket`, `wallBehind`) counts a pocket as a payoff, so they shove toward pockets as they shove toward walls. They do not aim balls.
+- **What to test**: is it fun in its first 30 s, before any ability matters (the break, a body knocked into a ball)? Do people bank shots on purpose? If the answer is no, kits will not save it; if yes, the next step is kits built for it (how a fighter changes the physics) rather than for damage.
 
 ### Readability rules
 
@@ -733,6 +765,34 @@ Art. **Design B, the owner's pick of two** (30 November 2026; both concepts are 
 
 Training target: 300 HP, no abilities, not pickable.
 
+### Cue and Rail: the Carom table's mannequins
+
+Two prototype champions made for the Carom table (§2.7, ADR 0019) and picked only there (`Champion.ruleset: "carom"`, `rosterFor`): the table is played by them alone, and they by no other arena. Mannequins: no art, no voice, no model (the training dummy's body in their colour, line icons, an emblem for a tile). Their blows deal no damage (only impacts hurt on the table); what each button does is move something. Numbers are first guesses, in their content files. Tests: `packages/sim/src/caromKits.test.ts`.
+
+**Four buttons, not six** (1 December 2026): the cue on LMB, a signature on RMB, a move on Space, the ultimate on R. The cue and the table are the game; a kit only adds to them, and the champions also differ by their body (weight, speed) and the shape of their cue. Shift is still the EX of a button that has one.
+
+**The cue** (`cueStrike`, `strike.ts`), both champions' LMB: **hold to charge, let go to strike.** From 0.1 s of holding it grows to full at 0.9 s; it strikes along a line (or a fan of lines), each hitting the first ball or enemy within its width (anything solid stops it): the enemy shoved along it, the ball sent along it, both as hard as it was charged. While charging the champion walks slower; starting another ability drops the charge, so does a stun. The aim line shows the cue's line growing with the charge, and where its first target would go. Bots charge it the more the further the enemy is, and fully when a full strike would throw them into a wall or a pocket.
+
+**Cue** (180 HP, 7.6 m/s, weight 1.35), the striker:
+
+| Key | Ability | What it does |
+|---|---|---|
+| LMB | **Cue** | One line, 4 → 7 m long: shove 2 → 7 m, a ball 10 → 26 m/s |
+| RMB | **Bank Shot** | A shot (26 m/s, 32 m) that bounces off walls up to 2 times (`ProjectileSpec.ricochet`), +3 m knockback per bounce (4 → 7 → 10 m); a ball it hits goes on at 19 m/s. EX **Trick Shot**: 4 bounces, through up to 3 balls or bodies |
+| Space | **Roll** | Spins 0.25 s, rolls up to 16 m toward the cursor whatever the walls, bouncing off them up to 2 times (`RollAbility.bounces`), through balls (a pinned one it comes off); the first enemy: knockback 6 m. Passes over pockets. A shove only bends it (momentum, §2.7) |
+| R | **Break** | 0.4 s, nova 8 m: balls at 26 m/s, enemies knockback 8 m |
+
+**Rail** (200 HP, 7.2 m/s, weight 1.6), the builder:
+
+| Key | Ability | What it does |
+|---|---|---|
+| LMB | **Fan Strike** | Three lines 18° apart, 3 → 5 m long: shove 1.5 → 5 m, a ball 9 → 20 m/s |
+| RMB | **Rail Wall** | A raised wall 6 m for 4 s, up to 10 m away: balls and Bank Shots bounce off it, bodies slam; it seals a pocket. EX **Spring Rail** (`WallAbility.springy`): bodies bounce off it as off a bumper, balls come off faster, a shot is turned back and becomes his |
+| Space | **Vault** | Leap 10 m over pockets (landing: 2 m shove within 2.5 m); landing in one is a fall |
+| R | **Tilt** | 0.6 s telegraph (chevrons down the line of aim), then for 3 s everything on the ground slides that way at 4.4 m/s, him included, and the balls roll downhill (`tilt`, `MatchState.tilt`) |
+
+Cut from the first kits on 1 December 2026, with their ability kinds: Kick (the charged cue does its job), Cue Ball, Grip (telekinesis on balls) and Bumper Post. Bots play the kits by ability kind, plus the cue's charge and Tilt toward the pocket an enemy stands near (when the bot is not nearer one that way).
+
 ### Character design guide
 
 Rules for inventing a champion. How one is drawn (line, palettes, portraits, icons) is in [`ART_STYLE.md`](ART_STYLE.md).
@@ -824,7 +884,8 @@ Bots and the arena: a bot walks round what it cannot shoot down: stone and concr
 | `units.ts` | Champion timers, movement, casting, channelling, collisions |
 | `projectiles.ts` | Projectiles, delayed ground effects, lingering hazard zones |
 | `companions.ts` | Companions: summoning, their commands (sentry, pounce, roll, gravity well), leaving |
-| `obstacles.ts` | Raised walls and Colosseums running out, crates |
+| `obstacles.ts` | Raised walls and Colosseums running out, crates, the Carom table's balls |
+| `carom.ts` | The Carom table's pockets (where, how wide, the lip) and how far a shove carries a hurt champion (ADR 0019) |
 | `floor.ts` | The floor's tile grid (what surfaces are painted on) and the arena wall as geometry |
 | `surfaces.ts` | A layout's surfaces, bumpers, portals and jump pads; which layout is on |
 | `hazards.ts` | Orb, sudden death (the zone), a layout's rifts |
