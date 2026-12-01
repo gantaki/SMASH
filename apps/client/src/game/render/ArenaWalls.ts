@@ -1,0 +1,120 @@
+// A wall that cuts sight, as the Forge and the Frost Gates draw it (arenaLook.ts; the Stone Arena's is IvyWall.ts).
+// An anvil wall: basalt bound in iron on an iron footing, a row of iron teeth along its steel cap, and a line of
+// embers along its foot. An ice wall: sawn blocks of ice out of a snow bank, snow lying on top, icicles under the snow's
+// edge. Both are built along x, `width` long and `depth` thick, standing on y = 0.
+
+import * as THREE from "three";
+import { arenaTexture, hash } from "./arenaLook.ts";
+import { G, basic } from "./gfx.ts";
+import { toon } from "./toon.ts";
+
+/** A wall's drawing covers this many meters each way: five courses of blocks, each a little under half a meter. */
+export const MASONRY_TILE = 2.4;
+
+/** A box whose faces carry a texture laid in meters: `tile` meters to one repeat, courses level on every face. */
+export function masonryBox(w: number, h: number, d: number, tile = MASONRY_TILE): THREE.BoxGeometry {
+  const g = new THREE.BoxGeometry(w, h, d);
+  const uv = g.getAttribute("uv");
+  // BoxGeometry's faces come in the order +x, -x, +y, -y, +z, -z, four vertices each.
+  const size: [number, number][] = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let face = 0; face < 6; face++) {
+    const [fw, fh] = size[face]!;
+    for (let i = face * 4; i < face * 4 + 4; i++) uv.setXY(i, (uv.getX(i) * fw) / tile, (uv.getY(i) * fh) / tile);
+  }
+  return g;
+}
+
+/** Adds a solid, shadowed part to `g` at height `y`. */
+function solid(g: THREE.Group, geometry: THREE.BufferGeometry, material: THREE.Material, y: number): THREE.Mesh {
+  const m = new THREE.Mesh(geometry, material);
+  m.position.y = y;
+  m.castShadow = m.receiveShadow = true;
+  g.add(m);
+  return m;
+}
+
+const IRON = 0x3d3735;
+/** The cap is worn steel, lighter than the floor: a dark top on a floor reads as a hole (ART_STYLE §8). */
+const STEEL = 0x96918f;
+const TOOTH = 0x5a5352;
+const EMBER = 0xff7a2b;
+/** A tooth is this wide at its foot and this tall; one stands about every this many meters. */
+const TOOTH_SIZE = [0.3, 0.52] as const;
+const TOOTH_STEP = 0.72;
+
+/** Builds an anvil wall into `g` and returns the material of its stone. */
+export function buildAnvilWall(g: THREE.Group, width: number, depth: number, height: number): THREE.MeshToonMaterial {
+  const iron = toon(IRON);
+  const stone = toon(0xffffff, arenaTexture("basalt", THREE.RepeatWrapping));
+  solid(g, new THREE.BoxGeometry(width + 0.34, 0.3, depth + 0.34), iron, 0.15);
+  solid(g, masonryBox(width, height, depth), stone, height / 2);
+  solid(g, new THREE.BoxGeometry(width + 0.24, 0.18, depth + 0.26), toon(STEEL), height + 0.09);
+  // Teeth along the cap: square pyramids, their edges to the wall's faces.
+  const count = Math.max(3, Math.round(width / TOOTH_STEP));
+  const teeth = new THREE.InstancedMesh(new THREE.ConeGeometry(TOOTH_SIZE[0], TOOTH_SIZE[1], 4), toon(TOOTH), count);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < count; i++) {
+    dummy.position.set(-width / 2 + ((i + 0.5) * width) / count, height + 0.18 + TOOTH_SIZE[1] / 2, 0);
+    dummy.rotation.y = Math.PI / 4;
+    dummy.updateMatrix();
+    teeth.setMatrixAt(i, dummy.matrix);
+  }
+  teeth.instanceMatrix.needsUpdate = true;
+  teeth.castShadow = true;
+  g.add(teeth);
+  // A seam of embers along the foot of each face: the wall is lit from under, as if the floor beneath it were hot.
+  const ember = basic(EMBER);
+  for (const side of [1, -1]) {
+    const seam = new THREE.Mesh(G.box, ember);
+    seam.scale.set(width * 0.94, 0.07, 0.05);
+    seam.position.set(0, 0.36, side * (depth / 2 + 0.02));
+    g.add(seam);
+  }
+  return stone;
+}
+
+const SNOW = 0xf2f6fa;
+const ICICLE = 0xdff4ff;
+/** Ice takes a little light of its own, so a wall of it does not go grey in the shade. */
+const ICE_GLOW = 0x2f6fa8;
+const ICICLE_STEP = 0.42;
+
+/** Builds an ice wall into `g` and returns the material of its ice. `seed` decides how its snow lies. */
+export function buildIceWall(g: THREE.Group, width: number, depth: number, height: number, seed: number): THREE.MeshToonMaterial {
+  const rnd = (i: number): number => hash(seed * 9.1 + i * 1.7);
+  const snow = toon(SNOW);
+  const ice = toon(0xffffff, arenaTexture("ice-wall", THREE.RepeatWrapping));
+  ice.emissive.set(ICE_GLOW);
+  ice.emissiveIntensity = 0.22;
+  // A bank of snow blown against its foot.
+  solid(g, new THREE.BoxGeometry(width + 0.5, 0.2, depth + 0.7), snow, 0.1);
+  solid(g, masonryBox(width, height, depth), ice, height / 2);
+  // Snow on top, in slabs of uneven thickness.
+  const slabs = Math.max(2, Math.round(width / 1.5));
+  const length = (width + 0.2) / slabs;
+  for (let i = 0; i < slabs; i++) {
+    const h = 0.18 + rnd(i) * 0.16;
+    const slab = solid(g, new THREE.BoxGeometry(length - 0.02, h, depth + 0.22 + rnd(i + 20) * 0.1), snow, height + h / 2);
+    slab.position.x = -width / 2 - 0.1 + (i + 0.5) * length;
+  }
+  // Icicles under the snow's edge on both faces, long and short.
+  const count = Math.max(2, Math.round(width / ICICLE_STEP));
+  const icicles = new THREE.InstancedMesh(new THREE.ConeGeometry(0.07, 1, 6), toon(ICICLE), count * 2);
+  const dummy = new THREE.Object3D();
+  let n = 0;
+  for (const side of [1, -1]) {
+    for (let i = 0; i < count; i++) {
+      const len = 0.22 + rnd(40 + n) * 0.5;
+      dummy.position.set(-width / 2 + ((i + 0.5) * width) / count + (rnd(80 + n) - 0.5) * 0.2, height - len / 2, side * (depth / 2 + 0.07));
+      // The cone's tip turned down.
+      dummy.rotation.set(Math.PI, 0, 0);
+      dummy.scale.set(1, len, 1);
+      dummy.updateMatrix();
+      icicles.setMatrixAt(n++, dummy.matrix);
+    }
+  }
+  icicles.instanceMatrix.needsUpdate = true;
+  icicles.castShadow = true;
+  g.add(icicles);
+  return ice;
+}

@@ -4,11 +4,10 @@
 
 import * as THREE from "three";
 import { arenaTexture, hash } from "./arenaLook.ts";
+import { masonryBox } from "./ArenaWalls.ts";
 import { ivyClump, ivyCurtain, ivyDrape, ivyTuft } from "./Ivy.ts";
 import { toon } from "./toon.ts";
 
-/** The masonry drawing covers this many meters each way: five courses of blocks, each a little under half a meter. */
-const MASONRY_TILE = 2.4;
 const MASONRY_TINT = 0xf2ece2;
 const FOOTING = 0x6b655d;
 const COPING = 0x9a9387;
@@ -19,19 +18,6 @@ const COPING_OVERHANG = 0.11;
 const FOOTING_HEIGHT = 0.35;
 /** Ivy hangs this far off the wall's face: clear of the coping's overhang. */
 const IVY_OFFSET = COPING_OVERHANG + 0.03;
-
-/** A box whose faces carry a texture laid in meters: `tile` meters to one repeat, courses level on every face. */
-function masonryBox(w: number, h: number, d: number, tile: number): THREE.BoxGeometry {
-  const g = new THREE.BoxGeometry(w, h, d);
-  const uv = g.getAttribute("uv");
-  // BoxGeometry's faces come in the order +x, -x, +y, -y, +z, -z, four vertices each.
-  const size: [number, number][] = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
-  for (let face = 0; face < 6; face++) {
-    const [fw, fh] = size[face]!;
-    for (let i = face * 4; i < face * 4 + 4; i++) uv.setXY(i, (uv.getX(i) * fw) / tile, (uv.getY(i) * fh) / tile);
-  }
-  return g;
-}
 
 /**
  * Builds the wall into `g` and returns the material of its stone. `seed` (the wall's place in the layout) decides
@@ -52,7 +38,7 @@ export function buildIvyWall(g: THREE.Group, width: number, depth: number, heigh
 
   const stone = toon(MASONRY_TINT, arenaTexture("masonry", THREE.RepeatWrapping));
   solid(new THREE.BoxGeometry(width + 0.3, FOOTING_HEIGHT, depth + 0.3), toon(FOOTING), FOOTING_HEIGHT / 2);
-  solid(masonryBox(width, height, depth, MASONRY_TILE), stone, height / 2);
+  solid(masonryBox(width, height, depth), stone, height / 2);
   // Coping stones of slightly different thickness: the lit top a cel drawing shows brightest, and a broken line
   // against the floor instead of a ruled one.
   const stones = Math.max(2, Math.round(width / COPING_LENGTH));

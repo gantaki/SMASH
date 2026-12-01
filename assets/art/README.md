@@ -184,6 +184,10 @@ Drawings an arena's look uses as textures (`apps/client/src/game/render/arenaLoo
 | File | What | Format |
 |---|---|---|
 | `arena/floor-garden.webp` | The Stone Arena's paving, the whole floor from above | 2048×2048, opaque, WebP quality 82; laid from wall to wall (36 m), so the rings must be centred |
+| `arena/floor-forge.webp` | The Forge's floor: dark slate laid as a radial star, three bands of riveted iron | 2048×2048, opaque, WebP quality 82; laid over the hexagon out to its corners (41.6 m) |
+| `arena/floor-frost.webp` | The Frost Gates' floor: lake ice over old paving, blown snow toward the edges | 2048×2048, opaque, WebP quality 84; laid over the octagon out to its corners (41.1 m) |
+| `arena/basalt.webp` | Basalt blocks bound with two riveted iron straps (the Forge's anvil walls), repeats both ways | 512×512, opaque |
+| `arena/ice-wall.webp` | Sawn blocks of frosted ice (the Frost Gates' walls), repeats both ways | 512×512, opaque |
 | `arena/masonry.webp` | Dressed stone blocks of a sight-cutting wall, repeats both ways | 512×512, opaque; five courses to a tile, a tile is 2.4 m |
 | `arena/ivy-curtain.webp` | Ivy hanging from the top edge, repeats sideways (mirrored at each seam) | 1152×768, transparent |
 | `arena/ivy-drape.webp` | One cascade of ivy, isolated | 768×1152, transparent |
@@ -210,6 +214,11 @@ then the subject. What each subject has to say, or the result cannot be used:
   can be repeated side by side"; the drape and the clump "isolated: empty transparent margin"; the fence "top rail
   and bottom rail both running off the left and right edges at exactly the same heights … symmetric left to right";
   the masonry "continues off every edge so the texture repeats".
+  The Forge's floor: "charcoal blue-grey slate … #77726f, #6b6767 and #5f5c60; the iron bands darker (#443e3c) with
+  dull rust-brown edges (#6e4d3a) and round rivets" and "Completely unlit cold stone and iron: no glow, no lava, no
+  fire, no embers, no red, no orange" (orange on the floor is a rift's; the fire is drawn by the game). The Frost
+  Gates' floor: "pale blue-white ice … #d3e8f3, #bddbed and #a8cee6 … Under the ice, very faint, the concentric rings
+  and radial joints of an old stone paving show through", "Light, cold and calm: nothing dark, nothing saturated".
 - **Big shapes**: "big readable leaves, not tiny noise", "bars are thick and readable, not hair-thin".
 - **The floor's scale and centre**: "Many concentric rings of paving, perfectly circular and centred exactly on the
   centre of the square image; the rings continue past all four edges (the picture is cropped inside the arena: no

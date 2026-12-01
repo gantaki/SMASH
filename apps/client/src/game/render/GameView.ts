@@ -35,6 +35,7 @@ import { SpineFx } from "./SpineFx.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
 import { charactersLoaded, preloadCharacters } from "./characters.ts";
+import { lookOf } from "./arenaLook.ts";
 import { World } from "./World.ts";
 import { ZOOM_CAM, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
 import { CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
@@ -154,12 +155,14 @@ export class GameView {
     this.renderer.toneMappingExposure = 0.92;
 
     const scene = this.scene;
-    scene.background = new THREE.Color(0x160e0a);
-    scene.fog = new THREE.Fog(0x160e0a, 40, 78);
-    const hemi = new THREE.HemisphereLight(0xfff0dc, 0x3a2416, 1.25);
+    // The light is the arena's own (arenaLook.ts): warm dusk on the Stone Arena, firelight in the Forge, cold day on ice.
+    const air = lookOf(state).ambience;
+    scene.background = new THREE.Color(air.background);
+    scene.fog = new THREE.Fog(air.background, 40, 78);
+    const hemi = new THREE.HemisphereLight(air.sky, air.ground, air.skyIntensity);
     scene.add(hemi);
     setInkAmbient(hemi);
-    const sun = new THREE.DirectionalLight(0xffdcb0, 2.5);
+    const sun = new THREE.DirectionalLight(air.sun, air.sunIntensity);
     sun.position.set(-14, 30, 12);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);

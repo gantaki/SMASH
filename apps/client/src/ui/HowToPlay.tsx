@@ -95,8 +95,8 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
             From {sd.startAt} s sudden death begins: the safe zone shrinks, and whoever is outside it takes damage.
           </li>
           <li>
-            The Forge: fire rifts ring the orb. Each glows for {rules.rifts.cycle.warn} s, then erupts and burns everyone standing on
-            it. They erupt in turn for the whole match: shove your foe into one, or slam them into the pillar behind it.
+            The Forge: troughs of fire run out from the orb like spokes. Each glows for {rules.rifts.cycle.warn} s, then erupts and
+            burns everyone standing on it. They erupt in turn for the whole match: shove your foe across one into the anvil wall along it.
           </li>
           <li>
             Knocked back into a wall, an obstacle or a companion lying as cover, a fighter is slammed: stunned for{" "}

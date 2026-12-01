@@ -8,8 +8,8 @@
 import * as THREE from "three";
 import type { ArenaShape, SurfaceKind } from "@smash/content";
 import { arenaOf, arenaShape, floorTiles, layoutIdOf, spikedWall, surfaceOfTile, tileFlow, wallCorners, wallInradius, wallReach, type FloorTile, type LayoutId, type MatchState } from "@smash/sim";
-import { arenaArtUrl, hash, lookOf, type ArenaArtId } from "./arenaLook.ts";
-import { G, TAU, rand } from "./gfx.ts";
+import { arenaArtUrl, hash, lookOf, type ArenaArtId, type ArenaLook } from "./arenaLook.ts";
+import { G, TAU, basic, canvasTexture, rand } from "./gfx.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 import { clockRadius, runeBand } from "./OrbClock.ts";
 import { buildFence } from "./Rim.ts";
@@ -28,6 +28,18 @@ const RIM_BLOCKS = 72;
 const RIM_STONE = 0x6a5848;
 /** The same wall round an arena of ice: frozen grey-blue stone. */
 const RIM_FROZEN = 0x56697a;
+/** The same wall round a foundry: soot-dark basalt, iron teeth on it, taller. */
+const RIM_FORGED = 0x554c4a;
+const RIM_IRON = 0x3f3836;
+/** A wall's blocks are of two heights, turn about. */
+const RIM_HEIGHTS = [0.85, 1.25] as const;
+const RIM_FORGED_HEIGHTS = [0.95, 1.35] as const;
+const RIM_SNOW = 0xf2f6fa;
+/** A pier stands this tall on each corner of a dressed wall, under its brazier or its crystal. */
+const CORNER_PIER = 1.7;
+const BRAZIER_GLOW = 0xff8a3a;
+const CRYSTAL = 0xbfe6ff;
+const CRYSTAL_GLOW = 0x4aa8ff;
 /** A polygonal wall's blocks are about this long. */
 const RIM_BLOCK = 1.6;
 /** Icicles along a spiked wall: how far apart, how long and thick, and the two heights they jut out at. */
@@ -212,6 +224,19 @@ function toGeometry(b: Buffers): THREE.BufferGeometry {
   return g;
 }
 
+/** A soft round glow for a lantern's or a crystal's halo. */
+export function glowTexture(): THREE.CanvasTexture {
+  return canvasTexture(64, 64, (g, w) => {
+    const m = w / 2;
+    const grd = g.createRadialGradient(m, m, 0, m, m, m);
+    grd.addColorStop(0, "rgba(255,255,255,1)");
+    grd.addColorStop(0.35, "rgba(255,255,255,.35)");
+    grd.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = grd;
+    g.fillRect(0, 0, w, w);
+  });
+}
+
 const emptyBuffers = (): Buffers => ({ pos: [], normal: [], uv: [], color: [], index: [] });
 
 /** Traces a tile's outline on the floor canvas. */
@@ -274,27 +299,97 @@ function pavingImage(id: ArenaArtId, ready: () => void): HTMLImageElement {
 }
 
 /**
- * A painted paving: the look's drawing of the whole floor from above, laid from wall to wall, greyed a little toward
- * the arena's stone and darkened toward the wall like the plain slabs, so the middle of the floor is its lightest
- * part and the champions, telegraphs and rifts still stand out on it (ART_STYLE §8).
+ * A painted paving: the look's drawing of the whole floor from above, laid from wall to wall, some of its colour
+ * taken out (`pavingMute`) and darkened toward the wall like the plain slabs (`pavingEdge`), so the middle of the
+ * floor is its lightest part and the champions, telegraphs and rifts still stand out on it (ART_STYLE §8).
  */
-function paintPaving(g: CanvasRenderingContext2D, S: number, img: HTMLImageElement): void {
+function paintPaving(g: CanvasRenderingContext2D, S: number, img: HTMLImageElement, look: ArenaLook): void {
   const m = S / 2;
   g.drawImage(img, 0, 0, S, S);
   g.save();
-  g.globalCompositeOperation = "saturation";
-  g.fillStyle = "rgba(128,128,128,.3)";
-  g.fillRect(0, 0, S, S);
-  g.globalCompositeOperation = "source-over";
-  g.fillStyle = "rgba(170,162,148,.12)";
-  g.fillRect(0, 0, S, S);
+  if (look.pavingMute > 0) {
+    g.globalCompositeOperation = "saturation";
+    g.fillStyle = `rgba(128,128,128,${look.pavingMute})`;
+    g.fillRect(0, 0, S, S);
+  }
+  if (look.pavingWash) {
+    g.globalCompositeOperation = "source-over";
+    g.fillStyle = look.pavingWash;
+    g.fillRect(0, 0, S, S);
+  }
   g.globalCompositeOperation = "multiply";
   const grd = g.createRadialGradient(m, m, 0, m, m, m);
   grd.addColorStop(0, "#ffffff");
-  grd.addColorStop(0.6, "#f4eee6");
-  grd.addColorStop(1, "#c4b6a6");
+  grd.addColorStop(0.6, "#f6f3ef");
+  grd.addColorStop(1, look.pavingEdge);
   g.fillStyle = grd;
   g.fillRect(0, 0, S, S);
+  g.restore();
+}
+
+/** How wide a trough's iron frame is drawn each side of the crack, and how far apart its rivets sit (meters). */
+const TROUGH_FRAME = 1.05;
+const TROUGH_RIVETS = 0.9;
+
+/**
+ * The troughs a look's rifts run in: a band of dark iron plate along each one, with a paler worn lip and a row of
+ * rivets down both sides. The crack and its fire are drawn over it (Hazards.ts); this is the floor round them, so
+ * a rift at rest reads as a channel built into the foundry and not as a crack that happens to be there.
+ */
+function paintTroughs(g: CanvasRenderingContext2D, state: MatchState, k: number, m: number): void {
+  const px = (p: { x: number; z: number }): [number, number] => [m + p.x * k, m - p.z * k];
+  g.save();
+  g.lineCap = "round";
+  g.lineJoin = "round";
+  for (const rift of state.rifts) {
+    const trace = () => {
+      g.beginPath();
+      rift.points.forEach((p, i) => (i ? g.lineTo(...px(p)) : g.moveTo(...px(p))));
+    };
+    trace();
+    g.strokeStyle = "rgba(34,26,24,.9)";
+    g.lineWidth = (TROUGH_FRAME * 2 + 0.16) * k;
+    g.stroke();
+    trace();
+    g.strokeStyle = "#5b524f";
+    g.lineWidth = TROUGH_FRAME * 2 * k;
+    g.stroke();
+    trace();
+    g.strokeStyle = "rgba(150,138,130,.5)";
+    g.lineWidth = (TROUGH_FRAME * 2 - 0.3) * k;
+    g.stroke();
+    trace();
+    g.strokeStyle = "#4a4240";
+    g.lineWidth = (TROUGH_FRAME * 2 - 0.42) * k;
+    g.stroke();
+    // The channel itself, dark where the crack will open.
+    trace();
+    g.strokeStyle = "#2a2120";
+    g.lineWidth = 0.7 * k;
+    g.stroke();
+    // Rivets down both sides.
+    for (let i = 0; i + 1 < rift.points.length; i++) {
+      const a = rift.points[i]!;
+      const b = rift.points[i + 1]!;
+      const l = Math.hypot(b.x - a.x, b.z - a.z);
+      const n = Math.max(1, Math.round(l / TROUGH_RIVETS));
+      for (let j = 0; j < n; j++) {
+        const t = (j + 0.5) / n;
+        for (const side of [-1, 1]) {
+          const off = side * (TROUGH_FRAME - 0.3);
+          const [x, y] = px({ x: a.x + (b.x - a.x) * t + (-(b.z - a.z) / l) * off, z: a.z + (b.z - a.z) * t + ((b.x - a.x) / l) * off });
+          g.fillStyle = "rgba(28,20,18,.85)";
+          g.beginPath();
+          g.arc(x + 0.6, y + 0.6, 0.085 * k, 0, TAU);
+          g.fill();
+          g.fillStyle = "#8a7f79";
+          g.beginPath();
+          g.arc(x, y, 0.07 * k, 0, TAU);
+          g.fill();
+        }
+      }
+    }
+  }
   g.restore();
 }
 
@@ -457,12 +552,14 @@ function paintSurfaces(g: CanvasRenderingContext2D, state: MatchState, k: number
   });
 }
 
+const DAIS_SANDSTONE = ["#c2b496", "#b3a486", "#a29275"] as const;
+
 /**
  * The orb's dais, where the layout has one: a single piece of paler, finer stone laid over the paving in the middle.
  * Big flagstones round a centre slab, a plain band near the edge where the orb's clock carves its runes
  * (OrbClock.ts), and a heavy edge.
  */
-function paintDais(g: CanvasRenderingContext2D, state: MatchState, k: number, m: number): void {
+function paintDais(g: CanvasRenderingContext2D, state: MatchState, k: number, m: number, tones: readonly [string, string, string] = DAIS_SANDSTONE): void {
   const R = clockRadius(state);
   if (R === null) return;
   const px = (r: number) => r * k;
@@ -473,9 +570,9 @@ function paintDais(g: CanvasRenderingContext2D, state: MatchState, k: number, m:
   g.save();
   ring(R);
   const grd = g.createRadialGradient(m, m, 0, m, m, px(R));
-  grd.addColorStop(0, "#c2b496");
-  grd.addColorStop(0.7, "#b3a486");
-  grd.addColorStop(1, "#a29275");
+  grd.addColorStop(0, tones[0]);
+  grd.addColorStop(0.7, tones[1]);
+  grd.addColorStop(1, tones[2]);
   g.fillStyle = grd;
   g.fill();
   g.clip();
@@ -525,10 +622,14 @@ export class Floor {
   private readonly reach: number;
   /** The look's painting of the paving, where it has one (drawn once it has loaded; the plain slabs until then). */
   private readonly paving: HTMLImageElement | null;
+  private readonly look: ArenaLook;
+  /** Where the wall's braziers burn: the world lights their fires (it owns the particles). */
+  readonly braziers: { x: number; y: number; z: number }[] = [];
 
   constructor(state: MatchState) {
     const shape = arenaShape(state);
     const look = lookOf(state);
+    this.look = look;
     this.reach = wallReach(shape);
     const b = emptyBuffers();
     if (shape.kind === "circle") for (const t of floorTiles) addTile(b, t, 0, 0, this.reach);
@@ -555,7 +656,7 @@ export class Floor {
     this.group.add(mesh);
 
     const dummy = new THREE.Object3D();
-    if (look.rim === "fence" && shape.kind === "circle") this.group.add(buildFence(shape.radius, look.ivy));
+    if (look.rim === "fence" && shape.kind === "circle") this.group.add(buildFence(shape.radius, look.walls === "ivy"));
     else this.addBlocks(state, shape, dummy);
     this.addIcicles(state, shape, dummy);
   }
@@ -588,12 +689,16 @@ export class Floor {
         }
       }
     }
-    // The arena's own floor, whichever layout is on when the wall is built (the training range opens on the lab).
-    const frozen = arenaOf(state).floor === "ice";
-    const rim = new THREE.InstancedMesh(G.box, toon(frozen ? RIM_FROZEN : RIM_STONE), blocks.length);
+    const style = this.look.rim;
+    // Without a look of its own, a wall round a floor of ice is frozen stone.
+    const stone = style === "forged" ? RIM_FORGED : style === "frozen" || arenaOf(state).floor === "ice" ? RIM_FROZEN : RIM_STONE;
+    const heights = style === "forged" ? RIM_FORGED_HEIGHTS : RIM_HEIGHTS;
+    const ink = inkMaterial(ENV_INK);
+    const dressed = new THREE.Group();
+    const rim = new THREE.InstancedMesh(G.box, toon(stone), blocks.length);
     rim.castShadow = rim.receiveShadow = true;
     blocks.forEach((p, i) => {
-      const height = i % 2 ? 1.25 : 0.85;
+      const height = heights[i % 2]!;
       dummy.position.set(p.x, (height - FLOOR_DEPTH) / 2, p.z);
       dummy.rotation.set(0, p.angle, 0);
       dummy.scale.set(p.width * 1.02, height + FLOOR_DEPTH, 0.9);
@@ -601,8 +706,81 @@ export class Floor {
       rim.setMatrixAt(i, dummy.matrix);
     });
     rim.instanceMatrix.needsUpdate = true;
-    addInk(rim, inkMaterial(ENV_INK), true);
-    this.group.add(rim);
+    dressed.add(rim);
+
+    if (style === "forged") {
+      // An iron tooth on every taller block: the wall of a foundry bristles.
+      const tall = blocks.filter((_, i) => i % 2 === 1);
+      const teeth = new THREE.InstancedMesh(new THREE.ConeGeometry(0.34, 0.75, 4), toon(RIM_IRON), tall.length);
+      tall.forEach((p, i) => {
+        dummy.position.set(p.x, heights[1] + 0.37, p.z);
+        dummy.rotation.set(0, p.angle + Math.PI / 4, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        teeth.setMatrixAt(i, dummy.matrix);
+      });
+      teeth.instanceMatrix.needsUpdate = true;
+      teeth.castShadow = true;
+      dressed.add(teeth);
+    } else if (style === "frozen") {
+      // Snow lying on every block.
+      const snow = new THREE.InstancedMesh(G.box, toon(RIM_SNOW), blocks.length);
+      blocks.forEach((p, i) => {
+        const thick = 0.14 + hash(i * 3.3) * 0.12;
+        dummy.position.set(p.x, heights[i % 2]! + thick / 2, p.z);
+        dummy.rotation.set(0, p.angle, 0);
+        dummy.scale.set(p.width * 0.98, thick, 1);
+        dummy.updateMatrix();
+        snow.setMatrixAt(i, dummy.matrix);
+      });
+      snow.instanceMatrix.needsUpdate = true;
+      snow.receiveShadow = true;
+      dressed.add(snow);
+    }
+
+    // Something stands on every corner of a dressed wall: a brazier on a forged one, an ice crystal on a frozen one.
+    const corners = style === "forged" || style === "frozen" ? wallCorners(shape) : [];
+    const glow = corners.length ? new THREE.SpriteMaterial({ map: glowTexture(), color: style === "forged" ? BRAZIER_GLOW : CRYSTAL_GLOW, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }) : null;
+    for (const c of corners) {
+      const out = Math.hypot(c.x, c.z);
+      const x = (c.x / out) * (out + 0.55);
+      const z = (c.z / out) * (out + 0.55);
+      const corner = new THREE.Group();
+      corner.position.set(x, 0, z);
+      corner.rotation.y = Math.atan2(c.x, c.z);
+      const part = (geometry: THREE.BufferGeometry, material: THREE.Material, y: number, sx = 1, sy = 1, sz = 1) => {
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.y = y;
+        mesh.scale.set(sx, sy, sz);
+        mesh.castShadow = true;
+        corner.add(mesh);
+        return mesh;
+      };
+      part(G.box, toon(stone), (CORNER_PIER - FLOOR_DEPTH) / 2, 1.5, CORNER_PIER + FLOOR_DEPTH, 1.5);
+      let lit = CORNER_PIER;
+      if (style === "forged") {
+        part(G.box, toon(RIM_IRON), CORNER_PIER + 0.08, 1.7, 0.16, 1.7);
+        part(new THREE.CylinderGeometry(0.72, 0.42, 0.5, 12), toon(RIM_IRON), CORNER_PIER + 0.41);
+        const coal = part(G.circle, basic(0xff6a1c), CORNER_PIER + 0.67, 0.6, 1, 0.6);
+        coal.castShadow = false;
+        lit = CORNER_PIER + 0.7;
+        this.braziers.push({ x, y: lit, z });
+      } else {
+        part(G.box, toon(RIM_SNOW), CORNER_PIER + 0.1, 1.6, 0.2, 1.6);
+        const crystal = toon(CRYSTAL);
+        crystal.emissive.set(CRYSTAL_GLOW);
+        crystal.emissiveIntensity = 0.9;
+        part(G.oct, crystal, CORNER_PIER + 0.95, 0.42, 0.85, 0.42);
+        lit = CORNER_PIER + 0.95;
+      }
+      const halo = new THREE.Sprite(glow!);
+      halo.position.set(0, lit + 0.1, 0);
+      halo.scale.setScalar(style === "forged" ? 3.2 : 3.6);
+      corner.add(halo);
+      dressed.add(corner);
+    }
+    addInk(dressed, ink, true);
+    this.group.add(dressed);
   }
 
   /** A spiked wall: two staggered rows of icicles jutting in from its face (a slam into it hurts more). */
@@ -638,11 +816,12 @@ export class Floor {
     this.layout = layoutIdOf(state);
     const g = this.canvas.getContext("2d")!;
     const base = surfaceOfTile(state, -1);
-    if (base === "ice") paintIceSheet(g, TEXTURE_SIZE);
-    else if (this.paving?.complete && this.paving.naturalWidth > 0) paintPaving(g, TEXTURE_SIZE, this.paving);
+    if (this.paving?.complete && this.paving.naturalWidth > 0) paintPaving(g, TEXTURE_SIZE, this.paving, this.look);
+    else if (base === "ice") paintIceSheet(g, TEXTURE_SIZE);
     else paintBase(g, TEXTURE_SIZE, this.reach);
+    if (this.look.troughs) paintTroughs(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2);
     paintSurfaces(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2, base);
-    paintDais(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2);
+    paintDais(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2, this.look.dais);
     this.texture.needsUpdate = true;
   }
 

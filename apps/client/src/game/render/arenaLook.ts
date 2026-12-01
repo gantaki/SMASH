@@ -7,22 +7,132 @@ import type { ArenaId } from "@smash/content";
 import type { MatchState } from "@smash/sim";
 
 /** The drawings in assets/art/arena/ (recipe: assets/art/README.md, "Arena"); arenaLook.test.ts checks each is there. */
-export const ARENA_ART = ["floor-garden", "ivy-curtain", "ivy-drape", "ivy-clump", "fence-iron", "masonry"] as const;
+export const ARENA_ART = ["floor-garden", "floor-forge", "floor-frost", "ivy-curtain", "ivy-drape", "ivy-clump", "fence-iron", "masonry", "basalt", "ice-wall"] as const;
 export type ArenaArtId = (typeof ARENA_ART)[number];
+
+/** The light an arena stands in, and what lies round it: the sky, the stands across the chasm and the chasm itself. */
+export interface Ambience {
+  /** What is behind everything, and what the distance fades into. */
+  background: number;
+  sun: number;
+  sunIntensity: number;
+  /** The hemisphere light: from above, from below, and how strong. */
+  sky: number;
+  ground: number;
+  skyIntensity: number;
+  /** The stands' tiers across the chasm, nearest first: darker and greyer with distance. */
+  stands: readonly [number, number, number, number];
+  /** The chasm's rock from its lip down to the glow at the bottom, and the bottom itself from its middle out. */
+  abyssWall: readonly [string, string, string, string];
+  abyssFloor: readonly [string, string, string];
+  /** Fire in the braziers, hot to cool, the coals under it and the light it throws. */
+  fire: readonly [string, string];
+  coals: number;
+  fireLight: number;
+}
+
+/** What drifts in the air over the arena: sparks rising from below, or snow coming down. */
+export type Motes = "embers" | "snow";
 
 export interface ArenaLook {
   /** A painting of the whole floor seen from above, laid under the layout's surfaces; without one, the plain slabs. */
   paving?: ArenaArtId;
-  /** What stands on the arena wall: a ring of stone blocks, or an iron fence between stone piers on a low plinth. */
-  rim: "blocks" | "fence";
-  /** Walls that cut sight are old masonry grown over with ivy rather than cast slabs, and ivy hangs on the fence. */
-  ivy: boolean;
+  /**
+   * How a painted paving is laid: how much of its colour is taken out, a wash laid over it (to lift a dark drawing
+   * toward the value champions read on), and the tone it darkens to at the wall.
+   */
+  pavingMute: number;
+  pavingWash?: string;
+  pavingEdge: string;
+  /** The dais's dressed stone, from its middle to its edge, where it is not the sandstone. */
+  dais?: readonly [string, string, string];
+  /**
+   * What stands on the arena wall. `blocks`: a ring of stone blocks. `fence`: an iron fence between stone piers on a
+   * low plinth (round arenas). `forged`: dark blocks with iron teeth, a brazier on each corner. `frozen`: blocks under
+   * snow, an ice crystal on each corner.
+   */
+  rim: "blocks" | "fence" | "forged" | "frozen";
+  /**
+   * What a wall that cuts sight is built of. `slab`: cast concrete. `ivy`: old masonry grown over with ivy (it hangs
+   * on a fence too). `anvil`: basalt bound in iron, toothed, lit from under. `ice`: sawn ice under snow.
+   */
+  walls: "slab" | "ivy" | "anvil" | "ice";
+  /** A pillar's stone and the trim of its plinth and beam, where they are not the sandstone and dark wood. */
+  pillar?: { stone: number; trim: number };
+  /** Rifts run in iron-bound troughs painted into the floor. */
+  troughs?: boolean;
+  motes?: Motes;
+  ambience: Ambience;
 }
 
+/** Warm dusk over sun-baked stone, a glow far below: the Stone Arena's light, and what the others start from. */
+const DUSK: Ambience = {
+  background: 0x160e0a,
+  sun: 0xffdcb0,
+  sunIntensity: 2.5,
+  sky: 0xfff0dc,
+  ground: 0x3a2416,
+  skyIntensity: 1.25,
+  stands: [0x5a4a3e, 0x4e4036, 0x43372e, 0x392f28],
+  abyssWall: ["#1b110b", "#150906", "#34100a", "#6e260c"],
+  abyssFloor: ["#8a3410", "#551a08", "#260a04"],
+  fire: ["#ffb84d", "#bf1f05"],
+  coals: 0xff6a1c,
+  fireLight: 0xff8a3a,
+};
+
 export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
-  classic: { paving: "floor-garden", rim: "fence", ivy: true },
-  forge: { rim: "blocks", ivy: false },
-  frost: { rim: "blocks", ivy: false },
+  // An overgrown garden court.
+  classic: { paving: "floor-garden", pavingMute: 0.3, pavingEdge: "#c4b6a6", rim: "fence", walls: "ivy", ambience: DUSK },
+  // A foundry under the ground (Battlerite's Blackstone Arena by day): soot-dark stone and iron, lit by its own fire.
+  forge: {
+    paving: "floor-forge",
+    pavingMute: 0.15,
+    pavingWash: "rgba(214,200,190,.2)",
+    pavingEdge: "#c2b6b0",
+    dais: ["#bdb4ae", "#aaa19b", "#948c87"],
+    rim: "forged",
+    walls: "anvil",
+    pillar: { stone: 0x6b6464, trim: 0x3a3432 },
+    troughs: true,
+    motes: "embers",
+    ambience: {
+      ...DUSK,
+      background: 0x120807,
+      sun: 0xffc9a0,
+      sunIntensity: 2.3,
+      sky: 0xffe2cc,
+      ground: 0x3a1a10,
+      skyIntensity: 1.15,
+      stands: [0x4a3a36, 0x40312e, 0x362927, 0x2c2120],
+      abyssWall: ["#170b08", "#190806", "#4a1408", "#a8380c"],
+      abyssFloor: ["#c2500f", "#7a2208", "#2e0a04"],
+    },
+  },
+  // A frozen court on a mountain (Blackstone by night, under ice): blue-grey stone, snow, cold light from below.
+  frost: {
+    paving: "floor-frost",
+    pavingMute: 0,
+    pavingEdge: "#b9cfe2",
+    dais: ["#e6eef4", "#d6e2ec", "#bfd1df"],
+    rim: "frozen",
+    walls: "ice",
+    motes: "snow",
+    ambience: {
+      background: 0x0a1018,
+      sun: 0xe6efff,
+      sunIntensity: 2.3,
+      sky: 0xe8f2ff,
+      ground: 0x24364a,
+      skyIntensity: 1.3,
+      stands: [0x46525e, 0x3c4752, 0x323c46, 0x29323b],
+      abyssWall: ["#0d141c", "#0a1018", "#11304e", "#2a6a9e"],
+      abyssFloor: ["#3f8fc4", "#1c4a74", "#0a1a2c"],
+      fire: ["#d6f0ff", "#2f7fd6"],
+      coals: 0x9fd4ff,
+      fireLight: 0x6ab4ff,
+    },
+  },
 };
 
 /** The look of the arena a match is fought in (the training range's lab stands inside it and shares it). */

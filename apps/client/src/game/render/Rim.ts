@@ -4,9 +4,9 @@
 
 import * as THREE from "three";
 import { arenaTexture, hash } from "./arenaLook.ts";
-import { FLOOR_DEPTH } from "./Floor.ts";
+import { FLOOR_DEPTH, glowTexture } from "./Floor.ts";
 import { ivyClump, ivyDrape, ivyTuft } from "./Ivy.ts";
-import { G, TAU, canvasTexture } from "./gfx.ts";
+import { G, TAU } from "./gfx.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 
 /** Panels of fence all the way round; a pier stands between each two. */
@@ -39,18 +39,6 @@ const LANTERN_GLOW = 0xff9a3c;
  */
 const OVERGROWN: ReadonlySet<number> = new Set([1, 4, 5, 9, 12, 13, 16]);
 const overgrown = (i: number): boolean => OVERGROWN.has(i % (SECTIONS / 2));
-
-function glowTexture(): THREE.CanvasTexture {
-  return canvasTexture(64, 64, (g, w) => {
-    const m = w / 2;
-    const grd = g.createRadialGradient(m, m, 0, m, m, m);
-    grd.addColorStop(0, "rgba(255,255,255,1)");
-    grd.addColorStop(0.35, "rgba(255,255,255,.35)");
-    grd.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = grd;
-    g.fillRect(0, 0, w, w);
-  });
-}
 
 export function buildFence(radius: number, ivy: boolean): THREE.Group {
   const group = new THREE.Group();

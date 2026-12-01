@@ -241,6 +241,18 @@ describe("the Forge", () => {
     expect(s.state.rifts.every((r) => r.phase === "dormant")).toBe(true);
   });
 
+  it("is a hexagon with a flat side behind each spawn, not the round arena", () => {
+    const shape = arenas.forge.shape!;
+    expect(shape).toEqual({ kind: "polygon", sides: 6, apothem: expect.any(Number) });
+    // The grid of floor tiles lies inside its wall, all of it.
+    expect(shape.kind === "polygon" && shape.apothem).toBeGreaterThanOrEqual(arena.radius);
+    const s = scene("grakk", "forge");
+    for (const sp of arena.spawns) expect(wallDistance(shape, sp.x, sp.z).distance).toBeGreaterThan(5);
+    // Nothing of it stands where the Stone Arena has something of the same kind.
+    for (const o of arenas.forge.obstacles) expect(arenas.classic.obstacles.some((q) => q.kind === o.kind && Math.hypot(q.x - o.x, q.z - o.z) < 2), `${o.kind} at ${o.x},${o.z}`).toBe(false);
+    expect(s.state.obstacles.filter((o) => o.kind === "concrete")).toHaveLength(4);
+  });
+
   it("keeps the spawns, the ways to the orb and every structure clear of the fire", () => {
     const s = scene("grakk", "forge");
     const reach = rules.rifts.halfWidth + s.a.radius;
@@ -248,7 +260,18 @@ describe("the Forge", () => {
     for (const sp of arena.spawns) for (const side of [-1, 0, 1]) expect(clear(sp.x + (side * arena.spawnSpread) / 2, sp.z)).toBe(true);
     // Straight from a spawn and straight from a flank, all the way to the orb.
     for (let d = 0; d <= 12; d += 0.5) for (const [x, z] of [[0, d], [0, -d], [d, 0], [-d, 0]] as const) expect(clear(x, z), `${x}, ${z}`).toBe(true);
-    for (const o of s.state.obstacles) expect(s.state.rifts.every((r) => polylineDistance(r.points, o.x, o.z) > rules.rifts.halfWidth + o.radius), `${o.kind} at ${o.x},${o.z}`).toBe(true);
+    // A round structure by its radius; a wall by its outline, walked every 0.2 m (an anvil wall stands along a trough).
+    for (const o of s.state.obstacles) {
+      const round = o.kind === "stone" || o.kind === "crate";
+      const cos = Math.cos(o.rot);
+      const sin = Math.sin(o.rot);
+      const outline: [number, number][] = [];
+      if (!round) for (let t = -o.halfWidth; t <= o.halfWidth; t += 0.2) for (const d of [-o.halfDepth, o.halfDepth]) outline.push([o.x + cos * t - sin * d, o.z + sin * t + cos * d]);
+      for (const r of s.state.rifts) {
+        if (round) expect(polylineDistance(r.points, o.x, o.z), `${o.kind} at ${o.x},${o.z}`).toBeGreaterThan(rules.rifts.halfWidth + o.radius);
+        else for (const [x, z] of outline) expect(polylineDistance(r.points, x, z), `${o.kind} at ${o.x},${o.z}`).toBeGreaterThan(rules.rifts.halfWidth);
+      }
+    }
   });
 
   it("erupts in turn: opposite rifts together, the two pairs half a cycle apart", () => {
@@ -268,17 +291,21 @@ describe("the Forge", () => {
     expect(rest.some((id) => erupted.includes(id))).toBe(false);
   });
 
-  it("a body nailed to the pillar behind a rift is stunned on the rift's edge", () => {
+  it("a body shoved across a trough into the anvil wall along it is stunned on the trough's edge", () => {
     const s = scene("quill", "forge");
-    const pillar = s.state.obstacles.find((o) => o.kind === "stone" && o.x > 0 && o.z > 0)!;
-    const k = Math.SQRT1_2;
-    // Pyra stands on the rift, Quill on the orb's side of her; the pillar is right behind her.
-    place(s.b, 4.7, 4.7);
-    place(s.a, 4.7 - 2.2 * k, 4.7 - 2.2 * k, Math.PI / 4);
-    const rift = s.state.rifts.find((r) => polylineDistance(r.points, s.b.x, s.b.z) < 0.2)!;
+    const wall = s.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z > 0)!;
+    const rift = s.state.rifts.reduce((best, r) => (polylineDistance(r.points, wall.x, wall.z) < polylineDistance(best.points, wall.x, wall.z) ? r : best));
+    // The point of the trough beside the middle of the wall, and the way from it to the wall.
+    const beside = rift.points.reduce((best, p) => (Math.hypot(p.x - wall.x, p.z - wall.z) < Math.hypot(best.x - wall.x, best.z - wall.z) ? p : best));
+    const gap = Math.hypot(wall.x - beside.x, wall.z - beside.z);
+    const nx = (wall.x - beside.x) / gap;
+    const nz = (wall.z - beside.z) / gap;
+    // Pyra stands on the trough, Quill on the far side of her from the wall.
+    place(s.b, beside.x, beside.z);
+    place(s.a, beside.x - 2.2 * nx, beside.z - 2.2 * nz, Math.atan2(nx, nz));
     const erupting = 0.4 + 0.3 + cycle.erupt;
     Object.assign(rift, { phase: "erupt", time: erupting, total: erupting });
-    s.input.aim = { x: pillar.x, z: pillar.z };
+    s.input.aim = { x: wall.x, z: wall.z };
     s.input.press = ["secondary"];
     const ev = s.run(erupting);
     expect(of(ev, "slam")).toHaveLength(1);

@@ -4,7 +4,7 @@
 // Layouts are point-symmetric about the centre, so neither team is favoured (content.test.ts checks it).
 
 import { arena, rules } from "./arena.ts";
-import type { ArenaLayout, Vec2Data } from "./types.ts";
+import type { ArenaLayout, ObstacleDef, Vec2Data } from "./types.ts";
 
 /** The original arena: sandstone, six concrete walls with fog of war behind them, the orb in the open middle. */
 const classic: ArenaLayout = {
@@ -28,68 +28,105 @@ const classic: ArenaLayout = {
 
 const DEG = Math.PI / 180;
 
-/** A crack along an arc of `radius` around the centre, `halfSpanDeg` either side of `centerDeg` (0 = +z, 90 = +x). */
-const arc = (centerDeg: number, halfSpanDeg: number, radius: number): Vec2Data[] =>
-  [-1, -0.6, -0.2, 0.2, 0.6, 1].map((k) => {
-    const a = (centerDeg + k * halfSpanDeg) * DEG;
-    // Rounded, so that a rift and its mirror image are the same numbers with the signs turned.
-    return { x: Math.round(Math.sin(a) * radius * 1000) / 1000, z: Math.round(Math.cos(a) * radius * 1000) / 1000 };
-  });
-
-/** Where the Forge's fire runs: a broken ring round the orb, open toward both spawns and both flanks. */
-const FORGE_RING = 6.6;
-const FORGE_ARC = 24;
-/** The pillar behind each rift stands this far out: a body slammed into it from the middle lies on the rift's edge. */
-const FORGE_PILLAR = 6.3;
-/** A shard lies this far out on each diagonal: a step behind its pillar. */
-const FORGE_SHARD = 7.7;
-/** The two pairs of rifts erupt in turn: half the cycle apart. */
+/** The Forge: a regular hexagon, this far from the centre to each side (flat sides north and south, corners east and west). */
+const FORGE_APOTHEM = 18;
+/** Its four troughs run out from the dais like spokes, this many degrees either side of the east-west axis. */
+const FORGE_SPOKE = 30;
+/** A trough begins a step outside the dais and ends short of the furnace pillar that closes it. */
+const FORGE_TROUGH = [5.2, 11.6] as const;
+/** The pillar at the end of each trough, and the shard behind it. */
+const FORGE_PILLAR = 13.4;
+const FORGE_SHARD = 15.2;
+/**
+ * An anvil wall runs along each trough, this far to one side of it (the same side all round, a pinwheel) and centred
+ * this far out: a body shoved across the trough into it is stunned with its feet on the trough's edge.
+ */
+const FORGE_ANVIL = { offset: 1.6, out: 8.6, halfWidth: 2.2 } as const;
+/** The two pairs of troughs erupt in turn: half the cycle apart. */
 const FORGE_FIRST = 2;
 const FORGE_TURN = (rules.rifts.cycle.dormant + rules.rifts.cycle.warn + rules.rifts.cycle.erupt) / 2;
 
+const round3 = (v: number): number => Math.round(v * 1000) / 1000;
+/** A point `out` meters from the centre at `deg` (0 = +z, 90 = +x), `side` meters to the clockwise side of that line. */
+const polar = (deg: number, out: number, side = 0): Vec2Data => {
+  const a = deg * DEG;
+  return { x: round3(Math.sin(a) * out + Math.cos(a) * side), z: round3(Math.cos(a) * out - Math.sin(a) * side) };
+};
+/** The same place seen from the other team's side: every structure of a layout has one. */
+const across = (p: Vec2Data): Vec2Data => ({ x: -p.x, z: -p.z });
+
+/** A trough along the spoke at `deg`: a crack that wanders a little off the straight line, as cast iron does. */
+const trough = (deg: number): Vec2Data[] => {
+  const [from, to] = FORGE_TROUGH;
+  return [0, 0.12, -0.1, 0.12, -0.08, 0].map((side, i, all) => polar(deg, from + ((to - from) * i) / (all.length - 1), side));
+};
+const NE = 90 - FORGE_SPOKE;
+const SE = 90 + FORGE_SPOKE;
+/** The anvil walls stand along the spokes: a wall's long side lies `rotDeg` from the x axis. */
+const anvil = (deg: number, rotDeg: number, flip: boolean): ObstacleDef => {
+  const at = polar(deg, FORGE_ANVIL.out, FORGE_ANVIL.offset);
+  return { kind: "concrete", ...(flip ? across(at) : at), halfWidth: FORGE_ANVIL.halfWidth, halfDepth: 0.35, rotDeg };
+};
+const pillar = (deg: number, flip: boolean): ObstacleDef => {
+  const at = polar(deg, FORGE_PILLAR);
+  return { kind: "stone", ...(flip ? across(at) : at), radius: 0.9 };
+};
+
 /**
- * The Forge. One signature mechanic: **fire in the floor.** Four rifts ring the orb, one on each diagonal; they glow,
- * then erupt, in turn, for the whole match. The ways to the orb straight from a spawn and from a flank are clear; a
- * fight over the orb has fire on every diagonal, and a stone pillar right behind each rift: a body slammed into the
- * pillar is stunned on the rift's edge. Spiked walls on the flanks make a slam there hurt more.
+ * The Forge. One signature mechanic: **fire in the floor.** A hexagonal foundry: four troughs of molten iron run out
+ * from the dais like the spokes of a wheel and cut the floor into four parts, a wide one before each spawn and a
+ * narrow pocket on each flank. They glow, then erupt, in turn, for the whole match. Along each trough, on the same
+ * side all the way round, stands an anvil wall: a body shoved across the fire into it is stunned on the trough's
+ * edge. Nothing here is where the Stone Arena has it: no ring, no wall across a diagonal, no round rim.
  *
- *   - Rifts: arcs at 6.6 m on the diagonals, 48° each. Opposite ones erupt together, the two pairs in turn.
- *   - Four stone pillars just outside the rifts: the only sight cover, and the anvil for a shove across the fire.
- *   - Spiked walls on both flanks (x = ±13); low wood barriers in front of the spawns; four crates near the spikes.
+ *   - Hexagon, 18 m to each side (ADR 0018), flat sides behind the spawns, a corner on each flank.
+ *   - Troughs: 30° either side of the east-west axis, from 5.2 m to 11.6 m out. Opposite ones erupt together, the
+ *     two pairs in turn. The ways to the orb straight from a spawn and straight from a flank are clear.
+ *   - Four anvil walls (concrete: cover and the fog of war), one along each trough, a pinwheel.
+ *   - A furnace pillar closes each trough's outer end; a shard lies behind it, against the wall.
+ *   - A spiked wall deep in each flank pocket; a chevron of two low wood barriers before each spawn; four crates.
  */
 const forge: ArenaLayout = {
   name: "The Forge",
-  description: "Fire rifts ring the orb and erupt in turn: they glow first, then burn whoever stands on them. A pillar stands behind each one, spiked walls on the flanks.",
+  description: "A six-sided foundry. Troughs of fire run out from the orb like spokes and erupt in turn; an anvil wall stands along each one, spikes wait in the pockets on the flanks.",
+  shape: { kind: "polygon", sides: 6, apothem: FORGE_APOTHEM },
   orbDais: 4.2,
   surfaces: [],
   obstacles: [
-    { kind: "stone", x: FORGE_PILLAR, z: FORGE_PILLAR, radius: 0.9 },
-    { kind: "stone", x: -FORGE_PILLAR, z: -FORGE_PILLAR, radius: 0.9 },
-    { kind: "stone", x: -FORGE_PILLAR, z: FORGE_PILLAR, radius: 0.9 },
-    { kind: "stone", x: FORGE_PILLAR, z: -FORGE_PILLAR, radius: 0.9 },
-    { kind: "spikes", x: 13, z: 0, halfWidth: 2.2, halfDepth: 0.4, rotDeg: 90 },
-    { kind: "spikes", x: -13, z: 0, halfWidth: 2.2, halfDepth: 0.4, rotDeg: 90 },
-    { kind: "wood", x: 0, z: 8.6, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
-    { kind: "wood", x: 0, z: -8.6, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
-    { kind: "crate", x: 10.5, z: 4.5, radius: 0.75, hp: 40 },
-    { kind: "crate", x: -10.5, z: -4.5, radius: 0.75, hp: 40 },
-    { kind: "crate", x: 10.5, z: -4.5, radius: 0.75, hp: 40 },
-    { kind: "crate", x: -10.5, z: 4.5, radius: 0.75, hp: 40 },
+    anvil(NE, 30, false),
+    anvil(NE, 30, true),
+    anvil(SE, -30, false),
+    anvil(SE, -30, true),
+    pillar(NE, false),
+    pillar(NE, true),
+    pillar(SE, false),
+    pillar(SE, true),
+    { kind: "spikes", x: 15, z: 0, halfWidth: 1.8, halfDepth: 0.4, rotDeg: 90 },
+    { kind: "spikes", x: -15, z: 0, halfWidth: 1.8, halfDepth: 0.4, rotDeg: 90 },
+    // A chevron before each spawn, open in the middle: the straight way to the orb is not walled off.
+    { kind: "wood", x: 2.7, z: 8.4, halfWidth: 1.5, halfDepth: 0.35, rotDeg: -20, hp: 60 },
+    { kind: "wood", x: -2.7, z: -8.4, halfWidth: 1.5, halfDepth: 0.35, rotDeg: -20, hp: 60 },
+    { kind: "wood", x: -2.7, z: 8.4, halfWidth: 1.5, halfDepth: 0.35, rotDeg: 20, hp: 60 },
+    { kind: "wood", x: 2.7, z: -8.4, halfWidth: 1.5, halfDepth: 0.35, rotDeg: 20, hp: 60 },
+    { kind: "crate", x: 12, z: 2.6, radius: 0.75, hp: 40 },
+    { kind: "crate", x: -12, z: -2.6, radius: 0.75, hp: 40 },
+    { kind: "crate", x: 5.5, z: 13.8, radius: 0.75, hp: 40 },
+    { kind: "crate", x: -5.5, z: -13.8, radius: 0.75, hp: 40 },
   ],
   portals: [],
   pads: [],
-  // One against the back of each pillar: from the middle, across the rift and round the stone.
+  // One behind each furnace pillar, against the wall: the way to it from the middle is along a trough.
   shards: [
-    { kind: "health", x: FORGE_SHARD, z: FORGE_SHARD },
-    { kind: "health", x: -FORGE_SHARD, z: -FORGE_SHARD },
-    { kind: "energy", x: -FORGE_SHARD, z: FORGE_SHARD },
-    { kind: "energy", x: FORGE_SHARD, z: -FORGE_SHARD },
+    { kind: "health", ...polar(NE, FORGE_SHARD) },
+    { kind: "health", ...across(polar(NE, FORGE_SHARD)) },
+    { kind: "energy", ...polar(SE, FORGE_SHARD) },
+    { kind: "energy", ...across(polar(SE, FORGE_SHARD)) },
   ],
   rifts: [
-    { points: arc(45, FORGE_ARC, FORGE_RING), delay: FORGE_FIRST },
-    { points: arc(225, FORGE_ARC, FORGE_RING), delay: FORGE_FIRST },
-    { points: arc(135, FORGE_ARC, FORGE_RING), delay: FORGE_FIRST + FORGE_TURN },
-    { points: arc(315, FORGE_ARC, FORGE_RING), delay: FORGE_FIRST + FORGE_TURN },
+    { points: trough(NE), delay: FORGE_FIRST },
+    { points: trough(NE).map(across), delay: FORGE_FIRST },
+    { points: trough(SE), delay: FORGE_FIRST + FORGE_TURN },
+    { points: trough(SE).map(across), delay: FORGE_FIRST + FORGE_TURN },
   ],
 };
 
