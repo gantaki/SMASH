@@ -18,8 +18,6 @@ const SONG_FADE = 2.5;
 
 /** id → source file and whether it was authored as a seamless loop. */
 const TRACKS = {
-  jrpg_battle: { file: "jrpg_battle_loop.mp3", loop: true },
-  rocky_loop: { file: "extracted/loop/loop/loop.wav", loop: true },
   rock_theme_3: { file: "rock_theme_3.wav", loop: true },
   metal_energetic: { file: "ente_evil.mp3", loop: false },
   megasong: { file: "megasong.mp3", loop: false },
