@@ -119,8 +119,6 @@ const m = (id: string, volume: number): MusicDef => ({ file: `/music/${id}.ogg`,
 
 /** Files are loudness-matched to -16 LUFS by tools/sfx/import-music.mjs, so one volume fits all. */
 export const MUSIC: Record<string, MusicDef> = {
-  jrpg_battle: m("jrpg_battle", 0.35),
-  rocky_loop: m("rocky_loop", 0.35),
   rock_theme_3: m("rock_theme_3", 0.35),
   metal_energetic: m("metal_energetic", 0.35),
   megasong: m("megasong", 0.35),
