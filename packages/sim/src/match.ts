@@ -1,9 +1,8 @@
 // The tick: phases, input, systems in a fixed order, round and match flow.
 
 import { rules, training, type AbilitySlot, type Tuning } from "@smash/content";
-import { cancelAction, releaseCharge, tryCast } from "./abilities.ts";
+import { cancelAction, tryCast } from "./abilities.ts";
 import { hurt } from "./combat.ts";
-import { updatePockets, updateTilt } from "./carom.ts";
 import { botInput } from "./bot.ts";
 import { updateCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
@@ -37,8 +36,6 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
     return;
   }
   if (input.cancel) cancelAction(ctx, u);
-  // The cue let go: it strikes (CueStrikeAbility).
-  if (u.charge && !input.holdPrimary) releaseCharge(ctx, u);
   if (input.press.length) {
     // All of this tick's presses, in order, in place of whatever was still waiting.
     const buffer: ChampionUnit["buffer"] = [];
@@ -59,16 +56,6 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
   } else if (input.holdPrimary) {
     // Held, the basic attack repeats as its base version: an EX is a press of its own.
     tryCast(ctx, u, "primary");
-  }
-}
-
-/** A frozen tick (hitstop): a human's presses are kept in the buffer, to be tried once the table runs again. */
-function holdPresses(state: MatchState, inputs: readonly (PlayerInput | null)[]): void {
-  for (const u of state.units) {
-    if (u.kind !== "champion" || u.dead || u.controller !== "human") continue;
-    const input = inputs[u.slot];
-    if (!input) continue;
-    for (const slot of input.press) if (!u.buffer.some((b) => b.slot === slot)) u.buffer.push({ slot, time: state.tuning.inputBuffer, ex: input.ex.includes(slot) });
   }
 }
 
@@ -159,12 +146,6 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
   const ctx: Ctx = { state, events: [], rng: createRng(state.rng), dt: TICK_DT };
   const dt = ctx.dt;
   state.tick++;
-  // Hitstop (rules.carom.hitstop): the table holds still for a moment on a big impact. Presses made meanwhile wait.
-  if (state.hitstop > 0) {
-    state.hitstop = Math.max(0, state.hitstop - dt);
-    holdPresses(state, inputs);
-    return [];
-  }
   updatePhase(ctx);
 
   const champs = state.units.filter((u): u is ChampionUnit => u.kind === "champion");
@@ -187,12 +168,10 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
   for (const u of champs) updateChampion(ctx, u);
   for (const u of state.units) if (u.kind === "companion") updateCompanion(ctx, u);
   updateSurfaces(ctx);
-  updateTilt(ctx);
   collide(ctx);
   updateBumpers(ctx);
   updatePortalsAndPads(ctx);
   updateObstacles(ctx);
-  updatePockets(ctx);
   state.units.forEach((u, i) => {
     if (u.kind !== "champion") return;
     u.vx = (u.x - before[i]!.x) / dt;

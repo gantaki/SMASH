@@ -117,63 +117,6 @@ export const rules: MatchRules = {
     hit: { damage: 10, knockback: { distance: 3, duration: 0.2 } },
     keepAfterHit: 0.3,
   },
-  carom: {
-    // Only impacts hurt on the Carom table: an ability is a cue, not a weapon.
-    directDamage: 0,
-    knockbackGrowth: 1.5,
-    pocketGrowth: { startAt: 25, rate: 0.06, max: 1.2 },
-    ballEnergy: 15,
-    ballRespawn: 4,
-    feed: { warn: 1, speed: 17 },
-    bumperScale: 2,
-    hitstop: { pocket: 0.14, slam: 0.07, ram: { min: 0.03, max: 0.09, from: 8, to: 24 } },
-    di: { rateDeg: 240, maxDeg: 20 },
-    bodyTransfer: 0.6,
-    maxSpeed: 30,
-    // Speeds, rams and frictions doubled together on 1 December 2026 (twice as fast, about twice as far), then the
-    // speeds taken down by about 15% the same day: a little too much.
-    cueSpeed: 14,
-    restitution: 0.92,
-    bumperBoost: 8.5,
-    anchor: 0.6,
-    balls: {
-      light: {
-        radius: 0.55,
-        mass: 0.4,
-        friction: 5,
-        bounce: 0.88,
-        hitSpeed: 5,
-        hit: { damage: 8, knockback: { distance: 5, duration: 0.2 } },
-        refSpeed: 16,
-        maxScale: 2,
-        keepAfterHit: 0.4,
-      },
-      heavy: {
-        radius: 0.9,
-        mass: 1.2,
-        friction: 8,
-        bounce: 0.75,
-        hitSpeed: 4,
-        hit: { damage: 14, knockback: { distance: 8, duration: 0.24 } },
-        refSpeed: 12,
-        maxScale: 2,
-        keepAfterHit: 0.6,
-      },
-      // The wild ball: no friction, and every bounce makes it faster, until a pocket takes it.
-      wild: {
-        radius: 0.6,
-        mass: 0.5,
-        friction: 0,
-        bounce: 1.12,
-        hitSpeed: 3,
-        hit: { damage: 10, knockback: { distance: 5, duration: 0.2 } },
-        refSpeed: 14,
-        maxScale: 2.5,
-        keepAfterHit: 0.9,
-        wild: true,
-      },
-    },
-  },
   rifts: {
     halfWidth: 0.7,
     // A longer rest than a blast's cooldown: the fire is a place to be thrown into, not a wall across the arena.

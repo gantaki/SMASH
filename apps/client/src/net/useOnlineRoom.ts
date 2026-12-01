@@ -2,7 +2,7 @@
 // A room plays a duel or co-op (both players on one team against two bots); the host picks which.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { fitChampion, isArenaId, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
+import { isArenaId, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import {
   chatReaches,
   generateRoomCode,
@@ -113,12 +113,11 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
 
   const startMatchAsHost = useCallback((room: P2PRoom, opp: OnlinePlayer) => {
     const seed = (Math.random() * 0xffffffff) >>> 0;
+    const hostChampion = meRef.current.champion;
+    const guestChampion = opp.champion;
     const arena = arenaRef.current;
-    // Whoever picked a champion the arena's roster does not have (the Carom table has its own) plays one that it has.
-    const hostChampion = fitChampion(meRef.current.champion, arena, 0);
-    const guestChampion = fitChampion(opp.champion, arena, 1);
     const mode = modeRef.current;
-    const bots = mode === "coop" ? pickCoopBots([hostChampion, guestChampion], Math.random, arena) : [];
+    const bots = mode === "coop" ? pickCoopBots([hostChampion, guestChampion]) : [];
     const difficulty = difficultyRef.current;
     room.sendControl({ t: "matchStart", seed, hostChampion, guestChampion, arena, mode, bots, difficulty });
     const nextMe = { ...meRef.current, ready: false };

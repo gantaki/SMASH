@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { arena, rules } from "@smash/content";
-import { arenaShape, caromOn, feedersOf, pocketRadius, pocketsOf, slides, wallDistance, wallReach, type MatchState, type Obstacle } from "@smash/sim";
+import { arenaShape, wallReach, type MatchState, type Obstacle } from "@smash/sim";
 import { FLOOR_DEPTH, Floor } from "./Floor.ts";
 import { LabView } from "./Lab.ts";
 import { OrbClock } from "./OrbClock.ts";
@@ -28,14 +28,6 @@ interface ObstacleView {
   mat?: THREE.MeshToonMaterial;
   rise: number;
   hit: number;
-  /** A ball: the sphere that turns as it rolls, and where it was drawn last frame (it turns by the distance since). */
-  ball?: { mesh: THREE.Mesh; x: number; z: number };
-}
-
-/** A pocket of the Carom table as drawn: a hole in the felt with a rail round its mouth, scaled as it widens. */
-interface PocketView {
-  group: THREE.Group;
-  radius: number;
 }
 
 const FIRE_A = rgb("#ffb84d");
@@ -80,28 +72,6 @@ const ORB_SNAP = 3;
 const ABYSS_DEPTH = 70;
 /** Distance from the arena to the stands: the width of the chasm. */
 const CHASM = 7.6;
-/** The balls of the Carom table: an ivory light ball with an amber band, a charcoal heavy one with ivory spots. */
-const BALL_IVORY = "#efe6d0";
-const BALL_BAND = "#d39a3a";
-const BALL_DARK = "#2e2c33";
-/** The wild ball: hot red with a white band, lit from inside; sparks trail it faster than WILD_TRAIL m/s. */
-const BALL_WILD = "#e0352b";
-const WILD_GLOW = 0xff3b1f;
-const WILD_TRAIL = 6;
-/** A feeder: the dark mouth of its chute in the rail, and the warning drawn on the felt before it shoots. */
-const CHUTE = 0x140c08;
-const FEED_WARN = 0xff6a3d;
-/** Rail's springy wall: the pink of a bumper's band, so it reads as "bounces". */
-const SPRING_FRESH = new THREE.Color(0xff8cc0);
-/** The tilted table: chevrons this far apart over the floor, drifting downhill at this many m/s. */
-const TILT_STEP = 4;
-const TILT_DRIFT = 2.2;
-const TILT_COLOR = 0xffd27a;
-/** A chevron is drawn only this far inside the cushions. */
-const TILT_CLEAR = 0.8;
-/** A pocket: a hole down to the abyss (dark at the mouth, the glow far below), and the worn brass round its mouth. */
-const POCKET_RIM = 0x9a7a44;
-const POCKET_RIM_WIDTH = 0.18;
 
 /** A toon material that can glow (a bumper's band, a lit powder barrel). */
 function glowing(color: THREE.ColorRepresentation, emissive: THREE.ColorRepresentation, intensity: number): THREE.MeshToonMaterial {
@@ -181,26 +151,6 @@ export class World {
   private readonly ink = keep(inkMaterial(ENV_INK));
   private woodTex!: THREE.CanvasTexture;
   private crateTex!: THREE.CanvasTexture;
-  private lightBallTex!: THREE.CanvasTexture;
-  private heavyBallTex!: THREE.CanvasTexture;
-  private wildBallTex!: THREE.CanvasTexture;
-  /** Each feeder's warning: chevrons on the felt along the way it will shoot, shown while a ball waits in it. */
-  private readonly feedWarn: THREE.Group[] = [];
-  /** Chevrons over the whole floor while the table is tilted (TiltAbility), turned downhill. */
-  private readonly tilt = new THREE.Group();
-  private tiltPhase = 0;
-  /** Looking down a pocket: the shaft's dark walls closing in on the abyss's glow. */
-  private readonly pocketTex = canvasTexture(128, 128, (g, w) => {
-    const m = w / 2;
-    const grd = g.createRadialGradient(m, m, 0, m, m, m);
-    grd.addColorStop(0, "#6e260c");
-    grd.addColorStop(0.22, "#34100a");
-    grd.addColorStop(0.55, "#150906");
-    grd.addColorStop(1, "#050302");
-    g.fillStyle = grd;
-    g.fillRect(0, 0, w, w);
-  });
-  private readonly pockets: PocketView[] = [];
   private readonly orb = new THREE.Group();
   /** Lit by `flashOrb`: the model's materials once it has loaded, the placeholder's until then. */
   private orbMats: THREE.MeshToonMaterial[] = [];
@@ -278,88 +228,7 @@ export class World {
       g.stroke();
     });
 
-    // Laid over a sphere's UVs: u round the equator, v from pole to pole.
-    this.lightBallTex = canvasTexture(256, 128, (g, w, h) => {
-      g.fillStyle = BALL_IVORY;
-      g.fillRect(0, 0, w, h);
-      g.fillStyle = BALL_BAND;
-      g.fillRect(0, h * 0.36, w, h * 0.28);
-    });
-    this.wildBallTex = canvasTexture(256, 128, (g, w, h) => {
-      g.fillStyle = BALL_WILD;
-      g.fillRect(0, 0, w, h);
-      g.fillStyle = "#fff1dc";
-      g.fillRect(0, h * 0.42, w, h * 0.16);
-    });
-    // The feeders: a chute's mouth in the rail, and its warning on the felt.
-    const warnMat = basic(FEED_WARN, 0.85);
-    for (const f of feedersOf(state)) {
-      const dir = (f.dirDeg * Math.PI) / 180;
-      const mouth = new THREE.Mesh(G.box, toon(CHUTE));
-      mouth.scale.set(1.6, 0.9, 0.5);
-      mouth.position.set(f.x - Math.sin(dir) * 0.2, 0.45, f.z - Math.cos(dir) * 0.2);
-      mouth.rotation.y = dir;
-      add(mouth);
-      const warn = new THREE.Group();
-      for (let k = 0; k < 4; k++) {
-        const arrow = new THREE.Mesh(G.arrow, warnMat);
-        arrow.scale.setScalar(1.6);
-        arrow.rotation.y = Math.PI;
-        // G.arrow's head sits 1.02–1.32 m behind its origin: turned round and scaled, it lies ahead of it.
-        arrow.position.set(0, 0.05, k * 1.4 - 1);
-        warn.add(arrow);
-      }
-      warn.position.set(f.x, 0, f.z);
-      warn.rotation.y = dir;
-      warn.visible = false;
-      add(warn);
-      this.feedWarn.push(warn);
-    }
-    // The tilt's chevrons: a grid of them, each two strokes meeting at a point downhill (+z of the group).
-    const chevronMat = basic(TILT_COLOR, 0.7);
-    for (let i = -4; i <= 4; i++) {
-      for (let j = -4; j <= 4; j++) {
-        const c = new THREE.Group();
-        for (const side of [-1, 1]) {
-          const stroke = new THREE.Mesh(G.line, chevronMat);
-          // From the back corner on its side to the point at the front.
-          stroke.scale.set(0.18, 1, 1.06);
-          stroke.position.set(side * 0.7, 0, -0.3);
-          stroke.rotation.y = -side * 0.72;
-          c.add(stroke);
-        }
-        c.position.set(i * TILT_STEP, 0.04, j * TILT_STEP);
-        this.tilt.add(c);
-      }
-    }
-    this.tilt.visible = false;
-    add(this.tilt);
-    this.heavyBallTex = canvasTexture(256, 128, (g, w, h) => {
-      g.fillStyle = BALL_DARK;
-      g.fillRect(0, 0, w, h);
-      g.fillStyle = BALL_IVORY;
-      for (const x of [w * 0.25, w * 0.75]) {
-        g.beginPath();
-        g.ellipse(x, h / 2, w * 0.09, h * 0.18, 0, 0, TAU);
-        g.fill();
-      }
-    });
-
     for (const o of state.obstacles) this.addObstacle(o);
-
-    // The Carom table's pockets: drawn once, at their own size; update() widens them and hides them on the lab.
-    for (const p of pocketsOf(state)) {
-      const g = new THREE.Group();
-      const hole = new THREE.Mesh(G.circle, new THREE.MeshBasicMaterial({ map: this.pocketTex, fog: false }));
-      hole.position.y = 0.02;
-      const rim = new THREE.Mesh(new THREE.RingGeometry(1, 1 + POCKET_RIM_WIDTH / p.radius, 40).rotateX(-Math.PI / 2), toon(POCKET_RIM));
-      rim.position.y = 0.03;
-      g.add(hole, rim);
-      g.position.set(p.x, 0, p.z);
-      g.scale.setScalar(p.radius);
-      add(g);
-      this.pockets.push({ group: g, radius: p.radius });
-    }
 
     for (let k = 0; k < 4; k++) {
       const a = TAU / 8 + (k * TAU) / 4;
@@ -389,8 +258,6 @@ export class World {
     const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.2, 0.18, 24), toon(PEDESTAL));
     pedestal.position.y = 0.09;
     pedestal.receiveShadow = true;
-    // The orb's pedestal: none on the Carom table, which has no orb.
-    this.pedestal.visible = !caromOn(state);
     addInk(pedestal, ink, true);
     const pr = new THREE.Mesh(G.ring, basic(ORB_LIGHT, 0.9));
     pr.scale.setScalar(0.85);
@@ -542,15 +409,6 @@ export class World {
       }
       g.rotation.y = -o.rot;
       view.mat = mat;
-    } else if (o.kind === "ball") {
-      const mat = toon(0xffffff, o.ball === "heavy" ? this.heavyBallTex : o.ball === "wild" ? this.wildBallTex : this.lightBallTex);
-      if (o.ball === "wild") {
-        mat.emissive.set(WILD_GLOW);
-        mat.emissiveIntensity = 0.35;
-      }
-      const mesh = part(new THREE.SphereGeometry(o.radius, 24, 16), mat, o.radius);
-      view.mat = mat;
-      view.ball = { mesh, x: o.x, z: o.z };
     } else if (o.explosive) {
       // Powder barrel: red, banded, with a fuse on top that lights when it is broken.
       const mat = glowing(0xc0392b, 0xff5a1f, 0);
@@ -599,26 +457,6 @@ export class World {
       // How much health is left, for what has any (crates, wooden barriers, raised walls); stone and concrete never wear.
       const k = o.maxHp > 0 ? Math.max(0, o.hp / o.maxHp) : 1;
       v.hit = Math.max(0, v.hit - dt);
-      if (o.kind === "ball" && v.ball) {
-        v.group.visible = o.alive;
-        const p = pos(o);
-        // Rolls without slipping: turned about the axis across its way by the distance over its radius.
-        const dx = p.x - v.ball.x;
-        const dz = p.z - v.ball.z;
-        const d = Math.hypot(dx, dz);
-        // A jump (a pot and a respawn, a correction online) is not rolled.
-        if (d > 1e-5 && d < 2) v.ball.mesh.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dz / d, 0, -dx / d), d / o.radius));
-        v.ball.x = p.x;
-        v.ball.z = p.z;
-        v.group.position.set(p.x, 0, p.z);
-        // The wild ball burns brighter and sheds sparks the faster it goes.
-        if (o.ball === "wild" && o.alive) {
-          const speed = Math.hypot(o.vx, o.vz);
-          if (v.mat) v.mat.emissiveIntensity = 0.35 + Math.min(1.2, speed / rules.carom.maxSpeed) + Math.sin(time * 12) * 0.08;
-          if (speed > WILD_TRAIL && Math.random() < dt * speed * 3) this.particles.emit(p.x, o.radius, p.z, { spd: 0.6, vy: 0.6, col: rgb("#ffd36b"), col2: rgb("#c0392b"), life: 0.35, size: 0.3, jit: 0.2 });
-        }
-        continue;
-      }
       if (o.kind === "crate") {
         v.group.visible = o.alive;
         if (!v.group.visible) continue;
@@ -645,7 +483,7 @@ export class World {
         v.group.position.set(o.x, 0, o.z);
         continue;
       }
-      if (o.kind === "wall") v.mat?.color.copy(o.springy ? SPRING_FRESH : WALL_FRESH).lerp(WALL_WORN, 1 - k);
+      if (o.kind === "wall") v.mat?.color.copy(WALL_FRESH).lerp(WALL_WORN, 1 - k);
       // A wooden barrier darkens as it is chopped down (its texture is tinted by the material's colour).
       else if (wood) v.mat?.color.setScalar(1).lerp(WOOD_WORN, (1 - k) * 0.7);
       v.rise = Math.max(0, v.rise - dt);
@@ -654,36 +492,6 @@ export class World {
       const sunk = o.kind === "wall" ? WALL_HEIGHT * (v.rise / WALL_RISE) : 0;
       v.group.position.set(o.x + rand(-shake, shake), -sunk, o.z + rand(-shake, shake));
     }
-    // The tilted table: chevrons drifting downhill over the whole floor.
-    const tilt = state.tilt;
-    this.tilt.visible = !!tilt;
-    if (tilt) {
-      this.tiltPhase = (this.tiltPhase + dt * TILT_DRIFT) % TILT_STEP;
-      const a = Math.atan2(tilt.x, tilt.z);
-      this.tilt.rotation.y = a;
-      this.tilt.position.set(tilt.x * this.tiltPhase, 0, tilt.z * this.tiltPhase);
-      // Only over the felt: a chevron past the cushions would hang over the abyss.
-      const shape = arenaShape(state);
-      const co = Math.cos(a);
-      const si = Math.sin(a);
-      for (const c of this.tilt.children) {
-        const wx = this.tilt.position.x + c.position.x * co + c.position.z * si;
-        const wz = this.tilt.position.z - c.position.x * si + c.position.z * co;
-        c.visible = wallDistance(shape, wx, wz).distance > TILT_CLEAR;
-      }
-    }
-    // A feeder warns while a ball waits in it: its arrows pulse on the felt.
-    this.feedWarn.forEach((w, i) => {
-      w.visible = state.obstacles.some((o) => o.feeder === i && !o.alive);
-      if (w.visible) w.children.forEach((c, k) => ((c as THREE.Mesh).visible = Math.floor(time * 10 - k) % 4 !== 0));
-    });
-    // The pockets widen once sudden death starts; the training range's lab has none.
-    const defs = pocketsOf(state);
-    this.pockets.forEach((pv, i) => {
-      const def = defs[i];
-      pv.group.visible = !!def;
-      if (def) pv.group.scale.setScalar(pocketRadius(state, def));
-    });
     // Walls that are gone (time up, broken, burst) take their models with them.
     for (const [id, v] of this.obstacles) {
       if (present.has(id)) continue;

@@ -7,9 +7,6 @@ import { breakable, heal, hurt, knock } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { applyStatus } from "./status.ts";
 
-/** The arenas fought by the ordinary rules: the Carom table (ADR 0019) has no dais, no shards and no wood. */
-const FIGHT_ARENAS = ARENA_IDS.filter((id) => !arenas[id].ruleset);
-
 const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter((e): e is Extract<SimEvent, { t: T }> => e.t === t);
 
 interface Scene {
@@ -73,7 +70,7 @@ describe("energy", () => {
   });
 
   it("charges for the one team on the dais, and for nobody while both stand on it", () => {
-    for (const id of FIGHT_ARENAS) {
+    for (const id of ARENA_IDS) {
       const s = scene(2, id);
       const [a, b] = s.units as [ChampionUnit, ChampionUnit];
       const r = daisRadius(s.state);
@@ -152,7 +149,7 @@ describe("shards", () => {
   const cfg = rules.shards;
 
   it("lie on every arena in point-symmetric pairs of a kind, away from the dais, clear of structures and spawns", () => {
-    for (const id of FIGHT_ARENAS) {
+    for (const id of ARENA_IDS) {
       const layout = arenas[id];
       const widest = Math.max(...playableChampions.map((c) => c.stats.radius)) * 2;
       expect(layout.shards.filter((s) => s.kind === "health").length, id).toBeGreaterThan(0);
@@ -166,8 +163,6 @@ describe("shards", () => {
         for (const sp of arena.spawns) expect(Math.hypot(sh.x - sp.x, sh.z - sp.z), id).toBeGreaterThan(arena.spawnSpread);
         // A champion can stand on it: no structure within a body's width of it.
         for (const o of layout.obstacles) {
-          // No balls here: these are the ordinary arenas (FIGHT_ARENAS).
-          if (o.kind === "ball") continue;
           const reach = "radius" in o ? o.radius : Math.hypot(o.halfWidth, o.halfDepth);
           if ("radius" in o) expect(Math.hypot(o.x - sh.x, o.z - sh.z), `${id}: ${o.kind}`).toBeGreaterThan(reach + cfg.radius);
           else {
@@ -326,7 +321,7 @@ describe("wood", () => {
   const barrier = (s: Scene) => s.state.obstacles.find((o) => o.kind === "wood" && o.z > 0)!;
 
   it("a wooden barrier takes every hit that lands on it and is gone for the round when its health runs out", () => {
-    for (const id of FIGHT_ARENAS) {
+    for (const id of ARENA_IDS) {
       const s = scene(2, id);
       const [a, b] = s.units as [ChampionUnit, ChampionUnit];
       const wood = barrier(s);
