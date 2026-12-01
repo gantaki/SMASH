@@ -1,8 +1,10 @@
 // The Carom table (ADR 0019): its layout, the balls that roll on it, the pockets, and the rules it is fought by.
 import { describe, expect, it } from "vitest";
-import { arena, arenas, rules } from "@smash/content";
+import { ARENA_IDS, arena, arenas, rosterFor, rules } from "@smash/content";
 import {
   TICK_DT,
+  caromOn,
+  feedersOf,
   championOfTeam,
   createMatch,
   createRng,
@@ -81,6 +83,20 @@ const balls = (s: Scene): Obstacle[] => s.state.obstacles.filter((o) => o.kind =
 const only = (s: Scene, ...keep: Obstacle[]) => {
   for (const o of balls(s)) if (!keep.includes(o)) o.alive = false;
 };
+
+describe("isolation from the ordinary game", () => {
+  it("leaves every other arena as it was: no carom rules, no pockets, no feeders, no balls, no table champions", () => {
+    for (const id of ARENA_IDS.filter((a) => a !== "carom")) {
+      const state = createMatch({ seed: 1, mode: "duel", arena: id, players: [{ champion: "pyra", controller: "human" }, { champion: "grakk", controller: "human" }] });
+      expect(caromOn(state), id).toBe(false);
+      expect(pocketsOf(state), id).toHaveLength(0);
+      expect(feedersOf(state), id).toHaveLength(0);
+      expect(state.obstacles.some((o) => o.kind === "ball"), id).toBe(false);
+      expect(rosterFor(id).some((c) => c.ruleset), id).toBe(false);
+      expect(arenas[id].ruleset, id).toBeUndefined();
+    }
+  });
+});
 
 describe("the Carom table's layout", () => {
   it("is a square fought by the carom rules, with pockets in the corners and in the east and west cushions", () => {

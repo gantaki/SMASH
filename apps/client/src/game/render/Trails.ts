@@ -2,7 +2,7 @@
 // trajectory reads at a glance (and a bank shot can be followed off the cushion).
 
 import * as THREE from "three";
-import type { MatchState } from "@smash/sim";
+import { caromOn, type MatchState } from "@smash/sim";
 import { Ribbon } from "./ribbon.ts";
 
 /** How many points a trail keeps, how far apart they are laid at least, and how fast something must go to leave one. */
@@ -34,12 +34,14 @@ export class Trails {
   /** `pos` is the interpolated position of anything that moves. */
   update(state: MatchState, dt: number, pos: (o: { id: number; x: number; z: number }) => { x: number; z: number }): void {
     for (const t of this.trails.values()) t.seen = false;
-    for (const o of state.obstacles) {
+    // Only on the Carom table: the ordinary game is drawn as it always was.
+    const on = caromOn(state);
+    for (const o of on ? state.obstacles : []) {
       if (o.kind !== "ball" || !o.alive) continue;
       const p = pos(o);
       this.feed(o.id, p.x, p.z, Math.hypot(o.vx, o.vz) > TRAIL_SPEED, o.radius * BALL_WIDTH, o.ball === "wild" ? TRAIL_WILD : TRAIL_BALL, dt);
     }
-    for (const u of state.units) {
+    for (const u of on ? state.units : []) {
       if (u.dead) continue;
       const p = pos(u);
       this.feed(u.id, p.x, p.z, !!u.forced && Math.hypot(u.forced.vx, u.forced.vz) > TRAIL_SPEED, BODY_WIDTH, TRAIL_BODY, dt);

@@ -438,7 +438,7 @@ The glass hall, the first second arena (a glass floor over the abyss that cracke
 - **Shards** on the diagonals in front of the gates, at `(±8.5, ±8.5)`: whoever goes for one stands a shove from being sent across the arena.
 - **Sudden death** closes from the corners (20.6 m) to 7 m.
 
-**The Carom table** (`carom`). **An experiment, not a fourth arena of the same game**: its own rules (`ArenaLayout.ruleset: "carom"`, ADR 0019), to find out whether the play the companions showed (bodies and things bounced off each other and into walls) carries a game of its own, between an arena brawler, billiards and pinball. Picking the arena picks the rules, in every mode.
+**The Carom table** (`carom`). **An experiment, not a fourth arena of the same game**: its own rules (`ArenaLayout.ruleset: "carom"`, ADR 0019), to find out whether the play the companions showed (bodies and things bounced off each other and into walls) carries a game of its own, between an arena brawler, billiards and pinball. **A mode of its own** (the menu's **Carom** button): a duel against a bot on the table, with its own roster. The table is in none of the ordinary modes' arena lists, so the ordinary game is untouched by it (`carom.test.ts` "isolation from the ordinary game"); not online or on the training range for now. In the sim the rules belong to the arena (`ruleset`), so a match created on it plays them whatever started it.
 
 ```
    (P)‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾(P)          (P)  pocket (4 corners, 2 sides)

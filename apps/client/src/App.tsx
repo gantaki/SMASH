@@ -38,6 +38,8 @@ export function App() {
   const [mode, setMode] = useState<PlayMode>(() => (location.pathname.startsWith("/r/") ? "online" : "duel"));
   const [difficulty, setDifficulty] = useState<BotDifficulty>("normal");
   const [arenaId, setArenaId] = useState<ArenaId>("classic");
+  // The arena a match is played on: the picked one, or the Carom table in its own mode (it is in no arena list).
+  const playArena: ArenaId = mode === "carom" ? "carom" : arenaId;
   const [paused, setPaused] = useState(false);
   const [opponentLeft, setOpponentLeft] = useState(false);
   const [lastOnlineRole, setLastOnlineRole] = useState<"host" | "guest" | null>(null);
@@ -121,13 +123,13 @@ export function App() {
   }, [online.setPingListener]);
 
   const isOnlineMatch = screen !== "menu" && online.activeMatch !== null;
-  const gameMode: GameMode = screen === "menu" ? "demo" : isOnlineMatch ? "online" : mode === "online" ? "duel" : mode;
+  const gameMode: GameMode = screen === "menu" ? "demo" : isOnlineMatch ? "online" : mode === "online" || mode === "carom" ? "duel" : mode;
 
   useEffect(() => {
     if (!canvas.current || !overlay.current || !hud.current) return;
     const active = isOnlineMatch ? online.activeMatch : null;
     // Bots play someone else from the roster, drawn afresh for every match (without repeats while there are enough).
-    const others = rosterFor(arenaId).map((c) => c.id).filter((id) => id !== champion);
+    const others = rosterFor(playArena).map((c) => c.id).filter((id) => id !== champion);
     for (let i = others.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [others[i], others[j]] = [others[j]!, others[i]!];
@@ -140,8 +142,8 @@ export function App() {
       ally: pick(2),
       opponent2: pick(1),
       difficulty,
-      // The demo fight behind the menu shows the arena that is picked.
-      arena: arenaId,
+      // The demo fight behind the menu shows the arena that is picked (the table in the Carom mode).
+      arena: playArena,
       canvas: canvas.current,
       overlay: overlay.current,
       hud: hud.current,
@@ -244,13 +246,19 @@ export function App() {
     audio.unlock();
     audio.play("ui_click");
     setArenaId(id);
-    // An arena with rules of its own has a roster of its own (the Carom table: Cue and Rail), and back again.
-    const fit = fitChampion(champion, id);
+    crossFade();
+  };
+
+  /** A mode is picked: into or out of the Carom table, the champion moves to that roster (Cue and Rail, or the ordinary one). */
+  const pickMode = (m: PlayMode) => {
+    if (m === mode) return;
+    setMode(m);
+    const fit = fitChampion(champion, m === "carom" ? "carom" : arenaId);
     if (fit !== champion) {
       setChampion(fit);
       online.setChampion(fit);
     }
-    crossFade();
+    if ((m === "carom") !== (mode === "carom")) crossFade();
   };
 
   const toggleOnlineRematch = useCallback(() => {
@@ -283,12 +291,12 @@ export function App() {
           champion={champion}
           mode={mode}
           difficulty={difficulty}
-          arena={arenaId}
+          arena={playArena}
           online={online}
           audio={audio}
           onChampion={pick}
           onArena={pickArena}
-          onMode={setMode}
+          onMode={pickMode}
           onDifficulty={setDifficulty}
           onStart={start}
         />
@@ -339,7 +347,7 @@ export function App() {
           mode={mode}
           difficulty={difficulty}
           champion={champion}
-          arena={arenaId}
+          arena={playArena}
           onlineRole={lastOnlineRole}
           onlineCoop={coop}
           online={online}

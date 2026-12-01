@@ -9,13 +9,15 @@ import { Lobby } from "./Lobby.tsx";
 import { RichText } from "./RichText.tsx";
 import { SoundToggle } from "./SoundToggle.tsx";
 
-export type PlayMode = "duel" | "duel2" | "online" | "training";
+/** "carom": the Carom table (ADR 0019), a separate experimental mode with rules and a roster of its own, against a bot. */
+export type PlayMode = "duel" | "duel2" | "online" | "training" | "carom";
 
 const MODES: readonly { id: PlayMode; label: string }[] = [
   { id: "duel", label: "Vs bot" },
   { id: "duel2", label: "2v2" },
   { id: "online", label: "Online" },
   { id: "training", label: "Training" },
+  { id: "carom", label: "Carom" },
 ];
 const DIFFICULTY_LABELS: Record<BotDifficulty, string> = { easy: "Easy", normal: "Normal", hard: "Hard" };
 /** How long the outgoing portrait stays mounted to fade out; matches `portrait-out` in styles.css. */
@@ -220,15 +222,20 @@ export function Menu(p: Props) {
           </div>
 
           {/* Online, the host's pick is the one played. */}
+          {/* The Carom table is its own mode, not one of the arenas of the ordinary game. */}
+          {p.mode !== "carom" && (
           <div className="levels arenas" role="group" aria-label="Arena">
-            {ARENA_IDS.map((id) => (
+            {ARENA_IDS.filter((id) => !arenas[id].ruleset).map((id) => (
               <button key={id} aria-pressed={p.arena === id} title={arenas[id].description} onClick={() => p.onArena(id)}>
                 {arenas[id].name}
               </button>
             ))}
           </div>
+          )}
 
-          {(p.mode === "duel" || p.mode === "duel2") && (
+          {p.mode === "carom" && <p className="playbar-note">Experimental: billiards rules on the Carom table. Only impacts hurt; knock them into a pocket.</p>}
+
+          {(p.mode === "duel" || p.mode === "duel2" || p.mode === "carom") && (
             <div className="playbar-row">
               <div className="levels" role="group" aria-label="Bot difficulty">
                 {BOT_DIFFICULTIES.map((d) => (
