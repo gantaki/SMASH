@@ -260,6 +260,18 @@ describe("Grakk: Shield Bash and the Hound's links", () => {
     expect(hasStatus(s.b, "stun")).toBe(false);
   });
 
+  it("Shield Bash into a wall: a second of stun and the plain slam's damage on top, as its description says", () => {
+    // The classic arena's concrete wall at x = 8, its face at x = 7.4.
+    const s = scene("grakk", "pyra");
+    place(s.a, 4, 0);
+    place(s.b, 5.8, 0);
+    s.press(0, "e", 5.8, 0);
+    const ev = s.run(grakk.abilities.e!.castTime! + 0.5);
+    expect(of(ev, "slam").filter((e) => e.unit === s.b.id)).toHaveLength(1);
+    expect(s.b.hp).toBe(s.b.maxHp - 10 - rules.slam.damage);
+    expect(statusTime(s.b, "stun")).toBeGreaterThan(0.5);
+  });
+
   it("the Axe Throw points the Hound at whoever it hits, and it bites without a second pin", () => {
     const s = scene("grakk", "pyra", true);
     const dog = companionOf(s.state, s.a)!;

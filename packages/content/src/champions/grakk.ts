@@ -108,7 +108,7 @@ export const grakk: Champion = {
       range: 3.1,
       halfAngleDeg: 40,
       // Back from the cut (ADR 0021) without the 0.5 s stun of its own: the Hound's pin and Counter's punish hold already.
-      onHit: { damage: 10, knockback: { distance: 3, duration: 0.18, slamStun: 1, slamDamage: 10 } },
+      onHit: { damage: 10, knockback: { distance: 3, duration: 0.18, slamStun: 1 } },
       cratePush: 12,
       color: "#fff0b0",
       sfx: { cast: "windup_bash", fire: "shield_bash", hit: "heavy_hit" },
