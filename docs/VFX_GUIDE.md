@@ -1,10 +1,50 @@
-# VFX Guide: Spine effects from BoneGyre, through MCP
+# VFX Guide: Spine, code, or both
 
-How an agent makes an ability effect in BoneGyre through its MCP connector and brings it into the game. Written from
-making Grakk's two skeletons (`assets/vfx/grakk_fx`, `assets/vfx/grakk_skills_fx`); the rules behind it are in
-[`GAME_DESIGN.md`](GAME_DESIGN.md) §6 and [ADR 0011](adr/0011-spine-effects-runtime.md).
+How an agent makes an ability effect and brings it into the game. An effect is made one of three ways
+([ADR 0022](adr/0022-effects-in-code-spine-or-both.md)):
 
-The order of work, always:
+- **Spine**: drawn in BoneGyre through its MCP connector, exported, played by `render/SpineFx.ts` (§1–§8; written
+  from making Grakk's skeletons `assets/vfx/grakk_fx`, `assets/vfx/grakk_skills_fx`; [ADR 0011](adr/0011-spine-effects-runtime.md)).
+- **Code**: Three.js meshes and shaders in `apps/client/src/game/render/vfx/` (§9).
+- **Both**: a hybrid, the two drawn together for one ability (§10).
+
+The rules behind all three are in [`GAME_DESIGN.md`](GAME_DESIGN.md) §6.
+
+## 0. Which one
+
+| The effect is… | Make it |
+|---|---|
+| A flat drawn moment of a fixed size: a slash, a flash, a ring of sparks, a hand-drawn shape | **Spine** |
+| Volume the camera sees from any side: a wall of fire that may stand in any direction, a falling rock, a dome | **Code** |
+| Sized by the fight: a wall's length, a jump's distance, a path from one point to another | **Code** |
+| Moving with the sim from frame to frame: a fall that follows its delay, a wall that opens and burns down | **Code** |
+| A drawn accent at a point *and* something between points or around them | **Both** |
+
+When in doubt, Spine: it is approved in the owner's editor and costs nothing per pixel. Examples in the game:
+
+| Effect | Made | Why |
+|---|---|---|
+| Grakk's Cleave, Tally's shots | Spine | Drawn moments at the caster or on a body |
+| Pyra's Firewall | Code (`Firewall.ts`) | A wall of any direction and length that opens, surges on its ticks and cools |
+| Pyra's Meteor | Code (`Meteor.ts`) | A rock seen from the side as it falls, a ball of fire, rings counting down the delay |
+| Pyra's Blink | Both | Spine flashes where she leaves and lands; three ribbons of fire braided along the jump in code |
+| Pyra's Fire Bolt, Fireball | Both | Spine flashes at the release (and where a bolt lands); in code the flight, the ball gathered in her hand, the Fireball's blast |
+| Pyra's Flame Shield, the Wisp | Code | A ring of flames rushing out and a shell of heat that lasts the shield; a companion's body that is a living flame |
+| Most projectiles | Both | A code core (`projectileCore.ts`) with the ability's Spine `vfx.loop` held on it (a shot whose `vfx.code` draws its flight has no core) |
+
+### Rules for every effect, whichever way it is made
+
+- **Light, not ink.** Soft gradients, additive glow, a white-hot core in the champion's colours. No toon shading, no
+  cel bands, no ink outlines: those belong to the characters and the world, and on effects they shout.
+- **Nothing flickers or shimmers.** No brightness that jumps from frame to frame, no bands that run across a ring or
+  a crack, no grain. Motion is flames rising, a ring growing, heat breathing as a whole.
+- **The champion's palette** (§1, "The palette comes first"). Team cyan and red belong to telegraphs only.
+- **No longer than the ability's own rhythm**, and something visible on the event's own frame: the character's
+  wind-up is the anticipation.
+- **The order of work:** show the effect first (a BoneGyre draft, or for code a live preview page), **stop for the
+  owner's approval**, and only then wire it into the game, check it in the browser and commit.
+
+The order of work for Spine, always:
 
 1. Read the ability and its events (§1).
 2. Draft in BoneGyre, look at the sheets, open the draft in the owner's editor (§3–§5).
@@ -61,8 +101,7 @@ Build four tones from them and use only these:
 - Sprites that bake their own colours (the `fire` style: `flame`, `fireball`) take the palette in the recipe
   (`styleParams.edgeColor`, `coreColor`), not from the particle.
 
-Is it a Spine effect at all? Flat light, flashes, slashes, rings, sparks: yes. Volume that the camera goes around
-(a falling rock, a pot, a dome): that is code, `render/vfx/` (GAME_DESIGN §6, "Authored in code").
+Is it a Spine effect at all? See §0.
 
 ## 2. The contract an effect must meet
 
@@ -277,7 +316,7 @@ Hooks that exist:
 | `blink` | `vfx.fire` where it left, `vfx.hit` where it arrives | along the jump |
 | `nova` | `vfx.fire` | the caster |
 | `groundSpawn` | `vfx.mark`, stretched to the ability's delay | the area's centre |
-| `groundBurst` | `vfx.hit` (for Meteor: on top of the code-drawn impact) | the area's centre |
+| `groundBurst` | `vfx.hit` | the area's centre |
 | `meleeHit` | `vfx.hit` | the target, from source to target; empowered scale |
 | `projectileEnd` with reason `hit` | `vfx.hit` (the last shot of a volley: `vfx.lastHit` if it has one); a companion's shot: its `vfx.shotHit` | where it landed, along its flight; scaled to its core |
 | `projectilePierce` | the shot's hit effect at ×0.7 | where it went through, along its flight |
@@ -337,3 +376,119 @@ attacker, so the body does not hide it), 0.08 m for something that belongs to th
   fixed sleeps miss everything. An ability that needs an enemy to act (a counter) can only be played directly.
 
 - Say in the report what was seen only as frames. Motion at real speed is the owner's to judge.
+
+## 9. Effects in code
+
+### Where things go
+
+| What | Where |
+|---|---|
+| One module per effect, a class built on the shared `Kit` | `apps/client/src/game/render/vfx/<Effect>.ts` |
+| Parts drawn as light: `fireBall` (ray-marched ball of fire with a tail), `ribbon` + `aimRibbon` + `helixRibbon` (a ribbon of flame, straight or wound), `ringWave` (a ring on the floor), `cracks` and `scorch` (cracks of fire and char), `smokeTexture` (soft smoke for `Kit.puff`), `lavaRockMaterial`, `flareAt`, and `marched` + `marchMain` + `FIRE_HEAD` for a volume of your own | `render/vfx/light.ts` |
+| Noise, the one lamp (`glow`, `flash`), fades, puffs, debris | `render/vfx/kit.ts` |
+| The id an ability names through `vfx.code`, with its event | `render/vfx/codeEffects.ts` (`CODE_VFX`) |
+| The instance, and the hook on its event | a field on `Fx` (`Fx.ts`); the event's case in `GameView.ts` |
+
+Build from `light.ts` first. A part of your own goes there too once a second effect wants it.
+
+### How a code effect lives
+
+- **Something that lasts** (a wall, a fall) is drawn every frame from the sim's state: `burn(w, dt, col)`,
+  `fall(id, …)`. Keep a local clock advanced by `dt` and pull it back to the sim's when it drifts more than 0.1 s:
+  the sim moves in ticks, the picture must not. `retain(alive)` ends what the sim no longer has (it may play out:
+  the Firewall's fissure cools); `clear()` drops everything at once (round over, rewind).
+- **A one-shot** (an impact, a jump) is a set of `kit.fade(obj, mats, dur, step)` calls. `fade` disposes the
+  materials it is given, not geometry: dispose a geometry made for this one effect in `step` at `k >= 1`. Shared
+  geometry (`light.ts`'s disc and square, `G`) is never disposed.
+- **Fog of war** (GAME_DESIGN §2.5): what is drawn on a unit is hidden with it. `Fx.hidden` holds the units the fog
+  hides this frame (a shell skips them, without its burst); an effect at a point checks `pointVisibleTo` (Blink's ends).
+  Dangers (projectiles, telegraphs, damaging blasts) are never hidden.
+- **Light** only through `kit.glow` (a steady light for this frame) and `kit.flash` (one that falls off), or `fx.light`
+  in `GameView`. Never add a light: a new light recompiles every material in the scene.
+- **Colours** from the champion: `Fx.paletteOf` / `GameView.palette` give its two particle colours; `firePalette(col)`
+  adds white-hot and yellow. No colour typed into an effect that a champion's palette should give.
+- **Numbers** that shape the picture are named constants at the top of the module, each with a comment. They are
+  presentation, not balance; what the fight decides (a radius, a length, a delay, a tick) comes from the sim's state
+  or the ability's data, never a copy of it.
+- `Math.random` is fine here: effects are cosmetic and never feed back into the sim.
+
+### Shaders
+
+- `THREE.ShaderMaterial`, not tone-mapped (no tone-mapping chunk); every fragment shader ends with
+  `#include <colorspace_fragment>`. Fire is additive with `depthWrite: false`; char and smoke are normal blending.
+- **Ray-marching** (`marched`): a box in the mesh's own space, the camera brought into that space before every draw
+  (`onBeforeRender` + `worldToLocal`). Scale the mesh uniformly or not at all. Sample the **middle of each step**
+  (`marchMain` does): a random offset per pixel hides the slices but leaves a grain that shimmers as the volume
+  moves. 24–40 steps; keep the box tight around what can burn, since every pixel of it costs the whole march.
+- **No flicker, no running bands.** Do not multiply brightness by noise that changes every frame or by
+  `sin(time * k + distance)`: the first flickers, the second runs bands across the effect. Let a ring vary only
+  around itself, let cracks breathe as a whole, let flames move by noise scrolling upward.
+- **Pin noise to the world or to the path**, not to a moving head: a ribbon's flames are keyed to the distance
+  travelled (`uDist`), so they stay where they were left instead of sliding along with it.
+- A ribbon whose head is in the open fades in over its first metres (`ribbon(…, headSoft)`); one whose head sits
+  inside a ball of fire (the Meteor's) can end hard.
+
+### Preview first
+
+A code effect is approved from a live preview, not from the game: a standalone page with Three.js from a CDN, the
+game's camera (fov 45°, 26 m up, 12.5 m back, scaled to a 1080-px-tall window), its lights (hemisphere `#fff0dc` /
+`#3a2416` at 1.25, sun `#ffdcb0` at 2.5, ACES at 0.92), a sandstone floor, capsules for the champions, and the
+ability's real numbers. Offer two or three takes of something new, a camera closer than the game's, a ¼× speed, and
+the aim in several directions. Publish it for the owner and stop. Only once a take is chosen does it go into the game,
+where it is built from `light.ts` and checked again.
+
+Start from `tools/vfx-preview/pyra_kit.html` (the page Pyra's kit was approved from: the camera, lights, floor, the
+parts of `light.ts` in plain JS, a take per button) and look at it with `tools/vfx-preview/shoot.cjs` before
+publishing; its README says how.
+
+### Checks
+
+- **`pnpm check`.** `codeEffects.test.ts` fails on a `vfx.code` that is not in `CODE_VFX` or that an ability cannot
+  draw (a blink trail on something that is not a blink).
+- **In the browser**, as in §8 (`window.__smash`, training range, wait on `state`, not on time), and two things more:
+  - *Slow it down.* A code effect often lasts a fraction of a second, shorter than a headless frame. Slow the kit and
+    the particles before you look, then call the effect directly:
+
+    ```js
+    const fx = window.__smash.view.fx, kit = fx.kit, p = kit.particles;
+    const ku = kit.update.bind(kit); kit.update = (dt, t) => ku(dt * 0.1, t);
+    const pu = p.update.bind(p); p.update = (dt) => pu(dt * 0.1);
+    fx.blinkTrail.play(-6.5, 9, 0.5, 9, [[1, 0.62, 0.2], [0.8, 0.14, 0.02]]);
+    // A held effect lives on the sim: wait on `state.tick`, not on the clock (60 ticks a second).
+    ```
+
+  - *Every direction.* An effect that has a direction (a wall, a jump) is looked at across the screen, along it and
+    at a slant: a flat shape that reads one way can vanish edge-on another.
+- Zoom into a screenshot of the effect's edges before calling it done: grain and bands show there first.
+
+## 10. Hybrids
+
+Code hooks (`CodeHook` in `codeEffects.ts`) and where they are drawn:
+
+| Hook | Drawn | By |
+|---|---|---|
+| `cast` | every frame of the ability's wind-up | `Fx` beside `onCast` |
+| `flight` | every frame its projectile flies (the core is not made); a companion's shots through the companion's `vfx.code` | `Fx`'s projectile loop |
+| `hit` | where its projectile lands, in place of the Spine hit | `GameView`, `projectileEnd` |
+| `blink` | on the jump, beside the Spine ends | `GameView`, `blink` |
+| `nova` | on its blast, or on the blast its EX blink arrives in, in place of the Spine one | `GameView`, `nova` |
+| `shield` | every frame its champion holds a shield, in place of the plain bubble | `Fx`, the end of `sync`; `Units` drops the bubble |
+| `companion` | the companion's body, in place of a model | `CompanionView` (`Units.ts`) |
+
+A held code effect (a flight, a wind-up, a shell) ends on the first frame nobody draws it: `endFrame()` after the
+frame's draws, the pattern of Spine's held loops.
+
+One ability, Spine and code together: each does what it is better at. Pyra's Blink plays its Spine `vfx.fire` where
+she leaves and `vfx.hit` where she lands, and its `vfx.code` (`pyra_blink`, `BlinkTrail.ts`) braids three
+ribbons of fire along the jump between them, and the blast its EX (Flash Fire) arrives in is a ring of flames: one id, `pyra_blink`, drawn on two hooks.
+
+To add one:
+
+1. Content: the Spine ids as usual and `code: "<id>"` in the ability's `vfx`.
+2. `CODE_VFX` in `codeEffects.ts`: the id, the hooks it is drawn on, its module.
+3. `Fx.ts`: a field for the effect, built on the kit.
+4. Where its hook is drawn (the table above), beside the Spine call: `if (codeOn(a?.vfx?.code, "<hook>")) fx.<effect>.play(…)`.
+   The Spine fallback (`play` returned false) still stands for the Spine half; the code half does not depend on it.
+5. Keep the two from doing the same job. The Meteor's Spine warning was dropped when its code effect began to warm
+   the floor and count down with rings: two warnings at once is noise.
+

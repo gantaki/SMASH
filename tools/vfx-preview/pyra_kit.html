@@ -1,0 +1,685 @@
+<title>Pyra Kit Light</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Rubik:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a VFX review sheet for the game's developer
+   IDEA the game's own screen: dusk arena, game camera, the game's lettering
+   PICTURE the live arena playing one of Pyra's abilities on a loop
+   COLOUR night-ember ground #160e0a, bone ink, Pyra orange #ff7a2b
+   TYPE Russo One (game titles) + Rubik (game UI)
+   LAYOUT title, ability tabs, stage full width, the card of the chosen ability beside the controls; phone: stacked */
+:root{color-scheme:dark;--bg:#160e0a;--panel:#21150f;--line:#3a2a20;--ink:#f3e6d6;--dim:#b9a48f;--fire:#ff7a2b;--hot:#ffd27a}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg);color:var(--ink)}
+body{font:16px/1.55 Rubik,system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(18px,3vw,36px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1240px;margin:0 auto}
+h1{font:400 clamp(32px,4.4vw,48px)/1.05 "Russo One",Rubik,sans-serif;margin:0}
+h1 span{color:var(--fire)}
+.lead{color:var(--dim);margin:.5em 0 0;max-width:70ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:16px}
+.seg{display:flex;flex-wrap:wrap;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:3px}
+.seg button{font:500 15px Rubik,sans-serif;color:var(--dim);background:none;border:0;border-radius:7px;padding:9px 12px;min-height:40px;cursor:pointer}
+.seg button:hover{color:var(--ink)}
+.seg button[aria-pressed=true]{background:var(--fire);color:#1b0c05}
+.seg button:focus-visible{outline:2px solid var(--hot);outline-offset:1px}
+.lbl{font-size:13px;color:var(--dim)}
+.grp{display:flex;align-items:center;gap:8px}
+.stage{position:relative;margin-top:14px;border-radius:12px;overflow:hidden;border:1px solid var(--line);aspect-ratio:16/9;max-height:72vh;width:100%;background:#000}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hud{position:absolute;left:14px;right:14px;bottom:12px;display:flex;gap:12px;align-items:center;pointer-events:none}
+.phase{font:500 14px Rubik,sans-serif;color:#fff;background:rgba(20,10,6,.72);padding:4px 10px;border-radius:6px;white-space:nowrap}
+.track{flex:1;height:6px;background:rgba(255,255,255,.15);border-radius:3px;overflow:hidden}
+.track i{display:block;height:100%;background:var(--fire);width:0}
+.info{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px;margin-top:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h3{font:400 22px/1.15 "Russo One",sans-serif;margin:0 0 4px}
+.card .key{color:var(--fire);font:500 14px Rubik,sans-serif}
+.card p{margin:8px 0 0;font-size:15px}
+.card dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px}
+.card dt{color:var(--dim)}
+.card dd{margin:0}
+.note{color:var(--dim);font-size:14px;margin-top:14px;max-width:95ch}
+@media(max-width:720px){.info{grid-template-columns:1fr}.stage{aspect-ratio:4/3}.seg button{padding:8px 9px;font-size:14px}}
+</style>
+
+<div class="band"><div class="wrap">
+  <h1>Pyra · <span>кит без туна</span></h1>
+  <p class="lead">Метеор и остальные умения в стиле Firewall B: огонь как свет, мягкие градиенты, объём в шейдере, без cel-полос и аутлайнов. Цифры из контента: тайминги, радиусы, скорости.</p>
+  <div class="bar">
+    <div class="seg" id="skill" role="group" aria-label="Умение">
+      <button data-v="meteorA" aria-pressed="true">Метеор (выбран)</button>
+      <button data-v="meteorB">Метеор · Столп</button>
+      <button data-v="bolt">Fire Bolt</button>
+      <button data-v="fireball">Fireball</button>
+      <button data-v="blink">Blink</button>
+      <button data-v="shield">Flame Shield</button>
+      <button data-v="wisp">Wisp</button>
+    </div>
+  </div>
+  <div class="bar">
+    <div class="grp"><span class="lbl">Камера</span><div class="seg" id="cam" role="group" aria-label="Камера">
+      <button data-v="close" aria-pressed="true">Ближе</button><button data-v="game">Игра</button>
+    </div></div>
+    <div class="grp"><span class="lbl">Скорость</span><div class="seg" id="speed" role="group" aria-label="Скорость">
+      <button data-v="1" aria-pressed="true">1×</button><button data-v="0.25">¼×</button>
+    </div></div>
+  </div>
+
+  <div class="stage" id="stage">
+    <canvas id="c"></canvas>
+    <div class="hud"><span class="phase" id="phase"></span><div class="track"><i id="prog"></i></div></div>
+  </div>
+
+  <div class="info">
+    <div class="card"><span class="key" id="ckey"></span><h3 id="cname"></h3><p id="cnew"></p></div>
+    <div class="card"><dl><dt>Сейчас</dt><dd id="cnow"></dd><dt>Тайминг</dt><dd id="ctime"></dd></dl></div>
+  </div>
+  <p class="note">Общее для всего кита: одна палитра (белый жар, жёлтый, оранжевый Пиры, багровый), один язык форм (объём огня, след-лента, трещины в полу, остывающие до тёмно-красного), тёплый свет на полу и фигурах. Ни одного аутлайна и ни одной ступенчатой cel-полосы. Камни Метеора освещены как предметы, без чернильного контура. Персонажи здесь заглушки.</p>
+</div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+{
+const TAU = Math.PI * 2, rand = (a, b) => a + Math.random() * (b - a);
+const rgb = (h) => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+const PAL = { core: "#fff3c4", yel: "#ffc23a", mid: "#ff9e33", edge: "#cc2405" };
+const P0 = rgb(PAL.mid), P1 = rgb(PAL.edge), WHITE = [1, 0.95, 0.78];
+const col = (h) => new THREE.Color(h);
+const palette = () => ({ uCore: { value: col(PAL.core) }, uYel: { value: col(PAL.yel) }, uMid: { value: col(PAL.mid) }, uEdge: { value: col(PAL.edge) } });
+
+const NOISE = `
+float hash(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float noise(vec3 x){vec3 i=floor(x);vec3 f=fract(x);f=f*f*(3.0-2.0*f);
+return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float a=0.5,s=0.0;for(int i=0;i<4;i++){s+=a*noise(p);p*=2.03;a*=0.5;}return s;}
+vec3 fireCol(float v){vec3 c=mix(uEdge,uMid,smoothstep(0.08,0.4,v));c=mix(c,uYel,smoothstep(0.5,0.85,v));return mix(c,uCore,smoothstep(1.0,1.35,v));}`;
+const PALU = `uniform vec3 uCore,uYel,uMid,uEdge;`;
+const LOCAL_VERT = `varying vec3 vL; void main(){ vL=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`;
+const BOX = `vec2 box(vec3 ro,vec3 rd){vec3 a=(uMin-ro)/rd,b=(uMax-ro)/rd;vec3 lo=min(a,b),hi=max(a,b);return vec2(max(max(lo.x,lo.y),lo.z),min(min(hi.x,hi.y),hi.z));}`;
+const MARCH = (steps) => `
+void main(){
+  vec3 ro=uCam,rd=normalize(vL-uCam); vec2 t=box(ro,rd); float t0=max(t.x,0.0),t1=t.y;
+  if(t1<=t0) discard;
+  const int N=${steps}; float dt=(t1-t0)/float(N);
+  float j=0.5; // the middle of each step: a random offset per pixel leaves a shimmering grain
+  vec3 acc=vec3(0.0);
+  for(int i=0;i<N;i++){ float v=field(ro+rd*(t0+(float(i)+j)*dt)); if(v>0.0) acc+=shade(v)*smoothstep(0.0,0.3,v)*dt; }
+  gl_FragColor=vec4(acc*uGain,1.0);
+  #include <colorspace_fragment>
+}`;
+function marched(frag, uniforms, box) {
+  const m = new THREE.ShaderMaterial({ vertexShader: LOCAL_VERT, fragmentShader: frag, uniforms: { ...palette(), uCam: { value: new THREE.Vector3() }, uMin: { value: box[0] }, uMax: { value: box[1] }, uTime: { value: 0 }, uGain: { value: 1 }, uSeed: { value: rand(0, 40) }, ...uniforms },
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+  const g = new THREE.BoxGeometry(box[1].x - box[0].x, box[1].y - box[0].y, box[1].z - box[0].z).translate((box[0].x + box[1].x) / 2, (box[0].y + box[1].y) / 2, (box[0].z + box[1].z) / 2);
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.renderOrder = 4;
+  mesh.onBeforeRender = (r, s, cam) => { m.uniforms.uCam.value.copy(cam.position); mesh.worldToLocal(m.uniforms.uCam.value); };
+  return mesh;
+}
+
+// A ball of fire: unit radius in its own space, its flames streaming back along -z (a tail `tail` radii long).
+// uAge burns it away from the outside in and cools its colours; uFlow is how fast the noise streams back.
+const BALL = `uniform float uTime,uAge,uSeed,uTail,uGain,uFlow; uniform vec3 uCam,uMin,uMax; ${PALU} varying vec3 vL; ${NOISE} ${BOX}
+float field(vec3 p){ float pz=p.z<0.0?p.z/uTail:p.z; float r=length(vec3(p.xy,pz));
+  float n=fbm(p*2.3+vec3(uSeed,uSeed*0.7,uTime*uFlow)); return (1.0-r)*1.6+(n-0.5)*1.35-uAge*1.5; }
+vec3 shade(float v){ vec3 c=fireCol(v); return mix(c,uEdge*0.55,smoothstep(0.35,0.95,uAge)); }`;
+function fireBall({ tail = 1, steps = 20, gain = 1, flow = 2.5 } = {}) {
+  return marched(BALL + MARCH(Math.round(steps * 1.4)), { uAge: { value: 0 }, uTail: { value: tail }, uFlow: { value: flow }, uGain: { value: gain } },
+    [new THREE.Vector3(-1, -1, -tail), new THREE.Vector3(1, 1, 1)]);
+}
+// A ring of low flames on the ground at radius uR (m), uW thick: a nova, a blast wave.
+const RINGWALL = `uniform float uTime,uR,uW,uH,uLife,uSeed,uGain; uniform vec3 uCam,uMin,uMax; ${PALU} varying vec3 vL; ${NOISE} ${BOX}
+float field(vec3 p){ float r=length(p.xz); vec2 d=p.xz/max(r,0.001);
+  float H=uH*(0.55+0.6*noise(vec3(d*3.0,uTime*1.5+uSeed)))*uLife; if(H<0.03) return -1.0;
+  float y=p.y/H; float w=abs(r-uR)/(uW*(1.15-0.75*clamp(y,0.0,1.0)));
+  float n=fbm(vec3(d.x*uR*1.4+uSeed,p.y*1.15-uTime*3.6,d.y*uR*1.4));
+  return (1.0-y)+(n-0.5)*(0.8+1.3*clamp(y,0.0,1.2))-w*w*0.85-0.08; }
+vec3 shade(float v){ return fireCol(v); }`;
+function ringWall(rmax, h) {
+  return marched(RINGWALL + MARCH(36), { uR: { value: 0.5 }, uW: { value: 0.45 }, uH: { value: h }, uLife: { value: 0 } },
+    [new THREE.Vector3(-rmax, 0, -rmax), new THREE.Vector3(rmax, h * 2.2, rmax)]);
+}
+
+// A ribbon of flame from `uHead` back along `uDir` for `uLen` m, turned to the camera around its own axis.
+const RIBBON_VERT = `uniform vec3 uHead,uDir; uniform float uLen,uW,uTaper; varying vec2 vUv;
+void main(){ vUv=uv; float u=1.0-uv.y; vec3 c=uHead-uDir*u*uLen; vec3 side=normalize(cross(uDir,normalize(cameraPosition-c)));
+  float w=uW*pow(max(1.0-u,0.0),uTaper)+0.01; gl_Position=projectionMatrix*viewMatrix*vec4(c+side*(uv.x-0.5)*w,1.0); }`;
+const RIBBON_FRAG = `uniform float uTime,uSeed,uGain,uFade,uDist,uLen; ${PALU} varying vec2 vUv; ${NOISE}
+void main(){ float u=1.0-vUv.y; float a=abs(vUv.x-0.5)*2.0;
+  float n=fbm(vec3((uDist-u*uLen)*1.6,vUv.x*2.5,uTime*2.2+uSeed));
+  float v=(1.0-u)*(1.0-a*a)*1.4+(n-0.5)*0.9;
+  gl_FragColor=vec4(fireCol(v)*smoothstep(0.05,0.35,v)*uGain*uFade,1.0);
+  #include <colorspace_fragment>
+}`;
+function ribbon(width, taper = 0.6, gain = 1) {
+  const m = new THREE.ShaderMaterial({ vertexShader: RIBBON_VERT, fragmentShader: RIBBON_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { ...palette(), uHead: { value: new THREE.Vector3() }, uDir: { value: new THREE.Vector3(0, 0, -1) }, uLen: { value: 0.01 }, uW: { value: width }, uTaper: { value: taper },
+      uTime: { value: 0 }, uSeed: { value: rand(0, 40) }, uGain: { value: gain }, uFade: { value: 1 }, uDist: { value: 0 } } });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 2, 28), m); mesh.frustumCulled = false; mesh.renderOrder = 3;
+  return mesh;
+}
+
+// The floor under a blast: radial cracks and a hot heart (uWarm), cooling to dark red (uCool); and a char under it.
+const GROUND_FRAG = `uniform float uTime,uR,uWarm,uCrack,uCool,uSeed,uGain; ${PALU} varying vec3 vL; ${NOISE}
+void main(){ vec2 p=vL.xz; float l=length(p); float r=l/uR; vec2 d=p/max(l,0.001);
+  float cr=fbm(vec3(d*2.3+uSeed,l*0.5)); float crack=(1.0-smoothstep(0.0,0.03+0.02*r,abs(cr-0.5)))*smoothstep(1.02,0.15,r)*uCrack*(1.0-0.85*uCool);
+  float heart=exp(-r*r*2.6)*uWarm*0.45*(1.0-0.7*uCool);
+  float pulse=0.92+0.08*sin(uTime*5.0+uSeed);
+  float v=max(crack*1.1,heart)*pulse;
+  vec3 c=mix(uEdge,uMid,smoothstep(0.1,0.4,v)); c=mix(c,uYel,smoothstep(0.4,0.7,v)); c=mix(c,uCore,smoothstep(0.7,0.95,v));
+  gl_FragColor=vec4(c*smoothstep(0.02,0.15,v)*uGain+uEdge*heart*0.25,1.0);
+  #include <colorspace_fragment>
+}`;
+const CHAR_FRAG = `uniform float uA,uSeed; ${PALU} varying vec3 vL; ${NOISE}
+void main(){ float l=length(vL.xz); float n=fbm(vec3(vL.xz*1.3,uSeed)); float a=smoothstep(1.0,0.55,l+(n-0.5)*0.5)*uA;
+  gl_FragColor=vec4(0.07,0.035,0.02,a*0.6);
+  #include <colorspace_fragment>
+}`;
+const RING_FRAG = `uniform float uK,uWid,uA,uSeed,uTime; ${PALU} varying vec3 vL; ${NOISE}
+void main(){ float l=length(vL.xz); float d=(l-uK)/uWid; float n=noise(vec3(vL.xz/max(l,0.001)*2.5,uSeed));
+  float g=exp(-d*d)*(0.8+0.35*n)*uA; vec3 c=mix(uEdge,uMid,smoothstep(0.15,0.6,g)); c=mix(c,uYel,smoothstep(0.8,1.2,g));
+  gl_FragColor=vec4(c*g,1.0);
+  #include <colorspace_fragment>
+}`;
+const flatGeo = (r) => new THREE.PlaneGeometry(r * 2, r * 2).rotateX(-Math.PI / 2);
+const shaderMesh = (geo, frag, uniforms, additive = true) => {
+  const m = new THREE.ShaderMaterial({ vertexShader: LOCAL_VERT, fragmentShader: frag, transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+    uniforms: { ...palette(), uTime: { value: 0 }, uSeed: { value: rand(0, 40) }, uGain: { value: 1 }, ...uniforms } });
+  return new THREE.Mesh(geo, m);
+};
+
+// A shell of heat: bright on its rim, flames licking up from its lower half; no hard edge anywhere.
+const SHELL_VERT = `varying vec3 vN; varying vec3 vV; varying vec3 vW; void main(){ vN=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.0); vV=normalize(-mv.xyz); vW=position; gl_Position=projectionMatrix*mv; }`;
+const SHELL_FRAG = `uniform float uTime,uA,uSeed; ${PALU} varying vec3 vN; varying vec3 vV; varying vec3 vW; ${NOISE}
+void main(){ float rim=1.0-abs(dot(normalize(vN),normalize(vV)));
+  float n=fbm(vec3(vW.x*2.2,vW.y*2.0-uTime*2.4,vW.z*2.2+uSeed));
+  float lick=smoothstep(0.35,0.95,n+(0.2-vW.y)*0.9);
+  float g=(pow(rim,2.6)*0.9+lick*0.55*rim+0.05)*uA;
+  vec3 c=mix(uEdge,uMid,smoothstep(0.1,0.5,g)); c=mix(c,uYel,smoothstep(0.55,0.95,g));
+  gl_FragColor=vec4(c*g,1.0);
+  #include <colorspace_fragment>
+}`;
+
+// ---------- textures: soft glow, soft smoke (no ink edge), lava cracks for the rock ----------
+const canvasTex = (s, draw) => { const cv = document.createElement("canvas"); cv.width = cv.height = s; draw(cv.getContext("2d"), s); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; };
+const glowTex = canvasTex(64, (g, s) => { const r = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(0.35, "rgba(255,255,255,.45)"); r.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = r; g.fillRect(0, 0, s, s); });
+const smokeTex = canvasTex(128, (g, s) => {
+  for (let i = 0; i < 14; i++) { const x = s / 2 + rand(-18, 18), y = s / 2 + rand(-18, 18), r = rand(18, 34); const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, "rgba(255,255,255,.55)"); gr.addColorStop(1, "rgba(255,255,255,0)"); g.fillStyle = gr; g.fillRect(0, 0, s, s); } });
+const lavaTex = canvasTex(256, (g, s) => {
+  g.fillStyle = "#000"; g.fillRect(0, 0, s, s); g.lineCap = "round";
+  for (let i = 0; i < 26; i++) { let x = rand(0, s), y = rand(0, s), a = rand(0, TAU); g.strokeStyle = `rgba(255,${rand(120, 200) | 0},60,1)`;
+    for (let k = 0; k < 7; k++) { g.lineWidth = rand(1.5, 4); g.beginPath(); g.moveTo(x, y); a += rand(-0.7, 0.7); x += Math.cos(a) * 12; y += Math.sin(a) * 12; g.lineTo(x, y); g.stroke(); } } });
+
+// ---------- the game's particle cloud (Particles.ts) ----------
+class Particles {
+  constructor() {
+    this.MAX = 3000; this.list = []; this.next = 0;
+    const g = (this.geo = new THREE.BufferGeometry());
+    for (const [n, k] of [["position", 3], ["pcolor", 3], ["size", 1], ["alpha", 1]]) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(this.MAX * k), k));
+    this.mat = new THREE.ShaderMaterial({ uniforms: { scale: { value: 800 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `attribute float size; attribute float alpha; attribute vec3 pcolor; uniform float scale; varying float vA; varying vec3 vC;
+        void main(){ vA=alpha; vC=pcolor; vec4 mv=modelViewMatrix*vec4(position,1.0); gl_PointSize=size*scale/max(0.1,-mv.z); gl_Position=projectionMatrix*mv; }`,
+      fragmentShader: `varying float vA; varying vec3 vC; void main(){ float r=length(gl_PointCoord-0.5)*2.0; float a=clamp(1.0-r,0.0,1.0); a*=a;
+        if(a*vA<0.003) discard; gl_FragColor=vec4(vC,a*vA);
+        #include <colorspace_fragment>
+      }` });
+    this.points = new THREE.Points(g, this.mat); this.points.frustumCulled = false; this.points.renderOrder = 10;
+    for (let i = 0; i < this.MAX; i++) this.list.push({ life: 0, max: 1 });
+  }
+  emit(x, y, z, o) {
+    for (let i = 0; i < (o.n ?? 1); i++) {
+      const p = this.list[this.next]; this.next = (this.next + 1) % this.MAX;
+      const a = Math.random() * TAU, s = (o.spd ?? 0) * (0.35 + Math.random() * 0.65), j = o.jit ?? 0;
+      let vx = Math.cos(a) * s, vz = Math.sin(a) * s;
+      if (o.dx !== undefined) { const k = o.cone ?? 0.3; vx = vx * k + o.dx * s; vz = vz * k + o.dz * s; }
+      Object.assign(p, { x: x + (Math.random() - 0.5) * j, y: y + (Math.random() - 0.5) * j * 0.5, z: z + (Math.random() - 0.5) * j, vx, vz,
+        vy: (o.vy ?? 0) + (o.up ?? 0) * s * Math.random(), s0: (o.size ?? 0.4) * (0.7 + Math.random() * 0.6), s1: o.size1 ?? 0, g: o.grav ?? 0, dr: o.drag ?? 0, c: o.col, c2: o.col2 ?? o.col });
+      p.max = p.life = (o.life ?? 0.5) * (0.6 + Math.random() * 0.7);
+    }
+  }
+  update(dt) {
+    const A = this.geo.attributes, pos = A.position.array, c = A.pcolor.array, sz = A.size.array, al = A.alpha.array;
+    for (let i = 0; i < this.MAX; i++) {
+      const p = this.list[i];
+      if (p.life <= 0) { sz[i] = 0; al[i] = 0; continue; }
+      p.life -= dt; const k = Math.max(0, p.life / p.max), t = 1 - k, dr = Math.max(0, 1 - p.dr * dt);
+      p.vx *= dr; p.vy *= dr; p.vz *= dr; p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      if (p.y < 0.03) { p.y = 0.03; p.vy *= -0.3; }
+      pos[i * 3] = p.x; pos[i * 3 + 1] = p.y; pos[i * 3 + 2] = p.z;
+      for (let q = 0; q < 3; q++) c[i * 3 + q] = p.c[q] + (p.c2[q] - p.c[q]) * t;
+      sz[i] = p.s1 + (p.s0 - p.s1) * k; al[i] = Math.min(1, k * 1.8);
+    }
+    for (const n in A) A[n].needsUpdate = true;
+  }
+  clear() { for (const p of this.list) p.life = 0; }
+}
+
+// ---------- the scene ----------
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x160e0a); scene.fog = new THREE.Fog(0x160e0a, 40, 78);
+scene.add(new THREE.HemisphereLight(0xfff0dc, 0x3a2416, 1.25));
+const sun = new THREE.DirectionalLight(0xffdcb0, 2.5); sun.position.set(-8, 16, 10); scene.add(sun);
+const floorTex = canvasTex(512, (g) => {
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const v = rand(-10, 10); g.fillStyle = `rgb(${194 + v},${180 + v},${150 + v})`; g.fillRect(i * 128, j * 128, 128, 128);
+    for (let k = 0; k < 40; k++) { g.fillStyle = `rgba(120,100,75,${rand(0.04, 0.1)})`; g.beginPath(); g.arc(i * 128 + rand(0, 128), j * 128 + rand(0, 128), rand(2, 9), 0, TAU); g.fill(); } }
+  g.strokeStyle = "rgba(110,92,70,.75)"; g.lineWidth = 3;
+  for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, 512); g.stroke(); g.beginPath(); g.moveTo(0, i * 128); g.lineTo(512, i * 128); g.stroke(); } });
+floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(10, 10);
+scene.add(new THREE.Mesh(new THREE.PlaneGeometry(80, 80).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: floorTex })));
+const lamp = new THREE.PointLight(0xff8a3a, 0, 18, 1.5); scene.add(lamp);
+const P = new Particles(); scene.add(P.points);
+const ringGeo = new THREE.RingGeometry(0.62, 0.74, 48).rotateX(-Math.PI / 2);
+function figure(body, team) {
+  const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: body, roughness: 0.8 });
+  const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.4, 0.85, 6, 16), m); b.position.y = 0.83;
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.27, 20, 14), m); head.position.y = 1.72;
+  const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: team, transparent: true, opacity: 0.9 })); ring.position.y = 0.03;
+  g.add(b, head, ring); return g;
+}
+const pyra = figure(0xb3243a, 0x39d0ff), foe = figure(0x7d6a5c, 0xff4d3d); scene.add(pyra, foe);
+const HOME = new THREE.Vector3(0, 0, 4), HAND = new THREE.Vector3(0.35, 1.3, 3.5);
+
+// Things that play out and go.
+let fades = [];
+function fade(obj, dur, step, done) { step(0); scene.add(obj); fades.push({ obj, t: 0, dur, step, done }); return obj; }
+function disposeObj(o) { o.traverse((c) => { if (c.geometry && !c.geometry.shared && !c.isSprite) c.geometry.dispose(); if (c.material) (Array.isArray(c.material) ? c.material : [c.material]).forEach((m) => { if (!m.shared) m.dispose(); }); }); }
+let held = []; // objects a skill keeps for its whole loop
+function hold(o) { scene.add(o); held.push(o); return o; }
+let lampGoal = 0, flashT = 1, flashDur = 1, flashPeak = 0;
+function glow(x, y, z, i) { if (i > lampGoal) { lampGoal = i; lamp.position.set(x, y, z); } }
+function flash(x, y, z, peak, dur) { flashT = 0; flashDur = dur; flashPeak = peak; lamp.position.set(x, y, z); }
+const sprite = (c, add = true) => new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false, transparent: true }));
+function flare(x, y, z, size, dur, c = 0xfff0c0) { const s = sprite(c); s.position.set(x, y, z); fade(s, dur, (k) => { s.scale.setScalar(size * (0.5 + 0.8 * k)); s.material.opacity = 1 - k; }); }
+function smoke(x, y, z, v, life, s0, s1, op = 0.45, tint = 0x5a4840, delay = 0) {
+  const m = new THREE.SpriteMaterial({ map: smokeTex, color: tint, transparent: true, depthWrite: false, opacity: 0, rotation: rand(0, TAU) });
+  const s = new THREE.Sprite(m); s.position.set(x, y, z);
+  fade(s, life + delay, (k, dt = 0) => { const q = Math.max(0, (k * (life + delay) - delay) / life); s.visible = k * (life + delay) >= delay; s.position.addScaledVector(v, dt); v.multiplyScalar(Math.exp(-0.9 * dt));
+    s.scale.setScalar(s0 + (s1 - s0) * Math.sqrt(q)); m.opacity = op * Math.sin(Math.PI * Math.min(1, q * 1.3)) * (1 - q * 0.4); });
+}
+function wave(x, z, r0, r1, dur, wid = 0.35, a = 1.1) {
+  const m = shaderMesh(flatGeo(1), RING_FRAG, { uK: { value: 0 }, uWid: { value: 0.1 }, uA: { value: 0 } });
+  m.position.set(x, 0.05, z); m.renderOrder = 2;
+  fade(m, dur, (k) => { const r = r0 + (r1 - r0) * (1 - (1 - k) ** 2); m.scale.setScalar(r + wid * 2); const u = m.material.uniforms; u.uK.value = r / (r + wid * 2); u.uWid.value = wid / (r + wid * 2); u.uA.value = a * (1 - k); u.uTime.value = time; });
+}
+function scorch(x, z, r, dur, opts = {}) {
+  const g = shaderMesh(new THREE.CircleGeometry(r, 64).rotateX(-Math.PI / 2), GROUND_FRAG, { uR: { value: r }, uWarm: { value: 1 }, uCrack: { value: 1 }, uCool: { value: 0 }, uGain: { value: 1.2 } });
+  const c = shaderMesh(new THREE.CircleGeometry(1, 48).rotateX(-Math.PI / 2), CHAR_FRAG, { uA: { value: 1 } }, false);
+  g.position.set(x, 0.03, z); c.position.set(x, 0.02, z); g.renderOrder = 2; c.renderOrder = 1;
+  // The char's shader takes its radius as 1: scale it to r.
+  c.scale.setScalar(r * 1.1);
+  const hot = opts.hot ?? 0.12;
+  fade(g, dur, (k) => { const u = g.material.uniforms; u.uTime.value = time; u.uCool.value = Math.min(1, Math.max(0, (k - hot) / (1 - hot))); u.uWarm.value = 1 - k * 0.6; });
+  fade(c, dur * 1.3, (k) => { c.material.uniforms.uA.value = k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4; });
+  return g;
+}
+const rockGeo = (() => { const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const d = Math.sin(v.x * 3.1 + 0.7) * Math.sin(v.y * 2.7 + 1.3) * Math.sin(v.z * 3.7 + 0.3) + 0.5 * Math.sin(v.x * 7.3 - v.z * 5.1); v.multiplyScalar(1 + 0.16 * d); p.setXYZ(i, v.x, v.y, v.z); }
+  g.computeVertexNormals(); g.shared = true; return g; })();
+const chipGeo = new THREE.IcosahedronGeometry(1, 0); chipGeo.shared = true;
+const rockMat = new THREE.MeshStandardMaterial({ color: 0x3b2622, roughness: 0.95, emissive: 0xff6a1a, emissiveMap: lavaTex, emissiveIntensity: 2.2 }); rockMat.shared = true;
+const chipMat = new THREE.MeshStandardMaterial({ color: 0x3b2622, roughness: 0.95, emissive: 0xff5a1a, emissiveMap: lavaTex, emissiveIntensity: 1.3 }); chipMat.shared = true;
+function debris(x, z, n, r) {
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU + rand(-0.25, 0.25), sp = rand(4, 9), size = rand(0.16, 0.38);
+    const m = new THREE.Mesh(rockGeo, chipMat); m.position.set(x + Math.cos(a) * 0.6, 0.5, z + Math.sin(a) * 0.6);
+    const v = new THREE.Vector3(Math.cos(a) * sp, rand(6, 11), Math.sin(a) * sp), spin = new THREE.Vector3(rand(-9, 9), rand(-9, 9), rand(-9, 9));
+    fade(m, rand(0.9, 1.3), (k, dt = 0) => { v.y -= 22 * dt; m.position.addScaledVector(v, dt);
+      if (m.position.y < size && v.y < 0) { m.position.y = size; v.set(v.x * 0.5, -v.y * 0.3, v.z * 0.5); }
+      m.rotation.x += spin.x * dt; m.rotation.y += spin.y * dt; m.scale.setScalar(size * Math.min(1, (1 - k) * 4));
+      if (k < 0.6 && dt > 0 && Math.random() < 0.7) P.emit(m.position.x, m.position.y, m.position.z, { spd: 0.3, col: P0, col2: P1, life: 0.3, size: 0.32 }); }, () => {});
+  }
+}
+// A ball of fire that grows, rises a little and burns away: blasts and the Meteor's fireball.
+function blast(x, y, z, r, dur, { rise = 0.6, gain = 1.0 } = {}) {
+  const b = fireBall({ steps: 30, gain, flow: 1.4 }); b.position.set(x, y, z); b.rotation.x = Math.PI / 2; // its tail streams upward
+  b.material.uniforms.uTail.value = 1.6;
+  fade(b, dur, (k) => { const g = 1 - (1 - Math.min(1, k * 3)) ** 3; b.scale.setScalar(r * (0.3 + 0.7 * g)); b.position.y = y + rise * k * r;
+    const u = b.material.uniforms; u.uAge.value = 0.08 + k * 0.95; u.uTime.value = time; }, () => {});
+}
+
+// ---------- the abilities ----------
+const meteorPos = new THREE.Vector3(0, 0, -5);
+const R_METEOR = 3.6;
+function telegraph(x, z, r) {
+  const g = new THREE.Group();
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r * 0.96, r, 72).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x39d0ff, transparent: true, opacity: 0.8, depthWrite: false }));
+  const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff4a1a, transparent: true, opacity: 0.25, depthWrite: false }));
+  g.add(ring, fill); g.position.set(x, 0.04, z); g.fill = fill; g.visible = false; return g;
+}
+const handGlow = (k, t) => { if (k <= 0) return; glow(HAND.x, HAND.y, HAND.z, 12 * k); if (Math.random() < 0.8) P.emit(HAND.x, HAND.y, HAND.z, { n: 2, spd: 1.2, col: WHITE, col2: P0, life: 0.25, size: 0.3 * (0.5 + k), jit: 0.2 }); };
+// The cast: a streak of fire shoots up from her hand into the sky.
+function skyStreak() {
+  const r = ribbon(0.55, 0.5, 1.3); r.material.uniforms.uDir.value.set(0, 1, 0);
+  fade(r, 0.45, (k) => { const u = r.material.uniforms, h = 2 + 26 * Math.sqrt(k); u.uHead.value.set(HAND.x, HAND.y + h, HAND.z); u.uLen.value = Math.min(h, 7); u.uDist.value = h; u.uTime.value = time; u.uFade.value = 1 - k; }, () => {});
+  P.emit(HAND.x, HAND.y, HAND.z, { n: 20, spd: 1, vy: 9, col: WHITE, col2: P0, life: 0.5, size: 0.4, jit: 0.4, drag: 1 });
+  flash(HAND.x, 2, HAND.z, 60, 0.3);
+}
+
+const SK = {
+  meteorA: {
+    name: "Метеор · Комета + кольца (в игре)", key: "X · ультимейт", loop: 4.6, wide: true,
+    now: "Камень с чернильным контуром и cel-коркой, полосатый хвост-конус, купол взрыва с чернильной кромкой, обломки и дым тоже с контуром.",
+    neu: "Камень без контура, освещён как предмет; лава светится в трещинах. Его обнимает объёмная голова кометы, за ней огненная лента. Земля под ним разогревается, и трещины начинают светиться заранее. Удар: вспышка, огненный шар растёт и поднимается, остывая к багровому; мягкая ударная волна; трещины из центра, как у Firewall, остывают за 1,6 с; горящие обломки и мягкий дым.",
+    time: "Каст 0,3 с · падение 1,2 с · радиус 3,6 м",
+    init() {
+      this.tel = hold(telegraph(meteorPos.x, meteorPos.z, R_METEOR));
+      this.rock = hold(new THREE.Mesh(rockGeo, rockMat)); this.rock.scale.setScalar(0.95);
+      this.head = hold(fireBall({ tail: 2.6, steps: 24, gain: 0.9, flow: 6 })); this.head.scale.setScalar(1.25);
+      this.trail = hold(ribbon(1.5, 0.55, 1.2));
+      this.heat = hold(shaderMesh(new THREE.CircleGeometry(R_METEOR, 64).rotateX(-Math.PI / 2), GROUND_FRAG, { uR: { value: R_METEOR }, uWarm: { value: 0 }, uCrack: { value: 0 }, uCool: { value: 0 }, uGain: { value: 1 } }));
+      this.heat.position.set(meteorPos.x, 0.03, meteorPos.z); this.heat.renderOrder = 2;
+      this.FROM = new THREE.Vector3(5, 14, 6);
+    },
+    frame(t, dt, ev) {
+      const cast = 0.3, land = cast + 1.2;
+      handGlow(t < cast ? t / cast : 0);
+      if (ev(cast)) skyStreak();
+      const falling = t >= cast && t < land, k = Math.min(1, Math.max(0, (t - cast) / 1.2));
+      this.tel.visible = falling; this.tel.fill.scale.setScalar(Math.max(0.01, R_METEOR * k));
+      for (const o of [this.rock, this.head, this.trail]) o.visible = falling;
+      if (falling) { const n = Math.floor(k * k * 6); if (n > (this.lastRing ?? -1)) { this.lastRing = n; wave(meteorPos.x, meteorPos.z, R_METEOR, 0.4, 0.4, 0.22, 0.9); } } else this.lastRing = -1;
+      const hu = this.heat.material.uniforms; hu.uTime.value = time; hu.uWarm.value = falling ? 0.55 * k * k : 0; hu.uCrack.value = falling ? 0.45 * k ** 3 : 0; this.heat.visible = falling;
+      if (falling) {
+        const left = 1 - (0.55 * k + 0.45 * k * k), back = this.FROM.clone().normalize();
+        const p = meteorPos.clone().addScaledVector(this.FROM, left); p.y += 0.6;
+        this.rock.position.copy(p); this.rock.rotation.x += 2.1 * dt; this.rock.rotation.z += 1.3 * dt;
+        this.head.position.copy(p); this.head.lookAt(p.clone().sub(back)); this.head.material.uniforms.uTime.value = time;
+        const tu = this.trail.material.uniforms; tu.uHead.value.copy(p).addScaledVector(back, 0.4); tu.uDir.value.copy(back).negate(); tu.uLen.value = 6 + 5 * k; tu.uDist.value = -left * this.FROM.length(); tu.uTime.value = time;
+        if (dt > 0) { P.emit(p.x, p.y, p.z, { n: 3, spd: 1.6, dx: back.x, dz: back.z, cone: 0.6, vy: back.y * 7, col: WHITE, col2: P1, life: 0.5, size: 0.6, jit: 0.6, drag: 1.5 });
+          if (Math.random() < dt * 8) smoke(p.x + back.x * 3, p.y + back.y * 3, p.z + back.z * 3, back.clone().multiplyScalar(2), 0.9, 0.8, 2, 0.3); }
+        glow(p.x, Math.max(1.5, p.y), p.z, 20 + 70 * k * k);
+      }
+      if (ev(land)) {
+        const { x, z } = meteorPos; flash(x, 2.5, z, 160, 0.6); flare(x, 0.8, z, 6, 0.18);
+        blast(x, 0.2, z, 3.0, 1.0, { rise: 0.55, gain: 0.62 });
+        wave(x, z, R_METEOR * 0.6, R_METEOR * 1.8, 0.45, 0.4, 0.8); wave(x, z, R_METEOR * 0.9, R_METEOR * 2.6, 0.7, 0.2, 0.5);
+        scorch(x, z, R_METEOR * 1.05, 1.8);
+        debris(x, z, 12);
+        for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; smoke(x + Math.cos(a) * 2, 0.5, z + Math.sin(a) * 2, new THREE.Vector3(Math.cos(a) * 4, 0.6, Math.sin(a) * 4), rand(0.8, 1.1), 1, 2.4, 0.35, 0x6a5650, 0.1); }
+        for (let i = 0; i < 5; i++) smoke(x + rand(-0.8, 0.8), 2 + i * 0.5, z + rand(-0.8, 0.8), new THREE.Vector3(rand(-0.4, 0.4), rand(2.5, 3.5), rand(-0.4, 0.4)), rand(1.2, 1.6), 1.2, 3, 0.32, 0x5a4840, 0.5);
+        P.emit(x, 0.5, z, { n: 90, spd: 10, up: 1.3, vy: 3, col: P0, col2: P1, life: 1, size: 0.55, drag: 1.4, grav: 8, jit: 1.5 });
+        P.emit(x, 1, z, { n: 30, spd: 2, vy: 7, col: WHITE, col2: P0, life: 0.7, size: 0.4, drag: 1, jit: 2 });
+        hop(0.5);
+      }
+    },
+  },
+  meteorB: {
+    name: "Метеор · Столп", key: "X · ультимейт", loop: 4.6, wide: true,
+    now: "Камень с чернильным контуром и cel-коркой, полосатый хвост-конус, купол взрыва с чернильной кромкой.",
+    neu: "Без камня: копьё огня падает почти отвесно и всё быстрее. Земля под ним разогревается, а кольца света сходятся к центру, отсчитывая падение. Удар: столб огня бьёт вверх выше персонажей, по полу расходится кольцо низкого пламени до края зоны, трещины, угли летят высоко. Магичнее и чище Кометы, но меньше «веса».",
+    time: "Каст 0,3 с · падение 1,2 с · радиус 3,6 м",
+    init() {
+      this.tel = hold(telegraph(meteorPos.x, meteorPos.z, R_METEOR));
+      this.head = hold(fireBall({ tail: 4, steps: 22, gain: 1.1, flow: 7 })); this.head.scale.setScalar(0.7);
+      this.trail = hold(ribbon(0.9, 0.45, 1.4));
+      this.heat = hold(shaderMesh(new THREE.CircleGeometry(R_METEOR, 64).rotateX(-Math.PI / 2), GROUND_FRAG, { uR: { value: R_METEOR }, uWarm: { value: 0 }, uCrack: { value: 0 }, uCool: { value: 0 }, uGain: { value: 1 } }));
+      this.heat.position.set(meteorPos.x, 0.03, meteorPos.z); this.heat.renderOrder = 2;
+      this.nova = hold(ringWall(R_METEOR + 0.8, 1.3)); this.nova.position.copy(meteorPos);
+      this.lastRing = -1;
+    },
+    frame(t, dt, ev) {
+      const cast = 0.3, land = cast + 1.2;
+      handGlow(t < cast ? t / cast : 0);
+      if (ev(cast)) skyStreak();
+      const falling = t >= cast && t < land, k = Math.min(1, Math.max(0, (t - cast) / 1.2));
+      this.tel.visible = falling; this.tel.fill.scale.setScalar(Math.max(0.01, R_METEOR * k));
+      this.head.visible = this.trail.visible = falling;
+      const hu = this.heat.material.uniforms; hu.uTime.value = time; hu.uWarm.value = falling ? 0.7 * k * k : 0; hu.uCrack.value = falling ? 0.5 * k ** 3 : 0; this.heat.visible = falling;
+      // Rings of light closing in, faster as it comes.
+      if (falling) { const n = Math.floor(k * k * 6); if (n > this.lastRing) { this.lastRing = n; wave(meteorPos.x, meteorPos.z, R_METEOR, 0.4, 0.4, 0.22, 0.9); } }
+      else this.lastRing = -1;
+      if (falling) {
+        const y = 0.6 + 30 * (1 - (0.35 * k + 0.65 * k * k)), p = new THREE.Vector3(meteorPos.x + 0.6 * (1 - k), y, meteorPos.z + 0.4 * (1 - k));
+        this.head.position.copy(p); this.head.lookAt(p.x, p.y - 1, p.z); this.head.material.uniforms.uTime.value = time;
+        const tu = this.trail.material.uniforms; tu.uHead.value.copy(p); tu.uDir.value.set(0, -1, 0); tu.uLen.value = 7; tu.uDist.value = -y; tu.uTime.value = time;
+        if (dt > 0) P.emit(p.x, p.y, p.z, { n: 3, spd: 1, vy: 6, col: WHITE, col2: P0, life: 0.4, size: 0.5, jit: 0.4 });
+        glow(p.x, Math.max(1.5, Math.min(p.y, 8)), p.z, 20 + 80 * k * k);
+      }
+      const nu = this.nova.material.uniforms, s = t - land;
+      this.nova.visible = s >= 0 && s < 0.8;
+      if (this.nova.visible) { nu.uTime.value = time; nu.uR.value = 0.6 + (R_METEOR - 0.6) * (1 - (1 - Math.min(1, s / 0.35)) ** 2); nu.uLife.value = s < 0.35 ? 1.2 : Math.max(0, 1 - (s - 0.35) / 0.45); nu.uW.value = 0.5; nu.uGain.value = 1.2; }
+      if (ev(land)) {
+        const { x, z } = meteorPos; flash(x, 3, z, 180, 0.6); flare(x, 1, z, 8, 0.25);
+        // The pillar: a tall ball of fire streaming up.
+        const pil = fireBall({ tail: 5.5, steps: 34, gain: 1.0, flow: 5 }); pil.position.set(x, 0.6, z); pil.rotation.x = Math.PI / 2;
+        fade(pil, 0.9, (q) => { const g = Math.min(1, q * 6); pil.scale.set(1.25 * (1 - q * 0.4), 1.25 * (1 - q * 0.4), 1.25 * (0.3 + 0.7 * g)); const u = pil.material.uniforms; u.uAge.value = Math.max(0, q * 1.2 - 0.25); u.uTime.value = time; }, () => {});
+        wave(x, z, 0.5, R_METEOR * 1.5, 0.45, 0.4, 1);
+        scorch(x, z, R_METEOR * 1.05, 1.8);
+        P.emit(x, 1, z, { n: 70, spd: 2.5, vy: 13, up: 0.5, col: WHITE, col2: P0, life: 1, size: 0.5, drag: 1.2, grav: 4, jit: 1.2 });
+        P.emit(x, 0.4, z, { n: 60, spd: 9, up: 0.5, col: P0, col2: P1, life: 0.8, size: 0.45, drag: 1.6, jit: 1 });
+        for (let i = 0; i < 5; i++) smoke(x + rand(-0.6, 0.6), 5 + i * 0.6, z + rand(-0.6, 0.6), new THREE.Vector3(rand(-0.6, 0.6), rand(1.5, 2.5), rand(-0.6, 0.6)), rand(1.2, 1.6), 1.4, 3.2, 0.3, 0x5a4840, 0.35);
+        hop(0.5);
+      }
+    },
+  },
+  bolt: {
+    name: "Fire Bolt", key: "ЛКМ · основная атака", loop: 1.6, wide: true,
+    now: "Ядро-шарик + нарисованный в Spine хвост; попадание — Spine-вспышка.",
+    neu: "Голова — маленький объём огня, вытянутый назад по полёту; за ней короткая огненная лента и искры. Попадание: короткая вспышка, искры веером по направлению выстрела, мягкое кольцо на полу. Кадр чистый: болт летает часто, он не должен шуметь.",
+    time: "Замах 0,3 с · 19,3 м/с · 13 м",
+    init() { this.shots = [0.3, 1.05].map(() => ({ head: hold(fireBall({ tail: 2.4, steps: 16, gain: 1.2, flow: 9 })), trail: hold(ribbon(0.42, 0.7, 1.2)) })); },
+    frame(t, dt, ev) {
+      [0.3, 1.05].forEach((at, i) => {
+        const s = this.shots[i], d = (t - at) * 19.3, hitAt = 9.5;
+        handGlow(t > at - 0.3 && t < at ? (t - at + 0.3) / 0.3 : 0);
+        const fly = d >= 0 && d < hitAt; s.head.visible = s.trail.visible = fly;
+        if (fly) {
+          const p = new THREE.Vector3(HAND.x * (1 - d / hitAt), 1.15, HAND.z - d);
+          s.head.position.copy(p); s.head.scale.setScalar(0.26); s.head.lookAt(p.x, p.y, p.z - 1); s.head.material.uniforms.uTime.value = time;
+          const u = s.trail.material.uniforms; u.uHead.value.copy(p); u.uDir.value.set(-HAND.x / hitAt, 0, -1).normalize(); u.uLen.value = Math.min(d, 2.2); u.uDist.value = d; u.uTime.value = time;
+          if (dt > 0) P.emit(p.x, p.y, p.z, { n: 1, spd: 0.6, col: WHITE, col2: P1, life: 0.25, size: 0.3, jit: 0.15 });
+          glow(p.x, p.y, p.z, 10);
+        }
+        if (ev(at + hitAt / 19.3)) {
+          const x = 0, y = 1.15, z = HAND.z - hitAt; flare(x, y, z, 2.2, 0.14); flash(x, y, z, 30, 0.2);
+          P.emit(x, y, z, { n: 18, spd: 5, up: 0.4, dx: 0, dz: -1, cone: 0.9, col: WHITE, col2: P0, life: 0.3, size: 0.32, drag: 2 });
+          wave(x, z, 0.2, 1.2, 0.3, 0.2, 0.8); hop(0.15);
+        }
+      });
+    },
+  },
+  fireball: {
+    name: "Fireball", key: "ПКМ", loop: 3.2, wide: true,
+    now: "Ядро-шарик + Spine-хвост; взрыв — Spine-вспышка.",
+    neu: "Замах: искры закручиваются в ладонь, огненный шар растёт в руке. Полёт: тяжёлый объёмный шар с длинными языками назад, широкая лента и дымок. Попадание: взрыв-шар, остывающий к багровому, кольцо, трещины в полу; враг горит 3 с — язычки на нём, а не только цифры.",
+    time: "Замах 0,6 с · 14,5 м/с · горение 3 с",
+    init() { this.head = hold(fireBall({ tail: 2.8, steps: 22, gain: 1.1, flow: 7 })); this.trail = hold(ribbon(1.0, 0.6, 1.1)); this.burn = -1; },
+    frame(t, dt, ev) {
+      const cast = 0.6, hitAt = 9.5, d = (t - cast) * 14.5;
+      if (t < cast) {
+        const k = t / cast; this.head.visible = true; this.head.position.copy(HAND); this.head.scale.setScalar(0.08 + 0.42 * k * k); this.head.lookAt(HAND.x, HAND.y + 1, HAND.z);
+        this.head.material.uniforms.uTime.value = time; glow(HAND.x, HAND.y, HAND.z, 25 * k);
+        if (dt > 0) for (let i = 0; i < 3; i++) { const a = rand(0, TAU), r = rand(0.8, 1.4); P.emit(HAND.x + Math.cos(a) * r, HAND.y + rand(-0.5, 0.5), HAND.z + Math.sin(a) * r, { spd: 0, dx: 0, dz: 0, col: WHITE, col2: P0, life: 0.25, size: 0.3 });
+          const p = P.list[(P.next + P.MAX - 1) % P.MAX]; p.vx = (HAND.x - p.x) * 4 + Math.sin(a) * 2; p.vz = (HAND.z - p.z) * 4 - Math.cos(a) * 2; p.vy = (HAND.y - p.y) * 4; }
+      }
+      const fly = d >= 0 && d < hitAt; this.trail.visible = fly;
+      if (fly) {
+        const p = new THREE.Vector3(HAND.x * (1 - d / hitAt), 1.15, HAND.z - d);
+        this.head.visible = true; this.head.position.copy(p); this.head.scale.setScalar(0.62); this.head.lookAt(p.x, p.y, p.z - 1); this.head.material.uniforms.uTime.value = time;
+        const u = this.trail.material.uniforms; u.uHead.value.copy(p); u.uDir.value.set(-HAND.x / hitAt, 0, -1).normalize(); u.uLen.value = Math.min(d, 3.6); u.uDist.value = d; u.uTime.value = time;
+        if (dt > 0) { P.emit(p.x, p.y, p.z, { n: 2, spd: 1, col: WHITE, col2: P1, life: 0.4, size: 0.45, jit: 0.4 }); if (Math.random() < dt * 14) smoke(p.x, p.y + 0.2, p.z + 1, new THREE.Vector3(0, 0.6, 1), 0.7, 0.5, 1.3, 0.25); }
+        glow(p.x, p.y, p.z, 30);
+      } else if (t >= cast) this.head.visible = false;
+      if (ev(cast)) flare(HAND.x, HAND.y, HAND.z, 2.2, 0.15);
+      if (ev(cast + hitAt / 14.5)) {
+        const x = 0, y = 1.15, z = HAND.z - hitAt; flash(x, y, z, 90, 0.4); flare(x, y, z, 4, 0.18);
+        blast(x, 0.7, z, 1.5, 0.7, { rise: 0.5, gain: 0.75 }); wave(x, z, 0.4, 2.6, 0.4, 0.3, 1); scorch(x, z, 1.6, 1.4);
+        P.emit(x, y, z, { n: 40, spd: 7, up: 1, vy: 2, col: WHITE, col2: P0, life: 0.6, size: 0.45, drag: 1.6, grav: 6 });
+        for (let i = 0; i < 4; i++) smoke(x + rand(-0.5, 0.5), 1.6, z + rand(-0.5, 0.5), new THREE.Vector3(rand(-1, 1), rand(1.5, 2.5), rand(-1, 1)), 1, 0.8, 2, 0.3, 0x5a4840, 0.2);
+        hop(0.25); this.burn = 3;
+      }
+      // Burning: small tongues of fire on the target for the burn's 3 s.
+      if (this.burn > 0 && dt > 0) { this.burn -= dt; const fp = foe.position; if (Math.random() < 0.9) P.emit(fp.x + rand(-0.3, 0.3), rand(0.4, 1.7), fp.z + rand(-0.3, 0.3), { spd: 0.3, vy: 2.6, col: [1, 0.85, 0.5], col2: P1, life: 0.45, size: 0.42, jit: 0.2 }); glow(fp.x, 1, fp.z, 10); }
+    },
+  },
+  blink: {
+    name: "Blink · Flash Fire", key: "Пробел (Shift — EX)", loop: 3.0,
+    now: "Spine-вспышки «исчезла» и «появилась».",
+    neu: "Замах: кольцо углей сжимается у ног. Исчезает в огненном столбе, который рассыпается вверх; по полу пробегает огненный росчерк до точки прибытия; там столб схлопывается вниз со вспышкой. Каждый второй повтор — EX Flash Fire: на прибытии кольцо пламени 2,5 м отбрасывает врага.",
+    time: "Замах 0,2 с · до 7 м · EX: взрыв 2,5 м",
+    init() { this.A = new THREE.Vector3(-3, 0, 3); this.B = new THREE.Vector3(3, 0, -0.5); this.nova = hold(ringWall(3.3, 1.0)); this.nova.position.copy(this.B); this.nova.visible = false; this.n = 0; this.streak = hold(ribbon(0.7, 0.4, 1.3)); this.streak.visible = false; },
+    frame(t, dt, ev) {
+      const cast = 0.2, ex = this.n % 2 === 1;
+      if (ev(0.001)) { this.n++; }
+      const at = t < cast + 0.03 ? this.A : this.B;
+      pyra.position.copy(at); pyra.visible = !(t >= cast && t < cast + 0.08);
+      foe.position.set(4.6, 0, -2.6);
+      if (t < cast && dt > 0) { const k = t / cast; for (let i = 0; i < 2; i++) { const a = rand(0, TAU), r = 1.2 - 0.7 * k; P.emit(this.A.x + Math.cos(a) * r, 0.15, this.A.z + Math.sin(a) * r, { spd: 0.2, vy: 2, col: WHITE, col2: P0, life: 0.3, size: 0.35 }); } glow(this.A.x, 1, this.A.z, 20 * k); }
+      if (ev(cast)) {
+        const A = this.A, B = this.B; flare(A.x, 1, A.z, 3, 0.2); flash(A.x, 1.2, A.z, 50, 0.3);
+        const col = fireBall({ tail: 3.5, steps: 22, gain: 1.1, flow: 7 }); col.position.set(A.x, 0.3, A.z); col.rotation.x = Math.PI / 2;
+        fade(col, 0.4, (k) => { col.scale.set(0.6 * (1 - k * 0.5), 0.6 * (1 - k * 0.5), 0.6 + 0.6 * k); col.position.y = 0.3 + 1.2 * k; const u = col.material.uniforms; u.uAge.value = k; u.uTime.value = time; }, () => {});
+        P.emit(A.x, 1, A.z, { n: 30, spd: 1.2, vy: 6, col: WHITE, col2: P0, life: 0.6, size: 0.4, jit: 0.8, drag: 1 });
+        wave(A.x, A.z, 0.3, 1.4, 0.3, 0.2, 0.8);
+        this.streakT = 0; this.streak.visible = true;
+      }
+      if (this.streak.visible) {
+        this.streakT += dt; const k = Math.min(1, this.streakT / 0.08), u = this.streak.material.uniforms, dir = this.B.clone().sub(this.A), L = dir.length(); dir.normalize();
+        u.uHead.value.copy(this.A).addScaledVector(dir, L * k).setY(0.5); u.uDir.value.copy(dir); u.uLen.value = L * k; u.uDist.value = L * k; u.uTime.value = time; u.uFade.value = Math.max(0, 1 - Math.max(0, this.streakT - 0.08) / 0.35);
+        if (dt > 0 && this.streakT < 0.3) { const q = rand(0, k); P.emit(this.A.x + dir.x * L * q, 0.4, this.A.z + dir.z * L * q, { spd: 0.6, vy: 2, col: WHITE, col2: P1, life: 0.4, size: 0.3 }); }
+        if (this.streakT > 0.45) this.streak.visible = false;
+      }
+      if (ev(cast + 0.08)) {
+        const B = this.B; flare(B.x, 1, B.z, 3.4, 0.22); flash(B.x, 1.2, B.z, ex ? 120 : 60, 0.35);
+        const col = fireBall({ tail: 3.5, steps: 22, gain: 1.1, flow: 7 }); col.position.set(B.x, 0.3, B.z); col.rotation.x = Math.PI / 2;
+        fade(col, 0.3, (k) => { col.scale.set(0.6, 0.6, 1.4 * (1 - k) + 0.1); const u = col.material.uniforms; u.uAge.value = k * 0.8; u.uTime.value = time; }, () => {});
+        wave(B.x, B.z, 0.2, ex ? 3 : 1.6, 0.35, 0.25, 1);
+        if (ex) { this.novaT = 0; P.emit(B.x, 0.5, B.z, { n: 50, spd: 8, up: 0.4, col: WHITE, col2: P0, life: 0.5, size: 0.4, drag: 2 }); push(this.B, 3); scorch(B.x, B.z, 2.4, 1.2); }
+      }
+      const s = this.novaT ?? 9; this.novaT = s + dt; this.nova.visible = ex && s < 0.6;
+      if (this.nova.visible) { const u = this.nova.material.uniforms; u.uTime.value = time; u.uR.value = 0.5 + 2.0 * (1 - (1 - Math.min(1, s / 0.2)) ** 2); u.uLife.value = s < 0.2 ? 1 : Math.max(0, 1 - (s - 0.2) / 0.4); u.uW.value = 0.4; u.uGain.value = 1.2; }
+      if (t > cast + 0.08) glow(this.B.x, 1.2, this.B.z, 8);
+    },
+  },
+  shield: {
+    name: "Flame Shield", key: "Q", loop: 3.6,
+    now: "Spine-вспышка новы; щит — только цифра над головой.",
+    neu: "Мгновенно: кольцо низкого пламени срывается с её ног до 3,4 м, враг отлетает на 3 м. 2,5 с вокруг неё стоит раскалённая оболочка: светится по краю, снизу лижут языки, вокруг кружат угли. Кончается — оболочка рассыпается искрами.",
+    time: "Нова 3,4 м · щит 2,5 с",
+    init() {
+      this.nova = hold(ringWall(4.2, 1.1)); this.nova.position.copy(HOME);
+      const m = new THREE.ShaderMaterial({ vertexShader: SHELL_VERT, fragmentShader: SHELL_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { ...palette(), uTime: { value: 0 }, uA: { value: 0 }, uSeed: { value: rand(0, 40) } } });
+      this.shell = hold(new THREE.Mesh(new THREE.SphereGeometry(1.25, 40, 24), m)); this.shell.position.set(HOME.x, 1.0, HOME.z); this.shell.scale.y = 1.15;
+    },
+    frame(t, dt, ev) {
+      if (ev(0.001)) { foe.position.set(0, 0, HOME.z - 2.4); flash(HOME.x, 1, HOME.z, 90, 0.35); flare(HOME.x, 1, HOME.z, 4, 0.2); wave(HOME.x, HOME.z, 0.5, 4.2, 0.35, 0.35, 1); scorch(HOME.x, HOME.z, 2.6, 1.2, { hot: 0.05 });
+        P.emit(HOME.x, 0.4, HOME.z, { n: 60, spd: 9, up: 0.3, col: WHITE, col2: P0, life: 0.45, size: 0.4, drag: 2.2 }); this.knock = 0; }
+      if (this.knock !== undefined && this.knock < 0.2) { this.knock += dt; foe.position.z = HOME.z - 2.4 - 3 * Math.min(1, this.knock / 0.2); }
+      else if (t > 1.2) foe.position.z = Math.min(HOME.z - 2.4, foe.position.z + dt * 1.8);
+      const u = this.nova.material.uniforms; u.uTime.value = time; this.nova.visible = t < 0.6;
+      u.uR.value = 0.6 + 2.8 * (1 - (1 - Math.min(1, t / 0.22)) ** 2); u.uLife.value = t < 0.22 ? 1.1 : Math.max(0, 1 - (t - 0.22) / 0.38); u.uW.value = 0.45; u.uGain.value = 1.2;
+      const on = t < 2.5, su = this.shell.material.uniforms; su.uTime.value = time;
+      su.uA.value = on ? Math.min(1, t / 0.15) * (t > 2.3 ? 1 + 2 * (t - 2.3) : 1) * (0.9 + 0.1 * Math.sin(time * 17)) : 0; this.shell.visible = on;
+      if (on && dt > 0) { const a = time * 2.3, b = a + Math.PI; for (const q of [a, b]) P.emit(HOME.x + Math.cos(q) * 1.2, 1 + Math.sin(time * 3 + q) * 0.4, HOME.z + Math.sin(q) * 1.2, { spd: 0.2, vy: 0.6, col: WHITE, col2: P0, life: 0.35, size: 0.3 }); glow(HOME.x, 1.2, HOME.z, 14); }
+      if (ev(2.5)) { P.emit(HOME.x, 1, HOME.z, { n: 50, spd: 4, up: 0.6, col: WHITE, col2: P0, life: 0.5, size: 0.35, drag: 2, jit: 1.6 }); wave(HOME.x, HOME.z, 1, 2, 0.3, 0.2, 0.7); }
+    },
+  },
+  wisp: {
+    name: "Wisp", key: "R · компаньон", loop: 5.2,
+    now: "Три вложенные сферы (ядро, ореол, оболочка), без огня; искры как маленькие Fire Bolt.",
+    neu: "Огонёк — живой язык пламени (объём, тянется вверх) с горячим сердцем и двумя кружащими угольками. Посыл: летит к точке, оставляя огненную ленту; держит точку и плюётся искрами-болтами. Через Firewall он заряжается: крупнее, ярче, чаще.",
+    time: "Летит до 11 м · держит 6 с · искра раз в 0,8 с",
+    init() {
+      this.body = hold(fireBall({ tail: 2.4, steps: 20, gain: 0.85, flow: 6 })); this.body.rotation.x = Math.PI / 2; this.body.scale.setScalar(0.5);
+      this.heart = hold(sprite(0xffe0a0)); this.heart.scale.setScalar(0.5);
+      this.trail = hold(ribbon(0.5, 0.6, 1.1));
+      this.sparks = [0, 1, 2, 3].map(() => ({ head: hold(fireBall({ tail: 2.4, steps: 14, gain: 1.2, flow: 9 })), trail: hold(ribbon(0.28, 0.7, 1.1)) }));
+      this.from = new THREE.Vector3(-1.2, 1.7, 5.2); this.to = new THREE.Vector3(2.2, 1.9, -1.4);
+    },
+    frame(t, dt, ev) {
+      const go = 0.5, L = this.from.distanceTo(this.to), arrive = go + L / 13, back = 4.6;
+      const p = new THREE.Vector3();
+      if (t < go) p.copy(this.from); else if (t < arrive) p.lerpVectors(this.from, this.to, (t - go) / (arrive - go)); else if (t < back) p.copy(this.to); else p.lerpVectors(this.to, this.from, Math.min(1, (t - back) / 0.5));
+      p.y += Math.sin(time * 3) * 0.12;
+      this.body.position.copy(p).setY(p.y - 0.25); this.body.material.uniforms.uTime.value = time; this.heart.position.copy(p);
+      this.heart.scale.setScalar(0.5 + 0.06 * Math.sin(time * 20));
+      const moving = (t >= go && t < arrive) || (t >= back && t < back + 0.5); this.trail.visible = moving;
+      if (moving) { const dir = (t < back ? this.to.clone().sub(this.from) : this.from.clone().sub(this.to)).normalize(), u = this.trail.material.uniforms; u.uHead.value.copy(p); u.uDir.value.copy(dir); u.uLen.value = 2; u.uDist.value = t * 13; u.uTime.value = time; }
+      if (dt > 0) for (const q of [time * 4, time * 4 + Math.PI]) P.emit(p.x + Math.cos(q) * 0.55, p.y + Math.sin(q * 0.7) * 0.2, p.z + Math.sin(q) * 0.55, { spd: 0.1, col: WHITE, col2: P0, life: 0.25, size: 0.25 });
+      glow(p.x, p.y, p.z, 14);
+      if (ev(go)) flare(p.x, p.y, p.z, 2, 0.15);
+      // Sparks at the target, every 0.8 s while it holds the point.
+      this.sparks.forEach((s, i) => {
+        const at = arrive + 0.2 + i * 0.8, tgt = new THREE.Vector3(foe.position.x, 1.1, foe.position.z), dir = tgt.clone().sub(this.to), D = dir.length(); dir.normalize();
+        const d = (t - at) * 11.6, fly = d >= 0 && d < D && at < back; s.head.visible = s.trail.visible = fly;
+        if (fly) { const q = this.to.clone().addScaledVector(dir, d); s.head.position.copy(q); s.head.scale.setScalar(0.17); s.head.lookAt(q.clone().add(dir)); s.head.material.uniforms.uTime.value = time;
+          const u = s.trail.material.uniforms; u.uHead.value.copy(q); u.uDir.value.copy(dir); u.uLen.value = Math.min(d, 1.3); u.uDist.value = d; u.uTime.value = time; }
+        if (at < back && ev(at)) flare(this.to.x, this.to.y, this.to.z, 1.4, 0.1);
+        if (at < back && ev(at + D / 11.6)) { flare(tgt.x, tgt.y, tgt.z, 1.5, 0.12); P.emit(tgt.x, tgt.y, tgt.z, { n: 10, spd: 3, col: WHITE, col2: P0, life: 0.25, size: 0.28, drag: 2 }); }
+      });
+    },
+  },
+};
+
+// Small knock on the dummy, and a push away from a point.
+let hopT = 9, hopH = 0, pushV = null, pushT = 9;
+function hop(h) { hopT = 0; hopH = h; }
+function push(from, dist) { const d = foe.position.clone().sub(from).setY(0).normalize(); pushV = d.multiplyScalar(dist / 0.2); pushT = 0; }
+
+// ---------- page ----------
+const canvas = document.getElementById("c"), stage = document.getElementById("stage");
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
+const cam = new THREE.PerspectiveCamera(45, 1, 0.1, 220);
+const ui = { skill: "meteorA", cam: "close", speed: 1 };
+if (matchMedia("(prefers-reduced-motion: reduce)").matches) ui.speed = 0.25;
+let clock = 0, prev = -1, time = 0, cur = null;
+
+function start(key) {
+  for (const o of held) { scene.remove(o); disposeObj(o); } held = [];
+  for (const f of fades) { scene.remove(f.obj); disposeObj(f.obj); } fades = [];
+  P.clear(); pyra.position.copy(HOME); pyra.visible = true; foe.position.set(0, 0, -6); hopT = pushT = 9;
+  cur = SK[key]; cur.init(); clock = 0; prev = -1;
+  document.getElementById("ckey").textContent = cur.key; document.getElementById("cname").textContent = cur.name;
+  document.getElementById("cnew").textContent = cur.neu; document.getElementById("cnow").textContent = cur.now; document.getElementById("ctime").textContent = cur.time;
+}
+function seg(id, key, conv = (v) => v, after) {
+  const el = document.getElementById(id);
+  const sync = () => el.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(conv(b.dataset.v) === ui[key])));
+  el.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; ui[key] = conv(b.dataset.v); sync(); after?.(); });
+  sync();
+}
+seg("skill", "skill", undefined, () => start(ui.skill)); seg("cam", "cam"); seg("speed", "speed", Number);
+start(ui.skill);
+
+let w = 0, h = 0;
+new ResizeObserver(() => { w = stage.clientWidth; h = stage.clientHeight; renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(w, h, false); }).observe(stage);
+
+const phaseEl = document.getElementById("phase"), progEl = document.getElementById("prog");
+let last = performance.now();
+function loop(now) {
+  const real = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = real * ui.speed; time += dt;
+  let t = clock + dt;
+  if (t >= cur.loop) { t = 0; prev = -1; foe.position.set(0, 0, -6); pyra.position.copy(HOME); }
+  clock = t;
+  const ev = (a) => prev < a && t >= a;
+  lampGoal = 0;
+  cur.frame(t, dt, ev);
+  prev = t;
+  if (hopT < 0.3) { hopT += dt; foe.position.y = hopH * Math.sin(Math.PI * Math.min(1, hopT / 0.3)); } else foe.position.y = 0;
+  if (pushT < 0.2) { pushT += dt; foe.position.addScaledVector(pushV, dt); }
+  for (let i = fades.length - 1; i >= 0; i--) { const f = fades[i]; f.t += dt; const k = Math.min(1, f.t / f.dur); if (dt > 0 || k >= 1) f.step(k, dt); if (k >= 1) { scene.remove(f.obj); disposeObj(f.obj); f.done?.(); fades.splice(i, 1); } }
+  flashT += dt; const fl = flashT < flashDur ? flashPeak * (1 - flashT / flashDur) ** 2 : 0;
+  lamp.intensity = Math.max(lampGoal, fl);
+  P.update(dt);
+  phaseEl.textContent = `${cur.name} · ${t.toFixed(1).replace(".", ",")} с`;
+  progEl.style.width = (t / cur.loop) * 100 + "%";
+  if (w && h) {
+    const look = ui.cam === "game" ? new THREE.Vector3(0, 0, 0) : new THREE.Vector3(0, 0.8, 0);
+    if (ui.cam === "game") { cam.fov = (2 * Math.atan(Math.tan((22.5 * Math.PI) / 180) * Math.max(h, 200) / 1080) * 180) / Math.PI; cam.position.set(0, 26, 12.5); }
+    else if (cur.wide) { cam.fov = 46; cam.position.set(0, 14, 12); look.set(0, 0.6, -1); }
+    else { cam.fov = 46; cam.position.set(0, 8.6, 9.5); look.set(0, 0.8, -0.3); }
+    cam.aspect = w / h; cam.updateProjectionMatrix(); cam.lookAt(look);
+    P.mat.uniforms.scale.value = (h * renderer.getPixelRatio()) / (2 * Math.tan((cam.fov * Math.PI) / 360));
+    renderer.render(scene, cam);
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+window.__kit = { ui, start, setClock: (c) => { clock = c; prev = c - 0.0001; }, get clock() { return clock; } };
+}
+</script>
