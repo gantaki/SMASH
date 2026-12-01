@@ -16,7 +16,7 @@ export const cue: Champion = {
   playable: true,
   ruleset: "carom",
   // Heavier than any champion of the ordinary roster (0.8–1.3): on the table everything shoves twice as hard.
-  stats: { hp: 180, moveSpeed: 7, radius: 0.65, weight: 1.35 },
+  stats: { hp: 180, moveSpeed: 7.6, radius: 0.65, weight: 1.35 },
   color: AMBER,
   particles: ["#ffd27a", "#b5651d"],
   bot: { style: "melee", keepRange: { min: 1.5, max: 3 } },

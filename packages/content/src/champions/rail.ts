@@ -16,7 +16,7 @@ export const rail: Champion = {
   playable: true,
   ruleset: "carom",
   // Heavier than any champion of the ordinary roster (0.8–1.3): on the table everything shoves twice as hard.
-  stats: { hp: 200, moveSpeed: 6.6, radius: 0.75, weight: 1.6 },
+  stats: { hp: 200, moveSpeed: 7.2, radius: 0.75, weight: 1.6 },
   color: VIOLET,
   particles: ["#c9bcff", "#3d2a9e"],
   bot: { style: "ranged", keepRange: { min: 3, max: 6 } },

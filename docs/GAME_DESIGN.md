@@ -454,11 +454,12 @@ The glass hall, the first second arena (a glass floor over the abyss that cracke
 
 - **Only impacts hurt.** A direct hit of an ability lands and carries what it carries (a shove, a status) but deals `rules.carom.directDamage` (0) of its damage; a slam, a ball's ram, a blast deal all of theirs. Every ability is a cue.
 - **Damage does not kill; a pocket does.** Health still goes down, to 0 at the least, and the less a champion has, the further a shove carries them: up to `1 + knockbackGrowth` (2.5×) at none, like a fighting game's damage percent. **A pocket is a hole down to the abyss**, with the fall rules of the old destructible floor (ADR 0004): a body shoved across its mouth falls the moment it crosses it; one that walks in falls too; a pull, a charge, a scurry or a roll passes over it and only where it ends counts; a leap that lands in it falls. A fall is out of the round, credited to whoever moved the body (a shove or pull that ended that tick included). A companion on its own legs keeps to the lip; one knocked in is killed. Bots steer clear of the mouths.
-- **The balls** (`ObstacleDef` `ball`, `rules.carom.balls`): moved by whatever moves a crate, and by any blow at all at `cueSpeed` (14 m/s) at the least, a basic attack that pushes no crate included. They do not break, roll far on the felt, bounce off cushions and obstacles, and knock each other on by their masses (light 0.4, heavy 1.2: a light one off a heavy one comes back). Faster than their `hitSpeed` they ram the first enemy of whoever moved them, with damage and a shove that grow with their speed (up to 30 m/s, `maxSpeed`). A body thrown into a ball passes its speed on. A ball that rolls into a pocket is potted: `ballEnergy` (15) to whoever moved it last. A bumper kicks a ball out 8.5 m/s faster than it came, and a body twice as far as elsewhere (`bumperScale`). Speeds, rams and frictions were doubled together on 1 December 2026 (everything on the table about twice as fast and as far), then the speeds taken down by about 15%.
+- **The balls** (`ObstacleDef` `ball`, `rules.carom.balls`): moved by whatever moves a crate, and by any blow at all at `cueSpeed` (14 m/s) at the least, a basic attack that pushes no crate included. They do not break, roll far on the felt, bounce off cushions and obstacles, and knock each other on by their masses (light 0.4, heavy 1.2: a light one off a heavy one comes back). Faster than their `hitSpeed` they ram the first enemy of whoever moved them, with damage and a shove that grow with their speed (up to 30 m/s, `maxSpeed`). A body thrown into a ball is no slam: the ball takes the body's speed on and the body flies on, unstunned and unhurt (a bowling ball; `knockBall`, combat.ts). A ball that rolls into a pocket is potted: `ballEnergy` (15) to whoever moved it last. A bumper kicks a ball out 8.5 m/s faster than it came, and a body twice as far as elsewhere (`bumperScale`). Speeds, rams and frictions were doubled together on 1 December 2026 (everything on the table about twice as fast and as far), then the speeds taken down by about 15%.
 - **The wild ball** (`balls.wild`), in the middle of the rack: no friction, and every bounce (off a cushion, an obstacle, a body, another ball) makes it 12% faster; knocking another ball on costs it nothing. It rams either side, and only a pocket stops it.
 - **Feeders** (`LayoutConfig.feeders`, `rules.carom.feed`): four chutes in the east and west cushions, either side of the side pockets. A potted ball comes back `ballRespawn` (4 s) later out of one of them (drawn by the sim's rng): its chute warns for 1 s (arrows on the felt the way it will shoot), then the ball comes in at 17 m/s, nobody's, and rams whoever is in its way.
 - **A square of felt** (12.5 m to each cushion, 25 m across: much smaller than the round arenas; spawns at `z = ±9.3`); pockets in the four corners and in the middle of the east and west cushions, placed so that a body pinned in a corner or against the middle of a side cushion is over one. The rack in the middle (a heavy ball, six light ones round it), a heavy ball before each side pocket, four bumpers between the middle and the corners.
 - **The spot in the middle** (the layout's dais, 3 m): the safest ground on the table. On it a champion is shoved `rules.carom.anchor` (0.6) of the distance, and the one team standing on it alone charges energy (`rules.energy.center`, as on any dais). The rack stands on it when a round starts.
+- **A shove does not break a wind-up** on the table (`knock`, `pull`): the blow goes off from wherever it carried the caster. A stun still does.
 - **No orb and no shards**: the balls are what is fought over, and energy comes from impacts, pots and the spot.
 - **Its own roster**: Cue and Rail, and only they (§3 "Cue and Rail"). An online player who picked someone else plays the table's roster.
 - **Sudden death comes at 25 s and widens the pockets** (`pocketGrowth`: from `startAt` 25 s, 0.06 m/s, up to 1.2 m wider) in place of the zone, which never closes here.
@@ -766,7 +767,7 @@ Two prototype champions made for the Carom table (§2.7, ADR 0019) and picked on
 
 Their pushes, ball speeds and reaches were doubled on 1 December 2026 (melee cones grew less, about 1.4×, so a jab does not reach across a 25 m table), and both got faster; then, as bodies flew too far, both were made heavier than the ordinary roster allows (1.35 and 1.6: shoved about 30% less far by everything) and every ball speed was taken down by about 15%.
 
-**Cue** (180 HP, 7 m/s, weight 1.35), the striker, a cue ball with legs:
+**Cue** (180 HP, 7.6 m/s, weight 1.35), the striker, a cue ball with legs:
 
 | Key | Ability | What it does |
 |---|---|---|
@@ -777,7 +778,7 @@ Their pushes, ball speeds and reaches were doubled on 1 December 2026 (melee con
 | E | **Cue Ball** | His own ball (`rules.carom.balls.cue`, mass 0.9) up to 12 m away for 10 s: always his, it rams only the other team; a pocket takes it for good (no energy). One at a time |
 | R | **Break** | 0.4 s, nova 8 m: balls at 26 m/s, enemies knockback 8 m |
 
-**Rail** (200 HP, 6.6 m/s, weight 1.6), the keeper, who builds the table to his shot:
+**Rail** (200 HP, 7.2 m/s, weight 1.6), the keeper, who builds the table to his shot:
 
 | Key | Ability | What it does |
 |---|---|---|

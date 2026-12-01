@@ -142,6 +142,22 @@ describe("the carom rules", () => {
     expect(b.hp).toBe(hp - 30);
   });
 
+  it("a shove does not break a wind-up: the blow goes off from wherever it carried the caster", () => {
+    const s = scene();
+    only(s);
+    place(s.a, 0, 6);
+    place(s.b, -8, -6);
+    s.input.aim = { x: 0, z: 3 };
+    s.input.press = ["primary"];
+    s.run(TICK_DT);
+    s.input.press = [];
+    expect(s.a.cast).not.toBeNull();
+    knock(s.ctx, s.a, 1, 0, 3, 0.2, s.b);
+    const events = s.run(0.4);
+    expect(of(events, "castCancel")).toHaveLength(0);
+    expect(of(events, "abilityFire").some((e) => e.unit === s.a.id && e.slot === "primary")).toBe(true);
+  });
+
   it("damage does not kill: a champion with no health left is shoved the furthest", () => {
     const { a, b, ctx, state } = scene();
     expect(shoveGrowth(state, b)).toBe(1);
@@ -414,7 +430,7 @@ describe("the balls", () => {
     expect(ball.pusher).toBe(s.a.id);
   });
 
-  it("take the speed of a body thrown into them", () => {
+  it("take the speed of a body thrown into them, and the body flies on: a ball is no wall, no stun", () => {
     const s = scene();
     const ball = balls(s).find((o) => o.ball === "light")!;
     only(s, ball);
@@ -422,9 +438,12 @@ describe("the balls", () => {
     ball.x = 0;
     ball.z = 0;
     knock(s.ctx, s.b, 0, -1, 3, 0.2, s.a);
-    const events = s.run(0.2);
-    expect(of(events, "slam").length).toBe(1);
+    const events = s.run(0.25);
+    expect(of(events, "slam")).toHaveLength(0);
+    expect(s.b.status.stun).toBeUndefined();
     expect(ball.vz).toBeLessThan(-rules.carom.cueSpeed / 2);
     expect(ball.pusher).toBe(s.a.id);
+    // On through where the ball lay.
+    expect(s.b.z).toBeLessThan(0.5);
   });
 });

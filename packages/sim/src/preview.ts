@@ -57,6 +57,8 @@ export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number,
     inPortal = inside;
     if (pocketAt(state, x, z)) return { x, z, slam: false, pocket: true };
     for (const o of state.obstacles) {
+      // A ball is knocked on, not slammed into: the body flies on (combat.ts knockBall).
+      if (o.ball) continue;
       const pen = obstaclePenetration(o, x, z, t.radius);
       if (pen) return { x: x + pen.nx * pen.depth, z: z + pen.nz * pen.depth, slam: o.kind !== "bumper" && !o.springy, pocket: false };
     }

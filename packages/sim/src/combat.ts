@@ -6,7 +6,7 @@ import type { Ctx } from "./context.ts";
 import { caromOn, spikedWall, wallPenetration } from "./floor.ts";
 import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { abilityOf, championById, creditOf, isAirborne, slides, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
+import { abilityOf, championById, creditOf, isAirborne, slides, unitById, type ChampionUnit, type CompanionUnit, type Forced, type Obstacle, type Unit } from "./state.ts";
 import {
   addBarbs,
   addMark,
@@ -342,7 +342,8 @@ export function knock(
     slamStun: slamStun || rules.slam.stun,
     slamDamage,
   };
-  cancelCast(ctx, t);
+  // On the Carom table a shove does not break a wind-up: the blow goes off from wherever it carries the caster.
+  if (!caromOn(ctx.state)) cancelCast(ctx, t);
 }
 
 /**
@@ -357,7 +358,7 @@ export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: 
   const d = Math.hypot(dx, dz) || 1;
   const go = Math.max(0, d - stopDistance);
   t.forced = { vx: ((dx / d) * go) / duration, vz: ((dz / d) * go) / duration, time: duration, kind: "pull", source, slamStun: 0, slamDamage: 0 };
-  cancelCast(ctx, t);
+  if (!caromOn(ctx.state)) cancelCast(ctx, t);
 }
 
 /** Advances a knockback/pull by one tick. */
@@ -378,6 +379,11 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       if (!pen) continue;
       t.x += pen.nx * pen.depth;
       t.z += pen.nz * pen.depth;
+      // A ball is no wall: the body knocks it on, passes its speed to it, and flies on, unstunned (a bowling ball).
+      if (o.ball) {
+        knockBall(ctx, o, f, pen.nx, pen.nz);
+        continue;
+      }
       // A bumper, or a springy wall, throws the body back out instead.
       if (o.kind === "bumper" || o.springy) bounceOffBumper(ctx, t, pen.nx, pen.nz, o);
       else slam(ctx, t, pen.nx, pen.nz, o);
@@ -458,6 +464,24 @@ const companionDefOf = (ctx: Ctx, c: CompanionUnit) => {
   return owner ? getChampion(owner.champion).companion : undefined;
 };
 
+/**
+ * A body thrown into a ball (the Carom table): the ball takes the body's speed on, the more the lighter it is (a body is
+ * a cue too), along the line between them, credited to whoever threw the body. Not a slam: no stun, no damage.
+ */
+function knockBall(ctx: Ctx, o: Obstacle, f: Forced, nx: number, nz: number): void {
+  const v = Math.min(rules.carom.maxSpeed, (Math.hypot(f.vx, f.vz) * rules.carom.bodyTransfer) / rules.carom.balls[o.ball!].mass);
+  // Already rolling away faster than that: nothing more to give it.
+  if (-(o.vx * nx + o.vz * nz) >= v) return;
+  o.vx = -nx * v;
+  o.vz = -nz * v;
+  const source = f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null;
+  if (o.ball !== "cue") {
+    o.pusher = f.source;
+    o.pusherTeam = source ? source.team : -1;
+  }
+  ctx.events.push({ t: "crateBump", id: o.id, x: o.x, z: o.z });
+}
+
 /** `obstacle`: what the body was thrown into, or null for the arena wall or a companion. `spiked`: extra damage of what it hit. */
 function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | null, spiked = 0): void {
   const f = t.forced!;
@@ -470,13 +494,6 @@ function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | nu
   if (obstacle?.kind === "crate") {
     obstacle.vx -= nx * rules.slam.crateImpulse;
     obstacle.vz -= nz * rules.slam.crateImpulse;
-    obstacle.pusher = f.source;
-    obstacle.pusherTeam = source ? source.team : -1;
-  } else if (obstacle?.ball) {
-    // A ball takes the body's speed on, the more the lighter it is: a body is a cue too.
-    const v = Math.min(rules.carom.maxSpeed, (Math.hypot(f.vx, f.vz) * rules.carom.bodyTransfer) / rules.carom.balls[obstacle.ball].mass);
-    obstacle.vx -= nx * v;
-    obstacle.vz -= nz * v;
     obstacle.pusher = f.source;
     obstacle.pusherTeam = source ? source.team : -1;
   }
