@@ -402,7 +402,7 @@ K.kit("hush", {
         }
         const hitT = cast + stop / sp;
         if (ev(hitT)) {
-          this.hitT = 0; K.flash(foe.x, 1.5, foe.z, 45, 0.4); K.flare(foe.x, 1.3, foe.z + 0.3, 2, 0.16);
+          this.hitT = 0; K.flash(foe.x, 1.5, foe.z, 18, 0.4); K.flare(foe.x, 1.3, foe.z + 0.3, 2, 0.16);
           K.P.emit(foe.x, 1.4, foe.z + 0.2, { n: 18, spd: 3.5, up: 0.5, col: PALE, col2: OLIVE, life: 0.5, size: 0.16, drag: 3 });
           ash(foe.x, 1.4, foe.z + 0.3, V(0, 0.4, 0.3), 0.7, 0.6, 1.5, 0.25);
           K.hop(0.12); K.foe.rotation.y = Math.PI; K.pushDir(V(0, 0, -1), 2.2, 1.1);
@@ -414,7 +414,7 @@ K.kit("hush", {
           this.wb.visible = this.wg.visible = fade > 0;
           for (const w of [this.wb, this.wg]) { w.position.set(foe.x, 2.2, foe.z + 0.2); w.scale.set(W, H * (0.6 + 0.4 * open), 1); }
           this.wb.material.opacity = 0.9 * fade; this.wg.material.opacity = (s < 0.2 ? 1.0 : 0.85) * fade;
-          if (s < 0.5) K.glow(foe.x, 2, foe.z + 0.5, 8 * fade);
+          if (s < 0.5) K.glow(foe.x, 2, foe.z + 0.5, 4 * fade);
           const fear = s < 1.1;
           this.mini.visible = fear && s > 0.25;
           if (this.mini.visible) { this.mini.position.set(foe.x, 2.35, foe.z); this.mini.scale.set(0.8, 0.4, 1); this.mini.material.opacity = 0.75 * Math.min(1, (s - 0.25) / 0.15) * (s > 0.9 ? (1.1 - s) / 0.2 : 1); }
@@ -453,12 +453,12 @@ K.kit("hush", {
         const lk = this.fed ? 0.25 : 0;
         this.pool.visible = this.cone.visible = on && life > 0;
         this.pool.position.set(P.x, 0.04, P.z); this.cone.position.set(P.x, P.y - 0.25, P.z);
-        const u = this.pool.material.uniforms; u.uA.value = life * (0.85 + 0.35 * lk); u.uK.value = lk; u.uFill.value = 1;
+        const u = this.pool.material.uniforms; u.uA.value = life * (0.65 + 0.3 * lk); u.uK.value = lk; u.uFill.value = 1;
         u.uBurst.value = this.feedT !== undefined ? 0.35 * Math.exp(-this.feedT * 5) * life : 0;
         this.cone.material.uniforms.uA.value = life * (0.55 + 0.3 * lk) + (this.feedT !== undefined ? 0.5 * Math.exp(-this.feedT * 6) : 0);
         const bulb = 1 + 0.3 * lk + (this.feedT !== undefined ? 0.4 * Math.exp(-this.feedT * 6) : 0);
         m.bulb.scale.setScalar(bulb); m.halo.scale.setScalar((0.9 + 1.4 * life) * bulb); m.halo.material.opacity = 0.45 + 0.35 * life;
-        K.glow(pos.x, pos.y - 0.3, pos.z, 5 + 9 * life * (1 + 0.3 * lk));
+        K.glow(pos.x, pos.y - 0.3, pos.z, 2 + 2.5 * life * (1 + 0.5 * lk));
         if (ev(hang)) { K.wave(P.x, P.z, 0.4, 3.5, 0.5, 0.25, 0.55, { pal: PAL }); K.flare(P.x, P.y - 0.3, P.z, 1.8, 0.2); }
         if (on && life > 0 && dt > 0) {
           // Pollen settling in the beam; the two friends in it are healed.
@@ -470,7 +470,7 @@ K.kit("hush", {
         const sh = this.sh; sh.head.visible = sh.beam.visible = d >= 0 && d < L;
         if (sh.head.visible) flyDust(sh, hand.clone().addScaledVector(dir, d), dir, d, dt);
         const throughD = P.clone().setY(hand.y).sub(hand).dot(dir);
-        if (ev(st + throughD / 18)) { this.fed = true; this.feedT = 0; K.flash(P.x, P.y, P.z, 50, 0.4); K.flare(P.x, P.y - 0.3, P.z, 2.4, 0.22); K.P.emit(P.x, P.y - 0.2, P.z, { n: 16, spd: 2, vy: 0.6, col: PALE, col2: FOX, life: 0.5, size: 0.17 }); K.wave(P.x, P.z, 1.5, 3.5, 0.45, 0.2, 0.45, { pal: PAL }); }
+        if (ev(st + throughD / 18)) { this.fed = true; this.feedT = 0; K.flash(P.x, P.y, P.z, 16, 0.4); K.flare(P.x, P.y - 0.3, P.z, 2.4, 0.22); K.P.emit(P.x, P.y - 0.2, P.z, { n: 16, spd: 2, vy: 0.6, col: PALE, col2: FOX, life: 0.5, size: 0.17 }); K.wave(P.x, P.z, 1.5, 3.5, 0.45, 0.2, 0.45, { pal: PAL }); }
         if (this.feedT !== undefined) this.feedT += dt;
         if (ev(st + L / 18)) dustHit(aim.x, aim.y, aim.z + 0.5, 0, -1);
       },
@@ -497,8 +497,8 @@ K.kit("hush", {
         K.foe.position.set(2.2, K.foe.position.y, Math.min(fz, -1)); K.face(K.foe, h.position);
         const life = s < 0 ? 0 : on ? Math.min(1, s / 0.25) : Math.max(0, 1 - (s - D) / 0.45);
         const hp = h.position, hand = K.hand(h, 1.5);
-        if (t < 0.3) K.glow(hand.x, hand.y, hand.z, 20 * t);
-        if (ev(0.3)) { K.flash(hp.x, 2, hp.z, 50, 0.5); K.flare(hand.x, hand.y + 0.3, hand.z, 2.4, 0.25); K.wave(hp.x, hp.z, 0.5, R, 0.55, 0.3, 0.6, { pal: PAL }); }
+        if (t < 0.3) K.glow(hand.x, hand.y, hand.z, 12 * t);
+        if (ev(0.3)) { K.flash(hp.x, 2, hp.z, 18, 0.5); K.flare(hand.x, hand.y + 0.3, hand.z, 2.4, 0.25); K.wave(hp.x, hp.z, 0.5, R, 0.55, 0.3, 0.6, { pal: PAL }); }
         this.pool.visible = this.col.visible = this.wings.visible = life > 0;
         if (life > 0) {
           const u = this.pool.material.uniforms; this.pool.position.set(hp.x, 0.04, hp.z); u.uA.value = 0.85 * life; u.uK.value = 0.6; u.uFill.value = 1;
@@ -508,7 +508,7 @@ K.kit("hush", {
           const breath = 1 + 0.04 * Math.sin(Math.max(0, s) * 2.4);
           this.wings.position.set(hp.x, 2.6, hp.z + 0.4); this.wings.scale.set(6.2 * open * breath, 3.1 * (0.7 + 0.3 * open), 1);
           this.wings.material.opacity = 0.55 * life;
-          K.glow(hp.x, 2.2, hp.z, 14 * life);
+          K.glow(hp.x, 2.6, hp.z, 4 * life);
           if (dt > 0) for (let i = 0; i < 2; i++) { const a = rand(0, TAU), r = Math.sqrt(Math.random()) * R; motes(hp.x + Math.cos(a) * r, 0.15, hp.z + Math.sin(a) * r, { spd: 0.05, vy: rand(0.5, 0.9), life: 1.4, size: rand(0.1, 0.16), drag: 0.3, col2: FOX }); }
         }
         if (on) {
