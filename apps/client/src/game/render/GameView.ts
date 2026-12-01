@@ -919,8 +919,8 @@ export class GameView {
         }
         case "kindle": {
           // A shot catches fire crossing its owner's wall.
-          fx.light(e.x, 1, e.z, 0xff7a2b, 25, 0.15);
-          p.emit(e.x, 1, e.z, { n: 10, spd: 2.5, up: 0.6, col: rgb("#ffd27a"), col2: rgb("#c0391b"), life: 0.3, size: 0.32 });
+          fx.light(e.x, 1, e.z, 0xff7a2b, 45, 0.18);
+          fx.firewall.kindle(e.x, e.z);
           break;
         }
         case "companionCharged": {

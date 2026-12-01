@@ -9,6 +9,7 @@ import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx
 import { propModel } from "./characters.ts";
 import type { Particles } from "./Particles.ts";
 import { Colosseum } from "./vfx/Colosseum.ts";
+import { Firewall } from "./vfx/Firewall.ts";
 import { Kit } from "./vfx/kit.ts";
 import { Maelstrom } from "./vfx/Maelstrom.ts";
 import { Meteor } from "./vfx/Meteor.ts";
@@ -16,8 +17,6 @@ import { Ramen } from "./vfx/Ramen.ts";
 
 /** Quill Rain: the quills start to come down at this share of the delay, this many a second per meter of radius. */
 const QUILL_FALL_FROM = 0.45;
-/** Flames a second per meter of a firewall's half length. */
-const FIREWALL_FLAMES = 14;
 const QUILL_FALL_RATE = 26;
 /** What a delayed area draws falling on it (GroundAoeAbility.falling). */
 const groundFalls = (abilityId: string) => {
@@ -125,6 +124,7 @@ export class Fx {
   /** Effects drawn in code (vfx/), on one shared kit. */
   readonly kit: Kit;
   readonly meteor: Meteor;
+  readonly firewall: Firewall;
   /** Called every frame for each champion that is channelling, with where it is drawn: the view hangs the channel's own effect on it. */
   onChannel: ((unit: number, x: number, z: number, ability: ChannelAbility) => void) | null = null;
   /**
@@ -154,8 +154,6 @@ export class Fx {
   private readonly rolls = new Map<number, StripView>();
   private readonly arenas = new Map<number, AreaView>();
   private readonly wells = new Map<number, AreaView>();
-  /** Firewalls burning: a flickering stripe each. */
-  private readonly firewalls = new Map<number, { group: THREE.Group; fill: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }>();
   /** A mine (the `chase` command): how near is too near while it lies, and how far its blast reaches once it runs. */
   private readonly mines = new Map<number, AreaView>();
   private readonly mineBlasts = new Map<number, AreaView>();
@@ -174,6 +172,7 @@ export class Fx {
   ) {
     this.kit = new Kit(particles);
     this.meteor = new Meteor(this.kit);
+    this.firewall = new Firewall(this.kit);
     this.maelstrom = new Maelstrom(this.kit);
     this.colosseum = new Colosseum(this.kit);
     this.ramen = new Ramen(this.kit);
@@ -920,36 +919,13 @@ export class Fx {
     this.prune(this.mines, seen);
     this.prune(this.mineBlasts, running);
 
-    // Firewalls: a flickering stripe along their line, flames rising from it, fading as it burns down.
+    // Firewalls: a fissure of fire along their line (vfx/Firewall.ts).
     seen.clear();
     for (const w of state.firewalls) {
       seen.add(w.id);
-      let v = this.firewalls.get(w.id);
-      if (!v) {
-        const group = new THREE.Group();
-        const color = abilityById(w.abilityId)?.color ?? "#ff6a1a";
-        const fill = new THREE.Mesh(G.line, basic(color, 0.55, true));
-        fill.scale.set(w.halfLength * 2, 1, w.halfWidth * 2);
-        fill.position.set(0, 0.006, -w.halfWidth);
-        group.add(fill);
-        // Its long side along (ux, uz): a turn of θ about y sends local x to (cos θ, −sin θ).
-        group.rotation.y = Math.atan2(-w.uz, w.ux);
-        group.position.set(w.x, 0.04, w.z);
-        this.group.add(group);
-        this.firewalls.set(w.id, (v = { group, fill }));
-      }
-      const fade = Math.min(1, w.time / 0.4);
-      v.fill.material.opacity = (0.45 + 0.15 * Math.sin(time * 18 + w.id)) * fade;
-      if (dt > 0) {
-        const n = Math.floor(dt * FIREWALL_FLAMES * w.halfLength + Math.random());
-        const pal = this.paletteOf(state, w.owner, "#ff6a1a").col;
-        for (let i = 0; i < n; i++) {
-          const along = (Math.random() * 2 - 1) * w.halfLength;
-          this.particles.emit(w.x + w.ux * along, 0.2, w.z + w.uz * along, { spd: 0.4, vy: 3.2, col: pal[0], col2: pal[1], life: 0.5, size: 0.45, jit: w.halfWidth });
-        }
-      }
+      this.firewall.burn(w, dt, this.paletteOf(state, w.owner, "#ff6a1a").col);
     }
-    this.prune(this.firewalls, seen);
+    this.firewall.retain(seen);
 
     // Gravity wells opened by an ability: the same breathing ring, closing in as the well runs out.
     seen.clear();
@@ -1011,7 +987,7 @@ export class Fx {
     });
     this.prune(this.grounds, none);
     this.kit.clear();
-    for (const e of [this.meteor, this.maelstrom, this.colosseum, this.ramen]) e.clear();
+    for (const e of [this.meteor, this.firewall, this.maelstrom, this.colosseum, this.ramen]) e.clear();
     this.prune(this.zones, none);
     this.prune(this.casts, none);
     this.prune(this.leaps, none);
@@ -1021,7 +997,6 @@ export class Fx {
     this.prune(this.rolls, none);
     this.prune(this.arenas, none);
     this.prune(this.wells, none);
-    this.prune(this.firewalls, none);
     this.prune(this.mines, none);
     this.prune(this.mineBlasts, none);
     this.prune(this.sinks, none);
