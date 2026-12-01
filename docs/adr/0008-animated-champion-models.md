@@ -50,7 +50,8 @@ GAME_DESIGN §7 plans a shared humanoid skeleton, clips and a state machine for 
 - Champions bend, step and swing naturally; adding a motion costs one library action and a line of config.
 - Library motions are generic humanoid ones: non-human bodies need re-weighting (Gochu's upper claws ride the upper
   arms, his lower arms keep the rig's weights), and a weapon-specific move may not exist.
-- A skinned model still falls as one piece in the ragdoll.
+- The death ragdoll drives the humanoid skeleton itself (`render/BoneRagdoll.ts`), so a model must keep Meshy's bone
+  names (`humanoidBones`); one that does not falls back to the placeholders' chain, as one piece.
 - The auto-rig needs limbs clear of the body and of props. Cairn's first model, fists against his thighs and the
   maul's head low in front of his feet, was rigged with the maul head as a knee; his body is Meshy's A-pose remake
   (`--pose-mode a-pose`) and the maul, cut from the first model by `tools/blender/split_prop.py`, is put back on his

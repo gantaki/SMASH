@@ -1,6 +1,9 @@
-// Death ragdoll: the body of a fallen champion becomes a floppy chain (feet – hips – neck – head) that is launched
-// by the killing blow, folds, tumbles, bounces off the floor and slams into walls, while weapon and shield fly off.
-// Position-based dynamics on a handful of points; purely cosmetic (Math.random is fine), never touches the sim.
+// Death ragdolls: the body of a fallen champion is launched by the killing blow, folds, tumbles, bounces off the floor
+// and slams into walls. Position-based dynamics on a handful of points (PointBody); purely cosmetic (Math.random is
+// fine), never touches the sim. Two bodies are built on it:
+// - BoneRagdoll (BoneRagdoll.ts): an animated champion model, whose own skeleton goes limp joint by joint;
+// - Ragdoll (below): a placeholder made of rigid parts, spread over a chain (feet – hips – neck – head), whose weapon
+//   and shield fly off.
 
 import * as THREE from "three";
 import { FLOOR_DEPTH } from "./Floor.ts";
@@ -12,6 +15,12 @@ export const RAGDOLL = {
   lift: { base: 3.6, perDamage: 0.07, max: 7.5 },
   /** Deaths without a direction (burn, zone, rift): the body just crumples. */
   collapse: { speed: 1.2, lift: 2.2 },
+  /**
+   * How much of its own speed the body keeps when it dies: a champion cut down at a run tumbles on. What it keeps is
+   * capped at `launch.max`; a body measured faster than `teleport` (m/s) went through a gate or blinked and keeps none.
+   */
+  carry: 0.55,
+  teleport: 40,
   /**
    * A direct hit counts as "the killing blow" for this many seconds. It covers what follows the hit at once
    * (a knockback ending in a wall slam), but not a burn that finishes the job seconds later.
@@ -27,6 +36,8 @@ export const RAGDOLL = {
   airDrag: 0.35,
   /** Normal speed above which hitting something counts as a slam (dust, sound). */
   slamSpeed: 3.2,
+  /** A body is put to sleep this long after it was last thrown, whatever it is doing: nothing jitters for ever. */
+  maxAwake: 10,
   /** A point this far below the walking surface is under the floor slab: nothing holds it up any more. */
   slab: FLOOR_DEPTH,
   /** Depth at which a body thrown over the wall into the chasm is out of sight and stops being simulated. */
@@ -51,18 +62,36 @@ export interface Impulse {
   up: number;
 }
 
-interface Point {
+/** A dead body: it moves itself, says where it is for the camera, and gives the model back when it is alive again. */
+export interface DeadBody {
+  readonly center: { x: number; z: number };
+  update(dt: number): void;
+  /** A blow lands on the falling body (the death's own, arriving late): thrown from where it is now, not restarted. */
+  kick(impulse: Impulse): void;
+  restore(): void;
+}
+
+export interface BodyPoint {
   pos: THREE.Vector3;
   prev: THREE.Vector3;
   vel: THREE.Vector3;
+  radius: number;
   grounded: boolean;
+}
+
+/** Two points kept `length` apart (`atLeast`: only kept from coming closer), `stiffness` of the way per pass. */
+export interface Link {
+  a: number;
+  b: number;
+  length: number;
+  stiffness: number;
+  atLeast: boolean;
 }
 
 interface Segment {
   pivot: THREE.Group;
   a: number;
   b: number;
-  length: number;
   twist: number;
   twistVel: number;
 }
@@ -106,132 +135,45 @@ export interface Blow {
 }
 
 /**
- * The blow a damage event represents, or null if the damage has no direction (burn, zone, rift, slam).
- * (x, z) is where the target stood; (fromX, fromZ) where the hit came from.
+ * Points that fall, bounce off the floor, slide to a stop and are pushed out of walls, held together by links.
+ * Its owner adds the points and links, steps it, and shapes it between passes (rigid parts, hinges).
  */
-export function blowOf(e: { x: number; z: number; amount: number; absorbed: number; fromX?: number; fromZ?: number }, now: number): Blow | null {
-  if (e.fromX === undefined || e.fromZ === undefined) return null;
-  const dx = e.x - e.fromX;
-  const dz = e.z - e.fromZ;
-  const d = Math.hypot(dx, dz);
-  return { dx: d > 0.05 ? dx / d : 0, dz: d > 0.05 ? dz / d : 0, amount: e.amount + e.absorbed, at: now };
-}
-
-/**
- * How a body leaves this world: thrown by the blow that killed it, or crumpling if nothing hit it just now
- * (burn, zone and rift damage carry no direction, and a hit from seconds ago is not what killed it).
- */
-export function impulseFor(blow: Blow | undefined, now: number): Impulse {
-  // Times are tick counts divided by the tick rate: allow for rounding at the edge of the window.
-  const age = blow ? now - blow.at : Infinity;
-  const recent = blow && age >= 0 && age <= RAGDOLL.blowWindow + 1e-6 && (blow.dx !== 0 || blow.dz !== 0);
-  return recent ? launchFor(blow.amount, blow.dx, blow.dz) : collapse();
-}
-
-export class Ragdoll {
-  private readonly points: Point[] = [];
-  private readonly segments: Segment[] = [];
-  private readonly loose: Loose[] = [];
-  private readonly saved: Saved[] = [];
-  private acc = 0;
-  private quiet = 0;
+export class PointBody {
+  readonly points: BodyPoint[] = [];
+  readonly links: Link[] = [];
   private slamCooldown = 0;
-  private asleep = false;
   private readonly dir = new THREE.Vector3();
-  private readonly q = new THREE.Quaternion();
-  private readonly tw = new THREE.Quaternion();
 
-  /**
-   * @param body the model's body group: its direct children are distributed over the chain by their height
-   * @param props children that break off and fly on their own (weapon arm, shield)
-   * @param hide children that should simply disappear (facing arrow)
-   */
-  constructor(
-    private readonly scene: THREE.Object3D,
-    body: THREE.Object3D,
-    props: readonly THREE.Object3D[],
-    hide: readonly THREE.Object3D[],
-    impulse: Impulse,
-    private readonly world: RagdollWorld,
-  ) {
-    body.updateWorldMatrix(true, true);
-    const origin = body.getWorldPosition(new THREE.Vector3());
-    const scale = body.getWorldScale(new THREE.Vector3()).y;
-    const dt = RAGDOLL.step;
+  constructor(private readonly world: RagdollWorld) {}
 
-    RAGDOLL.joints.forEach((h, i) => {
-      const pos = new THREE.Vector3(origin.x + rand(-0.03, 0.03), Math.max(RAGDOLL.pointRadius, origin.y + h * scale), origin.z + rand(-0.03, 0.03));
-      const k = RAGDOLL.jointKick[i]! * rand(0.9, 1.1);
-      const vel = new THREE.Vector3(impulse.x * k + rand(-0.6, 0.6), impulse.up * rand(0.85, 1.15), impulse.z * k + rand(-0.6, 0.6));
-      this.points.push({ pos, prev: pos.clone().addScaledVector(vel, -dt), vel, grounded: false });
-    });
-    for (let i = 0; i + 1 < this.points.length; i++) {
-      const pivot = new THREE.Group();
-      pivot.position.copy(this.points[i]!.pos);
-      scene.add(pivot);
-      this.segments.push({ pivot, a: i, b: i + 1, length: this.points[i]!.pos.distanceTo(this.points[i + 1]!.pos), twist: 0, twistVel: rand(-3, 3) });
-    }
-
-    const speed = Math.hypot(impulse.x, impulse.z);
-    for (const obj of [...body.children]) {
-      this.saved.push({ obj, parent: body, position: obj.position.clone(), quaternion: obj.quaternion.clone(), scale: obj.scale.clone(), visible: obj.visible });
-      if (hide.includes(obj)) {
-        obj.visible = false;
-      } else if (props.includes(obj)) {
-        scene.attach(obj);
-        const k = rand(0.5, 1.3);
-        this.loose.push({
-          obj,
-          vel: new THREE.Vector3(impulse.x * k + rand(-2.5, 2.5), impulse.up * rand(0.9, 1.6) + speed * 0.15, impulse.z * k + rand(-2.5, 2.5)),
-          spin: new THREE.Vector3(rand(-9, 9), rand(-6, 6), rand(-9, 9)),
-          radius: 0.22,
-        });
-      } else {
-        // The part rides the chain segment that covers its height.
-        const y = obj.position.y;
-        const j = RAGDOLL.joints;
-        const seg = y < (j[1] + 0.0) * 0.93 ? 0 : y < j[2] ? 1 : 2;
-        this.segments[seg]!.pivot.attach(obj);
-      }
-    }
+  add(pos: THREE.Vector3, vel: THREE.Vector3, radius: number): number {
+    this.points.push({ pos: pos.clone(), prev: pos.clone().addScaledVector(vel, -RAGDOLL.step), vel: vel.clone(), radius, grounded: false });
+    return this.points.length - 1;
   }
 
-  /** Where the body is now (its hips), for the camera. */
-  get center(): { x: number; z: number } {
-    const p = this.points[1]!.pos;
-    return { x: p.x, z: p.z };
-  }
-
-  update(dt: number): void {
-    if (this.asleep) return;
-    this.acc = Math.min(this.acc + dt, 0.1);
-    while (this.acc >= RAGDOLL.step) {
-      this.acc -= RAGDOLL.step;
-      this.step(RAGDOLL.step);
-    }
-    for (const s of this.segments) {
-      const a = this.points[s.a]!.pos;
-      this.dir.subVectors(this.points[s.b]!.pos, a).normalize();
-      this.q.setFromUnitVectors(UP, this.dir);
-      this.tw.setFromAxisAngle(UP, s.twist);
-      s.pivot.position.copy(a);
-      s.pivot.quaternion.copy(this.q).multiply(this.tw);
-    }
+  /** Links two points at their distance now (times `scale`). */
+  link(a: number, b: number, stiffness = 1, atLeast = false, scale = 1): void {
+    const length = this.points[a]!.pos.distanceTo(this.points[b]!.pos) * scale;
+    this.links.push({ a, b, length, stiffness, atLeast });
   }
 
   /** Is this point held up by the floor? Not once it is under the slab, or beyond the edge. */
-  private supported(p: THREE.Vector3): boolean {
+  supported(p: THREE.Vector3): boolean {
     return p.y > -RAGDOLL.slab && (this.world.ground?.(p.x, p.z) ?? true);
   }
 
-  private slam(p: THREE.Vector3, speed: number, kind: "ground" | "wall"): void {
+  slam(p: THREE.Vector3, speed: number, kind: "ground" | "wall"): void {
     if (speed < RAGDOLL.slamSpeed || this.slamCooldown > 0) return;
     this.slamCooldown = 0.18;
     this.world.impact(p.x, p.y, p.z, speed, kind);
   }
 
-  private step(h: number): void {
-    const R = RAGDOLL.pointRadius;
+  collide(x: number, y: number, z: number, radius: number): { nx: number; nz: number; depth: number } | null {
+    return this.world.collide(x, y, z, radius);
+  }
+
+  /** One step of `h` seconds; `shape` runs after every pass. Returns the largest squared speed of a point. */
+  step(h: number, shape?: () => void, passes = 4): number {
     this.slamCooldown -= h;
     for (const p of this.points) {
       p.vel.y -= RAGDOLL.gravity * h;
@@ -240,22 +182,24 @@ export class Ragdoll {
       p.pos.addScaledVector(p.vel, h);
       p.grounded = false;
     }
-    for (let it = 0; it < 4; it++) {
-      for (const s of this.segments) {
-        const a = this.points[s.a]!.pos;
-        const b = this.points[s.b]!.pos;
+    for (let it = 0; it < passes; it++) {
+      for (const l of this.links) {
+        const a = this.points[l.a]!.pos;
+        const b = this.points[l.b]!.pos;
         this.dir.subVectors(b, a);
         const d = this.dir.length() || 1e-6;
-        const k = ((d - s.length) / d) * 0.5;
+        if (l.atLeast && d >= l.length) continue;
+        const k = ((d - l.length) / d) * 0.5 * l.stiffness;
         a.addScaledVector(this.dir, k);
         b.addScaledVector(this.dir, -k);
       }
+      shape?.();
       for (const p of this.points) {
-        if (p.pos.y < R && this.supported(p.pos)) {
-          p.pos.y = R;
+        if (p.pos.y < p.radius && this.supported(p.pos)) {
+          p.pos.y = p.radius;
           p.grounded = true;
         }
-        const hit = this.world.collide(p.pos.x, p.pos.y, p.pos.z, R);
+        const hit = this.world.collide(p.pos.x, p.pos.y, p.pos.z, p.radius);
         if (hit) {
           p.pos.x += hit.nx * hit.depth;
           p.pos.z += hit.nz * hit.depth;
@@ -286,17 +230,193 @@ export class Ragdoll {
       }
       energy = Math.max(energy, p.vel.lengthSq());
     }
+    return energy;
+  }
+
+  /** Every point is deep in the chasm, out of sight. */
+  get lost(): boolean {
+    return this.points.every((p) => p.pos.y < -RAGDOLL.abyss);
+  }
+}
+
+/** Counts how long a body has lain still; it is put to sleep after a while. */
+export class Stillness {
+  private quiet = 0;
+  private awake = 0;
+  asleep = false;
+
+  /** Moving again: a blow landed on it. */
+  wake(): void {
+    this.quiet = 0;
+    this.awake = 0;
+    this.asleep = false;
+  }
+
+  /** `energy`: the largest squared speed of any part this step. */
+  note(energy: number, h: number): void {
+    this.quiet = energy < 0.05 ? this.quiet + h : 0;
+    this.awake += h;
+    if (this.quiet > 0.6 || this.awake > RAGDOLL.maxAwake) this.asleep = true;
+  }
+}
+
+/**
+ * The blow a damage event represents, or null if the damage has no direction (burn, zone, rift, slam).
+ * (x, z) is where the target stood; (fromX, fromZ) where the hit came from.
+ */
+export function blowOf(e: { x: number; z: number; amount: number; absorbed: number; fromX?: number; fromZ?: number }, now: number): Blow | null {
+  if (e.fromX === undefined || e.fromZ === undefined) return null;
+  const dx = e.x - e.fromX;
+  const dz = e.z - e.fromZ;
+  const d = Math.hypot(dx, dz);
+  return { dx: d > 0.05 ? dx / d : 0, dz: d > 0.05 ? dz / d : 0, amount: e.amount + e.absorbed, at: now };
+}
+
+/**
+ * How a body leaves this world: thrown by the blow that killed it, or crumpling if nothing hit it just now
+ * (burn, zone and rift damage carry no direction, and a hit from seconds ago is not what killed it).
+ */
+export function impulseFor(blow: Blow | undefined, now: number, motion: { vx: number; vz: number } = { vx: 0, vz: 0 }): Impulse {
+  // Times are tick counts divided by the tick rate: allow for rounding at the edge of the window.
+  const age = blow ? now - blow.at : Infinity;
+  const recent = blow && age >= 0 && age <= RAGDOLL.blowWindow + 1e-6 && (blow.dx !== 0 || blow.dz !== 0);
+  const out = recent ? launchFor(blow.amount, blow.dx, blow.dz) : collapse();
+  // The body goes on the way it was going: a champion slammed into spikes, or cut down at a run, keeps some of it.
+  const speed = Math.hypot(motion.vx, motion.vz);
+  if (speed > 0 && speed <= RAGDOLL.teleport) {
+    const k = Math.min(RAGDOLL.carry, RAGDOLL.launch.max / speed);
+    out.x += motion.vx * k;
+    out.z += motion.vz * k;
+  }
+  return out;
+}
+
+export class Ragdoll implements DeadBody {
+  private readonly body: PointBody;
+  private readonly segments: Segment[] = [];
+  private readonly loose: Loose[] = [];
+  private readonly saved: Saved[] = [];
+  private readonly still = new Stillness();
+  private acc = 0;
+  private readonly dir = new THREE.Vector3();
+  private readonly q = new THREE.Quaternion();
+  private readonly tw = new THREE.Quaternion();
+
+  /**
+   * @param body the model's body group: its direct children are distributed over the chain by their height
+   * @param props children that break off and fly on their own (weapon arm, shield)
+   * @param hide children that should simply disappear (facing arrow)
+   */
+  constructor(
+    private readonly scene: THREE.Object3D,
+    body: THREE.Object3D,
+    props: readonly THREE.Object3D[],
+    hide: readonly THREE.Object3D[],
+    impulse: Impulse,
+    world: RagdollWorld,
+  ) {
+    this.body = new PointBody(world);
+    body.updateWorldMatrix(true, true);
+    const origin = body.getWorldPosition(new THREE.Vector3());
+    const scale = body.getWorldScale(new THREE.Vector3()).y;
+
+    for (const h of RAGDOLL.joints) {
+      const pos = new THREE.Vector3(origin.x + rand(-0.03, 0.03), Math.max(RAGDOLL.pointRadius, origin.y + h * scale), origin.z + rand(-0.03, 0.03));
+      this.body.add(pos, new THREE.Vector3(), RAGDOLL.pointRadius);
+    }
+    this.launch(impulse);
+    const points = this.body.points;
+    for (let i = 0; i + 1 < points.length; i++) {
+      const pivot = new THREE.Group();
+      pivot.position.copy(points[i]!.pos);
+      scene.add(pivot);
+      this.body.link(i, i + 1);
+      this.segments.push({ pivot, a: i, b: i + 1, twist: 0, twistVel: rand(-3, 3) });
+    }
+
+    const speed = Math.hypot(impulse.x, impulse.z);
+    for (const obj of [...body.children]) {
+      this.saved.push({ obj, parent: body, position: obj.position.clone(), quaternion: obj.quaternion.clone(), scale: obj.scale.clone(), visible: obj.visible });
+      if (hide.includes(obj)) {
+        obj.visible = false;
+      } else if (props.includes(obj)) {
+        scene.attach(obj);
+        const l = { obj, vel: new THREE.Vector3(), spin: new THREE.Vector3(), radius: 0.22 };
+        this.throwProp(l, impulse, speed);
+        this.loose.push(l);
+      } else {
+        // The part rides the chain segment that covers its height.
+        const y = obj.position.y;
+        const j = RAGDOLL.joints;
+        const seg = y < (j[1] + 0.0) * 0.93 ? 0 : y < j[2] ? 1 : 2;
+        this.segments[seg]!.pivot.attach(obj);
+      }
+    }
+  }
+
+  /** Adds the blow's speed to each point of the chain: the head more than the feet, so it goes over. */
+  private launch(impulse: Impulse): void {
+    this.body.points.forEach((p, i) => {
+      const k = RAGDOLL.jointKick[i]! * rand(0.9, 1.1);
+      p.vel.x += impulse.x * k + rand(-0.6, 0.6);
+      p.vel.y += impulse.up * rand(0.85, 1.15);
+      p.vel.z += impulse.z * k + rand(-0.6, 0.6);
+    });
+  }
+
+  private throwProp(l: Loose, impulse: Impulse, speed: number): void {
+    const k = rand(0.5, 1.3);
+    l.vel.x += impulse.x * k + rand(-2.5, 2.5);
+    l.vel.y += impulse.up * rand(0.9, 1.6) + speed * 0.15;
+    l.vel.z += impulse.z * k + rand(-2.5, 2.5);
+    l.spin.set(rand(-9, 9), rand(-6, 6), rand(-9, 9));
+  }
+
+  kick(impulse: Impulse): void {
+    this.launch(impulse);
+    const speed = Math.hypot(impulse.x, impulse.z);
+    for (const l of this.loose) this.throwProp(l, impulse, speed);
+    this.still.wake();
+  }
+
+  /** Where the body is now (its hips), for the camera. */
+  get center(): { x: number; z: number } {
+    const p = this.body.points[1]!.pos;
+    return { x: p.x, z: p.z };
+  }
+
+  update(dt: number): void {
+    if (this.still.asleep) return;
+    this.acc = Math.min(this.acc + dt, 0.1);
+    while (this.acc >= RAGDOLL.step) {
+      this.acc -= RAGDOLL.step;
+      this.step(RAGDOLL.step);
+    }
+    const points = this.body.points;
+    for (const s of this.segments) {
+      const a = points[s.a]!.pos;
+      this.dir.subVectors(points[s.b]!.pos, a).normalize();
+      this.q.setFromUnitVectors(UP, this.dir);
+      this.tw.setFromAxisAngle(UP, s.twist);
+      s.pivot.position.copy(a);
+      s.pivot.quaternion.copy(this.q).multiply(this.tw);
+    }
+  }
+
+  private step(h: number): void {
+    let energy = this.body.step(h);
+    const points = this.body.points;
     for (const s of this.segments) {
       s.twist += s.twistVel * h;
-      if (this.points[s.a]!.grounded || this.points[s.b]!.grounded) s.twistVel *= 1 - 6 * h;
+      if (points[s.a]!.grounded || points[s.b]!.grounded) s.twistVel *= 1 - 6 * h;
     }
     for (const l of this.loose) {
       l.vel.y -= RAGDOLL.gravity * h;
       const o = l.obj.position;
       o.addScaledVector(l.vel, h);
-      if (o.y < l.radius && this.supported(o)) {
+      if (o.y < l.radius && this.body.supported(o)) {
         o.y = l.radius;
-        if (l.vel.y < -1.5) this.slam(o, -l.vel.y * 0.5, "ground");
+        if (l.vel.y < -1.5) this.body.slam(o, -l.vel.y * 0.5, "ground");
         l.vel.y = Math.abs(l.vel.y) * 0.35;
         l.vel.x *= 0.7;
         l.vel.z *= 0.7;
@@ -306,7 +426,7 @@ export class Ragdoll {
           l.spin.set(0, 0, 0);
         }
       }
-      const hit = this.world.collide(o.x, o.y, o.z, l.radius);
+      const hit = this.body.collide(o.x, o.y, o.z, l.radius);
       if (hit) {
         o.x += hit.nx * hit.depth;
         o.z += hit.nz * hit.depth;
@@ -321,10 +441,9 @@ export class Ragdoll {
       l.obj.rotateZ(l.spin.z * h);
       energy = Math.max(energy, l.vel.lengthSq());
     }
-    this.quiet = energy < 0.05 ? this.quiet + h : 0;
-    if (this.quiet > 0.6) this.asleep = true;
+    this.still.note(energy, h);
     // Everything is deep in the chasm: out of sight.
-    if (this.points.every((p) => p.pos.y < -RAGDOLL.abyss) && this.loose.every((l) => l.obj.position.y < -RAGDOLL.abyss)) this.asleep = true;
+    if (this.body.lost && this.loose.every((l) => l.obj.position.y < -RAGDOLL.abyss)) this.still.asleep = true;
   }
 
   /** Puts every part back on the model exactly as it was. */
