@@ -33,7 +33,7 @@ import { Hazards } from "./Hazards.ts";
 import { ObjectivesView } from "./Objectives.ts";
 import { Overlay } from "./Overlay.ts";
 import { Particles } from "./Particles.ts";
-import { RAGDOLL, blowOf, impulseFor, type Blow, type RagdollWorld } from "./Ragdoll.ts";
+import { RAGDOLL, blowOf, collapse, impulseFor, type Blow, type RagdollWorld } from "./Ragdoll.ts";
 import { SpineFx } from "./SpineFx.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
@@ -260,6 +260,8 @@ export class GameView {
       for (const [id, view] of [...views]) {
         const u = this.latest.units.find((o) => o.id === id);
         if (!u || (u.kind !== "champion" && u.kind !== "companion")) continue;
+        // A placeholder's ragdoll keeps its parts in the scene: they go back before the view does.
+        if (view instanceof ChampionView) view.dispose();
         this.scene.remove(view.root);
         views.delete(id);
         if (u.kind === "champion") this.addUnitView(u);
@@ -479,9 +481,13 @@ export class GameView {
       }
       this.hidden.delete(u.id);
       if (u.kind === "champion") {
+        const champ = view as ChampionView;
         view.root.visible = true;
-        (view as ChampionView).setVeil(this.veilLook(u));
-        (view as ChampionView).update(u, this.pose(u), time, dt);
+        // Dead without its death handled here (an online guest holding the deciding tick for the kill cam, a view
+        // rebuilt while the champion lay dead): it crumples where it is, until the death's own blow takes over.
+        if (u.dead && !champ.ragdolling) champ.startRagdoll(this.scene, collapse(), this.ragdollWorld, this.pose(u), true);
+        champ.setVeil(this.veilLook(u));
+        champ.update(u, this.pose(u), time, dt);
       } else (view as CompanionView).update(u, this.pose(u), time, dt);
     }
     this.fog.update(state, fogTeam, this.pose, realDt);
@@ -1096,7 +1102,8 @@ export class GameView {
           this.shakeAt(u.x, u.z, 0.3);
           // The blow that just landed throws the body. Without one (burn, zone, rift, or a hit from a while ago
           // followed by damage over time) it crumples.
-          const impulse = impulseFor(this.lastHit.get(u.id), state.tick / rules.tickRate);
+          // The body also goes on the way it was moving (cut down at a run, or slammed into spikes by a shove).
+          const impulse = impulseFor(this.lastHit.get(u.id), state.tick / rules.tickRate, u);
           this.lastHit.delete(u.id);
           this.champs.get(u.id)?.startRagdoll(this.scene, impulse, this.ragdollWorld, { x: u.x, z: u.z, face: u.face });
           break;

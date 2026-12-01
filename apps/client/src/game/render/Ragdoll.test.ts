@@ -89,6 +89,17 @@ describe("ragdoll", () => {
     expect(impulseFor(blow, 9).up).toBe(RAGDOLL.collapse.lift);
   });
 
+  it("goes on the way the body was moving when it died", () => {
+    // Cut down at a run along +z by a blow from the side: thrown sideways and carried forward.
+    const run = impulseFor({ dx: 1, dz: 0, amount: 20, at: 5 }, 5, { vx: 0, vz: 8 });
+    expect(run.x).toBeCloseTo(launchFor(20, 1, 0).x);
+    expect(run.z).toBeCloseTo(8 * RAGDOLL.carry);
+    // Shoved into spikes long after the shove: no recent blow, but it still slides on into them.
+    const shoved = impulseFor(undefined, 5, { vx: -12, vz: 0 });
+    expect(shoved.x).toBeLessThan(-12 * RAGDOLL.carry + RAGDOLL.collapse.speed + 1e-9);
+    expect(shoved.up).toBe(RAGDOLL.collapse.lift);
+  });
+
   it("flies away from where the hit came from, and has no direction without one", () => {
     // A companion bites from the right of the victim; its owner (who gets the credit) stands far to the left.
     const bite = { x: 0, z: 0, amount: 5, absorbed: 0, fromX: 1, fromZ: 0 };

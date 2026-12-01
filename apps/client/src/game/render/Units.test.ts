@@ -44,6 +44,33 @@ describe("champion view", () => {
     expect(view.root.position.z).toBe(5);
   });
 
+  it("lets the death's own blow take over a ragdoll started without it, and nothing else", () => {
+    const { unit, scene, view } = setup();
+    unit.dead = true;
+    // Found dead before the death was handled (an online guest): it crumples on the spot.
+    view.startRagdoll(scene, { x: 0, z: 0, up: 0 }, world, { x: 0, z: 0, face: 0 }, true);
+    // Another provisional start changes nothing; the real blow throws the body.
+    view.startRagdoll(scene, launchFor(60, 1, 0), world, { x: 50, z: 0, face: 0 }, true);
+    expect(view.ragdollCenter!.x).toBeLessThan(1);
+    view.startRagdoll(scene, launchFor(60, 1, 0), world, { x: 0, z: 0, face: 0 });
+    for (let i = 0; i < 30; i++) view.update(unit, { x: 0, z: 0, face: 0 }, i / 60, 1 / 60);
+    const thrown = view.ragdollCenter!.x;
+    expect(thrown).toBeGreaterThan(2);
+    // Once the real blow has thrown it, a late provisional start does not take it back.
+    view.startRagdoll(scene, { x: 0, z: 0, up: 0 }, world, { x: 0, z: 0, face: 0 }, true);
+    expect(view.ragdollCenter!.x).toBe(thrown);
+  });
+
+  it("gives a placeholder's parts back to the model when the view goes away", () => {
+    const { unit, scene, view } = setup();
+    const before = scene.children.length;
+    unit.dead = true;
+    view.startRagdoll(scene, launchFor(10, 1, 0), world, { x: 0, z: 0, face: 0 });
+    expect(scene.children.length).toBeGreaterThan(before);
+    view.dispose();
+    expect(scene.children.length).toBe(before);
+  });
+
   it("carries a slide on with its wind-up's clip only while that clip drives the whole body", () => {
     const playing = (current: string | null, full: boolean) => ({ current, full });
     expect(slideCarriesOn("kickback", true, playing("kickback", true))).toBe(true);
