@@ -400,6 +400,9 @@ Build from `light.ts` first. A part of your own goes there too once a second eff
 - **A one-shot** (an impact, a jump) is a set of `kit.fade(obj, mats, dur, step)` calls. `fade` disposes the
   materials it is given, not geometry: dispose a geometry made for this one effect in `step` at `k >= 1`. Shared
   geometry (`light.ts`'s disc and square, `G`) is never disposed.
+- **Fog of war** (GAME_DESIGN §2.5): what is drawn on a unit is hidden with it. `Fx.hidden` holds the units the fog
+  hides this frame (a shell skips them, without its burst); an effect at a point checks `pointVisibleTo` (Blink's ends).
+  Dangers (projectiles, telegraphs, damaging blasts) are never hidden.
 - **Light** only through `kit.glow` (a steady light for this frame) and `kit.flash` (one that falls off), or `fx.light`
   in `GameView`. Never add a light: a new light recompiles every material in the scene.
 - **Colours** from the champion: `Fx.paletteOf` / `GameView.palette` give its two particle colours; `firePalette(col)`

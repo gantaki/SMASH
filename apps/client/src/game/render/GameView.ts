@@ -4,6 +4,8 @@
 import * as THREE from "three";
 import { abilityById, arena, getChampion, rules } from "@smash/content";
 import {
+  pointVisibleTo,
+  veiledFrom,
   visibleTo,
   hasStatus,
   championOfSlot,
@@ -594,9 +596,13 @@ export class GameView {
   }
 
   /** The fog of war is on (in a fight, not behind the menu or in the kill cam) and hides this champion from the viewer. */
+  /** Whether the fog of war is down: lifted behind the menu, in the kill cam and between rounds. */
+  private fogOn(state: MatchState): boolean {
+    return !this.orbit && !this.shot && (state.phase === "fight" || state.phase === "countdown");
+  }
+
   private unseen(state: MatchState, u: Unit): boolean {
-    const fog = !this.orbit && !this.shot && (state.phase === "fight" || state.phase === "countdown");
-    return fog && u.kind === "champion" && !u.dead && !visibleTo(state, this.viewerTeam, u);
+    return this.fogOn(state) && u.kind === "champion" && !u.dead && !visibleTo(state, this.viewerTeam, u);
   }
 
   /** A veiled champion that is drawn at all (the fog hides it when it is out of sight): see-through for its own side, a shimmer for an enemy close by. */
@@ -1099,17 +1105,21 @@ export class GameView {
           const jz = e.toZ - e.fromZ;
           const jd = Math.hypot(jx, jz) || 1;
           const puff = (x: number, z: number) => p.emit(x, 1, z, { n: 30, spd: 3, up: 0.6, vy: 0.5, col: col[0], col2: col[1], life: 0.45, size: 0.5, drag: 2, jit: 0.7 });
+          // Fog of war: each end is drawn only where the viewer sees it, as the champion would be (a veil hides both);
+          // the braid between them only when both are seen, or it would point into the fog.
+          const seenFrom = !this.fogOn(state) || !u || u.team === this.viewerTeam || (!veiledFrom(state, this.viewerTeam, u) && pointVisibleTo(state, this.viewerTeam, { x: e.fromX, z: e.fromZ }));
+          const seenTo = !u || !this.unseen(state, u);
           // Each end has its own effect: where the champion left, and where it arrives.
-          if (!this.spine.play(a?.vfx?.fire, this.camera, e.fromX, e.fromZ, jx / jd, jz / jd)) {
+          if (seenFrom && !this.spine.play(a?.vfx?.fire, this.camera, e.fromX, e.fromZ, jx / jd, jz / jd)) {
             puff(e.fromX, e.fromZ);
             fx.wave(e.fromX, e.fromZ, 1.2, hex, 0.25);
           }
-          if (!this.spine.play(a?.vfx?.hit, this.camera, e.toX, e.toZ, jx / jd, jz / jd)) {
+          if (seenTo && !this.spine.play(a?.vfx?.hit, this.camera, e.toX, e.toZ, jx / jd, jz / jd)) {
             puff(e.toX, e.toZ);
             fx.wave(e.toX, e.toZ, 1.8, hex, 0.32, true);
           }
           // A hybrid: the code effect it names is drawn along the jump, beside the Spine flashes at its ends.
-          if (codeOn(a?.vfx?.code, "blink")) {
+          if (seenFrom && seenTo && codeOn(a?.vfx?.code, "blink")) {
             fx.blinkTrail.play(e.fromX, e.fromZ, e.toX, e.toZ, col);
             fx.light(e.toX, 1.2, e.toZ, hex, 40, 0.25);
           }
