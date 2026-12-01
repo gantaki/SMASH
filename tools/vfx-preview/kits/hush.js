@@ -80,7 +80,14 @@ function wingTex(layer, { fill = 0, eye = 1, vein = 0 } = {}) {
     }
   });
 }
-const WING_BODY = wingTex("body"), WING_EYES = wingTex("glow", { eye: 1 }), WING_LIGHT = wingTex("glow", { fill: 0.55, eye: 0.55 });
+const WING_BODY = wingTex("body"), WING_EYES = wingTex("glow", { eye: 1 }), WING_LIGHT = wingTex("glow", { fill: 0.8, eye: 0.7 });
+// The same wings laid on the floor, as large as the Vigil: ash (normal blend) under foxfire light (additive). Unit
+// square in xz; scale it. The head of the moth is toward -z.
+function wingFloor() {
+  const g = new THREE.Group(), geo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+  const mk = (map, add, order) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, opacity: 0, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending })); m.renderOrder = order; return m; };
+  g.add(mk(WING_BODY, false, 1), mk(WING_LIGHT, true, 3)); g.children[1].position.y = 0.005; return g;
+}
 const wingSprite = (map, add, op = 1) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color: 0xffffff, transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, opacity: op })); s.renderOrder = add ? 9 : 8; return s; };
 
 // ---------- a pool of lantern light on the floor (Lantern Moth, Vigil, Lullaby) ----------
@@ -92,10 +99,10 @@ void main(){ vec2 p=vL.xz; float r=length(p);
   float fe=1.0-uFill; float filled=smoothstep(fe-0.05,fe+0.05,r)*inside;
   float n=fbm(vec3(p*2.4+vec2(uTime*0.07,uTime*0.11),uSeed));
   float fall=exp(-r*r*2.0);
-  float body=filled*(0.05+0.3*fall*(0.7+0.6*uK))*(0.35+1.1*n)*uBody;
+  float body=filled*(0.05+0.3*fall*(0.7+0.6*uK))*(0.4+0.9*smoothstep(0.25,0.75,n))*uBody;
   float front=exp(-pow((r-fe)*20.0,2.0))*step(0.02,fe)*filled*0.6;
-  float rim=exp(-pow((r-0.975)*34.0,2.0))*uRim;
-  float v=(body+front*0.6+rim*0.55)*uA+uBurst*exp(-r*r*1.6)*(0.7+0.5*n);
+  float rim=exp(-pow((r-0.978)*48.0,2.0))*uRim;
+  float v=(body+front*0.5+rim*0.32)*uA+uBurst*exp(-r*r*1.6)*(0.7+0.5*n);
   gl_FragColor=uUnder>0.0?vec4(uDark,clamp(v*2.2,0.0,1.0)*uUnder):vec4(palCol(v*1.3)*v*1.25*uGain,1.0);
   ${K.GLSL.END}`;
 function lightPool(r, { rim = 1, under = 0.6, gain = 1 } = {}) {
@@ -135,7 +142,7 @@ function mothMesh() {
   }
   const ring = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.022, 6, 16).rotateX(Math.PI / 2), pewter); ring.position.y = -0.14; g.add(ring);
   g.bulb = new THREE.Mesh(new THREE.SphereGeometry(0.17, 16, 12), new THREE.MeshBasicMaterial({ color: "#e4ee86" })); g.bulb.position.y = -0.3; g.add(g.bulb);
-  g.halo = K.sprite(FOXFIRE); g.halo.position.y = -0.3; g.halo.material.opacity = 0.7; g.add(g.halo);
+  g.halo = K.sprite(FOXFIRE); g.halo.position.y = -0.3; g.halo.material.opacity = 0.7; g.halo.material.depthTest = false; g.halo.renderOrder = 11; g.add(g.halo);
   return g;
 }
 
@@ -484,7 +491,7 @@ K.kit("hush", {
       summary: "Крылья из света фонаря над ней, пятно света 5 м, выдох-кольцо на каждом тике; союзник лечится, враг вязнет в пепле.",
       init() {
         this.pool = K.hold(lightPool(5)); this.pool.visible = false;
-        this.wings = K.hold(wingSprite(WING_LIGHT, true, 0)); this.wings.visible = false;
+        this.wings = K.hold(wingFloor()); this.wings.visible = false;
         this.col = K.hold(K.pillar(0.45, 3.2, { rise: 0.5, pal: PAL })); this.col.visible = false;
       },
       restart() { this.sd = 0; },
@@ -499,21 +506,21 @@ K.kit("hush", {
         const hp = h.position, hand = K.hand(h, 1.5);
         if (t < 0.3) K.glow(hand.x, hand.y, hand.z, 12 * t);
         if (ev(0.3)) { K.flash(hp.x, 2, hp.z, 18, 0.5); K.flare(hand.x, hand.y + 0.3, hand.z, 2.4, 0.25); K.wave(hp.x, hp.z, 0.5, R, 0.55, 0.3, 0.6, { pal: PAL }); }
-        this.pool.visible = this.col.visible = this.wings.visible = life > 0;
+        this.pool.visible = this.col.visible = this.wings.visible = life > 0; const wd = this.wings.children[0], wl = this.wings.children[1];
         if (life > 0) {
           const u = this.pool.material.uniforms; this.pool.position.set(hp.x, 0.04, hp.z); u.uA.value = 0.85 * life; u.uK.value = 0.6; u.uFill.value = 1;
           this.col.position.set(hp.x, 0, hp.z); this.col.material.uniforms.uA.value = 0.32 * life;
           // The wings: opened over 0.3 s, breathing slowly as a whole; folded at the end.
           const open = on ? easeOut3(s / 0.3) : Math.max(0, 1 - (s - D) / 0.35);
           const breath = 1 + 0.04 * Math.sin(Math.max(0, s) * 2.4);
-          this.wings.position.set(hp.x, 2.6, hp.z + 0.4); this.wings.scale.set(6.2 * open * breath, 3.1 * (0.7 + 0.3 * open), 1);
-          this.wings.material.opacity = 0.55 * life;
+          this.wings.position.set(hp.x, 0.05, hp.z - 0.6); this.wings.scale.set(9.4 * open * breath, 1, 9.4 * (0.75 + 0.25 * open));
+          wd.material.opacity = 0.35 * life; wl.material.opacity = 0.42 * life;
           K.glow(hp.x, 2.6, hp.z, 4 * life);
           if (dt > 0) for (let i = 0; i < 2; i++) { const a = rand(0, TAU), r = Math.sqrt(Math.random()) * R; motes(hp.x + Math.cos(a) * r, 0.15, hp.z + Math.sin(a) * r, { spd: 0.05, vy: rand(0.5, 0.9), life: 1.4, size: rand(0.1, 0.16), drag: 0.3, col2: FOX }); }
         }
         if (on) {
           for (let i = 1; i <= 5; i++) if (ev(0.3 + i * 0.5)) {
-            K.wave(hp.x, hp.z, 0.8, R, 0.5, 0.22, 0.45, { pal: PAL });
+            K.wave(hp.x, hp.z, 0.8, R, 0.5, 0.2, 0.28, { pal: PAL });
             const a = ally.position; K.P.emit(a.x, 1, a.z, { n: 8, spd: 0.6, vy: 1, col: PALE, col2: FOX, life: 0.8, size: 0.15, jit: 0.5 });
             const f = K.foe.position; ash(f.x, 1.7, f.z, V(0, -0.5, 0), 0.8, 0.5, 1, 0.3, DUST_T);
           }
