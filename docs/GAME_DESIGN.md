@@ -549,18 +549,18 @@ Why it comes back, and why as control: the old E was "strike or area skill", whi
 6. **Control of shots counts**: a zone that slows, turns or swallows enemy projectiles controls a ranged kit as a root controls a melee one.
 7. **Its shape is its own in the kit**: not a second shove of the RMB's shape, not a second delayed circle beside the ultimate's. It plays with the companion or the arena where it can (it throws into the companion's cover, it detonates what the kit left).
 
-**Candidates for each kit** (proposals for the owner to pick, not decisions; the old E and why it is or is not back):
+**The E of each kit** (1 December 2026). "Owner" is the owner's own direction; "recommended" is what the owner left to the recommendation, to be read and changed as freely. Each is drafted below with starting values.
 
-| Champion | Old E | Candidate E | Control | Reference |
+| Champion | Old E | E | Control | Source |
 |---|---|---|---|---|
-| Pyra | Ring of Fire (a second delayed circle with a stun, beside the Meteor) | **Firewall** (drafted below): a stripe of fire that slows and burns whoever crosses it, and **kindles what of hers flies through it**: her shots and her Wisp | zone: `burn` + `slow` | Ashka's Firewall, Destiny's Plasma Wall, Destiny's Mega Sphere |
-| Grakk | Shield Bash | **Shield Bash back**, without its own stun: a cone, knockback 3 m, slam stun 1 s. His Felling Axe EX is designed again (a pull, "catches up and doesn't let go") | knockback | Bakko's Shield Slam |
-| Cairn | Shatter | **Fault Line** (drafted below; the owner's pick over Shatter as it was and over Calcify): an 8 m shock that splits the ground into a furrow nobody can walk across but shots fly over, throwing enemies out to both sides of it | knockback to the sides + a fence for bodies | Freya's Thunderslam; the trench that splits the ground (Dota's Fissure) |
-| Lune | Surge (a second shove beside Ebb) | **Swap**: trades places with a marked enemy or with her Moon | position swap | Poloma's Soul Transfer |
-| Gochu | Spicy Crab (the same lunge as his Crab Ambush EX) | **Pinch Toss**: grabs at arm's length and throws the enemy behind him. After a Side Scuttle through them, that is back into the wall, the sauce or the Kimchi Jar | knockback backward | Bakko's Shield Dash |
-| Quill | Back Drop (his fifth shove) | **Rip**: pulls his quills out of every enemy near; damage and a slow for each quill, a `root` from three | stacks spent for control | Freya's Static, Varesh's Shatter |
-| Tally | — | **Hands Up**: a shot that puts a spell block on; an ability pressed within about half a second is cancelled and she is stunned. (Alternative: a lasso that roots; it lets the Ticker catch whoever it holds) | spell block (new) | Iva's Tazer, Jade's Disabling Shot |
-| Hush | — | **Lure**: a dust that charms: the enemy walks toward her for a second, into the Lullaby or the Wingbeat. (Alternative: `fear`, which exists) | charm (new) | Pestilus's Brain Bug, Lucie's Panic Flask |
+| Pyra | Ring of Fire (a second delayed circle beside the Meteor) | **Firewall**: a stripe that slows and burns whoever crosses it and **kindles what of hers flies through it**, her shots and her Wisp | zone: `burn` + `slow` | owner |
+| Grakk | Shield Bash | **Shield Bash**, back without its own stun: knockback 3 m, slam stun 1 s. His EX becomes the **Hooked Axe** (a pull) | knockback | recommended |
+| Cairn | Shatter | **Fault Line**: a shock that throws enemies out to both sides of its line and leaves a furrow no body crosses and shots fly over | knockback to the sides + a fence for bodies | owner |
+| Lune | Surge (a second shove beside Ebb) | **Adrift**, inside a rework of her whole kit around pull and push (below) | `adrift`: no walking, moved further | recommended, awaiting the owner's read |
+| Gochu | Spicy Crab (the same lunge as his Crab Ambush EX) | **Pinch Toss**: grabs at arm's length and throws the enemy over himself, behind him. His EX becomes the **Pepper Ambush** (a blind instead of a shove) | knockback backward | recommended |
+| Quill | Back Drop (his fifth shove) | **Quill Rain**: turns his back and fires a sheaf of quills up out of it; they come down on a circle and nail whoever is in it | delayed area: `root` | owner |
+| Tally | — | **Wire Net**: a fast shot whose net opens on the first enemy it hits | `root` 1 s | owner |
+| Hush | — | **Eyespots**: a dust that flares into the eye-spots of her wings; the enemy it hits flees | `fear` | recommended |
 
 **Pyra's Firewall, a draft** (1 December 2026, the owner's direction: shots and the Wisp grow stronger through the wall, without a dramatic gain). The Wisp is her lens (the Fireball splits through it); the wall is her forge. Starting values, all to be played before they are trusted:
 
@@ -609,7 +609,48 @@ Open: is 3 s of a fence too little to matter or too much in a 36 m arena (the fu
 
 Built, it needs: a fence obstacle that blocks movement and not projectiles or sight (obstacles now block both or neither), its shape on the line, the side shove (`knockback` away from a line, a new direction rule beside `toward`), a telegraph, a bot rule (walk round it; aim it along a kiter's path or between the enemy and the dais), and scenario tests (both sides thrown, a slam into it, a Ram stopped by it, the Boulder banking off it, a shot flying over it).
 
-Status candidates these need, each a row in `statuses.ts` with a tag and a colour of its own: **petrify** (tag STONE: a stun with a shield on the victim that ends it when it breaks), a **spell block** (a debuff whose punish for the next press is data), **charm** (`fear` turned round: `walks: "toward"`). An EX that exists to bring back a cut E is designed again when that E's control is back (ADR 0020).
+**Quill's Quill Rain, a draft** (the owner's direction: he turns his back and a flurry of quills flies up out of it like arrows, on a ballistic arc; where they come down they nail and hurt). The flight is not animated: a launch upward from his back (Spine `cast` on him, `fire` as they leave), the circle on the ground for the time they are in the air (`mark`), and a fall of new quills from above onto it (`hit`). In data it is a delayed ground AoE that falls (`falling: true`, as the Meteor).
+
+| | Value |
+|---|---|
+| Wind-up | 0.35 s (move ×0.5): **he turns his back to the cursor**, as Bristle does, and the quills rise out of it |
+| The fall | Lands on the cursor, **up to 6.5 m** away, **0.9 s** after they leave him (the circle fills as they come down); **r 2.2 m**: **12 dmg + `root` 1 s + one quill** (`barbs`: the next slam he causes drives it in) |
+| Cooldown | **9 s** |
+
+Why 6.5 m: his kit's defence names what it does not cover, a kiter, and the rest of the kit must not cover it either. A kiter keeps 7–11 m (Pyra's bot keeps 7–11), so the rain does not reach the range they choose; it reaches who is in his game. Budget: a root of 1 s out of a 0.9 s delayed area (dodged by walking out of the circle). It is not a shove: he has four already. With the rest of the kit: a rooted enemy cannot walk out of a Long Quill's line or away from a Hoglet he is about to Tumble into, and the quill it leaves pays off on the next slam.
+
+**Tally's Wire Net, a draft** (the owner's direction: a shot like a net that catches; fast, it opens on the enemy and roots them for about a second).
+
+| | Value |
+|---|---|
+| Wind-up | 0.15 s (move ×0.6), a line drawn |
+| The shot | **26 m/s**, range **9 m** (her revolver's), hitbox r 0.35 m; the first enemy hit: **4 dmg + `root` 1 s**, the net drawn round their feet. Stopped by what stops a shot; it catches a companion as well |
+| Cooldown | **9 s** |
+
+What it does with the kit: it holds a melee champion where her Kickback can reach them (they are next to her, she blasts them into the wall behind) or gives her a second to step back and reload. **The Ticker and the net**: the mine's fairness rule is that whoever walks away at once is out of its reach when it wakes (0.5 s); a netted enemy cannot walk, so a net then a Ticker thrown under them is a hit. That is a combo earned by a skill-shot, paid with the net's cooldown and a quarter of the bar, and `content.test.ts`'s rule (about the mine alone) stays true. **The Longshot and the net**: 0.8 s of wind-up and the flight, against 1 s of root: from close range it lands, from far it does not; the read is hers. Budget: a short root from a quick shot (rule 1); no shove (her Kickback and Fanfire are two already).
+
+**Grakk's Shield Bash, back** (recommended). A cone: wind-up **0.25 s** (move ×0.6), range **3.1 m**, ±40°, **10 dmg + knockback 3 m; slam: stun 1 s, +10 dmg**; cd **8 s**. Without the 0.5 s stun it had of its own (he already has the Hound's pin and Counter's stun). His free shove: the exception `content.test.ts` names for him goes. **EX: Hooked Axe** instead of the Felling Axe, which existed only to bring this shove back: the same throw, and the target is **dragged 2.5 m toward him** (stopping at his reach): "catches up and doesn't let go". The cost: Lune's Undertow is no longer the one pull in the roster.
+
+**Gochu's Pinch Toss** (recommended). Wind-up **0.3 s** (move ×0.6): the cone and an arrow over him to the spot behind him drawn on the ground. Range **2.4 m**, ±40°: **12 dmg**, and the enemy is **thrown over him to 2.5 m behind him** (the side away from his aim); whatever solid is on the way is a slam (stun 1 s, +10 dmg; the Kimchi Jar counts). cd **8 s**. After a Side Scuttle through an enemy he faces them with the wall, the sauce or the jar behind himself, and throws them into it. **EX: Pepper Ambush** instead of the Crab Ambush, whose lunge was the cut Spicy Crab and would be a second shove: the same veil, and the Sear Claw out of it is **18 dmg + `blind` 2.5 s** (they see 4 m) instead of 26 dmg + slow: chili in the eyes, for a second veil or for a jar they do not see coming.
+
+**Hush's Eyespots** (recommended over a charm: `fear` exists, and a support on 180 health is better served by sending a threat away than by bringing it in). A dust: wind-up **0.3 s** (move ×0.7), **20 m/s**, range **9 m**, hitbox r 0.35 m, **passes through her ally** as Mothdust does; the first enemy hit: **3 dmg + `fear` 1.1 s** (walks away from her). cd **10 s**. A fled enemy walks out of a fight with her ally, or into a Lullaby she drops ahead of where they are going (the sleep is broken by damage, so the chain is held only as long as nobody hits). Budget: rule 1 (short, from a quick shot), at the top of it.
+
+**Lune, reworked around pull and push** (recommended on 1 December 2026; the owner is reading it). Why: her buttons did not change one another. The marks were a damage mechanic, the Gravity Well moved nobody and did nothing to a melee champion, Flight was a generic escape, the Maelstrom paid off in a silence. One sentence for the new kit: **she decides which way things fall: her shards make the enemy light, her wave throws them, her Moon pulls them in, and her collapse throws everything out at once.**
+
+| Slot | Ability | Starting values | What it does with the rest |
+|---|---|---|---|
+| LMB | **Moonshard** (the volley stays) | 3 shards as now; each puts a stack of **`light`** on (weight −10% a stack, up to 3, 3 s) instead of a moon mark | Every shove, pull and drag on a light enemy moves them further: hers, her ally's, her Moon's, a slam's shove |
+| RMB | **Ebb** (stays) | A shove shot, 3 m; base damage up to make up for the marks (8 → 14) | Out of the Moon's pull, into a wall |
+| Shift+RMB | **Undertow** (stays) | The same wave, pulls | Into the Moon, under the collapse |
+| Space | **Drift** (instead of Flight) | A gliding dash of about 6 m; no shove, pull or drag moves her during it. Through the Moon's field it carries on 4 m further | An escape that plays with the companion |
+| Q | **Repulse** (instead of Gravity Well) | Instant: enemies within 3 m are thrown 2.5 m; enemy shots that come within 3.5 m in the next 0.4 s are turned away | Her answer to a melee champion and to a shot, on one timed press |
+| E | **Adrift** | A shot: wind-up 0.35 s, 10 m; the enemy hit is **`adrift`** for 1 s: no walking, no mobility, can attack and cast; every shove, pull and drag moves them ×1.5 | Adrift, then Ebb: into the wall from far away |
+| R | **Moon** (reworked) | A well for 3 s, as now (enemies drift in, crates are flung in); **her shots that pass through its field curve toward its middle** | Shoot round cover at what the Moon holds; Drift's carry |
+| X | **Collapse** (instead of Maelstrom) | A big well: 0.9 s of drag to its middle, then a blast **out**: damage + knockback 4 m away from the middle, instead of a root and a silence | In, then out: slams all round, further on light and adrift enemies |
+
+Two rules it needs: **one cap on the multipliers** (from `light` and `adrift` together a shove moves at most ×1.5 of its distance; 3 m would otherwise become 6.4 m), and **two new statuses**, `light` (a `weight` modifier, a new stat for `modifies`; tag LIGHT, rank 2, replacing `mark`) and `adrift` (tag ADRIFT, rank 3). Risks: her damage drops with the marks (made up on Ebb and Collapse; unverified); Repulse's turning of shots may keep her ahead of ranged kits, which she already beats in bot batches (the first lever: drop the turning and keep the shove); the curving of shots is the freshest idea and the hardest to read, and needs its curve drawn. Code: the two statuses, curving toward a companion, turning shots (the `reflect` kind removed in ADR 0012 is in git), Drift's carry, Collapse's outward blast.
+
+Statuses all of this needs: `light` and `adrift` for Lune; everything else uses the table as it is (`root`, `fear`, `blind`, `burn`, `slow`, knockback). The candidates of the first pass (petrify, a spell block, a charm) are not used. An EX that existed to bring back a cut E is designed again (ADR 0020): Grakk's and Gochu's, above.
 
 ### Pyra — Fire Mage, ranged
 
@@ -1134,7 +1175,7 @@ tests/           repo-wide guards (architecture rules)
   - Longshot through a wood barrier and two bodies: does 28 / 21 / 14 from 17 m make wood worthless as cover against her?
   - Does Drumfire hold an enemy too long (three slows and a throw)? Six rounds or four?
 - **EX abilities are a first draft** (November 2026, "EX abilities" in §2; no batch and no playtest on them yet). Open: does the EX compete fairly with the companion command for the same quarter of the bar, or does one of the two go unused (lever: a cheaper or free command)? Is Shift under the little finger, next to WASD, comfortable together with Space and Q? **Shift + RMB opens Firefox's own context menu** (Firefox does not let a page cancel it with Shift held), and Felling Axe and Undertow are on RMB: the modifier has to change, become rebindable or get a second key before the game is played in Firefox. Is one EX a champion enough, and which button should a second one go on? Per kit: is the Landslide's 9 m carry a guaranteed wall; does the Undertow do enough when it so rarely slams; does a Blink with a 0.2 s wind-up still work as Pyra's escape (it can now be interrupted); is the Barbed Bristle's answer too much against a ranged kit (up to three Long Quills a stance).
-- **The seventh button, E as control** (decided 1 December 2026, [ADR 0020](adr/0020-e-is-control.md), not built). Open: which candidate each kit takes (§3, "E is control"); whether Cairn's Fault Line (a furrow nobody walks across) shapes a fight or only gets in everyone's way; whether Tally's spell block reads at all from the top-down camera (a punish for a press needs a tag the victim sees at once); whether a charm and a Lullaby back to back hold an enemy too long; what Grakk's EX becomes once Shield Bash is back; whether seven buttons plus Shift is still a game picked up in fifteen seconds.
+- **The seventh button, E as control** (decided 1 December 2026, [ADR 0020](adr/0020-e-is-control.md), not built). Open: the drafts of every kit (§3, "E is control"), and above all Lune's whole rework; whether Cairn's Fault Line (a furrow nobody walks across) shapes a fight or only gets in everyone's way; whether a Wire Net and a Ticker, or a Quill Rain and a Long Quill, hold an enemy too surely; whether Eyespots and a Lullaby back to back hold an enemy too long; whether a Quill Rain at 6.5 m leaves him as weak to a kiter as his kit says; whether seven buttons plus Shift is still a game picked up in fifteen seconds.
 - **Balance after the cuts.** Each kit lost a damage button; Grakk and Gochu lost the one that shoved. The batch above names the suspects (Gochu first); none of it is a reason to move a number before people have played the kits.
 - **Round length.** Bot mirrors of Grakk ended in ≈10 s before the cuts. A game about position needs rounds long enough for position to matter (30–60 s). One damage button less helps; if rounds are still a burst race once people dodge, raise health or lower damage across the board rather than adding a mechanic.
 - **Grakk's and Gochu's shoves cost energy.** Grakk's only shove is the Felling Axe (EX); Gochu's are the Kimchi Jar and the Crab Ambush (EX): a quarter of the bar each time. The other four shove for free. Is a slam that has to be paid for still the core of their kits, or should each get a free one as well (the Leap's landing is the cheapest place for Grakk: the leap kind already has it as data)?
