@@ -9,6 +9,8 @@ const STEAM = "#fbeef0";
 const JAR_CLAY = "#6b4433";  // glazed onggi earthenware (an object lit by the scene)     // steam: cream with a breath of pink, normal blend
 const PL = K.rgb("#ff8fb3"); // his light particle tone
 // Trails of heat: the same palette with a pink core instead of near-white, so a long ribbon reads chili, not white.
+// The ramen's broth (BROTH in gochu.ts): redder than his signature pink.
+const BROTH_PAL = { core: "#ffe9e4", yel: "#ff7f9f", main: BROTH, deep: "#a3103f", dark: "#2b1020" };
 const TRAIL_PAL = { core: "#ffd3dd", yel: "#ff8fb3", main: "#ff5c8a", deep: "#b8144a", dark: "#2b1020" };
 
 // ---------- liquids: sauce, broth, brine ----------
@@ -31,18 +33,25 @@ void main(){ vec2 p=vL.xz;
   c=mix(c*0.85,c,depth);
   float ridge=pow(1.0-abs(n*2.0-1.0),16.0); c=mix(c,uCore,ridge*0.55*depth*uSheen);
   float fl=smoothstep(0.8,0.86,noise(vec3(q*4.5,uSeed+5.0)))*uFleck; c=mix(c,uDark,fl*0.7);
-  float nn=noise(vec3(q*uNoodleF+3.0,uSeed+9.0)); float mk=smoothstep(0.42,0.58,noise(vec3(q*uNoodleF*0.45,uSeed+2.0)));
-  float noodle=(1.0-smoothstep(0.015,0.05,abs(nn-0.5)))*mk*uNoodle*smoothstep(0.9,0.65,de);
+  float noodle=0.0;
+  if(uNoodle>0.0){ float taken=0.0; for(int k=0;k<2;k++){ float fk=float(k); float an=fk*1.9+uSeed;
+    vec2 r=mat2(cos(an),-sin(an),sin(an),cos(an))*q;
+    float y=r.y*uNoodleF+0.35*sin(r.x*uNoodleF*0.8+fk*3.0)+0.18*sin(r.x*uNoodleF*1.9+fk*5.0)+1.6*noise(vec3(r*1.1,uSeed+fk*7.0));
+    float f=abs(fract(y)-0.5), w=fwidth(y);
+    float line=1.0-smoothstep(0.15-w,0.15+w,f);
+    float mk=smoothstep(0.58,0.7,noise(vec3(q*1.4+fk*11.0,uSeed+2.0)))*(1.0-taken); taken=max(taken,smoothstep(0.46,0.56,noise(vec3(q*1.4,uSeed+2.0))));
+    noodle=max(noodle,line*mk*(0.75+0.25*(1.0-f/0.15))); }
+    noodle*=uNoodle*smoothstep(0.9,0.65,de); }
   c=mix(c,uNoodleCol,noodle*0.92);
   float rim=exp(-pow((de-0.84)*12.0,2.0)); c=mix(c,uYel,rim*0.45*uGlow);
   c+=uMid*0.18*uGlow*depth;
   gl_FragColor=vec4(c,body*uOp*mix(0.75,1.0,depth));
   ${K.GLSL.END}`;
-function sauce(R, { len = 0, noodle = 0, noodleF = 1.6, fleck = 0, stretch = 1, glow = 1, wob = 0.35, flow = 0.06, op = 0.94, sheen = 1 } = {}) {
+function sauce(R, { len = 0, noodle = 0, noodleF = 1.6, fleck = 0, stretch = 1, glow = 1, wob = 0.35, flow = 0.06, op = 0.94, sheen = 1, pal } = {}) {
   const L = len / R;
   const m = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 2.3 + 2 * L).rotateX(-Math.PI / 2),
     K.timed(K.mat(K.GLSL.LOCAL_VERT, SAUCE, { uA: { value: 1 }, uLen: { value: L }, uNoodle: { value: noodle }, uNoodleF: { value: noodleF }, uFleck: { value: fleck }, uStretch: { value: stretch }, uGlow: { value: glow },
-      uWob: { value: wob }, uFlow: { value: flow }, uReveal: { value: 1.1 }, uOp: { value: op }, uSheen: { value: sheen }, uNoodleCol: { value: K.col(NOODLE) } }, { additive: false })));
+      uWob: { value: wob }, uFlow: { value: flow }, uReveal: { value: 1.1 }, uOp: { value: op }, uSheen: { value: sheen }, uNoodleCol: { value: K.col(NOODLE) } }, { additive: false, pal })));
   m.scale.setScalar(R); m.renderOrder = 1; m.position.y = 0.035; return m;
 }
 
@@ -125,7 +134,7 @@ function potMesh(scale = 1.2) {
   const iron = K.stdMat("#2a2024", { metalness: 0.6, roughness: 0.42, side: THREE.DoubleSide });
   g.add(new THREE.Mesh(new THREE.LatheGeometry(prof, 32), iron));
   for (const s of [-1, 1]) { const h = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.05, 8, 16).rotateX(Math.PI / 2), iron); h.position.set(s * 1.08, 0.74, 0); g.add(h); }
-  const broth = sauce(0.9, { noodle: 1, noodleF: 2.2, wob: 0.05, glow: 1.2, flow: 0.4, op: 1 }); broth.position.y = 0.8; broth.material.depthWrite = false; g.add(broth);
+  const broth = sauce(0.9, { noodle: 1, noodleF: 6.5, wob: 0.05, glow: 1.2, flow: 0.4, op: 1, pal: BROTH_PAL }); broth.position.y = 0.8; broth.material.depthWrite = false; g.add(broth);
   const nm = K.stdMat(NOODLE, { roughness: 0.5, emissive: "#ff8fb3", emissiveIntensity: 0.15 });
   for (let i = 0; i < 4; i++) {
     const a = i * 1.7 + 0.4, pts = [V(0.72, 0.82, 0.1), V(0.95, 1.0, 0.05), V(1.1, 0.75, -0.04), V(1.12, 0.4 + 0.1 * i, 0.03)];
@@ -389,13 +398,13 @@ K.kit("gochu", {
         const S = (this.S = V(-1.5, 0, 3)), d1 = (this.d1 = V(5.3, 0, -6).normalize());
         this.L1 = (2.95 - S.x) / d1.x; this.C = S.clone().addScaledVector(d1, this.L1);
         this.d2 = V(-d1.x, 0, d1.z); this.L2 = 3.0; this.E = this.C.clone().addScaledVector(this.d2, this.L2);
-        const n = V(-d1.z, 0, d1.x); this.F0 = S.clone().addScaledVector(d1, 2.5).addScaledVector(n, -1.0);
+        const n = V(-d1.z, 0, d1.x); this.F0 = S.clone().addScaledVector(d1, 1.8).addScaledVector(n, -1.1);
       },
       restart() { this.broken = false; },
       frame(t, dt, ev) {
         const wind = 0.3, sp = 14.5, S = this.S, h = K.hero, f = K.foe, jar = this.jar;
         const t1 = wind + this.L1 / sp, t2 = t1 + this.L2 / sp, throwAt = 2.1, cast = 0.32;
-        const hitT = wind + 2.5 / sp;
+        const hitT = wind + 1.8 / sp;
         if (t < hitT) f.position.set(this.F0.x, f.position.y, this.F0.z);
         this.outer.visible = !this.broken;
         jar.band.material.emissiveIntensity = 0.9 + (t < wind ? 1.4 * t / wind : t < t2 ? 1.4 : 0.6);
@@ -445,9 +454,9 @@ K.kit("gochu", {
     ramen: {
       name: "Crab Ramen", slot: "X", key: "X · ультимейт", how: "code", loop: 5.0, wide: true,
       now: "Старый код-эффект в ink/cel-стиле (отклонён): чугунный котёл с обводкой, полосатый бульон, лужа с пузырями.",
-      neu: "Гочу вскидывает клешни: столбик жара вверх. Сверху падает чугунный котёл (предмет в свете сцены, лапша свисает через край), внутри светится бульон с лапшой, за котлом рвётся пар и капли бульона. Пол под ним: растёт тень, по радиусу 3,4 м разгорается тонкое кольцо, второе кольцо сходится к центру — отсчёт 0,8 с. Удар: вспышка, корона брызг бульона и лапши, клубы пара кольцом, волна. Котёл тонет в собственной луже: глянцевый бульон 3,4 м с лапшой и сливочными бликами, медленно кружит, пузыри вздуваются и лопаются, пар поднимается 3,5 с; враг в луже горит.",
+      neu: "Гочу вскидывает клешни: столбик жара вверх. Сверху падает чугунный котёл (предмет в свете сцены, лапша свисает через край), внутри светится бульон с лапшой, за котлом рвётся пар и капли бульона. Пол под ним: растёт тень, по радиусу 3,4 м разгорается тонкое кольцо, второе кольцо сходится к центру — отсчёт 0,8 с. Удар: вспышка, корона брызг бульона и лапши, клубы пара кольцом, волна. Котёл тонет в собственной луже: глянцевый бульон 3,4 м (красный BROTH), в нём пучки волнистой лапши и сливочные блики, медленно кружит, пузыри вздуваются и лопаются, пар поднимается 3,5 с; враг в луже горит.",
       time: "Каст 0,3 с · падение 0,8 с · радиус 3,4 м · лужа 3,5 с, тик 0,5 с · до 11 м",
-      parts: "модель котла, жидкость (sauce с лапшой), кольца на полу, пар, пузыри, частицы", cost: "Средне: котёл — 7 мешей на 1 с; лужа — один пол-шейдер на 3,5 с; дым и пузыри — спрайты. Без марша.",
+      parts: "модель котла, жидкость (sauce с лапшой), кольца на полу, пар, пузыри, частицы", cost: "Средне: котёл — 8 мешей на ~2,5 с; отсчёт — 5 плоских мешей на 0,8 с; лужа — один пол-шейдер на 3,5 с; дым и пузыри — спрайты. Без марша.",
       summary: "Чугунный котёл с лапшой падает, кольца отсчитывают задержку; корона брызг и пара, лужа бульона с лапшой и пузырями.",
       init() {
         this.T = V(0, 0, -4.4); this.poolT = undefined;
@@ -457,7 +466,7 @@ ${K.GLSL.END}`, 1, { uA: { value: 0 } }, { additive: false, order: 1 }));
         this.shadow.position.set(this.T.x, 0.03, this.T.z);
         this.outerRing = K.hold(ringF(3.4, 0.09)); this.outerRing.position.set(this.T.x, 0.05, this.T.z);
         this.innerRing = K.hold(ringF(3.4, 0.12)); this.innerRing.position.set(this.T.x, 0.05, this.T.z);
-        this.pool = K.hold(sauce(3.4, { noodle: 1, noodleF: 4.2, fleck: 0.3, wob: 0.3, glow: 0.9, flow: 0.07, op: 0.95, sheen: 0.6 })); this.pool.position.set(this.T.x, 0.035, this.T.z); this.pool.visible = false;
+        this.pool = K.hold(sauce(3.4, { noodle: 1, noodleF: 10, fleck: 0.3, wob: 0.3, glow: 0.9, flow: 0.07, op: 0.95, sheen: 0.6, pal: BROTH_PAL })); this.pool.position.set(this.T.x, 0.035, this.T.z); this.pool.visible = false;
       },
       frame(t, dt, ev) {
         const cast = 0.3, delay = 0.8, land = cast + delay, life = 3.5, T = this.T, h = K.hero, f = K.foe;

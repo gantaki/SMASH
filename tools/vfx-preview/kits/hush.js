@@ -8,9 +8,16 @@ const { THREE, V, rand, TAU, easeOut, easeOut3, clamp01 } = K;
 // colour of Wingbeat. Particle colours go through K.rgb (linear, like the core's).
 const FOXFIRE = "#d4e35a", PALE_HEX = "#f2f7b8", ASH = "#b9b6ae";
 const PALE = K.rgb(PALE_HEX), FOX = K.rgb(FOXFIRE), OLIVE = K.rgb("#5a6120"), ASHC = K.rgb(ASH), SOOTC = K.rgb("#4a4843");
-const PAL = { hot: PALE_HEX, main: FOXFIRE, deep: "#5a6120", dark: "#191b10" };
+// An explicit `pal` passed to a core part must carry `yel` and `core` too (the core fills them only for K.pal; a
+// missing one is read as white): `full` adds them as the core's normPal does.
+const full = (p) => ({ yel: "#" + K.col(p.hot).lerp(K.col(p.main), 0.45).getHexString(), core: "#" + K.col(p.hot).lerp(K.col("#ffffff"), 0.35).getHexString(), ...p });
+const PAL = full({ hot: PALE_HEX, main: FOXFIRE, deep: "#5a6120", dark: "#191b10" });
 // Wingbeat's gust is ash, not foxfire (its `color` in content): a palette of her greys for the parts that take one.
-const ASH_PAL = { hot: "#eceadf", main: ASH, deep: "#5f5c54", dark: "#191b10" };
+// Additive grey over the pale floor burns white, so these greys are dark: over their soot partner they read as ash.
+const ASH_PAL = full({ hot: "#a19e94", main: "#6e6b63", deep: "#36352f", dark: "#77746b" });
+// A core floor part (slash, gust, line…) turned into dust: normal blend, its dark pass kept on, so it is drawn in its
+// palette's `dark` at `op` of its strength. (Local; core.js could offer it as an option.)
+const dustify = (m, op) => { m.material.blending = THREE.NormalBlending; m.material.uniforms.uUnder.value = op; m.renderOrder = 1; return m; };
 const DUST_T = "#97948a", SOOT_T = "#2e2f24";
 
 // ---------- small helpers ----------
@@ -341,12 +348,12 @@ K.kit("hush", {
           if (dt > 0) for (let i = 0; i < 2; i++) { const a = rand(-1.2, 1.2), sx = Math.sign(a) || 1; K.P.emit(hp.x + sx * rand(0.6, 1.1), rand(0.8, 1.6), hp.z + rand(-0.2, 0.4), { spd: 0, pull: 30, px: hp.x, pz: hp.z + 0.5, col: ASHC, col2: SOOTC, life: 0.15, size: 0.15 }); }
         }
         if (ev(cast)) {
-          // The wings clap forward from her sides.
-          K.slash(hp.x, hp.z, f, { r: 1.9, inner: 0.25, arc: 1.25, dur: 0.2, trail: 0.7, a: 0.45, pal: ASH_PAL, under: 0.9 });
-          K.slash(hp.x, hp.z, f, { r: 1.9, inner: 0.25, arc: 1.25, dur: 0.2, trail: 0.7, a: 0.45, pal: ASH_PAL, under: 0.9, flip: true });
-          // The gust: ash streaks, a thin foxfire front.
-          K.gust(hp.x, hp.z, f, { r: 4.2, arc: 0.95, dur: 0.34, len: 0.45, a: 0.55, pal: ASH_PAL, under: 0.9 });
-          K.gust(hp.x, hp.z, f, { r: 4.0, arc: 0.9, dur: 0.3, len: 0.08, a: 0.5, pal: PAL, under: 0.3 });
+          // The wings clap forward from her sides, and the gust: ash is dust, not light, so both are drawn in normal
+          // blend (the core parts' dark pass, kept on, in ash grey); only a thin front of foxfire is light.
+          dustify(K.slash(hp.x, hp.z, f, { r: 1.9, inner: 0.25, arc: 1.25, dur: 0.2, trail: 0.7, a: 1.2, pal: ASH_PAL, under: 0 }), 0.55);
+          dustify(K.slash(hp.x, hp.z, f, { r: 1.9, inner: 0.25, arc: 1.25, dur: 0.2, trail: 0.7, a: 1.2, pal: ASH_PAL, under: 0, flip: true }), 0.55);
+          dustify(K.gust(hp.x, hp.z, f, { r: 4.2, arc: 0.95, dur: 0.36, len: 0.5, a: 1.3, pal: ASH_PAL, under: 0 }), 0.6);
+          K.gust(hp.x, hp.z, f, { r: 4.0, arc: 0.9, dur: 0.3, len: 0.06, a: 0.32, pal: PAL, under: 0.5 });
           K.flash(hp.x, 1.2, hp.z - 1.2, 14, 0.25);
           for (let i = 0; i < 9; i++) { const a = f + rand(-0.8, 0.8), sp = rand(5, 8); ash(hp.x + Math.sin(a) * 0.8, rand(0.5, 1.4), hp.z + Math.cos(a) * 0.8, V(Math.sin(a) * sp, 0.2, Math.cos(a) * sp), rand(0.5, 0.7), 0.5, 1.4, 0.3, i % 2 ? DUST_T : "#8d8a81"); }
           for (const s of [-0.6, -0.2, 0.2, 0.6]) K.P.emit(hp.x + Math.sin(f + s) * 0.7, 1.1, hp.z + Math.cos(f + s) * 0.7, { n: 6, spd: 9, dx: Math.sin(f + s), dz: Math.cos(f + s), cone: 0.25, col: PALE, col2: ASHC, life: 0.35, size: 0.15, drag: 3 });
@@ -357,7 +364,7 @@ K.kit("hush", {
         // Weakened: soot running off the shoulders, dull olive scales falling to the feet.
         if (this.weak > 0 && dt > 0) {
           this.weak -= dt; this.wd = (this.wd ?? 0) + dt; const q = K.foe.position, fade = Math.min(1, this.weak / 0.4);
-          if (this.wd > 0.16) { this.wd = 0; for (const sx of [-1, 1]) ash(q.x + sx * 0.38, 1.45, q.z, V(sx * 0.1, -0.9, 0), 0.6, 0.25, 0.45, 0.32 * fade, SOOT_T); }
+          if (this.wd > 0.14) { this.wd = 0; for (const sx of [-1, 1]) ash(q.x + sx * rand(0.15, 0.4), 1.55, q.z + 0.15, V(sx * 0.15, -1.1, 0), 0.8, 0.4, 0.9, 0.38 * fade, SOOT_T); }
           if (Math.random() < 0.35) K.P.emit(q.x + rand(-0.4, 0.4), 1.4, q.z + rand(-0.3, 0.3), { spd: 0, vy: -0.4, grav: 2.5, col: OLIVE, col2: K.rgb("#2b2d18"), life: 0.6, size: 0.14 });
         }
       },

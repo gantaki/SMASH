@@ -38,7 +38,7 @@ void main(){ float x=abs(vUv.x-0.5)*2.0; float y=vUv.y;
 function crestMesh(R, span, H) {
   const g = new THREE.PlaneGeometry(1, 1, 24, 8), p = g.attributes.position, uv = g.attributes.uv;
   for (let i = 0; i < p.count; i++) { const a = (uv.getX(i) - 0.5) * span; p.setXYZ(i, Math.sin(a) * R, uv.getY(i) * H, Math.cos(a) * R - R); }
-  const m = K.timed(K.mat(CREST_VERT, CREST_FRAG, { uA: { value: 0 }, uOff: { value: 0 } }, { side: THREE.DoubleSide }));
+  const m = K.timed(K.mat(CREST_VERT, CREST_FRAG, { uA: { value: 0 }, uOff: { value: 0 } }, { side: THREE.DoubleSide, pal: SAT }));
   const mesh = new THREE.Mesh(g, m); mesh.renderOrder = 5; mesh.frustumCulled = false; return mesh;
 }
 // A tide strip on the floor from local (0,0,0) along +z for uL m: soft, streaked along its length, the streaks flowing
@@ -78,6 +78,20 @@ void main(){ vec2 p=vL.xz; float r=length(p); float a=atan(p.y,p.x)+uRot;
   gl_FragColor=uUnder>0.0?vec4(uDark,clamp(v,0.0,1.0)*uUnder):vec4(palCol(v*1.3)*smoothstep(0.0,0.5,v),1.0);
   ${G.END}`;
 const halo = (r) => { const m = K.floorMesh(HALO_FRAG, 1, { uA: { value: 0 }, uRot: { value: 0 } }, { pal: SAT }); m.scale.setScalar(r); return m; };
+// A dark partner for a ribbon (K.under does the same for floor meshes): the ribbon's own shape in the dark tone,
+// normal blend, drawn just before it, so a trail in the air stays lilac over the pale floor instead of going white.
+const DARK_RIBBON = `uniform float uTime,uSeed,uFade,uDist,uLen,uRough,uHeadSoft,uUnderOp; ${G.PALU} varying vec2 vUv; ${G.NOISE}
+void main(){ float u=1.0-vUv.y; float a=abs(vUv.x-0.5)*2.0;
+  float n=fbm(vec3((uDist-u*uLen)*1.6,vUv.x*2.5,uTime*2.2+uSeed));
+  float v=(1.0-u)*(1.0-a*a)*1.4+(n-0.5)*uRough;
+  float head=uHeadSoft>0.0?smoothstep(0.0,uHeadSoft,u*uLen):1.0;
+  gl_FragColor=vec4(uDark,clamp(v,0.0,1.0)*uFade*head*uUnderOp);
+  ${G.END}`;
+function shadeStrip(strip, op = 0.5) {
+  const m = strip.material.clone(); m.uniforms = strip.material.uniforms; m.uniforms.uUnderOp = { value: op };
+  m.fragmentShader = DARK_RIBBON; m.blending = THREE.NormalBlending; m.needsUpdate = true;
+  const d = new THREE.Mesh(strip.geometry, m); d.frustumCulled = false; d.renderOrder = strip.renderOrder - 1; strip.add(d); return strip;
+}
 // The Moon's body: a pale ball lit from one side (a half moon from the camera), soft maria, a lilac rim.
 const MOON_VERT = `varying vec3 vN; varying vec3 vV; varying vec3 vO; varying vec3 vWN; void main(){ vO=position; vN=normalize(normalMatrix*normal); vWN=normalize(mat3(modelMatrix)*normal); vec4 mv=modelViewMatrix*vec4(position,1.0); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`;
 const MOON_FRAG = `uniform float uA,uSeed,uTime; uniform vec3 uSun; ${G.PALU} varying vec3 vN; varying vec3 vV; varying vec3 vO; varying vec3 vWN; ${G.NOISE}
@@ -123,7 +137,7 @@ K.kit("lune", {
       parts: "beam ×3 + спрайт-голова, спрайты-стаки на орбите, частицы", cost: "Очень дёшево: 3 луча и 6 спрайтов, без марша.",
       summary: "Три лучика-иглы с белой головой; каждое попадание — серебряная искра на орбите врага (стаки light).",
       init() {
-        this.shots = [0, 1, 2].map(() => { const b = K.hold(K.beam(0.2, 0.5, 0.8, { hot: 0.6 })); const s = K.hold(moonGlow(0.6)); b.visible = s.visible = false; return { b, s }; });
+        this.shots = [0, 1, 2].map(() => { const b = K.hold(K.beam(0.2, 0.5, 0.6, { hot: 0.6 })); const s = K.hold(moonGlow(0.6)); b.visible = s.visible = false; return { b, s }; });
         this.orbs = [0, 1, 2].map(() => { const s = K.hold(moonGlow(0.5, { core: 0.4, shade: 0.4 })); s.visible = false; return s; });
         this.restart();
       },
@@ -175,8 +189,8 @@ K.kit("lune", {
       init() {
         this.crest = K.hold(crestMesh(1.3, 1.55, 1.1)); this.crest.visible = false;
         this.wake = K.hold(K.under(tideStrip(12, 0.75), 1.1)); this.wake.visible = false;
-        this.cur = K.hold(K.ribbon(0.5, 0.15, 0.6, { rough: 0.5, pal: SAT })); this.cur.visible = false;
-        this.n = 1; this.prep();
+        this.cur = K.hold(shadeStrip(K.ribbon(0.5, 0.15, 0.3, { rough: 0.5, pal: SAT }), 0.5)); this.cur.visible = false;
+        this.n = 0; this.prep();
       },
       prep() { this.hitT = -1; this.flow = 4; this.wake.material.uniforms.uOff.value = 0; },
       restart() { this.n++; this.prep(); },
@@ -246,7 +260,7 @@ K.kit("lune", {
       summary: "Невесомое скольжение: гладкая лента, лунный след, зависшая серебряная пыль и пузырь неудержимости.",
       init() {
         this.A = V(-3, 0, 3.4); this.B = V(2.85, 0, 1.75);
-        this.trail = K.hold(K.ribbon(0.7, 0.45, 0.3, { rough: 0.45, headSoft: 0.9, pal: SAT })); this.trail.visible = false;
+        this.trail = K.hold(shadeStrip(K.ribbon(0.7, 0.45, 0.22, { rough: 0.45, headSoft: 0.9, pal: SAT }), 0.55)); this.trail.visible = false;
         this.path = K.hold(K.under(tideStrip(this.A.distanceTo(this.B), 0.5), 1.1)); this.path.visible = false;
         this.path.position.set(this.A.x, 0.04, this.A.z); this.path.rotation.y = K.angleOf(K.dirTo(this.A, this.B));
         this.bub = K.hold(K.shell(0.95, { lick: 0, cells: 0, rise: 0.5 })); this.bub.visible = false;
@@ -334,7 +348,7 @@ K.kit("lune", {
       parts: "ribbon с волной, спрайты, shell-пузырь, свой ореол на полу, частицы", cost: "Дёшево: лента, сфера-оболочка и пол-шейдер.",
       summary: "Мягкий шар с плывущим хвостом; на враге — пузырь, ореол под ногами, он висит над полом 1 с.",
       init() {
-        this.tail = K.hold(K.ribbon(0.45, 0.8, 0.35, { rough: 0.45, pal: SAT })); this.tail.material.uniforms.uWave.value = 0.12; this.tail.material.uniforms.uWaveF.value = 2.6; this.tail.visible = false;
+        this.tail = K.hold(shadeStrip(K.ribbon(0.45, 0.8, 0.25, { rough: 0.45, pal: SAT }), 0.5)); this.tail.material.uniforms.uWave.value = 0.12; this.tail.material.uniforms.uWaveF.value = 2.6; this.tail.visible = false;
         this.head = K.hold(moonGlow(1.0, { core: 0.35 })); this.head.visible = false;
         this.bub = K.hold(K.shell(1.0, { lick: 0, cells: 0, rise: 0.4 })); this.bub.visible = false;
         this.ring = K.hold(K.under(halo(1.1), 1.0)); this.ring.visible = false;
@@ -395,7 +409,7 @@ K.kit("lune", {
       init() {
         this.moon = K.hold(moonMesh(0.6));
         this.disc = K.hold(K.under(pullDisc(5), 1.0)); this.disc.visible = false;
-        this.trail = K.hold(K.ribbon(0.5, 0.6, 0.45, { rough: 0.45, headSoft: 0.5, pal: SAT })); this.trail.visible = false;
+        this.trail = K.hold(shadeStrip(K.ribbon(0.5, 0.6, 0.25, { rough: 0.45, headSoft: 0.5, pal: SAT }), 0.5)); this.trail.visible = false;
         this.crates = [V(-4.1, 0, -0.6), V(-1.6, 0, -5.8)].map((p0) => { const m = K.hold(crateMesh()); return { m, p0, v: 0 }; });
         this.shots = [0, 1, 2].map(() => { const b = K.hold(K.beam(0.2, 0.5, 0.8, { hot: 0.6 })); const s = K.hold(moonGlow(0.55)); b.visible = s.visible = false; return { b, s, p: V(), d: V(), age: -1 }; });
         this.M0 = V(-1.2, 1.9, 5.2); this.W = V(-0.4, 2.3, -1.4);
