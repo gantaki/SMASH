@@ -16,11 +16,26 @@ export const wisp: CompanionDef = {
       range: 10,
       radius: 0.24,
       onHit: { damage: 4 },
+      // A spark through her Firewall burns a little.
+      kindled: { onHit: { damage: 4, status: [{ id: "burn", duration: 2, amount: 2 }] } },
       visual: { core: "#ffe8b0", glow: "#ff7a2b", size: 0.15 },
       cratePush: 1,
     },
   },
   command: { kind: "sentry", maxRange: 11, duration: 6, interval: 0.8, range: 9 },
+  // Sent through her Firewall: a spark every 0.7 s instead of 0.8, harder and faster (5 → 7.1 damage a second).
+  charged: {
+    interval: 0.7,
+    projectile: {
+      speed: 14.5,
+      range: 10,
+      radius: 0.24,
+      onHit: { damage: 5 },
+      kindled: { onHit: { damage: 5, status: [{ id: "burn", duration: 2, amount: 2 }] } },
+      visual: { core: "#fff4d0", glow: "#ff5a1f", size: 0.18 },
+      cratePush: 1,
+    },
+  },
   color: "#ff8a3a",
   // Its sparks are small Fire Bolts.
   vfx: { shot: "pyra_bolt_loop", shotHit: "pyra_bolt_hit" },
@@ -82,7 +97,8 @@ export const moon: CompanionDef = {
   flying: true,
   follow: { angleDeg: 137, distance: 1.7 },
   attack: { kind: "none" },
-  command: { kind: "well", maxRange: 11, duration: 3, radius: 5, unitPull: 2.6, cratePull: 10 },
+  // Her shots inside its pull curve toward it (90° a second): round cover, at what it holds.
+  command: { kind: "well", maxRange: 11, duration: 3, radius: 5, unitPull: 2.6, cratePull: 10, bendDeg: 90 },
   color: "#b9a4ff",
 };
 
@@ -105,6 +121,14 @@ export const kimchiJar: CompanionDef = {
     bounceExtra: 4,
     onHit: { damage: 14, knockback: { distance: 3, duration: 0.18 } },
     coverTime: 4,
+    // Broken by his own Tteokbokki or by a body his side throws into it: a puddle of brine, his sauce's numbers.
+    spill: {
+      radius: 2.5,
+      duration: 3,
+      tickInterval: 0.5,
+      onTick: { damage: 0, status: [{ id: "burn", duration: 1.5, amount: 3 }, { id: "slow", duration: 0.6, amount: 0.3 }] },
+      color: "#ff5c8a",
+    },
   },
   color: "#ff5c8a",
 };

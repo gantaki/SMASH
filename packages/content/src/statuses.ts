@@ -14,6 +14,7 @@ export type StatusId =
   // control: an enemy does it to you; unstoppable (and a brace) ignores all of it
   | "stun"
   | "root"
+  | "adrift"
   | "silence"
   | "disarm"
   | "slow"
@@ -23,8 +24,8 @@ export type StatusId =
   // debuffs: an enemy does it to you; only invulnerable keeps them off
   | "burn"
   | "revealed"
-  | "mark"
   | "quills"
+  | "light"
   | "blind"
   | "weaken"
   | "doom"
@@ -70,8 +71,9 @@ export type StatusStacking = "longest" | "strongest" | "most" | "replace";
  * - moveSpeed: how fast it walks (slow, haste).
  * - damageTaken: what every hit takes off it (guard).
  * - damageDealt: what its own direct hits take off others (weaken). What already burns, burns as it did.
+ * - displacement: how far a shove, a tug or a drag carries it (adrift), under rules.displacement.cap.
  */
-export type StatusStat = "moveSpeed" | "damageTaken" | "damageDealt";
+export type StatusStat = "moveSpeed" | "damageTaken" | "damageDealt" | "displacement";
 
 /**
  * How much a status matters to whoever is looking at the unit. There is one slot for a status over a health bar
@@ -164,6 +166,11 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   /** Move speed × (1 − amount). `fading`: wears off linearly. */
   slow: { category: "control", stacking: "strongest", amount: "fraction", modifies: { moveSpeed: "less" }, blocks: {}, companions: true, label: "slow", color: "#80ccff", rank: 1 },
   /** Cannot use mobility (blink, leap, dash, scurry, roll, flight); walks, attacks and casts as ever. What has started finishes. */
+  /**
+   * Adrift: cannot walk or use mobility (it casts and attacks), and whatever moves it moves it further (`amount`, a
+   * fraction more; under rules.displacement.cap). Lune's Adrift.
+   */
+  adrift: { category: "control", stacking: "longest", amount: "fraction", modifies: { displacement: "more" }, blocks: { move: true, mobility: true }, companions: true, mote: "feet", label: "adrift", color: "#7f6bff", rank: 3 },
   ground: { category: "control", stacking: "longest", blocks: { mobility: true }, mote: "feet", label: "ground", color: "#d2a679", rank: 3 },
   /** A stun that any damage ends: nothing can be done under it, and the first hit (or a burn's tick) wakes the unit. */
   sleep: { category: "control", stacking: "longest", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, breaksOnDamage: true, companions: true, mote: "head", label: "sleep", color: "#5f6fd9", rank: 4 },
@@ -175,17 +182,16 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   /** Seen by the enemy through the fog of war and through a veil. */
   revealed: { category: "debuff", stacking: "longest", blocks: {}, companions: true, mote: "head", label: "reveal", color: "#f4f0dc", rank: 2 },
   /**
-   * OnHit.mark: `amount` stacks left by `source`'s hits. That champion's next blow without a mark of its own spends
-   * them for the mark's burstDamage each (packages/sim/src/status.ts addMark / spendMarks). Not for companions.
-   * Its tag is LUNE, after the one champion who leaves marks: "mark" said nothing about whose or what for. A second
-   * champion with marks of its own needs a status (and a word) of its own.
-   */
-  mark: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, label: "lune", color: "#c9b8ff", rank: 2 },
-  /**
    * OnHit.barbs: `amount` of `source`'s quills stuck in the unit (Champion.barbs). The next slam that champion causes
    * drives them in and spends them (packages/sim/src/status.ts addBarbs, combat.ts slam). Not for companions.
    */
   quills: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, label: "quill", color: "#e455c8", rank: 2 },
+  /**
+   * OnHit.light: `amount` stacks of moonlight from `source`'s hits. Every stack takes rules.displacement.lightPerStack
+   * off the unit's weight for anybody's shove, tug or drag (packages/sim/src/status.ts displacementFactor). Not for
+   * companions. Drawn by hand: motes circling the head, more with every stack (render/Units.ts).
+   */
+  light: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, label: "light", color: "#e9e4ff", rank: 2 },
   /**
    * Sees no further than `amount` meters: beyond that the fog of war hides everything from this unit's eyes, line of
    * sight or not (packages/sim/src/vision.ts). Its team's other eyes (a companion, an ally) see as ever.

@@ -54,7 +54,7 @@ const CORRECTION_SMOOTH_TIME = 0.1;
 /** Below this many meters a leftover correction is dropped. */
 const CORRECTION_EPSILON = 0.001;
 /** How tall obstacles are, for ragdolls flying over or into them (matches the meshes in World.ts). */
-const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2, bumper: 1.2, spikes: 1.3, ball: 1.8 } as const;
+const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2, bumper: 1.2, spikes: 1.3, ball: 1.8, furrow: 0 } as const;
 const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
 
 const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
@@ -814,19 +814,6 @@ export class GameView {
           const dz = Math.cos(face);
           if (!this.spine.play(a.vfx?.fire, this.camera, u.x, u.z, dx, dz))
             p.emit(u.x + dx * 0.9, 1.15, u.z + dz * 0.9, { n: 8, spd: 3.5, dx, dz, cone: 0.45, col: col[0], col2: col[1], life: 0.25, size: 0.35 });
-          break;
-        }
-        case "markBurst": {
-          // The marks are torn off: a lilac flare on the target and the extra damage spelled out.
-          const u = unit(e.unit);
-          if (!u) break;
-          const src = unit(e.source);
-          const hex = src?.kind === "champion" ? getChampion(src.champion).color : 0xb9a4ff;
-          fx.wave(e.x, e.z, 1.2 + 0.3 * e.stacks, hex, 0.3, true);
-          fx.light(e.x, 1.5, e.z, hex, 60, 0.25);
-          p.emit(e.x, 1.2, e.z, { n: 12 + 8 * e.stacks, spd: 4.5, up: 0.7, col: rgb("#f1ecff"), col2: rgb("#5b3fb3"), life: 0.45, size: 0.42, drag: 3 });
-          overlay.floatText(e.x, 3.2, e.z, `marks ×${e.stacks}`, "#c9b8ff", true);
-          this.sound("blink", e.x, e.z, 0.6 + 0.15 * e.stacks);
           break;
         }
         case "projectileEnd": {

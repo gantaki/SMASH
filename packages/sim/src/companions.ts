@@ -8,9 +8,9 @@ import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { clearLine, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { angleDiff, type Vec2 } from "./math.ts";
-import { spawnProjectile } from "./projectiles.ts";
+import { spawnProjectile, spawnZone } from "./projectiles.ts";
 import { championById, companionOf, enemiesOf, offGround, resetCompanion, slides, unitById, type ChampionUnit, type CompanionUnit, type Unit } from "./state.ts";
-import { applyStatus, blocked, clearStatuses, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
+import { applyStatus, blocked, clearStatuses, displacementFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
 const SLIDE_TIME = 0.6;
@@ -55,6 +55,8 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   if (cmd.kind === "lantern" && c.light <= 0) c.light = cmd.light.base;
   let t = reach(state, owner, aim, cmd.maxRange);
   c.target = -1;
+  // A new command may pin again.
+  c.pinned = false;
   if (cmd.kind === "roll") {
     // A straight line from where it is, whatever lies on it.
     const dx = t.x - c.x;
@@ -148,6 +150,46 @@ export function kickCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: num
   c.face = Math.atan2(nx, nz);
   if (kick.wake) ctx.events.push({ t: "companionKick", unit: c.id, x: c.x, z: c.z, dx: nx, dz: nz });
   return true;
+}
+
+/**
+ * Its owner's side breaks its companion standing as cover (a shot with `throughCompanion: spill`, a body slammed into
+ * it): it leaves the field, without the penalty of a death, and spills the roll command's zone where it stood.
+ * Returns whether it did.
+ */
+export function spillCompanion(ctx: Ctx, owner: ChampionUnit): boolean {
+  const c = companionOf(ctx.state, owner);
+  const cmd = c ? companionDef(ctx.state, c).command : undefined;
+  if (!c || c.dead || c.mode !== "cover" || cmd?.kind !== "roll" || !cmd.spill) return false;
+  const command = getChampion(owner.champion).abilities.companion;
+  spawnZone(ctx, owner.id, owner.team, c.x, c.z, cmd.spill, command?.id ?? c.def);
+  ctx.events.push({ t: "companionSpill", unit: c.id, x: c.x, z: c.z });
+  leave(ctx, c);
+  return true;
+}
+
+/**
+ * Its owner points its hunting companion (the `pounce` command) at `target` (OnHit.sendsCompanion,
+ * CounterAbility.sendsCompanion): if it is out, it breaks off and runs at them, and bites again when it gets there
+ * (without a second pin in the same command). Returns whether it went.
+ */
+export function sicCompanion(ctx: Ctx, owner: ChampionUnit, target: Unit): boolean {
+  const c = companionOf(ctx.state, owner);
+  const def = c ? companionDef(ctx.state, c) : undefined;
+  if (!c || c.dead || !def || def.command.kind !== "pounce" || c.forced || target.dead || target.team === owner.team) return false;
+  c.mode = "go";
+  c.target = -1;
+  c.tx = target.x;
+  c.tz = target.z;
+  c.modeTime = (Math.hypot(target.x - c.x, target.z - c.z) / def.commandSpeed) * GO_PATIENCE + 1;
+  ctx.events.push({ t: "companionSic", unit: c.id, target: target.id, x: target.x, z: target.z });
+  return true;
+}
+
+/** What a hunter's pounce lands: its onHit, without what holds (a root, a stun) once it has pinned this command. */
+function pounceOnHit(c: CompanionUnit, onHit: OnHit): OnHit {
+  if (!c.pinned) return onHit;
+  return { ...onHit, status: onHit.status?.filter((x) => x.id !== "root" && x.id !== "stun") };
 }
 
 /** The owner sets its mine off (a shot with `throughCompanion: detonate`): at once, awake or not. Returns whether it went. */
@@ -290,7 +332,9 @@ function nearestEnemy(ctx: Ctx, c: CompanionUnit, list: Unit[], range: number, n
 function shoot(ctx: Ctx, c: CompanionUnit, def: CompanionDef, t: Unit): void {
   if (def.attack.kind !== "ranged") return;
   c.face = Math.atan2(t.x - c.x, t.z - c.z);
-  spawnProjectile(ctx, c, def.attack.projectile, t.x - c.x, t.z - c.z, { offset: rules.projectile.companionMuzzleOffset });
+  // Charged by its owner's firewall, it shoots the charged shot.
+  const projectile = c.charged && def.charged ? def.charged.projectile : def.attack.projectile;
+  spawnProjectile(ctx, c, projectile, t.x - c.x, t.z - c.z, { offset: rules.projectile.companionMuzzleOffset });
   ctx.events.push({ t: "companionAttack", unit: c.id, target: t.id, heavy: false, x: c.x, z: c.z });
 }
 
@@ -383,7 +427,8 @@ function well(ctx: Ctx, c: CompanionUnit, def: CompanionDef, owner: ChampionUnit
     const dz = c.z - e.z;
     const d = Math.hypot(dx, dz);
     if (d >= cmd.radius || d <= WELL_STOP) continue;
-    const move = Math.min(d - WELL_STOP, cmd.unitPull * ctx.dt);
+    // A light or adrift body drifts in faster (rules.displacement).
+    const move = Math.min(d - WELL_STOP, cmd.unitPull * displacementFactor(e) * ctx.dt);
     e.x += (dx / d) * move;
     e.z += (dz / d) * move;
   }
@@ -460,7 +505,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       if (cmd.kind === "pounce" && fight) {
         const t = enemies.find((e) => e.kind === "champion" && Math.hypot(e.x - c.x, e.z - c.z) < c.radius + e.radius + rules.companion.pounceTouchPad);
         if (t) {
-          applyOnHit(ctx, t, cmd.onHit, c, c.x, c.z);
+          applyOnHit(ctx, t, pounceOnHit(c, cmd.onHit), c, c.x, c.z);
+          c.pinned = true;
           c.face = Math.atan2(t.x - c.x, t.z - c.z);
           ctx.events.push({ t: "companionAttack", unit: c.id, target: t.id, heavy: true, x: t.x, z: t.z });
           c.mode = "engage";
@@ -519,7 +565,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
         const t = nearestEnemy(ctx, c, enemies, cmd.range, true);
         if (t) {
           shoot(ctx, c, def, t);
-          c.attackTimer = cmd.interval;
+          c.attackTimer = c.charged && def.charged ? def.charged.interval : cmd.interval;
         }
       }
       if (c.modeTime <= 0) return leave(ctx, c);

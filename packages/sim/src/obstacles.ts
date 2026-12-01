@@ -1,12 +1,13 @@
 // Raised walls and Colosseums running out of time, crates sliding around, and the balls of the Carom table rolling.
 
-import { arena, rules, type FeederDef, type OnHit, type PocketDef } from "@smash/content";
+import { arena, getChampion, rules, type FeederDef, type OnHit, type PocketDef } from "@smash/content";
 import { feedersOf, hitstop, pocketAt, ramHitstop } from "./carom.ts";
 import { addEnergy, applyOnHit, explodeBarrel, removeObstacle } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
-import { championById, offGround, slides, unitById, type MatchState, type Obstacle } from "./state.ts";
+import { championById, companionOf, isAirborne, isFurrow, offGround, slides, unitById, type MatchState, type Obstacle } from "./state.ts";
+import { firewallDistance } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 
 /** Below this speed a crate is considered at rest (numerical cut-off). */
@@ -275,6 +276,36 @@ export function updateOrbMotion(ctx: Ctx): void {
   }
 }
 
+/** A furrow opens: whatever still stands in its line (nothing shoves an unstoppable body) is set beside it, not slammed. */
+function openFurrow(ctx: Ctx, o: Obstacle): void {
+  o.opens = 0;
+  o.alive = true;
+  for (const u of ctx.state.units) {
+    if (u.dead || isAirborne(ctx.state, u)) continue;
+    const pen = obstaclePenetration(o, u.x, u.z, u.radius);
+    if (!pen) continue;
+    u.x += pen.nx * pen.depth;
+    u.z += pen.nz * pen.depth;
+  }
+  ctx.events.push({ t: "furrowOpen", id: o.id, x: o.x, z: o.z });
+}
+
+/** Firewalls burn down; the owner's companion that touches one is charged (CompanionDef.charged). */
+function updateFirewalls(ctx: Ctx): void {
+  const { state, dt } = ctx;
+  for (const w of state.firewalls) {
+    w.time -= dt;
+    const owner = championById(state, w.owner);
+    const pet = owner ? companionOf(state, owner) : undefined;
+    const def = owner ? getChampion(owner.champion).companion : undefined;
+    if (!pet || pet.dead || pet.charged || !def?.charged) continue;
+    if (firewallDistance(w, pet.x, pet.z) >= w.halfWidth + pet.radius) continue;
+    pet.charged = true;
+    ctx.events.push({ t: "companionCharged", unit: pet.id, x: pet.x, z: pet.z });
+  }
+  state.firewalls = state.firewalls.filter((w) => w.time > 0);
+}
+
 export function updateObstacles(ctx: Ctx): void {
   const { state, dt } = ctx;
   const fight = state.phase === "fight";
@@ -284,7 +315,16 @@ export function updateObstacles(ctx: Ctx): void {
   state.arenas = state.arenas.filter((a) => a.time > 0);
   for (const w of state.wells) w.time -= dt;
   state.wells = state.wells.filter((w) => w.time > 0);
+  updateFirewalls(ctx);
+  for (const d of state.deflectors) d.time -= dt;
+  state.deflectors = state.deflectors.filter((d) => d.time > 0);
   for (const o of [...state.obstacles]) {
+    // A furrow waits for its shock's shove to carry the bodies out, then opens; its time runs from then.
+    if (o.opens !== undefined && o.opens > 0) {
+      o.opens -= dt;
+      if (o.opens <= 0) openFurrow(ctx, o);
+      continue;
+    }
     // What an ability put on the table (a raised wall) stands for its time, then goes.
     if (o.temp >= 0) {
       o.temp -= dt;
@@ -293,7 +333,7 @@ export function updateObstacles(ctx: Ctx): void {
         removeObstacle(ctx, o);
         continue;
       }
-      if (o.kind === "wall") continue;
+      if (o.kind === "wall" || isFurrow(o)) continue;
     }
     if (o.kind === "ball") {
       updateBall(ctx, o);

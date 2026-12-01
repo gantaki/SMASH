@@ -20,16 +20,16 @@ describe("the status tag over a unit", () => {
   it("goes to the higher rank, however long the rest last: a stun cuts in on a burn and gives the slot back", () => {
     const u = champion("grakk");
     setStatus(u, "burn", { time: 0.2, amount: 4 });
-    setStatus(u, "mark", { time: 3, amount: 2 });
+    setStatus(u, "light", { time: 3, amount: 2 });
     setStatus(u, "root", { time: 2 });
     setStatus(u, "stun", { time: 1.2 });
     expect(unitTag(u)?.key).toBe("stun");
     delete u.status.stun;
     expect(unitTag(u)?.key).toBe("root");
     delete u.status.root;
-    // A mark outranks a burn, though the burn ends sooner.
-    expect(unitTag(u)?.key).toBe("mark");
-    delete u.status.mark;
+    // Light outranks a burn, though the burn ends sooner.
+    expect(unitTag(u)?.key).toBe("light");
+    delete u.status.light;
     expect(unitTag(u)?.key).toBe("burn");
   });
 
@@ -56,12 +56,12 @@ describe("the status tag over a unit", () => {
     expect(unitTag(a)?.key).toBe(unitTag(b)?.key);
   });
 
-  it("counts a mark's stacks, and leaves a shield to the health bar", () => {
+  it("counts light's stacks, and leaves a shield to the health bar", () => {
     const u = champion("grakk");
     setStatus(u, "shield", { time: 2, amount: 25 });
     expect(unitTag(u)).toBeNull();
-    setStatus(u, "mark", { time: 3, amount: 2 });
-    expect(unitTag(u)?.text).toBe(`${STATUSES.mark.label} ×2`);
+    setStatus(u, "light", { time: 3, amount: 2 });
+    expect(unitTag(u)?.text).toBe(`${STATUSES.light.label} ×2`);
   });
 
   it("tags every status from its row in content, so a new one needs no client code", () => {

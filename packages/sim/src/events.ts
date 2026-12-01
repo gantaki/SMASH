@@ -8,7 +8,7 @@ import type { StatusEndReason } from "./status.ts";
 /** A status effect (statuses.ts), or "brace", reported when a champion braces (an action, not a status). */
 export type StatusKind = StatusId | "brace";
 
-export type ObstacleKind = "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes" | "ball";
+export type ObstacleKind = "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes" | "ball" | "furrow";
 
 export type ProjectileEndReason = "hit" | "blocked" | "swallowed" | "expired" | "split" | "hook";
 
@@ -77,12 +77,8 @@ export type SimEvent =
   /** A buff ability went off around (x, z); radius 0 = the caster alone. */
   | { t: "buff"; unit: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "counter"; unit: number; attacker: number }
-  /** A mark stack landed on `unit` (OnHit.mark); `stacks` is how many it carries now. */
-  | { t: "mark"; unit: number; source: number; stacks: number }
   /** Quills stuck in the unit (OnHit.barbs): `stacks` of them now. */
   | { t: "barbs"; unit: number; source: number; stacks: number }
-  /** `source` spent the marks on `unit` for `amount` extra damage. */
-  | { t: "markBurst"; unit: number; source: number; stacks: number; amount: number; x: number; z: number }
   /** A veiled champion is seen again (it started an ability or took a direct hit). */
   | { t: "unveil"; unit: number }
   /** `stacks`: quills of the thrower's (status `quills`) the slam drove in, 0 when there were none. */
@@ -121,7 +117,27 @@ export type SimEvent =
   | { t: "companionWell"; unit: number; x: number; z: number; radius: number; duration: number }
   | { t: "companionCommand"; unit: number; x: number; z: number }
   | { t: "companionAttack"; unit: number; target: number; heavy: boolean; x: number; z: number }
-  | { t: "companionInteract"; kind: "split" | "pullCaster" | "nudge" | "detonate"; unit: number; x: number; z: number }
+  | { t: "companionInteract"; kind: "split" | "pullCaster" | "nudge" | "detonate" | "spill"; unit: number; x: number; z: number }
+  /** A firewall goes up (FirewallAbility): its middle, the unit vector along it and its half length. */
+  | { t: "firewallSpawn"; id: number; x: number; z: number; ux: number; uz: number; halfLength: number; abilityId: string }
+  /** A shot crossed its owner's firewall and is kindled (ProjectileSpec.kindled). */
+  | { t: "kindle"; id: number; x: number; z: number }
+  /** A companion touched its owner's firewall and is charged (CompanionDef.charged). */
+  | { t: "companionCharged"; unit: number; x: number; z: number }
+  /** A companion standing as cover was broken by its owner's side and spilled its zone (roll command `spill`). */
+  | { t: "companionSpill"; unit: number; x: number; z: number }
+  /** A hunting companion was sent at a unit (OnHit.sendsCompanion, CounterAbility.sendsCompanion). */
+  | { t: "companionSic"; unit: number; target: number; x: number; z: number }
+  /** A fault line's shock (FaultLineAbility): from (x0, z0) to (x1, z1). */
+  | { t: "faultLine"; unit: number; x0: number; z0: number; x1: number; z1: number; abilityId: string }
+  /** A hit left moonlight on a unit (OnHit.light): `stacks` of `source`'s now on it. */
+  | { t: "lighten"; unit: number; source: number; stacks: number }
+  /** A scurry carried on through its caster's companion's well (ScurryAbility.companionCarry). */
+  | { t: "companionCarry"; unit: number; x: number; z: number }
+  /** An enemy shot turned away by a nova's deflect (NovaAbility.deflect). */
+  | { t: "deflect"; id: number; unit: number; x: number; z: number }
+  /** A furrow opened (its obstacle is alive from now on). */
+  | { t: "furrowOpen"; id: number; x: number; z: number }
   | { t: "energy"; unit: number; amount: number }
   | { t: "obstacleHit"; id: number; kind: ObstacleKind; x: number; z: number }
   | { t: "obstacleBreak"; id: number; kind: ObstacleKind; x: number; z: number }

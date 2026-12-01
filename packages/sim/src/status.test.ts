@@ -1,6 +1,6 @@
 // The status system (status.ts, content statuses.ts): stacking, immunities, what each status blocks, periodic
 // statuses, and the data-only "buff" ability kind. Each rule gets a small deterministic situation (CLAUDE.md rule 5).
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { STATUSES, STATUS_IDS, gochu, grakk, lune, pyra, quill, rules, type Ability } from "@smash/content";
 import {
   TICK_DT,
@@ -30,6 +30,7 @@ import {
 import { applyOnHit } from "./combat.ts";
 import { addBarbs, addStacks, applyStatus, barbStacks, cleanse, stacksOf } from "./status.ts";
 import type { Ctx } from "./context.ts";
+import { flight, lend } from "./testKinds.ts";
 
 interface Scene {
   state: MatchState;
@@ -388,10 +389,12 @@ describe("the statuses of ADR 0014", () => {
   });
 
   it("a root and a ground keep a Flight down, as they do every other way out", () => {
+    const back = lend("lune", "mobility", flight);
+    onTestFinished(back);
     for (const id of ["root", "ground"] as const) {
       const s = scene(["lune", "grakk"]);
       setStatus(s.a, id, { time: 1 });
-      expect(abilityBlocker(s.a, "mobility", lune.abilities.mobility!)).toBe(id);
+      expect(abilityBlocker(s.a, "mobility", flight)).toBe(id);
       s.press(0, "mobility", s.a.x, s.a.z);
       s.run(0.2);
       expect(hasStatus(s.a, "hover")).toBe(false);
@@ -405,6 +408,8 @@ describe("the statuses of ADR 0014", () => {
   });
 
   it("a status put on in the air does not bring a Flight down: what has started finishes", () => {
+    const back = lend("lune", "mobility", flight);
+    onTestFinished(back);
     const s = scene(["lune", "grakk"]);
     s.press(0, "mobility", s.a.x, s.a.z);
     s.run(0.1);
@@ -548,16 +553,16 @@ describe("stacks (a status that counts)", () => {
   it("count up to the maximum for one champion, start the time afresh, and are replaced by another champion's", () => {
     const s = scene();
     const ctx = s.ctx();
-    expect(addStacks(ctx, s.b, "mark", 2, 3, 3, s.a)).toEqual({ owner: s.a.id, stacks: 2 });
+    expect(addStacks(ctx, s.b, "light", 2, 3, 3, s.a)).toEqual({ owner: s.a.id, stacks: 2 });
     s.run(1);
-    expect(addStacks(ctx, s.b, "mark", 2, 3, 3, s.a)).toEqual({ owner: s.a.id, stacks: 3 });
-    expect(statusTime(s.b, "mark")).toBe(3);
-    expect(stacksOf(s.b, "mark", s.a.id)).toBe(3);
-    expect(stacksOf(s.b, "mark", s.b.id)).toBe(0);
+    expect(addStacks(ctx, s.b, "light", 2, 3, 3, s.a)).toEqual({ owner: s.a.id, stacks: 3 });
+    expect(statusTime(s.b, "light")).toBe(3);
+    expect(stacksOf(s.b, "light", s.a.id)).toBe(3);
+    expect(stacksOf(s.b, "light", s.b.id)).toBe(0);
     // Nobody to credit, or a unit that cannot take it: none are left.
-    expect(addStacks(ctx, s.b, "mark", 1, 3, 3, null)).toBeNull();
+    expect(addStacks(ctx, s.b, "light", 1, 3, 3, null)).toBeNull();
     setStatus(s.b, "invulnerable", { time: 1 });
-    expect(addStacks(ctx, s.b, "mark", 1, 3, 3, s.a)).toBeNull();
+    expect(addStacks(ctx, s.b, "light", 1, 3, 3, s.a)).toBeNull();
   });
 });
 

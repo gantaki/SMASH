@@ -39,7 +39,7 @@ export const grakk: Champion = {
         kind: "projectile",
         id: "grakk.axeThrow",
         name: "Axe Throw",
-        description: "Throws his axe ({10 m}): {12 damage} and a fading {40%} [slow] for {1.5 s}.",
+        description: "Throws his axe ({10 m}): {12 damage} and a fading {40%} [slow] for {1.5 s}. The *Hound*, if out, goes for whoever it hits.",
         icon: "axethrow",
         cooldown: 6,
         castTime: 0.35,
@@ -47,7 +47,8 @@ export const grakk: Champion = {
         speed: 18,
         range: 10,
         radius: 0.45,
-        onHit: { damage: 12, status: [{ id: "slow", duration: 1.5, amount: 0.4, fading: true }] },
+        // The axe points the Hound, if it is out, at whoever it hits (no second pin a command).
+        onHit: { damage: 12, status: [{ id: "slow", duration: 1.5, amount: 0.4, fading: true }], sendsCompanion: true },
         // Grakk's own axe, twice as large as in his hand (1.1 m drawn): seen from the tilted camera it lies flat and
         // looks shorter than it is, and it has to read at a glance as it spins.
         visual: { core: "#dfe6f0", glow: GOLD, size: 2.2, shape: "prop", prop: "grakk_axe" },
@@ -58,10 +59,10 @@ export const grakk: Champion = {
       },
       {
         id: "grakk.axeThrow.ex",
-        name: "Felling Axe",
-        description: "A heavier throw: {14 damage}, the fading [slow] and *Knockback* {3 m} along its flight. *Wall slam*: [stun] for {1 s} and {+10 damage}.",
-        // The same throw with his weight behind it: it knocks whoever it hits back, and nails them to a wall.
-        onHit: { damage: 14, status: [{ id: "slow", duration: 1.5, amount: 0.4, fading: true }], knockback: { distance: 3, duration: 0.2, slamStun: 1 } },
+        name: "Hooked Axe",
+        description: "The bearded axe hooks whoever it hits: {12 damage}, the fading [slow], and they are dragged {2.5 m} back toward him.",
+        // "Catches up and doesn't let go": the shove came back on Shield Bash, so the EX pulls instead (ADR 0020).
+        onHit: { damage: 12, status: [{ id: "slow", duration: 1.5, amount: 0.4, fading: true }], knockback: { distance: 2.5, duration: 0.22, toward: true }, sendsCompanion: true },
       },
     ),
     mobility: {
@@ -82,7 +83,7 @@ export const grakk: Champion = {
       kind: "counter",
       id: "grakk.counter",
       name: "Counter",
-      description: "A [counter] stance for {1 s}, at half speed. The next direct hit is blocked: the attacker, if within {8 m}, takes {12 damage} and [stun] for {0.75 s}, and *Cleave* is [empowered] for {3 s}.",
+      description: "A [counter] stance for {1 s}, at half speed. The next direct hit is blocked: the attacker within {8 m} takes {12 damage} and [stun] for {0.75 s}, and the *Hound* goes for them.",
       icon: "counter",
       cooldown: 9.5,
       duration: 1,
@@ -90,9 +91,27 @@ export const grakk: Champion = {
       punishRange: 8,
       punish: { damage: 12, status: [{ id: "stun", duration: 0.75 }] },
       empowerDuration: 3,
+      sendsCompanion: true,
       color: GOLD,
       vfx: { fire: "grakk_counter_stance", hit: "grakk_counter_hit" },
       sfx: { fire: "counter_stance", hit: "counter_trigger" },
+    },
+    e: {
+      kind: "cone",
+      id: "grakk.shieldBash",
+      name: "Shield Bash",
+      description: "A shield blow: {10 damage} and *Knockback* {3 m}. *Wall slam*: [stun] for {1 s} and {+10 damage}.",
+      icon: "bash",
+      cooldown: 8,
+      castTime: 0.25,
+      castMoveMultiplier: 0.6,
+      range: 3.1,
+      halfAngleDeg: 40,
+      // Back from the cut (ADR 0020) without the 0.5 s stun of its own: the Hound's pin and Counter's punish hold already.
+      onHit: { damage: 10, knockback: { distance: 3, duration: 0.18, slamStun: 1, slamDamage: 10 } },
+      cratePush: 12,
+      color: "#fff0b0",
+      sfx: { cast: "windup_bash", fire: "shield_bash", hit: "heavy_hit" },
     },
     companion: {
       kind: "companionCommand",

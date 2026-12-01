@@ -115,6 +115,7 @@ export const KEY_LABELS: Record<string, string> = {
   secondary: "RMB",
   mobility: "Space",
   q: "Q",
-  companion: "E",
-  ultimate: "R",
+  e: "E",
+  companion: "R",
+  ultimate: "X",
 };

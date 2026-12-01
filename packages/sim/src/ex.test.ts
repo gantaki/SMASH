@@ -61,7 +61,7 @@ const cost = rules.energy.exCost;
 // The classic arena: a concrete wall stands at x = 8 for z in [-3, 3]; the line z = 2 up to it is clear, and so is
 // the line z = 4.5 from x = -6 to x = 6.
 const axe = grakk.abilities.secondary!;
-const felling = axe.ex!;
+const felling = axe.ex!; // the Hooked Axe
 
 describe("EX abilities: the rule", () => {
   it("plays the EX version with the modifier held: paid when it fires, on the button's own cooldown", () => {
@@ -124,33 +124,35 @@ describe("EX abilities: the rule", () => {
   });
 });
 
-describe("the six EX abilities", () => {
-  it("Grakk, Felling Axe: two more damage, a knockback along the flight, and a second of stun off a wall", () => {
+describe("the EX abilities", () => {
+  it("Grakk, Hooked Axe: the same damage and slow, and the target is dragged back toward him", () => {
     const s = scene("grakk");
-    place(s.a, 3, 2);
-    place(s.b, 6, 2);
+    place(s.a, -2, 4.5);
+    place(s.b, 4, 4.5);
     s.a.energy = cost;
-    s.press(0, "secondary", 6, 2, true);
-    const ev = s.run(1.2);
-    expect(of(ev, "slam").filter((e) => e.unit === s.b.id)).toHaveLength(1);
-    expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBeCloseTo(felling.kind === "projectile" ? felling.onHit.knockback!.slamStun! : 0);
-    expect(s.b.hp).toBeCloseTo(s.b.maxHp - 14 - rules.slam.damage);
+    s.press(0, "secondary", 4, 4.5, true);
+    s.run(1.2);
+    const pull = felling.kind === "projectile" ? felling.onHit.knockback! : null;
+    expect(pull?.toward).toBe(true);
+    // Dragged toward him by the hook's distance over the target's weight (Pyra, 0.9), and no further than his reach.
+    expect(s.b.x).toBeLessThan(4 - pull!.distance * 0.9);
+    expect(s.b.x).toBeGreaterThan(s.a.x);
+    expect(s.b.hp).toBeCloseTo(s.b.maxHp - 12);
 
     // The plain throw moves nobody.
     const o = scene("grakk");
-    place(o.a, 3, 2);
-    place(o.b, 6, 2);
-    o.press(0, "secondary", 6, 2);
-    const plain = o.run(1.2);
-    expect(of(plain, "slam")).toHaveLength(0);
-    expect(o.b.x).toBeCloseTo(6);
+    place(o.a, -2, 4.5);
+    place(o.b, 4, 4.5);
+    o.press(0, "secondary", 4, 4.5);
+    o.run(1.2);
+    expect(o.b.x).toBeCloseTo(4);
     expect(o.b.hp).toBeCloseTo(o.b.maxHp - 12);
   });
 
-  it("Gochu, Crab Ambush: the pinch out of the EX veil is a lunge that throws; out of the plain veil it is the heavy pinch", () => {
+  it("Gochu, Pepper Ambush: the pinch out of the EX veil blinds; out of the plain veil it is the heavy pinch", () => {
     const veil = gochu.abilities.q!;
     const ambush = veil.ex!.kind === "veil" ? veil.ex!.ambush! : null;
-    expect(ambush).not.toBeNull();
+    expect(ambush?.status?.some((x) => x.id === "blind")).toBe(true);
     const s = scene("gochu");
     place(s.a, 4.3, 2);
     place(s.b, 6, 2);
@@ -161,8 +163,9 @@ describe("the six EX abilities", () => {
     s.press(0, "primary", 6, 2);
     const ev = s.run(1);
     expect(of(ev, "meleeHit")[0]).toMatchObject({ target: s.b.id, empowered: true });
-    expect(of(ev, "slam").filter((e) => e.unit === s.b.id)).toHaveLength(1);
-    expect(s.b.hp).toBeCloseTo(s.b.maxHp - ambush!.damage - rules.slam.damage);
+    expect(hasStatus(s.b, "blind")).toBe(true);
+    expect(of(ev, "slam")).toHaveLength(0);
+    expect(s.b.hp).toBeCloseTo(s.b.maxHp - ambush!.damage);
 
     const o = scene("gochu");
     place(o.a, 4.3, 2);
@@ -170,8 +173,8 @@ describe("the six EX abilities", () => {
     o.press(0, "q", 6, 2);
     o.run(2 * TICK_DT);
     o.press(0, "primary", 6, 2);
-    const plain = o.run(1);
-    expect(of(plain, "slam")).toHaveLength(0);
+    o.run(1);
+    expect(hasStatus(o.b, "blind")).toBe(false);
     const claw = gochu.abilities.primary!;
     expect(o.b.hp).toBeCloseTo(o.b.maxHp - (claw.kind === "cone" ? claw.empoweredOnHit!.damage : 0));
   });

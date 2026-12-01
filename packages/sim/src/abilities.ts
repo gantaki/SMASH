@@ -40,6 +40,8 @@ const DEG = Math.PI / 180;
 const CONE_OBSTACLE_SLACK = 0.4;
 /** Extra reach when a charge's path is tested against the caster's resting companion (as DASH_PAD in units.ts). */
 const PUSH_PAD = 0.2;
+/** Closer to a fault line than this counts as on it (numerical). */
+const LINE_EPS = 0.05;
 
 type AbilityOf<K extends AbilityKind> = Extract<Ability, { kind: K }>;
 type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<K>, slot: AbilitySlot) => void;
@@ -393,6 +395,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   nova(ctx, u, a) {
+    if (a.deflect) ctx.state.deflectors.push({ id: ctx.state.nextId++, owner: u.id, team: u.team, radius: a.deflect.radius, time: a.deflect.duration });
     for (const t of enemiesOf(ctx.state, u.team)) {
       if (Math.hypot(t.x - u.x, t.z - u.z) < a.radius + t.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onHit, u, u.x, u.z);
     }
@@ -478,6 +481,82 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       applyStatus(ctx, u, { id: "reload", duration: mag.reload }, { source: u, slot: "primary" });
     }
     ctx.events.push({ t: "buff", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
+  },
+
+  firewall(ctx, u, a) {
+    const p = reach(ctx.state, u, u.aim, a.maxRange);
+    const aim = aimDir(u);
+    // Across the aim: the stripe stands between her and what she aims at.
+    const ux = aim.z;
+    const uz = -aim.x;
+    const id = ctx.state.nextId++;
+    ctx.state.firewalls.push({
+      id,
+      owner: u.id,
+      team: u.team,
+      x: p.x,
+      z: p.z,
+      ux,
+      uz,
+      halfLength: a.halfLength,
+      halfWidth: a.halfWidth,
+      time: a.duration,
+      duration: a.duration,
+      tickInterval: a.tickInterval,
+      onTick: a.onTick,
+      abilityId: a.id,
+    });
+    ctx.events.push({ t: "firewallSpawn", id, x: p.x, z: p.z, ux, uz, halfLength: a.halfLength, abilityId: a.id });
+  },
+
+  faultLine(ctx, u, a) {
+    const aim = aimDir(u);
+    const x0 = u.x + aim.x * u.radius;
+    const z0 = u.z + aim.z * u.radius;
+    const end = reach(ctx.state, { x: x0, z: z0 }, { x: x0 + aim.x * a.range, z: z0 + aim.z * a.range }, a.range);
+    const len = Math.hypot(end.x - x0, end.z - z0);
+    // One side of the line, fixed: who stands on the line itself is thrown this way, so the rule is deterministic.
+    const sx = aim.z;
+    const sz = -aim.x;
+    /** Where on the line (x, z) is closest to, how far along it, and how far off it (signed: + on the `s` side). */
+    const across = (x: number, z: number) => {
+      const along = Math.max(0, Math.min(len, (x - x0) * aim.x + (z - z0) * aim.z));
+      const px = x0 + aim.x * along;
+      const pz = z0 + aim.z * along;
+      return { px, pz, off: (x - px) * sx + (z - pz) * sz, end: Math.hypot(x - px, z - pz) };
+    };
+    for (const t of hittables(ctx, u.team)) {
+      const pos = targetPos(ctx, t);
+      const c = across(pos.x, pos.z);
+      if (c.end >= a.hitHalfWidth + pos.radius * rules.areaBodyFactor) continue;
+      // Thrown straight away from the line: the blow comes from the nearest point on it (a hair to the other side for
+      // whoever stands right on it).
+      const ox = Math.abs(c.off) < LINE_EPS ? c.px - sx * LINE_EPS : c.px;
+      const oz = Math.abs(c.off) < LINE_EPS ? c.pz - sz * LINE_EPS : c.pz;
+      if (applyOnHit(ctx, t, a.onHit, u, ox, oz) && t !== "orb") ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered: false });
+    }
+    for (const o of ctx.state.obstacles) {
+      if (!o.alive) continue;
+      const c = across(o.x, o.z);
+      if (c.end >= a.hitHalfWidth + o.radius) continue;
+      damageObstacle(ctx, o, a.onHit.damage);
+      const push = cueSpeed(o, a.cratePush ?? 0);
+      if (slides(o) && o.alive && push) {
+        const side = c.off >= 0 ? 1 : -1;
+        o.vx = sx * side * push;
+        o.vz = sz * side * push;
+        o.pusher = u.id;
+        o.pusherTeam = u.team;
+      }
+    }
+    ctx.events.push({ t: "faultLine", unit: u.id, x0, z0, x1: end.x, z1: end.z, abilityId: a.id });
+    if (len < LINE_EPS) return;
+    // The furrow opens behind the shock, once the shove has carried the bodies out of its line.
+    const f = raiseWall(ctx, u, a.id, (x0 + end.x) / 2, (z0 + end.z) / 2, 0, len / 2, a.furrow.halfWidth, 0, a.furrow.duration, "furrow");
+    // Its long side along the aim: the box's long axis is (cos rot, sin rot).
+    f.rot = Math.atan2(aim.z, aim.x);
+    f.alive = false;
+    f.opens = a.furrow.opensAfter;
   },
 
   gravityWell(ctx, u, a) {
@@ -607,10 +686,22 @@ export function dashVector(state: MatchState, u: ChampionUnit, minRange: number,
 }
 
 /** Stands a wall up at (x, z), its long side across the direction `facing` (radians). */
-function raiseWall(ctx: Ctx, u: ChampionUnit, source: string, x: number, z: number, facing: number, halfWidth: number, halfDepth: number, hp: number, duration: number): Obstacle {
+function raiseWall(
+  ctx: Ctx,
+  u: ChampionUnit,
+  source: string,
+  x: number,
+  z: number,
+  facing: number,
+  halfWidth: number,
+  halfDepth: number,
+  hp: number,
+  duration: number,
+  kind: "wall" | "furrow" = "wall",
+): Obstacle {
   const o: Obstacle = {
     id: ctx.state.nextId++,
-    kind: "wall",
+    kind,
     shape: "box",
     x,
     z,
@@ -641,7 +732,7 @@ function raiseWall(ctx: Ctx, u: ChampionUnit, source: string, x: number, z: numb
     feeder: -1,
   };
   ctx.state.obstacles.push(o);
-  ctx.events.push({ t: "wallRaise", id: o.id, x, z });
+  if (kind === "wall") ctx.events.push({ t: "wallRaise", id: o.id, x, z });
   return o;
 }
 

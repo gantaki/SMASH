@@ -91,6 +91,8 @@ export interface Forced {
   slamDamage: number;
   /** Directional influence (rules.carom.di): radians its flight has been bent so far, toward its player's hold. */
   bent?: number;
+  /** A throw over a body (OnHit.knockback.over): the unit it is thrown over, which neither stops it nor is pushed by it. */
+  through?: number;
 }
 
 /** One status effect on a unit (see packages/content/src/statuses.ts and status.ts). */
@@ -189,7 +191,8 @@ export interface ChampionUnit extends UnitBase {
   /** A charge along the ground in progress. `hit`: it has already caught someone. */
   dash: { slot: AbilitySlot; vx: number; vz: number; time: number; hit: boolean } | null;
   /** Agile ground dash that slips past champions and leaves a trail of hazard zones. */
-  scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number } | null;
+  /** `carried`: it has been carried on through its caster's companion's well already (ScurryAbility.companionCarry). */
+  scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number; carried?: boolean } | null;
   /** Braced: takes no damage and no crowd control, cannot move; bursts when the time runs out. */
   brace: { slot: AbilitySlot; time: number } | null;
   /**
@@ -289,6 +292,10 @@ export interface CompanionUnit extends UnitBase {
   armLeft: number;
   /** A lantern (the `lantern` command): the light's strength, health a second it heals with (0 for any other companion). */
   light: number;
+  /** Charged by its owner's firewall for the rest of its time out (CompanionDef.charged). */
+  charged: boolean;
+  /** A hunter (the `pounce` command) has pinned somebody this command: sent at a target again, it bites without holding. */
+  pinned: boolean;
 }
 
 export type Unit = ChampionUnit | CompanionUnit;
@@ -341,6 +348,9 @@ export interface Projectile {
   ricochet: { bounces: number; knockbackPerBounce: number } | null;
   bounced: number;
   passed: number[];
+  /** What crossing its owner's firewall makes of it (ProjectileSpec.kindled), or null; `kindled`: it has crossed one. */
+  kindle: { radius?: number; onHit: OnHit } | null;
+  kindled: boolean;
   /**
    * What the shot puts on an allied champion it passes through (ProjectileSpec.throughAlly), or null: it ignores
    * allies. `helped`: the allies it (or, for a volley that shares its targets, any shot of the volley) has already
@@ -390,7 +400,7 @@ export interface Obstacle {
    * "wall": raised by an ability, stands for `temp` seconds. "bumper" and "spikes": the mechanics lab. "ball": a
    * billiard ball of the Carom table (ObstacleDef "ball"); it slides as a crate does (`slides`).
    */
-  kind: "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes" | "ball";
+  kind: "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes" | "ball" | "furrow";
   shape: "circle" | "box";
   x: number;
   z: number;
@@ -427,6 +437,44 @@ export interface Obstacle {
   springy: boolean;
   /** A potted ball about to be shot back in: the feeder (LayoutConfig.feeders) warning for it, or -1. */
   feeder: number;
+  /**
+   * A furrow (FaultLineAbility) not open yet: seconds until it is (it is not `alive` meanwhile). It opens once the
+   * shove of its shock has carried the bodies out of its line.
+   */
+  opens?: number;
+}
+
+/**
+ * A furrow cut by a fault line (FaultLineAbility): solid to bodies (walking, dashing, rolling, a slam), not to shots or
+ * sight, and passed over by what flies or leaps. It cannot be broken.
+ */
+export const isFurrow = (o: Obstacle): boolean => o.kind === "furrow";
+
+/** A push for shots (NovaAbility.deflect): around its owner, for `time`, enemy shots that come within `radius` are turned away. */
+export interface Deflector {
+  id: number;
+  owner: number;
+  team: Team;
+  radius: number;
+  time: number;
+}
+
+/** A stripe of fire (FirewallAbility): (x, z) its middle, (ux, uz) along it. */
+export interface Firewall {
+  id: number;
+  owner: number;
+  team: Team;
+  x: number;
+  z: number;
+  ux: number;
+  uz: number;
+  halfLength: number;
+  halfWidth: number;
+  time: number;
+  duration: number;
+  tickInterval: number;
+  onTick: OnHit;
+  abilityId: string;
 }
 
 /** What slides when it is knocked: crates (and barrels) and the balls of the Carom table. */
@@ -545,6 +593,8 @@ export interface MatchState {
   shards: Shard[];
   arenas: ArenaZone[];
   wells: GravityWell[];
+  firewalls: Firewall[];
+  deflectors: Deflector[];
   /** Seconds the table is frozen for on a big impact (rules.carom.hitstop); 0 when it is running. */
   hitstop: number;
   /** The table tilted (TiltAbility): everything on the ground drifts along (x, z) at `speed` for `time` more seconds. */
@@ -674,6 +724,8 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     kickSpeed: 0,
     armLeft: 0,
     light: 0,
+    charged: false,
+    pinned: false,
   } satisfies Partial<CompanionUnit>);
 }
 
@@ -772,6 +824,8 @@ export function createMatch(config: MatchConfig): MatchState {
     shards: [],
     arenas: [],
     wells: [],
+    firewalls: [],
+    deflectors: [],
     tilt: null,
     hitstop: 0,
     bots: config.players.map(() => newBotState()),
@@ -819,6 +873,8 @@ export function startRound(state: MatchState): void {
   state.hitstop = 0;
   state.arenas = [];
   state.wells = [];
+  state.firewalls = [];
+  state.deflectors = [];
   for (const o of state.obstacles) {
     o.alive = true;
     o.hp = o.maxHp;
