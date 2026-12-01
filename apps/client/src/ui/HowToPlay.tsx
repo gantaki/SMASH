@@ -27,12 +27,15 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
   useEffect(() => {
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     close.current?.focus();
+    // Captured and stopped: under the pause menu, the game's own Escape would resume the match as well.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeRef.current();
+      if (e.key !== "Escape") return;
+      e.stopImmediatePropagation();
+      closeRef.current();
     };
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
       opener?.focus();
     };
   }, []);

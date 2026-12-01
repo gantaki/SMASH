@@ -108,7 +108,9 @@ Rules for every tier:
 
 ## 7. Interface
 
-Controls are drawn the same way as the art: flat, outlined, a little heavy.
+Controls are drawn the same way as the art: flat, outlined, a little heavy. The look was chosen in December 2026 from
+four generated directions (inked plates, taken; arena banners, a comic page and a woodcut poster, left): the interface
+is a set of inked plates on dark umber, and the champion art is the loudest thing on every screen.
 
 - **Outline**: a solid ink border (`--outline`, 2.5 px) on every button, tile and plate.
 - **Depth is an offset, not a blur**: a solid ink shadow straight below the element (3–7 px). No soft drop shadows,
@@ -119,6 +121,38 @@ Controls are drawn the same way as the art: flat, outlined, a little heavy.
   belong to a champion (their tile ring, their kit).
 - **Icons** on controls are drawn emblems on a transparent background, one object each, following §6 (plain tier).
   An idle control shows its icon desaturated; hover and selection bring the colour back.
+- **Panels** (`.panel`): the same plate at a larger size: a near-opaque umber fill, the ink outline, a 7 px solid ink
+  shadow below, and a thin bone rule 10 px inside the edge (`outline` with a negative offset). No backdrop blur and no
+  soft shadow: a dimmed screen behind a panel is enough.
+- **Type**: three faces, each with one job. **Knewave** (`--title`) for titles only: the champion's name in the menu,
+  Fight, Paused, Victory and Defeat, the main button of the pause and end screens; it carries a solid ink drop below
+  (`text-shadow: 0 4px 0 var(--outline)`). **Russo One** for numbers and short labels (stats, the score, the round
+  chips, the HUD). **Rubik** for everything that is read (descriptions, table cells, buttons that are not the main
+  action). Small labels over numbers are uppercase with a little tracking (`HEALTH`, `DAMAGE`).
+- **Logo**: the brushed wordmark `assets/art/ui/logo.webp` (bone letters, ink outline, one fire-orange swoosh), top
+  left of the menu and of the end screen. It is drawn art, not a font: generated like the rest (`assets/art/README.md`).
+- **Team colour** marks a side, never fills a block of text: the edge of a row, a round chip, the score's digits.
+  Numbers in a table stay bone; a name may take its team's colour where nothing else says the side.
+- **Gold** marks the one best thing on a screen: the selected option, the MVP badge (with its crown) and the MVP's
+  score.
+
+### Screens
+
+- **Main menu**: logo, the champion tiles, the champion's role, name (title face), blurb, the three stats divided by
+  ink rules, the kit row; at the bottom the modes, arena, difficulty and the **Fight** button; the cutout portrait
+  on the right over the arena.
+- **Pause** (`ui/PauseMenu.tsx`): one narrow panel centred over the dimmed fight: the title with a short rule under it,
+  then the buttons stacked full width: **Resume** (the main action), Sound, How to play, Leave match; a bone keycap hint
+  under them (`Esc` resume). No portrait: the player is in the middle of a fight and the panel stays small.
+- **End of the match** (`ui/EndScreen.tsx`): the arena all but dark behind it; the viewer's cutout portrait standing
+  at the left edge, the logo above it; on the right the result (title face, gold for a victory, enemy red for a defeat),
+  the score on a bone plate with each side's digit in its colour, one chip a round (won cyan, lost red, a replayed
+  draw umber), then the match score table: a header plate, each team a block with its colour down the left edge, the
+  viewer's row a shade lighter. Under it **Menu**, **Change champion** (opens the champion picker in the table's place)
+  and **Rematch**. Below 860 px the portrait and logo go and the column centres; the table scrolls sideways rather than
+  cut a column.
+- **Not used**: banners, ribbons and laurels behind titles, parchment or stone textures, slanted panels. They were in
+  the other directions; a title is its lettering and the ink below it.
 - **Motion**: nothing cuts. A champion swap moves the old portrait out before the new one comes in and cross-fades the arena (never through black);
   durations stay under half a second, and `prefers-reduced-motion` turns them off.
 

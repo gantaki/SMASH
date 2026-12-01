@@ -10,7 +10,7 @@ import { Chat } from "./ui/Chat.tsx";
 import { appendChatLine, type ChatLine } from "./ui/chatLog.ts";
 import { EndScreen } from "./ui/EndScreen.tsx";
 import { Menu, type PlayMode } from "./ui/Menu.tsx";
-import { SoundToggle } from "./ui/SoundToggle.tsx";
+import { PauseMenu } from "./ui/PauseMenu.tsx";
 import { TrainingPanel } from "./ui/TrainingPanel.tsx";
 
 type Screen = "menu" | "game" | "end";
@@ -339,23 +339,7 @@ export function App() {
       )}
 
       {screen === "game" && paused && !opponentLeft && (
-        <div className="screen">
-          <div className="panel small">
-            <h1>{isOnlineMatch ? "Menu" : "Paused"}</h1>
-            {isOnlineMatch && <p className="sub">The match goes on in the background</p>}
-            <div className="row">
-              <button className="go" onClick={() => game.current?.setPaused(false)}>
-                Resume
-              </button>
-              <button className="ghost" onClick={toMenu}>
-                Back to menu
-              </button>
-            </div>
-            <div className="row">
-              <SoundToggle audio={audio} />
-            </div>
-          </div>
-        </div>
+        <PauseMenu online={isOnlineMatch} audio={audio} onResume={() => game.current?.setPaused(false)} onLeave={toMenu} />
       )}
 
       {screen === "end" && result && displayScore && (

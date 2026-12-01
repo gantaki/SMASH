@@ -127,6 +127,8 @@ describe("match score", () => {
     expect(total("kills")).toBeLessThanOrEqual(total("deaths"));
     expect(state.stats.players.some((p) => p.control > 0)).toBe(true);
     expect(summarizeMatch(state).filter((r) => r.mvp)).toHaveLength(1);
+    // The round history adds up to the final score.
+    expect(([0, 1] as const).map((t) => state.stats.rounds.filter((w) => w === t).length)).toEqual(state.score);
     expect(play(false).stats).toEqual(state.stats);
   });
 });

@@ -32,6 +32,8 @@ interface ControlSpan {
 
 export interface MatchStats {
   players: PlayerStats[];
+  /** Who won each round so far, in order: a team, or -1 for a round both teams lost at once (replayed). */
+  rounds: (Team | -1)[];
   /** Ledgers, by target unit id: the last enemy champion that hurt it, who gave its shield, its guard. */
   lastHit: Record<number, number>;
   shield: Record<number, number>;
@@ -43,7 +45,7 @@ export function createStats(state: Pick<MatchState, "units">): MatchStats {
   const players = state.units
     .filter((u) => u.kind === "champion")
     .map((u) => ({ unit: u.id, damage: 0, protection: 0, control: 0, kills: 0, deaths: 0 }));
-  return { players, lastHit: {}, shield: {}, guard: {}, control: [] };
+  return { players, rounds: [], lastHit: {}, shield: {}, guard: {}, control: [] };
 }
 
 const teamOf = (state: MatchState, id: number): Team | null => {
@@ -138,6 +140,7 @@ export function recordStats(state: MatchState, events: readonly SimEvent[]): voi
         break;
       }
       case "roundEnd":
+        stats.rounds.push(e.winner);
         refund(stats, now, null);
         stats.lastHit = {};
         stats.shield = {};

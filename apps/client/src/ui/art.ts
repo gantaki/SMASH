@@ -27,6 +27,9 @@ export const PORTRAITS: Record<string, string> = index("portraits", PORTRAIT_IDS
 /** Champion id → square close-up for the champion-select tile. */
 export const TILES: Record<string, string> = index("tiles", PORTRAIT_IDS);
 
+/** The game's brushed wordmark (ART_STYLE §7). */
+export const LOGO = "/art/ui/logo.webp";
+
 /** Play mode → drawn icon for the menu's mode buttons. */
 export const MODE_ART: Record<"duel" | "duel2" | "online" | "training", string> = {
   duel: "/art/ui/mode-duel.webp",

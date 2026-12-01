@@ -34,6 +34,14 @@ with references attached:
 A reference of another champion carries that champion's palette with it, so the prompt always states the new
 champion's palette as strict and names what is forbidden ("no fire, no orange, no red").
 
+## Logo
+
+`ui/logo.webp` was generated through `/v1/images/edits` with a crop of the chosen interface mockup as its reference and
+`background: transparent`: "the single word SMASH in heavy, slanted, hand-brushed capital letters, bone-white fill
+(#f7ebd9) with a thick black ink outline and a small solid black offset shadow, rough dry-brush edges, and one
+fire-orange (#ff7a2b) brush swoosh underlining the word". Alpha below 16/255 set to zero, cropped to the letters,
+760 px wide, WebP quality 90.
+
 ## Prompts
 
 Style line, used in every prompt:
