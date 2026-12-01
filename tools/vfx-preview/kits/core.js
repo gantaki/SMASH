@@ -252,7 +252,7 @@ void main(){ float s=vL.z/uL; float x=vL.x/uW;
   float soft=exp(-x*x*2.2)*(0.55+0.45*fbm(vec3(vL.xz*1.2,uSeed+uTime*0.3)));
   float v=mix(crack+side*0.6,soft,uStyle)*reveal*uA*(1.0-0.8*uCool);
   float front=exp(-pow((s-uK)*uL*1.5,2.0))*reveal*(1.0-uStyle)*(1.0-uCool);
-  v+=front*exp(-x*x*3.0);
+  v+=front*exp(-x*x*3.0)*uA;
   gl_FragColor=uUnder>0.0?vec4(uDark,clamp(v,0.0,1.0)*uUnder):vec4(palCol(v*1.2)*smoothstep(0.02,0.18,v),1.0);
   ${END}`;
 K.line = (L, W, { style = 0, pal } = {}) => {
@@ -280,13 +280,13 @@ K.vortex = (r, { arms = 3, twist = 2.4, spin = 2, eye = 0.12, pal } = {}) => {
 
 // A ring of marks (runes, seams) on the floor: uN blocks around radius 0.85 of the unit disc, lit to uOn.
 const RUNES_FRAG = `uniform float uA,uSeed,uTime,uN,uOn,uRot; ${PALU} varying vec3 vL; ${NOISE}
-void main(){ vec2 p=vL.xz; float r=length(p); float a=atan(p.y,p.x)+uRot; float f=fract(a/6.2831853*uN);
-  float cell=floor(a/6.2831853*uN);
+void main(){ vec2 p=vL.xz; float r=length(p); float a01=fract((atan(p.y,p.x)+uRot)/6.2831853); float f=fract(a01*uN);
+  float cell=floor(a01*uN);
   float glyph=step(0.5,noise(vec3(f*5.0,(r-0.8)*30.0,cell*3.1+uSeed)));
   float band=smoothstep(0.035,0.0,abs(r-0.86)-0.035);
   float block=smoothstep(0.0,0.08,f)*smoothstep(1.0,0.82,f);
   float rim=exp(-pow((r-0.93)*60.0,2.0))+exp(-pow((r-0.79)*60.0,2.0));
-  float lit=smoothstep(cell/uN-0.05,cell/uN+0.05,uOn);
+  float lit=smoothstep(cell,cell+1.0,uOn*uN); // cells 0..N-1 light in turn as uOn goes 0 to 1
   float v=(band*block*(0.35+0.9*glyph)+rim*0.5)*uA*lit;
   gl_FragColor=uUnder>0.0?vec4(uDark,clamp(v,0.0,1.0)*uUnder):vec4(palCol(v*1.2)*smoothstep(0.03,0.2,v),1.0);
   ${END}`;
@@ -380,10 +380,18 @@ K.blockGeo = (w, h, d, seed = 1) => { const g = new THREE.BoxGeometry(w, h, d, 6
   g.computeVertexNormals(); return g; };
 K.stdMat = (c, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, ...o });
 // A rock lit as an object, with seams of the palette's light (emissiveMap).
+// Seams of light in stone: a few long cracks that fork, a soft glow under a thin bright line (not squiggles).
 const seamTex = canvasTex(256, (g, s) => {
-  g.fillStyle = "#000"; g.fillRect(0, 0, s, s); g.lineCap = "round";
-  for (let i = 0; i < 22; i++) { let x = rand(0, s), y = rand(0, s), a = rand(0, TAU); g.strokeStyle = "rgba(255,255,255,1)";
-    for (let k = 0; k < 6; k++) { g.lineWidth = rand(1.2, 3); g.beginPath(); g.moveTo(x, y); a += rand(-0.7, 0.7); x += Math.cos(a) * 12; y += Math.sin(a) * 12; g.lineTo(x, y); g.stroke(); } } });
+  g.fillStyle = "#000"; g.fillRect(0, 0, s, s); g.lineCap = "round"; g.lineJoin = "round";
+  const crack = (x, y, a, len, w, depth) => {
+    const pts = [[x, y]];
+    for (let k = 0; k < len; k++) { a += rand(-0.35, 0.35); x += Math.cos(a) * 9; y += Math.sin(a) * 9; pts.push([x, y]);
+      if (depth < 2 && Math.random() < 0.12) crack(x, y, a + rand(0.6, 1.1) * (Math.random() < 0.5 ? -1 : 1), len * 0.45, w * 0.6, depth + 1); }
+    for (const [lw, col] of [[w * 4, "rgba(255,255,255,.18)"], [w * 2, "rgba(255,255,255,.35)"], [w, "rgba(255,255,255,1)"]]) {
+      g.lineWidth = lw; g.strokeStyle = col; g.beginPath(); g.moveTo(...pts[0]); for (const q of pts) g.lineTo(...q); g.stroke(); }
+  };
+  for (let i = 0; i < 7; i++) crack(rand(0, s), rand(0, s), rand(0, TAU), 14 + rand(0, 10), rand(1.2, 2), 0);
+});
 K.seamTex = seamTex;
 K.rockMat = (base, glow, intensity = 1.4) => new THREE.MeshStandardMaterial({ color: base, roughness: 0.95, emissive: glow ?? K.pal.main, emissiveMap: seamTex, emissiveIntensity: intensity });
 K.debris = (x, z, n, { mat, size = [0.12, 0.3], speed = [4, 8], up = [5, 9], trail = true, life = [0.8, 1.2] } = {}) => {
