@@ -148,21 +148,6 @@ export function Menu(p: Props) {
 
             <p className="hero-blurb">{c.blurb}</p>
 
-            <dl className="stats">
-              <div>
-                <dt>health</dt>
-                <dd>{c.stats.hp}</dd>
-              </div>
-              <div>
-                <dt>speed</dt>
-                <dd>{c.stats.moveSpeed}</dd>
-              </div>
-              <div title="The heavier the champion, the shorter a shove sends them">
-                <dt>weight</dt>
-                <dd>{c.stats.weight}</dd>
-              </div>
-            </dl>
-
             <div className="kit">
               <div className="kit-row">
                 {ABILITY_SLOTS.map((s) => {
@@ -248,7 +233,7 @@ export function Menu(p: Props) {
           )}
 
           {p.mode === "training" && (
-            <div className="playbar-row">
+            <div className="playbar-row range">
               <p className="playbar-note">Dummy, damage meter and balance sliders</p>
               <button className="go big" onClick={p.onStart}>
                 To the range

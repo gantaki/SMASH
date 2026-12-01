@@ -138,9 +138,11 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
 
 ### Screens
 
-- **Main menu**: logo, the champion tiles, the champion's role, name (title face), blurb, the three stats divided by
-  ink rules, the kit row; at the bottom the modes, arena, difficulty and the **Fight** button; the cutout portrait
-  on the right over the arena.
+- **Main menu**: logo, the champion tiles, the champion's role, name (title face), blurb, the kit row (no stats for
+  now); at the bottom one inked plate, the play bar, with the modes, arena, difficulty and the **Fight** button, every
+  control on it drawn like Fight (ink outline, the hard-edged highlight band, a solid ink shadow; umber idle, bone for
+  the picked mode, gold for a picked option, labels in Russo One capitals); the cutout portrait on the right over the
+  arena.
 - **Pause** (`ui/PauseMenu.tsx`): one narrow panel centred over the dimmed fight: the title with a short rule under it,
   then the buttons stacked full width: **Resume** (the main action), Sound, How to play, Leave match; a bone keycap hint
   under them (`Esc` resume). No portrait: the player is in the middle of a fight and the panel stays small.

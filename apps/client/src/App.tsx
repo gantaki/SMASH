@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { defaultTuning, isChampionId, playableChampions, type ArenaId, type BotDifficulty, type ChampionId, type Tuning } from "@smash/content";
 import { AudioEngine } from "./audio/AudioEngine.ts";
+import { MENU_MUSIC } from "./audio/manifest.ts";
 import { VoiceDirector } from "./audio/voice/VoiceDirector.ts";
 import { Game, type GameMode, type MatchSummary, type TrainingStats } from "./game/Game.ts";
 import { DEFAULT_FEEL, type ViewFeel } from "./game/render/feel.ts";
@@ -101,6 +102,14 @@ export function App() {
     window.addEventListener("pointerdown", unlock, { once: true });
     return () => window.removeEventListener("pointerdown", unlock);
   }, [audio]);
+
+  // The menu has its own track. It starts on the first gesture (the browser holds audio until then); a match's track
+  // replaces it, and it comes back with the menu.
+  useEffect(() => {
+    if (screen !== "menu") return;
+    audio.playMusic(MENU_MUSIC, MENU_MUSIC);
+    return () => audio.stopMusic(MENU_MUSIC);
+  }, [audio, screen]);
 
   // A pick is answered at once, so every champion's select lines are fetched up front; the rest of a pack comes with
   // the pick, in time for the fight.

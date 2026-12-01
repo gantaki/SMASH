@@ -108,7 +108,8 @@ export const SOUNDS: Record<string, SoundDef> = {
 export const SOUND_IDS: readonly string[] = Object.keys(SOUNDS);
 
 // ---------- music ----------
-// Looping battle tracks, served at /music/<id>.ogg (assets/music/; OGG because MP3 leaves a gap at the loop point). One is picked at random per match.
+// Looping tracks, served at /music/<id>.ogg (assets/music/; OGG because MP3 leaves a gap at the loop point): the battle
+// tracks, one picked at random per match, and the main menu's own track.
 
 export interface MusicDef {
   file: string;
@@ -122,9 +123,14 @@ export const MUSIC: Record<string, MusicDef> = {
   rock_theme_3: m("rock_theme_3", 0.35),
   metal_energetic: m("metal_energetic", 0.35),
   megasong: m("megasong", 0.35),
+  main_menu: m("main_menu", 0.35),
 };
 
-export const MUSIC_IDS: readonly string[] = Object.keys(MUSIC);
+/** Plays under the main menu, never in a match. */
+export const MENU_MUSIC = "main_menu";
+
+/** The battle tracks: every track but the menu's. */
+export const MUSIC_IDS: readonly string[] = Object.keys(MUSIC).filter((id) => id !== MENU_MUSIC);
 
 /** Music bus levels (0..1 of the track volume) and fade times, seconds. */
 export const MUSIC_MIX = {

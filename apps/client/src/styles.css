@@ -1611,10 +1611,12 @@ a,
   text-transform: uppercase;
   color: color-mix(in srgb, var(--c) 78%, #fff);
 }
+/* Knewave's descenders (the y of Pyra) hang well below the line: the padding keeps them off the blurb. */
 .hero-name {
   margin-top: 6px;
-  font-size: clamp(56px, 8vw, 112px);
-  line-height: 0.95;
+  padding-bottom: 0.1em;
+  font-size: clamp(48px, 6vw, 84px);
+  line-height: 1;
 }
 /* Three lines high for every champion (BLURB_MAX_LENGTH), like .kit-info: switching champions does not move the panel. */
 .hero-blurb {
@@ -1625,33 +1627,6 @@ a,
   font-size: 16px;
   line-height: 1.45;
   color: var(--soft);
-}
-.stats {
-  display: flex;
-  margin: 0;
-}
-.stats div {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 4px;
-  padding: 0 20px;
-}
-.stats div:first-child {
-  padding-left: 0;
-}
-.stats div + div {
-  border-left: 2px solid var(--line);
-}
-.stats dt {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--mut);
-}
-.stats dd {
-  margin: 0;
-  font: 400 26px/1 "Russo One", sans-serif;
 }
 .kit {
   display: grid;
@@ -1899,14 +1874,22 @@ a,
   font-weight: 500;
 }
 
-/* ---------- play bar: drawn controls at the bottom centre ---------- */
+/* ---------- play bar: one inked plate at the bottom centre ---------- */
+/* Every control on it is drawn like Fight (ART_STYLE §7): ink outline, a hard-edged highlight band over the upper
+   half, a solid ink shadow below. Idle is umber, the picked mode bone, a picked option gold, Fight fire. */
 .playbar {
   grid-column: 2;
-  width: 440px;
+  width: 460px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding-bottom: 5px;
+  gap: 12px;
+  padding: 16px 16px 18px;
+  border-radius: 22px;
+  border: 2.5px solid var(--outline);
+  background: rgba(30, 19, 13, 0.94);
+  box-shadow: 0 7px 0 var(--outline);
+  outline: 1.5px solid rgba(255, 222, 176, 0.16);
+  outline-offset: -8px;
 }
 .modes {
   display: grid;
@@ -1920,36 +1903,43 @@ a,
   flex-direction: column;
   align-items: center;
   gap: 2px;
-  padding: 8px 6px 10px;
-  border-radius: 16px;
+  padding: 8px 6px 9px;
+  border-radius: 14px;
   border: 2.5px solid var(--outline);
-  background: var(--plate);
+  background: linear-gradient(#45291a 0, #45291a 46%, #3a2216 46%);
   color: var(--mut);
-  font: 600 13px Rubik, sans-serif;
+  font: 400 12px/1.2 "Russo One", sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   white-space: nowrap;
   box-shadow: 0 4px 0 var(--outline);
   cursor: pointer;
   transition:
     transform 0.12s,
     box-shadow 0.12s,
-    background 0.12s,
-    color 0.12s;
+    color 0.12s,
+    filter 0.12s;
 }
 .mode img {
   width: 48px;
   height: 48px;
-  filter: saturate(0.5) brightness(0.78);
+  filter: saturate(0.45) brightness(0.75);
   transition: filter 0.12s;
 }
 .mode:hover {
   color: var(--ink);
+  filter: brightness(1.1);
 }
 .mode:hover img,
 .mode[aria-pressed="true"] img {
   filter: none;
 }
+.mode:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--outline);
+}
 .mode[aria-pressed="true"] {
-  background: var(--ink);
+  background: linear-gradient(#fff4e2 0, #fff4e2 46%, #ecd8ba 46%);
   color: #1c0f08;
   transform: translateY(-3px);
   box-shadow: 0 7px 0 var(--outline);
@@ -1960,43 +1950,58 @@ a,
   gap: 10px;
   align-items: stretch;
 }
+/* "To the range" is the longest main button: it takes the wider half. */
+.playbar-row.range {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+}
+/* A segmented control: one inked strip, the options divided by ink rules. */
 .levels {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  border-radius: 16px;
+  border-radius: 14px;
   border: 2.5px solid var(--outline);
-  background: var(--plate);
+  background: linear-gradient(#45291a 0, #45291a 46%, #3a2216 46%);
   box-shadow: 0 4px 0 var(--outline);
   overflow: hidden;
 }
 .levels button {
   min-height: 58px;
-  padding: 0 2px;
+  padding: 0 4px;
   border: 0;
   background: transparent;
   color: var(--mut);
-  font: 600 13px Rubik, sans-serif;
+  font: 400 12px/1.15 "Russo One", sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
   cursor: pointer;
+  transition:
+    color 0.12s,
+    background 0.12s;
 }
 .levels button + button {
-  border-left: 2px solid var(--outline);
+  border-left: 2.5px solid var(--outline);
 }
 .levels button:hover {
   color: var(--ink);
+  background: rgba(255, 222, 176, 0.07);
+}
+.levels button:focus-visible {
+  outline-offset: -4px;
 }
 .levels button[aria-pressed="true"] {
-  background: var(--gold);
+  background: linear-gradient(#ffe189 0, #ffe189 46%, var(--gold) 46%);
   color: #1c0f08;
 }
 .levels.arenas button {
-  min-height: 40px;
+  min-height: 42px;
 }
 .levels button:disabled {
   cursor: default;
 }
 .levels button:disabled:not([aria-pressed="true"]):hover {
   color: var(--mut);
+  background: transparent;
 }
 .playbar-note {
   margin: 0;
@@ -2013,6 +2018,7 @@ a,
 }
 .go.big {
   width: 100%;
+  white-space: nowrap;
   min-height: 62px;
   border-radius: 16px;
   font: 400 30px/1 var(--title);
@@ -2073,28 +2079,25 @@ a,
 }
 
 /* ---------- online lobby (inside the play bar) ---------- */
+/* Sits straight on the play bar's plate: no plate of its own. */
 .lobby {
   display: grid;
   gap: 12px;
-  padding: 14px;
-  border-radius: 18px;
-  border: 2.5px solid var(--outline);
-  background: rgba(27, 17, 11, 0.95);
-  box-shadow: 0 4px 0 var(--outline);
 }
 .lobby-join {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
 }
+/* A field is cut into the plate: ink outline, a darker fill, no shadow. */
 .lobby input {
   min-height: 48px;
   padding: 0 14px;
   border-radius: 12px;
-  border: 1px solid var(--line);
-  background: rgba(255, 240, 220, 0.06);
+  border: 2.5px solid var(--outline);
+  background: #1a100a;
   color: var(--ink);
-  font: 600 16px Rubik, sans-serif;
+  font: 400 16px "Russo One", sans-serif;
   letter-spacing: 0.2em;
   text-transform: uppercase;
 }
@@ -2105,8 +2108,11 @@ a,
   text-transform: none;
 }
 .lobby .ghost {
-  font-size: 15px;
   padding: 0 16px;
+  background: linear-gradient(#45291a 0, #45291a 46%, #3a2216 46%);
+  font: 400 13px "Russo One", sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 .lobby-head {
   display: flex;
@@ -2610,7 +2616,7 @@ input.tp-value {
     gap: 12px;
   }
   .hero-name {
-    font-size: clamp(44px, 10vh, 80px);
+    font-size: clamp(40px, 8vh, 64px);
   }
   .champ,
   .champ-face {
