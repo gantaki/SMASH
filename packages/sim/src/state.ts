@@ -132,6 +132,8 @@ interface UnitBase {
   forced: Forced | null;
   /** Seconds until this unit can take another HazardZone tick (prevents overlapping zone damage stacking). */
   hazardTick: number;
+  /** Seconds until this unit can take another firewall tick: a firewall burns on its own clock, beside any zone. */
+  fireTick: number;
   /** Fog of war: the enemy sees this unit wherever it is until the round clock passes this (it dealt or took damage). */
   revealUntil: number;
   /** Inside a portal ring: it has to step out before a portal takes it again (surfaces.ts). */
@@ -296,6 +298,8 @@ export interface CompanionUnit extends UnitBase {
   charged: boolean;
   /** A hunter (the `pounce` command) has pinned somebody this command: sent at a target again, it bites without holding. */
   pinned: boolean;
+  /** A hunter sent at a unit this command (OnHit.sendsCompanion): once a command, so a command does not run on and on. */
+  sent: boolean;
 }
 
 export type Unit = ChampionUnit | CompanionUnit;
@@ -653,6 +657,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     status: {},
     forced: null,
     hazardTick: 0,
+    fireTick: 0,
     revealUntil: 0,
     inPortal: false,
     movedBy: -1,
@@ -702,6 +707,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     status: {},
     forced: null,
     hazardTick: 0,
+    fireTick: 0,
     revealUntil: 0,
     inPortal: false,
     movedBy: -1,
@@ -726,6 +732,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     light: 0,
     charged: false,
     pinned: false,
+    sent: false,
   } satisfies Partial<CompanionUnit>);
 }
 

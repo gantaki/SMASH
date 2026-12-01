@@ -14,6 +14,17 @@ import { Maelstrom } from "./vfx/Maelstrom.ts";
 import { Meteor } from "./vfx/Meteor.ts";
 import { Ramen } from "./vfx/Ramen.ts";
 
+/** Quill Rain: the quills start to come down at this share of the delay, this many a second per meter of radius. */
+const QUILL_FALL_FROM = 0.45;
+/** Flames a second per meter of a firewall's half length. */
+const FIREWALL_FLAMES = 14;
+const QUILL_FALL_RATE = 26;
+/** What a delayed area draws falling on it (GroundAoeAbility.falling). */
+const groundFalls = (abilityId: string) => {
+  const a = abilityById(abilityId);
+  return a?.kind === "groundAoe" ? a.falling : undefined;
+};
+
 const DEG = Math.PI / 180;
 
 interface Transient {
@@ -49,7 +60,7 @@ interface GroundView {
   closing: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   edge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** Ultimates drawn by their own effect (vfx/): the Meteor's rock, the ramen pot, the Maelstrom's whirlpool. */
-  look?: "rock" | "pot" | "pool";
+  look?: "rock" | "pot" | "pool" | "quills";
   col: [RGB, RGB];
   hex: string;
 }
@@ -143,6 +154,8 @@ export class Fx {
   private readonly rolls = new Map<number, StripView>();
   private readonly arenas = new Map<number, AreaView>();
   private readonly wells = new Map<number, AreaView>();
+  /** Firewalls burning: a flickering stripe each. */
+  private readonly firewalls = new Map<number, { group: THREE.Group; fill: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }>();
   /** A mine (the `chase` command): how near is too near while it lies, and how far its blast reaches once it runs. */
   private readonly mines = new Map<number, AreaView>();
   private readonly mineBlasts = new Map<number, AreaView>();
@@ -337,7 +350,7 @@ export class Fx {
     group.add(base, fill, edge, closing);
     group.position.set(g.x, 0.03, g.z);
     this.group.add(group);
-    const look = g.falling ? (g.leaveZone ? "pot" : "rock") : g.drag > 0 ? "pool" : undefined;
+    const look = g.falling ? (g.leaveZone ? "pot" : groundFalls(g.abilityId) === "quills" ? "quills" : "rock") : g.drag > 0 ? "pool" : undefined;
     const view: GroundView = { id: g.id, group, fill, edge, closing, look, ...this.paletteOf(state, g.owner, color) };
     return view;
   }
@@ -477,6 +490,27 @@ export class Fx {
       }
       group.add(fill);
       progress = fill;
+    } else if (a.kind === "firewall") {
+      // The stripe of fire to come: across the line of aim, filling from one end.
+      const base = new THREE.Mesh(G.line, basic(team, 0.6));
+      base.scale.set(a.halfLength * 2, 1, a.halfWidth * 2);
+      base.position.z = -a.halfWidth;
+      const fill = new THREE.Mesh(G.line, basic(a.color, 0.8, true));
+      fill.scale.set(0.01, 1, a.halfWidth * 2);
+      fill.position.set(0, 0.005, -a.halfWidth);
+      group.add(base, fill);
+      progress = fill;
+    } else if (a.kind === "faultLine") {
+      // The line of the shock, as wide as what it hits, and an arrow out to each side: where it throws.
+      const strip = this.makeStrip(u.team, a.color, a.hitHalfWidth * 2);
+      for (const side of [-1, 1]) {
+        const arrow = new THREE.Mesh(G.arrow, basic(a.color, 0.85));
+        arrow.scale.setScalar(1.1);
+        arrow.rotation.y = (side * Math.PI) / 2;
+        arrow.position.set(side * (a.hitHalfWidth + 0.15), 0.012, a.range / 2);
+        strip.group.add(arrow);
+      }
+      return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch };
     } else if (a.kind === "wall") {
       // The footprint of the wall: across the line of aim.
       const base = new THREE.Mesh(G.line, basic(team, 0.75));
@@ -648,6 +682,15 @@ export class Fx {
       if (v.look === "rock") this.meteor.fall(g.id, g.x, g.z, g.radius, g.t, g.delay, dt, v.col);
       else if (v.look === "pot") this.ramen.fall(g.id, g.x, g.z, g.t, g.delay, dt, v.col, hex);
       else if (v.look === "pool") this.maelstrom.swirl(g.id, g.x, g.z, g.radius, g.t, g.delay, dt, v.col, hex);
+      else if (v.look === "quills" && dt > 0 && g.t > g.delay * QUILL_FALL_FROM) {
+        // The quills come down on the circle in the second half of the delay: thin streaks dropping from above.
+        const n = Math.floor(dt * QUILL_FALL_RATE * g.radius + Math.random());
+        for (let i = 0; i < n; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const r = Math.sqrt(Math.random()) * g.radius;
+          this.particles.emit(g.x + Math.cos(ang) * r, 5.5, g.z + Math.sin(ang) * r, { spd: 0, vy: -16, col: v.col[0], col2: rgb("#f4f0dc"), life: 0.34, size: 0.16 });
+        }
+      }
     }
     this.prune(this.grounds, seen);
     this.meteor.retain(seen);
@@ -719,11 +762,16 @@ export class Fx {
             const t = reach(state, u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);
             v.progress.scale.setScalar(Math.max(0.01, (a.arrival?.radius ?? u.radius) * k));
-          } else if (a.kind === "wall") {
+          } else if (a.kind === "wall" || a.kind === "firewall") {
             const t = reach(state, u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);
-            v.group.rotation.y = Math.atan2(t.x - u.x, t.z - u.z);
-            v.progress.scale.x = Math.max(0.01, a.halfWidth * 2 * k);
+            v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
+            v.progress.scale.x = Math.max(0.01, (a.kind === "wall" ? a.halfWidth : a.halfLength) * 2 * k);
+          } else if (a.kind === "faultLine") {
+            v.group.position.set(p.x, 0.04, p.z);
+            v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
+            if (v.stretch) v.stretch.scale.z = a.range;
+            v.progress.scale.z = Math.max(0.01, k);
           } else if (a.kind === "dash") {
             const t = reach(state, u, u.aim, a.maxRange);
             v.group.position.set(p.x, 0.04, p.z);
@@ -886,6 +934,37 @@ export class Fx {
     this.prune(this.mines, seen);
     this.prune(this.mineBlasts, running);
 
+    // Firewalls: a flickering stripe along their line, flames rising from it, fading as it burns down.
+    seen.clear();
+    for (const w of state.firewalls) {
+      seen.add(w.id);
+      let v = this.firewalls.get(w.id);
+      if (!v) {
+        const group = new THREE.Group();
+        const color = abilityById(w.abilityId)?.color ?? "#ff6a1a";
+        const fill = new THREE.Mesh(G.line, basic(color, 0.55, true));
+        fill.scale.set(w.halfLength * 2, 1, w.halfWidth * 2);
+        fill.position.set(0, 0.006, -w.halfWidth);
+        group.add(fill);
+        // Its long side along (ux, uz): a turn of θ about y sends local x to (cos θ, −sin θ).
+        group.rotation.y = Math.atan2(-w.uz, w.ux);
+        group.position.set(w.x, 0.04, w.z);
+        this.group.add(group);
+        this.firewalls.set(w.id, (v = { group, fill }));
+      }
+      const fade = Math.min(1, w.time / 0.4);
+      v.fill.material.opacity = (0.45 + 0.15 * Math.sin(time * 18 + w.id)) * fade;
+      if (dt > 0) {
+        const n = Math.floor(dt * FIREWALL_FLAMES * w.halfLength + Math.random());
+        const pal = this.paletteOf(state, w.owner, "#ff6a1a").col;
+        for (let i = 0; i < n; i++) {
+          const along = (Math.random() * 2 - 1) * w.halfLength;
+          this.particles.emit(w.x + w.ux * along, 0.2, w.z + w.uz * along, { spd: 0.4, vy: 3.2, col: pal[0], col2: pal[1], life: 0.5, size: 0.45, jit: w.halfWidth });
+        }
+      }
+    }
+    this.prune(this.firewalls, seen);
+
     // Gravity wells opened by an ability: the same breathing ring, closing in as the well runs out.
     seen.clear();
     for (const w of state.wells) {
@@ -956,6 +1035,7 @@ export class Fx {
     this.prune(this.rolls, none);
     this.prune(this.arenas, none);
     this.prune(this.wells, none);
+    this.prune(this.firewalls, none);
     this.prune(this.mines, none);
     this.prune(this.mineBlasts, none);
     this.prune(this.sinks, none);

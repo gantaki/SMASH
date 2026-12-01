@@ -298,8 +298,8 @@ export interface GroundAoeAbility extends AbilityCommon {
   drag?: number;
   /** Speed given to crates inside the blast. */
   cratePush?: number;
-  /** Purely visual: draw something falling from the sky during the delay. */
-  falling?: boolean;
+  /** Purely visual: draw something falling from the sky during the delay; "quills": a shower of quills, not a rock. */
+  falling?: boolean | "quills";
   /** Optional lingering ground zone left behind after detonation. */
   leaveZone?: ZoneSpec;
 }

@@ -789,7 +789,7 @@ export class GameView {
             fx.wave(e.x, e.z, 1.5, a.color, 0.28, true);
             p.emit(e.x, 0.6, e.z, { n: 18, spd: 4, dx: -dx, dz: -dz, cone: 0.8, col: col[0], col2: col[1], life: 0.35, size: 0.4 });
           }
-          if (a.kind === "groundAoe" && a.falling && !a.leaveZone) fx.meteor.flare(e.x, e.z, col);
+          if (a.kind === "groundAoe" && a.falling === true && !a.leaveZone) fx.meteor.flare(e.x, e.z, col);
           if (a.energyCost) {
             // Ultimates announce themselves.
             fx.wave(e.x, e.z, 4.5, a.color, 0.55, true);
@@ -866,8 +866,15 @@ export class GameView {
           const a = abilityById(e.abilityId);
           const g = state.units.find((u) => u.kind === "champion" && abilityOwner(u, e.abilityId));
           const col = this.palette(g, state);
-          this.shakeAt(e.x, e.z, e.falling ? 0.85 : 0.35);
+          const quills = a?.kind === "groundAoe" && a.falling === "quills";
+          this.shakeAt(e.x, e.z, e.falling && !quills ? 0.85 : 0.35);
           this.sound(a?.sfx?.hit, e.x, e.z);
+          if (quills) {
+            // Quill Rain lands: a spray of bone splinters and a ring, no rock.
+            fx.wave(e.x, e.z, e.radius, a.color, 0.3, true);
+            p.emit(e.x, 0.3, e.z, { n: 26, spd: 5, up: 0.6, col: col[0], col2: rgb("#f4f0dc"), life: 0.4, size: 0.3, jit: e.radius * 0.8 });
+            break;
+          }
           if (a?.kind === "groundAoe") {
             // Ultimates with an effect of their own (vfx/).
             if (e.falling && !a.leaveZone) {
@@ -886,6 +893,47 @@ export class GameView {
           }
           if (!this.spine.play(a?.vfx?.hit, this.camera, e.x, e.z, 1, 0)) fx.boom(e.x, e.z, e.radius, col, a?.color ?? 0xffa050);
           if (e.falling) p.emit(e.x, 0.5, e.z, { n: 70, spd: 9, up: 1.2, vy: 2, col: col[0], col2: col[1], life: 0.9, size: 0.65, drag: 1.5, grav: 7, jit: 2 });
+          break;
+        }
+        case "faultLine": {
+          // The ground splits along the line: dust and stone chips all the way, and a jolt.
+          const a = abilityById(e.abilityId);
+          const len = Math.hypot(e.x1 - e.x0, e.z1 - e.z0);
+          const steps = Math.max(1, Math.round(len / 0.8));
+          for (let i = 0; i <= steps; i++) {
+            const k = i / steps;
+            p.emit(e.x0 + (e.x1 - e.x0) * k, 0.25, e.z0 + (e.z1 - e.z0) * k, { n: 4, spd: 2.5, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.45, jit: 0.4 });
+          }
+          if (a) fx.light((e.x0 + e.x1) / 2, 0.6, (e.z0 + e.z1) / 2, a.color, 30, 0.2);
+          this.shakeAt((e.x0 + e.x1) / 2, (e.z0 + e.z1) / 2, 0.45);
+          break;
+        }
+        case "kindle": {
+          // A shot catches fire crossing its owner's wall.
+          fx.light(e.x, 1, e.z, 0xff7a2b, 25, 0.15);
+          p.emit(e.x, 1, e.z, { n: 10, spd: 2.5, up: 0.6, col: rgb("#ffd27a"), col2: rgb("#c0391b"), life: 0.3, size: 0.32 });
+          break;
+        }
+        case "companionCharged": {
+          fx.light(e.x, 1.6, e.z, 0xff7a2b, 50, 0.3);
+          p.emit(e.x, 1.6, e.z, { n: 22, spd: 3.5, up: 0.5, col: rgb("#fff0c0"), col2: rgb("#ff5a1f"), life: 0.45, size: 0.36 });
+          break;
+        }
+        case "deflect": {
+          // A shot turned away: a lilac spark where it was bent.
+          p.emit(e.x, 1, e.z, { n: 12, spd: 4, up: 0.4, col: rgb("#f1ecff"), col2: rgb("#8f73ff"), life: 0.3, size: 0.3 });
+          this.sound("shield_block", e.x, e.z, 0.6);
+          break;
+        }
+        case "companionSpill": {
+          // The jar breaks: shards and a splash of brine.
+          fx.wave(e.x, e.z, 2.5, 0xff5c8a, 0.35, true);
+          p.emit(e.x, 0.6, e.z, { n: 30, spd: 5, up: 1, col: rgb("#ff8fb3"), col2: rgb("#b8144a"), life: 0.6, size: 0.4, grav: 6 });
+          this.sound("wood_break", e.x, e.z, 0.8);
+          break;
+        }
+        case "companionCarry": {
+          p.emit(e.x, 0.6, e.z, { n: 14, spd: 2, up: 0.4, col: rgb("#f1ecff"), col2: rgb("#8f73ff"), life: 0.4, size: 0.34 });
           break;
         }
         case "zoneSpawn": {

@@ -72,6 +72,13 @@ export const ABILITY_ICONS: Record<string, string> = {
   // A lantern held high, its light all round.
   vigil: '<path d="M9 9h6l1 2H8z"/><path d="M8 11c0 5 1 7 4 7s4-2 4-7"/><path d="M12 3v3M4 12H2M22 12h-2M5.5 5.5l1.5 1.5M18.5 5.5 17 7"/>',
   // Kinds without a champion right now (tests and whoever takes them next).
+  // E skills that have no painted icon yet (ADR 0020).
+  // A net flung open: its rim and the mesh across it, two weights at the corners.
+  net: '<path d="M4 6c5-3 11-3 16 0-1 6-4 11-8 14-4-3-7-8-8-14z"/><path d="M8 5l4 15M16 5l-4 15M5 10h14M7 15h10"/>',
+  // Two eye-spots on spread wings.
+  eyespots: '<path d="M12 12C8 4 3 5 2 9s3 9 10 3zM12 12c4-8 9-7 10-3s-3 9-10 3z"/><circle cx="6.5" cy="9" r="1.6"/><circle cx="17.5" cy="9" r="1.6"/>',
+  // Quills falling on a circle.
+  quillrain: '<ellipse cx="12" cy="19" rx="8" ry="2.5"/><path d="M7 3v10M12 2v12M17 3v10"/><path d="M5.5 11 7 13l1.5-2M10.5 12l1.5 2 1.5-2M15.5 11l1.5 2 1.5-2"/>',
   owl: '<circle cx="12" cy="13" r="7"/><circle cx="9.5" cy="11.5" r="2"/><circle cx="14.5" cy="11.5" r="2"/><path d="M12 14v2M8 6l1 2M16 6l-1 2"/>',
   paw: '<circle cx="6.5" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="17.5" cy="10" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5-2 3-4 3-4 0-4-3z"/>',
   // Cue and Rail, the Carom table's mannequins: line icons only (no drawn art for prototypes).

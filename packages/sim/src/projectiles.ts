@@ -150,11 +150,21 @@ function endProjectile(ctx: Ctx, index: number, reason: ProjectileEndReason): vo
 }
 
 /** What a champion's companion is commanded to do. */
-const petCommand = (_state: unknown, owner: { champion: string }) => getChampion(owner.champion).companion?.command;
+const petCommand = (owner: { champion: string }) => getChampion(owner.champion).companion?.command;
 
 /** How far (x, z) is from a firewall's line, end to end. */
 export function firewallDistance(w: Firewall, x: number, z: number): number {
   return segmentDistance({ x, z }, { x: w.x - w.ux * w.halfLength, z: w.z - w.uz * w.halfLength }, { x: w.x + w.ux * w.halfLength, z: w.z + w.uz * w.halfLength });
+}
+
+/** A move from (x0, z0) to (x1, z1) crosses the firewall's line from one side to the other, within its length. */
+function crossesFirewall(w: Firewall, x0: number, z0: number, x1: number, z1: number, r: number): boolean {
+  // The line's normal is (−uz, ux): the side a point is on is the sign of its offset along it.
+  const s0 = -(x0 - w.x) * w.uz + (z0 - w.z) * w.ux;
+  const s1 = -(x1 - w.x) * w.uz + (z1 - w.z) * w.ux;
+  if (s0 * s1 > 0) return false;
+  const along = (x1 - w.x) * w.ux + (z1 - w.z) * w.uz;
+  return Math.abs(along) <= w.halfLength + r;
 }
 
 /** The shot crossed its owner's firewall (or split from one that had): it lands what its `kindled` says from now on. */
@@ -217,7 +227,7 @@ export function updateProjectiles(ctx: Ctx): void {
     // Inside its owner's companion's well, the shot curves toward its middle (the `well` command's bendDeg).
     if (credit?.kind === "champion" && owner?.kind === "champion") {
       const pet = companionOf(state, credit);
-      const cmd = pet && !pet.dead && pet.mode === "well" ? petCommand(state, credit) : undefined;
+      const cmd = pet && !pet.dead && pet.mode === "well" ? petCommand(credit) : undefined;
       if (pet && cmd?.kind === "well" && cmd.bendDeg) {
         const dx = pet.x - p.x;
         const dz = pet.z - p.z;
@@ -235,10 +245,9 @@ export function updateProjectiles(ctx: Ctx): void {
     }
 
     // Through its owner's firewall: kindled, once (her shots and her companion's).
-    if (p.kindle && !p.kindled) {
-      const fw = state.firewalls.find((w) => w.owner === p.credit && firewallDistance(w, p.x, p.z) < w.halfWidth + p.radius);
-      if (fw) kindle(ctx, p);
-    }
+    // Only a shot that crosses the stripe this tick, from one side to the other: the wall has to stand between her and
+    // the target, not under her feet.
+    if (p.kindle && !p.kindled && state.firewalls.some((w) => w.owner === p.credit && crossesFirewall(w, p.x - p.vx * dt, p.z - p.vz * dt, p.x, p.z, p.radius))) kindle(ctx, p);
 
     // The caster's own companion: split or hook-to-companion.
     if (p.throughCompanion && owner?.kind === "champion" && p.dist > cfg.companionArmDistance) {
@@ -258,7 +267,8 @@ export function updateProjectiles(ctx: Ctx): void {
             : inter.kind === "spill"
               ? spillCompanion(ctx, owner)
               : detonateCompanion(ctx, owner);
-        if (went) ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
+        // (A spill announces itself: companionSpill.)
+        if (went && inter.kind !== "spill") ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
         for (const q of state.projectiles) if (q === p || (p.volley >= 0 && q.volley === p.volley)) q.hits.push(pet.id);
       } else if (pet && !pet.dead && !flyOn && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
         ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
@@ -439,18 +449,23 @@ export function updateZones(ctx: Ctx): void {
   }
   for (const u of state.units) {
     if (u.dead || isAirborne(state, u)) continue;
+    // A firewall's stripe burns on its own clock, beside whatever zone the unit stands in.
+    u.fireTick = Math.max(0, u.fireTick - dt);
+    if (u.fireTick <= 0) {
+      const fire = state.firewalls.find((w) => w.team !== u.team && firewallDistance(w, u.x, u.z) < w.halfWidth + u.radius * rules.areaBodyFactor);
+      if (fire) {
+        applyOnHit(ctx, u, fire.onTick, unitById(state, fire.owner) ?? null, fire.x, fire.z, { dot: true });
+        u.fireTick = fire.tickInterval;
+      }
+    }
     u.hazardTick = Math.max(0, u.hazardTick - dt);
     if (u.hazardTick > 0) continue;
-    // The worst hazard the unit stands in ticks: a zone, or a firewall's stripe (the ground it burns).
-    let best: { onTick: OnHit; owner: number; x: number; z: number; tickInterval: number } | null = null;
+    // The worst zone the unit stands in ticks.
+    let best: (typeof state.zones)[number] | null = null;
     for (const z of state.zones) {
       if (z.team === u.team) continue;
       if (Math.hypot(u.x - z.x, u.z - z.z) >= z.radius + u.radius * rules.areaBodyFactor) continue;
       if (!best || z.onTick.damage > best.onTick.damage) best = z;
-    }
-    for (const w of state.firewalls) {
-      if (w.team === u.team || firewallDistance(w, u.x, u.z) >= w.halfWidth + u.radius * rules.areaBodyFactor) continue;
-      if (!best || w.onTick.damage > best.onTick.damage) best = w;
     }
     if (best) {
       applyOnHit(ctx, u, best.onTick, unitById(state, best.owner) ?? null, best.x, best.z, { dot: true });

@@ -625,8 +625,11 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
       const sx = source.x - target.x;
       const sz = source.z - target.z;
       const sd = Math.hypot(sx, sz) || 1;
-      knock(ctx, target, sx / sd, sz / sd, sd + k.over, k.duration, source, k.slamStun, k.slamDamage);
-      if (target.forced) target.forced.through = source.id;
+      // Thrown, not shoved: it lands where the throw says whatever its weight and the floor (as a charge carries).
+      if (movable(target)) {
+        knock(ctx, target, sx / sd, sz / sd, sd + k.over, k.duration, source, k.slamStun, k.slamDamage, true);
+        if (target.forced) target.forced.through = source.id;
+      }
     } else if (k.toward) {
       // A tug: back the way the blow came, and no further than up against whoever dealt it.
       const gap = source ? Math.max(0, Math.hypot(target.x - source.x, target.z - source.z) - target.radius - source.radius) : Infinity;

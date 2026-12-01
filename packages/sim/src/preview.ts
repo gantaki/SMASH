@@ -7,6 +7,7 @@ import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import type { MatchState, Obstacle, Unit } from "./state.ts";
 import { portalsOf, surfaceAt } from "./surfaces.ts";
+import { displacementFactor } from "./status.ts";
 
 /** The path of a shove is walked in steps this long (numerical: well under a body's radius). */
 const STEP = 0.1;
@@ -26,13 +27,14 @@ export const shovePays = (o: ShoveOutcome): boolean => o.slam || o.pocket;
 
 /**
  * Where a shove of `distance` meters along (nx, nz) would take `t` as things stand. As in knock(): the distance is
- * divided by a champion's weight and scaled by the floor it starts on, unless it is `carried` (a charge). A bumper
+ * divided by a champion's weight, carried further by its light and adrift (displacementFactor) and scaled by the floor
+ * it starts on, unless it is `carried` (a charge). A bumper
  * ends the path without a slam: it throws the body back out instead. A portal on the way takes the body through, as
  * updatePortalsAndPads() does. `limit`: the body goes no further than this (a tug).
  */
 export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number, distance: number, carried = false, limit = Infinity): ShoveOutcome {
   const weight = t.kind === "champion" && !carried ? getChampion(t.champion).stats.weight : 1;
-  const total = Math.min(carried ? distance : (distance / weight) * surfaceAt(state, t.x, t.z).knockback * shoveGrowth(state, t), limit);
+  const total = Math.min(carried ? distance : ((distance * displacementFactor(t)) / weight) * surfaceAt(state, t.x, t.z).knockback * shoveGrowth(state, t), limit);
   let x = t.x;
   let z = t.z;
   const portals = portalsOf(state);
@@ -176,6 +178,8 @@ export function shotPath(state: MatchState, from: { x: number; z: number; id: nu
     }
     let solid: { nx: number; nz: number; depth: number } | null = null;
     for (const o of state.obstacles) {
+      // A shot flies over a furrow (FaultLineAbility).
+      if (o.kind === "furrow") continue;
       const pen = obstaclePenetration(o, x, z, radius);
       if (!pen) continue;
       if (o.kind === "crate" || o.kind === "ball") return done("ball");

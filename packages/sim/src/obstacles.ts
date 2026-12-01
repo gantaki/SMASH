@@ -5,7 +5,7 @@ import { feedersOf, hitstop, pocketAt, ramHitstop } from "./carom.ts";
 import { addEnergy, applyOnHit, explodeBarrel, removeObstacle } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
-import { obstaclePenetration } from "./geometry.ts";
+import { obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { championById, companionOf, isAirborne, isFurrow, offGround, slides, unitById, type MatchState, type Obstacle } from "./state.ts";
 import { firewallDistance } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
@@ -276,16 +276,32 @@ export function updateOrbMotion(ctx: Ctx): void {
   }
 }
 
-/** A furrow opens: whatever still stands in its line (nothing shoves an unstoppable body) is set beside it, not slammed. */
+/**
+ * A furrow opens: whatever still stands in its line (nothing shoves an unstoppable body) is set beside it, clear of
+ * everything else solid too, not slammed; a crate, a ball or the orb lying in it is set beside it as well.
+ */
 function openFurrow(ctx: Ctx, o: Obstacle): void {
+  const { state } = ctx;
   o.opens = 0;
   o.alive = true;
-  for (const u of ctx.state.units) {
-    if (u.dead || isAirborne(ctx.state, u)) continue;
-    const pen = obstaclePenetration(o, u.x, u.z, u.radius);
+  for (const u of state.units) {
+    if (u.dead || isAirborne(state, u) || !obstaclePenetration(o, u.x, u.z, u.radius)) continue;
+    const p = resolveSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id });
+    u.x = p.x;
+    u.z = p.z;
+  }
+  for (const q of state.obstacles) {
+    if (q === o || !q.alive || !slides(q)) continue;
+    const pen = obstaclePenetration(o, q.x, q.z, q.radius);
     if (!pen) continue;
-    u.x += pen.nx * pen.depth;
-    u.z += pen.nz * pen.depth;
+    q.x += pen.nx * pen.depth;
+    q.z += pen.nz * pen.depth;
+  }
+  const orb = state.orb;
+  const pen = orb.alive ? obstaclePenetration(o, orb.x, orb.z, orb.radius) : null;
+  if (pen) {
+    orb.x += pen.nx * pen.depth;
+    orb.z += pen.nz * pen.depth;
   }
   ctx.events.push({ t: "furrowOpen", id: o.id, x: o.x, z: o.z });
 }

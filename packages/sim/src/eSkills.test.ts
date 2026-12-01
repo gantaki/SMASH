@@ -1,7 +1,7 @@
 // The control skills on E (ADR 0020) and the companion links that came with them: one scripted scenario each.
 import { describe, expect, it } from "vitest";
 import { cairn, gochu, grakk, hush, pyra, quill, tally, wisp, type AbilitySlot } from "@smash/content";
-import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, statusOf, statusTime, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, setStatus, shoveOutcome, statusOf, statusTime, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { rules } from "@smash/content";
 
 interface Scene {
@@ -86,6 +86,32 @@ describe("Pyra's Firewall", () => {
     const ball = pyra.abilities.secondary!;
     if (ball.kind !== "projectile") throw new Error("expected a projectile");
     expect(statusOf(s.b, "burn")?.amount).toBe(ball.kindled!.onHit.status![0]!.amount);
+  });
+
+  it("kindles only a shot that crosses it: standing on it and shooting away does nothing", () => {
+    const s = scene("pyra", "grakk");
+    place(s.a, -10, 3);
+    place(s.b, -10, 9);
+    // The wall goes up under her, across her aim at -z; she then shoots the other way.
+    s.press(0, "e", -10, -1);
+    s.run(wall.castTime! + 2 * TICK_DT);
+    place(s.a, -10, s.state.firewalls[0]!.z);
+    s.press(0, "primary", -10, 9);
+    const ev = s.run(1.4);
+    expect(of(ev, "kindle")).toHaveLength(0);
+    expect(hasStatus(s.b, "burn")).toBe(false);
+  });
+
+  it("burns on its own clock beside a zone the enemy stands in", () => {
+    const s = scene("pyra", "gochu");
+    place(s.a, -10, 8);
+    place(s.b, -10, 3);
+    s.press(0, "e", -10, 3);
+    s.run(wall.castTime! + 2 * TICK_DT);
+    // A zone of no damage under the enemy (a spill of brine would be one): the firewall's slow still lands.
+    s.state.zones.push({ id: 999, owner: s.a.id, team: s.a.team, x: -10, z: 3, radius: 2, time: 3, duration: 3, tickInterval: 0.5, onTick: { damage: 0 }, color: "#ffffff", abilityId: "test" });
+    s.run(0.6);
+    expect(hasStatus(s.b, "slow")).toBe(true);
   });
 
   it("kindles her Fire Bolt: a small burn on top", () => {
@@ -186,6 +212,20 @@ describe("Cairn's Fault Line", () => {
 });
 
 describe("Gochu's Pinch Toss", () => {
+  it("lands the enemy the same distance behind him whatever its weight", () => {
+    const toss = gochu.abilities.e!;
+    if (toss.kind !== "cone" || toss.onHit.knockback?.over === undefined) throw new Error("expected a throw");
+    for (const foe of ["cairn", "lune"]) {
+      const s = scene("gochu", foe);
+      place(s.a, -10, 2);
+      place(s.b, -10, 0.4);
+      s.press(0, "e", -10, 0.4);
+      s.run(toss.castTime! + 0.6);
+      expect(s.a.z).toBeCloseTo(2, 1);
+      expect(s.b.z - s.a.z).toBeCloseTo(toss.onHit.knockback.over, 1);
+    }
+  });
+
   it("throws the enemy over him, behind him", () => {
     const s = scene("gochu", "grakk");
     place(s.a, -10, 2);
@@ -230,6 +270,26 @@ describe("Grakk: Shield Bash and the Hound's links", () => {
     expect(of(bite, "companionAttack").some((e) => e.target === s.b.id)).toBe(true);
     expect(hasStatus(s.b, "root")).toBe(false);
     expect(hasStatus(s.b, "revealed")).toBe(true);
+  });
+
+  it("sends the Hound once a command: a second axe does not keep it out", () => {
+    const s = scene("grakk", "pyra", true);
+    const dog = companionOf(s.state, s.a)!;
+    place(s.a, -10, 8);
+    place(s.b, -10, 0);
+    dog.dead = false;
+    dog.respawn = 0;
+    dog.mode = "engage";
+    dog.modeTime = 3;
+    dog.target = s.b.id;
+    place(dog, -4, 8);
+    s.press(0, "secondary", -10, 0);
+    const first = s.run(grakk.abilities.secondary!.castTime! + 0.6);
+    expect(of(first, "companionSic")).toHaveLength(1);
+    s.a.cooldowns.secondary = 0;
+    s.press(0, "secondary", s.b.x, s.b.z);
+    const second = s.run(grakk.abilities.secondary!.castTime! + 0.6);
+    expect(of(second, "companionSic")).toHaveLength(0);
   });
 
   it("a struck Counter sets the Hound on the attacker", () => {
@@ -291,5 +351,16 @@ describe("Tally's Wire Net, Hush's Eyespots, Quill's Quill Rain", () => {
     expect(statusOf(s.b, "quills")?.amount).toBe(1);
     // Beyond its reach the rain lands at its edge.
     expect(rain.maxRange).toBeLessThan(7);
+  });
+});
+
+describe("the shove forecast (preview.ts) and Lune's light", () => {
+  it("forecasts a light body carried as far as knock() carries it", () => {
+    const s = scene("lune", "grakk");
+    place(s.b, -4, 8);
+    const plain = shoveOutcome(s.state, s.b, 1, 0, 2);
+    setStatus(s.b, "light", { time: 3, amount: 3, source: s.a.id });
+    const lit = shoveOutcome(s.state, s.b, 1, 0, 2);
+    expect(lit.x - plain.x).toBeGreaterThan(0.5);
   });
 });

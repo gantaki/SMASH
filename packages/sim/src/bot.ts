@@ -858,7 +858,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (!targetIsEnemy) break;
         const kb = a.onHit.knockback;
         // A throw over the bot lands behind it: what is solid there is what matters.
-        const shove = kb ? (kb.over ?? kb.distance) / shoveWeight : 0;
+        const shove = kb ? (kb.over !== undefined ? kb.over : kb.distance / shoveWeight) : 0;
         const slamChance = kb && (kb.over !== undefined ? wallBehind(state, p, b, shove) : wallBehind(state, b, p, shove)) && rng.next() < dt * 6;
         if (p.cast || slamChance || rng.next() < dt * 1.2 * D.rate) return press(slot, { x: p.x, z: p.z });
         break;

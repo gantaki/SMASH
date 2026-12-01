@@ -55,8 +55,9 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   if (cmd.kind === "lantern" && c.light <= 0) c.light = cmd.light.base;
   let t = reach(state, owner, aim, cmd.maxRange);
   c.target = -1;
-  // A new command may pin again.
+  // A new command may pin, and be sent at somebody, again.
   c.pinned = false;
+  c.sent = false;
   if (cmd.kind === "roll") {
     // A straight line from where it is, whatever lies on it.
     const dx = t.x - c.x;
@@ -171,12 +172,14 @@ export function spillCompanion(ctx: Ctx, owner: ChampionUnit): boolean {
 /**
  * Its owner points its hunting companion (the `pounce` command) at `target` (OnHit.sendsCompanion,
  * CounterAbility.sendsCompanion): if it is out, it breaks off and runs at them, and bites again when it gets there
- * (without a second pin in the same command). Returns whether it went.
+ * (without a second pin in the same command). Once a command: it does not keep the Hound out on and on. Returns
+ * whether it went.
  */
 export function sicCompanion(ctx: Ctx, owner: ChampionUnit, target: Unit): boolean {
   const c = companionOf(ctx.state, owner);
   const def = c ? companionDef(ctx.state, c) : undefined;
-  if (!c || c.dead || !def || def.command.kind !== "pounce" || c.forced || target.dead || target.team === owner.team) return false;
+  if (!c || c.dead || c.sent || !def || def.command.kind !== "pounce" || c.forced || target.dead || target.team === owner.team) return false;
+  c.sent = true;
   c.mode = "go";
   c.target = -1;
   c.tx = target.x;

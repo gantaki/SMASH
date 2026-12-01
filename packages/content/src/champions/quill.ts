@@ -157,7 +157,8 @@ export const quill: Champion = {
       delay: 0.9,
       onHit: { damage: 12, status: [{ id: "root", duration: 1 }], barbs: 1 },
       cratePush: 3,
-      falling: true,
+      // Not animated in flight: they leave his back upward, and new ones come down on the circle (the owner's direction).
+      falling: "quills",
       color: VENOM,
       sfx: { cast: "windup_swing", fire: "hook_throw", hit: "blade_hit" },
     },
