@@ -949,8 +949,107 @@ body.killcam .stage {
   justify-content: center;
 }
 .panel.end {
-  width: min(560px, 100%);
+  width: min(620px, 100%);
   text-align: center;
+}
+.score-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 18px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.score-table th {
+  padding: 0 8px 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--mut);
+}
+.score-table td {
+  padding: 5px 8px;
+  white-space: nowrap;
+  border-top: 1px solid var(--line);
+}
+.score-table th:first-child,
+.score-table td:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.score-table tr.ally,
+.score-table tr.enemy {
+  color: var(--soft);
+}
+.score-table tr.ally .score-who {
+  color: var(--ally);
+}
+.score-table tr.enemy .score-who {
+  color: var(--foe);
+}
+.score-table tr.ally td:first-child {
+  box-shadow: inset 3px 0 0 var(--ally);
+}
+.score-table tr.enemy td:first-child {
+  box-shadow: inset 3px 0 0 var(--foe);
+}
+.score-table tr.enemy + tr.enemy td,
+.score-table tr.ally + tr.ally td {
+  border-top-color: transparent;
+}
+.score-table tr.me td {
+  background: rgba(57, 208, 255, 0.08);
+}
+.score-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 10px;
+  font-weight: 600;
+}
+.score-who i {
+  font-style: normal;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--mut);
+}
+.score-face {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 2px solid var(--outline);
+  box-shadow: 0 0 0 1.5px var(--c);
+}
+.score-face img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.score-table .mvp {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 99px;
+  border: 2px solid var(--outline);
+  background: var(--gold);
+  color: var(--bg);
+}
+.score-total {
+  font-weight: 700;
+  color: var(--ink);
+}
+@media (max-width: 520px) {
+  .score-table {
+    font-size: 12px;
+  }
+  .score-table th,
+  .score-table td {
+    padding-inline: 4px;
+  }
+  .score-face {
+    display: none;
+  }
 }
 .end-players {
   margin: 0 0 16px;

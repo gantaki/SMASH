@@ -26,6 +26,7 @@ import {
 import { layoutIdOf, layoutObstacles, layoutRifts, layoutShards, type LayoutId } from "./surfaces.ts";
 import { arenaShape, spawnsOf, wallReach } from "./floor.ts";
 import type { Vec2 } from "./math.ts";
+import { createStats, type MatchStats } from "./stats.ts";
 
 export type Phase = "countdown" | "fight" | "roundEnd" | "matchEnd";
 export type MatchMode = "duel" | "training";
@@ -519,6 +520,8 @@ export interface MatchState {
   wells: GravityWell[];
   /** Bot scratch data, by player slot. */
   bots: BotState[];
+  /** The match score, counted from every tick's events (stats.ts). */
+  stats: MatchStats;
   /**
    * `lab`: the mechanics lab layout is on (training only; always false in a match). `freeCooldowns`: every button but the
    * basic attack is ready again at the start of every tick (the basic attack keeps its cooldown and its drum);
@@ -735,6 +738,7 @@ export function createMatch(config: MatchConfig): MatchState {
     arenas: [],
     wells: [],
     bots: config.players.map(() => newBotState()),
+    stats: createStats({ units }),
     training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab, freeCooldowns: false, freeEnergy: false },
     nextId: id + 1,
     rng: config.seed >>> 0,

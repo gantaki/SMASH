@@ -57,8 +57,8 @@ export type SimEvent =
       fromZ?: number;
     }
   | { t: "meleeHit"; source: number; target: number; abilityId: string; empowered: boolean }
-  /** A status was put on (or a stronger / longer one replaced it). */
-  | { t: "status"; unit: number; status: StatusKind; duration: number }
+  /** A status was put on (or a stronger / longer one replaced it). `source`: champion credited with it, or -1. */
+  | { t: "status"; unit: number; status: StatusKind; duration: number; source: number }
   /** A status came off: its time ran out, it was used up (a counter, an empowered strike), broken (a shield) or cleansed. */
   | { t: "statusEnd"; unit: number; status: StatusId; reason: StatusEndReason }
   /** Health restored (regen). `source`: champion credited, or -1. */

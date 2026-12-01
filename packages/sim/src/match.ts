@@ -15,6 +15,7 @@ import { createRng } from "./rng.ts";
 import { updateBumpers, updatePortalsAndPads, updateSurfaces, layoutIdOf, layoutObstacles } from "./surfaces.ts";
 import { buildObstacles, emptyInput, magazineOf, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
 import { hasStatus, removeStatus } from "./status.ts";
+import { recordStats } from "./stats.ts";
 import { TICK_DT } from "./tick.ts";
 import { collide, updateChampion } from "./units.ts";
 
@@ -194,6 +195,7 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
     if (!standing[0] && !standing[1]) endRound(ctx, -1);
     else if (!standing[0] || !standing[1]) endRound(ctx, standing[0] ? 0 : 1);
   }
+  if (state.config.mode !== "training") recordStats(state, ctx.events);
 
   state.rng = ctx.rng.state();
   return ctx.events;

@@ -1,0 +1,29 @@
+// The match score: a short summary shown when a match ends, to name the MVP and compare who played well
+// (GAME_DESIGN §2 "Match score"). Counted by packages/sim/src/stats.ts.
+
+import type { StatusId } from "./statuses.ts";
+
+export const score = {
+  /** Points per damage dealt to enemy champions (what got through and what a shield took). */
+  perDamage: 1,
+  /** Points per protection: health healed on yourself or an ally, and damage your shields and guards took off them. */
+  perProtection: 1,
+  /** Points per second of control (weighted by `control` below) put on enemy champions. */
+  perControlSecond: 20,
+  /** Points per kill (the last enemy champion to have hurt the one who died). */
+  perKill: 50,
+  /**
+   * How much a second of each control status counts. Hard control (nothing can be done) is a full second; control
+   * that leaves some actions open counts for less. Every status of category "control" has a weight (content.test.ts).
+   */
+  control: {
+    stun: 1,
+    sleep: 1,
+    fear: 1,
+    silence: 1,
+    root: 0.6,
+    ground: 0.6,
+    disarm: 0.6,
+    slow: 0.3,
+  } satisfies Partial<Record<StatusId, number>> as Partial<Record<StatusId, number>>,
+};

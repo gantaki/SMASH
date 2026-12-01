@@ -406,7 +406,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   brace(ctx, u, a, slot) {
     u.brace = { slot, time: a.duration };
     u.mvx = u.mvz = 0;
-    ctx.events.push({ t: "status", unit: u.id, status: "brace", duration: a.duration });
+    ctx.events.push({ t: "status", unit: u.id, status: "brace", duration: a.duration, source: u.id });
   },
 
   ring(ctx, u, a) {

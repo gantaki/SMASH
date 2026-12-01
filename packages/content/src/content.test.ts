@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, BLURB_MAX_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, surfaces, type Ability, type OnHit, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, BLURB_MAX_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, score, surfaces, type Ability, type OnHit, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -510,5 +510,16 @@ describe("arena", () => {
       const helpless = !!def.blocks.abilities && !!def.blocks.basic && def.category === "control" && (!!def.blocks.move || !!def.walks);
       expect(def.rank === STATUSES.stun.rank, id).toBe(helpless);
     }
+  });
+});
+
+describe("match score", () => {
+  it("weighs every control status, and only control", () => {
+    for (const id of STATUS_IDS) {
+      const w = score.control[id];
+      if (STATUSES[id].category === "control") expect(w, `${id} needs a weight`).toBeGreaterThan(0);
+      else expect(w, `${id} is not control`).toBeUndefined();
+    }
+    for (const w of Object.values(score.control)) expect(w).toBeLessThanOrEqual(1);
   });
 });

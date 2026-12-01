@@ -11,10 +11,12 @@ import {
   createTickClock,
   emptyInput,
   step,
+  summarizeMatch,
   trainingCommand,
   type MatchState,
   type PlayerInput,
   type SimEvent,
+  type SummaryRow,
   type TrainingCommand,
   teamOfSlot,
 } from "@smash/sim";
@@ -61,6 +63,13 @@ export interface TrainingStats {
   freeEnergy: boolean;
 }
 
+/** The match score as the end screen shows it (GAME_DESIGN §2 "Match score"). */
+export interface MatchSummary {
+  rows: SummaryRow[];
+  viewerSlot: number;
+  viewerTeam: 0 | 1;
+}
+
 export interface GameOptions {
   mode: GameMode;
   champion: string;
@@ -78,7 +87,8 @@ export interface GameOptions {
   /** The champions' voice lines; shared with the menu, so that a match starting cuts the menu's line. */
   voice: VoiceDirector;
   online?: OnlineGameOptions;
-  onMatchEnd?: (won: boolean, score: [number, number]) => void;
+  /** `summary`: the match score, one row a champion, and which one is the viewer's. */
+  onMatchEnd?: (won: boolean, score: [number, number], summary: MatchSummary) => void;
   onPause?: (paused: boolean) => void;
   onTrainingStats?: (s: TrainingStats) => void;
 }
@@ -227,7 +237,7 @@ export class Game {
           this.state = this.guestSession!.state;
           this.deathSlow.observe(this.state.units);
           this.view.correct(before, this.state);
-          this.track(res.events);
+          this.track(res.events, res.authState);
           if (this.killcamEnabled && res.events.some((e) => e.t === "roundEnd")) {
             // The tick that decides a round is shown by the kill cam replay, which the host sends next.
             // (If the replay is already playing, it shows these events itself.)
@@ -438,12 +448,12 @@ export class Game {
     if (down & MMB_BIT) this.presses.push({ slot: "companion", ex: shift });
   }
 
-  private track(events: SimEvent[]): void {
+  private track(events: SimEvent[], auth: MatchState = this.state): void {
     const dummy = championOfSlot(this.state, 1);
     for (const e of events) {
       if (e.t === "matchEnd") {
         this.opts.audio.stopMusic(this);
-        this.opts.onMatchEnd?.(e.winner === this.viewerTeam, e.score);
+        this.opts.onMatchEnd?.(e.winner === this.viewerTeam, e.score, { rows: summarizeMatch(auth), viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
       }
       if (this.opts.mode === "training" && e.t === "damage" && e.target === dummy.id) {
         this.hits.push({ t: this.time, amount: e.amount + e.absorbed });
@@ -588,7 +598,7 @@ export class Game {
     }
     // The demo behind the menu loops forever.
     if (this.opts.mode === "demo" && this.state.phase === "matchEnd") {
-      this.opts.onMatchEnd?.(false, [0, 0]);
+      this.opts.onMatchEnd?.(false, [0, 0], { rows: [], viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
       return;
     }
     const me = championOfSlot(this.state, this.viewerSlot);

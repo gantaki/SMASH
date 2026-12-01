@@ -1,4 +1,5 @@
-import { getChampion, playableChampions, type BotDifficulty, type ChampionId } from "@smash/content";
+import { getChampion, playableChampions, score as scoreRules, type BotDifficulty, type ChampionId } from "@smash/content";
+import type { MatchSummary } from "../game/Game.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
 import { TILES } from "./art.ts";
 import { CHAMPION_EMBLEMS } from "./icons.ts";
@@ -9,6 +10,8 @@ const DIFFICULTY_NAMES: Record<BotDifficulty, string> = { easy: "easy", normal: 
 export interface EndScreenProps {
   won: boolean;
   score: [number, number];
+  /** The match score, one row a champion. */
+  summary: MatchSummary;
   mode: PlayMode;
   difficulty: BotDifficulty;
   champion: ChampionId;
@@ -26,6 +29,7 @@ export interface EndScreenProps {
 export function EndScreen({
   won,
   score,
+  summary,
   mode,
   difficulty,
   champion,
@@ -58,6 +62,8 @@ export function EndScreen({
         <p className="sub">
           Score {score[0]} : {score[1]} · {modeLabel}
         </p>
+
+        <ScoreTable summary={summary} />
 
         {onlineRole && online.status !== "connected" && <p className="keys warn">The {peer} left the room.</p>}
 
@@ -145,5 +151,52 @@ export function EndScreen({
         {onlineConnected && online.rematchState.mine && <p className="play-note end-note">Waiting for the {peer} to confirm…</p>}
       </div>
     </div>
+  );
+}
+
+/** The match score: one compact row a champion, the viewer's team first, the MVP marked (GAME_DESIGN §2 "Match score"). */
+function ScoreTable({ summary }: { summary: MatchSummary }) {
+  const { rows, viewerSlot, viewerTeam } = summary;
+  if (!rows.length) return null;
+  const ordered = [...rows.filter((r) => r.team === viewerTeam), ...rows.filter((r) => r.team !== viewerTeam)];
+  return (
+    <table className="score-table">
+      <thead>
+        <tr>
+          <th>Player</th>
+          <th title="Kills / deaths">K/D</th>
+          <th title="Damage dealt to enemy champions">Damage</th>
+          <th title="Healing on yourself and allies, and damage your shields took off them">Protection</th>
+          <th title="Seconds of control on enemies; a slow counts for less than a stun">Control</th>
+          <th title={`Damage + protection + ${scoreRules.perControlSecond} a second of control + ${scoreRules.perKill} a kill`}>Score</th>
+        </tr>
+      </thead>
+      <tbody>
+        {ordered.map((r) => {
+          const ch = getChampion(r.champion);
+          const tile = TILES[r.champion];
+          const side = r.team === viewerTeam ? "ally" : "enemy";
+          return (
+            <tr key={r.unit} className={`${side}${r.slot === viewerSlot ? " me" : ""}`} style={{ "--c": ch.color } as React.CSSProperties}>
+              <td>
+                <span className="score-who">
+                  <span className="score-face">{tile ? <img src={tile} alt="" draggable={false} /> : null}</span>
+                  {ch.name}
+                  {r.slot === viewerSlot && <i>you</i>}
+                  {r.mvp && <b className="mvp">MVP</b>}
+                </span>
+              </td>
+              <td>
+                {r.kills}/{r.deaths}
+              </td>
+              <td>{Math.round(r.damage)}</td>
+              <td>{Math.round(r.protection)}</td>
+              <td>{r.control.toFixed(1)} s</td>
+              <td className="score-total">{r.score}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
   );
 }
