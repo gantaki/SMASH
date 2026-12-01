@@ -1229,14 +1229,33 @@ export interface CaromRules {
   balls: Record<BallWeight, BallSpec>;
 }
 
-/** Runtime multipliers for feel tuning (training mode panel). 1 everywhere in real matches. */
+/**
+ * Live feel tuning on the training range (its panel): multipliers on content data, and a few rules set outright.
+ * `defaultTuning` everywhere in real matches.
+ */
 export interface Tuning {
+  /** Multiplies every champion's run speed (and a companion's). */
   moveSpeed: number;
+  /** Multiplies every projectile's speed. */
   projectileSpeed: number;
+  /** Multiplies every wind-up. */
   castTime: number;
+  /** Multiplies every cooldown. */
   cooldown: number;
+  /** Seconds to reach full speed, and to stop (rules.movement). */
   accelTime: number;
   decelTime: number;
+  /** How fast a champion turns to the cursor, walking and winding up (rules.movement), per second. */
+  turnRate: number;
+  castTurnRate: number;
+  /** Seconds a press waits for its button (rules.inputBuffer). */
+  inputBuffer: number;
+  /** Multiplies all damage dealt. */
+  damage: number;
+  /** Multiplies the distance of every shove (not a charge's carry, which keeps pace with the charge). */
+  knockback: number;
+  /** Multiplies a slam's stun. */
+  slamStun: number;
 }
 
 export type BotDifficulty = "easy" | "normal" | "hard";
