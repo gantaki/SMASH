@@ -19,7 +19,7 @@ type Screen = "menu" | "game" | "end";
 const LEAVE_MS = 650;
 /** Who says the champion select's lines, for the voice director. */
 const MENU_SPEAKER = "menu";
-const EMPTY_STATS: TrainingStats = { dps: 0, lastHit: 0, total: 0, dummyMoves: false, suddenDeath: false, lab: false };
+const EMPTY_STATS: TrainingStats = { dps: 0, lastHit: 0, total: 0, dummyMoves: false, suddenDeath: false, lab: false, freeCooldowns: false, freeEnergy: false };
 
 const defaultChampion = (): ChampionId => {
   const id = playableChampions[0]!.id;
@@ -50,6 +50,8 @@ export function App() {
   // restart, another champion). Applied to every training match; never to any other.
   const [tuning, setTuning] = useState<Tuning>(() => ({ ...defaultTuning }));
   const [feel, setFeel] = useState<ViewFeel>(() => ({ ...DEFAULT_FEEL }));
+  // The range's free buttons and energy, as last switched: the next training match starts with them the same way.
+  const freeRange = useRef({ freeCooldowns: false, freeEnergy: false });
   // Bumping the run number gives the next match a fresh canvas (and WebGL context).
   const [run, setRun] = useState(0);
   // A champion swap is a cross-fade, not a cut: the old demo fight keeps playing on its own canvas, laid over the new
@@ -179,14 +181,21 @@ export function App() {
         }
       },
       onPause: setPaused,
-      onTrainingStats: setStats,
+      onTrainingStats: (s) => {
+        if (game.current === g) freeRange.current = { freeCooldowns: s.freeCooldowns, freeEnergy: s.freeEnergy };
+        setStats(s);
+      },
     });
     g.setPing(online.pingMs);
+    // Read before anything is applied: every command reports the new match's stats, which would overwrite it.
+    const free = freeRange.current;
+    game.current = g;
     if (gameMode === "training") {
       g.setTuning(tuning);
       g.setFeel(feel);
+      if (free.freeCooldowns) g.command({ t: "toggleFreeCooldowns" });
+      if (free.freeEnergy) g.command({ t: "toggleFreeEnergy" });
     }
-    game.current = g;
     // Handle for Playwright smoke tests and console debugging.
     if (import.meta.env.DEV) (window as unknown as { __smash?: Game }).__smash = g;
     return () => {

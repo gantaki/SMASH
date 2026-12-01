@@ -113,8 +113,8 @@ const LAB_OBJECTS = [
 ];
 
 const COMMANDS: { key: number; label: string; hint: string; cmd: TrainingCommand["t"]; on?: (s: TrainingStats) => boolean }[] = [
-  { key: 1, label: "Cooldowns", hint: "Reset every cooldown", cmd: "resetCooldowns" },
-  { key: 2, label: "Energy", hint: "Fill the energy bar", cmd: "fillEnergy" },
+  { key: 1, label: "No CD", hint: "Every button ready again right away (and a drum that never runs dry), on or off", cmd: "toggleFreeCooldowns", on: (s) => s.freeCooldowns },
+  { key: 2, label: "Full energy", hint: "The energy bar always full: ultimates and EX whenever you like, on or off", cmd: "toggleFreeEnergy", on: (s) => s.freeEnergy },
   { key: 3, label: "Strafe", hint: "The dummy walks from side to side", cmd: "toggleDummyMove", on: (s) => s.dummyMoves },
   { key: 4, label: "Death zone", hint: "The sudden death zone, on or off", cmd: "toggleSuddenDeath", on: (s) => s.suddenDeath },
   { key: 5, label: "Reset arena", hint: "Put the arena back as it was: crates, barrels, walls", cmd: "resetArena" },

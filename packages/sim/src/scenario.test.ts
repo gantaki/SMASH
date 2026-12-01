@@ -1713,6 +1713,30 @@ describe("training mode", () => {
     expect(duel.a.energy).toBeLessThan(rules.energy.max);
   });
 
+  it("the range can make buttons and energy free: no cooldown, a full bar, until it is switched off", () => {
+    const s = scene("pyra", "dummy", { mode: "training" });
+    trainingCommand(s.state, { t: "toggleFreeCooldowns" });
+    trainingCommand(s.state, { t: "toggleFreeEnergy" });
+    s.a.energy = 0;
+    place(s.a, 0, 10);
+    s.press(0, "secondary", 0, 2);
+    s.run(1);
+    // Fired, yet ready again, and the energy it would have cost or lacked is back.
+    expect(of(s.events, "castStart").filter((e) => e.unit === s.a.id && e.slot === "secondary")).toHaveLength(1);
+    expect(s.a.cooldowns.secondary).toBe(0);
+    expect(s.a.energy).toBe(rules.energy.max);
+    s.press(0, "ultimate", 0, 2);
+    s.run(0.1);
+    expect(s.a.energy).toBe(rules.energy.max);
+    // It outlives an arena reset, and is off again when toggled.
+    trainingCommand(s.state, { t: "resetArena" });
+    expect(s.state.training.freeCooldowns).toBe(true);
+    trainingCommand(s.state, { t: "toggleFreeCooldowns" });
+    s.press(0, "secondary", 0, 2);
+    s.run(1);
+    expect(s.a.cooldowns.secondary).toBeGreaterThan(0);
+  });
+
   it("the range's combat tuning scales damage and shoves", () => {
     const ebb = lune.abilities.secondary!;
     if (ebb.kind !== "projectile" || !ebb.onHit.knockback) throw new Error("expected a shove shot");

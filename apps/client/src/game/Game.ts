@@ -56,6 +56,9 @@ export interface TrainingStats {
   suddenDeath: boolean;
   /** The mechanics lab layout is on. */
   lab: boolean;
+  /** Buttons with no cooldown, and an energy bar always full. */
+  freeCooldowns: boolean;
+  freeEnergy: boolean;
 }
 
 export interface GameOptions {
@@ -83,8 +86,8 @@ export interface GameOptions {
 const KEY_SLOTS: Record<string, AbilitySlot> = { Space: "mobility", KeyQ: "q", KeyE: "companion", KeyR: "ultimate" };
 const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 const TRAINING_KEYS: Record<string, TrainingCommand> = {
-  Digit1: { t: "resetCooldowns" },
-  Digit2: { t: "fillEnergy" },
+  Digit1: { t: "toggleFreeCooldowns" },
+  Digit2: { t: "toggleFreeEnergy" },
   Digit3: { t: "toggleDummyMove" },
   Digit4: { t: "toggleSuddenDeath" },
   Digit5: { t: "resetArena" },
@@ -454,6 +457,8 @@ export class Game {
       dummyMoves: this.state.training.dummyMoves,
       suddenDeath: this.state.suddenDeath.active,
       lab: this.state.training.lab,
+      freeCooldowns: this.state.training.freeCooldowns,
+      freeEnergy: this.state.training.freeEnergy,
     });
   }
 

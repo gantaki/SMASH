@@ -14,7 +14,7 @@ import { updateGrounds, updateProjectiles, updateZones } from "./projectiles.ts"
 import { createRng } from "./rng.ts";
 import { updateBumpers, updatePortalsAndPads, updateSurfaces, layoutIdOf, layoutObstacles } from "./surfaces.ts";
 import { buildObstacles, emptyInput, magazineOf, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
-import { removeStatus } from "./status.ts";
+import { hasStatus, removeStatus } from "./status.ts";
 import { TICK_DT } from "./tick.ts";
 import { collide, updateChampion } from "./units.ts";
 
@@ -168,6 +168,14 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
 
   const champs = state.units.filter((u): u is ChampionUnit => u.kind === "champion");
   const before = state.units.map((u) => ({ x: u.x, z: u.z }));
+  // The range's free buttons and energy: ready before this tick's presses are tried.
+  if (state.config.mode === "training") {
+    for (const u of champs) {
+      if (u.dead) continue;
+      if (state.training.freeCooldowns) readyAgain(ctx, u);
+      if (state.training.freeEnergy) u.energy = rules.energy.max;
+    }
+  }
 
   for (const u of champs) {
     if (u.dead) continue;
@@ -216,12 +224,27 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
 export type TrainingCommand =
   | { t: "resetCooldowns" }
   | { t: "fillEnergy" }
+  /** Every button ready at every tick (no cooldowns, a drum that never runs dry), on or off. */
+  | { t: "toggleFreeCooldowns" }
+  /** The energy bar always full, on or off. */
+  | { t: "toggleFreeEnergy" }
   | { t: "toggleDummyMove" }
   | { t: "toggleSuddenDeath" }
   | { t: "resetArena" }
   /** Switches between the arena's own layout and the mechanics lab (surfaces, bumpers, barrels, portals, pads). */
   | { t: "toggleLab" }
   | { t: "setTuning"; tuning: Partial<Tuning> };
+
+/** Every button ready again, and a drum full and not being reloaded (the range's commands). */
+function readyAgain(ctx: Ctx, u: ChampionUnit): void {
+  for (const k of Object.keys(u.cooldowns) as AbilitySlot[]) u.cooldowns[k] = 0;
+  const mag = magazineOf(u.champion);
+  if (mag) {
+    u.ammo = mag.rounds;
+    u.ammoIdle = 0;
+    if (hasStatus(u, "reload")) removeStatus(ctx, u, "reload", "consumed");
+  }
+}
 
 /** Debug helpers for the practice range. Ignored outside training mode. */
 export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEvent[] {
@@ -230,19 +253,18 @@ export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEve
   const champs = state.units.filter((u): u is ChampionUnit => u.kind === "champion");
   switch (cmd.t) {
     case "resetCooldowns":
-      for (const u of champs) {
-        for (const k of Object.keys(u.cooldowns) as AbilitySlot[]) u.cooldowns[k] = 0;
-        // A drum is ready again as well: full, and not being reloaded.
-        const mag = magazineOf(u.champion);
-        if (mag) {
-          u.ammo = mag.rounds;
-          u.ammoIdle = 0;
-          removeStatus(ctx, u, "reload", "consumed");
-        }
-      }
+      for (const u of champs) readyAgain(ctx, u);
       break;
     case "fillEnergy":
       for (const u of champs) u.energy = rules.energy.max;
+      break;
+    case "toggleFreeCooldowns":
+      state.training.freeCooldowns = !state.training.freeCooldowns;
+      if (state.training.freeCooldowns) for (const u of champs) readyAgain(ctx, u);
+      break;
+    case "toggleFreeEnergy":
+      state.training.freeEnergy = !state.training.freeEnergy;
+      if (state.training.freeEnergy) for (const u of champs) u.energy = rules.energy.max;
       break;
     case "toggleDummyMove":
       state.training.dummyMoves = !state.training.dummyMoves;
@@ -258,10 +280,10 @@ export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEve
         state.obstacles = buildObstacles(layoutObstacles(layoutIdOf(state)), () => state.nextId++);
       }
       const tuning = state.tuning;
-      const dummyMoves = state.training.dummyMoves;
+      const { dummyMoves, freeCooldowns, freeEnergy } = state.training;
       startRound(state);
       state.tuning = tuning;
-      state.training.dummyMoves = dummyMoves;
+      Object.assign(state.training, { dummyMoves, freeCooldowns, freeEnergy });
       for (const u of state.units) if (u.kind === "companion") resetCompanion(u, champs.find((c) => c.id === u.owner)!, true);
       break;
     }
