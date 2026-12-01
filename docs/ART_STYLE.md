@@ -139,10 +139,12 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
 ### Screens
 
 - **Main menu**: logo, the champion tiles, the champion's role, name (title face), blurb, the kit row (no stats for
-  now); at the bottom one inked plate, the play bar, with the modes, arena, difficulty and the **Fight** button, every
-  control on it drawn like Fight (ink outline, the hard-edged highlight band, a solid ink shadow; umber idle, bone for
-  the picked mode, gold for a picked option, labels in Russo One capitals); the cutout portrait on the right over the
-  arena.
+  now); at the bottom the play bar, with no plate behind it: a row of mode tabs (the drawn icon beside the label;
+  bone for the picked one), the arena picker (one arena name between two round gold arrow buttons) beside the bots'
+  difficulty as skull pips (one, two, three skulls; the picked one a gold pill), and the wide **Fight** button. Every
+  control is drawn like the champion tiles and Fight: rounded, ink outline, the hard-edged highlight band, a solid ink
+  shadow, labels in Russo One capitals. The cutout portrait on the right over the arena. Chosen in December 2026 from
+  generated mockups; a plate behind the bar, torn-paper banners and brushed buttons were tried and left.
 - **Loading** (`ui/LoadingScreen.tsx`, the same markup in `index.html`): the arena floor from above, all but dark
   (`ui/loading-bg.webp`), the logo in the middle, and the logo's own fire swoosh is the progress bar: the letters
   (`ui/logo-plain.webp`) over the swoosh alone (`ui/logo-swoosh.webp`, the same 760 × 347 canvas), drawn dark where it

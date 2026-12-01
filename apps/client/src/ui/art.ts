@@ -46,8 +46,8 @@ export const LOADING_ART = {
 
 /** Play mode → drawn icon for the menu's mode buttons. */
 export const MODE_ART: Record<"duel" | "duel2" | "online" | "training", string> = {
-  duel: "/art/ui/mode-duel.webp",
-  // 2v2 shares the crossed swords until it has an icon of its own.
+  // A clockwork gladiator, the bot you fight; 2v2 has the crossed swords.
+  duel: "/art/ui/mode-bot.webp",
   duel2: "/art/ui/mode-duel.webp",
   online: "/art/ui/mode-online.webp",
   training: "/art/ui/mode-training.webp",

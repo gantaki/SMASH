@@ -9,7 +9,7 @@ for anything not listed there.
 | Portrait | `portraits/<championId>.webp` | 1024×1536, transparent background, waist-up cutout cropped by the bottom edge only |
 | Select tile | `tiles/<championId>.webp` | 512×512, opaque, head-and-shoulders close-up on the palette's background |
 | Ability icon | `abilities/<iconId>.webp` | 192×192, opaque, shown at 52–72 px |
-| Interface icon | `ui/<name>.webp` | 160×160, transparent, trimmed to the object (the three `mode-*` icons of the play bar) |
+| Interface icon | `ui/<name>.webp` | 160×160, transparent, trimmed to the object (the `mode-*` icons of the play bar) |
 
 `<iconId>` is the ability's `icon` field in `packages/content`, so two abilities that share an icon id share the art.
 
@@ -33,6 +33,14 @@ with references attached:
 
 A reference of another champion carries that champion's palette with it, so the prompt always states the new
 champion's palette as strict and names what is forbidden ("no fire, no orange, no red").
+
+## Mode icons
+
+`ui/mode-bot.webp` (Vs bot: a clockwork gladiator's head, brass and iron, amber eyes, a wind-up key) was generated
+through `/v1/images/edits` with the other three mode icons side by side as the style reference, `background:
+transparent`, "Draw ONE new icon in exactly the same hand-inked style … Exactly one object, centred, large, nothing
+around it". Alpha below 16/255 set to zero, trimmed, fitted into 160×160, WebP quality 90. 2v2 keeps the crossed
+swords (`mode-duel.webp`).
 
 ## Logo
 

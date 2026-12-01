@@ -69,6 +69,39 @@ export function AbilityIcon({ icon }: { icon: string }) {
   return art ? <img src={art} alt="" draggable={false} /> : <svg viewBox="0 0 24 24" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ABILITY_ICONS[icon] ?? "" }} />;
 }
 
+/** A skull pip of the difficulty picker, drawn in ink like the rest of the bar. */
+function Skull() {
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d="M8 1.5C4.4 1.5 2 4 2 7c0 1.8.8 3 2 3.7V13c0 .6.4 1 1 1h6c.6 0 1-.4 1-1v-2.3c1.2-.7 2-1.9 2-3.7 0-3-2.4-5.5-6-5.5z" fill="#f7ebd9" stroke="#0b0705" strokeWidth="1.4" />
+      <circle cx="5.7" cy="7.4" r="1.5" fill="#0b0705" />
+      <circle cx="10.3" cy="7.4" r="1.5" fill="#0b0705" />
+      <path d="M7.4 10.6h1.2M6.5 12v2M9.5 12v2" stroke="#0b0705" strokeWidth="1.1" />
+    </svg>
+  );
+}
+
+/** One arena at a time with an arrow button at each end; the list wraps round. The arena's description is its tooltip. */
+function ArenaPicker({ arena, onArena }: { arena: ArenaId; onArena(id: ArenaId): void }) {
+  const i = ARENA_IDS.indexOf(arena);
+  const step = (d: number) => onArena(ARENA_IDS[(i + d + ARENA_IDS.length) % ARENA_IDS.length]!);
+  return (
+    <div className="arena-pick" role="group" aria-label="Arena" title={arenas[arena].description}>
+      <button aria-label="Previous arena" onClick={() => step(-1)}>
+        <svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M8.5 1.5v9L2 6z" />
+        </svg>
+      </button>
+      <span aria-live="polite">{arenas[arena].name}</span>
+      <button aria-label="Next arena" onClick={() => step(1)}>
+        <svg viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M3.5 1.5v9L10 6z" />
+        </svg>
+      </button>
+    </div>
+  );
+}
+
 /** The champion that was shown before the current one, for as long as its portrait takes to fade out. */
 function usePrevious(id: ChampionId): ChampionId | null {
   const [prev, setPrev] = useState<ChampionId | null>(null);
@@ -98,6 +131,7 @@ export function Menu(p: Props) {
   const base = c.abilities[slot] ?? c.abilities.primary;
   const shown = shift && base?.ex ? base.ex : base;
   const portrait = PORTRAITS[c.id];
+  const bots = p.mode === "duel" || p.mode === "duel2";
   const leaving = prev ? PORTRAITS[prev] : undefined;
 
   return (
@@ -204,28 +238,26 @@ export function Menu(p: Props) {
             ))}
           </div>
 
-          {/* Online, the host's pick is the one played. */}
-          <div className="levels arenas" role="group" aria-label="Arena">
-            {ARENA_IDS.map((id) => (
-              <button key={id} aria-pressed={p.arena === id} title={arenas[id].description} onClick={() => p.onArena(id)}>
-                {arenas[id].name}
-              </button>
-            ))}
-          </div>
-
-          {(p.mode === "duel" || p.mode === "duel2") && (
-            <div className="playbar-row">
-              <div className="levels" role="group" aria-label="Bot difficulty">
-                {BOT_DIFFICULTIES.map((d) => (
-                  <button key={d} aria-pressed={p.difficulty === d} onClick={() => p.onDifficulty(d)}>
-                    {DIFFICULTY_LABELS[d]}
+          {/* The arena (online, the host's pick is the one played), and beside it the bots' difficulty. */}
+          <div className="playbar-pick" style={bots ? undefined : { gridTemplateColumns: "minmax(0, 1fr)" }}>
+            <ArenaPicker arena={p.arena} onArena={p.onArena} />
+            {bots && (
+              <div className="pips" role="group" aria-label="Bot difficulty">
+                {BOT_DIFFICULTIES.map((d, i) => (
+                  <button key={d} aria-pressed={p.difficulty === d} aria-label={DIFFICULTY_LABELS[d]} title={DIFFICULTY_LABELS[d]} onClick={() => p.onDifficulty(d)}>
+                    {Array.from({ length: i + 1 }, (_, k) => (
+                      <Skull key={k} />
+                    ))}
                   </button>
                 ))}
               </div>
-              <button className="go big" onClick={p.onStart}>
-                Fight
-              </button>
-            </div>
+            )}
+          </div>
+
+          {bots && (
+            <button className="go big" onClick={p.onStart}>
+              Fight
+            </button>
           )}
 
           {p.mode === "online" && (
