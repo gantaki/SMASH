@@ -42,6 +42,14 @@ champion's palette as strict and names what is forbidden ("no fire, no orange, n
 fire-orange (#ff7a2b) brush swoosh underlining the word". Alpha below 16/255 set to zero, cropped to the letters,
 760 px wide, WebP quality 90.
 
+The loading screen cuts the logo in two by colour (`docs/ART_STYLE.md` §7, Loading): `ui/logo-plain.webp`, the letters
+with the orange swoosh, its outline and its shadow taken out, and `ui/logo-swoosh.webp`, exactly what was taken out, on
+the same canvas, so that the two laid over each other are the logo. Cut from `logo.webp`: orange pixels, grown by
+16 px (and 10 px further down for the shadow), minus everything within 5 px of the bone letters. Its background,
+`ui/loading-bg.webp`, was generated through `/v1/images/edits` from the chosen loading mockup: "Draw ONLY its
+background, with nothing on top: the dark arena floor seen from above, its stone rings, flagstones and the ring of
+carved runes … No text, no letters, no logo. Darker toward the edges." WebP quality 72.
+
 ## Prompts
 
 Style line, used in every prompt:

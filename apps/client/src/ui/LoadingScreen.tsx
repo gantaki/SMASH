@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { LOGO } from "./art.ts";
-import { LOADING_FADE_S, LOADING_FONTS, loadingAssets, loadingDone, loadingProgress } from "./loading.ts";
+import { LOADING_ART } from "./art.ts";
+import { LOADING_FADE_S, LOADING_FONTS, loadingAssets, loadingDone, loadingProgress, loadingTips } from "./loading.ts";
+import { RichText } from "./RichText.tsx";
 
 /** Resolves when the image is in the browser's cache and decoded, or failed: a missing file must not hold the screen. */
 function loadImage(src: string): Promise<void> {
@@ -30,6 +31,11 @@ export function LoadingScreen({ champion, onDone }: { champion: string; onDone()
   const [loaded, setLoaded] = useState(0);
   const [elapsed, setElapsed] = useState(() => performance.now() / 1000);
   const [{ images, audio }] = useState(() => loadingAssets(champion));
+  // Presentation-only randomness: a different tip on each load.
+  const [tip] = useState(() => {
+    const tips = loadingTips();
+    return tips[Math.floor(Math.random() * tips.length)]!;
+  });
   const total = images.length + audio.length + LOADING_FONTS.length;
   const done = loadingDone(elapsed, loaded, total);
 
@@ -53,11 +59,15 @@ export function LoadingScreen({ champion, onDone }: { champion: string; onDone()
   const progress = loadingProgress(elapsed, loaded, total);
   return (
     <div className={done ? "loading out" : "loading"} role="progressbar" aria-label="Loading" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
-      <img className="loading-logo" src={LOGO} alt="SMASH" draggable={false} />
-      <div className="loading-bar">
-        <i style={{ width: `${progress * 100}%` }} />
+      <div className="loading-logo">
+        <img className="loading-swoosh track" src={LOADING_ART.swoosh} alt="" draggable={false} />
+        <img className="loading-swoosh fill" src={LOADING_ART.swoosh} alt="" draggable={false} style={{ "--p": progress } as React.CSSProperties} />
+        <img src={LOADING_ART.word} alt="SMASH" draggable={false} />
       </div>
       <p className="loading-label">Loading</p>
+      <p className="loading-tip">
+        <RichText text={tip} />
+      </p>
     </div>
   );
 }

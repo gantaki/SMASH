@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { LOADING_MAX_S, LOADING_MIN_S, loadingAssets, loadingDone, loadingProgress } from "./loading.ts";
+import { parseRich } from "@smash/content";
+import { LOADING_MAX_S, LOADING_MIN_S, loadingAssets, loadingDone, loadingProgress, loadingTips } from "./loading.ts";
 import { LOGO, PORTRAITS, TILES } from "./art.ts";
 
 describe("loading screen", () => {
@@ -29,5 +30,15 @@ describe("loading screen", () => {
     expect(images).toContain(PORTRAITS.pyra);
     expect(images).not.toContain(PORTRAITS.grakk);
     expect(audio).toEqual(["/music/main_menu.ogg"]);
+  });
+
+  it("has tips that are one short line each, with every number filled in", () => {
+    const tips = loadingTips();
+    expect(tips.length).toBeGreaterThan(3);
+    for (const t of tips) {
+      expect(t).not.toMatch(/undefined|NaN/);
+      expect(() => parseRich(t)).not.toThrow();
+      expect(t.length, t).toBeLessThanOrEqual(110);
+    }
   });
 });

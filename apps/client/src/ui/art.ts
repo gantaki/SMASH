@@ -34,6 +34,16 @@ export const TILES: Record<string, string> = index("tiles", PORTRAIT_IDS);
 /** The game's brushed wordmark (ART_STYLE §7). */
 export const LOGO = "/art/ui/logo.webp";
 
+/**
+ * The loading screen's pictures (also linked from index.html, which draws the screen before the script arrives): the
+ * logo without its swoosh, the swoosh alone on the same canvas (the bar), and the dark arena floor behind them.
+ */
+export const LOADING_ART = {
+  word: "/art/ui/logo-plain.webp",
+  swoosh: "/art/ui/logo-swoosh.webp",
+  background: "/art/ui/loading-bg.webp",
+} as const;
+
 /** Play mode → drawn icon for the menu's mode buttons. */
 export const MODE_ART: Record<"duel" | "duel2" | "online" | "training", string> = {
   duel: "/art/ui/mode-duel.webp",

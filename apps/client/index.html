@@ -6,8 +6,10 @@
     <title>SMASH: arena brawler</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <!-- The loading screen's logo: fetched with the page, not after the script. -->
-    <link rel="preload" as="image" href="/art/ui/logo.webp" />
+    <!-- The loading screen's pictures: fetched with the page, not after the script. -->
+    <link rel="preload" as="image" href="/art/ui/logo-plain.webp" />
+    <link rel="preload" as="image" href="/art/ui/logo-swoosh.webp" />
+    <link rel="preload" as="image" href="/art/ui/loading-bg.webp" />
     <link href="https://fonts.googleapis.com/css2?family=Knewave&family=Russo+One&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <!--
       The loading screen (ui/LoadingScreen.tsx renders the same markup and takes it over). Its styles live here and not
@@ -21,6 +23,7 @@
         height: 100%;
         background: #160e0a;
       }
+      /* The arena floor from above, all but dark; the logo in the middle, and its own fire swoosh is the bar. */
       .loading {
         position: fixed;
         inset: 0;
@@ -29,10 +32,13 @@
         flex-direction: column;
         align-items: center;
         justify-content: center;
-        gap: clamp(20px, 4vh, 40px);
+        gap: clamp(14px, 3vh, 28px);
         padding: 24px;
         box-sizing: border-box;
-        background: radial-gradient(ellipse at 50% 42%, #2a1a11 0%, #160e0a 55%, #0c0705 100%);
+        background:
+          radial-gradient(ellipse at 50% 45%, rgba(22, 14, 10, 0.2) 0%, rgba(12, 7, 4, 0.85) 75%),
+          url("/art/ui/loading-bg.webp") center / cover,
+          #160e0a;
       }
       .loading.out {
         pointer-events: none;
@@ -43,45 +49,65 @@
           opacity: 0;
         }
       }
+      /* The logo in three layers on one 760 × 347 canvas: the swoosh unpainted, the swoosh painted up to the progress,
+         and the letters over both. At 100 % it is the logo of the menu. */
       .loading-logo {
-        display: block;
-        width: min(640px, 76vw);
+        position: relative;
+        width: min(540px, 70vw);
         aspect-ratio: 760 / 347;
-        height: auto;
       }
-      /* An ink outline round a bone frame, an umber groove, a solid ink shadow; the fill is fire with Fight's hard band. */
-      .loading-bar {
-        box-sizing: border-box;
-        width: min(520px, 80vw);
-        height: 32px;
-        padding: 5px;
-        border-radius: 16px;
-        border: 2.5px solid #0b0705;
-        background: #2b1a11;
-        box-shadow:
-          inset 0 0 0 4px #f7ebd9,
-          0 5px 0 #0b0705;
-      }
-      .loading-bar i {
-        display: block;
+      .loading-logo img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
         height: 100%;
-        border-radius: 9px;
-        background: linear-gradient(#ffb066 0, #ffb066 46%, #ff8a3a 46%);
-        transition: width 0.25s ease-out;
+      }
+      .loading-swoosh.track {
+        filter: brightness(0.32);
+        opacity: 0.75;
+      }
+      /* --p is the progress, 0..1; the swoosh runs from 14.5 % to 87 % of the canvas's width. */
+      .loading-swoosh.fill {
+        clip-path: inset(0 calc(85.5% - var(--p, 0) * 72.5%) 0 0);
+        transition: clip-path 0.25s ease-out;
       }
       .loading-label {
         margin: 0;
-        font: 400 15px/1 "Russo One", sans-serif;
-        letter-spacing: 0.45em;
-        text-indent: 0.45em;
+        font: 400 22px/1 "Russo One", sans-serif;
+        letter-spacing: 0.14em;
+        text-indent: 0.14em;
         text-transform: uppercase;
         color: #f7ebd9;
+        text-shadow: 0 3px 0 #0b0705;
+      }
+      .loading-tip {
+        position: absolute;
+        left: 24px;
+        right: 24px;
+        bottom: clamp(20px, 6vh, 56px);
+        margin: 0;
+        text-align: center;
+        font: 400 15px/1.4 Rubik, sans-serif;
+        color: #e3d2ba;
         text-shadow: 0 2px 0 #0b0705;
+        animation: loading-tip-in 0.4s ease-out both;
+      }
+      .loading-tip b {
+        font-weight: 600;
+        color: #ffc93c;
+      }
+      @keyframes loading-tip-in {
+        from {
+          opacity: 0;
+        }
       }
       @media (prefers-reduced-motion: reduce) {
         .loading.out {
           animation: none;
           opacity: 0;
+        }
+        .loading-tip {
+          animation: none;
         }
       }
     </style>
@@ -89,8 +115,11 @@
   <body>
     <div id="root">
       <div class="loading" role="progressbar" aria-label="Loading">
-        <img class="loading-logo" src="/art/ui/logo.webp" alt="SMASH" draggable="false" />
-        <div class="loading-bar"><i style="width: 0"></i></div>
+        <div class="loading-logo">
+          <img class="loading-swoosh track" src="/art/ui/logo-swoosh.webp" alt="" draggable="false" />
+          <img class="loading-swoosh fill" src="/art/ui/logo-swoosh.webp" alt="" draggable="false" />
+          <img src="/art/ui/logo-plain.webp" alt="SMASH" draggable="false" />
+        </div>
         <p class="loading-label">Loading</p>
       </div>
     </div>
