@@ -83,7 +83,7 @@ export const grakk: Champion = {
       kind: "counter",
       id: "grakk.counter",
       name: "Counter",
-      description: "A [counter] stance for {1 s}, at half speed. The next direct hit is blocked: the attacker within {8 m} takes {12 damage} and [stun] for {0.75 s}, and the *Hound* goes for them.",
+      description: "A [counter] stance for {1 s}. The next direct hit is blocked: the attacker within {8 m} takes {12 damage}, [stun] for {0.75 s} and the *Hound*; *Cleave* is [empowered] for {3 s}.",
       icon: "counter",
       cooldown: 9.5,
       duration: 1,

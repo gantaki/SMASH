@@ -218,10 +218,10 @@ function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
   applyStatus(ctx, t, { id: "empowered", duration: a.empowerDuration });
   if (!source.dead && Math.hypot(source.x - t.x, source.z - t.z) < a.punishRange) {
     applyOnHit(ctx, source, a.punish, t, t.x, t.z, { dot: true, blow: true });
+    // Its hunter, if out, is set on whoever struck the stance from within reach (the champion behind a companion's blow).
+    const attacker = source.kind === "companion" ? championById(ctx.state, source.owner) : source;
+    if (a.sendsCompanion && attacker && !attacker.dead) sicCompanion(ctx, t, attacker);
   }
-  // Its hunter, if out, is set on whoever struck the stance (the champion behind a companion's blow).
-  const attacker = source.kind === "companion" ? championById(ctx.state, source.owner) : source;
-  if (a.sendsCompanion && attacker && !attacker.dead) sicCompanion(ctx, t, attacker);
 }
 
 function companionDie(ctx: Ctx, c: CompanionUnit, credit: ChampionUnit | undefined): void {

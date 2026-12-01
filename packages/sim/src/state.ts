@@ -839,7 +839,7 @@ export function startRound(state: MatchState): void {
     resetCompanion(u, owner, true);
   }
   // Walls raised during the round are gone.
-  state.obstacles = state.obstacles.filter((o) => o.kind !== "wall");
+  state.obstacles = state.obstacles.filter((o) => o.kind !== "wall" && !isFurrow(o));
   state.arenas = [];
   state.wells = [];
   state.firewalls = [];

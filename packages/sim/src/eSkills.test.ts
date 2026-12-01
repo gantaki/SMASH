@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { cairn, gochu, grakk, hush, pyra, quill, tally, wisp, type AbilitySlot } from "@smash/content";
 import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, setStatus, shoveOutcome, statusOf, statusTime, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { rules } from "@smash/content";
+import { startRound } from "./state.ts";
 
 interface Scene {
   state: MatchState;
@@ -182,6 +183,16 @@ describe("Cairn's Fault Line", () => {
     }
   });
 
+  it("leaves no furrow, open or not yet, into the next round", () => {
+    const s = scene("cairn", "grakk");
+    place(s.a, -4, 13);
+    s.press(0, "e", -4, 3);
+    s.run(line.castTime! + 0.1);
+    expect(s.state.obstacles.some((o) => o.kind === "furrow")).toBe(true);
+    startRound(s.state);
+    expect(s.state.obstacles.some((o) => o.kind === "furrow")).toBe(false);
+  });
+
   it("lets shots fly over the furrow", () => {
     const s = scene("cairn", "pyra");
     place(s.a, -4, 13);
@@ -290,6 +301,27 @@ describe("Grakk: Shield Bash and the Hound's links", () => {
     s.press(0, "secondary", s.b.x, s.b.z);
     const second = s.run(grakk.abilities.secondary!.castTime! + 0.6);
     expect(of(second, "companionSic")).toHaveLength(0);
+  });
+
+  it("a Counter struck from beyond its punish range does not send the Hound", () => {
+    const counter = grakk.abilities.q!;
+    if (counter.kind !== "counter") throw new Error("expected a counter");
+    const s = scene("grakk", "pyra", true);
+    const dog = companionOf(s.state, s.a)!;
+    place(s.a, -10, 6);
+    place(s.b, -10, 6 - counter.punishRange - 2);
+    dog.dead = false;
+    dog.respawn = 0;
+    dog.mode = "engage";
+    dog.modeTime = 3;
+    dog.target = s.b.id;
+    place(dog, -4, 6);
+    s.press(0, "q", s.b.x, s.b.z);
+    s.run(2 * TICK_DT);
+    s.press(1, "primary", -10, 6);
+    const ev = s.run(0.9);
+    expect(of(ev, "counter")).toHaveLength(1);
+    expect(of(ev, "companionSic")).toHaveLength(0);
   });
 
   it("a struck Counter sets the Hound on the attacker", () => {

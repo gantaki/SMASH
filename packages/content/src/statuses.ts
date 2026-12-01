@@ -165,12 +165,12 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   disarm: { category: "control", stacking: "longest", blocks: { basic: true }, interrupts: true, companions: true, mote: "body", label: "disarm", color: "#b9c8dc", rank: 3 },
   /** Move speed × (1 − amount). `fading`: wears off linearly. */
   slow: { category: "control", stacking: "strongest", amount: "fraction", modifies: { moveSpeed: "less" }, blocks: {}, companions: true, label: "slow", color: "#80ccff", rank: 1 },
-  /** Cannot use mobility (blink, leap, dash, scurry, roll, flight); walks, attacks and casts as ever. What has started finishes. */
   /**
    * Adrift: cannot walk or use mobility (it casts and attacks), and whatever moves it moves it further (`amount`, a
    * fraction more; under rules.displacement.cap). Lune's Adrift.
    */
   adrift: { category: "control", stacking: "longest", amount: "fraction", modifies: { displacement: "more" }, blocks: { move: true, mobility: true }, companions: true, mote: "feet", label: "adrift", color: "#7f6bff", rank: 3 },
+  /** Cannot use mobility (blink, leap, dash, scurry, roll, flight); walks, attacks and casts as ever. What has started finishes. */
   ground: { category: "control", stacking: "longest", blocks: { mobility: true }, mote: "feet", label: "ground", color: "#d2a679", rank: 3 },
   /** A stun that any damage ends: nothing can be done under it, and the first hit (or a burn's tick) wakes the unit. */
   sleep: { category: "control", stacking: "longest", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, breaksOnDamage: true, companions: true, mote: "head", label: "sleep", color: "#5f6fd9", rank: 4 },

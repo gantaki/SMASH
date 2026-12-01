@@ -151,10 +151,15 @@ export function updateProjectiles(ctx: Ctx): void {
   for (let i = state.projectiles.length - 1; i >= 0; i--) {
     const p = state.projectiles[i]!;
     p.age += dt;
+    // Where it was before this tick's move: a firewall is crossed between there and here.
+    const x0 = p.x;
+    const z0 = p.z;
     p.x += p.vx * dt;
     p.z += p.vz * dt;
     p.dist += p.speed * dt;
     portalProjectile(ctx, p);
+    // A portal that took it elsewhere this tick: no line was crossed on the way.
+    const jumped = Math.hypot(p.x - x0, p.z - z0) > p.speed * dt + 1e-6;
     if (p.dist > p.range) {
       endProjectile(ctx, i, "expired");
       continue;
@@ -212,7 +217,7 @@ export function updateProjectiles(ctx: Ctx): void {
     // Through its owner's firewall: kindled, once (her shots and her companion's).
     // Only a shot that crosses the stripe this tick, from one side to the other: the wall has to stand between her and
     // the target, not under her feet.
-    if (p.kindle && !p.kindled && state.firewalls.some((w) => w.owner === p.credit && crossesFirewall(w, p.x - p.vx * dt, p.z - p.vz * dt, p.x, p.z, p.radius))) kindle(ctx, p);
+    if (p.kindle && !p.kindled && !jumped && state.firewalls.some((w) => w.owner === p.credit && crossesFirewall(w, x0, z0, p.x, p.z, p.radius))) kindle(ctx, p);
 
     // The caster's own companion: split or hook-to-companion.
     if (p.throughCompanion && owner?.kind === "champion" && p.dist > cfg.companionArmDistance) {

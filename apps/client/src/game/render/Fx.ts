@@ -751,7 +751,8 @@ export class Fx {
           } else if (a.kind === "wall" || a.kind === "firewall") {
             const t = reach(state, u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);
-            v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
+            // A wall faces the point it will stand on (clamped inside the arena), a firewall the aim, as the sim has them.
+            v.group.rotation.y = a.kind === "wall" ? Math.atan2(t.x - u.x, t.z - u.z) : Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
             v.progress.scale.x = Math.max(0.01, (a.kind === "wall" ? a.halfWidth : a.halfLength) * 2 * k);
           } else if (a.kind === "faultLine") {
             v.group.position.set(p.x, 0.04, p.z);
