@@ -434,6 +434,10 @@ ability's real numbers. Offer two or three takes of something new, a camera clos
 the aim in several directions. Publish it for the owner and stop. Only once a take is chosen does it go into the game,
 where it is built from `light.ts` and checked again.
 
+Start from `tools/vfx-preview/pyra_kit.html` (the page Pyra's kit was approved from: the camera, lights, floor, the
+parts of `light.ts` in plain JS, a take per button) and look at it with `tools/vfx-preview/shoot.cjs` before
+publishing; its README says how.
+
 ### Checks
 
 - **`pnpm check`.** `codeEffects.test.ts` fails on a `vfx.code` that is not in `CODE_VFX` or that an ability cannot
