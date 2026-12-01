@@ -11,9 +11,6 @@ import {
   obstaclePenetration,
   arenaShape,
   wallDistance,
-  caromOn,
-  pocketAt,
-  slides,
   type ChampionUnit,
   type CompanionUnit,
   type MatchState,
@@ -39,12 +36,12 @@ import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
 import { charactersLoaded, preloadCharacters } from "./characters.ts";
 import { World } from "./World.ts";
-import { Trails } from "./Trails.ts";
-import { AimLines } from "./AimLines.ts";
 import { ZOOM_CAM, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
+import { CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
 
 const DEG = Math.PI / 180;
-const CAMERA = { fov: 45, height: 26, back: 12.5, lookAhead: 0.28, lookAheadMax: 6, follow: 5 };
+/** The gameplay camera; how it follows, leans and kicks is `ViewFeel` (feel.ts). */
+const CAMERA = { fov: 45, height: 26, back: 12.5 };
 const TELEPORT_DISTANCE = 3;
 /**
  * Online guest: when a snapshot corrects the prediction, units glide to where they really are instead of jumping.
@@ -54,16 +51,10 @@ const CORRECTION_SMOOTH_TIME = 0.1;
 /** Below this many meters a leftover correction is dropped. */
 const CORRECTION_EPSILON = 0.001;
 /** How tall obstacles are, for ragdolls flying over or into them (matches the meshes in World.ts). */
-const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2, bumper: 1.2, spikes: 1.3, ball: 1.8, furrow: 0 } as const;
+const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2, bumper: 1.2, spikes: 1.3, furrow: 0 } as const;
 const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
 
 const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
-/** The Carom table: the camera's kick as a hitstop starts, and how hard a ball impact must be (share of the top speed) to shake it. */
-const HITSTOP_KICK = 0.45;
-/** The cue's strike: sparks every this many meters along a line; a charge above this share shakes the camera. */
-const STRIKE_SPARK_STEP = 0.6;
-const STRIKE_SHAKE_FROM = 0.6;
-const IMPACT_SHAKE_FROM = 0.45;
 const WOOD: [RGB, RGB] = [rgb("#c0803f"), rgb("#593314")];
 const STONE: [RGB, RGB] = [rgb("#d9b48a"), rgb("#4a2f1c")];
 const SPARK: [RGB, RGB] = [rgb("#fff2d9"), rgb("#b33319")];
@@ -88,11 +79,6 @@ export class GameView {
   private readonly particles = new Particles();
   private readonly world: World;
   private readonly fx: Fx;
-  /** The Carom table: trails behind fast balls and thrown bodies, and the viewer's aim lines. */
-  private readonly trails = new Trails();
-  private readonly aimLines = new AimLines();
-  /** The table was frozen (hitstop) on the last frame: the camera kicks once as it starts. */
-  private frozen = false;
   private readonly hazards: Hazards;
   private readonly objectives: ObjectivesView;
   private readonly fog: Fog;
@@ -116,6 +102,10 @@ export class GameView {
   private readonly resizeObserver: ResizeObserver;
   private readonly reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   private shake = 0;
+  /** How the camera answers the fight (feel.ts); the training range's panel changes it live. */
+  private feel: ViewFeel = { ...DEFAULT_FEEL };
+  /** The viewer's own hits knock the camera, and it springs back. */
+  private readonly kick = new CameraKick();
   /** Close-up on the viewer's champion (zoomCam.ts): where the wheel asked for, and where the camera is now. */
   private zoomGoal = 0;
   private zoom = 0;
@@ -184,7 +174,7 @@ export class GameView {
     this.fx = new Fx(this.particles, viewerTeam);
     this.hazards = new Hazards(this.particles);
     this.objectives = new ObjectivesView(viewerTeam);
-    scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.fx.group, this.particles.points, this.trails.group, this.aimLines.group);
+    scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.fx.group, this.particles.points);
     this.overlay = new Overlay(overlayRoot, canvas, this.camera);
 
     for (const u of state.units) {
@@ -313,7 +303,7 @@ export class GameView {
       if (u.kind === "champion" && !u.dead) this.motion.set(u.id, { vx: u.vx, vz: u.vz });
     }
     for (const p of state.projectiles) this.prev.set(p.id, { x: p.x, z: p.z, face: 0 });
-    for (const o of state.obstacles) if (slides(o)) this.prev.set(o.id, { x: o.x, z: o.z, face: 0 });
+    for (const o of state.obstacles) if (o.kind === "crate") this.prev.set(o.id, { x: o.x, z: o.z, face: 0 });
   }
 
   private pose = (e: { id: number; x: number; z: number; face?: number }): Pose => {
@@ -368,7 +358,7 @@ export class GameView {
     glideList(
       before.obstacles,
       after.obstacles,
-      (a, b) => slides(a) && slides(b) && a.alive && b.alive,
+      (a, b) => a.kind === "crate" && b.kind === "crate" && a.alive && b.alive,
     );
     glideList(
       before.projectiles,
@@ -405,6 +395,11 @@ export class GameView {
     this.soundRate = 1;
   }
 
+  /** Sounds that start now play at this rate (lower while a death slows time); the kill cam keeps its own. */
+  setTimeSoundRate(rate: number): void {
+    if (!this.shot) this.soundRate = rate;
+  }
+
   /** Drops short-lived effects, e.g. before rewinding for the kill cam. */
   clearTransients(): void {
     this.fx.clear();
@@ -437,8 +432,7 @@ export class GameView {
       const min = walled ? radius : radius - RIM.standsGap;
       return w.distance < min && (inside || w.distance < radius - RIM.standsGap) ? { nx: w.nx, nz: w.nz, depth: min - w.distance } : null;
     },
-    // A pocket of the Carom table has no floor: a body that falls in goes down it.
-    ground: (x, z) => wallDistance(arenaShape(this.latest), x, z).distance >= 0 && !pocketAt(this.latest, x, z),
+    ground: (x, z) => wallDistance(arenaShape(this.latest), x, z).distance >= 0,
     impact: (x, y, z, speed, kind) => {
       const k = Math.min(1, speed / (RAGDOLL.slamSpeed * 3));
       this.particles.emit(x, Math.max(0.2, y), z, { n: Math.round(8 + 18 * k), spd: 2 + 3 * k, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.45, drag: 3, grav: 4, jit: 0.4 });
@@ -504,13 +498,6 @@ export class GameView {
     }
     this.fog.update(state, fogTeam, this.pose, realDt);
     this.world.update(state, time, dt, this.pose);
-    this.trails.update(state, dt, this.pose);
-    // Aim lines for the player only: not behind the menu, not in the kill cam.
-    this.aimLines.group.visible = !this.orbit && !this.shot;
-    if (this.aimLines.group.visible) this.aimLines.update(state, me, time);
-    // Hitstop: the sim holds the table still; the camera kicks as it starts, so the freeze reads as a hit.
-    if (state.hitstop > 0 && !this.frozen) this.shake = Math.max(this.shake, HITSTOP_KICK);
-    this.frozen = state.hitstop > 0;
     this.hazards.update(state, time, dt);
     this.objectives.update(state, time, dt);
     this.fx.sync(state, time, dt, this.pose);
@@ -539,8 +526,8 @@ export class GameView {
         fx = kp ? vp.x * 0.6 + kp.x * 0.4 : (vp.x + shot.focus.x) / 2;
         fz = kp ? vp.z * 0.6 + kp.z * 0.4 : (vp.z + shot.focus.z) / 2;
       }
-      this.shake = Math.max(0, this.shake - dt * 2.2);
-      const sh = this.reducedMotion ? 0 : this.shake * 0.35;
+      this.shake = Math.max(0, this.shake - dt * this.feel.shakeDecay);
+      const sh = this.reducedMotion ? 0 : this.shake * this.feel.shake * 0.35;
       this.camera.position.set(shot.focus.x + sx * dist, shot.height + (Math.random() - 0.5) * sh, shot.focus.z + sz * dist);
       this.camera.lookAt(fx, shot.lookHeight, fz);
     } else if (this.orbit) {
@@ -554,23 +541,28 @@ export class GameView {
       const zk = Math.min(1, realDt * (zoomable ? ZOOM_CAM.follow : ZOOM_CAM.release));
       this.zoom += (this.zoomGoal - this.zoom) * zk;
       if (Math.abs(this.zoom - this.zoomGoal) < 1e-3) this.zoom = this.zoomGoal;
-      const k = Math.min(1, dt * CAMERA.follow);
+      const feel = this.feel;
+      const k = Math.min(1, dt * feel.follow);
       // Zoomed in, the camera centers on the champion instead of looking ahead toward the cursor.
-      const ahead = CAMERA.lookAhead * (1 - this.zoom);
-      const ax = clamp((aim.x - mePose.x) * ahead, -CAMERA.lookAheadMax, CAMERA.lookAheadMax);
-      const az = clamp((aim.z - mePose.z) * ahead, -CAMERA.lookAheadMax, CAMERA.lookAheadMax);
+      const ahead = feel.lookAhead * (1 - this.zoom);
+      const ax = clamp((aim.x - mePose.x) * ahead, -feel.lookAheadMax, feel.lookAheadMax);
+      const az = clamp((aim.z - mePose.z) * ahead, -feel.lookAheadMax, feel.lookAheadMax);
       this.camTarget.x += (mePose.x + ax - this.camTarget.x) * k;
       this.camTarget.z += (mePose.z + az - this.camTarget.z) * k;
       // Narrow windows: pull back so the same width of arena stays visible.
       const asp = this.camera.aspect;
-      const s = asp < 1.3 ? Math.pow(1.3 / asp, 0.8) : 1;
-      this.shake = Math.max(0, this.shake - dt * 2.2);
-      const sh = this.reducedMotion ? 0 : this.shake;
+      const s = (asp < 1.3 ? Math.pow(1.3 / asp, 0.8) : 1) * feel.distance;
+      this.shake = Math.max(0, this.shake - dt * feel.shakeDecay);
+      const sh = this.reducedMotion ? 0 : this.shake * feel.shake;
       const sx = (Math.random() - 0.5) * sh;
       const sz = (Math.random() - 0.5) * sh;
+      // The kick moves the whole view (position and look point together): a jolt, not a tilt.
+      this.kick.update(dt, feel.kickReturn, feel.kickDamping);
+      const kx = this.reducedMotion ? 0 : this.kick.x;
+      const kz = this.reducedMotion ? 0 : this.kick.z;
       const cam = zoomPose(this.zoom, CAMERA.height * s, CAMERA.back * s);
-      this.camera.position.set(this.camTarget.x + sx, cam.lookY + cam.dy, this.camTarget.z + cam.dz + sz);
-      this.camera.lookAt(this.camTarget.x + sx * 0.5, cam.lookY, this.camTarget.z + sz * 0.5);
+      this.camera.position.set(this.camTarget.x + sx + kx, cam.lookY + cam.dy, this.camTarget.z + cam.dz + sz + kz);
+      this.camera.lookAt(this.camTarget.x + sx * 0.5 + kx, cam.lookY, this.camTarget.z + sz * 0.5 + kz);
     }
     const closeUp = !this.orbit && !this.shot && this.zoom > ZOOM_CAM.hideOverlay;
     this.reticle.visible = !this.orbit && !this.shot && !closeUp && (state.phase === "fight" || state.phase === "countdown");
@@ -622,6 +614,7 @@ export class GameView {
     this.camTarget.x = me.x;
     this.camTarget.z = me.z + (this.viewerTeam === 0 ? -3 : 3);
     this.shake = 0;
+    this.kick.reset();
   }
 
   // ---------- events ----------
@@ -637,6 +630,24 @@ export class GameView {
   private placeSound(x: number, z: number): Required<Pick<PlayOptions, "volume" | "pan">> {
     const d = Math.hypot(x - this.camTarget.x, z - this.camTarget.z);
     return { volume: clamp(1.1 - d / 34, 0.35, 1), pan: clamp((x - this.camTarget.x) / 16, -0.8, 0.8) };
+  }
+
+  /** The training range's panel: changes how the camera answers the fight, from now on. */
+  setFeel(feel: Partial<ViewFeel>): void {
+    this.feel = { ...this.feel, ...feel };
+  }
+
+  /**
+   * The viewer's own blow lands: the picture jolts the way the blow went, harder for a harder hit. Only a blow with a
+   * direction (not a burn, a zone or a slam: the slam shakes the camera on its own) on a unit.
+   */
+  private hitKick(e: Extract<SimEvent, { t: "damage" }>): void {
+    if (e.dot || e.targetKind === "orb" || e.amount + e.absorbed <= 0) return;
+    const blow = blowOf(e, 0);
+    if (!blow || (blow.dx === 0 && blow.dz === 0)) return;
+    // The camera steps against the blow, so what is on screen jumps with it.
+    const a = kickAmount(this.feel, blow.amount) * -this.feel.kickDirection;
+    this.kick.hit(blow.dx, blow.dz, a, this.feel.kickMax);
   }
 
   private shakeAt(x: number, z: number, amount: number): void {
@@ -688,9 +699,7 @@ export class GameView {
           break;
         case "phase":
           if (e.phase === "fight") {
-            // The Carom table is fought by its own rules (ADR 0019): said once, as the first round starts.
-            if (caromOn(state) && e.round === 1) this.cb.message("Abilities only shove: knock them into a pocket!", 2.6, true);
-            else this.cb.message("Fight!", 0.8, true);
+            this.cb.message("Fight!", 0.8, true);
             this.sound("round_start");
           } else if (e.phase === "countdown") {
             this.reset(state);
@@ -949,6 +958,7 @@ export class GameView {
           }
           const mine = e.target === me.id;
           const byMe = e.source === me.id;
+          if (byMe && !mine) this.hitKick(e);
           if (e.targetKind === "companion") {
             this.pets.get(e.target)?.flash();
             const ownPet = unit(e.target)?.team === this.viewerTeam;
@@ -1440,93 +1450,6 @@ export class GameView {
           this.shakeAt(e.x, e.z, 0.3);
           this.sound("heavy_hit", e.x, e.z);
           break;
-        // ---------- the Carom table ----------
-        case "pocket": {
-          const u = unit(e.unit);
-          fx.wave(e.x, e.z, 2.2, u ? teamHex(u.team) : GOLD, 0.45, true);
-          p.emit(e.x, 0.4, e.z, { n: 40, spd: 3, up: 0.9, vy: 3, col: DUST[0], col2: DUST[1], life: 0.6, size: 0.5, drag: 2, jit: 0.6 });
-          this.shakeAt(e.x, e.z, 0.5);
-          if (u?.kind === "champion") overlay.floatText(e.x, 2.6, e.z, "Pocketed!", "#ffd28a", true);
-          break;
-        }
-        case "potted": {
-          fx.wave(e.x, e.z, 1.6, GOLD, 0.35, true);
-          p.emit(e.x, 0.3, e.z, { n: 18, spd: 2, vy: 2.5, col: rgb("#fff2c4"), col2: rgb("#b88a2e"), life: 0.45, size: 0.35, jit: 0.5 });
-          this.sound("ball_pocket", e.x, e.z);
-          this.sound("shard_take", e.x, e.z, 0.5);
-          const by = unit(e.by);
-          if (by) overlay.floatText(by.x, 2.9, by.z, `+${rules.carom.ballEnergy}`, "#ffd35a", by.id === me.id);
-          break;
-        }
-        case "ballBack":
-          fx.wave(e.x, e.z, 1, GOLD, 0.25, true);
-          break;
-        case "ballClack": {
-          // Louder, brighter and shakier the harder the knock.
-          const k = clamp(e.speed / rules.carom.maxSpeed, 0, 1);
-          this.sound("ball_clack", e.x, e.z, 0.25 + 0.85 * k);
-          p.emit(e.x, 0.5, e.z, { n: Math.round(4 + 14 * k), spd: 2 + 5 * k, col: rgb("#ffffff"), col2: rgb("#f2d18c"), life: 0.25, size: 0.3, jit: 0.3 });
-          if (k > IMPACT_SHAKE_FROM) this.shakeAt(e.x, e.z, 0.35 * k);
-          break;
-        }
-        case "ballCushion": {
-          const k = clamp(e.speed / rules.carom.maxSpeed, 0, 1);
-          this.sound("ball_cushion", e.x, e.z, 0.2 + 0.8 * k);
-          p.emit(e.x, 0.3, e.z, { n: Math.round(3 + 10 * k), spd: 1.5 + 3 * k, col: DUST[0], col2: DUST[1], life: 0.3, size: 0.35, jit: 0.4 });
-          if (k > IMPACT_SHAKE_FROM) this.shakeAt(e.x, e.z, 0.25 * k);
-          break;
-        }
-        case "ballFeedWarn":
-          fx.wave(e.x, e.z, 1.4, 0xff6a3d, 0.4, true);
-          this.sound("rift_warn", e.x, e.z, 0.6);
-          break;
-        case "ballFeed":
-          p.emit(e.x, 0.6, e.z, { n: 26, spd: 5, col: rgb("#ffe0b0"), col2: rgb("#7a3a12"), life: 0.4, size: 0.45, jit: 0.5 });
-          this.sound("heavy_hit", e.x, e.z, 0.8);
-          this.shakeAt(e.x, e.z, 0.2);
-          break;
-        case "projectileBounce":
-          p.emit(e.x, 0.6, e.z, { n: 12, spd: 3, col: rgb("#fff4d6"), col2: rgb("#c9973f"), life: 0.3, size: 0.35, jit: 0.4 });
-          this.sound("crate_bump", e.x, e.z, 0.7);
-          break;
-        case "rollBounce":
-          p.emit(e.x, 0.4, e.z, { n: 14, spd: 3, col: DUST[0], col2: DUST[1], life: 0.35, size: 0.4, jit: 0.5 });
-          this.sound("stone_hit", e.x, e.z, 0.7);
-          this.shakeAt(e.x, e.z, 0.15);
-          break;
-        case "chargeStart": {
-          const u = unit(e.unit);
-          if (u) this.sound("fire_charge", u.x, u.z, 0.35);
-          break;
-        }
-        case "cueStrike": {
-          // A thrust along each line: a streak of sparks, a crack where it hits; louder and shakier the harder.
-          const a = abilityById(e.abilityId);
-          const col = rgb(a?.color ?? "#ffffff");
-          for (const l of e.lines) {
-            const len = Math.hypot(l.x1 - l.x0, l.z1 - l.z0);
-            const n = Math.max(2, Math.round(len / STRIKE_SPARK_STEP));
-            for (let k = 1; k <= n; k++) {
-              const t = k / n;
-              p.emit(l.x0 + (l.x1 - l.x0) * t, 0.8, l.z0 + (l.z1 - l.z0) * t, { n: 2, spd: 0.6 + e.level, col: rgb("#ffffff"), col2: col, life: 0.18 + 0.12 * t, size: 0.28 + 0.2 * e.level, jit: 0.1 });
-            }
-            if (l.hit) p.emit(l.x1, 0.9, l.z1, { n: Math.round(10 + 20 * e.level), spd: 3 + 5 * e.level, col: rgb("#ffffff"), col2: col, life: 0.3, size: 0.4, jit: 0.3 });
-          }
-          const at = e.lines[0];
-          if (at) {
-            this.sound(a?.sfx?.fire, at.x0, at.z0, 0.5 + 0.5 * e.level);
-            if (e.lines.some((l) => l.hit)) {
-              this.sound(a?.sfx?.hit, at.x1, at.z1, 0.4 + 0.6 * e.level);
-              if (e.level > STRIKE_SHAKE_FROM) this.shakeAt(at.x1, at.z1, 0.3 * e.level);
-            }
-          }
-          break;
-        }
-        case "tilt":
-          this.cb.message("The table tilts!", 1.6, true);
-          this.sound("sudden_death");
-          this.shake = Math.max(this.shake, 0.35);
-          break;
         case "orbSpawn":
           this.cb.message("An orb has appeared in the middle", 1.6);
           fx.wave(0, 0, 2.2, GOLD, 0.5, true);
@@ -1551,7 +1474,7 @@ export class GameView {
           break;
         }
         case "suddenDeath":
-          this.cb.message(caromOn(state) ? "Sudden death: the pockets widen!" : "Sudden death!", 2.2, true);
+          this.cb.message("Sudden death!", 2.2, true);
           this.sound("sudden_death");
           this.shake = Math.max(this.shake, 0.5);
           break;

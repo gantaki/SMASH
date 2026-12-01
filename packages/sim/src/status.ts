@@ -266,7 +266,7 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
     setStatus(u, id, { time: duration, amount, fading, source, slot });
   }
   if (def.interrupts) interrupt(ctx, u, id);
-  ctx.events.push({ t: "status", unit: u.id, status: id, duration });
+  ctx.events.push({ t: "status", unit: u.id, status: id, duration, source });
   return true;
 }
 

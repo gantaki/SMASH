@@ -101,7 +101,7 @@ export const gochu: Champion = {
         id: "gochu.brothSteam.ex",
         name: "Pepper Ambush",
         description: "The same [veil], but the pinch out of it throws chili in the eyes: {18 damage} and [blind] for {2.5 s} (they see {4 m}).",
-        // Was the Crab Ambush, a lunge that shoved: with Pinch Toss on E it would be his second shove (ADR 0020). Less
+        // Was the Crab Ambush, a lunge that shoved: with Pinch Toss on E it would be his second shove (ADR 0021). Less
         // damage than the ambush pinch, and a blind: for a second veil, or for a jar they do not see coming.
         ambush: { damage: 18, status: [{ id: "blind", duration: 2.5, amount: 4 }] },
       },

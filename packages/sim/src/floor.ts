@@ -79,12 +79,6 @@ export const arenaShape = (state: MatchState): ArenaShape => arenaOf(state).shap
 /** Where each team stands at the start of a round (index = team). */
 export const spawnsOf = (state: MatchState): readonly [Vec2Data, Vec2Data] => arenaOf(state).spawns ?? arena.spawns;
 
-/**
- * The Carom table's rules are on (ArenaLayout.ruleset, ADR 0019): only impacts hurt, health is how far a shove
- * carries, and a pocket is the way out of a round. Off on the training range's lab, which is not the table.
- */
-export const caromOn = (state: MatchState): boolean => !state.training.lab && arenaOf(state).ruleset === "carom";
-
 /** The whole arena wall is spiked: a slam into it hurts like a slam into a spiked wall. */
 export const spikedWall = (state: MatchState): boolean => arenaOf(state).spikedWall ?? false;
 

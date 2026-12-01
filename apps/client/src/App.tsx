@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fitChampion, isChampionId, playableChampions, rosterFor, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
+import { defaultTuning, isChampionId, playableChampions, type ArenaId, type BotDifficulty, type ChampionId, type Tuning } from "@smash/content";
 import { AudioEngine } from "./audio/AudioEngine.ts";
 import { VoiceDirector } from "./audio/voice/VoiceDirector.ts";
-import { Game, type GameMode, type TrainingStats } from "./game/Game.ts";
+import { Game, type GameMode, type MatchSummary, type TrainingStats } from "./game/Game.ts";
+import { DEFAULT_FEEL, type ViewFeel } from "./game/render/feel.ts";
 import { useOnlineRoom } from "./net/useOnlineRoom.ts";
 import type { ChatChannel } from "@smash/protocol";
 import { Chat } from "./ui/Chat.tsx";
 import { appendChatLine, type ChatLine } from "./ui/chatLog.ts";
 import { EndScreen } from "./ui/EndScreen.tsx";
 import { Menu, type PlayMode } from "./ui/Menu.tsx";
-import { SoundToggle } from "./ui/SoundToggle.tsx";
+import { PauseMenu } from "./ui/PauseMenu.tsx";
 import { TrainingPanel } from "./ui/TrainingPanel.tsx";
 
 type Screen = "menu" | "game" | "end";
@@ -18,7 +19,7 @@ type Screen = "menu" | "game" | "end";
 const LEAVE_MS = 650;
 /** Who says the champion select's lines, for the voice director. */
 const MENU_SPEAKER = "menu";
-const EMPTY_STATS: TrainingStats = { dps: 0, lastHit: 0, total: 0, dummyMoves: false, suddenDeath: false, lab: false };
+const EMPTY_STATS: TrainingStats = { dps: 0, lastHit: 0, total: 0, dummyMoves: false, suddenDeath: false, lab: false, freeCooldowns: false, freeEnergy: false };
 
 const defaultChampion = (): ChampionId => {
   const id = playableChampions[0]!.id;
@@ -38,13 +39,17 @@ export function App() {
   const [mode, setMode] = useState<PlayMode>(() => (location.pathname.startsWith("/r/") ? "online" : "duel"));
   const [difficulty, setDifficulty] = useState<BotDifficulty>("normal");
   const [arenaId, setArenaId] = useState<ArenaId>("classic");
-  // The arena a match is played on: the picked one, or the Carom table in its own mode (it is in no arena list).
-  const playArena: ArenaId = mode === "carom" ? "carom" : arenaId;
   const [paused, setPaused] = useState(false);
   const [opponentLeft, setOpponentLeft] = useState(false);
   const [lastOnlineRole, setLastOnlineRole] = useState<"host" | "guest" | null>(null);
-  const [result, setResult] = useState<{ won: boolean; score: [number, number] } | null>(null);
+  const [result, setResult] = useState<{ won: boolean; score: [number, number]; summary: MatchSummary } | null>(null);
   const [stats, setStats] = useState<TrainingStats>(EMPTY_STATS);
+  // The training range's tuning (its panel): kept here so that it outlives the panel (a pause) and the match (a
+  // restart, another champion). Applied to every training match; never to any other.
+  const [tuning, setTuning] = useState<Tuning>(() => ({ ...defaultTuning }));
+  const [feel, setFeel] = useState<ViewFeel>(() => ({ ...DEFAULT_FEEL }));
+  // The range's free buttons and energy, as last switched: the next training match starts with them the same way.
+  const freeRange = useRef({ freeCooldowns: false, freeEnergy: false });
   // Bumping the run number gives the next match a fresh canvas (and WebGL context).
   const [run, setRun] = useState(0);
   // A champion swap is a cross-fade, not a cut: the old demo fight keeps playing on its own canvas, laid over the new
@@ -123,13 +128,13 @@ export function App() {
   }, [online.setPingListener]);
 
   const isOnlineMatch = screen !== "menu" && online.activeMatch !== null;
-  const gameMode: GameMode = screen === "menu" ? "demo" : isOnlineMatch ? "online" : mode === "online" || mode === "carom" ? "duel" : mode;
+  const gameMode: GameMode = screen === "menu" ? "demo" : isOnlineMatch ? "online" : mode === "online" ? "duel" : mode;
 
   useEffect(() => {
     if (!canvas.current || !overlay.current || !hud.current) return;
     const active = isOnlineMatch ? online.activeMatch : null;
     // Bots play someone else from the roster, drawn afresh for every match (without repeats while there are enough).
-    const others = rosterFor(playArena).map((c) => c.id).filter((id) => id !== champion);
+    const others = playableChampions.map((c) => c.id).filter((id) => id !== champion);
     for (let i = others.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [others[i], others[j]] = [others[j]!, others[i]!];
@@ -142,8 +147,8 @@ export function App() {
       ally: pick(2),
       opponent2: pick(1),
       difficulty,
-      // The demo fight behind the menu shows the arena that is picked (the table in the Carom mode).
-      arena: playArena,
+      // The demo fight behind the menu shows the arena that is picked.
+      arena: arenaId,
       canvas: canvas.current,
       overlay: overlay.current,
       hud: hud.current,
@@ -163,21 +168,32 @@ export function App() {
             onOpponentLeft: () => setOpponentLeft(true),
           }
         : undefined,
-      onMatchEnd: (won, score) => {
+      onMatchEnd: (won, score, summary) => {
         // A demo that is fading out may still finish its match: only the current one restarts the loop.
         if (gameMode === "demo") {
           if (game.current === g) setRun((n) => n + 1);
         }
         else {
-          setResult({ won, score });
+          setResult({ won, score, summary });
           setScreen("end");
         }
       },
       onPause: setPaused,
-      onTrainingStats: setStats,
+      onTrainingStats: (s) => {
+        if (game.current === g) freeRange.current = { freeCooldowns: s.freeCooldowns, freeEnergy: s.freeEnergy };
+        setStats(s);
+      },
     });
     g.setPing(online.pingMs);
+    // Read before anything is applied: every command reports the new match's stats, which would overwrite it.
+    const free = freeRange.current;
     game.current = g;
+    if (gameMode === "training") {
+      g.setTuning(tuning);
+      g.setFeel(feel);
+      if (free.freeCooldowns) g.command({ t: "toggleFreeCooldowns" });
+      if (free.freeEnergy) g.command({ t: "toggleFreeEnergy" });
+    }
     // Handle for Playwright smoke tests and console debugging.
     if (import.meta.env.DEV) (window as unknown as { __smash?: Game }).__smash = g;
     return () => {
@@ -249,18 +265,6 @@ export function App() {
     crossFade();
   };
 
-  /** A mode is picked: into or out of the Carom table, the champion moves to that roster (Cue and Rail, or the ordinary one). */
-  const pickMode = (m: PlayMode) => {
-    if (m === mode) return;
-    setMode(m);
-    const fit = fitChampion(champion, m === "carom" ? "carom" : arenaId);
-    if (fit !== champion) {
-      setChampion(fit);
-      online.setChampion(fit);
-    }
-    if ((m === "carom") !== (mode === "carom")) crossFade();
-  };
-
   const toggleOnlineRematch = useCallback(() => {
     audio.unlock();
     audio.play("ui_click");
@@ -291,19 +295,33 @@ export function App() {
           champion={champion}
           mode={mode}
           difficulty={difficulty}
-          arena={playArena}
+          arena={arenaId}
           online={online}
           audio={audio}
           onChampion={pick}
           onArena={pickArena}
-          onMode={pickMode}
+          onMode={setMode}
           onDifficulty={setDifficulty}
           onStart={start}
         />
       )}
 
       {screen === "game" && mode === "training" && !isOnlineMatch && !paused && (
-        <TrainingPanel champion={champion} stats={stats} onCommand={(c) => game.current?.command(c)} onTuning={(t) => game.current?.setTuning(t)} />
+        <TrainingPanel
+          champion={champion}
+          stats={stats}
+          tuning={tuning}
+          feel={feel}
+          onCommand={(c) => game.current?.command(c)}
+          onTuning={(t) => {
+            setTuning((now) => ({ ...now, ...t }));
+            game.current?.setTuning(t);
+          }}
+          onFeel={(f) => {
+            setFeel((now) => ({ ...now, ...f }));
+            game.current?.setFeel(f);
+          }}
+        />
       )}
 
       {screen === "game" && isOnlineMatch && opponentLeft && (
@@ -321,33 +339,17 @@ export function App() {
       )}
 
       {screen === "game" && paused && !opponentLeft && (
-        <div className="screen">
-          <div className="panel small">
-            <h1>{isOnlineMatch ? "Menu" : "Paused"}</h1>
-            {isOnlineMatch && <p className="sub">The match goes on in the background</p>}
-            <div className="row">
-              <button className="go" onClick={() => game.current?.setPaused(false)}>
-                Resume
-              </button>
-              <button className="ghost" onClick={toMenu}>
-                Back to menu
-              </button>
-            </div>
-            <div className="row">
-              <SoundToggle audio={audio} />
-            </div>
-          </div>
-        </div>
+        <PauseMenu online={isOnlineMatch} audio={audio} onResume={() => game.current?.setPaused(false)} onLeave={toMenu} />
       )}
 
       {screen === "end" && result && displayScore && (
         <EndScreen
           won={result.won}
           score={displayScore}
+          summary={result.summary}
           mode={mode}
           difficulty={difficulty}
           champion={champion}
-          arena={playArena}
           onlineRole={lastOnlineRole}
           onlineCoop={coop}
           online={online}

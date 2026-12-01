@@ -1,23 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ABILITY_SLOTS, ARENA_IDS, BOT_DIFFICULTIES, arenas, getChampion, rosterFor, rules, type Ability, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
+import { ABILITY_SLOTS, ARENA_IDS, BOT_DIFFICULTIES, arenas, getChampion, playableChampions, rules, type Ability, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
-import { ABILITY_ART, MODE_ART, PORTRAITS, TILES } from "./art.ts";
+import { ABILITY_ART, LOGO, MODE_ART, PORTRAITS, TILES } from "./art.ts";
 import { HowToPlay } from "./HowToPlay.tsx";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL, KEY_LABELS } from "./icons.ts";
 import { Lobby } from "./Lobby.tsx";
 import { RichText } from "./RichText.tsx";
 import { SoundToggle } from "./SoundToggle.tsx";
 
-/** "carom": the Carom table (ADR 0019), a separate experimental mode with rules and a roster of its own, against a bot. */
-export type PlayMode = "duel" | "duel2" | "online" | "training" | "carom";
+export type PlayMode = "duel" | "duel2" | "online" | "training";
 
 const MODES: readonly { id: PlayMode; label: string }[] = [
   { id: "duel", label: "Vs bot" },
   { id: "duel2", label: "2v2" },
   { id: "online", label: "Online" },
   { id: "training", label: "Training" },
-  { id: "carom", label: "Carom" },
 ];
 const DIFFICULTY_LABELS: Record<BotDifficulty, string> = { easy: "Easy", normal: "Normal", hard: "Hard" };
 /** How long the outgoing portrait stays mounted to fade out; matches `portrait-out` in styles.css. */
@@ -105,7 +103,7 @@ export function Menu(p: Props) {
   return (
     <div className="menu" style={{ "--c": c.color } as React.CSSProperties}>
       <header className="menu-top" inert={help}>
-        <div className="wordmark">SMASH</div>
+        <img className="logo" src={LOGO} alt="SMASH" draggable={false} />
         <div className="menu-tools">
           <SoundToggle audio={p.audio} />
           <button className="pill" onClick={() => setHelp(true)}>
@@ -124,7 +122,7 @@ export function Menu(p: Props) {
       <main className="menu-main" inert={help}>
         <section className="hero" aria-label="Champion">
           <div className="champs">
-            {rosterFor(p.arena).map((ch) => {
+            {playableChampions.map((ch) => {
               const tile = TILES[ch.id];
               return (
                 <button key={ch.id} className="champ" aria-pressed={ch.id === p.champion} style={{ "--c": ch.color } as React.CSSProperties} onClick={() => p.onChampion(ch.id)}>
@@ -222,20 +220,15 @@ export function Menu(p: Props) {
           </div>
 
           {/* Online, the host's pick is the one played. */}
-          {/* The Carom table is its own mode, not one of the arenas of the ordinary game. */}
-          {p.mode !== "carom" && (
           <div className="levels arenas" role="group" aria-label="Arena">
-            {ARENA_IDS.filter((id) => !arenas[id].ruleset).map((id) => (
+            {ARENA_IDS.map((id) => (
               <button key={id} aria-pressed={p.arena === id} title={arenas[id].description} onClick={() => p.onArena(id)}>
                 {arenas[id].name}
               </button>
             ))}
           </div>
-          )}
 
-          {p.mode === "carom" && <p className="playbar-note">Experimental: billiards rules on the Carom table. Only impacts hurt; knock them into a pocket.</p>}
-
-          {(p.mode === "duel" || p.mode === "duel2" || p.mode === "carom") && (
+          {(p.mode === "duel" || p.mode === "duel2") && (
             <div className="playbar-row">
               <div className="levels" role="group" aria-label="Bot difficulty">
                 {BOT_DIFFICULTIES.map((d) => (

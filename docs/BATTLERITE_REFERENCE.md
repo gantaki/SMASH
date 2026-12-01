@@ -8,7 +8,7 @@ This is a reference for mechanics and for the shape of a kit. Champions, names, 
 
 Battlerite gives every champion seven buttons and up to three EX versions.
 
-| Battlerite | Role there | Here (after [ADR 0020](adr/0020-e-is-control.md)) |
+| Battlerite | Role there | Here (after [ADR 0021](adr/0021-e-is-control.md)) |
 |---|---|---|
 | LMB | Basic attack, the energy source | LMB: the same |
 | RMB | The heavy skill-shot, or the support's heal with charges | RMB: the signature skill |

@@ -1794,6 +1794,124 @@ describe("training mode", () => {
     trainingCommand(duel.state, { t: "fillEnergy" });
     expect(duel.a.energy).toBeLessThan(rules.energy.max);
   });
+
+  it("the range can make buttons and energy free: no cooldown but the basic attack's, a full bar, until switched off", () => {
+    const s = scene("pyra", "dummy", { mode: "training" });
+    trainingCommand(s.state, { t: "toggleFreeCooldowns" });
+    trainingCommand(s.state, { t: "toggleFreeEnergy" });
+    s.a.energy = 0;
+    place(s.a, 0, 10);
+    s.press(0, "secondary", 0, 2);
+    s.run(1);
+    // Fired, yet ready again, and the energy it would have cost or lacked is back.
+    expect(of(s.events, "castStart").filter((e) => e.unit === s.a.id && e.slot === "secondary")).toHaveLength(1);
+    expect(s.a.cooldowns.secondary).toBe(0);
+    expect(s.a.energy).toBe(rules.energy.max);
+    // The basic attack keeps its own cooldown.
+    s.press(0, "primary", 0, 2);
+    s.run(pyra.abilities.primary!.castTime! + 2 * TICK_DT);
+    expect(s.a.cooldowns.primary).toBeGreaterThan(0);
+    s.run(1);
+    s.press(0, "ultimate", 0, 2);
+    s.run(0.1);
+    expect(s.a.energy).toBe(rules.energy.max);
+    // It outlives an arena reset, and is off again when toggled.
+    trainingCommand(s.state, { t: "resetArena" });
+    expect(s.state.training.freeCooldowns).toBe(true);
+    trainingCommand(s.state, { t: "toggleFreeCooldowns" });
+    s.press(0, "secondary", 0, 2);
+    s.run(1);
+    expect(s.a.cooldowns.secondary).toBeGreaterThan(0);
+  });
+
+  it("the range can strike the dummy down on the spot, whatever the damage tuning, and it comes back", () => {
+    const s = scene("pyra", "dummy", { mode: "training" });
+    // Neither the range's damage at 0% nor a weakened player keeps it standing, and the blow earns no energy.
+    s.state.tuning.damage = 0;
+    applyStatus(ctxOf(s.state), s.a, { id: "weaken", duration: 5, amount: 0.5 }, { source: s.b });
+    s.a.energy = 10;
+    const ev = trainingCommand(s.state, { t: "killDummy" });
+    expect(s.b.dead).toBe(true);
+    expect(s.a.energy).toBe(10);
+    expect(of(ev, "death").map((e) => e.unit)).toEqual([s.b.id]);
+    // One blow of just what it had, from the player, so the body is thrown away from them.
+    expect(of(ev, "damage")).toHaveLength(1);
+    expect(of(ev, "damage")[0]).toMatchObject({ source: s.a.id, fromX: s.a.x, fromZ: s.a.z, amount: s.b.maxHp });
+    s.run(training.respawn + 0.1);
+    expect(s.b.dead).toBe(false);
+    // Outside the range it does nothing.
+    const duel = scene();
+    trainingCommand(duel.state, { t: "killDummy" });
+    expect(duel.b.dead).toBe(false);
+  });
+
+  it("at 0% damage on the range a blow is still a blow: it takes no health but breaks a veil", () => {
+    const ebb = lune.abilities.secondary!;
+    const s = scene("lune", "pyra");
+    s.state.tuning.damage = 0;
+    place(s.a, 5, 7);
+    place(s.b, 5, 10);
+    applyStatus(ctxOf(s.state), s.b, { id: "veil", duration: 5 }, { source: s.b });
+    s.press(0, "secondary", 5, 10);
+    const ev = s.run(1);
+    expect(ebb.kind === "projectile" && ebb.onHit.damage).toBeGreaterThan(0);
+    expect(of(ev, "damage").filter((e) => e.target === s.b.id).map((e) => e.amount)).toEqual([0]);
+    expect(s.b.hp).toBe(s.b.maxHp);
+    expect(hasStatus(s.b, "veil")).toBe(false);
+  });
+
+  it("the range's combat tuning scales damage and shoves", () => {
+    const ebb = lune.abilities.secondary!;
+    if (ebb.kind !== "projectile" || !ebb.onHit.knockback) throw new Error("expected a shove shot");
+    const s = scene("lune", "pyra");
+    Object.assign(s.state.tuning, { damage: 2, knockback: 1.5 });
+    // Out in the open: nothing to slam into.
+    place(s.a, 5, 7);
+    place(s.b, 5, 10);
+    s.press(0, "secondary", 5, 10);
+    const ev = s.run(1);
+    expect(of(ev, "slam")).toHaveLength(0);
+    expect(s.b.hp).toBeCloseTo(s.b.maxHp - ebb.onHit.damage * 2, 6);
+    expect(Math.abs(s.b.z - 10 - (ebb.onHit.knockback.distance * 1.5) / pyra.stats.weight)).toBeLessThan(0.15);
+  });
+
+  it("the range's slam stun tuning scales the stun of a slam", () => {
+    const s = scene("lune", "pyra");
+    s.state.tuning.slamStun = 0.5;
+    const edge = arena.radius - arena.wallMargin;
+    place(s.a, 0, edge - 4);
+    place(s.b, 0, edge - 0.5);
+    s.press(0, "secondary", 0, edge);
+    const ev = s.run(0.8);
+    expect(of(ev, "slam")).toHaveLength(1);
+    expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBeCloseTo(rules.slam.stun * 0.5, 6);
+  });
+
+  it("the range's input buffer decides how long a press waits out a stun", () => {
+    const pressDuringStun = (buffer: number) => {
+      const s = scene("pyra", "grakk");
+      s.state.tuning.inputBuffer = buffer;
+      applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 0.4 }, { source: s.b });
+      s.press(0, "secondary", s.b.x, s.b.z);
+      return of(s.run(0.6), "castStart").some((e) => e.unit === s.a.id);
+    };
+    expect(rules.inputBuffer).toBeLessThan(0.4);
+    expect(pressDuringStun(rules.inputBuffer)).toBe(false);
+    expect(pressDuringStun(0.5)).toBe(true);
+  });
+
+  it("the range's turn rate decides how fast a champion turns to the cursor", () => {
+    const turned = (rate: number) => {
+      const s = scene("pyra", "grakk");
+      s.state.tuning.turnRate = rate;
+      place(s.a, 0, 0);
+      s.a.face = 0;
+      s.inputs[0].aim = { x: 5, z: 0 };
+      s.run(0.05);
+      return s.a.face;
+    };
+    expect(turned(2)).toBeLessThan(turned(rules.movement.turnRate) * 0.5);
+  });
 });
 
 describe("Gochu", () => {

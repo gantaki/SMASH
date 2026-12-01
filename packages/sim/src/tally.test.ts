@@ -367,6 +367,17 @@ describe("Around the drum", () => {
     expect(me.ammo).toBe(drum.rounds);
     expect(hasStatus(me, "reload")).toBe(false);
   });
+
+  it("on the training range, No CD leaves the drum alone: it still runs dry and reloads", () => {
+    const state = createMatch({ seed: 5, mode: "training", players: [{ champion: "tally", controller: "human" }, { champion: "dummy", controller: "dummy" }] });
+    const me = championOfTeam(state, 0);
+    trainingCommand(state, { t: "toggleFreeCooldowns" });
+    me.ammo = 0;
+    applyStatus(ctxOf(state), me, { id: "reload", duration: drum.reload }, { source: me, slot: "primary" });
+    step(state, [emptyInput(), null]);
+    expect(me.ammo).toBe(0);
+    expect(hasStatus(me, "reload")).toBe(true);
+  });
 });
 
 describe("Ticker: a mine on legs", () => {

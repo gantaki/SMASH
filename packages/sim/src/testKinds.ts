@@ -1,6 +1,6 @@
 // Test data only, imported by the sim's tests. Kinds that no champion plays right now stay in the game and are tested
 // with these specs: Lune's Flight (`hover`) and Gravity Well (`gravityWell`), their last numbers before her kit was
-// rebuilt around pull and push (ADR 0020).
+// rebuilt around pull and push (ADR 0021).
 import { getChampion, type Ability, type AbilitySlot } from "@smash/content";
 
 export const flight = {

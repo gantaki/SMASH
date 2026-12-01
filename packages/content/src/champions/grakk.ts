@@ -61,7 +61,7 @@ export const grakk: Champion = {
         id: "grakk.axeThrow.ex",
         name: "Hooked Axe",
         description: "The bearded axe hooks whoever it hits: {12 damage}, the fading [slow], and they are dragged {2.5 m} back toward him.",
-        // "Catches up and doesn't let go": the shove came back on Shield Bash, so the EX pulls instead (ADR 0020).
+        // "Catches up and doesn't let go": the shove came back on Shield Bash, so the EX pulls instead (ADR 0021).
         onHit: { damage: 12, status: [{ id: "slow", duration: 1.5, amount: 0.4, fading: true }], knockback: { distance: 2.5, duration: 0.22, toward: true }, sendsCompanion: true },
       },
     ),
@@ -107,7 +107,7 @@ export const grakk: Champion = {
       castMoveMultiplier: 0.6,
       range: 3.1,
       halfAngleDeg: 40,
-      // Back from the cut (ADR 0020) without the 0.5 s stun of its own: the Hound's pin and Counter's punish hold already.
+      // Back from the cut (ADR 0021) without the 0.5 s stun of its own: the Hound's pin and Counter's punish hold already.
       onHit: { damage: 10, knockback: { distance: 3, duration: 0.18, slamStun: 1, slamDamage: 10 } },
       cratePush: 12,
       color: "#fff0b0",

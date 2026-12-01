@@ -1,19 +1,27 @@
-import { getChampion, rosterFor, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
+import { useState } from "react";
+import { getChampion, playableChampions, score as scoreRules, type BotDifficulty, type ChampionId } from "@smash/content";
+import type { MatchSummary } from "../game/Game.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
-import { TILES } from "./art.ts";
+import { LOGO, PORTRAITS, TILES } from "./art.ts";
 import { CHAMPION_EMBLEMS } from "./icons.ts";
 import type { PlayMode } from "./Menu.tsx";
 
-const DIFFICULTY_NAMES: Record<BotDifficulty, string> = { easy: "easy", normal: "normal", hard: "hard" };
+const DIFFICULTY_NAMES: Record<BotDifficulty, string> = {
+  easy: "easy",
+  normal: "normal",
+  hard: "hard",
+};
 
 export interface EndScreenProps {
   won: boolean;
+  /** "us : them". */
   score: [number, number];
+  /** The match score, one row a champion. */
+  summary: MatchSummary;
   mode: PlayMode;
   difficulty: BotDifficulty;
+  /** The champion picked for the rematch. */
   champion: ChampionId;
-  /** The arena of the match: the rematch picker offers its roster (rosterFor). */
-  arena: ArenaId;
   onlineRole: "host" | "guest" | null;
   /** Online: the two players were a team against bots. */
   onlineCoop: boolean;
@@ -24,14 +32,17 @@ export interface EndScreenProps {
   onMenu(): void;
 }
 
-/** Post-match screen: score, hero swap for rematch (offline & online), and rematch / menu actions. */
+/**
+ * Post-match screen (ART_STYLE §7): the viewer's champion beside the result, the rounds, the match score, and
+ * Menu / Change champion / Rematch. The champion picker for the rematch opens from its button.
+ */
 export function EndScreen({
   won,
   score,
+  summary,
   mode,
   difficulty,
   champion,
-  arena,
   onlineRole,
   onlineCoop,
   online,
@@ -40,9 +51,13 @@ export function EndScreen({
   onToggleOnlineRematch,
   onMenu,
 }: EndScreenProps) {
+  const [picking, setPicking] = useState(false);
   const picked = getChampion(champion);
   const onlineConnected = onlineRole !== null && online.status === "connected";
-  const showPicker = !onlineRole || onlineConnected;
+  const canPick = !onlineRole || onlineConnected;
+  // The champion the viewer fought with, not the one picked for the rematch.
+  const played = summary.rows.find((r) => r.slot === summary.viewerSlot)?.champion ?? champion;
+  const portrait = PORTRAITS[played];
 
   // The other player: a team-mate in co-op, the opponent in a duel.
   const peer = onlineCoop ? "team-mate" : "opponent";
@@ -55,14 +70,66 @@ export function EndScreen({
       : `bot (${DIFFICULTY_NAMES[difficulty]})`;
 
   return (
-    <div className="screen">
-      <div className="panel end" style={{ "--c": picked.color } as React.CSSProperties}>
-        <h1 style={{ color: won ? "var(--ally)" : "var(--foe)" }}>{won ? "Victory" : "Defeat"}</h1>
-        <p className="sub">
-          Score {score[0]} : {score[1]} · {modeLabel}
-        </p>
+    <div className="screen end-screen" style={{ "--c": getChampion(played).color } as React.CSSProperties}>
+      <img className="end-logo" src={LOGO} alt="SMASH" draggable={false} />
+      {portrait && <img className="end-portrait" src={portrait} alt="" draggable={false} />}
+
+      <div className="end-body">
+        <h1 className={won ? "end-title won" : "end-title lost"}>{won ? "Victory" : "Defeat"}</h1>
+        <div className="end-score" aria-label={`Score ${score[0]} to ${score[1]}`}>
+          <b className="us">{score[0]}</b>
+          <span>:</span>
+          <b className="them">{score[1]}</b>
+        </div>
+        <RoundStrip summary={summary} />
+        <p className="sub end-sub">{modeLabel}</p>
 
         {onlineRole && online.status !== "connected" && <p className="keys warn">The {peer} left the room.</p>}
+
+        {picking && canPick ? (
+          <div className="end-pick">
+            <div className="end-pick-head">
+              <span>Champion for the rematch</span>
+              <b>
+                {picked.name} · {picked.role}
+              </b>
+            </div>
+            <div className="champs end-champs" role="group" aria-label="Champion for the rematch">
+              {playableChampions.map((ch) => {
+                const tile = TILES[ch.id];
+                return (
+                  <button
+                    key={ch.id}
+                    className="champ"
+                    aria-pressed={ch.id === champion}
+                    style={{ "--c": ch.color } as React.CSSProperties}
+                    onClick={() => {
+                      onChampion(ch.id);
+                      setPicking(false);
+                    }}
+                  >
+                    <span className="champ-face">
+                      {tile ? (
+                        <img src={tile} alt="" draggable={false} />
+                      ) : (
+                        <svg
+                          viewBox="0 0 48 48"
+                          aria-hidden="true"
+                          dangerouslySetInnerHTML={{
+                            __html: CHAMPION_EMBLEMS[ch.id] ?? "",
+                          }}
+                        />
+                      )}
+                    </span>
+                    {ch.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <ScoreTable summary={summary} />
+        )}
 
         {onlineConnected && (
           <ul className="players end-players">
@@ -83,70 +150,116 @@ export function EndScreen({
           </ul>
         )}
 
-        {showPicker && (
-          <div className="end-pick">
-            <div className="end-pick-head">
-              <span>Champion for the rematch</span>
-              <b>
-                {picked.name} · {picked.role}
-              </b>
-            </div>
-            <div className="champs end-champs" role="group" aria-label="Champion for the rematch">
-              {rosterFor(arena).map((ch) => {
-                const tile = TILES[ch.id];
-                return (
-                  <button
-                    key={ch.id}
-                    className="champ"
-                    aria-pressed={ch.id === champion}
-                    style={{ "--c": ch.color } as React.CSSProperties}
-                    onClick={() => onChampion(ch.id)}
-                  >
-                    <span className="champ-face">
-                      {tile ? (
-                        <img src={tile} alt="" draggable={false} />
-                      ) : (
-                        <svg viewBox="0 0 48 48" aria-hidden="true" dangerouslySetInnerHTML={{ __html: CHAMPION_EMBLEMS[ch.id] ?? "" }} />
-                      )}
-                    </span>
-                    {ch.name}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
-        <div className="row">
+        <div className="end-actions">
+          <button className="ghost" onClick={onMenu}>
+            Menu
+          </button>
+          {canPick && (
+            <button className="ghost" aria-pressed={picking} onClick={() => setPicking((v) => !v)}>
+              {picking ? "Back to score" : `Change champion`}
+            </button>
+          )}
           {onlineRole ? (
-            <>
-              {onlineConnected && (
-                <button className="go" aria-pressed={online.rematchState.mine} onClick={onToggleOnlineRematch}>
-                  {online.rematchState.mine
-                    ? "Cancel"
-                    : online.rematchState.theirs
-                      ? `${onlineCoop ? "Team-mate" : "Opponent"} is waiting: Rematch!`
-                      : "Rematch"}
-                </button>
-              )}
-              <button className="ghost" onClick={onMenu}>
-                Back to menu
+            onlineConnected && (
+              <button className="go" aria-pressed={online.rematchState.mine} onClick={onToggleOnlineRematch}>
+                {online.rematchState.mine
+                  ? "Cancel"
+                  : online.rematchState.theirs
+                    ? `${onlineCoop ? "Team-mate" : "Opponent"} is waiting: Rematch!`
+                    : "Rematch"}
               </button>
-            </>
+            )
           ) : (
-            <>
-              <button className="go" onClick={onRematch}>
-                Rematch
-              </button>
-              <button className="ghost" onClick={onMenu}>
-                Back to menu
-              </button>
-            </>
+            <button className="go" onClick={onRematch}>
+              Rematch
+            </button>
           )}
         </div>
 
         {onlineConnected && online.rematchState.mine && <p className="play-note end-note">Waiting for the {peer} to confirm…</p>}
       </div>
+    </div>
+  );
+}
+
+/** One chip a round: won, lost, or a draw that was replayed. */
+function RoundStrip({ summary }: { summary: MatchSummary }) {
+  if (!summary.rounds.length) return null;
+  return (
+    <ol className="end-rounds" aria-label="Rounds">
+      {summary.rounds.map((w, i) => {
+        const result = w === -1 ? "draw" : w === summary.viewerTeam ? "won" : "lost";
+        return (
+          <li key={i} className={result}>
+            R{i + 1} {result}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+const per = (n: number, what: string) => (n === 1 ? what : `${n} × ${what}`);
+/** The score's formula, from the weights in content. */
+const SCORE_FORMULA = [
+  per(scoreRules.perDamage, "damage"),
+  per(scoreRules.perProtection, "protection"),
+  `${scoreRules.perControlSecond} a second of control`,
+  `${scoreRules.perKill} a kill`,
+].join(" + ");
+
+const CROWN = (
+  <svg viewBox="0 0 24 16" aria-hidden="true">
+    <path d="M2 14 L1 3 L7 8 L12 1 L17 8 L23 3 L22 14 Z" />
+  </svg>
+);
+
+/** The match score: one compact row a champion, the viewer's team first, the MVP marked (GAME_DESIGN §2 "Match score"). */
+function ScoreTable({ summary }: { summary: MatchSummary }) {
+  const { rows, viewerSlot, viewerTeam } = summary;
+  if (!rows.length) return null;
+  const teams = [rows.filter((r) => r.team === viewerTeam), rows.filter((r) => r.team !== viewerTeam)];
+  return (
+    <div className="score-scroll">
+      <table className="score-table">
+        <thead>
+          <tr>
+            <th>Player</th>
+            <th title="Kills / deaths">K/D</th>
+            <th title="Damage dealt to enemy champions">Damage</th>
+            <th title="Healing on yourself and allies, plus damage your shields, guards and stances took off a hit">Protection</th>
+            <th title="Seconds of control on enemies; a slow counts for less than a stun">Control</th>
+            <th title={SCORE_FORMULA}>Score</th>
+          </tr>
+        </thead>
+        {teams.map((team, t) => (
+          <tbody key={t} className={t === 0 ? "ally" : "enemy"}>
+            {team.map((r) => {
+              const ch = getChampion(r.champion);
+              const tile = TILES[r.champion];
+              return (
+                <tr key={r.unit} className={r.slot === viewerSlot ? "me" : undefined} style={{ "--c": ch.color } as React.CSSProperties}>
+                  <td>
+                    <span className="score-who">
+                      <span className="score-face">{tile ? <img src={tile} alt="" draggable={false} /> : null}</span>
+                      {ch.name}
+                      {r.slot === viewerSlot && <i>you</i>}
+                      {r.mvp && <b className="mvp">{CROWN}MVP</b>}
+                    </span>
+                  </td>
+                  <td>
+                    {r.kills}/{r.deaths}
+                  </td>
+                  <td>{Math.round(r.damage)}</td>
+                  <td>{Math.round(r.protection)}</td>
+                  <td>{r.control.toFixed(1)} s</td>
+                  <td className={r.mvp ? "score-total top" : "score-total"}>{r.score}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        ))}
+      </table>
     </div>
   );
 }

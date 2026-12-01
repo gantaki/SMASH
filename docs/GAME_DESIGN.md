@@ -11,7 +11,7 @@
 A fast, top-down **arena brawler** in the spirit of Battlerite, built for **quick PvP sessions with friends**.
 Send a link → friend joins in seconds → first-to-three fight in a few minutes. No install, no farming, no levels: pure skill-shot combat.
 
-In one sentence: **Battlerite from a link in the browser, where every fighter is two (a champion and its companion) and a shove into a wall is worth more than the damage.**
+In one sentence: **Battlerite from a link in the browser, where every fighter is two: a champion and its companion.**
 
 ### Pillars
 
@@ -39,12 +39,15 @@ In one sentence: **Battlerite from a link in the browser, where every fighter is
 | Round | Fight until one team is dead. |
 | Round end | **Kill cam**: the final blow is replayed from the side in slow motion (≈3 s, Space skips it), then 2 s, then the next round. |
 | Match | **First to 3 round wins** (best of 5; `rules.roundsToWin`; it was first to 2 until November 2026). |
+| Match end | The **match score** (below), then rematch or menu. |
+
+**Match score.** A short summary on the end screen, to name the MVP and to compare who played well, not a statistics sheet. One row a champion, the viewer's team first: **K/D**, **Damage** (dealt to enemy champions, including what a shield took), **Protection** (health healed on yourself or an ally, plus what your shields and guards took off a hit, and your own damage-reducing stance), **Control** (seconds of control on enemy champions, by the time it actually held: every tick of a fight, a champion under control credits the tick to whoever put on the strongest control it is under, so a cleanse or a death ends the count and two at once count once) and **Score** = damage + protection + 20 a second of control + 50 a kill. A kill goes to the last enemy champion that hurt the one who died. Control is weighted: stun, sleep, fear and silence count a full second, root, ground and disarm 0.6, a slow 0.6 times its strength (a 50% slow, 0.3). The **MVP** is the best score on the winning team. Weights in `score` (`packages/content/src/score.ts`); counted by `packages/sim/src/stats.ts` from every tick's events into `MatchState.stats`, so an online guest gets the host's numbers with the snapshots. Why these columns: in Battlerite the per-round stats were damage done and received, healing, disables, energy, kills and deaths, and a player's analysis of its data found that a team's damage taken and protection decided rounds more than damage dealt.
 
 Modes: **1v1 duel** (vs a bot, or online) and **2v2 with bots** (the player and a bot ally against two bots, or online two friends together against two bots; the round goes on while anyone of a team stands). 3v3 and online 2v2 between people later. Bots come in three difficulties, and play a champion drawn from the rest of the roster.
 
-**Training range**: no countdown and no round end. The opponent is a **dummy** (300 HP, heals to full 3 s after the last hit, can be told to strafe). A side panel shows damage per second and exposes range commands (keys 1–5: reset cooldowns, fill energy, dummy moves, sudden death on/off, reset arena) and **live feel tuning**: multipliers for move speed, acceleration, projectile speed, wind-up time and cooldowns. The sliders only affect that session; values that feel right are written back into `packages/content`.
+**Training range**: no countdown and no round end. The opponent is a **dummy** (300 HP, heals to full 3 s after the last hit, can be told to strafe). A compact side panel (`ui/TrainingPanel.tsx`, foldable) shows damage per second and exposes range commands (keys 1–6: **no cooldowns** and **full energy**, switches that keep every button but the basic attack ready (the basic attack keeps its cooldown and Tally's drum still reloads, so it plays as in a match) and the energy bar full until switched off, and remembered for the next training match; dummy strafes, sudden death on/off, reset arena, mechanics lab) and **live feel tuning** in tabs: **Move** (run speed, acceleration, deceleration, turn rate walking and winding up), **Combat** (wind-up, cooldown, projectile speed, input buffer, damage, knockback, slam stun) **Camera** (the hit kick, shake, follow, look-ahead, distance) and **Death** (the death slow motion, with a button that strikes the dummy down to see it again); a **Lab** tab holds the legend of the mechanics lab while it is laid out. Move and Combat are the sim's `Tuning` (in `MatchState`, so they stay deterministic), Camera and Death are the client's `ViewFeel` (`render/feel.ts`, presentation only). The values last for the browser session (a pause, a restart, another champion) and apply to training only; a changed value is marked, each one resets on its own (or by double-clicking its slider), a click on a value types an exact one, and **Copy changes** copies the changed values as JSON, to write the ones worth keeping into `packages/content` (Move, Combat) or `DEFAULT_FEEL` (Camera, Death).
 
-Direction: keep Battlerite's skill-shot core, with fewer buttons (seven a champion and one EX, not seven and three; the seventh is control on E: §3 "E is control"), and build the identity on two things Battlerite does not have: **companions** (each champion is two: a fighter and the companion its kit plays off, §2.1) and the **slam** (every shove in the game, from every champion, into anything solid, is a stun: where you stand relative to the walls matters as much as your health, §2.3). The arena itself is solid: an earlier version had a floor that broke apart over an abyss, taken out in November 2026 (§2.4, [ADR 0012](adr/0012-solid-arena-six-buttons.md)).
+Direction: keep Battlerite's skill-shot core, with fewer buttons (seven a champion and one EX, not seven and three; the seventh is control on E: §3 "E is control"), and build the identity on what Battlerite does not have: **companions** (each champion is two: a fighter and the companion its kit plays off, §2.1). Around them sit several mechanics, none of which is the centre of the game on its own: the fight for the middle and the rim (§2 "Objectives"), EX abilities, the arena's obstacles and surfaces (§2.2, §2.6, §2.7), fog of war (§2.5) and the **slam** (a shove into anything solid stuns, §2.3). The arena itself is solid: an earlier version had a floor that broke apart over an abyss, taken out in November 2026 (§2.4, [ADR 0012](adr/0012-solid-arena-six-buttons.md)).
 
 ### Arena
 
@@ -91,7 +94,7 @@ Rules in `packages/sim/src/objectives.ts`, scenarios in `objectives.test.ts`, th
 | RMB | Signature skill |
 | Space | Mobility |
 | Q | Defence |
-| E | **Control**: holds, moves or shuts down the enemy (ADR 0020) |
+| E | **Control**: holds, moves or shuts down the enemy (ADR 0021) |
 | R / middle mouse | Summon the companion and send it to the cursor; costs 25 energy |
 | X | Ultimate (costs 100 energy) |
 | Shift + a button | That button's **EX version**, where it has one (costs 25 energy; "EX abilities" below) |
@@ -125,6 +128,7 @@ Rules that follow from this:
 - **Cast cancelling (C)**, as in Battlerite: aborts your own wind-up or channel. A cancelled wind-up costs nothing (see above), a cancelled channel is not refunded. The cancel itself has a 1 s cooldown, so it is a feint, not a stutter-step. Bots cancel a wind-up that can no longer connect.
 - **Fading snare**: a slow that starts at full strength and wears off linearly. Both basic attacks apply a light one (25% over 0.6–0.7 s), so a hit lets melee stay on its target and lets ranged keep its distance. Slows do not stack: the stronger one at the moment of the hit wins.
 - **Sound follows the key press**: every wind-up starts a quiet cue immediately and the release sound plays when it fires. A cancelled or interrupted wind-up cuts its cue short.
+- **Your own hit kicks the camera**: a blow you land (with a direction: not a burn, a zone or a slam, which shakes on its own) jolts the picture the way the blow went, by 0.12 m plus 1 cm a point of damage, at most 0.6 m, and a damped spring brings it back (5 Hz, damping 0.55). Being hit shakes the camera instead, without a direction. Presentation only (`apps/client/src/game/render/feel.ts`), tuned on the training range's Camera tab; off with `prefers-reduced-motion`.
 - Copied since: EX abilities, recovery health (the heal cap, "Resources" below), the small orbs by the walls (shards, "Objectives" above). Not copied (yet): mounts.
 
 ### Resources
@@ -338,11 +342,11 @@ Earlier layouts: four stone pillars at `(±7.5, ±7.5)` with four wood walls (to
 
 Every obstacle answers one question, **"what happens when a body is thrown into me?"**: a wall stuns, spikes hurt more, a bumper bounces, a crate flies on, a rift burns. A new arena object should be a new answer to it, not a new system.
 
-### 2.3 Knockback and the slam: the core mechanic
+### 2.3 Knockback and the slam
 
-Moving the enemy is the game's signature interaction: where you stand relative to the walls matters as much as your health. A hit that deals 10 damage and shoves 3 m into a wall is worth more than a hit that deals 25: the stun is a free follow-up, and nobody chooses to be next to a wall twice.
+Moving the enemy is one of the game's mechanics, next to the objectives, the companions and the arena's hazards. A shove that ends in a wall turns into a short stun and a follow-up, so standing next to a wall is a risk worth keeping in mind.
 
-In Battlerite a wall stun belongs to a few champions' abilities. Here it is a **rule of the arena**: every shove, from every champion, into anything solid.
+In Battlerite a wall stun belongs to a few champions' abilities. Here it is a rule of the arena: every shove, from every champion, into anything solid.
 
 What a knockback or a pull can do with the arena:
 
@@ -420,11 +424,11 @@ A layout of the training range for trying floor surfaces and interactive objects
 
 Layout: stations around the dummy (0, −4): ice with a crate on it in the west, water and the first portal north-west, mud and hot stone south-west, a rift in the east, a conveyor north-east, grass and the second portal south-east; behind the dummy a spiked wall between two bumpers; two pads across the range; three barrels. Arena concepts to build from what proves itself, one signature mechanic each: an ice field, portal gates, a conveyor floor with barrels, a grass thicket (instead of concrete and fog), a pinball arena (bumpers, spiked rim).
 
-### 2.7 Arenas: the Forge, the Frost Gates, the Carom table
+### 2.7 Arenas: the Forge, the Frost Gates
 
 Every arena shares the grid of floor tiles, the orb and sudden death (`arena` in `packages/content/src/arena.ts`). An arena's own **layout** says what the floor is made of, what stands on it and where its rifts run: `arenas` in `packages/content/src/arenas.ts`, the same shape as the mechanics lab (its own floor `floor`, surfaces, obstacles, portals, pads, rifts). An arena may also give the wall its own **shape** (a circle of 18 m when left out, or a regular polygon), make the whole wall **spiked**, and put its **spawns** elsewhere (ADR 0018); the training range's lab stands inside the picked arena's wall. The match picks one with `MatchConfig.arena` (`classic` when left out); the training range opens on the lab and **6** switches to the picked arena. Layouts are point-symmetric, tile for tile, structure for structure and rift for rift (`arenas.test.ts`). ADR 0010.
 
-An arena has **one signature mechanic**, and it is a new answer to the game's one question (what happens when a body is thrown here, §2.2), not a new system of rules. An arena is variety, not the game's identity: each one costs bot work and readability, so they come one at a time, from what proved itself on the lab.
+An arena has **one signature mechanic**, and it is a new answer to a question the game already asks (what the ground and the obstacles do to whoever fights over them, §2.2), not a new system of rules. An arena is variety, not the game's identity: each one costs bot work and readability, so they come one at a time, from what proved itself on the lab.
 
 **The Forge** (`forge`). One signature mechanic: **fire in the floor.**
 
@@ -473,38 +477,6 @@ The glass hall, the first second arena (a glass floor over the abyss that cracke
 - **Two ice walls** (concrete, `x = ±8.5`) beside the middle cut sight between the flanks; **low wood barriers** before the spawns; **four crates**, which slide far on the ice.
 - **Shards** on the diagonals in front of the gates, at `(±8.5, ±8.5)`: whoever goes for one stands a shove from being sent across the arena.
 - **Sudden death** closes from the corners (20.6 m) to 7 m.
-
-**The Carom table** (`carom`). **An experiment, not a fourth arena of the same game**: its own rules (`ArenaLayout.ruleset: "carom"`, ADR 0019), to find out whether the play the companions showed (bodies and things bounced off each other and into walls) carries a game of its own, between an arena brawler, billiards and pinball. **A mode of its own** (the menu's **Carom** button): a duel against a bot on the table, with its own roster. The table is in none of the ordinary modes' arena lists, so the ordinary game is untouched by it (`carom.test.ts` "isolation from the ordinary game"); not online or on the training range for now. In the sim the rules belong to the arena (`ruleset`), so a match created on it plays them whatever started it.
-
-```
-   (P)‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾(P)          (P)  pocket (4 corners, 2 sides)
-    │            spawn            │           ○  light ball (ivory)    ●  heavy ball (charcoal)    ◉  the wild ball (red)
-    │    B                   B    │           B  bumper: kicks a ball on faster
-    │              ○ ○            │           ═  the wooden rail (the cushion)
-   (P)    ●      ○ ◉ ○      ●    (P)          felt everywhere; feeders in the east and west rails
-    │              ○ ○            │
-    │    B                   B    │
-    │            spawn            │
-   (P)___________________________(P)
-```
-
-- **Only impacts hurt.** A direct hit of an ability lands and carries what it carries (a shove, a status) but deals `rules.carom.directDamage` (0) of its damage; a slam, a ball's ram, a blast deal all of theirs. Every ability is a cue.
-- **Damage does not kill; a pocket does.** Health still goes down, to 0 at the least, and the less a champion has, the further a shove carries them: up to `1 + knockbackGrowth` (2.5×) at none, like a fighting game's damage percent. **A pocket is a hole down to the abyss**, with the fall rules of the old destructible floor (ADR 0004): a body shoved across its mouth falls the moment it crosses it; one that walks in falls too; a pull, a charge, a scurry or a roll passes over it and only where it ends counts; a leap that lands in it falls. A fall is out of the round, credited to whoever moved the body (a shove or pull that ended that tick included). A companion on its own legs keeps to the lip; one knocked in is killed. Bots steer clear of the mouths.
-- **The balls** (`ObstacleDef` `ball`, `rules.carom.balls`): moved by whatever moves a crate, and by any blow at all at `cueSpeed` (14 m/s) at the least, a basic attack that pushes no crate included. They do not break, roll far on the felt, bounce off cushions and obstacles, and knock each other on by their masses (light 0.4, heavy 1.2: a light one off a heavy one comes back). Faster than their `hitSpeed` they ram the first enemy of whoever moved them, with damage and a shove that grow with their speed (up to 30 m/s, `maxSpeed`). A body thrown into a ball is no slam: the ball takes the body's speed on and the body flies on, unstunned and unhurt (a bowling ball; `knockBall`, combat.ts). A ball that rolls into a pocket is potted: `ballEnergy` (15) to whoever moved it last. A bumper kicks a ball out 8.5 m/s faster than it came, and a body twice as far as elsewhere (`bumperScale`). Speeds, rams and frictions were doubled together on 1 December 2026 (everything on the table about twice as fast and as far), then the speeds taken down by about 15%.
-- **The wild ball** (`balls.wild`), in the middle of the rack: no friction, and every bounce (off a cushion, an obstacle, a body, another ball) makes it 12% faster; knocking another ball on costs it nothing. It rams either side, and only a pocket stops it.
-- **Feeders** (`LayoutConfig.feeders`, `rules.carom.feed`): four chutes in the east and west cushions, either side of the side pockets. A potted ball comes back `ballRespawn` (4 s) later out of one of them (drawn by the sim's rng): its chute warns for 1 s (arrows on the felt the way it will shoot), then the ball comes in at 17 m/s, nobody's, and rams whoever is in its way.
-- **A square of felt** (12.5 m to each cushion, 25 m across: much smaller than the round arenas; spawns at `z = ±9.3`); pockets in the four corners and in the middle of the east and west cushions, placed so that a body pinned in a corner or against the middle of a side cushion is over one. The rack in the middle (a heavy ball, six light ones round it), a heavy ball before each side pocket, four bumpers between the middle and the corners.
-- **The spot in the middle** (the layout's dais, 3 m): the safest ground on the table. On it a champion is shoved `rules.carom.anchor` (0.6) of the distance, and the one team standing on it alone charges energy (`rules.energy.center`, as on any dais). The rack stands on it when a round starts.
-- **Feel.** *Hitstop* (`rules.carom.hitstop`, `MatchState.hitstop`): the whole table freezes for a moment on a big impact, in the sim, so it is the same online: 0.14 s when a champion falls into a pocket, 0.07 s when one is slammed, 0.03–0.09 s when a ball rams one (by its speed, none below 8 m/s); presses made meanwhile wait in the buffer, and the camera kicks as it starts. Ball impacts carry their speed (`ballClack`, `ballCushion`): billiard sounds (`ball_clack`, `ball_cushion`, `ball_pocket`) louder, sparks bigger and the camera shaking the harder the knock. Fading *trails* behind fast balls and thrown bodies (`Trails.ts`).
-- **Aim lines** (`AimLines.ts`, from the sim's read-only forecasts in `preview.ts`), for the viewer only: where the basic attack would send whatever it reaches as aimed now: an enemy thrown (`shoveOutcome`), a ball rolled off the cushions and bumpers (`ballPath`); red, pulsing, with a ring where that ends in a pocket, gold into a wall or onto an enemy. While Bank Shot is ready, its path off the cushions (`shotPath`). (The slam cue was taken out of the ordinary game on 30 November 2026; on the table the line is the game.)
-- **Momentum** (`knock`): a champion on its way (a roll, a charge, a scurry) is not stopped by a shove: the shove bends its way and it goes on at its speed. One still spinning up is thrown, and spins on where it lands.
-- **Directional influence** (`rules.carom.di`, `steer` in combat.ts): a champion being shoved bends its flight toward the way its player holds, up to 20° off the line it was thrown along (turning up to 240°/s). A shove toward a pocket can be steered off its mouth; bots do it by walking away from pockets.
-- **A shove does not break a wind-up** on the table (`knock`, `pull`): the blow goes off from wherever it carried the caster. A stun still does.
-- **No orb and no shards**: the balls are what is fought over, and energy comes from impacts, pots and the spot.
-- **Its own roster**: Cue and Rail, and only they (§3 "Cue and Rail"). An online player who picked someone else plays the table's roster.
-- **Sudden death comes at 25 s and widens the pockets** (`pocketGrowth`: from `startAt` 25 s, 0.06 m/s, up to 1.2 m wider) in place of the zone, which never closes here.
-- Bots play it as a brawl, with one thing taught: the shove forecast (`shoveOutcome().pocket`, `wallBehind`) counts a pocket as a payoff, so they shove toward pockets as they shove toward walls. They do not aim balls.
-- **What to test**: is it fun in its first 30 s, before any ability matters (the break, a body knocked into a ball)? Do people bank shots on purpose? If the answer is no, kits will not save it; if yes, the next step is kits built for it (how a fighter changes the physics) rather than for damage.
 
 ### Readability rules
 
@@ -555,11 +527,11 @@ Every kit fills the same **seven slots**, and a slot means the same thing on eve
 
 There were seven slots until November 2026: a second cooldown ability on E ("strike or area skill"), with the companion on R and the ultimate on X. The ability on E was cut from every kit ([ADR 0012](adr/0012-solid-arena-six-buttons.md)): Ring of Fire (Pyra), Shield Bash (Grakk), Shatter (Cairn), Surge (Lune), Spicy Crab (Gochu), Back Drop (Quill). (A first version cut by role instead, taking Axe Throw and Spicy Tteokbokki so that Grakk and Gochu kept their shoves on RMB; it was reversed the next day: both kept their ranged attack, and the cost is that Grakk has no shove at all and Gochu's only one is the Kimchi Jar.) Why six: a kit of six with a companion its other buttons play off has more to do between cooldowns than a kit of seven where two buttons do the same job; and the game is meant to be picked up from a link in fifteen seconds.
 
-Where the knockback sits is a choice: on RMB (Ebb, Long Quill), on the defensive Q as a "get off me" (Flame Shield, Stoneskin), on Space (Ram, Tumble, Kickback) or on the companion (Boulder, Kimchi Jar, Hoglet, Ticker). What matters is that the kit has one (§2.3). For Grakk it is his EX (the Felling Axe); Gochu has the jar, and a second one in his EX (the Crab Ambush).
+Where the knockback sits is a choice: on RMB (Ebb, Long Quill), on the defensive Q as a "get off me" (Flame Shield, Stoneskin), on Space (Ram, Tumble, Kickback) or on the companion (Boulder, Kimchi Jar, Hoglet, Ticker). Every kit has one (§2.3). For Grakk it is his EX (the Felling Axe); Gochu has the jar, and a second one in his EX (the Crab Ambush).
 
 ### E is control: the seventh button comes back
 
-**Decided and built on 1 December 2026** ([ADR 0020](adr/0020-e-is-control.md)). The drafts below are what was built, with the numbers each champion's table in this section carries; the batch it was checked with is in §8. The layout:
+**Decided and built on 1 December 2026** ([ADR 0021](adr/0021-e-is-control.md)). The drafts below are what was built, with the numbers each champion's table in this section carries; the batch it was checked with is in §8. The layout:
 
 | Slot | Key | Role | Usual forms | Typical cooldown |
 |---|---|---|---|---|
@@ -686,7 +658,7 @@ What it does with the kit: it holds a melee champion where her Kickback can reac
 
 Two rules it needs: **one cap on the multipliers** (from `light` and `adrift` together a shove moves at most ×1.5 of its distance; 3 m would otherwise become 6.4 m), and **two new statuses**, `light` (a `weight` modifier, a new stat for `modifies`; tag LIGHT, rank 2, replacing `mark`) and `adrift` (tag ADRIFT, rank 3). Risks: her damage drops with the marks (made up on Ebb and Collapse; unverified); Repulse's turning of shots may keep her ahead of ranged kits, which she already beats in bot batches (the first lever: drop the turning and keep the shove); the curving of shots is the freshest idea and the hardest to read, and needs its curve drawn. Code: the two statuses, curving toward a companion, turning shots (the `reflect` kind removed in ADR 0012 is in git), Drift's carry, Collapse's outward blast.
 
-Statuses all of this needs: `light` and `adrift` for Lune; everything else uses the table as it is (`root`, `fear`, `blind`, `burn`, `slow`, knockback). The candidates of the first pass (petrify, a spell block, a charm) are not used. An EX that existed to bring back a cut E is designed again (ADR 0020): Grakk's and Gochu's, above.
+Statuses all of this needs: `light` and `adrift` for Lune; everything else uses the table as it is (`root`, `fear`, `blind`, `burn`, `slow`, knockback). The candidates of the first pass (petrify, a spell block, a charm) are not used. An EX that existed to bring back a cut E is designed again (ADR 0021): Grakk's and Gochu's, above.
 
 ### Pyra — Fire Mage, ranged
 
@@ -737,7 +709,7 @@ HP 240 · speed 5.9 m/s · weight 1.25 (the heaviest: shoved 20% less). Rebuilds
 
 ### Lune — Moon priestess, manipulator
 
-HP 170 · speed 6.5 m/s · weight 0.85 (the lightest: shoved 18% further). One sentence: **she decides which way things fall: her shards make the enemy light, her wave throws them, Adrift leaves them hanging, her Moon draws them in, and her Collapse throws everything out at once.** Every button is a pull or a push, and every one changes what another does ([ADR 0020](adr/0020-e-is-control.md); rebuilt on 1 December 2026, at the owner's call that her old buttons did not fit together).
+HP 170 · speed 6.5 m/s · weight 0.85 (the lightest: shoved 18% further). One sentence: **she decides which way things fall: her shards make the enemy light, her wave throws them, Adrift leaves them hanging, her Moon draws them in, and her Collapse throws everything out at once.** Every button is a pull or a push, and every one changes what another does ([ADR 0021](adr/0021-e-is-control.md); rebuilt on 1 December 2026, at the owner's call that her old buttons did not fit together).
 
 What she was before: moon marks that the next blow spent for damage, a Gravity Well that swallowed shots and moved nobody, a Flight, and a Maelstrom that paid off in a silence. Each was "lunar" on its own and none changed another. The marks and their mechanism are gone; the Flight and the Gravity Well stay in the game as kinds without a champion (tested on lent specs, `packages/sim/src/testKinds.ts`).
 
@@ -943,34 +915,6 @@ Art. **Design B, the owner's pick of two** (30 November 2026; both concepts are 
 
 Training target: 300 HP, no abilities, not pickable.
 
-### Cue and Rail: the Carom table's mannequins
-
-Two prototype champions made for the Carom table (§2.7, ADR 0019) and picked only there (`Champion.ruleset: "carom"`, `rosterFor`): the table is played by them alone, and they by no other arena. Mannequins: no art, no voice, no model (the training dummy's body in their colour, line icons, an emblem for a tile). Their blows deal no damage (only impacts hurt on the table); what each button does is move something. Numbers are first guesses, in their content files. Tests: `packages/sim/src/caromKits.test.ts`.
-
-**Four buttons, not six** (1 December 2026): the cue on LMB, a signature on RMB, a move on Space, the ultimate on R. The cue and the table are the game; a kit only adds to them, and the champions also differ by their body (weight, speed) and the shape of their cue. Shift is still the EX of a button that has one.
-
-**The cue** (`cueStrike`, `strike.ts`), both champions' LMB: **hold to charge, let go to strike.** From 0.1 s of holding it grows to full at 0.9 s; it strikes along a line (or a fan of lines), each hitting the first ball or enemy within its width (anything solid stops it): the enemy shoved along it, the ball sent along it, both as hard as it was charged. While charging the champion walks slower; starting another ability drops the charge, so does a stun. The aim line shows the cue's line growing with the charge, and where its first target would go. Bots charge it the more the further the enemy is, and fully when a full strike would throw them into a wall or a pocket.
-
-**Cue** (180 HP, 7.6 m/s, weight 1.35), the striker:
-
-| Key | Ability | What it does |
-|---|---|---|
-| LMB | **Cue** | One line, 4 → 7 m long: shove 2 → 7 m, a ball 10 → 26 m/s |
-| RMB | **Bank Shot** | A shot (26 m/s, 32 m) that bounces off walls up to 2 times (`ProjectileSpec.ricochet`), +3 m knockback per bounce (4 → 7 → 10 m); a ball it hits goes on at 19 m/s. EX **Trick Shot**: 4 bounces, through up to 3 balls or bodies |
-| Space | **Roll** | Spins 0.25 s, rolls up to 16 m toward the cursor whatever the walls, bouncing off them up to 2 times (`RollAbility.bounces`), through balls (a pinned one it comes off); the first enemy: knockback 6 m. Passes over pockets. A shove only bends it (momentum, §2.7) |
-| R | **Break** | 0.4 s, nova 8 m: balls at 26 m/s, enemies knockback 8 m |
-
-**Rail** (200 HP, 7.2 m/s, weight 1.6), the builder:
-
-| Key | Ability | What it does |
-|---|---|---|
-| LMB | **Fan Strike** | Three lines 18° apart, 3 → 5 m long: shove 1.5 → 5 m, a ball 9 → 20 m/s |
-| RMB | **Rail Wall** | A raised wall 6 m for 4 s, up to 10 m away: balls and Bank Shots bounce off it, bodies slam; it seals a pocket. EX **Spring Rail** (`WallAbility.springy`): bodies bounce off it as off a bumper, balls come off faster, a shot is turned back and becomes his |
-| Space | **Vault** | Leap 10 m over pockets (landing: 2 m shove within 2.5 m); landing in one is a fall |
-| R | **Tilt** | 0.6 s telegraph (chevrons down the line of aim), then for 3 s everything on the ground slides that way at 4.4 m/s, him included, and the balls roll downhill (`tilt`, `MatchState.tilt`) |
-
-Cut from the first kits on 1 December 2026, with their ability kinds: Kick (the charged cue does its job), Cue Ball, Grip (telekinesis on balls) and Bumper Post. Bots play the kits by ability kind, plus the cue's charge and Tilt toward the pocket an enemy stands near (when the bot is not nearer one that way).
-
 ### Character design guide
 
 Rules for inventing a champion. How one is drawn (line, palettes, portraits, icons) is in [`ART_STYLE.md`](ART_STYLE.md).
@@ -1063,14 +1007,14 @@ Bots and the arena: a bot walks round what it cannot shoot down: stone and concr
 | `units.ts` | Champion timers, movement, casting, channelling, collisions |
 | `projectiles.ts` | Projectiles, delayed ground effects, lingering hazard zones |
 | `companions.ts` | Companions: summoning, their commands (sentry, pounce, roll, gravity well), leaving |
-| `obstacles.ts` | Raised walls and Colosseums running out, crates, the Carom table's balls |
-| `carom.ts` | The Carom table's pockets (where, how wide, the lip) and how far a shove carries a hurt champion (ADR 0019) |
+| `obstacles.ts` | Raised walls and Colosseums running out, crates |
 | `floor.ts` | The floor's tile grid (what surfaces are painted on) and the arena wall as geometry |
 | `surfaces.ts` | A layout's surfaces, bumpers, portals and jump pads; which layout is on |
 | `hazards.ts` | Orb, sudden death (the zone), a layout's rifts |
 | `objectives.ts` | The dais (who holds it, the energy it charges) and the shards |
 | `preview.ts` | Read-only forecast of where a shove would end: `shoveOutcome` (bots go by it, §2.3) |
 | `bot.ts` | Bot AI |
+| `stats.ts` | The match score (§2 "Match score"): `recordStats` folds each tick's events into `MatchState.stats` and counts the tick's control, `summarizeMatch` makes the end screen's rows and picks the MVP |
 | `headless.ts` | `runBotMatch` for batches and tests |
 
 ### 5.2 Content as data (`packages/content`)
@@ -1100,6 +1044,7 @@ Bots and the arena: a bot walks round what it cannot shoot down: stone and concr
 - Maps gameplay events to presentation through data: an ability names its sounds (`sfx`) and its Spine effects (`vfx: { fire, hit }`, `mark` for a delayed area's warning, `loop` for what is held on a channelling caster or on a projectile in flight, `cast` for what is held along the aim through a wind-up, `lastHit` for the last shot of a volley, `tick` / `end` for a channel, e.g. `grakk.cleave` → `grakk_cleave_slash` / `grakk_cleave_hit`; a companion names the effects of its own blows the same way); the ids are resolved by `audio/manifest.ts` and `render/vfx/spineManifest.ts`. `render/SpineFx.ts` plays them; an ability without one gets plain particles.
 - **Voice lines** (`audio/voice/`, ADR 0015): `matchCues.ts` turns the simulation's events into cues (who has reason to speak, pure and tested), `VoiceDirector.ts` decides which are said by the rules in `events.ts`, `MatchVoice.ts` ties the two to a match (the view feeds it every batch of events), `packs/` holds each champion's lines. The menu and the match share one director, so a match starting cuts the menu's line.
 - Camera: perspective, FOV 45°, height ~26 m, ~12.5 m back, follows the player with look-ahead toward the cursor (28%, clamped to 6 m).
+- **Death slow motion** (`game/render/feel.ts`, `DeathSlowMo`): when any champion dies, in any mode, the whole game stops for 0.08 s, runs at 30% for 0.3 s and eases back to full speed over 0.5 s; sounds that start meanwhile are pitched down. It paces the ticks (fewer of them a second) and changes none of them, so the sim stays deterministic. It is read from the state (a champion newly dead), so online the host and the guest slow down alike at the same tick; a death the guest predicted wrongly costs it a moment of slow motion, which its clock then makes up. Where the death decides the round, the kill cam takes over. Its numbers are tuned on the training range's Death tab; every other match uses the defaults. Why it paces the ticks rather than the picture: [`docs/adr/0020-death-slow-motion.md`](adr/0020-death-slow-motion.md).
 - **Kill cam** (`game/killcam.ts`): when a round is decided the client rewinds 0.6 s and **re-simulates** the final blow (the sim is deterministic and its state is plain data, so a short history of state + input is enough; in dev builds the replay is compared with the live state and a mismatch is logged). It is shown from a low side camera (1.9 m high, 8.5–13 m away, perpendicular to the line of the blow, on the side with a clear view), time eases from 0.5× down to 0.1× at the hit and back to normal, sounds are pitched down, the HUD gives way to letterbox bars. Space skips it; it is disabled with `prefers-reduced-motion`. Online (P2P): the host records the replay, sends it to the guest when the round is decided and holds the match for the kill cam's real-time length (about 6 s) while both players watch; the guest stops predicting until the host moves on.
 - **Ragdolls** (`render/Ragdoll.ts`, `render/BoneRagdoll.ts`): a champion that dies is thrown by the killing blow (speed grows with the blow's damage: a Cleave tosses the body a few meters, a Meteor across the arena), goes over backwards, tumbles with its limbs flailing, bounces off the floor and slams into walls, pillars and crates. An animated model goes limp on its own skeleton: a point on each main joint, a rigid torso, a soft neck, knees and elbows that fold only their own way, every bone turned each frame to point at the next joint (quills stuck in it ride the chest). A placeholder is taken apart over a four-point chain and its weapon and shield fly off on their own. The body also keeps some of the speed it had as of the tick before (`RAGDOLL.carry`, never more than the hardest launch, and none after a gate or a blink): cut down at a run, it tumbles on; shoved into spikes, it slides on into them. The body flies away from where the hit physically came from (the attacker or its companion, a projectile's path, the centre of a blast), which the damage event reports separately from who gets the credit. Only a blow that landed within the last 0.4 s throws the body (the hit itself, or the wall slam right after it); when burn, the zone or a rift finishes the job later, the body just crumples. Both are solved with position-based dynamics on the client: cosmetic only, the sim knows nothing about it. A champion found dead without its death having been handled (an online guest holding the deciding tick for the kill cam, a view rebuilt while it lay dead) crumples where it is; the death's own blow, when it comes, lands on the body where it lies. A view rebuilt while a body flew (the models finished loading) throws it again with the blow it died of. A body thrown over the wall drops into the chasm round the arena. The kill cam stays in slow motion for the flight and follows the body. The model is put back together when the champion is alive again.
 
@@ -1185,7 +1130,7 @@ tests/           repo-wide guards (architecture rules)
 - Batch win rates do not rank champions. What people do with a kit decides that.
 - Write down only a batch's strong skews here, with its date, arena, difficulty and match count.
 
-**Batch of 1 December 2026, the seven-button kits** ([ADR 0020](adr/0020-e-is-control.md): an E for every kit, Lune rebuilt; 40 matches a pairing, normal bots, the classic arena and the Forge, against a batch of the six-button kits run the same day). Strong skews and what moved:
+**Batch of 1 December 2026, the seven-button kits** ([ADR 0021](adr/0021-e-is-control.md): an E for every kit, Lune rebuilt; 40 matches a pairing, normal bots, the classic arena and the Forge, against a batch of the six-button kits run the same day). Strong skews and what moved:
 
 - **Gone**: Lune against Pyra (Pyra won 5% and 10%, now 40% and 25%), Tally against Pyra on the Forge (Pyra 10% → 57%), Lune against Tally on the Forge (93% → 68%), Gochu against Quill on the Forge (18% → 50%). Pyra's mirror reaches the zone in 28% of rounds on the classic arena (was 47%).
 - **Slams went up** nearly everywhere: Lune's mirror 0.8 → 1.7 a round, Cairn's 2.5 → 3.4, Gochu's 0.3 → 0.8, Cairn against Lune 1.6 → 3.5. Grakk's mirror still has none (0.2 and 0.0): his bot does not aim Shield Bash at a wall.
@@ -1229,10 +1174,10 @@ tests/           repo-wide guards (architecture rules)
   - Longshot through a wood barrier and two bodies: does 28 / 21 / 14 from 17 m make wood worthless as cover against her?
   - Does Drumfire hold an enemy too long (three slows and a throw)? Six rounds or four?
 - **EX abilities are a first draft** (November 2026, "EX abilities" in §2; no batch and no playtest on them yet). Open: does the EX compete fairly with the companion command for the same quarter of the bar, or does one of the two go unused (lever: a cheaper or free command)? Is Shift under the little finger, next to WASD, comfortable together with Space and Q? **Shift + RMB opens Firefox's own context menu** (Firefox does not let a page cancel it with Shift held), and the Hooked Axe and Undertow are on RMB: the modifier has to change, become rebindable or get a second key before the game is played in Firefox. Is one EX a champion enough, and which button should a second one go on? Per kit: is the Landslide's 9 m carry a guaranteed wall; does the Undertow do enough when it so rarely slams; does a Blink with a 0.2 s wind-up still work as Pyra's escape (it can now be interrupted); is the Barbed Bristle's answer too much against a ranged kit (up to three Long Quills a stance).
-- **The seventh button, E as control** (built 1 December 2026, [ADR 0020](adr/0020-e-is-control.md); bot batch below, no playtest yet). Open: the drafts of every kit (§3, "E is control"), and above all Lune's whole rework; whether Cairn's Fault Line (a furrow nobody walks across) shapes a fight or only gets in everyone's way; whether a Wire Net and a Ticker, or a Quill Rain and a Long Quill, hold an enemy too surely; whether Eyespots and a Lullaby back to back hold an enemy too long; whether a Quill Rain at 6.5 m leaves him as weak to a kiter as his kit says; whether the Hound's two links (the axe points it, Counter sics it) and the Kimchi Jar's spill are enough to bring Grakk and Gochu up to the rule of two (§2.1); whether seven buttons plus Shift is still a game picked up in fifteen seconds.
+- **The seventh button, E as control** (built 1 December 2026, [ADR 0021](adr/0021-e-is-control.md); bot batch below, no playtest yet). Open: the drafts of every kit (§3, "E is control"), and above all Lune's whole rework; whether Cairn's Fault Line (a furrow nobody walks across) shapes a fight or only gets in everyone's way; whether a Wire Net and a Ticker, or a Quill Rain and a Long Quill, hold an enemy too surely; whether Eyespots and a Lullaby back to back hold an enemy too long; whether a Quill Rain at 6.5 m leaves him as weak to a kiter as his kit says; whether the Hound's two links (the axe points it, Counter sics it) and the Kimchi Jar's spill are enough to bring Grakk and Gochu up to the rule of two (§2.1); whether seven buttons plus Shift is still a game picked up in fifteen seconds.
 - **Balance after the cuts.** Each kit lost a damage button; Grakk and Gochu lost the one that shoved. The batch above names the suspects (Gochu first); none of it is a reason to move a number before people have played the kits.
 - **Round length.** Bot mirrors of Grakk ended in ≈10 s before the cuts. A game about position needs rounds long enough for position to matter (30–60 s). One damage button less helps; if rounds are still a burst race once people dodge, raise health or lower damage across the board rather than adding a mechanic.
-- **Grakk's and Gochu's shoves** were paid with energy (EX) between 29 November and 1 December 2026; Shield Bash and Pinch Toss on E made them free again, and their EX became a pull and a blind (ADR 0020).
+- **Grakk's and Gochu's shoves** were paid with energy (EX) between 29 November and 1 December 2026; Shield Bash and Pinch Toss on E made them free again, and their EX became a pull and a blind (ADR 0021).
 - **Is the slam enough of a payoff** now that it is the only one (0.6 s and 10 damage by default)? It decides nothing alone; it buys the follow-up. Levers if it is too little: the default stun, slam damage, more spiked walls.
 - **Slam density.** Six concrete walls, the rim and the companions: is something to be thrown into within reach often enough on the classic arena, and too often on the Forge (four pillars in the middle)?
 - **The Forge.** Rifts at 4 s dormant, 1.2 s warning, 0.9 s eruption, 8 damage per 0.3 s: pressure or noise? Are the pillars behind them too strong an anvil (a 1 s Long Quill stun on the rift's edge is a whole eruption)? Bots step off a rift but do not shove an enemy onto one.

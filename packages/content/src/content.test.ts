@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, BLURB_MAX_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, surfaces, type Ability, type OnHit, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, BLURB_MAX_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, score, surfaces, type Ability, type OnHit, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -110,7 +110,7 @@ describe("champion content", () => {
         expect(c.abilities.companion!.kind).toBe("companionCommand");
       });
 
-      it("puts control on E: it holds, moves or shuts down the enemy, announced (ADR 0020, GAME_DESIGN §3)", () => {
+      it("puts control on E: it holds, moves or shuts down the enemy, announced (ADR 0021, GAME_DESIGN §3)", () => {
         const e = c.abilities.e!;
         const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken"]);
         const controls = (h: OnHit) => !!h.knockback || !!h.pull || !!h.status?.some((x) => CONTROL.has(x.id));
@@ -409,7 +409,7 @@ describe("arena", () => {
 
   it("is shaped by concrete walls, with room to walk between structures and clear spawns", () => {
     const { obstacles, spawns, spawnSpread, radius } = arena;
-    const reach = (o: (typeof obstacles)[number]) => (o.kind === "ball" ? rules.carom.balls[o.weight].radius : "radius" in o ? o.radius : Math.hypot(o.halfWidth, o.halfDepth));
+    const reach = (o: (typeof obstacles)[number]) => ("radius" in o ? o.radius : Math.hypot(o.halfWidth, o.halfDepth));
     const widest = Math.max(...playableChampions.map((c) => c.stats.radius)) * 2;
     const concrete = obstacles.filter((o) => o.kind === "concrete");
     expect(concrete.length).toBeGreaterThanOrEqual(4);
@@ -530,5 +530,16 @@ describe("arena", () => {
       const helpless = !!def.blocks.abilities && !!def.blocks.basic && def.category === "control" && (!!def.blocks.move || !!def.walks);
       expect(def.rank === STATUSES.stun.rank, id).toBe(helpless);
     }
+  });
+});
+
+describe("match score", () => {
+  it("weighs every control status, and only control", () => {
+    for (const id of STATUS_IDS) {
+      const w = score.control[id];
+      if (STATUSES[id].category === "control") expect(w, `${id} needs a weight`).toBeGreaterThan(0);
+      else expect(w, `${id} is not control`).toBeUndefined();
+    }
+    for (const w of Object.values(score.control)) expect(w).toBeLessThanOrEqual(1);
   });
 });

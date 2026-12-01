@@ -126,7 +126,7 @@ export const hush: Champion = {
       speed: 20,
       range: 9,
       radius: 0.35,
-      // A threat sent away rather than brought in: a support on 180 health peels with it (ADR 0020).
+      // A threat sent away rather than brought in: a support on 180 health peels with it (ADR 0021).
       onHit: { damage: 3, status: [{ id: "fear", duration: 1.1 }] },
       visual: { core: PALE, glow: "#39c6d6", size: 0.22 },
       cratePush: 1,

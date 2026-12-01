@@ -4,14 +4,13 @@ import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
 import { abilityOf, dashVector, fire, shoot } from "./abilities.ts";
 import { applyOnHit, damageStructuresInArea, hittables, knock, moveForced, pushCrates, targetPos } from "./combat.ts";
 import { feedCompanion, launchCompanion, pushCompanion } from "./companions.ts";
-import { cueSpeed } from "./carom.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { angleDiff } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { companionOf, enemiesOf, magazineOf, slides, type ChampionUnit, type Unit } from "./state.ts";
+import { companionOf, enemiesOf, magazineOf, type ChampionUnit, type Unit } from "./state.ts";
 import { abilityBlocked, applyStatuses, blocked, drivenWalk, endRoll, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 const DEG = Math.PI / 180;
@@ -29,10 +28,6 @@ function speedMultiplier(u: ChampionUnit): number {
   let m = 1;
   if (u.cast) m *= abilityOf(u, u.cast.slot)?.castMoveMultiplier ?? 1;
   else if (u.burst) m *= abilityOf(u, u.burst.slot)?.castMoveMultiplier ?? 1;
-  else if (u.charge) {
-    const a = abilityOf(u, u.charge.slot);
-    if (a?.kind === "cueStrike") m *= a.chargeMoveMultiplier;
-  }
   m *= statusSpeedFactor(u);
   m *= stanceAbility(u, "counter")?.moveMultiplier ?? 1;
   if (u.channel) {
@@ -86,7 +81,7 @@ function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>
     if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z, { ground: true });
   }
   damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage);
-  pushCrates(ctx, u.x, u.z, radius, cratePush ?? 0, u);
+  if (cratePush) pushCrates(ctx, u.x, u.z, radius, cratePush, u);
   ctx.events.push({ t: "leapLand", unit: u.id, x: u.x, z: u.z, radius, abilityId: a.id });
 }
 
@@ -134,10 +129,9 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
   let blocked = !!wallPenetration(ctx.state, u.x, u.z, arena.wallMargin);
   for (const o of state.obstacles) {
     if (!obstaclePenetration(o, u.x, u.z, u.radius)) continue;
-    const push = cueSpeed(o, a.cratePush ?? 0);
-    if (slides(o) && push) {
-      o.vx = dx * push;
-      o.vz = dz * push;
+    if (o.kind === "crate" && a.cratePush) {
+      o.vx = dx * a.cratePush;
+      o.vz = dz * a.cratePush;
       o.pusher = u.id;
       o.pusherTeam = u.team;
     } else blocked = true;
@@ -204,8 +198,7 @@ function roll(ctx: Ctx, u: ChampionUnit): void {
     if (R.time > 0) return;
     // Pinned while it spun up: it spins out where it is.
     if (blocked(u, "move")) return endRoll(ctx, u);
-    // A roll that bounces goes its whole way toward the cursor, walls or not: it comes off them (dashVector stops at them).
-    const { vx, vz, total } = a.bounces !== undefined ? bounceRollVector(u, a.minRange, a.maxRange, a.duration) : dashVector(ctx.state, u, a.minRange, a.maxRange, a.duration);
+    const { vx, vz, total } = dashVector(ctx.state, u, a.minRange, a.maxRange, a.duration);
     // The same roll going on (presentation follows it as one action), now on its way.
     R.phase = "go";
     R.time = total;
@@ -234,46 +227,11 @@ function roll(ctx: Ctx, u: ChampionUnit): void {
   if (pet && !pet.dead && pet.mode === "cover" && (pet.x - u.x) * dx + (pet.z - u.z) * dz > 0 && Math.hypot(pet.x - u.x, pet.z - u.z) < u.radius + pet.radius + DASH_PAD) {
     launchCompanion(ctx, u, dx, dz);
   }
-  // A roll that bounces (RollAbility.bounces) goes through what slides, sending it on, and comes off what is solid.
-  if (a.bounces !== undefined) {
-    // What slides is sent on; one that cannot get out of the way (pinned against something) is as good as solid.
-    let pinned: { nx: number; nz: number; depth: number } | null = null;
-    for (const o of state.obstacles) {
-      const push = cueSpeed(o, a.cratePush ?? 0);
-      if (!slides(o) || !o.alive || !push || !obstaclePenetration(o, u.x, u.z, u.radius + DASH_PAD)) continue;
-      const pen = obstaclePenetration(o, u.x, u.z, u.radius);
-      if (pen && pen.depth > ROLL_PINNED) pinned = pen;
-      o.vx = dx * push;
-      o.vz = dz * push;
-      o.pusher = u.id;
-      o.pusherTeam = u.team;
-    }
-    if (pinned || hitsSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id, skipSliding: true })) {
-      const resolved = pinned ? { x: u.x + pinned.nx * pinned.depth, z: u.z + pinned.nz * pinned.depth } : resolveSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id, skipSliding: true });
-      const nx = resolved.x - u.x;
-      const nz = resolved.z - u.z;
-      const nl = Math.hypot(nx, nz);
-      u.x = resolved.x;
-      u.z = resolved.z;
-      if (R.bounces <= 0 || nl < 1e-6) return endRoll(ctx, u);
-      R.bounces--;
-      const vn = (R.vx * nx + R.vz * nz) / nl;
-      if (vn < 0) {
-        R.vx -= (2 * vn * nx) / nl;
-        R.vz -= (2 * vn * nz) / nl;
-      }
-      u.face = Math.atan2(R.vx, R.vz);
-      ctx.events.push({ t: "rollBounce", unit: u.id, x: u.x, z: u.z });
-    }
-    if (R.time <= 0) endRoll(ctx, u);
-    return;
-  }
   if (hitsSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id })) {
     for (const o of state.obstacles) {
-      const push = cueSpeed(o, a.cratePush ?? 0);
-      if (!slides(o) || !o.alive || !push || !obstaclePenetration(o, u.x, u.z, u.radius)) continue;
-      o.vx = dx * push;
-      o.vz = dz * push;
+      if (o.kind !== "crate" || !o.alive || !a.cratePush || !obstaclePenetration(o, u.x, u.z, u.radius)) continue;
+      o.vx = dx * a.cratePush;
+      o.vz = dz * a.cratePush;
       o.pusher = u.id;
       o.pusherTeam = u.team;
     }
@@ -283,24 +241,6 @@ function roll(ctx: Ctx, u: ChampionUnit): void {
     return endRoll(ctx, u);
   }
   if (R.time <= 0) endRoll(ctx, u);
-}
-
-/** A bouncing roll this deep into something that slides has pinned it: a free one was sent off ahead of it a tick before contact (numerical). */
-const ROLL_PINNED = 0.05;
-
-/** Velocity and duration of a roll that bounces: toward the cursor, as far as it is (within its range), through walls. */
-function bounceRollVector(u: ChampionUnit, minRange: number, maxRange: number, duration: number): { vx: number; vz: number; total: number } {
-  let dx = u.aim.x - u.x;
-  let dz = u.aim.z - u.z;
-  let d = Math.hypot(dx, dz);
-  if (d < 0.2) {
-    dx = Math.sin(u.face);
-    dz = Math.cos(u.face);
-    d = 1;
-  }
-  const dist = Math.max(minRange, Math.min(maxRange, Math.hypot(u.aim.x - u.x, u.aim.z - u.z)));
-  const speed = maxRange / duration;
-  return { vx: (dx / d) * speed, vz: (dz / d) * speed, total: dist / speed };
 }
 
 /** A bristling champion answers a hit in its guarded arc (combat.ts sets `pending`) with a volley along its facing. */
@@ -336,7 +276,7 @@ function brace(ctx: Ctx, u: ChampionUnit): void {
     if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onHit, u, u.x, u.z);
   }
   damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onHit.damage);
-  pushCrates(ctx, u.x, u.z, a.radius, a.cratePush ?? 0, u);
+  if (a.cratePush) pushCrates(ctx, u.x, u.z, a.radius, a.cratePush, u);
   ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
 }
 
@@ -430,14 +370,6 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
 
   if (u.burst) volley(ctx, u);
 
-  // Charging the cue: a stun (anything that forbids abilities) drops it.
-  if (u.charge) {
-    if (blocked(u, "abilities")) {
-      u.charge = null;
-      ctx.events.push({ t: "chargeCancel", unit: u.id });
-    } else u.charge.time += dt;
-  }
-
   if (u.cast) {
     u.cast.time -= dt;
     if (u.cast.time <= 0) {
@@ -485,7 +417,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   const driven = u.forced || u.dead ? null : drivenWalk(state, u);
   if (driven && (driven.x !== 0 || driven.z !== 0)) {
     // Walked by a status, it looks where it is going, not where its player aims.
-    u.face += angleDiff(Math.atan2(driven.x, driven.z), u.face) * Math.min(1, dt * rules.movement.turnRate);
+    u.face += angleDiff(Math.atan2(driven.x, driven.z), u.face) * Math.min(1, dt * state.tuning.turnRate);
   } else if (!blocked(u, "turn")) {
     const ax = u.aim.x - u.x;
     const az = u.aim.z - u.z;
@@ -497,7 +429,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
         const max = stance.turnRateDeg * DEG * dt;
         u.face += Math.max(-max, Math.min(max, want));
       } else {
-        const rate = u.cast ? rules.movement.castTurnRate : rules.movement.turnRate;
+        const rate = u.cast ? state.tuning.castTurnRate : state.tuning.turnRate;
         u.face += want * Math.min(1, dt * rate);
       }
     }

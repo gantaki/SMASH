@@ -11,7 +11,6 @@ import {
   type Ability,
   type AbilitySlot,
   type ArenaId,
-  type BallWeight,
   type BotDifficulty,
   type CompanionInteraction,
   type MagazineSpec,
@@ -27,6 +26,7 @@ import {
 import { layoutIdOf, layoutObstacles, layoutRifts, layoutShards, type LayoutId } from "./surfaces.ts";
 import { arenaShape, spawnsOf, wallReach } from "./floor.ts";
 import type { Vec2 } from "./math.ts";
+import { createStats, type MatchStats } from "./stats.ts";
 
 export type Phase = "countdown" | "fight" | "roundEnd" | "matchEnd";
 export type MatchMode = "duel" | "training";
@@ -89,8 +89,6 @@ export interface Forced {
   source: number;
   slamStun: number;
   slamDamage: number;
-  /** Directional influence (rules.carom.di): radians its flight has been bent so far, toward its player's hold. */
-  bent?: number;
   /** A throw over a body (OnHit.knockback.over): the unit it is thrown over, which neither stops it nor is pushed by it. */
   through?: number;
 }
@@ -138,8 +136,6 @@ interface UnitBase {
   revealUntil: number;
   /** Inside a portal ring: it has to step out before a portal takes it again (surfaces.ts). */
   inPortal: boolean;
-  /** The champion credited for a shove or pull that ended this tick (-1: none): a fall into a pocket right after is theirs. */
-  movedBy: number;
 }
 
 export interface CastState {
@@ -201,11 +197,7 @@ export interface ChampionUnit extends UnitBase {
    * A roll (RollAbility): spinning up on the spot (`spin`, seconds left in `time`), then rolling (`go`) at (vx, vz)
    * for the seconds left. The direction and the distance are taken from the aim when the spin ends.
    */
-  roll: { slot: AbilitySlot; phase: "spin" | "go"; time: number; vx: number; vz: number; bounces: number } | null;
-  /** Charging the cue (CueStrikeAbility): the slot, and the seconds it has been held. Let go, it strikes. */
-  charge: { slot: AbilitySlot; time: number } | null;
-  /** How charged the strike going off now is (0..1): set as the cue is let go, read by the strike. */
-  strike: number;
+  roll: { slot: AbilitySlot; phase: "spin" | "go"; time: number; vx: number; vz: number } | null;
   /**
    * Bristling (BristleAbility): a hit in the guarded arc is waiting to be answered with a volley, and the seconds
    * before the next volley may fly.
@@ -348,9 +340,6 @@ export interface Projectile {
    */
   pierce: { count: number; damageLoss: number } | null;
   pierced: number;
-  /** A shot that bounces (ProjectileSpec.ricochet): its numbers, and how many times it has bounced so far. */
-  ricochet: { bounces: number; knockbackPerBounce: number } | null;
-  bounced: number;
   passed: number[];
   /** What crossing its owner's firewall makes of it (ProjectileSpec.kindled), or null; `kindled`: it has crossed one. */
   kindle: { radius?: number; onHit: OnHit } | null;
@@ -400,11 +389,8 @@ export interface HazardZone {
 
 export interface Obstacle {
   id: number;
-  /**
-   * "wall": raised by an ability, stands for `temp` seconds. "bumper" and "spikes": the mechanics lab. "ball": a
-   * billiard ball of the Carom table (ObstacleDef "ball"); it slides as a crate does (`slides`).
-   */
-  kind: "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes" | "ball" | "furrow";
+  /** "wall": raised by an ability, stands for `temp` seconds; "furrow": cut by a fault line, the same. "bumper" and "spikes": the mechanics lab. */
+  kind: "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes" | "furrow";
   shape: "circle" | "box";
   x: number;
   z: number;
@@ -433,14 +419,6 @@ export interface Obstacle {
   explosive: boolean;
   fuse: number;
   inPortal: boolean;
-  /** A ball: which one (rules.carom.balls); null for anything else. */
-  ball: BallWeight | null;
-  /** A potted ball: seconds before it is back on its spot (-1 = on the table). */
-  back: number;
-  /** A springy raised wall (WallAbility.springy): bodies and balls bounce off it, shots are turned back. */
-  springy: boolean;
-  /** A potted ball about to be shot back in: the feeder (LayoutConfig.feeders) warning for it, or -1. */
-  feeder: number;
   /**
    * A furrow (FaultLineAbility) not open yet: seconds until it is (it is not `alive` meanwhile). It opens once the
    * shove of its shock has carried the bodies out of its line.
@@ -480,9 +458,6 @@ export interface Firewall {
   onTick: OnHit;
   abilityId: string;
 }
-
-/** What slides when it is knocked: crates (and barrels) and the balls of the Carom table. */
-export const slides = (o: Obstacle): boolean => o.kind === "crate" || o.kind === "ball";
 
 /** A Colosseum: while it stands, slams inside its radius hit harder. */
 export interface ArenaZone {
@@ -569,8 +544,6 @@ export interface BotState {
   lastX: number;
   lastZ: number;
   lost: number;
-  /** Seconds the bot keeps charging the cue for (CueStrikeAbility). */
-  hold: number;
 }
 
 export interface MatchState {
@@ -599,14 +572,16 @@ export interface MatchState {
   wells: GravityWell[];
   firewalls: Firewall[];
   deflectors: Deflector[];
-  /** Seconds the table is frozen for on a big impact (rules.carom.hitstop); 0 when it is running. */
-  hitstop: number;
-  /** The table tilted (TiltAbility): everything on the ground drifts along (x, z) at `speed` for `time` more seconds. */
-  tilt: { x: number; z: number; speed: number; time: number; owner: number } | null;
   /** Bot scratch data, by player slot. */
   bots: BotState[];
-  /** `lab`: the mechanics lab layout is on (training only; always false in a match). */
-  training: { dummyMoves: boolean; dummyDir: 1 | -1; dummyTime: number; lab: boolean };
+  /** The match score, counted from every tick's events (stats.ts). */
+  stats: MatchStats;
+  /**
+   * `lab`: the mechanics lab layout is on (training only; always false in a match). `freeCooldowns`: every button but the
+   * basic attack is ready again at the start of every tick (the basic attack keeps its cooldown and its drum);
+   * `freeEnergy`: the energy bar is always full.
+   */
+  training: { dummyMoves: boolean; dummyDir: 1 | -1; dummyTime: number; lab: boolean; freeCooldowns: boolean; freeEnergy: boolean };
   nextId: number;
   rng: number;
 }
@@ -626,7 +601,6 @@ export const newBotState = (): BotState => ({
   lastX: 0,
   lastZ: 0,
   lost: 0,
-  hold: 0,
 });
 
 const zeroCooldowns = (): Record<AbilitySlot, number> =>
@@ -660,7 +634,6 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     fireTick: 0,
     revealUntil: 0,
     inPortal: false,
-    movedBy: -1,
     energy: rules.energy.start,
     healCap: stats.hp,
     cooldowns: zeroCooldowns(),
@@ -677,8 +650,6 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     scurry: null,
     brace: null,
     roll: null,
-    charge: null,
-    strike: 0,
     retaliate: { pending: false, timer: 0 },
     burst: null,
     ammo: magazineOf(u.champion)?.rounds ?? 0,
@@ -710,7 +681,6 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     fireTick: 0,
     revealUntil: 0,
     inPortal: false,
-    movedBy: -1,
     respawn: 0,
     mode: "go",
     modeTime: 0,
@@ -766,13 +736,8 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
       explosive: o.kind === "crate" && !!o.explosive,
       fuse: -1,
       inPortal: false,
-      ball: o.kind === "ball" ? o.weight : null,
-      back: -1,
-      springy: false,
-      feeder: -1,
     };
-    if (o.kind === "ball") base.radius = rules.carom.balls[o.weight].radius;
-    else if (box) {
+    if (box) {
       base.halfWidth = o.halfWidth;
       base.halfDepth = o.halfDepth;
       base.rot = o.rotDeg * DEG;
@@ -833,10 +798,9 @@ export function createMatch(config: MatchConfig): MatchState {
     wells: [],
     firewalls: [],
     deflectors: [],
-    tilt: null,
-    hitstop: 0,
     bots: config.players.map(() => newBotState()),
-    training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab },
+    stats: createStats({ units }),
+    training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab, freeCooldowns: false, freeEnergy: false },
     nextId: id + 1,
     rng: config.seed >>> 0,
   };
@@ -874,10 +838,8 @@ export function startRound(state: MatchState): void {
     const owner = state.units.find((o) => o.id === u.owner) as ChampionUnit;
     resetCompanion(u, owner, true);
   }
-  // What was made during the round (raised walls, bumpers, a cue ball) is gone.
-  state.obstacles = state.obstacles.filter((o) => o.temp < 0);
-  state.tilt = null;
-  state.hitstop = 0;
+  // Walls raised during the round are gone.
+  state.obstacles = state.obstacles.filter((o) => o.kind !== "wall");
   state.arenas = [];
   state.wells = [];
   state.firewalls = [];
@@ -892,8 +854,6 @@ export function startRound(state: MatchState): void {
     o.pusherTeam = -1;
     o.fuse = -1;
     o.inPortal = false;
-    o.back = -1;
-    o.feeder = -1;
     o.spin = (o.homeX * 7 + o.homeZ * 3) % (Math.PI * 2);
   }
   state.orb.alive = false;

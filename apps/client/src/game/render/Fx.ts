@@ -476,20 +476,6 @@ export class Fx {
       // The path of the charge, as wide as the charger: it follows the cursor, so its length is set every frame.
       const strip = this.makeStrip(u.team, a.color, u.radius * 2);
       return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch };
-    } else if (a.kind === "tilt") {
-      // Which way the table will tilt: a column of chevrons down the line of aim, across the whole table.
-      const fill = new THREE.Mesh(G.line, basic(a.color, 0.35, true));
-      fill.scale.set(1.2, 1, 0.01);
-      fill.position.y = 0.005;
-      for (let k = -2; k <= 4; k++) {
-        const arrow = new THREE.Mesh(G.arrow, basic(a.color, 0.75));
-        arrow.scale.setScalar(2.2);
-        arrow.rotation.y = Math.PI;
-        arrow.position.set(0, 0.01, k * 3);
-        group.add(arrow);
-      }
-      group.add(fill);
-      progress = fill;
     } else if (a.kind === "firewall") {
       // The stripe of fire to come: across the line of aim, filling from one end.
       const base = new THREE.Mesh(G.line, basic(team, 0.6));
@@ -787,7 +773,6 @@ export class Fx {
             else if (a.kind === "recoil") v.progress.scale.setScalar(Math.max(0.01, a.cone.range * k));
             else if (a.kind === "bristle") v.progress.scale.setScalar(Math.max(0.01, BRISTLE_ARC * k));
             else if (a.kind === "smash") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
-            else if (a.kind === "tilt") v.progress.scale.z = Math.max(0.01, 12 * k);
           }
         }
       }

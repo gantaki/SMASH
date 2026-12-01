@@ -11,10 +11,12 @@ import {
   createTickClock,
   emptyInput,
   step,
+  summarizeMatch,
   trainingCommand,
   type MatchState,
   type PlayerInput,
   type SimEvent,
+  type SummaryRow,
   type TrainingCommand,
   teamOfSlot,
 } from "@smash/sim";
@@ -28,6 +30,7 @@ import { ReplayRecorder, type Replay } from "../net/replay.ts";
 import { Hud } from "./Hud.ts";
 import { killCamDuration, planKillCam, type KillCam } from "./killcam.ts";
 import { GameView } from "./render/GameView.ts";
+import { DEFAULT_FEEL, DeathSlowMo, type ViewFeel } from "./render/feel.ts";
 
 /** "duel2": 2v2, the player with a bot ally against two bots. */
 export type GameMode = "duel" | "duel2" | "training" | "demo" | "online";
@@ -55,6 +58,18 @@ export interface TrainingStats {
   suddenDeath: boolean;
   /** The mechanics lab layout is on. */
   lab: boolean;
+  /** Buttons with no cooldown, and an energy bar always full. */
+  freeCooldowns: boolean;
+  freeEnergy: boolean;
+}
+
+/** The match score as the end screen shows it (GAME_DESIGN §2 "Match score"). */
+export interface MatchSummary {
+  rows: SummaryRow[];
+  /** Who won each round, in order (a team, or -1 for a replayed round). */
+  rounds: (0 | 1 | -1)[];
+  viewerSlot: number;
+  viewerTeam: 0 | 1;
 }
 
 export interface GameOptions {
@@ -74,7 +89,8 @@ export interface GameOptions {
   /** The champions' voice lines; shared with the menu, so that a match starting cuts the menu's line. */
   voice: VoiceDirector;
   online?: OnlineGameOptions;
-  onMatchEnd?: (won: boolean, score: [number, number]) => void;
+  /** `summary`: the match score, one row a champion, and which one is the viewer's. */
+  onMatchEnd?: (won: boolean, score: [number, number], summary: MatchSummary) => void;
   onPause?: (paused: boolean) => void;
   onTrainingStats?: (s: TrainingStats) => void;
 }
@@ -82,8 +98,8 @@ export interface GameOptions {
 const KEY_SLOTS: Record<string, AbilitySlot> = { Space: "mobility", KeyQ: "q", KeyE: "e", KeyR: "companion", KeyX: "ultimate" };
 const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 const TRAINING_KEYS: Record<string, TrainingCommand> = {
-  Digit1: { t: "resetCooldowns" },
-  Digit2: { t: "fillEnergy" },
+  Digit1: { t: "toggleFreeCooldowns" },
+  Digit2: { t: "toggleFreeEnergy" },
   Digit3: { t: "toggleDummyMove" },
   Digit4: { t: "toggleSuddenDeath" },
   Digit5: { t: "resetArena" },
@@ -145,6 +161,10 @@ export class Game {
   /** Offline: the last moments of the round, for the kill cam replay. Online the host session records them. */
   private readonly recorder = new ReplayRecorder();
   private killcam: KillCam | null = null;
+  /** A champion's death slows the whole game for a moment (feel.ts): paces the ticks, never changes them. */
+  private readonly deathSlow = new DeathSlowMo();
+  /** How the picture answers the fight; the training range's panel changes it, every other match keeps the defaults. */
+  private feel: ViewFeel = { ...DEFAULT_FEEL };
   private readonly killcamEnabled: boolean;
   /** Online host: real seconds left before the match held for the kill cam is released. */
   private hostHold = 0;
@@ -179,6 +199,7 @@ export class Game {
         arena: opts.arena,
       });
     }
+    this.deathSlow.reset(this.state.units);
     this.killcamEnabled = (mode === "duel" || mode === "duel2" || mode === "online") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     const me = championOfSlot(this.state, this.viewerSlot);
     const enemy = champions(this.state).find((u) => u.team !== this.viewerTeam)!;
@@ -216,8 +237,9 @@ export class Game {
           const res = this.guestSession!.applySnapshot(snap);
           if (!res) return;
           this.state = this.guestSession!.state;
+          this.deathSlow.observe(this.state.units);
           this.view.correct(before, this.state);
-          this.track(res.events);
+          this.track(res.events, res.authState);
           if (this.killcamEnabled && res.events.some((e) => e.t === "roundEnd")) {
             // The tick that decides a round is shown by the kill cam replay, which the host sends next.
             // (If the replay is already playing, it shows these events itself.)
@@ -380,6 +402,12 @@ export class Game {
     this.command({ t: "setTuning", tuning });
   }
 
+  /** The training range's panel: how the camera answers the fight (presentation only, never the sim). */
+  setFeel(feel: Partial<ViewFeel>): void {
+    this.feel = { ...this.feel, ...feel };
+    this.view.setFeel(feel);
+  }
+
   private input(): PlayerInput {
     if (this.menuOpen) {
       this.presses.length = 0;
@@ -422,12 +450,12 @@ export class Game {
     if (down & MMB_BIT) this.presses.push({ slot: "companion", ex: shift });
   }
 
-  private track(events: SimEvent[]): void {
+  private track(events: SimEvent[], auth: MatchState = this.state): void {
     const dummy = championOfSlot(this.state, 1);
     for (const e of events) {
       if (e.t === "matchEnd") {
         this.opts.audio.stopMusic(this);
-        this.opts.onMatchEnd?.(e.winner === this.viewerTeam, e.score);
+        this.opts.onMatchEnd?.(e.winner === this.viewerTeam, e.score, { rows: summarizeMatch(auth), rounds: [...auth.stats.rounds], viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
       }
       if (this.opts.mode === "training" && e.t === "damage" && e.target === dummy.id) {
         this.hits.push({ t: this.time, amount: e.amount + e.absorbed });
@@ -448,6 +476,8 @@ export class Game {
       dummyMoves: this.state.training.dummyMoves,
       suddenDeath: this.state.suddenDeath.active,
       lab: this.state.training.lab,
+      freeCooldowns: this.state.training.freeCooldowns,
+      freeEnergy: this.state.training.freeEnergy,
     });
   }
 
@@ -489,8 +519,12 @@ export class Game {
     this.last = now;
     if (this.paused) dt = 0;
     this.time += dt;
-    // Slow motion scales game time; the guest gently matches its sim rate to the host's input buffer.
-    const simDt = this.killcam ? dt * this.killcam.timeScale() : this.guestSession ? dt * this.guestSession.clockScale : dt;
+    // Slow motion scales game time; the guest gently matches its sim rate to the host's input buffer. A death slows
+    // everything for a moment (on the host and the guest alike, from the same state), unless the kill cam has it.
+    this.deathSlow.advance(dt);
+    const deathScale = this.opts.mode === "demo" || this.killcam ? 1 : this.deathSlow.scale(this.feel);
+    if (!this.killcam && this.opts.mode !== "demo") this.view.setTimeSoundRate(this.deathSlow.soundRate(this.feel));
+    const simDt = this.killcam ? dt * this.killcam.timeScale() : (this.guestSession ? dt * this.guestSession.clockScale : dt) * deathScale;
 
     const aim = this.view.aimAt(this.mouse.x, this.mouse.y);
     if (aim && this.opts.mode !== "demo" && !this.killcam) this.aim = aim;
@@ -512,6 +546,7 @@ export class Game {
       if (this.hostSession) {
         this.view.snapshot(this.state);
         const { events, snapshot, replay } = this.hostSession.stepTick(tickInput ?? emptyInput());
+        this.deathSlow.observe(this.state.units);
         this.track(events);
         const room = this.opts.online!.room;
         if (snapshot) room.sendSnap(snapshot);
@@ -530,12 +565,14 @@ export class Game {
         this.view.snapshot(this.state);
         const net = this.guestSession.stepLocal(tickInput ?? emptyInput());
         this.state = this.guestSession.state;
+        this.deathSlow.observe(this.state.units);
         if (net) this.opts.online!.room.sendInput(net);
         continue;
       }
       this.view.snapshot(this.state);
       if (this.killcamEnabled && this.state.phase === "fight") this.recorder.record(this.state, [tickInput, null]);
       const events = step(this.state, [tickInput, null]);
+      this.deathSlow.observe(this.state.units);
       this.track(events);
       if (cam) {
         cam.advance(TICK_DT);
@@ -563,7 +600,7 @@ export class Game {
     }
     // The demo behind the menu loops forever.
     if (this.opts.mode === "demo" && this.state.phase === "matchEnd") {
-      this.opts.onMatchEnd?.(false, [0, 0]);
+      this.opts.onMatchEnd?.(false, [0, 0], { rows: [], rounds: [], viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
       return;
     }
     const me = championOfSlot(this.state, this.viewerSlot);

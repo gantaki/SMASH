@@ -1,4 +1,5 @@
-/* Warm gladiator arena at dusk: umber, sandstone, fire and gold; ally cyan, enemy red. Russo One + Rubik. */
+/* Warm gladiator arena at dusk: umber, sandstone, fire and gold; ally cyan, enemy red. Knewave titles, Russo One + Rubik.
+   Inked controls (ART_STYLE §7): ink outline, a solid offset shadow, flat fills; no blur, no soft shadow. */
 :root {
   color-scheme: dark;
   --bg: #160e0a;
@@ -14,6 +15,8 @@
   --gold: #ffc93c;
   --ally: #39d0ff;
   --foe: #ff4d3d;
+  /* The brushed face of titles: the champion's name, Fight, Paused, Victory (ART_STYLE §7). */
+  --title: Knewave, "Russo One", sans-serif;
 }
 * {
   box-sizing: border-box;
@@ -930,27 +933,336 @@ body.killcam .stage {
   z-index: 4;
   background: radial-gradient(ellipse at 50% 35%, rgba(22, 14, 10, 0.25), rgba(12, 7, 4, 0.82));
 }
+/* An inked plate: ink outline, solid offset shadow, and a thin bone rule inside the edge. */
 .panel {
   width: min(1000px, 100%);
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 18px;
+  background: rgba(30, 19, 13, 0.96);
+  border: 2.5px solid var(--outline);
+  border-radius: 16px;
   padding: clamp(18px, 3vw, 32px);
-  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  box-shadow: 0 7px 0 var(--outline);
+  outline: 1.5px solid rgba(255, 222, 176, 0.2);
+  outline-offset: -10px;
 }
 .panel.small {
   width: min(460px, 100%);
   text-align: center;
 }
-.panel.small .row,
-.panel.end .row {
+.panel.small .row {
   justify-content: center;
 }
-.panel.end {
-  width: min(560px, 100%);
+/* ---------- pause ---------- */
+.panel.pause {
+  width: min(400px, 100%);
   text-align: center;
+}
+.panel.pause h1::after {
+  content: "";
+  display: block;
+  width: 55%;
+  height: 2px;
+  margin: 12px auto 0;
+  background: var(--line);
+}
+.pause-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+.pause-actions .go,
+.pause-actions .ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+}
+.pause-actions .go {
+  min-height: 56px;
+  font: 400 26px/1 var(--title);
+}
+.pause-actions .ghost svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pause-actions .ghost[aria-pressed="true"] {
+  border-color: var(--outline);
+  color: var(--mut);
+}
+.pause-hint {
+  margin: 16px 0 0;
+  font-size: 14px;
+  color: var(--mut);
+}
+/* A key drawn as a bone keycap. */
+.pause-hint kbd {
+  background: var(--ink);
+  color: var(--bg);
+  border: 2px solid var(--outline);
+  box-shadow: 0 2px 0 var(--outline);
+}
+
+/* ---------- end of the match ---------- */
+/* The arena goes almost dark behind the result: the table and the picker are read, not the floor. */
+.end-screen {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 24px clamp(16px, 4vw, 64px);
+  background: rgba(16, 10, 7, 0.88);
+}
+.end-logo {
+  position: fixed;
+  top: 22px;
+  left: 28px;
+  height: 52px;
+  z-index: 1;
+}
+/* The viewer's champion, standing at the left edge (the cutout's empty margin is part of the picture). */
+.end-portrait {
+  position: fixed;
+  left: max(-40px, 3vw - 60px);
+  bottom: 0;
+  height: min(94vh, 980px);
+  width: auto;
+  pointer-events: none;
+}
+.end-body {
+  position: relative;
+  width: min(720px, 100%);
+  text-align: center;
+}
+.end-title {
+  font-size: clamp(56px, 8vw, 96px);
+  line-height: 0.95;
+  text-shadow: 0 5px 0 var(--outline);
+}
+.end-title.won {
+  color: var(--gold);
+}
+.end-title.lost {
+  color: var(--foe);
+}
+/* The score on a bone plate, each team's number in its colour and outlined in ink. */
+.end-score {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 10px;
+  padding: 2px 24px;
+  background: var(--ink);
+  color: var(--bg);
+  border: 2.5px solid var(--outline);
+  border-radius: 14px;
+  box-shadow: 0 4px 0 var(--outline);
+  font: 400 44px/1.15 "Russo One", sans-serif;
+}
+.end-score b {
+  font-weight: 400;
+  -webkit-text-stroke: 5px var(--outline);
+  paint-order: stroke fill;
+}
+.end-score .us {
+  color: var(--ally);
+}
+.end-score .them {
+  color: var(--foe);
+}
+.end-rounds {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.end-rounds li {
+  padding: 7px 14px;
+  border: 2.5px solid var(--outline);
+  border-radius: 10px;
+  box-shadow: 0 3px 0 var(--outline);
+  font: 400 14px/1 "Russo One", sans-serif;
+  text-transform: uppercase;
+  color: var(--bg);
+}
+.end-rounds .won {
+  background: var(--ally);
+}
+.end-rounds .lost {
+  background: var(--foe);
+}
+.end-rounds .draw {
+  background: var(--plate);
+  color: var(--mut);
+}
+.end-sub {
+  margin: 10px 0 14px;
+  font-size: 14px;
+}
+.end-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 18px;
+}
+.end-actions .go {
+  flex: 1 1 220px;
+  min-height: 56px;
+  font: 400 28px/1 var(--title);
+}
+.end-pick {
+  text-align: left;
+}
+
+/* A narrow screen scrolls the table sideways instead of cutting its last column. */
+.score-scroll {
+  overflow-x: auto;
+}
+/* The match score: a header plate, then each team as a block with its colour down the left edge. */
+.score-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.score-table th {
+  padding: 8px;
+  background: var(--plate);
+  border-block: 2.5px solid var(--outline);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+.score-table th:first-child {
+  text-align: left;
+  padding-left: 14px;
+  border-left: 2.5px solid var(--outline);
+  border-radius: 10px 0 0 10px;
+}
+.score-table th:last-child {
+  border-right: 2.5px solid var(--outline);
+  border-radius: 0 10px 10px 0;
+}
+.score-table td {
+  padding: 6px 8px;
+  white-space: nowrap;
+  background: rgba(43, 26, 17, 0.94);
+  border-top: 1px solid var(--line);
+  color: var(--soft);
+}
+/* A gap above each team's block. */
+.score-table tbody tr:first-child td {
+  border-top: 10px solid transparent;
+  background-clip: padding-box;
+}
+.score-table td:first-child {
+  text-align: left;
+  padding-left: 0;
+}
+.score-table tbody.ally td:first-child {
+  box-shadow: inset 5px 0 0 var(--ally);
+}
+.score-table tbody.enemy td:first-child {
+  box-shadow: inset 5px 0 0 var(--foe);
+}
+.score-table tr.me td {
+  background-color: #3d2a1d;
+}
+.score-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.score-who i {
+  font-style: normal;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--mut);
+}
+.score-face {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 7px;
+  overflow: hidden;
+  border: 2px solid var(--outline);
+  box-shadow: 0 0 0 1.5px var(--c);
+}
+.score-face img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.score-table .mvp {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 7px;
+  border: 2px solid var(--outline);
+  box-shadow: 0 2px 0 var(--outline);
+  background: var(--gold);
+  color: var(--bg);
+}
+.score-table .mvp svg {
+  width: 12px;
+  height: 8px;
+  fill: currentColor;
+}
+.score-total {
+  font-weight: 700;
+}
+.score-table td.score-total.top {
+  color: var(--gold);
+}
+@media (max-width: 1100px) {
+  .end-portrait {
+    opacity: 0.35;
+  }
+}
+@media (max-width: 860px) {
+  .end-screen {
+    align-items: center;
+  }
+  .end-portrait,
+  .end-logo {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .score-table {
+    font-size: 12px;
+  }
+  .score-table th,
+  .score-table td {
+    padding-inline: 4px;
+  }
+  .score-table th {
+    letter-spacing: 0;
+    font-size: 10px;
+  }
+  .score-face {
+    display: none;
+  }
+  .end-score {
+    font-size: 34px;
+  }
 }
 .end-players {
   margin: 0 0 16px;
@@ -988,9 +1300,10 @@ body.killcam .stage {
   margin-top: 10px;
 }
 h1 {
-  font: 400 clamp(36px, 5vw, 52px) / 1.05 "Russo One", sans-serif;
+  font: 400 clamp(38px, 5.5vw, 60px) / 1.05 var(--title);
   margin: 0;
   text-wrap: balance;
+  text-shadow: 0 4px 0 var(--outline);
 }
 .sub {
   color: var(--mut);
@@ -1070,8 +1383,7 @@ kbd {
 .row .go {
   margin-left: auto;
 }
-.panel.small .row .go,
-.panel.end .row .go {
+.panel.small .row .go {
   margin-left: 0;
 }
 button:focus-visible {
@@ -1121,9 +1433,10 @@ a,
   justify-content: space-between;
   gap: 16px;
 }
-.wordmark {
-  font: 400 30px/1 "Russo One", sans-serif;
-  letter-spacing: 0.02em;
+.logo {
+  display: block;
+  height: 58px;
+  width: auto;
 }
 .pill {
   display: inline-flex;
@@ -1315,16 +1628,25 @@ a,
 }
 .stats {
   display: flex;
-  gap: 24px;
   margin: 0;
 }
 .stats div {
   display: flex;
   flex-direction: column-reverse;
-  gap: 2px;
+  gap: 4px;
+  padding: 0 20px;
+}
+.stats div:first-child {
+  padding-left: 0;
+}
+.stats div + div {
+  border-left: 2px solid var(--line);
 }
 .stats dt {
-  font-size: 12px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
   color: var(--mut);
 }
 .stats dd {
@@ -1693,8 +2015,9 @@ a,
   width: 100%;
   min-height: 62px;
   border-radius: 16px;
-  font-size: 26px;
-  letter-spacing: 0.02em;
+  font: 400 30px/1 var(--title);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
 }
 
 /* ---------- how to play ---------- */
@@ -1978,86 +2301,248 @@ a,
   position: fixed;
   top: 12px;
   right: 12px;
-  width: 272px;
+  width: 316px;
   max-height: calc(100% - 24px);
-  overflow: auto;
-  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 10px 8px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 14px;
-  display: grid;
-  gap: 10px;
+  border-radius: 12px;
+  font-size: 12px;
   -webkit-user-select: none;
   user-select: none;
 }
-.training h3 {
-  margin: 0;
-  font: 400 15px "Russo One", sans-serif;
-  color: var(--gold);
+.training.folded {
+  width: auto;
 }
-.dps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  text-align: center;
+.training button {
+  font: 500 11px Rubik, sans-serif;
+  color: var(--ink);
+  cursor: pointer;
 }
-.dps b {
-  display: block;
-  font: 400 20px/1.1 "Russo One", sans-serif;
-  font-variant-numeric: tabular-nums;
+.training button:disabled {
+  cursor: default;
+  opacity: 0.4;
 }
-.dps span {
-  font-size: 11px;
-  color: var(--mut);
-}
-.cmds {
-  display: grid;
-  gap: 6px;
-}
-.cmds button,
-.training .reset {
+.tp-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 34px;
-  padding: 0 10px;
-  border-radius: 9px;
-  border: 1px solid var(--line);
-  background: rgba(255, 240, 220, 0.05);
-  color: var(--ink);
-  font: 500 13px Rubik, sans-serif;
-  cursor: pointer;
-  text-align: left;
+  gap: 10px;
 }
-.cmds button[aria-pressed="true"] {
+.tp-head h3 {
+  margin: 0;
+  font: 400 14px "Russo One", sans-serif;
+  color: var(--gold);
+}
+.tp-stats {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  white-space: nowrap;
+}
+.tp-stats b {
+  font: 400 13px "Russo One", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.tp-stats span {
+  margin-right: 6px;
+  font-size: 10px;
+  color: var(--mut);
+}
+.tp-fold {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(255, 240, 220, 0.05);
+}
+.tp-cmds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.tp-cmds button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(255, 240, 220, 0.05);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tp-cmds button:hover,
+.tp-foot button:not(:disabled):hover,
+.tp-fold:hover {
+  background: rgba(255, 240, 220, 0.12);
+}
+.tp-cmds button[aria-pressed="true"] {
   border-color: var(--gold);
   background: rgba(255, 201, 60, 0.16);
 }
-.tune {
-  display: grid;
+.tp-cmds kbd {
+  flex: none;
+  min-width: 14px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgba(255, 240, 220, 0.12);
+  color: var(--mut);
+  font: 500 10px/14px Rubik, sans-serif;
+  text-align: center;
+}
+.tp-tabs {
+  display: flex;
   gap: 2px;
-  font-size: 12px;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+}
+.tp-tabs button {
+  position: relative;
+  flex: 1;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
   color: var(--mut);
 }
-.tune span {
-  display: flex;
-  justify-content: space-between;
-}
-.tune b {
+.tp-tabs button[aria-selected="true"] {
+  background: rgba(255, 240, 220, 0.12);
   color: var(--ink);
-  font-variant-numeric: tabular-nums;
 }
-.tune input {
-  width: 100%;
-  accent-color: var(--fire);
+.tp-dot {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gold);
 }
-.training .lab summary {
-  cursor: pointer;
-  font-size: 12px;
+.tp-rows,
+.tp-legend {
+  overflow: auto;
+  min-height: 0;
+}
+.tp-rows {
+  display: grid;
+  gap: 1px;
+}
+.tp-rows h4 {
+  margin: 6px 0 2px;
+  font: 500 10px Rubik, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--gold);
 }
-.training .lab ul {
-  margin: 6px 0 0;
+.tp-rows h4:first-child {
+  margin-top: 0;
+}
+.tp-row {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr) 62px 18px;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+}
+.tp-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--mut);
+}
+.tp-row.changed .tp-label {
+  color: var(--ink);
+}
+.tp-row input[type="range"] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--fire);
+}
+.tp-value {
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  font: 500 11px Rubik, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.tp-row .tp-value {
+  color: var(--ink);
+}
+.tp-row.changed .tp-value {
+  color: var(--gold);
+}
+button.tp-value:hover {
+  border-color: var(--line);
+}
+input.tp-value {
+  width: 100%;
+  border-color: var(--gold);
+  background: rgba(0, 0, 0, 0.4);
+  color: var(--ink);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.tp-reset {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  font-size: 13px !important;
+  line-height: 1;
+  color: var(--gold) !important;
+}
+.tp-reset:disabled {
+  visibility: hidden;
+}
+.tp-seg {
+  grid-column: 2 / -1;
+  display: flex;
+  gap: 2px;
+}
+.tp-seg button {
+  flex: 1;
+  height: 20px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: none;
+  color: var(--mut);
+}
+.tp-seg button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: rgba(255, 201, 60, 0.16);
+  color: var(--ink);
+}
+.tp-note {
+  margin: 0 0 4px;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--mut);
+}
+.tp-action {
+  height: 26px;
+  margin-top: 6px;
+  border: 1px solid var(--gold);
+  border-radius: 7px;
+  background: rgba(255, 201, 60, 0.12);
+}
+.tp-action:hover {
+  background: rgba(255, 201, 60, 0.22);
+}
+.tp-legend {
+  margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
@@ -2066,28 +2551,35 @@ a,
   line-height: 1.35;
   color: var(--mut);
 }
-.training .lab li {
+.tp-legend li {
   display: grid;
   grid-template-columns: 12px 1fr;
   gap: 6px;
   align-items: start;
 }
-.training .lab i {
+.tp-legend i {
   width: 12px;
   height: 12px;
   margin-top: 1px;
   border-radius: 3px;
   border: 1px solid var(--line);
 }
-.training .lab b {
+.tp-legend b {
   color: var(--ink);
   font-weight: 500;
 }
-.training .note {
-  margin: 0;
-  font-size: 11px;
-  color: var(--mut);
-  line-height: 1.4;
+.tp-foot {
+  display: flex;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.tp-foot button {
+  flex: 1;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(255, 240, 220, 0.05);
 }
 
 @media (max-width: 1200px) {

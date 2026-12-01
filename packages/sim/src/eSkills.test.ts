@@ -1,4 +1,4 @@
-// The control skills on E (ADR 0020) and the companion links that came with them: one scripted scenario each.
+// The control skills on E (ADR 0021) and the companion links that came with them: one scripted scenario each.
 import { describe, expect, it } from "vitest";
 import { cairn, gochu, grakk, hush, pyra, quill, tally, wisp, type AbilitySlot } from "@smash/content";
 import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, setStatus, shoveOutcome, statusOf, statusTime, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";

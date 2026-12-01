@@ -1,4 +1,4 @@
-# ADR 0020: The seventh button returns, and E is control
+# ADR 0021: The seventh button returns, and E is control
 
 Status: accepted and built on 1 December 2026. Amends decision 4 of [ADR 0012](0012-solid-arena-six-buttons.md) (six slots, companion on E, ultimate on R).
 

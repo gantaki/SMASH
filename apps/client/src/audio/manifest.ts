@@ -86,10 +86,6 @@ export const SOUNDS: Record<string, SoundDef> = {
   wood_hit: s("wood_hit", 0.45, 0.1, 60),
   wood_break: s("wood_break", 0.8, 0.05),
   crate_bump: s("crate_bump", 0.45, 0.1, 120),
-  // The Carom table: a ball knocking a ball, a ball off the cushion, a ball dropping into a pocket.
-  ball_clack: s("ball_clack", 0.55, 0.08, 35, 2),
-  ball_cushion: s("ball_cushion", 0.5, 0.1, 45),
-  ball_pocket: s("ball_pocket", 0.7, 0.05, 80),
   // Raised walls and the orb taking hits
   stone_hit: s("stone_hit", 0.45, 0.1, 60),
   stone_break: s("stone_break", 0.85, 0.05, 80),

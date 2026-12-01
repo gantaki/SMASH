@@ -3,7 +3,7 @@
 import { arena, rules } from "@smash/content";
 import { hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
-import { arenaShape, caromOn, wallReach } from "./floor.ts";
+import { arenaShape, wallReach } from "./floor.ts";
 import { polylineDistance } from "./geometry.ts";
 import { isAirborne, resetOrbMotion, type MatchState, type Rift } from "./state.ts";
 import { applyStatuses } from "./status.ts";
@@ -11,8 +11,6 @@ import { applyStatuses } from "./status.ts";
 export function updateOrb(ctx: Ctx): void {
   const { state } = ctx;
   const orb = state.orb;
-  // The Carom table has no orb: its balls are what is fought over.
-  if (caromOn(state)) return;
   if (!orb.alive && state.roundTime >= orb.nextAt) {
     orb.alive = true;
     orb.hp = orb.maxHp;
@@ -81,13 +79,9 @@ export function updateSuddenDeath(ctx: Ctx): void {
   const cfg = arena.suddenDeath;
   const sd = state.suddenDeath;
   if (!sd.active) {
-    // On the Carom table it comes sooner: it is when the pockets start to widen.
-    const startAt = caromOn(state) ? rules.carom.pocketGrowth.startAt : cfg.startAt;
-    if (state.config.mode === "training" || state.roundTime < startAt) return;
+    if (state.config.mode === "training" || state.roundTime < cfg.startAt) return;
     startSuddenDeath(ctx);
   }
-  // On the Carom table the pockets widen instead (carom.ts): there is no zone to stand outside.
-  if (caromOn(state)) return;
   sd.zoneRadius = Math.max(cfg.zone.minRadius, wallReach(arenaShape(state)) - (state.roundTime - sd.startedAt) * cfg.zone.shrinkSpeed);
   for (const u of state.units) {
     if (u.kind !== "champion" || u.dead) continue;
