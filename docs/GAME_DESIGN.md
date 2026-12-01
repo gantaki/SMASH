@@ -553,7 +553,7 @@ Why it comes back, and why as control: the old E was "strike or area skill", whi
 
 | Champion | Old E | Candidate E | Control | Reference |
 |---|---|---|---|---|
-| Pyra | Ring of Fire (a second delayed circle with a stun, beside the Meteor) | **Firewall**: a stripe of fire across the aim for a few seconds; whoever crosses burns and is slowed. Flame Shield and Flash Fire throw into it | zone: `burn` + `slow` | Ashka's Firewall, Destiny's Plasma Wall |
+| Pyra | Ring of Fire (a second delayed circle with a stun, beside the Meteor) | **Firewall** (drafted below): a stripe of fire that slows and burns whoever crosses it, and **kindles what of hers flies through it**: her shots and her Wisp | zone: `burn` + `slow` | Ashka's Firewall, Destiny's Plasma Wall, Destiny's Mega Sphere |
 | Grakk | Shield Bash | **Shield Bash back**, without its own stun: a cone, knockback 3 m, slam stun 1 s. His Felling Axe EX is designed again (a pull, "catches up and doesn't let go") | knockback | Bakko's Shield Slam |
 | Cairn | Shatter | **Shatter back** (an 8 m ground shock with a slow, bursting his own wall), or **Calcify**: the shock petrifies the first enemy, who is stone for the time and **solid**: a slam into him counts, the Boulder bounces off him | `slow`, or petrify (new) | Freya's Thunderslam; Sirius's Lunar Strike |
 | Lune | Surge (a second shove beside Ebb) | **Swap**: trades places with a marked enemy or with her Moon | position swap | Poloma's Soul Transfer |
@@ -561,6 +561,28 @@ Why it comes back, and why as control: the old E was "strike or area skill", whi
 | Quill | Back Drop (his fifth shove) | **Rip**: pulls his quills out of every enemy near; damage and a slow for each quill, a `root` from three | stacks spent for control | Freya's Static, Varesh's Shatter |
 | Tally | — | **Hands Up**: a shot that puts a spell block on; an ability pressed within about half a second is cancelled and she is stunned. (Alternative: a lasso that roots; it lets the Ticker catch whoever it holds) | spell block (new) | Iva's Tazer, Jade's Disabling Shot |
 | Hush | — | **Lure**: a dust that charms: the enemy walks toward her for a second, into the Lullaby or the Wingbeat. (Alternative: `fear`, which exists) | charm (new) | Pestilus's Brain Bug, Lucie's Panic Flask |
+
+**Pyra's Firewall, a draft** (1 December 2026, the owner's direction: shots and the Wisp grow stronger through the wall, without a dramatic gain). The Wisp is her lens (the Fireball splits through it); the wall is her forge. Starting values, all to be played before they are trusted:
+
+| | Value |
+|---|---|
+| The wall | Wind-up 0.3 s (move ×0.6), the stripe drawn on the ground; up to 10 m away, **6 m long across the aim**, 0.8 m thick; stands **3.5 s**; cd **9 s**. Blocks nothing: bodies and shots pass, sight is not cut |
+| An enemy in it | `burn` 3/s for 2 s and a fading `slow` 30% over 1 s, put on again every 0.5 s while they stand in it. A shove through it (Flame Shield, Flash Fire) drags them across it |
+| **Kindled Fire Bolt** (a bolt of hers that crosses it) | Adds `burn` 2/s for 2 s to its hit |
+| **Kindled Fireball** | Hitbox 0.62 → 0.8 m (easier to land), its burn 4/s → 6/s (+6 dmg over 3 s). Kindled and then split by the Wisp, the three shards burn 3/s → 4/s |
+| **Charged Wisp** (the Wisp flies through, or is out when the wall goes up on it) | For the rest of its time out: a spark every 0.8 → **0.7 s**, **4 → 5 dmg**, sparks fly 11.6 → 14.5 m/s. 5 → 7.1 dmg/s: at most about +12 damage over a whole command |
+| **Kindled spark** (a spark that crosses the wall, charged Wisp or not) | Adds `burn` 2/s for 2 s, as a kindled bolt |
+
+Why this is not dramatic:
+
+- **Burns do not add up.** `burn` stacks as *most*: one burn runs, the one with more left to give. A kindled bolt or spark adds damage only while no bigger burn is running (between Fireballs), and kindled shards and a kindled ball do not burn three times over. The bonus is a floor under her damage, not a multiplier on it.
+- **It asks for a geometry.** A shot is kindled only if the wall stands between her and the target; the Wisp only if it is sent through it. The enemy breaks it by walking round 6 m of stripe, by killing the Wisp (40 HP, +20 energy for the killer), or by fighting where the wall is not between them.
+- **Size of the gain**: with the wall up 3.5 s of every 9 s, a cycle where everything lines up is worth about 10–20 extra damage (a kindled Fireball's +6, bolts' burn between balls, the charged Wisp's +12 at most): under half a health block, paid for with the button's cooldown and the Wisp's quarter of the bar.
+- It is still **control first**: what it does alone is make a melee champion go round or arrive slowed and burning, and give her shoves something to throw into.
+
+Open on the draft: kindle her ally's shots too in 2v2 (a plain `burn` 2/s), or only her own? Is the charged Wisp readable (it should burn brighter, and its sparks look like small Fire Bolts already)? Does the wall's slow plus Fire Bolt's snare hold a melee champion too long at the stripe?
+
+Built, it needs: a stripe zone (the zones are circles now), a projectile's `throughFirewall` (what crossing its owner's wall does to it, like `throughCompanion`), a companion's `charged` state with the numbers it changes, a telegraph, a bot rule (put the wall between her and a melee champion, send the Wisp through it), and scenario tests for each kindle.
 
 Status candidates these need, each a row in `statuses.ts` with a tag and a colour of its own: **petrify** (tag STONE: a stun with a shield on the victim that ends it when it breaks), a **spell block** (a debuff whose punish for the next press is data), **charm** (`fear` turned round: `walks: "toward"`). An EX that exists to bring back a cut E is designed again when that E's control is back (ADR 0020).
 
