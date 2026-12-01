@@ -756,7 +756,8 @@ export class Fx {
           const az = u.aim.z - u.z;
           const ad = Math.hypot(ax, az);
           if (ad > 0) this.onCast?.(u.id, p.x, p.z, ax / ad, az / ad, a, k);
-          if (ad > 0 && codeOn(a.vfx?.code, "cast")) this.fireShots.gather(u.id, p.x, p.z, ax / ad, az / ad, k, this.paletteOf(state, u.id, a.color).col, dt);
+          // The ball in her hand is on her, hidden by the fog with her; the wind-up's telegraph is not (a danger).
+          if (ad > 0 && codeOn(a.vfx?.code, "cast") && !this.hidden.has(u.id)) this.fireShots.gather(u.id, p.x, p.z, ax / ad, az / ad, k, this.paletteOf(state, u.id, a.color).col, dt);
           if (a.kind === "groundAoe" || a.kind === "ring") {
             const t = reach(state, u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);
