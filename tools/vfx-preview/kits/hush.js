@@ -334,7 +334,7 @@ K.kit("hush", {
         // Blind: a soot haze at the foe's eyes.
         if (this.blind > 0) {
           this.blind -= dt; this.bd = (this.bd ?? 0) + dt; const f = K.foe.position;
-          if (this.bd > 0.14) { this.bd = 0; ash(f.x + rand(-0.3, 0.3), 1.8, f.z + 0.25, V(rand(-0.2, 0.2), 0.05, rand(-0.1, 0.1)), 0.9, 0.8, 1.4, 0.75 * Math.min(1, this.blind / 0.4), "#34352b"); }
+          if (this.bd > 0.14) { this.bd = 0; ash(f.x + rand(-0.3, 0.3), 1.8, f.z + 0.25, V(rand(-0.2, 0.2), 0.05, rand(-0.1, 0.1)), 0.9, 0.8, 1.4, 0.5 * Math.min(1, this.blind / 0.4), "#4a4b40"); }
         }
       },
     },
@@ -393,7 +393,7 @@ K.kit("hush", {
       },
       restart() { this.hitT = undefined; this.puffD = 0; },
       frame(t, dt, ev) {
-        const cast = 0.3, sp = 20, h = K.hero; if (t < 0.02) K.foe.position.set(0, 0, -5);
+        const cast = 0.3, sp = 20, h = K.hero; if (t < 0.32) K.foe.position.set(0, 0, -4);
         const hand = K.hand(h, 1.2), foe = K.foe.position, to = V(foe.x, 1.2, foe.z), dir = to.clone().sub(hand).setY(0).normalize();
         const stop = hand.distanceTo(to) - 0.5;
         // Wind-up: a small pair of eye-spots opens at her hand.
@@ -490,7 +490,7 @@ K.kit("hush", {
       parts: "свой пол-шейдер (пятно 5 м), спрайт-крылья, pillar, волны, частицы, серые дымки", cost: "Средне: большой плоский шейдер с подложкой, столб и спрайт на 2,5 с; без марша.",
       summary: "Крылья из света фонаря над ней, пятно света 5 м, выдох-кольцо на каждом тике; союзник лечится, враг вязнет в пепле.",
       init() {
-        this.pool = K.hold(lightPool(5)); this.pool.visible = false;
+        this.pool = K.hold(lightPool(5)); this.pool.visible = false; this.pool.material.uniforms.uBody.value = 0.35;
         this.wings = K.hold(wingFloor()); this.wings.visible = false;
         this.col = K.hold(K.pillar(0.45, 3.2, { rise: 0.5, pal: PAL })); this.col.visible = false;
       },
@@ -514,7 +514,7 @@ K.kit("hush", {
           const open = on ? easeOut3(s / 0.3) : Math.max(0, 1 - (s - D) / 0.35);
           const breath = 1 + 0.04 * Math.sin(Math.max(0, s) * 2.4);
           this.wings.position.set(hp.x, 0.05, hp.z - 0.6); this.wings.scale.set(9.4 * open * breath, 1, 9.4 * (0.75 + 0.25 * open));
-          wd.material.opacity = 0.35 * life; wl.material.opacity = 0.42 * life;
+          wd.material.opacity = 0.6 * life; wl.material.opacity = 0.5 * life;
           K.glow(hp.x, 2.6, hp.z, 4 * life);
           if (dt > 0) for (let i = 0; i < 2; i++) { const a = rand(0, TAU), r = Math.sqrt(Math.random()) * R; motes(hp.x + Math.cos(a) * r, 0.15, hp.z + Math.sin(a) * r, { spd: 0.05, vy: rand(0.5, 0.9), life: 1.4, size: rand(0.1, 0.16), drag: 0.3, col2: FOX }); }
         }

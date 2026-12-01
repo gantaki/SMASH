@@ -1,5 +1,5 @@
 // Inlines core.js, the kit files and page.js into one HTML page for publishing:
-//   node tools/vfx-preview/kits/build.cjs [out.html]     (default: kits/dist/champions_vfx.html)
+//   node tools/vfx-preview/kits/build.cjs [out.html]     (default: kits/dist/champions_vfx.html, git-ignored)
 const fs = require("node:fs");
 const path = require("node:path");
 const dir = __dirname;

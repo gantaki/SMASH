@@ -11,9 +11,10 @@ const GLOW = { hot: "#efeaff", main: "#8f73ff", deep: "#4a2fa0", dark: "#1a1730"
 const NEUTRAL = { hot: "#f2eee6", main: "#cfc7ba", deep: "#7d7466", dark: "#1a1730", yel: "#e2dbcf", core: "#fbf9f4" };
 // Trails and floor light: the same lilac with a lower, saturated top, so a long trail stays lilac on the pale floor
 // instead of adding up to white. The moon-white heart is kept for heads, lips and flashes.
-const SAT = { hot: "#e6dcff", main: "#a48cff", deep: "#4a2fa0", dark: "#1a1730", yel: "#c4b2ff", core: "#ddd2ff" };
+// Bluer than the signature on purpose: additive violet over the warm sandstone floor drifts to pink (Quill, Gochu).
+const SAT = { hot: "#e2e0ff", main: "#958fff", deep: "#3b34a6", dark: "#1a1730", yel: "#b9b4ff", core: "#d8d6ff" };
 // The ability glow kept violet in volumes (ring walls, the spiral): a lower top, so stacked light stays violet.
-const GLOWS = { hot: "#e2d9ff", main: "#8f73ff", deep: "#4a2fa0", dark: "#1a1730", yel: "#a68fff", core: "#c9bbff" };
+const GLOWS = { hot: "#dedcff", main: "#7d78ff", deep: "#3b34a6", dark: "#1a1730", yel: "#9d98ff", core: "#c6c3ff" };
 const setPalU = (m, p) => { const u = m.material.uniforms; u.uCore.value.set(p.core); u.uYel.value.set(p.yel); u.uMid.value.set(p.main); u.uEdge.value.set(p.deep); u.uDark.value.set(p.dark); };
 const lunePal = () => K.pal;
 
@@ -126,7 +127,7 @@ function moonGlow(size, { core = 0.3, op = 0.9, shade = 0.5 } = {}) {
 
 K.kit("lune", {
   name: "Lune", body: "#5a4e86",
-  pal: { hot: "#f4f0ff", main: "#b9a4ff", deep: "#5b3fb3", dark: "#1a1730", yel: "#ddd2ff" },
+  pal: { hot: "#f0eeff", main: "#b9a4ff", deep: "#4b3bb3", dark: "#1a1730", yel: "#cfc8ff" },
   note: "Язык Луны — лунный свет и прилив: спокойный чистый свет без огня и рваных краёв. Серпы и гребни волн, серебряная пыль, которая не падает, а зависает и чуть всплывает (невесомость), притяжение — шум, текущий к центру. Сиреневый — тело света, лунно-белый — ядро и кромка, глубокий индиго — где свет угасает и тёмные подложки. Repulse и Collapse — в цвете своих способностей (#8f73ff), остальные — в её сиреневом.",
   takes: {
     moonshard: {

@@ -15,8 +15,8 @@ const path = require("node:path");
   for (const spec of specs) {
     const [take, from, to, cam] = spec.split(":");
     await pg.evaluate(([t, c]) => { const k = window.__kit; k.ui.speed = 1; k.ui.cam = c || "close"; k.start(t); }, [take, cam]);
-    await pg.evaluate((f) => window.__kit.setClock(Number(f)), from);
-    try { await pg.waitForFunction((x) => window.__kit.clock >= Number(x) || window.__kit.clock < 0.03, to, { timeout: 60000 }); } catch (e) { errors.push(`timeout ${spec}`); }
+    await pg.evaluate((f) => { window.__kit.setClock(Number(f)); window.__kit.from = Number(f); }, from);
+    try { await pg.waitForFunction((x) => window.__kit.clock >= Number(x) || window.__kit.clock + 0.2 < window.__kit.from, to, { timeout: 60000 }); } catch (e) { errors.push(`timeout ${spec}`); }
     await pg.evaluate(() => (window.__kit.ui.speed = 0));
     await pg.waitForTimeout(150);
     const file = path.join(out, `${spec.replace(/[:.]/g, "_")}.png`);

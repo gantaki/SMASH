@@ -153,7 +153,7 @@ K.kit("grakk", {
         const trig = 0.85;
         this.shell.position.set(h.position.x, 0.0, h.position.z + 0.2);
         this.shell.visible = t >= 0.2 && t < trig + 0.25;
-        u.uA.value = t < trig ? Math.min(1, (t - 0.2) / 0.12) * 0.75 : 0.9 * (1 - (t - trig) / 0.25); u.uHit.value = t < trig ? 0 : 1 - (t - trig) / 0.25;
+        u.uA.value = t < trig ? Math.min(1, (t - 0.2) / 0.12) * 0.75 : 0.9 * (1 - (t - trig) / 0.25); u.uHit.value = t < trig ? 0 : 0.6 * (1 - (t - trig) / 0.25);
         this.shell.scale.set(1, 1.25, 0.8).multiplyScalar(t < trig ? 1 : 1 + (t - trig) * 1.2);
         if (ev(0.2)) { K.wave(h.position.x, h.position.z, 0.3, 1.5, 0.3, 0.2, 0.8); K.flare(h.position.x, 1, h.position.z, 2, 0.15); }
         if (on && dt > 0 && t < trig) K.glow(h.position.x, 1.2, h.position.z - 0.8, 10);
@@ -162,8 +162,8 @@ K.kit("grakk", {
         const d = (t - shotT0) * sp, L = from.distanceTo(to);
         if (d >= 0 && d < L && dt > 0) { const p = from.clone().lerp(to, d / L); K.P.emit(p.x, p.y, p.z, { n: 2, spd: 0.2, col: [1, 0.5, 0.45], col2: [0.5, 0.1, 0.1], life: 0.18, size: 0.3 }); }
         if (ev(trig)) {
-          K.flash(h.position.x, 1.2, h.position.z - 1, 80, 0.35); K.flare(0, 1.15, h.position.z - 1.3, 3, 0.18);
-          K.wave(h.position.x, h.position.z, 0.8, 3, 0.35, 0.3, 1);
+          K.flash(h.position.x, 1.2, h.position.z - 1, 28, 0.3); K.flare(0, 1.15, h.position.z - 1.3, 2.2, 0.15);
+          K.wave(h.position.x, h.position.z, 0.8, 3, 0.35, 0.25, 0.55);
           sparks(0, 1.15, h.position.z - 1.3, 30, 0, -1, 9, 1.4);
           this.cutT = 0; this.cut.visible = true;
         }
@@ -243,20 +243,19 @@ K.kit("grakk", {
     whirl: {
       name: "Whirlwind", slot: "X", key: "X · ультимейт", how: "hybrid", loop: 3.4, wide: true,
       now: "Spine-петля вихря, Spine-тик на каждом ударе, Spine-конец.",
-      neu: "Spine-петля остаётся. Код даёт вихрю объём: низкая стена золотого ветра по радиусу 3,2 м (кольцо-завеса из марша, без огня — гладкая), по полу закручиваются серпы-полосы, со стены срываются стальные искры по касательной. На каждом тике (0,3 с) кольцо на полу вспыхивает. Конец — завеса раскрывается наружу и гаснет, тёмно-синяя пыль.",
+      neu: "Spine-петля остаётся. Код даёт вихрю объём: низкая стена золотого ветра по радиусу 3,2 м (кольцо-завеса из марша, без огня — гладкая; Spine рисует лезвия внутри), со стены срываются стальные искры по касательной. На каждом тике (0,3 с) кольцо на полу вспыхивает. Конец — завеса раскрывается наружу и гаснет, тёмно-синяя пыль.",
       time: "Канал 2,4 с · тик 0,3 с · радиус 3,2 м",
-      parts: "ringWall (гладкий), vortex на полу, искры по касательной, волна на тиках", cost: "Средне-дорого: марш-завеса (36 шагов) на 2,4 с; один на поле.",
-      summary: "Объём вихря: гладкая стена золотого ветра на 3,2 м, вихрь на полу, вспышка на каждом тике.",
-      init() { this.wall = K.hold(K.ringWall(4, 1.2, { rough: 0.45, rise: 1.4 })); this.floor = K.hold(K.under(K.vortex(3.4, { arms: 5, twist: 2.2, spin: -9, eye: 0.3 }), 0.55)); },
+      parts: "ringWall (гладкий), искры по касательной, волна на тиках", cost: "Средне-дорого: марш-завеса (36 шагов) на 2,4 с; один на поле.",
+      summary: "Объём вихря: гладкая стена золотого ветра на 3,2 м по краю зоны, вспышка кольца на каждом тике.",
+      init() { this.wall = K.hold(K.ringWall(4, 1.2, { rough: 0.45, rise: 1.4 })); },
       frame(t, dt, ev) {
         const h = K.hero, s = t - 0.3, on = s >= 0 && s < 2.4;
         h.position.set(Math.sin(Math.max(0, s) * 1.1) * 1.2, 0, 1 + Math.max(0, s) * 0.6 - 0.6); if (on) h.rotation.y += dt * 22;
         K.foe.position.set(1.5, 0, -1.5);
-        this.wall.position.copy(h.position); this.floor.position.set(h.position.x, 0.05, h.position.z);
+        this.wall.position.copy(h.position);
         const life = on ? Math.min(1, s / 0.15) : s >= 2.4 && s < 2.8 ? 1 - (s - 2.4) / 0.4 : 0;
-        this.wall.visible = this.floor.visible = life > 0;
+        this.wall.visible = life > 0;
         K.setRing(this.wall, 3.0 + (s > 2.4 ? (s - 2.4) * 2 : 0), life, 0.38, 0.45);
-        this.floor.material.uniforms.uA.value = 0.26 * life;
         if (on && dt > 0) { for (let i = 0; i < 2; i++) { const a = rand(0, TAU); const x = h.position.x + Math.cos(a) * 3, z = h.position.z + Math.sin(a) * 3; K.P.emit(x, rand(0.3, 1.3), z, { spd: 9, dx: -Math.sin(a), dz: Math.cos(a), cone: 0.15, col: [1, 1, 0.95], col2: K.P1, life: 0.25, size: 0.22, drag: 2 }); } K.glow(h.position.x, 1.2, h.position.z, 16); }
         if (on) for (let i = 0; i < 8; i++) if (ev(0.3 + i * 0.3)) { K.wave(h.position.x, h.position.z, 2.7, 3.3, 0.2, 0.14, 0.45); K.hop(0.08); }
         if (ev(0.3 + 2.4)) { K.wave(h.position.x, h.position.z, 2.8, 4.5, 0.4, 0.3, 1); K.dustRing(h.position.x, h.position.z, 2.6, 12, { tint: "#3a4466", op: 0.3, speed: 3 }); }

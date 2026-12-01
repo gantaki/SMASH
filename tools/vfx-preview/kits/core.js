@@ -30,8 +30,9 @@ function normPal(p) {
 K.pal = normPal({ hot: "#fff3c4", main: "#ffc93c", deep: "#d9730d", dark: "#1a1420" });
 K.setPal = (p) => { K.pal = normPal(p); K.P0 = rgb(K.pal.main); K.P1 = rgb(K.pal.deep); K.WHITE = rgb(K.pal.hot); K.YEL = rgb(K.pal.yel); };
 K.setPal(K.pal);
-const palU = (p = K.pal) => ({ uCore: { value: col(p.core) }, uYel: { value: col(p.yel) }, uMid: { value: col(p.main) }, uEdge: { value: col(p.deep) }, uDark: { value: col(p.dark) } });
-K.palU = palU;
+// A palette passed without yel/core gets them derived (else those uniforms would read as white).
+const palU = (p0 = K.pal) => { const p = p0.yel && p0.core ? p0 : normPal(p0); return { uCore: { value: col(p.core) }, uYel: { value: col(p.yel) }, uMid: { value: col(p.main) }, uEdge: { value: col(p.deep) }, uDark: { value: col(p.dark ?? K.pal.dark) } }; };
+K.palU = palU; K.normPal = normPal;
 
 // ---------- GLSL ----------
 const NOISE = `
