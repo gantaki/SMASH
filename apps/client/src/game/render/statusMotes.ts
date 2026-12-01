@@ -16,7 +16,7 @@ import type { Particles } from "./Particles.ts";
  * the glow of an empowered strike, a bubble for an immunity, a guard or a counter, the steam of a veil, a champion
  * lifted off the ground, a bristling back with its arc on the floor.
  */
-export const DRAWN: readonly StatusId[] = ["stun", "slow", "burn", "mark", "quills", "shield", "empowered", "invulnerable", "guard", "counter", "veil", "hover", "bristle"];
+export const DRAWN: readonly StatusId[] = ["stun", "slow", "burn", "light", "quills", "shield", "empowered", "invulnerable", "guard", "counter", "veil", "hover", "bristle"];
 
 /** Motes a second, for each status showing this way. */
 const RATE = 20;

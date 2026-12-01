@@ -85,7 +85,7 @@ const LANTERN_BEHIND = 1.5;
 /** A channel that heals is worth the whole bar when someone of its side inside it could take back this much health (heal cap). */
 const VIGIL_WORTH = 20;
 /** Slots tried for offence, most valuable first. */
-const OFFENCE_ORDER: readonly AbilitySlot[] = ["ultimate", "q", "secondary", "mobility", "primary"];
+const OFFENCE_ORDER: readonly AbilitySlot[] = ["ultimate", "e", "q", "secondary", "mobility", "primary"];
 
 interface Target {
   x: number;
@@ -101,7 +101,7 @@ interface Target {
  * straight line at one is a walk into the wall's face.
  */
 function wayTo(state: MatchState, from: ChampionUnit, goal: Vec2): Vec2 {
-  const o = blocker(state, from, goal);
+  const o = blocker(state, from, goal, undefined, true);
   if (!o) return goal;
   const clear = from.radius + ROUND_CLEARANCE;
   let ways: Vec2[];
@@ -398,6 +398,9 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (counterSlot && rng.next() < 0.6) return press(counterSlot, p);
       // A gravity well in the shot's way swallows it (and whatever follows it for a while).
       if (wellSlot && rng.next() < 0.6) return press(wellSlot, { x: b.x - pr.vx, z: b.z - pr.vz });
+      // A blast that turns shots away does the same, for a moment (Repulse).
+      const nova = novaSlot ? kitAbility(b, novaSlot) : undefined;
+      if (novaSlot && nova?.kind === "nova" && nova.deflect && tca < nova.deflect.duration && rng.next() < 0.6) return press(novaSlot, p);
       if (mobilitySlot && rng.next() < 0.45) {
         const k = ranged ? -1 : 2;
         const away = jump(mobilitySlot, { x: b.x + px * 6 + nx * k, z: b.z + pz * 6 + nz * k });
@@ -703,6 +706,10 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (shoveOutcome(state, p, nx * dir, nz * dir, kb.distance, false, limit).slam && rng.next() < dt * 6 * D.rate) {
             return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
           }
+          // A melee kit's hook: drag an enemy that keeps out of reach back into it (below the cap).
+          if (kb.toward && !ranged && d > profile.keepRange.max + kb.distance && b.energy < EX_ENERGY_CAP && !sleeper && rng.next() < dt * 2 * D.rate) {
+            return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
+          }
           break;
         }
         case "blink": {
@@ -727,8 +734,10 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         case "veil": {
           // The ambush that throws, when the enemy stands in front of something to be thrown into.
           const kb = a.ambush?.knockback;
-          if (!kb || d < 3.5 || d > 10) break;
-          if (shoveOutcome(state, p, nx, nz, kb.distance + EX_VEIL_SLACK).slam && rng.next() < dt * 1.2 * D.rate) return press(slot, p, true);
+          if (kb && d >= 3.5 && d <= 10 && shoveOutcome(state, p, nx, nz, kb.distance + EX_VEIL_SLACK).slam && rng.next() < dt * 1.2 * D.rate) return press(slot, p, true);
+          // An ambush that only puts a status on (a blind): below the cap, from a few steps off, at an enemy without it.
+          const st = a.ambush?.status?.[0];
+          if (!kb && st && d >= 3 && d <= 8 && !hasStatus(p, st.id) && b.energy < EX_ENERGY_CAP && rng.next() < dt * 1.2 * D.rate) return press(slot, p, true);
           break;
         }
         default:
@@ -803,9 +812,26 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (slot === "primary") return press(slot, { x: tgt.x, z: tgt.z });
         if (!targetIsEnemy) break;
         const kb = a.onHit.knockback;
-        const shove = kb ? kb.distance / shoveWeight : 0;
-        const slamChance = kb && wallBehind(state, b, p, shove) && rng.next() < dt * 6;
+        // A throw over the bot lands behind it: what is solid there is what matters.
+        const shove = kb ? (kb.over !== undefined ? kb.over : kb.distance / shoveWeight) : 0;
+        const slamChance = kb && (kb.over !== undefined ? wallBehind(state, p, b, shove) : wallBehind(state, b, p, shove)) && rng.next() < dt * 6;
         if (p.cast || slamChance || rng.next() < dt * 1.2 * D.rate) return press(slot, { x: p.x, z: p.z });
+        break;
+      }
+      case "firewall": {
+        // Between the bot and an enemy coming in (a melee kit), or across where a ranged one stands: the bot's shots
+        // through it are kindled either way.
+        if (!targetIsEnemy || d > a.maxRange + a.halfLength || d < 2.5) break;
+        const coming = p.kind === "champion" && getChampion(p.champion).bot.style !== "ranged" && d < 8;
+        if (rng.next() < dt * (coming ? 3 : 0.6) * D.rate) return press(slot, { x: b.x + nx * Math.min(d * 0.55, a.maxRange), z: b.z + nz * Math.min(d * 0.55, a.maxRange) });
+        break;
+      }
+      case "faultLine": {
+        // Along the line to the enemy: thrown out to a side. Eagerly when a side has something solid to land in.
+        if (!targetIsEnemy || d > a.range - 0.5) break;
+        const side = a.onHit.knockback ? a.onHit.knockback.distance / shoveWeight : 0;
+        const slams = side > 0 && (wallBehind(state, { x: p.x + nz, z: p.z - nx }, p, side) || wallBehind(state, { x: p.x - nz, z: p.z + nx }, p, side));
+        if (controlled || rng.next() < dt * (slams ? 5 : 0.9) * D.rate) return press(slot, lead(d));
         break;
       }
       case "smash": {

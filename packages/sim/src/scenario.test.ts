@@ -33,6 +33,7 @@ import { knock } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { applyStatus } from "./status.ts";
 import { lendHarpoon } from "./testHarpoon.ts";
+import { flight, gravityWell, lend } from "./testKinds.ts";
 import { BOT_MATCH_TIMEOUT_MS } from "./testLimits.ts";
 
 interface Scene {
@@ -1377,10 +1378,11 @@ describe("Cairn", () => {
 
 describe("Lune", () => {
   const ebb = lune.abilities.secondary!;
-  const float = lune.abilities.mobility!;
-  const well = lune.abilities.q!;
-  const maelstrom = lune.abilities.ultimate!;
-  if (ebb.kind !== "projectile" || float.kind !== "hover" || well.kind !== "gravityWell" || maelstrom.kind !== "groundAoe") throw new Error("unexpected Lune kit");
+  const drift = lune.abilities.mobility!;
+  const repulse = lune.abilities.q!;
+  const adrift = lune.abilities.e!;
+  const collapse = lune.abilities.ultimate!;
+  if (ebb.kind !== "projectile" || drift.kind !== "scurry" || repulse.kind !== "nova" || adrift.kind !== "projectile" || collapse.kind !== "groundAoe") throw new Error("unexpected Lune kit");
   const crateAt = (s: Scene, x: number, z: number) => {
     const c = s.state.obstacles.find((o) => o.kind === "crate")!;
     c.x = x;
@@ -1430,7 +1432,102 @@ describe("Lune", () => {
     expect(crate.z).toBeLessThan(8);
   });
 
+  it("Drift glides, and nothing shoves her on the way", () => {
+    const s = scene("lune", "quill");
+    place(s.a, -4.5, 12);
+    place(s.b, -4.5, 9);
+    s.press(0, "mobility", 1.5, 12);
+    s.run(TICK_DT);
+    // A Long Quill would throw her 3 m: during the glide it does not.
+    knock(ctxOf(s.state), s.a, 0, 1, 3, 0.2, s.b);
+    expect(s.a.forced).toBeNull();
+    s.run(drift.duration + 0.1);
+    expect(s.a.x).toBeGreaterThan(-4.5 + drift.minRange);
+  });
+
+  it("Drift through her Moon's pull carries her further", () => {
+    if (moon.command.kind !== "well") throw new Error("expected well");
+    const glide = (withMoon: boolean) => {
+      const s = scene("lune", "grakk", { companions: withMoon });
+      place(s.a, -4.5, 13);
+      place(s.b, 10, -10);
+      if (withMoon) {
+        const pet = companionOf(s.state, s.a)!;
+        pet.dead = false;
+        pet.respawn = 0;
+        pet.mode = "well";
+        pet.modeTime = 3;
+        place(pet, -4.5, 10);
+      }
+      s.press(0, "mobility", -4.5, 13 - drift.maxRange);
+      const ev = s.run(drift.duration + 0.5);
+      return { z: s.a.z, carried: of(ev, "companionCarry").length };
+    };
+    const plain = glide(false);
+    const carried = glide(true);
+    expect(carried.carried).toBe(1);
+    expect(plain.z - carried.z).toBeCloseTo(drift.companionCarry!, 0);
+  });
+
+  it("Repulse throws enemies back and turns their shots away for a moment", () => {
+    const s = scene("lune", "pyra");
+    place(s.a, -4.5, 12);
+    place(s.b, -4.5, 10);
+    s.press(0, "q", -4.5, 10);
+    s.run(0.3);
+    expect(s.b.z).toBeLessThan(10 - 1.5);
+    expect(s.b.hp).toBe(s.b.maxHp - repulse.onHit.damage);
+
+    // A bolt arriving while the deflect holds is turned away and misses.
+    const d = scene("lune", "pyra");
+    place(d.a, -4.5, 12);
+    place(d.b, -4.5, 6);
+    d.press(1, "primary", -4.5, 12);
+    // Timed so the bolt is near when she presses.
+    d.run(0.3 + 0.12);
+    d.press(0, "q", -4.5, 6);
+    const ev = d.run(0.8);
+    expect(of(ev, "deflect").length).toBeGreaterThanOrEqual(1);
+    expect(d.a.hp).toBe(d.a.maxHp);
+  });
+
+  it("Adrift holds the enemy where it is, and the next shove carries it half as far again", () => {
+    const s = scene("lune", "grakk");
+    place(s.a, -4.5, 12);
+    place(s.b, -4.5, 6);
+    s.press(0, "e", -4.5, 6);
+    s.run(adrift.castTime! + 0.4);
+    expect(hasStatus(s.b, "adrift")).toBe(true);
+    s.inputs[1].move = { x: 1, z: 0 };
+    s.run(0.2);
+    expect(s.b.x).toBeCloseTo(-4.5, 1);
+    s.inputs[1].move = { x: 0, z: 0 };
+    const z0 = s.b.z;
+    knock(ctxOf(s.state), s.b, 0, -1, 2, 0.2, s.a);
+    s.run(0.3);
+    expect(z0 - s.b.z).toBeCloseTo((2 * 1.5) / grakk.stats.weight, 1);
+  });
+
+  it("light from her shards carries any shove further, up to the cap", () => {
+    const s = scene("lune", "grakk");
+    place(s.a, -4.5, 12);
+    place(s.b, -4.5, 6);
+    setStatus(s.b, "light", { time: 3, amount: 3, source: s.a.id });
+    knock(ctxOf(s.state), s.b, 0, -1, 2, 0.2, s.a);
+    s.run(0.3);
+    expect(6 - s.b.z).toBeCloseTo(2 / (1 - 3 * rules.displacement.lightPerStack) / grakk.stats.weight, 1);
+    // With adrift on top, never past the cap.
+    const c = scene("lune", "grakk");
+    place(c.b, -4.5, 6);
+    setStatus(c.b, "light", { time: 3, amount: 3, source: c.a.id });
+    setStatus(c.b, "adrift", { time: 1, amount: 0.5 });
+    knock(ctxOf(c.state), c.b, 0, -1, 2, 0.2, c.a);
+    c.run(0.3);
+    expect(6 - c.b.z).toBeCloseTo((2 * rules.displacement.cap) / grakk.stats.weight, 1);
+  });
+
   it("flies: cannot be shoved, is not burned by a rift under her, and cannot cast", () => {
+    onTestFinished(lend("lune", "mobility", flight));
     // Quill's Long Quill would throw her 3 m.
     const s = scene("lune", "quill");
     place(s.a, -4.5, 8);
@@ -1455,12 +1552,13 @@ describe("Lune", () => {
     h.state.rifts.push({ id: 900, points: [{ x: -6, z: 8 }, { x: -3, z: 8 }], phase: "erupt", time: 5, total: 5 });
     // (The same rift does burn someone standing on it.)
     place(h.b, -5.5, 8);
-    h.run(float.duration - 0.2);
+    h.run(flight.duration - 0.2);
     expect(h.a.hp).toBe(h.a.maxHp);
     expect(h.b.hp).toBeLessThan(h.b.maxHp);
   });
 
   it("flies over crates and wood barriers, but not over a concrete wall", () => {
+    onTestFinished(lend("lune", "mobility", flight));
     // Over the wood barrier in front of the spawn, from one side to the other.
     const s = scene("lune", "grakk");
     const wood = s.state.obstacles.find((o) => o.kind === "wood" && o.z > 0)!;
@@ -1471,7 +1569,7 @@ describe("Lune", () => {
     // On foot the barrier stops her...
     expect(s.a.z).toBeGreaterThan(wood.z + wood.halfDepth);
     s.press(0, "mobility", wood.x, 0);
-    s.run(float.duration - 0.2);
+    s.run(flight.duration - 0.2);
     // ...in flight it does not.
     expect(s.a.z).toBeLessThan(wood.z - wood.halfDepth - s.a.radius);
 
@@ -1482,18 +1580,19 @@ describe("Lune", () => {
     place(c.b, -13, 5);
     c.inputs[0].move = { x: 1, z: 0 };
     c.press(0, "mobility", wall.x, 0);
-    c.run(float.duration - 0.2);
+    c.run(flight.duration - 0.2);
     expect(c.a.x).toBeLessThan(wall.x - wall.halfDepth);
   });
 
   it("opens a gravity well in front of her that swallows enemy shots, not her own", () => {
+    onTestFinished(lend("lune", "q", gravityWell));
     const s = scene("lune", "pyra");
     place(s.a, -4.5, 13);
     place(s.b, -4.5, 3);
     s.press(0, "q", -4.5, 0);
     const open = of(s.run(0.05), "wellOpen")[0]!;
     expect(open.x).toBeCloseTo(-4.5);
-    expect(open.z).toBeCloseTo(13 - well.distance);
+    expect(open.z).toBeCloseTo(13 - gravityWell.distance);
     expect(s.state.wells).toHaveLength(1);
     // Pyra's bolt flies into the well and is gone.
     s.press(1, "primary", -4.5, 13);
@@ -1507,7 +1606,7 @@ describe("Lune", () => {
     expect(of(mine, "projectileEnd").some((e) => e.reason === "hit")).toBe(true);
     expect(s.b.hp).toBeLessThan(s.b.maxHp);
     // Closed: the next bolt lands.
-    s.run(well.duration);
+    s.run(gravityWell.duration);
     expect(s.state.wells).toHaveLength(0);
     s.press(1, "primary", -4.5, 13);
     s.run(1);
@@ -1532,34 +1631,43 @@ describe("Lune", () => {
     expect(pet.dead).toBe(true);
   });
 
-  it("Maelstrom drags enemies to its middle, then bursts, roots and silences them", () => {
+  it("her shots inside the Moon's pull curve toward it", () => {
+    if (moon.command.kind !== "well" || !moon.command.bendDeg) throw new Error("expected a well that bends");
+    const s = scene("lune", "grakk", { companions: true });
+    const pet = companionOf(s.state, s.a)!;
+    place(s.a, -4.5, 13);
+    place(s.b, 10, -10);
+    pet.dead = false;
+    pet.respawn = 0;
+    pet.mode = "well";
+    pet.modeTime = 3;
+    place(pet, -1.5, 6);
+    // Shot straight down the line x = -4.5: inside the pull it bends toward x = -1.5.
+    s.press(0, "secondary", -4.5, 0);
+    s.run(ebb.castTime! + 0.35);
+    const shot = s.state.projectiles.find((p) => p.abilityId === ebb.id)!;
+    expect(shot.vx).toBeGreaterThan(0.5);
+  });
+
+  it("Collapse drags enemies to its middle, then throws them out from it", () => {
     const s = scene("lune", "grakk");
     place(s.a, -4.5, 13);
-    place(s.b, -4.5 + 3, 5);
+    place(s.b, -4.5 + 2.5, 5);
     s.a.energy = rules.energy.max;
     s.press(0, "ultimate", -4.5, 5);
-    const ev = s.run(maelstrom.castTime! + maelstrom.delay + 0.1);
+    const ev = s.run(collapse.castTime! + collapse.delay + 0.05);
     expect(of(ev, "groundBurst")).toHaveLength(1);
-    expect(Math.abs(s.b.x + 4.5)).toBeLessThan(1);
-    expect(s.b.hp).toBe(s.b.maxHp - maelstrom.onHit.damage);
-    expect(hasStatus(s.b, "root")).toBe(true);
-    // Silenced a little longer than rooted: no Counter to answer what she cashes in, but the axe still swings.
-    expect(statusTime(s.b, "silence")).toBeGreaterThan(statusTime(s.b, "root"));
-    s.run(statusTime(s.b, "root") + TICK_DT);
-    s.press(1, "q", s.a.x, s.a.z);
-    s.run(0.05);
-    expect(hasStatus(s.b, "counter")).toBe(false);
-    s.press(1, "primary", s.a.x, s.a.z);
-    s.run(0.05);
-    expect(s.b.cast?.slot).toBe("primary");
+    expect(s.b.hp).toBe(s.b.maxHp - collapse.onHit.damage);
+    s.run(0.3);
+    // Out from the middle again, farther than it was dragged in from.
+    expect(Math.hypot(s.b.x + 4.5, s.b.z - 5)).toBeGreaterThan(2);
   });
 });
 
-describe("Lune: Moonshard volley and moon marks", () => {
+describe("Lune: Moonshard volley and light", () => {
   const shard = lune.abilities.primary!;
-  const ebb = lune.abilities.secondary!;
-  if (shard.kind !== "projectile" || !shard.burst || !shard.onHit.mark || ebb.kind !== "projectile") throw new Error("unexpected Lune kit");
-  const mark = shard.onHit.mark;
+  if (shard.kind !== "projectile" || !shard.burst || !shard.onHit.light) throw new Error("unexpected Lune kit");
+  const light = shard.onHit.light;
   const volleyTime = (shard.castTime ?? 0) + (shard.burst.count - 1) * shard.burst.interval;
   /** Lune at (-4.5, 12) facing Grakk 5 m away, in the open. */
   const duel = () => {
@@ -1570,7 +1678,7 @@ describe("Lune: Moonshard volley and moon marks", () => {
     return s;
   };
 
-  it("fires a volley of three shards from one press, each one a hit and a mark stack", () => {
+  it("fires a volley of three shards from one press, each one a hit and a stack of light", () => {
     const s = duel();
     s.press(0, "primary", -4.5, 7);
     const ev = s.run(volleyTime + 0.4);
@@ -1578,12 +1686,14 @@ describe("Lune: Moonshard volley and moon marks", () => {
     expect(spawns).toHaveLength(shard.burst!.count);
     expect(of(ev, "burstShot")).toHaveLength(shard.burst!.count - 1);
     expect(s.b.hp).toBe(s.b.maxHp - shard.burst!.count * shard.onHit.damage);
-    expect(statusOf(s.b, "mark")).toMatchObject({ source: s.a.id, amount: mark.maxStacks });
-    // Stacks stop at the cap.
+    expect(statusOf(s.b, "light")).toMatchObject({ source: s.a.id, amount: light.maxStacks });
+    // Stacks stop at the cap, and wear off.
     s.run(shard.cooldown);
     s.press(0, "primary", -4.5, 7);
     s.run(volleyTime + 0.4);
-    expect(statusOf(s.b, "mark")?.amount).toBe(mark.maxStacks);
+    expect(statusOf(s.b, "light")?.amount).toBe(light.maxStacks);
+    s.run(light.duration + 0.1);
+    expect(statusOf(s.b, "light")).toBeUndefined();
   });
 
   it("cannot start anything else until the volley is out", () => {
@@ -1620,45 +1730,17 @@ describe("Lune: Moonshard volley and moon marks", () => {
     expect(s.a.burst).toBeNull();
   });
 
-  it("Ebb spends the marks for extra damage", () => {
-    const s = duel();
-    s.press(0, "primary", -4.5, 7);
-    s.run(volleyTime + 0.4);
-    expect(statusOf(s.b, "mark")?.amount).toBe(3);
-    const before = s.b.hp;
-    s.press(0, "secondary", s.b.x, s.b.z);
-    const ev = s.run((ebb.castTime ?? 0) + 0.6);
-    const burst = of(ev, "markBurst");
-    expect(burst).toHaveLength(1);
-    expect(burst[0]!.amount).toBe(3 * mark.burstDamage);
-    const hit = of(ev, "damage").find((e) => e.target === s.b.id)!;
-    expect(hit.amount).toBe(ebb.onHit.damage + 3 * mark.burstDamage);
-    expect(before - s.b.hp).toBeGreaterThanOrEqual(ebb.onHit.damage + 3 * mark.burstDamage);
-    expect(statusOf(s.b, "mark")).toBeUndefined();
-  });
-
-  it("burns do not spend the marks, and the marks wear off", () => {
-    const s = duel();
-    s.press(0, "primary", -4.5, 7);
-    s.run(volleyTime + 0.4);
-    setStatus(s.b, "burn", { time: 1, amount: 4, source: s.a.id });
-    const ev = s.run(0.6);
-    expect(of(ev, "markBurst")).toHaveLength(0);
-    expect(statusOf(s.b, "mark")?.amount).toBe(3);
-    s.run(mark.duration);
-    expect(statusOf(s.b, "mark")).toBeUndefined();
-  });
-
-  it("another champion's blow does not spend them", () => {
-    const s = scene("lune", "grakk", { mode: "duel" });
-    place(s.a, -4.5, 12);
-    place(s.b, -4.5, 7);
-    setStatus(s.b, "mark", { time: 3, amount: 3, source: s.b.id + 1000 });
-    s.press(0, "primary", -4.5, 7);
-    const ev = s.run((shard.castTime ?? 0) + 0.3);
-    expect(of(ev, "markBurst")).toHaveLength(0);
-    // Her shard replaced the stranger's mark with one of her own.
-    expect(statusOf(s.b, "mark")?.source).toBe(s.a.id);
+  it("Ebb carries a light enemy further than a plain one", () => {
+    const ebb = lune.abilities.secondary!;
+    if (ebb.kind !== "projectile") throw new Error("expected a projectile");
+    const thrown = (lit: boolean) => {
+      const s = duel();
+      if (lit) setStatus(s.b, "light", { time: 3, amount: 3, source: s.a.id });
+      s.press(0, "secondary", -4.5, 7);
+      s.run((ebb.castTime ?? 0) + 0.7);
+      return 7 - s.b.z;
+    };
+    expect(thrown(true)).toBeGreaterThan(thrown(false) + 0.5);
   });
 });
 
@@ -2020,12 +2102,60 @@ describe("Gochu", () => {
     delete s.b.status.stun;
     const hpBefore = s.b.hp;
     const petHpBefore = pet.hp;
-    knock(ctxOf(s.state), s.b, 0, -1, 3, 0.2, s.a);
+    // Thrown in by an enemy of the jar (his own shove would break it: see the spill below), it is a wall.
+    knock(ctxOf(s.state), s.b, 0, -1, 3, 0.2, s.b);
     const slamEv = s.run(0.45);
     expect(of(slamEv, "slam")).toHaveLength(1);
     expect(statusTime(s.b, "stun")).toBeGreaterThan(0);
     expect(s.b.hp).toBe(hpBefore - rules.slam.damage);
     expect(pet.hp).toBe(petHpBefore - rules.slam.structureDamage);
+    expect(of(slamEv, "companionSpill")).toHaveLength(0);
+    expect(pet.dead).toBe(false);
+  });
+
+  it("Kimchi Jar spills: a body his side throws into it, or his Tteokbokki through it, breaks it into brine", () => {
+    if (kimchiJar.command.kind !== "roll" || !kimchiJar.command.spill) throw new Error("expected a roll that spills");
+    const spill = kimchiJar.command.spill;
+    const s = scene("gochu", "grakk", { companions: true });
+    const pet = companionOf(s.state, s.a)!;
+    place(s.a, -10, 8);
+    place(s.b, -10, 2);
+    s.a.energy = rules.energy.max;
+    s.press(0, "companion", -10, 0);
+    s.run(kimchiJar.command.windup + 1.1);
+    expect(pet.mode).toBe("cover");
+    place(pet, -10, -2.5);
+    place(s.b, -10, -0.8);
+    place(s.a, -10, 1.2);
+    s.b.forced = null;
+    delete s.b.status.stun;
+    const hpBefore = s.b.hp;
+    knock(ctxOf(s.state), s.b, 0, -1, 3, 0.2, s.a);
+    const ev = s.run(0.45);
+    // Still a slam, and the jar breaks: it leaves without dying (no respawn wait), and the brine burns and slows.
+    expect(of(ev, "slam")).toHaveLength(1);
+    expect(of(ev, "companionSpill")).toHaveLength(1);
+    expect(of(ev, "zoneSpawn")).toHaveLength(1);
+    expect(pet.dead).toBe(true);
+    expect(pet.respawn).toBe(0);
+    expect(s.b.hp).toBeLessThanOrEqual(hpBefore - rules.slam.damage);
+    s.run(spill.tickInterval * 2);
+    expect(statusTime(s.b, "burn")).toBeGreaterThan(0);
+
+    // His Tteokbokki through the standing jar breaks it too, and flies on.
+    const t = scene("gochu", "grakk", { companions: true });
+    const jar = companionOf(t.state, t.a)!;
+    place(t.a, -10, 8);
+    place(t.b, 6, 8);
+    t.a.energy = rules.energy.max;
+    t.press(0, "companion", -10, 0);
+    t.run(kimchiJar.command.windup + 1.1);
+    expect(jar.mode).toBe("cover");
+    place(jar, -10, 4);
+    t.press(0, "secondary", -10, -4);
+    const shot = t.run(0.9);
+    expect(of(shot, "companionSpill")).toHaveLength(1);
+    expect(jar.dead).toBe(true);
   });
 
   it("Crab Ramen leaves a simmering broth zone that damages, burns, and slows", () => {

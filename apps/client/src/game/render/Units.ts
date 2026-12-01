@@ -62,7 +62,7 @@ const CLIP_MAX = 1.3;
 export function slideCarriesOn(clip: string | undefined, fromWindup: boolean, animator: { current: string | null; full: boolean }): boolean {
   return !!clip && fromWindup && animator.current === clip && animator.full;
 }
-/** Where a champion's head is, for what circles it (moon marks, status motes). */
+/** Where a champion's head is, for what circles it (moonlight, status motes). */
 const HEAD_HEIGHT = 2.1;
 /** The same for a companion: one that walks, and one that flies (its body hangs at 1.8 m). */
 const COMPANION_HEAD = 1.2;
@@ -1181,9 +1181,9 @@ export class ChampionView {
     }
     const stuck = Math.round(statusStrength(u, "quills"));
     this.stuck.forEach((q, i) => (q.visible = i < stuck));
-    const marks = statusStrength(u, "mark");
-    if (marks > 0 && Math.random() < dt * 9 * marks) {
-      // Moon marks: motes circling the head, more of them with every stack.
+    const lit = statusStrength(u, "light");
+    if (lit > 0 && Math.random() < dt * 9 * lit) {
+      // Moonlight: motes circling the head, more of them with every stack.
       const ang = time * 4 + Math.random() * TAU;
       particles.emit(pose.x + Math.cos(ang) * 0.55, HEAD_HEIGHT, pose.z + Math.sin(ang) * 0.55, { spd: 0.2, vy: 0.3, col: MARK_A, col2: MARK_B, life: 0.4, size: 0.26 });
     }

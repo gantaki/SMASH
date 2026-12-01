@@ -7,7 +7,7 @@ const BROTH = "#ff3d73";
 
 /**
  * Agile, elusive chili-crab skirmisher who escaped the boiling pot. Plays by ambush: burns from range, vanishes in
- * broth steam, comes out with an empowered pinch and slips away sideways. His shoves are the Kimchi Jar he rolls and, for energy, the lunge out of the EX veil (Crab Ambush).
+ * broth steam, comes out with an empowered pinch and slips away sideways. His shoves are the Kimchi Jar he rolls and the Pinch Toss that throws a foe over him into what is behind him.
  */
 export const gochu: Champion = {
   id: "gochu",
@@ -42,7 +42,7 @@ export const gochu: Champion = {
       kind: "projectile",
       id: "gochu.tteokbokki",
       name: "Spicy Tteokbokki",
-      description: "Throws a scalding tteokbokki ({12 m}): {21 damage} and [burn] for {3 s} ({4 damage} a second).",
+      description: "Throws a scalding tteokbokki ({12 m}): {21 damage} and [burn] for {3 s} ({4 damage} a second). Through his standing *Kimchi Jar*, it breaks the jar into a puddle of brine.",
       icon: "tteok",
       cooldown: 4.2,
       castTime: 0.32,
@@ -52,6 +52,7 @@ export const gochu: Champion = {
       range: 12,
       radius: 0.4,
       onHit: { damage: 21, status: [{ id: "burn", duration: 3, amount: 4 }] },
+      throughCompanion: { kind: "spill" },
       visual: { core: "#fff0d6", glow: "#ff4f79", size: 0.28, heavy: true },
       cratePush: 4,
       color: CHILI,
@@ -98,17 +99,35 @@ export const gochu: Champion = {
       },
       {
         id: "gochu.brothSteam.ex",
-        name: "Crab Ambush",
-        description: "The same [veil], but the pinch out of it is a heavy lunge: {18 damage} and *Knockback* {4 m}. *Wall slam* (the *Kimchi Jar* counts): [stun] for {1 s} and {+10 damage}.",
-        // The Spicy Crab that was cut from E, as what the steam hides: less damage than the ambush pinch, and a throw.
-        ambush: { damage: 18, knockback: { distance: 4, duration: 0.22, slamStun: 1 } },
+        name: "Pepper Ambush",
+        description: "The same [veil], but the pinch out of it throws chili in the eyes: {18 damage} and [blind] for {2.5 s} (they see {4 m}).",
+        // Was the Crab Ambush, a lunge that shoved: with Pinch Toss on E it would be his second shove (ADR 0021). Less
+        // damage than the ambush pinch, and a blind: for a second veil, or for a jar they do not see coming.
+        ambush: { damage: 18, status: [{ id: "blind", duration: 2.5, amount: 4 }] },
       },
     ),
+    e: {
+      kind: "cone",
+      id: "gochu.pinchToss",
+      name: "Pinch Toss",
+      description: "Grabs at arm's length ({14 damage}) and throws the enemy over himself, {2.5 m} behind him. *Wall slam* (the *Kimchi Jar* counts, and breaks): [stun] for {1 s} and {+10 damage}.",
+      icon: "spicycrab",
+      // 12 damage on 8 s at first: he still lost to almost everyone in the batch of 1 December 2026.
+      cooldown: 7,
+      castTime: 0.3,
+      castMoveMultiplier: 0.6,
+      range: 2.4,
+      halfAngleDeg: 40,
+      onHit: { damage: 14, knockback: { distance: 0, duration: 0.25, slamStun: 1, over: 2.5 } },
+      cratePush: 5,
+      color: CHILI,
+      sfx: { cast: "windup_swing", fire: "shield_bash", hit: "heavy_hit" },
+    },
     companion: {
       kind: "companionCommand",
       id: "gochu.kimchiJar",
       name: "Kimchi Jar",
-      description: "Companion. Rolls to the point, bouncing up to {2} times: {14 damage} and *Knockback* {3 m} to enemies in its way. Then stands as solid cover for {4 s}.",
+      description: "Companion. Rolls to the point, bouncing up to {2} times: {14 damage} and *Knockback* {3 m}. Then stands as cover for {4 s}; broken by his side, it spills brine for {3 s}.",
       icon: "kimchi",
       cooldown: 6,
       energyCost: 25,

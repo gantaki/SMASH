@@ -5,20 +5,22 @@
 
 import type { StatusSpec } from "./statuses.ts";
 
-export type AbilitySlot = "primary" | "secondary" | "mobility" | "q" | "companion" | "ultimate";
+export type AbilitySlot = "primary" | "secondary" | "mobility" | "q" | "e" | "companion" | "ultimate";
 
-export const ABILITY_SLOTS: readonly AbilitySlot[] = ["primary", "secondary", "mobility", "q", "companion", "ultimate"];
+export const ABILITY_SLOTS: readonly AbilitySlot[] = ["primary", "secondary", "mobility", "q", "e", "companion", "ultimate"];
 
 /**
- * Kit template every champion follows (keeps champions comparable and readable for opponents): six buttons.
+ * Kit template every champion follows (keeps champions comparable and readable for opponents): seven buttons (ADR 0021).
  * primary = spammable basic attack · secondary = the kit's signature skill on a cooldown · mobility = escape / gap closer
- * q = defence · companion = summons the companion for one command · ultimate = costs full energy.
+ * q = defence · e = control (holds, moves or shuts down the enemy) · companion = summons the companion for one command
+ * · ultimate = costs full energy.
  */
 export const SLOT_ROLES: Record<AbilitySlot, string> = {
   primary: "basic attack",
   secondary: "signature skill",
   mobility: "mobility",
   q: "defence",
+  e: "control",
   companion: "companion command",
   ultimate: "ultimate",
 };
@@ -46,18 +48,24 @@ export interface OnHit {
      * to `min` at `to` meters and beyond. For a blow that has a place it comes from (a blast, a volley fired as one).
      */
     falloff?: { from: number; to: number; min: number };
+    /**
+     * A throw over the source instead of away from it: the target is thrown toward the source, through it (bodies
+     * do not stop a shove), to land `over` meters behind it. Anything solid on the way is a slam (Pinch Toss).
+     */
+    over?: number;
   };
   /**
-   * A mark that stacks on the target (one per hit, up to `maxStacks`, refreshed to `duration` by each hit). The next
-   * blow from the same champion that carries no mark of its own (another ability, a crate they sent) spends every
-   * stack for `burstDamage` each, on top of that blow's damage. Burns, zones and slams do not spend them.
+   * The blow points its champion's companion at whoever it hits: one that is out and hunts (the `pounce` command)
+   * breaks off, runs at them and bites again (its onHit without the statuses that hold: no second pin a command).
    */
-  mark?: { maxStacks: number; duration: number; burstDamage: number };
+  sendsCompanion?: boolean;
   /**
    * Quills left stuck in the target: this many stacks of the source champion's `barbs` (Champion.barbs) are added
    * (status `quills`). The next slam the same champion causes drives them in and spends them all.
    */
   barbs?: number;
+  /** Stacks of `light` left on the target (status `light`, up to `maxStacks`, each hit refreshing them to `duration`). */
+  light?: { maxStacks: number; duration: number };
 }
 
 /** How a projectile looks; the client turns this into meshes and particles. */
@@ -95,6 +103,12 @@ export interface ProjectileSpec {
    * takes `damageLoss` off what the next one is hit for.
    */
   pierce?: { count: number; damageLoss: number };
+  /**
+   * What the shot becomes when it crosses its owner's firewall (FirewallAbility): its hitbox and what it lands, in
+   * place of its own. A shot is kindled once. A projectile of a split (CompanionInteraction "split") is kindled when
+   * the shot it split from was.
+   */
+  kindled?: { radius?: number; onHit: OnHit };
 }
 
 /**
@@ -202,7 +216,12 @@ export type CompanionInteraction =
    * A lantern (the `lantern` command) is fed: its light grows by the command's `feed.light` (up to `light.max`) and it
    * gets `feed.heal` health back. The shot flies on. Each shot of a fan feeds it on its own.
    */
-  | { kind: "feed" };
+  | { kind: "feed" }
+  /**
+   * A companion standing as cover with a `spill` (the roll command's) is broken by the shot: it leaves the field
+   * without the penalty of a death, and spills its zone where it stood. The shot flies on.
+   */
+  | { kind: "spill" };
 
 /**
  * A drum: the ability fires `rounds` times, then its champion reloads for `reload` seconds (status `reload`: no basic
@@ -273,8 +292,8 @@ export interface GroundAoeAbility extends AbilityCommon {
   drag?: number;
   /** Speed given to crates inside the blast. */
   cratePush?: number;
-  /** Purely visual: draw something falling from the sky during the delay. */
-  falling?: boolean;
+  /** Purely visual: draw something falling from the sky during the delay; "quills": a shower of quills, not a rock. */
+  falling?: boolean | "quills";
   /** Optional lingering ground zone left behind after detonation. */
   leaveZone?: ZoneSpec;
 }
@@ -319,6 +338,42 @@ export interface NovaAbility extends AbilityCommon {
   radius: number;
   onHit: OnHit;
   cratePush?: number;
+  /**
+   * For `duration` after it goes off, enemy projectiles that come within `radius` of the caster are turned away from
+   * it (thrown outward, still theirs): a push for shots.
+   */
+  deflect?: { radius: number; duration: number };
+}
+
+/**
+ * A stripe of fire across the aim, `halfLength` each side of the point (up to `maxRange` away), `halfWidth` thick, for
+ * `duration`. It blocks nothing. Enemies inside take `onTick` every `tickInterval`. Its owner's shots that cross it
+ * are kindled (ProjectileSpec.kindled), and its owner's companion that touches it is charged (CompanionDef.charged).
+ */
+export interface FirewallAbility extends AbilityCommon {
+  kind: "firewall";
+  maxRange: number;
+  halfLength: number;
+  halfWidth: number;
+  duration: number;
+  tickInterval: number;
+  onTick: OnHit;
+}
+
+/**
+ * A shock along the ground from in front of the caster, `range` long along the aim. Everyone within `hitHalfWidth` of
+ * its line takes onHit, thrown straight away from the line to the side they stand on. `opensAfter` seconds later (the
+ * shove has carried them out) a furrow opens along the line, `furrow.halfWidth` wide, for `furrow.duration`: bodies
+ * cannot cross it (it is solid to walking, dashing, rolling, and a slam), shots and sight pass over it, and what flies
+ * or leaps passes over it too. It cannot be broken.
+ */
+export interface FaultLineAbility extends AbilityCommon {
+  kind: "faultLine";
+  range: number;
+  hitHalfWidth: number;
+  onHit: OnHit;
+  furrow: { halfWidth: number; duration: number; opensAfter: number };
+  cratePush?: number;
 }
 
 export interface CounterAbility extends AbilityCommon {
@@ -328,6 +383,8 @@ export interface CounterAbility extends AbilityCommon {
   punishRange: number;
   punish: OnHit;
   empowerDuration: number;
+  /** A counter that is struck sends the champion's hunting companion at the attacker (OnHit.sendsCompanion). */
+  sendsCompanion?: boolean;
 }
 
 export interface ChannelAbility extends AbilityCommon {
@@ -445,6 +502,8 @@ export interface ScurryAbility extends AbilityCommon {
   maxRange: number;
   duration: number;
   trail?: { count: number; zone: ZoneSpec };
+  /** Through its caster's own companion's well (the `well` command) the scurry carries on this many meters further, once. */
+  companionCarry?: number;
 }
 
 /**
@@ -571,6 +630,8 @@ export type Ability =
   | RollAbility
   | BristleAbility
   | BuffAbility
+  | FirewallAbility
+  | FaultLineAbility
   | CompanionCommandAbility;
 
 export type AbilityKind = Ability["kind"];
@@ -595,12 +656,35 @@ export type CompanionCommand =
    * Where it stops it lies as cover for `coverTime`. While it lies there its owner can knock it on with an ability
    * that has `companionPush` (SmashAbility, DashAbility).
    */
-  | { kind: "roll"; windup: number; minRange: number; maxRange: number; bounces: number; bounceExtra: number; onHit: OnHit; coverTime: number }
+  | {
+      kind: "roll";
+      windup: number;
+      minRange: number;
+      maxRange: number;
+      bounces: number;
+      bounceExtra: number;
+      onHit: OnHit;
+      coverTime: number;
+      /**
+       * Broken while it stands as cover by its owner's shot (CompanionInteraction "spill") or by a body slammed into it,
+       * it leaves this zone where it stood, credited to its owner. Broken by enemy damage, it spills nothing.
+       */
+      spill?: ZoneSpec;
+    }
   /**
    * Flies to the point and becomes a gravity well for `duration`: enemies within `radius` drift toward it at
    * `unitPull` m/s, crates are flung toward it at `cratePull` m/s (and hit enemies on the way, like any flying crate).
    */
-  | { kind: "well"; maxRange: number; duration: number; radius: number; unitPull: number; cratePull: number }
+  | {
+      kind: "well";
+      maxRange: number;
+      duration: number;
+      radius: number;
+      unitPull: number;
+      cratePull: number;
+      /** Its owner's shots inside its radius curve toward its middle at up to this many degrees a second. */
+      bendDeg?: number;
+    }
   /**
    * Runs to the point and curls up there as solid cover for `coverTime` (it blocks movement and enemy shots, and a body
    * thrown into it is a slam). `launch`: its owner can send it off while it lies there (RollAbility.launchCompanion): it
@@ -666,6 +750,11 @@ export interface CompanionDef {
   spiked?: boolean;
   /** While it is on the field it sees veiled champions within this many meters (an eye that misses nothing). */
   revealRange?: number;
+  /**
+   * Charged by its owner's firewall (it flies through one, or is out where one goes up): for the rest of its time out a
+   * sentry shoots every `interval` seconds, with `projectile` in place of its attack's.
+   */
+  charged?: { interval: number; projectile: ProjectileSpec };
   color: string;
   vfx?: CompanionVfx;
 }
@@ -981,6 +1070,12 @@ export interface MatchRules {
    * `structureDamage` is what a crate, a raised wall or a companion lying as cover takes from the body thrown into it.
    */
   slam: { stun: number; damage: number; structureDamage: number; crateImpulse: number };
+  /**
+   * How far forced movement carries a unit beyond what its weight says: every stack of `light` (OnHit.light) takes
+   * `lightPerStack` off its weight, and what changes `displacement` (`adrift`) multiplies on top; together never more
+   * than `cap` times the distance. It applies to shoves, tugs and drags, not to a charge that carries.
+   */
+  displacement: { lightPerStack: number; cap: number };
   /** Area effects reach a target's centre within their radius plus this fraction of the target's radius. */
   areaBodyFactor: number;
   projectile: {

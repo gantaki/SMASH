@@ -5,10 +5,12 @@ import type { Ctx } from "./context.ts";
 import { spikedWall, wallPenetration } from "./floor.ts";
 import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
 import { surfaceAt } from "./surfaces.ts";
+import { sicCompanion, spillCompanion } from "./companions.ts";
 import { abilityOf, championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
 import {
   addBarbs,
-  addMark,
+  addStacks,
+  displacementFactor,
   applyStatus,
   barbStacks,
   applyStatuses,
@@ -21,7 +23,6 @@ import {
   inBristleArc,
   isInvulnerable,
   isUnstoppable,
-  markStacks,
   removeStatus,
   stanceAbility,
   statusOf,
@@ -217,6 +218,9 @@ function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
   applyStatus(ctx, t, { id: "empowered", duration: a.empowerDuration });
   if (!source.dead && Math.hypot(source.x - t.x, source.z - t.z) < a.punishRange) {
     applyOnHit(ctx, source, a.punish, t, t.x, t.z, { dot: true, blow: true });
+    // Its hunter, if out, is set on whoever struck the stance from within reach (the champion behind a companion's blow).
+    const attacker = source.kind === "companion" ? championById(ctx.state, source.owner) : source;
+    if (a.sendsCompanion && attacker && !attacker.dead) sicCompanion(ctx, t, attacker);
   }
 }
 
@@ -331,7 +335,9 @@ export function knock(
   const weight = t.kind === "champion" && !carried ? getChampion(t.champion).stats.weight : 1;
   // Ice carries a shove further, mud cuts it short (the surface where the shove starts). A carry keeps pace with
   // the charge that carries it, so neither weight nor the floor changes it.
-  const d = Math.min(carried ? distance : ((distance * ctx.state.tuning.knockback) / weight) * surfaceAt(ctx.state, t.x, t.z).knockback, limit);
+  // Lune's light and adrift carry it further (rules.displacement), a charge's carry excepted.
+  const lighter = carried ? 1 : displacementFactor(t);
+  const d = Math.min(carried ? distance : ((distance * ctx.state.tuning.knockback * lighter) / weight) * surfaceAt(ctx.state, t.x, t.z).knockback, limit);
   t.forced = {
     vx: (nx * d) / duration,
     vz: (nz * d) / duration,
@@ -390,7 +396,11 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       t.x = u.x + nx * min;
       t.z = u.z + nz * min;
       const source = f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null;
-      hurt(ctx, u, rules.slam.structureDamage, source, { dot: true, blow: true });
+      // A body its own side throws into it breaks a jar that spills (the roll command's `spill`); anything else
+      // takes the blow as a wall does.
+      const owner = championById(ctx.state, u.owner);
+      const spilled = !!owner && f.source >= 0 && source?.team === owner.team && spillCompanion(ctx, owner);
+      if (!spilled) hurt(ctx, u, rules.slam.structureDamage, source, { dot: true, blow: true });
       // A curled-up hoglet is a spiked wall.
       slam(ctx, t, nx, nz, null, companionDefOf(ctx, u)?.spiked ? rules.spikes.slamDamage : 0);
       return;
@@ -486,11 +496,7 @@ export function shoveDistance(k: NonNullable<OnHit["knockback"]>, far: number): 
  * pull drags toward it. Returns false if the hit did not land (see hurt()).
  */
 export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit | null, ox: number, oz: number, opts: HurtOptions = {}): boolean {
-  const bonus = markBonus(ctx, target, onHit, source, opts);
-  // Read before the hit: a blow that kills clears the target's statuses.
-  const owner = creditOf(ctx.state, source ?? undefined)?.id ?? -1;
-  const stacks = bonus > 0 && target !== "orb" ? markStacks(target, owner) : 0;
-  if (!hurt(ctx, target, onHit.damage + bonus, source, { ...opts, from: opts.from ?? { x: ox, z: oz } })) return false;
+  if (!hurt(ctx, target, onHit.damage, source, { ...opts, from: opts.from ?? { x: ox, z: oz } })) return false;
   if (target === "orb") {
     // What shoves a champion shoves the orb (a tug tugs it); a hook drags it in.
     const orb = ctx.state.orb;
@@ -504,14 +510,14 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     }
     return true;
   }
-  if (bonus > 0) {
-    ctx.events.push({ t: "markBurst", unit: target.id, source: owner, stacks, amount: bonus, x: target.x, z: target.z });
-    removeStatus(ctx, target, "mark", "consumed");
-  }
-  if (onHit.mark) addMark(ctx, target, onHit.mark, source);
   applyStatuses(ctx, target, onHit.status, { source });
   // Before the shove: a slam it ends in drives in the quill this hit just left, too.
   if (onHit.barbs && !opts.noBarbs) addBarbs(ctx, target, onHit.barbs, source);
+  // Before the shove: the light this hit leaves already carries it.
+  if (onHit.light) {
+    const on = addStacks(ctx, target, "light", 1, onHit.light.maxStacks, onHit.light.duration, source);
+    if (on) ctx.events.push({ t: "lighten", unit: target.id, source: on.owner, stacks: on.stacks });
+  }
   if (onHit.pull) pull(ctx, target, ox, oz, onHit.pull.stopDistance, onHit.pull.duration, creditOf(ctx.state, source ?? undefined)?.id ?? -1);
   if (onHit.knockback) {
     const dx = target.x - ox;
@@ -519,35 +525,25 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     const d = Math.hypot(dx, dz) || 1;
     const k = onHit.knockback;
     const far = shoveDistance(k, d);
-    if (k.toward) {
+    if (k.over !== undefined && source) {
+      // A throw over the source: toward it, through it (a shove passes bodies), to land `over` behind it.
+      const sx = source.x - target.x;
+      const sz = source.z - target.z;
+      const sd = Math.hypot(sx, sz) || 1;
+      // Thrown, not shoved: it lands where the throw says whatever its weight and the floor (as a charge carries).
+      if (movable(target)) {
+        knock(ctx, target, sx / sd, sz / sd, sd + k.over, k.duration, source, k.slamStun, k.slamDamage, true);
+        if (target.forced) target.forced.through = source.id;
+      }
+    } else if (k.toward) {
       // A tug: back the way the blow came, and no further than up against whoever dealt it.
       const gap = source ? Math.max(0, Math.hypot(target.x - source.x, target.z - source.z) - target.radius - source.radius) : Infinity;
       knock(ctx, target, -dx / d, -dz / d, far, k.duration, source, k.slamStun, k.slamDamage, false, gap);
     } else knock(ctx, target, dx / d, dz / d, far, k.duration, source, k.slamStun, k.slamDamage);
   }
+  // The blow points its champion's hunter at whoever it hit.
+  if (onHit.sendsCompanion && source?.kind === "champion" && !target.dead) sicCompanion(ctx, source, target);
   return true;
-}
-
-/**
- * Extra damage a blow deals by spending the marks its champion left on the target (OnHit.mark): only an on-hit blow
- * that carries no mark of its own (an ability, a crate, a punish), not a burn or a zone tick. A slam is not an on-hit:
- * the shove that caused it has already spent the marks.
- */
-function markBonus(ctx: Ctx, target: Target, onHit: OnHit, source: Unit | null, opts: HurtOptions): number {
-  if (target === "orb" || onHit.mark || (opts.dot && !opts.blow)) return 0;
-  const credit = creditOf(ctx.state, source ?? undefined);
-  const stacks = credit ? markStacks(target, credit.id) : 0;
-  if (!credit || stacks <= 0) return 0;
-  return stacks * (markSpecOf(credit)?.burstDamage ?? 0);
-}
-
-/** The mark a champion's kit puts on (OnHit.mark), if any: its numbers say what a stack is worth. */
-function markSpecOf(u: ChampionUnit): OnHit["mark"] {
-  for (const a of Object.values(getChampion(u.champion).abilities)) {
-    const onHit = a && "onHit" in a ? (a.onHit as OnHit) : undefined;
-    if (onHit?.mark) return onHit.mark;
-  }
-  return undefined;
 }
 
 // ---------- obstacles taking damage ----------

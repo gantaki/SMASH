@@ -89,6 +89,8 @@ export interface Forced {
   source: number;
   slamStun: number;
   slamDamage: number;
+  /** A throw over a body (OnHit.knockback.over): the unit it is thrown over, which neither stops it nor is pushed by it. */
+  through?: number;
 }
 
 /** One status effect on a unit (see packages/content/src/statuses.ts and status.ts). */
@@ -128,6 +130,8 @@ interface UnitBase {
   forced: Forced | null;
   /** Seconds until this unit can take another HazardZone tick (prevents overlapping zone damage stacking). */
   hazardTick: number;
+  /** Seconds until this unit can take another firewall tick: a firewall burns on its own clock, beside any zone. */
+  fireTick: number;
   /** Fog of war: the enemy sees this unit wherever it is until the round clock passes this (it dealt or took damage). */
   revealUntil: number;
   /** Inside a portal ring: it has to step out before a portal takes it again (surfaces.ts). */
@@ -185,7 +189,8 @@ export interface ChampionUnit extends UnitBase {
   /** A charge along the ground in progress. `hit`: it has already caught someone. */
   dash: { slot: AbilitySlot; vx: number; vz: number; time: number; hit: boolean } | null;
   /** Agile ground dash that slips past champions and leaves a trail of hazard zones. */
-  scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number } | null;
+  /** `carried`: it has been carried on through its caster's companion's well already (ScurryAbility.companionCarry). */
+  scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number; carried?: boolean } | null;
   /** Braced: takes no damage and no crowd control, cannot move; bursts when the time runs out. */
   brace: { slot: AbilitySlot; time: number } | null;
   /**
@@ -281,6 +286,12 @@ export interface CompanionUnit extends UnitBase {
   armLeft: number;
   /** A lantern (the `lantern` command): the light's strength, health a second it heals with (0 for any other companion). */
   light: number;
+  /** Charged by its owner's firewall for the rest of its time out (CompanionDef.charged). */
+  charged: boolean;
+  /** A hunter (the `pounce` command) has pinned somebody this command: sent at a target again, it bites without holding. */
+  pinned: boolean;
+  /** A hunter sent at a unit this command (OnHit.sendsCompanion): once a command, so a command does not run on and on. */
+  sent: boolean;
 }
 
 export type Unit = ChampionUnit | CompanionUnit;
@@ -330,6 +341,9 @@ export interface Projectile {
   pierce: { count: number; damageLoss: number } | null;
   pierced: number;
   passed: number[];
+  /** What crossing its owner's firewall makes of it (ProjectileSpec.kindled), or null; `kindled`: it has crossed one. */
+  kindle: { radius?: number; onHit: OnHit } | null;
+  kindled: boolean;
   /**
    * What the shot puts on an allied champion it passes through (ProjectileSpec.throughAlly), or null: it ignores
    * allies. `helped`: the allies it (or, for a volley that shares its targets, any shot of the volley) has already
@@ -375,8 +389,8 @@ export interface HazardZone {
 
 export interface Obstacle {
   id: number;
-  /** "wall": raised by an ability, stands for `temp` seconds. "bumper" and "spikes": the mechanics lab. */
-  kind: "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes";
+  /** "wall": raised by an ability, stands for `temp` seconds; "furrow": cut by a fault line, the same. "bumper" and "spikes": the mechanics lab. */
+  kind: "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes" | "furrow";
   shape: "circle" | "box";
   x: number;
   z: number;
@@ -405,6 +419,44 @@ export interface Obstacle {
   explosive: boolean;
   fuse: number;
   inPortal: boolean;
+  /**
+   * A furrow (FaultLineAbility) not open yet: seconds until it is (it is not `alive` meanwhile). It opens once the
+   * shove of its shock has carried the bodies out of its line.
+   */
+  opens?: number;
+}
+
+/**
+ * A furrow cut by a fault line (FaultLineAbility): solid to bodies (walking, dashing, rolling, a slam), not to shots or
+ * sight, and passed over by what flies or leaps. It cannot be broken.
+ */
+export const isFurrow = (o: Obstacle): boolean => o.kind === "furrow";
+
+/** A push for shots (NovaAbility.deflect): around its owner, for `time`, enemy shots that come within `radius` are turned away. */
+export interface Deflector {
+  id: number;
+  owner: number;
+  team: Team;
+  radius: number;
+  time: number;
+}
+
+/** A stripe of fire (FirewallAbility): (x, z) its middle, (ux, uz) along it. */
+export interface Firewall {
+  id: number;
+  owner: number;
+  team: Team;
+  x: number;
+  z: number;
+  ux: number;
+  uz: number;
+  halfLength: number;
+  halfWidth: number;
+  time: number;
+  duration: number;
+  tickInterval: number;
+  onTick: OnHit;
+  abilityId: string;
 }
 
 /** A Colosseum: while it stands, slams inside its radius hit harder. */
@@ -518,6 +570,8 @@ export interface MatchState {
   shards: Shard[];
   arenas: ArenaZone[];
   wells: GravityWell[];
+  firewalls: Firewall[];
+  deflectors: Deflector[];
   /** Bot scratch data, by player slot. */
   bots: BotState[];
   /** The match score, counted from every tick's events (stats.ts). */
@@ -577,6 +631,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     status: {},
     forced: null,
     hazardTick: 0,
+    fireTick: 0,
     revealUntil: 0,
     inPortal: false,
     energy: rules.energy.start,
@@ -623,6 +678,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     status: {},
     forced: null,
     hazardTick: 0,
+    fireTick: 0,
     revealUntil: 0,
     inPortal: false,
     respawn: 0,
@@ -644,6 +700,9 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     kickSpeed: 0,
     armLeft: 0,
     light: 0,
+    charged: false,
+    pinned: false,
+    sent: false,
   } satisfies Partial<CompanionUnit>);
 }
 
@@ -737,6 +796,8 @@ export function createMatch(config: MatchConfig): MatchState {
     shards: [],
     arenas: [],
     wells: [],
+    firewalls: [],
+    deflectors: [],
     bots: config.players.map(() => newBotState()),
     stats: createStats({ units }),
     training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab, freeCooldowns: false, freeEnergy: false },
@@ -778,9 +839,11 @@ export function startRound(state: MatchState): void {
     resetCompanion(u, owner, true);
   }
   // Walls raised during the round are gone.
-  state.obstacles = state.obstacles.filter((o) => o.kind !== "wall");
+  state.obstacles = state.obstacles.filter((o) => o.kind !== "wall" && !isFurrow(o));
   state.arenas = [];
   state.wells = [];
+  state.firewalls = [];
+  state.deflectors = [];
   for (const o of state.obstacles) {
     o.alive = true;
     o.hp = o.maxHp;

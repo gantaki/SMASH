@@ -4,6 +4,9 @@ import { withEx } from "./ex.ts";
 
 const FIRE = "#ff7a2b";
 
+/** What her shots and her Wisp's sparks add when they cross her Firewall: a small burn. */
+const KINDLE_BURN = { id: "burn", duration: 2, amount: 2 } as const;
+
 export const pyra: Champion = {
   id: "pyra",
   name: "Pyra",
@@ -29,6 +32,8 @@ export const pyra: Champion = {
       range: 13,
       radius: 0.34,
       onHit: { damage: 11, status: [{ id: "slow", duration: 0.7, amount: 0.25, fading: true }] },
+      // Through her Firewall: a small burn on top (burns do not add up: it counts only while no bigger one runs).
+      kindled: { onHit: { damage: 11, status: [{ id: "slow", duration: 0.7, amount: 0.25, fading: true }, KINDLE_BURN] } },
       visual: { core: "#ffe2a0", glow: FIRE, size: 0.24 },
       cratePush: 2.5,
       color: FIRE,
@@ -39,7 +44,7 @@ export const pyra: Champion = {
       kind: "projectile",
       id: "pyra.fireball",
       name: "Fireball",
-      description: "After a {0.6 s} wind-up: {20 damage} and [burn] for {3 s} ({4 damage} a second). Shot through the *Wisp*, it splits into {3} fireballs of {12 damage} each.",
+      description: "After a {0.6 s} wind-up: {20 damage} and [burn] for {3 s} ({4 damage} a second). Through the *Wisp* it splits into {3} of {12 damage}; through the *Firewall* it burns {6} a second.",
       icon: "orb",
       cooldown: 4.4,
       castTime: 0.6,
@@ -48,6 +53,8 @@ export const pyra: Champion = {
       range: 15,
       radius: 0.62,
       onHit: { damage: 20, status: [{ id: "burn", duration: 3, amount: 4 }] },
+      // Through her Firewall: easier to land, and it burns harder.
+      kindled: { radius: 0.8, onHit: { damage: 20, status: [{ id: "burn", duration: 3, amount: 6 }] } },
       visual: { core: "#fff0c0", glow: "#ff5a1f", size: 0.44, heavy: true },
       cratePush: 2.5,
       throughCompanion: {
@@ -59,6 +66,7 @@ export const pyra: Champion = {
           range: 9,
           radius: 0.45,
           onHit: { damage: 12, status: [{ id: "burn", duration: 2, amount: 3 }] },
+          kindled: { onHit: { damage: 12, status: [{ id: "burn", duration: 2, amount: 4 }] } },
           visual: { core: "#fff0c0", glow: "#ff5a1f", size: 0.32, heavy: true },
           cratePush: 2.5,
         },
@@ -109,6 +117,25 @@ export const pyra: Champion = {
       color: FIRE,
       vfx: { fire: "pyra_nova" },
       sfx: { fire: "nova" },
+    },
+    e: {
+      kind: "firewall",
+      id: "pyra.firewall",
+      name: "Firewall",
+      description: "A {6 m} wall of fire across the aim for {3.5 s}: enemies in it [burn] and are slowed {30%}. Her shots through it are kindled; the *Wisp* through it shoots faster.",
+      icon: "ring",
+      cooldown: 9,
+      castTime: 0.3,
+      castMoveMultiplier: 0.6,
+      maxRange: 10,
+      halfLength: 3,
+      halfWidth: 0.4,
+      duration: 3.5,
+      tickInterval: 0.5,
+      // Put on again every half second while they stand in it: stepping out ends the slow within a second.
+      onTick: { damage: 0, status: [{ id: "burn", duration: 2, amount: 3 }, { id: "slow", duration: 1, amount: 0.3, fading: true }] },
+      color: "#ff6a1a",
+      sfx: { cast: "windup_fire", fire: "fireball", hit: "fire_hit" },
     },
     companion: {
       kind: "companionCommand",

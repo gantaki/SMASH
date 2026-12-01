@@ -70,6 +70,8 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // 11.5 of 20.
         "gochu.searClaw": { clip: "attack", strike: 0.48 },
         "gochu.tteokbokki": { clip: "throw", strike: 0.5 },
+        // The E skills (ADR 0021) borrow a clip of their kit until they have their own.
+        "gochu.pinchToss": { clip: "attack", strike: 0.48 },
         "gochu.crabRamen": { clip: "cast", strike: 0.57 },
       },
     },
@@ -84,6 +86,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         "grakk.cleave": { clip: "attack", strike: 0.57 },
         // Cut and measured with clip_review.py: the over-shoulder throw's release comes halfway.
         "grakk.axeThrow": { clip: "cast", strike: 0.52 },
+        "grakk.shieldBash": { clip: "attack", strike: 0.57 },
         "grakk.leap": "leap",
         // The axe swung out wide, held while the view spins the body for the whole Whirlwind.
         "grakk.whirlwind": { clip: "spin", hold: true },
@@ -100,6 +103,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // Measured with clip_review.py: the casting hand's fastest frame, where the spell leaves it.
         "pyra.fireBolt": { clip: "bolt", strike: 0.39 },
         "pyra.fireball": { clip: "fireball", strike: 0.44 },
+        "pyra.firewall": { clip: "meteor", strike: 0.55 },
         // No wind-up: the clip opens on the arms flung out as the nova goes off.
         "pyra.flameShield": "shield",
         // The arms come down from the sky into a crouch at frame 15 of 28 (the rest settles into the idle).
@@ -119,6 +123,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         "cairn.maul": { clip: "attack", strike: 0.83 },
         "cairn.ram": { clip: "ram", hold: true },
         "cairn.raiseWall": { clip: "stomp", strike: 0.5 },
+        "cairn.faultLine": { clip: "stomp", strike: 0.5 },
         "cairn.stoneskin": { clip: "brace", hold: true },
         "cairn.colosseum": { clip: "stomp", strike: 0.5 },
       },
@@ -131,12 +136,14 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       gait: { walk: 2.28, run: 7.6 },
       abilities: {
         // Measured with clip_review.py: the right hand reaches ahead (shard), both hands meet ahead in the lunge
-        // (push), both hands hit the floor (maelstrom). Gravity Well goes off at once: its thrust comes early.
+        // (push), both hands hit the floor (maelstrom). Repulse goes off at once: its thrust comes early.
         "lune.moonshard": { clip: "shard", strike: 0.5 },
-        // Ebb is a shove at range: a two-handed push.
+        // Ebb is a shove at range: a two-handed push. Adrift is a shot of moonlight: the reaching hand.
         "lune.ebb": { clip: "push", strike: 0.52 },
-        "lune.gravityWell": "well",
-        "lune.maelstrom": { clip: "maelstrom", strike: 0.52 },
+        "lune.adrift": { clip: "shard", strike: 0.5 },
+        "lune.repulse": "well",
+        // The Collapse is drawn as the Maelstrom was: both hands on the floor.
+        "lune.collapse": { clip: "maelstrom", strike: 0.52 },
       },
     },
   },
@@ -155,6 +162,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // (the view curls the body into a spinning ball over it).
         "quill.quillSpray": { clip: "shot", strike: 0.34 },
         "quill.longQuill": { clip: "charge", strike: 0.47 },
+        "quill.quillRain": { clip: "charge", strike: 0.47 },
         "quill.tumble": { clip: "brace", hold: true },
         "quill.bristle": { clip: "brace", hold: true },
         "quill.quillburst": { clip: "release", charge: "coil" },
@@ -175,6 +183,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // Shots come faster than the clip, and each starts it again from the aim, so a drum is the arm held out and
         // kicking. Fanfire's draw snaps up and the hammer is fanned from frame 13 of 32.
         "tally.sixShooter": { clip: "shot", strike: 0.12 },
+        "tally.wireNet": { clip: "shot", strike: 0.12 },
         "tally.sixShooter.ex": { clip: "fan", strike: 0.4 },
         // The rifle shouldered: the hold is reached over the wind-up and held; every shot (each slug of the Drumfire)
         // plays the kick from it, the chest and the muzzle snapping up.
@@ -201,6 +210,7 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // the floor at frame 13.5 of 40, where she blinks; she lands in a crouch where she arrives. Wingbeat: both
         // hands meet ahead at frame 11 of 24.
         "hush.mothdust": { clip: "dust", strike: 0.36 },
+        "hush.eyespots": { clip: "dust", strike: 0.36 },
         "hush.lullaby": { clip: "lull", strike: 0.27 },
         "hush.flit": { clip: "flit", strike: 0.34 },
         "hush.wingbeat": { clip: "beat", strike: 0.46 },

@@ -1,14 +1,15 @@
 // Projectiles, delayed ground effects and lingering hazard zones.
 
-import { rules, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type ZoneSpec } from "@smash/content";
+import { getChampion, rules, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type ZoneSpec } from "@smash/content";
 import { applyOnHit, damageObstacle, damageStructuresInArea, hittables, movable, pull, pushCrates, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
+import { segmentDistance } from "./math.ts";
 import { portalProjectile, surfaceAt } from "./surfaces.ts";
-import { detonateCompanion, feedCompanion, kickCompanion } from "./companions.ts";
-import { applyStatuses } from "./status.ts";
-import { companionOf, creditOf, isAirborne, unitById, type Projectile, type Unit } from "./state.ts";
+import { detonateCompanion, feedCompanion, kickCompanion, spillCompanion } from "./companions.ts";
+import { applyStatuses, displacementFactor } from "./status.ts";
+import { companionOf, creditOf, isAirborne, isFurrow, unitById, type Firewall, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -75,6 +76,8 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     passed: [],
     throughAlly: opts.throughAlly ?? null,
     helped: [],
+    kindle: spec.kindled ?? null,
+    kindled: false,
   };
   state.projectiles.push(p);
   ctx.events.push({ t: "projectileSpawn", id: p.id, owner: owner.id, abilityId: p.abilityId, x: p.x, z: p.z });
@@ -115,16 +118,48 @@ function endProjectile(ctx: Ctx, index: number, reason: ProjectileEndReason): vo
   ctx.events.push({ t: "projectileEnd", id: p.id, x: p.x, z: p.z, reason, heavy: !!p.visual.heavy, abilityId: p.abilityId, team: p.team });
 }
 
+/** What a champion's companion is commanded to do. */
+const petCommand = (owner: { champion: string }) => getChampion(owner.champion).companion?.command;
+
+/** How far (x, z) is from a firewall's line, end to end. */
+export function firewallDistance(w: Firewall, x: number, z: number): number {
+  return segmentDistance({ x, z }, { x: w.x - w.ux * w.halfLength, z: w.z - w.uz * w.halfLength }, { x: w.x + w.ux * w.halfLength, z: w.z + w.uz * w.halfLength });
+}
+
+/** A move from (x0, z0) to (x1, z1) crosses the firewall's line from one side to the other, within its length. */
+function crossesFirewall(w: Firewall, x0: number, z0: number, x1: number, z1: number, r: number): boolean {
+  // The line's normal is (−uz, ux): the side a point is on is the sign of its offset along it.
+  const s0 = -(x0 - w.x) * w.uz + (z0 - w.z) * w.ux;
+  const s1 = -(x1 - w.x) * w.uz + (z1 - w.z) * w.ux;
+  if (s0 * s1 > 0) return false;
+  const along = (x1 - w.x) * w.ux + (z1 - w.z) * w.uz;
+  return Math.abs(along) <= w.halfLength + r;
+}
+
+/** The shot crossed its owner's firewall (or split from one that had): it lands what its `kindled` says from now on. */
+function kindle(ctx: Ctx, p: Projectile, announce = true): void {
+  if (!p.kindle || p.kindled) return;
+  p.kindled = true;
+  p.onHit = p.kindle.onHit;
+  if (p.kindle.radius !== undefined) p.radius = p.kindle.radius;
+  if (announce) ctx.events.push({ t: "kindle", id: p.id, x: p.x, z: p.z });
+}
+
 export function updateProjectiles(ctx: Ctx): void {
   const { state, dt } = ctx;
   const cfg = rules.projectile;
   for (let i = state.projectiles.length - 1; i >= 0; i--) {
     const p = state.projectiles[i]!;
     p.age += dt;
+    // Where it was before this tick's move: a firewall is crossed between there and here.
+    const x0 = p.x;
+    const z0 = p.z;
     p.x += p.vx * dt;
     p.z += p.vz * dt;
     p.dist += p.speed * dt;
     portalProjectile(ctx, p);
+    // A portal that took it elsewhere this tick: no line was crossed on the way.
+    const jumped = Math.hypot(p.x - x0, p.z - z0) > p.speed * dt + 1e-6;
     if (p.dist > p.range) {
       endProjectile(ctx, i, "expired");
       continue;
@@ -142,11 +177,53 @@ export function updateProjectiles(ctx: Ctx): void {
     const owner = unitById(state, p.owner);
     const credit = unitById(state, p.credit);
 
+    // An enemy's push for shots around its owner turns it away (thrown outward, still the shooter's).
+    for (const d of state.deflectors) {
+      if (d.team === p.team) continue;
+      const by = unitById(state, d.owner);
+      if (!by || by.dead) continue;
+      const dx = p.x - by.x;
+      const dz = p.z - by.z;
+      const dd = Math.hypot(dx, dz);
+      if (dd >= d.radius + p.radius || dd < 1e-6) continue;
+      const nx = dx / dd;
+      const nz = dz / dd;
+      const vn = p.vx * nx + p.vz * nz;
+      if (vn >= 0) continue;
+      p.vx -= 2 * vn * nx;
+      p.vz -= 2 * vn * nz;
+      ctx.events.push({ t: "deflect", id: p.id, unit: by.id, x: p.x, z: p.z });
+    }
+    // Inside its owner's companion's well, the shot curves toward its middle (the `well` command's bendDeg).
+    if (credit?.kind === "champion" && owner?.kind === "champion") {
+      const pet = companionOf(state, credit);
+      const cmd = pet && !pet.dead && pet.mode === "well" ? petCommand(credit) : undefined;
+      if (pet && cmd?.kind === "well" && cmd.bendDeg) {
+        const dx = pet.x - p.x;
+        const dz = pet.z - p.z;
+        if (Math.hypot(dx, dz) < cmd.radius) {
+          const heading = Math.atan2(p.vx, p.vz);
+          let turn = Math.atan2(dx, dz) - heading;
+          while (turn > Math.PI) turn -= 2 * Math.PI;
+          while (turn < -Math.PI) turn += 2 * Math.PI;
+          const max = cmd.bendDeg * DEG * dt;
+          const h = heading + Math.max(-max, Math.min(max, turn));
+          p.vx = Math.sin(h) * p.speed;
+          p.vz = Math.cos(h) * p.speed;
+        }
+      }
+    }
+
+    // Through its owner's firewall: kindled, once (her shots and her companion's).
+    // Only a shot that crosses the stripe this tick, from one side to the other: the wall has to stand between her and
+    // the target, not under her feet.
+    if (p.kindle && !p.kindled && !jumped && state.firewalls.some((w) => w.owner === p.credit && crossesFirewall(w, x0, z0, p.x, p.z, p.radius))) kindle(ctx, p);
+
     // The caster's own companion: split or hook-to-companion.
     if (p.throughCompanion && owner?.kind === "champion" && p.dist > cfg.companionArmDistance) {
       const pet = companionOf(state, owner);
       const inter = p.throughCompanion;
-      const flyOn = inter.kind === "nudge" || inter.kind === "detonate" || inter.kind === "feed";
+      const flyOn = inter.kind === "nudge" || inter.kind === "detonate" || inter.kind === "feed" || inter.kind === "spill";
       if (pet && !pet.dead && inter.kind === "feed" && !p.hits.includes(pet.id) && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
         // Her lantern: every shot that passes through feeds it, each shot of a fan on its own, and flies on.
         feedCompanion(ctx, owner);
@@ -154,8 +231,14 @@ export function updateProjectiles(ctx: Ctx): void {
       } else if (pet && !pet.dead && flyOn && inter.kind !== "feed" && !p.hits.includes(pet.id) && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
         // Her own mine: knocked on along the shot, or set off; either way the shot flies on, and it (with the rest of
         // its volley) does this once.
-        const went = inter.kind === "nudge" ? kickCompanion(ctx, owner, p.vx / p.speed, p.vz / p.speed, { distance: inter.distance, speed: inter.speed, wake: false }) : detonateCompanion(ctx, owner);
-        if (went) ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
+        const went =
+          inter.kind === "nudge"
+            ? kickCompanion(ctx, owner, p.vx / p.speed, p.vz / p.speed, { distance: inter.distance, speed: inter.speed, wake: false })
+            : inter.kind === "spill"
+              ? spillCompanion(ctx, owner)
+              : detonateCompanion(ctx, owner);
+        // (A spill announces itself: companionSpill.)
+        if (went && inter.kind !== "spill") ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
         for (const q of state.projectiles) if (q === p || (p.volley >= 0 && q.volley === p.volley)) q.hits.push(pet.id);
       } else if (pet && !pet.dead && !flyOn && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
         ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
@@ -165,7 +248,9 @@ export function updateProjectiles(ctx: Ctx): void {
           endProjectile(ctx, i, "split");
           for (let k = 0; k < inter.count; k++) {
             const a = base + (k - (inter.count - 1) / 2) * inter.spreadDeg * DEG;
-            spawnProjectile(ctx, owner, inter.projectile, Math.sin(a), Math.cos(a), { offset: cfg.companionMuzzleOffset, from: pet, abilityId });
+            const shard = spawnProjectile(ctx, owner, inter.projectile, Math.sin(a), Math.cos(a), { offset: cfg.companionMuzzleOffset, from: pet, abilityId });
+            // A kindled shot splits into kindled shards.
+            if (p.kindled && shard.kindle) kindle(ctx, shard, false);
           }
         } else if (inter.kind === "pullCaster") {
           pull(ctx, owner, pet.x, pet.z, inter.stopDistance, cfg.pullCasterDuration);
@@ -177,7 +262,8 @@ export function updateProjectiles(ctx: Ctx): void {
 
     let blocked = false;
     for (const o of state.obstacles) {
-      if (p.passed.includes(o.id)) continue;
+      // A furrow is a crack in the floor: shots fly over it.
+      if (p.passed.includes(o.id) || isFurrow(o)) continue;
       const pen = obstaclePenetration(o, p.x, p.z, p.radius);
       if (!pen) continue;
       damageObstacle(ctx, o, damageNow(p));
@@ -269,7 +355,8 @@ export function updateGrounds(ctx: Ctx): void {
           const dz = g.z - t.z;
           const d = Math.hypot(dx, dz);
           if (d >= g.radius + t.radius * rules.areaBodyFactor || d < DRAG_STOP) continue;
-          const move = Math.min(d - DRAG_STOP, g.drag * dt);
+          // A light or adrift body is dragged in faster (rules.displacement).
+          const move = Math.min(d - DRAG_STOP, g.drag * displacementFactor(t) * dt);
           t.x += (dx / d) * move;
           t.z += (dz / d) * move;
         }
@@ -317,8 +404,18 @@ export function updateZones(ctx: Ctx): void {
   }
   for (const u of state.units) {
     if (u.dead || isAirborne(state, u)) continue;
+    // A firewall's stripe burns on its own clock, beside whatever zone the unit stands in.
+    u.fireTick = Math.max(0, u.fireTick - dt);
+    if (u.fireTick <= 0) {
+      const fire = state.firewalls.find((w) => w.team !== u.team && firewallDistance(w, u.x, u.z) < w.halfWidth + u.radius * rules.areaBodyFactor);
+      if (fire) {
+        applyOnHit(ctx, u, fire.onTick, unitById(state, fire.owner) ?? null, fire.x, fire.z, { dot: true });
+        u.fireTick = fire.tickInterval;
+      }
+    }
     u.hazardTick = Math.max(0, u.hazardTick - dt);
     if (u.hazardTick > 0) continue;
+    // The worst zone the unit stands in ticks.
     let best: (typeof state.zones)[number] | null = null;
     for (const z of state.zones) {
       if (z.team === u.team) continue;

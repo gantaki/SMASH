@@ -170,6 +170,17 @@ function scurry(ctx: Ctx, u: ChampionUnit): void {
       S.dropped++;
     }
   }
+  // Through its own companion's well, carried on further, once.
+  if (a.kind === "scurry" && a.companionCarry && !S.carried) {
+    const pet = companionOf(state, u);
+    const cmd = pet && !pet.dead && pet.mode === "well" ? getChampion(u.champion).companion?.command : undefined;
+    if (pet && cmd?.kind === "well" && Math.hypot(u.x - pet.x, u.z - pet.z) < cmd.radius) {
+      S.carried = true;
+      const speed = Math.hypot(S.vx, S.vz);
+      if (speed > 1e-6) S.time = Math.max(0, S.time) + a.companionCarry / speed;
+      ctx.events.push({ t: "companionCarry", unit: u.id, x: u.x, z: u.z });
+    }
+  }
   if (S.time <= 0) u.scurry = null;
 }
 
@@ -445,7 +456,9 @@ export function collide(ctx: Ctx): void {
       const dz = b.z - a.z;
       const d = Math.hypot(dx, dz);
       const m = a.radius + b.radius;
-      if (!a.scurry && !b.scurry && d < m && d > 1e-4) {
+      // A body thrown over another passes it.
+      const over = a.forced?.through === b.id || b.forced?.through === a.id;
+      if (!a.scurry && !b.scurry && !over && d < m && d > 1e-4) {
         // Each gives way by half; a braced champion does not give way at all.
         const fixed = (a.brace ? 1 : 0) + (b.brace ? 1 : 0);
         const ka = a.brace ? 0 : fixed ? 1 : 0.5;

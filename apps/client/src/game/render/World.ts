@@ -380,6 +380,18 @@ export class World {
       g.rotation.y = -o.rot;
       view.mat = mat;
       view.rise = WALL_RISE;
+    } else if (o.kind === "furrow") {
+      // A crack in the floor: a dark trench along its line, lips of moss-lit stone along both edges. Low: it reads as
+      // something to walk round, not to hide behind.
+      const trench = part(G.box, toon(0x14110d), 0.01);
+      trench.scale.set(o.halfWidth * 2, 0.04, o.halfDepth * 2);
+      trench.castShadow = false;
+      for (const side of [-1, 1]) {
+        const lip = part(G.box, glowing(0x8fc46b, 0x3f6b2a, 0.35), 0.06);
+        lip.scale.set(o.halfWidth * 2, 0.12, 0.12);
+        lip.position.z = side * (o.halfDepth + 0.04);
+      }
+      g.rotation.y = -o.rot;
     } else if (o.kind === "bumper") {
       // A squat drum with a bright rubber band: reads as "bounces", not as cover.
       const band = glowing(0xff5fa8, 0xd1407a, 0.5);

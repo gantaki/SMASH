@@ -7,6 +7,7 @@ import { heal, hurt, stun } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { foldEvents, recordStats } from "./stats.ts";
 import { applyStatus, removeStatus } from "./status.ts";
+import { BOT_MATCH_TIMEOUT_MS } from "./testLimits.ts";
 
 /** A 2v2 in the middle of a fight: a and b (team 0) against c and d (team 1). */
 function scene() {
@@ -162,5 +163,6 @@ describe("match score", () => {
     // The round history adds up to the final score.
     expect(([0, 1] as const).map((t) => state.stats.rounds.filter((w) => w === t).length)).toEqual(state.score);
     expect(play(false).stats).toEqual(state.stats);
-  });
+    // Two whole 2v2 bot matches.
+  }, BOT_MATCH_TIMEOUT_MS);
 });

@@ -24,6 +24,8 @@ export const score = {
     fear: 1,
     silence: 1,
     root: 0.6,
+    // A root that also carries every shove further; counted by its strength (50%), as a slow is.
+    adrift: 1,
     ground: 0.6,
     disarm: 0.6,
     slow: 0.6,

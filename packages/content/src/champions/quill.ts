@@ -141,6 +141,28 @@ export const quill: Champion = {
         retaliate: { interval: 0.6, projectile: LONG_QUILL },
       },
     ),
+    e: {
+      kind: "groundAoe",
+      id: "quill.quillRain",
+      name: "Quill Rain",
+      description: "Turns his back and fires a sheaf of quills up into the air; {0.9 s} later they rain on a circle of {2.2 m} up to {6.5 m} away: {12 damage}, [root] for {1 s} and a quill.",
+      icon: "quillrain",
+      // 9 s at first: the batch of 1 December 2026 had Cairn and Grakk winning 83–85% against him on both arenas.
+      cooldown: 8,
+      castTime: 0.35,
+      castMoveMultiplier: 0.5,
+      // Short of a kiter's range (they keep 7–11 m): his kit's defence names the kiter as what it does not cover, and
+      // the rest of the kit must not cover it either (design guide, §3).
+      maxRange: 6.5,
+      radius: 2.2,
+      delay: 0.9,
+      onHit: { damage: 12, status: [{ id: "root", duration: 1 }], barbs: 1 },
+      cratePush: 3,
+      // Not animated in flight: they leave his back upward, and new ones come down on the circle (the owner's direction).
+      falling: "quills",
+      color: VENOM,
+      sfx: { cast: "windup_swing", fire: "hook_throw", hit: "blade_hit" },
+    },
     companion: {
       kind: "companionCommand",
       id: "quill.hoglet",

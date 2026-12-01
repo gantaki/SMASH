@@ -62,6 +62,10 @@ const onHits = (a: Ability): OnHit[] => {
       return a.arrival ? [a.arrival.onHit] : [];
     case "veil":
       return a.ambush ? [a.ambush] : [];
+    case "firewall":
+      return [a.onTick];
+    case "faultLine":
+      return [a.onHit];
     default:
       return [];
   }
@@ -100,8 +104,24 @@ describe("champion content", () => {
         const purge = q!.kind === "buff" && !!q!.cleanse;
         // A gust that throws the attacker off and takes the teeth out of their next blows defends too (Wingbeat).
         const gust = q!.kind === "cone" && !!q!.onHit.knockback && !!q!.onHit.status?.some((s) => s.id === "weaken");
-        expect(q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge || gust, q!.id).toBe(true);
+        // A blast that also turns shots away from her defends against both a dive and a volley (Lune's Repulse).
+        const repulse = q!.kind === "nova" && !!q!.deflect;
+        expect(repulse || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge || gust, q!.id).toBe(true);
         expect(c.abilities.companion!.kind).toBe("companionCommand");
+      });
+
+      it("puts control on E: it holds, moves or shuts down the enemy, announced (ADR 0021, GAME_DESIGN §3)", () => {
+        const e = c.abilities.e!;
+        const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken"]);
+        const controls = (h: OnHit) => !!h.knockback || !!h.pull || !!h.status?.some((x) => CONTROL.has(x.id));
+        // (A stripe that burns and slows whoever crosses it is control of where the enemy can go: Pyra's Firewall.)
+        expect(onHits(e).some(controls), e.id).toBe(true);
+        // On a cooldown, never on energy, and announced: a wind-up the enemy can see.
+        expect(e.energyCost, e.id).toBeUndefined();
+        expect(e.cooldown, e.id).toBeGreaterThanOrEqual(7);
+        expect(e.castTime ?? 0, e.id).toBeGreaterThan(0);
+        // Free hard control is short (the control budget's rule 1): what holds outright lasts at most 1.2 s.
+        for (const h of onHits(e)) for (const st of h.status ?? []) if (["stun", "root", "adrift", "silence", "fear"].includes(st.id)) expect(st.duration, e.id).toBeLessThanOrEqual(1.2);
       });
 
       it("can move an enemy: an ability or the companion knocks back or pulls (the slam is the core mechanic, §2.3)", () => {
@@ -111,7 +131,7 @@ describe("champion content", () => {
         const shoves = (h: OnHit) => h.knockback !== undefined || h.pull !== undefined;
         const cmd = c.companion!.command;
         const companion = cmd.kind === "roll" || cmd.kind === "pounce" || cmd.kind === "chase" ? shoves(cmd.onHit) : cmd.kind === "post" && !!cmd.launch && shoves(cmd.launch.onHit);
-        // An EX version counts: Grakk's one shove is his Felling Axe.
+        // An EX version counts.
         const moves = companion || ABILITY_SLOTS.some((slot) => versions(c.abilities[slot]!).some((a) => onHits(a).some(shoves)));
         expect(moves, c.id).toBe(!(c.id in NO_SHOVE));
       });

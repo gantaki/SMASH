@@ -2,7 +2,7 @@
 // What each status *is* (category, stacking, what it blocks) is data in packages/content/src/statuses.ts.
 // Nothing else in the sim reads or writes `unit.status` directly: it goes through these functions.
 
-import { STATUSES, STATUS_IDS, getChampion, type Ability, type AbilitySlot, type OnHit, type StatusBlocks, type StatusId, type StatusSpec, type StatusStat } from "@smash/content";
+import { STATUSES, STATUS_IDS, getChampion, rules, type Ability, type AbilitySlot, type OnHit, type StatusBlocks, type StatusId, type StatusSpec, type StatusStat } from "@smash/content";
 import { cancelCast, heal, hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { angleDiff } from "./math.ts";
@@ -53,6 +53,17 @@ export function statFactor(u: Unit, stat: StatusStat): number {
     if (k > 0) f *= way === "less" ? Math.max(0, 1 - k) : 1 + k;
   }
   return f;
+}
+
+/**
+ * How much further than its weight says a shove, a tug or a drag carries the unit (rules.displacement): its `light`
+ * stacks take weight off, what changes `displacement` (adrift) multiplies on top, and together never past the cap.
+ */
+export function displacementFactor(u: Unit): number {
+  const cfg = rules.displacement;
+  const stacks = statusOf(u, "light")?.amount ?? 0;
+  const lighter = 1 / Math.max(0.1, 1 - cfg.lightPerStack * stacks);
+  return Math.min(cfg.cap, lighter * statFactor(u, "displacement"));
 }
 
 /** Move speed multiplier from the statuses that change it (slow, haste). */
@@ -304,15 +315,6 @@ export function addStacks(ctx: Ctx, u: Unit, id: StatusId, count: number, max: n
   const stacks = Math.min(max, stacksOf(u, id, owner) + count);
   if (!applyStatus(ctx, u, { id, duration, amount: stacks }, { source })) return null;
   return { owner, stacks };
-}
-
-/** Stacks of `owner`'s mark on the unit: 0 when there is none, or it is another champion's. */
-export const markStacks = (u: Unit, owner: number): number => stacksOf(u, "mark", owner);
-
-/** One more stack of a mark (OnHit.mark) from `source`'s champion; another champion's mark is replaced. */
-export function addMark(ctx: Ctx, u: Unit, spec: NonNullable<OnHit["mark"]>, source: Unit | null): void {
-  const on = addStacks(ctx, u, "mark", 1, spec.maxStacks, spec.duration, source);
-  if (on) ctx.events.push({ t: "mark", unit: u.id, source: on.owner, stacks: on.stacks });
 }
 
 /** Quills `owner` left stuck in the unit (status `quills`): 0 when there are none, or they are another champion's. */
