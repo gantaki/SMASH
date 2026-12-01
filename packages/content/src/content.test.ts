@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, BLURB_MAX_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, score, surfaces, type Ability, type OnHit, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, BLURB_MAX_LENGTH, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, score, surfaces, type Ability, type OnHit, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -392,8 +392,11 @@ describe("interface text", () => {
     for (const t of texts) expect(t).not.toMatch(/[\u0400-\u04ff]/);
   });
 
-  it("gives every champion a blurb that fits the menu's three lines", () => {
-    for (const c of playableChampions) expect(c.blurb.length, c.name).toBeLessThanOrEqual(BLURB_MAX_LENGTH);
+  it("gives every champion a blurb of three lines in the menu: long enough to fill them, short enough to fit", () => {
+    for (const c of playableChampions) {
+      expect(c.blurb.length, c.name).toBeGreaterThanOrEqual(BLURB_MIN_LENGTH);
+      expect(c.blurb.length, c.name).toBeLessThanOrEqual(BLURB_MAX_LENGTH);
+    }
   });
 });
 

@@ -1,4 +1,4 @@
-// Converts downloaded battle tracks into assets/music/<id>.ogg: loudness matched (linear gain to -16 LUFS),
+// Converts downloaded music (the battle tracks and the menu track) into assets/music/<id>.ogg: loudness matched (linear gain to -16 LUFS),
 // leading silence cut, and for full songs (not made as loops) a fade at the end so the restart is soft.
 //
 // Usage: node tools/sfx/import-music.mjs
@@ -16,11 +16,14 @@ const TARGET_LUFS = -16;
 /** Fade at the end of full songs, seconds. */
 const SONG_FADE = 2.5;
 
-/** id → source file and whether it was authored as a seamless loop. */
+/** id → source file, whether it was authored as a seamless loop, and a fade-in at its start (seconds), if any. */
 const TRACKS = {
   rock_theme_3: { file: "rock_theme_3.wav", loop: true },
   metal_energetic: { file: "ente_evil.mp3", loop: false },
   megasong: { file: "megasong.mp3", loop: false },
+  // The main menu's own track (made for SMASH with Suno, the short cut), not one of the battle tracks. It fades in
+  // over its first seconds, so every time it comes round it rises out of the end's fade.
+  main_menu: { file: "main_menu_short.mp3", loop: false, fadeIn: 2 },
 };
 
 const ffmpeg = (args) => spawnSync("ffmpeg", ["-hide_banner", "-nostats", ...args], { encoding: "utf8" });
@@ -44,8 +47,8 @@ for (const [id, t] of Object.entries(TRACKS)) {
   const pre = t.loop ? "" : "silenceremove=start_periods=1:start_threshold=-50dB,";
   const { lufs, dur } = measure(src, pre);
   const gain = TARGET_LUFS - lufs;
-  const fade = t.loop ? "" : `,afade=t=out:st=${(dur - SONG_FADE).toFixed(2)}:d=${SONG_FADE}`;
-  const r = ffmpeg(["-y", "-loglevel", "error", "-i", src, "-af", `${pre}volume=${gain.toFixed(2)}dB,alimiter=limit=0.9:level=false${fade}`, "-ac", "2", "-ar", "44100", "-c:a", "libvorbis", "-q:a", "5", join(OUT, `${id}.ogg`)]);
+  const fade = (t.fadeIn ? `,afade=t=in:st=0:d=${t.fadeIn}` : "") + (t.loop ? "" : `,afade=t=out:st=${(dur - SONG_FADE).toFixed(2)}:d=${SONG_FADE}`);
+  const r = ffmpeg(["-y", "-loglevel", "error", "-i", src, "-vn", "-af", `${pre}volume=${gain.toFixed(2)}dB,alimiter=limit=0.9:level=false${fade}`, "-ac", "2", "-ar", "44100", "-c:a", "libvorbis", "-q:a", "5", join(OUT, `${id}.ogg`)]);
   if (r.status !== 0) throw new Error(`${id}: ${r.stderr}`);
   console.log(`${id.padEnd(16)} ${dur.toFixed(1)} s  ${lufs.toFixed(1)} LUFS -> ${TARGET_LUFS} (${gain.toFixed(1)} dB)${t.loop ? "  loop" : "  song"}`);
 }

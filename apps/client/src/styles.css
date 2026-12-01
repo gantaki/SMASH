@@ -1435,7 +1435,7 @@ a,
 }
 .logo {
   display: block;
-  height: 58px;
+  height: clamp(72px, 9.5vh, 104px);
   width: auto;
 }
 .pill {
@@ -1611,10 +1611,12 @@ a,
   text-transform: uppercase;
   color: color-mix(in srgb, var(--c) 78%, #fff);
 }
+/* Knewave's descenders (the y of Pyra) hang well below the line: the padding keeps them off the blurb. */
 .hero-name {
   margin-top: 6px;
-  font-size: clamp(56px, 8vw, 112px);
-  line-height: 0.95;
+  padding-bottom: 0.1em;
+  font-size: clamp(48px, 6vw, 84px);
+  line-height: 1;
 }
 /* Three lines high for every champion (BLURB_MAX_LENGTH), like .kit-info: switching champions does not move the panel. */
 .hero-blurb {
@@ -1625,33 +1627,6 @@ a,
   font-size: 16px;
   line-height: 1.45;
   color: var(--soft);
-}
-.stats {
-  display: flex;
-  margin: 0;
-}
-.stats div {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 4px;
-  padding: 0 20px;
-}
-.stats div:first-child {
-  padding-left: 0;
-}
-.stats div + div {
-  border-left: 2px solid var(--line);
-}
-.stats dt {
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--mut);
-}
-.stats dd {
-  margin: 0;
-  font: 400 26px/1 "Russo One", sans-serif;
 }
 .kit {
   display: grid;
@@ -1899,14 +1874,24 @@ a,
   font-weight: 500;
 }
 
-/* ---------- play bar: drawn controls at the bottom centre ---------- */
+/* ---------- play bar: drawn controls at the bottom centre, no plate behind them ---------- */
+/* Drawn like the champion tiles and Fight (ART_STYLE §7): rounded, ink outline, a hard-edged highlight band over the
+   upper half, a solid ink shadow below. Idle is umber, the picked mode bone, a picked option gold, Fight fire. */
 .playbar {
   grid-column: 2;
-  width: 440px;
+  width: 480px;
   display: flex;
   flex-direction: column;
   gap: 14px;
   padding-bottom: 5px;
+}
+/* The idle face of every control on the bar. */
+.modes .mode,
+.arena-pick,
+.pips {
+  border: 2.5px solid var(--outline);
+  background: linear-gradient(#45291a 0, #45291a 46%, #3a2216 46%);
+  box-shadow: 0 4px 0 var(--outline);
 }
 .modes {
   display: grid;
@@ -1915,44 +1900,136 @@ a,
   grid-auto-columns: minmax(0, 1fr);
   gap: 8px;
 }
+/* A tab: the drawn icon beside the label, on one line. */
 .mode {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 8px 6px 10px;
-  border-radius: 16px;
-  border: 2.5px solid var(--outline);
-  background: var(--plate);
+  justify-content: center;
+  gap: 5px;
+  min-height: 48px;
+  padding: 0 6px 0 4px;
+  border-radius: 14px;
   color: var(--mut);
-  font: 600 13px Rubik, sans-serif;
+  font: 400 12px/1 "Russo One", sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
   white-space: nowrap;
-  box-shadow: 0 4px 0 var(--outline);
   cursor: pointer;
   transition:
     transform 0.12s,
     box-shadow 0.12s,
-    background 0.12s,
-    color 0.12s;
+    color 0.12s,
+    filter 0.12s;
 }
 .mode img {
-  width: 48px;
-  height: 48px;
-  filter: saturate(0.5) brightness(0.78);
+  flex: none;
+  width: 32px;
+  height: 32px;
+  filter: saturate(0.45) brightness(0.75);
   transition: filter 0.12s;
 }
 .mode:hover {
   color: var(--ink);
+  filter: brightness(1.1);
 }
 .mode:hover img,
 .mode[aria-pressed="true"] img {
   filter: none;
 }
-.mode[aria-pressed="true"] {
-  background: var(--ink);
+.mode:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 var(--outline);
+}
+.modes .mode[aria-pressed="true"] {
+  background: linear-gradient(#fff4e2 0, #fff4e2 46%, #ecd8ba 46%);
   color: #1c0f08;
   transform: translateY(-3px);
   box-shadow: 0 7px 0 var(--outline);
+}
+/* The arena, and the bots' difficulty beside it when there are bots. */
+.playbar-pick {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+/* One arena at a time, stepped through with the round arrow buttons at its ends. */
+.arena-pick {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  min-height: 52px;
+  padding: 0 7px;
+  border-radius: 26px;
+}
+.arena-pick span {
+  overflow: hidden;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 400 14px/1 "Russo One", sans-serif;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ink);
+}
+.arena-pick button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2.5px solid var(--outline);
+  background: linear-gradient(#ffe189 0, #ffe189 46%, var(--gold) 46%);
+  box-shadow: 0 2px 0 var(--outline);
+  cursor: pointer;
+}
+.arena-pick button:hover {
+  filter: brightness(1.08);
+}
+.arena-pick button:active {
+  transform: translateY(2px);
+  box-shadow: none;
+}
+.arena-pick svg {
+  width: 12px;
+  height: 12px;
+  fill: #1c0f08;
+}
+/* The difficulty as skull pips: one, two, three skulls; the picked one gold. */
+.pips {
+  display: flex;
+  padding: 4px;
+  gap: 2px;
+  border-radius: 26px;
+}
+.pips button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 46px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  cursor: pointer;
+  opacity: 0.75;
+  transition:
+    opacity 0.12s,
+    background 0.12s;
+}
+.pips button:hover {
+  opacity: 1;
+}
+.pips button[aria-pressed="true"] {
+  opacity: 1;
+  background: linear-gradient(#ffe189 0, #ffe189 46%, var(--gold) 46%);
+  box-shadow: inset 0 0 0 2.5px var(--outline);
+}
+.pips svg {
+  width: 18px;
+  height: 18px;
 }
 .playbar-row {
   display: grid;
@@ -1960,37 +2037,45 @@ a,
   gap: 10px;
   align-items: stretch;
 }
+/* "To the range" is the longest main button: it takes the wider half. */
+.playbar-row.range {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+}
+/* A segmented control (the online room's mode and bots): a rounded strip like the arena picker, the picked option a
+   gold pill inside it, as the skull pips. */
 .levels {
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
-  border-radius: 16px;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 26px;
   border: 2.5px solid var(--outline);
-  background: var(--plate);
+  background: linear-gradient(#45291a 0, #45291a 46%, #3a2216 46%);
   box-shadow: 0 4px 0 var(--outline);
-  overflow: hidden;
 }
 .levels button {
-  min-height: 58px;
-  padding: 0 2px;
+  min-height: 38px;
+  padding: 0 4px;
   border: 0;
+  border-radius: 20px;
   background: transparent;
   color: var(--mut);
-  font: 600 13px Rubik, sans-serif;
+  font: 400 12px/1.15 "Russo One", sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
   cursor: pointer;
-}
-.levels button + button {
-  border-left: 2px solid var(--outline);
+  transition:
+    color 0.12s,
+    background 0.12s;
 }
 .levels button:hover {
   color: var(--ink);
 }
 .levels button[aria-pressed="true"] {
-  background: var(--gold);
+  background: linear-gradient(#ffe189 0, #ffe189 46%, var(--gold) 46%);
+  box-shadow: inset 0 0 0 2.5px var(--outline);
   color: #1c0f08;
-}
-.levels.arenas button {
-  min-height: 40px;
 }
 .levels button:disabled {
   cursor: default;
@@ -2013,6 +2098,7 @@ a,
 }
 .go.big {
   width: 100%;
+  white-space: nowrap;
   min-height: 62px;
   border-radius: 16px;
   font: 400 30px/1 var(--title);
@@ -2020,6 +2106,7 @@ a,
   text-transform: uppercase;
 }
 
+/* ---------- loading: its styles are in index.html, so the screen shows before this file and the script arrive ---------- */
 /* ---------- how to play ---------- */
 .panel.how {
   width: min(640px, 100%);
@@ -2073,28 +2160,25 @@ a,
 }
 
 /* ---------- online lobby (inside the play bar) ---------- */
+/* Sits straight on the play bar's plate: no plate of its own. */
 .lobby {
   display: grid;
   gap: 12px;
-  padding: 14px;
-  border-radius: 18px;
-  border: 2.5px solid var(--outline);
-  background: rgba(27, 17, 11, 0.95);
-  box-shadow: 0 4px 0 var(--outline);
 }
 .lobby-join {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
 }
+/* A field is cut into the plate: ink outline, a darker fill, no shadow. */
 .lobby input {
   min-height: 48px;
   padding: 0 14px;
   border-radius: 12px;
-  border: 1px solid var(--line);
-  background: rgba(255, 240, 220, 0.06);
+  border: 2.5px solid var(--outline);
+  background: #1a100a;
   color: var(--ink);
-  font: 600 16px Rubik, sans-serif;
+  font: 400 16px "Russo One", sans-serif;
   letter-spacing: 0.2em;
   text-transform: uppercase;
 }
@@ -2105,8 +2189,11 @@ a,
   text-transform: none;
 }
 .lobby .ghost {
-  font-size: 15px;
   padding: 0 16px;
+  background: linear-gradient(#45291a 0, #45291a 46%, #3a2216 46%);
+  font: 400 13px "Russo One", sans-serif;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 .lobby-head {
   display: flex;
@@ -2610,7 +2697,10 @@ input.tp-value {
     gap: 12px;
   }
   .hero-name {
-    font-size: clamp(44px, 10vh, 80px);
+    font-size: clamp(40px, 8vh, 64px);
+  }
+  .logo {
+    height: 64px;
   }
   .champ,
   .champ-face {
@@ -2619,10 +2709,6 @@ input.tp-value {
   .champ-face {
     height: 64px;
     border-radius: 14px;
-  }
-  .mode img {
-    width: 40px;
-    height: 40px;
   }
 }
 /* A short window: the kit's rows close up, so the line under the description costs the menu no height. */
@@ -2672,6 +2758,7 @@ input.tp-value {
   }
   .slot.ult.ready,
   .slot .motes i,
+
   .portrait,
   .hero-info > *,
   .stage.demo {

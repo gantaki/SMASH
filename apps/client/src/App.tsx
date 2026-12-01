@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { defaultTuning, isChampionId, playableChampions, type ArenaId, type BotDifficulty, type ChampionId, type Tuning } from "@smash/content";
 import { AudioEngine } from "./audio/AudioEngine.ts";
+import { MENU_MUSIC } from "./audio/manifest.ts";
 import { VoiceDirector } from "./audio/voice/VoiceDirector.ts";
 import { Game, type GameMode, type MatchSummary, type TrainingStats } from "./game/Game.ts";
 import { DEFAULT_FEEL, type ViewFeel } from "./game/render/feel.ts";
@@ -9,6 +10,7 @@ import type { ChatChannel } from "@smash/protocol";
 import { Chat } from "./ui/Chat.tsx";
 import { appendChatLine, type ChatLine } from "./ui/chatLog.ts";
 import { EndScreen } from "./ui/EndScreen.tsx";
+import { LoadingScreen } from "./ui/LoadingScreen.tsx";
 import { Menu, type PlayMode } from "./ui/Menu.tsx";
 import { PauseMenu } from "./ui/PauseMenu.tsx";
 import { TrainingPanel } from "./ui/TrainingPanel.tsx";
@@ -35,6 +37,9 @@ export function App() {
   const game = useRef<Game | null>(null);
 
   const [screen, setScreen] = useState<Screen>("menu");
+  // The title card over the menu on first load (ui/LoadingScreen.tsx); the menu is mounted under it from the start.
+  const [loading, setLoading] = useState(true);
+  const endLoading = useCallback(() => setLoading(false), []);
   const [champion, setChampion] = useState<ChampionId>(defaultChampion);
   const [mode, setMode] = useState<PlayMode>(() => (location.pathname.startsWith("/r/") ? "online" : "duel"));
   const [difficulty, setDifficulty] = useState<BotDifficulty>("normal");
@@ -101,6 +106,14 @@ export function App() {
     window.addEventListener("pointerdown", unlock, { once: true });
     return () => window.removeEventListener("pointerdown", unlock);
   }, [audio]);
+
+  // The menu has its own track. It starts on the first gesture (the browser holds audio until then); a match's track
+  // replaces it, and it comes back with the menu.
+  useEffect(() => {
+    if (screen !== "menu") return;
+    audio.playMusic(MENU_MUSIC, MENU_MUSIC);
+    return () => audio.stopMusic(MENU_MUSIC);
+  }, [audio, screen]);
 
   // A pick is answered at once, so every champion's select lines are fetched up front; the rest of a pack comes with
   // the pick, in time for the fight.
@@ -289,6 +302,8 @@ export function App() {
       <div ref={hud} className="hud" hidden={!inGame || screen === "end"} />
 
       {screen !== "menu" && <Chat lines={chat} enabled={!paused && !(isOnlineMatch && opponentLeft)} onSend={sendChat} />}
+
+      {loading && <LoadingScreen champion={champion} onDone={endLoading} />}
 
       {screen === "menu" && (
         <Menu
