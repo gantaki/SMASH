@@ -98,7 +98,7 @@ const TABS: { id: TabId; label: string; rows: Row[] }[] = [
       { src: "view", key: "deathSlow", label: "Slow to", hint: "How fast the game runs after the freeze: 100% is no slow motion.", min: 0.05, max: 1, step: 0.05, format: pct },
       { src: "view", key: "deathSlowHold", label: "Hold", hint: "How long it stays that slow.", min: 0, max: 1.5, step: 0.05, format: ms },
       { src: "view", key: "deathSlowReturn", label: "Ease back", hint: "How long it takes to get back to full speed.", min: 0, max: 1.5, step: 0.05, format: ms },
-      { action: "killDummy", label: "Kill the dummy", hint: "Strike the dummy down on the spot, to see the death again" },
+      { action: "killDummy", label: "Kill the opponent", hint: "Strike the opponent (the dummy or the sparring bot) down on the spot, to see the death again" },
     ],
   },
 ];

@@ -119,15 +119,23 @@ function unveil(ctx: Ctx, u: ChampionUnit, a: Ability): void {
 
 /**
  * Why a press of `slot` cannot start now, once tryCast has said no: "busy" while the champion's own action runs (a
- * wind-up, a volley, a recovery, a channel, a dash, a leap, a shove it is under), which the press waits out;
- * otherwise what refuses it, with the seconds until it would be ready where there is such a time (a cooldown, a
- * companion recovering). Null: nothing on that button, or nothing to say (the fight has not started, the unit is dead).
+ * wind-up, a volley, a recovery, a channel, a dash, a leap, a shove it is under) or the countdown, which the press
+ * waits out; otherwise what refuses it, with the seconds until it would be ready where there is such a time (a
+ * cooldown, a companion recovering). Null: dropped with nothing to say (nothing on that button, the unit is dead, or
+ * the button is the very action running: pressed again during its own wind-up or volley, it is not a second press
+ * waiting for its cooldown).
  */
 export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false): { reason: DenyReason; time: number } | null {
   const a = kitAbility(u, slot, ex);
-  if (!a || u.dead || ctx.state.phase !== "fight") return null;
+  if (!a || u.dead) return null;
+  // A press in the countdown goes on the first tick of the fight.
+  if (ctx.state.phase === "countdown") return { reason: "busy", time: 0 };
+  if (ctx.state.phase !== "fight") return null;
+  if (u.cast?.slot === slot || u.burst?.slot === slot || u.channel?.slot === slot) return null;
   if (u.cooldowns[slot] > 0) return { reason: "cooldown", time: u.cooldowns[slot] };
   if (a.energyCost && u.energy < a.energyCost) return { reason: "energy", time: 0 };
+  // An empty drum says so, though the reload it is under is what blocks the button.
+  if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return { reason: "reload", time: 0 };
   if (abilityBlocked(u, slot, a)) return { reason: "blocked", time: 0 };
   if (a.kind === "companionCommand") {
     const pet = companionOf(ctx.state, u);
@@ -135,7 +143,6 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
     if (u.energy < (a.energyCost ?? 0) + reserved(u)) return { reason: "energy", time: 0 };
     return u.forced || u.brace ? { reason: "busy", time: 0 } : null;
   }
-  if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return { reason: "reload", time: 0 };
   if (blocked(u, "abilities") && blocked(u, "basic")) return { reason: "blocked", time: 0 };
   return { reason: "busy", time: 0 };
 }

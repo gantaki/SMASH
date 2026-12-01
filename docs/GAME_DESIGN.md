@@ -302,7 +302,7 @@ The Ticker is the one companion that is not something to slam into or to knock a
 
 - **A broken jar spills**: when the jar is broken while it stands as cover, by **his Spicy Tteokbokki** or by a **body slammed into it** (his Pinch Toss throws the enemy into it; the Kimchi Jar's own roll and the Crab Ambush's shove count too), it breaks and leaves a **puddle of brine, r 2.5 m, 3 s: `burn` 3/s + `slow` 30%**, put on again every 0.5 s (his sauce's numbers). The cover is gone: he trades a wall for a zone.
 - Two buttons act on it (RMB, E) and what it is differs from the Boulder: the Boulder is a ball he plays billiards with, the jar is a wall he chooses to break. An enemy that breaks it (by damage) gets no puddle, so it is his decision, not a trap anybody springs.
-- Budget: a zone that slows and burns, like his trail; no hard control. With the slam's stun (0.6 s, 1 s from Pinch Toss) the enemy lands in the brine and stands up in it: about 6 more damage and a slower walk out.
+- Budget: a zone that slows and burns, like his trail; no hard control. With the slam's stun (0.6 s) the enemy lands in the brine and stands up in it: about 6 more damage and a slower walk out.
 
 **The Hoglet, watched, not changed**: the most a quarter of the bar buys in the roster (cover with a slam bonus of 15, a launched ball, a second ring for the ultimate). The history (§8) says Quill was too strong against light champions when Back Drop and the bowled Hoglet threw them into holes; the holes are gone, and Back Drop with them (Quill Rain does not shove). No number moves before people play it; if it proves too much, the first lever is the spiked slam bonus (15 → 10, the default), then the ball's knockback (3.5 → 3 m).
 
@@ -368,7 +368,7 @@ Rules that keep it fair:
 - Typical distance is 3–5 m: enough to reach a wall that was within reach, not enough to cross the arena.
 - Arenas are built for it: something to be pushed into should be within about 6 m of any spot where fights happen.
 
-**No slam cue.** For a few days in November 2026 the player was shown a slam before it happened: a line from an enemy to where one of their shoves would throw it into something solid. It was taken out at the owner's call: whether the wall is close enough is the player's read to make. What is left of it is `shoveOutcome` in `packages/sim/src/preview.ts`, which walks the path a shove would take (weight, the surface under the target, obstacles, cover companions, the arena wall; a bumper is not a slam); bots ask it whether a shove would end in something solid, and `preview.test.ts` checks that what it says is what happens.
+**No slam cue.** For a few days in November 2026 the player was shown a slam before it happened: a line from an enemy to where one of their shoves would throw it into something solid. It was taken out at the owner's call: whether the wall is close enough is the player's read to make. What is left of it is `shoveOutcome` in `packages/sim/src/preview.ts`, which walks the path a shove would take (light and adrift, the surface under the target, obstacles, cover companions, the arena wall; a bumper is not a slam); bots ask it whether a shove would end in something solid, and `preview.test.ts` checks that what it says is what happens.
 
 ### 2.4 The arena stands (what was taken out)
 

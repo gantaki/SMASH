@@ -254,6 +254,41 @@ describe("casting", () => {
     expect(Math.hypot(s.a.x - before.x, s.a.z - before.z)).toBeLessThan(0.01);
   });
 
+  it("a button pressed again during its own wind-up is dropped without a word, not refused for the cooldown it is about to start", () => {
+    const s = scene();
+    place(s.a, 0, 4);
+    s.press(0, "secondary", 0, 10);
+    s.run(TICK_DT);
+    expect(s.a.cast?.slot).toBe("secondary");
+    s.press(0, "secondary", 0, 10);
+    const ev = s.run(pyra.abilities.secondary!.castTime! + 0.3);
+    expect(of(ev, "abilityFire").filter((e) => e.slot === "secondary")).toHaveLength(1);
+    expect(of(ev, "pressDenied")).toHaveLength(0);
+  });
+
+  it("a click of LMB on cooldown is not refused: the hold it starts fires it once it can", () => {
+    const s = scene();
+    place(s.a, 0, 4);
+    s.a.cooldowns.primary = 0.1;
+    s.inputs[0].holdPrimary = true;
+    s.press(0, "primary", 0, 10);
+    const ev = s.run(0.2 + (pyra.abilities.primary!.castTime ?? 0));
+    s.inputs[0].holdPrimary = false;
+    expect(of(ev, "pressDenied")).toHaveLength(0);
+    expect(of(ev, "castStart").some((e) => e.slot === "primary")).toBe(true);
+  });
+
+  it("a press in the countdown goes on the first tick of the fight", () => {
+    const state = createMatch({ seed: 7, mode: "duel", players: [{ champion: "pyra", controller: "human" }, { champion: "grakk", controller: "human" }] });
+    while (state.phaseTime > TICK_DT * 3 || state.phase !== "countdown") step(state, [emptyInput(), emptyInput()]);
+    const press = { ...emptyInput(), press: ["mobility" as const], aim: { x: 0, z: 0 } };
+    const events = [...step(state, [press, emptyInput()])];
+    for (let i = 0; i < 10; i++) events.push(...step(state, [emptyInput(), emptyInput()]));
+    expect(state.phase).toBe("fight");
+    expect(of(events, "castStart").some((e) => e.slot === "mobility")).toBe(true);
+    expect(of(events, "pressDenied")).toHaveLength(0);
+  });
+
   it("says why a press is refused: a short bar, a stun", () => {
     const s = scene();
     s.a.energy = 0;
@@ -1807,6 +1842,12 @@ describe("training mode", () => {
     // The switches are the player's: its buttons and bar stay its own.
     expect(s.a.energy).toBe(rules.energy.max);
     expect(s.b.energy).toBeLessThan(rules.energy.max);
+    // Only the dummy strafes, and the range's refills are the player's too.
+    trainingCommand(s.state, { t: "toggleDummyMove" });
+    expect(s.state.training.dummyMoves).toBe(false);
+    s.b.energy = 0;
+    trainingCommand(s.state, { t: "fillEnergy" });
+    expect(s.b.energy).toBe(0);
     trainingCommand(s.state, { t: "killDummy" });
     expect(s.b.dead).toBe(true);
     s.run(training.respawn + 0.1);

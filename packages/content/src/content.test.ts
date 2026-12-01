@@ -329,6 +329,12 @@ const numbersIn = (v: unknown, out = new Set<number>()): Set<number> => {
   return out;
 };
 
+describe("rules a description names", () => {
+  it("Moonshard's description gives light's share as the rule has it (rules.displacement, not Lune's own numbers)", () => {
+    expect(abilityById("lune.moonshard")?.description).toContain(`{${Math.round(rules.displacement.lightPerStack * 100)}%}`);
+  });
+});
+
 describe("the wall slam is one rule (§2.3)", () => {
   // A slam stuns for rules.slam.stun and hurts for rules.slam.damage, whoever shoves. An ability sets its own only where
   // a stronger slam is the ability's own mechanic, with the reason here. (Quill's quills, driven in by any slam he

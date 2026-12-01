@@ -205,9 +205,13 @@ describe("Fanfire: the EX of the basic attack", () => {
     s.inputs[0].holdPrimary = false;
     expect(hasStatus(s.a, "reload")).toBe(true);
     s.a.energy = rules.energy.exCost;
+    s.run(s.a.cooldowns.primary + TICK_DT);
+    expect(hasStatus(s.a, "reload")).toBe(true);
     s.press(0, "primary", 5, 4.5, true);
     const ev = s.run(0.2);
     expect(fired(ev, s.a)).toEqual([]);
+    // Refused for the empty drum, and it says so (the reload is what blocks the button, the drum is why).
+    expect(of(ev, "pressDenied")[0]).toMatchObject({ slot: "primary", reason: "reload" });
     expect(s.a.energy).toBeGreaterThanOrEqual(rules.energy.exCost);
   });
 });

@@ -529,7 +529,7 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
       const sx = source.x - target.x;
       const sz = source.z - target.z;
       const sd = Math.hypot(sx, sz) || 1;
-      // Thrown, not shoved: it lands where the throw says whatever its weight and the floor (as a charge carries).
+      // Thrown, not shoved: it lands where the throw says whatever its light and the floor (as a charge carries).
       if (movable(target)) {
         knock(ctx, target, sx / sd, sz / sd, sd + k.over, k.duration, source, k.slamStun, k.slamDamage, true);
         if (target.forced) target.forced.through = source.id;

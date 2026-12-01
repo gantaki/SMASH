@@ -19,8 +19,11 @@ export function denialIcon(a: Ability): string {
  */
 export function denialText(reason: Exclude<DenyReason, "busy">, time: number): string {
   switch (reason) {
-    case "cooldown":
-      return time >= 10 ? String(Math.ceil(time)) : (Math.ceil(time * 10 - 1e-6) / 10 || 0.1).toFixed(1);
+    case "cooldown": {
+      // Rounded first, so 9.95 s reads 10 like 10 s does, not 10.0.
+      const tenths = Math.ceil(time * 10 - 1e-6) / 10 || 0.1;
+      return tenths >= 10 ? String(Math.ceil(tenths)) : tenths.toFixed(1);
+    }
     case "energy":
       return "energy";
     case "reload":

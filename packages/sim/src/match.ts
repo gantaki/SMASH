@@ -52,6 +52,8 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
       if (u.dead || tryCast(ctx, u, b.slot, b.ex)) return false;
       const denial = pressDenial(ctx, u, b.slot, b.ex);
       if (denial?.reason === "busy") return true;
+      // A click of LMB is also the start of a hold, which fires the basic attack as soon as it can: not refused.
+      if (b.slot === "primary" && input.holdPrimary) return false;
       if (denial) ctx.events.push({ t: "pressDenied", unit: u.id, slot: b.slot, ex: b.ex, reason: denial.reason, time: denial.time });
       return false;
     });
@@ -247,11 +249,12 @@ export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEve
   const ctx: Ctx = { state, events: [], rng: createRng(state.rng), dt: TICK_DT };
   const champs = state.units.filter((u): u is ChampionUnit => u.kind === "champion");
   switch (cmd.t) {
+    // The range's commands are the player's: a sparring bot plays by a match's rules.
     case "resetCooldowns":
-      for (const u of champs) readyAgain(ctx, u);
+      for (const u of champs) if (u.controller !== "bot") readyAgain(ctx, u);
       break;
     case "fillEnergy":
-      for (const u of champs) u.energy = rules.energy.max;
+      for (const u of champs) if (u.controller !== "bot") u.energy = rules.energy.max;
       break;
     case "toggleFreeCooldowns":
       state.training.freeCooldowns = !state.training.freeCooldowns;
@@ -273,7 +276,8 @@ export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEve
       if (state.training.freeEnergy) for (const u of champs) if (u.controller !== "bot") u.energy = rules.energy.max;
       break;
     case "toggleDummyMove":
-      state.training.dummyMoves = !state.training.dummyMoves;
+      // Only the dummy strafes: a sparring bot walks where it likes.
+      if (champs.some((u) => u.controller === "dummy")) state.training.dummyMoves = !state.training.dummyMoves;
       break;
     case "toggleSuddenDeath":
       if (state.suddenDeath.active) stopSuddenDeath(state);

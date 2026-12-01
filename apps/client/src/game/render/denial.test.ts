@@ -8,6 +8,8 @@ describe("a refused press", () => {
     expect(denialText("cooldown", 0.001)).toBe("0.1");
     expect(denialText("cooldown", 2e-17)).toBe("0.1");
     expect(denialText("cooldown", 12.2)).toBe("13");
+    expect(denialText("cooldown", 9.95)).toBe("10");
+    expect(denialText("cooldown", 9.85)).toBe("9.9");
   });
 
   it("names a short bar and an empty drum, and leaves a status to its tag", () => {

@@ -760,11 +760,6 @@ export interface CompanionDef {
 }
 
 /**
- * The core numbers that define a champion's body. Everything else about a champion is its abilities.
- * Keep this list short: a new stat must be read by the sim and be visible to players. Speed and weight are not stats:
- * every champion runs at rules.movement.speed and is shoved the distance on the ability (ADR 0022).
- */
-/**
  * Quills a champion leaves stuck in its enemies (OnHit.barbs, status `quills`): up to `maxStacks`, each hit refreshing
  * them to `duration`. A slam that champion causes (its shove, its companion's, its crate's) drives them all in: per stack
  * `slamDamage` more damage and `slamStun` more seconds of stun.
@@ -776,6 +771,11 @@ export interface BarbsSpec {
   slamStun: number;
 }
 
+/**
+ * The core numbers that define a champion's body. Everything else about a champion is its abilities.
+ * Keep this list short: a new stat must be read by the sim and be visible to players. Speed and weight are not stats:
+ * every champion runs at rules.movement.speed and is shoved the distance on the ability (ADR 0022).
+ */
 export interface ChampionStats {
   /** Health pool. Reference: squishy 170, average 195, tank 220. */
   hp: number;
