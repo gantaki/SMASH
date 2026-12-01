@@ -1713,7 +1713,7 @@ describe("training mode", () => {
     expect(duel.a.energy).toBeLessThan(rules.energy.max);
   });
 
-  it("the range can make buttons and energy free: no cooldown, a full bar, until it is switched off", () => {
+  it("the range can make buttons and energy free: no cooldown but the basic attack's, a full bar, until switched off", () => {
     const s = scene("pyra", "dummy", { mode: "training" });
     trainingCommand(s.state, { t: "toggleFreeCooldowns" });
     trainingCommand(s.state, { t: "toggleFreeEnergy" });
@@ -1725,6 +1725,11 @@ describe("training mode", () => {
     expect(of(s.events, "castStart").filter((e) => e.unit === s.a.id && e.slot === "secondary")).toHaveLength(1);
     expect(s.a.cooldowns.secondary).toBe(0);
     expect(s.a.energy).toBe(rules.energy.max);
+    // The basic attack keeps its own cooldown.
+    s.press(0, "primary", 0, 2);
+    s.run(pyra.abilities.primary!.castTime! + 2 * TICK_DT);
+    expect(s.a.cooldowns.primary).toBeGreaterThan(0);
+    s.run(1);
     s.press(0, "ultimate", 0, 2);
     s.run(0.1);
     expect(s.a.energy).toBe(rules.energy.max);

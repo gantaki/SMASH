@@ -552,8 +552,9 @@ export interface MatchState {
   /** Bot scratch data, by player slot. */
   bots: BotState[];
   /**
-   * `lab`: the mechanics lab layout is on (training only; always false in a match). `freeCooldowns`: every button is
-   * ready again at the start of every tick (and a drum full); `freeEnergy`: the energy bar is always full.
+   * `lab`: the mechanics lab layout is on (training only; always false in a match). `freeCooldowns`: every button but the
+   * basic attack is ready again at the start of every tick (the basic attack keeps its cooldown and its drum);
+   * `freeEnergy`: the energy bar is always full.
    */
   training: { dummyMoves: boolean; dummyDir: 1 | -1; dummyTime: number; lab: boolean; freeCooldowns: boolean; freeEnergy: boolean };
   nextId: number;

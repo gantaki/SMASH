@@ -173,7 +173,7 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
   if (state.config.mode === "training") {
     for (const u of champs) {
       if (u.dead) continue;
-      if (state.training.freeCooldowns) readyAgain(ctx, u);
+      if (state.training.freeCooldowns) freeButtons(u);
       if (state.training.freeEnergy) u.energy = rules.energy.max;
     }
   }
@@ -225,7 +225,7 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
 export type TrainingCommand =
   | { t: "resetCooldowns" }
   | { t: "fillEnergy" }
-  /** Every button ready at every tick (no cooldowns, a drum that never runs dry), on or off. */
+  /** Every button but the basic attack ready at every tick, on or off. */
   | { t: "toggleFreeCooldowns" }
   /** The energy bar always full, on or off. */
   | { t: "toggleFreeEnergy" }
@@ -249,6 +249,14 @@ function readyAgain(ctx: Ctx, u: ChampionUnit): void {
   }
 }
 
+/**
+ * The range's "No CD": every button but the basic attack is ready again. The basic attack keeps its own rhythm (its
+ * cooldown, and a drum that runs dry and reloads), so how it plays is still what it is in a match.
+ */
+function freeButtons(u: ChampionUnit): void {
+  for (const k of Object.keys(u.cooldowns) as AbilitySlot[]) if (k !== "primary") u.cooldowns[k] = 0;
+}
+
 /** Debug helpers for the practice range. Ignored outside training mode. */
 export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEvent[] {
   if (state.config.mode !== "training") return [];
@@ -263,7 +271,7 @@ export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEve
       break;
     case "toggleFreeCooldowns":
       state.training.freeCooldowns = !state.training.freeCooldowns;
-      if (state.training.freeCooldowns) for (const u of champs) readyAgain(ctx, u);
+      if (state.training.freeCooldowns) for (const u of champs) freeButtons(u);
       break;
     case "killDummy": {
       const player = champs.find((u) => u.controller === "human");
