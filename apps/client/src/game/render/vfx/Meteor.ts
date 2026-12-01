@@ -70,7 +70,7 @@ export class Meteor {
   /** Draws the rock of ground effect `id` at sim time `t` of its `delay`. Fx calls it every frame while it falls. */
   fall(id: number, x: number, z: number, radius: number, t: number, delay: number, dt: number, col: [RGB, RGB]): void {
     let f = this.falls.get(id);
-    if (!f) this.falls.set(id, (f = this.makeFall(x, z, radius, col, t)));
+    if (!f) this.falls.set(id, (f = this.makeFall(x, z, radius, col, t, delay)));
     f.t += dt;
     if (Math.abs(f.t - t) > 0.1) f.t = t;
     const k = Math.min(1, f.t / delay);
@@ -104,7 +104,7 @@ export class Meteor {
     this.kit.glow(p.x, Math.max(1.5, p.y), p.z, 0xff8a3a, 30 + 220 * k * k);
   }
 
-  private makeFall(x: number, z: number, radius: number, col: [RGB, RGB], t: number): Fall {
+  private makeFall(x: number, z: number, radius: number, col: [RGB, RGB], t: number, delay: number): Fall {
     const group = new THREE.Group();
     const rock = new THREE.Mesh(this.rockGeo, this.rockMat);
     rock.scale.setScalar(ROCK_SIZE);
@@ -115,7 +115,9 @@ export class Meteor {
     heat.position.set(x, 0.03, z);
     group.add(rock, head, trail, heat);
     this.kit.group.add(group);
-    return { group, rock, head, trail, heat, t, rings: 0, col, spin: new THREE.Vector3(rand(-3, 3), rand(-3, 3), rand(-3, 3)) };
+    // Rings already due when it is first drawn (it started before this view saw it) are skipped, not sent at once.
+    const rings = Math.floor(Math.min(1, t / delay) ** 2 * RINGS);
+    return { group, rock, head, trail, heat, t, rings, col, spin: new THREE.Vector3(rand(-3, 3), rand(-3, 3), rand(-3, 3)) };
   }
 
   /** The ground effect is gone (burst, round over, rewound): drop its rock. */
@@ -141,8 +143,7 @@ export class Meteor {
       const h = 2 + 26 * Math.sqrt(k);
       aimRibbon(r, head.set(x, 1.3 + h, z), up, Math.min(h, 7), h, this.kit.time);
       r.material.uniforms.uFade!.value = 1 - k;
-      if (k >= 1) r.geometry.dispose();
-    });
+    }, [r.geometry]);
     this.kit.particles.emit(x, 1.3, z, { n: 20, spd: 1, vy: 9, col: [1, 0.95, 0.78], col2: col[0], life: 0.5, size: 0.4, jit: 0.4, drag: 1 });
   }
 
@@ -163,8 +164,7 @@ export class Meteor {
       ball.position.y = 0.2 + 0.55 * k * r * BLAST_SIZE;
       bu.uAge!.value = 0.08 + 0.95 * k;
       bu.uTime!.value = kit.time;
-      if (k >= 1) ball.geometry.dispose();
-    });
+    }, [ball.geometry]);
 
     // Shockwaves: a quick wide one and a slow thin one.
     ringWave(kit, x, z, r * 0.6, r * 1.8, 0.45, col, 0.4, 0.8);

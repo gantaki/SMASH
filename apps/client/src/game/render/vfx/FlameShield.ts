@@ -51,6 +51,14 @@ export class FlameShield {
     this.kit.glow(x, 1.2, z, 0xff8a3a, 14);
   }
 
+  /** Champion `id` went out of sight: its shell goes without bursting (the burst would say where it is). */
+  forget(id: number): void {
+    const h = this.held.get(id);
+    if (!h) return;
+    this.held.delete(id);
+    this.drop(h);
+  }
+
   /** After every frame's draws: a shell not held this frame has gone (broken or run out), and bursts. */
   endFrame(): void {
     for (const [id, h] of this.held) {

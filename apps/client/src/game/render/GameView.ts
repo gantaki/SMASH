@@ -174,6 +174,7 @@ export class GameView {
     this.world = new World(state, this.particles);
     this.fog = new Fog(arenaShape(state));
     this.fx = new Fx(this.particles, viewerTeam);
+    this.fx.hidden = this.hidden;
     this.hazards = new Hazards(this.particles);
     this.objectives = new ObjectivesView(viewerTeam);
     scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.fx.group, this.particles.points);

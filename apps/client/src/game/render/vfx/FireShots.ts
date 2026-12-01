@@ -119,8 +119,7 @@ export class FireShots {
       ball.position.set(x, 0.7 + 0.5 * k * r, z);
       bu.uAge!.value = 0.08 + 0.95 * k;
       bu.uTime!.value = kit.time;
-      if (k >= 1) ball.geometry.dispose();
-    });
+    }, [ball.geometry]);
     ringWave(kit, x, z, r * 0.25, r * 1.7, 0.4, col, 0.3, 1);
     scorch(kit, x, z, r * 1.07, 1.4, col);
     kit.particles.emit(x, 1.15, z, { n: 40, spd: 7, up: 1, vy: 2, col: [1, 0.95, 0.78], col2: col[0], life: 0.6, size: 0.45, drag: 1.6, grav: 6 });
@@ -147,8 +146,7 @@ export class FireShots {
       this.kit.group.remove(f.trail);
       this.kit.fade(f.trail, [f.trail.material], COLLAPSE, (k) => {
         aimRibbon(f.trail, head, dir, len * (1 - k), f.dist, this.kit.time);
-        if (k >= 1) f.trail.geometry.dispose();
-      });
+      }, [f.trail.geometry]);
     }
     for (const [id, g] of this.gathers) {
       if (g.frame === this.frame) continue;

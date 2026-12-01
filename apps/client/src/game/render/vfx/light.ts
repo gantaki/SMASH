@@ -452,8 +452,7 @@ export function flameNova(kit: Kit, x: number, z: number, radius: number, col: [
     u.uTime!.value = kit.time;
     u.uR!.value = 0.6 + (radius - 0.6) * (1 - (1 - Math.min(1, t / NOVA_OUT)) ** 2);
     u.uLife!.value = t < NOVA_OUT ? 1.1 : Math.max(0, 1 - (t - NOVA_OUT) / NOVA_SINK);
-    if (k >= 1) ring.geometry.dispose();
-  });
+  }, [ring.geometry]);
   ringWave(kit, x, z, 0.5, rmax, 0.35, col, 0.35, 1);
   scorch(kit, x, z, radius * 0.75, 1.2, col);
   kit.particles.emit(x, 0.4, z, { n: 60, spd: 9, up: 0.3, col: [1, 0.95, 0.78], col2: col[0], life: 0.45, size: 0.4, drag: 2.2 });

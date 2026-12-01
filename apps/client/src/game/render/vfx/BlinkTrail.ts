@@ -45,8 +45,7 @@ export class BlinkTrail {
         // Its tail is drawn in after it: the length shown shrinks to nothing at the landing.
         aimRibbon(r, head.copy(from).addScaledVector(dir, reach), dir, reach * (1 - follow), reach, kit.time);
         r.material.uniforms.uFade!.value = 1 - follow * follow;
-        if (k >= 1) r.geometry.dispose();
-      });
+      }, [r.geometry]);
     });
     const n = Math.ceil(span * EMBERS);
     for (let i = 0; i < n; i++) {

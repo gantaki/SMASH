@@ -131,6 +131,8 @@ export class Fx {
   readonly firewall: Firewall;
   /** Code effects an ability names through `vfx.code` (vfx/codeEffects.ts). */
   readonly blinkTrail: BlinkTrail;
+  /** Units the fog of war hides from the viewer this frame (GameView's): what is drawn on a unit is hidden with it. */
+  hidden: ReadonlySet<number> = new Set();
   readonly fireShots: FireShots;
   readonly flameShield: FlameShield;
   /** Called every frame for each champion that is channelling, with where it is drawn: the view hangs the channel's own effect on it. */
@@ -996,6 +998,11 @@ export class Fx {
     for (const u of state.units) {
       if (u.kind !== "champion" || u.dead || statusStrength(u, "shield") <= 0) continue;
       if (!Object.values(getChampion(u.champion).abilities).some((a) => codeOn(a.vfx?.code, "shield"))) continue;
+      // Hidden by the fog of war with the champion it is on, as its other statuses are.
+      if (this.hidden.has(u.id)) {
+        this.flameShield.forget(u.id);
+        continue;
+      }
       const q = pos(u);
       this.flameShield.hold(u.id, q.x, q.z, this.paletteOf(state, u.id, "#ff7a2b").col, dt);
     }

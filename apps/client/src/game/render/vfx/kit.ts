@@ -274,6 +274,7 @@ export function tex(): Textures {
 interface Fade {
   obj: THREE.Object3D;
   mats: THREE.Material[];
+  geos: THREE.BufferGeometry[];
   t: number;
   dur: number;
   step: (k: number) => void;
@@ -350,11 +351,14 @@ export class Kit {
     this.lamp.intensity = intensity;
   }
 
-  /** Adds `obj` and calls `step(k)` with k from 0 to 1 over `dur`; then removes it and disposes `mats`. */
-  fade(obj: THREE.Object3D, mats: THREE.Material[], dur: number, step: (k: number) => void): void {
+  /**
+   * Adds `obj` and calls `step(k)` with k from 0 to 1 over `dur`; then removes it and disposes `mats` and `geos` (made
+   * for this one effect: never shared ones). A round that ends first (clear) disposes them too.
+   */
+  fade(obj: THREE.Object3D, mats: THREE.Material[], dur: number, step: (k: number) => void, geos: THREE.BufferGeometry[] = []): void {
     step(0);
     this.group.add(obj);
-    this.fades.push({ obj, mats, t: 0, dur, step });
+    this.fades.push({ obj, mats, geos, t: 0, dur, step });
   }
 
   /** An expanding ring on the ground. */
@@ -413,6 +417,7 @@ export class Kit {
       if (k >= 1) {
         this.group.remove(f.obj);
         for (const m of f.mats) m.dispose();
+        for (const g of f.geos) g.dispose();
         this.fades.splice(i, 1);
       }
     }
@@ -462,6 +467,7 @@ export class Kit {
     for (const f of this.fades) {
       this.group.remove(f.obj);
       for (const m of f.mats) m.dispose();
+      for (const g of f.geos) g.dispose();
     }
     for (const c of this.chunks) this.group.remove(c.obj);
     for (const p of this.puffs) {
