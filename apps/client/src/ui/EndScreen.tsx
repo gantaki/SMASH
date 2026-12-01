@@ -199,6 +199,15 @@ function RoundStrip({ summary }: { summary: MatchSummary }) {
   );
 }
 
+const per = (n: number, what: string) => (n === 1 ? what : `${n} × ${what}`);
+/** The score's formula, from the weights in content. */
+const SCORE_FORMULA = [
+  per(scoreRules.perDamage, "damage"),
+  per(scoreRules.perProtection, "protection"),
+  `${scoreRules.perControlSecond} a second of control`,
+  `${scoreRules.perKill} a kill`,
+].join(" + ");
+
 const CROWN = (
   <svg viewBox="0 0 24 16" aria-hidden="true">
     <path d="M2 14 L1 3 L7 8 L12 1 L17 8 L23 3 L22 14 Z" />
@@ -218,9 +227,9 @@ function ScoreTable({ summary }: { summary: MatchSummary }) {
             <th>Player</th>
             <th title="Kills / deaths">K/D</th>
             <th title="Damage dealt to enemy champions">Damage</th>
-            <th title="Healing on yourself and allies, and damage your shields took off them">Protection</th>
+            <th title="Healing on yourself and allies, plus damage your shields, guards and stances took off a hit">Protection</th>
             <th title="Seconds of control on enemies; a slow counts for less than a stun">Control</th>
-            <th title={`Damage + protection + ${scoreRules.perControlSecond} a second of control + ${scoreRules.perKill} a kill`}>Score</th>
+            <th title={SCORE_FORMULA}>Score</th>
           </tr>
         </thead>
         {teams.map((team, t) => (

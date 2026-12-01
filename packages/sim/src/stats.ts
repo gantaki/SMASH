@@ -1,10 +1,12 @@
-// The match score (GAME_DESIGN §2 "Match score"): what each champion did over the match, counted from the events of
-// every tick. It lives in MatchState so it is deterministic and reaches an online guest with the host's snapshots.
-// The weights are content (`score` in packages/content/src/score.ts).
+// The match score (GAME_DESIGN §2 "Match score"): what each champion did over the match. Damage, protection and kills
+// are counted from the events of every tick, control by looking at who is under it at every tick of a fight. It lives
+// in MatchState so it is deterministic and reaches an online guest with the host's snapshots. The weights are content
+// (`score` in packages/content/src/score.ts).
 
-import { score as rulesOf, type StatusId } from "@smash/content";
+import { STATUSES, score as rulesOf, type StatusId } from "@smash/content";
 import type { SimEvent } from "./events.ts";
 import type { MatchState, Team } from "./state.ts";
+import { statusOf, statusStrength } from "./status.ts";
 import { TICK_DT } from "./tick.ts";
 
 export interface PlayerStats {
@@ -20,32 +22,21 @@ export interface PlayerStats {
   deaths: number;
 }
 
-/** A stretch of control credited to `source`: taken back if the status comes off before `until`. */
-interface ControlSpan {
-  target: number;
-  status: StatusId;
-  source: number;
-  from: number;
-  until: number;
-  weight: number;
-}
-
 export interface MatchStats {
   players: PlayerStats[];
   /** Who won each round so far, in order: a team, or -1 for a round both teams lost at once (replayed). */
   rounds: (Team | -1)[];
-  /** Ledgers, by target unit id: the last enemy champion that hurt it, who gave its shield, its guard. */
+  /** By target unit id: the last enemy champion that hurt it. */
   lastHit: Record<number, number>;
+  /** By target unit id: who gave the shield it has (a shield that breaks is reported before the hit that broke it). */
   shield: Record<number, number>;
-  guard: Record<number, number>;
-  control: ControlSpan[];
 }
 
 export function createStats(state: Pick<MatchState, "units">): MatchStats {
   const players = state.units
     .filter((u) => u.kind === "champion")
     .map((u) => ({ unit: u.id, damage: 0, protection: 0, control: 0, kills: 0, deaths: 0 }));
-  return { players, rounds: [], lastHit: {}, shield: {}, guard: {}, control: [] };
+  return { players, rounds: [], lastHit: {}, shield: {} };
 }
 
 const teamOf = (state: MatchState, id: number): Team | null => {
@@ -53,27 +44,40 @@ const teamOf = (state: MatchState, id: number): Team | null => {
   return u ? u.team : null;
 };
 
-/** Takes back the control on `target` (one status, or all of them) that was credited past `at`. */
-function refund(stats: MatchStats, at: number, target: number | null, status: StatusId | null = null): void {
-  stats.control = stats.control.filter((s) => {
-    if ((target !== null && s.target !== target) || (status !== null && s.status !== status)) return true;
-    if (s.until > at) {
-      const p = stats.players.find((v) => v.unit === s.source);
-      if (p) p.control -= (s.until - Math.max(s.from, at)) * s.weight;
+const CONTROL = Object.entries(rulesOf.control) as [StatusId, number][];
+
+/**
+ * One tick of control: each champion under control credits the tick to whoever put on the strongest control it is
+ * under (weight × strength for a status with a fraction, a slow). Only during a fight; time it did not spend under
+ * it (cleansed, dead, the round over) is never counted, and two at once count once.
+ */
+function sampleControl(state: MatchState): void {
+  if (state.phase !== "fight") return;
+  for (const u of state.units) {
+    if (u.kind !== "champion" || u.dead) continue;
+    let best = 0;
+    let source = -1;
+    for (const [id, weight] of CONTROL) {
+      const st = statusOf(u, id);
+      if (!st) continue;
+      const k = STATUSES[id].amount === "fraction" ? weight * statusStrength(u, id) : weight;
+      if (k > best) {
+        best = k;
+        source = st.source;
+      }
     }
-    return false;
-  });
+    if (source < 0 || teamOf(state, source) === u.team) continue;
+    const p = state.stats.players.find((v) => v.unit === source);
+    if (p) p.control += best * TICK_DT;
+  }
 }
 
-/** Folds one tick's events into `state.stats`. Called by step() at the end of every tick of a match. */
-export function recordStats(state: MatchState, events: readonly SimEvent[]): void {
+/** Folds one tick's events into `state.stats`: damage, protection, kills, deaths, the rounds. */
+export function foldEvents(state: MatchState, events: readonly SimEvent[]): void {
   const stats = state.stats;
-  const now = state.tick * TICK_DT;
   const player = (id: number) => stats.players.find((p) => p.unit === id);
-  // Spans that ran their whole length are settled: nothing can take them back any more.
-  if (stats.control.length) stats.control = stats.control.filter((s) => s.until > now);
-  // A shield that breaks is reported before the hit that broke it: who gave it is forgotten after the whole tick.
-  const ended: [Record<number, number>, number][] = [];
+  // Who gave a shield that broke is forgotten after the whole tick (its hit comes after it in the list).
+  const ended: number[] = [];
   for (const e of events) {
     switch (e.t) {
       case "damage": {
@@ -85,7 +89,9 @@ export function recordStats(state: MatchState, events: readonly SimEvent[]): voi
         }
         if (e.reduced > 0) {
           // A guard is credited to whoever gave it; a reduction without one is the champion's own stance.
-          const giver = player(stats.guard[e.target] ?? e.target);
+          const target = state.units.find((u) => u.id === e.target);
+          const guard = target ? statusOf(target, "guard") : undefined;
+          const giver = player(guard && guard.source >= 0 ? guard.source : e.target);
           if (giver && teamOf(state, giver.unit) === team) giver.protection += e.reduced;
         }
         const src = player(e.source);
@@ -100,31 +106,15 @@ export function recordStats(state: MatchState, events: readonly SimEvent[]): voi
         if (src && teamOf(state, e.unit) === teamOf(state, src.unit)) src.protection += e.amount;
         break;
       }
-      case "status": {
-        for (const [id, ledger] of [["shield", stats.shield], ["guard", stats.guard]] as const) {
-          if (e.status !== id || e.source < 0) continue;
-          ledger[e.unit] = e.source;
-          // A new one put on after the old one ended in this same tick stays.
-          for (let i = ended.length - 1; i >= 0; i--) if (ended[i]![0] === ledger && ended[i]![1] === e.unit) ended.splice(i, 1);
-        }
-        if (e.status === "brace") break;
-        const weight = rulesOf.control[e.status];
-        const team = teamOf(state, e.unit);
-        const src = player(e.source);
-        if (!weight || team === null || !src || teamOf(state, src.unit) === team) break;
-        // Only the time this application adds past what is already credited on the target counts.
-        let covered = now;
-        for (const s of stats.control) if (s.target === e.unit && s.status === e.status) covered = Math.max(covered, s.until);
-        const until = now + e.duration;
-        if (until <= covered) break;
-        stats.control.push({ target: e.unit, status: e.status, source: src.unit, from: covered, until, weight });
-        src.control += (until - covered) * weight;
+      case "status":
+        if (e.status !== "shield") break;
+        // A shield nobody is credited with replaces the old one too: its giver gets nothing more for it.
+        if (e.source >= 0) stats.shield[e.unit] = e.source;
+        else delete stats.shield[e.unit];
+        for (let i = ended.length - 1; i >= 0; i--) if (ended[i] === e.unit) ended.splice(i, 1);
         break;
-      }
       case "statusEnd":
-        if (e.status === "shield") ended.push([stats.shield, e.unit]);
-        if (e.status === "guard") ended.push([stats.guard, e.unit]);
-        refund(stats, now, e.unit, e.status);
+        if (e.status === "shield") ended.push(e.unit);
         break;
       case "death": {
         const dead = player(e.unit);
@@ -132,23 +122,24 @@ export function recordStats(state: MatchState, events: readonly SimEvent[]): voi
         dead.deaths++;
         const killer = player(stats.lastHit[e.unit] ?? -1);
         if (killer) killer.kills++;
-        // Death clears every status without a statusEnd event.
-        refund(stats, now, e.unit);
         delete stats.lastHit[e.unit];
         delete stats.shield[e.unit];
-        delete stats.guard[e.unit];
         break;
       }
       case "roundEnd":
         stats.rounds.push(e.winner);
-        refund(stats, now, null);
         stats.lastHit = {};
         stats.shield = {};
-        stats.guard = {};
         break;
     }
   }
-  for (const [ledger, unit] of ended) delete ledger[unit];
+  for (const unit of ended) delete stats.shield[unit];
+}
+
+/** Called by step() at the end of every tick of a match. */
+export function recordStats(state: MatchState, events: readonly SimEvent[]): void {
+  foldEvents(state, events);
+  sampleControl(state);
 }
 
 /** A player's score: one number to compare who did the most (score in content). */

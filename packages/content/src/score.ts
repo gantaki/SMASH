@@ -14,7 +14,9 @@ export const score = {
   perKill: 50,
   /**
    * How much a second of each control status counts. Hard control (nothing can be done) is a full second; control
-   * that leaves some actions open counts for less. Every status of category "control" has a weight (content.test.ts).
+   * that leaves some actions open counts for less. A status with a fraction (a slow) counts its weight times its
+   * strength at that moment: a 50% slow is 0.3 a second. Under two at once, only the strongest counts. Every status of
+   * category "control" has a weight (content.test.ts).
    */
   control: {
     stun: 1,
@@ -24,6 +26,6 @@ export const score = {
     root: 0.6,
     ground: 0.6,
     disarm: 0.6,
-    slow: 0.3,
+    slow: 0.6,
   } satisfies Partial<Record<StatusId, number>> as Partial<Record<StatusId, number>>,
 };
