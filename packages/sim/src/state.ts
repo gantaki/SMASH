@@ -541,6 +541,8 @@ export interface MatchState {
   shards: Shard[];
   arenas: ArenaZone[];
   wells: GravityWell[];
+  /** Seconds the table is frozen for on a big impact (rules.carom.hitstop); 0 when it is running. */
+  hitstop: number;
   /** The table tilted (TiltAbility): everything on the ground drifts along (x, z) at `speed` for `time` more seconds. */
   tilt: { x: number; z: number; speed: number; time: number; owner: number } | null;
   /** Bot scratch data, by player slot. */
@@ -766,6 +768,7 @@ export function createMatch(config: MatchConfig): MatchState {
     arenas: [],
     wells: [],
     tilt: null,
+    hitstop: 0,
     bots: config.players.map(() => newBotState()),
     training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab },
     nextId: id + 1,
@@ -808,6 +811,7 @@ export function startRound(state: MatchState): void {
   // What was made during the round (raised walls, bumpers, a cue ball) is gone.
   state.obstacles = state.obstacles.filter((o) => o.temp < 0);
   state.tilt = null;
+  state.hitstop = 0;
   state.arenas = [];
   state.wells = [];
   for (const o of state.obstacles) {

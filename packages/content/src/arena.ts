@@ -126,6 +126,7 @@ export const rules: MatchRules = {
     ballRespawn: 4,
     feed: { warn: 1, speed: 17 },
     bumperScale: 2,
+    hitstop: { pocket: 0.14, slam: 0.07, ram: { min: 0.03, max: 0.09, from: 8, to: 24 } },
     bodyTransfer: 0.6,
     maxSpeed: 30,
     // Speeds, rams and frictions doubled together on 1 December 2026 (twice as fast, about twice as far), then the

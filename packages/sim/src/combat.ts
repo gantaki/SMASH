@@ -1,7 +1,7 @@
 // Damage, status effects, forced movement and slams. Every hit in the game goes through hurt().
 
 import { arena, getChampion, rules, type OnHit, type PocketDef } from "@smash/content";
-import { bumperScale, cueSpeed, pocketAt, shoveGrowth } from "./carom.ts";
+import { bumperScale, cueSpeed, hitstop, pocketAt, shoveGrowth } from "./carom.ts";
 import type { Ctx } from "./context.ts";
 import { caromOn, spikedWall, wallPenetration } from "./floor.ts";
 import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
@@ -448,6 +448,7 @@ export function fallIntoPocket(ctx: Ctx, t: Unit, p: PocketDef, by: number): voi
   if (t.kind === "champion") {
     t.hp = 0;
     die(ctx, t);
+    hitstop(ctx, rules.carom.hitstop.pocket);
   } else companionDie(ctx, t, championById(ctx.state, by));
 }
 
@@ -479,7 +480,7 @@ function knockBall(ctx: Ctx, o: Obstacle, f: Forced, nx: number, nz: number): vo
     o.pusher = f.source;
     o.pusherTeam = source ? source.team : -1;
   }
-  ctx.events.push({ t: "crateBump", id: o.id, x: o.x, z: o.z });
+  ctx.events.push({ t: "ballClack", x: o.x + nx * o.radius, z: o.z + nz * o.radius, speed: v });
 }
 
 /** `obstacle`: what the body was thrown into, or null for the arena wall or a companion. `spiked`: extra damage of what it hit. */
@@ -498,6 +499,7 @@ function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | nu
     obstacle.pusherTeam = source ? source.team : -1;
   }
   ctx.events.push({ t: "slam", unit: t.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius, stacks: barbs.stacks });
+  if (t.kind === "champion") hitstop(ctx, rules.carom.hitstop.slam);
   stun(ctx, t, f.slamStun + barbs.stun, source);
   // Inside a Colosseum the wall hits back harder.
   let factor = 1;

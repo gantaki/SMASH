@@ -1,11 +1,11 @@
 // Read-only forecasts: where a shove would take a unit as things stand. Nothing here changes the state; the rules it
 // mirrors are knock() and moveForced() in combat.ts. Bots ask it whether a shove would end in something solid.
 
-import { arena, getChampion } from "@smash/content";
+import { arena, getChampion, rules } from "@smash/content";
 import { pocketAt, shoveGrowth } from "./carom.ts";
 import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
-import type { MatchState, Unit } from "./state.ts";
+import type { MatchState, Obstacle, Unit } from "./state.ts";
 import { portalsOf, surfaceAt } from "./surfaces.ts";
 
 /** The path of a shove is walked in steps this long (numerical: well under a body's radius). */
@@ -70,4 +70,130 @@ export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number,
     if (wall) return { x: x + wall.nx * wall.depth, z: z + wall.nz * wall.depth, slam: true, pocket: false };
   }
   return { x, z, slam: false, pocket: false };
+}
+
+/** The forecast of a ball's roll looks this far ahead at most (seconds), in steps of a tick, through this many bounces. */
+const BALL_LOOKAHEAD = 2;
+const BALL_STEP = 1 / 60;
+const BALL_BOUNCES = 3;
+
+export interface PathForecast {
+  /** Where it starts, every bounce, and where it ends. */
+  points: { x: number; z: number }[];
+  /** How it ends: at rest (or out of lookahead), in a pocket, against another ball, against a unit. */
+  end: "rest" | "pocket" | "ball" | "unit";
+  /** The unit it runs into, when it ends against one. */
+  unit: number;
+}
+
+/**
+ * Where a ball of the Carom table would roll if it were sent along (nx, nz) at `speed` m/s as things stand: its own
+ * friction, bounces off the cushions and what is solid (a bumper kicks it on), into a pocket. It ends at the first ball
+ * or unit it would touch (what happens there is the next ball's story). Read-only; the client draws it as the aim line.
+ */
+export function ballPath(state: MatchState, ball: Obstacle, nx: number, nz: number, speed: number): PathForecast {
+  const spec = ball.ball ? rules.carom.balls[ball.ball] : null;
+  const points = [{ x: ball.x, z: ball.z }];
+  if (!spec) return { points, end: "rest", unit: -1 };
+  let x = ball.x;
+  let z = ball.z;
+  let vx = nx * Math.min(speed, rules.carom.maxSpeed);
+  let vz = nz * Math.min(speed, rules.carom.maxSpeed);
+  let bounces = 0;
+  const done = (end: PathForecast["end"], unit = -1): PathForecast => {
+    points.push({ x, z });
+    return { points, end, unit };
+  };
+  for (let t = 0; t < BALL_LOOKAHEAD; t += BALL_STEP) {
+    const v = Math.hypot(vx, vz);
+    const next = Math.max(0, v - spec.friction * surfaceAt(state, x, z).crateFriction * BALL_STEP);
+    if (next <= 0.05) return done("rest");
+    vx *= next / v;
+    vz *= next / v;
+    x += vx * BALL_STEP;
+    z += vz * BALL_STEP;
+    if (pocketAt(state, x, z)) return done("pocket");
+    for (const u of state.units) {
+      if (!u.dead && Math.hypot(u.x - x, u.z - z) < u.radius + ball.radius) return done("unit", u.id);
+    }
+    let bounced = false;
+    for (const o of state.obstacles) {
+      if (o === ball) continue;
+      const pen = obstaclePenetration(o, x, z, ball.radius);
+      if (!pen) continue;
+      if (o.kind === "crate" || o.kind === "ball") return done("ball");
+      x += pen.nx * pen.depth;
+      z += pen.nz * pen.depth;
+      const vn = vx * pen.nx + vz * pen.nz;
+      if (vn < 0) {
+        vx -= (1 + spec.bounce) * vn * pen.nx;
+        vz -= (1 + spec.bounce) * vn * pen.nz;
+      }
+      if (o.kind === "bumper" || o.springy) {
+        vx += pen.nx * rules.carom.bumperBoost;
+        vz += pen.nz * rules.carom.bumperBoost;
+      }
+      bounced = true;
+    }
+    const wall = wallPenetration(state, x, z, ball.radius);
+    if (wall) {
+      x += wall.nx * wall.depth;
+      z += wall.nz * wall.depth;
+      const vn = vx * wall.nx + vz * wall.nz;
+      if (vn < 0) {
+        vx -= (1 + spec.bounce) * vn * wall.nx;
+        vz -= (1 + spec.bounce) * vn * wall.nz;
+      }
+      bounced = true;
+    }
+    if (bounced) {
+      points.push({ x, z });
+      if (++bounces > BALL_BOUNCES) return { points, end: "rest", unit: -1 };
+    }
+  }
+  return done("rest");
+}
+
+/**
+ * The path of a shot that bounces (ProjectileSpec.ricochet) fired from (x, z) along (nx, nz): to its range, off the
+ * arena wall and what is solid up to `bounces` times. It ends at the first unit or ball (or crate) it would hit, or
+ * at anything solid once its bounces are spent. Read-only; the client draws it as Bank Shot's aim line.
+ */
+export function shotPath(state: MatchState, from: { x: number; z: number; id: number }, nx: number, nz: number, range: number, radius: number, bounces: number): PathForecast {
+  let x = from.x;
+  let z = from.z;
+  const points = [{ x, z }];
+  const done = (end: PathForecast["end"], unit = -1): PathForecast => {
+    points.push({ x, z });
+    return { points, end, unit };
+  };
+  let left = bounces;
+  for (let d = 0; d < range; d += STEP) {
+    x += nx * STEP;
+    z += nz * STEP;
+    for (const u of state.units) {
+      if (u.id !== from.id && !u.dead && Math.hypot(u.x - x, u.z - z) < u.radius + radius) return done("unit", u.id);
+    }
+    let solid: { nx: number; nz: number; depth: number } | null = null;
+    for (const o of state.obstacles) {
+      const pen = obstaclePenetration(o, x, z, radius);
+      if (!pen) continue;
+      if (o.kind === "crate" || o.kind === "ball") return done("ball");
+      solid = pen;
+      break;
+    }
+    solid ??= wallPenetration(state, x, z, rules.projectile.wallMargin);
+    if (!solid) continue;
+    if (left <= 0) return done("rest");
+    left--;
+    x += solid.nx * solid.depth;
+    z += solid.nz * solid.depth;
+    const vn = nx * solid.nx + nz * solid.nz;
+    if (vn < 0) {
+      nx -= 2 * vn * solid.nx;
+      nz -= 2 * vn * solid.nz;
+    }
+    points.push({ x, z });
+  }
+  return done("rest");
 }

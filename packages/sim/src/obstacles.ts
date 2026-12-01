@@ -1,7 +1,7 @@
 // Raised walls and Colosseums running out of time, crates sliding around, and the balls of the Carom table rolling.
 
 import { arena, rules, type FeederDef, type OnHit, type PocketDef } from "@smash/content";
-import { feedersOf, pocketAt } from "./carom.ts";
+import { feedersOf, hitstop, pocketAt, ramHitstop } from "./carom.ts";
 import { addEnergy, applyOnHit, explodeBarrel, removeObstacle } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
@@ -210,7 +210,7 @@ function updateBall(ctx: Ctx, o: Obstacle): void {
         ctx.events.push({ t: "bumper", id: q.id, unit: -1, x: o.x - pen.nx * o.radius, z: o.z - pen.nz * o.radius });
       }
     }
-    ctx.events.push({ t: "crateBump", id: o.id, x: o.x, z: o.z });
+    ctx.events.push(slides(q) ? { t: "ballClack", x: o.x - pen.nx * o.radius, z: o.z - pen.nz * o.radius, speed: next } : { t: "ballCushion", x: o.x, z: o.z, speed: next });
   }
   const wall = wallPenetration(state, o.x, o.z, o.radius);
   if (wall) {
@@ -220,7 +220,7 @@ function updateBall(ctx: Ctx, o: Obstacle): void {
     if (vn < 0) {
       o.vx -= (1 + spec.bounce) * vn * wall.nx;
       o.vz -= (1 + spec.bounce) * vn * wall.nz;
-      ctx.events.push({ t: "crateBump", id: o.id, x: o.x, z: o.z });
+      ctx.events.push({ t: "ballCushion", x: o.x - wall.nx * o.radius, z: o.z - wall.nz * o.radius, speed: -vn });
     }
   }
   if (next <= spec.hitSpeed || state.phase !== "fight") return;
@@ -233,6 +233,7 @@ function updateBall(ctx: Ctx, o: Obstacle): void {
     // Thrown along the ball's direction of travel, as hard as it was going.
     applyOnHit(ctx, t, ramAt(spec, next), pusher, t.x - o.vx / next, t.z - o.vz / next, { dot: true, blow: true });
     ctx.events.push({ t: "crateHit", id: o.id, target: t.id, x: t.x, z: t.z });
+    if (t.kind === "champion") hitstop(ctx, ramHitstop(next));
     const nx = d > 1e-6 ? (o.x - t.x) / d : -o.vx / next;
     const nz = d > 1e-6 ? (o.z - t.z) / d : -o.vz / next;
     const vn = o.vx * nx + o.vz * nz;

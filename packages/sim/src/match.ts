@@ -59,6 +59,16 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
   }
 }
 
+/** A frozen tick (hitstop): a human's presses are kept in the buffer, to be tried once the table runs again. */
+function holdPresses(state: MatchState, inputs: readonly (PlayerInput | null)[]): void {
+  for (const u of state.units) {
+    if (u.kind !== "champion" || u.dead || u.controller !== "human") continue;
+    const input = inputs[u.slot];
+    if (!input) continue;
+    for (const slot of input.press) if (!u.buffer.some((b) => b.slot === slot)) u.buffer.push({ slot, time: rules.inputBuffer, ex: input.ex.includes(slot) });
+  }
+}
+
 function dummyInput(state: MatchState, u: ChampionUnit): PlayerInput {
   const input = emptyInput();
   input.aim = { x: u.x + Math.sin(u.face), z: u.z + Math.cos(u.face) };
@@ -146,6 +156,12 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
   const ctx: Ctx = { state, events: [], rng: createRng(state.rng), dt: TICK_DT };
   const dt = ctx.dt;
   state.tick++;
+  // Hitstop (rules.carom.hitstop): the table holds still for a moment on a big impact. Presses made meanwhile wait.
+  if (state.hitstop > 0) {
+    state.hitstop = Math.max(0, state.hitstop - dt);
+    holdPresses(state, inputs);
+    return [];
+  }
   updatePhase(ctx);
 
   const champs = state.units.filter((u): u is ChampionUnit => u.kind === "champion");

@@ -1217,6 +1217,12 @@ export interface CaromRules {
   feed: { warn: number; speed: number };
   /** Bumpers kick and bounce bodies this many times as far on the table (rules.bumper). */
   bumperScale: number;
+  /**
+   * Hitstop: the whole table freezes for a moment on a big impact (presses made meanwhile are kept). A champion falling
+   * into a pocket, a champion slammed, and a ball ramming a champion: from `ram.min` seconds at `ram.from` m/s to
+   * `ram.max` at `ram.to` m/s and above (slower rams do not freeze it).
+   */
+  hitstop: { pocket: number; slam: number; ram: { min: number; max: number; from: number; to: number } };
   /** Speed a ball takes from a body thrown into it, as a share of the body's speed (divided by the ball's mass). */
   bodyTransfer: number;
   /** No ball rolls faster than this, m/s. */

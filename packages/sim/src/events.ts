@@ -157,6 +157,9 @@ export type SimEvent =
   | { t: "pocket"; unit: number; by: number; x: number; z: number }
   /** A ball rolled into a pocket (`x, z`: the pocket); `by` is the champion credited (rules.carom.ballEnergy), or -1. */
   | { t: "potted"; id: number; by: number; x: number; z: number }
+  /** A ball of the Carom table knocked another ball (or was knocked by a body), and hit a cushion or a wall: how fast. */
+  | { t: "ballClack"; x: number; z: number; speed: number }
+  | { t: "ballCushion"; x: number; z: number; speed: number }
   /** A potted ball is back on its spot. */
   | { t: "ballBack"; id: number; x: number; z: number }
   /** A feeder (LayoutConfig.feeders) warns: a ball will be shot out of the chute at (x, z) along (dirX, dirZ). */

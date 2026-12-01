@@ -39,6 +39,8 @@ import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
 import { charactersLoaded, preloadCharacters } from "./characters.ts";
 import { World } from "./World.ts";
+import { Trails } from "./Trails.ts";
+import { AimLines } from "./AimLines.ts";
 import { ZOOM_CAM, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
 
 const DEG = Math.PI / 180;
@@ -56,6 +58,9 @@ const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete
 const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
 
 const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
+/** The Carom table: the camera's kick as a hitstop starts, and how hard a ball impact must be (share of the top speed) to shake it. */
+const HITSTOP_KICK = 0.45;
+const IMPACT_SHAKE_FROM = 0.45;
 const WOOD: [RGB, RGB] = [rgb("#c0803f"), rgb("#593314")];
 const STONE: [RGB, RGB] = [rgb("#d9b48a"), rgb("#4a2f1c")];
 const SPARK: [RGB, RGB] = [rgb("#fff2d9"), rgb("#b33319")];
@@ -80,6 +85,11 @@ export class GameView {
   private readonly particles = new Particles();
   private readonly world: World;
   private readonly fx: Fx;
+  /** The Carom table: trails behind fast balls and thrown bodies, and the viewer's aim lines. */
+  private readonly trails = new Trails();
+  private readonly aimLines = new AimLines();
+  /** The table was frozen (hitstop) on the last frame: the camera kicks once as it starts. */
+  private frozen = false;
   private readonly hazards: Hazards;
   private readonly objectives: ObjectivesView;
   private readonly fog: Fog;
@@ -163,7 +173,7 @@ export class GameView {
     this.fx = new Fx(this.particles, viewerTeam);
     this.hazards = new Hazards(this.particles);
     this.objectives = new ObjectivesView(viewerTeam);
-    scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.fx.group, this.particles.points);
+    scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.fx.group, this.particles.points, this.trails.group, this.aimLines.group);
     this.overlay = new Overlay(overlayRoot, canvas, this.camera);
 
     for (const u of state.units) {
@@ -473,6 +483,13 @@ export class GameView {
     }
     this.fog.update(state, fogTeam, this.pose, realDt);
     this.world.update(state, time, dt, this.pose);
+    this.trails.update(state, dt, this.pose);
+    // Aim lines for the player only: not behind the menu, not in the kill cam.
+    this.aimLines.group.visible = !this.orbit && !this.shot;
+    if (this.aimLines.group.visible) this.aimLines.update(state, me, time);
+    // Hitstop: the sim holds the table still; the camera kicks as it starts, so the freeze reads as a hit.
+    if (state.hitstop > 0 && !this.frozen) this.shake = Math.max(this.shake, HITSTOP_KICK);
+    this.frozen = state.hitstop > 0;
     this.hazards.update(state, time, dt);
     this.objectives.update(state, time, dt);
     this.fx.sync(state, time, dt, this.pose);
@@ -1376,7 +1393,8 @@ export class GameView {
         case "potted": {
           fx.wave(e.x, e.z, 1.6, GOLD, 0.35, true);
           p.emit(e.x, 0.3, e.z, { n: 18, spd: 2, vy: 2.5, col: rgb("#fff2c4"), col2: rgb("#b88a2e"), life: 0.45, size: 0.35, jit: 0.5 });
-          this.sound("shard_take", e.x, e.z);
+          this.sound("ball_pocket", e.x, e.z);
+          this.sound("shard_take", e.x, e.z, 0.5);
           const by = unit(e.by);
           if (by) overlay.floatText(by.x, 2.9, by.z, `+${rules.carom.ballEnergy}`, "#ffd35a", by.id === me.id);
           break;
@@ -1384,6 +1402,21 @@ export class GameView {
         case "ballBack":
           fx.wave(e.x, e.z, 1, GOLD, 0.25, true);
           break;
+        case "ballClack": {
+          // Louder, brighter and shakier the harder the knock.
+          const k = clamp(e.speed / rules.carom.maxSpeed, 0, 1);
+          this.sound("ball_clack", e.x, e.z, 0.25 + 0.85 * k);
+          p.emit(e.x, 0.5, e.z, { n: Math.round(4 + 14 * k), spd: 2 + 5 * k, col: rgb("#ffffff"), col2: rgb("#f2d18c"), life: 0.25, size: 0.3, jit: 0.3 });
+          if (k > IMPACT_SHAKE_FROM) this.shakeAt(e.x, e.z, 0.35 * k);
+          break;
+        }
+        case "ballCushion": {
+          const k = clamp(e.speed / rules.carom.maxSpeed, 0, 1);
+          this.sound("ball_cushion", e.x, e.z, 0.2 + 0.8 * k);
+          p.emit(e.x, 0.3, e.z, { n: Math.round(3 + 10 * k), spd: 1.5 + 3 * k, col: DUST[0], col2: DUST[1], life: 0.3, size: 0.35, jit: 0.4 });
+          if (k > IMPACT_SHAKE_FROM) this.shakeAt(e.x, e.z, 0.25 * k);
+          break;
+        }
         case "ballFeedWarn":
           fx.wave(e.x, e.z, 1.4, 0xff6a3d, 0.4, true);
           this.sound("rift_warn", e.x, e.z, 0.6);

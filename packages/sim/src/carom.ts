@@ -18,6 +18,18 @@ const NO_FEEDERS: readonly FeederDef[] = [];
 /** The feeders of the layout that is on (rules.carom.feed): none on the lab. */
 export const feedersOf = (state: MatchState): readonly FeederDef[] => (state.training.lab ? NO_FEEDERS : (arenaOf(state).feeders ?? NO_FEEDERS));
 
+/** Freezes the table for `seconds` on a big impact (rules.carom.hitstop): only on the Carom table. */
+export function hitstop(ctx: Ctx, seconds: number): void {
+  if (caromOn(ctx.state) && seconds > 0) ctx.state.hitstop = Math.max(ctx.state.hitstop, seconds);
+}
+
+/** The hitstop of a ball ramming a champion at `speed` m/s (rules.carom.hitstop.ram): none below `from`. */
+export function ramHitstop(speed: number): number {
+  const r = rules.carom.hitstop.ram;
+  if (speed < r.from) return 0;
+  return r.min + (r.max - r.min) * Math.min(1, (speed - r.from) / (r.to - r.from));
+}
+
 /** How many times as far a bumper kicks or bounces a body here: further on the Carom table (rules.carom.bumperScale). */
 export const bumperScale = (state: MatchState): number => (caromOn(state) ? rules.carom.bumperScale : 1);
 

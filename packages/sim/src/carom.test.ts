@@ -285,7 +285,7 @@ describe("the balls", () => {
     ball.vx = 0;
     ball.vz = -10;
     let bumped = false;
-    for (let i = 0; i < 120 && !bumped; i++) bumped = of(s.run(TICK_DT), "crateBump").length > 0;
+    for (let i = 0; i < 120 && !bumped; i++) bumped = of(s.run(TICK_DT), "ballCushion").length > 0;
     // A crate thrown as fast would have stopped within 4 m; the ball has run 10 m to the cushion.
     expect(bumped).toBe(true);
     // Off the south cushion, now rolling north with most of the speed it came in at.
@@ -378,7 +378,7 @@ describe("the balls", () => {
     Object.assign(wild, { x: 0, z: 3, vx: 0, vz: -8 });
     const before = 8;
     let bumped = 0;
-    for (let i = 0; i < 120 && !bumped; i++) bumped = of(s.run(TICK_DT), "crateBump").length;
+    for (let i = 0; i < 120 && !bumped; i++) bumped = of(s.run(TICK_DT), "ballCushion").length;
     expect(bumped).toBeGreaterThan(0);
     // Nothing slowed it on the way, and the cushion sent it back faster.
     expect(wild.vz).toBeCloseTo(before * rules.carom.balls.wild.bounce, 6);
