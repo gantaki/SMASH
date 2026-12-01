@@ -1,7 +1,7 @@
 // The status system (status.ts, content statuses.ts): stacking, immunities, what each status blocks, periodic
 // statuses, and the data-only "buff" ability kind. Each rule gets a small deterministic situation (CLAUDE.md rule 5).
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
-import { STATUSES, STATUS_IDS, gochu, grakk, lune, pyra, quill, rules, type Ability } from "@smash/content";
+import { STATUSES, STATUS_IDS, defaultTuning, gochu, grakk, lune, pyra, quill, rules, type Ability } from "@smash/content";
 import {
   TICK_DT,
   abilityBlocked,
@@ -336,10 +336,10 @@ describe("movement statuses", () => {
     setStatus(s.a, "haste", { time: 5, amount: 0.3 });
     s.inputs[0]!.move = { x: 1, z: 0 };
     s.run(0.3);
-    expect(s.a.vx).toBeCloseTo(pyra.stats.moveSpeed * 1.3, 3);
+    expect(s.a.vx).toBeCloseTo(pyra.stats.moveSpeed * defaultTuning.moveSpeed * 1.3, 3);
     setStatus(s.a, "slow", { time: 5, amount: 0.5 });
     s.run(0.3);
-    expect(s.a.vx).toBeCloseTo(pyra.stats.moveSpeed * 1.3 * 0.5, 3);
+    expect(s.a.vx).toBeCloseTo(pyra.stats.moveSpeed * defaultTuning.moveSpeed * 1.3 * 0.5, 3);
   });
 });
 

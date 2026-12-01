@@ -70,7 +70,7 @@ export const rules: MatchRules = {
   movement: {
     accelTime: 0.15,
     decelTime: 0.15,
-    turnRate: 14,
+    turnRate: 16,
     castTurnRate: 30,
   },
   energy: { max: 100, start: 25, commandCost: 25, exCost: 25, perDamage: 0.55, perCompanionDamage: 0.3, center: { perSecond: 3 } },
@@ -130,7 +130,8 @@ export const rules: MatchRules = {
 };
 
 export const defaultTuning: Tuning = {
-  moveSpeed: 1,
+  // Every champion's and companion's run speed, over its own `moveSpeed`: tuned on the training range's Move tab.
+  moveSpeed: 1.08,
   projectileSpeed: 1,
   castTime: 1,
   cooldown: 1,

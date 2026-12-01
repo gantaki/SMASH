@@ -1,6 +1,6 @@
 // Scripted scenarios: each gameplay rule gets a small deterministic situation (CLAUDE.md rule 5).
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
-import { arena, boulder, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, type Ability, type AbilitySlot } from "@smash/content";
+import { arena, boulder, defaultTuning, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, type Ability, type AbilitySlot } from "@smash/content";
 import {
   TICK_DT,
   championOfSlot,
@@ -142,7 +142,7 @@ describe("movement", () => {
     place(s.a, 0, 14);
     s.inputs[0].move = { x: 1, z: 0 };
     s.run(rules.movement.accelTime + 2 * TICK_DT);
-    expect(s.a.vx).toBeCloseTo(pyra.stats.moveSpeed, 3);
+    expect(s.a.vx).toBeCloseTo(pyra.stats.moveSpeed * defaultTuning.moveSpeed, 3);
     s.inputs[0].move = { x: 0, z: 0 };
     s.run(rules.movement.decelTime + 2 * TICK_DT);
     expect(s.a.vx).toBe(0);
@@ -153,7 +153,7 @@ describe("movement", () => {
     place(s.a, 0, 14);
     s.inputs[0].move = { x: 1, z: 1 };
     s.run(0.5);
-    expect(Math.hypot(s.a.vx, s.a.vz)).toBeCloseTo(pyra.stats.moveSpeed, 3);
+    expect(Math.hypot(s.a.vx, s.a.vz)).toBeCloseTo(pyra.stats.moveSpeed * defaultTuning.moveSpeed, 3);
   });
 
   it("slows down while winding up and cannot move while stunned", () => {
@@ -163,7 +163,7 @@ describe("movement", () => {
     s.press(0, "secondary", 0, -10);
     s.run(0.3);
     expect(s.a.cast?.slot).toBe("secondary");
-    expect(s.a.vx).toBeCloseTo(pyra.stats.moveSpeed * pyra.abilities.secondary!.castMoveMultiplier!, 3);
+    expect(s.a.vx).toBeCloseTo(pyra.stats.moveSpeed * defaultTuning.moveSpeed * pyra.abilities.secondary!.castMoveMultiplier!, 3);
     setStatus(s.a, "stun", { time: 1 });
     s.run(0.1);
     expect(s.a.vx).toBe(0);
@@ -318,7 +318,7 @@ describe("slows", () => {
     s.inputs[1].move = { x: 1, z: 0 };
     s.run(duration / 2 + 0.2);
     expect(currentSlow(s.b)).toBe(0);
-    expect(s.b.vx).toBeCloseTo(pyra.stats.moveSpeed, 3);
+    expect(s.b.vx).toBeCloseTo(pyra.stats.moveSpeed * defaultTuning.moveSpeed, 3);
   });
 
   it("a light snare does not replace a heavier slow", () => {
@@ -1971,7 +1971,7 @@ describe("Gochu", () => {
     // Faster while veiled.
     s.inputs[0].move = { x: 0, z: -1 };
     s.run(0.4);
-    expect(Math.abs(s.a.vz)).toBeCloseTo(gochu.stats.moveSpeed * steam.moveMultiplier, 1);
+    expect(Math.abs(s.a.vz)).toBeCloseTo(gochu.stats.moveSpeed * defaultTuning.moveSpeed * steam.moveMultiplier, 1);
     s.inputs[0].move = { x: 0, z: 0 };
 
     // Close enough, the enemy makes it out.

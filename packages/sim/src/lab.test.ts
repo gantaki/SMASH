@@ -1,6 +1,6 @@
 // The training range's mechanics lab (GAME_DESIGN §2.6): floor surfaces and interactive objects, one scenario each.
 import { describe, expect, it, onTestFinished } from "vitest";
-import { arena, lab, pyra, rules, surfaces } from "@smash/content";
+import { arena, defaultTuning, lab, pyra, rules, surfaces } from "@smash/content";
 import { knock } from "./combat.ts";
 import { hasStatus, setStatus, statusOf } from "./status.ts";
 import type { Ctx } from "./context.ts";
@@ -132,7 +132,7 @@ describe("mechanics lab", () => {
       s.run(seconds);
       return -s.a.mvz;
     };
-    const top = pyra.stats.moveSpeed;
+    const top = pyra.stats.moveSpeed * defaultTuning.moveSpeed;
     expect(start(0, 8, rules.movement.accelTime + 0.05)).toBeCloseTo(top, 3);
     expect(start(ice.x, ice.z + 4, rules.movement.accelTime + 0.05)).toBeLessThan(top * 0.5);
     expect(start(mud.x, mud.z + 2, 0.5)).toBeCloseTo(top * surfaces.mud.speed, 3);
@@ -268,7 +268,7 @@ describe("mechanics lab", () => {
     const onIce = slide(ice.x, ice.z + 2);
     expect(onIce.speed).toBeCloseTo(surfaces.ice.glide!, 3);
     // From the floor's glide speed down to rest at the rate the floor stops a run: v² / 2a with a = top / (decel × traction).
-    const top = pyra.stats.moveSpeed;
+    const top = pyra.stats.moveSpeed * defaultTuning.moveSpeed;
     const decel = top / (rules.movement.decelTime * surfaces.ice.traction);
     expect(onIce.after).toBeCloseTo(surfaces.ice.glide! ** 2 / (2 * decel), 0);
     expect(onIce.still).toBe(0);

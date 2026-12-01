@@ -46,14 +46,14 @@ export const DEFAULT_FEEL: Readonly<ViewFeel> = {
   kickDirection: 1,
   shake: 1,
   shakeDecay: 2.2,
-  follow: 5,
+  follow: 4.5,
   lookAhead: 0.28,
   lookAheadMax: 6,
-  distance: 1,
-  deathFreeze: 0.08,
-  deathSlow: 0.3,
-  deathSlowHold: 0.3,
-  deathSlowReturn: 0.5,
+  distance: 0.92,
+  deathFreeze: 0.05,
+  deathSlow: 0.45,
+  deathSlowHold: 0.5,
+  deathSlowReturn: 0.8,
 };
 
 /** Integration step for the kick's spring, so it behaves the same at any frame rate. */

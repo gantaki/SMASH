@@ -1,7 +1,7 @@
 // Tally, the clockwork sheriff (GAME_DESIGN §3): a drum that empties and reloads, a blast that throws both ways, a
 // shot that disarms, a mine that runs its prey down, and a volley whose last slug throws.
 import { describe, expect, it } from "vitest";
-import { STATUSES, STATUS_IDS, rules, tally, ticker, type AbilitySlot } from "@smash/content";
+import { STATUSES, STATUS_IDS, defaultTuning, rules, tally, ticker, type AbilitySlot } from "@smash/content";
 import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, step, trainingCommand, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
@@ -322,7 +322,7 @@ describe("Overwind: the rounds left, fed to her spring", () => {
     expect(hasStatus(s.a, "slow")).toBe(false);
     expect(hasStatus(s.a, "root")).toBe(false);
     // A second of running at 35% over her own pace (less the moment it takes to get going).
-    expect(s.a.x).toBeGreaterThan(tally.stats.moveSpeed * (1 + haste.amount!) * 0.9);
+    expect(s.a.x).toBeGreaterThan(tally.stats.moveSpeed * defaultTuning.moveSpeed * (1 + haste.amount!) * 0.9);
   });
 
   it("does not start on an empty drum", () => {
