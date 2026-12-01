@@ -50,8 +50,8 @@ function wingTex(layer, { fill = 0, eye = 1, vein = 0 } = {}) {
     g.filter = "blur(5px)";
     for (const sx of [-1, 1]) {
       if (layer === "body") {
-        wing(sx, 112, -44, 128, 66, -0.42, ["rgba(196,193,184,.62)", "rgba(160,157,148,.45)", "rgba(120,118,110,0)"]);
-        wing(sx, 84, 48, 92, 70, 0.45, ["rgba(176,173,164,.6)", "rgba(140,137,128,.42)", "rgba(110,108,100,0)"]);
+        wing(sx, 112, -44, 128, 66, -0.42, ["rgba(150,147,138,.9)", "rgba(118,115,107,.75)", "rgba(80,78,72,0)"]);
+        wing(sx, 84, 48, 92, 70, 0.45, ["rgba(135,132,124,.9)", "rgba(105,102,95,.75)", "rgba(70,68,62,0)"]);
       } else if (fill > 0) {
         wing(sx, 112, -44, 128, 66, -0.42, [`rgba(242,247,184,${fill})`, `rgba(212,227,90,${fill * 0.7})`, "rgba(90,97,32,0)"]);
         wing(sx, 84, 48, 92, 70, 0.45, [`rgba(242,247,184,${fill * 0.9})`, `rgba(212,227,90,${fill * 0.6})`, "rgba(90,97,32,0)"]);
@@ -364,13 +364,14 @@ K.kit("hush", {
         // Weakened: soot running off the shoulders, dull olive scales falling to the feet.
         if (this.weak > 0 && dt > 0) {
           this.weak -= dt; this.wd = (this.wd ?? 0) + dt; const q = K.foe.position, fade = Math.min(1, this.weak / 0.4);
-          if (this.wd > 0.14) { this.wd = 0; for (const sx of [-1, 1]) ash(q.x + sx * rand(0.15, 0.4), 1.55, q.z + 0.15, V(sx * 0.15, -1.1, 0), 0.8, 0.4, 0.9, 0.38 * fade, SOOT_T); }
+          if (this.wd > 0.14) { this.wd = 0; for (const sx of [-1, 1]) ash(q.x + sx * rand(0.15, 0.4), 1.55, q.z + 0.15, V(sx * 0.15, -1.1, 0), 0.8, 0.4, 0.9, 0.5 * fade, SOOT_T); }
           if (Math.random() < 0.35) K.P.emit(q.x + rand(-0.4, 0.4), 1.4, q.z + rand(-0.3, 0.3), { spd: 0, vy: -0.4, grav: 2.5, col: OLIVE, col2: K.rgb("#2b2d18"), life: 0.6, size: 0.14 });
         }
       },
     },
     eyespots: {
       name: "Eyespots", slot: "E", key: "E · контроль", how: "code", loop: 2.7, wide: true,
+      cam: { wide: [0, 12, 8.5], wideLook: [0, 0.8, -1.6] },
       now: "Общее ядро снаряда: бледное с бирюзовым ореолом #39c6d6 (почти союзный циан), без следа; общие искры на попадании.",
       neu: "Замах 0,3 с: у руки раскрывается пара маленьких глазков. Полёт: пыльный сгусток крупнее Mothdust, за ним мягкая лента пыли и серая дымка. Попадание: над врагом раскрываются крылья с глазками — пепельные крылья, сажевые зрачки, радужка из лисьего огня — распахиваются за 0,12 с, держатся и тают. Страх 1,1 с: враг пятится прочь, над головой — пара маленьких горящих глазков. Бирюза из данных не используется: она читается как союзный циан.",
       time: "Замах 0,3 с · 20 м/с · 9 м · страх 1,1 с",
@@ -409,7 +410,7 @@ K.kit("hush", {
         // The wings flash open over the foe, hold, and melt; fear makes it back away from her.
         if (this.hitT !== undefined) {
           this.hitT += dt; const s = this.hitT, open = easeOut3(s / 0.12), fade = s < 0.5 ? 1 : Math.max(0, 1 - (s - 0.5) / 0.35);
-          const W = 3.4 * (0.25 + 0.75 * open) * (1 + 0.04 * Math.min(1, s / 0.5)), H = W * 0.5;
+          const W = 4.2 * (0.25 + 0.75 * open) * (1 + 0.04 * Math.min(1, s / 0.5)), H = W * 0.5;
           this.wb.visible = this.wg.visible = fade > 0;
           for (const w of [this.wb, this.wg]) { w.position.set(foe.x, 2.2, foe.z + 0.2); w.scale.set(W, H * (0.6 + 0.4 * open), 1); }
           this.wb.material.opacity = 0.9 * fade; this.wg.material.opacity = (s < 0.2 ? 1.0 : 0.85) * fade;
