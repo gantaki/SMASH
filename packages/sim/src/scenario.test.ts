@@ -621,7 +621,7 @@ describe("melee and control", () => {
     expect(ev[at + 1]).toMatchObject({ t: "status", unit: s.b.id, status: "stun", duration: rules.slam.stun });
   });
 
-  it("an ability can make its slam worse: Cairn's Ram stuns longer and hurts more", () => {
+  it("a slam is the rule's, whoever causes it: Cairn's Ram too", () => {
     const ram = cairn.abilities.mobility!;
     if (ram.kind !== "dash") throw new Error("expected a charge");
     const s = scene("cairn", "pyra");
@@ -631,8 +631,8 @@ describe("melee and control", () => {
     s.press(0, "mobility", 0, edge);
     const ev = s.run(1);
     expect(of(ev, "slam")).toHaveLength(1);
-    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - (rules.slam.damage + ram.carry.slamDamage!));
-    expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBe(ram.carry.slamStun);
+    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - rules.slam.damage);
+    expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBe(rules.slam.stun);
   });
 
   it("Counter negates the hit, stuns the attacker and empowers the next Cleave", () => {
@@ -1161,7 +1161,7 @@ describe("Cairn", () => {
     const ev = s.run(0.8);
     expect(of(ev, "dashHit")).toHaveLength(1);
     expect(of(ev, "slam")).toHaveLength(1);
-    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - (rules.slam.damage + ram.carry.slamDamage!));
+    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - rules.slam.damage);
     expect(s.a.z).toBeGreaterThan(7);
   });
 
@@ -1369,7 +1369,7 @@ describe("Cairn", () => {
     s.press(0, "mobility", -4.5, 3);
     const hit = s.run(0.8);
     expect(of(hit, "slam")).toHaveLength(1);
-    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - (rules.slam.damage + ram.carry.slamDamage!) * colosseum.slamMultiplier);
+    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - rules.slam.damage * colosseum.slamMultiplier);
     s.run(colosseum.duration);
     expect(s.state.obstacles.some((o) => o.kind === "wall")).toBe(false);
     expect(s.state.arenas).toHaveLength(0);
@@ -2567,7 +2567,8 @@ describe("Quill", () => {
     s.press(0, "mobility", 5.5, 2);
     const ev = s.run(tumble.windup + tumble.duration + 0.3);
     expect(of(ev, "slam").some((e) => e.unit === s.b.id)).toBe(true);
-    expect(statusOf(s.b, "stun")?.total).toBeCloseTo(tumble.onHit.knockback!.slamStun! + barbs.slamStun);
+    // The rule's stun, and the quill the roll just stuck in, driven in.
+    expect(statusOf(s.b, "stun")?.total).toBeCloseTo(rules.slam.stun + barbs.slamStun);
   });
 
   it("Tumble into his curled-up Hoglet sends it off ahead as a spiked ball, and the roll carries on behind it", () => {
@@ -2679,7 +2680,7 @@ describe("Quill", () => {
     expect(s.a.energy).toBeLessThan(rules.energy.max);
   });
 
-  it("Quillburst nails the enemy to the arena wall", () => {
+  it("Quillburst into the arena wall is a slam that drives its quill in", () => {
     const s = scene("quill", "grakk");
     place(s.a, 0, -14.6);
     place(s.b, 0, -16.2);
@@ -2688,7 +2689,7 @@ describe("Quill", () => {
     const ev = s.run((burst.castTime ?? 0) + 0.6);
     expect(of(ev, "slam").some((e) => e.unit === s.b.id)).toBe(true);
     expect(s.b.dead).toBe(false);
-    expect(statusOf(s.b, "stun")?.total).toBeCloseTo(burst.onHit.knockback!.slamStun! + barbs.slamStun);
+    expect(statusOf(s.b, "stun")?.total).toBeCloseTo(rules.slam.stun + barbs.slamStun);
   });
 
   it("Quillburst with the Hoglet curled up: it fires a ring of its own from where it lies", () => {

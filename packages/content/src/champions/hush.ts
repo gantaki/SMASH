@@ -99,7 +99,7 @@ export const hush: Champion = {
       kind: "cone",
       id: "hush.wingbeat",
       name: "Wingbeat",
-      description: "A gust in front: {4 damage}, *Knockback* {3.5 m} and [weaken] {35%} for {2.5 s}. *Wall slam*: [stun] for {1 s}. Blows the *Lantern Moth* {5 m} on.",
+      description: "A gust in front: {4 damage}, *Knockback* {3.5 m} and [weaken] {35%} for {2.5 s}. Blows the *Lantern Moth* {5 m} on.",
       icon: "wingbeat",
       cooldown: 9,
       // A beat to read, short enough to answer a dive with.
@@ -108,7 +108,7 @@ export const hush: Champion = {
       range: 4,
       halfAngleDeg: 50,
       // Her one shove and her one hard defence: the diver is thrown off, and what they do next takes a third less off.
-      onHit: { damage: 4, knockback: { distance: 3.5, duration: 0.2, slamStun: 1 }, status: [{ id: "weaken", amount: 0.35, duration: 2.5 }] },
+      onHit: { damage: 4, knockback: { distance: 3.5, duration: 0.2 }, status: [{ id: "weaken", amount: 0.35, duration: 2.5 }] },
       cratePush: 7,
       blowsCompanion: 5,
       color: ASH,

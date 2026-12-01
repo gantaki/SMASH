@@ -100,7 +100,7 @@ export const grakk: Champion = {
       kind: "cone",
       id: "grakk.shieldBash",
       name: "Shield Bash",
-      description: "A shield blow: {10 damage} and *Knockback* {3 m}. *Wall slam*: [stun] for {1 s} and {+10 damage}.",
+      description: "A shield blow: {10 damage} and *Knockback* {3 m}.",
       icon: "bash",
       cooldown: 8,
       castTime: 0.25,
@@ -108,7 +108,7 @@ export const grakk: Champion = {
       range: 3.1,
       halfAngleDeg: 40,
       // Back from the cut (ADR 0021) without the 0.5 s stun of its own: the Hound's pin and Counter's punish hold already.
-      onHit: { damage: 10, knockback: { distance: 3, duration: 0.18, slamStun: 1 } },
+      onHit: { damage: 10, knockback: { distance: 3, duration: 0.18 } },
       cratePush: 12,
       color: "#fff0b0",
       sfx: { cast: "windup_bash", fire: "shield_bash", hit: "heavy_hit" },

@@ -110,7 +110,7 @@ export const gochu: Champion = {
       kind: "cone",
       id: "gochu.pinchToss",
       name: "Pinch Toss",
-      description: "Grabs at arm's length ({14 damage}) and throws the enemy over himself, {2.5 m} behind him. *Wall slam* (the *Kimchi Jar* counts, and breaks): [stun] for {1 s} and {+10 damage}.",
+      description: "Grabs at arm's length ({14 damage}) and throws the enemy over himself, {2.5 m} behind him. Thrown into the *Kimchi Jar*, it is a *Wall slam*, and the jar breaks.",
       icon: "spicycrab",
       // 12 damage on 8 s at first: he still lost to almost everyone in the batch of 1 December 2026.
       cooldown: 7,
@@ -118,7 +118,7 @@ export const gochu: Champion = {
       castMoveMultiplier: 0.6,
       range: 2.4,
       halfAngleDeg: 40,
-      onHit: { damage: 14, knockback: { distance: 0, duration: 0.25, slamStun: 1, over: 2.5 } },
+      onHit: { damage: 14, knockback: { distance: 0, duration: 0.25, over: 2.5 } },
       cratePush: 5,
       color: CHILI,
       sfx: { cast: "windup_swing", fire: "shield_bash", hit: "heavy_hit" },

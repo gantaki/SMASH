@@ -60,7 +60,7 @@ export const cairn: Champion = {
         kind: "dash",
         id: "cairn.ram",
         name: "Ram",
-        description: "After a {0.22 s} wind-up, charges up to {6 m}, carrying the first enemy hit ({12 damage}). *Wall slam*: [stun] for {1 s} and {+10 damage}.",
+        description: "After a {0.22 s} wind-up, charges up to {6 m}, carrying the first enemy hit ({12 damage}) into whatever stands behind it.",
         icon: "ram",
         cooldown: 7,
         // A charge carries whoever it catches into a wall: it is announced like any other dangerous attack.
@@ -70,7 +70,7 @@ export const cairn: Champion = {
         maxRange: 6,
         duration: 0.3,
         onHit: { damage: 12 },
-        carry: { beyond: 1.5, slamStun: 1, slamDamage: 10 },
+        carry: { beyond: 1.5 },
         cratePush: 9,
         // A charge hits harder than the maul: the Boulder goes further.
         companionPush: 8,
@@ -80,7 +80,7 @@ export const cairn: Champion = {
       {
         id: "cairn.ram.ex",
         name: "Landslide",
-        description: "Charges up to {9 m}, and no control stops him from the wind-up to the end. Carries the first enemy hit ({12 damage}). *Wall slam*: [stun] for {1 s} and {+10 damage}.",
+        description: "Charges up to {9 m}, and no control stops him from the wind-up to the end. Carries the first enemy hit ({12 damage}) into whatever stands behind it.",
         // His way to a ranged champion: half as far again at the same speed, and a slow or a shove does not end it.
         maxRange: 9,
         duration: 0.45,

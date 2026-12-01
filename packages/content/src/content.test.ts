@@ -124,7 +124,7 @@ describe("champion content", () => {
         for (const h of onHits(e)) for (const st of h.status ?? []) if (["stun", "root", "adrift", "silence", "fear"].includes(st.id)) expect(st.duration, e.id).toBeLessThanOrEqual(1.2);
       });
 
-      it("can move an enemy: an ability or the companion knocks back or pulls (the slam is the core mechanic, §2.3)", () => {
+      it("can move an enemy: an ability or the companion knocks back or pulls (§2.3)", () => {
         // A champion that cannot shove at all goes here, with the reason. It can still be slammed, and its kit should
         // then hold an enemy in place for someone else's wall (design guide, §3).
         const NO_SHOVE: Record<string, string> = {};
@@ -328,6 +328,33 @@ const numbersIn = (v: unknown, out = new Set<number>()): Set<number> => {
   else if (v && typeof v === "object") for (const x of Object.values(v)) numbersIn(x, out);
   return out;
 };
+
+describe("the wall slam is one rule (§2.3)", () => {
+  // A slam stuns for rules.slam.stun and hurts for rules.slam.damage, whoever shoves. An ability sets its own only where
+  // a stronger slam is the ability's own mechanic, with the reason here. (Quill's quills, driven in by any slam he
+  // causes, are his champion's `barbs`, not an ability's numbers.)
+  const OWN_SLAM: Record<string, string> = {
+    "quill.longQuill": "nails the enemy to what is behind them: the longer stun is the button",
+    "quill.bristle.ex": "answers a hit in the back with that same Long Quill",
+  };
+  /** Whether anything inside `v` sets a slam's stun or damage of its own (an EX version is looked at on its own). */
+  const setsSlam = (v: unknown): boolean =>
+    !!v && typeof v === "object" && ("slamStun" in v || "slamDamage" in v || Object.entries(v).some(([k, x]) => k !== "ex" && setsSlam(x)));
+
+  it("is a 0.6 s stun and 10 damage", () => {
+    expect(rules.slam.stun).toBe(0.6);
+    expect(rules.slam.damage).toBe(10);
+  });
+
+  for (const c of championList) {
+    it(`${c.id}: no ability or companion of the kit changes it but the listed ones`, () => {
+      for (const a of Object.values(c.abilities).flatMap((b) => (b ? versions(b) : []))) {
+        if (setsSlam(a)) expect(OWN_SLAM[a.id], `${a.id} sets its own wall slam`).toBeDefined();
+      }
+      if (c.companion) expect(setsSlam(c.companion), `${c.companion.id} sets its own wall slam`).toBe(false);
+    });
+  }
+});
 
 describe("ability descriptions (rich.ts)", () => {
   // A description may also name a rule its ability runs into: the default wall slam, a spiked companion.
