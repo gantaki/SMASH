@@ -41,7 +41,7 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
   if (input.press.length) {
     // All of this tick's presses, in order, in place of whatever was still waiting.
     const buffer: ChampionUnit["buffer"] = [];
-    for (const slot of input.press) if (!buffer.some((b) => b.slot === slot)) buffer.push({ slot, time: rules.inputBuffer, ex: input.ex.includes(slot) });
+    for (const slot of input.press) if (!buffer.some((b) => b.slot === slot)) buffer.push({ slot, time: ctx.state.tuning.inputBuffer, ex: input.ex.includes(slot) });
     u.buffer = buffer;
   }
   if (u.buffer.length) {
@@ -67,7 +67,7 @@ function holdPresses(state: MatchState, inputs: readonly (PlayerInput | null)[])
     if (u.kind !== "champion" || u.dead || u.controller !== "human") continue;
     const input = inputs[u.slot];
     if (!input) continue;
-    for (const slot of input.press) if (!u.buffer.some((b) => b.slot === slot)) u.buffer.push({ slot, time: rules.inputBuffer, ex: input.ex.includes(slot) });
+    for (const slot of input.press) if (!u.buffer.some((b) => b.slot === slot)) u.buffer.push({ slot, time: state.tuning.inputBuffer, ex: input.ex.includes(slot) });
   }
 }
 

@@ -28,6 +28,7 @@ import { ReplayRecorder, type Replay } from "../net/replay.ts";
 import { Hud } from "./Hud.ts";
 import { killCamDuration, planKillCam, type KillCam } from "./killcam.ts";
 import { GameView } from "./render/GameView.ts";
+import type { ViewFeel } from "./render/feel.ts";
 
 /** "duel2": 2v2, the player with a bot ally against two bots. */
 export type GameMode = "duel" | "duel2" | "training" | "demo" | "online";
@@ -378,6 +379,11 @@ export class Game {
 
   setTuning(tuning: Partial<Tuning>): void {
     this.command({ t: "setTuning", tuning });
+  }
+
+  /** The training range's panel: how the camera answers the fight (presentation only, never the sim). */
+  setFeel(feel: Partial<ViewFeel>): void {
+    this.view.setFeel(feel);
   }
 
   private input(): PlayerInput {

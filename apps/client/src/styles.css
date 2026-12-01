@@ -1978,86 +1978,232 @@ a,
   position: fixed;
   top: 12px;
   right: 12px;
-  width: 272px;
+  width: 316px;
   max-height: calc(100% - 24px);
-  overflow: auto;
-  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 10px 8px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 14px;
-  display: grid;
-  gap: 10px;
+  border-radius: 12px;
+  font-size: 12px;
   -webkit-user-select: none;
   user-select: none;
 }
-.training h3 {
-  margin: 0;
-  font: 400 15px "Russo One", sans-serif;
-  color: var(--gold);
+.training.folded {
+  width: auto;
 }
-.dps {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  text-align: center;
+.training button {
+  font: 500 11px Rubik, sans-serif;
+  color: var(--ink);
+  cursor: pointer;
 }
-.dps b {
-  display: block;
-  font: 400 20px/1.1 "Russo One", sans-serif;
-  font-variant-numeric: tabular-nums;
+.training button:disabled {
+  cursor: default;
+  opacity: 0.4;
 }
-.dps span {
-  font-size: 11px;
-  color: var(--mut);
-}
-.cmds {
-  display: grid;
-  gap: 6px;
-}
-.cmds button,
-.training .reset {
+.tp-head {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 34px;
-  padding: 0 10px;
-  border-radius: 9px;
-  border: 1px solid var(--line);
-  background: rgba(255, 240, 220, 0.05);
-  color: var(--ink);
-  font: 500 13px Rubik, sans-serif;
-  cursor: pointer;
-  text-align: left;
+  gap: 10px;
 }
-.cmds button[aria-pressed="true"] {
+.tp-head h3 {
+  margin: 0;
+  font: 400 14px "Russo One", sans-serif;
+  color: var(--gold);
+}
+.tp-stats {
+  flex: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  white-space: nowrap;
+}
+.tp-stats b {
+  font: 400 13px "Russo One", sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.tp-stats span {
+  margin-right: 6px;
+  font-size: 10px;
+  color: var(--mut);
+}
+.tp-fold {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(255, 240, 220, 0.05);
+}
+.tp-cmds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
+.tp-cmds button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(255, 240, 220, 0.05);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tp-cmds button:hover,
+.tp-foot button:not(:disabled):hover,
+.tp-fold:hover {
+  background: rgba(255, 240, 220, 0.12);
+}
+.tp-cmds button[aria-pressed="true"] {
   border-color: var(--gold);
   background: rgba(255, 201, 60, 0.16);
 }
-.tune {
-  display: grid;
+.tp-cmds kbd {
+  flex: none;
+  min-width: 14px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: rgba(255, 240, 220, 0.12);
+  color: var(--mut);
+  font: 500 10px/14px Rubik, sans-serif;
+  text-align: center;
+}
+.tp-tabs {
+  display: flex;
   gap: 2px;
-  font-size: 12px;
+  padding: 2px;
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+}
+.tp-tabs button {
+  position: relative;
+  flex: 1;
+  height: 24px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
   color: var(--mut);
 }
-.tune span {
-  display: flex;
-  justify-content: space-between;
-}
-.tune b {
+.tp-tabs button[aria-selected="true"] {
+  background: rgba(255, 240, 220, 0.12);
   color: var(--ink);
-  font-variant-numeric: tabular-nums;
 }
-.tune input {
-  width: 100%;
-  accent-color: var(--fire);
+.tp-dot {
+  position: absolute;
+  top: 4px;
+  right: 6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--gold);
 }
-.training .lab summary {
-  cursor: pointer;
-  font-size: 12px;
+.tp-rows,
+.tp-legend {
+  overflow: auto;
+  min-height: 0;
+}
+.tp-rows {
+  display: grid;
+  gap: 1px;
+}
+.tp-rows h4 {
+  margin: 6px 0 2px;
+  font: 500 10px Rubik, sans-serif;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
   color: var(--gold);
 }
-.training .lab ul {
-  margin: 6px 0 0;
+.tp-rows h4:first-child {
+  margin-top: 0;
+}
+.tp-row {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr) 62px 18px;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+}
+.tp-label {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--mut);
+}
+.tp-row.changed .tp-label {
+  color: var(--ink);
+}
+.tp-row input[type="range"] {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--fire);
+}
+.tp-value {
+  height: 20px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: none;
+  font: 500 11px Rubik, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.tp-row .tp-value {
+  color: var(--ink);
+}
+.tp-row.changed .tp-value {
+  color: var(--gold);
+}
+button.tp-value:hover {
+  border-color: var(--line);
+}
+input.tp-value {
+  width: 100%;
+  border-color: var(--gold);
+  background: rgba(0, 0, 0, 0.4);
+  color: var(--ink);
+  -webkit-user-select: text;
+  user-select: text;
+}
+.tp-reset {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  font-size: 13px !important;
+  line-height: 1;
+  color: var(--gold) !important;
+}
+.tp-reset:disabled {
+  visibility: hidden;
+}
+.tp-seg {
+  grid-column: 2 / -1;
+  display: flex;
+  gap: 2px;
+}
+.tp-seg button {
+  flex: 1;
+  height: 20px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: none;
+  color: var(--mut);
+}
+.tp-seg button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: rgba(255, 201, 60, 0.16);
+  color: var(--ink);
+}
+.tp-legend {
+  margin: 0;
   padding: 0;
   list-style: none;
   display: grid;
@@ -2066,28 +2212,35 @@ a,
   line-height: 1.35;
   color: var(--mut);
 }
-.training .lab li {
+.tp-legend li {
   display: grid;
   grid-template-columns: 12px 1fr;
   gap: 6px;
   align-items: start;
 }
-.training .lab i {
+.tp-legend i {
   width: 12px;
   height: 12px;
   margin-top: 1px;
   border-radius: 3px;
   border: 1px solid var(--line);
 }
-.training .lab b {
+.tp-legend b {
   color: var(--ink);
   font-weight: 500;
 }
-.training .note {
-  margin: 0;
-  font-size: 11px;
-  color: var(--mut);
-  line-height: 1.4;
+.tp-foot {
+  display: flex;
+  gap: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
+}
+.tp-foot button {
+  flex: 1;
+  height: 24px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: rgba(255, 240, 220, 0.05);
 }
 
 @media (max-width: 1200px) {

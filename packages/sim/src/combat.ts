@@ -117,6 +117,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // A weakened unit's own blows land lighter, on whatever they land. What it has already set going (a burn, a zone,
   // a slam) is not a blow of its own any more.
   if (source && !dot) damage *= damageDealt(source);
+  damage *= state.tuning.damage;
   // On the Carom table only impacts hurt (a slam, a ram, a blast): a direct hit still lands and carries what it
   // carries (a shove, a status), with only this share of its damage.
   if (target !== "orb" && caromOn(state) && !(dot && opts.blow)) damage *= rules.carom.directDamage;
@@ -334,7 +335,7 @@ export function knock(
   // Ice carries a shove further, mud cuts it short (the surface where the shove starts). A carry keeps pace with
   // the charge that carries it, so neither weight nor the floor changes it.
   // On the Carom table a champion who has lost health is shoved further.
-  const d = Math.min(carried ? distance : (distance / weight) * surfaceAt(ctx.state, t.x, t.z).knockback * shoveGrowth(ctx.state, t), limit);
+  const d = Math.min(carried ? distance : ((distance * ctx.state.tuning.knockback) / weight) * surfaceAt(ctx.state, t.x, t.z).knockback * shoveGrowth(ctx.state, t), limit);
   // On the Carom table a body on its way (a roll, a charge, a scurry) has momentum: a shove bends its way, it does not
   // stop it. One still spinning up is thrown, and spins on where it lands.
   if (caromOn(ctx.state) && t.kind === "champion") {
@@ -547,7 +548,7 @@ function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | nu
   }
   ctx.events.push({ t: "slam", unit: t.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius, stacks: barbs.stacks });
   if (t.kind === "champion") hitstop(ctx, rules.carom.hitstop.slam);
-  stun(ctx, t, f.slamStun + barbs.stun, source);
+  stun(ctx, t, (f.slamStun + barbs.stun) * ctx.state.tuning.slamStun, source);
   // Inside a Colosseum the wall hits back harder.
   let factor = 1;
   for (const a of ctx.state.arenas) if (Math.hypot(t.x - a.x, t.z - a.z) < a.radius) factor = Math.max(factor, a.slamMultiplier);

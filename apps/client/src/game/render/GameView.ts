@@ -42,9 +42,11 @@ import { World } from "./World.ts";
 import { Trails } from "./Trails.ts";
 import { AimLines } from "./AimLines.ts";
 import { ZOOM_CAM, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
+import { CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
 
 const DEG = Math.PI / 180;
-const CAMERA = { fov: 45, height: 26, back: 12.5, lookAhead: 0.28, lookAheadMax: 6, follow: 5 };
+/** The gameplay camera; how it follows, leans and kicks is `ViewFeel` (feel.ts). */
+const CAMERA = { fov: 45, height: 26, back: 12.5 };
 const TELEPORT_DISTANCE = 3;
 /**
  * Online guest: when a snapshot corrects the prediction, units glide to where they really are instead of jumping.
@@ -116,6 +118,10 @@ export class GameView {
   private readonly resizeObserver: ResizeObserver;
   private readonly reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
   private shake = 0;
+  /** How the camera answers the fight (feel.ts); the training range's panel changes it live. */
+  private feel: ViewFeel = { ...DEFAULT_FEEL };
+  /** The viewer's own hits knock the camera, and it springs back. */
+  private readonly kick = new CameraKick();
   /** Close-up on the viewer's champion (zoomCam.ts): where the wheel asked for, and where the camera is now. */
   private zoomGoal = 0;
   private zoom = 0;
@@ -521,8 +527,8 @@ export class GameView {
         fx = kp ? vp.x * 0.6 + kp.x * 0.4 : (vp.x + shot.focus.x) / 2;
         fz = kp ? vp.z * 0.6 + kp.z * 0.4 : (vp.z + shot.focus.z) / 2;
       }
-      this.shake = Math.max(0, this.shake - dt * 2.2);
-      const sh = this.reducedMotion ? 0 : this.shake * 0.35;
+      this.shake = Math.max(0, this.shake - dt * this.feel.shakeDecay);
+      const sh = this.reducedMotion ? 0 : this.shake * this.feel.shake * 0.35;
       this.camera.position.set(shot.focus.x + sx * dist, shot.height + (Math.random() - 0.5) * sh, shot.focus.z + sz * dist);
       this.camera.lookAt(fx, shot.lookHeight, fz);
     } else if (this.orbit) {
@@ -536,23 +542,28 @@ export class GameView {
       const zk = Math.min(1, realDt * (zoomable ? ZOOM_CAM.follow : ZOOM_CAM.release));
       this.zoom += (this.zoomGoal - this.zoom) * zk;
       if (Math.abs(this.zoom - this.zoomGoal) < 1e-3) this.zoom = this.zoomGoal;
-      const k = Math.min(1, dt * CAMERA.follow);
+      const feel = this.feel;
+      const k = Math.min(1, dt * feel.follow);
       // Zoomed in, the camera centers on the champion instead of looking ahead toward the cursor.
-      const ahead = CAMERA.lookAhead * (1 - this.zoom);
-      const ax = clamp((aim.x - mePose.x) * ahead, -CAMERA.lookAheadMax, CAMERA.lookAheadMax);
-      const az = clamp((aim.z - mePose.z) * ahead, -CAMERA.lookAheadMax, CAMERA.lookAheadMax);
+      const ahead = feel.lookAhead * (1 - this.zoom);
+      const ax = clamp((aim.x - mePose.x) * ahead, -feel.lookAheadMax, feel.lookAheadMax);
+      const az = clamp((aim.z - mePose.z) * ahead, -feel.lookAheadMax, feel.lookAheadMax);
       this.camTarget.x += (mePose.x + ax - this.camTarget.x) * k;
       this.camTarget.z += (mePose.z + az - this.camTarget.z) * k;
       // Narrow windows: pull back so the same width of arena stays visible.
       const asp = this.camera.aspect;
-      const s = asp < 1.3 ? Math.pow(1.3 / asp, 0.8) : 1;
-      this.shake = Math.max(0, this.shake - dt * 2.2);
-      const sh = this.reducedMotion ? 0 : this.shake;
+      const s = (asp < 1.3 ? Math.pow(1.3 / asp, 0.8) : 1) * feel.distance;
+      this.shake = Math.max(0, this.shake - dt * feel.shakeDecay);
+      const sh = this.reducedMotion ? 0 : this.shake * feel.shake;
       const sx = (Math.random() - 0.5) * sh;
       const sz = (Math.random() - 0.5) * sh;
+      // The kick moves the whole view (position and look point together): a jolt, not a tilt.
+      this.kick.update(dt, feel.kickReturn, feel.kickDamping);
+      const kx = this.reducedMotion ? 0 : this.kick.x;
+      const kz = this.reducedMotion ? 0 : this.kick.z;
       const cam = zoomPose(this.zoom, CAMERA.height * s, CAMERA.back * s);
-      this.camera.position.set(this.camTarget.x + sx, cam.lookY + cam.dy, this.camTarget.z + cam.dz + sz);
-      this.camera.lookAt(this.camTarget.x + sx * 0.5, cam.lookY, this.camTarget.z + sz * 0.5);
+      this.camera.position.set(this.camTarget.x + sx + kx, cam.lookY + cam.dy, this.camTarget.z + cam.dz + sz + kz);
+      this.camera.lookAt(this.camTarget.x + sx * 0.5 + kx, cam.lookY, this.camTarget.z + sz * 0.5 + kz);
     }
     const closeUp = !this.orbit && !this.shot && this.zoom > ZOOM_CAM.hideOverlay;
     this.reticle.visible = !this.orbit && !this.shot && !closeUp && (state.phase === "fight" || state.phase === "countdown");
@@ -604,6 +615,7 @@ export class GameView {
     this.camTarget.x = me.x;
     this.camTarget.z = me.z + (this.viewerTeam === 0 ? -3 : 3);
     this.shake = 0;
+    this.kick.reset();
   }
 
   // ---------- events ----------
@@ -619,6 +631,24 @@ export class GameView {
   private placeSound(x: number, z: number): Required<Pick<PlayOptions, "volume" | "pan">> {
     const d = Math.hypot(x - this.camTarget.x, z - this.camTarget.z);
     return { volume: clamp(1.1 - d / 34, 0.35, 1), pan: clamp((x - this.camTarget.x) / 16, -0.8, 0.8) };
+  }
+
+  /** The training range's panel: changes how the camera answers the fight, from now on. */
+  setFeel(feel: Partial<ViewFeel>): void {
+    this.feel = { ...this.feel, ...feel };
+  }
+
+  /**
+   * The viewer's own blow lands: the picture jolts the way the blow went, harder for a harder hit. Only a blow with a
+   * direction (not a burn, a zone or a slam: the slam shakes the camera on its own) on a unit.
+   */
+  private hitKick(e: Extract<SimEvent, { t: "damage" }>): void {
+    if (e.dot || e.targetKind === "orb" || e.amount + e.absorbed <= 0) return;
+    const blow = blowOf(e, 0);
+    if (!blow || (blow.dx === 0 && blow.dz === 0)) return;
+    // The camera steps against the blow, so what is on screen jumps with it.
+    const a = kickAmount(this.feel, blow.amount) * -this.feel.kickDirection;
+    this.kick.hit(blow.dx, blow.dz, a, this.feel.kickMax);
   }
 
   private shakeAt(x: number, z: number, amount: number): void {
@@ -896,6 +926,7 @@ export class GameView {
           }
           const mine = e.target === me.id;
           const byMe = e.source === me.id;
+          if (byMe && !mine) this.hitKick(e);
           if (e.targetKind === "companion") {
             this.pets.get(e.target)?.flash();
             const ownPet = unit(e.target)?.team === this.viewerTeam;

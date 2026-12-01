@@ -191,4 +191,10 @@ export const defaultTuning: Tuning = {
   cooldown: 1,
   accelTime: rules.movement.accelTime,
   decelTime: rules.movement.decelTime,
+  turnRate: rules.movement.turnRate,
+  castTurnRate: rules.movement.castTurnRate,
+  inputBuffer: rules.inputBuffer,
+  damage: 1,
+  knockback: 1,
+  slamStun: 1,
 };

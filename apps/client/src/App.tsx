@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fitChampion, isChampionId, playableChampions, rosterFor, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
+import { defaultTuning, fitChampion, isChampionId, playableChampions, rosterFor, type ArenaId, type BotDifficulty, type ChampionId, type Tuning } from "@smash/content";
 import { AudioEngine } from "./audio/AudioEngine.ts";
 import { VoiceDirector } from "./audio/voice/VoiceDirector.ts";
 import { Game, type GameMode, type TrainingStats } from "./game/Game.ts";
+import { DEFAULT_FEEL, type ViewFeel } from "./game/render/feel.ts";
 import { useOnlineRoom } from "./net/useOnlineRoom.ts";
 import type { ChatChannel } from "@smash/protocol";
 import { Chat } from "./ui/Chat.tsx";
@@ -45,6 +46,10 @@ export function App() {
   const [lastOnlineRole, setLastOnlineRole] = useState<"host" | "guest" | null>(null);
   const [result, setResult] = useState<{ won: boolean; score: [number, number] } | null>(null);
   const [stats, setStats] = useState<TrainingStats>(EMPTY_STATS);
+  // The training range's tuning (its panel): kept here so that it outlives the panel (a pause) and the match (a
+  // restart, another champion). Applied to every training match; never to any other.
+  const [tuning, setTuning] = useState<Tuning>(() => ({ ...defaultTuning }));
+  const [feel, setFeel] = useState<ViewFeel>(() => ({ ...DEFAULT_FEEL }));
   // Bumping the run number gives the next match a fresh canvas (and WebGL context).
   const [run, setRun] = useState(0);
   // A champion swap is a cross-fade, not a cut: the old demo fight keeps playing on its own canvas, laid over the new
@@ -177,6 +182,10 @@ export function App() {
       onTrainingStats: setStats,
     });
     g.setPing(online.pingMs);
+    if (gameMode === "training") {
+      g.setTuning(tuning);
+      g.setFeel(feel);
+    }
     game.current = g;
     // Handle for Playwright smoke tests and console debugging.
     if (import.meta.env.DEV) (window as unknown as { __smash?: Game }).__smash = g;
@@ -303,7 +312,21 @@ export function App() {
       )}
 
       {screen === "game" && mode === "training" && !isOnlineMatch && !paused && (
-        <TrainingPanel champion={champion} stats={stats} onCommand={(c) => game.current?.command(c)} onTuning={(t) => game.current?.setTuning(t)} />
+        <TrainingPanel
+          champion={champion}
+          stats={stats}
+          tuning={tuning}
+          feel={feel}
+          onCommand={(c) => game.current?.command(c)}
+          onTuning={(t) => {
+            setTuning((now) => ({ ...now, ...t }));
+            game.current?.setTuning(t);
+          }}
+          onFeel={(f) => {
+            setFeel((now) => ({ ...now, ...f }));
+            game.current?.setFeel(f);
+          }}
+        />
       )}
 
       {screen === "game" && isOnlineMatch && opponentLeft && (

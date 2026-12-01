@@ -1712,6 +1712,59 @@ describe("training mode", () => {
     trainingCommand(duel.state, { t: "fillEnergy" });
     expect(duel.a.energy).toBeLessThan(rules.energy.max);
   });
+
+  it("the range's combat tuning scales damage and shoves", () => {
+    const ebb = lune.abilities.secondary!;
+    if (ebb.kind !== "projectile" || !ebb.onHit.knockback) throw new Error("expected a shove shot");
+    const s = scene("lune", "pyra");
+    Object.assign(s.state.tuning, { damage: 2, knockback: 1.5 });
+    // Out in the open: nothing to slam into.
+    place(s.a, 5, 7);
+    place(s.b, 5, 10);
+    s.press(0, "secondary", 5, 10);
+    const ev = s.run(1);
+    expect(of(ev, "slam")).toHaveLength(0);
+    expect(s.b.hp).toBeCloseTo(s.b.maxHp - ebb.onHit.damage * 2, 6);
+    expect(Math.abs(s.b.z - 10 - (ebb.onHit.knockback.distance * 1.5) / pyra.stats.weight)).toBeLessThan(0.15);
+  });
+
+  it("the range's slam stun tuning scales the stun of a slam", () => {
+    const s = scene("lune", "pyra");
+    s.state.tuning.slamStun = 0.5;
+    const edge = arena.radius - arena.wallMargin;
+    place(s.a, 0, edge - 4);
+    place(s.b, 0, edge - 0.5);
+    s.press(0, "secondary", 0, edge);
+    const ev = s.run(0.8);
+    expect(of(ev, "slam")).toHaveLength(1);
+    expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBeCloseTo(rules.slam.stun * 0.5, 6);
+  });
+
+  it("the range's input buffer decides how long a press waits out a stun", () => {
+    const pressDuringStun = (buffer: number) => {
+      const s = scene("pyra", "grakk");
+      s.state.tuning.inputBuffer = buffer;
+      applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 0.4 }, { source: s.b });
+      s.press(0, "secondary", s.b.x, s.b.z);
+      return of(s.run(0.6), "castStart").some((e) => e.unit === s.a.id);
+    };
+    expect(rules.inputBuffer).toBeLessThan(0.4);
+    expect(pressDuringStun(rules.inputBuffer)).toBe(false);
+    expect(pressDuringStun(0.5)).toBe(true);
+  });
+
+  it("the range's turn rate decides how fast a champion turns to the cursor", () => {
+    const turned = (rate: number) => {
+      const s = scene("pyra", "grakk");
+      s.state.tuning.turnRate = rate;
+      place(s.a, 0, 0);
+      s.a.face = 0;
+      s.inputs[0].aim = { x: 5, z: 0 };
+      s.run(0.05);
+      return s.a.face;
+    };
+    expect(turned(2)).toBeLessThan(turned(rules.movement.turnRate) * 0.5);
+  });
 });
 
 describe("Gochu", () => {
