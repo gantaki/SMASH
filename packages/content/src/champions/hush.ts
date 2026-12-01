@@ -23,7 +23,7 @@ export const hush: Champion = {
   role: "Moth of the lantern · support",
   blurb: "Sings foes to sleep and keeps her ally on their feet. Her dust passes through friends and feeds a lantern that heals whoever stands in its light.",
   playable: true,
-  stats: { hp: 180, moveSpeed: 6.2, radius: 0.7, weight: 0.9 },
+  stats: { hp: 180, radius: 0.7 },
   color: FOXFIRE,
   particles: [PALE, "#5a6120"],
   companion: lanternMoth,

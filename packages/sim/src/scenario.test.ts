@@ -1,6 +1,6 @@
 // Scripted scenarios: each gameplay rule gets a small deterministic situation (CLAUDE.md rule 5).
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
-import { arena, boulder, defaultTuning, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, type Ability, type AbilitySlot } from "@smash/content";
+import { arena, boulder, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, type Ability, type AbilitySlot } from "@smash/content";
 import {
   TICK_DT,
   championOfSlot,
@@ -142,7 +142,7 @@ describe("movement", () => {
     place(s.a, 0, 14);
     s.inputs[0].move = { x: 1, z: 0 };
     s.run(rules.movement.accelTime + 2 * TICK_DT);
-    expect(s.a.vx).toBeCloseTo(pyra.stats.moveSpeed * defaultTuning.moveSpeed, 3);
+    expect(s.a.vx).toBeCloseTo(rules.movement.speed, 3);
     s.inputs[0].move = { x: 0, z: 0 };
     s.run(rules.movement.decelTime + 2 * TICK_DT);
     expect(s.a.vx).toBe(0);
@@ -153,7 +153,7 @@ describe("movement", () => {
     place(s.a, 0, 14);
     s.inputs[0].move = { x: 1, z: 1 };
     s.run(0.5);
-    expect(Math.hypot(s.a.vx, s.a.vz)).toBeCloseTo(pyra.stats.moveSpeed * defaultTuning.moveSpeed, 3);
+    expect(Math.hypot(s.a.vx, s.a.vz)).toBeCloseTo(rules.movement.speed, 3);
   });
 
   it("slows down while winding up and cannot move while stunned", () => {
@@ -163,7 +163,7 @@ describe("movement", () => {
     s.press(0, "secondary", 0, -10);
     s.run(0.3);
     expect(s.a.cast?.slot).toBe("secondary");
-    expect(s.a.vx).toBeCloseTo(pyra.stats.moveSpeed * defaultTuning.moveSpeed * pyra.abilities.secondary!.castMoveMultiplier!, 3);
+    expect(s.a.vx).toBeCloseTo(rules.movement.speed * pyra.abilities.secondary!.castMoveMultiplier!, 3);
     setStatus(s.a, "stun", { time: 1 });
     s.run(0.1);
     expect(s.a.vx).toBe(0);
@@ -318,7 +318,7 @@ describe("slows", () => {
     s.inputs[1].move = { x: 1, z: 0 };
     s.run(duration / 2 + 0.2);
     expect(currentSlow(s.b)).toBe(0);
-    expect(s.b.vx).toBeCloseTo(pyra.stats.moveSpeed * defaultTuning.moveSpeed, 3);
+    expect(s.b.vx).toBeCloseTo(rules.movement.speed, 3);
   });
 
   it("a light snare does not replace a heavier slow", () => {
@@ -445,7 +445,7 @@ describe("projectiles", () => {
   });
 });
 
-describe("energy and weight", () => {
+describe("energy and shoves", () => {
   it("a companion command needs a quarter of the energy bar, spends it and starts its cooldown", () => {
     const s = scene("pyra", "grakk", { companions: true });
     place(s.a, 0, 10);
@@ -501,12 +501,12 @@ describe("energy and weight", () => {
     expect(me.energy).toBe(rules.energy.start);
   });
 
-  it("the same shove moves a heavy champion less than a light one", () => {
+  it("the same shove moves every champion the distance on the ability: there is no weight", () => {
     const ebb = lune.abilities.secondary!;
     if (ebb.kind !== "projectile" || !ebb.onHit.knockback) throw new Error("expected a shove shot");
     const distance = ebb.onHit.knockback.distance;
     // Out in the open: nothing to slam into.
-    const shove = (target: "pyra" | "grakk") => {
+    const shove = (target: "pyra" | "grakk" | "cairn") => {
       const s = scene("lune", target);
       place(s.a, 5, 7);
       place(s.b, 5, 10);
@@ -515,12 +515,7 @@ describe("energy and weight", () => {
       expect(of(ev, "slam")).toHaveLength(0);
       return s.b.z - 10;
     };
-    const light = shove("pyra");
-    const heavy = shove("grakk");
-    expect(pyra.stats.weight).toBeLessThan(grakk.stats.weight);
-    expect(Math.abs(light - distance / pyra.stats.weight)).toBeLessThan(0.15);
-    expect(Math.abs(heavy - distance / grakk.stats.weight)).toBeLessThan(0.15);
-    expect(heavy).toBeLessThan(light);
+    for (const target of ["pyra", "grakk", "cairn"] as const) expect(Math.abs(shove(target) - distance), target).toBeLessThan(0.15);
   });
 });
 
@@ -898,7 +893,7 @@ describe("the arena stands", () => {
 });
 
 describe("Pyra's Flame Shield", () => {
-  it("is instant, so it only makes room: a short shove, weight and all", () => {
+  it("is instant, so it only makes room: a short shove", () => {
     const shield = pyra.abilities.q!;
     if (shield.kind !== "nova" || !shield.onHit.knockback) throw new Error("expected a nova with a knockback");
     expect(shield.castTime ?? 0).toBe(0);
@@ -907,8 +902,7 @@ describe("Pyra's Flame Shield", () => {
     place(s.b, -4.5, 8);
     s.press(0, "q", -4.5, 8);
     s.run(1);
-    expect(8 - s.b.z).toBeCloseTo(shield.onHit.knockback.distance / grakk.stats.weight, 1);
-    expect(8 - s.b.z).toBeLessThan(3);
+    expect(8 - s.b.z).toBeCloseTo(shield.onHit.knockback.distance, 1);
   });
 });
 
@@ -1411,14 +1405,14 @@ describe("Lune", () => {
 
   it("Ebb shoves the enemy along its flight and sends a crate in its way on", () => {
     const s = scene("lune", "grakk");
-    place(s.a, -4.5, 12);
-    place(s.b, -4.5, 4);
-    s.press(0, "secondary", -4.5, 4);
+    place(s.a, -4.5, 14);
+    place(s.b, -4.5, 6);
+    s.press(0, "secondary", -4.5, 6);
     const ev = s.run(ebb.castTime! + 0.8);
     expect(of(ev, "projectileEnd").filter((e) => e.abilityId === ebb.id)[0]!.reason).toBe("hit");
     expect(s.b.hp).toBe(s.b.maxHp - ebb.onHit.damage);
-    // Shoved away from her, by the distance over Grakk's weight.
-    expect(s.b.z).toBeCloseTo(4 - ebb.onHit.knockback!.distance / grakk.stats.weight, 1);
+    // Shoved away from her, by the distance on the ability.
+    expect(s.b.z).toBeCloseTo(6 - ebb.onHit.knockback!.distance, 1);
 
     const c = scene("lune", "grakk");
     place(c.a, -4.5, 12);
@@ -1505,7 +1499,7 @@ describe("Lune", () => {
     const z0 = s.b.z;
     knock(ctxOf(s.state), s.b, 0, -1, 2, 0.2, s.a);
     s.run(0.3);
-    expect(z0 - s.b.z).toBeCloseTo((2 * 1.5) / grakk.stats.weight, 1);
+    expect(z0 - s.b.z).toBeCloseTo((2 * 1.5), 1);
   });
 
   it("light from her shards carries any shove further, up to the cap", () => {
@@ -1515,7 +1509,7 @@ describe("Lune", () => {
     setStatus(s.b, "light", { time: 3, amount: 3, source: s.a.id });
     knock(ctxOf(s.state), s.b, 0, -1, 2, 0.2, s.a);
     s.run(0.3);
-    expect(6 - s.b.z).toBeCloseTo(2 / (1 - 3 * rules.displacement.lightPerStack) / grakk.stats.weight, 1);
+    expect(6 - s.b.z).toBeCloseTo(2 * (1 + 3 * rules.displacement.lightPerStack), 1);
     // With adrift on top, never past the cap.
     const c = scene("lune", "grakk");
     place(c.b, -4.5, 6);
@@ -1523,7 +1517,7 @@ describe("Lune", () => {
     setStatus(c.b, "adrift", { time: 1, amount: 0.5 });
     knock(ctxOf(c.state), c.b, 0, -1, 2, 0.2, c.a);
     c.run(0.3);
-    expect(6 - c.b.z).toBeCloseTo((2 * rules.displacement.cap) / grakk.stats.weight, 1);
+    expect(6 - c.b.z).toBeCloseTo((2 * rules.displacement.cap), 1);
   });
 
   it("flies: cannot be shoved, is not burned by a rift under her, and cannot cast", () => {
@@ -1783,13 +1777,22 @@ describe("training mode", () => {
     expect(s.state.suddenDeath.active).toBe(false);
   });
 
+  it("the strafing dummy walks at its own pace, slower than a champion runs", () => {
+    const s = scene("pyra", "dummy", { mode: "training" });
+    place(s.b, 0, 0);
+    trainingCommand(s.state, { t: "toggleDummyMove" });
+    s.run(0.5);
+    expect(Math.abs(s.b.mvx)).toBeCloseTo(training.dummy.strafeSpeed, 3);
+    expect(training.dummy.strafeSpeed).toBeLessThan(rules.movement.speed);
+  });
+
   it("applies tuning multipliers and ignores commands in a real match", () => {
     const s = scene("pyra", "dummy", { mode: "training" });
     trainingCommand(s.state, { t: "setTuning", tuning: { moveSpeed: 0.5 } });
     place(s.a, 0, 14);
     s.inputs[0].move = { x: 1, z: 0 };
     s.run(0.5);
-    expect(s.a.vx).toBeCloseTo(pyra.stats.moveSpeed * 0.5, 3);
+    expect(s.a.vx).toBeCloseTo(rules.movement.speed * 0.5, 3);
     const duel = scene();
     trainingCommand(duel.state, { t: "fillEnergy" });
     expect(duel.a.energy).toBeLessThan(rules.energy.max);
@@ -1872,7 +1875,7 @@ describe("training mode", () => {
     const ev = s.run(1);
     expect(of(ev, "slam")).toHaveLength(0);
     expect(s.b.hp).toBeCloseTo(s.b.maxHp - ebb.onHit.damage * 2, 6);
-    expect(Math.abs(s.b.z - 10 - (ebb.onHit.knockback.distance * 1.5) / pyra.stats.weight)).toBeLessThan(0.15);
+    expect(Math.abs(s.b.z - 10 - (ebb.onHit.knockback.distance * 1.5))).toBeLessThan(0.15);
   });
 
   it("the range's slam stun tuning scales the stun of a slam", () => {
@@ -1971,7 +1974,7 @@ describe("Gochu", () => {
     // Faster while veiled.
     s.inputs[0].move = { x: 0, z: -1 };
     s.run(0.4);
-    expect(Math.abs(s.a.vz)).toBeCloseTo(gochu.stats.moveSpeed * defaultTuning.moveSpeed * steam.moveMultiplier, 1);
+    expect(Math.abs(s.a.vz)).toBeCloseTo(rules.movement.speed * steam.moveMultiplier, 1);
     s.inputs[0].move = { x: 0, z: 0 };
 
     // Close enough, the enemy makes it out.
@@ -2341,7 +2344,7 @@ describe("Quill", () => {
     s.press(0, "secondary", -6, 2);
     s.run(1);
     expect(s.b.hp).toBe(s.b.maxHp - longQuill.onHit.damage);
-    expect(s.b.z).toBeCloseTo(2 + longQuill.onHit.knockback!.distance / grakk.stats.weight, 1);
+    expect(s.b.z).toBeCloseTo(2 + longQuill.onHit.knockback!.distance, 1);
     expect(hasStatus(s.b, "stun")).toBe(false);
 
     // Into the concrete wall beside the middle.
@@ -2525,7 +2528,7 @@ describe("Quill", () => {
     expect(of(ev, "rollGo")).toHaveLength(1);
     expect(of(ev, "rollHit")[0]?.target).toBe(s.b.id);
     expect(s.b.hp).toBe(s.b.maxHp - tumble.onHit.damage);
-    expect(s.b.z).toBeCloseTo(-1.5 + tumble.onHit.knockback!.distance / grakk.stats.weight, 0);
+    expect(s.b.z).toBeCloseTo(-1.5 + tumble.onHit.knockback!.distance, 0);
     // The roll ended on the hit, and the guard went with it.
     expect(s.a.roll).toBeNull();
     expect(hasStatus(s.a, "guard")).toBe(false);
@@ -2647,7 +2650,7 @@ describe("Quill", () => {
     expect(of(ev, "projectileSpawn")).toHaveLength(burst.fan!.count);
     expect(of(ev, "damage").filter((e) => e.target === s.b.id)).toHaveLength(1);
     expect(s.b.hp).toBe(s.b.maxHp - burst.onHit.damage);
-    expect(s.b.z).toBeCloseTo(-2.5 + burst.onHit.knockback!.distance / grakk.stats.weight, 0);
+    expect(s.b.z).toBeCloseTo(-2.5 + burst.onHit.knockback!.distance, 0);
     expect(s.a.energy).toBeLessThan(rules.energy.max);
   });
 

@@ -113,7 +113,7 @@ What makes Battlerite feel the way it does, from Stunlock patch notes, the offic
 | Battlerite | Here |
 |---|---|
 | WASD movement independent of aim; the champion faces the cursor; near-instant acceleration ("all movement has to feel responsive") | Same model, a little more weight: **acceleration and deceleration 150 ms** (playtested; 40–60 ms felt weightless). A full reversal takes as long as a start. The same speed in every direction. |
-| Base speed 3.4–4.2 units/s; a ranged basic attack reaches 7.2–8.5 units, i.e. **≈2.1 s of walking** | **About 6 m/s** (playtested): 5.5 for the slowest champions, 6.5 for the fastest. Fire Bolt reaches 13 m: **≈2.1 s of walking**. Same proportions, different unit. |
+| Base speed 3.4–4.2 units/s; a ranged basic attack reaches 7.2–8.5 units, i.e. **≈2.1 s of walking** | **6.6 m/s, the same for every champion** (playtested; [ADR 0022](adr/0022-no-speed-or-weight-stats.md)). Fire Bolt reaches 13 m: **≈2 s of walking**. Same proportions, different unit. |
 | **Every attack has a wind-up**: melee M1 ≈0.35 s, ranged M1 0.07–0.45 s, M2 ≈0.55 s. You keep moving while winding up, slower (melee M1 80%, ranged M1 20–60%). This is the "fighting game" rhythm. | Every attack has a wind-up with a ground telegraph and a cast bar: Fire Bolt 0.3 s at 55% speed, Cleave 0.28 s at 80%, heavier abilities 0.25–0.6 s at 40–60%. Aim stays free during the wind-up. |
 | Basic projectiles fly at ≈5× walking speed (16–20 units/s), nukes 6–9× | Deliberately slower, for readability (playtested): Fire Bolt 19.3 m/s (3.2×), Fireball 14.5 m/s, Axe Throw 18 m/s. |
 | Space ability: ≈0.1 s cast, ≈8.5 s cooldown, 0.3–0.95 s air time | Blink (instant, 7 s), Leap (0.55 s air, 7 s). |
@@ -178,7 +178,7 @@ As in Battlerite, a button can have an **EX version**: an enhanced or changed ve
 | Ground zone | Side Scuttle trail, Crab Ramen broth | Lingering floor puddle that ticks damage, burn, and slow on enemies standing inside (airborne/leaping units ignore it). |
 | Firewall | Firewall | `kind: "firewall"`: a stripe across the aim (`halfLength`, `halfWidth`, `duration`) that blocks nothing. Enemies in it take `onTick` on their own clock (`fireTick`, beside any zone). Its owner's shots that cross it from one side to the other are **kindled** once (`ProjectileSpec.kindled`: a hitbox and an onHit in place of their own; a kindled shot splits into kindled shards); its owner's companion that touches it is **charged** for the rest of its time out (`CompanionDef.charged`: a sentry's interval and shot). Telegraph: the stripe, filling from one end |
 | Fault line | Fault Line | `kind: "faultLine"`: a shock `range` long from in front of the caster along the aim; everyone within `hitHalfWidth` of the line takes `onHit`, thrown straight out from the line to the side they stand on. `opensAfter` later a **furrow** (obstacle kind `furrow`, `opens` counting down) opens on the line for `furrow.duration`: solid to bodies (walking, dashing, rolling, a slam), not to shots or sight (`geometry.blocker` skips it unless asked about walking), passed over by what leaps or flies; it cannot be broken. Opening, it sets what stands in its line beside it. Telegraph: the line and an arrow out to each side |
-| Throw over the caster | Pinch Toss | `knockback.over`: the target is thrown toward the caster, through it (`Forced.through`: neither stops nor pushes the other), to land `over` meters behind it, as a carry (weight and floor do not change it). Anything solid on the way is a slam |
+| Throw over the caster | Pinch Toss | `knockback.over`: the target is thrown toward the caster, through it (`Forced.through`: neither stops nor pushes the other), to land `over` meters behind it, as a carry (light, adrift and the floor do not change it). Anything solid on the way is a slam |
 | Nova that turns shots | Repulse | `NovaAbility.deflect`: for `duration` after the blast, enemy shots that come within `radius` of the caster are turned away from it (reflected outward, still theirs) |
 | Leap that throws | (no champion right now) | A leap (`kind: "leap"`) whose landing carries a knockback: everyone in the circle is thrown straight away from where it came down. Data on the leap kind, not a kind of its own. Was Quill's Back Drop. |
 | Fan / ring of projectiles | Quill Spray, Quillburst | `fan` on a projectile ability: several shots from one press, a fixed angle apart, one of them along the aim. A fan is a shotgun: the closer the target, the more of it lands, and the damage is what landed. A fan that goes all the way round is a ring; with `onePerTarget` a unit is hit by one shot of the volley at most (the rest fly through it) and is thrown straight away from where the volley was fired. Telegraph: one line per shot. A projectile's `visual.shape` says how it is drawn: Quill's are quills, pointing the way they fly. Every fan is one salvo for `OnHit.barbs`: a whole spray leaves one quill a target. `companionEcho` on a projectile ability: the caster's companion, if it lies as cover, fires a volley of its own from there at the same moment (the Hoglet's ring of 8 with Quillburst). |
@@ -211,7 +211,7 @@ Every timed condition a unit can be under is a **status**, defined once in `pack
 | `fear` | FEAR (4) | control | longest | **Walks away from the champion that put it on**, at its own speed, facing where it goes; no abilities, no basic attack, no aiming. With nobody to run from it stands. Champions only | Eyespots |
 | `burn` | BURN (1) | debuff | most | `amount` damage per second in 0.5 s ticks; does not reveal a veil | Fireball, Gochu's sauce and broth, hot stone |
 | `revealed` | REVEAL (2) | debuff | longest | Seen through the fog and through a veil | Hound |
-| `light` | LIGHT ×N (2) | debuff | replace (a hit adds `OnHit.light` stacks, up to its `maxStacks`) | Moonlight (`amount` = stacks): every stack takes `rules.displacement.lightPerStack` (10%) off its weight for **anybody's** shove, tug or drag. Drawn by hand: motes circling the head | Moonshard |
+| `light` | LIGHT ×N (2) | debuff | replace (a hit adds `OnHit.light` stacks, up to its `maxStacks`) | Moonlight (`amount` = stacks): every stack carries **anybody's** shove, tug or drag `rules.displacement.lightPerStack` (15%) of its distance further. Drawn by hand: motes circling the head | Moonshard |
 | `quills` | QUILL ×N (2) | debuff | replace (a hit adds `OnHit.barbs` stacks, up to the champion's `barbs.maxStacks`; another champion's are replaced) | Quills stuck in the unit (`amount` = stacks), drawn as quills standing out of the body. The next **slam** the same champion causes (its shove, its companion's, its crate's) drives them all in: per stack more slam damage and more stun (`Champion.barbs`), and they are spent | Every hit of Quill's |
 | `blind` | BLIND (3) | debuff | replace | Its own eyes see no further than `amount` meters: beyond that the fog hides everything from it, line of sight or not. Its team's other eyes (its companion, an ally) see as ever, and what is `revealed` or has just hit or been hit is still seen | Flit (the puff where she was), Pepper Ambush |
 | `weaken` | WEAK (3) | debuff | strongest | Its **direct hits** take `amount` (a fraction) less off, on whatever they land. A burn, a zone or a slam it already caused is not changed | Wingbeat |
@@ -274,10 +274,10 @@ Each champion has a **unique companion** (more per champion later), on **R** (an
 | **Hoglet** | Quill | 60 | Runs to a point (max 9 m) and curls up there for 5 s as **spiked cover**: blocks movement and enemy projectiles, and a body thrown into it is a slam that hurts **15 more** (like a spiked wall). cd 6 s | A wall where there is none: a Long Quill, a Tumble or the Quillburst drives the enemy into it. **Tumbled into, it goes off as a spiked ball**: 8 m straight at 24 m/s (faster than the roll behind it), 14 dmg + knockback 3.5 m (slam: stun 1 s) + a quill to everyone it runs over, then lies for the cover time it had left. **With the Quillburst it fires a ring of its own**: 8 quills, 8 m, 14 dmg + knockback 3.5 m (slam: stun 1 s), a second centre for the ultimate |
 | **Kimchi Jar** | Gochu | 65 | Curls for 0.3 s, then rolls up to 12 m bouncing off walls up to twice: 14 dmg + knockback 3 m; then stands as solid cover for 4 s (blocks movement, enemy projectiles, and triggers slams). cd 6 s | Rolled at an enemy with a wall behind them it is a slam, and where it stops it is cover to duck behind after a Side Scuttle. **Broken by his side it spills**: his Tteokbokki through it, or a body his Pinch Toss throws into it, leaves brine (r 2.5 m, 3 s: burn 3/s + slow 30%) where it stood; broken by enemy damage, nothing |
 
-| **Ticker** | Tally | 30 | A wind-up mine. **Thrown** to a point (max 9 m; it flies there over anything, in under half a second), it **lies for 0.5 s** in plain sight, its reach drawn on the ground. Then it is awake for **3 s**: it runs (6.5 m/s: as fast as the fastest champions walk) at the nearest enemy champion that is, or comes, within **3 m** of it, and does not let go of the one it picked. It **blows up when it touches an enemy, or when the 3 s are over**, wherever it is: r 2.2 m, 12 dmg + knockback 3 m away from it (slam), to enemies only. Killed first (30 HP), it does not blow up, and the usual 15 s apply. cd 6 s | **Her bullets knock it on**: a bullet of the Six-Shooter sends it 1.5 m along the shot, a Drumfire slug 2.5 m, the Fanfire once for the whole blast, and the shot flies on; a drum walks it 9 m to where she wants it. This does not wake it: one still lying goes on lying where it stops. **The Kickback kicks it** 6 m at 22 m/s, awake, and it goes off on the first enemy in its way. **The Longshot sets it off** at once, asleep or awake, and flies on through the blast |
+| **Ticker** | Tally | 30 | A wind-up mine. **Thrown** to a point (max 9 m; it flies there over anything, in under half a second), it **lies for 0.5 s** in plain sight, its reach drawn on the ground. Then it is awake for **3 s**: it runs (6.5 m/s: a little under a champion's walk) at the nearest enemy champion that is, or comes, within **3 m** of it, and does not let go of the one it picked. It **blows up when it touches an enemy, or when the 3 s are over**, wherever it is: r 2.2 m, 12 dmg + knockback 3 m away from it (slam), to enemies only. Killed first (30 HP), it does not blow up, and the usual 15 s apply. cd 6 s | **Her bullets knock it on**: a bullet of the Six-Shooter sends it 1.5 m along the shot, a Drumfire slug 2.5 m, the Fanfire once for the whole blast, and the shot flies on; a drum walks it 9 m to where she wants it. This does not wake it: one still lying goes on lying where it stops. **The Kickback kicks it** 6 m at 22 m/s, awake, and it goes off on the first enemy in its way. **The Longshot sets it off** at once, asleep or awake, and flies on through the blast |
 | **Lantern Moth**, flies | Hush | 40 | Flies to a point (max 10 m) and **hangs there for 6 s**. Its light, r 3.5 m: Hush and her ally inside get `regen` at its strength, put on again every 0.5 s for 0.75 s, so stepping out ends it at once. The light starts at **3/s** and **every Mothdust that passes through it feeds it**: +1/s (up to 7/s) and +5 HP. No attack. cd 6 s | The only companion that heals, and the only one that is healed. **Her dust feeds it on its way to the enemy**, a Swarm through it feeds it with every dust, Vigil's ticks feed it, and **Wingbeat blows it 5 m on** after a retreating ally. Every heal it gives is held back by the heal cap |
 
-The Ticker is the one companion that is not something to slam into or to knock a ball off: it is a second shove, set down ahead of time and then moved or set off by her guns. What keeps it fair is the half second it lies: **whoever walks away at once is out of its reach when it wakes** (`content.test.ts` holds the reach to what a champion walks in the arming time), and a bullet that knocks it on does not cut that half second short. Two things do: the Kickback (0.2 s of wind-up, with the cone drawn) and the Longshot (0.8 s, with a line across the arena): each is announced longer than a mine thrown on top of somebody would be. At 6.5 m/s it catches nobody who simply walks: it gains about half a meter a second on the slower champions and nothing on the fastest, so by itself it makes its prey keep walking until the fuse is out, and the blast at the end reaches whoever did not get more than its radius away. It was 7.5 m/s and 16 damage at first; a playtest found it running people down too surely.
+The Ticker is the one companion that is not something to slam into or to knock a ball off: it is a second shove, set down ahead of time and then moved or set off by her guns. What keeps it fair is the half second it lies: **whoever walks away at once is out of its reach when it wakes** (`content.test.ts` holds the reach to what a champion walks in the arming time), and a bullet that knocks it on does not cut that half second short. Two things do: the Kickback (0.2 s of wind-up, with the cone drawn) and the Longshot (0.8 s, with a line across the arena): each is announced longer than a mine thrown on top of somebody would be. At 6.5 m/s, a little under a champion's 6.6, it catches nobody who simply walks, so by itself it makes its prey keep walking until the fuse is out, and the blast at the end reaches whoever did not get more than its radius away. It was 7.5 m/s and 16 damage at first; a playtest found it running people down too surely.
 
 **Audit of the companions against their kits** (1 December 2026, with the E drafts of §3 counted). The rule is that at least two of a champion's other buttons do something *with* the companion: a mechanic in the data that reads it (`throughCompanion`, `companionPush`, `launchCompanion`, `kicksCompanion`, `blowsCompanion`, `feedsCompanion`, the Quillburst's echo), not a combo that any root or any wall would give. Counted that way:
 
@@ -363,7 +363,7 @@ Rules that keep it fair:
 
 - **A kit can move an enemy** at least once (a knockback or a pull, its own or its companion's), and every kit has an answer: a mobility skill on Space and a defensive skill on Q (§3). `content.test.ts` checks the first half (an EX version counts) and names the exceptions with their reason. There is none now: Grakk, who lost Shield Bash when the kits went to six buttons, shoves with his EX, the Felling Axe. Whether a shove that always costs energy is enough for him is an open question (§8).
 - Knockbacks are telegraphed like every other attack: a wind-up, a cone, line or circle on the ground, a sound. `content.test.ts` enforces it: a charge has a wind-up, a rolling companion curls up first, and the only shove allowed without warning is a short one (3 m at most) on the defensive Q.
-- `weight` divides the distance: Grakk (1.2) flies 17% less than the number on the ability, Pyra (0.9) 11% further. `unstoppable` ignores knockback and pull entirely.
+- There is no weight ([ADR 0022](adr/0022-no-speed-or-weight-stats.md)): a shove moves every champion the distance on the ability; only Lune's `light` and `adrift` and the floor change it. `unstoppable` ignores knockback and pull entirely.
 - Forced movement cancels a cast in progress, so a shove is also an interrupt.
 - Typical distance is 3–5 m: enough to reach a wall that was within reach, not enough to cross the arena.
 - Arenas are built for it: something to be pushed into should be within about 6 m of any spot where fights happen.
@@ -509,9 +509,9 @@ A champion is **four core stats plus a kit**. Data lives in `packages/content/sr
 | Stat | Meaning | Reference range |
 |---|---|---|
 | `hp` | Health pool | 170 squishy · 195 average · 220 tank |
-| `moveSpeed` | Top speed, m/s (the arena is 36 m across) | about 6; 5.5 slowest · 6.5 fastest (tested) |
 | `radius` | Collision and hit radius | 0.7 m |
-| `weight` | Divides knockback distance (§2.3) | 0.9 light · 1 normal · 1.2 heavy; allowed 0.8–1.3 |
+
+Every champion runs at `rules.movement.speed` (**6.6 m/s**; the arena is 36 m across) and is shoved the distance on the ability: speed and weight are not stats ([ADR 0022](adr/0022-no-speed-or-weight-stats.md)). A champion's mobility is its buttons, which the enemy sees and can play around.
 
 Every kit fills the same **seven slots**, and a slot means the same thing on every champion, so a player who knows one champion knows where the escape and the answer are on all of them, and an opponent knows what to expect. These are strong defaults ("almost always"), not laws: break one only when the kit still has an escape, a defensive answer and a way to move an enemy.
 
@@ -662,7 +662,7 @@ Statuses all of this needs: `light` and `adrift` for Lune; everything else uses 
 
 ### Pyra — Fire Mage, ranged
 
-HP 170 · speed 6.0 m/s · weight 0.9 (light: shoved 11% further). Kites, applies burn, punishes bad positioning.
+HP 170. Kites, applies burn, punishes bad positioning.
 
 | Slot | Ability | Behaviour | Starting values |
 |---|---|---|---|
@@ -679,7 +679,7 @@ Her only stun is the Meteor's now (Ring of Fire, a second delayed blast on E, wa
 
 ### Grakk — Warrior, melee
 
-HP 212 · speed 6.1 m/s · weight 1.2 (heavy: shoved 17% less). Was 220 HP and 6.4 m/s: the toughest-but-one and the fastest-but-one at once broke the "tougher is slower" rule, and bots won 85–90% of Grakk–Gochu games. Second pass (November 2026): HP 220 → 212, Counter stun 1 → 0.75 s, empowered Cleave 26 → 24; his bot average went from 64% to about 50% (100 matches a pairing: 42% against Pyra, 33% against Cairn, 53% against Lune, 74% against Gochu). Third pass (November 2026): Cleave narrowed to a chop (±60° → ±25°, 2.9 → 3.2 m) and the Harpoon replaced by Axe Throw (12 dmg + fading slow 40% over 1.5 s; no pull). A first try at 16 dmg + 50% over 2 s took his bot average from about 51% to 57% (40 matches a pairing); at the final numbers, 100 matches a pairing: 42% against Pyra, 31% against Cairn, 50% against Lune, 87% against Gochu, 49% against Quill. Bots aim the narrow cone almost perfectly, so its cost shows in human play, not in this table. Fourth pass (November 2026, six buttons): Shield Bash (E), his only shove and one of his two stuns, was cut; Axe Throw stays on RMB. No base button of his shoves: his control is the Hound's pin, the Counter's stun and three slows, and his shove is the Felling Axe, the EX version of the Axe Throw (a quarter of the bar). Closes distance, slows, doesn't let go.
+HP 212. Was 220 HP and 6.4 m/s (when speed was still a stat, before ADR 0022): the toughest-but-one and the fastest-but-one at once broke the "tougher is slower" rule, and bots won 85–90% of Grakk–Gochu games. Second pass (November 2026): HP 220 → 212, Counter stun 1 → 0.75 s, empowered Cleave 26 → 24; his bot average went from 64% to about 50% (100 matches a pairing: 42% against Pyra, 33% against Cairn, 53% against Lune, 74% against Gochu). Third pass (November 2026): Cleave narrowed to a chop (±60° → ±25°, 2.9 → 3.2 m) and the Harpoon replaced by Axe Throw (12 dmg + fading slow 40% over 1.5 s; no pull). A first try at 16 dmg + 50% over 2 s took his bot average from about 51% to 57% (40 matches a pairing); at the final numbers, 100 matches a pairing: 42% against Pyra, 31% against Cairn, 50% against Lune, 87% against Gochu, 49% against Quill. Bots aim the narrow cone almost perfectly, so its cost shows in human play, not in this table. Fourth pass (November 2026, six buttons): Shield Bash (E), his only shove and one of his two stuns, was cut; Axe Throw stays on RMB. No base button of his shoves: his control is the Hound's pin, the Counter's stun and three slows, and his shove is the Felling Axe, the EX version of the Axe Throw (a quarter of the bar). Closes distance, slows, doesn't let go.
 
 | Slot | Ability | Behaviour | Starting values |
 |---|---|---|---|
@@ -694,7 +694,7 @@ HP 212 · speed 6.1 m/s · weight 1.2 (heavy: shoved 17% less). Was 220 HP and 6
 
 ### Cairn — Mason, melee
 
-HP 240 · speed 5.9 m/s · weight 1.25 (the heaviest: shoved 20% less). Rebuilds the arena to suit him and drives the enemy into it: with every wall of the arena fixed, he is the one who changes its geometry. The toughest and the slowest; no stun of his own: his damage is in his maul and in slams.
+HP 240. Rebuilds the arena to suit him and drives the enemy into it: with every wall of the arena fixed, he is the one who changes its geometry. The toughest; no stun of his own: his damage is in his maul and in slams.
 
 | Slot | Ability | Behaviour | Starting values |
 |---|---|---|---|
@@ -709,15 +709,15 @@ HP 240 · speed 5.9 m/s · weight 1.25 (the heaviest: shoved 20% less). Rebuilds
 
 ### Lune — Moon priestess, manipulator
 
-HP 170 · speed 6.5 m/s · weight 0.85 (the lightest: shoved 18% further). One sentence: **she decides which way things fall: her shards make the enemy light, her wave throws them, Adrift leaves them hanging, her Moon draws them in, and her Collapse throws everything out at once.** Every button is a pull or a push, and every one changes what another does ([ADR 0021](adr/0021-e-is-control.md); rebuilt on 1 December 2026, at the owner's call that her old buttons did not fit together).
+HP 170. One sentence: **she decides which way things fall: her shards make the enemy light, her wave throws them, Adrift leaves them hanging, her Moon draws them in, and her Collapse throws everything out at once.** Every button is a pull or a push, and every one changes what another does ([ADR 0021](adr/0021-e-is-control.md); rebuilt on 1 December 2026, at the owner's call that her old buttons did not fit together).
 
 What she was before: moon marks that the next blow spent for damage, a Gravity Well that swallowed shots and moved nobody, a Flight, and a Maelstrom that paid off in a silence. Each was "lunar" on its own and none changed another. The marks and their mechanism are gone; the Flight and the Gravity Well stay in the game as kinds without a champion (tested on lent specs, `packages/sim/src/testKinds.ts`).
 
-Weak to whoever gets past Repulse and stays on her: she is the lightest in the roster, her damage is low, and every throw of hers needs a wall, a Moon or a Collapse to land in.
+Weak to whoever gets past Repulse and stays on her: her health and her damage are low, and every throw of hers needs a wall, a Moon or a Collapse to land in.
 
 | Slot | Ability | Behaviour | Starting values |
 |---|---|---|---|
-| LMB | Moonshard | Projectile volley, leaves light | Wind-up 0.2 s (move ×0.65, also while the volley is out), then **3 shards 0.08 s apart**, each aimed at the cursor as it is then: 26 m/s, range 11 m, 3 dmg + fading snare 25% over 0.5 s + **a stack of `light`** (up to 3, 3 s): each stack takes 10% off the target's weight for **anybody's** shove, tug or drag. A stun, a shove or her own cancel cuts the volley short |
+| LMB | Moonshard | Projectile volley, leaves light | Wind-up 0.2 s (move ×0.65, also while the volley is out), then **3 shards 0.08 s apart**, each aimed at the cursor as it is then: 26 m/s, range 11 m, 3 dmg + fading snare 25% over 0.5 s + **a stack of `light`** (up to 3, 3 s): each stack carries **anybody's** shove, tug or drag 15% of its distance further (it took 10% off the target's weight while there was one). A stun, a shove or her own cancel cuts the volley short |
 | RMB | Ebb | Shove shot | Wind-up 0.35 s (move ×0.5), heavy, 19 m/s, range 12 m, hitbox r 0.5 m, **14 dmg** (was 8, with up to 12 more from the marks) + knockback 3 m along its flight (slam). A crate in its way is sent on at 16 m/s. cd 5.5 s |
 | Shift + RMB | **Undertow** (EX Ebb) | Shot that pulls | 25 energy. The same wave, the knockback turned round: dragged 3 m back toward her, never past her. Into the Moon, under the Collapse |
 | Space | Drift | Glide, unstoppable | 2.5–6 m in 0.32 s, slipping past champions; **unstoppable for 0.55 s** (no shove, pull, drag or control takes hold). **Through her Moon's pull she is carried 4 m further**, once. cd 7 s |
@@ -726,7 +726,7 @@ Weak to whoever gets past Repulse and stays on her: she is the lightest in the r
 | R | Moon | Companion command | See §2.1. **Her shots that pass through its pull curve toward its middle** (90° a second): round cover, at what it holds |
 | X | Collapse | Delayed AoE, in then out | 100 energy, wind-up 0.3 s, max range 11 m, r 3.5 m; for 0.9 s enemies inside are dragged to the middle at 4.5 m/s (faster when light or adrift), then **24 dmg + knockback 4 m out from the middle; slam: stun 1 s** |
 
-**One cap on the multipliers**: `light` and `adrift` together carry a shove at most ×1.5 of its distance (`rules.displacement.cap`), so a 3 m Ebb on a fully lit, adrift target is 4.5 m over their weight, not 6.4 m. The Ram's carry is not changed by them (it carries, it does not shove). `shoveOutcome` (`preview.ts`) forecasts with the same factor, so bots see the slams light makes.
+**One cap on the multipliers**: `light` and `adrift` together carry a shove at most ×1.5 of its distance (`rules.displacement.cap`), so a 3 m Ebb on a fully lit, adrift target is 4.5 m, not 6.5 m. The Ram's carry is not changed by them (it carries, it does not shove). `shoveOutcome` (`preview.ts`) forecasts with the same factor, so bots see the slams light makes.
 
 Cairn's Maul was a melee cone (range 3 m, ±55°) until November 2026. It became a blow into the ground so that the Boulder is something to play with after it stops: sent out, it is a second projectile waiting where it lies. Same damage, wind-up and cooldown; the circle covers about what the arc did. The bot knocks the Boulder on only when it happens to lie between it and the enemy (it then stands still for the blow, so that the Boulder goes straight); what a person does with it is the open question (§8).
 
@@ -734,7 +734,7 @@ Changed from the first concept sheets to fit the game as it is now: Cairn is a m
 
 ### Gochu — Crab infiltrator, melee skirmisher
 
-HP 190 · speed 6.5 m/s · weight 0.9 (light). A small, wiry crab who stands upright on two legs and has four arms (one big claw, one dainty claw, a thin lower pair); a runaway from a pot of chili ramen. One sentence: **burns from range, vanishes, strikes from the steam and slips away sideways.**
+HP 190. A small, wiry crab who stands upright on two legs and has four arms (one big claw, one dainty claw, a thin lower pair); a runaway from a pot of chili ramen. One sentence: **burns from range, vanishes, strikes from the steam and slips away sideways.**
 
 | Slot | Ability | Behaviour | Starting values |
 |---|---|---|---|
@@ -743,7 +743,7 @@ HP 190 · speed 6.5 m/s · weight 0.9 (light). A small, wiry crab who stands upr
 | Space | Side Scuttle | Scurry dash | 2.5–6.5 m in 0.28 s, slips through champions, leaves 3 chili-sauce zones (r 1.5 m, 3 s: 5 dmg + burn 3/s + slow 25% every 0.5 s), cd 5.5 s |
 | Q | Broth Steam | Veil (stealth) | Instant. A steam cloud where it starts; unseen by enemies for 2.2 s unless one is within 2.5 m (they see a shimmer), move ×1.25, empowers the next Sear Claw for 3 s. Starting any other ability, a direct hit, a slam or a flying crate ends it (burns and zones do not), and with it the unspent ambush: only Sear Claw spends it. cd 9 s |
 | Shift + Q | **Crab Ambush** (EX Broth Steam) | Veil, ambush that throws | 25 energy. The same veil; the Sear Claw out of it is the lunge that was Spicy Crab: 18 dmg + knockback 4 m, **slam: stun 1 s** (+10 dmg, the Kimchi Jar counts as a wall). Less damage than the plain ambush unless it ends in something solid |
-| E | **Pinch Toss** | Cone, throws over him | Wind-up 0.3 s (move ×0.6), the cone and the way over him drawn. Range 2.4 m, ±40°: 14 dmg, and the enemy is **thrown over him to 2.5 m behind him**, whatever its weight (a throw, not a shove); anything solid on the way is a **slam: stun 1 s, +10 dmg** (the Kimchi Jar counts, and breaks into brine). cd 7 s (12 dmg on 8 s before the batch of 1 December 2026). After a Side Scuttle through an enemy, the wall behind him is theirs |
+| E | **Pinch Toss** | Cone, throws over him | Wind-up 0.3 s (move ×0.6), the cone and the way over him drawn. Range 2.4 m, ±40°: 14 dmg, and the enemy is **thrown over him to 2.5 m behind him**, whatever its light or adrift (a throw, not a shove); anything solid on the way is a **slam: stun 1 s, +10 dmg** (the Kimchi Jar counts, and breaks into brine). cd 7 s (12 dmg on 8 s before the batch of 1 December 2026). After a Side Scuttle through an enemy, the wall behind him is theirs |
 | R | Kimchi Jar | Companion command | See §2.1 |
 | X | Crab Ramen | Delayed AoE + zone | 100 energy, wind-up 0.3 s, max range 11 m, r 3.4 m, delay 0.8 s, 28 dmg + burn 5/s, leaves 3.5 s broth zone (6 dmg + burn 4/s + slow 35% every 0.5 s) |
 
@@ -761,9 +761,9 @@ Stealth rules: the veil is part of fog of war (ADR 0006). `visibleTo` hides a ve
 
 ### Quill — Porcupine bruiser, close range
 
-HP 205 · speed 6.0 m/s · weight 1.0. An upright porcupine with a crown of bone quills tipped with venom magenta. One sentence: **backs into the enemy: at arm's length his quills land whole, a long quill nails them to whatever is behind them, and a hit in his back takes half and is answered.** The reference is Dota's Bristleback and the animal itself (a porcupine attacks by running backwards into what threatens it).
+HP 205. An upright porcupine with a crown of bone quills tipped with venom magenta. One sentence: **backs into the enemy: at arm's length his quills land whole, a long quill nails them to whatever is behind them, and a hit in his back takes half and is answered.** The reference is Dota's Bristleback and the animal itself (a porcupine attacks by running backwards into what threatens it).
 
-His reach is a shotgun's: more than a melee swing, far less than a ranged champion's. He is the roster's defensive champion, with two buttons that cut damage (§3 "Character design guide"), and his defence has a stated hole: **it reduces damage and nothing else.** A shove throws him as far as anyone (weight 1.0) into the same walls, a ground strike comes from below his quills, and a ranged champion who keeps away takes one quill in five.
+His reach is a shotgun's: more than a melee swing, far less than a ranged champion's. He is the roster's defensive champion, with two buttons that cut damage (§3 "Character design guide"), and his defence has a stated hole: **it reduces damage and nothing else.** A shove throws him as far as anyone into the same walls, a ground strike comes from below his quills, and a ranged champion who keeps away takes one quill in five.
 
 | Slot | Ability | Behaviour | Starting values |
 |---|---|---|---|
@@ -802,7 +802,7 @@ Combos the kit is built around:
 
 ### Tally — Clockwork sheriff, ranged
 
-HP 180 · speed 6.0 m/s · weight 0.95. A wind-up automaton in the shape of a woman, built around the drum of a revolver: a wide patina hat, a brass body, six chambers round her waist that are lit while they hold a round, a key turning in her back. One sentence: **counts to six: from afar she has the rifle, up close she blasts the enemy into the wall behind them and is thrown the other way, a rifle shot's length from a stunned target.** The references are Battlerite's Jade (the rhythm of a burst and a reload, the long wind-up of a rifle everyone sees, an explosion to leave by) and the gunslingers of other games: a roll or a dash that reloads (Overwatch's Cassidy, League's Graves), a drum emptied at once, a charge that is set and then shot or kicked off.
+HP 180. A wind-up automaton in the shape of a woman, built around the drum of a revolver: a wide patina hat, a brass body, six chambers round her waist that are lit while they hold a round, a key turning in her back. One sentence: **counts to six: from afar she has the rifle, up close she blasts the enemy into the wall behind them and is thrown the other way, a rifle shot's length from a stunned target.** The references are Battlerite's Jade (the rhythm of a burst and a reload, the long wind-up of a rifle everyone sees, an explosion to leave by) and the gunslingers of other games: a roll or a dash that reloads (Overwatch's Cassidy, League's Graves), a drum emptied at once, a charge that is set and then shot or kicked off.
 
 Since November 2026, a first draft, changed once after the owner's first playtest; no bot batch yet (§8).
 
@@ -851,7 +851,7 @@ Art, as it stands. **Her design is her portrait** (`assets/art/portraits/tally.w
 
 ### Hush — Moth of the lantern, support
 
-**A first draft in the game since 30 November 2026** (`packages/content/src/champions/hush.ts`, `packages/sim/src/hush.test.ts`): the eighth champion, the starting values below, a placeholder model and line icons; no playtest and no bot batch yet (§8). HP 180 · speed 6.2 m/s · weight 0.9. One sentence: **puts to sleep whoever presses, and keeps her ally on their feet.**
+**A first draft in the game since 30 November 2026** (`packages/content/src/champions/hush.ts`, `packages/sim/src/hush.test.ts`): the eighth champion, the starting values below, a placeholder model and line icons; no playtest and no bot batch yet (§8). HP 180. One sentence: **puts to sleep whoever presses, and keeps her ally on their feet.**
 
 Why this kit. Two holes in the roster that a seventh fighter would not fill:
 
@@ -884,7 +884,7 @@ Decisions behind the numbers:
 - **Sleep is on a telegraphed button only.** 0.9 s of a filling circle at 10 m: whoever watches the ground walks out. It lasts 1.8 s and breaks on any damage, so its strength depends on the ally's discipline: a Pyra next to her wakes the sleeper with a burn tick. That is the 2v2 decision the kit brings: hit the sleeper now, or set up the shove that comes after.
 - **Weaken, not a shield, on the defence.** A shield on top of the regen would be a second heal; a cut to what the enemy's next hits do is an answer to the burst that follows a dive, and it reads over the enemy (WEAK), not over her.
 - **Low damage, on purpose.** 12.7 dmg/s and a 4-damage shove: her kills are made by her ally, or by a slam after a sleep. In a duel her pressure is the lantern: an enemy who does not kill it fights against 40 health more.
-- **Light, not heavy.** At 0.9 she is thrown as far as Pyra: her shove is short (4 m), so a melee champion who gets past Wingbeat has her against a wall.
+- **Her shove is short** (4 m), so a melee champion who gets past Wingbeat has her against a wall.
 
 Combos the kit is built around:
 
@@ -930,7 +930,7 @@ Rules for inventing a champion. How one is drawn (line, palettes, portraits, ico
 - **Build control from the status table** (§2 "Status effects") before inventing a status. Hard control (`stun`, `silence`) on anything but a telegraphed or punishing ability makes a kit oppressive; a fading `slow` is the default on basic attacks. A genuinely new status is a design decision: it must read on the screen: a tag of at most 6 letters with a colour of its own (§2 "Status effects"), and a visual on the model, because another status can take the one slot over the health bar from it.
 - **The companion extends the kit** (§2.1); it never covers the kit's weakness for free. At least two of the champion's other buttons should do something with it (a ball to knock on, a wall to slam into, a lens to shoot through): that is where a kit gets its depth. Count only what the data makes the companion do (a split, a push, a launch, a feed), not a combo that any root or any wall would give; the audit in §2.1 counts every kit that way.
 - **Pick a palette nobody else owns** before any art is made; it also sets the signature `color` in content (telegraphs, VFX, UI).
-- **Stats**: three numbers the player sees: `hp`, `moveSpeed` and `weight`, within the reference ranges above. A champion that is tougher or heavier is slower or shorter-ranged: rank the roster by HP and by speed, and a champion near the top of both (Grakk at 220 HP and 6.4 m/s) needs a reason or a nerf.
+- **Stats**: the one number the player sees is `hp`, within the reference range above; every champion runs as fast and is shoved as far ([ADR 0022](adr/0022-no-speed-or-weight-stats.md)). A tougher champion pays in reach, in its escape (shorter, or on a longer cooldown) or in damage, not in a slower walk.
 - **Every basic attack gives the kit something to do between cooldowns.** If it is weak by design, it should set up the rest of the kit (Lune's marks are spent by her other blows), so the player is never only waiting. No hidden stats (armour, crit, attack speed): the same hit always takes the same number off. Damage reduction exists only as a visible, timed status (`guard`, a bristle stance; §2 "Status effects"), never as a number on the champion.
 
 ### Adding content
@@ -1191,7 +1191,6 @@ tests/           repo-wide guards (architecture rules)
 - Crates are ammunition that runs out (40 HP, no respawn). Four per round is little; Lune's Ebb and Moon use them but no longer depend on them: more crates on the arena, or a crate drop during the round?
 - Cairn's Boulder can be knocked on while it lies (Maul 6 m, Ram 8 m; §2.1), inside the same 4 s of cover. Is 4 s enough to walk to it and use it more than once, or should a push give it time back? Is a shove that comes without the curl-up (announced only by the Maul's 0.32 s or the Ram's 0.22 s, with the path drawn) readable enough next to a wall?
 - 2v2: a Colosseum or a Maelstrom catches two. Should allies' walls block allies?
-- `weight` is per champion (0.85–1.25) and decides who reaches a wall from a shove. Is the spread right, and should `radius` follow it (bigger and heavier, smaller and lighter)?
 - More companions per champion: chosen before the match, or swapped mid-match?
 - 2v2 is in with bots, offline and online (two players against two bots, ADR 0017). Next: online 2v2 between people, 3v3, picking the ally's and the opponents' champions instead of drawing them.
 - Snapshot rate for M2 (the sim ticks at 60 Hz; snapshots can be 20–30 Hz).

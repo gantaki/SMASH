@@ -761,7 +761,8 @@ export interface CompanionDef {
 
 /**
  * The core numbers that define a champion's body. Everything else about a champion is its abilities.
- * Keep this list short: a new stat must be read by the sim and be visible to players.
+ * Keep this list short: a new stat must be read by the sim and be visible to players. Speed and weight are not stats:
+ * every champion runs at rules.movement.speed and is shoved the distance on the ability (ADR 0022).
  */
 /**
  * Quills a champion leaves stuck in its enemies (OnHit.barbs, status `quills`): up to `maxStacks`, each hit refreshing
@@ -778,12 +779,8 @@ export interface BarbsSpec {
 export interface ChampionStats {
   /** Health pool. Reference: squishy 170, average 195, tank 220. */
   hp: number;
-  /** Top speed in m/s. Playtested: about 6 feels right; 5.5 for the slowest champions, 6.5 for the fastest. The arena is 36 m across. */
-  moveSpeed: number;
   /** Collision and hit radius in meters. */
   radius: number;
-  /** Knockback distances are divided by this. 1 = normal, above 1 = heavy. Reference: light 0.9, heavy 1.2. */
-  weight: number;
 }
 
 /** How a bot plays the champion. Ability usage is decided per ability kind in packages/sim/src/bot.ts. */
@@ -1014,6 +1011,11 @@ export interface SuddenDeathConfig {
 }
 
 export interface MovementConfig {
+  /**
+   * Every champion's top speed, m/s: one for the whole roster (ADR 0022), so mobility is a kit's buttons, not a stat.
+   * The arena is 36 m across.
+   */
+  speed: number;
   /** Seconds to reach top speed from standstill. 0 = instant. */
   accelTime: number;
   /** Seconds to stop from top speed. 0 = instant. */
@@ -1071,8 +1073,8 @@ export interface MatchRules {
    */
   slam: { stun: number; damage: number; structureDamage: number; crateImpulse: number };
   /**
-   * How far forced movement carries a unit beyond what its weight says: every stack of `light` (OnHit.light) takes
-   * `lightPerStack` off its weight, and what changes `displacement` (`adrift`) multiplies on top; together never more
+   * How much further than its distance forced movement carries a unit: every stack of `light` (OnHit.light) adds
+   * `lightPerStack` of the distance, and what changes `displacement` (`adrift`) multiplies on top; together never more
    * than `cap` times the distance. It applies to shoves, tugs and drags, not to a charge that carries.
    */
   displacement: { lightPerStack: number; cap: number };
@@ -1213,6 +1215,8 @@ export interface TrainingConfig {
     regenDelay: number;
     /** Strafing dummy: seconds between direction changes. */
     strafeInterval: number;
+    /** Strafing dummy: its walking speed, m/s (slower than a champion, so it can be learned on). */
+    strafeSpeed: number;
     spawn: Vec2Data;
   };
 }

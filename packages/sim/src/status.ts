@@ -56,13 +56,13 @@ export function statFactor(u: Unit, stat: StatusStat): number {
 }
 
 /**
- * How much further than its weight says a shove, a tug or a drag carries the unit (rules.displacement): its `light`
- * stacks take weight off, what changes `displacement` (adrift) multiplies on top, and together never past the cap.
+ * How much further than its distance a shove, a tug or a drag carries the unit (rules.displacement): each `light`
+ * stack adds a share, what changes `displacement` (adrift) multiplies on top, and together never past the cap.
  */
 export function displacementFactor(u: Unit): number {
   const cfg = rules.displacement;
   const stacks = statusOf(u, "light")?.amount ?? 0;
-  const lighter = 1 / Math.max(0.1, 1 - cfg.lightPerStack * stacks);
+  const lighter = 1 + cfg.lightPerStack * stacks;
   return Math.min(cfg.cap, lighter * statFactor(u, "displacement"));
 }
 

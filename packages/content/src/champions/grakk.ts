@@ -10,7 +10,7 @@ export const grakk: Champion = {
   role: "Warrior · melee",
   blurb: "Closes the gap with a leap, cuts you down with a thrown axe and doesn't let go: counters a hit, sends his hound after a runner. High health.",
   playable: true,
-  stats: { hp: 212, moveSpeed: 6.1, radius: 0.7, weight: 1.2 },
+  stats: { hp: 212, radius: 0.7 },
   color: GOLD,
   particles: ["#ffe073", "#d9730d"],
   companion: hound,

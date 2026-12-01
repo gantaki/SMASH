@@ -13,7 +13,7 @@ export const pyra: Champion = {
   role: "Fire mage · ranged",
   blurb: "Keeps her distance and sets foes alight: bolts that slow, fireballs that burn, a wall of fire to shoot through. Blinks out of reach. Low health.",
   playable: true,
-  stats: { hp: 170, moveSpeed: 6, radius: 0.7, weight: 0.9 },
+  stats: { hp: 170, radius: 0.7 },
   color: FIRE,
   particles: ["#ff9e33", "#cc2405"],
   companion: wisp,

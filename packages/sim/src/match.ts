@@ -70,7 +70,8 @@ function dummyInput(state: MatchState, u: ChampionUnit): PlayerInput {
     t.dummyTime = training.dummy.strafeInterval;
     t.dummyDir = t.dummyDir === 1 ? -1 : 1;
   }
-  input.move = { x: t.dummyDir, z: 0 };
+  // A move shorter than 1 walks slower: the dummy keeps to its own pace, under a champion's.
+  input.move = { x: (t.dummyDir * training.dummy.strafeSpeed) / rules.movement.speed, z: 0 };
   return input;
 }
 

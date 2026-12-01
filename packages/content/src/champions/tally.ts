@@ -48,7 +48,7 @@ export const tally: Champion = {
   role: "Clockwork sheriff · ranged",
   blurb: "Six bullets, then a beat to reload. Blasts a foe into the wall and is thrown back a rifle shot away; her guns herd a wind-up mine.",
   playable: true,
-  stats: { hp: 180, moveSpeed: 6, radius: 0.7, weight: 0.95 },
+  stats: { hp: 180, radius: 0.7 },
   color: PATINA,
   particles: ["#c8ffe9", "#14694e"],
   companion: ticker,

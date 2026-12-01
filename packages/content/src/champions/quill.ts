@@ -61,7 +61,7 @@ export const quill: Champion = {
   role: "Porcupine bruiser · melee",
   blurb: "Backs into his foe: quills them up close, nails them to a wall with a long quill and answers a hit in the back with a volley.",
   playable: true,
-  stats: { hp: 205, moveSpeed: 6, radius: 0.7, weight: 1 },
+  stats: { hp: 205, radius: 0.7 },
   color: VENOM,
   particles: ["#f6b3ea", "#7a1a68"],
   companion: hoglet,

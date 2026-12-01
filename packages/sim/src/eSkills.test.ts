@@ -167,7 +167,7 @@ describe("Cairn's Fault Line", () => {
       const ev = s.run(line.castTime! + 0.5);
       expect(of(ev, "faultLine")).toHaveLength(1);
       expect(of(ev, "slam")).toHaveLength(0);
-      // Out to its own side, about the shove's distance over its weight.
+      // Out to its own side, about the shove's distance.
       expect((s.b.x + 4) * side).toBeGreaterThan(line.hitHalfWidth);
       expect(s.b.hp).toBe(s.b.maxHp - line.onHit.damage);
       const furrow = s.state.obstacles.find((o) => o.kind === "furrow");
@@ -223,7 +223,7 @@ describe("Cairn's Fault Line", () => {
 });
 
 describe("Gochu's Pinch Toss", () => {
-  it("lands the enemy the same distance behind him whatever its weight", () => {
+  it("lands the enemy the same distance behind him, whoever it is", () => {
     const toss = gochu.abilities.e!;
     if (toss.kind !== "cone" || toss.onHit.knockback?.over === undefined) throw new Error("expected a throw");
     for (const foe of ["cairn", "lune"]) {

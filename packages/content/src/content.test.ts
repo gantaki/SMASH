@@ -177,12 +177,6 @@ describe("champion content", () => {
 
       it("has sane numbers", () => {
         expect(c.stats.hp).toBeGreaterThan(0);
-        // Playtested band: about 6 m/s feels right; nobody slower than 5.5 or faster than 6.5.
-        expect(c.stats.moveSpeed).toBeGreaterThanOrEqual(5.5);
-        expect(c.stats.moveSpeed).toBeLessThanOrEqual(6.5);
-        // Weight divides knockback distance: light 0.9, heavy 1.2. Outside this band a shove is either nothing or crosses half the arena.
-        expect(c.stats.weight).toBeGreaterThanOrEqual(0.8);
-        expect(c.stats.weight).toBeLessThanOrEqual(1.3);
         for (const a of ABILITY_SLOTS.flatMap((slot) => versions(c.abilities[slot]!))) {
           if (a.castTime !== undefined) expect(a.castMoveMultiplier, a.id).toBeDefined();
           onHits(a).forEach((h) => validOnHit(h, a.id));
@@ -297,12 +291,11 @@ describe("champion content", () => {
           expect(cmd.light.base * cmd.duration, c.companion!.id).toBeLessThanOrEqual(rules.healCap.margin);
         }
         // A mine lies in plain sight before it wakes, for longer than the shortest wind-up of a shove, and its reach
-        // is no more than the fastest champion walks in that time: whoever walks away at once is out of it. Its blast
+        // is no more than a champion walks in that time: whoever walks away at once is out of it. Its blast
         // is smaller than its reach, so a mine that picked nobody hurts nobody who kept that distance.
         if (cmd.kind === "chase") {
           expect(cmd.armTime, c.companion!.id).toBeGreaterThan(REACTION_TO_SHOVE);
-          const fastest = Math.max(...playableChampions.map((p) => p.stats.moveSpeed));
-          expect(cmd.acquireRadius, c.companion!.id).toBeLessThanOrEqual(cmd.armTime * fastest);
+          expect(cmd.acquireRadius, c.companion!.id).toBeLessThanOrEqual(cmd.armTime * rules.movement.speed);
           expect(cmd.radius, c.companion!.id).toBeLessThan(cmd.acquireRadius);
           expect(cmd.fuse, c.companion!.id).toBeGreaterThan(0);
         }

@@ -15,7 +15,7 @@ export const gochu: Champion = {
   role: "Crab infiltrator · melee",
   blurb: "A rebel crab who escaped the boiling pot: vanishes in broth steam, strikes from ambush and scuttles off sideways on a spicy trail.",
   playable: true,
-  stats: { hp: 190, moveSpeed: 6.5, radius: 0.7, weight: 0.9 },
+  stats: { hp: 190, radius: 0.7 },
   color: CHILI,
   particles: ["#ff8fb3", "#b8144a"],
   companion: kimchiJar,

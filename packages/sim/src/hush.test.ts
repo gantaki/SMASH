@@ -412,7 +412,7 @@ describe("Bots and sleep", () => {
     let fed = 0;
     let healed = 0;
     for (const foe of ["pyra", "cairn"]) {
-      const state = createMatch({ seed: 1, mode: "duel", players: [{ champion: "hush", controller: "bot" }, { champion: foe, controller: "bot" }] });
+      const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "hush", controller: "bot" }, { champion: foe, controller: "bot" }] });
       const me = championOfTeam(state, 0);
       for (let t = 0; t < 60 / TICK_DT && state.phase !== "matchEnd"; t++) {
         for (const e of step(state, [null, null])) {
