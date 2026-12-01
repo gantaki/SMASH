@@ -5,7 +5,6 @@
 (() => {
 const { THREE, V, rand, TAU, clamp01, easeOut, easeOut3 } = K;
 const SAND = "#968b76";    // dust: weathered sandstone
-const SAND_D = "#8c826e";  // darker dust, at the foot of walls
 const STONE = "#a39a86";   // his walls and slabs
 const STONE_D = "#7a7262"; // chips and shards
 const MOSS = "#5f8a45";    // moss on the Boulder's back
@@ -60,6 +59,24 @@ void main(){ vec2 p=vL.xz; float l=length(p); float r=l/uR; float a=atan(p.y,p.x
   else { float v=(crack*rev*(1.0-0.85*uCool)*0.7+crack*front*0.45+heart*0.2*(1.0-uCool))*uA*uGain;
     gl_FragColor=vec4(palCol(v)*smoothstep(0.02,0.2,v),1.0); }
   ${END}`;
+// A crack along local +z (uL m): one jagged main crack and a thinner one in some stretches, revealed to uK with a
+// bright front, cooling; widths in metres, antialiased; the dark pass keeps it as a dark line.
+const CRACKLINE = `uniform float uL,uW,uK,uCool,uA,uSeed,uTime,uGain; ${PALU} varying vec3 vL; ${NOISE}
+float hsh(float a,float b){ return hash(vec3(a*1.17+0.31,b*0.73+1.91,uSeed+0.57)); }
+float jagl(float i,float z,float s){ float k=floor(z/s), f=fract(z/s); return mix(hsh(i,k),hsh(i,k+1.0),f)-0.5; }
+void main(){ float z=vL.z, s=z/uL; float mpp=max(fwidth(z),1e-4);
+  float d0=abs(vL.x-jagl(0.0,z,0.7)*0.5), d1=abs(vL.x-jagl(1.0,z,0.45)*0.9);
+  float on1=step(0.5,hsh(2.0,floor(z/1.3)));
+  float w0=0.06*uW*(0.7+0.3*hsh(3.0,floor(z/0.7))), w1=0.024*uW;
+  float tip=smoothstep(0.0,0.03,s)*smoothstep(1.0,0.95,s);
+  float crack=max(1.0-smoothstep(w0-mpp,w0+mpp,d0),(1.0-smoothstep(w1-mpp,w1+mpp,d1))*on1*0.7)*tip;
+  float edge=max(1.0-smoothstep(w0,w0*3.0+mpp,d0),(1.0-smoothstep(w1,w1*3.0+mpp,d1))*on1*0.7)*tip;
+  float rev=smoothstep(uK+0.01,uK-0.03,s);
+  float front=exp(-pow((s-uK)*uL*1.2,2.0))*(1.0-uCool)*exp(-vL.x*vL.x*4.0)*smoothstep(1.0,0.9,s);
+  if(uUnder>0.0) gl_FragColor=vec4(uDark,clamp(edge*rev*0.85*uA+front*0.3,0.0,1.0)*uUnder);
+  else { float v=(crack*rev*(1.0-0.8*uCool)*0.75+front*0.45)*uA*uGain; gl_FragColor=vec4(palCol(v)*smoothstep(0.02,0.2,v),1.0); }
+  ${END}`;
+const crackLine = (L, W = 1, under = 0.6) => K.under(stripMesh(CRACKLINE, L, W, { uCool: { value: 0 } }, { gw: 1.1 }), under);
 // A ring of carved runes at uR0 m: three strokes per cell, lit in turn up to uOn (0..1), engraved by the dark pass.
 const RUNES = `uniform float uA,uN,uOn,uRot,uR0,uSeed,uTime; ${PALU} varying vec3 vL; ${NOISE}
 float seg(vec2 p,vec2 a,vec2 b){ vec2 pa=p-a,ba=b-a; float h=clamp(dot(pa,ba)/dot(ba,ba),0.0,1.0); return length(pa-ba*h); }
@@ -94,7 +111,7 @@ const TRACK = `uniform float uL,uW,uK,uA,uSeed; ${PALU} varying vec3 vL; ${NOISE
 void main(){ float s=vL.z/uL; float x=vL.x/uW; float e=1.0+(noise(vec3(vL.z*1.8,uSeed,0.0))-0.5)*0.5;
   float body=smoothstep(e,e*0.45,abs(x)); float streak=0.55+0.6*noise(vec3(x*3.5,vL.z*0.7,uSeed+3.0));
   float rev=smoothstep(uK+0.01,uK-0.03,s)*smoothstep(-0.01,0.03,s);
-  gl_FragColor=vec4(uDark,clamp(body*streak*rev*uA*0.22,0.0,1.0));
+  gl_FragColor=vec4(uDark,clamp(body*streak*rev*uA*0.18,0.0,1.0));
   ${END}`;
 // The bow wave of a charge: an arc of ground-light ahead and two wake arms trailing back; noise pinned to the ground (uDist).
 const PLOW = `uniform float uA,uDist,uSeed,uTime,uWide; ${PALU} varying vec3 vL; ${NOISE}
@@ -208,7 +225,7 @@ K.kit("cairn", {
       now: "Общий диск цвета мха на месте удара, волна, пыль частицами, тряска камеры. Своего эффекта нет.",
       neu: "Замах 0,32 с: в круге удара камешки отрываются от земли и висят — земля «слышит» удар, в руке собирается мох-свет. Удар: камешки вбиты, земля в круге 1,6 м раскалывается трещинами света мха от центра (за 0,08 с), трещины остывают за полсекунды и остаются тёмными; по краю круга вздымаются и проседают каменные клыки, ударное кольцо, кольцо песчаной пыли, осколки. Пока враг замедлен (0,6 с, гаснет), с его ног сыплется светлая крошка — всё реже. Два удара подряд: прямо и под углом.",
       time: "Замах 0,32 с · круг 1,6 м с центром в 1,9 м · замедление 25 % на 0,6 с, гаснет · перезарядка 0,42 с",
-      parts: "split (свой шейдер трещин), heave (клыки, один InstancedMesh), wave, dustRing, fling (осколки), частицы",
+      parts: "split (свой шейдер трещин), heave (клыки, один InstancedMesh), ring, dustRing, fling (осколки), частицы",
       cost: "Дёшево: 2 плоских прохода трещин, 2 инстанс-меша (клыки, осколки), ~10 спрайтов пыли на удар.",
       summary: "Камешки висят в круге на замахе; удар раскалывает землю трещинами мха, по краю вздымаются клыки, пыль кольцом.",
       init() {
@@ -260,11 +277,11 @@ K.kit("cairn", {
     },
 
     wall: {
-      name: "Raise Wall", slot: "ПКМ", key: "ПКМ · стена", how: "code", loop: 3.4,
+      name: "Raise Wall", slot: "ПКМ", key: "ПКМ · стена", how: "code", loop: 3.4, cam: { pos: [3.6, 6.4, 7.4], look: [0, 0.6, -0.5] },
       now: "Стена встаёт из пола за 0,2 с (модель World.ts), пыль частицами и тряска; при истечении — каменная крошка. Самой магии не видно.",
       neu: "Замах 0,35 с: на месте стены от середины к краям бежит шов света мха, из него подпрыгивает крошка. Стена выдавливается из земли с лёгким перехлёстом; швы камня вспыхивают мхом и остывают до тлеющего, у подножия земля трескается (трещины остаются тёмными, пока стена стоит), пыль выдавливается в обе стороны, с верха осыпается земля. Попадание вражеского выстрела: швы вспыхивают, летит крошка. Конец: швы гаснут, стена уходит обратно в землю, пыль у подножия. (Стена стоит 5 с; в превью сжато.)",
       time: "Замах 0,35 с · до 7 м · 3 × 0,8 м, высота 1,7 м · подъём 0,2 с · 5 с · 40 ОЗ",
-      parts: "line (шов), split (растянут под стену), rockMat (швы — emissive), dustLine, fling, частицы",
+      parts: "crackLine (шов), split (растянут под стену), rockMat (швы — emissive), dustLine, fling, частицы",
       cost: "Дёшево: стена — один инстанс-меш из 3 блоков; трещины у подножия — 2 плоских прохода на всё время стены.",
       summary: "Шов света бежит по земле, стена выдавливается со вспышкой мха в швах камня; уходит обратно в землю.",
       init() {
@@ -275,7 +292,7 @@ K.kit("cairn", {
         [[-1.0, 0.86, 0.03], [0, 1, -0.02], [1.0, 0.88, 0.04]].forEach(([x, sy, yaw], i) => { O.position.set(x, 0, 0); O.rotation.set(0, yaw, 0); O.scale.set(1, sy, i === 1 ? 1.08 : 1); O.updateMatrix(); this.blocks.setMatrixAt(i, O.matrix); });
         this.g = K.hold(new THREE.Group()); this.g.add(this.blocks); this.g.position.copy(this.W);
         this.foot = K.hold(splitMesh(1, 0.5)); this.foot.position.set(this.W.x, 0.045, this.W.z); this.foot.scale.set(2.2, 1, 0.85);
-        this.seams = [1, -1].map((s) => { const l = K.hold(K.line(1.6, 0.45)); l.position.set(this.W.x, 0.05, this.W.z); l.rotation.y = (s * PI) / 2; return l; });
+        this.seams = [1, -1].map((s) => { const l = K.hold(crackLine(1.6, 0.8)); l.position.set(this.W.x, 0.05, this.W.z); l.rotation.y = (s * PI) / 2; return l; });
       },
       frame(t, dt, ev) {
         const W = this.W, cast = 0.35, up = cast, gone = 2.6, hand = K.hand(K.hero, 1.3);
@@ -288,7 +305,7 @@ K.kit("cairn", {
         if (t > gone - 0.25 && t < gone) e = 0.45 * (gone - t) / 0.25 + 0.6 * Math.max(0, 1 - (gone - t) / 0.1);
         this.mat.emissiveIntensity = e;
         // The seam running out from the middle on the wind-up.
-        for (const l of this.seams) { const u = l.material.uniforms; l.visible = t < up + 0.3; u.uK.value = easeOut(t / cast); u.uCool.value = clamp01((t - up) / 0.3); u.uA.value = 0.9; }
+        for (const l of this.seams) { const u = l.material.uniforms; l.visible = t < up + 0.3; u.uK.value = easeOut(t / cast); u.uCool.value = clamp01((t - up) / 0.3); u.uA.value = 0.6; }
         if (t < up) { K.glow(hand.x, hand.y, hand.z, 8 * t / cast); if (dt > 0 && Math.random() < 0.6) { const x = W.x + rand(-1.5, 1.5) * easeOut(t / cast); K.P.emit(x, 0.1, W.z, { spd: 0.3, vy: 2.2, grav: 9, col: K.YEL, col2: K.P1, life: 0.3, size: 0.14 }); } }
         // The ground cracked at its foot: lit on the rise, dark while it stands.
         this.foot.visible = t >= up;
@@ -317,7 +334,7 @@ K.kit("cairn", {
       now: "Полоса пути (телеграф), на попадании — частицы-искры и тряска; удар о стену — общая волна. Сам рывок без следа.",
       neu: "Замах 0,22 с: пыль из-под ног назад, у плеча собирается мох-свет. Рывок: под ним бежит носовая волна света по земле — дуга впереди и два «уса» назад (шум приколот к земле), позади — вспаханная тёмная борозда и шлейф песчаной пыли. Захват врага — вспышка и искры; врага несёт перед собой. Слэм в стену: вспышка, трещины света по камню (остаются тёмными), осколки из стены, пыль, кольцо у подножия, оглушение 1 с — искры мха над головой. Каждый второй цикл — EX Landslide: перед ним смыкается таран из каменных плит (неостановим), по пути раскалывается трещина, а следом из земли вздымаются клыки — оползень; на слэме плиты разлетаются.",
       time: "Замах 0,22 с · до 6 м за 0,3 с (20 м/с) · слэм: оглушение 1 с, +10 урона · EX: до 9 м за 0,45 с, неостановим",
-      parts: "plow (свой шейдер носовой волны), track (борозда), split на стене, line (EX), heave (EX), fling, дым",
+      parts: "plow (свой шейдер носовой волны), track (борозда), split на стене, crackLine (EX), heave (EX), fling, дым",
       cost: "Дёшево: 2 плоских прохода волны, борозда, на слэме ~15 спрайтов; EX — ещё линия и инстанс-клыки.",
       summary: "Носовая волна света под рывком, вспаханная борозда и пыль; слэм — трещины мха по камню. EX: каменный таран и оползень клыков следом.",
       init() {
@@ -326,7 +343,7 @@ K.kit("cairn", {
         this.crack = K.hold(splitMesh(1.0, 0.6)); this.crack.rotation.x = PI / 2;
         this.plow = K.hold(K.under(K.floorMesh(PLOW, 2.6, { uA: { value: 0 }, uDist: { value: 0 }, uWide: { value: 1 } }), 0.6)); this.plow.rotation.y = PI;
         this.track = K.hold(stripMesh(TRACK, 9, 0.55, {}, { additive: false, order: 1 })); this.track.rotation.y = PI; this.track.position.set(0, 0.03, 4);
-        this.exLine = K.hold(K.under(K.line(9, 0.6), 0.6)); this.exLine.rotation.y = PI; this.exLine.position.set(0, 0.05, 4);
+        this.exLine = K.hold(crackLine(9, 1)); this.exLine.rotation.y = PI; this.exLine.position.set(0, 0.05, 4);
         this.plates = K.hold(new THREE.InstancedMesh(SLAB_GEO(), shared().slab, 5)); this.plates.frustumCulled = false;
         this.place();
       },
@@ -349,7 +366,7 @@ K.kit("cairn", {
         if (ev(0.02)) { ring(0, 4, 0.3, 1.2, 0.22, 0.2, 0.6); if (L.ex) motes(0, 0.3, 4, 16, { spd: 2, vy: 1.5, life: 0.4 }); }
         // The bow wave and the scrape.
         const pu = this.plow.material.uniforms;
-        pu.uA.value = charging ? Math.min(1, (t - go) / 0.04) * (L.ex ? 1.1 : 0.9) : t >= ts ? Math.max(0, 1 - (t - ts) / 0.18) : 0;
+        pu.uA.value = charging ? Math.min(1, (t - go) / 0.04) * (L.ex ? 0.8 : 0.65) : t >= ts ? Math.max(0, 1 - (t - ts) / 0.18) : 0;
         pu.uDist.value = run; pu.uWide.value = L.ex ? 1.25 : 1; this.plow.visible = pu.uA.value > 0;
         this.plow.position.set(0, 0.05, hz - 0.2);
         const tu = this.track.material.uniforms; tu.uK.value = run / 9; tu.uA.value = t < 2.0 ? 1 : 1 - (t - 2.0) / 0.6;
@@ -361,7 +378,7 @@ K.kit("cairn", {
         // EX: a battering ram of stone plates closes in front of him, a crack runs under the path, shards heave up behind.
         this.exLine.visible = this.plates.visible = L.ex;
         if (L.ex) {
-          const xu = this.exLine.material.uniforms; xu.uK.value = run / (4 - L.stop); xu.uCool.value = clamp01((t - ts) / 0.6); xu.uA.value = t < 2.0 ? 0.45 : 0.45 * (1 - (t - 2.0) / 0.6);
+          const xu = this.exLine.material.uniforms; xu.uK.value = run / (4 - L.stop); xu.uCool.value = clamp01((t - ts) / 0.6); xu.uA.value = t < 2.0 ? 1 : 1 - (t - 2.0) / 0.6;
           const close = easeOut3(t / go);
           this.plates.visible = !this.burst;
           for (let i = 0; i < 5; i++) {
@@ -403,7 +420,7 @@ K.kit("cairn", {
       now: "Общий круг-телеграф, заполняющийся за 1 с; на старте — серая волна и каменные частицы.",
       neu: "Из земли вокруг Кэрна встают семь каменных плит и наклоняются к нему — каменный «курган», сам он сереет, как камень. Под ногами кольцо рун загорается по одной — отсчёт секунды; швы плит наливаются мхом, вверх тянутся редкие искры. Удар врага — крошка и вспышка на плите, ничего больше (урона нет). Через 1 с плиты разлетаются наружу, кольцо удара до 3 м, порыв по полу во все стороны, пыль кольцом, трещины у ног; враг отлетает на 3 м.",
       time: "Стойка 1 с · радиус 3 м · отбрасывание 3 м за 0,18 с · 6 урона",
-      parts: "slabs (инстанс), runes (отсчёт), wave, gust (полный круг), split, fling, dustRing",
+      parts: "плиты (инстанс-меш), runeRing (отсчёт), ring, split, fling, dustRing",
       cost: "Дёшево: плиты — один инстанс-меш, руны и кольца — плоские шейдеры.",
       summary: "Каменные плиты смыкаются вокруг него, руны отсчитывают секунду; плиты разлетаются ударным кольцом на 3 м.",
       init() {
@@ -457,12 +474,12 @@ K.kit("cairn", {
       now: "Полоса-телеграф со стрелками в стороны; на ударе — пыль частицами по линии, вспышка, тряска. Борозда — тёмный жёлоб с подсвеченными краями (модель World.ts).",
       neu: "Замах 0,45 с: у ног набирается мох-свет, земля перед ним начинает трескаться. Удар: трещина света бежит по земле на 8 м (за 0,16 с), за её фронтом по обе стороны вздымаются и наклоняются наружу каменные плиты — земля расходится, пыль выталкивается в стороны; врага рядом с линией отбрасывает вбок на 2,5 м. Через 0,25 с раскрывается борозда: тёмный жёлоб шириной 0,8 м, по краям — тонкий свет мха, по дну медленно течёт свет; изредка поднимаются искры. Через 3 с жёлоб сходится и гаснет, пыль.",
       time: "Замах 0,45 с · 8 м · полоса удара 2,4 м · отбрасывание 2,5 м вбок · борозда 0,8 м на 3 с (через 0,25 с)",
-      parts: "line (трещина), heave (плиты вдоль, один инстанс-меш), furrow (свой шейдер, тёмный проход + свет), dustLine, частицы",
-      cost: "Дёшево: линия, инстанс-плиты (~26) на 0,6 с, борозда — 2 плоских прохода на 3 с.",
+      parts: "crackLine (свой шейдер: ломаная трещина, ширина в метрах), heave (плиты вдоль, один инстанс-меш), furrow (свой шейдер: тёмный проход + свет на дне), дым, частицы",
+      cost: "Дёшево: трещина — 2 плоских прохода, инстанс-плиты (~24) на 0,7 с, борозда — 2 плоских прохода на 3 с, ~16 спрайтов пыли.",
       summary: "Трещина света на 8 м, плиты вздымаются по краям и раздвигают землю; остаётся тёмная борозда со светом мха на дне.",
       init() {
         this.A = V(0, 0, 3.3); this.L = 8;
-        this.crack = K.hold(K.under(K.line(this.L, 0.6), 0.65)); this.crack.rotation.y = PI; this.crack.position.set(this.A.x, 0.05, this.A.z);
+        this.crack = K.hold(crackLine(this.L, 1.2)); this.crack.rotation.y = PI; this.crack.position.set(this.A.x, 0.05, this.A.z);
         this.fur = K.hold(K.under(stripMesh(FURROW, this.L, 0.4, {}, { gw: 0.85 }), 0.9)); this.fur.rotation.y = PI; this.fur.position.set(this.A.x, 0.045, this.A.z);
         this.pre = K.hold(splitMesh(0.9, 0.4));
         this.place();
@@ -478,7 +495,7 @@ K.kit("cairn", {
         if (t < cast) { K.glow(h.position.x, 0.6, h.position.z - 0.6, 10 * t / cast); if (dt > 0 && Math.random() < 0.5) K.P.emit(A.x + rand(-0.4, 0.4), 0.1, A.z - rand(0, 0.8), { spd: 0.2, vy: 2, grav: 9, col: K.YEL, col2: K.P1, life: 0.3, size: 0.13 }); }
         // The shock along the ground.
         const cu = this.crack.material.uniforms; this.crack.visible = t >= cast && t < cast + 1.2;
-        cu.uK.value = easeOut((t - cast) / run); cu.uCool.value = clamp01((t - cast - run) / 0.7); cu.uA.value = 0.36;
+        cu.uK.value = easeOut((t - cast) / run); cu.uCool.value = clamp01((t - cast - run) / 0.7); cu.uA.value = 1;
         if (ev(cast)) {
           const items = [];
           for (let s = 0.5; s < L - 0.2; s += rand(0.55, 0.8)) for (const sd of [-1, 1]) items.push({ x: A.x + sd * rand(0.6, 0.85), z: A.z - s + rand(-0.15, 0.15), h: rand(0.4, 0.6), w: rand(0.45, 0.65), yaw: (sd > 0 ? PI / 2 : -PI / 2) + rand(-0.25, 0.25), tilt: rand(0.3, 0.55), t0: (s / L) * run });
@@ -497,11 +514,11 @@ K.kit("cairn", {
     },
 
     boulder: {
-      name: "Boulder", slot: "R", key: "R · компаньон", how: "code", loop: 3.6, wide: true, cam: { wide: [1.5, 11.5, 9.5], wideLook: [0.8, 0.4, -1.2] },
+      name: "Boulder", slot: "R", key: "R · компаньон", how: "code", loop: 3.6, wide: true, cam: { wide: [1.5, 11.5, 10.5], wideLook: [0.8, 0.4, -0.8] },
       now: "Модель Валуна, кувыркается в катке; полоса пути; на старте и в конце — пыль частицами, на попадании — искры и тряска.",
       neu: "Сворачивается 0,3 с: приседает, швы камня наливаются мхом, к нему стягивается кольцо света, вокруг закручивается пыль. Катится 14 м/с: швы горят, с них срываются искры, позади — вдавленная борозда и шлейф пыли. Отскок от стены: вспышка, крошка из стены, кольцо. Попадание: вспышка, искры по ходу, враг отлетает на 3 м. Ложится укрытием: глухой удар, пыль кольцом, швы остывают до тлеющего на 4 с.",
       time: "Сворачивается 0,3 с · 14 м/с · 4–12 м · до 2 отскоков (+4 м каждый) · 14 урона, отбрасывание 3 м · укрытие 4 с",
-      parts: "rockMat (швы), track (борозда), wave, fling, дым, частицы",
+      parts: "rockMat (швы), track (борозда), ring, fling, дым, частицы",
       cost: "Дёшево: две полосы-борозды, частицы, немного спрайтов пыли.",
       summary: "Валун наливается мхом и катится, оставляя борозду и пыль; отскок от стены, удар, ложится укрытием с тлеющими швами.",
       init() {
@@ -573,7 +590,7 @@ K.kit("cairn", {
       now: "Colosseum.ts в старом стиле (чернила, цел-тени): трещины-декаль, кольцо рун-текстура, которое мерцает перед концом, обломки с обводкой, пыль.",
       neu: "Замах 0,4 с: по кругу 4,5 м по одной загораются руны — круг чертится. Подъём: земля раскалывается от центра к кольцу трещинами света мха (остаются тёмными), десять каменных стен выдавливаются из земли волной по кругу, швы вспыхивают; пыль и обломки рвутся в обе стороны, ударное кольцо уходит наружу. Пока стоит (5 с): руны медленно вращаются, у стен поднимаются искры мха. Слэм внутри (×2): враг врезается в стену — двойное кольцо, трещины у подножия, вспышка, и все стены отвечают вспышкой швов. Последняя секунда — руны гаснут по одной (без мерцания), швы остывают. Конец: стены уходят в землю, пыль скатывается наружу.",
       time: "Замах 0,4 с · до 9 м · радиус 4,5 м · 10 стен (толщина 0,8 м, 40 ОЗ) · 5 с · слэм ×2",
-      parts: "runes, split (R 4,9 м), стены — один инстанс-меш, wave, fling, дым, частицы",
+      parts: "runeRing (свой шейдер рун), split (R 4,9 м), стены — один инстанс-меш, ring, fling, дым, частицы",
       cost: "Средне: стены — 1 инстанс-меш на 10 сегментов, трещины — 2 плоских прохода на 5 с, руны — 1; на подъёме ~24 спрайта пыли и инстанс-обломки. Без марша.",
       summary: "Руны чертят круг, земля раскалывается к кольцу, десять стен выдавливаются волной; слэм внутри — двойное кольцо и ответ всех стен; руны гаснут по одной.",
       init() {
