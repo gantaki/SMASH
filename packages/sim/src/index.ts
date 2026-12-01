@@ -7,7 +7,7 @@ export * from "./tick.ts";
 export * from "./events.ts";
 export * from "./state.ts";
 export { step, trainingCommand, type TrainingCommand } from "./match.ts";
-export { canAct, coneOnHit, companionPushOf, isReady } from "./abilities.ts";
+export { canAct, coneOnHit, companionPushOf, isReady, releaseCharge } from "./abilities.ts";
 export {
   abilityBlocked,
   abilityBlocker,
@@ -36,6 +36,7 @@ export { blocksSight, eyeSees, hiddenInGrass, pointVisibleTo, sightLine, veiledF
 export { arenaOf, arenaShape, caromOn, floorTiles, spawnsOf, spikedWall, tileAt, wallCorners, wallDistance, wallInradius, wallReach, type FloorTile, type WallDistance } from "./floor.ts";
 export { daisRadius, labOn, layoutIdOf, padsOf, portalsOf, surfaceAt, surfaceOfTile, tileFlow, type LayoutId } from "./surfaces.ts";
 export { centerHold, centerIncome, shardUseful, type CenterHold } from "./objectives.ts";
+export { chargeLevel, strikeLines, strikeNumbers, type StrikeLine } from "./strike.ts";
 export { ballPath, shotPath, shoveOutcome, shovePays, type PathForecast, type ShoveOutcome } from "./preview.ts";
 export { bumperScale, cueSpeed, feedersOf, keepOutOfPockets, pocketAt, pocketRadius, pocketsOf, shoveGrowth } from "./carom.ts";
 export { runBotMatch, type BotMatchOptions, type MatchResult } from "./headless.ts";

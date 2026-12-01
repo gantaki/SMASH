@@ -60,6 +60,9 @@ const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
 const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
 /** The Carom table: the camera's kick as a hitstop starts, and how hard a ball impact must be (share of the top speed) to shake it. */
 const HITSTOP_KICK = 0.45;
+/** The cue's strike: sparks every this many meters along a line; a charge above this share shakes the camera. */
+const STRIKE_SPARK_STEP = 0.6;
+const STRIKE_SHAKE_FROM = 0.6;
 const IMPACT_SHAKE_FROM = 0.45;
 const WOOD: [RGB, RGB] = [rgb("#c0803f"), rgb("#593314")];
 const STONE: [RGB, RGB] = [rgb("#d9b48a"), rgb("#4a2f1c")];
@@ -1435,14 +1438,34 @@ export class GameView {
           this.sound("stone_hit", e.x, e.z, 0.7);
           this.shakeAt(e.x, e.z, 0.15);
           break;
-        case "grip":
-          fx.wave(e.x, e.z, 1.2, 0x7b61ff, 0.3, true);
-          p.emit(e.x, 1, e.z, { n: 16, spd: 1.5, vy: 2, col: rgb("#d9d0ff"), col2: rgb("#5a3fd6"), life: 0.5, size: 0.35, jit: 0.5 });
+        case "chargeStart": {
+          const u = unit(e.unit);
+          if (u) this.sound("fire_charge", u.x, u.z, 0.35);
           break;
-        case "gripThrow":
-          p.emit(e.x, 1, e.z, { n: 18, spd: 3, col: rgb("#d9d0ff"), col2: rgb("#5a3fd6"), life: 0.35, size: 0.4, jit: 0.4 });
-          this.sound("hook_throw", e.x, e.z);
+        }
+        case "cueStrike": {
+          // A thrust along each line: a streak of sparks, a crack where it hits; louder and shakier the harder.
+          const a = abilityById(e.abilityId);
+          const col = rgb(a?.color ?? "#ffffff");
+          for (const l of e.lines) {
+            const len = Math.hypot(l.x1 - l.x0, l.z1 - l.z0);
+            const n = Math.max(2, Math.round(len / STRIKE_SPARK_STEP));
+            for (let k = 1; k <= n; k++) {
+              const t = k / n;
+              p.emit(l.x0 + (l.x1 - l.x0) * t, 0.8, l.z0 + (l.z1 - l.z0) * t, { n: 2, spd: 0.6 + e.level, col: rgb("#ffffff"), col2: col, life: 0.18 + 0.12 * t, size: 0.28 + 0.2 * e.level, jit: 0.1 });
+            }
+            if (l.hit) p.emit(l.x1, 0.9, l.z1, { n: Math.round(10 + 20 * e.level), spd: 3 + 5 * e.level, col: rgb("#ffffff"), col2: col, life: 0.3, size: 0.4, jit: 0.3 });
+          }
+          const at = e.lines[0];
+          if (at) {
+            this.sound(a?.sfx?.fire, at.x0, at.z0, 0.5 + 0.5 * e.level);
+            if (e.lines.some((l) => l.hit)) {
+              this.sound(a?.sfx?.hit, at.x1, at.z1, 0.4 + 0.6 * e.level);
+              if (e.level > STRIKE_SHAKE_FROM) this.shakeAt(at.x1, at.z1, 0.3 * e.level);
+            }
+          }
           break;
+        }
         case "tilt":
           this.cb.message("The table tilts!", 1.6, true);
           this.sound("sudden_death");

@@ -1,8 +1,8 @@
 // The tick: phases, input, systems in a fixed order, round and match flow.
 
 import { rules, training, type AbilitySlot, type Tuning } from "@smash/content";
-import { cancelAction, tryCast } from "./abilities.ts";
-import { updateGrip, updatePockets, updateTilt } from "./carom.ts";
+import { cancelAction, releaseCharge, tryCast } from "./abilities.ts";
+import { updatePockets, updateTilt } from "./carom.ts";
 import { botInput } from "./bot.ts";
 import { updateCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
@@ -36,6 +36,8 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
     return;
   }
   if (input.cancel) cancelAction(ctx, u);
+  // The cue let go: it strikes (CueStrikeAbility).
+  if (u.charge && !input.holdPrimary) releaseCharge(ctx, u);
   if (input.press.length) {
     // All of this tick's presses, in order, in place of whatever was still waiting.
     const buffer: ChampionUnit["buffer"] = [];
@@ -174,7 +176,6 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
     applyInput(ctx, u, input);
   }
   for (const u of champs) updateChampion(ctx, u);
-  for (const u of champs) updateGrip(ctx, u);
   for (const u of state.units) if (u.kind === "companion") updateCompanion(ctx, u);
   updateSurfaces(ctx);
   updateTilt(ctx);

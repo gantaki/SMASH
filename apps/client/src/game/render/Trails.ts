@@ -35,7 +35,7 @@ export class Trails {
   update(state: MatchState, dt: number, pos: (o: { id: number; x: number; z: number }) => { x: number; z: number }): void {
     for (const t of this.trails.values()) t.seen = false;
     for (const o of state.obstacles) {
-      if (o.kind !== "ball" || !o.alive || o.heldBy >= 0) continue;
+      if (o.kind !== "ball" || !o.alive) continue;
       const p = pos(o);
       this.feed(o.id, p.x, p.z, Math.hypot(o.vx, o.vz) > TRAIL_SPEED, o.radius * BALL_WIDTH, o.ball === "wild" ? TRAIL_WILD : TRAIL_BALL, dt);
     }

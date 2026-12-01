@@ -561,26 +561,22 @@ export interface BuffAbility extends AbilityCommon {
 }
 
 /**
- * Telekinesis (the Carom table): takes hold of the ball nearest the aim point, within `grabRadius` of it and `maxRange`
- * of the caster, lifts it and carries it toward the aim at `carrySpeed` for `holdTime`, then throws it toward the aim at
- * `throwSpeed`. A lifted ball floats: nothing knocks it and it does not drop into a pocket. A stun, a shove or a fall
- * of the caster drops it where it is. Balls only: bodies are not lifted.
+ * The cue (the Carom table's basic attack): held to charge, struck when let go. From `charge.min` seconds of holding
+ * it is stronger, to its strongest at `charge.full`. It strikes along `lines` lines (one: a thrust; more: a fan,
+ * `spreadDeg` apart) that reach `reach` meters; each hits the first thing in its way within `width` of it (a ball or
+ * an enemy; anything solid stops it): an enemy is shoved `knockback` meters along it, a ball sent at `ballSpeed` m/s.
+ * The caster walks at `chargeMoveMultiplier` while charging; starting another ability drops the charge.
  */
-export interface GripAbility extends AbilityCommon {
-  kind: "grip";
-  maxRange: number;
-  grabRadius: number;
-  holdTime: number;
-  carrySpeed: number;
-  throwSpeed: number;
-}
-
-/** Puts a bumper (rules.bumper, rules.carom.bumperBoost) at the aim point, `maxRange` away at most, for `duration` seconds. */
-export interface BumperAbility extends AbilityCommon {
-  kind: "bumper";
-  maxRange: number;
-  radius: number;
-  duration: number;
+export interface CueStrikeAbility extends AbilityCommon {
+  kind: "cueStrike";
+  charge: { min: number; full: number };
+  reach: { min: number; max: number };
+  width: number;
+  knockback: { min: number; max: number; duration: number };
+  ballSpeed: { min: number; max: number };
+  lines: number;
+  spreadDeg: number;
+  chargeMoveMultiplier: number;
 }
 
 /**
@@ -592,17 +588,6 @@ export interface TiltAbility extends AbilityCommon {
   kind: "tilt";
   duration: number;
   speed: number;
-}
-
-/**
- * Rolls the caster's own ball (rules.carom.balls.cue) out to the aim point, `maxRange` away at most, where it stays for
- * `duration` seconds. It is always its owner's: it rams only the other team, whoever knocked it. A pocket takes it for
- * good, as does time. One at a time: a new one replaces the old.
- */
-export interface CueBallAbility extends AbilityCommon {
-  kind: "cueBall";
-  maxRange: number;
-  duration: number;
 }
 
 /** Summons the champion's companion and sends it to the aim point. What it does there is in CompanionDef.command. */
@@ -632,10 +617,8 @@ export type Ability =
   | RollAbility
   | BristleAbility
   | BuffAbility
-  | GripAbility
-  | BumperAbility
+  | CueStrikeAbility
   | TiltAbility
-  | CueBallAbility
   | CompanionCommandAbility;
 
 export type AbilityKind = Ability["kind"];
@@ -835,7 +818,7 @@ export type ObstacleDef =
   | { kind: "ball"; x: number; z: number; weight: BallWeight };
 
 /** The two balls of the Carom table: a light one that rolls far and a heavy one that hits hard (rules.carom.balls). */
-export type BallWeight = "light" | "heavy" | "cue" | "wild";
+export type BallWeight = "light" | "heavy" | "wild";
 
 /**
  * A feeder of the Carom table (rules.carom.feed): a chute in the cushion at (x, z) that shoots a potted ball back onto
@@ -1223,6 +1206,11 @@ export interface CaromRules {
    * `ram.max` at `ram.to` m/s and above (slower rams do not freeze it).
    */
   hitstop: { pocket: number; slam: number; ram: { min: number; max: number; from: number; to: number } };
+  /**
+   * Directional influence: a champion being shoved bends its flight toward the way its player holds, up to `maxDeg`
+   * off the line it was thrown along, turning at most `rateDeg` degrees a second.
+   */
+  di: { rateDeg: number; maxDeg: number };
   /** Speed a ball takes from a body thrown into it, as a share of the body's speed (divided by the ball's mass). */
   bodyTransfer: number;
   /** No ball rolls faster than this, m/s. */

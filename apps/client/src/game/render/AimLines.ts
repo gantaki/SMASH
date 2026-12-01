@@ -1,16 +1,18 @@
-// Aim lines on the Carom table, for the viewer only: where the basic attack would send what it reaches now (an enemy
-// thrown, a ball rolled off the cushions), red where that ends in a pocket; and Bank Shot's path off the cushions while
-// it is ready. All of it comes from the sim's own read-only forecasts (preview.ts), so the line is what then happens.
+// Aim lines on the Carom table, for the viewer only: the cue's line as charged now, and where what it would hit would go
+// (an enemy thrown, a ball rolled off the cushions), red where that ends in a pocket; and Bank Shot's path off the
+// cushions while it is ready. All of it comes from the sim's own read-only forecasts (preview.ts), so the line is what then happens.
 
 import * as THREE from "three";
 import {
   ballPath,
   caromOn,
-  cueSpeed,
+  chargeLevel,
   isReady,
   kitAbility,
   shotPath,
   shoveOutcome,
+  strikeLines,
+  strikeNumbers,
   visibleTo,
   type ChampionUnit,
   type MatchState,
@@ -29,7 +31,10 @@ const POCKET = 0xff4a3d;
 const PAYS = 0xffd28a;
 const PLAIN = 0xf4efe3;
 const SHOT = 0xffd27a;
-const DEG = Math.PI / 180;
+/** The cue's own line: its colour, and how wide it is uncharged and how much wider at full charge. */
+const CUE = 0xfff1d0;
+const CUE_WIDTH = 0.12;
+const CUE_GROW = 0.14;
 
 interface Line {
   points: { x: number; z: number }[];
@@ -92,34 +97,24 @@ export class AimLines {
     ax /= al;
     az /= al;
     const primary = kitAbility(me, "primary");
-    if (primary?.kind === "cone") {
-      const half = primary.halfAngleDeg * DEG;
-      const inCone = (x: number, z: number, r: number): { nx: number; nz: number } | null => {
-        const dx = x - me.x;
-        const dz = z - me.z;
-        const d = Math.hypot(dx, dz);
-        if (d < 1e-3 || d > primary.range + r) return null;
-        const cos = (dx * ax + dz * az) / d;
-        if (Math.acos(Math.max(-1, Math.min(1, cos))) > half + Math.atan2(r, d)) return null;
-        return { nx: dx / d, nz: dz / d };
-      };
-      const kb = primary.onHit.knockback;
-      if (kb) {
-        for (const u of state.units) {
-          if (u.dead || u.team === me.team || !visibleTo(state, me.team, u)) continue;
-          const way = inCone(u.x, u.z, u.radius);
-          if (!way) continue;
-          const o = shoveOutcome(state, u, way.nx, way.nz, kb.distance);
+    if (primary?.kind === "cueStrike") {
+      // The cue: its line(s) as charged now (a tap's while it is not held), and where each line's first target would go.
+      const charging = me.charge?.slot === "primary";
+      const k = charging ? chargeLevel(primary, me.charge!.time) : 0;
+      const n = strikeNumbers(primary, k);
+      for (const l of strikeLines(state, me, primary, k)) {
+        out.push({ points: [{ x: me.x, z: me.z }, { x: l.x, z: l.z }], color: CUE, alpha: charging ? 0.3 + 0.5 * k : 0.14, width: CUE_WIDTH + CUE_GROW * k, mark: 0 });
+        if (!l.hit) continue;
+        if (l.hit.kind === "unit") {
+          const t = state.units.find((u) => u.id === l.hit!.id);
+          if (!t || !visibleTo(state, me.team, t)) continue;
+          const o = shoveOutcome(state, t, l.dx, l.dz, n.knockback);
           const color = o.pocket ? POCKET : o.slam ? PAYS : PLAIN;
-          out.push({ points: [{ x: u.x, z: u.z }, { x: o.x, z: o.z }], color, alpha: color === PLAIN ? 0.35 : 0.85, width: LINE_WIDTH, mark: o.pocket ? 1.2 : 0 });
+          out.push({ points: [{ x: t.x, z: t.z }, { x: o.x, z: o.z }], color, alpha: color === PLAIN ? 0.35 : 0.85, width: LINE_WIDTH, mark: o.pocket ? 1.2 : 0 });
+        } else {
+          const b = state.obstacles.find((o) => o.id === l.hit!.id);
+          if (b) out.push(this.pathLine(state, me, ballPath(state, b, l.dx, l.dz, n.ballSpeed), LINE_WIDTH, 0.4));
         }
-      }
-      for (const o of state.obstacles) {
-        if (o.kind !== "ball" || !o.alive || o.heldBy >= 0) continue;
-        const way = inCone(o.x, o.z, o.radius);
-        if (!way) continue;
-        const path = ballPath(state, o, way.nx, way.nz, cueSpeed(o, primary.cratePush ?? 0));
-        out.push(this.pathLine(state, me, path, LINE_WIDTH, 0.4));
       }
     }
     const secondary = kitAbility(me, "secondary");

@@ -24,6 +24,7 @@ import {
 } from "./combat.ts";
 import { blowCompanion, commandCompanion, kickCompanion, pushCompanion } from "./companions.ts";
 import { cueSpeed } from "./carom.ts";
+import { chargeLevel, strike } from "./strike.ts";
 import type { Ctx } from "./context.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
@@ -48,7 +49,7 @@ type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<
  * stops it from using abilities at all (a stun, floating). Which slot a status still allows is `abilityBlocked`.
  */
 export function canAct(ctx: Ctx, u: ChampionUnit): boolean {
-  if (u.dash || u.scurry || u.brace || u.roll) return false;
+  if (u.dash || u.scurry || u.brace || u.roll || u.charge) return false;
   if (blocked(u, "abilities") && blocked(u, "basic")) return false;
   return ctx.state.phase === "fight" && !u.dead && !u.forced && !u.leap && !u.cast && !u.channel && u.recovery <= 0;
 }
@@ -136,7 +137,20 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
     fire(ctx, u, slot);
     return true;
   }
+  // Charging the cue: another ability drops the charge (and goes ahead); the cue itself is already in hand.
+  if (u.charge) {
+    if (u.charge.slot === slot) return false;
+    u.charge = null;
+    ctx.events.push({ t: "chargeCancel", unit: u.id });
+  }
   if (!canAct(ctx, u)) return false;
+  // The cue is held to charge: the strike goes off when it is let go (match.ts), with what it was charged to.
+  if (a.kind === "cueStrike") {
+    u.ex = u.ex.filter((s) => s !== slot);
+    u.charge = { slot, time: 0 };
+    ctx.events.push({ t: "chargeStart", unit: u.id, abilityId: a.id });
+    return true;
+  }
   // A shot from a drum needs a round in it (an empty one is being reloaded, and the status says so); so does a buff
   // that is paid for with the rounds left.
   if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return false;
@@ -152,6 +166,17 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
     fire(ctx, u, slot);
   }
   return true;
+}
+
+/** The cue is let go (CueStrikeAbility): it strikes with what it was charged to, and its cooldown starts. */
+export function releaseCharge(ctx: Ctx, u: ChampionUnit): void {
+  const c = u.charge;
+  if (!c) return;
+  u.charge = null;
+  const a = kitAbility(u, c.slot);
+  if (a?.kind !== "cueStrike" || u.dead || ctx.state.phase !== "fight") return;
+  u.strike = chargeLevel(a, c.time);
+  fire(ctx, u, c.slot);
 }
 
 /**
@@ -549,36 +574,14 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     u.retaliate = { pending: false, timer: 0 };
   },
 
-  grip(ctx, u, a, slot) {
-    const ball = ballNear(ctx.state, u, u.aim, a.grabRadius, a.maxRange);
-    if (!ball) return;
-    ball.heldBy = u.id;
-    ball.vx = ball.vz = 0;
-    u.grip = { slot, ball: ball.id, time: a.holdTime };
-    ctx.events.push({ t: "grip", unit: u.id, ball: ball.id, x: ball.x, z: ball.z });
-  },
-
-  bumper(ctx, u, a) {
-    const p = reach(ctx.state, u, u.aim, a.maxRange);
-    const o = placeRound(ctx, u, a.id, "bumper", p.x, p.z, a.radius, a.duration);
-    ctx.events.push({ t: "wallRaise", id: o.id, x: o.x, z: o.z });
-  },
-
   tilt(ctx, u, a) {
     const dir = aimDir(u);
     ctx.state.tilt = { x: dir.x, z: dir.z, speed: a.speed, time: a.duration, owner: u.id };
     ctx.events.push({ t: "tilt", unit: u.id, x: dir.x, z: dir.z, duration: a.duration });
   },
 
-  cueBall(ctx, u, a) {
-    // One at a time: the old one goes.
-    for (const old of ctx.state.obstacles.filter((o) => o.ball === "cue" && o.owner === u.id)) removeObstacle(ctx, old);
-    const spec = rules.carom.balls.cue;
-    const at = reach(ctx.state, u, u.aim, a.maxRange);
-    const p = resolveSolid(ctx.state, at.x, at.z, spec.radius);
-    const o = placeRound(ctx, u, a.id, "ball", p.x, p.z, spec.radius, a.duration);
-    o.ball = "cue";
-    ctx.events.push({ t: "ballBack", id: o.id, x: o.x, z: o.z });
+  cueStrike(ctx, u, a) {
+    strike(ctx, u, a, u.strike);
   },
 
   companionCommand(ctx, u) {
@@ -635,7 +638,6 @@ function raiseWall(ctx: Ctx, u: ChampionUnit, source: string, x: number, z: numb
     ball: null,
     back: -1,
     springy: false,
-    heldBy: -1,
     feeder: -1,
   };
   ctx.state.obstacles.push(o);
@@ -643,54 +645,3 @@ function raiseWall(ctx: Ctx, u: ChampionUnit, source: string, x: number, z: numb
   return o;
 }
 
-/** Something round put on the table by an ability (a bumper, a cue ball): it stands for `duration`, then goes. */
-function placeRound(ctx: Ctx, u: ChampionUnit, source: string, kind: "bumper" | "ball", x: number, z: number, radius: number, duration: number): Obstacle {
-  const o: Obstacle = {
-    id: ctx.state.nextId++,
-    kind,
-    shape: "circle",
-    x,
-    z,
-    radius,
-    halfWidth: 0,
-    halfDepth: 0,
-    rot: 0,
-    alive: true,
-    hp: 0,
-    maxHp: 0,
-    homeX: x,
-    homeZ: z,
-    vx: 0,
-    vz: 0,
-    pusher: u.id,
-    pusherTeam: u.team,
-    spin: 0,
-    temp: duration,
-    owner: u.id,
-    source,
-    explosive: false,
-    fuse: -1,
-    inPortal: false,
-    ball: null,
-    back: -1,
-    springy: false,
-    heldBy: -1,
-    feeder: -1,
-  };
-  ctx.state.obstacles.push(o);
-  return o;
-}
-
-/** The ball nearest `at`, within `radius` of it and `range` of the caster, that is not already held. */
-function ballNear(state: MatchState, u: ChampionUnit, at: { x: number; z: number }, radius: number, range: number): Obstacle | null {
-  let best: Obstacle | null = null;
-  let bestD = Infinity;
-  for (const o of state.obstacles) {
-    if (o.kind !== "ball" || !o.alive || o.heldBy >= 0) continue;
-    const d = Math.hypot(o.x - at.x, o.z - at.z);
-    if (d > radius + o.radius || Math.hypot(o.x - u.x, o.z - u.z) > range + o.radius || d >= bestD) continue;
-    best = o;
-    bestD = d;
-  }
-  return best;
-}

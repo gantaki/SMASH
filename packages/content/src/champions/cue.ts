@@ -4,38 +4,41 @@ import { withEx } from "./ex.ts";
 const AMBER = "#e8a33d";
 
 /**
- * A mannequin for the Carom table (ADR 0019, GAME_DESIGN §2.7): the striker. A cue ball with legs: he shoves, rolls and
- * banks shots off the cushions. Made to try the table's mechanics, not a hero yet: no art, no voice, no model.
- * Only impacts hurt on the table, so his blows deal nothing themselves: what they do is move things.
+ * A mannequin for the Carom table (ADR 0019, GAME_DESIGN §3): the striker. A cue ball with legs: a long, precise cue,
+ * a shot banked off the cushions, a roll that bounces. Made to try the table's mechanics, not a hero yet: no art, no
+ * voice, no model. Only impacts hurt on the table, so his blows deal nothing themselves: what they do is move things.
+ * Four buttons, not six (1 December 2026): the cue and the table are the game, the kit only adds to them.
  */
 export const cue: Champion = {
   id: "cue",
   name: "Cue",
   role: "Striker · Carom table",
-  blurb: "Shoves, rolls and banks his shots off the cushions. A prototype for the Carom table.",
+  blurb: "A long, precise cue, shots banked off the cushions and a roll that bounces. A prototype for the Carom table.",
   playable: true,
   ruleset: "carom",
   // Heavier than any champion of the ordinary roster (0.8–1.3): on the table everything shoves twice as hard.
   stats: { hp: 180, moveSpeed: 7.6, radius: 0.65, weight: 1.35 },
   color: AMBER,
   particles: ["#ffd27a", "#b5651d"],
-  bot: { style: "melee", keepRange: { min: 1.5, max: 3 } },
+  bot: { style: "melee", keepRange: { min: 2.5, max: 5 } },
   abilities: {
     primary: {
-      kind: "cone",
-      id: "cue.jab",
-      name: "Jab",
-      description: "A quick jab straight ahead: *Knockback* {3.2 m}, and a ball it touches is sent off at {14 m/s}.",
+      kind: "cueStrike",
+      id: "cue.cue",
+      name: "Cue",
+      description: "Hold to charge, let go to strike along a line of {4 m} to {7 m}: the first thing in it is shoved {2 m} to {7 m}, a ball sent at {10 m/s} to {26 m/s}.",
       icon: "jab",
-      cooldown: 0.45,
-      castTime: 0.15,
-      castMoveMultiplier: 0.8,
-      range: 3.6,
-      halfAngleDeg: 25,
-      onHit: { damage: 0, knockback: { distance: 3.2, duration: 0.18 } },
-      cratePush: 14,
+      cooldown: 0.35,
+      charge: { min: 0.1, full: 0.9 },
+      reach: { min: 4, max: 7 },
+      width: 0.35,
+      knockback: { min: 2, max: 7, duration: 0.24 },
+      ballSpeed: { min: 10, max: 26 },
+      lines: 1,
+      spreadDeg: 0,
+      chargeMoveMultiplier: 0.45,
       color: AMBER,
-      sfx: { fire: "cleave", hit: "blade_hit" },
+      sfx: { fire: "cleave", hit: "heavy_hit" },
     },
     secondary: withEx<ProjectileAbility>(
       {
@@ -69,7 +72,7 @@ export const cue: Champion = {
       kind: "roll",
       id: "cue.roll",
       name: "Roll",
-      description: "Curls up for {0.25 s}, then rolls up to {16 m}, bouncing off walls up to {2} times and sending balls on. The first enemy: *Knockback* {6 m}. Rolls over pockets.",
+      description: "Curls up for {0.25 s}, then rolls up to {16 m}, bouncing off walls up to {2} times and sending balls on. The first enemy: *Knockback* {6 m}. A shove only bends it.",
       icon: "roll",
       cooldown: 7,
       windup: 0.25,
@@ -82,35 +85,6 @@ export const cue: Champion = {
       cratePush: 20,
       color: AMBER,
       sfx: { cast: "windup_swing", fire: "dash", hit: "heavy_hit" },
-    },
-    q: {
-      kind: "cone",
-      id: "cue.kick",
-      name: "Kick",
-      description: "After {0.3 s}, a heavy kick: *Knockback* {9 m}, and a slam after it stuns for {1 s}. A ball is kicked off at {24 m/s}.",
-      icon: "kick",
-      cooldown: 6,
-      castTime: 0.3,
-      castMoveMultiplier: 0.4,
-      range: 2.6,
-      halfAngleDeg: 35,
-      onHit: { damage: 0, knockback: { distance: 9, duration: 0.28, slamStun: 1 } },
-      cratePush: 24,
-      color: "#ffcf6a",
-      sfx: { cast: "windup_swing", fire: "maul", hit: "heavy_hit" },
-    },
-    companion: {
-      kind: "cueBall",
-      id: "cue.cueBall",
-      name: "Cue Ball",
-      description: "Rolls out his own ball, up to {12 m} away, for {10 s}. It rams only enemies, whoever knocks it. A pocket takes it for good.",
-      icon: "cueball",
-      cooldown: 12,
-      energyCost: 25,
-      maxRange: 12,
-      duration: 10,
-      color: AMBER,
-      sfx: { fire: "crate_bump" },
     },
     ultimate: {
       kind: "nova",

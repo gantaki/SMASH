@@ -22,8 +22,7 @@ export const tall = (o: Obstacle): boolean => o.kind === "concrete" || o.kind ==
 
 /** Overlap of a circle with an obstacle, or null. */
 export function obstaclePenetration(o: Obstacle, x: number, z: number, r: number): Penetration | null {
-  // A ball held up by telekinesis floats: nothing runs into it.
-  if (!o.alive || o.heldBy >= 0) return null;
+  if (!o.alive) return null;
   if (o.shape === "circle") {
     const dx = x - o.x;
     const dz = z - o.z;

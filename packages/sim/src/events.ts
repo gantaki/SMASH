@@ -32,10 +32,10 @@ export type SimEvent =
   | { t: "projectileBounce"; id: number; x: number; z: number; abilityId: string | null }
   /** A roll that bounces (RollAbility.bounces) came off something at (x, z). */
   | { t: "rollBounce"; unit: number; x: number; z: number }
-  /** Telekinesis (GripAbility): a ball lifted, thrown, or dropped because its holder was stopped. */
-  | { t: "grip"; unit: number; ball: number; x: number; z: number }
-  | { t: "gripThrow"; unit: number; ball: number; x: number; z: number; vx: number; vz: number }
-  | { t: "gripDrop"; unit: number; ball: number }
+  /** The cue (CueStrikeAbility): charging starts, is dropped, and the strike along its lines (`hit`: it hit something). */
+  | { t: "chargeStart"; unit: number; abilityId: string }
+  | { t: "chargeCancel"; unit: number }
+  | { t: "cueStrike"; unit: number; level: number; lines: { x0: number; z0: number; x1: number; z1: number; hit: boolean }[]; abilityId: string }
   /** The table tilts (TiltAbility) along (x, z) for `duration` seconds; `tiltEnd` when it is level again. */
   | { t: "tilt"; unit: number; x: number; z: number; duration: number }
   | { t: "tiltEnd" }

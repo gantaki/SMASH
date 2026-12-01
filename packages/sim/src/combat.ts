@@ -30,6 +30,9 @@ import {
 
 export type Target = Unit | "orb";
 
+const DEG = Math.PI / 180;
+/** Directional influence: a hold shorter than this, or this little across the flight (sine), does not bend it. */
+const DI_DEADZONE = 0.2;
 /** A forced movement with less than this left is over (numerical: 0.2 s is not a whole number of ticks in floating point). */
 const FORCED_EPS = 1e-9;
 const clearGroundDash = (ctx: Ctx, t: Unit): void => {
@@ -327,12 +330,18 @@ export function knock(
   limit = Infinity,
 ): void {
   if (!movable(t)) return;
-  clearGroundDash(ctx, t);
   const weight = t.kind === "champion" && !carried ? getChampion(t.champion).stats.weight : 1;
   // Ice carries a shove further, mud cuts it short (the surface where the shove starts). A carry keeps pace with
   // the charge that carries it, so neither weight nor the floor changes it.
   // On the Carom table a champion who has lost health is shoved further.
   const d = Math.min(carried ? distance : (distance / weight) * surfaceAt(ctx.state, t.x, t.z).knockback * shoveGrowth(ctx.state, t), limit);
+  // On the Carom table a body on its way (a roll, a charge, a scurry) has momentum: a shove bends its way, it does not
+  // stop it. One still spinning up is thrown, and spins on where it lands.
+  if (caromOn(ctx.state) && t.kind === "champion") {
+    const moving = t.roll?.phase === "go" ? t.roll : (t.dash ?? t.scurry);
+    if (moving) return bend(moving, (nx * d) / duration, (nz * d) / duration);
+  }
+  if (!(caromOn(ctx.state) && t.kind === "champion" && t.roll?.phase === "spin")) clearGroundDash(ctx, t);
   t.forced = {
     vx: (nx * d) / duration,
     vz: (nz * d) / duration,
@@ -344,6 +353,44 @@ export function knock(
   };
   // On the Carom table a shove does not break a wind-up: the blow goes off from wherever it carries the caster.
   if (!caromOn(ctx.state)) cancelCast(ctx, t);
+}
+
+/** A shove on a body on its way (Carom table momentum): added to its velocity, then back to the speed it had. */
+function bend(m: { vx: number; vz: number }, px: number, pz: number): void {
+  const speed = Math.hypot(m.vx, m.vz);
+  const vx = m.vx + px;
+  const vz = m.vz + pz;
+  const l = Math.hypot(vx, vz);
+  if (l < 1e-6 || speed < 1e-6) return;
+  m.vx = (vx / l) * speed;
+  m.vz = (vz / l) * speed;
+}
+
+/**
+ * Directional influence (rules.carom.di): a champion in flight bends it toward the way its player holds, a little a
+ * tick, never more than `maxDeg` off the line it was thrown along. Holding along the line (or straight back) does not bend it.
+ */
+function steer(ctx: Ctx, t: ChampionUnit, f: Forced): void {
+  const mx = t.move.x;
+  const mz = t.move.z;
+  const speed = Math.hypot(f.vx, f.vz);
+  if (Math.hypot(mx, mz) < DI_DEADZONE || speed < 1e-6) return;
+  const a = Math.atan2(f.vx, f.vz);
+  let diff = Math.atan2(mx, mz) - a;
+  while (diff > Math.PI) diff -= 2 * Math.PI;
+  while (diff < -Math.PI) diff += 2 * Math.PI;
+  // Only what the hold has across the flight bends it.
+  if (Math.abs(Math.sin(diff)) < DI_DEADZONE) return;
+  const cfg = rules.carom.di;
+  const max = cfg.maxDeg * DEG;
+  const bent = f.bent ?? 0;
+  const want = Math.max(-max, Math.min(max, bent + Math.sign(Math.sin(diff)) * cfg.rateDeg * DEG * ctx.dt));
+  const turn = want - bent;
+  if (turn === 0) return;
+  f.bent = want;
+  const b = a + turn;
+  f.vx = Math.sin(b) * speed;
+  f.vz = Math.cos(b) * speed;
 }
 
 /**
@@ -365,6 +412,8 @@ export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: 
 export function moveForced(ctx: Ctx, t: Unit): void {
   const f = t.forced;
   if (!f) return;
+  // The Carom table: a champion in flight steers it a little (directional influence).
+  if (f.kind === "knock" && t.kind === "champion" && caromOn(ctx.state)) steer(ctx, t, f);
   // The last step is cut to what is left, so a shove covers exactly the distance it was given.
   const dt = Math.min(ctx.dt, Math.max(0, f.time));
   t.x += f.vx * dt;
@@ -476,10 +525,8 @@ function knockBall(ctx: Ctx, o: Obstacle, f: Forced, nx: number, nz: number): vo
   o.vx = -nx * v;
   o.vz = -nz * v;
   const source = f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null;
-  if (o.ball !== "cue") {
-    o.pusher = f.source;
-    o.pusherTeam = source ? source.team : -1;
-  }
+  o.pusher = f.source;
+  o.pusherTeam = source ? source.team : -1;
   ctx.events.push({ t: "ballClack", x: o.x + nx * o.radius, z: o.z + nz * o.radius, speed: v });
 }
 

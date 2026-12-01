@@ -127,6 +127,7 @@ export const rules: MatchRules = {
     feed: { warn: 1, speed: 17 },
     bumperScale: 2,
     hitstop: { pocket: 0.14, slam: 0.07, ram: { min: 0.03, max: 0.09, from: 8, to: 24 } },
+    di: { rateDeg: 240, maxDeg: 20 },
     bodyTransfer: 0.6,
     maxSpeed: 30,
     // Speeds, rams and frictions doubled together on 1 December 2026 (twice as fast, about twice as far), then the
@@ -157,18 +158,6 @@ export const rules: MatchRules = {
         refSpeed: 12,
         maxScale: 2,
         keepAfterHit: 0.6,
-      },
-      // Cue's own ball: between the two, and always its owner's.
-      cue: {
-        radius: 0.75,
-        mass: 0.9,
-        friction: 6,
-        bounce: 0.82,
-        hitSpeed: 4,
-        hit: { damage: 12, knockback: { distance: 7, duration: 0.22 } },
-        refSpeed: 14,
-        maxScale: 2,
-        keepAfterHit: 0.5,
       },
       // The wild ball: no friction, and every bounce makes it faster, until a pocket takes it.
       wild: {

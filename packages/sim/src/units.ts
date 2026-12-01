@@ -29,6 +29,10 @@ function speedMultiplier(u: ChampionUnit): number {
   let m = 1;
   if (u.cast) m *= abilityOf(u, u.cast.slot)?.castMoveMultiplier ?? 1;
   else if (u.burst) m *= abilityOf(u, u.burst.slot)?.castMoveMultiplier ?? 1;
+  else if (u.charge) {
+    const a = abilityOf(u, u.charge.slot);
+    if (a?.kind === "cueStrike") m *= a.chargeMoveMultiplier;
+  }
   m *= statusSpeedFactor(u);
   m *= stanceAbility(u, "counter")?.moveMultiplier ?? 1;
   if (u.channel) {
@@ -414,6 +418,14 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   retaliate(ctx, u);
 
   if (u.burst) volley(ctx, u);
+
+  // Charging the cue: a stun (anything that forbids abilities) drops it.
+  if (u.charge) {
+    if (blocked(u, "abilities")) {
+      u.charge = null;
+      ctx.events.push({ t: "chargeCancel", unit: u.id });
+    } else u.charge.time += dt;
+  }
 
   if (u.cast) {
     u.cast.time -= dt;

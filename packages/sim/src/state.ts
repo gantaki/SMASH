@@ -89,6 +89,8 @@ export interface Forced {
   source: number;
   slamStun: number;
   slamDamage: number;
+  /** Directional influence (rules.carom.di): radians its flight has been bent so far, toward its player's hold. */
+  bent?: number;
 }
 
 /** One status effect on a unit (see packages/content/src/statuses.ts and status.ts). */
@@ -195,8 +197,10 @@ export interface ChampionUnit extends UnitBase {
    * for the seconds left. The direction and the distance are taken from the aim when the spin ends.
    */
   roll: { slot: AbilitySlot; phase: "spin" | "go"; time: number; vx: number; vz: number; bounces: number } | null;
-  /** Holding a ball by telekinesis (GripAbility): which ball, and the seconds before it is thrown. */
-  grip: { slot: AbilitySlot; ball: number; time: number } | null;
+  /** Charging the cue (CueStrikeAbility): the slot, and the seconds it has been held. Let go, it strikes. */
+  charge: { slot: AbilitySlot; time: number } | null;
+  /** How charged the strike going off now is (0..1): set as the cue is let go, read by the strike. */
+  strike: number;
   /**
    * Bristling (BristleAbility): a hit in the guarded arc is waiting to be answered with a volley, and the seconds
    * before the next volley may fly.
@@ -421,8 +425,6 @@ export interface Obstacle {
   back: number;
   /** A springy raised wall (WallAbility.springy): bodies and balls bounce off it, shots are turned back. */
   springy: boolean;
-  /** A ball lifted by telekinesis (GripAbility): the champion holding it (-1: nobody). It floats: nothing touches it. */
-  heldBy: number;
   /** A potted ball about to be shot back in: the feeder (LayoutConfig.feeders) warning for it, or -1. */
   feeder: number;
 }
@@ -515,6 +517,8 @@ export interface BotState {
   lastX: number;
   lastZ: number;
   lost: number;
+  /** Seconds the bot keeps charging the cue for (CueStrikeAbility). */
+  hold: number;
 }
 
 export interface MatchState {
@@ -568,6 +572,7 @@ export const newBotState = (): BotState => ({
   lastX: 0,
   lastZ: 0,
   lost: 0,
+  hold: 0,
 });
 
 const zeroCooldowns = (): Record<AbilitySlot, number> =>
@@ -617,7 +622,8 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     scurry: null,
     brace: null,
     roll: null,
-    grip: null,
+    charge: null,
+    strike: 0,
     retaliate: { pending: false, timer: 0 },
     burst: null,
     ammo: magazineOf(u.champion)?.rounds ?? 0,
@@ -704,7 +710,6 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
       ball: o.kind === "ball" ? o.weight : null,
       back: -1,
       springy: false,
-      heldBy: -1,
       feeder: -1,
     };
     if (o.kind === "ball") base.radius = rules.carom.balls[o.weight].radius;
@@ -825,7 +830,6 @@ export function startRound(state: MatchState): void {
     o.fuse = -1;
     o.inPortal = false;
     o.back = -1;
-    o.heldBy = -1;
     o.feeder = -1;
     o.spin = (o.homeX * 7 + o.homeZ * 3) % (Math.PI * 2);
   }

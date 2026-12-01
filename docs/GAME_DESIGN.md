@@ -461,6 +461,8 @@ The glass hall, the first second arena (a glass floor over the abyss that cracke
 - **The spot in the middle** (the layout's dais, 3 m): the safest ground on the table. On it a champion is shoved `rules.carom.anchor` (0.6) of the distance, and the one team standing on it alone charges energy (`rules.energy.center`, as on any dais). The rack stands on it when a round starts.
 - **Feel.** *Hitstop* (`rules.carom.hitstop`, `MatchState.hitstop`): the whole table freezes for a moment on a big impact, in the sim, so it is the same online: 0.14 s when a champion falls into a pocket, 0.07 s when one is slammed, 0.03–0.09 s when a ball rams one (by its speed, none below 8 m/s); presses made meanwhile wait in the buffer, and the camera kicks as it starts. Ball impacts carry their speed (`ballClack`, `ballCushion`): billiard sounds (`ball_clack`, `ball_cushion`, `ball_pocket`) louder, sparks bigger and the camera shaking the harder the knock. Fading *trails* behind fast balls and thrown bodies (`Trails.ts`).
 - **Aim lines** (`AimLines.ts`, from the sim's read-only forecasts in `preview.ts`), for the viewer only: where the basic attack would send whatever it reaches as aimed now: an enemy thrown (`shoveOutcome`), a ball rolled off the cushions and bumpers (`ballPath`); red, pulsing, with a ring where that ends in a pocket, gold into a wall or onto an enemy. While Bank Shot is ready, its path off the cushions (`shotPath`). (The slam cue was taken out of the ordinary game on 30 November 2026; on the table the line is the game.)
+- **Momentum** (`knock`): a champion on its way (a roll, a charge, a scurry) is not stopped by a shove: the shove bends its way and it goes on at its speed. One still spinning up is thrown, and spins on where it lands.
+- **Directional influence** (`rules.carom.di`, `steer` in combat.ts): a champion being shoved bends its flight toward the way its player holds, up to 20° off the line it was thrown along (turning up to 240°/s). A shove toward a pocket can be steered off its mouth; bots do it by walking away from pockets.
 - **A shove does not break a wind-up** on the table (`knock`, `pull`): the blow goes off from wherever it carried the caster. A stun still does.
 - **No orb and no shards**: the balls are what is fought over, and energy comes from impacts, pots and the spot.
 - **Its own roster**: Cue and Rail, and only they (§3 "Cue and Rail"). An online player who picked someone else plays the table's roster.
@@ -767,31 +769,29 @@ Training target: 300 HP, no abilities, not pickable.
 
 Two prototype champions made for the Carom table (§2.7, ADR 0019) and picked only there (`Champion.ruleset: "carom"`, `rosterFor`): the table is played by them alone, and they by no other arena. Mannequins: no art, no voice, no model (the training dummy's body in their colour, line icons, an emblem for a tile). Their blows deal no damage (only impacts hurt on the table); what each button does is move something. Numbers are first guesses, in their content files. Tests: `packages/sim/src/caromKits.test.ts`.
 
-Their pushes, ball speeds and reaches were doubled on 1 December 2026 (melee cones grew less, about 1.4×, so a jab does not reach across a 25 m table), and both got faster; then, as bodies flew too far, both were made heavier than the ordinary roster allows (1.35 and 1.6: shoved about 30% less far by everything) and every ball speed was taken down by about 15%.
+**Four buttons, not six** (1 December 2026): the cue on LMB, a signature on RMB, a move on Space, the ultimate on R. The cue and the table are the game; a kit only adds to them, and the champions also differ by their body (weight, speed) and the shape of their cue. Shift is still the EX of a button that has one.
 
-**Cue** (180 HP, 7.6 m/s, weight 1.35), the striker, a cue ball with legs:
+**The cue** (`cueStrike`, `strike.ts`), both champions' LMB: **hold to charge, let go to strike.** From 0.1 s of holding it grows to full at 0.9 s; it strikes along a line (or a fan of lines), each hitting the first ball or enemy within its width (anything solid stops it): the enemy shoved along it, the ball sent along it, both as hard as it was charged. While charging the champion walks slower; starting another ability drops the charge, so does a stun. The aim line shows the cue's line growing with the charge, and where its first target would go. Bots charge it the more the further the enemy is, and fully when a full strike would throw them into a wall or a pocket.
+
+**Cue** (180 HP, 7.6 m/s, weight 1.35), the striker:
 
 | Key | Ability | What it does |
 |---|---|---|
-| LMB | **Jab** | Cone 3.6 m: knockback 3.2 m; a ball touched goes off at 14 m/s |
+| LMB | **Cue** | One line, 4 → 7 m long: shove 2 → 7 m, a ball 10 → 26 m/s |
 | RMB | **Bank Shot** | A shot (26 m/s, 32 m) that bounces off walls up to 2 times (`ProjectileSpec.ricochet`), +3 m knockback per bounce (4 → 7 → 10 m); a ball it hits goes on at 19 m/s. EX **Trick Shot**: 4 bounces, through up to 3 balls or bodies |
-| Space | **Roll** | Spins 0.25 s, rolls up to 16 m toward the cursor whatever the walls, bouncing off them up to 2 times (`RollAbility.bounces`), through balls (a pinned one it comes off); the first enemy: knockback 6 m. Passes over pockets |
-| Q | **Kick** | 0.3 s, cone 2.6 m: knockback 9 m, a slam after it stuns 1 s; a ball goes off at 24 m/s |
-| E | **Cue Ball** | His own ball (`rules.carom.balls.cue`, mass 0.9) up to 12 m away for 10 s: always his, it rams only the other team; a pocket takes it for good (no energy). One at a time |
+| Space | **Roll** | Spins 0.25 s, rolls up to 16 m toward the cursor whatever the walls, bouncing off them up to 2 times (`RollAbility.bounces`), through balls (a pinned one it comes off); the first enemy: knockback 6 m. Passes over pockets. A shove only bends it (momentum, §2.7) |
 | R | **Break** | 0.4 s, nova 8 m: balls at 26 m/s, enemies knockback 8 m |
 
-**Rail** (200 HP, 7.2 m/s, weight 1.6), the keeper, who builds the table to his shot:
+**Rail** (200 HP, 7.2 m/s, weight 1.6), the builder:
 
 | Key | Ability | What it does |
 |---|---|---|
-| LMB | **Force Palm** | Cone 6 m, narrow: knockback 2.4 m; a ball at 14 m/s |
-| RMB | **Grip** | Telekinesis, balls only (`grip`): lifts the ball nearest the cursor (16 m), carries it toward the cursor at 4 m/s for 1 s, then throws it there at 24 m/s. A held ball floats (nothing touches it, no pocket takes it); let go over a mouth, it drops. A stun or a shove drops it |
+| LMB | **Fan Strike** | Three lines 18° apart, 3 → 5 m long: shove 1.5 → 5 m, a ball 9 → 20 m/s |
+| RMB | **Rail Wall** | A raised wall 6 m for 4 s, up to 10 m away: balls and Bank Shots bounce off it, bodies slam; it seals a pocket. EX **Spring Rail** (`WallAbility.springy`): bodies bounce off it as off a bumper, balls come off faster, a shot is turned back and becomes his |
 | Space | **Vault** | Leap 10 m over pockets (landing: 2 m shove within 2.5 m); landing in one is a fall |
-| Q | **Rail Wall** | A raised wall 6 m for 4 s, up to 10 m away: balls and Bank Shots bounce off it, bodies slam; it seals a pocket. EX **Spring Rail** (`WallAbility.springy`): bodies bounce off it as off a bumper, balls come off faster, a shot is turned back and becomes his |
-| E | **Bumper Post** | A bumper at the cursor (12 m) for 8 s (`bumper`) |
 | R | **Tilt** | 0.6 s telegraph (chevrons down the line of aim), then for 3 s everything on the ground slides that way at 4.4 m/s, him included, and the balls roll downhill (`tilt`, `MatchState.tilt`) |
 
-Bots play them with the ordinary rules by ability kind, plus four of their own: Grip at a ball near the enemy, Bumper Post beside an enemy near a pocket on the side away from it, Tilt toward the pocket an enemy stands near (when the bot is not nearer one that way), Cue Ball between the bot and the enemy.
+Cut from the first kits on 1 December 2026, with their ability kinds: Kick (the charged cue does its job), Cue Ball, Grip (telekinesis on balls) and Bumper Post. Bots play the kits by ability kind, plus the cue's charge and Tilt toward the pocket an enemy stands near (when the bot is not nearer one that way).
 
 ### Character design guide
 

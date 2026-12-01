@@ -23,13 +23,6 @@ export function slideFriction(state: MatchState, o: Obstacle): number {
   return base * surfaceAt(state, o.x, o.z).crateFriction;
 }
 
-/** The champion holding a ball lets go of it (it is gone, or has gone). */
-function dropHeld(state: MatchState, o: Obstacle): void {
-  const holder = championById(state, o.heldBy);
-  if (holder?.grip?.ball === o.id) holder.grip = null;
-  o.heldBy = -1;
-}
-
 const massOf = (o: Obstacle): number => (o.ball ? rules.carom.balls[o.ball].mass : CRATE_MASS);
 
 /**
@@ -55,16 +48,8 @@ function ramAt(spec: (typeof rules.carom.balls)[keyof typeof rules.carom.balls],
   return { ...spec.hit, damage: spec.hit.damage * k, ...(kb ? { knockback: { ...kb, distance: kb.distance * k } } : {}) };
 }
 
-/**
- * A ball drops into a pocket: off the table until its spot is free again, and energy to whoever sent it there. A ball
- * made during the round (a cue ball) is gone for good, and pays nothing.
- */
+/** A ball drops into a pocket: off the table until it comes back, and energy to whoever sent it there. */
 function pot(ctx: Ctx, o: Obstacle, p: PocketDef): void {
-  if (o.temp >= 0) {
-    ctx.events.push({ t: "potted", id: o.id, by: -1, x: p.x, z: p.z });
-    removeObstacle(ctx, o);
-    return;
-  }
   o.alive = false;
   o.vx = o.vz = 0;
   o.back = rules.carom.ballRespawn;
@@ -143,14 +128,6 @@ function updateBall(ctx: Ctx, o: Obstacle): void {
     ctx.events.push({ t: "ballBack", id: o.id, x: o.x, z: o.z });
     return;
   }
-  // Lifted by telekinesis: it floats where its holder carries it (carom.ts updateGrip).
-  if (o.heldBy >= 0) return;
-  // A cue ball is always its owner's, whoever knocked it last.
-  if (o.ball === "cue") {
-    const owner = unitById(state, o.owner);
-    o.pusher = o.owner;
-    o.pusherTeam = owner ? owner.team : -1;
-  }
   let speed = Math.hypot(o.vx, o.vz);
   if (speed > cfg.maxSpeed) {
     o.vx *= cfg.maxSpeed / speed;
@@ -193,10 +170,8 @@ function updateBall(ctx: Ctx, o: Obstacle): void {
         }
       }
       // The credit goes on down the line: a ball knocked on by a ball is still the shooter's.
-      if (q.ball !== "cue") {
-        q.pusher = o.pusher;
-        q.pusherTeam = o.pusherTeam;
-      }
+      q.pusher = o.pusher;
+      q.pusherTeam = o.pusherTeam;
     } else {
       const vn = o.vx * pen.nx + o.vz * pen.nz;
       if (vn < 0) {
@@ -310,12 +285,11 @@ export function updateObstacles(ctx: Ctx): void {
   for (const w of state.wells) w.time -= dt;
   state.wells = state.wells.filter((w) => w.time > 0);
   for (const o of [...state.obstacles]) {
-    // What an ability put on the table (a raised wall, a bumper, a cue ball) stands for its time, then goes.
+    // What an ability put on the table (a raised wall) stands for its time, then goes.
     if (o.temp >= 0) {
       o.temp -= dt;
       if (o.temp <= 0) {
         ctx.events.push({ t: "wallExpire", id: o.id, x: o.x, z: o.z });
-        if (o.heldBy >= 0) dropHeld(state, o);
         removeObstacle(ctx, o);
         continue;
       }

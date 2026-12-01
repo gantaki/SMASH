@@ -36,12 +36,9 @@ const PORTAL_MARGIN = 0.6;
 /** How far clear of a pocket's mouth a bot keeps, and how far ahead of its feet it looks for one. */
 const POCKET_MARGIN = 1.6;
 const POCKET_LOOKAHEAD = 1.2;
-/** The Carom table's kits: how near the enemy a ball has to be to be worth lifting; how near a pocket the enemy has to
- * stand for a bumper beside them (and how far to the side it goes) or a tilt to be worth it. */
-const GRIP_REACH = 6;
-const BUMPER_NEAR_POCKET = 5;
-const BUMPER_OFFSET = 1.8;
+/** The Carom table's kits: how near a pocket the enemy has to stand for a tilt to be worth it; the least a bot charges the cue to. */
 const TILT_NEAR_POCKET = 4.5;
+const CUE_LEVEL = 0.35;
 const AIM_ERROR_SCALE = 0.22;
 const DEG = Math.PI / 180;
 const CANCEL_SLACK = 0.6;
@@ -234,6 +231,13 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     input.ex = ex ? [slot] : [];
     return input;
   };
+  // Charging the cue: hold it, at the enemy, until it is charged as much as the bot meant; then let go (it strikes).
+  if (b.charge) {
+    ai.hold -= dt;
+    input.holdPrimary = ai.hold > 0;
+    input.aim = { x: p.x, z: p.z };
+    return input;
+  }
   /** The slot's EX version, when it has one and it can be started now. */
   const exOf = (slot: AbilitySlot): Ability | null => {
     const a = kitAbility(b, slot, true);
@@ -954,20 +958,17 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         break;
       }
       // ---------- the Carom table's kits ----------
-      case "grip": {
-        // A ball near the enemy: lift it, and it is carried at them and thrown (the bot keeps aiming at them).
-        if (!targetIsEnemy) break;
-        const ball = state.obstacles.find((o) => o.kind === "ball" && o.alive && o.heldBy < 0 && Math.hypot(o.x - b.x, o.z - b.z) < a.maxRange && Math.hypot(o.x - p.x, o.z - p.z) < GRIP_REACH);
-        if (ball && rng.next() < dt * 1.5 * D.rate) return press(slot, { x: ball.x, z: ball.z });
-        break;
-      }
-      case "bumper": {
-        // Beside an enemy who stands near a pocket, on the side away from it: whatever throws them into it bounces them in.
-        if (!targetIsEnemy || d > a.maxRange) break;
-        const hole = nearestPocket(state, p);
-        if (!hole || hole.d > BUMPER_NEAR_POCKET) break;
-        if (rng.next() < dt * 1.2 * D.rate) return press(slot, { x: p.x - hole.nx * BUMPER_OFFSET, z: p.z - hole.nz * BUMPER_OFFSET });
-        break;
+      case "cueStrike": {
+        // Struck along a line: at an enemy within its longest reach; charged the more, the further they are and the
+        // more a full strike would pay (a wall or a pocket behind them).
+        if (!targetIsEnemy || td > a.reach.max + tgt.radius) break;
+        const full = shovePays(shoveOutcome(state, p, nx, nz, a.knockback.max));
+        const need = Math.max(0, Math.min(1, (td - a.reach.min) / (a.reach.max - a.reach.min)));
+        const level = full ? 1 : Math.max(need, CUE_LEVEL);
+        ai.hold = a.charge.min + (a.charge.full - a.charge.min) * level;
+        const pressed = press(slot, { x: tgt.x, z: tgt.z });
+        pressed.holdPrimary = true;
+        return pressed;
       }
       case "tilt": {
         // When an enemy stands near a pocket and the bot itself is not between them and it: tilt the table that way.
@@ -977,13 +978,6 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         const mine = nearestPocket(state, b);
         if (mine && mine.d < hole.d) break;
         if (rng.next() < dt * 2 * D.rate) return press(slot, { x: b.x + hole.nx * 5, z: b.z + hole.nz * 5 });
-        break;
-      }
-      case "cueBall": {
-        // Between the bot and the enemy: every shot the bot then takes at them drives the ball on.
-        if (!targetIsEnemy || d < 3 || d > a.maxRange + 3) break;
-        const at = Math.min(d - 2, a.maxRange);
-        if (rng.next() < dt * 1 * D.rate) return press(slot, { x: b.x + nx * at, z: b.z + nz * at });
         break;
       }
       default:

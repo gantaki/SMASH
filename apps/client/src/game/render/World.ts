@@ -84,8 +84,6 @@ const CHASM = 7.6;
 const BALL_IVORY = "#efe6d0";
 const BALL_BAND = "#d39a3a";
 const BALL_DARK = "#2e2c33";
-/** Cue's own ball: his amber, with a dark spot. */
-const BALL_CUE = "#e8a33d";
 /** The wild ball: hot red with a white band, lit from inside; sparks trail it faster than WILD_TRAIL m/s. */
 const BALL_WILD = "#e0352b";
 const WILD_GLOW = 0xff3b1f;
@@ -93,8 +91,6 @@ const WILD_TRAIL = 6;
 /** A feeder: the dark mouth of its chute in the rail, and the warning drawn on the felt before it shoots. */
 const CHUTE = 0x140c08;
 const FEED_WARN = 0xff6a3d;
-/** A ball lifted by telekinesis floats this high. */
-const HELD_LIFT = 0.9;
 /** Rail's springy wall: the pink of a bumper's band, so it reads as "bounces". */
 const SPRING_FRESH = new THREE.Color(0xff8cc0);
 /** The tilted table: chevrons this far apart over the floor, drifting downhill at this many m/s. */
@@ -187,7 +183,6 @@ export class World {
   private crateTex!: THREE.CanvasTexture;
   private lightBallTex!: THREE.CanvasTexture;
   private heavyBallTex!: THREE.CanvasTexture;
-  private cueBallTex!: THREE.CanvasTexture;
   private wildBallTex!: THREE.CanvasTexture;
   /** Each feeder's warning: chevrons on the felt along the way it will shoot, shown while a ball waits in it. */
   private readonly feedWarn: THREE.Group[] = [];
@@ -320,16 +315,6 @@ export class World {
       add(warn);
       this.feedWarn.push(warn);
     }
-    this.cueBallTex = canvasTexture(256, 128, (g, w, h) => {
-      g.fillStyle = BALL_CUE;
-      g.fillRect(0, 0, w, h);
-      g.fillStyle = BALL_DARK;
-      for (const x of [w * 0.25, w * 0.75]) {
-        g.beginPath();
-        g.ellipse(x, h / 2, w * 0.06, h * 0.12, 0, 0, TAU);
-        g.fill();
-      }
-    });
     // The tilt's chevrons: a grid of them, each two strokes meeting at a point downhill (+z of the group).
     const chevronMat = basic(TILT_COLOR, 0.7);
     for (let i = -4; i <= 4; i++) {
@@ -558,7 +543,7 @@ export class World {
       g.rotation.y = -o.rot;
       view.mat = mat;
     } else if (o.kind === "ball") {
-      const mat = toon(0xffffff, o.ball === "heavy" ? this.heavyBallTex : o.ball === "cue" ? this.cueBallTex : o.ball === "wild" ? this.wildBallTex : this.lightBallTex);
+      const mat = toon(0xffffff, o.ball === "heavy" ? this.heavyBallTex : o.ball === "wild" ? this.wildBallTex : this.lightBallTex);
       if (o.ball === "wild") {
         mat.emissive.set(WILD_GLOW);
         mat.emissiveIntensity = 0.35;
@@ -625,7 +610,7 @@ export class World {
         if (d > 1e-5 && d < 2) v.ball.mesh.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dz / d, 0, -dx / d), d / o.radius));
         v.ball.x = p.x;
         v.ball.z = p.z;
-        v.group.position.set(p.x, o.heldBy >= 0 ? HELD_LIFT : 0, p.z);
+        v.group.position.set(p.x, 0, p.z);
         // The wild ball burns brighter and sheds sparks the faster it goes.
         if (o.ball === "wild" && o.alive) {
           const speed = Math.hypot(o.vx, o.vz);

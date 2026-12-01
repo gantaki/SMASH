@@ -76,7 +76,7 @@ describe("hitstop", () => {
     // Then it runs again, and the press goes off.
     const after = s.run(rules.carom.hitstop.slam + 0.3);
     expect(s.state.hitstop).toBe(0);
-    expect(of(after, "castStart").some((e) => e.unit === s.a.id && e.slot === "primary")).toBe(true);
+    expect(of(after, "chargeStart").some((e) => e.unit === s.a.id)).toBe(true);
   });
 
   it("is longest when a champion falls into a pocket, and grows with a ram's speed", () => {

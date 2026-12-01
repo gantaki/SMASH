@@ -106,12 +106,11 @@ describe("the Carom table's roster", () => {
     expect(fitChampion("cue", "classic")).toBe(playableChampions[0]!.id);
   });
 
-  it("fills all six slots; the ultimate costs the bar, the E button a quarter and a cooldown", () => {
+  it("has four buttons: the cue on LMB, a signature on RMB, a move on Space, the ultimate on R for the bar", () => {
     for (const c of [cue, rail]) {
-      for (const slot of ["primary", "secondary", "mobility", "q", "companion", "ultimate"] as const) expect(c.abilities[slot], `${c.id} ${slot}`).toBeDefined();
+      expect(Object.keys(c.abilities).sort()).toEqual(["mobility", "primary", "secondary", "ultimate"]);
+      expect(c.abilities.primary!.kind).toBe("cueStrike");
       expect(c.abilities.ultimate!.energyCost).toBe(rules.energy.max);
-      expect(c.abilities.companion!.energyCost).toBe(rules.energy.commandCost);
-      expect(c.abilities.companion!.cooldown).toBeGreaterThan(0);
     }
   });
 });
@@ -169,100 +168,150 @@ describe("Cue", () => {
     expect(s.a.z).toBeGreaterThan(-12.5 + 0.75 + 0.5);
   });
 
-  it("Cue Ball: one at a time, it rams only Rail's side whoever knocked it, and a pocket takes it for good", () => {
-    const s = scene();
-    place(s.a, 0, 6);
-    place(s.b, -6, -6);
-    s.press(0, "companion", 0, 2);
-    const mine = () => s.state.obstacles.filter((o) => o.ball === "cue");
-    expect(mine()).toHaveLength(1);
-    const first = mine()[0]!;
-    // Rail knocks it toward Cue: it does not ram him.
-    first.vx = 0;
-    first.vz = 12;
-    first.pusher = s.b.id;
-    first.pusherTeam = s.b.team;
-    const hp = s.a.hp;
-    s.run(0.5);
-    expect(s.a.hp).toBe(hp);
-    expect(first.pusherTeam).toBe(s.a.team);
-    // A second one replaces the first.
-    s.a.cooldowns.companion = 0;
-    s.press(0, "companion", 3, 2);
-    expect(mine()).toHaveLength(1);
-    expect(mine()[0]!.id).not.toBe(first.id);
-    // Into a pocket: gone, no energy for anyone.
-    const cb = mine()[0]!;
-    const side = arenas.carom.pockets!.find((p) => p.z === 0 && p.x > 0)!;
-    Object.assign(cb, { x: side.x - 3, z: 0, vx: 10, vz: 0 });
-    const energy = s.a.energy;
-    const events = s.run(1);
-    expect(of(events, "potted")).toEqual([expect.objectContaining({ id: cb.id, by: -1 })]);
-    expect(mine()).toHaveLength(0);
-    expect(s.a.energy).toBe(energy);
+});
+
+describe("the cue", () => {
+  /** Charges the cue of player `who` at (x, z) for `seconds`, then lets go; returns the events of the strike. */
+  const strikeFor = (s: Scene, who: 0 | 1, x: number, z: number, seconds: number): SimEvent[] => {
+    const input = s.inputs[who];
+    input.aim = { x, z };
+    input.holdPrimary = true;
+    input.press = ["primary"];
+    s.run(TICK_DT);
+    input.press = [];
+    s.run(Math.max(0, seconds - TICK_DT));
+    input.holdPrimary = false;
+    return s.run(TICK_DT * 2);
+  };
+  const strikeOf = (events: SimEvent[]) => of(events, "cueStrike")[0];
+
+  it("charges while held and strikes when let go: a tap is short and soft, a full charge long and hard", () => {
+    const a = cue.abilities.primary!;
+    if (a.kind !== "cueStrike") throw new Error("Cue's LMB is the cue");
+    // Off the spot in the middle, where Rail would have footing.
+    const tap = scene();
+    place(tap.a, 5, 6);
+    place(tap.b, 5, 6 - a.reach.min + 0.5);
+    const soft = strikeOf(strikeFor(tap, 0, 5, 0, TICK_DT));
+    expect(soft?.level).toBe(0);
+    expect(shoveSpeed(tap.b)).toBeCloseTo(a.knockback.min / rail.stats.weight / a.knockback.duration, 3);
+    const full = scene();
+    place(full.a, 5, 9);
+    // Beyond a tap's reach, within a full charge's.
+    place(full.b, 5, 9 - a.reach.max + 0.5);
+    const hard = strikeOf(strikeFor(full, 0, 5, 0, a.charge.full + 0.1));
+    expect(hard?.level).toBe(1);
+    expect(hard?.lines[0]!.hit).toBe(true);
+    expect(shoveSpeed(full.b)).toBeCloseTo(a.knockback.max / rail.stats.weight / a.knockback.duration, 3);
   });
 
-  it("Kick: a slam after it stuns for a full second", () => {
+  it("slows its holder while charging, and sends a ball as hard as it was charged", () => {
+    const a = cue.abilities.primary!;
+    if (a.kind !== "cueStrike") throw new Error("Cue's LMB is the cue");
     const s = scene();
-    // Toward the west cushion, clear of the side pocket in its middle.
-    place(s.a, -9, 6);
-    place(s.b, -10.5, 6);
-    s.press(0, "q", -12, 6);
-    const events = s.run(0.5);
-    const stunned = of(events, "status").find((e) => e.unit === s.b.id && e.status === "stun");
-    expect(stunned?.duration).toBe(1);
+    place(s.a, 0, 6);
+    place(s.b, -9, -8);
+    const b = ball(s, 0, 3);
+    s.inputs[0].aim = { x: 0, z: 0 };
+    s.inputs[0].holdPrimary = true;
+    s.inputs[0].press = ["primary"];
+    s.run(TICK_DT);
+    s.inputs[0].press = [];
+    expect(s.a.charge).not.toBeNull();
+    s.run(a.charge.full);
+    s.inputs[0].holdPrimary = false;
+    s.run(TICK_DT * 2);
+    expect(Math.abs(b.vz)).toBeGreaterThan(a.ballSpeed.max * 0.9);
+    expect(b.pusher).toBe(s.a.id);
+  });
+
+  it("Rail's fan strikes three lines, each its own first target", () => {
+    const s = scene();
+    place(s.b, 0, 6);
+    place(s.a, -9, -8);
+    const mid = ball(s, 0, 3.5);
+    const left = ball(s, -1.2, 3.6);
+    const events = strikeFor(s, 1, 0, 0, TICK_DT);
+    const hit = strikeOf(events);
+    expect(hit?.lines).toHaveLength(3);
+    expect(mid.vz).toBeLessThan(0);
+    expect(left.vz).toBeLessThan(0);
+  });
+
+  it("is dropped by starting another ability, and by a stun", () => {
+    const s = scene();
+    place(s.a, 0, 6);
+    place(s.b, -9, -8);
+    s.inputs[0].holdPrimary = true;
+    s.inputs[0].press = ["primary"];
+    s.run(TICK_DT);
+    s.inputs[0].press = [];
+    s.inputs[0].press = ["mobility"];
+    const events = s.run(TICK_DT);
+    s.inputs[0].press = [];
+    expect(of(events, "chargeCancel")).toHaveLength(1);
+    expect(s.a.roll).not.toBeNull();
+    s.inputs[0].holdPrimary = false;
+    s.run(1.5);
+    s.inputs[0].holdPrimary = true;
+    s.a.cooldowns.primary = 0;
+    s.inputs[0].press = ["primary"];
+    s.run(TICK_DT);
+    s.inputs[0].press = [];
+    expect(s.a.charge).not.toBeNull();
+    stun(s.ctx, s.a, 0.5, s.b);
+    s.run(TICK_DT);
+    expect(s.a.charge).toBeNull();
+  });
+});
+
+describe("momentum and directional influence", () => {
+  it("a shove bends a roll on its way instead of stopping it", () => {
+    const s = scene();
+    // Along the south side, clear of the bumpers.
+    place(s.a, -6, 9);
+    place(s.b, 9, -8);
+    s.inputs[0].aim = { x: 6, z: 9 };
+    s.inputs[0].press = ["mobility"];
+    s.run(TICK_DT);
+    s.inputs[0].press = [];
+    s.run(0.35);
+    expect(s.a.roll?.phase).toBe("go");
+    const speed = Math.hypot(s.a.roll!.vx, s.a.roll!.vz);
+    knock(s.ctx, s.a, 0, -1, 3, 0.2, s.b);
+    expect(s.a.forced).toBeNull();
+    expect(s.a.roll).not.toBeNull();
+    expect(s.a.roll!.vz).toBeLessThan(0);
+    expect(Math.hypot(s.a.roll!.vx, s.a.roll!.vz)).toBeCloseTo(speed, 6);
+  });
+
+  it("a champion thrown bends its flight the way it holds, up to the limit", () => {
+    const fly = (hold: { x: number; z: number }) => {
+      const s = scene();
+      place(s.b, 0, 6);
+      place(s.a, -9, -8);
+      s.inputs[1].move = hold;
+      knock(s.ctx, s.b, 1, 0, 6, 0.3, s.a);
+      s.run(0.35);
+      return { x: s.b.x, z: s.b.z };
+    };
+    const straight = fly({ x: 0, z: 0 });
+    const bent = fly({ x: 0, z: -1 });
+    expect(straight.z).toBeCloseTo(6, 3);
+    expect(bent.z).toBeLessThan(6 - 0.3);
+    // No more than the limit off the line it was thrown along.
+    const angle = Math.atan2(6 - bent.z, bent.x);
+    expect(angle).toBeLessThanOrEqual((rules.carom.di.maxDeg * Math.PI) / 180 + 1e-6);
   });
 });
 
 describe("Rail", () => {
-  it("Grip lifts the ball nearest the cursor, carries it over a pocket and throws it at the cursor", () => {
-    const s = scene();
-    const side = arenas.carom.pockets!.find((p) => p.z === 0 && p.x > 0)!;
-    const b = ball(s, side.x - 2.2, 0);
-    place(s.b, side.x - 7, 0);
-    place(s.a, -9, 8);
-    s.press(1, "secondary", b.x, b.z);
-    const events = s.run(0.4);
-    expect(of(events, "grip")).toHaveLength(1);
-    expect(b.heldBy).toBe(s.b.id);
-    // Carried right over the pocket's mouth: it floats, and does not drop.
-    s.inputs[1].aim = { x: side.x, z: 0 };
-    s.run(0.9);
-    expect(b.alive).toBe(true);
-    // Then thrown toward the cursor, back where it came from (the cursor moves).
-    s.inputs[1].aim = { x: 0, z: 0 };
-    const thrown = s.run(0.3);
-    const thrownAt = of(thrown, "gripThrow");
-    expect(thrownAt).toHaveLength(1);
-    const grip = rail.abilities.secondary!;
-    expect(thrownAt[0]!.vx).toBeCloseTo(-(grip.kind === "grip" ? grip.throwSpeed : 0), 0);
-    expect(b.heldBy).toBe(-1);
-    // Let go over the mouth, it drops in: a lifted ball floats only while it is held.
-    expect(of(thrown, "potted")).toEqual([expect.objectContaining({ id: b.id, by: s.b.id })]);
-  });
-
-  it("Grip drops the ball when Rail is stunned, and lifts no body", () => {
-    const s = scene();
-    const b = ball(s, 3, 0);
-    place(s.b, 0, 0);
-    place(s.a, 3, 1.5);
-    // Cue stands nearer the cursor than the ball: only the ball is taken.
-    s.press(1, "secondary", 3, 1.2);
-    s.run(0.4);
-    expect(b.heldBy).toBe(s.b.id);
-    stun(s.ctx, s.b, 0.5, s.a);
-    const events = s.run(TICK_DT);
-    expect(of(events, "gripDrop")).toHaveLength(1);
-    expect(b.heldBy).toBe(-1);
-    expect(s.a.forced).toBeNull();
-  });
-
   it("Spring Rail throws a body back without a slam, and turns a shot back as his", () => {
     const s = scene();
     // The wall across the south half, with room in front of it for a bounce on the table's doubled bumpers.
     place(s.b, 0, 8);
     place(s.a, -9, -8);
-    s.press(1, "q", 0, 5, true);
+    s.press(1, "secondary", 0, 5, true);
     s.run(0.3);
     const wall = s.state.obstacles.find((o) => o.kind === "wall" && o.springy);
     expect(wall).toBeDefined();
@@ -282,19 +331,6 @@ describe("Rail", () => {
     events = s.run(0.5);
     expect(of(events, "projectileBounce").length).toBeGreaterThan(0);
     expect(shoveSpeed(s.a) > 0 || s.state.projectiles.some((p) => p.team === s.b.team)).toBe(true);
-  });
-
-  it("Bumper Post stands for its time, kicks off whoever touches it, then goes", () => {
-    const s = scene();
-    place(s.b, 0, 0);
-    place(s.a, -9, 8);
-    s.press(1, "companion", 0, -4);
-    const post = s.state.obstacles.find((o) => o.kind === "bumper" && o.owner === s.b.id);
-    expect(post).toBeDefined();
-    const spec = rail.abilities.companion!;
-    expect(spec.kind).toBe("bumper");
-    s.run((spec.kind === "bumper" ? spec.duration : 0) + 0.1);
-    expect(s.state.obstacles.includes(post!)).toBe(false);
   });
 
   it("Tilt carries everyone on the ground downhill, Rail included, and rolls the balls; then the table is level", () => {
@@ -355,7 +391,7 @@ describe("bots on the table", () => {
       for (const u of state.units) if (u.kind === "champion") u.energy = rules.energy.max;
       for (const e of step(state, [])) if (e.t === "abilityFire") fired.add(e.abilityId);
     }
-    expect(fired.has("cue.jab") || fired.has("rail.forcePalm")).toBe(true);
+    expect(fired.has("cue.cue") || fired.has("rail.fanStrike")).toBe(true);
     expect(fired.size).toBeGreaterThan(3);
   });
 });
