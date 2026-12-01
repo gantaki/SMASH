@@ -1435,7 +1435,7 @@ a,
 }
 .logo {
   display: block;
-  height: 58px;
+  height: clamp(72px, 9.5vh, 104px);
   width: auto;
 }
 .pill {
@@ -2026,6 +2026,7 @@ a,
   text-transform: uppercase;
 }
 
+/* ---------- loading: its styles are in index.html, so the screen shows before this file and the script arrive ---------- */
 /* ---------- how to play ---------- */
 .panel.how {
   width: min(640px, 100%);
@@ -2618,6 +2619,9 @@ input.tp-value {
   .hero-name {
     font-size: clamp(40px, 8vh, 64px);
   }
+  .logo {
+    height: 64px;
+  }
   .champ,
   .champ-face {
     width: 64px;
@@ -2678,6 +2682,7 @@ input.tp-value {
   }
   .slot.ult.ready,
   .slot .motes i,
+
   .portrait,
   .hero-info > *,
   .stage.demo {

@@ -8,7 +8,7 @@ export const grakk: Champion = {
   id: "grakk",
   name: "Grakk",
   role: "Warrior · melee",
-  blurb: "Closes the gap, cuts you down with a thrown axe and doesn't let go. High health.",
+  blurb: "Closes the gap with a leap, cuts you down with a thrown axe and doesn't let go: counters a hit, sends his hound after a runner. High health.",
   playable: true,
   stats: { hp: 212, moveSpeed: 6.1, radius: 0.7, weight: 1.2 },
   color: GOLD,

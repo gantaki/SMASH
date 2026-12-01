@@ -9,7 +9,7 @@ export const cairn: Champion = {
   id: "cairn",
   name: "Cairn",
   role: "Mason · melee",
-  blurb: "Rebuilds the arena to suit himself and slams his foe into it. Heavy and slow.",
+  blurb: "Rebuilds the arena to suit himself: raises walls, opens furrows and rolls a boulder, then rams his foe into the stone he set. Heavy and slow.",
   playable: true,
   stats: { hp: 240, moveSpeed: 5.9, radius: 0.7, weight: 1.25 },
   color: MOSS,

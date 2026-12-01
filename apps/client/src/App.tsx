@@ -10,6 +10,7 @@ import type { ChatChannel } from "@smash/protocol";
 import { Chat } from "./ui/Chat.tsx";
 import { appendChatLine, type ChatLine } from "./ui/chatLog.ts";
 import { EndScreen } from "./ui/EndScreen.tsx";
+import { LoadingScreen } from "./ui/LoadingScreen.tsx";
 import { Menu, type PlayMode } from "./ui/Menu.tsx";
 import { PauseMenu } from "./ui/PauseMenu.tsx";
 import { TrainingPanel } from "./ui/TrainingPanel.tsx";
@@ -36,6 +37,9 @@ export function App() {
   const game = useRef<Game | null>(null);
 
   const [screen, setScreen] = useState<Screen>("menu");
+  // The title card over the menu on first load (ui/LoadingScreen.tsx); the menu is mounted under it from the start.
+  const [loading, setLoading] = useState(true);
+  const endLoading = useCallback(() => setLoading(false), []);
   const [champion, setChampion] = useState<ChampionId>(defaultChampion);
   const [mode, setMode] = useState<PlayMode>(() => (location.pathname.startsWith("/r/") ? "online" : "duel"));
   const [difficulty, setDifficulty] = useState<BotDifficulty>("normal");
@@ -298,6 +302,8 @@ export function App() {
       <div ref={hud} className="hud" hidden={!inGame || screen === "end"} />
 
       {screen !== "menu" && <Chat lines={chat} enabled={!paused && !(isOnlineMatch && opponentLeft)} onSend={sendChat} />}
+
+      {loading && <LoadingScreen champion={champion} onDone={endLoading} />}
 
       {screen === "menu" && (
         <Menu

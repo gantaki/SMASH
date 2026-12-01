@@ -6,10 +6,94 @@
     <title>SMASH: arena brawler</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <!-- The loading screen's logo: fetched with the page, not after the script. -->
+    <link rel="preload" as="image" href="/art/ui/logo.webp" />
     <link href="https://fonts.googleapis.com/css2?family=Knewave&family=Russo+One&family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <!--
+      The loading screen (ui/LoadingScreen.tsx renders the same markup and takes it over). Its styles live here and not
+      in styles.css so that it shows as soon as the page does, before the script has arrived. Inked like the rest of
+      the interface (docs/ART_STYLE.md §7).
+    -->
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #160e0a;
+      }
+      .loading {
+        position: fixed;
+        inset: 0;
+        z-index: 20;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: clamp(20px, 4vh, 40px);
+        padding: 24px;
+        box-sizing: border-box;
+        background: radial-gradient(ellipse at 50% 42%, #2a1a11 0%, #160e0a 55%, #0c0705 100%);
+      }
+      .loading.out {
+        pointer-events: none;
+        animation: loading-out 0.45s ease-in both;
+      }
+      @keyframes loading-out {
+        to {
+          opacity: 0;
+        }
+      }
+      .loading-logo {
+        display: block;
+        width: min(640px, 76vw);
+        aspect-ratio: 760 / 347;
+        height: auto;
+      }
+      /* An ink outline round a bone frame, an umber groove, a solid ink shadow; the fill is fire with Fight's hard band. */
+      .loading-bar {
+        box-sizing: border-box;
+        width: min(520px, 80vw);
+        height: 32px;
+        padding: 5px;
+        border-radius: 16px;
+        border: 2.5px solid #0b0705;
+        background: #2b1a11;
+        box-shadow:
+          inset 0 0 0 4px #f7ebd9,
+          0 5px 0 #0b0705;
+      }
+      .loading-bar i {
+        display: block;
+        height: 100%;
+        border-radius: 9px;
+        background: linear-gradient(#ffb066 0, #ffb066 46%, #ff8a3a 46%);
+        transition: width 0.25s ease-out;
+      }
+      .loading-label {
+        margin: 0;
+        font: 400 15px/1 "Russo One", sans-serif;
+        letter-spacing: 0.45em;
+        text-indent: 0.45em;
+        text-transform: uppercase;
+        color: #f7ebd9;
+        text-shadow: 0 2px 0 #0b0705;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .loading.out {
+          animation: none;
+          opacity: 0;
+        }
+      }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div class="loading" role="progressbar" aria-label="Loading">
+        <img class="loading-logo" src="/art/ui/logo.webp" alt="SMASH" draggable="false" />
+        <div class="loading-bar"><i style="width: 0"></i></div>
+        <p class="loading-label">Loading</p>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

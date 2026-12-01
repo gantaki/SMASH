@@ -11,7 +11,7 @@ export const pyra: Champion = {
   id: "pyra",
   name: "Pyra",
   role: "Fire mage · ranged",
-  blurb: "Keeps her distance, sets foes alight and punishes bad positioning. Low health.",
+  blurb: "Keeps her distance and sets foes alight: bolts that slow, fireballs that burn, a wall of fire to shoot through. Blinks out of reach. Low health.",
   playable: true,
   stats: { hp: 170, moveSpeed: 6, radius: 0.7, weight: 0.9 },
   color: FIRE,

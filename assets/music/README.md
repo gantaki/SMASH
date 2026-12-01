@@ -9,7 +9,7 @@ required. The menu track was made for SMASH by the project's author (Suno).
 | `rock_theme_3` | [Rock Theme 3](https://opengameart.org/content/rock-theme-3) (loop version) | seamless loop |
 | `metal_energetic` | [Metal Song - Energetic](https://opengameart.org/content/metal-song-energetic) | song, faded end |
 | `megasong` | [Megasong](https://opengameart.org/content/megasong) | song, faded end |
-| `main_menu` | made for SMASH (Suno), the main menu's track | song, faded end |
+| `main_menu` | made for SMASH (Suno), the main menu's track (the short cut, `main_menu_short.mp3`) | song, 2 s fade-in, faded end |
 
 `node tools/sfx/import-music.mjs` rebuilds the `.ogg` files from the downloads in `art-source/sfx/music/`
 (git-ignored): linear gain to -16 LUFS, Vorbis q5. Songs lose their silent lead-in and get a 2.5 s fade-out.

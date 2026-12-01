@@ -143,6 +143,9 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
   control on it drawn like Fight (ink outline, the hard-edged highlight band, a solid ink shadow; umber idle, bone for
   the picked mode, gold for a picked option, labels in Russo One capitals); the cutout portrait on the right over the
   arena.
+- **Loading** (`ui/LoadingScreen.tsx`, the same markup in `index.html`): the logo large in the middle of a dark umber
+  vignette, under it an inked bar (ink outline round a bone frame, an umber groove, Fight's fire fill with its hard
+  band) and "LOADING" in widely tracked Russo One capitals. Nothing else.
 - **Pause** (`ui/PauseMenu.tsx`): one narrow panel centred over the dimmed fight: the title with a short rule under it,
   then the buttons stacked full width: **Resume** (the main action), Sound, How to play, Leave match; a bone keycap hint
   under them (`Esc` resume). No portrait: the player is in the middle of a fight and the panel stays small.
