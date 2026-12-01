@@ -5,7 +5,9 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { arena, rules } from "@smash/content";
 import { arenaShape, wallReach, type MatchState, type Obstacle } from "@smash/sim";
+import { hash, lookOf, type ArenaLook } from "./arenaLook.ts";
 import { FLOOR_DEPTH, Floor } from "./Floor.ts";
+import { buildIvyWall } from "./IvyWall.ts";
 import { LabView } from "./Lab.ts";
 import { OrbClock } from "./OrbClock.ts";
 import { G, TAU, basic, canvasTexture, discard, keep, rand, rgb } from "./gfx.ts";
@@ -151,6 +153,8 @@ export class World {
   private readonly ink = keep(inkMaterial(ENV_INK));
   private woodTex!: THREE.CanvasTexture;
   private crateTex!: THREE.CanvasTexture;
+  /** How this arena dresses what stands in it (arenaLook.ts). */
+  private readonly look: ArenaLook;
   private readonly orb = new THREE.Group();
   /** Lit by `flashOrb`: the model's materials once it has loaded, the placeholder's until then. */
   private orbMats: THREE.MeshToonMaterial[] = [];
@@ -164,6 +168,7 @@ export class World {
     // Everything round the arena stands back from its furthest point: a polygon's corners.
     const R = wallReach(shape);
     const add = (m: THREE.Object3D) => this.group.add(m);
+    this.look = lookOf(state);
     this.floor = new Floor(state);
     this.lab = new LabView(state);
 
@@ -344,6 +349,10 @@ export class World {
       beam.scale.set(o.halfWidth * 2, 0.16, o.halfDepth * 2 + 0.08);
       g.rotation.y = -o.rot;
       view.mat = mat;
+    } else if (o.kind === "concrete" && this.look.ivy) {
+      // Old masonry under ivy; each wall overgrown its own way, by where it stands.
+      view.mat = buildIvyWall(g, o.halfWidth * 2, o.halfDepth * 2, CONCRETE_HEIGHT, hash(o.x * 1.7 + o.z * 3.1) * 100);
+      g.rotation.y = -o.rot;
     } else if (o.kind === "concrete") {
       // A cast slab on a footing, with a dark cap: reads as "solid, and you cannot see over it".
       const mat = toon(CONCRETE_FRESH);

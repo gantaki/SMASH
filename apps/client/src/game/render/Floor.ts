@@ -1,19 +1,25 @@
 // The floor and the wall around it. On a round arena: a slab of paving cut into the sim's tiles (so the seams in the
 // picture are where a layout's surfaces begin and end) and a ring of stone blocks. On a polygonal one (ADR 0018): one
 // slab of the arena's shape with the tiles painted on it, and the blocks laid along its sides. A spiked wall bristles
-// with icicles. Neither changes during a match; the picture is repainted only when the layout does (the training
-// range switching between the lab and the arena).
+// with icicles. An arena's look (arenaLook.ts) may lay a painting of the whole floor under the tiles and stand a fence
+// on the wall instead of the blocks (Rim.ts). Neither changes during a match; the picture is repainted only when the
+// layout does (the training range switching between the lab and the arena).
 
 import * as THREE from "three";
 import type { ArenaShape, SurfaceKind } from "@smash/content";
 import { arenaOf, arenaShape, floorTiles, layoutIdOf, spikedWall, surfaceOfTile, tileFlow, wallCorners, wallInradius, wallReach, type FloorTile, type LayoutId, type MatchState } from "@smash/sim";
+import { arenaArtUrl, hash, lookOf, type ArenaArtId } from "./arenaLook.ts";
 import { G, TAU, rand } from "./gfx.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 import { clockRadius, runeBand } from "./OrbClock.ts";
+import { buildFence } from "./Rim.ts";
 
 /** How thick the slab is, and how far down the wall's foundation goes. */
 export const FLOOR_DEPTH = 1.1;
+/** The floor is painted in these units, whatever the canvas's own size: a line 2 wide is the same line on both. */
 const TEXTURE_SIZE = 1024;
+/** Canvas pixels to a unit under a painted paving: the painting is drawn at its own size, 2048 across. */
+const PAVING_DETAIL = 2;
 /** Arc segments are at most this wide, so tile edges follow the rings. */
 const ARC_STEP = (6 * Math.PI) / 180;
 /** Blocks the wall is built of, all the way round. */
@@ -32,12 +38,6 @@ const ICICLE_HEIGHTS = [0.3, 0.68] as const;
 const ICICLE = 0xdff4ff;
 /** Tint of the slab's cut faces. */
 const SIDE: [number, number, number] = [0.58, 0.5, 0.44];
-
-/** Small deterministic hash so a tile's cracks are the same every time they are redrawn. */
-const hash = (n: number): number => {
-  const s = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return s - Math.floor(s);
-};
 
 interface Buffers {
   pos: number[];
@@ -257,6 +257,45 @@ function paintBase(g: CanvasRenderingContext2D, S: number, reach: number): void 
     g.fillStyle = Math.random() < 0.5 ? "rgba(250,240,222,.05)" : "rgba(46,30,22,.06)";
     g.fillRect(Math.random() * S, Math.random() * S, 2, 2);
   }
+}
+
+const pavings = new Map<ArenaArtId, HTMLImageElement>();
+
+/** The painting of a look's paving; `ready` is called when it has loaded (at once if it already has). */
+function pavingImage(id: ArenaArtId, ready: () => void): HTMLImageElement {
+  let img = pavings.get(id);
+  if (!img) {
+    img = new Image();
+    img.src = arenaArtUrl(id);
+    pavings.set(id, img);
+  }
+  if (!img.complete) img.addEventListener("load", ready, { once: true });
+  return img;
+}
+
+/**
+ * A painted paving: the look's drawing of the whole floor from above, laid from wall to wall, greyed a little toward
+ * the arena's stone and darkened toward the wall like the plain slabs, so the middle of the floor is its lightest
+ * part and the champions, telegraphs and rifts still stand out on it (ART_STYLE §8).
+ */
+function paintPaving(g: CanvasRenderingContext2D, S: number, img: HTMLImageElement): void {
+  const m = S / 2;
+  g.drawImage(img, 0, 0, S, S);
+  g.save();
+  g.globalCompositeOperation = "saturation";
+  g.fillStyle = "rgba(128,128,128,.3)";
+  g.fillRect(0, 0, S, S);
+  g.globalCompositeOperation = "source-over";
+  g.fillStyle = "rgba(170,162,148,.12)";
+  g.fillRect(0, 0, S, S);
+  g.globalCompositeOperation = "multiply";
+  const grd = g.createRadialGradient(m, m, 0, m, m, m);
+  grd.addColorStop(0, "#ffffff");
+  grd.addColorStop(0.6, "#f4eee6");
+  grd.addColorStop(1, "#c4b6a6");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, S, S);
+  g.restore();
 }
 
 /** Colour of each surface laid over the sandstone (stone is not painted). */
@@ -484,15 +523,26 @@ export class Floor {
 
   /** The wall's furthest point from the centre: the texture is laid over a square this far out each way. */
   private readonly reach: number;
+  /** The look's painting of the paving, where it has one (drawn once it has loaded; the plain slabs until then). */
+  private readonly paving: HTMLImageElement | null;
 
   constructor(state: MatchState) {
     const shape = arenaShape(state);
+    const look = lookOf(state);
     this.reach = wallReach(shape);
     const b = emptyBuffers();
     if (shape.kind === "circle") for (const t of floorTiles) addTile(b, t, 0, 0, this.reach);
     else addSlab(b, wallCorners(shape), this.reach);
     this.canvas = document.createElement("canvas");
-    this.canvas.width = this.canvas.height = TEXTURE_SIZE;
+    const detail = look.paving ? PAVING_DETAIL : 1;
+    this.canvas.width = this.canvas.height = TEXTURE_SIZE * detail;
+    this.canvas.getContext("2d")!.scale(detail, detail);
+    // Repainted when the painting arrives.
+    this.paving = look.paving
+      ? pavingImage(look.paving, () => {
+          this.layout = null;
+        })
+      : null;
     paintBase(this.canvas.getContext("2d")!, TEXTURE_SIZE, this.reach);
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
@@ -504,8 +554,17 @@ export class Floor {
     mesh.receiveShadow = true;
     this.group.add(mesh);
 
-    // The wall: blocks of two heights standing on a foundation that hangs on the side of the slab, in a ring or
-    // along the polygon's sides.
+    const dummy = new THREE.Object3D();
+    if (look.rim === "fence" && shape.kind === "circle") this.group.add(buildFence(shape.radius, look.ivy));
+    else this.addBlocks(state, shape, dummy);
+    this.addIcicles(state, shape, dummy);
+  }
+
+  /**
+   * The wall as blocks of two heights standing on a foundation that hangs on the side of the slab, in a ring or along
+   * the polygon's sides.
+   */
+  private addBlocks(state: MatchState, shape: ArenaShape, dummy: THREE.Object3D): void {
     const blocks: { x: number; z: number; angle: number; width: number }[] = [];
     if (shape.kind === "circle") {
       const r = shape.radius + 0.45;
@@ -533,7 +592,6 @@ export class Floor {
     const frozen = arenaOf(state).floor === "ice";
     const rim = new THREE.InstancedMesh(G.box, toon(frozen ? RIM_FROZEN : RIM_STONE), blocks.length);
     rim.castShadow = rim.receiveShadow = true;
-    const dummy = new THREE.Object3D();
     blocks.forEach((p, i) => {
       const height = i % 2 ? 1.25 : 0.85;
       dummy.position.set(p.x, (height - FLOOR_DEPTH) / 2, p.z);
@@ -545,8 +603,10 @@ export class Floor {
     rim.instanceMatrix.needsUpdate = true;
     addInk(rim, inkMaterial(ENV_INK), true);
     this.group.add(rim);
+  }
 
-    // A spiked wall: two staggered rows of icicles jutting in from its face (a slam into it hurts more).
+  /** A spiked wall: two staggered rows of icicles jutting in from its face (a slam into it hurts more). */
+  private addIcicles(state: MatchState, shape: ArenaShape, dummy: THREE.Object3D): void {
     if (spikedWall(state)) {
       const spots = wallSpots(shape, ICICLE_STEP, ICICLE_LENGTH / 2 - 0.05);
       const cone = new THREE.ConeGeometry(ICICLE_RADIUS, ICICLE_LENGTH, 6);
@@ -579,6 +639,7 @@ export class Floor {
     const g = this.canvas.getContext("2d")!;
     const base = surfaceOfTile(state, -1);
     if (base === "ice") paintIceSheet(g, TEXTURE_SIZE);
+    else if (this.paving?.complete && this.paving.naturalWidth > 0) paintPaving(g, TEXTURE_SIZE, this.paving);
     else paintBase(g, TEXTURE_SIZE, this.reach);
     paintSurfaces(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2, base);
     paintDais(g, state, TEXTURE_SIZE / 2 / this.reach, TEXTURE_SIZE / 2);

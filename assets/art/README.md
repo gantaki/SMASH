@@ -176,6 +176,51 @@ exactly like the reference's sunburst" keeps the model from fading the rays into
 background line, "Transparent background: the object is a clean cutout with nothing behind it and an empty margin on
 all four sides."
 
+## Arena
+
+Drawings an arena's look uses as textures (`apps/client/src/game/render/arenaLook.ts`; what they should look like:
+`docs/ART_STYLE.md` §8), served at `/art/arena/<id>.webp`. `arenaLook.test.ts` fails if one a look names is missing.
+
+| File | What | Format |
+|---|---|---|
+| `arena/floor-garden.webp` | The Stone Arena's paving, the whole floor from above | 2048×2048, opaque, WebP quality 82; laid from wall to wall (36 m), so the rings must be centred |
+| `arena/masonry.webp` | Dressed stone blocks of a sight-cutting wall, repeats both ways | 512×512, opaque; five courses to a tile, a tile is 2.4 m |
+| `arena/ivy-curtain.webp` | Ivy hanging from the top edge, repeats sideways (mirrored at each seam) | 1152×768, transparent |
+| `arena/ivy-drape.webp` | One cascade of ivy, isolated | 768×1152, transparent |
+| `arena/ivy-clump.webp` | A mat of ivy seen from above, isolated (lies on a wall's coping; stood up, it hides a curtain's end) | 768×768, transparent |
+| `arena/fence-iron.webp` | One section of wrought-iron fence, rails running off both sides at the same heights (mirrored at each seam) | 512×512, transparent |
+
+Generated with `/v1/images/generations` (`gpt-image-2.6-sunburst`, quality `high`, `background: transparent` for the
+cutouts), no reference image: the look is held by a texture style line used in every prompt:
+
+> Hand-drawn game texture for a fantasy gladiator-arena brawler seen from a high camera: bold warm-dark ink outlines
+> (#2e1519) with lively, variable line weight, angular brush-pen strokes, flat colour fills with hard-edged cel shading
+> in two or three tones, a few confident hatch strokes on the shadow side, very few soft gradients, slight paper
+> grain. Muted, greyed colours. No text, no letters, no signature, no frame, no border, no watermark.
+
+then the subject. What each subject has to say, or the result cannot be used:
+
+- **Flat**: "drawn straight on, completely flat and orthographic, no perspective, no wall, no ground, no shadow"
+  (for the floor: "seen from directly above, a flat orthographic top-down map texture, completely flat even light").
+- **The colours, as hex**: ivy "deep moss (#3d5733), mid green (#5c7a44), light sage highlights (#8aa860); thin brown
+  woody stems (#4a3626)"; iron "blackened iron (#33291f) with a dull warm-grey highlight (#7a6a58)"; masonry
+  "#8f897f, #9a9388 and #827c73"; paving "greyed warm beige weathered sandstone, desaturated … #a39683, #978a77 and
+  #8b7f6d; setts and slate a little darker and greyer (#7d756b, #6c665f)".
+- **How it meets its edges**: the curtain "runs off the top, left and right edges … evenly covered so the picture
+  can be repeated side by side"; the drape and the clump "isolated: empty transparent margin"; the fence "top rail
+  and bottom rail both running off the left and right edges at exactly the same heights … symmetric left to right";
+  the masonry "continues off every edge so the texture repeats".
+- **Big shapes**: "big readable leaves, not tiny noise", "bars are thick and readable, not hair-thin".
+- **The floor's scale and centre**: "Many concentric rings of paving, perfectly circular and centred exactly on the
+  centre of the square image; the rings continue past all four edges (the picture is cropped inside the arena: no
+  outer rim, no wall) … About fourteen ring courses from the centre to the edge of the image, so the stones are SMALL
+  in the picture: each flagstone is only about one twentieth of the image width." Without the last sentence the
+  flagstones come out four meters across. And "Low contrast and calm: a quiet stage for a fight, nothing bright, no
+  objects, no characters, no runes, no symbols."
+
+Post-processing: cutouts are resized, their fully transparent pixels given the ink colour (#2e1519, so a mip level
+never fringes pale) and saved as WebP quality 88–90 with alpha quality 95; opaque ones as WebP quality 82–86.
+
 ## Post-processing
 
 - Portraits: alpha below 16/255 set to zero (the model leaves a faint haze around a cutout), saved as WebP quality 90 with alpha. No drop shadow is added in the client either: a soft dark halo around an inked cutout reads as a bad key.
