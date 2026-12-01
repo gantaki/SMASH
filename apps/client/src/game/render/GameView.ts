@@ -1384,6 +1384,28 @@ export class GameView {
         case "ballBack":
           fx.wave(e.x, e.z, 1, GOLD, 0.25, true);
           break;
+        case "projectileBounce":
+          p.emit(e.x, 0.6, e.z, { n: 12, spd: 3, col: rgb("#fff4d6"), col2: rgb("#c9973f"), life: 0.3, size: 0.35, jit: 0.4 });
+          this.sound("crate_bump", e.x, e.z, 0.7);
+          break;
+        case "rollBounce":
+          p.emit(e.x, 0.4, e.z, { n: 14, spd: 3, col: DUST[0], col2: DUST[1], life: 0.35, size: 0.4, jit: 0.5 });
+          this.sound("stone_hit", e.x, e.z, 0.7);
+          this.shakeAt(e.x, e.z, 0.15);
+          break;
+        case "grip":
+          fx.wave(e.x, e.z, 1.2, 0x7b61ff, 0.3, true);
+          p.emit(e.x, 1, e.z, { n: 16, spd: 1.5, vy: 2, col: rgb("#d9d0ff"), col2: rgb("#5a3fd6"), life: 0.5, size: 0.35, jit: 0.5 });
+          break;
+        case "gripThrow":
+          p.emit(e.x, 1, e.z, { n: 18, spd: 3, col: rgb("#d9d0ff"), col2: rgb("#5a3fd6"), life: 0.35, size: 0.4, jit: 0.4 });
+          this.sound("hook_throw", e.x, e.z);
+          break;
+        case "tilt":
+          this.cb.message("The table tilts!", 1.6, true);
+          this.sound("sudden_death");
+          this.shake = Math.max(this.shake, 0.35);
+          break;
         case "orbSpawn":
           this.cb.message("An orb has appeared in the middle", 1.6);
           fx.wave(0, 0, 2.2, GOLD, 0.5, true);

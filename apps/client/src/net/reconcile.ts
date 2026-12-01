@@ -7,7 +7,7 @@
 // snapshot (the obstacles and the floor are most of the state and rarely change). This relies on the channel
 // being reliable and ordered, which the WebRTC data channel is.
 
-import { playableChampions, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
+import { rosterFor, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import { NET_SNAPSHOT_EVERY_TICKS, sanitizeNetInput, type NetInput, type NetSnapshot, type OnlineMode } from "@smash/protocol";
 import { championOfSlot, createMatch, step, type MatchState, type PlayerInput, type PlayerSetup, type SimEvent } from "@smash/sim";
 import { ReplayRecorder, isReplay, type Replay, type TickInputs } from "./replay.ts";
@@ -114,8 +114,8 @@ function buildOnlineMatch(cfg: OnlineMatchConfig): MatchState {
  * Co-op: the bots play two champions neither player picked (any two when fewer are free). Randomness outside
  * the sim, on the host only; the picks travel in matchStart.
  */
-export function pickCoopBots(taken: readonly ChampionId[], random: () => number = Math.random): ChampionId[] {
-  const roster = playableChampions.map((c) => c.id as ChampionId);
+export function pickCoopBots(taken: readonly ChampionId[], random: () => number = Math.random, arena: ArenaId = "classic"): ChampionId[] {
+  const roster = rosterFor(arena).map((c) => c.id as ChampionId);
   const free = roster.filter((id) => !taken.includes(id));
   const pool = free.length >= 2 ? free : roster;
   const out: ChampionId[] = [];

@@ -129,6 +129,7 @@ export const rules: MatchRules = {
     cueSpeed: 9,
     restitution: 0.92,
     bumperBoost: 5,
+    anchor: 0.6,
     balls: {
       light: {
         radius: 0.55,
@@ -151,6 +152,18 @@ export const rules: MatchRules = {
         refSpeed: 6,
         maxScale: 2,
         keepAfterHit: 0.6,
+      },
+      // Cue's own ball: between the two, and always its owner's.
+      cue: {
+        radius: 0.75,
+        mass: 1.4,
+        friction: 3,
+        bounce: 0.8,
+        hitSpeed: 2.5,
+        hit: { damage: 12, knockback: { distance: 3.5, duration: 0.2 } },
+        refSpeed: 7,
+        maxScale: 2,
+        keepAfterHit: 0.5,
       },
     },
   },

@@ -91,8 +91,8 @@ describe("the Carom table's layout", () => {
       // In point-symmetric pairs, like everything on an arena.
       expect(table.pockets!.some((q) => q.radius === p.radius && Math.abs(q.x + p.x) < 1e-9 && Math.abs(q.z + p.z) < 1e-9)).toBe(true);
     }
-    // No orb, no dais, no shards: the balls are the objective.
-    expect(table.orbDais).toBeUndefined();
+    // No orb and no shards: the balls are the objective. The dais is the spot in the middle (rules.carom.anchor).
+    expect(table.orbDais).toBe(3);
     expect(table.shards).toHaveLength(0);
   });
 

@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { arena, rules } from "@smash/content";
-import { arenaShape, caromOn, pocketRadius, pocketsOf, slides, wallReach, type MatchState, type Obstacle } from "@smash/sim";
+import { arenaShape, caromOn, pocketRadius, pocketsOf, slides, wallDistance, wallReach, type MatchState, type Obstacle } from "@smash/sim";
 import { FLOOR_DEPTH, Floor } from "./Floor.ts";
 import { LabView } from "./Lab.ts";
 import { OrbClock } from "./OrbClock.ts";
@@ -84,6 +84,18 @@ const CHASM = 7.6;
 const BALL_IVORY = "#efe6d0";
 const BALL_BAND = "#d39a3a";
 const BALL_DARK = "#2e2c33";
+/** Cue's own ball: his amber, with a dark spot. */
+const BALL_CUE = "#e8a33d";
+/** A ball lifted by telekinesis floats this high. */
+const HELD_LIFT = 0.9;
+/** Rail's springy wall: the pink of a bumper's band, so it reads as "bounces". */
+const SPRING_FRESH = new THREE.Color(0xff8cc0);
+/** The tilted table: chevrons this far apart over the floor, drifting downhill at this many m/s. */
+const TILT_STEP = 4;
+const TILT_DRIFT = 2.2;
+const TILT_COLOR = 0xffd27a;
+/** A chevron is drawn only this far inside the cushions. */
+const TILT_CLEAR = 0.8;
 /** A pocket: a hole down to the abyss (dark at the mouth, the glow far below), and the worn brass round its mouth. */
 const POCKET_RIM = 0x9a7a44;
 const POCKET_RIM_WIDTH = 0.18;
@@ -168,6 +180,10 @@ export class World {
   private crateTex!: THREE.CanvasTexture;
   private lightBallTex!: THREE.CanvasTexture;
   private heavyBallTex!: THREE.CanvasTexture;
+  private cueBallTex!: THREE.CanvasTexture;
+  /** Chevrons over the whole floor while the table is tilted (TiltAbility), turned downhill. */
+  private readonly tilt = new THREE.Group();
+  private tiltPhase = 0;
   /** Looking down a pocket: the shaft's dark walls closing in on the abyss's glow. */
   private readonly pocketTex = canvasTexture(128, 128, (g, w) => {
     const m = w / 2;
@@ -264,6 +280,35 @@ export class World {
       g.fillStyle = BALL_BAND;
       g.fillRect(0, h * 0.36, w, h * 0.28);
     });
+    this.cueBallTex = canvasTexture(256, 128, (g, w, h) => {
+      g.fillStyle = BALL_CUE;
+      g.fillRect(0, 0, w, h);
+      g.fillStyle = BALL_DARK;
+      for (const x of [w * 0.25, w * 0.75]) {
+        g.beginPath();
+        g.ellipse(x, h / 2, w * 0.06, h * 0.12, 0, 0, TAU);
+        g.fill();
+      }
+    });
+    // The tilt's chevrons: a grid of them, each two strokes meeting at a point downhill (+z of the group).
+    const chevronMat = basic(TILT_COLOR, 0.7);
+    for (let i = -4; i <= 4; i++) {
+      for (let j = -4; j <= 4; j++) {
+        const c = new THREE.Group();
+        for (const side of [-1, 1]) {
+          const stroke = new THREE.Mesh(G.line, chevronMat);
+          // From the back corner on its side to the point at the front.
+          stroke.scale.set(0.18, 1, 1.06);
+          stroke.position.set(side * 0.7, 0, -0.3);
+          stroke.rotation.y = -side * 0.72;
+          c.add(stroke);
+        }
+        c.position.set(i * TILT_STEP, 0.04, j * TILT_STEP);
+        this.tilt.add(c);
+      }
+    }
+    this.tilt.visible = false;
+    add(this.tilt);
     this.heavyBallTex = canvasTexture(256, 128, (g, w, h) => {
       g.fillStyle = BALL_DARK;
       g.fillRect(0, 0, w, h);
@@ -473,7 +518,7 @@ export class World {
       g.rotation.y = -o.rot;
       view.mat = mat;
     } else if (o.kind === "ball") {
-      const mat = toon(0xffffff, o.ball === "heavy" ? this.heavyBallTex : this.lightBallTex);
+      const mat = toon(0xffffff, o.ball === "heavy" ? this.heavyBallTex : o.ball === "cue" ? this.cueBallTex : this.lightBallTex);
       const mesh = part(new THREE.SphereGeometry(o.radius, 24, 16), mat, o.radius);
       view.mat = mat;
       view.ball = { mesh, x: o.x, z: o.z };
@@ -536,7 +581,7 @@ export class World {
         if (d > 1e-5 && d < 2) v.ball.mesh.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(dz / d, 0, -dx / d), d / o.radius));
         v.ball.x = p.x;
         v.ball.z = p.z;
-        v.group.position.set(p.x, 0, p.z);
+        v.group.position.set(p.x, o.heldBy >= 0 ? HELD_LIFT : 0, p.z);
         continue;
       }
       if (o.kind === "crate") {
@@ -565,7 +610,7 @@ export class World {
         v.group.position.set(o.x, 0, o.z);
         continue;
       }
-      if (o.kind === "wall") v.mat?.color.copy(WALL_FRESH).lerp(WALL_WORN, 1 - k);
+      if (o.kind === "wall") v.mat?.color.copy(o.springy ? SPRING_FRESH : WALL_FRESH).lerp(WALL_WORN, 1 - k);
       // A wooden barrier darkens as it is chopped down (its texture is tinted by the material's colour).
       else if (wood) v.mat?.color.setScalar(1).lerp(WOOD_WORN, (1 - k) * 0.7);
       v.rise = Math.max(0, v.rise - dt);
@@ -573,6 +618,24 @@ export class World {
       // A raised wall comes up out of the floor.
       const sunk = o.kind === "wall" ? WALL_HEIGHT * (v.rise / WALL_RISE) : 0;
       v.group.position.set(o.x + rand(-shake, shake), -sunk, o.z + rand(-shake, shake));
+    }
+    // The tilted table: chevrons drifting downhill over the whole floor.
+    const tilt = state.tilt;
+    this.tilt.visible = !!tilt;
+    if (tilt) {
+      this.tiltPhase = (this.tiltPhase + dt * TILT_DRIFT) % TILT_STEP;
+      const a = Math.atan2(tilt.x, tilt.z);
+      this.tilt.rotation.y = a;
+      this.tilt.position.set(tilt.x * this.tiltPhase, 0, tilt.z * this.tiltPhase);
+      // Only over the felt: a chevron past the cushions would hang over the abyss.
+      const shape = arenaShape(state);
+      const co = Math.cos(a);
+      const si = Math.sin(a);
+      for (const c of this.tilt.children) {
+        const wx = this.tilt.position.x + c.position.x * co + c.position.z * si;
+        const wz = this.tilt.position.z - c.position.x * si + c.position.z * co;
+        c.visible = wallDistance(shape, wx, wz).distance > TILT_CLEAR;
+      }
     }
     // The pockets widen once sudden death starts; the training range's lab has none.
     const defs = pocketsOf(state);

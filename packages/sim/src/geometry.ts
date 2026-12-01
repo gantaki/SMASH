@@ -22,7 +22,8 @@ export const tall = (o: Obstacle): boolean => o.kind === "concrete" || o.kind ==
 
 /** Overlap of a circle with an obstacle, or null. */
 export function obstaclePenetration(o: Obstacle, x: number, z: number, r: number): Penetration | null {
-  if (!o.alive) return null;
+  // A ball held up by telekinesis floats: nothing runs into it.
+  if (!o.alive || o.heldBy >= 0) return null;
   if (o.shape === "circle") {
     const dx = x - o.x;
     const dz = z - o.z;
@@ -179,10 +180,11 @@ export function wallBehind(state: MatchState, from: Vec2, target: Vec2, dist: nu
 }
 
 /** True if a circle at (x, z) overlaps a solid obstacle, the orb, a resting cover companion, or the arena wall. */
-export function hitsSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number }): boolean {
+export function hitsSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number; skipSliding?: boolean }): boolean {
   if (wallPenetration(state, x, z, arena.wallMargin)) return true;
   for (const o of state.obstacles) {
     if (opts?.skipLow && !tall(o)) continue;
+    if (opts?.skipSliding && (o.kind === "crate" || o.kind === "ball")) continue;
     if (obstaclePenetration(o, x, z, radius)) return true;
   }
   const orb = state.orb;
@@ -195,9 +197,10 @@ export function hitsSolid(state: MatchState, x: number, z: number, radius: numbe
 }
 
 /** Pushes a circle out of obstacles, the orb, resting cover companions, and the arena wall. */
-export function resolveSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number }): Vec2 {
+export function resolveSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number; skipSliding?: boolean }): Vec2 {
   for (const o of state.obstacles) {
     if (opts?.skipLow && !tall(o)) continue;
+    if (opts?.skipSliding && (o.kind === "crate" || o.kind === "ball")) continue;
     const pen = obstaclePenetration(o, x, z, radius);
     if (pen) {
       x += pen.nx * pen.depth;

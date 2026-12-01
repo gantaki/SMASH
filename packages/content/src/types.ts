@@ -95,6 +95,12 @@ export interface ProjectileSpec {
    * takes `damageLoss` off what the next one is hit for.
    */
   pierce?: { count: number; damageLoss: number };
+  /**
+   * Bounces off the arena wall and anything solid (not a ball, a crate or a body: those it hits) up to `bounces` times
+   * instead of ending there, a reflection each time. Every bounce adds `knockbackPerBounce` meters to its knockback:
+   * a bank shot hits harder than a straight one.
+   */
+  ricochet?: { bounces: number; knockbackPerBounce: number };
 }
 
 /**
@@ -355,6 +361,11 @@ export interface WallAbility extends AbilityCommon {
   duration: number;
   /** One more than this many makes the caster's oldest wall crumble. */
   maxActive: number;
+  /**
+   * A springy wall: a body thrown into it bounces off as off a bumper (rules.bumper) instead of slamming, a ball comes
+   * off it faster (rules.carom.bumperBoost), and a shot is turned back and becomes the wall's owner's.
+   */
+  springy?: boolean;
 }
 
 /**
@@ -505,6 +516,11 @@ export interface RollAbility extends AbilityCommon {
    * `launch`), and the roll carries on behind it.
    */
   launchCompanion?: boolean;
+  /**
+   * Bounces off the arena wall and anything solid up to this many times instead of stopping there, and rolls through
+   * whatever slides (a crate, a ball), sending it on. Without it the roll ends at the first solid thing.
+   */
+  bounces?: number;
 }
 
 /**
@@ -544,6 +560,51 @@ export interface BuffAbility extends AbilityCommon {
   spendsMagazine?: { perRound: number };
 }
 
+/**
+ * Telekinesis (the Carom table): takes hold of the ball nearest the aim point, within `grabRadius` of it and `maxRange`
+ * of the caster, lifts it and carries it toward the aim at `carrySpeed` for `holdTime`, then throws it toward the aim at
+ * `throwSpeed`. A lifted ball floats: nothing knocks it and it does not drop into a pocket. A stun, a shove or a fall
+ * of the caster drops it where it is. Balls only: bodies are not lifted.
+ */
+export interface GripAbility extends AbilityCommon {
+  kind: "grip";
+  maxRange: number;
+  grabRadius: number;
+  holdTime: number;
+  carrySpeed: number;
+  throwSpeed: number;
+}
+
+/** Puts a bumper (rules.bumper, rules.carom.bumperBoost) at the aim point, `maxRange` away at most, for `duration` seconds. */
+export interface BumperAbility extends AbilityCommon {
+  kind: "bumper";
+  maxRange: number;
+  radius: number;
+  duration: number;
+}
+
+/**
+ * Tilts the table: after the wind-up (the telegraph, arrows over the whole floor), for `duration` seconds everything on
+ * the ground drifts the way the caster aimed at `speed` m/s: bodies of both teams (the caster's own included) and balls.
+ * A body being shoved, and anything in the air, is not carried.
+ */
+export interface TiltAbility extends AbilityCommon {
+  kind: "tilt";
+  duration: number;
+  speed: number;
+}
+
+/**
+ * Rolls the caster's own ball (rules.carom.balls.cue) out to the aim point, `maxRange` away at most, where it stays for
+ * `duration` seconds. It is always its owner's: it rams only the other team, whoever knocked it. A pocket takes it for
+ * good, as does time. One at a time: a new one replaces the old.
+ */
+export interface CueBallAbility extends AbilityCommon {
+  kind: "cueBall";
+  maxRange: number;
+  duration: number;
+}
+
 /** Summons the champion's companion and sends it to the aim point. What it does there is in CompanionDef.command. */
 export interface CompanionCommandAbility extends AbilityCommon {
   kind: "companionCommand";
@@ -571,6 +632,10 @@ export type Ability =
   | RollAbility
   | BristleAbility
   | BuffAbility
+  | GripAbility
+  | BumperAbility
+  | TiltAbility
+  | CueBallAbility
   | CompanionCommandAbility;
 
 export type AbilityKind = Ability["kind"];
@@ -721,6 +786,11 @@ export interface Champion {
   companion?: CompanionDef;
   /** Quills this champion leaves stuck in its enemies, if its hits carry OnHit.barbs. */
   barbs?: BarbsSpec;
+  /**
+   * Made for an arena's rules (ArenaLayout.ruleset): picked only on arenas of that ruleset, and only such champions
+   * are picked there. Without it, the ordinary roster.
+   */
+  ruleset?: Ruleset;
   bot: BotProfile;
 }
 
@@ -765,7 +835,7 @@ export type ObstacleDef =
   | { kind: "ball"; x: number; z: number; weight: BallWeight };
 
 /** The two balls of the Carom table: a light one that rolls far and a heavy one that hits hard (rules.carom.balls). */
-export type BallWeight = "light" | "heavy";
+export type BallWeight = "light" | "heavy" | "cue";
 
 /**
  * A pocket of the Carom table (rules.carom): a hole by the wall. A body shoved or pulled into it falls in and is out of
@@ -1136,6 +1206,11 @@ export interface CaromRules {
   restitution: number;
   /** A ball that hits a bumper is kicked out of it this much faster, m/s. */
   bumperBoost: number;
+  /**
+   * The spot in the middle (the layout's dais, LayoutConfig.orbDais): a champion standing on it is shoved this share
+   * of the distance. Energy for the one team on it is the dais's own rule (rules.energy.center).
+   */
+  anchor: number;
   balls: Record<BallWeight, BallSpec>;
 }
 

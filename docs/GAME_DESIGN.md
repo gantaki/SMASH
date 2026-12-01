@@ -456,7 +456,9 @@ The glass hall, the first second arena (a glass floor over the abyss that cracke
 - **Damage does not kill; a pocket does.** Health still goes down, to 0 at the least, and the less a champion has, the further a shove carries them: up to `1 + knockbackGrowth` (2.5×) at none, like a fighting game's damage percent. **A pocket is a hole down to the abyss**, with the fall rules of the old destructible floor (ADR 0004): a body shoved across its mouth falls the moment it crosses it; one that walks in falls too; a pull, a charge, a scurry or a roll passes over it and only where it ends counts; a leap that lands in it falls. A fall is out of the round, credited to whoever moved the body (a shove or pull that ended that tick included). A companion on its own legs keeps to the lip; one knocked in is killed. Bots steer clear of the mouths.
 - **The balls** (`ObstacleDef` `ball`, `rules.carom.balls`): moved by whatever moves a crate, and by any blow at all at `cueSpeed` (9 m/s) at the least, a basic attack that pushes no crate included. They do not break, roll far on the felt, bounce off cushions and obstacles, and knock each other on by their masses (a light one off a heavy one comes back). Faster than their `hitSpeed` they ram the first enemy of whoever moved them, with damage and a shove that grow with their speed. A body thrown into a ball passes its speed on. A ball that rolls into a pocket is potted: `ballEnergy` (15) to whoever moved it last, and back on its spot `ballRespawn` (6 s) later. A bumper kicks a ball out faster than it came.
 - **A square of felt** (12.5 m to each cushion, 25 m across: much smaller than the round arenas; spawns at `z = ±9.3`); pockets in the four corners and in the middle of the east and west cushions, placed so that a body pinned in a corner or against the middle of a side cushion is over one. The rack in the middle (a heavy ball, six light ones round it), a heavy ball before each side pocket, four bumpers between the middle and the corners.
-- **No orb, no dais, no shards**: the balls are what is fought over, and energy comes from impacts and pots.
+- **The spot in the middle** (the layout's dais, 3 m): the safest ground on the table. On it a champion is shoved `rules.carom.anchor` (0.6) of the distance, and the one team standing on it alone charges energy (`rules.energy.center`, as on any dais). The rack stands on it when a round starts.
+- **No orb and no shards**: the balls are what is fought over, and energy comes from impacts, pots and the spot.
+- **Its own roster**: Cue and Rail, and only they (§3 "Cue and Rail"). An online player who picked someone else plays the table's roster.
 - **Sudden death comes at 25 s and widens the pockets** (`pocketGrowth`: from `startAt` 25 s, 0.06 m/s, up to 1.2 m wider) in place of the zone, which never closes here.
 - Bots play it as a brawl, with one thing taught: the shove forecast (`shoveOutcome().pocket`, `wallBehind`) counts a pocket as a payoff, so they shove toward pockets as they shove toward walls. They do not aim balls.
 - **What to test**: is it fun in its first 30 s, before any ability matters (the break, a body knocked into a ball)? Do people bank shots on purpose? If the answer is no, kits will not save it; if yes, the next step is kits built for it (how a fighter changes the physics) rather than for damage.
@@ -755,6 +757,34 @@ Art. **Design B, the owner's pick of two** (30 November 2026; both concepts are 
 ### Dummy
 
 Training target: 300 HP, no abilities, not pickable.
+
+### Cue and Rail: the Carom table's mannequins
+
+Two prototype champions made for the Carom table (§2.7, ADR 0019) and picked only there (`Champion.ruleset: "carom"`, `rosterFor`): the table is played by them alone, and they by no other arena. Mannequins: no art, no voice, no model (the training dummy's body in their colour, line icons, an emblem for a tile). Their blows deal no damage (only impacts hurt on the table); what each button does is move something. Numbers are first guesses, in their content files. Tests: `packages/sim/src/caromKits.test.ts`.
+
+**Cue** (180 HP, 6.2 m/s, weight 0.95), the striker, a cue ball with legs:
+
+| Key | Ability | What it does |
+|---|---|---|
+| LMB | **Jab** | Cone 2.6 m: knockback 1.6 m; a ball touched goes off at 9 m/s |
+| RMB | **Bank Shot** | A shot that bounces off walls up to 2 times (`ProjectileSpec.ricochet`), +1.5 m knockback per bounce (2 → 3.5 → 5 m); a ball it hits goes on at 12 m/s. EX **Trick Shot**: 4 bounces, through up to 3 balls or bodies |
+| Space | **Roll** | Spins 0.25 s, rolls up to 9 m toward the cursor whatever the walls, bouncing off them up to 2 times (`RollAbility.bounces`), through balls (a pinned one it comes off); the first enemy: knockback 3 m. Passes over pockets |
+| Q | **Kick** | 0.3 s, cone 1.8 m: knockback 4.5 m, a slam after it stuns 1 s; a ball goes off at 16 m/s |
+| E | **Cue Ball** | His own ball (`rules.carom.balls.cue`, mass 1.4) at the cursor for 10 s: always his, it rams only the other team; a pocket takes it for good (no energy). One at a time |
+| R | **Break** | 0.4 s, nova 5.5 m: balls at 18 m/s, enemies knockback 4 m |
+
+**Rail** (200 HP, 5.8 m/s, weight 1.15), the keeper, who builds the table to his shot:
+
+| Key | Ability | What it does |
+|---|---|---|
+| LMB | **Force Palm** | Cone 4 m, narrow: knockback 1.2 m; a ball at 9 m/s |
+| RMB | **Grip** | Telekinesis, balls only (`grip`): lifts the ball nearest the cursor (10 m), carries it toward the cursor at 2.5 m/s for 1 s, then throws it there at 15 m/s. A held ball floats (nothing touches it, no pocket takes it); let go over a mouth, it drops. A stun or a shove drops it |
+| Space | **Vault** | Leap 6 m over pockets; landing in one is a fall |
+| Q | **Rail Wall** | A raised wall 4.5 m for 4 s: balls and Bank Shots bounce off it, bodies slam; it seals a pocket. EX **Spring Rail** (`WallAbility.springy`): bodies bounce off it as off a bumper, balls come off faster, a shot is turned back and becomes his |
+| E | **Bumper Post** | A bumper at the cursor (8 m) for 8 s (`bumper`) |
+| R | **Tilt** | 0.6 s telegraph (chevrons down the line of aim), then for 3 s everything on the ground slides that way at 2.2 m/s, him included, and the balls roll downhill (`tilt`, `MatchState.tilt`) |
+
+Bots play them with the ordinary rules by ability kind, plus four of their own: Grip at a ball near the enemy, Bumper Post beside an enemy near a pocket on the side away from it, Tilt toward the pocket an enemy stands near (when the bot is not nearer one that way), Cue Ball between the bot and the enemy.
 
 ### Character design guide
 

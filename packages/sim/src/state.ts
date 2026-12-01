@@ -194,7 +194,9 @@ export interface ChampionUnit extends UnitBase {
    * A roll (RollAbility): spinning up on the spot (`spin`, seconds left in `time`), then rolling (`go`) at (vx, vz)
    * for the seconds left. The direction and the distance are taken from the aim when the spin ends.
    */
-  roll: { slot: AbilitySlot; phase: "spin" | "go"; time: number; vx: number; vz: number } | null;
+  roll: { slot: AbilitySlot; phase: "spin" | "go"; time: number; vx: number; vz: number; bounces: number } | null;
+  /** Holding a ball by telekinesis (GripAbility): which ball, and the seconds before it is thrown. */
+  grip: { slot: AbilitySlot; ball: number; time: number } | null;
   /**
    * Bristling (BristleAbility): a hit in the guarded arc is waiting to be answered with a volley, and the seconds
    * before the next volley may fly.
@@ -331,6 +333,9 @@ export interface Projectile {
    */
   pierce: { count: number; damageLoss: number } | null;
   pierced: number;
+  /** A shot that bounces (ProjectileSpec.ricochet): its numbers, and how many times it has bounced so far. */
+  ricochet: { bounces: number; knockbackPerBounce: number } | null;
+  bounced: number;
   passed: number[];
   /**
    * What the shot puts on an allied champion it passes through (ProjectileSpec.throughAlly), or null: it ignores
@@ -414,6 +419,10 @@ export interface Obstacle {
   ball: BallWeight | null;
   /** A potted ball: seconds before it is back on its spot (-1 = on the table). */
   back: number;
+  /** A springy raised wall (WallAbility.springy): bodies and balls bounce off it, shots are turned back. */
+  springy: boolean;
+  /** A ball lifted by telekinesis (GripAbility): the champion holding it (-1: nobody). It floats: nothing touches it. */
+  heldBy: number;
 }
 
 /** What slides when it is knocked: crates (and barrels) and the balls of the Carom table. */
@@ -530,6 +539,8 @@ export interface MatchState {
   shards: Shard[];
   arenas: ArenaZone[];
   wells: GravityWell[];
+  /** The table tilted (TiltAbility): everything on the ground drifts along (x, z) at `speed` for `time` more seconds. */
+  tilt: { x: number; z: number; speed: number; time: number; owner: number } | null;
   /** Bot scratch data, by player slot. */
   bots: BotState[];
   /** `lab`: the mechanics lab layout is on (training only; always false in a match). */
@@ -602,6 +613,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     scurry: null,
     brace: null,
     roll: null,
+    grip: null,
     retaliate: { pending: false, timer: 0 },
     burst: null,
     ammo: magazineOf(u.champion)?.rounds ?? 0,
@@ -687,6 +699,8 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
       inPortal: false,
       ball: o.kind === "ball" ? o.weight : null,
       back: -1,
+      springy: false,
+      heldBy: -1,
     };
     if (o.kind === "ball") base.radius = rules.carom.balls[o.weight].radius;
     else if (box) {
@@ -748,6 +762,7 @@ export function createMatch(config: MatchConfig): MatchState {
     shards: [],
     arenas: [],
     wells: [],
+    tilt: null,
     bots: config.players.map(() => newBotState()),
     training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab },
     nextId: id + 1,
@@ -787,8 +802,9 @@ export function startRound(state: MatchState): void {
     const owner = state.units.find((o) => o.id === u.owner) as ChampionUnit;
     resetCompanion(u, owner, true);
   }
-  // Walls raised during the round are gone.
-  state.obstacles = state.obstacles.filter((o) => o.kind !== "wall");
+  // What was made during the round (raised walls, bumpers, a cue ball) is gone.
+  state.obstacles = state.obstacles.filter((o) => o.temp < 0);
+  state.tilt = null;
   state.arenas = [];
   state.wells = [];
   for (const o of state.obstacles) {
@@ -802,6 +818,7 @@ export function startRound(state: MatchState): void {
     o.fuse = -1;
     o.inPortal = false;
     o.back = -1;
+    o.heldBy = -1;
     o.spin = (o.homeX * 7 + o.homeZ * 3) % (Math.PI * 2);
   }
   state.orb.alive = false;

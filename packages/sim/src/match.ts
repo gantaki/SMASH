@@ -2,7 +2,7 @@
 
 import { rules, training, type AbilitySlot, type Tuning } from "@smash/content";
 import { cancelAction, tryCast } from "./abilities.ts";
-import { updatePockets } from "./carom.ts";
+import { updateGrip, updatePockets, updateTilt } from "./carom.ts";
 import { botInput } from "./bot.ts";
 import { updateCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
@@ -158,8 +158,10 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
     applyInput(ctx, u, input);
   }
   for (const u of champs) updateChampion(ctx, u);
+  for (const u of champs) updateGrip(ctx, u);
   for (const u of state.units) if (u.kind === "companion") updateCompanion(ctx, u);
   updateSurfaces(ctx);
+  updateTilt(ctx);
   collide(ctx);
   updateBumpers(ctx);
   updatePortalsAndPads(ctx);

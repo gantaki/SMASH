@@ -28,6 +28,17 @@ export type SimEvent =
   | { t: "burstShot"; unit: number; slot: AbilitySlot; abilityId: string; aimX: number; aimZ: number }
   | { t: "projectileSpawn"; id: number; owner: number; abilityId: string | null; x: number; z: number }
   | { t: "projectileEnd"; id: number; x: number; z: number; reason: ProjectileEndReason; heavy: boolean; abilityId: string | null; team: 0 | 1 }
+  /** A bouncing projectile (ProjectileSpec.ricochet) or one turned back by a springy wall came off something at (x, z). */
+  | { t: "projectileBounce"; id: number; x: number; z: number; abilityId: string | null }
+  /** A roll that bounces (RollAbility.bounces) came off something at (x, z). */
+  | { t: "rollBounce"; unit: number; x: number; z: number }
+  /** Telekinesis (GripAbility): a ball lifted, thrown, or dropped because its holder was stopped. */
+  | { t: "grip"; unit: number; ball: number; x: number; z: number }
+  | { t: "gripThrow"; unit: number; ball: number; x: number; z: number; vx: number; vz: number }
+  | { t: "gripDrop"; unit: number; ball: number }
+  /** The table tilts (TiltAbility) along (x, z) for `duration` seconds; `tiltEnd` when it is level again. */
+  | { t: "tilt"; unit: number; x: number; z: number; duration: number }
+  | { t: "tiltEnd" }
   /** A piercing projectile went through something at (x, z) (a unit, a crate, a wood barrier) and flies on. */
   | { t: "projectilePierce"; id: number; x: number; z: number; abilityId: string | null; team: 0 | 1 }
   | { t: "groundSpawn"; id: number; x: number; z: number; radius: number; abilityId: string }

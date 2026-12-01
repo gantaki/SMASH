@@ -201,6 +201,8 @@ const carom: ArenaLayout = {
     { x: 0, z: -CAROM_SPAWN },
   ],
   floor: "felt",
+  // The spot: the safest ground on the table (rules.carom.anchor) and the one that charges energy.
+  orbDais: 3,
   surfaces: [],
   obstacles: [
     { kind: "ball", x: 0, z: 0, weight: "heavy" },

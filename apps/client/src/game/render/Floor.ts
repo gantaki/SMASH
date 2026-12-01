@@ -346,6 +346,19 @@ function paintFeltSheet(g: CanvasRenderingContext2D, S: number, reach: number, s
   g.strokeStyle = "rgba(225,235,215,.22)";
   g.lineWidth = 2;
   g.beginPath();
+  // The spot in the middle (the dais): the safest ground on the table, ringed in worn brass.
+  const spot = arenaOf(state).orbDais ?? 0;
+  if (spot > 0) {
+    g.fillStyle = "rgba(255,255,255,.06)";
+    g.beginPath();
+    g.arc(m, m, spot * k, 0, TAU);
+    g.fill();
+    g.strokeStyle = "rgba(201,151,63,.7)";
+    g.lineWidth = 4;
+    g.setLineDash([14, 10]);
+    g.stroke();
+    g.setLineDash([]);
+  }
   const half = wallInradius(arenaShape(state)) - 1;
   g.moveTo(m - half * k, m);
   g.lineTo(m + half * k, m);

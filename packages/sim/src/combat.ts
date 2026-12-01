@@ -378,7 +378,8 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       if (!pen) continue;
       t.x += pen.nx * pen.depth;
       t.z += pen.nz * pen.depth;
-      if (o.kind === "bumper") bounceOffBumper(ctx, t, pen.nx, pen.nz, o);
+      // A bumper, or a springy wall, throws the body back out instead.
+      if (o.kind === "bumper" || o.springy) bounceOffBumper(ctx, t, pen.nx, pen.nz, o);
       else slam(ctx, t, pen.nx, pen.nz, o);
       return;
     }

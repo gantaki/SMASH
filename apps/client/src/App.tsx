@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { isChampionId, playableChampions, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
+import { fitChampion, isChampionId, playableChampions, rosterFor, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import { AudioEngine } from "./audio/AudioEngine.ts";
 import { VoiceDirector } from "./audio/voice/VoiceDirector.ts";
 import { Game, type GameMode, type TrainingStats } from "./game/Game.ts";
@@ -127,7 +127,7 @@ export function App() {
     if (!canvas.current || !overlay.current || !hud.current) return;
     const active = isOnlineMatch ? online.activeMatch : null;
     // Bots play someone else from the roster, drawn afresh for every match (without repeats while there are enough).
-    const others = playableChampions.map((c) => c.id).filter((id) => id !== champion);
+    const others = rosterFor(arenaId).map((c) => c.id).filter((id) => id !== champion);
     for (let i = others.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [others[i], others[j]] = [others[j]!, others[i]!];
@@ -244,6 +244,12 @@ export function App() {
     audio.unlock();
     audio.play("ui_click");
     setArenaId(id);
+    // An arena with rules of its own has a roster of its own (the Carom table: Cue and Rail), and back again.
+    const fit = fitChampion(champion, id);
+    if (fit !== champion) {
+      setChampion(fit);
+      online.setChampion(fit);
+    }
     crossFade();
   };
 
@@ -333,6 +339,7 @@ export function App() {
           mode={mode}
           difficulty={difficulty}
           champion={champion}
+          arena={arenaId}
           onlineRole={lastOnlineRole}
           onlineCoop={coop}
           online={online}

@@ -4,11 +4,13 @@
 // the shrinking zone (hazards.ts).
 
 import { rules, type PocketDef } from "@smash/content";
+import { abilityOf } from "./abilities.ts";
 import { fallIntoPocket } from "./combat.ts";
 import type { Ctx } from "./context.ts";
-import { arenaOf, caromOn } from "./floor.ts";
+import { arenaOf, caromOn, wallPenetration } from "./floor.ts";
 import type { Vec2 } from "./math.ts";
-import { isAirborne, type MatchState, type Obstacle, type Unit } from "./state.ts";
+import { isAirborne, slides, type ChampionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
+import { blocked } from "./status.ts";
 
 const NONE: readonly PocketDef[] = [];
 
@@ -86,5 +88,92 @@ export const cueSpeed = (o: Obstacle, cratePush: number): number => (o.ball ? Ma
  */
 export function shoveGrowth(state: MatchState, t: Unit): number {
   if (t.kind !== "champion" || !caromOn(state) || t.maxHp <= 0) return 1;
-  return 1 + rules.carom.knockbackGrowth * (1 - Math.max(0, t.hp) / t.maxHp);
+  // On the spot in the middle (the layout's dais) a champion has footing: shoved less far.
+  const spot = arenaOf(state).orbDais ?? 0;
+  const anchor = Math.hypot(t.x, t.z) < spot ? rules.carom.anchor : 1;
+  return (1 + rules.carom.knockbackGrowth * (1 - Math.max(0, t.hp) / t.maxHp)) * anchor;
+}
+
+/** Stand-still threshold for a carried ball (numerical: closer than this to the cursor it stays put). */
+const CARRY_EPS = 0.05;
+
+/**
+ * Telekinesis (GripAbility) in progress: the held ball floats toward the holder's aim, and is thrown there when the
+ * time is up. A stun, a shove, a fall or death drops it where it is.
+ */
+export function updateGrip(ctx: Ctx, u: ChampionUnit): void {
+  const g = u.grip;
+  if (!g) return;
+  const { state, dt } = ctx;
+  const ball = state.obstacles.find((o) => o.id === g.ball);
+  const a = abilityOf(u, g.slot);
+  if (!ball || !ball.alive || ball.heldBy !== u.id || a?.kind !== "grip") {
+    if (ball && ball.heldBy === u.id) ball.heldBy = -1;
+    u.grip = null;
+    return;
+  }
+  if (u.dead || u.forced || blocked(u, "abilities")) {
+    ball.heldBy = -1;
+    u.grip = null;
+    ctx.events.push({ t: "gripDrop", unit: u.id, ball: ball.id });
+    return;
+  }
+  const dx = u.aim.x - ball.x;
+  const dz = u.aim.z - ball.z;
+  const d = Math.hypot(dx, dz);
+  if (d > CARRY_EPS) {
+    const step = Math.min(d, a.carrySpeed * dt);
+    ball.x += (dx / d) * step;
+    ball.z += (dz / d) * step;
+    const wall = wallPenetration(state, ball.x, ball.z, ball.radius);
+    if (wall) {
+      ball.x += wall.nx * wall.depth;
+      ball.z += wall.nz * wall.depth;
+    }
+  }
+  g.time -= dt;
+  if (g.time > 0) return;
+  // Thrown toward the cursor; with the cursor on the ball, straight away from the thrower.
+  let nx = dx;
+  let nz = dz;
+  if (d < CARRY_EPS * 10) {
+    nx = ball.x - u.x;
+    nz = ball.z - u.z;
+  }
+  const l = Math.hypot(nx, nz) || 1;
+  ball.vx = (nx / l) * a.throwSpeed;
+  ball.vz = (nz / l) * a.throwSpeed;
+  ball.heldBy = -1;
+  ball.pusher = u.id;
+  ball.pusherTeam = u.team;
+  u.grip = null;
+  ctx.events.push({ t: "gripThrow", unit: u.id, ball: ball.id, x: ball.x, z: ball.z, vx: ball.vx, vz: ball.vz });
+}
+
+/**
+ * The table tilted (TiltAbility): everything on the ground drifts downhill. Bodies of both teams are carried along at
+ * the tilt's speed (not one being shoved, not one in the air); a ball rolls downhill at that speed at least.
+ */
+export function updateTilt(ctx: Ctx): void {
+  const { state, dt } = ctx;
+  const t = state.tilt;
+  if (!t) return;
+  t.time -= dt;
+  if (t.time <= 0 || state.phase !== "fight") {
+    state.tilt = null;
+    ctx.events.push({ t: "tiltEnd" });
+    return;
+  }
+  for (const u of state.units) {
+    if (u.dead || u.forced || isAirborne(state, u)) continue;
+    u.x += t.x * t.speed * dt;
+    u.z += t.z * t.speed * dt;
+  }
+  for (const o of state.obstacles) {
+    if (!slides(o) || !o.alive || o.heldBy >= 0) continue;
+    const along = o.vx * t.x + o.vz * t.z;
+    if (along >= t.speed) continue;
+    o.vx += t.x * (t.speed - along);
+    o.vz += t.z * (t.speed - along);
+  }
 }

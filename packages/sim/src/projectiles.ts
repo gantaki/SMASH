@@ -1,6 +1,6 @@
 // Projectiles, delayed ground effects and lingering hazard zones.
 
-import { rules, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type ZoneSpec } from "@smash/content";
+import { rules, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type ZoneSpec } from "@smash/content";
 import { applyOnHit, damageObstacle, damageStructuresInArea, hittables, movable, pull, pushCrates, targetPos } from "./combat.ts";
 import { cueSpeed } from "./carom.ts";
 import type { Ctx } from "./context.ts";
@@ -73,6 +73,8 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     oz: from.z,
     inPortal: false,
     pierce: spec.pierce ?? null,
+    ricochet: spec.ricochet ?? null,
+    bounced: 0,
     pierced: 0,
     passed: [],
     throughAlly: opts.throughAlly ?? null,
@@ -100,6 +102,33 @@ export function spawnFan(ctx: Ctx, owner: Unit, spec: ProjectileSpec, fan: FanSp
 
 /** What a shot is hit for now: its own damage, less what it lost on everything it has gone through. */
 const damageNow = (p: Projectile): number => (p.pierce ? Math.max(0, p.onHit.damage - p.pierced * p.pierce.damageLoss) : p.onHit.damage);
+
+/** What the shot lands now: less damage for what it has gone through, more knockback for every bounce it made. */
+function hitNow(p: Projectile): OnHit {
+  const kb = p.onHit.knockback;
+  const extra = p.ricochet && kb ? p.bounced * p.ricochet.knockbackPerBounce : 0;
+  if (p.pierced === 0 && extra === 0) return p.onHit;
+  return { ...p.onHit, damage: damageNow(p), ...(kb ? { knockback: { ...kb, distance: kb.distance + extra } } : {}) };
+}
+
+/** A bouncing shot (ProjectileSpec.ricochet) has a bounce left. */
+const canBounce = (p: Projectile): boolean => !!p.ricochet && p.bounced < p.ricochet.bounces;
+
+/**
+ * Turns a shot off what it ran into: out of it along the normal (nx, nz), its velocity reflected. `counts`: the bounce
+ * is one of its ricochets (a springy wall turns a shot back for free).
+ */
+function bounce(ctx: Ctx, p: Projectile, nx: number, nz: number, depth: number, counts = true): void {
+  p.x += nx * depth;
+  p.z += nz * depth;
+  const vn = p.vx * nx + p.vz * nz;
+  if (vn < 0) {
+    p.vx -= 2 * vn * nx;
+    p.vz -= 2 * vn * nz;
+  }
+  if (counts) p.bounced++;
+  ctx.events.push({ t: "projectileBounce", id: p.id, x: p.x, z: p.z, abilityId: p.abilityId });
+}
 
 /** A piercing shot has room to go through one more thing. */
 const pierces = (p: Projectile): boolean => !!p.pierce && p.pierced < p.pierce.count;
@@ -131,10 +160,14 @@ export function updateProjectiles(ctx: Ctx): void {
       endProjectile(ctx, i, "expired");
       continue;
     }
-    // The arena wall stops it.
-    if (wallPenetration(ctx.state, p.x, p.z, cfg.wallMargin)) {
-      endProjectile(ctx, i, "blocked");
-      continue;
+    // The arena wall stops it, unless it bounces.
+    const wall = wallPenetration(ctx.state, p.x, p.z, cfg.wallMargin);
+    if (wall) {
+      if (!canBounce(p)) {
+        endProjectile(ctx, i, "blocked");
+        continue;
+      }
+      bounce(ctx, p, wall.nx, wall.nz, wall.depth);
     }
     // A gravity well of the other team swallows it.
     if (state.wells.some((w) => w.team !== p.team && Math.hypot(p.x - w.x, p.z - w.z) < w.radius + p.radius)) {
@@ -204,9 +237,23 @@ export function updateProjectiles(ctx: Ctx): void {
         o.pusher = p.credit;
         o.pusherTeam = p.team;
       }
-      // A piercing shot goes on through a crate or a wood barrier; anything else solid stops it.
-      if (pierces(p) && (o.kind === "crate" || o.kind === "wood")) {
+      // A piercing shot goes on through a crate, a ball or a wood barrier; anything else solid stops it.
+      if (pierces(p) && (slides(o) || o.kind === "wood")) {
         passThrough(ctx, p, o.id);
+        continue;
+      }
+      // A springy wall turns any shot back, and makes it its owner's; a bouncing shot bounces off what is solid.
+      if (o.springy && !slides(o)) {
+        bounce(ctx, p, pen.nx, pen.nz, pen.depth, false);
+        const by = unitById(state, o.owner);
+        if (by) {
+          p.team = by.team;
+          p.owner = p.credit = creditOf(state, by)?.id ?? by.id;
+        }
+        continue;
+      }
+      if (!slides(o) && canBounce(p)) {
+        bounce(ctx, p, pen.nx, pen.nz, pen.depth);
         continue;
       }
       blocked = true;
@@ -240,7 +287,7 @@ export function updateProjectiles(ctx: Ctx): void {
       const origin = p.onHit.pull && owner ? owner : p.volley >= 0 ? { x: p.ox, z: p.oz } : { x: p.x - p.vx, z: p.z - p.vz };
       // One quill a target from a whole spray: the first shot of the fan to land leaves it, for all of them.
       const noBarbs = p.barbed.includes(key);
-      const onHit = p.pierced > 0 ? { ...p.onHit, damage: damageNow(p) } : p.onHit;
+      const onHit = hitNow(p);
       if (applyOnHit(ctx, t, onHit, credit ?? owner ?? null, origin.x, origin.z, { noBarbs }) && p.onHit.barbs && p.salvo >= 0 && !noBarbs) {
         for (const q of state.projectiles) if (q.salvo === p.salvo) q.barbed.push(key);
       }

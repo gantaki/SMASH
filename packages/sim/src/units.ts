@@ -189,7 +189,8 @@ function roll(ctx: Ctx, u: ChampionUnit): void {
     if (R.time > 0) return;
     // Pinned while it spun up: it spins out where it is.
     if (blocked(u, "move")) return endRoll(ctx, u);
-    const { vx, vz, total } = dashVector(ctx.state, u, a.minRange, a.maxRange, a.duration);
+    // A roll that bounces goes its whole way toward the cursor, walls or not: it comes off them (dashVector stops at them).
+    const { vx, vz, total } = a.bounces !== undefined ? bounceRollVector(u, a.minRange, a.maxRange, a.duration) : dashVector(ctx.state, u, a.minRange, a.maxRange, a.duration);
     // The same roll going on (presentation follows it as one action), now on its way.
     R.phase = "go";
     R.time = total;
@@ -218,6 +219,40 @@ function roll(ctx: Ctx, u: ChampionUnit): void {
   if (pet && !pet.dead && pet.mode === "cover" && (pet.x - u.x) * dx + (pet.z - u.z) * dz > 0 && Math.hypot(pet.x - u.x, pet.z - u.z) < u.radius + pet.radius + DASH_PAD) {
     launchCompanion(ctx, u, dx, dz);
   }
+  // A roll that bounces (RollAbility.bounces) goes through what slides, sending it on, and comes off what is solid.
+  if (a.bounces !== undefined) {
+    // What slides is sent on; one that cannot get out of the way (pinned against something) is as good as solid.
+    let pinned: { nx: number; nz: number; depth: number } | null = null;
+    for (const o of state.obstacles) {
+      const push = cueSpeed(o, a.cratePush ?? 0);
+      if (!slides(o) || !o.alive || !push || !obstaclePenetration(o, u.x, u.z, u.radius + DASH_PAD)) continue;
+      const pen = obstaclePenetration(o, u.x, u.z, u.radius);
+      if (pen && pen.depth > ROLL_PINNED) pinned = pen;
+      o.vx = dx * push;
+      o.vz = dz * push;
+      o.pusher = u.id;
+      o.pusherTeam = u.team;
+    }
+    if (pinned || hitsSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id, skipSliding: true })) {
+      const resolved = pinned ? { x: u.x + pinned.nx * pinned.depth, z: u.z + pinned.nz * pinned.depth } : resolveSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id, skipSliding: true });
+      const nx = resolved.x - u.x;
+      const nz = resolved.z - u.z;
+      const nl = Math.hypot(nx, nz);
+      u.x = resolved.x;
+      u.z = resolved.z;
+      if (R.bounces <= 0 || nl < 1e-6) return endRoll(ctx, u);
+      R.bounces--;
+      const vn = (R.vx * nx + R.vz * nz) / nl;
+      if (vn < 0) {
+        R.vx -= (2 * vn * nx) / nl;
+        R.vz -= (2 * vn * nz) / nl;
+      }
+      u.face = Math.atan2(R.vx, R.vz);
+      ctx.events.push({ t: "rollBounce", unit: u.id, x: u.x, z: u.z });
+    }
+    if (R.time <= 0) endRoll(ctx, u);
+    return;
+  }
   if (hitsSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id })) {
     for (const o of state.obstacles) {
       const push = cueSpeed(o, a.cratePush ?? 0);
@@ -233,6 +268,24 @@ function roll(ctx: Ctx, u: ChampionUnit): void {
     return endRoll(ctx, u);
   }
   if (R.time <= 0) endRoll(ctx, u);
+}
+
+/** A bouncing roll this deep into something that slides has pinned it: a free one was sent off ahead of it a tick before contact (numerical). */
+const ROLL_PINNED = 0.05;
+
+/** Velocity and duration of a roll that bounces: toward the cursor, as far as it is (within its range), through walls. */
+function bounceRollVector(u: ChampionUnit, minRange: number, maxRange: number, duration: number): { vx: number; vz: number; total: number } {
+  let dx = u.aim.x - u.x;
+  let dz = u.aim.z - u.z;
+  let d = Math.hypot(dx, dz);
+  if (d < 0.2) {
+    dx = Math.sin(u.face);
+    dz = Math.cos(u.face);
+    d = 1;
+  }
+  const dist = Math.max(minRange, Math.min(maxRange, Math.hypot(u.aim.x - u.x, u.aim.z - u.z)));
+  const speed = maxRange / duration;
+  return { vx: (dx / d) * speed, vz: (dz / d) * speed, total: dist / speed };
 }
 
 /** A bristling champion answers a hit in its guarded arc (combat.ts sets `pending`) with a volley along its facing. */

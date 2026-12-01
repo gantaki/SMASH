@@ -36,6 +36,12 @@ const PORTAL_MARGIN = 0.6;
 /** How far clear of a pocket's mouth a bot keeps, and how far ahead of its feet it looks for one. */
 const POCKET_MARGIN = 1.6;
 const POCKET_LOOKAHEAD = 1.2;
+/** The Carom table's kits: how near the enemy a ball has to be to be worth lifting; how near a pocket the enemy has to
+ * stand for a bumper beside them (and how far to the side it goes) or a tilt to be worth it. */
+const GRIP_REACH = 6;
+const BUMPER_NEAR_POCKET = 5;
+const BUMPER_OFFSET = 1.8;
+const TILT_NEAR_POCKET = 4.5;
 const AIM_ERROR_SCALE = 0.22;
 const DEG = Math.PI / 180;
 const CANCEL_SLACK = 0.6;
@@ -947,12 +953,58 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (held || (targetIsEnemy && d < 9 && rng.next() < dt * 0.8 * D.rate)) return press(slot, p);
         break;
       }
+      // ---------- the Carom table's kits ----------
+      case "grip": {
+        // A ball near the enemy: lift it, and it is carried at them and thrown (the bot keeps aiming at them).
+        if (!targetIsEnemy) break;
+        const ball = state.obstacles.find((o) => o.kind === "ball" && o.alive && o.heldBy < 0 && Math.hypot(o.x - b.x, o.z - b.z) < a.maxRange && Math.hypot(o.x - p.x, o.z - p.z) < GRIP_REACH);
+        if (ball && rng.next() < dt * 1.5 * D.rate) return press(slot, { x: ball.x, z: ball.z });
+        break;
+      }
+      case "bumper": {
+        // Beside an enemy who stands near a pocket, on the side away from it: whatever throws them into it bounces them in.
+        if (!targetIsEnemy || d > a.maxRange) break;
+        const hole = nearestPocket(state, p);
+        if (!hole || hole.d > BUMPER_NEAR_POCKET) break;
+        if (rng.next() < dt * 1.2 * D.rate) return press(slot, { x: p.x - hole.nx * BUMPER_OFFSET, z: p.z - hole.nz * BUMPER_OFFSET });
+        break;
+      }
+      case "tilt": {
+        // When an enemy stands near a pocket and the bot itself is not between them and it: tilt the table that way.
+        if (!targetIsEnemy) break;
+        const hole = nearestPocket(state, p);
+        if (!hole || hole.d > TILT_NEAR_POCKET) break;
+        const mine = nearestPocket(state, b);
+        if (mine && mine.d < hole.d) break;
+        if (rng.next() < dt * 2 * D.rate) return press(slot, { x: b.x + hole.nx * 5, z: b.z + hole.nz * 5 });
+        break;
+      }
+      case "cueBall": {
+        // Between the bot and the enemy: every shot the bot then takes at them drives the ball on.
+        if (!targetIsEnemy || d < 3 || d > a.maxRange + 3) break;
+        const at = Math.min(d - 2, a.maxRange);
+        if (rng.next() < dt * 1 * D.rate) return press(slot, { x: b.x + nx * at, z: b.z + nz * at });
+        break;
+      }
       default:
         // blink, nova, counter, bristle, hover and companion commands are used reactively above.
         break;
     }
   }
   return input;
+}
+
+/** The pocket nearest a unit: how far its mouth is, and the way to it. */
+function nearestPocket(state: MatchState, u: { x: number; z: number }): { d: number; nx: number; nz: number } | null {
+  let best: { d: number; nx: number; nz: number } | null = null;
+  for (const p of pocketsOf(state)) {
+    const dx = p.x - u.x;
+    const dz = p.z - u.z;
+    const l = Math.hypot(dx, dz) || 1;
+    const d = l - pocketRadius(state, p);
+    if (!best || d < best.d) best = { d, nx: dx / l, nz: dz / l };
+  }
+  return best;
 }
 
 // Re-exported for tests.

@@ -389,7 +389,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const dx = p.x - u.x;
     const dz = p.z - u.z;
     const facing = Math.hypot(dx, dz) > 0.2 ? Math.atan2(dx, dz) : u.face;
-    raiseWall(ctx, u, a.id, p.x, p.z, facing, a.halfWidth, a.halfDepth, a.hp, a.duration);
+    const w = raiseWall(ctx, u, a.id, p.x, p.z, facing, a.halfWidth, a.halfDepth, a.hp, a.duration);
+    w.springy = !!a.springy;
     // The oldest one crumbles when there are too many.
     const mine = ctx.state.obstacles.filter((o) => o.kind === "wall" && o.owner === u.id && o.source === a.id);
     for (const old of mine.slice(0, Math.max(0, mine.length - a.maxActive))) {
@@ -538,7 +539,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   roll(ctx, u, a, slot) {
     // The spin on the spot comes first; where the roll goes is read from the aim when it ends (units.ts).
     const windup = a.windup * ctx.state.tuning.castTime;
-    u.roll = { slot, phase: "spin", time: windup, vx: 0, vz: 0 };
+    u.roll = { slot, phase: "spin", time: windup, vx: 0, vz: 0, bounces: a.bounces ?? 0 };
     u.mvx = u.mvz = 0;
     applyStatus(ctx, u, { id: "guard", duration: windup + a.duration, amount: a.guard }, { source: u, slot });
   },
@@ -546,6 +547,38 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   bristle(ctx, u, a, slot) {
     applyStatus(ctx, u, { id: "bristle", duration: a.duration }, { slot });
     u.retaliate = { pending: false, timer: 0 };
+  },
+
+  grip(ctx, u, a, slot) {
+    const ball = ballNear(ctx.state, u, u.aim, a.grabRadius, a.maxRange);
+    if (!ball) return;
+    ball.heldBy = u.id;
+    ball.vx = ball.vz = 0;
+    u.grip = { slot, ball: ball.id, time: a.holdTime };
+    ctx.events.push({ t: "grip", unit: u.id, ball: ball.id, x: ball.x, z: ball.z });
+  },
+
+  bumper(ctx, u, a) {
+    const p = reach(ctx.state, u, u.aim, a.maxRange);
+    const o = placeRound(ctx, u, a.id, "bumper", p.x, p.z, a.radius, a.duration);
+    ctx.events.push({ t: "wallRaise", id: o.id, x: o.x, z: o.z });
+  },
+
+  tilt(ctx, u, a) {
+    const dir = aimDir(u);
+    ctx.state.tilt = { x: dir.x, z: dir.z, speed: a.speed, time: a.duration, owner: u.id };
+    ctx.events.push({ t: "tilt", unit: u.id, x: dir.x, z: dir.z, duration: a.duration });
+  },
+
+  cueBall(ctx, u, a) {
+    // One at a time: the old one goes.
+    for (const old of ctx.state.obstacles.filter((o) => o.ball === "cue" && o.owner === u.id)) removeObstacle(ctx, old);
+    const spec = rules.carom.balls.cue;
+    const at = reach(ctx.state, u, u.aim, a.maxRange);
+    const p = resolveSolid(ctx.state, at.x, at.z, spec.radius);
+    const o = placeRound(ctx, u, a.id, "ball", p.x, p.z, spec.radius, a.duration);
+    o.ball = "cue";
+    ctx.events.push({ t: "ballBack", id: o.id, x: o.x, z: o.z });
   },
 
   companionCommand(ctx, u) {
@@ -601,8 +634,61 @@ function raiseWall(ctx: Ctx, u: ChampionUnit, source: string, x: number, z: numb
     inPortal: false,
     ball: null,
     back: -1,
+    springy: false,
+    heldBy: -1,
   };
   ctx.state.obstacles.push(o);
   ctx.events.push({ t: "wallRaise", id: o.id, x, z });
   return o;
+}
+
+/** Something round put on the table by an ability (a bumper, a cue ball): it stands for `duration`, then goes. */
+function placeRound(ctx: Ctx, u: ChampionUnit, source: string, kind: "bumper" | "ball", x: number, z: number, radius: number, duration: number): Obstacle {
+  const o: Obstacle = {
+    id: ctx.state.nextId++,
+    kind,
+    shape: "circle",
+    x,
+    z,
+    radius,
+    halfWidth: 0,
+    halfDepth: 0,
+    rot: 0,
+    alive: true,
+    hp: 0,
+    maxHp: 0,
+    homeX: x,
+    homeZ: z,
+    vx: 0,
+    vz: 0,
+    pusher: u.id,
+    pusherTeam: u.team,
+    spin: 0,
+    temp: duration,
+    owner: u.id,
+    source,
+    explosive: false,
+    fuse: -1,
+    inPortal: false,
+    ball: null,
+    back: -1,
+    springy: false,
+    heldBy: -1,
+  };
+  ctx.state.obstacles.push(o);
+  return o;
+}
+
+/** The ball nearest `at`, within `radius` of it and `range` of the caster, that is not already held. */
+function ballNear(state: MatchState, u: ChampionUnit, at: { x: number; z: number }, radius: number, range: number): Obstacle | null {
+  let best: Obstacle | null = null;
+  let bestD = Infinity;
+  for (const o of state.obstacles) {
+    if (o.kind !== "ball" || !o.alive || o.heldBy >= 0) continue;
+    const d = Math.hypot(o.x - at.x, o.z - at.z);
+    if (d > radius + o.radius || Math.hypot(o.x - u.x, o.z - u.z) > range + o.radius || d >= bestD) continue;
+    best = o;
+    bestD = d;
+  }
+  return best;
 }
