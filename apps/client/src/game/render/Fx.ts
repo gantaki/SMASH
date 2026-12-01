@@ -9,6 +9,7 @@ import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx
 import { propModel } from "./characters.ts";
 import type { Particles } from "./Particles.ts";
 import { Colosseum } from "./vfx/Colosseum.ts";
+import { BlinkTrail } from "./vfx/BlinkTrail.ts";
 import { Firewall } from "./vfx/Firewall.ts";
 import { Kit } from "./vfx/kit.ts";
 import { Maelstrom } from "./vfx/Maelstrom.ts";
@@ -125,6 +126,8 @@ export class Fx {
   readonly kit: Kit;
   readonly meteor: Meteor;
   readonly firewall: Firewall;
+  /** Code effects an ability names through `vfx.code` (vfx/codeEffects.ts). */
+  readonly blinkTrail: BlinkTrail;
   /** Called every frame for each champion that is channelling, with where it is drawn: the view hangs the channel's own effect on it. */
   onChannel: ((unit: number, x: number, z: number, ability: ChannelAbility) => void) | null = null;
   /**
@@ -173,6 +176,7 @@ export class Fx {
     this.kit = new Kit(particles);
     this.meteor = new Meteor(this.kit);
     this.firewall = new Firewall(this.kit);
+    this.blinkTrail = new BlinkTrail(this.kit);
     this.maelstrom = new Maelstrom(this.kit);
     this.colosseum = new Colosseum(this.kit);
     this.ramen = new Ramen(this.kit);

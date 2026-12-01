@@ -142,6 +142,11 @@ export interface AbilitySfx {
  * - `tick`, `end`: a channel: on every tick, and when it stops.
  */
 export interface AbilityVfx {
+  /**
+   * A code effect drawn for this ability (apps/client/src/game/render/vfx/codeEffects.ts), beside its Spine ids or
+   * alone: the effect knows which event it is drawn on (docs/VFX_GUIDE.md, ADR 0022).
+   */
+  code?: string;
   cast?: string;
   fire?: string;
   hit?: string;

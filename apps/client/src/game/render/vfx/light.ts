@@ -114,20 +114,31 @@ export function fireBall(col: [RGB, RGB], o: FireBallOpts = {}): FireBall {
   return m;
 }
 
-/** A ribbon of flame from uHead back along uDir for uLen metres, turned to the camera about its own line. */
+/**
+ * A ribbon of flame from uHead back along uDir for uLen metres, turned to the camera about its own line. With uAmp
+ * above 0 it winds around that line as a helix: uAmp metres out at the middle of a path uSpan long from uOrigin, none
+ * at its ends, uTwist turns over the path, starting at angle uPhase (several ribbons with spread phases braid).
+ */
 const RIBBON_VERT = /* glsl */ `
-uniform vec3 uHead, uDir; uniform float uLen, uW, uTaper;
+uniform vec3 uHead, uDir, uOrigin; uniform float uLen, uW, uTaper, uAmp, uSpan, uPhase, uTwist;
 varying vec2 vUv;
 void main() {
   vUv = uv;
   float u = 1.0 - uv.y;
   vec3 c = uHead - uDir * u * uLen;
+  if (uAmp > 0.0) {
+    float s = clamp(dot(c - uOrigin, uDir) / uSpan, 0.0, 1.0);
+    vec3 across = cross(vec3(0.0, 1.0, 0.0), uDir);
+    across = dot(across, across) < 1e-4 ? vec3(1.0, 0.0, 0.0) : normalize(across);
+    float a = uPhase + uTwist * 6.2831853 * s;
+    c += uAmp * sin(3.14159265 * s) * (cos(a) * across + sin(a) * 0.7 * vec3(0.0, 1.0, 0.0));
+  }
   vec3 side = normalize(cross(uDir, normalize(cameraPosition - c)));
   float w = uW * pow(max(1.0 - u, 0.0), uTaper) + 0.01;
   gl_Position = projectionMatrix * viewMatrix * vec4(c + side * (uv.x - 0.5) * w, 1.0);
 }`;
 const RIBBON_FRAG = /* glsl */ `
-uniform float uTime, uSeed, uGain, uFade, uDist, uLen;
+uniform float uTime, uSeed, uGain, uFade, uDist, uLen, uHeadSoft;
 varying vec2 vUv;
 ${FIRE_HEAD}
 void main() {
@@ -136,13 +147,16 @@ void main() {
   // The noise is pinned to the path travelled (uDist), not to the head: the flames stay where they were left.
   float n = fbm(vec3((uDist - u * uLen) * 1.6, vUv.x * 2.5, uTime * 2.2 + uSeed));
   float v = (1.0 - u) * (1.0 - a * a) * 1.4 + (n - 0.5) * 0.9;
+  // A ribbon whose head is in the open (not inside a ball of fire) fades in over its first metres.
+  if (uHeadSoft > 0.0) v *= smoothstep(0.0, uHeadSoft / max(uLen, 0.01), u);
   gl_FragColor = vec4(fireCol(v) * smoothstep(0.05, 0.35, v) * uGain * uFade, 1.0);
   #include <colorspace_fragment>
 }`;
 
 export type Ribbon = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 
-export function ribbon(col: [RGB, RGB], width: number, taper = 0.6, gain = 1): Ribbon {
+/** `headSoft`: metres over which its head fades in (0: a hard head, for one hidden in a ball of fire). */
+export function ribbon(col: [RGB, RGB], width: number, taper = 0.6, gain = 1, headSoft = 0): Ribbon {
   const mat = new THREE.ShaderMaterial({
     vertexShader: RIBBON_VERT,
     fragmentShader: RIBBON_FRAG,
@@ -150,6 +164,11 @@ export function ribbon(col: [RGB, RGB], width: number, taper = 0.6, gain = 1): R
       ...firePalette(col),
       uHead: { value: new THREE.Vector3() },
       uDir: { value: new THREE.Vector3(0, 0, -1) },
+      uOrigin: { value: new THREE.Vector3() },
+      uAmp: { value: 0 },
+      uSpan: { value: 1 },
+      uPhase: { value: 0 },
+      uTwist: { value: 0 },
       uLen: { value: 0.01 },
       uW: { value: width },
       uTaper: { value: taper },
@@ -158,6 +177,7 @@ export function ribbon(col: [RGB, RGB], width: number, taper = 0.6, gain = 1): R
       uGain: { value: gain },
       uFade: { value: 1 },
       uDist: { value: 0 },
+      uHeadSoft: { value: headSoft },
     },
     transparent: true,
     depthWrite: false,
@@ -179,6 +199,16 @@ export function aimRibbon(r: Ribbon, head: THREE.Vector3, dir: THREE.Vector3, le
   u.uLen!.value = Math.max(0.01, len);
   u.uDist!.value = dist;
   u.uTime!.value = time;
+}
+
+/** Winds a ribbon around the path from `origin` (length `span`, along its uDir) as a helix (see RIBBON_VERT). */
+export function helixRibbon(r: Ribbon, origin: THREE.Vector3, span: number, amp: number, phase: number, twist: number): void {
+  const u = r.material.uniforms;
+  (u.uOrigin!.value as THREE.Vector3).copy(origin);
+  u.uSpan!.value = Math.max(0.01, span);
+  u.uAmp!.value = amp;
+  u.uPhase!.value = phase;
+  u.uTwist!.value = twist;
 }
 
 /**

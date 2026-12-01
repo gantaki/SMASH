@@ -1100,6 +1100,11 @@ export class GameView {
             puff(e.toX, e.toZ);
             fx.wave(e.toX, e.toZ, 1.8, hex, 0.32, true);
           }
+          // A hybrid: the code effect it names is drawn along the jump, beside the Spine flashes at its ends.
+          if (a?.vfx?.code === "pyra_blink_trail") {
+            fx.blinkTrail.play(e.fromX, e.fromZ, e.toX, e.toZ, col);
+            fx.light(e.toX, 1.2, e.toZ, hex, 40, 0.25);
+          }
           break;
         }
         case "leapLand": {

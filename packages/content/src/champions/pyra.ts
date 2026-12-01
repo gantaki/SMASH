@@ -89,7 +89,8 @@ export const pyra: Champion = {
         recovery: 0.15,
         maxRange: 7,
         color: FIRE,
-        vfx: { fire: "pyra_blink_out", hit: "pyra_blink_in" },
+        // A hybrid: Spine flashes where she leaves and lands, three ribbons of fire braided along the jump in code.
+        vfx: { fire: "pyra_blink_out", hit: "pyra_blink_in", code: "pyra_blink_trail" },
         sfx: { fire: "blink" },
       },
       {
