@@ -57,6 +57,8 @@ export interface HurtOptions {
   ground?: boolean;
   /** Leaves no quills (OnHit.barbs): another shot of the same spray already left its one in this target. */
   noBarbs?: boolean;
+  /** The amount is final: no weakening of the source, no range multiplier (the training range's own blows). */
+  exact?: boolean;
 }
 
 const fighting = (ctx: Ctx): boolean => ctx.state.phase === "fight";
@@ -116,8 +118,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   const origin = opts.from ? { fromX: opts.from.x, fromZ: opts.from.z } : {};
   // A weakened unit's own blows land lighter, on whatever they land. What it has already set going (a burn, a zone,
   // a slam) is not a blow of its own any more.
-  if (source && !dot) damage *= damageDealt(source);
-  damage *= state.tuning.damage;
+  if (source && !dot && !opts.exact) damage *= damageDealt(source);
   // On the Carom table only impacts hurt (a slam, a ram, a blast): a direct hit still lands and carries what it
   // carries (a shove, a status), with only this share of its damage.
   if (target !== "orb" && caromOn(state) && !(dot && opts.blow)) damage *= rules.carom.directDamage;
@@ -129,6 +130,9 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     if (target === "orb") return state.orb.alive;
     return !target.dead && !isInvulnerable(target);
   }
+  // The training range's damage multiplier, after that test: at 0% a blow is still a blow (it breaks a veil, wakes a
+  // sleeper, can be parried), it only takes no health.
+  if (!opts.exact) damage *= state.tuning.damage;
 
   if (target === "orb") {
     const orb = state.orb;

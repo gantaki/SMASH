@@ -1744,20 +1744,38 @@ describe("training mode", () => {
 
   it("the range can strike the dummy down on the spot, whatever the damage tuning, and it comes back", () => {
     const s = scene("pyra", "dummy", { mode: "training" });
-    s.state.tuning.damage = 0.1;
+    // Neither the range's damage at 0% nor a weakened player keeps it standing, and the blow earns no energy.
+    s.state.tuning.damage = 0;
+    applyStatus(ctxOf(s.state), s.a, { id: "weaken", duration: 5, amount: 0.5 }, { source: s.b });
+    s.a.energy = 10;
     const ev = trainingCommand(s.state, { t: "killDummy" });
     expect(s.b.dead).toBe(true);
+    expect(s.a.energy).toBe(10);
     expect(of(ev, "death").map((e) => e.unit)).toEqual([s.b.id]);
-    // The blow comes from the player, so the body is thrown away from them.
+    // One blow of just what it had, from the player, so the body is thrown away from them.
     expect(of(ev, "damage")).toHaveLength(1);
-    expect(of(ev, "damage")[0]).toMatchObject({ source: s.a.id, fromX: s.a.x, fromZ: s.a.z });
-    expect(of(ev, "damage")[0]!.amount).toBeCloseTo(s.b.maxHp, 6);
+    expect(of(ev, "damage")[0]).toMatchObject({ source: s.a.id, fromX: s.a.x, fromZ: s.a.z, amount: s.b.maxHp });
     s.run(training.respawn + 0.1);
     expect(s.b.dead).toBe(false);
     // Outside the range it does nothing.
     const duel = scene();
     trainingCommand(duel.state, { t: "killDummy" });
     expect(duel.b.dead).toBe(false);
+  });
+
+  it("at 0% damage on the range a blow is still a blow: it takes no health but breaks a veil", () => {
+    const ebb = lune.abilities.secondary!;
+    const s = scene("lune", "pyra");
+    s.state.tuning.damage = 0;
+    place(s.a, 5, 7);
+    place(s.b, 5, 10);
+    applyStatus(ctxOf(s.state), s.b, { id: "veil", duration: 5 }, { source: s.b });
+    s.press(0, "secondary", 5, 10);
+    const ev = s.run(1);
+    expect(ebb.kind === "projectile" && ebb.onHit.damage).toBeGreaterThan(0);
+    expect(of(ev, "damage").filter((e) => e.target === s.b.id).map((e) => e.amount)).toEqual([0]);
+    expect(s.b.hp).toBe(s.b.maxHp);
+    expect(hasStatus(s.b, "veil")).toBe(false);
   });
 
   it("the range's combat tuning scales damage and shoves", () => {

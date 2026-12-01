@@ -277,12 +277,11 @@ export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEve
       const player = champs.find((u) => u.controller === "human");
       const dummy = champs.find((u) => u.controller === "dummy" && !u.dead);
       if (!player || !dummy) break;
-      // Just what it has left, whatever the range's damage multiplier makes of it, from where the player stands;
-      // a second, heavier blow if something took part of the first.
-      const scale = 1 / Math.max(state.tuning.damage, 1e-3);
-      const from = { x: player.x, z: player.z };
-      hurt(ctx, dummy, dummy.hp * scale, player, { from });
-      if (!dummy.dead) hurt(ctx, dummy, dummy.maxHp * 10 * scale, player, { from });
+      // Just what it has left, as it is (no weakening, no damage multiplier), from where the player stands. The
+      // energy a blow would earn is not earned: the button is for looking at a death, not for filling the bar.
+      const energy = player.energy;
+      hurt(ctx, dummy, dummy.hp, player, { from: { x: player.x, z: player.z }, exact: true });
+      player.energy = energy;
       break;
     }
     case "toggleFreeEnergy":

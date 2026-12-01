@@ -102,6 +102,8 @@ const TABS: { id: TabId; label: string; rows: Row[] }[] = [
 ];
 
 const isParam = (r: Row): r is Param => "key" in r;
+/** Every tab the panel can open (the lab's only while the lab is laid out). */
+const TAB_IDS: readonly TabId[] = [...TABS.map((t) => t.id), "lab"];
 
 /** Surfaces laid out on the mechanics lab, in the order a player walks past them. */
 const LAB_SURFACES: SurfaceKind[] = ["ice", "water", "mud", "hot", "conveyor", "grass"];
@@ -138,7 +140,8 @@ const LAYOUT_KEY = "smash.trainingPanel";
 const loadLayout = (): { tab: TabId; folded: boolean } => {
   try {
     const raw = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? "{}") as { tab?: TabId; folded?: boolean };
-    return { tab: raw.tab ?? "move", folded: !!raw.folded };
+    const known = TAB_IDS.includes(raw.tab as TabId);
+    return { tab: known ? (raw.tab as TabId) : "move", folded: !!raw.folded };
   } catch {
     return { tab: "move", folded: false };
   }
