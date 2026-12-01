@@ -11,7 +11,7 @@ import { Animator } from "./animator.ts";
 import { addInk, inkMaterial, toon } from "./toon.ts";
 import type { Particles } from "./Particles.ts";
 import { BoneRagdoll, humanoidBones } from "./BoneRagdoll.ts";
-import { Ragdoll, type DeadBody, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
+import { Ragdoll, collapse, type DeadBody, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
 import { installShedMask, type ShedMask } from "./quillShed.ts";
 
 export interface Pose {
@@ -883,11 +883,17 @@ export class ChampionView {
    * `at` is where it died. The model is moved there first: it may not have been drawn for a while
    * (several ticks in one frame, or a skipped kill cam replay), and the body must fall where the death happened.
    * A `provisional` ragdoll is one started for a champion found dead without its death having been handled (an online
-   * guest waiting for the kill cam, a view rebuilt while it lay dead): the death's own blow, when it comes, replaces it.
+   * guest whose own sim saw the death first, or one holding the deciding tick for the kill cam): the death's own blow,
+   * when it comes, lands on the body where it is now, which goes on falling rather than standing up to fall again.
    */
   startRagdoll(scene: THREE.Object3D, impulse: Impulse, world: RagdollWorld, at: Pose, provisional = false): void {
-    if (this.ragdoll && (provisional || !this.provisional)) return;
-    if (this.ragdoll) this.endRagdoll();
+    if (this.ragdoll) {
+      if (this.provisional && !provisional) {
+        this.ragdoll.kick(impulse);
+        this.provisional = false;
+      }
+      return;
+    }
     this.provisional = provisional;
     this.setVeil("none");
     this.root.position.set(at.x, Math.max(0, this.root.position.y), at.z);
@@ -907,6 +913,16 @@ export class ChampionView {
     // anchor is not a part to throw.
     const props = this.animator ? [] : [this.rig.arm, ...(this.rig.shield ? [this.rig.shield] : [])];
     this.ragdoll = new Ragdoll(scene, this.body, props, [this.arrow], impulse, world);
+  }
+
+  /**
+   * Called every frame before `update`: a dead champion whose body is not a ragdoll yet gets one. `death` is its death
+   * as it was handled (the blow and the spot), kept for a view rebuilt while the body flew; without it, the champion
+   * was found dead before its death was handled and crumples where it is, provisionally.
+   */
+  ensureRagdoll(u: ChampionUnit, scene: THREE.Object3D, world: RagdollWorld, pose: Pose, death?: { impulse: Impulse; at: Pose }): void {
+    if (!u.dead || this.ragdoll) return;
+    this.startRagdoll(scene, death?.impulse ?? collapse(), world, death?.at ?? pose, !death);
   }
 
   /** The champion's body is a ragdoll (it is dead). */

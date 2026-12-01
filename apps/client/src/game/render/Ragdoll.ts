@@ -15,8 +15,12 @@ export const RAGDOLL = {
   lift: { base: 3.6, perDamage: 0.07, max: 7.5 },
   /** Deaths without a direction (burn, zone, rift): the body just crumples. */
   collapse: { speed: 1.2, lift: 2.2 },
-  /** How much of its own speed the body keeps when it dies: a champion cut down at a run tumbles on. */
+  /**
+   * How much of its own speed the body keeps when it dies: a champion cut down at a run tumbles on. What it keeps is
+   * capped at `launch.max`; a body measured faster than `teleport` (m/s) went through a gate or blinked and keeps none.
+   */
   carry: 0.55,
+  teleport: 40,
   /**
    * A direct hit counts as "the killing blow" for this many seconds. It covers what follows the hit at once
    * (a knockback ending in a wall slam), but not a burn that finishes the job seconds later.
@@ -32,6 +36,8 @@ export const RAGDOLL = {
   airDrag: 0.35,
   /** Normal speed above which hitting something counts as a slam (dust, sound). */
   slamSpeed: 3.2,
+  /** A body is put to sleep this long after it was last thrown, whatever it is doing: nothing jitters for ever. */
+  maxAwake: 10,
   /** A point this far below the walking surface is under the floor slab: nothing holds it up any more. */
   slab: FLOOR_DEPTH,
   /** Depth at which a body thrown over the wall into the chasm is out of sight and stops being simulated. */
@@ -60,6 +66,8 @@ export interface Impulse {
 export interface DeadBody {
   readonly center: { x: number; z: number };
   update(dt: number): void;
+  /** A blow lands on the falling body (the death's own, arriving late): thrown from where it is now, not restarted. */
+  kick(impulse: Impulse): void;
   restore(): void;
 }
 
@@ -234,12 +242,21 @@ export class PointBody {
 /** Counts how long a body has lain still; it is put to sleep after a while. */
 export class Stillness {
   private quiet = 0;
+  private awake = 0;
   asleep = false;
+
+  /** Moving again: a blow landed on it. */
+  wake(): void {
+    this.quiet = 0;
+    this.awake = 0;
+    this.asleep = false;
+  }
 
   /** `energy`: the largest squared speed of any part this step. */
   note(energy: number, h: number): void {
     this.quiet = energy < 0.05 ? this.quiet + h : 0;
-    if (this.quiet > 0.6) this.asleep = true;
+    this.awake += h;
+    if (this.quiet > 0.6 || this.awake > RAGDOLL.maxAwake) this.asleep = true;
   }
 }
 
@@ -265,8 +282,12 @@ export function impulseFor(blow: Blow | undefined, now: number, motion: { vx: nu
   const recent = blow && age >= 0 && age <= RAGDOLL.blowWindow + 1e-6 && (blow.dx !== 0 || blow.dz !== 0);
   const out = recent ? launchFor(blow.amount, blow.dx, blow.dz) : collapse();
   // The body goes on the way it was going: a champion slammed into spikes, or cut down at a run, keeps some of it.
-  out.x += motion.vx * RAGDOLL.carry;
-  out.z += motion.vz * RAGDOLL.carry;
+  const speed = Math.hypot(motion.vx, motion.vz);
+  if (speed > 0 && speed <= RAGDOLL.teleport) {
+    const k = Math.min(RAGDOLL.carry, RAGDOLL.launch.max / speed);
+    out.x += motion.vx * k;
+    out.z += motion.vz * k;
+  }
   return out;
 }
 
@@ -299,12 +320,11 @@ export class Ragdoll implements DeadBody {
     const origin = body.getWorldPosition(new THREE.Vector3());
     const scale = body.getWorldScale(new THREE.Vector3()).y;
 
-    RAGDOLL.joints.forEach((h, i) => {
+    for (const h of RAGDOLL.joints) {
       const pos = new THREE.Vector3(origin.x + rand(-0.03, 0.03), Math.max(RAGDOLL.pointRadius, origin.y + h * scale), origin.z + rand(-0.03, 0.03));
-      const k = RAGDOLL.jointKick[i]! * rand(0.9, 1.1);
-      const vel = new THREE.Vector3(impulse.x * k + rand(-0.6, 0.6), impulse.up * rand(0.85, 1.15), impulse.z * k + rand(-0.6, 0.6));
-      this.body.add(pos, vel, RAGDOLL.pointRadius);
-    });
+      this.body.add(pos, new THREE.Vector3(), RAGDOLL.pointRadius);
+    }
+    this.launch(impulse);
     const points = this.body.points;
     for (let i = 0; i + 1 < points.length; i++) {
       const pivot = new THREE.Group();
@@ -321,13 +341,9 @@ export class Ragdoll implements DeadBody {
         obj.visible = false;
       } else if (props.includes(obj)) {
         scene.attach(obj);
-        const k = rand(0.5, 1.3);
-        this.loose.push({
-          obj,
-          vel: new THREE.Vector3(impulse.x * k + rand(-2.5, 2.5), impulse.up * rand(0.9, 1.6) + speed * 0.15, impulse.z * k + rand(-2.5, 2.5)),
-          spin: new THREE.Vector3(rand(-9, 9), rand(-6, 6), rand(-9, 9)),
-          radius: 0.22,
-        });
+        const l = { obj, vel: new THREE.Vector3(), spin: new THREE.Vector3(), radius: 0.22 };
+        this.throwProp(l, impulse, speed);
+        this.loose.push(l);
       } else {
         // The part rides the chain segment that covers its height.
         const y = obj.position.y;
@@ -336,6 +352,31 @@ export class Ragdoll implements DeadBody {
         this.segments[seg]!.pivot.attach(obj);
       }
     }
+  }
+
+  /** Adds the blow's speed to each point of the chain: the head more than the feet, so it goes over. */
+  private launch(impulse: Impulse): void {
+    this.body.points.forEach((p, i) => {
+      const k = RAGDOLL.jointKick[i]! * rand(0.9, 1.1);
+      p.vel.x += impulse.x * k + rand(-0.6, 0.6);
+      p.vel.y += impulse.up * rand(0.85, 1.15);
+      p.vel.z += impulse.z * k + rand(-0.6, 0.6);
+    });
+  }
+
+  private throwProp(l: Loose, impulse: Impulse, speed: number): void {
+    const k = rand(0.5, 1.3);
+    l.vel.x += impulse.x * k + rand(-2.5, 2.5);
+    l.vel.y += impulse.up * rand(0.9, 1.6) + speed * 0.15;
+    l.vel.z += impulse.z * k + rand(-2.5, 2.5);
+    l.spin.set(rand(-9, 9), rand(-6, 6), rand(-9, 9));
+  }
+
+  kick(impulse: Impulse): void {
+    this.launch(impulse);
+    const speed = Math.hypot(impulse.x, impulse.z);
+    for (const l of this.loose) this.throwProp(l, impulse, speed);
+    this.still.wake();
   }
 
   /** Where the body is now (its hips), for the camera. */

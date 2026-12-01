@@ -1,5 +1,6 @@
 // The death ragdoll of an animated champion model (ADR 0008): its own skeleton goes limp. A point sits on each main
 // joint (hips, chest, head, shoulders, elbows, wrists, hips, knees, ankles, toes); the torso is one rigid piece, the
+// head another (its base, its top and its face, so a body lying face down does not sink its face into the floor), the
 // limbs are chains of fixed length that only fold the way a knee or an elbow does, and the neck is soft. Every frame
 // each bone is turned to point at the joint after it, so the skinned mesh (and its ink outline, which shares the
 // skeleton) follows the points. Cosmetic only, like Ragdoll.ts.
@@ -13,6 +14,7 @@ const JOINTS = {
   chest: "Spine",
   head: "Head",
   crown: "head_end",
+  face: "headfront",
   lHip: "LeftUpLeg",
   lKnee: "LeftLeg",
   lAnkle: "LeftFoot",
@@ -37,6 +39,8 @@ const TORSO: readonly Joint[] = ["hips", "chest", "lHip", "rHip", "lShoulder", "
 const BONES: readonly [Joint, Joint][] = [
   ["chest", "head"],
   ["head", "crown"],
+  ["head", "face"],
+  ["crown", "face"],
   ["lHip", "lKnee"],
   ["lKnee", "lAnkle"],
   ["lAnkle", "lToe"],
@@ -56,12 +60,13 @@ const HINGES: readonly [Joint, Joint, Joint, number, boolean][] = [
   ["rShoulder", "rElbow", "rWrist", 0.3, false],
 ];
 /**
- * Bones turned each frame to point at a joint, parents before children. Every other bone keeps its pose relative to
- * its parent: the spine within the rigid torso, the shoulders, hands and fingers, and any extra bone a model has.
+ * Bones turned each frame to point at a joint, parents before children (the head also turned about that line to face
+ * its face joint). Every other bone keeps its pose relative to its parent: the spine within the rigid torso, the
+ * shoulders, hands and fingers, and any extra bone a model has.
  */
-const AIMS: readonly [string, Joint][] = [
+const AIMS: readonly ([string, Joint] | [string, Joint, Joint])[] = [
   ["neck", "head"],
-  ["Head", "crown"],
+  ["Head", "crown", "face"],
   ["LeftArm", "lElbow"],
   ["LeftForeArm", "lWrist"],
   ["RightArm", "rElbow"],
@@ -76,17 +81,24 @@ const AIMS: readonly [string, Joint][] = [
 
 export const BONE_RAGDOLL = {
   /** Each joint's collision radius, as a fraction of the leg's length (hip to ankle), so it fits every build. */
-  radius: { hips: 0.16, chest: 0.17, head: 0.13, crown: 0.12, hip: 0.12, knee: 0.1, ankle: 0.08, toe: 0.06, shoulder: 0.11, elbow: 0.08, wrist: 0.08 },
+  radius: { hips: 0.16, chest: 0.17, head: 0.13, crown: 0.12, face: 0.1, hip: 0.12, knee: 0.1, ankle: 0.08, toe: 0.06, shoulder: 0.11, elbow: 0.08, wrist: 0.08 },
   /** How much more of the launch the top of the body gets than the feet: the body goes over backwards as it flies. */
   kick: { feet: 0.75, head: 1.45 },
-  /** Random speed (m/s) thrown into the hands and feet, so the limbs flail. */
+  /** Random speed (m/s) thrown into the hands, feet and elbows, so the limbs flail, and into the rest of the body. */
   flail: 2.2,
+  jitter: 0.3,
+  /** How much of that random speed goes up or down rather than sideways. */
+  flailUp: 0.5,
   /** Random spin (rad/s) about the vertical. */
   yaw: 4,
   /** How much the neck holds the head up (0 floppy, 1 stiff). */
   neck: 0.35,
+  /** The top of the head stays at least this fraction of the neck and head's length from the chest: no chin in it. */
+  neckFold: 0.85,
   /** The knees stay at least this far (a fraction of the torso's height) from the chest: no leg folds into the belly. */
   knee: 0.55,
+  /** How far a knee or an elbow may sit on the wrong side of straight, as a fraction of the leg's length. */
+  hingeSlack: 0.04,
 } as const;
 
 /** The bones of a humanoid model, or null if it is not one (a companion, a placeholder). */
@@ -102,8 +114,13 @@ export function humanoidBones(model: THREE.Object3D): Map<string, THREE.Bone> | 
 interface Aim {
   bone: THREE.Bone;
   target: number;
-  /** The direction to the target at death, in the parent's space, and the bone's rotation then. */
-  rest: THREE.Vector3;
+  /** A second joint that sets the turn about the line to the target (the face, for the head). */
+  facing?: number;
+  /**
+   * At death, in the parent's space: the direction to the target, or with a facing joint the frame both set; and the
+   * bone's rotation then.
+   */
+  rest: THREE.Vector3 | THREE.Quaternion;
   local: THREE.Quaternion;
 }
 
@@ -131,6 +148,8 @@ export class BoneRagdoll implements DeadBody {
   private readonly hips: THREE.Bone;
   private readonly hipsWorld: THREE.Quaternion;
   private readonly aims: Aim[] = [];
+  /** How far a knee or an elbow may sit on the wrong side of straight before the hinge pushes it back. */
+  private readonly slack: number;
   /** Every bone's pose and every touched object as they were, to give the model back. */
   private readonly bonePoses: { bone: THREE.Bone; position: THREE.Vector3; quaternion: THREE.Quaternion; scale: THREE.Vector3 }[] = [];
   private readonly kept: Kept[] = [];
@@ -180,33 +199,16 @@ export class BoneRagdoll implements DeadBody {
     const start = new Map(JOINT_NAMES.map((j) => [j, pos(j)]));
     const p0 = (j: Joint) => start.get(j)!;
     const leg = p0("lHip").distanceTo(p0("lKnee")) + p0("lKnee").distanceTo(p0("lAnkle"));
+    this.slack = leg * BONE_RAGDOLL.hingeSlack;
     const R = BONE_RAGDOLL.radius;
     const radius = (j: Joint): number => {
       const k = j.replace(/^[lr](?=[A-Z])/, "").toLowerCase() as keyof typeof R;
       return (R[k] ?? 0.08) * leg;
     };
 
-    // Launch: the head more than the feet (it goes over), a spin about the vertical, and the hands and feet flailing.
-    const ys = [...start.values()].map((p) => p.y);
-    const low = Math.min(...ys);
-    const high = Math.max(...ys);
-    const centre = p0("hips");
-    const yaw = rand(-1, 1) * BONE_RAGDOLL.yaw;
-    const { feet, head } = BONE_RAGDOLL.kick;
-    const spread = rand(0.9, 1.1);
-    const up = impulse.up * rand(0.9, 1.1);
-    for (const j of JOINT_NAMES) {
-      const p = p0(j);
-      const k = (feet + (head - feet) * ((p.y - low) / Math.max(1e-3, high - low))) * spread;
-      const ends = /Wrist|Ankle|Toe|Elbow/.test(j) ? BONE_RAGDOLL.flail : 0.3;
-      const vel = new THREE.Vector3(
-        impulse.x * k - (p.z - centre.z) * yaw + rand(-ends, ends),
-        up + rand(-ends, ends) * 0.5,
-        impulse.z * k + (p.x - centre.x) * yaw + rand(-ends, ends),
-      );
-      this.at[j] = this.body.add(p, vel, radius(j));
-    }
+    for (const j of JOINT_NAMES) this.at[j] = this.body.add(p0(j), new THREE.Vector3(), radius(j));
     const at = this.at;
+    this.launch(impulse);
 
     for (const [a, b] of BONES) this.body.link(at[a], at[b]);
     for (const [a, mid, b, fold] of HINGES) {
@@ -216,7 +218,8 @@ export class BoneRagdoll implements DeadBody {
     // A soft neck: the head is pulled back toward where it sat on the shoulders, and never folds into the chest.
     this.body.link(at.head, at.lShoulder, BONE_RAGDOLL.neck);
     this.body.link(at.head, at.rShoulder, BONE_RAGDOLL.neck);
-    this.body.links.push({ a: at.crown, b: at.chest, length: (p0("chest").distanceTo(p0("head")) + p0("head").distanceTo(p0("crown"))) * 0.85, stiffness: 1, atLeast: true });
+    const neckLength = p0("chest").distanceTo(p0("head")) + p0("head").distanceTo(p0("crown"));
+    this.body.links.push({ a: at.crown, b: at.chest, length: neckLength * BONE_RAGDOLL.neckFold, stiffness: 1, atLeast: true });
     const torsoHeight = p0("chest").distanceTo(p0("hips"));
     for (const knee of ["lKnee", "rKnee"] as const) {
       this.body.links.push({ a: at[knee], b: at.chest, length: torsoHeight * BONE_RAGDOLL.knee, stiffness: 1, atLeast: true });
@@ -232,11 +235,13 @@ export class BoneRagdoll implements DeadBody {
 
     this.hips = bones.get("Hips")!;
     this.hipsWorld = this.hips.getWorldQuaternion(new THREE.Quaternion());
-    for (const [name, target] of AIMS) {
+    for (const [name, target, facing] of AIMS) {
       const bone = bones.get(name)!;
-      const parentWorld = bone.parent!.getWorldQuaternion(new THREE.Quaternion());
-      const rest = this.body.points[at[target]]!.pos.clone().sub(bone.getWorldPosition(new THREE.Vector3())).applyQuaternion(parentWorld.invert()).normalize();
-      this.aims.push({ bone, target: at[target], rest, local: bone.quaternion.clone() });
+      const toParent = bone.parent!.getWorldQuaternion(new THREE.Quaternion()).invert();
+      const from = bone.getWorldPosition(new THREE.Vector3());
+      const dir = (j: Joint) => this.body.points[at[j]]!.pos.clone().sub(from).applyQuaternion(toParent);
+      const rest = facing ? this.frameOf(dir(target), dir(facing), new THREE.Quaternion()) : dir(target).normalize();
+      this.aims.push({ bone, target: at[target], facing: facing && at[facing], rest, local: bone.quaternion.clone() });
     }
 
     const chestBone = bones.get(JOINTS.chest)!;
@@ -245,6 +250,35 @@ export class BoneRagdoll implements DeadBody {
       if (hide.includes(obj)) obj.visible = false;
       else chestBone.attach(obj);
     }
+  }
+
+  /**
+   * Adds a blow's speed to every joint: the top of the body more than the feet (it goes over), a spin about the
+   * vertical, and the hands and feet flailing.
+   */
+  private launch(impulse: Impulse): void {
+    const pts = this.body.points;
+    const ys = pts.map((p) => p.pos.y);
+    const low = Math.min(...ys);
+    const high = Math.max(...ys);
+    const centre = pts[this.at.hips]!.pos;
+    const yaw = rand(-1, 1) * BONE_RAGDOLL.yaw;
+    const { feet, head } = BONE_RAGDOLL.kick;
+    const spread = rand(0.9, 1.1);
+    const up = impulse.up * rand(0.9, 1.1);
+    for (const j of JOINT_NAMES) {
+      const { pos, vel } = pts[this.at[j]]!;
+      const k = (feet + (head - feet) * ((pos.y - low) / Math.max(1e-3, high - low))) * spread;
+      const ends = /Wrist|Ankle|Toe|Elbow/.test(j) ? BONE_RAGDOLL.flail : BONE_RAGDOLL.jitter;
+      vel.x += impulse.x * k - (pos.z - centre.z) * yaw + rand(-ends, ends);
+      vel.y += up + rand(-ends, ends) * BONE_RAGDOLL.flailUp;
+      vel.z += impulse.z * k + (pos.x - centre.x) * yaw + rand(-ends, ends);
+    }
+  }
+
+  kick(impulse: Impulse): void {
+    this.launch(impulse);
+    this.still.wake();
   }
 
   /** Where the body is now (its hips), for the camera. */
@@ -299,8 +333,10 @@ export class BoneRagdoll implements DeadBody {
     for (const [a, mid, b, , forward] of HINGES) {
       const joint = pts[this.at[mid]]!.pos;
       this.v.addVectors(pts[this.at[a]]!.pos, pts[this.at[b]]!.pos).multiplyScalar(0.5);
-      const s = this.w.subVectors(joint, this.v).dot(this.fwd);
-      if (forward ? s < 0 : s > 0) joint.addScaledVector(this.fwd, -s);
+      // A little slack around straight: a leg lying straight on the floor face down would otherwise have its knee
+      // pushed into the floor by the hinge and out by the floor, step after step, and never lie still.
+      const s = this.w.subVectors(joint, this.v).dot(this.fwd) * (forward ? 1 : -1);
+      if (s < -this.slack) joint.addScaledVector(this.fwd, (-this.slack - s) * (forward ? 1 : -1));
     }
   };
 
@@ -316,15 +352,27 @@ export class BoneRagdoll implements DeadBody {
     this.hips.position.copy(pts[this.at.hips]!.pos).applyMatrix4(this.m.copy(parent.matrixWorld).invert());
     this.hips.updateMatrixWorld(true);
     for (const aim of this.aims) {
-      const { bone } = aim;
+      const { bone, rest } = aim;
       bone.parent!.getWorldQuaternion(this.pq).invert();
       this.v.setFromMatrixPosition(bone.matrixWorld);
       this.w.subVectors(pts[aim.target]!.pos, this.v).applyQuaternion(this.pq);
       if (this.w.lengthSq() < 1e-10) continue;
-      this.q.setFromUnitVectors(aim.rest, this.w.normalize());
+      if (rest instanceof THREE.Quaternion) {
+        // Turned from the frame it had at death to the frame its two joints make now.
+        this.c.subVectors(pts[aim.facing!]!.pos, this.v).applyQuaternion(this.pq);
+        this.frameOf(this.w, this.c, this.q).multiply(this.frame.copy(rest).invert());
+      } else this.q.setFromUnitVectors(rest, this.w.normalize());
       bone.quaternion.copy(this.q).multiply(aim.local);
       bone.updateMatrixWorld(true);
     }
+  }
+
+  /** The orientation of a frame along `a`, turned about it toward `b` (neither is changed). */
+  private frameOf(a: THREE.Vector3, b: THREE.Vector3, out: THREE.Quaternion): THREE.Quaternion {
+    this.side.copy(a).normalize();
+    this.fwd.crossVectors(this.side, b).normalize();
+    this.up.crossVectors(this.fwd, this.side);
+    return out.setFromRotationMatrix(this.m.makeBasis(this.side, this.up, this.fwd));
   }
 
   /** Puts the model back exactly as it was. */

@@ -49,16 +49,43 @@ describe("champion view", () => {
     unit.dead = true;
     // Found dead before the death was handled (an online guest): it crumples on the spot.
     view.startRagdoll(scene, { x: 0, z: 0, up: 0 }, world, { x: 0, z: 0, face: 0 }, true);
-    // Another provisional start changes nothing; the real blow throws the body.
+    // Another provisional start changes nothing.
     view.startRagdoll(scene, launchFor(60, 1, 0), world, { x: 50, z: 0, face: 0 }, true);
     expect(view.ragdollCenter!.x).toBeLessThan(1);
-    view.startRagdoll(scene, launchFor(60, 1, 0), world, { x: 0, z: 0, face: 0 });
+    for (let i = 0; i < 6; i++) view.update(unit, { x: 0, z: 0, face: 0 }, i / 60, 1 / 60);
+    // The real blow lands on the body where it is: it is not put back on its feet where the death was reported.
+    view.startRagdoll(scene, launchFor(60, 1, 0), world, { x: -20, z: 0, face: 0 });
+    expect(Math.abs(view.ragdollCenter!.x)).toBeLessThan(1);
     for (let i = 0; i < 30; i++) view.update(unit, { x: 0, z: 0, face: 0 }, i / 60, 1 / 60);
     const thrown = view.ragdollCenter!.x;
     expect(thrown).toBeGreaterThan(2);
     // Once the real blow has thrown it, a late provisional start does not take it back.
     view.startRagdoll(scene, { x: 0, z: 0, up: 0 }, world, { x: 0, z: 0, face: 0 }, true);
     expect(view.ragdollCenter!.x).toBe(thrown);
+  });
+
+  it("gives a dead champion a ragdoll every frame it lacks one: its own death's if known, else a provisional one", () => {
+    const { unit, scene, view } = setup();
+    // Alive: nothing.
+    view.ensureRagdoll(unit, scene, world, { x: 0, z: 0, face: 0 });
+    expect(view.ragdolling).toBe(false);
+    // Found dead before the death was handled: crumples where it is drawn, and a blow can still take it over.
+    unit.dead = true;
+    view.ensureRagdoll(unit, scene, world, { x: 3, z: 1, face: 0 });
+    expect(Math.hypot(view.ragdollCenter!.x - 3, view.ragdollCenter!.z - 1)).toBeLessThan(0.3);
+    unit.dead = false;
+    view.update(unit, { x: 0, z: 0, face: 0 }, 0, 1 / 60);
+    // A view rebuilt while its body flew: the death it had is thrown again, from the spot where it happened.
+    unit.dead = true;
+    view.ensureRagdoll(unit, scene, world, { x: 9, z: 9, face: 0 }, { impulse: launchFor(60, 1, 0), at: { x: -4, z: 0, face: 0 } });
+    expect(Math.abs(view.ragdollCenter!.x + 4)).toBeLessThan(0.3);
+    for (let i = 0; i < 30; i++) view.update(unit, { x: 9, z: 9, face: 0 }, i / 60, 1 / 60);
+    expect(view.ragdollCenter!.x).toBeGreaterThan(-2);
+    // That one was not provisional: a late death event does not throw it again.
+    const x = view.ragdollCenter!.x;
+    view.startRagdoll(scene, launchFor(60, -1, 0), world, { x: 0, z: 0, face: 0 });
+    for (let i = 0; i < 20; i++) view.update(unit, { x: 9, z: 9, face: 0 }, 1 + i / 60, 1 / 60);
+    expect(view.ragdollCenter!.x).toBeGreaterThanOrEqual(x - 0.05);
   });
 
   it("gives a placeholder's parts back to the model when the view goes away", () => {

@@ -1,6 +1,7 @@
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RAGDOLL, Ragdoll, blowOf, collapse, impulseFor, launchFor, type RagdollWorld } from "./Ragdoll.ts";
+import { seedRandom } from "./testRandom.ts";
 
 /** A model like the real ones: parts at different heights, one prop, one marker to hide. */
 function model() {
@@ -30,6 +31,9 @@ const settle = (r: Ragdoll, seconds = 6) => {
 };
 
 describe("ragdoll", () => {
+  beforeEach(() => seedRandom(7));
+  afterEach(() => vi.restoreAllMocks());
+
   it("is thrown by the blow, lands on the floor and comes to rest", () => {
     const m = model();
     const r = new Ragdoll(m.scene, m.body, [m.weapon], [m.arrow], launchFor(14, 1, 0), world());
@@ -98,6 +102,25 @@ describe("ragdoll", () => {
     const shoved = impulseFor(undefined, 5, { vx: -12, vz: 0 });
     expect(shoved.x).toBeLessThan(-12 * RAGDOLL.carry + RAGDOLL.collapse.speed + 1e-9);
     expect(shoved.up).toBe(RAGDOLL.collapse.lift);
+  });
+
+  it("keeps no more speed than a blow could give, and none from going through a gate", () => {
+    // A fast shove: what it keeps is capped at the hardest launch.
+    const fast = impulseFor(undefined, 5, { vx: 0, vz: 35 });
+    expect(Math.abs(fast.z)).toBeLessThanOrEqual(RAGDOLL.launch.max + RAGDOLL.collapse.speed + 1e-9);
+    // Through a portal the tick before: 25 m in one tick is not a speed, it is a teleport.
+    const gate = impulseFor(undefined, 5, { vx: 25 * 60, vz: 0 });
+    expect(Math.hypot(gate.x, gate.z)).toBeCloseTo(RAGDOLL.collapse.speed);
+  });
+
+  it("is thrown again from where it lies when a blow lands on it", () => {
+    const m = model();
+    const r = new Ragdoll(m.scene, m.body, [m.weapon], [m.arrow], collapse(), world());
+    settle(r, 3);
+    const lying = r.center.x;
+    r.kick(launchFor(20, -1, 0));
+    settle(r);
+    expect(r.center.x).toBeLessThan(lying - 1.5);
   });
 
   it("flies away from where the hit came from, and has no direction without one", () => {

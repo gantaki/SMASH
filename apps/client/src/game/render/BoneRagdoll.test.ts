@@ -1,7 +1,8 @@
 import * as THREE from "three";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BoneRagdoll, humanoidBones } from "./BoneRagdoll.ts";
-import { launchFor, type RagdollWorld } from "./Ragdoll.ts";
+import { RAGDOLL, collapse, launchFor, type RagdollWorld } from "./Ragdoll.ts";
+import { seedRandom } from "./testRandom.ts";
 
 /**
  * A model on Meshy's humanoid skeleton, as the champions are: an armature in centimetres (scale 0.01) inside the
@@ -82,6 +83,25 @@ const settle = (r: BoneRagdoll, seconds = 6) => {
 const at = (b: THREE.Object3D) => b.getWorldPosition(new THREE.Vector3());
 
 describe("bone ragdoll", () => {
+  // The ragdoll throws in random jitter: seeded here, so each test sees the same throw every run.
+  beforeEach(() => seedRandom(7));
+  afterEach(() => vi.restoreAllMocks());
+
+  it("comes to rest on its own, whatever the throw, long before it would be put to sleep regardless", () => {
+    for (let n = 0; n < 30; n++) {
+      seedRandom(100 + n);
+      const m = humanoid(n);
+      const r = new BoneRagdoll(m.model, m.bones, n % 2 ? collapse() : launchFor(10 + n * 2, Math.cos(n), Math.sin(n)), world());
+      let t = 0;
+      while (!r.asleep && t < RAGDOLL.maxAwake) {
+        r.update(1 / 60);
+        t += 1 / 60;
+      }
+      // A knee pushed into the floor by its hinge and out again by the floor kept bodies twitching for ever.
+      expect(t).toBeLessThan(RAGDOLL.maxAwake * 0.8);
+    }
+  });
+
   it("knows a humanoid model from anything else", () => {
     expect(humanoidBones(humanoid().model)).not.toBeNull();
     const pet = new THREE.Group();
@@ -119,6 +139,7 @@ describe("bone ragdoll", () => {
         ["Spine", "chest"],
         ["Head", "head"],
         ["head_end", "crown"],
+        ["headfront", "face"],
         ["LeftForeArm", "lElbow"],
         ["LeftHand", "lWrist"],
         ["RightHand", "rWrist"],
@@ -144,10 +165,26 @@ describe("bone ragdoll", () => {
         ["rHip", "rKnee", "rAnkle"],
       ] as const) {
         const mid = r.joint(hip).clone().add(r.joint(ankle)).multiplyScalar(0.5);
-        expect(r.joint(knee).clone().sub(mid).dot(forward)).toBeGreaterThan(-0.05);
+        // A knee may sit a little past straight (the hinge's slack), never folded backwards.
+        expect(r.joint(knee).clone().sub(mid).dot(forward)).toBeGreaterThan(-0.08);
         expect(r.joint(hip).distanceTo(r.joint(ankle))).toBeGreaterThan(0.4);
       }
     }
+  });
+
+  it("is thrown again from where it lies when a blow lands on it, waking up if it had come to rest", () => {
+    const m = humanoid();
+    const r = new BoneRagdoll(m.model, m.bones, collapse(), world());
+    settle(r);
+    expect(r.asleep).toBe(true);
+    const lying = r.joint("hips").clone();
+    r.kick(launchFor(20, 0, 1));
+    expect(r.asleep).toBe(false);
+    r.update(0.05);
+    // From where it was, not from where it died.
+    expect(r.joint("hips").distanceTo(lying)).toBeLessThan(1);
+    settle(r);
+    expect(r.joint("hips").z).toBeGreaterThan(lying.z + 1.5);
   });
 
   it("slams into a wall instead of flying through it", () => {
