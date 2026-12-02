@@ -26,7 +26,10 @@ import { addGuardian } from "./statues.ts";
 
 /** How far the town goes on past each end of the arena and past its sides: further than the camera ever sees. */
 const BEYOND = 24;
-/** The canals' bed lies this far under the quay; whoever wades stands on it (the canal's `depth`) knee-deep. */
+/**
+ * Whoever wades stands on the canal's bed (the canal's `depth` under the quay) with the water this far up the leg; the
+ * water's surface lies the difference under the quay, well under the paving so the two never fight for one plane.
+ */
 const KNEE = 0.45;
 /** A pattern drawn in meters: one repeat of the cobbles, the masonry. */
 const COBBLE_TILE = 4;
@@ -135,6 +138,12 @@ export class QuayScene implements Ground {
     const atlas = toon(0xffffff, arenaTexture("quay-atlas"));
     const roof = toon(0xffffff, arenaTexture("roof-tiles", THREE.RepeatWrapping));
     const flat = paintToon();
+    // The pale stone laid into the paving (the kerbs, the gates' sills) lies in the paving's own plane, over it: it wins
+    // it by a hair of depth, as the dais does. At one height and no offset the two would flicker through each other.
+    // A constant offset only: one scaled by the slope would come to a centimeter and cover the telegraphs.
+    const kerb = toon(STONE_PALE);
+    kerb.polygonOffset = true;
+    kerb.polygonOffsetUnits = -2;
     const glass = toon(LANTERN_GLASS);
     glass.emissive.set(LANTERN_GLOW);
     glass.emissiveIntensity = 0.8;
@@ -166,14 +175,14 @@ export class QuayScene implements Ground {
     if (Y > 0) {
       // The yard is paved in rings, from the dais out to a pale kerb.
       const inner = Math.max(0.5, (R ?? 1) - 0.05);
-      const kerb = Y - 0.34;
-      const rings = new THREE.RingGeometry(inner, kerb, 72, 4);
+      const edge = Y - 0.34;
+      const rings = new THREE.RingGeometry(inner, edge, 72, 4);
       const uv = rings.getAttribute("uv");
       const pos = rings.getAttribute("position");
-      const around = Math.round((Math.PI * (inner + kerb)) / COBBLE_TILE);
+      const around = Math.round((Math.PI * (inner + edge)) / COBBLE_TILE);
       for (let i = 0; i < uv.count; i++) uv.setXY(i, ((i % 73) / 72) * around, Math.hypot(pos.getX(i), pos.getY(i)) / COBBLE_TILE);
       set.add(cobbles, rings.rotateX(-Math.PI / 2), undefined, { cast: false });
-      set.place(flat, new THREE.RingGeometry(kerb, Y, 72).rotateX(-Math.PI / 2), {}, { cast: false, color: STONE_PALE });
+      set.place(kerb, new THREE.RingGeometry(edge, Y, 72).rotateX(-Math.PI / 2), {}, { cast: false });
     }
 
     // --- The banks: masonry from the quay's edge down under the water, straight along the street and round the yard.
@@ -183,7 +192,7 @@ export class QuayScene implements Ground {
         const face = wallQuadUv(length, bank, [0, 0, length / MASONRY_TILE, bank / MASONRY_TILE]);
         set.place(masonry, face, { x: (x0 + x1) / 2, y: -bank, z: side * S, ry: side > 0 ? 0 : Math.PI }, { cast: false });
         // A kerb along the edge, flush with the paving.
-        set.place(flat, floorQuad(length, 0.4), { x: (x0 + x1) / 2, z: side * (S - 0.2) }, { cast: false, color: STONE_PALE });
+        set.place(kerb, floorQuad(length, 0.4), { x: (x0 + x1) / 2, z: side * (S - 0.2) }, { cast: false });
       }
       if (Y > S) {
         const half = Math.acos(S / Y);
@@ -395,7 +404,7 @@ export class QuayScene implements Ground {
         this.group.add(pivot);
       }
       // A stone sill across the gateway, flush with the street.
-      set.place(flat, floorQuad(T * 2 + 0.6, O * 2), { x: gx }, { cast: false, color: STONE_PALE });
+      set.place(kerb, floorQuad(T * 2 + 0.6, O * 2), { x: gx }, { cast: false });
     }
     for (const d of this.doors) addInk(d.pivot, doorInk, true);
 

@@ -8,7 +8,7 @@
 // Crack widths are in metres and antialiased to a pixel (fwidth), so they stay thin at any zoom.
 
 import * as THREE from "three";
-import { ORB_DAIS, TAU, floorHeight, rand, type RGB } from "../gfx.ts";
+import { TAU, rand, type RGB } from "../gfx.ts";
 import { toon } from "../toon.ts";
 import { NOISE, color, rockGeometry, type Kit } from "./kit.ts";
 import { smokeTexture } from "./light.ts";
@@ -42,26 +42,8 @@ const LOCAL_VERT = /* glsl */ `varying vec3 vL; void main(){ vL = position; gl_P
 
 /** A flat square on the floor, 2 × 2 (−1 to 1 in x and z): scale it to the radius. Shared, never disposed. */
 const SQUARE = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
-/**
- * A strip along +z from 0 to 1, −1 to 1 across: scale x to the half width, z to the length. Shared. Cut finely along
- * its length so that it can climb over the orb's dais (STRIP_VERT).
- */
-const STRIP = new THREE.PlaneGeometry(2, 1, 6, 120).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
-/** A strip's vertices lifted by the floor's height under them (the orb's dais): a crack runs over it, not under it. */
-const STRIP_VERT = /* glsl */ `
-uniform vec4 uDais;
-uniform float uDaisH;
-varying vec3 vL;
-void main() {
-  vL = position;
-  vec4 w = modelMatrix * vec4(position, 1.0);
-  float r = length(w.xz - uDais.xy);
-  w.y += uDaisH * (1.0 - smoothstep(uDais.z, uDais.w, r));
-  gl_Position = projectionMatrix * viewMatrix * w;
-}`;
-const DAIS_U = (): Record<string, THREE.IUniform> => ({ uDais: { value: new THREE.Vector4(ORB_DAIS.x, ORB_DAIS.z, ORB_DAIS.top, ORB_DAIS.bottom) }, uDaisH: { value: ORB_DAIS.height } });
-/** How high the floor stands at (x, z) (the orb's dais), for pieces set on it. */
-export { floorHeight };
+/** A strip along +z from 0 to 1, −1 to 1 across: scale x to the half width, z to the length. Shared. */
+const STRIP = new THREE.PlaneGeometry(2, 1).rotateX(-Math.PI / 2).translate(0, 0, 0.5);
 
 export type FloorMesh = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
@@ -221,7 +203,7 @@ void main() {
 /** A crack along +z from the mesh's origin, `len` m long: set uK (reveal), uCool, uA. */
 export function crackLine(pal: Record<string, THREE.IUniform>, len: number, wid = 1, darkPass = 0.6): FloorMesh {
   const half = 1.1;
-  const m = new THREE.Mesh(STRIP, floorMat(CRACKLINE_FRAG, { ...pal, ...DAIS_U(), uL: { value: len }, uW: { value: wid }, uHalf: { value: half }, uK: { value: 0 }, uCool: { value: 0 }, uA: { value: 1 } }, true, STRIP_VERT));
+  const m = new THREE.Mesh(STRIP, floorMat(CRACKLINE_FRAG, { ...pal, uL: { value: len }, uW: { value: wid }, uHalf: { value: half }, uK: { value: 0 }, uCool: { value: 0 }, uA: { value: 1 } }, true));
   m.scale.set(half, 1, len);
   m.renderOrder = 2;
   m.position.y = 0.05;
@@ -334,7 +316,7 @@ void main() {
 /** A furrow along +z from the origin, `len` m long and `half` m half wide: set uK, uA, uTime. */
 export function furrowMesh(pal: Record<string, THREE.IUniform>, len: number, half: number): FloorMesh {
   const gw = half * 2.1;
-  const m = new THREE.Mesh(STRIP, floorMat(FURROW_FRAG, { ...pal, ...DAIS_U(), uL: { value: len }, uW: { value: half }, uHalf: { value: gw }, uK: { value: 1 }, uA: { value: 1 } }, true, STRIP_VERT));
+  const m = new THREE.Mesh(STRIP, floorMat(FURROW_FRAG, { ...pal, uL: { value: len }, uW: { value: half }, uHalf: { value: gw }, uK: { value: 1 }, uA: { value: 1 } }, true));
   m.scale.set(gw, 1, len);
   m.renderOrder = 2;
   m.position.y = 0.045;
@@ -358,7 +340,7 @@ void main() {
 
 /** A scrape along +z, `len` m long and `half` m half wide: set uK (a share) and uA. */
 export function trackMesh(pal: Record<string, THREE.IUniform>, len: number, half: number): FloorMesh {
-  const m = new THREE.Mesh(STRIP, floorMat(TRACK_FRAG, { ...pal, ...DAIS_U(), uL: { value: len }, uK: { value: 0 }, uA: { value: 1 } }, false, STRIP_VERT));
+  const m = new THREE.Mesh(STRIP, floorMat(TRACK_FRAG, { ...pal, uL: { value: len }, uK: { value: 0 }, uA: { value: 1 } }, false));
   m.scale.set(half, 1, len);
   m.renderOrder = 1;
   m.position.y = 0.03;

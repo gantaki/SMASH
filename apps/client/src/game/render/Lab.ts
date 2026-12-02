@@ -66,6 +66,8 @@ export class LabView {
         swirl.position.y = 0.04;
         const arch = new THREE.Mesh(new THREE.TorusGeometry(p.radius * 0.95, 0.09, 8, 32, Math.PI), glowing(col.rim, col.rim, 0.8));
         arch.position.y = 0.02;
+        // Markings on the floor: drawn before the telegraphs, which lie over them.
+        for (const m of [rim, pool, swirl]) m.renderOrder = -1;
         g.add(rim, pool, swirl, arch);
         this.spins.push({ mesh: swirl, speed: 2.2 }, { mesh: arch, speed: 0.6 });
         set.add(g);

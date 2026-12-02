@@ -61,6 +61,7 @@ const CONCRETE_CAP = 0x9b968d;
 const DARK_WOOD = 0x5c4636;
 const IRON = 0x3a302a;
 const PEDESTAL = 0x9c8a72;
+const PEDESTAL_RIM = 0x6e5c4a;
 /** A market stall's awning: how high its eaves hang, how far its ridge rises above them, how deep it is. */
 const STALL_EAVES = 1.7;
 const STALL_RISE = 0.34;
@@ -246,14 +247,22 @@ export class World {
     // The wall's own braziers burn too (a forged wall has one on every corner).
     for (const b of this.floor.braziers) this.fires.push({ x: b.x, y: b.y, z: b.z, rate: 30, size: 0.95 });
 
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(ORB_DAIS.top, ORB_DAIS.bottom, ORB_DAIS.height, 24), toon(PEDESTAL));
-    pedestal.position.set(ORB_DAIS.x, ORB_DAIS.height / 2, ORB_DAIS.z);
-    pedestal.receiveShadow = true;
-    addInk(pedestal, ink, true);
-    const pr = new THREE.Mesh(G.ring, basic(ORB_LIGHT, 0.9));
+    // The orb's plate: a disc of stone flush with the floor, a darker rim round it, a ring of the orb's light on it.
+    // It lies in the floor's own plane and wins it by a hair of depth (as the Mill Quay's dais does, which it beats by
+    // a hair more): anything raised here would cover the telegraphs and effects drawn over the floor (0.005 m and up).
+    // Only a constant offset: one scaled by the slope (polygonOffsetFactor) comes to more than a centimeter at this
+    // camera's tilt, and would cover the telegraphs as the old raised drum did.
+    const flush = <M extends THREE.Material>(m: M, units: number): M => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: units });
+    const plate = new THREE.Mesh(new THREE.CircleGeometry(ORB_DAIS.radius - ORB_DAIS.rim, 48).rotateX(-Math.PI / 2), flush(toon(PEDESTAL), -4));
+    plate.receiveShadow = true;
+    const rim = new THREE.Mesh(new THREE.RingGeometry(ORB_DAIS.radius - ORB_DAIS.rim, ORB_DAIS.radius, 48).rotateX(-Math.PI / 2), flush(toon(PEDESTAL_RIM), -4));
+    rim.receiveShadow = true;
+    const pr = new THREE.Mesh(G.ring, flush(basic(ORB_LIGHT, 0.9), -8));
     pr.scale.setScalar(0.85);
-    pr.position.set(ORB_DAIS.x, ORB_DAIS.height + 0.01, ORB_DAIS.z);
-    this.pedestal.add(pedestal, pr);
+    // Drawn before the telegraphs, which lie over it (it writes no depth, so they are never hidden by it).
+    pr.renderOrder = -1;
+    this.pedestal.add(plate, rim, pr);
+    this.pedestal.position.set(ORB_DAIS.x, 0, ORB_DAIS.z);
     add(this.pedestal);
 
     // Until the model loads (or if it fails), a plain crystal stands in.

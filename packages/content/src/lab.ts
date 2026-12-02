@@ -66,7 +66,9 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
     crateFriction: 1.5,
     douse: true,
     flow: 2.5,
-    depth: 0.5,
+    // The water stands knee-high on whoever wades (the client's knee is 0.45 m), so its surface lies a quarter of a
+    // meter under the quay: clearly below the paving, never in its plane.
+    depth: 0.7,
   },
   grass: {
     name: "Tall grass",

@@ -81,6 +81,8 @@ export class ObjectivesView {
       mark.scale.setScalar(rules.shards.radius);
       mark.position.y = RING_LIFT;
       const ball = new ShardOrb(s.kind, BALL_SIZE / 2);
+      // The spot is a marking on the floor: drawn before the telegraphs, which lie over it.
+      mark.renderOrder = glow.renderOrder = -1;
       group.add(mark, glow, ball.group);
       this.group.add(group);
       return { id: s.id, group, ball, glow, mark, shown: s.alive ? 1 : 0 };

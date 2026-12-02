@@ -7,15 +7,10 @@ export const ALLY = 0x39d0ff;
 export const FOE = 0xff4d3d;
 export const GOLD = 0xffc93c;
 /**
- * The orb's dais in the middle of the arena (World.ts builds it): a low drum of stone, its top radius, its foot's
- * radius and its height. What lies on the floor there (a crack, a furrow) climbs over it.
+ * The orb's plate in the middle of the arena (World.ts builds it): a disc of stone flush with the floor, its radius
+ * and the width of its darker rim. Flat, so that whatever is drawn on the floor is drawn over it too.
  */
-export const ORB_DAIS = { x: 0, z: 0, top: 1.05, bottom: 1.2, height: 0.18 };
-/** How high the floor stands at (x, z): the dais's top over it, its slope round it, 0 elsewhere. */
-export const floorHeight = (x: number, z: number): number => {
-  const r = Math.hypot(x - ORB_DAIS.x, z - ORB_DAIS.z);
-  return r <= ORB_DAIS.top ? ORB_DAIS.height : r >= ORB_DAIS.bottom ? 0 : (ORB_DAIS.height * (ORB_DAIS.bottom - r)) / (ORB_DAIS.bottom - ORB_DAIS.top);
-};
+export const ORB_DAIS = { x: 0, z: 0, radius: 1.2, rim: 0.12 };
 
 export type RGB = [number, number, number];
 

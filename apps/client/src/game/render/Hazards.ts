@@ -85,6 +85,7 @@ export class Hazards {
     this.wall.visible = false;
     this.edge = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 128).rotateX(-Math.PI / 2), basic(ZONE_COLOR, 0.95));
     this.edge.position.y = 0.05;
+    this.edge.renderOrder = -1;
     this.edge.visible = false;
     this.group.add(this.wall, this.edge);
   }
@@ -98,6 +99,8 @@ export class Hazards {
     crack.position.y = 0.03;
     const core = new THREE.Mesh(ribbon(r.points, hw * CORE_WIDTH, 0.5, r.id + 90), basic(0xffb347, 0.8, true));
     core.position.y = 0.036;
+    // Drawn before the telegraphs, which lie over the floor and over the crack too.
+    crack.renderOrder = core.renderOrder = -1;
     group.add(crack, core);
     this.group.add(group);
     const samples: { x: number; z: number }[] = [];
@@ -132,6 +135,7 @@ export class Hazards {
         if (this.outside) discard(this.group, this.outside);
         this.outside = new THREE.Mesh(new THREE.RingGeometry(r, wallReach(arenaShape(state)) + 0.2, 96).rotateX(-Math.PI / 2), basic(ZONE_COLOR, 0.2));
         this.outside.position.y = 0.045;
+        this.outside.renderOrder = -1;
         this.group.add(this.outside);
         this.outsideRadius = r;
       }
