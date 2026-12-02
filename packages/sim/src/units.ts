@@ -2,7 +2,7 @@
 
 import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
 import { abilityOf, dashVector, fire, shoot } from "./abilities.ts";
-import { applyOnHit, damageStructuresInArea, hittables, knock, moveForced, pushCrates, targetPos } from "./combat.ts";
+import { applyOnHit, damageStructuresInArea, hittables, knock, moveForced, pushCrates, shoveOrb, targetPos } from "./combat.ts";
 import { feedCompanion, launchCompanion, pushCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
@@ -103,14 +103,19 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
   const dx = D.vx / speed;
   const dz = D.vz / speed;
   if (!D.hit) {
-    for (const t of enemiesOf(state, u.team)) {
-      if ((t.kind === "champion" && t.leap) || Math.hypot(t.x - u.x, t.z - u.z) >= u.radius + t.radius + DASH_PAD) continue;
+    for (const t of hittables(ctx, u.team)) {
+      const pos = targetPos(ctx, t);
+      if ((t !== "orb" && t.kind === "champion" && t.leap) || Math.hypot(pos.x - u.x, pos.z - u.z) >= u.radius + pos.radius + DASH_PAD) continue;
       D.hit = true;
       if (applyOnHit(ctx, t, a.onHit, u, u.x - dx, u.z - dz)) {
-        // Carried at the charge's own speed to where it ends, and a little further.
+        // Carried at the charge's own speed to where it ends, and a little further (the orb is sent sliding as far).
         const left = Math.max(0, D.time);
-        knock(ctx, t, dx, dz, speed * left + a.carry.beyond, left + a.carry.beyond / speed, u, a.carry.slamStun, a.carry.slamDamage, true);
-        ctx.events.push({ t: "dashHit", unit: u.id, target: t.id, abilityId: a.id });
+        const carry = speed * left + a.carry.beyond;
+        if (t === "orb") shoveOrb(ctx, dx, dz, carry * rules.orbPush.distanceFactor, u);
+        else {
+          knock(ctx, t, dx, dz, carry, left + a.carry.beyond / speed, u, a.carry.slamStun, a.carry.slamDamage, true);
+          ctx.events.push({ t: "dashHit", unit: u.id, target: t.id, abilityId: a.id });
+        }
       }
       break;
     }
@@ -216,10 +221,11 @@ function roll(ctx: Ctx, u: ChampionUnit): void {
   const speed = Math.hypot(R.vx, R.vz);
   const dx = R.vx / speed;
   const dz = R.vz / speed;
-  for (const t of enemiesOf(state, u.team)) {
-    if ((t.kind === "champion" && t.leap) || Math.hypot(t.x - u.x, t.z - u.z) >= u.radius + t.radius + DASH_PAD) continue;
+  for (const t of hittables(ctx, u.team)) {
+    const pos = targetPos(ctx, t);
+    if ((t !== "orb" && t.kind === "champion" && t.leap) || Math.hypot(pos.x - u.x, pos.z - u.z) >= u.radius + pos.radius + DASH_PAD) continue;
     // Thrown the way the ball rolls.
-    if (applyOnHit(ctx, t, a.onHit, u, t.x - dx, t.z - dz)) ctx.events.push({ t: "rollHit", unit: u.id, target: t.id, abilityId: a.id });
+    if (applyOnHit(ctx, t, a.onHit, u, pos.x - dx, pos.z - dz) && t !== "orb") ctx.events.push({ t: "rollHit", unit: u.id, target: t.id, abilityId: a.id });
     return endRoll(ctx, u);
   }
   // Into his own companion lying as cover: it goes off ahead of the roll, and the roll carries on behind it.

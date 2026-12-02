@@ -672,6 +672,8 @@ export type CompanionCommand =
       bounceExtra: number;
       onHit: OnHit;
       coverTime: number;
+      /** Speed of a crate it rolls into, sent the way it rolls (m/s). */
+      cratePush?: number;
       /**
        * Broken while it stands as cover by its owner's shot (CompanionInteraction "spill") or by a body slammed into it,
        * it leaves this zone where it stood, credited to its owner. Broken by enemy damage, it spills nothing.
@@ -698,7 +700,7 @@ export type CompanionCommand =
    * rolls `distance` meters straight at `speed` m/s, enemies it runs into take `onHit` thrown the way it rolls, and it
    * lies again for the cover time it had left.
    */
-  | { kind: "post"; maxRange: number; coverTime: number; launch?: { distance: number; speed: number; onHit: OnHit } }
+  | { kind: "post"; maxRange: number; coverTime: number; launch?: { distance: number; speed: number; onHit: OnHit; cratePush?: number } }
   /**
    * A mine on legs. Thrown to the point (it flies there over anything, at the companion's commandSpeed), it lies still
    * for `armTime`: the warning, its reach drawn on the ground. Then it is armed for `fuse` seconds: it runs (at the
@@ -718,6 +720,8 @@ export type CompanionCommand =
       radius: number;
       onHit: OnHit;
       structureDamage: number;
+      /** Speed of the crates within `radius` when it goes off, away from it (m/s). */
+      cratePush?: number;
       kick?: { distance: number; speed: number };
     }
   /**

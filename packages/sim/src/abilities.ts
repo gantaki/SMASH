@@ -408,8 +408,9 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
 
   nova(ctx, u, a) {
     if (a.deflect) ctx.state.deflectors.push({ id: ctx.state.nextId++, owner: u.id, team: u.team, radius: a.deflect.radius, time: a.deflect.duration });
-    for (const t of enemiesOf(ctx.state, u.team)) {
-      if (Math.hypot(t.x - u.x, t.z - u.z) < a.radius + t.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onHit, u, u.x, u.z);
+    for (const t of hittables(ctx, u.team)) {
+      const pos = targetPos(ctx, t);
+      if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onHit, u, u.x, u.z);
     }
     damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onHit.damage);
     if (a.cratePush) pushCrates(ctx, u.x, u.z, a.radius, a.cratePush, u);

@@ -1,0 +1,122 @@
+// The shove rule (GAME_DESIGN §2.3): whatever can shove an enemy champion shoves the orb and the crates too. Every
+// ability (and EX version) whose data holds a knockback is cast at the orb, then at a crate, and has to move it.
+import { describe, expect, it } from "vitest";
+import { ABILITY_SLOTS, playableChampions, rules, type Ability, type AbilitySlot, type Champion } from "@smash/content";
+import { TICK_DT, buildObstacles, championOfTeam, companionOf, createMatch, createRng, emptyInput, step, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { launchCompanion } from "./companions.ts";
+
+/** Abilities that hold a knockback but cannot be aimed at the orb or a crate, and why. */
+const EXEMPT: Record<string, string> = {
+  // The punish strikes back at whoever struck the stance: the orb and a crate never strike.
+  "grakk.counter": "answers a blow",
+  // The same: the quill flies back at whoever struck him from behind.
+  "quill.bristle.ex": "answers a blow",
+  // The command only sends it out as cover; it shoves when Tumble launches it (tested on its own below).
+  "quill.hoglet": "shoves when launched",
+};
+
+/** Whether `a` (not its EX version) can shove: a knockback anywhere in its data, or a charge that carries. A command shoves when its companion's does. */
+function shoves(a: Ability, c: Champion): boolean {
+  if (a.kind === "dash") return true;
+  if (a.kind === "companionCommand") return !!c.companion && hasKnockback(c.companion.command);
+  return hasKnockback(a);
+}
+
+function hasKnockback(a: unknown): boolean {
+  const walk = (o: unknown): boolean => {
+    if (typeof o !== "object" || o === null) return false;
+    for (const [k, v] of Object.entries(o)) {
+      if (k === "ex" || k === "visual") continue;
+      if (k === "knockback" && v) return true;
+      if (walk(v)) return true;
+    }
+    return false;
+  };
+  return walk(a);
+}
+
+const CASTER = { x: 0, z: 6 };
+/** Where the orb or the crate stands: in front of the caster, along its aim, near enough for a blast around it. */
+const TARGET = { x: 0, z: 4 };
+/** Where it is aimed: a step past it, so that a blast centred on the aim has a way to throw it (out of its middle). */
+const AIM = { x: 0, z: 3 };
+
+type Thing = "orb" | "crate";
+
+/** Casts `slot` (its EX with `ex`) at the orb or a crate: whether it moved. `before` sets something up once the field is laid. */
+function moves(champion: string, slot: AbilitySlot | null, ex: boolean, thing: Thing, before?: (state: MatchState) => void): boolean {
+  const state = createMatch({ seed: 5, mode: "training", players: [{ champion, controller: "human" }, { champion: "dummy", controller: "dummy" }] });
+  const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
+  const events: SimEvent[] = [];
+  const run = (seconds: number) => {
+    for (let i = 0; i < Math.round(seconds / TICK_DT); i++) {
+      events.push(...step(state, inputs));
+      inputs[0].press = [];
+      inputs[0].ex = [];
+    }
+  };
+  run(rules.countdown + TICK_DT);
+  const me = championOfTeam(state, 0);
+  const dummy = championOfTeam(state, 1);
+  // Out of the way: the dummy far off to the side, companions parked, the floor bare.
+  dummy.x = 14;
+  dummy.z = -14;
+  me.x = CASTER.x;
+  me.z = CASTER.z;
+  for (const u of state.units) {
+    if (u.kind !== "companion") continue;
+    // The command's own companion stands at hand, beside the caster; every other one is parked.
+    if (slot === "companion" && u.owner === me.id) {
+      u.x = CASTER.x + 1.5;
+      u.z = CASTER.z;
+    } else {
+      u.dead = true;
+      u.respawn = 1e9;
+    }
+  }
+  me.face = Math.PI;
+  me.energy = rules.energy.max;
+  state.obstacles = thing === "crate" ? buildObstacles([{ kind: "crate", x: TARGET.x, z: TARGET.z, radius: 0.75, hp: 1e6 }], () => state.nextId++) : [];
+  const orb = state.orb;
+  orb.alive = thing === "orb";
+  orb.x = thing === "orb" ? TARGET.x : 30;
+  orb.z = TARGET.z;
+  orb.vx = orb.vz = 0;
+  orb.hp = orb.maxHp = 1e6;
+  orb.nextAt = 1e9;
+  before?.(state);
+  events.length = 0;
+  if (slot) inputs[0] = { ...emptyInput(), press: [slot], ex: ex ? [slot] : [], aim: { ...AIM }, holdPrimary: slot === "primary" };
+  // Long enough for a mine to be thrown, lie armed and go off at the end of its fuse.
+  run(4.5);
+  if (thing === "orb") return events.some((e) => e.t === "orbShove");
+  const crate = state.obstacles[0]!;
+  return Math.hypot(crate.x - crate.homeX, crate.z - crate.homeZ) > 0.2;
+}
+
+describe("whatever shoves a champion shoves the orb and the crates", () => {
+  for (const c of playableChampions) {
+    for (const slot of ABILITY_SLOTS) {
+      const base = c.abilities[slot];
+      if (!base) continue;
+      for (const [a, ex] of [[base, false], ...(base.ex ? [[base.ex, true] as const] : [])] as const) {
+        if (!shoves(a, c) || a.id in EXEMPT) continue;
+        it(`${a.id}: the orb`, () => expect(moves(c.id, slot, ex, "orb")).toBe(true));
+        it(`${a.id}: a crate`, () => expect(moves(c.id, slot, ex, "crate")).toBe(true));
+      }
+    }
+  }
+});
+
+describe("the Hoglet launched by Tumble", () => {
+  // Curled up as cover at Quill's feet, then sent off by his roll straight at the orb or the crate.
+  const launched = (state: MatchState) => {
+    const quill = championOfTeam(state, 0);
+    const hoglet = companionOf(state, quill)!;
+    // As if it had run there: curled up a step in front of him, between him and the target.
+    Object.assign(hoglet, { dead: false, respawn: 0, mode: "cover", modeTime: 5, x: CASTER.x, z: CASTER.z - 1.3 });
+    expect(launchCompanion({ state, events: [], rng: createRng(1), dt: TICK_DT }, quill, 0, -1)).toBe(true);
+  };
+  it("shoves the orb", () => expect(moves("quill", null, false, "orb", launched)).toBe(true));
+  it("shoves a crate", () => expect(moves("quill", null, false, "crate", launched)).toBe(true));
+});

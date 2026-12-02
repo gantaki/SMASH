@@ -2,7 +2,7 @@
 // command out (CompanionDef.command) and leaves. Killed while out, it cannot be summoned again for a while.
 
 import { arena, getChampion, rules, type CompanionDef, type OnHit } from "@smash/content";
-import { applyOnHit, damageStructuresInArea, heal, hittables, hurt, movable, moveForced, targetPos } from "./combat.ts";
+import { applyOnHit, damageStructuresInArea, heal, hittables, hurt, movable, moveForced, pushCrates, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { clearLine, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
@@ -20,6 +20,8 @@ const GO_PATIENCE = 2;
 const SIGHT_PAD = 0.4;
 /** Extra reach when a rolling companion runs into someone. */
 const ROLL_PAD = 0.15;
+/** In `rolledOver`, in place of a unit id: the orb, rolled into once a roll like anybody else. */
+const ORB_MARK = -1;
 /** Things pulled by a gravity well stop this close to it. */
 const WELL_STOP = 0.8;
 /** Extra reach when a mine touches someone (numerical: it stops a little short of its prey, like anything that walks up to a unit). */
@@ -272,6 +274,7 @@ function blast(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"],
     if (Math.hypot(pos.x - c.x, pos.z - c.z) < cmd.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, cmd.onHit, c, c.x, c.z, { ground: true });
   }
   damageStructuresInArea(ctx, c.x, c.z, cmd.radius, cmd.structureDamage);
+  if (cmd.cratePush) pushCrates(ctx, c.x, c.z, cmd.radius, cmd.cratePush, c);
 }
 
 /** One tick of a mine that was kicked on: straight ahead until it has gone its distance, hits something solid, or touches an enemy. */
@@ -300,10 +303,10 @@ function kicked(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]):
 }
 
 /** How a companion rolls, when it does: on its own roll command, or sent off from its post (CompanionCommand `launch`). */
-function rollSpec(def: CompanionDef): { onHit: OnHit; bounces: number; bounceExtra: number; coverTime: number; speed: number } | null {
+function rollSpec(def: CompanionDef): { onHit: OnHit; bounces: number; bounceExtra: number; coverTime: number; speed: number; cratePush: number } | null {
   const cmd = def.command;
-  if (cmd.kind === "roll") return { onHit: cmd.onHit, bounces: cmd.bounces, bounceExtra: cmd.bounceExtra, coverTime: cmd.coverTime, speed: def.commandSpeed };
-  if (cmd.kind === "post" && cmd.launch) return { onHit: cmd.launch.onHit, bounces: 0, bounceExtra: 0, coverTime: cmd.coverTime, speed: cmd.launch.speed };
+  if (cmd.kind === "roll") return { onHit: cmd.onHit, bounces: cmd.bounces, bounceExtra: cmd.bounceExtra, coverTime: cmd.coverTime, speed: def.commandSpeed, cratePush: cmd.cratePush ?? 0 };
+  if (cmd.kind === "post" && cmd.launch) return { onHit: cmd.launch.onHit, bounces: 0, bounceExtra: 0, coverTime: cmd.coverTime, speed: cmd.launch.speed, cratePush: cmd.launch.cratePush ?? 0 };
   return null;
 }
 
@@ -386,6 +389,21 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
       // Thrown the way the boulder rolls.
       applyOnHit(ctx, e, cmd.onHit, c, e.x - c.rollX, e.z - c.rollZ);
       ctx.events.push({ t: "companionAttack", unit: c.id, target: e.id, heavy: true, x: e.x, z: e.z });
+    }
+    // What it throws, it throws the orb and the crates too (the shove rule): the orb once a roll, sent the way it rolls.
+    const orb = ctx.state.orb;
+    if (orb.alive && !c.rolledOver.includes(ORB_MARK) && Math.hypot(orb.x - c.x, orb.z - c.z) < c.radius + orb.radius + ROLL_PAD) {
+      c.rolledOver.push(ORB_MARK);
+      applyOnHit(ctx, "orb", cmd.onHit, c, orb.x - c.rollX, orb.z - c.rollZ);
+    }
+    if (cmd.cratePush > 0) {
+      for (const o of ctx.state.obstacles) {
+        if (o.kind !== "crate" || !obstaclePenetration(o, c.x, c.z, c.radius + ROLL_PAD)) continue;
+        o.vx = c.rollX * cmd.cratePush;
+        o.vz = c.rollZ * cmd.cratePush;
+        o.pusher = c.owner;
+        o.pusherTeam = c.team;
+      }
     }
   }
   const n = pushOut(ctx, c, false);

@@ -151,6 +151,7 @@ export const lune: Champion = {
       drag: 4.5,
       // In, then out: the tide pulls them together and throws them all ways at once, into whatever stands around.
       onHit: { damage: 24, knockback: { distance: 4, duration: 0.25 } },
+      cratePush: 10,
       color: "#8f73ff",
       sfx: { cast: "ult_cast", fire: "aoe_mark", hit: "meteor_impact" },
     },

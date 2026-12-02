@@ -72,7 +72,8 @@ describe("kit patch", () => {
   });
 
   it("copies only what differs from the loaded value, as from → to", () => {
-    const patch = { pyra: { "abilities.primary.onHit.damage": 13, "abilities.primary.cooldown": 0.31 } };
+    // The cooldown as loaded counts as no change.
+    const patch = { pyra: { "abilities.primary.onHit.damage": 13, "abilities.primary.cooldown": pyra().abilities.primary!.cooldown } };
     expect(kitChanges(patch)).toEqual({ pyra: { "abilities.primary.onHit.damage": 13 } });
     expect(kitChangesText(patch)).toEqual({ pyra: { "abilities.primary.onHit.damage": "11 → 13" } });
   });

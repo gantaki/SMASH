@@ -946,8 +946,10 @@ describe("the arena stands", () => {
     expect(concrete.alive).toBe(true);
     // A shot at the arena wall just stops there.
     s.inputs[0].holdPrimary = false;
-    s.run(0.5);
-    place(s.a, 0, 14);
+    // The last bolt of the hold: its wind-up, then its cooldown.
+    s.run(1);
+    // Close enough to the arena wall for a bolt to reach it.
+    place(s.a, 0, arena.radius - 4);
     s.press(0, "primary", 0, 30);
     const out = of(s.run(1), "projectileEnd")[0]!;
     expect(out.reason).toBe("blocked");

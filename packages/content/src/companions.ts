@@ -3,7 +3,7 @@ import type { CompanionDef } from "./types.ts";
 export const wisp: CompanionDef = {
   id: "wisp",
   name: "Wisp",
-  hp: 40,
+  hp: 30,
   radius: 0.45,
   moveSpeed: 7,
   commandSpeed: 13,
@@ -12,8 +12,8 @@ export const wisp: CompanionDef = {
   attack: {
     kind: "ranged",
     projectile: {
-      speed: 11.6,
-      range: 10,
+      speed: 11,
+      range: 6,
       radius: 0.24,
       onHit: { damage: 4 },
       // A spark through her Firewall burns a little.
@@ -83,6 +83,7 @@ export const boulder: CompanionDef = {
     bounces: 2,
     bounceExtra: 4,
     onHit: { damage: 14, knockback: { distance: 3, duration: 0.18 } },
+    cratePush: 9,
     coverTime: 4,
   },
   color: "#8fb86a",
@@ -121,6 +122,7 @@ export const kimchiJar: CompanionDef = {
     bounces: 2,
     bounceExtra: 4,
     onHit: { damage: 14, knockback: { distance: 3, duration: 0.18 } },
+    cratePush: 9,
     coverTime: 4,
     // Broken by his own Tteokbokki or by a body his side throws into it: a puddle of brine, his sauce's numbers.
     spill: {
@@ -175,7 +177,7 @@ export const hoglet: CompanionDef = {
     kind: "post",
     maxRange: 9,
     coverTime: 5,
-    launch: { distance: 8, speed: 24, onHit: { damage: 14, knockback: { distance: 3.5, duration: 0.25 }, barbs: 1 } },
+    launch: { distance: 8, speed: 24, onHit: { damage: 14, knockback: { distance: 3.5, duration: 0.25 }, barbs: 1 }, cratePush: 9 },
   },
   spiked: true,
   color: "#c9b48a",
@@ -207,6 +209,7 @@ export const ticker: CompanionDef = {
     radius: 2.2,
     onHit: { damage: 12, knockback: { distance: 3, duration: 0.2 } },
     structureDamage: 40,
+    cratePush: 10,
     // Kicked on by the Kickback: straight ahead, faster than a walk, and it goes off on the first foe in its way.
     kick: { distance: 6, speed: 22 },
   },

@@ -63,7 +63,8 @@ describe("Pyra's Firewall", () => {
 
   it("burns and slows an enemy standing in it", () => {
     const s = scene("pyra", "grakk");
-    place(s.a, -10, 8);
+    // Within the wall's reach of the enemy.
+    place(s.a, -10, 3 + wall.maxRange - 0.5);
     place(s.b, -10, 3);
     s.press(0, "e", -10, 3);
     s.run(wall.castTime! + 0.6);
@@ -105,7 +106,7 @@ describe("Pyra's Firewall", () => {
 
   it("burns on its own clock beside a zone the enemy stands in", () => {
     const s = scene("pyra", "gochu");
-    place(s.a, -10, 8);
+    place(s.a, -10, 3 + wall.maxRange - 0.5);
     place(s.b, -10, 3);
     s.press(0, "e", -10, 3);
     s.run(wall.castTime! + 2 * TICK_DT);
