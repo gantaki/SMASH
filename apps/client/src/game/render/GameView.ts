@@ -176,7 +176,7 @@ export class GameView {
 
     this.latest = state;
     this.world = new World(state, this.particles);
-    this.fog = new Fog(arenaShape(state));
+    this.fog = new Fog(arenaShape(state), this.renderer);
     this.fx = new Fx(this.particles, viewerTeam);
     this.fx.hidden = this.hidden;
     this.hazards = new Hazards(this.particles);
@@ -283,6 +283,7 @@ export class GameView {
     this.resizeObserver.disconnect();
     this.overlay.dispose();
     this.particles.dispose();
+    this.fog.dispose();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       m.geometry?.dispose?.();
