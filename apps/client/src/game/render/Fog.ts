@@ -1,5 +1,6 @@
 // Fog of war on the floor: everything no eye of the viewer's team has a line to is darkened. The rule itself is the
-// sim's (vision.ts); this only draws it, per pixel, from the same eyes and the same sight-blocking obstacles.
+// sim's (vision.ts); this only draws it, from the same eyes and the same sight-blocking obstacles: into a small mask
+// over the arena, blurred so the edge is soft, which the sheet on the floor reads.
 
 import * as THREE from "three";
 import type { ArenaShape } from "@smash/content";
@@ -12,23 +13,38 @@ const MAX_EYES = 6;
 const MAX_BOXES = 64;
 const MAX_CIRCLES = 6;
 /** How dark the fog is, and how fast it comes and goes when it is switched on or off (kill cam, round end). */
-const FOG_OPACITY = 0.68;
+const FOG_OPACITY = 0.42;
 const FOG_FADE = 4;
 const FOG_HEIGHT = 0.035;
+/**
+ * How soft the fog's edge is: the spread (one standard deviation, meters) of the blur over the seen/unseen mask. The
+ * edge fades over about four times this.
+ */
+const FOG_SOFT = 0.6;
+/**
+ * The mask is drawn into a square texture over the arena, this many texels to one FOG_SOFT, then blurred. The blur
+ * hides the texels, so it costs the same on any screen: a few hundred texels a side, not a sight test per pixel.
+ */
+const SOFT_TEXELS = 2.5;
+const MASK_MIN = 64;
+const MASK_MAX = 256;
+/** Taps each side of the middle in one blur pass: covers three spreads at SOFT_TEXELS. */
+const BLUR_TAPS = 8;
 /** An eye's reach when nothing limits it: further than any two points of the arena are apart (a uniform cannot be infinite). */
 const NO_LIMIT = 1e4;
 /** The mark left where an enemy went out of sight. */
 const GHOST_LIFE = 1.4;
 
-const vertex = /* glsl */ `
-varying vec2 vPos;
+/** A full-target quad: the mask and the blur passes. */
+const quadVertex = /* glsl */ `
+varying vec2 vUv;
 void main() {
-  vec4 w = modelMatrix * vec4(position, 1.0);
-  vPos = w.xz;
-  gl_Position = projectionMatrix * viewMatrix * w;
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
 }`;
 
-const fragment = /* glsl */ `
+/** 1 where no eye of the team has a line to, 0 where one has; four taps a texel, so the edge does not crawl as eyes move. */
+const maskFragment = /* glsl */ `
 // xy: where the eye is; z: how far it reaches (a blinded unit sees only so far; otherwise further than the arena is wide).
 uniform vec3 uEyes[${MAX_EYES}];
 uniform int uEyeCount;
@@ -37,10 +53,10 @@ uniform vec2 uHalf[${MAX_BOXES}];
 uniform int uBoxCount;
 uniform vec3 uCircles[${MAX_CIRCLES}];
 uniform int uCircleCount;
-uniform float uOpacity;
-uniform vec3 uColor;
-uniform float uBlur;
-varying vec2 vPos;
+/** Half the side of the square the mask covers, and a quarter texel, meters. */
+uniform float uReach;
+uniform float uQuarter;
+varying vec2 vUv;
 
 bool cut(vec2 a, vec2 b) {
   for (int i = 0; i < ${MAX_BOXES}; i++) {
@@ -77,25 +93,64 @@ float dark(vec2 p) {
 }
 
 void main() {
-  float k;
-  if (uBlur > 0.0) {
-    // Taps on a golden-angle spiral over a disc uBlur meters wide: the shadow's edge fades over that width.
-    k = 0.0;
-    for (int i = 0; i < 24; i++) {
-      float a = float(i) * 2.39996;
-      float r = sqrt((float(i) + 0.5) / 24.0) * uBlur;
-      k += dark(vPos + r * vec2(cos(a), sin(a)));
-    }
-    k = smoothstep(0.0, 1.0, k / 24.0);
-  } else {
-    // Four taps inside the pixel: a soft edge on the shadow.
-    vec2 dx = dFdx(vPos) * 0.3;
-    vec2 dy = dFdy(vPos) * 0.3;
-    k = (dark(vPos + dx + dy) + dark(vPos - dx + dy) + dark(vPos + dx - dy) + dark(vPos - dx - dy)) * 0.25;
+  vec2 p = (vUv * 2.0 - 1.0) * uReach;
+  float q = uQuarter;
+  float k = (dark(p + vec2(q, q)) + dark(p + vec2(-q, q)) + dark(p + vec2(q, -q)) + dark(p + vec2(-q, -q))) * 0.25;
+  gl_FragColor = vec4(k, k, k, 1.0);
+}`;
+
+/** One pass of a Gaussian blur along uStep (a texel in uv, along one axis). */
+const blurFragment = /* glsl */ `
+uniform sampler2D uSrc;
+uniform vec2 uStep;
+uniform float uSigma;
+varying vec2 vUv;
+void main() {
+  float s = 0.0;
+  float ws = 0.0;
+  for (int i = -${BLUR_TAPS}; i <= ${BLUR_TAPS}; i++) {
+    float x = float(i);
+    float w = exp(-0.5 * x * x / (uSigma * uSigma));
+    s += texture2D(uSrc, vUv + uStep * x).r * w;
+    ws += w;
   }
-  if (k <= 0.0) discard;
+  s /= ws;
+  gl_FragColor = vec4(s, s, s, 1.0);
+}`;
+
+const sheetVertex = /* glsl */ `
+varying vec2 vPos;
+void main() {
+  vec4 w = modelMatrix * vec4(position, 1.0);
+  vPos = w.xz;
+  gl_Position = projectionMatrix * viewMatrix * w;
+}`;
+
+const sheetFragment = /* glsl */ `
+uniform sampler2D uMask;
+uniform float uReach;
+uniform float uOpacity;
+uniform vec3 uColor;
+varying vec2 vPos;
+void main() {
+  float k = texture2D(uMask, vPos / (2.0 * uReach) + 0.5).r;
+  // A little steeper than the blur alone: the edge is soft, but the fog still reads as a place, not a haze.
+  k = smoothstep(0.0, 1.0, k);
+  if (k <= 0.002) discard;
   gl_FragColor = vec4(uColor, k * uOpacity);
 }`;
+
+const target = (size: number): THREE.WebGLRenderTarget =>
+  new THREE.WebGLRenderTarget(size, size, {
+    type: THREE.UnsignedByteType,
+    format: THREE.RGBAFormat,
+    minFilter: THREE.LinearFilter,
+    magFilter: THREE.LinearFilter,
+    wrapS: THREE.ClampToEdgeWrapping,
+    wrapT: THREE.ClampToEdgeWrapping,
+    depthBuffer: false,
+    generateMipmaps: false,
+  });
 
 interface Ghost {
   mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -106,21 +161,36 @@ export class Fog {
   readonly group = new THREE.Group();
   private readonly mat: THREE.ShaderMaterial;
   private readonly sheet: THREE.Mesh;
+  /** The mask's passes: drawn into `maskA`, blurred across into `maskB`, and down back into `maskA`, which the sheet reads. */
+  private readonly maskA: THREE.WebGLRenderTarget;
+  private readonly maskB: THREE.WebGLRenderTarget;
+  private readonly maskMat: THREE.ShaderMaterial;
+  private readonly blurMat: THREE.ShaderMaterial;
+  private readonly quad: THREE.Mesh;
+  private readonly quadScene = new THREE.Scene();
+  private readonly quadCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  private readonly texel: number;
   private readonly eyes = Array.from({ length: MAX_EYES }, () => new THREE.Vector3());
   private readonly boxes = Array.from({ length: MAX_BOXES }, () => new THREE.Vector4());
   private readonly half = Array.from({ length: MAX_BOXES }, () => new THREE.Vector2());
   private readonly circles = Array.from({ length: MAX_CIRCLES }, () => new THREE.Vector3());
   private readonly ghosts: Ghost[] = [];
   private level = 0;
-  /** Preview knob (dev): how dark the fog is at full strength. */
-  opacity = FOG_OPACITY;
 
   /** `shape`: the arena wall's outline, which the sheet of fog covers. */
-  constructor(shape: ArenaShape) {
-    this.mat = new THREE.ShaderMaterial({
-      vertexShader: vertex,
-      fragmentShader: fragment,
-      transparent: true,
+  constructor(
+    shape: ArenaShape,
+    private readonly renderer: THREE.WebGLRenderer,
+  ) {
+    const reach = wallReach(shape);
+    const size = Math.max(MASK_MIN, Math.min(MASK_MAX, Math.ceil((2 * reach * SOFT_TEXELS) / FOG_SOFT)));
+    this.texel = (2 * reach) / size;
+    this.maskA = target(size);
+    this.maskB = target(size);
+    this.maskMat = new THREE.ShaderMaterial({
+      vertexShader: quadVertex,
+      fragmentShader: maskFragment,
+      depthTest: false,
       depthWrite: false,
       uniforms: {
         uEyes: { value: this.eyes },
@@ -130,20 +200,68 @@ export class Fog {
         uBoxCount: { value: 0 },
         uCircles: { value: this.circles },
         uCircleCount: { value: 0 },
+        uReach: { value: reach },
+        uQuarter: { value: this.texel / 4 },
+      },
+    });
+    this.blurMat = new THREE.ShaderMaterial({
+      vertexShader: quadVertex,
+      fragmentShader: blurFragment,
+      depthTest: false,
+      depthWrite: false,
+      uniforms: {
+        uSrc: { value: null },
+        uStep: { value: new THREE.Vector2() },
+        // Never wider than the taps reach (a small arena gets the smallest mask, and so more texels to a spread).
+        uSigma: { value: Math.min(FOG_SOFT / this.texel, BLUR_TAPS / 3) },
+      },
+    });
+    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.maskMat);
+    this.quad.frustumCulled = false;
+    this.quadScene.add(this.quad);
+
+    this.mat = new THREE.ShaderMaterial({
+      vertexShader: sheetVertex,
+      fragmentShader: sheetFragment,
+      transparent: true,
+      depthWrite: false,
+      uniforms: {
+        uMask: { value: this.maskA.texture },
+        uReach: { value: reach },
         uOpacity: { value: 0 },
         uColor: { value: new THREE.Color(0x04060b) },
-        uBlur: { value: 0 },
       },
     });
     // A circle's sheet is the unit circle; a polygon's has its corners where the wall's are (CircleGeometry starts at
     // +x and turns toward -z once laid flat, so a quarter turn back puts the first corner half a side past +z).
     const sheet = shape.kind === "circle" ? G.circle : new THREE.CircleGeometry(1, shape.sides, Math.PI / shape.sides - Math.PI / 2).rotateX(-Math.PI / 2);
     this.sheet = new THREE.Mesh(sheet, this.mat);
-    this.sheet.scale.setScalar(wallReach(shape));
+    this.sheet.scale.setScalar(reach);
     this.sheet.position.y = FOG_HEIGHT;
     // Under the telegraphs and markers, which lie on the floor too.
     this.sheet.renderOrder = -1;
     this.group.add(this.sheet);
+  }
+
+  /** The three passes of the mask: who sees what, blurred across, blurred down. */
+  private drawMask(): void {
+    const r = this.renderer;
+    const before = r.getRenderTarget();
+    const step = this.blurMat.uniforms.uStep!.value as THREE.Vector2;
+    const inv = 1 / this.maskA.width;
+    this.quad.material = this.maskMat;
+    r.setRenderTarget(this.maskA);
+    r.render(this.quadScene, this.quadCamera);
+    this.quad.material = this.blurMat;
+    this.blurMat.uniforms.uSrc!.value = this.maskA.texture;
+    step.set(inv, 0);
+    r.setRenderTarget(this.maskB);
+    r.render(this.quadScene, this.quadCamera);
+    this.blurMat.uniforms.uSrc!.value = this.maskB.texture;
+    step.set(0, inv);
+    r.setRenderTarget(this.maskA);
+    r.render(this.quadScene, this.quadCamera);
+    r.setRenderTarget(before);
   }
 
   /** An enemy went out of sight here: a mark in its colour that fades. */
@@ -162,14 +280,15 @@ export class Fog {
     this.level = Math.max(0, Math.min(1, this.level + (on ? 1 : -1) * dt * FOG_FADE));
     this.sheet.visible = this.level > 0;
     const u = this.mat.uniforms;
-    u.uOpacity!.value = this.level * this.opacity;
+    u.uOpacity!.value = this.level * FOG_OPACITY;
     if (on) {
+      const m = this.maskMat.uniforms;
       const n = Math.min(eyes.length, MAX_EYES);
       for (let i = 0; i < n; i++) {
         const p = pose(eyes[i]!);
         this.eyes[i]!.set(p.x, p.z, Math.min(sightRange(eyes[i]!), NO_LIMIT));
       }
-      u.uEyeCount!.value = n;
+      m.uEyeCount!.value = n;
       let nb = 0;
       let nc = 0;
       const blockers = state.obstacles.filter(blocksSight);
@@ -183,8 +302,9 @@ export class Fog {
           this.half[nb++]!.set(o.halfWidth, o.halfDepth);
         } else if (o.shape === "circle" && nc < MAX_CIRCLES) this.circles[nc++]!.set(o.x, o.z, o.radius);
       }
-      u.uBoxCount!.value = nb;
-      u.uCircleCount!.value = nc;
+      m.uBoxCount!.value = nb;
+      m.uCircleCount!.value = nc;
+      this.drawMask();
     }
     for (let i = this.ghosts.length - 1; i >= 0; i--) {
       const g = this.ghosts[i]!;
@@ -197,5 +317,14 @@ export class Fog {
         this.ghosts.splice(i, 1);
       }
     }
+  }
+
+  /** Frees the mask's targets and passes (the sheet goes with the scene). */
+  dispose(): void {
+    this.maskA.dispose();
+    this.maskB.dispose();
+    this.maskMat.dispose();
+    this.blurMat.dispose();
+    this.quad.geometry.dispose();
   }
 }

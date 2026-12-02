@@ -4,23 +4,19 @@
 
 import * as THREE from "three";
 import type { ShardKind } from "@smash/content";
-import { canvasTexture } from "./gfx.ts";
+import { canvasTexture, share } from "./gfx.ts";
 import { NOISE } from "./vfx/kit.ts";
-
-export type OrbStyle = "glass" | "plasma" | "sign";
 
 /** Per kind: light and dark of the inside, the rim, and the halo's colour. */
 const LOOK: Record<ShardKind, { light: string; dark: string; rim: string; halo: string }> = {
   health: { light: "#d8ffe2", dark: "#0f8a3c", rim: "#7dffa8", halo: "#2fd46a" },
   energy: { light: "#fff4c2", dark: "#c96a06", rim: "#ffd25a", halo: "#ffb21f" },
 };
-
-/** Per style: how opaque the inside is, how much the swirl shows, how strong the halo is, and whether a sign floats inside. */
-const STYLE: Record<OrbStyle, { fill: number; swirl: number; halo: number; sign: boolean }> = {
-  glass: { fill: 0.15, swirl: 0.3, halo: 0.6, sign: false },
-  plasma: { fill: 0.8, swirl: 0.7, halo: 0.9, sign: false },
-  sign: { fill: 0.55, swirl: 0.5, halo: 0.8, sign: true },
-};
+/** How opaque the inside is, how much the swirl shows, how strong the halo is and how wide (in ball radii). */
+const FILL = 0.8;
+const SWIRL = 0.7;
+const HALO = 0.9;
+const HALO_SIZE = 4.6;
 
 const vertex = /* glsl */ `
 varying vec3 vW; varying vec3 vN; varying vec3 vP;
@@ -34,7 +30,7 @@ void main() {
 
 const fragment = /* glsl */ `
 uniform vec3 uLight, uDark, uRim;
-uniform float uTime, uFill, uSwirl, uFade;
+uniform float uTime, uFill, uSwirl;
 varying vec3 vW; varying vec3 vN; varying vec3 vP;
 ${NOISE}
 void main() {
@@ -44,9 +40,9 @@ void main() {
   // How deep the eye looks into the ball here: 1 through its middle, 0 at its edge.
   float core = ndv * ndv * ndv;
   float fres = pow(1.0 - ndv, 2.2);
-  // A slow swirl: noise in the ball's own space, warped by itself and drifting upward.
+  // A slow swirl: noise in the ball's own space, bent by two plain noises and drifting upward.
   vec3 q = vP * 2.4 + vec3(0.0, -uTime * 0.45, 0.0);
-  float n = fbm(q + 1.6 * vec3(fbm(q + uTime * 0.18), fbm(q.zxy - uTime * 0.15), 0.0));
+  float n = fbm(q + 1.6 * vec3(noise(q + uTime * 0.18), noise(q.zxy - uTime * 0.15), 0.0));
   float v = clamp(core * 1.15 + (n - 0.5) * uSwirl * 1.6, 0.0, 1.0);
   vec3 col = mix(uDark, uLight, v);
   // A hot heart that glows through the swirl.
@@ -59,10 +55,11 @@ void main() {
   float spec = pow(max(dot(N, H), 0.0), 70.0);
   col += vec3(spec);
   float a = clamp(uFill * (0.35 + 0.65 * v) + rim * 0.7 + spec, 0.0, 1.0) * smoothstep(0.0, 0.25, ndv);
-  gl_FragColor = vec4(col, a * uFade);
+  gl_FragColor = vec4(col, a);
 }`;
 
 const haloTextures = new Map<string, THREE.CanvasTexture>();
+/** A soft round spot of `color`: the halo round the ball and the pool of its light on the floor. */
 export function haloTexture(color: string): THREE.CanvasTexture {
   let t = haloTextures.get(color);
   if (t) return t;
@@ -80,44 +77,16 @@ export function haloTexture(color: string): THREE.CanvasTexture {
   return t;
 }
 
-const signTextures = new Map<ShardKind, THREE.CanvasTexture>();
-function signTexture(kind: ShardKind): THREE.CanvasTexture {
-  let t = signTextures.get(kind);
-  if (t) return t;
-  t = canvasTexture(128, 128, (g, w) => {
-    const c = w / 2;
-    const r = w * 0.42;
-    g.fillStyle = "#ffffff";
-    g.shadowColor = LOOK[kind].halo;
-    g.shadowBlur = w * 0.08;
-    g.beginPath();
-    if (kind === "health") {
-      const a = r * 0.7;
-      const b = r * 0.22;
-      for (const [x, y] of [[-b, -a], [b, -a], [b, -b], [a, -b], [a, b], [b, b], [b, a], [-b, a], [-b, b], [-a, b], [-a, -b], [-b, -b]] as const) g.lineTo(c + x, c + y);
-    } else {
-      for (const [x, y] of [[0.18, -0.8], [-0.42, 0.1], [-0.04, 0.1], [-0.22, 0.82], [0.44, -0.16], [0.06, -0.16]] as const) g.lineTo(c + x * r, c + y * r);
-    }
-    g.closePath();
-    g.fill();
-  });
-  signTextures.set(kind, t);
-  return t;
-}
-
-const sphere = new THREE.SphereGeometry(1, 40, 24);
+const sphere = share(new THREE.SphereGeometry(1, 32, 18));
 
 export class ShardOrb {
   readonly group = new THREE.Group();
   private readonly ball: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private readonly halo: THREE.Sprite;
-  private readonly sign: THREE.Sprite | null;
-  private readonly haloStrength: number;
 
-  constructor(kind: ShardKind, style: OrbStyle, private readonly radius: number) {
+  /** `radius`: the ball's, meters. */
+  constructor(kind: ShardKind, private readonly radius: number) {
     const look = LOOK[kind];
-    const st = STYLE[style];
-    this.haloStrength = st.halo;
     this.ball = new THREE.Mesh(
       sphere,
       new THREE.ShaderMaterial({
@@ -130,9 +99,8 @@ export class ShardOrb {
           uDark: { value: new THREE.Color(look.dark) },
           uRim: { value: new THREE.Color(look.rim) },
           uTime: { value: 0 },
-          uFill: { value: st.fill },
-          uSwirl: { value: st.swirl },
-          uFade: { value: 1 },
+          uFill: { value: FILL },
+          uSwirl: { value: SWIRL },
         },
       }),
     );
@@ -142,33 +110,18 @@ export class ShardOrb {
     );
     this.halo.renderOrder = 1;
     this.group.add(this.halo, this.ball);
-    if (st.sign) {
-      this.sign = new THREE.Sprite(new THREE.SpriteMaterial({ map: signTexture(kind), transparent: true, depthWrite: false, depthTest: false, toneMapped: false, fog: false }));
-      this.sign.renderOrder = 3;
-      this.group.add(this.sign);
-    } else this.sign = null;
   }
 
-  /** `out`: 0 away, 1 shown; `y`: the ball's centre over the floor. */
+  /** `out`: 0 away, 1 shown (it grows in and shrinks out); `y`: the ball's centre over the floor; `breath`: -1 to 1. */
   update(time: number, out: number, y: number, breath: number): void {
     this.group.visible = out > 0.02;
+    if (!this.group.visible) return;
     this.group.position.y = y;
     const r = this.radius * out * (1 + 0.04 * breath);
     this.ball.scale.setScalar(r);
     this.ball.rotation.y = time * 0.4;
     this.ball.material.uniforms.uTime!.value = time;
-    this.ball.material.uniforms.uFade!.value = Math.min(1, out * 1.5);
-    this.halo.scale.setScalar(r * 4.6);
-    this.halo.material.opacity = this.haloStrength * (0.85 + 0.15 * breath) * out;
-    if (this.sign) {
-      this.sign.scale.setScalar(r * 1.25);
-      this.sign.material.opacity = out;
-    }
-  }
-
-  dispose(): void {
-    this.ball.material.dispose();
-    this.halo.material.dispose();
-    this.sign?.material.dispose();
+    this.halo.scale.setScalar(r * HALO_SIZE);
+    this.halo.material.opacity = HALO * (0.85 + 0.15 * breath) * out;
   }
 }
