@@ -81,6 +81,7 @@ export const quill: Champion = {
       fan: SPRAY,
       color: VENOM,
       sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "blade_hit" },
+      vfx: { code: "quill_spray" },
     },
     secondary: {
       kind: "projectile",
@@ -94,6 +95,7 @@ export const quill: Champion = {
       ...LONG_QUILL,
       color: VENOM,
       sfx: { cast: "hook_windup", fire: "hook_throw", hit: "heavy_hit" },
+      vfx: { code: "quill_long" },
     },
     mobility: {
       kind: "roll",
@@ -113,6 +115,7 @@ export const quill: Champion = {
       launchCompanion: true,
       color: VENOM,
       sfx: { fire: "windup_bash", hit: "shield_bash" },
+      vfx: { code: "quill_tumble" },
     },
     q: withEx<BristleAbility>(
       {
@@ -132,6 +135,7 @@ export const quill: Champion = {
         retaliate: { interval: 0.3, fan: SPRAY, projectile: SHORT_QUILL },
         color: BONE,
         sfx: { cast: "windup_swing", fire: "counter_stance", hit: "counter_trigger" },
+        vfx: { code: "quill_bristle" },
       },
       {
         id: "quill.bristle.ex",
@@ -162,6 +166,7 @@ export const quill: Champion = {
       falling: "quills",
       color: VENOM,
       sfx: { cast: "windup_swing", fire: "hook_throw", hit: "blade_hit" },
+      vfx: { code: "quill_rain" },
     },
     companion: {
       kind: "companionCommand",
@@ -194,6 +199,7 @@ export const quill: Champion = {
       cratePush: 10,
       color: VENOM,
       sfx: { cast: "ult_cast", fire: "hook_throw", hit: "heavy_hit" },
+      vfx: { code: "quill_burst" },
     },
   },
 };
