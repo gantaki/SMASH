@@ -269,7 +269,8 @@ describe("Grakk: Shield Bash and the Hound's links", () => {
     s.press(0, "e", 5.8, 0);
     const ev = s.run(grakk.abilities.e!.castTime! + 0.5);
     expect(of(ev, "slam").filter((e) => e.unit === s.b.id)).toHaveLength(1);
-    expect(s.b.hp).toBe(s.b.maxHp - 10 - rules.slam.damage);
+    const bash = grakk.abilities.e!;
+    expect(s.b.hp).toBe(s.b.maxHp - (bash.kind === "cone" ? bash.onHit.damage : Number.NaN) - rules.slam.damage);
     expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBe(rules.slam.stun);
   });
 

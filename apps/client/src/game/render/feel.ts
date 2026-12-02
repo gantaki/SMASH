@@ -49,7 +49,7 @@ export const DEFAULT_FEEL: Readonly<ViewFeel> = {
   follow: 4.5,
   lookAhead: 0.28,
   lookAheadMax: 6,
-  distance: 0.92,
+  distance: 0.86,
   deathFreeze: 0.05,
   deathSlow: 0.45,
   deathSlowHold: 0.5,

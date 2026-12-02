@@ -46,22 +46,22 @@ export const wisp: CompanionDef = {
 export const hound: CompanionDef = {
   id: "hound",
   name: "Hound",
-  hp: 55,
+  hp: 40,
   radius: 0.5,
-  moveSpeed: 7.2,
+  moveSpeed: 7,
   commandSpeed: 11,
   flying: false,
   follow: { angleDeg: 137, distance: 1.7 },
-  attack: { kind: "melee", interval: 1, damage: 5, leash: 14 },
+  attack: { kind: "melee", interval: 1, damage: 7, leash: 14 },
   command: {
     kind: "pounce",
     maxRange: 11,
     // It has the scent: whoever it pinned is seen through fog and steam for as long as it would go on biting.
-    onHit: { damage: 8, status: [{ id: "root", duration: 0.8 }, { id: "revealed", duration: 4 }] },
+    onHit: { damage: 8, status: [{ id: "root", duration: 1 }, { id: "revealed", duration: 4 }] },
     // 4 s since the command went to 12 s (it was 3 at 6 s): a summon every 12 s has to stay longer to be worth the bar.
     engageTime: 4,
     searchRange: 5,
-    searchEngageTime: 2,
+    searchEngageTime: 4,
   },
   color: "#c9a04a",
   vfx: { attack: "grakk_hound_bite", command: "grakk_hound_pin" },
