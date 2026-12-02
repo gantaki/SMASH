@@ -1117,20 +1117,17 @@ body.killcam .stage {
   color: var(--foe);
 }
 /* The score on a bone plate, each team's number in its colour and outlined in ink. */
+/* The series score, lettered like the title (inked strokes, no plate): the colour is the teams' and the chips'. */
 .end-score {
   display: inline-flex;
   align-items: center;
-  gap: 14px;
-  margin-top: 10px;
-  padding: 2px 24px;
-  background: var(--ink);
-  color: var(--bg);
-  border: 2.5px solid var(--outline);
-  border-radius: 14px;
-  box-shadow: 0 4px 0 var(--outline);
-  font: 400 44px/1.15 "Russo One", sans-serif;
+  gap: 16px;
+  margin-top: 6px;
+  color: var(--mut);
+  font: 400 60px/1.1 "Russo One", sans-serif;
 }
-.end-score b {
+.end-score b,
+.end-score span {
   font-weight: 400;
   -webkit-text-stroke: 5px var(--outline);
   paint-order: stroke fill;
@@ -1211,11 +1208,15 @@ body.killcam .stage {
   text-align: left;
 }
 
-/* A narrow screen scrolls the table sideways instead of cutting its last column. */
+/* The match score: one inked panel, the header a darker band across its top, each team a block under a heavier rule
+   with its colour down the left edge. A narrow screen scrolls it sideways instead of cutting its last column. */
 .score-scroll {
   overflow-x: auto;
+  background: rgba(43, 26, 17, 0.94);
+  border: 2.5px solid var(--outline);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 var(--outline);
 }
-/* The match score: a header plate, then each team as a block with its colour down the left edge. */
 .score-table {
   width: 100%;
   border-collapse: separate;
@@ -1225,9 +1226,9 @@ body.killcam .stage {
   text-align: right;
 }
 .score-table th {
-  padding: 8px;
-  background: var(--plate);
-  border-block: 2.5px solid var(--outline);
+  padding: 9px 8px;
+  background: #1d120b;
+  border-bottom: 2.5px solid var(--outline);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -1237,24 +1238,22 @@ body.killcam .stage {
 .score-table th:first-child {
   text-align: left;
   padding-left: 14px;
-  border-left: 2.5px solid var(--outline);
-  border-radius: 10px 0 0 10px;
 }
-.score-table th:last-child {
-  border-right: 2.5px solid var(--outline);
-  border-radius: 0 10px 10px 0;
+.score-table th:last-child,
+.score-table td:last-child {
+  padding-right: 12px;
 }
 .score-table td {
-  padding: 6px 8px;
+  padding: 8px;
   white-space: nowrap;
-  background: rgba(43, 26, 17, 0.94);
   border-top: 1px solid var(--line);
   color: var(--soft);
 }
-/* A gap above each team's block. */
 .score-table tbody tr:first-child td {
-  border-top: 10px solid transparent;
-  background-clip: padding-box;
+  border-top: 0;
+}
+.score-table tbody + tbody tr:first-child td {
+  border-top: 2.5px solid var(--outline);
 }
 .score-table td:first-child {
   text-align: left;
@@ -1267,7 +1266,7 @@ body.killcam .stage {
   box-shadow: inset 5px 0 0 var(--foe);
 }
 .score-table tr.me td {
-  background-color: #3d2a1d;
+  background-color: rgba(255, 222, 176, 0.07);
 }
 .score-who {
   display: flex;
@@ -1343,6 +1342,16 @@ body.killcam .stage {
   .score-table td {
     padding-inline: 4px;
   }
+  .score-table th:first-child {
+    padding-left: 10px;
+  }
+  .score-table th:last-child,
+  .score-table td:last-child {
+    padding-right: 8px;
+  }
+  .score-who {
+    padding-left: 10px;
+  }
   .score-table th {
     letter-spacing: 0;
     font-size: 10px;
@@ -1351,7 +1360,7 @@ body.killcam .stage {
     display: none;
   }
   .end-score {
-    font-size: 34px;
+    font-size: 44px;
   }
 }
 .end-players {
