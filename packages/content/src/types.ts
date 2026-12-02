@@ -790,8 +790,8 @@ export interface CompanionDef {
 
 /**
  * Quills a champion leaves stuck in its enemies (OnHit.barbs, status `quills`): up to `maxStacks`, each hit refreshing
- * them to `duration`. A slam that champion causes (its shove, its companion's, its crate's) drives them all in: per stack
- * `slamDamage` more damage and `slamStun` more seconds of stun.
+ * them to `duration`. A slam or a bump that champion causes (its shove, its companion's, its crate's) drives them all
+ * in: per stack `slamDamage` more damage and `slamStun` more seconds of stun (on a bump, the only stun there is).
  */
 export interface BarbsSpec {
   maxStacks: number;
@@ -1135,8 +1135,8 @@ export interface MatchRules {
   slam: { stun: number; damage: number };
   /**
    * A shove into something light (OBSTACLE_IMPACT "bump": wood, crates, barrels): the body stops against it, takes
-   * `damage` and `status` (a fading slow), and no stun. One number for every shove: an ability's own slam numbers and
-   * Quill's quills are for a slam only.
+   * `damage` and `status` (a fading slow), and no stun. One number for every shove: an ability's own slam numbers are
+   * for a slam only. Quill's quills are driven in by a bump as by a slam (BarbsSpec).
    */
   bump: { damage: number; status: readonly StatusSpec[] };
   /**

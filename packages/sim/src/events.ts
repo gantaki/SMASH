@@ -84,8 +84,11 @@ export type SimEvent =
   | { t: "unveil"; unit: number }
   /** `stacks`: quills of the thrower's (status `quills`) the slam drove in, 0 when there were none. */
   | { t: "slam"; unit: number; x: number; z: number; stacks: number }
-  /** A body shoved into something light (OBSTACLE_IMPACT "bump"): no stun, rules.bump. (x, z): the point of contact; `obstacle`: its id. */
-  | { t: "bump"; unit: number; obstacle: number; x: number; z: number }
+  /**
+   * A body shoved into something light (OBSTACLE_IMPACT "bump"): rules.bump, no stun of its own. (x, z): the point of
+   * contact; `obstacle`: its id; `stacks`: quills of the thrower's the bump drove in, as a slam does (0 when none).
+   */
+  | { t: "bump"; unit: number; obstacle: number; x: number; z: number; stacks: number }
   | { t: "blink"; unit: number; fromX: number; fromZ: number; toX: number; toZ: number }
   | { t: "leapLand"; unit: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "nova"; unit: number; x: number; z: number; radius: number; abilityId: string }

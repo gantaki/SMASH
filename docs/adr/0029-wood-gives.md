@@ -15,9 +15,9 @@ On 2 December 2026 the owner asked for the slam to follow the material too: a bl
    - **bump**: wooden barriers, crates, powder barrels.
    - **bounce**: bumpers (unchanged).
    A new obstacle is one row there: a bench bumps, a statue slams.
-2. **A bump** (`rules.bump`): the body stops against the obstacle, takes **5 damage** and a **fading slow of 60% over 0.6 s**, and is **not stunned**. It is one rule for every shove, like the slam: an ability's own slam numbers (`Knockback.slamStun`, `slamDamage`, the charge's carry), Quill's quills (driven in by a slam only) and the Colosseum's multiplier do not apply to it.
+2. **A bump** (`rules.bump`): the body stops against the obstacle, takes **5 damage** and a **fading slow of 60% over 0.6 s**, and is **not stunned**. It is one rule for every shove, like the slam: an ability's own slam numbers (`Knockback.slamStun`, `slamDamage`, the charge's carry) and the Colosseum's multiplier do not apply to it. **Amended the same day**: Quill's quills are driven in by a bump as by a slam, with their damage and their stun (per quill `barbs.slamStun`, the bump's only stun). The first batch showed Quill, whose kit is the quills, losing more to the melee kits (Grakk 75% → 98% and 88%); the quills are a status he has already put on the enemy, a condition earned (`GAME_DESIGN.md` §3, "E is control", rule 4), so wood does not take them from him.
 3. **What the body does to the obstacle is the same either way** (`rules.impact`): 20 damage to what can break, and a crate is sent off the way the body was going, credited to the shover. `rules.slam` keeps only the stun and the damage.
-4. **The sim tells them apart in its events**: a slam is `slam` (the "Wall slam!" text, the slam voice line, Quill's venom flare, the slam counted in a batch), a bump is `bump` (smaller dust, a light shake, no text).
+4. **The sim tells them apart in its events**: a slam is `slam` (the "Wall slam!" text, the slam voice line, the slam counted in a batch), a bump is `bump` (smaller dust, a light shake, no text). Both carry the quills they drove in (`stacks`), and both show Quill's venom flare.
 5. **Bots count only a slam**: `shoveOutcome` reports the `impact` and `slam` only for what is hard; `wallBehind` ignores wood. A bot does not spend a shove or an EX to throw an enemy into a crate.
 
 ## Why

@@ -475,15 +475,18 @@ function stopShove(ctx: Ctx, t: Unit): { f: Forced; source: Unit | null } {
 
 /**
  * Shoved into something light (OBSTACLE_IMPACT "bump": wood): the body stops against it, stumbles (rules.bump: a
- * fading slow and a little damage) and is not stunned. One rule for every shove: an ability's own slam numbers, the
- * thrower's quills and a Colosseum are for a slam.
+ * fading slow and a little damage) and is not stunned by the bump. One rule for every shove: an ability's own slam
+ * numbers and a Colosseum are for a slam. The thrower's quills are driven in all the same, with all they add: their
+ * damage, and their stun, which is then the only stun there is.
  */
 function bump(ctx: Ctx, t: Unit, nx: number, nz: number, o: Obstacle): void {
   const { f, source } = stopShove(ctx, t);
+  const barbs = barbsDriven(ctx, t, f.source);
   strikeObstacle(ctx, o, nx, nz, f, source);
-  ctx.events.push({ t: "bump", unit: t.id, obstacle: o.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius });
+  ctx.events.push({ t: "bump", unit: t.id, obstacle: o.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius, stacks: barbs.stacks });
   applyStatuses(ctx, t, rules.bump.status, { source });
-  hurt(ctx, t, rules.bump.damage, source, { dot: true, blow: true });
+  if (barbs.stun > 0) stun(ctx, t, barbs.stun * ctx.state.tuning.slamStun, source);
+  hurt(ctx, t, rules.bump.damage + barbs.damage, source, { dot: true, blow: true });
 }
 
 /**
@@ -505,7 +508,7 @@ function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | nu
   hurt(ctx, t, (rules.slam.damage + f.slamDamage + spikes + barbs.damage) * factor, source, { dot: true, blow: true });
 }
 
-/** What the quills `thrower` left in `t` add to a slam (Champion.barbs), spending them; nothing when there are none. */
+/** What the quills `thrower` left in `t` add to a slam or a bump (Champion.barbs), spending them; nothing when there are none. */
 function barbsDriven(ctx: Ctx, t: Unit, thrower: number): { stacks: number; damage: number; stun: number } {
   const owner = thrower >= 0 ? championById(ctx.state, thrower) : undefined;
   const spec = owner ? getChampion(owner.champion).barbs : undefined;

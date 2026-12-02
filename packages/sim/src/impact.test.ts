@@ -124,23 +124,39 @@ describe("what a body is shoved into", () => {
     expect(crate.hp).toBe(crate.maxHp - rules.impact.structureDamage);
   });
 
-  it("an ability's own slam numbers and Quill's quills are for a slam only: a bump leaves the quills in", () => {
+  it("an ability's own slam numbers are for a slam only, but a bump drives Quill's quills in: their damage and their stun", () => {
     const s = scene("quill");
     const wood = barrier(s);
+    const barbs = quill.barbs!;
     place(s.a, wood.x, wood.z - 6);
     place(s.b, wood.x, wood.z - 1.5);
     addBarbs(s.ctx, s.b, 3, s.a);
     expect(barbStacks(s.b, s.a.id)).toBe(3);
-    // The Long Quill's shove, which nails into what is hard.
+    // The Long Quill's shove, which nails into what is hard: its own longer stun is not a bump's.
     const longQuill = quill.abilities.secondary!;
     const kb = longQuill.kind === "projectile" ? longQuill.onHit.knockback! : null;
     expect(kb?.slamStun).toBeGreaterThan(rules.slam.stun);
     knock(s.ctx, s.b, 0, 1, kb!.distance, kb!.duration, s.a, kb!.slamStun, kb!.slamDamage);
-    const ev = s.run(0.4);
-    expect(of(ev, "bump")).toHaveLength(1);
+    const ev = s.run(TICK_DT * 15);
+    expect(of(ev, "bump")).toEqual([expect.objectContaining({ unit: s.b.id, stacks: 3 })]);
+    expect(of(ev, "slam")).toHaveLength(0);
+    // Spent, and every quill counted: the stun is the quills' alone, the damage the bump's and theirs.
+    expect(barbStacks(s.b, s.a.id)).toBe(0);
+    expect(of(ev, "status").filter((e) => e.unit === s.b.id && e.status === "stun").map((e) => e.duration)).toEqual([expect.closeTo(3 * barbs.slamStun, 6)]);
+    expect(s.b.hp).toBe(s.b.maxHp - rules.bump.damage - 3 * barbs.slamDamage);
+    expect(currentSlow(s.b)).toBeGreaterThan(0);
+  });
+
+  it("a bump with no quills in the body is the bump's alone, Quill's or not", () => {
+    const s = scene("quill");
+    const wood = barrier(s);
+    place(s.a, wood.x, wood.z - 6);
+    place(s.b, wood.x, wood.z - 1.5);
+    knock(s.ctx, s.b, 0, 1, 3, 0.2, s.a);
+    const ev = s.run(0.25);
+    expect(of(ev, "bump")).toEqual([expect.objectContaining({ stacks: 0 })]);
     expect(statusOf(s.b, "stun")).toBeUndefined();
     expect(s.b.hp).toBe(s.b.maxHp - rules.bump.damage);
-    expect(barbStacks(s.b, s.a.id)).toBe(3);
   });
 
   it("the forecast bots go by says a bump, not a slam, and is what happens", () => {

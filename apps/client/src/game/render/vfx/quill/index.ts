@@ -104,6 +104,7 @@ export const quillFx: ChampionFxFactory = (kit) => {
         return e.heavy && h?.kind === "companion" && isPet(c, h);
       }
       case "slam":
+      case "bump":
         return e.stacks > 0;
       case "damage":
         return !!guarded(c, e);
@@ -158,6 +159,14 @@ export const quillFx: ChampionFxFactory = (kit) => {
     } else longQuill.slam(u, e.x, e.z, way.dx, way.dz, e.stacks, nail);
   };
 
+  /** A bump into wood that drove his quills in: the quills sink, a ring, no nail into the obstacle. */
+  const driven = (e: Extract<SimEvent, { t: "bump" }>, c: FxCtx): void => {
+    const u = unitOf(c, e.unit);
+    if (!u) return;
+    longQuill.driven(u, e.x, e.z, e.stacks);
+    ringWave(kit, pal, e.x, e.z, 0.4, 1.6, 0.3, 0.18, 0.7);
+  };
+
   const event = (e: SimEvent, c: FxCtx): void => {
     switch (e.t) {
       case "abilityFire": {
@@ -208,6 +217,10 @@ export const quillFx: ChampionFxFactory = (kit) => {
       }
       case "slam":
         if (e.stacks > 0) slam(e, c);
+        break;
+      case "bump":
+        // Wood: no nail, but the quills stuck in the body are driven in all the same.
+        if (e.stacks > 0) driven(e, c);
         break;
       case "damage": {
         if (e.targetKind !== "orb" && isQuill(unitOf(c, e.source))) longQuill.blow(e);

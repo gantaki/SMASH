@@ -1014,6 +1014,14 @@ export class GameView {
     this.voice?.handle(events, state);
     /** Units slammed into a wall in this batch: the sim pushes the slam right before the stun it causes. */
     const slammed = new Set<number>();
+    /** Quills stuck in a body driven in by a slam or a bump: a venom flare, bigger with every quill, and the count. */
+    const quillsDriven = (fx: Pick<typeof fx0, "wave" | "light">, p: Pick<typeof p0, "emit">, x: number, z: number, stacks: number): void => {
+      if (stacks <= 0) return;
+      fx.wave(x, z, 1.3 + 0.35 * stacks, 0xe455c8, 0.32, true);
+      fx.light(x, 1.5, z, 0xe455c8, 50 + 15 * stacks, 0.25);
+      p.emit(x, 1.2, z, { n: 10 + 8 * stacks, spd: 5, up: 0.6, col: rgb("#f4f0dc"), col2: rgb("#e455c8"), life: 0.45, size: 0.4, drag: 3 });
+      overlay.floatText(x, 3.6, z, `quills ×${stacks}`, "#e455c8", true);
+    };
     for (const e of events) {
       // An event a champion's module draws itself (vfx/kits.ts): the plain particles, rings and flashes below are
       // left out for it; its sound, shake, floating text and Spine effects stay.
@@ -1409,13 +1417,7 @@ export class GameView {
           this.shakeAt(e.x, e.z, 0.5 + 0.08 * e.stacks);
           overlay.floatText(e.x, 3, e.z, "Wall slam!", "#ffd28a", true);
           this.sound("slam", e.x, e.z);
-          if (e.stacks > 0) {
-            // Quills stuck in the body driven in by the wall: a venom flare, bigger with every quill, and the count.
-            fx.wave(e.x, e.z, 1.3 + 0.35 * e.stacks, 0xe455c8, 0.32, true);
-            fx.light(e.x, 1.5, e.z, 0xe455c8, 50 + 15 * e.stacks, 0.25);
-            p.emit(e.x, 1.2, e.z, { n: 10 + 8 * e.stacks, spd: 5, up: 0.6, col: rgb("#f4f0dc"), col2: rgb("#e455c8"), life: 0.45, size: 0.4, drag: 3 });
-            overlay.floatText(e.x, 3.6, e.z, `quills ×${e.stacks}`, "#e455c8", true);
-          }
+          quillsDriven(fx, p, e.x, e.z, e.stacks);
           break;
         case "bump":
           // Wood gives (rules.bump): a smaller blow than a slam, no stun and no "Wall slam!". The obstacle's own
@@ -1424,6 +1426,8 @@ export class GameView {
           fx.wave(e.x, e.z, 1.1, 0xc89050, 0.22, true);
           this.shakeAt(e.x, e.z, 0.18);
           this.sound("heavy_hit", e.x, e.z, 0.6);
+          // Quill's quills are driven in by wood too.
+          quillsDriven(fx, p, e.x, e.z, e.stacks);
           break;
         case "blink": {
           const u = unit(e.unit);
