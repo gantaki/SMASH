@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CameraKick, DEFAULT_FEEL, DeathSlowMo, deathTimeScale, kickAmount } from "./feel.ts";
+import { bigHitShake, CameraKick, DEFAULT_FEEL, DeathSlowMo, deathTimeScale, kickAmount } from "./feel.ts";
 
 const settle = (kick: CameraKick, seconds: number, frame: number) => {
   for (let i = 0, n = Math.round(seconds / frame); i < n; i++) kick.update(frame, DEFAULT_FEEL.kickReturn, DEFAULT_FEEL.kickDamping);
@@ -80,5 +80,18 @@ describe("death slow motion", () => {
     slow.observe(units);
     units[0]!.dead = true;
     expect(slow.observe(units)).toBe(true);
+  });
+});
+
+describe("big hit shake", () => {
+  it("a basic attack does not shake the view; a big blow does, harder for more damage, up to a cap", () => {
+    // Cairn's Maul (16), the heaviest basic attack, stays under the line.
+    expect(bigHitShake(DEFAULT_FEEL, 16)).toBe(0);
+    expect(bigHitShake(DEFAULT_FEEL, 7)).toBe(0);
+    const fireball = bigHitShake(DEFAULT_FEEL, 20);
+    const longshot = bigHitShake(DEFAULT_FEEL, 28);
+    expect(fireball).toBeGreaterThan(0);
+    expect(longshot).toBeGreaterThan(fireball);
+    expect(bigHitShake(DEFAULT_FEEL, 500)).toBe(bigHitShake(DEFAULT_FEEL, 1000));
   });
 });
