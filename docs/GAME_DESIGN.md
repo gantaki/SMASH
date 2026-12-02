@@ -530,7 +530,7 @@ The glass hall, the first second arena (a glass floor over the abyss that cracke
 - **Champions speak** ([ADR 0015](adr/0015-voice-lines.md); a test voiceover: only Pyra so far). A champion has lines for the moments in `audio/voice/events.ts`: picked in the menu, the match begins, starting the ultimate, a full energy bar, a kill, death, a match won, a slam they caused, sending the companion, and being nearly dead and well behind (20% health or less, not hurt for 3 s, an enemy at half health or more: a line of defiance in a lull, not a cry on the hit). Each has at least three lines and the same one is never said twice in a row. A champion says one line at a time: a more important line cuts in, a lesser one is dropped; frequent moments are voiced by chance and on a cooldown. The player's own champion is heard in the middle; the others quieter and from where they stand. A full bar and the intro are said by the player's champion only.
 - Battle music: an energetic rock loop (`assets/music`), one picked at random per match; it sits lower under cues, in the kill cam and on pause, fades out at match end, and N toggles it.
 - Off-screen enemies get an edge arrow.
-- Floating damage numbers: white = dealt by you, red = taken by you.
+- Floating damage numbers: white = dealt by you, red = taken by you. Blows from one attacker on one target within 0.12 s show as one number, their sum (the quills of one volley); a burn, a zone or a slam keeps a number of its own (`render/floatMerge.ts`).
 
 ---
 

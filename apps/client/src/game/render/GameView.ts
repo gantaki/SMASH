@@ -1289,9 +1289,12 @@ export class GameView {
           break;
         }
         case "damage": {
+          // Blows from one attacker on one target landing together (the quills of one volley) read as one number,
+          // their sum. A burn's tick, a zone, a slam (dot) keeps a number of its own.
+          const tally = e.dot ? undefined : `${e.source}>${e.target}`;
           if (e.targetKind === "orb") {
             this.world.flashOrb();
-            overlay.floatText(e.x, 2.1, e.z, String(Math.round(e.amount)), "#ffe7a3");
+            overlay.floatDamage(tally, e.x, 2.1, e.z, e.amount, "#ffe7a3");
             break;
           }
           const mine = e.target === me.id;
@@ -1300,7 +1303,7 @@ export class GameView {
           if (e.targetKind === "companion") {
             this.pets.get(e.target)?.flash();
             const ownPet = unit(e.target)?.team === this.viewerTeam;
-            overlay.floatText(e.x + rand(-0.2, 0.2), 1.9, e.z, String(Math.max(1, Math.round(e.amount))), ownPet ? "#ff9d8f" : "#ffe2b8");
+            overlay.floatDamage(tally, e.x + rand(-0.2, 0.2), 1.9, e.z, e.amount, ownPet ? "#ff9d8f" : "#ffe2b8");
             break;
           }
           // Remember the blow by where it physically came from (a companion's bite comes from the companion,
@@ -1322,7 +1325,7 @@ export class GameView {
           }
           if (e.amount > 0) {
             const color = mine ? "#ff7b6b" : byMe ? "#fff4d6" : "#ffcf9e";
-            overlay.floatText(e.x + rand(-0.3, 0.3), 2.5, e.z, String(Math.max(1, Math.round(e.amount))), color, e.amount >= 25);
+            overlay.floatDamage(tally, e.x + rand(-0.3, 0.3), 2.5, e.z, e.amount, color, 25);
             if (mine && !e.dot) this.sound("hurt");
           }
           // Only a big blow shakes the view, the viewer's own or one the viewer takes: a basic attack does not.
