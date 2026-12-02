@@ -44,6 +44,12 @@ body,
   cursor: crosshair;
   touch-action: none;
 }
+/* A status on the viewer's champion, over the picture and under the health bars (render/StatusScreen.ts). */
+.status-screen {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
 /* The demo fight fades in from the background on first load. On a champion swap the old fight keeps playing on its
    own canvas above the new one and fades away, so the picture never goes dark and never freezes. */
 .stage.demo {
