@@ -191,10 +191,10 @@ void main() {
   float crack = max(1.0 - smoothstep(w0 - mpp, w0 + mpp, d0), (1.0 - smoothstep(w1 - mpp, w1 + mpp, d1)) * on1 * 0.7) * tip;
   float edge = max(1.0 - smoothstep(w0, w0 * 3.0 + mpp, d0), (1.0 - smoothstep(w1, w1 * 3.0 + mpp, d1)) * on1 * 0.7) * tip;
   float rev = smoothstep(uK + 0.01, uK - 0.03, s);
-  float front = exp(-pow((s - uK) * uL * 1.2, 2.0)) * (1.0 - uCool) * exp(-x * x * 4.0) * smoothstep(1.0, 0.9, s);
+  float front = exp(-pow((s - uK) * uL * 1.2, 2.0)) * (1.0 - uCool) * exp(-x * x * 40.0) * smoothstep(1.0, 0.9, s);
   if (uUnder > 0.0) gl_FragColor = vec4(uDark, clamp(edge * rev * 0.85 * uA + front * 0.3 * uA, 0.0, 1.0) * uUnder);
   else {
-    float v = (crack * rev * (1.0 - 0.8 * uCool) * 0.75 + front * 0.45) * uA;
+    float v = (crack * rev * (1.0 - 0.8 * uCool) * 0.75 + front * 0.25) * uA;
     gl_FragColor = vec4(palCol(v) * smoothstep(0.02, 0.2, v), 1.0);
   }
   #include <colorspace_fragment>
@@ -286,7 +286,7 @@ export function runeRing(pal: Record<string, THREE.IUniform>, r0: number, n: num
 
 /**
  * A furrow along the strip (+z, uL m), uW m half wide: a dark trench (the dark pass) whose ragged edges hold, with a
- * floor of his light flowing slowly along it and light spilling from its lips; opens to uK (a share), fades with uA.
+ * thin line of his light flowing slowly along its floor and a faint light on its lips; opens to uK (a share), fades with uA.
  */
 const FURROW_FRAG = /* glsl */ `
 uniform float uL, uW, uHalf, uK, uA, uSeed, uTime;
@@ -305,9 +305,9 @@ void main() {
     gl_FragColor = vec4(uDark * 0.6, clamp(depth * 1.15, 0.0, 1.0) * uUnder);
   } else {
     float flow = 0.55 + 0.45 * fbm(vec3(zm * 0.9 - uTime * 0.3, uSeed, uTime * 0.12));
-    float bed = exp(-x * x * 18.0) * inside * flow;
-    float spill = pow(smoothstep(w, 0.0, ax), 2.0) * inside * 0.35 * (0.6 + 0.4 * noise(vec3(zm * 1.3, uSeed + 5.0, 0.0)));
-    float v = (bed * 0.42 + spill * 0.6) * uA;
+    float bed = exp(-x * x * 60.0) * inside * flow;
+    float lips = exp(-pow((ax - w) * 7.0, 2.0)) * rev * (0.6 + 0.4 * noise(vec3(zm * 1.3, uSeed + 5.0, 0.0)));
+    float v = (bed * 0.22 + lips * 0.16) * uA;
     gl_FragColor = vec4(palCol(v) * smoothstep(0.02, 0.2, v), 1.0);
   }
   #include <colorspace_fragment>

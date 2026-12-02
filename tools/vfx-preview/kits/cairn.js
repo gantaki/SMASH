@@ -125,9 +125,9 @@ void main(){ float z=vL.z, s=z/uL; float mpp=max(fwidth(z),1e-4);
   float crack=max(1.0-smoothstep(w0-mpp,w0+mpp,d0),(1.0-smoothstep(w1-mpp,w1+mpp,d1))*on1*0.7)*tip;
   float edge=max(1.0-smoothstep(w0,w0*3.0+mpp,d0),(1.0-smoothstep(w1,w1*3.0+mpp,d1))*on1*0.7)*tip;
   float rev=smoothstep(uK+0.01,uK-0.03,s);
-  float front=exp(-pow((s-uK)*uL*1.2,2.0))*(1.0-uCool)*exp(-vL.x*vL.x*4.0)*smoothstep(1.0,0.9,s);
+  float front=exp(-pow((s-uK)*uL*1.2,2.0))*(1.0-uCool)*exp(-vL.x*vL.x*40.0)*smoothstep(1.0,0.9,s);
   if(uUnder>0.0) gl_FragColor=vec4(uDark,clamp(edge*rev*0.85*uA+front*0.3,0.0,1.0)*uUnder);
-  else { float v=(crack*rev*(1.0-0.8*uCool)*0.75+front*0.45)*uA*uGain; gl_FragColor=vec4(palCol(v)*smoothstep(0.02,0.2,v),1.0); }
+  else { float v=(crack*rev*(1.0-0.8*uCool)*0.75+front*0.25)*uA*uGain; gl_FragColor=vec4(palCol(v)*smoothstep(0.02,0.2,v),1.0); }
   ${END}`;
 const crackLine = (L, W = 1, under = 0.6) => K.under(stripMesh(CRACKLINE, L, W, { uCool: { value: 0 } }, { gw: 1.1 }), under);
 // A ring of carved runes at uR0 m: three strokes per cell, lit in turn up to uOn (0..1), engraved by the dark pass.
@@ -154,9 +154,9 @@ void main(){ float s=vL.z/uL; float x=vL.x/uW; float ax=abs(x);
   float inside=smoothstep(w+0.06,w-0.14,ax)*rev;
   if(uUnder>0.0){ float depth=inside*(0.55+0.45*smoothstep(w,0.0,ax)); gl_FragColor=vec4(uDark*0.6,clamp(depth*1.15,0.0,1.0)*uUnder); }
   else { float flow=0.55+0.45*fbm(vec3(vL.z*0.9-uTime*0.3,uSeed,uTime*0.12));
-    float bed=exp(-x*x*18.0)*inside*flow;
-    float spill=pow(smoothstep(w,0.0,ax),2.0)*inside*0.35*(0.6+0.4*noise(vec3(vL.z*1.3,uSeed+5.0,0.0)));
-    float v=(bed*0.42+spill*0.6)*uA*uGain;
+    float bed=exp(-x*x*60.0)*inside*flow;
+    float lips=exp(-pow((ax-w)*7.0,2.0))*rev*(0.6+0.4*noise(vec3(vL.z*1.3,uSeed+5.0,0.0)));
+    float v=(bed*0.22+lips*0.16)*uA*uGain;
     gl_FragColor=vec4(palCol(v)*smoothstep(0.02,0.2,v),1.0); }
   ${END}`;
 // A scrape in the ground along local +z, revealed to uK: dark earth, normal blend.
