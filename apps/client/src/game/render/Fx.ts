@@ -263,7 +263,12 @@ export class Fx {
 
   /** A champion's particle pair and signature colour, for its effects. */
   private paletteOf(state: MatchState, unitId: number, fallback: string): { col: [RGB, RGB]; hex: string } {
-    const owner = state.units.find((u) => u.id === unitId);
+    let owner = state.units.find((u) => u.id === unitId);
+    // A companion is drawn in its owner's colours.
+    if (owner?.kind === "companion") {
+      const of = owner.owner;
+      owner = state.units.find((u) => u.id === of);
+    }
     const champ = owner?.kind === "champion" ? getChampion(owner.champion) : undefined;
     return champ ? { col: [rgb(champ.particles[0]), rgb(champ.particles[1])], hex: champ.color } : { col: [rgb(fallback), rgb("#fff0d6")], hex: fallback };
   }
