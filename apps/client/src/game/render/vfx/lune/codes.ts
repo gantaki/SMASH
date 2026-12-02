@@ -2,8 +2,7 @@
 
 import type { CodeHook } from "../codeEffects.ts";
 
-// The shots' heads are drawn by the module over the plain core, without the `flight` hook: Fx.ts draws Pyra's fire
-// ball and ribbon (FireShots.fly) for every code that lists `flight`, a kit's included.
+// The shots' heads are drawn by the module over the view's plain core (no `flight` hook, which would take the core away).
 
 export const LUNE_CODES = {
   /** Three thin needles of light with a moon-white head, silver dust left hanging; a spark orbits the target for each stack of light (lune/Moonshard.ts). */

@@ -2,7 +2,7 @@
 // Views read sim state and animate; they never write to it.
 
 import * as THREE from "three";
-import { getChampion, lanternMoth, type Ability, type Champion } from "@smash/content";
+import { getChampion, lanternMoth, moon, type Ability, type Champion } from "@smash/content";
 import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, type RGB } from "./gfx.ts";
 import { emitStatusMotes } from "./statusMotes.ts";
@@ -1292,6 +1292,9 @@ export class CompanionView {
       body.add(this.halo);
       body.position.y = 1.8;
       this.addLightDisc();
+    } else if (kind === "moon" && codeOn(moon.vfx?.code, "kit")) {
+      // Its body, halo and motes are drawn by its champion's module (vfx/lune/Moon.ts): only its height here.
+      body.position.y = 1.8;
     } else if (kind === "moon") {
       // A small pale moon with a dark side, and a halo that swells while it pulls.
       const core = new THREE.Mesh(G.sphere, basic(0xf1ecff));
@@ -1580,6 +1583,7 @@ export class CompanionView {
     if (this.kind === "moon") {
       const pulling = c.mode === "well";
       this.body.position.y = 1.8 + Math.sin(time * 3 + this.seed) * 0.12;
+      if (!this.halo) return;
       this.halo?.scale.setScalar((pulling ? 1.1 : 0.55) * (1 + Math.sin(time * (pulling ? 16 : 8)) * 0.1) + (this.flashT > 0 ? 0.2 : 0));
       if (Math.random() < dt * (pulling ? 60 : 14)) {
         // Motes falling into it.
