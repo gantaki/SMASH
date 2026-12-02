@@ -42,6 +42,8 @@ export const lune: Champion = {
       cratePush: 1,
       color: LILAC,
       sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
+      // Needles of light, dust left hanging; a spark orbits the target for each stack of light (render/vfx/lune).
+      vfx: { code: "lune_moonshard" },
     },
     secondary: withEx<ProjectileAbility>(
       {
@@ -63,6 +65,8 @@ export const lune: Champion = {
         cratePush: 16,
         color: LILAC,
         sfx: { cast: "windup_fire", fire: "nova", hit: "hook_throw" },
+        // The crest of a moon wave over a tide strip; Undertow drags it back (render/vfx/lune).
+        vfx: { code: "lune_ebb" },
       },
       {
         id: "lune.ebb.ex",
@@ -89,6 +93,8 @@ export const lune: Champion = {
       self: [{ id: "unstoppable", duration: 0.55 }],
       color: LILAC,
       sfx: { fire: "counter_stance" },
+      // A faint tide on the floor behind her, dust hanging, a bubble while unstoppable (render/vfx/lune).
+      vfx: { code: "lune_drift" },
     },
     q: {
       kind: "nova",
@@ -105,6 +111,8 @@ export const lune: Champion = {
       cratePush: 10,
       color: "#8f73ff",
       sfx: { fire: "nova" },
+      // A wall of tide rushing out, a dome of moonlight that turns shots (render/vfx/lune).
+      vfx: { code: "lune_repulse" },
     },
     e: {
       kind: "projectile",
@@ -123,6 +131,8 @@ export const lune: Champion = {
       cratePush: 2,
       color: LILAC,
       sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "hook_throw" },
+      // A soft ball with drifting wisps; the adrift float in a bubble over a halo (render/vfx/lune).
+      vfx: { code: "lune_adrift" },
     },
     companion: {
       kind: "companionCommand",
@@ -153,6 +163,8 @@ export const lune: Champion = {
       onHit: { damage: 24, knockback: { distance: 4, duration: 0.25, slamStun: 1 } },
       color: "#8f73ff",
       sfx: { cast: "ult_cast", fire: "aoe_mark", hit: "meteor_impact" },
+      // A spiral, a wall of tide closing in, a column of light; thrown out on the collapse (render/vfx/lune).
+      vfx: { code: "lune_collapse" },
     },
   },
 };
