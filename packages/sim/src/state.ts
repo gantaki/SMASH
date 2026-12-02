@@ -203,8 +203,8 @@ export interface ChampionUnit extends UnitBase {
   channel: { slot: AbilitySlot; time: number; tick: number } | null;
   /** In the air: a leap ability, or (`pad`) thrown by a jump pad, which lands without a blow. */
   leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number; pad?: boolean } | null;
-  /** A charge along the ground in progress. `hit`: it has already caught someone. */
-  dash: { slot: AbilitySlot; vx: number; vz: number; time: number; hit: boolean } | null;
+  /** A charge along the ground in progress. `hit`: it has already caught someone; `orb`: it has shoved the orb (once a charge, and that is no catch). */
+  dash: { slot: AbilitySlot; vx: number; vz: number; time: number; hit: boolean; orb?: boolean } | null;
   /** Agile ground dash that slips past champions and leaves a trail of hazard zones. */
   /** `carried`: it has been carried on through its caster's companion's well already (ScurryAbility.companionCarry). */
   scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number; carried?: boolean } | null;

@@ -15,7 +15,7 @@ import {
   type BotDifficultyConfig,
   type CompanionDef,
 } from "@smash/content";
-import { abilityOf, canAct, castChargeShare, chargeOf, chargedLength, companionPushOf, isReady, kitAbility } from "./abilities.ts";
+import { abilityOf, canAct, castChargeShare, castTimeLeft, chargeOf, chargedLength, companionPushOf, isReady, kitAbility } from "./abilities.ts";
 import { breakable, shoveDistance } from "./combat.ts";
 import { shoveOutcome } from "./preview.ts";
 import { abilityBlocked, blocked, hasStatus, statusTime } from "./status.ts";
@@ -478,7 +478,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     // A swing from arm's length is the best of it: the answer lands whole, and the swinger is still there for the next one.
     const eager = enemyAbility?.kind === "cone" ? 1.4 : 0.45;
     if (bristleSlot && acting && first && enemyAbility && !fromBelow && inReach && rng.next() < D.dodge * eager) return press(bristleSlot, p, bristleEx);
-    if (counterSlot && acting && threatening && p.cast.time < 0.2 && rng.next() < D.dodge * 0.4) return press(counterSlot, p);
+    if (counterSlot && acting && threatening && castTimeLeft(p) < 0.2 && rng.next() < D.dodge * 0.4) return press(counterSlot, p);
     // A heavy shot is being wound up from a distance: put a wall in its way.
     const wallSlot = findSlot(b, (a) => a.kind === "wall") ?? wellSlot;
     const heavyShot = enemyAbility?.kind === "projectile" && p.cast.slot !== "primary";
@@ -486,7 +486,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     // A shove, a charge or a hook is coming: float through it.
     const moves =
       enemyAbility?.kind === "dash" || (enemyAbility && "onHit" in enemyAbility && (enemyAbility.onHit.knockback || enemyAbility.onHit.pull));
-    if (hoverSlot && acting && moves && !blocked(b, "mobility") && d < 12 && p.cast.time < 0.2 && rng.next() < D.dodge * 0.5) return press(hoverSlot, p);
+    if (hoverSlot && acting && moves && !blocked(b, "mobility") && d < 12 && castTimeLeft(p) < 0.2 && rng.next() < D.dodge * 0.5) return press(hoverSlot, p);
   } else ai.castSeen = false;
   // A channel grinding away next to the bot: every tick of it into the quills is answered.
   if (bristleSlot && acting && p.channel && d < 4 && rng.next() < D.dodge * dt * 8) return press(bristleSlot, p);
@@ -603,7 +603,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     if (a?.kind === "dash") {
       // Keep the charge on the enemy as they move, the same length as it was planned.
       const len = Math.max(a.minRange, Math.min(a.maxRange, Math.hypot(b.aim.x - b.x, b.aim.z - b.z)));
-      const to = leadAim(b, ai, D, tgt, b.cast.time);
+      const to = leadAim(b, ai, D, tgt, castTimeLeft(b));
       const tl = Math.hypot(to.x - b.x, to.z - b.z) || 1;
       input.aim = targetIsEnemy ? { x: b.x + ((to.x - b.x) / tl) * len, z: b.z + ((to.z - b.z) / tl) * len } : { ...b.aim };
       return input;
@@ -622,7 +622,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       input.move = { x: 0, z: 0 };
       return input;
     }
-    const left = a ? timeToHit(a, td, 0, speedScale) + b.cast.time : 0;
+    const left = a ? timeToHit(a, td, 0, speedScale) + castTimeLeft(b) : 0;
     input.aim = leadAim(b, ai, D, tgt, left);
     // Cancel a wind-up that can no longer connect: the target walked out of a melee arc or behind a wall.
     const wasted =

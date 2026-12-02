@@ -990,7 +990,9 @@ export class ChampionView {
             this.stanceClip = a.id;
           } else if (action === held && this.stanceClip !== a.id) this.playClip(a, timed && action === timed ? timed.time : CLIP_MIN, true);
         } else {
-          const duration = u.cast ? u.cast.total / (entry.strike ?? CLIP_STRIKE) : u.leap ? u.leap.duration : "duration" in a ? a.duration : CLIP_INSTANT;
+          // A charge held to go further can wind up for as long as its full charge: the clip is fitted to the longer.
+          const windUp = u.cast ? Math.max(u.cast.total, a.kind === "dash" && a.charge ? a.charge.time : 0) : 0;
+          const duration = u.cast ? windUp / (entry.strike ?? CLIP_STRIKE) : u.leap ? u.leap.duration : "duration" in a ? a.duration : CLIP_INSTANT;
           this.playClip(a, duration);
           this.clipFor = a.id;
         }

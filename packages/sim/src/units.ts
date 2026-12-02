@@ -106,16 +106,19 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
       if ((t !== "orb" && t.kind === "champion" && t.leap) || Math.hypot(pos.x - u.x, pos.z - u.z) >= u.radius + pos.radius + DASH_PAD) continue;
+      // Carried at the charge's own speed to where it ends, and a little further.
+      const left = Math.max(0, D.time);
+      const carry = speed * left + a.carry.beyond;
+      if (t === "orb") {
+        // The orb is sent sliding as far, once; it is no catch: the charge goes on for the first body in its way.
+        if (!D.orb && applyOnHit(ctx, t, a.onHit, u, u.x - dx, u.z - dz)) shoveOrb(ctx, dx, dz, carry * rules.orbPush.distanceFactor, u);
+        D.orb = true;
+        continue;
+      }
       D.hit = true;
       if (applyOnHit(ctx, t, a.onHit, u, u.x - dx, u.z - dz)) {
-        // Carried at the charge's own speed to where it ends, and a little further (the orb is sent sliding as far).
-        const left = Math.max(0, D.time);
-        const carry = speed * left + a.carry.beyond;
-        if (t === "orb") shoveOrb(ctx, dx, dz, carry * rules.orbPush.distanceFactor, u);
-        else {
-          knock(ctx, t, dx, dz, carry, left + a.carry.beyond / speed, u, a.carry.slamStun, a.carry.slamDamage, true);
-          ctx.events.push({ t: "dashHit", unit: u.id, target: t.id, abilityId: a.id });
-        }
+        knock(ctx, t, dx, dz, carry, left + a.carry.beyond / speed, u, a.carry.slamStun, a.carry.slamDamage, true);
+        ctx.events.push({ t: "dashHit", unit: u.id, target: t.id, abilityId: a.id });
       }
       break;
     }
@@ -382,7 +385,8 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     // Held to charge (ChargeSpec): the hold grows while the key is down; the wind-up goes on while it does, to the
     // full charge, and it is over once both are.
     const spec = c.charge ? chargeOf(abilityOf(u, c.slot)!) : undefined;
-    const time = spec ? spec.time * state.tuning.castTime : 0;
+    // (Not scaled by the range's wind-up slider: at 0% every tap would go its whole length.)
+    const time = spec?.time ?? 0;
     const charging = !!c.charge && holdCharge(c.charge, u.held.includes(c.slot), time, dt);
     if (c.time <= 0 && !charging) {
       const slot = c.slot;

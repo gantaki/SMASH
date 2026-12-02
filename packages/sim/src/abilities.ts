@@ -717,7 +717,19 @@ export function castChargeShare(state: MatchState, u: ChampionUnit): number {
   const c = u.cast;
   const a = c ? abilityOf(u, c.slot) : undefined;
   const spec = a ? chargeOf(a) : undefined;
-  return c?.charge && spec ? chargeShareOf(c.charge, spec.time * state.tuning.castTime) : 1;
+  return c?.charge && spec ? chargeShareOf(c.charge, spec.time) : 1;
+}
+
+/**
+ * Seconds until a wind-up fires, as far as anyone can tell now: its time left, and for a charge still held, at least
+ * what is left of its full charge (it may be let go sooner). `cast.time` alone runs below 0 while a charge is held.
+ */
+export function castTimeLeft(u: ChampionUnit): number {
+  const c = u.cast;
+  if (!c) return 0;
+  const a = c.charge && !c.charge.released ? abilityOf(u, c.slot) : undefined;
+  const spec = a ? chargeOf(a) : undefined;
+  return Math.max(0, c.time, spec && c.charge ? spec.time - c.charge.held : 0);
 }
 
 /**

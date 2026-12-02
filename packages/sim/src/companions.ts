@@ -380,7 +380,7 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
   if (hold && def.command.kind === "roll" && def.command.charge) {
     const spec = def.command;
     const owner = championById(ctx.state, c.owner);
-    const time = spec.charge!.time * ctx.state.tuning.castTime;
+    const time = spec.charge!.time;
     const charging = holdCharge(hold, !!owner?.held.includes("companion"), time, ctx.dt);
     if (owner) {
       const dx = owner.aim.x - c.x;

@@ -120,3 +120,31 @@ describe("the Hoglet launched by Tumble", () => {
   it("shoves the orb", () => expect(moves("quill", null, false, "orb", launched)).toBe(true));
   it("shoves a crate", () => expect(moves("quill", null, false, "crate", launched)).toBe(true));
 });
+
+describe("a charge that shoves the orb on its way", () => {
+  it("still catches the enemy behind it: the orb is no catch", () => {
+    const state = createMatch({ seed: 5, mode: "duel", players: [{ champion: "cairn", controller: "human" }, { champion: "pyra", controller: "human" }] });
+    const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
+    const events: SimEvent[] = [];
+    const run = (seconds: number) => {
+      for (let i = 0; i < Math.round(seconds / TICK_DT); i++) {
+        events.push(...step(state, inputs));
+        inputs[0].press = [];
+      }
+    };
+    run(rules.countdown + TICK_DT);
+    const me = championOfTeam(state, 0);
+    const foe = championOfTeam(state, 1);
+    state.obstacles = [];
+    for (const u of state.units) if (u.kind === "companion") Object.assign(u, { dead: true, respawn: 1e9 });
+    Object.assign(me, { x: 0, z: 6, face: Math.PI });
+    // The orb a little to the side of the charge's line, so the charge grazes it and runs on; the enemy straight ahead.
+    Object.assign(state.orb, { alive: true, x: 0.9, z: 4, vx: 0, vz: 0, hp: 1e6, maxHp: 1e6, nextAt: 1e9 });
+    Object.assign(foe, { x: 0, z: 1.5 });
+    events.length = 0;
+    inputs[0] = { ...emptyInput(), press: ["mobility"], aim: { x: 0, z: -6 }, held: ["mobility"] };
+    run(2);
+    expect(events.some((e) => e.t === "orbShove")).toBe(true);
+    expect(events.filter((e) => e.t === "dashHit")).toHaveLength(1);
+  });
+});

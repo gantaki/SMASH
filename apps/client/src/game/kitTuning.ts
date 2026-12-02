@@ -8,6 +8,7 @@
 // and never sees it.
 
 import { ABILITY_SLOTS, getChampion, playableChampions, type AbilitySlot } from "@smash/content";
+import { KEY_LABELS } from "../ui/icons.ts";
 
 /** Changed numbers: champion id → path in its data ("abilities.primary.onHit.damage") → the value to play with. */
 export type KitPatch = Record<string, Record<string, number>>;
@@ -96,7 +97,7 @@ function aliasesOf(c: unknown): Map<string, string> {
   return out;
 }
 
-const SLOT_KEYS: Record<AbilitySlot, string> = { primary: "LMB", secondary: "RMB", mobility: "Space", q: "Q", e: "E", companion: "R", ultimate: "X" };
+const SLOT_KEYS: Record<AbilitySlot, string> = KEY_LABELS as Record<AbilitySlot, string>;
 
 /** Each champion's numbers as loaded, before any patch: what a restore writes back. */
 const pristine = new Map<string, Map<string, number>>();

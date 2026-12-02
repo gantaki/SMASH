@@ -983,7 +983,8 @@ export class Fx {
       if (push && winding) {
         v.group.rotation.y = Math.atan2(push.nx, push.nz);
         v.stretch.scale.z = Math.max(0.01, push.distance);
-        v.fill.scale.z = Math.max(0.01, 1 - winding.cast!.time / winding.cast!.total);
+        // (Clamped: a charged wind-up runs on past its time while its key is held.)
+        v.fill.scale.z = Math.max(0.01, Math.min(1, winding.cast!.total > 0 ? 1 - winding.cast!.time / winding.cast!.total : 1));
       } else if (cmd.kind === "roll") {
         v.group.rotation.y = Math.atan2(c.rollX, c.rollZ);
         v.stretch.scale.z = Math.max(0.01, c.travel);
