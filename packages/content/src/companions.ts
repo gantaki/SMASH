@@ -181,6 +181,8 @@ export const hoglet: CompanionDef = {
   },
   spiked: true,
   color: "#c9b48a",
+  // Its light (the dust it runs in, the ring it lies on as cover, its echo) is drawn by Quill's module.
+  vfx: { code: "quill_hoglet" },
 };
 
 /**
