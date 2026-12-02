@@ -17,7 +17,8 @@ export const pyra: Champion = {
   color: FIRE,
   particles: ["#ff9e33", "#cc2405"],
   companion: wisp,
-  bot: { style: "ranged", keepRange: { min: 7, max: 11 } },
+  // Inside the Fire Bolt's 11 m, so her bolts land rather than fade at the target.
+  bot: { style: "ranged", keepRange: { min: 6, max: 9.5 } },
   abilities: {
     primary: {
       kind: "projectile",
@@ -146,7 +147,7 @@ export const pyra: Champion = {
       kind: "companionCommand",
       id: "pyra.wisp",
       name: "Wisp",
-      description: "Companion. Flies to the point (up to {11 m}) and holds it for {6 s}, shooting sparks at enemies within {9 m}: {4 damage} every {0.8 s}.",
+      description: "Companion. Flies to the point (up to {11 m}) and holds it for {6 s}, shooting sparks at enemies within {6 m}: {4 damage} every {0.8 s}.",
       icon: "wisp",
       cooldown: 11,
       energyCost: 25,

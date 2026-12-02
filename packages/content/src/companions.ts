@@ -22,7 +22,8 @@ export const wisp: CompanionDef = {
       cratePush: 1,
     },
   },
-  command: { kind: "sentry", maxRange: 11, duration: 6, interval: 0.8, range: 9 },
+  // It looks as far as its sparks fly.
+  command: { kind: "sentry", maxRange: 11, duration: 6, interval: 0.8, range: 6 },
   // Sent through her Firewall: a spark every 0.7 s instead of 0.8, harder and faster (5 → 7.1 damage a second).
   charged: {
     interval: 0.7,
@@ -56,8 +57,9 @@ export const hound: CompanionDef = {
     kind: "pounce",
     maxRange: 11,
     // It has the scent: whoever it pinned is seen through fog and steam for as long as it would go on biting.
-    onHit: { damage: 8, status: [{ id: "root", duration: 0.8 }, { id: "revealed", duration: 3 }] },
-    engageTime: 3,
+    onHit: { damage: 8, status: [{ id: "root", duration: 0.8 }, { id: "revealed", duration: 4 }] },
+    // 4 s since the command went to 12 s (it was 3 at 6 s): a summon every 12 s has to stay longer to be worth the bar.
+    engageTime: 4,
     searchRange: 5,
     searchEngageTime: 2,
   },
@@ -84,7 +86,8 @@ export const boulder: CompanionDef = {
     bounceExtra: 4,
     onHit: { damage: 14, knockback: { distance: 3, duration: 0.18 } },
     cratePush: 9,
-    coverTime: 4,
+    // 5 s since the command went to 12 s (it was 4 at 6 s): longer to knock it on, as it comes half as often.
+    coverTime: 5,
   },
   color: "#8fb86a",
 };
@@ -100,7 +103,8 @@ export const moon: CompanionDef = {
   follow: { angleDeg: 137, distance: 1.7 },
   attack: { kind: "none" },
   // Her shots inside its pull curve toward it (90° a second): round cover, at what it holds.
-  command: { kind: "well", maxRange: 11, duration: 3, radius: 5, unitPull: 2.6, cratePull: 10, bendDeg: 90 },
+  // 4 s since the command went to 12 s (it was 3 at 6 s).
+  command: { kind: "well", maxRange: 11, duration: 4, radius: 5, unitPull: 2.6, cratePull: 10, bendDeg: 90 },
   color: "#b9a4ff",
 };
 
@@ -121,9 +125,11 @@ export const kimchiJar: CompanionDef = {
     maxRange: 12,
     bounces: 2,
     bounceExtra: 4,
-    onHit: { damage: 14, knockback: { distance: 3, duration: 0.18 } },
+    // 16 damage and 5 s of cover since the command went to 12 s (14 and 4 at 6 s): the jar had less going for it than
+    // the Boulder (nothing knocks it on), and comes half as often now.
+    onHit: { damage: 16, knockback: { distance: 3, duration: 0.18 } },
     cratePush: 9,
-    coverTime: 4,
+    coverTime: 5,
     // Broken by his own Tteokbokki or by a body his side throws into it: a puddle of brine, his sauce's numbers.
     spill: {
       radius: 2.5,
@@ -207,7 +213,8 @@ export const ticker: CompanionDef = {
     acquireRadius: 3,
     fuse: 3,
     radius: 2.2,
-    onHit: { damage: 12, knockback: { distance: 3, duration: 0.2 } },
+    // 16 since the command went to 10 s (12 at 6 s): one blast is all a command buys.
+    onHit: { damage: 16, knockback: { distance: 3, duration: 0.2 } },
     structureDamage: 40,
     cratePush: 10,
     // Kicked on by the Kickback: straight ahead, faster than a walk, and it goes off on the first foe in its way.
