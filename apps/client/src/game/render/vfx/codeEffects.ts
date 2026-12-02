@@ -2,6 +2,13 @@
 // ADR 0022): the id, the hooks it draws on, and its module. An ability may name a code effect beside its Spine ids (a
 // hybrid) or alone. The older code effects (Meteor, Firewall, Lune's and Gochu's ultimates) are still chosen by kind in Fx.ts.
 
+import { GOCHU_CODES } from "./gochu/codes.ts";
+import { GRAKK_CODES } from "./grakk/codes.ts";
+import { HUSH_CODES } from "./hush/codes.ts";
+import { LUNE_CODES } from "./lune/codes.ts";
+import { QUILL_CODES } from "./quill/codes.ts";
+import { TALLY_CODES } from "./tally/codes.ts";
+
 /**
  * Where a code effect is drawn. `cast`: a champion winding the ability up. `flight` and `hit`: its projectile in the
  * air and where it lands. `blink`: the jump. `nova`: a blast around a point (the ability's own, or the blast a blink
@@ -10,10 +17,19 @@
  * goes. `dash`: every frame of a charge and its catch. `brace`: every frame of a brace and its burst. `fault`: a fault
  * line's shock and the furrow it leaves (in place of the furrow's model). `ring`: a ring of walls rising, the ground
  * inside while it stands, a slam inside. `roll`: a companion's roll command (called out, rolling, a bounce, curling up).
+ * `kit`: drawn by its champion's module (kits.ts): every event and frame of the ability, the events it claims in place
+ * of the view's plain particles. List `flight` beside it for a projectile whose head the module draws (no core).
  */
-export type CodeHook = "cast" | "flight" | "hit" | "blink" | "nova" | "shield" | "companion" | "smash" | "wall" | "dash" | "brace" | "fault" | "ring" | "roll";
+export type CodeHook = "cast" | "flight" | "hit" | "blink" | "nova" | "shield" | "companion" | "smash" | "wall" | "dash" | "brace" | "fault" | "ring" | "roll" | "kit";
 
 export const CODE_VFX = {
+  // The champions with a module of their own (kits.ts) list theirs beside it.
+  ...GRAKK_CODES,
+  ...LUNE_CODES,
+  ...GOCHU_CODES,
+  ...QUILL_CODES,
+  ...TALLY_CODES,
+  ...HUSH_CODES,
   /** Three ribbons of fire braided along the jump; Flash Fire's blast is a ring of flames (BlinkTrail.ts, light.ts). */
   pyra_blink: { on: ["blink", "nova"], module: "BlinkTrail.ts" },
   /** A small ball of fire with a ribbon of flame behind it (FireShots.ts). */

@@ -29,6 +29,8 @@ function makes(a: Ability, hook: CodeHook): boolean {
       return a.kind === "faultLine";
     case "ring":
       return a.kind === "ring";
+    case "kit":
+      return true;
     case "companion":
     case "roll":
       return false;
@@ -37,7 +39,7 @@ function makes(a: Ability, hook: CodeHook): boolean {
 
 /** Whether companion `c` has what a code effect's hook is drawn on: its body (every companion has one), a roll command. */
 function petMakes(c: CompanionDef, hook: CodeHook): boolean {
-  return hook === "companion" || (hook === "roll" && c.command.kind === "roll");
+  return hook === "companion" || hook === "kit" || (hook === "roll" && c.command.kind === "roll");
 }
 
 describe("code effects", () => {

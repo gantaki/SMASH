@@ -84,6 +84,17 @@ export class GameView {
   private readonly scene = new THREE.Scene();
   /** The effects' warm-up (vfx/warm.ts): never drawn, kept so their shader programs stay compiled. */
   private warm: THREE.Object3D | null = null;
+  /** `fx` with its plain visuals (rings, discs, flashes, booms, scorches) doing nothing: for events a module claims. */
+  private get mutedFx(): Fx {
+    return (this.mutedFxCache ??= new Proxy(this.fx, {
+      get: (t, k) => {
+        if (typeof k === "string" && MUTED_FX.has(k)) return () => {};
+        const v = Reflect.get(t, k) as unknown;
+        return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+      },
+    }));
+  }
+  private mutedFxCache: Fx | null = null;
   /** Programs this view's renderer keeps for the match (keepPrograms). */
   private readonly keptPrograms = new WeakSet<object>();
   private readonly particles = new Particles();
@@ -188,7 +199,7 @@ export class GameView {
     scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.fx.group, this.particles.points);
     // Every code effect's shaders compiled in the background now, and kept for the match: a cast must not compile
     // (or recompile) a shader mid-frame (vfx/warm.ts).
-    this.warm = warmEffects(this.renderer, scene, this.camera);
+    this.warm = warmEffects(this.renderer, scene, this.camera, this.fx.warmCtx(state));
     this.overlay = new Overlay(overlayRoot, canvas, this.camera);
 
     for (const u of state.units) {
@@ -717,7 +728,7 @@ export class GameView {
   }
 
   handle(events: readonly SimEvent[], state: MatchState): void {
-    const { fx, particles: p, overlay } = this;
+    const { fx: fx0, particles: p0, overlay } = this;
     const me = championOfSlot(state, this.viewerSlot);
     const unit = (id: number) => state.units.find((u) => u.id === id);
     const teamHex = (team: 0 | 1) => (team === this.viewerTeam ? ALLY : FOE);
@@ -726,6 +737,12 @@ export class GameView {
     /** Units slammed into a wall in this batch: the sim pushes the slam right before the stun it causes. */
     const slammed = new Set<number>();
     for (const e of events) {
+      // An event a champion's module draws itself (vfx/kits.ts): the plain particles, rings and flashes below are
+      // left out for it; its sound, shake, floating text and Spine effects stay.
+      const claimed = fx0.claims(e, state);
+      fx0.kitEvent(e, state);
+      const fx = claimed ? this.mutedFx : fx0;
+      const p = claimed ? MUTED_PARTICLES : p0;
       switch (e.t) {
         case "countdown":
           this.cb.message(String(e.n), 0.7, true);
@@ -915,13 +932,13 @@ export class GameView {
           const quills = a?.kind === "groundAoe" && a.falling === "quills";
           this.shakeAt(e.x, e.z, e.falling && !quills ? 0.85 : 0.35);
           this.sound(a?.sfx?.hit, e.x, e.z);
-          if (quills) {
+          if (quills && !fx0.kitCode(a.id)) {
             // Quill Rain lands: a spray of bone splinters and a ring, no rock.
             fx.wave(e.x, e.z, e.radius, a.color, 0.3, true);
             p.emit(e.x, 0.3, e.z, { n: 26, spd: 5, up: 0.6, col: col[0], col2: rgb("#f4f0dc"), life: 0.4, size: 0.3, jit: e.radius * 0.8 });
             break;
           }
-          if (a?.kind === "groundAoe") {
+          if (a?.kind === "groundAoe" && !fx0.kitCode(a.id)) {
             // Ultimates with an effect of their own (vfx/).
             if (e.falling && !a.leaveZone) {
               fx.meteor.impact(e.id, e.x, e.z, e.radius, col);
@@ -1615,6 +1632,11 @@ export class GameView {
     }
   }
 }
+
+/** Fx's plain visuals, left out for an event a champion's module draws itself. */
+const MUTED_FX = new Set(["wave", "disc", "cone", "boom", "light", "scorch"]);
+/** Particles that drop what they are given, for an event a champion's module draws itself. */
+const MUTED_PARTICLES = { emit() {} } as unknown as Particles;
 
 /** Does this champion own the ability with the given id? */
 function abilityOwner(u: Unit, abilityId: string): boolean {

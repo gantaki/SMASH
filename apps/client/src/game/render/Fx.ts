@@ -9,6 +9,8 @@ import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx
 import { propModel } from "./characters.ts";
 import type { Particles } from "./Particles.ts";
 import { Boulder } from "./vfx/Boulder.ts";
+import { CHAMPION_FX } from "./vfx/champions.ts";
+import type { ChampionFx, FxCtx } from "./vfx/kits.ts";
 import { Colosseum } from "./vfx/Colosseum.ts";
 import { FaultLine } from "./vfx/FaultLine.ts";
 import { Maul } from "./vfx/Maul.ts";
@@ -17,6 +19,7 @@ import { Ram } from "./vfx/Ram.ts";
 import { Stoneskin } from "./vfx/Stoneskin.ts";
 import { BlinkTrail } from "./vfx/BlinkTrail.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
+import type { SimEvent } from "@smash/sim";
 import { FireShots } from "./vfx/FireShots.ts";
 import { FlameShield } from "./vfx/FlameShield.ts";
 import { Firewall } from "./vfx/Firewall.ts";
@@ -148,6 +151,10 @@ export class Fx {
   readonly stoneskin: Stoneskin;
   readonly faultLine: FaultLine;
   readonly boulder: Boulder;
+  /** The champions' modules of code effects (vfx/kits.ts, vfx/champions.ts). */
+  readonly kits: readonly ChampionFx[];
+  /** What the modules are given; refreshed every frame (`pos` interpolates as the frame's sync does). */
+  private ctx: FxCtx;
   /** Called every frame for each champion that is channelling, with where it is drawn: the view hangs the channel's own effect on it. */
   onChannel: ((unit: number, x: number, z: number, ability: ChannelAbility) => void) | null = null;
   /**
@@ -208,7 +215,50 @@ export class Fx {
     this.stoneskin = new Stoneskin(this.kit);
     this.faultLine = new FaultLine(this.kit);
     this.boulder = new Boulder(this.kit);
+    this.kits = CHAMPION_FX.map((f) => f(this.kit));
+    this.ctx = this.makeCtx(null, 0, (e) => e);
     this.group.add(this.flash, this.kit.group);
+  }
+
+  private makeCtx(state: MatchState | null, time: number, pos: (e: { id: number; x: number; z: number }) => { x: number; z: number }): FxCtx {
+    const self = this;
+    return {
+      kit: this.kit,
+      get state() {
+        return state ?? self.lastState!;
+      },
+      pos,
+      hidden: this.hidden,
+      time,
+      viewerTeam: this.viewerTeam,
+      palette: (id) => this.paletteOf(state ?? this.lastState!, id, "#ffffff"),
+    };
+  }
+
+  private lastState: MatchState | null = null;
+
+  /** Whether ability `id` is drawn by its champion's module (its `vfx.code` lists the `kit` hook). */
+  kitCode(id: string | null | undefined): boolean {
+    return !!id && codeOn(abilityById(id)?.vfx?.code, "kit");
+  }
+
+  /** Whether a champion's module draws event `e` itself: the view then leaves out its plain particles and flashes. */
+  claims(e: SimEvent, state: MatchState): boolean {
+    this.lastState = state;
+    this.ctx = this.makeCtx(state, this.kit.time, this.ctx.pos);
+    for (const k of this.kits) if (k.claims?.(e, this.ctx)) return true;
+    return false;
+  }
+
+  /** Hands event `e` to every champion's module. */
+  kitEvent(e: SimEvent, state: MatchState): void {
+    this.lastState = state;
+    for (const k of this.kits) k.event?.(e, this.ctx);
+  }
+
+  /** The context the warm-up builds the modules' effects with (vfx/warm.ts). */
+  warmCtx(state: MatchState): FxCtx {
+    return this.makeCtx(state, 0, (e) => e);
   }
 
   /** A champion's particle pair and signature colour, for its effects. */
@@ -382,7 +432,8 @@ export class Fx {
     group.add(base, fill, edge, closing);
     group.position.set(g.x, 0.03, g.z);
     this.group.add(group);
-    const look = g.falling ? (g.leaveZone ? "pot" : groundFalls(g.abilityId) === "quills" ? "quills" : "rock") : g.drag > 0 ? "pool" : undefined;
+    // An area drawn by its champion's module has no look of the older effects.
+    const look = this.kitCode(g.abilityId) ? undefined : g.falling ? (g.leaveZone ? "pot" : groundFalls(g.abilityId) === "quills" ? "quills" : "rock") : g.drag > 0 ? "pool" : undefined;
     const view: GroundView = { id: g.id, group, fill, edge, closing, look, ...this.paletteOf(state, g.owner, color) };
     return view;
   }
@@ -627,6 +678,8 @@ export class Fx {
     }
     this.kit.update(dt, time);
     this.ramen.update();
+    this.lastState = state;
+    this.ctx = this.makeCtx(state, time, pos);
     this.flashT += dt;
     this.flash.intensity = this.flashT < this.flashDur ? this.flashPeak * (1 - this.flashT / this.flashDur) ** 2 : 0;
 
@@ -648,6 +701,7 @@ export class Fx {
         v.core.update(time);
       }
       let trailed = this.onProjectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed) ?? false;
+      for (const k of this.kits) if (k.projectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed, this.ctx, dt)) trailed = true;
       if (codeOn(this.shotCode(p, state), "flight")) {
         this.fireShots.fly(p.id, q.x, 1.15, q.z, p.vx / speed, p.vz / speed, p.visual.size, !!p.visual.heavy, p.kindled, v.col, dt);
         trailed = true;
@@ -690,7 +744,7 @@ export class Fx {
       v.closing.material.opacity = 0.25 + 0.65 * k;
       // The edge pulses faster as the explosion approaches.
       v.edge.material.opacity = 0.7 + 0.3 * Math.sin(time * (8 + 26 * k));
-      if (g.drag > 0 && dt > 0 && v.look !== "pool") {
+      if (g.drag > 0 && dt > 0 && v.look !== "pool" && !this.kitCode(g.abilityId)) {
         // A whirl: streaks run from the rim to the middle, the way everything inside is being dragged.
         const col = rgb(abilityById(g.abilityId)?.color ?? "#8f73ff");
         for (let i = 0; i < 4; i++) {
@@ -730,7 +784,7 @@ export class Fx {
       v.simmer.material.opacity = (0.35 + 0.2 * Math.sin(time * 10 + z.id)) * fade;
       v.simmer.scale.setScalar(z.radius * (0.45 + 0.45 * ((time * 1.4 + z.id * 0.23) % 1)));
       // The ramen's puddle (a zone left by a ground AoE) simmers with bubbles and steam.
-      if (abilityById(z.abilityId)?.kind === "groundAoe") this.ramen.simmer(z.id, z.x, z.z, z.radius, dt, this.paletteOf(state, z.owner, z.color).col);
+      if (abilityById(z.abilityId)?.kind === "groundAoe" && !this.kitCode(z.abilityId)) this.ramen.simmer(z.id, z.x, z.z, z.radius, dt, this.paletteOf(state, z.owner, z.color).col);
       if (dt > 0 && Math.random() < dt * (z.radius * 6)) {
         const a = Math.random() * Math.PI * 2;
         const r = Math.sqrt(Math.random()) * z.radius * 0.85;
@@ -775,6 +829,7 @@ export class Fx {
           const az = u.aim.z - u.z;
           const ad = Math.hypot(ax, az);
           if (ad > 0) this.onCast?.(u.id, p.x, p.z, ax / ad, az / ad, a, k);
+          if (ad > 0) for (const m of this.kits) m.cast?.(u.id, p.x, p.z, ax / ad, az / ad, a, k, this.ctx, dt);
           // The ball in her hand is on her, hidden by the fog with her; the wind-up's telegraph is not (a danger).
           if (ad > 0 && codeOn(a.vfx?.code, "cast") && !this.hidden.has(u.id)) this.fireShots.gather(u.id, p.x, p.z, ax / ad, az / ad, k, this.paletteOf(state, u.id, a.color).col, dt);
           if (a.kind === "groundAoe" || a.kind === "ring") {
@@ -834,6 +889,7 @@ export class Fx {
           v.group.position.set(p.x, 0.035, p.z);
           v.group.rotation.y = time * 6;
           this.onChannel?.(u.id, p.x, p.z, a);
+          for (const m of this.kits) m.channel?.(u.id, p.x, p.z, a, this.ctx, dt);
         }
       }
     }
@@ -1081,6 +1137,7 @@ export class Fx {
       this.flameShield.hold(u.id, q.x, q.z, this.paletteOf(state, u.id, "#ff7a2b").col, dt);
     }
     // Code effects not drawn this frame have ended.
+    for (const k of this.kits) k.frame?.(this.ctx, dt);
     this.fireShots.endFrame();
     this.flameShield.endFrame();
   }
@@ -1102,7 +1159,7 @@ export class Fx {
     });
     this.prune(this.grounds, none);
     this.kit.clear();
-    for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen, this.raiseWall, this.ram, this.stoneskin, this.faultLine, this.boulder]) e.clear();
+    for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen, this.raiseWall, this.ram, this.stoneskin, this.faultLine, this.boulder, ...this.kits]) e.clear();
     this.prune(this.zones, none);
     this.prune(this.casts, none);
     this.prune(this.leaps, none);

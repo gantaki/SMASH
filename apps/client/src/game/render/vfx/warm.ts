@@ -34,6 +34,8 @@ import { Ramen } from "./Ramen.ts";
 import { Stoneskin } from "./Stoneskin.ts";
 import { chipMaterial, stoneBox, stoneMaterial } from "./earth.ts";
 import { WispBody } from "./Wisp.ts";
+import { CHAMPION_FX } from "./champions.ts";
+import type { FxCtx } from "./kits.ts";
 
 const COL: [RGB, RGB] = [
   [1, 0.6, 0.2],
@@ -47,7 +49,7 @@ const DT = 0.3;
 const silent = { emit() {} } as unknown as Particles;
 
 /** Builds one of each effect on a kit of its own (never drawn), and returns its root. */
-function build(): { kit: Kit; extra: THREE.Object3D[] } {
+function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
   const kit = new Kit(silent);
   const extra: THREE.Object3D[] = [];
   const quiet = (f: () => void): void => {
@@ -148,6 +150,8 @@ function build(): { kit: Kit; extra: THREE.Object3D[] } {
   quiet(() => {
     for (const m of [basic(0xffffff, 0.5), basic(0xffffff, 0.5, true), basic(0xffffff), flatMat(0xffffff), flatMat(0xffffff, { additive: true, map: tex().glow })]) extra.push(new THREE.Mesh(G.circle, m));
   });
+  // Every champion's module plays its own kit (kits.ts: ChampionFx.warm).
+  if (ctx) for (const f of CHAMPION_FX) quiet(() => f(kit).warm(kit, { ...ctx, kit }));
   // Smoke of both kinds (the inked puff and the soft one) share a sprite program; keep one of each map.
   quiet(() => {
     kit.puff(0, 0, 0, {});
@@ -160,8 +164,8 @@ function build(): { kit: Kit; extra: THREE.Object3D[] } {
  * Compiles every effect's shaders and uploads their textures in the background, against `scene`'s lights, and keeps
  * them alive. Returns the root to dispose with the view (dispose drops the programs with the renderer anyway).
  */
-export function warmEffects(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera): THREE.Object3D {
-  const { kit, extra } = build();
+export function warmEffects(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, ctx: FxCtx | null = null): THREE.Object3D {
+  const { kit, extra } = build(ctx);
   const root = new THREE.Group();
   root.add(kit.group, ...extra);
   // compile() skips what is not visible; nothing here is ever drawn.
