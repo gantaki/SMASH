@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { defaultTuning, isChampionId, playableChampions, type ArenaId, type BotDifficulty, type ChampionId, type Tuning } from "@smash/content";
+import { arenas, defaultTuning, isChampionId, playableChampions, type ArenaId, type BotDifficulty, type ChampionId, type Tuning } from "@smash/content";
 import { AudioEngine } from "./audio/AudioEngine.ts";
 import { MENU_MUSIC } from "./audio/manifest.ts";
 import { VoiceDirector } from "./audio/voice/VoiceDirector.ts";
 import { Game, type GameMode, type MatchSummary, type TrainingStats } from "./game/Game.ts";
 import { DEFAULT_FEEL, type ViewFeel } from "./game/render/feel.ts";
+import type { Lineup } from "./game/matchLoading.ts";
 import type { KitPatch } from "./game/kitTuning.ts";
 import { useOnlineRoom } from "./net/useOnlineRoom.ts";
 import type { ChatChannel } from "@smash/protocol";
@@ -12,11 +13,23 @@ import { Chat } from "./ui/Chat.tsx";
 import { appendChatLine, type ChatLine } from "./ui/chatLog.ts";
 import { EndScreen } from "./ui/EndScreen.tsx";
 import { LoadingScreen } from "./ui/LoadingScreen.tsx";
+import { MatchLoading } from "./ui/MatchLoading.tsx";
 import { Menu, type PlayMode } from "./ui/Menu.tsx";
 import { PauseMenu } from "./ui/PauseMenu.tsx";
 import { TrainingPanel } from "./ui/TrainingPanel.tsx";
 
 type Screen = "menu" | "game" | "end";
+
+/** The loading screen before a fight (ui/MatchLoading.tsx), for the match of one run. */
+interface MatchLoad {
+  run: number;
+  share: number;
+  lineup: Lineup | null;
+  begun: boolean;
+  /** Faded out: the fight is on screen. */
+  gone: boolean;
+}
+const freshLoad = (run: number): MatchLoad => ({ run, share: 0, lineup: null, begun: false, gone: false });
 
 /** How long the old demo fight keeps playing over the new one while it fades out; matches `stage-leave` in styles.css. */
 const LEAVE_MS = 650;
@@ -62,6 +75,11 @@ export function App() {
   const freeRange = useRef({ freeCooldowns: false, freeEnergy: false });
   // Bumping the run number gives the next match a fresh canvas (and WebGL context).
   const [run, setRun] = useState(0);
+  // Every match (not the demo behind the menu) starts behind its loading screen. Kept by run: a new run starts fresh.
+  const [matchLoad, setMatchLoad] = useState<MatchLoad>(() => freshLoad(-1));
+  const load = matchLoad.run === run ? matchLoad : freshLoad(run);
+  const loadOf = useCallback((r: number, change: Partial<MatchLoad>) => setMatchLoad((now) => ({ ...(now.run === r ? now : freshLoad(r)), ...change })), []);
+  const loadGone = useCallback(() => loadOf(run, { gone: true }), [loadOf, run]);
   // A champion swap is a cross-fade, not a cut: the old demo fight keeps playing on its own canvas, laid over the new
   // one, until it has faded out. `leaving` is the run number of that old fight, `leavingGame` the game still driving it.
   const [leaving, setLeaving] = useState<number | null>(null);
@@ -105,15 +123,22 @@ export function App() {
     setLeaving(null);
   }, []);
 
-  // Browsers only allow audio after a user gesture: start loading sounds on the first click anywhere.
+  // Browsers only allow audio after a user gesture: a click or a key anywhere lets it out (the loading screen asks for
+  // one, ui/LoadingScreen.tsx). Listened for until the sound runs: a key that is no gesture to the browser (Escape)
+  // does not let it out, and the next one may.
   useEffect(() => {
-    const unlock = () => audio.unlock();
-    window.addEventListener("pointerdown", unlock, { once: true });
-    return () => window.removeEventListener("pointerdown", unlock);
+    const off = () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+    const unlock = () => (audio.audible ? off() : audio.unlock());
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    return off;
   }, [audio]);
 
-  // The menu has its own track. It starts on the first gesture (the browser holds audio until then); a match's track
-  // replaces it, and it comes back with the menu.
+  // The menu has its own track. The loading screen starts it first of all (the browser may hold it until the first
+  // gesture); a match's track replaces it, and it comes back with the menu.
   useEffect(() => {
     if (screen !== "menu") return;
     audio.playMusic(MENU_MUSIC, MENU_MUSIC);
@@ -158,7 +183,12 @@ export function App() {
       [others[i], others[j]] = [others[j]!, others[i]!];
     }
     const pick = (i: number) => others[i % Math.max(1, others.length)] ?? champion;
-    const g = new Game({
+    const r = run;
+    const canvasEl = canvas.current;
+    const overlayEl = overlay.current;
+    const hudEl = hud.current;
+    let g: Game | null = null;
+    const build = (): Game => new Game({
       mode: gameMode,
       champion,
       opponent: pick(0),
@@ -169,9 +199,9 @@ export function App() {
       kit,
       // The demo fight behind the menu shows the arena that is picked.
       arena: arenaId,
-      canvas: canvas.current,
-      overlay: overlay.current,
-      hud: hud.current,
+      canvas: canvasEl,
+      overlay: overlayEl,
+      hud: hudEl,
       audio,
       voice,
       online: active
@@ -191,7 +221,7 @@ export function App() {
       onMatchEnd: (won, score, summary) => {
         // A demo that is fading out may still finish its match: only the current one restarts the loop.
         if (gameMode === "demo") {
-          if (game.current === g) setRun((n) => n + 1);
+          if (game.current === g && g) setRun((n) => n + 1);
         }
         else {
           setResult({ won, score, summary });
@@ -200,26 +230,43 @@ export function App() {
       },
       onPause: setPaused,
       onTrainingStats: (s) => {
-        if (game.current === g) freeRange.current = { freeCooldowns: s.freeCooldowns, freeEnergy: s.freeEnergy };
+        if (game.current === g && g) freeRange.current = { freeCooldowns: s.freeCooldowns, freeEnergy: s.freeEnergy };
         setStats(s);
       },
+      onLoadProgress: (share) => loadOf(r, { share }),
+      onBegin: () => loadOf(r, { begun: true }),
     });
-    g.setPing(online.pingMs);
-    // Read before anything is applied: every command reports the new match's stats, which would overwrite it.
-    const free = freeRange.current;
-    game.current = g;
-    if (gameMode === "training") {
-      g.setTuning(tuning);
-      g.setFeel(feel);
-      if (free.freeCooldowns) g.command({ t: "toggleFreeCooldowns" });
-      if (free.freeEnergy) g.command({ t: "toggleFreeEnergy" });
-    }
-    // Handle for Playwright smoke tests and console debugging.
-    if (import.meta.env.DEV) (window as unknown as { __smash?: Game }).__smash = g;
+    const setUp = (): void => {
+      const made = build();
+      g = made;
+      made.setPing(online.pingMs);
+      // Read before anything is applied: every command reports the new match's stats, which would overwrite it.
+      const free = freeRange.current;
+      game.current = made;
+      if (gameMode === "training") {
+        made.setTuning(tuning);
+        made.setFeel(feel);
+        if (free.freeCooldowns) made.command({ t: "toggleFreeCooldowns" });
+        if (free.freeEnergy) made.command({ t: "toggleFreeEnergy" });
+      }
+      if (gameMode !== "demo") loadOf(r, { lineup: made.lineup });
+      // Handle for Playwright smoke tests and console debugging.
+      if (import.meta.env.DEV) (window as unknown as { __smash?: Game }).__smash = made;
+    };
+    // The demo starts at once. A match is built once its loading screen is on screen: building it (the warm-ups
+    // start there) holds the page for a moment, and the screen should already show by then.
+    let frame = 0;
+    let later = 0;
+    if (gameMode === "demo") setUp();
+    else frame = requestAnimationFrame(() => (later = window.setTimeout(setUp, 0)));
     return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(later);
+      const made = g as Game | null;
+      if (!made) return;
       if (handOver.current) handOver.current = false;
-      else g.dispose();
-      if (game.current === g) game.current = null;
+      else made.dispose();
+      if (game.current === made) game.current = null;
     };
     // The match is rebuilt only when a new run starts; menu selections apply to the next run.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -308,9 +355,22 @@ export function App() {
       {leaving !== null && <div key={`ov-${leaving}`} className="ov leaving" />}
       <div ref={hud} className="hud" hidden={!inGame || screen === "end"} />
 
-      {screen !== "menu" && <Chat lines={chat} enabled={!paused && !(isOnlineMatch && opponentLeft)} onSend={sendChat} />}
+      {screen !== "menu" && load.gone && <Chat lines={chat} enabled={!paused && !(isOnlineMatch && opponentLeft)} onSend={sendChat} />}
 
-      {loading && <LoadingScreen champion={champion} onDone={endLoading} />}
+      {loading && <LoadingScreen champion={champion} audio={audio} onDone={endLoading} />}
+
+      {screen === "game" && !load.gone && !(isOnlineMatch && opponentLeft) && (
+        <MatchLoading
+          key={run}
+          lineup={load.lineup}
+          arena={arenas[isOnlineMatch && online.activeMatch ? online.activeMatch.arena : arenaId].name}
+          mode={isOnlineMatch ? (coop ? "Online · 2v2 against bots" : "Online duel") : mode === "training" ? "Training range" : mode === "duel2" ? "2v2" : "Duel"}
+          share={load.share}
+          begun={load.begun}
+          waitingFor={isOnlineMatch ? (coop ? "team-mate" : "opponent") : null}
+          onGone={loadGone}
+        />
+      )}
 
       {screen === "menu" && (
         <Menu
@@ -328,7 +388,7 @@ export function App() {
         />
       )}
 
-      {screen === "game" && mode === "training" && !isOnlineMatch && !paused && (
+      {screen === "game" && load.gone && mode === "training" && !isOnlineMatch && !paused && (
         <TrainingPanel
           champion={champion}
           stats={stats}

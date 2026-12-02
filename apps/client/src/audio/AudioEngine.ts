@@ -1,7 +1,8 @@
 // Small Web Audio sample player. Presentation only: the game loop calls play() and never waits on it.
 // Routing: source → per-play gain (→ optional stereo panner) → bus gain ("sfx", "cue" or "voice") → master gain
 // → compressor (gentle limiter) → destination. A cue with `duck` lowers the "sfx" bus while it rings.
-// The sounds of manifest.ts load on the first gesture; a set registered later (a champion's voice pack) loads when asked for.
+// The sounds of manifest.ts load as soon as the context exists (`prime` on the loading screen, or the first gesture);
+// a set registered later (a champion's voice pack) loads when asked for.
 // Music streams from an <audio> element: element → fade gain → dim gain (pause, kill cam) → duck gain → master.
 
 import { MUSIC, MUSIC_MIX, SOUNDS, SOUND_IDS, type SoundBus, type SoundDef } from "./manifest.ts";
@@ -83,42 +84,93 @@ export class AudioEngine {
     return this.volume;
   }
 
-  /** Call from a user gesture (click / key press). Safe to call repeatedly. */
-  unlock(): void {
+  /**
+   * Starts the audio as early as the browser allows, before any gesture: the context is made (suspended, unless the
+   * browser lets this page play sound on its own), the sounds start loading and decoding, and the track asked for
+   * starts buffering. `audible` says whether it can be heard yet; the first gesture (`unlock`) makes it so.
+   */
+  prime(): void {
     if (this.disposed) return;
     try {
-      if (!this.ctx) {
-        const Ctor =
-          window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-        if (!Ctor) return;
-        const ctx = new Ctor();
-        const master = ctx.createGain();
-        const limiter = ctx.createDynamicsCompressor();
-        limiter.threshold.value = -10;
-        limiter.knee.value = 8;
-        limiter.ratio.value = 6;
-        limiter.attack.value = 0.003;
-        limiter.release.value = 0.12;
-        master.connect(limiter);
-        limiter.connect(ctx.destination);
-        const sfx = ctx.createGain();
-        const cue = ctx.createGain();
-        const voice = ctx.createGain();
-        sfx.connect(master);
-        cue.connect(master);
-        voice.connect(master);
-        this.buses = { sfx, cue, voice };
-        this.ctx = ctx;
-        this.master = master;
-        this.limiter = limiter;
-        this.applyMaster();
-      }
-      if (this.ctx.state === "suspended") void this.ctx.resume().catch(() => undefined);
+      this.ensureContext();
+      if (this.ctx?.state === "suspended") void this.ctx.resume().catch(() => undefined);
       if (this.wantMusic && this.music?.id !== this.wantMusic) this.startMusic(this.wantMusic);
       void this.load([...this.wanted]);
     } catch {
       // No audio on this device: stay silent.
     }
+  }
+
+  /** Whether sound reaches the speakers now: the context runs (the browser has let it, on a gesture or on its own). */
+  get audible(): boolean {
+    return this.ctx?.state === "running";
+  }
+
+  /** Resolves once every sound asked for so far has loaded (or failed). */
+  settled(): Promise<void> {
+    return Promise.all(this.loads.values()).then(() => undefined);
+  }
+
+  /**
+   * Resolves once the current track has enough buffered to play through (or failed, or there is none). Bounded by
+   * the caller: a browser may buffer an unplayed track lazily.
+   */
+  musicReady(): Promise<void> {
+    const el = this.music?.el;
+    if (!el || el.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => {
+        el.removeEventListener("canplaythrough", done);
+        el.removeEventListener("error", done);
+        resolve();
+      };
+      el.addEventListener("canplaythrough", done);
+      el.addEventListener("error", done);
+    });
+  }
+
+  /** Call from a user gesture (click / key press). Safe to call repeatedly. */
+  unlock(): void {
+    if (this.disposed) return;
+    try {
+      this.ensureContext();
+      if (!this.ctx) return;
+      if (this.ctx.state === "suspended") void this.ctx.resume().catch(() => undefined);
+      if (this.wantMusic && this.music?.id !== this.wantMusic) this.startMusic(this.wantMusic);
+      // A track started before the gesture was refused by the browser: it plays now.
+      else if (this.music?.el.paused) void this.music.el.play().catch(() => undefined);
+      void this.load([...this.wanted]);
+    } catch {
+      // No audio on this device: stay silent.
+    }
+  }
+
+  /** Makes the context and its buses once. Without a gesture the browser may keep it suspended. */
+  private ensureContext(): void {
+    if (this.ctx || this.disposed) return;
+    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctor) return;
+    const ctx = new Ctor();
+    const master = ctx.createGain();
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -10;
+    limiter.knee.value = 8;
+    limiter.ratio.value = 6;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.12;
+    master.connect(limiter);
+    limiter.connect(ctx.destination);
+    const sfx = ctx.createGain();
+    const cue = ctx.createGain();
+    const voice = ctx.createGain();
+    sfx.connect(master);
+    cue.connect(master);
+    voice.connect(master);
+    this.buses = { sfx, cue, voice };
+    this.ctx = ctx;
+    this.master = master;
+    this.limiter = limiter;
+    this.applyMaster();
   }
 
   /** Adds sounds to the ones that can be played (a champion's voice pack). Their files load when `load` asks for them. */
@@ -127,8 +179,8 @@ export class AudioEngine {
   }
 
   /**
-   * Fetches and decodes these sounds, each once. Before the first gesture there is nothing to decode with: they are
-   * remembered and load on `unlock`. Resolves when the ones that could be started are in (or have failed).
+   * Fetches and decodes these sounds, each once. Before the context exists (`prime` or the first gesture) there is
+   * nothing to decode with: they are remembered and load then. Resolves when the ones that could be started are in (or have failed).
    */
   load(ids: readonly string[]): Promise<void> {
     for (const id of ids) if (this.defs.has(id)) this.wanted.add(id);
@@ -213,7 +265,7 @@ export class AudioEngine {
     }
   }
 
-  /** Starts a looping track (or keeps it if it already plays). Before unlock, it starts on the first gesture. */
+  /** Starts a looping track (or keeps it if it already plays). Before the context exists, it starts with it (`prime`, `unlock`). */
   playMusic(id: string | null, owner: unknown = null): void {
     this.musicOwner = owner;
     this.wantMusic = id && MUSIC[id] ? id : null;

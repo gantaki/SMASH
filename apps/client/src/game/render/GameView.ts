@@ -10,6 +10,7 @@ import {
   visibleTo,
   hasStatus,
   championOfSlot,
+  champions,
   kitAbility,
   teamOfSlot,
   obstaclePenetration,
@@ -44,6 +45,7 @@ import { keepPrograms, warmEffects, warmHidden } from "./vfx/warm.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
 import { charactersLoaded, preloadCharacters } from "./characters.ts";
+import { loadsSettled } from "./loadTracker.ts";
 import { settings } from "../../settings/settings.ts";
 import { lookOf } from "./arenaLook.ts";
 import { Bloom } from "./post/Bloom.ts";
@@ -115,6 +117,15 @@ export class GameView {
   private readonly keptPrograms = new WeakSet<object>();
   /** The scene's hidden objects are to be warmed after the next frame (warmHidden). */
   private hiddenWarm = true;
+  /** Shader compiles started for this match (the warm-ups): the loading screen before a fight waits for them all. */
+  private readonly compiling: Promise<unknown>[] = [];
+  /** The Spine sheets loaded and warmed (or failed). */
+  private readonly spineReady: Promise<unknown>;
+  /** The glTF models loaded and swapped in for the placeholders (or failed). */
+  private readonly modelsReady: Promise<void>;
+  /** Frames drawn so far, and who waits for the next one. */
+  private framesDrawn = 0;
+  private frameWaiters: (() => void)[] = [];
   private readonly particles = new Particles();
   private readonly world: World;
   private readonly fx: Fx;
@@ -180,7 +191,8 @@ export class GameView {
   /** Playback rate for positional sounds (lowered during the kill cam's slow motion). */
   private soundRate = 1;
   /** The champions' voice lines (audio/voice/); none behind the menu. */
-  private readonly voice: MatchVoice | null;
+  private voice: MatchVoice | null = null;
+  private readonly voiceDirector: VoiceDirector | null;
   private readonly viewerTeam: 0 | 1;
 
   constructor(
@@ -236,7 +248,9 @@ export class GameView {
     scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.fx.group, this.particles.points);
     // Every code effect's shaders compiled in the background now, and kept for the match: a cast must not compile
     // (or recompile) a shader mid-frame (vfx/warm.ts).
-    this.warm = warmEffects(this.renderer, scene, this.camera, this.fx.warmCtx(state));
+    const warm = warmEffects(this.renderer, scene, this.camera, this.fx.warmCtx(state));
+    this.warm = warm.root;
+    this.compiling.push(warm.compiled);
     this.overlay = new Overlay(overlayRoot, canvas, this.camera);
 
     for (const u of state.units) {
@@ -252,7 +266,7 @@ export class GameView {
     }
     // A match that starts before the glTF models arrive (the first one after the page loads, or the menu's demo)
     // shows the placeholders; they are swapped for the models as soon as the models are in.
-    if (!charactersLoaded()) void preloadCharacters().then(() => this.swapInModels());
+    this.modelsReady = charactersLoaded() ? Promise.resolve() : preloadCharacters().then(() => this.swapInModels());
     this.warmCompanions();
 
     const rr = new THREE.Mesh(G.ring, basic(ALLY, 0.85));
@@ -273,11 +287,11 @@ export class GameView {
       this.flights.set(p.id, { hit: vfx.hit, dx, dz, size: p.visual.size });
       return this.spine.hold(vfx.loop, p.id, this.camera, x, z, dx, dz, coreScale(vfx.loop, p.visual.size));
     };
-    this.spine
+    this.spineReady = this.spine
       .load()
       .catch((err) => console.warn("Spine effects failed to load; falling back to particles", err))
       // What loaded compiles and uploads now, not on the first effect played.
-      .finally(() => !this.disposed && this.spine.warm(this.renderer, this.camera, scene));
+      .then(() => (this.disposed ? undefined : this.spine.warm(this.renderer, this.camera, scene)));
 
     this.renderer.info.autoReset = false;
     this.applySettings();
@@ -289,16 +303,57 @@ export class GameView {
     const me = championOfSlot(state, viewerSlot);
     this.camTarget.x = me.x;
     this.camTarget.z = me.z + (viewerTeam === 0 ? -3 : 3);
-    this.voice = voice && audio ? new MatchVoice(
-          voice,
-          state,
-          viewerSlot,
-          (x, z) => this.placeSound(x, z),
-          (s, id) => {
-            const u = s.units.find((o) => o.id === id);
-            return !!u && this.unseen(s, u);
-          },
-        ) : null;
+    // The champions' lines load with the match; they are spoken from `begin`, when the fight starts.
+    this.voiceDirector = voice && audio ? voice : null;
+    this.voiceDirector?.preload([...new Set(champions(state).map((u) => u.champion))]);
+  }
+
+  /**
+   * Gets everything the fight can show ready before it starts (docs/PERFORMANCE.md §1): the champions' models in
+   * place of their placeholders, the Spine sheets, every texture three.js is fetching, each warm-up's shaders
+   * compiled, and a last pass over the whole scene (hidden things included) once all of that is in. Draw frames
+   * meanwhile (`render`): the first frames build what the fight shows from the start. `onProgress` gets 0..1.
+   */
+  async prepare(onProgress: (share: number) => void = () => {}): Promise<void> {
+    const steps: Promise<unknown>[] = [this.modelsReady, this.spineReady, loadsSettled(), this.nextFrames(2), Promise.all(this.compiling)];
+    const total = steps.length + 2;
+    let done = 0;
+    const tick = () => onProgress(Math.min(1, ++done / total));
+    await Promise.all(steps.map((p) => p.then(tick)));
+    // What came in meanwhile (a model, a picture) may have started loading more, and its views compile too.
+    await loadsSettled();
+    await Promise.all(this.compiling);
+    tick();
+    if (this.disposed) return;
+    // The whole scene once more, with everything in: every program and every texture the fight starts with.
+    this.hiddenWarm = false;
+    await warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms);
+    await this.nextFrames(1);
+    tick();
+  }
+
+  /** The fight starts: the champions speak from now on. */
+  begin(): void {
+    if (this.voice || !this.voiceDirector || this.disposed) return;
+    this.voice = new MatchVoice(
+      this.voiceDirector,
+      this.latest,
+      this.viewerSlot,
+      (x, z) => this.placeSound(x, z),
+      (s, id) => {
+        const u = s.units.find((o) => o.id === id);
+        return !!u && this.unseen(s, u);
+      },
+    );
+  }
+
+  /** Resolves after `n` more frames are drawn. */
+  private nextFrames(n: number): Promise<void> {
+    const until = this.framesDrawn + n;
+    return new Promise((resolve) => {
+      const wait = () => (this.disposed || this.framesDrawn >= until ? resolve() : this.frameWaiters.push(wait));
+      wait();
+    });
   }
 
   /** Builds and adds the view of a champion or companion (its model, or the placeholder while models load). */
@@ -313,7 +368,7 @@ export class GameView {
       // Its see-through (veiled) look is another program for each of its materials: compiled and kept now, not the
       // first time it is veiled in the fight (docs/PERFORMANCE.md §1).
       view.setVeil("ghost");
-      this.renderer.compileAsync(view.root, this.camera, this.scene).catch((e: unknown) => console.warn("[veil warm-up]", e));
+      this.compiling.push(this.renderer.compileAsync(view.root, this.camera, this.scene).catch((e: unknown) => console.warn("[veil warm-up]", e)));
       keepPrograms(this.renderer, this.keptPrograms);
       view.setVeil("none");
       return view;
@@ -363,7 +418,7 @@ export class GameView {
       const body = codeOn(def.vfx?.code, "companion") ? this.palette(u, this.latest) : undefined;
       const view = new CompanionView(stub, u.team === this.viewerTeam, def.flying, this.particles, def.id, def.command.kind === "chase" ? def.command.fuse : undefined, body);
       this.scene.add(view.root);
-      this.renderer.compileAsync(view.root, this.camera, this.scene).catch((e: unknown) => console.warn("[companion warm-up]", e));
+      this.compiling.push(this.renderer.compileAsync(view.root, this.camera, this.scene).catch((e: unknown) => console.warn("[companion warm-up]", e)));
       keepPrograms(this.renderer, this.keptPrograms);
       this.scene.remove(view.root);
       view.dispose();
@@ -372,6 +427,8 @@ export class GameView {
 
   dispose(): void {
     this.disposed = true;
+    // Whoever waits for a frame is let go: prepare() ends, and sees the view is gone.
+    for (const fn of this.frameWaiters.splice(0)) fn();
     this.unsubscribe();
     this.bloom?.dispose();
     this.perf?.dispose();
@@ -705,8 +762,12 @@ export class GameView {
     // what the scene holds hidden compiles now, not when it first shows (vfx/warm.ts).
     if (this.hiddenWarm) {
       this.hiddenWarm = false;
-      warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms);
+      this.compiling.push(warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms));
     }
+    this.framesDrawn++;
+    const waiters = this.frameWaiters;
+    this.frameWaiters = [];
+    for (const fn of waiters) fn();
   }
 
   /** Draws the frame, and what the player's settings lay over it. */

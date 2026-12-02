@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseRich } from "@smash/content";
-import { LOADING_MAX_S, LOADING_MIN_S, loadingAssets, loadingDone, loadingProgress, loadingTips } from "./loading.ts";
+import { LOADING_MAX_S, LOADING_MIN_S, loadingAssets, loadingDone, loadingNeedsGesture, loadingProgress, loadingTips } from "./loading.ts";
 import { LOGO, PORTRAITS, TILES } from "./art.ts";
 
 describe("loading screen", () => {
@@ -12,7 +12,9 @@ describe("loading screen", () => {
   it("waits for the assets between the minimum and the maximum, and never past the maximum", () => {
     expect(loadingDone(LOADING_MIN_S + 1, 9, 10)).toBe(false);
     expect(loadingDone(LOADING_MAX_S, 0, 10)).toBe(true);
-    expect(LOADING_MAX_S).toBeLessThanOrEqual(5);
+    // Long enough for the models on an ordinary line, never a wait without end.
+    expect(LOADING_MAX_S).toBeGreaterThanOrEqual(10);
+    expect(LOADING_MAX_S).toBeLessThanOrEqual(20);
   });
 
   it("fills the bar no faster than the time allows, and fills it when it goes", () => {
@@ -23,13 +25,19 @@ describe("loading screen", () => {
     expect(loadingProgress(LOADING_MAX_S, 1, 10)).toBe(1);
   });
 
-  it("loads the menu's first screen: the logo, the tiles, the first champion's portrait and the menu track", () => {
-    const { images, audio } = loadingAssets("pyra");
+  it("loads the menu's first screen: the logo, the tiles and the first champion's portrait", () => {
+    const { images } = loadingAssets("pyra");
     expect(images).toContain(LOGO);
     for (const t of Object.values(TILES)) expect(images).toContain(t);
     expect(images).toContain(PORTRAITS.pyra);
     expect(images).not.toContain(PORTRAITS.grakk);
-    expect(audio).toEqual(["/music/main_menu.ogg"]);
+  });
+
+  it("waits for a click only when the browser holds the sound back and the player wants the music", () => {
+    expect(loadingNeedsGesture(false, false, true)).toBe(true);
+    expect(loadingNeedsGesture(true, false, true)).toBe(false);
+    expect(loadingNeedsGesture(false, true, true)).toBe(false);
+    expect(loadingNeedsGesture(false, false, false)).toBe(false);
   });
 
   it("has tips that are one short line each, with every number filled in", () => {
