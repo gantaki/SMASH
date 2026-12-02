@@ -51,6 +51,7 @@ import { lookOf } from "./arenaLook.ts";
 import { Bloom } from "./post/Bloom.ts";
 import { GpuTimer } from "./post/GpuTimer.ts";
 import { PerfMeter } from "./post/PerfMeter.ts";
+import { WADE_KNEE } from "./Water.ts";
 import { World } from "./World.ts";
 import { ZOOM_CAM, keptLookPoint, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
 import { bigHitShake, CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
@@ -76,9 +77,8 @@ const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
 const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
 const WOOD: [RGB, RGB] = [rgb("#c0803f"), rgb("#593314")];
 const STONE: [RGB, RGB] = [rgb("#d9b48a"), rgb("#4a2f1c")];
-/** Wading: how fast a model steps down into the water (1/s), how far up the leg the water stands, spray a second. */
+/** Wading: how fast a model steps down into the water (1/s), spray a second (how far up the leg: WADE_KNEE, Water.ts). */
 const WADE_EASE = 12;
-const WADE_KNEE = 0.45;
 const WADE_SPRAY = 14;
 /** A unit's ring lies this far over the floor; a wading unit's is kept there, over the water. */
 const WADE_RING = 0.03;

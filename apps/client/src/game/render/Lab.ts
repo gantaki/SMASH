@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { arenas, lab, type LayoutConfig } from "@smash/content";
 import { layoutIdOf, type LayoutId, type MatchState } from "@smash/sim";
-import { G, TAU, basic } from "./gfx.ts";
+import { FLOOR_MARK_ORDER, G, TAU, basic } from "./gfx.ts";
 import { toon } from "./toon.ts";
 
 /**
@@ -66,6 +66,8 @@ export class LabView {
         swirl.position.y = 0.04;
         const arch = new THREE.Mesh(new THREE.TorusGeometry(p.radius * 0.95, 0.09, 8, 32, Math.PI), glowing(col.rim, col.rim, 0.8));
         arch.position.y = 0.02;
+        // Markings on the floor: over the fog, under the telegraphs.
+        for (const m of [rim, pool, swirl]) m.renderOrder = FLOOR_MARK_ORDER;
         g.add(rim, pool, swirl, arch);
         this.spins.push({ mesh: swirl, speed: 2.2 }, { mesh: arch, speed: 0.6 });
         set.add(g);

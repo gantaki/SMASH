@@ -20,14 +20,12 @@ import { canvasTexture } from "../gfx.ts";
 import { StaticSet, weld } from "../kit/StaticSet.ts";
 import { atlasRect, box, floorQuad, mirrored, pyramid, roofSlopes, type UvRect } from "../kit/lowpoly.ts";
 import { ENV_INK, addInk, inkMaterial, paintToon, toon } from "../toon.ts";
-import { Water } from "../Water.ts";
+import { Water, waterLevel } from "../Water.ts";
 import { addHouse, addRoofHouse, addTree, type FrontRelief, type HouseMaterials } from "./houses.ts";
 import { addGuardian } from "./statues.ts";
 
 /** How far the town goes on past each end of the arena and past its sides: further than the camera ever sees. */
 const BEYOND = 24;
-/** The canals' bed lies this far under the quay; whoever wades stands on it (the canal's `depth`) knee-deep. */
-const KNEE = 0.45;
 /** A pattern drawn in meters: one repeat of the cobbles, the masonry. */
 const COBBLE_TILE = 4;
 const MASONRY_TILE = 2.4;
@@ -126,7 +124,8 @@ export class QuayScene implements Ground {
     /** The street side of a gate's wall: where the canals end. */
     const GI = G - T;
     const bed = surfaces.canal.depth ?? 0.8;
-    const waterLevel = -(bed - KNEE);
+    // Whoever wades stands on the bed with the water up to the knee: its surface lies well under the paving (Water.ts).
+    const level = waterLevel(bed);
     const bank = bed + 0.2;
     const far = L + BEYOND;
 
@@ -135,6 +134,12 @@ export class QuayScene implements Ground {
     const atlas = toon(0xffffff, arenaTexture("quay-atlas"));
     const roof = toon(0xffffff, arenaTexture("roof-tiles", THREE.RepeatWrapping));
     const flat = paintToon();
+    // The pale stone laid into the paving (the kerbs, the gates' sills) lies in the paving's own plane, over it: it wins
+    // it by a hair of depth, as the dais does. At one height and no offset the two would flicker through each other.
+    // A constant offset only: one scaled by the slope would come to a centimeter and cover the telegraphs.
+    const kerb = toon(STONE_PALE);
+    kerb.polygonOffset = true;
+    kerb.polygonOffsetUnits = -2;
     const glass = toon(LANTERN_GLASS);
     glass.emissive.set(LANTERN_GLOW);
     glass.emissiveIntensity = 0.8;
@@ -166,14 +171,14 @@ export class QuayScene implements Ground {
     if (Y > 0) {
       // The yard is paved in rings, from the dais out to a pale kerb.
       const inner = Math.max(0.5, (R ?? 1) - 0.05);
-      const kerb = Y - 0.34;
-      const rings = new THREE.RingGeometry(inner, kerb, 72, 4);
+      const edge = Y - 0.34;
+      const rings = new THREE.RingGeometry(inner, edge, 72, 4);
       const uv = rings.getAttribute("uv");
       const pos = rings.getAttribute("position");
-      const around = Math.round((Math.PI * (inner + kerb)) / COBBLE_TILE);
+      const around = Math.round((Math.PI * (inner + edge)) / COBBLE_TILE);
       for (let i = 0; i < uv.count; i++) uv.setXY(i, ((i % 73) / 72) * around, Math.hypot(pos.getX(i), pos.getY(i)) / COBBLE_TILE);
       set.add(cobbles, rings.rotateX(-Math.PI / 2), undefined, { cast: false });
-      set.place(flat, new THREE.RingGeometry(kerb, Y, 72).rotateX(-Math.PI / 2), {}, { cast: false, color: STONE_PALE });
+      set.place(kerb, new THREE.RingGeometry(edge, Y, 72).rotateX(-Math.PI / 2), {}, { cast: false });
     }
 
     // --- The banks: masonry from the quay's edge down under the water, straight along the street and round the yard.
@@ -183,7 +188,7 @@ export class QuayScene implements Ground {
         const face = wallQuadUv(length, bank, [0, 0, length / MASONRY_TILE, bank / MASONRY_TILE]);
         set.place(masonry, face, { x: (x0 + x1) / 2, y: -bank, z: side * S, ry: side > 0 ? 0 : Math.PI }, { cast: false });
         // A kerb along the edge, flush with the paving.
-        set.place(flat, floorQuad(length, 0.4), { x: (x0 + x1) / 2, z: side * (S - 0.2) }, { cast: false, color: STONE_PALE });
+        set.place(kerb, floorQuad(length, 0.4), { x: (x0 + x1) / 2, z: side * (S - 0.2) }, { cast: false });
       }
       if (Y > S) {
         const half = Math.acos(S / Y);
@@ -302,7 +307,7 @@ export class QuayScene implements Ground {
     let hx = -GI;
     row.forEach((h, i) => {
       // The fronts do not stand in one line: each house a little further back than the wall.
-      house(i, hx + (h.width * fit) / 2, -W - h.back, h.width * fit, h.eaves, h.gable, waterLevel - 0.3);
+      house(i, hx + (h.width * fit) / 2, -W - h.back, h.width * fit, h.eaves, h.gable, level - 0.3);
       hx += h.width * fit;
     });
 
@@ -379,8 +384,8 @@ export class QuayScene implements Ground {
         // Where the canal runs out under the wall: a dark mouth at the water, framed in stone that stands proud.
         const mouth = side * (S + W) * 0.5;
         const inward = (-end * Math.PI) / 2;
-        set.place(flat, floorQuad(W - S - 0.9, 1.25).rotateX(Math.PI / 2), { x: street - end * 0.012, y: waterLevel + 0.57, z: mouth, ry: inward }, { cast: false, color: ARCH_DARK });
-        set.place(flat, box(0.3, 0.3, W - S - 0.3), { x: street - end * 0.1, y: waterLevel + 1.2, z: mouth }, { ink: true, color: STONE_PALE });
+        set.place(flat, floorQuad(W - S - 0.9, 1.25).rotateX(Math.PI / 2), { x: street - end * 0.012, y: level + 0.57, z: mouth, ry: inward }, { cast: false, color: ARCH_DARK });
+        set.place(flat, box(0.3, 0.3, W - S - 0.3), { x: street - end * 0.1, y: level + 1.2, z: mouth }, { ink: true, color: STONE_PALE });
         for (const jamb of [-1, 1]) set.place(masonry, box(0.3, bank + 1.3, 0.36, { tile: MASONRY_TILE }), { x: street - end * 0.1, y: -bank, z: mouth + jamb * ((W - S) / 2 - 0.28) }, { ink: true });
 
         // The door: hinged on the tower's street corner. Closed, it reaches the middle of the gateway; open, it has
@@ -395,7 +400,7 @@ export class QuayScene implements Ground {
         this.group.add(pivot);
       }
       // A stone sill across the gateway, flush with the street.
-      set.place(flat, floorQuad(T * 2 + 0.6, O * 2), { x: gx }, { cast: false, color: STONE_PALE });
+      set.place(kerb, floorQuad(T * 2 + 0.6, O * 2), { x: gx }, { cast: false });
     }
     for (const d of this.doors) addInk(d.pivot, doorInk, true);
 
@@ -460,7 +465,7 @@ export class QuayScene implements Ground {
       x1: GI,
       z0: -W - 1.5,
       z1: W + 0.5,
-      level: waterLevel,
+      level,
       wet: (wx, wz) => (wz <= -W ? wz > -W - 1.5 : wz >= W ? wz < W + 0.5 : surfaceAt(state, clampX(wx), wz) === surfaces.canal),
       flow: (wx, wz) => flowAt(state, clampX(wx), Math.max(-W + 0.05, Math.min(W - 0.05, wz))),
       colors: WATER,

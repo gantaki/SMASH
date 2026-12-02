@@ -3,7 +3,7 @@
 import * as THREE from "three";
 import { rules } from "@smash/content";
 import { arenaShape, wallReach, type MatchState, type Rift } from "@smash/sim";
-import { basic, discard, rgb } from "./gfx.ts";
+import { FLOOR_MARK_ORDER, basic, discard, rgb } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
 
 interface RiftView {
@@ -85,6 +85,7 @@ export class Hazards {
     this.wall.visible = false;
     this.edge = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 128).rotateX(-Math.PI / 2), basic(ZONE_COLOR, 0.95));
     this.edge.position.y = 0.05;
+    this.edge.renderOrder = FLOOR_MARK_ORDER;
     this.edge.visible = false;
     this.group.add(this.wall, this.edge);
   }
@@ -98,6 +99,8 @@ export class Hazards {
     crack.position.y = 0.03;
     const core = new THREE.Mesh(ribbon(r.points, hw * CORE_WIDTH, 0.5, r.id + 90), basic(0xffb347, 0.8, true));
     core.position.y = 0.036;
+    // Over the fog, under the telegraphs.
+    crack.renderOrder = core.renderOrder = FLOOR_MARK_ORDER;
     group.add(crack, core);
     this.group.add(group);
     const samples: { x: number; z: number }[] = [];
@@ -132,6 +135,7 @@ export class Hazards {
         if (this.outside) discard(this.group, this.outside);
         this.outside = new THREE.Mesh(new THREE.RingGeometry(r, wallReach(arenaShape(state)) + 0.2, 96).rotateX(-Math.PI / 2), basic(ZONE_COLOR, 0.2));
         this.outside.position.y = 0.045;
+        this.outside.renderOrder = FLOOR_MARK_ORDER;
         this.group.add(this.outside);
         this.outsideRadius = r;
       }

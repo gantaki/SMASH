@@ -14,7 +14,8 @@ import { buildAnvilWall, buildIceWall } from "./ArenaWalls.ts";
 import { buildIvyWall } from "./IvyWall.ts";
 import { LabView } from "./Lab.ts";
 import { OrbClock } from "./OrbClock.ts";
-import { G, ORB_DAIS, TAU, basic, canvasTexture, discard, keep, rand, rgb, type RGB } from "./gfx.ts";
+import { waterLevel } from "./Water.ts";
+import { FLOOR_MARK_ORDER, G, ORB_DAIS, TAU, basic, canvasTexture, discard, keep, rand, rgb, type RGB } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
 import { ENV_INK, addInk, inkMaterial, toon, toonFrom } from "./toon.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
@@ -61,12 +62,13 @@ const CONCRETE_CAP = 0x9b968d;
 const DARK_WOOD = 0x5c4636;
 const IRON = 0x3a302a;
 const PEDESTAL = 0x9c8a72;
+const PEDESTAL_RIM = 0x6e5c4a;
 /** A market stall's awning: how high its eaves hang, how far its ridge rises above them, how deep it is. */
 const STALL_EAVES = 1.7;
 const STALL_RISE = 0.34;
 const STALL_DEPTH = 1.7;
-/** How much of a canal's depth a crate floating in it sinks. */
-const FLOAT = 0.7;
+/** How deep a crate floating in a canal sits in its water (m): low, its top well out. */
+const CRATE_DRAFT = 0.3;
 /** A lit powder barrel's fuse: fire-coloured in every arena, whatever its braziers burn. */
 const FUSE_A = rgb("#ffb84d");
 const FUSE_B = rgb("#bf1f05");
@@ -246,14 +248,22 @@ export class World {
     // The wall's own braziers burn too (a forged wall has one on every corner).
     for (const b of this.floor.braziers) this.fires.push({ x: b.x, y: b.y, z: b.z, rate: 30, size: 0.95 });
 
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(ORB_DAIS.top, ORB_DAIS.bottom, ORB_DAIS.height, 24), toon(PEDESTAL));
-    pedestal.position.set(ORB_DAIS.x, ORB_DAIS.height / 2, ORB_DAIS.z);
-    pedestal.receiveShadow = true;
-    addInk(pedestal, ink, true);
-    const pr = new THREE.Mesh(G.ring, basic(ORB_LIGHT, 0.9));
+    // The orb's plate: a disc of stone flush with the floor, a darker rim round it, a ring of the orb's light on it.
+    // It lies in the floor's own plane and wins it by a hair of depth (as the Mill Quay's dais does, which it beats by
+    // a hair more): anything raised here would cover the telegraphs and effects drawn over the floor (0.005 m and up).
+    // Only a constant offset: one scaled by the slope (polygonOffsetFactor) comes to more than a centimeter at this
+    // camera's tilt, and would cover the telegraphs as the old raised drum did.
+    const flush = <M extends THREE.Material>(m: M, units: number): M => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: 0, polygonOffsetUnits: units });
+    const plate = new THREE.Mesh(new THREE.CircleGeometry(ORB_DAIS.radius - ORB_DAIS.rim, 48).rotateX(-Math.PI / 2), flush(toon(PEDESTAL), -4));
+    plate.receiveShadow = true;
+    const rim = new THREE.Mesh(new THREE.RingGeometry(ORB_DAIS.radius - ORB_DAIS.rim, ORB_DAIS.radius, 48).rotateX(-Math.PI / 2), flush(toon(PEDESTAL_RIM), -4));
+    rim.receiveShadow = true;
+    const pr = new THREE.Mesh(G.ring, flush(basic(ORB_LIGHT, 0.9), -8));
     pr.scale.setScalar(0.85);
-    pr.position.set(ORB_DAIS.x, ORB_DAIS.height + 0.01, ORB_DAIS.z);
-    this.pedestal.add(pedestal, pr);
+    // Over the fog, under the telegraphs (it writes no depth, so they are never hidden by it).
+    pr.renderOrder = FLOOR_MARK_ORDER;
+    this.pedestal.add(plate, rim, pr);
+    this.pedestal.position.set(ORB_DAIS.x, 0, ORB_DAIS.z);
     add(this.pedestal);
 
     // Until the model loads (or if it fails), a plain crystal stands in.
@@ -586,7 +596,8 @@ export class World {
         if (!v.group.visible) continue;
         const p = pos(o);
         // In a canal it floats, low in the water.
-        v.group.position.set(p.x, -(surfaceAt(state, p.x, p.z).depth ?? 0) * FLOAT, p.z);
+        const depth = surfaceAt(state, p.x, p.z).depth ?? 0;
+        v.group.position.set(p.x, depth > 0 ? waterLevel(depth) - CRATE_DRAFT : 0, p.z);
         v.group.rotation.y = o.spin;
         if (o.explosive) {
           // Lit: it flashes faster and faster until it goes.
