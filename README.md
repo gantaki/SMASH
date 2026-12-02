@@ -28,6 +28,8 @@ Also in: the training range's **mechanics lab** (floor surfaces: ice, water, mud
 The arena itself is solid: the destructible floor over an abyss, a seventh ability slot (it came back as control on E in December) and the ability kinds no champion used were taken out in November 2026 ([`docs/adr/0012-solid-arena-six-buttons.md`](docs/adr/0012-solid-arena-six-buttons.md)). Stone and concrete stand for the whole match; everything wooden (crates, barriers) breaks ([`docs/adr/0016-wood-breaks.md`](docs/adr/0016-wood-breaks.md)). Each champion has one EX ability: a version of one of its buttons, played with Shift for a quarter of the energy bar ([`docs/adr/0013-ex-abilities.md`](docs/adr/0013-ex-abilities.md)).
 Champions are getting voices: a test voiceover for Pyra, and the system for the rest ([`docs/adr/0015-voice-lines.md`](docs/adr/0015-voice-lines.md)).
 
+**Settings** (the gear in the menu and in the pause menu, kept in the browser): bloom and a frame-time readout so far. An address can set one for a visit: add `?bloom=1&perf=1` to any link, preview links included, to see what bloom costs on the machine at hand ([`docs/adr/0024-settings-and-bloom.md`](docs/adr/0024-settings-and-bloom.md)).
+
 ## Quick start
 
 Requires Node 22+ and pnpm 10+ (`corepack enable` gives you the pinned pnpm).

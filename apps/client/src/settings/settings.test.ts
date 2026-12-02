@@ -1,0 +1,74 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_SETTINGS, SETTINGS, SettingsStore, parseSettings, queryOverrides, type SettingsStorage } from "./settings.ts";
+
+function memory(initial: Record<string, string> = {}): SettingsStorage & { data: Record<string, string> } {
+  const data = { ...initial };
+  return { data, getItem: (k) => data[k] ?? null, setItem: (k, v) => void (data[k] = v) };
+}
+
+describe("settings", () => {
+  it("has a row, a default and a text for every setting, and no query name twice", () => {
+    expect(SETTINGS.map((r) => r.key).sort()).toEqual(Object.keys(DEFAULT_SETTINGS).sort());
+    for (const row of SETTINGS) {
+      expect(row.label.length, row.key).toBeGreaterThan(0);
+      expect(row.hint.length, row.key).toBeGreaterThan(0);
+    }
+    const names = SETTINGS.flatMap((r) => (r.query ? [r.query] : []));
+    expect(new Set(names).size).toBe(names.length);
+  });
+
+  it("is off by default for what costs frame time", () => {
+    expect(DEFAULT_SETTINGS.bloom).toBe(false);
+  });
+
+  it("drops what it cannot read: a wrong kind, an unknown setting, a broken store", () => {
+    expect(parseSettings({ bloom: "yes", perf: true, colourblind: true })).toEqual({ ...DEFAULT_SETTINGS, perf: true });
+    expect(parseSettings(null)).toEqual(DEFAULT_SETTINGS);
+    expect(new SettingsStore(memory({ "smash.settings": "{not json" })).get()).toEqual(DEFAULT_SETTINGS);
+  });
+
+  it("reads the page's address: on, off, and a bare name", () => {
+    expect(queryOverrides("?bloom=1&perf=0")).toEqual({ bloom: true, perf: false });
+    expect(queryOverrides("?bloom")).toEqual({ bloom: true });
+    expect(queryOverrides("?bloom=maybe&other=1")).toEqual({});
+    expect(queryOverrides("")).toEqual({});
+  });
+
+  it("keeps a change, tells its listeners, and hands out the same snapshot until the next one", () => {
+    const storage = memory();
+    const store = new SettingsStore(storage);
+    let told = 0;
+    const off = store.subscribe(() => told++);
+    const before = store.get();
+    expect(store.get()).toBe(before);
+    store.set("bloom", true);
+    expect(told).toBe(1);
+    expect(store.get()).not.toBe(before);
+    expect(store.get().bloom).toBe(true);
+    expect(new SettingsStore(storage).get().bloom).toBe(true);
+    off();
+    store.set("bloom", false);
+    expect(told).toBe(1);
+  });
+
+  it("lets the address hold a setting for the visit without storing it, until the player sets it", () => {
+    const storage = memory();
+    const store = new SettingsStore(storage, "?bloom=1");
+    expect(store.get().bloom).toBe(true);
+    expect(store.overridden("bloom")).toBe(true);
+    // Another setting changed: the override is neither lost nor written down.
+    store.set("perf", true);
+    expect(store.get().bloom).toBe(true);
+    expect(new SettingsStore(storage).get()).toEqual({ ...DEFAULT_SETTINGS, perf: true });
+    // The player's own choice ends it.
+    store.set("bloom", false);
+    expect(store.overridden("bloom")).toBe(false);
+    expect(store.get().bloom).toBe(false);
+  });
+
+  it("works with nowhere to keep them", () => {
+    const store = new SettingsStore(null, "?perf=1");
+    store.set("bloom", true);
+    expect(store.get()).toEqual({ bloom: true, perf: true });
+  });
+});

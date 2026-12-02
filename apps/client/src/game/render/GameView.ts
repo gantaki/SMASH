@@ -37,7 +37,11 @@ import { SpineFx } from "./SpineFx.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
 import { charactersLoaded, preloadCharacters } from "./characters.ts";
+import { settings } from "../../settings/settings.ts";
 import { lookOf } from "./arenaLook.ts";
+import { Bloom } from "./post/Bloom.ts";
+import { GpuTimer } from "./post/GpuTimer.ts";
+import { PerfMeter } from "./post/PerfMeter.ts";
 import { World } from "./World.ts";
 import { ZOOM_CAM, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
 import { CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
@@ -132,6 +136,11 @@ export class GameView {
   private readonly motion = new Map<number, { vx: number; vz: number }>();
   /** Each dead champion's death as handled (blow and spot), for a view rebuilt while its body flew. */
   private readonly deaths = new Map<number, { impulse: Impulse; at: Pose }>();
+  /** What the player's settings add (settings/settings.ts): none of it exists while its setting is off. */
+  private bloom: Bloom | null = null;
+  private perf: PerfMeter | null = null;
+  private timer: GpuTimer | null = null;
+  private readonly unsubscribe: () => void;
   /** Where the point the camera looks at may go, on an arena whose look keeps the camera to it (`cameraKeep`). */
   private readonly cameraKeep: { x: number; z0: number; z1: number } | null;
   /** How deep each unit is drawn in the water it stands in right now (a canal's `depth`), eased so it steps down a bank. */
@@ -232,6 +241,9 @@ export class GameView {
     };
     this.spine.load().catch((err) => console.warn("Spine effects failed to load; falling back to particles", err));
 
+    this.renderer.info.autoReset = false;
+    this.applySettings();
+    this.unsubscribe = settings.subscribe(() => this.applySettings());
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas);
     this.resize();
@@ -290,6 +302,10 @@ export class GameView {
 
   dispose(): void {
     this.disposed = true;
+    this.unsubscribe();
+    this.bloom?.dispose();
+    this.perf?.dispose();
+    this.timer?.dispose();
     this.voice?.dispose();
     this.resizeObserver.disconnect();
     this.overlay.dispose();
@@ -313,6 +329,7 @@ export class GameView {
     this.camera.updateProjectionMatrix();
     this.particles.setViewport(h * this.renderer.getPixelRatio(), this.camera.fov);
     setInkViewport(w, h, this.renderer.getPixelRatio());
+    this.bloom?.setSize();
   }
 
   /** Remembers where everything is before a tick, for render interpolation. */
@@ -611,7 +628,43 @@ export class GameView {
       enemy,
       this.hidden,
     );
-    this.renderer.render(this.scene, this.camera);
+    this.present();
+  }
+
+  /** Draws the frame, and what the player's settings lay over it. */
+  private present(): void {
+    const { renderer, timer } = this;
+    // Counted over the whole frame, the bloom's passes included.
+    renderer.info.reset();
+    timer?.poll();
+    timer?.begin("scene");
+    renderer.render(this.scene, this.camera);
+    timer?.end();
+    if (this.bloom) {
+      timer?.begin("bloom");
+      this.bloom.render();
+      timer?.end();
+    }
+    this.perf?.frame(renderer.info, timer, this.bloom ? ["scene", "bloom"] : ["scene"]);
+  }
+
+  /** Takes up the player's settings: now, and again whenever one changes. */
+  private applySettings(): void {
+    const s = settings.get();
+    if (s.bloom && !this.bloom) this.bloom = new Bloom(this.renderer);
+    else if (!s.bloom && this.bloom) {
+      this.bloom.dispose();
+      this.bloom = null;
+    }
+    if (s.perf && !this.perf) {
+      this.timer = new GpuTimer(this.renderer.getContext() as WebGL2RenderingContext);
+      this.perf = new PerfMeter(this.canvas.parentElement ?? document.body);
+    } else if (!s.perf && this.perf) {
+      this.perf.dispose();
+      this.perf = null;
+      this.timer?.dispose();
+      this.timer = null;
+    }
   }
 
   /** The fog of war is on (in a fight, not behind the menu or in the kill cam) and hides this champion from the viewer. */

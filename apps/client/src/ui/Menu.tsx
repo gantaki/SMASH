@@ -7,6 +7,7 @@ import { HowToPlay } from "./HowToPlay.tsx";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL, KEY_LABELS } from "./icons.ts";
 import { Lobby } from "./Lobby.tsx";
 import { RichText } from "./RichText.tsx";
+import { SettingsButton, SettingsPanel } from "./Settings.tsx";
 import { SoundToggle } from "./SoundToggle.tsx";
 
 export type PlayMode = "duel" | "duel2" | "online" | "training";
@@ -126,6 +127,8 @@ export function Menu(p: Props) {
   // As in a fight: with Shift held, a button that has an EX version shows that version.
   const shift = useShiftHeld();
   const [help, setHelp] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const modal = help || settingsOpen;
   const c = getChampion(p.champion);
   const prev = usePrevious(p.champion);
   const base = c.abilities[slot] ?? c.abilities.primary;
@@ -136,10 +139,11 @@ export function Menu(p: Props) {
 
   return (
     <div className="menu" style={{ "--c": c.color } as React.CSSProperties}>
-      <header className="menu-top" inert={help}>
+      <header className="menu-top" inert={modal}>
         <img className="logo" src={LOGO} alt="SMASH" draggable={false} />
         <div className="menu-tools">
           <SoundToggle audio={p.audio} />
+          <SettingsButton onClick={() => setSettingsOpen(true)} />
           <button className="pill" onClick={() => setHelp(true)}>
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <circle cx="12" cy="12" r="9" />
@@ -153,7 +157,7 @@ export function Menu(p: Props) {
       {leaving && <img key={`out-${prev}`} className="portrait out" src={leaving} alt="" draggable={false} />}
       {portrait && <img key={c.id} className="portrait" src={portrait} alt="" draggable={false} />}
 
-      <main className="menu-main" inert={help}>
+      <main className="menu-main" inert={modal}>
         <section className="hero" aria-label="Champion">
           <div className="champs">
             {playableChampions.map((ch) => {
@@ -276,6 +280,7 @@ export function Menu(p: Props) {
       </main>
 
       {help && <HowToPlay onClose={() => setHelp(false)} />}
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
     </div>
   );
 }

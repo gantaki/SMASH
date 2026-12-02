@@ -2775,3 +2775,67 @@ input.tp-value {
     transition: none;
   }
 }
+
+/* ---------- settings ---------- */
+.panel.settings {
+  width: min(520px, 100%);
+}
+.settings-rows {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.settings-rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.settings-rows b {
+  font-weight: 600;
+}
+.settings-rows p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--mut);
+}
+.settings-rows em {
+  font-style: normal;
+  opacity: 0.8;
+}
+/* A switch: lit when on, quiet when off, and wide enough that "On" and "Off" do not move it. */
+.settings-rows .pill {
+  flex: none;
+  min-width: 68px;
+  justify-content: center;
+}
+.settings-rows .pill[aria-checked="false"] {
+  color: var(--mut);
+}
+.settings-rows .pill[aria-checked="true"] {
+  color: var(--outline);
+  background: var(--fire);
+}
+.settings-note {
+  margin: 22px 0 0;
+  font-size: 12px;
+  color: var(--mut);
+}
+
+/* The frame-time readout (the "Frame time" setting): one line in a corner, out of the way of the fight's own bars. */
+.perf {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 5;
+  padding: 3px 8px;
+  font: 500 11px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color: #f7ebd9;
+  background: rgba(20, 12, 10, 0.72);
+  border-radius: 4px;
+  pointer-events: none;
+  white-space: pre;
+}
