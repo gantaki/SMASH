@@ -385,16 +385,16 @@ What stays of it: the tile grid (surfaces are painted on it, §2.6), and the ide
 
 ### 2.5 Fog of war
 
-What is behind a concrete wall is not seen, as in Battlerite: a wall is where contact is broken, a cooldown is waited out and an ambush starts.
+What is behind a concrete wall is not seen, as in Battlerite: a wall is where contact is broken, a cooldown is waited out and an ambush starts. And nobody sees further than about a screen: what is across the arena is in the dark until someone goes to look.
 
-- **A team sees** whatever any of its living champions, or its companions on the field, has a straight line to. Sight is shared and has no range limit. A companion left on watch is a pair of eyes.
+- **A team sees** whatever any of its living champions, or its companions on the field, has a straight line to **within 19 m** (`rules.vision.range`, since December 2026; there was no limit before). Sight is shared. A companion left on watch is a pair of eyes, and now also a lantern: it sees its own 19 m wherever it stands. 19 m is about what the screen shows round a champion and a little more than the longest shot: from a spawn the far side of an arena is unseen, a shot out of the dark is seen coming (projectiles are never hidden) but not who fired it. A blinded eye sees only as far as its blind says.
 - **Sight is cut by** concrete walls, stone pillars and the walls Cairn raises (so a Raise Wall also breaks contact, and from outside nobody inside a Colosseum is seen). Wood barriers, spiked walls, crates, the orb and the arena wall are seen over. Concrete and pillars never break, so the fog an arena starts with is the fog it ends with; a raised wall hides only while it stands.
 - **Hidden**: the enemy's model, the bars and the status over its head, and the off-screen arrow. A mark stays for 1.4 s where it was last seen. **Not hidden**: its health in its frame at the side of the screen ("Readability rules"): the frame says how the round stands, not where anyone is.
 - **Effects on a hidden champion are hidden with it**: a shield's shell, a ball gathered in its hand, a blink's flash at an end the viewer does not see (a blink's braid is drawn only when both its ends are seen, or it would point into the fog). A blast that deals damage is not one of them: it is a danger.
 - **Never hidden**: projectiles, ground telegraphs, rifts, sounds. Every danger stays readable; a telegraph may give away that someone is casting behind a wall. Nothing dangerous is ever hidden (the trap, the one exception, left with its kind).
 - **A hit reveals both ends for 1 s**: whoever deals or takes damage is seen wherever it stands (damage over time reveals only its victim).
-- The floor nobody on the team sees is darkened, lightly (the floor stays readable under it), with a soft edge about 2 m wide rather than a hard line. It is drawn into a small mask over the arena and blurred (`render/Fog.ts`), so its cost does not grow with the screen. The fog is lifted in the kill cam and between rounds, and a team with nobody left standing sees everything.
-- Bots play by the same rule: they do not aim at what they do not see, and walk round the wall to where the enemy was last seen.
+- The floor nobody on the team sees is darkened, lightly (the floor stays readable under it), with a soft edge about 2 m wide rather than a hard line; where it is distance that ends sight, the floor darkens gradually over the last 4.5 m of the reach, and an enemy is seen all the way to the end of it, where the fog is full. It is drawn into a small mask over the arena and blurred (`render/Fog.ts`), so its cost does not grow with the screen. The fog is lifted in the kill cam and between rounds, and a team with nobody left standing sees everything.
+- Bots play by the same rule: they do not aim at what they do not see, and walk round the wall, or across the arena, to where the enemy was last seen or heard.
 - A companion with a `revealRange` (the Owl, 6 m) sees veiled champions from further away than a champion does.
 
 Numbers are in `rules.vision`; the rule is `visibleTo` in `packages/sim/src/vision.ts` (ADR 0006).
@@ -487,22 +487,24 @@ The glass hall, the first second arena (a glass floor over the abyss that cracke
 
 ```
  ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓ houses ▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓▓     ▓  houses (they close the courts in too)
- ▓▓▓▓▓█ ~~>~~[h]~~>~~~~.________.~~~>~~[e]~~>~~ █▓▓▓▓▓     ~  canal, 5 m wide, knee-deep, 2.5 m/s
- ▓    █ ───────────────╱          ╲───────────── █    ▓     [h] [e]  stone landings with a shard on each
- ▓ A  ╎   c   ║    c  │   (orb)    │      ║   c  ╎  B ▓     █  town gate: a wall across street and canals
- ▓    █ ───────────────╲          ╱───────────── █    ▓     ╎  its gateway, 6 m (the doors open at "Fight!")
- ▓▓▓▓▓█ ~~<~~[e]~~<~~~~`‾‾‾‾‾‾‾‾´~~~<~~[h]~~<~~ █▓▓▓▓▓     A B  spawns, in dead-end courts behind the gates
- ░░░░░░░░░░░ low wall, the lower town's roofs ░░░░░░░░░     ║  market stall (wood)    c  crate (eight)
+ ▓▓▓▓▓█ ~~>~~~~~~~~>~~~.________.~~~>~~~~~~~>~~ █▓▓▓▓▓     ~  canal, 5 m wide, knee-deep, 2.5 m/s
+ ▓    █ ──h─▌║────────╱          ╲───────────── █    ▓     ▌  wall across half the street (concrete)
+ ▓ A  ╎   e ▌║  c  S  │   (orb)   │  S  c  ║▌ e  ╎  B ▓     ║  market stall leaning on its yard side (wood)
+ ▓    █ ──────────────╲          ╱────────║▌─h── █    ▓     h e  health and energy, behind the wall
+ ▓▓▓▓▓█ ~~<~~~~~~~~<~~~`‾‾‾‾‾‾‾‾´~~~<~~~~~~~<~~ █▓▓▓▓▓     S  guardian (a statue: stone)    c  crate (twelve)
+ ░░░░░░░░░░░ low wall, the lower town's roofs ░░░░░░░░░     █ ╎  town gate and its gateway    A B  spawns
 ```
 
 - **A street, not a ring**: a rectangle 60 m long and 23 m across ([ADR 0025](adr/0025-streets-and-scenery.md)); the street between the gates is 44 m. The teams fight along the screen rather than up and down it.
 - **The quay** is the middle 13 m; a **canal** 5 m wide runs along each side of it, from gate to gate. The water is knee-deep (a `canal` surface): whoever stands in it is **carried 2.5 m/s** along the quay, is slowed 15%, has a burn put out and is shoved 20% less far. A body that is being shoved is not carried (as on a conveyor); crates are, until they beach.
 - **The two canals run opposite ways**: the far one east, the near one west. So each team has a canal that takes it down the street to the enemy and one that brings the enemy to it; shoved into the first, a body is delivered to its enemies, shoved into the second, it is taken out of the fight toward its own end.
 - **A round mill yard** (9 m) widens the quay in the middle, with the dais (4 m) on it; it leaves two and a half meters of water past it on each side.
-- **Four stone landings** stand in the canals, 13 m along from the middle, with a **shard** on each (health and energy on opposite corners): to take one is to wade, and to be carried while it is done.
+- **Two guardians** stand on the street's line at the yard's edge (`x = ±8`): statues on plinths 1.5 m in radius, a stone knight and a stone miller (stone: solid, and they cut sight). Each stands between a gate and the dais: the way to the middle is round one, by the side of one canal or the other.
+- **A wall across half the street** 13 m out on each side (concrete, 5.5 m from the bank to a metre short of the middle): the far half on the west side, the near half on the east. With the guardians, **no straight shot runs from gate to gate**; past a wall the dry way is by the other canal, and the canal beside the wall is a way round it, with the current or against it.
+- **A market stall leans on each wall's yard side** (wood, it breaks), and **behind each wall, on its gate side, lie a health and an energy shard**: each team has its pair close to its own gate, out of sight of the dais; to take the enemy's is to go round their wall. (The first build had the shards on four stone landings out in the canals; the owner found the little islands odd, and they are gone.)
 - **A town gate at each end** (`x = ±22`): a wall 1.4 m thick across the street and over both canals (concrete: solid, and it cuts sight), with a **gateway 6 m wide** in the middle. **The doors are drawn, not ruled**: shut through the countdown, they swing open as the fight starts (nobody can move before then, so the rules need no door), and stay open until the next countdown.
 - **A dead-end court behind each gate**, as wide as the street and 7 m deep, closed in by buildings on three sides (concrete blocks in the layout): **a team starts there** (`x = ±26.5`, team-mates side by side across it) and comes out through the gateway. From the street, the enemy's court is seen only through its gateway.
-- **On the street the cover** is two market stalls (wood, they break) and eight crates. Nothing but the gates cuts sight.
+- **Twelve crates** on the street; the canals carry the ones that end up in them.
 - **Banks are exact**: the layout's patches are their own shapes (`exactSurfaces`), not the ring tiles they would cover, so the bank is one straight line and the yard a true circle.
 - **The camera keeps to the arena** (`cameraKeep` in the look): the point it looks at stops 15 m short of each end and well inside the two banks, so the view does not slide off into the town.
 - **No mechanics lab** on it: the lab is laid out for the round arena and does not fit a street; the training range opens on the quay itself, and **6** resets it.

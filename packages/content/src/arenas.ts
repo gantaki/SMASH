@@ -200,8 +200,17 @@ const QUAY_HALF = { length: 30, width: 11.5 } as const;
 const QUAY_STREET = 6.5;
 /** The round mill yard in the middle bulges into both canals and leaves two and a half meters of water past it. */
 const QUAY_YARD = 9;
-/** Stone landings in the canals, where the shards lie: this far along the quay, and their size. */
-const QUAY_LANDING = { x: 13, z: 9, halfWidth: 1.6, halfDepth: 1.5 } as const;
+/**
+ * Two guardians: statues on the street's line at the yard's edge, one between each gate and the dais (stone: solid,
+ * and they cut sight).
+ */
+const QUAY_GUARDIAN = { x: 8, radius: 1.5 } as const;
+/**
+ * A wall across half the street on each side of the yard, from the bank to a metre short of the middle: the far half
+ * on the west side, the near half on the east. A market stall leans on its yard side; a health and an energy shard
+ * lie behind it, on its gate side.
+ */
+const QUAY_WALL = { x: 13, halfLength: 2.75, halfThickness: 0.45, stall: 0.85, shards: 2.2 } as const;
 /**
  * A town gate stands across the street this far from the middle: a wall from bank to bank and over both canals, this
  * thick, with a gateway this wide in the middle of it. Its doors are drawn (they open as the fight starts) and are
@@ -216,15 +225,6 @@ const canal = (z: number, flowDeg: number): ArenaLayout["surfaces"][number] => {
   // From gate to gate: the courts behind the gates are dry.
   return { surface: "canal", shape: "rect", x: 0, z: z * (QUAY_STREET + halfDepth), halfWidth: QUAY_GATE.x - QUAY_GATE.halfThickness, halfDepth, rotDeg: 0, flowDeg };
 };
-const landing = (sx: number, sz: number): ArenaLayout["surfaces"][number] => ({
-  surface: "stone",
-  shape: "rect",
-  x: sx * QUAY_LANDING.x,
-  z: sz * QUAY_LANDING.z,
-  halfWidth: QUAY_LANDING.halfWidth,
-  halfDepth: QUAY_LANDING.halfDepth,
-  rotDeg: 0,
-});
 /** The gate's wall on one side of its gateway: from the gateway's edge to the arena's side. */
 const gateWall = (sx: number, sz: number): ObstacleDef => {
   const halfWidth = (QUAY_HALF.width - QUAY_GATE.halfOpening) / 2;
@@ -237,6 +237,10 @@ const courtBlock = (sx: number, sz: number): ObstacleDef => {
   const halfDepth = (QUAY_HALF.width - QUAY_STREET) / 2;
   return { kind: "concrete", x: sx * (from + halfWidth), z: sz * (QUAY_STREET + halfDepth), halfWidth, halfDepth, rotDeg: 0 };
 };
+/** Where a street wall's middle lies across the street: it runs from the bank inward. */
+const QUAY_WALL_Z = QUAY_STREET - QUAY_WALL.halfLength;
+/** The wall on the west side (`sx` -1) stands on the far half of the street, the one on the east on the near half. */
+const streetWall = (sx: number): ObstacleDef => ({ kind: "concrete", x: sx * QUAY_WALL.x, z: sx * QUAY_WALL_Z, halfWidth: QUAY_WALL.halfLength, halfDepth: QUAY_WALL.halfThickness, rotDeg: 90 });
 const corners = <T>(make: (sx: number, sz: number) => T): T[] => [make(1, 1), make(-1, -1), make(1, -1), make(-1, 1)];
 const crates = (x: number, z: number): ObstacleDef[] => [
   { kind: "crate", x, z, radius: 0.75, hp: 40 },
@@ -255,14 +259,16 @@ const crates = (x: number, z: number): ObstacleDef[] => [
  *     to the enemy, and one that brings the enemy to it. Water also slows by 15%, shortens a shove and puts fire out.
  *   - A round mill yard in the middle (9 m) with the dais (4 m): the current washes up against it, and squeezes past
  *     it through two and a half meters of water.
- *   - Four stone landings stand in the canals with a shard on each: to take one is to go into the water.
+ *   - Two guardians stand on the street's line at the yard's edge (statues: stone), and a wall crosses half the
+ *     street 13 m out on each side, the far half on the west and the near half on the east: no straight shot runs
+ *     from gate to gate. A market stall leans on each wall's yard side; a health and an energy shard lie behind it.
  *   - A gate at each end: a wall across street and canals (concrete: it cuts sight) with a gateway 6 m wide. Behind
  *     it a court 7 m deep, closed in by buildings: the spawn, and a dead end.
- *   - On the street the cover is two market stalls (wood) and eight crates, and the canals carry the crates.
+ *   - Twelve crates on the street; the canals carry the ones that end up in them.
  */
 const quay: ArenaLayout = {
   name: "Mill Quay",
-  description: "A street between two canals that run opposite ways. The water is knee-deep and carries whoever is in it along the quay; the shards lie on landings out in the current.",
+  description: "A street between two canals that run opposite ways. The water is knee-deep and carries whoever is in it along the quay. Two walls and two stone guardians break the line from gate to gate.",
   shape: { kind: "rect", halfWidth: QUAY_HALF.length, halfDepth: QUAY_HALF.width },
   spawns: [
     { x: -QUAY_SPAWN, z: 0 },
@@ -275,29 +281,32 @@ const quay: ArenaLayout = {
     canal(-1, 90),
     canal(1, 270),
     { surface: "stone", shape: "circle", x: 0, z: 0, radius: QUAY_YARD },
-    landing(-1, -1),
-    landing(1, 1),
-    landing(1, -1),
-    landing(-1, 1),
   ],
   obstacles: [
     ...corners(gateWall),
     ...corners(courtBlock),
-    { kind: "wood", x: -12.5, z: -2, halfWidth: 2, halfDepth: 0.35, rotDeg: 90, hp: 60 },
-    { kind: "wood", x: 12.5, z: 2, halfWidth: 2, halfDepth: 0.35, rotDeg: 90, hp: 60 },
-    ...crates(-9.8, 4.2),
-    ...crates(-4.8, -7.2),
-    ...crates(-16.5, -4.6),
-    ...crates(-19, 3.8),
+    { kind: "stone", x: -QUAY_GUARDIAN.x, z: 0, radius: QUAY_GUARDIAN.radius },
+    { kind: "stone", x: QUAY_GUARDIAN.x, z: 0, radius: QUAY_GUARDIAN.radius },
+    streetWall(-1),
+    streetWall(1),
+    { kind: "wood", x: -(QUAY_WALL.x - QUAY_WALL.stall), z: -QUAY_WALL_Z, halfWidth: 2, halfDepth: 0.35, rotDeg: 90, hp: 60 },
+    { kind: "wood", x: QUAY_WALL.x - QUAY_WALL.stall, z: QUAY_WALL_Z, halfWidth: 2, halfDepth: 0.35, rotDeg: 90, hp: 60 },
+    ...crates(-9.6, 4.8),
+    ...crates(-4.6, -7),
+    ...crates(-19.2, 4.4),
+    ...crates(-16.4, 1.6),
+    ...crates(-11.2, 2.6),
+    ...crates(-5.8, 4.2),
   ],
   portals: [],
   pads: [],
   rifts: [],
+  // Behind each wall, on its gate side: health nearer the bank, energy nearer the middle of the street.
   shards: [
-    { kind: "health", x: -QUAY_LANDING.x, z: -QUAY_LANDING.z },
-    { kind: "health", x: QUAY_LANDING.x, z: QUAY_LANDING.z },
-    { kind: "energy", x: QUAY_LANDING.x, z: -QUAY_LANDING.z },
-    { kind: "energy", x: -QUAY_LANDING.x, z: QUAY_LANDING.z },
+    { kind: "health", x: -(QUAY_WALL.x + QUAY_WALL.shards), z: -(QUAY_WALL_Z + 1.3) },
+    { kind: "health", x: QUAY_WALL.x + QUAY_WALL.shards, z: QUAY_WALL_Z + 1.3 },
+    { kind: "energy", x: -(QUAY_WALL.x + QUAY_WALL.shards), z: -(QUAY_WALL_Z - 1.3) },
+    { kind: "energy", x: QUAY_WALL.x + QUAY_WALL.shards, z: QUAY_WALL_Z - 1.3 },
   ],
 };
 

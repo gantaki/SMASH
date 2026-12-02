@@ -23,6 +23,8 @@ Three things stood in the way. The wall could only be a circle or a regular poly
 10. **The floor is one plane.** Everything walked on lies exactly on y = 0; what has to win over the paving it lies in (the dais) does so by a polygon offset, not by height. Telegraphs are drawn 5 mm over the floor: a dais plate 16 mm up and a kerb 12 mm up hid every telegraph that crossed them.
 11. **A look can keep the camera to its arena** (`cameraKeep`): the point looked at is clamped inside the wall by a margin at the ends, the far side and the near one. For an arena longer than the screen is wide; the menu's camera swings to and fro before a scene instead of circling it, since a scene has no back.
 
+12. **Cover on the quay is two walls and two statues** (owner's choice of 2 December 2026, out of three plans): a wall across half the street on each side of the yard and a stone guardian between each gate and the dais. The scene draws both, as it draws everything of the layout that never breaks: the walls as the old town's masonry under ivy, the guardians as simple geometry (`render/sets/statues.ts`), a knight and a miller. The shards moved from landings in the canals to the gate side of each wall.
+
 ## Consequences
 
 - Measured in the software renderer at 1280 × 720, one frame of a duel: the quay 111 draw calls with its gates, courts and lower town (92 before them); the Stone Arena 399 → 155, the Forge 369 → 155, the Frost Gates 120 after welding. Triangles are about the same (120 k, most of them the champions); frame time on real hardware was not measured.

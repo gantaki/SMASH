@@ -508,7 +508,7 @@ describe("the Mill Quay", () => {
 
   it("has a gate at each end: a wall across street and canals with a gateway in the middle, and a dead-end court behind it", () => {
     const s = scene("grakk", "quay");
-    const walls = s.state.obstacles.filter((o) => o.kind === "concrete" && o.x > 0 && Math.abs(o.rot) > 1);
+    const walls = s.state.obstacles.filter((o) => o.kind === "concrete" && o.x > 20 && Math.abs(o.rot) > 1);
     expect(walls).toHaveLength(2);
     const gate = walls[0]!.x;
     const opening = Math.abs(walls[0]!.z) - walls[0]!.halfWidth;
@@ -533,10 +533,10 @@ describe("the Mill Quay", () => {
     // The courts are dry, and the wall cuts sight: from the street the corner of the enemy's court is not seen.
     expect(surfaceAt(s.state, 26, 9)).toBe(surfaces.stone);
     expect(sightLine(s.state, { x: 0, z: 5 }, { x: gate + 3, z: -5 })).toBe(false);
-    expect(sightLine(s.state, { x: 0, z: 0 }, { x: gate + 3, z: 0 })).toBe(true);
+    expect(sightLine(s.state, { x: 12, z: 0 }, { x: gate + 3, z: 0 })).toBe(true);
   });
 
-  it("has canals with straight banks, a round yard that bulges into them, and stone landings in the water", () => {
+  it("has canals with straight banks from gate to gate and a round yard that bulges into them", () => {
     const s = scene("grakk", "quay");
     const on = (x: number, z: number) => surfaceAt(s.state, x, z);
     // The bank is the same line all the way along the quay, not the ragged edge of a ring of tiles.
@@ -544,20 +544,42 @@ describe("the Mill Quay", () => {
       if (Math.abs(x) < 9.5) continue;
       expect(on(x, 6.45), `${x}`).toBe(surfaces.stone);
       expect(on(x, -6.45), `${x}`).toBe(surfaces.stone);
-      if (Math.abs(Math.abs(x) - 13) > 1.7) {
-        expect(on(x, 6.55), `${x}`).toBe(canal);
-        expect(on(x, -11.4), `${x}`).toBe(canal);
-      }
+      expect(on(x, 6.55), `${x}`).toBe(canal);
+      expect(on(x, -11.4), `${x}`).toBe(canal);
     }
     // The yard, and the neck of water past it.
     expect(on(0, 8.9)).toBe(surfaces.stone);
     expect(on(0, 9.1)).toBe(canal);
     expect(on(6.3, 6.8)).toBe(canal);
-    // A landing, with water all round it.
-    for (const shard of quay.shards) {
-      expect(on(shard.x, shard.z)).toBe(surfaces.stone);
-      for (const [dx, dz] of [[1.8, 0], [-1.8, 0], [0, 1.7], [0, -1.7]] as const) expect(on(shard.x + dx, shard.z + dz), `${shard.x + dx}, ${shard.z + dz}`).toBe(canal);
+  });
+
+  it("breaks the line from gate to gate: a guardian each side of the dais, a wall across half the street beyond it", () => {
+    const s = scene("grakk", "quay");
+    const guardians = s.state.obstacles.filter((o) => o.kind === "stone");
+    expect(guardians.map((o) => [o.x, o.z]).sort()).toEqual([[-8, 0], [8, 0]]);
+    const walls = s.state.obstacles.filter((o) => o.kind === "concrete" && Math.abs(o.x) < 20);
+    expect(walls).toHaveLength(2);
+    // No straight look down the middle of the street, nor down the half a wall stands on; the other half is open as far as the yard.
+    expect(sightLine(s.state, { x: -20, z: 0 }, { x: 20, z: 0 })).toBe(false);
+    expect(sightLine(s.state, { x: -20, z: -4 }, { x: 0, z: -4 })).toBe(false);
+    expect(sightLine(s.state, { x: -20, z: 4 }, { x: 0, z: 4 })).toBe(true);
+    expect(sightLine(s.state, { x: 20, z: 4 }, { x: 0, z: 4 })).toBe(false);
+    // Each wall hides its two shards, one of each kind, from the dais; they lie on dry stone on its gate side.
+    for (const wall of walls) {
+      const behind = quay.shards.filter((sh) => Math.sign(sh.x) === Math.sign(wall.x));
+      expect(behind.map((sh) => sh.kind).sort()).toEqual(["energy", "health"]);
+      for (const sh of behind) {
+        expect(Math.abs(sh.x)).toBeGreaterThan(Math.abs(wall.x) + 1);
+        expect(surfaceAt(s.state, sh.x, sh.z)).toBe(surfaces.stone);
+        expect(sightLine(s.state, { x: 0, z: 0 }, sh)).toBe(false);
+      }
+      // A stall leans on the wall's yard side.
+      const stall = s.state.obstacles.find((o) => o.kind === "wood" && Math.sign(o.x) === Math.sign(wall.x))!;
+      expect(Math.abs(stall.x)).toBeLessThan(Math.abs(wall.x));
+      expect(Math.abs(wall.x) - Math.abs(stall.x)).toBeLessThan(1);
+      expect(stall.z).toBeCloseTo(wall.z, 6);
     }
+    expect(s.state.obstacles.filter((o) => o.kind === "crate")).toHaveLength(12);
   });
 
   it("carries whoever stands in a canal: east in the far one, west in the near one, and nobody on stone", () => {
@@ -574,8 +596,8 @@ describe("the Mill Quay", () => {
     expect(far.a).toBeLessThan(canal.flow! * 1.01);
     expect(far.az).toBeCloseTo(0, 6);
     expect(far.b).toBeCloseTo(-far.a, 6);
-    // On the quay, in the yard and on a landing nothing moves; past the yard, in the neck of water, it does.
-    for (const [x, z] of [[-15, 3], [-2, -8.2], [-quay.shards[0]!.x * 1, quay.shards[0]!.z * 1]] as const) {
+    // On the quay and in the yard nothing moves; past the yard, in the neck of water, it does.
+    for (const [x, z] of [[-15, 3], [-2, -8.2]] as const) {
       const still = drift(x, z);
       expect(still.a, `${x}, ${z}`).toBeCloseTo(0, 6);
     }
@@ -584,7 +606,7 @@ describe("the Mill Quay", () => {
 
   it("slows a walk against the current to a crawl and speeds one with it", () => {
     const s = scene("grakk", "quay");
-    // Along the far wall, where no landing stands in the water.
+    // Along the far wall.
     const walk = (dir: number) => {
       place(s.a, 10 * -dir, -11);
       place(s.b, 0, 3);
@@ -601,7 +623,7 @@ describe("the Mill Quay", () => {
     expect(up).toBeGreaterThan(0.5);
   });
 
-  it("carries a crate down the canal until it beaches on a landing", () => {
+  it("carries a crate down the canal until the yard holds it", () => {
     const s = scene("grakk", "quay");
     place(s.a, -18, 0);
     place(s.b, 18, 0);
@@ -611,12 +633,12 @@ describe("the Mill Quay", () => {
     s.run(2);
     expect(crate.x - -10).toBeGreaterThan(canal.flow! * 2 * 0.94);
     expect(crate.z).toBeCloseTo(-10.5, 1);
-    // It beaches on a landing: stone carries nothing.
-    crate.x = -16;
-    crate.z = -9;
-    s.run(4);
+    // It beaches where the yard stands out into the canal: stone carries nothing.
+    crate.x = -12;
+    crate.z = -7.5;
+    s.run(5);
     expect(surfaceAt(s.state, crate.x, crate.z)).toBe(surfaces.stone);
-    expect(Math.abs(crate.x - quay.shards[0]!.x)).toBeLessThan(2);
+    expect(Math.hypot(crate.x, crate.z)).toBeLessThan(9.01);
   });
 
   it("puts a burn out in the water", () => {

@@ -1,7 +1,7 @@
 // The Mill Quay (GAME_DESIGN §2.7): a street in the old quarter of a town, between two canals. Half-timbered houses
 // stand out of the far canal; a town gate closes each end, with a dead-end court behind it where a team starts; on
 // the near side the town lies lower, and the camera looks down on its roofs over a low wall, so nothing stands
-// between it and the fight. Everything is read off the layout (the wall, the canals, the yard, the landings, the
+// between it and the fight. Everything is read off the layout (the wall, the canals, the yard, the walls, the statues, the
 // gates, the courts), so the picture cannot drift from the rules.
 //
 // It is built to be cheap. All of it but the gates' doors is static and welded by material (kit/StaticSet.ts): the
@@ -14,13 +14,15 @@ import { arenaOf, arenaShape, flowAt, surfaceAt, type MatchState } from "@smash/
 import { arenaTexture, hash } from "../arenaLook.ts";
 import { glowTexture, paintDais, type Ground } from "../Floor.ts";
 import { ivyClump, ivyDrape } from "../Ivy.ts";
+import { buildIvyWall } from "../IvyWall.ts";
 import { clockRadius } from "../OrbClock.ts";
 import { canvasTexture } from "../gfx.ts";
-import { StaticSet } from "../kit/StaticSet.ts";
+import { StaticSet, weld } from "../kit/StaticSet.ts";
 import { atlasRect, box, floorQuad, mirrored, pyramid, roofSlopes, type UvRect } from "../kit/lowpoly.ts";
 import { ENV_INK, addInk, inkMaterial, paintToon, toon } from "../toon.ts";
 import { Water } from "../Water.ts";
 import { addHouse, addRoofHouse, addTree, type FrontRelief, type HouseMaterials } from "./houses.ts";
+import { addGuardian } from "./statues.ts";
 
 /** How far the town goes on past each end of the arena and past its sides: further than the camera ever sees. */
 const BEYOND = 24;
@@ -80,6 +82,8 @@ const LOWER_ROWS = [
 ] as const;
 /** A gate's doors: how tall, how thick, and how long they take to swing open when the fight starts (seconds). */
 const DOOR = { height: 2.9, thickness: 0.3, swing: 0.9 } as const;
+/** A wall that cuts sight stands this tall, here as on every arena: taller than a champion. */
+const WALL_HEIGHT = 3;
 /** A gate tower's height on the far side of the gateway and on the near one (lower: it stands toward the camera). */
 const TOWER = { far: 4.7, near: 3.1, size: 1.9 } as const;
 
@@ -111,8 +115,12 @@ export class QuayScene implements Ground {
     const Y = yard?.shape === "circle" ? yard.radius : 0;
     const landings = layout.surfaces.filter((p) => p.surface === "stone" && p.shape === "rect");
     // The gates: the walls across the street (their long side lies along z).
-    const gateWalls = layout.obstacles.filter((o) => o.kind === "concrete" && Math.abs(o.rotDeg) === 90);
-    const G = Math.abs(gateWalls[0]?.x ?? L);
+    const across = layout.obstacles.filter((o) => o.kind === "concrete" && Math.abs(o.rotDeg) === 90);
+    const G = Math.max(...across.map((o) => Math.abs(o.x)), 0) || L;
+    const gateWalls = across.filter((o) => Math.abs(o.x) === G);
+    /** The walls that stand out on the street, and the statues: the scene draws whatever of its layout never breaks. */
+    const streetWalls = layout.obstacles.filter((o) => o.kind === "concrete" && Math.abs(o.x) < G - 2);
+    const statues = layout.obstacles.filter((o) => o.kind === "stone");
     const T = gateWalls[0]?.kind === "concrete" ? gateWalls[0].halfDepth : 0.7;
     const O = gateWalls[0]?.kind === "concrete" ? Math.abs(gateWalls[0].z) - gateWalls[0].halfWidth : 3;
     /** The street side of a gate's wall: where the canals end. */
@@ -390,6 +398,39 @@ export class QuayScene implements Ground {
       set.place(flat, floorQuad(T * 2 + 0.6, O * 2), { x: gx }, { cast: false, color: STONE_PALE });
     }
     for (const d of this.doors) addInk(d.pivot, doorInk, true);
+
+    // --- The guardians: a stone knight and a stone miller, each on the street's line, facing the dais between them.
+    statues.forEach((o, i) => {
+      if (o.kind !== "stone") return;
+      const facing = Math.atan2(-o.x, -o.z || 1e-9);
+      set.base = new THREE.Matrix4().makeRotationY(facing).setPosition(o.x, 0, o.z);
+      const lit = addGuardian(set, { paint: flat, glass }, o.x < 0 || i % 2 === 0 ? "knight" : "miller", o.radius);
+      if (lit) {
+        const at = new THREE.Vector3(lit.x, lit.y, lit.z).applyMatrix4(set.base);
+        const halo = new THREE.Sprite(glow);
+        halo.position.copy(at);
+        halo.scale.setScalar(2.6);
+        this.group.add(halo);
+      }
+      set.base = null;
+      // Ivy up the plinth, on the side toward the camera.
+      const drape = ivyDrape(i * 4.3 + 1, 0.6);
+      drape.position.set(o.x + (i % 2 ? 0.5 : -0.5), 1.0, o.z + o.radius * 0.93);
+      set.addObject(drape, { cast: false });
+    });
+
+    // --- The walls across the street: old masonry under ivy, as every wall of the old town is (IvyWall.ts).
+    const wallInk = inkMaterial(ENV_INK);
+    for (const o of streetWalls) {
+      if (o.kind !== "concrete") continue;
+      const wall = new THREE.Group();
+      buildIvyWall(wall, o.halfWidth * 2, o.halfDepth * 2, WALL_HEIGHT, hash(o.x * 1.7 + o.z * 3.1) * 100);
+      weld(wall);
+      addInk(wall, wallInk, true);
+      wall.position.set(o.x, 0, o.z);
+      wall.rotation.y = (-o.rotDeg * Math.PI) / 180;
+      this.group.add(wall);
+    }
 
     this.group.add(set.build(inkMaterial(ENV_INK)));
 

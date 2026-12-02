@@ -68,7 +68,8 @@ export interface ArenaLook {
   /**
    * What a wall that cuts sight is built of. `slab`: cast concrete. `ivy`: old masonry grown over with ivy (it hangs
    * on a fence too). `anvil`: basalt bound in iron, toothed, lit from under. `ice`: sawn ice under snow. `scene`: the look's own scene
-   * draws them (a town gate, the buildings round a court): the world builds nothing for them.
+   * draws them, and the layout's stone with them (a town gate, the buildings round a court, a wall across the
+   * street, a statue): the world builds nothing for them.
    */
   walls: "slab" | "ivy" | "anvil" | "ice" | "scene";
   /** A pillar's stone and the trim of its plinth and beam, where they are not the sandstone and dark wood. */

@@ -1135,10 +1135,13 @@ export interface MatchRules {
     championPriority: number;
   };
   /**
-   * Fog of war. A team sees what any of its living champions or companions on the field has a straight line to;
-   * concrete walls and pillars cut that line. Only units are hidden: projectiles and ground telegraphs always show.
+   * Fog of war. A team sees what any of its living champions or companions on the field has a straight line to,
+   * within `range` of it; concrete walls and pillars cut that line. Only units are hidden: projectiles and ground
+   * telegraphs always show.
    */
   vision: {
+    /** How far an eye sees, meters: about what a screen shows round a champion. Beyond it an enemy is in the fog. */
+    range: number;
     /** Seconds a unit stays visible to the enemy after it deals or takes damage. */
     revealTime: number;
     /** Walls raised by abilities block sight as concrete does. */

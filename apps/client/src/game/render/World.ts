@@ -364,7 +364,9 @@ export class World {
       return m;
     };
     const view: ObstacleView = { group: g, rise: 0, hit: 0 };
-    if (o.kind === "stone") {
+    if ((o.kind === "concrete" || o.kind === "stone") && this.look.walls === "scene") {
+      // The scene drew it (a gate's wall, a building, a statue): nothing to build here.
+    } else if (o.kind === "stone") {
       const k = o.radius / 1.3;
       const stone = toon(this.look.pillar?.stone ?? STONE_FRESH);
       // Its plinth and beam: dark wood, or whatever the look builds them of.
@@ -412,8 +414,6 @@ export class World {
       beam.scale.set(o.halfWidth * 2, 0.16, o.halfDepth * 2 + 0.08);
       g.rotation.y = -o.rot;
       view.mat = mat;
-    } else if (o.kind === "concrete" && this.look.walls === "scene") {
-      // The scene drew it (a gate's wall, a building): nothing to build here.
     } else if (o.kind === "concrete" && this.look.walls !== "slab") {
       // The look's own wall; each one dressed its own way, by where it stands.
       const w = o.halfWidth * 2;
