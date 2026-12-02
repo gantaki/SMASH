@@ -2693,8 +2693,8 @@ describe("Quill", () => {
     expect(s.a.cooldowns.mobility).toBeGreaterThan(0);
     expect(s.a.roll?.phase).toBe("spin");
     expect(statusOf(s.a, "guard")?.amount).toBe(tumble.guard);
-    // Grakk's swing lands while he spins: half of it gets through. He has not moved.
-    s.run(0.4);
+    // Grakk's swing (0.28 s) lands while he spins (0.35 s): half of it gets through. He has not moved.
+    s.run(0.3);
     expect(s.a.hp).toBe(s.a.maxHp - 14 * (1 - tumble.guard));
     expect(s.a.z).toBeCloseTo(-4);
     const ev = s.run(tumble.windup + tumble.duration);

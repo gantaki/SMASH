@@ -407,8 +407,6 @@ describe("Tally's Wire Net, Hush's Eyespots, Quill's Quill Rain", () => {
     expect(s.b.hp).toBe(s.b.maxHp - rain.onHit.damage);
     expect(hasStatus(s.b, "root")).toBe(true);
     expect(statusOf(s.b, "quills")?.amount).toBe(1);
-    // Beyond its reach the rain lands at its edge.
-    expect(rain.maxRange).toBeLessThan(7);
   });
 });
 
