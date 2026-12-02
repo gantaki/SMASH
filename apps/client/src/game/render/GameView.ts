@@ -216,6 +216,7 @@ export class GameView {
     // A match that starts before the glTF models arrive (the first one after the page loads, or the menu's demo)
     // shows the placeholders; they are swapped for the models as soon as the models are in.
     if (!charactersLoaded()) void preloadCharacters().then(() => this.swapInModels());
+    this.warmCompanions();
 
     const rr = new THREE.Mesh(G.ring, basic(ALLY, 0.85));
     rr.scale.setScalar(0.45);
@@ -302,6 +303,29 @@ export class GameView {
         if (u.kind === "champion") this.addUnitView(u);
         else this.addUnitView(u);
       }
+    }
+    this.warmCompanions();
+  }
+
+  /**
+   * Builds each champion's companion once, never drawn, so its model's programs compile and stay now and not when it
+   * is first summoned in the fight (docs/PERFORMANCE.md §1). Again once the models are in: the placeholder's materials
+   * are not the model's.
+   */
+  private warmCompanions(): void {
+    for (const u of this.latest.units) {
+      if (u.kind !== "champion") continue;
+      const def = getChampion(u.champion).companion;
+      if (!def) continue;
+      // The view reads only the side and the radius of its unit.
+      const stub = { team: u.team, radius: 0.5 } as CompanionUnit;
+      const body = codeOn(def.vfx?.code, "companion") ? this.palette(u, this.latest) : undefined;
+      const view = new CompanionView(stub, u.team === this.viewerTeam, def.flying, this.particles, def.id, def.command.kind === "chase" ? def.command.fuse : undefined, body);
+      this.scene.add(view.root);
+      this.renderer.compileAsync(view.root, this.camera, this.scene).catch((e: unknown) => console.warn("[companion warm-up]", e));
+      keepPrograms(this.renderer, this.keptPrograms);
+      this.scene.remove(view.root);
+      view.dispose();
     }
   }
 
