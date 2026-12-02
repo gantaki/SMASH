@@ -1,6 +1,6 @@
 # ADR 0013: EX abilities
 
-Status: accepted. Builds on [ADR 0012](0012-solid-arena-six-buttons.md) (six buttons).
+Status: accepted. Builds on [ADR 0012](0012-solid-arena-six-buttons.md) (six buttons). Amended on 2 December 2026: an EX may have a timer of its own (below).
 
 ## Context
 
@@ -51,3 +51,13 @@ shoves *and* for other ideas, with one EX a champion to start with.
   ability's (the clip through `exBaseOf`).
 - Balance is unverified: no batch and no playtest on the EX abilities yet. A batch is a smoke test only (§8, "How to read
   a bot batch").
+
+## Amendment (December 2026): an EX timer of its own
+
+Rule 1's "runs on the button's own cooldown" cannot hold back an EX on a basic attack: Tally's Fanfire empties her drum,
+the drum is full again 0.8 s later, and the button's 0.1 s cooldown let every reload be another blast. An EX may now
+carry `exCooldown` (seconds): played, it puts its button on its cooldown as before **and** starts a timer of its own
+(`ChampionUnit.exCooldowns`, beside `cooldowns`; snapshotted with the state, so `PROTOCOL_VERSION` went to 6). The EX
+cannot start while that timer runs (`isReady`, `pressDenial` report it as a cooldown); the base version is not held back
+by it. Only an EX may carry one, and only where the button's own cooldown is under it (`content.test.ts`). The HUD counts
+it down on the slot while Shift is held; the range's "No CD" frees it on every button. Fanfire's is 6 s.

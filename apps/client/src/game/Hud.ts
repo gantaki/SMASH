@@ -268,15 +268,19 @@ export class Hud {
       const a = champ.abilities[slot]!;
       let p: number;
       let text = "";
-      const cd = me.cooldowns[slot];
+      // An EX with a timer of its own (Fanfire): while Shift is held, the slot counts that down when it is the longer.
+      const exTimer = a.ex?.exCooldown ? me.exCooldowns[slot] : 0;
+      const exShown = exHeld && exTimer > me.cooldowns[slot];
+      const cd = exShown ? exTimer : me.cooldowns[slot];
+      const cdFull = exShown ? a.ex!.exCooldown! : a.cooldown;
       const paid = !a.energyCost || me.energy >= a.energyCost;
       if (a.kind === "companionCommand" && pet?.kind === "companion" && pet.respawn > 0) {
         // The companion was killed: the slot counts down until it can be summoned again.
         p = pet.respawn / rules.companion.respawn;
         text = String(Math.ceil(pet.respawn));
       } else if (cd > 0) {
-        p = cd / (a.cooldown * state.tuning.cooldown || 1);
-        if (a.cooldown >= 1) text = cd < 1 ? cd.toFixed(1) : String(Math.ceil(cd));
+        p = cd / (cdFull * state.tuning.cooldown || 1);
+        if (cdFull >= 1) text = cd < 1 ? cd.toFixed(1) : String(Math.ceil(cd));
       } else {
         // Off cooldown: an ability that costs energy fills up as the energy comes in.
         p = a.energyCost ? 1 - me.energy / a.energyCost : 0;
@@ -310,7 +314,7 @@ export class Hud {
           view.costEl.classList.toggle("paid", me.energy >= price);
         }
       }
-      const exReady = !!a.ex && cd <= 0 && me.energy >= (a.ex.energyCost ?? 0);
+      const exReady = !!a.ex && me.cooldowns[slot] <= 0 && exTimer <= 0 && me.energy >= (a.ex.energyCost ?? 0);
       view.el.classList.toggle("ex-ready", exReady);
       view.el.classList.toggle("ex-armed", exReady && exHeld);
       view.el.classList.toggle("ex-short", !!a.ex && exHeld && !exReady);

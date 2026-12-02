@@ -42,6 +42,7 @@ function abilityCost(a: Ability): string | null {
   const parts: string[] = [];
   if (a.energyCost) parts.push(`${a.energyCost} energy`);
   if (a.cooldown >= 1) parts.push(`${a.cooldown} s cooldown`);
+  if (a.exCooldown) parts.push(`${a.exCooldown} s cooldown`);
   return parts.length ? parts.join(", ") : null;
 }
 

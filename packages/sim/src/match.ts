@@ -93,10 +93,11 @@ function updateTraining(ctx: Ctx): void {
       // Back where it stood (the dummy: at its post).
       const spawn = u.controller === "dummy" ? training.dummy.spawn : { x: u.x, z: u.z };
       const energy = u.energy;
-      const cooldowns = u.cooldowns;
+      const { cooldowns, exCooldowns } = u;
       resetChampion(u, spawn.x, spawn.z, u.face);
       u.energy = energy;
       u.cooldowns = cooldowns;
+      u.exCooldowns = exCooldowns;
       ctx.events.push({ t: "respawn", unit: u.id });
     } else if (u.hp < u.maxHp && state.roundTime - u.lastHurtAt > training.dummy.regenDelay) {
       u.hp = u.healCap = u.maxHp;
@@ -232,7 +233,7 @@ export type TrainingCommand =
 
 /** Every button ready again, and a drum full and not being reloaded (the range's commands). */
 function readyAgain(ctx: Ctx, u: ChampionUnit): void {
-  for (const k of Object.keys(u.cooldowns) as AbilitySlot[]) u.cooldowns[k] = 0;
+  for (const k of Object.keys(u.cooldowns) as AbilitySlot[]) u.cooldowns[k] = u.exCooldowns[k] = 0;
   const mag = magazineOf(u.champion);
   if (mag) {
     u.ammo = mag.rounds;
@@ -243,10 +244,14 @@ function readyAgain(ctx: Ctx, u: ChampionUnit): void {
 
 /**
  * The range's "No CD": every button but the basic attack is ready again. The basic attack keeps its own rhythm (its
- * cooldown, and a drum that runs dry and reloads), so how it plays is still what it is in a match.
+ * cooldown, and a drum that runs dry and reloads), so how it plays is still what it is in a match. An EX's own timer
+ * is no part of that rhythm: it is freed on every button (Fanfire is ready again as soon as the drum is).
  */
 function freeButtons(u: ChampionUnit): void {
-  for (const k of Object.keys(u.cooldowns) as AbilitySlot[]) if (k !== "primary") u.cooldowns[k] = 0;
+  for (const k of Object.keys(u.cooldowns) as AbilitySlot[]) {
+    if (k !== "primary") u.cooldowns[k] = 0;
+    u.exCooldowns[k] = 0;
+  }
 }
 
 /** Debug helpers for the practice range. Ignored outside training mode. */
