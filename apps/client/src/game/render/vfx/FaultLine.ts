@@ -2,14 +2,13 @@
 // stone heaving up and leaning out on both sides behind its front, dust pushed out sideways, motes along the way. The
 // furrow it leaves (a `furrow` obstacle, drawn here in place of a model) is a dark trench with ragged edges, a thin line
 // of his light flowing along its floor; it opens when the obstacle does and closes when it goes. The slabs stand along
-// it for as long as it is open and sink back into the ground as it closes. Crack, furrow and slabs climb over the orb's
-// dais where the line crosses it.
+// it for as long as it is open and sink back into the ground as it closes.
 
 import * as THREE from "three";
 import { rand, type RGB } from "../gfx.ts";
 import type { Obstacle } from "@smash/sim";
 import type { Kit } from "./kit.ts";
-import { crackLine, dust, dustLine, earthPalette, floorHeight, furrowMesh, mats, motes, shardMaterial, stoneBox, type FloorMesh, type HeaveItem } from "./earth.ts";
+import { crackLine, dust, dustLine, earthPalette, furrowMesh, mats, motes, shardMaterial, stoneBox, type FloorMesh, type HeaveItem } from "./earth.ts";
 
 /** Seconds: the crack's front runs the length of the line; it cools and is gone. */
 const RUN = 0.16;
@@ -85,7 +84,7 @@ export class FaultLine {
         const along = s + rand(-0.15, 0.15);
         const x = x0 + ux * along - uz * out;
         const z = z0 + uz * along + ux * out;
-        items.push({ x, z, y: floorHeight(x, z), h: rand(0.4, 0.6), w: rand(0.45, 0.65), yaw: yaw + (sd * Math.PI) / 2 + rand(-0.25, 0.25), tilt: rand(0.3, 0.55), t0: (s / len) * RUN });
+        items.push({ x, z, y: 0, h: rand(0.4, 0.6), w: rand(0.45, 0.65), yaw: yaw + (sd * Math.PI) / 2 + rand(-0.25, 0.25), tilt: rand(0.3, 0.55), t0: (s / len) * RUN });
       }
     }
     if (items.length) {

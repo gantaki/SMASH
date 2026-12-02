@@ -181,7 +181,7 @@ export const owl: CompanionDef = {
 export const hoglet: CompanionDef = {
   id: "hoglet",
   name: "Hoglet",
-  hp: 60,
+  hp: 40,
   radius: 0.65,
   moveSpeed: 6.5,
   commandSpeed: 14,

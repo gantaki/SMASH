@@ -4,7 +4,10 @@
 // which online is also what keeps the host and the guest slowing down alike.
 
 export interface ViewFeel {
-  /** The viewer's own hit kicks the camera, by this many meters, plus `kickPerDamage` for each point dealt. */
+  /**
+   * The viewer's own big hit (at least `bigHit` damage) kicks the camera, by this many meters, plus `kickPerDamage`
+   * for each point dealt. A smaller hit does not move the camera at all.
+   */
   kick: number;
   kickPerDamage: number;
   /** The most the camera is kicked away from where it follows, however many hits land at once. */
@@ -18,8 +21,9 @@ export interface ViewFeel {
   /** Multiplies every shake: a big hit dealt or taken, slams, falling ultimates, the orb. */
   shake: number;
   /**
-   * A direct hit the viewer deals or takes shakes the view only from this much damage on (a basic attack does not;
-   * an empowered strike, a Fireball, a Longshot, an ultimate do), by `bigHitShakePerDamage` meters per point.
+   * A direct hit the viewer deals or takes shakes the view, and one the viewer deals kicks it, only from this much
+   * damage on (a basic attack does not; an empowered strike, a Fireball, a Longshot, an ultimate do). The shake is
+   * `bigHitShakePerDamage` meters per point.
    */
   bigHit: number;
   bigHitShakePerDamage: number;
@@ -108,8 +112,9 @@ export class CameraKick {
   }
 }
 
-/** How hard the viewer's own hit kicks the camera, in meters. */
+/** How hard the viewer's own hit of `damage` kicks the camera, in meters: nothing below `bigHit`. */
 export function kickAmount(feel: ViewFeel, damage: number): number {
+  if (damage < feel.bigHit) return 0;
   return Math.min(feel.kickMax, Math.max(0, feel.kick + feel.kickPerDamage * damage));
 }
 

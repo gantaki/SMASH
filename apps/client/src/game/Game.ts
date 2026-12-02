@@ -12,6 +12,7 @@ import {
   emptyInput,
   step,
   summarizeMatch,
+  summarizeRounds,
   trainingCommand,
   type MatchState,
   type PlayerInput,
@@ -72,6 +73,8 @@ export interface MatchSummary {
   rows: SummaryRow[];
   /** Who won each round, in order (a team, or -1 for a replayed round). */
   rounds: (0 | 1 | -1)[];
+  /** The same table for each round alone, in the order of `rounds`. */
+  roundRows: SummaryRow[][];
   viewerSlot: number;
   viewerTeam: 0 | 1;
 }
@@ -577,7 +580,7 @@ export class Game {
     for (const e of events) {
       if (e.t === "matchEnd") {
         this.opts.audio.stopMusic(this);
-        this.opts.onMatchEnd?.(e.winner === this.viewerTeam, e.score, { rows: summarizeMatch(auth), rounds: [...auth.stats.rounds], viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
+        this.opts.onMatchEnd?.(e.winner === this.viewerTeam, e.score, { rows: summarizeMatch(auth), rounds: [...auth.stats.rounds], roundRows: summarizeRounds(auth), viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
       }
       if (this.opts.mode === "training" && e.t === "damage" && e.target === dummy.id) {
         this.hits.push({ t: this.time, amount: e.amount + e.absorbed });
@@ -729,7 +732,7 @@ export class Game {
     }
     // The demo behind the menu loops forever.
     if (this.opts.mode === "demo" && this.state.phase === "matchEnd") {
-      this.opts.onMatchEnd?.(false, [0, 0], { rows: [], rounds: [], viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
+      this.opts.onMatchEnd?.(false, [0, 0], { rows: [], rounds: [], roundRows: [], viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
       return;
     }
     const me = championOfSlot(this.state, this.viewerSlot);
