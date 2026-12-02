@@ -381,6 +381,8 @@ describe("ability descriptions (rich.ts)", () => {
           // Every number goes in a {value}: that is what lets this test hold it to the data.
           if (s.kind === "text") expect(s.text, `${a.id}: a bare number in "${s.text}"`).not.toMatch(/\d/);
           if (s.kind === "value" && s.number !== null) expect(own.has(s.number), `${a.id}: {${s.text}} is none of ${c.name}'s numbers`).toBe(true);
+          // A distance is said in words (short range, a wide circle, a heavy *Knockback*): metres tell a player nothing.
+          if (s.kind === "value") expect(s.text, `${a.id}: {${s.text}} is a distance in metres`).not.toMatch(/\d\s*m$/);
         }
         // The name and the cost go in front of it in the same box (Menu.tsx).
         expect(richToPlain(a.description).length, a.id).toBeLessThanOrEqual(DESCRIPTION_MAX_LENGTH);
@@ -391,7 +393,7 @@ describe("ability descriptions (rich.ts)", () => {
   }
 
   it("parses values by their unit, statuses into their tags, terms as they are", () => {
-    expect(parseRich("A {0.3 s} wind-up: {11 damage}, a {25%} [slow], *Knockback* {3 m}.")).toEqual([
+    expect(parseRich("A {0.3 s} wind-up: {11 damage}, a {25%} [slow], *Knockback* {2×}.")).toEqual([
       { kind: "text", text: "A " },
       { kind: "value", text: "0.3 s", tone: "time", number: 0.3 },
       { kind: "text", text: " wind-up: " },
@@ -403,7 +405,7 @@ describe("ability descriptions (rich.ts)", () => {
       { kind: "text", text: ", " },
       { kind: "term", text: "Knockback" },
       { kind: "text", text: " " },
-      { kind: "value", text: "3 m", tone: "value", number: 3 },
+      { kind: "value", text: "2×", tone: "value", number: 2 },
       { kind: "text", text: "." },
     ]);
     expect(parseRich("{+10 damage} {2×}").filter((s) => s.kind === "value").map((s) => s.kind === "value" && s.number)).toEqual([10, 2]);

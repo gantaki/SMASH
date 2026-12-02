@@ -539,7 +539,23 @@ A champion is **four core stats plus a kit**. Data lives in `packages/content/sr
 
 **Names.** A champion's name is a proper noun (Pyra, Grakk, Cairn, Lune): one short word, one or two syllables, that says what the champion does to the enemy or to the arena. The whole interface is English.
 
-**Descriptions.** An ability's `description` says exactly what it does, in the rich-text markup of `packages/content/src/rich.ts`: every number is a `{value}` with its unit (`{0.8 s}`, `{11 damage}`, `{25%}`, `{3 m}`; the tone follows the unit: damage, time, healing), a status is `[stun]` and is drawn as the tag the unit gets over its health bar, a mechanic or another ability or companion is a `*term*`. Values come from the ability's own data (`content.test.ts` checks every one against the champion's numbers, the default wall slam and spikes), so a balance change that forgets its description fails the tests. A description fits four lines of the menu's ability panel (`DESCRIPTION_MAX_LENGTH`); the panel is always that high, so the menu does not jump between abilities. Lead with what the player does and what it does to the enemy, then the conditions (wall slam, the companion, the floor).
+**Descriptions.** An ability's `description` says exactly what it does, in the rich-text markup of `packages/content/src/rich.ts`: every number is a `{value}` with its unit (`{0.8 s}`, `{11 damage}`, `{25%}`; the tone follows the unit: damage, time, healing), a status is `[stun]` and is drawn as the tag the unit gets over its health bar, a mechanic or another ability or companion is a `*term*`. Values come from the ability's own data (`content.test.ts` checks every one against the champion's numbers, the default wall slam and spikes), so a balance change that forgets its description fails the tests. A description fits four lines of the menu's ability panel (`DESCRIPTION_MAX_LENGTH`); the panel is always that high, so the menu does not jump between abilities. Lead with what the player does and what it does to the enemy, then the conditions (wall slam, the companion, the floor).
+
+**Distances in words.** A description never gives metres (`content.test.ts` refuses a `{… m}`): a player cannot see a metre on the screen, but can tell short from long. One scale for every champion, so the same word means the same reach in every kit:
+
+| What | Word | Metres in the data |
+|---|---|---|
+| How far a shot flies, a blink or dash goes, a point can be cast | short range / a short way | up to 7 |
+| | mid range / a fair way | 8–9 |
+| | long range | 10–12 |
+| | very long range | 15 and more |
+| An area around the caster or a point | right around / close by / a small circle | up to 2.5 |
+| | around / nearby | 3–3.5 |
+| | a wide circle | 4–6 |
+| A shove | *Knockback* (plain: the usual 3–3.5) | 3–3.5 |
+| | a heavy *Knockback* | 4 and more |
+
+A pull or a drag is said without a length (pulled toward her); what one ability does against another of the same kit may be said relatively (a short lunge on a tap, a long rush held).
 
 | Stat | Meaning | Reference range |
 |---|---|---|

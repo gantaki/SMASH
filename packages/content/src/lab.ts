@@ -70,7 +70,7 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
   },
   grass: {
     name: "Tall grass",
-    description: "Enemies can't see you in the grass from further than 3 m.",
+    description: "Enemies can't see you in the grass unless they are close.",
     speed: 1,
     traction: 1,
     knockback: 1,

@@ -4,6 +4,7 @@
 //   {0.8 s}        a value. Every number of a description goes in one; content.test.ts checks that it is one of the
 //                  champion's own numbers, so a description cannot drift from the data it describes.
 //                  Its tone comes from its unit: "… damage" is damage, "… s" is a time, "… health" is healing.
+//                  A distance is never a value: it is said in words (docs/GAME_DESIGN.md §3 "Descriptions").
 //   [stun]         a status, by its id in statuses.ts: drawn as the tag the unit gets over its health bar.
 //   *Knockback*    a term: a mechanic, another ability or a companion named in the text.
 
