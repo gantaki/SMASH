@@ -2,4 +2,19 @@
 
 import type { CodeHook } from "../codeEffects.ts";
 
-export const GOCHU_CODES = {} as const satisfies Record<string, { on: readonly CodeHook[]; module: string }>;
+export const GOCHU_CODES = {
+  /** Sear Claw: two jaws closing on the cone's middle, a snap, a sear and steam; the ambush hotter (gochu/pinch.ts). */
+  gochu_claw: { on: ["kit"], module: "gochu/pinch.ts" },
+  /** Spicy Tteokbokki: the cake in his claw, tumbling with a ribbon of heat, a splash and a splat of sauce (gochu/tteokbokki.ts). */
+  gochu_tteok: { on: ["kit", "flight"], module: "gochu/tteokbokki.ts" },
+  /** Side Scuttle: dust where he pushes off, a glossy strip of chili sauce laid down behind him (gochu/scuttle.ts). */
+  gochu_scuttle: { on: ["kit"], module: "gochu/scuttle.ts" },
+  /** Broth Steam and Pepper Ambush: a cloud where he vanished, a wake of steam, the chili in the face, the blind's haze (gochu/steam.ts, gochu/pinch.ts). */
+  gochu_steam: { on: ["kit"], module: "gochu/steam.ts" },
+  /** Pinch Toss: both claws fill with heat, the jaws close, sparks follow the body over him, dust where it lands (gochu/pinch.ts). */
+  gochu_toss: { on: ["kit"], module: "gochu/pinch.ts" },
+  /** The Kimchi Jar: dust and brine as it rolls, a flare on a hit and a bounce, fizz as cover, shards and brine when it breaks (gochu/jar.ts). */
+  gochu_jar: { on: ["kit"], module: "gochu/jar.ts" },
+  /** Crab Ramen: a pot of cast iron falling, rings counting the delay down, a crown of broth, the broth pool (gochu/crabRamen.ts). */
+  gochu_ramen: { on: ["kit"], module: "gochu/crabRamen.ts" },
+} as const satisfies Record<string, { on: readonly CodeHook[]; module: string }>;
