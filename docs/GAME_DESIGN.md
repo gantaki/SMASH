@@ -1179,6 +1179,14 @@ tests/           repo-wide guards (architecture rules)
 - Batch win rates do not rank champions. What people do with a kit decides that.
 - Write down only a batch's strong skews here, with its date, arena, difficulty and match count.
 
+**Batch of 2 December 2026, wood gives** ([ADR 0029](adr/0029-wood-gives.md): a shove into wood is a bump, not a slam; 40 matches a pairing, normal bots, the classic arena and the Forge, against a batch of the commit before it run the same day). The mirrors moved by up to 27 points (Grakk's 57% → 30% on the classic arena): that is the noise. Strong skews and what moved:
+
+- **Slams fell, about as many became bumps**: 1.68 → 1.04 slams a round on the classic arena (+0.53 bumps), 1.42 → 1.05 on the Forge (+0.29): the classic arena's middle (crates, barriers) was where most of the lost slams were. Cairn lost the most (his mirror 4.6 → 3.0 and 3.6 → 3.1).
+- **New on both arenas**: Grakk against Quill 75% → 98% and 75% → 88%. Quill's slams are his kit (the Long Quill nails, the quills are driven in by a slam), and against a melee kit fewer of them land.
+- **Ranged pairings run a little longer**: Pyra's mirror reaches the zone in 71% and 65% of rounds (was 57% and 54%), Cairn against Lune 86% (78%) on the classic arena; rounds 1–4 s longer. Fewer stuns, fewer windows to burst.
+- **Classic arena only, so not a skew yet**: Quill beats Cairn more (Cairn 40% → 10%; 18% → 15% on the Forge), Cairn against Gochu 45% → 20% (40% → 30%).
+- **Still there, unchanged**: Hush loses to everyone but Gochu and Cairn; Tally beats every ranged kit (0–5%); Grakk beats Cairn and Lune (95–100%); Pyra beats Cairn (85% and 95%); Grakk's mirror has no slams (0.1 and 0.0).
+
 **Batch of 1 December 2026, the seven-button kits** ([ADR 0021](adr/0021-e-is-control.md): an E for every kit, Lune rebuilt; 40 matches a pairing, normal bots, the classic arena and the Forge, against a batch of the six-button kits run the same day). Strong skews and what moved:
 
 - **Gone**: Lune against Pyra (Pyra won 5% and 10%, now 40% and 25%), Tally against Pyra on the Forge (Pyra 10% → 57%), Lune against Tally on the Forge (93% → 68%), Gochu against Quill on the Forge (18% → 50%). Pyra's mirror reaches the zone in 28% of rounds on the classic arena (was 47%).
