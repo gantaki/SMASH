@@ -1,5 +1,6 @@
-// The sound on/off button, shown in the main menu and the pause menu. It follows the M key too: both go through
-// AudioEngine.setMuted, and the button reads the state back from the engine.
+// The sound on/off button, shown in the main menu and the pause menu: effects, cues and voices, not the music (N, and
+// the settings panel). It follows the M key and the panel too: all of them set the "Sound" setting, and the button
+// reads the state back from the engine.
 
 import { useSyncExternalStore } from "react";
 import type { AudioEngine } from "../audio/AudioEngine.ts";

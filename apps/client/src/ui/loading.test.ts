@@ -34,10 +34,9 @@ describe("loading screen", () => {
   });
 
   it("waits for a click only when the browser holds the sound back and the player wants the music", () => {
-    expect(loadingNeedsGesture(false, false, true)).toBe(true);
-    expect(loadingNeedsGesture(true, false, true)).toBe(false);
-    expect(loadingNeedsGesture(false, true, true)).toBe(false);
-    expect(loadingNeedsGesture(false, false, false)).toBe(false);
+    expect(loadingNeedsGesture(false, true)).toBe(true);
+    expect(loadingNeedsGesture(true, true)).toBe(false);
+    expect(loadingNeedsGesture(false, false)).toBe(false);
   });
 
   it("has tips that are one short line each, with every number filled in", () => {

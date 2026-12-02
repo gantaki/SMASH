@@ -66,7 +66,8 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
     crateFriction: 1.5,
     douse: true,
     flow: 2.5,
-    depth: 0.5,
+    // Deep enough that the water, knee-high on whoever wades, lies a quarter of a meter under the quay's paving.
+    depth: 0.7,
   },
   grass: {
     name: "Tall grass",

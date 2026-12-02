@@ -51,6 +51,7 @@ import { lookOf } from "./arenaLook.ts";
 import { Bloom } from "./post/Bloom.ts";
 import { GpuTimer } from "./post/GpuTimer.ts";
 import { PerfMeter } from "./post/PerfMeter.ts";
+import { WADE_KNEE } from "./Water.ts";
 import { World } from "./World.ts";
 import { ZOOM_CAM, keptLookPoint, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
 import { bigHitShake, CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
@@ -76,9 +77,8 @@ const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
 const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
 const WOOD: [RGB, RGB] = [rgb("#c0803f"), rgb("#593314")];
 const STONE: [RGB, RGB] = [rgb("#d9b48a"), rgb("#4a2f1c")];
-/** Wading: how fast a model steps down into the water (1/s), how far up the leg the water stands, spray a second. */
+/** Wading: how fast a model steps down into the water (1/s), spray a second (how far up the leg: WADE_KNEE, Water.ts). */
 const WADE_EASE = 12;
-const WADE_KNEE = 0.45;
 const WADE_SPRAY = 14;
 /** A unit's ring lies this far over the floor; a wading unit's is kept there, over the water. */
 const WADE_RING = 0.03;
@@ -932,15 +932,17 @@ export class GameView {
   }
 
   /**
-   * The viewer's own blow lands: the picture jolts the way the blow went, harder for a harder hit. Only a blow with a
-   * direction (not a burn, a zone or a slam: the slam shakes the camera on its own) on a unit.
+   * The viewer's own big blow lands: the picture jolts the way the blow went (a small one leaves it still, kickAmount).
+   * Only a blow with a direction (not a burn, a zone or a slam: the slam shakes the camera on its own) on a unit.
    */
   private hitKick(e: Extract<SimEvent, { t: "damage" }>): void {
     if (e.dot || e.targetKind === "orb" || e.amount + e.absorbed <= 0) return;
     const blow = blowOf(e, 0);
     if (!blow || (blow.dx === 0 && blow.dz === 0)) return;
     // The camera steps against the blow, so what is on screen jumps with it.
-    const a = kickAmount(this.feel, blow.amount) * -this.feel.kickDirection;
+    const amount = kickAmount(this.feel, blow.amount);
+    if (amount <= 0) return;
+    const a = amount * -this.feel.kickDirection;
     this.kick.hit(blow.dx, blow.dz, a, this.feel.kickMax);
   }
 
@@ -1287,9 +1289,12 @@ export class GameView {
           break;
         }
         case "damage": {
+          // Blows from one attacker on one target landing together (the quills of one volley) read as one number,
+          // their sum. A burn's tick, a zone, a slam (dot) keeps a number of its own.
+          const tally = e.dot ? undefined : `${e.source}>${e.target}`;
           if (e.targetKind === "orb") {
             this.world.flashOrb();
-            overlay.floatText(e.x, 2.1, e.z, String(Math.round(e.amount)), "#ffe7a3");
+            overlay.floatDamage(tally, e.x, 2.1, e.z, e.amount, "#ffe7a3");
             break;
           }
           const mine = e.target === me.id;
@@ -1298,7 +1303,7 @@ export class GameView {
           if (e.targetKind === "companion") {
             this.pets.get(e.target)?.flash();
             const ownPet = unit(e.target)?.team === this.viewerTeam;
-            overlay.floatText(e.x + rand(-0.2, 0.2), 1.9, e.z, String(Math.max(1, Math.round(e.amount))), ownPet ? "#ff9d8f" : "#ffe2b8");
+            overlay.floatDamage(tally, e.x + rand(-0.2, 0.2), 1.9, e.z, e.amount, ownPet ? "#ff9d8f" : "#ffe2b8");
             break;
           }
           // Remember the blow by where it physically came from (a companion's bite comes from the companion,
@@ -1320,7 +1325,7 @@ export class GameView {
           }
           if (e.amount > 0) {
             const color = mine ? "#ff7b6b" : byMe ? "#fff4d6" : "#ffcf9e";
-            overlay.floatText(e.x + rand(-0.3, 0.3), 2.5, e.z, String(Math.max(1, Math.round(e.amount))), color, e.amount >= 25);
+            overlay.floatDamage(tally, e.x + rand(-0.3, 0.3), 2.5, e.z, e.amount, color, 25);
             if (mine && !e.dot) this.sound("hurt");
           }
           // Only a big blow shakes the view, the viewer's own or one the viewer takes: a basic attack does not.
