@@ -134,7 +134,7 @@ describe("the EX abilities", () => {
     s.run(1.2);
     const pull = felling.kind === "projectile" ? felling.onHit.knockback! : null;
     expect(pull?.toward).toBe(true);
-    // Dragged toward him by the hook's distance over the target's weight (Pyra, 0.9), and no further than his reach.
+    // Dragged toward him by the hook's distance, and no further than his reach.
     expect(s.b.x).toBeLessThan(4 - pull!.distance * 0.9);
     expect(s.b.x).toBeGreaterThan(s.a.x);
     expect(s.b.hp).toBeCloseTo(s.b.maxHp - 12);
@@ -265,7 +265,7 @@ describe("the EX abilities", () => {
     expect(s.b.z).toBeGreaterThan(0);
   });
 
-  it("Lune, Undertow: the wave pulls the target back along its flight, by the shove's distance over their weight, never past her", () => {
+  it("Lune, Undertow: the wave pulls the target back along its flight, by the shove's distance, never past her", () => {
     const ebb = lune.abilities.secondary!;
     const kb = ebb.ex!.kind === "projectile" ? ebb.ex!.onHit.knockback! : null;
     expect(kb?.toward).toBe(true);
@@ -276,7 +276,7 @@ describe("the EX abilities", () => {
     s.press(0, "secondary", 5, 2, true);
     const ev = s.run(1.2);
     expect(of(ev, "slam")).toHaveLength(0);
-    expect(s.b.x).toBeCloseTo(5 - kb!.distance / grakk.stats.weight, 1);
+    expect(s.b.x).toBeCloseTo(5 - kb!.distance, 1);
     expect(s.b.z).toBeCloseTo(2, 1);
 
     // From close up the pull ends against her, not behind her.
@@ -342,7 +342,7 @@ describe("a tug (knockback.toward)", () => {
     expect(crate(pushed.state).x).toBeGreaterThan(4);
   });
 
-  it("ends against its source whatever the weight and the floor make of the distance", () => {
+  it("ends against its source whatever light and the floor make of the distance", () => {
     const s = scene("lune", "grakk");
     place(s.a, 0, 2);
     place(s.b, 5, 2);

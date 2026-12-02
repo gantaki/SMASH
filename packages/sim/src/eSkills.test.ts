@@ -167,7 +167,7 @@ describe("Cairn's Fault Line", () => {
       const ev = s.run(line.castTime! + 0.5);
       expect(of(ev, "faultLine")).toHaveLength(1);
       expect(of(ev, "slam")).toHaveLength(0);
-      // Out to its own side, about the shove's distance over its weight.
+      // Out to its own side, about the shove's distance.
       expect((s.b.x + 4) * side).toBeGreaterThan(line.hitHalfWidth);
       expect(s.b.hp).toBe(s.b.maxHp - line.onHit.damage);
       const furrow = s.state.obstacles.find((o) => o.kind === "furrow");
@@ -223,7 +223,7 @@ describe("Cairn's Fault Line", () => {
 });
 
 describe("Gochu's Pinch Toss", () => {
-  it("lands the enemy the same distance behind him whatever its weight", () => {
+  it("lands the enemy the same distance behind him, whoever it is", () => {
     const toss = gochu.abilities.e!;
     if (toss.kind !== "cone" || toss.onHit.knockback?.over === undefined) throw new Error("expected a throw");
     for (const foe of ["cairn", "lune"]) {
@@ -260,7 +260,7 @@ describe("Grakk: Shield Bash and the Hound's links", () => {
     expect(hasStatus(s.b, "stun")).toBe(false);
   });
 
-  it("Shield Bash into a wall: a second of stun and the plain slam's damage on top, as its description says", () => {
+  it("Shield Bash into a wall: the rule's slam, as every shove's", () => {
     // The classic arena's concrete wall at x = 8, its face at x = 7.4.
     const s = scene("grakk", "pyra");
     place(s.a, 4, 0);
@@ -269,7 +269,7 @@ describe("Grakk: Shield Bash and the Hound's links", () => {
     const ev = s.run(grakk.abilities.e!.castTime! + 0.5);
     expect(of(ev, "slam").filter((e) => e.unit === s.b.id)).toHaveLength(1);
     expect(s.b.hp).toBe(s.b.maxHp - 10 - rules.slam.damage);
-    expect(statusTime(s.b, "stun")).toBeGreaterThan(0.5);
+    expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBe(rules.slam.stun);
   });
 
   it("the Axe Throw points the Hound at whoever it hits, and it bites without a second pin", () => {

@@ -175,7 +175,7 @@ export const hoglet: CompanionDef = {
     kind: "post",
     maxRange: 9,
     coverTime: 5,
-    launch: { distance: 8, speed: 24, onHit: { damage: 14, knockback: { distance: 3.5, duration: 0.25, slamStun: 1 }, barbs: 1 } },
+    launch: { distance: 8, speed: 24, onHit: { damage: 14, knockback: { distance: 3.5, duration: 0.25 }, barbs: 1 } },
   },
   spiked: true,
   color: "#c9b48a",

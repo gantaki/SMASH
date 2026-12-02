@@ -21,7 +21,7 @@ type Screen = "menu" | "game" | "end";
 const LEAVE_MS = 650;
 /** Who says the champion select's lines, for the voice director. */
 const MENU_SPEAKER = "menu";
-const EMPTY_STATS: TrainingStats = { dps: 0, lastHit: 0, total: 0, dummyMoves: false, suddenDeath: false, lab: false, freeCooldowns: false, freeEnergy: false };
+const EMPTY_STATS: TrainingStats = { dps: 0, lastHit: 0, total: 0, taken: 0, dummyMoves: false, suddenDeath: false, lab: false, freeCooldowns: false, freeEnergy: false };
 
 const defaultChampion = (): ChampionId => {
   const id = playableChampions[0]!.id;
@@ -53,6 +53,8 @@ export function App() {
   // restart, another champion). Applied to every training match; never to any other.
   const [tuning, setTuning] = useState<Tuning>(() => ({ ...defaultTuning }));
   const [feel, setFeel] = useState<ViewFeel>(() => ({ ...DEFAULT_FEEL }));
+  // The range's opponent: the dummy (null) or a bot to spar with. Kept like the tuning; changing it restarts the range.
+  const [sparring, setSparring] = useState<{ champion: string; difficulty: BotDifficulty } | null>(null);
   // The range's free buttons and energy, as last switched: the next training match starts with them the same way.
   const freeRange = useRef({ freeCooldowns: false, freeEnergy: false });
   // Bumping the run number gives the next match a fresh canvas (and WebGL context).
@@ -160,6 +162,7 @@ export function App() {
       ally: pick(2),
       opponent2: pick(1),
       difficulty,
+      sparring: sparring ?? undefined,
       // The demo fight behind the menu shows the arena that is picked.
       arena: arenaId,
       canvas: canvas.current,
@@ -327,6 +330,12 @@ export function App() {
           stats={stats}
           tuning={tuning}
           feel={feel}
+          sparring={sparring}
+          onSparring={(next) => {
+            setSparring(next);
+            setStats(EMPTY_STATS);
+            setRun((n) => n + 1);
+          }}
           onCommand={(c) => game.current?.command(c)}
           onTuning={(t) => {
             setTuning((now) => ({ ...now, ...t }));

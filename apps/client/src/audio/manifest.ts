@@ -103,6 +103,8 @@ export const SOUNDS: Record<string, SoundDef> = {
   /** A shard picked up (tools/sfx/synth.mjs). */
   shard_take: s("shard_take", 0.5),
   ui_click: s("ui_click", 0.4, 0.03, 30, 5),
+  /** A press refused: a button on cooldown, a short bar, a stun (tools/sfx/synth.mjs). Throttled, so mashing does not stack. */
+  denied: s("denied", 0.4, 0, 110),
 };
 
 export const SOUND_IDS: readonly string[] = Object.keys(SOUNDS);

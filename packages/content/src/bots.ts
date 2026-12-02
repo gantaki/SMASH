@@ -13,6 +13,7 @@ export const training: TrainingConfig = {
   dummy: {
     regenDelay: 3,
     strafeInterval: 1.4,
+    strafeSpeed: 4.2,
     spawn: { x: 0, z: -4 },
   },
 };

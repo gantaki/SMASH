@@ -44,7 +44,7 @@ function speedMultiplier(u: ChampionUnit): number {
 function walk(ctx: Ctx, u: ChampionUnit): void {
   const { tuning } = ctx.state;
   const surface = surfaceAt(ctx.state, u.x, u.z);
-  const top = getChampion(u.champion).stats.moveSpeed * tuning.moveSpeed * surface.speed;
+  const top = rules.movement.speed * tuning.moveSpeed * surface.speed;
   const speed = top * speedMultiplier(u);
   // A status can walk the champion for its player (a fear: away from whoever caused it).
   const move = drivenWalk(ctx.state, u) ?? u.move;

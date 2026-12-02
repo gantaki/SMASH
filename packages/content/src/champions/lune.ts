@@ -8,7 +8,7 @@ const LILAC = "#b9a4ff";
  * Moon priestess, built on pull and push: she decides which way things fall. Her shards make the enemy light (anybody's
  * shove carries them further), her wave throws them, Adrift leaves them hanging, her Moon draws them in and curves her
  * shots toward itself, and the Collapse pulls everything in and throws it out at once. Weak to whoever gets past
- * Repulse and stays on her: she is the lightest in the roster, and her damage is low.
+ * Repulse and stays on her: her health and her damage are low.
  */
 export const lune: Champion = {
   id: "lune",
@@ -16,7 +16,7 @@ export const lune: Champion = {
   role: "Moon priestess · controller",
   blurb: "Decides which way things fall: makes her foe light, throws them, leaves them adrift and draws them into her Moon. The most fragile.",
   playable: true,
-  stats: { hp: 170, moveSpeed: 6.5, radius: 0.7, weight: 0.85 },
+  stats: { hp: 170, radius: 0.7 },
   color: LILAC,
   particles: ["#e6dcff", "#5b3fb3"],
   companion: moon,
@@ -26,7 +26,7 @@ export const lune: Champion = {
       kind: "projectile",
       id: "lune.moonshard",
       name: "Moonshard",
-      description: "A volley of {3} shards, {3 damage} each; every hit leaves a stack of [light] (up to {3}, for {3 s}): each takes {10%} off their weight, for anybody's shove.",
+      description: "A volley of {3} shards, {3 damage} each; every hit leaves a stack of [light] (up to {3}, for {3 s}): each carries anybody's shove {15%} further.",
       icon: "shard",
       // Cooldown runs from the first shot: wind-up 0.2 + cooldown 0.34 = one volley every 0.54 s.
       cooldown: 0.34,
@@ -94,7 +94,7 @@ export const lune: Champion = {
       kind: "nova",
       id: "lune.repulse",
       name: "Repulse",
-      description: "Throws enemies within {3 m} back {2.5 m} ({4 damage}), and for {0.4 s} turns away every enemy shot that comes within {3.5 m}. *Wall slam*: [stun] for {0.6 s} and {+10 damage}.",
+      description: "Throws enemies within {3 m} back {2.5 m} ({4 damage}), and for {0.4 s} turns away every enemy shot that comes within {3.5 m}.",
       icon: "surge",
       cooldown: 9.5,
       recovery: 0.15,
@@ -139,7 +139,7 @@ export const lune: Champion = {
       kind: "groundAoe",
       id: "lune.collapse",
       name: "Collapse",
-      description: "Ultimate. Drags everyone within {3.5 m} to the point for {0.9 s}, then collapses: {24 damage} and *Knockback* {4 m} out from its middle. *Wall slam*: [stun] for {1 s}.",
+      description: "Ultimate. Drags everyone within {3.5 m} to the point for {0.9 s}, then collapses: {24 damage} and *Knockback* {4 m} out from its middle.",
       icon: "maelstrom",
       cooldown: 0,
       energyCost: 100,
@@ -150,7 +150,7 @@ export const lune: Champion = {
       delay: 0.9,
       drag: 4.5,
       // In, then out: the tide pulls them together and throws them all ways at once, into whatever stands around.
-      onHit: { damage: 24, knockback: { distance: 4, duration: 0.25, slamStun: 1 } },
+      onHit: { damage: 24, knockback: { distance: 4, duration: 0.25 } },
       color: "#8f73ff",
       sfx: { cast: "ult_cast", fire: "aoe_mark", hit: "meteor_impact" },
     },

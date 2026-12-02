@@ -336,10 +336,10 @@ describe("movement statuses", () => {
     setStatus(s.a, "haste", { time: 5, amount: 0.3 });
     s.inputs[0]!.move = { x: 1, z: 0 };
     s.run(0.3);
-    expect(s.a.vx).toBeCloseTo(pyra.stats.moveSpeed * 1.3, 3);
+    expect(s.a.vx).toBeCloseTo(rules.movement.speed * 1.3, 3);
     setStatus(s.a, "slow", { time: 5, amount: 0.5 });
     s.run(0.3);
-    expect(s.a.vx).toBeCloseTo(pyra.stats.moveSpeed * 1.3 * 0.5, 3);
+    expect(s.a.vx).toBeCloseTo(rules.movement.speed * 1.3 * 0.5, 3);
   });
 });
 

@@ -13,7 +13,7 @@ export const pyra: Champion = {
   role: "Fire mage · ranged",
   blurb: "Keeps her distance and sets foes alight: bolts that slow, fireballs that burn, a wall of fire to shoot through. Blinks out of reach. Low health.",
   playable: true,
-  stats: { hp: 170, moveSpeed: 6, radius: 0.7, weight: 0.9 },
+  stats: { hp: 170, radius: 0.7 },
   color: FIRE,
   particles: ["#ff9e33", "#cc2405"],
   companion: wisp,
@@ -99,7 +99,7 @@ export const pyra: Champion = {
       {
         id: "pyra.blink.ex",
         name: "Flash Fire",
-        description: "The same teleport, and she arrives in a blast: enemies within {2.5 m} take {6 damage} and *Knockback* {3 m} away from her. *Wall slam*: [stun] for {0.6 s} and {+10 damage}.",
+        description: "The same teleport, and she arrives in a blast: enemies within {2.5 m} take {6 damage} and *Knockback* {3 m} away from her.",
         // The mage's own slam, and it costs her the escape: she has to land next to them, on the side away from the wall.
         arrival: { radius: 2.5, onHit: { damage: 6, knockback: { distance: 3, duration: 0.2 } }, cratePush: 10 },
         sfx: { fire: "blink", hit: "nova" },
@@ -109,7 +109,7 @@ export const pyra: Champion = {
       kind: "nova",
       id: "pyra.flameShield",
       name: "Flame Shield",
-      description: "Blasts enemies within {3.4 m} back {3 m} ({6 damage}) and scatters crates; a [shield] of {25} for {2.5 s}. *Wall slam*: [stun] for {0.6 s} and {+10 damage}.",
+      description: "Blasts enemies within {3.4 m} back {3 m} ({6 damage}) and scatters crates; a [shield] of {25} for {2.5 s}.",
       icon: "shield",
       cooldown: 9.5,
       recovery: 0.2,

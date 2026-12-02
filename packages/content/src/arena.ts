@@ -65,20 +65,21 @@ export const rules: MatchRules = {
   roundsToWin: 3,
   countdown: 3,
   roundEndDelay: 2,
-  inputBuffer: 0.25,
   cancelCast: { cooldown: 1 },
+  pressGrace: 0.07,
   movement: {
+    speed: 6.6,
     accelTime: 0.15,
     decelTime: 0.15,
-    turnRate: 14,
+    turnRate: 16,
     castTurnRate: 30,
   },
   energy: { max: 100, start: 25, commandCost: 25, exCost: 25, perDamage: 0.55, perCompanionDamage: 0.3, center: { perSecond: 3 } },
   healCap: { margin: 40 },
   shards: { radius: 0.55, firstAt: 10, respawn: 20, health: 10, energy: 10 },
   slam: { stun: 0.6, damage: 10, structureDamage: 20, crateImpulse: 4 },
-  // Lune's light (−10% weight a stack) and adrift (+50%): together never more than half as far again.
-  displacement: { lightPerStack: 0.1, cap: 1.5 },
+  // Lune's light (+15% of a shove's distance a stack) and adrift (+50%): together never more than half as far again.
+  displacement: { lightPerStack: 0.15, cap: 1.5 },
   areaBodyFactor: 0.5,
   projectile: {
     muzzleOffset: 0.7,
@@ -138,7 +139,6 @@ export const defaultTuning: Tuning = {
   decelTime: rules.movement.decelTime,
   turnRate: rules.movement.turnRate,
   castTurnRate: rules.movement.castTurnRate,
-  inputBuffer: rules.inputBuffer,
   damage: 1,
   knockback: 1,
   slamStun: 1,
