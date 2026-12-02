@@ -235,7 +235,11 @@ export class GameView {
       this.flights.set(p.id, { hit: vfx.hit, dx, dz, size: p.visual.size });
       return this.spine.hold(vfx.loop, p.id, this.camera, x, z, dx, dz, coreScale(vfx.loop, p.visual.size));
     };
-    this.spine.load().catch((err) => console.warn("Spine effects failed to load; falling back to particles", err));
+    this.spine
+      .load()
+      .catch((err) => console.warn("Spine effects failed to load; falling back to particles", err))
+      // What loaded compiles and uploads now, not on the first effect played.
+      .finally(() => !this.disposed && this.spine.warm(this.renderer, this.camera, scene));
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas);
@@ -265,6 +269,12 @@ export class GameView {
       const view = new ChampionView(u, ally, this.particles);
       this.champs.set(u.id, view);
       this.scene.add(view.root);
+      // Its see-through (veiled) look is another program for each of its materials: compiled and kept now, not the
+      // first time it is veiled in the fight (docs/PERFORMANCE.md §1).
+      view.setVeil("ghost");
+      this.renderer.compileAsync(view.root, this.camera, this.scene).catch((e: unknown) => console.warn("[veil warm-up]", e));
+      keepPrograms(this.renderer, this.keptPrograms);
+      view.setVeil("none");
       return view;
     }
     const owner = this.latest.units.find((o) => o.id === u.owner) as ChampionUnit;

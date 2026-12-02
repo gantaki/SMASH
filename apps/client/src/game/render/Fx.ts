@@ -702,7 +702,9 @@ export class Fx {
       }
       let trailed = this.onProjectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed) ?? false;
       for (const k of this.kits) if (k.projectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed, this.ctx, dt)) trailed = true;
-      if (codeOn(this.shotCode(p, state), "flight")) {
+      // Pyra's fireball is the `flight` of the older code effects; a champion's module draws its own head.
+      const shotCode = this.shotCode(p, state);
+      if (codeOn(shotCode, "flight") && !codeOn(shotCode, "kit")) {
         this.fireShots.fly(p.id, q.x, 1.15, q.z, p.vx / speed, p.vz / speed, p.visual.size, !!p.visual.heavy, p.kindled, v.col, dt);
         trailed = true;
       }
@@ -779,12 +781,16 @@ export class Fx {
       let v = this.zones.get(z.id);
       if (!v) this.zones.set(z.id, (v = this.makeZone(z)));
       const fade = Math.min(1, z.time / 0.4);
-      v.fill.material.opacity = 0.36 * fade;
       v.edge.material.opacity = 0.9 * fade;
+      // A zone a champion's module draws keeps only its team edge here: the module draws the rest.
+      const own = this.kitCode(z.abilityId);
+      v.fill.visible = v.simmer.visible = !own;
+      if (own) continue;
+      v.fill.material.opacity = 0.36 * fade;
       v.simmer.material.opacity = (0.35 + 0.2 * Math.sin(time * 10 + z.id)) * fade;
       v.simmer.scale.setScalar(z.radius * (0.45 + 0.45 * ((time * 1.4 + z.id * 0.23) % 1)));
       // The ramen's puddle (a zone left by a ground AoE) simmers with bubbles and steam.
-      if (abilityById(z.abilityId)?.kind === "groundAoe" && !this.kitCode(z.abilityId)) this.ramen.simmer(z.id, z.x, z.z, z.radius, dt, this.paletteOf(state, z.owner, z.color).col);
+      if (abilityById(z.abilityId)?.kind === "groundAoe") this.ramen.simmer(z.id, z.x, z.z, z.radius, dt, this.paletteOf(state, z.owner, z.color).col);
       if (dt > 0 && Math.random() < dt * (z.radius * 6)) {
         const a = Math.random() * Math.PI * 2;
         const r = Math.sqrt(Math.random()) * z.radius * 0.85;

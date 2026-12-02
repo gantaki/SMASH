@@ -133,6 +133,17 @@ class SpineSheet {
     return !!this.data.findAnimation(animation);
   }
 
+  /** Uploads the page and compiles the sheet's shader now, against the scene it will be drawn in (never drawn here). */
+  warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene): Promise<unknown> {
+    renderer.initTexture((this.mesh.material as THREE.ShaderMaterial).uniforms.map!.value as THREE.Texture);
+    // compile() looks at visible objects only, and reads visibility before it returns.
+    const was = this.mesh.visible;
+    this.mesh.visible = true;
+    const done = renderer.compileAsync(this.mesh, camera, scene);
+    this.mesh.visible = was;
+    return done;
+  }
+
   play(def: SpineEffectDef, camera: THREE.Camera, x: number, z: number, dx: number, dz: number, scale: number, seconds?: number): boolean {
     const animation = this.data.findAnimation(def.animation);
     if (!animation) return false;
@@ -340,6 +351,14 @@ export class SpineFx {
     const def: SpineEffectDef = SPINE_VFX[id];
     if (!def.loop) return false;
     return this.sheets.get(def.file)?.hold(`${id}:${holder}`, def, camera, x, z, dx, dz, (def.scale ?? 1) * scale) ?? false;
+  }
+
+  /**
+   * Compiles the sheets' shader and uploads their pages before the fight (call once they are loaded): the first effect
+   * played would otherwise do both mid-frame (docs/PERFORMANCE.md §1).
+   */
+  warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene): void {
+    for (const sheet of this.sheets.values()) sheet.warm(renderer, camera, scene).catch((e: unknown) => console.warn("[spine warm-up]", e));
   }
 
   update(camera: THREE.Camera, dt: number): void {
