@@ -109,6 +109,8 @@ export class Drumfire {
     if (v.done >= 0) v.done += dt;
     // A wind-up that was cut short (stunned, cancelled): the drum goes.
     if (v.shots === 0 && !u.cast) v.done = Math.max(v.done, DRUM.hold);
+    // A volley cut short after it began (the sim clears the burst): the drum fades as after the last slug.
+    if (v.shots > 0 && v.shots < v.count && !u.burst && v.done < 0) v.done = 0;
     const quarter = TAU / v.count;
     const d = v.drum;
     const p = c.pos(u);

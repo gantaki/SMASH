@@ -258,8 +258,8 @@ export const gochuFx: ChampionFxFactory = (kit: Kit): ChampionFx => {
     for (const z of s.zones) {
       const a = abilityById(z.abilityId);
       const code = codeOf(a);
-      if (code === "gochu_jar") pools.hold(z.id, z.x, z.z, z.radius, z.time, z.duration, BRINE, palOf(c, z.owner), dt);
-      else if (code === "gochu_ramen") pools.hold(z.id, z.x, z.z, z.radius, z.time, z.duration, BROTH, brothOf(palOf(c, z.owner), a), dt);
+      if (code === "gochu_jar") pools.hold(z.id, z.x, z.z, z.radius, z.duration - z.time, z.duration, BRINE, palOf(c, z.owner), dt);
+      else if (code === "gochu_ramen") pools.hold(z.id, z.x, z.z, z.radius, z.duration - z.time, z.duration, BROTH, brothOf(palOf(c, z.owner), a), dt);
     }
     scuttle.update(dashing, c.time, dt);
     ramen.update(dt);
