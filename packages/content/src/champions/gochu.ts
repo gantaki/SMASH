@@ -36,6 +36,8 @@ export const gochu: Champion = {
       empoweredOnHit: { damage: 26, status: [{ id: "slow", duration: 1.0, amount: 0.45 }] },
       cratePush: 5,
       color: CHILI,
+      // In code (vfx/gochu/pinch.ts: two jaws closing, a snap, a sear and steam; the ambush hotter).
+      vfx: { code: "gochu_claw" },
       sfx: { cast: "windup_swing", fire: "cleave", hit: "fire_hit" },
     },
     secondary: {
@@ -56,6 +58,8 @@ export const gochu: Champion = {
       visual: { core: "#fff0d6", glow: "#ff4f79", size: 0.28, heavy: true },
       cratePush: 4,
       color: CHILI,
+      // In code (vfx/gochu/tteokbokki.ts: the glazed cake, a ribbon of heat, a splat of sauce).
+      vfx: { code: "gochu_tteok" },
       sfx: { cast: "windup_fire", fire: "fire_bolt", hit: "fire_explosion" },
     },
     mobility: {
@@ -80,6 +84,8 @@ export const gochu: Champion = {
         },
       },
       color: CHILI,
+      // In code (vfx/gochu/scuttle.ts: a glossy strip of chili sauce laid down behind him).
+      vfx: { code: "gochu_scuttle" },
       sfx: { fire: "leap" },
     },
     q: withEx<VeilAbility>(
@@ -95,6 +101,8 @@ export const gochu: Champion = {
         revealRange: 2.5,
         empowerDuration: 3,
         color: "#ffe3ec",
+        // In code (vfx/gochu/steam.ts): a cloud where he vanished, a wake of steam; Pepper Ambush's chili and haze.
+        vfx: { code: "gochu_steam" },
         sfx: { fire: "counter_stance" },
       },
       {
@@ -121,6 +129,8 @@ export const gochu: Champion = {
       onHit: { damage: 14, knockback: { distance: 0, duration: 0.25, slamStun: 1, over: 2.5 } },
       cratePush: 5,
       color: CHILI,
+      // In code (vfx/gochu/pinch.ts: both claws heat up, the jaws close, sparks follow the throw).
+      vfx: { code: "gochu_toss" },
       sfx: { cast: "windup_swing", fire: "shield_bash", hit: "heavy_hit" },
     },
     companion: {
@@ -132,6 +142,8 @@ export const gochu: Champion = {
       cooldown: 6,
       energyCost: 25,
       color: CHILI,
+      // In code (vfx/gochu/jar.ts, the jar's own effects).
+      vfx: { code: "gochu_jar" },
       sfx: { fire: "companion_command" },
     },
     ultimate: {
@@ -158,6 +170,8 @@ export const gochu: Champion = {
         color: BROTH,
       },
       color: BROTH,
+      // In code (vfx/gochu/crabRamen.ts: a pot of cast iron falls, rings count down, the broth pool).
+      vfx: { code: "gochu_ramen" },
       sfx: { cast: "ult_cast", fire: "meteor_fall", hit: "fire_explosion" },
     },
   },

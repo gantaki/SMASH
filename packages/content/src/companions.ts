@@ -133,6 +133,8 @@ export const kimchiJar: CompanionDef = {
       color: "#ff5c8a",
     },
   },
+  // In code (apps/client/src/game/render/vfx/gochu/jar.ts): dust and brine as it rolls, fizz, shards and brine.
+  vfx: { code: "gochu_jar" },
   color: "#ff5c8a",
 };
 
