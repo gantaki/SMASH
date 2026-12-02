@@ -2270,7 +2270,7 @@ describe("Gochu", () => {
     expect(of(slamEv, "slam")).toHaveLength(1);
     expect(statusTime(s.b, "stun")).toBeGreaterThan(0);
     expect(s.b.hp).toBe(hpBefore - rules.slam.damage);
-    expect(pet.hp).toBe(petHpBefore - rules.slam.structureDamage);
+    expect(pet.hp).toBe(petHpBefore - rules.impact.structureDamage);
     expect(of(slamEv, "companionSpill")).toHaveLength(0);
     expect(pet.dead).toBe(false);
   });

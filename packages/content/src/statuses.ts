@@ -182,8 +182,8 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   /** Seen by the enemy through the fog of war and through a veil. */
   revealed: { category: "debuff", stacking: "longest", blocks: {}, companions: true, mote: "head", label: "reveal", color: "#f4f0dc", rank: 2 },
   /**
-   * OnHit.barbs: `amount` of `source`'s quills stuck in the unit (Champion.barbs). The next slam that champion causes
-   * drives them in and spends them (packages/sim/src/status.ts addBarbs, combat.ts slam). Not for companions.
+   * OnHit.barbs: `amount` of `source`'s quills stuck in the unit (Champion.barbs). The next slam or bump that champion
+   * causes drives them in and spends them (packages/sim/src/status.ts addBarbs, combat.ts slam, bump). Not for companions.
    */
   quills: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, label: "quill", color: "#e455c8", rank: 2 },
   /**

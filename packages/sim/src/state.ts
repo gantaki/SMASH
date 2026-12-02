@@ -16,6 +16,7 @@ import {
   type CompanionInteraction,
   type MagazineSpec,
   type ObstacleDef,
+  type ObstacleKind,
   type OnHit,
   type ProjectileVisual,
   type ShardKind,
@@ -409,7 +410,7 @@ export interface HazardZone {
 export interface Obstacle {
   id: number;
   /** "wall": raised by an ability, stands for `temp` seconds; "furrow": cut by a fault line, the same. "bumper" and "spikes": the mechanics lab. */
-  kind: "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes" | "furrow";
+  kind: ObstacleKind;
   shape: "circle" | "box";
   x: number;
   z: number;

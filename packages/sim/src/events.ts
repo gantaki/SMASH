@@ -1,14 +1,14 @@
 // Gameplay events emitted by step(). The client turns them into VFX, SFX, floating text and messages.
 // They are plain data and carry positions so presentation never has to diff sim state.
 
-import type { AbilitySlot, ShardKind, StatusId } from "@smash/content";
+import type { AbilitySlot, ObstacleKind, ShardKind, StatusId } from "@smash/content";
 import type { Phase } from "./state.ts";
 import type { StatusEndReason } from "./status.ts";
 
 /** A status effect (statuses.ts), or "brace", reported when a champion braces (an action, not a status). */
 export type StatusKind = StatusId | "brace";
 
-export type ObstacleKind = "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes" | "furrow";
+export type { ObstacleKind };
 
 export type ProjectileEndReason = "hit" | "blocked" | "swallowed" | "expired" | "split" | "hook";
 
@@ -62,7 +62,7 @@ export type SimEvent =
       dot: boolean;
       /**
        * Where the hit physically came from, when it has a direction: the attacker (champion or companion),
-       * a point behind a projectile on its path, the centre of a blast. Absent for burn, zone, rifts and slams.
+       * a point behind a projectile on its path, the centre of a blast. Absent for burn, zone, rifts, slams and bumps.
        * `source` is who gets the credit, which for a companion is its owner standing somewhere else.
        */
       fromX?: number;
@@ -84,6 +84,11 @@ export type SimEvent =
   | { t: "unveil"; unit: number }
   /** `stacks`: quills of the thrower's (status `quills`) the slam drove in, 0 when there were none. */
   | { t: "slam"; unit: number; x: number; z: number; stacks: number }
+  /**
+   * A body shoved into something light (OBSTACLE_IMPACT "bump"): rules.bump, no stun of its own. (x, z): the point of
+   * contact; `obstacle`: its id; `stacks`: quills of the thrower's the bump drove in, as a slam does (0 when none).
+   */
+  | { t: "bump"; unit: number; obstacle: number; x: number; z: number; stacks: number }
   | { t: "blink"; unit: number; fromX: number; fromZ: number; toX: number; toZ: number }
   | { t: "leapLand"; unit: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "nova"; unit: number; x: number; z: number; radius: number; abilityId: string }
