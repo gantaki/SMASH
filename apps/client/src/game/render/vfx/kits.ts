@@ -17,6 +17,11 @@ export interface FxCtx {
   pos(e: { id: number; x: number; z: number }): { x: number; z: number };
   /** Units the fog of war hides from the viewer this frame: what is drawn on a unit is hidden with it. */
   readonly hidden: ReadonlySet<number>;
+  /**
+   * Whether the viewer sees (x, z) where unit `unitId` is or was, by the state now (fog of war, a veil): for an event
+   * that moves a unit (a blink), whose end may lie in fog. `hidden` is the set as of the last frame drawn.
+   */
+  seen(unitId: number, x: number, z: number): boolean;
   /** Seconds of view time (for shaders' uTime). */
   readonly time: number;
   readonly viewerTeam: 0 | 1;

@@ -227,6 +227,10 @@ export class GameView {
     this.fog = new Fog(arenaShape(state), this.renderer);
     this.fx = new Fx(this.particles, viewerTeam);
     this.fx.hidden = this.hidden;
+    this.fx.seenAt = (s, id, x, z) => {
+      const u = s.units.find((o) => o.id === id);
+      return !this.fogOn(s) || !u || u.team === this.viewerTeam || (!veiledFrom(s, this.viewerTeam, u) && pointVisibleTo(s, this.viewerTeam, { x, z }));
+    };
     this.hazards = new Hazards(this.particles);
     this.objectives = new ObjectivesView(viewerTeam);
     scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.fx.group, this.particles.points);

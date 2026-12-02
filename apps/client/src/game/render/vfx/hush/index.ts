@@ -192,7 +192,8 @@ class HushFx implements ChampionFx {
       case "blink": {
         const u = unit(e.unit);
         if (!kitOf(u)?.has("hush_flit") || u?.kind !== "champion") break;
-        this.flit.blink(e.fromX, e.fromZ, e.toX, e.toZ, !c.hidden.has(e.unit), this.look(u.champion).p);
+        // By the state now: the hidden set is the last frame's, and her landing may lie in fog.
+        this.flit.blink(e.fromX, e.fromZ, e.toX, e.toZ, c.seen(e.unit, e.fromX, e.fromZ), c.seen(e.unit, e.toX, e.toZ), this.look(u.champion).p);
         break;
       }
       case "puff": {

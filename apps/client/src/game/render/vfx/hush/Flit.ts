@@ -47,10 +47,11 @@ export class Flit {
   }
 
   /** She blinked from (fromX, fromZ) to (toX, toZ); `seen`: the viewer sees where she lands (the fog). */
-  blink(fromX: number, fromZ: number, toX: number, toZ: number, seen: boolean, p: Pal): void {
-    if (!seen) return;
+  /** Her blink: the way she went only when both ends are seen (it would point into the fog), the landing where it is. */
+  blink(fromX: number, fromZ: number, toX: number, toZ: number, seenFrom: boolean, seenTo: boolean, p: Pal): void {
+    if (!seenTo) return;
     // The way she went: a short string of scales between the two points.
-    for (let i = 1; i < 12; i++) {
+    for (let i = 1; i < 12 && seenFrom; i++) {
       const k = i / 12;
       motes(this.kit, p, fromX + (toX - fromX) * k, 1 + 0.25 * Math.sin(i * 0.9), fromZ + (toZ - fromZ) * k, { spd: 0.15, vy: -0.1, life: 0.5 + i * 0.02, size: 0.13 });
     }
@@ -125,6 +126,6 @@ export class Flit {
 
   warm(p: Pal, d: Dust): void {
     this.puff(0, 0, 2.5, 2, p, d);
-    this.blink(0, 0, 4, 0, true, p);
+    this.blink(0, 0, 4, 0, true, true, p);
   }
 }

@@ -142,6 +142,8 @@ export class Fx {
   readonly blinkTrail: BlinkTrail;
   /** Units the fog of war hides from the viewer this frame (GameView's): what is drawn on a unit is hidden with it. */
   hidden: ReadonlySet<number> = new Set();
+  /** Whether the viewer sees (x, z) as unit `id` would be seen there, by `state` now (set by GameView: fog of war). */
+  seenAt?: (state: MatchState, id: number, x: number, z: number) => boolean;
   readonly fireShots: FireShots;
   readonly flameShield: FlameShield;
   /** Cairn's kit (earth.ts): each drawn for the ability that names it through `vfx.code`. */
@@ -229,6 +231,7 @@ export class Fx {
       },
       pos,
       hidden: this.hidden,
+      seen: (id, x, z) => this.seenAt?.(state ?? self.lastState!, id, x, z) ?? true,
       time,
       viewerTeam: this.viewerTeam,
       palette: (id) => this.paletteOf(state ?? this.lastState!, id, "#ffffff"),
