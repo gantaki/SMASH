@@ -1156,14 +1156,14 @@ body.killcam .stage {
   text-transform: uppercase;
   color: var(--bg);
   cursor: pointer;
-  opacity: 0.6;
+  opacity: 0.75;
   transition:
     transform 0.08s,
     box-shadow 0.08s,
     opacity 0.12s;
 }
 .end-rounds button:hover:not(:disabled) {
-  opacity: 0.85;
+  opacity: 0.9;
 }
 /* The table shown: full colour, lifted, ringed in gold. */
 .end-rounds button[aria-pressed="true"] {
