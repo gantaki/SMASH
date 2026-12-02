@@ -8,6 +8,7 @@ import * as THREE from "three";
 import { healthBlocks, rules } from "@smash/content";
 import { castProgress, centerIncome, magazineOf, statusStrength, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
 import { BlockBar } from "./blockBar.ts";
+import { damageText, mergeTarget, type Tally } from "./floatMerge.ts";
 import { unitTag } from "./statusTags.ts";
 
 /**
@@ -49,12 +50,13 @@ interface Bar {
   deny?: { el: HTMLElement; icon: HTMLElement; text: HTMLElement; t: number };
 }
 
-interface Float {
+interface Float extends Tally {
   el: HTMLElement;
   x: number;
   y: number;
   z: number;
-  t: number;
+  /** When it last grew (a merged blow): it pops again from there. */
+  pop: number;
 }
 
 const FLOAT_LIFE = 0.9;
@@ -182,7 +184,26 @@ export class Overlay {
     el.textContent = text;
     el.style.color = color;
     this.root.appendChild(el);
-    this.floats.push({ el, x, y, z, t: 0 });
+    this.floats.push({ el, x, y, z, t: 0, pop: 0, amount: 0 });
+  }
+
+  /**
+   * A damage number. Under a `key` (who hit whom), a blow landing within MERGE_WINDOW of the last number under the
+   * same key adds to it instead of showing a number of its own: two quills of one volley read 8, not 4 and 4.
+   */
+  floatDamage(key: string | undefined, x: number, y: number, z: number, amount: number, color: string, bigAt = Infinity): void {
+    const f = key === undefined ? undefined : mergeTarget(this.floats, key);
+    if (f) {
+      f.amount += amount;
+      f.el.textContent = damageText(f.amount);
+      f.el.classList.toggle("big", f.amount >= bigAt);
+      f.pop = f.t;
+      return;
+    }
+    this.floatText(x, y, z, damageText(amount), color, amount >= bigAt);
+    const made = this.floats[this.floats.length - 1]!;
+    made.key = key;
+    made.amount = amount;
   }
 
   private place(bar: Bar, show: boolean, x: number, y: number, z: number): boolean {
@@ -258,7 +279,7 @@ export class Overlay {
       const f = this.floats[i]!;
       f.t += dt;
       const s = this.toScreen(f.x, f.y + f.t * 1.6, f.z);
-      f.el.style.transform = `translate(${s.x}px,${s.y}px) translate(-50%,-50%) scale(${f.t < 0.08 ? 1.3 : 1})`;
+      f.el.style.transform = `translate(${s.x}px,${s.y}px) translate(-50%,-50%) scale(${f.t - f.pop < 0.08 ? 1.3 : 1})`;
       f.el.style.opacity = String(Math.max(0, 1 - (f.t / FLOAT_LIFE) ** 2));
       if (f.t > FLOAT_LIFE) {
         f.el.remove();
