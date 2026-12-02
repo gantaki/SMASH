@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { getChampion, playableChampions, score as scoreRules, type BotDifficulty, type ChampionId } from "@smash/content";
+import type { SummaryRow } from "@smash/sim";
 import type { MatchSummary } from "../game/Game.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
 import { LOGO, PORTRAITS, TILES } from "./art.ts";
@@ -52,6 +53,9 @@ export function EndScreen({
   onMenu,
 }: EndScreenProps) {
   const [picking, setPicking] = useState(false);
+  /** Which table is shown: the whole match (null, what the screen opens on) or one round. */
+  const [round, setRound] = useState<number | null>(null);
+  const rows = round === null ? summary.rows : (summary.roundRows[round] ?? summary.rows);
   const picked = getChampion(champion);
   const onlineConnected = onlineRole !== null && online.status === "connected";
   const canPick = !onlineRole || onlineConnected;
@@ -81,7 +85,14 @@ export function EndScreen({
           <span>:</span>
           <b className="them">{score[1]}</b>
         </div>
-        <RoundStrip summary={summary} />
+        <RoundStrip
+          summary={summary}
+          selected={round}
+          onSelect={(r) => {
+            setRound(r);
+            setPicking(false);
+          }}
+        />
         <p className="sub end-sub">{modeLabel}</p>
 
         {onlineRole && online.status !== "connected" && <p className="keys warn">The {peer} left the room.</p>}
@@ -128,7 +139,7 @@ export function EndScreen({
             </div>
           </div>
         ) : (
-          <ScoreTable summary={summary} />
+          <ScoreTable rows={rows} viewerSlot={summary.viewerSlot} viewerTeam={summary.viewerTeam} />
         )}
 
         {onlineConnected && (
@@ -182,20 +193,28 @@ export function EndScreen({
   );
 }
 
-/** One chip a round: won, lost, or a draw that was replayed. */
-function RoundStrip({ summary }: { summary: MatchSummary }) {
+/**
+ * One chip a round (won, lost, or a draw that was replayed), after a chip for the whole match: each picks which table
+ * is shown. The match is picked when the screen opens.
+ */
+function RoundStrip({ summary, selected, onSelect }: { summary: MatchSummary; selected: number | null; onSelect(round: number | null): void }) {
   if (!summary.rounds.length) return null;
   return (
-    <ol className="end-rounds" aria-label="Rounds">
+    <div className="end-rounds" role="group" aria-label="Score of the match or of one round">
+      <button className="match" aria-pressed={selected === null} onClick={() => onSelect(null)}>
+        Match
+      </button>
       {summary.rounds.map((w, i) => {
         const result = w === -1 ? "draw" : w === summary.viewerTeam ? "won" : "lost";
+        // A round with no table of its own (a summary from before they were kept) is only a chip.
+        const has = !!summary.roundRows[i]?.length;
         return (
-          <li key={i} className={result}>
+          <button key={i} className={result} aria-pressed={selected === i} disabled={!has} onClick={() => onSelect(i)}>
             R{i + 1} {result}
-          </li>
+          </button>
         );
       })}
-    </ol>
+    </div>
   );
 }
 
@@ -214,9 +233,8 @@ const CROWN = (
   </svg>
 );
 
-/** The match score: one compact row a champion, the viewer's team first, the MVP marked (GAME_DESIGN §2 "Match score"). */
-function ScoreTable({ summary }: { summary: MatchSummary }) {
-  const { rows, viewerSlot, viewerTeam } = summary;
+/** The match score (or one round's): one compact row a champion, the viewer's team first, the MVP marked (GAME_DESIGN §2 "Match score"). */
+function ScoreTable({ rows, viewerSlot, viewerTeam }: { rows: readonly SummaryRow[]; viewerSlot: number; viewerTeam: 0 | 1 }) {
   if (!rows.length) return null;
   const teams = [rows.filter((r) => r.team === viewerTeam), rows.filter((r) => r.team !== viewerTeam)];
   return (
