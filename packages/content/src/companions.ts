@@ -62,7 +62,8 @@ export const hound: CompanionDef = {
     searchEngageTime: 2,
   },
   color: "#c9a04a",
-  vfx: { attack: "grakk_hound_bite", command: "grakk_hound_pin" },
+  // Spine bite and pin; in code the flow of air behind its run, the collar of the root and the column of the scent.
+  vfx: { attack: "grakk_hound_bite", command: "grakk_hound_pin", code: "grakk_hound" },
 };
 
 export const boulder: CompanionDef = {
