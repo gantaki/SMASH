@@ -9,6 +9,8 @@ const STONE = "#a39a86";   // his walls and slabs
 const STONE_D = "#7a7262"; // chips and shards
 const MOSS = "#5f8a45";    // moss on the Boulder's back
 const PI = Math.PI;
+/** Flying chips and rocks at this fraction of the sizes written below: small grit, not boulders. */
+const STONE_K = 0.55;
 
 const easeIn = (k) => clamp01(k) ** 2;
 const easeBack = (k, s = 1.4) => { k = clamp01(k) - 1; return 1 + (s + 1) * k * k * k + s * k * k; };
@@ -17,16 +19,67 @@ const easeBack = (k, s = 1.4) => { k = clamp01(k) - 1; return 1 + (s + 1) * k * 
 let SH = null;
 const shared = () => {
   if (!SH) {
-    SH = { chip: K.rockMat(STONE_D, K.pal.main, 0.55), shard: K.rockMat(STONE, K.pal.main, 0.9), slab: K.rockMat(STONE, K.pal.main, 0.8), plain: K.stdMat(STONE_D) };
+    SH = { chip: K.rockMat(STONE_D, K.pal.main, 0.55), shard: K.rockMat(STONE, K.pal.main, 0.9), slab: stoneMat(0.8), plain: K.stdMat(STONE_D) };
     for (const m of Object.values(SH)) m.shared = true;
   }
   return SH;
+};
+// ---------- his stone: a texture, not geometry ----------
+// Weathered sandstone-grey stone with strata, forking cracks and moss at the foot (map), and the same cracks as his
+// moss light (emissiveMap, its strength set per take). One tile is TILE m square and repeats; a box gets UVs in
+// metres (stoneBox), so a long wall and a thin slab show the stone at the same scale.
+const TILE = 2;
+const stoneTextures = (() => { let T = null; return () => {
+  if (T) return T;
+  const S = 256, mk = () => { const c = document.createElement("canvas"); c.width = c.height = S; return c; };
+  const base = mk(), glow = mk(), g = base.getContext("2d"), e = glow.getContext("2d");
+  let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const wrap = (f) => { for (const dx of [-S, 0, S]) for (const dy of [-S, 0, S]) f(dx, dy); }; // draw so the tile repeats seamlessly
+  g.fillStyle = STONE; g.fillRect(0, 0, S, S);
+  // Mottling: soft lighter and darker blotches.
+  for (let i = 0; i < 90; i++) { const x = rnd() * S, y = rnd() * S, r = 6 + rnd() * 26, l = rnd() < 0.5;
+    wrap((dx, dy) => { const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, r); gr.addColorStop(0, l ? "rgba(214,205,184,.22)" : "rgba(92,84,70,.2)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(x + dx - r, y + dy - r, r * 2, r * 2); }); }
+  // Strata: faint wavy bands across.
+  for (let i = 0; i < 6; i++) { const y0 = rnd() * S; g.strokeStyle = `rgba(80,72,60,${0.08 + rnd() * 0.08})`; g.lineWidth = 1 + rnd() * 2;
+    wrap((dx, dy) => { g.beginPath(); for (let x = -4; x <= S + 4; x += 8) g.lineTo(x + dx, y0 + dy + Math.sin(x * 0.05 + i) * 3); g.stroke(); }); }
+  // Cracks: a few forking lines, dark in the map and lit in the glow map.
+  e.fillStyle = "#000"; e.fillRect(0, 0, S, S); g.lineCap = e.lineCap = "round"; g.lineJoin = e.lineJoin = "round";
+  const crack = (x, y, a, n, w, d) => { const pts = [[x, y]];
+    for (let k = 0; k < n; k++) { a += (rnd() - 0.5) * 0.7; x += Math.cos(a) * 7; y += Math.sin(a) * 7; pts.push([x, y]);
+      if (d < 2 && rnd() < 0.14) crack(x, y, a + (0.6 + rnd() * 0.5) * (rnd() < 0.5 ? -1 : 1), Math.round(n * 0.4), w * 0.6, d + 1); }
+    wrap((dx, dy) => {
+      const line = (ctx, lw, col) => { ctx.lineWidth = lw; ctx.strokeStyle = col; ctx.beginPath(); pts.forEach(([px, py], i) => (i ? ctx.lineTo(px + dx, py + dy) : ctx.moveTo(px + dx, py + dy))); ctx.stroke(); };
+      line(g, w * 2.2, "rgba(235,228,210,.25)"); line(g, w, "rgba(52,48,40,.85)");
+      line(e, w * 3, "rgba(255,255,255,.25)"); line(e, w * 0.9, "rgba(255,255,255,1)"); }); };
+  for (let i = 0; i < 4; i++) crack(rnd() * S, rnd() * S, rnd() * Math.PI * 2, 9 + Math.round(rnd() * 8), 1.0 + rnd() * 0.9, 0);
+  // Moss: clumps of small soft dots, thick along the foot (the bottom of the tile), a few patches higher up.
+  const blob = (x, y, rr, c, a) => wrap((dx, dy) => { const gr = g.createRadialGradient(x + dx, y + dy, 0, x + dx, y + dy, rr); gr.addColorStop(0, `rgba(${c},${a})`); gr.addColorStop(1, `rgba(${c},0)`); g.fillStyle = gr; g.fillRect(x + dx - rr, y + dy - rr, rr * 2, rr * 2); });
+  const clump = (cx, cy, r, n) => {
+    blob(cx, cy, r * 1.1, "84,112,62", 0.38); // the mat
+    for (let k = 0; k < n; k++) { const a = rnd() * Math.PI * 2, q = Math.sqrt(rnd()) * r, rr = 2 + rnd() * 3.5;
+      blob(cx + Math.cos(a) * q, cy + Math.sin(a) * q * 0.55, rr, rnd() < 0.6 ? "98,128,72" : "122,148,88", 0.45); } };
+  for (let i = 0; i < 9; i++) clump(rnd() * S, S - 8 - rnd() * 26, 12 + rnd() * 14, 22);
+  for (let i = 0; i < 3; i++) clump(rnd() * S, rnd() * S * 0.7, 6 + rnd() * 8, 10);
+  const tex = (c, srgb) => { const t = new THREE.CanvasTexture(c); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t; };
+  return (T = { map: tex(base, true), glow: tex(glow, false) });
+}; })();
+// His stone as a material: the texture, and the cracks glowing in his light at `glow` (emissiveIntensity, animated).
+const stoneMat = (glow = 0.3) => { const T = stoneTextures(); return new THREE.MeshStandardMaterial({ color: "#ffffff", map: T.map, roughness: 0.92, emissive: K.pal.main, emissiveMap: T.glow, emissiveIntensity: glow }); };
+// A plain box with its foot at y = 0 and UVs in metres (one tile = TILE m), the foot at the bottom of the tile.
+const stoneBox = (w, h, d) => {
+  const g = new THREE.BoxGeometry(w, h, d).translate(0, h / 2, 0), p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i), ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i));
+    const u = ax > 0.5 ? z : ay > 0.5 ? x : x, v = ay > 0.5 ? z : y;
+    uv.setXY(i, u / TILE + (ax > 0.5 ? 0.37 : 0), v / TILE);
+  }
+  return g;
 };
 // A block of stone with its foot at y = 0.
 const footBlock = (w, h, d, seed) => { const g = K.blockGeo(w, h, d, seed).translate(0, h / 2, 0); return g; };
 // A flat slab centred on its origin, spanning y from -1 to 1 (heave's convention, like K.rockGeo).
 const SHARD_GEO = (() => { let g = null; return () => { if (!g) { g = K.blockGeo(1, 2, 0.45, 7); g.shared = true; } return g; }; })();
-const SLAB_GEO = (() => { let g = null; return () => { if (!g) { g = footBlock(0.62, 1.5, 0.24, 3); g.shared = true; } return g; }; })();
+const SLAB_GEO = (() => { let g = null; return () => { if (!g) { g = stoneBox(0.62, 1.5, 0.24); g.shared = true; } return g; }; })();
 
 // ---------- shaders of this kit ----------
 const { PALU, NOISE, END, LOCAL_VERT } = K.GLSL;
@@ -43,12 +96,12 @@ void main(){ vec2 p=vL.xz; float l=length(p); float r=l/uR; float a=atan(p.y,p.x
   for(int i=0;i<7;i++){ float fi=float(i);
     float th=(fi+0.3+0.4*hsh(fi,91.0))*6.2831853/7.0, len=uR*(0.72+0.28*hsh(fi,17.0));
     float dm=abs(wrapA(a-th-jag(fi,l)*0.5))*l, in1=step(l,len);
-    float w=uWid*mix(0.055,0.012,clamp(l/len,0.0,1.0));
+    float w=uWid*mix(0.033,0.007,clamp(l/len,0.0,1.0));
     crack=max(crack,(1.0-smoothstep(w-mpp,w+mpp,dm))*in1); edge=max(edge,(1.0-smoothstep(w,w*3.0+mpp,dm))*in1);
     // One branch forking off it.
     float b=uR*(0.28+0.25*hsh(fi,33.0)), sg=hsh(fi,47.0)>0.5?1.0:-1.0, bl=uR*(0.18+0.2*hsh(fi,59.0));
     float db=abs(wrapA(a-th-jag(fi,b)*0.5-sg*0.85*(l-b)/max(l,0.01)-jag(fi+20.0,l)*0.3))*l;
-    float on=step(b,l)*step(l,b+bl), wb=uWid*0.022*(1.0-clamp((l-b)/bl,0.0,1.0));
+    float on=step(b,l)*step(l,b+bl), wb=uWid*0.013*(1.0-clamp((l-b)/bl,0.0,1.0));
     crack=max(crack,(1.0-smoothstep(wb-mpp,wb+mpp,db))*on*0.8); edge=max(edge,(1.0-smoothstep(wb,wb*3.0+mpp,db))*on*0.8);
   }
   float mask=smoothstep(0.03,0.18,r); crack*=mask; edge*=mask;
@@ -67,7 +120,7 @@ float jagl(float i,float z,float s){ float k=floor(z/s), f=fract(z/s); return mi
 void main(){ float z=vL.z, s=z/uL; float mpp=max(fwidth(z),1e-4);
   float d0=abs(vL.x-jagl(0.0,z,0.7)*0.5), d1=abs(vL.x-jagl(1.0,z,0.45)*0.9);
   float on1=step(0.5,hsh(2.0,floor(z/1.3)));
-  float w0=0.06*uW*(0.7+0.3*hsh(3.0,floor(z/0.7))), w1=0.024*uW;
+  float w0=0.036*uW*(0.7+0.3*hsh(3.0,floor(z/0.7))), w1=0.015*uW;
   float tip=smoothstep(0.0,0.03,s)*smoothstep(1.0,0.95,s);
   float crack=max(1.0-smoothstep(w0-mpp,w0+mpp,d0),(1.0-smoothstep(w1-mpp,w1+mpp,d1))*on1*0.7)*tip;
   float edge=max(1.0-smoothstep(w0,w0*3.0+mpp,d0),(1.0-smoothstep(w1,w1*3.0+mpp,d1))*on1*0.7)*tip;
@@ -168,7 +221,7 @@ function heave(items, { geo = K.rockGeo, mat, rise = 0.07, hold = 0.12, sink = 0
 function fling(items, { geo = K.rockGeo, mat, grav = 20, trail = 0 } = {}) {
   const im = new THREE.InstancedMesh(geo, mat ?? shared().chip, items.length); im.frustumCulled = false;
   const tot = Math.max(...items.map((i) => i.life));
-  for (const it of items) { it.r = new THREE.Euler(rand(0, TAU), rand(0, TAU), 0); it.w = V(rand(-9, 9), rand(-9, 9), rand(-9, 9)); it.age = 0; it.sv = typeof it.s === "number" ? V(it.s, it.s, it.s) : it.s; it.floor = it.floor ?? it.sv.y * 0.7; }
+  for (const it of items) { it.r = new THREE.Euler(rand(0, TAU), rand(0, TAU), 0); it.w = V(rand(-9, 9), rand(-9, 9), rand(-9, 9)); it.age = 0; it.sv = typeof it.s === "number" ? V(1, 1, 1).multiplyScalar(it.s * STONE_K) : it.s; it.floor = it.floor ?? it.sv.y * 0.7; }
   return K.fade(im, tot, (k, dt = 0) => {
     items.forEach((it, i) => {
       it.age += dt; const kk = it.age / it.life;
@@ -213,7 +266,7 @@ function boulderMesh(mat) {
   const spin = new THREE.Group(); spin.add(body, cap); spin.position.y = 0.72; g.add(spin); g.spin = spin; return g;
 }
 // A plain wall stand-in of his stone with faint seams (its foot at y = 0).
-const wallMesh = (w, h, d, glow = 0.25, seed = 2) => new THREE.Mesh(footBlock(w, h, d, seed), K.rockMat(STONE, K.pal.main, glow));
+const wallMesh = (w, h, d, glow = 0.25) => new THREE.Mesh(stoneBox(w, h, d), stoneMat(glow));
 
 K.kit("cairn", {
   name: "Cairn", body: "#5b6a48",
@@ -281,13 +334,13 @@ K.kit("cairn", {
       now: "Стена встаёт из пола за 0,2 с (модель World.ts), пыль частицами и тряска; при истечении — каменная крошка. Самой магии не видно.",
       neu: "Замах 0,35 с: на месте стены от середины к краям бежит шов света мха, из него подпрыгивает крошка. Стена выдавливается из земли с лёгким перехлёстом; швы камня вспыхивают мхом и остывают до тлеющего, у подножия земля трескается (трещины остаются тёмными, пока стена стоит), пыль выдавливается в обе стороны, с верха осыпается земля. Попадание вражеского выстрела: швы вспыхивают, летит крошка. Конец: швы гаснут, стена уходит обратно в землю, пыль у подножия. (Стена стоит 5 с; в превью сжато.)",
       time: "Замах 0,35 с · до 7 м · 3 × 0,8 м, высота 1,7 м · подъём 0,2 с · 5 с · 40 ОЗ",
-      parts: "crackLine (шов), split (растянут под стену), rockMat (швы — emissive), dustLine, fling, частицы",
+      parts: "crackLine (шов), split (растянут под стену), камень — текстура (трещины, мох) + светящиеся трещины в emissiveMap на простых коробках, dustLine, fling, частицы",
       cost: "Дёшево: стена — один инстанс-меш из 3 блоков; трещины у подножия — 2 плоских прохода на всё время стены.",
       summary: "Шов света бежит по земле, стена выдавливается со вспышкой мха в швах камня; уходит обратно в землю.",
       init() {
         this.W = V(0, 0, -0.6);
-        this.mat = K.rockMat(STONE, K.pal.main, 0);
-        const geo = footBlock(1.02, 1.7, 0.8, 4);
+        this.mat = stoneMat(0);
+        const geo = stoneBox(1.02, 1.7, 0.8);
         this.blocks = new THREE.InstancedMesh(geo, this.mat, 3);
         [[-1.0, 0.86, 0.03], [0, 1, -0.02], [1.0, 0.88, 0.04]].forEach(([x, sy, yaw], i) => { O.position.set(x, 0, 0); O.rotation.set(0, yaw, 0); O.scale.set(1, sy, i === 1 ? 1.08 : 1); O.updateMatrix(); this.blocks.setMatrixAt(i, O.matrix); });
         this.g = K.hold(new THREE.Group()); this.g.add(this.blocks); this.g.position.copy(this.W);
@@ -300,9 +353,9 @@ K.kit("cairn", {
         const y = t < up ? -1.9 : t < gone ? -1.9 + 1.9 * easeBack((t - up) / 0.2, 1.2) : -1.9 * easeIn((t - gone) / 0.35);
         this.g.position.y = y; this.g.visible = y > -1.85;
         let e = 0;
-        if (t >= up && t < gone) e = 0.45 + 1.7 * Math.exp(-(t - up) * 5) + (t > 1.5 ? 1.3 * Math.exp(-(t - 1.5) * 9) : 0);
+        if (t >= up && t < gone) e = 0.22 + 1.5 * Math.exp(-(t - up) * 5) + (t > 1.5 ? 1.3 * Math.exp(-(t - 1.5) * 9) : 0);
         else if (t >= gone) e = 0.9 * Math.max(0, 1 - (t - gone) / 0.2);
-        if (t > gone - 0.25 && t < gone) e = 0.45 * (gone - t) / 0.25 + 0.6 * Math.max(0, 1 - (gone - t) / 0.1);
+        if (t > gone - 0.25 && t < gone) e = 0.22 * (gone - t) / 0.25 + 0.6 * Math.max(0, 1 - (gone - t) / 0.1);
         this.mat.emissiveIntensity = e;
         // The seam running out from the middle on the wind-up.
         for (const l of this.seams) { const u = l.material.uniforms; l.visible = t < up + 0.3; u.uK.value = easeOut(t / cast); u.uCool.value = clamp01((t - up) / 0.3); u.uA.value = 0.6; }
@@ -424,7 +477,7 @@ K.kit("cairn", {
       cost: "Дёшево: плиты — один инстанс-меш, руны и кольца — плоские шейдеры.",
       summary: "Каменные плиты смыкаются вокруг него, руны отсчитывают секунду; плиты разлетаются ударным кольцом на 3 м.",
       init() {
-        this.mat = K.rockMat(STONE, K.pal.main, 0.4); this.mat.shared = true; // the burst's flung slabs use it too
+        this.mat = stoneMat(0.4); this.mat.shared = true; // the burst's flung slabs use it too
         this.slabs = K.hold(new THREE.InstancedMesh(SLAB_GEO(), this.mat, 7)); this.slabs.frustumCulled = false;
         this.ang = Array.from({ length: 7 }, (_, i) => (i / 7) * TAU + rand(-0.15, 0.15));
         this.rn = K.hold(runeRing(1.35, 9));
@@ -588,19 +641,18 @@ K.kit("cairn", {
       name: "Colosseum", slot: "X", key: "X · ультимейт", how: "code", loop: 6.3, wide: true,
       cam: { wide: [0, 15, 13], wideLook: [0, 0.4, -0.4] },
       now: "Colosseum.ts в старом стиле (чернила, цел-тени): трещины-декаль, кольцо рун-текстура, которое мерцает перед концом, обломки с обводкой, пыль.",
-      neu: "Замах 0,4 с: по кругу 4,5 м по одной загораются руны — круг чертится. Подъём: земля раскалывается от центра к кольцу трещинами света мха (остаются тёмными), десять каменных стен выдавливаются из земли волной по кругу, швы вспыхивают; пыль и обломки рвутся в обе стороны, ударное кольцо уходит наружу. Пока стоит (5 с): руны медленно вращаются, у стен поднимаются искры мха. Слэм внутри (×2): враг врезается в стену — двойное кольцо, трещины у подножия, вспышка, и все стены отвечают вспышкой швов. Последняя секунда — руны гаснут по одной (без мерцания), швы остывают. Конец: стены уходят в землю, пыль скатывается наружу.",
+      neu: "Замах 0,4 с: по кругу 4,5 м по одной загораются руны — круг чертится. Подъём: десять каменных стен выдавливаются из земли волной по кругу, трещины в камне вспыхивают мхом (внутри круга земля цела — только руны); пыль и обломки рвутся в обе стороны, ударное кольцо уходит наружу. Пока стоит (5 с): руны медленно вращаются, у стен поднимаются искры мха. Слэм внутри (×2): враг врезается в стену — двойное кольцо, трещины у подножия, вспышка, и все стены отвечают вспышкой швов. Последняя секунда — руны гаснут по одной (без мерцания), швы остывают. Конец: стены уходят в землю, пыль скатывается наружу.",
       time: "Замах 0,4 с · до 9 м · радиус 4,5 м · 10 стен (толщина 0,8 м, 40 ОЗ) · 5 с · слэм ×2",
-      parts: "runeRing (свой шейдер рун), split (R 4,9 м), стены — один инстанс-меш, ring, fling, дым, частицы",
-      cost: "Средне: стены — 1 инстанс-меш на 10 сегментов, трещины — 2 плоских прохода на 5 с, руны — 1; на подъёме ~24 спрайта пыли и инстанс-обломки. Без марша.",
-      summary: "Руны чертят круг, земля раскалывается к кольцу, десять стен выдавливаются волной; слэм внутри — двойное кольцо и ответ всех стен; руны гаснут по одной.",
+      parts: "runeRing (свой шейдер рун), стены — один инстанс-меш простых коробок с текстурой камня (трещины, мох, светящиеся швы), ring, fling, дым, частицы",
+      cost: "Средне: стены — 1 инстанс-меш на 10 сегментов (коробки + текстура), руны — 1 плоский проход; на подъёме ~24 спрайта пыли и инстанс-обломки. Без марша.",
+      summary: "Руны чертят круг, десять стен из текстурного камня выдавливаются волной; слэм внутри — двойное кольцо и ответ всех стен; руны гаснут по одной.",
       init() {
         this.C = V(0, 0, -0.3); this.R = 4.5;
-        this.mat = K.rockMat(STONE, K.pal.main, 0);
+        this.mat = stoneMat(0);
         const seg = (TAU * this.R) / 10;
-        this.walls = K.hold(new THREE.InstancedMesh(footBlock(seg * 0.97, 1.7, 0.8, 6), this.mat, 10)); this.walls.frustumCulled = false;
+        this.walls = K.hold(new THREE.InstancedMesh(stoneBox(seg * 0.97, 1.7, 0.8), this.mat, 10)); this.walls.frustumCulled = false;
         this.ang = Array.from({ length: 10 }, (_, i) => (i / 10) * TAU + 0.31);
         this.rn = K.hold(runeRing(3.6, 20)); this.rn.position.set(this.C.x, 0.05, this.C.z);
-        this.sp = K.hold(splitMesh(4.9, 0.55, 1.8)); this.sp.position.set(this.C.x, 0.045, this.C.z);
         // The foe is shoved into the wall here: from where it stands toward this angle, until it touches the inner face.
         this.slamA = 3.6; const f0 = V(-1.0, 0, -1.2), d = V(Math.cos(this.slamA), 0, Math.sin(this.slamA)).sub(f0.clone().sub(this.C).multiplyScalar(1 / 3.5)).normalize();
         const rel = f0.clone().sub(this.C), b = rel.dot(d), c = rel.lengthSq() - 3.5 * 3.5; const s = -b + Math.sqrt(b * b - c);
@@ -623,7 +675,7 @@ K.kit("cairn", {
           this.walls.instanceMatrix.needsUpdate = true;
         }
         let e = 0;
-        if (t >= up && t < down) e = 0.5 + 1.6 * Math.exp(-(t - up) * 4) + (t > slam ? 1.6 * Math.exp(-(t - slam) * 6) : 0);
+        if (t >= up && t < down) e = 0.22 + 1.4 * Math.exp(-(t - up) * 4) + (t > slam ? 1.6 * Math.exp(-(t - slam) * 6) : 0);
         if (t > down - 1 && t < down) e *= Math.max(0, (down - t) / 1);
         this.mat.emissiveIntensity = e;
         // Runes: drawn round on the wind-up, turning while it stands, going out one by one in its last second.
@@ -631,9 +683,6 @@ K.kit("cairn", {
         ru.uOn.value = t < up ? t / cast : t < down - 1 ? 1 : Math.max(0, (down - t) / 1);
         ru.uA.value = t < up ? 0.8 : 0.7; ru.uRot.value = t < up ? 0 : (t - up) * 0.12;
         if (t < up) { K.glow(hand.x, hand.y, hand.z, 10 * t / cast); if (dt > 0) { const a = rand(0, TAU); K.P.emit(C.x + Math.cos(a) * R, 0.08, C.z + Math.sin(a) * R, { spd: 0.2, vy: 2, grav: 8, col: K.YEL, col2: K.P1, life: 0.3, size: 0.15 }); } }
-        // The ground split from the middle to the ring.
-        this.sp.visible = t >= up && t < down + 0.5;
-        setSplit(this.sp, (t - up) / 0.25, (t - up - 0.25) / 0.8, t < down ? 1 : 1 - (t - down) / 0.5);
         if (ev(up)) {
           K.flash(C.x, 3.5, C.z, 30, 0.45);
           ring(C.x, C.z, 0.6, R - 0.3, 0.28, 0.3, 0.6); ring(C.x, C.z, R, R + 2, 0.45, 0.35, 0.45);
