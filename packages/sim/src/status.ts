@@ -72,8 +72,8 @@ export const statusSpeedFactor = (u: Unit): number => statFactor(u, "moveSpeed")
 /** The share of its direct hits' damage the unit deals right now (1 = all of it; less while it is weakened). */
 export const damageDealt = (u: Unit): number => statFactor(u, "damageDealt");
 
-/** How far the unit's own eyes reach (packages/sim/src/vision.ts): no limit, unless it is blinded. */
-export const sightRange = (u: Unit): number => statusOf(u, "blind")?.amount ?? Infinity;
+/** How far the unit's own eyes reach (packages/sim/src/vision.ts): rules.vision.range, or less while it is blinded. */
+export const sightRange = (u: Unit): number => Math.min(rules.vision.range, statusOf(u, "blind")?.amount ?? Infinity);
 
 /**
  * Where a status walks its champion, whatever the player wants (StatusDef.walks): a unit vector, or null when no

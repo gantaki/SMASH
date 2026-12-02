@@ -783,6 +783,7 @@ export class ChampionView {
     const ring = new THREE.Mesh(G.ring, basic(team, 0.95));
     ring.position.y = 0.03;
     ring.scale.setScalar(RING_SCALE);
+    ring.name = "ground-ring";
     this.root.add(ring);
     this.ring = ring;
     const arrow = new THREE.Mesh(G.arrow, basic(team, 0.95));
@@ -1260,6 +1261,7 @@ export class CompanionView {
     const ring = new THREE.Mesh(G.ring, basic(ally ? ALLY : FOE, 0.9));
     ring.scale.setScalar(c.radius + 0.18);
     ring.position.y = 0.03;
+    ring.name = "ground-ring";
     root.add(ring);
     if (kind === "lanternMoth" && this.animatedModel(kind)) {
       // The animated moth (lantern_moth_rig.py) is in the body: its glowing abdomen is the lantern, brighter the

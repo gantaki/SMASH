@@ -30,6 +30,11 @@ const MASK_MIN = 64;
 const MASK_MAX = 256;
 /** Taps each side of the middle in one blur pass: covers three spreads at SOFT_TEXELS. */
 const BLUR_TAPS = 8;
+/**
+ * Where an eye's reach ends (rules.vision.range), sight does not stop at a line: the floor darkens over the last
+ * this many meters of it. An enemy is seen all the way to the end of the reach, where the fog is full.
+ */
+const RANGE_SOFT = 4.5;
 /** An eye's reach when nothing limits it: further than any two points of the arena are apart (a uniform cannot be infinite). */
 const NO_LIMIT = 1e4;
 /** The mark left where an enemy went out of sight. */
@@ -56,6 +61,7 @@ uniform int uCircleCount;
 /** Half the side of the square the mask covers, and a quarter texel, meters. */
 uniform float uReach;
 uniform float uQuarter;
+uniform float uRangeSoft;
 varying vec2 vUv;
 
 bool cut(vec2 a, vec2 b) {
@@ -84,12 +90,19 @@ bool cut(vec2 a, vec2 b) {
   return false;
 }
 
+// How well the point is seen, turned over: 0 in plain sight, 1 unseen. Sight fades out over the last uRangeSoft
+// meters of an eye's reach (never over more than a part of a short reach: a blinded eye's few meters keep an edge).
 float dark(vec2 p) {
+  float seen = 0.0;
   for (int i = 0; i < ${MAX_EYES}; i++) {
     if (i >= uEyeCount) break;
-    if (distance(uEyes[i].xy, p) <= uEyes[i].z && !cut(uEyes[i].xy, p)) return 0.0;
+    float reach = uEyes[i].z;
+    float d = distance(uEyes[i].xy, p);
+    float clear = 1.0 - smoothstep(reach - min(uRangeSoft, reach * 0.4), reach, d);
+    // Only an eye that would see it better than the best so far is worth the walk through the blockers.
+    if (clear > seen && !cut(uEyes[i].xy, p)) seen = clear;
   }
-  return 1.0;
+  return 1.0 - seen;
 }
 
 void main() {
@@ -202,6 +215,7 @@ export class Fog {
         uCircleCount: { value: 0 },
         uReach: { value: reach },
         uQuarter: { value: this.texel / 4 },
+        uRangeSoft: { value: RANGE_SOFT },
       },
     });
     this.blurMat = new THREE.ShaderMaterial({
@@ -233,10 +247,14 @@ export class Fog {
       },
     });
     // A circle's sheet is the unit circle; a polygon's has its corners where the wall's are (CircleGeometry starts at
-    // +x and turns toward -z once laid flat, so a quarter turn back puts the first corner half a side past +z).
-    const sheet = shape.kind === "circle" ? G.circle : new THREE.CircleGeometry(1, shape.sides, Math.PI / shape.sides - Math.PI / 2).rotateX(-Math.PI / 2);
-    this.sheet = new THREE.Mesh(sheet, this.mat);
-    this.sheet.scale.setScalar(reach);
+    // +x and turns toward -z once laid flat, so a quarter turn back puts the first corner half a side past +z); a
+    // rectangle's is a plane of its own size. Whatever its outline, it reads the mask by where it lies.
+    if (shape.kind === "rect") this.sheet = new THREE.Mesh(new THREE.PlaneGeometry(shape.halfWidth * 2, shape.halfDepth * 2).rotateX(-Math.PI / 2), this.mat);
+    else {
+      const sheet = shape.kind === "circle" ? G.circle : new THREE.CircleGeometry(1, shape.sides, Math.PI / shape.sides - Math.PI / 2).rotateX(-Math.PI / 2);
+      this.sheet = new THREE.Mesh(sheet, this.mat);
+      this.sheet.scale.setScalar(reach);
+    }
     this.sheet.position.y = FOG_HEIGHT;
     // Under the telegraphs and markers, which lie on the floor too.
     this.sheet.renderOrder = -1;

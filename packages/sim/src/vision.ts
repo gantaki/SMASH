@@ -19,8 +19,8 @@ export function sightLine(state: MatchState, a: Vec2, b: Vec2): boolean {
 }
 
 /**
- * This eye sees the point: it is within the eye's reach (no limit, unless the unit is blinded: status `blind`) and
- * nothing opaque is in between.
+ * This eye sees the point: it is within the eye's reach (rules.vision.range; less while the unit is blinded: status
+ * `blind`) and nothing opaque is in between.
  */
 export const eyeSees = (state: MatchState, w: Unit, p: Vec2): boolean =>
   Math.hypot(w.x - p.x, w.z - p.z) <= sightRange(w) && sightLine(state, w, p);

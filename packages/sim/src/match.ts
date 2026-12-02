@@ -1,6 +1,7 @@
 // The tick: phases, input, systems in a fixed order, round and match flow.
 
 import { rules, training, type AbilitySlot, type Tuning } from "@smash/content";
+import { arenaShape, labFits } from "./floor.ts";
 import { cancelAction, pressDenial, tryCast } from "./abilities.ts";
 import { hurt } from "./combat.ts";
 import { botInput } from "./bot.ts";
@@ -290,7 +291,8 @@ export function trainingCommand(state: MatchState, cmd: TrainingCommand): SimEve
     case "toggleLab":
     case "resetArena": {
       if (cmd.t === "toggleLab") {
-        state.training.lab = !state.training.lab;
+        // There is no lab to switch to on an arena too narrow for it: the range is reset on the arena it has.
+        state.training.lab = !state.training.lab && labFits(arenaShape(state));
         state.obstacles = buildObstacles(layoutObstacles(layoutIdOf(state)), () => state.nextId++);
       }
       const tuning = state.tuning;

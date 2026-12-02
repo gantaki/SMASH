@@ -1,7 +1,7 @@
 // What the floor is made of, and the interactive objects of a layout: an arena's own (GAME_DESIGN §2.7) or the
-// mechanics lab of the training range (§2.6). Surfaces are per tile and never change during a match, so they are
-// derived from content, not stored in the state; only which layout is on is (state.config.arena, state.training.lab).
-// Everything here is O(1) per query.
+// mechanics lab of the training range (§2.6). Surfaces never change during a match, so they are derived from content,
+// not stored in the state; only which layout is on is (state.config.arena, state.training.lab). A layout is painted in
+// tiles (a query is O(1)), or, with `exactSurfaces`, its patches are their own shapes (a query walks its few patches).
 
 import { arenas, lab, rules, surfaces, type ArenaId, type JumpPadDef, type LayoutConfig, type ObstacleDef, type PortalDef, type RiftDef, type ShardDef, type SurfaceDef, type SurfaceKind, type SurfacePatch } from "@smash/content";
 import { cancelCast, knock, movable } from "./combat.ts";
@@ -37,6 +37,8 @@ interface PaintedLayout {
   flow: number[];
   /** Any surface but stone: the per-tick surface rules have something to do. */
   painted: boolean;
+  /** The patches as their own shapes, last laid first, where the layout is not painted in tiles (`exactSurfaces`). */
+  exact: readonly SurfacePatch[] | null;
 }
 
 function paint(config: LayoutConfig): PaintedLayout {
@@ -50,7 +52,8 @@ function paint(config: LayoutConfig): PaintedLayout {
       flow[i] = p.shape === "rect" && p.flowDeg !== undefined ? p.flowDeg * DEG : 0;
     }
   });
-  return { config, base, surface, flow, painted: base !== "stone" || surface.some((k) => k !== "stone") };
+  const painted = base !== "stone" || config.surfaces.some((p) => p.surface !== "stone");
+  return { config, base, surface, flow, painted, exact: config.exactSurfaces ? [...config.surfaces].reverse() : null };
 }
 
 const layouts = new Map<LayoutId, PaintedLayout>([["lab", paint(lab)], ...Object.entries(arenas).map(([id, a]) => [id as ArenaId, paint(a)] as const)]);
@@ -69,12 +72,30 @@ export const surfaceOfTile = (state: MatchState, i: number): SurfaceKind => (i >
 /** Direction a conveyor tile carries (radians, 0 = +z); 0 for any other tile. */
 export const tileFlow = (state: MatchState, i: number): number => (i >= 0 ? layoutOf(state).flow[i]! : 0);
 
+/** What a point of a layout stands on, and which way that carries (radians, 0 = +z; 0 where nothing does). */
+function locate(l: PaintedLayout, x: number, z: number): { kind: SurfaceKind; flow: number } {
+  if (l.exact) {
+    for (const p of l.exact) if (insidePatch(p, x, z)) return { kind: p.surface, flow: p.shape === "rect" && p.flowDeg !== undefined ? p.flowDeg * DEG : 0 };
+    return { kind: l.base, flow: 0 };
+  }
+  const i = tileAt(x, z);
+  return i < 0 ? { kind: l.base, flow: 0 } : { kind: l.surface[i]!, flow: l.flow[i]! };
+}
+
 /** The surface under a point. Beyond the grid of tiles (an arena wider than it) the layout's own floor goes on. */
 export function surfaceAt(state: MatchState, x: number, z: number): SurfaceDef {
   const l = layoutOf(state);
   if (!l.painted) return STONE;
-  const i = tileAt(x, z);
-  return surfaces[i < 0 ? l.base : l.surface[i]!];
+  return surfaces[locate(l, x, z).kind];
+}
+
+/** Where the floor under a point carries what stands on it: a velocity in m/s, zero where it carries nothing. */
+export function flowAt(state: MatchState, x: number, z: number): { x: number; z: number } {
+  const l = layoutOf(state);
+  if (!l.painted) return { x: 0, z: 0 };
+  const at = locate(l, x, z);
+  const speed = surfaces[at.kind].flow ?? 0;
+  return { x: Math.sin(at.flow) * speed, z: Math.cos(at.flow) * speed };
 }
 
 /** The layout's own obstacles. */
@@ -102,8 +123,8 @@ export function updateSurfaces(ctx: Ctx): void {
   if (!layout.painted || state.phase !== "fight") return;
   for (const u of state.units) {
     if (u.dead || isAirborne(state, u)) continue;
-    const i = tileAt(u.x, u.z);
-    const s = surfaces[i < 0 ? layout.base : layout.surface[i]!];
+    const at = locate(layout, u.x, u.z);
+    const s = surfaces[at.kind];
     if (u.kind === "champion") {
       if (s.douse && hasStatus(u, "burn")) removeStatus(ctx, u, "burn", "cleansed");
       if (s.burn) {
@@ -113,19 +134,18 @@ export function updateSurfaces(ctx: Ctx): void {
         applyStatus(ctx, u, { id: "burn", duration: s.burn.duration, amount: s.burn.dps });
       }
     }
-    if (s.flow && i >= 0 && !u.forced) {
-      u.x += Math.sin(layout.flow[i]!) * s.flow * dt;
-      u.z += Math.cos(layout.flow[i]!) * s.flow * dt;
+    if (s.flow && !u.forced) {
+      u.x += Math.sin(at.flow) * s.flow * dt;
+      u.z += Math.cos(at.flow) * s.flow * dt;
     }
   }
   for (const o of state.obstacles) {
     if (o.kind !== "crate" || !o.alive) continue;
-    const i = tileAt(o.x, o.z);
-    if (i < 0) continue;
-    const s = surfaces[layout.surface[i]!];
+    const at = locate(layout, o.x, o.z);
+    const s = surfaces[at.kind];
     if (!s.flow) continue;
-    o.x += Math.sin(layout.flow[i]!) * s.flow * dt;
-    o.z += Math.cos(layout.flow[i]!) * s.flow * dt;
+    o.x += Math.sin(at.flow) * s.flow * dt;
+    o.z += Math.cos(at.flow) * s.flow * dt;
     for (const q of state.obstacles) {
       if (q === o) continue;
       const pen = obstaclePenetration(q, o.x, o.z, o.radius);
