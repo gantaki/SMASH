@@ -327,64 +327,86 @@ function paintPaving(g: CanvasRenderingContext2D, S: number, img: HTMLImageEleme
   g.restore();
 }
 
-/** How wide a trough's iron frame is drawn each side of the crack, and how far apart its rivets sit (meters). */
+/**
+ * A trough's iron frame: how far it reaches each side of the crack (meters), and how it is drawn. `plate`: a band of
+ * iron plate from edge to edge. `kerbs`: two thin iron kerbs with the paving left bare between them.
+ */
 const TROUGH_FRAME = 1.05;
-const TROUGH_RIVETS = 0.9;
+const TROUGH_STYLE: "plate" | "kerbs" = "plate";
+/** The dark channel down the middle, where the crack opens (meters wide). */
+const TROUGH_CHANNEL = 0.7;
 
 /**
- * The troughs a look's rifts run in: a band of dark iron plate along each one, with a paler worn lip and a row of
- * rivets down both sides. The crack and its fire are drawn over it (Hazards.ts); this is the floor round them, so
- * a rift at rest reads as a channel built into the foundry and not as a crack that happens to be there.
+ * The troughs a look's rifts run in: iron along each one, with a paler worn lip and a row of rivets down both sides.
+ * The crack and its fire are drawn over it (Hazards.ts); this is the floor round them, so a rift at rest reads as a
+ * channel built into the foundry and not as a crack that happens to be there.
  */
 function paintTroughs(g: CanvasRenderingContext2D, state: MatchState, k: number, m: number): void {
   const px = (p: { x: number; z: number }): [number, number] => [m + p.x * k, m - p.z * k];
+  // Lip, rivets and their spacing keep their proportions on a narrower frame.
+  const s = TROUGH_FRAME / 1.05;
+  const plate = TROUGH_STYLE === "plate";
   g.save();
   g.lineCap = "round";
   g.lineJoin = "round";
   for (const rift of state.rifts) {
-    const trace = () => {
+    // A kerb runs straight from end to end, `side` meters off the line between the crack's ends: the crack wanders,
+    // cut stone does not.
+    const first = rift.points[0]!;
+    const last = rift.points[rift.points.length - 1]!;
+    const run = Math.hypot(last.x - first.x, last.z - first.z) || 1;
+    const trace = (side = 0) => {
       g.beginPath();
-      rift.points.forEach((p, i) => (i ? g.lineTo(...px(p)) : g.moveTo(...px(p))));
+      if (side === 0) rift.points.forEach((p, i) => (i ? g.lineTo(...px(p)) : g.moveTo(...px(p))));
+      else {
+        const ox = (-(last.z - first.z) / run) * side;
+        const oz = ((last.x - first.x) / run) * side;
+        g.moveTo(...px({ x: first.x + ox, z: first.z + oz }));
+        g.lineTo(...px({ x: last.x + ox, z: last.z + oz }));
+      }
     };
-    trace();
-    g.strokeStyle = "rgba(34,26,24,.9)";
-    g.lineWidth = (TROUGH_FRAME * 2 + 0.16) * k;
-    g.stroke();
-    trace();
-    g.strokeStyle = "#5b524f";
-    g.lineWidth = TROUGH_FRAME * 2 * k;
-    g.stroke();
-    trace();
-    g.strokeStyle = "rgba(150,138,130,.5)";
-    g.lineWidth = (TROUGH_FRAME * 2 - 0.3) * k;
-    g.stroke();
-    trace();
-    g.strokeStyle = "#4a4240";
-    g.lineWidth = (TROUGH_FRAME * 2 - 0.42) * k;
-    g.stroke();
+    const stroke = (style: string, width: number, side = 0) => {
+      trace(side);
+      g.strokeStyle = style;
+      g.lineWidth = width * k;
+      g.stroke();
+    };
+    if (plate) {
+      stroke("rgba(34,26,24,.9)", TROUGH_FRAME * 2 + 0.16 * s);
+      stroke("#5b524f", TROUGH_FRAME * 2);
+      stroke("rgba(150,138,130,.5)", TROUGH_FRAME * 2 - 0.3 * s);
+      stroke("#4a4240", TROUGH_FRAME * 2 - 0.42 * s);
+    } else {
+      for (const side of [-1, 1]) {
+        g.lineCap = "butt";
+        stroke("rgba(34,26,24,.9)", 0.26 * s, side * (TROUGH_FRAME - 0.13 * s));
+        stroke("#6a605c", 0.16 * s, side * (TROUGH_FRAME - 0.13 * s));
+        g.lineCap = "round";
+      }
+      stroke("rgba(30,22,20,.35)", TROUGH_CHANNEL + 0.5);
+    }
     // The channel itself, dark where the crack will open.
-    trace();
-    g.strokeStyle = "#2a2120";
-    g.lineWidth = 0.7 * k;
-    g.stroke();
+    stroke("#2a2120", TROUGH_CHANNEL);
+    if (!plate) continue;
     // Rivets down both sides.
     for (let i = 0; i + 1 < rift.points.length; i++) {
       const a = rift.points[i]!;
       const b = rift.points[i + 1]!;
       const l = Math.hypot(b.x - a.x, b.z - a.z);
-      const n = Math.max(1, Math.round(l / TROUGH_RIVETS));
+      const n = Math.max(1, Math.round(l / (0.9 * Math.sqrt(s))));
       for (let j = 0; j < n; j++) {
         const t = (j + 0.5) / n;
         for (const side of [-1, 1]) {
-          const off = side * (TROUGH_FRAME - 0.3);
+          const off = side * (TROUGH_FRAME - 0.3 * s);
           const [x, y] = px({ x: a.x + (b.x - a.x) * t + (-(b.z - a.z) / l) * off, z: a.z + (b.z - a.z) * t + ((b.x - a.x) / l) * off });
+          const r = Math.max(0.045, 0.07 * s);
           g.fillStyle = "rgba(28,20,18,.85)";
           g.beginPath();
-          g.arc(x + 0.6, y + 0.6, 0.085 * k, 0, TAU);
+          g.arc(x + 0.6, y + 0.6, (r + 0.015) * k, 0, TAU);
           g.fill();
           g.fillStyle = "#8a7f79";
           g.beginPath();
-          g.arc(x, y, 0.07 * k, 0, TAU);
+          g.arc(x, y, r * k, 0, TAU);
           g.fill();
         }
       }

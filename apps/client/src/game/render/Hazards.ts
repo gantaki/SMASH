@@ -20,6 +20,9 @@ const LAVA_A = rgb("#ffb347");
 const LAVA_B = rgb("#c21a00");
 const EMBER = rgb("#ff7a2b");
 const ZONE_COLOR = 0xff3b2a;
+/** The dark crack and the hot core down its middle, as shares of the rift's half-width. */
+const CRACK_WIDTH = 0.42;
+const CORE_WIDTH = 0.16;
 /** Every champion's collision radius (content reference value): the danger area is drawn for it. */
 const CHAMPION_RADIUS = Math.max(...playableChampions.map((c) => c.stats.radius));
 
@@ -102,9 +105,9 @@ export class Hazards {
     const reach = hw + CHAMPION_RADIUS * rules.areaBodyFactor;
     const glow = new THREE.Mesh(ribbon(r.points, reach, 0, r.id, true), basic(0xff5a1f, 0.2, true));
     glow.position.y = 0.024;
-    const crack = new THREE.Mesh(ribbon(r.points, hw * 0.42, 0.55, r.id + 50), basic(0x120805, 0.92));
+    const crack = new THREE.Mesh(ribbon(r.points, hw * CRACK_WIDTH, 0.55, r.id + 50), basic(0x120805, 0.92));
     crack.position.y = 0.03;
-    const core = new THREE.Mesh(ribbon(r.points, hw * 0.16, 0.5, r.id + 90), basic(0xffb347, 0.8, true));
+    const core = new THREE.Mesh(ribbon(r.points, hw * CORE_WIDTH, 0.5, r.id + 90), basic(0xffb347, 0.8, true));
     core.position.y = 0.036;
     group.add(glow, crack, core);
     this.group.add(group);
