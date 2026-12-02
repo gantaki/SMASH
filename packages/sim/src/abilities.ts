@@ -9,6 +9,7 @@ import {
   type Ability,
   type AbilityKind,
   type AbilitySlot,
+  type ChargeSpec,
   type OnHit,
 } from "@smash/content";
 import {
@@ -29,7 +30,7 @@ import { arenaShape, wallDistance } from "./floor.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
-import { abilityOf, companionOf, enemiesOf, kitAbility, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
+import { abilityOf, chargeShareOf, companionOf, enemiesOf, kitAbility, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
 import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, hasStatus, removeStatus, statusSlot } from "./status.ts";
 
 export { abilityOf, kitAbility };
@@ -81,7 +82,10 @@ export function companionPushOf(state: MatchState, u: ChampionUnit, a: Ability):
     const d = Math.hypot(dx, dz);
     return { unit: c, nx: d > 0.05 ? dx / d : aim.x, nz: d > 0.05 ? dz / d : aim.z, distance: a.companionPush };
   }
-  const { vx, vz, total } = dashVector(state, u, a.minRange, a.maxRange, a.duration);
+  // A charge reaches as far as it is held so far while it is wound up, and as far as it could be held before.
+  const winding = u.cast && abilityOf(u, u.cast.slot) === a;
+  const length = a.charge ? chargedLength(a.minRange, a.maxRange, winding ? castChargeShare(state, u) : 1) : undefined;
+  const { vx, vz, total } = dashVector(state, u, a.minRange, a.maxRange, a.duration, length);
   const to = { x: u.x + vx * total, z: u.z + vz * total };
   if (segmentDistance(c, u, to) >= u.radius + c.radius + PUSH_PAD) return null;
   return { unit: c, nx: aim.x, nz: aim.z, distance: a.companionPush };
@@ -184,8 +188,10 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   if (a !== kitAbility(u, slot)) u.ex.push(slot);
   const castTime = (a.castTime ?? 0) * ctx.state.tuning.castTime;
   unveil(ctx, u, a);
-  if (castTime > 0) {
-    u.cast = { slot, time: castTime, total: castTime };
+  // Held to charge: the wind-up also lasts as long as the key is held (to its full charge), however short it is.
+  const charged = chargeOf(a) !== undefined;
+  if (castTime > 0 || charged) {
+    u.cast = { slot, time: castTime, total: castTime, ...(charged ? { charge: { held: 0, released: false } } : {}) };
     ctx.events.push({ t: "castStart", unit: u.id, slot, abilityId: a.id });
   } else {
     fire(ctx, u, slot);
@@ -440,7 +446,9 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   dash(ctx, u, a, slot) {
-    const { vx, vz, total } = dashVector(ctx.state, u, a.minRange, a.maxRange, a.duration);
+    // Charged: as far as the key was held, toward the cursor (ChargeSpec); otherwise to the cursor.
+    const length = a.charge ? chargedLength(a.minRange, a.maxRange, u.chargeShare) : undefined;
+    const { vx, vz, total } = dashVector(ctx.state, u, a.minRange, a.maxRange, a.duration, length);
     u.dash = { slot, vx, vz, time: total, hit: false };
     u.mvx = u.mvz = 0;
   },
@@ -670,8 +678,16 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
 };
 
 /** Velocity and duration for ground dashes (`dash`, `scurry` and `roll`) aimed at `u.aim` within `[minRange, maxRange]`. */
-export function dashVector(state: MatchState, u: ChampionUnit, minRange: number, maxRange: number, duration: number): { vx: number; vz: number; total: number } {
-  const p = reach(state, u, u.aim, maxRange);
+export function dashVector(
+  state: MatchState,
+  u: ChampionUnit,
+  minRange: number,
+  maxRange: number,
+  duration: number,
+  /** A charged dash's own length (ChargeSpec); the cursor then gives only the direction. */
+  length?: number,
+): { vx: number; vz: number; total: number } {
+  const p = length === undefined ? reach(state, u, u.aim, maxRange) : u.aim;
   let dx = p.x - u.x;
   let dz = p.z - u.z;
   let d = Math.hypot(dx, dz);
@@ -680,9 +696,34 @@ export function dashVector(state: MatchState, u: ChampionUnit, minRange: number,
     dz = Math.cos(u.face);
     d = 1;
   }
-  const dist = Math.max(minRange, Math.min(maxRange, d));
+  const dist = length ?? Math.max(minRange, Math.min(maxRange, d));
   const speed = maxRange / duration;
   return { vx: (dx / d) * speed, vz: (dz / d) * speed, total: dist / speed };
+}
+
+/** What an ability is charged by holding its key, if it is (ChargeSpec): a charge (dash) can be. */
+export const chargeOf = (a: Ability): ChargeSpec | undefined => (a.kind === "dash" ? a.charge : undefined);
+
+/** How far a charged move goes for the share of its charge held. */
+export const chargedLength = (minRange: number, maxRange: number, share: number): number => minRange + (maxRange - minRange) * Math.max(0, Math.min(1, share));
+
+/** Where a charge being wound up stands now (0..1): what the wind-up's telegraph and a bot read. 1 for a wind-up that is not charged. */
+export function castChargeShare(state: MatchState, u: ChampionUnit): number {
+  const c = u.cast;
+  const a = c ? abilityOf(u, c.slot) : undefined;
+  const spec = a ? chargeOf(a) : undefined;
+  return c?.charge && spec ? chargeShareOf(c.charge, spec.time * state.tuning.castTime) : 1;
+}
+
+/**
+ * How full a wind-up is (0..1), for the interface: a charged one shows its charge (how far it will go), any other the
+ * share of its wind-up gone by.
+ */
+export function castProgress(state: MatchState, u: ChampionUnit): number {
+  const c = u.cast;
+  if (!c) return 0;
+  if (c.charge) return castChargeShare(state, u);
+  return c.total > 0 ? Math.max(0, Math.min(1, 1 - c.time / c.total)) : 1;
 }
 
 /** Stands a wall up at (x, z), its long side across the direction `facing` (radians). */

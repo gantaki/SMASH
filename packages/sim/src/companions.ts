@@ -8,7 +8,7 @@ import { wallPenetration } from "./floor.ts";
 import { clearLine, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile, spawnZone } from "./projectiles.ts";
-import { championById, companionOf, enemiesOf, offGround, resetCompanion, unitById, type ChampionUnit, type CompanionUnit, type Unit } from "./state.ts";
+import { championById, chargeShareOf, companionOf, enemiesOf, holdCharge, offGround, resetCompanion, unitById, type ChampionUnit, type CompanionUnit, type Unit } from "./state.ts";
 import { applyStatus, blocked, clearStatuses, displacementFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
@@ -66,7 +66,9 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
     const d = Math.hypot(dx, dz);
     c.rollX = d > 0.05 ? dx / d : Math.sin(owner.face);
     c.rollZ = d > 0.05 ? dz / d : Math.cos(owner.face);
-    c.travel = Math.max(cmd.minRange, d);
+    // Charged (the command key held): it starts at its shortest and grows as it curls up (`roll`).
+    c.travel = cmd.charge ? cmd.minRange : Math.max(cmd.minRange, d);
+    c.chargeHold = cmd.charge ? { held: 0, released: false } : null;
     c.bounces = 0;
     c.rolledOver = [];
     c.coverLeft = -1;
@@ -111,6 +113,7 @@ export function pushCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: num
   c.travel = distance;
   c.bounces = 0;
   c.rolledOver = [];
+  c.chargeHold = null;
   c.face = Math.atan2(nx, nz);
   ctx.events.push({ t: "companionPush", unit: c.id, x: c.x, z: c.z, dx: nx, dz: nz });
   return true;
@@ -371,7 +374,30 @@ function pushOut(ctx: Ctx, c: CompanionUnit, flying: boolean): Vec2 {
 function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): void {
   const cmd = rollSpec(def);
   if (!cmd) return;
-  if (c.modeTime > 0) {
+  // Curling up. Charged by its owner holding the command key, it curls on while the key is held (to the full charge),
+  // turned to the cursor, its roll growing from the shortest to the longest.
+  const hold = c.chargeHold;
+  if (hold && def.command.kind === "roll" && def.command.charge) {
+    const spec = def.command;
+    const owner = championById(ctx.state, c.owner);
+    const time = spec.charge!.time * ctx.state.tuning.castTime;
+    const charging = holdCharge(hold, !!owner?.held.includes("companion"), time, ctx.dt);
+    if (owner) {
+      const dx = owner.aim.x - c.x;
+      const dz = owner.aim.z - c.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.05) {
+        c.rollX = dx / d;
+        c.rollZ = dz / d;
+        c.face = Math.atan2(c.rollX, c.rollZ);
+      }
+    }
+    c.travel = spec.minRange + (spec.maxRange - spec.minRange) * chargeShareOf(hold, time);
+    c.modeTime -= ctx.dt;
+    if (c.modeTime > 0 || charging) return;
+    c.chargeHold = null;
+    c.modeTime = 0;
+  } else if (c.modeTime > 0) {
     c.modeTime -= ctx.dt;
     return;
   }

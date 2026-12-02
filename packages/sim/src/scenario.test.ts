@@ -1246,9 +1246,10 @@ describe("Cairn", () => {
     s.run(0.5);
     expect(s.a.cooldowns.mobility).toBe(0);
     expect(s.b.hp).toBe(s.b.maxHp);
-    // Left alone, it goes off when the wind-up is over.
+    // Left alone, it goes off when the wind-up is over (Space held to its full charge: it reaches the enemy).
     s.press(0, "mobility", -4.5, 6);
-    const go = s.run(ram.castTime! + 0.4);
+    s.inputs[0].held = ["mobility"];
+    const go = s.run(Math.max(ram.castTime!, ram.charge!.time) + 0.4);
     expect(of(go, "dashHit")).toHaveLength(1);
     expect(s.a.cooldowns.mobility).toBeGreaterThan(0);
   });
@@ -1395,7 +1396,10 @@ describe("Cairn", () => {
     place(s.b, -4.5, 7);
     Object.assign(pet, { x: -4.5, z: 10.5, mode: "cover", modeTime: 3 });
     s.press(0, "mobility", -4.5, 13 - ram.maxRange);
+    s.inputs[0].held = ["mobility"];
+    // Held long enough for the charge to reach it, then let go.
     s.run(ram.castTime! - 0.05);
+    s.inputs[0].held = [];
     expect(companionPushOf(s.state, s.a, ram)?.unit).toBe(pet);
     const ev = s.run(0.05 + ram.duration + ram.companionPush! / boulder.commandSpeed + 0.1);
     expect(of(ev, "companionPush")).toHaveLength(1);
@@ -1415,13 +1419,14 @@ describe("Cairn", () => {
     place(away.b, 12, -12);
     Object.assign(pet2, { x: -4.5, z: 11 + away.a.radius + pet2.radius + 0.05, mode: "cover", modeTime: 3 });
     away.press(0, "mobility", -4.5, 11 - ram.maxRange);
-    const run = away.run(ram.castTime! + ram.duration + 0.1);
+    away.inputs[0].held = ["mobility"];
+    const run = away.run(Math.max(ram.castTime!, ram.charge!.time) + ram.duration + 0.1);
     expect(of(run, "companionPush")).toHaveLength(0);
     expect(pet2.mode).toBe("cover");
     expect(away.a.z).toBeLessThan(11 - ram.maxRange + 0.5);
   });
 
-  it("raises a Colosseum: a ring of walls where a slam hits twice as hard", () => {
+  it("raises a Colosseum: a ring of walls, and a slam inside it hits as hard as the ring's multiplier says", () => {
     const s = scene("cairn", "pyra");
     place(s.a, -4.5, 10);
     place(s.b, -4.5, 7.5);
@@ -1433,10 +1438,13 @@ describe("Cairn", () => {
     expect(s.state.arenas).toHaveLength(1);
     place(s.a, -4.5, 9);
     place(s.b, -4.5, 6.5);
+    // Cairn's ring doubles nothing now (1); the multiplier itself is the ring kind's, so it is tested at 2.
+    const multiplier = 2;
+    s.state.arenas[0]!.slamMultiplier = multiplier;
     s.press(0, "mobility", -4.5, 3);
     const hit = s.run(0.8);
     expect(of(hit, "slam")).toHaveLength(1);
-    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - rules.slam.damage * colosseum.slamMultiplier);
+    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - rules.slam.damage * multiplier);
     s.run(colosseum.duration);
     expect(s.state.obstacles.some((o) => o.kind === "wall")).toBe(false);
     expect(s.state.arenas).toHaveLength(0);

@@ -434,7 +434,7 @@ export class Game {
     if (this.menuOpen) {
       this.presses.length = 0;
       this.cancelPressed = false;
-      return { move: { x: 0, z: 0 }, aim: { ...this.aim }, press: [], holdPrimary: false, cancel: false, ex: [] };
+      return { move: { x: 0, z: 0 }, aim: { ...this.aim }, press: [], holdPrimary: false, cancel: false, ex: [], held: [] };
     }
     const k = this.keys;
     let x = 0;
@@ -451,7 +451,17 @@ export class Game {
     const press = made.map((m) => m.slot);
     // A press made with Shift down asks for the EX version.
     const ex = made.filter((m) => m.ex).map((m) => m.slot);
-    return { move: l ? { x: x / l, z: z / l } : { x: 0, z: 0 }, aim: { ...this.aim }, press, holdPrimary: this.holdPrimary, cancel, ex };
+    return { move: l ? { x: x / l, z: z / l } : { x: 0, z: 0 }, aim: { ...this.aim }, press, holdPrimary: this.holdPrimary, cancel, ex, held: this.heldSlots() };
+  }
+
+  /** The slots whose key or mouse button is down now: how long one is held sets how far a charge goes (ChargeSpec). */
+  private heldSlots(): AbilitySlot[] {
+    const held = new Set<AbilitySlot>();
+    for (const [key, slot] of Object.entries(KEY_SLOTS)) if (this.keys.has(key)) held.add(slot);
+    if (this.holdPrimary) held.add("primary");
+    if (this.mouseButtons & RMB_BIT) held.add("secondary");
+    if (this.mouseButtons & MMB_BIT) held.add("companion");
+    return [...held];
   }
 
   /**

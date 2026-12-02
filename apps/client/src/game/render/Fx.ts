@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { abilityById, getChampion, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { abilityOf, companionPushOf, reach, stanceAbility, statusStrength, statusTime, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
+import { abilityOf, castChargeShare, castProgress, chargedLength, companionPushOf, reach, stanceAbility, statusStrength, statusTime, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { propModel } from "./characters.ts";
 import type { Particles } from "./Particles.ts";
@@ -751,7 +751,7 @@ export class Fx {
         }
         if (v && a) {
           seen.add(u.id);
-          const k = 1 - u.cast.time / u.cast.total;
+          const k = castProgress(state, u);
           const ax = u.aim.x - u.x;
           const az = u.aim.z - u.z;
           const ad = Math.hypot(ax, az);
@@ -778,10 +778,12 @@ export class Fx {
             if (v.stretch) v.stretch.scale.z = a.range;
             v.progress.scale.z = Math.max(0.01, k);
           } else if (a.kind === "dash") {
-            const t = reach(state, u, u.aim, a.maxRange);
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
-            if (v.stretch) v.stretch.scale.z = Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
+            // Charged, the path grows with the key held; otherwise it reaches for the cursor.
+            const t = reach(state, u, u.aim, a.maxRange);
+            const length = a.charge ? chargedLength(a.minRange, a.maxRange, castChargeShare(state, u)) : Math.max(a.minRange, Math.hypot(t.x - u.x, t.z - u.z));
+            if (v.stretch) v.stretch.scale.z = length;
             v.progress.scale.z = Math.max(0.01, k);
           } else {
             v.group.position.set(p.x, 0.04, p.z);
@@ -985,7 +987,8 @@ export class Fx {
       } else if (cmd.kind === "roll") {
         v.group.rotation.y = Math.atan2(c.rollX, c.rollZ);
         v.stretch.scale.z = Math.max(0.01, c.travel);
-        v.fill.scale.z = cmd.windup > 0 ? Math.max(0.01, 1 - Math.max(0, c.modeTime) / cmd.windup) : 1;
+        // (A charged curl-up runs on past its windup while the key is held: the fill stays full, the path grows.)
+        v.fill.scale.z = cmd.windup > 0 ? Math.max(0.01, Math.min(1, 1 - Math.max(0, c.modeTime) / cmd.windup)) : 1;
       } else {
         const d = Math.hypot(c.tx - q.x, c.tz - q.z);
         v.group.rotation.y = Math.atan2(c.tx - q.x, c.tz - q.z);

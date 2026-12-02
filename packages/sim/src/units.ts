@@ -1,7 +1,7 @@
 // Per-tick champion update: timers, movement, casting, channelling, collisions.
 
 import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
-import { abilityOf, dashVector, fire, shoot } from "./abilities.ts";
+import { abilityOf, chargeOf, dashVector, fire, shoot } from "./abilities.ts";
 import { applyOnHit, damageStructuresInArea, hittables, knock, moveForced, pushCrates, shoveOrb, targetPos } from "./combat.ts";
 import { feedCompanion, launchCompanion, pushCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
@@ -10,7 +10,7 @@ import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { angleDiff } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { companionOf, enemiesOf, magazineOf, type ChampionUnit, type Unit } from "./state.ts";
+import { chargeShareOf, companionOf, enemiesOf, holdCharge, magazineOf, type ChampionUnit, type Unit } from "./state.ts";
 import { abilityBlocked, applyStatuses, blocked, drivenWalk, endRoll, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 const DEG = Math.PI / 180;
@@ -377,9 +377,16 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   if (u.burst) volley(ctx, u);
 
   if (u.cast) {
-    u.cast.time -= dt;
-    if (u.cast.time <= 0) {
-      const slot = u.cast.slot;
+    const c = u.cast;
+    c.time -= dt;
+    // Held to charge (ChargeSpec): the hold grows while the key is down; the wind-up goes on while it does, to the
+    // full charge, and it is over once both are.
+    const spec = c.charge ? chargeOf(abilityOf(u, c.slot)!) : undefined;
+    const time = spec ? spec.time * state.tuning.castTime : 0;
+    const charging = !!c.charge && holdCharge(c.charge, u.held.includes(c.slot), time, dt);
+    if (c.time <= 0 && !charging) {
+      const slot = c.slot;
+      u.chargeShare = c.charge ? chargeShareOf(c.charge, time) : 1;
       u.cast = null;
       fire(ctx, u, slot);
     }

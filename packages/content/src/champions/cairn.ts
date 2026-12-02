@@ -60,7 +60,7 @@ export const cairn: Champion = {
         kind: "dash",
         id: "cairn.ram",
         name: "Ram",
-        description: "After a {0.5 s} wind-up, charges up to {7 m}, carrying the first enemy hit ({12 damage}) into whatever stands behind it.",
+        description: "Hold to charge: {2 m} on a tap, up to {7 m} held for {0.9 s}, after a {0.5 s} wind-up. Carries the first enemy hit ({12 damage}) into whatever stands behind it.",
         icon: "ram",
         cooldown: 8,
         // A charge carries whoever it catches into a wall: it is announced like any other dangerous attack.
@@ -68,6 +68,8 @@ export const cairn: Champion = {
         castMoveMultiplier: 0.6,
         minRange: 2,
         maxRange: 7,
+        // Space held for 0.9 s from the press: the full 7 m (Landslide's 11). A tap goes 2 m once the wind-up is over.
+        charge: { time: 0.9 },
         duration: 0.4,
         onHit: { damage: 12 },
         carry: { beyond: 1.5 },
@@ -80,7 +82,7 @@ export const cairn: Champion = {
       {
         id: "cairn.ram.ex",
         name: "Landslide",
-        description: "Charges up to {11 m}, and no control stops him from the wind-up to the end. Carries the first enemy hit ({12 damage}) into whatever stands behind it.",
+        description: "The same held charge, up to {11 m}, and no control stops him from the wind-up to the end. Carries the first enemy hit ({12 damage}) into whatever stands behind it.",
         // His way to a ranged champion: half as far again at the same speed, and a slow or a shove does not end it.
         maxRange: 11,
         duration: 0.5,
@@ -123,7 +125,7 @@ export const cairn: Champion = {
       kind: "companionCommand",
       id: "cairn.boulder",
       name: "Boulder",
-      description: "Companion. Curls up for {0.2 s}, then rolls to the point, bouncing up to {2} times: {14 damage} and *Knockback* {3 m}. Lies as cover for {5 s}; *Maul* and *Ram* knock it on.",
+      description: "Companion. Hold R: rolls at the cursor {4 m} to {12 m} ({0.8 s} held), bouncing {2} times: {14 damage}, *Knockback* {3 m}. Lies as cover {5 s}; *Maul* and *Ram* knock it on.",
       icon: "boulder",
       cooldown: 12,
       energyCost: 25,

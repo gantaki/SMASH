@@ -28,6 +28,7 @@ function scene(champ: string, foe = "pyra"): Scene {
     b: championOfTeam(state, 1),
     inputs,
     press(who, slot, x, z, ex = false) {
+      inputs[who].held = [];
       inputs[who].press = [slot];
       inputs[who].aim = { x, z };
       inputs[who].ex = ex ? [slot] : [];
@@ -214,11 +215,13 @@ describe("the EX abilities", () => {
     place(s.a, -6, 4.5);
     place(s.b, 0, -10);
     s.a.energy = cost;
+    // Space held all along: the full charge.
     s.press(0, "mobility", 6, 4.5, true);
+    s.inputs[0].held = ["mobility"];
     s.run(far.castTime! / 2);
     expect(s.a.cast?.slot).toBe("mobility");
     expect(applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 1 })).toBe(false);
-    s.run(1);
+    s.run(1.5);
     expect(s.a.x).toBeCloseTo(-6 + (far.kind === "dash" ? far.maxRange : 0), 1);
 
     // The plain Ram is stopped by it, and reaches six meters when it is not.
@@ -226,6 +229,7 @@ describe("the EX abilities", () => {
     place(o.a, -6, 4.5);
     place(o.b, 0, -10);
     o.press(0, "mobility", 6, 4.5);
+    o.inputs[0].held = ["mobility"];
     o.run(ram.castTime! / 2);
     expect(applyStatus(ctxOf(o.state), o.a, { id: "stun", duration: 1 })).toBe(true);
     o.run(1);
@@ -242,7 +246,8 @@ describe("the EX abilities", () => {
     place(s.b, 6, 2);
     s.a.energy = cost;
     s.press(0, "mobility", 7, 2, true);
-    const ev = s.run(1.5);
+    s.inputs[0].held = ["mobility"];
+    const ev = s.run(2);
     expect(of(ev, "dashHit")).toHaveLength(1);
     expect(of(ev, "slam").filter((e) => e.unit === s.b.id)).toHaveLength(1);
 
@@ -250,7 +255,8 @@ describe("the EX abilities", () => {
     place(o.a, from, 2);
     place(o.b, 6, 2);
     o.press(0, "mobility", 7, 2);
-    const plain = o.run(1.5);
+    o.inputs[0].held = ["mobility"];
+    const plain = o.run(2);
     expect(of(plain, "dashHit")).toHaveLength(0);
     expect(of(plain, "slam")).toHaveLength(0);
   });

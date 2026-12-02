@@ -13,8 +13,9 @@ import {
   type Ability,
   type AbilitySlot,
   type BotDifficultyConfig,
+  type CompanionDef,
 } from "@smash/content";
-import { abilityOf, canAct, companionPushOf, isReady, kitAbility } from "./abilities.ts";
+import { abilityOf, canAct, castChargeShare, chargeOf, chargedLength, companionPushOf, isReady, kitAbility } from "./abilities.ts";
 import { breakable, shoveDistance } from "./combat.ts";
 import { shoveOutcome } from "./preview.ts";
 import { abilityBlocked, blocked, hasStatus, statusTime } from "./status.ts";
@@ -28,6 +29,10 @@ import { visibleTo } from "./vision.ts";
 import { champions, companionOf, emptyInput, type BotState, type ChampionUnit, type MatchState, type Obstacle, type PlayerInput, type Shard } from "./state.ts";
 
 const EDGE_MARGIN = 3.5;
+/** A boulder the bot charges rolls this far past the enemy it was sent at (meters). */
+const ROLL_OVERSHOOT = 1.5;
+/** Slack on a charge's planned share (numerical: the hold grows a tick at a time). */
+const CHARGE_SLACK = 0.02;
 const OBSTACLE_MARGIN = 1.1;
 const RIFT_MARGIN = 1.3;
 /** How far clear of a portal's ring a bot keeps, beyond its own radius. */
@@ -168,7 +173,50 @@ function timeToHit(a: Ability, dist: number, castScale: number, speedScale: numb
 /** A structure the bot cannot shoot down stands in the way (anything but a crate or a raised wall). */
 const walledOff = (o: Obstacle | null): boolean => !!o && !breakable(o);
 
+/**
+ * What a bot does this tick: its choices (`decide`), then the keys it holds to charge (ChargeSpec), as a player would:
+ * pressed, then held until the charge is as long as the move it planned.
+ */
 export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
+  const input = decide(ctx, b);
+  holdCharges(ctx.state, b, input);
+  return input;
+}
+
+function holdCharges(state: MatchState, b: ChampionUnit, input: PlayerInput): void {
+  const held = new Set(input.held);
+  // A charge pressed now is held from the press.
+  for (const slot of input.press) {
+    const a = kitAbility(b, slot, input.ex.includes(slot));
+    if (a && chargeOf(a)) held.add(slot);
+    if (a?.kind === "companionCommand" && rollCharge(b)) held.add(slot);
+  }
+  // A charge wound up: held until it reaches the length the bot aims at (the aim's distance, as before charges).
+  const c = b.cast;
+  const a = c?.charge && !c.charge.released ? abilityOf(b, c.slot) : undefined;
+  if (c && a?.kind === "dash" && a.charge) {
+    const want = Math.max(a.minRange, Math.min(a.maxRange, Math.hypot(input.aim.x - b.x, input.aim.z - b.z)));
+    if (chargedLength(a.minRange, a.maxRange, castChargeShare(state, b)) < want - CHARGE_SLACK * (a.maxRange - a.minRange)) held.add(c.slot);
+  }
+  // Its boulder curling up: held until its roll reaches past the nearest enemy.
+  const pet = companionOf(state, b);
+  const cmd = rollCharge(b);
+  if (pet && !pet.dead && pet.chargeHold && !pet.chargeHold.released && cmd) {
+    const foes = champions(state).filter((u) => u.team !== b.team && !u.dead);
+    const near = foes.reduce<number>((best, u) => Math.min(best, Math.hypot(u.x - pet.x, u.z - pet.z)), Infinity);
+    const want = Math.max(cmd.minRange, Math.min(cmd.maxRange, near + ROLL_OVERSHOOT));
+    if (pet.travel < want) held.add("companion");
+  }
+  input.held = [...held];
+}
+
+/** The bot's companion command, when it is a roll charged by the held key. */
+function rollCharge(b: ChampionUnit): Extract<CompanionDef["command"], { kind: "roll" }> | undefined {
+  const cmd = getChampion(b.champion).companion?.command;
+  return cmd?.kind === "roll" && cmd.charge ? cmd : undefined;
+}
+
+function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const { state, rng, dt } = ctx;
   const input = emptyInput();
   input.aim = { ...b.aim };

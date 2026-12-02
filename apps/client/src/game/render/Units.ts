@@ -1156,7 +1156,8 @@ export class ChampionView {
     this.charge.visible = !!cast;
     if (cast) {
       const a = abilityOf(u, cast.slot);
-      const k = 1 - cast.time / cast.total;
+      // (A wind-up charged by a held key runs on past its time: the glow stays full.)
+      const k = cast.total > 0 ? Math.min(1, 1 - cast.time / cast.total) : 1;
       this.charge.material.color.set(a?.color ?? this.champion.color);
       this.charge.scale.setScalar(0.12 + 0.34 * k + Math.sin(time * 40) * 0.02);
       this.charge.getWorldPosition(this.tmp);

@@ -75,9 +75,17 @@ export interface PlayerInput {
    * has to keep its own modifier through that.
    */
   ex: readonly AbilitySlot[];
+  /** Slots whose key is down this tick: how long a key is held sets how far a charge goes (ChargeSpec). */
+  held: readonly AbilitySlot[];
 }
 
-export const emptyInput = (): PlayerInput => ({ move: { x: 0, z: 0 }, aim: { x: 0, z: 0 }, press: [], holdPrimary: false, cancel: false, ex: [] });
+export const emptyInput = (): PlayerInput => ({ move: { x: 0, z: 0 }, aim: { x: 0, z: 0 }, press: [], holdPrimary: false, cancel: false, ex: [], held: [] });
+
+/** A key held to charge (ChargeSpec): the seconds it has been held since the press, and whether it has been let go. */
+export interface ChargeHold {
+  held: number;
+  released: boolean;
+}
 
 /** Knockback or pull in progress. */
 export interface Forced {
@@ -143,6 +151,8 @@ export interface CastState {
   /** Seconds left. */
   time: number;
   total: number;
+  /** A wind-up whose ability is charged by holding its key (ChargeSpec): the hold so far. */
+  charge?: ChargeHold;
 }
 
 export interface ChampionUnit extends UnitBase {
@@ -169,6 +179,9 @@ export interface ChampionUnit extends UnitBase {
   /** Latest input. */
   move: Vec2;
   aim: Vec2;
+  held: AbilitySlot[];
+  /** The share of its full charge (0..1) the last charged wind-up reached: what the ability it fired reads (ChargeSpec). */
+  chargeShare: number;
   /** Movement velocity (what acceleration works on); excludes forced movement. */
   mvx: number;
   mvz: number;
@@ -295,6 +308,8 @@ export interface CompanionUnit extends UnitBase {
   pinned: boolean;
   /** A hunter sent at a unit this command (OnHit.sendsCompanion): once a command, so a command does not run on and on. */
   sent: boolean;
+  /** Curling up for a roll its owner charges by holding the command key (the roll command's `charge`): the hold so far. */
+  chargeHold: ChargeHold | null;
 }
 
 export type Unit = ChampionUnit | CompanionUnit;
@@ -643,6 +658,8 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     ex: [],
     move: { x: 0, z: 0 },
     aim: { x: x + Math.sin(face), z: z + Math.cos(face) },
+    held: [],
+    chargeShare: 1,
     buffer: [],
     cast: null,
     recovery: 0,
@@ -706,6 +723,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     charged: false,
     pinned: false,
     sent: false,
+    chargeHold: null,
   } satisfies Partial<CompanionUnit>);
 }
 
@@ -916,3 +934,18 @@ export const enemiesOf = (state: MatchState, team: Team): Unit[] => state.units.
 /** The champion that gets credit for what a unit does (a companion's owner, or the champion itself). */
 export const creditOf = (state: MatchState, u: Unit | undefined): ChampionUnit | undefined =>
   !u ? undefined : u.kind === "champion" ? u : championById(state, u.owner);
+
+/** Share of a full charge (0..1) a hold has reached: `time` is the charge's seconds to full (already scaled by tuning). */
+export const chargeShareOf = (hold: ChargeHold, time: number): number => (time > 0 ? Math.min(1, hold.held / time) : 1);
+
+/**
+ * One tick of a key held to charge: the hold grows while the key is down, until its full `time`; once let go it stops
+ * for good (pressing again is another press). Returns whether it is still charging.
+ */
+export function holdCharge(hold: ChargeHold, keyDown: boolean, time: number, dt: number): boolean {
+  if (!hold.released) {
+    if (keyDown) hold.held = Math.min(time, hold.held + dt);
+    else hold.released = true;
+  }
+  return !hold.released && hold.held < time;
+}

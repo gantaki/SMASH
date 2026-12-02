@@ -76,6 +76,7 @@ export function toNetInput(seq: number, input: PlayerInput): NetInput {
     holdPrimary: input.holdPrimary,
     cancel: input.cancel,
     ex: [...input.ex],
+    held: [...input.held],
   };
 }
 
@@ -87,6 +88,7 @@ export function fromNetInput(net: NetInput): PlayerInput {
     holdPrimary: net.holdPrimary,
     cancel: net.cancel,
     ex: [...net.ex],
+    held: [...net.held],
   };
 }
 
@@ -161,6 +163,7 @@ export class HostSession {
       holdPrimary: false,
       cancel: false,
       ex: [],
+      held: [],
     };
   }
 
@@ -219,6 +222,7 @@ export class HostSession {
         holdPrimary: guestInput.holdPrimary,
         cancel: false,
         ex: [],
+        held: [...guestInput.held],
       };
     } else {
       guestInput = {
@@ -228,6 +232,7 @@ export class HostSession {
         holdPrimary: this.lastGuestContinuous.holdPrimary,
         cancel: false,
         ex: [],
+        held: [...this.lastGuestContinuous.held],
       };
     }
 
@@ -322,6 +327,7 @@ export class GuestSession {
       holdPrimary: false,
       cancel: false,
       ex: [],
+      held: [],
     };
     this.remoteStill = { ...this.remoteHold, move: { x: 0, z: 0 } };
   }
@@ -395,6 +401,8 @@ export class GuestSession {
       holdPrimary: false,
       cancel: false,
       ex: [],
+      // A key the host holds to charge is predicted held on, as its aim is.
+      held: [...hostChamp.held],
     };
     this.remoteStill = { ...this.remoteHold, move: { x: 0, z: 0 } };
     this.remoteCap = Math.min(MAX_REMOTE_EXTRAPOLATION_TICKS, Math.max(REMOTE_EXTRAPOLATION_TICKS, this.pendingInputs.length + REMOTE_STEP_SLACK));

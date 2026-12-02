@@ -83,6 +83,8 @@ export const boulder: CompanionDef = {
     windup: 0.2,
     minRange: 4,
     maxRange: 12,
+    // R held for 0.8 s from the press: the full 12 m; a tap rolls 4 m.
+    charge: { time: 0.8 },
     bounces: 2,
     bounceExtra: 4,
     onHit: { damage: 14, knockback: { distance: 3, duration: 0.18 } },
