@@ -255,6 +255,23 @@ describe("casting", () => {
     expect(Math.hypot(s.a.x - before.x, s.a.z - before.z)).toBeLessThan(0.01);
   });
 
+  it("another button pressed during a wind-up waits it out: a cooldown that ends meanwhile is no refusal", () => {
+    const s = scene();
+    place(s.a, 0, 4);
+    const fireball = pyra.abilities.secondary!;
+    s.press(0, "secondary", 0, 10);
+    s.run(TICK_DT);
+    expect(s.a.cast?.slot).toBe("secondary");
+    // Ready again long before the Fireball goes, though not within the grace.
+    s.a.cooldowns.mobility = 0.2;
+    expect(0.2).toBeGreaterThan(rules.pressGrace);
+    expect(fireball.castTime!).toBeGreaterThan(0.2 + TICK_DT);
+    s.press(0, "mobility", 5, 10);
+    const ev = s.run(fireball.castTime! + (fireball.recovery ?? 0) + pyra.abilities.mobility!.castTime! + 0.2);
+    expect(of(ev, "pressDenied")).toHaveLength(0);
+    expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["secondary", "mobility"]);
+  });
+
   it("a button pressed again during its own wind-up is dropped without a word, not refused for the cooldown it is about to start", () => {
     const s = scene();
     place(s.a, 0, 4);

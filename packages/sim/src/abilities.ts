@@ -117,6 +117,10 @@ function unveil(ctx: Ctx, u: ChampionUnit, a: Ability): void {
   breakVeil(ctx, u, !(a.kind === "cone" && a.empoweredOnHit));
 }
 
+/** The champion is in an action of its own that keeps it from starting another: what canAct waits on, a stun aside. */
+const ownAction = (u: ChampionUnit): boolean =>
+  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.leap || u.forced) || u.recovery > 0;
+
 /**
  * Why a press of `slot` cannot start now, once tryCast has said no: "busy" while the champion's own action runs (a
  * wind-up, a volley, a recovery, a channel, a dash, a leap, a shove it is under) or the countdown, which the press
@@ -132,6 +136,9 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
   if (ctx.state.phase === "countdown") return { reason: "busy", time: 0 };
   if (ctx.state.phase !== "fight") return null;
   if (u.cast?.slot === slot || u.burst?.slot === slot || u.channel?.slot === slot) return null;
+  // Another button pressed during the champion's own action waits it out before anything else is asked of it: a
+  // cooldown that ends meanwhile is no refusal (a command is not held up by an action, and answers for itself below).
+  if (a.kind !== "companionCommand" && ownAction(u)) return { reason: "busy", time: 0 };
   if (u.cooldowns[slot] > 0) return { reason: "cooldown", time: u.cooldowns[slot] };
   if (a.energyCost && u.energy < a.energyCost) return { reason: "energy", time: 0 };
   // An empty drum says so, though the reload it is under is what blocks the button.
