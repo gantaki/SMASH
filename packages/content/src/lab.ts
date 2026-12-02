@@ -57,6 +57,17 @@ export const surfaces: Record<SurfaceKind, SurfaceDef> = {
     crateFriction: 1,
     flow: 2.5,
   },
+  canal: {
+    name: "Canal",
+    description: "Knee-deep and running: carries everything in it downstream at 2.5 m/s, slows by 15%, puts out burning, a shove is shorter.",
+    speed: 0.85,
+    traction: 1,
+    knockback: 0.8,
+    crateFriction: 1.5,
+    douse: true,
+    flow: 2.5,
+    depth: 0.5,
+  },
   grass: {
     name: "Tall grass",
     description: "Enemies can't see you in the grass from further than 3 m.",

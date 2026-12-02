@@ -186,6 +186,8 @@ describe("Fanfire: the EX of the basic attack", () => {
     s.inputs[0].holdPrimary = false;
     expect(s.a.ammo).toBe(3);
     s.a.energy = rules.energy.exCost;
+    // A press on cooldown is dropped (no input buffer): the EX waits for the button.
+    s.run(s.a.cooldowns.primary + TICK_DT);
     s.press(0, "primary", 5, 4.5, true);
     const ev = s.run((fanfire.castTime ?? 0) + 0.3);
     expect(fired(ev, s.a)).toEqual([fanfire.id]);
@@ -203,9 +205,13 @@ describe("Fanfire: the EX of the basic attack", () => {
     s.inputs[0].holdPrimary = false;
     expect(hasStatus(s.a, "reload")).toBe(true);
     s.a.energy = rules.energy.exCost;
+    s.run(s.a.cooldowns.primary + TICK_DT);
+    expect(hasStatus(s.a, "reload")).toBe(true);
     s.press(0, "primary", 5, 4.5, true);
     const ev = s.run(0.2);
     expect(fired(ev, s.a)).toEqual([]);
+    // Refused for the empty drum, and it says so (the reload is what blocks the button, the drum is why).
+    expect(of(ev, "pressDenied")[0]).toMatchObject({ slot: "primary", reason: "reload" });
     expect(s.a.energy).toBeGreaterThanOrEqual(rules.energy.exCost);
   });
 });
@@ -322,7 +328,7 @@ describe("Overwind: the rounds left, fed to her spring", () => {
     expect(hasStatus(s.a, "slow")).toBe(false);
     expect(hasStatus(s.a, "root")).toBe(false);
     // A second of running at 35% over her own pace (less the moment it takes to get going).
-    expect(s.a.x).toBeGreaterThan(tally.stats.moveSpeed * (1 + haste.amount!) * 0.9);
+    expect(s.a.x).toBeGreaterThan(rules.movement.speed * (1 + haste.amount!) * 0.9);
   });
 
   it("does not start on an empty drum", () => {
@@ -597,6 +603,6 @@ describe("Longshot and Drumfire", () => {
     expect(s.b.x).toBeCloseTo(0);
     s.run(burst.interval + 0.4);
     expect(s.b.hp).toBe(s.b.maxHp - drumfire.onHit.damage * 3 - burst.last!.damage);
-    expect(s.b.x).toBeGreaterThan(4);
+    expect(s.b.x).toBeCloseTo(burst.last!.knockback!.distance, 1);
   });
 });

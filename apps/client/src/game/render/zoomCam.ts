@@ -55,3 +55,14 @@ export function zoomPose(zoom: number, height: number, back: number): CamPose {
   const pitch = p0 + (ZOOM_CAM.pitchDeg * (Math.PI / 180) - p0) * z;
   return { dy: dist * Math.sin(pitch), dz: dist * Math.cos(pitch), lookY: ZOOM_CAM.lookHeight * z };
 }
+
+/**
+ * Where the camera looks along one axis on an arena that keeps the camera to itself (`ArenaLook.cameraKeep`): the
+ * point wanted, held between `lo` and `hi` by the gameplay camera, and let go as the close-up comes in. The limits
+ * are there so that the wide view does not slide off the arena; the close-up shows a few meters round the champion
+ * and has to stay on it wherever it stands (a spawn court lies beyond the limits).
+ */
+export function keptLookPoint(wanted: number, lo: number, hi: number, zoom: number): number {
+  const held = Math.min(hi, Math.max(lo, wanted));
+  return held + (wanted - held) * Math.min(1, Math.max(0, zoom));
+}

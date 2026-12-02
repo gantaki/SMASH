@@ -10,10 +10,13 @@ import {
   visibleTo,
   hasStatus,
   championOfSlot,
+  kitAbility,
   teamOfSlot,
   obstaclePenetration,
   arenaShape,
   wallDistance,
+  isAirborne,
+  surfaceAt,
   type ChampionUnit,
   type CompanionUnit,
   type MatchState,
@@ -41,9 +44,15 @@ import { keepPrograms, warmEffects } from "./vfx/warm.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
 import { charactersLoaded, preloadCharacters } from "./characters.ts";
+import { settings } from "../../settings/settings.ts";
+import { lookOf } from "./arenaLook.ts";
+import { Bloom } from "./post/Bloom.ts";
+import { GpuTimer } from "./post/GpuTimer.ts";
+import { PerfMeter } from "./post/PerfMeter.ts";
 import { World } from "./World.ts";
-import { ZOOM_CAM, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
+import { ZOOM_CAM, keptLookPoint, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
 import { CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
+import { denialIcon, denialText } from "./denial.ts";
 
 const DEG = Math.PI / 180;
 /** The gameplay camera; how it follows, leans and kicks is `ViewFeel` (feel.ts). */
@@ -63,6 +72,13 @@ const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
 const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
 const WOOD: [RGB, RGB] = [rgb("#c0803f"), rgb("#593314")];
 const STONE: [RGB, RGB] = [rgb("#d9b48a"), rgb("#4a2f1c")];
+/** Wading: how fast a model steps down into the water (1/s), how far up the leg the water stands, spray a second. */
+const WADE_EASE = 12;
+const WADE_KNEE = 0.45;
+const WADE_SPRAY = 14;
+/** A unit's ring lies this far over the floor; a wading unit's is kept there, over the water. */
+const WADE_RING = 0.03;
+const SPRAY: [RGB, RGB] = [rgb("#eef6f2"), rgb("#8fb8b4")];
 const SPARK: [RGB, RGB] = [rgb("#fff2d9"), rgb("#b33319")];
 /** Size of a held wind-up effect when the wind-up starts and when it is full (`vfx.cast`). */
 const CAST_GROW: [number, number] = [0.6, 1.3];
@@ -143,6 +159,15 @@ export class GameView {
   private readonly motion = new Map<number, { vx: number; vz: number }>();
   /** Each dead champion's death as handled (blow and spot), for a view rebuilt while its body flew. */
   private readonly deaths = new Map<number, { impulse: Impulse; at: Pose }>();
+  /** What the player's settings add (settings/settings.ts): none of it exists while its setting is off. */
+  private bloom: Bloom | null = null;
+  private perf: PerfMeter | null = null;
+  private timer: GpuTimer | null = null;
+  private readonly unsubscribe: () => void;
+  /** Where the point the camera looks at may go, on an arena whose look keeps the camera to it (`cameraKeep`). */
+  private readonly cameraKeep: { x: number; z0: number; z1: number } | null;
+  /** How deep each unit is drawn in the water it stands in right now (a canal's `depth`), eased so it steps down a bank. */
+  private readonly wading = new Map<number, number>();
   /** Latest state seen, for ragdoll collisions against obstacles. */
   private latest: MatchState;
   private disposed = false;
@@ -175,12 +200,18 @@ export class GameView {
     this.renderer.toneMappingExposure = 0.92;
 
     const scene = this.scene;
-    scene.background = new THREE.Color(0x160e0a);
-    scene.fog = new THREE.Fog(0x160e0a, 40, 78);
-    const hemi = new THREE.HemisphereLight(0xfff0dc, 0x3a2416, 1.25);
+    // The light is the arena's own (arenaLook.ts): warm dusk on the Stone Arena, firelight in the Forge, cold day on ice.
+    const look = lookOf(state);
+    const shape = arenaShape(state);
+    const keep = look.cameraKeep;
+    this.cameraKeep = keep && shape.kind === "rect" ? { x: Math.max(0, shape.halfWidth - keep.side), z0: Math.min(0, -(shape.halfDepth - keep.far)), z1: Math.max(0, shape.halfDepth - keep.near) } : null;
+    const air = look.ambience;
+    scene.background = new THREE.Color(air.background);
+    scene.fog = new THREE.Fog(air.background, 40, 78);
+    const hemi = new THREE.HemisphereLight(air.sky, air.ground, air.skyIntensity);
     scene.add(hemi);
     setInkAmbient(hemi);
-    const sun = new THREE.DirectionalLight(0xffdcb0, 2.5);
+    const sun = new THREE.DirectionalLight(air.sun, air.sunIntensity);
     sun.position.set(-14, 30, 12);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -191,7 +222,7 @@ export class GameView {
 
     this.latest = state;
     this.world = new World(state, this.particles);
-    this.fog = new Fog(arenaShape(state));
+    this.fog = new Fog(arenaShape(state), this.renderer);
     this.fx = new Fx(this.particles, viewerTeam);
     this.fx.hidden = this.hidden;
     this.hazards = new Hazards(this.particles);
@@ -242,6 +273,9 @@ export class GameView {
       // What loaded compiles and uploads now, not on the first effect played.
       .finally(() => !this.disposed && this.spine.warm(this.renderer, this.camera, scene));
 
+    this.renderer.info.autoReset = false;
+    this.applySettings();
+    this.unsubscribe = settings.subscribe(() => this.applySettings());
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(canvas);
     this.resize();
@@ -331,10 +365,15 @@ export class GameView {
 
   dispose(): void {
     this.disposed = true;
+    this.unsubscribe();
+    this.bloom?.dispose();
+    this.perf?.dispose();
+    this.timer?.dispose();
     this.voice?.dispose();
     this.resizeObserver.disconnect();
     this.overlay.dispose();
     this.particles.dispose();
+    this.fog.dispose();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       m.geometry?.dispose?.();
@@ -354,6 +393,7 @@ export class GameView {
     this.camera.updateProjectionMatrix();
     this.particles.setViewport(h * this.renderer.getPixelRatio(), this.camera.fov);
     setInkViewport(w, h, this.renderer.getPixelRatio());
+    this.bloom?.setSize();
   }
 
   /** Remembers where everything is before a tick, for render interpolation. */
@@ -556,6 +596,7 @@ export class GameView {
         champ.setVeil(this.veilLook(u));
         champ.update(u, this.pose(u), time, dt);
       } else (view as CompanionView).update(u, this.pose(u), time, dt);
+      this.wade(state, u, view.root, dt);
     }
     this.fog.update(state, fogTeam, this.pose, realDt);
     this.world.update(state, time, dt, this.pose);
@@ -592,7 +633,8 @@ export class GameView {
       this.camera.position.set(shot.focus.x + sx * dist, shot.height + (Math.random() - 0.5) * sh, shot.focus.z + sz * dist);
       this.camera.lookAt(fx, shot.lookHeight, fz);
     } else if (this.orbit) {
-      const a = time * 0.1;
+      // Round an arena that stands free; to and fro before one that is a scene built to be seen from the front.
+      const a = this.cameraKeep ? Math.sin(time * 0.12) * 0.55 : time * 0.1;
       this.camera.position.set(Math.sin(a) * 24, 13, Math.cos(a) * 24);
       this.camera.lookAt(0, 1, 0);
     } else {
@@ -608,8 +650,13 @@ export class GameView {
       const ahead = feel.lookAhead * (1 - this.zoom);
       const ax = clamp((aim.x - mePose.x) * ahead, -feel.lookAheadMax, feel.lookAheadMax);
       const az = clamp((aim.z - mePose.z) * ahead, -feel.lookAheadMax, feel.lookAheadMax);
-      this.camTarget.x += (mePose.x + ax - this.camTarget.x) * k;
-      this.camTarget.z += (mePose.z + az - this.camTarget.z) * k;
+      // Where the look keeps the camera to its arena, the point looked at stops short of the wall: for the gameplay
+      // camera. The close-up stays on the champion, wherever it stands.
+      const keep = this.cameraKeep;
+      const goalX = keep ? keptLookPoint(mePose.x + ax, -keep.x, keep.x, this.zoom) : mePose.x + ax;
+      const goalZ = keep ? keptLookPoint(mePose.z + az, keep.z0, keep.z1, this.zoom) : mePose.z + az;
+      this.camTarget.x += (goalX - this.camTarget.x) * k;
+      this.camTarget.z += (goalZ - this.camTarget.z) * k;
       // Narrow windows: pull back so the same width of arena stays visible.
       const asp = this.camera.aspect;
       const s = (asp < 1.3 ? Math.pow(1.3 / asp, 0.8) : 1) * feel.distance;
@@ -646,8 +693,45 @@ export class GameView {
       enemy,
       this.hidden,
     );
-    this.renderer.render(this.scene, this.camera);
-    keepPrograms(this.renderer, this.keptPrograms);
+    this.present();
+  }
+
+  /** Draws the frame, and what the player's settings lay over it. */
+  private present(): void {
+    const { renderer, timer } = this;
+    // Counted over the whole frame, the bloom's passes included.
+    renderer.info.reset();
+    timer?.poll();
+    timer?.begin("scene");
+    renderer.render(this.scene, this.camera);
+    timer?.end();
+    if (this.bloom) {
+      timer?.begin("bloom");
+      this.bloom.render();
+      timer?.end();
+    }
+    this.perf?.frame(renderer.info, timer, this.bloom ? ["scene", "bloom"] : ["scene"]);
+    // Every program compiled so far stays for the match (vfx/warm.ts).
+    keepPrograms(renderer, this.keptPrograms);
+  }
+
+  /** Takes up the player's settings: now, and again whenever one changes. */
+  private applySettings(): void {
+    const s = settings.get();
+    if (s.bloom && !this.bloom) this.bloom = new Bloom(this.renderer);
+    else if (!s.bloom && this.bloom) {
+      this.bloom.dispose();
+      this.bloom = null;
+    }
+    if (s.perf && !this.perf) {
+      this.timer = new GpuTimer(this.renderer.getContext() as WebGL2RenderingContext);
+      this.perf = new PerfMeter(this.canvas.parentElement ?? document.body);
+    } else if (!s.perf && this.perf) {
+      this.perf.dispose();
+      this.perf = null;
+      this.timer?.dispose();
+      this.timer = null;
+    }
   }
 
   /** The fog of war is on (in a fight, not behind the menu or in the kill cam) and hides this champion from the viewer. */
@@ -667,6 +751,31 @@ export class GameView {
   }
 
   /** Called when a new round starts: drop everything left over from the previous one. */
+  /**
+   * A unit standing in water that has a depth is drawn that much lower, wading, and kicks up spray as it moves. The
+   * floor is flat to the rules: this is only where the model stands.
+   */
+  private wade(state: MatchState, u: Unit, root: THREE.Object3D, dt: number): void {
+    // A body thrown by the blow that killed it is the ragdoll's: it is not stood anywhere.
+    if (u.dead) {
+      this.wading.delete(u.id);
+      return;
+    }
+    const p = this.pose(u);
+    const depth = isAirborne(state, u) ? 0 : (surfaceAt(state, p.x, p.z).depth ?? 0);
+    const before = this.wading.get(u.id) ?? 0;
+    if (depth === 0 && before === 0) return;
+    const now = Math.abs(depth - before) < 0.005 ? depth : before + (depth - before) * Math.min(1, dt * WADE_EASE);
+    this.wading.set(u.id, now);
+    root.position.y -= now;
+    // Its ring stays on the water, where it can be seen.
+    const ring = root.getObjectByName("ground-ring");
+    if (ring) ring.position.y = WADE_RING + now;
+    if (now > depth * 0.6 && depth > 0 && dt > 0 && Math.random() < dt * WADE_SPRAY) {
+      this.particles.emit(p.x, WADE_KNEE - now, p.z, { n: 2, spd: 1.1, vy: 1.4, col: SPRAY[0], col2: SPRAY[1], life: 0.35, size: 0.2, grav: 6, jit: u.radius });
+    }
+  }
+
   reset(state: MatchState): void {
     this.fx.clear();
     this.particles.clear();
@@ -759,6 +868,22 @@ export class GameView {
     if (owner?.kind !== "champion") return SPARK;
     const c = this.champs.get(owner.id)?.champion;
     return c ? [rgb(c.particles[0]), rgb(c.particles[1])] : SPARK;
+  }
+
+  /**
+   * The viewer's presses that were refused (pressDenied), from the live fight only: the `denied` sound and the
+   * button's icon beside the champion's bar with the seconds left on it. Not part of handle(), which also replays the
+   * kill cam (whose refusals are history) and, online, the host's snapshots (the guest has its own, predicted).
+   */
+  denied(events: readonly SimEvent[], state: MatchState): void {
+    const me = championOfSlot(state, this.viewerSlot);
+    for (const e of events) {
+      if (e.t !== "pressDenied" || e.unit !== me.id) continue;
+      const a = kitAbility(me, e.slot, e.ex);
+      if (!a) continue;
+      this.sound("denied");
+      this.overlay.deny(me.id, denialIcon(a), denialText(e.reason, e.time));
+    }
   }
 
   handle(events: readonly SimEvent[], state: MatchState): void {

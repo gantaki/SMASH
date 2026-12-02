@@ -124,7 +124,7 @@ describe("champion content", () => {
         for (const h of onHits(e)) for (const st of h.status ?? []) if (["stun", "root", "adrift", "silence", "fear"].includes(st.id)) expect(st.duration, e.id).toBeLessThanOrEqual(1.2);
       });
 
-      it("can move an enemy: an ability or the companion knocks back or pulls (the slam is the core mechanic, §2.3)", () => {
+      it("can move an enemy: an ability or the companion knocks back or pulls (§2.3)", () => {
         // A champion that cannot shove at all goes here, with the reason. It can still be slammed, and its kit should
         // then hold an enemy in place for someone else's wall (design guide, §3).
         const NO_SHOVE: Record<string, string> = {};
@@ -177,12 +177,6 @@ describe("champion content", () => {
 
       it("has sane numbers", () => {
         expect(c.stats.hp).toBeGreaterThan(0);
-        // Playtested band: about 6 m/s feels right; nobody slower than 5.5 or faster than 6.5.
-        expect(c.stats.moveSpeed).toBeGreaterThanOrEqual(5.5);
-        expect(c.stats.moveSpeed).toBeLessThanOrEqual(6.5);
-        // Weight divides knockback distance: light 0.9, heavy 1.2. Outside this band a shove is either nothing or crosses half the arena.
-        expect(c.stats.weight).toBeGreaterThanOrEqual(0.8);
-        expect(c.stats.weight).toBeLessThanOrEqual(1.3);
         for (const a of ABILITY_SLOTS.flatMap((slot) => versions(c.abilities[slot]!))) {
           if (a.castTime !== undefined) expect(a.castMoveMultiplier, a.id).toBeDefined();
           onHits(a).forEach((h) => validOnHit(h, a.id));
@@ -297,12 +291,11 @@ describe("champion content", () => {
           expect(cmd.light.base * cmd.duration, c.companion!.id).toBeLessThanOrEqual(rules.healCap.margin);
         }
         // A mine lies in plain sight before it wakes, for longer than the shortest wind-up of a shove, and its reach
-        // is no more than the fastest champion walks in that time: whoever walks away at once is out of it. Its blast
+        // is no more than a champion walks in that time: whoever walks away at once is out of it. Its blast
         // is smaller than its reach, so a mine that picked nobody hurts nobody who kept that distance.
         if (cmd.kind === "chase") {
           expect(cmd.armTime, c.companion!.id).toBeGreaterThan(REACTION_TO_SHOVE);
-          const fastest = Math.max(...playableChampions.map((p) => p.stats.moveSpeed));
-          expect(cmd.acquireRadius, c.companion!.id).toBeLessThanOrEqual(cmd.armTime * fastest);
+          expect(cmd.acquireRadius, c.companion!.id).toBeLessThanOrEqual(cmd.armTime * rules.movement.speed);
           expect(cmd.radius, c.companion!.id).toBeLessThan(cmd.acquireRadius);
           expect(cmd.fuse, c.companion!.id).toBeGreaterThan(0);
         }
@@ -335,6 +328,39 @@ const numbersIn = (v: unknown, out = new Set<number>()): Set<number> => {
   else if (v && typeof v === "object") for (const x of Object.values(v)) numbersIn(x, out);
   return out;
 };
+
+describe("rules a description names", () => {
+  it("Moonshard's description gives light's share as the rule has it (rules.displacement, not Lune's own numbers)", () => {
+    expect(abilityById("lune.moonshard")?.description).toContain(`{${Math.round(rules.displacement.lightPerStack * 100)}%}`);
+  });
+});
+
+describe("the wall slam is one rule (§2.3)", () => {
+  // A slam stuns for rules.slam.stun and hurts for rules.slam.damage, whoever shoves. An ability sets its own only where
+  // a stronger slam is the ability's own mechanic, with the reason here. (Quill's quills, driven in by any slam he
+  // causes, are his champion's `barbs`, not an ability's numbers.)
+  const OWN_SLAM: Record<string, string> = {
+    "quill.longQuill": "nails the enemy to what is behind them: the longer stun is the button",
+    "quill.bristle.ex": "answers a hit in the back with that same Long Quill",
+  };
+  /** Whether anything inside `v` sets a slam's stun or damage of its own (an EX version is looked at on its own). */
+  const setsSlam = (v: unknown): boolean =>
+    !!v && typeof v === "object" && ("slamStun" in v || "slamDamage" in v || Object.entries(v).some(([k, x]) => k !== "ex" && setsSlam(x)));
+
+  it("is a 0.6 s stun and 10 damage", () => {
+    expect(rules.slam.stun).toBe(0.6);
+    expect(rules.slam.damage).toBe(10);
+  });
+
+  for (const c of championList) {
+    it(`${c.id}: no ability or companion of the kit changes it but the listed ones`, () => {
+      for (const a of Object.values(c.abilities).flatMap((b) => (b ? versions(b) : []))) {
+        if (setsSlam(a)) expect(OWN_SLAM[a.id], `${a.id} sets its own wall slam`).toBeDefined();
+      }
+      if (c.companion) expect(setsSlam(c.companion), `${c.companion.id} sets its own wall slam`).toBe(false);
+    });
+  }
+});
 
 describe("ability descriptions (rich.ts)", () => {
   // A description may also name a rule its ability runs into: the default wall slam, a spiked companion.

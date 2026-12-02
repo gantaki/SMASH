@@ -1,6 +1,6 @@
 # ADR 0006: Fog of war as a pure query in the simulation
 
-Status: accepted
+Status: accepted. Amended on 2 December 2026: sight has a range (`rules.vision.range`, 19 m), at the owner's request; before, an eye saw as far as its line was clear.
 
 ## Context
 

@@ -49,14 +49,14 @@ const place = (u: { x: number; z: number }, x: number, z: number) => {
 };
 
 describe("shoveOutcome", () => {
-  it("in the open, ends where the shove ends: its distance divided by the target's weight", () => {
+  it("in the open, ends where the shove ends: its distance on the ability", () => {
     const s = scene("pyra", "grakk");
     place(s.b, -4.5, 12);
     const out = shoveOutcome(s.state, s.b, 0, -1, 3);
     expect(out.slam).toBe(false);
     expect(out.x).toBeCloseTo(-4.5);
-    expect(out.z).toBeCloseTo(12 - 3 / grakk.stats.weight);
-    // Carried by a charge, the weight does not count.
+    expect(out.z).toBeCloseTo(12 - 3);
+    // Carried by a charge.
     expect(shoveOutcome(s.state, s.b, 0, -1, 3, true).z).toBeCloseTo(9);
   });
 

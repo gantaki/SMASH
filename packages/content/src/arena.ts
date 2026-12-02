@@ -65,20 +65,21 @@ export const rules: MatchRules = {
   roundsToWin: 3,
   countdown: 3,
   roundEndDelay: 2,
-  inputBuffer: 0.25,
   cancelCast: { cooldown: 1 },
+  pressGrace: 0.07,
   movement: {
+    speed: 6.6,
     accelTime: 0.15,
     decelTime: 0.15,
-    turnRate: 14,
+    turnRate: 16,
     castTurnRate: 30,
   },
   energy: { max: 100, start: 25, commandCost: 25, exCost: 25, perDamage: 0.55, perCompanionDamage: 0.3, center: { perSecond: 3 } },
   healCap: { margin: 40 },
   shards: { radius: 0.55, firstAt: 10, respawn: 20, health: 10, energy: 10 },
   slam: { stun: 0.6, damage: 10, structureDamage: 20, crateImpulse: 4 },
-  // Lune's light (−10% weight a stack) and adrift (+50%): together never more than half as far again.
-  displacement: { lightPerStack: 0.1, cap: 1.5 },
+  // Lune's light (+15% of a shove's distance a stack) and adrift (+50%): together never more than half as far again.
+  displacement: { lightPerStack: 0.15, cap: 1.5 },
   areaBodyFactor: 0.5,
   projectile: {
     muzzleOffset: 0.7,
@@ -90,7 +91,9 @@ export const rules: MatchRules = {
     hookCrateStop: 0.4,
   },
   companion: { respawn: 15, killEnergy: 20, arriveDistance: 0.5, pounceTouchPad: 0.4, bitePad: 0.35, engageSpeedFactor: 1.1, championPriority: 3 },
-  vision: { revealTime: 1, raisedWallsBlock: true },
+  // 19 m: the arena across from a spawn is out of sight until someone walks toward it, and a long shot from the
+  // dark is seen coming (projectiles are never hidden) but not who made it.
+  vision: { range: 19, revealTime: 1, raisedWallsBlock: true },
   obstacles: {
     crateTransfer: 0.7,
     crateKeepAfterCrate: 0.25,
@@ -120,9 +123,12 @@ export const rules: MatchRules = {
     keepAfterHit: 0.3,
   },
   rifts: {
-    halfWidth: 0.7,
-    // A longer rest than a blast's cooldown: the fire is a place to be thrown into, not a wall across the arena.
-    cycle: { dormant: 4, warn: 1.2, erupt: 0.9 },
+    // A metre of fire: narrow enough to step over in a stride, wide enough that a body stunned against the wall beside
+    // it burns.
+    halfWidth: 0.5,
+    // A longer rest than a blast's cooldown: the fire is a place to be thrown into, not a wall across the arena. The
+    // warning is sparks out of the crack and nothing drawn on the floor, so it is long enough to be noticed.
+    cycle: { dormant: 4, warn: 1.5, erupt: 0.9 },
     damage: 8,
     tickInterval: 0.3,
     status: [{ id: "slow", duration: 0.6, amount: 0.3 }],
@@ -138,7 +144,6 @@ export const defaultTuning: Tuning = {
   decelTime: rules.movement.decelTime,
   turnRate: rules.movement.turnRate,
   castTurnRate: rules.movement.castTurnRate,
-  inputBuffer: rules.inputBuffer,
   damage: 1,
   knockback: 1,
   slamStun: 1,

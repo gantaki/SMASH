@@ -187,8 +187,8 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    */
   quills: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, label: "quill", color: "#e455c8", rank: 2 },
   /**
-   * OnHit.light: `amount` stacks of moonlight from `source`'s hits. Every stack takes rules.displacement.lightPerStack
-   * off the unit's weight for anybody's shove, tug or drag (packages/sim/src/status.ts displacementFactor). Not for
+   * OnHit.light: `amount` stacks of moonlight from `source`'s hits. Every stack carries anybody's shove, tug or drag
+   * rules.displacement.lightPerStack (a share of its distance) further (packages/sim/src/status.ts displacementFactor). Not for
    * companions. Drawn by hand: motes circling the head, more with every stack (render/Units.ts).
    */
   light: { category: "debuff", stacking: "replace", amount: "stacks", blocks: {}, label: "light", color: "#e9e4ff", rank: 2 },

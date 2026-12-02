@@ -767,10 +767,6 @@ export interface CompanionDef {
 }
 
 /**
- * The core numbers that define a champion's body. Everything else about a champion is its abilities.
- * Keep this list short: a new stat must be read by the sim and be visible to players.
- */
-/**
  * Quills a champion leaves stuck in its enemies (OnHit.barbs, status `quills`): up to `maxStacks`, each hit refreshing
  * them to `duration`. A slam that champion causes (its shove, its companion's, its crate's) drives them all in: per stack
  * `slamDamage` more damage and `slamStun` more seconds of stun.
@@ -782,15 +778,16 @@ export interface BarbsSpec {
   slamStun: number;
 }
 
+/**
+ * The core numbers that define a champion's body. Everything else about a champion is its abilities.
+ * Keep this list short: a new stat must be read by the sim and be visible to players. Speed and weight are not stats:
+ * every champion runs at rules.movement.speed and is shoved the distance on the ability (ADR 0022).
+ */
 export interface ChampionStats {
   /** Health pool. Reference: squishy 170, average 195, tank 220. */
   hp: number;
-  /** Top speed in m/s. Playtested: about 6 feels right; 5.5 for the slowest champions, 6.5 for the fastest. The arena is 36 m across. */
-  moveSpeed: number;
   /** Collision and hit radius in meters. */
   radius: number;
-  /** Knockback distances are divided by this. 1 = normal, above 1 = heavy. Reference: light 0.9, heavy 1.2. */
-  weight: number;
 }
 
 /** How a bot plays the champion. Ability usage is decided per ability kind in packages/sim/src/bot.ts. */
@@ -858,7 +855,7 @@ export type ObstacleDef =
  * What a floor tile is made of. Stone is the default everywhere; the others are laid out by patches (the training
  * range's mechanics lab for now, GAME_DESIGN §2.6). Effects apply to whatever has its centre over the tile and is on the ground.
  */
-export type SurfaceKind = "stone" | "ice" | "water" | "mud" | "hot" | "conveyor" | "grass";
+export type SurfaceKind = "stone" | "ice" | "water" | "mud" | "hot" | "conveyor" | "grass" | "canal";
 
 export interface SurfaceDef {
   name: string;
@@ -884,9 +881,17 @@ export interface SurfaceDef {
    * traction lets it stop, as after a run. Only a shove that ends on its own: a slam stops the body dead.
    */
   glide?: number;
+  /**
+   * How deep it is, meters: whoever stands in it is drawn that much lower, wading. The floor is flat to the rules; the
+   * depth is what a canal looks like, kept with the surface so the picture and the rule are one row.
+   */
+  depth?: number;
 }
 
-/** A piece of the floor made of one surface. Tiles whose centre is inside get it; later patches cover earlier ones. */
+/**
+ * A piece of the floor made of one surface; later patches cover earlier ones. On a layout painted in tiles, the tiles
+ * whose centre is inside get it; on one with `exactSurfaces`, exactly the points inside do.
+ */
 export type SurfacePatch =
   | { surface: SurfaceKind; shape: "circle"; x: number; z: number; radius: number }
   /** `flowDeg`: direction a conveyor carries, 0 = +z, 90 = +x. */
@@ -931,6 +936,11 @@ export interface LayoutConfig {
    */
   floor?: SurfaceKind;
   surfaces: readonly SurfacePatch[];
+  /**
+   * The patches are their own shapes, to the centimetre, instead of the tiles they cover: for a layout whose surfaces
+   * do not follow the rings of tiles (a canal's straight bank). The lab and the arenas painted in tiles leave it out.
+   */
+  exactSurfaces?: boolean;
   obstacles: readonly ObstacleDef[];
   portals: readonly PortalDef[];
   pads: readonly JumpPadDef[];
@@ -958,10 +968,11 @@ export type ShardKind = "health" | "energy";
 export type LabConfig = LayoutConfig;
 
 /**
- * The outline of the arena wall (ADR 0018). A circle, or a regular polygon with a flat side facing +z: its sides
- * face 0°, 360°/sides, … (0 = +z, 90 = +x), each `apothem` meters from the centre.
+ * The outline of the arena wall (ADR 0018, ADR 0025). A circle; a regular polygon with a flat side facing +z: its
+ * sides face 0°, 360°/sides, … (0 = +z, 90 = +x), each `apothem` meters from the centre; or a rectangle about the
+ * centre, `halfWidth` along x and `halfDepth` along z.
  */
-export type ArenaShape = { kind: "circle"; radius: number } | { kind: "polygon"; sides: number; apothem: number };
+export type ArenaShape = { kind: "circle"; radius: number } | { kind: "polygon"; sides: number; apothem: number } | { kind: "rect"; halfWidth: number; halfDepth: number };
 
 /** An arena a match can be played on (GAME_DESIGN §2.7): a name for the menu and a layout. */
 export interface ArenaLayout extends LayoutConfig {
@@ -1021,6 +1032,11 @@ export interface SuddenDeathConfig {
 }
 
 export interface MovementConfig {
+  /**
+   * Every champion's top speed, m/s: one for the whole roster (ADR 0022), so mobility is a kit's buttons, not a stat.
+   * The arena is 36 m across.
+   */
+  speed: number;
   /** Seconds to reach top speed from standstill. 0 = instant. */
   accelTime: number;
   /** Seconds to stop from top speed. 0 = instant. */
@@ -1036,9 +1052,14 @@ export interface MatchRules {
   roundsToWin: number;
   countdown: number;
   roundEndDelay: number;
-  inputBuffer: number;
   /** Cancelling your own wind-up or channel (C). The cooldown is on the cancel itself. */
   cancelCast: { cooldown: number };
+  /**
+   * Seconds of cooldown a press may still meet and be kept for: it fires the moment the button is ready instead of
+   * being refused. A few ticks, not a buffer (ADR 0023): it absorbs the skew between an online guest's prediction
+   * and the host, and a press made a frame early. More cooldown than this left: refused at once, and shown.
+   */
+  pressGrace: number;
   movement: MovementConfig;
   /**
    * `commandCost` is what a companion command costs: one part of the bar (max / commandCost parts are drawn on it).
@@ -1078,8 +1099,8 @@ export interface MatchRules {
    */
   slam: { stun: number; damage: number; structureDamage: number; crateImpulse: number };
   /**
-   * How far forced movement carries a unit beyond what its weight says: every stack of `light` (OnHit.light) takes
-   * `lightPerStack` off its weight, and what changes `displacement` (`adrift`) multiplies on top; together never more
+   * How much further than its distance forced movement carries a unit: every stack of `light` (OnHit.light) adds
+   * `lightPerStack` of the distance, and what changes `displacement` (`adrift`) multiplies on top; together never more
    * than `cap` times the distance. It applies to shoves, tugs and drags, not to a charge that carries.
    */
   displacement: { lightPerStack: number; cap: number };
@@ -1114,10 +1135,13 @@ export interface MatchRules {
     championPriority: number;
   };
   /**
-   * Fog of war. A team sees what any of its living champions or companions on the field has a straight line to;
-   * concrete walls and pillars cut that line. Only units are hidden: projectiles and ground telegraphs always show.
+   * Fog of war. A team sees what any of its living champions or companions on the field has a straight line to,
+   * within `range` of it; concrete walls and pillars cut that line. Only units are hidden: projectiles and ground
+   * telegraphs always show.
    */
   vision: {
+    /** How far an eye sees, meters: about what a screen shows round a champion. Beyond it an enemy is in the fog. */
+    range: number;
     /** Seconds a unit stays visible to the enemy after it deals or takes damage. */
     revealTime: number;
     /** Walls raised by abilities block sight as concrete does. */
@@ -1183,8 +1207,6 @@ export interface Tuning {
   /** How fast a champion turns to the cursor, walking and winding up (rules.movement), per second. */
   turnRate: number;
   castTurnRate: number;
-  /** Seconds a press waits for its button (rules.inputBuffer). */
-  inputBuffer: number;
   /** Multiplies all damage dealt. */
   damage: number;
   /** Multiplies the distance of every shove (not a charge's carry, which keeps pace with the charge). */
@@ -1220,6 +1242,8 @@ export interface TrainingConfig {
     regenDelay: number;
     /** Strafing dummy: seconds between direction changes. */
     strafeInterval: number;
+    /** Strafing dummy: its walking speed, m/s (slower than a champion, so it can be learned on). */
+    strafeSpeed: number;
     spawn: Vec2Data;
   };
 }

@@ -3,12 +3,18 @@
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { abilityById, arena, rules } from "@smash/content";
-import { arenaShape, wallReach, type MatchState, type Obstacle } from "@smash/sim";
-import { FLOOR_DEPTH, Floor } from "./Floor.ts";
+import { abilityById, arena, rules, type ArenaShape } from "@smash/content";
+import { arenaShape, surfaceAt, wallReach, type MatchState, type Obstacle } from "@smash/sim";
+import { hash, lookOf, type Ambience, type ArenaLook } from "./arenaLook.ts";
+import { FLOOR_DEPTH, Floor, type Ground } from "./Floor.ts";
+import { roofSlopes } from "./kit/lowpoly.ts";
+import { weld } from "./kit/StaticSet.ts";
+import { QuayScene, awningStripes } from "./sets/Quay.ts";
+import { buildAnvilWall, buildIceWall } from "./ArenaWalls.ts";
+import { buildIvyWall } from "./IvyWall.ts";
 import { LabView } from "./Lab.ts";
 import { OrbClock } from "./OrbClock.ts";
-import { G, ORB_DAIS, TAU, basic, canvasTexture, discard, keep, rand, rgb } from "./gfx.ts";
+import { G, ORB_DAIS, TAU, basic, canvasTexture, discard, keep, rand, rgb, type RGB } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
 import { ENV_INK, addInk, inkMaterial, toon, toonFrom } from "./toon.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
@@ -34,8 +40,6 @@ interface ObstacleView {
   age: number;
 }
 
-const FIRE_A = rgb("#ffb84d");
-const FIRE_B = rgb("#bf1f05");
 // The arena's palette (docs/ART_STYLE.md §8): quiet, greyed stone and wood, so the champions' colours carry the scene.
 const WOOD_FRESH = new THREE.Color(0xffffff);
 const WOOD_WORN = new THREE.Color(0x5a4232);
@@ -57,8 +61,21 @@ const CONCRETE_CAP = 0x9b968d;
 const DARK_WOOD = 0x5c4636;
 const IRON = 0x3a302a;
 const PEDESTAL = 0x9c8a72;
-/** The stands' tiers across the chasm, nearest first: darker and greyer with distance. */
-const STANDS = [0x5a4a3e, 0x4e4036, 0x43372e, 0x392f28];
+/** A market stall's awning: how high its eaves hang, how far its ridge rises above them, how deep it is. */
+const STALL_EAVES = 1.7;
+const STALL_RISE = 0.34;
+const STALL_DEPTH = 1.7;
+/** How much of a canal's depth a crate floating in it sinks. */
+const FLOAT = 0.7;
+/** A lit powder barrel's fuse: fire-coloured in every arena, whatever its braziers burn. */
+const FUSE_A = rgb("#ffb84d");
+const FUSE_B = rgb("#bf1f05");
+/** What drifts over the arena (a look's `motes`): how many a second, and the box of air they are born in. */
+const MOTE_RATE = { embers: 14, snow: 46 } as const;
+const EMBER_A = rgb("#ffcf7a");
+const EMBER_B = rgb("#c8320a");
+const SNOW_A = rgb("#ffffff");
+const SNOW_B = rgb("#cfe6f7");
 /** Taller than a champion: what stands behind it cannot be seen (fog of war). */
 const CONCRETE_HEIGHT = 3;
 /** Seconds a raised wall takes to come up out of the floor. */
@@ -91,13 +108,13 @@ function glowing(color: THREE.ColorRepresentation, emissive: THREE.ColorRepresen
 }
 
 /** Rock wall of the abyss: dark at the top, lit from far below. */
-function abyssWallTexture(): THREE.CanvasTexture {
+function abyssWallTexture(tones: Ambience["abyssWall"]): THREE.CanvasTexture {
   return canvasTexture(128, 512, (g, w, h) => {
     const grd = g.createLinearGradient(0, 0, 0, h);
-    grd.addColorStop(0, "#1b110b");
-    grd.addColorStop(0.6, "#150906");
-    grd.addColorStop(0.88, "#34100a");
-    grd.addColorStop(1, "#6e260c");
+    grd.addColorStop(0, tones[0]);
+    grd.addColorStop(0.6, tones[1]);
+    grd.addColorStop(0.88, tones[2]);
+    grd.addColorStop(1, tones[3]);
     g.fillStyle = grd;
     g.fillRect(0, 0, w, h);
     for (let i = 0; i < 260; i++) {
@@ -108,13 +125,13 @@ function abyssWallTexture(): THREE.CanvasTexture {
 }
 
 /** What is at the bottom: a dark crust with glowing veins. */
-function abyssFloorTexture(): THREE.CanvasTexture {
+function abyssFloorTexture(tones: Ambience["abyssFloor"]): THREE.CanvasTexture {
   return canvasTexture(512, 512, (g, S) => {
     const m = S / 2;
     const grd = g.createRadialGradient(m, m, 0, m, m, m);
-    grd.addColorStop(0, "#8a3410");
-    grd.addColorStop(0.5, "#551a08");
-    grd.addColorStop(1, "#260a04");
+    grd.addColorStop(0, tones[0]);
+    grd.addColorStop(0.5, tones[1]);
+    grd.addColorStop(1, tones[2]);
     g.fillStyle = grd;
     g.fillRect(0, 0, S, S);
     for (let i = 0; i < 70; i++) {
@@ -149,17 +166,27 @@ function planks(g: CanvasRenderingContext2D, w: number, h: number, n: number, ba
 
 export class World {
   readonly group = new THREE.Group();
-  private readonly floor: Floor;
+  /** What the arena stands on: the painted floor and its wall, or a scene of the look's own. */
+  private readonly floor: Ground;
   private readonly lab: LabView;
   private readonly fires: Fire[] = [];
   private readonly obstacles = new Map<number, ObstacleView>();
   private readonly dark = keep(toon(DARK_WOOD));
   private readonly metal = keep(toon(IRON));
+  /** A brazier's coals: lit in the constructor to the colour of this arena's fire. */
   private readonly coalMat = keep(basic(0xff6a1c));
   /** The arena's outline (ART_STYLE §8). */
   private readonly ink = keep(inkMaterial(ENV_INK));
   private woodTex!: THREE.CanvasTexture;
   private crateTex!: THREE.CanvasTexture;
+  private awningTex: THREE.CanvasTexture | null = null;
+  /** How this arena dresses what stands in it (arenaLook.ts). */
+  private readonly look: ArenaLook;
+  /** Fire in this arena's braziers, hot to cool. */
+  private readonly fireA: RGB;
+  private readonly fireB: RGB;
+  /** How far out the arena reaches: the air its motes drift in. */
+  private readonly reach: number;
   private readonly orb = new THREE.Group();
   /** Lit by `flashOrb`: the model's materials once it has loaded, the placeholder's until then. */
   private orbMats: THREE.MeshToonMaterial[] = [];
@@ -173,45 +200,22 @@ export class World {
     // Everything round the arena stands back from its furthest point: a polygon's corners.
     const R = wallReach(shape);
     const add = (m: THREE.Object3D) => this.group.add(m);
-    this.floor = new Floor(state);
+    this.look = lookOf(state);
+    const air = this.look.ambience;
+    this.fireA = rgb(air.fire[0]);
+    this.fireB = rgb(air.fire[1]);
+    this.coalMat.color.set(air.coals);
+    this.reach = R;
+    const scene = this.look.scene;
+    this.floor = scene === "quay" ? new QuayScene(state) : new Floor(state);
     this.lab = new LabView(state);
 
     add(this.floor.group);
     add(this.lab.group);
     add(this.clock.mesh);
 
-    // The chasm. The arena is the top of a column of rock; across the chasm the stands rise from a cliff. Unlit and
-    // unfogged, so the glow far below shows.
-    const rock = (side: THREE.Side) => new THREE.MeshBasicMaterial({ map: abyssWallTexture(), side, fog: false });
-    // Under a polygonal arena the column has its sides (a cylinder's segments put corners at thetaStart + k·TAU/n).
-    const round = shape.kind === "circle";
-    const shaftSides = round ? 72 : shape.sides;
-    const shaftStart = round ? 0 : Math.PI / shape.sides;
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.1, R * 0.82, ABYSS_DEPTH, shaftSides, 1, true, shaftStart), rock(THREE.DoubleSide));
-    shaft.position.y = -FLOOR_DEPTH - ABYSS_DEPTH / 2;
-    add(shaft);
-    const cliff = new THREE.Mesh(new THREE.CylinderGeometry(R + CHASM, R + CHASM, ABYSS_DEPTH, 80, 1, true), rock(THREE.BackSide));
-    cliff.position.y = -ABYSS_DEPTH / 2;
-    add(cliff);
-    const bottom = new THREE.Mesh(new THREE.CircleGeometry(R + CHASM, 64), new THREE.MeshBasicMaterial({ map: abyssFloorTexture(), fog: false }));
-    bottom.rotation.x = -Math.PI / 2;
-    bottom.position.y = -ABYSS_DEPTH;
-    add(bottom);
-
-    // Background: cel-shaded like the rest, but unlined, so it sits behind the arena.
-    STANDS.forEach((col, i) => {
-      const r = R + CHASM + i * 3.2;
-      const h = 1.4 + i * 1.5;
-      const face = toon(col);
-      face.side = THREE.DoubleSide;
-      const wall = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 80, 1, true), face);
-      wall.position.y = h / 2;
-      add(wall);
-      const top = new THREE.Mesh(new THREE.RingGeometry(r, r + 3.2, 80), toon(col));
-      top.rotation.x = -Math.PI / 2;
-      top.position.y = h;
-      add(top);
-    });
+    // A look's own scene brings its surroundings with it; the others stand over the chasm, the stands across it.
+    if (!scene) this.surround(shape, R, air);
 
     const { dark, metal, coalMat, ink } = this;
     this.woodTex = canvasTexture(256, 128, (g, w, h) => {
@@ -239,30 +243,8 @@ export class World {
 
     for (const o of state.obstacles) this.addObstacle(o);
 
-    for (let k = 0; k < 4; k++) {
-      const a = TAU / 8 + (k * TAU) / 4;
-      // On the first tier of the stands, across the chasm.
-      const x = Math.cos(a) * (R + CHASM + 1.2);
-      const z = Math.sin(a) * (R + CHASM + 1.2);
-      const y = 1.4;
-      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 2.4, 12), dark);
-      ped.position.set(x, y + 1.2, z);
-      ped.castShadow = true;
-      add(ped);
-      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.5, 0.5, 14), metal);
-      bowl.position.set(x, y + 2.6, z);
-      add(bowl);
-      addInk(ped, ink, true);
-      addInk(bowl, ink, true);
-      const coal = new THREE.Mesh(G.circle, coalMat);
-      coal.scale.setScalar(0.8);
-      coal.position.set(x, y + 2.87, z);
-      add(coal);
-      const light = new THREE.PointLight(0xff8a3a, 120, 34, 1.8);
-      light.position.set(x, y + 3.6, z);
-      add(light);
-      this.fires.push({ x, y: y + 2.9, z, rate: 46, size: 1.1 });
-    }
+    // The wall's own braziers burn too (a forged wall has one on every corner).
+    for (const b of this.floor.braziers) this.fires.push({ x: b.x, y: b.y, z: b.z, rate: 30, size: 0.95 });
 
     const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(ORB_DAIS.top, ORB_DAIS.bottom, ORB_DAIS.height, 24), toon(PEDESTAL));
     pedestal.position.set(ORB_DAIS.x, ORB_DAIS.height / 2, ORB_DAIS.z);
@@ -315,6 +297,70 @@ export class World {
       .catch((err: unknown) => console.warn(`[world] ${ORB_MODEL} not loaded, using the placeholder`, err));
   }
 
+  /**
+   * What is round an arena that has no scene of its own: the chasm (the arena is the top of a column of rock), the
+   * stands across it, and a brazier on each of the stands' four corners.
+   */
+  private surround(shape: ArenaShape, R: number, air: Ambience): void {
+    const add = (m: THREE.Object3D) => this.group.add(m);
+    const { dark, metal, coalMat, ink } = this;
+    // Unlit and unfogged, so the glow far below shows.
+    const rock = (side: THREE.Side) => new THREE.MeshBasicMaterial({ map: abyssWallTexture(air.abyssWall), side, fog: false });
+    // Under a polygonal arena the column has its sides (a cylinder's segments put corners at thetaStart + k·TAU/n).
+    const shaftSides = shape.kind === "circle" ? 72 : shape.kind === "polygon" ? shape.sides : 4;
+    const shaftStart = shape.kind === "circle" ? 0 : Math.PI / shaftSides;
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(R - 0.1, R * 0.82, ABYSS_DEPTH, shaftSides, 1, true, shaftStart), rock(THREE.DoubleSide));
+    shaft.position.y = -FLOOR_DEPTH - ABYSS_DEPTH / 2;
+    add(shaft);
+    const cliff = new THREE.Mesh(new THREE.CylinderGeometry(R + CHASM, R + CHASM, ABYSS_DEPTH, 80, 1, true), rock(THREE.BackSide));
+    cliff.position.y = -ABYSS_DEPTH / 2;
+    add(cliff);
+    const bottom = new THREE.Mesh(new THREE.CircleGeometry(R + CHASM, 64), new THREE.MeshBasicMaterial({ map: abyssFloorTexture(air.abyssFloor), fog: false }));
+    bottom.rotation.x = -Math.PI / 2;
+    bottom.position.y = -ABYSS_DEPTH;
+    add(bottom);
+
+    // Background: cel-shaded like the rest, but unlined, so it sits behind the arena.
+    air.stands.forEach((col, i) => {
+      const r = R + CHASM + i * 3.2;
+      const h = 1.4 + i * 1.5;
+      const face = toon(col);
+      face.side = THREE.DoubleSide;
+      const wall = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, 80, 1, true), face);
+      wall.position.y = h / 2;
+      add(wall);
+      const top = new THREE.Mesh(new THREE.RingGeometry(r, r + 3.2, 80), toon(col));
+      top.rotation.x = -Math.PI / 2;
+      top.position.y = h;
+      add(top);
+    });
+
+    for (let k = 0; k < 4; k++) {
+      const a = TAU / 8 + (k * TAU) / 4;
+      // On the first tier of the stands, across the chasm.
+      const x = Math.cos(a) * (R + CHASM + 1.2);
+      const z = Math.sin(a) * (R + CHASM + 1.2);
+      const y = 1.4;
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.65, 2.4, 12), dark);
+      ped.position.set(x, y + 1.2, z);
+      ped.castShadow = true;
+      add(ped);
+      const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.5, 0.5, 14), metal);
+      bowl.position.set(x, y + 2.6, z);
+      add(bowl);
+      addInk(ped, ink, true);
+      addInk(bowl, ink, true);
+      const coal = new THREE.Mesh(G.circle, coalMat);
+      coal.scale.setScalar(0.8);
+      coal.position.set(x, y + 2.87, z);
+      add(coal);
+      const light = new THREE.PointLight(air.fireLight, 120, 34, 1.8);
+      light.position.set(x, y + 3.6, z);
+      add(light);
+      this.fires.push({ x, y: y + 2.9, z, rate: 46, size: 1.1 });
+    }
+  }
+
   /** Builds the model of an obstacle: the arena's own at the start, a raised wall when it appears. */
   private addObstacle(o: Obstacle): ObstacleView {
     const { dark, metal, coalMat } = this;
@@ -327,19 +373,43 @@ export class World {
       return m;
     };
     const view: ObstacleView = { group: g, rise: 0, hit: 0, age: 0 };
-    if (o.kind === "stone") {
+    if ((o.kind === "concrete" || o.kind === "stone") && this.look.walls === "scene") {
+      // The scene drew it (a gate's wall, a building, a statue): nothing to build here.
+    } else if (o.kind === "stone") {
       const k = o.radius / 1.3;
-      const stone = toon(STONE_FRESH);
+      const stone = toon(this.look.pillar?.stone ?? STONE_FRESH);
+      // Its plinth and beam: dark wood, or whatever the look builds them of.
+      const trim = this.look.pillar ? toon(this.look.pillar.trim) : dark;
       view.mat = stone;
-      part(new THREE.CylinderGeometry(1.65 * k, 1.75 * k, 0.45, 20), dark, 0.22);
+      part(new THREE.CylinderGeometry(1.65 * k, 1.75 * k, 0.45, 20), trim, 0.22);
       part(new THREE.CylinderGeometry(1.2 * k, 1.3 * k, 2.2, 20), stone, 1.55);
-      part(new THREE.BoxGeometry(2.8 * k, 0.4, 2.8 * k), dark, 2.85);
+      part(new THREE.BoxGeometry(2.8 * k, 0.4, 2.8 * k), trim, 2.85);
       part(new THREE.CylinderGeometry(0.75 * k, 0.45 * k, 0.45, 14), metal, 3.27);
       const coal = new THREE.Mesh(G.circle, coalMat);
       coal.scale.setScalar(0.66 * k);
       coal.position.y = 3.52;
       g.add(coal);
       this.fires.push({ x: o.x, y: 3.55, z: o.z, rate: 34, size: 0.85, obstacle: o.id });
+    } else if (o.kind === "wood" && this.look.stalls) {
+      // A market stall: a plank counter between four posts, a striped awning over it. The awning is what darkens as
+      // the stall is chopped down: from above it is most of what shows.
+      const w = o.halfWidth * 2;
+      const d = o.halfDepth * 2;
+      const counter = part(G.box, toon(0xffffff, this.woodTex), 0.5);
+      counter.scale.set(w, 1.0, d);
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const post = part(G.box, dark, STALL_EAVES / 2);
+          post.scale.set(0.14, STALL_EAVES, 0.14);
+          post.position.set(sx * (w / 2 - 0.07), STALL_EAVES / 2, sz * (STALL_DEPTH / 2 - 0.12));
+        }
+      }
+      const awning = toon(0xffffff, (this.awningTex ??= awningStripes()));
+      awning.side = THREE.DoubleSide;
+      const canopy = part(roofSlopes(w + 0.5, STALL_DEPTH, STALL_RISE, "x", 1.1), awning, STALL_EAVES);
+      canopy.userData.noInk = true;
+      g.rotation.y = -o.rot;
+      view.mat = awning;
     } else if (o.kind === "wood") {
       const mat = toon(0xffffff, this.woodTex);
       const wall = part(G.box, mat, 0.65);
@@ -353,6 +423,15 @@ export class World {
       beam.scale.set(o.halfWidth * 2, 0.16, o.halfDepth * 2 + 0.08);
       g.rotation.y = -o.rot;
       view.mat = mat;
+    } else if (o.kind === "concrete" && this.look.walls !== "slab") {
+      // The look's own wall; each one dressed its own way, by where it stands.
+      const w = o.halfWidth * 2;
+      const d = o.halfDepth * 2;
+      const seed = hash(o.x * 1.7 + o.z * 3.1) * 100;
+      if (this.look.walls === "ivy") view.mat = buildIvyWall(g, w, d, CONCRETE_HEIGHT, seed);
+      else if (this.look.walls === "anvil") view.mat = buildAnvilWall(g, w, d, CONCRETE_HEIGHT);
+      else view.mat = buildIceWall(g, w, d, CONCRETE_HEIGHT, seed);
+      g.rotation.y = -o.rot;
     } else if (o.kind === "concrete") {
       // A cast slab on a footing, with a dark cap: reads as "solid, and you cannot see over it".
       const mat = toon(CONCRETE_FRESH);
@@ -445,11 +524,32 @@ export class World {
       c.scale.set(o.radius * 1.6, 1.05, o.radius * 1.6);
       view.mat = mat;
     }
+    // What never breaks or changes is welded into a few meshes: a wall of thirteen parts and forty cards of ivy
+    // would otherwise be drawn part by part, three times over (colour, outline, shadow).
+    if (o.kind === "stone" || o.kind === "concrete" || o.kind === "spikes") {
+      weld(g);
+      view.mat = undefined;
+    }
     addInk(g, this.ink, true);
     g.position.set(o.x, 0, o.z);
     this.group.add(g);
     this.obstacles.set(o.id, view);
     return view;
+  }
+
+  /** The look's motes: embers rising off a foundry's floor, snow coming down on a frozen one. */
+  private drift(dt: number): void {
+    const motes = this.look.motes;
+    if (!motes) return;
+    const n = Math.floor(MOTE_RATE[motes] * dt + Math.random());
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * TAU;
+      const r = Math.sqrt(Math.random()) * (this.reach + 3);
+      const x = Math.sin(a) * r;
+      const z = Math.cos(a) * r;
+      if (motes === "embers") this.particles.emit(x, rand(0.1, 0.6), z, { spd: 0.25, vy: rand(0.7, 1.5), col: EMBER_A, col2: EMBER_B, life: rand(1.6, 2.8), size: rand(0.1, 0.18), drag: 0.15 });
+      else this.particles.emit(x, rand(5, 9), z, { spd: 0.5, vy: -rand(1.6, 2.6), col: SNOW_A, col2: SNOW_B, life: rand(2.4, 3.4), size: rand(0.1, 0.2), drag: 0.05 });
+    }
   }
 
   obstacleHit(id: number): void {
@@ -463,14 +563,15 @@ export class World {
 
   /** `pos` gives the interpolated position of anything that moves (crates, and the unit that holds one). */
   update(state: MatchState, time: number, dt: number, pos: (o: { id: number; x: number; z: number }) => { x: number; z: number }): void {
-    this.floor.update(state);
+    this.floor.update(state, time);
     this.lab.update(state, time);
     this.clock.update(state, time, dt);
+    this.drift(dt);
     const standing = new Set(state.obstacles.filter((o) => o.alive).map((o) => o.id));
     for (const f of this.fires) {
       if (f.obstacle !== undefined && !standing.has(f.obstacle)) continue;
       const n = Math.floor(f.rate * dt + Math.random());
-      if (n) this.particles.emit(f.x, f.y, f.z, { n, spd: 0.6, vy: 2.2, col: FIRE_A, col2: FIRE_B, life: 0.7, size: f.size, jit: 0.5, drag: 0.5 });
+      if (n) this.particles.emit(f.x, f.y, f.z, { n, spd: 0.6, vy: 2.2, col: this.fireA, col2: this.fireB, life: 0.7, size: f.size, jit: 0.5, drag: 0.5 });
     }
     const present = new Set<number>();
     for (const o of state.obstacles) {
@@ -484,14 +585,15 @@ export class World {
         v.group.visible = o.alive;
         if (!v.group.visible) continue;
         const p = pos(o);
-        v.group.position.set(p.x, 0, p.z);
+        // In a canal it floats, low in the water.
+        v.group.position.set(p.x, -(surfaceAt(state, p.x, p.z).depth ?? 0) * FLOAT, p.z);
         v.group.rotation.y = o.spin;
         if (o.explosive) {
           // Lit: it flashes faster and faster until it goes.
           const lit = o.fuse >= 0;
           const urgency = lit ? 1 - o.fuse / rules.barrel.fuse : 0;
           if (v.mat) v.mat.emissiveIntensity = lit ? 0.4 + 0.8 * Math.max(0, Math.sin(time * (12 + 30 * urgency))) : 0;
-          if (lit && Math.random() < dt * 30) this.particles.emit(p.x, 1.45, p.z, { spd: 1.2, vy: 1.5, col: FIRE_A, col2: FIRE_B, life: 0.3, size: 0.25 });
+          if (lit && Math.random() < dt * 30) this.particles.emit(p.x, 1.45, p.z, { spd: 1.2, vy: 1.5, col: FUSE_A, col2: FUSE_B, life: 0.3, size: 0.25 });
           continue;
         }
         v.mat?.color.copy(WOOD_FRESH).lerp(WOOD_WORN, (1 - k) * 0.8);

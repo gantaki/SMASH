@@ -139,6 +139,59 @@ body,
 .hb.pet .tr {
   height: 5px;
 }
+/* A refused press (Overlay.deny): the button's icon, dimmed, and the seconds left on it (or why), beside the bar. */
+.hb .deny {
+  position: absolute;
+  left: calc(100% + 6px);
+  bottom: -4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.hb .deny .ic {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: rgba(0, 0, 0, 0.75);
+  box-shadow: 0 0 0 1.5px rgba(255, 90, 70, 0.85);
+}
+.hb .deny .ic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: grayscale(0.7) brightness(0.65);
+}
+.hb .deny .ic svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 3px;
+  box-sizing: border-box;
+  fill: none;
+  stroke: #cfc6b8;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hb .deny span {
+  font: 400 13px/1 "Russo One", sans-serif;
+  color: #fff;
+  text-shadow: 0 1px 3px #000, 0 0 2px #000;
+}
+.hb .deny.pop {
+  animation: deny-shake 0.18s ease-out;
+}
+@keyframes deny-shake {
+  0% { transform: translateX(0) scale(1.15); }
+  30% { transform: translateX(-3px) scale(1.1); }
+  60% { transform: translateX(3px); }
+  100% { transform: translateX(0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hb .deny.pop { animation: none; }
+}
 /* Energy over a champion of the viewer's team: four plates, one for each command or EX the bar pays for. */
 .hb .en {
   display: flex;
@@ -378,6 +431,10 @@ body,
 .hud .team.foe {
   right: 16px;
   --hc: var(--foe);
+}
+/* The range's panel (.training, 316 px wide at 12 px from the edge) stands where the opponent's frame would. */
+.hud.spar .team.foe {
+  right: 344px;
 }
 .frame {
   width: 92px;
@@ -2484,6 +2541,28 @@ a,
   font: 500 10px/14px Rubik, sans-serif;
   text-align: center;
 }
+.tp-cmds button:disabled {
+  opacity: 0.4;
+}
+/* The range's opponent: the dummy or a sparring bot, and the bot's skill. */
+.tp-foe {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 6px;
+}
+.tp-foe select {
+  height: 24px;
+  padding: 0 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(20, 14, 10, 0.9);
+  color: var(--ink);
+  font: 500 11px Rubik, sans-serif;
+}
+.tp-taken {
+  color: #ff9d8f;
+}
 .tp-tabs {
   display: flex;
   gap: 2px;
@@ -2774,4 +2853,68 @@ input.tp-value {
   .msg {
     transition: none;
   }
+}
+
+/* ---------- settings ---------- */
+.panel.settings {
+  width: min(520px, 100%);
+}
+.settings-rows {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.settings-rows li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.settings-rows b {
+  font-weight: 600;
+}
+.settings-rows p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--mut);
+}
+.settings-rows em {
+  font-style: normal;
+  opacity: 0.8;
+}
+/* A switch: lit when on, quiet when off, and wide enough that "On" and "Off" do not move it. */
+.settings-rows .pill {
+  flex: none;
+  min-width: 68px;
+  justify-content: center;
+}
+.settings-rows .pill[aria-checked="false"] {
+  color: var(--mut);
+}
+.settings-rows .pill[aria-checked="true"] {
+  color: var(--outline);
+  background: var(--fire);
+}
+.settings-note {
+  margin: 22px 0 0;
+  font-size: 12px;
+  color: var(--mut);
+}
+
+/* The frame-time readout (the "Frame time" setting): one line in a corner, out of the way of the fight's own bars. */
+.perf {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  z-index: 5;
+  padding: 3px 8px;
+  font: 500 11px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color: #f7ebd9;
+  background: rgba(20, 12, 10, 0.72);
+  border-radius: 4px;
+  pointer-events: none;
+  white-space: pre;
 }

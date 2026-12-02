@@ -170,7 +170,36 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
 
 The arena is drawn in the champions' style, but as a stage: it frames the fight and never competes with it. In
 code: `render/World.ts` (obstacles, stands, orb) and `render/Floor.ts` (paving and wall), on the materials from
-`render/toon.ts`.
+`render/toon.ts`; what one arena is dressed as is its **look** (`render/arenaLook.ts`), and the drawings a look uses
+are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
+
+- **A look per arena** ([ADR 0024](adr/0024-arena-looks.md)). The layout (`packages/content`) says what stands where
+  and what it does; the look says what it is drawn as, and changes nothing in a fight. Each is drawn after a
+  Battlerite arena: big readable shapes, hand-painted detail in a narrow range of values.
+  - **Stone Arena, an overgrown garden court** (Orman Temple, Dragon Garden): a painted paving of ring courses, its
+    sight-cutting walls old masonry under ivy (`render/IvyWall.ts`), and on the arena wall a low stone plinth with
+    stone piers, wrought-iron panels and lanterns (`render/Rim.ts`). Warm dusk light.
+  - **The Forge, a foundry under the ground** (Blackstone Arena by day, Mount Araz's fire grates): a radial floor of
+    dark slate banded with iron, the rifts in iron-bound troughs painted into it, anvil walls of basalt bound in iron
+    with a row of teeth on a steel cap and a seam of embers at the foot (`render/ArenaWalls.ts`), a toothed wall
+    with a brazier on each corner, embers rising. Firelight; the glow in the chasm is brighter here.
+  - **The Frost Gates, a frozen court** (Blackstone by night, under ice): lake ice over old paving, walls of sawn ice
+    under snow with icicles, the arena wall under snow with a glowing ice crystal on each corner, cold light, blue
+    fire in the braziers and a blue glow in the chasm, snow falling.
+  - **The Mill Quay, a street in an old town** (`render/sets/Quay.ts`, [ADR 0025](adr/0025-streets-and-scenery.md)):
+    cobbles in courses and in rings round the yard, masonry banks, half-timbered houses standing out of the far canal,
+    a town gate at each end with a dead-end court behind it, and on the near side only a low wall with lanterns:
+    the town lies lower there, and the camera looks down on rows of its roofs, each row lower and darker than the
+    last. Nothing on the near side stands high enough to hide the near bank. Lantern light at dusk; the water is greyed teal, darker than the paving.
+- **Shape is geometry, surface is a drawing.** What gives a building its silhouette and its shadows is modelled, in
+  simple shapes: an upper storey that juts out, corner posts, sills and shutters, an awning, a sign on a bracket, a
+  roof's fascia and barge boards, a dormer, a chimney; a gate's buttresses and battlements; a wall's buttresses. A
+  front that is only a picture on a box looks flat from every camera but the one it was drawn for. What is flat on
+  the real thing stays a drawing: plaster, beams between posts, glass, planks, joints of masonry.
+- **Drawn detail is a drawing.** Where a surface needs more than a flat tone (paving, masonry, ironwork, leaves), it
+  gets a hand-inked drawing as its texture, in the champions' line and flat cel fills, never a photo texture and never
+  noise. The drawing carries its own ink line, so a card of ivy or iron gets no outline hull; solid blocks keep
+  theirs. Leaves and ironwork are flat cards cut out by alpha (hard edges, no blending), cel-shaded like the rest.
 
 - **Same look.** Every solid part is cel-shaded with the champions' toon material and lined with the same ink
   (`addInk` with `smooth`, so a block's outline stays closed at its corners). The line is a little heavier than a
@@ -178,14 +207,25 @@ code: `render/World.ts` (obstacles, stands, orb) and `render/Floor.ts` (paving a
   champions still read first, by colour.
 - **Quiet palette.** Greyed stone (warm grey-beige), dark umber wood, iron. Low saturation and a narrow range of
   values, so a champion's palette is the loudest colour on screen. No champion's dominant hue, and never the reserved
-  ally cyan or enemy red. The only saturated colours are fire (braziers, rifts, the glow far below in the chasm) and the blue of the orb
-  (a crystal in rune rings, `assets/props/orb.glb`), which is an objective and is lined like a champion.
+  ally cyan or enemy red. The only saturated colours are fire (braziers, lanterns, rifts, an anvil wall's seam of
+  embers, the glow far below in the chasm; blue fire and blue crystals on the Frost Gates) and the blue of the orb (a crystal in rune rings, `assets/props/orb.glb`), which is an objective and is lined
+  like a champion. **Ivy is the one exception to "no champion's hue"**: it is green, and so is Cairn. It is kept
+  darker and greyer than his moss (`IVY_TINT` in `render/Ivy.ts`), and it grows on walls and the fence, where nobody
+  stands, never on the floor a champion is read against.
 - **Lit tops are the lightest face.** From the game camera most of what shows is tops: a wall's cap is its light
   face, its sides step down into shadow. A dark top on a light floor reads as a hole.
 - **The floor is for gameplay.** Telegraphs, rifts, surfaces and shadows are drawn on it, so the paving stays
-  plain: tile seams as a soft ink line, a little paper grain, no pattern, no speckle. A rift's crack is the darkest
-  mark on it.
-- **The edge reads.** The wall is darker than the paving, so the edge of the arena is clear at a glance.
+  quiet. The plain slabs: tile seams as a soft ink line, a little paper grain, no pattern, no speckle. A painted
+  paving (a look's drawing of the whole floor from above, laid under the layout's surfaces and the dais): stones of
+  about a champion's size in ring courses, joints as a soft ink line, one narrow range of greyed values, greyed
+  further and darkened toward the wall when it is laid (`paintPaving` in `render/Floor.ts`), nothing on it brighter
+  or more saturated than a champion. A rift's crack is the darkest mark on the floor either way, and a rift's warning is sparks out of the crack, not a shape laid on the floor: where it burns is shown by the iron frame it runs in. A dark floor (the
+  Forge's slate) is lifted with a wash when it is laid (`pavingWash`): champions and their shadows are read against
+  the floor, so it stays a middle value in every arena, and the dais is its lightest part.
+- **The edge reads.** The wall is darker than the paving, so the edge of the arena is clear at a glance (on ice it
+  is the other way round: a wall under snow, lighter than the floor, with the dark of its stone and the chasm behind
+  it). A fence keeps that: its plinth is the dark band, the piers and their lit caps mark the line, and the iron is seen through.
+  Nothing on the wall is tall enough, from the game camera, to stand in front of a champion on the floor.
 - **The background recedes.** The stands across the chasm are cel-shaded but unlined and get darker with each tier.
 - **Damage is shown as wear**: worn parts darken toward the palette's dark tone (and wood sags), never by turning
   a champion's or a team colour.

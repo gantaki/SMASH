@@ -10,7 +10,7 @@ export const grakk: Champion = {
   role: "Warrior · melee",
   blurb: "Closes the gap with a leap, cuts you down with a thrown axe and doesn't let go: counters a hit, sends his hound after a runner. High health.",
   playable: true,
-  stats: { hp: 212, moveSpeed: 6.1, radius: 0.7, weight: 1.2 },
+  stats: { hp: 212, radius: 0.7 },
   color: GOLD,
   particles: ["#ffe073", "#d9730d"],
   companion: hound,
@@ -104,7 +104,7 @@ export const grakk: Champion = {
       kind: "cone",
       id: "grakk.shieldBash",
       name: "Shield Bash",
-      description: "A shield blow: {10 damage} and *Knockback* {3 m}. *Wall slam*: [stun] for {1 s} and {+10 damage}.",
+      description: "A shield blow: {10 damage} and *Knockback* {3 m}.",
       icon: "bash",
       cooldown: 8,
       castTime: 0.25,
@@ -112,7 +112,7 @@ export const grakk: Champion = {
       range: 3.1,
       halfAngleDeg: 40,
       // Back from the cut (ADR 0021) without the 0.5 s stun of its own: the Hound's pin and Counter's punish hold already.
-      onHit: { damage: 10, knockback: { distance: 3, duration: 0.18, slamStun: 1 } },
+      onHit: { damage: 10, knockback: { distance: 3, duration: 0.18 } },
       cratePush: 12,
       color: "#fff0b0",
       // Drawn in code alone: the shield hand filling, a wall of air over the cone, cracks on the wall a slam meets.
