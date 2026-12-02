@@ -30,6 +30,7 @@ for (let i = 0; i < ids.length; i++) {
     const times: number[] = [];
     const dmg = [0, 0, 0];
     let slams = 0;
+    let bumps = 0;
     let orbShoves = 0;
     let orbHits = 0;
     for (let m = 0; m < matches; m++) {
@@ -45,6 +46,8 @@ for (let i = 0; i < ids.length; i++) {
       dmg[1] += r.damage[flip ? 0 : 1];
       dmg[2] += r.damage[2];
       slams += r.slams;
+      // `?? 0`: a batch of an older commit, before bumps (ADR 0029), has none to count.
+      bumps += r.bumps ?? 0;
       orbShoves += r.events.orbShove ?? 0;
       orbHits += r.events.orbHit ?? 0;
     }
@@ -58,8 +61,9 @@ for (let i = 0; i < ids.length; i++) {
       "dmg/round A": Math.round(dmg[0] / rounds),
       "dmg/round B": Math.round(dmg[1] / rounds),
       "env dmg/round": Math.round(dmg[2] / rounds),
-      // The signature interaction: champions thrown into something solid.
+      // The signature interaction: champions thrown into something hard (a slam) or into wood (a bump, ADR 0029).
       "slams/round": (slams / rounds).toFixed(1),
+      "bumps/round": (bumps / rounds).toFixed(1),
       "orb shoves/round": (orbShoves / rounds).toFixed(1),
       "orb rams/round": (orbHits / rounds).toFixed(2),
       unfinished,

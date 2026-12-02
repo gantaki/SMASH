@@ -15,8 +15,10 @@ export interface MatchResult {
   damage: [number, number, number];
   /** Damage dealt by rifts and the zone alone is damage[2]; rounds that reached sudden death: */
   suddenDeathRounds: number;
-  /** Champions slammed into something solid by a shove, over the whole match. */
+  /** Champions slammed into something hard by a shove, over the whole match. */
   slams: number;
+  /** Champions bumped into something light (wood) by a shove, over the whole match (ADR 0029). */
+  bumps: number;
   ticks: number;
   events: Record<string, number>;
 }
@@ -43,7 +45,7 @@ export function runBotMatch(opts: BotMatchOptions): MatchResult {
     arena: opts.arena,
     players: opts.champions.map((champion, slot) => ({ champion, controller: "bot", difficulty: slot % 2 ? d1 : d0 })),
   });
-  const result: MatchResult = { winner: -1, score: [0, 0], roundTimes: [], damage: [0, 0, 0], suddenDeathRounds: 0, slams: 0, ticks: 0, events: {} };
+  const result: MatchResult = { winner: -1, score: [0, 0], roundTimes: [], damage: [0, 0, 0], suddenDeathRounds: 0, slams: 0, bumps: 0, ticks: 0, events: {} };
   const champion = new Set(state.units.filter((u) => u.kind === "champion").map((u) => u.id));
   const teamOf = new Map(state.units.map((u) => [u.id, u.team]));
   const maxTicks = Math.round((opts.maxSeconds ?? 900) / TICK_DT);
@@ -55,6 +57,7 @@ export function runBotMatch(opts: BotMatchOptions): MatchResult {
       if (e.t === "roundEnd") result.roundTimes.push(Math.max(roundTime, state.roundTime));
       if (e.t === "suddenDeath") result.suddenDeathRounds++;
       if (e.t === "slam" && champion.has(e.unit)) result.slams++;
+      if (e.t === "bump" && champion.has(e.unit)) result.bumps++;
       opts.onEvent?.(e, state);
     }
     result.ticks++;
