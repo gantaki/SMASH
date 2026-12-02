@@ -261,15 +261,17 @@ describe("the EX abilities", () => {
     expect(of(plain, "slam")).toHaveLength(0);
   });
 
-  it("Lune, Undertow: a body dragged back into something the wave cleared is slammed into it", () => {
-    // Along x = 5.3 the wave (r 0.5) clears the crate at (4, 0); a body (r 0.7) pulled back past it does not.
+  it("Lune, Undertow: a body dragged back into something the wave cleared is stopped against it", () => {
+    // Along x = 5.3 the wave (r 0.5) clears the crate at (4, 0); a body (r 0.7) pulled back past it does not. A
+    // crate is wood: a bump, not a slam.
     const s = scene("lune", "grakk");
     place(s.a, 5.3, -4);
     place(s.b, 5.3, 1.6);
     s.a.energy = cost;
     s.press(0, "secondary", 5.3, 1.6, true);
     const ev = s.run(1.2);
-    expect(of(ev, "slam").filter((e) => e.unit === s.b.id)).toHaveLength(1);
+    expect(of(ev, "bump").filter((e) => e.unit === s.b.id)).toHaveLength(1);
+    expect(of(ev, "slam")).toHaveLength(0);
     expect(s.b.z).toBeLessThan(1.6);
     expect(s.b.z).toBeGreaterThan(0);
   });

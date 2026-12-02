@@ -11,6 +11,7 @@ const CONTROLS: readonly { keys: readonly string[]; text: string }[] = [
   { keys: ["X"], text: `ultimate: the whole bar, ${rules.energy.max} energy` },
   { keys: ["Shift"], text: `held with a button that has an EX mark: its EX version, for ${rules.energy.exCost} energy` },
   { keys: ["C"], text: "cancel a wind-up; the cooldown is not spent" },
+  { keys: ["Tab"], text: "held: what every button does (with Shift: the EX versions); or rest the pointer on a button" },
   { keys: ["Esc", "P"], text: "pause" },
   { keys: ["Enter"], text: "chat: Shift+Enter for your team only, Tab switches the channel" },
   { keys: ["M"], text: "sound" },
@@ -103,9 +104,10 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
             at {surfaces.canal.flow} m/s. A wall and a stone guardian stand between each gate and the middle; the shards lie behind the walls.
           </li>
           <li>
-            Knocked back into a wall, an obstacle or a companion lying as cover, a fighter is slammed: stunned for{" "}
-            {rules.slam.stun} s and hurt for {rules.slam.damage}, more only where a kit is built on it (Quill's quills and Long Quill). Where you stand relative to the walls
-            matters as much as your health.
+            Knocked back into something hard (stone, concrete, the arena wall, a raised wall or a companion lying as cover), a fighter is slammed: stunned for{" "}
+            {rules.slam.stun} s and hurt for {rules.slam.damage}, more only where a kit is built on it (Quill's quills and Long Quill). Wood gives: knocked into a
+            barrier or a crate, a fighter is not stunned, only slowed for a moment and hurt for {rules.bump.damage}. Where you stand relative to the walls matters as
+            much as your health.
           </li>
           <li>
             Stone and concrete never break. Everything wooden does: a barrier is cover until it is chopped or shot down, crates can
