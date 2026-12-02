@@ -291,6 +291,11 @@ export class HostSession {
 export class GuestSession {
   state: MatchState;
   readonly guestSlot: number;
+  /**
+   * The events of the last stepLocal's predicted tick. Only what the guest's own presses answer at once is read from
+   * them (a refused press); everything else waits for the host's snapshot.
+   */
+  localEvents: SimEvent[] = [];
   private lastSnapTick = -1;
   private nextSeq = 1;
   private pendingInputs: NetInput[] = [];
@@ -350,13 +355,12 @@ export class GuestSession {
 
   /** Predicts one tick with the local input. Returns the input to send, or null while the match is held. */
   stepLocal(localInput: PlayerInput): NetInput | null {
+    this.localEvents = [];
     if (this.frozenAt >= 0) return null;
     const net = toNetInput(this.nextSeq++, localInput);
     this.pendingInputs.push(net);
     if (this.pendingInputs.length > MAX_PENDING_INPUTS) this.pendingInputs.shift();
-    if (this.state.phase !== "matchEnd") {
-      step(this.state, slotInputs(this.state, this.guestSlot, this.remoteInput(), localInput));
-    }
+    this.localEvents = this.state.phase !== "matchEnd" ? step(this.state, slotInputs(this.state, this.guestSlot, this.remoteInput(), localInput)) : [];
     return net;
   }
 

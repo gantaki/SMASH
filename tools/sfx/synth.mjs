@@ -1,5 +1,5 @@
 // Procedural sound synth for the musical cues: an overdriven power-chord "band" for the round start and win, soft
-// tones for the countdown and the loss, a body thump for the knockout, a quick rising chime for a full energy bar, two small bells for a shard picked up. AI generators are poor at tonal stingers, so
+// tones for the countdown and the loss, a body thump for the knockout, a quick rising chime for a full energy bar, two small bells for a shard picked up, a muted two-note "nope" for a refused press. AI generators are poor at tonal stingers, so
 // these are rendered from code: deterministic, license-free, easy to retune.
 //
 // Usage: node tools/sfx/synth.mjs [id ...]      (no ids = all)
@@ -325,6 +325,24 @@ const SOUNDS = {
       b.add(mul(tone(midi(n - 12), len, SOFT), env(len, { attack: 0.004, decay: decay * 0.8 })), at, 0.16);
     });
     room(b, { mix: 0.1, size: 0.5 });
+    return b;
+  },
+
+  /**
+   * A press refused (a button on cooldown, a short bar, a stun): a muted "nope" of two low notes falling a fourth,
+   * dull and short, so mashing a button that is not ready is heard without being louder than the fight.
+   */
+  denied() {
+    const b = new Buf(0.3);
+    [
+      [57, 0, 0.08],
+      [52, 0.07, 0.13],
+    ].forEach(([n, at, len], i) => {
+      const t = tone(midi(n), len, [[1, 1], [2, 0.4], [3, 0.22], [5, 0.08]], { glide: 0.97, glideTime: 0.04 });
+      biquad(t, "lp", 1500);
+      b.add(mul(t, env(len, { attack: 0.003, decay: i ? 0.06 : 0.035 })), at, 0.55);
+    });
+    room(b, { mix: 0.05, size: 0.3 });
     return b;
   },
 

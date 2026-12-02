@@ -8,7 +8,7 @@ export const dummy: Champion = {
   role: "Training target",
   blurb: "Stands still or walks from side to side. Heals back up.",
   playable: false,
-  stats: { hp: 300, moveSpeed: 4.2, radius: 0.7, weight: 1 },
+  stats: { hp: 300, radius: 0.7 },
   color: "#c9b28f",
   particles: ["#e6d5b8", "#7a5a3a"],
   bot: { style: "melee", keepRange: { min: 0, max: 0 } },

@@ -9,6 +9,7 @@ import {
   visibleTo,
   hasStatus,
   championOfSlot,
+  kitAbility,
   teamOfSlot,
   obstaclePenetration,
   arenaShape,
@@ -42,6 +43,7 @@ import { charactersLoaded, preloadCharacters } from "./characters.ts";
 import { World } from "./World.ts";
 import { ZOOM_CAM, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
 import { CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
+import { denialIcon, denialText } from "./denial.ts";
 
 const DEG = Math.PI / 180;
 /** The gameplay camera; how it follows, leans and kicks is `ViewFeel` (feel.ts). */
@@ -691,6 +693,22 @@ export class GameView {
     if (owner?.kind !== "champion") return SPARK;
     const c = this.champs.get(owner.id)?.champion;
     return c ? [rgb(c.particles[0]), rgb(c.particles[1])] : SPARK;
+  }
+
+  /**
+   * The viewer's presses that were refused (pressDenied), from the live fight only: the `denied` sound and the
+   * button's icon beside the champion's bar with the seconds left on it. Not part of handle(), which also replays the
+   * kill cam (whose refusals are history) and, online, the host's snapshots (the guest has its own, predicted).
+   */
+  denied(events: readonly SimEvent[], state: MatchState): void {
+    const me = championOfSlot(state, this.viewerSlot);
+    for (const e of events) {
+      if (e.t !== "pressDenied" || e.unit !== me.id) continue;
+      const a = kitAbility(me, e.slot, e.ex);
+      if (!a) continue;
+      this.sound("denied");
+      this.overlay.deny(me.id, denialIcon(a), denialText(e.reason, e.time));
+    }
   }
 
   handle(events: readonly SimEvent[], state: MatchState): void {

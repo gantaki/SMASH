@@ -325,19 +325,18 @@ export function knock(
   source: Unit | null,
   slamStun = 0,
   slamDamage = 0,
-  /** Carried rather than shoved (a charge): the distance is not divided by the target's weight. */
+  /** Carried rather than shoved (a charge): neither light, adrift nor the floor changes the distance. */
   carried = false,
-  /** The body travels no further than this, whatever its weight and the floor make of the distance (a tug that ends against its source). */
+  /** The body travels no further than this, whatever its light and the floor make of the distance (a tug that ends against its source). */
   limit = Infinity,
 ): void {
   if (!movable(t)) return;
   clearGroundDash(ctx, t);
-  const weight = t.kind === "champion" && !carried ? getChampion(t.champion).stats.weight : 1;
   // Ice carries a shove further, mud cuts it short (the surface where the shove starts). A carry keeps pace with
-  // the charge that carries it, so neither weight nor the floor changes it.
+  // the charge that carries it, so the floor does not change it.
   // Lune's light and adrift carry it further (rules.displacement), a charge's carry excepted.
   const lighter = carried ? 1 : displacementFactor(t);
-  const d = Math.min(carried ? distance : ((distance * ctx.state.tuning.knockback * lighter) / weight) * surfaceAt(ctx.state, t.x, t.z).knockback, limit);
+  const d = Math.min(carried ? distance : distance * ctx.state.tuning.knockback * lighter * surfaceAt(ctx.state, t.x, t.z).knockback, limit);
   t.forced = {
     vx: (nx * d) / duration,
     vz: (nz * d) / duration,
@@ -530,7 +529,7 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
       const sx = source.x - target.x;
       const sz = source.z - target.z;
       const sd = Math.hypot(sx, sz) || 1;
-      // Thrown, not shoved: it lands where the throw says whatever its weight and the floor (as a charge carries).
+      // Thrown, not shoved: it lands where the throw says whatever its light and the floor (as a charge carries).
       if (movable(target)) {
         knock(ctx, target, sx / sd, sz / sd, sd + k.over, k.duration, source, k.slamStun, k.slamDamage, true);
         if (target.forced) target.forced.through = source.id;

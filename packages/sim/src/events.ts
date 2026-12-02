@@ -14,6 +14,13 @@ export type ProjectileEndReason = "hit" | "blocked" | "swallowed" | "expired" | 
 
 export type TargetKind = "champion" | "companion" | "orb";
 
+/**
+ * Why a press was refused (abilities.ts pressDenial): the button is on cooldown (or its companion recovering), the
+ * energy is short, a status forbids it (stun, silence, disarm, ground), the drum is empty; "busy" never reaches an
+ * event: a press made during the champion's own action waits it out.
+ */
+export type DenyReason = "cooldown" | "energy" | "blocked" | "reload" | "busy";
+
 export type SimEvent =
   | { t: "phase"; phase: Phase; round: number }
   | { t: "countdown"; n: number }
@@ -21,6 +28,11 @@ export type SimEvent =
   | { t: "roundEnd"; winner: 0 | 1 | -1; score: [number, number] }
   | { t: "matchEnd"; winner: 0 | 1; score: [number, number] }
   | { t: "castStart"; unit: number; slot: AbilitySlot; abilityId: string }
+  /**
+   * A press that could not start and is dropped (there is no input buffer: a press on cooldown is not kept for
+   * later). `time`: seconds until the button is ready, where that is a cooldown or a recovering companion, else 0.
+   */
+  | { t: "pressDenied"; unit: number; slot: AbilitySlot; ex: boolean; reason: Exclude<DenyReason, "busy">; time: number }
   /** reason "cancelled": the player aborted it; "interrupted": stun, knockback, pull or death. */
   | { t: "castCancel"; unit: number; slot: AbilitySlot; abilityId: string; reason: "cancelled" | "interrupted" }
   | { t: "abilityFire"; unit: number; slot: AbilitySlot; abilityId: string; x: number; z: number; aimX: number; aimZ: number; empowered: boolean }

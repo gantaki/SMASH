@@ -173,11 +173,14 @@ export interface ChampionUnit extends UnitBase {
   mvx: number;
   mvz: number;
   /**
-   * Presses waiting to be used, in the order they were made, one per slot, each with the seconds it has left. The
-   * presses of one tick are all kept (two buttons can land in one frame, or in one host tick online); a later press
-   * replaces the lot. `ex`: made with the EX modifier held.
+   * Presses made during the champion's own action (a wind-up, a volley, a recovery, a dash...), in the order they were
+   * made, one per slot: each is tried once that action is over, and dropped if it cannot start then. Not an input
+   * buffer: a press that meets a cooldown, a stun or a short bar is dropped at once (pressDenied), unless the cooldown
+   * has no more than `grace` seconds left (rules.pressGrace, run down while it waits for one). The presses of one tick
+   * are all kept (two buttons can land in one frame, or in one host tick online); a later press replaces the lot.
+   * `ex`: made with the EX modifier held.
    */
-  buffer: { slot: AbilitySlot; time: number; ex: boolean }[];
+  buffer: { slot: AbilitySlot; ex: boolean; grace: number }[];
   cast: CastState | null;
   /** Seconds before another ability can start. */
   recovery: number;
