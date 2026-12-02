@@ -1,0 +1,166 @@
+// What a shoved body gets from what it runs into (GAME_DESIGN §2.3, ADR 0029): a slam against what is hard, a bump
+// against what is light (wood), a bounce off a bumper. The table is OBSTACLE_IMPACT; the rules are rules.slam and
+// rules.bump.
+import { describe, expect, it } from "vitest";
+import { OBSTACLE_IMPACT, quill, rules } from "@smash/content";
+import { TICK_DT, championOfTeam, createMatch, createRng, emptyInput, shoveOutcome, step, wallBehind, type ChampionUnit, type MatchState, type Obstacle, type SimEvent } from "./index.ts";
+import { knock } from "./combat.ts";
+import type { Ctx } from "./context.ts";
+import { addBarbs, barbStacks, currentSlow, statusOf } from "./status.ts";
+
+interface Scene {
+  state: MatchState;
+  ctx: Ctx;
+  a: ChampionUnit;
+  b: ChampionUnit;
+  run(seconds: number): SimEvent[];
+}
+
+/** `champ` (team 0) against a Grakk (team 1) on the classic arena, past the countdown, neither doing anything. */
+function scene(champ = "grakk"): Scene {
+  const state = createMatch({
+    seed: 5,
+    mode: "duel",
+    arena: "classic",
+    players: [
+      { champion: champ, controller: "human" },
+      { champion: "grakk", controller: "human" },
+    ],
+  });
+  for (const u of state.units) if (u.kind === "companion") u.respawn = 1e9;
+  const inputs = [emptyInput(), emptyInput()];
+  const s: Scene = {
+    state,
+    ctx: { state, events: [], rng: createRng(1), dt: TICK_DT },
+    a: championOfTeam(state, 0),
+    b: championOfTeam(state, 1),
+    run(seconds) {
+      const out: SimEvent[] = [];
+      for (let i = 0, n = Math.round(seconds / TICK_DT); i < n; i++) out.push(...step(state, inputs));
+      return out;
+    },
+  };
+  s.run(rules.countdown + TICK_DT);
+  expect(state.phase).toBe("fight");
+  return s;
+}
+
+const place = (u: ChampionUnit, x: number, z: number) => {
+  u.x = x;
+  u.z = z;
+  u.mvx = u.mvz = 0;
+};
+
+const of = <T extends SimEvent["t"]>(ev: SimEvent[], t: T) => ev.filter((e): e is Extract<SimEvent, { t: T }> => e.t === t);
+
+/** The wooden barrier in front of team 0's spawn: long side along x, at (0, 6.5). */
+const barrier = (s: Scene): Obstacle => s.state.obstacles.find((o) => o.kind === "wood" && o.z > 0)!;
+const concrete = (s: Scene): Obstacle => s.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0)!;
+
+describe("what a body is shoved into", () => {
+  it("is decided by what it is made of: stone and concrete slam, wood bumps, a bumper bounces", () => {
+    expect(OBSTACLE_IMPACT.concrete).toBe("slam");
+    expect(OBSTACLE_IMPACT.stone).toBe("slam");
+    expect(OBSTACLE_IMPACT.spikes).toBe("slam");
+    expect(OBSTACLE_IMPACT.wall).toBe("slam");
+    expect(OBSTACLE_IMPACT.wood).toBe("bump");
+    expect(OBSTACLE_IMPACT.crate).toBe("bump");
+    expect(OBSTACLE_IMPACT.bumper).toBe("bounce");
+  });
+
+  it("wood: the body stops against it, takes the bump's damage and a fading slow, and is not stunned", () => {
+    const s = scene();
+    const wood = barrier(s);
+    place(s.a, 0, 0);
+    place(s.b, wood.x, wood.z - 1.5);
+    knock(s.ctx, s.b, 0, 1, 3, 0.2, s.a);
+    const ev = s.run(0.25);
+    expect(of(ev, "bump")).toEqual([expect.objectContaining({ unit: s.b.id, obstacle: wood.id })]);
+    expect(of(ev, "slam")).toHaveLength(0);
+    expect(s.b.forced).toBeNull();
+    // Stopped against the barrier's face, not past it.
+    expect(s.b.z).toBeCloseTo(wood.z - wood.halfDepth - s.b.radius, 1);
+    expect(statusOf(s.b, "stun")).toBeUndefined();
+    expect(s.b.hp).toBe(s.b.maxHp - rules.bump.damage);
+    // The slow is the rule's, and it fades: weaker a moment later, gone when its time is up.
+    const spec = rules.bump.status.find((x) => x.id === "slow")!;
+    expect(spec.fading).toBe(true);
+    expect(statusOf(s.b, "slow")?.total).toBeCloseTo(spec.duration);
+    const early = currentSlow(s.b);
+    expect(early).toBeGreaterThan(0);
+    expect(early).toBeLessThanOrEqual(spec.amount!);
+    s.run(spec.duration / 2);
+    expect(currentSlow(s.b)).toBeLessThan(early);
+    s.run(spec.duration);
+    expect(currentSlow(s.b)).toBe(0);
+    // The barrier takes the body's blow, as it does from a slam.
+    expect(wood.hp).toBe(wood.maxHp - rules.impact.structureDamage);
+  });
+
+  it("concrete: the same shove is a slam, the stun and the damage of rules.slam", () => {
+    const s = scene();
+    const wall = concrete(s);
+    place(s.a, wall.x - 6, 0);
+    place(s.b, wall.x - 2, 0);
+    knock(s.ctx, s.b, 1, 0, 3, 0.2, s.a);
+    const ev = s.run(0.25);
+    expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
+    expect(of(ev, "bump")).toHaveLength(0);
+    expect(statusOf(s.b, "stun")?.total).toBeCloseTo(rules.slam.stun);
+    expect(s.b.hp).toBe(s.b.maxHp - rules.slam.damage);
+  });
+
+  it("a crate: a bump, and the crate is sent off the way the body was going, credited to the shover", () => {
+    const s = scene();
+    const crate = s.state.obstacles.find((o) => o.kind === "crate" && o.x === 4 && o.z === 0)!;
+    place(s.a, 4, -6);
+    place(s.b, 4, -2.2);
+    knock(s.ctx, s.b, 0, 1, 3, 0.2, s.a);
+    const ev = s.run(0.25);
+    expect(of(ev, "bump").map((e) => e.obstacle)).toEqual([crate.id]);
+    expect(statusOf(s.b, "stun")).toBeUndefined();
+    expect(crate.z).toBeGreaterThan(0);
+    expect(crate.pusher).toBe(s.a.id);
+    expect(crate.hp).toBe(crate.maxHp - rules.impact.structureDamage);
+  });
+
+  it("an ability's own slam numbers and Quill's quills are for a slam only: a bump leaves the quills in", () => {
+    const s = scene("quill");
+    const wood = barrier(s);
+    place(s.a, wood.x, wood.z - 6);
+    place(s.b, wood.x, wood.z - 1.5);
+    addBarbs(s.ctx, s.b, 3, s.a);
+    expect(barbStacks(s.b, s.a.id)).toBe(3);
+    // The Long Quill's shove, which nails into what is hard.
+    const longQuill = quill.abilities.secondary!;
+    const kb = longQuill.kind === "projectile" ? longQuill.onHit.knockback! : null;
+    expect(kb?.slamStun).toBeGreaterThan(rules.slam.stun);
+    knock(s.ctx, s.b, 0, 1, kb!.distance, kb!.duration, s.a, kb!.slamStun, kb!.slamDamage);
+    const ev = s.run(0.4);
+    expect(of(ev, "bump")).toHaveLength(1);
+    expect(statusOf(s.b, "stun")).toBeUndefined();
+    expect(s.b.hp).toBe(s.b.maxHp - rules.bump.damage);
+    expect(barbStacks(s.b, s.a.id)).toBe(3);
+  });
+
+  it("the forecast bots go by says a bump, not a slam, and is what happens", () => {
+    const s = scene();
+    const wood = barrier(s);
+    place(s.b, wood.x, wood.z - 1.5);
+    const out = shoveOutcome(s.state, s.b, 0, 1, 3);
+    expect(out.impact).toBe("bump");
+    expect(out.slam).toBe(false);
+    // Nothing hard behind the body: a bot does not count wood as a wall to shove into.
+    expect(wallBehind(s.state, { x: wood.x, z: wood.z - 4 }, s.b, 3)).toBe(false);
+    const wall = concrete(s);
+    place(s.b, wall.x - 2, 0);
+    expect(wallBehind(s.state, { x: wall.x - 5, z: 0 }, s.b, 2)).toBe(true);
+    expect(shoveOutcome(s.state, s.b, 1, 0, 3).impact).toBe("slam");
+
+    place(s.b, wood.x, wood.z - 1.5);
+    knock(s.ctx, s.b, 0, 1, 3, 0.2, s.a);
+    s.run(0.25);
+    expect(s.b.x).toBeCloseTo(out.x, 1);
+    expect(s.b.z).toBeCloseTo(out.z, 1);
+  });
+});

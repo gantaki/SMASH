@@ -411,8 +411,10 @@ describe("Bots and sleep", () => {
   it("Hush's bot hangs its lantern, feeds it and heals with it in a whole match", () => {
     let fed = 0;
     let healed = 0;
-    for (const foe of ["pyra", "cairn"]) {
-      const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "hush", controller: "bot" }, { champion: foe, controller: "bot" }] });
+    // Feeding is a choice the bot makes now and then, not every match: a few matches, so that one seed's chances (a
+    // shove that lands somewhere else) do not decide the test.
+    for (const seed of [1, 2, 3]) for (const foe of ["pyra", "cairn"]) {
+      const state = createMatch({ seed, mode: "duel", players: [{ champion: "hush", controller: "bot" }, { champion: foe, controller: "bot" }] });
       const me = championOfTeam(state, 0);
       for (let t = 0; t < 60 / TICK_DT && state.phase !== "matchEnd"; t++) {
         for (const e of step(state, [null, null])) {

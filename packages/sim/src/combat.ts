@@ -1,12 +1,12 @@
-// Damage, status effects, forced movement and slams. Every hit in the game goes through hurt().
+// Damage, status effects, forced movement, slams and bumps. Every hit in the game goes through hurt().
 
-import { arena, getChampion, rules, type OnHit } from "@smash/content";
+import { OBSTACLE_IMPACT, arena, getChampion, rules, type OnHit } from "@smash/content";
 import type { Ctx } from "./context.ts";
 import { spikedWall, wallPenetration } from "./floor.ts";
 import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { sicCompanion, spillCompanion } from "./companions.ts";
-import { abilityOf, championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
+import { abilityOf, championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Forced, type Obstacle, type Unit } from "./state.ts";
 import {
   addBarbs,
   addStacks,
@@ -314,7 +314,11 @@ export function stun(ctx: Ctx, t: Unit, duration: number, source: Unit | null = 
   applyStatus(ctx, t, { id: "stun", duration }, { source });
 }
 
-/** Knockback along (nx, nz). Hitting an obstacle, a companion lying as cover or the arena wall on the way is a slam. */
+/**
+ * Knockback along (nx, nz). What it runs into on the way decides the end (OBSTACLE_IMPACT): something hard (stone,
+ * concrete, a raised wall, a companion lying as cover, the arena wall) is a slam, something light (wood) a bump, a
+ * bumper throws it back.
+ */
 export function knock(
   ctx: Ctx,
   t: Unit,
@@ -379,7 +383,9 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       if (!pen) continue;
       t.x += pen.nx * pen.depth;
       t.z += pen.nz * pen.depth;
-      if (o.kind === "bumper") bounceOffBumper(ctx, t, pen.nx, pen.nz, o);
+      const impact = OBSTACLE_IMPACT[o.kind];
+      if (impact === "bounce") bounceOffBumper(ctx, t, pen.nx, pen.nz, o);
+      else if (impact === "bump") bump(ctx, t, pen.nx, pen.nz, o);
       else slam(ctx, t, pen.nx, pen.nz, o);
       return;
     }
@@ -399,7 +405,7 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       // takes the blow as a wall does.
       const owner = championById(ctx.state, u.owner);
       const spilled = !!owner && f.source >= 0 && source?.team === owner.team && spillCompanion(ctx, owner);
-      if (!spilled) hurt(ctx, u, rules.slam.structureDamage, source, { dot: true, blow: true });
+      if (!spilled) hurt(ctx, u, rules.impact.structureDamage, source, { dot: true, blow: true });
       // A curled-up hoglet is a spiked wall.
       slam(ctx, t, nx, nz, null, companionDefOf(ctx, u)?.spiked ? rules.spikes.slamDamage : 0);
       return;
@@ -445,21 +451,49 @@ const companionDefOf = (ctx: Ctx, c: CompanionUnit) => {
   return owner ? getChampion(owner.champion).companion : undefined;
 };
 
-/** `obstacle`: what the body was thrown into, or null for the arena wall or a companion. `spiked`: extra damage of what it hit. */
-function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | null, spiked = 0): void {
+/**
+ * What a shoved body does to the obstacle it runs into, slam or bump (rules.impact): it hurts it if it can break (a
+ * crate, a wooden barrier, a raised wall), and sends a crate off the way the body was going, credited to the shover.
+ */
+function strikeObstacle(ctx: Ctx, o: Obstacle, nx: number, nz: number, f: Forced, source: Unit | null): void {
+  damageObstacle(ctx, o, rules.impact.structureDamage);
+  if (o.kind !== "crate") return;
+  o.vx -= nx * rules.impact.crateImpulse;
+  o.vz -= nz * rules.impact.crateImpulse;
+  o.pusher = f.source;
+  o.pusherTeam = source ? source.team : -1;
+}
+
+/** Ends a shove that ran into something: the body stops dead. Returns the shove and whoever it is credited to. */
+function stopShove(ctx: Ctx, t: Unit): { f: Forced; source: Unit | null } {
   const f = t.forced!;
   t.forced = null;
-  const source = f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null;
+  return { f, source: f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null };
+}
+
+/**
+ * Shoved into something light (OBSTACLE_IMPACT "bump": wood): the body stops against it, stumbles (rules.bump: a
+ * fading slow and a little damage) and is not stunned. One rule for every shove: an ability's own slam numbers, the
+ * thrower's quills and a Colosseum are for a slam.
+ */
+function bump(ctx: Ctx, t: Unit, nx: number, nz: number, o: Obstacle): void {
+  const { f, source } = stopShove(ctx, t);
+  strikeObstacle(ctx, o, nx, nz, f, source);
+  ctx.events.push({ t: "bump", unit: t.id, obstacle: o.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius });
+  applyStatuses(ctx, t, rules.bump.status, { source });
+  hurt(ctx, t, rules.bump.damage, source, { dot: true, blow: true });
+}
+
+/**
+ * Shoved into something hard (OBSTACLE_IMPACT "slam"). `obstacle`: what the body was thrown into, or null for the
+ * arena wall or a companion. `spiked`: extra damage of what it hit.
+ */
+function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | null, spiked = 0): void {
+  const { f, source } = stopShove(ctx, t);
   // The thrower's quills stuck in the body are driven in: a harder slam, a longer stun.
   const barbs = barbsDriven(ctx, t, f.source);
-  // The body hurts what it is thrown into, if that can break (a crate, a raised wall).
-  if (obstacle) damageObstacle(ctx, obstacle, rules.slam.structureDamage);
-  if (obstacle?.kind === "crate") {
-    obstacle.vx -= nx * rules.slam.crateImpulse;
-    obstacle.vz -= nz * rules.slam.crateImpulse;
-    obstacle.pusher = f.source;
-    obstacle.pusherTeam = source ? source.team : -1;
-  }
+  // The body hurts what it is thrown into, if that can break (a raised wall).
+  if (obstacle) strikeObstacle(ctx, obstacle, nx, nz, f, source);
   ctx.events.push({ t: "slam", unit: t.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius, stacks: barbs.stacks });
   stun(ctx, t, (f.slamStun + barbs.stun) * ctx.state.tuning.slamStun, source);
   // Inside a Colosseum the wall hits back harder.

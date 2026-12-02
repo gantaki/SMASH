@@ -33,7 +33,7 @@ export interface OnHit {
   /** Drags the target toward the source, stopping `stopDistance` away. */
   pull?: { stopDistance: number; duration: number };
   /**
-   * Pushes the target away. Hitting an obstacle or the arena wall on the way is a slam (see rules.slam).
+   * Pushes the target away. Hitting something hard on the way is a slam (rules.slam), something light a bump (rules.bump): OBSTACLE_IMPACT.
    * `toward`: the shove is turned round, back the way the blow came (toward its source, and no further than up
    * against it): a tug. Anything solid on the way is a slam all the same.
    */
@@ -849,6 +849,19 @@ export interface Vec2Data {
  * wooden barriers have health and are gone for the rest of the round when it runs out. So does a wall raised by an
  * ability.
  */
+/**
+ * Every kind of obstacle on the field: those a layout places (ObstacleDef), plus "wall" (raised by an ability) and
+ * "furrow" (cut by a fault line).
+ */
+export type ObstacleKind = ObstacleDef["kind"] | "wall" | "furrow";
+
+/**
+ * What a body shoved into something gets (GAME_DESIGN §2.3), decided by what it is made of: `slam` against what is
+ * hard (rules.slam: a stun), `bump` against what is light (rules.bump: a slow, no stun), `bounce` off a bumper
+ * (rules.bumper). The answer for every kind is OBSTACLE_IMPACT.
+ */
+export type Impact = "slam" | "bump" | "bounce";
+
 export type ObstacleDef =
   /** Pillar. Blocks movement, projectiles and sight. */
   | { kind: "stone"; x: number; z: number; radius: number }
@@ -1115,10 +1128,21 @@ export interface MatchRules {
    */
   shards: { radius: number; firstAt: number; respawn: number; health: number; energy: number };
   /**
-   * Knockback into an obstacle or the arena wall. Abilities can add to stun and damage.
-   * `structureDamage` is what a crate, a raised wall or a companion lying as cover takes from the body thrown into it.
+   * A shove into something hard (OBSTACLE_IMPACT "slam": stone, concrete, spikes, a raised wall, a companion lying as
+   * cover, the arena wall): a stun and damage. Abilities can add to both (Knockback.slamStun, slamDamage).
    */
-  slam: { stun: number; damage: number; structureDamage: number; crateImpulse: number };
+  slam: { stun: number; damage: number };
+  /**
+   * A shove into something light (OBSTACLE_IMPACT "bump": wood, crates, barrels): the body stops against it, takes
+   * `damage` and `status` (a fading slow), and no stun. One number for every shove: an ability's own slam numbers and
+   * Quill's quills are for a slam only.
+   */
+  bump: { damage: number; status: readonly StatusSpec[] };
+  /**
+   * What a body thrown into something does to it, slam or bump: `structureDamage` to what can be broken (a crate, a
+   * wooden barrier, a raised wall, a companion lying as cover), and a crate is sent off at `crateImpulse` m/s.
+   */
+  impact: { structureDamage: number; crateImpulse: number };
   /**
    * How much further than its distance forced movement carries a unit: every stack of `light` (OnHit.light) adds
    * `lightPerStack` of the distance, and what changes `displacement` (`adrift`) multiplies on top; together never more

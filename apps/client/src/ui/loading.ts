@@ -66,7 +66,8 @@ export function loadingProgress(elapsedS: number, loaded: number, total: number)
 export function loadingTips(): string[] {
   const e = rules.energy;
   return [
-    `Tip: knock a foe into a wall and they are [stun] for {${rules.slam.stun} s} and take {${rules.slam.damage} damage}.`,
+    `Tip: knock a foe into stone and they are [stun] for {${rules.slam.stun} s} and take {${rules.slam.damage} damage}.`,
+    `Tip: wood gives. A foe knocked into it is not stunned, only [slow], and takes {${rules.bump.damage} damage}.`,
     "Tip: every attack shows its wind-up on the ground. Step out of it.",
     `Tip: stand on the stone dais alone and your team charges {${e.center.perSecond} energy} a second.`,
     `Tip: hold Shift with a button that has an EX mark to play its EX version for {${e.exCost} energy}.`,

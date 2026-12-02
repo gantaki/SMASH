@@ -1,4 +1,4 @@
-import type { ArenaConfig, MatchRules, Tuning } from "./types.ts";
+import type { ArenaConfig, Impact, MatchRules, ObstacleKind, Tuning } from "./types.ts";
 
 export const arena: ArenaConfig = {
   radius: 18,
@@ -77,7 +77,11 @@ export const rules: MatchRules = {
   energy: { max: 100, start: 25, commandCost: 25, exCost: 25, perDamage: 0.55, perCompanionDamage: 0.3, center: { perSecond: 3 } },
   healCap: { margin: 40 },
   shards: { radius: 0.55, firstAt: 10, respawn: 20, health: 10, energy: 10 },
-  slam: { stun: 0.6, damage: 10, structureDamage: 20, crateImpulse: 4 },
+  slam: { stun: 0.6, damage: 10 },
+  // Wood gives: a body thrown into a barrier or a crate stumbles off it instead of being stunned. Half a slam's damage,
+  // and a slow that is gone by the time a slam's stun would be: enough to land the next shot, not to chain a combo.
+  bump: { damage: 5, status: [{ id: "slow", amount: 0.6, duration: 0.6, fading: true }] },
+  impact: { structureDamage: 20, crateImpulse: 4 },
   // Lune's light (+15% of a shove's distance a stack) and adrift (+50%): together never more than half as far again.
   // 10% a stack since Lune's light went up to 5 stacks (15% at 3): five reach the cap, none is wasted.
   displacement: { lightPerStack: 0.1, cap: 1.5 },
@@ -134,6 +138,22 @@ export const rules: MatchRules = {
     tickInterval: 0.3,
     status: [{ id: "slow", duration: 0.6, amount: 0.3 }],
   },
+};
+
+/**
+ * What a body shoved into each kind of obstacle gets (Impact, GAME_DESIGN §2.3): stone and concrete are hard and
+ * slam, wood is light and bumps, a bumper bounces. A new obstacle is one more row: a bench would bump, a statue slam.
+ * The arena wall and a companion lying as cover slam; they are not obstacles.
+ */
+export const OBSTACLE_IMPACT: Readonly<Record<ObstacleKind, Impact>> = {
+  stone: "slam",
+  concrete: "slam",
+  spikes: "slam",
+  wall: "slam",
+  furrow: "slam",
+  wood: "bump",
+  crate: "bump",
+  bumper: "bounce",
 };
 
 export const defaultTuning: Tuning = {

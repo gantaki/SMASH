@@ -1,6 +1,6 @@
 // Collision queries against obstacles, the orb and the arena wall.
 
-import { arena } from "@smash/content";
+import { OBSTACLE_IMPACT, arena } from "@smash/content";
 import { clamp, type Vec2 } from "./math.ts";
 import { wallPenetration } from "./floor.ts";
 import type { MatchState, Obstacle } from "./state.ts";
@@ -163,7 +163,10 @@ export function polylineDistance(points: readonly Vec2[], x: number, z: number):
   return best;
 }
 
-/** True if a target knocked away from `from` by `dist` would hit an obstacle, cover companion, or the arena wall. */
+/**
+ * True if a target knocked away from `from` by `dist` would be slammed: into something hard (OBSTACLE_IMPACT "slam"),
+ * a cover companion, or the arena wall. Wood (a bump) and a bumper do not count.
+ */
 export function wallBehind(state: MatchState, from: Vec2, target: Vec2, dist: number): boolean {
   const dx = target.x - from.x;
   const dz = target.z - from.z;
@@ -171,7 +174,7 @@ export function wallBehind(state: MatchState, from: Vec2, target: Vec2, dist: nu
   const px = target.x + (dx / d) * dist;
   const pz = target.z + (dz / d) * dist;
   if (wallPenetration(state, px, pz, 1.2)) return true;
-  if (state.obstacles.some((o) => o.alive && obstacleDistance(o, px, pz) < 0.8)) return true;
+  if (state.obstacles.some((o) => o.alive && OBSTACLE_IMPACT[o.kind] === "slam" && obstacleDistance(o, px, pz) < 0.8)) return true;
   return state.units.some(
     (u) => u.kind === "companion" && !u.dead && u.mode === "cover" && pointSegmentDistance(u.x, u.z, target.x, target.z, px, pz) < u.radius + 0.8,
   );

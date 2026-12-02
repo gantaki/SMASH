@@ -1417,6 +1417,14 @@ export class GameView {
             overlay.floatText(e.x, 3.6, e.z, `quills ×${e.stacks}`, "#e455c8", true);
           }
           break;
+        case "bump":
+          // Wood gives (rules.bump): a smaller blow than a slam, no stun and no "Wall slam!". The obstacle's own
+          // splinters and knock come with its obstacleHit; the SLOW tag over the health bar says the rest.
+          p.emit(e.x, 0.9, e.z, { n: 16, spd: 3, up: 0.7, col: WOOD[0], col2: WOOD[1], life: 0.45, size: 0.4, drag: 3, grav: 5, jit: 0.4 });
+          fx.wave(e.x, e.z, 1.1, 0xc89050, 0.22, true);
+          this.shakeAt(e.x, e.z, 0.18);
+          this.sound("heavy_hit", e.x, e.z, 0.6);
+          break;
         case "blink": {
           const u = unit(e.unit);
           const col = this.palette(u, state);
