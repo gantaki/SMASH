@@ -185,7 +185,8 @@ export class Ebb implements Part {
           aim(w.current, this.v, this.w, Math.max(0.1, L - 0.5), -after * CURRENT.run, c.time);
           set(w.current, "uFade", after < CURRENT.dur / 2 ? 1 : 1 - (after - CURRENT.dur / 2) / (CURRENT.dur / 2));
           if (dt > 0 && after < 0.3 && count(120, dt)) this.kit.particles.emit(tp.x + rand(-0.4, 0.4), rand(0.2, 0.8), tp.z, { spd: 9, dx: this.w.x, dz: this.w.z, cone: 0.08, col: WHITE, col2: P0, life: 0.35, size: 0.17, drag: 1 });
-          w.current.visible = !c.hidden.has(t.id);
+          // Both ends seen: from the body alone it would point at her through the fog.
+          w.current.visible = !c.hidden.has(t.id) && !c.hidden.has(o.id);
         } else w.current.visible = false;
       }
       if (!w.alive && after > hold + AFTER.fade) this.drop(id, w);

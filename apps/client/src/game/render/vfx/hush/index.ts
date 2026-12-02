@@ -178,7 +178,8 @@ class HushFx implements ChampionFx {
         const owner = g ? unit(g.owner) : undefined;
         const l = owner ? this.lookOfUnit(state, owner.id) : undefined;
         if (!l) break;
-        const from = owner ? c.pos(owner) : { x: e.x, z: e.z };
+        // The seed flies from her only where she is seen (by the state now); out of the fog it starts where it lands.
+        const from = owner && c.seen(owner.id, owner.x, owner.z) ? c.pos(owner) : { x: e.x, z: e.z };
         this.lullaby.spawn(e.id, e.x, e.z, e.radius, g?.delay ?? (a?.kind === "groundAoe" ? a.delay : 1), from.x, from.z, l.p);
         break;
       }

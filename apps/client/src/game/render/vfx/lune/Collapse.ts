@@ -61,7 +61,9 @@ export class Collapse implements Part {
     } else if (e.t === "groundSpawn" && codeOf(e.abilityId) === CODE) {
       const g = c.state.grounds.find((x) => x.id === e.id);
       const o = g ? unitOf(c.state, g.owner) : undefined;
-      if (o) {
+      // The beam from her hand only where she is seen (by the state now): it would point at her through the fog. The
+      // warning on the ground shows either way.
+      if (o && c.seen(o.id, o.x, o.z)) {
         const p = c.pos(o);
         const d = Math.hypot(e.x - p.x, e.z - p.z) || 1;
         const h = hand(p.x, p.z, (e.x - p.x) / d, (e.z - p.z) / d, 1.4);
