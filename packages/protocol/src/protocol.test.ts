@@ -65,6 +65,13 @@ describe("protocol", () => {
     }
   });
 
+  it("carries the keys held (a charge's distance), keeping only real slots, once each", () => {
+    const net = sanitizeNetInput({ seq: 1, held: ["mobility", "nope", "mobility", 3, "companion"] });
+    expect(net?.held).toEqual(["mobility", "companion"]);
+    // An older client sends none: nothing is held.
+    expect(sanitizeNetInput({ seq: 2 })?.held).toEqual([]);
+  });
+
   it("sanitizes NetInput and rejects malformed payloads", () => {
     expect(sanitizeNetInput(null)).toBeNull();
     expect(sanitizeNetInput({ seq: 0 })).toBeNull();

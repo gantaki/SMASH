@@ -72,6 +72,9 @@ const onHits = (a: Ability): OnHit[] => {
 };
 
 /** A slot's ability and, when it has one, its EX version: every rule about an ability holds for both. */
+/** A companion command's cooldown, in seconds (design guide, §3): the summon is a quarter of the bar and stays out. */
+const COMMAND_COOLDOWN = { min: 10, max: 15 };
+
 const versions = (a: Ability): Ability[] => (a.ex ? [a, a.ex] : [a]);
 
 describe("champion content", () => {
@@ -143,9 +146,11 @@ describe("champion content", () => {
             expect(a.energyCost).toBe(rules.energy.max);
             expect(a.cooldown).toBe(0);
           } else if (slot === "companion") {
-            // A command costs a quarter of the bar and still has a cooldown.
+            // A command costs a quarter of the bar, and its companion stays out for seconds after it: a cooldown of
+            // 10 to 15 s (design guide, §3).
             expect(a.energyCost).toBe(rules.energy.commandCost);
-            expect(a.cooldown).toBeGreaterThan(0);
+            expect(a.cooldown, a.id).toBeGreaterThanOrEqual(COMMAND_COOLDOWN.min);
+            expect(a.cooldown, a.id).toBeLessThanOrEqual(COMMAND_COOLDOWN.max);
           } else {
             expect(a.energyCost).toBeUndefined();
             expect(a.cooldown).toBeGreaterThan(0);
@@ -263,7 +268,8 @@ describe("champion content", () => {
 
       it("announces every shove: a wind-up, or a short shove from the defensive slot", () => {
         // A shove that comes with no warning is allowed only on Q, the defensive answer, and only a short one.
-        const UNANNOUNCED_SHOVE = 3;
+        // 3.5 since Lune's Repulse went to 3.5 m (2 December 2026, the owner's number; it was 3).
+        const UNANNOUNCED_SHOVE = 3.5;
         /** The shortest wind-up a shove is announced with anywhere else in the game (a charge). */
         const REACTION_TO_SHOVE = 0.2;
         for (const [slot, a] of ABILITY_SLOTS.flatMap((s) => versions(c.abilities[s]!).map((v) => [s, v] as const))) {
@@ -364,7 +370,8 @@ describe("the wall slam is one rule (§2.3)", () => {
 
 describe("ability descriptions (rich.ts)", () => {
   // A description may also name a rule its ability runs into: the default wall slam, a spiked companion.
-  const shared = numbersIn([rules.slam, rules.spikes]);
+  // (The rules a description quotes: the slam's, the spikes', the share light adds to a shove.)
+  const shared = numbersIn([rules.slam, rules.spikes, rules.displacement]);
   for (const c of championList) {
     const own = numbersIn(c, new Set(shared));
     for (const a of Object.values(c.abilities).flatMap((b) => (b ? versions(b) : []))) {

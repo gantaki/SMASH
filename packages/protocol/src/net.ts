@@ -26,6 +26,8 @@ export interface NetInput {
   cancel: boolean;
   /** Those of `press` made with the EX modifier held: they ask for the EX versions. */
   ex: AbilitySlot[];
+  /** Slots whose key is down (a charge's distance: ChargeSpec). Left out by an older client: nothing held. */
+  held: AbilitySlot[];
 }
 
 export interface NetSnapshot<TState = unknown, TEvent = unknown> {
@@ -115,6 +117,9 @@ export function sanitizeNetInput(raw: unknown): NetInput | null {
   const ex: AbilitySlot[] = [];
   if (Array.isArray(r.ex)) for (const s of r.ex) if (typeof s === "string" && press.includes(s as AbilitySlot) && !ex.includes(s as AbilitySlot)) ex.push(s as AbilitySlot);
 
+  const held: AbilitySlot[] = [];
+  if (Array.isArray(r.held)) for (const s of r.held) if (typeof s === "string" && VALID_SLOTS.has(s) && !held.includes(s as AbilitySlot)) held.push(s as AbilitySlot);
+
   return {
     seq,
     moveX,
@@ -125,5 +130,6 @@ export function sanitizeNetInput(raw: unknown): NetInput | null {
     holdPrimary: r.holdPrimary === true,
     cancel: r.cancel === true,
     ex,
+    held,
   };
 }

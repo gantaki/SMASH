@@ -7,7 +7,7 @@ export * from "./tick.ts";
 export * from "./events.ts";
 export * from "./state.ts";
 export { step, trainingCommand, type TrainingCommand } from "./match.ts";
-export { canAct, coneOnHit, companionPushOf, isReady } from "./abilities.ts";
+export { canAct, castChargeShare, castProgress, chargedLength, coneOnHit, companionPushOf, isReady } from "./abilities.ts";
 export {
   abilityBlocked,
   abilityBlocker,

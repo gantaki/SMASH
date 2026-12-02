@@ -990,7 +990,9 @@ export class ChampionView {
             this.stanceClip = a.id;
           } else if (action === held && this.stanceClip !== a.id) this.playClip(a, timed && action === timed ? timed.time : CLIP_MIN, true);
         } else {
-          const duration = u.cast ? u.cast.total / (entry.strike ?? CLIP_STRIKE) : u.leap ? u.leap.duration : "duration" in a ? a.duration : CLIP_INSTANT;
+          // A charge held to go further can wind up for as long as its full charge: the clip is fitted to the longer.
+          const windUp = u.cast ? Math.max(u.cast.total, a.kind === "dash" && a.charge ? a.charge.time : 0) : 0;
+          const duration = u.cast ? windUp / (entry.strike ?? CLIP_STRIKE) : u.leap ? u.leap.duration : "duration" in a ? a.duration : CLIP_INSTANT;
           this.playClip(a, duration);
           this.clipFor = a.id;
         }
@@ -1157,7 +1159,8 @@ export class ChampionView {
     this.charge.visible = !!cast;
     if (cast) {
       const a = abilityOf(u, cast.slot);
-      const k = 1 - cast.time / cast.total;
+      // (A wind-up charged by a held key runs on past its time: the glow stays full.)
+      const k = cast.total > 0 ? Math.min(1, 1 - cast.time / cast.total) : 1;
       this.charge.material.color.set(a?.color ?? this.champion.color);
       this.charge.scale.setScalar(0.12 + 0.34 * k + Math.sin(time * 40) * 0.02);
       this.charge.getWorldPosition(this.tmp);

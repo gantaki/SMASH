@@ -63,7 +63,8 @@ describe("Pyra's Firewall", () => {
 
   it("burns and slows an enemy standing in it", () => {
     const s = scene("pyra", "grakk");
-    place(s.a, -10, 8);
+    // Within the wall's reach of the enemy.
+    place(s.a, -10, 3 + wall.maxRange - 0.5);
     place(s.b, -10, 3);
     s.press(0, "e", -10, 3);
     s.run(wall.castTime! + 0.6);
@@ -105,7 +106,7 @@ describe("Pyra's Firewall", () => {
 
   it("burns on its own clock beside a zone the enemy stands in", () => {
     const s = scene("pyra", "gochu");
-    place(s.a, -10, 8);
+    place(s.a, -10, 3 + wall.maxRange - 0.5);
     place(s.b, -10, 3);
     s.press(0, "e", -10, 3);
     s.run(wall.castTime! + 2 * TICK_DT);
@@ -280,7 +281,8 @@ describe("Grakk: Shield Bash and the Hound's links", () => {
     s.press(0, "e", 5.8, 0);
     const ev = s.run(grakk.abilities.e!.castTime! + 0.5);
     expect(of(ev, "slam").filter((e) => e.unit === s.b.id)).toHaveLength(1);
-    expect(s.b.hp).toBe(s.b.maxHp - 10 - rules.slam.damage);
+    const bash = grakk.abilities.e!;
+    expect(s.b.hp).toBe(s.b.maxHp - (bash.kind === "cone" ? bash.onHit.damage : Number.NaN) - rules.slam.damage);
     expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBe(rules.slam.stun);
   });
 

@@ -2,13 +2,13 @@
 // command out (CompanionDef.command) and leaves. Killed while out, it cannot be summoned again for a while.
 
 import { arena, getChampion, rules, type CompanionDef, type OnHit } from "@smash/content";
-import { applyOnHit, damageStructuresInArea, heal, hittables, hurt, movable, moveForced, targetPos } from "./combat.ts";
+import { applyOnHit, damageStructuresInArea, heal, hittables, hurt, movable, moveForced, pushCrates, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { clearLine, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile, spawnZone } from "./projectiles.ts";
-import { championById, companionOf, enemiesOf, offGround, resetCompanion, unitById, type ChampionUnit, type CompanionUnit, type Unit } from "./state.ts";
+import { championById, chargeShareOf, companionOf, enemiesOf, holdCharge, offGround, resetCompanion, unitById, type ChampionUnit, type CompanionUnit, type Unit } from "./state.ts";
 import { applyStatus, blocked, clearStatuses, displacementFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
@@ -20,6 +20,8 @@ const GO_PATIENCE = 2;
 const SIGHT_PAD = 0.4;
 /** Extra reach when a rolling companion runs into someone. */
 const ROLL_PAD = 0.15;
+/** In `rolledOver`, in place of a unit id: the orb, rolled into once a roll like anybody else. */
+const ORB_MARK = -1;
 /** Things pulled by a gravity well stop this close to it. */
 const WELL_STOP = 0.8;
 /** Extra reach when a mine touches someone (numerical: it stops a little short of its prey, like anything that walks up to a unit). */
@@ -64,7 +66,9 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
     const d = Math.hypot(dx, dz);
     c.rollX = d > 0.05 ? dx / d : Math.sin(owner.face);
     c.rollZ = d > 0.05 ? dz / d : Math.cos(owner.face);
-    c.travel = Math.max(cmd.minRange, d);
+    // Charged (the command key held): it starts at its shortest and grows as it curls up (`roll`).
+    c.travel = cmd.charge ? cmd.minRange : Math.max(cmd.minRange, d);
+    c.chargeHold = cmd.charge ? { held: 0, released: false } : null;
     c.bounces = 0;
     c.rolledOver = [];
     c.coverLeft = -1;
@@ -109,6 +113,7 @@ export function pushCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: num
   c.travel = distance;
   c.bounces = 0;
   c.rolledOver = [];
+  c.chargeHold = null;
   c.face = Math.atan2(nx, nz);
   ctx.events.push({ t: "companionPush", unit: c.id, x: c.x, z: c.z, dx: nx, dz: nz });
   return true;
@@ -272,6 +277,7 @@ function blast(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"],
     if (Math.hypot(pos.x - c.x, pos.z - c.z) < cmd.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, cmd.onHit, c, c.x, c.z, { ground: true });
   }
   damageStructuresInArea(ctx, c.x, c.z, cmd.radius, cmd.structureDamage);
+  if (cmd.cratePush) pushCrates(ctx, c.x, c.z, cmd.radius, cmd.cratePush, c);
 }
 
 /** One tick of a mine that was kicked on: straight ahead until it has gone its distance, hits something solid, or touches an enemy. */
@@ -300,10 +306,10 @@ function kicked(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]):
 }
 
 /** How a companion rolls, when it does: on its own roll command, or sent off from its post (CompanionCommand `launch`). */
-function rollSpec(def: CompanionDef): { onHit: OnHit; bounces: number; bounceExtra: number; coverTime: number; speed: number } | null {
+function rollSpec(def: CompanionDef): { onHit: OnHit; bounces: number; bounceExtra: number; coverTime: number; speed: number; cratePush: number } | null {
   const cmd = def.command;
-  if (cmd.kind === "roll") return { onHit: cmd.onHit, bounces: cmd.bounces, bounceExtra: cmd.bounceExtra, coverTime: cmd.coverTime, speed: def.commandSpeed };
-  if (cmd.kind === "post" && cmd.launch) return { onHit: cmd.launch.onHit, bounces: 0, bounceExtra: 0, coverTime: cmd.coverTime, speed: cmd.launch.speed };
+  if (cmd.kind === "roll") return { onHit: cmd.onHit, bounces: cmd.bounces, bounceExtra: cmd.bounceExtra, coverTime: cmd.coverTime, speed: def.commandSpeed, cratePush: cmd.cratePush ?? 0 };
+  if (cmd.kind === "post" && cmd.launch) return { onHit: cmd.launch.onHit, bounces: 0, bounceExtra: 0, coverTime: cmd.coverTime, speed: cmd.launch.speed, cratePush: cmd.launch.cratePush ?? 0 };
   return null;
 }
 
@@ -368,7 +374,30 @@ function pushOut(ctx: Ctx, c: CompanionUnit, flying: boolean): Vec2 {
 function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): void {
   const cmd = rollSpec(def);
   if (!cmd) return;
-  if (c.modeTime > 0) {
+  // Curling up. Charged by its owner holding the command key, it curls on while the key is held (to the full charge),
+  // turned to the cursor, its roll growing from the shortest to the longest.
+  const hold = c.chargeHold;
+  if (hold && def.command.kind === "roll" && def.command.charge) {
+    const spec = def.command;
+    const owner = championById(ctx.state, c.owner);
+    const time = spec.charge!.time;
+    const charging = holdCharge(hold, !!owner?.held.includes("companion"), time, ctx.dt);
+    if (owner) {
+      const dx = owner.aim.x - c.x;
+      const dz = owner.aim.z - c.z;
+      const d = Math.hypot(dx, dz);
+      if (d > 0.05) {
+        c.rollX = dx / d;
+        c.rollZ = dz / d;
+        c.face = Math.atan2(c.rollX, c.rollZ);
+      }
+    }
+    c.travel = spec.minRange + (spec.maxRange - spec.minRange) * chargeShareOf(hold, time);
+    c.modeTime -= ctx.dt;
+    if (c.modeTime > 0 || charging) return;
+    c.chargeHold = null;
+    c.modeTime = 0;
+  } else if (c.modeTime > 0) {
     c.modeTime -= ctx.dt;
     return;
   }
@@ -386,6 +415,21 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
       // Thrown the way the boulder rolls.
       applyOnHit(ctx, e, cmd.onHit, c, e.x - c.rollX, e.z - c.rollZ);
       ctx.events.push({ t: "companionAttack", unit: c.id, target: e.id, heavy: true, x: e.x, z: e.z });
+    }
+    // What it throws, it throws the orb and the crates too (the shove rule): the orb once a roll, sent the way it rolls.
+    const orb = ctx.state.orb;
+    if (orb.alive && !c.rolledOver.includes(ORB_MARK) && Math.hypot(orb.x - c.x, orb.z - c.z) < c.radius + orb.radius + ROLL_PAD) {
+      c.rolledOver.push(ORB_MARK);
+      applyOnHit(ctx, "orb", cmd.onHit, c, orb.x - c.rollX, orb.z - c.rollZ);
+    }
+    if (cmd.cratePush > 0) {
+      for (const o of ctx.state.obstacles) {
+        if (o.kind !== "crate" || !obstaclePenetration(o, c.x, c.z, c.radius + ROLL_PAD)) continue;
+        o.vx = c.rollX * cmd.cratePush;
+        o.vz = c.rollZ * cmd.cratePush;
+        o.pusher = c.owner;
+        o.pusherTeam = c.team;
+      }
     }
   }
   const n = pushOut(ctx, c, false);

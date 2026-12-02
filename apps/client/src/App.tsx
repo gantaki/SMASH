@@ -5,6 +5,7 @@ import { MENU_MUSIC } from "./audio/manifest.ts";
 import { VoiceDirector } from "./audio/voice/VoiceDirector.ts";
 import { Game, type GameMode, type MatchSummary, type TrainingStats } from "./game/Game.ts";
 import { DEFAULT_FEEL, type ViewFeel } from "./game/render/feel.ts";
+import type { KitPatch } from "./game/kitTuning.ts";
 import { useOnlineRoom } from "./net/useOnlineRoom.ts";
 import type { ChatChannel } from "@smash/protocol";
 import { Chat } from "./ui/Chat.tsx";
@@ -53,6 +54,8 @@ export function App() {
   // restart, another champion). Applied to every training match; never to any other.
   const [tuning, setTuning] = useState<Tuning>(() => ({ ...defaultTuning }));
   const [feel, setFeel] = useState<ViewFeel>(() => ({ ...DEFAULT_FEEL }));
+  // The range's kit table: numbers changed in the champions' kits, by champion. Kept like the tuning.
+  const [kit, setKit] = useState<KitPatch>({});
   // The range's opponent: the dummy (null) or a bot to spar with. Kept like the tuning; changing it restarts the range.
   const [sparring, setSparring] = useState<{ champion: string; difficulty: BotDifficulty } | null>(null);
   // The range's free buttons and energy, as last switched: the next training match starts with them the same way.
@@ -163,6 +166,7 @@ export function App() {
       opponent2: pick(1),
       difficulty,
       sparring: sparring ?? undefined,
+      kit,
       // The demo fight behind the menu shows the arena that is picked.
       arena: arenaId,
       canvas: canvas.current,
@@ -344,6 +348,11 @@ export function App() {
           onFeel={(f) => {
             setFeel((now) => ({ ...now, ...f }));
             game.current?.setFeel(f);
+          }}
+          kit={kit}
+          onKit={(next) => {
+            setKit(next);
+            game.current?.setKit(next);
           }}
         />
       )}

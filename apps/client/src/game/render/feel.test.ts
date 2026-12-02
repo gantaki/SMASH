@@ -7,8 +7,11 @@ const settle = (kick: CameraKick, seconds: number, frame: number) => {
 
 describe("camera kick", () => {
   it("grows with the damage dealt, up to its cap", () => {
-    expect(kickAmount(DEFAULT_FEEL, 20)).toBeGreaterThan(kickAmount(DEFAULT_FEEL, 5));
-    expect(kickAmount(DEFAULT_FEEL, 1e4)).toBe(DEFAULT_FEEL.kickMax);
+    // (The default kick is flat now, kickPerDamage 0: the growth is tested on a feel that has some.)
+    const grows = { ...DEFAULT_FEEL, kickPerDamage: 0.01 };
+    expect(kickAmount(grows, 20)).toBeGreaterThan(kickAmount(grows, 5));
+    expect(kickAmount(grows, 1e4)).toBe(grows.kickMax);
+    expect(kickAmount(DEFAULT_FEEL, 20)).toBe(kickAmount(DEFAULT_FEEL, 5));
     expect(kickAmount({ ...DEFAULT_FEEL, kick: 0, kickPerDamage: 0 }, 50)).toBe(0);
   });
 

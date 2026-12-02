@@ -145,7 +145,7 @@ export const hush: Champion = {
       name: "Lantern Moth",
       description: "Companion. Hangs at a point for {6 s}: you and your ally in its light get [regen] {3} a second, {1} more for each *Mothdust* through it, up to {7}.",
       icon: "lanternMoth",
-      cooldown: 6,
+      cooldown: 14,
       energyCost: 25,
       color: FOXFIRE,
       sfx: { fire: "companion_command" },

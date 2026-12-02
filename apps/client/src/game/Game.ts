@@ -31,6 +31,7 @@ import { Hud } from "./Hud.ts";
 import { killCamDuration, planKillCam, type KillCam } from "./killcam.ts";
 import { GameView } from "./render/GameView.ts";
 import { DEFAULT_FEEL, DeathSlowMo, type ViewFeel } from "./render/feel.ts";
+import { applyKitPatch, type KitPatch } from "./kitTuning.ts";
 
 /** "duel2": 2v2, the player with a bot ally against two bots. */
 export type GameMode = "duel" | "duel2" | "training" | "demo" | "online";
@@ -84,6 +85,8 @@ export interface GameOptions {
   difficulty: BotDifficulty;
   /** Training only: a bot to spar with in place of the dummy, and how well it plays. */
   sparring?: { champion: string; difficulty: BotDifficulty };
+  /** Training only: the kit table's changed numbers (kitTuning.ts). Every other match plays the kits as loaded. */
+  kit?: KitPatch;
   /** Which arena offline matches are played on (online: the host's pick, in `online`). */
   arena: ArenaId;
   canvas: HTMLCanvasElement;
@@ -178,6 +181,8 @@ export class Game {
 
   constructor(private readonly opts: GameOptions) {
     const { mode } = opts;
+    // Before the match is built (it reads the champions' health): the range's kit changes, or the kits as loaded.
+    applyKitPatch(mode === "training" ? (opts.kit ?? {}) : {});
     this.viewerSlot = mode === "online" && opts.online?.role === "guest" ? guestSlotOf(opts.online) : HOST_SLOT;
     this.viewerTeam = teamOfSlot(this.viewerSlot);
     if (mode === "online" && opts.online) {
@@ -411,6 +416,14 @@ export class Game {
     this.command({ t: "setTuning", tuning });
   }
 
+  /**
+   * The training range's kit table: numbers the sim reads from content as it goes take effect at once; the health
+   * a champion or companion is given when it appears takes effect at the next reset of the arena.
+   */
+  setKit(kit: KitPatch): void {
+    if (this.opts.mode === "training") applyKitPatch(kit);
+  }
+
   /** The training range's panel: how the camera answers the fight (presentation only, never the sim). */
   setFeel(feel: Partial<ViewFeel>): void {
     this.feel = { ...this.feel, ...feel };
@@ -421,7 +434,7 @@ export class Game {
     if (this.menuOpen) {
       this.presses.length = 0;
       this.cancelPressed = false;
-      return { move: { x: 0, z: 0 }, aim: { ...this.aim }, press: [], holdPrimary: false, cancel: false, ex: [] };
+      return { move: { x: 0, z: 0 }, aim: { ...this.aim }, press: [], holdPrimary: false, cancel: false, ex: [], held: [] };
     }
     const k = this.keys;
     let x = 0;
@@ -438,7 +451,17 @@ export class Game {
     const press = made.map((m) => m.slot);
     // A press made with Shift down asks for the EX version.
     const ex = made.filter((m) => m.ex).map((m) => m.slot);
-    return { move: l ? { x: x / l, z: z / l } : { x: 0, z: 0 }, aim: { ...this.aim }, press, holdPrimary: this.holdPrimary, cancel, ex };
+    return { move: l ? { x: x / l, z: z / l } : { x: 0, z: 0 }, aim: { ...this.aim }, press, holdPrimary: this.holdPrimary, cancel, ex, held: this.heldSlots() };
+  }
+
+  /** The slots whose key or mouse button is down now: how long one is held sets how far a charge goes (ChargeSpec). */
+  private heldSlots(): AbilitySlot[] {
+    const held = new Set<AbilitySlot>();
+    for (const [key, slot] of Object.entries(KEY_SLOTS)) if (this.keys.has(key)) held.add(slot);
+    if (this.holdPrimary) held.add("primary");
+    if (this.mouseButtons & RMB_BIT) held.add("secondary");
+    if (this.mouseButtons & MMB_BIT) held.add("companion");
+    return [...held];
   }
 
   /**
