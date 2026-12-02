@@ -246,4 +246,6 @@ export const lanternMoth: CompanionDef = {
     feed: { light: 1, heal: 5 },
   },
   color: "#d4e35a",
+  // Its light (a cone from the bulb, a pool with drifting dust, flaring when fed) is drawn around its model.
+  vfx: { code: "hush_lantern" },
 };
