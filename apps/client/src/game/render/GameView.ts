@@ -48,7 +48,7 @@ import { Bloom } from "./post/Bloom.ts";
 import { GpuTimer } from "./post/GpuTimer.ts";
 import { PerfMeter } from "./post/PerfMeter.ts";
 import { World } from "./World.ts";
-import { ZOOM_CAM, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
+import { ZOOM_CAM, keptLookPoint, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
 import { CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
 import { denialIcon, denialText } from "./denial.ts";
 
@@ -596,10 +596,11 @@ export class GameView {
       const ahead = feel.lookAhead * (1 - this.zoom);
       const ax = clamp((aim.x - mePose.x) * ahead, -feel.lookAheadMax, feel.lookAheadMax);
       const az = clamp((aim.z - mePose.z) * ahead, -feel.lookAheadMax, feel.lookAheadMax);
-      // Where the look keeps the camera to its arena, the point looked at stops short of the wall.
+      // Where the look keeps the camera to its arena, the point looked at stops short of the wall: for the gameplay
+      // camera. The close-up stays on the champion, wherever it stands.
       const keep = this.cameraKeep;
-      const goalX = keep ? clamp(mePose.x + ax, -keep.x, keep.x) : mePose.x + ax;
-      const goalZ = keep ? clamp(mePose.z + az, keep.z0, keep.z1) : mePose.z + az;
+      const goalX = keep ? keptLookPoint(mePose.x + ax, -keep.x, keep.x, this.zoom) : mePose.x + ax;
+      const goalZ = keep ? keptLookPoint(mePose.z + az, keep.z0, keep.z1, this.zoom) : mePose.z + az;
       this.camTarget.x += (goalX - this.camTarget.x) * k;
       this.camTarget.z += (goalZ - this.camTarget.z) * k;
       // Narrow windows: pull back so the same width of arena stays visible.
