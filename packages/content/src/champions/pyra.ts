@@ -37,7 +37,8 @@ export const pyra: Champion = {
       visual: { core: "#ffe2a0", glow: FIRE, size: 0.24 },
       cratePush: 2.5,
       color: FIRE,
-      vfx: { fire: "pyra_cast", loop: "pyra_bolt_loop", hit: "pyra_bolt_hit" },
+      // A hybrid: Spine flashes where she casts and where it lands; in flight a ball of fire and a ribbon in code.
+      vfx: { fire: "pyra_cast", hit: "pyra_bolt_hit", code: "pyra_fire_bolt" },
       sfx: { cast: "windup_fire", fire: "fire_bolt", hit: "fire_hit" },
     },
     secondary: {
@@ -72,7 +73,8 @@ export const pyra: Champion = {
         },
       },
       color: "#ff5a1f",
-      vfx: { fire: "pyra_cast_big", loop: "pyra_fireball_loop", hit: "pyra_fireball_hit" },
+      // A hybrid: the Spine flash of the release; the ball gathered in her hand, its flight and its blast in code.
+      vfx: { fire: "pyra_cast_big", code: "pyra_fireball" },
       sfx: { cast: "fire_charge", fire: "fireball", hit: "fire_explosion" },
     },
     mobility: withEx<BlinkAbility>(
@@ -89,7 +91,9 @@ export const pyra: Champion = {
         recovery: 0.15,
         maxRange: 7,
         color: FIRE,
-        vfx: { fire: "pyra_blink_out", hit: "pyra_blink_in" },
+        // A hybrid: Spine flashes where she leaves and lands; in code three ribbons of fire braided along the jump, and the
+        // ring of flames Flash Fire arrives in.
+        vfx: { fire: "pyra_blink_out", hit: "pyra_blink_in", code: "pyra_blink" },
         sfx: { fire: "blink" },
       },
       {
@@ -115,7 +119,8 @@ export const pyra: Champion = {
       self: [{ id: "shield", duration: 2.5, amount: 25 }],
       cratePush: 14,
       color: FIRE,
-      vfx: { fire: "pyra_nova" },
+      // In code: a ring of low flames rushing out, a shell of heat while the shield holds.
+      vfx: { code: "pyra_flame_shield" },
       sfx: { fire: "nova" },
     },
     e: {
@@ -165,7 +170,7 @@ export const pyra: Champion = {
       cratePush: 11,
       falling: true,
       color: "#ff4a1a",
-      vfx: { mark: "pyra_meteor_warn", hit: "pyra_meteor_sparks" },
+      // Drawn in code from the cast to the smoke (render/vfx/Meteor.ts): its warning and impact are no Spine effects.
       sfx: { cast: "ult_cast", fire: "meteor_fall", hit: "meteor_impact" },
     },
   },
