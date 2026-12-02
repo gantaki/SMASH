@@ -932,15 +932,17 @@ export class GameView {
   }
 
   /**
-   * The viewer's own blow lands: the picture jolts the way the blow went, harder for a harder hit. Only a blow with a
-   * direction (not a burn, a zone or a slam: the slam shakes the camera on its own) on a unit.
+   * The viewer's own big blow lands: the picture jolts the way the blow went (a small one leaves it still, kickAmount).
+   * Only a blow with a direction (not a burn, a zone or a slam: the slam shakes the camera on its own) on a unit.
    */
   private hitKick(e: Extract<SimEvent, { t: "damage" }>): void {
     if (e.dot || e.targetKind === "orb" || e.amount + e.absorbed <= 0) return;
     const blow = blowOf(e, 0);
     if (!blow || (blow.dx === 0 && blow.dz === 0)) return;
     // The camera steps against the blow, so what is on screen jumps with it.
-    const a = kickAmount(this.feel, blow.amount) * -this.feel.kickDirection;
+    const amount = kickAmount(this.feel, blow.amount);
+    if (amount <= 0) return;
+    const a = amount * -this.feel.kickDirection;
     this.kick.hit(blow.dx, blow.dz, a, this.feel.kickMax);
   }
 
