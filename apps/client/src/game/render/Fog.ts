@@ -120,10 +120,14 @@ export class Fog {
       },
     });
     // A circle's sheet is the unit circle; a polygon's has its corners where the wall's are (CircleGeometry starts at
-    // +x and turns toward -z once laid flat, so a quarter turn back puts the first corner half a side past +z).
-    const sheet = shape.kind === "circle" ? G.circle : new THREE.CircleGeometry(1, shape.sides, Math.PI / shape.sides - Math.PI / 2).rotateX(-Math.PI / 2);
-    this.sheet = new THREE.Mesh(sheet, this.mat);
-    this.sheet.scale.setScalar(wallReach(shape));
+    // +x and turns toward -z once laid flat, so a quarter turn back puts the first corner half a side past +z); a
+    // rectangle's is a plane of its own size.
+    if (shape.kind === "rect") this.sheet = new THREE.Mesh(new THREE.PlaneGeometry(shape.halfWidth * 2, shape.halfDepth * 2).rotateX(-Math.PI / 2), this.mat);
+    else {
+      const sheet = shape.kind === "circle" ? G.circle : new THREE.CircleGeometry(1, shape.sides, Math.PI / shape.sides - Math.PI / 2).rotateX(-Math.PI / 2);
+      this.sheet = new THREE.Mesh(sheet, this.mat);
+      this.sheet.scale.setScalar(wallReach(shape));
+    }
     this.sheet.position.y = FOG_HEIGHT;
     // Under the telegraphs and markers, which lie on the floor too.
     this.sheet.renderOrder = -1;

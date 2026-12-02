@@ -851,7 +851,7 @@ export type ObstacleDef =
  * What a floor tile is made of. Stone is the default everywhere; the others are laid out by patches (the training
  * range's mechanics lab for now, GAME_DESIGN §2.6). Effects apply to whatever has its centre over the tile and is on the ground.
  */
-export type SurfaceKind = "stone" | "ice" | "water" | "mud" | "hot" | "conveyor" | "grass";
+export type SurfaceKind = "stone" | "ice" | "water" | "mud" | "hot" | "conveyor" | "grass" | "canal";
 
 export interface SurfaceDef {
   name: string;
@@ -877,9 +877,17 @@ export interface SurfaceDef {
    * traction lets it stop, as after a run. Only a shove that ends on its own: a slam stops the body dead.
    */
   glide?: number;
+  /**
+   * How deep it is, meters: whoever stands in it is drawn that much lower, wading. The floor is flat to the rules; the
+   * depth is what a canal looks like, kept with the surface so the picture and the rule are one row.
+   */
+  depth?: number;
 }
 
-/** A piece of the floor made of one surface. Tiles whose centre is inside get it; later patches cover earlier ones. */
+/**
+ * A piece of the floor made of one surface; later patches cover earlier ones. On a layout painted in tiles, the tiles
+ * whose centre is inside get it; on one with `exactSurfaces`, exactly the points inside do.
+ */
 export type SurfacePatch =
   | { surface: SurfaceKind; shape: "circle"; x: number; z: number; radius: number }
   /** `flowDeg`: direction a conveyor carries, 0 = +z, 90 = +x. */
@@ -924,6 +932,11 @@ export interface LayoutConfig {
    */
   floor?: SurfaceKind;
   surfaces: readonly SurfacePatch[];
+  /**
+   * The patches are their own shapes, to the centimetre, instead of the tiles they cover: for a layout whose surfaces
+   * do not follow the rings of tiles (a canal's straight bank). The lab and the arenas painted in tiles leave it out.
+   */
+  exactSurfaces?: boolean;
   obstacles: readonly ObstacleDef[];
   portals: readonly PortalDef[];
   pads: readonly JumpPadDef[];
@@ -951,10 +964,11 @@ export type ShardKind = "health" | "energy";
 export type LabConfig = LayoutConfig;
 
 /**
- * The outline of the arena wall (ADR 0018). A circle, or a regular polygon with a flat side facing +z: its sides
- * face 0°, 360°/sides, … (0 = +z, 90 = +x), each `apothem` meters from the centre.
+ * The outline of the arena wall (ADR 0018, ADR 0023). A circle; a regular polygon with a flat side facing +z: its
+ * sides face 0°, 360°/sides, … (0 = +z, 90 = +x), each `apothem` meters from the centre; or a rectangle about the
+ * centre, `halfWidth` along x and `halfDepth` along z.
  */
-export type ArenaShape = { kind: "circle"; radius: number } | { kind: "polygon"; sides: number; apothem: number };
+export type ArenaShape = { kind: "circle"; radius: number } | { kind: "polygon"; sides: number; apothem: number } | { kind: "rect"; halfWidth: number; halfDepth: number };
 
 /** An arena a match can be played on (GAME_DESIGN §2.7): a name for the menu and a layout. */
 export interface ArenaLayout extends LayoutConfig {

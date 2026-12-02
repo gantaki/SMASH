@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { arena, rules } from "@smash/content";
+import { arena, rules, surfaces } from "@smash/content";
 
 const CONTROLS: readonly { keys: readonly string[]; text: string }[] = [
   { keys: ["WASD"], text: "move" },
@@ -95,8 +95,12 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
             From {sd.startAt} s sudden death begins: the safe zone shrinks, and whoever is outside it takes damage.
           </li>
           <li>
-            The Forge: troughs of fire run out from the orb like spokes. Each glows for {rules.rifts.cycle.warn} s, then erupts and
+            The Forge: troughs of fire run out from the orb like spokes. Each throws sparks for {rules.rifts.cycle.warn} s, then erupts and
             burns everyone standing on it. They erupt in turn for the whole match: shove your foe across one into the anvil wall along it.
+          </li>
+          <li>
+            The Mill Quay: a canal runs along each side of the street, one each way. The water is knee-deep and carries whoever is in it
+            at {surfaces.canal.flow} m/s; the shards lie on landings out in the current.
           </li>
           <li>
             Knocked back into a wall, an obstacle or a companion lying as cover, a fighter is slammed: stunned for{" "}

@@ -32,16 +32,16 @@ const DEG = Math.PI / 180;
 const FORGE_APOTHEM = 18;
 /** Its four troughs run out from the dais like spokes, this many degrees either side of the east-west axis. */
 const FORGE_SPOKE = 30;
-/** A trough begins a step outside the dais and ends short of the furnace pillar that closes it. */
-const FORGE_TROUGH = [5.2, 11.6] as const;
+/** A trough runs the length of its anvil wall: there is room to walk between its near end and the dais. */
+const FORGE_TROUGH = [6.3, 10.9] as const;
 /** The pillar at the end of each trough, and the shard behind it. */
-const FORGE_PILLAR = 13.4;
-const FORGE_SHARD = 15.2;
+const FORGE_PILLAR = 12.6;
+const FORGE_SHARD = 14.6;
 /**
  * An anvil wall runs along each trough, this far to one side of it (the same side all round, a pinwheel) and centred
  * this far out: a body shoved across the trough into it is stunned with its feet on the trough's edge.
  */
-const FORGE_ANVIL = { offset: 1.6, out: 8.6, halfWidth: 2.2 } as const;
+const FORGE_ANVIL = { offset: 1.4, out: 8.6, halfWidth: 2.2 } as const;
 /** The two pairs of troughs erupt in turn: half the cycle apart. */
 const FORGE_FIRST = 2;
 const FORGE_TURN = (rules.rifts.cycle.dormant + rules.rifts.cycle.warn + rules.rifts.cycle.erupt) / 2;
@@ -55,11 +55,8 @@ const polar = (deg: number, out: number, side = 0): Vec2Data => {
 /** The same place seen from the other team's side: every structure of a layout has one. */
 const across = (p: Vec2Data): Vec2Data => ({ x: -p.x, z: -p.z });
 
-/** A trough along the spoke at `deg`: a crack that wanders a little off the straight line, as cast iron does. */
-const trough = (deg: number): Vec2Data[] => {
-  const [from, to] = FORGE_TROUGH;
-  return [0, 0.12, -0.1, 0.12, -0.08, 0].map((side, i, all) => polar(deg, from + ((to - from) * i) / (all.length - 1), side));
-};
+/** A trough along the spoke at `deg`: straight, as a channel cut for iron to run in is. */
+const trough = (deg: number): Vec2Data[] => FORGE_TROUGH.map((out) => polar(deg, out));
 const NE = 90 - FORGE_SPOKE;
 const SE = 90 + FORGE_SPOKE;
 /** The anvil walls stand along the spokes: a wall's long side lies `rotDeg` from the x axis. */
@@ -80,7 +77,7 @@ const pillar = (deg: number, flip: boolean): ObstacleDef => {
  * edge. Nothing here is where the Stone Arena has it: no ring, no wall across a diagonal, no round rim.
  *
  *   - Hexagon, 18 m to each side (ADR 0018), flat sides behind the spawns, a corner on each flank.
- *   - Troughs: 30° either side of the east-west axis, from 5.2 m to 11.6 m out. Opposite ones erupt together, the
+ *   - Troughs: 30° either side of the east-west axis, from 6.3 m to 10.9 m out, straight, a metre of fire wide. Opposite ones erupt together, the
  *     two pairs in turn. The ways to the orb straight from a spawn and straight from a flank are clear.
  *   - Four anvil walls (concrete: cover and the fog of war), one along each trough, a pinwheel.
  *   - A furnace pillar closes each trough's outer end; a shard lies behind it, against the wall.
@@ -197,8 +194,85 @@ const frost: ArenaLayout = {
   ],
 };
 
+/** The Mill Quay: half its length (east to west) and half its width from the far bank to the near one. */
+const QUAY_HALF = { length: 23, width: 10 } as const;
+/** The quay itself is this far across, half of it either side of the middle; a canal runs along each side of it. */
+const QUAY_STREET = 5.5;
+/** The round mill yard in the middle bulges into both canals and leaves two meters of water past it. */
+const QUAY_YARD = 8;
+/** Stone landings in the canals, where the shards lie: this far along the quay, and their size. */
+const QUAY_LANDING = { x: 13, z: 7.9, halfWidth: 1.6, halfDepth: 1.5 } as const;
+const QUAY_SPAWN = 18.5;
+
+const canal = (z: number, flowDeg: number): ArenaLayout["surfaces"][number] => {
+  const halfDepth = (QUAY_HALF.width - QUAY_STREET) / 2;
+  return { surface: "canal", shape: "rect", x: 0, z: z * (QUAY_STREET + halfDepth), halfWidth: QUAY_HALF.length, halfDepth, rotDeg: 0, flowDeg };
+};
+const landing = (sx: number, sz: number): ArenaLayout["surfaces"][number] => ({
+  surface: "stone",
+  shape: "rect",
+  x: sx * QUAY_LANDING.x,
+  z: sz * QUAY_LANDING.z,
+  halfWidth: QUAY_LANDING.halfWidth,
+  halfDepth: QUAY_LANDING.halfDepth,
+  rotDeg: 0,
+});
+
+/**
+ * The Mill Quay. One signature mechanic: **the canals carry.** A street in the old quarter of a town: a stone quay
+ * between two canals that run opposite ways. The water is knee-deep: whoever is shoved or walks into a canal is
+ * carried along the quay, toward the enemy's end in one canal and toward their own in the other. The teams start at
+ * the two ends of the street, not across it.
+ *
+ *   - A rectangle, 46 m long and 20 m across (ADR 0023): the quay is the middle 11 m, a canal 4.5 m wide each side.
+ *   - The far canal runs east, the near one west, 2.5 m/s: each team has a canal that takes it to the middle and on
+ *     to the enemy, and one that brings the enemy to it. Water also slows by 15%, shortens a shove and puts fire out.
+ *   - A round mill yard in the middle (8 m) with the dais (4 m): the current washes up against it, and squeezes past
+ *     it through two meters of water.
+ *   - Four stone landings stand in the canals with a shard on each: to take one is to go into the water.
+ *   - No wall cuts sight here: the cover is two market stalls (wood) and four crates, and the canals carry the crates.
+ */
+const quay: ArenaLayout = {
+  name: "Mill Quay",
+  description: "A street between two canals that run opposite ways. The water is knee-deep and carries whoever is in it along the quay; the shards lie on landings out in the current.",
+  shape: { kind: "rect", halfWidth: QUAY_HALF.length, halfDepth: QUAY_HALF.width },
+  spawns: [
+    { x: -QUAY_SPAWN, z: 0 },
+    { x: QUAY_SPAWN, z: 0 },
+  ],
+  orbDais: 4,
+  exactSurfaces: true,
+  surfaces: [
+    // The far canal (the top of the screen) runs east, the near one west.
+    canal(-1, 90),
+    canal(1, 270),
+    { surface: "stone", shape: "circle", x: 0, z: 0, radius: QUAY_YARD },
+    landing(-1, -1),
+    landing(1, 1),
+    landing(1, -1),
+    landing(-1, 1),
+  ],
+  obstacles: [
+    { kind: "wood", x: -11.5, z: -1.6, halfWidth: 2, halfDepth: 0.35, rotDeg: 90, hp: 60 },
+    { kind: "wood", x: 11.5, z: 1.6, halfWidth: 2, halfDepth: 0.35, rotDeg: 90, hp: 60 },
+    { kind: "crate", x: -8.6, z: 3.4, radius: 0.75, hp: 40 },
+    { kind: "crate", x: 8.6, z: -3.4, radius: 0.75, hp: 40 },
+    { kind: "crate", x: -4.4, z: -6.2, radius: 0.75, hp: 40 },
+    { kind: "crate", x: 4.4, z: 6.2, radius: 0.75, hp: 40 },
+  ],
+  portals: [],
+  pads: [],
+  rifts: [],
+  shards: [
+    { kind: "health", x: -QUAY_LANDING.x, z: -QUAY_LANDING.z },
+    { kind: "health", x: QUAY_LANDING.x, z: QUAY_LANDING.z },
+    { kind: "energy", x: QUAY_LANDING.x, z: -QUAY_LANDING.z },
+    { kind: "energy", x: -QUAY_LANDING.x, z: QUAY_LANDING.z },
+  ],
+};
+
 /** Register a new arena here; the menu, the sim and the renderer pick it up from this map. */
-export const arenas = { classic, forge, frost } satisfies Record<string, ArenaLayout>;
+export const arenas = { classic, forge, frost, quay } satisfies Record<string, ArenaLayout>;
 
 export type ArenaId = keyof typeof arenas;
 

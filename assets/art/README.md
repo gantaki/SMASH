@@ -188,6 +188,10 @@ Drawings an arena's look uses as textures (`apps/client/src/game/render/arenaLoo
 | `arena/floor-frost.webp` | The Frost Gates' floor: lake ice over old paving, blown snow toward the edges | 2048×2048, opaque, WebP quality 84; laid over the octagon out to its corners (41.1 m) |
 | `arena/basalt.webp` | Basalt blocks bound with two riveted iron straps (the Forge's anvil walls), repeats both ways | 512×512, opaque |
 | `arena/ice-wall.webp` | Sawn blocks of frosted ice (the Frost Gates' walls), repeats both ways | 512×512, opaque |
+| `arena/quay-atlas.webp` | The Mill Quay's houses: four fronts across the top (512 px each), the town gate and a timbered gable under them | 2048×1024, opaque, WebP quality 88; cells are named in `render/sets/Quay.ts`, with what stands out of each front (`RELIEF`) |
+| `arena/roof-tiles.webp`, `arena/cobbles.webp` | Clay roof tiles; street setts in courses. Repeat both ways | 512×512, opaque |
+| `arena/ripples.webp` | The water's ripples: white brush strokes on black, a mask the shader reads twice (`render/Water.ts`) | 256×256, greyscale |
+| `arena/tree.webp` | A garden tree seen from above and a little from the front, isolated | 512×512, transparent |
 | `arena/masonry.webp` | Dressed stone blocks of a sight-cutting wall, repeats both ways | 512×512, opaque; five courses to a tile, a tile is 2.4 m |
 | `arena/ivy-curtain.webp` | Ivy hanging from the top edge, repeats sideways (mirrored at each seam) | 1152×768, transparent |
 | `arena/ivy-drape.webp` | One cascade of ivy, isolated | 768×1152, transparent |
@@ -220,6 +224,17 @@ then the subject. What each subject has to say, or the result cannot be used:
   Gates' floor: "pale blue-white ice … #d3e8f3, #bddbed and #a8cee6 … Under the ice, very faint, the concentric rings
   and radial joints of an old stone paving show through", "Light, cold and calm: nothing dark, nothing saturated".
 - **Big shapes**: "big readable leaves, not tiny noise", "bars are thick and readable, not hair-thin".
+- **A house front** (through `/v1/images/edits`, the chosen mockup of the arena as the reference "ONLY for the look of
+  its houses, roofs, stone and cobbles"): "the front wall of ONE old half-timbered town house, drawn straight on …
+  No roof, no sky, no ground, no neighbours: the wall alone fills the whole image edge to edge, a plain rectangle. Two
+  storeys. Along the very bottom runs a course of dressed grey stone, about one eighth of the image tall", then the
+  ground floor, the plaster's colour as hex, the windows and "The windows glow warm from inside (#ffcf7a)". The
+  horizontal beam between the storeys has to sit at half height: the model juts the upper half out over the lower.
+  After a front is redrawn, measure its windows again into `RELIEF` (shares of the front), or the sills and shutters
+  stand beside them.
+- **The ripples mask** (no reference): "A seamless tileable black-and-white mask for stylized cartoon water seen from
+  directly above. Pure black background. On it, white hand-inked brush strokes only: short curved wavelet lines … all
+  running roughly left to right … hard edges, no grey, no gradients".
 - **The floor's scale and centre**: "Many concentric rings of paving, perfectly circular and centred exactly on the
   centre of the square image; the rings continue past all four edges (the picture is cropped inside the arena: no
   outer rim, no wall) … About fourteen ring courses from the centre to the edge of the image, so the stones are SMALL

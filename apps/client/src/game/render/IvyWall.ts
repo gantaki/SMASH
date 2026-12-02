@@ -16,6 +16,9 @@ const COPING_LENGTH = 1.05;
 const COPING_HEIGHT = 0.2;
 const COPING_OVERHANG = 0.11;
 const FOOTING_HEIGHT = 0.35;
+/** A buttress and the stones that stand proud of a face: the masonry's own tone, and how far a buttress stands out. */
+const BUTTRESS = 0x8f887c;
+const BUTTRESS_DEPTH = 0.2;
 /** Ivy hangs this far off the wall's face: clear of the coping's overhang. */
 const IVY_OFFSET = COPING_OVERHANG + 0.03;
 
@@ -48,6 +51,22 @@ export function buildIvyWall(g: THREE.Group, width: number, depth: number, heigh
     const h = COPING_HEIGHT * (0.8 + rnd(40 + i) * 0.5);
     const block = solid(new THREE.BoxGeometry(length - 0.03, h, depth + COPING_OVERHANG * 2), coping, height + h / 2);
     block.position.x = -width / 2 - COPING_OVERHANG + (i + 0.5) * length;
+  }
+
+  // Buttresses against both faces and a few stones standing proud of them: the wall has a shape of its own under
+  // the drawing of its blocks, and throws the shadows of one.
+  const buttress = toon(BUTTRESS);
+  for (const side of [1, -1]) {
+    for (const along of [-0.3, 0.3]) {
+      const b = solid(new THREE.BoxGeometry(0.6, height * 0.72, BUTTRESS_DEPTH), buttress, (height * 0.72) / 2);
+      b.position.set(along * width, (height * 0.72) / 2, side * (depth / 2 + BUTTRESS_DEPTH / 2));
+      const cap = solid(new THREE.BoxGeometry(0.7, 0.12, BUTTRESS_DEPTH + 0.08), coping, height * 0.72 + 0.06);
+      cap.position.set(along * width, height * 0.72 + 0.06, side * (depth / 2 + BUTTRESS_DEPTH / 2));
+    }
+    for (let i = 0; i < 5; i++) {
+      const block = solid(new THREE.BoxGeometry(0.5 + rnd(60 + i) * 0.4, 0.34, 0.07), buttress, 0);
+      block.position.set((rnd(70 + i + side) - 0.5) * (width - 1), 0.6 + rnd(80 + i) * (height - 1.4), side * (depth / 2 + 0.035));
+    }
   }
 
   // Ivy. On each face a curtain grows in from one end and stops part of the way along, its loose end under a tuft;

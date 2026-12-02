@@ -11,6 +11,8 @@ import {
   obstaclePenetration,
   arenaShape,
   wallDistance,
+  isAirborne,
+  surfaceAt,
   type ChampionUnit,
   type CompanionUnit,
   type MatchState,
@@ -58,6 +60,11 @@ const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
 const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
 const WOOD: [RGB, RGB] = [rgb("#c0803f"), rgb("#593314")];
 const STONE: [RGB, RGB] = [rgb("#d9b48a"), rgb("#4a2f1c")];
+/** Wading: how fast a model steps down into the water (1/s), how far up the leg the water stands, spray a second. */
+const WADE_EASE = 12;
+const WADE_KNEE = 0.45;
+const WADE_SPRAY = 14;
+const SPRAY: [RGB, RGB] = [rgb("#eef6f2"), rgb("#8fb8b4")];
 const SPARK: [RGB, RGB] = [rgb("#fff2d9"), rgb("#b33319")];
 /** Size of a held wind-up effect when the wind-up starts and when it is full (`vfx.cast`). */
 const CAST_GROW: [number, number] = [0.6, 1.3];
@@ -123,6 +130,8 @@ export class GameView {
   private readonly motion = new Map<number, { vx: number; vz: number }>();
   /** Each dead champion's death as handled (blow and spot), for a view rebuilt while its body flew. */
   private readonly deaths = new Map<number, { impulse: Impulse; at: Pose }>();
+  /** How deep each unit is drawn in the water it stands in right now (a canal's `depth`), eased so it steps down a bank. */
+  private readonly wading = new Map<number, number>();
   /** Latest state seen, for ragdoll collisions against obstacles. */
   private latest: MatchState;
   private disposed = false;
@@ -498,6 +507,7 @@ export class GameView {
         champ.setVeil(this.veilLook(u));
         champ.update(u, this.pose(u), time, dt);
       } else (view as CompanionView).update(u, this.pose(u), time, dt);
+      this.wade(state, u, view.root, dt);
     }
     this.fog.update(state, fogTeam, this.pose, realDt);
     this.world.update(state, time, dt, this.pose);
@@ -604,6 +614,23 @@ export class GameView {
   }
 
   /** Called when a new round starts: drop everything left over from the previous one. */
+  /**
+   * A unit standing in water that has a depth is drawn that much lower, wading, and kicks up spray as it moves. The
+   * floor is flat to the rules: this is only where the model stands.
+   */
+  private wade(state: MatchState, u: Unit, root: THREE.Object3D, dt: number): void {
+    const p = this.pose(u);
+    const depth = u.dead || isAirborne(state, u) ? 0 : (surfaceAt(state, p.x, p.z).depth ?? 0);
+    const before = this.wading.get(u.id) ?? 0;
+    if (depth === 0 && before === 0) return;
+    const now = Math.abs(depth - before) < 0.005 ? depth : before + (depth - before) * Math.min(1, dt * WADE_EASE);
+    this.wading.set(u.id, now);
+    root.position.y -= now;
+    if (now > depth * 0.6 && depth > 0 && dt > 0 && Math.random() < dt * WADE_SPRAY) {
+      this.particles.emit(p.x, WADE_KNEE - now, p.z, { n: 2, spd: 1.1, vy: 1.4, col: SPRAY[0], col2: SPRAY[1], life: 0.35, size: 0.2, grav: 6, jit: u.radius });
+    }
+  }
+
   reset(state: MatchState): void {
     this.fx.clear();
     this.particles.clear();

@@ -6,12 +6,13 @@
 // layout does (the training range switching between the lab and the arena).
 
 import * as THREE from "three";
-import type { ArenaShape, SurfaceKind } from "@smash/content";
-import { arenaOf, arenaShape, floorTiles, layoutIdOf, spikedWall, surfaceOfTile, tileFlow, wallCorners, wallInradius, wallReach, type FloorTile, type LayoutId, type MatchState } from "@smash/sim";
+import { playableChampions, rules, type ArenaShape, type SurfaceKind } from "@smash/content";
+import { arenaOf, arenaShape, floorTiles, layoutIdOf, spikedWall, surfaceOfTile, tileFlow, wallCorners, wallReach, type FloorTile, type LayoutId, type MatchState } from "@smash/sim";
 import { arenaArtUrl, hash, lookOf, type ArenaArtId, type ArenaLook } from "./arenaLook.ts";
 import { G, TAU, basic, canvasTexture, rand } from "./gfx.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 import { clockRadius, runeBand } from "./OrbClock.ts";
+import { weld } from "./kit/StaticSet.ts";
 import { buildFence } from "./Rim.ts";
 
 /** How thick the slab is, and how far down the wall's foundation goes. */
@@ -185,6 +186,19 @@ interface WallSpot {
   out: number;
 }
 
+/**
+ * The straight sides of a polygonal or rectangular wall: which way each faces (0 = +z, PI/2 = +x), how far out it
+ * stands and half its length. Each side meets the next at `turn`, half the angle the wall turns there.
+ */
+function straightSides(shape: ArenaShape): { angle: number; out: number; half: number; turn: number }[] {
+  if (shape.kind === "circle") return [];
+  if (shape.kind === "rect") {
+    return [0, 1, 2, 3].map((k) => ({ angle: (k * TAU) / 4, out: k % 2 ? shape.halfWidth : shape.halfDepth, half: k % 2 ? shape.halfDepth : shape.halfWidth, turn: Math.PI / 4 }));
+  }
+  const half = shape.apothem * Math.tan(Math.PI / shape.sides);
+  return Array.from({ length: shape.sides }, (_, k) => ({ angle: (k * TAU) / shape.sides, out: shape.apothem, half, turn: Math.PI / shape.sides }));
+}
+
 /** Spots every `step` meters along the inner face of the wall, `inset` meters in from it. */
 function wallSpots(shape: ArenaShape, step: number, inset: number): WallSpot[] {
   const spots: WallSpot[] = [];
@@ -197,18 +211,16 @@ function wallSpots(shape: ArenaShape, step: number, inset: number): WallSpot[] {
     }
     return spots;
   }
-  const half = shape.apothem * Math.tan(Math.PI / shape.sides);
-  const n = Math.max(1, Math.round((half * 2) / step));
-  for (let k = 0; k < shape.sides; k++) {
-    const a = (k * TAU) / shape.sides;
-    const sx = Math.sin(a);
-    const sz = Math.cos(a);
-    const r = shape.apothem - inset;
+  for (const side of straightSides(shape)) {
+    const n = Math.max(1, Math.round((side.half * 2) / step));
+    const sx = Math.sin(side.angle);
+    const sz = Math.cos(side.angle);
+    const r = side.out - inset;
     // Clear of the corners, where two sides' rows would cross.
     for (let i = 0; i < n; i++) {
-      const t = -half + ((i + 0.5) * half * 2) / n;
-      if (Math.abs(t) > half - step * 0.5) continue;
-      spots.push({ x: sx * r + sz * t, z: sz * r - sx * t, out: a });
+      const t = -side.half + ((i + 0.5) * side.half * 2) / n;
+      if (Math.abs(t) > side.half - step * 0.5) continue;
+      spots.push({ x: sx * r + sz * t, z: sz * r - sx * t, out: side.angle });
     }
   }
   return spots;
@@ -328,13 +340,14 @@ function paintPaving(g: CanvasRenderingContext2D, S: number, img: HTMLImageEleme
 }
 
 /**
- * A trough's iron frame: how far it reaches each side of the crack (meters), and how it is drawn. `plate`: a band of
- * iron plate from edge to edge. `kerbs`: two thin iron kerbs with the paving left bare between them.
+ * A trough's iron frame reaches as far each side of the crack as a champion standing beside it is burned: the frame
+ * is the only mark of where the fire reaches (nothing else is drawn round a rift). `plate`: a band of iron plate from
+ * edge to edge. `kerbs`: two thin iron kerbs with the paving left bare between them.
  */
-const TROUGH_FRAME = 1.05;
+const TROUGH_FRAME = rules.rifts.halfWidth + Math.max(...playableChampions.map((c) => c.stats.radius)) * rules.areaBodyFactor;
 const TROUGH_STYLE: "plate" | "kerbs" = "plate";
 /** The dark channel down the middle, where the crack opens (meters wide). */
-const TROUGH_CHANNEL = 0.7;
+const TROUGH_CHANNEL = 0.44;
 
 /**
  * The troughs a look's rifts run in: iron along each one, with a paler worn lip and a row of rivets down both sides.
@@ -581,7 +594,7 @@ const DAIS_SANDSTONE = ["#c2b496", "#b3a486", "#a29275"] as const;
  * Big flagstones round a centre slab, a plain band near the edge where the orb's clock carves its runes
  * (OrbClock.ts), and a heavy edge.
  */
-function paintDais(g: CanvasRenderingContext2D, state: MatchState, k: number, m: number, tones: readonly [string, string, string] = DAIS_SANDSTONE): void {
+export function paintDais(g: CanvasRenderingContext2D, state: MatchState, k: number, m: number, tones: readonly [string, string, string] = DAIS_SANDSTONE): void {
   const R = clockRadius(state);
   if (R === null) return;
   const px = (r: number) => r * k;
@@ -633,7 +646,15 @@ function paintDais(g: CanvasRenderingContext2D, state: MatchState, k: number, m:
   g.stroke();
 }
 
-export class Floor {
+/** What an arena stands on, whoever builds it: the painted floor and its wall here, or a scene of its own (sets/). */
+export interface Ground {
+  readonly group: THREE.Group;
+  /** Where its braziers burn: the world lights their fires (it owns the particles). */
+  readonly braziers: readonly { x: number; y: number; z: number }[];
+  update(state: MatchState, time: number): void;
+}
+
+export class Floor implements Ground {
   readonly group = new THREE.Group();
   private readonly texture: THREE.CanvasTexture;
   private readonly canvas: HTMLCanvasElement;
@@ -698,16 +719,15 @@ export class Floor {
       }
     } else {
       // Each side's row runs out to where its outer face meets the next side's, so the corners close.
-      const half = (wallInradius(shape) + 0.9) * Math.tan(Math.PI / shape.sides);
-      const n = Math.max(1, Math.round((half * 2) / RIM_BLOCK));
-      const r = shape.apothem + 0.45;
-      for (let k = 0; k < shape.sides; k++) {
-        const angle = (k * TAU) / shape.sides;
-        const sx = Math.sin(angle);
-        const sz = Math.cos(angle);
+      for (const side of straightSides(shape)) {
+        const half = side.half + 0.9 * Math.tan(side.turn);
+        const n = Math.max(1, Math.round((half * 2) / RIM_BLOCK));
+        const r = side.out + 0.45;
+        const sx = Math.sin(side.angle);
+        const sz = Math.cos(side.angle);
         for (let i = 0; i < n; i++) {
           const t = -half + ((i + 0.5) * half * 2) / n;
-          blocks.push({ x: sx * r + sz * t, z: sz * r - sx * t, angle, width: (half * 2) / n });
+          blocks.push({ x: sx * r + sz * t, z: sz * r - sx * t, angle: side.angle, width: (half * 2) / n });
         }
       }
     }
@@ -801,6 +821,7 @@ export class Floor {
       corner.add(halo);
       dressed.add(corner);
     }
+    weld(dressed);
     addInk(dressed, ink, true);
     this.group.add(dressed);
   }

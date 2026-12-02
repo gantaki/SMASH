@@ -120,9 +120,12 @@ export const rules: MatchRules = {
     keepAfterHit: 0.3,
   },
   rifts: {
-    halfWidth: 0.7,
-    // A longer rest than a blast's cooldown: the fire is a place to be thrown into, not a wall across the arena.
-    cycle: { dormant: 4, warn: 1.2, erupt: 0.9 },
+    // A metre of fire: narrow enough to step over in a stride, wide enough that a body stunned against the wall beside
+    // it burns.
+    halfWidth: 0.5,
+    // A longer rest than a blast's cooldown: the fire is a place to be thrown into, not a wall across the arena. The
+    // warning is sparks out of the crack and nothing drawn on the floor, so it is long enough to be noticed.
+    cycle: { dormant: 4, warn: 1.5, erupt: 0.9 },
     damage: 8,
     tickInterval: 0.3,
     status: [{ id: "slow", duration: 0.6, amount: 0.3 }],

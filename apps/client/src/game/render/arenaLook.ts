@@ -7,7 +7,7 @@ import type { ArenaId } from "@smash/content";
 import type { MatchState } from "@smash/sim";
 
 /** The drawings in assets/art/arena/ (recipe: assets/art/README.md, "Arena"); arenaLook.test.ts checks each is there. */
-export const ARENA_ART = ["floor-garden", "floor-forge", "floor-frost", "ivy-curtain", "ivy-drape", "ivy-clump", "fence-iron", "masonry", "basalt", "ice-wall"] as const;
+export const ARENA_ART = ["floor-garden", "floor-forge", "floor-frost", "ivy-curtain", "ivy-drape", "ivy-clump", "fence-iron", "masonry", "basalt", "ice-wall", "quay-atlas", "roof-tiles", "cobbles", "ripples", "tree"] as const;
 export type ArenaArtId = (typeof ARENA_ART)[number];
 
 /** The light an arena stands in, and what lies round it: the sky, the stands across the chasm and the chasm itself. */
@@ -35,6 +35,13 @@ export interface Ambience {
 export type Motes = "embers" | "snow";
 
 export interface ArenaLook {
+  /**
+   * The arena is a scene of its own (render/sets/): its ground, its wall and what stands round it are built by that
+   * set, and none of the paving, the rim, the stands or the chasm below apply.
+   */
+  scene?: "quay";
+  /** A wooden barrier is a market stall: a counter under a striped awning. */
+  stalls?: boolean;
   /** A painting of the whole floor seen from above, laid under the layout's surfaces; without one, the plain slabs. */
   paving?: ArenaArtId;
   /**
@@ -133,6 +140,8 @@ export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
       fireLight: 0x6ab4ff,
     },
   },
+  // A street in the old quarter of a town, between two canals: lantern light at dusk. Built by its own set.
+  quay: { scene: "quay", stalls: true, pavingMute: 0, pavingEdge: "#ffffff", rim: "blocks", walls: "slab", ambience: { ...DUSK, background: 0x14100e, sun: 0xffd9b0, sunIntensity: 2.4, skyIntensity: 1.3 } },
 };
 
 /** The look of the arena a match is fought in (the training range's lab stands inside it and shares it). */

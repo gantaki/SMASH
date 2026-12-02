@@ -186,6 +186,15 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
   - **The Frost Gates, a frozen court** (Blackstone by night, under ice): lake ice over old paving, walls of sawn ice
     under snow with icicles, the arena wall under snow with a glowing ice crystal on each corner, cold light, blue
     fire in the braziers and a blue glow in the chasm, snow falling.
+  - **The Mill Quay, a street in an old town** (`render/sets/Quay.ts`, [ADR 0023](adr/0023-streets-and-scenery.md)):
+    cobbles in courses and in rings round the yard, masonry banks, half-timbered houses standing out of the far canal,
+    a town gate at each end, and on the near side only a low wall with lanterns and a garden, so nothing stands
+    between the camera and the fight. Lantern light at dusk; the water is greyed teal, darker than the paving.
+- **Shape is geometry, surface is a drawing.** What gives a building its silhouette and its shadows is modelled, in
+  simple shapes: an upper storey that juts out, corner posts, sills and shutters, an awning, a sign on a bracket, a
+  roof's fascia and barge boards, a dormer, a chimney; a gate's buttresses and battlements; a wall's buttresses. A
+  front that is only a picture on a box looks flat from every camera but the one it was drawn for. What is flat on
+  the real thing stays a drawing: plaster, beams between posts, glass, planks, joints of masonry.
 - **Drawn detail is a drawing.** Where a surface needs more than a flat tone (paving, masonry, ironwork, leaves), it
   gets a hand-inked drawing as its texture, in the champions' line and flat cel fills, never a photo texture and never
   noise. The drawing carries its own ink line, so a card of ivy or iron gets no outline hull; solid blocks keep
@@ -209,7 +218,7 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
   paving (a look's drawing of the whole floor from above, laid under the layout's surfaces and the dais): stones of
   about a champion's size in ring courses, joints as a soft ink line, one narrow range of greyed values, greyed
   further and darkened toward the wall when it is laid (`paintPaving` in `render/Floor.ts`), nothing on it brighter
-  or more saturated than a champion. A rift's crack is the darkest mark on the floor either way. A dark floor (the
+  or more saturated than a champion. A rift's crack is the darkest mark on the floor either way, and a rift's warning is sparks out of the crack, not a shape laid on the floor: where it burns is shown by the iron frame it runs in. A dark floor (the
   Forge's slate) is lifted with a wash when it is laid (`pavingWash`): champions and their shadows are read against
   the floor, so it stays a middle value in every arena, and the dais is its lightest part.
 - **The edge reads.** The wall is darker than the paving, so the edge of the arena is clear at a glance (on ice it

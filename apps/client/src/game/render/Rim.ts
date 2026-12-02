@@ -7,6 +7,7 @@ import { arenaTexture, hash } from "./arenaLook.ts";
 import { FLOOR_DEPTH, glowTexture } from "./Floor.ts";
 import { ivyClump, ivyDrape, ivyTuft } from "./Ivy.ts";
 import { G, TAU } from "./gfx.ts";
+import { weld } from "./kit/StaticSet.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
 
 /** Panels of fence all the way round; a pier stands between each two. */
@@ -99,8 +100,6 @@ export function buildFence(radius: number, ivy: boolean): THREE.Group {
     s.scale.setScalar(2.8);
     group.add(s);
   }
-  addInk(group, ink, true);
-
   // Iron panels from pier to pier, their ends inside the stone. The drawing has its own ink line: no outline hull.
   const half = Math.PI / SECTIONS;
   const chord = 2 * pierR * Math.sin(half);
@@ -112,7 +111,7 @@ export function buildFence(radius: number, ivy: boolean): THREE.Group {
   ironwork.side = THREE.DoubleSide;
   const panelR = pierR * Math.cos(half);
   const sectionAngle = (i: number): number => ((i + 0.5) / SECTIONS) * TAU;
-  ring(panelGeometry, ironwork, SECTIONS, (i) => ({ a: sectionAngle(i), r: panelR, y: PLINTH_HEIGHT + 0.08 + PANEL_HEIGHT / 2, sx: chord, sy: PANEL_HEIGHT, sz: 1 }));
+  ring(panelGeometry, ironwork, SECTIONS, (i) => ({ a: sectionAngle(i), r: panelR, y: PLINTH_HEIGHT + 0.08 + PANEL_HEIGHT / 2, sx: chord, sy: PANEL_HEIGHT, sz: 1 })).userData.noInk = true;
 
   if (ivy) {
     for (let i = 0; i < SECTIONS; i++) {
@@ -145,5 +144,9 @@ export function buildFence(radius: number, ivy: boolean): THREE.Group {
       group.add(spot);
     }
   }
+  // The whole fence stands still: welded, it is a mesh a material (stone, glass, iron, three of ivy) instead of a
+  // dozen instanced parts and fifty cards.
+  weld(group);
+  addInk(group, ink, true);
   return group;
 }

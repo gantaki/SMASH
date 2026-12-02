@@ -8,6 +8,8 @@ import {
   createMatch,
   emptyInput,
   floorTiles,
+  flowAt,
+  labFits,
   polylineDistance,
   runBotMatch,
   shoveOutcome,
@@ -24,6 +26,7 @@ import {
   type SimEvent,
 } from "./index.ts";
 import { knock } from "./combat.ts";
+import { applyStatus, hasStatus } from "./status.ts";
 import { createRng } from "./rng.ts";
 import { harpoon, lendHarpoon } from "./testHarpoon.ts";
 import { BOT_MATCH_TIMEOUT_MS } from "./testLimits.ts";
@@ -223,10 +226,31 @@ describe("every arena", () => {
   it("is what the training range switches to from the lab", () => {
     for (const id of ARENA_IDS) {
       const state = createMatch({ seed: 1, mode: "training", lab: true, arena: id, players: [{ champion: "grakk", controller: "human" }, { champion: "dummy", controller: "dummy" }] });
-      expect(state.training.lab).toBe(true);
+      // The lab is laid out for the round arena: a narrower one (the Mill Quay) has no room for it, and its range
+      // opens on the arena itself.
+      expect(state.training.lab, id).toBe(labFits(arenaShape(state)));
       trainingCommand(state, { t: "toggleLab" });
       expect(state.training.lab).toBe(false);
       expect(state.obstacles.map((o) => o.kind).sort()).toEqual(arenas[id].obstacles.map((o) => o.kind).sort());
+      // And the switch back finds the lab only where it stands.
+      trainingCommand(state, { t: "toggleLab" });
+      expect(state.training.lab, id).toBe(labFits(arenaShape(state)));
+    }
+  });
+
+  it("carries the same way seen from either team's end: its surfaces and its currents are point-symmetric to the meter", () => {
+    for (const id of ARENA_IDS) {
+      const s = scene("grakk", id);
+      const reach = wallReach(arenaShape(s.state));
+      for (let x = -reach; x <= reach; x += 0.9) {
+        for (let z = -reach; z <= reach; z += 0.7) {
+          expect(surfaceAt(s.state, -x, -z), `${id}: ${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(surfaceAt(s.state, x, z));
+          const here = flowAt(s.state, x, z);
+          const there = flowAt(s.state, -x, -z);
+          expect(there.x + here.x).toBeCloseTo(0, 9);
+          expect(there.z + here.z).toBeCloseTo(0, 9);
+        }
+      }
     }
   });
 });
@@ -295,8 +319,11 @@ describe("the Forge", () => {
     const s = scene("quill", "forge");
     const wall = s.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z > 0)!;
     const rift = s.state.rifts.reduce((best, r) => (polylineDistance(r.points, wall.x, wall.z) < polylineDistance(best.points, wall.x, wall.z) ? r : best));
-    // The point of the trough beside the middle of the wall, and the way from it to the wall.
-    const beside = rift.points.reduce((best, p) => (Math.hypot(p.x - wall.x, p.z - wall.z) < Math.hypot(best.x - wall.x, best.z - wall.z) ? p : best));
+    // The point of the trough beside the middle of the wall (a trough is straight), and the way from it to the wall.
+    const from = rift.points[0]!;
+    const to = rift.points[rift.points.length - 1]!;
+    const along = ((wall.x - from.x) * (to.x - from.x) + (wall.z - from.z) * (to.z - from.z)) / ((to.x - from.x) ** 2 + (to.z - from.z) ** 2);
+    const beside = { x: from.x + (to.x - from.x) * along, z: from.z + (to.z - from.z) * along };
     const gap = Math.hypot(wall.x - beside.x, wall.z - beside.z);
     const nx = (wall.x - beside.x) / gap;
     const nz = (wall.z - beside.z) / gap;
@@ -423,5 +450,165 @@ describe("the Frost Gates", () => {
   it("bots finish a match on it, and a 2v2", () => {
     expect(runBotMatch({ seed: 7, champions: ["grakk", "pyra"], arena: "frost" }).winner).not.toBe(-1);
     expect(runBotMatch({ seed: 8, champions: ["quill", "lune", "tally", "gochu"], arena: "frost" }).winner).not.toBe(-1);
+  }, BOT_MATCH_TIMEOUT_MS * 2);
+});
+
+describe("the Mill Quay", () => {
+  const quay = arenas.quay;
+  const shape = quay.shape!;
+  const canal = surfaces.canal;
+
+  it("is a street: a wall longer than it is wide, the teams at its two ends, facing each other", () => {
+    expect(shape.kind).toBe("rect");
+    if (shape.kind !== "rect") return;
+    expect(shape.halfWidth).toBeGreaterThan(shape.halfDepth * 2);
+    const s = scene("grakk", "quay");
+    expect(arenaShape(s.state)).toEqual(shape);
+    expect(s.a.x).toBeCloseTo(quay.spawns![0].x, 6);
+    expect(s.b.x).toBeCloseTo(quay.spawns![1].x, 6);
+    expect(s.a.z).toBeCloseTo(0, 6);
+    // Each looks down the street at the other.
+    expect(s.a.face).toBeCloseTo(Math.PI / 2, 6);
+    expect(s.b.face).toBeCloseTo(-Math.PI / 2, 6);
+    expect(wallReach(shape)).toBeCloseTo(Math.hypot(shape.halfWidth, shape.halfDepth), 9);
+  });
+
+  it("stands team-mates side by side across the street", () => {
+    const state = createMatch({
+      seed: 5,
+      mode: "duel",
+      arena: "quay",
+      players: ["grakk", "pyra", "lune", "quill"].map((champion) => ({ champion, controller: "bot" as const })),
+    });
+    for (const team of [0, 1] as const) {
+      const mates = state.units.filter((u): u is ChampionUnit => u.kind === "champion" && u.team === team);
+      expect(mates).toHaveLength(2);
+      expect(mates[0]!.x).toBeCloseTo(mates[1]!.x, 6);
+      expect(Math.abs(mates[0]!.z - mates[1]!.z)).toBeCloseTo(arena.spawnSpread, 6);
+    }
+  });
+
+  it("holds a body at each of its four sides and in a corner", () => {
+    const s = scene("grakk", "quay");
+    if (shape.kind !== "rect") return;
+    place(s.b, -15, 0);
+    for (const [x, z, move, check] of [
+      [20, -3, { x: 1, z: 0 }, () => expect(s.a.x).toBeCloseTo(shape.halfWidth - arena.wallMargin, 2)],
+      [-20, 3, { x: -1, z: 0 }, () => expect(s.a.x).toBeCloseTo(-shape.halfWidth + arena.wallMargin, 2)],
+      [13, -8, { x: 0, z: -1 }, () => expect(s.a.z).toBeCloseTo(-shape.halfDepth + arena.wallMargin, 2)],
+      [-13, 8, { x: 0, z: 1 }, () => expect(s.a.z).toBeCloseTo(shape.halfDepth - arena.wallMargin, 2)],
+      [13.2, 8, { x: Math.SQRT1_2, z: Math.SQRT1_2 }, () => expect(wallDistance(shape, s.a.x, s.a.z).distance).toBeCloseTo(arena.wallMargin, 2)],
+    ] as const) {
+      place(s.a, x, z);
+      s.input.move = move;
+      s.run(4);
+      check();
+      expect(wallDistance(shape, s.a.x, s.a.z).distance).toBeGreaterThan(arena.wallMargin - 0.01);
+    }
+  });
+
+  it("has canals with straight banks, a round yard that bulges into them, and stone landings in the water", () => {
+    const s = scene("grakk", "quay");
+    const on = (x: number, z: number) => surfaceAt(s.state, x, z);
+    // The bank is the same line all the way along the quay, not the ragged edge of a ring of tiles.
+    for (let x = -22; x <= 22; x += 1.3) {
+      if (Math.abs(x) < 8.5) continue;
+      expect(on(x, 5.45), `${x}`).toBe(surfaces.stone);
+      expect(on(x, -5.45), `${x}`).toBe(surfaces.stone);
+      if (Math.abs(Math.abs(x) - 13) > 1.7) {
+        expect(on(x, 5.55), `${x}`).toBe(canal);
+        expect(on(x, -9.9), `${x}`).toBe(canal);
+      }
+    }
+    // The yard, and the neck of water past it.
+    expect(on(0, 7.9)).toBe(surfaces.stone);
+    expect(on(0, 8.1)).toBe(canal);
+    expect(on(5.6, 5.8)).toBe(canal);
+    // A landing, with water all round it.
+    for (const shard of quay.shards) {
+      expect(on(shard.x, shard.z)).toBe(surfaces.stone);
+      for (const [dx, dz] of [[1.8, 0], [-1.8, 0], [0, 1.7], [0, -1.7]] as const) expect(on(shard.x + dx, shard.z + dz), `${shard.x + dx}, ${shard.z + dz}`).toBe(canal);
+    }
+  });
+
+  it("carries whoever stands in a canal: east in the far one, west in the near one, and nobody on stone", () => {
+    const s = scene("grakk", "quay");
+    const drift = (x: number, z: number) => {
+      place(s.a, x, z);
+      place(s.b, -x, -z);
+      s.run(1);
+      return { a: s.a.x - x, az: s.a.z - z, b: s.b.x + x };
+    };
+    // The far canal (-z) runs east, the near one west; the other team's champion, at the mirror place, goes the other way.
+    const far = drift(-19.5, -7.7);
+    expect(far.a).toBeGreaterThan(canal.flow! * 0.94);
+    expect(far.a).toBeLessThan(canal.flow! * 1.01);
+    expect(far.az).toBeCloseTo(0, 6);
+    expect(far.b).toBeCloseTo(-far.a, 6);
+    // On the quay, in the yard and on a landing nothing moves; past the yard, in the neck of water, it does.
+    for (const [x, z] of [[-15, 3], [-2, -7.2], [-quay.shards[0]!.x * 1, quay.shards[0]!.z * 1]] as const) {
+      const still = drift(x, z);
+      expect(still.a, `${x}, ${z}`).toBeCloseTo(0, 6);
+    }
+    expect(drift(0, -9).a).toBeGreaterThan(canal.flow! * 0.94);
+  });
+
+  it("slows a walk against the current to a crawl and speeds one with it", () => {
+    const s = scene("grakk", "quay");
+    // Along the far wall, where no landing stands in the water.
+    const walk = (dir: number) => {
+      place(s.a, 10 * -dir, -9);
+      place(s.b, 0, 3);
+      s.input.move = { x: dir, z: 0 };
+      s.run(0.4);
+      const from = s.a.x;
+      s.run(1);
+      return (s.a.x - from) * dir;
+    };
+    const down = walk(1);
+    const up = walk(-1);
+    s.input.move = { x: 0, z: 0 };
+    expect(down - up).toBeCloseTo(canal.flow! * 2, 0);
+    expect(up).toBeGreaterThan(0.5);
+  });
+
+  it("carries a crate down the canal until it beaches on a landing", () => {
+    const s = scene("grakk", "quay");
+    place(s.a, -18, 0);
+    place(s.b, 18, 0);
+    const crate = s.state.obstacles.find((o) => o.kind === "crate")!;
+    crate.x = -10;
+    crate.z = -9;
+    s.run(2);
+    expect(crate.x - -10).toBeGreaterThan(canal.flow! * 2 * 0.94);
+    expect(crate.z).toBeCloseTo(-9, 1);
+    // It beaches on a landing: stone carries nothing.
+    crate.x = -16;
+    crate.z = -7.9;
+    s.run(4);
+    expect(surfaceAt(s.state, crate.x, crate.z)).toBe(surfaces.stone);
+    expect(Math.abs(crate.x - quay.shards[0]!.x)).toBeLessThan(2);
+  });
+
+  it("puts a burn out in the water", () => {
+    const s = scene("grakk", "quay");
+    place(s.a, -17, 2);
+    place(s.b, 10, 2);
+    applyStatus({ state: s.state, events: [], rng: createRng(1), dt: TICK_DT }, s.a, { id: "burn", duration: 5, amount: 4 });
+    s.run(0.2);
+    expect(hasStatus(s.a, "burn")).toBe(true);
+    place(s.a, -17, 7.7);
+    s.run(0.1);
+    expect(hasStatus(s.a, "burn")).toBe(false);
+  });
+
+  it("closes the sudden death zone from its corners", () => {
+    const s = scene("grakk", "quay");
+    expect(s.state.suddenDeath.zoneRadius).toBeCloseTo(wallReach(shape), 6);
+  });
+
+  it("bots finish a match on it, and a 2v2", () => {
+    expect(runBotMatch({ seed: 7, champions: ["grakk", "pyra"], arena: "quay" }).winner).not.toBe(-1);
+    expect(runBotMatch({ seed: 8, champions: ["quill", "lune", "tally", "gochu"], arena: "quay" }).winner).not.toBe(-1);
   }, BOT_MATCH_TIMEOUT_MS * 2);
 });

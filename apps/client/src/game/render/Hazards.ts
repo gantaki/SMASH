@@ -1,7 +1,7 @@
 // Arena hazards: sudden death's closing zone, and a layout's rifts (cracks that erupt like geysers).
 
 import * as THREE from "three";
-import { arena, playableChampions, rules } from "@smash/content";
+import { rules } from "@smash/content";
 import { arenaShape, wallReach, type MatchState, type Rift } from "@smash/sim";
 import { basic, discard, rgb } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
@@ -9,7 +9,6 @@ import type { Particles } from "./Particles.ts";
 interface RiftView {
   group: THREE.Group;
   crack: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  glow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   core: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** Points along the crack for emitting particles. */
   samples: { x: number; z: number }[];
@@ -19,12 +18,13 @@ const STEAM_A = rgb("#fff1c2");
 const LAVA_A = rgb("#ffb347");
 const LAVA_B = rgb("#c21a00");
 const EMBER = rgb("#ff7a2b");
+const SPARK = rgb("#fff0b8");
+/** Sparks a second out of a rift that is about to erupt: as its warning starts, and just before it blows. */
+const SPARKS = [26, 150] as const;
 const ZONE_COLOR = 0xff3b2a;
 /** The dark crack and the hot core down its middle, as shares of the rift's half-width. */
-const CRACK_WIDTH = 0.42;
-const CORE_WIDTH = 0.16;
-/** Every champion's collision radius (content reference value): the danger area is drawn for it. */
-const CHAMPION_RADIUS = Math.max(...playableChampions.map((c) => c.stats.radius));
+const CRACK_WIDTH = 0.36;
+const CORE_WIDTH = 0.14;
 
 /** Small deterministic hash so a rift's jagged edge is stable from frame to frame. */
 const hash = (n: number): number => {
@@ -33,18 +33,10 @@ const hash = (n: number): number => {
 };
 
 /**
- * A ribbon of the given half-width along a polyline, lying on the ground. A crack tapers to a point at both ends and
- * has jagged edges; with `full` it keeps its width all along and runs `halfWidth` past both ends, which is the shape
- * the sim measures (a capsule around the polyline): the danger area must not be drawn smaller than where it burns.
+ * A ribbon of the given half-width along a polyline, lying on the ground: a crack that tapers to a point at both
+ * ends and has jagged edges.
  */
-function ribbon(points: readonly { x: number; z: number }[], halfWidth: number, jag: number, seed: number, full = false): THREE.BufferGeometry {
-  if (full && points.length > 1) {
-    const cap = (from: { x: number; z: number }, to: { x: number; z: number }) => {
-      const l = Math.hypot(to.x - from.x, to.z - from.z) || 1;
-      return { x: to.x + ((to.x - from.x) / l) * halfWidth, z: to.z + ((to.z - from.z) / l) * halfWidth };
-    };
-    points = [cap(points[1]!, points[0]!), ...points, cap(points[points.length - 2]!, points[points.length - 1]!)];
-  }
+function ribbon(points: readonly { x: number; z: number }[], halfWidth: number, jag: number, seed: number): THREE.BufferGeometry {
   const pts: { x: number; z: number }[] = [];
   for (let i = 0; i + 1 < points.length; i++) {
     const a = points[i]!;
@@ -64,7 +56,7 @@ function ribbon(points: readonly { x: number; z: number }[], halfWidth: number, 
     const nx = -dz / l;
     const nz = dx / l;
     // Taper to a point at both ends; jitter the edges.
-    const taper = full ? 1 : Math.min(1, i / 2, (pts.length - 1 - i) / 2);
+    const taper = Math.min(1, i / 2, (pts.length - 1 - i) / 2);
     const wl = halfWidth * taper * (1 - jag * hash(seed + i * 2));
     const wr = halfWidth * taper * (1 - jag * hash(seed + i * 2 + 1));
     pos.push(p.x + nx * wl, 0, p.z + nz * wl, p.x - nx * wr, 0, p.z - nz * wr);
@@ -100,16 +92,13 @@ export class Hazards {
   private makeRift(r: Rift): RiftView {
     const hw = rules.rifts.halfWidth;
     const group = new THREE.Group();
-    // Danger area (where a unit's centre is burned: the crack's half-width plus the share of a body that counts),
-    // hot core, and the dark crack itself.
-    const reach = hw + CHAMPION_RADIUS * rules.areaBodyFactor;
-    const glow = new THREE.Mesh(ribbon(r.points, reach, 0, r.id, true), basic(0xff5a1f, 0.2, true));
-    glow.position.y = 0.024;
+    // The dark crack and the hot core down its middle. Where it burns is not drawn here: a look frames its rifts
+    // (the Forge's iron troughs, Floor.ts), and the warning is sparks.
     const crack = new THREE.Mesh(ribbon(r.points, hw * CRACK_WIDTH, 0.55, r.id + 50), basic(0x120805, 0.92));
     crack.position.y = 0.03;
     const core = new THREE.Mesh(ribbon(r.points, hw * CORE_WIDTH, 0.5, r.id + 90), basic(0xffb347, 0.8, true));
     core.position.y = 0.036;
-    group.add(glow, crack, core);
+    group.add(crack, core);
     this.group.add(group);
     const samples: { x: number; z: number }[] = [];
     for (let i = 0; i + 1 < r.points.length; i++) {
@@ -118,7 +107,7 @@ export class Hazards {
       const n = Math.max(1, Math.round(Math.hypot(b.x - a.x, b.z - a.z) / 0.6));
       for (let k = 0; k < n; k++) samples.push({ x: a.x + ((b.x - a.x) * k) / n, z: a.z + ((b.z - a.z) * k) / n });
     }
-    return { group, crack, glow, core, samples };
+    return { group, crack, core, samples };
   }
 
   /** Burst along the whole crack when it erupts. */
@@ -160,33 +149,30 @@ export class Hazards {
       let v = this.rifts.get(r.id);
       if (!v) this.rifts.set(r.id, (v = this.makeRift(r)));
       const k = 1 - r.time / r.total;
-      let glow = 0.1;
       let core = 0.35 + 0.1 * Math.sin(time * 3 + r.id);
       if (!live) {
         // Quiet: just the crack and a dim core.
       } else if (r.phase === "warn") {
-        // Telegraph: the danger area brightens and flickers faster until it blows.
-        glow = 0.18 + 0.45 * k + 0.12 * Math.sin(time * (10 + 30 * k));
-        core = 0.6 + 0.4 * k;
+        // The warning: sparks fly out of the crack, a few at first, a shower just before it blows, and the core
+        // heats up. Nothing is drawn on the floor round it.
+        core = 0.55 + 0.45 * k;
         if (dt > 0) {
-          for (let i = 0, n = Math.round(1 + 5 * k); i < n; i++) {
+          const n = Math.floor((SPARKS[0] + (SPARKS[1] - SPARKS[0]) * k * k) * dt + Math.random());
+          for (let i = 0; i < n; i++) {
             const s = v.samples[Math.floor(Math.random() * v.samples.length)]!;
-            this.particles.emit(s.x, 0.1, s.z, { spd: 0.6, vy: 1.2 + 2.5 * k, col: EMBER, col2: LAVA_B, life: 0.5, size: 0.3 + 0.2 * k, jit: 0.5 });
+            this.particles.emit(s.x, 0.1, s.z, { spd: 1.1 + 1.4 * k, vy: 2.2 + 3.2 * k, up: 1.2, col: SPARK, col2: EMBER, life: 0.45 + 0.3 * Math.random(), size: 0.13 + 0.07 * k, grav: 7, jit: 0.25 });
           }
         }
       } else if (r.phase === "erupt") {
-        glow = 0.8 + 0.15 * Math.sin(time * 40);
         core = 1;
         if (dt > 0) {
           for (let i = 0; i < 10; i++) {
             const s = v.samples[Math.floor(Math.random() * v.samples.length)]!;
-            this.particles.emit(s.x, 0.2, s.z, { n: 2, spd: 1.2, vy: 7, up: 1.2, col: LAVA_A, col2: LAVA_B, life: 0.6, size: 0.75, grav: 6, jit: 0.6 });
-            this.particles.emit(s.x, 1.2, s.z, { spd: 0.8, vy: 4.5, col: STEAM_A, col2: LAVA_A, life: 0.5, size: 1.0, jit: 0.7, drag: 1 });
+            this.particles.emit(s.x, 0.2, s.z, { n: 2, spd: 1.2, vy: 7, up: 1.2, col: LAVA_A, col2: LAVA_B, life: 0.6, size: 0.75, grav: 6, jit: 0.5 });
+            this.particles.emit(s.x, 1.2, s.z, { spd: 0.8, vy: 4.5, col: STEAM_A, col2: LAVA_A, life: 0.5, size: 1.0, jit: 0.6, drag: 1 });
           }
         }
       }
-      v.glow.material.opacity = glow;
-      v.glow.material.color.set(live && r.phase === "erupt" ? 0xffd27a : 0xff5a1f);
       v.core.material.opacity = core;
     }
     for (const [id, v] of this.rifts) {
