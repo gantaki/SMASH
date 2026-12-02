@@ -15,8 +15,14 @@ export interface ViewFeel {
   kickDamping: number;
   /** 1: the picture jumps the way the blow went (the camera steps against it). -1: the other way. */
   kickDirection: 1 | -1;
-  /** Multiplies the shake when the viewer is hurt, and every other shake (slams, blasts, the orb). */
+  /** Multiplies every shake: a big hit dealt or taken, slams, falling ultimates, the orb. */
   shake: number;
+  /**
+   * A direct hit the viewer deals or takes shakes the view only from this much damage on (a basic attack does not;
+   * an empowered strike, a Fireball, a Longshot, an ultimate do), by `bigHitShakePerDamage` meters per point.
+   */
+  bigHit: number;
+  bigHitShakePerDamage: number;
   /** How fast a shake dies down, in meters of shake per second. */
   shakeDecay: number;
   /** How fast the camera catches up with the champion: the share of the gap closed each second. */
@@ -45,6 +51,8 @@ export const DEFAULT_FEEL: Readonly<ViewFeel> = {
   kickDamping: 0.55,
   kickDirection: -1,
   shake: 1,
+  bigHit: 18,
+  bigHitShakePerDamage: 0.025,
   shakeDecay: 2.2,
   follow: 4.5,
   lookAhead: 0.28,
@@ -103,6 +111,15 @@ export class CameraKick {
 /** How hard the viewer's own hit kicks the camera, in meters. */
 export function kickAmount(feel: ViewFeel, damage: number): number {
   return Math.min(feel.kickMax, Math.max(0, feel.kick + feel.kickPerDamage * damage));
+}
+
+/** The most a single big hit shakes the view, in meters (before `shake`). */
+const BIG_HIT_SHAKE_MAX = 0.6;
+
+/** How hard a direct hit of `damage` dealt or taken by the viewer shakes the view: nothing below `bigHit`. */
+export function bigHitShake(feel: ViewFeel, damage: number): number {
+  if (damage < feel.bigHit) return 0;
+  return Math.min(BIG_HIT_SHAKE_MAX, damage * feel.bigHitShakePerDamage);
 }
 
 /** How fast game time runs `t` seconds (real time) after a champion died: 0 frozen, 1 full speed. */

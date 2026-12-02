@@ -51,7 +51,7 @@ import { GpuTimer } from "./post/GpuTimer.ts";
 import { PerfMeter } from "./post/PerfMeter.ts";
 import { World } from "./World.ts";
 import { ZOOM_CAM, keptLookPoint, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
-import { CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
+import { bigHitShake, CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
 import { denialIcon, denialText } from "./denial.ts";
 
 const DEG = Math.PI / 180;
@@ -1019,7 +1019,6 @@ export class GameView {
               p.emit(e.x + dx * 0.9, 1.1, e.z + dz * 0.9, { n: 16, spd: 2.2, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.55, size: 0.6, jit: 0.4 });
             }
             fx.light(e.x + dx, 1.4, e.z + dz, a.color, 140, 0.25);
-            this.shakeAt(e.x, e.z, 0.3);
           } else if (a.kind === "scurry") {
             fx.wave(e.x, e.z, 1.5, a.color, 0.28, true);
             p.emit(e.x, 0.6, e.z, { n: 18, spd: 4, dx: -dx, dz: -dz, cone: 0.8, col: col[0], col2: col[1], life: 0.35, size: 0.4 });
@@ -1080,7 +1079,6 @@ export class GameView {
                 fx.light(e.x, 1.2, e.z, a.color, e.heavy ? 80 : 30, 0.12);
               }
             } else if (!played) fx.boom(e.x, e.z, e.heavy ? 1.7 : 0.75, col, a?.color ?? 0xffa050);
-            this.shakeAt(e.x, e.z, e.heavy ? 0.22 : 0.06);
             this.sound(a?.sfx?.hit ?? "fire_hit", e.x, e.z, e.heavy ? 1 : 0.8);
           } else if (e.reason === "swallowed") {
             // Drawn down into the well: a short inward puff, no impact.
@@ -1105,7 +1103,8 @@ export class GameView {
           const g = state.units.find((u) => u.kind === "champion" && abilityOwner(u, e.abilityId));
           const col = this.palette(g, state);
           const quills = a?.kind === "groundAoe" && a.falling === "quills";
-          this.shakeAt(e.x, e.z, e.falling && !quills ? 0.85 : 0.35);
+          // A falling ultimate shakes the ground; an ordinary blast only shakes the view through its damage (bigHitShake).
+          if (e.falling && !quills) this.shakeAt(e.x, e.z, 0.85);
           this.sound(a?.sfx?.hit, e.x, e.z);
           if (quills && !fx0.kitCode(a.id)) {
             // Quill Rain lands: a spray of bone splinters and a ring, no rock.
@@ -1146,7 +1145,6 @@ export class GameView {
             }
           }
           if (a) fx.light((e.x0 + e.x1) / 2, 0.6, (e.z0 + e.z1) / 2, a.color, 30, 0.2);
-          this.shakeAt((e.x0 + e.x1) / 2, (e.z0 + e.z1) / 2, 0.45);
           break;
         }
         case "kindle": {
@@ -1217,11 +1215,10 @@ export class GameView {
           if (e.amount > 0) {
             const color = mine ? "#ff7b6b" : byMe ? "#fff4d6" : "#ffcf9e";
             overlay.floatText(e.x + rand(-0.3, 0.3), 2.5, e.z, String(Math.max(1, Math.round(e.amount))), color, e.amount >= 25);
-            if (mine && !e.dot) {
-              this.shake = Math.max(this.shake, Math.min(0.6, e.amount * 0.025));
-              this.sound("hurt");
-            }
+            if (mine && !e.dot) this.sound("hurt");
           }
+          // Only a big blow shakes the view, the viewer's own or one the viewer takes: a basic attack does not.
+          if ((mine || byMe) && !e.dot) this.shake = Math.max(this.shake, bigHitShake(this.feel, e.amount + e.absorbed));
           break;
         }
         case "meleeHit": {
@@ -1234,7 +1231,6 @@ export class GameView {
           const d = Math.hypot(dx, dz) || 1;
           if (!this.spine.play(a?.vfx?.hit, this.camera, t.x, t.z, dx / d, dz / d, { empowered: e.empowered })) p.emit(t.x, 1.1, t.z, { n: 14, spd: 4, dx: dx / d, dz: dz / d, cone: 0.6, col: SPARK[0], col2: SPARK[1], life: 0.3, size: 0.36 });
           this.sound(a?.sfx?.hit, t.x, t.z);
-          this.shakeAt(t.x, t.z, e.empowered ? 0.2 : 0.08);
           break;
         }
         case "status": {
@@ -1347,7 +1343,6 @@ export class GameView {
         case "leapLand": {
           const a = abilityById(e.abilityId);
           if (!this.spine.play(a?.vfx?.hit, this.camera, e.x, e.z, 1, 0)) fx.boom(e.x, e.z, e.radius, this.palette(unit(e.unit), state), a?.color ?? GOLD);
-          this.shakeAt(e.x, e.z, 0.4);
           this.sound(a?.sfx?.hit, e.x, e.z);
           break;
         }
@@ -1365,7 +1360,6 @@ export class GameView {
             p.emit(e.x, 1, e.z, { n: 50, spd: 8, col: col[0], col2: col[1], life: 0.5, size: 0.52, drag: 3 });
           }
           fx.light(e.x, 1.5, e.z, a?.color ?? 0xff7a2b, 160, 0.35);
-          this.shakeAt(e.x, e.z, 0.2);
           // A brace bursts a second after it was raised: its sound belongs here, not to the key press.
           // So does the blast a blink arrives in.
           if (a?.kind === "brace" || a?.kind === "blink") this.sound(a.sfx?.hit, e.x, e.z);
@@ -1381,7 +1375,6 @@ export class GameView {
             p.emit(e.x, 0.2, e.z, { n: 18, spd: 3.2, up: 1.2, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.48, grav: 6, jit: e.radius * 0.6 });
           }
           this.sound("ground_slam", e.x, e.z, 0.45);
-          this.shakeAt(e.x, e.z, 0.14);
           break;
         }
         case "channelTick": {
@@ -1451,7 +1444,6 @@ export class GameView {
           if (this.rollsInCode(unit(e.unit), state)) fx.boulder.bounce(e.x, e.z, this.palette(unit(e.unit), state), this.hexOf(unit(e.unit), state, 0x8fc46b));
           else p.emit(e.x, 0.6, e.z, { n: 16, spd: 3.5, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.45, jit: 0.4 });
           this.sound("crate_bump", e.x, e.z, 0.9);
-          this.shakeAt(e.x, e.z, 0.15);
           break;
         case "companionCover":
           // Curled up at its post.
@@ -1464,7 +1456,6 @@ export class GameView {
           p.emit(e.x, 0.8, e.z, { n: 22, spd: 4.5, dx: e.dx, dz: e.dz, cone: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.35, size: 0.42 });
           p.emit(e.x, 0.3, e.z, { n: 12, spd: 2.5, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.45, size: 0.45, jit: 0.4 });
           this.sound("stone_break", e.x, e.z, 0.6);
-          this.shakeAt(e.x, e.z, 0.2);
           break;
         }
         case "companionWell": {
@@ -1635,7 +1626,6 @@ export class GameView {
           // A wall drawn in code (Raise Wall): the seam, the cracks at its foot, the dust. A ring's walls come up with the ring's own effect.
           if (o && codeOn(a?.vfx?.code, "wall")) fx.raiseWall.raise(o.id, { x: o.x, z: o.z, ux: Math.cos(o.rot), uz: Math.sin(o.rot), halfWidth: o.halfWidth }, this.palette(owner, state), this.hexOf(owner, state, a?.color ?? 0x8fc46b));
           else if (!codeOn(a?.vfx?.code, "ring")) p.emit(e.x, 0.3, e.z, { n: 30, spd: 3, up: 0.9, col: DUST[0], col2: DUST[1], life: 0.6, size: 0.5, drag: 2, grav: 4, jit: 1.2 });
-          this.shakeAt(e.x, e.z, 0.12);
           break;
         }
         case "wallExpire":
@@ -1673,7 +1663,6 @@ export class GameView {
           if (codeOn(a?.vfx?.code, "dash")) fx.ram.hit(t.x, t.z, this.palette(unit(e.unit), state), this.hexOf(unit(e.unit), state, a?.color ?? 0x8fc46b));
           else p.emit(t.x, 1.1, t.z, { n: 24, spd: 5, up: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.35, size: 0.45 });
           this.sound(a?.sfx?.hit, t.x, t.z);
-          this.shakeAt(t.x, t.z, 0.3);
           break;
         }
         case "rollEnd":
@@ -1697,7 +1686,6 @@ export class GameView {
           const a = abilityById(e.abilityId);
           p.emit(t.x, 1.1, t.z, { n: 24, spd: 5, up: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.35, size: 0.45 });
           this.sound(a?.sfx?.hit, t.x, t.z);
-          this.shakeAt(t.x, t.z, 0.3);
           break;
         }
         case "crateBump":
