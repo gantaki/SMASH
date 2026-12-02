@@ -104,7 +104,6 @@ export const quillFx: ChampionFxFactory = (kit) => {
         return e.heavy && h?.kind === "companion" && isPet(c, h);
       }
       case "slam":
-      case "bump":
         return e.stacks > 0;
       case "damage":
         return !!guarded(c, e);
@@ -219,7 +218,8 @@ export const quillFx: ChampionFxFactory = (kit) => {
         if (e.stacks > 0) slam(e, c);
         break;
       case "bump":
-        // Wood: no nail, but the quills stuck in the body are driven in all the same.
+        // Wood: no nail, but the quills stuck in the body are driven in all the same. Not claimed: the plain bump's
+        // dust against the wood stays under it.
         if (e.stacks > 0) driven(e, c);
         break;
       case "damage": {

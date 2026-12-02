@@ -69,7 +69,7 @@ const TABS: { id: TabId; label: string; rows: Row[] }[] = [
       { src: "sim", key: "projectileSpeed", label: "Projectile speed", hint: "Every projectile's speed.", min: 0.4, max: 1.8, step: 0.02, format: pct },
       { src: "sim", key: "damage", label: "Damage", hint: "All damage dealt, by everyone.", min: 0, max: 3, step: 0.05, format: pct },
       { src: "sim", key: "knockback", label: "Knockback", hint: "The distance of every shove (a charge's carry keeps pace with the charge).", min: 0, max: 3, step: 0.05, format: pct },
-      { src: "sim", key: "slamStun", label: "Slam stun", hint: `The stun of a slam into something solid (${rules.slam.stun} s by default).`, min: 0, max: 3, step: 0.05, format: (v) => `${(rules.slam.stun * v).toFixed(2)} s` },
+      { src: "sim", key: "slamStun", label: "Slam stun", hint: `The stun of a slam into something hard (${rules.slam.stun} s by default), and of Quill's quills driven in by a slam or a bump.`, min: 0, max: 3, step: 0.05, format: (v) => `${(rules.slam.stun * v).toFixed(2)} s` },
     ],
   },
   {
