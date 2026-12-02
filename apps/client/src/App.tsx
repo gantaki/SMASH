@@ -78,7 +78,13 @@ export function App() {
   // Every match (not the demo behind the menu) starts behind its loading screen. Kept by run: a new run starts fresh.
   const [matchLoad, setMatchLoad] = useState<MatchLoad>(() => freshLoad(-1));
   const load = matchLoad.run === run ? matchLoad : freshLoad(run);
-  const loadOf = useCallback((r: number, change: Partial<MatchLoad>) => setMatchLoad((now) => ({ ...(now.run === r ? now : freshLoad(r)), ...change })), []);
+  // Only the current run's match speaks for the screen: a match already replaced (disposed, or still finishing a load
+  // that ran past its maximum) must not reset the screen of the one after it.
+  const runNow = useRef(run);
+  runNow.current = run;
+  const loadOf = useCallback((r: number, change: Partial<MatchLoad>) => {
+    if (r === runNow.current) setMatchLoad((now) => ({ ...(now.run === r ? now : freshLoad(r)), ...change }));
+  }, []);
   const loadGone = useCallback(() => loadOf(run, { gone: true }), [loadOf, run]);
   // A champion swap is a cross-fade, not a cut: the old demo fight keeps playing on its own canvas, laid over the new
   // one, until it has faded out. `leaving` is the run number of that old fight, `leavingGame` the game still driving it.

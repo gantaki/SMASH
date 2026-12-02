@@ -270,10 +270,10 @@ export class Game {
     const work = Promise.all([
       this.view.prepare((share) => {
         view = share;
-        this.opts.onLoadProgress?.(view * 0.9);
+        if (!this.disposed) this.opts.onLoadProgress?.(view * 0.9);
       }),
       this.opts.audio.settled(),
-    ]).then(() => this.opts.onLoadProgress?.(1));
+    ]).then(() => !this.disposed && this.opts.onLoadProgress?.(1));
     await Promise.race([work, sleep(MATCH_LOAD_MAX_S)]);
     const waited = (performance.now() - started) / 1000;
     if (waited < MATCH_LOAD_MIN_S) await sleep(MATCH_LOAD_MIN_S - waited);
@@ -304,12 +304,21 @@ export class Game {
     if (mode === "duel" || mode === "duel2" || mode === "online") this.hud?.message("Round 1", 1.1, true);
     if (mode === "training") this.hud?.message("Training: 1–6 are the range commands; 6 switches between the mechanics lab and the arena", 2.5);
     this.opts.onBegin?.();
+    // The player looked away while it loaded: an offline match starts paused, as it would have on the blur.
+    if (mode !== "online" && !document.hasFocus()) this.setPaused(true);
   }
 
   private bindOnline(online: OnlineGameOptions): void {
     const { room, onOpponentLeft } = online;
     if (this.hostSession) {
-      this.cleanup.push(room.onInput((inp) => this.hostSession!.pushGuestInput(inp)));
+      this.cleanup.push(
+        room.onInput((inp) => {
+          // A guest sends no input before the fight starts: one that does is an older client already playing, which
+          // never says "loaded". Waiting for it would only hold both.
+          if (!this.begun) this.peerReady();
+          this.hostSession!.pushGuestInput(inp);
+        }),
+      );
     } else if (this.guestSession) {
       this.cleanup.push(
         room.onSnap((snap) => {
@@ -346,13 +355,16 @@ export class Game {
       room.onPeerLeave(() => onOpponentLeft?.()),
       room.onControl((msg) => {
         if (msg.t === "leave") onOpponentLeft?.();
-        if (msg.t === "loaded" && this.hostSession) {
-          this.peerLoaded = true;
-          this.onPeerLoaded?.();
-        }
+        if (msg.t === "loaded" && this.hostSession) this.peerReady();
         if (msg.t === "go" && this.guestSession) this.begin();
       }),
     );
+  }
+
+  /** Host: the guest has loaded (or is playing already). */
+  private peerReady(): void {
+    this.peerLoaded = true;
+    this.onPeerLoaded?.();
   }
 
   /** Guest: show the round's end right away (no kill cam is coming, or it is switched off). */
@@ -424,7 +436,11 @@ export class Game {
       this.mouse.x = e.clientX;
       this.mouse.y = e.clientY;
       this.exHeld = e.shiftKey;
-      if (!this.begun) return;
+      // On the loading screen a button is only remembered as held: still held when the fight starts, it is no press.
+      if (!this.begun) {
+        this.mouseButtons = e.buttons;
+        return;
+      }
       this.onButtons(e.buttons, e.target === canvas, BUTTON_BITS[e.button] ?? 0, e.shiftKey);
     });
     this.listen(canvas, "pointerdown", () => this.opts.audio.unlock());

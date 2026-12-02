@@ -112,20 +112,19 @@ export class AudioEngine {
   }
 
   /**
-   * Resolves once the current track has enough buffered to play through (or failed, or there is none). Bounded by
-   * the caller: a browser may buffer an unplayed track lazily.
+   * Resolves once the current track is playing with enough buffered to go on (or failed, or there is none). A track
+   * the browser has not let play yet counts as ready at once: some browsers (Safari) buffer nothing before it plays,
+   * and it streams from the moment it does.
    */
   musicReady(): Promise<void> {
     const el = this.music?.el;
-    if (!el || el.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) return Promise.resolve();
+    if (!el || el.paused || el.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return Promise.resolve();
     return new Promise((resolve) => {
       const done = () => {
-        el.removeEventListener("canplaythrough", done);
-        el.removeEventListener("error", done);
+        for (const type of ["canplay", "error", "pause"]) el.removeEventListener(type, done);
         resolve();
       };
-      el.addEventListener("canplaythrough", done);
-      el.addEventListener("error", done);
+      for (const type of ["canplay", "error", "pause"]) el.addEventListener(type, done);
     });
   }
 

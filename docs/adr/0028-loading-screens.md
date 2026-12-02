@@ -33,7 +33,8 @@ audio engine only made its context on the first click.
    and again every `LOADED_RESEND_S` until the fight starts. The host starts once it has loaded and the guest has, or
    after `PEER_LOAD_WAIT_S` without it, and says `go`. The guest starts on `go`, or on the host's first snapshot: a
    host that never says `go` (an older client) has started anyway. Until then neither side runs a tick, so no snapshot
-   or input is sent.
+   or input is sent; a guest input reaching a host still waiting comes from an older client, already playing, that
+   never says `loaded`, and the host starts at once.
 4. **The demo fight behind the menu has no loading screen**: it is the menu's backdrop and never waits.
 5. **The title card plays the music.** It starts the menu's track before anything else (`AudioEngine.prime` makes the
    audio context without a gesture; the browser keeps it suspended unless it lets this page play sound on its own),
