@@ -911,7 +911,10 @@ export class GameView {
     for (const e of events) {
       // An event a champion's module draws itself (vfx/kits.ts): the plain particles, rings and flashes below are
       // left out for it; its sound, shake, floating text and Spine effects stay.
-      const claimed = fx0.claims(e, state);
+      // An attack let go by a champion the viewer does not see (by the state now) stays the plain drawing's: the
+      // modules draw nothing on a hidden body, and the attack's area must still show to whoever it can hit.
+      const actor = e.t === "abilityFire" ? unit(e.unit) : undefined;
+      const claimed = fx0.claims(e, state) && !(actor && this.unseen(state, actor));
       fx0.kitEvent(e, state);
       const fx = claimed ? this.mutedFx : fx0;
       const p = claimed ? MUTED_PARTICLES : p0;
