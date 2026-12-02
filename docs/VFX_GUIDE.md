@@ -30,6 +30,7 @@ When in doubt, Spine: it is approved in the owner's editor and costs nothing per
 | Pyra's Blink | Both | Spine flashes where she leaves and lands; three ribbons of fire braided along the jump in code |
 | Pyra's Fire Bolt, Fireball | Both | Spine flashes at the release (and where a bolt lands); in code the flight, the ball gathered in her hand, the Fireball's blast |
 | Pyra's Flame Shield, the Wisp | Code | A ring of flames rushing out and a shell of heat that lasts the shield; a companion's body that is a living flame |
+| Cairn's kit | Code (`earth.ts`) | Cracks that open from a point or run along a line, slabs that heave out of the ground, a furrow and walls of any length: all sized and timed by the sim |
 | Most projectiles | Both | A code core (`projectileCore.ts`) with the ability's Spine `vfx.loop` held on it (a shot whose `vfx.code` draws its flight has no core) |
 
 ### Rules for every effect, whichever way it is made
@@ -384,6 +385,7 @@ attacker, so the body does not hide it), 0.08 m for something that belongs to th
 | What | Where |
 |---|---|
 | One module per effect, a class built on the shared `Kit` | `apps/client/src/game/render/vfx/<Effect>.ts` |
+| Earth parts (Cairn's): `split` and `crackLine` (cracks from a point or along a line), `earthRing`, `runeRing`, `furrowMesh`, `trackMesh`, `plowMesh`, his stone (`stoneTextures`, `stoneMaterial`, `stoneBox`), `heave` and `fling` (stone pieces, one InstancedMesh a set), `chips`, `dust`; every floor layer with its dark pass (`under`) | `render/vfx/earth.ts` |
 | Parts drawn as light: `fireBall` (ray-marched ball of fire with a tail), `ribbon` + `aimRibbon` + `helixRibbon` (a ribbon of flame, straight or wound), `ringWave` (a ring on the floor), `cracks` and `scorch` (cracks of fire and char), `smokeTexture` (soft smoke for `Kit.puff`), `lavaRockMaterial`, `flareAt`, and `marched` + `marchMain` + `FIRE_HEAD` for a volume of your own | `render/vfx/light.ts` |
 | Noise, the one lamp (`glow`, `flash`), fades, puffs, debris | `render/vfx/kit.ts` |
 | The id an ability names through `vfx.code`, with its event | `render/vfx/codeEffects.ts` (`CODE_VFX`) |
@@ -411,6 +413,44 @@ Build from `light.ts` first. A part of your own goes there too once a second eff
   presentation, not balance; what the fight decides (a radius, a length, a delay, a tick) comes from the sim's state
   or the ability's data, never a copy of it.
 - `Math.random` is fine here: effects are cosmetic and never feed back into the sim.
+- **No shader compiles during a fight.** three.js compiles a material's program the first time it is drawn, on the
+  main thread, and drops it when the last material using it is disposed; an effect that makes and disposes its
+  materials on every use would compile its shaders mid-frame on every cast (the freezes seen in December 2026).
+  `vfx/warm.ts` plays every effect once at the start of a match on a kit that is never drawn, compiles it in the
+  background (`compileAsync`) and keeps it, and `keepPrograms` keeps every program the renderer has compiled until the
+  match ends. **A new effect, or a new variant of a material (another ray-march step count, a map, `side`, fog), gets a
+  call in `warm.ts`**; check with the program count (`renderer.info.programs`) that casting adds none. The warm-up's
+  own lights are removed before it compiles: the number of lights is part of every program's key.
+- Textures drawn on a canvas are made once and shared (`stoneTextures`, `smokeTexture`, `tex()`), never per use.
+
+### A champion's module
+
+A champion whose effects are new (all but Pyra's and Cairn's, which are wired in `Fx.ts` by hand) has one module,
+`render/vfx/<championId>/index.ts`, a `ChampionFxFactory` (`vfx/kits.ts`), listed in `vfx/champions.ts`, with its
+effects in files beside it and its code ids in `vfx/<championId>/codes.ts` (merged into `CODE_VFX`). It plugs into the
+view without editing `Fx.ts` or `GameView.ts`:
+
+| Method | Called | For |
+|---|---|---|
+| `claims(e, c)` | every sim event, before the view draws it | true for an event the module draws: the view leaves out its plain particles, rings and flashes (`Fx.wave`, `disc`, `cone`, `boom`, `light`, `scorch`); sound, shake, floating text and Spine stay |
+| `event(e, c)` | every sim event | the one-shots: a swing, a hit, a blast |
+| `frame(c, dt)` | every frame | what lasts: a channel's area, a status on a unit, a companion's light, a held zone |
+| `projectile(p, x, z, dx, dz, c, dt)` | every projectile in flight | its trail (true: no plain sparks); with `flight` in its code's hooks, its head too (no core) |
+| `cast(…)`, `channel(…)` | every frame of a wind-up, of a channel | what gathers in the hand, what the channel holds |
+| `clear()` | a round ends, the view rewinds | drop everything |
+| `warm(kit, c)` | once, at the start of a match | build every effect once on a kit that is never drawn: the shaders compile before the fight (docs/PERFORMANCE.md §1) |
+
+An ability names its effect through `vfx.code` with the `kit` hook (`on: ["kit"]`, plus `flight` when the module draws
+the projectile's head); a companion through its own `vfx.code`. Spine ids stay beside the code id in a hybrid. The
+module checks the ability's or the companion's code to know what is its own; `c.palette(unitId)` gives the champion's
+colours, `c.pos(unit)` where a unit is drawn this frame, `c.hidden` what the fog hides.
+
+### Trails
+
+A sprite or a solid ribbon that follows a moving champion (a dash, a glide) reads as a static sticker: leave it out. If
+the motion needs a trace, make it a near-transparent ribbon (or a floor strip) whose look is a noise flow: the noise
+pinned to the ground or the path travelled and scrolling slowly, the alpha low (0.1–0.3 at its head), fading softly to
+nothing along its length and over its life. Never a stretched glow sprite.
 
 ### Shaders
 
@@ -474,6 +514,13 @@ Code hooks (`CodeHook` in `codeEffects.ts`) and where they are drawn:
 | `nova` | on its blast, or on the blast its EX blink arrives in, in place of the Spine one | `GameView`, `nova` |
 | `shield` | every frame its champion holds a shield, in place of the plain bubble | `Fx`, the end of `sync`; `Units` drops the bubble |
 | `companion` | the companion's body, in place of a model | `CompanionView` (`Units.ts`) |
+| `smash` | where a blow into the ground lands, in place of the plain disc | `GameView`, `smash` |
+| `wall` | a raised wall coming up, every frame it stands, its crumbling | `GameView`, `wallRaise`; `Fx` over the obstacles |
+| `dash` | every frame of a charge, and its catch | `Fx` over the champions; `GameView`, `dashHit` |
+| `brace` | every frame of a brace, and its burst | `Fx`, the braces; `GameView`, `nova` of a brace |
+| `fault` | a fault line's shock, and its furrow in place of the furrow's model | `GameView`, `faultLine`; `Fx` over the obstacles; `World` skips the model |
+| `ring` | a ring of walls rising, the ground inside while it stands, a slam inside | `GameView`, `ringRaise` and `slam`; `Fx`, the arenas |
+| `roll` | a companion's roll command: called out, rolling, a bounce, curling up | `GameView`, the companion's events; `Fx` over the companions |
 
 A held code effect (a flight, a wind-up, a shell) ends on the first frame nobody draws it: `endFrame()` after the
 frame's draws, the pattern of Spine's held loops.

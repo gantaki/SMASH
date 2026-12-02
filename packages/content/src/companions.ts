@@ -64,7 +64,8 @@ export const hound: CompanionDef = {
     searchEngageTime: 4,
   },
   color: "#c9a04a",
-  vfx: { attack: "grakk_hound_bite", command: "grakk_hound_pin" },
+  // Spine bite and pin; in code the flow of air behind its run, the collar of the root and the column of the scent.
+  vfx: { attack: "grakk_hound_bite", command: "grakk_hound_pin", code: "grakk_hound" },
 };
 
 export const boulder: CompanionDef = {
@@ -93,6 +94,8 @@ export const boulder: CompanionDef = {
     coverTime: 5,
   },
   color: "#8fb86a",
+  // Rings, a scrape and dust round its model as it rolls, bounces and curls up (render/vfx/Boulder.ts).
+  vfx: { code: "cairn_boulder" },
 };
 
 export const moon: CompanionDef = {
@@ -109,6 +112,8 @@ export const moon: CompanionDef = {
   // 4 s since the command went to 12 s (it was 3 at 6 s).
   command: { kind: "well", maxRange: 11, duration: 4, radius: 5, unitPull: 2.6, cratePull: 10, bendDeg: 90 },
   color: "#b9a4ff",
+  // A half-lit moon over its body; its pull drawn as tide flowing inward on the floor (render/vfx/lune/Moon.ts).
+  vfx: { code: "lune_moon" },
 };
 
 export const kimchiJar: CompanionDef = {
@@ -142,6 +147,8 @@ export const kimchiJar: CompanionDef = {
       color: "#ff5c8a",
     },
   },
+  // In code (apps/client/src/game/render/vfx/gochu/jar.ts): dust and brine as it rolls, fizz, shards and brine.
+  vfx: { code: "gochu_jar" },
   color: "#ff5c8a",
 };
 
@@ -190,6 +197,8 @@ export const hoglet: CompanionDef = {
   },
   spiked: true,
   color: "#c9b48a",
+  // Its light (the dust it runs in, the ring it lies on as cover, its echo) is drawn by Quill's module.
+  vfx: { code: "quill_hoglet" },
 };
 
 /**
@@ -224,8 +233,8 @@ export const ticker: CompanionDef = {
     kick: { distance: 6, speed: 22 },
   },
   color: "#d9b358",
-  // Its blast: the command's own blow.
-  vfx: { command: "tally_ticker_blast" },
+  // Its blast: the command's own blow (Spine); in code its fuse ring, sparks, and the blast's cogs and smoke.
+  vfx: { command: "tally_ticker_blast", code: "tally_ticker" },
 };
 
 /**
@@ -257,4 +266,6 @@ export const lanternMoth: CompanionDef = {
     feed: { light: 1, heal: 5 },
   },
   color: "#d4e35a",
+  // Its light (a cone from the bulb, a pool with drifting dust, flaring when fed) is drawn around its model.
+  vfx: { code: "hush_lantern" },
 };

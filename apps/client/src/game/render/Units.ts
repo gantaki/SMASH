@@ -2,7 +2,7 @@
 // Views read sim state and animate; they never write to it.
 
 import * as THREE from "three";
-import { getChampion, lanternMoth, type Ability, type Champion } from "@smash/content";
+import { getChampion, lanternMoth, moon, type Ability, type Champion } from "@smash/content";
 import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, type RGB } from "./gfx.ts";
 import { emitStatusMotes } from "./statusMotes.ts";
@@ -1252,7 +1252,7 @@ export class CompanionView {
     flying: boolean,
     private readonly particles: Particles,
     private readonly kind = "",
-    /** A mine's fuse in seconds (the `chase` command's): its light blinks faster as it runs down. */
+    /** A mine's fuse in seconds (the `chase` command's): its light pulses quicker as it runs down. */
     private readonly fuse = 1,
     /** Colours for a body drawn by a code effect (the Wisp, vfx/Wisp.ts), in place of a model. */
     codeBody?: [RGB, RGB],
@@ -1297,6 +1297,9 @@ export class CompanionView {
       body.add(this.halo);
       body.position.y = 1.8;
       this.addLightDisc();
+    } else if (kind === "moon" && codeOn(moon.vfx?.code, "kit")) {
+      // Its body, halo and motes are drawn by its champion's module (vfx/lune/Moon.ts): only its height here.
+      body.position.y = 1.8;
     } else if (kind === "moon") {
       // A small pale moon with a dark side, and a halo that swells while it pulls.
       const core = new THREE.Mesh(G.sphere, basic(0xf1ecff));
@@ -1382,7 +1385,8 @@ export class CompanionView {
       add(G.sphere, brass, 0, 0.42, 0, [0.34, 0.3, 0.34]);
       add(new THREE.TorusGeometry(0.335, 0.045, 6, 18), patina, 0, 0.42, 0).rotation.x = Math.PI / 2;
       add(new THREE.CylinderGeometry(0.07, 0.09, 0.1, 8), iron, 0, 0.72, 0);
-      this.halo = new THREE.Mesh(G.sphere, basic(0xff5f4c, 0.9));
+      // Warm amber, not red: red is the enemy's colour.
+      this.halo = new THREE.Mesh(G.sphere, basic(0xffc35a, 0.9));
       this.halo.scale.setScalar(0.07);
       this.halo.position.y = 0.8;
       body.add(this.halo);
@@ -1584,6 +1588,7 @@ export class CompanionView {
     if (this.kind === "moon") {
       const pulling = c.mode === "well";
       this.body.position.y = 1.8 + Math.sin(time * 3 + this.seed) * 0.12;
+      if (!this.halo) return;
       this.halo?.scale.setScalar((pulling ? 1.1 : 0.55) * (1 + Math.sin(time * (pulling ? 16 : 8)) * 0.1) + (this.flashT > 0 ? 0.2 : 0));
       if (Math.random() < dt * (pulling ? 60 : 14)) {
         // Motes falling into it.
@@ -1620,7 +1625,7 @@ export class CompanionView {
     }
     if (this.kind === "ticker") {
       // Thrown: tumbling through the air with its legs tucked in. Lying: still, its light dark. Awake: the key spins,
-      // the light blinks faster as the fuse runs down, and it runs on quick little legs. Kicked: it flies low and spins.
+      // the light pulses quicker as the fuse runs down, and it runs on quick little legs. Kicked: it flies low and spins.
       const thrown = c.mode === "go";
       const kicked = c.mode === "kicked";
       const awake = c.mode === "chase" || kicked;
@@ -1637,11 +1642,11 @@ export class CompanionView {
       });
       if (this.head) this.head.rotation.z = awake ? time * 16 : 0;
       if (this.halo) {
-        // The fuse light: off while it lies, blinking quicker and quicker once it is awake.
-        const rate = awake ? 6 + 20 * (1 - Math.max(0, Math.min(1, c.modeTime / this.fuse))) : 0;
-        const on = awake ? Math.sin(time * rate) > -0.2 : false;
-        this.halo.visible = on || thrown;
-        this.halo.scale.setScalar(awake ? 0.1 : 0.06);
+        // The fuse light: dark while it lies; awake, it swells and shrinks, a little quicker as the fuse runs down. A
+        // smooth pulse, never an on-off blink (nothing flickers, docs/GAME_DESIGN.md §6).
+        const rate = awake ? 5 + 13 * (1 - Math.max(0, Math.min(1, c.modeTime / this.fuse))) : 0;
+        this.halo.visible = awake || thrown;
+        this.halo.scale.setScalar(awake ? 0.075 + 0.035 * (0.5 + 0.5 * Math.sin(time * rate)) : 0.06);
       }
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;

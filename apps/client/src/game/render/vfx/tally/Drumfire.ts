@@ -1,0 +1,137 @@
+// Drumfire (hybrid: every Spine part stays: the rifle glint, the flashes, the loops on the slugs, the hits, the last
+// hit). In code, brass, her light on this button only: a drum of four chambers at her feet from the wind-up on, a
+// chamber going dark and the drum turning a quarter with a click on each slug. Each slug's heavy brass halo runs its
+// real path (each aimed anew), a hot casing flies from her hand, smoke gathers at the muzzle and hangs in threads.
+
+import * as THREE from "three";
+import { getChampion, type ProjectileAbility } from "@smash/content";
+import type { ChampionUnit, Projectile } from "@smash/sim";
+import { TAU, rand } from "../../gfx.ts";
+import type { FxCtx } from "../kits.ts";
+import type { Kit } from "../kit.ts";
+import type { FloorMesh } from "../earth.ts";
+import { drum, muzzle, puff, setU, tonesOf, type BrassPool, type Tones } from "./parts.ts";
+import type { Shots } from "./shots.ts";
+
+/** The rifle's muzzle (m along the aim). */
+const MUZZLE = 1.1;
+/** The drum: opacity, seconds to show, to turn a quarter, to hold after the last slug and to fade. */
+const DRUM = { a: 0.8, show: 0.15, turn: 0.1, hold: 0.2, fade: 0.4, flash: 0.15 };
+/** A slug's halo: width (the last one, which throws, wider), gain. Its smoke thread. */
+const HALO = { width: 0.27, last: 0.34, gain: 1.1 };
+const SMOKE = { op: 0.22, w0: 0.1, w1: 0.6, rise: 0.5, life: 1.4 };
+
+interface Volley {
+  tones: Tones;
+  drum: FloorMesh;
+  count: number;
+  shots: number;
+  /** Seconds since the wind-up began, since the last slug, since the last of them (-1: not yet). */
+  t: number;
+  since: number;
+  done: number;
+  on: boolean;
+}
+
+const eio3 = (k: number): number => 1 - (1 - Math.min(1, Math.max(0, k))) ** 3;
+
+export class Drumfire {
+  private readonly volleys = new Map<number, Volley>();
+
+  constructor(
+    private readonly kit: Kit,
+    private readonly shots: Shots,
+    private readonly casings: BrassPool,
+  ) {}
+
+  private volley(u: ChampionUnit): Volley {
+    let v = this.volleys.get(u.id);
+    if (v) return v;
+    const tones = tonesOf(getChampion(u.champion));
+    const a = getChampion(u.champion).abilities.ultimate as ProjectileAbility | undefined;
+    const count = a?.burst?.count ?? 4;
+    const d = drum(tones, "brass", count);
+    d.visible = false;
+    this.kit.group.add(d);
+    v = { tones, drum: d, count, shots: 0, t: 0, since: 0, done: -1, on: false };
+    this.volleys.set(u.id, v);
+    return v;
+  }
+
+  /** Every frame of the wind-up: the drum shows, loaded. */
+  cast(u: ChampionUnit): void {
+    const v = this.volley(u);
+    if (!v.on || v.shots > 0) {
+      v.on = true;
+      v.shots = 0;
+      v.t = 0;
+      v.done = -1;
+    }
+  }
+
+  /** A slug left (the first is the ability's fire, the rest burst shots). */
+  shot(u: ChampionUnit, aimX: number, aimZ: number, c: FxCtx): void {
+    const v = this.volley(u);
+    if (!v.on) {
+      v.on = true;
+      v.t = DRUM.show;
+      v.shots = 0;
+    }
+    v.shots = Math.min(v.count, v.shots + 1);
+    v.since = 0;
+    if (v.shots >= v.count) v.done = 0;
+    if (c.hidden.has(u.id)) return;
+    const p = c.pos(u);
+    const d = Math.hypot(aimX - p.x, aimZ - p.z) || 1;
+    const dx = (aimX - p.x) / d;
+    const dz = (aimZ - p.z) / d;
+    const m = muzzle(p.x, p.z, dx, dz, MUZZLE);
+    for (let j = 0; j < 2; j++) puff(this.kit, v.tones, m.x, m.y, m.z, dx, dz, 0.28, 1.8, 0.4, 1.6);
+    // A hot casing out of her hand, to her right.
+    const hand = muzzle(p.x, p.z, dx, dz, 0.5);
+    hand.y = 1.05;
+    const sp = rand(0.8, 1.8);
+    this.casings.add(hand, new THREE.Vector3(dz * sp, rand(1.5, 3), -dx * sp), 1.25, rand(1, 1.3), v.tones);
+  }
+
+  fly(p: Projectile, x: number, z: number, dx: number, dz: number, owner: ChampionUnit): void {
+    const v = this.volley(owner);
+    // The last slug carries the throw.
+    const last = !!p.onHit.knockback;
+    this.shots.fly(p, x, z, dx, dz, v.tones, { pal: "brass", width: last ? HALO.last : HALO.width, gain: HALO.gain, len: p.visual.length ?? 1.8, smoke: SMOKE.op, w0: SMOKE.w0, w1: SMOKE.w1, rise: SMOKE.rise, life: SMOKE.life, burn: 0 });
+  }
+
+  frame(u: ChampionUnit, c: FxCtx, dt: number): void {
+    const v = this.volleys.get(u.id);
+    if (!v || !v.on) return;
+    v.t += dt;
+    v.since += dt;
+    if (v.done >= 0) v.done += dt;
+    // A wind-up that was cut short (stunned, cancelled): the drum goes.
+    if (v.shots === 0 && !u.cast) v.done = Math.max(v.done, DRUM.hold);
+    // A volley cut short after it began (the sim clears the burst): the drum fades as after the last slug.
+    if (v.shots > 0 && v.shots < v.count && !u.burst && v.done < 0) v.done = 0;
+    const quarter = TAU / v.count;
+    const d = v.drum;
+    const p = c.pos(u);
+    d.position.set(p.x, 0.05, p.z);
+    setU(d, "uN", v.count - v.shots);
+    setU(d, "uRot", -(Math.max(0, v.shots - 1) + (v.shots > 0 ? eio3(v.since / DRUM.turn) : 0)) * quarter);
+    const fade = v.done < DRUM.hold ? 1 : Math.max(0, 1 - (v.done - DRUM.hold) / DRUM.fade);
+    setU(d, "uA", DRUM.a * Math.min(1, v.t / DRUM.show) * fade);
+    setU(d, "uFlash", v.shots > 0 && v.since < DRUM.flash ? 0.4 * (1 - v.since / DRUM.flash) : 0);
+    if (fade <= 0 || u.dead) v.on = false;
+    d.visible = v.on && !c.hidden.has(u.id);
+  }
+
+  clear(): void {
+    for (const v of this.volleys.values()) {
+      v.on = false;
+      v.drum.visible = false;
+    }
+  }
+
+  warm(u: ChampionUnit): void {
+    this.volley(u).drum.visible = true;
+  }
+}

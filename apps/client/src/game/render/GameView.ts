@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { abilityById, arena, getChampion, rules } from "@smash/content";
 import {
+  abilityOf,
   pointVisibleTo,
   veiledFrom,
   visibleTo,
@@ -39,6 +40,7 @@ import { RAGDOLL, blowOf, impulseFor, type Blow, type Impulse, type RagdollWorld
 import { SpineFx } from "./SpineFx.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
 import { flameNova } from "./vfx/light.ts";
+import { keepPrograms, warmEffects, warmHidden } from "./vfx/warm.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
 import { charactersLoaded, preloadCharacters } from "./characters.ts";
@@ -96,6 +98,23 @@ export class GameView {
   readonly camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.1, 220);
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
+  /** The effects' warm-up (vfx/warm.ts): never drawn, kept so their shader programs stay compiled. */
+  private warm: THREE.Object3D | null = null;
+  /** `fx` with its plain visuals (rings, discs, flashes, booms, scorches) doing nothing: for events a module claims. */
+  private get mutedFx(): Fx {
+    return (this.mutedFxCache ??= new Proxy(this.fx, {
+      get: (t, k) => {
+        if (typeof k === "string" && MUTED_FX.has(k)) return () => {};
+        const v = Reflect.get(t, k) as unknown;
+        return typeof v === "function" ? (v as (...a: unknown[]) => unknown).bind(t) : v;
+      },
+    }));
+  }
+  private mutedFxCache: Fx | null = null;
+  /** Programs this view's renderer keeps for the match (keepPrograms). */
+  private readonly keptPrograms = new WeakSet<object>();
+  /** The scene's hidden objects are to be warmed after the next frame (warmHidden). */
+  private hiddenWarm = true;
   private readonly particles = new Particles();
   private readonly world: World;
   private readonly fx: Fx;
@@ -208,9 +227,16 @@ export class GameView {
     this.fog = new Fog(arenaShape(state), this.renderer);
     this.fx = new Fx(this.particles, viewerTeam);
     this.fx.hidden = this.hidden;
+    this.fx.seenAt = (s, id, x, z) => {
+      const u = s.units.find((o) => o.id === id);
+      return !this.fogOn(s) || !u || u.team === this.viewerTeam || (!veiledFrom(s, this.viewerTeam, u) && pointVisibleTo(s, this.viewerTeam, { x, z }));
+    };
     this.hazards = new Hazards(this.particles);
     this.objectives = new ObjectivesView(viewerTeam);
     scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.fx.group, this.particles.points);
+    // Every code effect's shaders compiled in the background now, and kept for the match: a cast must not compile
+    // (or recompile) a shader mid-frame (vfx/warm.ts).
+    this.warm = warmEffects(this.renderer, scene, this.camera, this.fx.warmCtx(state));
     this.overlay = new Overlay(overlayRoot, canvas, this.camera);
 
     for (const u of state.units) {
@@ -227,6 +253,7 @@ export class GameView {
     // A match that starts before the glTF models arrive (the first one after the page loads, or the menu's demo)
     // shows the placeholders; they are swapped for the models as soon as the models are in.
     if (!charactersLoaded()) void preloadCharacters().then(() => this.swapInModels());
+    this.warmCompanions();
 
     const rr = new THREE.Mesh(G.ring, basic(ALLY, 0.85));
     rr.scale.setScalar(0.45);
@@ -246,7 +273,11 @@ export class GameView {
       this.flights.set(p.id, { hit: vfx.hit, dx, dz, size: p.visual.size });
       return this.spine.hold(vfx.loop, p.id, this.camera, x, z, dx, dz, coreScale(vfx.loop, p.visual.size));
     };
-    this.spine.load().catch((err) => console.warn("Spine effects failed to load; falling back to particles", err));
+    this.spine
+      .load()
+      .catch((err) => console.warn("Spine effects failed to load; falling back to particles", err))
+      // What loaded compiles and uploads now, not on the first effect played.
+      .finally(() => !this.disposed && this.spine.warm(this.renderer, this.camera, scene));
 
     this.renderer.info.autoReset = false;
     this.applySettings();
@@ -279,6 +310,12 @@ export class GameView {
       const view = new ChampionView(u, ally, this.particles);
       this.champs.set(u.id, view);
       this.scene.add(view.root);
+      // Its see-through (veiled) look is another program for each of its materials: compiled and kept now, not the
+      // first time it is veiled in the fight (docs/PERFORMANCE.md §1).
+      view.setVeil("ghost");
+      this.renderer.compileAsync(view.root, this.camera, this.scene).catch((e: unknown) => console.warn("[veil warm-up]", e));
+      keepPrograms(this.renderer, this.keptPrograms);
+      view.setVeil("none");
       return view;
     }
     const owner = this.latest.units.find((o) => o.id === u.owner) as ChampionUnit;
@@ -306,6 +343,30 @@ export class GameView {
         if (u.kind === "champion") this.addUnitView(u);
         else this.addUnitView(u);
       }
+    }
+    this.warmCompanions();
+    this.hiddenWarm = true;
+  }
+
+  /**
+   * Builds each champion's companion once, never drawn, so its model's programs compile and stay now and not when it
+   * is first summoned in the fight (docs/PERFORMANCE.md §1). Again once the models are in: the placeholder's materials
+   * are not the model's.
+   */
+  private warmCompanions(): void {
+    for (const u of this.latest.units) {
+      if (u.kind !== "champion") continue;
+      const def = getChampion(u.champion).companion;
+      if (!def) continue;
+      // The view reads only the side and the radius of its unit.
+      const stub = { team: u.team, radius: 0.5 } as CompanionUnit;
+      const body = codeOn(def.vfx?.code, "companion") ? this.palette(u, this.latest) : undefined;
+      const view = new CompanionView(stub, u.team === this.viewerTeam, def.flying, this.particles, def.id, def.command.kind === "chase" ? def.command.fuse : undefined, body);
+      this.scene.add(view.root);
+      this.renderer.compileAsync(view.root, this.camera, this.scene).catch((e: unknown) => console.warn("[companion warm-up]", e));
+      keepPrograms(this.renderer, this.keptPrograms);
+      this.scene.remove(view.root);
+      view.dispose();
     }
   }
 
@@ -640,6 +701,12 @@ export class GameView {
       this.hidden,
     );
     this.present();
+    // After the first frame (the views of objectives and the like are built in it) and again once the models are in:
+    // what the scene holds hidden compiles now, not when it first shows (vfx/warm.ts).
+    if (this.hiddenWarm) {
+      this.hiddenWarm = false;
+      warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms);
+    }
   }
 
   /** Draws the frame, and what the player's settings lay over it. */
@@ -657,6 +724,8 @@ export class GameView {
       timer?.end();
     }
     this.perf?.frame(renderer.info, timer, this.bloom ? ["scene", "bloom"] : ["scene"]);
+    // Every program compiled so far stays for the match (vfx/warm.ts).
+    keepPrograms(renderer, this.keptPrograms);
   }
 
   /** Takes up the player's settings: now, and again whenever one changes. */
@@ -794,6 +863,19 @@ export class GameView {
     return { loop: pet?.shot, hit: pet?.shotHit };
   }
 
+  /** The signature colour of a unit's champion (a companion's owner's), for effects drawn in its palette. */
+  private hexOf(unit: Unit | undefined, state: MatchState, fallback: THREE.ColorRepresentation): THREE.ColorRepresentation {
+    const owner = unit?.kind === "companion" ? state.units.find((u) => u.id === unit.owner) : unit;
+    return owner?.kind === "champion" ? getChampion(owner.champion).color : fallback;
+  }
+
+  /** Whether a companion's roll command is drawn by a code effect (the Boulder's). */
+  private rollsInCode(c: Unit | undefined, state: MatchState): boolean {
+    if (c?.kind !== "companion") return false;
+    const owner = state.units.find((u) => u.id === c.owner);
+    return owner?.kind === "champion" && codeOn(getChampion(owner.champion).companion?.vfx?.code, "roll");
+  }
+
   private palette(unit: Unit | undefined, state: MatchState): [RGB, RGB] {
     const owner = unit?.kind === "companion" ? state.units.find((u) => u.id === unit.owner) : unit;
     if (owner?.kind !== "champion") return SPARK;
@@ -818,7 +900,7 @@ export class GameView {
   }
 
   handle(events: readonly SimEvent[], state: MatchState): void {
-    const { fx, particles: p, overlay } = this;
+    const { fx: fx0, particles: p0, overlay } = this;
     const me = championOfSlot(state, this.viewerSlot);
     const unit = (id: number) => state.units.find((u) => u.id === id);
     const teamHex = (team: 0 | 1) => (team === this.viewerTeam ? ALLY : FOE);
@@ -827,6 +909,15 @@ export class GameView {
     /** Units slammed into a wall in this batch: the sim pushes the slam right before the stun it causes. */
     const slammed = new Set<number>();
     for (const e of events) {
+      // An event a champion's module draws itself (vfx/kits.ts): the plain particles, rings and flashes below are
+      // left out for it; its sound, shake, floating text and Spine effects stay.
+      // An attack let go by a champion the viewer does not see (by the state now) stays the plain drawing's: the
+      // modules draw nothing on a hidden body, and the attack's area must still show to whoever it can hit.
+      const actor = e.t === "abilityFire" ? unit(e.unit) : undefined;
+      const claimed = fx0.claims(e, state) && !(actor && this.unseen(state, actor));
+      fx0.kitEvent(e, state);
+      const fx = claimed ? this.mutedFx : fx0;
+      const p = claimed ? MUTED_PARTICLES : p0;
       switch (e.t) {
         case "countdown":
           this.cb.message(String(e.n), 0.7, true);
@@ -1016,13 +1107,13 @@ export class GameView {
           const quills = a?.kind === "groundAoe" && a.falling === "quills";
           this.shakeAt(e.x, e.z, e.falling && !quills ? 0.85 : 0.35);
           this.sound(a?.sfx?.hit, e.x, e.z);
-          if (quills) {
+          if (quills && !fx0.kitCode(a.id)) {
             // Quill Rain lands: a spray of bone splinters and a ring, no rock.
             fx.wave(e.x, e.z, e.radius, a.color, 0.3, true);
             p.emit(e.x, 0.3, e.z, { n: 26, spd: 5, up: 0.6, col: col[0], col2: rgb("#f4f0dc"), life: 0.4, size: 0.3, jit: e.radius * 0.8 });
             break;
           }
-          if (a?.kind === "groundAoe") {
+          if (a?.kind === "groundAoe" && !fx0.kitCode(a.id)) {
             // Ultimates with an effect of their own (vfx/).
             if (e.falling && !a.leaveZone) {
               fx.meteor.impact(e.id, e.x, e.z, e.radius, col);
@@ -1045,11 +1136,14 @@ export class GameView {
         case "faultLine": {
           // The ground splits along the line: dust and stone chips all the way, and a jolt.
           const a = abilityById(e.abilityId);
-          const len = Math.hypot(e.x1 - e.x0, e.z1 - e.z0);
-          const steps = Math.max(1, Math.round(len / 0.8));
-          for (let i = 0; i <= steps; i++) {
-            const k = i / steps;
-            p.emit(e.x0 + (e.x1 - e.x0) * k, 0.25, e.z0 + (e.z1 - e.z0) * k, { n: 4, spd: 2.5, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.45, jit: 0.4 });
+          if (codeOn(a?.vfx?.code, "fault")) fx.faultLine.play(e.x0, e.z0, e.x1, e.z1, this.palette(unit(e.unit), state), this.hexOf(unit(e.unit), state, a?.color ?? 0x8fc46b));
+          else {
+            const len = Math.hypot(e.x1 - e.x0, e.z1 - e.z0);
+            const steps = Math.max(1, Math.round(len / 0.8));
+            for (let i = 0; i <= steps; i++) {
+              const k = i / steps;
+              p.emit(e.x0 + (e.x1 - e.x0) * k, 0.25, e.z0 + (e.z1 - e.z0) * k, { n: 4, spd: 2.5, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.45, jit: 0.4 });
+            }
           }
           if (a) fx.light((e.x0 + e.x1) / 2, 0.6, (e.z0 + e.z1) / 2, a.color, 30, 0.2);
           this.shakeAt((e.x0 + e.x1) / 2, (e.z0 + e.z1) / 2, 0.45);
@@ -1150,7 +1244,8 @@ export class GameView {
           if (e.status !== "veil" && this.unseen(state, u)) break;
           // The word itself ("ROOT", "MUTE") is the tag over the health bar (statusTags.ts), with its countdown.
           if (e.status === "stun") this.sound(slammed.has(u.id) ? "stun_wall" : "stun", u.x, u.z, 0.8);
-          if (e.status === "brace") {
+          // A brace drawn in code (Stoneskin) raises its own slabs, from the next frame on.
+          if (e.status === "brace" && !(u.kind === "champion" && u.brace && codeOn(abilityOf(u, u.brace.slot)?.vfx?.code, "brace"))) {
             fx.wave(u.x, u.z, 1.6, 0xcfd6c2, 0.3, true);
             p.emit(u.x, 1, u.z, { n: 26, spd: 2.5, up: 0.4, col: STONE[0], col2: STONE[1], life: 0.5, size: 0.45, drag: 3, jit: 0.5 });
           }
@@ -1261,6 +1356,8 @@ export class GameView {
           const col = this.palette(unit(e.unit), state);
           // A blast drawn by a code effect: a ring of flames rushing out (Flame Shield, the blast Flash Fire arrives in).
           if (codeOn(a?.vfx?.code, "nova")) flameNova(fx.kit, e.x, e.z, e.radius, col);
+          // A brace's burst drawn in code (Stoneskin): its slabs fly out.
+          else if (a?.kind === "brace" && codeOn(a.vfx?.code, "brace")) fx.stoneskin.burst(e.unit, e.x, e.z, e.radius, col, this.hexOf(unit(e.unit), state, a.color));
           // A blast a blink arrives in has no Spine effect of its own: its `fire` is the puff where the blink left from.
           else if (!this.spine.play(a?.kind === "blink" ? undefined : a?.vfx?.fire, this.camera, e.x, e.z, 1, 0)) {
             fx.wave(e.x, e.z, e.radius, a?.color ?? 0xff7a2b, 0.38, true);
@@ -1277,9 +1374,12 @@ export class GameView {
         case "smash": {
           // A blow into the ground: the circle it landed on, dust thrown up from it, a thud.
           const a = abilityById(e.abilityId);
-          fx.disc(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.26, 0.5);
-          fx.wave(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.3);
-          p.emit(e.x, 0.2, e.z, { n: 18, spd: 3.2, up: 1.2, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.48, grav: 6, jit: e.radius * 0.6 });
+          if (codeOn(a?.vfx?.code, "smash")) fx.maul.play(e.x, e.z, e.radius, this.palette(unit(e.unit), state), this.hexOf(unit(e.unit), state, a?.color ?? 0x8fc46b));
+          else {
+            fx.disc(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.26, 0.5);
+            fx.wave(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.3);
+            p.emit(e.x, 0.2, e.z, { n: 18, spd: 3.2, up: 1.2, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.48, grav: 6, jit: e.radius * 0.6 });
+          }
           this.sound("ground_slam", e.x, e.z, 0.45);
           this.shakeAt(e.x, e.z, 0.14);
           break;
@@ -1335,6 +1435,7 @@ export class GameView {
           const c = unit(e.unit);
           if (!c) break;
           const col = this.palette(c, state);
+          if (this.rollsInCode(c, state)) fx.boulder.summon(e.x, e.z, col, this.hexOf(c, state, 0x8fc46b));
           p.emit(e.x, this.pets.get(c.id)?.centerHeight ?? 1, e.z, { n: 30, spd: 3.5, up: 0.8, col: col[0], col2: col[1], life: 0.5, size: 0.42, jit: 0.5 });
           fx.wave(e.x, e.z, 1.3, teamHex(c.team), 0.3, true);
           break;
@@ -1347,7 +1448,8 @@ export class GameView {
           break;
         }
         case "companionBounce":
-          p.emit(e.x, 0.6, e.z, { n: 16, spd: 3.5, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.45, jit: 0.4 });
+          if (this.rollsInCode(unit(e.unit), state)) fx.boulder.bounce(e.x, e.z, this.palette(unit(e.unit), state), this.hexOf(unit(e.unit), state, 0x8fc46b));
+          else p.emit(e.x, 0.6, e.z, { n: 16, spd: 3.5, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.45, jit: 0.4 });
           this.sound("crate_bump", e.x, e.z, 0.9);
           this.shakeAt(e.x, e.z, 0.15);
           break;
@@ -1526,12 +1628,19 @@ export class GameView {
           this.sound("wood_break", e.x, e.z, crate ? 0.7 : 1);
           break;
         }
-        case "wallRaise":
-          p.emit(e.x, 0.3, e.z, { n: 30, spd: 3, up: 0.9, col: DUST[0], col2: DUST[1], life: 0.6, size: 0.5, drag: 2, grav: 4, jit: 1.2 });
+        case "wallRaise": {
+          const o = state.obstacles.find((x) => x.id === e.id);
+          const a = o ? abilityById(o.source) : undefined;
+          const owner = o ? unit(o.owner) : undefined;
+          // A wall drawn in code (Raise Wall): the seam, the cracks at its foot, the dust. A ring's walls come up with the ring's own effect.
+          if (o && codeOn(a?.vfx?.code, "wall")) fx.raiseWall.raise(o.id, { x: o.x, z: o.z, ux: Math.cos(o.rot), uz: Math.sin(o.rot), halfWidth: o.halfWidth }, this.palette(owner, state), this.hexOf(owner, state, a?.color ?? 0x8fc46b));
+          else if (!codeOn(a?.vfx?.code, "ring")) p.emit(e.x, 0.3, e.z, { n: 30, spd: 3, up: 0.9, col: DUST[0], col2: DUST[1], life: 0.6, size: 0.5, drag: 2, grav: 4, jit: 1.2 });
           this.shakeAt(e.x, e.z, 0.12);
           break;
+        }
         case "wallExpire":
-          p.emit(e.x, 0.8, e.z, { n: 26, spd: 2, up: 0.3, col: STONE[0], col2: STONE[1], life: 0.7, size: 0.45, grav: 7, jit: 1.2 });
+          // A wall drawn in code crumbles in its own effect (RaiseWall.retain).
+          if (!fx.raiseWall.has(e.id)) p.emit(e.x, 0.8, e.z, { n: 26, spd: 2, up: 0.3, col: STONE[0], col2: STONE[1], life: 0.7, size: 0.45, grav: 7, jit: 1.2 });
           this.sound("stone_hit", e.x, e.z, 0.5);
           break;
         case "wellOpen": {
@@ -1544,7 +1653,7 @@ export class GameView {
           const a = abilityById(e.abilityId);
           fx.wave(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.5, true);
           const owner = state.units.find((u) => u.kind === "champion" && abilityOwner(u, e.abilityId));
-          fx.colosseum.raise(e.x, e.z, e.radius, this.palette(owner, state), owner?.kind === "champion" ? getChampion(owner.champion).color : (a?.color ?? 0x8fc46b));
+          if (codeOn(a?.vfx?.code, "ring")) fx.colosseum.raise(e.x, e.z, e.radius, this.palette(owner, state), owner?.kind === "champion" ? getChampion(owner.champion).color : (a?.color ?? 0x8fc46b));
           this.shakeAt(e.x, e.z, 0.5);
           break;
         }
@@ -1561,7 +1670,8 @@ export class GameView {
           const t = unit(e.target);
           if (!t) break;
           const a = abilityById(e.abilityId);
-          p.emit(t.x, 1.1, t.z, { n: 24, spd: 5, up: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.35, size: 0.45 });
+          if (codeOn(a?.vfx?.code, "dash")) fx.ram.hit(t.x, t.z, this.palette(unit(e.unit), state), this.hexOf(unit(e.unit), state, a?.color ?? 0x8fc46b));
+          else p.emit(t.x, 1.1, t.z, { n: 24, spd: 5, up: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.35, size: 0.45 });
           this.sound(a?.sfx?.hit, t.x, t.z);
           this.shakeAt(t.x, t.z, 0.3);
           break;
@@ -1697,6 +1807,11 @@ export class GameView {
     }
   }
 }
+
+/** Fx's plain visuals, left out for an event a champion's module draws itself. */
+const MUTED_FX = new Set(["wave", "disc", "cone", "boom", "light", "scorch"]);
+/** Particles that drop what they are given, for an event a champion's module draws itself. */
+const MUTED_PARTICLES = { emit() {} } as unknown as Particles;
 
 /** Does this champion own the ability with the given id? */
 function abilityOwner(u: Unit, abilityId: string): boolean {

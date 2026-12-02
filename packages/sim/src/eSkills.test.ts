@@ -184,6 +184,18 @@ describe("Cairn's Fault Line", () => {
     }
   });
 
+  it("reaches its whole range: an enemy past the old 8 m is hit, and the furrow runs the length of the line", () => {
+    const s = scene("cairn", "grakk");
+    place(s.a, -4, 13);
+    place(s.b, -3.4, 13 - 9.3);
+    s.press(0, "e", -4, 3);
+    s.run(line.castTime! + 0.5);
+    expect(s.b.hp).toBe(s.b.maxHp - line.onHit.damage);
+    const furrow = s.state.obstacles.find((o) => o.kind === "furrow");
+    expect(furrow).toBeDefined();
+    expect(furrow!.halfWidth * 2).toBeCloseTo(line.range, 0);
+  });
+
   it("leaves no furrow, open or not yet, into the next round", () => {
     const s = scene("cairn", "grakk");
     place(s.a, -4, 13);

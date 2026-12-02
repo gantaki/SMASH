@@ -35,6 +35,8 @@ export const cairn: Champion = {
       // The Boulder lying there is knocked on, like a ball off a cue.
       companionPush: 6,
       color: MOSS,
+      // In code (vfx/Maul.ts): the ground splits in cracks of his light, shards heave up round the edge.
+      vfx: { code: "cairn_maul" },
       sfx: { cast: "windup_swing", fire: "cleave", hit: "heavy_hit" },
     },
     secondary: {
@@ -53,6 +55,8 @@ export const cairn: Champion = {
       duration: 4,
       maxActive: 2,
       color: MOSS,
+      // In code (vfx/RaiseWall.ts): a seam of light, the foot's cracks, dust; the wall is his stone texture (World.ts).
+      vfx: { code: "cairn_wall" },
       sfx: { cast: "windup_bash", fire: "ground_slam" },
     },
     mobility: withEx<DashAbility>(
@@ -77,6 +81,8 @@ export const cairn: Champion = {
         // A charge hits harder than the maul: the Boulder goes further.
         companionPush: 8,
         color: MOSS,
+        // In code (vfx/Ram.ts): a bow wave of light, a scrape and dust; Landslide's ram of slabs.
+        vfx: { code: "cairn_ram" },
         sfx: { cast: "windup_bash", fire: "leap", hit: "shield_bash" },
       },
       {
@@ -101,24 +107,28 @@ export const cairn: Champion = {
       onHit: { damage: 6, knockback: { distance: 3, duration: 0.18 } },
       cratePush: 8,
       color: MOSS,
+      // In code (vfx/Stoneskin.ts): slabs stand round him, runes count the second, the burst throws them.
+      vfx: { code: "cairn_stoneskin" },
       sfx: { fire: "counter_stance", hit: "nova" },
     },
     e: {
       kind: "faultLine",
       id: "cairn.faultLine",
       name: "Fault Line",
-      description: "A shock along the ground, {8 m}: {14 damage}, and enemies are thrown {2.5 m} out to its sides. A furrow opens on the line for {3 s}: no one walks across it, shots fly over.",
+      description: "A shock along the ground, {10 m}: {14 damage}, and enemies are thrown {2.5 m} out to its sides. A furrow opens on the line for {3 s}: no one walks across it, shots fly over.",
       icon: "shatter",
       cooldown: 9,
       castTime: 0.45,
       castMoveMultiplier: 0.2,
-      range: 8,
+      range: 10,
       hitHalfWidth: 1.2,
       onHit: { damage: 14, knockback: { distance: 2.5, duration: 0.2 } },
       // It opens once the shove (0.2 s) has carried them out of its line: nobody stands inside a furrow.
       furrow: { halfWidth: 0.4, duration: 3, opensAfter: 0.25 },
       cratePush: 6,
       color: MOSS,
+      // In code (vfx/FaultLine.ts): a crack of light, slabs heaving; the furrow drawn as a trench with light on its floor.
+      vfx: { code: "cairn_fault" },
       sfx: { cast: "windup_bash", fire: "ground_slam", hit: "stone_break" },
     },
     companion: {
@@ -151,6 +161,8 @@ export const cairn: Champion = {
       // 1: the ring's own slams are a wall's, no harder (was 2).
       slamMultiplier: 1,
       color: "#b6e07f",
+      // In code (vfx/Colosseum.ts): rings and dust as the walls rise, runes inside; the walls are his stone texture.
+      vfx: { code: "cairn_colosseum" },
       sfx: { cast: "ult_cast", fire: "ground_slam" },
     },
   },

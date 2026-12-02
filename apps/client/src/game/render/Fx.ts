@@ -8,9 +8,18 @@ import { abilityOf, castChargeShare, castProgress, chargedLength, companionPushO
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { propModel } from "./characters.ts";
 import type { Particles } from "./Particles.ts";
+import { Boulder } from "./vfx/Boulder.ts";
+import { CHAMPION_FX } from "./vfx/champions.ts";
+import type { ChampionFx, FxCtx } from "./vfx/kits.ts";
 import { Colosseum } from "./vfx/Colosseum.ts";
+import { FaultLine } from "./vfx/FaultLine.ts";
+import { Maul } from "./vfx/Maul.ts";
+import { RaiseWall } from "./vfx/RaiseWall.ts";
+import { Ram } from "./vfx/Ram.ts";
+import { Stoneskin } from "./vfx/Stoneskin.ts";
 import { BlinkTrail } from "./vfx/BlinkTrail.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
+import type { SimEvent } from "@smash/sim";
 import { FireShots } from "./vfx/FireShots.ts";
 import { FlameShield } from "./vfx/FlameShield.ts";
 import { Firewall } from "./vfx/Firewall.ts";
@@ -133,8 +142,21 @@ export class Fx {
   readonly blinkTrail: BlinkTrail;
   /** Units the fog of war hides from the viewer this frame (GameView's): what is drawn on a unit is hidden with it. */
   hidden: ReadonlySet<number> = new Set();
+  /** Whether the viewer sees (x, z) as unit `id` would be seen there, by `state` now (set by GameView: fog of war). */
+  seenAt?: (state: MatchState, id: number, x: number, z: number) => boolean;
   readonly fireShots: FireShots;
   readonly flameShield: FlameShield;
+  /** Cairn's kit (earth.ts): each drawn for the ability that names it through `vfx.code`. */
+  readonly maul: Maul;
+  readonly raiseWall: RaiseWall;
+  readonly ram: Ram;
+  readonly stoneskin: Stoneskin;
+  readonly faultLine: FaultLine;
+  readonly boulder: Boulder;
+  /** The champions' modules of code effects (vfx/kits.ts, vfx/champions.ts). */
+  readonly kits: readonly ChampionFx[];
+  /** What the modules are given; refreshed every frame (`pos` interpolates as the frame's sync does). */
+  private ctx: FxCtx;
   /** Called every frame for each champion that is channelling, with where it is drawn: the view hangs the channel's own effect on it. */
   onChannel: ((unit: number, x: number, z: number, ability: ChannelAbility) => void) | null = null;
   /**
@@ -189,12 +211,67 @@ export class Fx {
     this.maelstrom = new Maelstrom(this.kit);
     this.colosseum = new Colosseum(this.kit);
     this.ramen = new Ramen(this.kit);
+    this.maul = new Maul(this.kit);
+    this.raiseWall = new RaiseWall(this.kit);
+    this.ram = new Ram(this.kit);
+    this.stoneskin = new Stoneskin(this.kit);
+    this.faultLine = new FaultLine(this.kit);
+    this.boulder = new Boulder(this.kit);
+    this.kits = CHAMPION_FX.map((f) => f(this.kit));
+    this.ctx = this.makeCtx(null, 0, (e) => e);
     this.group.add(this.flash, this.kit.group);
+  }
+
+  private makeCtx(state: MatchState | null, time: number, pos: (e: { id: number; x: number; z: number }) => { x: number; z: number }): FxCtx {
+    const self = this;
+    return {
+      kit: this.kit,
+      get state() {
+        return state ?? self.lastState!;
+      },
+      pos,
+      hidden: this.hidden,
+      seen: (id, x, z) => this.seenAt?.(state ?? self.lastState!, id, x, z) ?? true,
+      time,
+      viewerTeam: this.viewerTeam,
+      palette: (id) => this.paletteOf(state ?? this.lastState!, id, "#ffffff"),
+    };
+  }
+
+  private lastState: MatchState | null = null;
+
+  /** Whether ability `id` is drawn by its champion's module (its `vfx.code` lists the `kit` hook). */
+  kitCode(id: string | null | undefined): boolean {
+    return !!id && codeOn(abilityById(id)?.vfx?.code, "kit");
+  }
+
+  /** Whether a champion's module draws event `e` itself: the view then leaves out its plain particles and flashes. */
+  claims(e: SimEvent, state: MatchState): boolean {
+    this.lastState = state;
+    this.ctx = this.makeCtx(state, this.kit.time, this.ctx.pos);
+    for (const k of this.kits) if (k.claims?.(e, this.ctx)) return true;
+    return false;
+  }
+
+  /** Hands event `e` to every champion's module. */
+  kitEvent(e: SimEvent, state: MatchState): void {
+    this.lastState = state;
+    for (const k of this.kits) k.event?.(e, this.ctx);
+  }
+
+  /** The context the warm-up builds the modules' effects with (vfx/warm.ts). */
+  warmCtx(state: MatchState): FxCtx {
+    return this.makeCtx(state, 0, (e) => e);
   }
 
   /** A champion's particle pair and signature colour, for its effects. */
   private paletteOf(state: MatchState, unitId: number, fallback: string): { col: [RGB, RGB]; hex: string } {
-    const owner = state.units.find((u) => u.id === unitId);
+    let owner = state.units.find((u) => u.id === unitId);
+    // A companion is drawn in its owner's colours.
+    if (owner?.kind === "companion") {
+      const of = owner.owner;
+      owner = state.units.find((u) => u.id === of);
+    }
     const champ = owner?.kind === "champion" ? getChampion(owner.champion) : undefined;
     return champ ? { col: [rgb(champ.particles[0]), rgb(champ.particles[1])], hex: champ.color } : { col: [rgb(fallback), rgb("#fff0d6")], hex: fallback };
   }
@@ -363,7 +440,8 @@ export class Fx {
     group.add(base, fill, edge, closing);
     group.position.set(g.x, 0.03, g.z);
     this.group.add(group);
-    const look = g.falling ? (g.leaveZone ? "pot" : groundFalls(g.abilityId) === "quills" ? "quills" : "rock") : g.drag > 0 ? "pool" : undefined;
+    // An area drawn by its champion's module has no look of the older effects.
+    const look = this.kitCode(g.abilityId) ? undefined : g.falling ? (g.leaveZone ? "pot" : groundFalls(g.abilityId) === "quills" ? "quills" : "rock") : g.drag > 0 ? "pool" : undefined;
     const view: GroundView = { id: g.id, group, fill, edge, closing, look, ...this.paletteOf(state, g.owner, color) };
     return view;
   }
@@ -608,6 +686,8 @@ export class Fx {
     }
     this.kit.update(dt, time);
     this.ramen.update();
+    this.lastState = state;
+    this.ctx = this.makeCtx(state, time, pos);
     this.flashT += dt;
     this.flash.intensity = this.flashT < this.flashDur ? this.flashPeak * (1 - this.flashT / this.flashDur) ** 2 : 0;
 
@@ -629,7 +709,10 @@ export class Fx {
         v.core.update(time);
       }
       let trailed = this.onProjectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed) ?? false;
-      if (codeOn(this.shotCode(p, state), "flight")) {
+      for (const k of this.kits) if (k.projectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed, this.ctx, dt)) trailed = true;
+      // Pyra's fireball is the `flight` of the older code effects; a champion's module draws its own head.
+      const shotCode = this.shotCode(p, state);
+      if (codeOn(shotCode, "flight") && !codeOn(shotCode, "kit")) {
         this.fireShots.fly(p.id, q.x, 1.15, q.z, p.vx / speed, p.vz / speed, p.visual.size, !!p.visual.heavy, p.kindled, v.col, dt);
         trailed = true;
       }
@@ -671,7 +754,7 @@ export class Fx {
       v.closing.material.opacity = 0.25 + 0.65 * k;
       // The edge pulses faster as the explosion approaches.
       v.edge.material.opacity = 0.7 + 0.3 * Math.sin(time * (8 + 26 * k));
-      if (g.drag > 0 && dt > 0 && v.look !== "pool") {
+      if (g.drag > 0 && dt > 0 && v.look !== "pool" && !this.kitCode(g.abilityId)) {
         // A whirl: streaks run from the rim to the middle, the way everything inside is being dragged.
         const col = rgb(abilityById(g.abilityId)?.color ?? "#8f73ff");
         for (let i = 0; i < 4; i++) {
@@ -706,8 +789,12 @@ export class Fx {
       let v = this.zones.get(z.id);
       if (!v) this.zones.set(z.id, (v = this.makeZone(z)));
       const fade = Math.min(1, z.time / 0.4);
-      v.fill.material.opacity = 0.36 * fade;
       v.edge.material.opacity = 0.9 * fade;
+      // A zone a champion's module draws keeps only its team edge here: the module draws the rest.
+      const own = this.kitCode(z.abilityId);
+      v.fill.visible = v.simmer.visible = !own;
+      if (own) continue;
+      v.fill.material.opacity = 0.36 * fade;
       v.simmer.material.opacity = (0.35 + 0.2 * Math.sin(time * 10 + z.id)) * fade;
       v.simmer.scale.setScalar(z.radius * (0.45 + 0.45 * ((time * 1.4 + z.id * 0.23) % 1)));
       // The ramen's puddle (a zone left by a ground AoE) simmers with bubbles and steam.
@@ -756,6 +843,7 @@ export class Fx {
           const az = u.aim.z - u.z;
           const ad = Math.hypot(ax, az);
           if (ad > 0) this.onCast?.(u.id, p.x, p.z, ax / ad, az / ad, a, k);
+          if (ad > 0) for (const m of this.kits) m.cast?.(u.id, p.x, p.z, ax / ad, az / ad, a, k, this.ctx, dt);
           // The ball in her hand is on her, hidden by the fog with her; the wind-up's telegraph is not (a danger).
           if (ad > 0 && codeOn(a.vfx?.code, "cast") && !this.hidden.has(u.id)) this.fireShots.gather(u.id, p.x, p.z, ax / ad, az / ad, k, this.paletteOf(state, u.id, a.color).col, dt);
           if (a.kind === "groundAoe" || a.kind === "ring") {
@@ -817,6 +905,7 @@ export class Fx {
           v.group.position.set(p.x, 0.035, p.z);
           v.group.rotation.y = time * 6;
           this.onChannel?.(u.id, p.x, p.z, a);
+          for (const m of this.kits) m.channel?.(u.id, p.x, p.z, a, this.ctx, dt);
         }
       }
     }
@@ -836,8 +925,62 @@ export class Fx {
       const p = pos(u);
       v.group.position.set(p.x, 0.035, p.z);
       v.fill?.scale.setScalar(Math.max(0.01, a.radius * (1 - u.brace.time / a.duration)));
+      // The slabs and runes are on him, hidden by the fog with him; the area the burst will hit is not (a danger).
+      if (codeOn(a.vfx?.code, "brace") && !this.hidden.has(u.id)) {
+        const pal = this.paletteOf(state, u.id, a.color);
+        this.stoneskin.hold(u.id, p.x, p.z, u.brace.time, a.duration, pal.col, pal.hex, dt);
+      }
     }
     this.prune(this.braces, seen);
+    this.stoneskin.retain(seen);
+
+    // Charges drawn by a code effect (Cairn's Ram): the bow wave under the champion, the scrape behind.
+    seen.clear();
+    for (const u of state.units) {
+      if (u.kind !== "champion" || u.dead || !u.dash || this.hidden.has(u.id)) continue;
+      const a = abilityOf(u, u.dash.slot);
+      if (a?.kind !== "dash" || !codeOn(a.vfx?.code, "dash")) continue;
+      const sp = Math.hypot(u.dash.vx, u.dash.vz);
+      if (sp < 0.01) continue;
+      seen.add(u.id);
+      const p = pos(u);
+      const pal = this.paletteOf(state, u.id, a.color);
+      this.ram.hold(u.id, p.x, p.z, u.dash.vx / sp, u.dash.vz / sp, !!a.unstoppable, pal.col, pal.hex, dt);
+    }
+    this.ram.retain(seen);
+
+    // Walls raised and furrows cut by an ability that draws them in code (Cairn's): the cracks at a wall's foot, the furrow.
+    this.faultLine.update(dt);
+    seen.clear();
+    const furrows = new Set<number>();
+    for (const o of state.obstacles) {
+      if (!o.alive || (o.kind !== "wall" && o.kind !== "furrow")) continue;
+      const a = abilityById(o.source);
+      if (o.kind === "wall" && codeOn(a?.vfx?.code, "wall")) seen.add(o.id);
+      else if (o.kind === "furrow" && a && codeOn(a.vfx?.code, "fault")) {
+        furrows.add(o.id);
+        const pal = this.paletteOf(state, o.owner, a.color);
+        this.faultLine.hold(o, pal.col, pal.hex, dt);
+      }
+    }
+    this.raiseWall.retain(seen, dt);
+    this.faultLine.retain(furrows);
+
+    // A companion's roll drawn in code (the Boulder's): the scrape it presses, dust and motes.
+    seen.clear();
+    const resting = new Set<number>();
+    for (const c of state.units) {
+      if (c.kind === "companion" && !c.dead && c.mode === "cover") resting.add(c.id);
+      if (c.kind !== "companion" || c.dead || c.mode !== "roll" || this.hidden.has(c.id)) continue;
+      const owner = state.units.find((u) => u.id === c.owner);
+      const def = owner?.kind === "champion" ? getChampion(owner.champion).companion : undefined;
+      if (!codeOn(def?.vfx?.code, "roll")) continue;
+      seen.add(c.id);
+      const p = pos(c);
+      const pal = this.paletteOf(state, c.owner, def?.color ?? "#8fc46b");
+      this.boulder.hold(c.id, p.x, p.z, c.vx, c.vz, pal.col, pal.hex, dt);
+    }
+    this.boulder.retain(seen, resting);
 
     // Bristling: the guarded side, turning with the champion and thinning out as the stance runs down.
     seen.clear();
@@ -1012,6 +1155,7 @@ export class Fx {
       this.flameShield.hold(u.id, q.x, q.z, this.paletteOf(state, u.id, "#ff7a2b").col, dt);
     }
     // Code effects not drawn this frame have ended.
+    for (const k of this.kits) k.frame?.(this.ctx, dt);
     this.fireShots.endFrame();
     this.flameShield.endFrame();
   }
@@ -1033,7 +1177,7 @@ export class Fx {
     });
     this.prune(this.grounds, none);
     this.kit.clear();
-    for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen]) e.clear();
+    for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen, this.raiseWall, this.ram, this.stoneskin, this.faultLine, this.boulder, ...this.kits]) e.clear();
     this.prune(this.zones, none);
     this.prune(this.casts, none);
     this.prune(this.leaps, none);

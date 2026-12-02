@@ -1,0 +1,62 @@
+// The code effects of a whole champion's kit in one module (vfx/<championId>/index.ts), plugged into the view without
+// touching Fx.ts or GameView.ts: it sees every sim event and every frame, may draw any projectile of its kit, and
+// claims the events it draws, so the view leaves out its plain particles and flashes for them (their sounds, shakes,
+// floating text and Spine effects stay). Cairn's and Pyra's effects predate this and are wired in Fx.ts by hand.
+// docs/VFX_GUIDE.md §9 ("A champion's module") and docs/PERFORMANCE.md.
+
+import type { Ability, ChannelAbility } from "@smash/content";
+import type { MatchState, Projectile, SimEvent } from "@smash/sim";
+import type { RGB } from "../gfx.ts";
+import type { Kit } from "./kit.ts";
+
+/** What a champion's module is given, every call. */
+export interface FxCtx {
+  readonly kit: Kit;
+  readonly state: MatchState;
+  /** Where a unit, projectile or crate is drawn this frame (interpolated between ticks). */
+  pos(e: { id: number; x: number; z: number }): { x: number; z: number };
+  /** Units the fog of war hides from the viewer this frame: what is drawn on a unit is hidden with it. */
+  readonly hidden: ReadonlySet<number>;
+  /**
+   * Whether the viewer sees (x, z) where unit `unitId` is or was, by the state now (fog of war, a veil): for an event
+   * that moves a unit (a blink), whose end may lie in fog. `hidden` is the set as of the last frame drawn.
+   */
+  seen(unitId: number, x: number, z: number): boolean;
+  /** Seconds of view time (for shaders' uTime). */
+  readonly time: number;
+  readonly viewerTeam: 0 | 1;
+  /** A unit's champion (a companion's owner's): its two particle colours and its signature colour. */
+  palette(unitId: number): { col: [RGB, RGB]; hex: string };
+}
+
+export interface ChampionFx {
+  /**
+   * Whether this module draws event `e` itself, in place of the view's plain particles, rings and flashes for it.
+   * Decide by the event's ability (its `vfx.code`) or unit; claim only what the module really draws.
+   */
+  claims?(e: SimEvent, c: FxCtx): boolean;
+  /** Every sim event of the frame's batch, in order. */
+  event?(e: SimEvent, c: FxCtx): void;
+  /** Every frame, after the sim has moved: what lasts (channels, statuses, companions, held areas). */
+  frame?(c: FxCtx, dt: number): void;
+  /**
+   * A projectile in flight, every frame (any projectile: check it is one of the kit's). True when the module drew its
+   * trail, so the view leaves out its plain sparks. A projectile whose ability's code lists the `flight` hook has no
+   * core (projectileCore.ts): the module draws its head too.
+   */
+  projectile?(p: Projectile, x: number, z: number, dx: number, dz: number, c: FxCtx, dt: number): boolean;
+  /** A champion winding up an ability, every frame: drawn at (x, z), aiming (dx, dz), the wind-up `k` (0 to 1) filled. */
+  cast?(unit: number, x: number, z: number, dx: number, dz: number, ability: Ability, k: number, c: FxCtx, dt: number): void;
+  /** A champion channelling, every frame. */
+  channel?(unit: number, x: number, z: number, ability: ChannelAbility, c: FxCtx, dt: number): void;
+  /** Drops everything at once (a round ends, the view rewinds). */
+  clear(): void;
+  /**
+   * Builds every effect of the kit once on `kit` (a kit that is never drawn nor updated), with made-up input, so that
+   * each shader and texture is compiled and kept before the fight (vfx/warm.ts, docs/PERFORMANCE.md). Every material
+   * variant the module can make must appear here.
+   */
+  warm(kit: Kit, c: FxCtx): void;
+}
+
+export type ChampionFxFactory = (kit: Kit) => ChampionFx;

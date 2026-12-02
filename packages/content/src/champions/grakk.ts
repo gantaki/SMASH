@@ -31,7 +31,8 @@ export const grakk: Champion = {
       onHit: { damage: 14, status: [{ id: "slow", duration: 0.6, amount: 0.25, fading: true }] },
       empoweredOnHit: { damage: 24, status: [{ id: "slow", duration: 1.5, amount: 0.5 }] },
       color: GOLD,
-      vfx: { fire: "grakk_cleave_slash", hit: "grakk_cleave_hit" },
+      // Spine slash and hit; in code a crescent on the floor and, while empowered, gold dripping from his hand.
+      vfx: { fire: "grakk_cleave_slash", hit: "grakk_cleave_hit", code: "grakk_cleave" },
       sfx: { cast: "windup_swing", fire: "cleave", hit: "blade_hit" },
     },
     secondary: withEx<ProjectileAbility>(
@@ -54,7 +55,8 @@ export const grakk: Champion = {
         visual: { core: "#dfe6f0", glow: GOLD, size: 2.2, shape: "prop", prop: "grakk_axe" },
         cratePush: 7,
         color: GOLD,
-        vfx: { fire: "grakk_axe_throw", hit: "grakk_axe_hit" },
+        // Spine throw and hit; in code a streak of air behind the axe and, for the EX, the chain that hauls.
+        vfx: { fire: "grakk_axe_throw", hit: "grakk_axe_hit", code: "grakk_axe" },
         sfx: { cast: "hook_windup", fire: "hook_throw", hit: "blade_hit" },
       },
       {
@@ -76,7 +78,8 @@ export const grakk: Champion = {
       duration: 0.55,
       landing: { radius: 2.4, onHit: { damage: 14, status: [{ id: "slow", duration: 1.5, amount: 0.4 }] }, cratePush: 8 },
       color: GOLD,
-      vfx: { hit: "grakk_leap_land" },
+      // Spine landing; in code the flow of air along the arc and the cracks, dust and smoke where he lands.
+      vfx: { hit: "grakk_leap_land", code: "grakk_leap" },
       sfx: { fire: "leap", hit: "ground_slam" },
     },
     q: {
@@ -93,7 +96,8 @@ export const grakk: Champion = {
       empowerDuration: 3,
       sendsCompanion: true,
       color: GOLD,
-      vfx: { fire: "grakk_counter_stance", hit: "grakk_counter_hit" },
+      // Spine stance and answer; in code the ward of gold plates, its burst and the cut to the attacker.
+      vfx: { fire: "grakk_counter_stance", hit: "grakk_counter_hit", code: "grakk_counter" },
       sfx: { fire: "counter_stance", hit: "counter_trigger" },
     },
     e: {
@@ -111,6 +115,8 @@ export const grakk: Champion = {
       onHit: { damage: 12, knockback: { distance: 3, duration: 0.25 } },
       cratePush: 12,
       color: "#fff0b0",
+      // Drawn in code alone: the shield hand filling, a wall of air over the cone, cracks on the wall a slam meets.
+      vfx: { code: "grakk_bash" },
       sfx: { cast: "windup_bash", fire: "shield_bash", hit: "heavy_hit" },
     },
     companion: {
@@ -139,7 +145,8 @@ export const grakk: Champion = {
       unstoppable: true,
       onTick: { damage: 7 },
       color: GOLD,
-      vfx: { loop: "grakk_whirlwind_loop", tick: "grakk_whirlwind_tick", end: "grakk_whirlwind_end" },
+      // Spine loop, tick and end; in code the low wall of wind at the edge and a ring on each tick.
+      vfx: { loop: "grakk_whirlwind_loop", tick: "grakk_whirlwind_tick", end: "grakk_whirlwind_end", code: "grakk_whirl" },
       sfx: { cast: "ult_cast", fire: "whirlwind", hit: "blade_hit" },
     },
   },

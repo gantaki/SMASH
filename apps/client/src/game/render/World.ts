@@ -3,7 +3,7 @@
 
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { arena, rules, type ArenaShape } from "@smash/content";
+import { abilityById, arena, rules, type ArenaShape } from "@smash/content";
 import { arenaShape, surfaceAt, wallReach, type MatchState, type Obstacle } from "@smash/sim";
 import { hash, lookOf, type Ambience, type ArenaLook } from "./arenaLook.ts";
 import { FLOOR_DEPTH, Floor, type Ground } from "./Floor.ts";
@@ -14,9 +14,11 @@ import { buildAnvilWall, buildIceWall } from "./ArenaWalls.ts";
 import { buildIvyWall } from "./IvyWall.ts";
 import { LabView } from "./Lab.ts";
 import { OrbClock } from "./OrbClock.ts";
-import { G, TAU, basic, canvasTexture, discard, keep, rand, rgb, type RGB } from "./gfx.ts";
+import { G, ORB_DAIS, TAU, basic, canvasTexture, discard, keep, rand, rgb, type RGB } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
 import { ENV_INK, addInk, inkMaterial, toon, toonFrom } from "./toon.ts";
+import { codeOn } from "./vfx/codeEffects.ts";
+import { stoneBox, stoneMaterial } from "./vfx/earth.ts";
 
 interface Fire {
   x: number;
@@ -34,15 +36,22 @@ interface ObstacleView {
   mat?: THREE.MeshToonMaterial;
   rise: number;
   hit: number;
+  /** Seconds since it appeared (a raised wall's cracks flare as it comes up). */
+  age: number;
 }
 
 // The arena's palette (docs/ART_STYLE.md §8): quiet, greyed stone and wood, so the champions' colours carry the scene.
 const WOOD_FRESH = new THREE.Color(0xffffff);
 const WOOD_WORN = new THREE.Color(0x5a4232);
 const STONE_FRESH = new THREE.Color(0xa08872);
-/** Cairn's raised walls keep a hint of his moss green: they are his. */
-const WALL_FRESH = new THREE.Color(0x96a088);
-const WALL_WORN = new THREE.Color(0x4a4a3c);
+/**
+ * Cairn's raised walls: his stone texture (strata, a few cracks, moss at the foot) on plain blocks, a hint of his green
+ * in the tint, the cracks glowing in the ability's colour. The tint darkens as the wall loses health.
+ */
+const WALL_FRESH = new THREE.Color(0xeef2e4);
+const WALL_WORN = new THREE.Color(0x6a6a58);
+/** The glow in a raised wall's cracks while it stands, the flare as it comes up, and how fast that flare dies (1/s). */
+const WALL_GLOW = { rest: 0.22, flare: 1.5, decay: 5 };
 const WALL_HEIGHT = 1.7;
 const SPIKES_FRESH = new THREE.Color(0x6a6d72);
 const CONCRETE_FRESH = new THREE.Color(0x8c8780);
@@ -237,13 +246,13 @@ export class World {
     // The wall's own braziers burn too (a forged wall has one on every corner).
     for (const b of this.floor.braziers) this.fires.push({ x: b.x, y: b.y, z: b.z, rate: 30, size: 0.95 });
 
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.2, 0.18, 24), toon(PEDESTAL));
-    pedestal.position.y = 0.09;
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(ORB_DAIS.top, ORB_DAIS.bottom, ORB_DAIS.height, 24), toon(PEDESTAL));
+    pedestal.position.set(ORB_DAIS.x, ORB_DAIS.height / 2, ORB_DAIS.z);
     pedestal.receiveShadow = true;
     addInk(pedestal, ink, true);
     const pr = new THREE.Mesh(G.ring, basic(ORB_LIGHT, 0.9));
     pr.scale.setScalar(0.85);
-    pr.position.y = 0.19;
+    pr.position.set(ORB_DAIS.x, ORB_DAIS.height + 0.01, ORB_DAIS.z);
     this.pedestal.add(pedestal, pr);
     add(this.pedestal);
 
@@ -363,7 +372,7 @@ export class World {
       g.add(m);
       return m;
     };
-    const view: ObstacleView = { group: g, rise: 0, hit: 0 };
+    const view: ObstacleView = { group: g, rise: 0, hit: 0, age: 0 };
     if ((o.kind === "concrete" || o.kind === "stone") && this.look.walls === "scene") {
       // The scene drew it (a gate's wall, a building, a statue): nothing to build here.
     } else if (o.kind === "stone") {
@@ -447,18 +456,20 @@ export class World {
       g.rotation.y = -o.rot;
       view.mat = mat;
     } else if (o.kind === "wall") {
-      // A slab of rough stone pushed up out of the floor: three blocks of uneven height.
-      const mat = toon(WALL_FRESH);
+      // A slab of rough stone pushed up out of the floor: three blocks of uneven height. The roughness is in the
+      // texture, not the geometry: plain boxes with UVs in metres (vfx/earth.ts).
+      const mat = stoneMaterial(WALL_FRESH, abilityById(o.source)?.color ?? 0x8fc46b, WALL_GLOW.rest + WALL_GLOW.flare);
       const n = 3;
       for (let i = 0; i < n; i++) {
         const h = WALL_HEIGHT * (i === 1 ? 1 : 0.86);
-        const block = part(G.box, mat, h / 2);
-        block.scale.set((o.halfWidth * 2) / n + 0.02, h, o.halfDepth * 2 + (i === 1 ? 0.1 : 0));
+        const block = part(stoneBox((o.halfWidth * 2) / n + 0.02, h, o.halfDepth * 2 + (i === 1 ? 0.1 : 0)), mat, 0);
         block.position.x = (i - (n - 1) / 2) * ((o.halfWidth * 2) / n);
       }
       g.rotation.y = -o.rot;
       view.mat = mat;
       view.rise = WALL_RISE;
+    } else if (o.kind === "furrow" && codeOn(abilityById(o.source)?.vfx?.code, "fault")) {
+      // Drawn by its fault line's code effect (vfx/FaultLine.ts): a trench with his light on its floor. No model.
     } else if (o.kind === "furrow") {
       // A crack in the floor: a dark trench along its line, lips of moss-lit stone along both edges. Low: it reads as
       // something to walk round, not to hide behind.
@@ -597,7 +608,11 @@ export class World {
         v.group.position.set(o.x, 0, o.z);
         continue;
       }
-      if (o.kind === "wall") v.mat?.color.copy(WALL_FRESH).lerp(WALL_WORN, 1 - k);
+      v.age += dt;
+      if (o.kind === "wall" && v.mat) {
+        v.mat.color.copy(WALL_FRESH).lerp(WALL_WORN, 1 - k);
+        v.mat.emissiveIntensity = WALL_GLOW.rest + WALL_GLOW.flare * Math.exp(-v.age * WALL_GLOW.decay);
+      }
       // A wooden barrier darkens as it is chopped down (its texture is tinted by the material's colour).
       else if (wood) v.mat?.color.setScalar(1).lerp(WOOD_WORN, (1 - k) * 0.7);
       v.rise = Math.max(0, v.rise - dt);

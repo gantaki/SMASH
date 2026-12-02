@@ -50,6 +50,7 @@ export const hush: Champion = {
         cratePush: 1,
         color: FOXFIRE,
         sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
+        vfx: { code: "hush_mothdust" },
       },
       {
         id: "hush.mothdust.ex",
@@ -78,6 +79,7 @@ export const hush: Champion = {
       onHit: { damage: 0, status: [{ id: "sleep", duration: 1.8 }] },
       color: FOXFIRE,
       sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "counter_stance" },
+      vfx: { code: "hush_lullaby" },
     },
     mobility: {
       kind: "blink",
@@ -94,6 +96,7 @@ export const hush: Champion = {
       departure: { radius: 2.5, status: [{ id: "blind", amount: 4, duration: 2 }] },
       color: FOXFIRE,
       sfx: { fire: "blink" },
+      vfx: { code: "hush_flit" },
     },
     q: {
       kind: "cone",
@@ -113,6 +116,7 @@ export const hush: Champion = {
       blowsCompanion: 5,
       color: ASH,
       sfx: { cast: "windup_bash", fire: "shield_bash", hit: "heavy_hit" },
+      vfx: { code: "hush_wingbeat" },
     },
     e: {
       kind: "projectile",
@@ -128,10 +132,12 @@ export const hush: Champion = {
       radius: 0.35,
       // A threat sent away rather than brought in: a support on 180 health peels with it (ADR 0021).
       onHit: { damage: 3, status: [{ id: "fear", duration: 1.1 }] },
-      visual: { core: PALE, glow: "#39c6d6", size: 0.22 },
+      // Foxfire, not teal: a teal glow read as the ally cyan.
+      visual: { core: PALE, glow: FOXFIRE, size: 0.22 },
       cratePush: 1,
       color: FOXFIRE,
       sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
+      vfx: { code: "hush_eyespots" },
     },
     companion: {
       kind: "companionCommand",
@@ -143,6 +149,7 @@ export const hush: Champion = {
       energyCost: 25,
       color: FOXFIRE,
       sfx: { fire: "companion_command" },
+      vfx: { code: "hush_lantern" },
     },
     ultimate: {
       kind: "channel",
@@ -163,6 +170,7 @@ export const hush: Champion = {
       feedsCompanion: true,
       color: FOXFIRE,
       sfx: { cast: "ult_cast", fire: "counter_stance" },
+      vfx: { code: "hush_vigil" },
     },
   },
 };

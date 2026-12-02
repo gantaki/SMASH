@@ -1,0 +1,114 @@
+// Cairn's Stoneskin (a brace): while he braces, seven slabs of his stone stand up round him and lean in, their cracks
+// filling with his light, and a ring of runes at his feet lights one rune at a time to count the second down. The burst
+// (the brace's `nova`): the slabs fly outward, two rings go out, the ground at his feet cracks, dust is thrown out.
+
+import * as THREE from "three";
+import { TAU, rand, type RGB } from "../gfx.ts";
+import type { Kit } from "./kit.ts";
+import { dustRing, earthPalette, earthRing, fling, mats, runeRing, split, stoneBox, stoneMaterial, type FloorMesh, type FlingItem } from "./earth.ts";
+
+const SLABS = 7;
+/** The slabs stand this far out from his middle (m) and come up over this many seconds. */
+const SLAB_R = 1.15;
+const SLAB_RISE = 0.15;
+const SLAB = stoneBox(0.62, 1.5, 0.24);
+/** The runes' radius (m) and how many. */
+const RUNES = { r: 1.35, n: 9 };
+/** The glow in the slabs' cracks: at rest, how much it gains as the second runs. */
+const GLOW = { base: 0.2, gain: 0.45 };
+
+interface Hold {
+  slabs: THREE.InstancedMesh;
+  runes: FloorMesh;
+  ang: number[];
+  mat: THREE.MeshToonMaterial;
+  t: number;
+}
+
+const O = new THREE.Object3D();
+
+export class Stoneskin {
+  private readonly holds = new Map<number, Hold>();
+  private readonly mats = new Map<string, THREE.MeshToonMaterial>();
+
+  constructor(private readonly kit: Kit) {}
+
+  private slabMat(hex: THREE.ColorRepresentation): THREE.MeshToonMaterial {
+    const key = new THREE.Color(hex).getHexString();
+    let m = this.mats.get(key);
+    if (!m) this.mats.set(key, (m = stoneMaterial(0xffffff, hex, GLOW.base)));
+    return m;
+  }
+
+  /** Unit `id` braces at (x, z) with `left` of `duration` seconds to go. Call every frame of the brace. */
+  hold(id: number, x: number, z: number, left: number, duration: number, col: [RGB, RGB], hex: THREE.ColorRepresentation, dt: number): void {
+    let h = this.holds.get(id);
+    if (!h) {
+      const mat = this.slabMat(hex);
+      const slabs = new THREE.InstancedMesh(SLAB, mat, SLABS);
+      slabs.frustumCulled = false;
+      const runes = runeRing(earthPalette(col, hex), RUNES.r, RUNES.n);
+      this.kit.group.add(slabs, runes);
+      const ang = Array.from({ length: SLABS }, (_, i) => (i / SLABS) * TAU + rand(-0.15, 0.15));
+      this.holds.set(id, (h = { slabs, runes, ang, mat, t: 0 }));
+    }
+    h.t += dt;
+    const k = Math.min(1, h.t / SLAB_RISE);
+    const up = 1 - (1 - k) ** 3;
+    h.ang.forEach((a, i) => {
+      const r = SLAB_R - 0.12 * k;
+      O.position.set(x + Math.cos(a) * r, -1.5 * (1 - up), z + Math.sin(a) * r);
+      O.rotation.set(-0.3 * k, Math.atan2(Math.cos(a), Math.sin(a)), 0, "YXZ");
+      O.scale.set(1, 0.95 + 0.1 * (i % 2), 1);
+      O.updateMatrix();
+      h.slabs.setMatrixAt(i, O.matrix);
+    });
+    h.slabs.instanceMatrix.needsUpdate = true;
+    const done = duration > 0 ? 1 - left / duration : 1;
+    h.mat.emissiveIntensity = GLOW.base + GLOW.gain * done;
+    h.runes.position.set(x, 0.05, z);
+    const u = h.runes.material.uniforms;
+    u.uOn!.value = done;
+    u.uA!.value = 0.75;
+    u.uRot!.value = 0.3;
+    if (dt > 0 && Math.random() < 0.35) {
+      const a = rand(0, TAU);
+      this.kit.particles.emit(x + Math.cos(a) * 0.85, rand(0.3, 1.2), z + Math.sin(a) * 0.85, { spd: 0, vy: 1.1, col: col[0], col2: col[1], life: 0.6, size: 0.16 });
+    }
+  }
+
+  /** The braces still held (by unit id); the others are dropped (a burst throws their slabs, see burst). */
+  retain(alive: Set<number>): void {
+    for (const [id, h] of this.holds) if (!alive.has(id)) this.drop(id, h);
+  }
+
+  /** The brace of unit `id` bursts at (x, z) with this radius: the slabs fly out. */
+  burst(id: number, x: number, z: number, radius: number, col: [RGB, RGB], hex: THREE.ColorRepresentation): void {
+    const kit = this.kit;
+    const h = this.holds.get(id);
+    const ang = h?.ang ?? Array.from({ length: SLABS }, (_, i) => (i / SLABS) * TAU);
+    const items: FlingItem[] = ang.map((a) => ({ p: new THREE.Vector3(x + Math.cos(a) * SLAB_R, 0.75, z + Math.sin(a) * SLAB_R), v: new THREE.Vector3(Math.cos(a) * rand(6, 8), rand(3.5, 5), Math.sin(a) * rand(6, 8)), s: new THREE.Vector3(1, 0.95, 1), life: rand(0.75, 0.95), floor: 0.12 }));
+    const mat = this.slabMat(hex);
+    mat.emissiveIntensity = GLOW.base + GLOW.gain;
+    fling(kit, items, SLAB, mat);
+    if (h) this.drop(id, h);
+    const pal = earthPalette(col, hex);
+    earthRing(kit, x, z, 0.6, radius * 1.07, 0.32, pal, 0.3, 0.45);
+    earthRing(kit, x, z, 0.4, radius * 0.67, 0.22, pal, 0.16, 0.35);
+    split(kit, x, z, 1.4, pal, { dur: 0.8, open: 0.06, cool: 0.35, darkPass: 0.5 });
+    dustRing(kit, x, z, 1.6, 14, { speed: 4.5, life: 0.8, size: [0.7, 1.7], opacity: 0.34 });
+    kit.particles.emit(x, 0.6, z, { n: 26, spd: 7, up: 0.3, col: col[0], col2: col[1], life: 0.4, size: 0.22, drag: 3 });
+  }
+
+  private drop(id: number, h: Hold): void {
+    h.slabs.removeFromParent();
+    h.slabs.dispose();
+    h.runes.removeFromParent();
+    for (const m of mats(h.runes)) m.dispose();
+    this.holds.delete(id);
+  }
+
+  clear(): void {
+    for (const [id, h] of this.holds) this.drop(id, h);
+  }
+}

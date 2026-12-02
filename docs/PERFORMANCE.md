@@ -1,0 +1,96 @@
+# Performance contract
+
+Mandatory for anything that is drawn: effects (code or Spine), textures, models, the world. The game runs in a browser
+on whatever GPU a player has; a frame that takes too long is seen as a freeze, and a freeze in a fight is a lost fight.
+Read this before making an effect, a texture or a model, and check your work against it before calling it done.
+
+The budget: **60 frames a second (16.7 ms a frame) on an ordinary laptop's integrated GPU**, the whole fight on screen,
+with no single frame over the budget when an ability is cast.
+
+## 1. Nothing compiles or uploads during a fight
+
+The worst freezes are not slow shaders but work done once, in the middle of a frame:
+
+- **A shader program compiles the first time a material is drawn**, on the main thread: tens of milliseconds on a good
+  GPU, hundreds on a weak one. three.js also **drops a program as soon as the last material using it is disposed**, so
+  an effect that makes and disposes its materials on every use compiles its shaders on every cast. This was the cause of
+  the freezes on casting code effects (December 2026).
+- **A texture uploads to the GPU the first time it is drawn**: a 2048² texture is milliseconds on its own.
+- A new **material variant** is a new program: another map or none, another `side`, fog or none, instanced or not,
+  another `#define`, another ray-march step count, another light count in the scene.
+
+What the game does about it, and what you must keep true:
+
+| Rule | Where |
+|---|---|
+| Every code effect is played once at the start of a match on a kit that is never drawn: its programs compile in the background (`compileAsync`) and its textures upload, before the fight | `render/vfx/warm.ts`; a champion's module does it in its `warm()` (`vfx/kits.ts`) |
+| What the scene holds hidden (an objective's ball before it spawns, the orb's clock), the Spine sheets, each champion's veiled look and each companion's model are compiled before the fight too; something built only when it first appears keeps a hidden sample in the scene from the start | `warmHidden` in `render/vfx/warm.ts`, `SpineFx.warm`, `GameView` (`warmCompanions`), `Objectives.ts` |
+| Every program compiled stays until the match ends (`keepPrograms`): a transient that comes back does not recompile | `render/vfx/warm.ts`, called by `GameView` after each render |
+| **A new effect, or a new material variant, gets a call in the warm-up.** No exceptions | your module's `warm()`, or `warm.ts` for the older effects |
+| The warm-up adds no lights to the scene it compiles against (the light count is in every program's key) | `warm.ts` removes them |
+| The menu's demo fight and the coming loading screen (before a fight) are where compiling and loading happen; never the first second of a fight | the loading screen is a planned task |
+
+**Check:** in the training range, cast every ability twice and read `window.__smash.view.renderer.info.programs.length`
+before and after each cast: it must not change. `node tools/perf/cast_programs.cjs <Champion>` (with the dev client
+running) casts every button twice and reports what compiled or was dropped; it must end with OK.
+
+## 2. Effects
+
+- **No allocation of the GPU kind per frame.** Geometry, materials and textures are made when an effect starts (or once
+  for the module), never in a frame loop. Shared geometry (`G`, the floor squares and strips of `earth.ts`) is never
+  disposed.
+- **Textures drawn on a canvas are made once and shared** (`tex()`, `smokeTexture()`, `stoneTextures()`), at most 256²
+  for an effect's detail, 512² for something large. Never a canvas per cast.
+- **Many of the same thing is one draw:** sixteen quills, a crown of slabs, a spray of chips are one `InstancedMesh`
+  with shared geometry and material (`earth.ts` `heave`, `fling`). A few hundred particles are the shared particle cloud,
+  not meshes.
+- **Ray-marched volumes are the most expensive thing we draw**: every pixel of their box runs the whole march. At most
+  one or two on screen at a time per ability, 20–36 steps, the box tight around what can burn, and only where volume
+  is the point (a fireball, a wall of flame). Prefer flat floor shaders, ribbons and sprites.
+- **Overdraw:** large additive quads stacked on each other cost fill-rate on high-DPI screens. Keep a floor effect's
+  quad no bigger than what it draws; a dark pass doubles a layer, so give it only to layers that need it.
+- **Shaders:** no loops longer than they need (a crack shader loops over 7 cracks, not 30), no `fbm` of more than four
+  octaves per pixel on a large area, no texture lookups in a loop.
+- **Lights:** never add a light (it recompiles every lit material in the scene). Use the kit's one lamp (`Kit.glow`,
+  `Kit.flash`) or `Fx.light`.
+- **Trails that follow a body.** A sprite or a solid ribbon dragged behind a moving champion looks static and cheap.
+  Leave it out, or make it a near-transparent ribbon whose look comes from a noise flow (noise pinned to the ground or
+  to the path travelled, scrolling, fading out softly along its length and over its life), never a stretched sprite.
+
+## 3. Textures
+
+- **Size by what the camera sees.** At the game camera a champion is about 100–150 px tall: a 1024² texture is enough for
+  a champion, 512² for a prop or a companion, 256² for an effect's detail or a tileable surface (his stone is 256²
+  tiled every 2 m). Nothing over 2048².
+- **Power-of-two sizes**, mipmaps on (the default), `anisotropy` only on floors and walls seen at a grazing angle.
+- **Colour textures in sRGB, data textures (masks, glow maps, normal maps) linear** (`colorSpace`), so nothing is
+  converted twice.
+- **Tile, don't paint.** A surface of any size (a wall, a floor) is a small tileable texture with UVs in metres
+  (`stoneBox` in `earth.ts`), not a texture per object.
+- **Detail in the texture, not the geometry**: cracks, moss, seams and rivets are painted (and lit through an emissive
+  map where they glow), on plain boxes and low-poly shapes.
+- Every texture a fight can show is created before the fight and uploaded by the warm-up (`renderer.initTexture`) or
+  the loading screen.
+
+## 4. Models
+
+- **Triangle budget at the game camera:** a champion about 10–15 k triangles, a companion 3–6 k, a prop or a thrown
+  weapon under 2 k, an arena piece under 1 k a metre of wall. Meshy's raw meshes are decimated in Blender before
+  `anim_import.py` builds the `.glb` (ADR 0007, ADR 0008).
+- **One material per model where possible** (one texture atlas); every extra material is an extra draw and a possible
+  extra program.
+- **Bones:** the humanoid skeleton as Meshy gives it; no extra bones for cloth or hair.
+- **Clips:** only the ones the game plays (`characters.ts`); no unused clips in the file.
+- **glTF**: `.glb` with textures inside, compressed geometry where the loader supports it; every model is preloaded
+  (`preloadCharacters`) before a fight, never fetched when a champion first appears.
+- Shadows: models cast shadows; effects never do (`castShadow` stays off on effect meshes).
+
+## 5. How to check
+
+- **Programs:** the count does not change when you cast (§1).
+- **Draw calls and triangles:** `renderer.info.render.calls` and `.triangles` in the training range with the effect
+  playing: an effect adds a handful of calls, not dozens.
+- **Frame time:** on a real GPU (the headless browser renders in software and cannot judge it), Chrome's performance
+  panel while casting; no frame over 16.7 ms on an integrated GPU.
+- **Memory:** `renderer.info.memory.geometries` and `.textures` before and after a round: they come back to where they
+  were (what an effect makes, it disposes; what is shared, it keeps).
