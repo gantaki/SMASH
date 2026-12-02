@@ -53,6 +53,8 @@ import { World } from "./World.ts";
 import { ZOOM_CAM, keptLookPoint, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
 import { bigHitShake, CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
 import { denialIcon, denialText } from "./denial.ts";
+import { StatusScreen } from "./StatusScreen.ts";
+import { NO_FRAME } from "./screenLooks.ts";
 
 const DEG = Math.PI / 180;
 /** The gameplay camera; how it follows, leans and kicks is `ViewFeel` (feel.ts). */
@@ -164,6 +166,10 @@ export class GameView {
   /** What the player's settings add (settings/settings.ts): none of it exists while its setting is off. */
   private bloom: Bloom | null = null;
   private perf: PerfMeter | null = null;
+  /** What a status on the viewer's champion does to the picture (screenLooks.ts), while its setting is on. */
+  private statusScreen: StatusScreen | null = null;
+  private readonly scratch = new THREE.Vector3();
+  private readonly scratchSide = new THREE.Vector3();
   private timer: GpuTimer | null = null;
   private readonly unsubscribe: () => void;
   /** Where the point the camera looks at may go, on an arena whose look keeps the camera to it (`cameraKeep`). */
@@ -376,6 +382,7 @@ export class GameView {
     this.bloom?.dispose();
     this.perf?.dispose();
     this.timer?.dispose();
+    this.statusScreen?.dispose();
     this.voice?.dispose();
     this.resizeObserver.disconnect();
     this.overlay.dispose();
@@ -612,6 +619,11 @@ export class GameView {
     this.fx.sync(state, time, dt, this.pose);
     this.particles.update(dt);
 
+    // A status on the viewer's own champion, laid over the picture: in the fight, while the champion stands.
+    const fighting = !this.orbit && !this.shot && (state.phase === "fight" || state.phase === "countdown");
+    const scr = this.statusScreen ? this.statusScreen.update(fighting && !me.dead ? me.status : null, dt, this.reducedMotion) : NO_FRAME;
+    let zoomBy = 1;
+
     // Camera.
     if (this.shot) {
       // Kill cam: low, side-on, slowly pushing in and drifting around the final blow.
@@ -676,9 +688,19 @@ export class GameView {
       const kx = this.reducedMotion ? 0 : this.kick.x;
       const kz = this.reducedMotion ? 0 : this.kick.z;
       const cam = zoomPose(this.zoom, CAMERA.height * s, CAMERA.back * s);
-      this.camera.position.set(this.camTarget.x + sx + kx, cam.lookY + cam.dy, this.camTarget.z + cam.dz + sz + kz);
-      this.camera.lookAt(this.camTarget.x + sx * 0.5 + kx, cam.lookY, this.camTarget.z + sz * 0.5 + kz);
+      // A status sways, carries or jolts the whole view (screenLooks.ts), the way the kick does.
+      const ox = kx + scr.dx;
+      const oz = kz + scr.dz;
+      this.camera.position.set(this.camTarget.x + sx + ox, cam.lookY + cam.dy, this.camTarget.z + cam.dz + sz + oz);
+      this.camera.lookAt(this.camTarget.x + sx * 0.5 + ox, cam.lookY, this.camTarget.z + sz * 0.5 + oz);
+      if (scr.roll) this.camera.rotateZ(scr.roll);
+      zoomBy = scr.zoom;
     }
+    if (this.camera.zoom !== zoomBy) {
+      this.camera.zoom = zoomBy;
+      this.camera.updateProjectionMatrix();
+    }
+    if (this.statusScreen) this.statusScreen.draw(this.blindCircle(mePose));
     const closeUp = !this.orbit && !this.shot && this.zoom > ZOOM_CAM.hideOverlay;
     this.reticle.visible = !this.orbit && !this.shot && !closeUp && (state.phase === "fight" || state.phase === "countdown");
     this.reticle.position.set(aim.x, 0.05, aim.z);
@@ -728,9 +750,32 @@ export class GameView {
     keepPrograms(renderer, this.keptPrograms);
   }
 
+  /**
+   * Where a blind on the viewer leaves the eyes, on the screen: around the champion, as far as the blind lets it see
+   * (its meters, measured across the screen at the champion's depth).
+   */
+  private blindCircle(at: { x: number; z: number }): { x: number; y: number; r: number } | null {
+    const meters = this.statusScreen?.blindMeters;
+    if (meters == null) return null;
+    const w = this.canvas.clientWidth;
+    const h = this.canvas.clientHeight;
+    const c = this.scratch.set(at.x, 1, at.z).project(this.camera);
+    // The camera's own right, so the radius is measured flat across the screen.
+    const side = this.scratchSide.setFromMatrixColumn(this.camera.matrixWorld, 0).multiplyScalar(meters).add({ x: at.x, y: 1, z: at.z } as THREE.Vector3).project(this.camera);
+    const x = ((c.x + 1) / 2) * w;
+    const y = ((1 - c.y) / 2) * h;
+    const r = Math.hypot(((side.x + 1) / 2) * w - x, ((1 - side.y) / 2) * h - y);
+    return { x, y, r };
+  }
+
   /** Takes up the player's settings: now, and again whenever one changes. */
   private applySettings(): void {
     const s = settings.get();
+    if (s.statusScreen && !this.statusScreen) this.statusScreen = new StatusScreen(this.canvas);
+    else if (!s.statusScreen && this.statusScreen) {
+      this.statusScreen.dispose();
+      this.statusScreen = null;
+    }
     if (s.bloom && !this.bloom) this.bloom = new Bloom(this.renderer);
     else if (!s.bloom && this.bloom) {
       this.bloom.dispose();

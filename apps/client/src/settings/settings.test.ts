@@ -69,6 +69,6 @@ describe("settings", () => {
   it("works with nowhere to keep them", () => {
     const store = new SettingsStore(null, "?perf=1");
     store.set("bloom", true);
-    expect(store.get()).toEqual({ bloom: true, perf: true });
+    expect(store.get()).toEqual({ ...DEFAULT_SETTINGS, bloom: true, perf: true });
   });
 });

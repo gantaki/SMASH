@@ -11,6 +11,8 @@ export interface Settings {
   bloom: boolean;
   /** A readout in the corner of the fight: frames a second, the time a frame takes, draw calls. */
   perf: boolean;
+  /** A stun, a sleep, a blind and the like on your champion tint the edge of the screen, and some sway the camera (render/screenLooks.ts). */
+  statusScreen: boolean;
 }
 
 export type SettingKey = keyof Settings;
@@ -27,6 +29,7 @@ export interface SettingRow<K extends SettingKey = SettingKey> {
 
 export const SETTINGS: readonly SettingRow[] = [
   { key: "bloom", section: "Graphics", label: "Bloom", hint: "Fire, lanterns and spells glow. Costs a little on a laptop's built-in graphics.", default: false, query: "bloom" },
+  { key: "statusScreen", section: "Graphics", label: "Status on screen", hint: "A stun, a sleep, a blind and the like on your champion tint the edge of the screen; a stun sways it.", default: true, query: "statusfx" },
   { key: "perf", section: "Graphics", label: "Frame time", hint: "Shows frames a second and what a frame costs, in a corner of the fight.", default: false, query: "perf" },
 ];
 
