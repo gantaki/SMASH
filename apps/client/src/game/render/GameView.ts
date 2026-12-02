@@ -40,7 +40,7 @@ import { RAGDOLL, blowOf, impulseFor, type Blow, type Impulse, type RagdollWorld
 import { SpineFx } from "./SpineFx.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
 import { flameNova } from "./vfx/light.ts";
-import { keepPrograms, warmEffects } from "./vfx/warm.ts";
+import { keepPrograms, warmEffects, warmHidden } from "./vfx/warm.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
 import { charactersLoaded, preloadCharacters } from "./characters.ts";
@@ -113,6 +113,8 @@ export class GameView {
   private mutedFxCache: Fx | null = null;
   /** Programs this view's renderer keeps for the match (keepPrograms). */
   private readonly keptPrograms = new WeakSet<object>();
+  /** The scene's hidden objects are to be warmed after the next frame (warmHidden). */
+  private hiddenWarm = true;
   private readonly particles = new Particles();
   private readonly world: World;
   private readonly fx: Fx;
@@ -339,6 +341,7 @@ export class GameView {
       }
     }
     this.warmCompanions();
+    this.hiddenWarm = true;
   }
 
   /**
@@ -694,6 +697,12 @@ export class GameView {
       this.hidden,
     );
     this.present();
+    // After the first frame (the views of objectives and the like are built in it) and again once the models are in:
+    // what the scene holds hidden compiles now, not when it first shows (vfx/warm.ts).
+    if (this.hiddenWarm) {
+      this.hiddenWarm = false;
+      warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms);
+    }
   }
 
   /** Draws the frame, and what the player's settings lay over it. */

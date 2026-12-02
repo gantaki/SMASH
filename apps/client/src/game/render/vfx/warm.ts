@@ -205,3 +205,32 @@ export function keepPrograms(renderer: THREE.WebGLRenderer, kept: WeakSet<object
     (p as unknown as { usedTimes: number }).usedTimes++;
   }
 }
+
+/**
+ * Compiles, and keeps, the programs of everything already in `scene` that is hidden now and shown later in the fight
+ * (an objective's ball before it spawns, the orb's clock), and uploads their textures: shown for the first time, they
+ * would compile mid-frame. Lights keep their visibility (the light count is part of every program's key).
+ */
+export function warmHidden(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, kept: WeakSet<object>): void {
+  const shown: THREE.Object3D[] = [];
+  scene.traverse((o) => {
+    if (!o.visible && !(o as THREE.Light).isLight) {
+      o.visible = true;
+      shown.push(o);
+    }
+  });
+  const textures = new Set<THREE.Texture>();
+  scene.traverse((o) => {
+    const m = (o as THREE.Mesh).material as THREE.Material | THREE.Material[] | undefined;
+    for (const mat of m ? (Array.isArray(m) ? m : [m]) : []) {
+      for (const v of Object.values(mat)) if (v instanceof THREE.Texture) textures.add(v);
+      const u = (mat as THREE.ShaderMaterial).uniforms;
+      if (u) for (const x of Object.values(u)) if (x.value instanceof THREE.Texture) textures.add(x.value);
+    }
+  });
+  for (const t of textures) renderer.initTexture(t);
+  // compile() reads visibility before it returns; the programs exist from then on, kept before anything can drop them.
+  renderer.compileAsync(scene, camera, scene).catch((e: unknown) => console.warn("[scene warm-up] compile", e));
+  keepPrograms(renderer, kept);
+  for (const o of shown) o.visible = false;
+}

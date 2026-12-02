@@ -57,6 +57,15 @@ export class ObjectivesView {
     this.wash.position.y = RING_LIFT - 0.01;
     this.wash.renderOrder = -1;
     this.group.add(this.wash, this.edge);
+    // A shard's ball is built only when the shard first appears, mid-fight: one of each kind lies here hidden from the
+    // start, so the scene's warm-up compiles its shaders before the fight (vfx/warm.ts warmHidden).
+    for (const kind of ["health", "energy"] as const) {
+      const sample = new THREE.Group();
+      const glow = new THREE.Mesh(G.circle, new THREE.MeshBasicMaterial({ map: haloTexture(SHARD[kind].glow), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
+      sample.add(glow, new ShardOrb(kind, BALL_SIZE / 2).group);
+      sample.visible = false;
+      this.group.add(sample);
+    }
   }
 
   private buildShards(state: MatchState): void {

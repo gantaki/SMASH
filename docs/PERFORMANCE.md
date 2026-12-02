@@ -24,6 +24,7 @@ What the game does about it, and what you must keep true:
 | Rule | Where |
 |---|---|
 | Every code effect is played once at the start of a match on a kit that is never drawn: its programs compile in the background (`compileAsync`) and its textures upload, before the fight | `render/vfx/warm.ts`; a champion's module does it in its `warm()` (`vfx/kits.ts`) |
+| What the scene holds hidden (an objective's ball before it spawns, the orb's clock), the Spine sheets, each champion's veiled look and each companion's model are compiled before the fight too; something built only when it first appears keeps a hidden sample in the scene from the start | `warmHidden` in `render/vfx/warm.ts`, `SpineFx.warm`, `GameView` (`warmCompanions`), `Objectives.ts` |
 | Every program compiled stays until the match ends (`keepPrograms`): a transient that comes back does not recompile | `render/vfx/warm.ts`, called by `GameView` after each render |
 | **A new effect, or a new material variant, gets a call in the warm-up.** No exceptions | your module's `warm()`, or `warm.ts` for the older effects |
 | The warm-up adds no lights to the scene it compiles against (the light count is in every program's key) | `warm.ts` removes them |
