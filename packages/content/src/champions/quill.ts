@@ -11,7 +11,8 @@ const SNARE: StatusSpec = { id: "slow", amount: 0.25, duration: 0.6, fading: tru
 
 /**
  * The quills he leaves stuck in an enemy: every hit of his adds one (a whole spray counts once), up to five, and the
- * next time he throws them into something solid the slam drives them all in. Five stacks: +15 damage, +0.3 s of stun.
+ * next time he throws them into something solid (a slam, or a bump into wood) they are all driven in. Five stacks: +15
+ * damage, +0.3 s of stun (on a bump, the only stun).
  */
 const BARBS: BarbsSpec = { maxStacks: 5, duration: 4, slamDamage: 3, slamStun: 0.06 };
 
@@ -53,7 +54,7 @@ const ECHO_QUILL: ProjectileSpec = {
  * whatever is behind them, and a hit in his bristling back takes half and is answered with a volley. Two of his
  * buttons cut damage, none of them stops a shove: he is hard to burn down and as easy to throw as anyone. Weak to
  * being kited (one quill of five reaches at range) and to ground strikes (they come from below the quills).
- * Every hit leaves a quill stuck in the enemy (up to five): the next time he throws them into a wall, they are driven in.
+ * Every hit leaves a quill stuck in the enemy (up to five): the next time he throws them into a wall or wood, they are driven in.
  */
 export const quill: Champion = {
   id: "quill",
@@ -87,7 +88,7 @@ export const quill: Champion = {
       kind: "projectile",
       id: "quill.longQuill",
       name: "Long Quill",
-      description: "A long quill ({11 m}): {14 damage} and *Knockback* {3 m}. Into a wall, a crate or the *Hoglet*: nailed, [stun] for {1 s}, and every stuck [quills] is driven in.",
+      description: "A long quill ({11 m}): {14 damage} and *Knockback* {3 m}. Into a wall or the *Hoglet*: nailed, [stun] for {1 s}. Into anything solid, wood too, every stuck [quills] is driven in.",
       icon: "needle",
       cooldown: 5.5,
       castTime: 0.4,

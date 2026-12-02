@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, BLURB_MAX_LENGTH, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, score, surfaces, type Ability, type OnHit, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, BLURB_MAX_LENGTH, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLE_IMPACT, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, score, surfaces, type Ability, type OnHit, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -358,6 +358,23 @@ describe("the wall slam is one rule (§2.3)", () => {
     expect(rules.slam.damage).toBe(10);
   });
 
+  // ADR 0029: what a body hits decides the end of a shove. What an arena is built of and stands is hard and slams;
+  // what breaks for the round (wood) is light and bumps: no stun, less damage than a slam.
+  it("is for what is hard: what an arena lays out that breaks (wood) bumps instead, with no stun and less damage", () => {
+    for (const layout of [...Object.values(arenas), lab]) {
+      for (const o of layout.obstacles) {
+        const impact = OBSTACLE_IMPACT[o.kind];
+        if (o.kind === "bumper") expect(impact).toBe("bounce");
+        else expect(impact, `${o.kind} at ${o.x},${o.z}`).toBe("hp" in o ? "bump" : "slam");
+      }
+    }
+    // A raised wall breaks too, but it is stone: the walls Cairn raises are there to be slammed into.
+    expect(OBSTACLE_IMPACT.wall).toBe("slam");
+    expect(rules.bump.damage).toBeLessThan(rules.slam.damage);
+    expect(rules.bump.status.some((x) => x.id === "stun")).toBe(false);
+    expect(rules.bump.status.find((x) => x.id === "slow")).toMatchObject({ amount: 0.6, fading: true });
+  });
+
   for (const c of championList) {
     it(`${c.id}: no ability or companion of the kit changes it but the listed ones`, () => {
       for (const a of Object.values(c.abilities).flatMap((b) => (b ? versions(b) : []))) {
@@ -490,7 +507,7 @@ describe("arena", () => {
         if (o.kind === "wood") expect(o.hp).toBeGreaterThan(Math.max(...layout.obstacles.map((q) => (q.kind === "crate" ? q.hp : 0))));
       }
     }
-    expect(rules.slam.structureDamage).toBeGreaterThan(0);
+    expect(rules.impact.structureDamage).toBeGreaterThan(0);
     expect(rules.vision.revealTime).toBeGreaterThan(0);
   });
 

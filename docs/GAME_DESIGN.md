@@ -205,7 +205,7 @@ Every timed condition a unit can be under is a **status**, defined once in `pack
 | `root` | ROOT (3) | control | longest | No walking and no mobility (a flight included), can still cast | Hound, Wire Net, Quill Rain |
 | `silence` | MUTE (3) | control | longest | No abilities (the basic attack and walking still work); loses an ability wind-up, ends a channel that can be stopped | — |
 | `disarm` | DISARM (3) | control | longest | No basic attack (a companion cannot bite or shoot); loses a basic-attack wind-up | — |
-| `slow` | SLOW (1) | control | strongest | Move speed × (1 − amount); `fading` wears off linearly | basic attacks, Cleave, Leap, zones, rifts |
+| `slow` | SLOW (1) | control | strongest | Move speed × (1 − amount); `fading` wears off linearly | basic attacks, Cleave, Leap, zones, rifts, bumps |
 | `ground` | GROUND (3) | control | longest | No mobility (blink, leap, dash, scurry, roll, flight); walks, attacks and casts as ever. Does not interrupt: what has started finishes | — |
 | `sleep` | SLEEP (4) | control | longest | A stun that **any damage ends** (a burn's tick too). The hit that puts it on has already landed and does not | Lullaby |
 | `adrift` | ADRIFT (3) | control | longest | No walking and no mobility (casts and attacks); every shove, tug and drag carries it `amount` (50%) further (`modifies: { displacement: "more" }`). With `light`, never past `rules.displacement.cap` (×1.5) | Adrift |
@@ -213,7 +213,7 @@ Every timed condition a unit can be under is a **status**, defined once in `pack
 | `burn` | BURN (1) | debuff | most | `amount` damage per second in 0.5 s ticks; does not reveal a veil | Fireball, Gochu's sauce and broth, hot stone |
 | `revealed` | REVEAL (2) | debuff | longest | Seen through the fog and through a veil | Hound |
 | `light` | LIGHT ×N (2) | debuff | replace (a hit adds `OnHit.light` stacks, up to its `maxStacks`) | Moonlight (`amount` = stacks): every stack carries **anybody's** shove, tug or drag `rules.displacement.lightPerStack` (10%; 15% while she put on 3 at most) of its distance further. Drawn by hand: motes circling the head | Moonshard |
-| `quills` | QUILL ×N (2) | debuff | replace (a hit adds `OnHit.barbs` stacks, up to the champion's `barbs.maxStacks`; another champion's are replaced) | Quills stuck in the unit (`amount` = stacks), drawn as quills standing out of the body. The next **slam** the same champion causes (its shove, its companion's, its crate's) drives them all in: per stack more slam damage and more stun (`Champion.barbs`), and they are spent | Every hit of Quill's |
+| `quills` | QUILL ×N (2) | debuff | replace (a hit adds `OnHit.barbs` stacks, up to the champion's `barbs.maxStacks`; another champion's are replaced) | Quills stuck in the unit (`amount` = stacks), drawn as quills standing out of the body. The next **slam or bump** the same champion causes (its shove, its companion's, its crate's) drives them all in: per stack more damage and more stun (`Champion.barbs`; on a bump into wood that stun is the only one), and they are spent | Every hit of Quill's |
 | `blind` | BLIND (3) | debuff | replace | Its own eyes see no further than `amount` meters: beyond that the fog hides everything from it, line of sight or not. Its team's other eyes (its companion, an ally) see as ever, and what is `revealed` or has just hit or been hit is still seen | Flit (the puff where she was), Pepper Ambush |
 | `weaken` | WEAK (3) | debuff | strongest | Its **direct hits** take `amount` (a fraction) less off, on whatever they land. A burn, a zone or a slam it already caused is not changed | Wingbeat |
 | `doom` | DOOM (2) | debuff | strongest | When its time runs out: `amount` damage, credited to whoever put it on (it cannot be countered, and ends a veil). Cleansed in time, it does nothing | — |
@@ -320,7 +320,7 @@ One rule: **stone and concrete do not break; wood does, and so does what an abil
 |---|---|
 | **Concrete** walls (6 × 0.7 m, taller than a champion; 1.2 m thick until November 2026, which read as blocks rather than walls) | Block movement, projectiles and **sight** (§2.5). Stand for the whole match. |
 | **Stone** pillars | Round, block movement, projectiles and sight. Stand for the whole match. On the Forge (§2.7). |
-| **Wood** barriers (low, **60 HP**) | Block movement and projectiles, **not sight**. Everything that hits one damages it (a projectile it stops, a blow or a blast that reaches it, a body slammed into it: 20); at 0 it is **gone for the rest of the round**, and back in the next. It darkens as it wears. |
+| **Wood** barriers (low, **60 HP**) | Block movement and projectiles, **not sight**. Everything that hits one damages it (a projectile it stops, a blow or a blast that reaches it, a body shoved into it: 20); at 0 it is **gone for the rest of the round**, and back in the next. It darkens as it wears. A body shoved into one is **bumped, not slammed** (below). |
 | **Spiked** walls (low) | An iron-bound beam: low like a barrier, but it does not break, and a slam into one deals **+15**. On the Forge and the lab. |
 | **Bumpers** | Touching one kicks you away; a body shoved into one bounces further instead of slamming. On the lab. |
 | **Crates** (40 HP) | Movable. Pushed by knockback abilities, pulled by a hook and by the Moon, sent flying by Lune's Ebb. A crate moving faster than 3.5 m/s hits an enemy for 12 dmg and knocks them back 2.5 m (which can chain into a slam). Everything that hits a crate also damages it; a broken crate is **gone for the rest of the round**, so crates are ammunition that runs out. |
@@ -328,7 +328,11 @@ One rule: **stone and concrete do not break; wood does, and so does what an abil
 
 Why stone and concrete do not break (since November 2026, [ADR 0012](adr/0012-solid-arena-six-buttons.md)): with destructible cover a long round ran out of things to slam into and to hide behind, and a wall that might not be there cannot be planned around. Stable geometry is what makes slams and the fog learnable. Why wood does again ([ADR 0016](adr/0016-wood-breaks.md)): the material is the rule a player can see, "wood breaks, stone stands", with no exceptions to learn (a crate that broke beside a barrier that did not was one); and the barriers are the cover in front of the spawns and on the dais's edge, which a round should be able to open. What the fog and the big slams are planned around is all stone and concrete, and stands.
 
-**Slam rule:** any knockback that drives a target into an obstacle, a companion lying as cover or the arena wall stuns for **0.6 s** and deals **10 dmg**, whoever shoves: one rule, not a number on each ability. An ability changes it only where a stronger slam is the ability's own mechanic (the Long Quill, which nails), and Quill's quills, which any slam he causes drives in, add to it (`content.test.ts` holds the list). The body also deals **20 damage to what it was thrown into**, if that can break (a crate, a wooden barrier, a raised wall, a companion). Pulls do not slam.
+**Slam rule:** any knockback that drives a target into something **hard** (stone, concrete, a spiked wall, a raised wall, a companion lying as cover, the arena wall) stuns for **0.6 s** and deals **10 dmg**, whoever shoves: one rule, not a number on each ability. An ability changes it only where a stronger slam is the ability's own mechanic (the Long Quill, which nails), and Quill's quills, which any slam he causes drives in, add to it (`content.test.ts` holds the list). Pulls do not slam.
+
+**Bump rule** ([ADR 0029](adr/0029-wood-gives.md)): **wood gives**. A knockback that drives a target into something **light** (a wooden barrier, a crate, a barrel; later a bench) stops it there with a **fading 60% slow over 0.6 s** and **5 dmg**, and **no stun**, whoever shoves: an ability's own slam numbers and the Colosseum are for a slam only. **Quill's quills are driven in by a bump too** (2 December 2026, at the owner's call after the batch below showed Quill losing more to the melee kits): their damage on top, and their stun (0.06 s a quill, 0.3 s at five) as the only stun the bump has. Which is which is the material, one row per obstacle kind in `OBSTACLE_IMPACT` (`packages/content/src/arena.ts`; numbers in `rules.slam` and `rules.bump`).
+
+Slam or bump, the body deals **20 damage to what it was thrown into**, if that can break (a crate, a wooden barrier, a raised wall, a companion), and sends a crate off the way it was going (`rules.impact`).
 
 Layout (point-symmetric for fairness; `content.test.ts` checks the symmetry, clear spawns and room to walk between structures). Concrete shapes the arena, wood and crates fill it in:
 
@@ -342,19 +346,20 @@ Only the barriers and the crates are inside the last sudden-death zone (7 m): by
 
 Earlier layouts: four stone pillars at `(±7.5, ±7.5)` with four wood walls (too little cover, and the far walls stood where nobody fought); then eight wood walls in a tight court around the orb (too cramped, and wood does not read as a wall).
 
-Every obstacle answers one question, **"what happens when a body is thrown into me?"**: a wall stuns, spikes hurt more, a bumper bounces, a crate flies on, a rift burns. A new arena object should be a new answer to it, not a new system.
+Every obstacle answers one question, **"what happens when a body is thrown into me?"**: a wall stuns, wood gives (a slow, no stun), spikes hurt more, a bumper bounces, a crate flies on, a rift burns. A new arena object should be a new answer to it, not a new system.
 
 ### 2.3 Knockback and the slam
 
 Moving the enemy is one of the game's mechanics, next to the objectives, the companions and the arena's hazards. A shove that ends in a wall turns into a short stun and a follow-up, so standing next to a wall is a risk worth keeping in mind.
 
-In Battlerite a wall stun belongs to a few champions' abilities. Here it is a rule of the arena: every shove, from every champion, into anything solid.
+In Battlerite a wall stun belongs to a few champions' abilities. Here it is a rule of the arena: every shove, from every champion, into anything hard. Wood gives: into it, a shove is a bump, a slow and a little damage.
 
 What a knockback or a pull can do with the arena:
 
 | Push the enemy into… | Result |
 |---|---|
-| A wall, pillar, wood barrier, crate, raised wall or the arena wall | **Slam**: stun 0.6 s + 10 dmg, the same for every shove (§2.2) |
+| A concrete wall, pillar, raised wall or the arena wall (hard) | **Slam**: stun 0.6 s + 10 dmg, the same for every shove (§2.2) |
+| A wood barrier, crate or barrel (light) | **Bump**: no stun, a fading 60% slow over 0.6 s + 5 dmg; the crate flies on (§2.2) |
 | A **companion lying as cover** (Boulder, Kimchi Jar, Hoglet) | A slam, and the Hoglet's spikes add 15: a wall the kit brings with it |
 | A **spiked wall** | A slam for +15 |
 | An erupting **rift** (the Forge, §2.7) | Rift damage every 0.3 s while they stand on it; a slam into the pillar behind it holds them there |
@@ -369,9 +374,9 @@ Rules that keep it fair:
 - There is no weight ([ADR 0022](adr/0022-no-speed-or-weight-stats.md)): a shove moves every champion the distance on the ability; only Lune's `light` and `adrift` and the floor change it. `unstoppable` ignores knockback and pull entirely.
 - Forced movement cancels a cast in progress, so a shove is also an interrupt.
 - Typical distance is 3–5 m: enough to reach a wall that was within reach, not enough to cross the arena.
-- Arenas are built for it: something to be pushed into should be within about 6 m of any spot where fights happen.
+- Arenas are built for it: something to be pushed into should be within about 6 m of any spot where fights happen. Since wood only bumps ([ADR 0029](adr/0029-wood-gives.md)), that something is wood in places: on the classic arena the open middle around the orb has only the crates (±4 m) and the spawn barriers within reach, and its nearest concrete is 7.65 m from the centre. That is intended: the middle is for bumps and crates thrown, the slams are on its edges, where the concrete stands.
 
-**No slam cue.** For a few days in November 2026 the player was shown a slam before it happened: a line from an enemy to where one of their shoves would throw it into something solid. It was taken out at the owner's call: whether the wall is close enough is the player's read to make. What is left of it is `shoveOutcome` in `packages/sim/src/preview.ts`, which walks the path a shove would take (light and adrift, the surface under the target, obstacles, cover companions, the arena wall; a bumper is not a slam); bots ask it whether a shove would end in something solid, and `preview.test.ts` checks that what it says is what happens.
+**No slam cue.** For a few days in November 2026 the player was shown a slam before it happened: a line from an enemy to where one of their shoves would throw it into something solid. It was taken out at the owner's call: whether the wall is close enough is the player's read to make. What is left of it is `shoveOutcome` in `packages/sim/src/preview.ts`, which walks the path a shove would take (light and adrift, the surface under the target, obstacles, cover companions, the arena wall) and says what it ends in (`impact`: a slam, a bump into wood, a bumper's bounce); bots ask it whether a shove would end in a slam, and `preview.test.ts` checks that what it says is what happens.
 
 ### 2.4 The arena stands (what was taken out)
 
@@ -812,7 +817,7 @@ His reach is a shotgun's: more than a melee swing, far less than a ranged champi
 | R | Hoglet | Companion command | See §2.1 |
 | X | Quillburst | Projectile **ring of 16** | 100 energy, wind-up 1 s (he stands still: he curls into a ball that spins faster and faster while the quills stand out of it; when they fly they are gone from him, and his coat grows back over 3 s, a look only), then 16 long quills 22.5° apart, 24 m/s, range 10 m, hitbox r 0.3 m: 28 dmg + knockback 4.5 m, and a quill that a slam drives in. One quill a target, thrown straight away from him. Within about 5 m no gap between two quills is wide enough to stand in; further out it can be dodged. With the Hoglet curled up somewhere, it fires its ring of 18 at the same moment |
 
-**Quills in the enemy** (`barbs`, status `quills`). Every hit of his leaves a quill stuck in the enemy, a whole spray one: Quill Spray, the Bristle answer, Long Quill, Tumble, the Hoglet's ball and ring, Quillburst. Up to **5**, each hit refreshing them to **4 s**. The next slam he causes drives them all in: per quill **+3 slam damage and +0.06 s of stun** (five: +15, +0.3 s). A Long Quill into a wall after a few sprays hits for 14 + 10 + 15 and nails for 1.3 s. They are spent on the slam, and only his own count (another champion's slam does not spend them, and his first hit replaces anyone else's).
+**Quills in the enemy** (`barbs`, status `quills`). Every hit of his leaves a quill stuck in the enemy, a whole spray one: Quill Spray, the Bristle answer, Long Quill, Tumble, the Hoglet's ball and ring, Quillburst. Up to **5**, each hit refreshing them to **4 s**. The next slam or bump he causes drives them all in: per quill **+3 damage and +0.06 s of stun** (five: +15, +0.3 s; on a bump into wood, [ADR 0029](adr/0029-wood-gives.md), that is the only stun: 5 + 15 damage and 0.3 s). A Long Quill into a wall after a few sprays hits for 14 + 10 + 15 and nails for 1.3 s. They are spent on the slam or the bump, and only his own count (another champion's slam does not spend them, and his first hit replaces anyone else's).
 
 Changed from the first draft (a marksman: a ricochet shot, a charged Longshot, a Recoil, a reflecting Quill Coat, a Spike Trap, the Owl, a piercing Impaler). Nothing in that kit but the Coat had to do with being covered in quills, and a sniper wants nobody near him while a porcupine wants to be touched. The kinds it used were removed from the sim later (§2 "Ability archetypes"). Back Drop, a backward leap that threw (E), was cut with the seventh slot.
 
@@ -993,7 +998,7 @@ A gravity well is opened toward a shot that is about to hit, or in front of a he
 
 For Tally's mechanics: a recoil is a mobility skill aimed at the mirror point of where the bot wants to go; as a blow it is used at an enemy inside its cone, eagerly when the shove would end in something solid (`shoveOutcome`), and at the bot's own mine when it lies between the bot and the enemy, within its kick; a mine is thrown at the enemy's feet, for certain at one who is held or close; a buff paid for with the drum is pressed to throw off what holds the bot, or with an enemy on top of it and a drum worth spending, never just on the way into a fight; a shot that is slow to line up (a wind-up of 0.7 s or more), or a volley whose last shot throws, is fired eagerly at an enemy who cannot step aside, and a shot that pierces is fired through a crate or a wood barrier in its way; a drum is unloaded at once (the EX) when the blast would end in something solid, or below the cap to get an enemy within a few meters off the bot; the shot that sets a mine off is fired at the bot's own mine when the enemy is inside its blast and there is a line to it. A bot does not press a button a status forbids (a drum being reloaded, a silence): it goes on to the next thing it can do.
 
-Bots and EX abilities: a bot holds the modifier with a press when the EX version buys a slam (a shove shot with something solid behind the enemy, or on the bot's side of them for one that pulls; a blink that would arrive just short of an enemy who has a wall behind them; an ambush veil when the enemy stands in front of something), or, below 60 energy, where the bar is not being kept for the ultimate, what the base version cannot do (the longer charge from where the short one does not reach; the stance whose answer reaches a ranged attacker).
+Bots and EX abilities: a bot holds the modifier with a press when the EX version buys a slam (a shove shot with something hard behind the enemy (wood only bumps, and does not count), or on the bot's side of them for one that pulls; a blink that would arrive just short of an enemy who has a wall behind them; an ambush veil when the enemy stands in front of something), or, below 60 energy, where the bar is not being kept for the ultimate, what the base version cannot do (the longer charge from where the short one does not reach; the stance whose answer reaches a ranged attacker).
 
 Bots and the arena: a bot walks round what it cannot shoot down: stone and concrete always, and what breaks too (a crate, a wooden barrier, a raised wall) unless its basic attack is a shot, in which case it shoots it down, steps off a rift that is warning or erupting, stays inside the sudden-death zone, and looks for slams: it shoves when the enemy has a wall, a pillar or a cover companion behind them within the shove's reach (`wallBehind`). It does not yet shove an enemy *onto* a rift on purpose.
 
@@ -1039,7 +1044,7 @@ Bots and the arena: a bot walks round what it cannot shoot down: stone and concr
 | `match.ts` | `step`: phases, input, system order, round/match flow, training commands |
 | `abilities.ts` | `tryCast → wind-up → fire`, one behaviour per ability kind |
 | `vision.ts` | Fog of war: `visibleTo(state, team, unit)`, a pure query used by bots and the client (ADR 0006) |
-| `combat.ts` | `hurt`, `heal` (up to the heal cap), `restore` (the arena's own healing, past it), knockback/pull, slams, `applyOnHit`; damage to what can break (crates, barrels, raised walls) |
+| `combat.ts` | `hurt`, `heal` (up to the heal cap), `restore` (the arena's own healing, past it), knockback/pull, slams and bumps (`OBSTACLE_IMPACT`), `applyOnHit`; damage to what can break (crates, barrels, raised walls) |
 | `status.ts` | Status effects: `applyStatus` (immunity, stacking, interrupts), ticking, expiry, cleanse, stacks (`addStacks`), and the queries (`hasStatus`, `blocked`, `abilityBlocker`, `isUnstoppable`, `statFactor`, `sightRange`, `drivenWalk`…) |
 | `units.ts` | Champion timers, movement, casting, channelling, collisions |
 | `projectiles.ts` | Projectiles, delayed ground effects, lingering hazard zones |
@@ -1174,6 +1179,14 @@ tests/           repo-wide guards (architecture rules)
 - A strong skew is a reason to look at the kit and to play it, not a number to tune toward. Never tune toward 50% in a batch, and never justify a small number change with one.
 - Batch win rates do not rank champions. What people do with a kit decides that.
 - Write down only a batch's strong skews here, with its date, arena, difficulty and match count.
+
+**Batch of 2 December 2026, wood gives** ([ADR 0029](adr/0029-wood-gives.md): a shove into wood is a bump, not a slam; 40 matches a pairing, normal bots, the classic arena and the Forge, against a batch of the commit before it run the same day). The mirrors moved by up to 27 points (Grakk's 57% → 30% on the classic arena): that is the noise. Strong skews and what moved:
+
+- **Slams fell, about as many became bumps**: 1.68 → 1.04 slams a round on the classic arena (+0.53 bumps), 1.42 → 1.05 on the Forge (+0.29): the classic arena's middle (crates, barriers) was where most of the lost slams were. Cairn lost the most (his mirror 4.6 → 3.0 and 3.6 → 3.1).
+- **New on both arenas**: Grakk against Quill 75% → 98% and 75% → 88%. Quill's slams are his kit (the Long Quill nails, the quills are driven in by a slam), and against a melee kit fewer of them land.
+- **Ranged pairings run a little longer**: Pyra's mirror reaches the zone in 71% and 65% of rounds (was 57% and 54%), Cairn against Lune 86% (78%) on the classic arena; rounds 1–4 s longer. Fewer stuns, fewer windows to burst.
+- **Classic arena only, so not a skew yet**: Quill beats Cairn more (Cairn 40% → 10%; 18% → 15% on the Forge), Cairn against Gochu 45% → 20% (40% → 30%).
+- **Still there, unchanged**: Hush loses to everyone but Gochu and Cairn; Tally beats every ranged kit (0–5%); Grakk beats Cairn and Lune (95–100%); Pyra beats Cairn (85% and 95%); Grakk's mirror has no slams (0.1 and 0.0).
 
 **Batch of 1 December 2026, the seven-button kits** ([ADR 0021](adr/0021-e-is-control.md): an E for every kit, Lune rebuilt; 40 matches a pairing, normal bots, the classic arena and the Forge, against a batch of the six-button kits run the same day). Strong skews and what moved:
 
