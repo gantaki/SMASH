@@ -1,4 +1,4 @@
-# ADR 0022: An arena has a look, and the Forge is laid out again
+# ADR 0024: An arena has a look, and the Forge is laid out again
 
 Status: accepted and built on 1 December 2026. Adds to [ADR 0010](0010-arena-layouts.md) (arena layouts) and uses [ADR 0018](0018-arena-shapes.md) (arena shapes).
 

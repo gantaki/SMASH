@@ -1,6 +1,6 @@
-# ADR 0023: An arena can be a street, and scenery is welded
+# ADR 0025: An arena can be a street, and scenery is welded
 
-Status: accepted and built on 2 December 2026. Adds to [ADR 0018](0018-arena-shapes.md) (arena shapes), [ADR 0010](0010-arena-layouts.md) (layouts) and [ADR 0022](0022-arena-looks.md) (looks).
+Status: accepted and built on 2 December 2026. Adds to [ADR 0018](0018-arena-shapes.md) (arena shapes), [ADR 0010](0010-arena-layouts.md) (layouts) and [ADR 0024](0024-arena-looks.md) (looks).
 
 ## Context
 

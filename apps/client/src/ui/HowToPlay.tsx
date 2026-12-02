@@ -104,7 +104,7 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
           </li>
           <li>
             Knocked back into a wall, an obstacle or a companion lying as cover, a fighter is slammed: stunned for{" "}
-            {rules.slam.stun} s and hurt for {rules.slam.damage}, more for abilities that say so. Where you stand relative to the walls
+            {rules.slam.stun} s and hurt for {rules.slam.damage}, more only where a kit is built on it (Quill's quills and Long Quill). Where you stand relative to the walls
             matters as much as your health.
           </li>
           <li>

@@ -58,7 +58,7 @@ function scene(
     mode: opts.mode ?? "duel",
     players: [
       { champion: champA, controller: opts.controllers?.[0] ?? "human" },
-      { champion: champB, controller: opts.mode === "training" ? "dummy" : (opts.controllers?.[1] ?? "human") },
+      { champion: champB, controller: opts.mode === "training" && !opts.controllers ? "dummy" : (opts.controllers?.[1] ?? "human") },
     ],
   });
   const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
@@ -142,7 +142,7 @@ describe("movement", () => {
     place(s.a, 0, 14);
     s.inputs[0].move = { x: 1, z: 0 };
     s.run(rules.movement.accelTime + 2 * TICK_DT);
-    expect(s.a.vx).toBeCloseTo(pyra.stats.moveSpeed, 3);
+    expect(s.a.vx).toBeCloseTo(rules.movement.speed, 3);
     s.inputs[0].move = { x: 0, z: 0 };
     s.run(rules.movement.decelTime + 2 * TICK_DT);
     expect(s.a.vx).toBe(0);
@@ -153,7 +153,7 @@ describe("movement", () => {
     place(s.a, 0, 14);
     s.inputs[0].move = { x: 1, z: 1 };
     s.run(0.5);
-    expect(Math.hypot(s.a.vx, s.a.vz)).toBeCloseTo(pyra.stats.moveSpeed, 3);
+    expect(Math.hypot(s.a.vx, s.a.vz)).toBeCloseTo(rules.movement.speed, 3);
   });
 
   it("slows down while winding up and cannot move while stunned", () => {
@@ -163,7 +163,7 @@ describe("movement", () => {
     s.press(0, "secondary", 0, -10);
     s.run(0.3);
     expect(s.a.cast?.slot).toBe("secondary");
-    expect(s.a.vx).toBeCloseTo(pyra.stats.moveSpeed * pyra.abilities.secondary!.castMoveMultiplier!, 3);
+    expect(s.a.vx).toBeCloseTo(rules.movement.speed * pyra.abilities.secondary!.castMoveMultiplier!, 3);
     setStatus(s.a, "stun", { time: 1 });
     s.run(0.1);
     expect(s.a.vx).toBe(0);
@@ -200,13 +200,14 @@ describe("casting", () => {
     const s = scene("pyra", "grakk");
     const bolt = pyra.abilities.primary!;
     const heavy = pyra.abilities.secondary!;
-    expect((heavy.castTime ?? 0) + (heavy.recovery ?? 0)).toBeGreaterThan(rules.inputBuffer);
     s.press(0, "secondary", 0, 10);
     s.run(TICK_DT);
     expect(s.a.cast?.slot).toBe("secondary");
     s.press(0, "primary", 0, 10);
     const ev = s.run((heavy.castTime ?? 0) + (heavy.recovery ?? 0) + (bolt.castTime ?? 0) + 0.1);
     expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["secondary", "primary"]);
+    // Waiting out its own wind-up is not a refusal.
+    expect(of(ev, "pressDenied")).toHaveLength(0);
   });
 
   it("uses every press of one tick, in order (two buttons in one frame)", () => {
@@ -225,27 +226,109 @@ describe("casting", () => {
     expect(of(rest, "abilityFire").map((e) => e.slot)).toEqual(["primary", "secondary"]);
   });
 
-  it("a press of one tick that cannot start yet does not hold back the next one, and goes once it can", () => {
+  it("a refused press of one tick does not hold back the next one", () => {
     const s = scene("lune", "grakk");
     place(s.a, 0, -4);
     place(s.b, 10, 10);
-    // Ready again before the volley is out.
     s.a.cooldowns.secondary = 0.1;
     s.inputs[0].aim = { x: 0, z: 6 };
     s.inputs[0].press = ["secondary", "primary"];
     const ev = s.run(TICK_DT);
     expect(of(ev, "castStart").map((e) => e.slot)).toEqual(["primary"]);
-    expect(of(s.run(2), "abilityFire").map((e) => e.slot)).toEqual(["primary", "secondary"]);
+    expect(of(ev, "pressDenied").map((e) => e.slot)).toEqual(["secondary"]);
+    // Dropped, not kept: ready again during the volley, it still does not go.
+    expect(of(s.run(2), "abilityFire").map((e) => e.slot)).toEqual(["primary"]);
   });
 
-  it("buffers a press made slightly too early", () => {
+  it("drops a press made on cooldown, and says how long is left: there is no input buffer", () => {
+    expect(0.2).toBeGreaterThan(rules.pressGrace);
     const s = scene();
-    s.a.cooldowns.mobility = rules.inputBuffer - 0.05;
+    s.a.cooldowns.mobility = 0.2;
     const before = { x: s.a.x, z: s.a.z };
     s.press(0, "mobility", 5, 10);
-    // The press waits out the cooldown, then the Blink's own short wind-up.
-    s.run(rules.inputBuffer + pyra.abilities.mobility!.castTime! + TICK_DT);
+    const ev = s.run(TICK_DT);
+    const denied = of(ev, "pressDenied");
+    expect(denied).toHaveLength(1);
+    expect(denied[0]).toMatchObject({ unit: s.a.id, slot: "mobility", reason: "cooldown" });
+    expect(denied[0]!.time).toBeCloseTo(0.2, 3);
+    s.run(0.2 + pyra.abilities.mobility!.castTime! + 0.1);
+    expect(Math.hypot(s.a.x - before.x, s.a.z - before.z)).toBeLessThan(0.01);
+  });
+
+  it("another button pressed during a wind-up waits it out: a cooldown that ends meanwhile is no refusal", () => {
+    const s = scene();
+    place(s.a, 0, 4);
+    const fireball = pyra.abilities.secondary!;
+    s.press(0, "secondary", 0, 10);
+    s.run(TICK_DT);
+    expect(s.a.cast?.slot).toBe("secondary");
+    // Ready again long before the Fireball goes, though not within the grace.
+    s.a.cooldowns.mobility = 0.2;
+    expect(0.2).toBeGreaterThan(rules.pressGrace);
+    expect(fireball.castTime!).toBeGreaterThan(0.2 + TICK_DT);
+    s.press(0, "mobility", 5, 10);
+    const ev = s.run(fireball.castTime! + (fireball.recovery ?? 0) + pyra.abilities.mobility!.castTime! + 0.2);
+    expect(of(ev, "pressDenied")).toHaveLength(0);
+    expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["secondary", "mobility"]);
+  });
+
+  it("a button pressed again during its own wind-up is dropped without a word, not refused for the cooldown it is about to start", () => {
+    const s = scene();
+    place(s.a, 0, 4);
+    s.press(0, "secondary", 0, 10);
+    s.run(TICK_DT);
+    expect(s.a.cast?.slot).toBe("secondary");
+    s.press(0, "secondary", 0, 10);
+    const ev = s.run(pyra.abilities.secondary!.castTime! + 0.3);
+    expect(of(ev, "abilityFire").filter((e) => e.slot === "secondary")).toHaveLength(1);
+    expect(of(ev, "pressDenied")).toHaveLength(0);
+  });
+
+  it("a click of LMB on cooldown is not refused: the hold it starts fires it once it can", () => {
+    const s = scene();
+    place(s.a, 0, 4);
+    s.a.cooldowns.primary = 0.1;
+    s.inputs[0].holdPrimary = true;
+    s.press(0, "primary", 0, 10);
+    const ev = s.run(0.2 + (pyra.abilities.primary!.castTime ?? 0));
+    s.inputs[0].holdPrimary = false;
+    expect(of(ev, "pressDenied")).toHaveLength(0);
+    expect(of(ev, "castStart").some((e) => e.slot === "primary")).toBe(true);
+  });
+
+  it("a press in the countdown goes on the first tick of the fight", () => {
+    const state = createMatch({ seed: 7, mode: "duel", players: [{ champion: "pyra", controller: "human" }, { champion: "grakk", controller: "human" }] });
+    while (state.phaseTime > TICK_DT * 3 || state.phase !== "countdown") step(state, [emptyInput(), emptyInput()]);
+    const press = { ...emptyInput(), press: ["mobility" as const], aim: { x: 0, z: 0 } };
+    const events = [...step(state, [press, emptyInput()])];
+    for (let i = 0; i < 10; i++) events.push(...step(state, [emptyInput(), emptyInput()]));
+    expect(state.phase).toBe("fight");
+    expect(of(events, "castStart").some((e) => e.slot === "mobility")).toBe(true);
+    expect(of(events, "pressDenied")).toHaveLength(0);
+  });
+
+  it("keeps a press that meets the last few ticks of a cooldown (rules.pressGrace) and fires it when the button is ready", () => {
+    const s = scene();
+    s.a.cooldowns.mobility = rules.pressGrace - TICK_DT;
+    const before = { x: s.a.x, z: s.a.z };
+    s.press(0, "mobility", 5, 10);
+    const ev = s.run(rules.pressGrace + pyra.abilities.mobility!.castTime! + 2 * TICK_DT);
+    expect(of(ev, "pressDenied")).toHaveLength(0);
     expect(Math.hypot(s.a.x - before.x, s.a.z - before.z)).toBeGreaterThan(3);
+    // The grace is a few ticks, not a buffer.
+    expect(rules.pressGrace).toBeLessThanOrEqual(0.09);
+  });
+
+  it("says why a press is refused: a short bar, a stun", () => {
+    const s = scene();
+    s.a.energy = 0;
+    s.press(0, "ultimate", 0, 0);
+    expect(of(s.run(TICK_DT), "pressDenied")[0]).toMatchObject({ slot: "ultimate", reason: "energy", time: 0 });
+    applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 0.4 }, { source: s.b });
+    s.press(0, "secondary", s.b.x, s.b.z);
+    expect(of(s.run(TICK_DT), "pressDenied")[0]).toMatchObject({ slot: "secondary", reason: "blocked" });
+    // Dropped, not waiting for the stun to end.
+    expect(of(s.run(0.6), "castStart").some((e) => e.unit === s.a.id)).toBe(false);
   });
 });
 
@@ -318,7 +401,7 @@ describe("slows", () => {
     s.inputs[1].move = { x: 1, z: 0 };
     s.run(duration / 2 + 0.2);
     expect(currentSlow(s.b)).toBe(0);
-    expect(s.b.vx).toBeCloseTo(pyra.stats.moveSpeed, 3);
+    expect(s.b.vx).toBeCloseTo(rules.movement.speed, 3);
   });
 
   it("a light snare does not replace a heavier slow", () => {
@@ -445,7 +528,7 @@ describe("projectiles", () => {
   });
 });
 
-describe("energy and weight", () => {
+describe("energy and shoves", () => {
   it("a companion command needs a quarter of the energy bar, spends it and starts its cooldown", () => {
     const s = scene("pyra", "grakk", { companions: true });
     place(s.a, 0, 10);
@@ -501,12 +584,12 @@ describe("energy and weight", () => {
     expect(me.energy).toBe(rules.energy.start);
   });
 
-  it("the same shove moves a heavy champion less than a light one", () => {
+  it("the same shove moves every champion the distance on the ability: there is no weight", () => {
     const ebb = lune.abilities.secondary!;
     if (ebb.kind !== "projectile" || !ebb.onHit.knockback) throw new Error("expected a shove shot");
     const distance = ebb.onHit.knockback.distance;
     // Out in the open: nothing to slam into.
-    const shove = (target: "pyra" | "grakk") => {
+    const shove = (target: "pyra" | "grakk" | "cairn") => {
       const s = scene("lune", target);
       place(s.a, 5, 7);
       place(s.b, 5, 10);
@@ -515,12 +598,7 @@ describe("energy and weight", () => {
       expect(of(ev, "slam")).toHaveLength(0);
       return s.b.z - 10;
     };
-    const light = shove("pyra");
-    const heavy = shove("grakk");
-    expect(pyra.stats.weight).toBeLessThan(grakk.stats.weight);
-    expect(Math.abs(light - distance / pyra.stats.weight)).toBeLessThan(0.15);
-    expect(Math.abs(heavy - distance / grakk.stats.weight)).toBeLessThan(0.15);
-    expect(heavy).toBeLessThan(light);
+    for (const target of ["pyra", "grakk", "cairn"] as const) expect(Math.abs(shove(target) - distance), target).toBeLessThan(0.15);
   });
 });
 
@@ -608,7 +686,7 @@ describe("melee and control", () => {
     expect(ev[at + 1]).toMatchObject({ t: "status", unit: s.b.id, status: "stun", duration: rules.slam.stun });
   });
 
-  it("an ability can make its slam worse: Cairn's Ram stuns longer and hurts more", () => {
+  it("a slam is the rule's, whoever causes it: Cairn's Ram too", () => {
     const ram = cairn.abilities.mobility!;
     if (ram.kind !== "dash") throw new Error("expected a charge");
     const s = scene("cairn", "pyra");
@@ -618,8 +696,8 @@ describe("melee and control", () => {
     s.press(0, "mobility", 0, edge);
     const ev = s.run(1);
     expect(of(ev, "slam")).toHaveLength(1);
-    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - (rules.slam.damage + ram.carry.slamDamage!));
-    expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBe(ram.carry.slamStun);
+    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - rules.slam.damage);
+    expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBe(rules.slam.stun);
   });
 
   it("Counter negates the hit, stuns the attacker and empowers the next Cleave", () => {
@@ -898,7 +976,7 @@ describe("the arena stands", () => {
 });
 
 describe("Pyra's Flame Shield", () => {
-  it("is instant, so it only makes room: a short shove, weight and all", () => {
+  it("is instant, so it only makes room: a short shove", () => {
     const shield = pyra.abilities.q!;
     if (shield.kind !== "nova" || !shield.onHit.knockback) throw new Error("expected a nova with a knockback");
     expect(shield.castTime ?? 0).toBe(0);
@@ -907,8 +985,7 @@ describe("Pyra's Flame Shield", () => {
     place(s.b, -4.5, 8);
     s.press(0, "q", -4.5, 8);
     s.run(1);
-    expect(8 - s.b.z).toBeCloseTo(shield.onHit.knockback.distance / grakk.stats.weight, 1);
-    expect(8 - s.b.z).toBeLessThan(3);
+    expect(8 - s.b.z).toBeCloseTo(shield.onHit.knockback.distance, 1);
   });
 });
 
@@ -1149,7 +1226,7 @@ describe("Cairn", () => {
     const ev = s.run(0.8);
     expect(of(ev, "dashHit")).toHaveLength(1);
     expect(of(ev, "slam")).toHaveLength(1);
-    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - (rules.slam.damage + ram.carry.slamDamage!));
+    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - rules.slam.damage);
     expect(s.a.z).toBeGreaterThan(7);
   });
 
@@ -1357,7 +1434,7 @@ describe("Cairn", () => {
     s.press(0, "mobility", -4.5, 3);
     const hit = s.run(0.8);
     expect(of(hit, "slam")).toHaveLength(1);
-    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - (rules.slam.damage + ram.carry.slamDamage!) * colosseum.slamMultiplier);
+    expect(s.b.hp).toBe(s.b.maxHp - ram.onHit.damage - rules.slam.damage * colosseum.slamMultiplier);
     s.run(colosseum.duration);
     expect(s.state.obstacles.some((o) => o.kind === "wall")).toBe(false);
     expect(s.state.arenas).toHaveLength(0);
@@ -1400,9 +1477,8 @@ describe("Lune", () => {
     s.inputs[0].aim = { x: 0, z: 6 };
     s.run(TICK_DT);
     expect(s.a.cast?.slot).toBe("primary");
-    // The wind-up and the volley together outlast the input buffer: the press has to wait them out.
+    // The press waits out the wind-up and the volley, however long they are.
     const busy = (shard.castTime ?? 0) + (shard.burst.count - 1) * shard.burst.interval;
-    expect(busy).toBeGreaterThan(rules.inputBuffer);
     s.press(0, "secondary", 0, 6);
     const ev = s.run(busy + (ebb.castTime ?? 0) + 0.1);
     expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["primary", "secondary"]);
@@ -1411,14 +1487,14 @@ describe("Lune", () => {
 
   it("Ebb shoves the enemy along its flight and sends a crate in its way on", () => {
     const s = scene("lune", "grakk");
-    place(s.a, -4.5, 12);
-    place(s.b, -4.5, 4);
-    s.press(0, "secondary", -4.5, 4);
+    place(s.a, -4.5, 14);
+    place(s.b, -4.5, 6);
+    s.press(0, "secondary", -4.5, 6);
     const ev = s.run(ebb.castTime! + 0.8);
     expect(of(ev, "projectileEnd").filter((e) => e.abilityId === ebb.id)[0]!.reason).toBe("hit");
     expect(s.b.hp).toBe(s.b.maxHp - ebb.onHit.damage);
-    // Shoved away from her, by the distance over Grakk's weight.
-    expect(s.b.z).toBeCloseTo(4 - ebb.onHit.knockback!.distance / grakk.stats.weight, 1);
+    // Shoved away from her, by the distance on the ability.
+    expect(s.b.z).toBeCloseTo(6 - ebb.onHit.knockback!.distance, 1);
 
     const c = scene("lune", "grakk");
     place(c.a, -4.5, 12);
@@ -1505,7 +1581,7 @@ describe("Lune", () => {
     const z0 = s.b.z;
     knock(ctxOf(s.state), s.b, 0, -1, 2, 0.2, s.a);
     s.run(0.3);
-    expect(z0 - s.b.z).toBeCloseTo((2 * 1.5) / grakk.stats.weight, 1);
+    expect(z0 - s.b.z).toBeCloseTo((2 * 1.5), 1);
   });
 
   it("light from her shards carries any shove further, up to the cap", () => {
@@ -1515,7 +1591,7 @@ describe("Lune", () => {
     setStatus(s.b, "light", { time: 3, amount: 3, source: s.a.id });
     knock(ctxOf(s.state), s.b, 0, -1, 2, 0.2, s.a);
     s.run(0.3);
-    expect(6 - s.b.z).toBeCloseTo(2 / (1 - 3 * rules.displacement.lightPerStack) / grakk.stats.weight, 1);
+    expect(6 - s.b.z).toBeCloseTo(2 * (1 + 3 * rules.displacement.lightPerStack), 1);
     // With adrift on top, never past the cap.
     const c = scene("lune", "grakk");
     place(c.b, -4.5, 6);
@@ -1523,7 +1599,7 @@ describe("Lune", () => {
     setStatus(c.b, "adrift", { time: 1, amount: 0.5 });
     knock(ctxOf(c.state), c.b, 0, -1, 2, 0.2, c.a);
     c.run(0.3);
-    expect(6 - c.b.z).toBeCloseTo((2 * rules.displacement.cap) / grakk.stats.weight, 1);
+    expect(6 - c.b.z).toBeCloseTo((2 * rules.displacement.cap), 1);
   });
 
   it("flies: cannot be shoved, is not burned by a rift under her, and cannot cast", () => {
@@ -1783,13 +1859,47 @@ describe("training mode", () => {
     expect(s.state.suddenDeath.active).toBe(false);
   });
 
+  it("a sparring bot fights back, plays by a match's rules under the range's switches, and can be struck down", () => {
+    const s = scene("pyra", "grakk", { mode: "training", controllers: ["human", "bot"] });
+    trainingCommand(s.state, { t: "toggleFreeCooldowns" });
+    trainingCommand(s.state, { t: "toggleFreeEnergy" });
+    place(s.a, 0, 4);
+    place(s.b, 0, 0);
+    s.a.energy = s.b.energy = 0;
+    const ev = s.run(6);
+    // It hurt the player: the range is for taking damage too.
+    expect(of(ev, "damage").some((e) => e.target === s.a.id)).toBe(true);
+    // The switches are the player's: its buttons and bar stay its own.
+    expect(s.a.energy).toBe(rules.energy.max);
+    expect(s.b.energy).toBeLessThan(rules.energy.max);
+    // Only the dummy strafes, and the range's refills are the player's too.
+    trainingCommand(s.state, { t: "toggleDummyMove" });
+    expect(s.state.training.dummyMoves).toBe(false);
+    s.b.energy = 0;
+    trainingCommand(s.state, { t: "fillEnergy" });
+    expect(s.b.energy).toBe(0);
+    trainingCommand(s.state, { t: "killDummy" });
+    expect(s.b.dead).toBe(true);
+    s.run(training.respawn + 0.1);
+    expect(s.b.dead).toBe(false);
+  });
+
+  it("the strafing dummy walks at its own pace, slower than a champion runs", () => {
+    const s = scene("pyra", "dummy", { mode: "training" });
+    place(s.b, 0, 0);
+    trainingCommand(s.state, { t: "toggleDummyMove" });
+    s.run(0.5);
+    expect(Math.abs(s.b.mvx)).toBeCloseTo(training.dummy.strafeSpeed, 3);
+    expect(training.dummy.strafeSpeed).toBeLessThan(rules.movement.speed);
+  });
+
   it("applies tuning multipliers and ignores commands in a real match", () => {
     const s = scene("pyra", "dummy", { mode: "training" });
     trainingCommand(s.state, { t: "setTuning", tuning: { moveSpeed: 0.5 } });
     place(s.a, 0, 14);
     s.inputs[0].move = { x: 1, z: 0 };
     s.run(0.5);
-    expect(s.a.vx).toBeCloseTo(pyra.stats.moveSpeed * 0.5, 3);
+    expect(s.a.vx).toBeCloseTo(rules.movement.speed * 0.5, 3);
     const duel = scene();
     trainingCommand(duel.state, { t: "fillEnergy" });
     expect(duel.a.energy).toBeLessThan(rules.energy.max);
@@ -1872,7 +1982,7 @@ describe("training mode", () => {
     const ev = s.run(1);
     expect(of(ev, "slam")).toHaveLength(0);
     expect(s.b.hp).toBeCloseTo(s.b.maxHp - ebb.onHit.damage * 2, 6);
-    expect(Math.abs(s.b.z - 10 - (ebb.onHit.knockback.distance * 1.5) / pyra.stats.weight)).toBeLessThan(0.15);
+    expect(Math.abs(s.b.z - 10 - (ebb.onHit.knockback.distance * 1.5))).toBeLessThan(0.15);
   });
 
   it("the range's slam stun tuning scales the stun of a slam", () => {
@@ -1885,19 +1995,6 @@ describe("training mode", () => {
     const ev = s.run(0.8);
     expect(of(ev, "slam")).toHaveLength(1);
     expect(of(ev, "status").find((e) => e.unit === s.b.id && e.status === "stun")?.duration).toBeCloseTo(rules.slam.stun * 0.5, 6);
-  });
-
-  it("the range's input buffer decides how long a press waits out a stun", () => {
-    const pressDuringStun = (buffer: number) => {
-      const s = scene("pyra", "grakk");
-      s.state.tuning.inputBuffer = buffer;
-      applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 0.4 }, { source: s.b });
-      s.press(0, "secondary", s.b.x, s.b.z);
-      return of(s.run(0.6), "castStart").some((e) => e.unit === s.a.id);
-    };
-    expect(rules.inputBuffer).toBeLessThan(0.4);
-    expect(pressDuringStun(rules.inputBuffer)).toBe(false);
-    expect(pressDuringStun(0.5)).toBe(true);
   });
 
   it("the range's turn rate decides how fast a champion turns to the cursor", () => {
@@ -1971,7 +2068,7 @@ describe("Gochu", () => {
     // Faster while veiled.
     s.inputs[0].move = { x: 0, z: -1 };
     s.run(0.4);
-    expect(Math.abs(s.a.vz)).toBeCloseTo(gochu.stats.moveSpeed * steam.moveMultiplier, 1);
+    expect(Math.abs(s.a.vz)).toBeCloseTo(rules.movement.speed * steam.moveMultiplier, 1);
     s.inputs[0].move = { x: 0, z: 0 };
 
     // Close enough, the enemy makes it out.
@@ -2341,7 +2438,7 @@ describe("Quill", () => {
     s.press(0, "secondary", -6, 2);
     s.run(1);
     expect(s.b.hp).toBe(s.b.maxHp - longQuill.onHit.damage);
-    expect(s.b.z).toBeCloseTo(2 + longQuill.onHit.knockback!.distance / grakk.stats.weight, 1);
+    expect(s.b.z).toBeCloseTo(2 + longQuill.onHit.knockback!.distance, 1);
     expect(hasStatus(s.b, "stun")).toBe(false);
 
     // Into the concrete wall beside the middle.
@@ -2367,6 +2464,8 @@ describe("Quill", () => {
     expect(s.b.hp).toBe(s.b.maxHp - spray.fan!.count * quillDamage);
     expect(statusOf(s.b, "quills")).toMatchObject({ amount: 1, source: s.a.id });
     for (let i = 0; i < barbs.maxStacks + 2; i++) {
+      // A press on cooldown is dropped (no input buffer): each spray waits for the button.
+      s.run(s.a.cooldowns.primary + TICK_DT);
       s.press(0, "primary", -6, -2);
       s.run(0.6);
       place(s.b, -6, -2);
@@ -2525,7 +2624,7 @@ describe("Quill", () => {
     expect(of(ev, "rollGo")).toHaveLength(1);
     expect(of(ev, "rollHit")[0]?.target).toBe(s.b.id);
     expect(s.b.hp).toBe(s.b.maxHp - tumble.onHit.damage);
-    expect(s.b.z).toBeCloseTo(-1.5 + tumble.onHit.knockback!.distance / grakk.stats.weight, 0);
+    expect(s.b.z).toBeCloseTo(-1.5 + tumble.onHit.knockback!.distance, 0);
     // The roll ended on the hit, and the guard went with it.
     expect(s.a.roll).toBeNull();
     expect(hasStatus(s.a, "guard")).toBe(false);
@@ -2539,7 +2638,8 @@ describe("Quill", () => {
     s.press(0, "mobility", 5.5, 2);
     const ev = s.run(tumble.windup + tumble.duration + 0.3);
     expect(of(ev, "slam").some((e) => e.unit === s.b.id)).toBe(true);
-    expect(statusOf(s.b, "stun")?.total).toBeCloseTo(tumble.onHit.knockback!.slamStun! + barbs.slamStun);
+    // The rule's stun, and the quill the roll just stuck in, driven in.
+    expect(statusOf(s.b, "stun")?.total).toBeCloseTo(rules.slam.stun + barbs.slamStun);
   });
 
   it("Tumble into his curled-up Hoglet sends it off ahead as a spiked ball, and the roll carries on behind it", () => {
@@ -2647,11 +2747,11 @@ describe("Quill", () => {
     expect(of(ev, "projectileSpawn")).toHaveLength(burst.fan!.count);
     expect(of(ev, "damage").filter((e) => e.target === s.b.id)).toHaveLength(1);
     expect(s.b.hp).toBe(s.b.maxHp - burst.onHit.damage);
-    expect(s.b.z).toBeCloseTo(-2.5 + burst.onHit.knockback!.distance / grakk.stats.weight, 0);
+    expect(s.b.z).toBeCloseTo(-2.5 + burst.onHit.knockback!.distance, 0);
     expect(s.a.energy).toBeLessThan(rules.energy.max);
   });
 
-  it("Quillburst nails the enemy to the arena wall", () => {
+  it("Quillburst into the arena wall is a slam that drives its quill in", () => {
     const s = scene("quill", "grakk");
     place(s.a, 0, -14.6);
     place(s.b, 0, -16.2);
@@ -2660,7 +2760,7 @@ describe("Quill", () => {
     const ev = s.run((burst.castTime ?? 0) + 0.6);
     expect(of(ev, "slam").some((e) => e.unit === s.b.id)).toBe(true);
     expect(s.b.dead).toBe(false);
-    expect(statusOf(s.b, "stun")?.total).toBeCloseTo(burst.onHit.knockback!.slamStun! + barbs.slamStun);
+    expect(statusOf(s.b, "stun")?.total).toBeCloseTo(rules.slam.stun + barbs.slamStun);
   });
 
   it("Quillburst with the Hoglet curled up: it fires a ring of its own from where it lies", () => {

@@ -4,11 +4,16 @@
 import * as THREE from "three";
 import { abilityById, getChampion, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { abilityOf, companionPushOf, reach, stanceAbility, statusTime, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
+import { abilityOf, companionPushOf, reach, stanceAbility, statusStrength, statusTime, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { propModel } from "./characters.ts";
 import type { Particles } from "./Particles.ts";
 import { Colosseum } from "./vfx/Colosseum.ts";
+import { BlinkTrail } from "./vfx/BlinkTrail.ts";
+import { codeOn } from "./vfx/codeEffects.ts";
+import { FireShots } from "./vfx/FireShots.ts";
+import { FlameShield } from "./vfx/FlameShield.ts";
+import { Firewall } from "./vfx/Firewall.ts";
 import { Kit } from "./vfx/kit.ts";
 import { Maelstrom } from "./vfx/Maelstrom.ts";
 import { Meteor } from "./vfx/Meteor.ts";
@@ -16,8 +21,6 @@ import { Ramen } from "./vfx/Ramen.ts";
 
 /** Quill Rain: the quills start to come down at this share of the delay, this many a second per meter of radius. */
 const QUILL_FALL_FROM = 0.45;
-/** Flames a second per meter of a firewall's half length. */
-const FIREWALL_FLAMES = 14;
 const QUILL_FALL_RATE = 26;
 /** What a delayed area draws falling on it (GroundAoeAbility.falling). */
 const groundFalls = (abilityId: string) => {
@@ -125,6 +128,13 @@ export class Fx {
   /** Effects drawn in code (vfx/), on one shared kit. */
   readonly kit: Kit;
   readonly meteor: Meteor;
+  readonly firewall: Firewall;
+  /** Code effects an ability names through `vfx.code` (vfx/codeEffects.ts). */
+  readonly blinkTrail: BlinkTrail;
+  /** Units the fog of war hides from the viewer this frame (GameView's): what is drawn on a unit is hidden with it. */
+  hidden: ReadonlySet<number> = new Set();
+  readonly fireShots: FireShots;
+  readonly flameShield: FlameShield;
   /** Called every frame for each champion that is channelling, with where it is drawn: the view hangs the channel's own effect on it. */
   onChannel: ((unit: number, x: number, z: number, ability: ChannelAbility) => void) | null = null;
   /**
@@ -154,8 +164,6 @@ export class Fx {
   private readonly rolls = new Map<number, StripView>();
   private readonly arenas = new Map<number, AreaView>();
   private readonly wells = new Map<number, AreaView>();
-  /** Firewalls burning: a flickering stripe each. */
-  private readonly firewalls = new Map<number, { group: THREE.Group; fill: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }>();
   /** A mine (the `chase` command): how near is too near while it lies, and how far its blast reaches once it runs. */
   private readonly mines = new Map<number, AreaView>();
   private readonly mineBlasts = new Map<number, AreaView>();
@@ -174,6 +182,10 @@ export class Fx {
   ) {
     this.kit = new Kit(particles);
     this.meteor = new Meteor(this.kit);
+    this.firewall = new Firewall(this.kit);
+    this.blinkTrail = new BlinkTrail(this.kit);
+    this.fireShots = new FireShots(this.kit);
+    this.flameShield = new FlameShield(this.kit);
     this.maelstrom = new Maelstrom(this.kit);
     this.colosseum = new Colosseum(this.kit);
     this.ramen = new Ramen(this.kit);
@@ -265,7 +277,8 @@ export class Fx {
     // Until the prop's model has loaded it is drawn as a plain core.
     const prop = p.visual.shape === "prop" && p.visual.prop ? (propModel(p.visual.prop, p.visual.size) ?? undefined) : undefined;
     const coreSize = p.visual.shape === "prop" ? PROP_CORE : p.visual.size;
-    const core = quill || bullet || prop ? undefined : projectileCore(p.visual.core, p.visual.glow, coreSize, p.id);
+    // A shot drawn by a code effect in flight has no core: the effect draws its head.
+    const core = quill || bullet || prop || codeOn(this.shotCode(p, state), "flight") ? undefined : projectileCore(p.visual.core, p.visual.glow, coreSize, p.id);
     const spin = prop ? new THREE.Group().add(prop) : undefined;
     if (spin) group.add(spin);
     else if (quill) {
@@ -594,7 +607,6 @@ export class Fx {
       }
     }
     this.kit.update(dt, time);
-    this.meteor.update();
     this.ramen.update();
     this.flashT += dt;
     this.flash.intensity = this.flashT < this.flashDur ? this.flashPeak * (1 - this.flashT / this.flashDur) ** 2 : 0;
@@ -616,7 +628,11 @@ export class Fx {
         v.core.group.rotation.y = Math.atan2(p.vx, p.vz);
         v.core.update(time);
       }
-      const trailed = this.onProjectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed) ?? false;
+      let trailed = this.onProjectile?.(p, q.x, q.z, p.vx / speed, p.vz / speed) ?? false;
+      if (codeOn(this.shotCode(p, state), "flight")) {
+        this.fireShots.fly(p.id, q.x, 1.15, q.z, p.vx / speed, p.vz / speed, p.visual.size, !!p.visual.heavy, p.kindled, v.col, dt);
+        trailed = true;
+      }
       // A bullet's trail is its tracer: nothing is left behind it on the way.
       if (dt > 0 && !trailed && !v.prop && !v.bullet) {
         // A quill leaves a wisp a little longer than itself, not a streak across the floor: the shaft is what is read.
@@ -740,6 +756,8 @@ export class Fx {
           const az = u.aim.z - u.z;
           const ad = Math.hypot(ax, az);
           if (ad > 0) this.onCast?.(u.id, p.x, p.z, ax / ad, az / ad, a, k);
+          // The ball in her hand is on her, hidden by the fog with her; the wind-up's telegraph is not (a danger).
+          if (ad > 0 && codeOn(a.vfx?.code, "cast") && !this.hidden.has(u.id)) this.fireShots.gather(u.id, p.x, p.z, ax / ad, az / ad, k, this.paletteOf(state, u.id, a.color).col, dt);
           if (a.kind === "groundAoe" || a.kind === "ring") {
             const t = reach(state, u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);
@@ -920,36 +938,13 @@ export class Fx {
     this.prune(this.mines, seen);
     this.prune(this.mineBlasts, running);
 
-    // Firewalls: a flickering stripe along their line, flames rising from it, fading as it burns down.
+    // Firewalls: a fissure of fire along their line (vfx/Firewall.ts).
     seen.clear();
     for (const w of state.firewalls) {
       seen.add(w.id);
-      let v = this.firewalls.get(w.id);
-      if (!v) {
-        const group = new THREE.Group();
-        const color = abilityById(w.abilityId)?.color ?? "#ff6a1a";
-        const fill = new THREE.Mesh(G.line, basic(color, 0.55, true));
-        fill.scale.set(w.halfLength * 2, 1, w.halfWidth * 2);
-        fill.position.set(0, 0.006, -w.halfWidth);
-        group.add(fill);
-        // Its long side along (ux, uz): a turn of θ about y sends local x to (cos θ, −sin θ).
-        group.rotation.y = Math.atan2(-w.uz, w.ux);
-        group.position.set(w.x, 0.04, w.z);
-        this.group.add(group);
-        this.firewalls.set(w.id, (v = { group, fill }));
-      }
-      const fade = Math.min(1, w.time / 0.4);
-      v.fill.material.opacity = (0.45 + 0.15 * Math.sin(time * 18 + w.id)) * fade;
-      if (dt > 0) {
-        const n = Math.floor(dt * FIREWALL_FLAMES * w.halfLength + Math.random());
-        const pal = this.paletteOf(state, w.owner, "#ff6a1a").col;
-        for (let i = 0; i < n; i++) {
-          const along = (Math.random() * 2 - 1) * w.halfLength;
-          this.particles.emit(w.x + w.ux * along, 0.2, w.z + w.uz * along, { spd: 0.4, vy: 3.2, col: pal[0], col2: pal[1], life: 0.5, size: 0.45, jit: w.halfWidth });
-        }
-      }
+      this.firewall.burn(w, dt, this.paletteOf(state, w.owner, "#ff6a1a").col);
     }
-    this.prune(this.firewalls, seen);
+    this.firewall.retain(seen);
 
     // Gravity wells opened by an ability: the same breathing ring, closing in as the well runs out.
     seen.clear();
@@ -999,6 +994,29 @@ export class Fx {
       }
     }
     this.prune(this.paths, seen);
+
+    // A shield a code effect draws (Flame Shield): its shell around the champion while it holds.
+    for (const u of state.units) {
+      if (u.kind !== "champion" || u.dead || statusStrength(u, "shield") <= 0) continue;
+      if (!Object.values(getChampion(u.champion).abilities).some((a) => codeOn(a.vfx?.code, "shield"))) continue;
+      // Hidden by the fog of war with the champion it is on, as its other statuses are.
+      if (this.hidden.has(u.id)) {
+        this.flameShield.forget(u.id);
+        continue;
+      }
+      const q = pos(u);
+      this.flameShield.hold(u.id, q.x, q.z, this.paletteOf(state, u.id, "#ff7a2b").col, dt);
+    }
+    // Code effects not drawn this frame have ended.
+    this.fireShots.endFrame();
+    this.flameShield.endFrame();
+  }
+
+  /** The code effect that draws projectile `p`: its ability's, or for a companion's shot the companion's. */
+  private shotCode(p: Projectile, state: MatchState): string | undefined {
+    if (p.abilityId) return abilityById(p.abilityId)?.vfx?.code;
+    const owner = state.units.find((u) => u.id === p.credit);
+    return owner?.kind === "champion" ? getChampion(owner.champion).companion?.vfx?.code : undefined;
   }
 
   clear(): void {
@@ -1011,7 +1029,7 @@ export class Fx {
     });
     this.prune(this.grounds, none);
     this.kit.clear();
-    for (const e of [this.meteor, this.maelstrom, this.colosseum, this.ramen]) e.clear();
+    for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen]) e.clear();
     this.prune(this.zones, none);
     this.prune(this.casts, none);
     this.prune(this.leaps, none);
@@ -1021,7 +1039,6 @@ export class Fx {
     this.prune(this.rolls, none);
     this.prune(this.arenas, none);
     this.prune(this.wells, none);
-    this.prune(this.firewalls, none);
     this.prune(this.mines, none);
     this.prune(this.mineBlasts, none);
     this.prune(this.sinks, none);

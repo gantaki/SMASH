@@ -1,4 +1,4 @@
-# ADR 0024: Player settings, and bloom as an overlay
+# ADR 0026: Player settings, and bloom as an overlay
 
 Status: accepted and built on 2 December 2026.
 

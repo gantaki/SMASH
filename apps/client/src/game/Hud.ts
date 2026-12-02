@@ -83,6 +83,8 @@ export class Hud {
     champs: readonly ChampionUnit[] = [me, enemy],
   ) {
     const champ = getChampion(me.champion);
+    // A sparring bot on the range has a frame, which steps out from under the range's panel (on the same side).
+    root.classList.toggle("spar", training && enemy.controller !== "dummy");
     // A team fight (2v2): the scoreboard also shows each team's health as a whole, and a mate's frame its status.
     const teams = champs.filter((u) => u.team === me.team).length > 1;
     const frameHtml = (u: ChampionUnit): string => {

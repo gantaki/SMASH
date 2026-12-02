@@ -1,6 +1,6 @@
 // Bloom: light bleeds from the brightest things on the screen (fire, lanterns, lit windows, the orb, spells).
 //
-// It is laid over the finished frame, not built into how the frame is drawn (ADR 0024): the scene is rendered to the
+// It is laid over the finished frame, not built into how the frame is drawn (ADR 0026): the scene is rendered to the
 // screen exactly as without it (the browser's own anti-aliasing, the tone curve, the colours that are kept off the
 // tone curve on purpose), then the frame is copied once, its bright parts are blurred through a short chain of
 // smaller and smaller pictures, and the blur is added on top. Turned off, it costs nothing and changes nothing.

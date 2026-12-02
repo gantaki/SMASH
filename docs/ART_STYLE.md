@@ -173,7 +173,7 @@ code: `render/World.ts` (obstacles, stands, orb) and `render/Floor.ts` (paving a
 `render/toon.ts`; what one arena is dressed as is its **look** (`render/arenaLook.ts`), and the drawings a look uses
 are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
 
-- **A look per arena** ([ADR 0022](adr/0022-arena-looks.md)). The layout (`packages/content`) says what stands where
+- **A look per arena** ([ADR 0024](adr/0024-arena-looks.md)). The layout (`packages/content`) says what stands where
   and what it does; the look says what it is drawn as, and changes nothing in a fight. Each is drawn after a
   Battlerite arena: big readable shapes, hand-painted detail in a narrow range of values.
   - **Stone Arena, an overgrown garden court** (Orman Temple, Dragon Garden): a painted paving of ring courses, its
@@ -186,7 +186,7 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
   - **The Frost Gates, a frozen court** (Blackstone by night, under ice): lake ice over old paving, walls of sawn ice
     under snow with icicles, the arena wall under snow with a glowing ice crystal on each corner, cold light, blue
     fire in the braziers and a blue glow in the chasm, snow falling.
-  - **The Mill Quay, a street in an old town** (`render/sets/Quay.ts`, [ADR 0023](adr/0023-streets-and-scenery.md)):
+  - **The Mill Quay, a street in an old town** (`render/sets/Quay.ts`, [ADR 0025](adr/0025-streets-and-scenery.md)):
     cobbles in courses and in rings round the yard, masonry banks, half-timbered houses standing out of the far canal,
     a town gate at each end with a dead-end court behind it, and on the near side only a low wall with lanterns:
     the town lies lower there, and the camera looks down on rows of its roofs, each row lower and darker than the

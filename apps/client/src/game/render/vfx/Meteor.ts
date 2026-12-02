@@ -1,161 +1,123 @@
-// Pyra's Meteor: any falling ground AoE that does not leave a zone behind.
-// Fall: a molten rock with glowing cracks and an ink outline, a banded flame trail along its path, the ground under it
-// warming up. Impact: a white flash, a cel-shaded fireball dome that burns away from the inside out, shockwaves,
-// bouncing debris, inked smoke puffs and glowing cracks in the floor that cool before the tiles drop.
+// Pyra's Meteor: any falling ground AoE that does not leave a zone behind. Drawn as light (GAME_DESIGN §6).
+// Fall: a rock of dark crust with lava glowing in its cracks, lit like an object (no ink), wrapped in a ray-marched
+// comet head with a ribbon of flame behind it, diving in from the upper right so the whole fall stays in frame. The
+// floor under it warms and its cracks begin to glow, and rings of light close in on the point, faster as it comes.
+// Impact: a flash, a ball of fire that grows, rises and cools to dark red, two soft shockwaves, cracks of fire in the
+// floor that cool over their char, burning debris and soft smoke.
 
 import * as THREE from "three";
-import { G, TAU, rand, type RGB } from "../gfx.ts";
-import { HOT, NOISE, burnMat, color, flatMat, inkMat, inked, rockGeometry, shader, tex, type Kit } from "./kit.ts";
+import { TAU, rand, type RGB } from "../gfx.ts";
+import { HOT, tex, type Kit } from "./kit.ts";
+import { aimRibbon, cracks, fireBall, flareAt, lavaRockMaterial, ribbon, ringWave, scorch, smokeTexture, type Cracks, type FireBall, type Ribbon } from "./light.ts";
 
 /**
  * Where the rock comes from, relative to the impact point: high, to the right and toward the camera (which always
- * sits on +z), so the whole fall stays in frame and reads as a dive from the upper right. From the far side it would
- * spend most of its fall above the top of the screen.
+ * sits on +z), so the whole fall stays in frame and reads as a dive from the upper right.
  */
 const FROM = new THREE.Vector3(5, 14, 6);
 const BACK = FROM.clone().normalize();
 const ROCK_SIZE = 0.95;
-/** The flame starts a little behind the rock, so the rock itself stays visible at its head. */
-const TRAIL = { width: 1.05, length: 10, behind: 0.55 };
+/** The comet head around the rock (radius, m) and its flames streaming back (in head radii). */
+const HEAD = { radius: 1.25, tail: 2.6 };
+/** The ribbon of flame behind it: width, and its length at the start and end of the fall (m). */
+const TRAIL = { width: 1.5, from: 6, to: 11 };
+/** Rings closing in on the point during the fall: how many (they come faster, on the square of the fall). */
+const RINGS = 6;
 /** Seconds: the fireball, the cracks in the floor. */
-const DOME_TIME = 0.6;
-const CRATER_TIME = 1.4;
-
-/** Dark crust in two cel bands, lava in the cracks (pulsing), a hot rim on the silhouette. */
-const ROCK_FRAG = /* glsl */ `
-uniform float uTime; uniform vec3 uCrust; uniform vec3 uLava; uniform vec3 uHot;
-varying vec3 vP; varying vec3 vN; varying vec3 vV;
-${NOISE}
-void main() {
-  float n = fbm(vP * 2.4);
-  float crack = 1.0 - smoothstep(0.0, 0.07, abs(n - 0.5));
-  float lit = dot(vN, normalize(vec3(-0.3, 0.8, 0.5)));
-  vec3 col = uCrust * (lit > 0.15 ? 1.0 : 0.55);
-  float pulse = 0.8 + 0.2 * sin(uTime * 14.0 + n * 25.0);
-  if (crack > 0.3) col = (crack > 0.75 ? uHot : uLava) * pulse;
-  float rim = 1.0 - max(dot(vN, vV), 0.0);
-  if (rim > 0.72) col = mix(col, uLava, 0.75);
-  gl_FragColor = vec4(col, 1.0);
-  #include <colorspace_fragment>
-}`;
-
-/** A flame cone in hard bands: white-hot at the head, ability colour, dark red licks at the tail. */
-const TRAIL_FRAG = /* glsl */ `
-uniform float uTime; uniform float uFade; uniform vec3 uCore; uniform vec3 uMid; uniform vec3 uEdge;
-varying vec3 vP; varying vec3 vN; varying vec3 vV;
-${NOISE}
-void main() {
-  float along = vP.y;
-  float n = fbm(vec3(vP.x * 2.2, along * 7.0 - uTime * 9.0, vP.z * 2.2));
-  float facing = abs(dot(vN, vV));
-  float d = (1.0 - along) * (0.35 + 0.9 * facing) + (n - 0.5) * 0.9;
-  if (d < 0.2) discard;
-  vec3 col = d > 0.78 ? uCore : d > 0.45 ? uMid : uEdge;
-  gl_FragColor = vec4(col, uFade);
-  #include <colorspace_fragment>
-}`;
+const BLAST_TIME = 1.0;
+const CRATER_TIME = 1.8;
+/** The fireball's radius, in impact radii. */
+const BLAST_SIZE = 0.83;
 
 interface Fall {
   group: THREE.Group;
-  rock: THREE.Group;
-  trail: THREE.Mesh;
-  trailMat: THREE.ShaderMaterial;
-  glow: THREE.Sprite;
-  spot: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  rock: THREE.Mesh;
+  head: FireBall;
+  trail: Ribbon;
+  heat: Cracks;
   /** Local clock: advanced every frame for a smooth fall, pulled back to the sim's when it drifts. */
   t: number;
+  /** Rings sent so far. */
+  rings: number;
   col: [RGB, RGB];
   spin: THREE.Vector3;
 }
 
 export class Meteor {
   private readonly falls = new Map<number, Fall>();
-  private readonly rockGeo = rockGeometry(2, 0.16, 0.7);
-  private readonly chunkGeos = [0.4, 1.3, 2.2].map((ph) => rockGeometry(0, 0.25, ph));
-  private readonly trailGeo = new THREE.CylinderGeometry(0, 1, 1, 24, 16, true).translate(0, 0.5, 0);
-  private readonly beamGeo = new THREE.CylinderGeometry(1, 1, 1, 16, 1, true).translate(0, 0.5, 0);
-  private readonly domeGeo = new THREE.SphereGeometry(1, 40, 20, 0, TAU, 0, Math.PI / 2);
-  private readonly ink = inkMat();
-  private readonly rockMat = shader(ROCK_FRAG, {
-    uTime: { value: 0 },
-    uCrust: { value: new THREE.Color("#4a2a24") },
-    uLava: { value: new THREE.Color("#ff6a1a") },
-    uHot: { value: HOT.clone() },
-  });
-  /**
-   * The falling rock is drawn over its own trail: the trail streams back toward the camera and would hide it.
-   * Ink first, then the body, both without the depth test (the rock is high in the air, nothing stands in front of it),
-   * and transparent (at full opacity) so they go in the same pass as the trail, where renderOrder puts them after it.
-   */
-  private readonly rockTopMat = this.rockMat.clone();
-  private readonly inkTopMat = this.ink.clone();
-
-  constructor(private readonly kit: Kit) {
-    this.rockTopMat.uniforms = this.rockMat.uniforms;
-    for (const m of [this.rockTopMat, this.inkTopMat]) {
-      m.depthTest = false;
-      m.transparent = true;
+  /** A lumpy icosahedron; its displacement is a function of position, so shared vertices stay together. */
+  private readonly rockGeo = (() => {
+    const g = new THREE.IcosahedronGeometry(1, 2);
+    const p = g.attributes.position as THREE.BufferAttribute;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i);
+      const d = Math.sin(v.x * 3.1 + 0.7) * Math.sin(v.y * 2.7 + 1.3) * Math.sin(v.z * 3.7 + 0.3) + 0.5 * Math.sin(v.x * 7.3 - v.z * 5.1);
+      v.multiplyScalar(1 + 0.16 * d);
+      p.setXYZ(i, v.x, v.y, v.z);
     }
-  }
+    g.computeVertexNormals();
+    return g;
+  })();
+  private readonly rockMat = lavaRockMaterial(2.2);
+  /** Debris glows less than the rock: it is cooling as it flies. */
+  private readonly chipMat = lavaRockMaterial(1.3);
+
+  constructor(private readonly kit: Kit) {}
 
   // ---------- the fall ----------
 
   /** Draws the rock of ground effect `id` at sim time `t` of its `delay`. Fx calls it every frame while it falls. */
   fall(id: number, x: number, z: number, radius: number, t: number, delay: number, dt: number, col: [RGB, RGB]): void {
     let f = this.falls.get(id);
-    if (!f) this.falls.set(id, (f = this.makeFall(x, z, col, t)));
+    if (!f) this.falls.set(id, (f = this.makeFall(x, z, radius, col, t, delay)));
     f.t += dt;
     if (Math.abs(f.t - t) > 0.1) f.t = t;
     const k = Math.min(1, f.t / delay);
+    const time = this.kit.time;
     // Accelerates into the ground.
     const left = 1 - (0.55 * k + 0.45 * k * k);
-    const rx = x + FROM.x * left;
-    const ry = FROM.y * left + ROCK_SIZE * 0.6;
-    const rz = z + FROM.z * left;
-    f.rock.position.set(rx, ry, rz);
+    const p = new THREE.Vector3(x + FROM.x * left, FROM.y * left + ROCK_SIZE * 0.6, z + FROM.z * left);
+    f.rock.position.copy(p);
     f.rock.rotation.x += f.spin.x * dt;
     f.rock.rotation.y += f.spin.y * dt;
     f.rock.rotation.z += f.spin.z * dt;
-    f.trail.position.set(rx + BACK.x * TRAIL.behind, ry + BACK.y * TRAIL.behind, rz + BACK.z * TRAIL.behind);
-    f.trail.scale.set(TRAIL.width, TRAIL.length * (0.6 + 0.4 * k), TRAIL.width);
-    f.trailMat.uniforms.uTime!.value = this.kit.time;
-    f.trailMat.uniforms.uFade!.value = Math.min(1, k * 6);
-    f.glow.position.set(rx, ry, rz);
-    f.glow.scale.setScalar(4.2 + Math.sin(f.t * 40) * 0.25);
-    f.spot.scale.setScalar(radius * (0.35 + 0.65 * k));
-    f.spot.material.opacity = 0.1 + 0.55 * k * k;
-    const p = this.kit.particles;
+    f.head.position.copy(p);
+    f.head.lookAt(p.x - BACK.x, p.y - BACK.y, p.z - BACK.z);
+    f.head.material.uniforms.uTime!.value = time;
+    const ahead = BACK.clone().negate();
+    aimRibbon(f.trail, p.clone().addScaledVector(BACK, 0.4), ahead, TRAIL.from + (TRAIL.to - TRAIL.from) * k, -left * FROM.length(), time);
+    const hu = f.heat.material.uniforms;
+    hu.uTime!.value = time;
+    hu.uWarm!.value = 0.55 * k * k;
+    hu.uCrack!.value = 0.45 * k ** 3;
+    // Rings of light close in on the point, more of them as it comes: a count-down to the impact.
+    const due = Math.floor(k * k * RINGS);
+    for (; f.rings < due; f.rings++) ringWave(this.kit, x, z, radius, radius * 0.12, 0.4, f.col, 0.22, 0.9);
+    const pc = this.kit.particles;
     if (dt > 0) {
-      // Embers shed behind the rock, and the air above the spot shimmering with heat.
-      p.emit(rx, ry, rz, { n: 4, spd: 1.6, dx: BACK.x, dz: BACK.z, cone: 0.6, vy: BACK.y * 7, col: f.col[0], col2: f.col[1], life: 0.5, size: 0.7, jit: 0.5, drag: 1.5 });
-      if (Math.random() < k) p.emit(x + rand(-1, 1) * radius * 0.5, 0.2, z + rand(-1, 1) * radius * 0.5, { spd: 0.2, vy: 2.5, col: f.col[0], col2: f.col[1], life: 0.4, size: 0.3 });
-      if (Math.random() < dt * 10) {
-        this.kit.puff(rx + BACK.x * 3, ry + BACK.y * 3, rz + BACK.z * 3, { v: BACK.clone().multiplyScalar(2), life: 0.7, s0: 0.7, s1: 1.6, tint: 0x7a6460, opacity: 0.6 });
+      pc.emit(p.x, p.y, p.z, { n: 3, spd: 1.6, dx: BACK.x, dz: BACK.z, cone: 0.6, vy: BACK.y * 7, col: [1, 0.95, 0.78], col2: col[1], life: 0.5, size: 0.6, jit: 0.6, drag: 1.5 });
+      if (Math.random() < dt * 8) {
+        this.kit.puff(p.x + BACK.x * 3, p.y + BACK.y * 3, p.z + BACK.z * 3, { v: BACK.clone().multiplyScalar(2), life: 0.9, s0: 0.8, s1: 2, tint: 0x5a4840, opacity: 0.3, map: smokeTexture() });
       }
     }
-    this.kit.glow(rx, Math.max(1.5, ry), rz, 0xff8a3a, 30 + 220 * k * k);
+    this.kit.glow(p.x, Math.max(1.5, p.y), p.z, 0xff8a3a, 30 + 220 * k * k);
   }
 
-  private makeFall(x: number, z: number, col: [RGB, RGB], t: number): Fall {
+  private makeFall(x: number, z: number, radius: number, col: [RGB, RGB], t: number, delay: number): Fall {
     const group = new THREE.Group();
-    const rock = inked(this.rockGeo, this.rockTopMat, this.inkTopMat);
-    rock.children[1]!.renderOrder = 3;
-    rock.children[0]!.renderOrder = 4;
+    const rock = new THREE.Mesh(this.rockGeo, this.rockMat);
     rock.scale.setScalar(ROCK_SIZE);
-    const trailMat = shader(
-      TRAIL_FRAG,
-      { uTime: { value: 0 }, uFade: { value: 0 }, uCore: { value: HOT.clone() }, uMid: { value: color(col[0]) }, uEdge: { value: color(col[1]) } },
-      { transparent: true, side: THREE.DoubleSide },
-    );
-    const trail = new THREE.Mesh(this.trailGeo, trailMat);
-    trail.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), BACK);
-    trail.renderOrder = 2;
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex().glow, color: color(col[0]), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 }));
-    const spot = new THREE.Mesh(G.circle, flatMat(color(col[0]), { additive: true, map: tex().glow }));
-    spot.position.set(x, 0.05, z);
-    group.add(rock, trail, glow, spot);
+    const head = fireBall(col, { tail: HEAD.tail, steps: 28, gain: 0.9, flow: 6 });
+    head.scale.setScalar(HEAD.radius);
+    const trail = ribbon(col, TRAIL.width, 0.55, 1.2);
+    const heat = cracks(col, radius);
+    heat.position.set(x, 0.03, z);
+    group.add(rock, head, trail, heat);
     this.kit.group.add(group);
-    return { group, rock, trail, trailMat, glow, spot, t, col, spin: new THREE.Vector3(rand(-3, 3), rand(-3, 3), rand(-3, 3)) };
+    // Rings already due when it is first drawn (it started before this view saw it) are skipped, not sent at once.
+    const rings = Math.floor(Math.min(1, t / delay) ** 2 * RINGS);
+    return { group, rock, head, trail, heat, t, rings, col, spin: new THREE.Vector3(rand(-3, 3), rand(-3, 3), rand(-3, 3)) };
   }
 
   /** The ground effect is gone (burst, round over, rewound): drop its rock. */
@@ -163,96 +125,77 @@ export class Meteor {
     const f = this.falls.get(id);
     if (!f) return;
     this.kit.group.remove(f.group);
-    f.trailMat.dispose();
-    f.glow.material.dispose();
-    f.spot.material.dispose();
+    for (const m of [f.head, f.trail, f.heat]) {
+      m.material.dispose();
+      if (m !== f.heat) m.geometry.dispose();
+    }
     this.falls.delete(id);
   }
 
   // ---------- the cast and the impact ----------
 
-  /** The caster calls it down: a beam of fire shoots up into the sky. */
+  /** The caster calls it down: a streak of fire shoots up from her into the sky. */
   flare(x: number, z: number, col: [RGB, RGB]): void {
-    const mat = flatMat(color(col[0]), { additive: true });
-    const beam = new THREE.Mesh(this.beamGeo, mat);
-    beam.position.set(x, 0, z);
-    this.kit.fade(beam, [mat], 0.5, (k) => {
-      beam.scale.set(0.45 * (1 - k) + 0.05, 4 + 26 * Math.sqrt(k), 0.45 * (1 - k) + 0.05);
-      mat.opacity = 0.9 * (1 - k);
-    });
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * TAU;
-      this.kit.particles.emit(x + Math.cos(a) * 0.7, 0.3 + i * 0.12, z + Math.sin(a) * 0.7, { spd: 0.6, vy: 9 + i * 0.3, col: col[0], col2: col[1], life: 0.55, size: 0.45, drag: 1 });
-    }
+    const r = ribbon(col, 0.55, 0.5, 1.3);
+    const up = new THREE.Vector3(0, 1, 0);
+    const head = new THREE.Vector3();
+    this.kit.fade(r, [r.material], 0.45, (k) => {
+      const h = 2 + 26 * Math.sqrt(k);
+      aimRibbon(r, head.set(x, 1.3 + h, z), up, Math.min(h, 7), h, this.kit.time);
+      r.material.uniforms.uFade!.value = 1 - k;
+    }, [r.geometry]);
+    this.kit.particles.emit(x, 1.3, z, { n: 20, spd: 1, vy: 9, col: [1, 0.95, 0.78], col2: col[0], life: 0.5, size: 0.4, jit: 0.4, drag: 1 });
   }
 
   impact(id: number, x: number, z: number, r: number, col: [RGB, RGB]): void {
     const kit = this.kit;
     this.end(id);
     kit.flash(x, 2.5, z, 0xff8a3a, 420, 0.5);
+    flareAt(kit, tex().glow, x, 0.8, z, 6, 0.18, HOT);
 
-    // White flash at the core.
-    const flashMat = flatMat(HOT, { additive: true });
-    const flash = new THREE.Mesh(G.sphere, flashMat);
-    flash.position.set(x, 0.3, z);
-    kit.fade(flash, [flashMat], 0.18, (k) => {
-      flash.scale.setScalar(r * (0.25 + 0.75 * Math.sqrt(k)));
-      flashMat.opacity = 1 - k;
-    });
+    // The fireball: its flames stream upward, it grows fast, rises a little and burns away, cooling as it goes.
+    const ball = fireBall(col, { tail: 1.6, steps: 40, gain: 0.62, flow: 1.4 });
+    ball.rotation.x = Math.PI / 2;
+    ball.position.set(x, 0.2, z);
+    const bu = ball.material.uniforms;
+    kit.fade(ball, [ball.material], BLAST_TIME, (k) => {
+      const grow = 1 - (1 - Math.min(1, k * 3)) ** 3;
+      ball.scale.setScalar(r * BLAST_SIZE * (0.3 + 0.7 * grow));
+      ball.position.y = 0.2 + 0.55 * k * r * BLAST_SIZE;
+      bu.uAge!.value = 0.08 + 0.95 * k;
+      bu.uTime!.value = kit.time;
+    }, [ball.geometry]);
 
-    // The fireball.
-    const domeMat = burnMat(HOT, color(col[0]), color(col[1]));
-    const dome = new THREE.Mesh(this.domeGeo, domeMat);
-    dome.position.set(x, 0, z);
-    dome.rotation.y = rand(0, TAU);
-    kit.fade(dome, [domeMat], DOME_TIME, (k) => {
-      const grow = 1 - (1 - Math.min(1, k * 2.5)) ** 3;
-      const s = r * (0.35 + 0.6 * grow);
-      dome.scale.set(s, s * (0.7 + 0.25 * k), s);
-      domeMat.uniforms.uAge!.value = k;
-    });
+    // Shockwaves: a quick wide one and a slow thin one.
+    ringWave(kit, x, z, r * 0.6, r * 1.8, 0.45, col, 0.4, 0.8);
+    ringWave(kit, x, z, r * 0.9, r * 2.6, 0.7, col, 0.2, 0.5);
+    scorch(kit, x, z, r * 1.05, CRATER_TIME, col);
 
-    // Shockwaves on the ground: a fast thick one and a slow thin one.
-    kit.wave(x, z, r * 0.5, r * 1.9, 0.38, col[0], 0.95);
-    kit.wave(x, z, r * 0.8, r * 2.6, 0.65, [1, 0.9, 0.7], 0.7, false);
-
-    // Cracks glowing in the floor, cooling down, over a dark scorch.
-    kit.decal(x, z, r * 0.85, flatMat(0x1a0a06, { opacity: 0.55 }), CRATER_TIME, 0.022, 0.5);
-    const crackMat = flatMat(HOT, { additive: true, map: tex().cracks });
-    const lava = color(col[0]);
-    const cool = color(col[1]);
-    const cracks = kit.decal(x, z, r * 1.05, crackMat, CRATER_TIME, 0.03);
-    cracks.renderOrder = 0;
-    kit.fade(new THREE.Object3D(), [], CRATER_TIME, (k) => crackMat.color.copy(HOT).lerp(lava, Math.min(1, k * 4)).lerp(cool, Math.max(0, k * 1.5 - 0.5)));
-
-    // Debris.
+    // Debris, still glowing, shedding embers.
     const n = 12;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * TAU + rand(-0.25, 0.25);
       const sp = rand(4, 9);
-      const obj = inked(this.chunkGeos[i % this.chunkGeos.length]!, this.rockMat, this.ink);
-      kit.chunk(obj, x + Math.cos(a) * 0.6, 0.5, z + Math.sin(a) * 0.6, new THREE.Vector3(Math.cos(a) * sp, rand(6, 11), Math.sin(a) * sp), rand(0.18, 0.42), rand(0.9, 1.3), col);
+      const chip = new THREE.Mesh(this.rockGeo, this.chipMat);
+      kit.chunk(chip, x + Math.cos(a) * 0.6, 0.5, z + Math.sin(a) * 0.6, new THREE.Vector3(Math.cos(a) * sp, rand(6, 11), Math.sin(a) * sp), rand(0.16, 0.38), rand(0.9, 1.3), col);
     }
 
-    // Smoke: a ring rolling outward and, once the fireball has burnt through, a column light enough to see through.
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * TAU + rand(-0.2, 0.2);
-      const v = new THREE.Vector3(Math.cos(a) * rand(4, 6), rand(0.3, 1), Math.sin(a) * rand(4, 6));
-      kit.puff(x + Math.cos(a) * r * 0.6, 0.4, z + Math.sin(a) * r * 0.6, { v, life: rand(0.7, 1), s0: 0.9, s1: 2, tint: 0xa48c80, opacity: 0.75 });
+    // Smoke: a ring rolling outward, then a column rising once the fireball has burnt through. Soft, no edge.
+    const smoke = smokeTexture();
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * TAU + rand(-0.2, 0.2);
+      const v = new THREE.Vector3(Math.cos(a) * 4, 0.6, Math.sin(a) * 4);
+      kit.puff(x + Math.cos(a) * r * 0.55, 0.5, z + Math.sin(a) * r * 0.55, { v, life: rand(0.8, 1.1), s0: 1, s1: 2.4, tint: 0x6a5650, opacity: 0.35, delay: 0.1, map: smoke });
     }
     for (let i = 0; i < 5; i++) {
-      const v = new THREE.Vector3(rand(-0.5, 0.5), rand(2.5, 4), rand(-0.5, 0.5));
-      kit.puff(x + rand(-0.8, 0.8), 1.5 + i * 0.4, z + rand(-0.8, 0.8), { v, life: rand(1.1, 1.5), s0: 1.1, s1: 2.6, tint: 0x806a64, opacity: 0.65, delay: DOME_TIME * 0.6 });
+      const v = new THREE.Vector3(rand(-0.4, 0.4), rand(2.5, 3.5), rand(-0.4, 0.4));
+      kit.puff(x + rand(-0.8, 0.8), 2 + i * 0.5, z + rand(-0.8, 0.8), { v, life: rand(1.2, 1.6), s0: 1.2, s1: 3, tint: 0x5a4840, opacity: 0.32, delay: BLAST_TIME * 0.5, map: smoke });
     }
 
     // Embers.
     const p = kit.particles;
-    p.emit(x, 0.5, z, { n: 80, spd: 10, up: 1.3, vy: 3, col: col[0], col2: col[1], life: 1, size: 0.55, drag: 1.4, grav: 8, jit: 1.5 });
-    p.emit(x, 1, z, { n: 30, spd: 2, vy: 7, col: [1, 0.95, 0.75], col2: col[0], life: 0.7, size: 0.4, drag: 1, jit: r * 0.6 });
-  }
-
-  update(): void {
-    this.rockMat.uniforms.uTime!.value = this.kit.time;
+    p.emit(x, 0.5, z, { n: 90, spd: 10, up: 1.3, vy: 3, col: col[0], col2: col[1], life: 1, size: 0.55, drag: 1.4, grav: 8, jit: 1.5 });
+    p.emit(x, 1, z, { n: 30, spd: 2, vy: 7, col: [1, 0.95, 0.78], col2: col[0], life: 0.7, size: 0.4, drag: 1, jit: r * 0.6 });
   }
 
   /** Rocks of ground effects not in `alive` are gone without landing (round over, rewound). */

@@ -249,7 +249,7 @@ const crates = (x: number, z: number): ObstacleDef[] => [
  * carried along the quay, toward the enemy's end in one canal and toward their own in the other. The teams start in
  * dead-end courts behind the town gates at the two ends of the street, and come out through them.
  *
- *   - A rectangle, 60 m long and 23 m across (ADR 0023). The quay is the middle 13 m, a canal 5 m wide each side of
+ *   - A rectangle, 60 m long and 23 m across (ADR 0025). The quay is the middle 13 m, a canal 5 m wide each side of
  *     it, from gate to gate (44 m).
  *   - The far canal runs east, the near one west, 2.5 m/s: each team has a canal that takes it to the middle and on
  *     to the enemy, and one that brings the enemy to it. Water also slows by 15%, shortens a shove and puts fire out.

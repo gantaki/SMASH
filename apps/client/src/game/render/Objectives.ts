@@ -5,68 +5,26 @@
 import * as THREE from "three";
 import { rules, type ShardKind } from "@smash/content";
 import { centerHold, daisRadius, type MatchState } from "@smash/sim";
-import { ALLY, FOE, G, basic, canvasTexture, discard } from "./gfx.ts";
+import { ALLY, FOE, G, basic, discard } from "./gfx.ts";
+import { ShardOrb, haloTexture } from "./ShardOrb.ts";
 
 const IDLE = 0xe8c98a;
 const CONTESTED = 0xfff2d6;
 /**
- * A shard is a small orb with a sign on it that says what it gives, as in Battlerite: a white plus on green for
- * health, a lightning bolt on amber for energy. It lies flat on the floor, exactly where it is taken: drawn standing
- * or floating, the tilted camera would show it a step away from the spot that has to be walked onto. `body`: the orb's own colours, light to dark; `glow`: the light it
- * throws on the floor; `ink`: its outline.
+ * A shard is a small ball of light hovering over its spot (ShardOrb.ts): green for health, amber for energy. Where it is
+ * taken is drawn on the floor under it, since the tilted camera shows a floating ball a little up the screen from its
+ * spot: a soft pool of its light, and a faint ring as wide as the pickup radius. `glow`: its colour on the floor.
  */
-const SHARD: Record<ShardKind, { body: [string, string]; glow: number; ink: string }> = {
-  health: { body: ["#b6ffc9", "#19b455"], glow: 0x2fd46a, ink: "#0d3d20" },
-  energy: { body: ["#fff0b0", "#f28c0f"], glow: 0xffb21f, ink: "#5a2d05" },
+const SHARD: Record<ShardKind, { glow: string }> = {
+  health: { glow: "#2fd46a" },
+  energy: { glow: "#ffb21f" },
 };
-/** The orb's diameter on the field, meters, and how far over the floor it is laid (clear of the floor's own marks). */
-const ORB_SIZE = 1.3;
-const ORB_LIFT = 0.07;
-
-const orbTextures = new Map<ShardKind, THREE.CanvasTexture>();
-/** The orb as a picture: a lit disc in an ink ring with its sign in white, the top of the sign toward -z. Drawn once a kind. */
-function orbTexture(kind: ShardKind): THREE.CanvasTexture {
-  let t = orbTextures.get(kind);
-  if (t) return t;
-  const look = SHARD[kind];
-  t = canvasTexture(160, 160, (g, w) => {
-    const c = w / 2;
-    const r = w * 0.36;
-    // A soft halo, so the orb reads against any floor.
-    const halo = g.createRadialGradient(c, c, r * 0.9, c, c, w / 2);
-    halo.addColorStop(0, `${look.body[1]}aa`);
-    halo.addColorStop(1, `${look.body[1]}00`);
-    g.fillStyle = halo;
-    g.fillRect(0, 0, w, w);
-    const body = g.createRadialGradient(c - r * 0.3, c - r * 0.35, r * 0.1, c, c, r);
-    body.addColorStop(0, look.body[0]);
-    body.addColorStop(1, look.body[1]);
-    g.beginPath();
-    g.arc(c, c, r, 0, Math.PI * 2);
-    g.fillStyle = body;
-    g.fill();
-    g.lineWidth = w * 0.045;
-    g.strokeStyle = look.ink;
-    g.stroke();
-    // The sign: white with an ink edge, big enough to read at the game camera's distance.
-    g.lineJoin = "round";
-    g.lineWidth = w * 0.05;
-    g.fillStyle = "#ffffff";
-    g.beginPath();
-    if (kind === "health") {
-      const a = r * 0.62;
-      const b = r * 0.2;
-      for (const [x, y] of [[-b, -a], [b, -a], [b, -b], [a, -b], [a, b], [b, b], [b, a], [-b, a], [-b, b], [-a, b], [-a, -b], [-b, -b]] as const) g.lineTo(c + x, c + y);
-    } else {
-      for (const [x, y] of [[0.16, -0.72], [-0.38, 0.1], [-0.04, 0.1], [-0.2, 0.74], [0.4, -0.14], [0.06, -0.14]] as const) g.lineTo(c + x * r, c + y * r);
-    }
-    g.closePath();
-    g.stroke();
-    g.fill();
-  });
-  orbTextures.set(kind, t);
-  return t;
-}
+/** The ball's diameter and the height of its centre over the floor, meters; it bobs this much up and down. */
+const BALL_SIZE = 0.8;
+const BALL_HEIGHT = 1.0;
+const BALL_BOB = 0.06;
+/** How far the pool of light reaches, in pickup radii. */
+const POOL = 1.6;
 const RING_LIFT = 0.035;
 /** Width of the dais's edge line, meters. */
 const EDGE = 0.14;
@@ -74,7 +32,7 @@ const EDGE = 0.14;
 interface ShardView {
   id: number;
   group: THREE.Group;
-  orb: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  ball: ShardOrb;
   glow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   mark: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   /** 0 = away, 1 = out: eased, so a shard grows in and shrinks out instead of popping. */
@@ -107,19 +65,16 @@ export class ObjectivesView {
       const look = SHARD[s.kind];
       const group = new THREE.Group();
       group.position.set(s.x, 0, s.z);
-      const orb = new THREE.Mesh(G.circle, new THREE.MeshBasicMaterial({ map: orbTexture(s.kind), transparent: true, depthWrite: false, toneMapped: false, fog: false }));
-      orb.position.y = ORB_LIFT;
-      // The sign stands upright on the viewer's screen: team 0 looks toward -z, team 1 toward +z.
-      orb.rotation.y = this.viewerTeam === 0 ? 0 : Math.PI;
-      const glow = new THREE.Mesh(G.circle, basic(look.glow, 0.3, true));
+      const glow = new THREE.Mesh(G.circle, new THREE.MeshBasicMaterial({ map: haloTexture(look.glow), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, fog: false }));
       glow.position.y = RING_LIFT;
       // Where it lies and how close one has to come, also while it is away: the spot is learned once.
       const mark = new THREE.Mesh(G.ring, basic(look.glow, 0.25));
       mark.scale.setScalar(rules.shards.radius);
       mark.position.y = RING_LIFT;
-      group.add(mark, glow, orb);
+      const ball = new ShardOrb(s.kind, BALL_SIZE / 2);
+      group.add(mark, glow, ball.group);
       this.group.add(group);
-      return { id: s.id, group, orb, glow, mark, shown: s.alive ? 1 : 0 };
+      return { id: s.id, group, ball, glow, mark, shown: s.alive ? 1 : 0 };
     });
   }
 
@@ -155,13 +110,13 @@ export class ObjectivesView {
       const s = state.shards[i]!;
       v.shown += ((s.alive ? 1 : 0) - v.shown) * (1 - Math.exp(-dt * 12));
       const out = v.shown;
-      v.orb.visible = v.glow.visible = out > 0.02;
+      v.glow.visible = out > 0.02;
+      // A slow breath and a bob, so that it reads as something to take and not as a mark on the floor.
       const bob = Math.sin(time * 2.4 + i * 1.7);
-      // A slow breath, so that it reads as something to take and not as a mark on the floor.
-      v.orb.scale.setScalar((ORB_SIZE / 2) * out * (1 + 0.06 * bob));
-      v.glow.scale.setScalar(rules.shards.radius * (1.1 + 0.12 * bob) * out);
-      v.glow.material.opacity = 0.26 + 0.08 * bob;
-      v.mark.material.opacity = 0.14 + 0.3 * out;
+      v.ball.update(time, out, BALL_HEIGHT + BALL_BOB * Math.sin(time * 1.6 + i * 1.7), bob);
+      v.glow.scale.setScalar(rules.shards.radius * (POOL + 0.12 * bob) * out);
+      v.glow.material.opacity = 0.55 + 0.1 * bob;
+      v.mark.material.opacity = 0.1 + 0.18 * out;
     });
   }
 }

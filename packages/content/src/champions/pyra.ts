@@ -13,7 +13,7 @@ export const pyra: Champion = {
   role: "Fire mage · ranged",
   blurb: "Keeps her distance and sets foes alight: bolts that slow, fireballs that burn, a wall of fire to shoot through. Blinks out of reach. Low health.",
   playable: true,
-  stats: { hp: 170, moveSpeed: 6, radius: 0.7, weight: 0.9 },
+  stats: { hp: 170, radius: 0.7 },
   color: FIRE,
   particles: ["#ff9e33", "#cc2405"],
   companion: wisp,
@@ -37,7 +37,8 @@ export const pyra: Champion = {
       visual: { core: "#ffe2a0", glow: FIRE, size: 0.24 },
       cratePush: 2.5,
       color: FIRE,
-      vfx: { fire: "pyra_cast", loop: "pyra_bolt_loop", hit: "pyra_bolt_hit" },
+      // A hybrid: Spine flashes where she casts and where it lands; in flight a ball of fire and a ribbon in code.
+      vfx: { fire: "pyra_cast", hit: "pyra_bolt_hit", code: "pyra_fire_bolt" },
       sfx: { cast: "windup_fire", fire: "fire_bolt", hit: "fire_hit" },
     },
     secondary: {
@@ -72,7 +73,8 @@ export const pyra: Champion = {
         },
       },
       color: "#ff5a1f",
-      vfx: { fire: "pyra_cast_big", loop: "pyra_fireball_loop", hit: "pyra_fireball_hit" },
+      // A hybrid: the Spine flash of the release; the ball gathered in her hand, its flight and its blast in code.
+      vfx: { fire: "pyra_cast_big", code: "pyra_fireball" },
       sfx: { cast: "fire_charge", fire: "fireball", hit: "fire_explosion" },
     },
     mobility: withEx<BlinkAbility>(
@@ -89,13 +91,15 @@ export const pyra: Champion = {
         recovery: 0.15,
         maxRange: 7,
         color: FIRE,
-        vfx: { fire: "pyra_blink_out", hit: "pyra_blink_in" },
+        // A hybrid: Spine flashes where she leaves and lands; in code three ribbons of fire braided along the jump, and the
+        // ring of flames Flash Fire arrives in.
+        vfx: { fire: "pyra_blink_out", hit: "pyra_blink_in", code: "pyra_blink" },
         sfx: { fire: "blink" },
       },
       {
         id: "pyra.blink.ex",
         name: "Flash Fire",
-        description: "The same teleport, and she arrives in a blast: enemies within {2.5 m} take {6 damage} and *Knockback* {3 m} away from her. *Wall slam*: [stun] for {0.6 s} and {+10 damage}.",
+        description: "The same teleport, and she arrives in a blast: enemies within {2.5 m} take {6 damage} and *Knockback* {3 m} away from her.",
         // The mage's own slam, and it costs her the escape: she has to land next to them, on the side away from the wall.
         arrival: { radius: 2.5, onHit: { damage: 6, knockback: { distance: 3, duration: 0.2 } }, cratePush: 10 },
         sfx: { fire: "blink", hit: "nova" },
@@ -105,7 +109,7 @@ export const pyra: Champion = {
       kind: "nova",
       id: "pyra.flameShield",
       name: "Flame Shield",
-      description: "Blasts enemies within {3.4 m} back {3 m} ({6 damage}) and scatters crates; a [shield] of {25} for {2.5 s}. *Wall slam*: [stun] for {0.6 s} and {+10 damage}.",
+      description: "Blasts enemies within {3.4 m} back {3 m} ({6 damage}) and scatters crates; a [shield] of {25} for {2.5 s}.",
       icon: "shield",
       cooldown: 9.5,
       recovery: 0.2,
@@ -115,7 +119,8 @@ export const pyra: Champion = {
       self: [{ id: "shield", duration: 2.5, amount: 25 }],
       cratePush: 14,
       color: FIRE,
-      vfx: { fire: "pyra_nova" },
+      // In code: a ring of low flames rushing out, a shell of heat while the shield holds.
+      vfx: { code: "pyra_flame_shield" },
       sfx: { fire: "nova" },
     },
     e: {
@@ -165,7 +170,7 @@ export const pyra: Champion = {
       cratePush: 11,
       falling: true,
       color: "#ff4a1a",
-      vfx: { mark: "pyra_meteor_warn", hit: "pyra_meteor_sparks" },
+      // Drawn in code from the cast to the smoke (render/vfx/Meteor.ts): its warning and impact are no Spine effects.
       sfx: { cast: "ult_cast", fire: "meteor_fall", hit: "meteor_impact" },
     },
   },

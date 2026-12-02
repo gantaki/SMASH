@@ -195,8 +195,6 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const D = botDifficulty[state.config.players[b.slot]!.difficulty ?? "normal"];
   const profile = getChampion(b.champion).bot;
   const ranged = profile.style === "ranged";
-  // A knockback travels its distance divided by the target's weight (combat.ts, knock).
-  const shoveWeight = getChampion(p.champion).stats.weight;
   // Asleep for a while yet: any blow would wake it. Only a shove into something solid is worth that (WAKE_SLACK).
   const sleeper = statusTime(p, "sleep") > WAKE_SLACK;
   const press = (slot: AbilitySlot, aim: Vec2, ex = false): PlayerInput => {
@@ -501,11 +499,11 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const cone = shoveSlot ? kitAbility(b, shoveSlot) : undefined;
     if (shoveSlot && cone?.kind === "cone" && d < cone.range) {
       // A sleeper next to the bot is no threat: it is only shoved off into something solid.
-      const slams = !!cone.onHit.knockback && wallBehind(state, b, p, cone.onHit.knockback.distance / shoveWeight);
+      const slams = !!cone.onHit.knockback && wallBehind(state, b, p, cone.onHit.knockback.distance);
       if ((slams || !sleeper) && rng.next() < D.dodge * dt * 10) return press(shoveSlot, p);
     } else if (novaSlot) {
       const a = kitAbility(b, novaSlot)!;
-      const reachK = a.kind === "nova" && a.onHit.knockback ? a.onHit.knockback.distance / shoveWeight : 0;
+      const reachK = a.kind === "nova" && a.onHit.knockback ? a.onHit.knockback.distance : 0;
       const slams = reachK > 0 && wallBehind(state, b, p, reachK);
       const rate = slams ? 16 : 8;
       if ((slams || !sleeper) && rng.next() < D.dodge * dt * rate) return press(novaSlot, p);
@@ -766,7 +764,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       // A sleeper is left asleep: only a shove that throws it into something solid is worth waking it for. A heal
       // channel does not touch it.
       const kb = "onHit" in a ? a.onHit.knockback : undefined;
-      const slams = !!kb && (a.kind === "cone" || a.kind === "projectile") && wallBehind(state, b, p, kb.distance / shoveWeight);
+      const slams = !!kb && (a.kind === "cone" || a.kind === "projectile") && wallBehind(state, b, p, kb.distance);
       if (!slams && !(a.kind === "channel" && a.allyTick)) continue;
     }
     switch (a.kind) {
@@ -786,7 +784,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           // at an enemy who will still be there when the wind-up is over.
           const sure = (a.radius + tgt.radius) / Math.sin((a.fan.spreadDeg / 2) * DEG) - 0.6;
           if (!targetIsEnemy || td > sure) break;
-          const shove = a.onHit.knockback ? a.onHit.knockback.distance / shoveWeight : 0;
+          const shove = a.onHit.knockback ? a.onHit.knockback.distance : 0;
           const held = controlled || hasStatus(p, "slow") || td < 2.5;
           const chance = !held ? dt * 0.3 : shove && wallBehind(state, b, p, shove) ? dt * 8 : dt * 2.5;
           if (rng.next() < chance) return press(slot, lead(td));
@@ -795,7 +793,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (targetIsEnemy && clear && d > 3.5 && d < a.range - 0.5 && rng.next() < dt * 1.1 * D.rate) return press(slot, lead(d));
         } else if (a.onHit.knockback && targetIsEnemy && clear && td < a.range - 1) {
           // A shove shot: eagerly at an enemy on top of the bot, or with a wall behind them.
-          const shove = a.onHit.knockback.distance / shoveWeight;
+          const shove = a.onHit.knockback.distance;
           const eager = td < 4 || wallBehind(state, b, p, shove);
           if (rng.next() < dt * (eager ? 6 : 1.2) * D.rate) return press(slot, lead(td));
         } else if ((clear || (!!a.pierce && !!block && (block.kind === "crate" || block.kind === "wood"))) && td < a.range - 1) {
@@ -813,7 +811,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (!targetIsEnemy) break;
         const kb = a.onHit.knockback;
         // A throw over the bot lands behind it: what is solid there is what matters.
-        const shove = kb ? (kb.over !== undefined ? kb.over : kb.distance / shoveWeight) : 0;
+        const shove = kb ? (kb.over !== undefined ? kb.over : kb.distance) : 0;
         const slamChance = kb && (kb.over !== undefined ? wallBehind(state, p, b, shove) : wallBehind(state, b, p, shove)) && rng.next() < dt * 6;
         if (p.cast || slamChance || rng.next() < dt * 1.2 * D.rate) return press(slot, { x: p.x, z: p.z });
         break;
@@ -829,7 +827,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       case "faultLine": {
         // Along the line to the enemy: thrown out to a side. Eagerly when a side has something solid to land in.
         if (!targetIsEnemy || d > a.range - 0.5) break;
-        const side = a.onHit.knockback ? a.onHit.knockback.distance / shoveWeight : 0;
+        const side = a.onHit.knockback ? a.onHit.knockback.distance : 0;
         const slams = side > 0 && (wallBehind(state, { x: p.x + nz, z: p.z - nx }, p, side) || wallBehind(state, { x: p.x - nz, z: p.z + nx }, p, side));
         if (controlled || rng.next() < dt * (slams ? 5 : 0.9) * D.rate) return press(slot, lead(d));
         break;
@@ -847,7 +845,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         // into the wall behind them.
         const kb = a.landing.onHit.knockback;
         if (kb && d > 1.5 && d < a.maxRange) {
-          const shove = kb.distance / shoveWeight;
+          const shove = kb.distance;
           if (wallBehind(state, b, p, shove) && rng.next() < dt * 6 * D.rate) {
             const onto = jump(slot, { x: p.x - nx, z: p.z - nz });
             if (onto) return onto;
@@ -871,7 +869,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
         // It spins up in plain sight, so it lands on an enemy who cannot step aside, or it is a way in: the spin and
         // the roll are guarded, and it covers the ground a walk under fire would not.
         if (!targetIsEnemy || blocked(b, "mobility") || !clear || d < 1.8 || d > a.maxRange + 1) break;
-        const shove = a.onHit.knockback ? a.onHit.knockback.distance / shoveWeight : 0;
+        const shove = a.onHit.knockback ? a.onHit.knockback.distance : 0;
         const lands = controlled || hasStatus(p, "slow");
         const chance = lands && wallBehind(state, b, p, shove) ? dt * 6 : lands ? dt * 1.5 * D.rate : d > 4.5 ? dt * 1.2 * D.rate : 0;
         if (rng.next() < chance) return press(slot, { x: p.x, z: p.z });
@@ -913,7 +911,7 @@ export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
       case "brace": {
         // "Get off me": worth it when the shove at the end has somewhere to send them.
         if (!targetIsEnemy || d > a.radius - 0.4) break;
-        const shove = a.onHit.knockback ? a.onHit.knockback.distance / shoveWeight : 0;
+        const shove = a.onHit.knockback ? a.onHit.knockback.distance : 0;
         const chance = wallBehind(state, b, p, shove) ? dt * 5 : dt * 0.7 * D.rate;
         if (rng.next() < chance) return press(slot, p);
         break;

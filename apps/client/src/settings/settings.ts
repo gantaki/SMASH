@@ -1,5 +1,5 @@
 // The player's settings: what a player may set about how the game runs on their machine. Presentation only: nothing
-// here reaches the sim, and two players in one match may have different settings (ADR 0024).
+// here reaches the sim, and two players in one match may have different settings (ADR 0026).
 //
 // A setting is one row of SETTINGS: its default, its text in the settings panel and, where it has one, the name it
 // answers to in the page's address (`?bloom=1`). The store keeps the values in the browser, lets an address override

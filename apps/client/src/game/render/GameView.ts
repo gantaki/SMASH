@@ -4,9 +4,12 @@
 import * as THREE from "three";
 import { abilityById, arena, getChampion, rules } from "@smash/content";
 import {
+  pointVisibleTo,
+  veiledFrom,
   visibleTo,
   hasStatus,
   championOfSlot,
+  kitAbility,
   teamOfSlot,
   obstaclePenetration,
   arenaShape,
@@ -34,6 +37,8 @@ import { Overlay } from "./Overlay.ts";
 import { Particles } from "./Particles.ts";
 import { RAGDOLL, blowOf, impulseFor, type Blow, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
 import { SpineFx } from "./SpineFx.ts";
+import { codeOn } from "./vfx/codeEffects.ts";
+import { flameNova } from "./vfx/light.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
 import { charactersLoaded, preloadCharacters } from "./characters.ts";
@@ -45,6 +50,7 @@ import { PerfMeter } from "./post/PerfMeter.ts";
 import { World } from "./World.ts";
 import { ZOOM_CAM, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
 import { CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
+import { denialIcon, denialText } from "./denial.ts";
 
 const DEG = Math.PI / 180;
 /** The gameplay camera; how it follows, leans and kicks is `ViewFeel` (feel.ts). */
@@ -199,8 +205,9 @@ export class GameView {
 
     this.latest = state;
     this.world = new World(state, this.particles);
-    this.fog = new Fog(arenaShape(state));
+    this.fog = new Fog(arenaShape(state), this.renderer);
     this.fx = new Fx(this.particles, viewerTeam);
+    this.fx.hidden = this.hidden;
     this.hazards = new Hazards(this.particles);
     this.objectives = new ObjectivesView(viewerTeam);
     scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.fx.group, this.particles.points);
@@ -276,7 +283,9 @@ export class GameView {
     }
     const owner = this.latest.units.find((o) => o.id === u.owner) as ChampionUnit;
     const def = getChampion(owner.champion).companion!;
-    const view = new CompanionView(u, ally, def.flying, this.particles, def.id, def.command.kind === "chase" ? def.command.fuse : undefined);
+    // A companion whose body is a code effect (the Wisp) is drawn in its owner's colours.
+    const body = codeOn(def.vfx?.code, "companion") ? this.palette(owner, this.latest) : undefined;
+    const view = new CompanionView(u, ally, def.flying, this.particles, def.id, def.command.kind === "chase" ? def.command.fuse : undefined, body);
     this.pets.set(u.id, view);
     this.scene.add(view.root);
     return view;
@@ -285,13 +294,13 @@ export class GameView {
   /** Rebuilds every unit's view once the models have loaded, so placeholders give way to them. */
   private swapInModels(): void {
     if (this.disposed) return;
-    for (const views of [this.champs, this.pets] as Map<number, { root: THREE.Object3D }>[]) {
+    for (const views of [this.champs, this.pets] as Map<number, { root: THREE.Object3D; dispose(): void }>[]) {
       // A copy: the rebuilt view goes back into the same map under the same id.
       for (const [id, view] of [...views]) {
         const u = this.latest.units.find((o) => o.id === id);
         if (!u || (u.kind !== "champion" && u.kind !== "companion")) continue;
         // A placeholder's ragdoll keeps its parts in the scene: they go back before the view does.
-        if (view instanceof ChampionView) view.dispose();
+        view.dispose();
         this.scene.remove(view.root);
         views.delete(id);
         if (u.kind === "champion") this.addUnitView(u);
@@ -310,6 +319,7 @@ export class GameView {
     this.resizeObserver.disconnect();
     this.overlay.dispose();
     this.particles.dispose();
+    this.fog.dispose();
     this.scene.traverse((o) => {
       const m = o as THREE.Mesh;
       m.geometry?.dispose?.();
@@ -668,9 +678,13 @@ export class GameView {
   }
 
   /** The fog of war is on (in a fight, not behind the menu or in the kill cam) and hides this champion from the viewer. */
+  /** Whether the fog of war is down: lifted behind the menu, in the kill cam and between rounds. */
+  private fogOn(state: MatchState): boolean {
+    return !this.orbit && !this.shot && (state.phase === "fight" || state.phase === "countdown");
+  }
+
   private unseen(state: MatchState, u: Unit): boolean {
-    const fog = !this.orbit && !this.shot && (state.phase === "fight" || state.phase === "countdown");
-    return fog && u.kind === "champion" && !u.dead && !visibleTo(state, this.viewerTeam, u);
+    return this.fogOn(state) && u.kind === "champion" && !u.dead && !visibleTo(state, this.viewerTeam, u);
   }
 
   /** A veiled champion that is drawn at all (the fog hides it when it is out of sight): see-through for its own side, a shimmer for an enemy close by. */
@@ -784,6 +798,22 @@ export class GameView {
     if (owner?.kind !== "champion") return SPARK;
     const c = this.champs.get(owner.id)?.champion;
     return c ? [rgb(c.particles[0]), rgb(c.particles[1])] : SPARK;
+  }
+
+  /**
+   * The viewer's presses that were refused (pressDenied), from the live fight only: the `denied` sound and the
+   * button's icon beside the champion's bar with the seconds left on it. Not part of handle(), which also replays the
+   * kill cam (whose refusals are history) and, online, the host's snapshots (the guest has its own, predicted).
+   */
+  denied(events: readonly SimEvent[], state: MatchState): void {
+    const me = championOfSlot(state, this.viewerSlot);
+    for (const e of events) {
+      if (e.t !== "pressDenied" || e.unit !== me.id) continue;
+      const a = kitAbility(me, e.slot, e.ex);
+      if (!a) continue;
+      this.sound("denied");
+      this.overlay.deny(me.id, denialIcon(a), denialText(e.reason, e.time));
+    }
   }
 
   handle(events: readonly SimEvent[], state: MatchState): void {
@@ -943,7 +973,10 @@ export class GameView {
             const fdz = flight ? flight.dz : from ? e.z - from.z : 0;
             const fd = Math.hypot(fdx, fdz);
             const hit = flight ? flight.hit : a?.vfx?.hit;
-            const played = fd > 0 && this.spine.play(hit, this.camera, e.x, e.z, fdx / fd, fdz / fd, { scale: coreScale(hit, flight?.size) });
+            // A shot whose blast is a code effect (the Fireball and its shards): a ball of fire that cools, cracks.
+            const blast = codeOn(a?.vfx?.code, "hit");
+            if (blast) fx.fireShots.blast(e.x, e.z, flight?.size ?? (a?.kind === "projectile" ? a.visual.size : 0.4), col);
+            const played = blast || (fd > 0 && this.spine.play(hit, this.camera, e.x, e.z, fdx / fd, fdz / fd, { scale: coreScale(hit, flight?.size) }));
             if (a?.kind === "projectile" && a.visual.shape === "bullet") {
               // A bullet strikes: its own effect, or sparks thrown back off what it hit; never a ball of light. A rifle
               // shot or a slug hits harder.
@@ -1023,8 +1056,8 @@ export class GameView {
         }
         case "kindle": {
           // A shot catches fire crossing its owner's wall.
-          fx.light(e.x, 1, e.z, 0xff7a2b, 25, 0.15);
-          p.emit(e.x, 1, e.z, { n: 10, spd: 2.5, up: 0.6, col: rgb("#ffd27a"), col2: rgb("#c0391b"), life: 0.3, size: 0.32 });
+          fx.light(e.x, 1, e.z, 0xff7a2b, 45, 0.18);
+          fx.firewall.kindle(e.x, e.z);
           break;
         }
         case "companionCharged": {
@@ -1195,14 +1228,23 @@ export class GameView {
           const jz = e.toZ - e.fromZ;
           const jd = Math.hypot(jx, jz) || 1;
           const puff = (x: number, z: number) => p.emit(x, 1, z, { n: 30, spd: 3, up: 0.6, vy: 0.5, col: col[0], col2: col[1], life: 0.45, size: 0.5, drag: 2, jit: 0.7 });
+          // Fog of war: each end is drawn only where the viewer sees it, as the champion would be (a veil hides both);
+          // the braid between them only when both are seen, or it would point into the fog.
+          const seenFrom = !this.fogOn(state) || !u || u.team === this.viewerTeam || (!veiledFrom(state, this.viewerTeam, u) && pointVisibleTo(state, this.viewerTeam, { x: e.fromX, z: e.fromZ }));
+          const seenTo = !u || !this.unseen(state, u);
           // Each end has its own effect: where the champion left, and where it arrives.
-          if (!this.spine.play(a?.vfx?.fire, this.camera, e.fromX, e.fromZ, jx / jd, jz / jd)) {
+          if (seenFrom && !this.spine.play(a?.vfx?.fire, this.camera, e.fromX, e.fromZ, jx / jd, jz / jd)) {
             puff(e.fromX, e.fromZ);
             fx.wave(e.fromX, e.fromZ, 1.2, hex, 0.25);
           }
-          if (!this.spine.play(a?.vfx?.hit, this.camera, e.toX, e.toZ, jx / jd, jz / jd)) {
+          if (seenTo && !this.spine.play(a?.vfx?.hit, this.camera, e.toX, e.toZ, jx / jd, jz / jd)) {
             puff(e.toX, e.toZ);
             fx.wave(e.toX, e.toZ, 1.8, hex, 0.32, true);
+          }
+          // A hybrid: the code effect it names is drawn along the jump, beside the Spine flashes at its ends.
+          if (seenFrom && seenTo && codeOn(a?.vfx?.code, "blink")) {
+            fx.blinkTrail.play(e.fromX, e.fromZ, e.toX, e.toZ, col);
+            fx.light(e.toX, 1.2, e.toZ, hex, 40, 0.25);
           }
           break;
         }
@@ -1216,8 +1258,10 @@ export class GameView {
         case "nova": {
           const a = abilityById(e.abilityId);
           const col = this.palette(unit(e.unit), state);
-          // A blast a blink arrives in has no effect of its own yet: its `fire` is the puff where the blink left from.
-          if (!this.spine.play(a?.kind === "blink" ? undefined : a?.vfx?.fire, this.camera, e.x, e.z, 1, 0)) {
+          // A blast drawn by a code effect: a ring of flames rushing out (Flame Shield, the blast Flash Fire arrives in).
+          if (codeOn(a?.vfx?.code, "nova")) flameNova(fx.kit, e.x, e.z, e.radius, col);
+          // A blast a blink arrives in has no Spine effect of its own: its `fire` is the puff where the blink left from.
+          else if (!this.spine.play(a?.kind === "blink" ? undefined : a?.vfx?.fire, this.camera, e.x, e.z, 1, 0)) {
             fx.wave(e.x, e.z, e.radius, a?.color ?? 0xff7a2b, 0.38, true);
             fx.disc(e.x, e.z, e.radius, a?.color ?? 0xff7a2b, 0.32, 0.5);
             p.emit(e.x, 1, e.z, { n: 50, spd: 8, col: col[0], col2: col[1], life: 0.5, size: 0.52, drag: 3 });

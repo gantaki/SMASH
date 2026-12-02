@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { defaultTuning, getChampion, rules, surfaces, type SurfaceKind, type Tuning } from "@smash/content";
+import { BOT_DIFFICULTIES, defaultTuning, playableChampions, rules, surfaces, type BotDifficulty, type SurfaceKind, type Tuning } from "@smash/content";
 import type { TrainingCommand } from "@smash/sim";
 import type { TrainingStats } from "../game/Game.ts";
 import { DEFAULT_FEEL, type ViewFeel } from "../game/render/feel.ts";
@@ -10,6 +10,9 @@ interface Props {
   /** The range's tuning: the sim's (multipliers and rules) and the camera's. Kept by the app, so it outlives the panel. */
   tuning: Tuning;
   feel: ViewFeel;
+  /** The range's opponent: the dummy (null) or a bot to spar with. Changing it restarts the range. */
+  sparring: { champion: string; difficulty: BotDifficulty } | null;
+  onSparring(next: { champion: string; difficulty: BotDifficulty } | null): void;
   onCommand(cmd: TrainingCommand): void;
   onTuning(t: Partial<Tuning>): void;
   onFeel(f: Partial<ViewFeel>): void;
@@ -46,7 +49,7 @@ const TABS: { id: TabId; label: string; rows: Row[] }[] = [
     id: "move",
     label: "Move",
     rows: [
-      { src: "sim", key: "moveSpeed", label: "Run speed", hint: "Every champion's and companion's run speed.", min: 0.6, max: 1.5, step: 0.02, format: (v, c) => `${(getChampion(c).stats.moveSpeed * v).toFixed(1)} m/s` },
+      { src: "sim", key: "moveSpeed", label: "Run speed", hint: "Every champion's and companion's run speed.", min: 0.6, max: 1.5, step: 0.02, format: (v) => `${(rules.movement.speed * v).toFixed(1)} m/s` },
       { src: "sim", key: "accelTime", label: "Acceleration", hint: "Time to reach full speed from a stand.", min: 0, max: 0.3, step: 0.01, format: ms },
       { src: "sim", key: "decelTime", label: "Deceleration", hint: "Time to stop once the keys are let go.", min: 0, max: 0.3, step: 0.01, format: ms },
       { src: "sim", key: "turnRate", label: "Turn", hint: "How fast the champion turns to the cursor while walking (share of the angle a second).", min: 2, max: 40, step: 1, format: perS },
@@ -60,7 +63,6 @@ const TABS: { id: TabId; label: string; rows: Row[] }[] = [
       { src: "sim", key: "castTime", label: "Wind-up", hint: "Every wind-up, as a share of its time in content.", min: 0, max: 2, step: 0.05, format: pct },
       { src: "sim", key: "cooldown", label: "Cooldown", hint: "Every cooldown, as a share of its time in content.", min: 0, max: 1.5, step: 0.05, format: pct },
       { src: "sim", key: "projectileSpeed", label: "Projectile speed", hint: "Every projectile's speed.", min: 0.4, max: 1.8, step: 0.02, format: pct },
-      { src: "sim", key: "inputBuffer", label: "Input buffer", hint: "How long a press waits for its button (a cooldown, a stun) before it is dropped.", min: 0, max: 0.6, step: 0.01, format: ms },
       { src: "sim", key: "damage", label: "Damage", hint: "All damage dealt, by everyone.", min: 0, max: 3, step: 0.05, format: pct },
       { src: "sim", key: "knockback", label: "Knockback", hint: "The distance of every shove (a charge's carry keeps pace with the charge).", min: 0, max: 3, step: 0.05, format: pct },
       { src: "sim", key: "slamStun", label: "Slam stun", hint: `The stun of a slam into something solid (${rules.slam.stun} s by default).`, min: 0, max: 3, step: 0.05, format: (v) => `${(rules.slam.stun * v).toFixed(2)} s` },
@@ -96,7 +98,7 @@ const TABS: { id: TabId; label: string; rows: Row[] }[] = [
       { src: "view", key: "deathSlow", label: "Slow to", hint: "How fast the game runs after the freeze: 100% is no slow motion.", min: 0.05, max: 1, step: 0.05, format: pct },
       { src: "view", key: "deathSlowHold", label: "Hold", hint: "How long it stays that slow.", min: 0, max: 1.5, step: 0.05, format: ms },
       { src: "view", key: "deathSlowReturn", label: "Ease back", hint: "How long it takes to get back to full speed.", min: 0, max: 1.5, step: 0.05, format: ms },
-      { action: "killDummy", label: "Kill the dummy", hint: "Strike the dummy down on the spot, to see the death again" },
+      { action: "killDummy", label: "Kill the opponent", hint: "Strike the opponent (the dummy or the sparring bot) down on the spot, to see the death again" },
     ],
   },
 ];
@@ -158,7 +160,7 @@ const saveLayout = (layout: { tab: TabId; folded: boolean }) => {
 const SAME = 1e-9;
 
 /** Practice range: dummy and arena commands, and live tuning of the sim and the camera by category. */
-export function TrainingPanel({ champion, stats, tuning, feel, onCommand, onTuning, onFeel }: Props) {
+export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparring, onCommand, onTuning, onFeel }: Props) {
   const [layout, setLayout] = useState(loadLayout);
   const [copied, setCopied] = useState(false);
   useEffect(() => saveLayout(layout), [layout]);
@@ -260,13 +262,15 @@ export function TrainingPanel({ champion, stats, tuning, feel, onCommand, onTuni
     <aside className={`training${layout.folded ? " folded" : ""}`}>
       <header className="tp-head">
         <h3>Range</h3>
-        <div className="tp-stats" title="Damage per second to the dummy, the last hit, and the total">
+        <div className="tp-stats" title="Damage per second to the opponent, the last hit, the total, and the damage you have taken">
           <b>{stats.dps.toFixed(1)}</b>
           <span>dps</span>
           <b>{Math.round(stats.lastHit)}</b>
           <span>last</span>
           <b>{Math.round(stats.total)}</b>
           <span>total</span>
+          <b className="tp-taken">{Math.round(stats.taken)}</b>
+          <span>taken</span>
         </div>
         <button
           className="tp-fold"
@@ -281,11 +285,45 @@ export function TrainingPanel({ champion, stats, tuning, feel, onCommand, onTuni
         <>
           <div className="tp-cmds">
             {COMMANDS.map((c) => (
-              <button key={c.key} title={c.hint} aria-pressed={c.on ? c.on(stats) : undefined} onClick={(e) => (onCommand({ t: c.cmd } as TrainingCommand), blur(e))}>
+              <button
+                key={c.key}
+                title={c.hint}
+                // Only the dummy strafes: a sparring bot walks where it likes.
+                disabled={c.cmd === "toggleDummyMove" && !!sparring}
+                aria-pressed={c.on ? c.on(stats) : undefined}
+                onClick={(e) => (onCommand({ t: c.cmd } as TrainingCommand), blur(e))}
+              >
                 <kbd>{c.key}</kbd>
                 {c.label}
               </button>
             ))}
+          </div>
+          <div className="tp-foe" title="Who stands across: the dummy, or a bot that fights back (the range restarts)">
+            <span className="tp-label">Opponent</span>
+            <select
+              value={sparring?.champion ?? ""}
+              onChange={(e) => {
+                const id = e.currentTarget.value;
+                onSparring(id ? { champion: id, difficulty: sparring?.difficulty ?? "normal" } : null);
+                e.currentTarget.blur();
+              }}
+            >
+              <option value="">Dummy</option>
+              {playableChampions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} (bot)
+                </option>
+              ))}
+            </select>
+            {sparring && (
+              <div className="tp-seg">
+                {BOT_DIFFICULTIES.map((d) => (
+                  <button key={d} aria-pressed={sparring.difficulty === d} onClick={(e) => (d !== sparring.difficulty && onSparring({ ...sparring, difficulty: d }), blur(e))}>
+                    {d[0]!.toUpperCase() + d.slice(1)}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <nav className="tp-tabs" role="tablist">
             {[...TABS, ...(stats.lab ? [{ id: "lab" as const, label: "Lab" }] : [])].map((t) => (

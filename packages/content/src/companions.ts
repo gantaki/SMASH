@@ -38,7 +38,8 @@ export const wisp: CompanionDef = {
   },
   color: "#ff8a3a",
   // Its sparks are small Fire Bolts.
-  vfx: { shot: "pyra_bolt_loop", shotHit: "pyra_bolt_hit" },
+  // Its body and its sparks in flight in code; where a spark lands, the Fire Bolt's Spine hit.
+  vfx: { shotHit: "pyra_bolt_hit", code: "pyra_wisp" },
 };
 
 export const hound: CompanionDef = {
@@ -174,7 +175,7 @@ export const hoglet: CompanionDef = {
     kind: "post",
     maxRange: 9,
     coverTime: 5,
-    launch: { distance: 8, speed: 24, onHit: { damage: 14, knockback: { distance: 3.5, duration: 0.25, slamStun: 1 }, barbs: 1 } },
+    launch: { distance: 8, speed: 24, onHit: { damage: 14, knockback: { distance: 3.5, duration: 0.25 }, barbs: 1 } },
   },
   spiked: true,
   color: "#c9b48a",

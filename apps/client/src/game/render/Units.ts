@@ -13,6 +13,8 @@ import type { Particles } from "./Particles.ts";
 import { BoneRagdoll, humanoidBones } from "./BoneRagdoll.ts";
 import { Ragdoll, collapse, type DeadBody, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
 import { installShedMask, type ShedMask } from "./quillShed.ts";
+import { codeOn } from "./vfx/codeEffects.ts";
+import { WispBody } from "./vfx/Wisp.ts";
 
 export interface Pose {
   x: number;
@@ -763,7 +765,11 @@ export class ChampionView {
   /** Height of the body above the ground this frame (leaps); the overlay uses it for the health bar. */
   height = 0;
 
+  /** Its kit draws its own shield in code (vfx/FlameShield.ts). */
+  private readonly shieldDrawn: boolean;
+
   constructor(u: ChampionUnit, ally: boolean, private readonly particles: Particles) {
+    this.shieldDrawn = Object.values(getChampion(u.champion).abilities).some((a) => codeOn(a.vfx?.code, "shield"));
     this.champion = getChampion(u.champion);
     this.pcol = [rgb(this.champion.particles[0]), rgb(this.champion.particles[1])];
     const team = ally ? ALLY : FOE;
@@ -1119,7 +1125,9 @@ export class ChampionView {
 
     const countering = hasStatus(u, "counter");
     const invulnerable = !!u.brace || hasStatus(u, "invulnerable");
-    const guarded = (statusStrength(u, "shield") > 0 || statusStrength(u, "guard") > 0 || countering || invulnerable) && !u.dead;
+    // A shield its own code effect draws (Flame Shield's shell of heat) gets no bubble on top.
+    const shielded = statusStrength(u, "shield") > 0 && !this.shieldDrawn;
+    const guarded = (shielded || statusStrength(u, "guard") > 0 || countering || invulnerable) && !u.dead;
     this.bubble.visible = guarded;
     if (guarded) {
       this.bubble.material.opacity = ((invulnerable ? 0.42 : countering ? 0.26 : 0.15) + 0.08 * Math.sin(time * 11)) * VEIL_OPACITY[this.veilLook];
@@ -1231,6 +1239,8 @@ export class CompanionView {
   private lightDisc?: THREE.Mesh;
   private lightRing?: THREE.Mesh;
   private readonly wings: THREE.Object3D[] = [];
+  /** The Wisp's body, drawn by its code effect. */
+  private wisp?: WispBody;
 
   /** `kind` is the companion's id in content: it picks the model. */
   constructor(
@@ -1241,6 +1251,8 @@ export class CompanionView {
     private readonly kind = "",
     /** A mine's fuse in seconds (the `chase` command's): its light blinks faster as it runs down. */
     private readonly fuse = 1,
+    /** Colours for a body drawn by a code effect (the Wisp, vfx/Wisp.ts), in place of a model. */
+    codeBody?: [RGB, RGB],
   ) {
     this.flying = flying;
     this.seed = c.team * 1.7;
@@ -1414,6 +1426,11 @@ export class CompanionView {
       this.halo.scale.setScalar(0.68);
       this.halo.position.y = 0.55;
       body.add(this.halo);
+    } else if (flying && codeBody) {
+      this.wisp = new WispBody(codeBody);
+      body.add(this.wisp.group);
+      root.add(this.wisp.trail);
+      body.position.y = 1.8;
     } else if (flying) {
       const core = new THREE.Mesh(G.sphere, basic(0xffe6a8));
       core.scale.setScalar(0.2);
@@ -1500,6 +1517,11 @@ export class CompanionView {
     collectToon(this.body, this.mats);
     this.animator = new Animator(got.model, got.clips, setup.gait);
     return true;
+  }
+
+  /** Frees what this view made for itself (the Wisp's shaders); its shared models stay. */
+  dispose(): void {
+    this.wisp?.dispose();
   }
 
   update(c: CompanionUnit, pose: Pose, time: number, dt: number): void {
@@ -1665,6 +1687,11 @@ export class CompanionView {
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
         this.flashOn = this.flashT > 0;
       }
+      return;
+    }
+    if (this.wisp) {
+      this.body.position.y = 1.8 + Math.sin(time * 3 + this.seed) * 0.12;
+      this.wisp.update(new THREE.Vector3(pose.x, this.body.position.y, pose.z), c.charged, time, dt, this.particles);
       return;
     }
     if (this.flying) {

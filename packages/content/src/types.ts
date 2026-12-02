@@ -142,6 +142,11 @@ export interface AbilitySfx {
  * - `tick`, `end`: a channel: on every tick, and when it stops.
  */
 export interface AbilityVfx {
+  /**
+   * A code effect drawn for this ability (apps/client/src/game/render/vfx/codeEffects.ts), beside its Spine ids or
+   * alone: the effect knows which hooks it is drawn on (docs/VFX_GUIDE.md, ADR 0022).
+   */
+  code?: string;
   cast?: string;
   fire?: string;
   hit?: string;
@@ -157,6 +162,8 @@ export interface AbilityVfx {
  * shoots, the loop held on its shot and where the shot lands.
  */
 export interface CompanionVfx {
+  /** A code effect drawn for the companion (its body, its shots): apps/client/src/game/render/vfx/codeEffects.ts. */
+  code?: string;
   attack?: string;
   command?: string;
   shot?: string;
@@ -760,10 +767,6 @@ export interface CompanionDef {
 }
 
 /**
- * The core numbers that define a champion's body. Everything else about a champion is its abilities.
- * Keep this list short: a new stat must be read by the sim and be visible to players.
- */
-/**
  * Quills a champion leaves stuck in its enemies (OnHit.barbs, status `quills`): up to `maxStacks`, each hit refreshing
  * them to `duration`. A slam that champion causes (its shove, its companion's, its crate's) drives them all in: per stack
  * `slamDamage` more damage and `slamStun` more seconds of stun.
@@ -775,15 +778,16 @@ export interface BarbsSpec {
   slamStun: number;
 }
 
+/**
+ * The core numbers that define a champion's body. Everything else about a champion is its abilities.
+ * Keep this list short: a new stat must be read by the sim and be visible to players. Speed and weight are not stats:
+ * every champion runs at rules.movement.speed and is shoved the distance on the ability (ADR 0022).
+ */
 export interface ChampionStats {
   /** Health pool. Reference: squishy 170, average 195, tank 220. */
   hp: number;
-  /** Top speed in m/s. Playtested: about 6 feels right; 5.5 for the slowest champions, 6.5 for the fastest. The arena is 36 m across. */
-  moveSpeed: number;
   /** Collision and hit radius in meters. */
   radius: number;
-  /** Knockback distances are divided by this. 1 = normal, above 1 = heavy. Reference: light 0.9, heavy 1.2. */
-  weight: number;
 }
 
 /** How a bot plays the champion. Ability usage is decided per ability kind in packages/sim/src/bot.ts. */
@@ -964,7 +968,7 @@ export type ShardKind = "health" | "energy";
 export type LabConfig = LayoutConfig;
 
 /**
- * The outline of the arena wall (ADR 0018, ADR 0023). A circle; a regular polygon with a flat side facing +z: its
+ * The outline of the arena wall (ADR 0018, ADR 0025). A circle; a regular polygon with a flat side facing +z: its
  * sides face 0°, 360°/sides, … (0 = +z, 90 = +x), each `apothem` meters from the centre; or a rectangle about the
  * centre, `halfWidth` along x and `halfDepth` along z.
  */
@@ -1028,6 +1032,11 @@ export interface SuddenDeathConfig {
 }
 
 export interface MovementConfig {
+  /**
+   * Every champion's top speed, m/s: one for the whole roster (ADR 0022), so mobility is a kit's buttons, not a stat.
+   * The arena is 36 m across.
+   */
+  speed: number;
   /** Seconds to reach top speed from standstill. 0 = instant. */
   accelTime: number;
   /** Seconds to stop from top speed. 0 = instant. */
@@ -1043,9 +1052,14 @@ export interface MatchRules {
   roundsToWin: number;
   countdown: number;
   roundEndDelay: number;
-  inputBuffer: number;
   /** Cancelling your own wind-up or channel (C). The cooldown is on the cancel itself. */
   cancelCast: { cooldown: number };
+  /**
+   * Seconds of cooldown a press may still meet and be kept for: it fires the moment the button is ready instead of
+   * being refused. A few ticks, not a buffer (ADR 0023): it absorbs the skew between an online guest's prediction
+   * and the host, and a press made a frame early. More cooldown than this left: refused at once, and shown.
+   */
+  pressGrace: number;
   movement: MovementConfig;
   /**
    * `commandCost` is what a companion command costs: one part of the bar (max / commandCost parts are drawn on it).
@@ -1085,8 +1099,8 @@ export interface MatchRules {
    */
   slam: { stun: number; damage: number; structureDamage: number; crateImpulse: number };
   /**
-   * How far forced movement carries a unit beyond what its weight says: every stack of `light` (OnHit.light) takes
-   * `lightPerStack` off its weight, and what changes `displacement` (`adrift`) multiplies on top; together never more
+   * How much further than its distance forced movement carries a unit: every stack of `light` (OnHit.light) adds
+   * `lightPerStack` of the distance, and what changes `displacement` (`adrift`) multiplies on top; together never more
    * than `cap` times the distance. It applies to shoves, tugs and drags, not to a charge that carries.
    */
   displacement: { lightPerStack: number; cap: number };
@@ -1190,8 +1204,6 @@ export interface Tuning {
   /** How fast a champion turns to the cursor, walking and winding up (rules.movement), per second. */
   turnRate: number;
   castTurnRate: number;
-  /** Seconds a press waits for its button (rules.inputBuffer). */
-  inputBuffer: number;
   /** Multiplies all damage dealt. */
   damage: number;
   /** Multiplies the distance of every shove (not a charge's carry, which keeps pace with the charge). */
@@ -1227,6 +1239,8 @@ export interface TrainingConfig {
     regenDelay: number;
     /** Strafing dummy: seconds between direction changes. */
     strafeInterval: number;
+    /** Strafing dummy: its walking speed, m/s (slower than a champion, so it can be learned on). */
+    strafeSpeed: number;
     spawn: Vec2Data;
   };
 }
