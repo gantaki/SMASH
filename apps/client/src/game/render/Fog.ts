@@ -39,6 +39,7 @@ uniform vec3 uCircles[${MAX_CIRCLES}];
 uniform int uCircleCount;
 uniform float uOpacity;
 uniform vec3 uColor;
+uniform float uBlur;
 varying vec2 vPos;
 
 bool cut(vec2 a, vec2 b) {
@@ -76,10 +77,22 @@ float dark(vec2 p) {
 }
 
 void main() {
-  // Four taps inside the pixel: a soft edge on the shadow.
-  vec2 dx = dFdx(vPos) * 0.3;
-  vec2 dy = dFdy(vPos) * 0.3;
-  float k = (dark(vPos + dx + dy) + dark(vPos - dx + dy) + dark(vPos + dx - dy) + dark(vPos - dx - dy)) * 0.25;
+  float k;
+  if (uBlur > 0.0) {
+    // Taps on a golden-angle spiral over a disc uBlur meters wide: the shadow's edge fades over that width.
+    k = 0.0;
+    for (int i = 0; i < 24; i++) {
+      float a = float(i) * 2.39996;
+      float r = sqrt((float(i) + 0.5) / 24.0) * uBlur;
+      k += dark(vPos + r * vec2(cos(a), sin(a)));
+    }
+    k = smoothstep(0.0, 1.0, k / 24.0);
+  } else {
+    // Four taps inside the pixel: a soft edge on the shadow.
+    vec2 dx = dFdx(vPos) * 0.3;
+    vec2 dy = dFdy(vPos) * 0.3;
+    k = (dark(vPos + dx + dy) + dark(vPos - dx + dy) + dark(vPos + dx - dy) + dark(vPos - dx - dy)) * 0.25;
+  }
   if (k <= 0.0) discard;
   gl_FragColor = vec4(uColor, k * uOpacity);
 }`;
@@ -99,6 +112,8 @@ export class Fog {
   private readonly circles = Array.from({ length: MAX_CIRCLES }, () => new THREE.Vector3());
   private readonly ghosts: Ghost[] = [];
   private level = 0;
+  /** Preview knob (dev): how dark the fog is at full strength. */
+  opacity = FOG_OPACITY;
 
   /** `shape`: the arena wall's outline, which the sheet of fog covers. */
   constructor(shape: ArenaShape) {
@@ -117,6 +132,7 @@ export class Fog {
         uCircleCount: { value: 0 },
         uOpacity: { value: 0 },
         uColor: { value: new THREE.Color(0x04060b) },
+        uBlur: { value: 0 },
       },
     });
     // A circle's sheet is the unit circle; a polygon's has its corners where the wall's are (CircleGeometry starts at
@@ -146,7 +162,7 @@ export class Fog {
     this.level = Math.max(0, Math.min(1, this.level + (on ? 1 : -1) * dt * FOG_FADE));
     this.sheet.visible = this.level > 0;
     const u = this.mat.uniforms;
-    u.uOpacity!.value = this.level * FOG_OPACITY;
+    u.uOpacity!.value = this.level * this.opacity;
     if (on) {
       const n = Math.min(eyes.length, MAX_EYES);
       for (let i = 0; i < n; i++) {

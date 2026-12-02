@@ -6,6 +6,7 @@ import * as THREE from "three";
 import { rules, type ShardKind } from "@smash/content";
 import { centerHold, daisRadius, type MatchState } from "@smash/sim";
 import { ALLY, FOE, G, basic, canvasTexture, discard } from "./gfx.ts";
+import { ShardOrb, haloTexture, type OrbStyle } from "./ShardOrb.ts";
 
 const IDLE = 0xe8c98a;
 const CONTESTED = 0xfff2d6;
@@ -77,11 +78,17 @@ interface ShardView {
   orb: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   glow: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   mark: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  ball: ShardOrb | null;
   /** 0 = away, 1 = out: eased, so a shard grows in and shrinks out instead of popping. */
   shown: number;
 }
 
 export class ObjectivesView {
+  /** Preview knobs (dev): how a shard is drawn, the ball's diameter and its height over the floor, meters. */
+  static style: "decal" | OrbStyle = "decal";
+  static ballSize = 0.5;
+  static ballHeight = 0.8;
+  private builtStyle = "";
   readonly group = new THREE.Group();
   private readonly edge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly wash: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
@@ -102,7 +109,12 @@ export class ObjectivesView {
   }
 
   private buildShards(state: MatchState): void {
-    for (const v of this.shards) discard(this.group, v.group);
+    for (const v of this.shards) {
+      v.ball?.dispose();
+      discard(this.group, v.group);
+    }
+    const style = ObjectivesView.style;
+    this.builtStyle = `${style}|${ObjectivesView.ballSize}`;
     this.shards = state.shards.map((s) => {
       const look = SHARD[s.kind];
       const group = new THREE.Group();
@@ -118,8 +130,18 @@ export class ObjectivesView {
       mark.scale.setScalar(rules.shards.radius);
       mark.position.y = RING_LIFT;
       group.add(mark, glow, orb);
+      let ball: ShardOrb | null = null;
+      if (style !== "decal") {
+        orb.visible = false;
+        // A soft pool of the ball's light on the floor in place of the flat disc.
+        glow.material.map = haloTexture(`#${look.glow.toString(16).padStart(6, "0")}`);
+        glow.material.color.set(0xffffff);
+        glow.material.needsUpdate = true;
+        ball = new ShardOrb(s.kind, style, ObjectivesView.ballSize / 2);
+        group.add(ball.group);
+      }
       this.group.add(group);
-      return { id: s.id, group, orb, glow, mark, shown: s.alive ? 1 : 0 };
+      return { id: s.id, group, orb, glow, mark, ball, shown: s.alive ? 1 : 0 };
     });
   }
 
@@ -150,18 +172,21 @@ export class ObjectivesView {
     }
 
     // ---------- shards ----------
-    if (this.shards.length !== state.shards.length || this.shards.some((v, i) => v.id !== state.shards[i]!.id)) this.buildShards(state);
+    if (this.shards.length !== state.shards.length || this.shards.some((v, i) => v.id !== state.shards[i]!.id) || this.builtStyle !== `${ObjectivesView.style}|${ObjectivesView.ballSize}`) this.buildShards(state);
     this.shards.forEach((v, i) => {
       const s = state.shards[i]!;
       v.shown += ((s.alive ? 1 : 0) - v.shown) * (1 - Math.exp(-dt * 12));
       const out = v.shown;
-      v.orb.visible = v.glow.visible = out > 0.02;
+      v.orb.visible = !v.ball && out > 0.02;
+      v.glow.visible = out > 0.02;
       const bob = Math.sin(time * 2.4 + i * 1.7);
+      v.ball?.update(time, out, ObjectivesView.ballHeight + 0.06 * Math.sin(time * 1.6 + i * 1.7), bob);
       // A slow breath, so that it reads as something to take and not as a mark on the floor.
       v.orb.scale.setScalar((ORB_SIZE / 2) * out * (1 + 0.06 * bob));
-      v.glow.scale.setScalar(rules.shards.radius * (1.1 + 0.12 * bob) * out);
-      v.glow.material.opacity = 0.26 + 0.08 * bob;
-      v.mark.material.opacity = 0.14 + 0.3 * out;
+      const pool = v.ball ? 1.6 : 1.1;
+      v.glow.scale.setScalar(rules.shards.radius * (pool + 0.12 * bob) * out);
+      v.glow.material.opacity = v.ball ? 0.55 + 0.1 * bob : 0.26 + 0.08 * bob;
+      v.mark.material.opacity = v.ball ? 0.1 + 0.18 * out : 0.14 + 0.3 * out;
     });
   }
 }
