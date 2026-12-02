@@ -1254,11 +1254,8 @@ export class GameView {
           break;
         case "companionCover":
           // Curled up at its post.
-          if (this.rollsInCode(unit(e.unit), state)) fx.boulder.cover(e.x, e.z, this.palette(unit(e.unit), state), this.hexOf(unit(e.unit), state, 0x8fc46b));
-          else {
-            fx.wave(e.x, e.z, 1.2, 0xf4f0dc, 0.3, true);
-            p.emit(e.x, 0.4, e.z, { n: 14, spd: 2.5, up: 0.5, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.4, jit: 0.4 });
-          }
+          fx.wave(e.x, e.z, 1.2, 0xf4f0dc, 0.3, true);
+          p.emit(e.x, 0.4, e.z, { n: 14, spd: 2.5, up: 0.5, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.4, jit: 0.4 });
           this.sound("crate_bump", e.x, e.z, 0.6);
           break;
         case "companionPush": {

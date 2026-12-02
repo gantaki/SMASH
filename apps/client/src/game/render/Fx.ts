@@ -895,7 +895,9 @@ export class Fx {
 
     // A companion's roll drawn in code (the Boulder's): the scrape it presses, dust and motes.
     seen.clear();
+    const resting = new Set<number>();
     for (const c of state.units) {
+      if (c.kind === "companion" && !c.dead && c.mode === "cover") resting.add(c.id);
       if (c.kind !== "companion" || c.dead || c.mode !== "roll" || this.hidden.has(c.id)) continue;
       const owner = state.units.find((u) => u.id === c.owner);
       const def = owner?.kind === "champion" ? getChampion(owner.champion).companion : undefined;
@@ -905,7 +907,7 @@ export class Fx {
       const pal = this.paletteOf(state, c.owner, def?.color ?? "#8fc46b");
       this.boulder.hold(c.id, p.x, p.z, c.vx, c.vz, pal.col, pal.hex, dt);
     }
-    this.boulder.retain(seen);
+    this.boulder.retain(seen, resting);
 
     // Bristling: the guarded side, turning with the champion and thinning out as the stance runs down.
     seen.clear();

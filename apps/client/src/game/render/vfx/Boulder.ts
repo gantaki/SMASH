@@ -18,6 +18,11 @@ interface Hold {
   x0: number;
   z0: number;
   yaw: number;
+  /** Where it was last drawn, in whose colours: a roll that ends in cover thuds down there. */
+  x: number;
+  z: number;
+  col: [RGB, RGB];
+  hex: THREE.ColorRepresentation;
 }
 
 export class Boulder {
@@ -47,8 +52,10 @@ export class Boulder {
       track.position.set(x, 0.03, z);
       track.rotation.y = yaw;
       this.kit.group.add(track);
-      this.holds.set(id, (h = { track, x0: x, z0: z, yaw }));
+      this.holds.set(id, (h = { track, x0: x, z0: z, yaw, x, z, col, hex }));
     }
+    h.x = x;
+    h.z = z;
     h.track.material.uniforms.uK!.value = Math.hypot(x - h.x0, z - h.z0) / PATH;
     if (dt > 0) {
       const dx = vx / sp;
@@ -74,12 +81,16 @@ export class Boulder {
     chips(this.kit, x, 0.2, z, 6, chipMaterial(), { r: 0.6, speed: [1, 2], up: [2, 3.5], size: [0.05, 0.1] });
   }
 
-  /** The companions still rolling (by id); the scrapes of the others fade. */
-  retain(alive: Set<number>): void {
+  /**
+   * The companions still rolling (by id); the scrapes of the others fade, and those that stopped to lie as cover
+   * (`resting`; the sim has no event for it) curl up with a thud.
+   */
+  retain(alive: Set<number>, resting: Set<number>): void {
     for (const [id, h] of this.holds) {
       if (alive.has(id)) continue;
       this.holds.delete(id);
       this.fadeTrack(h);
+      if (resting.has(id)) this.cover(h.x, h.z, h.col, h.hex);
     }
   }
 

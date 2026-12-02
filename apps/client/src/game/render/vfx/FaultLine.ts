@@ -49,7 +49,7 @@ export class FaultLine {
     kit.fade(crack, mats(crack), CRACK_TIME, (k) => {
       const t = k * CRACK_TIME;
       const u = crack.material.uniforms;
-      u.uK!.value = Math.min(1, 1 - (1 - t / RUN) ** 2);
+      u.uK!.value = 1 - (1 - Math.min(1, t / RUN)) ** 2;
       u.uCool!.value = Math.min(1, Math.max(0, (t - RUN) / 0.7));
       u.uA!.value = k < 0.75 ? 1 : 1 - (k - 0.75) / 0.25;
     });
@@ -91,7 +91,7 @@ export class FaultLine {
     }
     h.t += dt;
     const u = h.mesh.material.uniforms;
-    u.uK!.value = Math.min(1, 1 - (1 - h.t / FURROW.open) ** 2);
+    u.uK!.value = 1 - (1 - Math.min(1, h.t / FURROW.open)) ** 2;
     u.uTime!.value = this.kit.time;
     if (dt > 0 && Math.random() < 0.3) {
       const k = rand(0.06, 0.94);

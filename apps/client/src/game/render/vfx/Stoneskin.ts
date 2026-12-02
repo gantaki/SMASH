@@ -9,13 +9,13 @@ import { dustRing, earthPalette, earthRing, fling, mats, runeRing, split, stoneB
 
 const SLABS = 7;
 /** The slabs stand this far out from his middle (m) and come up over this many seconds. */
-const SLAB_R = 0.95;
+const SLAB_R = 1.15;
 const SLAB_RISE = 0.15;
 const SLAB = stoneBox(0.62, 1.5, 0.24);
 /** The runes' radius (m) and how many. */
 const RUNES = { r: 1.35, n: 9 };
 /** The glow in the slabs' cracks: at rest, how much it gains as the second runs. */
-const GLOW = { base: 0.3, gain: 0.7 };
+const GLOW = { base: 0.2, gain: 0.45 };
 
 interface Hold {
   slabs: THREE.InstancedMesh;
@@ -87,7 +87,7 @@ export class Stoneskin {
     const kit = this.kit;
     const h = this.holds.get(id);
     const ang = h?.ang ?? Array.from({ length: SLABS }, (_, i) => (i / SLABS) * TAU);
-    const items: FlingItem[] = ang.map((a) => ({ p: new THREE.Vector3(x + Math.cos(a) * 0.85, 0.75, z + Math.sin(a) * 0.85), v: new THREE.Vector3(Math.cos(a) * rand(6, 8), rand(3.5, 5), Math.sin(a) * rand(6, 8)), s: new THREE.Vector3(1, 0.95, 1), life: rand(0.75, 0.95), floor: 0.12 }));
+    const items: FlingItem[] = ang.map((a) => ({ p: new THREE.Vector3(x + Math.cos(a) * SLAB_R, 0.75, z + Math.sin(a) * SLAB_R), v: new THREE.Vector3(Math.cos(a) * rand(6, 8), rand(3.5, 5), Math.sin(a) * rand(6, 8)), s: new THREE.Vector3(1, 0.95, 1), life: rand(0.75, 0.95), floor: 0.12 }));
     const mat = this.slabMat(hex);
     mat.emissiveIntensity = GLOW.base + GLOW.gain;
     fling(kit, items, SLAB, mat);
