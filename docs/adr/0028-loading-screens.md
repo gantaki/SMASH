@@ -42,7 +42,7 @@ audio engine only made its context on the first click.
    models. It shows up to `LOADING_MAX_S` (15 s, from 5 s), long enough for the models on an ordinary line. When the
    browser still holds the sound back once it is done, it waits for a click or a key ("Click to start"): that click is
    what lets the music play, and the menu opens with it playing. A click during the loading starts the music at once.
-   No wait when the player has turned the sound or the music off.
+   No wait when the player has turned the music off (the sound switch leaves the music playing).
 
 ## Consequences
 

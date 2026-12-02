@@ -66,7 +66,7 @@ export function SettingsPanel({ onClose }: { onClose(): void }) {
             </ul>
           </section>
         ))}
-        <p className="settings-note">Kept in this browser. They change only how the game looks on this machine, never the fight.</p>
+        <p className="settings-note">Kept in this browser. They change only how the game looks and sounds on this machine, never the fight.</p>
       </div>
     </div>
   );

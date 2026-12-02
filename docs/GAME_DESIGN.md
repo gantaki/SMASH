@@ -100,7 +100,8 @@ Rules in `packages/sim/src/objectives.ts`, scenarios in `objectives.test.ts`, th
 | Shift + a button | That button's **EX version**, where it has one (costs 25 energy; "EX abilities" below) |
 | C | Cancel your own wind-up or channel; drops a bristle stance |
 | Esc / P | Pause (local) / menu |
-| M | Mute |
+| M | Sound on/off (effects, cues, voices; not the music) |
+| N | Music on/off |
 | Enter | Text chat (to everyone); Shift+Enter opens it to your team only, Tab switches the channel, Esc closes |
 | 1–6 | Training range commands |
 

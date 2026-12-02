@@ -43,10 +43,10 @@ export function loadingDone(elapsedS: number, loaded: number, total: number): bo
 /**
  * Whether the screen must wait for a click or a key before it goes: browsers hold sound back until the player has
  * done something on the page, and the menu's music is to be playing when the menu shows. Not when the browser lets
- * the page play sound already, nor when the player has turned the sound or the music off.
+ * the page play sound already, nor when the player has turned the music off (the sound switch leaves the music be).
  */
-export function loadingNeedsGesture(audible: boolean, muted: boolean, musicOn: boolean): boolean {
-  return !audible && !muted && musicOn;
+export function loadingNeedsGesture(audible: boolean, musicOn: boolean): boolean {
+  return !audible && musicOn;
 }
 
 /**

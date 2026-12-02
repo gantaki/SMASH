@@ -39,7 +39,7 @@ export function LoadingScreen({ champion, audio, onDone }: { champion: string; a
   const W = LOADING_WEIGHT;
   const total = images.length * W.image + LOADING_FONTS.length * W.font + W.music + W.sounds + W.models;
   const ready = loadingDone(elapsed, loaded, total);
-  const gate = ready && !gestured && loadingNeedsGesture(audible, audio.muted, audio.musicEnabled);
+  const gate = ready && !gestured && loadingNeedsGesture(audible, audio.musicEnabled);
   const done = ready && !gate;
 
   useEffect(() => {
