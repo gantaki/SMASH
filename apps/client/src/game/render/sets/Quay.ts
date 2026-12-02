@@ -20,17 +20,12 @@ import { canvasTexture } from "../gfx.ts";
 import { StaticSet, weld } from "../kit/StaticSet.ts";
 import { atlasRect, box, floorQuad, mirrored, pyramid, roofSlopes, type UvRect } from "../kit/lowpoly.ts";
 import { ENV_INK, addInk, inkMaterial, paintToon, toon } from "../toon.ts";
-import { Water } from "../Water.ts";
+import { Water, waterLevel } from "../Water.ts";
 import { addHouse, addRoofHouse, addTree, type FrontRelief, type HouseMaterials } from "./houses.ts";
 import { addGuardian } from "./statues.ts";
 
 /** How far the town goes on past each end of the arena and past its sides: further than the camera ever sees. */
 const BEYOND = 24;
-/**
- * Whoever wades stands on the canal's bed (the canal's `depth` under the quay) with the water this far up the leg; the
- * water's surface lies the difference under the quay, well under the paving so the two never fight for one plane.
- */
-const KNEE = 0.45;
 /** A pattern drawn in meters: one repeat of the cobbles, the masonry. */
 const COBBLE_TILE = 4;
 const MASONRY_TILE = 2.4;
@@ -129,7 +124,8 @@ export class QuayScene implements Ground {
     /** The street side of a gate's wall: where the canals end. */
     const GI = G - T;
     const bed = surfaces.canal.depth ?? 0.8;
-    const waterLevel = -(bed - KNEE);
+    // Whoever wades stands on the bed with the water up to the knee: its surface lies well under the paving (Water.ts).
+    const level = waterLevel(bed);
     const bank = bed + 0.2;
     const far = L + BEYOND;
 
@@ -311,7 +307,7 @@ export class QuayScene implements Ground {
     let hx = -GI;
     row.forEach((h, i) => {
       // The fronts do not stand in one line: each house a little further back than the wall.
-      house(i, hx + (h.width * fit) / 2, -W - h.back, h.width * fit, h.eaves, h.gable, waterLevel - 0.3);
+      house(i, hx + (h.width * fit) / 2, -W - h.back, h.width * fit, h.eaves, h.gable, level - 0.3);
       hx += h.width * fit;
     });
 
@@ -388,8 +384,8 @@ export class QuayScene implements Ground {
         // Where the canal runs out under the wall: a dark mouth at the water, framed in stone that stands proud.
         const mouth = side * (S + W) * 0.5;
         const inward = (-end * Math.PI) / 2;
-        set.place(flat, floorQuad(W - S - 0.9, 1.25).rotateX(Math.PI / 2), { x: street - end * 0.012, y: waterLevel + 0.57, z: mouth, ry: inward }, { cast: false, color: ARCH_DARK });
-        set.place(flat, box(0.3, 0.3, W - S - 0.3), { x: street - end * 0.1, y: waterLevel + 1.2, z: mouth }, { ink: true, color: STONE_PALE });
+        set.place(flat, floorQuad(W - S - 0.9, 1.25).rotateX(Math.PI / 2), { x: street - end * 0.012, y: level + 0.57, z: mouth, ry: inward }, { cast: false, color: ARCH_DARK });
+        set.place(flat, box(0.3, 0.3, W - S - 0.3), { x: street - end * 0.1, y: level + 1.2, z: mouth }, { ink: true, color: STONE_PALE });
         for (const jamb of [-1, 1]) set.place(masonry, box(0.3, bank + 1.3, 0.36, { tile: MASONRY_TILE }), { x: street - end * 0.1, y: -bank, z: mouth + jamb * ((W - S) / 2 - 0.28) }, { ink: true });
 
         // The door: hinged on the tower's street corner. Closed, it reaches the middle of the gateway; open, it has
@@ -469,7 +465,7 @@ export class QuayScene implements Ground {
       x1: GI,
       z0: -W - 1.5,
       z1: W + 0.5,
-      level: waterLevel,
+      level,
       wet: (wx, wz) => (wz <= -W ? wz > -W - 1.5 : wz >= W ? wz < W + 0.5 : surfaceAt(state, clampX(wx), wz) === surfaces.canal),
       flow: (wx, wz) => flowAt(state, clampX(wx), Math.max(-W + 0.05, Math.min(W - 0.05, wz))),
       colors: WATER,

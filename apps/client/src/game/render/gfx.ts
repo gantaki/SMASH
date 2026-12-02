@@ -12,6 +12,13 @@ export const GOLD = 0xffc93c;
  */
 export const ORB_DAIS = { x: 0, z: 0, radius: 1.2, rim: 0.12 };
 
+/**
+ * The draw order of a see-through marking on the floor (a portal, a rift, a shard's spot, the zone, the orb's ring):
+ * after the fog of war (Fog.ts, -1), so that it is drawn the same way whatever the camera's distance to each, and
+ * before the telegraphs (0), which lie over it.
+ */
+export const FLOOR_MARK_ORDER = -0.5;
+
 export type RGB = [number, number, number];
 
 /** Linear-space RGB triple for the particle shader. */

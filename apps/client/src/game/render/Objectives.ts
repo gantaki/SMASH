@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { rules, type ShardKind } from "@smash/content";
 import { centerHold, daisRadius, type MatchState } from "@smash/sim";
-import { ALLY, FOE, G, basic, discard } from "./gfx.ts";
+import { ALLY, FOE, FLOOR_MARK_ORDER, G, basic, discard } from "./gfx.ts";
 import { ShardOrb, haloTexture } from "./ShardOrb.ts";
 
 const IDLE = 0xe8c98a;
@@ -81,8 +81,8 @@ export class ObjectivesView {
       mark.scale.setScalar(rules.shards.radius);
       mark.position.y = RING_LIFT;
       const ball = new ShardOrb(s.kind, BALL_SIZE / 2);
-      // The spot is a marking on the floor: drawn before the telegraphs, which lie over it.
-      mark.renderOrder = glow.renderOrder = -1;
+      // The spot is a marking on the floor: over the fog, under the telegraphs.
+      mark.renderOrder = glow.renderOrder = FLOOR_MARK_ORDER;
       group.add(mark, glow, ball.group);
       this.group.add(group);
       return { id: s.id, group, ball, glow, mark, shown: s.alive ? 1 : 0 };

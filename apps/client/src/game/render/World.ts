@@ -14,7 +14,8 @@ import { buildAnvilWall, buildIceWall } from "./ArenaWalls.ts";
 import { buildIvyWall } from "./IvyWall.ts";
 import { LabView } from "./Lab.ts";
 import { OrbClock } from "./OrbClock.ts";
-import { G, ORB_DAIS, TAU, basic, canvasTexture, discard, keep, rand, rgb, type RGB } from "./gfx.ts";
+import { waterLevel } from "./Water.ts";
+import { FLOOR_MARK_ORDER, G, ORB_DAIS, TAU, basic, canvasTexture, discard, keep, rand, rgb, type RGB } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
 import { ENV_INK, addInk, inkMaterial, toon, toonFrom } from "./toon.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
@@ -66,8 +67,8 @@ const PEDESTAL_RIM = 0x6e5c4a;
 const STALL_EAVES = 1.7;
 const STALL_RISE = 0.34;
 const STALL_DEPTH = 1.7;
-/** How much of a canal's depth a crate floating in it sinks. */
-const FLOAT = 0.7;
+/** How deep a crate floating in a canal sits in its water (m): low, its top well out. */
+const CRATE_DRAFT = 0.3;
 /** A lit powder barrel's fuse: fire-coloured in every arena, whatever its braziers burn. */
 const FUSE_A = rgb("#ffb84d");
 const FUSE_B = rgb("#bf1f05");
@@ -259,8 +260,8 @@ export class World {
     rim.receiveShadow = true;
     const pr = new THREE.Mesh(G.ring, flush(basic(ORB_LIGHT, 0.9), -8));
     pr.scale.setScalar(0.85);
-    // Drawn before the telegraphs, which lie over it (it writes no depth, so they are never hidden by it).
-    pr.renderOrder = -1;
+    // Over the fog, under the telegraphs (it writes no depth, so they are never hidden by it).
+    pr.renderOrder = FLOOR_MARK_ORDER;
     this.pedestal.add(plate, rim, pr);
     this.pedestal.position.set(ORB_DAIS.x, 0, ORB_DAIS.z);
     add(this.pedestal);
@@ -595,7 +596,8 @@ export class World {
         if (!v.group.visible) continue;
         const p = pos(o);
         // In a canal it floats, low in the water.
-        v.group.position.set(p.x, -(surfaceAt(state, p.x, p.z).depth ?? 0) * FLOAT, p.z);
+        const depth = surfaceAt(state, p.x, p.z).depth ?? 0;
+        v.group.position.set(p.x, depth > 0 ? waterLevel(depth) - CRATE_DRAFT : 0, p.z);
         v.group.rotation.y = o.spin;
         if (o.explosive) {
           // Lit: it flashes faster and faster until it goes.

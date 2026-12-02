@@ -47,9 +47,9 @@ const STRIP = new THREE.PlaneGeometry(2, 1).rotateX(-Math.PI / 2).translate(0, 0
 
 export type FloorMesh = THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
 
-function floorMat(frag: string, uniforms: Record<string, THREE.IUniform>, additive = true, vert = LOCAL_VERT): THREE.ShaderMaterial {
+function floorMat(frag: string, uniforms: Record<string, THREE.IUniform>, additive = true): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    vertexShader: vert,
+    vertexShader: LOCAL_VERT,
     fragmentShader: frag,
     uniforms: { uTime: { value: 0 }, uSeed: { value: rand(0, 40) }, ...uniforms },
     transparent: true,
