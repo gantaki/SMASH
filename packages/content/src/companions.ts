@@ -70,16 +70,17 @@ export const hound: CompanionDef = {
 export const boulder: CompanionDef = {
   id: "boulder",
   name: "Boulder",
-  hp: 80,
-  radius: 0.75,
-  moveSpeed: 6,
-  commandSpeed: 14,
+  hp: 55,
+  radius: 0.7,
+  moveSpeed: 16,
+  // Its rolling speed (a summoned Boulder only rolls and lies: it never walks at `moveSpeed`).
+  commandSpeed: 10,
   flying: false,
   follow: { angleDeg: 20, distance: 1.6 },
   attack: { kind: "none" },
   command: {
     kind: "roll",
-    windup: 0.3,
+    windup: 0.2,
     minRange: 4,
     maxRange: 12,
     bounces: 2,

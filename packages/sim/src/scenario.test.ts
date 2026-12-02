@@ -1344,7 +1344,7 @@ describe("Cairn", () => {
     // It lies again, for what was left of its time, not for a fresh one.
     expect(pet.mode).toBe("cover");
     expect(pet.modeTime).toBeLessThan(cover - maul.castTime! - maul.companionPush! / boulder.commandSpeed + 0.05);
-    expect(pet.modeTime).toBeGreaterThan(cover - 1.2);
+    expect(pet.modeTime).toBeGreaterThan(cover - maul.castTime! - maul.companionPush! / boulder.commandSpeed - 0.2);
     const gone = s.run(pet.modeTime + 0.1);
     expect(of(gone, "companionLeave")).toHaveLength(1);
 

@@ -233,9 +233,12 @@ describe("the EX abilities", () => {
   });
 
   it("Cairn, Landslide: from where the Ram falls short it catches the enemy and carries them into the wall", () => {
-    // Eight meters from her, and she stands 1.4 m in front of the wall at x = 8.
+    // Two meters past what the Ram reaches, and she stands 1.4 m in front of the wall at x = 8.
+    const ram = cairn.abilities.mobility!;
+    const from = 6 - ((ram.kind === "dash" ? ram.maxRange : 0) + 2);
+    expect(ram.ex!.kind === "dash" && ram.ex!.maxRange).toBeGreaterThan(6 - from);
     const s = scene("cairn");
-    place(s.a, -2, 2);
+    place(s.a, from, 2);
     place(s.b, 6, 2);
     s.a.energy = cost;
     s.press(0, "mobility", 7, 2, true);
@@ -244,7 +247,7 @@ describe("the EX abilities", () => {
     expect(of(ev, "slam").filter((e) => e.unit === s.b.id)).toHaveLength(1);
 
     const o = scene("cairn");
-    place(o.a, -2, 2);
+    place(o.a, from, 2);
     place(o.b, 6, 2);
     o.press(0, "mobility", 7, 2);
     const plain = o.run(1.5);
