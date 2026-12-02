@@ -174,10 +174,7 @@ export function updateProjectiles(ctx: Ctx): void {
       endProjectile(ctx, i, "swallowed");
       continue;
     }
-    const owner = unitById(state, p.owner);
-    const credit = unitById(state, p.credit);
-
-    // An enemy's push for shots around its owner turns it away (thrown outward, still the shooter's).
+    // An enemy's push for shots around its owner turns it away, thrown outward, and makes it theirs (stolenBy).
     for (const d of state.deflectors) {
       if (d.team === p.team) continue;
       const by = unitById(state, d.owner);
@@ -192,8 +189,11 @@ export function updateProjectiles(ctx: Ctx): void {
       if (vn >= 0) continue;
       p.vx -= 2 * vn * nx;
       p.vz -= 2 * vn * nz;
+      stolenBy(ctx, p, by);
       ctx.events.push({ t: "deflect", id: p.id, unit: by.id, x: p.x, z: p.z });
     }
+    const owner = unitById(state, p.owner);
+    const credit = unitById(state, p.credit);
     // Inside its owner's companion's well, the shot curves toward its middle (the `well` command's bendDeg).
     if (credit?.kind === "champion" && owner?.kind === "champion") {
       const pet = companionOf(state, credit);
@@ -339,6 +339,30 @@ export function updateProjectiles(ctx: Ctx): void {
     }
     if (hit) endProjectile(ctx, i, "hit");
   }
+}
+
+/**
+ * A shot turned away by an enemy's deflect (NovaAbility.deflect) is theirs from then on, as if they had fired it from
+ * where it turned: it flies on with what it carries (damage, shove, statuses) and hits their foes and what can be
+ * broken, credited to them. What belonged to the shooter's side is dropped: what its companion or its firewall made
+ * of it, what it would give the shooter's allies, the volley it shared targets with, whom it had already hit.
+ */
+function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
+  p.team = by.team;
+  p.owner = by.id;
+  p.credit = creditOf(ctx.state, by)?.id ?? by.id;
+  p.ox = p.x;
+  p.oz = p.z;
+  p.hook = false;
+  p.throughCompanion = null;
+  p.kindle = null;
+  p.throughAlly = null;
+  p.volley = -1;
+  p.salvo = -1;
+  p.hits = [];
+  p.barbed = [];
+  p.passed = [];
+  p.helped = [];
 }
 
 export function updateGrounds(ctx: Ctx): void {

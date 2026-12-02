@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vites
 import { arena, boulder, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, type Ability, type AbilitySlot } from "@smash/content";
 import {
   TICK_DT,
+  buildObstacles,
   championOfSlot,
   championOfTeam,
   companionOf,
@@ -33,7 +34,7 @@ import { knock } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { applyStatus } from "./status.ts";
 import { lendHarpoon } from "./testHarpoon.ts";
-import { flight, gravityWell, lend } from "./testKinds.ts";
+import { drift, gravityWell, lend } from "./testKinds.ts";
 import { BOT_MATCH_TIMEOUT_MS } from "./testLimits.ts";
 
 interface Scene {
@@ -1465,11 +1466,12 @@ describe("Cairn", () => {
 
 describe("Lune", () => {
   const ebb = lune.abilities.secondary!;
-  const drift = lune.abilities.mobility!;
   const repulse = lune.abilities.q!;
+  const fly = lune.abilities.mobility!;
+  if (fly.kind !== "hover") throw new Error("expected Lune's Flight");
   const adrift = lune.abilities.e!;
   const collapse = lune.abilities.ultimate!;
-  if (ebb.kind !== "projectile" || drift.kind !== "scurry" || repulse.kind !== "nova" || adrift.kind !== "projectile" || collapse.kind !== "groundAoe") throw new Error("unexpected Lune kit");
+  if (ebb.kind !== "projectile" || repulse.kind !== "nova" || adrift.kind !== "projectile" || collapse.kind !== "groundAoe") throw new Error("unexpected Lune kit");
   const crateAt = (s: Scene, x: number, z: number) => {
     const c = s.state.obstacles.find((o) => o.kind === "crate")!;
     c.x = x;
@@ -1518,7 +1520,9 @@ describe("Lune", () => {
     expect(crate.z).toBeLessThan(8);
   });
 
+  // Drift is no champion's now (Lune flies again): its glide and the Moon's carry are tested on a lent spec.
   it("Drift glides, and nothing shoves her on the way", () => {
+    onTestFinished(lend("lune", "mobility", drift));
     const s = scene("lune", "quill");
     place(s.a, -4.5, 12);
     place(s.b, -4.5, 9);
@@ -1532,6 +1536,7 @@ describe("Lune", () => {
   });
 
   it("Drift through her Moon's pull carries her further", () => {
+    onTestFinished(lend("lune", "mobility", drift));
     if (moon.command.kind !== "well") throw new Error("expected well");
     const glide = (withMoon: boolean) => {
       const s = scene("lune", "grakk", { companions: withMoon });
@@ -1552,10 +1557,10 @@ describe("Lune", () => {
     const plain = glide(false);
     const carried = glide(true);
     expect(carried.carried).toBe(1);
-    expect(plain.z - carried.z).toBeCloseTo(drift.companionCarry!, 0);
+    expect(plain.z - carried.z).toBeCloseTo(drift.companionCarry, 0);
   });
 
-  it("Repulse throws enemies back and turns their shots away for a moment", () => {
+  it("Repulse throws enemies back and turns their shots away for a moment: a turned shot is hers", () => {
     const s = scene("lune", "pyra");
     place(s.a, -4.5, 12);
     place(s.b, -4.5, 10);
@@ -1575,6 +1580,34 @@ describe("Lune", () => {
     const ev = d.run(0.8);
     expect(of(ev, "deflect").length).toBeGreaterThanOrEqual(1);
     expect(d.a.hp).toBe(d.a.maxHp);
+    // Turned straight back, the bolt is hers now: it flies on into the one who fired it, credited to her.
+    const bolt = pyra.abilities.primary!;
+    if (bolt.kind !== "projectile") throw new Error("expected Pyra's bolt");
+    const back = of(ev, "damage").filter((e) => e.target === d.b.id);
+    expect(back).toHaveLength(1);
+    expect(back[0]!.source).toBe(d.a.id);
+    expect(back[0]!.amount + back[0]!.absorbed).toBe(bolt.onHit.damage);
+  });
+
+  it("a shot Repulse turns becomes hers: a crate it hits is damaged and sent on as hers", () => {
+    const s = scene("lune", "pyra");
+    place(s.a, -4.5, 12);
+    place(s.b, -4.5, 6);
+    s.press(1, "primary", -4.5, 12);
+    s.run(0.3 + 0.12);
+    s.press(0, "q", -4.5, 6);
+    // Until the bolt is turned...
+    let turned = false;
+    for (let t = 0; t < 1 && !turned; t += TICK_DT) turned = s.run(TICK_DT).some((e) => e.t === "deflect");
+    expect(turned).toBe(true);
+    const bolt = s.state.projectiles.find((p) => p.team === s.a.team)!;
+    expect(bolt.credit).toBe(s.a.id);
+    // ...then a crate in its way back.
+    const [crate] = buildObstacles([{ kind: "crate", x: bolt.x, z: bolt.z - 1.5, radius: 0.75, hp: 40 }], () => s.state.nextId++);
+    s.state.obstacles.push(crate!);
+    s.run(0.3);
+    expect(crate!.hp).toBeLessThan(40);
+    expect(crate!.pusherTeam).toBe(s.a.team);
   });
 
   it("Adrift holds the enemy where it is, and the next shove carries it half as far again", () => {
@@ -1613,7 +1646,7 @@ describe("Lune", () => {
   });
 
   it("flies: cannot be shoved, is not burned by a rift under her, and cannot cast", () => {
-    onTestFinished(lend("lune", "mobility", flight));
+    // Her own Flight (back on Space since December 2026).
     // Quill's Long Quill would throw her 3 m.
     const s = scene("lune", "quill");
     place(s.a, -4.5, 8);
@@ -1638,13 +1671,13 @@ describe("Lune", () => {
     h.state.rifts.push({ id: 900, points: [{ x: -6, z: 8 }, { x: -3, z: 8 }], phase: "erupt", time: 5, total: 5 });
     // (The same rift does burn someone standing on it.)
     place(h.b, -5.5, 8);
-    h.run(flight.duration - 0.2);
+    h.run(fly.duration - 0.2);
     expect(h.a.hp).toBe(h.a.maxHp);
     expect(h.b.hp).toBeLessThan(h.b.maxHp);
   });
 
   it("flies over crates and wood barriers, but not over a concrete wall", () => {
-    onTestFinished(lend("lune", "mobility", flight));
+    // Her own Flight (back on Space since December 2026).
     // Over the wood barrier in front of the spawn, from one side to the other.
     const s = scene("lune", "grakk");
     const wood = s.state.obstacles.find((o) => o.kind === "wood" && o.z > 0)!;
@@ -1655,7 +1688,7 @@ describe("Lune", () => {
     // On foot the barrier stops her...
     expect(s.a.z).toBeGreaterThan(wood.z + wood.halfDepth);
     s.press(0, "mobility", wood.x, 0);
-    s.run(flight.duration - 0.2);
+    s.run(fly.duration - 0.2);
     // ...in flight it does not.
     expect(s.a.z).toBeLessThan(wood.z - wood.halfDepth - s.a.radius);
 
@@ -1666,7 +1699,7 @@ describe("Lune", () => {
     place(c.b, -13, 5);
     c.inputs[0].move = { x: 1, z: 0 };
     c.press(0, "mobility", wall.x, 0);
-    c.run(flight.duration - 0.2);
+    c.run(fly.duration - 0.2);
     expect(c.a.x).toBeLessThan(wall.x - wall.halfDepth);
   });
 
@@ -1764,7 +1797,7 @@ describe("Lune: Moonshard volley and light", () => {
     return s;
   };
 
-  it("fires a volley of three shards from one press, each one a hit and a stack of light", () => {
+  it("fires a volley of shards from one press, each one a hit and a stack of light", () => {
     const s = duel();
     s.press(0, "primary", -4.5, 7);
     const ev = s.run(volleyTime + 0.4);
@@ -1772,12 +1805,12 @@ describe("Lune: Moonshard volley and light", () => {
     expect(spawns).toHaveLength(shard.burst!.count);
     expect(of(ev, "burstShot")).toHaveLength(shard.burst!.count - 1);
     expect(s.b.hp).toBe(s.b.maxHp - shard.burst!.count * shard.onHit.damage);
-    expect(statusOf(s.b, "light")).toMatchObject({ source: s.a.id, amount: light.maxStacks });
-    // Stacks stop at the cap, and wear off.
+    expect(statusOf(s.b, "light")).toMatchObject({ source: s.a.id, amount: Math.min(shard.burst!.count, light.maxStacks) });
+    // Stacks stop at the cap (a second volley reaches it), and wear off.
     s.run(shard.cooldown);
     s.press(0, "primary", -4.5, 7);
     s.run(volleyTime + 0.4);
-    expect(statusOf(s.b, "light")?.amount).toBe(light.maxStacks);
+    expect(statusOf(s.b, "light")?.amount).toBe(Math.min(2 * shard.burst!.count, light.maxStacks));
     s.run(light.duration + 0.1);
     expect(statusOf(s.b, "light")).toBeUndefined();
   });
@@ -2551,18 +2584,30 @@ describe("Quill", () => {
     expect(s.b.hp).toBe(s.b.maxHp - bristle.retaliate.fan!.count * bristle.retaliate.projectile.onHit.damage);
   });
 
-  it("Bristle answers once per interval: three shards 0.08 s apart get two answers, a whole Whirlwind five at most", () => {
+  it("Bristle answers once per interval: a volley of shards closer than that gets fewer answers than hits, a whole Whirlwind five at most", () => {
+    const volley = lune.abilities.primary!;
+    if (volley.kind !== "projectile" || !volley.burst) throw new Error("expected Lune's volley");
+    // Lune's shards come closer together than his answers: some land during a pause and share one answer.
+    expect(volley.burst.interval).toBeLessThan(bristle.retaliate.interval);
     const s = scene("quill", "lune");
     place(s.a, -6, 2);
     place(s.b, -6, 8);
     bristled(s, -6, 8);
     s.press(1, "primary", -6, 2);
-    const ev = s.run(0.62);
-    expect(of(ev, "damage").filter((e) => e.target === s.a.id)).toHaveLength(3);
-    // The first shard is answered at once; the two that land during the pause share one answer when it is over.
-    expect(of(ev, "retaliate")).toHaveLength(1);
-    expect(of(s.run(bristle.retaliate.interval), "retaliate")).toHaveLength(1);
-    expect(of(s.run(bristle.retaliate.interval * 2), "retaliate")).toHaveLength(0);
+    // Tick by tick, to see when each answer comes.
+    const ev: SimEvent[] = [];
+    const answeredAt: number[] = [];
+    const span = (volley.castTime ?? 0) + volley.burst.count * volley.burst.interval + 0.5 + bristle.retaliate.interval;
+    for (let t = 0; t < span; t += TICK_DT) {
+      const tick = s.run(TICK_DT);
+      ev.push(...tick);
+      if (tick.some((e) => e.t === "retaliate")) answeredAt.push(t);
+    }
+    expect(of(ev, "damage").filter((e) => e.target === s.a.id)).toHaveLength(volley.burst.count);
+    expect(answeredAt.length).toBeGreaterThanOrEqual(2);
+    expect(answeredAt.length).toBeLessThan(volley.burst.count);
+    // Never two within one interval.
+    for (let i = 1; i < answeredAt.length; i++) expect(answeredAt[i]! - answeredAt[i - 1]!).toBeGreaterThanOrEqual(bristle.retaliate.interval - TICK_DT);
 
     const w = scene("quill", "grakk");
     place(w.a, -6, 0);

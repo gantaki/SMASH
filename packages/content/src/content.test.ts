@@ -268,7 +268,8 @@ describe("champion content", () => {
 
       it("announces every shove: a wind-up, or a short shove from the defensive slot", () => {
         // A shove that comes with no warning is allowed only on Q, the defensive answer, and only a short one.
-        const UNANNOUNCED_SHOVE = 3;
+        // 3.5 since Lune's Repulse went to 3.5 m (2 December 2026, the owner's number; it was 3).
+        const UNANNOUNCED_SHOVE = 3.5;
         /** The shortest wind-up a shove is announced with anywhere else in the game (a charge). */
         const REACTION_TO_SHOVE = 0.2;
         for (const [slot, a] of ABILITY_SLOTS.flatMap((s) => versions(c.abilities[s]!).map((v) => [s, v] as const))) {
