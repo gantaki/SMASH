@@ -104,6 +104,8 @@ export const moon: CompanionDef = {
   // Her shots inside its pull curve toward it (90° a second): round cover, at what it holds.
   command: { kind: "well", maxRange: 11, duration: 3, radius: 5, unitPull: 2.6, cratePull: 10, bendDeg: 90 },
   color: "#b9a4ff",
+  // A half-lit moon over its body; its pull drawn as tide flowing inward on the floor (render/vfx/lune/Moon.ts).
+  vfx: { code: "lune_moon" },
 };
 
 export const kimchiJar: CompanionDef = {
