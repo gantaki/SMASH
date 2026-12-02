@@ -178,13 +178,15 @@ export class Overlay {
     return { x: ((this.v.x + 1) / 2) * r.width, y: ((1 - this.v.y) / 2) * r.height, visible: this.v.z < 1 && this.v.z > -1 };
   }
 
-  floatText(x: number, y: number, z: number, text: string, color: string, big = false): void {
+  floatText(x: number, y: number, z: number, text: string, color: string, big = false): Float {
     const el = document.createElement("div");
     el.className = `ft${big ? " big" : ""}`;
     el.textContent = text;
     el.style.color = color;
     this.root.appendChild(el);
-    this.floats.push({ el, x, y, z, t: 0, pop: 0, amount: 0 });
+    const f: Float = { el, x, y, z, t: 0, pop: 0, amount: 0 };
+    this.floats.push(f);
+    return f;
   }
 
   /**
@@ -200,8 +202,7 @@ export class Overlay {
       f.pop = f.t;
       return;
     }
-    this.floatText(x, y, z, damageText(amount), color, amount >= bigAt);
-    const made = this.floats[this.floats.length - 1]!;
+    const made = this.floatText(x, y, z, damageText(amount), color, amount >= bigAt);
     made.key = key;
     made.amount = amount;
   }

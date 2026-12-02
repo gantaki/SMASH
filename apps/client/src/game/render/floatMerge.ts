@@ -22,7 +22,7 @@ export function mergeTarget<T extends Tally>(floats: readonly T[], key: string):
   return undefined;
 }
 
-/** What a damage number reads: at least 1, so a blow that landed never shows 0. */
+/** What a damage number reads: a blow that took anything at all shows at least 1; one that took nothing, 0. */
 export function damageText(amount: number): string {
-  return String(Math.max(1, Math.round(amount)));
+  return String(amount > 0 ? Math.max(1, Math.round(amount)) : 0);
 }

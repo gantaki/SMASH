@@ -20,9 +20,10 @@ describe("damage number merging", () => {
     expect(mergeTarget(floats, "1>2")).toBeUndefined();
   });
 
-  it("reads the sum rounded, never 0", () => {
+  it("reads the sum rounded, 0 only for a blow that took nothing", () => {
     expect(damageText(4 + 4)).toBe("8");
     expect(damageText(0.2)).toBe("1");
     expect(damageText(3.6 + 3.6)).toBe("7");
+    expect(damageText(0)).toBe("0");
   });
 });
