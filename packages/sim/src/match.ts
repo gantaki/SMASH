@@ -40,18 +40,22 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
   if (input.press.length) {
     // All of this tick's presses, in order, in place of whatever was still waiting.
     const buffer: ChampionUnit["buffer"] = [];
-    for (const slot of input.press) if (!buffer.some((b) => b.slot === slot)) buffer.push({ slot, ex: input.ex.includes(slot) });
+    for (const slot of input.press) if (!buffer.some((b) => b.slot === slot)) buffer.push({ slot, ex: input.ex.includes(slot), grace: rules.pressGrace });
     u.buffer = buffer;
   }
   if (u.buffer.length) {
     // Each press is tried in the order it was made: the first that can start does (and usually keeps the rest
     // waiting, busy with its wind-up); one that cannot does not hold back the ones after it. A press waits out the
-    // champion's own action only; anything else that refuses it (a cooldown, a stun, a short bar) drops it at once,
-    // and says so.
+    // champion's own action, and a cooldown within its grace (a few ticks); anything else that refuses it (a longer
+    // cooldown, a stun, a short bar) drops it at once, and says so.
     u.buffer = u.buffer.filter((b) => {
       if (u.dead || tryCast(ctx, u, b.slot, b.ex)) return false;
       const denial = pressDenial(ctx, u, b.slot, b.ex);
       if (denial?.reason === "busy") return true;
+      if (denial?.reason === "cooldown" && b.grace > 0 && denial.time <= b.grace) {
+        b.grace -= ctx.dt;
+        return true;
+      }
       // A click of LMB is also the start of a hold, which fires the basic attack as soon as it can: not refused.
       if (b.slot === "primary" && input.holdPrimary) return false;
       if (denial) ctx.events.push({ t: "pressDenied", unit: u.id, slot: b.slot, ex: b.ex, reason: denial.reason, time: denial.time });

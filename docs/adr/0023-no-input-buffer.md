@@ -1,6 +1,6 @@
 # ADR 0023: No input buffer; a refused press is shown
 
-Status: accepted and built on 1 December 2026. Replaces the 0.25 s input buffer (`rules.inputBuffer`, `Tuning.inputBuffer`).
+Status: accepted and built on 1 December 2026; decision 5 added on 2 December 2026. Replaces the 0.25 s input buffer (`rules.inputBuffer`, `Tuning.inputBuffer`).
 
 ## Context
 
@@ -24,9 +24,14 @@ answers a refused press at once: a sound, and the button's icon over the champio
    seconds left (rounded up, never 0) or the word. From the live fight only, not the kill cam; an online guest shows the
    refusals of its own prediction at once and ignores the host's later report.
 
+5. **A grace of a few ticks on a cooldown** (`rules.pressGrace`, 0.07 s). A press that meets a cooldown with no more
+   than that left is kept and fires the moment the button is ready, with nothing shown. Without it, an online guest's
+   prediction and the host, a few ticks apart (the host's queue of the guest's inputs runs dry or is trimmed), decided
+   a press made right as a cooldown ended differently: the guest was told "no" and the host cast it, or the guest's
+   predicted wind-up vanished. More cooldown than the grace left: refused at once, as decision 1 says. Other refusals
+   (a short bar, a stun, an empty drum) have no grace.
+
 ## Consequences
 
-- A press made a frame before a cooldown ends is lost and must be made again; the icon and its time say when. If this
-  proves too harsh in play, a buffer of a few ticks (not 0.25 s) is the lever, with the refusal shown only when it
-  runs out.
+- A press made more than 70 ms before a cooldown ends is lost and must be made again; the icon and its time say when.
 - Tests that pressed a button before it was ready now wait for it.

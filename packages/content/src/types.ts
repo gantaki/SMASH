@@ -1033,6 +1033,12 @@ export interface MatchRules {
   roundEndDelay: number;
   /** Cancelling your own wind-up or channel (C). The cooldown is on the cancel itself. */
   cancelCast: { cooldown: number };
+  /**
+   * Seconds of cooldown a press may still meet and be kept for: it fires the moment the button is ready instead of
+   * being refused. A few ticks, not a buffer (ADR 0023): it absorbs the skew between an online guest's prediction
+   * and the host, and a press made a frame early. More cooldown than this left: refused at once, and shown.
+   */
+  pressGrace: number;
   movement: MovementConfig;
   /**
    * `commandCost` is what a companion command costs: one part of the bar (max / commandCost parts are drawn on it).

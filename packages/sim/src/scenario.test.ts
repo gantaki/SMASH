@@ -240,7 +240,8 @@ describe("casting", () => {
     expect(of(s.run(2), "abilityFire").map((e) => e.slot)).toEqual(["primary"]);
   });
 
-  it("drops a press made on cooldown, however close to ready, and says how long is left: there is no input buffer", () => {
+  it("drops a press made on cooldown, and says how long is left: there is no input buffer", () => {
+    expect(0.2).toBeGreaterThan(rules.pressGrace);
     const s = scene();
     s.a.cooldowns.mobility = 0.2;
     const before = { x: s.a.x, z: s.a.z };
@@ -287,6 +288,18 @@ describe("casting", () => {
     expect(state.phase).toBe("fight");
     expect(of(events, "castStart").some((e) => e.slot === "mobility")).toBe(true);
     expect(of(events, "pressDenied")).toHaveLength(0);
+  });
+
+  it("keeps a press that meets the last few ticks of a cooldown (rules.pressGrace) and fires it when the button is ready", () => {
+    const s = scene();
+    s.a.cooldowns.mobility = rules.pressGrace - TICK_DT;
+    const before = { x: s.a.x, z: s.a.z };
+    s.press(0, "mobility", 5, 10);
+    const ev = s.run(rules.pressGrace + pyra.abilities.mobility!.castTime! + 2 * TICK_DT);
+    expect(of(ev, "pressDenied")).toHaveLength(0);
+    expect(Math.hypot(s.a.x - before.x, s.a.z - before.z)).toBeGreaterThan(3);
+    // The grace is a few ticks, not a buffer.
+    expect(rules.pressGrace).toBeLessThanOrEqual(0.09);
   });
 
   it("says why a press is refused: a short bar, a stun", () => {

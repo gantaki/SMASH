@@ -66,6 +66,7 @@ export const rules: MatchRules = {
   countdown: 3,
   roundEndDelay: 2,
   cancelCast: { cooldown: 1 },
+  pressGrace: 0.07,
   movement: {
     speed: 6.6,
     accelTime: 0.15,
