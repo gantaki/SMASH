@@ -37,5 +37,5 @@ export { arenaOf, arenaShape, floorTiles, labFits, spawnsOf, spikedWall, tileAt,
 export { daisRadius, flowAt, labOn, layoutIdOf, padsOf, portalsOf, surfaceAt, surfaceOfTile, tileFlow, type LayoutId } from "./surfaces.ts";
 export { centerHold, centerIncome, shardUseful, type CenterHold } from "./objectives.ts";
 export { shoveOutcome, type ShoveOutcome } from "./preview.ts";
-export { createStats, recordStats, scoreOf, summarizeMatch, type MatchStats, type PlayerStats, type SummaryRow } from "./stats.ts";
+export { createStats, recordStats, scoreOf, summarizeMatch, summarizeRounds, type MatchStats, type PlayerStats, type SummaryRow } from "./stats.ts";
 export { runBotMatch, type BotMatchOptions, type MatchResult } from "./headless.ts";

@@ -1150,7 +1150,7 @@ body.killcam .stage {
   padding: 0;
   list-style: none;
 }
-.end-rounds li {
+.end-rounds button {
   padding: 7px 14px;
   border: 2.5px solid var(--outline);
   border-radius: 10px;
@@ -1158,6 +1158,29 @@ body.killcam .stage {
   font: 400 14px/1 "Russo One", sans-serif;
   text-transform: uppercase;
   color: var(--bg);
+  cursor: pointer;
+  opacity: 0.6;
+  transition:
+    transform 0.08s,
+    box-shadow 0.08s,
+    opacity 0.12s;
+}
+.end-rounds button:hover:not(:disabled) {
+  opacity: 0.85;
+}
+/* The table shown: full colour, lifted, ringed in gold. */
+.end-rounds button[aria-pressed="true"] {
+  opacity: 1;
+  transform: translateY(-2px);
+  box-shadow:
+    0 5px 0 var(--outline),
+    0 0 0 2px var(--gold);
+}
+.end-rounds button:disabled {
+  cursor: default;
+}
+.end-rounds .match {
+  background: var(--gold);
 }
 .end-rounds .won {
   background: var(--ally);
