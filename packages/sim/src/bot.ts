@@ -87,6 +87,8 @@ const WAKE_SLACK = 0.3;
 /** A lantern goes between the bot and an ally this close; alone, this far behind the bot, away from the enemy. */
 const LANTERN_ALLY_RANGE = 7;
 const LANTERN_BEHIND = 1.5;
+/** How often, of the ticks it could, a bot feeds a fresh lantern with the enemy near (it would rather shoot them). */
+const LANTERN_FRESH_FEED = 0.5;
 /** A channel that heals is worth the whole bar when someone of its side inside it could take back this much health (heal cap). */
 const VIGIL_WORTH = 20;
 /** Slots tried for offence, most valuable first. */
@@ -793,14 +795,17 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     }
   }
 
-  // Its lantern hangs with room to grow, and the enemy is out of reach (or asleep): the basic attack feeds it.
+  // Its lantern hangs with room to grow, and the enemy is out of reach (or asleep): the basic attack feeds it. A fresh
+  // one (its light still at the base) is fed now and then with the enemy near too: a dust into it heals 1 more a second
+  // for the rest of its time, worth more than the few points it would deal (and a summon every 14 s is not wasted).
   const lamp = petDef?.command;
   const dust = kitAbility(b, "primary");
   if (pet && !pet.dead && pet.mode === "lantern" && lamp?.kind === "lantern" && pet.light < lamp.light.max && dust?.kind === "projectile" && dust.throughCompanion?.kind === "feed") {
     const pd = Math.hypot(pet.x - b.x, pet.z - b.z);
     const free = isReady(b, "primary") && !abilityBlocked(b, "primary", dust);
     const reachable = pd < dust.range - 1 && pd > rules.projectile.companionArmDistance + 0.5 && clearLine(state, b, pet);
-    if (free && reachable && (td > dust.range || asleep) && rng.next() < dt * 6) return press("primary", { x: pet.x, z: pet.z });
+    const fresh = pet.light <= lamp.light.base && rng.next() < LANTERN_FRESH_FEED;
+    if (free && reachable && (td > dust.range || asleep || fresh) && rng.next() < dt * 6) return press("primary", { x: pet.x, z: pet.z });
   }
 
   for (const slot of OFFENCE_ORDER) {

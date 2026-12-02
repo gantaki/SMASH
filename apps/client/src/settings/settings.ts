@@ -1,0 +1,130 @@
+// The player's settings: what a player may set about how the game runs on their machine. Presentation only: nothing
+// here reaches the sim, and two players in one match may have different settings (ADR 0026).
+//
+// A setting is one row of SETTINGS: its default, its text in the settings panel and, where it has one, the name it
+// answers to in the page's address (`?bloom=1`). The store keeps the values in the browser, lets an address override
+// them for the visit, and tells whoever listens when one changes. To add a setting: a field in `Settings`, a row in
+// SETTINGS, and a reader where it takes effect (`settings.subscribe`); the panel draws it by itself.
+
+export interface Settings {
+  /** Light bleeds from what glows: fire, lanterns, the orb, spells (render/post/Bloom.ts). */
+  bloom: boolean;
+  /** A readout in the corner of the fight: frames a second, the time a frame takes, draw calls. */
+  perf: boolean;
+}
+
+export type SettingKey = keyof Settings;
+
+export interface SettingRow<K extends SettingKey = SettingKey> {
+  key: K;
+  section: "Graphics";
+  label: string;
+  hint: string;
+  default: Settings[K];
+  /** The name in the page's address that overrides it for this visit: `?name=1`, `?name=0`. */
+  query?: string;
+}
+
+export const SETTINGS: readonly SettingRow[] = [
+  { key: "bloom", section: "Graphics", label: "Bloom", hint: "Fire, lanterns and spells glow. Costs a little on a laptop's built-in graphics.", default: false, query: "bloom" },
+  { key: "perf", section: "Graphics", label: "Frame time", hint: "Shows frames a second and what a frame costs, in a corner of the fight.", default: false, query: "perf" },
+];
+
+export const DEFAULT_SETTINGS: Settings = Object.fromEntries(SETTINGS.map((r) => [r.key, r.default])) as unknown as Settings;
+
+const STORAGE_KEY = "smash.settings";
+
+/** Settings out of whatever was stored: a value of the wrong kind, or a setting stored by another version, is dropped. */
+export function parseSettings(raw: unknown): Settings {
+  const out: Record<string, unknown> = { ...DEFAULT_SETTINGS };
+  if (raw && typeof raw === "object") {
+    for (const row of SETTINGS) {
+      const value = (raw as Record<string, unknown>)[row.key];
+      if (typeof value === typeof row.default) out[row.key] = value;
+    }
+  }
+  return out as unknown as Settings;
+}
+
+const ON = new Set(["1", "true", "on", "yes", ""]);
+const OFF = new Set(["0", "false", "off", "no"]);
+
+/** What a page's address asks for: `?bloom=1&perf=0`. A name without a value turns it on. */
+export function queryOverrides(search: string): Partial<Settings> {
+  const out: Partial<Settings> = {};
+  const params = new URLSearchParams(search);
+  for (const row of SETTINGS) {
+    if (!row.query || !params.has(row.query)) continue;
+    const value = params.get(row.query)!.toLowerCase();
+    if (ON.has(value)) out[row.key] = true;
+    else if (OFF.has(value)) out[row.key] = false;
+  }
+  return out;
+}
+
+/** Where settings are kept: the browser's storage, or nothing (a private window, a test). */
+export interface SettingsStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+export class SettingsStore {
+  private stored: Settings;
+  /** From the page's address: over the stored values for this visit, never stored. */
+  private overrides: Partial<Settings>;
+  private current: Settings;
+  private readonly listeners = new Set<() => void>();
+
+  constructor(
+    private readonly storage: SettingsStorage | null,
+    search = "",
+  ) {
+    let raw: unknown = null;
+    try {
+      raw = JSON.parse(storage?.getItem(STORAGE_KEY) ?? "null");
+    } catch {
+      // Unreadable: start from the defaults.
+    }
+    this.stored = parseSettings(raw);
+    this.overrides = queryOverrides(search);
+    this.current = { ...this.stored, ...this.overrides };
+  }
+
+  /** The settings in force. The same object until one changes, so it can be a React snapshot. */
+  get = (): Settings => this.current;
+
+  /** Whether the page's address holds this setting for the visit (the panel says so). */
+  overridden(key: SettingKey): boolean {
+    return key in this.overrides;
+  }
+
+  /** Sets one setting and keeps it. A setting the address held is the player's again from here on. */
+  set<K extends SettingKey>(key: K, value: Settings[K]): void {
+    const { [key]: _dropped, ...rest } = this.overrides;
+    this.overrides = rest as Partial<Settings>;
+    this.stored = { ...this.stored, [key]: value };
+    try {
+      this.storage?.setItem(STORAGE_KEY, JSON.stringify(this.stored));
+    } catch {
+      // Storage full or forbidden: the setting holds for this visit.
+    }
+    this.current = { ...this.stored, ...this.overrides };
+    for (const fn of this.listeners) fn();
+  }
+
+  subscribe = (fn: () => void): (() => void) => {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  };
+}
+
+function browserStorage(): SettingsStorage | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+/** The one store of the running client. */
+export const settings = new SettingsStore(browserStorage(), typeof location === "undefined" ? "" : location.search);

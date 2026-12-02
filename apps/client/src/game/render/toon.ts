@@ -65,6 +65,20 @@ export function toon(color: THREE.ColorRepresentation, map: THREE.Texture | null
   return m;
 }
 
+let paint: THREE.MeshToonMaterial | null = null;
+/**
+ * The one toon material for everything that is a plain colour and no more: it takes the colour from the vertices, so
+ * parts of any number of colours weld into a single mesh (kit/StaticSet.ts). Shared by every arena; never disposed.
+ */
+export function paintToon(): THREE.MeshToonMaterial {
+  if (!paint) {
+    paint = toon(0xffffff);
+    paint.vertexColors = true;
+    paint.userData.keep = true;
+  }
+  return paint;
+}
+
 /** A toon copy of a loaded model's material (glTF materials arrive as standard PBR). */
 export function toonFrom(m: THREE.Material): THREE.MeshToonMaterial {
   const s = m as THREE.MeshStandardMaterial;

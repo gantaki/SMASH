@@ -82,21 +82,58 @@ export const spawnsOf = (state: MatchState): readonly [Vec2Data, Vec2Data] => ar
 /** The whole arena wall is spiked: a slam into it hurts like a slam into a spiked wall. */
 export const spikedWall = (state: MatchState): boolean => arenaOf(state).spikedWall ?? false;
 
-/** How far the wall's furthest point lies from the centre: a circle's radius, a polygon's corners. */
-export const wallReach = (shape: ArenaShape): number => (shape.kind === "circle" ? shape.radius : shape.apothem / Math.cos(Math.PI / shape.sides));
+/** A straight side of a wall: its outward normal, and how far from the centre it stands. */
+interface WallSide {
+  nx: number;
+  nz: number;
+  out: number;
+}
 
-/** How far the wall's nearest point lies from the centre: a circle's radius, the middle of a polygon's sides. */
-export const wallInradius = (shape: ArenaShape): number => (shape.kind === "circle" ? shape.radius : shape.apothem);
+/** The straight sides of a polygonal or rectangular wall (none for a circle), in order round the arena from +z toward +x. */
+function wallSides(shape: ArenaShape): WallSide[] {
+  if (shape.kind === "circle") return [];
+  if (shape.kind === "rect") {
+    return [
+      { nx: 0, nz: 1, out: shape.halfDepth },
+      { nx: 1, nz: 0, out: shape.halfWidth },
+      { nx: 0, nz: -1, out: shape.halfDepth },
+      { nx: -1, nz: 0, out: shape.halfWidth },
+    ];
+  }
+  return Array.from({ length: shape.sides }, (_, k) => {
+    const a = (k * TAU) / shape.sides;
+    return { nx: Math.sin(a), nz: Math.cos(a), out: shape.apothem };
+  });
+}
 
-/** The corners of a polygonal wall, in order round the arena (empty for a circle). */
+/** How far the wall's furthest point lies from the centre: a circle's radius, a polygon's or a rectangle's corners. */
+export const wallReach = (shape: ArenaShape): number =>
+  shape.kind === "circle" ? shape.radius : shape.kind === "rect" ? Math.hypot(shape.halfWidth, shape.halfDepth) : shape.apothem / Math.cos(Math.PI / shape.sides);
+
+/** How far the wall's nearest point lies from the centre: a circle's radius, the middle of the nearest straight side. */
+export const wallInradius = (shape: ArenaShape): number => (shape.kind === "circle" ? shape.radius : shape.kind === "rect" ? Math.min(shape.halfWidth, shape.halfDepth) : shape.apothem);
+
+/** The corners of a straight-sided wall, in order round the arena (empty for a circle). */
 export function wallCorners(shape: ArenaShape): Vec2Data[] {
   if (shape.kind === "circle") return [];
+  if (shape.kind === "rect") {
+    const { halfWidth: w, halfDepth: d } = shape;
+    return [
+      { x: w, z: d },
+      { x: w, z: -d },
+      { x: -w, z: -d },
+      { x: -w, z: d },
+    ];
+  }
   const r = wallReach(shape);
   return Array.from({ length: shape.sides }, (_, k) => {
     const a = ((k + 0.5) * TAU) / shape.sides;
     return { x: Math.sin(a) * r, z: Math.cos(a) * r };
   });
 }
+
+/** The mechanics lab is laid out for the round arena: it stands only inside a wall at least as wide every way. */
+export const labFits = (shape: ArenaShape): boolean => wallInradius(shape) >= arena.radius;
 
 export interface WallDistance {
   /** Signed distance from the point to the wall: positive inside the arena. */
@@ -107,8 +144,8 @@ export interface WallDistance {
 }
 
 /**
- * How far a point is from the arena wall, and which way is in. For a polygon it is the distance to the nearest side's
- * line (exact inside the arena; outside, past a corner, a little short, which the next push-out makes up).
+ * How far a point is from the arena wall, and which way is in. For a straight-sided wall it is the distance to the
+ * nearest side's line (exact inside the arena; outside, past a corner, a little short, which the next push-out makes up).
  */
 export function wallDistance(shape: ArenaShape, x: number, z: number): WallDistance {
   if (shape.kind === "circle") {
@@ -116,12 +153,9 @@ export function wallDistance(shape: ArenaShape, x: number, z: number): WallDista
     return d > 1e-9 ? { distance: shape.radius - d, nx: -x / d, nz: -z / d } : { distance: shape.radius, nx: 0, nz: -1 };
   }
   let best: WallDistance = { distance: Infinity, nx: 0, nz: -1 };
-  for (let k = 0; k < shape.sides; k++) {
-    const a = (k * TAU) / shape.sides;
-    const sx = Math.sin(a);
-    const sz = Math.cos(a);
-    const distance = shape.apothem - (x * sx + z * sz);
-    if (distance < best.distance) best = { distance, nx: -sx, nz: -sz };
+  for (const side of wallSides(shape)) {
+    const distance = side.out - (x * side.nx + z * side.nz);
+    if (distance < best.distance) best = { distance, nx: -side.nx, nz: -side.nz };
   }
   return best;
 }

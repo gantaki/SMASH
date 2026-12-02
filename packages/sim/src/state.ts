@@ -10,6 +10,7 @@ import {
   training,
   type Ability,
   type AbilitySlot,
+  arenas,
   type ArenaId,
   type BotDifficulty,
   type CompanionInteraction,
@@ -24,7 +25,7 @@ import {
   type ZoneSpec,
 } from "@smash/content";
 import { layoutIdOf, layoutObstacles, layoutRifts, layoutShards, type LayoutId } from "./surfaces.ts";
-import { arenaShape, spawnsOf, wallReach } from "./floor.ts";
+import { arenaShape, labFits, spawnsOf, wallReach } from "./floor.ts";
 import type { Vec2 } from "./math.ts";
 import { createStats, type MatchStats } from "./stats.ts";
 
@@ -792,7 +793,8 @@ export function createMatch(config: MatchConfig): MatchState {
     owner.companion = c.id;
     units.push(c);
   }
-  const lab = config.mode === "training" && !!config.lab;
+  // The lab stands only where it fits: on a narrower arena the range opens on the arena itself.
+  const lab = config.mode === "training" && !!config.lab && labFits(arenas[config.arena ?? "classic"].shape ?? { kind: "circle", radius: arena.radius });
   const layout: LayoutId = lab ? "lab" : (config.arena ?? "classic");
   const obstacles = buildObstacles(layoutObstacles(layout), nextId);
   const state: MatchState = {
@@ -848,11 +850,15 @@ export function startRound(state: MatchState): void {
   const all = champions(state);
   for (const u of all) {
     const spawn = isTraining && u.controller === "dummy" ? training.dummy.spawn : spawnsOf(state)[u.team];
-    // Team-mates stand side by side.
+    // Team-mates stand side by side, across the way to the middle: along x where the teams start at +z and -z, along
+    // z where they start at the two ends of a street.
     const mates = all.filter((m) => m.team === u.team);
     const offset = (mates.indexOf(u) - (mates.length - 1) / 2) * arena.spawnSpread;
-    // Team 0 spawns at +z and looks toward -z.
-    resetChampion(u, spawn.x + offset, spawn.z, u.team === 0 ? Math.PI : 0);
+    const along = Math.abs(spawn.x) > Math.abs(spawn.z);
+    // Everyone looks at the middle (team 0 from +z toward -z on the arenas whose teams start across it; `|| 0`
+    // keeps that facing exactly π, not the -π a negative zero would give).
+    const facing = spawn.x === 0 && spawn.z === 0 ? (u.team === 0 ? Math.PI : 0) : Math.atan2(-spawn.x || 0, -spawn.z);
+    resetChampion(u, spawn.x + (along ? 0 : offset), spawn.z + (along ? offset : 0), isTraining && u.controller === "dummy" ? 0 : facing);
   }
   for (const u of state.units) {
     if (u.kind !== "companion") continue;

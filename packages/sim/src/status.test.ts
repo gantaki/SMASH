@@ -681,6 +681,9 @@ describe("abilities and statuses", () => {
       const state = createMatch({ seed: 4, mode: "duel", players: [{ champion: "gochu", controller: "bot" }, { champion: "grakk", controller: "human" }] });
       for (let i = 0; i < Math.round((rules.countdown + TICK_DT) / TICK_DT); i++) step(state, [null, emptyInput()]);
       const bot = championOfSlot(state, 0);
+      // With its enemy in sight (the spawns are further apart than an eye reaches).
+      const foe = championOfSlot(state, 1);
+      foe.z = bot.z - Math.sign(bot.z) * (rules.vision.range - 4);
       setStatus(bot, "root", { time: 3 });
       for (let i = 0; i < 30 && hasStatus(bot, "root"); i++) step(state, [null, emptyInput()]);
       expect(hasStatus(bot, "root")).toBe(false);

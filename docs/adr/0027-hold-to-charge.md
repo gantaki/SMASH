@@ -1,4 +1,4 @@
-# ADR 0024: Held to go further: a charge's distance is how long its key is held
+# ADR 0027: Held to go further: a charge's distance is how long its key is held
 
 Status: accepted and built on 2 December 2026, on the owner's request (Cairn's Ram and Boulder).
 

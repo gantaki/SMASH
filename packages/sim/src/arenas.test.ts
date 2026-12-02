@@ -8,9 +8,12 @@ import {
   createMatch,
   emptyInput,
   floorTiles,
+  flowAt,
+  labFits,
   polylineDistance,
   runBotMatch,
   shoveOutcome,
+  sightLine,
   step,
   surfaceAt,
   surfaceOfTile,
@@ -24,6 +27,7 @@ import {
   type SimEvent,
 } from "./index.ts";
 import { knock } from "./combat.ts";
+import { applyStatus, hasStatus } from "./status.ts";
 import { createRng } from "./rng.ts";
 import { harpoon, lendHarpoon } from "./testHarpoon.ts";
 import { BOT_MATCH_TIMEOUT_MS } from "./testLimits.ts";
@@ -223,10 +227,31 @@ describe("every arena", () => {
   it("is what the training range switches to from the lab", () => {
     for (const id of ARENA_IDS) {
       const state = createMatch({ seed: 1, mode: "training", lab: true, arena: id, players: [{ champion: "grakk", controller: "human" }, { champion: "dummy", controller: "dummy" }] });
-      expect(state.training.lab).toBe(true);
+      // The lab is laid out for the round arena: a narrower one (the Mill Quay) has no room for it, and its range
+      // opens on the arena itself.
+      expect(state.training.lab, id).toBe(labFits(arenaShape(state)));
       trainingCommand(state, { t: "toggleLab" });
       expect(state.training.lab).toBe(false);
       expect(state.obstacles.map((o) => o.kind).sort()).toEqual(arenas[id].obstacles.map((o) => o.kind).sort());
+      // And the switch back finds the lab only where it stands.
+      trainingCommand(state, { t: "toggleLab" });
+      expect(state.training.lab, id).toBe(labFits(arenaShape(state)));
+    }
+  });
+
+  it("carries the same way seen from either team's end: its surfaces and its currents are point-symmetric to the meter", () => {
+    for (const id of ARENA_IDS) {
+      const s = scene("grakk", id);
+      const reach = wallReach(arenaShape(s.state));
+      for (let x = -reach; x <= reach; x += 0.9) {
+        for (let z = -reach; z <= reach; z += 0.7) {
+          expect(surfaceAt(s.state, -x, -z), `${id}: ${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(surfaceAt(s.state, x, z));
+          const here = flowAt(s.state, x, z);
+          const there = flowAt(s.state, -x, -z);
+          expect(there.x + here.x).toBeCloseTo(0, 9);
+          expect(there.z + here.z).toBeCloseTo(0, 9);
+        }
+      }
     }
   });
 });
@@ -241,6 +266,18 @@ describe("the Forge", () => {
     expect(s.state.rifts.every((r) => r.phase === "dormant")).toBe(true);
   });
 
+  it("is a hexagon with a flat side behind each spawn, not the round arena", () => {
+    const shape = arenas.forge.shape!;
+    expect(shape).toEqual({ kind: "polygon", sides: 6, apothem: expect.any(Number) });
+    // The grid of floor tiles lies inside its wall, all of it.
+    expect(shape.kind === "polygon" && shape.apothem).toBeGreaterThanOrEqual(arena.radius);
+    const s = scene("grakk", "forge");
+    for (const sp of arena.spawns) expect(wallDistance(shape, sp.x, sp.z).distance).toBeGreaterThan(5);
+    // Nothing of it stands where the Stone Arena has something of the same kind.
+    for (const o of arenas.forge.obstacles) expect(arenas.classic.obstacles.some((q) => q.kind === o.kind && Math.hypot(q.x - o.x, q.z - o.z) < 2), `${o.kind} at ${o.x},${o.z}`).toBe(false);
+    expect(s.state.obstacles.filter((o) => o.kind === "concrete")).toHaveLength(4);
+  });
+
   it("keeps the spawns, the ways to the orb and every structure clear of the fire", () => {
     const s = scene("grakk", "forge");
     const reach = rules.rifts.halfWidth + s.a.radius;
@@ -248,7 +285,18 @@ describe("the Forge", () => {
     for (const sp of arena.spawns) for (const side of [-1, 0, 1]) expect(clear(sp.x + (side * arena.spawnSpread) / 2, sp.z)).toBe(true);
     // Straight from a spawn and straight from a flank, all the way to the orb.
     for (let d = 0; d <= 12; d += 0.5) for (const [x, z] of [[0, d], [0, -d], [d, 0], [-d, 0]] as const) expect(clear(x, z), `${x}, ${z}`).toBe(true);
-    for (const o of s.state.obstacles) expect(s.state.rifts.every((r) => polylineDistance(r.points, o.x, o.z) > rules.rifts.halfWidth + o.radius), `${o.kind} at ${o.x},${o.z}`).toBe(true);
+    // A round structure by its radius; a wall by its outline, walked every 0.2 m (an anvil wall stands along a trough).
+    for (const o of s.state.obstacles) {
+      const round = o.kind === "stone" || o.kind === "crate";
+      const cos = Math.cos(o.rot);
+      const sin = Math.sin(o.rot);
+      const outline: [number, number][] = [];
+      if (!round) for (let t = -o.halfWidth; t <= o.halfWidth; t += 0.2) for (const d of [-o.halfDepth, o.halfDepth]) outline.push([o.x + cos * t - sin * d, o.z + sin * t + cos * d]);
+      for (const r of s.state.rifts) {
+        if (round) expect(polylineDistance(r.points, o.x, o.z), `${o.kind} at ${o.x},${o.z}`).toBeGreaterThan(rules.rifts.halfWidth + o.radius);
+        else for (const [x, z] of outline) expect(polylineDistance(r.points, x, z), `${o.kind} at ${o.x},${o.z}`).toBeGreaterThan(rules.rifts.halfWidth);
+      }
+    }
   });
 
   it("erupts in turn: opposite rifts together, the two pairs half a cycle apart", () => {
@@ -268,17 +316,24 @@ describe("the Forge", () => {
     expect(rest.some((id) => erupted.includes(id))).toBe(false);
   });
 
-  it("a body nailed to the pillar behind a rift is stunned on the rift's edge", () => {
+  it("a body shoved across a trough into the anvil wall along it is stunned on the trough's edge", () => {
     const s = scene("quill", "forge");
-    const pillar = s.state.obstacles.find((o) => o.kind === "stone" && o.x > 0 && o.z > 0)!;
-    const k = Math.SQRT1_2;
-    // Pyra stands on the rift, Quill on the orb's side of her; the pillar is right behind her.
-    place(s.b, 4.7, 4.7);
-    place(s.a, 4.7 - 2.2 * k, 4.7 - 2.2 * k, Math.PI / 4);
-    const rift = s.state.rifts.find((r) => polylineDistance(r.points, s.b.x, s.b.z) < 0.2)!;
+    const wall = s.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z > 0)!;
+    const rift = s.state.rifts.reduce((best, r) => (polylineDistance(r.points, wall.x, wall.z) < polylineDistance(best.points, wall.x, wall.z) ? r : best));
+    // The point of the trough beside the middle of the wall (a trough is straight), and the way from it to the wall.
+    const from = rift.points[0]!;
+    const to = rift.points[rift.points.length - 1]!;
+    const along = ((wall.x - from.x) * (to.x - from.x) + (wall.z - from.z) * (to.z - from.z)) / ((to.x - from.x) ** 2 + (to.z - from.z) ** 2);
+    const beside = { x: from.x + (to.x - from.x) * along, z: from.z + (to.z - from.z) * along };
+    const gap = Math.hypot(wall.x - beside.x, wall.z - beside.z);
+    const nx = (wall.x - beside.x) / gap;
+    const nz = (wall.z - beside.z) / gap;
+    // Pyra stands on the trough, Quill on the far side of her from the wall.
+    place(s.b, beside.x, beside.z);
+    place(s.a, beside.x - 2.2 * nx, beside.z - 2.2 * nz, Math.atan2(nx, nz));
     const erupting = 0.4 + 0.3 + cycle.erupt;
     Object.assign(rift, { phase: "erupt", time: erupting, total: erupting });
-    s.input.aim = { x: pillar.x, z: pillar.z };
+    s.input.aim = { x: wall.x, z: wall.z };
     s.input.press = ["secondary"];
     const ev = s.run(erupting);
     expect(of(ev, "slam")).toHaveLength(1);
@@ -396,5 +451,215 @@ describe("the Frost Gates", () => {
   it("bots finish a match on it, and a 2v2", () => {
     expect(runBotMatch({ seed: 7, champions: ["grakk", "pyra"], arena: "frost" }).winner).not.toBe(-1);
     expect(runBotMatch({ seed: 8, champions: ["quill", "lune", "tally", "gochu"], arena: "frost" }).winner).not.toBe(-1);
+  }, BOT_MATCH_TIMEOUT_MS * 2);
+});
+
+describe("the Mill Quay", () => {
+  const quay = arenas.quay;
+  const shape = quay.shape!;
+  const canal = surfaces.canal;
+
+  it("is a street: a wall longer than it is wide, the teams at its two ends, facing each other", () => {
+    expect(shape.kind).toBe("rect");
+    if (shape.kind !== "rect") return;
+    expect(shape.halfWidth).toBeGreaterThan(shape.halfDepth * 2);
+    const s = scene("grakk", "quay");
+    expect(arenaShape(s.state)).toEqual(shape);
+    expect(s.a.x).toBeCloseTo(quay.spawns![0].x, 6);
+    expect(s.b.x).toBeCloseTo(quay.spawns![1].x, 6);
+    expect(s.a.z).toBeCloseTo(0, 6);
+    // Each looks down the street at the other.
+    expect(s.a.face).toBeCloseTo(Math.PI / 2, 6);
+    expect(s.b.face).toBeCloseTo(-Math.PI / 2, 6);
+    expect(wallReach(shape)).toBeCloseTo(Math.hypot(shape.halfWidth, shape.halfDepth), 9);
+  });
+
+  it("stands team-mates side by side across the street", () => {
+    const state = createMatch({
+      seed: 5,
+      mode: "duel",
+      arena: "quay",
+      players: ["grakk", "pyra", "lune", "quill"].map((champion) => ({ champion, controller: "bot" as const })),
+    });
+    for (const team of [0, 1] as const) {
+      const mates = state.units.filter((u): u is ChampionUnit => u.kind === "champion" && u.team === team);
+      expect(mates).toHaveLength(2);
+      expect(mates[0]!.x).toBeCloseTo(mates[1]!.x, 6);
+      expect(Math.abs(mates[0]!.z - mates[1]!.z)).toBeCloseTo(arena.spawnSpread, 6);
+    }
+  });
+
+  it("holds a body at its sides and at the end of a court", () => {
+    const s = scene("grakk", "quay");
+    if (shape.kind !== "rect") return;
+    place(s.b, -15, 0);
+    for (const [x, z, move, check] of [
+      [27, 0, { x: 1, z: 0 }, () => expect(s.a.x).toBeCloseTo(shape.halfWidth - arena.wallMargin, 2)],
+      [-27, 0, { x: -1, z: 0 }, () => expect(s.a.x).toBeCloseTo(-shape.halfWidth + arena.wallMargin, 2)],
+      [17, -8, { x: 0, z: -1 }, () => expect(s.a.z).toBeCloseTo(-shape.halfDepth + arena.wallMargin, 2)],
+      [-17, 8, { x: 0, z: 1 }, () => expect(s.a.z).toBeCloseTo(shape.halfDepth - arena.wallMargin, 2)],
+    ] as const) {
+      place(s.a, x, z);
+      s.input.move = move;
+      s.run(4);
+      check();
+    }
+  });
+
+  it("has a gate at each end: a wall across street and canals with a gateway in the middle, and a dead-end court behind it", () => {
+    const s = scene("grakk", "quay");
+    const walls = s.state.obstacles.filter((o) => o.kind === "concrete" && o.x > 20 && Math.abs(o.rot) > 1);
+    expect(walls).toHaveLength(2);
+    const gate = walls[0]!.x;
+    const opening = Math.abs(walls[0]!.z) - walls[0]!.halfWidth;
+    place(s.b, -10, 0);
+    // Out of the court through the gateway.
+    place(s.a, quay.spawns![1].x, 0);
+    s.input.move = { x: -1, z: 0 };
+    s.run(1.5);
+    expect(s.a.x).toBeLessThan(gate - 2);
+    // Not through the wall beside it, on the street or in a canal.
+    for (const z of [opening + 1.2, -9]) {
+      place(s.a, gate - 3, z);
+      s.input.move = { x: 1, z: 0 };
+      s.run(2);
+      expect(s.a.x, `${z}`).toBeLessThan(gate - walls[0]!.halfDepth);
+    }
+    // The court is closed in at its sides: a step off the street's line is a building.
+    place(s.a, quay.spawns![1].x, 0);
+    s.input.move = { x: 0, z: 1 };
+    s.run(3);
+    expect(s.a.z).toBeLessThan(opening * 2 + 1);
+    // The courts are dry, and the wall cuts sight: from the street the corner of the enemy's court is not seen.
+    expect(surfaceAt(s.state, 26, 9)).toBe(surfaces.stone);
+    expect(sightLine(s.state, { x: 0, z: 5 }, { x: gate + 3, z: -5 })).toBe(false);
+    expect(sightLine(s.state, { x: 12, z: 0 }, { x: gate + 3, z: 0 })).toBe(true);
+  });
+
+  it("has canals with straight banks from gate to gate and a round yard that bulges into them", () => {
+    const s = scene("grakk", "quay");
+    const on = (x: number, z: number) => surfaceAt(s.state, x, z);
+    // The bank is the same line all the way along the quay, not the ragged edge of a ring of tiles.
+    for (let x = -21; x <= 21; x += 1.3) {
+      if (Math.abs(x) < 9.5) continue;
+      expect(on(x, 6.45), `${x}`).toBe(surfaces.stone);
+      expect(on(x, -6.45), `${x}`).toBe(surfaces.stone);
+      expect(on(x, 6.55), `${x}`).toBe(canal);
+      expect(on(x, -11.4), `${x}`).toBe(canal);
+    }
+    // The yard, and the neck of water past it.
+    expect(on(0, 8.9)).toBe(surfaces.stone);
+    expect(on(0, 9.1)).toBe(canal);
+    expect(on(6.3, 6.8)).toBe(canal);
+  });
+
+  it("breaks the line from gate to gate: a guardian each side of the dais, a wall across half the street beyond it", () => {
+    const s = scene("grakk", "quay");
+    const guardians = s.state.obstacles.filter((o) => o.kind === "stone");
+    expect(guardians.map((o) => [o.x, o.z]).sort()).toEqual([[-8, 0], [8, 0]]);
+    const walls = s.state.obstacles.filter((o) => o.kind === "concrete" && Math.abs(o.x) < 20);
+    expect(walls).toHaveLength(2);
+    // No straight look down the middle of the street, nor down the half a wall stands on; the other half is open as far as the yard.
+    expect(sightLine(s.state, { x: -20, z: 0 }, { x: 20, z: 0 })).toBe(false);
+    expect(sightLine(s.state, { x: -20, z: -4 }, { x: 0, z: -4 })).toBe(false);
+    expect(sightLine(s.state, { x: -20, z: 4 }, { x: 0, z: 4 })).toBe(true);
+    expect(sightLine(s.state, { x: 20, z: 4 }, { x: 0, z: 4 })).toBe(false);
+    // Each wall hides its two shards, one of each kind, from the dais; they lie on dry stone on its gate side.
+    for (const wall of walls) {
+      const behind = quay.shards.filter((sh) => Math.sign(sh.x) === Math.sign(wall.x));
+      expect(behind.map((sh) => sh.kind).sort()).toEqual(["energy", "health"]);
+      for (const sh of behind) {
+        expect(Math.abs(sh.x)).toBeGreaterThan(Math.abs(wall.x) + 1);
+        expect(surfaceAt(s.state, sh.x, sh.z)).toBe(surfaces.stone);
+        expect(sightLine(s.state, { x: 0, z: 0 }, sh)).toBe(false);
+      }
+      // A stall leans on the wall's yard side.
+      const stall = s.state.obstacles.find((o) => o.kind === "wood" && Math.sign(o.x) === Math.sign(wall.x))!;
+      expect(Math.abs(stall.x)).toBeLessThan(Math.abs(wall.x));
+      expect(Math.abs(wall.x) - Math.abs(stall.x)).toBeLessThan(1);
+      expect(stall.z).toBeCloseTo(wall.z, 6);
+    }
+    expect(s.state.obstacles.filter((o) => o.kind === "crate")).toHaveLength(12);
+  });
+
+  it("carries whoever stands in a canal: east in the far one, west in the near one, and nobody on stone", () => {
+    const s = scene("grakk", "quay");
+    const drift = (x: number, z: number) => {
+      place(s.a, x, z);
+      place(s.b, -x, -z);
+      s.run(1);
+      return { a: s.a.x - x, az: s.a.z - z, b: s.b.x + x };
+    };
+    // The far canal (-z) runs east, the near one west; the other team's champion, at the mirror place, goes the other way.
+    const far = drift(-19.5, -8);
+    expect(far.a).toBeGreaterThan(canal.flow! * 0.94);
+    expect(far.a).toBeLessThan(canal.flow! * 1.01);
+    expect(far.az).toBeCloseTo(0, 6);
+    expect(far.b).toBeCloseTo(-far.a, 6);
+    // On the quay and in the yard nothing moves; past the yard, in the neck of water, it does.
+    for (const [x, z] of [[-15, 3], [-2, -8.2]] as const) {
+      const still = drift(x, z);
+      expect(still.a, `${x}, ${z}`).toBeCloseTo(0, 6);
+    }
+    expect(drift(0, -10.5).a).toBeGreaterThan(canal.flow! * 0.94);
+  });
+
+  it("slows a walk against the current to a crawl and speeds one with it", () => {
+    const s = scene("grakk", "quay");
+    // Along the far wall.
+    const walk = (dir: number) => {
+      place(s.a, 10 * -dir, -11);
+      place(s.b, 0, 3);
+      s.input.move = { x: dir, z: 0 };
+      s.run(0.4);
+      const from = s.a.x;
+      s.run(1);
+      return (s.a.x - from) * dir;
+    };
+    const down = walk(1);
+    const up = walk(-1);
+    s.input.move = { x: 0, z: 0 };
+    expect(down - up).toBeCloseTo(canal.flow! * 2, 0);
+    expect(up).toBeGreaterThan(0.5);
+  });
+
+  it("carries a crate down the canal until the yard holds it", () => {
+    const s = scene("grakk", "quay");
+    place(s.a, -18, 0);
+    place(s.b, 18, 0);
+    const crate = s.state.obstacles.find((o) => o.kind === "crate")!;
+    crate.x = -10;
+    crate.z = -10.5;
+    s.run(2);
+    expect(crate.x - -10).toBeGreaterThan(canal.flow! * 2 * 0.94);
+    expect(crate.z).toBeCloseTo(-10.5, 1);
+    // It beaches where the yard stands out into the canal: stone carries nothing.
+    crate.x = -12;
+    crate.z = -7.5;
+    s.run(5);
+    expect(surfaceAt(s.state, crate.x, crate.z)).toBe(surfaces.stone);
+    expect(Math.hypot(crate.x, crate.z)).toBeLessThan(9.01);
+  });
+
+  it("puts a burn out in the water", () => {
+    const s = scene("grakk", "quay");
+    place(s.a, -17, 2);
+    place(s.b, 10, 2);
+    applyStatus({ state: s.state, events: [], rng: createRng(1), dt: TICK_DT }, s.a, { id: "burn", duration: 5, amount: 4 });
+    s.run(0.2);
+    expect(hasStatus(s.a, "burn")).toBe(true);
+    place(s.a, -17, 8.5);
+    s.run(0.1);
+    expect(hasStatus(s.a, "burn")).toBe(false);
+  });
+
+  it("closes the sudden death zone from its corners", () => {
+    const s = scene("grakk", "quay");
+    expect(s.state.suddenDeath.zoneRadius).toBeCloseTo(wallReach(shape), 6);
+  });
+
+  it("bots finish a match on it, and a 2v2", () => {
+    expect(runBotMatch({ seed: 7, champions: ["grakk", "pyra"], arena: "quay" }).winner).not.toBe(-1);
+    expect(runBotMatch({ seed: 8, champions: ["quill", "lune", "tally", "gochu"], arena: "quay" }).winner).not.toBe(-1);
   }, BOT_MATCH_TIMEOUT_MS * 2);
 });
