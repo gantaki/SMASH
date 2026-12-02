@@ -2954,3 +2954,182 @@ input.tp-value {
   pointer-events: none;
   white-space: pre;
 }
+
+/* The loading screen before a fight (ui/MatchLoading.tsx, ADR 0028): the arena's name, the two sides face to face on
+   the dark arena floor of the title card, and a bar. Inked like the rest of the interface (ART_STYLE §7). */
+.match-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 3.2vh, 32px);
+  padding: 24px 16px 96px;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(22, 14, 10, 0.2) 0%, rgba(12, 7, 4, 0.88) 75%),
+    url("/art/ui/loading-bg.webp") center / cover,
+    var(--bg);
+}
+.match-loading.out {
+  pointer-events: none;
+  animation: match-loading-out 0.4s ease-in both;
+}
+@keyframes match-loading-out {
+  to {
+    opacity: 0;
+  }
+}
+.ml-head {
+  text-align: center;
+}
+.ml-head h2 {
+  margin: 0;
+  font: 400 clamp(34px, 5vw, 56px) / 1.05 var(--title);
+  color: var(--ink);
+  text-shadow: 0 4px 0 var(--outline);
+}
+.ml-head p {
+  margin: 6px 0 0;
+  font: 400 15px/1 "Russo One", sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+.ml-sides {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 3vw, 40px);
+  max-width: 100%;
+}
+.ml-side {
+  display: flex;
+  gap: clamp(8px, 1.4vw, 16px);
+}
+.ml-side.ally {
+  animation: ml-in-left 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.ml-side.foe {
+  animation: ml-in-right 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes ml-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-48px);
+  }
+}
+@keyframes ml-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+.ml-fighter {
+  --side: var(--ally);
+  margin: 0;
+  width: clamp(104px, 15vw, 200px);
+  text-align: center;
+}
+.ml-fighter.foe {
+  --side: var(--foe);
+}
+.ml-art {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border: 3px solid var(--outline);
+  border-radius: 6px;
+  background: linear-gradient(180deg, var(--plate), color-mix(in srgb, var(--side) 30%, var(--plate)));
+  box-shadow:
+    inset 0 -4px 0 var(--side),
+    0 5px 0 var(--outline);
+}
+.ml-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 8%;
+}
+/* The other side faces the viewer's: its cutouts are turned round. */
+.ml-fighter.foe .ml-art img {
+  transform: scaleX(-1);
+}
+.ml-art span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 400 64px/1 var(--title);
+  color: var(--soft);
+}
+.ml-fighter figcaption {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ml-fighter b {
+  font: 400 clamp(15px, 1.6vw, 19px) / 1.1 "Russo One", sans-serif;
+  color: var(--ink);
+  text-shadow: 0 2px 0 var(--outline);
+}
+.ml-fighter small {
+  font-size: 12px;
+  color: var(--mut);
+}
+.ml-vs {
+  font: 400 clamp(40px, 6vw, 72px) / 1 var(--title);
+  color: var(--gold);
+  text-shadow: 0 4px 0 var(--outline);
+  -webkit-text-stroke: 2px var(--outline);
+}
+.ml-bar {
+  width: min(520px, 80vw);
+  height: 14px;
+  border: 3px solid var(--outline);
+  border-radius: 8px;
+  background: var(--plate);
+  box-shadow: 0 4px 0 var(--outline);
+  overflow: hidden;
+}
+.ml-bar i {
+  display: block;
+  height: 100%;
+  width: calc(var(--p, 0) * 100%);
+  background: linear-gradient(90deg, var(--fire), var(--gold));
+  transition: width 0.25s ease-out;
+}
+.ml-label {
+  margin: -6px 0 0;
+  font: 400 18px/1 "Russo One", sans-serif;
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink);
+  text-shadow: 0 3px 0 var(--outline);
+}
+@media (max-width: 640px) {
+  .ml-sides {
+    flex-direction: column;
+  }
+  .ml-fighter {
+    width: clamp(84px, 24vw, 120px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .match-loading.out {
+    animation: none;
+    opacity: 0;
+  }
+  .ml-side.ally,
+  .ml-side.foe {
+    animation: none;
+  }
+  .ml-bar i {
+    transition: none;
+  }
+}

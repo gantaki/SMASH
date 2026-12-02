@@ -32,6 +32,7 @@ import { killCamDuration, planKillCam, type KillCam } from "./killcam.ts";
 import { GameView } from "./render/GameView.ts";
 import { DEFAULT_FEEL, DeathSlowMo, type ViewFeel } from "./render/feel.ts";
 import { applyKitPatch, type KitPatch } from "./kitTuning.ts";
+import { LOADED_RESEND_S, MATCH_LOAD_MAX_S, MATCH_LOAD_MIN_S, PEER_LOAD_WAIT_S, lineupOf, type Lineup } from "./matchLoading.ts";
 
 /** "duel2": 2v2, the player with a bot ally against two bots. */
 export type GameMode = "duel" | "duel2" | "training" | "demo" | "online";
@@ -100,6 +101,12 @@ export interface GameOptions {
   onMatchEnd?: (won: boolean, score: [number, number], summary: MatchSummary) => void;
   onPause?: (paused: boolean) => void;
   onTrainingStats?: (s: TrainingStats) => void;
+  /**
+   * The loading screen before the fight (ADR 0028; not behind the menu): how much has loaded, 0..1, and that the
+   * fight has started. Until then the match is drawn but does not run, and takes no input.
+   */
+  onLoadProgress?: (share: number) => void;
+  onBegin?: () => void;
 }
 
 const KEY_SLOTS: Record<string, AbilitySlot> = { Space: "mobility", KeyQ: "q", KeyE: "e", KeyR: "companion", KeyX: "ultimate" };
@@ -178,6 +185,11 @@ export class Game {
   private hostHold = 0;
   /** Online guest: events of the tick that decided a round, kept back for the kill cam replay to show. */
   private held: { events: SimEvent[]; state: MatchState; age: number } | null = null;
+  /** The fight has started: before it, the loading screen is up (ADR 0028). The demo behind the menu never waits. */
+  private begun: boolean;
+  /** Online host: the guest has said it has loaded. */
+  private peerLoaded = false;
+  private onPeerLoaded: (() => void) | null = null;
 
   constructor(private readonly opts: GameOptions) {
     const { mode } = opts;
@@ -231,22 +243,87 @@ export class Game {
     );
     this.view.orbit = mode === "demo";
     this.aim = { x: me.x, z: me.z + (this.viewerTeam === 0 ? -6 : 6) };
+    this.begun = mode === "demo";
     if (mode !== "demo") this.bindInput();
-    // Presentation-only randomness: which battle track plays never reaches the sim.
+    // Presentation-only randomness: which battle track plays never reaches the sim. It starts on the loading screen.
     if (mode !== "demo" && MUSIC_IDS.length > 0) opts.audio.playMusic(MUSIC_IDS[Math.floor(Math.random() * MUSIC_IDS.length)]!, this);
     if (mode === "online" && opts.online) this.bindOnline(opts.online);
+    this.raf = requestAnimationFrame(this.frame);
+    if (!this.begun) void this.load();
+  }
+
+  /** Who fights, as the loading screen shows them. */
+  get lineup(): Lineup {
+    return lineupOf(this.state, this.viewerSlot);
+  }
+
+  /**
+   * The loading screen (ADR 0028): everything the fight can show is loaded, compiled and uploaded while the match is
+   * drawn but held (GameView.prepare), the sounds and voices are decoded, the screen has shown for its minimum, and
+   * online both players are done; then the fight starts. Never longer than the maximum: what is left finishes in the
+   * fight.
+   */
+  private async load(): Promise<void> {
+    const started = performance.now();
+    const sleep = (s: number) => new Promise<void>((r) => window.setTimeout(r, s * 1000));
+    let view = 0;
+    const work = Promise.all([
+      this.view.prepare((share) => {
+        view = share;
+        if (!this.disposed) this.opts.onLoadProgress?.(view * 0.9);
+      }),
+      this.opts.audio.settled(),
+    ]).then(() => !this.disposed && this.opts.onLoadProgress?.(1));
+    await Promise.race([work, sleep(MATCH_LOAD_MAX_S)]);
+    const waited = (performance.now() - started) / 1000;
+    if (waited < MATCH_LOAD_MIN_S) await sleep(MATCH_LOAD_MIN_S - waited);
+    if (this.disposed || this.begun) return;
+    const online = this.opts.online;
+    if (this.opts.mode !== "online" || !online) return this.begin();
+    if (online.role === "host") {
+      // Both have loaded, or the guest is taking too long: the fight starts for both.
+      if (!this.peerLoaded) await Promise.race([new Promise<void>((r) => (this.onPeerLoaded = r)), sleep(PEER_LOAD_WAIT_S)]);
+      this.onPeerLoaded = null;
+      if (this.disposed) return;
+      online.room.sendControl({ t: "go" });
+      return this.begin();
+    }
+    // The guest waits for the host's word (or its first snapshot), saying again now and then that it is ready.
+    while (!this.begun && !this.disposed) {
+      online.room.sendControl({ t: "loaded" });
+      await sleep(LOADED_RESEND_S);
+    }
+  }
+
+  /** The fight starts: the sim runs, input counts, the champions speak. */
+  private begin(): void {
+    if (this.begun || this.disposed) return;
+    this.begun = true;
+    const { mode } = this.opts;
+    this.view.begin();
     if (mode === "duel" || mode === "duel2" || mode === "online") this.hud?.message("Round 1", 1.1, true);
     if (mode === "training") this.hud?.message("Training: 1–6 are the range commands; 6 switches between the mechanics lab and the arena", 2.5);
-    this.raf = requestAnimationFrame(this.frame);
+    this.opts.onBegin?.();
+    // The player looked away while it loaded: an offline match starts paused, as it would have on the blur.
+    if (mode !== "online" && !document.hasFocus()) this.setPaused(true);
   }
 
   private bindOnline(online: OnlineGameOptions): void {
     const { room, onOpponentLeft } = online;
     if (this.hostSession) {
-      this.cleanup.push(room.onInput((inp) => this.hostSession!.pushGuestInput(inp)));
+      this.cleanup.push(
+        room.onInput((inp) => {
+          // A guest sends no input before the fight starts: one that does is an older client already playing, which
+          // never says "loaded". Waiting for it would only hold both.
+          if (!this.begun) this.peerReady();
+          this.hostSession!.pushGuestInput(inp);
+        }),
+      );
     } else if (this.guestSession) {
       this.cleanup.push(
         room.onSnap((snap) => {
+          // The host is playing: the fight has started (a host that never says "go" starts it this way too).
+          this.begin();
           const before = this.state;
           const res = this.guestSession!.applySnapshot(snap);
           if (!res) return;
@@ -278,8 +355,16 @@ export class Game {
       room.onPeerLeave(() => onOpponentLeft?.()),
       room.onControl((msg) => {
         if (msg.t === "leave") onOpponentLeft?.();
+        if (msg.t === "loaded" && this.hostSession) this.peerReady();
+        if (msg.t === "go" && this.guestSession) this.begin();
       }),
     );
+  }
+
+  /** Host: the guest has loaded (or is playing already). */
+  private peerReady(): void {
+    this.peerLoaded = true;
+    this.onPeerLoaded?.();
   }
 
   /** Guest: show the round's end right away (no kill cam is coming, or it is switched off). */
@@ -301,8 +386,8 @@ export class Game {
   private bindInput(): void {
     const { canvas } = this.opts;
     this.listen(window, "keydown", (e) => {
-      // Typing in the chat (or any other field) is not playing.
-      if (isTextField(e.target)) return;
+      // Typing in the chat (or any other field) is not playing; nor is anything pressed on the loading screen.
+      if (isTextField(e.target) || !this.begun) return;
       const k = e.code;
       this.exHeld = e.shiftKey;
       if (this.state.phase === "matchEnd") {
@@ -351,6 +436,11 @@ export class Game {
       this.mouse.x = e.clientX;
       this.mouse.y = e.clientY;
       this.exHeld = e.shiftKey;
+      // On the loading screen a button is only remembered as held: still held when the fight starts, it is no press.
+      if (!this.begun) {
+        this.mouseButtons = e.buttons;
+        return;
+      }
       this.onButtons(e.buttons, e.target === canvas, BUTTON_BITS[e.button] ?? 0, e.shiftKey);
     });
     this.listen(canvas, "pointerdown", () => this.opts.audio.unlock());
@@ -380,7 +470,7 @@ export class Game {
   }
 
   setPaused(paused: boolean): void {
-    if (this.opts.mode === "demo" || this.state.phase === "matchEnd") return;
+    if (this.opts.mode === "demo" || !this.begun || this.state.phase === "matchEnd") return;
     if (this.opts.mode === "online") {
       if (paused === this.menuOpen) return;
       this.menuOpen = paused;
@@ -551,7 +641,8 @@ export class Game {
     this.raf = requestAnimationFrame(this.frame);
     let dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
     this.last = now;
-    if (this.paused) dt = 0;
+    // Held on the loading screen: drawn (the first frames build what the fight shows), never run.
+    if (this.paused || !this.begun) dt = 0;
     this.time += dt;
     // Slow motion scales game time; the guest gently matches its sim rate to the host's input buffer. A death slows
     // everything for a moment (on the host and the guest alike, from the same state), unless the kill cam has it.

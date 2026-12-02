@@ -67,6 +67,13 @@ export type PeerControlMessage =
       difficulty?: BotDifficulty;
     }
   | { t: "rematch"; ready?: boolean; champion?: ChampionId }
+  /**
+   * The loading screen before a fight (ADR 0028): the guest says it has loaded everything ("loaded"); the host starts
+   * the fight once both have, or once it has waited long enough, and says so ("go"). A host that never says "go" (an
+   * older client) has started the fight when its first snapshot arrives.
+   */
+  | { t: "loaded" }
+  | { t: "go" }
   | { t: "leave" };
 
 export interface PingPacket {

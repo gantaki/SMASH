@@ -28,7 +28,7 @@ What the game does about it, and what you must keep true:
 | Every program compiled stays until the match ends (`keepPrograms`): a transient that comes back does not recompile | `render/vfx/warm.ts`, called by `GameView` after each render |
 | **A new effect, or a new material variant, gets a call in the warm-up.** No exceptions | your module's `warm()`, or `warm.ts` for the older effects |
 | The warm-up adds no lights to the scene it compiles against (the light count is in every program's key) | `warm.ts` removes them |
-| The menu's demo fight and the coming loading screen (before a fight) are where compiling and loading happen; never the first second of a fight | the loading screen is a planned task |
+| The loading screen before a fight is where compiling and loading happen, never the fight: the match is drawn but held until every model, Spine sheet and texture in flight is in, every warm-up has compiled and a last pass over the whole scene is done (ADR 0028) | `GameView.prepare`, `Game.load`, `render/loadTracker.ts` |
 
 **Check:** in the training range, cast every ability twice and read `window.__smash.view.renderer.info.programs.length`
 before and after each cast: it must not change. `node tools/perf/cast_programs.cjs <Champion>` (with the dev client

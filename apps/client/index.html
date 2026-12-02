@@ -80,6 +80,19 @@
         color: #f7ebd9;
         text-shadow: 0 3px 0 #0b0705;
       }
+      /* The browser holds sound back until the player does something: the screen waits for a click, and says so. */
+      .loading.gate {
+        cursor: pointer;
+      }
+      .loading.gate .loading-label {
+        color: #ffc93c;
+        animation: loading-call 1.4s ease-in-out infinite alternate;
+      }
+      @keyframes loading-call {
+        from {
+          opacity: 0.55;
+        }
+      }
       .loading-tip {
         position: absolute;
         left: 24px;
@@ -106,7 +119,8 @@
           animation: none;
           opacity: 0;
         }
-        .loading-tip {
+        .loading-tip,
+        .loading.gate .loading-label {
           animation: none;
         }
       }

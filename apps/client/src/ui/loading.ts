@@ -1,13 +1,15 @@
 // What the loading screen waits for, and for how long. Pure: the component (LoadingScreen.tsx) does the fetching.
 
 import { arena, rules } from "@smash/content";
-import { MENU_MUSIC, MUSIC } from "../audio/manifest.ts";
 import { ABILITY_ART, LOADING_ART, LOGO, MODE_ART, PORTRAITS, TILES } from "./art.ts";
 
 /** Shown at least this long, so that on a fast line it reads as a title card and not as a flash. Seconds. */
 export const LOADING_MIN_S = 2;
-/** Never longer than this: whatever is still loading then goes on loading behind the menu. Seconds. */
-export const LOADING_MAX_S = 5;
+/**
+ * Never longer than this: whatever is still loading then goes on loading behind the menu. Long enough for the
+ * champions' models on an ordinary line, so that the first fight finds them in. Seconds.
+ */
+export const LOADING_MAX_S = 15;
 /** The fade from the loading screen to the menu; matches `loading-out` in styles.css. Seconds. */
 export const LOADING_FADE_S = 0.45;
 
@@ -15,22 +17,36 @@ export const LOADING_FADE_S = 0.45;
 export const LOADING_FONTS: readonly string[] = ['400 1em "Knewave"', '400 1em "Russo One"', "400 1em Rubik", "600 1em Rubik"];
 
 /**
- * The images and the track the main menu shows first: the logo, the mode icons, every champion's tile, the first
- * champion's portrait, the ability icons (small) and the menu's music. The other portraits and the 3D models are
- * larger and load behind the menu.
+ * How much each kind of thing counts towards the bar: an image or a face is small, the menu's track and the sounds a
+ * few times more, the champions' models (megabytes) the most.
  */
-export function loadingAssets(firstChampion: string): { images: string[]; audio: string[] } {
+export const LOADING_WEIGHT = { image: 1, font: 1, music: 8, sounds: 8, models: 25 } as const;
+
+/**
+ * The images the main menu shows first: the logo, the mode icons, every champion's tile, the first champion's
+ * portrait and the ability icons (small). The other portraits load behind the menu. The menu's track, the sounds and
+ * the 3D models are loaded by the screen too (LoadingScreen.tsx), the track first of all.
+ */
+export function loadingAssets(firstChampion: string): { images: string[] } {
   const images = new Set<string>([LOGO, ...Object.values(LOADING_ART), ...Object.values(MODE_ART), ...Object.values(TILES), ...Object.values(ABILITY_ART)]);
   const portrait = PORTRAITS[firstChampion];
   if (portrait) images.add(portrait);
-  const music = MUSIC[MENU_MUSIC];
-  return { images: [...images], audio: music ? [music.file] : [] };
+  return { images: [...images] };
 }
 
 /** Whether the loading screen may go: everything is in and the minimum is up, or the maximum is up anyway. */
 export function loadingDone(elapsedS: number, loaded: number, total: number): boolean {
   if (elapsedS >= LOADING_MAX_S) return true;
   return loaded >= total && elapsedS >= LOADING_MIN_S;
+}
+
+/**
+ * Whether the screen must wait for a click or a key before it goes: browsers hold sound back until the player has
+ * done something on the page, and the menu's music is to be playing when the menu shows. Not when the browser lets
+ * the page play sound already, nor when the player has turned the sound or the music off.
+ */
+export function loadingNeedsGesture(audible: boolean, muted: boolean, musicOn: boolean): boolean {
+  return !audible && !muted && musicOn;
 }
 
 /**

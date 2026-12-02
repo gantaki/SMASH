@@ -357,8 +357,8 @@ export class SpineFx {
    * Compiles the sheets' shader and uploads their pages before the fight (call once they are loaded): the first effect
    * played would otherwise do both mid-frame (docs/PERFORMANCE.md §1).
    */
-  warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene): void {
-    for (const sheet of this.sheets.values()) sheet.warm(renderer, camera, scene).catch((e: unknown) => console.warn("[spine warm-up]", e));
+  warm(renderer: THREE.WebGLRenderer, camera: THREE.Camera, scene: THREE.Scene): Promise<unknown> {
+    return Promise.all([...this.sheets.values()].map((sheet) => sheet.warm(renderer, camera, scene).catch((e: unknown) => console.warn("[spine warm-up]", e))));
   }
 
   update(camera: THREE.Camera, dt: number): void {

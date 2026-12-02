@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
+import type { AudioEngine } from "../audio/AudioEngine.ts";
+import { MENU_MUSIC } from "../audio/manifest.ts";
+import { preloadCharacters } from "../game/render/characters.ts";
 import { LOADING_ART } from "./art.ts";
-import { LOADING_FADE_S, LOADING_FONTS, loadingAssets, loadingDone, loadingProgress, loadingTips } from "./loading.ts";
+import { LOADING_FADE_S, LOADING_FONTS, LOADING_WEIGHT, loadingAssets, loadingDone, loadingNeedsGesture, loadingProgress, loadingTips } from "./loading.ts";
 import { RichText } from "./RichText.tsx";
 
 /** Resolves when the image is in the browser's cache and decoded, or failed: a missing file must not hold the screen. */
@@ -10,45 +13,70 @@ function loadImage(src: string): Promise<void> {
   return img.decode().catch(() => undefined);
 }
 
-/** Fetches a file into the HTTP cache, so that the element that plays it later starts at once. */
-function loadFile(src: string): Promise<void> {
-  return fetch(src)
-    .then((r) => r.blob())
-    .then(() => undefined)
-    .catch(() => undefined);
-}
-
 function loadFont(font: string): Promise<void> {
   return document.fonts.load(font).then(() => undefined, () => undefined);
 }
 
 /**
- * The title card over the menu while its first screen loads (ui/loading.ts says what and for how long). index.html
- * draws the same markup before the script arrives, and this takes it over. The menu and its demo fight are mounted
- * under it from the start, so the arena and the models load at the same time.
+ * The title card over the menu while the game loads (ui/loading.ts says what and for how long). index.html draws the
+ * same markup before the script arrives, and this takes it over. The menu's music is the first thing it starts, so
+ * that it plays on this screen already; then the menu's pictures, the faces, every sound and the champions' models.
+ * The menu and its demo fight are mounted under it from the start, so the arena loads at the same time. When the
+ * browser holds sound back until the player does something, the screen asks for a click (or a key) before it goes.
  */
-export function LoadingScreen({ champion, onDone }: { champion: string; onDone(): void }) {
+export function LoadingScreen({ champion, audio, onDone }: { champion: string; audio: AudioEngine; onDone(): void }) {
   const [loaded, setLoaded] = useState(0);
   const [elapsed, setElapsed] = useState(() => performance.now() / 1000);
-  const [{ images, audio }] = useState(() => loadingAssets(champion));
+  const [audible, setAudible] = useState(() => audio.audible);
+  // A click or a key has been given: that is all a browser asks for, whether or not its sound then starts.
+  const [gestured, setGestured] = useState(false);
+  const [{ images }] = useState(() => loadingAssets(champion));
   // Presentation-only randomness: a different tip on each load.
   const [tip] = useState(() => {
     const tips = loadingTips();
     return tips[Math.floor(Math.random() * tips.length)]!;
   });
-  const total = images.length + audio.length + LOADING_FONTS.length;
-  const done = loadingDone(elapsed, loaded, total);
+  const W = LOADING_WEIGHT;
+  const total = images.length * W.image + LOADING_FONTS.length * W.font + W.music + W.sounds + W.models;
+  const ready = loadingDone(elapsed, loaded, total);
+  const gate = ready && !gestured && loadingNeedsGesture(audible, audio.muted, audio.musicEnabled);
+  const done = ready && !gate;
 
   useEffect(() => {
-    const tick = () => setLoaded((n) => n + 1);
-    for (const src of images) void loadImage(src).then(tick);
-    for (const src of audio) void loadFile(src).then(tick);
-    for (const f of LOADING_FONTS) void loadFont(f).then(tick);
+    const add = (w: number) => () => setLoaded((n) => n + w);
+    // The music first: the track starts buffering (and playing, if the browser lets it) before anything else is asked for.
+    audio.playMusic(MENU_MUSIC, MENU_MUSIC);
+    audio.prime();
+    void audio.musicReady().then(add(W.music));
+    // Every sound of the manifest is fetched and decoded with the context that `prime` made.
+    void audio.settled().then(add(W.sounds));
+    void preloadCharacters().then(add(W.models));
+    for (const src of images) void loadImage(src).then(add(W.image));
+    for (const f of LOADING_FONTS) void loadFont(f).then(add(W.font));
     // Counted from the page's opening, not from this mount: on a slow line the script itself takes a while, and the
     // maximum is the player's wait, whatever it was spent on.
-    const t = window.setInterval(() => setElapsed(performance.now() / 1000), 100);
+    const t = window.setInterval(() => {
+      setElapsed(performance.now() / 1000);
+      setAudible(audio.audible);
+    }, 100);
     return () => window.clearInterval(t);
-  }, [images, audio]);
+  }, [images, audio, W]);
+
+  // A click or a key anywhere lets the sound out: the music starts on this screen, and a waiting screen goes.
+  useEffect(() => {
+    const unlock = (e: Event) => {
+      // Escape is no gesture to a browser: it lets no sound out.
+      if (e instanceof KeyboardEvent && e.key === "Escape") return;
+      audio.unlock();
+      setGestured(true);
+    };
+    window.addEventListener("pointerdown", unlock);
+    window.addEventListener("keydown", unlock);
+    return () => {
+      window.removeEventListener("pointerdown", unlock);
+      window.removeEventListener("keydown", unlock);
+    };
+  }, [audio]);
 
   useEffect(() => {
     if (!done) return;
@@ -58,13 +86,13 @@ export function LoadingScreen({ champion, onDone }: { champion: string; onDone()
 
   const progress = loadingProgress(elapsed, loaded, total);
   return (
-    <div className={done ? "loading out" : "loading"} role="progressbar" aria-label="Loading" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+    <div className={done ? "loading out" : gate ? "loading gate" : "loading"} role="progressbar" aria-label="Loading" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
       <div className="loading-logo">
         <img className="loading-swoosh track" src={LOADING_ART.swoosh} alt="" draggable={false} />
         <img className="loading-swoosh fill" src={LOADING_ART.swoosh} alt="" draggable={false} style={{ "--p": progress } as React.CSSProperties} />
         <img src={LOADING_ART.word} alt="SMASH" draggable={false} />
       </div>
-      <p className="loading-label">Loading</p>
+      <p className="loading-label">{gate ? "Click to start" : "Loading"}</p>
       <p className="loading-tip">
         <RichText text={tip} />
       </p>
