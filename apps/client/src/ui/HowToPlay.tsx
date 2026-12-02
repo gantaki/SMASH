@@ -11,6 +11,7 @@ const CONTROLS: readonly { keys: readonly string[]; text: string }[] = [
   { keys: ["X"], text: `ultimate: the whole bar, ${rules.energy.max} energy` },
   { keys: ["Shift"], text: `held with a button that has an EX mark: its EX version, for ${rules.energy.exCost} energy` },
   { keys: ["C"], text: "cancel a wind-up; the cooldown is not spent" },
+  { keys: ["Tab"], text: "held: what every button does (with Shift: the EX versions); or rest the pointer on a button" },
   { keys: ["Esc", "P"], text: "pause" },
   { keys: ["Enter"], text: "chat: Shift+Enter for your team only, Tab switches the channel" },
   { keys: ["M"], text: "sound" },

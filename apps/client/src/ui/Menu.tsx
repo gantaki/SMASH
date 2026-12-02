@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ABILITY_SLOTS, ARENA_IDS, BOT_DIFFICULTIES, arenas, getChampion, playableChampions, rules, type Ability, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
+import { ABILITY_SLOTS, ARENA_IDS, BOT_DIFFICULTIES, arenas, getChampion, playableChampions, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
+import { abilityCost } from "./abilityText.ts";
 import { ABILITY_ART, LOGO, MODE_ART, PORTRAITS, TILES } from "./art.ts";
 import { HowToPlay } from "./HowToPlay.tsx";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL, KEY_LABELS } from "./icons.ts";
@@ -34,15 +35,6 @@ interface Props {
   onDifficulty(d: BotDifficulty): void;
   onArena(id: ArenaId): void;
   onStart(): void;
-}
-
-/** What an ability costs: energy and the cooldown (left out for a basic attack's sub-second one). */
-function abilityCost(a: Ability): string | null {
-  if (a.energyCost === rules.energy.max) return "full energy bar";
-  const parts: string[] = [];
-  if (a.energyCost) parts.push(`${a.energyCost} energy`);
-  if (a.cooldown >= 1) parts.push(`${a.cooldown} s cooldown`);
-  return parts.length ? parts.join(", ") : null;
 }
 
 /** Shift is down: the EX modifier, in the menu as in a fight. Let go of when the window loses focus. */
