@@ -62,7 +62,7 @@ export type SimEvent =
       dot: boolean;
       /**
        * Where the hit physically came from, when it has a direction: the attacker (champion or companion),
-       * a point behind a projectile on its path, the centre of a blast. Absent for burn, zone, rifts and slams.
+       * a point behind a projectile on its path, the centre of a blast. Absent for burn, zone, rifts, slams and bumps.
        * `source` is who gets the credit, which for a companion is its owner standing somewhere else.
        */
       fromX?: number;

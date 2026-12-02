@@ -425,5 +425,6 @@ describe("Bots and sleep", () => {
     }
     expect(fed).toBeGreaterThan(0);
     expect(healed).toBeGreaterThan(0);
-  });
+    // Six whole matches: well past vitest's default 5 s on a loaded machine.
+  }, 30_000);
 });

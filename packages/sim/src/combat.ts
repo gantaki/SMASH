@@ -454,6 +454,8 @@ const companionDefOf = (ctx: Ctx, c: CompanionUnit) => {
 /**
  * What a shoved body does to the obstacle it runs into, slam or bump (rules.impact): it hurts it if it can break (a
  * crate, a wooden barrier, a raised wall), and sends a crate off the way the body was going, credited to the shover.
+ * A crate only gets here through a bump today (OBSTACLE_IMPACT.crate); the push stays shared so that a heavy movable
+ * thing that slams would need no code of its own.
  */
 function strikeObstacle(ctx: Ctx, o: Obstacle, nx: number, nz: number, f: Forced, source: Unit | null): void {
   damageObstacle(ctx, o, rules.impact.structureDamage);

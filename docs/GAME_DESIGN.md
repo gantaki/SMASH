@@ -373,7 +373,7 @@ Rules that keep it fair:
 - There is no weight ([ADR 0022](adr/0022-no-speed-or-weight-stats.md)): a shove moves every champion the distance on the ability; only Lune's `light` and `adrift` and the floor change it. `unstoppable` ignores knockback and pull entirely.
 - Forced movement cancels a cast in progress, so a shove is also an interrupt.
 - Typical distance is 3–5 m: enough to reach a wall that was within reach, not enough to cross the arena.
-- Arenas are built for it: something to be pushed into should be within about 6 m of any spot where fights happen.
+- Arenas are built for it: something to be pushed into should be within about 6 m of any spot where fights happen. Since wood only bumps ([ADR 0029](adr/0029-wood-gives.md)), that something is wood in places: on the classic arena the open middle around the orb has only the crates (±4 m) and the spawn barriers within reach, and its nearest concrete is 7.65 m from the centre. That is intended: the middle is for bumps and crates thrown, the slams are on its edges, where the concrete stands.
 
 **No slam cue.** For a few days in November 2026 the player was shown a slam before it happened: a line from an enemy to where one of their shoves would throw it into something solid. It was taken out at the owner's call: whether the wall is close enough is the player's read to make. What is left of it is `shoveOutcome` in `packages/sim/src/preview.ts`, which walks the path a shove would take (light and adrift, the surface under the target, obstacles, cover companions, the arena wall) and says what it ends in (`impact`: a slam, a bump into wood, a bumper's bounce); bots ask it whether a shove would end in a slam, and `preview.test.ts` checks that what it says is what happens.
 

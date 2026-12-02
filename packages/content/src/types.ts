@@ -35,7 +35,7 @@ export interface OnHit {
   /**
    * Pushes the target away. Hitting something hard on the way is a slam (rules.slam), something light a bump (rules.bump): OBSTACLE_IMPACT.
    * `toward`: the shove is turned round, back the way the blow came (toward its source, and no further than up
-   * against it): a tug. Anything solid on the way is a slam all the same.
+   * against it): a tug. What it runs into on the way ends it all the same: a slam or a bump.
    */
   knockback?: {
     distance: number;
@@ -50,7 +50,7 @@ export interface OnHit {
     falloff?: { from: number; to: number; min: number };
     /**
      * A throw over the source instead of away from it: the target is thrown toward the source, through it (bodies
-     * do not stop a shove), to land `over` meters behind it. Anything solid on the way is a slam (Pinch Toss).
+     * do not stop a shove), to land `over` meters behind it. Something hard on the way is a slam, wood a bump (Pinch Toss).
      */
     over?: number;
   };
@@ -423,7 +423,8 @@ export interface WallAbility extends AbilityCommon {
 
 /**
  * A charge along the ground toward the aim point. The first enemy touched takes onHit and is carried in front of the
- * caster to the end of the charge and `carry.beyond` meters further: into an obstacle it is a slam.
+ * caster to the end of the charge and `carry.beyond` meters further: into something hard it is a slam (with the carry's
+ * own `slamStun` and `slamDamage`), into wood a bump (OBSTACLE_IMPACT).
  */
 /**
  * Held to go further: how far a charge (DashAbility) or a rolling companion (the `roll` command) goes is set by how
@@ -912,7 +913,7 @@ export interface SurfaceDef {
   hideRange?: number;
   /**
    * A champion whose shove ends here slides on at this speed (m/s) along the shove, and slows as the floor's
-   * traction lets it stop, as after a run. Only a shove that ends on its own: a slam stops the body dead.
+   * traction lets it stop, as after a run. Only a shove that ends on its own: a slam or a bump stops the body dead.
    */
   glide?: number;
   /**
