@@ -8,7 +8,13 @@ import { abilityOf, companionPushOf, reach, stanceAbility, statusStrength, statu
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { propModel } from "./characters.ts";
 import type { Particles } from "./Particles.ts";
+import { Boulder } from "./vfx/Boulder.ts";
 import { Colosseum } from "./vfx/Colosseum.ts";
+import { FaultLine } from "./vfx/FaultLine.ts";
+import { Maul } from "./vfx/Maul.ts";
+import { RaiseWall } from "./vfx/RaiseWall.ts";
+import { Ram } from "./vfx/Ram.ts";
+import { Stoneskin } from "./vfx/Stoneskin.ts";
 import { BlinkTrail } from "./vfx/BlinkTrail.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
 import { FireShots } from "./vfx/FireShots.ts";
@@ -135,6 +141,13 @@ export class Fx {
   hidden: ReadonlySet<number> = new Set();
   readonly fireShots: FireShots;
   readonly flameShield: FlameShield;
+  /** Cairn's kit (earth.ts): each drawn for the ability that names it through `vfx.code`. */
+  readonly maul: Maul;
+  readonly raiseWall: RaiseWall;
+  readonly ram: Ram;
+  readonly stoneskin: Stoneskin;
+  readonly faultLine: FaultLine;
+  readonly boulder: Boulder;
   /** Called every frame for each champion that is channelling, with where it is drawn: the view hangs the channel's own effect on it. */
   onChannel: ((unit: number, x: number, z: number, ability: ChannelAbility) => void) | null = null;
   /**
@@ -189,6 +202,12 @@ export class Fx {
     this.maelstrom = new Maelstrom(this.kit);
     this.colosseum = new Colosseum(this.kit);
     this.ramen = new Ramen(this.kit);
+    this.maul = new Maul(this.kit);
+    this.raiseWall = new RaiseWall(this.kit);
+    this.ram = new Ram(this.kit);
+    this.stoneskin = new Stoneskin(this.kit);
+    this.faultLine = new FaultLine(this.kit);
+    this.boulder = new Boulder(this.kit);
     this.group.add(this.flash, this.kit.group);
   }
 
@@ -834,8 +853,59 @@ export class Fx {
       const p = pos(u);
       v.group.position.set(p.x, 0.035, p.z);
       v.fill?.scale.setScalar(Math.max(0.01, a.radius * (1 - u.brace.time / a.duration)));
+      // The slabs and runes are on him, hidden by the fog with him; the area the burst will hit is not (a danger).
+      if (codeOn(a.vfx?.code, "brace") && !this.hidden.has(u.id)) {
+        const pal = this.paletteOf(state, u.id, a.color);
+        this.stoneskin.hold(u.id, p.x, p.z, u.brace.time, a.duration, pal.col, pal.hex, dt);
+      }
     }
     this.prune(this.braces, seen);
+    this.stoneskin.retain(seen);
+
+    // Charges drawn by a code effect (Cairn's Ram): the bow wave under the champion, the scrape behind.
+    seen.clear();
+    for (const u of state.units) {
+      if (u.kind !== "champion" || u.dead || !u.dash || this.hidden.has(u.id)) continue;
+      const a = abilityOf(u, u.dash.slot);
+      if (a?.kind !== "dash" || !codeOn(a.vfx?.code, "dash")) continue;
+      const sp = Math.hypot(u.dash.vx, u.dash.vz);
+      if (sp < 0.01) continue;
+      seen.add(u.id);
+      const p = pos(u);
+      const pal = this.paletteOf(state, u.id, a.color);
+      this.ram.hold(u.id, p.x, p.z, u.dash.vx / sp, u.dash.vz / sp, !!a.unstoppable, pal.col, pal.hex, dt);
+    }
+    this.ram.retain(seen);
+
+    // Walls raised and furrows cut by an ability that draws them in code (Cairn's): the cracks at a wall's foot, the furrow.
+    seen.clear();
+    const furrows = new Set<number>();
+    for (const o of state.obstacles) {
+      if (!o.alive || (o.kind !== "wall" && o.kind !== "furrow")) continue;
+      const a = abilityById(o.source);
+      if (o.kind === "wall" && codeOn(a?.vfx?.code, "wall")) seen.add(o.id);
+      else if (o.kind === "furrow" && a && codeOn(a.vfx?.code, "fault")) {
+        furrows.add(o.id);
+        const pal = this.paletteOf(state, o.owner, a.color);
+        this.faultLine.hold(o, pal.col, pal.hex, dt);
+      }
+    }
+    this.raiseWall.retain(seen, dt);
+    this.faultLine.retain(furrows);
+
+    // A companion's roll drawn in code (the Boulder's): the scrape it presses, dust and motes.
+    seen.clear();
+    for (const c of state.units) {
+      if (c.kind !== "companion" || c.dead || c.mode !== "roll" || this.hidden.has(c.id)) continue;
+      const owner = state.units.find((u) => u.id === c.owner);
+      const def = owner?.kind === "champion" ? getChampion(owner.champion).companion : undefined;
+      if (!codeOn(def?.vfx?.code, "roll")) continue;
+      seen.add(c.id);
+      const p = pos(c);
+      const pal = this.paletteOf(state, c.owner, def?.color ?? "#8fc46b");
+      this.boulder.hold(c.id, p.x, p.z, c.vx, c.vz, pal.col, pal.hex, dt);
+    }
+    this.boulder.retain(seen);
 
     // Bristling: the guarded side, turning with the champion and thinning out as the stance runs down.
     seen.clear();
@@ -1029,7 +1099,7 @@ export class Fx {
     });
     this.prune(this.grounds, none);
     this.kit.clear();
-    for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen]) e.clear();
+    for (const e of [this.meteor, this.firewall, this.fireShots, this.flameShield, this.maelstrom, this.colosseum, this.ramen, this.raiseWall, this.ram, this.stoneskin, this.faultLine, this.boulder]) e.clear();
     this.prune(this.zones, none);
     this.prune(this.casts, none);
     this.prune(this.leaps, none);

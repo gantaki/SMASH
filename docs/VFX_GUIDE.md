@@ -30,6 +30,7 @@ When in doubt, Spine: it is approved in the owner's editor and costs nothing per
 | Pyra's Blink | Both | Spine flashes where she leaves and lands; three ribbons of fire braided along the jump in code |
 | Pyra's Fire Bolt, Fireball | Both | Spine flashes at the release (and where a bolt lands); in code the flight, the ball gathered in her hand, the Fireball's blast |
 | Pyra's Flame Shield, the Wisp | Code | A ring of flames rushing out and a shell of heat that lasts the shield; a companion's body that is a living flame |
+| Cairn's kit | Code (`earth.ts`) | Cracks that open from a point or run along a line, slabs that heave out of the ground, a furrow and walls of any length: all sized and timed by the sim |
 | Most projectiles | Both | A code core (`projectileCore.ts`) with the ability's Spine `vfx.loop` held on it (a shot whose `vfx.code` draws its flight has no core) |
 
 ### Rules for every effect, whichever way it is made
@@ -384,6 +385,7 @@ attacker, so the body does not hide it), 0.08 m for something that belongs to th
 | What | Where |
 |---|---|
 | One module per effect, a class built on the shared `Kit` | `apps/client/src/game/render/vfx/<Effect>.ts` |
+| Earth parts (Cairn's): `split` and `crackLine` (cracks from a point or along a line), `earthRing`, `runeRing`, `furrowMesh`, `trackMesh`, `plowMesh`, his stone (`stoneTextures`, `stoneMaterial`, `stoneBox`), `heave` and `fling` (stone pieces, one InstancedMesh a set), `chips`, `dust`; every floor layer with its dark pass (`under`) | `render/vfx/earth.ts` |
 | Parts drawn as light: `fireBall` (ray-marched ball of fire with a tail), `ribbon` + `aimRibbon` + `helixRibbon` (a ribbon of flame, straight or wound), `ringWave` (a ring on the floor), `cracks` and `scorch` (cracks of fire and char), `smokeTexture` (soft smoke for `Kit.puff`), `lavaRockMaterial`, `flareAt`, and `marched` + `marchMain` + `FIRE_HEAD` for a volume of your own | `render/vfx/light.ts` |
 | Noise, the one lamp (`glow`, `flash`), fades, puffs, debris | `render/vfx/kit.ts` |
 | The id an ability names through `vfx.code`, with its event | `render/vfx/codeEffects.ts` (`CODE_VFX`) |
@@ -474,6 +476,13 @@ Code hooks (`CodeHook` in `codeEffects.ts`) and where they are drawn:
 | `nova` | on its blast, or on the blast its EX blink arrives in, in place of the Spine one | `GameView`, `nova` |
 | `shield` | every frame its champion holds a shield, in place of the plain bubble | `Fx`, the end of `sync`; `Units` drops the bubble |
 | `companion` | the companion's body, in place of a model | `CompanionView` (`Units.ts`) |
+| `smash` | where a blow into the ground lands, in place of the plain disc | `GameView`, `smash` |
+| `wall` | a raised wall coming up, every frame it stands, its crumbling | `GameView`, `wallRaise`; `Fx` over the obstacles |
+| `dash` | every frame of a charge, and its catch | `Fx` over the champions; `GameView`, `dashHit` |
+| `brace` | every frame of a brace, and its burst | `Fx`, the braces; `GameView`, `nova` of a brace |
+| `fault` | a fault line's shock, and its furrow in place of the furrow's model | `GameView`, `faultLine`; `Fx` over the obstacles; `World` skips the model |
+| `ring` | a ring of walls rising, the ground inside while it stands, a slam inside | `GameView`, `ringRaise` and `slam`; `Fx`, the arenas |
+| `roll` | a companion's roll command: called out, rolling, a bounce, curling up | `GameView`, the companion's events; `Fx` over the companions |
 
 A held code effect (a flight, a wind-up, a shell) ends on the first frame nobody draws it: `endFrame()` after the
 frame's draws, the pattern of Spine's held loops.

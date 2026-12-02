@@ -4,6 +4,7 @@
 import * as THREE from "three";
 import { abilityById, arena, getChampion, rules } from "@smash/content";
 import {
+  abilityOf,
   pointVisibleTo,
   veiledFrom,
   visibleTo,
@@ -686,6 +687,19 @@ export class GameView {
     return { loop: pet?.shot, hit: pet?.shotHit };
   }
 
+  /** The signature colour of a unit's champion (a companion's owner's), for effects drawn in its palette. */
+  private hexOf(unit: Unit | undefined, state: MatchState, fallback: THREE.ColorRepresentation): THREE.ColorRepresentation {
+    const owner = unit?.kind === "companion" ? state.units.find((u) => u.id === unit.owner) : unit;
+    return owner?.kind === "champion" ? getChampion(owner.champion).color : fallback;
+  }
+
+  /** Whether a companion's roll command is drawn by a code effect (the Boulder's). */
+  private rollsInCode(c: Unit | undefined, state: MatchState): boolean {
+    if (c?.kind !== "companion") return false;
+    const owner = state.units.find((u) => u.id === c.owner);
+    return owner?.kind === "champion" && codeOn(getChampion(owner.champion).companion?.vfx?.code, "roll");
+  }
+
   private palette(unit: Unit | undefined, state: MatchState): [RGB, RGB] {
     const owner = unit?.kind === "companion" ? state.units.find((u) => u.id === unit.owner) : unit;
     if (owner?.kind !== "champion") return SPARK;
@@ -921,11 +935,14 @@ export class GameView {
         case "faultLine": {
           // The ground splits along the line: dust and stone chips all the way, and a jolt.
           const a = abilityById(e.abilityId);
-          const len = Math.hypot(e.x1 - e.x0, e.z1 - e.z0);
-          const steps = Math.max(1, Math.round(len / 0.8));
-          for (let i = 0; i <= steps; i++) {
-            const k = i / steps;
-            p.emit(e.x0 + (e.x1 - e.x0) * k, 0.25, e.z0 + (e.z1 - e.z0) * k, { n: 4, spd: 2.5, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.45, jit: 0.4 });
+          if (codeOn(a?.vfx?.code, "fault")) fx.faultLine.play(e.x0, e.z0, e.x1, e.z1, this.palette(unit(e.unit), state), this.hexOf(unit(e.unit), state, a?.color ?? 0x8fc46b));
+          else {
+            const len = Math.hypot(e.x1 - e.x0, e.z1 - e.z0);
+            const steps = Math.max(1, Math.round(len / 0.8));
+            for (let i = 0; i <= steps; i++) {
+              const k = i / steps;
+              p.emit(e.x0 + (e.x1 - e.x0) * k, 0.25, e.z0 + (e.z1 - e.z0) * k, { n: 4, spd: 2.5, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.45, jit: 0.4 });
+            }
           }
           if (a) fx.light((e.x0 + e.x1) / 2, 0.6, (e.z0 + e.z1) / 2, a.color, 30, 0.2);
           this.shakeAt((e.x0 + e.x1) / 2, (e.z0 + e.z1) / 2, 0.45);
@@ -1026,7 +1043,8 @@ export class GameView {
           if (e.status !== "veil" && this.unseen(state, u)) break;
           // The word itself ("ROOT", "MUTE") is the tag over the health bar (statusTags.ts), with its countdown.
           if (e.status === "stun") this.sound(slammed.has(u.id) ? "stun_wall" : "stun", u.x, u.z, 0.8);
-          if (e.status === "brace") {
+          // A brace drawn in code (Stoneskin) raises its own slabs, from the next frame on.
+          if (e.status === "brace" && !(u.kind === "champion" && u.brace && codeOn(abilityOf(u, u.brace.slot)?.vfx?.code, "brace"))) {
             fx.wave(u.x, u.z, 1.6, 0xcfd6c2, 0.3, true);
             p.emit(u.x, 1, u.z, { n: 26, spd: 2.5, up: 0.4, col: STONE[0], col2: STONE[1], life: 0.5, size: 0.45, drag: 3, jit: 0.5 });
           }
@@ -1137,6 +1155,8 @@ export class GameView {
           const col = this.palette(unit(e.unit), state);
           // A blast drawn by a code effect: a ring of flames rushing out (Flame Shield, the blast Flash Fire arrives in).
           if (codeOn(a?.vfx?.code, "nova")) flameNova(fx.kit, e.x, e.z, e.radius, col);
+          // A brace's burst drawn in code (Stoneskin): its slabs fly out.
+          else if (a?.kind === "brace" && codeOn(a.vfx?.code, "brace")) fx.stoneskin.burst(e.unit, e.x, e.z, e.radius, col, this.hexOf(unit(e.unit), state, a.color));
           // A blast a blink arrives in has no Spine effect of its own: its `fire` is the puff where the blink left from.
           else if (!this.spine.play(a?.kind === "blink" ? undefined : a?.vfx?.fire, this.camera, e.x, e.z, 1, 0)) {
             fx.wave(e.x, e.z, e.radius, a?.color ?? 0xff7a2b, 0.38, true);
@@ -1153,9 +1173,12 @@ export class GameView {
         case "smash": {
           // A blow into the ground: the circle it landed on, dust thrown up from it, a thud.
           const a = abilityById(e.abilityId);
-          fx.disc(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.26, 0.5);
-          fx.wave(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.3);
-          p.emit(e.x, 0.2, e.z, { n: 18, spd: 3.2, up: 1.2, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.48, grav: 6, jit: e.radius * 0.6 });
+          if (codeOn(a?.vfx?.code, "smash")) fx.maul.play(e.x, e.z, e.radius, this.palette(unit(e.unit), state), this.hexOf(unit(e.unit), state, a?.color ?? 0x8fc46b));
+          else {
+            fx.disc(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.26, 0.5);
+            fx.wave(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.3);
+            p.emit(e.x, 0.2, e.z, { n: 18, spd: 3.2, up: 1.2, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.48, grav: 6, jit: e.radius * 0.6 });
+          }
           this.sound("ground_slam", e.x, e.z, 0.45);
           this.shakeAt(e.x, e.z, 0.14);
           break;
@@ -1211,6 +1234,7 @@ export class GameView {
           const c = unit(e.unit);
           if (!c) break;
           const col = this.palette(c, state);
+          if (this.rollsInCode(c, state)) fx.boulder.summon(e.x, e.z, col, this.hexOf(c, state, 0x8fc46b));
           p.emit(e.x, this.pets.get(c.id)?.centerHeight ?? 1, e.z, { n: 30, spd: 3.5, up: 0.8, col: col[0], col2: col[1], life: 0.5, size: 0.42, jit: 0.5 });
           fx.wave(e.x, e.z, 1.3, teamHex(c.team), 0.3, true);
           break;
@@ -1223,14 +1247,18 @@ export class GameView {
           break;
         }
         case "companionBounce":
-          p.emit(e.x, 0.6, e.z, { n: 16, spd: 3.5, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.45, jit: 0.4 });
+          if (this.rollsInCode(unit(e.unit), state)) fx.boulder.bounce(e.x, e.z, this.palette(unit(e.unit), state), this.hexOf(unit(e.unit), state, 0x8fc46b));
+          else p.emit(e.x, 0.6, e.z, { n: 16, spd: 3.5, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.45, jit: 0.4 });
           this.sound("crate_bump", e.x, e.z, 0.9);
           this.shakeAt(e.x, e.z, 0.15);
           break;
         case "companionCover":
           // Curled up at its post.
-          fx.wave(e.x, e.z, 1.2, 0xf4f0dc, 0.3, true);
-          p.emit(e.x, 0.4, e.z, { n: 14, spd: 2.5, up: 0.5, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.4, jit: 0.4 });
+          if (this.rollsInCode(unit(e.unit), state)) fx.boulder.cover(e.x, e.z, this.palette(unit(e.unit), state), this.hexOf(unit(e.unit), state, 0x8fc46b));
+          else {
+            fx.wave(e.x, e.z, 1.2, 0xf4f0dc, 0.3, true);
+            p.emit(e.x, 0.4, e.z, { n: 14, spd: 2.5, up: 0.5, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.4, jit: 0.4 });
+          }
           this.sound("crate_bump", e.x, e.z, 0.6);
           break;
         case "companionPush": {
@@ -1402,12 +1430,19 @@ export class GameView {
           this.sound("wood_break", e.x, e.z, crate ? 0.7 : 1);
           break;
         }
-        case "wallRaise":
-          p.emit(e.x, 0.3, e.z, { n: 30, spd: 3, up: 0.9, col: DUST[0], col2: DUST[1], life: 0.6, size: 0.5, drag: 2, grav: 4, jit: 1.2 });
+        case "wallRaise": {
+          const o = state.obstacles.find((x) => x.id === e.id);
+          const a = o ? abilityById(o.source) : undefined;
+          const owner = o ? unit(o.owner) : undefined;
+          // A wall drawn in code (Raise Wall): the seam, the cracks at its foot, the dust. A ring's walls come up with the ring's own effect.
+          if (o && codeOn(a?.vfx?.code, "wall")) fx.raiseWall.raise(o.id, { x: o.x, z: o.z, ux: Math.cos(o.rot), uz: Math.sin(o.rot), halfWidth: o.halfWidth }, this.palette(owner, state), this.hexOf(owner, state, a?.color ?? 0x8fc46b));
+          else if (!codeOn(a?.vfx?.code, "ring")) p.emit(e.x, 0.3, e.z, { n: 30, spd: 3, up: 0.9, col: DUST[0], col2: DUST[1], life: 0.6, size: 0.5, drag: 2, grav: 4, jit: 1.2 });
           this.shakeAt(e.x, e.z, 0.12);
           break;
+        }
         case "wallExpire":
-          p.emit(e.x, 0.8, e.z, { n: 26, spd: 2, up: 0.3, col: STONE[0], col2: STONE[1], life: 0.7, size: 0.45, grav: 7, jit: 1.2 });
+          // A wall drawn in code crumbles in its own effect (RaiseWall.retain).
+          if (!fx.raiseWall.has(e.id)) p.emit(e.x, 0.8, e.z, { n: 26, spd: 2, up: 0.3, col: STONE[0], col2: STONE[1], life: 0.7, size: 0.45, grav: 7, jit: 1.2 });
           this.sound("stone_hit", e.x, e.z, 0.5);
           break;
         case "wellOpen": {
@@ -1420,7 +1455,7 @@ export class GameView {
           const a = abilityById(e.abilityId);
           fx.wave(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.5, true);
           const owner = state.units.find((u) => u.kind === "champion" && abilityOwner(u, e.abilityId));
-          fx.colosseum.raise(e.x, e.z, e.radius, this.palette(owner, state), owner?.kind === "champion" ? getChampion(owner.champion).color : (a?.color ?? 0x8fc46b));
+          if (codeOn(a?.vfx?.code, "ring")) fx.colosseum.raise(e.x, e.z, e.radius, this.palette(owner, state), owner?.kind === "champion" ? getChampion(owner.champion).color : (a?.color ?? 0x8fc46b));
           this.shakeAt(e.x, e.z, 0.5);
           break;
         }
@@ -1437,7 +1472,8 @@ export class GameView {
           const t = unit(e.target);
           if (!t) break;
           const a = abilityById(e.abilityId);
-          p.emit(t.x, 1.1, t.z, { n: 24, spd: 5, up: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.35, size: 0.45 });
+          if (codeOn(a?.vfx?.code, "dash")) fx.ram.hit(t.x, t.z, this.palette(unit(e.unit), state), this.hexOf(unit(e.unit), state, a?.color ?? 0x8fc46b));
+          else p.emit(t.x, 1.1, t.z, { n: 24, spd: 5, up: 0.5, col: SPARK[0], col2: SPARK[1], life: 0.35, size: 0.45 });
           this.sound(a?.sfx?.hit, t.x, t.z);
           this.shakeAt(t.x, t.z, 0.3);
           break;

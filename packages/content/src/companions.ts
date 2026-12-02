@@ -86,6 +86,8 @@ export const boulder: CompanionDef = {
     coverTime: 4,
   },
   color: "#8fb86a",
+  // Rings, a scrape and dust round its model as it rolls, bounces and curls up (render/vfx/Boulder.ts).
+  vfx: { code: "cairn_boulder" },
 };
 
 export const moon: CompanionDef = {

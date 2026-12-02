@@ -1,13 +1,17 @@
 // The effects drawn in code that an ability (or a companion) names through `vfx.code` (docs/VFX_GUIDE.md §9–§10,
 // ADR 0022): the id, the hooks it draws on, and its module. An ability may name a code effect beside its Spine ids (a
-// hybrid) or alone. The older code effects (Meteor, Firewall, the other ultimates) are still chosen by kind in Fx.ts.
+// hybrid) or alone. The older code effects (Meteor, Firewall, Lune's and Gochu's ultimates) are still chosen by kind in Fx.ts.
 
 /**
  * Where a code effect is drawn. `cast`: a champion winding the ability up. `flight` and `hit`: its projectile in the
  * air and where it lands. `blink`: the jump. `nova`: a blast around a point (the ability's own, or the blast a blink
  * arrives in). `shield`: while the champion holds a shield. `companion`: the companion's own body.
+ * Cairn's kinds: `smash`: a blow into the ground. `wall`: a raised wall, as it comes up, while it stands and when it
+ * goes. `dash`: every frame of a charge and its catch. `brace`: every frame of a brace and its burst. `fault`: a fault
+ * line's shock and the furrow it leaves (in place of the furrow's model). `ring`: a ring of walls rising, the ground
+ * inside while it stands, a slam inside. `roll`: a companion's roll command (called out, rolling, a bounce, curling up).
  */
-export type CodeHook = "cast" | "flight" | "hit" | "blink" | "nova" | "shield" | "companion";
+export type CodeHook = "cast" | "flight" | "hit" | "blink" | "nova" | "shield" | "companion" | "smash" | "wall" | "dash" | "brace" | "fault" | "ring" | "roll";
 
 export const CODE_VFX = {
   /** Three ribbons of fire braided along the jump; Flash Fire's blast is a ring of flames (BlinkTrail.ts, light.ts). */
@@ -20,6 +24,20 @@ export const CODE_VFX = {
   pyra_flame_shield: { on: ["nova", "shield"], module: "FlameShield.ts" },
   /** A living flame with a hot heart; a ribbon when it is sent; its sparks fly as small fire bolts (Wisp.ts). */
   pyra_wisp: { on: ["companion", "flight"], module: "Wisp.ts" },
+  /** The ground splits in thin cracks of moss light, shards heave up round the edge, dust and grit (Maul.ts, earth.ts). */
+  cairn_maul: { on: ["smash"], module: "Maul.ts" },
+  /** A seam of light runs along the line, the foot cracks and holds, dust and grit; dust when it goes (RaiseWall.ts). */
+  cairn_wall: { on: ["wall"], module: "RaiseWall.ts" },
+  /** A bow wave of light under the charge, a scrape and dust behind; Landslide's ram of slabs, crack and shards (Ram.ts). */
+  cairn_ram: { on: ["dash"], module: "Ram.ts" },
+  /** Slabs stand round him and runes count the second; the burst throws the slabs out (Stoneskin.ts). */
+  cairn_stoneskin: { on: ["brace"], module: "Stoneskin.ts" },
+  /** A crack of light along the line, slabs heaving on both sides; the furrow's dark trench with light on its floor (FaultLine.ts). */
+  cairn_fault: { on: ["fault"], module: "FaultLine.ts" },
+  /** Rings and dust round the Boulder: a scrape as it rolls, grit on a bounce, a thud as it curls up (Boulder.ts). */
+  cairn_boulder: { on: ["roll"], module: "Boulder.ts" },
+  /** Rings and dust as the walls rise, runes lit and going out one by one, a slam's double ring (Colosseum.ts). */
+  cairn_colosseum: { on: ["ring"], module: "Colosseum.ts" },
 } as const satisfies Record<string, { on: readonly CodeHook[]; module: string }>;
 
 export type CodeVfxId = keyof typeof CODE_VFX;

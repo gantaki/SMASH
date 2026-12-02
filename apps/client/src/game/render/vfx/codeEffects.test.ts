@@ -1,4 +1,4 @@
-import { champions, type Ability } from "@smash/content";
+import { champions, type Ability, type CompanionDef } from "@smash/content";
 import { describe, expect, it } from "vitest";
 import { CODE_VFX, isCodeVfx, type CodeHook } from "./codeEffects.ts";
 
@@ -17,9 +17,27 @@ function makes(a: Ability, hook: CodeHook): boolean {
       return a.kind === "nova" || (a.kind === "blink" && (!!a.arrival || (a.ex?.kind === "blink" && !!a.ex.arrival)));
     case "shield":
       return a.kind === "nova" && !!a.self?.some((s) => s.id === "shield");
+    case "smash":
+      return a.kind === "smash";
+    case "wall":
+      return a.kind === "wall";
+    case "dash":
+      return a.kind === "dash";
+    case "brace":
+      return a.kind === "brace";
+    case "fault":
+      return a.kind === "faultLine";
+    case "ring":
+      return a.kind === "ring";
     case "companion":
+    case "roll":
       return false;
   }
+}
+
+/** Whether companion `c` has what a code effect's hook is drawn on: its body (every companion has one), a roll command. */
+function petMakes(c: CompanionDef, hook: CodeHook): boolean {
+  return hook === "companion" || (hook === "roll" && c.command.kind === "roll");
 }
 
 describe("code effects", () => {
@@ -34,8 +52,12 @@ describe("code effects", () => {
           else for (const hook of CODE_VFX[id].on) if (!makes(a, hook)) wrong.push(`${a.id}: ${id} draws on ${hook}, which a ${a.kind} does not make`);
         }
       }
-      const pet = c.companion?.vfx?.code;
-      if (pet !== undefined && !(isCodeVfx(pet) && (CODE_VFX[pet].on as readonly CodeHook[]).includes("companion"))) wrong.push(`${c.id} companion: ${pet} is not a companion's code effect`);
+      const def = c.companion;
+      const pet = def?.vfx?.code;
+      if (def && pet !== undefined) {
+        if (!isCodeVfx(pet)) wrong.push(`${c.id} companion: ${pet} is not in CODE_VFX`);
+        else for (const hook of CODE_VFX[pet].on) if (!petMakes(def, hook) && !["flight"].includes(hook)) wrong.push(`${c.id} companion: ${pet} draws on ${hook}, which its companion does not make`);
+      }
     }
     expect(wrong).toEqual([]);
   });
