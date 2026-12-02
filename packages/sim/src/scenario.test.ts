@@ -1676,6 +1676,28 @@ describe("Lune", () => {
     expect(h.b.hp).toBeLessThan(h.b.maxHp);
   });
 
+  it("lands at once on her cancel (C), and comes down off a crate she was over", () => {
+    const s = scene("lune", "grakk");
+    place(s.a, -4.5, 8);
+    place(s.b, 10, -10);
+    s.press(0, "mobility", -4.5, 6);
+    s.run(0.3);
+    expect(hasStatus(s.a, "hover")).toBe(true);
+    // Over a crate when she lands.
+    const [crate] = buildObstacles([{ kind: "crate", x: s.a.x, z: s.a.z, radius: 0.75, hp: 40 }], () => s.state.nextId++);
+    s.state.obstacles.push(crate!);
+    s.inputs[0].cancel = true;
+    s.run(TICK_DT);
+    s.inputs[0].cancel = false;
+    expect(hasStatus(s.a, "hover")).toBe(false);
+    // Grounded: she can cast again, and is not left standing inside the crate.
+    expect(s.a.cooldowns.mobility).toBeGreaterThan(0);
+    s.run(0.2);
+    expect(Math.hypot(s.a.x - crate!.x, s.a.z - crate!.z)).toBeGreaterThanOrEqual(s.a.radius + crate!.radius - 0.05);
+    s.press(0, "primary", -4.5, 6);
+    expect(of(s.run(0.1), "castStart").filter((e) => e.unit === s.a.id)).toHaveLength(1);
+  });
+
   it("flies over crates and wood barriers, but not over a concrete wall", () => {
     // Her own Flight (back on Space since December 2026).
     // Over the wood barrier in front of the spawn, from one side to the other.

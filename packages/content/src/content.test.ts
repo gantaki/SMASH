@@ -370,7 +370,8 @@ describe("the wall slam is one rule (§2.3)", () => {
 
 describe("ability descriptions (rich.ts)", () => {
   // A description may also name a rule its ability runs into: the default wall slam, a spiked companion.
-  const shared = numbersIn([rules.slam, rules.spikes]);
+  // (The rules a description quotes: the slam's, the spikes', the share light adds to a shove.)
+  const shared = numbersIn([rules.slam, rules.spikes, rules.displacement]);
   for (const c of championList) {
     const own = numbersIn(c, new Set(shared));
     for (const a of Object.values(c.abilities).flatMap((b) => (b ? versions(b) : []))) {

@@ -79,7 +79,8 @@ export const rules: MatchRules = {
   shards: { radius: 0.55, firstAt: 10, respawn: 20, health: 10, energy: 10 },
   slam: { stun: 0.6, damage: 10, structureDamage: 20, crateImpulse: 4 },
   // Lune's light (+15% of a shove's distance a stack) and adrift (+50%): together never more than half as far again.
-  displacement: { lightPerStack: 0.15, cap: 1.5 },
+  // 10% a stack since Lune's light went up to 5 stacks (15% at 3): five reach the cap, none is wasted.
+  displacement: { lightPerStack: 0.1, cap: 1.5 },
   areaBodyFactor: 0.5,
   projectile: {
     muzzleOffset: 0.7,

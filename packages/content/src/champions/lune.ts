@@ -26,7 +26,7 @@ export const lune: Champion = {
       kind: "projectile",
       id: "lune.moonshard",
       name: "Moonshard",
-      description: "A volley of {4} shards, {3 damage} each; every hit leaves a stack of [light] (up to {5}, for {2 s}): each carries anybody's shove {15%} further.",
+      description: "A volley of {4} shards, {3 damage} each; every hit leaves a stack of [light] (up to {5}, for {2 s}): each carries anybody's shove {10%} further.",
       icon: "shard",
       // Cooldown runs from the first shot: wind-up 0.2 + cooldown 0.8 = one volley a second.
       cooldown: 0.8,
@@ -77,7 +77,7 @@ export const lune: Champion = {
       kind: "hover",
       id: "lune.flight",
       name: "Flight",
-      description: "[hover] for {2 s} at {125%} speed: passes over crates and wooden barriers and can't be knocked back or pulled. Tall walls still block. No casting meanwhile.",
+      description: "[hover] for {2 s} at {125%} speed: passes over crates and wooden barriers and can't be knocked back or pulled. Tall walls still block. No casting; C lands at once.",
       icon: "float",
       cooldown: 7,
       // Back on the owner's request (2 December 2026; Drift, the glide the Moon carried, had replaced it).

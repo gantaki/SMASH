@@ -200,13 +200,18 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
 }
 
 /**
- * The player aborts their own wind-up, channel or bristle stance. Nothing was paid for a wind-up (costs are paid on fire), so the
- * only price is the time spent and the cancel's own cooldown. A cancelled channel keeps what it already cost.
+ * The player aborts their own wind-up, channel, bristle stance or flight. Nothing was paid for a wind-up (costs are paid on fire), so the
+ * only price is the time spent and the cancel's own cooldown. A cancelled channel keeps what it already cost; a flight
+ * cut short comes down where it is, its cooldown spent.
  */
 export function cancelAction(ctx: Ctx, u: ChampionUnit): boolean {
   const bristling = hasStatus(u, "bristle");
-  if (u.dead || u.cancelLock > 0 || (!u.cast && !u.channel && !u.burst && !bristling)) return false;
-  if (bristling && !u.cast) {
+  const flying = hasStatus(u, "hover");
+  if (u.dead || u.cancelLock > 0 || (!u.cast && !u.channel && !u.burst && !bristling && !flying)) return false;
+  if (flying && !u.cast) {
+    // Down at once, where she is (over a crate, she is pushed off it as at the end of any flight).
+    removeStatus(ctx, u, "hover", "broken");
+  } else if (bristling && !u.cast) {
     // The quills come down early: the stance is given up (its cooldown is not).
     removeStatus(ctx, u, "bristle", "broken");
   } else if (u.burst) {
