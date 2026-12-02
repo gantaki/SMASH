@@ -399,6 +399,12 @@ export class Game {
         return;
       }
       if (k === "Space" || k.startsWith("Arrow")) e.preventDefault();
+      // Tab held: the whole kit over the slots (Hud.showKit), not the browser's focus going round the page.
+      if (k === "Tab") {
+        e.preventDefault();
+        this.hud?.showKit(!this.menuOpen);
+        return;
+      }
       if (MOVE_KEYS.has(k) && !this.menuOpen) this.keys.add(k);
       if (e.repeat) return;
       if (k === "Escape" || k === "KeyP") return this.setPaused(!this.isPaused);
@@ -415,12 +421,14 @@ export class Game {
     });
     this.listen(window, "keyup", (e) => {
       this.keys.delete(e.code);
+      if (e.code === "Tab") this.hud?.showKit(false);
       this.exHeld = e.shiftKey;
     });
     // Opening the chat lets go of everything held: the keys typed next will not reach the game to release them.
     this.listen(window, "focusin", (e) => {
       if (!isTextField(e.target)) return;
       this.keys.clear();
+      this.hud?.showKit(false);
       this.holdPrimary = false;
     });
     // Pointer events are per pointer, not per button: pressing a second button while one is held, or letting go of one
@@ -463,6 +471,7 @@ export class Game {
     this.cleanup.push(() => canvas.removeEventListener("wheel", onWheel));
     this.listen(window, "blur", () => {
       this.keys.clear();
+      this.hud?.showKit(false);
       this.holdPrimary = false;
       if (this.opts.mode !== "online" && this.state.phase !== "matchEnd") this.setPaused(true);
     });
@@ -474,6 +483,7 @@ export class Game {
 
   setPaused(paused: boolean): void {
     if (this.opts.mode === "demo" || !this.begun || this.state.phase === "matchEnd") return;
+    if (paused) this.hud?.showKit(false);
     if (this.opts.mode === "online") {
       if (paused === this.menuOpen) return;
       this.menuOpen = paused;
