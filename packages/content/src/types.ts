@@ -184,6 +184,12 @@ interface AbilityCommon {
   icon: string;
   /** Seconds. 0 for ultimates, which cost energy instead. */
   cooldown: number;
+  /**
+   * Only on an EX version (`ex`): a cooldown of its own, in seconds, beside the button's. Played, the EX puts its
+   * button on `cooldown` as ever and cannot be played again for this long, while the base version goes on as its own
+   * cooldown allows. For an EX on a button whose cooldown is too short to hold it back (a basic attack's).
+   */
+  exCooldown?: number;
   /** Energy paid when the ability fires: the whole bar for an ultimate, a quarter for a companion command (which also has a cooldown). */
   energyCost?: number;
   /** Wind-up before the effect fires; shows a telegraph. Interrupted by stun and forced movement. */
@@ -202,7 +208,8 @@ interface AbilityCommon {
    * The EX version of this ability: an enhanced or changed version, played from the same button with the EX modifier
    * held (Shift) and paid for with energy (`energyCost`: rules.energy.exCost, a quarter of the bar). It is a whole
    * ability with its own id, name and description, usually the base one with a few fields changed (`...base`), and
-   * may be of another kind. It runs on the slot's cooldown: whichever version is played, the button is on cooldown.
+   * may be of another kind. It runs on the slot's cooldown: whichever version is played, the button is on cooldown;
+   * an EX with an `exCooldown` also waits that out before it can be played again.
    * One EX per champion for now; an EX has no EX of its own (content.test.ts).
    */
   ex?: Ability;

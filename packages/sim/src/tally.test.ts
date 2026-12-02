@@ -155,6 +155,29 @@ describe("Fanfire: the EX of the basic attack", () => {
     expect(s.b.hp).toBe(s.b.maxHp - fanfire.onHit.damage);
   });
 
+  it("has a timer of its own: the revolver fires again after the reload, the Fanfire only once its cooldown is over", () => {
+    const s = scene();
+    place(s.a, 0, 4.5);
+    place(s.b, 0, -12);
+    s.a.energy = rules.energy.max;
+    s.press(0, "primary", 5, 4.5, true);
+    s.run((fanfire.castTime ?? 0) + drum.reload + 0.1);
+    expect(s.a.ammo).toBe(drum.rounds);
+    const timer = fanfire.exCooldown!;
+    expect(timer).toBeGreaterThan(drum.reload);
+    // The plain shot is not held back by it.
+    s.press(0, "primary", 5, 4.5);
+    expect(fired(s.run(cadence), s.a)).toEqual([shot.id]);
+    // The EX is, and the press says why.
+    s.press(0, "primary", 5, 4.5, true);
+    const denied = s.run(TICK_DT);
+    expect(fired(denied, s.a)).toEqual([]);
+    expect(of(denied, "pressDenied").find((e) => e.unit === s.a.id)).toMatchObject({ slot: "primary", ex: true, reason: "cooldown" });
+    s.run(s.a.exCooldowns.primary + TICK_DT);
+    s.press(0, "primary", 5, 4.5, true);
+    expect(fired(s.run((fanfire.castTime ?? 0) + 0.1), s.a)).toEqual([fanfire.id]);
+  });
+
   it("shoves hardest at the muzzle and least at the end of its reach", () => {
     const blast = fanfire.onHit.knockback!;
     const thrown = (gap: number): number => {

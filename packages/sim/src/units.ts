@@ -330,7 +330,10 @@ function magazine(ctx: Ctx, u: ChampionUnit): void {
 
 export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   const { state, dt } = ctx;
-  for (const s of ABILITY_SLOTS) u.cooldowns[s] = dec(u.cooldowns[s], dt);
+  for (const s of ABILITY_SLOTS) {
+    u.cooldowns[s] = dec(u.cooldowns[s], dt);
+    u.exCooldowns[s] = dec(u.exCooldowns[s], dt);
+  }
   u.recovery = dec(u.recovery, dt);
   u.cancelLock = dec(u.cancelLock, dt);
   runDownStatuses(ctx, u);

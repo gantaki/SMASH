@@ -8,11 +8,11 @@ const POWDER = "#fff3c4";
 
 /**
  * The drum of her revolver: six rounds, under a second to reload, topped up when she has not fired for a moment.
- * It runs hotter as it empties: the first round out of a full drum is a tap, the last one is the shot to fear. 36 a
- * drum, as six sixes were; what changed is that every pip says something to both players. A fresh drum starts cold,
+ * It runs hotter as it empties: the first round out of a full drum is a tap, the last one is the shot to fear. 33 a
+ * drum, a little less than six sixes; what changed is that every pip says something to both players. A fresh drum starts cold,
  * whatever filled it: the reload, a pause, or the Kickback.
  */
-const DRUM: MagazineSpec = { rounds: 6, reload: 0.8, idle: 1, damage: [3, 4, 5, 6, 8, 10] };
+const DRUM: MagazineSpec = { rounds: 6, reload: 0.8, idle: 1, damage: [3, 4, 5, 6, 7, 8] };
 
 /**
  * What her bullets do to her own Ticker: they knock it on along the shot, a meter and a half a bullet, without waking
@@ -26,7 +26,7 @@ const NUDGE: CompanionInteraction = { kind: "nudge", distance: 1.5, speed: 14 };
  */
 const BULLET: ProjectileSpec = {
   speed: 30,
-  range: 9,
+  range: 8.5,
   radius: 0.2,
   // The first round of the drum; the rest are in DRUM.damage.
   onHit: { damage: 3 },
@@ -59,7 +59,7 @@ export const tally: Champion = {
         kind: "projectile",
         id: "tally.sixShooter",
         name: "Six-Shooter",
-        description: "A drum of {6} fast bullets ({mid range}), each harder than the last: from {3 damage} up to {10 damage}. Empty, it takes {0.8 s} to fill ([reload]). A full drum starts cold again.",
+        description: "A drum of {6} fast bullets ({mid range}), each harder than the last: from {3 damage} up to {8 damage}. Empty, it takes {0.8 s} to fill ([reload]). A full drum starts cold again.",
         icon: "bullet",
         // A shot every 0.18 s: the drum is out in about a second.
         cooldown: 0.1,
@@ -79,12 +79,14 @@ export const tally: Champion = {
         // A beat longer than a single shot: the whole drum is a blow worth seeing coming.
         castTime: 0.25,
         castMoveMultiplier: 0.5,
+        // The drum is full again 0.8 s later: without a timer of its own, every reload would be another blast.
+        exCooldown: 6,
         // One blast, however many bullets of it touch a target: it is a shove, not six hits. The more rounds were
         // left, the wider it is.
         fan: { count: DRUM.rounds, spreadDeg: 6, onePerTarget: true },
         unload: true,
         // Hardest at the muzzle: point-blank it throws further than anything of hers, at the end of its reach it nudges.
-        onHit: { damage: 8, knockback: { distance: 4.5, duration: 0.25, falloff: { from: 2, to: 9, min: 1.5 } } },
+        onHit: { damage: 8, knockback: { distance: 4.5, duration: 0.25, falloff: { from: 2, to: 8.5, min: 1.5 } } },
         sfx: { cast: "windup_fire", fire: "hook_throw", hit: "blade_hit" },
         vfx: { fire: "tally_fanfire", hit: "tally_six_hit", code: "tally_six" },
       },
@@ -93,11 +95,12 @@ export const tally: Champion = {
       kind: "projectile",
       id: "tally.longshot",
       name: "Longshot",
-      description: "Shoulders the rifle {0.8 s}, then one shot ({very long range}): {28 damage}. It goes through up to {2} foes, crates or wood, {7 damage} weaker each time, and sets her *Ticker* off.",
+      description: "Shoulders the rifle {0.9 s}, then one shot ({very long range}): {28 damage}. It goes through up to {2} foes, crates or wood, {7 damage} weaker each time, and sets her *Ticker* off.",
       icon: "longshot",
-      cooldown: 6,
-      castTime: 0.8,
-      castMoveMultiplier: 0.3,
+      cooldown: 7,
+      castTime: 0.9,
+      // She stands still to aim it.
+      castMoveMultiplier: 0,
       speed: 30,
       range: 17,
       radius: 0.25,
@@ -118,7 +121,7 @@ export const tally: Champion = {
       name: "Kickback",
       description: "Both barrels point-blank: {8 damage} and *Knockback*. Throws her {a short way} back, fills the drum and kicks a *Ticker* in the blast on.",
       icon: "kickback",
-      cooldown: 7,
+      cooldown: 8,
       // A beat to read: the cone and her way back are drawn on the ground, and it can be interrupted.
       castTime: 0.2,
       castMoveMultiplier: 0.6,
@@ -139,7 +142,7 @@ export const tally: Champion = {
       name: "Overwind",
       description: "Feeds the rounds left in the drum to her spring: throws off whatever slows or holds her, and [haste] {35%} for {0.4 s} a round ({2.4 s} on a full drum). Empties the drum.",
       icon: "overwind",
-      cooldown: 9.5,
+      cooldown: 8.9,
       radius: 0,
       // Written for a full drum; what she gets is 0.4 s a round (spendsMagazine).
       status: [{ id: "haste", amount: 0.35, duration: 2.4 }],
@@ -155,7 +158,7 @@ export const tally: Champion = {
       name: "Wire Net",
       description: "Fires a wire net ({mid range}) that opens on the first enemy it hits: {4 damage} and [root] for {1 s}.",
       icon: "net",
-      cooldown: 9,
+      cooldown: 9.5,
       castTime: 0.15,
       castMoveMultiplier: 0.6,
       // Fast and narrow, out to the revolver's range: a short root from a quick shot (the control budget's rule 1).
@@ -185,18 +188,18 @@ export const tally: Champion = {
       kind: "projectile",
       id: "tally.drumfire",
       name: "Drumfire",
-      description: "Ultimate. {4} heavy slugs {0.35 s} apart, each aimed anew ({very long range}): {12 damage} and a fading [slow]. The last: {16 damage} and a {heavy} *Knockback*.",
+      description: "Ultimate. {4} heavy slugs {0.35 s} apart, each aimed anew ({very long range}): {14 damage} and a fading [slow]. The last: {20 damage} and a {heavy} *Knockback*.",
       icon: "drumfire",
       cooldown: 0,
       energyCost: 100,
       castTime: 0.4,
       castMoveMultiplier: 0.3,
-      speed: 26,
-      range: 15,
+      speed: 24,
+      range: 14,
       radius: 0.3,
       // Three to pin, the fourth throws: one slam at the end, not four in a row against the same wall.
-      burst: { count: 4, interval: 0.35, last: { damage: 16, knockback: { distance: 4, duration: 0.25 } } },
-      onHit: { damage: 12, status: [{ id: "slow", amount: 0.4, duration: 1, fading: true }] },
+      burst: { count: 4, interval: 0.35, last: { damage: 20, knockback: { distance: 4, duration: 0.25 } } },
+      onHit: { damage: 14, status: [{ id: "slow", amount: 0.4, duration: 1, fading: true }] },
       visual: { core: POWDER, glow: BRASS, size: 0.075, heavy: true, shape: "bullet", length: 1.8 },
       cratePush: 8,
       // A slug sends her mine further than a bullet does.

@@ -172,6 +172,8 @@ export interface ChampionUnit extends UnitBase {
    */
   healCap: number;
   cooldowns: Record<AbilitySlot, number>;
+  /** What is left of each slot's EX timer (AbilityCommon.exCooldown), beside the button's own cooldown. */
+  exCooldowns: Record<AbilitySlot, number>;
   /**
    * The slots whose EX version (AbilityCommon.ex) is the one in play: set when an EX is started, cleared when the
    * slot's base version is started next. Everything a started ability goes on to do reads its numbers through
@@ -657,6 +659,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     energy: rules.energy.start,
     healCap: stats.hp,
     cooldowns: zeroCooldowns(),
+    exCooldowns: zeroCooldowns(),
     ex: [],
     move: { x: 0, z: 0 },
     aim: { x: x + Math.sin(face), z: z + Math.cos(face) },

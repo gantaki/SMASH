@@ -160,6 +160,8 @@ describe("champion content", () => {
 
       it("has one EX ability: a version of one of its buttons for a quarter of the bar, on that button's cooldown (GAME_DESIGN §2, EX abilities)", () => {
         const withEx = ABILITY_SLOTS.filter((slot) => c.abilities[slot]!.ex);
+        // An EX's own timer belongs to the EX.
+        for (const slot of ABILITY_SLOTS) expect(c.abilities[slot]!.exCooldown, c.abilities[slot]!.id).toBeUndefined();
         // One per champion for now.
         expect(withEx, c.id).toHaveLength(1);
         for (const slot of withEx) {
@@ -170,6 +172,8 @@ describe("champion content", () => {
           expect(ex.energyCost, ex.id).toBe(rules.energy.exCost);
           // Whichever version is played, the button is on the same cooldown.
           expect(ex.cooldown, ex.id).toBe(base.cooldown);
+          // A timer of its own only where the button's cannot hold the EX back (Fanfire, on a basic attack).
+          if (ex.exCooldown !== undefined) expect(ex.exCooldown, ex.id).toBeGreaterThan(Math.max(1, base.cooldown));
           expect(ex.ex, ex.id).toBeUndefined();
           expect(ex.id, ex.id).not.toBe(base.id);
           expect(ex.name, ex.id).not.toBe(base.name);
