@@ -878,6 +878,7 @@ export class Fx {
     this.ram.retain(seen);
 
     // Walls raised and furrows cut by an ability that draws them in code (Cairn's): the cracks at a wall's foot, the furrow.
+    this.faultLine.update(dt);
     seen.clear();
     const furrows = new Set<number>();
     for (const o of state.obstacles) {

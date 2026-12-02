@@ -37,6 +37,7 @@ import { RAGDOLL, blowOf, impulseFor, type Blow, type Impulse, type RagdollWorld
 import { SpineFx } from "./SpineFx.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
 import { flameNova } from "./vfx/light.ts";
+import { keepPrograms, warmEffects } from "./vfx/warm.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
 import { charactersLoaded, preloadCharacters } from "./characters.ts";
@@ -81,6 +82,10 @@ export class GameView {
   readonly camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.1, 220);
   private readonly renderer: THREE.WebGLRenderer;
   private readonly scene = new THREE.Scene();
+  /** The effects' warm-up (vfx/warm.ts): never drawn, kept so their shader programs stay compiled. */
+  private warm: THREE.Object3D | null = null;
+  /** Programs this view's renderer keeps for the match (keepPrograms). */
+  private readonly keptPrograms = new WeakSet<object>();
   private readonly particles = new Particles();
   private readonly world: World;
   private readonly fx: Fx;
@@ -181,6 +186,9 @@ export class GameView {
     this.hazards = new Hazards(this.particles);
     this.objectives = new ObjectivesView(viewerTeam);
     scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.fx.group, this.particles.points);
+    // Every code effect's shaders compiled in the background now, and kept for the match: a cast must not compile
+    // (or recompile) a shader mid-frame (vfx/warm.ts).
+    this.warm = warmEffects(this.renderer, scene, this.camera);
     this.overlay = new Overlay(overlayRoot, canvas, this.camera);
 
     for (const u of state.units) {
@@ -594,6 +602,7 @@ export class GameView {
       this.hidden,
     );
     this.renderer.render(this.scene, this.camera);
+    keepPrograms(this.renderer, this.keptPrograms);
   }
 
   /** The fog of war is on (in a fight, not behind the menu or in the kill cam) and hides this champion from the viewer. */

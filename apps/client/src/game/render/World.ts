@@ -8,7 +8,7 @@ import { arenaShape, wallReach, type MatchState, type Obstacle } from "@smash/si
 import { FLOOR_DEPTH, Floor } from "./Floor.ts";
 import { LabView } from "./Lab.ts";
 import { OrbClock } from "./OrbClock.ts";
-import { G, TAU, basic, canvasTexture, discard, keep, rand, rgb } from "./gfx.ts";
+import { G, ORB_DAIS, TAU, basic, canvasTexture, discard, keep, rand, rgb } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
 import { ENV_INK, addInk, inkMaterial, toon, toonFrom } from "./toon.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
@@ -264,13 +264,13 @@ export class World {
       this.fires.push({ x, y: y + 2.9, z, rate: 46, size: 1.1 });
     }
 
-    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.2, 0.18, 24), toon(PEDESTAL));
-    pedestal.position.y = 0.09;
+    const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(ORB_DAIS.top, ORB_DAIS.bottom, ORB_DAIS.height, 24), toon(PEDESTAL));
+    pedestal.position.set(ORB_DAIS.x, ORB_DAIS.height / 2, ORB_DAIS.z);
     pedestal.receiveShadow = true;
     addInk(pedestal, ink, true);
     const pr = new THREE.Mesh(G.ring, basic(ORB_LIGHT, 0.9));
     pr.scale.setScalar(0.85);
-    pr.position.y = 0.19;
+    pr.position.set(ORB_DAIS.x, ORB_DAIS.height + 0.01, ORB_DAIS.z);
     this.pedestal.add(pedestal, pr);
     add(this.pedestal);
 
