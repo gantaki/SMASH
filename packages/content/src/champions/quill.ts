@@ -169,7 +169,7 @@ export const quill: Champion = {
       name: "Hoglet",
       description: "Companion. Runs to the point (up to {9 m}) and curls up as cover for {5 s}. A foe slammed into it takes {+15 damage}. *Tumble* launches it; with *Quillburst* it fires {8} quills.",
       icon: "hoglet",
-      cooldown: 6,
+      cooldown: 13,
       energyCost: 25,
       color: "#c9b48a",
       sfx: { fire: "companion_command" },

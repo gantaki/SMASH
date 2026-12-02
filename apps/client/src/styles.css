@@ -436,6 +436,10 @@ body,
 .hud.spar .team.foe {
   right: 344px;
 }
+/* The Kit tab widens the panel to 380 px. */
+body:has(.training.wide) .hud.spar .team.foe {
+  right: 408px;
+}
 .frame {
   width: 92px;
   display: grid;
@@ -2458,6 +2462,9 @@ a,
   -webkit-user-select: none;
   user-select: none;
 }
+.training.wide {
+  width: 380px;
+}
 .training.folded {
   width: auto;
 }
@@ -2672,6 +2679,29 @@ input.tp-value {
 }
 .tp-reset:disabled {
   visibility: hidden;
+}
+/* The Kit tab: a path, a number field, a reset. */
+.tp-kit {
+  display: grid;
+  gap: 1px;
+}
+.tp-kitrow {
+  grid-template-columns: minmax(0, 1fr) 72px 18px;
+}
+.tp-kitrow input.tp-value {
+  border-color: var(--line);
+}
+.tp-kitrow.changed input.tp-value {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.tp-shared {
+  font-style: normal;
+  color: var(--gold);
+  opacity: 0.7;
+}
+.tp-rows .tp-foe {
+  margin-bottom: 4px;
 }
 .tp-seg {
   grid-column: 2 / -1;

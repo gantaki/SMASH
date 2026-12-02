@@ -200,7 +200,8 @@ describe("mechanics lab", () => {
     const crate = s.state.obstacles.find((o) => o.explosive && o !== barrel)!;
     s.input.aim = { x: barrel.x, z: barrel.z };
     s.input.holdPrimary = true;
-    const lit = s.run(1.2);
+    // Bolts until it breaks: a few of them, wind-ups and flight included.
+    const lit = s.run(1.6);
     s.input.holdPrimary = false;
     expect(of(lit, "barrelLit").some((e) => e.id === barrel.id)).toBe(true);
     const boom = [...lit, ...s.run(rules.barrel.fuse + 0.1)];

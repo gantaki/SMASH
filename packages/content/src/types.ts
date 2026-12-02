@@ -425,11 +425,26 @@ export interface WallAbility extends AbilityCommon {
  * A charge along the ground toward the aim point. The first enemy touched takes onHit and is carried in front of the
  * caster to the end of the charge and `carry.beyond` meters further: into an obstacle it is a slam.
  */
+/**
+ * Held to go further: how far a charge (DashAbility) or a rolling companion (the `roll` command) goes is set by how
+ * long its key is held, not by where the cursor is. From the press, `time` seconds of holding take it from `minRange`
+ * to `maxRange` (in between, the share held). The wind-up (castTime, the roll's `windup`) still runs its full length:
+ * let go early, it goes shorter once the wind-up is over; held to the end of `time`, it goes on its own. The aim at
+ * that moment gives the direction.
+ */
+export interface ChargeSpec {
+  time: number;
+}
+
 export interface DashAbility extends AbilityCommon {
   kind: "dash";
-  /** The charge goes to the aim point: at least `minRange` (however close the cursor is), at most `maxRange`. */
+  /**
+   * The charge goes to the aim point: at least `minRange` (however close the cursor is), at most `maxRange`. With a
+   * `charge`, the key held sets the distance between them instead (ChargeSpec).
+   */
   minRange: number;
   maxRange: number;
+  charge?: ChargeSpec;
   /** Seconds the full distance takes. */
   duration: number;
   onHit: OnHit;
@@ -672,6 +687,10 @@ export type CompanionCommand =
       bounceExtra: number;
       onHit: OnHit;
       coverTime: number;
+      /** Speed of a crate it rolls into, sent the way it rolls (m/s). */
+      cratePush?: number;
+      /** The command key held sets how far it rolls (ChargeSpec): `windup` is the shortest curl-up, the cursor gives the direction. */
+      charge?: ChargeSpec;
       /**
        * Broken while it stands as cover by its owner's shot (CompanionInteraction "spill") or by a body slammed into it,
        * it leaves this zone where it stood, credited to its owner. Broken by enemy damage, it spills nothing.
@@ -698,7 +717,7 @@ export type CompanionCommand =
    * rolls `distance` meters straight at `speed` m/s, enemies it runs into take `onHit` thrown the way it rolls, and it
    * lies again for the cover time it had left.
    */
-  | { kind: "post"; maxRange: number; coverTime: number; launch?: { distance: number; speed: number; onHit: OnHit } }
+  | { kind: "post"; maxRange: number; coverTime: number; launch?: { distance: number; speed: number; onHit: OnHit; cratePush?: number } }
   /**
    * A mine on legs. Thrown to the point (it flies there over anything, at the companion's commandSpeed), it lies still
    * for `armTime`: the warning, its reach drawn on the ground. Then it is armed for `fuse` seconds: it runs (at the
@@ -718,6 +737,8 @@ export type CompanionCommand =
       radius: number;
       onHit: OnHit;
       structureDamage: number;
+      /** Speed of the crates within `radius` when it goes off, away from it (m/s). */
+      cratePush?: number;
       kick?: { distance: number; speed: number };
     }
   /**

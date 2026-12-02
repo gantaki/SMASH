@@ -6,7 +6,7 @@
 
 import * as THREE from "three";
 import { healthBlocks, rules } from "@smash/content";
-import { centerIncome, magazineOf, statusStrength, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
+import { castProgress, centerIncome, magazineOf, statusStrength, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
 import { BlockBar } from "./blockBar.ts";
 import { unitTag } from "./statusTags.ts";
 
@@ -231,7 +231,7 @@ export class Overlay {
       }
       if (bar.cast && bar.castFill) {
         bar.cast.style.visibility = u.cast ? "visible" : "hidden";
-        if (u.cast) bar.castFill.style.width = `${(1 - u.cast.time / u.cast.total) * 100}%`;
+        if (u.cast) bar.castFill.style.width = `${castProgress(state, u) * 100}%`;
       }
     }
     const orb = state.orb;

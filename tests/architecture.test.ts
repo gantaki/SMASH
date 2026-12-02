@@ -25,6 +25,15 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe("architecture", () => {
+  // The range's kit table writes into the content the sim reads (apps/client/src/game/kitTuning.ts): only the Game,
+  // which lays it on for the offline training range and puts the kits back for every other match, may call it.
+  it("only the Game patches the kits (the training range's kit table)", () => {
+    const callers = sourceFiles(join(root, "apps/client/src"))
+      .filter((file) => /applyKitPatch\s*\(/.test(readFileSync(file, "utf8")))
+      .map((file) => relative(root, file));
+    expect(callers.sort()).toEqual(["apps/client/src/game/Game.ts", "apps/client/src/game/kitTuning.ts"]);
+  });
+
   for (const pkg of PURE_PACKAGES) {
     it(`${pkg} stays pure and deterministic`, () => {
       const problems: string[] = [];

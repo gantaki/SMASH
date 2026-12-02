@@ -38,18 +38,18 @@ export interface ViewFeel {
 }
 
 export const DEFAULT_FEEL: Readonly<ViewFeel> = {
-  kick: 0.12,
-  kickPerDamage: 0.01,
+  kick: 0.05,
+  kickPerDamage: 0,
   kickMax: 0.6,
   kickReturn: 5,
   kickDamping: 0.55,
-  kickDirection: 1,
+  kickDirection: -1,
   shake: 1,
   shakeDecay: 2.2,
   follow: 4.5,
   lookAhead: 0.28,
   lookAheadMax: 6,
-  distance: 0.92,
+  distance: 0.86,
   deathFreeze: 0.05,
   deathSlow: 0.45,
   deathSlowHold: 0.5,

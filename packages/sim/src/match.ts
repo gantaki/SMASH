@@ -1,6 +1,6 @@
 // The tick: phases, input, systems in a fixed order, round and match flow.
 
-import { rules, training, type AbilitySlot, type Tuning } from "@smash/content";
+import { ABILITY_SLOTS, rules, training, type AbilitySlot, type Tuning } from "@smash/content";
 import { arenaShape, labFits } from "./floor.ts";
 import { cancelAction, pressDenial, tryCast } from "./abilities.ts";
 import { hurt } from "./combat.ts";
@@ -32,6 +32,7 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
   }
   u.move = { x: mx, z: mz };
   u.aim = { x: finite(input.aim.x), z: finite(input.aim.z) };
+  u.held = input.held.filter((s, i, all) => ABILITY_SLOTS.includes(s) && all.indexOf(s) === i);
   const phase = ctx.state.phase;
   if (phase !== "fight" && phase !== "countdown") {
     u.buffer = [];
