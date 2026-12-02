@@ -40,6 +40,12 @@ export interface ArenaLook {
    * set, and none of the paving, the rim, the stands or the chasm below apply.
    */
   scene?: "quay";
+  /**
+   * The camera keeps to the arena: the point it looks at stays this far inside the wall at the two ends (`side`),
+   * at the far side and at the near one, so the view never slides off into what lies round the arena. For an arena
+   * longer than the screen is wide; the round ones fit the view and leave it out.
+   */
+  cameraKeep?: { side: number; far: number; near: number };
   /** A wooden barrier is a market stall: a counter under a striped awning. */
   stalls?: boolean;
   /** A painting of the whole floor seen from above, laid under the layout's surfaces; without one, the plain slabs. */
@@ -61,9 +67,10 @@ export interface ArenaLook {
   rim: "blocks" | "fence" | "forged" | "frozen";
   /**
    * What a wall that cuts sight is built of. `slab`: cast concrete. `ivy`: old masonry grown over with ivy (it hangs
-   * on a fence too). `anvil`: basalt bound in iron, toothed, lit from under. `ice`: sawn ice under snow.
+   * on a fence too). `anvil`: basalt bound in iron, toothed, lit from under. `ice`: sawn ice under snow. `scene`: the look's own scene
+   * draws them (a town gate, the buildings round a court): the world builds nothing for them.
    */
-  walls: "slab" | "ivy" | "anvil" | "ice";
+  walls: "slab" | "ivy" | "anvil" | "ice" | "scene";
   /** A pillar's stone and the trim of its plinth and beam, where they are not the sandstone and dark wood. */
   pillar?: { stone: number; trim: number };
   /** Rifts run in iron-bound troughs painted into the floor. */
@@ -141,7 +148,7 @@ export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
     },
   },
   // A street in the old quarter of a town, between two canals: lantern light at dusk. Built by its own set.
-  quay: { scene: "quay", stalls: true, pavingMute: 0, pavingEdge: "#ffffff", rim: "blocks", walls: "slab", ambience: { ...DUSK, background: 0x14100e, sun: 0xffd9b0, sunIntensity: 2.4, skyIntensity: 1.3 } },
+  quay: { scene: "quay", stalls: true, cameraKeep: { side: 15, far: 7.5, near: 6 }, pavingMute: 0, pavingEdge: "#ffffff", rim: "blocks", walls: "scene", ambience: { ...DUSK, background: 0x14100e, sun: 0xffd9b0, sunIntensity: 2.4, skyIntensity: 1.3 } },
 };
 
 /** The look of the arena a match is fought in (the training range's lab stands inside it and shares it). */

@@ -30,6 +30,11 @@ const tint = new THREE.Color();
 export class StaticSet {
   private readonly buckets = new Map<string, Bucket>();
   private built = false;
+  /**
+   * Applied to every part added while it is set, after the part's own place: a group of parts built facing one way
+   * (a house, its front toward +z) stood somewhere else and turned.
+   */
+  base: THREE.Matrix4 | null = null;
 
   /**
    * Adds one part: `geometry` (left untouched; a copy is welded in) drawn with `material`, placed by `matrix`.
@@ -50,6 +55,7 @@ export class StaticSet {
     for (let i = 0; i < count; i++) colors.set([tint.r, tint.g, tint.b], i * 3);
     part.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
     if (matrix) part.applyMatrix4(matrix);
+    if (this.base) part.applyMatrix4(this.base);
     if (source !== geometry) source.dispose();
     const key = `${material.uuid}:${ink ? 1 : 0}:${cast ? 1 : 0}`;
     let bucket = this.buckets.get(key);

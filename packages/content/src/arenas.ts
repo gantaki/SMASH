@@ -194,19 +194,27 @@ const frost: ArenaLayout = {
   ],
 };
 
-/** The Mill Quay: half its length (east to west) and half its width from the far bank to the near one. */
-const QUAY_HALF = { length: 23, width: 10 } as const;
+/** The Mill Quay: half its length (east to west, the courts behind the gates included) and half its width from the far bank to the near one. */
+const QUAY_HALF = { length: 30, width: 11.5 } as const;
 /** The quay itself is this far across, half of it either side of the middle; a canal runs along each side of it. */
-const QUAY_STREET = 5.5;
-/** The round mill yard in the middle bulges into both canals and leaves two meters of water past it. */
-const QUAY_YARD = 8;
+const QUAY_STREET = 6.5;
+/** The round mill yard in the middle bulges into both canals and leaves two and a half meters of water past it. */
+const QUAY_YARD = 9;
 /** Stone landings in the canals, where the shards lie: this far along the quay, and their size. */
-const QUAY_LANDING = { x: 13, z: 7.9, halfWidth: 1.6, halfDepth: 1.5 } as const;
-const QUAY_SPAWN = 18.5;
+const QUAY_LANDING = { x: 13, z: 9, halfWidth: 1.6, halfDepth: 1.5 } as const;
+/**
+ * A town gate stands across the street this far from the middle: a wall from bank to bank and over both canals, this
+ * thick, with a gateway this wide in the middle of it. Its doors are drawn (they open as the fight starts) and are
+ * not in the rules: nobody moves before then.
+ */
+const QUAY_GATE = { x: 22, halfThickness: 0.7, halfOpening: 3 } as const;
+/** Behind each gate is a dead-end court, as wide as the street, where a team starts. */
+const QUAY_SPAWN = 26.5;
 
 const canal = (z: number, flowDeg: number): ArenaLayout["surfaces"][number] => {
   const halfDepth = (QUAY_HALF.width - QUAY_STREET) / 2;
-  return { surface: "canal", shape: "rect", x: 0, z: z * (QUAY_STREET + halfDepth), halfWidth: QUAY_HALF.length, halfDepth, rotDeg: 0, flowDeg };
+  // From gate to gate: the courts behind the gates are dry.
+  return { surface: "canal", shape: "rect", x: 0, z: z * (QUAY_STREET + halfDepth), halfWidth: QUAY_GATE.x - QUAY_GATE.halfThickness, halfDepth, rotDeg: 0, flowDeg };
 };
 const landing = (sx: number, sz: number): ArenaLayout["surfaces"][number] => ({
   surface: "stone",
@@ -217,20 +225,40 @@ const landing = (sx: number, sz: number): ArenaLayout["surfaces"][number] => ({
   halfDepth: QUAY_LANDING.halfDepth,
   rotDeg: 0,
 });
+/** The gate's wall on one side of its gateway: from the gateway's edge to the arena's side. */
+const gateWall = (sx: number, sz: number): ObstacleDef => {
+  const halfWidth = (QUAY_HALF.width - QUAY_GATE.halfOpening) / 2;
+  return { kind: "concrete", x: sx * QUAY_GATE.x, z: sz * (QUAY_GATE.halfOpening + halfWidth), halfWidth, halfDepth: QUAY_GATE.halfThickness, rotDeg: 90 };
+};
+/** The buildings that close a court in at its sides: everything behind a gate that is not street. */
+const courtBlock = (sx: number, sz: number): ObstacleDef => {
+  const from = QUAY_GATE.x + QUAY_GATE.halfThickness;
+  const halfWidth = (QUAY_HALF.length - from) / 2;
+  const halfDepth = (QUAY_HALF.width - QUAY_STREET) / 2;
+  return { kind: "concrete", x: sx * (from + halfWidth), z: sz * (QUAY_STREET + halfDepth), halfWidth, halfDepth, rotDeg: 0 };
+};
+const corners = <T>(make: (sx: number, sz: number) => T): T[] => [make(1, 1), make(-1, -1), make(1, -1), make(-1, 1)];
+const crates = (x: number, z: number): ObstacleDef[] => [
+  { kind: "crate", x, z, radius: 0.75, hp: 40 },
+  { kind: "crate", x: -x, z: -z, radius: 0.75, hp: 40 },
+];
 
 /**
  * The Mill Quay. One signature mechanic: **the canals carry.** A street in the old quarter of a town: a stone quay
  * between two canals that run opposite ways. The water is knee-deep: whoever is shoved or walks into a canal is
- * carried along the quay, toward the enemy's end in one canal and toward their own in the other. The teams start at
- * the two ends of the street, not across it.
+ * carried along the quay, toward the enemy's end in one canal and toward their own in the other. The teams start in
+ * dead-end courts behind the town gates at the two ends of the street, and come out through them.
  *
- *   - A rectangle, 46 m long and 20 m across (ADR 0023): the quay is the middle 11 m, a canal 4.5 m wide each side.
+ *   - A rectangle, 60 m long and 23 m across (ADR 0023). The quay is the middle 13 m, a canal 5 m wide each side of
+ *     it, from gate to gate (44 m).
  *   - The far canal runs east, the near one west, 2.5 m/s: each team has a canal that takes it to the middle and on
  *     to the enemy, and one that brings the enemy to it. Water also slows by 15%, shortens a shove and puts fire out.
- *   - A round mill yard in the middle (8 m) with the dais (4 m): the current washes up against it, and squeezes past
- *     it through two meters of water.
+ *   - A round mill yard in the middle (9 m) with the dais (4 m): the current washes up against it, and squeezes past
+ *     it through two and a half meters of water.
  *   - Four stone landings stand in the canals with a shard on each: to take one is to go into the water.
- *   - No wall cuts sight here: the cover is two market stalls (wood) and four crates, and the canals carry the crates.
+ *   - A gate at each end: a wall across street and canals (concrete: it cuts sight) with a gateway 6 m wide. Behind
+ *     it a court 7 m deep, closed in by buildings: the spawn, and a dead end.
+ *   - On the street the cover is two market stalls (wood) and eight crates, and the canals carry the crates.
  */
 const quay: ArenaLayout = {
   name: "Mill Quay",
@@ -253,12 +281,14 @@ const quay: ArenaLayout = {
     landing(-1, 1),
   ],
   obstacles: [
-    { kind: "wood", x: -11.5, z: -1.6, halfWidth: 2, halfDepth: 0.35, rotDeg: 90, hp: 60 },
-    { kind: "wood", x: 11.5, z: 1.6, halfWidth: 2, halfDepth: 0.35, rotDeg: 90, hp: 60 },
-    { kind: "crate", x: -8.6, z: 3.4, radius: 0.75, hp: 40 },
-    { kind: "crate", x: 8.6, z: -3.4, radius: 0.75, hp: 40 },
-    { kind: "crate", x: -4.4, z: -6.2, radius: 0.75, hp: 40 },
-    { kind: "crate", x: 4.4, z: 6.2, radius: 0.75, hp: 40 },
+    ...corners(gateWall),
+    ...corners(courtBlock),
+    { kind: "wood", x: -12.5, z: -2, halfWidth: 2, halfDepth: 0.35, rotDeg: 90, hp: 60 },
+    { kind: "wood", x: 12.5, z: 2, halfWidth: 2, halfDepth: 0.35, rotDeg: 90, hp: 60 },
+    ...crates(-9.8, 4.2),
+    ...crates(-4.8, -7.2),
+    ...crates(-16.5, -4.6),
+    ...crates(-19, 3.8),
   ],
   portals: [],
   pads: [],

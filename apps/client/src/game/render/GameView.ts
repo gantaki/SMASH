@@ -64,6 +64,8 @@ const STONE: [RGB, RGB] = [rgb("#d9b48a"), rgb("#4a2f1c")];
 const WADE_EASE = 12;
 const WADE_KNEE = 0.45;
 const WADE_SPRAY = 14;
+/** A unit's ring lies this far over the floor; a wading unit's is kept there, over the water. */
+const WADE_RING = 0.03;
 const SPRAY: [RGB, RGB] = [rgb("#eef6f2"), rgb("#8fb8b4")];
 const SPARK: [RGB, RGB] = [rgb("#fff2d9"), rgb("#b33319")];
 /** Size of a held wind-up effect when the wind-up starts and when it is full (`vfx.cast`). */
@@ -130,6 +132,8 @@ export class GameView {
   private readonly motion = new Map<number, { vx: number; vz: number }>();
   /** Each dead champion's death as handled (blow and spot), for a view rebuilt while its body flew. */
   private readonly deaths = new Map<number, { impulse: Impulse; at: Pose }>();
+  /** Where the point the camera looks at may go, on an arena whose look keeps the camera to it (`cameraKeep`). */
+  private readonly cameraKeep: { x: number; z0: number; z1: number } | null;
   /** How deep each unit is drawn in the water it stands in right now (a canal's `depth`), eased so it steps down a bank. */
   private readonly wading = new Map<number, number>();
   /** Latest state seen, for ragdoll collisions against obstacles. */
@@ -165,7 +169,11 @@ export class GameView {
 
     const scene = this.scene;
     // The light is the arena's own (arenaLook.ts): warm dusk on the Stone Arena, firelight in the Forge, cold day on ice.
-    const air = lookOf(state).ambience;
+    const look = lookOf(state);
+    const shape = arenaShape(state);
+    const keep = look.cameraKeep;
+    this.cameraKeep = keep && shape.kind === "rect" ? { x: Math.max(0, shape.halfWidth - keep.side), z0: Math.min(0, -(shape.halfDepth - keep.far)), z1: Math.max(0, shape.halfDepth - keep.near) } : null;
+    const air = look.ambience;
     scene.background = new THREE.Color(air.background);
     scene.fog = new THREE.Fog(air.background, 40, 78);
     const hemi = new THREE.HemisphereLight(air.sky, air.ground, air.skyIntensity);
@@ -544,7 +552,8 @@ export class GameView {
       this.camera.position.set(shot.focus.x + sx * dist, shot.height + (Math.random() - 0.5) * sh, shot.focus.z + sz * dist);
       this.camera.lookAt(fx, shot.lookHeight, fz);
     } else if (this.orbit) {
-      const a = time * 0.1;
+      // Round an arena that stands free; to and fro before one that is a scene built to be seen from the front.
+      const a = this.cameraKeep ? Math.sin(time * 0.12) * 0.55 : time * 0.1;
       this.camera.position.set(Math.sin(a) * 24, 13, Math.cos(a) * 24);
       this.camera.lookAt(0, 1, 0);
     } else {
@@ -560,8 +569,12 @@ export class GameView {
       const ahead = feel.lookAhead * (1 - this.zoom);
       const ax = clamp((aim.x - mePose.x) * ahead, -feel.lookAheadMax, feel.lookAheadMax);
       const az = clamp((aim.z - mePose.z) * ahead, -feel.lookAheadMax, feel.lookAheadMax);
-      this.camTarget.x += (mePose.x + ax - this.camTarget.x) * k;
-      this.camTarget.z += (mePose.z + az - this.camTarget.z) * k;
+      // Where the look keeps the camera to its arena, the point looked at stops short of the wall.
+      const keep = this.cameraKeep;
+      const goalX = keep ? clamp(mePose.x + ax, -keep.x, keep.x) : mePose.x + ax;
+      const goalZ = keep ? clamp(mePose.z + az, keep.z0, keep.z1) : mePose.z + az;
+      this.camTarget.x += (goalX - this.camTarget.x) * k;
+      this.camTarget.z += (goalZ - this.camTarget.z) * k;
       // Narrow windows: pull back so the same width of arena stays visible.
       const asp = this.camera.aspect;
       const s = (asp < 1.3 ? Math.pow(1.3 / asp, 0.8) : 1) * feel.distance;
@@ -619,13 +632,21 @@ export class GameView {
    * floor is flat to the rules: this is only where the model stands.
    */
   private wade(state: MatchState, u: Unit, root: THREE.Object3D, dt: number): void {
+    // A body thrown by the blow that killed it is the ragdoll's: it is not stood anywhere.
+    if (u.dead) {
+      this.wading.delete(u.id);
+      return;
+    }
     const p = this.pose(u);
-    const depth = u.dead || isAirborne(state, u) ? 0 : (surfaceAt(state, p.x, p.z).depth ?? 0);
+    const depth = isAirborne(state, u) ? 0 : (surfaceAt(state, p.x, p.z).depth ?? 0);
     const before = this.wading.get(u.id) ?? 0;
     if (depth === 0 && before === 0) return;
     const now = Math.abs(depth - before) < 0.005 ? depth : before + (depth - before) * Math.min(1, dt * WADE_EASE);
     this.wading.set(u.id, now);
     root.position.y -= now;
+    // Its ring stays on the water, where it can be seen.
+    const ring = root.getObjectByName("ground-ring");
+    if (ring) ring.position.y = WADE_RING + now;
     if (now > depth * 0.6 && depth > 0 && dt > 0 && Math.random() < dt * WADE_SPRAY) {
       this.particles.emit(p.x, WADE_KNEE - now, p.z, { n: 2, spd: 1.1, vy: 1.4, col: SPRAY[0], col2: SPRAY[1], life: 0.35, size: 0.2, grav: 6, jit: u.radius });
     }

@@ -1,12 +1,12 @@
 // The Mill Quay (GAME_DESIGN §2.7): a street in the old quarter of a town, between two canals. Half-timbered houses
-// stand out of the far canal; the near side is a low wall with a garden behind it, so nothing stands between the
-// camera and the fight; a town gate closes each end. Everything is read off the layout (the wall, the canals, the
-// yard, the landings), so the picture cannot drift from the rules.
+// stand out of the far canal; a town gate closes each end, with a dead-end court behind it where a team starts; on
+// the near side the town lies lower, and the camera looks down on its roofs over a low wall, so nothing stands
+// between it and the fight. Everything is read off the layout (the wall, the canals, the yard, the landings, the
+// gates, the courts), so the picture cannot drift from the rules.
 //
-// It is built to be cheap. All of it is static and welded by material (kit/StaticSet.ts): the whole street is about
-// ten draw calls, however many houses stand on it. A house is a box with a drawing on its front and a tiled slope
-// for a roof; the windows, beams, doors and signs are in the drawing (assets/art/arena/quay-atlas.webp), not modelled.
-// The water is one more draw call (Water.ts).
+// It is built to be cheap. All of it but the gates' doors is static and welded by material (kit/StaticSet.ts): the
+// whole quarter is about a dozen draw calls, however many houses stand in it. A house is a few simple volumes under
+// a drawing (sets/houses.ts). The water is one more draw call (Water.ts).
 
 import * as THREE from "three";
 import { surfaces } from "@smash/content";
@@ -17,25 +17,26 @@ import { ivyClump, ivyDrape } from "../Ivy.ts";
 import { clockRadius } from "../OrbClock.ts";
 import { canvasTexture } from "../gfx.ts";
 import { StaticSet } from "../kit/StaticSet.ts";
-import { atlasRect, box, floorQuad, mirrored, pyramid, roofSlopes, wallQuad, type UvRect } from "../kit/lowpoly.ts";
-import { addHouse, type FrontRelief } from "./houses.ts";
-import { ENV_INK, inkMaterial, toon } from "../toon.ts";
+import { atlasRect, box, floorQuad, mirrored, pyramid, roofSlopes, type UvRect } from "../kit/lowpoly.ts";
+import { ENV_INK, addInk, inkMaterial, paintToon, toon } from "../toon.ts";
 import { Water } from "../Water.ts";
+import { addHouse, addRoofHouse, addTree, type FrontRelief, type HouseMaterials } from "./houses.ts";
 
-/** How far the street, the canals and the rows of houses run on past each gate: further than the camera ever sees. */
-const BEYOND = 20;
+/** How far the town goes on past each end of the arena and past its sides: further than the camera ever sees. */
+const BEYOND = 24;
 /** The canals' bed lies this far under the quay; whoever wades stands on it (the canal's `depth`) knee-deep. */
 const KNEE = 0.45;
-/** A pattern drawn in meters: one repeat of the cobbles, the masonry, the roof tiles. */
+/** A pattern drawn in meters: one repeat of the cobbles, the masonry. */
 const COBBLE_TILE = 4;
 const MASONRY_TILE = 2.4;
-const ROOF_TILE = 3.2;
 
 const STONE_PALE = 0xb5aa98;
-const GARDEN = 0x566043;
 const SLATE = 0x6a5a50;
 const IRON = 0x3a302a;
 const ARCH_DARK = 0x1a2022;
+const GROUND_DARK = 0x2a211c;
+const LANE = 0x4a4038;
+/** The town behind the houses and past the gates: darker with distance, unlined, so it stays behind (ART_STYLE §8). */
 const TOWN_BEHIND = [0x4a3a32, 0x40322c, 0x372b26] as const;
 const LANTERN_GLASS = 0xffc66e;
 const LANTERN_GLOW = 0xff9a3c;
@@ -45,11 +46,12 @@ const WATER = { deep: 0x243f45, shallow: 0x30585a, ripple: 0x7fa6a0, foam: 0xcfe
 /** The house atlas (2048 × 1024): four fronts across the top, the gate and a timbered gable under them. */
 const A = (x: number, y: number, w: number, h: number): UvRect => atlasRect(2048, 1024, x, y, w, h);
 const FRONTS = [A(0, 0, 512, 512), A(512, 0, 512, 512), A(1024, 0, 512, 512), A(1536, 0, 512, 512)] as const;
-const GATE = A(0, 512, 512, 512);
 const GABLE = A(512, 512, 512, 370);
-/** A piece of plain timbered plaster out of the gable, and of plain stone out of the gate: for the sides nobody studies. */
+/** Plain timbered plaster out of the gable, for the sides nobody studies; one leaf of the gate's planks out of its drawing. */
 const PLASTER = A(520, 700, 150, 170);
-const GATE_STONE = A(4, 516, 120, 90);
+const DOOR_LEAF = A(104, 512 + 250, 150, 250);
+/** A plank of it, for a door's edges and its top: what the camera sees of a door from above. */
+const DOOR_EDGE = A(150, 512 + 300, 40, 150);
 
 /** The far row: each house's width, the height of its eaves, how far back from the wall it stands, and whether its gable or its eaves face the street. */
 const HOUSES = [
@@ -68,19 +70,39 @@ const RELIEF: readonly FrontRelief[] = [
   { windows: [[0.2, 0.2, 0.1, 0.13], [0.5, 0.2, 0.1, 0.13], [0.8, 0.2, 0.1, 0.13]], lantern: [0.93, 0.55] },
 ];
 const HOUSE_DEPTH = 7;
-/** Faded clay: the roofs are the biggest patches of colour on the far side and must not outshout a champion. */
-const ROOF_TINTS = [0x8f8580, 0x80766f, 0x8a7d75, 0x786f69] as const;
+/** Faded clay: the roofs are the biggest patches of colour round the street and must not outshout a champion. */
+const ROOF_TINTS = [0xc4bdb8, 0xb3aca6, 0xbdb4ad, 0xa8a19c] as const;
+/** The lower town on the near side: its rows of roofs, nearest the arena first. Each is lower and darker than the last. */
+const LOWER_ROWS = [
+  { gap: 1.7, depth: 7, ground: -2.6, eaves: 0.9, rise: 2.1, roof: 0xffffff, wall: 0xcfc4b8, detail: true },
+  { gap: 1.6, depth: 7.5, ground: -4, eaves: -0.3, rise: 2.2, roof: 0xb9aea8, wall: 0x8f857c, detail: false },
+  { gap: 1.6, depth: 8, ground: -5, eaves: -1.4, rise: 2.2, roof: 0x8f8580, wall: 0x6f665f, detail: false },
+] as const;
+/** A gate's doors: how tall, how thick, and how long they take to swing open when the fight starts (seconds). */
+const DOOR = { height: 2.9, thickness: 0.3, swing: 0.9 } as const;
+/** A gate tower's height on the far side of the gateway and on the near one (lower: it stands toward the camera). */
+const TOWER = { far: 4.7, near: 3.1, size: 1.9 } as const;
+
+interface Door {
+  pivot: THREE.Group;
+  closed: number;
+  open: number;
+}
 
 export class QuayScene implements Ground {
   readonly group = new THREE.Group();
   readonly braziers: { x: number; y: number; z: number }[] = [];
   private readonly water: Water;
+  private readonly doors: Door[] = [];
+  /** How far open the gates are, 0 to 1, and when that was last moved on. */
+  private opened = 1;
+  private lastTime = 0;
 
   constructor(state: MatchState) {
     const layout = arenaOf(state);
     const shape = arenaShape(state);
     if (shape.kind !== "rect") throw new Error("The quay is built for a rectangular arena");
-    // The street's measures, read off the layout.
+    // The quarter's measures, read off the layout.
     const L = shape.halfWidth;
     const W = shape.halfDepth;
     const canals = layout.surfaces.filter((p) => p.surface === "canal" && p.shape === "rect");
@@ -88,6 +110,13 @@ export class QuayScene implements Ground {
     const yard = layout.surfaces.find((p) => p.surface === "stone" && p.shape === "circle");
     const Y = yard?.shape === "circle" ? yard.radius : 0;
     const landings = layout.surfaces.filter((p) => p.surface === "stone" && p.shape === "rect");
+    // The gates: the walls across the street (their long side lies along z).
+    const gateWalls = layout.obstacles.filter((o) => o.kind === "concrete" && Math.abs(o.rotDeg) === 90);
+    const G = Math.abs(gateWalls[0]?.x ?? L);
+    const T = gateWalls[0]?.kind === "concrete" ? gateWalls[0].halfDepth : 0.7;
+    const O = gateWalls[0]?.kind === "concrete" ? Math.abs(gateWalls[0].z) - gateWalls[0].halfWidth : 3;
+    /** The street side of a gate's wall: where the canals end. */
+    const GI = G - T;
     const bed = surfaces.canal.depth ?? 0.8;
     const waterLevel = -(bed - KNEE);
     const bank = bed + 0.2;
@@ -97,27 +126,27 @@ export class QuayScene implements Ground {
     const masonry = toon(0xf2ece2, arenaTexture("masonry", THREE.RepeatWrapping));
     const atlas = toon(0xffffff, arenaTexture("quay-atlas"));
     const roof = toon(0xffffff, arenaTexture("roof-tiles", THREE.RepeatWrapping));
-    const flat = toon(0xffffff);
-    const tree = toon(0xe6e0d0, arenaTexture("tree"));
-    tree.alphaTest = 0.5;
-    tree.side = THREE.DoubleSide;
+    const flat = paintToon();
     const glass = toon(LANTERN_GLASS);
     glass.emissive.set(LANTERN_GLOW);
-    glass.emissiveIntensity = 1.1;
-    for (const m of [atlas, roof, flat]) m.vertexColors = true;
+    glass.emissiveIntensity = 0.8;
+    const awning = toon(0xffffff, awningStripes());
+    awning.side = THREE.DoubleSide;
+    for (const m of [atlas, roof]) m.vertexColors = true;
+    const mats: HouseMaterials = { atlas, roof, masonry, paint: flat, glass, awning };
     const set = new StaticSet();
 
-    // --- The street: cobbles from bank to bank, a hole cut for the round yard, which is paved in rings.
-    // The yard is wider than the street, so it cuts the street in two: each half ends in an arc of the yard's circle.
+    // --- The street: cobbles from court to court. The yard is wider than the street, so it cuts the street in two:
+    // each half ends in an arc of the yard's circle. Everything walked on lies exactly on y = 0: telegraphs are drawn
+    // half a centimeter over the floor, and anything raised would cover them.
     const corner = Y > S ? Math.sqrt(Y * Y - S * S) : 0;
     for (const end of [-1, 1]) {
       const half = new THREE.Shape();
-      half.moveTo(end * far, -S);
-      half.lineTo(end * far, S);
+      half.moveTo(end * L, -S);
+      half.lineTo(end * L, S);
       if (Y > S) {
         const from = Math.atan2(S, end * corner);
         const to = Math.atan2(-S, end * corner);
-        // Round the yard on the street's side of it, from one bank to the other.
         half.absarc(0, 0, Y, from, end > 0 ? to : to + Math.PI * 2, end > 0);
       } else half.lineTo(0, S), half.lineTo(0, -S);
       half.closePath();
@@ -125,25 +154,28 @@ export class QuayScene implements Ground {
       scaleUv(paving, 1 / COBBLE_TILE, 1 / COBBLE_TILE);
       set.add(cobbles, paving, undefined, { cast: false });
     }
+    const R = clockRadius(state);
     if (Y > 0) {
-      const inner = Math.max(0.5, (clockRadius(state) ?? 1) - 0.3);
-      const rings = new THREE.RingGeometry(inner, Y, 72, 4);
+      // The yard is paved in rings, from the dais out to a pale kerb.
+      const inner = Math.max(0.5, (R ?? 1) - 0.05);
+      const kerb = Y - 0.34;
+      const rings = new THREE.RingGeometry(inner, kerb, 72, 4);
       const uv = rings.getAttribute("uv");
       const pos = rings.getAttribute("position");
-      const around = Math.round((Math.PI * (inner + Y)) / COBBLE_TILE);
+      const around = Math.round((Math.PI * (inner + kerb)) / COBBLE_TILE);
       for (let i = 0; i < uv.count; i++) uv.setXY(i, ((i % 73) / 72) * around, Math.hypot(pos.getX(i), pos.getY(i)) / COBBLE_TILE);
       set.add(cobbles, rings.rotateX(-Math.PI / 2), undefined, { cast: false });
-      // A pale kerb marks the yard's edge, on the street and round the water.
-      set.place(flat, new THREE.RingGeometry(Y - 0.34, Y, 72).rotateX(-Math.PI / 2), { y: 0.012 }, { cast: false, color: STONE_PALE });
+      set.place(flat, new THREE.RingGeometry(kerb, Y, 72).rotateX(-Math.PI / 2), {}, { cast: false, color: STONE_PALE });
     }
 
     // --- The banks: masonry from the quay's edge down under the water, straight along the street and round the yard.
     for (const side of [1, -1]) {
-      for (const [x0, x1] of [[-far, -corner], [corner, far]] as const) {
+      for (const [x0, x1] of [[-GI, -corner], [corner, GI]] as const) {
         const length = x1 - x0;
-        const face = wallQuad(length, bank, [0, 0, length / MASONRY_TILE, bank / MASONRY_TILE]);
+        const face = wallQuadUv(length, bank, [0, 0, length / MASONRY_TILE, bank / MASONRY_TILE]);
         set.place(masonry, face, { x: (x0 + x1) / 2, y: -bank, z: side * S, ry: side > 0 ? 0 : Math.PI }, { cast: false });
-        set.place(flat, box(length, 0.07, 0.4), { x: (x0 + x1) / 2, z: side * (S - 0.2) }, { cast: false, color: STONE_PALE });
+        // A kerb along the edge, flush with the paving.
+        set.place(flat, floorQuad(length, 0.4), { x: (x0 + x1) / 2, z: side * (S - 0.2) }, { cast: false, color: STONE_PALE });
       }
       if (Y > S) {
         const half = Math.acos(S / Y);
@@ -157,15 +189,10 @@ export class QuayScene implements Ground {
       if (p.shape !== "rect") continue;
       set.place(masonry, box(p.halfWidth * 2, bank, p.halfDepth * 2, { tile: MASONRY_TILE, skip: ["bottom", "top"] }), { x: p.x, y: -bank, z: p.z }, { ink: true });
       set.place(cobbles, floorQuad(p.halfWidth * 2, p.halfDepth * 2, [0, 0, (p.halfWidth * 2) / COBBLE_TILE, (p.halfDepth * 2) / COBBLE_TILE]), { x: p.x, z: p.z }, { cast: false });
-      set.place(flat, box(p.halfWidth * 2 + 0.16, 0.06, p.halfDepth * 2 + 0.16, { skip: ["bottom", "top"] }), { x: p.x, y: -0.05, z: p.z }, { cast: false, color: STONE_PALE });
+      set.place(flat, box(p.halfWidth * 2 + 0.16, 0.06, p.halfDepth * 2 + 0.16, { skip: ["bottom", "top"] }), { x: p.x, y: -0.06, z: p.z }, { cast: false, color: STONE_PALE });
     }
 
-    // --- The near side: a low wall with piers and lanterns, ivy over it, a garden behind. Nothing here is taller
-    // than a pier: it stands between the camera and the fight.
-    const wallHeight = 0.9;
-    set.place(masonry, box(far * 2, bank + wallHeight, 0.7, { tile: MASONRY_TILE }), { y: -bank, z: W + 0.35 }, { ink: true });
-    set.place(flat, box(far * 2, 0.1, 0.9), { y: wallHeight, z: W + 0.35 }, { ink: true, color: STONE_PALE });
-    set.place(flat, floorQuad(far * 2, 14), { y: 0.55, z: W + 0.7 + 7 }, { cast: false, color: GARDEN });
+    // --- Lanterns: glass under a glass roof on an iron foot, a soft glow round each.
     const glow = new THREE.SpriteMaterial({ map: glowTexture(), color: LANTERN_GLOW, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     const lantern = (x: number, y: number, z: number) => {
       set.place(flat, box(0.44, 0.1, 0.44), { x, y, z }, { ink: true, color: IRON });
@@ -176,15 +203,19 @@ export class QuayScene implements Ground {
       halo.scale.setScalar(2.8);
       this.group.add(halo);
     };
-    const piers = Math.round((far * 2) / 7.6);
+
+    // --- The near side of the street: a low wall with piers and lanterns over the lower town, ivy hanging on it.
+    const wallHeight = 0.9;
+    set.place(masonry, box(GI * 2, bank + wallHeight, 0.7, { tile: MASONRY_TILE }), { y: -bank, z: W + 0.35 }, { ink: true });
+    set.place(flat, box(GI * 2, 0.1, 0.9), { y: wallHeight, z: W + 0.35 }, { ink: true, color: STONE_PALE });
+    const piers = Math.round((GI * 2) / 7.2);
     for (let i = 0; i <= piers; i++) {
-      const x = -far + (i * far * 2) / piers;
+      const x = -GI + 0.45 + (i * (GI * 2 - 0.9)) / piers;
       set.place(masonry, box(0.9, bank + 1.35, 0.9, { tile: MASONRY_TILE }), { x, y: -bank, z: W + 0.35 }, { ink: true });
       set.place(flat, box(1.1, 0.12, 1.1), { x, y: 1.35, z: W + 0.35 }, { ink: true, color: STONE_PALE });
       if (i % 2 === 0) lantern(x, 1.47, W + 0.35);
       else set.place(flat, pyramid(0.9, 0.34), { x, y: 1.47, z: W + 0.35 }, { ink: true, color: STONE_PALE });
-      // Ivy over the wall between some piers, and a tree in the garden behind every other one.
-      if (hash(i * 5.3) < 0.6) {
+      if (i < piers && hash(i * 5.3) < 0.65) {
         const drape = ivyDrape(i * 2.1, 0.8);
         drape.position.set(x + 3.6 + (hash(i) - 0.5) * 2, wallHeight + 0.12, W - 0.03);
         drape.rotation.x = 0.1;
@@ -193,29 +224,64 @@ export class QuayScene implements Ground {
         clump.position.set(drape.position.x, wallHeight + 0.13, W + 0.35);
         set.addObject(clump, { cast: false });
       }
-      if (i % 2 === 1) {
-        const size = 3 + hash(i * 1.9) * 0.9;
-        set.place(tree, wallQuad(size, size), { x: x + (hash(i * 7.7) - 0.5) * 3, y: 0.45, z: W + 3.2 + hash(i * 4.1) * 2.5, rx: -0.55 }, { cast: false });
-      }
     }
+    // --- The lower town: rows of roofs seen from above, each lower and darker than the last, a lane between two
+    // rows, a yard with a tree where a house is missing. Nothing in it stands high enough to hide the near bank.
+    let rowZ = W + 0.7;
+    LOWER_ROWS.forEach((row, r) => {
+      rowZ += row.gap;
+      set.place(flat, floorQuad((far + 8) * 2, row.gap + 0.4), { y: row.ground + 0.02, z: rowZ - row.gap / 2 }, { cast: false, color: LANE });
+      for (let k = 0, x = -far - 4 + hash(r * 9.1) * 3; x < far + 4; k++) {
+        const width = 5.6 + hash(r * 31 + k * 3.3) * 2.6;
+        const centre = x + width / 2;
+        // Every so often a yard instead of a house, with a tree standing in it (the first row only: it is seen).
+        const open = row.detail && hash(r * 13 + k * 7.7) < 0.2;
+        if (open) {
+          set.place(flat, floorQuad(width, row.depth), { x: centre, y: row.ground + 0.03, z: rowZ + row.depth / 2 }, { cast: false, color: 0x566043 });
+          set.place(masonry, box(width, 1.3, 0.4, { tile: MASONRY_TILE }), { x: centre, y: row.ground, z: rowZ + row.depth - 0.2 }, { ink: true });
+          addTree(set, mats, centre + (hash(k) - 0.5) * 1.5, row.ground, rowZ + row.depth * 0.45, 1.25 + hash(k * 3.1) * 0.3, k * 5 + r);
+        } else {
+          const front = FRONTS[(k + r) % 4]!;
+          addRoofHouse(set, mats, {
+            x: centre,
+            z: rowZ,
+            width,
+            depth: row.depth,
+            ground: row.ground,
+            eaves: row.eaves + (hash(r * 5 + k * 2.3) - 0.5) * 0.7,
+            rise: row.rise + hash(r * 3 + k * 4.1) * 0.5,
+            // The storey under the eaves of a drawn front: lit windows toward the camera.
+            front: [front[0], (front[1] + front[3]) / 2, front[2], front[3]],
+            plaster: PLASTER,
+            roofTint: new THREE.Color(ROOF_TINTS[(k + r * 2) % ROOF_TINTS.length]!).multiply(new THREE.Color(row.roof)).getHex(),
+            wallTint: row.wall,
+            detail: row.detail,
+            seed: r * 100 + k,
+          });
+        }
+        x += width;
+      }
+      rowZ += row.depth;
+    });
 
-    // --- The far side: houses standing out of the canal, each a few simple volumes under a drawn front (houses.ts).
-    const awning = toon(0xffffff, awningStripes());
-    awning.side = THREE.DoubleSide;
-    let x = -far;
-    for (let i = 0; x < far; i++) {
-      const house = HOUSES[i % HOUSES.length]!;
+    // --- The far side of the street: houses standing out of the canal (houses.ts), from gate to gate.
+    const row: (typeof HOUSES)[number][] = [];
+    for (let i = 0, sum = 0; sum < GI * 2 - 3; i++) {
+      row.push(HOUSES[i % HOUSES.length]!);
+      sum += HOUSES[i % HOUSES.length]!.width;
+    }
+    const fit = (GI * 2) / row.reduce((sum, h) => sum + h.width, 0);
+    const house = (i: number, x: number, z: number, width: number, eaves: number, gable: boolean, foot: number) => {
       const flip = i % 8 >= 4;
       const front = (i + (flip ? 1 : 0)) % 4;
-      addHouse(set, { atlas, roof, masonry, paint: flat, glass, awning }, {
-        x: x + house.width / 2,
-        foot: waterLevel - 0.3,
-        // The fronts do not stand in one line: each house a little further back than the wall, or on it.
-        z: -W - house.back,
-        width: house.width,
-        eaves: house.eaves,
+      addHouse(set, mats, {
+        x,
+        foot,
+        z,
+        width,
+        eaves,
         depth: HOUSE_DEPTH,
-        gable: house.gable,
+        gable,
         front: flip ? mirrored(FRONTS[front]!) : FRONTS[front]!,
         mirrored: flip,
         relief: RELIEF[front]!,
@@ -224,56 +290,111 @@ export class QuayScene implements Ground {
         roofTint: ROOF_TINTS[i % ROOF_TINTS.length]!,
         seed: i,
       });
-      x += house.width;
+    };
+    let hx = -GI;
+    row.forEach((h, i) => {
+      // The fronts do not stand in one line: each house a little further back than the wall.
+      house(i, hx + (h.width * fit) / 2, -W - h.back, h.width * fit, h.eaves, h.gable, waterLevel - 0.3);
+      hx += h.width * fit;
+    });
+
+    // --- The courts behind the gates: the street goes on between buildings and ends at a house. A dead end.
+    for (const end of [1, -1]) {
+      const from = G + T;
+      const length = L - from;
+      const mid = end * (from + length / 2);
+      // Far side: a tall house with its front to the court. Near side: a low one, its roof toward the camera.
+      house(end > 0 ? 2 : 5, mid, -S, length, 6.3, end > 0, 0);
+      addRoofHouse(set, mats, { x: mid, z: S, width: length, depth: W - S + 2.2, ground: 0, eaves: 2.0, rise: 1.5, front: PLASTER, plaster: PLASTER, roofTint: ROOF_TINTS[1], wallTint: 0xd8cdbf, detail: true, seed: end * 7 });
+      // The end of the street: two houses with their fronts to it, turned to face the gate.
+      set.base = new THREE.Matrix4().makeRotationY((-end * Math.PI) / 2).setPosition(end * L, 0, 0);
+      house(end > 0 ? 0 : 3, -S / 2, 0, S, 6.6, false, 0);
+      house(end > 0 ? 1 : 2, S / 2, 0, S, 5.8, true, 0);
+      set.base = null;
+      // The town beyond the dead end, and past the corners of the court.
+      for (let col = 0; col < 3; col++) {
+        const x = end * (L + HOUSE_DEPTH + 3.6 + col * 7.4);
+        for (let k = 0, z = -W - 9; z < W + 2; k++) {
+          const depth = 6 + hash(col * 31 + k * 3.7 + end) * 3;
+          const eaves = 6.4 + col * 1.2 + hash(col * 17 + k * 5.1) * 2;
+          set.place(flat, box(7, eaves + 3, depth, { skip: ["bottom", "top"] }), { x, y: -3, z: z + depth / 2 }, { cast: false, color: TOWN_BEHIND[col] });
+          set.place(flat, roofSlopes(7.3, depth + 0.3, 2.6, "z", 1), { x, y: eaves - 0.1, z: z + depth / 2 }, { cast: false, color: new THREE.Color(TOWN_BEHIND[col]).multiplyScalar(0.8) });
+          z += depth;
+        }
+      }
     }
-    // The town goes on behind them: darker, plainer and unlined, so it stays behind (ART_STYLE §8).
-    for (let row = 0; row < TOWN_BEHIND.length; row++) {
-      const z = -W - HOUSE_DEPTH - 4 - row * 7;
+    // The town goes on behind the far row: darker, plainer and unlined.
+    for (let r = 0; r < TOWN_BEHIND.length; r++) {
+      const z = -W - HOUSE_DEPTH - 4.5 - r * 7;
       for (let k = 0, bx = -far - 6; bx < far + 6; k++) {
-        const width = 6 + hash(row * 31 + k * 3.3) * 3;
-        const eaves = 8 + row * 2.4 + hash(row * 17 + k * 5.1) * 2.2;
-        set.place(flat, box(width, eaves, 6, { skip: ["back", "bottom", "top"] }), { x: bx + width / 2, z }, { cast: false, color: TOWN_BEHIND[row] });
-        set.place(flat, roofSlopes(width + 0.3, 7, 2.6, "x", 1, "front"), { x: bx + width / 2, y: eaves - 0.1, z }, { cast: false, color: new THREE.Color(TOWN_BEHIND[row]).multiplyScalar(0.8) });
+        const width = 6 + hash(r * 31 + k * 3.3) * 3;
+        const eaves = 8 + r * 2.4 + hash(r * 17 + k * 5.1) * 2.2;
+        set.place(flat, box(width, eaves, 6, { skip: ["back", "bottom", "top"] }), { x: bx + width / 2, z }, { cast: false, color: TOWN_BEHIND[r] });
+        set.place(flat, roofSlopes(width + 0.3, 7, 2.6, "x", 1, "front"), { x: bx + width / 2, y: eaves - 0.1, z }, { cast: false, color: new THREE.Color(TOWN_BEHIND[r]).multiplyScalar(0.8) });
         bx += width;
       }
     }
+    // The ground it all stands on, so that no gap between two houses shows the sky.
+    set.place(flat, floorQuad((far + 10) * 2, (W + BEYOND + 20) * 2), { y: -5.2 }, { cast: false, color: GROUND_DARK });
 
-    // --- The gates: a wall across each end of the street with the canals running under it, a gatehouse over the
-    // street with its gate drawn on it, a turret each side, a lantern each side of the gate.
+    // --- The gates: a wall across street and canals, a tower each side of the gateway, and two doors that open as
+    // the fight starts. The gateway has no arch over it: whoever walks through is seen from above.
+    const leaf = box(O, DOOR.height, DOOR.thickness, { front: DOOR_LEAF, back: mirrored(DOOR_LEAF), left: DOOR_EDGE, right: DOOR_EDGE, top: DOOR_EDGE, skip: ["bottom"] }).translate(O / 2, 0, 0);
+    // The atlas's material reads a colour from the vertices (the welded houses are tinted by it): white here.
+    leaf.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(leaf.getAttribute("position").count * 3).fill(1), 3));
+    const doorInk = inkMaterial(ENV_INK);
     for (const end of [1, -1]) {
-      const gx = end * (L + 0.8);
-      const inward = (-end * Math.PI) / 2;
-      set.place(masonry, box(1.6, bank + 3.0, W * 2 + 3, { tile: MASONRY_TILE }), { x: gx, y: -bank, z: 0 }, { ink: true });
-      set.place(flat, box(1.9, 0.14, W * 2 + 3.3), { x: gx, y: 3.0, z: 0 }, { ink: true, color: STONE_PALE });
-      set.place(atlas, box(8, 4.8, 2.2, { front: GATE, left: GATE_STONE, right: GATE_STONE, top: GATE_STONE, back: GATE_STONE, skip: ["bottom"] }), { x: gx, z: 0, ry: inward }, { ink: true });
-      set.place(flat, box(2.5, 0.16, 8.3), { x: gx, y: 4.8, z: 0 }, { ink: true, color: STONE_PALE });
-      // Battlements along the gatehouse and the wall, a buttress each side of the gate, a hood over it.
-      for (let k = -3; k <= 3; k++) set.place(masonry, box(0.5, 0.6, 0.75, { tile: MASONRY_TILE }), { x: gx - end * 0.85, y: 4.96, z: k * 1.2 }, { ink: true });
-      for (let k = 0; k < 6; k++) for (const side of [1, -1]) set.place(masonry, box(0.5, 0.5, 0.8, { tile: MASONRY_TILE }), { x: gx - end * 0.55, y: 3.14, z: side * (6.6 + k * 1.3) }, { ink: true });
+      const gx = end * G;
+      const street = gx - end * T;
       for (const side of [1, -1]) {
-        set.place(masonry, box(0.7, 3.6, 0.8, { tile: MASONRY_TILE }), { x: end * (L - 0.05), z: side * 3.75 }, { ink: true });
-        set.place(flat, box(0.9, 0.14, 1.0), { x: end * (L - 0.05), y: 3.6, z: side * 3.75 }, { ink: true, color: STONE_PALE });
-      }
-      set.place(flat, box(0.5, 0.22, 6.2), { x: end * (L - 0.02), y: 4.28, z: 0 }, { ink: true, color: STONE_PALE });
-      for (const side of [1, -1]) {
-        set.place(masonry, box(1.9, bank + 5.6, 1.9, { tile: MASONRY_TILE }), { x: gx, y: -bank, z: side * 5 }, { ink: true });
-        set.place(flat, pyramid(2.4, 1.3), { x: gx, y: 5.6, z: side * 5 }, { ink: true, color: SLATE });
-        lantern(end * (L - 0.25), 2.5, side * 3.4);
-        // The arch the canal runs out under: a dark mouth drawn on the wall at the water.
-        set.place(flat, wallQuad(W - S - 0.9, 1.25), { x: end * (L - 0.012), y: waterLevel - 0.05, z: side * (S + W) * 0.5, ry: inward }, { cast: false, color: ARCH_DARK });
-        // Its frame stands proud of the wall: two jambs and a lintel.
+        const tall = side < 0;
+        const height = tall ? 3.5 : 2.5;
+        const span = W - O + 1.2;
+        const mid = side * (O + span / 2);
+        set.place(masonry, box(T * 2, bank + height, span, { tile: MASONRY_TILE }), { x: gx, y: -bank, z: mid }, { ink: true });
+        set.place(flat, box(T * 2 + 0.3, 0.14, span + 0.1), { x: gx, y: height, z: mid }, { ink: true, color: STONE_PALE });
+        if (tall) for (let k = 0; k < 6; k++) set.place(masonry, box(T * 2 - 0.1, 0.5, 0.75, { tile: MASONRY_TILE }), { x: gx, y: height + 0.14, z: side * (O + TOWER.size + 0.9 + k * 1.35) }, { ink: true });
+        // The tower at the gateway's edge, a slate cap on it.
+        const top = tall ? TOWER.far : TOWER.near;
+        const tz = side * (O + TOWER.size / 2);
+        set.place(masonry, box(TOWER.size, bank + top, TOWER.size, { tile: MASONRY_TILE }), { x: gx, y: -bank, z: tz }, { ink: true });
+        set.place(flat, box(TOWER.size + 0.3, 0.16, TOWER.size + 0.3), { x: gx, y: top, z: tz }, { ink: true, color: STONE_PALE });
+        set.place(flat, pyramid(TOWER.size + 0.5, 1.3), { x: gx, y: top + 0.16, z: tz }, { ink: true, color: SLATE });
+        // A lantern on an iron arm out of the tower's face, on the street side and on the court's, clear of the door.
+        for (const face of [-1, 1]) {
+          const lx = gx + face * (TOWER.size / 2 + 0.5);
+          const ly = Math.min(top - 0.5, DOOR.height + 0.45);
+          set.place(flat, box(0.62, 0.07, 0.07), { x: gx + face * (TOWER.size / 2 + 0.3), y: ly + 0.78, z: tz }, { color: IRON });
+          set.place(flat, box(0.05, 0.16, 0.05), { x: lx, y: ly + 0.62, z: tz }, { color: IRON });
+          lantern(lx, ly, tz);
+        }
+        // Where the canal runs out under the wall: a dark mouth at the water, framed in stone that stands proud.
         const mouth = side * (S + W) * 0.5;
-        set.place(flat, box(0.3, 0.3, W - S - 0.3), { x: end * (L - 0.12), y: waterLevel + 1.2, z: mouth }, { ink: true, color: STONE_PALE });
-        for (const jamb of [-1, 1]) set.place(masonry, box(0.3, bank + 1.3, 0.36, { tile: MASONRY_TILE }), { x: end * (L - 0.12), y: -bank, z: mouth + jamb * ((W - S) / 2 - 0.28) }, { ink: true });
+        const inward = (-end * Math.PI) / 2;
+        set.place(flat, floorQuad(W - S - 0.9, 1.25).rotateX(Math.PI / 2), { x: street - end * 0.012, y: waterLevel + 0.57, z: mouth, ry: inward }, { cast: false, color: ARCH_DARK });
+        set.place(flat, box(0.3, 0.3, W - S - 0.3), { x: street - end * 0.1, y: waterLevel + 1.2, z: mouth }, { ink: true, color: STONE_PALE });
+        for (const jamb of [-1, 1]) set.place(masonry, box(0.3, bank + 1.3, 0.36, { tile: MASONRY_TILE }), { x: street - end * 0.1, y: -bank, z: mouth + jamb * ((W - S) / 2 - 0.28) }, { ink: true });
+
+        // The door: hinged on the tower's street corner. Closed, it reaches the middle of the gateway; open, it has
+        // swung out through the street and lies back against the tower.
+        const pivot = new THREE.Group();
+        pivot.position.set(gx - end * (TOWER.size / 2 + DOOR.thickness / 2 + 0.02), 0, side * O);
+        const mesh = new THREE.Mesh(leaf, atlas);
+        mesh.castShadow = mesh.receiveShadow = true;
+        pivot.add(mesh);
+        const closed = (side * Math.PI) / 2;
+        this.doors.push({ pivot, closed, open: closed + end * side * Math.PI * 0.985 });
+        this.group.add(pivot);
       }
+      // A stone sill across the gateway, flush with the street.
+      set.place(flat, floorQuad(T * 2 + 0.6, O * 2), { x: gx }, { cast: false, color: STONE_PALE });
     }
-    // The ground the far town stands on, so nothing of the sky shows between its houses.
-    set.place(flat, floorQuad((far + 8) * 2, 30), { y: -bank, z: -W - HOUSE_DEPTH - 14 }, { cast: false, color: TOWN_BEHIND[2] });
+    for (const d of this.doors) addInk(d.pivot, doorInk, true);
 
     this.group.add(set.build(inkMaterial(ENV_INK)));
 
-    // --- The dais: a plate of dressed stone on the yard, painted as on every arena.
-    const R = clockRadius(state);
+    // --- The dais: a plate of dressed stone on the yard, painted as on every arena. It lies in the floor's own
+    // plane (and wins it by a hair of depth), not over it: what is drawn on the floor is drawn on the dais too.
     if (R !== null) {
       const size = 512;
       const reach = R + 0.06;
@@ -281,39 +402,53 @@ export class QuayScene implements Ground {
         g.clearRect(0, 0, size, size);
         paintDais(g, state, size / 2 / reach, size / 2);
       });
-      const dais = new THREE.Mesh(new THREE.CircleGeometry(reach, 48).rotateX(-Math.PI / 2), toon(0xffffff, picture));
-      dais.material.alphaTest = 0.5;
-      dais.position.y = 0.016;
+      const plate = toon(0xffffff, picture);
+      plate.alphaTest = 0.5;
+      plate.polygonOffset = true;
+      plate.polygonOffsetUnits = -2;
+      const dais = new THREE.Mesh(new THREE.CircleGeometry(reach, 48).rotateX(-Math.PI / 2), plate);
       dais.receiveShadow = true;
       this.group.add(dais);
     }
 
-    // --- The water: wherever the layout says canal, and on past the gates as far as the street goes.
-    const clamp = (v: number) => Math.max(-L + 0.05, Math.min(L - 0.05, v));
+    // --- The water: wherever the layout says canal, on to the houses' feet on the far side and under the wall on
+    // the near one.
+    const clampX = (v: number) => Math.max(-GI + 0.05, Math.min(GI - 0.05, v));
     this.water = new Water({
-      x0: -far,
-      x1: far,
-      // Up to the houses' feet on the far side (they stand a little back from the wall), under the wall on the near one.
+      x0: -GI,
+      x1: GI,
       z0: -W - 1.5,
       z1: W + 0.5,
       level: waterLevel,
-      wet: (wx, wz) => (wz <= -W ? wz > -W - 1.5 : wz >= W ? wz < W + 0.5 : surfaceAt(state, clamp(wx), wz) === surfaces.canal),
-      flow: (wx, wz) => flowAt(state, clamp(wx), Math.max(-W + 0.05, Math.min(W - 0.05, wz))),
+      wet: (wx, wz) => (wz <= -W ? wz > -W - 1.5 : wz >= W ? wz < W + 0.5 : surfaceAt(state, clampX(wx), wz) === surfaces.canal),
+      flow: (wx, wz) => flowAt(state, clampX(wx), Math.max(-W + 0.05, Math.min(W - 0.05, wz))),
       colors: WATER,
     });
     this.group.add(this.water.mesh);
 
-    // Four lanterns' worth of warm light, where the braziers of the other arenas stand: over the street, high
-    // enough that no house front or roof right beside one is bleached by it.
-    for (const [lx, lz] of [[-L * 0.55, -S], [L * 0.55, -S], [-L * 0.55, S], [L * 0.55, S]] as const) {
+    // Lantern light where the braziers of the other arenas stand: over the street, high enough that no house front
+    // or roof right beside one is bleached by it, and one over each court.
+    for (const [lx, lz] of [[-G * 0.5, -S], [G * 0.5, -S], [-G * 0.5, S], [G * 0.5, S], [-(G + L) / 2, 0], [(G + L) / 2, 0]] as const) {
       const light = new THREE.PointLight(LANTERN_GLOW, 80, 30, 1.8);
       light.position.set(lx, 7, lz);
       this.group.add(light);
     }
   }
 
-  update(_state: MatchState, time: number): void {
+  update(state: MatchState, time: number): void {
     this.water.update(time);
+    // The gates stand shut while the teams wait behind them and swing open when the fight starts.
+    const dt = Math.min(0.1, Math.max(0, time - this.lastTime));
+    this.lastTime = time;
+    const target = state.phase === "countdown" ? 0 : 1;
+    if (this.opened !== target) {
+      // Shut at once (the round is being set up); opened with a swing.
+      this.opened = target === 0 ? 0 : Math.min(1, this.opened + dt / DOOR.swing);
+      // Heavy doors: slow to start, a little bounce where they meet the wall.
+      const t = this.opened;
+      const eased = 1 - Math.pow(1 - t, 3) * Math.cos(t * Math.PI * 1.5);
+      for (const d of this.doors) d.pivot.rotation.y = d.closed + (d.open - d.closed) * eased;
+    }
   }
 }
 
@@ -321,6 +456,11 @@ export class QuayScene implements Ground {
 function scaleUv(geometry: THREE.BufferGeometry, u: number, v: number): void {
   const uv = geometry.getAttribute("uv");
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * u, uv.getY(i) * v);
+}
+
+/** A wall's face standing on y = 0, facing +z. */
+function wallQuadUv(width: number, height: number, rect: UvRect): THREE.BufferGeometry {
+  return box(width, height, 0, { front: rect, skip: ["back", "left", "right", "top", "bottom"] });
 }
 
 /** A shop awning's canvas: broad stripes of faded ochre and moss with an ink line between them. */

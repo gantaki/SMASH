@@ -412,6 +412,8 @@ export class World {
       beam.scale.set(o.halfWidth * 2, 0.16, o.halfDepth * 2 + 0.08);
       g.rotation.y = -o.rot;
       view.mat = mat;
+    } else if (o.kind === "concrete" && this.look.walls === "scene") {
+      // The scene drew it (a gate's wall, a building): nothing to build here.
     } else if (o.kind === "concrete" && this.look.walls !== "slab") {
       // The look's own wall; each one dressed its own way, by where it stands.
       const w = o.halfWidth * 2;
