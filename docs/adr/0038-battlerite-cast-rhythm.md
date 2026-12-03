@@ -34,7 +34,9 @@ seconds online, interrupts a game whose rounds are short.
    phase turning from `fight` to `roundEnd` (or `matchEnd`) when the death is seen: the sim ends the round on the tick
    of the death. It still paces the ticks only (ADR 0020). Online the guest reads it from the host's snapshots, not
    from its prediction (ADR 0020's open consequence, which these numbers would have made bite): a guest a few ticks
-   ahead slowing to 8% first would starve the host of its inputs while the host still ran at full speed.
+   ahead slowing to 8% first would starve the host of its inputs while the host still ran at full speed. So that it
+   does not slow late: the host sends a snapshot on the tick of any death (not only of one that ends the round), and
+   the guest starts its slow motion half a ping in, the time the host has been slowing for while the snapshot travelled.
 
 ## Consequences
 

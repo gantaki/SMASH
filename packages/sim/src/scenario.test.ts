@@ -1307,7 +1307,7 @@ describe("Cairn", () => {
     place(s.a, -4.5, 12);
     place(s.b, -4.5, 9.5);
     s.press(0, "secondary", -4.5, 6.5);
-    s.run(wallA.castTime! + 0.1);
+    s.run(wallA.castTime! + rules.afterCast.other + 0.1);
     s.press(0, "mobility", -4.5, 4);
     const ev = s.run(0.8);
     expect(of(ev, "dashHit")).toHaveLength(1);
@@ -1516,7 +1516,7 @@ describe("Cairn", () => {
     place(s.b, -4.5, 7.5);
     s.a.energy = rules.energy.max;
     s.press(0, "ultimate", -4.5, 8);
-    const ev = s.run(colosseum.castTime! + 0.1);
+    const ev = s.run(colosseum.castTime! + rules.afterCast.other + 0.1);
     expect(of(ev, "ringRaise")).toHaveLength(1);
     expect(s.state.obstacles.filter((o) => o.kind === "wall")).toHaveLength(colosseum.segments);
     expect(s.state.arenas).toHaveLength(1);

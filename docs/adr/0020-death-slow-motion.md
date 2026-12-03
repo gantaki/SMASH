@@ -33,7 +33,8 @@ and the players still fighting would be acting on a picture that is not the game
 - The round clock, cooldowns and everything else in the sim slow with it: it is the game that slows, for everyone.
 - A death the guest predicted but the host did not have costs the guest a moment of slow motion alone; its clock
   (`GuestSession.clockScale`) makes the difference up.
-- Since ADR 0038 the guest reads the death from the host's snapshots only (the next point, settled that way).
+- Since ADR 0038 the guest reads the death from the host's snapshots only (the next point, settled that way). The host
+  sends one on the tick of every death, and the guest starts half a ping into the slow motion, where the host is by then.
 - Not yet checked with two players online: the guest runs ahead of the host by its prediction lead, so it starts slowing
   a little earlier and sends fewer inputs during that lead, which may drain the host's guest-input queue (it then repeats
   the last input) right at the kill. If a playtest shows corrections there, start the guest's slow motion from the tick

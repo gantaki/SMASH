@@ -197,6 +197,18 @@ describe("the pace of a shove (rules.shove)", () => {
     expect(s.b.x).toBeCloseTo(3, 6);
   });
 
+  it("leaves a charge's carry at the charge's pace: the body stays in front of the charger, not shot ahead", () => {
+    const s = scene();
+    s.state.obstacles = [];
+    place(s.b, 0, 0);
+    place(s.a, -8, 0);
+    knock(s.ctx, s.b, 1, 0, 6, 0.3, s.a, 0, 0, true);
+    s.run(0.15);
+    expect(s.b.x).toBeCloseTo(3, 1);
+    s.run(0.2);
+    expect(s.b.x).toBeCloseTo(6, 6);
+  });
+
   it("is a curve from 0 to 1 that only goes forward, for any launch the rule allows", () => {
     for (const launch of [1, rules.shove.launch, 3]) {
       expect(shoveProgress(0, launch)).toBe(0);

@@ -107,6 +107,8 @@ export interface Forced {
   source: number;
   slamStun: number;
   slamDamage: number;
+  /** A knock that is a charge's carry: it keeps the charge's pace, not rules.shove's curve. */
+  steady?: true;
   /** A throw over a body (OnHit.knockback.over): the unit it is thrown over, which neither stops it nor is pushed by it. */
   through?: number;
   /**

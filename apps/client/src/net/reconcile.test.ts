@@ -1,4 +1,4 @@
-import type { OnlineMatchConfig } from "@smash/protocol";
+import { NET_SNAPSHOT_EVERY_TICKS, type OnlineMatchConfig } from "@smash/protocol";
 import { INPUT_GRACE_TICKS, toNetInput } from "./remoteInput.ts";
 import { describe, expect, it } from "vitest";
 import { championOfSlot, championOfTeam, champions, emptyInput, setStatus, type PlayerInput } from "@smash/sim";
@@ -387,6 +387,32 @@ describe("snapshot bandwidth and remote prediction", () => {
 });
 
 describe("a round decided online", () => {
+  it("sends a death at once, not on the next snapshot tick: the guest slows down with the host", () => {
+    // Three starts a tick apart: the deaths fall on every phase of the snapshot cycle, not only on a snapshot tick.
+    const deathTicks = new Set<number>();
+    for (const start of [240, 241, 242]) {
+      // 2v2: the first death does not end the round (which is sent at once anyway).
+      const host = new HostSession({ ...CFG, champions: ["pyra", "grakk", "pyra", "grakk"] });
+      let died = false;
+      for (let i = 0; i < 900 && !died; i++) {
+        if (i === start) {
+          const doomed = championOfSlot(host.state, 1);
+          doomed.hp = 14;
+          setStatus(doomed, "burn", { time: 5, amount: 10, tick: 0.5 });
+        }
+        const out = host.stepTick(emptyInput());
+        if (!out.events.some((e) => e.t === "death")) continue;
+        expect(host.state.phase).toBe("fight");
+        died = true;
+        deathTicks.add(host.state.tick % NET_SNAPSHOT_EVERY_TICKS);
+        expect(out.snapshot).not.toBeNull();
+        expect(out.snapshot!.events.some((e) => e.t === "death")).toBe(true);
+      }
+      expect(died).toBe(true);
+    }
+    expect(deathTicks.size).toBe(NET_SNAPSHOT_EVERY_TICKS);
+  });
+
   it("plays straight on: the host never holds the match, and the guest predicts through the round's end", () => {
     const delay = 3;
     const host = new HostSession(CFG);

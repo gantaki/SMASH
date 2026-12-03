@@ -21,7 +21,11 @@ export const HOST_SLOT = 0;
 /** The guest's player slot: the other team in a duel, the host's team in co-op. */
 export const guestSlotOf = (cfg: Pick<OnlineMatchConfig, "mode">): number => (cfg.mode === "coop" ? 2 : 1);
 
-const CRITICAL_EVENTS = new Set<SimEvent["t"]>(["phase", "roundEnd", "matchEnd"]);
+/**
+ * Sent at once, not on the next snapshot tick. A death too: it slows the game (render/feel.ts), the host at once, and
+ * the guest, which slows from the snapshots, must learn of it before the host's slowed ticks hold it back.
+ */
+const CRITICAL_EVENTS = new Set<SimEvent["t"]>(["phase", "roundEnd", "matchEnd", "death"]);
 const MAX_PENDING_INPUTS = 60;
 /**
  * The guest predicts remote champions past the latest snapshot, holding their last moves, then keeps them still.

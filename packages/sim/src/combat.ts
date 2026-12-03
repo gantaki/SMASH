@@ -605,6 +605,7 @@ export function knock(
     source: creditOf(ctx.state, source ?? undefined)?.id ?? -1,
     slamStun: slamStun || rules.slam.stun,
     slamDamage,
+    ...(carried ? { steady: true as const } : {}),
   };
   cancelCast(ctx, t);
 }
@@ -644,9 +645,10 @@ export function moveForced(ctx: Ctx, t: Unit): void {
   if (!f) return;
   // The last step is cut to what is left, so a shove covers exactly the distance it was given.
   const dt = Math.min(ctx.dt, Math.max(0, f.time));
-  // Seconds at the average speed this tick is worth: a knock eases out (rules.shove), a pull or a carry keeps pace.
+  // Seconds at the average speed this tick is worth: a knock eases out (rules.shove); a pull, a carry and a charge's
+  // carry (`steady`, in front of the charger the whole way) keep pace.
   let worth = dt;
-  if (f.kind === "knock" && f.total > 0) {
+  if (f.kind === "knock" && !f.steady && f.total > 0) {
     const s0 = 1 - f.time / f.total;
     worth = (shoveProgress(s0 + dt / f.total) - shoveProgress(s0)) * f.total;
   }

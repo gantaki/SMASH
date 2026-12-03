@@ -138,6 +138,8 @@ export class Game {
   private readonly cleanup: (() => void)[] = [];
   /** A champion's death slows the whole game for a moment (feel.ts): paces the ticks, never changes them. */
   private readonly deathSlow = new DeathSlowMo();
+  /** The last round trip measured to the other peer (online), in milliseconds. */
+  private pingMs: number | null = null;
   /** How the picture answers the fight; the training range's panel changes it, every other match keeps the defaults. */
   private feel: ViewFeel = { ...DEFAULT_FEEL };
   /** The fight has started: before it, the loading screen is up (ADR 0028). The demo behind the menu never waits. */
@@ -284,7 +286,8 @@ export class Game {
           this.state = this.guestSession!.state;
           // From the host's state, not the prediction: the guest slows with the host, not ticks ahead of it (it
           // would stop sending inputs while the host still runs at full speed), and never for a death it mispredicted.
-          this.deathSlow.observe(res.authState);
+          // The host has been slowing for the snapshot's trip already: the guest starts that far into it, in step.
+          if (this.deathSlow.observe(res.authState) && this.pingMs) this.deathSlow.advance(this.pingMs / 2000);
           this.view.correct(before, this.state);
           this.track(res.events, res.authState);
           this.view.handle(res.events, res.authState);
@@ -306,6 +309,7 @@ export class Game {
   }
 
   setPing(ms: number | null): void {
+    this.pingMs = ms;
     this.hud?.setPing(ms);
   }
 
