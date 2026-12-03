@@ -36,10 +36,17 @@ const validOnHit = (h: OnHit, where = "onHit") => {
   }
 };
 
+/**
+ * A throw to the wall behind the target (OnHit.wallThrow) is a knockback in everything but its condition: of up to its
+ * reach, when something solid stands there. What it leaves on the target otherwise is the same hit's other face.
+ */
+const asShove = (h: OnHit): OnHit =>
+  h.wallThrow ? { ...h, knockback: { distance: h.wallThrow.reach, duration: h.wallThrow.reach / h.wallThrow.speed }, status: [...(h.status ?? []), ...(h.wallThrow.otherwise ?? [])] } : h;
+
 const onHits = (a: Ability): OnHit[] => {
   switch (a.kind) {
     case "projectile":
-      return a.burst?.last ? [a.onHit, a.burst.last] : [a.onHit];
+      return (a.burst?.last ? [a.onHit, a.burst.last] : [a.onHit]).map(asShove);
     case "nova":
     case "brace":
     case "smash":
@@ -72,6 +79,8 @@ const onHits = (a: Ability): OnHit[] => {
     case "firewall":
       return [a.onTick];
     case "faultLine":
+      return [a.onHit];
+    case "ricochet":
       return [a.onHit];
     case "gulp":
       // What those it held take when they are let out, thrown along the aim.
@@ -321,6 +330,51 @@ describe("champion content", () => {
           }
           // A tongue brings things into a mouth: the champion has one.
           if (a.kind === "projectile" && a.tongue) expect(c.mouth, a.id).toBeDefined();
+          // What a landing gives the caster is a buff, like anything a kit puts on its own side.
+          for (const st of a.kind === "leap" || a.kind === "ricochet" ? (a.landed ?? []) : a.kind === "projectile" ? (a.tether?.landed ?? []) : []) {
+            validStatus(st, `${a.id} landed`);
+            expect(STATUSES[st.id].category, a.id).toBe("buff");
+          }
+          if (a.kind === "projectile" && a.tether) {
+            // A line that reels its caster in is one shot, and the perch it ends on is short.
+            expect(a.fan ?? a.burst ?? a.pierce, a.id).toBeUndefined();
+            expect(a.tether.perch, a.id).toBeGreaterThan(0);
+            expect(a.tether.stopDistance, a.id).toBeGreaterThanOrEqual(0);
+          }
+          if (a.kind === "leap" && a.recast) {
+            // The second leap is the shorter one, and its window closes before the button is ready again.
+            expect(a.recast.maxRange, a.id).toBeLessThanOrEqual(a.maxRange);
+            expect(a.recast.window, a.id).toBeGreaterThan(a.duration);
+            expect(a.recast.window, a.id).toBeLessThan(a.cooldown);
+          }
+          if (a.kind === "leap" && a.offWall) {
+            expect(a.offWall.within, a.id).toBeGreaterThan(0);
+            expect(a.offWall.reach, a.id).toBeGreaterThan(0);
+            for (const st of a.offWall.status) validStatus(st, `${a.id} off a wall`);
+          }
+          if (a.kind === "counter" && a.vault) {
+            // A vault lands behind an attacker it can reach, and never needs longer in the air than the stance lasts.
+            expect(a.vault.behind, a.id).toBeGreaterThan(0);
+            expect(a.vault.reach, a.id).toBeGreaterThan(a.vault.behind);
+            expect(a.vault.duration, a.id).toBeGreaterThan(0);
+            expect(a.vault.duration, a.id).toBeLessThan(a.duration);
+          }
+          if (a.kind === "ricochet") {
+            expect(a.speed, a.id).toBeGreaterThan(0);
+            expect(a.bounces, a.id).toBeGreaterThan(0);
+            expect(a.steerDeg, a.id).toBeLessThan(90);
+            // It must not skip over a champion between two ticks, and a later pass still hurts less, never heals.
+            expect(a.speed / rules.tickRate, a.id).toBeLessThan(c.stats.radius * 2);
+            expect(a.passLoss, a.id).toBeGreaterThanOrEqual(0);
+            expect(a.passLoss, a.id).toBeLessThan(a.onHit.damage);
+          }
+          for (const h of onHits(a)) {
+            if (!h.wallThrow) continue;
+            expect(h.wallThrow.reach, a.id).toBeGreaterThan(0);
+            expect(h.wallThrow.speed, a.id).toBeGreaterThan(0);
+            // Either a throw or what it leaves otherwise: an ordinary shove beside it would move the target twice.
+            expect("knockback" in (a.kind === "projectile" ? a.onHit : {}), a.id).toBe(false);
+          }
           if (a.kind === "bristle") {
             expect(a.reduction, a.id).toBeGreaterThan(0);
             expect(a.reduction, a.id).toBeLessThan(1);
@@ -377,6 +431,11 @@ describe("champion content", () => {
           expect(cmd.feed.light, c.companion!.id).toBeGreaterThan(0);
           expect(cmd.feed.heal, c.companion!.id).toBeLessThanOrEqual(c.companion!.hp);
           expect(cmd.light.base * cmd.duration, c.companion!.id).toBeLessThanOrEqual(rules.healCap.margin);
+        }
+        // A companion that only hangs is a wall for its owner's line: the kit has to have the line.
+        if (cmd.kind === "hang") {
+          expect(cmd.duration, c.companion!.id).toBeGreaterThan(0);
+          expect(ABILITY_SLOTS.some((s) => c.abilities[s]!.kind === "projectile" && !!(c.abilities[s] as { tether?: unknown }).tether), c.companion!.id).toBe(true);
         }
         // A mine lies in plain sight before it wakes, for longer than the shortest wind-up of a shove, and its reach
         // is no more than a champion walks in that time: whoever walks away at once is out of it. Its blast

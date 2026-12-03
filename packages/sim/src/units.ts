@@ -10,6 +10,8 @@ import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { TICK_DT } from "./tick.ts";
 import { angleDiff } from "./math.ts";
+import { touchDown, updatePerch } from "./perch.ts";
+import { flyRicochet } from "./ricochet.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { chargeShareOf, companionOf, enemiesOf, holdCharge, magazineOf, type ChampionUnit, type Unit } from "./state.ts";
@@ -85,8 +87,14 @@ function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>
   // A jump pad sets one down without a blow.
   if (leap.pad) return;
   const a = abilityOf(u, leap.slot);
+  // A vault out of a struck counter (CounterAbility.vault) comes down without a blow, its strike empowered.
+  if (a?.kind === "counter" && a.vault) return touchDown(ctx, u, [{ id: "empowered", duration: a.empowerDuration }], a.id);
   if (a?.kind !== "leap") return;
-  const { radius, onHit, cratePush } = a.landing;
+  // The second leap of a recast is a way out: no blow, unless the leap says so. It is a landing all the same.
+  if (leap.second && !a.recast?.blow) return touchDown(ctx, u, a.landed, a.id);
+  const { radius, cratePush } = a.landing;
+  // Off a wall, the landing also leaves what the leap says (LeapAbility.offWall).
+  const onHit = leap.offWall && a.offWall ? { ...a.landing.onHit, status: [...(a.landing.onHit.status ?? []), ...a.offWall.status] } : a.landing.onHit;
   for (const t of hittables(ctx, u.team)) {
     const pos = targetPos(ctx, t);
     if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z, { ground: true });
@@ -94,6 +102,7 @@ function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>
   damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage);
   if (cratePush) pushCrates(ctx, u.x, u.z, radius, cratePush, u);
   ctx.events.push({ t: "leapLand", unit: u.id, x: u.x, z: u.z, radius, abilityId: a.id });
+  if (a.landed) touchDown(ctx, u, a.landed, a.id);
 }
 
 /** One tick of a charge: move, catch the first enemy in the way and carry it along, stop at anything solid. */
@@ -417,12 +426,17 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   } else if (u.roll) {
     u.mvx = u.mvz = 0;
     roll(ctx, u);
+  } else if (u.ricochet) {
+    u.mvx = u.mvz = 0;
+    flyRicochet(ctx, u);
   } else if (!blocked(u, "move") && fight && !u.brace) {
     walk(ctx, u);
   } else {
     u.mvx = u.mvz = 0;
   }
   if (u.dead) return;
+  // A line that has reeled it in, a perch that is over, a recast window (perch.ts).
+  updatePerch(ctx, u);
   if (u.brace) brace(ctx, u);
   if (u.melt) melt(ctx, u);
   retaliate(ctx, u);
@@ -516,7 +530,8 @@ export function pushOut(ctx: Ctx, t: Unit): void {
 
 /** Champions push each other apart and everybody is kept out of solid things. Airborne champions are skipped. */
 export function collide(ctx: Ctx): void {
-  const list = ctx.state.units.filter((u): u is ChampionUnit => u.kind === "champion" && !u.dead && u.inside < 0 && !u.leap);
+  // (Nor one up on a perch, which stays where its line took it, nor one in a ricochet, which bounces by itself.)
+  const list = ctx.state.units.filter((u): u is ChampionUnit => u.kind === "champion" && !u.dead && u.inside < 0 && !u.leap && !u.perch && !u.ricochet);
   for (let i = 0; i < list.length; i++) {
     for (let j = i + 1; j < list.length; j++) {
       const a = list[i]!;

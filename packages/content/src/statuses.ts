@@ -48,7 +48,9 @@ export type StatusId =
   // control, again: a bubble closed on the unit (the `ride` command's `bubble`)
   | "bubble"
   // a debuff that is a trap for its bearer's own press: the next ability it starts is lost (Wick's Jinx)
-  | "jinx";
+  | "jinx"
+  // ...and one that comes with a line (ProjectileAbility.tether)
+  | "perch";
 
 /**
  * - control: crowd control. Ignored by an unstoppable unit (status `unstoppable`, a brace, an unstoppable channel).
@@ -266,6 +268,13 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * and nothing happens. It blocks nothing by itself: the trap is the bearer's own press. Champions only.
    */
   jinx: { category: "debuff", stacking: "replace", blocks: {}, mote: "head", label: "jinx", color: "#9dff00", rank: 3 },
+  /**
+   * ProjectileAbility.tether: up on what its line stuck to. Off the ground: it cannot walk, no shove, pull or drag
+   * takes hold, and zones and ground strikes do not reach it; shots and melee blows do. From a perch on something that
+   * blocks sight it sees, and is seen from, both sides. The basic attack's button, a leap or the time running out
+   * brings it down (packages/sim/src/perch.ts).
+   */
+  perch: { category: "stance", stacking: "replace", blocks: { move: true }, mote: "feet", label: "perch", color: "#a98b5d", rank: 2 },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */

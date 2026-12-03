@@ -127,6 +127,8 @@ export function veilOf(u: Unit): { revealRange: number; moveMultiplier: number }
 
 /** A channel that cannot be stopped is running, or a charge that cannot be: from the start of its wind-up to its end. */
 function unstoppableAction(u: ChampionUnit): boolean {
+  // A ricochet in flight (RicochetAbility).
+  if (u.ricochet) return true;
   if (u.channel) {
     const a = abilityOf(u, u.channel.slot);
     if (a?.kind === "channel" && a.unstoppable) return true;

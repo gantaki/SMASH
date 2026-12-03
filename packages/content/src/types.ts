@@ -76,6 +76,13 @@ export interface OnHit {
    * and its throw if it has one), instead of when it burns down.
    */
   snuffsDoom?: boolean;
+  /**
+   * A shove that needs a wall: if something solid (an obstacle, a companion lying as cover, the arena wall) stands
+   * within `reach` meters behind the target along the blow, the target is thrown to it at `speed` m/s, as far as it
+   * takes and no further (a throw: light, adrift and the floor do not change it), and that is a slam. With nothing
+   * solid there it is not moved at all, and gets the `otherwise` statuses instead (Snag).
+   */
+  wallThrow?: { reach: number; speed: number; otherwise?: readonly StatusSpec[] };
 }
 
 /** How a projectile looks; the client turns this into meshes and particles. */
@@ -262,6 +269,21 @@ export interface MagazineSpec {
   damage?: readonly number[];
 }
 
+/**
+ * A line that sticks to the first thing it meets and reels its caster in (Dragline), beside the hook, which reels the
+ * target in. Something solid (an obstacle, the arena wall, a companion lying as cover, the caster's own companion
+ * hanging on a `hang` command): the caster is pulled to it (in rules.projectile.pullCasterDuration) and perches there
+ * for up to `perch` seconds (status `perch`): off the ground, it cannot walk, and no shove, pull or drag takes hold.
+ * The basic attack's button lets go (it drops beside the wall), a leap leaves from it, and so does the time running
+ * out. An enemy unit: it takes the shot's onHit and the caster is pulled to it, stopping `stopDistance` short.
+ * `landed`: statuses the caster puts on itself whenever this brings it down (out of the pull, or off the perch).
+ */
+export interface TetherSpec {
+  perch: number;
+  stopDistance: number;
+  landed?: readonly StatusSpec[];
+}
+
 export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   kind: "projectile";
   /** The ability is fired from a drum of rounds (see MagazineSpec): each shot takes one. */
@@ -299,6 +321,8 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
    * `allyRadius` of it. It cannot be started while the mouth is full.
    */
   tongue?: { allyRadius: number };
+  /** The shot is a line that reels its caster in to what it sticks to (TetherSpec). */
+  tether?: TetherSpec;
 }
 
 /** Ground hazard zone (boiling ramen broth, spilled chili sauce) that ticks periodically on enemies inside. */
@@ -360,6 +384,20 @@ export interface LeapAbility extends AbilityCommon {
   /** Air time in seconds. The caster cannot be hit by ground effects' collision while airborne, but can be damaged. */
   duration: number;
   landing: { radius: number; onHit: OnHit; cratePush?: number };
+  /** Statuses the caster puts on itself whenever it comes down from this leap (either leap of one with a `recast`). */
+  landed?: readonly StatusSpec[];
+  /**
+   * A second press within `window` seconds of the first leap's start: a second leap of up to `maxRange`, on the
+   * cooldown the first one started. It lands without a blow (a way out) unless `blow`: then with the landing's own.
+   */
+  recast?: { window: number; maxRange: number; blow?: boolean };
+  /**
+   * Off a wall: a leap started from a perch (status `perch`), or from within `within` meters of something solid (an
+   * obstacle, the arena wall, a companion lying as cover, the caster's own hanging companion) and aimed away from
+   * it, reaches `reach` meters further, and its landing also puts `status` on whoever it hits. Only the first leap of
+   * a recast can be, unless `always`: then both leaps are, wherever they start.
+   */
+  offWall?: { within: number; reach: number; status: readonly StatusSpec[]; always?: boolean };
 }
 
 export interface NovaAbility extends AbilityCommon {
@@ -414,6 +452,13 @@ export interface CounterAbility extends AbilityCommon {
   empowerDuration: number;
   /** A counter that is struck sends the champion's hunting companion at the attacker (OnHit.sendsCompanion). */
   sendsCompanion?: boolean;
+  /**
+   * A counter that is struck vaults instead of punishing: the caster leaps (`duration` seconds in the air) over the
+   * attacker to land `behind` meters behind it; an attacker further than `reach` away is not vaulted over: the leap
+   * goes `fallback` meters toward the aim. The strike is empowered when it lands (`empowerDuration`), not when the
+   * hit is blocked, and the attacker takes nothing (`punish` is not dealt).
+   */
+  vault?: { behind: number; reach: number; fallback: number; duration: number };
 }
 
 export interface ChannelAbility extends AbilityCommon {
@@ -802,6 +847,26 @@ export interface MouthSpec {
   spit: SpitAbility;
 }
 
+/**
+ * The caster flies along its aim at `speed` m/s, for `distance` meters in all at most, and no control stops it. It
+ * passes through units and bounces off what is solid (obstacles, the arena wall, a companion lying as cover; a crate
+ * is thrown aside at `cratePush`, a furrow flown over), up to `bounces` times: the next thing solid ends the flight.
+ * At each bounce the mirror direction may be turned toward the cursor by up to `steerDeg`. Every enemy it passes
+ * through takes `onHit`, `passLoss` less damage on each later pass through the same one. `landed`: statuses the
+ * caster puts on itself where the flight ends.
+ */
+export interface RicochetAbility extends AbilityCommon {
+  kind: "ricochet";
+  speed: number;
+  distance: number;
+  bounces: number;
+  steerDeg: number;
+  onHit: OnHit;
+  passLoss: number;
+  cratePush?: number;
+  landed?: readonly StatusSpec[];
+}
+
 export type Ability =
   | ProjectileAbility
   | GroundAoeAbility
@@ -834,7 +899,8 @@ export type Ability =
   | GulpAbility
   | SpitAbility
   | MeltAbility
-  | EffigyAbility;
+  | EffigyAbility
+  | RicochetAbility;
 
 export type AbilityKind = Ability["kind"];
 
@@ -965,7 +1031,13 @@ export type CompanionCommand =
    * takes `onCross`, and the circle breaks: the companion leaves. It blocks nothing and hides nothing. Its owner's
    * shot with `throughCompanion: stamp` that hits the companion lands on every enemy champion inside the circle.
    */
-  | { kind: "circle"; maxRange: number; radius: number; closeTime: number; duration: number; onCross: OnHit };
+  | { kind: "circle"; maxRange: number; radius: number; closeTime: number; duration: number; onCross: OnHit }
+  /**
+   * Flies to the point and hangs there for `duration`, doing nothing by itself. While it hangs it is a wall for its
+   * owner's own buttons, and for nobody else: its owner's line (TetherSpec) sticks to it and the owner perches on it,
+   * and a leap from beside it is off a wall (LeapAbility.offWall).
+   */
+  | { kind: "hang"; maxRange: number; duration: number };
 
 export interface CompanionDef {
   id: string;
@@ -990,6 +1062,11 @@ export interface CompanionDef {
    * sentry shoots every `interval` seconds, with `projectile` in place of its attack's.
    */
   charged?: { interval: number; projectile: ProjectileSpec };
+  /**
+   * It is no cover: an enemy shot that touches it hits it and flies on. Every other companion stops the shot that
+   * hits it (a summon is also a shield).
+   */
+  shotsPass?: boolean;
   color: string;
   vfx?: CompanionVfx;
 }

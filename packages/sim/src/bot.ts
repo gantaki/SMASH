@@ -26,6 +26,8 @@ import { shardUseful } from "./objectives.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import { daisRadius, portalsOf } from "./surfaces.ts";
 import { visibleTo } from "./vision.ts";
+import { anchorOf, leapReach } from "./perch.ts";
+import { ricochetPath } from "./ricochet.ts";
 import { champions, companionOf, doublesOf, emptyInput, isDouble, onField, isEffigy, type BotState, type ChampionUnit, type MatchState, type Obstacle, type PlayerInput, type Shard } from "./state.ts";
 
 const EDGE_MARGIN = 3.5;
@@ -123,6 +125,13 @@ const SHORT_FUSE_RANGE = 6;
 const EFFIGY_MELEE_REACH = 4;
 /** A dive this close to the bot is sunk under (a charge, a roll, a leap coming down). */
 const MELT_REACH = 3.5;
+/** Further than this from the enemy, a line to a wall near them (and the leap off it) is worth its button. */
+const LINE_MIN = 5;
+/** A leap's second press is kept for the way out until this little of its window is left, while the landing's strike is unspent. */
+const RECAST_LAST = 0.4;
+/** A ricochet is flown from within this of the enemy, and eagerly when its path crosses them this many times. */
+const RICOCHET_RANGE = 9;
+const RICOCHET_PASSES = 2;
 /** Slots tried for offence, most valuable first. */
 const OFFENCE_ORDER: readonly AbilitySlot[] = ["ultimate", "e", "q", "secondary", "mobility", "primary"];
 
@@ -202,6 +211,39 @@ function timeToHit(a: Ability, dist: number, castScale: number, speedScale: numb
     default:
       return cast;
   }
+}
+
+/**
+ * Where to throw a line that reels the bot in (ProjectileAbility.tether) so that a leap from the perch reaches the
+ * enemy: the bot's own hanging companion, or the nearest point of an obstacle the line would meet first, within
+ * `jump` meters of the enemy and nearer to them than the bot is. Null when there is no such wall.
+ */
+function lineSpot(state: MatchState, b: ChampionUnit, p: Vec2, range: number, jump: number): Vec2 | null {
+  const d = Math.hypot(p.x - b.x, p.z - b.z);
+  const pick: { at: Vec2 | null } = { at: null };
+  let bestD = Math.min(jump, d - 1.5);
+  const consider = (at: Vec2, free: boolean) => {
+    const far = Math.hypot(at.x - p.x, at.z - p.z);
+    if (far >= bestD || Math.hypot(at.x - b.x, at.z - b.z) > range - 0.5 || !free) return;
+    bestD = far;
+    pick.at = at;
+  };
+  const anchor = anchorOf(state, b);
+  if (anchor) consider({ x: anchor.x, z: anchor.z }, clearLine(state, b, anchor));
+  for (const o of state.obstacles) {
+    if (!o.alive || o.kind === "furrow") continue;
+    // The point of it nearest to the enemy.
+    let at: Vec2 = { x: o.x, z: o.z };
+    if (o.shape === "box") {
+      const co = Math.cos(o.rot);
+      const si = Math.sin(o.rot);
+      const lx = Math.max(-o.halfWidth, Math.min(o.halfWidth, (p.x - o.x) * co + (p.z - o.z) * si));
+      const lz = Math.max(-o.halfDepth, Math.min(o.halfDepth, -(p.x - o.x) * si + (p.z - o.z) * co));
+      at = { x: o.x + lx * co - lz * si, z: o.z + lx * si + lz * co };
+    }
+    consider(at, blocker(state, b, at) === o);
+  }
+  return pick.at;
 }
 
 /** A structure the bot cannot shoot down stands in the way (anything but a crate or a raised wall). */
@@ -852,6 +894,25 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     }
   }
 
+  // ---------- up on a perch, and a leap's second press ----------
+  const leapSlot = ABILITY_SLOTS.find((s) => kitAbility(b, s)?.kind === "leap") ?? null;
+  const kitLeap = leapSlot ? kitAbility(b, leapSlot) : undefined;
+  if (b.perch && acting) {
+    // Off the wall at the enemy when the leap reaches them (it goes further from a perch, and its landing stuns); a
+    // drop when they are within a bite. Otherwise it sits out its time up there.
+    if (leapSlot && kitLeap?.kind === "leap" && isReady(b, leapSlot) && !blocked(b, "mobility") && d < leapReach(kitLeap, true) - 0.5) {
+      return press(leapSlot, leadAim(b, ai, D, p, kitLeap.duration));
+    }
+    const bite = kitAbility(b, "primary");
+    if (bite?.kind === "cone" && d < bite.range + 0.5) return press("primary", p);
+    return input;
+  }
+  if (b.recast && acting && !blocked(b, "mobility") && b.hp < p.hp && (!hasStatus(b, "empowered") || b.recast.time < RECAST_LAST)) {
+    // The second leap is the way out: taken when the bot is the one losing, once the bite its landing gave is spent
+    // (or the window is about to close).
+    if (rng.next() < dt * 8) return press(b.recast.slot, { x: b.x - nx * 6, z: b.z - nz * 6 });
+  }
+
   // ---------- companion ----------
   const pet = companionOf(state, b);
   const cmdSlot = findSlot(b, (a) => a.kind === "companionCommand");
@@ -881,6 +942,13 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (cmd.kind === "circle") {
         if (d < MELT_REACH) return press(cmdSlot, { x: b.x, z: b.z });
         if (d < cmd.maxRange && (blocked(p, "move") || !!p.cast || Math.hypot(p.vx, p.vz) < 1)) return press(cmdSlot, { x: p.x, z: p.z });
+      }
+      // A companion that hangs is the bot's wall in open ground: short of a ranged enemy who keeps away, with nothing
+      // solid near them to throw a line at, so that the line and the leap off it get there.
+      if (cmd.kind === "hang" && kitLeap?.kind === "leap" && d > LINE_MIN + 1 && getChampion(p.champion).bot.style === "ranged") {
+        const jumpOff = leapReach(kitLeap, true) - 1;
+        const short = Math.max(2, Math.min(cmd.maxRange, d - jumpOff + 2));
+        if (d - short < jumpOff && !lineSpot(state, b, p, cmd.maxRange, jumpOff)) return press(cmdSlot, { x: b.x + nx * short, z: b.z + nz * short });
       }
       // A lantern lights the bot's side: between it and an ally close by, or just behind the bot, away from the enemy.
       // A rider goes on whoever of its side has just been hit: an ally in its reach, or the bot itself.
@@ -960,6 +1028,14 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const controlled = blocked(p, "move") || !!p.forced || !!p.cast;
   // Asleep for a while yet: any damage would wake it. Only a shove into something solid is worth that.
   const asleep = targetIsEnemy && sleeper;
+  // A line that reels the bot in: thrown at a wall (or its own hanging companion) a leap away from an enemy who is
+  // out of reach. From the perch the leap goes further, and its landing stuns.
+  const lineSlot = findSlot(b, (a) => a.kind === "projectile" && !!a.tether);
+  const line = lineSlot ? kitAbility(b, lineSlot) : undefined;
+  if (lineSlot && line?.kind === "projectile" && kitLeap?.kind === "leap" && sees && targetIsEnemy && !asleep && d > LINE_MIN && !abilityBlocked(b, lineSlot, line)) {
+    const spot = lineSpot(state, b, p, line.range, leapReach(kitLeap, true) - 1);
+    if (spot && rng.next() < dt * 3 * D.rate) return press(lineSlot, spot);
+  }
   // ---------- EX versions ----------
   // A quarter of the bar: spent when it buys a slam, or (below the cap, where the bar is not being kept for the
   // ultimate) what the base version cannot do at all. Only at the enemy champion: `block` is the line to the target.
@@ -1028,6 +1104,15 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const lands = controlled || hasStatus(p, "slow");
           const chance = slam && lands ? dt * 6 : b.energy < EX_ENERGY_CAP && (slam || (lands && !sleeper)) ? dt * 1.5 * D.rate : 0;
           if (rng.next() < chance) return press(slot, { x: b.x + nx * a.maxRange, z: b.z + nz * a.maxRange }, true);
+          break;
+        }
+        case "leap": {
+          // A leap that is off a wall wherever it starts: from where the plain one does not reach, below the cap.
+          const base = kitAbility(b, slot);
+          if (base?.kind !== "leap" || !a.offWall?.always || ranged || blocked(b, "mobility") || sleeper) break;
+          if (d > base.maxRange + 0.5 && d < leapReach(a, true) - 0.5 && b.energy < EX_ENERGY_CAP && rng.next() < dt * 1.5 * D.rate) {
+            return press(slot, leadAim(b, ai, D, p, a.duration), true);
+          }
           break;
         }
         case "veil": {
@@ -1110,6 +1195,12 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const held = controlled || hasStatus(p, "slow") || td < 2.5;
           const chance = !held ? dt * 0.3 : shove && wallBehind(state, b, p, shove) ? dt * 8 : dt * 2.5;
           if (rng.next() < chance) return press(slot, lead(td));
+        } else if (a.onHit.wallThrow) {
+          // A shove that needs a wall: eagerly with something solid within its reach behind the enemy, seldom for
+          // what it leaves otherwise.
+          if (!targetIsEnemy || !clear || td > a.range - 0.5) break;
+          const slam = shoveOutcome(state, p, nx, nz, a.onHit.wallThrow.reach, true).slam;
+          if (rng.next() < dt * (slam ? 6 : 0.4) * D.rate) return press(slot, lead(td));
         } else if (a.onHit.pull) {
           // A pull is a gap closer.
           if (targetIsEnemy && clear && d > 3.5 && d < a.range - 0.5 && rng.next() < dt * 1.1 * D.rate) return press(slot, lead(d));
@@ -1242,6 +1333,15 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         // Around both of them when they are close, so that every shove inside is a slam.
         if (!targetIsEnemy || d > a.radius * 1.4 || rng.next() > dt * 0.8) break;
         return press(slot, { x: (b.x + p.x) / 2, z: (b.z + p.z) / 2 });
+      }
+      case "ricochet": {
+        // Along the line to the enemy: eagerly when the path, with its bounces, crosses them more than once.
+        if (!targetIsEnemy || d > RICOCHET_RANGE) break;
+        const path = ricochetPath(state, { ...b, aim: { x: p.x, z: p.z } }, a);
+        let passes = 0;
+        for (let k = 0; k + 1 < path.length; k++) if (polylineDistance([path[k]!, path[k + 1]!], p.x, p.z) < b.radius + p.radius) passes++;
+        if (passes > 0 && rng.next() < dt * (passes >= RICOCHET_PASSES ? 4 : 0.5)) return press(slot, { x: p.x, z: p.z });
+        break;
       }
       case "buff": {
         // A purge as soon as something holds the bot; any other buff on the way into a fight.

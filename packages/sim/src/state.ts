@@ -21,6 +21,7 @@ import {
   type ShardKind,
   type StatusId,
   type StatusSpec,
+  type TetherSpec,
   type Tuning,
   type ZoneSpec,
 } from "@smash/content";
@@ -236,8 +237,11 @@ export interface ChampionUnit extends UnitBase {
   /** Seconds before the champion can cancel a wind-up again. */
   cancelLock: number;
   channel: { slot: AbilitySlot; time: number; tick: number } | null;
-  /** In the air: a leap ability, or (`pad`) thrown by a jump pad, which lands without a blow. */
-  leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number; pad?: boolean } | null;
+  /**
+   * In the air: a leap ability, or (`pad`) thrown by a jump pad, which lands without a blow. `second`: the second leap
+   * of a recast (LeapAbility.recast); `offWall`: a leap off a wall (LeapAbility.offWall).
+   */
+  leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number; pad?: boolean; second?: boolean; offWall?: boolean } | null;
   /** A charge along the ground in progress. `hit`: it has already caught someone; `orb`: it has shoved the orb (once a charge, and that is no catch). */
   dash: { slot: AbilitySlot; vx: number; vz: number; time: number; hit: boolean; orb?: boolean } | null;
   /** Agile ground dash that slips past champions and leaves a trail of hazard zones. */
@@ -285,6 +289,26 @@ export interface ChampionUnit extends UnitBase {
   maw: { slot: AbilitySlot; time: number } | null;
   /** Melted into a puddle (MeltAbility): the seconds left before it rises. It crawls, slips past champions and can do nothing else. */
   melt: { slot: AbilitySlot; time: number } | null;
+  /** What the champion is perched on (status `perch`), and the slot of the line that took it there (ProjectileAbility.tether); or null. */
+  perch: (PerchOn & { slot: AbilitySlot }) | null;
+  /**
+   * Being reeled in by its own line (TetherSpec): the slot of the line, what it will perch on when it arrives (null:
+   * it lands), and the spot the line pulls it to.
+   */
+  reel: { slot: AbilitySlot; on: PerchOn | null; x: number; z: number } | null;
+  /** A leap's second press is open (LeapAbility.recast): the slot, and the seconds left of its window. */
+  recast: { slot: AbilitySlot; time: number } | null;
+  /**
+   * A ricochet in flight (RicochetAbility): its direction, the meters it has left, the bounces made, the targets it
+   * has passed through (a unit id once for every pass; -1 the orb) and the ones it is inside right now.
+   */
+  ricochet: { slot: AbilitySlot; dx: number; dz: number; left: number; bounces: number; passed: number[]; inside: number[] } | null;
+}
+
+/** What a champion perches on: the arena wall, an obstacle or a unit (a companion), by id (-1 for the wall). */
+export interface PerchOn {
+  kind: "wall" | "obstacle" | "unit";
+  id: number;
 }
 
 /**
@@ -466,6 +490,8 @@ export interface Projectile {
    * Passing an allied champion, it settles on it; anything else that ends the shot spends it.
    */
   rider?: { hp: number; left: number };
+  /** The shot is a line that reels its owner in to what it sticks to (ProjectileAbility.tether), or null. */
+  tether: TetherSpec | null;
 }
 
 export interface GroundEffect {
@@ -798,6 +824,10 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     mouth: null,
     maw: null,
     melt: null,
+    perch: null,
+    reel: null,
+    recast: null,
+    ricochet: null,
   } satisfies Partial<ChampionUnit>);
 }
 
@@ -1052,10 +1082,11 @@ export const championOfTeam = (state: MatchState, team: Team): ChampionUnit =>
   state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.team === team)!;
 
 /**
- * Off the ground: in the arc of a leap, or floating; or inside another unit (UnitBase.inside), which stands on
- * nothing. Rifts and sliding crates pass under such a unit, and it takes no shard.
+ * Off the ground: in the arc of a leap, floating, or up on a perch; or inside another unit (UnitBase.inside), which
+ * stands on nothing. Rifts and sliding crates pass under such a unit, and it takes no shard.
  */
-export const offGround = (u: Unit): boolean => u.inside >= 0 || (u.kind === "champion" && (!!u.leap || (u.status.hover?.time ?? 0) > 0));
+export const offGround = (u: Unit): boolean =>
+  u.inside >= 0 || (u.kind === "champion" && (!!u.leap || (u.status.hover?.time ?? 0) > 0 || (u.status.perch?.time ?? 0) > 0));
 
 /** Units that ground hazards and rifts ignore right now: leaping/floating champions or flying companions. */
 export function isAirborne(state: MatchState, u: Unit): boolean {

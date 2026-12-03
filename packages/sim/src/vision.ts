@@ -12,18 +12,21 @@ import { surfaceAt } from "./surfaces.ts";
 export const blocksSight = (o: Obstacle): boolean =>
   o.alive && (o.kind === "concrete" || o.kind === "stone" || (o.kind === "wall" && rules.vision.raisedWallsBlock));
 
-/** A straight line of sight between two points: nothing opaque on it. */
-export function sightLine(state: MatchState, a: Vec2, b: Vec2): boolean {
-  for (const o of state.obstacles) if (blocksSight(o) && segmentHitsObstacle(o, a, b, 0)) return false;
+/** A straight line of sight between two points: nothing opaque on it. `over`: obstacle ids that do not cut it (a perch). */
+export function sightLine(state: MatchState, a: Vec2, b: Vec2, over: readonly number[] = []): boolean {
+  for (const o of state.obstacles) if (blocksSight(o) && !over.includes(o.id) && segmentHitsObstacle(o, a, b, 0)) return false;
   return true;
 }
+
+/** The obstacle a champion is perched on (status `perch`), or -1: up there it sees, and is seen from, both sides of it. */
+const perchOf = (u: Unit): number => (u.kind === "champion" && u.perch?.kind === "obstacle" ? u.perch.id : -1);
 
 /**
  * This eye sees the point: it is within the eye's reach (rules.vision.range; less while the unit is blinded: status
  * `blind`) and nothing opaque is in between.
  */
-export const eyeSees = (state: MatchState, w: Unit, p: Vec2): boolean =>
-  Math.hypot(w.x - p.x, w.z - p.z) <= sightRange(w) && sightLine(state, w, p);
+export const eyeSees = (state: MatchState, w: Unit, p: Vec2, over = -1): boolean =>
+  Math.hypot(w.x - p.x, w.z - p.z) <= sightRange(w) && sightLine(state, w, p, [perchOf(w), over]);
 
 /** The eyes of a team: its champions and companions that are on the field (one inside another unit sees nothing). */
 export const watchers = (state: MatchState, team: Team): Unit[] => state.units.filter((u) => u.team === team && onField(u));
@@ -75,7 +78,7 @@ export function visibleTo(state: MatchState, team: Team, u: Unit): boolean {
   if (veiledFrom(state, team, u)) return false;
   if (state.roundTime < u.revealUntil || hasStatus(u, "revealed")) return true;
   if (hiddenInGrass(state, team, u)) return false;
-  return eyes.some((w) => eyeSees(state, w, u));
+  return eyes.some((w) => eyeSees(state, w, u, perchOf(u)));
 }
 
 /** Any point on the floor, for drawing the fog. */

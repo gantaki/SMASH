@@ -274,7 +274,8 @@ export class Hud {
         // The companion was killed: the slot counts down until it can be summoned again.
         p = pet.respawn / rules.companion.respawn;
         text = String(Math.ceil(pet.respawn));
-      } else if (cd > 0) {
+      } else if (cd > 0 && me.recast?.slot !== slot) {
+        // (A leap whose second press is open, LeapAbility.recast, shows as ready while it is: the cooldown is behind it.)
         p = cd / (a.cooldown * state.tuning.cooldown || 1);
         if (a.cooldown >= 1) text = cd < 1 ? cd.toFixed(1) : String(Math.ceil(cd));
       } else {

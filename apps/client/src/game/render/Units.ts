@@ -25,6 +25,8 @@ export interface Pose {
 const FLASH_TIME = 0.12;
 /** How high a floating champion hangs above the ground. */
 const HOVER_HEIGHT = 0.9;
+/** How high a perched champion sits (status `perch`): about the top of a wall. */
+const PERCH_HEIGHT = 1.5;
 /** Size of the team ring under a champion. */
 const RING_SCALE = 1.08;
 /** How much bigger than its geometry a champion's model is drawn. */
@@ -722,6 +724,61 @@ function buildWick(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, gem, focus: new THREE.Vector3(0.04, 0.5, 0.5), swingAxis: "x" };
 }
 
+function buildLatch(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  // A placeholder until he is drawn: a jumping spider seen from above. A round abdomen behind with a pale chevron, a
+  // flat head-and-chest in front with the two great front eyes of his kind and two small ones beside them, eight
+  // banded legs splayed low and wide, and the fangs under the eyes (the arm that swings when he bites).
+  const silk = M(0xc7a36a);
+  const bark = M(0x6b4f2a);
+  const pale = M(0xf0dcae);
+  const soot = M(0x1f1a14);
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  add(G.sphere, silk, 0, 0.62, -0.34, [0.4, 0.34, 0.46]);
+  add(G.sphere, pale, 0, 0.84, -0.3, [0.16, 0.12, 0.3]);
+  add(G.sphere, bark, 0, 0.8, -0.56, [0.22, 0.14, 0.16]);
+  add(G.sphere, bark, 0, 0.6, 0.2, [0.34, 0.27, 0.34]);
+  add(G.sphere, silk, 0, 0.74, 0.16, [0.26, 0.16, 0.26]);
+  for (const sx of [-1, 1]) {
+    add(G.sphere, soot, sx * 0.11, 0.7, 0.48, [0.1, 0.1, 0.07]);
+    add(G.sphere, basic(0xf0dcae), sx * 0.12, 0.73, 0.54, [0.03, 0.03, 0.02]);
+    add(G.sphere, soot, sx * 0.25, 0.72, 0.38, [0.05, 0.05, 0.04]);
+  }
+  // Eight legs, each a hip group so they can skitter: up to a knee above the body, down to a foot far out.
+  const legs: THREE.Object3D[] = [];
+  for (const sx of [-1, 1]) {
+    for (const [z, reach, fwd] of [
+      [0.36, 0.78, 0.42],
+      [0.22, 0.86, 0.14],
+      [0.08, 0.86, -0.16],
+      [-0.06, 0.8, -0.46],
+    ] as const) {
+      const leg = new THREE.Group();
+      leg.position.set(sx * 0.26, 0.6, z);
+      body.add(leg);
+      const knee = V(sx * reach * 0.5, 0.32, fwd * 0.5);
+      const foot = V(sx * reach, -0.58, fwd);
+      limb(leg, bark, V(0, 0, 0), knee, 0.05, 0.04);
+      add(G.sphere, pale, knee.x, knee.y, knee.z, [0.05, 0.05, 0.05], leg);
+      limb(leg, silk, knee, foot, 0.04, 0.015);
+      legs.push(leg);
+    }
+  }
+  // The fangs, under the eyes: they swing when he bites.
+  const arm = new THREE.Group();
+  arm.position.set(0, 0.56, 0.46);
+  body.add(arm);
+  for (const sx of [-1, 1]) {
+    limb(arm, bark, V(sx * 0.08, 0, 0), V(sx * 0.1, -0.06, 0.16), 0.05, 0.04);
+    limb(arm, pale, V(sx * 0.1, -0.06, 0.16), V(sx * 0.04, -0.2, 0.22), 0.03, 0.006);
+  }
+  const gem = new THREE.Mesh(G.sphere, basic(0xf0dcae));
+  gem.scale.setScalar(0.05);
+  gem.position.set(0, -0.12, 0.22);
+  arm.add(gem);
+  return { arm, gem, legs, focus: new THREE.Vector3(0, -0.12, 0.22), swingAxis: "x" };
+}
+
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   const wood = M(0x7a5232);
@@ -854,7 +911,7 @@ function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
   return quills;
 }
 
-const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, dummy: buildDummy, gulp: buildGulp, wick: buildWick };
+const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch };
 
 /**
  * How a veiled champion is drawn for this viewer: `ghost` for its own side (see-through), `shimmer` for an enemy
@@ -1208,7 +1265,8 @@ export class ChampionView {
 
     // Off the ground: the arc of a leap, or floating.
     const hoverLeft = statusTime(u, "hover");
-    const floating = hoverLeft > 0 ? HOVER_HEIGHT * Math.min(1, hoverLeft / 0.2) + Math.sin(time * 5) * 0.08 : 0;
+    // (Up on a perch, status `perch`: lifted to the top of what the line stuck to, and still.)
+    const floating = hoverLeft > 0 ? HOVER_HEIGHT * Math.min(1, hoverLeft / 0.2) + Math.sin(time * 5) * 0.08 : hasStatus(u, "perch") ? PERCH_HEIGHT : 0;
     this.lift += (floating - this.lift) * Math.min(1, dt * 14);
     this.height = u.leap ? Math.sin(Math.min(1, u.leap.t / u.leap.duration) * Math.PI) * 2 : this.lift;
     root.position.set(pose.x, this.height, pose.z);
@@ -1228,7 +1286,8 @@ export class ChampionView {
       const jumping = this.jumpingScurry(u);
       body.rotation.x = u.dash && !charge ? 0.45 : 0;
       body.rotation.z = u.scurry && !jumping ? 0.32 : 0;
-      const spinning = !!u.channel;
+      // (A ricochet spins as it flies.)
+      const spinning = !!u.channel || !!u.ricochet;
       this.spin = spinning ? this.spin + dt * 16 : 0;
       // A bristle stance turns the back to the aim: half way round during its wind-up, all the way while it lasts.
       const casting = u.cast ? abilityOf(u, u.cast.slot) : undefined;
@@ -1729,6 +1788,18 @@ export class CompanionView {
       this.halo.scale.setScalar(0.68);
       this.halo.position.y = 0.55;
       body.add(this.halo);
+    } else if (kind === "kite") {
+      // A placeholder: a spiderling hanging under a balloon of silk, on a thread. Its ring on the ground is where the
+      // wall is, for the one champion it is a wall to.
+      const { M, add } = builder(body, this.mats);
+      const silk = M(0xf0dcae);
+      const bark = M(0x6b4f2a);
+      add(G.sphere, silk, 0, 0.5, 0, [0.34, 0.4, 0.34]);
+      add(G.sphere, M(0xc7a36a), 0, 0.14, 0, [0.12, 0.1, 0.12]);
+      add(new THREE.CylinderGeometry(0.01, 0.01, 0.5, 4), silk, 0, -0.16, 0);
+      add(G.sphere, bark, 0, -0.46, 0, [0.12, 0.1, 0.14]);
+      for (const sx of [-1, 1]) for (const z of [-0.08, 0, 0.08]) add(G.box, bark, sx * 0.16, -0.46, z, [0.16, 0.02, 0.02]).rotation.z = sx * 0.5;
+      body.position.y = 1.8;
     } else if (flying && codeBody) {
       this.wisp = new WispBody(codeBody);
       body.add(this.wisp.group);
@@ -2058,6 +2129,17 @@ export class CompanionView {
         this.animator.locomote(Math.hypot(c.vx, c.vz));
         this.animator.update(dt);
       }
+      if (this.flashT > 0 || this.flashOn) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
+    if (this.kind === "kite") {
+      // Swaying on its balloon; it turns slowly on its thread while it hangs.
+      this.body.position.y = 1.8 + Math.sin(time * 2 + this.seed) * 0.08;
+      if (c.mode === "sentry") this.body.rotation.y = pose.face + Math.sin(time * 0.9 + this.seed) * 0.6;
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);

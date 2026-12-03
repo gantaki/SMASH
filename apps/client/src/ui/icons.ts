@@ -128,6 +128,21 @@ export const ABILITY_ICONS: Record<string, string> = {
   snuffer: '<path d="M3 21l8-8"/><path d="M11 13c0-5 2-8 5-9 3 1 5 4 5 9z"/><path d="M11 13h10"/>',
   // A doll with a pin in it.
   effigy: '<circle cx="11" cy="6" r="3"/><path d="M11 9v7M5 12h12M11 16l-4 5M11 16l4 5"/><path d="M14 10l6-6"/><circle cx="20.5" cy="3.5" r=".8"/>',
+  // Latch (line icons until his are drawn)
+  // Two fangs.
+  fang: '<path d="M7 4c0 7 1 12 4 16 1-5 0-11-1-16z"/><path d="M17 4c0 7-1 12-4 16-1-5 0-11 1-16z"/>',
+  // A line from his feet to where it stuck on a wall.
+  dragline: '<path d="M3 21 16 8"/><path d="M19 3v18"/><circle cx="17" cy="7" r="1.8"/>',
+  // A leap, and a second, shorter one.
+  pounce: '<path d="M2 18c2-10 9-10 11 0"/><path d="M13 18c1-6 6-6 8 0"/><path d="M18.500 14.500l2.500 3.500 1.500-4"/>',
+  // Over the attacker, to land behind it.
+  backflip: '<circle cx="12" cy="18" r="2.5"/><path d="M4 18C4 6 20 6 20 14"/><path d="M17 11.500l3 3 3-3"/>',
+  // A barbed line that throws to the wall behind.
+  snag: '<path d="M3 12h13"/><path d="M12 8l4 4-4 4"/><path d="M20 4v16"/><path d="M7 9l-3 3 3 3"/>',
+  // A spiderling under its balloon.
+  kite: '<circle cx="12" cy="8" r="5"/><path d="M12 13v4.500"/><circle cx="12" cy="19" r="1.600"/><path d="M10.500 18.500l-2.500-1M13.500 18.500l2.500-1M10.500 19.800l-2.500 1.200M13.500 19.800l2.500 1.200"/>',
+  // From wall to wall.
+  ricochet: '<path d="M3 3v18M21 3v18"/><path d="M5 20 19 15 5 10l14-5"/><path d="M15 4.500l4 .500-1.500 3.500"/>',
 };
 
 export const CHAMPION_EMBLEMS: Record<string, string> = {
@@ -154,6 +169,9 @@ export const CHAMPION_EMBLEMS: Record<string, string> = {
     '<path d="M10 30c0-9 5-15 12-15 5 0 9 3 10 8l8 3-8 2c-1 6-5 10-11 10-7 0-11-3-11-8z"/><circle cx="25" cy="23" r="1.8"/><path d="M8 22c1-6 4-10 9-12" stroke-dasharray="3 3"/><path d="M14 10c3-2 7-3 11-2 4 1 6 3 8 6" stroke-dasharray="3 3"/>',
   // A toad's face: two eyes on top, a mouth from side to side.
   gulp: '<path d="M8 28c0-9 7-14 16-14s16 5 16 14-7 12-16 12S8 37 8 28z"/><circle cx="15" cy="13" r="5"/><circle cx="33" cy="13" r="5"/><path d="M12 29c6 5 18 5 24 0"/>',
+  // A jumping spider from above: the abdomen, the head with its two great eyes, eight legs.
+  latch:
+    '<circle cx="24" cy="29" r="7"/><circle cx="24" cy="17" r="5"/><circle cx="22" cy="15" r="1.200"/><circle cx="26" cy="15" r="1.200"/><path d="M19 17 9 11l-3 5M19 20 7 20l-3 6M19 26 9 31l-2 7M21 34l-6 6M29 17l10-6 3 5M29 20l12 0 3 6M29 26l10 5 2 7M27 34l6 6"/>',
 };
 
 /** Key shown for each ability slot. The bindings themselves are `KEY_SLOTS` in game/Game.ts: change both together. */

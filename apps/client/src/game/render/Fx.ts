@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { abilityById, getChampion, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { abilityOf, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, reach, stanceAbility, statusStrength, statusTime, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
+import { abilityOf, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, reach, ricochetPath, stanceAbility, statusStrength, statusTime, wallThrowPreview, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { propModel } from "./characters.ts";
 import type { Particles } from "./Particles.ts";
@@ -96,7 +96,15 @@ interface CastView {
   tip?: THREE.Object3D;
   /** An effigy being raised: the mark on whoever it will stand for, moved to that champion every frame. */
   mark?: THREE.Object3D;
+  /** A ricochet's path: one strip a leg, laid from bounce to bounce every frame. */
+  legs?: StripView[];
+  /** A shot that throws to the wall behind its target (OnHit.wallThrow): the line on from the target to that wall, and where they would hit it. */
+  onward?: { line: THREE.Mesh; end: THREE.Mesh };
 }
+
+/** A ricochet's wind-up draws this many legs of its path (its first two bounces), the last one this long. */
+const RICOCHET_LEGS = 3;
+const RICOCHET_TAIL = 3;
 
 /** A strip on the ground from a point along a direction: the path of a charge, a roll, a pounce. */
 interface StripView {
@@ -321,6 +329,15 @@ export class Fx {
     this.transient(m, dur, r, r, false);
   }
 
+  /** A thin thread in the air between two points that fades: a line reeling somebody in. */
+  strand(x0: number, z0: number, x1: number, z1: number, color: THREE.ColorRepresentation, dur = 0.3): void {
+    const m = new THREE.Mesh(G.line, basic(color, 0.9, true));
+    m.position.set(x0, 1.15, z0);
+    m.rotation.y = Math.atan2(x1 - x0, z1 - z0);
+    this.transient(m, dur, 1, 1, false);
+    m.scale.set(0.07, 1, Math.max(0.01, Math.hypot(x1 - x0, z1 - z0)));
+  }
+
   /** Dark burn mark left on the floor. */
   scorch(x: number, z: number, r: number, dur = 4.5): void {
     const m = new THREE.Mesh(G.circle, basic(0x180b05, 0.4));
@@ -431,7 +448,8 @@ export class Fx {
       col: champ ? [rgb(champ.particles[0]), rgb(champ.particles[1])] : [rgb(p.visual.glow), rgb(p.visual.glow)],
       heavy: !!p.visual.heavy,
     };
-    if (p.hook) {
+    // (A line that reels its caster in is drawn as a thread back to him, like a hook's chain.)
+    if (p.hook || p.tether) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3));
       view.chain = new THREE.Line(geo, chainMat);
@@ -469,7 +487,14 @@ export class Fx {
     const team = this.teamColor(u.team);
     const group = new THREE.Group();
     let progress: THREE.Object3D;
-    if (a.kind === "projectile" && a.fan) {
+    let onward: CastView["onward"];
+    if (a.kind === "ricochet") {
+      // The path he will fly, as wide as he is, with its first bounces: laid out every frame as the aim turns.
+      const legs = Array.from({ length: RICOCHET_LEGS }, () => this.makeStrip(u.team, a.color, u.radius * 2));
+      for (const leg of legs) group.add(leg.group);
+      this.group.add(group);
+      return { group, abilityId: a.id, progress: legs[0]!.fill, kind: a.kind, legs };
+    } else if (a.kind === "projectile" && a.fan) {
       // A fan (or a ring) of shots: one ray per projectile, each as wide as its hitbox, laid out as the sim lays them.
       const w = Math.max(a.radius * 2, 0.3);
       const rays: THREE.Object3D[] = [];
@@ -532,6 +557,17 @@ export class Fx {
       }
       group.add(base, fill, tip);
       progress = fill;
+      if (a.onHit.wallThrow) {
+        // The line running on from whoever it would hit to the wall it would throw them to (shown when there is one).
+        const line = new THREE.Mesh(G.line, basic(a.color, 0.8));
+        line.scale.set(0.16, 1, 1);
+        line.position.y = 0.012;
+        const end = new THREE.Mesh(G.band, basic(a.color, 0.9));
+        end.scale.setScalar(u.radius);
+        line.visible = end.visible = false;
+        group.add(line, end);
+        onward = { line, end };
+      }
     } else if (a.kind === "cone" || a.kind === "gulp") {
       // (A Big Gulp takes whoever stands in its cone, as a blow would hit them.)
       const half = a.halfAngleDeg * DEG;
@@ -678,7 +714,7 @@ export class Fx {
       progress = fill;
     } else return null;
     this.group.add(group);
-    return { group, abilityId: a.id, progress, kind: a.kind };
+    return { group, abilityId: a.id, progress, kind: a.kind, onward };
   }
 
   /** A strip of the given width starting at the group's origin and running along +z; its length is `stretch.scale.z`. */
@@ -975,6 +1011,19 @@ export class Fx {
             if (v.stretch) v.stretch.scale.z = length;
             if (v.tip) v.tip.position.z = length;
             v.progress.scale.z = Math.max(0.01, k);
+          } else if (a.kind === "ricochet" && v.legs) {
+            // From bounce to bounce, as the sim would fly it with nothing steering it.
+            const path = ricochetPath(state, u, a, v.legs.length - 1, RICOCHET_TAIL);
+            v.legs.forEach((leg, i) => {
+              const from = path[i];
+              const to = path[i + 1];
+              leg.group.visible = !!from && !!to;
+              if (!from || !to) return;
+              leg.group.position.set(from.x, 0.04, from.z);
+              leg.group.rotation.y = Math.atan2(to.x - from.x, to.z - from.z);
+              leg.stretch.scale.z = Math.max(0.01, Math.hypot(to.x - from.x, to.z - from.z));
+              leg.fill.scale.z = Math.max(0.01, k);
+            });
           } else if (a.kind === "dash") {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
@@ -1005,6 +1054,20 @@ export class Fx {
                 v.mark.position.x = dx * Math.cos(rot) - dz * Math.sin(rot);
                 v.mark.position.z = dx * Math.sin(rot) + dz * Math.cos(rot);
                 v.mark.scale.setScalar(victim.radius * (2.2 - 1.1 * k));
+              }
+            }
+            if (v.onward && a.kind === "projectile" && a.onHit.wallThrow && ad > 0) {
+              // In the telegraph's own frame (+z along the aim): from the enemy the shot would hit to where the throw
+              // would leave them, against the wall. Nothing when no wall is within its reach.
+              const out = wallThrowPreview(state, u, a.range, a.radius, a.onHit.wallThrow.reach);
+              const show = !!out?.slam;
+              v.onward.line.visible = v.onward.end.visible = show;
+              if (out && show) {
+                const from = ((out.target.x - u.x) * ax + (out.target.z - u.z) * az) / ad;
+                const to = ((out.x - u.x) * ax + (out.z - u.z) * az) / ad;
+                v.onward.line.position.z = from;
+                v.onward.line.scale.z = Math.max(0.01, to - from);
+                v.onward.end.position.set(0, 0.014, to);
               }
             }
           }
@@ -1038,7 +1101,8 @@ export class Fx {
       // A jump pad's flight has no landing blow to telegraph (its landing spot is marked on the floor).
       if (u.leap && !u.leap.pad) {
         const a = abilityOf(u, u.leap.slot);
-        if (a?.kind === "leap") {
+        // (The second leap of a recast that lands without a blow has nothing to warn of.)
+        if (a?.kind === "leap" && !(u.leap.second && !a.recast?.blow)) {
           leaping.add(u.id);
           let v = this.leaps.get(u.id);
           if (!v) this.leaps.set(u.id, (v = this.makeArea(a.landing.radius, u.team, a.color, true)));

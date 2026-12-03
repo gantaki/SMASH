@@ -794,6 +794,10 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           c.modeTime = cmd.closeTime + cmd.duration;
           c.ringed = circled(ctx, c, cmd.radius).map((e) => e.id);
           ctx.events.push({ t: "companionCircle", unit: c.id, x: c.tx, z: c.tz, radius: cmd.radius, closeTime: cmd.closeTime, duration: cmd.duration });
+        } else if (cmd.kind === "hang") {
+          // Where it was sent, it hangs for its time and does nothing else: a wall for its owner's buttons (perch.ts).
+          c.mode = "sentry";
+          c.modeTime = cmd.duration;
         } else if (cmd.kind === "chase") {
           // Down where it was thrown: it lies there in plain sight until it wakes.
           c.mode = "arm";

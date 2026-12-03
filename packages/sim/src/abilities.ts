@@ -31,6 +31,8 @@ import type { DenyReason } from "./events.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import { hitsSolid, obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
+import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, recastOpen } from "./perch.ts";
+import { startRicochet } from "./ricochet.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { abilityOf, champions, chargeShareOf, companionOf, enemiesOf, kitAbility, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
 import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, hasStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
@@ -56,7 +58,7 @@ type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<
  * stops it from using abilities at all (a stun, floating). Which slot a status still allows is `abilityBlocked`.
  */
 export function canAct(ctx: Ctx, u: ChampionUnit): boolean {
-  if (u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt) return false;
+  if (u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.ricochet) return false;
   if (blocked(u, "abilities") && blocked(u, "basic")) return false;
   return ctx.state.phase === "fight" && !u.dead && !u.forced && !u.leap && !u.cast && !u.channel && u.recovery <= 0;
 }
@@ -128,7 +130,7 @@ function unveil(ctx: Ctx, u: ChampionUnit, a: Ability): void {
 
 /** The champion is in an action of its own that keeps it from starting another: what canAct waits on, a stun aside. */
 const ownAction = (u: ChampionUnit): boolean =>
-  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.maw || u.leap || u.forced || u.melt) || u.recovery > 0;
+  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.maw || u.leap || u.forced || u.melt || u.ricochet) || u.recovery > 0;
 
 /**
  * Whom an effigy raised now would stand for (EffigyAbility): of the enemy champions the caster's side sees within the
@@ -196,6 +198,20 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   // A press a mouth answers by itself: the way out for whoever is inside one, letting a Big Gulp go.
   const mouth = mouthPress(ctx, u, slot);
   if (mouth !== null) return mouth;
+  // Up on a perch (status `perch`), the basic attack's button lets go of the wall: a drop beside it, not a blow.
+  if (slot === "primary" && u.perch) {
+    if (!canAct(ctx, u) || abilityBlocked(u, slot, a)) return false;
+    dropFromPerch(ctx, u);
+    return true;
+  }
+  // A second press inside a leap's recast window (LeapAbility.recast): the second leap of the version in play, on
+  // the cooldown the first one started and with nothing more to pay.
+  const again = recastOpen(u, slot);
+  if (again) {
+    if (!canAct(ctx, u) || abilityBlocked(u, slot, again)) return false;
+    leapAgain(ctx, u, slot, again);
+    return true;
+  }
   if (!isReady(u, slot, ex)) return false;
   if (abilityBlocked(u, slot, a)) return false;
   if (a.kind === "companionCommand") {
@@ -302,7 +318,7 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
   // (A plain shot: a fan is not repeated.)
   const doubles = slot && !a.fan && cmd?.kind === "double" && cmd.repeats.includes(slot) ? repeatersOf(ctx.state, u) : [];
   const shove = doubles.length > 0 && (onHit ?? a.onHit).knockback ? ctx.state.nextId++ : undefined;
-  const opts = { offset: rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, abilityId: a.id, shove };
+  const opts = { offset: rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, abilityId: a.id, shove };
   const spec = onHit ? { ...a, onHit } : a;
   for (const c of doubles) {
     const copy = { ...spec, onHit: { ...spec.onHit, damage: spec.onHit.damage * c.echo } };
@@ -463,9 +479,14 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   leap(ctx, u, a, slot) {
-    const p = reach(ctx.state, u, u.aim, a.maxRange);
-    u.leap = { slot, x0: u.x, z0: u.z, x1: p.x, z1: p.z, t: 0, duration: a.duration };
+    // Off a wall (LeapAbility.offWall), from a perch or from beside something solid, it reaches further.
+    const off = leapsOffWall(ctx.state, u, a);
+    leavePerch(ctx, u);
+    const p = reach(ctx.state, u, u.aim, leapReach(a, off));
+    u.leap = { slot, x0: u.x, z0: u.z, x1: p.x, z1: p.z, t: 0, duration: a.duration, ...(off ? { offWall: true } : {}) };
     u.mvx = u.mvz = 0;
+    // A second press is open from now (LeapAbility.recast).
+    if (a.recast) u.recast = { slot, time: a.recast.window };
   },
 
   nova(ctx, u, a) {
@@ -833,6 +854,11 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       return;
     }
     raiseEffigy(ctx, u, a, victim);
+  },
+
+  ricochet(ctx, u, a, slot) {
+    const aim = aimDir(u);
+    startRicochet(ctx, u, a, slot, aim.x, aim.z);
   },
 };
 
