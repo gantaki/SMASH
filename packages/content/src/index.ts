@@ -13,6 +13,7 @@ import { wick } from "./champions/wick.ts";
 import { latch } from "./champions/latch.ts";
 import { fold } from "./champions/fold.ts";
 import { trill } from "./champions/trill.ts";
+import { haul } from "./champions/haul.ts";
 import type { Ability, Champion } from "./types.ts";
 
 export * from "./types.ts";
@@ -23,13 +24,13 @@ export { HEALTH_BLOCK, arena, healthBlocks, rules, defaultTuning } from "./arena
 export { botDifficulty, BOT_DIFFICULTIES, training } from "./bots.ts";
 export { lab, surfaces } from "./lab.ts";
 export { arenas, ARENA_IDS, isArenaId, type ArenaId } from "./arenas.ts";
-export { wisp, hound, boulder, moon, kimchiJar, owl, hoglet, ticker, lanternMoth, double, tadpole, kite, crane, tuningFork } from "./companions.ts";
+export { wisp, hound, boulder, moon, kimchiJar, owl, hoglet, ticker, lanternMoth, double, tadpole, kite, crane, tuningFork, anchor } from "./companions.ts";
 export { snuffer } from "./companions.ts";
-export { pyra, grakk, cairn, lune, gochu, quill, tally, hush, feint, gulp, latch, fold, trill, dummy };
+export { pyra, grakk, cairn, lune, gochu, quill, tally, hush, feint, gulp, latch, fold, trill, haul, dummy };
 export { wick };
 
 /** Register a new champion here; everything else (sim, bots, UI) picks it up from this map. */
-export const champions = { pyra, grakk, cairn, lune, gochu, quill, tally, hush, feint, gulp, wick, latch, fold, trill, dummy } satisfies Record<string, Champion>;
+export const champions = { pyra, grakk, cairn, lune, gochu, quill, tally, hush, feint, gulp, wick, latch, fold, trill, haul, dummy } satisfies Record<string, Champion>;
 
 export type ChampionId = keyof typeof champions;
 

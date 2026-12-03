@@ -27,6 +27,10 @@ const FLASH_TIME = 0.12;
 const HOVER_HEIGHT = 0.9;
 /** How high a perched champion sits (status `perch`): about the top of a wall. */
 const PERCH_HEIGHT = 1.5;
+/** A champion held overhead by another (a grab): how high it is lifted, how fast it comes up, how fast it turns. */
+const CARRY_HEIGHT = 2.5;
+const CARRY_RATE = 16;
+const CARRY_SPIN = 11;
 /** Size of the team ring under a champion. */
 const RING_SCALE = 1.08;
 /** How much bigger than its geometry a champion's model is drawn. */
@@ -876,6 +880,57 @@ function buildTrill(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, gem, legs, focus: new THREE.Vector3(-0.62, 0.16, 0.18), swingAxis: "x" };
 }
 
+function buildHaul(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  // A placeholder, with placeholder colours (nothing of his is approved yet): a walrus upright, a great pear of slate
+  // blubber with a pale belly, a small head with a broad whiskered muzzle and two long tusks under a knitted cap, a
+  // coil of line over one shoulder, the harpoon slung across his back and the gaff in his right flipper. From above
+  // the round body, the tusks and the long pole are the silhouette.
+  const hide = M(0x6f8796);
+  const belly = M(0xb7c9d4);
+  const ivory = M(0xf1ead6);
+  const navy = M(0x2d4254);
+  const iron = M(0x4d5d6b);
+  const rope = M(0xb9a27a);
+  const wood = M(0x6b4a2c);
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  // Two short hind flippers he walks on, each a hip group so they can waddle.
+  const legs: THREE.Object3D[] = [];
+  for (const sx of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(sx * 0.24, 0.3, 0);
+    body.add(leg);
+    add(G.sphere, hide, 0, -0.2, 0.1, [0.2, 0.11, 0.32], leg);
+    legs.push(leg);
+  }
+  // The body, the belly in front of it, the shoulders rolling into a thick neck.
+  add(G.sphere, hide, 0, 0.86, 0, [0.62, 0.7, 0.58]);
+  add(G.sphere, belly, 0, 0.8, 0.14, [0.5, 0.56, 0.48]);
+  add(G.sphere, hide, 0, 1.42, 0.02, [0.44, 0.34, 0.42]);
+  // The head: a muzzle, two small eyes, the tusks, the cap.
+  add(G.sphere, hide, 0, 1.76, 0.08, [0.27, 0.25, 0.27]);
+  add(G.sphere, belly, 0, 1.68, 0.27, [0.23, 0.15, 0.14]);
+  for (const sx of [-1, 1]) {
+    add(G.sphere, navy, sx * 0.11, 1.83, 0.27, [0.035, 0.035, 0.03]);
+    limb(body, ivory, V(sx * 0.1, 1.64, 0.33), V(sx * 0.12, 1.24, 0.42), 0.05, 0.015);
+  }
+  add(G.sphere, navy, 0, 1.93, 0.04, [0.26, 0.14, 0.26]);
+  // The coil of line, the harpoon across his back, the left flipper at his side.
+  add(new THREE.TorusGeometry(0.34, 0.05, 6, 16), rope, -0.14, 1.3, 0).rotation.set(1.25, 0, 0.5);
+  limb(body, wood, V(-0.5, 0.7, -0.46), V(0.4, 2.0, -0.46), 0.035, 0.03);
+  limb(body, iron, V(0.4, 2.0, -0.46), V(0.56, 2.24, -0.46), 0.07, 0.005);
+  limb(body, hide, V(-0.56, 1.36, 0.05), V(-0.74, 0.86, 0.16), 0.13, 0.08);
+  // The right flipper and the gaff in it (the swing arm): a pole with an iron hook at its end.
+  const arm = new THREE.Group();
+  arm.position.set(0.6, 1.26, 0.08);
+  body.add(arm);
+  limb(arm, hide, V(0, 0, 0), V(0.06, -0.2, 0.32), 0.13, 0.09);
+  limb(arm, wood, V(0.06, -0.2, 0.1), V(0.06, -0.2, 1.6), 0.04, 0.035);
+  const hook = add(new THREE.TorusGeometry(0.15, 0.03, 6, 10, Math.PI * 1.25), iron, 0.06, -0.05, 1.6, undefined, arm);
+  hook.rotation.y = Math.PI / 2;
+  return { arm, legs, focus: new THREE.Vector3(0.06, -0.2, 1.6), swingAxis: "y" };
+}
+
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   const wood = M(0x7a5232);
@@ -1008,7 +1063,7 @@ function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
   return quills;
 }
 
-const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, trill: buildTrill, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch, fold: buildFold };
+const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, trill: buildTrill, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch, fold: buildFold, haul: buildHaul };
 
 /**
  * How a veiled champion is drawn for this viewer: `ghost` for its own side (see-through), `shimmer` for an enemy
@@ -1077,6 +1132,10 @@ export class ChampionView {
   private readonly candle = new THREE.Group();
   private readonly candleWax = new THREE.Mesh(CANDLE_GEO, basic(0xf3e3b3));
   private readonly candleFlame = new THREE.Mesh(G.sphere, basic(0xffb347));
+  /** How far it is lifted overhead by a champion who grabbed it (0..1, smoothed). */
+  private carry = 0;
+  /** It held a catch overhead last frame (its weapon arm is up). */
+  private holding = false;
   private ragdoll: DeadBody | null = null;
   /** The ragdoll was started without the death's own blow (it came late): the blow may still take it over. */
   private provisional = false;
@@ -1365,10 +1424,14 @@ export class ChampionView {
     // (Up on a perch, status `perch`: lifted to the top of what the line stuck to, and still.)
     const floating = hoverLeft > 0 ? HOVER_HEIGHT * Math.min(1, hoverLeft / 0.2) + Math.sin(time * 5) * 0.08 : hasStatus(u, "perch") ? PERCH_HEIGHT : 0;
     this.lift += (floating - this.lift) * Math.min(1, dt * 14);
-    this.height = u.leap ? Math.sin(Math.min(1, u.leap.t / u.leap.duration) * Math.PI) * 2 : this.lift;
+    // Held overhead by a champion who grabbed it: up over its carrier's head (its own state says so: `forced`).
+    const carried = !u.dead && u.forced?.kind === "carry";
+    this.carry += ((carried ? 1 : 0) - this.carry) * Math.min(1, dt * CARRY_RATE);
+    if (!carried && this.carry < 0.01) this.carry = 0;
+    this.height = u.leap ? Math.sin(Math.min(1, u.leap.t / u.leap.duration) * Math.PI) * 2 : this.lift + CARRY_HEIGHT * this.carry;
     root.position.set(pose.x, this.height, pose.z);
     // The ring stays on the ground under a floating champion: it marks where she really is.
-    this.ring.position.y = 0.03 - (u.leap ? 0 : this.lift);
+    this.ring.position.y = 0.03 - (u.leap ? 0 : this.height);
     // ...and it closes in as the float runs out: when it is gone, she comes down.
     const hover = stanceAbility(u, "hover");
     const left = hover ? Math.min(1, hoverLeft / hover.duration) : 1;
@@ -1443,6 +1506,15 @@ export class ChampionView {
         // Quills out: standing on end in a stance, flat against the ball in a roll.
         const out = hasStatus(u, "bristle") ? 1.3 + Math.sin(time * 40) * 0.03 : u.roll ? 0.8 : 1;
         rig.quills.scale.setScalar(rig.quills.scale.x + (out - rig.quills.scale.x) * Math.min(1, dt * 18));
+      }
+      if (this.carry > 0 && !u.roll) {
+        // Held overhead: laid on its back across its carrier's hands (about its own middle) and turned round and round.
+        const tilt = (-Math.PI / 2) * this.carry;
+        const h = TUMBLE_HEIGHT * body.scale.y;
+        body.rotation.x = tilt;
+        body.rotation.y = pose.face + time * CARRY_SPIN * this.carry;
+        body.position.x = Math.sin(body.rotation.y) * -Math.sin(tilt) * h;
+        body.position.z = Math.cos(body.rotation.y) * -Math.sin(tilt) * h;
       }
       if (rig.rounds) {
         // The drum on the body: a chamber is lit while it holds a round, dark when it has been fired.
@@ -1519,6 +1591,11 @@ export class ChampionView {
       // Clips move the weapon arm of an animated model.
     } else if (rig.swingAxis === "x") rig.arm.rotation.x = u.cast ? 0.75 : this.swing > 0 ? 0.9 * sw : 0;
     else rig.arm.rotation.y = u.channel ? 1.57 : u.cast ? 1.5 : this.swing > 0 ? 1.3 - 2.5 * (1 - sw) : 0.35;
+    // Holding a catch overhead: the weapon arm is up under it, and comes down when it is thrown.
+    if (!this.animator && rig.swingAxis === "y" && (u.heave || this.holding)) {
+      rig.arm.rotation.x = u.heave ? -1.3 : 0;
+      this.holding = !!u.heave;
+    }
     if (rig.shield) rig.shield.position.z = this.shieldZ + (this.bash > 0 ? 0.35 : 0) + (countering ? 0.1 : 0);
     if (rig.gem) rig.gem.scale.setScalar(0.15 * (1 + Math.sin(time * 13) * 0.1));
 
@@ -1874,6 +1951,26 @@ export class CompanionView {
       this.halo.scale.setScalar(0.07);
       this.halo.position.y = 1.3;
       body.add(this.halo);
+    } else if (kind === "anchor") {
+      // A placeholder: an iron anchor stood on its arms where it came down, the stock across the top under its ring,
+      // a few links of chain on the floor beside it. Thrown, it tumbles through the air.
+      const { M, add } = builder(body, this.mats);
+      const iron = M(0x4d5d6b);
+      const worn = M(0x8fb3c9);
+      const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+      limb(body, iron, V(0, 0.14, 0), V(0, 1.4, 0), 0.1, 0.075);
+      // The arms: half a ring, open upward, with a fluke on each tip.
+      add(new THREE.TorusGeometry(0.52, 0.09, 6, 14, Math.PI), iron, 0, 0.66, 0).rotation.z = Math.PI;
+      for (const sx of [-1, 1]) add(G.cone, worn, sx * 0.52, 0.8, 0, [0.17, 0.34, 0.1]);
+      add(new THREE.CylinderGeometry(0.055, 0.055, 0.95, 6), iron, 0, 1.22, 0).rotation.x = Math.PI / 2;
+      add(new THREE.TorusGeometry(0.14, 0.04, 6, 12), worn, 0, 1.54, 0);
+      for (let i = 0; i < 4; i++) {
+        const link = add(new THREE.TorusGeometry(0.09, 0.03, 5, 8), iron, 0.3 + i * 0.15, 0.06, -0.34 - i * 0.07);
+        link.rotation.x = Math.PI / 2;
+        link.rotation.y = i % 2 ? 0.5 : 0;
+      }
+      // Big enough to read as cover from above.
+      body.scale.setScalar(1.25);
     } else if (kind === "boulder") {
       // A rock that walks: plates on a round back, curled up when it rolls.
       const { M, add } = builder(body, this.mats);
@@ -2238,6 +2335,20 @@ export class CompanionView {
         const want = (0.06 + 0.07 * ready) * (1 + Math.sin(time * 5 + this.seed) * 0.08);
         this.halo.scale.setScalar(this.halo.scale.x + (want - this.halo.scale.x) * Math.min(1, dt * 6));
       }
+      if (this.flashT > 0 || this.flashOn) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
+    if (this.kind === "anchor") {
+      // Thrown: turning over in the air, highest half way by how far it still has to go. Lying: still, where it fell.
+      const thrown = c.mode === "go";
+      this.spin = thrown ? this.spin + dt * 12 : 0;
+      this.body.rotation.x = this.spin;
+      const left = Math.hypot(c.tx - c.x, c.tz - c.z);
+      this.body.position.y = thrown ? Math.min(2.2, 0.4 + left * 0.35) : 0;
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);

@@ -89,18 +89,27 @@ export interface ChargeHold {
   released: boolean;
 }
 
-/** Knockback or pull in progress. */
+/**
+ * Knockback or pull in progress. `carry`: held overhead by a champion (HeaveAbility): it does not move by itself, its
+ * carrier sets it where he is every tick (`through`: the carrier, so the two do not push each other apart), and
+ * nothing shoves or pulls it out of his hands.
+ */
 export interface Forced {
   vx: number;
   vz: number;
   time: number;
-  kind: "knock" | "pull";
+  kind: "knock" | "pull" | "carry";
   /** Champion credited if the knockback ends in a slam; -1 = nobody. */
   source: number;
   slamStun: number;
   slamDamage: number;
   /** A throw over a body (OnHit.knockback.over): the unit it is thrown over, which neither stops it nor is pushed by it. */
   through?: number;
+  /**
+   * A pull that slams into its puller's companion (OnHit.pull.slamsIntoCompanion): that companion's unit id. Dragged
+   * into it while it lies as cover, the body is slammed there.
+   */
+  anchor?: number;
 }
 
 /** One status effect on a unit (see packages/content/src/statuses.ts and status.ts). */
@@ -261,6 +270,8 @@ export interface ChampionUnit extends UnitBase {
   retaliate: { pending: boolean; timer: number };
   /** A volley in progress (ProjectileAbility.burst): shots still to fire and the seconds until the next one. An action, not a status (ADR 0009). */
   burst: { slot: AbilitySlot; left: number; timer: number } | null;
+  /** Holding a catch overhead (HeaveAbility): the unit carried (its `forced` is a `carry`) and the seconds until it is thrown. */
+  heave: { slot: AbilitySlot; target: number; time: number } | null;
   /**
    * Rounds left in the drum of the basic attack (ProjectileAbility.magazine; 0 for a champion without one), and the
    * seconds since the last shot (the drum is topped up after the magazine's `idle`). Empty, the champion is under
@@ -908,6 +919,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     roll: null,
     retaliate: { pending: false, timer: 0 },
     burst: null,
+    heave: null,
     ammo: magazineOf(u.champion)?.rounds ?? 0,
     ammoIdle: 0,
     zoneTick: 0,

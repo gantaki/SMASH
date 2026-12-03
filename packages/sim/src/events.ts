@@ -295,6 +295,10 @@ export type SimEvent =
    * An undo (RewindAbility) by `unit` took champion `target` back from (fromX, fromZ) to (toX, toZ); `health`: what it
    * got back (0 when it had no less then than now).
    */
-  | { t: "rewind"; unit: number; target: number; fromX: number; fromZ: number; toX: number; toZ: number; health: number; abilityId: string };
+  | { t: "rewind"; unit: number; target: number; fromX: number; fromZ: number; toX: number; toZ: number; health: number; abilityId: string }
+  /** A grab caught `target` and holds it overhead (HeaveAbility). */
+  | { t: "heaveGrab"; unit: number; target: number; abilityId: string }
+  /** The catch was thrown from (x, z) along (dx, dz). */
+  | { t: "heaveThrow"; unit: number; target: number; x: number; z: number; dx: number; dz: number; abilityId: string };
 
 export type SimEventType = SimEvent["t"];

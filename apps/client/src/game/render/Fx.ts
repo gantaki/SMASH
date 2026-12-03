@@ -243,6 +243,8 @@ export class Fx {
   /** Gate pairs held by companions, and creases waiting to fold over (Fold). */
   private readonly gates = new Map<number, GateView>();
   private readonly folds = new Map<number, AreaView>();
+  /** A catch held overhead (a grab): the path it will be thrown along. */
+  private readonly heaves = new Map<number, StripView>();
   private readonly flash = new THREE.PointLight(0xffa050, 0, 22, 1.6);
   private flashT = 0;
   private flashDur = 1;
@@ -601,8 +603,9 @@ export class Fx {
         group.add(line, end);
         onward = { line, end };
       }
-    } else if (a.kind === "cone" || a.kind === "gulp") {
+    } else if (a.kind === "cone" || a.kind === "gulp" || a.kind === "heave") {
       // (A Big Gulp takes whoever stands in its cone, as a blow would hit them.)
+      // (A grab reaches as a cone does: the sector its catch has to stand in.)
       const half = a.halfAngleDeg * DEG;
       const base = new THREE.Mesh(sector(half), basic(team, 0.22));
       base.scale.setScalar(a.range);
@@ -1154,7 +1157,7 @@ export class Fx {
             if (a.kind === "projectile" && v.rays) for (const ray of v.rays) ray.scale.z = Math.max(0.01, a.range * k);
             else if (a.kind === "projectile" || a.kind === "encore") v.progress.scale.z = Math.max(0.01, a.range * k);
             else if (a.kind === "rewind") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
-            else if (a.kind === "cone" || a.kind === "gulp") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
+            else if (a.kind === "cone" || a.kind === "gulp" || a.kind === "heave") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
             else if (a.kind === "recoil") v.progress.scale.setScalar(Math.max(0.01, a.cone.range * k));
             else if (a.kind === "bristle") v.progress.scale.setScalar(Math.max(0.01, BRISTLE_ARC * k));
             else if (a.kind === "smash") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
@@ -1279,6 +1282,24 @@ export class Fx {
       v.fill?.scale.setScalar(Math.max(0.01, a.radius * (1 - u.melt.time / a.duration)));
     }
     this.prune(this.melts, seen);
+
+    // A catch held overhead: the path it will be thrown along, turning with the aim and filling as the hold runs out.
+    seen.clear();
+    for (const u of state.units) {
+      if (u.kind !== "champion" || u.dead || !u.heave) continue;
+      const a = abilityOf(u, u.heave.slot);
+      const kb = a?.kind === "heave" ? a.onHit.knockback : undefined;
+      if (a?.kind !== "heave" || !kb) continue;
+      seen.add(u.id);
+      let v = this.heaves.get(u.id);
+      if (!v) this.heaves.set(u.id, (v = this.makeStrip(u.team, a.color, u.radius * 2)));
+      const p = pos(u);
+      v.group.position.set(p.x, 0.04, p.z);
+      v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
+      v.stretch.scale.z = kb.distance;
+      v.fill.scale.z = Math.max(0.01, 1 - u.heave.time / a.hold);
+    }
+    this.prune(this.heaves, seen);
 
     // Charges drawn by a code effect (Cairn's Ram): the bow wave under the champion, the scrape behind.
     seen.clear();
@@ -1642,6 +1663,7 @@ export class Fx {
     this.prune(this.casts, none);
     this.prune(this.leaps, none);
     this.prune(this.channels, none);
+    this.prune(this.heaves, none);
     this.prune(this.braces, none);
     this.prune(this.melts, none);
     this.prune(this.bristles, none);

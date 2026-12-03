@@ -1,7 +1,7 @@
 // Projectiles, delayed ground effects and lingering hazard zones.
 
 import { COOLDOWN_SLOTS, getChampion, rules, type AbilitySlot, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type TetherSpec, type ZoneSpec } from "@smash/content";
-import { applyOnHit, damageObstacle, damageStructuresInArea, hittables, movable, pull, pushCrates, slamInPlace, targetPos } from "./combat.ts";
+import { applyOnHit, damageObstacle, damageStructuresInArea, hittables, movable, pull, pushCrates, slamInPlace, shoveOrb, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
@@ -131,6 +131,31 @@ function endProjectile(ctx: Ctx, index: number, reason: ProjectileEndReason): vo
   const p = ctx.state.projectiles[index]!;
   ctx.state.projectiles.splice(index, 1);
   ctx.events.push({ t: "projectileEnd", id: p.id, x: p.x, z: p.z, reason, heavy: !!p.visual.heavy, abilityId: p.abilityId, team: p.team });
+}
+
+/**
+ * A hook that throws over its caster (a hook with `knockback.over`: Keelhaul) cannot throw a crate or the orb over
+ * him: it hauls them past his side instead, to come to rest `over` meters behind him. The way to send a thing at
+ * (x, z), and how far it slides.
+ */
+function haulPast(owner: Unit, x: number, z: number, radius: number, over: number): { nx: number; nz: number; slide: number } {
+  const dx = owner.x - x;
+  const dz = owner.z - z;
+  const d = Math.hypot(dx, dz) || 1;
+  // A point beside him, clear of his body, on his right as the thing comes in.
+  const side = owner.radius + radius + rules.projectile.hookCrateStop;
+  const ex = owner.x + (dz / d) * side - x;
+  const ez = owner.z - (dx / d) * side - z;
+  const ed = Math.hypot(ex, ez) || 1;
+  return { nx: ex / ed, nz: ez / ed, slide: ed + over };
+}
+
+/**
+ * A hook that would drag its caster to its companion finds him standing at it already (CompanionInteraction
+ * `pullCaster` with `passesWhenThere`): there is nowhere to drag him, and the hook flies on over it.
+ */
+export function casterIsThere(owner: Unit, pet: Unit, inter: CompanionInteraction): boolean {
+  return inter.kind === "pullCaster" && !!inter.passesWhenThere && Math.hypot(owner.x - pet.x, owner.z - pet.z) <= inter.stopDistance + rules.projectile.companionTouchPad;
 }
 
 /** What a champion's companion is commanded to do. */
@@ -322,7 +347,7 @@ export function updateProjectiles(ctx: Ctx): void {
           endProjectile(ctx, i, "hit");
           continue;
         }
-      } else if (pet && !pet.dead && !flyOn && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
+      } else if (pet && !pet.dead && !flyOn && !casterIsThere(owner, pet, inter) && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
         ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
         if (inter.kind === "split") {
           const base = Math.atan2(p.vx, p.vz);
@@ -371,7 +396,14 @@ export function updateProjectiles(ctx: Ctx): void {
       // (A shot only allies catch is stopped by what is solid, and does nothing to it.)
       if (!p.encore) damageObstacle(ctx, o, damageNow(p));
       if (o.kind === "crate" && o.alive && !p.encore) {
-        if (p.hook && owner) {
+        if (p.hook && owner && p.onHit.knockback?.over !== undefined) {
+          // A hook that throws over its caster hauls the crate past his side, to rest behind him.
+          const haul = haulPast(owner, o.x, o.z, o.radius, p.onHit.knockback.over);
+          const friction = rules.obstacles.crateFriction * surfaceAt(state, o.x, o.z).crateFriction;
+          const v = Math.sqrt(2 * friction * haul.slide);
+          o.vx = haul.nx * v;
+          o.vz = haul.nz * v;
+        } else if (p.hook && owner) {
           // Yank the crate so that friction stops it just in front of the caster.
           const dx = owner.x - o.x;
           const dz = owner.z - o.z;
@@ -451,9 +483,15 @@ export function updateProjectiles(ctx: Ctx): void {
           onHit = rest;
         } else for (const q of state.projectiles) if (q.shove === p.shove) q.shoved.push(key);
       }
-      const landed = applyOnHit(ctx, t, onHit, credit ?? owner ?? null, origin.x, origin.z, { noBarbs, shot: true });
+      // A hook that throws over its caster hauls the orb past his side (as it does a crate): only a body is thrown.
+      const over = p.hook && owner && t === "orb" ? p.onHit.knockback?.over : undefined;
+      const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, credit ?? owner ?? null, origin.x, origin.z, { noBarbs, shot: true });
       if (landed && p.onHit.barbs && p.salvo >= 0 && !noBarbs) {
         for (const q of state.projectiles) if (q.salvo === p.salvo) q.barbed.push(key);
+      }
+      if (landed && over !== undefined && owner) {
+        const haul = haulPast(owner, pos.x, pos.z, pos.radius, over);
+        shoveOrb(ctx, haul.nx, haul.nz, haul.slide, credit ?? owner);
       }
       // The rest of its volley flies through whoever this one hit.
       if (p.volley >= 0) for (const q of state.projectiles) if (q.volley === p.volley && q !== p) q.hits.push(key);

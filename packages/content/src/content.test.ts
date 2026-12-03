@@ -93,6 +93,9 @@ const onHits = (a: Ability): OnHit[] => {
     case "slowDome":
       // What the dome leaves on the enemies inside it: a touch, no damage.
       return [{ damage: 0, status: a.status }];
+    case "heave":
+      // What the throw lands when the catch leaves his hands.
+      return [a.onHit];
     default:
       return [];
   }
@@ -143,7 +146,10 @@ describe("champion content", () => {
         const maw = q!.kind === "maw";
         // Sinking out of reach for a moment, untouchable, defends as a brace does (Wick's Melt).
         const melt = q!.kind === "melt";
-        expect(q!.kind === "fakeOut" || repulse || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge || gust || maw || melt, q!.id).toBe(true);
+        // A buff that guards (a share off every hit for a moment) defends too, as long as it is only that: it stops no
+        // shove and no control, so the answer to it is to move him (Haul's Blubber).
+        const guards = q!.kind === "buff" && q!.status.some((s) => s.id === "guard");
+        expect(q!.kind === "fakeOut" || guards || repulse || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge || gust || maw || melt, q!.id).toBe(true);
         expect(c.abilities.companion!.kind).toBe("companionCommand");
       });
 

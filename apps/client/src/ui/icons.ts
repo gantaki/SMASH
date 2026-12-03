@@ -173,6 +173,21 @@ export const ABILITY_ICONS: Record<string, string> = {
   tuningFork: '<path d="M9 3v8a3 3 0 0 0 6 0V3"/><path d="M12 14v7"/><path d="M9 21h6"/>',
   // Back to the start: an arrow turning back round a clock's hands.
   daCapo: '<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M6 2v5h5"/><path d="M12 8v4l-3 2"/>',
+  // Haul
+  // A pole with an iron hook at its end.
+  gaff: '<path d="M4 20 15 9"/><path d="M15 9c2-4 7-2 6 2-.5 2-2 3-4 3"/>',
+  // A barbed head on its shaft, the line trailing from its butt.
+  harpoon: '<path d="M5 19 18 6"/><path d="M12 6h6v6"/><path d="M14 10l-4-1M14 10l1 4"/><path d="M5 19c-2-1-2-4 0-4s2 3 4 2"/>',
+  // A round belly sliding on the floor, lines of speed behind it.
+  bellyslide: '<path d="M7 16c0-5 3-8 8-8 4 0 6 3 6 5.5 0 1.5-1 2.5-3 2.5z"/><path d="M2 20h17M1 12h4M2 16h3"/>',
+  // A round body, banded: a hide too thick to cut.
+  blubber: '<circle cx="12" cy="13" r="8"/><path d="M6 10c3.5 2 8.5 2 12 0M7 16c3 1.8 7 1.8 10 0"/>',
+  // A coil of line.
+  tangle: '<path d="M4 12c0-4 4-6 8-6s8 2 8 6-4 6-8 6-6-2-6-5 3-4 6-4 4 1.5 4 3-2 3-4 3"/>',
+  // An anchor: ring, stock, shank and arms.
+  anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v13"/><path d="M8 11h8"/><path d="M4 14c0 4 4 6 8 6s8-2 8-6"/><path d="M4 14l-1 3M20 14l1 3"/>',
+  // A body held up on two arms, and the way it is about to go.
+  heave: '<path d="M4 7h13"/><path d="M8 13 6 7M16 13l2-6"/><circle cx="12" cy="13.5" r="2.5"/><path d="M12 16v6"/><path d="M19 4l3 3-3 3"/>',
 };
 
 export const CHAMPION_EMBLEMS: Record<string, string> = {
@@ -208,6 +223,9 @@ export const CHAMPION_EMBLEMS: Record<string, string> = {
   // Two beamed notes with a cricket's antennae.
   trill:
     '<circle cx="16" cy="35" r="5"/><circle cx="33" cy="31" r="5"/><path d="M21 35V15l17-4v20"/><path d="M21 21l17-4"/><path d="M21 15C18 8 12 6 7 8M38 11c1-4 4-6 8-5"/>',
+  // A walrus from the front: the round head, the whiskered muzzle and the two tusks.
+  haul:
+    '<path d="M9 21c0-8 6-13 15-13s15 5 15 13c0 5-3 9-8 10H17c-5-1-8-5-8-10z"/><circle cx="18" cy="18" r="1.6"/><circle cx="30" cy="18" r="1.6"/><path d="M16 25c2 3 6 3 8 0 2 3 6 3 8 0"/><path d="M19 31l-1 11M29 31l1 11"/>',
 };
 
 /** Key shown for each ability slot. The bindings themselves are `KEY_SLOTS` in game/Game.ts: change both together. */
