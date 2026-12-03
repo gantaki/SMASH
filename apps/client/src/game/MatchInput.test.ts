@@ -34,3 +34,16 @@ it("releases a charge on blur or on a chorded release, without a second cast", (
   input.clear();
   expect(input.read(aim)).toEqual({ ...emptyInput(), aim });
 });
+
+it("walks the way the screen shows when the view is turned for team 1: W toward the top, which is +z", () => {
+  const input = new MatchInput();
+  input.keyDown("KeyW", false);
+  input.keyDown("KeyD", false);
+  const plain = input.read(aim).move;
+  const turned = input.read(aim, true).move;
+  expect(plain.x).toBeGreaterThan(0);
+  expect(plain.z).toBeLessThan(0);
+  expect(turned).toEqual({ x: -plain.x, z: -plain.z });
+  input.keyUp("KeyD");
+  expect(Object.is(input.read(aim, true).move.x, 0)).toBe(true);
+});

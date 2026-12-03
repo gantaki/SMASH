@@ -558,7 +558,7 @@ export class Game {
     if (aim && this.opts.mode !== "demo" && !this.killcam) this.aim = aim;
 
     // Key presses are edges: they go into the first tick of the frame only.
-    const input = ticks > 0 && this.opts.mode !== "demo" ? this.controls.read(this.aim) : null;
+    const input = ticks > 0 && this.opts.mode !== "demo" ? this.controls.read(this.aim, this.view.turned) : null;
     for (let i = 0; i < ticks; i++) {
       const cam = this.killcam;
       if (cam?.replaying) {

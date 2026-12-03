@@ -57,6 +57,7 @@ import { GpuTimer } from "./post/GpuTimer.ts";
 import { PerfMeter } from "./post/PerfMeter.ts";
 import { WADE_KNEE } from "./Water.ts";
 import { World } from "./World.ts";
+import { turnedView } from "./turnedView.ts";
 import { ZOOM_CAM, keptLookPoint, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
 import { bigHitShake, CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
 import { denialIcon, denialText } from "./denial.ts";
@@ -199,6 +200,8 @@ export class GameView {
   private readonly unsubscribe: () => void;
   /** Where the point the camera looks at may go, on an arena whose look keeps the camera to it (`cameraKeep`). */
   private readonly cameraKeep: { x: number; z0: number; z1: number } | null;
+  /** Team 1 sees the arena turned half round, its own side at the bottom (turnedView.ts). */
+  readonly turned: boolean;
   /** How deep each unit is drawn in the water it stands in right now (a canal's `depth`), eased so it steps down a bank. */
   private readonly wading = new Map<number, number>();
   /** Latest state seen, for ragdoll collisions against obstacles. */
@@ -242,6 +245,7 @@ export class GameView {
     const look = lookOf(state);
     const shape = arenaShape(state);
     const keep = look.cameraKeep;
+    this.turned = turnedView(viewerTeam, look);
     this.cameraKeep = keep && shape.kind === "rect" ? { x: Math.max(0, shape.halfWidth - keep.side), z0: Math.min(0, -(shape.halfDepth - keep.far)), z1: Math.max(0, shape.halfDepth - keep.near) } : null;
     const air = look.ambience;
     scene.background = new THREE.Color(air.background);
@@ -809,7 +813,9 @@ export class GameView {
       // A status sways, carries or jolts the whole view (screenLooks.ts), the way the kick does.
       const ox = kx + scr.dx;
       const oz = kz + scr.dz;
-      this.camera.position.set(this.camTarget.x + sx + ox, cam.lookY + cam.dy, this.camTarget.z + cam.dz + sz + oz);
+      // Turned for team 1 (turnedView.ts): the camera stands on the other side of the point it looks at.
+      const back = this.turned ? -cam.dz : cam.dz;
+      this.camera.position.set(this.camTarget.x + sx + ox, cam.lookY + cam.dy, this.camTarget.z + back + sz + oz);
       this.camera.lookAt(this.camTarget.x + sx * 0.5 + ox, cam.lookY, this.camTarget.z + sz * 0.5 + oz);
       if (scr.roll) this.camera.rotateZ(scr.roll);
       zoomBy = scr.zoom;
@@ -1026,7 +1032,9 @@ export class GameView {
   /** How loud and where in the stereo field a sound at (x, z) is: quieter with distance from the camera's target, panned by its side. */
   private placeSound(x: number, z: number): Required<Pick<PlayOptions, "volume" | "pan">> {
     const d = Math.hypot(x - this.camTarget.x, z - this.camTarget.z);
-    return { volume: clamp(1.1 - d / 34, 0.35, 1), pan: clamp((x - this.camTarget.x) / 16, -0.8, 0.8) };
+    // Left and right as the screen shows them: mirrored for a turned view.
+    const side = (x - this.camTarget.x) * (this.turned ? -1 : 1);
+    return { volume: clamp(1.1 - d / 34, 0.35, 1), pan: clamp(side / 16, -0.8, 0.8) };
   }
 
   /** The training range's panel: changes how the camera answers the fight, from now on. */
