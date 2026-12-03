@@ -32,7 +32,7 @@ from mathutils.geometry import intersect_point_line
 CONFIGS = {
     "quill": {
         "height": 2.3,
-        "texture": 2048,
+        "texture": 1024,
         # The tail Tripo gave him (a beaver's paddle, a rod at hip height straight back): every face whose corners
         # are all behind the hips by more than `behind`, within `half_width` of the middle and `band` of the hips'
         # height. Meters at the final size.
