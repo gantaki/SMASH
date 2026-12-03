@@ -3,13 +3,13 @@
 // (UnitBase.inside: off the field, tied to the holder), and how a thing comes out (spat, dropped, coughed up).
 
 import { getChampion, rules, type Ability, type AbilitySlot, type CompanionCommand, type MouthSpec } from "@smash/content";
-import { applyOnHit, cancelCast, hurt, movable } from "./combat.ts";
+import { applyOnHit, cancelCast, dropCarried, endMovement, hurt, movable } from "./combat.ts";
 import { rideOn } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import type { MouthKind, ProjectileEndReason } from "./events.ts";
 import { obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { angleDiff } from "./math.ts";
-import { spawnProjectile, stolenBy } from "./projectiles.ts";
+import { domePace, spawnProjectile, stolenBy } from "./projectiles.ts";
 import { abilityOf, championById, champions, companionOf, onField, unitById, type ChampionUnit, type CompanionUnit, type Projectile, type Unit } from "./state.ts";
 import { applyStatus, applyStatuses, blocked, clearStatuses, endRoll, removeStatus } from "./status.ts";
 
@@ -99,6 +99,9 @@ export function mouthPress(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): boolea
 // ---------- going in ----------
 
 function fill(ctx: Ctx, u: ChampionUnit, content: NonNullable<ChampionUnit["mouth"]>["content"], time: number, target: number, x: number, z: number): void {
+  // A basic attack being wound up would fire as a Spit Out (the button's ability is read again when it fires): it is
+  // dropped, and the spit gets its own wind-up from the next press.
+  if (u.cast?.slot === "primary") cancelCast(ctx, u, "cancelled");
   u.mouth = { content, time, total: time };
   ctx.events.push({ t: "swallow", unit: u.id, what: content.kind, target, x, z });
 }
@@ -113,15 +116,14 @@ function takeIn(ctx: Ctx, holder: ChampionUnit, t: ChampionUnit): void {
     t.channel = null;
     ctx.events.push({ t: "channelEnd", unit: t.id });
   }
-  endRoll(ctx, t);
-  t.forced = null;
-  t.leap = null;
-  t.dash = null;
-  t.scurry = null;
+  // What it was in the middle of, the other kits' actions included, is over: nothing runs on while it is inside.
+  endMovement(ctx, t);
+  dropCarried(ctx, t);
   t.brace = null;
   t.burst = null;
+  t.melt = null;
+  t.fakeOut = null;
   t.buffer = [];
-  t.mvx = t.mvz = 0;
   t.inside = holder.id;
   t.x = holder.x;
   t.z = holder.z;
@@ -198,7 +200,7 @@ function tongueCatch(ctx: Ctx, p: Projectile): boolean {
     return true;
   }
   // The last step of its flight: the tip is at the aim point. The allied champion nearest it, if one is close enough.
-  if (p.dist + p.speed * ctx.dt <= p.range) return false;
+  if (p.dist + p.speed * ctx.dt * domePace(state, p) <= p.range) return false;
   let best: ChampionUnit | null = null;
   let bestD = p.tongue.allyRadius;
   for (const t of champions(state)) {

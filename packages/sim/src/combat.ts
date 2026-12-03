@@ -7,7 +7,7 @@ import { obstacleDistance, obstaclePenetration, reach, resolveSolid } from "./ge
 import { surfaceAt } from "./surfaces.ts";
 import { nearestRepeater, popDouble, riderOf, sicCompanion, spillCompanion } from "./companions.ts";
 import { mawTurns, mouthHurt, mouthOnDeath } from "./mouth.ts";
-import { vault } from "./perch.ts";
+import { leavePerch, vault } from "./perch.ts";
 import { shoveOutcome } from "./preview.ts";
 import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type StatusState, type Unit } from "./state.ts";
 import {
@@ -84,6 +84,24 @@ export const controllable = (u: Unit): boolean => !u.dead && u.inside < 0 && !is
  */
 export const movable = (u: Unit): boolean =>
   controllable(u) && !hasStatus(u, "hover") && !isEffigy(u) && !hasStatus(u, "perch") && u.forced?.kind !== "carry";
+
+/**
+ * Whatever is carrying a champion ends, with no landing and no payoff: a shove or a drag, a leap, a charge, a scurry,
+ * a roll, its own line reeling it in, a perch, a ricochet. For what puts it somewhere else all at once (swallowed,
+ * rewound): it must not arrive there still in the middle of going somewhere.
+ */
+export function endMovement(ctx: Ctx, u: ChampionUnit): void {
+  endRoll(ctx, u);
+  u.forced = null;
+  u.leap = null;
+  u.dash = null;
+  u.scurry = null;
+  u.reel = null;
+  u.recast = null;
+  u.ricochet = null;
+  leavePerch(ctx, u);
+  u.mvx = u.mvz = 0;
+}
 
 export function cancelCast(ctx: Ctx, u: Unit, reason: "cancelled" | "interrupted" = "interrupted"): void {
   if (u.kind !== "champion" || !u.cast) return;
@@ -202,14 +220,6 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     return false;
   }
 
-  // A rider on it (the `ride` command) takes the damage in its host's place: the blow has landed (what it carries
-  // still reaches the host), the health it takes is the rider's.
-  const rider = riderOf(state, target);
-  if (rider) {
-    hurt(ctx, rider, damage, source, { ...opts, exact: true, inside: true });
-    return true;
-  }
-
   // An open maw swallows a direct blow from in front that is not a shot (shots: mouth.ts mawCatch).
   if (!dot && !opts.ground && !opts.shot && source && source.team !== target.team && mawTurns(ctx, target, source, opts.from)) return false;
 
@@ -221,6 +231,15 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
 
   // A hit in a bristling back is answered with a volley (units.ts fires it, on the stance's own clock).
   if (source && source.team !== target.team && inBristleArc(target, opts)) target.retaliate.pending = true;
+
+  // A rider on it (the `ride` command) takes the damage in its host's place: the blow has landed (what it carries
+  // still reaches the host), the health it takes is the rider's.
+  // After the stances: a parry, an open maw or a fake-out of the host's turns the blow before the rider is asked.
+  const rider = riderOf(state, target);
+  if (rider) {
+    hurt(ctx, rider, damage, source, { ...opts, exact: true, inside: true });
+    return true;
+  }
 
   let absorbed = 0;
   // A bubble closed on it takes the damage first, and bursts when it has taken its fill: the hold ends there.

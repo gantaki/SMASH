@@ -109,7 +109,8 @@ function reel(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, x: number, z: number
 /** The pull of its line is over: the champion perches on what the line stuck to, or lands beside what it hit. */
 function arrive(ctx: Ctx, u: ChampionUnit): void {
   const r = u.reel!;
-  if (u.forced?.kind === "pull") return;
+  // Still on its own line (the reel's pull has no source). Another pull (an enemy's hook) took him off it: below.
+  if (u.forced?.kind === "pull" && u.forced.source < 0) return;
   u.reel = null;
   // A shove took it off its line on the way.
   if (u.forced || u.dead) return;

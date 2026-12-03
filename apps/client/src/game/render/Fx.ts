@@ -255,6 +255,13 @@ export class Fx {
     private readonly viewerTeam: 0 | 1,
   ) {
     this.kit = new Kit(particles);
+    // A hook's chain (and the thread of a line that reels its caster in) is made when its shot is. One that is hidden
+    // from the start has its program compiled by the scene's warm-up (vfx/warm.ts warmHidden), not in the middle of
+    // a fight (docs/PERFORMANCE.md §1): the hook had no champion until Haul, Gulp and Latch, and nothing warmed it.
+    const warmChain = new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3)), chainMat);
+    warmChain.visible = false;
+    warmChain.frustumCulled = false;
+    this.group.add(warmChain);
     this.meteor = new Meteor(this.kit);
     this.firewall = new Firewall(this.kit);
     this.blinkTrail = new BlinkTrail(this.kit);

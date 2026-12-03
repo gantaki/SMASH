@@ -11,7 +11,7 @@ import { companionDef, detonateCompanion, feedCompanion, kickCompanion, ringComp
 import { mouthProjectile } from "./mouth.ts";
 import { anchorOf, reelToTarget, stickLine } from "./perch.ts";
 import { applyStatuses, displacementFactor } from "./status.ts";
-import { companionOf, creditOf, isAirborne, isFurrow, offGround, unitById, type ChampionUnit, type Firewall, type GravityWell, type MatchState, type Projectile, type Unit } from "./state.ts";
+import { companionOf, creditOf, isAirborne, isFurrow, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type MatchState, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -186,7 +186,7 @@ function kindle(ctx: Ctx, p: Projectile, announce = true): void {
 }
 
 /** The share of its speed a projectile flies at where it is: less inside a dome of the other team (the slowest counts). */
-function domePace(state: MatchState, p: Projectile): number {
+export function domePace(state: MatchState, p: Projectile): number {
   let pace = 1;
   for (const d of state.domes) if (d.team !== p.team && Math.hypot(p.x - d.x, p.z - d.z) < d.radius) pace = Math.min(pace, d.shotSpeed);
   return pace;
@@ -454,7 +454,7 @@ export function updateProjectiles(ctx: Ctx): void {
     if (p.encore) {
       const thrower = owner?.kind === "champion" ? owner : null;
       const catcher = state.units.find(
-        (a): a is ChampionUnit => a.kind === "champion" && a.team === p.team && !a.dead && a.id !== p.owner && Math.hypot(p.x - a.x, p.z - a.z) < p.radius + a.radius,
+        (a): a is ChampionUnit => a.kind === "champion" && a.team === p.team && onField(a) && a.id !== p.owner && Math.hypot(p.x - a.x, p.z - a.z) < p.radius + a.radius,
       );
       if (catcher) {
         giveBack(ctx, p, thrower, catcher, catcher.x, catcher.z);
@@ -477,15 +477,16 @@ export function updateProjectiles(ctx: Ctx): void {
       const noBarbs = p.barbed.includes(key);
       let onHit = p.pierced > 0 ? { ...p.onHit, damage: damageNow(p) } : p.onHit;
       // Of the shots of one press (a champion's and its doubles'), the first to arrive shoves; the rest only hit.
-      if (p.shove >= 0 && onHit.knockback) {
-        if (p.shoved.includes(key)) {
-          const { knockback: _spent, ...rest } = onHit;
-          onHit = rest;
-        } else for (const q of state.projectiles) if (q.shove === p.shove) q.shoved.push(key);
+      // (Marked once the blow has landed: a shot that a parry turned shoved nobody, and leaves the shove to the next.)
+      const shoves = p.shove >= 0 && !!onHit.knockback && !p.shoved.includes(key);
+      if (p.shove >= 0 && onHit.knockback && !shoves) {
+        const { knockback: _spent, ...rest } = onHit;
+        onHit = rest;
       }
       // A hook that throws over its caster hauls the orb past his side (as it does a crate): only a body is thrown.
       const over = p.hook && owner && t === "orb" ? p.onHit.knockback?.over : undefined;
       const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, credit ?? owner ?? null, origin.x, origin.z, { noBarbs, shot: true });
+      if (landed && shoves) for (const q of state.projectiles) if (q.shove === p.shove) q.shoved.push(key);
       if (landed && p.onHit.barbs && p.salvo >= 0 && !noBarbs) {
         for (const q of state.projectiles) if (q.salvo === p.salvo) q.barbed.push(key);
       }

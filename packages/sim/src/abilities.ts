@@ -21,6 +21,7 @@ import {
   carry,
   damageObstacle,
   damageStructuresInArea,
+  endMovement,
   hittables,
   movable,
   pushCrates,
@@ -37,7 +38,7 @@ import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, recastOpen } from "./perch.ts";
 import { startRicochet } from "./ricochet.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
-import { abilityOf, champions, chargeShareOf, companionOf, enemiesOf, kitAbility, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
+import { abilityOf, champions, chargeShareOf, companionOf, enemiesOf, kitAbility, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
 import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, hasStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
 import { visibleTo } from "./vision.ts";
 import { gateOf } from "./surfaces.ts";
@@ -945,7 +946,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   rewind(ctx, u, a) {
     // Read before anybody moves: who is near her is decided by where they stand now.
     const near = ctx.state.units.filter(
-      (t): t is ChampionUnit => t.kind === "champion" && t.team === u.team && !t.dead && (t === u || Math.hypot(t.x - u.x, t.z - u.z) < a.radius + t.radius * rules.areaBodyFactor),
+      (t): t is ChampionUnit => t.kind === "champion" && t.team === u.team && onField(t) && (t === u || Math.hypot(t.x - u.x, t.z - u.z) < a.radius + t.radius * rules.areaBodyFactor),
     );
     for (const t of near) {
       const fromX = t.x;
@@ -956,12 +957,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       if (then) {
         // Whatever was carrying it (a shove, a leap, a charge) ends: it stands where it stood then, or beside what
         // stands there now.
-        t.forced = null;
-        t.leap = null;
-        t.dash = null;
-        t.scurry = null;
-        endRoll(ctx, t);
-        t.mvx = t.mvz = 0;
+        endMovement(ctx, t);
         const p = resolveSolid(ctx.state, then.x, then.z, t.radius);
         t.x = p.x;
         t.z = p.z;
