@@ -151,7 +151,26 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
   Latch B, Haul A), drawn with Lune's portrait as the style reference (and Hush's as a second one for the creatures) and
   the design written out in full; a first Gulp A raised one finger and read as a rude gesture ("with all four fingers
   spread wide open, palm to the viewer" fixed it). Each tile was drawn from its own portrait by the tile prompt, with
-  the background of `docs/ART_STYLE.md` §3 named as hex. No ability icons yet: their buttons show the line icons.
+  the background of `docs/ART_STYLE.md` §3 named as hex.
+- Their fifty icons (seven a kit, and Gulp's Spit Out) were drawn in one pass with the prompts above, each with two
+  references: the style guide of its tier (Lune's `shard` for a plain icon, Hush's `lanternMoth` for a companion,
+  Pyra's `meteor` for an ultimate) and its own champion's portrait, "only for the look and colours of their gear; do
+  not draw the character unless the subject says so". Colour lines: Gulp "cobalt blue, pale cream and nickel grey …
+  Background: flat deep cobalt blue (#17307a)"; Trill "royal violet, ivory cream and rose gold … (#3b1a6e)"; Wick
+  "tallow ivory, oxblood wine and dark tin grey … (#3d3420)"; Feint "black, white and chrome silver … (#2a2a31)"; Fold
+  "peach-salmon paper, cream paper and charcoal ink grey. Everything is folded paper: flat facets and sharp creases …
+  (#5a2a22)"; Latch "tawny sand, bone white and soot black … (#4a3a1c)"; Haul "slate blue-grey, ivory and rusted iron
+  brown … (#24384a)". What had to be said twice:
+  - **A companion's bright background.** With the plain icons' head ("do not include its … background") all seven
+    companions came out on their champion's dark colour. A head of their own fixed it: "match … above all its BACKGROUND
+    TREATMENT: one flat, bright, light colour edge to edge", then the colour as hex and "It is NOT dark, NOT navy, NOT
+    brown, NOT charcoal". Trill's Fork needed the colour in its subject line as well.
+  - **Sunburst rays that are not Grakk's.** "Ivory and pale tallow yellow" and "sand yellow" both came out as his bright
+    yellow; "pale ivory (#f5ecd2) and dusky rose (#d98a9a); no yellow at all" (Wick) and "tawny sand (#e0bd7c) and pale
+    bone white; no bright yellow" (Latch) did not.
+  - Wick's Jinx was asked for as two crossed pins tied with thread and came out as a pair of shears tied shut, which
+    says the button better and was kept. A companion that is a thing (the Fork, the Anchor, the Snuffer) was given a
+    small face by the companion prompt ("looking at the viewer where it has a face"), like Tally's Ticker.
 
 A motion ability names its single trail in the subject and marks it "(asked for)": "ONE clean crescent swing arc
 behind the blade (asked for)". Without that the model either drops the trail or adds three. Grakk's Axe Throw

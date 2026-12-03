@@ -101,7 +101,7 @@ the tier must be readable before the picture is.
 | Tier | Slots | Background | Colour | Shape in the UI |
 |---|---|---|---|---|
 | **Plain** | LMB, RMB, Space, Q | The palette's dark flat background, empty | Three colours plus ink | Square |
-| **Companion** | E | One flat **bright** colour, empty (Pyra: violet; Grakk: gold-yellow; Cairn: spring green; Lune: periwinkle blue; Gochu: coral-rose; Quill: tawny ochre; Tally: canvas cream; Hush: bright foxfire lime) | Full colour, four or five | **Round** |
+| **Companion** | E | One flat **bright** colour, empty (Pyra: violet; Grakk: gold-yellow; Cairn: spring green; Lune: periwinkle blue; Gochu: coral-rose; Quill: tawny ochre; Tally: canvas cream; Hush: bright foxfire lime; Gulp: azure blue; Trill: peach; Wick: dusky rose; Feint: silver-white; Fold: light peach; Latch: warm sand; Haul: sea-slate blue) | Full colour, four or five | **Round** |
 | **Ultimate** | R | **Bright sunburst** of wide inked rays in the palette's hot colours | Full colour plus a white-hot highlight | **Bigger square in a gold frame** |
 
 Rules for every tier:

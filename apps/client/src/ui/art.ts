@@ -17,9 +17,18 @@ const ABILITY_ICON_IDS = [
   // Bash), the cracked slab (Fault Line), the claw (Pinch Toss), the ring of fire (Firewall), the lifting hand (Adrift),
   // the wave (Repulse).
   ...["bash", "shatter", "spicycrab", "ring", "lift", "surge"],
+  // The seven drafts of December 2026, a kit a row: LMB, RMB, Space, Q, E, the companion, the ultimate. Gulp has an
+  // eighth: Spit Out, what his LMB is while his mouth is full.
+  ...["spitball", "tongue", "bellyflop", "openwide", "bog", "tadpole", "biggulp", "spitout"],
+  ...["note", "encore", "flutter", "allegro", "fermata", "tuningFork", "daCapo"],
+  ...["drip", "hexCandle", "smoke", "melt", "jinx", "snuffer", "effigy"],
+  ...["quickFeather", "pincer", "switch", "fakeOut", "lure", "double", "mirrors"],
+  ...["paperDart", "crease", "slip", "pleat", "paperFrog", "crane", "foldOver"],
+  ...["fang", "dragline", "pounce", "backflip", "snag", "kite", "ricochet"],
+  ...["gaff", "harpoon", "bellyslide", "blubber", "tangle", "anchor", "heave"],
 ] as const;
 // The seven drafts of December 2026 have a portrait and a tile (the owner's pick of two concepts each,
-// art-source/characters/<id>/); their ability icons are still the line icons of icons.ts.
+// art-source/characters/<id>/) and drawn ability icons (above).
 const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu", "quill", "tally", "hush", "gulp", "trill", "wick", "feint", "fold", "latch", "haul"] as const;
 
 const index = (dir: string, ids: readonly string[]): Record<string, string> => Object.fromEntries(ids.map((id) => [id, `/art/${dir}/${id}.webp`]));
