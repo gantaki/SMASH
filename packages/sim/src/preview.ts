@@ -5,7 +5,7 @@ import { arena } from "@smash/content";
 import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import type { MatchState, Unit } from "./state.ts";
-import { portalsOf, surfaceAt } from "./surfaces.ts";
+import { openPortals, surfaceAt } from "./surfaces.ts";
 import { displacementFactor } from "./status.ts";
 
 /** The path of a shove is walked in steps this long (numerical: well under a body's radius). */
@@ -30,7 +30,8 @@ export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number,
   const total = Math.min(carried ? distance : distance * state.tuning.knockback * displacementFactor(t) * surfaceAt(state, t.x, t.z).knockback, limit);
   let x = t.x;
   let z = t.z;
-  const portals = portalsOf(state);
+  // The layout's own portals, and the gate pairs held open right now (MatchState.gates).
+  const portals = openPortals(state);
   let inPortal = t.inPortal;
   for (let done = 0; done < total - 1e-9; ) {
     const step = Math.min(STEP, total - done);

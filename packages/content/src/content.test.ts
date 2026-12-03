@@ -66,6 +66,9 @@ const onHits = (a: Ability): OnHit[] => {
       return [a.onTick];
     case "faultLine":
       return [a.onHit];
+    // A fold that mirrors: what it lands on whoever it moves.
+    case "foldOver":
+      return [a.onHit];
     default:
       return [];
   }
@@ -115,7 +118,7 @@ describe("champion content", () => {
 
       it("puts control on E: it holds, moves or shuts down the enemy, announced (ADR 0021, GAME_DESIGN §3)", () => {
         const e = c.abilities.e!;
-        const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken"]);
+        const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken", "frog"]);
         const controls = (h: OnHit) => !!h.knockback || !!h.pull || !!h.status?.some((x) => CONTROL.has(x.id));
         // (A stripe that burns and slows whoever crosses it is control of where the enemy can go: Pyra's Firewall.)
         expect(onHits(e).some(controls), e.id).toBe(true);
@@ -322,6 +325,8 @@ describe("champion content", () => {
           const cast = a.castTime ?? 0;
           if (a.kind === "projectile") expect(cast + a.range / 2 / a.speed, a.id).toBeGreaterThan(REACTION);
           if (a.kind === "groundAoe") expect(cast + a.delay, a.id).toBeGreaterThan(REACTION * 2);
+          // A fold is walked out of like a delayed circle, and its far side is as deep as a circle is wide.
+          if (a.kind === "foldOver") expect(cast + a.delay, a.id).toBeGreaterThan(REACTION * 2);
         }
       });
     });
@@ -533,6 +538,11 @@ describe("arena", () => {
       if (def.modifies) expect(def.amount, id).toBe("fraction");
       // What its time running out does, it does with its amount.
       if (def.onExpire === "damage") expect(def.amount, id).toBe("damage");
+      // What a set amount of damage ends counts that damage down in its amount; and it is not also ended by any damage.
+      if (def.breaksAfterDamage) {
+        expect(def.amount, id).toBe("damage");
+        expect(def.breaksOnDamage, id).toBeFalsy();
+      }
       // A status that walks its unit is for champions: a companion goes where its owner sends it.
       if (def.walks) expect(def.companions, id).toBeFalsy();
       // A friendly status never takes anything away from its own unit, except a stance (floating cannot cast).

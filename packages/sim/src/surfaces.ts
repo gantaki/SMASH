@@ -8,8 +8,9 @@ import { cancelCast, knock, movable } from "./combat.ts";
 import { applyStatus, hasStatus, removeStatus } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { floorTiles, tileAt, wallPenetration } from "./floor.ts";
-import { obstaclePenetration } from "./geometry.ts";
-import { isAirborne, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
+import { obstaclePenetration, resolveSolid } from "./geometry.ts";
+import type { Vec2 } from "./math.ts";
+import { championById, companionOf, isAirborne, type ChampionUnit, type Gate, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
 
 const DEG = Math.PI / 180;
 /** Bumpers kick a unit that comes this close to touching (numerical: the push-out keeps bodies exactly touching). */
@@ -183,6 +184,79 @@ export function updateBumpers(ctx: Ctx): void {
 
 type Traveller = Pick<Unit | Obstacle | Projectile, "x" | "z" | "inPortal">;
 
+/** Room kept between the two rings of a gate pair when one is laid next to the other (numerical: they never overlap). */
+const GATE_GAP = 0.2;
+
+/**
+ * Every pair that takes travellers now: the layout's own portals, and the gate pairs champions' companions hold open
+ * (MatchState.gates). The layout's come first, so a layout with no gate on it is walked exactly as before.
+ */
+export function openPortals(state: MatchState): readonly PortalDef[] {
+  const own = portalsOf(state);
+  return state.gates.some((g) => g.open) ? [...own, ...state.gates.filter((g) => g.open)] : own;
+}
+
+/**
+ * A companion with the `gate` command is sent to `target`: where its gate will lie, clear of everything solid by the
+ * ring's whole radius (the nearest free place) and of the pair's other ring. Sent for the first time, the pair's other
+ * ring is laid where its owner stands; sent again while out, only its own ring moves, and the pair is shut until it
+ * hangs over the new place. Returns where the companion is to fly.
+ */
+export function aimGate(ctx: Ctx, owner: ChampionUnit, target: Vec2, radius: number): Vec2 {
+  const { state } = ctx;
+  const old = state.gates.find((g) => g.owner === owner.id);
+  const b = old ? old.b : resolveSolid(state, owner.x, owner.z, radius);
+  let dx = target.x - b.x;
+  let dz = target.z - b.z;
+  let d = Math.hypot(dx, dz);
+  if (d < 1e-4) {
+    dx = Math.sin(owner.face);
+    dz = Math.cos(owner.face);
+    d = 1;
+  }
+  const apart = Math.max(d, radius * 2 + GATE_GAP);
+  const a = resolveSolid(state, b.x + (dx / d) * apart, b.z + (dz / d) * apart, radius);
+  if (old) {
+    if (old.open) ctx.events.push({ t: "gateClose", id: old.id, ax: old.a.x, az: old.a.z, bx: old.b.x, bz: old.b.z });
+    old.a = a;
+    old.open = false;
+  } else state.gates.push({ id: state.nextId++, owner: owner.id, team: owner.team, a, b, radius, open: false });
+  return a;
+}
+
+/**
+ * Gate pairs follow their companions: a pair opens when its companion hangs over its ring, is shut while it is on its
+ * way to another place, and is gone with it (killed, or its time up). What stands in a ring as the pair opens stays
+ * where it is: like anything else, it has to leave the ring before a gate takes it.
+ */
+function updateGates(ctx: Ctx): void {
+  const { state } = ctx;
+  for (let i = state.gates.length - 1; i >= 0; i--) {
+    const g = state.gates[i]!;
+    const owner = championById(state, g.owner);
+    const pet = owner ? companionOf(state, owner) : undefined;
+    if (!pet || pet.dead) {
+      state.gates.splice(i, 1);
+      ctx.events.push({ t: "gateClose", id: g.id, ax: g.a.x, az: g.a.z, bx: g.b.x, bz: g.b.z });
+      continue;
+    }
+    const hangs = pet.mode === "gate";
+    if (hangs && !g.open) {
+      g.open = true;
+      const inside = (e: Traveller) => {
+        if (portalEnd(g, e.x, e.z)) e.inPortal = true;
+      };
+      state.units.forEach(inside);
+      state.obstacles.forEach(inside);
+      state.projectiles.forEach(inside);
+      ctx.events.push({ t: "gateOpen", id: g.id, ax: g.a.x, az: g.a.z, bx: g.b.x, bz: g.b.z, radius: g.radius });
+    } else if (!hangs) g.open = false;
+  }
+}
+
+/** The gate pair `owner`'s companion holds, if it has one out. */
+export const gateOf = (state: MatchState, owner: number): Gate | undefined => state.gates.find((g) => g.owner === owner);
+
 /** Which end of a portal the point is in: 1 = a, 2 = b, 0 = neither. */
 function portalEnd(p: PortalDef, x: number, z: number): 0 | 1 | 2 {
   if (Math.hypot(x - p.a.x, z - p.a.z) < p.radius) return 1;
@@ -197,7 +271,7 @@ function portalEnd(p: PortalDef, x: number, z: number): 0 | 1 | 2 {
  */
 function travel(state: MatchState, e: Traveller, canEnter: boolean): { from: { x: number; z: number }; to: { x: number; z: number } } | null {
   let inside = false;
-  for (const p of portalsOf(state)) {
+  for (const p of openPortals(state)) {
     const end = portalEnd(p, e.x, e.z);
     if (!end) continue;
     inside = true;
@@ -216,7 +290,8 @@ function travel(state: MatchState, e: Traveller, canEnter: boolean): { from: { x
 /** Portals take units and crates through; jump pads throw champions. Runs after collisions. */
 export function updatePortalsAndPads(ctx: Ctx): void {
   const { state } = ctx;
-  if (portalsOf(state).length === 0 && padsOf(state).length === 0) return;
+  if (state.gates.length > 0) updateGates(ctx);
+  if (openPortals(state).length === 0 && padsOf(state).length === 0) return;
   for (const u of state.units) {
     if (u.dead) continue;
     const moved = travel(state, u, !isAirborne(state, u));
@@ -247,7 +322,7 @@ export function updatePortalsAndPads(ctx: Ctx): void {
 
 /** Projectiles go through portals too: a shot into one ring flies on out of the other. */
 export function portalProjectile(ctx: Ctx, p: Projectile): void {
-  if (portalsOf(ctx.state).length === 0) return;
+  if (openPortals(ctx.state).length === 0) return;
   const moved = travel(ctx.state, p, true);
   if (moved) ctx.events.push({ t: "portal", unit: -1, fromX: moved.from.x, fromZ: moved.from.z, toX: moved.to.x, toZ: moved.to.z });
 }

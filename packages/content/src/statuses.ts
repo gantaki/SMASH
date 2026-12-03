@@ -43,7 +43,9 @@ export type StatusId =
   | "hover"
   | "bristle"
   // ...and one that comes with a magazine (ProjectileAbility.magazine) instead of an ability kind
-  | "reload";
+  | "reload"
+  // control added with Fold (a first draft)
+  | "frog";
 
 /**
  * - control: crowd control. Ignored by an unstoppable unit (status `unstoppable`, a brace, an unstoppable channel).
@@ -131,6 +133,11 @@ export interface StatusDef {
   periodic?: "damage" | "heal";
   /** Any damage the unit takes ends it (a sleep). The hit that put it on has already landed, and does not. */
   breaksOnDamage?: boolean;
+  /**
+   * It ends once the unit has taken `amount` damage since it was put on (a polymorph): `amount` is what is left of
+   * that. A touch that deals nothing does not count, and the hit that put it on has already landed. Needs `amount: "damage"`.
+   */
+  breaksAfterDamage?: boolean;
   /** What happens when its time runs out, and only then (not when it is cleansed): `amount` damage, credited to its source. */
   onExpire?: "damage";
   /**
@@ -241,6 +248,11 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * cleanse, no immunity.
    */
   reload: { category: "stance", stacking: "replace", blocks: { basic: true }, mote: "body", label: "reload", color: "#c9a53c", rank: 3 },
+  /**
+   * A polymorph (Fold's Paper Frog): no abilities and no basic attack; it still walks. It ends once its bearer has
+   * taken `amount` damage since it was put on, or when its time is up. Champions only.
+   */
+  frog: { category: "control", stacking: "replace", amount: "damage", blocks: { abilities: true, basic: true }, interrupts: true, breaksAfterDamage: true, mote: "body", label: "frog", color: "#3fae5a", rank: 3 },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */
@@ -253,7 +265,8 @@ export interface StatusSpec {
   duration: number;
   /**
    * See StatusDef.amount: a fraction for slow, haste, guard and weaken, per second for burn and regen, health for a
-   * shield, a count for a mark, meters for a blind (how far it still sees), damage for a doom.
+   * shield, a count for a mark, meters for a blind (how far it still sees), damage for a doom (what it deals) and for
+   * a frog (what breaks it).
    */
   amount?: number;
   /** Wears off linearly from `amount` to nothing over the duration (slow, haste, guard). */

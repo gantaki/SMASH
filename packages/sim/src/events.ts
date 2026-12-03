@@ -193,6 +193,19 @@ export type SimEvent =
   /** A powder barrel was broken: its fuse burns (rules.barrel.fuse). */
   | { t: "barrelLit"; id: number; x: number; z: number }
   /** A powder barrel blew up. */
-  | { t: "explosion"; id: number; x: number; z: number; radius: number };
+  | { t: "explosion"; id: number; x: number; z: number; radius: number }
+  // ---------- Fold (a first draft) ----------
+  /** A gate pair opened (the `gate` command): its companion hangs over the ring at (ax, az); the other is at (bx, bz). */
+  | { t: "gateOpen"; id: number; ax: number; az: number; bx: number; bz: number; radius: number }
+  /** A gate pair shut: its companion left, was killed, or was sent on to another place. */
+  | { t: "gateClose"; id: number; ax: number; az: number; bx: number; bz: number }
+  /** A gravity well closed and gave back the shots it had swallowed (GravityWellAbility.returns): `count` of them. */
+  | { t: "wellReturn"; id: number; unit: number; x: number; z: number; count: number }
+  /** A crease was drawn (FoldOverAbility): through (x, z), along (ux, uz), its far side toward (nx, nz). */
+  | { t: "foldSpawn"; id: number; unit: number; x: number; z: number; ux: number; uz: number; nx: number; nz: number; halfLength: number; depth: number; abilityId: string }
+  /** The floor beyond a crease folded over. */
+  | { t: "foldBurst"; id: number; unit: number; x: number; z: number; ux: number; uz: number; nx: number; nz: number; halfLength: number; depth: number; abilityId: string }
+  /** A champion was put at its mirror image across a crease; `slam`: that place was solid, and it was set beside it. */
+  | { t: "foldMove"; unit: number; fromX: number; fromZ: number; toX: number; toZ: number; slam: boolean };
 
 export type SimEventType = SimEvent["t"];

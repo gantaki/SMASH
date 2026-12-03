@@ -32,6 +32,7 @@ import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { abilityOf, chargeShareOf, companionOf, enemiesOf, kitAbility, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
 import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, hasStatus, removeStatus, statusSlot } from "./status.ts";
+import { gateOf } from "./surfaces.ts";
 
 export { abilityOf, kitAbility };
 
@@ -42,6 +43,8 @@ const CONE_OBSTACLE_SLACK = 0.4;
 const PUSH_PAD = 0.2;
 /** Closer to a fault line than this counts as on it (numerical). */
 const LINE_EPS = 0.05;
+/** Room a blink to the caster's companion leaves between the caster and the companion's ring (numerical: beside it, not on it). */
+const BESIDE_GAP = 0.2;
 
 type AbilityOf<K extends AbilityKind> = Extract<Ability, { kind: K }>;
 type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<K>, slot: AbilitySlot) => void;
@@ -89,6 +92,35 @@ export function companionPushOf(state: MatchState, u: ChampionUnit, a: Ability):
   const to = { x: u.x + vx * total, z: u.z + vz * total };
   if (segmentDistance(c, u, to) >= u.radius + c.radius + PUSH_PAD) return null;
   return { unit: c, nx: aim.x, nz: aim.z, distance: a.companionPush };
+}
+
+/**
+ * Where a blink takes its caster: to the aim, within its range; or, with `toCompanion` and the caster's companion out
+ * within that range, beside the companion (`folded`): clear of its gate's ring, on the side of it the cursor is on
+ * (the caster's own side when the cursor is on the companion). The wind-up's telegraph is drawn from this too.
+ */
+export function blinkTarget(state: MatchState, u: ChampionUnit, a: AbilityOf<"blink">): { x: number; z: number; folded: boolean } {
+  const pet = a.toCompanion ? companionOf(state, u) : undefined;
+  if (a.toCompanion && pet && !pet.dead && Math.hypot(pet.x - u.x, pet.z - u.z) <= a.toCompanion.range) {
+    const cmd = getChampion(u.champion).companion?.command;
+    // Its gate, once it hangs over it; on its way there, the companion itself.
+    const gate = pet.mode === "gate" ? gateOf(state, u.id) : undefined;
+    const cx = gate ? gate.a.x : pet.x;
+    const cz = gate ? gate.a.z : pet.z;
+    let dx = u.aim.x - cx;
+    let dz = u.aim.z - cz;
+    if (Math.hypot(dx, dz) < 0.05) {
+      dx = u.x - cx;
+      dz = u.z - cz;
+    }
+    const d = Math.hypot(dx, dz);
+    const nx = d > 0.05 ? dx / d : Math.sin(u.face);
+    const nz = d > 0.05 ? dz / d : Math.cos(u.face);
+    const off = (cmd?.kind === "gate" ? cmd.radius : pet.radius) + u.radius + BESIDE_GAP;
+    return { ...resolveSolid(state, cx + nx * off, cz + nz * off, u.radius), folded: true };
+  }
+  const reached = reach(state, u, u.aim, a.maxRange);
+  return { ...resolveSolid(state, reached.x, reached.z, u.radius), folded: false };
 }
 
 /** Cooldown over and enough energy for the slot's ability as a press would start it (`ex`: its EX version). */
@@ -384,8 +416,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   blink(ctx, u, a) {
-    const reached = reach(ctx.state, u, u.aim, a.maxRange);
-    const p = resolveSolid(ctx.state, reached.x, reached.z, u.radius);
+    const p = blinkTarget(ctx.state, u, a);
     if (a.departure) {
       // A puff where she was: not a hit (nothing to counter, nothing to give her away), only what it leaves on enemies.
       const { radius, status } = a.departure;
@@ -398,6 +429,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     u.x = p.x;
     u.z = p.z;
     u.mvx = u.mvz = 0;
+    // Beside her companion's gate: should she come down in a ring after all, she steps out of it before it takes her.
+    if (p.folded) u.inPortal = true;
     if (a.arrival) {
       // She arrives in a blast: everyone around the point is thrown away from it.
       const { radius, onHit, cratePush } = a.arrival;
@@ -601,6 +634,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       radius: a.radius,
       time: a.duration,
       abilityId: a.id,
+      returns: !!a.returns,
+      kept: [],
     });
     ctx.events.push({ t: "wellOpen", id, unit: u.id, x: p.x, z: p.z, radius: a.radius, duration: a.duration, abilityId: a.id });
   },
@@ -679,6 +714,17 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   companionCommand(ctx, u) {
     const pet = companionOf(ctx.state, u);
     if (pet && pet.respawn <= 0) commandCompanion(ctx, pet, u, u.aim);
+  },
+
+  foldOver(ctx, u, a) {
+    // The crease: across the aim, through the point; its far side is the one away from where she stands now. It waits
+    // out its delay in the state (projectiles.ts folds it over).
+    const p = reach(ctx.state, u, u.aim, a.maxRange);
+    const aim = aimDir(u);
+    const id = ctx.state.nextId++;
+    const line = { x: p.x, z: p.z, ux: aim.z, uz: -aim.x, nx: aim.x, nz: aim.z, halfLength: a.halfLength, depth: a.depth };
+    ctx.state.folds.push({ id, owner: u.id, team: u.team, ...line, delay: a.delay, t: 0, onHit: a.onHit, abilityId: a.id });
+    ctx.events.push({ t: "foldSpawn", id, unit: u.id, ...line, abilityId: a.id });
   },
 };
 

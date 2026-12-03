@@ -1,15 +1,15 @@
 // Projectiles, delayed ground effects and lingering hazard zones.
 
 import { getChampion, rules, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type ZoneSpec } from "@smash/content";
-import { applyOnHit, damageObstacle, damageStructuresInArea, hittables, movable, pull, pushCrates, targetPos } from "./combat.ts";
+import { applyOnHit, damageObstacle, damageStructuresInArea, hittables, movable, pull, pushCrates, slamInPlace, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
-import { obstaclePenetration } from "./geometry.ts";
+import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { segmentDistance } from "./math.ts";
 import { portalProjectile, surfaceAt } from "./surfaces.ts";
 import { detonateCompanion, feedCompanion, kickCompanion, spillCompanion } from "./companions.ts";
 import { applyStatuses, displacementFactor } from "./status.ts";
-import { companionOf, creditOf, isAirborne, isFurrow, unitById, type Firewall, type Projectile, type Unit } from "./state.ts";
+import { companionOf, creditOf, isAirborne, isFurrow, offGround, unitById, type Firewall, type GravityWell, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -170,7 +170,10 @@ export function updateProjectiles(ctx: Ctx): void {
       continue;
     }
     // A gravity well of the other team swallows it.
-    if (state.wells.some((w) => w.team !== p.team && Math.hypot(p.x - w.x, p.z - w.z) < w.radius + p.radius)) {
+    const well = state.wells.find((w) => w.team !== p.team && Math.hypot(p.x - w.x, p.z - w.z) < w.radius + p.radius);
+    if (well) {
+      // One that gives back what it swallows keeps the shot as it went in.
+      if (well.returns) well.kept.push({ ...p });
       endProjectile(ctx, i, "swallowed");
       continue;
     }
@@ -365,8 +368,65 @@ function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
   p.helped = [];
 }
 
+/**
+ * A gravity well that gives back (GravityWellAbility.returns) closes: every shot it swallowed flies back out from
+ * where it went in, the way it came, as its owner's (stolenBy), with its whole range before it again.
+ */
+export function returnShots(ctx: Ctx, w: GravityWell): void {
+  const { state } = ctx;
+  const by = unitById(state, w.owner);
+  if (!by || w.kept.length === 0) return;
+  for (const kept of w.kept) {
+    const p: Projectile = { ...kept, id: state.nextId++, vx: -kept.vx, vz: -kept.vz, dist: 0, age: 0, inPortal: false };
+    stolenBy(ctx, p, by);
+    state.projectiles.push(p);
+    ctx.events.push({ t: "projectileSpawn", id: p.id, owner: by.id, abilityId: p.abilityId, x: p.x, z: p.z });
+  }
+  ctx.events.push({ t: "wellReturn", id: w.id, unit: by.id, x: w.x, z: w.z, count: w.kept.length });
+  w.kept = [];
+}
+
+/**
+ * Creases waiting out their delay (FoldOverAbility), then folding over: every enemy champion on the ground beyond
+ * the line, within its depth and its length, takes the fold's onHit and is put at its mirror image across the line.
+ * A mirror place inside something solid: the nearest free place, and a slam on top. Who cannot be moved (unstoppable)
+ * stays where it is; who leaps or floats is over it.
+ */
+function updateFolds(ctx: Ctx): void {
+  const { state, dt } = ctx;
+  for (let i = state.folds.length - 1; i >= 0; i--) {
+    const f = state.folds[i]!;
+    f.t += dt;
+    if (f.t < f.delay) continue;
+    state.folds.splice(i, 1);
+    const owner = unitById(state, f.owner) ?? null;
+    for (const t of state.units) {
+      if (t.kind !== "champion" || t.team === f.team || t.dead || offGround(t)) continue;
+      const along = (t.x - f.x) * f.ux + (t.z - f.z) * f.uz;
+      const beyond = (t.x - f.x) * f.nx + (t.z - f.z) * f.nz;
+      const pad = t.radius * rules.areaBodyFactor;
+      if (Math.abs(along) >= f.halfLength + pad || beyond <= 0 || beyond >= f.depth + pad) continue;
+      // The floor folds under it: a ground strike, from the nearest point of the crease.
+      if (!applyOnHit(ctx, t, f.onHit, owner, t.x - f.nx * beyond, t.z - f.nz * beyond, { ground: true })) continue;
+      if (t.dead || !movable(t)) continue;
+      const from = { x: t.x, z: t.z };
+      const mx = t.x - 2 * beyond * f.nx;
+      const mz = t.z - 2 * beyond * f.nz;
+      const solid = hitsSolid(state, mx, mz, t.radius, { skipUnitId: t.id });
+      const to = solid ? resolveSolid(state, mx, mz, t.radius, { skipUnitId: t.id }) : { x: mx, z: mz };
+      t.x = to.x;
+      t.z = to.z;
+      t.mvx = t.mvz = 0;
+      ctx.events.push({ t: "foldMove", unit: t.id, fromX: from.x, fromZ: from.z, toX: to.x, toZ: to.z, slam: solid });
+      if (solid) slamInPlace(ctx, t, owner);
+    }
+    ctx.events.push({ t: "foldBurst", id: f.id, unit: f.owner, x: f.x, z: f.z, ux: f.ux, uz: f.uz, nx: f.nx, nz: f.nz, halfLength: f.halfLength, depth: f.depth, abilityId: f.abilityId });
+  }
+}
+
 export function updateGrounds(ctx: Ctx): void {
   const { state, dt } = ctx;
+  updateFolds(ctx);
   for (let i = state.grounds.length - 1; i >= 0; i--) {
     const g = state.grounds[i]!;
     g.t += dt;

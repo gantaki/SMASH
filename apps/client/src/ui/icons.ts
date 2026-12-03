@@ -81,6 +81,21 @@ export const ABILITY_ICONS: Record<string, string> = {
   quillrain: '<ellipse cx="12" cy="19" rx="8" ry="2.5"/><path d="M7 3v10M12 2v12M17 3v10"/><path d="M5.5 11 7 13l1.5-2M10.5 12l1.5 2 1.5-2M15.5 11l1.5 2 1.5-2"/>',
   owl: '<circle cx="12" cy="13" r="7"/><circle cx="9.5" cy="11.5" r="2"/><circle cx="14.5" cy="11.5" r="2"/><path d="M12 14v2M8 6l1 2M16 6l-1 2"/>',
   paw: '<circle cx="6.5" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="17.5" cy="10" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5-2 3-4 3-4 0-4-3z"/>',
+  // Fold (a first draft: line icons only)
+  // A paper dart, nose up and to the right, its fold down the middle.
+  paperDart: '<path d="M21 3 3 10l7 3 3 8z"/><path d="M21 3 10 13"/>',
+  // A sheet with one crease across it, and the wave it sends.
+  crease: '<path d="M3 7h18v10H3z"/><path d="M3 17 21 7"/><path d="M15 20l3 1M19 18l2 1"/>',
+  // Gone here, out there: a step folded away between two marks.
+  slip: '<path d="M4 18h5l3-12h5"/><path d="M15 3l3 3-3 3"/><circle cx="5" cy="18" r="1.4"/>',
+  // A pleat: a sheet folded to and fro, seen from its edge, a shot going into it.
+  pleat: '<path d="M10 4l5 3-5 3 5 3-5 3 5 3"/><path d="M2 12h6M6 10l2 2-2 2"/>',
+  // A frog folded of paper: two eyes on a flat head, its hind legs tucked.
+  paperFrog: '<path d="M4 16c0-5 3-8 8-8s8 3 8 8z"/><circle cx="8.5" cy="7.5" r="2"/><circle cx="15.5" cy="7.5" r="2"/><path d="M4 16l-2 4h5M20 16l2 4h-5M9 13h6"/>',
+  // A paper crane: wings up, neck and beak forward, tail back.
+  crane: '<path d="M3 15l6-3 3-8 3 8 6 3-9 3z"/><path d="M12 4v14"/><path d="M21 15l2-4M3 15 1 12"/>',
+  // A sheet folded over along a dashed crease, and the arrow of the fold.
+  foldOver: '<path d="M4 20V6h8"/><path d="M12 6v14" stroke-dasharray="2.4 2"/><path d="M12 6l8 4v10h-8"/><path d="M17 3c-3-1-6 0-8 2M9 5l1-3M9 5l3 1"/>',
 };
 
 export const CHAMPION_EMBLEMS: Record<string, string> = {
@@ -99,6 +114,9 @@ export const CHAMPION_EMBLEMS: Record<string, string> = {
   grakk: '<path d="M14 40 34 14"/><path d="M30 8c6 1 10 5 11 11l-7 2-6-6z"/><path d="M10 22c0-6 4-10 10-11v12c0 5-3 9-10 11z"/>',
   gochu:
     '<path d="M14 32c-5-6-5-16 2-22 1 6 4 10 8 12 4-2 7-6 8-12 7 6 7 16 2 22"/><path d="M12 34c3 5 7 7 12 7s9-2 12-7c-4-3-8-4-12-4s-8 1-12 4z"/>',
+  // A paper crane over the crease it was folded on (a first draft).
+  fold:
+    '<path d="M6 30l12-6 6-16 6 16 12 6-18 6z"/><path d="M24 8v28"/><path d="M42 30l4-8M6 30 2 24"/><path d="M8 42h32" stroke-dasharray="5 4"/>',
 };
 
 /** Key shown for each ability slot. The bindings themselves are `KEY_SLOTS` in game/Game.ts: change both together. */

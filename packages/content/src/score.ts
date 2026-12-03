@@ -29,5 +29,7 @@ export const score = {
     ground: 0.6,
     disarm: 0.6,
     slow: 0.6,
+    // No abilities and no basic attack, but it walks: a silence and a disarm at once.
+    frog: 1,
   } satisfies Partial<Record<StatusId, number>> as Partial<Record<StatusId, number>>,
 };
