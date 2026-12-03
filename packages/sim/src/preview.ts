@@ -4,7 +4,7 @@
 import { OBSTACLE_IMPACT, arena, type Impact } from "@smash/content";
 import { wallPenetration } from "./floor.ts";
 import { blocker, obstaclePenetration } from "./geometry.ts";
-import type { ChampionUnit, MatchState, Unit } from "./state.ts";
+import { onField, type ChampionUnit, type MatchState, type Unit } from "./state.ts";
 import { visibleTo } from "./vision.ts";
 import { openPortals, surfaceAt } from "./surfaces.ts";
 import { displacementFactor } from "./status.ts";
@@ -85,7 +85,7 @@ export function wallThrowPreview(state: MatchState, u: ChampionUnit, range: numb
   let first: Unit | null = null;
   let firstAt = Infinity;
   for (const t of state.units) {
-    if (t.team === u.team || t.dead || !visibleTo(state, u.team, t)) continue;
+    if (t.team === u.team || !onField(t) || !visibleTo(state, u.team, t)) continue;
     const along = (t.x - u.x) * nx + (t.z - u.z) * nz;
     if (along < 0 || along > range + t.radius || along >= firstAt) continue;
     if (Math.abs((t.x - u.x) * nz - (t.z - u.z) * nx) >= radius + t.radius) continue;

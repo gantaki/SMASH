@@ -183,7 +183,8 @@ export function effigyVictim(state: MatchState, u: ChampionUnit, a: AbilityOf<"e
   let best: ChampionUnit | null = null;
   let bestD = Infinity;
   for (const c of champions(state)) {
-    if (c.team === u.team || c.dead || Math.hypot(c.x - u.x, c.z - u.z) > a.range || !visibleTo(state, u.team, c)) continue;
+    // (On the field: one held in a mouth is seen through its holder, and stands where the holder does.)
+    if (c.team === u.team || !onField(c) || Math.hypot(c.x - u.x, c.z - u.z) > a.range || !visibleTo(state, u.team, c)) continue;
     const d = Math.hypot(c.x - aim.x, c.z - aim.z);
     if (d < bestD) {
       bestD = d;

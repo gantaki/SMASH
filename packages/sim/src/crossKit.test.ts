@@ -4,7 +4,7 @@
 // ally who is inside another ally needs three on a side; projectiles.ts asks `onField` of the catcher all the same.)
 import { describe, expect, it } from "vitest";
 import { feint, fold, gulp, latch, rules, trill, wick, type AbilitySlot } from "@smash/content";
-import { TICK_DT, companionOf, createMatch, emptyInput, hasStatus, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, hasStatus, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { applyOnHit, hurt, pull } from "./combat.ts";
@@ -62,6 +62,8 @@ const paperFrog = fold.abilities.e!;
 const pounce = latch.abilities.mobility!;
 const jinx = wick.abilities.e!;
 const ricochet = latch.abilities.ultimate!;
+const effigy = wick.abilities.ultimate!;
+const snuffer = wick.companion!.command;
 if (dragline.kind !== "projectile" || !dragline.tether || tongue.kind !== "projectile" || !tongue.tongue || pincer.kind !== "projectile" || melt.kind !== "melt" || fermata.kind !== "slowDome" || daCapo.kind !== "rewind") {
   throw new Error("A kit changed shape: these tests are written for a line that perches, a tongue, a shove shot, a melt, a slow dome and a rewind");
 }
@@ -242,6 +244,63 @@ describe("the shots of one press, a champion's and its Double's", () => {
 });
 
 describe("what one kit's control does to a champion in the middle of another kit's action (the review of the pull request)", () => {
+  describe("an enemy held in its ally's mouth is not on the field: what looks for a champion looks past it", () => {
+    /** Wick and an ally against a Grakk and the Gulp that has just swallowed him at the tip of its tongue. */
+    function heldAlly(): { s: Scene; w: ChampionUnit; held: ChampionUnit; g: ChampionUnit } {
+      const s = scene("wick", "grakk", "cairn", "gulp");
+      const [w, held, far, g] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+      place(far, -12, -8);
+      place(g, -5, 4);
+      place(held, -5, 12);
+      place(w, 3, 4);
+      s.press(3, "secondary", -5, 12);
+      s.run(tongue.castTime! + 1);
+      expect(held.inside).toBe(g.id);
+      return { s, w, held, g };
+    }
+
+    it("an Effigy is raised of the Gulp, not of the champion in its mouth, who stands in the same place", () => {
+      const { s, w, held, g } = heldAlly();
+      if (effigy.kind !== "effigy") throw new Error("Wick's ultimate is no longer an effigy");
+      expect(Math.hypot(held.x - g.x, held.z - g.z)).toBeLessThan(0.01);
+      expect(effigyVictim(s.state, w, effigy, { x: g.x, z: g.z })?.id).toBe(g.id);
+      w.energy = rules.energy.max;
+      s.press(0, "ultimate", g.x, g.z);
+      const ev = s.run(effigy.castTime! + 0.1);
+      expect(ev.filter((e) => e.t === "effigy" && e.phase === "rise").map((e) => e.t === "effigy" && e.victim)).toEqual([g.id]);
+      expect(effigyOf(s.state, w)?.target).toBe(g.id);
+    });
+
+    it("taken out of the Snuffer's circle on its ally's tongue, a champion crosses no line: the circle stands, and stuns the Gulp that walks in", () => {
+      const s = scene("wick", "grakk", "cairn", "gulp");
+      const [w, held, far, g] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+      if (snuffer.kind !== "circle") throw new Error("the Snuffer no longer draws a circle");
+      place(far, -12, -8);
+      place(g, -5, 4);
+      place(held, -5, 12);
+      place(w, 3, 12);
+      // The circle closes round the Grakk; the Gulp stands outside it, a tongue's length away.
+      w.energy = rules.energy.max;
+      s.press(0, "companion", held.x, held.z);
+      const pet = companionOf(s.state, w)!;
+      for (let i = 0; i < 180 && !(pet.mode === "circle" && pet.modeTime <= snuffer.duration); i++) s.run(TICK_DT);
+      expect(pet.mode).toBe("circle");
+      expect(pet.ringed).toEqual([held.id]);
+      s.press(3, "secondary", held.x, held.z);
+      const ev = s.run(tongue.castTime! + 1);
+      expect(held.inside).toBe(g.id);
+      // Carried out like a blink: nobody walked over the line, so nothing broke it and nobody is stunned.
+      expect(ev.some((e) => e.t === "circleBreak")).toBe(false);
+      expect(pet.mode).toBe("circle");
+      expect(pet.ringed).toEqual([]);
+      // The Gulp steps over the line with the Grakk in its mouth: the crossing is the Gulp's.
+      place(g, pet.tx, pet.tz + snuffer.radius - 0.5);
+      const over = s.run(0.1);
+      expect(over.filter((e) => e.t === "circleBreak").map((e) => e.t === "circleBreak" && e.target)).toEqual([g.id]);
+      expect(hasStatus(g, "stun")).toBe(true);
+    });
+  });
+
   it("a ground strike that deals no damage does not reach a perch: a Paper Frog under a perched champion folds nobody", () => {
     const s = scene("fold", "latch");
     const [f] = s.c as [ChampionUnit, ChampionUnit];
