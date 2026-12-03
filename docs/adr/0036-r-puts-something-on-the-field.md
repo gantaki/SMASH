@@ -1,4 +1,4 @@
-# ADR 0033: R puts something on the field: not necessarily a companion
+# ADR 0036: R puts something on the field: not necessarily a companion
 
 Status: accepted in December 2026, on the owner's call. A decision about what a slot means; no sim code changed.
 

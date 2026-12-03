@@ -386,7 +386,7 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   ctx.events.push({ t: "death", unit: u.id });
 }
 
-// ---------- an effigy (EffigyAbility, ADR 0030) ----------
+// ---------- an effigy (EffigyAbility, ADR 0033) ----------
 
 /** The ability an effigy was raised by, and the champion it stands for while that champion lives. */
 function effigyLink(ctx: Ctx, e: CompanionUnit): { share: number; victim: ChampionUnit } | null {

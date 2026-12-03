@@ -445,7 +445,7 @@ export interface CompanionUnit extends UnitBase {
 }
 
 /**
- * The `def` of an effigy (EffigyAbility, ADR 0030): a unit of the companion kind that is not its owner's companion.
+ * The `def` of an effigy (EffigyAbility, ADR 0033): a unit of the companion kind that is not its owner's companion.
  * A champion whose kit raises one owns such a unit beside its companion, off the field (`dead`) until it is raised.
  * While it stands it is `cover` (solid, something to be slammed into), `modeTime` the seconds it has left and `target`
  * the champion it stands for. Nothing moves it, and what a hit on it does depends on whose side struck (combat.ts).
@@ -1062,7 +1062,7 @@ export function createMatch(config: MatchConfig): MatchState {
       units.push(spare);
     }
   }
-  // A champion whose kit raises an effigy owns a unit for it too, off the field until it is raised (ADR 0030).
+  // A champion whose kit raises an effigy owns a unit for it too, off the field until it is raised (ADR 0033).
   for (const owner of champs) {
     if (!effigyAbilityOf(owner.champion)) continue;
     const c = { id: nextId(), kind: "companion", team: owner.team, def: EFFIGY, owner: owner.id } as CompanionUnit;

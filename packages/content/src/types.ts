@@ -798,7 +798,7 @@ export interface MeltAbility extends AbilityCommon {
  * standing for `duration`. What the caster's side does to the effigy is done to the victim where it stands: `share`
  * of the damage, every status, every shove and pull as the same displacement. The victim's side breaks the effigy by
  * hitting it, and the victim feels nothing of that. It ends with its time or its health, and when the victim or the
- * caster dies. With nobody to name it does not start (ADR 0030).
+ * caster dies. With nobody to name it does not start (ADR 0033).
  */
 export interface EffigyAbility extends AbilityCommon {
   kind: "effigy";

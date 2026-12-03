@@ -1,4 +1,4 @@
-# ADR 0032: Gate pairs in the match state: a champion's portals run through the layout's rules
+# ADR 0035: Gate pairs in the match state: a champion's portals run through the layout's rules
 
 Status: accepted as part of Fold's first draft (December 2026). No playtest yet.
 

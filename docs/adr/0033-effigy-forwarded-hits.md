@@ -1,4 +1,4 @@
-# ADR 0030: An effigy is a unit of the companion kind, and a hit can be forwarded
+# ADR 0033: An effigy is a unit of the companion kind, and a hit can be forwarded
 
 Status: accepted (a first draft with Wick, December 2026; no playtest yet)
 

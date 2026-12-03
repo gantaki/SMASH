@@ -1,4 +1,4 @@
-# ADR 0029: An undo reads a short history kept in match state
+# ADR 0032: An undo reads a short history kept in match state
 
 Status: accepted and built on 2 December 2026, with Trill's first draft (his ultimate, Da Capo). No playtest yet.
 

@@ -714,7 +714,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
     return;
   }
   if (isEffigy(c)) {
-    // Not a companion in anything but its kind: it stands, and ends with its owner (ADR 0030).
+    // Not a companion in anything but its kind: it stands, and ends with its owner (ADR 0033).
     if (owner.dead) {
       c.dead = true;
       ctx.events.push({ t: "effigy", unit: c.id, victim: c.target, x: c.x, z: c.z, phase: "end" });

@@ -1,4 +1,4 @@
-# ADR 0028: A unit can be inside another: off the field without being dead
+# ADR 0031: A unit can be inside another: off the field without being dead
 
 Status: accepted (a first draft with Gulp; no playtest yet). Touches [ADR 0009](0009-status-system.md) (statuses) and
 [ADR 0003](0003-webrtc-p2p-prototype.md) (what a snapshot carries).

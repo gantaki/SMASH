@@ -1,4 +1,4 @@
-# ADR 0031: A double is a unit of the sim; telling it from its champion is denied by the client
+# ADR 0034: A double is a unit of the sim; telling it from its champion is denied by the client
 
 Status: accepted and built on 2 December 2026, as a first draft with Feint (GAME_DESIGN §3). No playtest yet.
 
