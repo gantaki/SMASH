@@ -33,6 +33,7 @@ import {
 import { knock } from "./combat.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import { stopSuddenDeath } from "./hazards.ts";
+import { arenaShape, wallDistance } from "./floor.ts";
 import type { Ctx } from "./context.ts";
 import { applyStatus } from "./status.ts";
 import { lendHarpoon } from "./testHarpoon.ts";
@@ -151,6 +152,17 @@ describe("movement", () => {
     expect(s.a.vx).toBe(0);
   });
 
+  it("answers a key at once, as Battlerite does: full speed in two ticks, stopped well before a fifth of a second", () => {
+    const s = scene();
+    place(s.a, 0, 14);
+    s.inputs[0].move = { x: 1, z: 0 };
+    s.run(2 * TICK_DT);
+    expect(s.a.mvx).toBeCloseTo(rules.movement.speed, 6);
+    s.inputs[0].move = { x: 0, z: 0 };
+    s.run(0.15);
+    expect(s.a.mvx).toBe(0);
+  });
+
   it("moves at the same speed in every direction, diagonals included", () => {
     const s = scene();
     place(s.a, 0, 14);
@@ -207,7 +219,7 @@ describe("casting", () => {
     s.run(TICK_DT);
     expect(s.a.cast?.slot).toBe("secondary");
     s.press(0, "primary", 0, 10);
-    const ev = s.run((heavy.castTime ?? 0) + (heavy.recovery ?? 0) + (bolt.castTime ?? 0) + 0.1);
+    const ev = s.run((heavy.castTime ?? 0) + (heavy.recovery ?? rules.afterCast.other) + (bolt.castTime ?? 0) + 0.1);
     expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["secondary", "primary"]);
     // Waiting out its own wind-up is not a refusal.
     expect(of(ev, "pressDenied")).toHaveLength(0);
@@ -233,7 +245,9 @@ describe("casting", () => {
     const s = scene("lune", "grakk");
     place(s.a, 0, -4);
     place(s.b, 10, 10);
-    s.a.cooldowns.secondary = 0.1;
+    // More cooldown than the grace (rules.pressGrace): refused at once.
+    s.a.cooldowns.secondary = 0.2;
+    expect(0.2).toBeGreaterThan(rules.pressGrace);
     s.inputs[0].aim = { x: 0, z: 6 };
     s.inputs[0].press = ["secondary", "primary"];
     const ev = s.run(TICK_DT);
@@ -241,6 +255,40 @@ describe("casting", () => {
     expect(of(ev, "pressDenied").map((e) => e.slot)).toEqual(["secondary"]);
     // Dropped, not kept: ready again during the volley, it still does not go.
     expect(of(s.run(2), "abilityFire").map((e) => e.slot)).toEqual(["primary"]);
+  });
+
+  it("after an ability fires, no other starts for a moment (rules.afterCast); walking is free, and a press waits it out", () => {
+    const s = scene("pyra", "grakk");
+    place(s.a, 0, 4);
+    place(s.b, 10, -10);
+    const fireball = pyra.abilities.secondary!;
+    const blink = pyra.abilities.mobility!;
+    expect(fireball.recovery).toBeUndefined();
+    s.press(0, "secondary", 0, 10);
+    s.run(fireball.castTime! + TICK_DT);
+    expect(s.a.recovery).toBeGreaterThan(rules.afterCast.other - 2 * TICK_DT);
+    // Walking meanwhile is as fast as ever.
+    s.inputs[0].move = { x: 1, z: 0 };
+    s.press(0, "mobility", 5, 10);
+    const first = s.run(rules.afterCast.other / 2);
+    expect(of(first, "castStart")).toHaveLength(0);
+    expect(of(first, "pressDenied")).toHaveLength(0);
+    expect(Math.hypot(s.a.vx, s.a.vz)).toBeCloseTo(rules.movement.speed, 1);
+    s.inputs[0].move = { x: 0, z: 0 };
+    const rest = s.run(rules.afterCast.other / 2 + blink.castTime! + 0.1);
+    expect(of(rest, "castStart").map((e) => e.slot)).toEqual(["mobility"]);
+  });
+
+  it("the moment after a basic attack is shorter than its cooldown: it does not slow the attack down", () => {
+    const s = scene("pyra", "grakk");
+    place(s.a, 0, 4);
+    place(s.b, 10, -10);
+    const bolt = pyra.abilities.primary!;
+    s.inputs[0].aim = { x: 0, z: 10 };
+    s.inputs[0].holdPrimary = true;
+    const ev = s.run((bolt.castTime! + bolt.cooldown) * 4 + TICK_DT * 4);
+    expect(of(ev, "abilityFire").filter((e) => e.slot === "primary")).toHaveLength(4);
+    expect(rules.afterCast.basicRanged).toBeLessThanOrEqual(bolt.cooldown);
   });
 
   it("drops a press made on cooldown, and says how long is left: there is no input buffer", () => {
@@ -270,7 +318,7 @@ describe("casting", () => {
     expect(0.2).toBeGreaterThan(rules.pressGrace);
     expect(fireball.castTime!).toBeGreaterThan(0.2 + TICK_DT);
     s.press(0, "mobility", 5, 10);
-    const ev = s.run(fireball.castTime! + (fireball.recovery ?? 0) + pyra.abilities.mobility!.castTime! + 0.2);
+    const ev = s.run(fireball.castTime! + (fireball.recovery ?? rules.afterCast.other) + pyra.abilities.mobility!.castTime! + 0.2);
     expect(of(ev, "pressDenied")).toHaveLength(0);
     expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["secondary", "mobility"]);
   });
@@ -318,8 +366,8 @@ describe("casting", () => {
     const ev = s.run(rules.pressGrace + pyra.abilities.mobility!.castTime! + 2 * TICK_DT);
     expect(of(ev, "pressDenied")).toHaveLength(0);
     expect(Math.hypot(s.a.x - before.x, s.a.z - before.z)).toBeGreaterThan(3);
-    // The grace is a few ticks, not a buffer.
-    expect(rules.pressGrace).toBeLessThanOrEqual(0.09);
+    // The grace is a few ticks, not a buffer (Battlerite's queue keeps a press for a cooldown of 0.1 s at most).
+    expect(rules.pressGrace).toBeLessThanOrEqual(0.1);
   });
 
   it("says why a press is refused: a short bar, a stun", () => {
@@ -332,6 +380,20 @@ describe("casting", () => {
     expect(of(s.run(TICK_DT), "pressDenied")[0]).toMatchObject({ slot: "secondary", reason: "blocked" });
     // Dropped, not waiting for the stun to end.
     expect(of(s.run(0.6), "castStart").some((e) => e.unit === s.a.id)).toBe(false);
+  });
+});
+
+describe("a shot at the arena wall", () => {
+  it("ends where it meets the wall, not where its last step took it past", () => {
+    const s = scene("pyra", "grakk");
+    s.state.obstacles = [];
+    place(s.a, 0, 10);
+    place(s.b, 10, -10);
+    s.press(0, "primary", 0, 30);
+    const ev = s.run(2);
+    const end = of(ev, "projectileEnd").find((e) => e.reason === "blocked");
+    expect(end).toBeDefined();
+    expect(wallDistance(arenaShape(s.state), end!.x, end!.z).distance).toBeCloseTo(rules.projectile.wallMargin, 6);
   });
 });
 
@@ -358,6 +420,27 @@ describe("cancelling a cast", () => {
     s.run(TICK_DT);
     s.inputs[0].cancel = false;
     expect(s.a.cast?.slot).toBe("secondary");
+  });
+
+  it("cuts a volley short, but keeps the moment after its first shot: no other ability in the same instant", () => {
+    const s = scene("lune", "grakk");
+    place(s.a, 0, 4);
+    place(s.b, 10, -10);
+    const shard = lune.abilities.primary!;
+    s.press(0, "primary", 0, 10);
+    s.run(shard.castTime! + TICK_DT);
+    expect(s.a.burst).not.toBeNull();
+    s.inputs[0].cancel = true;
+    s.press(0, "mobility", 5, 10);
+    const ev = s.run(TICK_DT);
+    s.inputs[0].cancel = false;
+    expect(s.a.burst).toBeNull();
+    expect(of(ev, "castStart")).toHaveLength(0);
+    expect(s.a.recovery).toBeGreaterThan(0);
+    expect(s.a.recovery).toBeLessThanOrEqual(rules.afterCast.basicRanged);
+    // Kept, it goes once the moment is over.
+    const rest = s.run(rules.afterCast.basicRanged + (lune.abilities.mobility!.castTime ?? 0) + 0.1);
+    expect([...of(rest, "castStart"), ...of(rest, "abilityFire")].map((e) => e.slot)).toContain("mobility");
   });
 
   it("stops a channel but does not refund it", () => {
@@ -1277,7 +1360,7 @@ describe("Cairn", () => {
     for (const z of [6, 5]) {
       s.a.cooldowns.secondary = 0;
       s.press(0, "secondary", -4.5, z);
-      s.run(wallA.castTime! + 0.1);
+      s.run(wallA.castTime! + rules.afterCast.other + 0.1);
     }
     expect(walls(s)).toHaveLength(wallA.maxActive);
     expect(walls(s)).not.toContain(w);
@@ -1291,7 +1374,7 @@ describe("Cairn", () => {
     place(s.a, -4.5, 12);
     place(s.b, -4.5, 9.5);
     s.press(0, "secondary", -4.5, 6.5);
-    s.run(wallA.castTime! + 0.1);
+    s.run(wallA.castTime! + rules.afterCast.other + 0.1);
     s.press(0, "mobility", -4.5, 4);
     const ev = s.run(0.8);
     expect(of(ev, "dashHit")).toHaveLength(1);
@@ -1448,7 +1531,7 @@ describe("Cairn", () => {
       s.b.forced = null;
       s.a.cooldowns.primary = 0;
       Object.assign(pet, { dead: false, x: -4.5, z: 10, mode: "cover", modeTime: 3 });
-      ev.push(...s.run(maul.castTime! + 0.1));
+      ev.push(...s.run(maul.castTime! + rules.afterCast.basicMelee + 0.1));
       // Straight at the enemy: the bot stood still for the blow.
       expect(pet.rollZ).toBeLessThan(-0.99);
     }
@@ -1500,7 +1583,7 @@ describe("Cairn", () => {
     place(s.b, -4.5, 7.5);
     s.a.energy = rules.energy.max;
     s.press(0, "ultimate", -4.5, 8);
-    const ev = s.run(colosseum.castTime! + 0.1);
+    const ev = s.run(colosseum.castTime! + rules.afterCast.other + 0.1);
     expect(of(ev, "ringRaise")).toHaveLength(1);
     expect(s.state.obstacles.filter((o) => o.kind === "wall")).toHaveLength(colosseum.segments);
     expect(s.state.arenas).toHaveLength(1);
@@ -1852,7 +1935,8 @@ describe("Lune", () => {
     place(pet, -1.5, 6);
     // Shot straight down the line x = -4.5: inside the pull it bends toward x = -1.5.
     s.press(0, "secondary", -4.5, 0);
-    s.run(ebb.castTime! + 0.35);
+    // Six and a half meters down its flight, whatever its speed: inside the pull, short of its range.
+    s.run(ebb.castTime! + 6.5 / ebb.speed);
     const shot = s.state.projectiles.find((p) => p.abilityId === ebb.id)!;
     expect(shot.vx).toBeGreaterThan(0.5);
   });
@@ -2277,7 +2361,8 @@ describe("Gochu", () => {
     place(t.a, 4, 10);
     place(t.b, 12, -12);
     t.press(0, "q", 4, 2);
-    t.run(0.05);
+    // (After the moment that follows any ability: rules.afterCast.)
+    t.run(rules.afterCast.other + 0.05);
     t.press(0, "secondary", 4, 2);
     t.run(0.05);
     expect(statusTime(t.a, "veil")).toBe(0);

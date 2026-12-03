@@ -257,8 +257,11 @@ export function updateProjectiles(ctx: Ctx): void {
       endProjectile(ctx, i, "expired");
       continue;
     }
-    // The arena wall stops it (a line sticks to it).
-    if (wallPenetration(ctx.state, p.x, p.z, cfg.wallMargin)) {
+    // The arena wall stops it (a line sticks to it), where it meets it: a fast shot's last step may have taken it past.
+    const wall = wallPenetration(ctx.state, p.x, p.z, cfg.wallMargin);
+    if (wall) {
+      p.x += wall.nx * wall.depth;
+      p.z += wall.nz * wall.depth;
       if (p.tether) stickLine(ctx, p, { kind: "wall", id: -1 });
       endProjectile(ctx, i, "blocked");
       continue;

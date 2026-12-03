@@ -71,7 +71,6 @@ export class Boulder {
     earthRing(this.kit, x, z, 0.3, 1.5, 0.25, earthPalette(col, hex), 0.2, 0.7);
     motes(this.kit, x, 0.8, z, 14, col, { spd: 4, life: 0.3 });
     dust(this.kit, x, 0.6, z, new THREE.Vector3(rand(-1, 1), 0.8, rand(-1, 1)), 0.7, 0.6, 1.5, 0.35);
-    this.kit.flash(x, 2.2, z, hex, 30, 0.3);
   }
 
   /** It curled up as cover at (x, z). */

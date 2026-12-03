@@ -127,17 +127,12 @@ function hitDist(p0, dir, c, R) {
 const fanDir = (f, i, n, spread) => { const a = f + (i - (n - 1) / 2) * spread; return V(Math.sin(a), 0, Math.cos(a)); };
 
 // ---------- small accents ----------
-// The one lamp in a deeper venom than the signature: at the main tone the pale floor under a hit burns pink-white.
-const LAMP = "#a3278c";
-const flash = (x, y, z, peak, dur) => K.flash(x, y, z, peak * 0.7, dur, LAMP);
-const glow = (x, y, z, i) => K.glow(x, y, z, i * 0.8, LAMP);
 const splinters = (x, y, z, n, dx, dz, spd = 6, cone = 0.7) => K.P.emit(x, y, z, { n, spd, dx, dz, cone, up: 0.5, vy: 1.2, col: BONE_RGB, col2: K.P1, life: 0.32, size: 0.18, drag: 3, grav: 7 });
 const motes = (x, y, z, n, spd = 1.5, life = 0.45) => K.P.emit(x, y, z, { n, spd, vy: 0.6, col: K.WHITE, col2: K.P1, life, size: 0.2, drag: 2.5 });
 function glint(p, dir, big = false) {
   K.flare(p.x, p.y, p.z, big ? 1.9 : 1.0, big ? 0.16 : 0.1);
   splinters(p.x, p.y, p.z, big ? 14 : 5, -dir.x, -dir.z, big ? 6 : 4, 1.1);
   motes(p.x, p.y, p.z, big ? 10 : 3, big ? 3 : 1.6);
-  if (big) flash(p.x, p.y, p.z, 45, 0.25);
 }
 function stunMotes(f) { const a = K.time * 7; for (const q of [a, a + TAU / 3, a + 2 * TAU / 3]) K.P.emit(f.x + Math.cos(q) * 0.4, 2.15, f.z + Math.sin(q) * 0.4, { spd: 0, col: K.WHITE, col2: K.P0, life: 0.12, size: 0.2 }); }
 
@@ -228,7 +223,7 @@ function wallRig(z, w = 5) {
 // A slam into stone: the quill nailed, the wall veined with venom, chips and dust.
 function slam(rig, p, dir) {
   rig.crack.position.set(p.x, p.y, rig.face + 0.12); rig.crack.material.uniforms.uA.value = 1.5;
-  flash(p.x, p.y, p.z + 0.6, 55, 0.3); K.flare(p.x, p.y, p.z + 0.2, 2.4, 0.18);
+  K.flare(p.x, p.y, p.z + 0.2, 2.4, 0.18);
   splinters(p.x, p.y, p.z + 0.3, 16, -dir.x, -dir.z, 6, 1.4);
   K.debris(p.x, rig.face + 0.3, 6, { mat: K.stdMat("#8f877a"), size: [0.07, 0.15], up: [3, 6], speed: [2, 5], trail: false });
   K.dustRing(p.x, rig.face + 0.4, 0.4, 5, { op: 0.25, speed: 1.6 });
@@ -255,11 +250,10 @@ K.kit("quill", {
           if (t >= at - 0.3 && t < at) {
             const k = (t - (at - 0.3)) / 0.3;
             for (let i = -1; i <= 1; i++) { const d = V(Math.sin(f + i * 0.22) * 0.8, 0.35 - 0.25 * k, Math.cos(f + i * 0.22) * 0.8).normalize(); qs.quill(hand.clone().addScaledVector(d, 0.1 - 0.12 * k), d, 0.6, 0.05); }
-            glow(hand.x, hand.y, hand.z, 7 * k);
             if (dt > 0 && Math.random() < 0.5) K.P.emit(hand.x, hand.y, hand.z, { spd: 0.3, vy: -0.8, col: K.WHITE, col2: K.P1, life: 0.3, size: 0.12 + 0.1 * k, grav: 4, jit: 0.2 });
           }
           if (ev(at)) {
-            K.flare(hand.x, hand.y, hand.z, 1.0, 0.1); flash(hand.x, hand.y, hand.z, 30, 0.18);
+            K.flare(hand.x, hand.y, hand.z, 1.0, 0.1);
             K.gust(h.position.x, h.position.z, f, { r: 2.4, arc: 0.4, dur: 0.22, len: 0.3, a: 0.5, under: 0.4 });
             const foeC = K.foe.position; let stuck = false;
             const order = [2, 1, 3, 0, 4];
@@ -294,11 +288,10 @@ K.kit("quill", {
         if (t < cast) {
           const k = t / cast, tip = hand.clone().add(V(0.1, 0.45 + 0.1 * k, 0.1 + 0.35 * easeOut(k)));
           qs.quill(tip.clone().addScaledVector(dir, -0.75), dir, 1.5, 0.11);
-          glow(tip.x, tip.y, tip.z, 10 * k);
           if (dt > 0 && Math.random() < 0.3 + 0.5 * k) K.P.emit(tip.x, tip.y, tip.z, { spd: 0.2, vy: -0.6, col: K.WHITE, col2: K.P1, life: 0.35, size: 0.14 + 0.1 * k, grav: 5 });
         }
         if (ev(cast)) {
-          K.flare(hand.x, hand.y, hand.z, 1.4, 0.12); flash(hand.x, hand.y, hand.z, 50, 0.22);
+          K.flare(hand.x, hand.y, hand.z, 1.4, 0.12);
           const p0 = V(hand.x, 1.2, hand.z), hd = hitDist(p0, dir, K.foe.position, 0.45);
           this.hitT = cast + hd / LONG.sp; this.slamT = this.hitT + 0.13;
           this.shots.push(shot({ ...LONG, p0, dir, t0: cast, stop: hd, hit: true, onEnd: (s, p) => {
@@ -354,14 +347,13 @@ K.kit("quill", {
           const grow = easeOut(clamp01((t - spin0) / 0.25));
           spikes(qs, bc, this.ballQ, BALL_DIRS, 0.42, 0.75 * grow, 0.06);
           if (dt > 0 && t < roll0) for (let i = 0; i < 2; i++) { const a = rand(0, TAU), x = Math.cos(a) * 1.1, z = Math.sin(a) * 1.1; K.P.emit(bc.x + x, rand(0.3, 1.1), bc.z + z, { spd: 3 + 5 * k, dx: -Math.sin(a), dz: Math.cos(a), cone: 0.1, col: K.WHITE, col2: K.P1, life: 0.25, size: 0.14, drag: 3 }); }
-          glow(bc.x, 1, bc.z, 4 + 8 * k);
         }
         // Guard: a pale shell around the ball, spin and roll.
         this.guard.visible = curl; this.guard.position.copy(bc);
         this.guard.material.uniforms.uA.value = curl ? (t < roll0 ? 0.14 * easeOut(k) : 0.24) * (t > roll1 ? 1 - (t - roll1) / 0.06 : 1) : 0;
         const sw = this.swirl.material.uniforms; this.swirl.position.set(0, 0.04, A.z); this.swirl.visible = t >= spin0 && t < roll0 + 0.25;
         sw.uA.value = t < roll0 ? 0.32 * k : 0.32 * (1 - (t - roll0) / 0.25);
-        if (ev(roll0)) { K.wave(0, A.z, 0.4, 1.8, 0.3, 0.2, 0.8); K.dustRing(0, A.z, 0.6, 7, { op: 0.28, speed: 2.5 }); flash(0, 0.8, A.z, 30, 0.2); }
+        if (ev(roll0)) { K.wave(0, A.z, 0.4, 1.8, 0.3, 0.2, 0.8); K.dustRing(0, A.z, 0.6, 7, { op: 0.28, speed: 2.5 }); }
         // The path: a soft venom streak revealed under the roll, then cooling.
         const pu = this.path.material.uniforms; this.path.visible = t >= roll0 && t < roll1 + 0.7;
         pu.uK.value = clamp01((A.z - bz) / 8); pu.uCool.value = t > roll1 ? clamp01((t - roll1) / 0.6) : 0; pu.uA.value = 0.24 * (1 - pu.uCool.value);
@@ -377,7 +369,7 @@ K.kit("quill", {
         hogletSpikes(qs, hog, this.hogQ, 1, 0.45);
         this.trail.visible = t >= launch && t < hitT + 0.2;
         if (this.trail.visible) { const d = Math.min(t, hitT) - launch; K.aim(this.trail, V(0, 0.45, hz), V(0, 0, -1), Math.min(d * sp, 3), d * sp); this.trail.material.uniforms.uFade.value = t < hitT ? 1 : 1 - (t - hitT) / 0.2; if (dt > 0 && t < hitT) splinters(0, 0.45, hz, 1, 0, 1, 2, 1); }
-        if (ev(launch)) { const p = V(0, 0.6, 1.6 + 0.4); K.flare(p.x, p.y, p.z, 1.8, 0.14); flash(p.x, p.y, p.z, 50, 0.22); K.wave(0, 1.6, 0.3, 1.3, 0.25, 0.16, 0.7); splinters(p.x, p.y, p.z, 10, 0, -1, 6, 0.8); }
+        if (ev(launch)) { const p = V(0, 0.6, 1.6 + 0.4); K.flare(p.x, p.y, p.z, 1.8, 0.14); K.wave(0, 1.6, 0.3, 1.3, 0.25, 0.16, 0.7); splinters(p.x, p.y, p.z, 10, 0, -1, 6, 0.8); }
         if (ev(hitT)) { const f = K.foe.position, p = V(f.x, 0.8, f.z + 0.4); glint(p, V(0, 0, -1), true); K.wave(f.x, f.z, 0.3, 1.5, 0.3, 0.18, 0.8); K.pushDir(V(0, 0, -1), 3.5, 0.25); K.hop(0.25); }
         qs.end();
       },
@@ -419,13 +411,12 @@ K.kit("quill", {
           u.uA.value = (t < cast ? easeOut(t / cast) : t < end ? 1 : 1 - (t - end) / 0.25) * (ex ? 0.62 : 0.48) + this.boost;
         });
         if (ev(cast)) { K.wave(h.position.x, h.position.z, 0.4, 1.3, 0.25, 0.15, 0.6); motes(h.position.x, 1.3, h.position.z - 0.4, 6, 1.5); }
-        if (t > cast && t < end) glow(h.position.x, 1.4, h.position.z - 0.7, ex ? 7 : 5);
         // Enemy shots in, answered from the back.
         for (const s of this.incoming) {
           const L = s.from.distanceTo(s.to), t0 = s.hitT - L / s.sp, d = (t - t0) * s.sp;
           if (d >= 0 && d < L && dt > 0) { const p = s.from.clone().lerp(s.to, d / L); K.P.emit(p.x, p.y, p.z, { n: 2, spd: 0.2, col: NEUTRAL, col2: NEUTRAL2, life: 0.16, size: 0.26 }); }
           if (ev(s.hitT)) {
-            const back = s.to.clone(); K.flare(back.x, back.y, back.z, 1.6, 0.14); flash(back.x, back.y, back.z, 40, 0.2);
+            const back = s.to.clone(); K.flare(back.x, back.y, back.z, 1.6, 0.14);
             splinters(back.x, back.y, back.z, 6, 0, -1, 3, 1.5); K.wave(h.position.x, h.position.z, 0.6, 1.6, 0.22, 0.14, 0.6); this.boost = 0.4;
             const p0 = V(0, 1.15, h.position.z - 0.65), foe = K.foe.position;
             if (!ex) {
@@ -484,16 +475,15 @@ K.kit("quill", {
         // He turns his back to the circle to fire up, and comes round again.
         const turn = t < cast ? easeOut(t / cast) : t < 0.7 ? 1 : 1 - easeOut((t - 0.7) / 0.25);
         h.rotation.y = Math.PI * (1 - turn);
-        if (t < cast) { const b = V(0, 1.5, h.position.z - 0.3); glow(b.x, b.y, b.z, 6 * t / cast); }
-        if (ev(cast)) { const b = V(0, 1.6, h.position.z - 0.3); K.flare(b.x, b.y, b.z, 1.5, 0.14); flash(b.x, b.y, b.z, 40, 0.2); K.wave(h.position.x, h.position.z, 0.3, 1.2, 0.25, 0.15, 0.55); splinters(b.x, b.y, b.z, 8, 0, 0.2, 3, 1.5); }
+        if (t < cast) { const b = V(0, 1.5, h.position.z - 0.3); }
+        if (ev(cast)) { const b = V(0, 1.6, h.position.z - 0.3); K.flare(b.x, b.y, b.z, 1.5, 0.14); K.wave(h.position.x, h.position.z, 0.3, 1.2, 0.25, 0.15, 0.55); splinters(b.x, b.y, b.z, 8, 0, 0.2, 3, 1.5); }
         // The warning, building up through the delay.
         const k = clamp01((t - cast) / 0.9), u = this.zone.material.uniforms, warn = t >= cast && t < land;
         this.zone.visible = t >= cast && t < land + 0.6;
         u.uK.value = k; u.uA.value = t < land ? 0.5 : 0.5 * (1 - (t - land) / 0.6); u.uLand.value = t < land ? 0 : 0.08 * Math.max(0, 1 - (t - land) / 0.3) ** 2;
         [0, 0.33, 0.57, 0.73, 0.83].forEach((s, i) => { if (ev(cast + s)) K.wave(C.x, C.z, 2.2, 0.5, 0.32, 0.12, 0.25 + 0.05 * i); });
-        if (warn) glow(C.x, 0.8, C.z, 2 + 5 * k);
         if (ev(land)) {
-          K.wave(C.x, C.z, 1.2, 2.8, 0.35, 0.2, 0.4); flash(C.x, 1.2, C.z, 28, 0.3); K.hop(0.1);
+          K.wave(C.x, C.z, 1.2, 2.8, 0.35, 0.2, 0.4); K.hop(0.1);
           K.dustRing(C.x, C.z, 1.6, 9, { op: 0.22, speed: 2 }); K.P.emit(C.x, 0.3, C.z, { n: 10, spd: 3, up: 0.8, col: BONE_RGB, col2: K.P1, life: 0.3, size: 0.12, jit: 2.5 });
           const f = K.foe.position; motes(f.x, 0.4, f.z, 10, 2);
         }
@@ -532,7 +522,7 @@ K.kit("quill", {
         if (running && dt > 0 && Math.random() < 0.4) K.smoke(p.x + rand(-0.2, 0.2), 0.2, p.z + 0.3, V(0, 0.4, 0.6), 0.5, 0.3, 0.8, 0.22, "#c4b49a");
         this.trail.visible = t >= go && t < arrive + 0.25;
         if (this.trail.visible) { const d = Math.min(1, k) * L; K.aim(this.trail, V(p.x, 0.3, p.z), B.clone().sub(A), Math.min(d, 2.2), d); this.trail.material.uniforms.uFade.value = t < arrive ? 1 : 1 - (t - arrive) / 0.25; }
-        if (ev(arrive)) { K.flare(B.x, 0.6, B.z, 1.6, 0.14); flash(B.x, 0.8, B.z, 40, 0.2); K.wave(B.x, B.z, 1.6, 0.7, 0.25, 0.14, 0.7); motes(B.x, 0.6, B.z, 8, 2.5); }
+        if (ev(arrive)) { K.flare(B.x, 0.6, B.z, 1.6, 0.14); K.wave(B.x, B.z, 1.6, 0.7, 0.25, 0.14, 0.7); motes(B.x, 0.6, B.z, 8, 2.5); }
         // Cover: a ring of quill-strokes under it for as long as it lies.
         const cs = t - arrive; this.cover.visible = cs > 0; this.cover.position.set(B.x, 0.04, B.z);
         this.cover.material.uniforms.uA.value = cs <= 0 ? 0 : Math.min(1, cs / 0.2) * 0.28 * (t > 3.7 ? 1 - (t - 3.7) / 0.3 : 1) + (this.flashA ?? 0);
@@ -540,7 +530,7 @@ K.kit("quill", {
         // A foe walks in front of it; his Long Quill throws them into it.
         const walk = clamp01((t - 0.9) / 0.8); if (this.slamT === undefined || t < this.hitT) K.foe.position.set(-3.5 + 3.5 * easeOut(walk), 0, -1.6);
         const cast = 1.9, hand = K.hand(K.hero, 1.2), dir = V(0, 0, -1);
-        if (t >= cast && t < cast + 0.4) { const kk = (t - cast) / 0.4, tip = hand.clone().add(V(0, 0.15 * kk, 0.3 * easeOut(kk))); qs.quill(tip.clone().addScaledVector(dir, -0.75), dir, 1.5, 0.11); glow(tip.x, tip.y, tip.z, 8 * kk); }
+        if (t >= cast && t < cast + 0.4) { const kk = (t - cast) / 0.4, tip = hand.clone().add(V(0, 0.15 * kk, 0.3 * easeOut(kk))); qs.quill(tip.clone().addScaledVector(dir, -0.75), dir, 1.5, 0.11); }
         if (ev(cast + 0.4)) {
           const p0 = V(hand.x, 1.2, hand.z), foe = V(0, 0, -1.6), hd = hitDist(p0, dir, foe, 0.45);
           this.hitT = cast + 0.4 + hd / LONG.sp;
@@ -549,7 +539,7 @@ K.kit("quill", {
         }
         if (this.slamT !== undefined && ev(this.slamT)) {
           const f = K.foe.position, c = V(B.x, 0.6, B.z), m = V((f.x + c.x) / 2, 0.8, (f.z + c.z) / 2);
-          flash(m.x, m.y + 0.4, m.z, 45, 0.3); K.flare(m.x, m.y, m.z, 2.0, 0.16); splinters(m.x, m.y, m.z, 18, 0, 1, 6, 1.4); motes(m.x, m.y, m.z, 10, 3);
+          K.flare(m.x, m.y, m.z, 2.0, 0.16); splinters(m.x, m.y, m.z, 18, 0, 1, 6, 1.4); motes(m.x, m.y, m.z, 10, 3);
           K.wave(B.x, B.z, 0.5, 1.8, 0.3, 0.18, 0.8); K.hop(0.15); this.stun = 1; this.flashA = 0.4;
         }
         if (this.nail && t < (this.slamT ?? 0) + 1.2) qs.quill(K.foe.position.clone().add(this.nail).addScaledVector(dir, -0.75 + 0.25 * clamp01((t - this.slamT) / 0.06)), dir, 1.5, 0.11);
@@ -591,7 +581,6 @@ K.kit("quill", {
           // The crown: the sixteen that will fly, flat, standing out further as the spin builds.
           if (out) for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU, d = V(Math.sin(a), 0, Math.cos(a)).applyQuaternion(this.ballQ); d.y = 0; d.normalize(); const len = 1.0 + 0.4 * k; qs.quill(bc.clone().setY(0.62).addScaledVector(d, 0.4 + len / 2), d, len * grow, 0.1); }
           if (dt > 0 && t < rel) {
-            glow(bc.x, 1, bc.z, 4 + 22 * k * k);
             for (let i = 0; i < 2; i++) { const a = rand(0, TAU), r = 3.2; K.P.emit(H.x + Math.cos(a) * r, rand(0.2, 1.2), H.z + Math.sin(a) * r, { spd: 0.3, pull: 6, px: H.x, pz: H.z, col: K.P0, col2: K.WHITE, life: 0.55, size: 0.15 + 0.1 * k }); }
           }
         }
@@ -602,7 +591,7 @@ K.kit("quill", {
         const hog = this.hog; hog.position.copy(G); hog.rotation.y = -2.2; hogletPose(hog, 1);
         hogletSpikes(qs, hog, new THREE.Quaternion().setFromAxisAngle(K.V(0, 1, 0), hog.rotation.y), 1, 0.45);
         if (ev(rel)) {
-          flash(H.x, 1, H.z, 130, 0.45); K.flare(H.x, 1, H.z, 3.6, 0.2); K.wave(H.x, H.z, 0.6, 9, 0.42, 0.3, 0.6);
+          K.flare(H.x, 1, H.z, 3.6, 0.2); K.wave(H.x, H.z, 0.6, 9, 0.42, 0.3, 0.6);
           K.P.emit(H.x, 0.9, H.z, { n: 40, spd: 7, up: 0.3, col: K.WHITE, col2: K.P1, life: 0.4, size: 0.2, drag: 2.5 });
           K.P.emit(H.x, 0.9, H.z, { n: 20, spd: 5, up: 0.6, col: BONE_RGB, col2: K.P1, life: 0.4, size: 0.16, drag: 2, grav: 5 });
           const foe = K.foe.position;
@@ -616,7 +605,7 @@ K.kit("quill", {
               this.slamT = t + -dist / 15;
             } }));
           }
-          K.flare(G.x, 0.6, G.z, 1.8, 0.16); flash(G.x, 0.8, G.z, 50, 0.25);
+          K.flare(G.x, 0.6, G.z, 1.8, 0.16);
           for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + 0.39, dir = V(Math.sin(a), 0, Math.cos(a)), p0 = V(G.x, 0.7, G.z).addScaledVector(dir, 0.5 + 1.1); this.shots.push(shot({ ...ECHO, p0, dir, t0: rel + 0.03, stop: ECHO.range - 1.6, hit: false })); }
           this.star.rotation.y = 0; this.echo.rotation.y = 0.39;
         }

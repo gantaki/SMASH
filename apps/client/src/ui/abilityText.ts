@@ -3,15 +3,17 @@
 
 import { STATUSES, parseRich, rules, type Ability } from "@smash/content";
 import { EX_KEY_LABEL } from "./icons.ts";
+import { abilityDescription } from "../i18n/content.ts";
+import { t } from "../i18n/t.ts";
 
 /** What a press costs, in words ("25 energy, 10 s cooldown"), or null for a button that costs nothing worth saying. */
 export function abilityCost(a: Ability): string | null {
-  if (a.energyCost === rules.energy.max) return "full energy bar";
+  if (a.energyCost === rules.energy.max) return t("full energy bar");
   const parts: string[] = [];
-  if (a.energyCost) parts.push(`${a.energyCost} energy`);
-  if (a.cooldown >= 1) parts.push(`${a.cooldown} s cooldown`);
+  if (a.energyCost) parts.push(t("{{n}} energy", { n: a.energyCost }));
+  if (a.cooldown >= 1) parts.push(t("{{n}} s cooldown", { n: a.cooldown }));
   // An EX's own timer (Fanfire), beside a button's cooldown too short to say.
-  if (a.exCooldown) parts.push(`${a.exCooldown} s cooldown`);
+  if (a.exCooldown) parts.push(t("{{n}} s cooldown", { n: a.exCooldown }));
   return parts.length ? parts.join(", ") : null;
 }
 
@@ -47,9 +49,9 @@ const costHtml = (a: Ability): string => {
 export function abilityTipHtml(a: Ability, key: string): string {
   const ex = a.ex
     ? `<div class="tip-ex"><div class="tip-head"><b class="exm">EX</b><b>${esc(a.ex.name)}</b><kbd>${EX_KEY_LABEL} + ${key}</kbd>${costHtml(a.ex)}</div>` +
-      `<p>${richHtml(a.ex.description)}</p></div>`
+      `<p>${richHtml(abilityDescription(a.ex))}</p></div>`
     : "";
-  return `<div class="tip-head"><b class="ab-name">${esc(a.name)}</b><kbd>${key}</kbd>${costHtml(a)}</div><p>${richHtml(a.description)}</p>${ex}`;
+  return `<div class="tip-head"><b class="ab-name">${esc(a.name)}</b><kbd>${key}</kbd>${costHtml(a)}</div><p>${richHtml(abilityDescription(a))}</p>${ex}`;
 }
 
 /**
@@ -62,9 +64,9 @@ export function kitRowHtml(a: Ability, key: string, icon: string): string {
     return c ? ` <span class="ab-cost">· ${c}</span>` : "";
   };
   const exNote = a.ex ? ` <span class="ab-cost">· EX: ${EX_KEY_LABEL} + ${key}</span>` : "";
-  const plain = `<div class="ks-base"><b class="ab-name">${esc(a.name)}</b>${cost(a)}${exNote}<p>${richHtml(a.description)}</p></div>`;
+  const plain = `<div class="ks-base"><b class="ab-name">${esc(a.name)}</b>${cost(a)}${exNote}<p>${richHtml(abilityDescription(a))}</p></div>`;
   const ex = a.ex
-    ? `<div class="ks-ex"><b class="exm">EX</b> <b class="ab-name">${esc(a.ex.name)}</b>${cost(a.ex)}<p>${richHtml(a.ex.description)}</p></div>`
+    ? `<div class="ks-ex"><b class="exm">EX</b> <b class="ab-name">${esc(a.ex.name)}</b>${cost(a.ex)}<p>${richHtml(abilityDescription(a.ex))}</p></div>`
     : "";
   return `<div class="ks-row${a.ex ? " has-ex" : ""}" style="--c:${a.color}"><div class="ks-icon">${icon}<kbd>${key}</kbd></div>${plain}${ex}</div>`;
 }

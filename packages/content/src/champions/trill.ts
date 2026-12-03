@@ -34,10 +34,10 @@ export const trill: Champion = {
       description: "A note: {8 damage} and a fading {20%} [slow]. Through your ally, their running cooldowns jump {0.5 s} on. Through the *Fork*, it rings it.",
       icon: "note",
       // A shot every 0.55 s: 14.5 damage a second, a little over Hush's dust.
-      cooldown: 0.3,
-      castTime: 0.25,
-      castMoveMultiplier: 0.7,
-      speed: 20,
+      cooldown: 0.25,
+      castTime: 0.3,
+      castMoveMultiplier: 0.5,
+      speed: 30,
       range: 11,
       radius: 0.3,
       onHit: { damage: 8, status: [{ id: "slow", amount: 0.2, duration: 0.5, fading: true }] },
@@ -58,7 +58,7 @@ export const trill: Champion = {
       cooldown: 11,
       castTime: 0.3,
       castMoveMultiplier: 0.6,
-      speed: 22,
+      speed: 32,
       range: 12,
       // Wide: it is thrown to a friend, who wants to catch it.
       radius: 0.4,

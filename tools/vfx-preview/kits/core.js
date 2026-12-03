@@ -468,7 +468,6 @@ const floorTex = canvasTex(512, (g) => {
   for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, 512); g.stroke(); g.beginPath(); g.moveTo(0, i * 128); g.lineTo(512, i * 128); g.stroke(); } });
 floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(10, 10);
 scene.add(new THREE.Mesh(new THREE.PlaneGeometry(80, 80).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: floorTex })));
-const lamp = new THREE.PointLight(0xffffff, 0, 18, 1.5); scene.add(lamp);
 const P = new Particles(); scene.add(P.points); K.P = P;
 
 const ringGeo = new THREE.RingGeometry(0.62, 0.74, 48).rotateX(-Math.PI / 2);
@@ -499,9 +498,6 @@ K.after = (dur, step, done) => { fades.push({ obj: null, t: 0, dur, step, done }
 function disposeObj(o) { if (!o) return; o.traverse((c) => { if (c.geometry && !c.geometry.shared && c.geometry !== ringGeo && !c.isSprite && !c.isPoints) c.geometry.dispose(); if (c.material && !c.isPoints) (Array.isArray(c.material) ? c.material : [c.material]).forEach((m) => { if (!m.shared) { timed.delete(m); m.dispose(); } }); }); }
 K.hold = (o) => { scene.add(o); held.push(o); return o; };
 
-let lampGoal = 0, flashT = 1, flashDur = 1, flashPeak = 0, lampCol = col("#ffffff");
-K.glow = (x, y, z, i, c) => { if (i > lampGoal) { lampGoal = i; lamp.position.set(x, y, z); if (c) lamp.color.set(c); else lamp.color.set(K.pal.main); } };
-K.flash = (x, y, z, peak, dur, c) => { flashT = 0; flashDur = dur; flashPeak = peak; lamp.position.set(x, y, z); lamp.color.set(c ?? K.pal.main); };
 
 // The dummy: a small hop, a push away from a point, a pull toward one.
 let hopT = 9, hopH = 0, pushV = null, pushT = 9, pushDur = 0.2;
@@ -554,15 +550,12 @@ K.run = ({ canvas, stage, onStart, onFrame }) => {
     if (cur && t >= cur.loop) { t = 0; prev = -1; reset(); cur.restart?.(); }
     clock = t;
     const ev = (a) => prev < a && t >= a;
-    lampGoal = 0;
     if (cur) cur.frame(t, dt, ev);
     prev = t;
     if (hopT < 0.3) { hopT += dt; K.foe.position.y = hopH * Math.sin(Math.PI * Math.min(1, hopT / 0.3)); } else K.foe.position.y = 0;
     if (pushT < pushDur) { pushT += dt; K.foe.position.addScaledVector(pushV, dt); }
     for (let i = fades.length - 1; i >= 0; i--) { const f = fades[i]; f.t += dt; const k = Math.min(1, f.t / f.dur); if (dt > 0 || k >= 1) f.step(k, dt); if (k >= 1) { if (f.obj) { scene.remove(f.obj); disposeObj(f.obj); } f.done?.(); fades.splice(i, 1); } }
     for (const m of timed) m.uniforms.uTime.value = K.time;
-    flashT += dt; const fl = flashT < flashDur ? flashPeak * (1 - flashT / flashDur) ** 2 : 0;
-    lamp.intensity = Math.max(lampGoal, fl);
     P.update(dt);
     onFrame?.(t, cur);
     if (w && h && cur) {

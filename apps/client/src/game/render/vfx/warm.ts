@@ -149,6 +149,8 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
   // with and without fog (additive ones have none), with and without a map.
   quiet(() => {
     for (const m of [basic(0xffffff, 0.5), basic(0xffffff, 0.5, true), basic(0xffffff), flatMat(0xffffff), flatMat(0xffffff, { additive: true, map: tex().glow })]) extra.push(new THREE.Mesh(G.circle, m));
+    // The finer rings a telegraph's edge is drawn with (telegraph.ts), so their buffers are up before the fight.
+    for (const g of [G.fineRing, G.hairline]) extra.push(new THREE.Mesh(g, basic(0xffffff, 0.5)));
   });
   // Every champion's module plays its own kit (kits.ts: ChampionFx.warm).
   if (ctx) for (const f of CHAMPION_FX) quiet(() => f(kit).warm(kit, { ...ctx, kit }));
@@ -171,8 +173,8 @@ export function warmEffects(renderer: THREE.WebGLRenderer, scene: THREE.Scene, c
   root.add(kit.group, ...extra);
   // compile() skips what is not visible; nothing here is ever drawn.
   root.traverse((o) => (o.visible = true));
-  // Its kit's lamp must not count: the number of lights is part of every program's key (even a ShaderMaterial's), and
-  // one light more than the scene has would compile programs no effect in the scene can use.
+  // No light may count: the number of lights is part of every program's key (even a ShaderMaterial's), and one light
+  // more than the scene has would compile programs no effect in the scene can use. (Effects carry none: VFX_GUIDE §0.)
   const lights: THREE.Object3D[] = [];
   root.traverse((o) => (o as THREE.Light).isLight && lights.push(o));
   for (const l of lights) l.removeFromParent();

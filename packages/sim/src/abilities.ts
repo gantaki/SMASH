@@ -320,8 +320,11 @@ export function cancelAction(ctx: Ctx, u: ChampionUnit): boolean {
     removeStatus(ctx, u, "bristle", "broken");
   } else if (u.burst) {
     // The rest of a volley is dropped; what has been fired stays fired.
+    // The rest of the volley's wait goes, the moment after a cast (rules.afterCast) does not: no other ability in the
+    // same instant as the cancel.
+    const volley = abilityOf(u, u.burst.slot);
+    u.recovery = Math.min(u.recovery, volley ? afterCast(u, u.burst.slot, volley) : 0);
     u.burst = null;
-    u.recovery = 0;
   } else if (u.cast) cancelCast(ctx, u, "cancelled");
   else {
     u.channel = null;
@@ -330,6 +333,15 @@ export function cancelAction(ctx: Ctx, u: ChampionUnit): boolean {
   u.cancelLock = rules.cancelCast.cooldown;
   u.buffer = [];
   return true;
+}
+
+/**
+ * The moment after an ability with no `recovery` of its own fires before another can start (rules.afterCast): short
+ * for the basic attack itself (a blow longer than a shot), the same for everything else, its EX included.
+ */
+export function afterCast(u: ChampionUnit, slot: AbilitySlot, a: Ability): number {
+  if (slot !== "primary" || getChampion(u.champion).abilities.primary !== a) return rules.afterCast.other;
+  return a.kind === "cone" || a.kind === "smash" ? rules.afterCast.basicMelee : rules.afterCast.basicRanged;
 }
 
 /** The wind-up is over (or there was none): pay the cost and run the behaviour. */
@@ -347,7 +359,7 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
   if (COOLDOWN_SLOTS.includes(slot)) u.recent = [slot, ...u.recent.filter((s) => s !== slot)];
   if (a.exCooldown) u.exCooldowns[slot] = a.exCooldown * ctx.state.tuning.cooldown;
   if (a.kind !== "companionCommand") {
-    u.recovery = a.recovery ?? 0;
+    u.recovery = a.recovery ?? afterCast(u, slot, a);
     const dx = u.aim.x - u.x;
     const dz = u.aim.z - u.z;
     if (Math.hypot(dx, dz) > 0.01) u.face = Math.atan2(dx, dz);

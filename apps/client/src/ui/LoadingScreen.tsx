@@ -3,6 +3,7 @@ import type { AudioEngine } from "../audio/AudioEngine.ts";
 import { MENU_MUSIC } from "../audio/manifest.ts";
 import { loadCharacter } from "../game/render/characters.ts";
 import { LOADING_ART } from "./art.ts";
+import { t } from "../i18n/t.ts";
 import { LOADING_FADE_S, LOADING_FONTS, LOADING_WEIGHT, loadingAssets, loadingDone, loadingNeedsGesture, loadingProgress, loadingTips } from "./loading.ts";
 import { RichText } from "./RichText.tsx";
 
@@ -86,13 +87,13 @@ export function LoadingScreen({ champion, audio, onDone }: { champion: string; a
 
   const progress = loadingProgress(elapsed, loaded, total);
   return (
-    <div className={done ? "loading out" : gate ? "loading gate" : "loading"} role="progressbar" aria-label="Loading" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+    <div className={done ? "loading out" : gate ? "loading gate" : "loading"} role="progressbar" aria-label={t("Loading")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
       <div className="loading-logo">
         <img className="loading-swoosh track" src={LOADING_ART.swoosh} alt="" draggable={false} />
         <img className="loading-swoosh fill" src={LOADING_ART.swoosh} alt="" draggable={false} style={{ "--p": progress } as React.CSSProperties} />
         <img src={LOADING_ART.word} alt="SMASH" draggable={false} />
       </div>
-      <p className="loading-label">{gate ? "Click to start" : "Loading"}</p>
+      <p className="loading-label">{gate ? t("Click to start") : t("Loading")}</p>
       <p className="loading-tip">
         <RichText text={tip} />
       </p>

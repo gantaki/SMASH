@@ -103,7 +103,6 @@ export class Scuttle {
           const o = rand(-side, side);
           kit.puff(s.x0 + s.dx * q + s.dz * o, 0.3, s.z0 + s.dz * q - s.dx * o, { v: new THREE.Vector3(rand(-0.3, 0.3), 1, rand(-0.3, 0.3)), life: 1.2, s0: 0.4, s1: 1.3, tint: STEAM, opacity: 0.22, lift: 0.6, map: smokeTexture() });
         }
-        kit.glow(s.x0 + s.dx * s.reach * s.len * 0.5, 0.6, s.z0 + s.dz * s.reach * s.len * 0.5, p.mid, 5);
       }
       if (s.t >= s.life + FADE) this.drop(s);
     }

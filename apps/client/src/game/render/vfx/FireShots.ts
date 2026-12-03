@@ -73,7 +73,6 @@ export class FireShots {
         this.kit.puff(x - dx, y + 0.2, z - dz, { v: new THREE.Vector3(-dx * 0.8, 0.6, -dz * 0.8), life: 0.7, s0: 0.5, s1: 1.3, tint: 0x5a4840, opacity: 0.25, map: smokeTexture() });
       }
     }
-    if (heavy) this.kit.glow(x, y, z, 0xff8a3a, 30);
   }
 
   /** Champion `id` winding up a Fireball at (x, z), facing (dx, dz), `k` of the way. Every frame of the wind-up. */
@@ -91,7 +90,6 @@ export class FireShots {
     g.ball.position.set(hx, GATHER.height, hz);
     g.ball.scale.setScalar(0.08 + (GATHER.radius - 0.08) * k * k);
     g.ball.material.uniforms.uTime!.value = this.kit.time;
-    this.kit.glow(hx, GATHER.height, hz, 0xff8a3a, 25 * k);
     if (dt > 0) {
       // Sparks drawn in to the hand, turning as they come.
       for (let i = 0; i < 3; i++) {

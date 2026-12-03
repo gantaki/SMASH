@@ -280,11 +280,11 @@ describe("Switch", () => {
     expect(image.id).not.toBe(s.pet.id);
     expect([image.x, image.z, image.echo]).toEqual([0, 6, 0]);
     expect(of(events, "doublePlace")).toMatchObject([{ unit: image.id, x: 0, z: 6 }]);
-    // It does not repeat her.
+    // It does not repeat her (her shot goes once the moment after the Switch is over: rules.afterCast).
     s.press(0, "primary", 0, 0);
-    expect(of(s.run(0.4), "projectileSpawn").map((e) => e.owner)).toEqual([s.a.id]);
+    expect(of(s.run(rules.afterCast.other + 0.4), "projectileSpawn").map((e) => e.owner)).toEqual([s.a.id]);
     // It lasts its second and no longer.
-    s.run(SWITCH.image - 0.6);
+    s.run(SWITCH.image - 0.6 - rules.afterCast.other);
     expect(image.dead).toBe(false);
     s.run(0.3);
     expect(image.dead).toBe(true);
@@ -407,7 +407,8 @@ describe("Lure", () => {
     const s = scene();
     const d = stand(s, 6, 0);
     s.press(0, "e", 0, 0);
-    s.run(LURE.castTime! + 0.3);
+    // Timed from the moment the feather lands, so the windows below do not depend on its flight.
+    for (let i = 0; i < 120 && !hasStatus(s.b, "lure"); i++) s.run(TICK_DT);
     expect(statusOf(s.b, "lure")).toMatchObject({ source: s.a.id });
     // Its player pulls away, aims and presses: none of it counts.
     s.inputs[1]!.move = { x: -1, z: 0 };
@@ -528,6 +529,7 @@ describe("Hall of Mirrors", () => {
     place(s.b, 0, -14);
     hall(s, 1);
     const copy = doublesOf(s.state, s.a).find((c) => near(c, ring[3]!))!;
+    s.run(rules.afterCast.other);
     s.press(0, "mobility", ring[3]!.x, ring[3]!.z);
     s.run(SWITCH.castTime! + 0.05);
     expect(near(s.a, ring[3]!)).toBe(true);

@@ -52,8 +52,8 @@ running) casts every button twice and reports what compiled or was dropped; it m
   quad no bigger than what it draws; a dark pass doubles a layer, so give it only to layers that need it.
 - **Shaders:** no loops longer than they need (a crack shader loops over 7 cracks, not 30), no `fbm` of more than four
   octaves per pixel on a large area, no texture lookups in a loop.
-- **Lights:** never add a light (it recompiles every lit material in the scene). Use the kit's one lamp (`Kit.glow`,
-  `Kit.flash`) or `Fx.light`.
+- **Lights:** an effect has none (VFX_GUIDE §0): a new light recompiles every lit material in the scene, and on the toon
+  floor a point light is a hard white disc. Glow is a sprite or a floor shader.
 - **Trails that follow a body.** A sprite or a solid ribbon dragged behind a moving champion looks static and cheap.
   Leave it out, or make it a near-transparent ribbon whose look comes from a noise flow (noise pinned to the ground or
   to the path travelled, scrolling, fading out softly along its length and over its life), never a stretched sprite.

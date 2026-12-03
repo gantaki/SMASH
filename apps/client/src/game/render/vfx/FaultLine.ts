@@ -103,7 +103,6 @@ export class FaultLine {
       const k = rand(0, 1);
       motes(kit, x0 + dx * k, 0.15, z0 + dz * k, 4, col, { spd: 3, up: 0.6, life: 0.3, jit: 0.4 });
     }
-    kit.flash(x0 + dx / 2, 2.5, z0 + dz / 2, hex, 50, 0.3);
   }
 
   /** Moves the slabs: up behind the shock's front, standing, sinking. Call every frame. */

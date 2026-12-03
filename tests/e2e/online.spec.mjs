@@ -55,12 +55,16 @@ async function waitForFight(page, previousId) {
   return page.evaluate(() => window.__smash.opts.online.matchId);
 }
 
+/** +1 when D walks the actor toward +x, -1 when its view is turned half round for team 1 (render/turnedView.ts). */
+const screenRight = (page) => page.evaluate(() => (window.__smash.view.turned ? -1 : 1));
+
 async function checkControls(actor, observer, slot) {
   const startX = await observer.evaluate((id) => window.__smash.state.units.find((u) => u.slot === id).x, slot);
+  const way = await screenRight(actor);
   await actor.keyboard.down("d");
   try {
-    await observer.waitForFunction(({ slot, startX }) =>
-      window.__smash.state.units.find((u) => u.slot === slot).x > startX + 0.3, { slot, startX });
+    await observer.waitForFunction(({ slot, startX, way }) =>
+      (window.__smash.state.units.find((u) => u.slot === slot).x - startX) * way > 0.3, { slot, startX, way });
   } finally {
     await actor.keyboard.up("d");
   }
@@ -71,9 +75,10 @@ async function checkControls(actor, observer, slot) {
 async function suspendMovingGuest(guest, host) {
   const cdp = await guest.context().newCDPSession(guest);
   await cdp.send("Debugger.enable");
+  const way = await screenRight(guest);
   await guest.keyboard.down("d");
   try {
-    await host.waitForFunction(() => window.__smash.state.units.find((u) => u.slot === 1).move.x > 0);
+    await host.waitForFunction((way) => window.__smash.state.units.find((u) => u.slot === 1).move.x * way > 0, way);
     // A background browser may keep WebRTC pages active. Suspend the guest's JS thread itself
     // so no animation frame can produce a neutral command. The host must time out independently.
     const paused = new Promise((resolve) => cdp.once("Debugger.paused", resolve));
@@ -141,7 +146,7 @@ test("two players join by link, play, finish a duel and control their champions 
     const states = await Promise.all(clients.map((page) => page.evaluate(() => {
       const game = window.__smash;
       return game && { role: game.opts.online?.role, tick: game.state.tick, phase: game.state.phase,
-        score: game.state.score, phaseTime: game.state.phaseTime, hold: game.hostHold, frozen: game.guestSession?.frozen };
+        score: game.state.score, phaseTime: game.state.phaseTime };
     })));
     throw new Error(JSON.stringify({ states, errors: [...new Set(errors)].slice(0, 3) }, null, 2), { cause: error });
   } finally {

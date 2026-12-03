@@ -3,6 +3,7 @@
 
 import * as THREE from "three";
 import { abilityById, arena, getChampion, rules } from "@smash/content";
+import { drawsWindUp } from "./telegraph.ts";
 import {
   abilityOf,
   pointVisibleTo,
@@ -35,7 +36,6 @@ import { MatchVoice } from "../../audio/voice/MatchVoice.ts";
 import type { VoiceDirector } from "../../audio/voice/VoiceDirector.ts";
 import { Fog } from "./Fog.ts";
 import { Fx } from "./Fx.ts";
-import { KILL_CAM, type KillShot } from "../killcam.ts";
 import { GOLD, ALLY, FOE, G, basic, clamp, discard, rand, rgb, type RGB } from "./gfx.ts";
 import { setInkAmbient, setInkViewport } from "./toon.ts";
 import { resetZone, setVoid, voidIsOn } from "./zone.ts";
@@ -59,16 +59,19 @@ import { GpuTimer } from "./post/GpuTimer.ts";
 import { PerfMeter } from "./post/PerfMeter.ts";
 import { WADE_KNEE } from "./Water.ts";
 import { World } from "./World.ts";
+import { turnedView } from "./turnedView.ts";
 import { ZOOM_CAM, keptLookPoint, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
 import { bigHitShake, CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
 import { denialIcon, denialText } from "./denial.ts";
-import { KEY_LABELS } from "../../ui/icons.ts";
+import { keyLabel } from "../../i18n/content.ts";
+import { t } from "../../i18n/t.ts";
 import { StatusScreen } from "./StatusScreen.ts";
 import { NO_FRAME, NO_ZONE, followZone, zoneFrame, type ZoneScreen } from "./screenLooks.ts";
 
 const DEG = Math.PI / 180;
 /** The gameplay camera; how it follows, leans and kicks is `ViewFeel` (feel.ts). */
-const CAMERA = { fov: 45, height: 26, back: 12.5 };
+// Pitched 66° as Battlerite's top-down camera (game data), the same 28.85 m from the point it looks at.
+const CAMERA = { fov: 45, height: 26.36, back: 11.73 };
 const TELEPORT_DISTANCE = 3;
 /**
  * Online guest: when a snapshot corrects the prediction, units glide to where they really are instead of jumping.
@@ -190,7 +193,7 @@ export class GameView {
   private readonly lastHit = new Map<number, Blow>();
   /**
    * Each living champion's speed as of the last tick seen: a body keeps some of it when it dies. Taken here, before a
-   * tick, because the state a death is handled with may be ticks later (a guest's snapshot, a skipped kill cam), when
+   * tick, because the state a death is handled with may be ticks later (a guest's snapshot, several ticks in one frame), when
    * the dead champion stands still.
    */
   private readonly motion = new Map<number, { vx: number; vz: number }>();
@@ -210,6 +213,8 @@ export class GameView {
   private readonly unsubscribe: () => void;
   /** Where the point the camera looks at may go, on an arena whose look keeps the camera to it (`cameraKeep`). */
   private readonly cameraKeep: { x: number; z0: number; z1: number } | null;
+  /** Team 1 sees the arena turned half round, its own side at the bottom (turnedView.ts). */
+  readonly turned: boolean;
   /** How deep each unit is drawn in the water it stands in right now (a canal's `depth`), eased so it steps down a bank. */
   private readonly wading = new Map<number, number>();
   /** Latest state seen, for ragdoll collisions against obstacles. */
@@ -217,9 +222,7 @@ export class GameView {
   private disposed = false;
   /** Orbiting camera with no HUD: used behind the menu. */
   orbit = false;
-  private shot: KillShot | null = null;
-  private shotTime = 0;
-  /** Playback rate for positional sounds (lowered during the kill cam's slow motion). */
+  /** Playback rate for positional sounds (lowered while a death slows time). */
   private soundRate = 1;
   /** The champions' voice lines (audio/voice/); none behind the menu. */
   private voice: MatchVoice | null = null;
@@ -253,6 +256,7 @@ export class GameView {
     const look = lookOf(state);
     const shape = arenaShape(state);
     const keep = look.cameraKeep;
+    this.turned = turnedView(viewerTeam, look);
     this.cameraKeep = keep && shape.kind === "rect" ? { x: Math.max(0, shape.halfWidth - keep.side), z0: Math.min(0, -(shape.halfDepth - keep.far)), z1: Math.max(0, shape.halfDepth - keep.near) } : null;
     const air = look.ambience;
     scene.background = new THREE.Color(air.background);
@@ -629,37 +633,9 @@ export class GameView {
     this.particles.setViewport((this.canvas.clientHeight || window.innerHeight) * this.renderer.getPixelRatio(), fov);
   }
 
-  /** Cuts to the kill cam (or back to the gameplay camera with null). `realTime` drives the camera's slow drift. */
-  setKillShot(shot: KillShot | null, realTime = 0): void {
-    if (!!shot !== !!this.shot) this.setFov(shot ? KILL_CAM.fov : CAMERA.fov);
-    this.shot = shot;
-    this.shotTime = realTime;
-    this.soundRate = shot ? KILL_CAM.soundRate : 1;
-  }
-
-  /** Slow motion ended: sounds play at normal pitch again, the camera stays where it is. */
-  normalSoundRate(): void {
-    this.soundRate = 1;
-  }
-
-  /** Sounds that start now play at this rate (lower while a death slows time); the kill cam keeps its own. */
+  /** Sounds that start now play at this rate (lower while a death slows time). */
   setTimeSoundRate(rate: number): void {
-    if (!this.shot) this.soundRate = rate;
-  }
-
-  /** Drops short-lived effects, e.g. before rewinding for the kill cam. */
-  clearTransients(): void {
-    this.fx.clear();
-    this.particles.clear();
-    this.overlay.clearFloats();
-    this.spine.clear();
-    this.flights.clear();
-    for (const stop of this.castSounds.values()) stop();
-    this.castSounds.clear();
-    // Time may be about to rewind (kill cam): hits remembered from the future would be wrong.
-    this.lastHit.clear();
-    this.motion.clear();
-    this.drift.clear();
+    this.soundRate = rate;
   }
 
   /** What a ragdoll can bump into: obstacles (up to their height), the arena wall, the far cliff. */
@@ -693,7 +669,7 @@ export class GameView {
 
   /** A mouse wheel turn over the arena: zooms toward the viewer's champion, outside the fight only. */
   wheel(deltaY: number, deltaMode: number): void {
-    if (this.orbit || this.shot || !zoomAllowed(this.latest.phase)) return;
+    if (this.orbit || !zoomAllowed(this.latest.phase)) return;
     this.zoomGoal = wheelZoom(this.zoomGoal, deltaY, deltaMode);
   }
 
@@ -707,18 +683,17 @@ export class GameView {
 
   // ---------- frame ----------
 
-  /** `dt` is scaled game time (slow motion slows effects too); `realDt` is wall-clock time for the kill cam's drift. */
+  /** `dt` is scaled game time (slow motion slows effects too); `realDt` is wall-clock time (the fog, the close-up). */
   render(state: MatchState, alpha: number, dt: number, time: number, aim: { x: number; z: number }, realDt = dt): void {
     this.alpha = alpha;
     this.latest = state;
     this.voice?.update();
-    if (this.shot) this.shotTime += realDt;
     this.decayDrift(realDt);
     const me = championOfSlot(state, this.viewerSlot);
     const mePose = this.pose(me);
 
-    // Fog of war: lifted behind the menu, in the kill cam and between rounds.
-    const fogTeam = !this.orbit && !this.shot && (state.phase === "fight" || state.phase === "countdown") ? this.viewerTeam : null;
+    // Fog of war: lifted behind the menu and between rounds.
+    const fogTeam = !this.orbit && (state.phase === "fight" || state.phase === "countdown") ? this.viewerTeam : null;
     for (const u of state.units) {
       // A death is forgotten once the champion is up again, seen or not: a later one must not reuse its blow.
       if (!u.dead) this.deaths.delete(u.id);
@@ -774,7 +749,7 @@ export class GameView {
     this.particles.update(dt);
 
     // A status on the viewer's own champion, laid over the picture: in the fight, while the champion stands.
-    const fighting = !this.orbit && !this.shot && (state.phase === "fight" || state.phase === "countdown");
+    const fighting = !this.orbit && (state.phase === "fight" || state.phase === "countdown");
     const scr = this.statusScreen ? this.statusScreen.update(fighting && !me.dead ? me.status : null, dt, this.reducedMotion) : NO_FRAME;
     if (this.statusScreen) {
       // Standing outside sudden death's zone, said the same way.
@@ -788,33 +763,7 @@ export class GameView {
     let zoomBy = 1;
 
     // Camera.
-    if (this.shot) {
-      // Kill cam: low, side-on, slowly pushing in and drifting around the final blow.
-      const shot = this.shot;
-      const ease = 1 - Math.exp(-this.shotTime * 0.9);
-      const ang = KILL_CAM.orbitDeg * DEG * (ease - 0.35);
-      const co = Math.cos(ang);
-      const si = Math.sin(ang);
-      const dist = shot.distance * (1 - KILL_CAM.dolly * ease);
-      const sx = shot.side.x * co - shot.side.z * si;
-      const sz = shot.side.x * si + shot.side.z * co;
-      // Follow the fighters with the look target (interpolated, so it stays smooth at 0.1× speed).
-      const v = state.units.find((u) => u.id === shot.victim);
-      const k = state.units.find((u) => u.id === shot.killer);
-      let fx = shot.focus.x;
-      let fz = shot.focus.z;
-      if (v) {
-        // Once the victim is a ragdoll, follow the body, not the spot where it died.
-        const vp = this.champs.get(v.id)?.ragdollCenter ?? this.pose(v);
-        const kp = k ? this.pose(k) : null;
-        fx = kp ? vp.x * 0.6 + kp.x * 0.4 : (vp.x + shot.focus.x) / 2;
-        fz = kp ? vp.z * 0.6 + kp.z * 0.4 : (vp.z + shot.focus.z) / 2;
-      }
-      this.shake = Math.max(0, this.shake - dt * this.feel.shakeDecay);
-      const sh = this.reducedMotion ? 0 : this.shake * this.feel.shake * 0.35;
-      this.camera.position.set(shot.focus.x + sx * dist, shot.height + (Math.random() - 0.5) * sh, shot.focus.z + sz * dist);
-      this.camera.lookAt(fx, shot.lookHeight, fz);
-    } else if (this.orbit) {
+    if (this.orbit) {
       // Round an arena that stands free; to and fro before one that is a scene built to be seen from the front.
       const a = this.cameraKeep ? Math.sin(time * 0.12) * 0.55 : time * 0.1;
       this.camera.position.set(Math.sin(a) * 24, 13, Math.cos(a) * 24);
@@ -854,7 +803,9 @@ export class GameView {
       // A status sways, carries or jolts the whole view (screenLooks.ts), the way the kick does.
       const ox = kx + scr.dx;
       const oz = kz + scr.dz;
-      this.camera.position.set(this.camTarget.x + sx + ox, cam.lookY + cam.dy, this.camTarget.z + cam.dz + sz + oz);
+      // Turned for team 1 (turnedView.ts): the camera stands on the other side of the point it looks at.
+      const back = this.turned ? -cam.dz : cam.dz;
+      this.camera.position.set(this.camTarget.x + sx + ox, cam.lookY + cam.dy, this.camTarget.z + back + sz + oz);
       this.camera.lookAt(this.camTarget.x + sx * 0.5 + ox, cam.lookY, this.camTarget.z + sz * 0.5 + oz);
       if (scr.roll) this.camera.rotateZ(scr.roll);
       zoomBy = scr.zoom;
@@ -864,8 +815,8 @@ export class GameView {
       this.camera.updateProjectionMatrix();
     }
     if (this.statusScreen) this.statusScreen.draw(this.blindCircle(mePose));
-    const closeUp = !this.orbit && !this.shot && this.zoom > ZOOM_CAM.hideOverlay;
-    this.reticle.visible = !this.orbit && !this.shot && !closeUp && (state.phase === "fight" || state.phase === "countdown");
+    const closeUp = !this.orbit && this.zoom > ZOOM_CAM.hideOverlay;
+    this.reticle.visible = !this.orbit && !closeUp && (state.phase === "fight" || state.phase === "countdown");
     this.reticle.position.set(aim.x, 0.05, aim.z);
 
     this.spine.update(this.camera, dt);
@@ -876,7 +827,7 @@ export class GameView {
     this.overlay.update(
       state,
       dt,
-      !this.orbit && !this.shot && !closeUp && state.phase !== "matchEnd",
+      !this.orbit && !closeUp && state.phase !== "matchEnd",
       this.pose,
       (id) => {
         const c = this.champs.get(id) ?? this.doubles.get(id);
@@ -994,10 +945,9 @@ export class GameView {
     }
   }
 
-  /** The fog of war is on (in a fight, not behind the menu or in the kill cam) and hides this champion from the viewer. */
-  /** Whether the fog of war is down: lifted behind the menu, in the kill cam and between rounds. */
+  /** Whether the fog of war is down: lifted behind the menu and between rounds. */
   private fogOn(state: MatchState): boolean {
-    return !this.orbit && !this.shot && (state.phase === "fight" || state.phase === "countdown");
+    return !this.orbit && (state.phase === "fight" || state.phase === "countdown");
   }
 
   private unseen(state: MatchState, u: Unit): boolean {
@@ -1071,7 +1021,9 @@ export class GameView {
   /** How loud and where in the stereo field a sound at (x, z) is: quieter with distance from the camera's target, panned by its side. */
   private placeSound(x: number, z: number): Required<Pick<PlayOptions, "volume" | "pan">> {
     const d = Math.hypot(x - this.camTarget.x, z - this.camTarget.z);
-    return { volume: clamp(1.1 - d / 34, 0.35, 1), pan: clamp((x - this.camTarget.x) / 16, -0.8, 0.8) };
+    // Left and right as the screen shows them: mirrored for a turned view.
+    const side = (x - this.camTarget.x) * (this.turned ? -1 : 1);
+    return { volume: clamp(1.1 - d / 34, 0.35, 1), pan: clamp(side / 16, -0.8, 0.8) };
   }
 
   /** The training range's panel: changes how the camera answers the fight, from now on. */
@@ -1141,8 +1093,8 @@ export class GameView {
 
   /**
    * The viewer's presses that were refused (pressDenied), from the live fight only: the `denied` sound and the
-   * button's icon beside the champion's bar with the seconds left on it. Not part of handle(), which also replays the
-   * kill cam (whose refusals are history) and, online, the host's snapshots (the guest has its own, predicted).
+   * button's icon beside the champion's bar with the seconds left on it. Not part of handle(), which also takes, online,
+   * the host's snapshots (the guest has its own, predicted).
    */
   denied(events: readonly SimEvent[], state: MatchState): void {
     const me = championOfSlot(state, this.viewerSlot);
@@ -1160,15 +1112,14 @@ export class GameView {
     const me = championOfSlot(state, this.viewerSlot);
     const unit = (id: number) => state.units.find((u) => u.id === id);
     const teamHex = (team: 0 | 1) => (team === this.viewerTeam ? ALLY : FOE);
-    // Voice lines keep their pitch in the kill cam's slow motion: they are not played through `sound`.
+    // Voice lines keep their pitch in a death's slow motion: they are not played through `sound`.
     this.voice?.handle(events, state);
     /** Units slammed into a wall in this batch: the sim pushes the slam right before the stun it causes. */
     const slammed = new Set<number>();
     /** Quills stuck in a body driven in by a slam or a bump: a venom flare, bigger with every quill, and the count. */
-    const quillsDriven = (fx: Pick<typeof fx0, "wave" | "light">, p: Pick<typeof p0, "emit">, x: number, z: number, stacks: number): void => {
+    const quillsDriven = (fx: Pick<typeof fx0, "wave">, p: Pick<typeof p0, "emit">, x: number, z: number, stacks: number): void => {
       if (stacks <= 0) return;
       fx.wave(x, z, 1.3 + 0.35 * stacks, 0xe455c8, 0.32, true);
-      fx.light(x, 1.5, z, 0xe455c8, 50 + 15 * stacks, 0.25);
       p.emit(x, 1.2, z, { n: 10 + 8 * stacks, spd: 5, up: 0.6, col: rgb("#f4f0dc"), col2: rgb("#e455c8"), life: 0.45, size: 0.4, drag: 3 });
       overlay.floatText(x, 3.6, z, `quills ×${stacks}`, "#e455c8", true);
     };
@@ -1189,16 +1140,16 @@ export class GameView {
           break;
         case "phase":
           if (e.phase === "fight") {
-            this.cb.message("Fight!", 0.8, true);
+            this.cb.message(t("Fight!"), 0.8, true);
             this.sound("round_start");
           } else if (e.phase === "countdown") {
             this.reset(state);
-            this.cb.message(`Round ${e.round}`, 1.1, true);
+            this.cb.message(t("Round {{n}}", { n: e.round }), 1.1, true);
           }
           break;
         case "roundEnd": {
           const won = e.winner === this.viewerTeam;
-          this.cb.message(e.winner === -1 ? "Draw: the round is replayed" : won ? "Round won" : "Round lost", 2.2, true);
+          this.cb.message(e.winner === -1 ? t("Draw: the round is replayed") : won ? t("Round won") : t("Round lost"), 2.2, true);
           this.sound(won ? "round_win" : "round_lose");
           break;
         }
@@ -1212,10 +1163,16 @@ export class GameView {
           this.castSounds.get(e.unit)?.();
           this.castSounds.delete(e.unit);
           const u = unit(e.unit);
+          if (u && e.reason === "interrupted") {
+            // Cut short: the telegraph and the cast bar turn red and fade (telegraph.ts INTERRUPT).
+            this.fx.interrupted(e.unit);
+            const a = abilityById(e.abilityId);
+            if (u.kind === "champion" && a && drawsWindUp(getChampion(u.champion), e.slot, a)) overlay.castCut(e.unit);
+          }
           if (!u || e.reason !== "cancelled") break;
           p.emit(u.x, 1.3, u.z, { n: 14, spd: 1.6, vy: 1.2, col: [0.8, 0.8, 0.85], col2: [0.25, 0.25, 0.3], life: 0.35, size: 0.4, jit: 0.5 });
           this.sound("cast_cancel", u.x, u.z);
-          if (u.id === me.id) overlay.floatText(u.x, 2.9, u.z, "cancel", "#d9d2c5");
+          if (u.id === me.id) overlay.floatText(u.x, 2.9, u.z, t("cancel"), "#d9d2c5");
           break;
         }
         case "abilityFire": {
@@ -1257,20 +1214,17 @@ export class GameView {
               }
             }
           } else if (a.kind === "projectile" && a.visual.shape === "bullet") {
-            // A gunshot: the ability's own muzzle flash, or a short hard flash, a puff of powder smoke and a light,
-            // bigger for a rifle or a slug. No light under the Spine flash: on the toon floor a point light is a
-            // hard-edged disc, and the effect has its own glow.
+            // A gunshot: the ability's own muzzle flash, or a short hard flash and a puff of powder smoke, bigger for
+            // a rifle or a slug.
             const big = !!a.visual.heavy;
             if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz)) {
               p.emit(e.x + dx * 0.95, 1.15, e.z + dz * 0.95, { n: big ? 9 : 4, spd: big ? 9 : 7, dx, dz, cone: 0.3, col: SPARK[0], col2: col[1], life: big ? 0.14 : 0.09, size: big ? 0.34 : 0.22 });
               p.emit(e.x + dx * 0.9, 1.15, e.z + dz * 0.9, { n: big ? 4 : 1, spd: 0.8, up: 0.6, col: DUST[0], col2: DUST[1], life: big ? 0.5 : 0.3, size: big ? 0.42 : 0.26, jit: 0.15 });
-              fx.light(e.x + dx, 1.4, e.z + dz, a.color, big ? 110 : 45, big ? 0.16 : 0.08);
             }
           } else if (a.kind === "projectile") {
             // Muzzle flash: the ability's own release effect, or sparks.
             if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz))
               p.emit(e.x + dx * 0.9, 1.15, e.z + dz * 0.9, { n: a.visual.heavy ? 22 : 10, spd: a.visual.heavy ? 5 : 3.5, dx, dz, cone: 0.45, col: col[0], col2: col[1], life: 0.3, size: a.visual.heavy ? 0.6 : 0.4 });
-            fx.light(e.x + dx, 1.4, e.z + dz, a.color, a.visual.heavy ? 90 : 40, 0.2);
           } else if (a.kind === "bristle") {
             // Quills up on the side he has turned to the aim.
             const half = a.halfAngleDeg * DEG;
@@ -1289,7 +1243,7 @@ export class GameView {
             fx.wave(e.x, e.z, a.radius, a.color, 0.4, true);
           } else if (a.kind === "recoil") {
             // Both barrels: the cone flashes, and its own blast goes off over it; or powder smoke and sparks fly out of
-            // it. A light goes off at the muzzle either way.
+            // it.
             const half = a.cone.halfAngleDeg * DEG;
             fx.cone(e.x, e.z, face, a.cone.range, half, a.color, 0.7);
             if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz)) {
@@ -1299,7 +1253,6 @@ export class GameView {
               }
               p.emit(e.x + dx * 0.9, 1.1, e.z + dz * 0.9, { n: 16, spd: 2.2, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.55, size: 0.6, jit: 0.4 });
             }
-            fx.light(e.x + dx, 1.4, e.z + dz, a.color, 140, 0.25);
           } else if (a.kind === "scurry") {
             fx.wave(e.x, e.z, 1.5, a.color, 0.28, true);
             p.emit(e.x, 0.6, e.z, { n: 18, spd: 4, dx: -dx, dz: -dz, cone: 0.8, col: col[0], col2: col[1], life: 0.35, size: 0.4 });
@@ -1360,7 +1313,6 @@ export class GameView {
                 const nz = fd > 0 ? -fdz / fd : 0;
                 p.emit(e.x, 1.1, e.z, { n: e.heavy ? 16 : 6, spd: e.heavy ? 6 : 4.5, dx: nx, dz: nz, cone: 0.9, col: SPARK[0], col2: col[1], life: e.heavy ? 0.3 : 0.2, size: e.heavy ? 0.36 : 0.24 });
                 if (e.heavy) fx.wave(e.x, e.z, 1.1, a.color, 0.2);
-                fx.light(e.x, 1.2, e.z, a.color, e.heavy ? 80 : 30, 0.12);
               }
             } else if (!played) fx.boom(e.x, e.z, e.heavy ? 1.7 : 0.75, col, a?.color ?? 0xffa050);
             this.sound(a?.sfx?.hit ?? "fire_hit", e.x, e.z, e.heavy ? 1 : 0.8);
@@ -1428,17 +1380,14 @@ export class GameView {
               p.emit(e.x0 + (e.x1 - e.x0) * k, 0.25, e.z0 + (e.z1 - e.z0) * k, { n: 4, spd: 2.5, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.45, jit: 0.4 });
             }
           }
-          if (a) fx.light((e.x0 + e.x1) / 2, 0.6, (e.z0 + e.z1) / 2, a.color, 30, 0.2);
           break;
         }
         case "kindle": {
           // A shot catches fire crossing its owner's wall.
-          fx.light(e.x, 1, e.z, 0xff7a2b, 45, 0.18);
           fx.firewall.kindle(e.x, e.z);
           break;
         }
         case "companionCharged": {
-          fx.light(e.x, 1.6, e.z, 0xff7a2b, 50, 0.3);
           p.emit(e.x, 1.6, e.z, { n: 22, spd: 3.5, up: 0.5, col: rgb("#fff0c0"), col2: rgb("#ff5a1f"), life: 0.45, size: 0.36 });
           break;
         }
@@ -1569,7 +1518,7 @@ export class GameView {
         case "counter": {
           const u = unit(e.unit);
           if (!u) break;
-          overlay.floatText(u.x, 2.8, u.z, "Countered!", "#ffe066", true);
+          overlay.floatText(u.x, 2.8, u.z, t("Countered!"), "#ffe066", true);
           // The stance's own answer, turned to whoever struck it; or a burst of gold.
           const stance = u.kind === "champion" ? Object.values(getChampion(u.champion).abilities).find((a) => a.kind === "counter") : undefined;
           const by = unit(e.attacker);
@@ -1590,7 +1539,7 @@ export class GameView {
           p.emit(e.x, 1, e.z, { n: 30, spd: 4, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.55, drag: 3, grav: 4, jit: 0.4 });
           fx.wave(e.x, e.z, 1.7, 0xffd28a, 0.3, true);
           this.shakeAt(e.x, e.z, 0.5 + 0.08 * e.stacks);
-          overlay.floatText(e.x, 3, e.z, "Wall slam!", "#ffd28a", true);
+          overlay.floatText(e.x, 3, e.z, t("Wall slam!"), "#ffd28a", true);
           this.sound("slam", e.x, e.z);
           quillsDriven(fx, p, e.x, e.z, e.stacks);
           break;
@@ -1629,7 +1578,6 @@ export class GameView {
           // A hybrid: the code effect it names is drawn along the jump, beside the Spine flashes at its ends.
           if (seenFrom && seenTo && codeOn(a?.vfx?.code, "blink")) {
             fx.blinkTrail.play(e.fromX, e.fromZ, e.toX, e.toZ, col);
-            fx.light(e.toX, 1.2, e.toZ, hex, 40, 0.25);
           }
           break;
         }
@@ -1659,7 +1607,6 @@ export class GameView {
             fx.disc(e.x, e.z, e.radius, a?.color ?? 0xff7a2b, 0.32, 0.5);
             p.emit(e.x, 1, e.z, { n: 50, spd: 8, col: col[0], col2: col[1], life: 0.5, size: 0.52, drag: 3 });
           }
-          fx.light(e.x, 1.5, e.z, a?.color ?? 0xff7a2b, 160, 0.35);
           // A brace bursts a second after it was raised: its sound belongs here, not to the key press.
           // So does the blast a blink arrives in.
           if (a?.kind === "brace" || a?.kind === "blink") this.sound(a.sfx?.hit, e.x, e.z);
@@ -1721,7 +1668,7 @@ export class GameView {
           p.emit(c.x, this.pets.get(c.id)?.centerHeight ?? 1, c.z, { n: 44, spd: 5, up: 0.8, col: col[0], col2: [0.3, 0.1, 0.05], life: 0.7, size: 0.45, drag: 2, grav: 3, jit: 0.4 });
           this.sound("companion_death", c.x, c.z);
           const own = c.team === this.viewerTeam;
-          this.cb.message(own ? `Your companion is back in ${rules.companion.respawn} s` : "Enemy companion down", 1.4);
+          this.cb.message(own ? t("Your companion is back in {{n}} s", { n: rules.companion.respawn }) : t("Enemy companion down"), 1.4);
           break;
         }
         case "companionSummon": {
@@ -1807,7 +1754,7 @@ export class GameView {
           if (!u) break;
           if (e.double < 0) this.popDouble(e.x, e.z, 1);
           this.sound(abilityById(e.abilityId)?.sfx?.hit, e.x, e.z);
-          if (u.team === this.viewerTeam) overlay.floatText(e.toX, 2.9, e.toZ, "Fake out!", "#e9eef5", true);
+          if (u.team === this.viewerTeam) overlay.floatText(e.toX, 2.9, e.toZ, t("Fake out!"), "#e9eef5", true);
           break;
         }
         case "mirrors": {
@@ -1907,7 +1854,6 @@ export class GameView {
           }
           // Springs and cogs, thrown up and falling back: what a Spine effect laid on the floor cannot do.
           p.emit(e.x, 0.6, e.z, { n: 14, spd: 6, up: 1.4, vy: 4, col: rgb("#d9b358"), col2: rgb("#2f9d7a"), life: 1, size: 0.28, grav: 9, jit: 0.6 });
-          fx.light(e.x, 1.3, e.z, 0xffb347, 200, 0.45);
           this.shakeAt(e.x, e.z, 0.6);
           this.sound("fire_explosion", e.x, e.z, 0.85);
           break;
@@ -1967,7 +1913,7 @@ export class GameView {
         }
         case "energy": {
           const u = unit(e.unit);
-          if (u) overlay.floatText(u.x, 3, u.z, `+${e.amount} energy`, "#ffe066");
+          if (u) overlay.floatText(u.x, 3, u.z, t("+{{n}} energy", { n: e.amount }), "#ffe066");
           break;
         }
         case "obstacleHit": {
@@ -2100,7 +2046,7 @@ export class GameView {
           this.sound("heavy_hit", e.x, e.z);
           break;
         case "orbSpawn":
-          this.cb.message("An orb has appeared in the middle", 1.6);
+          this.cb.message(t("An orb has appeared in the middle"), 1.6);
           fx.wave(0, 0, 2.2, GOLD, 0.5, true);
           this.sound("orb_spawn", 0, 0);
           break;
@@ -2119,11 +2065,11 @@ export class GameView {
           const u = unit(e.by);
           if (!u) break;
           overlay.floatText(u.x, 2.9, u.z, `+${e.heal}`, "#7dffa0", true);
-          this.cb.message(u.id === me.id ? `Orb is yours: +${e.heal} health, +${e.energy} energy` : "The opponent took the orb", 1.8);
+          this.cb.message(u.id === me.id ? t("Orb is yours: +{{heal}} health, +{{energy}} energy", { heal: e.heal, energy: e.energy }) : t("The opponent took the orb"), 1.8);
           break;
         }
         case "suddenDeath":
-          this.cb.message("Sudden death!", 2.2, true);
+          this.cb.message(t("Sudden death!"), 2.2, true);
           this.sound("sudden_death");
           this.shake = Math.max(this.shake, 0.5);
           break;
@@ -2141,7 +2087,6 @@ export class GameView {
           this.sound("rift_erupt", mid.x, mid.z);
           // A rift erupts every few seconds for the whole match: a nudge, not a jolt.
           this.shakeAt(mid.x, mid.z, 0.18);
-          fx.light(mid.x, 2, mid.z, 0xff7a2b, 220, 0.6);
           break;
         }
         case "shardSpawn":
@@ -2245,7 +2190,7 @@ export class GameView {
           // The button that was pressed goes up in a green puff, and the word says why nothing happened.
           p.emit(u.x, 1.6, u.z, { n: 26, spd: 3, up: 0.6, col: HEX_GREEN[0], col2: HEX_GREEN[1], life: 0.5, size: 0.4, drag: 2.5, jit: 0.5 });
           fx.wave(u.x, u.z, 1.3, 0x9dff00, 0.3);
-          overlay.floatText(u.x, 2.8, u.z, "Jinxed!", "#9dff00", true);
+          overlay.floatText(u.x, 2.8, u.z, t("Jinxed!"), "#9dff00", true);
           this.sound("cast_cancel", u.x, u.z);
           break;
         }
@@ -2262,7 +2207,6 @@ export class GameView {
           // The candle goes off over the head; thrown, a ring runs out from where the witch stood, the way it throws.
           p.emit(e.x, 2.6, e.z, { n: 46, spd: 6, up: 0.5, col: WAX[0], col2: FLAME[1], life: 0.55, size: 0.5, drag: 2.5, grav: 4, jit: 0.4 });
           fx.wave(e.x, e.z, 1.6, 0xffb347, 0.3, true);
-          fx.light(e.x, 2.2, e.z, 0xffb347, 120, 0.3);
           const away = Math.hypot(e.x - e.fromX, e.z - e.fromZ);
           if (e.thrown && away > 1e-6) p.emit(e.x, 1, e.z, { n: 16, spd: 7, dx: (e.x - e.fromX) / away, dz: (e.z - e.fromZ) / away, cone: 0.5, col: FLAME[0], col2: FLAME[1], life: 0.35, size: 0.4, drag: 2 });
           this.sound("fire_explosion", e.x, e.z, 0.6);
@@ -2312,7 +2256,6 @@ export class GameView {
         case "explosion":
           fx.boom(e.x, e.z, e.radius, [rgb("#ffd36b"), rgb("#c0392b")], 0xff7a2b);
           p.emit(e.x, 0.8, e.z, { n: 80, spd: 10, up: 1, vy: 2.5, col: rgb("#ffd36b"), col2: rgb("#5a1a0a"), life: 0.9, size: 0.7, drag: 1.5, grav: 6, jit: 1 });
-          fx.light(e.x, 1.5, e.z, 0xff7a2b, 260, 0.5);
           this.shakeAt(e.x, e.z, 0.8);
           this.sound("fire_explosion", e.x, e.z);
           break;
@@ -2375,10 +2318,10 @@ export class GameView {
           if (e.slot) {
             fx.wave(u.x, u.z, 1.4, color, 0.45, true);
             p.emit(u.x, 1.4, u.z, { n: 28, spd: 3, vy: 1.8, col: rgb(color), col2: col[1], life: 0.55, size: 0.34, jit: 0.4 });
-            overlay.floatText(u.x, 3.1, u.z, u.team === this.viewerTeam ? `Encore: ${KEY_LABELS[e.slot] ?? e.slot}` : "Encore!", color, true);
+            overlay.floatText(u.x, 3.1, u.z, u.team === this.viewerTeam ? `Encore: ${keyLabel(e.slot)}` : "Encore!", color, true);
           } else {
             p.emit(u.x, 1.4, u.z, { n: 8, spd: 1.5, vy: 0.8, col: rgb(color), col2: col[1], life: 0.4, size: 0.26, jit: 0.3 });
-            if (u.team === this.viewerTeam) overlay.floatText(u.x, 3.1, u.z, "nothing to give back", "#d9d2c5");
+            if (u.team === this.viewerTeam) overlay.floatText(u.x, 3.1, u.z, t("nothing to give back"), "#d9d2c5");
           }
           break;
         }

@@ -34,6 +34,24 @@ describe("architecture", () => {
     expect(callers.sort()).toEqual(["apps/client/src/game/Game.ts", "apps/client/src/game/kitTuning.ts"]);
   });
 
+  // An effect is drawn as light, never lit by one (docs/VFX_GUIDE.md §0): on the toon floor (MeshToonMaterial's bands)
+  // a point or spot light is a hard-edged white disc, and every shot and hit that flashed one left a white circle.
+  // Only the arena's own steady lights (braziers, lanterns, the orb) may be one.
+  it("no effect adds a point or spot light: only the arena's scenery lights", () => {
+    const LIGHT = /\b(PointLight|SpotLight|RectAreaLight)\b/;
+    const SCENERY = ["apps/client/src/game/render/World.ts", "apps/client/src/game/render/sets/Quay.ts"];
+    const dirs = ["apps/client/src", "tools/vfx-preview"];
+    const files = dirs.flatMap(function walk(dir: string): string[] {
+      return readdirSync(join(root, dir)).flatMap((name) => {
+        const path = join(dir, name);
+        if (statSync(join(root, path)).isDirectory()) return walk(path);
+        return /\.(tsx?|js|html)$/.test(name) && !/\.test\.tsx?$/.test(name) ? [path] : [];
+      });
+    });
+    const users = files.filter((file) => LIGHT.test(readFileSync(join(root, file), "utf8")));
+    expect(users.sort()).toEqual(SCENERY);
+  });
+
   for (const pkg of PURE_PACKAGES) {
     it(`${pkg} stays pure and deterministic`, () => {
       const problems: string[] = [];

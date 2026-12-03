@@ -4,10 +4,11 @@
 import { joinRoom, type JsonValue, type Room } from "trystero";
 import type { ArenaId } from "@smash/content";
 import type { ChatPacket, NetInput, OnlineMatchConfig, PeerControlMessage, PingPacket } from "@smash/protocol";
-import type { GameSnapshot, KillCamPacket } from "./reconcile.ts";
+import type { GameSnapshot } from "./reconcile.ts";
 
 // Incompatible gameplay packets must use separate rooms, including cached clients from before a deploy.
-const APP_ID = "smash-arena-p2p-v3";
+// Bumped when peers of two builds could not play together (v4: the kill cam is gone and the sim's cast rhythm changed).
+const APP_ID = "smash-arena-p2p-v4";
 /** SCTP channel id for unreliable/unordered fast input (high id avoids trystero's auto-assigned data channel). */
 const FAST_INPUT_CHANNEL_ID = 100;
 /** Number of most recent inputs bundled into each unreliable packet to absorb packet loss without HoL blocking. */
@@ -42,9 +43,6 @@ export interface P2PRoom {
   onInput(fn: (input: NetInput, fromId: string) => void): () => void;
   sendSnap(snap: GameSnapshot): void;
   onSnap(fn: (snap: GameSnapshot, fromId: string) => void): () => void;
-  /** Host → guest when a round is decided: the replay for the kill cam. Untrusted on arrival: check with isReplay(). */
-  sendKillCam(packet: KillCamPacket): void;
-  onKillCam(fn: (packet: unknown, fromId: string) => void): () => void;
   /** In-match chat. Untrusted on arrival: check with sanitizeChatPacket(). */
   sendChat(packet: ChatPacket): void;
   onChat(fn: (packet: unknown, fromId: string) => void): () => void;
@@ -109,7 +107,6 @@ export function createP2PRoom(code: string): P2PRoom {
   const control = makeChannel<PeerControlMessage>(room, "ctrl");
   const input = makeChannel<NetInput>(room, "inp");
   const snap = makeChannel<GameSnapshot>(room, "snap");
-  const killCam = makeChannel<KillCamPacket>(room, "kcam");
   const chat = makeChannel<ChatPacket>(room, "chat");
   const ping = makeChannel<PingPacket>(room, "ping");
   const pong = makeChannel<PingPacket>(room, "pong");
@@ -204,8 +201,6 @@ export function createP2PRoom(code: string): P2PRoom {
     onInput: input.on,
     sendSnap: snap.send,
     onSnap: snap.on,
-    sendKillCam: killCam.send,
-    onKillCam: killCam.on,
     sendChat: chat.send,
     onChat: chat.on,
     sendPing: ping.send,
@@ -239,7 +234,6 @@ export function createP2PRoom(code: string): P2PRoom {
       control.dispose();
       input.dispose();
       snap.dispose();
-      killCam.dispose();
       chat.dispose();
       ping.dispose();
       pong.dispose();

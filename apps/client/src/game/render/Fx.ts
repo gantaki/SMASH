@@ -6,6 +6,7 @@ import { abilityById, getChampion, type Ability, type ChannelAbility } from "@sm
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
 import { abilityOf, blinkTarget, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, reach, ricochetPath, stanceAbility, statusStrength, statusTime, wallThrowPreview, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
+import { INTERRUPT, TELEGRAPH, drawsWindUp, edgeRing, seenByEnemies, soften } from "./telegraph.ts";
 
 /** A line back to where an undo will set a champion down (RewindAbility): how wide it is drawn. */
 const REWIND_LINE = 0.35;
@@ -216,6 +217,8 @@ export class Fx {
   private readonly grounds = new Map<number, GroundView>();
   private readonly zones = new Map<number, ZoneView>();
   private readonly casts = new Map<number, CastView>();
+  /** Telegraphs of wind-ups cut short, turned red and fading (INTERRUPT), with the opacity each mesh had. */
+  private readonly cuts: { group: THREE.Group; t: number; base: [THREE.MeshBasicMaterial, number][] }[] = [];
   private readonly leaps = new Map<number, AreaView>();
   /** Bracing champions (the burst to come), Colosseums and gravity wells: areas that last a while. */
   private readonly braces = new Map<number, AreaView>();
@@ -245,10 +248,6 @@ export class Fx {
   private readonly folds = new Map<number, AreaView>();
   /** A catch held overhead (a grab): the path it will be thrown along. */
   private readonly heaves = new Map<number, StripView>();
-  private readonly flash = new THREE.PointLight(0xffa050, 0, 22, 1.6);
-  private flashT = 0;
-  private flashDur = 1;
-  private flashPeak = 0;
 
   constructor(
     private readonly particles: Particles,
@@ -278,7 +277,7 @@ export class Fx {
     this.boulder = new Boulder(this.kit);
     this.kits = CHAMPION_FX.map((f) => f(this.kit));
     this.ctx = this.makeCtx(null, 0, (e) => e);
-    this.group.add(this.flash, this.kit.group);
+    this.group.add(this.kit.group);
   }
 
   private makeCtx(state: MatchState | null, time: number, pos: (e: { id: number; x: number; z: number }) => { x: number; z: number }): FxCtx {
@@ -401,16 +400,7 @@ export class Fx {
     this.transient(edge, 0.34, range, range, false);
   }
 
-  light(x: number, y: number, z: number, color: THREE.ColorRepresentation, intensity: number, dur = 0.35): void {
-    if (intensity * dur < this.flash.intensity * (this.flashDur - this.flashT)) return;
-    this.flash.color.set(color);
-    this.flash.position.set(x, y, z);
-    this.flashPeak = intensity;
-    this.flashT = 0;
-    this.flashDur = dur;
-  }
-
-  /** Explosion: debris, hot core, shockwave, area flash, light. */
+  /** Explosion: debris, hot core, shockwave, area flash. */
   boom(x: number, z: number, r: number, col: readonly [RGB, RGB], ring: THREE.ColorRepresentation = 0xffa050): void {
     const p = this.particles;
     p.emit(x, 0.6, z, { n: Math.round(22 + r * 18), spd: 3 + r * 2.4, up: 0.9, vy: 1, col: col[0], col2: col[1], life: 0.6, size: 0.5 + r * 0.1, drag: 2.5, grav: 5, jit: r * 0.6 });
@@ -420,7 +410,6 @@ export class Fx {
       this.disc(x, z, r, ring, 0.35, 0.55);
       this.scorch(x, z, r * 0.9);
     }
-    this.light(x, 1.5, z, ring, 60 + r * 90, 0.4);
   }
 
   // ---------- views synced to sim state ----------
@@ -510,13 +499,14 @@ export class Fx {
     base.scale.setScalar(g.radius);
     const fill = new THREE.Mesh(G.circle, basic(color, 0.42, true));
     fill.position.y = 0.006;
-    const edge = new THREE.Mesh(G.band, basic(team, 0.95));
+    const edge = new THREE.Mesh(edgeRing(g.radius), basic(team, 0.95));
     edge.scale.setScalar(g.radius);
     edge.position.y = 0.012;
     // A ring that closes in on the edge: reaching it = detonation.
-    const closing = new THREE.Mesh(G.ring, basic(0xffffff, 0.0, true));
+    const closing = new THREE.Mesh(G.hairline, basic(0xffffff, 0.0, true));
     closing.position.y = 0.018;
     group.add(base, fill, edge, closing);
+    soften(group);
     group.position.set(g.x, 0.03, g.z);
     this.group.add(group);
     // An area drawn by its champion's module has no look of the older effects.
@@ -525,7 +515,14 @@ export class Fx {
     return view;
   }
 
+  /** A wind-up's telegraph, drawn as telegraph.ts says (lighter than it is made). */
   private makeCast(u: ChampionUnit, a: Ability): CastView | null {
+    const v = this.buildCast(u, a);
+    if (v) soften(v.group);
+    return v;
+  }
+
+  private buildCast(u: ChampionUnit, a: Ability): CastView | null {
     const team = this.teamColor(u.team);
     const group = new THREE.Group();
     let progress: THREE.Object3D;
@@ -571,7 +568,7 @@ export class Fx {
       // A tongue ends at the cursor: a strip as wide as its hitbox, stretched to the aim point every frame, and at its
       // tip the circle an ally has to stand in to be swallowed.
       const strip = this.makeStrip(u.team, a.color, Math.max(a.radius * 2, 0.5));
-      const tip = new THREE.Mesh(G.ring, basic(team, 0.8));
+      const tip = new THREE.Mesh(edgeRing(a.tongue.allyRadius), basic(team, 0.8));
       tip.scale.setScalar(a.tongue.allyRadius);
       tip.position.y = 0.01;
       strip.group.add(tip);
@@ -593,7 +590,7 @@ export class Fx {
       tip.position.set(0, 0.008, range - 0.12);
       for (const sx of [-1, 1]) {
         const side = new THREE.Mesh(G.line, basic(team, 0.7));
-        side.scale.set(0.06, 1, range);
+        side.scale.set(TELEGRAPH.side, 1, range);
         side.position.set((sx * w) / 2, 0.008, 0);
         group.add(side);
       }
@@ -630,7 +627,7 @@ export class Fx {
       const back = new THREE.Mesh(G.line, basic(team, 0.14));
       back.scale.set(u.radius * 2, 1, a.distance);
       back.rotation.y = Math.PI;
-      const rest = new THREE.Mesh(G.ring, basic(team, 0.8));
+      const rest = new THREE.Mesh(edgeRing(u.radius), basic(team, 0.8));
       rest.scale.setScalar(u.radius);
       rest.position.set(0, 0.008, -a.distance);
       group.add(base, fill, back, rest);
@@ -639,7 +636,7 @@ export class Fx {
       // The circle the blow lands on, ahead of the caster along the aim (the group turns with it).
       const base = new THREE.Mesh(G.circle, basic(team, 0.2));
       base.scale.setScalar(a.radius);
-      const edge = new THREE.Mesh(G.ring, basic(team, 0.8));
+      const edge = new THREE.Mesh(edgeRing(a.radius), basic(team, 0.8));
       edge.scale.setScalar(a.radius);
       edge.position.y = 0.008;
       const fill = new THREE.Mesh(G.circle, basic(a.color, 0.5, true));
@@ -651,7 +648,7 @@ export class Fx {
       // Who is inside this circle when it fills goes back with her.
       const base = new THREE.Mesh(G.circle, basic(team, 0.06));
       base.scale.setScalar(a.radius);
-      const edge = new THREE.Mesh(G.ring, basic(team, 0.8));
+      const edge = new THREE.Mesh(edgeRing(a.radius), basic(team, 0.8));
       edge.scale.setScalar(a.radius);
       const fill = new THREE.Mesh(G.ring, basic(a.color, 0.9, true));
       fill.position.y = 0.005;
@@ -660,7 +657,7 @@ export class Fx {
     } else if (a.kind === "groundAoe" || a.kind === "slowDome") {
       const base = new THREE.Mesh(G.circle, basic(team, 0.1));
       base.scale.setScalar(a.radius);
-      const edge = new THREE.Mesh(G.ring, basic(team, 0.8));
+      const edge = new THREE.Mesh(edgeRing(a.radius), basic(team, 0.8));
       edge.scale.setScalar(a.radius);
       const fill = new THREE.Mesh(G.circle, basic(a.color, 0.3, true));
       fill.position.y = 0.005;
@@ -671,7 +668,7 @@ export class Fx {
       const r = a.arrival?.radius ?? u.radius;
       const base = new THREE.Mesh(G.circle, basic(team, a.arrival ? 0.14 : 0.08));
       base.scale.setScalar(r);
-      const edge = new THREE.Mesh(G.ring, basic(team, 0.8));
+      const edge = new THREE.Mesh(edgeRing(r), basic(team, 0.8));
       edge.scale.setScalar(r);
       const fill = new THREE.Mesh(G.circle, basic(a.color, a.arrival ? 0.4 : 0.25, true));
       fill.position.y = 0.005;
@@ -679,7 +676,7 @@ export class Fx {
       progress = fill;
     } else if (a.kind === "ring") {
       // Where the ring of walls will stand.
-      const edge = new THREE.Mesh(G.band, basic(team, 0.8));
+      const edge = new THREE.Mesh(edgeRing(a.radius + a.halfDepth), basic(team, 0.8));
       edge.scale.setScalar(a.radius + a.halfDepth);
       const fill = new THREE.Mesh(G.ring, basic(a.color, 0.9, true));
       fill.position.y = 0.005;
@@ -713,7 +710,7 @@ export class Fx {
     } else if (a.kind === "mirrors") {
       // Where the hall will stand: its ring, and a spot the size of a body at every place on it. Which of the spots
       // its caster will take is marked for its own team alone.
-      const ring = new THREE.Mesh(G.ring, basic(team, 0.3));
+      const ring = new THREE.Mesh(edgeRing(a.radius), basic(team, 0.3));
       ring.scale.setScalar(a.radius);
       group.add(ring);
       const spots: NonNullable<CastView["spots"]> = [];
@@ -744,7 +741,7 @@ export class Fx {
       // will stand for: the mark is put on that champion every frame (sync).
       const base = new THREE.Mesh(G.circle, basic(team, 0.18));
       base.scale.setScalar(a.radius);
-      const edge = new THREE.Mesh(G.ring, basic(team, 0.8));
+      const edge = new THREE.Mesh(edgeRing(a.radius), basic(team, 0.8));
       edge.scale.setScalar(a.radius);
       edge.position.y = 0.008;
       const fill = new THREE.Mesh(G.circle, basic(a.color, 0.5, true));
@@ -786,12 +783,13 @@ export class Fx {
     fill.position.y = 0.005;
     for (const sx of [-1, 1]) {
       const side = new THREE.Mesh(G.line, basic(tc, 0.7));
-      side.scale.set(0.06, 1, 1);
+      side.scale.set(TELEGRAPH.side, 1, 1);
       side.position.set((sx * width) / 2, 0.008, 0);
       stretch.add(side);
     }
     stretch.add(base, fill);
     group.add(stretch);
+    soften(group);
     this.group.add(group);
     return { group, stretch, fill };
   }
@@ -800,7 +798,7 @@ export class Fx {
     const group = new THREE.Group();
     const base = new THREE.Mesh(G.circle, basic(this.teamColor(team), 0.1));
     base.scale.setScalar(radius);
-    const edge = new THREE.Mesh(G.ring, basic(this.teamColor(team), 0.9));
+    const edge = new THREE.Mesh(edgeRing(radius), basic(this.teamColor(team), 0.9));
     edge.scale.setScalar(radius);
     edge.position.y = 0.01;
     group.add(base, edge);
@@ -810,6 +808,7 @@ export class Fx {
       view.fill.position.y = 0.005;
       group.add(view.fill);
     }
+    soften(group);
     this.group.add(group);
     return view;
   }
@@ -850,6 +849,7 @@ export class Fx {
     head.rotation.y = Math.PI;
     head.position.set(0, 0.012, -depth / 2 + 1.02 * FOLD_ARROW);
     group.add(crease, shaft, head);
+    soften(group);
     this.group.add(group);
     return { group, fill };
   }
@@ -881,7 +881,7 @@ export class Fx {
     const group = new THREE.Group();
     const fill = new THREE.Mesh(G.circle, basic(z.color, 0.36, true));
     fill.scale.setScalar(z.radius);
-    const edge = new THREE.Mesh(G.ring, basic(this.teamColor(z.team), 0.9));
+    const edge = new THREE.Mesh(edgeRing(z.radius), basic(this.teamColor(z.team), 0.9));
     edge.scale.setScalar(z.radius);
     edge.position.y = 0.008;
     const simmer = new THREE.Mesh(G.ring, basic(0xfff0d6, 0.45, true));
@@ -902,7 +902,33 @@ export class Fx {
     }
   }
 
+  /** A wind-up was cut short (castCancel, interrupted): its telegraph turns red and fades, in place of vanishing. */
+  interrupted(unit: number): void {
+    const v = this.casts.get(unit);
+    if (!v) return;
+    this.casts.delete(unit);
+    const base: [THREE.MeshBasicMaterial, number][] = [];
+    v.group.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const m = mesh.material as THREE.MeshBasicMaterial;
+      m.color.set(INTERRUPT.color);
+      base.push([m, m.opacity]);
+    });
+    this.cuts.push({ group: v.group, t: 0, base });
+  }
+
   sync(state: MatchState, time: number, dt: number, pos: (e: { id: number; x: number; z: number }) => { x: number; z: number }): void {
+    for (let i = this.cuts.length - 1; i >= 0; i--) {
+      const c = this.cuts[i]!;
+      c.t += dt;
+      const k = Math.min(1, c.t / INTERRUPT.time);
+      for (const [m, o] of c.base) m.opacity = o * (1 - k);
+      if (k >= 1) {
+        discard(this.group, c.group);
+        this.cuts.splice(i, 1);
+      }
+    }
     // Transients.
     for (let i = this.transients.length - 1; i >= 0; i--) {
       const f = this.transients[i]!;
@@ -922,8 +948,6 @@ export class Fx {
     this.ramen.update();
     this.lastState = state;
     this.ctx = this.makeCtx(state, time, pos);
-    this.flashT += dt;
-    this.flash.intensity = this.flashT < this.flashDur ? this.flashPeak * (1 - this.flashT / this.flashDur) ** 2 : 0;
 
     // Projectiles.
     const seen = new Set<number>();
@@ -985,9 +1009,9 @@ export class Fx {
       v.fill.scale.setScalar(Math.max(0.01, g.radius * k));
       const cs = g.radius * (1.9 - 0.9 * k);
       v.closing.scale.set(cs, 1, cs);
-      v.closing.material.opacity = 0.25 + 0.65 * k;
+      v.closing.material.opacity = (0.25 + 0.65 * k) * TELEGRAPH.alpha;
       // The edge pulses faster as the explosion approaches.
-      v.edge.material.opacity = 0.7 + 0.3 * Math.sin(time * (8 + 26 * k));
+      v.edge.material.opacity = (0.7 + 0.3 * Math.sin(time * (8 + 26 * k))) * TELEGRAPH.alpha;
       if (g.drag > 0 && dt > 0 && v.look !== "pool" && !this.kitCode(g.abilityId)) {
         // A whirl: streaks run from the rim to the middle, the way everything inside is being dragged.
         const col = rgb(abilityById(g.abilityId)?.color ?? "#8f73ff");
@@ -1066,12 +1090,12 @@ export class Fx {
           this.casts.delete(u.id);
           v = undefined;
         }
-        if (!v && a) {
+        if (!v && a && drawsWindUp(champ, u.cast.slot, a) && (u.team === this.viewerTeam || seenByEnemies(a))) {
           const made = this.makeCast(u, a);
           if (made) this.casts.set(u.id, (v = made));
         }
-        if (v && a) {
-          seen.add(u.id);
+        if (a) {
+          // What a wind-up shows on its caster, whether or not the ground shows it (a basic attack's does not).
           const k = castProgress(state, u);
           const ax = u.aim.x - u.x;
           const az = u.aim.z - u.z;
@@ -1080,6 +1104,13 @@ export class Fx {
           if (ad > 0) for (const m of this.kits) m.cast?.(u.id, p.x, p.z, ax / ad, az / ad, a, k, this.ctx, dt);
           // The ball in her hand is on her, hidden by the fog with her; the wind-up's telegraph is not (a danger).
           if (ad > 0 && codeOn(a.vfx?.code, "cast") && !this.hidden.has(u.id)) this.fireShots.gather(u.id, p.x, p.z, ax / ad, az / ad, k, this.paletteOf(state, u.id, a.color).col, dt);
+        }
+        if (v && a) {
+          seen.add(u.id);
+          const k = castProgress(state, u);
+          const ax = u.aim.x - u.x;
+          const az = u.aim.z - u.z;
+          const ad = Math.hypot(ax, az);
           if (a.kind === "groundAoe" || a.kind === "ring" || a.kind === "slowDome") {
             const t = reach(state, u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);
@@ -1201,10 +1232,10 @@ export class Fx {
         }
       }
       // Her doubles throw what she throws (the `double` command): the same line from each of them to her cursor, for
-      // as long as he winds the shot up. A danger, so it is drawn to everyone, like his own.
+      // as long as he winds the shot up. Drawn to whoever sees her own (telegraph.ts seenByEnemies: her side only).
       const twins = champ.companion?.command;
       const shot = u.cast ? abilityOf(u, u.cast.slot) : undefined;
-      if (u.cast && shot?.kind === "projectile" && !shot.fan && twins?.kind === "double" && twins.repeats.includes(u.cast.slot)) {
+      if (u.cast && shot?.kind === "projectile" && !shot.fan && twins?.kind === "double" && twins.repeats.includes(u.cast.slot) && drawsWindUp(champ, u.cast.slot, shot) && (u.team === this.viewerTeam || seenByEnemies(shot))) {
         for (const c of state.units) {
           if (c.kind !== "companion" || c.owner !== u.id || c.dead || c.echo <= 0) continue;
           let w = this.casts.get(c.id);
@@ -1659,6 +1690,8 @@ export class Fx {
     const none = new Set<number>();
     for (const f of this.transients) discard(this.group, f.mesh);
     this.transients.length = 0;
+    for (const c of this.cuts) discard(this.group, c.group);
+    this.cuts.length = 0;
     this.prune(this.projectiles, none, (v) => {
       v.core?.dispose();
       if (v.chain) this.group.remove(v.chain);

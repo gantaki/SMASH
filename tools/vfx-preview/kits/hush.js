@@ -161,7 +161,6 @@ function dustHit(x, y, z, dx, dz, s = 1) {
   K.flare(x, y, z, 1.5 * s, 0.16);
   K.P.emit(x, y, z, { n: Math.round(10 * s), spd: 3, dx, dz, cone: 0.9, col: PALE, col2: OLIVE, life: 0.4, size: 0.18, drag: 3 });
   ash(x, y, z, V(dx * 0.6, 0.3, dz * 0.6), 0.5, 0.35 * s, 0.9 * s, 0.25);
-  K.glow(x, y, z, 6);
 }
 
 K.kit("hush", {
@@ -190,7 +189,7 @@ K.kit("hush", {
         const base = V(foe.x - hand.x, 0, foe.z - hand.z).normalize();
         // Wind-up: dust drawn into the hand.
         if (t < cast) {
-          const k = t / cast; K.glow(hand.x, hand.y, hand.z, 5 + 6 * k);
+          const k = t / cast;
           if (dt > 0) { const a = rand(0, TAU), r = rand(0.5, 0.9); K.P.emit(hand.x + Math.cos(a) * r, hand.y + rand(-0.3, 0.3), hand.z + Math.sin(a) * r, { spd: 0, pull: 30, px: hand.x, pz: hand.z, col: PALE, col2: FOX, life: 0.25, size: 0.13 }); }
         }
         if (ev(cast)) { K.flare(hand.x, hand.y, hand.z, ex ? 1.6 : 1.1, 0.14); }
@@ -212,7 +211,6 @@ K.kit("hush", {
             const p = hand.clone().addScaledVector(dir, d).add(V(dir.z * wob, Math.sin(d * 3.1 + j) * (ex ? 0.06 : 0), -dir.x * wob));
             flyDust(o, p, dir, d, dt, ex ? 0.8 : 1);
             o.beam.material.uniforms.uFade.value = 1;
-            K.glow(p.x, p.y, p.z, ex ? 4 : 5);
             // Through the ally: motes settle on them, a soft ring at their feet, regen for a while.
             const aAlong = toAlly.dot(dir), aSide = Math.abs(toAlly.x * dir.z - toAlly.z * dir.x);
             if (!o.passed && aSide < 0.7 && d >= aAlong) {
@@ -257,10 +255,9 @@ K.kit("hush", {
         const cast = 0.25, flyT = 0.18, spawn = cast + flyT, burst = spawn + 0.9, R = 2.4;
         const foe = K.foe.position, C = V(0, 0, -5.4); K.foe.position.set(0, K.foe.position.y, -5.4);
         const hand = K.hand(K.hero, 1.3);
-        if (t < cast) K.glow(hand.x, hand.y, hand.z, 6 * t / cast);
         // The thrown mote: a low arc to the point.
         const fk = (t - cast) / flyT; this.seed.visible = fk >= 0 && fk < 1;
-        if (this.seed.visible) { const p = hand.clone().lerp(V(C.x, 0.3, C.z), fk); p.y += 2.2 * fk * (1 - fk); this.seed.position.copy(p); if (dt > 0) motes(p.x, p.y, p.z, { spd: 0.2, life: 0.4, size: 0.12 }); K.glow(p.x, p.y, p.z, 6); }
+        if (this.seed.visible) { const p = hand.clone().lerp(V(C.x, 0.3, C.z), fk); p.y += 2.2 * fk * (1 - fk); this.seed.position.copy(p); if (dt > 0) motes(p.x, p.y, p.z, { spd: 0.2, life: 0.4, size: 0.12 }); }
         const u = this.pool.material.uniforms; this.pool.position.set(C.x, 0.04, C.z);
         const s = t - spawn;
         this.pool.visible = s >= 0 && s < 0.9 + 0.8;
@@ -271,12 +268,11 @@ K.kit("hush", {
           u.uBurst.value = s >= 0.9 ? 0.15 * Math.exp(-(s - 0.9) * 5) : 0;
           // Pollen spiralling down into the circle while it sings.
           if (s < 0.9 && dt > 0) for (let i = 0; i < 2; i++) { const a = rand(0, TAU), r = rand(0.4, R); K.P.emit(C.x + Math.cos(a) * r, rand(1.6, 2.6), C.z + Math.sin(a) * r, { spd: 0.4, vy: -1.1, col: PALE, col2: FOX, life: 0.9, size: 0.13, pull: 0.6, px: C.x, pz: C.z }); }
-          if (s < 0.9) K.glow(C.x, 1.4, C.z, 1.5 + 2 * fill);
         }
         if (ev(spawn)) { K.wave(C.x, C.z, 0.3, R, 0.3, 0.16, 0.4, { pal: PAL }); K.flare(C.x, 0.4, C.z, 1.2, 0.15); }
         for (const at of [0.1, 0.45]) if (ev(spawn + at)) K.wave(C.x, C.z, R * 0.95, 0.35, 0.45, 0.12, 0.28, { pal: PAL });
         if (ev(burst)) {
-          K.flash(C.x, 1.4, C.z, 8, 0.5); K.wave(C.x, C.z, R * 0.6, R + 0.6, 0.6, 0.2, 0.4, { pal: PAL });
+          K.wave(C.x, C.z, R * 0.6, R + 0.6, 0.6, 0.2, 0.4, { pal: PAL });
           for (let i = 0; i < 40; i++) { const a = rand(0, TAU), r = Math.sqrt(Math.random()) * R; K.P.emit(C.x + Math.cos(a) * r, 0.15, C.z + Math.sin(a) * r, { spd: 0.2, vy: rand(1, 2.4), drag: 2.2, col: PALE, col2: OLIVE, life: rand(1, 1.6), size: rand(0.12, 0.2) }); }
           for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; ash(C.x + Math.cos(a) * 1.4, 0.4, C.z + Math.sin(a) * 1.4, V(Math.cos(a) * 0.4, 0.3, Math.sin(a) * 0.4), 1.2, 0.8, 1.8, 0.16); }
           this.sleep = 1.8;
@@ -308,11 +304,10 @@ K.kit("hush", {
         K.foe.position.set(-0.4, K.foe.position.y, 2.1); K.face(K.foe, A);
         h.position.copy(t < go ? A : B); K.face(h, t < go ? K.foe.position : B.clone().add(V(0, 0, -3)));
         if (t < cast) {
-          const k = t / cast; K.glow(A.x, 1.2, A.z, 4 + 8 * k);
+          const k = t / cast;
           if (dt > 0) for (let i = 0; i < 2; i++) { const a = rand(0, TAU), r = rand(0.9, 1.4); K.P.emit(A.x + Math.cos(a) * r, rand(0.5, 1.6), A.z + Math.sin(a) * r, { spd: 0, pull: 25, px: A.x, pz: A.z, col: PALE, col2: FOX, life: 0.2, size: 0.14 }); }
         }
         if (ev(go)) {
-          K.flash(A.x, 1.2, A.z, 16, 0.4);
           this.cT = 0;
           for (let i = 0; i < 20; i++) { const a = rand(0, TAU), r = Math.sqrt(Math.random()) * R * 0.7; ash(A.x + Math.cos(a) * r, rand(0.4, 1.6), A.z + Math.sin(a) * r, V(Math.cos(a) * 1.2, 0.25, Math.sin(a) * 1.2), rand(1.6, 2.0), rand(1.1, 1.4), rand(2.0, 2.6), 0.42, i % 3 ? "#8a877e" : "#6f6c64", rand(0, 0.05)); }
           K.P.emit(A.x, 1, A.z, { n: 36, spd: 3, up: 0.4, vy: 0.4, drag: 2.4, col: PALE, col2: OLIVE, life: 1.2, size: 0.16, jit: 1.2 });
@@ -351,7 +346,7 @@ K.kit("hush", {
         const h = K.hero, cast = 0.15, f = h.rotation.y, hp = h.position;
         if (t < cast) K.foe.position.set(0, 0, 1.4);
         if (t < cast) {
-          const k = t / cast; K.glow(hp.x, 1.3, hp.z + 0.4, 6 * k);
+          const k = t / cast;
           if (dt > 0) for (let i = 0; i < 2; i++) { const a = rand(-1.2, 1.2), sx = Math.sign(a) || 1; K.P.emit(hp.x + sx * rand(0.6, 1.1), rand(0.8, 1.6), hp.z + rand(-0.2, 0.4), { spd: 0, pull: 30, px: hp.x, pz: hp.z + 0.5, col: ASHC, col2: SOOTC, life: 0.15, size: 0.15 }); }
         }
         if (ev(cast)) {
@@ -361,7 +356,6 @@ K.kit("hush", {
           dustify(K.slash(hp.x, hp.z, f, { r: 1.9, inner: 0.25, arc: 1.25, dur: 0.2, trail: 0.7, a: 1.2, pal: ASH_PAL, under: 0, flip: true }), 0.55);
           dustify(K.gust(hp.x, hp.z, f, { r: 4.2, arc: 0.95, dur: 0.36, len: 0.5, a: 1.3, pal: ASH_PAL, under: 0 }), 0.6);
           K.gust(hp.x, hp.z, f, { r: 4.0, arc: 0.9, dur: 0.3, len: 0.06, a: 0.32, pal: PAL, under: 0.5 });
-          K.flash(hp.x, 1.2, hp.z - 1.2, 14, 0.25);
           for (let i = 0; i < 9; i++) { const a = f + rand(-0.8, 0.8), sp = rand(5, 8); ash(hp.x + Math.sin(a) * 0.8, rand(0.5, 1.4), hp.z + Math.cos(a) * 0.8, V(Math.sin(a) * sp, 0.2, Math.cos(a) * sp), rand(0.5, 0.7), 0.5, 1.4, 0.3, i % 2 ? DUST_T : "#8d8a81"); }
           for (const s of [-0.6, -0.2, 0.2, 0.6]) K.P.emit(hp.x + Math.sin(f + s) * 0.7, 1.1, hp.z + Math.cos(f + s) * 0.7, { n: 6, spd: 9, dx: Math.sin(f + s), dz: Math.cos(f + s), cone: 0.25, col: PALE, col2: ASHC, life: 0.35, size: 0.15, drag: 3 });
           K.pushDir(V(Math.sin(f), 0, Math.cos(f)), 3.5, 0.2); K.hop(0.2);
@@ -398,18 +392,17 @@ K.kit("hush", {
         const stop = hand.distanceTo(to) - 0.5;
         // Wind-up: a small pair of eye-spots opens at her hand.
         this.cast.visible = t < cast;
-        if (this.cast.visible) { const k = t / cast; this.cast.position.set(hand.x, hand.y + 0.35, hand.z); this.cast.scale.set(0.9 * easeOut(k * 1.4), 0.45 * easeOut(k * 1.4), 1); this.cast.material.opacity = 0.75; K.glow(hand.x, hand.y, hand.z, 7 * k); }
+        if (this.cast.visible) { const k = t / cast; this.cast.position.set(hand.x, hand.y + 0.35, hand.z); this.cast.scale.set(0.9 * easeOut(k * 1.4), 0.45 * easeOut(k * 1.4), 1); this.cast.material.opacity = 0.75; }
         const d = (t - cast) * sp, fly = d >= 0 && d < stop;
         this.head.visible = this.trail.visible = fly;
         if (fly) {
           const p = hand.clone().addScaledVector(dir, d); this.head.position.copy(p);
           K.aim(this.trail, p, dir, Math.min(d, 2.4), d);
           if (dt > 0) { motes(p.x, p.y, p.z, { n: 2, spd: 0.4, life: 0.6, size: 0.15, jit: 0.25 }); this.puffD += dt; if (this.puffD > 0.04) { this.puffD = 0; ash(p.x, p.y, p.z, V(0, 0.15, 0), 0.6, 0.35, 0.9, 0.18); } }
-          K.glow(p.x, p.y, p.z, 7);
         }
         const hitT = cast + stop / sp;
         if (ev(hitT)) {
-          this.hitT = 0; K.flash(foe.x, 1.5, foe.z, 18, 0.4); K.flare(foe.x, 1.3, foe.z + 0.3, 2, 0.16);
+          this.hitT = 0; K.flare(foe.x, 1.3, foe.z + 0.3, 2, 0.16);
           K.P.emit(foe.x, 1.4, foe.z + 0.2, { n: 18, spd: 3.5, up: 0.5, col: PALE, col2: OLIVE, life: 0.5, size: 0.16, drag: 3 });
           ash(foe.x, 1.4, foe.z + 0.3, V(0, 0.4, 0.3), 0.7, 0.6, 1.5, 0.25);
           K.hop(0.12); K.foe.rotation.y = Math.PI; K.pushDir(V(0, 0, -1), 2.2, 1.1);
@@ -421,7 +414,6 @@ K.kit("hush", {
           this.wb.visible = this.wg.visible = fade > 0;
           for (const w of [this.wb, this.wg]) { w.position.set(foe.x, 2.2, foe.z + 0.2); w.scale.set(W, H * (0.6 + 0.4 * open), 1); }
           this.wb.material.opacity = 0.9 * fade; this.wg.material.opacity = (s < 0.2 ? 1.0 : 0.85) * fade;
-          if (s < 0.5) K.glow(foe.x, 2, foe.z + 0.5, 4 * fade);
           const fear = s < 1.1;
           this.mini.visible = fear && s > 0.25;
           if (this.mini.visible) { this.mini.position.set(foe.x, 2.35, foe.z); this.mini.scale.set(0.8, 0.4, 1); this.mini.material.opacity = 0.75 * Math.min(1, (s - 0.25) / 0.15) * (s > 0.9 ? (1.1 - s) / 0.2 : 1); }
@@ -465,7 +457,6 @@ K.kit("hush", {
         this.cone.material.uniforms.uA.value = life * (0.55 + 0.3 * lk) + (this.feedT !== undefined ? 0.5 * Math.exp(-this.feedT * 6) : 0);
         const bulb = 1 + 0.3 * lk + (this.feedT !== undefined ? 0.4 * Math.exp(-this.feedT * 6) : 0);
         m.bulb.scale.setScalar(bulb); m.halo.scale.setScalar((0.9 + 1.4 * life) * bulb); m.halo.material.opacity = 0.45 + 0.35 * life;
-        K.glow(pos.x, pos.y - 0.3, pos.z, 2 + 2.5 * life * (1 + 0.5 * lk));
         if (ev(hang)) { K.wave(P.x, P.z, 0.4, 3.5, 0.5, 0.25, 0.55, { pal: PAL }); K.flare(P.x, P.y - 0.3, P.z, 1.8, 0.2); }
         if (on && life > 0 && dt > 0) {
           // Pollen settling in the beam; the two friends in it are healed.
@@ -477,7 +468,7 @@ K.kit("hush", {
         const sh = this.sh; sh.head.visible = sh.beam.visible = d >= 0 && d < L;
         if (sh.head.visible) flyDust(sh, hand.clone().addScaledVector(dir, d), dir, d, dt);
         const throughD = P.clone().setY(hand.y).sub(hand).dot(dir);
-        if (ev(st + throughD / 18)) { this.fed = true; this.feedT = 0; K.flash(P.x, P.y, P.z, 16, 0.4); K.flare(P.x, P.y - 0.3, P.z, 2.4, 0.22); K.P.emit(P.x, P.y - 0.2, P.z, { n: 16, spd: 2, vy: 0.6, col: PALE, col2: FOX, life: 0.5, size: 0.17 }); K.wave(P.x, P.z, 1.5, 3.5, 0.45, 0.2, 0.45, { pal: PAL }); }
+        if (ev(st + throughD / 18)) { this.fed = true; this.feedT = 0; K.flare(P.x, P.y - 0.3, P.z, 2.4, 0.22); K.P.emit(P.x, P.y - 0.2, P.z, { n: 16, spd: 2, vy: 0.6, col: PALE, col2: FOX, life: 0.5, size: 0.17 }); K.wave(P.x, P.z, 1.5, 3.5, 0.45, 0.2, 0.45, { pal: PAL }); }
         if (this.feedT !== undefined) this.feedT += dt;
         if (ev(st + L / 18)) dustHit(aim.x, aim.y, aim.z + 0.5, 0, -1);
       },
@@ -504,8 +495,7 @@ K.kit("hush", {
         K.foe.position.set(2.2, K.foe.position.y, Math.min(fz, -1)); K.face(K.foe, h.position);
         const life = s < 0 ? 0 : on ? Math.min(1, s / 0.25) : Math.max(0, 1 - (s - D) / 0.45);
         const hp = h.position, hand = K.hand(h, 1.5);
-        if (t < 0.3) K.glow(hand.x, hand.y, hand.z, 12 * t);
-        if (ev(0.3)) { K.flash(hp.x, 2, hp.z, 18, 0.5); K.flare(hand.x, hand.y + 0.3, hand.z, 2.4, 0.25); K.wave(hp.x, hp.z, 0.5, R, 0.55, 0.3, 0.6, { pal: PAL }); }
+        if (ev(0.3)) { K.flare(hand.x, hand.y + 0.3, hand.z, 2.4, 0.25); K.wave(hp.x, hp.z, 0.5, R, 0.55, 0.3, 0.6, { pal: PAL }); }
         this.pool.visible = this.col.visible = this.wings.visible = life > 0; const wd = this.wings.children[0], wl = this.wings.children[1];
         if (life > 0) {
           const u = this.pool.material.uniforms; this.pool.position.set(hp.x, 0.04, hp.z); u.uA.value = 0.85 * life; u.uK.value = 0.6; u.uFill.value = 1;
@@ -515,7 +505,6 @@ K.kit("hush", {
           const breath = 1 + 0.04 * Math.sin(Math.max(0, s) * 2.4);
           this.wings.position.set(hp.x, 0.05, hp.z - 0.6); this.wings.scale.set(9.4 * open * breath, 1, 9.4 * (0.75 + 0.25 * open));
           wd.material.opacity = 0.6 * life; wl.material.opacity = 0.5 * life;
-          K.glow(hp.x, 2.6, hp.z, 4 * life);
           if (dt > 0) for (let i = 0; i < 2; i++) { const a = rand(0, TAU), r = Math.sqrt(Math.random()) * R; motes(hp.x + Math.cos(a) * r, 0.15, hp.z + Math.sin(a) * r, { spd: 0.05, vy: rand(0.5, 0.9), life: 1.4, size: rand(0.1, 0.16), drag: 0.3, col2: FOX }); }
         }
         if (on) {

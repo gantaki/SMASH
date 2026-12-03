@@ -1555,6 +1555,14 @@ export interface MatchRules {
    * and the host, and a press made a frame early. More cooldown than this left: refused at once, and shown.
    */
   pressGrace: number;
+  /**
+   * The moment after an ability fires before another can start (walking is free), for one with no `recovery` of its
+   * own: Battlerite's post-cast time and its global cooldown (docs/BATTLERITE_FEEL.md §3). No two abilities go off in
+   * the same instant; a press made meanwhile waits it out (ADR 0023). A basic attack's is short, and shorter than its
+   * cooldown, so it does not slow the attack down: `basicRanged` for a shot, `basicMelee` for a blow (a cone, a smash).
+   * Everything else, an EX of the basic attack included: `other`. A companion command has none.
+   */
+  afterCast: { basicRanged: number; basicMelee: number; other: number };
   movement: MovementConfig;
   /**
    * `commandCost` is what a companion command costs: one part of the bar (max / commandCost parts are drawn on it).
@@ -1670,6 +1678,13 @@ export interface MatchRules {
   };
   /** Touching a bumper kicks a unit `kick` m away; a body shoved into one bounces back `bounce` m instead of slamming. */
   bumper: { kick: number; bounce: number; duration: number };
+  /**
+   * The pace of a shove (a knockback; not a pull or a carry). It covers its distance in its duration, but not at one
+   * speed: it leaves at `launch` times its average speed and slows to a stop, along a cubic ease-out (a Hermite curve
+   * from slope `launch` to slope 0). 1 to 3 (content.test.ts): above 3 it would overshoot and come back. At 2.5, as
+   * Battlerite's knockback curve, four fifths of the distance are behind it at half time, so a slam lands sooner.
+   */
+  shove: { launch: number };
   /** Extra damage of a slam into a spiked wall. */
   spikes: { slamDamage: number };
   /** Powder barrel (explosive crate): burns `fuse` s once broken, then blows up. */

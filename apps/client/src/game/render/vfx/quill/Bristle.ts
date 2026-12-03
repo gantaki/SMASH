@@ -8,7 +8,7 @@ import * as THREE from "three";
 import type { BristleAbility } from "@smash/content";
 import { stanceAbility, statusTime, type ChampionUnit, type SimEvent } from "@smash/sim";
 import type { FxCtx } from "../kits.ts";
-import { arcMesh, disposeMesh, flare, flash, glow, motes, ringWave, setU, splinters, type Q } from "./parts.ts";
+import { arcMesh, disposeMesh, flare, motes, ringWave, setU, splinters, type Q } from "./parts.ts";
 import type { FloorMesh } from "../earth.ts";
 
 const DEG = Math.PI / 180;
@@ -22,8 +22,6 @@ const OUT = 0.25;
 const LEFT = 0.15;
 /** A flare on the arc when the back is struck (added strength), and how fast it falls off (per second). */
 const BOOST = { a: 0.4, fall: 4 };
-/** The glow off his back while he bristles (lamp intensity), base and EX. */
-const BACK_GLOW = { base: 5, ex: 7 };
 
 interface Stance {
   arc: FloorMesh;
@@ -57,7 +55,6 @@ export class Bristle {
     const px = x + dx * u.radius * 0.8;
     const pz = z + dz * u.radius * 0.8;
     flare(kit, pal, px, 1.15, pz, 1.6, 0.14);
-    flash(kit, pal, px, 1.15, pz, 40, 0.2);
     splinters(kit, pal, px, 1.15, pz, 6, dx, dz, 3, 1.5);
     ringWave(kit, pal, x, z, 0.6, 1.6, 0.22, 0.14, 0.6);
     const s = this.stances.get(u.id);
@@ -105,7 +102,6 @@ export class Bristle {
       setU(s.arc, "uK", LEFT + (1 - LEFT) * left);
       s.boost = Math.max(0, s.boost - dt * BOOST.fall);
       setU(s.arc, "uA", Math.min(1, s.age / IN) * (ex ? LOOK.ex.a : LOOK.base.a) + s.boost);
-      if (s.arc.visible) glow(kit, pal, p.x + Math.sin(u.face) * 0.7, 1.4, p.z + Math.cos(u.face) * 0.7, ex ? BACK_GLOW.ex : BACK_GLOW.base);
     }
     for (const [id, s] of this.stances) {
       if (live.has(id)) continue;

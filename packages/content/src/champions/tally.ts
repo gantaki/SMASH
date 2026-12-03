@@ -25,7 +25,7 @@ const NUDGE: CompanionInteraction = { kind: "nudge", distance: 1.5, speed: 14 };
  * basic attack: six snares in a row would never let go of whoever they hit.
  */
 const BULLET: ProjectileSpec = {
-  speed: 30,
+  speed: 36,
   range: 8.5,
   radius: 0.2,
   // The first round of the drum; the rest are in DRUM.damage.
@@ -64,7 +64,7 @@ export const tally: Champion = {
         // A shot every 0.18 s: the drum is out in about a second.
         cooldown: 0.1,
         castTime: 0.08,
-        castMoveMultiplier: 0.7,
+        castMoveMultiplier: 0.5,
         ...BULLET,
         magazine: DRUM,
         throughCompanion: NUDGE,
@@ -101,7 +101,7 @@ export const tally: Champion = {
       castTime: 0.9,
       // She stands still to aim it.
       castMoveMultiplier: 0,
-      speed: 30,
+      speed: 48,
       range: 17,
       radius: 0.25,
       onHit: { damage: 28 },
@@ -159,10 +159,10 @@ export const tally: Champion = {
       description: "Fires a wire net ({mid range}) that opens on the first enemy it hits: {4 damage} and [root] for {1 s}.",
       icon: "net",
       cooldown: 9.5,
-      castTime: 0.15,
-      castMoveMultiplier: 0.6,
+      castTime: 0.25,
+      castMoveMultiplier: 0.4,
       // Fast and narrow, out to the revolver's range: a short root from a quick shot (the control budget's rule 1).
-      speed: 26,
+      speed: 34,
       range: 9,
       radius: 0.35,
       onHit: { damage: 4, status: [{ id: "root", duration: 1 }] },
@@ -194,7 +194,7 @@ export const tally: Champion = {
       energyCost: 100,
       castTime: 0.4,
       castMoveMultiplier: 0.3,
-      speed: 24,
+      speed: 34,
       range: 14,
       radius: 0.3,
       // Three to pin, the fourth throws: one slam at the end, not four in a row against the same wall.

@@ -3,6 +3,9 @@ import { BOT_DIFFICULTIES, defaultTuning, playableChampions, rules, surfaces, ty
 import type { TrainingCommand } from "@smash/sim";
 import type { TrainingStats } from "../game/Game.ts";
 import { DEFAULT_FEEL, type ViewFeel } from "../game/render/feel.ts";
+import { surfaceDescription, surfaceName } from "../i18n/content.ts";
+import { fixed, t, tKey, type Vars } from "../i18n/t.ts";
+import { difficultyLabels } from "./Menu.tsx";
 import { kitChanges, kitChangesText, kitGroups, type KitField, type KitPatch } from "../game/kitTuning.ts";
 
 interface Props {
@@ -33,6 +36,8 @@ interface Range {
   label: string;
   /** Shown on hover: what it changes. */
   hint: string;
+  /** The numbers the hint names. */
+  hintVars?: Vars;
   min: number;
   max: number;
   step: number;
@@ -51,59 +56,62 @@ type TabId = "move" | "combat" | "camera" | "death" | "kit" | "lab";
 const TABS: { id: TabId; label: string; rows: Row[] }[] = [
   {
     id: "move",
-    label: "Move",
+    label: tKey("Move"),
     rows: [
-      { src: "sim", key: "moveSpeed", label: "Run speed", hint: "Every champion's and companion's run speed.", min: 0.6, max: 1.5, step: 0.02, format: (v) => `${(rules.movement.speed * v).toFixed(1)} m/s` },
-      { src: "sim", key: "accelTime", label: "Acceleration", hint: "Time to reach full speed from a stand.", min: 0, max: 0.3, step: 0.01, format: ms },
-      { src: "sim", key: "decelTime", label: "Deceleration", hint: "Time to stop once the keys are let go.", min: 0, max: 0.3, step: 0.01, format: ms },
-      { src: "sim", key: "turnRate", label: "Turn", hint: "How fast the champion turns to the cursor while walking (share of the angle a second).", min: 2, max: 40, step: 1, format: perS },
-      { src: "sim", key: "castTurnRate", label: "Turn, wind-up", hint: "How fast it turns to the cursor during a wind-up.", min: 2, max: 60, step: 1, format: perS },
+      { src: "sim", key: "moveSpeed", label: tKey("Run speed"), hint: tKey("Every champion's and companion's run speed."), min: 0.6, max: 1.5, step: 0.02, format: (v) => `${(rules.movement.speed * v).toFixed(1)} m/s` },
+      { src: "sim", key: "accelTime", label: tKey("Acceleration"), hint: tKey("Time to reach full speed from a stand."), min: 0, max: 0.3, step: 0.01, format: ms },
+      { src: "sim", key: "decelTime", label: tKey("Deceleration"), hint: tKey("Time to stop once the keys are let go."), min: 0, max: 0.3, step: 0.01, format: ms },
+      { src: "sim", key: "turnRate", label: tKey("Turn"), hint: tKey("How fast the champion turns to the cursor while walking (share of the angle a second)."), min: 2, max: 40, step: 1, format: perS },
+      { src: "sim", key: "castTurnRate", label: tKey("Turn, wind-up"), hint: tKey("How fast it turns to the cursor during a wind-up."), min: 2, max: 60, step: 1, format: perS },
     ],
   },
   {
     id: "combat",
-    label: "Combat",
+    label: tKey("Combat"),
     rows: [
-      { src: "sim", key: "castTime", label: "Wind-up", hint: "Every wind-up, as a share of its time in content.", min: 0, max: 2, step: 0.05, format: pct },
-      { src: "sim", key: "cooldown", label: "Cooldown", hint: "Every cooldown, as a share of its time in content.", min: 0, max: 1.5, step: 0.05, format: pct },
-      { src: "sim", key: "projectileSpeed", label: "Projectile speed", hint: "Every projectile's speed.", min: 0.4, max: 1.8, step: 0.02, format: pct },
-      { src: "sim", key: "damage", label: "Damage", hint: "All damage dealt, by everyone.", min: 0, max: 3, step: 0.05, format: pct },
-      { src: "sim", key: "knockback", label: "Knockback", hint: "The distance of every shove (a charge's carry keeps pace with the charge).", min: 0, max: 3, step: 0.05, format: pct },
-      { src: "sim", key: "slamStun", label: "Slam stun", hint: `The stun of a slam into something hard (${rules.slam.stun} s by default), and of Quill's quills driven in by a slam or a bump.`, min: 0, max: 3, step: 0.05, format: (v) => `${(rules.slam.stun * v).toFixed(2)} s` },
+      { src: "sim", key: "castTime", label: tKey("Wind-up"), hint: tKey("Every wind-up, as a share of its time in content."), min: 0, max: 2, step: 0.05, format: pct },
+      { src: "sim", key: "cooldown", label: tKey("Cooldown"), hint: tKey("Every cooldown, as a share of its time in content."), min: 0, max: 1.5, step: 0.05, format: pct },
+      { src: "sim", key: "projectileSpeed", label: tKey("Projectile speed"), hint: tKey("Every projectile's speed."), min: 0.4, max: 1.8, step: 0.02, format: pct },
+      { src: "sim", key: "damage", label: tKey("Damage"), hint: tKey("All damage dealt, by everyone."), min: 0, max: 3, step: 0.05, format: pct },
+      { src: "sim", key: "knockback", label: tKey("Knockback"), hint: tKey("The distance of every shove (a charge's carry keeps pace with the charge)."), min: 0, max: 3, step: 0.05, format: pct },
+      { src: "sim", key: "slamStun", label: tKey("Slam stun"), hint: tKey("The stun of a slam into something hard ({{stun}} s by default), and of Quill's quills driven in by a slam or a bump."), hintVars: { stun: rules.slam.stun }, min: 0, max: 3, step: 0.05, format: (v) => `${(rules.slam.stun * v).toFixed(2)} s` },
     ],
   },
   {
     id: "camera",
-    label: "Camera",
+    label: tKey("Camera"),
     rows: [
-      { heading: "Hit kick: your own big hits" },
-      { src: "view", key: "kick", label: "Kick", hint: "How far a big hit of yours (see Big hit from) knocks the picture, before damage is counted.", min: 0, max: 0.6, step: 0.01, format: m },
-      { src: "view", key: "kickPerDamage", label: "Per damage", hint: "Added to the kick for every point of damage dealt.", min: 0, max: 0.04, step: 0.001, format: (v) => `${(v * 100).toFixed(1)} cm` },
-      { src: "view", key: "kickMax", label: "Max kick", hint: "The most the picture is knocked, however many hits land at once.", min: 0, max: 1.5, step: 0.05, format: m },
-      { src: "view", key: "kickReturn", label: "Return", hint: "How fast it springs back: the spring's frequency.", min: 1, max: 15, step: 0.5, format: (v) => `${v.toFixed(1)} Hz` },
-      { src: "view", key: "kickDamping", label: "Bounce", hint: "The spring's damping: 1 settles without going past, lower bounces past the rest point.", min: 0.1, max: 1.5, step: 0.05, format: (v) => v.toFixed(2) },
+      { heading: tKey("Hit kick: your own big hits") },
+      { src: "view", key: "kick", label: tKey("Kick"), hint: tKey("How far a big hit of yours (see Big hit from) knocks the picture, before damage is counted."), min: 0, max: 0.6, step: 0.01, format: m },
+      { src: "view", key: "kickPerDamage", label: tKey("Per damage"), hint: tKey("Added to the kick for every point of damage dealt."), min: 0, max: 0.04, step: 0.001, format: (v) => `${(v * 100).toFixed(1)} cm` },
+      { src: "view", key: "kickMax", label: tKey("Max kick"), hint: tKey("The most the picture is knocked, however many hits land at once."), min: 0, max: 1.5, step: 0.05, format: m },
+      { src: "view", key: "kickReturn", label: tKey("Return"), hint: tKey("How fast it springs back: the spring's frequency."), min: 1, max: 15, step: 0.5, format: (v) => `${v.toFixed(1)} Hz` },
+      { src: "view", key: "kickDamping", label: tKey("Bounce"), hint: tKey("The spring's damping: 1 settles without going past, lower bounces past the rest point."), min: 0.1, max: 1.5, step: 0.05, format: (v) => v.toFixed(2) },
       { choice: "kickDirection" },
-      { heading: "Shake" },
-      { src: "view", key: "shake", label: "Shake", hint: "Every shake: a big hit dealt or taken, slams, falling ultimates, the orb.", min: 0, max: 2.5, step: 0.05, format: pct },
-      { src: "view", key: "bigHit", label: "Big hit from", hint: "A hit you deal or take shakes the view, and one you deal kicks it, only from this much damage on.", min: 0, max: 50, step: 1, format: (v) => `${v.toFixed(0)} dmg` },
-      { src: "view", key: "shakeDecay", label: "Shake decay", hint: "How fast a shake dies down.", min: 0.5, max: 8, step: 0.1, format: perS },
-      { heading: "Follow" },
-      { src: "view", key: "follow", label: "Follow", hint: "How fast the camera catches up with the champion.", min: 1, max: 20, step: 0.5, format: perS },
-      { src: "view", key: "lookAhead", label: "Look-ahead", hint: "How far the camera leans toward the cursor, as a share of the distance to it.", min: 0, max: 0.6, step: 0.01, format: pct },
-      { src: "view", key: "lookAheadMax", label: "Look-ahead max", hint: "The most it leans toward the cursor.", min: 0, max: 12, step: 0.5, format: (v) => `${v.toFixed(1)} m` },
-      { src: "view", key: "distance", label: "Distance", hint: "The camera's height and distance: more sees more of the arena.", min: 0.6, max: 1.6, step: 0.02, format: pct },
+      { heading: tKey("Shake") },
+      { src: "view", key: "shake", label: tKey("Shake"), hint: tKey("Every shake: a big hit dealt or taken, slams, falling ultimates, the orb."), min: 0, max: 2.5, step: 0.05, format: pct },
+      { src: "view", key: "bigHit", label: tKey("Big hit from"), hint: tKey("A hit you deal or take shakes the view, and one you deal kicks it, only from this much damage on."), min: 0, max: 50, step: 1, format: (v) => `${v.toFixed(0)} dmg` },
+      { src: "view", key: "shakeDecay", label: tKey("Shake decay"), hint: tKey("How fast a shake dies down."), min: 0.5, max: 8, step: 0.1, format: perS },
+      { heading: tKey("Follow") },
+      { src: "view", key: "follow", label: tKey("Follow"), hint: tKey("How fast the camera catches up with the champion."), min: 1, max: 20, step: 0.5, format: perS },
+      { src: "view", key: "lookAhead", label: tKey("Look-ahead"), hint: tKey("How far the camera leans toward the cursor, as a share of the distance to it."), min: 0, max: 0.6, step: 0.01, format: pct },
+      { src: "view", key: "lookAheadMax", label: tKey("Look-ahead max"), hint: tKey("The most it leans toward the cursor."), min: 0, max: 12, step: 0.5, format: (v) => `${v.toFixed(1)} m` },
+      { src: "view", key: "distance", label: tKey("Distance"), hint: tKey("The camera's height and distance: more sees more of the arena."), min: 0.6, max: 1.6, step: 0.02, format: pct },
     ],
   },
   {
     id: "death",
-    label: "Death",
+    label: tKey("Death"),
     rows: [
-      { note: "When any champion dies, in any mode, the whole game stops, runs slow, then eases back. Where a death decides the round, the kill cam takes over." },
-      { src: "view", key: "deathFreeze", label: "Freeze", hint: "How long everything stands still the moment a champion dies.", min: 0, max: 0.4, step: 0.01, format: ms },
-      { src: "view", key: "deathSlow", label: "Slow to", hint: "How fast the game runs after the freeze: 100% is no slow motion.", min: 0.05, max: 1, step: 0.05, format: pct },
-      { src: "view", key: "deathSlowHold", label: "Hold", hint: "How long it stays that slow.", min: 0, max: 1.5, step: 0.05, format: ms },
-      { src: "view", key: "deathSlowReturn", label: "Ease back", hint: "How long it takes to get back to full speed.", min: 0, max: 1.5, step: 0.05, format: ms },
-      { action: "killDummy", label: "Kill the opponent", hint: "Strike the opponent (the dummy or the sparring bot) down on the spot, to see the death again" },
+      { note: tKey("When any champion dies, in any mode, the whole game runs slow, then eases back. The death that ends the round is slower and longer (the Final rows).") },
+      { src: "view", key: "deathFreeze", label: tKey("Freeze"), hint: tKey("How long everything stands still the moment a champion dies, before the slow motion."), min: 0, max: 0.4, step: 0.01, format: ms },
+      { src: "view", key: "deathSlow", label: tKey("Slow to"), hint: tKey("How fast the game runs after a death: 100% is no slow motion."), min: 0.01, max: 1, step: 0.01, format: pct },
+      { src: "view", key: "deathSlowHold", label: tKey("Hold"), hint: tKey("How long it stays that slow."), min: 0, max: 1.5, step: 0.05, format: ms },
+      { src: "view", key: "deathSlowReturn", label: tKey("Ease back"), hint: tKey("How long it takes to get back to full speed."), min: 0, max: 1.5, step: 0.05, format: ms },
+      { src: "view", key: "finalSlow", label: tKey("Final: slow to"), hint: tKey("How fast the game runs after the death that ends the round."), min: 0.01, max: 1, step: 0.01, format: pct },
+      { src: "view", key: "finalSlowHold", label: tKey("Final: hold"), hint: tKey("How long the round's last death stays that slow."), min: 0, max: 3, step: 0.05, format: ms },
+      { src: "view", key: "finalSlowReturn", label: tKey("Final: ease back"), hint: tKey("How long it takes to get back to full speed after it."), min: 0, max: 1.5, step: 0.05, format: ms },
+      { action: "killDummy", label: tKey("Kill the opponent"), hint: tKey("Strike the opponent (the dummy or the sparring bot) down on the spot, to see the death again") },
     ],
   },
 ];
@@ -124,22 +132,37 @@ const SWATCH: Record<SurfaceKind, string> = {
   grass: "#4e8c3a",
   canal: "#3b6a6c",
 };
-const LAB_OBJECTS = [
-  { name: "Bumpers", color: "#ff5fa8", text: `Touch one and it kicks you ${rules.bumper.kick} m away; a fighter thrown into it bounces ${rules.bumper.bounce} m instead of a wall slam.` },
-  { name: "Spikes", color: "#9aa0a8", text: `A slam into spikes: +${rules.spikes.slamDamage} damage on top of the wall slam.` },
-  { name: "Powder barrels", color: "#c0392b", text: `Break one and the fuse burns for ${rules.barrel.fuse} s, then a blast: ${rules.barrel.onHit.damage} damage and a shove, to everyone near.` },
-  { name: "Portal", color: "#9b74ef", text: "In through one ring, out of the other. Projectiles and crates too." },
-  { name: "Jump pads", color: "#3f9fd8", text: "Throw you to the blue circle." },
-  { name: "Rift", color: "#ff5a1f", text: `Glows for ${rules.rifts.cycle.warn} s, then erupts: ${rules.rifts.damage} damage every ${rules.rifts.tickInterval} s to whoever stands on it.` },
+const LAB_OBJECTS: { name: string; color: string; text: string; vars?: Vars }[] = [
+  {
+    name: tKey("Bumpers"),
+    color: "#ff5fa8",
+    text: tKey("Touch one and it kicks you {{kick}} m away; a fighter thrown into it bounces {{bounce}} m instead of a wall slam."),
+    vars: { kick: rules.bumper.kick, bounce: rules.bumper.bounce },
+  },
+  { name: tKey("Spikes"), color: "#9aa0a8", text: tKey("A slam into spikes: +{{damage}} damage on top of the wall slam."), vars: { damage: rules.spikes.slamDamage } },
+  {
+    name: tKey("Powder barrels"),
+    color: "#c0392b",
+    text: tKey("Break one and the fuse burns for {{fuse}} s, then a blast: {{damage}} damage and a shove, to everyone near."),
+    vars: { fuse: rules.barrel.fuse, damage: rules.barrel.onHit.damage },
+  },
+  { name: tKey("Portal"), color: "#9b74ef", text: tKey("In through one ring, out of the other. Projectiles and crates too.") },
+  { name: tKey("Jump pads"), color: "#3f9fd8", text: tKey("Throw you to the blue circle.") },
+  {
+    name: tKey("Rift"),
+    color: "#ff5a1f",
+    text: tKey("Glows for {{warn}} s, then erupts: {{damage}} damage every {{tick}} s to whoever stands on it."),
+    vars: { warn: rules.rifts.cycle.warn, damage: rules.rifts.damage, tick: rules.rifts.tickInterval },
+  },
 ];
 
 const COMMANDS: { key: number; label: string; hint: string; cmd: TrainingCommand["t"]; on?: (s: TrainingStats) => boolean }[] = [
-  { key: 1, label: "No CD", hint: "Every button but the basic attack ready again right away (LMB keeps its cooldown, and Tally's drum still reloads), on or off", cmd: "toggleFreeCooldowns", on: (s) => s.freeCooldowns },
-  { key: 2, label: "Full energy", hint: "The energy bar always full: ultimates and EX whenever you like, on or off", cmd: "toggleFreeEnergy", on: (s) => s.freeEnergy },
-  { key: 3, label: "Strafe", hint: "The dummy walks from side to side", cmd: "toggleDummyMove", on: (s) => s.dummyMoves },
-  { key: 4, label: "Death zone", hint: "The sudden death zone, on or off", cmd: "toggleSuddenDeath", on: (s) => s.suddenDeath },
-  { key: 5, label: "Reset arena", hint: "Put the arena back as it was: crates, barrels, walls", cmd: "resetArena" },
-  { key: 6, label: "Lab", hint: "The mechanics lab (floor surfaces, bumpers, portals) or the arena", cmd: "toggleLab", on: (s) => s.lab },
+  { key: 1, label: tKey("No CD"), hint: tKey("Every button but the basic attack ready again right away (LMB keeps its cooldown, and Tally's drum still reloads), on or off"), cmd: "toggleFreeCooldowns", on: (s) => s.freeCooldowns },
+  { key: 2, label: tKey("Full energy"), hint: tKey("The energy bar always full: ultimates and EX whenever you like, on or off"), cmd: "toggleFreeEnergy", on: (s) => s.freeEnergy },
+  { key: 3, label: tKey("Strafe"), hint: tKey("The dummy walks from side to side"), cmd: "toggleDummyMove", on: (s) => s.dummyMoves },
+  { key: 4, label: tKey("Death zone"), hint: tKey("The sudden death zone, on or off"), cmd: "toggleSuddenDeath", on: (s) => s.suddenDeath },
+  { key: 5, label: tKey("Reset arena"), hint: tKey("Put the arena back as it was: crates, barrels, walls"), cmd: "resetArena" },
+  { key: 6, label: tKey("Lab"), hint: tKey("The mechanics lab (floor surfaces, bumpers, portals) or the arena"), cmd: "toggleLab", on: (s) => s.lab },
 ];
 
 /** The panel's own layout (open tab, folded), remembered in this browser. The values themselves are not. */
@@ -233,8 +256,8 @@ export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparr
     const mine = kit[kitChampion] ?? {};
     body = (
       <div className="tp-rows">
-        <div className="tp-foe" title="Whose kit the table shows: yours, or the sparring bot's (or any other, for the next range)">
-          <span className="tp-label">Champion</span>
+        <div className="tp-foe" title={t("Whose kit the table shows: yours, or the sparring bot's (or any other, for the next range)")}>
+          <span className="tp-label">{t("Champion")}</span>
           <select
             value={kitChampion}
             onChange={(e) => {
@@ -246,13 +269,13 @@ export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparr
             {playableChampions.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
-                {c.id === champion ? " (you)" : c.id === sparring?.champion ? " (bot)" : ""}
+                {c.id === champion ? ` (${t("you")})` : c.id === sparring?.champion ? ` (${t("bot")})` : ""}
                 {kit[c.id] && Object.keys(kitChanges({ [c.id]: kit[c.id]! })).length ? " •" : ""}
               </option>
             ))}
           </select>
         </div>
-        <p className="tp-note">Every number of the kit, live. Health counts from the next Reset arena (5). Copy changes gives them as path: before → after.</p>
+        <p className="tp-note">{t("Every number of the kit, live. Health counts from the next Reset arena (5). Copy changes gives them as path: before → after.")}</p>
         {kitGroups(kitChampion).map((g) => (
           <section key={g.title} className="tp-kit">
             <h4>{g.title}</h4>
@@ -270,7 +293,7 @@ export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparr
           <li key={k}>
             <i style={{ background: SWATCH[k] }} />
             <span>
-              <b>{surfaces[k].name}.</b> {surfaces[k].description}
+              <b>{surfaceName(k)}.</b> {surfaceDescription(k)}
             </span>
           </li>
         ))}
@@ -278,7 +301,7 @@ export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparr
           <li key={o.name}>
             <i style={{ background: o.color }} />
             <span>
-              <b>{o.name}.</b> {o.text}
+              <b>{t(o.name)}.</b> {t(o.text, o.vars)}
             </span>
           </li>
         ))}
@@ -288,23 +311,23 @@ export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparr
     body = (
       <div className="tp-rows">
         {rows.map((r, i) => {
-          if ("heading" in r) return <h4 key={i}>{r.heading}</h4>;
-          if ("note" in r) return <p key={i} className="tp-note">{r.note}</p>;
+          if ("heading" in r) return <h4 key={i}>{t(r.heading)}</h4>;
+          if ("note" in r) return <p key={i} className="tp-note">{t(r.note)}</p>;
           if ("action" in r) {
             return (
-              <button key={i} className="tp-action" title={r.hint} onClick={(e) => (onCommand({ t: r.action } as TrainingCommand), blur(e))}>
-                {r.label}
+              <button key={i} className="tp-action" title={t(r.hint)} onClick={(e) => (onCommand({ t: r.action } as TrainingCommand), blur(e))}>
+                {t(r.label)}
               </button>
             );
           }
           if ("choice" in r) {
             return (
-              <div key={i} className="tp-row" title="Which way the picture jumps when your hit lands.">
-                <span className="tp-label">Direction</span>
+              <div key={i} className="tp-row" title={t("Which way the picture jumps when your hit lands.")}>
+                <span className="tp-label">{t("Direction")}</span>
                 <div className="tp-seg">
                   {([1, -1] as const).map((d) => (
                     <button key={d} aria-pressed={feel.kickDirection === d} onClick={(e) => (onFeel({ kickDirection: d }), blur(e))}>
-                      {d === 1 ? "With the blow" : "Against"}
+                      {d === 1 ? t("With the blow") : t("Against")}
                     </button>
                   ))}
                 </div>
@@ -322,21 +345,21 @@ export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparr
   return (
     <aside className={`training${layout.folded ? " folded" : ""}${tab === "kit" ? " wide" : ""}`}>
       <header className="tp-head">
-        <h3>Range</h3>
-        <div className="tp-stats" title="Damage per second to the opponent, the last hit, the total, and the damage you have taken">
-          <b>{stats.dps.toFixed(1)}</b>
-          <span>dps</span>
+        <h3>{t("Range")}</h3>
+        <div className="tp-stats" title={t("Damage per second to the opponent, the last hit, the total, and the damage you have taken")}>
+          <b>{fixed(stats.dps, 1)}</b>
+          <span>{t("dps")}</span>
           <b>{Math.round(stats.lastHit)}</b>
-          <span>last</span>
+          <span>{t("last")}</span>
           <b>{Math.round(stats.total)}</b>
-          <span>total</span>
+          <span>{t("total")}</span>
           <b className="tp-taken">{Math.round(stats.taken)}</b>
-          <span>taken</span>
+          <span>{t("taken")}</span>
         </div>
         <button
           className="tp-fold"
-          aria-label={layout.folded ? "Unfold the panel" : "Fold the panel"}
-          title={layout.folded ? "Unfold" : "Fold"}
+          aria-label={layout.folded ? t("Unfold the panel") : t("Fold the panel")}
+          title={layout.folded ? t("Unfold") : t("Fold")}
           onClick={(e) => (setLayout({ ...layout, folded: !layout.folded }), blur(e))}
         >
           {layout.folded ? "▸" : "▾"}
@@ -348,19 +371,19 @@ export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparr
             {COMMANDS.map((c) => (
               <button
                 key={c.key}
-                title={c.hint}
+                title={t(c.hint)}
                 // Only the dummy strafes: a sparring bot walks where it likes.
                 disabled={c.cmd === "toggleDummyMove" && !!sparring}
                 aria-pressed={c.on ? c.on(stats) : undefined}
                 onClick={(e) => (onCommand({ t: c.cmd } as TrainingCommand), blur(e))}
               >
                 <kbd>{c.key}</kbd>
-                {c.label}
+                {t(c.label)}
               </button>
             ))}
           </div>
-          <div className="tp-foe" title="Who stands across: the dummy, or a bot that fights back (the range restarts)">
-            <span className="tp-label">Opponent</span>
+          <div className="tp-foe" title={t("Who stands across: the dummy, or a bot that fights back (the range restarts)")}>
+            <span className="tp-label">{t("Opponent")}</span>
             <select
               value={sparring?.champion ?? ""}
               onChange={(e) => {
@@ -369,10 +392,10 @@ export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparr
                 e.currentTarget.blur();
               }}
             >
-              <option value="">Dummy</option>
+              <option value="">{t("Dummy")}</option>
               {playableChampions.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.name} (bot)
+                  {c.name} ({t("bot")})
                 </option>
               ))}
             </select>
@@ -380,17 +403,17 @@ export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparr
               <div className="tp-seg">
                 {BOT_DIFFICULTIES.map((d) => (
                   <button key={d} aria-pressed={sparring.difficulty === d} onClick={(e) => (d !== sparring.difficulty && onSparring({ ...sparring, difficulty: d }), blur(e))}>
-                    {d[0]!.toUpperCase() + d.slice(1)}
+                    {difficultyLabels()[d]}
                   </button>
                 ))}
               </div>
             )}
           </div>
           <nav className="tp-tabs" role="tablist">
-            {[...TABS, { id: "kit" as const, label: "Kit" }, ...(stats.lab ? [{ id: "lab" as const, label: "Lab" }] : [])].map((t) => (
-              <button key={t.id} role="tab" aria-selected={tab === t.id} onClick={(e) => (setLayout({ ...layout, tab: t.id }), blur(e))}>
-                {t.label}
-                {t.id !== "lab" && tabChanged(t.id) && <i className="tp-dot" aria-label="changed" />}
+            {[...TABS, { id: "kit" as const, label: tKey("Kit") }, ...(stats.lab ? [{ id: "lab" as const, label: tKey("Lab") }] : [])].map((tb) => (
+              <button key={tb.id} role="tab" aria-selected={tab === tb.id} onClick={(e) => (setLayout({ ...layout, tab: tb.id }), blur(e))}>
+                {t(tb.label)}
+                {tb.id !== "lab" && tabChanged(tb.id) && <i className="tp-dot" aria-label={t("changed")} />}
               </button>
             ))}
           </nav>
@@ -398,14 +421,14 @@ export function TrainingPanel({ champion, stats, tuning, feel, sparring, onSparr
           <footer className="tp-foot">
             {tab !== "lab" && (
               <button disabled={!tabChanged(tab)} onClick={(e) => (resetTab(tab), blur(e))}>
-                Reset tab
+                {t("Reset tab")}
               </button>
             )}
             <button disabled={!anyChanged} onClick={(e) => (resetAll(), blur(e))}>
-              Reset all
+              {t("Reset all")}
             </button>
-            <button disabled={!anyChanged} onClick={(e) => (copy(), blur(e))} title="Copy the changed values as JSON, to write the ones worth keeping into the code">
-              {copied ? "Copied" : "Copy changes"}
+            <button disabled={!anyChanged} onClick={(e) => (copy(), blur(e))} title={t("Copy the changed values as JSON, to write the ones worth keeping into the code")}>
+              {copied ? t("Copied") : t("Copy changes")}
             </button>
           </footer>
         </>
@@ -425,21 +448,21 @@ function ParamRow({ p, value, changed, champion, onChange, onReset }: { p: Param
     setTyping(null);
   };
   return (
-    <div className={`tp-row${changed ? " changed" : ""}`} title={p.hint}>
-      <span className="tp-label">{p.label}</span>
+    <div className={`tp-row${changed ? " changed" : ""}`} title={t(p.hint, p.hintVars)}>
+      <span className="tp-label">{t(p.label)}</span>
       <input
         type="range"
         min={p.min}
         max={p.max}
         step={p.step}
         value={value}
-        aria-label={p.label}
+        aria-label={t(p.label)}
         onChange={(e) => onChange(Number(e.target.value))}
         onPointerUp={(e) => e.currentTarget.blur()}
         onDoubleClick={onReset}
       />
       {typing === null ? (
-        <button className="tp-value" title="Click to type a value (the raw number)" onClick={() => setTyping(String(value))}>
+        <button className="tp-value" title={t("Click to type a value (the raw number)")} onClick={() => setTyping(String(value))}>
           {p.format(value, champion)}
         </button>
       ) : (
@@ -457,7 +480,7 @@ function ParamRow({ p, value, changed, champion, onChange, onReset }: { p: Param
           }}
         />
       )}
-      <button className="tp-reset" aria-label={`Reset ${p.label}`} title="Back to the default" disabled={!changed} onClick={(e) => (onReset(), e.currentTarget.blur())}>
+      <button className="tp-reset" aria-label={t("Reset {{what}}", { what: t(p.label) })} title={t("Back to the default")} disabled={!changed} onClick={(e) => (onReset(), e.currentTarget.blur())}>
         ↺
       </button>
     </div>

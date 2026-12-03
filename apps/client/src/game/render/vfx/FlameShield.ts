@@ -48,7 +48,6 @@ export class FlameShield {
         this.kit.particles.emit(x + Math.cos(q) * SHELL.radius, SHELL.height + Math.sin(time * 3 + q) * 0.4, z + Math.sin(q) * SHELL.radius, { spd: 0.2, vy: 0.6, col: [1, 0.95, 0.78], col2: col[0], life: 0.35, size: 0.3 });
       }
     }
-    this.kit.glow(x, 1.2, z, 0xff8a3a, 14);
   }
 
   /** Champion `id` went out of sight: its shell goes without bursting (the burst would say where it is). */

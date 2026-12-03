@@ -13,7 +13,7 @@ export type PlaceSound = (x: number, z: number) => Pick<PlayOptions, "volume" | 
 /** Whether the viewer cannot see this unit right now (fog of war, a veil). */
 export type Unseen = (state: MatchState, unitId: number) => boolean;
 
-/** How many ticks back a cue is remembered, so that a replay of those ticks (the kill cam) does not say it again. */
+/** How many ticks back a cue is remembered, so that the same tick's events handed over again do not say it twice. */
 const REMEMBER_TICKS = 600;
 
 export class MatchVoice {
@@ -59,7 +59,7 @@ export class MatchVoice {
     const tick = this.latest.tick;
     for (const [key, at] of this.told) if (at < tick - REMEMBER_TICKS) this.told.delete(key);
     for (const c of cues) {
-      // The kill cam plays the last moments again, events and all: what was said then is not said twice.
+      // A tick's events handed over twice: what was said then is not said again.
       const key = `${tick}:${c.unit}:${c.event}`;
       if (this.told.has(key)) continue;
       this.told.set(key, tick);

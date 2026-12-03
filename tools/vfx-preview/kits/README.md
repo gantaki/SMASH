@@ -66,7 +66,6 @@ All take the palette of the champion of the take (`K.pal`; `K.P0`, `K.P1`, `K.WH
 | `K.pillar(r, h, {rise})` | An open column of light from the floor (`uA`) |
 | `K.flare`, `K.smoke`, `K.dustRing`, `K.debris`, `K.sprite` | Sprites, soft smoke (normal blend), rock chips |
 | `K.under(mesh, op)` | A dark partner under an additive floor mesh, so it does not burn white on the pale floor |
-| `K.glow(x, y, z, i)`, `K.flash(x, y, z, peak, dur)` | The one lamp |
 | `K.fade(obj, dur, step(k, dt))`, `K.after(dur, step)`, `K.hold(obj)` | One-shots and held objects |
 | `K.mat(vert, frag, uniforms, {additive})`, `K.floorMesh(frag, r, uniforms)`, `K.marched(frag, uniforms, box)`, `K.GLSL` | A shader of your own: `K.GLSL.PALU` + `K.GLSL.NOISE` give the palette uniforms, noise and `palCol(v)`; end with `K.GLSL.END` |
 

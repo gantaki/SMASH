@@ -54,10 +54,12 @@ export class MatchInput {
     }
   }
 
-  read(aim: PlayerInput["aim"]): PlayerInput {
+  /** `turned`: the view is turned half round (turnedView.ts), so W walks toward the top of the screen, which is +z. */
+  read(aim: PlayerInput["aim"], turned = false): PlayerInput {
     const k = this.keys;
-    const x = Number(k.has("KeyD") || k.has("ArrowRight")) - Number(k.has("KeyA") || k.has("ArrowLeft"));
-    const z = Number(k.has("KeyS") || k.has("ArrowDown")) - Number(k.has("KeyW") || k.has("ArrowUp"));
+    const way = turned ? -1 : 1;
+    const x = way * (Number(k.has("KeyD") || k.has("ArrowRight")) - Number(k.has("KeyA") || k.has("ArrowLeft"))) || 0;
+    const z = way * (Number(k.has("KeyS") || k.has("ArrowDown")) - Number(k.has("KeyW") || k.has("ArrowUp"))) || 0;
     const length = Math.hypot(x, z);
     const made = this.presses.splice(0);
     const cancel = this.cancel;
