@@ -376,6 +376,11 @@ export interface BlinkAbility extends AbilityCommon {
    * hit: no damage, nothing to counter, and it does not give the caster away.
    */
   departure?: { radius: number; status: readonly StatusSpec[] };
+  /**
+   * With the caster's own companion out within `range` meters, the blink goes to it instead of to the aim: the caster
+   * lands beside it (beside its gate, for a `gate` command; never on the ring), on the side the cursor is on.
+   */
+  toCompanion?: { range: number };
 }
 
 export interface LeapAbility extends AbilityCommon {
@@ -580,6 +585,11 @@ export interface GravityWellAbility extends AbilityCommon {
   distance: number;
   radius: number;
   duration: number;
+  /**
+   * When the well closes, the shots it swallowed fly back out the way they came, from where each went in, as the
+   * caster's: they hit the caster's enemies, credited to it, with a fresh range.
+   */
+  returns?: boolean;
 }
 
 /**
@@ -770,6 +780,22 @@ export interface EffigyAbility extends AbilityCommon {
   share: number;
 }
 
+/**
+ * A crease across the aim through a point up to `maxRange` away, `halfLength` to each side of it. `delay` seconds after
+ * it is drawn (the far side shaded, an arrow across the line), the floor beyond it folds over: every enemy champion on
+ * the ground within `depth` meters beyond the line (the side away from where the caster stood) takes `onHit` and is
+ * put at its mirror image across the line. A mirror place inside something solid: the nearest free place, and a slam
+ * on top (rules.slam). Allies, companions and the orb are not moved; whoever leaps or floats is over it.
+ */
+export interface FoldOverAbility extends AbilityCommon {
+  kind: "foldOver";
+  maxRange: number;
+  halfLength: number;
+  depth: number;
+  delay: number;
+  onHit: OnHit;
+}
+
 /** Summons the champion's companion and sends it to the aim point. What it does there is in CompanionDef.command. */
 export interface CompanionCommandAbility extends AbilityCommon {
   kind: "companionCommand";
@@ -900,7 +926,8 @@ export type Ability =
   | SpitAbility
   | MeltAbility
   | EffigyAbility
-  | RicochetAbility;
+  | RicochetAbility
+  | FoldOverAbility;
 
 export type AbilityKind = Ability["kind"];
 
@@ -1037,7 +1064,16 @@ export type CompanionCommand =
    * owner's own buttons, and for nobody else: its owner's line (TetherSpec) sticks to it and the owner perches on it,
    * and a leap from beside it is off a wall (LeapAbility.offWall).
    */
-  | { kind: "hang"; maxRange: number; duration: number };
+  | { kind: "hang"; maxRange: number; duration: number }
+  /**
+   * A gate pair. Flies to the point and hangs there for `duration`: a gate (a ring of `radius`) opens under it and a
+   * second where its owner stood when it was sent. The pair is a two-way portal for as long as it hangs (the rules of
+   * PortalDef, packages/sim/src/surfaces.ts): whatever is on the ground or flies as a shot and enters one ring comes
+   * out of the other with the same offset and velocity; what leaps or floats passes over. A ring is never laid inside
+   * something solid (the nearest free place). Killed or gone, both gates close. Commanded again while out, it flies
+   * to the new point and its own gate opens there; its owner's gate stays where it is.
+   */
+  | { kind: "gate"; maxRange: number; duration: number; radius: number };
 
 export interface CompanionDef {
   id: string;

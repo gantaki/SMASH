@@ -1974,6 +1974,60 @@ export class GameView {
           this.sound("blink", e.toX, e.toZ, e.unit >= 0 ? 0.8 : 0.4);
           break;
         }
+        // ---------- Fold (a first draft: plain rings and scraps of paper) ----------
+        case "gateOpen": {
+          const owner = unit(state.gates.find((g) => g.id === e.id)?.owner ?? -1);
+          const col = this.palette(owner, state);
+          for (const [x, z] of [
+            [e.ax, e.az],
+            [e.bx, e.bz],
+          ] as const) {
+            fx.wave(x, z, e.radius * 1.3, this.hexOf(owner, state, 0xffb6a3), 0.4, true);
+            p.emit(x, 0.4, z, { n: 16, spd: 2, up: 0.8, vy: 1.5, col: col[0], col2: col[1], life: 0.5, size: 0.3, jit: e.radius * 0.6 });
+          }
+          this.sound("blink", e.ax, e.az, 0.6);
+          break;
+        }
+        case "gateClose":
+          for (const [x, z] of [
+            [e.ax, e.az],
+            [e.bx, e.bz],
+          ] as const) {
+            fx.wave(x, z, 1.2, 0xfff4ec, 0.3);
+            p.emit(x, 0.3, z, { n: 10, spd: 1.5, up: 0.6, vy: 1, col: rgb("#fff4ec"), col2: rgb("#c9655a"), life: 0.4, size: 0.26, jit: 0.6 });
+          }
+          break;
+        case "wellReturn": {
+          // The fold opens again: what it swallowed comes back out.
+          fx.wave(e.x, e.z, 2, this.hexOf(unit(e.unit), state, 0xffb6a3), 0.35, true);
+          this.sound("wisp_shot", e.x, e.z);
+          break;
+        }
+        case "foldBurst": {
+          // The far side flashes as it folds over; scraps fly up along the crease.
+          const a = abilityById(e.abilityId);
+          const col = this.palette(unit(e.unit), state);
+          fx.slab(e.x, e.z, Math.atan2(e.nx, e.nz), e.halfLength * 2, e.depth, a?.color ?? 0xc9655a, 0.4, 0.55);
+          fx.slab(e.x, e.z, Math.atan2(-e.nx, -e.nz), e.halfLength * 2, e.depth, 0xfff4ec, 0.3, 0.22);
+          for (let i = -4; i <= 4; i++) {
+            const k = (i / 4) * e.halfLength;
+            p.emit(e.x + e.ux * k, 0.3, e.z + e.uz * k, { n: 6, spd: 2.5, up: 1, vy: 2, col: col[0], col2: col[1], life: 0.5, size: 0.3, jit: 0.4 });
+          }
+          this.shakeAt(e.x, e.z, 0.5);
+          this.sound(a?.sfx?.hit, e.x, e.z);
+          break;
+        }
+        case "foldMove": {
+          const col: [RGB, RGB] = [rgb("#fff4ec"), rgb("#c9655a")];
+          for (const [x, z] of [
+            [e.fromX, e.fromZ],
+            [e.toX, e.toZ],
+          ] as const) {
+            p.emit(x, 1, z, { n: 18, spd: 2.5, up: 0.6, vy: 0.6, col: col[0], col2: col[1], life: 0.45, size: 0.4, drag: 2, jit: 0.6 });
+          }
+          fx.wave(e.toX, e.toZ, 1.4, 0xc9655a, 0.3, true);
+          break;
+        }
         case "pad":
           fx.wave(e.x, e.z, 1.5, 0x3f9fd8, 0.3, true);
           p.emit(e.x, 0.3, e.z, { n: 26, spd: 2, vy: 5, col: rgb("#d5efff"), col2: rgb("#3f9fd8"), life: 0.5, size: 0.45, jit: 0.6 });

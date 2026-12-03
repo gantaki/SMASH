@@ -779,6 +779,41 @@ function buildLatch(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, gem, legs, focus: new THREE.Vector3(0, -0.12, 0.22), swingAxis: "x" };
 }
 
+function buildFold(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  // A placeholder (a first draft: no concept art yet): a figure folded out of one sheet, all flat faces and sharp
+  // edges. A pleated paper skirt, a folded bodice, a pale head under a paper hat, a square sheet held ready to fold.
+  const paper = M(0xffb6a3);
+  const sheet = M(0xfff4ec);
+  const crease = M(0xc9655a);
+  const ink = M(0x4a3238);
+  add(new THREE.CylinderGeometry(0.18, 0.58, 1.05, 6), paper, 0, 0.55, 0);
+  add(new THREE.CylinderGeometry(0.2, 0.6, 0.12, 6), crease, 0, 0.1, 0);
+  add(new THREE.CylinderGeometry(0.34, 0.16, 0.5, 4), sheet, 0, 1.3, 0).rotation.y = Math.PI / 4;
+  add(G.box, crease, 0, 1.06, 0, [0.4, 0.07, 0.3]);
+  add(G.sphere, M(0xf3d9c6), 0, 1.72, 0.03, [0.2, 0.22, 0.2]);
+  add(G.sphere, ink, 0, 1.78, -0.06, [0.21, 0.19, 0.2]);
+  // The hat: a sheet folded into a low boat, its prow forward.
+  const hat = add(G.cone, sheet, 0, 2.0, 0, [0.36, 0.3, 0.2]);
+  hat.rotation.y = Math.PI / 4;
+  add(G.box, crease, 0, 1.88, 0, [0.5, 0.04, 0.26]);
+  // Paper sleeves: two flat folds standing off the shoulders.
+  for (const sx of [-1, 1]) add(G.box, paper, sx * 0.4, 1.36, -0.02, [0.3, 0.1, 0.34]).rotation.z = -sx * 0.5;
+  const off = new THREE.Group();
+  off.position.set(-0.42, 1.18, 0.14);
+  body.add(off);
+  add(G.box, sheet, 0, -0.12, 0.16, [0.07, 0.3, 0.07], off).rotation.x = -0.6;
+  const arm = new THREE.Group();
+  arm.position.set(0.42, 1.2, 0.12);
+  body.add(arm);
+  add(G.box, sheet, 0, -0.08, 0.2, [0.07, 0.07, 0.42], arm);
+  // The sheet in her hand: a square of paper on its corner, one fold across it.
+  const leaf = add(G.box, sheet, 0, -0.04, 0.5, [0.34, 0.34, 0.02], arm);
+  leaf.rotation.z = Math.PI / 4;
+  add(G.box, crease, 0, -0.04, 0.515, [0.46, 0.025, 0.012], arm);
+  return { arm, focus: new THREE.Vector3(0, -0.04, 0.52), swingAxis: "x" };
+}
+
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   const wood = M(0x7a5232);
@@ -911,7 +946,7 @@ function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
   return quills;
 }
 
-const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch };
+const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch, fold: buildFold };
 
 /**
  * How a veiled champion is drawn for this viewer: `ghost` for its own side (see-through), `shimmer` for an enemy
@@ -1800,6 +1835,26 @@ export class CompanionView {
       add(G.sphere, bark, 0, -0.46, 0, [0.12, 0.1, 0.14]);
       for (const sx of [-1, 1]) for (const z of [-0.08, 0, 0.08]) add(G.box, bark, sx * 0.16, -0.46, z, [0.16, 0.02, 0.02]).rotation.z = sx * 0.5;
       body.position.y = 1.8;
+    } else if (kind === "crane") {
+      // A paper crane (a placeholder): a folded diamond of a body, a long neck with a bent beak, a pointed tail and two
+      // flat wings that beat slowly. It hangs over its gate; the gate itself is drawn on the floor (Fx.ts).
+      const { M, add } = builder(body, this.mats);
+      const sheet = M(0xfff4ec);
+      const paper = M(0xffb6a3);
+      const crease = M(0xc9655a);
+      add(G.oct, sheet, 0, 0, 0, [0.16, 0.14, 0.3]);
+      add(G.box, sheet, 0, 0.16, 0.3, [0.05, 0.36, 0.05]).rotation.x = 0.7;
+      add(G.box, crease, 0, 0.27, 0.5, [0.04, 0.04, 0.16]).rotation.x = 0.5;
+      add(G.box, paper, 0, 0.14, -0.34, [0.05, 0.34, 0.05]).rotation.x = -0.8;
+      for (const sx of [-1, 1]) {
+        const wing = new THREE.Group();
+        wing.position.set(sx * 0.08, 0.04, 0);
+        body.add(wing);
+        add(G.box, paper, sx * 0.3, 0, 0, [0.6, 0.02, 0.32], wing);
+        add(G.box, crease, sx * 0.3, 0.012, 0, [0.6, 0.012, 0.03], wing);
+        this.wings.push(wing);
+      }
+      body.position.y = 1.8;
     } else if (flying && codeBody) {
       this.wisp = new WispBody(codeBody);
       body.add(this.wisp.group);
@@ -2140,6 +2195,19 @@ export class CompanionView {
       // Swaying on its balloon; it turns slowly on its thread while it hangs.
       this.body.position.y = 1.8 + Math.sin(time * 2 + this.seed) * 0.08;
       if (c.mode === "sentry") this.body.rotation.y = pose.face + Math.sin(time * 0.9 + this.seed) * 0.6;
+      if (this.flashT > 0 || this.flashOn) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
+    if (this.kind === "crane") {
+      // Gliding on slow beats on its way; hanging over its gate, it turns slowly on the spot.
+      const hanging = c.mode === "gate";
+      this.body.position.y = 1.8 + Math.sin(time * 3 + this.seed) * 0.08;
+      if (hanging) this.body.rotation.y = time * 0.8 + this.seed;
+      this.wings.forEach((w, i) => (w.rotation.z = (i === 0 ? -1 : 1) * (0.25 + Math.sin(time * (hanging ? 5 : 11)) * 0.45)));
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);

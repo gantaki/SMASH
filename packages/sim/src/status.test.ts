@@ -870,3 +870,52 @@ describe("perch (ProjectileAbility.tether)", () => {
     expect(STATUSES.perch.category).toBe("stance");
   });
 });
+
+describe("frog (a polymorph that a set amount of damage breaks)", () => {
+  it("forbids every button but walking, is control (an unstoppable champion ignores it), and is not for companions", () => {
+    const s = scene();
+    expect(applyStatus(s.ctx(), s.b, { id: "frog", duration: 2, amount: 20 }, { source: s.a })).toBe(true);
+    for (const slot of ["primary", "secondary", "mobility", "q", "e", "companion", "ultimate"] as const) {
+      expect(abilityBlocked(s.b, slot, grakk.abilities[slot]!), slot).toBe(true);
+      expect(abilityBlocker(s.b, slot, grakk.abilities[slot]!), slot).toBe("frog");
+    }
+    expect(STATUSES.frog.blocks.move).toBeFalsy();
+    expect(STATUSES.frog.companions).toBeFalsy();
+    const t = scene();
+    setStatus(t.b, "unstoppable", { time: 1 });
+    expect(canReceive(t.b, "frog")).toBe(false);
+    expect(applyStatus(t.ctx(), t.b, { id: "frog", duration: 2, amount: 20 }, { source: t.a })).toBe(false);
+  });
+
+  it("counts down the damage its bearer takes, a shield's share and a burn's tick included, and ends when none is left", () => {
+    const s = scene();
+    const ctx = s.ctx();
+    applyStatus(ctx, s.b, { id: "frog", duration: 60, amount: 20 }, { source: s.a });
+    // A touch that deals nothing takes nothing off it.
+    applyOnHit(ctx, s.b, { damage: 0 }, s.a, s.a.x, s.a.z);
+    expect(statusOf(s.b, "frog")!.amount).toBe(20);
+    // 6 into a shield of 4: the hit counts whole.
+    setStatus(s.b, "shield", { time: 5, amount: 4 });
+    applyOnHit(ctx, s.b, { damage: 6 }, s.a, s.a.x, s.a.z);
+    expect(statusOf(s.b, "frog")!.amount).toBeCloseTo(14);
+    // A burn's ticks count: 4 a second for a second and a half is three ticks of 2.
+    setStatus(s.b, "burn", { time: 1.5, amount: 4, source: s.a.id });
+    s.run(1.6);
+    expect(statusOf(s.b, "frog")!.amount).toBeCloseTo(8);
+    applyOnHit(ctx, s.b, { damage: 7.5 }, s.a, s.a.x, s.a.z);
+    expect(hasStatus(s.b, "frog")).toBe(true);
+    applyOnHit(ctx, s.b, { damage: 0.5 }, s.a, s.a.x, s.a.z);
+    expect(hasStatus(s.b, "frog")).toBe(false);
+    expect(of(ctx.events, "statusEnd").filter((e) => e.status === "frog").map((e) => e.reason)).toEqual(["broken"]);
+  });
+
+  it("put on again, it starts afresh: its time and the damage that breaks it", () => {
+    const s = scene();
+    const ctx = s.ctx();
+    applyStatus(ctx, s.b, { id: "frog", duration: 2, amount: 20 }, { source: s.a });
+    applyOnHit(ctx, s.b, { damage: 15 }, s.a, s.a.x, s.a.z);
+    applyStatus(ctx, s.b, { id: "frog", duration: 2, amount: 20 }, { source: s.a });
+    expect(statusOf(s.b, "frog")!.amount).toBe(20);
+    expect(statusTime(s.b, "frog")).toBeCloseTo(2);
+  });
+});

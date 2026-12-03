@@ -347,13 +347,14 @@ export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefin
  * the next time its light is put on; blown on, it flies to the new point and the clock runs on.
  * `double`: a double (the `double` command) standing where it is, turned to its owner's aim, `modeTime` the seconds it
  * has left.
+ * `gate`: hanging at (`tx`, `tz`) over its gate (the `gate` command), `modeTime` the seconds it has left there.
  */
 /** `ride`: a rider (the `ride` command) on its host, `inside` it; `modeTime` the seconds it has left there. On its way (`go`), `target` is the host. */
 /**
  * `circle`: a circle drawn on the floor round (`tx`, `tz`) (the `circle` command), `modeTime` the seconds it has left:
  * closing first, then standing; `ringed` the enemy champions inside it when it last looked.
  */
-export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "circle";
+export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "circle" | "gate";
 
 /**
  * A companion is on the field only while it carries out a command. `dead` means "not on the field": not summoned
@@ -621,6 +622,48 @@ export interface GravityWell {
   radius: number;
   time: number;
   abilityId: string;
+  /** It gives back what it swallowed when it closes (GravityWellAbility.returns): the shots it holds, as they went in. */
+  returns: boolean;
+  kept: Projectile[];
+}
+
+/**
+ * A gate pair a champion's companion holds (the `gate` command): a two-way portal like a layout's own (PortalDef; the
+ * rules are surfaces.ts's). `a`: the ring under the companion; `b`: the ring where its owner stood when it was sent.
+ * `open`: the companion hangs over `a` and the pair takes what enters it; until then (the companion is on its way)
+ * the rings are only marked on the floor.
+ */
+export interface Gate {
+  id: number;
+  /** The champion whose companion holds it. */
+  owner: number;
+  team: Team;
+  a: Vec2;
+  b: Vec2;
+  radius: number;
+  open: boolean;
+}
+
+/**
+ * A crease waiting out its delay (FoldOverAbility): through (x, z), along the unit vector (ux, uz), its far side (the
+ * one that folds over) toward the unit vector (nx, nz).
+ */
+export interface FoldLine {
+  id: number;
+  owner: number;
+  team: Team;
+  x: number;
+  z: number;
+  ux: number;
+  uz: number;
+  nx: number;
+  nz: number;
+  halfLength: number;
+  depth: number;
+  delay: number;
+  t: number;
+  onHit: OnHit;
+  abilityId: string;
 }
 
 export interface Orb {
@@ -724,6 +767,9 @@ export interface MatchState {
   wells: GravityWell[];
   firewalls: Firewall[];
   deflectors: Deflector[];
+  /** Gate pairs held by companions (the `gate` command), and creases waiting to fold over (FoldOverAbility). */
+  gates: Gate[];
+  folds: FoldLine[];
   /** Bot scratch data, by player slot. */
   bots: BotState[];
   /** The match score, counted from every tick's events (stats.ts). */
@@ -986,6 +1032,8 @@ export function createMatch(config: MatchConfig): MatchState {
     wells: [],
     firewalls: [],
     deflectors: [],
+    gates: [],
+    folds: [],
     bots: config.players.map(() => newBotState()),
     stats: createStats({ units }),
     training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab, freeCooldowns: false, freeEnergy: false },
@@ -1036,6 +1084,8 @@ export function startRound(state: MatchState): void {
   state.wells = [];
   state.firewalls = [];
   state.deflectors = [];
+  state.gates = [];
+  state.folds = [];
   for (const o of state.obstacles) {
     o.alive = true;
     o.hp = o.maxHp;

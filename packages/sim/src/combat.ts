@@ -33,6 +33,7 @@ import {
   stanceAbility,
   statusOf,
   statusSlot,
+  statusTime,
 } from "./status.ts";
 
 export type Target = Unit | "orb";
@@ -181,7 +182,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
       return true;
     }
     target.hp -= damage;
-    breakOnDamage(ctx, target);
+    breakOnDamage(ctx, target, damage);
     events.push({ t: "damage", target: target.id, targetKind: "companion", source: creditId, amount: damage, absorbed: 0, reduced, x: target.x, z: target.z, dot, ...origin });
     if (credit && credit.team !== target.team) addEnergy(credit, damage * rules.energy.perCompanionDamage);
     if (target.hp <= 0) companionDie(ctx, target, credit);
@@ -239,7 +240,8 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   target.hp -= damage;
   // The heal cap follows the health down: what is lost beyond the margin is lost for the round.
   target.healCap = Math.min(target.healCap, Math.max(0, target.hp) + rules.healCap.margin);
-  breakOnDamage(ctx, target);
+  // What a shield took counts as damage taken, as it does for waking a sleeper.
+  breakOnDamage(ctx, target, damage + absorbed);
   target.revealUntil = until;
   target.lastHurtAt = state.roundTime;
   events.push({ t: "damage", target: target.id, targetKind: "champion", source: creditId, amount: damage, absorbed, reduced, x: target.x, z: target.z, dot, ...origin });
@@ -669,6 +671,17 @@ function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | nu
   for (const a of ctx.state.arenas) if (Math.hypot(t.x - a.x, t.z - a.z) < a.radius) factor = Math.max(factor, a.slamMultiplier);
   const spikes = obstacle?.kind === "spikes" ? rules.spikes.slamDamage : spiked;
   hurt(ctx, t, (rules.slam.damage + f.slamDamage + spikes + barbs.damage) * factor, source, { dot: true, blow: true });
+}
+
+/**
+ * A body set down where something solid stands (FoldOverAbility: its mirror place was inside a wall) is slammed where
+ * it is put, beside it: the rule's damage, and the rule's stun on top of whatever stun already holds it (rules.slam).
+ * Credited to `source`. Not a shove: no quills are driven in, and what it was put beside takes nothing.
+ */
+export function slamInPlace(ctx: Ctx, t: Unit, source: Unit | null): void {
+  ctx.events.push({ t: "slam", unit: t.id, x: t.x, z: t.z, stacks: 0 });
+  stun(ctx, t, statusTime(t, "stun") + rules.slam.stun * ctx.state.tuning.slamStun, source);
+  hurt(ctx, t, rules.slam.damage, source, { dot: true, blow: true });
 }
 
 /** What the quills `thrower` left in `t` add to a slam (Champion.barbs), spending them; nothing when there are none. */

@@ -143,6 +143,21 @@ export const ABILITY_ICONS: Record<string, string> = {
   kite: '<circle cx="12" cy="8" r="5"/><path d="M12 13v4.500"/><circle cx="12" cy="19" r="1.600"/><path d="M10.500 18.500l-2.500-1M13.500 18.500l2.500-1M10.500 19.800l-2.500 1.200M13.500 19.800l2.500 1.200"/>',
   // From wall to wall.
   ricochet: '<path d="M3 3v18M21 3v18"/><path d="M5 20 19 15 5 10l14-5"/><path d="M15 4.500l4 .500-1.500 3.500"/>',
+  // Fold (a first draft: line icons only)
+  // A paper dart, nose up and to the right, its fold down the middle.
+  paperDart: '<path d="M21 3 3 10l7 3 3 8z"/><path d="M21 3 10 13"/>',
+  // A sheet with one crease across it, and the wave it sends.
+  crease: '<path d="M3 7h18v10H3z"/><path d="M3 17 21 7"/><path d="M15 20l3 1M19 18l2 1"/>',
+  // Gone here, out there: a step folded away between two marks.
+  slip: '<path d="M4 18h5l3-12h5"/><path d="M15 3l3 3-3 3"/><circle cx="5" cy="18" r="1.4"/>',
+  // A pleat: a sheet folded to and fro, seen from its edge, a shot going into it.
+  pleat: '<path d="M10 4l5 3-5 3 5 3-5 3 5 3"/><path d="M2 12h6M6 10l2 2-2 2"/>',
+  // A frog folded of paper: two eyes on a flat head, its hind legs tucked.
+  paperFrog: '<path d="M4 16c0-5 3-8 8-8s8 3 8 8z"/><circle cx="8.5" cy="7.5" r="2"/><circle cx="15.5" cy="7.5" r="2"/><path d="M4 16l-2 4h5M20 16l2 4h-5M9 13h6"/>',
+  // A paper crane: wings up, neck and beak forward, tail back.
+  crane: '<path d="M3 15l6-3 3-8 3 8 6 3-9 3z"/><path d="M12 4v14"/><path d="M21 15l2-4M3 15 1 12"/>',
+  // A sheet folded over along a dashed crease, and the arrow of the fold.
+  foldOver: '<path d="M4 20V6h8"/><path d="M12 6v14" stroke-dasharray="2.4 2"/><path d="M12 6l8 4v10h-8"/><path d="M17 3c-3-1-6 0-8 2M9 5l1-3M9 5l3 1"/>',
 };
 
 export const CHAMPION_EMBLEMS: Record<string, string> = {
@@ -172,6 +187,9 @@ export const CHAMPION_EMBLEMS: Record<string, string> = {
   // A jumping spider from above: the abdomen, the head with its two great eyes, eight legs.
   latch:
     '<circle cx="24" cy="29" r="7"/><circle cx="24" cy="17" r="5"/><circle cx="22" cy="15" r="1.200"/><circle cx="26" cy="15" r="1.200"/><path d="M19 17 9 11l-3 5M19 20 7 20l-3 6M19 26 9 31l-2 7M21 34l-6 6M29 17l10-6 3 5M29 20l12 0 3 6M29 26l10 5 2 7M27 34l6 6"/>',
+  // A paper crane over the crease it was folded on (a first draft).
+  fold:
+    '<path d="M6 30l12-6 6-16 6 16 12 6-18 6z"/><path d="M24 8v28"/><path d="M42 30l4-8M6 30 2 24"/><path d="M8 42h32" stroke-dasharray="5 4"/>',
 };
 
 /** Key shown for each ability slot. The bindings themselves are `KEY_SLOTS` in game/Game.ts: change both together. */

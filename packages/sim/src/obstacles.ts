@@ -6,7 +6,7 @@ import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { championById, companionOf, isAirborne, isFurrow, offGround, unitById, type Obstacle } from "./state.ts";
-import { firewallDistance } from "./projectiles.ts";
+import { firewallDistance, returnShots } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 
 /** Below this speed a crate is considered at rest (numerical cut-off). */
@@ -116,7 +116,11 @@ export function updateObstacles(ctx: Ctx): void {
   updateOrbMotion(ctx);
   for (const a of state.arenas) a.time -= dt;
   state.arenas = state.arenas.filter((a) => a.time > 0);
-  for (const w of state.wells) w.time -= dt;
+  for (const w of state.wells) {
+    w.time -= dt;
+    // One that gives back what it swallowed does so as it closes.
+    if (w.time <= 0 && w.returns) returnShots(ctx, w);
+  }
   state.wells = state.wells.filter((w) => w.time > 0);
   updateFirewalls(ctx);
   for (const d of state.deflectors) d.time -= dt;

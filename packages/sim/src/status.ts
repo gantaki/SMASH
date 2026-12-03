@@ -323,9 +323,23 @@ export function cleanse(ctx: Ctx, u: Unit): void {
   }
 }
 
-/** The unit took damage: what any damage ends (StatusDef.breaksOnDamage: a sleep) is over. */
-export function breakOnDamage(ctx: Ctx, u: Unit): void {
-  for (const id of STATUS_IDS) if (STATUSES[id].breaksOnDamage && u.status[id]) removeStatus(ctx, u, id, "broken");
+/** Numerical slack on a status's damage budget (StatusDef.breaksAfterDamage). */
+const BUDGET_EPS = 1e-6;
+
+/**
+ * The unit took `damage`: what any damage ends (StatusDef.breaksOnDamage: a sleep) is over, and what a set amount of
+ * damage ends (StatusDef.breaksAfterDamage: a frog) has that much less left to take, and ends when nothing is left.
+ */
+export function breakOnDamage(ctx: Ctx, u: Unit, damage = 0): void {
+  for (const id of STATUS_IDS) {
+    const s = u.status[id];
+    if (!s) continue;
+    if (STATUSES[id].breaksOnDamage) removeStatus(ctx, u, id, "broken");
+    else if (STATUSES[id].breaksAfterDamage) {
+      s.amount -= damage;
+      if (s.amount <= BUDGET_EPS) removeStatus(ctx, u, id, "broken");
+    }
+  }
 }
 
 // ---------- stacks ----------

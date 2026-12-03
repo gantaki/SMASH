@@ -32,5 +32,7 @@ export const score = {
     lure: 1,
     // A stun with a shield on the victim: nothing can be done under it for as long as it holds.
     bubble: 1,
+    // No abilities and no basic attack, but it walks: a silence and a disarm at once.
+    frog: 1,
   } satisfies Partial<Record<StatusId, number>> as Partial<Record<StatusId, number>>,
 };

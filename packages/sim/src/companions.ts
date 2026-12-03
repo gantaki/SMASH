@@ -8,6 +8,7 @@ import { wallPenetration } from "./floor.ts";
 import { clearLine, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile, spawnZone } from "./projectiles.ts";
+import { aimGate } from "./surfaces.ts";
 import { championById, champions, chargeShareOf, companionOf, effigyOf, enemiesOf, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "./state.ts";
 import { applyStatus, blocked, clearStatuses, displacementFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
@@ -97,6 +98,8 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
         if (pen) t = { x: t.x + pen.nx * pen.depth, z: t.z + pen.nz * pen.depth };
       }
     }
+    // A gate is laid where its whole ring is clear, apart from the pair's other ring: the crane hangs over it.
+    if (cmd.kind === "gate") t = aimGate(ctx, owner, t, cmd.radius);
     c.mode = "go";
     c.modeTime = (Math.hypot(t.x - c.x, t.z - c.z) / def.commandSpeed) * GO_PATIENCE + 1;
   }
@@ -717,7 +720,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   if (blocked(c, "move") && blocked(c, "basic")) {
     // Can neither move nor attack (a stun): it does nothing at all. Rooted, it still bites what is in reach (below).
     // A command that holds a point for a time (a sentry, a lantern) loses that time all the same.
-    if (c.mode === "sentry" || c.mode === "lantern") {
+    if (c.mode === "sentry" || c.mode === "lantern" || c.mode === "gate") {
       c.modeTime -= dt;
       if (c.modeTime <= 0) return leave(ctx, c);
     }
@@ -797,6 +800,10 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
         } else if (cmd.kind === "hang") {
           // Where it was sent, it hangs for its time and does nothing else: a wall for its owner's buttons (perch.ts).
           c.mode = "sentry";
+          c.modeTime = cmd.duration;
+        } else if (cmd.kind === "gate") {
+          // Where it was sent, it hangs: the pair opens under it (surfaces.ts, which follows this mode).
+          c.mode = "gate";
           c.modeTime = cmd.duration;
         } else if (cmd.kind === "chase") {
           // Down where it was thrown: it lies there in plain sight until it wakes.
@@ -943,6 +950,15 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       gz = c.tz;
       speed = def.commandSpeed;
       break;
+    case "gate": {
+      // It hangs over its gate (shoved off it, it flies back), its clock running down; gone, the pair closes.
+      gx = c.tx;
+      gz = c.tz;
+      speed = def.commandSpeed;
+      c.modeTime -= dt;
+      if (c.modeTime <= 0) return leave(ctx, c);
+      break;
+    }
   }
 
   let stepLen = 0;

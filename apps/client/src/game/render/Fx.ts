@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { abilityById, getChampion, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { abilityOf, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, reach, ricochetPath, stanceAbility, statusStrength, statusTime, wallThrowPreview, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
+import { abilityOf, blinkTarget, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, reach, ricochetPath, stanceAbility, statusStrength, statusTime, wallThrowPreview, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { propModel } from "./characters.ts";
 import type { Particles } from "./Particles.ts";
@@ -127,6 +127,17 @@ interface ZoneView {
   simmer: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
 }
 
+/** A gate pair held by a companion (the `gate` command): its two rings and the thread between them. */
+interface GateView {
+  group: THREE.Group;
+  ends: { ring: THREE.Group; rim: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; pool: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; swirl: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> }[];
+  link: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+}
+
+/** How wide the crease of a fold-over is drawn, and the size of the arrow across it (presentation). */
+const FOLD_CREASE = 0.14;
+const FOLD_ARROW = 1.6;
+
 /**
  * A quill-shaped projectile's parts, along +z: a cone with its base at the origin and its point at z = 1 (radius 1),
  * and a short tube around the origin. Scaled to the quill's thickness and length.
@@ -220,6 +231,9 @@ export class Fx {
   /** Where a commanded companion is about to go: the Boulder's roll, the Hound's pounce. */
   private readonly paths = new Map<number, StripView>();
   private readonly channels = new Map<number, AreaView>();
+  /** Gate pairs held by companions, and creases waiting to fold over (Fold). */
+  private readonly gates = new Map<number, GateView>();
+  private readonly folds = new Map<number, AreaView>();
   private readonly flash = new THREE.PointLight(0xffa050, 0, 22, 1.6);
   private flashT = 0;
   private flashDur = 1;
@@ -327,6 +341,16 @@ export class Fx {
     const m = new THREE.Mesh(G.circle, basic(color, opacity, true));
     m.position.set(x, 0.06, z);
     this.transient(m, dur, r, r, false);
+  }
+
+  /** A rectangle that flashes and fades: `width` across, `length` along `face` from (x, z). */
+  slab(x: number, z: number, face: number, width: number, length: number, color: THREE.ColorRepresentation, dur = 0.35, opacity = 0.5): void {
+    const m = new THREE.Mesh(G.line, basic(color, opacity, true));
+    m.position.set(x, 0.06, z);
+    m.rotation.y = face;
+    m.scale.set(width, 1, length);
+    this.group.add(m);
+    this.transients.push({ mesh: m, t: 0, dur, opacity, s0: 1, s1: 1, grow: false });
   }
 
   /** A thin thread in the air between two points that fades: a line reeling somebody in. */
@@ -702,6 +726,10 @@ export class Fx {
       group.add(base, edge, fill, mark);
       this.group.add(group);
       return { group, abilityId: a.id, progress: fill, kind: a.kind, mark };
+    } else if (a.kind === "foldOver") {
+      // The crease across the aim and the side that folds over, shaded; the same picture waits out the delay (sync).
+      const fold = this.makeFold(u.team, a.color, a.halfLength, a.depth);
+      return { group: fold.group, abilityId: a.id, progress: fold.fill!, kind: a.kind };
     } else if (a.kind === "wall") {
       // The footprint of the wall: across the line of aim.
       const base = new THREE.Mesh(G.line, basic(team, 0.75));
@@ -755,6 +783,69 @@ export class Fx {
     }
     this.group.add(group);
     return view;
+  }
+
+  /**
+   * A fold-over's telegraph, its origin on the crease and +z its far side: the crease, the side that folds over
+   * (shaded, outlined in the team colour, filling as the moment comes) and an arrow across the line: what stands
+   * there is put on this side.
+   */
+  private makeFold(team: 0 | 1, color: THREE.ColorRepresentation, halfLength: number, depth: number): AreaView {
+    const tc = this.teamColor(team);
+    const group = new THREE.Group();
+    const w = halfLength * 2;
+    const base = new THREE.Mesh(G.line, basic(tc, 0.12));
+    base.scale.set(w, 1, depth);
+    const fill = new THREE.Mesh(G.line, basic(color, 0.34, true));
+    fill.scale.set(w, 1, 0.01);
+    fill.position.y = 0.005;
+    const far = new THREE.Mesh(G.line, basic(tc, 0.8));
+    far.scale.set(w, 1, 0.06);
+    far.position.set(0, 0.008, depth - 0.06);
+    group.add(base, fill, far);
+    for (const sx of [-1, 1]) {
+      const side = new THREE.Mesh(G.line, basic(tc, 0.8));
+      side.scale.set(0.06, 1, depth);
+      side.position.set((sx * w) / 2, 0.008, 0);
+      group.add(side);
+    }
+    const crease = new THREE.Mesh(G.line, basic(tc, 0.95));
+    crease.scale.set(w, 1, FOLD_CREASE);
+    crease.position.set(0, 0.01, -FOLD_CREASE / 2);
+    const shaft = new THREE.Mesh(G.line, basic(color, 0.85));
+    shaft.scale.set(0.12, 1, depth);
+    shaft.position.set(0, 0.012, -depth / 2);
+    // (The arrowhead's base is 1.02 from its origin, its point 1.32: gfx.ts.)
+    const head = new THREE.Mesh(G.arrow, basic(color, 0.9));
+    head.scale.setScalar(FOLD_ARROW);
+    head.rotation.y = Math.PI;
+    head.position.set(0, 0.012, -depth / 2 + 1.02 * FOLD_ARROW);
+    group.add(crease, shaft, head);
+    this.group.add(group);
+    return { group, fill };
+  }
+
+  /** A gate pair: for each ring a rim in the team colour, a pool in its owner's and a slow ripple; a thread between the two. */
+  private makeGate(g: Gate, color: THREE.ColorRepresentation): GateView {
+    const tc = this.teamColor(g.team);
+    const group = new THREE.Group();
+    const ends = [g.a, g.b].map(() => {
+      const ring = new THREE.Group();
+      const rim = new THREE.Mesh(G.band, basic(tc, 0.9));
+      rim.scale.setScalar(g.radius);
+      rim.position.y = 0.012;
+      const pool = new THREE.Mesh(G.circle, basic(color, 0.3));
+      pool.scale.setScalar(g.radius * 0.8);
+      const swirl = new THREE.Mesh(G.ring, basic(0xffffff, 0.5, true));
+      swirl.position.y = 0.016;
+      ring.add(pool, rim, swirl);
+      group.add(ring);
+      return { ring, rim, pool, swirl };
+    });
+    const link = new THREE.Mesh(G.line, basic(color, 0.22));
+    group.add(link);
+    this.group.add(group);
+    return { group, ends, link };
   }
 
   private makeZone(z: HazardZone): ZoneView {
@@ -965,7 +1056,8 @@ export class Fx {
             v.group.position.set(t.x, 0.04, t.z);
             v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
           } else if (a.kind === "blink") {
-            const t = reach(state, u, u.aim, a.maxRange);
+            // (A blink that goes to its caster's companion arrives beside it, wherever the cursor is.)
+            const t = a.toCompanion ? blinkTarget(state, u, a) : reach(state, u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);
             v.progress.scale.setScalar(Math.max(0.01, (a.arrival?.radius ?? u.radius) * k));
           } else if (a.kind === "wall" || a.kind === "firewall") {
@@ -996,6 +1088,11 @@ export class Fx {
               v.mine.visible = !!best && u.team === this.viewerTeam;
               if (best) v.mine.position.set(best.position.x, 0.012, best.position.z);
             }
+          } else if (a.kind === "foldOver") {
+            const t = reach(state, u, u.aim, a.maxRange);
+            v.group.position.set(t.x, 0.04, t.z);
+            v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
+            v.progress.scale.z = Math.max(0.01, a.depth * k * 0.25);
           } else if (a.kind === "faultLine") {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
@@ -1336,6 +1433,43 @@ export class Fx {
     }
     this.prune(this.sinks, seen);
 
+    // Gate pairs: two rings and a thread between them. Marked while the companion is on its way (dim), open once it
+    // hangs over its ring (the pools lit, a ripple running in each).
+    seen.clear();
+    for (const g of state.gates) {
+      seen.add(g.id);
+      let v = this.gates.get(g.id);
+      if (!v) this.gates.set(g.id, (v = this.makeGate(g, this.paletteOf(state, g.owner, "#ffb6a3").hex)));
+      [g.a, g.b].forEach((end, i) => {
+        const e = v.ends[i]!;
+        e.ring.position.set(end.x, 0.03, end.z);
+        e.rim.material.opacity = g.open ? 0.95 : 0.35;
+        e.pool.material.opacity = g.open ? 0.5 : 0.08;
+        e.swirl.visible = g.open;
+        const k = (time * 0.9 + i * 0.5) % 1;
+        e.swirl.scale.setScalar(g.radius * (0.2 + 0.7 * k));
+        e.swirl.material.opacity = 0.5 * (1 - k);
+      });
+      v.link.position.set(g.a.x, 0.025, g.a.z);
+      v.link.rotation.y = Math.atan2(g.b.x - g.a.x, g.b.z - g.a.z);
+      v.link.scale.set(0.1, 1, Math.hypot(g.b.x - g.a.x, g.b.z - g.a.z));
+      v.link.material.opacity = g.open ? 0.22 : 0.1;
+    }
+    this.prune(this.gates, seen);
+
+    // Creases waiting to fold over: the wind-up's picture, where it was drawn, filling over the delay.
+    seen.clear();
+    for (const f of state.folds) {
+      seen.add(f.id);
+      let v = this.folds.get(f.id);
+      if (!v) this.folds.set(f.id, (v = this.makeFold(f.team, abilityById(f.abilityId)?.color ?? "#c9655a", f.halfLength, f.depth)));
+      v.group.position.set(f.x, 0.04, f.z);
+      v.group.rotation.y = Math.atan2(f.nx, f.nz);
+      // (The wind-up filled the first quarter.)
+      v.fill?.scale.setZ(Math.max(0.01, f.depth * (0.25 + 0.75 * Math.min(1, f.t / f.delay))));
+    }
+    this.prune(this.folds, seen);
+
     // Commanded companions announce where they are going: the Boulder's path while it curls up and while it rolls,
     // the line of the Hound's pounce.
     seen.clear();
@@ -1424,6 +1558,8 @@ export class Fx {
     this.prune(this.mineBlasts, none);
     this.prune(this.sinks, none);
     this.prune(this.paths, none);
+    this.prune(this.gates, none);
+    this.prune(this.folds, none);
   }
 }
 
