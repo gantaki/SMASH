@@ -12,7 +12,7 @@
 
 import { exBaseOf } from "@smash/content";
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { gltfLoader } from "./gltf.ts";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { keep, share } from "./gfx.ts";
 import { toonFrom } from "./toon.ts";
@@ -264,7 +264,7 @@ const cache = new Map<string, { scene: THREE.Object3D; clips: THREE.AnimationCli
 const PROP_OWNERS: Record<string, string> = { grakk_axe: "grakk" };
 const assetIds = new Set([...Object.keys(MODELS), ...Object.keys(PROP_OWNERS)]);
 const props = new Map<string, { scene: THREE.Object3D; length: number }>();
-const loader = new GLTFLoader(new THREE.LoadingManager());
+const loader = gltfLoader(new THREE.LoadingManager());
 const inFlight = new Map<string, Promise<void>>();
 let latestRoster = 0;
 

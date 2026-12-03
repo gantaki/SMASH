@@ -21,14 +21,16 @@
     "sim:batch": "node scripts/bot-batch.ts",
     "sim:smoke": "node scripts/kit-smoke.ts",
     "voice:gen": "node tools/voice/generate.ts",
-    "i18n:sync": "node tools/i18n/sync.ts"
+    "i18n:sync": "node tools/i18n/sync.ts",
+    "models:pack": "node tools/characters/pack.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.62.0",
-    "@types/node": "^26.6.11",
-    "typescript": "^7.0.2",
-    "vitest": "^5.1.2",
     "@smash/content": "workspace:*",
-    "@smash/sim": "workspace:*"
+    "@smash/sim": "workspace:*",
+    "@types/node": "^26.6.11",
+    "gltfpack": "1.3.0",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
   }
 }

@@ -420,8 +420,9 @@ CONFIGS = {
     "tally": {
         "height": 2.3,
         "mirror": False,
-        # The face is a small island of the atlas: shipped at 2048 (from Meshy's 4096) so it keeps its ink lines.
-        "texture": 2048,
+        # The face is a small island of the atlas. Shipped at 2048 (from Meshy's 4096) at first, for its ink lines; at
+        # the game camera (ADR 0039) 1024 differed in about 1% of her pixels, the face about 10 px tall either way.
+        "texture": 1024,
         "blend": 0.06,
         # The revolver hangs from her right hand along the forearm in the reference, which is already how it points
         # with the arm held out: the zone (the gun and the fist, left of her right thigh at hand height) rides the
@@ -566,7 +567,7 @@ CONFIGS = {
     "hush": {
         "height": 2.3,
         "mirror": False,
-        "texture": 2048,
+        "texture": 1024,
         "blend": 0.06,
         # The wings come out of image-to-3D as upright sheets swept 46 degrees back from her shoulders (x 0.10-0.53,
         # y 1.04-1.59, z -0.58 to -0.10), which the game camera (64 degrees down) sees nearly edge-on; the auto-rig

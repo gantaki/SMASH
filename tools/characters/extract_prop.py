@@ -2,9 +2,9 @@
 
     python3 tools/characters/extract_prop.py grakk RightHand assets/characters/grakk_axe.glb
 
-Takes assets/characters/<champion>.glb (built by tools/blender/anim_import.py), keeps the triangles whose three
-vertices are bound only to `bone` (weight > 0.98: a prop rides its bone rigidly, ADR 0008), and of those the largest
-connected piece (the hand's palm is bound to the same bone, but is a piece of its own). The piece is laid out for
+Takes assets/characters/<champion>.glb as tools/blender/anim_import.py built it (before `pnpm models:pack`: a packed
+model is refused), keeps the triangles whose three vertices are bound only to `bone` (weight > 0.98: a prop rides its
+bone rigidly, ADR 0008), and of those the largest connected piece (the hand's palm is bound to the same bone, but is a piece of its own). The piece is laid out for
 flight: its longest axis (the haft) along +z with the heavier end (the head) forward, its flattest axis (the blade's
 normal) along +y, so it lies flat seen from above, and the origin at its centre of mass (area-weighted), which it spins
 about. Sizes stay as in the model. The texture is cropped to what the piece uses and at most TEXTURE px. Needs numpy and Pillow.
@@ -28,6 +28,8 @@ def read_glb(path):
     data = open(path, "rb").read()
     json_len = struct.unpack_from("<I", data, 12)[0]
     doc = json.loads(data[20 : 20 + json_len])
+    if "EXT_meshopt_compression" in doc.get("extensionsUsed", []):
+        sys.exit(f"{path} is packed (pnpm models:pack, ADR 0039): cut the prop from the unpacked build, before packing it.")
     return doc, data, 20 + json_len + 8
 
 
