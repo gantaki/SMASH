@@ -822,8 +822,9 @@ describe("sudden death", () => {
 
   it("closes the zone completely; the void follows it at its gap and stops with it", () => {
     const s = scene();
-    place(s.a, 0.5, 0);
-    place(s.b, -0.5, 0);
+    // At the very centre: once the zone has closed, even that is not safe.
+    place(s.a, 0, 0);
+    place(s.b, -1, 0);
     s.state.roundTime = cfg.startAt;
     s.run(0.1);
     expect(s.state.suddenDeath.voidRadius).toBeCloseTo(s.state.suddenDeath.zoneRadius + cfg.void.gap, 6);

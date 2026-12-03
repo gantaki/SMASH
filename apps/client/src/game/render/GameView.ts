@@ -28,6 +28,7 @@ import {
   type Projectile,
   type SimEvent,
   type Unit,
+  outsideZone,
 } from "@smash/sim";
 import type { AudioEngine, PlayOptions } from "../../audio/AudioEngine.ts";
 import { MatchVoice } from "../../audio/voice/MatchVoice.ts";
@@ -779,7 +780,7 @@ export class GameView {
       // Standing outside sudden death's zone, said the same way.
       const sd = state.suddenDeath;
       const r = Math.hypot(me.x, me.z);
-      const place = { on: fighting && !me.dead && sd.active, out: r - sd.zoneRadius, inVoid: r > sd.voidRadius };
+      const place = { on: fighting && !me.dead && sd.active, out: outsideZone(state, me.x, me.z) ? Math.max(r - sd.zoneRadius, 1e-3) : r - sd.zoneRadius, inVoid: r > sd.voidRadius };
       this.zoneScreen = followZone(this.zoneScreen, place, this.zoneHit, dt);
       this.statusScreen.setZone(zoneFrame(this.zoneScreen, place));
     }
@@ -1475,7 +1476,7 @@ export class GameView {
           const mine = e.target === me.id;
           const byMe = e.source === me.id;
           // A tick of sudden death's damage on the viewer: the screen's red kick (screenLooks.ts, zoneFrame).
-          if (mine && e.source === -1 && e.dot && state.suddenDeath.active && Math.hypot(me.x, me.z) > state.suddenDeath.zoneRadius) this.zoneHit = true;
+          if (mine && e.source === -1 && e.dot && outsideZone(state, me.x, me.z)) this.zoneHit = true;
           if (byMe && !mine) this.hitKick(e);
           if (e.targetKind === "companion") {
             this.pets.get(e.target)?.flash();

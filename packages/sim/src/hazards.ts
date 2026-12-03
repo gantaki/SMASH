@@ -96,7 +96,7 @@ export function updateSuddenDeath(ctx: Ctx): void {
     // (Not one inside another unit: it is off the field.)
     if (u.kind !== "champion" || u.dead || u.inside >= 0) continue;
     const r = Math.hypot(u.x, u.z);
-    if (r <= sd.zoneRadius) {
+    if (!outsideZone(state, u.x, u.z)) {
       u.zoneTick = 0;
       continue;
     }
@@ -108,6 +108,15 @@ export function updateSuddenDeath(ctx: Ctx): void {
     }
   }
   swallowObstacles(ctx, sd.voidRadius);
+}
+
+/**
+ * Whether a point is outside sudden death's safe zone (while it is on). A zone closed to nothing is no zone: its very
+ * centre is outside too, so nowhere is safe.
+ */
+export function outsideZone(state: MatchState, x: number, z: number): boolean {
+  const sd = state.suddenDeath;
+  return sd.active && (sd.zoneRadius <= 0 || Math.hypot(x, z) > sd.zoneRadius);
 }
 
 /**
