@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
 import { MENU_MUSIC } from "../audio/manifest.ts";
-import { preloadCharacters } from "../game/render/characters.ts";
+import { loadCharacter } from "../game/render/characters.ts";
 import { LOADING_ART } from "./art.ts";
 import { LOADING_FADE_S, LOADING_FONTS, LOADING_WEIGHT, loadingAssets, loadingDone, loadingNeedsGesture, loadingProgress, loadingTips } from "./loading.ts";
 import { RichText } from "./RichText.tsx";
@@ -20,7 +20,7 @@ function loadFont(font: string): Promise<void> {
 /**
  * The title card over the menu while the game loads (ui/loading.ts says what and for how long). index.html draws the
  * same markup before the script arrives, and this takes it over. The menu's music is the first thing it starts, so
- * that it plays on this screen already; then the menu's pictures, the faces, every sound and the champions' models.
+ * that it plays on this screen already; then the menu's pictures, the faces, every sound and the selected champion's model.
  * The menu and its demo fight are mounted under it from the start, so the arena loads at the same time. When the
  * browser holds sound back until the player does something, the screen asks for a click (or a key) before it goes.
  */
@@ -30,7 +30,7 @@ export function LoadingScreen({ champion, audio, onDone }: { champion: string; a
   const [audible, setAudible] = useState(() => audio.audible);
   // A click or a key has been given: that is all a browser asks for, whether or not its sound then starts.
   const [gestured, setGestured] = useState(false);
-  const [{ images }] = useState(() => loadingAssets(champion));
+  const [{ images, featuredChampion }] = useState(() => ({ ...loadingAssets(champion), featuredChampion: champion }));
   // Presentation-only randomness: a different tip on each load.
   const [tip] = useState(() => {
     const tips = loadingTips();
@@ -50,7 +50,7 @@ export function LoadingScreen({ champion, audio, onDone }: { champion: string; a
     void audio.musicReady().then(add(W.music));
     // Every sound of the manifest is fetched and decoded with the context that `prime` made.
     void audio.settled().then(add(W.sounds));
-    void preloadCharacters().then(add(W.models));
+    void loadCharacter(featuredChampion).then(add(W.models));
     for (const src of images) void loadImage(src).then(add(W.image));
     for (const f of LOADING_FONTS) void loadFont(f).then(add(W.font));
     // Counted from the page's opening, not from this mount: on a slow line the script itself takes a while, and the
@@ -60,7 +60,7 @@ export function LoadingScreen({ champion, audio, onDone }: { champion: string; a
       setAudible(audio.audible);
     }, 100);
     return () => window.clearInterval(t);
-  }, [images, audio, W]);
+  }, [featuredChampion, images, audio, W]);
 
   // A click or a key anywhere lets the sound out: the music starts on this screen, and a waiting screen goes.
   useEffect(() => {

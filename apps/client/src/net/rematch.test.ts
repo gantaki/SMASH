@@ -68,13 +68,14 @@ describe("rematch state machine", () => {
       { name: "Host", champion: "pyra", ready: false },
       { mine: true, theirs: true },
       "lune",
+      1,
     );
     expect(res.changed).toBe(true);
     expect(res.me.champion).toBe("lune");
     expect(res.rematch).toEqual({ mine: false, theirs: true });
     expect(res.outgoing).toEqual([
       { t: "state", name: "Host", champion: "lune", ready: false },
-      { t: "rematch", ready: false, champion: "lune" },
+      { t: "rematch", matchId: 1, ready: false, champion: "lune" },
     ]);
   });
 
@@ -90,7 +91,7 @@ describe("rematch state machine", () => {
   });
 
   it("handles legacy rematch messages, cancellations, and ignores non-playable champions", () => {
-    const legacy = applyPeerRematch("host", { champion: "grakk" }, { mine: true, theirs: false }, { t: "rematch" });
+    const legacy = applyPeerRematch("host", { champion: "grakk" }, { mine: true, theirs: false }, { t: "rematch", matchId: 1 });
     expect(legacy.rematch).toEqual({ mine: true, theirs: true });
     expect(legacy.opponent).toEqual({ champion: "grakk" });
     expect(legacy.shouldStartMatch).toBe(true);
@@ -99,7 +100,7 @@ describe("rematch state machine", () => {
       "host",
       { champion: "grakk" },
       { mine: true, theirs: true },
-      { t: "rematch", ready: false, champion: "cairn" },
+      { t: "rematch", matchId: 1, ready: false, champion: "cairn" },
     );
     expect(cancel.rematch).toEqual({ mine: true, theirs: false });
     expect(cancel.opponent).toEqual({ champion: "cairn" });
@@ -109,7 +110,7 @@ describe("rematch state machine", () => {
       "host",
       { champion: "grakk" },
       { mine: false, theirs: false },
-      { t: "rematch", ready: true, champion: "dummy" },
+      { t: "rematch", matchId: 1, ready: true, champion: "dummy" },
     );
     expect(badChamp.opponent).toEqual({ champion: "grakk" });
     expect(badChamp.rematch).toEqual({ mine: false, theirs: true });
@@ -118,7 +119,7 @@ describe("rematch state machine", () => {
       "host",
       { champion: "grakk" },
       { mine: false, theirs: false },
-      { t: "rematch", ready: true, champion: "unknown" as ChampionId },
+      { t: "rematch", matchId: 1, ready: true, champion: "unknown" as ChampionId },
     );
     expect(unknownChamp.opponent).toEqual({ champion: "grakk" });
   });
@@ -137,23 +138,23 @@ describe("rematch state machine", () => {
       rematch: { ...EMPTY_REMATCH },
     };
 
-    const hPick = applyLocalChampionPick(host.me, host.rematch, "lune");
+    const hPick = applyLocalChampionPick(host.me, host.rematch, "lune", 1);
     host.me = hPick.me;
     host.rematch = hPick.rematch;
     for (const m of hPick.outgoing) deliver(host, guest, m);
 
-    const gPick = applyLocalChampionPick(guest.me, guest.rematch, "gochu");
+    const gPick = applyLocalChampionPick(guest.me, guest.rematch, "gochu", 1);
     guest.me = gPick.me;
     guest.rematch = gPick.rematch;
     for (const m of gPick.outgoing) deliver(guest, host, m);
 
-    const gRematch = applyLocalRematch(guest.role, guest.me, guest.opponent, guest.rematch, true);
+    const gRematch = applyLocalRematch(guest.role, guest.me, guest.opponent, guest.rematch, true, 1);
     guest.rematch = gRematch.rematch;
     expect(gRematch.shouldStartMatch).toBe(false);
     const afterGuest = deliver(guest, host, gRematch.outgoing);
     expect(afterGuest.startMatch).toBeUndefined();
 
-    const hRematch = applyLocalRematch(host.role, host.me, host.opponent, host.rematch, true);
+    const hRematch = applyLocalRematch(host.role, host.me, host.opponent, host.rematch, true, 1);
     host.rematch = hRematch.rematch;
     expect(hRematch.shouldStartMatch).toBe(true);
     expect([host.me.champion, host.opponent.champion]).toEqual(["lune", "gochu"]);
@@ -173,11 +174,11 @@ describe("rematch state machine", () => {
       rematch: { ...EMPTY_REMATCH },
     };
 
-    const hRematch = applyLocalRematch(host.role, host.me, host.opponent, host.rematch, true);
+    const hRematch = applyLocalRematch(host.role, host.me, host.opponent, host.rematch, true, 1);
     host.rematch = hRematch.rematch;
     deliver(host, guest, hRematch.outgoing);
 
-    const gPick = applyLocalChampionPick(guest.me, guest.rematch, "cairn");
+    const gPick = applyLocalChampionPick(guest.me, guest.rematch, "cairn", 1);
     guest.me = gPick.me;
     guest.rematch = gPick.rematch;
     for (const m of gPick.outgoing) {
@@ -187,7 +188,7 @@ describe("rematch state machine", () => {
     expect(host.opponent.champion).toBe("cairn");
     expect(host.rematch).toEqual({ mine: true, theirs: false });
 
-    const gRematch = applyLocalRematch(guest.role, guest.me, guest.opponent, guest.rematch, true);
+    const gRematch = applyLocalRematch(guest.role, guest.me, guest.opponent, guest.rematch, true, 1);
     guest.rematch = gRematch.rematch;
     const finalRes = deliver(guest, host, gRematch.outgoing);
     expect(finalRes.startMatch).toEqual(["pyra", "cairn"]);
@@ -207,12 +208,12 @@ describe("rematch state machine", () => {
       rematch: { ...EMPTY_REMATCH },
     };
 
-    const hRematch1 = applyLocalRematch(host.role, host.me, host.opponent, host.rematch, true);
+    const hRematch1 = applyLocalRematch(host.role, host.me, host.opponent, host.rematch, true, 1);
     host.rematch = hRematch1.rematch;
     deliver(host, guest, hRematch1.outgoing);
     expect(guest.rematch.theirs).toBe(true);
 
-    const hPick = applyLocalChampionPick(host.me, host.rematch, "gochu");
+    const hPick = applyLocalChampionPick(host.me, host.rematch, "gochu", 1);
     host.me = hPick.me;
     host.rematch = hPick.rematch;
     for (const m of hPick.outgoing) deliver(host, guest, m);
@@ -220,12 +221,12 @@ describe("rematch state machine", () => {
     expect(guest.rematch.theirs).toBe(false);
     expect(guest.opponent.champion).toBe("gochu");
 
-    const gRematch = applyLocalRematch(guest.role, guest.me, guest.opponent, guest.rematch, true);
+    const gRematch = applyLocalRematch(guest.role, guest.me, guest.opponent, guest.rematch, true, 1);
     guest.rematch = gRematch.rematch;
     const afterGuest = deliver(guest, host, gRematch.outgoing);
     expect(afterGuest.startMatch).toBeUndefined();
 
-    const hRematch2 = applyLocalRematch(host.role, host.me, host.opponent, host.rematch, true);
+    const hRematch2 = applyLocalRematch(host.role, host.me, host.opponent, host.rematch, true, 1);
     host.rematch = hRematch2.rematch;
     expect(hRematch2.shouldStartMatch).toBe(true);
     expect([host.me.champion, host.opponent.champion]).toEqual(["gochu", "grakk"]);
@@ -245,7 +246,7 @@ describe("rematch state machine", () => {
       rematch: { mine: false, theirs: true },
     };
 
-    const gRematch = applyLocalRematch(guest.role, guest.me, guest.opponent, guest.rematch, true);
+    const gRematch = applyLocalRematch(guest.role, guest.me, guest.opponent, guest.rematch, true, 1);
     const res = deliver(guest, host, gRematch.outgoing);
     expect(res.startMatch).toEqual(["pyra", "lune"]);
   });

@@ -59,7 +59,6 @@ export function App() {
   const [difficulty, setDifficulty] = useState<BotDifficulty>("normal");
   const [arenaId, setArenaId] = useState<ArenaId>("classic");
   const [paused, setPaused] = useState(false);
-  const [opponentLeft, setOpponentLeft] = useState(false);
   const [lastOnlineRole, setLastOnlineRole] = useState<"host" | "guest" | null>(null);
   const [result, setResult] = useState<{ won: boolean; score: [number, number]; summary: MatchSummary } | null>(null);
   const [stats, setStats] = useState<TrainingStats>(EMPTY_STATS);
@@ -159,7 +158,6 @@ export function App() {
   useEffect(() => {
     if (!online.activeMatch) return;
     dropLeaving();
-    setOpponentLeft(false);
     setPaused(false);
     setResult(null);
     setLastOnlineRole(online.activeMatch.role);
@@ -177,10 +175,11 @@ export function App() {
   }, [online.setPingListener]);
 
   const isOnlineMatch = screen !== "menu" && online.activeMatch !== null;
+  const opponentLeft = isOnlineMatch && online.status === "disconnected";
   const gameMode: GameMode = screen === "menu" ? "demo" : isOnlineMatch ? "online" : mode === "online" ? "duel" : mode;
 
   useEffect(() => {
-    if (!canvas.current || !overlay.current || !hud.current) return;
+    if (opponentLeft || !canvas.current || !overlay.current || !hud.current) return;
     const active = isOnlineMatch ? online.activeMatch : null;
     // Bots play someone else from the roster, drawn afresh for every match (without repeats while there are enough).
     const others = playableChampions.map((c) => c.id).filter((id) => id !== champion);
@@ -210,20 +209,7 @@ export function App() {
       hud: hudEl,
       audio,
       voice,
-      online: active
-        ? {
-            role: active.role,
-            seed: active.seed,
-            hostChampion: active.hostChampion,
-            guestChampion: active.guestChampion,
-            arena: active.arena,
-            mode: active.mode,
-            bots: active.bots,
-            difficulty: active.difficulty,
-            room: active.room,
-            onOpponentLeft: () => setOpponentLeft(true),
-          }
-        : undefined,
+      online: active ?? undefined,
       onMatchEnd: (won, score, summary) => {
         // A demo that is fading out may still finish its match: only the current one restarts the loop.
         if (gameMode === "demo") {
@@ -274,16 +260,15 @@ export function App() {
       else made.dispose();
       if (game.current === made) game.current = null;
     };
-    // The match is rebuilt only when a new run starts; menu selections apply to the next run.
+    // A run owns its game until the run changes or the opponent disconnects.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run]);
+  }, [run, opponentLeft]);
 
   const start = useCallback(() => {
     dropLeaving();
     audio.unlock();
     audio.play("ui_click");
     setPaused(false);
-    setOpponentLeft(false);
     setLastOnlineRole(null);
     setResult(null);
     setStats(EMPTY_STATS);
@@ -296,7 +281,6 @@ export function App() {
       online.leaveRoom();
     }
     setPaused(false);
-    setOpponentLeft(false);
     setLastOnlineRole(null);
     setResult(null);
     setScreen("menu");
@@ -388,7 +372,10 @@ export function App() {
           audio={audio}
           onChampion={pick}
           onArena={pickArena}
-          onMode={setMode}
+          onMode={(next) => {
+            if (mode === "online" && next !== "online") online.leaveRoom();
+            setMode(next);
+          }}
           onDifficulty={setDifficulty}
           onStart={start}
         />

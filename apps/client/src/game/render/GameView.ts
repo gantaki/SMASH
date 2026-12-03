@@ -31,7 +31,7 @@ import type { VoiceDirector } from "../../audio/voice/VoiceDirector.ts";
 import { Fog } from "./Fog.ts";
 import { Fx } from "./Fx.ts";
 import { KILL_CAM, type KillShot } from "../killcam.ts";
-import { GOLD, ALLY, FOE, G, basic, clamp, rand, rgb, type RGB } from "./gfx.ts";
+import { GOLD, ALLY, FOE, G, basic, clamp, discard, rand, rgb, type RGB } from "./gfx.ts";
 import { setInkAmbient, setInkViewport } from "./toon.ts";
 import { Hazards } from "./Hazards.ts";
 import { ObjectivesView } from "./Objectives.ts";
@@ -44,7 +44,7 @@ import { flameNova } from "./vfx/light.ts";
 import { keepPrograms, warmEffects, warmHidden } from "./vfx/warm.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
-import { charactersLoaded, preloadCharacters } from "./characters.ts";
+import { characterModelStatus, preloadMatchCharacters } from "./characters.ts";
 import { loadsSettled } from "./loadTracker.ts";
 import { settings } from "../../settings/settings.ts";
 import { lookOf } from "./arenaLook.ts";
@@ -143,6 +143,7 @@ export class GameView {
   private readonly flights = new Map<number, { hit: string | undefined; dx: number; dz: number; size: number }>();
   private readonly champs = new Map<number, ChampionView>();
   private readonly pets = new Map<number, CompanionView>();
+  private readonly placeholders = new Map<number, string>();
   private readonly prev = new Map<number, Pose>();
   /** Online guest: how far each unit is still drawn from its simulated spot after a correction (see correct()). */
   private readonly drift = new Map<number, { x: number; z: number }>();
@@ -211,6 +212,10 @@ export class GameView {
     private readonly cb: ViewCallbacks,
     voice: VoiceDirector | null = null,
   ) {
+    const { ready } = preloadMatchCharacters(
+      state.config.players.map((p) => p.champion),
+      state.units.filter((u) => u.kind === "companion").map((u) => u.def),
+    );
     const viewerTeam = teamOfSlot(viewerSlot);
     this.viewerTeam = viewerTeam;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -261,19 +266,25 @@ export class GameView {
 
     for (const u of state.units) {
       const ally = u.team === viewerTeam;
+      const id = u.kind === "champion" ? u.champion : u.def;
+      if (characterModelStatus(id) === "waiting") this.placeholders.set(u.id, id);
       if (u.kind === "champion") {
-        const view = this.addUnitView(u);
+        this.addUnitView(u);
         const bot = u.controller === "bot" ? " · bot" : "";
-        this.overlay.addChampion(u, view.champion.name + bot, ally);
+        this.overlay.addChampion(u, getChampion(u.champion).name + bot, ally);
       } else {
         this.addUnitView(u);
         this.overlay.addCompanion(u, ally);
       }
     }
-    // A match that starts before the glTF models arrive (the first one after the page loads, or the menu's demo)
-    // shows the placeholders; they are swapped for the models as soon as the models are in.
-    this.modelsReady = charactersLoaded() ? Promise.resolve() : preloadCharacters().then(() => this.swapInModels());
-    this.warmCompanions();
+    this.modelsReady = ready.then(() => {
+      if (this.disposed) return;
+      for (const u of this.latest.units) {
+        const view = u.kind === "champion" ? this.champs.get(u.id) : this.pets.get(u.id);
+        if (view) this.upgradePlaceholder(u, view);
+      }
+      this.warmCompanions();
+    });
 
     const rr = new THREE.Mesh(G.ring, basic(ALLY, 0.85));
     rr.scale.setScalar(0.45);
@@ -363,8 +374,6 @@ export class GameView {
   }
 
   /** Builds and adds the view of a champion or companion (its model, or the placeholder while models load). */
-  private addUnitView(u: ChampionUnit): ChampionView;
-  private addUnitView(u: CompanionUnit): CompanionView;
   private addUnitView(u: ChampionUnit | CompanionUnit): ChampionView | CompanionView {
     const ally = u.team === this.viewerTeam;
     if (u.kind === "champion") {
@@ -389,24 +398,18 @@ export class GameView {
     return view;
   }
 
-  /** Rebuilds every unit's view once the models have loaded, so placeholders give way to them. */
-  private swapInModels(): void {
-    if (this.disposed) return;
-    for (const views of [this.champs, this.pets] as Map<number, { root: THREE.Object3D; dispose(): void }>[]) {
-      // A copy: the rebuilt view goes back into the same map under the same id.
-      for (const [id, view] of [...views]) {
-        const u = this.latest.units.find((o) => o.id === id);
-        if (!u || (u.kind !== "champion" && u.kind !== "companion")) continue;
-        // A placeholder's ragdoll keeps its parts in the scene: they go back before the view does.
-        view.dispose();
-        this.scene.remove(view.root);
-        views.delete(id);
-        if (u.kind === "champion") this.addUnitView(u);
-        else this.addUnitView(u);
-      }
-    }
-    this.warmCompanions();
+  private upgradePlaceholder(u: Unit, view: ChampionView | CompanionView): ChampionView | CompanionView {
+    const modelId = this.placeholders.get(u.id);
+    if (modelId === undefined) return view;
+    const status = characterModelStatus(modelId);
+    if (status === "waiting") return view;
+    if (status === "ready" && view instanceof ChampionView && (u.dead || view.ragdollCenter)) return view;
+    this.placeholders.delete(u.id);
+    if (status === "unavailable") return view;
+    view.dispose();
+    discard(this.scene, view.root);
     this.hiddenWarm = true;
+    return this.addUnitView(u);
   }
 
   /**
@@ -647,8 +650,9 @@ export class GameView {
     for (const u of state.units) {
       // A death is forgotten once the champion is up again, seen or not: a later one must not reuse its blow.
       if (!u.dead) this.deaths.delete(u.id);
-      const view = u.kind === "champion" ? this.champs.get(u.id) : this.pets.get(u.id);
-      if (!view) continue;
+      const current = u.kind === "champion" ? this.champs.get(u.id) : this.pets.get(u.id);
+      if (!current) continue;
+      const view = this.upgradePlaceholder(u, current);
       const hide = fogTeam !== null && !u.dead && !visibleTo(state, fogTeam, u);
       if (hide) {
         if (!this.hidden.has(u.id)) {

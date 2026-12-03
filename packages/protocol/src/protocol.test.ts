@@ -66,19 +66,22 @@ describe("protocol", () => {
   });
 
   it("carries the keys held (a charge's distance), keeping only real slots, once each", () => {
-    const net = sanitizeNetInput({ seq: 1, held: ["mobility", "nope", "mobility", 3, "companion"] });
+    const net = sanitizeNetInput({ matchId: 1, seq: 1, held: ["mobility", "nope", "mobility", 3, "companion"] });
     expect(net?.held).toEqual(["mobility", "companion"]);
     // An older client sends none: nothing is held.
-    expect(sanitizeNetInput({ seq: 2 })?.held).toEqual([]);
+    expect(sanitizeNetInput({ matchId: 1, seq: 2 })?.held).toEqual([]);
   });
 
   it("sanitizes NetInput and rejects malformed payloads", () => {
     expect(sanitizeNetInput(null)).toBeNull();
-    expect(sanitizeNetInput({ seq: 0 })).toBeNull();
-    expect(sanitizeNetInput({ seq: 1.5 })).toBeNull();
-    expect(sanitizeNetInput({ seq: -2 })).toBeNull();
+    expect(sanitizeNetInput({ seq: 1 })).toBeNull();
+    expect(sanitizeNetInput({ matchId: 0, seq: 1 })).toBeNull();
+    expect(sanitizeNetInput({ matchId: 1, seq: 0 })).toBeNull();
+    expect(sanitizeNetInput({ matchId: 1, seq: 1.5 })).toBeNull();
+    expect(sanitizeNetInput({ matchId: 1, seq: -2 })).toBeNull();
 
     const ok = sanitizeNetInput({
+      matchId: 1,
       seq: 5,
       moveX: 3,
       moveZ: 4,
@@ -99,7 +102,7 @@ describe("protocol", () => {
     expect(ok!.cancel).toBe(true);
     // The modifier goes with a press: a slot that was not pressed, or is not a slot, cannot carry it.
     expect(ok!.ex).toEqual(["ultimate"]);
-    expect(sanitizeNetInput({ seq: 6, press: ["q"], ex: true })!.ex).toEqual([]);
-    expect(sanitizeNetInput({ seq: 7 })!.ex).toEqual([]);
+    expect(sanitizeNetInput({ matchId: 1, seq: 6, press: ["q"], ex: true })!.ex).toEqual([]);
+    expect(sanitizeNetInput({ matchId: 1, seq: 7 })!.ex).toEqual([]);
   });
 });

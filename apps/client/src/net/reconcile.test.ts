@@ -1,3 +1,5 @@
+import type { OnlineMatchConfig } from "@smash/protocol";
+import { INPUT_GRACE_TICKS, toNetInput } from "./remoteInput.ts";
 import { describe, expect, it } from "vitest";
 import { championOfSlot, championOfTeam, champions, emptyInput, setStatus, step, type PlayerInput } from "@smash/sim";
 import {
@@ -8,14 +10,13 @@ import {
   pickCoopBots,
   type GameSnapshot,
   type KillCamPacket,
-  type OnlineMatchConfig,
 } from "./reconcile.ts";
 import { REPLAY_TICKS } from "./replay.ts";
 
 const CFG: OnlineMatchConfig = {
   seed: 123456,
-  hostChampion: "pyra",
-  guestChampion: "grakk",
+  champions: ["pyra", "grakk"],
+  matchId: 1,
 };
 
 const moveInput = (x: number, z: number, aimX = 0, aimZ = 0): PlayerInput => ({
@@ -29,9 +30,64 @@ const moveInput = (x: number, z: number, aimX = 0, aimZ = 0): PlayerInput => ({
 });
 
 describe("netcode reconciliation", () => {
+  it("accepts the new match's first command after late commands, snapshots and a replay from the previous match", () => {
+    const cfg = { ...CFG, matchId: CFG.matchId + 1 }; // Even when the seed and players are identical.
+    const host = new HostSession(cfg);
+    const guest = new GuestSession(cfg, 1);
+    const oldSnapshot: GameSnapshot = {
+      matchId: CFG.matchId, tick: 600, state: {}, events: [], inputAcks: [null, { seq: 600, queueDepth: 0 }],
+    };
+    host.pushInput(1, toNetInput(CFG.matchId, 600, moveInput(-1, 0)));
+    host.pushInput(1, guest.stepLocal(moveInput(1, 0)));
+    expect(guest.applySnapshot(oldSnapshot)).toBeNull();
+    expect(guest.applySnapshot({ ...oldSnapshot, matchId: cfg.matchId, tick: NaN })).toBeNull();
+    const oldReplay = { matchId: CFG.matchId, tick: 600, start: host.state, inputs: [[null, null], [null, null]] };
+    expect(isKillCamPacket(oldReplay)).toBe(true);
+    expect(guest.freeze(oldReplay)).toBe(false);
+    expect(guest.pendingCount).toBe(1);
+    host.stepTick(emptyInput());
+    host.stepTick(emptyInput());
+    const { snapshot } = host.stepTick(emptyInput());
+    expect(snapshot!.inputAcks[1]?.seq).toBe(1);
+    expect(guest.applySnapshot(snapshot!)).not.toBeNull();
+    expect(guest.pendingCount).toBe(0);
+    expect(guest.frozen).toBe(false);
+  });
+
+  it("isolates five remote players' commands, timeouts and acknowledgements in a 3v3 match", () => {
+    const cfg: OnlineMatchConfig = { ...CFG, champions: ["pyra", "grakk", "lune", "cairn", "quill", "gochu"] };
+    const host = new HostSession(cfg);
+    const guests = cfg.champions.slice(1).map((_, i) => new GuestSession(cfg, i + 1));
+    const tick = (silentSlot = -1) => {
+      guests.forEach((guest, i) => {
+        const slot = i + 1;
+        const input = guest.stepLocal(moveInput(slot % 2 === 0 ? 1 : -1, 0));
+        if (slot !== silentSlot) host.pushInput(slot, input);
+      });
+      const { snapshot } = host.stepTick(moveInput(0, -1));
+      if (snapshot) for (const guest of guests) guest.applySnapshot(snapshot);
+      return snapshot;
+    };
+    while (host.state.phase !== "fight") tick();
+    tick();
+    const lastHeard = host.state.tick;
+    let snap: GameSnapshot | null = null;
+    for (let t = 0; t < INPUT_GRACE_TICKS + 3 || !snap; t++) snap = tick(2);
+    expect(snap.inputAcks.map((ack) => ack?.seq)).toEqual([undefined, snap.tick, lastHeard, snap.tick, snap.tick, snap.tick]);
+    expect(championOfSlot(host.state, 2).move.x).toBe(0);
+    expect(championOfSlot(host.state, 4).move.x).toBe(1);
+    expect(championOfSlot(host.state, 5).move.x).toBe(-1);
+    expect(guests[1]!.pendingCount).toBe(snap.tick - lastHeard);
+    expect(guests[4]!.pendingCount).toBe(0);
+    for (let i = 0; i < 3; i++) tick();
+    expect(guests[1]!.pendingCount).toBe(0);
+    expect(championOfSlot(host.state, 2).move.x).toBe(1);
+    for (const guest of guests) expect(guest.state.units).toEqual(host.state.units);
+  });
+
   it("converges Guest and Host state under simulated latency", () => {
     const host = new HostSession(CFG);
-    const guest = new GuestSession(CFG);
+    const guest = new GuestSession(CFG, 1);
 
     const inputDelay = 3;
     const snapDelay = 3;
@@ -42,7 +98,7 @@ describe("netcode reconciliation", () => {
     for (let t = 0; t < 260; t++) {
       // Deliver inputs arriving at tick t to host
       while (inFlightInputs.length && inFlightInputs[0]!.deliverAt <= t) {
-        host.pushGuestInput(inFlightInputs.shift()!.payload);
+        host.pushInput(1, inFlightInputs.shift()!.payload);
       }
       // Deliver snapshots arriving at tick t to guest
       while (inFlightSnaps.length && inFlightSnaps[0]!.deliverAt <= t) {
@@ -64,7 +120,7 @@ describe("netcode reconciliation", () => {
     // Flush remaining snapshots and inputs so both settle
     for (let t = 260; t < 275; t++) {
       while (inFlightInputs.length && inFlightInputs[0]!.deliverAt <= t) {
-        host.pushGuestInput(inFlightInputs.shift()!.payload);
+        host.pushInput(1, inFlightInputs.shift()!.payload);
       }
       while (inFlightSnaps.length && inFlightSnaps[0]!.deliverAt <= t) {
         guest.applySnapshot(inFlightSnaps.shift()!.payload);
@@ -93,11 +149,11 @@ describe("netcode reconciliation", () => {
 
   it("replays unacknowledged inputs cleanly without snapping Guest backwards", () => {
     const host = new HostSession(CFG);
-    const guest = new GuestSession(CFG);
+    const guest = new GuestSession(CFG, 1);
 
     // Advance past countdown in lockstep
     for (let t = 0; t < 180; t++) {
-      host.pushGuestInput(guest.stepLocal(emptyInput()));
+      host.pushInput(1, guest.stepLocal(emptyInput()));
       const { snapshot } = host.stepTick(emptyInput());
       if (snapshot) guest.applySnapshot(snapshot);
     }
@@ -112,7 +168,7 @@ describe("netcode reconciliation", () => {
 
     let lastSnap: GameSnapshot | null = null;
     for (let t = 0; t < 3; t++) {
-      host.pushGuestInput(queued[t]);
+      host.pushInput(1, queued[t]);
       const { snapshot } = host.stepTick(emptyInput());
       if (snapshot) lastSnap = snapshot;
     }
@@ -125,11 +181,11 @@ describe("netcode reconciliation", () => {
 
   it("ignores stale or out-of-order snapshots", () => {
     const host = new HostSession(CFG);
-    const guest = new GuestSession(CFG);
+    const guest = new GuestSession(CFG, 1);
 
     const snaps: GameSnapshot[] = [];
     for (let t = 0; t < 9; t++) {
-      host.pushGuestInput(guest.stepLocal(emptyInput()));
+      host.pushInput(1, guest.stepLocal(emptyInput()));
       const { snapshot } = host.stepTick(emptyInput());
       if (snapshot) snaps.push(snapshot);
     }
@@ -150,7 +206,8 @@ describe("netcode reconciliation", () => {
 
     // Burst 8 inputs: slots 1 & 2 (which will be dropped during trim) carry 'q' and cancel: true
     for (let seq = 1; seq <= 8; seq++) {
-      host.pushGuestInput({
+      host.pushInput(1, {
+        matchId: CFG.matchId,
         seq,
         moveX: 0,
         moveZ: 0,
@@ -178,7 +235,8 @@ describe("netcode reconciliation", () => {
       const guest = championOfTeam(host.state, 1);
       guest.energy = 100;
       for (let seq = 1; seq <= 8; seq++) {
-        host.pushGuestInput({
+        host.pushInput(1, {
+          matchId: CFG.matchId,
           seq,
           moveX: 0,
           moveZ: 0,
@@ -199,12 +257,12 @@ describe("netcode reconciliation", () => {
 
   it("delivers authoritative SimEvents exactly once per snapshot batch", () => {
     const host = new HostSession(CFG);
-    const guest = new GuestSession(CFG);
+    const guest = new GuestSession(CFG, 1);
 
     let hostEventCount = 0;
     let guestEventCount = 0;
     for (let t = 0; t < 185; t++) {
-      host.pushGuestInput(guest.stepLocal(emptyInput()));
+      host.pushInput(1, guest.stepLocal(emptyInput()));
       const { events, snapshot } = host.stepTick(emptyInput());
       hostEventCount += events.length;
       if (snapshot) {
@@ -215,7 +273,7 @@ describe("netcode reconciliation", () => {
 
     expect(hostEventCount).toBeGreaterThan(0);
     // At tick 185, tick 184 & 185 haven't been flushed unless critical, so trigger next snapshot at tick 186
-    host.pushGuestInput(guest.stepLocal(emptyInput()));
+    host.pushInput(1, guest.stepLocal(emptyInput()));
     const last = host.stepTick(emptyInput());
     hostEventCount += last.events.length;
     if (last.snapshot) {
@@ -230,12 +288,12 @@ describe("netcode reconciliation", () => {
 describe("snapshot bandwidth and remote prediction", () => {
   it("sends only the state fields that changed, and the guest rebuilds the full state from them", () => {
     const host = new HostSession(CFG);
-    const guest = new GuestSession(CFG);
+    const guest = new GuestSession(CFG, 1);
     const sizes: number[] = [];
     let first: GameSnapshot | null = null;
     let last: GameSnapshot | null = null;
     for (let t = 0; t < 240; t++) {
-      host.pushGuestInput(JSON.parse(JSON.stringify(guest.stepLocal(moveInput(t % 120 < 60 ? 1 : -1, 0)))));
+      host.pushInput(1, JSON.parse(JSON.stringify(guest.stepLocal(moveInput(t % 120 < 60 ? 1 : -1, 0)))));
       const { snapshot } = host.stepTick(moveInput(0, t % 90 < 45 ? 1 : -1));
       if (!snapshot) continue;
       const wire = JSON.stringify(snapshot);
@@ -257,7 +315,7 @@ describe("snapshot bandwidth and remote prediction", () => {
 
   it("never draws the host's champion stepping back while it walks steadily", () => {
     const host = new HostSession(CFG);
-    const guest = new GuestSession(CFG);
+    const guest = new GuestSession(CFG, 1);
     const delay = 6;
     const wire: { at: number; run: () => void }[] = [];
     let backSteps = 0;
@@ -267,7 +325,7 @@ describe("snapshot bandwidth and remote prediction", () => {
       for (const p of due) wire.splice(wire.indexOf(p), 1);
       for (const p of due) p.run();
       const net = guest.stepLocal(emptyInput());
-      if (net) wire.push({ at: t + delay, run: () => host.pushGuestInput(net) });
+      if (net) wire.push({ at: t + delay, run: () => host.pushInput(1, net) });
       const { snapshot } = host.stepTick(moveInput(1, 0));
       if (snapshot) wire.push({ at: t + delay, run: () => guest.applySnapshot(snapshot) });
       const x = championOfTeam(guest.state, 0).x;
@@ -280,7 +338,7 @@ describe("snapshot bandwidth and remote prediction", () => {
 
   it("never stalls or steps back the host champion at 100 ms RTT", () => {
     const host = new HostSession(CFG);
-    const guest = new GuestSession(CFG);
+    const guest = new GuestSession(CFG, 1);
     const delay = 3;
     const wire: { at: number; run: () => void }[] = [];
     let backSteps = 0;
@@ -291,7 +349,7 @@ describe("snapshot bandwidth and remote prediction", () => {
       for (const p of due) wire.splice(wire.indexOf(p), 1);
       for (const p of due) p.run();
       const net = guest.stepLocal(emptyInput());
-      if (net) wire.push({ at: t + delay, run: () => host.pushGuestInput(net) });
+      if (net) wire.push({ at: t + delay, run: () => host.pushInput(1, net) });
       const { snapshot } = host.stepTick(moveInput(1, 0));
       if (snapshot) wire.push({ at: t + delay, run: () => guest.applySnapshot(snapshot) });
       const x = championOfTeam(guest.state, 0).x;
@@ -307,7 +365,7 @@ describe("snapshot bandwidth and remote prediction", () => {
 
   it("adjusts guest clockScale toward target host queue depth", () => {
     const host = new HostSession(CFG);
-    const guest = new GuestSession(CFG);
+    const guest = new GuestSession(CFG, 1);
     let snap: GameSnapshot | null = null;
     for (let i = 0; i < 3 && !snap; i++) snap = host.stepTick(emptyInput()).snapshot;
     const first = snap!;
@@ -315,21 +373,21 @@ describe("snapshot bandwidth and remote prediction", () => {
 
     // Feed queueDepth = 0 repeatedly -> guest speeds up slightly (> 1).
     for (let i = 1; i <= 15; i++) {
-      guest.applySnapshot({ tick: first.tick + i * 3, ackSeq: 0, state: {}, events: [], queueDepth: 0 });
+      guest.applySnapshot({ matchId: CFG.matchId, tick: first.tick + i * 3, inputAcks: [null, { seq: 0, queueDepth: 0 }], state: {}, events: [] });
     }
     expect(guest.clockScale).toBeGreaterThan(1);
     expect(guest.clockScale).toBeLessThanOrEqual(1.025);
 
     // Feed queueDepth = 5 repeatedly -> guest slows down slightly (< 1).
     for (let i = 16; i <= 40; i++) {
-      guest.applySnapshot({ tick: first.tick + i * 3, ackSeq: 0, state: {}, events: [], queueDepth: 5 });
+      guest.applySnapshot({ matchId: CFG.matchId, tick: first.tick + i * 3, inputAcks: [null, { seq: 0, queueDepth: 5 }], state: {}, events: [] });
     }
     expect(guest.clockScale).toBeLessThan(1);
     expect(guest.clockScale).toBeGreaterThanOrEqual(0.975);
 
     // Feed queueDepth = 2 repeatedly -> settles back inside the deadzone (= 1).
     for (let i = 41; i <= 70; i++) {
-      guest.applySnapshot({ tick: first.tick + i * 3, ackSeq: 0, state: {}, events: [], queueDepth: 2 });
+      guest.applySnapshot({ matchId: CFG.matchId, tick: first.tick + i * 3, inputAcks: [null, { seq: 0, queueDepth: 2 }], state: {}, events: [] });
     }
     expect(guest.clockScale).toBe(1);
   });
@@ -339,7 +397,7 @@ describe("kill cam over the network", () => {
   /** Host and guest joined by a link with `delay` ticks each way; messages are serialized like on a real channel. */
   function link(delay: number) {
     const host = new HostSession(CFG);
-    const guest = new GuestSession(CFG);
+    const guest = new GuestSession(CFG, 1);
     const wire: { at: number; run: () => void }[] = [];
     const packets: KillCamPacket[] = [];
     let now = 0;
@@ -352,7 +410,7 @@ describe("kill cam over the network", () => {
       const net = guest.stepLocal(guestInput);
       if (net) {
         const sent = clone(net);
-        later(() => host.pushGuestInput(sent));
+        later(() => host.pushInput(1, sent));
       }
       const out = host.stepTick(hostInput);
       if (out.snapshot) {
@@ -363,7 +421,7 @@ describe("kill cam over the network", () => {
         const packet = clone(out.replay);
         packets.push(packet);
         later(() => {
-          if (isKillCamPacket(packet)) guest.freeze(packet.tick);
+          if (isKillCamPacket(packet)) guest.freeze(packet);
         });
       }
       now++;
@@ -439,7 +497,7 @@ describe("kill cam over the network", () => {
 
   it("freezes correctly even if the replay arrives before the deciding snapshot", () => {
     const host = new HostSession(CFG);
-    const guest = new GuestSession(CFG);
+    const guest = new GuestSession(CFG, 1);
     const snaps: GameSnapshot[] = [];
     let packet: KillCamPacket | null = null;
     for (let i = 0; i < 600 && !packet; i++) {
@@ -454,7 +512,7 @@ describe("kill cam over the network", () => {
     }
     const deciding = snaps.pop()!;
     for (const s of snaps) guest.applySnapshot(s);
-    guest.freeze(packet!.tick);
+    guest.freeze(packet!);
     expect(guest.frozen).toBe(true);
     guest.applySnapshot(deciding);
     expect(guest.frozen).toBe(true);
@@ -475,16 +533,15 @@ describe("kill cam over the network", () => {
 describe("co-op online: both players against two bots", () => {
   const COOP: OnlineMatchConfig = {
     seed: 98765,
-    hostChampion: "pyra",
-    guestChampion: "grakk",
+    champions: ["pyra", "cairn", "grakk", "lune"],
+    matchId: 1,
     mode: "coop",
-    bots: ["cairn", "lune"],
     difficulty: "hard",
   };
 
   it("puts the host and the guest on one team and the bots on the other", () => {
     const host = new HostSession(COOP);
-    const guest = new GuestSession(COOP);
+    const guest = new GuestSession(COOP, 2);
     expect(guestSlotOf(COOP)).toBe(2);
     expect(guestSlotOf(CFG)).toBe(1);
     for (const s of [host.state, guest.state]) {
@@ -497,21 +554,21 @@ describe("co-op online: both players against two bots", () => {
       ]);
       expect(s.config.players[1]!.difficulty).toBe("hard");
     }
-    expect(championOfSlot(host.state, guest.guestSlot).champion).toBe("grakk");
+    expect(championOfSlot(host.state, guestSlotOf(COOP)).champion).toBe("grakk");
   });
 
   it("steers the guest's own champion with the guest's input, not the host's", () => {
     const host = new HostSession(COOP);
-    const guest = new GuestSession(COOP);
+    const guest = new GuestSession(COOP, 2);
     for (let t = 0; t < 180; t++) {
-      host.pushGuestInput(guest.stepLocal(emptyInput()));
+      host.pushInput(2, guest.stepLocal(emptyInput()));
       const { snapshot } = host.stepTick(emptyInput());
       if (snapshot) guest.applySnapshot(snapshot);
     }
     const before = championOfSlot(host.state, 2).x;
     const hostBefore = championOfSlot(host.state, 0).x;
     for (let t = 0; t < 30; t++) {
-      host.pushGuestInput(guest.stepLocal(moveInput(1, 0)));
+      host.pushInput(2, guest.stepLocal(moveInput(1, 0)));
       host.stepTick(emptyInput());
     }
     expect(championOfSlot(host.state, 2).x).toBeGreaterThan(before + 1);
@@ -520,7 +577,7 @@ describe("co-op online: both players against two bots", () => {
 
   it("predicts the bots exactly as the host plays them (their memory travels in the snapshots)", () => {
     const host = new HostSession(COOP);
-    const guest = new GuestSession(COOP);
+    const guest = new GuestSession(COOP, 2);
     // Both players stand still, aiming where they start out aiming: every input the guest predicts is the real one,
     // so whatever the guest predicts differently from the host is the bots deciding on stale memory.
     const idle = (slot: number): PlayerInput => {
@@ -540,7 +597,7 @@ describe("co-op online: both players against two bots", () => {
         p.run();
       }
       const net = JSON.parse(JSON.stringify(guest.stepLocal(guestIdle))) as unknown;
-      wire.push({ at: t + delay, run: () => host.pushGuestInput(net) });
+      wire.push({ at: t + delay, run: () => host.pushInput(2, net) });
       predicted.set(guest.state.tick, JSON.stringify(guest.state.units));
       const out = host.stepTick(hostIdle);
       if (out.replay) host.release();

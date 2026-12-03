@@ -18,6 +18,7 @@ export function applyLocalChampionPick<TMe extends { name: string; champion: Cha
   me: TMe,
   rematch: RematchState,
   champion: ChampionId,
+  matchId?: number,
 ): { changed: boolean; me: TMe; rematch: RematchState; outgoing: PeerControlMessage[] } {
   if (me.champion === champion && !me.ready) {
     return { changed: false, me, rematch, outgoing: [] };
@@ -26,8 +27,8 @@ export function applyLocalChampionPick<TMe extends { name: string; champion: Cha
   const cancelRematch = me.champion !== champion && rematch.mine;
   const nextRematch = cancelRematch ? { ...rematch, mine: false } : rematch;
   const outgoing: PeerControlMessage[] = [{ t: "state", name: nextMe.name, champion: nextMe.champion, ready: false }];
-  if (cancelRematch) {
-    outgoing.push({ t: "rematch", ready: false, champion: nextMe.champion });
+  if (cancelRematch && matchId !== undefined) {
+    outgoing.push({ t: "rematch", matchId, ready: false, champion: nextMe.champion });
   }
   return { changed: true, me: nextMe, rematch: nextRematch, outgoing };
 }
@@ -38,9 +39,10 @@ export function applyLocalRematch(
   opponent: { champion: ChampionId } | null,
   rematch: RematchState,
   ready: boolean,
+  matchId: number,
 ): { rematch: RematchState; outgoing: PeerControlMessage; shouldStartMatch: boolean } {
   const nextRematch = { ...rematch, mine: ready };
-  const outgoing: PeerControlMessage = { t: "rematch", ready, champion: me.champion };
+  const outgoing: PeerControlMessage = { t: "rematch", matchId, ready, champion: me.champion };
   const shouldStartMatch = ready && role === "host" && nextRematch.theirs && opponent !== null;
   return { rematch: nextRematch, outgoing, shouldStartMatch };
 }

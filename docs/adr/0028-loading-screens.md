@@ -19,7 +19,7 @@ audio engine only made its context on the first click.
 
 1. **A match is built behind its loading screen and held until it is ready.** `Game` draws the match from its first
    frame but does not run it (no tick, no input, no pause, no voice) until `begin`. Meanwhile `GameView.prepare` waits
-   for: the glTF models (swapped in for the placeholders), the Spine sheets (loaded and warmed), everything three.js's
+   for: the match's glTF models and weapon props (each ready model replaces its placeholder), the Spine sheets (loaded and warmed), everything three.js's
    loaders have in flight (`render/loadTracker.ts`, which counts `THREE.DefaultLoadingManager`), every warm-up's
    compile, two drawn frames (they build what the fight shows from the start), and then one last `warmHidden` over the
    whole scene once all of that is in. `Game` also waits for the sounds and the champions' voices to be decoded
@@ -31,15 +31,13 @@ audio engine only made its context on the first click.
    the match a frame after the screen is up, so the screen shows before the warm-ups start.
 3. **Online, both players load before the fight starts.** The guest says `loaded` (a `PeerControlMessage`) when it has,
    and again every `LOADED_RESEND_S` until the fight starts. The host starts once it has loaded and the guest has, or
-   after `PEER_LOAD_WAIT_S` without it, and says `go`. The guest starts on `go`, or on the host's first snapshot: a
-   host that never says `go` (an older client) has started anyway. Until then neither side runs a tick, so no snapshot
-   or input is sent; a guest input reaching a host still waiting comes from an older client, already playing, that
-   never says `loaded`, and the host starts at once.
+   after `PEER_LOAD_WAIT_S` without it, and says `go`. The guest starts on `go` or on the first snapshot from its host.
+   Both messages must identify the current match (ADR 0030).
 4. **The demo fight behind the menu has no loading screen**: it is the menu's backdrop and never waits.
 5. **The title card plays the music.** It starts the menu's track before anything else (`AudioEngine.prime` makes the
    audio context without a gesture; the browser keeps it suspended unless it lets this page play sound on its own),
-   then the menu's pictures and faces, every sound of the manifest (decoded with that context) and the champions'
-   models. It shows up to `LOADING_MAX_S` (15 s, from 5 s), long enough for the models on an ordinary line. When the
+   then the menu's pictures and faces, every sound of the manifest (decoded with that context) and the selected champion's
+   model. The demo starts its own roster at once. It shows up to `LOADING_MAX_S` (15 s, from 5 s), long enough for the models on an ordinary line. When the
    browser still holds the sound back once it is done, it waits for a click or a key ("Click to start"): that click is
    what lets the music play, and the menu opens with it playing. A click during the loading starts the music at once.
    No wait when the player has turned the music off (the sound switch leaves the music playing).

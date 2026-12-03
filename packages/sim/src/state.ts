@@ -45,7 +45,7 @@ export interface MatchConfig {
   seed: number;
   mode: MatchMode;
   /**
-   * Two players are a duel, four are 2v2. Players alternate teams: even indices are team 0, odd ones team 1,
+   * Two players are a duel, four are 2v2 and six are 3v3. Even indices are team 0, odd ones team 1,
    * so in a duel the index is the team. A player's index is its `slot`: inputs and bot state are indexed by it.
    */
   players: readonly PlayerSetup[];
@@ -778,7 +778,7 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
 export function createMatch(config: MatchConfig): MatchState {
   let id = 0;
   const nextId = () => ++id;
-  if (config.players.length !== 2 && config.players.length !== 4) throw new Error("A match has two players (a duel) or four (2v2)");
+  if (![2, 4, 6].includes(config.players.length)) throw new Error("A match needs two, four or six players");
   if (config.mode === "training" && config.players.length !== 2) throw new Error("The training range is for two");
   const units: Unit[] = [];
   const champs: ChampionUnit[] = [];

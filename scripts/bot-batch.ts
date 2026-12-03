@@ -7,6 +7,7 @@ import { isArenaId, playableChampions, type BotDifficulty } from "@smash/content
 import { runBotMatch } from "@smash/sim";
 
 const matches = Number(process.argv[2] ?? 40);
+if (!Number.isSafeInteger(matches) || matches < 1) throw new Error("Matches per pairing must be a positive integer");
 const difficulty = (process.argv[3] ?? "normal") as BotDifficulty;
 const ids = playableChampions.map((c) => c.id);
 const only = process.argv[4] === "all" ? undefined : process.argv[4];
@@ -16,7 +17,7 @@ if (!isArenaId(arena)) throw new Error(`Unknown arena: ${arena}`);
 const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : "-");
 const avg = (a: number[]) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 
-console.log(`${matches} matches per pairing, ${difficulty} bots, ${arena} arena\n`);
+console.log(`${matches} duels per pairing, ${difficulty} bots, ${arena} arena\n`);
 const rows: Record<string, string | number>[] = [];
 for (let i = 0; i < ids.length; i++) {
   for (let j = i; j < ids.length; j++) {
@@ -28,7 +29,7 @@ for (let i = 0; i < ids.length; i++) {
     let rounds = 0;
     let sdRounds = 0;
     const times: number[] = [];
-    const dmg = [0, 0, 0];
+    const dmg: [number, number, number] = [0, 0, 0];
     let slams = 0;
     let bumps = 0;
     let orbShoves = 0;
@@ -73,29 +74,43 @@ for (let i = 0; i < ids.length; i++) {
 console.table(rows);
 console.log("Bots are not people: only strong skews mean anything (docs/GAME_DESIGN.md §8, \"How to read a bot batch\").\n");
 
-// 2v2: every way to split the roster into two pairs (when there are four champions to split).
-if (ids.length === 4 && !only) {
-  const [a, b, c, d] = ids as [string, string, string, string];
-  const splits: [[string, string], [string, string]][] = [
-    [[a, b], [c, d]],
-    [[a, c], [b, d]],
-    [[a, d], [b, c]],
-  ];
+type Duo = readonly [string, string];
+
+function* teamMatchups(roster: readonly string[]) {
+  const duos = roster.flatMap((a, i) => roster.slice(i + 1).map((b): Duo => [a, b]));
+  for (const [i, left] of duos.entries()) {
+    for (const right of duos.slice(i + 1)) {
+      if (right.some((id) => left.includes(id))) continue;
+      yield [left, right] as const;
+    }
+  }
+}
+
+if (!only && ids.length >= 4) {
+  // Each seed gets both spawn assignments, including the last seed when the requested count is odd.
+  const seeds = Math.ceil(matches / 2);
+  const teamGames = seeds * 2;
+  console.log(`\n2v2 — ${teamGames} matches per pairing, ${seeds} seeds played from both sides`);
   const teams: Record<string, string | number>[] = [];
-  for (const [left, right] of splits) {
+  for (const [left, right] of teamMatchups(ids)) {
     let wins = 0;
     let unfinished = 0;
     const times: number[] = [];
-    for (let m = 0; m < matches; m++) {
-      // Slots alternate teams; alternate which pair gets team 0 so that the spawn side does not bias the result.
+    for (let m = 0; m < teamGames; m++) {
+      const seed = 5000 + Math.floor(m / 2) * 7919;
       const flip = m % 2 === 1;
       const [t0, t1] = flip ? [right, left] : [left, right];
-      const r = runBotMatch({ seed: 5000 + m * 7919, champions: [t0[0], t1[0], t0[1], t1[1]], difficulty, arena });
+      const r = runBotMatch({ seed, champions: [t0[0], t1[0], t0[1], t1[1]], difficulty, arena });
       if (r.winner === -1) unfinished++;
       else if ((r.winner === 0) !== flip) wins++;
       times.push(...r.roundTimes);
     }
-    teams.push({ "2v2": `${left.join(" + ")} (A) vs ${right.join(" + ")}`, "win A": pct(wins, matches - unfinished), "round avg s": avg(times).toFixed(1), unfinished });
+    teams.push({
+      "2v2": `${left.join(" + ")} (A) vs ${right.join(" + ")}`,
+      "win A": pct(wins, teamGames - unfinished),
+      "round avg s": avg(times).toFixed(1),
+      unfinished,
+    });
   }
   console.table(teams);
 }

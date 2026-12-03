@@ -2,11 +2,12 @@
 // Exposes typed channels matching packages/protocol so the transport can be swapped later.
 
 import { joinRoom, type JsonValue, type Room } from "trystero";
-import type { ChatPacket, NetInput, PeerControlMessage, PingPacket } from "@smash/protocol";
+import type { ArenaId } from "@smash/content";
+import type { ChatPacket, NetInput, OnlineMatchConfig, PeerControlMessage, PingPacket } from "@smash/protocol";
 import type { GameSnapshot, KillCamPacket } from "./reconcile.ts";
 
-/** v2: rooms can play co-op against bots (four player slots); a v1 client would read such a match as a duel. */
-const APP_ID = "smash-arena-p2p-v2";
+// Incompatible gameplay packets must use separate rooms, including cached clients from before a deploy.
+const APP_ID = "smash-arena-p2p-v3";
 /** SCTP channel id for unreliable/unordered fast input (high id avoids trystero's auto-assigned data channel). */
 const FAST_INPUT_CHANNEL_ID = 100;
 /** Number of most recent inputs bundled into each unreliable packet to absorb packet loss without HoL blocking. */
@@ -37,7 +38,7 @@ export interface P2PRoom {
   readonly ready: Promise<string>;
   sendControl(msg: PeerControlMessage): void;
   onControl(fn: (msg: PeerControlMessage, fromId: string) => void): () => void;
-  sendInput(input: NetInput): void;
+  sendInput(input: NetInput, hostId: string): void;
   onInput(fn: (input: NetInput, fromId: string) => void): () => void;
   sendSnap(snap: GameSnapshot): void;
   onSnap(fn: (snap: GameSnapshot, fromId: string) => void): () => void;
@@ -57,6 +58,15 @@ export interface P2PRoom {
   leave(): void;
 }
 
+export interface ActiveOnlineMatch extends OnlineMatchConfig {
+  arena: ArenaId;
+  role: "host" | "guest";
+  localSlot: number;
+  /** The room owns these assignments. The local slot has no remote peer. */
+  peerIds: readonly (string | null)[];
+  room: P2PRoom;
+}
+
 function makeChannel<T>(room: Room, name: string) {
   const action = room.makeAction<JsonValue>(name);
   const listeners = new Set<(data: T, fromId: string) => void>();
@@ -64,8 +74,8 @@ function makeChannel<T>(room: Room, name: string) {
     for (const fn of [...listeners]) fn(data as unknown as T, ctx.peerId);
   });
   return {
-    send(data: T): void {
-      void action.send(data as unknown as JsonValue).catch(() => {});
+    send(data: T, target?: string): void {
+      void action.send(data as unknown as JsonValue, { target }).catch(() => {});
     },
     emit(data: T, fromId: string): void {
       for (const fn of [...listeners]) fn(data, fromId);
@@ -88,6 +98,7 @@ export function createP2PRoom(code: string): P2PRoom {
     {
       appId: APP_ID,
       identity: "none",
+      maxUsers: 2,
       rtcConfig: { iceServers: resolveIceServers() },
     },
     code,
@@ -175,24 +186,20 @@ export function createP2PRoom(code: string): P2PRoom {
     ready,
     sendControl: control.send,
     onControl: control.on,
-    sendInput(inp: NetInput) {
-      if (inp.seq === 1) recentInputs.length = 0;
+    sendInput(inp: NetInput, hostId: string) {
+      if (recentInputs[0]?.matchId !== inp.matchId) recentInputs.length = 0;
       recentInputs.push(inp);
       if (recentInputs.length > INPUT_REDUNDANCY) recentInputs.shift();
-      let sentFast = false;
-      if (fastChannels.size > 0) {
-        const wire = JSON.stringify(recentInputs);
-        for (const dc of fastChannels.values()) {
-          if (dc.readyState !== "open") continue;
-          try {
-            dc.send(wire);
-            sentFast = true;
-          } catch {
-            // Fall back to reliable channel below.
-          }
+      const dc = fastChannels.get(hostId);
+      if (dc?.readyState === "open") {
+        try {
+          dc.send(JSON.stringify(recentInputs));
+          return;
+        } catch {
+          // Use the same recipient on the reliable channel if the fast one just closed.
         }
       }
-      if (!sentFast) input.send(inp);
+      input.send(inp, hostId);
     },
     onInput: input.on,
     sendSnap: snap.send,
