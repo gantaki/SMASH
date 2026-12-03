@@ -16,6 +16,7 @@ import {
   arenaShape,
   wallDistance,
   isAirborne,
+  isDouble,
   surfaceAt,
   type ChampionUnit,
   type CompanionUnit,
@@ -80,6 +81,8 @@ const WADE_SPRAY = 14;
 const WADE_RING = 0.03;
 const SPRAY: [RGB, RGB] = [rgb("#eef6f2"), rgb("#8fb8b4")];
 const SPARK: [RGB, RGB] = [rgb("#fff2d9"), rgb("#b33319")];
+/** A double popping: a burst of feathers, white and blue-black. */
+const FEATHERS: [RGB, RGB] = [rgb("#f4f8ff"), rgb("#27304a")];
 /** Size of a held wind-up effect when the wind-up starts and when it is full (`vfx.cast`). */
 const CAST_GROW: [number, number] = [0.6, 1.3];
 /** Size of a projectile's hit effect where it goes through a target and flies on (`vfx.hit`). */
@@ -130,6 +133,11 @@ export class GameView {
   private readonly flights = new Map<number, { hit: string | undefined; dx: number; dz: number; size: number }>();
   private readonly champs = new Map<number, ChampionView>();
   private readonly pets = new Map<number, CompanionView>();
+  /**
+   * The doubles of a champion (the `double` companion command), by unit id: each is drawn with its champion's own
+   * model. For the other team it is that champion to the eye; its own team sees it see-through, as a veiled ally.
+   */
+  private readonly doubles = new Map<number, ChampionView>();
   private readonly prev = new Map<number, Pose>();
   /** Online guest: how far each unit is still drawn from its simulated spot after a correction (see correct()). */
   private readonly drift = new Map<number, { x: number; z: number }>();
@@ -245,6 +253,11 @@ export class GameView {
         const view = this.addUnitView(u);
         const bot = u.controller === "bot" ? " · bot" : "";
         this.overlay.addChampion(u, view.champion.name + bot, ally);
+      } else if (isDouble(state, u)) {
+        // A double has the bar of the champion it passes for, for the other team; its own team sees a ghost, no bar.
+        const view = this.addUnitView(u) as ChampionView;
+        const owner = state.units.find((o) => o.id === u.owner) as ChampionUnit;
+        if (!ally) this.overlay.addDouble(u, owner, view.champion.name + (owner.controller === "bot" ? " · bot" : ""));
       } else {
         this.addUnitView(u);
         this.overlay.addCompanion(u, ally);
@@ -303,12 +316,15 @@ export class GameView {
 
   /** Builds and adds the view of a champion or companion (its model, or the placeholder while models load). */
   private addUnitView(u: ChampionUnit): ChampionView;
-  private addUnitView(u: CompanionUnit): CompanionView;
+  private addUnitView(u: CompanionUnit): CompanionView | ChampionView;
   private addUnitView(u: ChampionUnit | CompanionUnit): ChampionView | CompanionView {
     const ally = u.team === this.viewerTeam;
-    if (u.kind === "champion") {
-      const view = new ChampionView(u, ally, this.particles);
-      this.champs.set(u.id, view);
+    // A double is its champion's model over again.
+    const twin = u.kind === "companion" && isDouble(this.latest, u) ? (this.latest.units.find((o) => o.id === u.owner) as ChampionUnit) : null;
+    if (u.kind === "champion" || twin) {
+      const view = new ChampionView(twin ?? (u as ChampionUnit), ally, this.particles);
+      (twin ? this.doubles : this.champs).set(u.id, view);
+      if (twin) view.root.visible = false;
       this.scene.add(view.root);
       // Its see-through (veiled) look is another program for each of its materials: compiled and kept now, not the
       // first time it is veiled in the fight (docs/PERFORMANCE.md §1).
@@ -318,6 +334,7 @@ export class GameView {
       view.setVeil("none");
       return view;
     }
+    if (u.kind !== "companion") throw new Error("unreachable");
     const owner = this.latest.units.find((o) => o.id === u.owner) as ChampionUnit;
     const def = getChampion(owner.champion).companion!;
     // A companion whose body is a code effect (the Wisp) is drawn in its owner's colours.
@@ -331,7 +348,7 @@ export class GameView {
   /** Rebuilds every unit's view once the models have loaded, so placeholders give way to them. */
   private swapInModels(): void {
     if (this.disposed) return;
-    for (const views of [this.champs, this.pets] as Map<number, { root: THREE.Object3D; dispose(): void }>[]) {
+    for (const views of [this.champs, this.pets, this.doubles] as Map<number, { root: THREE.Object3D; dispose(): void }>[]) {
       // A copy: the rebuilt view goes back into the same map under the same id.
       for (const [id, view] of [...views]) {
         const u = this.latest.units.find((o) => o.id === id);
@@ -357,7 +374,8 @@ export class GameView {
     for (const u of this.latest.units) {
       if (u.kind !== "champion") continue;
       const def = getChampion(u.champion).companion;
-      if (!def) continue;
+      // (A double is its champion's model, built and warmed with the champion's views.)
+      if (!def || def.command.kind === "double") continue;
       // The view reads only the side and the radius of its unit.
       const stub = { team: u.team, radius: 0.5 } as CompanionUnit;
       const body = codeOn(def.vfx?.code, "companion") ? this.palette(u, this.latest) : undefined;
@@ -583,14 +601,16 @@ export class GameView {
     for (const u of state.units) {
       // A death is forgotten once the champion is up again, seen or not: a later one must not reuse its blow.
       if (!u.dead) this.deaths.delete(u.id);
-      const view = u.kind === "champion" ? this.champs.get(u.id) : this.pets.get(u.id);
+      const twin = u.kind === "companion" ? this.doubles.get(u.id) : undefined;
+      const view = u.kind === "champion" ? this.champs.get(u.id) : (twin ?? this.pets.get(u.id));
       if (!view) continue;
       const hide = fogTeam !== null && !u.dead && !visibleTo(state, fogTeam, u);
       if (hide) {
         if (!this.hidden.has(u.id)) {
           this.hidden.add(u.id);
           const p = this.pose(u);
-          if (u.kind === "champion") this.fog.lastSeen(p.x, p.z, u.radius);
+          // (An enemy's double leaves the mark its champion would.)
+          if (u.kind === "champion" || twin) this.fog.lastSeen(p.x, p.z, u.radius);
         }
         view.root.visible = false;
         continue;
@@ -601,8 +621,10 @@ export class GameView {
         view.root.visible = true;
         champ.ensureRagdoll(u, this.scene, this.ragdollWorld, this.pose(u), this.deaths.get(u.id));
         champ.setVeil(this.veilLook(u));
-        champ.update(u, this.pose(u), time, dt);
-      } else (view as CompanionView).update(u, this.pose(u), time, dt);
+        // A fake-out is a stance the other team is not shown.
+        champ.update(u.fakeOut && u.team !== this.viewerTeam ? { ...u, fakeOut: null } : u, this.pose(u), time, dt);
+      } else if (twin) this.drawDouble(state, u, twin, time, dt);
+      else (view as CompanionView).update(u, this.pose(u), time, dt);
       this.wade(state, u, view.root, dt);
     }
     this.fog.update(state, fogTeam, this.pose, realDt);
@@ -684,9 +706,9 @@ export class GameView {
     this.reticle.position.set(aim.x, 0.05, aim.z);
 
     this.spine.update(this.camera, dt);
-    // The off-screen arrow points at the nearest enemy still standing.
+    // The off-screen arrow points at the nearest enemy still standing (or at what passes for one: a double).
     const enemy = state.units
-      .filter((u): u is ChampionUnit => u.kind === "champion" && u.team !== this.viewerTeam && !u.dead && !this.hidden.has(u.id))
+      .filter((u) => (u.kind === "champion" || this.doubles.has(u.id)) && u.team !== this.viewerTeam && !u.dead && !this.hidden.has(u.id))
       .sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
     this.overlay.update(
       state,
@@ -694,7 +716,7 @@ export class GameView {
       !this.orbit && !this.shot && !closeUp && state.phase !== "matchEnd",
       this.pose,
       (id) => {
-        const c = this.champs.get(id);
+        const c = this.champs.get(id) ?? this.doubles.get(id);
         return c ? 3.1 + c.height : (this.pets.get(id)?.barHeight ?? 2);
       },
       enemy,
@@ -707,6 +729,41 @@ export class GameView {
       this.hiddenWarm = false;
       warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms);
     }
+  }
+
+  /**
+   * A double, drawn with its champion's model: the champion as it is now, standing where the double stands. For the
+   * other team everything on it is the champion's (its statuses, the glow of whatever it winds up), so that the two
+   * cannot be told apart by looking; its own team sees it see-through, winding up only what it will repeat.
+   */
+  private drawDouble(state: MatchState, c: CompanionUnit, view: ChampionView, time: number, dt: number): void {
+    const owner = state.units.find((o): o is ChampionUnit => o.kind === "champion" && o.id === c.owner);
+    view.root.visible = !c.dead && !!owner;
+    if (c.dead || !owner) return;
+    const own = c.team === this.viewerTeam;
+    const cmd = getChampion(owner.champion).companion?.command;
+    const repeats = !!owner.cast && c.echo > 0 && cmd?.kind === "double" && cmd.repeats.includes(owner.cast.slot);
+    const as: ChampionUnit = {
+      ...owner,
+      id: c.id,
+      x: c.x,
+      z: c.z,
+      vx: c.vx,
+      vz: c.vz,
+      face: c.face,
+      forced: c.forced,
+      status: own ? c.status : owner.status,
+      cast: own && !repeats ? null : owner.cast,
+      fakeOut: null,
+      leap: null,
+      dash: null,
+      scurry: null,
+      roll: null,
+      brace: null,
+      channel: null,
+    };
+    view.setVeil(own ? "ghost" : "none");
+    view.update(as, this.pose(c), time, dt);
   }
 
   /** Draws the frame, and what the player's settings lay over it. */
@@ -761,6 +818,13 @@ export class GameView {
   private veilLook(u: ChampionUnit): VeilLook {
     if (!hasStatus(u, "veil") || u.dead) return "none";
     return u.team === this.viewerTeam ? "ghost" : "shimmer";
+  }
+
+  /** A double comes apart at (x, z): feathers, a ring, a soft thud (`loud`: 1 for one that was hit). */
+  private popDouble(x: number, z: number, loud: number): void {
+    this.particles.emit(x, 1.1, z, { n: Math.round(36 * loud), spd: 4, up: 0.7, vy: 0.6, col: FEATHERS[0], col2: FEATHERS[1], life: 0.6, size: 0.42, drag: 2.5, grav: 2, jit: 0.5 });
+    this.fx.wave(x, z, 1.3, 0xe9eef5, 0.3);
+    this.sound("companion_death", x, z, 0.5 * loud);
   }
 
   /** Called when a new round starts: drop everything left over from the previous one. */
@@ -959,12 +1023,29 @@ export class GameView {
           const u = unit(e.unit);
           if (!a || !u) break;
           this.castSounds.delete(e.unit);
+          // What a champion with doubles does in secret is not shown to the other team: a fake-out is a stance nobody
+          // sees, and a switch is two that look alike trading places.
+          if ((a.kind === "fakeOut" || a.kind === "switch") && u.team !== this.viewerTeam) break;
           const col = this.palette(u, state);
           this.champs.get(e.unit)?.attack(a);
           this.sound(a.sfx?.fire, e.x, e.z);
           const face = Math.atan2(e.aimX - e.x, e.aimZ - e.z);
           const dx = Math.sin(face);
           const dz = Math.cos(face);
+          // His doubles make the same move: for the other team every one of them, whatever he does; for his own, the
+          // ones that repeat the shot, which throw it from where they stand.
+          const twinCmd = u.kind === "champion" ? getChampion(u.champion).companion?.command : undefined;
+          if (twinCmd?.kind === "double") {
+            for (const [id, view] of this.doubles) {
+              const c = unit(id);
+              if (c?.kind !== "companion" || c.owner !== u.id || c.dead || this.hidden.has(id)) continue;
+              const repeats = c.echo > 0 && twinCmd.repeats.includes(e.slot) && a.kind === "projectile";
+              if (repeats || c.team !== this.viewerTeam) view.attack(a);
+              if (!repeats) continue;
+              const fa = Math.atan2(e.aimX - c.x, e.aimZ - c.z);
+              p.emit(c.x + Math.sin(fa) * 0.9, 1.15, c.z + Math.cos(fa) * 0.9, { n: 10, spd: 3.5, dx: Math.sin(fa), dz: Math.cos(fa), cone: 0.45, col: col[0], col2: col[1], life: 0.3, size: 0.4 });
+            }
+          }
           if (a.kind === "cone") {
             fx.cone(e.x, e.z, face, a.range, a.halfAngleDeg * DEG, e.empowered ? 0xfff0a0 : a.color, e.empowered ? 0.75 : 0.55);
             // The swing itself: its own effect, or a sprinkle of sparks along the arc.
@@ -1433,7 +1514,8 @@ export class GameView {
         }
         case "companionSummon": {
           const c = unit(e.unit);
-          if (!c) break;
+          // (A double steps out beside its champion without a flourish: which of the two came second is not marked.)
+          if (!c || this.doubles.has(c.id)) break;
           const col = this.palette(c, state);
           if (this.rollsInCode(c, state)) fx.boulder.summon(e.x, e.z, col, this.hexOf(c, state, 0x8fc46b));
           p.emit(e.x, this.pets.get(c.id)?.centerHeight ?? 1, e.z, { n: 30, spd: 3.5, up: 0.8, col: col[0], col2: col[1], life: 0.5, size: 0.42, jit: 0.5 });
@@ -1443,6 +1525,11 @@ export class GameView {
         case "companionLeave": {
           const c = unit(e.unit);
           if (!c) break;
+          if (this.doubles.has(c.id)) {
+            // A double whose time is up comes apart like one that was hit, quietly.
+            if (!this.hidden.has(c.id)) this.popDouble(e.x, e.z, 0.5);
+            break;
+          }
           const col = this.palette(c, state);
           p.emit(e.x, this.pets.get(c.id)?.centerHeight ?? 1, e.z, { n: 20, spd: 2, vy: 1.6, col: col[0], col2: col[1], life: 0.45, size: 0.36, jit: 0.4 });
           break;
@@ -1477,7 +1564,51 @@ export class GameView {
         }
         case "companionCommand": {
           const c = unit(e.unit);
-          if (c) fx.wave(e.x, e.z, 1.1, teamHex(c.team), 0.4, true);
+          // (Where a double is headed is its own team's to know.)
+          if (c && !(this.doubles.has(c.id) && c.team !== this.viewerTeam)) fx.wave(e.x, e.z, 1.1, teamHex(c.team), 0.4, true);
+          break;
+        }
+        case "doublePop": {
+          // A double was hit (or spent by a fake-out): a burst of feathers where it stood. No number: it had no health.
+          if (this.hidden.has(e.unit)) break;
+          this.popDouble(e.x, e.z, 1);
+          const c = unit(e.unit);
+          if (c && e.by >= 0) overlay.floatText(e.x, 2.6, e.z, "pop", c.team === this.viewerTeam ? "#ff9d8f" : "#ffe2b8");
+          break;
+        }
+        case "doublePlace": {
+          // One more of him, standing: his own team sees it come (a ghost steps out); the other team sees him.
+          const c = unit(e.unit);
+          if (c && c.team === this.viewerTeam) fx.wave(e.x, e.z, 1.1, ALLY, 0.3);
+          break;
+        }
+        case "swap": {
+          // Two that look alike trade places: his own team sees the trade, the other sees nothing happen.
+          const u = unit(e.unit);
+          if (!u || u.team !== this.viewerTeam) break;
+          fx.wave(e.x, e.z, 1.2, ALLY, 0.25);
+          fx.wave(e.toX, e.toZ, 1.6, ALLY, 0.3, true);
+          p.emit(e.toX, 1, e.toZ, { n: 16, spd: 2.5, up: 0.6, col: FEATHERS[0], col2: FEATHERS[1], life: 0.4, size: 0.4, jit: 0.5 });
+          break;
+        }
+        case "fakeOut": {
+          // The one that was hit pops (with a double out, its own pop says so); he stands somewhere else.
+          const u = unit(e.unit);
+          if (!u) break;
+          if (e.double < 0) this.popDouble(e.x, e.z, 1);
+          this.sound(abilityById(e.abilityId)?.sfx?.hit, e.x, e.z);
+          if (u.team === this.viewerTeam) overlay.floatText(e.toX, 2.9, e.toZ, "Fake out!", "#e9eef5", true);
+          break;
+        }
+        case "mirrors": {
+          // The hall: its ring flashes once, and every one of them steps out in the same puff.
+          const a = abilityById(e.abilityId);
+          fx.wave(e.x, e.z, e.radius, a?.color ?? 0xe9eef5, 0.5, true);
+          for (const id of e.units) {
+            const c = unit(id);
+            if (!c || this.hidden.has(id)) continue;
+            p.emit(c.x, 1, c.z, { n: 14, spd: 2.5, up: 0.6, col: FEATHERS[0], col2: FEATHERS[1], life: 0.4, size: 0.4, jit: 0.5 });
+          }
           break;
         }
         case "companionArmed": {

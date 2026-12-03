@@ -11,7 +11,7 @@ import { angleDiff } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { chargeShareOf, companionOf, enemiesOf, holdCharge, magazineOf, type ChampionUnit, type Unit } from "./state.ts";
-import { abilityBlocked, applyStatuses, blocked, drivenWalk, endRoll, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
+import { abilityBlocked, applyStatuses, blocked, drivenWalk, endRoll, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses, veilOf } from "./status.ts";
 
 const DEG = Math.PI / 180;
 
@@ -35,7 +35,11 @@ function speedMultiplier(u: ChampionUnit): number {
     if (a?.kind === "channel") m *= a.moveMultiplier;
   }
   m *= stanceAbility(u, "hover")?.moveMultiplier ?? 1;
-  m *= stanceAbility(u, "veil")?.moveMultiplier ?? 1;
+  m *= veilOf(u)?.moveMultiplier ?? 1;
+  if (u.fakeOut) {
+    const a = abilityOf(u, u.fakeOut.slot);
+    if (a?.kind === "fakeOut") m *= a.moveMultiplier;
+  }
   m *= stanceAbility(u, "bristle")?.moveMultiplier ?? 1;
   return m;
 }
@@ -333,6 +337,9 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   for (const s of ABILITY_SLOTS) u.cooldowns[s] = dec(u.cooldowns[s], dt);
   u.recovery = dec(u.recovery, dt);
   u.cancelLock = dec(u.cancelLock, dt);
+  u.mirrors = dec(u.mirrors, dt);
+  // A fake-out that nothing struck runs out.
+  if (u.fakeOut && (u.fakeOut.time -= dt) <= 0) u.fakeOut = null;
   runDownStatuses(ctx, u);
   if (!u.dead && state.phase === "fight") magazine(ctx, u);
   if (u.dead) {

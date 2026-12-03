@@ -21,12 +21,12 @@ import { shoveOutcome } from "./preview.ts";
 import { abilityBlocked, blocked, hasStatus, statusTime } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { blocker, clearLine, obstaclePenetration, polylineDistance, wallBehind } from "./geometry.ts";
-import type { Vec2 } from "./math.ts";
+import { TAU, type Vec2 } from "./math.ts";
 import { shardUseful } from "./objectives.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import { daisRadius, portalsOf } from "./surfaces.ts";
 import { visibleTo } from "./vision.ts";
-import { champions, companionOf, emptyInput, type BotState, type ChampionUnit, type MatchState, type Obstacle, type PlayerInput, type Shard } from "./state.ts";
+import { champions, companionOf, doublesOf, emptyInput, isDouble, type BotState, type ChampionUnit, type MatchState, type Obstacle, type PlayerInput, type Shard } from "./state.ts";
 
 const EDGE_MARGIN = 3.5;
 /** A boulder the bot charges rolls this far past the enemy it was sent at (meters). */
@@ -91,6 +91,8 @@ const LANTERN_BEHIND = 1.5;
 const LANTERN_FRESH_FEED = 0.5;
 /** A channel that heals is worth the whole bar when someone of its side inside it could take back this much health (heal cap). */
 const VIGIL_WORTH = 20;
+/** A double is sent this far out to the side of the enemy. */
+const DOUBLE_FLANK = 4;
 /** Slots tried for offence, most valuable first. */
 const OFFENCE_ORDER: readonly AbilitySlot[] = ["ultimate", "e", "q", "secondary", "mobility", "primary"];
 
@@ -182,6 +184,13 @@ const walledOff = (o: Obstacle | null): boolean => !!o && !breakable(o);
 export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const input = decide(ctx, b);
   holdCharges(ctx.state, b, input);
+  // In a fake-out stance with no double to have been, it would step toward its aim when struck: it looks away from
+  // what it was aiming at (the enemy) and holds its blows until the stance is over.
+  if (b.fakeOut && !b.cast && doublesOf(ctx.state, b).every((c) => c.echo <= 0)) {
+    input.press = [];
+    input.ex = [];
+    input.aim = { x: 2 * b.x - input.aim.x, z: 2 * b.z - input.aim.z };
+  }
   return input;
 }
 
@@ -230,17 +239,30 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const foe = foes.reduce<ChampionUnit | null>((best, c) => (!best || Math.hypot(c.x - b.x, c.z - b.z) < Math.hypot(best.x - b.x, best.z - b.z) ? c : best), null);
   if (state.phase !== "fight" || b.dead || !foe) return input;
   const ai = state.bots[b.slot]!;
-  const sees = inSight.length > 0;
+  // An enemy with doubles out (the `double` command): the bot cannot tell which of them is the champion. Of those it
+  // sees it takes one for it, by lot, and draws again whenever a double appears or is gone. A harder bot is no wiser.
+  const looks = doublesOf(state, foe).filter((c) => visibleTo(state, b.team, c));
+  const faces = [...(inSight.includes(foe) ? [foe] : []), ...looks];
+  const key = looks.length ? faces.map((u) => u.id).join(",") : "";
+  if (key !== ai.doubleKey) {
+    ai.doubleKey = key;
+    ai.doublePick = looks.length ? faces[rng.int(faces.length)]!.id : -1;
+  }
+  const taken = looks.find((c) => c.id === ai.doublePick);
+  const sees = inSight.length > 0 || !!taken;
   if (sees || ai.lost >= HEARING) {
-    ai.lastX = foe.x;
-    ai.lastZ = foe.z;
+    ai.lastX = (taken ?? foe).x;
+    ai.lastZ = (taken ?? foe).z;
     ai.lost = 0;
   }
   if (!sees) ai.lost += ctx.dt;
   // Out of sight, the bot plays against a memory: the place where the enemy was, standing still, doing nothing.
-  const p: ChampionUnit = sees
-    ? foe
-    : { ...foe, x: ai.lastX, z: ai.lastZ, vx: 0, vz: 0, mvx: 0, mvz: 0, cast: null, leap: null, forced: null, status: {} };
+  // Taken in by a double, it plays against that: the enemy as it knows it, standing where the double stands.
+  const p: ChampionUnit = taken
+    ? { ...foe, x: taken.x, z: taken.z, vx: taken.vx, vz: taken.vz, mvx: 0, mvz: 0, leap: null, forced: taken.forced, status: taken.status }
+    : sees
+      ? foe
+      : { ...foe, x: ai.lastX, z: ai.lastZ, vx: 0, vz: 0, mvx: 0, mvz: 0, cast: null, leap: null, forced: null, status: {} };
 
   const D = botDifficulty[state.config.players[b.slot]!.difficulty ?? "normal"];
   const profile = getChampion(b.champion).bot;
@@ -270,7 +292,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const uz = wl > 0.2 ? wz / wl : -Math.cos(b.face);
       return press(slot, { x: b.x - ux * 3, z: b.z - uz * 3 });
     }
-    if (a?.kind !== "blink" && a?.kind !== "leap" && a?.kind !== "dash" && a?.kind !== "scurry") return null;
+    if (a?.kind !== "blink" && a?.kind !== "leap" && a?.kind !== "dash" && a?.kind !== "scurry" && a?.kind !== "switch") return null;
     return press(slot, aim);
   };
 
@@ -403,9 +425,19 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   }
 
   const acting = canAct(ctx, b);
-  // The guard a bot raises against a hit it sees coming: a counter stance, or bracing.
-  const counterSlot = findSlot(b, (a) => a.kind === "counter" || a.kind === "brace");
-  const mobilitySlot = blocked(b, "mobility") ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "recoil");
+  // The guard a bot raises against a hit it sees coming: a counter stance, bracing, or a fake-out.
+  const counterSlot = findSlot(b, (a) => a.kind === "counter" || a.kind === "brace" || a.kind === "fakeOut");
+  /**
+   * The guard, pressed. A fake-out is paid for in its EX version (the cloud that blinds whoever stands where it pops)
+   * against an enemy close enough to be in it, or on its way in (`comes`: a charge, a roll): whatever the bar holds,
+   * since an attacker on top of the bot is what the quarter is for.
+   */
+  const guard = (slot: AbilitySlot, comes = false): PlayerInput => {
+    const ex = exOf(slot);
+    return press(slot, p, ex?.kind === "fakeOut" && !!ex.cloud && (comes || d < ex.cloud.radius + p.radius));
+  };
+  // (A switch trades places with the bot's double, or blinks: either way it is somewhere else.)
+  const mobilitySlot = blocked(b, "mobility") ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "recoil" || a.kind === "switch");
   const bristleSlot = findSlot(b, (a) => a.kind === "bristle");
   const bristle = bristleSlot ? kitAbility(b, bristleSlot) : undefined;
   // The EX stance answers with a shot that reaches a ranged attacker: paid for against one, below the cap.
@@ -443,7 +475,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     // Still on its way in under fire: turn the quills to the shot, if they are up before it lands.
     if (bristleSlot && acting && tca > bristleIn && d > 3.5 && rng.next() < 0.5) return press(bristleSlot, { x: b.x - pr.vx, z: b.z - pr.vz }, bristleEx);
     if (tca < 0.3 && acting) {
-      if (counterSlot && rng.next() < 0.6) return press(counterSlot, p);
+      if (counterSlot && rng.next() < 0.6) return guard(counterSlot);
       // A gravity well in the shot's way swallows it (and whatever follows it for a while).
       if (wellSlot && rng.next() < 0.6) return press(wellSlot, { x: b.x - pr.vx, z: b.z - pr.vz });
       // A blast that turns shots away does the same, for a moment (Repulse).
@@ -478,7 +510,9 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     // A swing from arm's length is the best of it: the answer lands whole, and the swinger is still there for the next one.
     const eager = enemyAbility?.kind === "cone" ? 1.4 : 0.45;
     if (bristleSlot && acting && first && enemyAbility && !fromBelow && inReach && rng.next() < D.dodge * eager) return press(bristleSlot, p, bristleEx);
-    if (counterSlot && acting && threatening && castTimeLeft(p) < 0.2 && rng.next() < D.dodge * 0.4) return press(counterSlot, p);
+    // (A fake-out is not raised against what comes from below: it does not turn it.)
+    const turned = !(fromBelow && kitAbility(b, counterSlot ?? "q")?.kind === "fakeOut");
+    if (counterSlot && acting && threatening && turned && castTimeLeft(p) < 0.2 && rng.next() < D.dodge * 0.4) return guard(counterSlot, enemyAbility?.kind === "dash" || enemyAbility?.kind === "roll");
     // A heavy shot is being wound up from a distance: put a wall in its way.
     const wallSlot = findSlot(b, (a) => a.kind === "wall") ?? wellSlot;
     const heavyShot = enemyAbility?.kind === "projectile" && p.cast.slot !== "primary";
@@ -586,8 +620,9 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     }
   }
   const enemyPet = companionOf(state, p);
-  // (Only one the bot can see: a companion behind a wall is in the fog like its owner.)
-  if (enemyPet && !enemyPet.dead && visibleTo(state, b.team, enemyPet) && Math.hypot(enemyPet.x - b.x, enemyPet.z - b.z) < 3.5 && (ranged || d > 4)) {
+  // (Only one the bot can see: a companion behind a wall is in the fog like its owner. A double is no companion to
+  // the bot: it is the enemy, or it is not looked at.)
+  if (enemyPet && !enemyPet.dead && !isDouble(state, enemyPet) && visibleTo(state, b.team, enemyPet) && Math.hypot(enemyPet.x - b.x, enemyPet.z - b.z) < 3.5 && (ranged || d > 4)) {
     tgt = enemyPet;
     targetIsEnemy = false;
   }
@@ -608,10 +643,16 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       input.aim = targetIsEnemy ? { x: b.x + ((to.x - b.x) / tl) * len, z: b.z + ((to.z - b.z) / tl) * len } : { ...b.aim };
       return input;
     }
-    if (a?.kind === "blink") {
+    if (a?.kind === "blink" || a?.kind === "switch") {
       // Where it goes was decided when it was pressed (away from a shot, or just short of the enemy): it stays there
       // through the wind-up instead of following the target.
       input.aim = { ...b.aim };
+      return input;
+    }
+    if (a?.kind === "mirrors") {
+      // The ring stands round where it was aimed at the press: the bot takes the place it drew then.
+      const angle = (ai.mirrorPlace * TAU) / a.count;
+      input.aim = { x: b.castAt.x + Math.sin(angle) * a.radius, z: b.castAt.z + Math.cos(angle) * a.radius };
       return input;
     }
     if (a?.kind === "smash" && td > a.distance + a.radius + tgt.radius * 0.5 && companionPushOf(state, b, a)) {
@@ -664,6 +705,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         const ally = champions(state).find((t) => t.team === b.team && t !== b && !t.dead && Math.hypot(t.x - b.x, t.z - b.z) < LANTERN_ALLY_RANGE);
         return press(cmdSlot, ally ? { x: (b.x + ally.x) / 2, z: (b.z + ally.z) / 2 } : { x: b.x - nx * LANTERN_BEHIND, z: b.z - nz * LANTERN_BEHIND });
       }
+      // A double goes out to the enemy's side: a second line of fire at them, and somebody else to be shot at.
+      if (cmd.kind === "double" && d < cmd.maxRange + DOUBLE_FLANK) return press(cmdSlot, { x: p.x - nz * DOUBLE_FLANK * ai.strafe, z: p.z + nx * DOUBLE_FLANK * ai.strafe });
     }
     // Hook to the companion while it holds the enemy.
     const hookSlot = findSlot(b, (a) => a.kind === "projectile" && a.throughCompanion?.kind === "pullCaster");
@@ -786,6 +829,16 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           // An ambush that only puts a status on (a blind): below the cap, from a few steps off, at an enemy without it.
           const st = a.ambush?.status?.[0];
           if (!kb && st && d >= 3 && d <= 8 && !hasStatus(p, st.id) && b.energy < EX_ENERGY_CAP && rng.next() < dt * 1.2 * D.rate) return press(slot, p, true);
+          break;
+        }
+        case "fakeOut": {
+          // The bluff that blinds: against an enemy winding up a blow it turns, from inside the cloud it would leave.
+          const blow = p.cast ? abilityOf(p, p.cast.slot) : undefined;
+          const turned = !!blow && blow.kind !== "groundAoe" && blow.kind !== "leap";
+          if (a.cloud && turned && d < a.cloud.radius + p.radius && rng.next() < dt * 8 * D.rate) return press(slot, p, true);
+          // ...or one that simply stands on top of the bot: its next blow is not far off, and a ranged kit this
+          // close has nothing better to buy with the quarter.
+          if (a.cloud && !blow && d < a.cloud.radius + p.radius && rng.next() < dt * 3 * D.rate) return press(slot, p, true);
           break;
         }
         default:
@@ -989,8 +1042,14 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (held || (targetIsEnemy && d < 9 && rng.next() < dt * 0.8 * D.rate)) return press(slot, p);
         break;
       }
+      case "mirrors": {
+        // Round the enemy, so that every copy has a line at them; the place the bot takes is drawn by lot.
+        if (!targetIsEnemy || d > a.maxRange || rng.next() > dt * 0.7) break;
+        ai.mirrorPlace = rng.int(a.count);
+        return press(slot, { x: p.x, z: p.z });
+      }
       default:
-        // blink, nova, counter, bristle, hover and companion commands are used reactively above.
+        // blink, nova, counter, bristle, hover, a switch, a fake-out and companion commands are used reactively above.
         break;
     }
   }

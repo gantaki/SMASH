@@ -625,6 +625,51 @@ export interface BuffAbility extends AbilityCommon {
   spendsMagazine?: { perRound: number };
 }
 
+/**
+ * Trades places with a double (the `double` companion command; a copy of the Hall of Mirrors): the caster and the one
+ * of its doubles that shoots and stands nearest the cursor swap where they stand, at once. With none out it is a blink
+ * of up to `maxRange` that leaves a still image of the caster where it was for `image` seconds: a double that pops on
+ * any hit and does not shoot.
+ */
+export interface SwitchAbility extends AbilityCommon {
+  kind: "switch";
+  maxRange: number;
+  image: number;
+}
+
+/**
+ * A stance of `duration`, walked at `moveMultiplier`, that no enemy sees: the next direct hit "pops" the caster instead
+ * of landing (no damage, no status, no shove). With a double out, the caster was the double: it stands where the double
+ * stood, and the double is spent. With none, it steps `step` meters toward its aim under a veil (`veil`: as a
+ * VeilAbility hides). Ground strikes, burns, zones and slams are not turned, as with a counter.
+ * `cloud`: where the pop happens, enemies within `radius` are put under these statuses (not a hit).
+ */
+export interface FakeOutAbility extends AbilityCommon {
+  kind: "fakeOut";
+  duration: number;
+  moveMultiplier: number;
+  step: number;
+  veil: { duration: number; revealRange: number; moveMultiplier: number };
+  cloud?: { radius: number; status: readonly StatusSpec[] };
+}
+
+/**
+ * `count` of the caster on a ring of `radius` around a point up to `maxRange` away, for `duration`: the point is where
+ * the cursor was when the wind-up started; when it ends the caster is moved to the ring place nearest its cursor and
+ * the other places are filled with doubles (they pop on any hit and repeat the shots the `double` command repeats, at
+ * `damage` of their damage). A place inside something solid is skipped. While it lasts, a `switch` is ready again
+ * after `switchCooldown`.
+ */
+export interface MirrorsAbility extends AbilityCommon {
+  kind: "mirrors";
+  maxRange: number;
+  radius: number;
+  count: number;
+  duration: number;
+  damage: number;
+  switchCooldown: number;
+}
+
 /** Summons the champion's companion and sends it to the aim point. What it does there is in CompanionDef.command. */
 export interface CompanionCommandAbility extends AbilityCommon {
   kind: "companionCommand";
@@ -654,7 +699,10 @@ export type Ability =
   | BuffAbility
   | FirewallAbility
   | FaultLineAbility
-  | CompanionCommandAbility;
+  | CompanionCommandAbility
+  | SwitchAbility
+  | FakeOutAbility
+  | MirrorsAbility;
 
 export type AbilityKind = Ability["kind"];
 
@@ -758,7 +806,17 @@ export type CompanionCommand =
       linger: number;
       light: { base: number; max: number };
       feed: { light: number; heal: number };
-    };
+    }
+  /**
+   * A double of its owner: it runs to the point (at the companion's commandSpeed) and stands there for `duration`,
+   * turned to its owner's aim. To the other team it is drawn as the champion itself. Any damage pops it (whatever its
+   * health), and a popped double is not a kill: no energy for it and no wait before the next. **It repeats its owner**:
+   * every shot fired from one of the `repeats` slots, it fires too, from where it stands, at its owner's cursor, at the
+   * same moment, for `damage` of the shot's damage (statuses and shoves in full; of the shots of one press, only the
+   * first to reach a target shoves it). `spares`: units kept ready for the other doubles the kit makes (a `switch`'s
+   * still image, the copies of a `mirrors`).
+   */
+  | { kind: "double"; maxRange: number; duration: number; repeats: readonly AbilitySlot[]; damage: number; spares: number };
 
 export interface CompanionDef {
   id: string;

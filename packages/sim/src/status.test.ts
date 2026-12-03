@@ -471,6 +471,42 @@ describe("the statuses of ADR 0014", () => {
     expect(s.b.x).toBe(4);
   });
 
+  it("lure: walks toward whoever caused it, facing where it goes, can do nothing else, and stops when it gets there", () => {
+    const s = scene();
+    s.press(1, "secondary", s.a.x, s.a.z);
+    s.run(0.1);
+    expect(s.b.cast).not.toBeNull();
+    applyStatus(s.ctx(), s.b, { id: "lure", duration: 2 }, { source: s.a });
+    expect(s.b.cast).toBeNull();
+    // Its player pulls away from the enemy and aims away: neither counts.
+    s.inputs[1]!.move = { x: 0, z: -1 };
+    s.inputs[1]!.aim = { x: 4, z: -10 };
+    s.press(1, "primary", 4, -10);
+    s.run(0.6);
+    expect(s.b.cast).toBeNull();
+    expect(s.b.z).toBeGreaterThan(6 + 2);
+    expect(Math.cos(s.b.face)).toBeGreaterThan(0.9);
+    // It does not walk through whoever it was lured to: bodies touching, it stands.
+    s.run(1);
+    expect(s.a.z - s.b.z).toBeGreaterThanOrEqual(s.a.radius + s.b.radius - 1e-6);
+    // When it is over the champion is its player's again.
+    s.run(0.5);
+    const z = s.b.z;
+    s.run(0.3);
+    expect(s.b.z).toBeLessThan(z);
+  });
+
+  it("lure with nobody to walk to stands still, and is control: unstoppable keeps it off", () => {
+    const s = scene();
+    applyStatus(s.ctx(), s.b, { id: "lure", duration: 1 });
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    s.run(0.4);
+    expect(s.b.x).toBe(4);
+    setStatus(s.a, "unstoppable", { time: 2 });
+    expect(canReceive(s.a, "lure")).toBe(false);
+    expect(STATUSES.lure.rank).toBe(STATUSES.fear.rank);
+  });
+
   it("doom: its damage lands when the time runs out, credited to whoever put it on; cleansed in time, it does nothing", () => {
     const s = scene();
     applyStatus(s.ctx(), s.b, { id: "doom", duration: 0.5, amount: 30 }, { source: s.a });

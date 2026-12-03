@@ -72,6 +72,8 @@ export class Overlay {
   private readonly bars = new Map<number, Bar>();
   private readonly orbBar: Bar;
   private readonly floats: Float[] = [];
+  /** An enemy's doubles (the `double` companion command), by unit id: the champion each passes for. */
+  private readonly doubles = new Map<number, number>();
   private readonly edge: HTMLElement;
   private readonly v = new THREE.Vector3();
 
@@ -122,6 +124,15 @@ export class Overlay {
       bar.el.insertBefore(row, bar.el.querySelector(".tr"));
       bar.ammo = [...row.querySelectorAll<HTMLElement>("i")];
     }
+  }
+
+  /**
+   * An enemy's double: the bar of the champion it passes for, with that champion's name, and (in `update`) its health,
+   * its status tag and its wind-up, so that nothing over the two heads tells them apart.
+   */
+  addDouble(c: CompanionUnit, owner: ChampionUnit, name: string): void {
+    this.addChampion({ ...owner, id: c.id }, name, false);
+    this.doubles.set(c.id, owner.id);
   }
 
   addCompanion(c: CompanionUnit, ally: boolean): void {
@@ -199,7 +210,7 @@ export class Overlay {
     show: boolean,
     pose: (u: { id: number; x: number; z: number }) => { x: number; z: number },
     height: (id: number) => number,
-    arrowTarget: ChampionUnit | undefined,
+    arrowTarget: Unit | undefined,
     hidden: ReadonlySet<number>,
   ): void {
     for (const bar of this.bars.values()) {
@@ -209,11 +220,14 @@ export class Overlay {
       d.el.style.opacity = String(Math.min(1, (DENY_LIFE - d.t) / DENY_FADE));
       if (d.t >= DENY_LIFE) d.el.style.display = "none";
     }
-    for (const u of state.units) {
-      const bar = this.bars.get(u.id);
+    for (const at of state.units) {
+      const bar = this.bars.get(at.id);
       if (!bar) continue;
-      const p = pose(u);
-      if (!this.place(bar, show && !u.dead && !hidden.has(u.id), p.x, height(u.id), p.z)) continue;
+      const p = pose(at);
+      if (!this.place(bar, show && !at.dead && !hidden.has(at.id), p.x, height(at.id), p.z)) continue;
+      // An enemy's double stands where it stands and reads as the champion it passes for.
+      const twin = this.doubles.get(at.id);
+      const u = twin === undefined ? at : (state.units.find((o) => o.id === twin) ?? at);
       // A shield is a white stretch after the health. What of it does not fit in the bar (a shield on full health)
       // gets a block of its own after the last one, and the others get narrower with it.
       bar.health.update(u.hp, u.kind === "champion" ? statusStrength(u, "shield") : 0, u.maxHp, healthBlocks(u.maxHp));

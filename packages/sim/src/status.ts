@@ -6,7 +6,7 @@ import { STATUSES, STATUS_IDS, getChampion, rules, type Ability, type AbilitySlo
 import { cancelCast, heal, hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { angleDiff } from "./math.ts";
-import { abilityOf, creditOf, unitById, type ChampionUnit, type MatchState, type StatusState, type Unit } from "./state.ts";
+import { abilityOf, companionOf, creditOf, isDouble, unitById, type ChampionUnit, type MatchState, type StatusState, type Unit } from "./state.ts";
 
 const DEG = Math.PI / 180;
 
@@ -77,15 +77,25 @@ export const sightRange = (u: Unit): number => Math.min(rules.vision.range, stat
 
 /**
  * Where a status walks its champion, whatever the player wants (StatusDef.walks): a unit vector, or null when no
- * status does. A fear walks away from the champion that put it on; with nobody to run from, it stands.
+ * status does. A fear walks away from the champion that put it on; with nobody to run from, it stands. A lure walks
+ * toward it: toward that champion's Double if it is out (the `double` command), and stands once it has got there.
  */
 export function drivenWalk(state: MatchState, u: ChampionUnit): { x: number; z: number } | null {
   for (const id of STATUS_IDS) {
-    if (STATUSES[id].walks !== "away") continue;
+    const way = STATUSES[id].walks;
+    if (!way) continue;
     const s = statusOf(u, id);
     if (!s) continue;
     const from = unitById(state, s.source);
     if (!from) return { x: 0, z: 0 };
+    if (way === "toward") {
+      const pet = from.kind === "champion" ? companionOf(state, from) : undefined;
+      const to = pet && !pet.dead && isDouble(state, pet) ? pet : from;
+      const tx = to.x - u.x;
+      const tz = to.z - u.z;
+      const td = Math.hypot(tx, tz);
+      return td > u.radius + to.radius ? { x: tx / td, z: tz / td } : { x: 0, z: 0 };
+    }
     const dx = u.x - from.x;
     const dz = u.z - from.z;
     const d = Math.hypot(dx, dz);
@@ -101,6 +111,17 @@ export function stanceAbility<K extends "counter" | "veil" | "hover" | "bristle"
   if (u.kind !== "champion" || !slot) return undefined;
   const a = abilityOf(u, slot);
   return a?.kind === id ? (a as Extract<Ability, { kind: K }>) : undefined;
+}
+
+/**
+ * What hides a veiled champion and how fast it walks meanwhile: its veil ability's numbers, or those of the fake-out
+ * that put the veil on (FakeOutAbility.veil).
+ */
+export function veilOf(u: Unit): { revealRange: number; moveMultiplier: number } | undefined {
+  const slot = statusSlot(u, "veil");
+  if (u.kind !== "champion" || !slot) return undefined;
+  const a = abilityOf(u, slot);
+  return a?.kind === "veil" ? a : a?.kind === "fakeOut" ? a.veil : undefined;
 }
 
 /** A channel that cannot be stopped is running, or a charge that cannot be: from the start of its wind-up to its end. */
@@ -192,7 +213,7 @@ export function blocked(u: Unit, what: keyof StatusBlocks): boolean {
  * it is how its champion gets away (over crates, out of a shove's reach), whatever it is drawn as.
  */
 export const isMobility = (a: Ability): boolean =>
-  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "roll" || a.kind === "hover" || a.kind === "recoil";
+  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "roll" || a.kind === "hover" || a.kind === "recoil" || a.kind === "switch";
 
 /** Statuses forbid using this ability right now (cooldowns, costs and what the champion is busy with aside). */
 export function abilityBlocked(u: Unit, slot: AbilitySlot, a: Ability): boolean {

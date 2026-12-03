@@ -29,5 +29,6 @@ export const score = {
     ground: 0.6,
     disarm: 0.6,
     slow: 0.6,
+    lure: 1,
   } satisfies Partial<Record<StatusId, number>> as Partial<Record<StatusId, number>>,
 };
