@@ -66,6 +66,9 @@ export const G = {
   circle: flat(new THREE.CircleGeometry(1, 56)),
   /** Thin ring, inner radius 0.9. */
   ring: flat(new THREE.RingGeometry(0.9, 1, 72)),
+  /** Finer rings for the edge of a telegraph (telegraph.ts edgeRing): inner radius 0.94 and 0.97. */
+  fineRing: flat(new THREE.RingGeometry(0.94, 1, 72)),
+  hairline: flat(new THREE.RingGeometry(0.97, 1, 96)),
   /** Thick ring, inner radius 0.78. */
   band: flat(new THREE.RingGeometry(0.78, 1, 72)),
   /** Unit quad from z = 0 to z = 1, centred on x: scale to (width, 1, length). */

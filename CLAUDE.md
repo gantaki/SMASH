@@ -9,6 +9,7 @@ Instructions for agents working in this repository.
 - `docs/VFX_GUIDE.md`: how to make an ability effect, in Spine (BoneGyre through its MCP connector), in code (Three.js, `render/vfx/`) or both, and bring it into the game. Read it before making or changing any effect; §0 says which way to make it.
 - `docs/PERFORMANCE.md`: the performance contract, mandatory for every effect, texture and model: nothing compiles or uploads during a fight (the shader warm-up), texture sizes, triangle budgets, instancing, how to check. Read it before making any of them.
 - `docs/BATTLERITE_REFERENCE.md`: what Battlerite's 28 champions do, read as the main reference for kits; its E button (control) and the rules that keep control fair. Read it before designing an ability.
+- `docs/BATTLERITE_FEEL.md`: Battlerite's own numbers for moving, the camera, wind-ups by button, shot speeds, shoves and what the floor shows, as ratios to carry over, and the checklist for an ability's timing. Read it before setting a wind-up, a speed or a telegraph.
 - `docs/adr/`: recorded decisions. Add a new ADR for any decision that changes the stack or the architecture.
 
 ## Commands
