@@ -20,6 +20,7 @@
 #   4. Rename the bones (Mixamo -> Meshy), fold the toe and head ends into their parents, add `headfront` (the point
 #      the ragdoll turns the face toward), keep the fingers (an open palm is a pose the Meshy rig could not make).
 #   5. Scale to `height` with the feet at the origin, shrink the texture to `texture`, keep only the colour.
+#   6. Put the skeleton in the units of Meshy's builds: an Armature node scaled 0.01 over bones a hundred times larger.
 
 import math
 import sys
@@ -386,6 +387,22 @@ for img in list(bpy.data.images):
 for img in bpy.data.images:
     if img.size[0] > cfg["texture"]:
         img.scale(cfg["texture"], cfg["texture"])
+
+# ---------- units ----------
+# Meshy's builds keep the skeleton in centimetre-sized units under an Armature node scaled down (0.0135), and the
+# client counts on it: what it hangs on a bone is scaled with the bone (the generic wind-up glow on the weapon hand
+# stays a point, as the champions' own code effects draw their casts). The same here: the data a hundred times larger,
+# the armature object a hundredth, the mesh under it.
+UNIT = 0.01
+body.parent = None
+for o in (rig, body):
+    o.matrix_world = Matrix.Scale(1 / UNIT, 4) @ o.matrix_world
+    select_only(o)
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+rig.scale = (UNIT, UNIT, UNIT)
+body.parent = rig
+body.matrix_parent_inverse = Matrix()
+bpy.context.view_layer.update()
 
 # ---------- export ----------
 

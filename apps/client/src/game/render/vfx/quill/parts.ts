@@ -609,11 +609,20 @@ export function toward(ax: number, az: number, bx: number, bz: number): { dx: nu
   return d > 1e-4 ? { dx: dx / d, dz: dz / d } : { dx: 0, dz: 1 };
 }
 
-/** The paw: metres ahead along the aim and to its side. */
-const PAW = { ahead: 0.55, side: 0.25 };
-/** Where a champion's paw is when it throws, drawn at (x, z) aiming (dx, dz): a little ahead and to the side. */
-export function paw(x: number, z: number, dx: number, dz: number, y = 1.15): THREE.Vector3 {
-  return new THREE.Vector3(x + dx * PAW.ahead - dz * PAW.side, y, z + dz * PAW.ahead + dx * PAW.side);
+/** Where a paw is: metres ahead along the aim and out to its side. */
+export interface PawAt {
+  ahead: number;
+  side: number;
+}
+/** The throwing paw: a little ahead and to the right. */
+const PAW: PawAt = { ahead: 0.55, side: 0.25 };
+/**
+ * Where a champion's paw is, drawn at (x, z) aiming (dx, dz): the right paw (`hand` 1) or the left (-1), by default
+ * the throwing paw's place, a little ahead and to the side.
+ */
+export function paw(x: number, z: number, dx: number, dz: number, y = 1.15, hand: 1 | -1 = 1, at: PawAt = PAW): THREE.Vector3 {
+  const s = at.side * hand;
+  return new THREE.Vector3(x + dx * at.ahead - dz * s, y, z + dz * at.ahead + dx * s);
 }
 
 /** A point in a disc of radius r around (x, z), evenly spread. */

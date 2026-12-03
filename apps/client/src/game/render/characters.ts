@@ -154,13 +154,13 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // Short legs: a shorter stride than the rest of the roster.
       gait: { walk: 1.9, run: 5.3 },
       abilities: {
-        // Cut and measured with clip_review.py: the throwing hand is out ahead at these fractions of the clip.
-        // The clips were cut for his first, marksman kit (anim_import.py) and are mapped to the bruiser's abilities by
-        // what the body does: the quick throw for the spray, the coiled throw for the long quill. The guard pose is
-        // held through the Bristle stance, and through the Tumble
+        // The spray is keyed by hand (key_clips.py): both paws shoved out ahead, open, on frame 8 of 19. The rest
+        // were cut for his first, marksman kit (anim_import.py; clip_review.py measured where the throwing hand is
+        // out ahead) and are mapped to the bruiser's abilities by what the body does: the coiled throw for the long
+        // quill. The guard pose is held through the Bristle stance, and through the Tumble
         // (the view turns the body over). The ring of quills crouches into the coil for its whole wind-up and lets go
         // (the view curls the body into a spinning ball over it).
-        "quill.quillSpray": { clip: "shot", strike: 0.34 },
+        "quill.quillSpray": { clip: "spray", strike: 0.42 },
         "quill.longQuill": { clip: "charge", strike: 0.47 },
         "quill.quillRain": { clip: "charge", strike: 0.47 },
         "quill.tumble": { clip: "brace", hold: true },
