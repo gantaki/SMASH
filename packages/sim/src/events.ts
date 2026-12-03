@@ -118,7 +118,7 @@ export type SimEvent =
   | { t: "companionWell"; unit: number; x: number; z: number; radius: number; duration: number }
   | { t: "companionCommand"; unit: number; x: number; z: number }
   | { t: "companionAttack"; unit: number; target: number; heavy: boolean; x: number; z: number }
-  | { t: "companionInteract"; kind: "split" | "pullCaster" | "nudge" | "detonate" | "spill"; unit: number; x: number; z: number }
+  | { t: "companionInteract"; kind: "split" | "pullCaster" | "nudge" | "detonate" | "spill" | "ring"; unit: number; x: number; z: number }
   /** A firewall goes up (FirewallAbility): its middle, the unit vector along it and its half length. */
   | { t: "firewallSpawn"; id: number; x: number; z: number; ux: number; uz: number; halfLength: number; abilityId: string }
   /** A shot crossed its owner's firewall and is kindled (ProjectileSpec.kindled). */
@@ -193,6 +193,24 @@ export type SimEvent =
   /** A powder barrel was broken: its fuse burns (rules.barrel.fuse). */
   | { t: "barrelLit"; id: number; x: number; z: number }
   /** A powder barrel blew up. */
-  | { t: "explosion"; id: number; x: number; z: number; radius: number };
+  | { t: "explosion"; id: number; x: number; z: number; radius: number }
+  // ---------- Trill: cooldowns given back, a dome for shots, a fork, an undo ----------
+  /**
+   * A shot only allies catch (EncoreAbility), thrown by champion `by`, was caught at (x, z) for champion `unit`: the
+   * ally it reached, or `by` itself when its own fork caught it. `slot` of `unit` is ready again, or null when there
+   * was nothing to give back (the thrower's button is then on its shorter cooldown).
+   */
+  | { t: "encore"; unit: number; by: number; slot: AbilitySlot | null; x: number; z: number; abilityId: string | null }
+  /** A dome that slows shots went up (SlowDomeAbility). */
+  | { t: "domeSpawn"; id: number; x: number; z: number; radius: number; duration: number; abilityId: string }
+  /** A fork landed and stands (the `fork` command): its hum reaches `radius`, its pulse `pulseRadius`. */
+  | { t: "companionStand"; unit: number; x: number; z: number; radius: number; pulseRadius: number; duration: number }
+  /** A standing fork was rung by its owner's shot: its pulse went off around (x, z). */
+  | { t: "companionPulse"; unit: number; x: number; z: number; radius: number }
+  /**
+   * An undo (RewindAbility) by `unit` took champion `target` back from (fromX, fromZ) to (toX, toZ); `health`: what it
+   * got back (0 when it had no less then than now).
+   */
+  | { t: "rewind"; unit: number; target: number; fromX: number; fromZ: number; toX: number; toZ: number; health: number; abilityId: string };
 
 export type SimEventType = SimEvent["t"];

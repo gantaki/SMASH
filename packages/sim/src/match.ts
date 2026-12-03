@@ -11,7 +11,7 @@ import type { SimEvent } from "./events.ts";
 import { startSuddenDeath, stopSuddenDeath, updateOrb, updateRifts, updateSuddenDeath } from "./hazards.ts";
 import { updateCenter, updateShards } from "./objectives.ts";
 import { updateObstacles } from "./obstacles.ts";
-import { updateGrounds, updateProjectiles, updateZones } from "./projectiles.ts";
+import { updateDomes, updateGrounds, updateProjectiles, updateZones } from "./projectiles.ts";
 import { createRng } from "./rng.ts";
 import { updateBumpers, updatePortalsAndPads, updateSurfaces, layoutIdOf, layoutObstacles } from "./surfaces.ts";
 import { buildObstacles, emptyInput, magazineOf, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
@@ -192,6 +192,7 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
   updateProjectiles(ctx);
   updateGrounds(ctx);
   updateZones(ctx);
+  updateDomes(ctx);
   if (state.phase === "fight") {
     updateRifts(ctx);
     updateSuddenDeath(ctx);

@@ -53,6 +53,7 @@ import { World } from "./World.ts";
 import { ZOOM_CAM, keptLookPoint, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
 import { CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
 import { denialIcon, denialText } from "./denial.ts";
+import { KEY_LABELS } from "../../ui/icons.ts";
 
 const DEG = Math.PI / 180;
 /** The gameplay camera; how it follows, leans and kicks is `ViewFeel` (feel.ts). */
@@ -1346,6 +1347,13 @@ export class GameView {
         }
         case "leapLand": {
           const a = abilityById(e.abilityId);
+          // A landing that hurts nobody (Trill's Flutter) comes down softly: a ring, no blast, no scorch, no shake.
+          if (a?.kind === "leap" && a.landing.onHit.damage <= 0) {
+            fx.wave(e.x, e.z, e.radius, a.color, 0.35);
+            p.emit(e.x, 0.3, e.z, { n: 12, spd: 2.2, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.35, size: 0.4, jit: 0.4 });
+            this.sound(a.sfx?.hit, e.x, e.z);
+            break;
+          }
           if (!this.spine.play(a?.vfx?.hit, this.camera, e.x, e.z, 1, 0)) fx.boom(e.x, e.z, e.radius, this.palette(unit(e.unit), state), a?.color ?? GOLD);
           this.shakeAt(e.x, e.z, 0.4);
           this.sound(a?.sfx?.hit, e.x, e.z);
@@ -1801,6 +1809,65 @@ export class GameView {
           this.shakeAt(e.x, e.z, 0.8);
           this.sound("fire_explosion", e.x, e.z);
           break;
+        case "encore": {
+          // A button given back: light on whoever got it and the word over them; their own side reads which button.
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          const a = e.abilityId ? abilityById(e.abilityId) : undefined;
+          const color = a?.color ?? "#f3e2a8";
+          const col = this.palette(unit(e.by), state);
+          if (e.slot) {
+            fx.wave(u.x, u.z, 1.4, color, 0.45, true);
+            p.emit(u.x, 1.4, u.z, { n: 28, spd: 3, vy: 1.8, col: rgb(color), col2: col[1], life: 0.55, size: 0.34, jit: 0.4 });
+            overlay.floatText(u.x, 3.1, u.z, u.team === this.viewerTeam ? `Encore: ${KEY_LABELS[e.slot] ?? e.slot}` : "Encore!", color, true);
+          } else {
+            p.emit(u.x, 1.4, u.z, { n: 8, spd: 1.5, vy: 0.8, col: rgb(color), col2: col[1], life: 0.4, size: 0.26, jit: 0.3 });
+            if (u.team === this.viewerTeam) overlay.floatText(u.x, 3.1, u.z, "nothing to give back", "#d9d2c5");
+          }
+          break;
+        }
+        case "domeSpawn": {
+          const a = abilityById(e.abilityId);
+          fx.wave(e.x, e.z, e.radius, a?.color ?? 0x5c7a99, 0.45, true);
+          this.sound("orb_spawn", e.x, e.z, 0.5);
+          break;
+        }
+        case "companionStand": {
+          // The Fork lands and starts to hum: a ring out to how far the hum reaches. Not where the viewer cannot see it.
+          const c = unit(e.unit);
+          if (!c || this.unseen(state, c)) break;
+          const col = this.palette(c, state);
+          fx.wave(e.x, e.z, e.radius, teamHex(c.team), 0.4);
+          p.emit(e.x, 0.3, e.z, { n: 10, spd: 2.2, up: 0.7, col: DUST[0], col2: DUST[1], life: 0.35, size: 0.4, jit: 0.3 });
+          p.emit(e.x, 1.3, e.z, { n: 8, spd: 1.2, vy: 0.8, col: col[0], col2: col[1], life: 0.5, size: 0.26 });
+          this.sound("blade_hit", e.x, e.z, 0.6);
+          break;
+        }
+        case "companionPulse": {
+          // Rung: the pulse goes out to its whole reach, in its side's colour (it is a shove). Always drawn: a danger.
+          const c = unit(e.unit);
+          const col = this.palette(c, state);
+          const hex = c ? teamHex(c.team) : 0xffffff;
+          fx.wave(e.x, e.z, e.radius, hex, 0.3, true);
+          fx.disc(e.x, e.z, e.radius, hex, 0.25, 0.3);
+          p.emit(e.x, 1.3, e.z, { n: 30, spd: 7, up: 0.2, col: col[0], col2: col[1], life: 0.35, size: 0.34, drag: 2 });
+          this.shakeAt(e.x, e.z, 0.15);
+          this.sound("shield_bash", e.x, e.z, 0.7);
+          break;
+        }
+        case "rewind": {
+          // Taken back: a wisp where it was, a ring and light where it stands again, and what it got back over its head.
+          const u = unit(e.target);
+          if (!u || this.unseen(state, u)) break;
+          const a = abilityById(e.abilityId);
+          const color = a?.color ?? "#f3e2a8";
+          const col = this.palette(unit(e.unit), state);
+          p.emit(e.fromX, 1.2, e.fromZ, { n: 20, spd: 1.6, vy: 1, col: col[0], col2: col[1], life: 0.5, size: 0.4, jit: 0.5 });
+          fx.wave(e.toX, e.toZ, 1.5, color, 0.45, true);
+          p.emit(e.toX, 1.2, e.toZ, { n: 30, spd: 2.6, vy: 1.8, col: rgb(color), col2: col[1], life: 0.6, size: 0.36, jit: 0.4 });
+          if (e.health >= 1) overlay.floatText(e.toX, 2.9, e.toZ, `+${Math.round(e.health)}`, "#9dff9a", true);
+          break;
+        }
         default:
           break;
       }

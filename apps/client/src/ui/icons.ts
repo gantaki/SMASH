@@ -81,6 +81,21 @@ export const ABILITY_ICONS: Record<string, string> = {
   quillrain: '<ellipse cx="12" cy="19" rx="8" ry="2.5"/><path d="M7 3v10M12 2v12M17 3v10"/><path d="M5.5 11 7 13l1.5-2M10.5 12l1.5 2 1.5-2M15.5 11l1.5 2 1.5-2"/>',
   owl: '<circle cx="12" cy="13" r="7"/><circle cx="9.5" cy="11.5" r="2"/><circle cx="14.5" cy="11.5" r="2"/><path d="M12 14v2M8 6l1 2M16 6l-1 2"/>',
   paw: '<circle cx="6.5" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="17.5" cy="10" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5-2 3-4 3-4 0-4-3z"/>',
+  // Trill (line icons until she is drawn)
+  // An eighth note.
+  note: '<circle cx="8" cy="17" r="3"/><path d="M11 17V5l8-2v4l-8 2"/>',
+  // Once more: an arrow coming round, and a tick inside it.
+  encore: '<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M18 2v5h-5"/><path d="M8.5 12l2.5 3 4.5-5.5"/>',
+  // A hop on two small wings.
+  flutter: '<path d="M3 20c2-7 16-7 18 0"/><path d="M12 10C10 6 6 5 4 7c1 3 4 4 8 3zM12 10c2-4 6-5 8-3-1 3-4 4-8 3z"/>',
+  // Faster: two chevrons running into a bar line.
+  allegro: '<path d="M4 6l6 6-6 6M11 6l6 6-6 6"/><path d="M20 5v14"/>',
+  // The hold sign: an arc over a dot, on the line.
+  fermata: '<path d="M4 15a8 8 0 0 1 16 0"/><circle cx="12" cy="14" r="1.6"/><path d="M3 20h18"/>',
+  // A tuning fork on its stem.
+  tuningFork: '<path d="M9 3v8a3 3 0 0 0 6 0V3"/><path d="M12 14v7"/><path d="M9 21h6"/>',
+  // Back to the start: an arrow turning back round a clock's hands.
+  daCapo: '<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M6 2v5h5"/><path d="M12 8v4l-3 2"/>',
 };
 
 export const CHAMPION_EMBLEMS: Record<string, string> = {
@@ -99,6 +114,9 @@ export const CHAMPION_EMBLEMS: Record<string, string> = {
   grakk: '<path d="M14 40 34 14"/><path d="M30 8c6 1 10 5 11 11l-7 2-6-6z"/><path d="M10 22c0-6 4-10 10-11v12c0 5-3 9-10 11z"/>',
   gochu:
     '<path d="M14 32c-5-6-5-16 2-22 1 6 4 10 8 12 4-2 7-6 8-12 7 6 7 16 2 22"/><path d="M12 34c3 5 7 7 12 7s9-2 12-7c-4-3-8-4-12-4s-8 1-12 4z"/>',
+  // Two beamed notes with a cricket's antennae.
+  trill:
+    '<circle cx="16" cy="35" r="5"/><circle cx="33" cy="31" r="5"/><path d="M21 35V15l17-4v20"/><path d="M21 21l17-4"/><path d="M21 15C18 8 12 6 7 8M38 11c1-4 4-6 8-5"/>',
 };
 
 /** Key shown for each ability slot. The bindings themselves are `KEY_SLOTS` in game/Game.ts: change both together. */

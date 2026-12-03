@@ -77,8 +77,8 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
     c.modeTime = cmd.windup;
     c.face = Math.atan2(c.rollX, c.rollZ);
   } else {
-    // A mine is thrown over whatever stands in the way, and comes down beside what it cannot lie inside.
-    if (cmd.kind === "chase") t = resolveSolid(state, t.x, t.z, c.radius);
+    // A mine is thrown over whatever stands in the way, and comes down beside what it cannot lie inside (a fork too).
+    if (cmd.kind === "chase" || cmd.kind === "fork") t = resolveSolid(state, t.x, t.z, c.radius);
     // A flying one can hold a point over anything, but from inside a wall or a pillar it would see nothing: it
     // takes the nearest spot beside it.
     if (def.flying) {
@@ -251,6 +251,38 @@ function shine(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"],
     if (Math.hypot(u.x - c.x, u.z - c.z) >= cmd.radius + u.radius * rules.areaBodyFactor) continue;
     applyStatus(ctx, u, { id: "regen", amount: c.light, duration: cmd.linger }, { source: owner });
   }
+}
+
+/** A fork's hum falls on its side: allied champions within its reach (its owner too) get what its aura carries, for a moment. */
+function hum(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"], { kind: "fork" }>, owner: ChampionUnit): void {
+  for (const u of ctx.state.units) {
+    if (u.kind !== "champion" || u.team !== c.team || u.dead) continue;
+    if (Math.hypot(u.x - c.x, u.z - c.z) >= cmd.aura.radius + u.radius * rules.areaBodyFactor) continue;
+    for (const spec of cmd.aura.status) applyStatus(ctx, u, spec, { source: owner });
+  }
+}
+
+/**
+ * Its owner's shot rings its standing fork (a shot with `throughCompanion: ring`): a pulse around it hits everyone of
+ * the other team within its reach, thrown away from the fork, at most once per the pulse's cooldown. Returns whether
+ * it rang.
+ */
+export function ringCompanion(ctx: Ctx, owner: ChampionUnit): boolean {
+  const c = companionOf(ctx.state, owner);
+  const cmd = c ? companionDef(ctx.state, c).command : undefined;
+  if (!c || c.dead || cmd?.kind !== "fork" || c.mode !== "stand" || c.ringLock > 0) return false;
+  const { radius, onHit, cooldown, cratePush } = cmd.pulse;
+  c.ringLock = cooldown;
+  ctx.events.push({ t: "companionPulse", unit: c.id, x: c.x, z: c.z, radius });
+  if (ctx.state.phase !== "fight") return true;
+  for (const t of hittables(ctx, c.team)) {
+    const pos = targetPos(ctx, t);
+    // A pulse through the floor it stands on, like a mine's blast: no stance turns it.
+    if (Math.hypot(pos.x - c.x, pos.z - c.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, c, c.x, c.z, { ground: true });
+  }
+  damageStructuresInArea(ctx, c.x, c.z, radius, onHit.damage);
+  if (cratePush) pushCrates(ctx, c.x, c.z, radius, cratePush, c);
+  return true;
 }
 
 /** The enemy a mine has run into, if any: whoever is on the ground within its touch. */
@@ -500,6 +532,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   tickPeriodicStatuses(ctx, c);
   if (c.dead) return;
   c.attackTimer -= dt;
+  c.ringLock = Math.max(0, c.ringLock - dt);
   const ox = c.x;
   const oz = c.z;
   const finish = () => {
@@ -515,8 +548,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   }
   if (blocked(c, "move") && blocked(c, "basic")) {
     // Can neither move nor attack (a stun): it does nothing at all. Rooted, it still bites what is in reach (below).
-    // A command that holds a point for a time (a sentry, a lantern) loses that time all the same.
-    if (c.mode === "sentry" || c.mode === "lantern") {
+    // A command that holds a point for a time (a sentry, a lantern, a fork) loses that time all the same.
+    if (c.mode === "sentry" || c.mode === "lantern" || c.mode === "stand") {
       c.modeTime -= dt;
       if (c.modeTime <= 0) return leave(ctx, c);
     }
@@ -529,8 +562,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   let gz = c.z;
   let speed = def.moveSpeed;
   let target: Unit | undefined;
-  // A mine on its way to the point was thrown: it passes over what a walker goes round.
-  const aloft = def.flying || (def.command.kind === "chase" && c.mode === "go");
+  // A mine on its way to the point was thrown: it passes over what a walker goes round. So was a fork.
+  const aloft = def.flying || ((def.command.kind === "chase" || def.command.kind === "fork") && c.mode === "go");
 
   switch (c.mode) {
     case "go": {
@@ -578,6 +611,12 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           c.mode = "arm";
           c.modeTime = cmd.armTime;
           c.target = -1;
+        } else if (cmd.kind === "fork") {
+          // Down where it was thrown: it stands and hums, at once and then every interval.
+          c.mode = "stand";
+          c.modeTime = cmd.duration;
+          c.attackTimer = 0;
+          ctx.events.push({ t: "companionStand", unit: c.id, x: c.x, z: c.z, radius: cmd.aura.radius, pulseRadius: cmd.pulse.radius, duration: cmd.duration });
         } else if (cmd.kind === "pounce") {
           const t = nearestEnemy(
             ctx,
@@ -696,6 +735,20 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       }
       if (c.modeTime <= 0) return leave(ctx, c);
       break;
+    }
+    case "stand": {
+      const cmd = def.command;
+      if (cmd.kind !== "fork") return leave(ctx, c);
+      // It stands where it landed, its clock running down, and hums.
+      c.modeTime -= dt;
+      if (fight && c.attackTimer <= 0) {
+        hum(ctx, c, cmd, owner);
+        c.attackTimer = cmd.aura.interval;
+      }
+      if (c.modeTime <= 0) return leave(ctx, c);
+      pushOut(ctx, c, false);
+      finish();
+      return;
     }
   }
 

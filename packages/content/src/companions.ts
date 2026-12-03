@@ -269,3 +269,32 @@ export const lanternMoth: CompanionDef = {
   // Its light (a cone from the bulb, a pool with drifting dust, flaring when fed) is drawn around its model.
   vfx: { code: "hush_lantern" },
 };
+
+/**
+ * Trill's tuning fork: thrown, it stands where it lands and hums. Her side inside its hum plays faster (`tempo`), and
+ * a Note of hers that passes through rings it: a pulse that throws back whoever of the other team stands near. It has
+ * no blow of its own until she rings it, and it is fragile: shooting it down is the answer to it.
+ */
+export const tuningFork: CompanionDef = {
+  id: "tuningFork",
+  name: "Fork",
+  hp: 35,
+  radius: 0.4,
+  // It stands where it was thrown: it never walks.
+  moveSpeed: 0,
+  // Thrown, not walked: in the air for under half a second.
+  commandSpeed: 20,
+  flying: false,
+  follow: { angleDeg: 0, distance: 0.9 },
+  attack: { kind: "none" },
+  command: {
+    kind: "fork",
+    maxRange: 9,
+    duration: 6,
+    // Put on again every half second, for a little longer than that: step out of the hum and it is soon over.
+    aura: { radius: 4, interval: 0.5, status: [{ id: "tempo", amount: 0.3, duration: 0.75 }] },
+    // Her kit's one shove: small, and never twice in a row.
+    pulse: { radius: 3, onHit: { damage: 6, knockback: { distance: 2.5, duration: 0.2 } }, cooldown: 1.5, cratePush: 7 },
+  },
+  color: "#c9a8ff",
+};

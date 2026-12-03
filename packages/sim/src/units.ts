@@ -1,7 +1,7 @@
 // Per-tick champion update: timers, movement, casting, channelling, collisions.
 
 import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
-import { abilityOf, chargeOf, dashVector, fire, shoot } from "./abilities.ts";
+import { abilityOf, chargeOf, dashVector, fire, rewindOf, shoot } from "./abilities.ts";
 import { applyOnHit, damageStructuresInArea, hittables, knock, moveForced, pushCrates, shoveOrb, targetPos } from "./combat.ts";
 import { feedCompanion, launchCompanion, pushCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
@@ -11,7 +11,7 @@ import { angleDiff } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { chargeShareOf, companionOf, enemiesOf, holdCharge, magazineOf, type ChampionUnit, type Unit } from "./state.ts";
-import { abilityBlocked, applyStatuses, blocked, drivenWalk, endRoll, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
+import { abilityBlocked, applyStatuses, blocked, drivenWalk, endRoll, hasStatus, runDownStatuses, stanceAbility, statFactor, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 const DEG = Math.PI / 180;
 
@@ -82,7 +82,28 @@ function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>
   }
   damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage);
   if (cratePush) pushCrates(ctx, u.x, u.z, radius, cratePush, u);
+  // Down beside an ally: the two of them (and any other ally in the circle) get what the landing carries for its side.
+  if (a.landing.allies && ctx.state.phase === "fight") {
+    const beside = ctx.state.units.filter((t) => t.kind === "champion" && t.team === u.team && t !== u && !t.dead && Math.hypot(t.x - u.x, t.z - u.z) < radius + t.radius * rules.areaBodyFactor);
+    if (beside.length) for (const t of [u, ...beside]) applyStatuses(ctx, t, a.landing.allies, { source: u });
+  }
   ctx.events.push({ t: "leapLand", unit: u.id, x: u.x, z: u.z, radius, abilityId: a.id });
+}
+
+/** Where a sample of a champion's history is kept to: the centimetre (it travels in every snapshot). */
+const PAST_GRID = 100;
+
+/**
+ * A champion's short history (ChampionUnit.past), on a team with an undo (RewindAbility): a sample every
+ * `sampleInterval` of it, no further back than its `seconds`. The oldest one kept is what the undo goes back to.
+ */
+function remember(ctx: Ctx, u: ChampionUnit): void {
+  const a = rewindOf(ctx.state, u.team);
+  if (!a) return;
+  if (ctx.state.tick % Math.max(1, Math.round(a.sampleInterval / ctx.dt)) !== 0) return;
+  u.past.push({ x: Math.round(u.x * PAST_GRID) / PAST_GRID, z: Math.round(u.z * PAST_GRID) / PAST_GRID, hp: u.hp, healCap: u.healCap });
+  const keep = Math.round(a.seconds / a.sampleInterval) + 1;
+  if (u.past.length > keep) u.past.splice(0, u.past.length - keep);
 }
 
 /** One tick of a charge: move, catch the first enemy in the way and carry it along, stop at anything solid. */
@@ -330,7 +351,9 @@ function magazine(ctx: Ctx, u: ChampionUnit): void {
 
 export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   const { state, dt } = ctx;
-  for (const s of ABILITY_SLOTS) u.cooldowns[s] = dec(u.cooldowns[s], dt);
+  // What changes how fast its cooldowns run (tempo, lento) changes all of them.
+  const pace = dt * statFactor(u, "cooldownRate");
+  for (const s of ABILITY_SLOTS) u.cooldowns[s] = dec(u.cooldowns[s], pace);
   u.recovery = dec(u.recovery, dt);
   u.cancelLock = dec(u.cancelLock, dt);
   runDownStatuses(ctx, u);
@@ -343,6 +366,8 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   }
   const fight = state.phase === "fight";
   if (fight) {
+    // Before anything this tick does to it: where it stands and what it has, for an undo to go back to.
+    remember(ctx, u);
     tickPeriodicStatuses(ctx, u);
     if (u.dead) return;
   }

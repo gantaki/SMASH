@@ -6,6 +6,9 @@ import { abilityById, getChampion, type Ability, type ChannelAbility } from "@sm
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
 import { abilityOf, castChargeShare, castProgress, chargedLength, companionPushOf, reach, stanceAbility, statusStrength, statusTime, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
+
+/** A line back to where an undo will set a champion down (RewindAbility): how wide it is drawn. */
+const REWIND_LINE = 0.35;
 import { propModel } from "./characters.ts";
 import type { Particles } from "./Particles.ts";
 import { Boulder } from "./vfx/Boulder.ts";
@@ -192,6 +195,12 @@ export class Fx {
   private readonly sinks = new Map<number, AreaView>();
   /** Where a commanded companion is about to go: the Boulder's roll, the Hound's pounce. */
   private readonly paths = new Map<number, StripView>();
+  /** Domes that slow shots (SlowDomeAbility), by dome id. */
+  private readonly domes = new Map<number, AreaView>();
+  /** Standing forks (the `fork` command), by companion id: the reach of the pulse, and the hum's ring round it. */
+  private readonly forks = new Map<number, AreaView>();
+  /** An undo being wound up (RewindAbility): a line from each champion it will take back to where it will stand, by champion id. */
+  private readonly rewinds = new Map<number, StripView & { end: THREE.Mesh }>();
   private readonly channels = new Map<number, AreaView>();
   private readonly flash = new THREE.PointLight(0xffa050, 0, 22, 1.6);
   private flashT = 0;
@@ -481,7 +490,7 @@ export class Fx {
       fill.position.y = 0.005;
       group.add(base, fill);
       progress = fill;
-    } else if (a.kind === "projectile") {
+    } else if (a.kind === "projectile" || a.kind === "encore") {
       const range = a.range;
       const w = Math.max(a.radius * 2, 0.5);
       const base = new THREE.Mesh(G.line, basic(team, 0.2));
@@ -535,7 +544,17 @@ export class Fx {
       for (const m of [base, edge, fill]) m.position.z = a.distance;
       group.add(base, edge, fill);
       progress = fill;
-    } else if (a.kind === "groundAoe") {
+    } else if (a.kind === "rewind") {
+      // Who is inside this circle when it fills goes back with her.
+      const base = new THREE.Mesh(G.circle, basic(team, 0.06));
+      base.scale.setScalar(a.radius);
+      const edge = new THREE.Mesh(G.ring, basic(team, 0.8));
+      edge.scale.setScalar(a.radius);
+      const fill = new THREE.Mesh(G.ring, basic(a.color, 0.9, true));
+      fill.position.y = 0.005;
+      group.add(base, edge, fill);
+      progress = fill;
+    } else if (a.kind === "groundAoe" || a.kind === "slowDome") {
       const base = new THREE.Mesh(G.circle, basic(team, 0.1));
       base.scale.setScalar(a.radius);
       const edge = new THREE.Mesh(G.ring, basic(team, 0.8));
@@ -846,7 +865,7 @@ export class Fx {
           if (ad > 0) for (const m of this.kits) m.cast?.(u.id, p.x, p.z, ax / ad, az / ad, a, k, this.ctx, dt);
           // The ball in her hand is on her, hidden by the fog with her; the wind-up's telegraph is not (a danger).
           if (ad > 0 && codeOn(a.vfx?.code, "cast") && !this.hidden.has(u.id)) this.fireShots.gather(u.id, p.x, p.z, ax / ad, az / ad, k, this.paletteOf(state, u.id, a.color).col, dt);
-          if (a.kind === "groundAoe" || a.kind === "ring") {
+          if (a.kind === "groundAoe" || a.kind === "ring" || a.kind === "slowDome") {
             const t = reach(state, u, u.aim, a.maxRange);
             v.group.position.set(t.x, 0.04, t.z);
             v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
@@ -877,7 +896,8 @@ export class Fx {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
             if (a.kind === "projectile" && v.rays) for (const ray of v.rays) ray.scale.z = Math.max(0.01, a.range * k);
-            else if (a.kind === "projectile") v.progress.scale.z = Math.max(0.01, a.range * k);
+            else if (a.kind === "projectile" || a.kind === "encore") v.progress.scale.z = Math.max(0.01, a.range * k);
+            else if (a.kind === "rewind") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
             else if (a.kind === "cone") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
             else if (a.kind === "recoil") v.progress.scale.setScalar(Math.max(0.01, a.cone.range * k));
             else if (a.kind === "bristle") v.progress.scale.setScalar(Math.max(0.01, BRISTLE_ARC * k));
@@ -1104,6 +1124,80 @@ export class Fx {
     }
     this.prune(this.sinks, seen);
 
+    // Domes that slow shots (Fermata): the ground under it and a faint shell over it; the fill shrinks as its time runs out.
+    seen.clear();
+    for (const d of state.domes) {
+      seen.add(d.id);
+      let v = this.domes.get(d.id);
+      if (!v) {
+        const color = abilityById(d.abilityId)?.color ?? "#5c7a99";
+        v = this.makeArea(d.radius, d.team, color, true);
+        const shell = new THREE.Mesh(G.sphere, basic(color, 0.1));
+        shell.scale.set(d.radius, d.radius * 0.55, d.radius);
+        v.group.add(shell);
+        this.domes.set(d.id, v);
+      }
+      v.group.position.set(d.x, 0.035, d.z);
+      v.fill?.scale.setScalar(Math.max(0.01, d.radius * Math.min(1, d.time / d.duration)));
+    }
+    this.prune(this.domes, seen);
+
+    // A fork standing: how far its pulse reaches (the shove's warning), filling up again after it was rung, and the
+    // wider ring of its hum round it.
+    seen.clear();
+    for (const c of state.units) {
+      if (c.kind !== "companion" || c.dead || c.mode !== "stand") continue;
+      const owner = state.units.find((u) => u.id === c.owner);
+      const def = owner?.kind === "champion" ? getChampion(owner.champion).companion : undefined;
+      const cmd = def?.command;
+      if (!def || cmd?.kind !== "fork") continue;
+      seen.add(c.id);
+      let v = this.forks.get(c.id);
+      if (!v) {
+        v = this.makeArea(cmd.pulse.radius, c.team, def.color, true);
+        const hum = new THREE.Mesh(G.ring, basic(def.color, 0.45));
+        hum.scale.setScalar(cmd.aura.radius);
+        hum.position.y = 0.01;
+        v.group.add(hum);
+        this.forks.set(c.id, v);
+      }
+      const q = pos(c);
+      v.group.position.set(q.x, 0.035, q.z);
+      v.fill?.scale.setScalar(Math.max(0.01, cmd.pulse.radius * (1 - Math.max(0, c.ringLock) / cmd.pulse.cooldown)));
+    }
+    this.prune(this.forks, seen);
+
+    // An undo being wound up: a line from each champion it will take back to the spot it will be set down on.
+    seen.clear();
+    for (const u of state.units) {
+      if (u.kind !== "champion" || u.dead || !u.cast) continue;
+      const a = abilityOf(u, u.cast.slot);
+      if (a?.kind !== "rewind") continue;
+      const k = castProgress(state, u);
+      for (const t of state.units) {
+        if (t.kind !== "champion" || t.team !== u.team || t.dead || this.hidden.has(t.id)) continue;
+        const then = t.past[0];
+        if (!then || (t !== u && Math.hypot(t.x - u.x, t.z - u.z) >= a.radius)) continue;
+        seen.add(t.id);
+        let v = this.rewinds.get(t.id);
+        if (!v) {
+          const strip = this.makeStrip(t.team, a.color, REWIND_LINE);
+          const end = new THREE.Mesh(G.ring, basic(this.teamColor(t.team), 0.9));
+          end.scale.setScalar(t.radius);
+          strip.group.add(end);
+          this.rewinds.set(t.id, (v = { ...strip, end }));
+        }
+        const q = pos(t);
+        const d = Math.hypot(then.x - q.x, then.z - q.z);
+        v.group.position.set(q.x, 0.04, q.z);
+        v.group.rotation.y = Math.atan2(then.x - q.x, then.z - q.z);
+        v.stretch.scale.z = Math.max(0.01, d);
+        v.fill.scale.z = Math.max(0.01, k);
+        v.end.position.set(0, 0.01, d);
+      }
+    }
+    this.prune(this.rewinds, seen);
+
     // Commanded companions announce where they are going: the Boulder's path while it curls up and while it rolls,
     // the line of the Hound's pounce.
     seen.clear();
@@ -1191,6 +1285,9 @@ export class Fx {
     this.prune(this.mineBlasts, none);
     this.prune(this.sinks, none);
     this.prune(this.paths, none);
+    this.prune(this.domes, none);
+    this.prune(this.forks, none);
+    this.prune(this.rewinds, none);
   }
 }
 
