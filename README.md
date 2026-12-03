@@ -49,6 +49,7 @@ Open the client, pick a champion from the tiles on the left, pick a mode in the 
 | `pnpm build` | Production build of the client |
 | `pnpm check` | typecheck + test + build (what CI runs) |
 | `pnpm sim:batch [matches] [easy\|normal\|hard] [champion\|all] [arena]` | Headless bot-vs-bot batch: win rates, round lengths, damage |
+| `pnpm sim:smoke [seconds] [new\|all\|champion] [shard k/n]` | Headless cross-kit smoke run: bots play 2v2 with the kits beside and against each other; reports crashes, broken state and mechanics the bots never used. No win rates |
 | `pnpm prototype` | Serves the prototype at http://localhost:5180/prototype/ |
 
 ## Deployment
