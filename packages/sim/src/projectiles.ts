@@ -7,7 +7,7 @@ import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import { segmentDistance } from "./math.ts";
 import { portalProjectile, surfaceAt } from "./surfaces.ts";
-import { detonateCompanion, feedCompanion, kickCompanion, spillCompanion } from "./companions.ts";
+import { detonateCompanion, feedCompanion, kickCompanion, spillCompanion, stampCompanion } from "./companions.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { applyStatuses, displacementFactor } from "./status.ts";
 import { companionOf, creditOf, isAirborne, isFurrow, unitById, type Firewall, type Projectile, type Unit } from "./state.ts";
@@ -252,6 +252,14 @@ export function updateProjectiles(ctx: Ctx): void {
         // (A spill announces itself: companionSpill.)
         if (went && inter.kind !== "spill") ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
         for (const q of state.projectiles) if (q === p || (p.volley >= 0 && q.volley === p.volley)) q.hits.push(pet.id);
+      } else if (inter.kind === "stamp") {
+        // Her companion over its circle: the shot ends on it, stamped on every enemy champion the circle holds. One
+        // that has drawn no circle (on its way) is flown through.
+        if (pet && !pet.dead && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad && stampCompanion(ctx, owner, p.onHit)) {
+          ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
+          endProjectile(ctx, i, "hit");
+          continue;
+        }
       } else if (pet && !pet.dead && !flyOn && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
         ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
         if (inter.kind === "split") {

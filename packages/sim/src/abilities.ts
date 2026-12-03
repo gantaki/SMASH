@@ -24,7 +24,7 @@ import {
   removeObstacle,
   targetPos,
 } from "./combat.ts";
-import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf } from "./companions.ts";
+import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf, raiseEffigy } from "./companions.ts";
 import { bigGulp, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
 import type { Ctx } from "./context.ts";
 import type { DenyReason } from "./events.ts";
@@ -32,8 +32,9 @@ import { arenaShape, wallDistance } from "./floor.ts";
 import { hitsSolid, obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
-import { abilityOf, chargeShareOf, companionOf, enemiesOf, kitAbility, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
-import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, hasStatus, removeStatus, statusSlot } from "./status.ts";
+import { abilityOf, champions, chargeShareOf, companionOf, enemiesOf, kitAbility, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
+import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, hasStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
+import { visibleTo } from "./vision.ts";
 
 export { abilityOf, kitAbility };
 
@@ -55,7 +56,7 @@ type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<
  * stops it from using abilities at all (a stun, floating). Which slot a status still allows is `abilityBlocked`.
  */
 export function canAct(ctx: Ctx, u: ChampionUnit): boolean {
-  if (u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0) return false;
+  if (u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt) return false;
   if (blocked(u, "abilities") && blocked(u, "basic")) return false;
   return ctx.state.phase === "fight" && !u.dead && !u.forced && !u.leap && !u.cast && !u.channel && u.recovery <= 0;
 }
@@ -127,7 +128,25 @@ function unveil(ctx: Ctx, u: ChampionUnit, a: Ability): void {
 
 /** The champion is in an action of its own that keeps it from starting another: what canAct waits on, a stun aside. */
 const ownAction = (u: ChampionUnit): boolean =>
-  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.maw || u.leap || u.forced) || u.recovery > 0;
+  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.maw || u.leap || u.forced || u.melt) || u.recovery > 0;
+
+/**
+ * Whom an effigy raised now would stand for (EffigyAbility): of the enemy champions the caster's side sees within the
+ * ability's range, the one nearest the aim point. Null with nobody to name: the ability does not start then.
+ */
+export function effigyVictim(state: MatchState, u: ChampionUnit, a: AbilityOf<"effigy">, aim: { x: number; z: number } = u.aim): ChampionUnit | null {
+  let best: ChampionUnit | null = null;
+  let bestD = Infinity;
+  for (const c of champions(state)) {
+    if (c.team === u.team || c.dead || Math.hypot(c.x - u.x, c.z - u.z) > a.range || !visibleTo(state, u.team, c)) continue;
+    const d = Math.hypot(c.x - aim.x, c.z - aim.z);
+    if (d < bestD) {
+      bestD = d;
+      best = c;
+    }
+  }
+  return best;
+}
 
 /**
  * Why a press of `slot` cannot start now, once tryCast has said no: "busy" while the champion's own action runs (a
@@ -154,6 +173,8 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
   // An empty drum says so, though the reload it is under is what blocks the button.
   if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return { reason: "reload", time: 0 };
   if (abilityBlocked(u, slot, a)) return { reason: "blocked", time: 0 };
+  // An effigy with nobody in sight to name: refused, not kept waiting for somebody to walk into view.
+  if (a.kind === "effigy" && !effigyVictim(ctx.state, u, a)) return { reason: "blocked", time: 0 };
   if (a.kind === "companionCommand") {
     const pet = companionOf(ctx.state, u);
     if (pet && pet.respawn > 0) return { reason: "cooldown", time: pet.respawn };
@@ -185,6 +206,8 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
     // A companion that was killed cannot be summoned until it has recovered.
     const pet = companionOf(ctx.state, u);
     if (!pet || pet.respawn > 0) return false;
+    // Jinxed: the command is lost (nothing is paid), and the press is spent.
+    if (jinxFizzle(ctx, u, slot, a.id)) return true;
     fire(ctx, u, slot);
     return true;
   }
@@ -192,6 +215,10 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   // A shot from a drum needs a round in it (an empty one is being reloaded, and the status says so); so does a buff
   // that is paid for with the rounds left.
   if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return false;
+  // An effigy needs somebody in sight to name.
+  if (a.kind === "effigy" && !effigyVictim(ctx.state, u, a)) return false;
+  // Jinxed (status `jinx`): the ability it would start now is lost instead, and the press is spent. Not a basic attack.
+  if (jinxFizzle(ctx, u, slot, a.id)) return true;
   // From here on the slot plays this version: the wind-up, the blow and whatever follows read it through abilityOf.
   u.ex = u.ex.filter((s) => s !== slot);
   if (a !== kitAbility(u, slot)) u.ex.push(slot);
@@ -788,6 +815,24 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
 
   spit(ctx, u, a) {
     spitOut(ctx, u, a);
+  },
+
+  melt(ctx, u, a, slot) {
+    // Down into the puddle: nothing reaches her until she rises (units.ts `melt`), and she can only crawl.
+    u.melt = { slot, time: a.duration };
+    applyStatus(ctx, u, { id: "invulnerable", duration: a.duration }, { source: u, slot });
+    ctx.events.push({ t: "melt", unit: u.id, x: u.x, z: u.z, duration: a.duration, abilityId: a.id });
+  },
+
+  effigy(ctx, u, a) {
+    const victim = effigyVictim(ctx.state, u, a);
+    if (!victim) {
+      // Whoever was to be named is gone (dead, or out of sight) by the end of the wind-up: nothing rises, and the
+      // energy is not spent.
+      if (a.energyCost) u.energy = Math.min(rules.energy.max, u.energy + a.energyCost);
+      return;
+    }
+    raiseEffigy(ctx, u, a, victim);
   },
 };
 

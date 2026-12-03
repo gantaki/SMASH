@@ -1,0 +1,923 @@
+// Wick, the candle witch (GAME_DESIGN §3): a drip that feeds her candle, a candle that bursts and throws when it burns
+// down, a glide nothing shoves, a puddle nothing reaches, a jinx on the enemy's next button, a circle that must not be
+// crossed, and an effigy through which her side strikes its victim.
+import { describe, expect, it } from "vitest";
+import { rules, snuffer, wick, type AbilitySlot, type OnHit } from "@smash/content";
+import {
+  TICK_DT,
+  championOfTeam,
+  companionOf,
+  createMatch,
+  effigyOf,
+  emptyInput,
+  hasStatus,
+  hitsSolid,
+  isEffigy,
+  statusOf,
+  statusTime,
+  step,
+  type ChampionUnit,
+  type CompanionUnit,
+  type MatchState,
+  type PlayerInput,
+  type SimEvent,
+} from "./index.ts";
+import type { Ctx } from "./context.ts";
+import { createRng } from "./rng.ts";
+import { effigyVictim } from "./abilities.ts";
+import { applyOnHit, hurt, knock } from "./combat.ts";
+import { applyStatus, setStatus } from "./status.ts";
+
+interface Scene {
+  state: MatchState;
+  /** Wick (team 0). */
+  a: ChampionUnit;
+  /** The enemy (team 1). */
+  b: ChampionUnit;
+  /** Wick's ally (team 0) and the second enemy (team 1), in a 2v2. */
+  ally?: ChampionUnit;
+  b2?: ChampionUnit;
+  pet: CompanionUnit;
+  doll: CompanionUnit;
+  inputs: PlayerInput[];
+  press(who: number, slot: AbilitySlot, x: number, z: number, ex?: boolean): void;
+  run(seconds: number): SimEvent[];
+  /** Runs until `done` says so (at most `max` seconds); returns what happened on the way. */
+  until(done: (ev: SimEvent[]) => boolean, max?: number): SimEvent[];
+}
+
+/** Wick (slot 0) against `foe`, with `ally` beside her and Cairn as the second enemy in a 2v2; everyone human and standing still. */
+function scene(foe = "grakk", ally?: string): Scene {
+  const players = [
+    { champion: "wick", controller: "human" as const },
+    { champion: foe, controller: "human" as const },
+    ...(ally
+      ? [
+          { champion: ally, controller: "human" as const },
+          { champion: "cairn", controller: "human" as const },
+        ]
+      : []),
+  ];
+  const state = createMatch({ seed: 7, mode: "duel", players });
+  const inputs = players.map(() => emptyInput());
+  const a = championOfTeam(state, 0);
+  const bySlot = (slot: number) => state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === slot);
+  const tick = (): SimEvent[] => {
+    const ev = step(state, inputs);
+    for (const input of inputs) {
+      input.press = [];
+      input.ex = [];
+    }
+    return ev;
+  };
+  const s: Scene = {
+    state,
+    a,
+    b: bySlot(1)!,
+    ally: ally ? bySlot(2) : undefined,
+    b2: ally ? bySlot(3) : undefined,
+    pet: companionOf(state, a)!,
+    doll: effigyOf(state, a)!,
+    inputs,
+    press(who, slot, x, z, ex = false) {
+      inputs[who]!.press = [slot];
+      inputs[who]!.aim = { x, z };
+      inputs[who]!.ex = ex ? [slot] : [];
+    },
+    run(seconds) {
+      const out: SimEvent[] = [];
+      for (let i = 0, n = Math.round(seconds / TICK_DT); i < n; i++) out.push(...tick());
+      return out;
+    },
+    until(done, max = 6) {
+      const out: SimEvent[] = [];
+      for (let i = 0, n = Math.round(max / TICK_DT); i < n; i++) {
+        const ev = tick();
+        out.push(...ev);
+        if (done(ev)) return out;
+      }
+      throw new Error("it never happened");
+    },
+  };
+  s.run(rules.countdown + 0.1);
+  expect(state.phase).toBe("fight");
+  // In a 2v2 the others start far away, out of everything.
+  if (s.ally) place(s.ally, -12, -6);
+  if (s.b2) place(s.b2, -12, -9);
+  return s;
+}
+
+const place = (u: { x: number; z: number }, x: number, z: number) => {
+  u.x = x;
+  u.z = z;
+};
+const ctxOf = (state: MatchState): Ctx & { events: SimEvent[] } => ({ state, events: [], rng: createRng(1), dt: TICK_DT });
+const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter((e): e is Extract<SimEvent, { t: T }> => e.t === t);
+const damageTo = (ev: SimEvent[], u: { id: number }) => of(ev, "damage").filter((e) => e.target === u.id).reduce((sum, e) => sum + e.amount, 0);
+const started = (ev: SimEvent[], u: { id: number }) => of(ev, "castStart").filter((e) => e.unit === u.id).map((e) => e.abilityId);
+const fired = (ev: SimEvent[], u: { id: number }) => of(ev, "abilityFire").filter((e) => e.unit === u.id).map((e) => e.abilityId);
+
+const drip = wick.abilities.primary!;
+const candle = wick.abilities.secondary!;
+const shortWick = candle.ex!;
+const smoke = wick.abilities.mobility!;
+const melt = wick.abilities.q!;
+const jinx = wick.abilities.e!;
+const effigy = wick.abilities.ultimate!;
+const command = snuffer.command;
+if (drip.kind !== "projectile" || candle.kind !== "projectile" || shortWick.kind !== "projectile" || smoke.kind !== "scurry" || melt.kind !== "melt" || jinx.kind !== "projectile" || effigy.kind !== "effigy" || command.kind !== "circle") {
+  throw new Error("Wick's kit changed shape: these tests are written for three shots, a scurry, a melt, an effigy and a circle");
+}
+const ring = command;
+const doom = candle.onHit.status!.find((st) => st.id === "doom")!;
+const shortDoom = shortWick.onHit.status!.find((st) => st.id === "doom")!;
+const hex = jinx.onHit.status!.find((st) => st.id === "jinx")!;
+const feed = drip.onHit.feedsDoom!;
+const burst = doom.amount!;
+const thrown = doom.throws!.distance;
+
+/** Lights Wick's candle over the enemy as her Hex Candle would, without the shot. */
+const light = (s: Scene, on: ChampionUnit = s.b, spec = doom) => applyStatus(ctxOf(s.state), on, spec, { source: s.a });
+/** Puts Wick's jinx on a champion as her Jinx would, without the shot. */
+const curse = (s: Scene, on: ChampionUnit = s.b) => applyStatus(ctxOf(s.state), on, hex, { source: s.a });
+
+/** Sends the Snuffer to (x, z) and waits until its circle has closed. */
+function drawCircle(s: Scene, x: number, z: number): void {
+  s.a.energy = rules.energy.max;
+  s.press(0, "companion", x, z);
+  s.until((ev) => of(ev, "companionCircle").length > 0);
+  s.run(ring.closeTime + TICK_DT * 2);
+  expect(s.pet.mode).toBe("circle");
+  expect(s.pet.modeTime).toBeLessThan(ring.duration);
+}
+
+/** Raises the effigy of whoever is nearest (x, z) and returns it. */
+function raise(s: Scene, x = s.b.x, z = s.b.z): CompanionUnit {
+  s.a.energy = rules.energy.max;
+  s.press(0, "ultimate", x, z);
+  const ev = s.run(effigy.castTime! + 0.1);
+  expect(of(ev, "effigy").map((e) => e.phase)).toEqual(["rise"]);
+  expect(s.doll.dead).toBe(false);
+  return s.doll;
+}
+
+// The classic arena: a concrete wall stands at x = 8 for z in [-3, 3] (its face at x = 7.65: a champion thrown at it
+// stops at x = 6.95); the line z = 4.5 from x = -9 to x = 6 is clear, and so is z = 1.5 from x = -2 to the wall.
+
+describe("Wick's numbers", () => {
+  it("leave room to walk out of the circle while it closes, and hold the jinx's silence to the control budget", () => {
+    // Whoever walks out at once is out before it closes.
+    expect(ring.radius).toBeLessThan(ring.closeTime * rules.movement.speed);
+    expect(hex.fizzle!.silence).toBeLessThanOrEqual(1.2);
+    expect(shortDoom.duration).toBeLessThan(doom.duration);
+    expect(shortDoom.amount).toBe(doom.amount);
+    // The glide is covered from end to end.
+    expect(smoke.self!.find((st) => st.id === "unstoppable")!.duration).toBeGreaterThanOrEqual(smoke.duration);
+  });
+});
+
+describe("Hex Candle: a clock over the head", () => {
+  it("burns down and bursts: its damage, and the bearer is thrown straight away from where Wick stands at that moment", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    s.press(0, "secondary", 0, 4.5);
+    const hit = s.until(() => hasStatus(s.b, "doom"));
+    expect(damageTo(hit, s.b)).toBeCloseTo(candle.onHit.damage);
+    expect(statusOf(s.b, "doom")!.source).toBe(s.a.id);
+    // She walks round her victim while it burns: the throw comes from where she is when it goes off, not from where she shot.
+    place(s.a, 0, 9);
+    const ev = s.until((e) => of(e, "doomBurst").length > 0, doom.duration + 0.2);
+    expect(of(ev, "doomBurst")[0]).toMatchObject({ unit: s.b.id, source: s.a.id, snuffed: false, thrown: true });
+    expect(damageTo(ev, s.b)).toBeCloseTo(burst);
+    expect(hasStatus(s.b, "doom")).toBe(false);
+    s.run(doom.throws!.duration + 0.1);
+    expect(s.b.x).toBeCloseTo(0, 1);
+    expect(s.b.z).toBeCloseTo(4.5 - thrown, 1);
+  });
+
+  it("the throw is a shove like any other: into a wall it is a slam", () => {
+    const s = scene();
+    place(s.a, -1, 1.5);
+    place(s.b, 5.5, 1.5);
+    light(s);
+    const ev = s.run(doom.duration + 0.5);
+    expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
+    expect(damageTo(ev, s.b)).toBeCloseTo(burst + rules.slam.damage);
+    expect(of(ev, "status").some((e) => e.unit === s.b.id && e.status === "stun")).toBe(true);
+    expect(s.b.x).toBeLessThan(7);
+  });
+
+  it("only burns when Wick cannot cast at that moment: stunned or silenced, there is no throw", () => {
+    for (const held of ["stun", "silence"] as const) {
+      const s = scene();
+      place(s.a, -6, 4.5);
+      place(s.b, 0, 4.5);
+      light(s);
+      s.run(doom.duration - 0.2);
+      setStatus(s.a, held, { time: 1 });
+      const ev = s.run(0.5);
+      expect(of(ev, "doomBurst")[0]).toMatchObject({ unit: s.b.id, thrown: false });
+      expect(damageTo(ev, s.b)).toBeCloseTo(burst);
+      expect(s.b.forced).toBeNull();
+      expect(s.b.x).toBeCloseTo(0, 5);
+    }
+  });
+
+  it("a cleanse snuffs it for nothing: Tally's Overwind", () => {
+    const s = scene("tally");
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    s.press(0, "secondary", 0, 4.5);
+    s.until(() => hasStatus(s.b, "doom"));
+    const hp = s.b.hp;
+    s.press(1, "q", 0, 9);
+    const ev = s.run(doom.duration + 0.5);
+    expect(fired(ev, s.b)).toEqual(["tally.overwind"]);
+    expect(of(ev, "doomBurst")).toEqual([]);
+    expect(s.b.hp).toBe(hp);
+    expect(s.b.forced).toBeNull();
+  });
+
+  it("an invulnerable bearer is not burnt, and not thrown", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    light(s);
+    s.run(doom.duration - 0.2);
+    setStatus(s.b, "invulnerable", { time: 1 });
+    const ev = s.run(0.5);
+    expect(of(ev, "doomBurst")).toEqual([]);
+    expect(damageTo(ev, s.b)).toBe(0);
+    expect(s.b.x).toBeCloseTo(0, 5);
+  });
+
+  it("Short Wick: the same candle burns down in half the time, for a quarter of the bar", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    expect(s.a.energy).toBe(rules.energy.exCost);
+    s.press(0, "secondary", 0, 4.5, true);
+    const hit = s.until(() => hasStatus(s.b, "doom"));
+    expect(fired(hit, s.a)).toEqual([shortWick.id]);
+    expect(s.a.energy).toBeLessThan(rules.energy.exCost);
+    expect(statusOf(s.b, "doom")!.total).toBe(shortDoom.duration);
+    expect(of(s.run(shortDoom.duration - 0.2), "doomBurst")).toEqual([]);
+    const ev = s.run(0.4);
+    expect(of(ev, "doomBurst")[0]).toMatchObject({ unit: s.b.id, thrown: true });
+    expect(damageTo(ev, s.b)).toBeCloseTo(burst);
+  });
+});
+
+describe("Drip: wax on the candle", () => {
+  it("feeds her candle on the target, three times at most, and the burst is that much bigger", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    light(s, s.b, { ...doom, duration: 10 });
+    const fed: number[] = [];
+    for (let i = 0; i < feed.times + 1; i++) {
+      s.press(0, "primary", 0, 4.5);
+      fed.push(...of(s.run(drip.castTime! + drip.cooldown + 0.4), "doomFed").map((e) => e.fed));
+    }
+    expect(fed).toEqual([1, 2, 3]);
+    const lit = statusOf(s.b, "doom")!;
+    expect(lit.amount).toBe(burst + feed.times * feed.damage);
+    // Fed, it burns down as it would have: the time is not started again.
+    expect(lit.time).toBeLessThan(10 - 3);
+    lit.time = 0.05;
+    const ev = s.run(0.2);
+    expect(of(ev, "damage").find((e) => e.target === s.b.id && e.dot)?.amount).toBeCloseTo(burst + feed.times * feed.damage);
+  });
+
+  it("feeds nothing where there is no candle of hers: none at all, or another champion's doom", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    s.press(0, "primary", 0, 4.5);
+    const ev = s.run(1);
+    expect(damageTo(ev, s.b)).toBeCloseTo(drip.onHit.damage);
+    expect(of(ev, "doomFed")).toEqual([]);
+    setStatus(s.b, "doom", { time: 5, amount: 9, source: s.b.id });
+    s.press(0, "primary", 0, 4.5);
+    expect(of(s.run(1), "doomFed")).toEqual([]);
+    expect(statusOf(s.b, "doom")!.amount).toBe(9);
+  });
+
+  it("a new candle starts unfed", () => {
+    const s = scene();
+    light(s);
+    applyOnHit(ctxOf(s.state), s.b, drip.onHit, s.a, s.b.x - 1, s.b.z);
+    expect(statusOf(s.b, "doom")!.fed).toBe(1);
+    // A heavier doom takes over (statuses.ts): it is another candle.
+    light(s, s.b, { ...doom, amount: burst + feed.damage + 1 });
+    expect(statusOf(s.b, "doom")!.fed).toBeUndefined();
+  });
+});
+
+describe("Smoke: a glide nothing shoves", () => {
+  it("is not shoved on the way, slips past a champion, and can be shoved again once it is over", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, -3, 4.5);
+    s.press(0, "mobility", 0, 4.5);
+    s.run(TICK_DT * 2);
+    expect(s.a.scurry).not.toBeNull();
+    expect(hasStatus(s.a, "unstoppable")).toBe(true);
+    knock(ctxOf(s.state), s.a, 0, 1, 3, 0.2, s.b);
+    expect(s.a.forced).toBeNull();
+    s.run(smoke.duration + 0.15);
+    // Six meters, through where the enemy stands, who was not pushed aside.
+    expect(s.a.x).toBeCloseTo(-6 + smoke.maxRange, 0);
+    expect(s.a.z).toBeCloseTo(4.5, 1);
+    expect(s.b.x).toBeCloseTo(-3, 1);
+    knock(ctxOf(s.state), s.a, 0, 1, 3, 0.2, s.b);
+    expect(s.a.forced).not.toBeNull();
+  });
+});
+
+describe("Melt: a puddle nothing reaches", () => {
+  it("is invulnerable and can do nothing for its time, then rises: who stands near is disarmed and slowed, and not hurt", () => {
+    const s = scene();
+    place(s.a, 0, 4.5);
+    place(s.b, 1.6, 4.5);
+    const hp = { a: s.a.hp, b: s.b.hp };
+    s.press(0, "q", 5, 4.5);
+    let ev = s.run(TICK_DT * 2);
+    expect(of(ev, "melt")).toHaveLength(1);
+    expect(s.a.melt).not.toBeNull();
+    expect(hasStatus(s.a, "invulnerable")).toBe(true);
+    expect(hurt(ctxOf(s.state), s.a, 30, s.b, { from: s.b })).toBe(false);
+    knock(ctxOf(s.state), s.a, 1, 0, 3, 0.2, s.b);
+    expect(s.a.forced).toBeNull();
+    // A button pressed in the puddle does not start there.
+    s.press(0, "primary", 5, 4.5);
+    ev = s.run(melt.duration - 0.2);
+    expect(started(ev, s.a)).toEqual([]);
+    expect(of(ev, "rise")).toEqual([]);
+    ev = s.run(0.3);
+    expect(of(ev, "rise")[0]).toMatchObject({ unit: s.a.id, atCompanion: false, radius: melt.radius });
+    expect(s.a.melt).toBeNull();
+    expect(hasStatus(s.a, "invulnerable")).toBe(false);
+    expect(s.a.hp).toBe(hp.a);
+    expect(s.b.hp).toBe(hp.b);
+    expect(statusTime(s.b, "disarm")).toBeGreaterThan(1.3);
+    expect(hasStatus(s.b, "slow")).toBe(true);
+    // Disarmed: his basic attack does not start.
+    s.press(1, "primary", 0, 4.5);
+    expect(started(s.run(0.2), s.b)).toEqual([]);
+  });
+
+  it("crawls at a share of her walk and slips past a champion in her way", () => {
+    const s = scene();
+    place(s.a, 0, 4.5);
+    place(s.b, 1.5, 4.5);
+    s.press(0, "q", 5, 4.5);
+    s.inputs[0]!.move = { x: 1, z: 0 };
+    s.run(melt.duration);
+    const walked = s.a.x;
+    expect(walked).toBeGreaterThan(melt.duration * rules.movement.speed * melt.moveMultiplier - 0.6);
+    expect(walked).toBeLessThan(melt.duration * rules.movement.speed * melt.moveMultiplier + 0.1);
+    // Past him, and he was not pushed.
+    expect(walked).toBeGreaterThan(s.b.x);
+    expect(s.b.x).toBeCloseTo(1.5, 5);
+  });
+
+  it("rises at her Snuffer when it is out within reach, and where she is when it is too far", () => {
+    const s = scene();
+    place(s.a, -4, 4.5);
+    place(s.b, 0, -12);
+    drawCircle(s, 3, 4.5);
+    s.press(0, "q", 0, 0);
+    const ev = s.run(melt.duration + 0.1);
+    expect(of(ev, "rise")[0]).toMatchObject({ atCompanion: true });
+    expect(s.a.x).toBeCloseTo(s.pet.x, 5);
+    expect(s.a.z).toBeCloseTo(s.pet.z, 5);
+    expect(Math.hypot(s.a.x - 3, s.a.z - 4.5)).toBeLessThan(0.1);
+
+    const far = scene();
+    place(far.a, -4, 4.5);
+    place(far.b, 0, -12);
+    drawCircle(far, 3, 4.5);
+    place(far.a, -9, 4.5);
+    far.press(0, "q", 0, 0);
+    expect(of(far.run(melt.duration + 0.1), "rise")[0]).toMatchObject({ atCompanion: false });
+    expect(far.a.x).toBeCloseTo(-9, 5);
+  });
+});
+
+describe("Jinx: a trap for the next button", () => {
+  it("the next ability the jinxed champion starts does not happen: the button waits, the champion is silenced, and the jinx is spent", () => {
+    const s = scene("pyra");
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    s.press(0, "e", 0, 4.5);
+    const hit = s.until(() => hasStatus(s.b, "jinx"));
+    expect(damageTo(hit, s.b)).toBeCloseTo(jinx.onHit.damage);
+    s.press(1, "secondary", -6, 4.5);
+    const ev = s.run(TICK_DT * 2);
+    expect(of(ev, "fizzle")).toEqual([{ t: "fizzle", unit: s.b.id, slot: "secondary", abilityId: "pyra.fireball" }]);
+    expect(started(ev, s.b)).toEqual([]);
+    expect(fired(ev, s.b)).toEqual([]);
+    expect(hasStatus(s.b, "jinx")).toBe(false);
+    expect(s.b.cooldowns.secondary).toBeCloseTo(hex.fizzle!.cooldown, 1);
+    expect(statusTime(s.b, "silence")).toBeCloseTo(hex.fizzle!.silence, 1);
+    // Nothing else is lost with it: the next press, once the silence and the wait are over, starts as ever.
+    s.run(hex.fizzle!.cooldown + 0.1);
+    s.press(1, "secondary", -6, 4.5);
+    expect(started(s.run(TICK_DT * 2), s.b)).toEqual(["pyra.fireball"]);
+  });
+
+  it("a button whose own cooldown is longer keeps it", () => {
+    const s = scene("pyra");
+    curse(s);
+    s.b.cooldowns.q = 0;
+    s.press(1, "q", 0, 0);
+    s.run(TICK_DT * 2);
+    expect(s.b.cooldowns.q).toBeCloseTo(hex.fizzle!.cooldown, 1);
+    // (A press that cannot start anyway, here a button on cooldown, is not a start: it spends no jinx.)
+    const t = scene("pyra");
+    curse(t);
+    t.b.cooldowns.secondary = 7;
+    t.press(1, "secondary", 0, 0);
+    expect(of(t.run(TICK_DT * 2), "fizzle")).toEqual([]);
+    expect(hasStatus(t.b, "jinx")).toBe(true);
+    expect(t.b.cooldowns.secondary).toBeGreaterThan(6.9);
+  });
+
+  it("leaves the basic attack alone", () => {
+    const s = scene("pyra");
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    curse(s);
+    s.press(1, "primary", -6, 4.5);
+    const ev = s.run(TICK_DT * 2);
+    expect(started(ev, s.b)).toEqual(["pyra.fireBolt"]);
+    expect(of(ev, "fizzle")).toEqual([]);
+    expect(hasStatus(s.b, "jinx")).toBe(true);
+  });
+
+  it("does not touch a wind-up that is already running", () => {
+    const s = scene("pyra");
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    s.press(1, "secondary", -6, 9);
+    s.run(0.2);
+    expect(s.b.cast?.slot).toBe("secondary");
+    curse(s);
+    const ev = s.run(0.6);
+    expect(fired(ev, s.b)).toEqual(["pyra.fireball"]);
+    expect(of(ev, "fizzle")).toEqual([]);
+  });
+
+  it("runs out and nothing happens to whoever pressed nothing", () => {
+    const s = scene("pyra");
+    curse(s);
+    const ev = s.run(hex.duration + 0.1);
+    expect(of(ev, "fizzle")).toEqual([]);
+    expect(hasStatus(s.b, "jinx")).toBe(false);
+    expect(hasStatus(s.b, "silence")).toBe(false);
+    s.press(1, "secondary", 0, 0);
+    expect(started(s.run(TICK_DT * 2), s.b)).toEqual(["pyra.fireball"]);
+  });
+
+  it("a companion command is lost too, and costs nothing", () => {
+    const s = scene("pyra");
+    curse(s);
+    const energy = s.b.energy;
+    s.press(1, "companion", 0, 0);
+    const ev = s.run(TICK_DT * 2);
+    expect(of(ev, "fizzle").map((e) => e.slot)).toEqual(["companion"]);
+    expect(of(ev, "companionSummon")).toEqual([]);
+    expect(s.b.energy).toBe(energy);
+    expect(s.b.cooldowns.companion).toBeCloseTo(hex.fizzle!.cooldown, 1);
+  });
+
+  it("snuffs her candle on its bearer at once: the burst and the throw, now", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    light(s);
+    s.press(0, "e", 0, 4.5);
+    const ev = s.until((e) => of(e, "doomBurst").length > 0, 1);
+    expect(of(ev, "doomBurst")[0]).toMatchObject({ unit: s.b.id, snuffed: true, thrown: true });
+    expect(damageTo(ev, s.b)).toBeCloseTo(jinx.onHit.damage + burst);
+    expect(hasStatus(s.b, "doom")).toBe(false);
+    expect(hasStatus(s.b, "jinx")).toBe(true);
+    s.run(doom.throws!.duration + 0.1);
+    expect(s.b.x).toBeCloseTo(thrown, 1);
+    // It went off once: nothing is left to burn down.
+    expect(of(s.run(doom.duration), "doomBurst")).toEqual([]);
+  });
+
+  it("does not snuff a doom that is not hers", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    setStatus(s.b, "doom", { time: 5, amount: 9, source: s.b.id });
+    s.press(0, "e", 0, 4.5);
+    const ev = s.run(1);
+    expect(of(ev, "doomBurst")).toEqual([]);
+    expect(hasStatus(s.b, "doom")).toBe(true);
+  });
+});
+
+describe("Snuffer: a circle that must not be crossed", () => {
+  it("stuns the enemy who walks out over its line, and breaks", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    drawCircle(s, 0, 4.5);
+    expect(s.pet.ringed).toEqual([s.b.id]);
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    const ev = s.until((e) => of(e, "circleBreak").length > 0, 1);
+    expect(of(ev, "circleBreak")[0]).toMatchObject({ unit: s.pet.id, target: s.b.id });
+    expect(statusTime(s.b, "stun")).toBeCloseTo(ring.onCross.status![0]!.duration, 1);
+    expect(s.b.x).toBeGreaterThan(ring.radius - 0.2);
+    expect(s.b.x).toBeLessThan(ring.radius + 0.3);
+    expect(s.pet.dead).toBe(true);
+    // Broken, not killed: no wait before it can be sent again beyond its command's own.
+    expect(s.pet.respawn).toBe(0);
+    expect(damageTo(ev, s.b)).toBe(0);
+  });
+
+  it("stuns the enemy who walks in, the same", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 5, 4.5);
+    drawCircle(s, 0, 4.5);
+    expect(s.pet.ringed).toEqual([]);
+    s.inputs[1]!.move = { x: -1, z: 0 };
+    const ev = s.until((e) => of(e, "circleBreak").length > 0, 1);
+    expect(of(ev, "circleBreak")[0]).toMatchObject({ target: s.b.id });
+    expect(hasStatus(s.b, "stun")).toBe(true);
+  });
+
+  it("is free to leave while it closes", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    s.a.energy = rules.energy.max;
+    s.press(0, "companion", 0, 4.5);
+    s.until((ev) => of(ev, "companionCircle").length > 0);
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    const ev = s.run(ring.closeTime + 0.4);
+    expect(of(ev, "circleBreak")).toEqual([]);
+    expect(hasStatus(s.b, "stun")).toBe(false);
+    expect(s.b.x).toBeGreaterThan(ring.radius);
+    expect(s.pet.dead).toBe(false);
+    expect(s.pet.mode).toBe("circle");
+  });
+
+  it("a body thrown across its line counts", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    drawCircle(s, 0, 4.5);
+    knock(ctxOf(s.state), s.b, 1, 0, 4, 0.2, s.a);
+    const ev = s.run(0.3);
+    expect(of(ev, "circleBreak")[0]).toMatchObject({ target: s.b.id });
+    expect(hasStatus(s.b, "stun")).toBe(true);
+  });
+
+  it("a leap over its line does not: Grakk leaps in untouched, and is caught walking out", () => {
+    const s = scene("grakk");
+    place(s.a, -8, 4.5);
+    place(s.b, 5, 4.5);
+    drawCircle(s, 0, 4.5);
+    s.press(1, "mobility", 0.5, 4.5);
+    const ev = s.run(0.9);
+    expect(of(ev, "leapLand").map((e) => e.unit)).toEqual([s.b.id]);
+    expect(of(ev, "circleBreak")).toEqual([]);
+    expect(hasStatus(s.b, "stun")).toBe(false);
+    expect(s.pet.dead).toBe(false);
+    expect(s.pet.ringed).toEqual([s.b.id]);
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    expect(of(s.until((e) => of(e, "circleBreak").length > 0, 1), "circleBreak")[0]).toMatchObject({ target: s.b.id });
+  });
+
+  it("a leap out of it is not a crossing either, nor is a blink", () => {
+    const s = scene("grakk");
+    place(s.a, -8, 4.5);
+    place(s.b, 0.5, 4.5);
+    drawCircle(s, 0, 4.5);
+    s.press(1, "mobility", 6, 4.5);
+    const ev = s.run(1);
+    expect(of(ev, "leapLand")).toHaveLength(1);
+    expect(of(ev, "circleBreak")).toEqual([]);
+    expect(s.pet.ringed).toEqual([]);
+
+    const t = scene("pyra");
+    place(t.a, -8, 4.5);
+    place(t.b, 0.5, 4.5);
+    drawCircle(t, 0, 4.5);
+    t.press(1, "mobility", 6, 4.5);
+    const blink = t.run(0.6);
+    expect(of(blink, "blink").map((e) => e.unit)).toEqual([t.b.id]);
+    expect(of(blink, "circleBreak")).toEqual([]);
+    expect(t.pet.ringed).toEqual([]);
+  });
+
+  it("is gone with the Snuffer: killed, or when its time is up", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    drawCircle(s, 0, 4.5);
+    hurt(ctxOf(s.state), s.pet, s.pet.hp, s.b);
+    expect(s.pet.dead).toBe(true);
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    const ev = s.run(1);
+    expect(of(ev, "circleBreak")).toEqual([]);
+    expect(hasStatus(s.b, "stun")).toBe(false);
+
+    const t = scene();
+    place(t.a, -6, 4.5);
+    place(t.b, 0, 4.5);
+    drawCircle(t, 0, 4.5);
+    const out = t.run(ring.duration + 0.1);
+    expect(of(out, "companionLeave").map((e) => e.unit)).toEqual([t.pet.id]);
+    expect(of(out, "circleBreak")).toEqual([]);
+    expect(t.pet.dead).toBe(true);
+  });
+
+  it("blocks nothing: a shot of the enemy's flies through the circle, and a body walks through its line once it is broken", () => {
+    const s = scene("pyra");
+    place(s.a, -6, 9);
+    place(s.b, 4.5, 4.5);
+    drawCircle(s, 0, 4.5);
+    // Past the Snuffer in the middle (it is a companion, and stops a shot like any), across the circle.
+    s.press(1, "primary", -4.5, 3);
+    const ev = s.run(1.2);
+    expect(of(ev, "projectileEnd").map((e) => e.reason)).toEqual(["expired"]);
+  });
+
+  it("a Hex Candle shot at the Snuffer is stamped on whoever the circle holds", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -6, 4.5);
+    place(s.b, 1.6, 5.8);
+    // The second enemy stands outside the circle.
+    place(s.b2!, 3.5, 2);
+    drawCircle(s, 0, 4.5);
+    s.press(0, "secondary", s.pet.x, s.pet.z);
+    const ev = s.until((e) => of(e, "companionInteract").length > 0, 1.5);
+    expect(of(ev, "companionInteract")[0]).toMatchObject({ kind: "stamp", unit: s.pet.id });
+    expect(statusOf(s.b, "doom")).toMatchObject({ amount: burst, source: s.a.id });
+    expect(damageTo(ev, s.b)).toBeCloseTo(candle.onHit.damage);
+    expect(hasStatus(s.b2!, "doom")).toBe(false);
+    // The shot ended on the Snuffer, which is unharmed and still holds its circle.
+    expect(s.state.projectiles).toEqual([]);
+    expect(s.pet.hp).toBe(snuffer.hp);
+    expect(s.pet.mode).toBe("circle");
+  });
+});
+
+describe("Effigy: what is done to the wax is done to the victim", () => {
+  it("names the enemy nearest the cursor that her side sees, and rises in front of her", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -6, 4.5);
+    place(s.b, 4, 4.5);
+    place(s.b2!, -6, 12);
+    expect(effigyVictim(s.state, s.a, effigy, { x: 4, z: 4 })?.id).toBe(s.b.id);
+    expect(effigyVictim(s.state, s.a, effigy, { x: -6, z: 11 })?.id).toBe(s.b2!.id);
+    const doll = raise(s, 4, 4.5);
+    expect(isEffigy(doll)).toBe(true);
+    expect(doll.target).toBe(s.b.id);
+    expect(doll.hp).toBe(effigy.hp);
+    expect(doll.x).toBeCloseTo(-6 + effigy.distance, 1);
+    expect(doll.z).toBeCloseTo(4.5, 1);
+    expect(s.a.energy).toBe(0);
+    // Solid, like a companion lying as cover.
+    expect(hitsSolid(s.state, doll.x, doll.z, 0.2)).toBe(true);
+  });
+
+  it("does not start with nobody in reach to name: the press is refused and the bar is kept", () => {
+    const s = scene();
+    place(s.a, -9, 4.5);
+    place(s.b, 6, 4.5);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 6, 4.5);
+    const ev = s.run(effigy.castTime! + 0.2);
+    expect(started(ev, s.a)).toEqual([]);
+    expect(of(ev, "pressDenied").map((e) => e.reason)).toEqual(["blocked"]);
+    expect(s.a.energy).toBe(rules.energy.max);
+    expect(s.doll.dead).toBe(true);
+    // Nor with the only enemy behind a wall that hides it (the concrete wall at x = 8).
+    const hidden = scene();
+    place(hidden.a, 4, 0.5);
+    place(hidden.b, 10.5, 0.5);
+    hidden.run(rules.vision.revealTime + 0.1);
+    expect(effigyVictim(hidden.state, hidden.a, effigy)).toBeNull();
+  });
+
+  it("her side's hit on it lands on the victim: three quarters of the damage, and its statuses", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 4, 4.5);
+    const doll = raise(s);
+    const hp = s.b.hp;
+    s.press(0, "primary", doll.x, doll.z);
+    const ev = s.run(0.8);
+    expect(damageTo(ev, s.b)).toBeCloseTo(drip.onHit.damage * effigy.share);
+    expect(s.b.hp).toBeCloseTo(hp - drip.onHit.damage * effigy.share);
+    expect(hasStatus(s.b, "slow")).toBe(true);
+    // The wax itself is untouched, and takes no status.
+    expect(doll.hp).toBe(effigy.hp);
+    expect(doll.status).toEqual({});
+    // Her candle through it: lit over the victim, wherever it stands.
+    s.press(0, "secondary", doll.x, doll.z);
+    s.run(1);
+    expect(statusOf(s.b, "doom")).toMatchObject({ amount: burst, source: s.a.id });
+  });
+
+  it("a shove on it is the same shove on the victim where it stands: into the wall behind the victim it is a slam", () => {
+    const s = scene();
+    place(s.a, -2, 1.5);
+    place(s.b, 5.5, 1.5);
+    const doll = raise(s);
+    const at = { x: doll.x, z: doll.z };
+    const shove: OnHit = { damage: 8, knockback: { distance: 3.5, duration: 0.25 } };
+    const ctx = ctxOf(s.state);
+    expect(applyOnHit(ctx, doll, shove, s.a, doll.x - 1, doll.z)).toBe(true);
+    expect(damageTo(ctx.events, s.b)).toBeCloseTo(shove.damage * effigy.share);
+    expect(s.b.forced).not.toBeNull();
+    const ev = s.run(0.4);
+    expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
+    expect(hasStatus(s.b, "stun")).toBe(true);
+    // The wax did not move.
+    expect(doll.forced).toBeNull();
+    expect({ x: doll.x, z: doll.z }).toEqual(at);
+  });
+
+  it("her ally's hits go through it as well", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -6, 4.5);
+    place(s.b, 4, 4.5);
+    place(s.ally!, -6, 7);
+    const doll = raise(s);
+    s.press(2, "primary", doll.x, doll.z);
+    const ev = s.run(1);
+    expect(damageTo(ev, s.b)).toBeCloseTo(11 * effigy.share);
+    expect(doll.hp).toBe(effigy.hp);
+  });
+
+  it("the victim's side breaks it by hitting it, and the victim feels nothing of that", () => {
+    const s = scene("pyra");
+    place(s.a, -6, 4.5);
+    place(s.b, 4, 4.5);
+    const doll = raise(s);
+    const hp = { a: s.a.hp, b: s.b.hp };
+    s.press(1, "primary", doll.x, doll.z);
+    let ev = s.run(1);
+    expect(doll.hp).toBeCloseTo(effigy.hp - 11);
+    expect(damageTo(ev, doll)).toBeCloseTo(11);
+    // A shove or a stun of theirs does nothing to wax: only the damage counts.
+    const ctx = ctxOf(s.state);
+    applyOnHit(ctx, doll, { damage: 5, knockback: { distance: 4, duration: 0.2 }, status: [{ id: "stun", duration: 1 }] }, s.b, doll.x + 1, doll.z);
+    expect(doll.forced).toBeNull();
+    expect(doll.status).toEqual({});
+    expect(doll.hp).toBeCloseTo(effigy.hp - 16);
+    hurt(ctx, doll, 50, s.b);
+    expect(doll.dead).toBe(true);
+    expect(of(ctx.events, "effigy").map((e) => e.phase)).toEqual(["break"]);
+    expect(s.a.hp).toBe(hp.a);
+    expect(s.b.hp).toBe(hp.b);
+    // Broken, it carries nothing any more: her drip flies through where it stood.
+    s.press(0, "primary", doll.x, doll.z);
+    ev = s.run(0.8);
+    expect(of(ev, "projectileEnd").some((e) => e.reason === "hit" && Math.abs(e.x - doll.x) < 1)).toBe(false);
+  });
+
+  it("is something to be slammed into: her side's throw into it hurts the victim only by the slam, the enemy's breaks wax", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 4, 4.5);
+    const doll = raise(s);
+    place(s.b, doll.x - 2.2, doll.z);
+    knock(ctxOf(s.state), s.b, 1, 0, 3, 0.2, s.a);
+    let ev = s.run(0.3);
+    expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
+    expect(damageTo(ev, s.b)).toBeCloseTo(rules.slam.damage);
+    expect(doll.hp).toBe(effigy.hp);
+    // Thrown into it by his own side (here: by himself), the body breaks wax as it would a crate.
+    s.run(1);
+    place(s.b, doll.x - 2.2, doll.z);
+    knock(ctxOf(s.state), s.b, 1, 0, 3, 0.2, s.b);
+    ev = s.run(0.3);
+    expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
+    expect(doll.hp).toBe(effigy.hp - rules.slam.structureDamage);
+  });
+
+  it("burns down after its time, and ends when the victim dies, or Wick", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 4, 4.5);
+    const doll = raise(s);
+    expect(of(s.run(effigy.duration - 0.3), "effigy")).toEqual([]);
+    expect(of(s.run(0.3), "effigy").map((e) => e.phase)).toEqual(["end"]);
+    expect(doll.dead).toBe(true);
+
+    for (const who of ["a", "b"] as const) {
+      const t = scene("grakk", "pyra");
+      place(t.a, -6, 4.5);
+      place(t.b, 4, 4.5);
+      const wax = raise(t);
+      hurt(ctxOf(t.state), t[who], 1000, who === "a" ? t.b : t.a, { exact: true });
+      expect(t[who].dead).toBe(true);
+      expect(of(t.run(TICK_DT * 2), "effigy").map((e) => e.phase)).toEqual(["end"]);
+      expect(wax.dead).toBe(true);
+    }
+  });
+
+  it("is no companion of hers: the Snuffer is still hers to send, and a broken effigy costs her nothing", () => {
+    const s = scene("pyra");
+    place(s.a, -6, 4.5);
+    place(s.b, 4, 4.5);
+    const doll = raise(s);
+    expect(companionOf(s.state, s.a)).toBe(s.pet);
+    const energy = s.b.energy;
+    hurt(ctxOf(s.state), doll, 50, s.b);
+    // No kill energy, no wait.
+    expect(s.b.energy).toBe(energy);
+    expect(doll.respawn).toBe(0);
+    drawCircle(s, 0, 4.5);
+    expect(s.pet.dead).toBe(false);
+  });
+});
+
+describe("Wick in a match", () => {
+  it("continues identically from a JSON copy while her hexes are running", () => {
+    const s = scene("pyra");
+    place(s.a, -6, 4.5);
+    place(s.b, 0, 4.5);
+    drawCircle(s, 0, 4.5);
+    raise(s);
+    light(s);
+    curse(s);
+    s.press(0, "q", 0, 0);
+    s.run(0.2);
+    const copy = JSON.parse(JSON.stringify(s.state)) as MatchState;
+    const inputs = s.inputs.map(() => emptyInput());
+    for (let i = 0; i < 300; i++) {
+      step(s.state, inputs);
+      step(copy, inputs);
+    }
+    expect(copy).toEqual(s.state);
+  });
+
+  it("a jinxed bot that sees it keeps to its basic attack until the jinx is off", () => {
+    const state = createMatch({ seed: 4, mode: "duel", players: [{ champion: "wick", controller: "human" }, { champion: "pyra", controller: "bot", difficulty: "hard" }] });
+    const inputs = [emptyInput(), null];
+    for (let i = 0; i < (rules.countdown + 0.1) / TICK_DT; i++) step(state, inputs);
+    const a = championOfTeam(state, 0);
+    const b = championOfTeam(state, 1);
+    place(a, 0, 4.5);
+    place(b, 0, -1);
+    b.energy = rules.energy.max;
+    const ai = state.bots[b.slot]!;
+    setStatus(b, "jinx", { time: 4, source: a.id, fizzle: hex.fizzle! });
+    // It notices on the first tick; here the roll is set, so the test does not hang on the seed.
+    step(state, inputs);
+    expect(ai.jinxSeen).toBe(true);
+    ai.jinxHold = true;
+    const ev: SimEvent[] = [];
+    for (let i = 0; i < 3.5 / TICK_DT; i++) ev.push(...step(state, inputs));
+    expect(of(ev, "fizzle")).toEqual([]);
+    expect(hasStatus(b, "jinx")).toBe(true);
+    expect(fired(ev, b).every((id) => id === "pyra.fireBolt")).toBe(true);
+    expect(fired(ev, b).length).toBeGreaterThan(0);
+    // One that does not see it walks into it.
+    setStatus(b, "jinx", { time: 6, source: a.id, fizzle: hex.fizzle! });
+    ai.jinxHold = false;
+    const next: SimEvent[] = [];
+    for (let i = 0; i < 6 / TICK_DT && !of(next, "fizzle").length; i++) next.push(...step(state, inputs));
+    expect(of(next, "fizzle")).toHaveLength(1);
+    // Off, the bot has forgotten it.
+    for (let i = 0; i < 10; i++) step(state, inputs);
+    expect(ai.jinxSeen).toBe(false);
+  });
+
+  it("Wick's bot plays her kit in whole matches: the candle, the drip that feeds it, the jinx, the circle, the puddle", () => {
+    const seen = new Set<string>();
+    let fed = 0;
+    let bursts = 0;
+    let thrownOnce = false;
+    for (const foe of ["grakk", "pyra", "cairn"]) {
+      const state = createMatch({ seed: 11, mode: "duel", players: [{ champion: "wick", controller: "bot" }, { champion: foe, controller: "bot" }] });
+      const me = championOfTeam(state, 0);
+      for (let t = 0; t < 75 / TICK_DT && state.phase !== "matchEnd"; t++) {
+        for (const e of step(state, [null, null])) {
+          if (e.t === "abilityFire" && e.unit === me.id) seen.add(e.abilityId);
+          if (e.t === "doomFed" && e.source === me.id) fed++;
+          if (e.t === "doomBurst" && e.source === me.id) {
+            bursts++;
+            thrownOnce ||= e.thrown;
+          }
+        }
+      }
+    }
+    for (const id of [drip.id, candle.id, jinx.id, melt.id, wick.abilities.companion!.id]) expect(seen.has(id), id).toBe(true);
+    expect(fed).toBeGreaterThan(0);
+    expect(bursts).toBeGreaterThan(0);
+    expect(thrownOnce).toBe(true);
+  }, 60_000);
+});

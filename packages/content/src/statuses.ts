@@ -46,7 +46,9 @@ export type StatusId =
   // ...and one that comes with a magazine (ProjectileAbility.magazine) instead of an ability kind
   | "reload"
   // control, again: a bubble closed on the unit (the `ride` command's `bubble`)
-  | "bubble";
+  | "bubble"
+  // a debuff that is a trap for its bearer's own press: the next ability it starts is lost (Wick's Jinx)
+  | "jinx";
 
 /**
  * - control: crowd control. Ignored by an unstoppable unit (status `unstoppable`, a brace, an unstoppable channel).
@@ -257,6 +259,13 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * a hold that hitting the victim ends early (packages/sim/src/combat.ts hurt). Not for companions.
    */
   bubble: { category: "control", stacking: "longest", amount: "absorb", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, mote: "body", label: "bubble", color: "#aeeaff", rank: 4 },
+  /**
+   * The next ability its bearer starts while it lasts (any button but the basic attack) does not happen: the button
+   * goes on the spec's `fizzle.cooldown` instead, the bearer is silenced for `fizzle.silence`, and the jinx is spent
+   * (packages/sim/src/abilities.ts tryCast). A wind-up already running is not touched; pressing nothing, it runs out
+   * and nothing happens. It blocks nothing by itself: the trap is the bearer's own press. Champions only.
+   */
+  jinx: { category: "debuff", stacking: "replace", blocks: {}, mote: "head", label: "jinx", color: "#9dff00", rank: 3 },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */
@@ -274,4 +283,12 @@ export interface StatusSpec {
   amount?: number;
   /** Wears off linearly from `amount` to nothing over the duration (slow, haste, guard). */
   fading?: boolean;
+  /**
+   * A `doom` only: when it goes off (its time runs out, or it is snuffed: OnHit.snuffsDoom) its bearer is also thrown
+   * `distance` meters straight away from where the champion that put it on stands at that moment, a slam as any shove.
+   * Not if that champion is dead or cannot use abilities then (stunned, asleep, in fear, silenced): the damage only.
+   */
+  throws?: { distance: number; duration: number };
+  /** A `jinx` only: what the ability it fizzles costs its bearer: that button's cooldown, and a silence, in seconds. */
+  fizzle?: { cooldown: number; silence: number };
 }

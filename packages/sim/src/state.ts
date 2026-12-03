@@ -116,6 +116,11 @@ export interface StatusState {
   slot: AbilitySlot | null;
   /** Seconds to the next tick, for a status that acts on a clock (burn, regen). */
   tick: number;
+  /** A doom that throws its bearer when it goes off (StatusSpec.throws), and how many times it has been fed (OnHit.feedsDoom). */
+  throws?: { distance: number; duration: number };
+  fed?: number;
+  /** A jinx: what the ability it fizzles costs its bearer (StatusSpec.fizzle). */
+  fizzle?: { cooldown: number; silence: number };
 }
 
 /** Statuses a unit is under, by id; one of each at most. Read and change them only through status.ts. */
@@ -278,6 +283,8 @@ export interface ChampionUnit extends UnitBase {
   mouth: Mouth | null;
   /** Holding its mouth open (MawAbility): the slot it came from and the seconds left. An action, like a brace. */
   maw: { slot: AbilitySlot; time: number } | null;
+  /** Melted into a puddle (MeltAbility): the seconds left before it rises. It crawls, slips past champions and can do nothing else. */
+  melt: { slot: AbilitySlot; time: number } | null;
 }
 
 /**
@@ -298,6 +305,12 @@ export function magazineOf(champion: string): MagazineSpec | undefined {
   return a?.kind === "projectile" ? a.magazine : undefined;
 }
 
+/** The ability of a champion's kit that raises an effigy (EffigyAbility), if it has one. */
+export function effigyAbilityOf(champion: string): Extract<Ability, { kind: "effigy" }> | undefined {
+  for (const a of Object.values(getChampion(champion).abilities)) if (a?.kind === "effigy") return a;
+  return undefined;
+}
+
 /** The ability in play in a slot: the version that was started there last (ChampionUnit.ex). */
 export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefined => kitAbility(u, slot, u.ex.includes(slot));
 
@@ -312,7 +325,11 @@ export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefin
  * has left.
  */
 /** `ride`: a rider (the `ride` command) on its host, `inside` it; `modeTime` the seconds it has left there. On its way (`go`), `target` is the host. */
-export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double";
+/**
+ * `circle`: a circle drawn on the floor round (`tx`, `tz`) (the `circle` command), `modeTime` the seconds it has left:
+ * closing first, then standing; `ringed` the enemy champions inside it when it last looked.
+ */
+export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "circle";
 
 /**
  * A companion is on the field only while it carries out a command. `dead` means "not on the field": not summoned
@@ -365,7 +382,19 @@ export interface CompanionUnit extends UnitBase {
    * 0: it does not shoot (a `switch`'s still image; any other companion).
    */
   echo: number;
+  /** A circle (the `circle` command): the ids of the enemy champions that were inside it at the last tick. */
+  ringed: number[];
 }
+
+/**
+ * The `def` of an effigy (EffigyAbility, ADR 0030): a unit of the companion kind that is not its owner's companion.
+ * A champion whose kit raises one owns such a unit beside its companion, off the field (`dead`) until it is raised.
+ * While it stands it is `cover` (solid, something to be slammed into), `modeTime` the seconds it has left and `target`
+ * the champion it stands for. Nothing moves it, and what a hit on it does depends on whose side struck (combat.ts).
+ */
+export const EFFIGY = "effigy";
+
+export const isEffigy = (u: Unit): boolean => u.kind === "companion" && u.def === EFFIGY;
 
 export type Unit = ChampionUnit | CompanionUnit;
 
@@ -638,6 +667,9 @@ export interface BotState {
   doubleKey: string;
   /** The ring place a bot's hall of mirrors is aimed at while it winds up (MirrorsAbility). */
   mirrorPlace: number;
+  /** Jinxed: the bot has noticed it, and whether it holds its abilities until the jinx is off (rolled once a jinx). */
+  jinxSeen: boolean;
+  jinxHold: boolean;
 }
 
 export interface MatchState {
@@ -698,6 +730,8 @@ export const newBotState = (): BotState => ({
   doublePick: -1,
   doubleKey: "",
   mirrorPlace: 0,
+  jinxSeen: false,
+  jinxHold: false,
 });
 
 const zeroCooldowns = (): Record<AbilitySlot, number> =>
@@ -763,6 +797,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     deadTime: 0,
     mouth: null,
     maw: null,
+    melt: null,
   } satisfies Partial<ChampionUnit>);
 }
 
@@ -811,6 +846,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     sent: false,
     chargeHold: null,
     echo: 0,
+    ringed: [],
   } satisfies Partial<CompanionUnit>);
 }
 
@@ -884,6 +920,13 @@ export function createMatch(config: MatchConfig): MatchState {
       resetCompanion(spare, owner, true);
       units.push(spare);
     }
+  }
+  // A champion whose kit raises an effigy owns a unit for it too, off the field until it is raised (ADR 0030).
+  for (const owner of champs) {
+    if (!effigyAbilityOf(owner.champion)) continue;
+    const c = { id: nextId(), kind: "companion", team: owner.team, def: EFFIGY, owner: owner.id } as CompanionUnit;
+    resetCompanion(c, owner, true);
+    units.push(c);
   }
   // The lab stands only where it fits: on a narrower arena the range opens on the arena itself.
   const lab = config.mode === "training" && !!config.lab && labFits(arenas[config.arena ?? "classic"].shape ?? { kind: "circle", radius: arena.radius });
@@ -1042,6 +1085,10 @@ export const doublesOf = (state: MatchState, owner: ChampionUnit): CompanionUnit
 
 /** A champion, or what passes for one: a double. What hunts champions by itself (a hound, a mine) is fooled by it. */
 export const seemsChampion = (state: MatchState, u: Unit): boolean => u.kind === "champion" || isDouble(state, u);
+
+/** The unit a champion's effigy is (on the field or not), if its kit raises one. */
+export const effigyOf = (state: MatchState, owner: ChampionUnit): CompanionUnit | undefined =>
+  state.units.find((u): u is CompanionUnit => u.kind === "companion" && u.def === EFFIGY && u.owner === owner.id);
 
 /** Living enemy champions and companions of `team` that are on the field (not inside another unit). */
 export const enemiesOf = (state: MatchState, team: Team): Unit[] => state.units.filter((u) => u.team !== team && onField(u));

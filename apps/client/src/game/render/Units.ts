@@ -2,9 +2,9 @@
 // Views read sim state and animate; they never write to it.
 
 import * as THREE from "three";
-import { STATUSES, getChampion, lanternMoth, moon, type Ability, type Champion } from "@smash/content";
+import { STATUSES, getChampion, lanternMoth, moon, snuffer, type Ability, type Champion } from "@smash/content";
 import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
-import { ALLY, FOE, G, TAU, basic, rand, rgb, type RGB } from "./gfx.ts";
+import { ALLY, FOE, G, TAU, basic, rand, rgb, share, type RGB } from "./gfx.ts";
 import { emitStatusMotes } from "./statusMotes.ts";
 import { abilityClip, characterModel, modelAnim, modelSwingAxis, type ModelAnim } from "./characters.ts";
 import { Animator } from "./animator.ts";
@@ -91,6 +91,14 @@ const DUST_A = rgb("#cbb89a");
 const DUST_B = rgb("#5a4a35");
 const MARK_A = rgb("#f1ecff");
 const MARK_B = rgb("#8f73ff");
+/** A doom's candle over the head: where it stands, how tall it is when new and when burnt down, its flame and what a feed adds to it. */
+const CANDLE = { y: 2.72, tall: 0.5, stub: 0.1, flame: 0.09, fed: 0.035 };
+/** A candle of unit height standing on its base (scaled to what is left of it). */
+const CANDLE_GEO = share(new THREE.CylinderGeometry(0.085, 0.1, 1, 8).translate(0, 0.5, 0));
+/** How fast a champion sinks into a puddle and rises out of it (MeltAbility), and how flat and wide the puddle is. */
+const MELT_RATE = 16;
+const MELT_FLAT = 0.9;
+const MELT_SPREAD = 0.55;
 
 type Mats = THREE.MeshToonMaterial[];
 
@@ -672,6 +680,48 @@ function buildGulp(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, legs, jaw, cheeks, focus: new THREE.Vector3(0, 0.2, 0.42), swingAxis: "x" };
 }
 
+function buildWick(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  // Neither of her two concepts is picked yet (art-source/characters/wick/): the placeholder is what they share. A
+  // body of cream wax in a wine-red robe, a wide wine hat with wax run down its brim and a candle burning on its
+  // crown, a pewter snuffer in her hand. From above the hat and its flame are the silhouette.
+  const wax = M(0xf3e3b3);
+  const wine = M(0x7a1f33);
+  const dusk = M(0x561424);
+  const pewter = M(0x7d7f86);
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  // The robe to the floor, a belt, the bodice, shoulders and a head of wax.
+  add(new THREE.CylinderGeometry(0.2, 0.46, 1.05, 14), wine, 0, 0.55, 0);
+  add(new THREE.TorusGeometry(0.24, 0.04, 6, 16), pewter, 0, 1.04, 0).rotation.x = Math.PI / 2;
+  add(G.sphere, wine, 0, 1.26, 0, [0.27, 0.3, 0.21]);
+  add(G.sphere, wax, 0, 1.5, 0, [0.35, 0.1, 0.2]);
+  add(G.sphere, wax, 0, 1.72, 0.03, [0.2, 0.22, 0.2]);
+  // The hat: a wide brim, a slumped crown, wax hanging from the brim's edge.
+  add(new THREE.CylinderGeometry(0.62, 0.66, 0.05, 20), wine, 0, 1.9, 0);
+  add(new THREE.CylinderGeometry(0.12, 0.28, 0.46, 12), dusk, 0, 2.14, -0.03).rotation.x = -0.14;
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * TAU + 0.2;
+    add(G.sphere, wax, Math.sin(a) * 0.62, 1.85 - (i % 3) * 0.025, Math.cos(a) * 0.62, [0.05, 0.07 + (i % 3) * 0.025, 0.05]);
+  }
+  // The candle on the crown, and its flame (the gem: it breathes, and sheds motes).
+  add(new THREE.CylinderGeometry(0.07, 0.1, 0.18, 8), wax, 0, 2.42, -0.07);
+  const gem = new THREE.Mesh(G.sphere, basic(0xffc061));
+  gem.scale.setScalar(0.15);
+  gem.position.set(0, 2.6, -0.07);
+  body.add(gem);
+  // Her left hand holds a little wax doll; the right arm swings the snuffer.
+  limb(body, wax, V(-0.34, 1.42, 0.04), V(-0.36, 1.12, 0.32), 0.05, 0.04);
+  add(G.sphere, wax, -0.36, 1.2, 0.4, [0.06, 0.1, 0.05]);
+  add(G.sphere, wax, -0.36, 1.33, 0.4, [0.045, 0.045, 0.045]);
+  const arm = new THREE.Group();
+  arm.position.set(0.36, 1.4, 0.06);
+  body.add(arm);
+  limb(arm, wax, V(0, 0, 0), V(0.04, -0.2, 0.34), 0.05, 0.04);
+  limb(arm, pewter, V(0.04, -0.3, 0.34), V(0.04, 0.42, 0.42), 0.018, 0.018);
+  add(G.cone, pewter, 0.04, 0.5, 0.5, [0.09, 0.16, 0.09], arm);
+  return { arm, gem, focus: new THREE.Vector3(0.04, 0.5, 0.5), swingAxis: "x" };
+}
+
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   const wood = M(0x7a5232);
@@ -804,7 +854,7 @@ function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
   return quills;
 }
 
-const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, dummy: buildDummy, gulp: buildGulp };
+const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, dummy: buildDummy, gulp: buildGulp, wick: buildWick };
 
 /**
  * How a veiled champion is drawn for this viewer: `ghost` for its own side (see-through), `shimmer` for an enemy
@@ -865,6 +915,14 @@ export class ChampionView {
   private readonly tmp = new THREE.Vector3();
   /** Smoothed height of a floating champion. */
   private lift = 0;
+  /** How far the body has sunk into a puddle (MeltAbility): 0 standing, 1 flat on the floor; smoothed. */
+  private sunk = 0;
+  /** How much a full mouth has swollen the body (a Big Gulp), eased: 1 when it is not. */
+  private swollen = 1;
+  /** A doom burning down over the head: a candle that shortens as the time runs out, its flame bigger for every feed. */
+  private readonly candle = new THREE.Group();
+  private readonly candleWax = new THREE.Mesh(CANDLE_GEO, basic(0xf3e3b3));
+  private readonly candleFlame = new THREE.Mesh(G.sphere, basic(0xffb347));
   private ragdoll: DeadBody | null = null;
   /** The ragdoll was started without the death's own blow (it came late): the blow may still take it over. */
   private provisional = false;
@@ -884,6 +942,10 @@ export class ChampionView {
     this.body.rotation.order = "YXZ";
     this.body.scale.setScalar(BODY_SCALE);
     this.root.add(this.body);
+    this.candle.add(this.candleWax, this.candleFlame);
+    this.candle.position.y = CANDLE.y;
+    this.candle.visible = false;
+    this.root.add(this.candle);
     this.rig = buildFromModel(u.champion, this.body, this.mats) ?? (RIGS[u.champion] ?? buildDummy)(this.body, this.mats);
     this.shieldZ = this.rig.shield?.position.z ?? 0;
     this.animator = this.rig.anim ? new Animator(this.rig.anim.root, this.rig.anim.clips, this.rig.anim.setup.gait) : null;
@@ -1241,7 +1303,7 @@ export class ChampionView {
         const puffed = CHEEK_SIZE * (full && full !== "gulp" ? CHEEK_PUFF : 1);
         for (const cheek of rig.cheeks ?? []) cheek.scale.setScalar(cheek.scale.x + (puffed - cheek.scale.x) * Math.min(1, dt * 14));
         const swell = full === "gulp" ? u.radius / this.champion.stats.radius : 1;
-        body.scale.setScalar(body.scale.x + (BODY_SCALE * swell - body.scale.x) * Math.min(1, dt * 12));
+        this.swollen += (swell - this.swollen) * Math.min(1, dt * 12);
       }
       if (rig.legs) {
         // Legs stride in turn (alternate phases); a scurry is a fast sideways patter.
@@ -1253,8 +1315,27 @@ export class ChampionView {
     }
 
     // (A fake-out is a stance only its own side is shown: the view of an enemy is given a unit without it, GameView.)
+    // Melted into a puddle: the body sinks flat and spreads on the floor, and stands up again when it rises.
+    this.sunk += ((u.melt && !u.dead ? 1 : 0) - this.sunk) * Math.min(1, dt * MELT_RATE);
+    // One place sets the body's scale: swollen by a full mouth (above), flattened by the melt.
+    const size = BODY_SCALE * this.swollen;
+    const wide = size * (1 + MELT_SPREAD * this.sunk);
+    body.scale.set(wide, size * (1 - MELT_FLAT * this.sunk), wide);
+    // A doom is a candle over the head for all to see: it burns down with the doom's time, and what it was fed shows in its flame.
+    const doom = u.dead ? undefined : statusOf(u, "doom");
+    this.candle.visible = !!doom;
+    if (doom) {
+      const left = doom.total > 0 ? Math.max(0, Math.min(1, doom.time / doom.total)) : 0;
+      const tall = CANDLE.stub + (CANDLE.tall - CANDLE.stub) * left;
+      const flame = CANDLE.flame + CANDLE.fed * (doom.fed ?? 0);
+      this.candleWax.scale.y = tall;
+      this.candleFlame.scale.set(flame, flame * 1.5, flame);
+      this.candleFlame.position.y = tall + flame * 1.2;
+    }
+
     const countering = hasStatus(u, "counter") || !!u.fakeOut;
-    const invulnerable = !!u.brace || hasStatus(u, "invulnerable");
+    // (A puddle has no bubble round it: its tag says IMMUNE, and there is nothing standing to guard.)
+    const invulnerable = (!!u.brace || hasStatus(u, "invulnerable")) && !u.melt;
     // A shield its own code effect draws (Flame Shield's shell of heat) gets no bubble on top.
     const shielded = statusStrength(u, "shield") > 0 && !this.shieldDrawn;
     // A bubble closed on it (status `bubble`) is drawn as one, in that status's colour.
@@ -1386,6 +1467,10 @@ export class CompanionView {
   private readonly wings: THREE.Object3D[] = [];
   /** The Wisp's body, drawn by its code effect. */
   private wisp?: WispBody;
+  /** A circle drawn on the floor (the Snuffer's): its line, its faint floor, and the ring that closes in on it while it closes. */
+  private circle?: { line: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; floor: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; closing: THREE.Mesh };
+  /** An effigy's thread along the floor to the champion it stands for (tether). */
+  private thread?: THREE.Mesh;
 
   /** `kind` is the companion's id in content: it picks the model. */
   constructor(
@@ -1439,6 +1524,58 @@ export class CompanionView {
       body.add(this.halo);
       body.position.y = 1.8;
       this.addLightDisc();
+    } else if (kind === "snuffer") {
+      // A candle snuffer on moth wings: a pewter bell hanging mouth down from a short handle with a ring, two small
+      // pale wings, an ember inside the bell. The circle it draws is on the floor under it (update).
+      const { M, add } = builder(body, this.mats);
+      const pewter = M(0x7d7f86);
+      const wax = M(0xf3e3b3);
+      add(G.cone, pewter, 0, 0, 0, [0.2, 0.3, 0.2]);
+      add(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 6), pewter, 0, 0.28, 0);
+      add(new THREE.TorusGeometry(0.06, 0.018, 6, 10), pewter, 0, 0.46, 0);
+      for (const sx of [-1, 1]) {
+        const wing = new THREE.Group();
+        wing.position.set(sx * 0.12, 0.12, -0.02);
+        body.add(wing);
+        add(G.sphere, wax, sx * 0.2, 0, 0, [0.22, 0.03, 0.14], wing);
+        this.wings.push(wing);
+      }
+      this.halo = new THREE.Mesh(G.sphere, basic(0xffb347, 0.9));
+      this.halo.scale.setScalar(0.07);
+      this.halo.position.y = -0.14;
+      body.add(this.halo);
+      body.position.y = 1.8;
+      const cmd = snuffer.command;
+      const reach = cmd.kind === "circle" ? cmd.radius : 3;
+      const line = new THREE.Mesh(G.ring, basic(0xf3e3b3, 0.9, true));
+      line.scale.setScalar(reach);
+      const floor = new THREE.Mesh(G.circle, basic(0xf3e3b3, 0.08, true));
+      floor.scale.setScalar(reach);
+      const closing = new THREE.Mesh(G.ring, basic(0xffffff, 0.7, true));
+      for (const m of [line, floor, closing]) m.visible = false;
+      root.add(floor, line, closing);
+      this.circle = { line, floor, closing };
+    } else if (kind === "effigy") {
+      // A wax doll the height of a champion's chest: a lump of a body, a round head with two dark eyes, stubs of arms
+      // and legs, a long pin through it, standing in its own little puddle. Its thread runs along the floor (tether).
+      const { M, add } = builder(body, this.mats);
+      const wax = M(0xf3e3b3);
+      const dark = M(0x5b4a3a);
+      const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+      add(new THREE.CylinderGeometry(0.5, 0.56, 0.05, 14), wax, 0, 0.025, 0);
+      add(G.sphere, wax, 0, 0.66, 0, [0.3, 0.42, 0.24]);
+      add(G.sphere, wax, 0, 1.24, 0, [0.24, 0.24, 0.22]);
+      for (const sx of [-1, 1]) {
+        limb(body, wax, V(sx * 0.24, 0.9, 0), V(sx * 0.52, 0.74, 0.05), 0.09, 0.07);
+        limb(body, wax, V(sx * 0.13, 0.36, 0), V(sx * 0.19, 0.04, 0.02), 0.11, 0.09);
+        add(G.sphere, dark, sx * 0.09, 1.28, 0.2, [0.035, 0.035, 0.02]);
+      }
+      limb(body, dark, V(0.06, 0.74, 0.2), V(0.34, 1.0, 0.52), 0.015, 0.015);
+      add(G.sphere, dark, 0.36, 1.02, 0.54, [0.05, 0.05, 0.05]);
+      this.thread = new THREE.Mesh(G.line, basic(0xf3e3b3, 0.5, true));
+      this.thread.position.y = 0.06;
+      this.thread.visible = false;
+      root.add(this.thread);
     } else if (kind === "moon" && codeOn(moon.vfx?.code, "kit")) {
       // Its body, halo and motes are drawn by its champion's module (vfx/lune/Moon.ts): only its height here.
       body.position.y = 1.8;
@@ -1661,6 +1798,20 @@ export class CompanionView {
     this.animator?.play(this.kind === "owl" ? "attack" : heavy ? "pounce" : "bite", false);
   }
 
+  /**
+   * An effigy's thread: drawn along the floor from where it stands to `to`, the champion it stands for; none when
+   * `to` is null (the viewer does not see that champion).
+   */
+  tether(to: { x: number; z: number } | null): void {
+    if (!this.thread) return;
+    this.thread.visible = !!to;
+    if (!to) return;
+    const dx = to.x - this.root.position.x;
+    const dz = to.z - this.root.position.z;
+    this.thread.rotation.y = Math.atan2(dx, dz);
+    this.thread.scale.set(0.09, 1, Math.max(0.01, Math.hypot(dx, dz)));
+  }
+
   /** The Lantern Moth's reach, drawn on the ground while it hangs its light. */
   private addLightDisc(): void {
     const cmd = lanternMoth.command;
@@ -1738,6 +1889,43 @@ export class CompanionView {
         this.particles.emit(pose.x + rand(-0.3, 0.3), this.body.position.y - 0.3, pose.z + rand(-0.3, 0.3), { spd: 0.4, vy: -0.6, col: rgb("#f2f7b8"), col2: rgb("#5a6120"), life: 0.7, size: 0.18, jit: 0.2 });
       }
       if (!this.animator && (this.flashT > 0 || this.flashOn)) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
+    if (this.kind === "snuffer") {
+      // Hovering on quick wingbeats over its circle. The circle is on the floor round the point it was sent to: drawn
+      // faint while it closes, with a ring closing in on its line (touching it: closed), then a full line that stands.
+      this.body.position.y = 1.8 + Math.sin(time * 4 + this.seed) * 0.08;
+      this.wings.forEach((w, i) => (w.rotation.z = (i === 0 ? 1 : -1) * Math.sin(time * 26) * 0.5));
+      const cmd = snuffer.command;
+      if (this.circle && cmd.kind === "circle") {
+        const { line, floor, closing } = this.circle;
+        const drawn = c.mode === "circle";
+        const open = Math.max(0, Math.min(1, (c.modeTime - cmd.duration) / cmd.closeTime));
+        line.visible = floor.visible = drawn;
+        closing.visible = drawn && open > 0;
+        const ox = c.tx - pose.x;
+        const oz = c.tz - pose.z;
+        floor.position.set(ox, 0.04, oz);
+        line.position.set(ox, 0.05, oz);
+        closing.position.set(ox, 0.055, oz);
+        line.material.opacity = open > 0 ? 0.2 + 0.4 * (1 - open) : 0.95;
+        floor.material.opacity = open > 0 ? 0.04 : 0.05 + 0.09 * Math.min(1, c.modeTime / cmd.duration);
+        closing.scale.setScalar(cmd.radius * (1 + 0.35 * open));
+      }
+      if (this.flashT > 0 || this.flashOn) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
+    if (this.kind === "effigy") {
+      // It only stands there. A hit on it flashes it, whoever struck.
+      if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
         this.flashOn = this.flashT > 0;

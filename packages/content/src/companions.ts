@@ -310,3 +310,33 @@ export const tadpole: CompanionDef = {
   command: { kind: "ride", maxRange: 10, duration: 5, bubble: { duration: 1.8, maxShield: 20 } },
   color: "#aeeaff",
 };
+
+/**
+ * Wick's Snuffer: a candle snuffer on moth wings. It flies where it is sent and draws a circle of wax on the floor
+ * under itself; once the circle has closed, the first enemy champion to cross its line is stunned, and the circle
+ * breaks. It blocks nothing and has no blow of its own: what it does is make standing still, or leaving, a decision.
+ * Her Hex Candle shot at it is stamped on everyone the circle holds, and she rises from her Melt beside it.
+ */
+export const snuffer: CompanionDef = {
+  id: "snuffer",
+  name: "Snuffer",
+  hp: 30,
+  radius: 0.4,
+  moveSpeed: 7,
+  // Flown to its point: there before a walk of the same length is half done.
+  commandSpeed: 14,
+  flying: true,
+  follow: { angleDeg: 150, distance: 1.5 },
+  attack: { kind: "none" },
+  command: {
+    kind: "circle",
+    maxRange: 10,
+    radius: 2.8,
+    // Drawn filling: whoever walks out while it closes is free (a champion walks further than its radius in that time).
+    closeTime: 0.6,
+    duration: 3,
+    // A touch that holds: the stun is earned by the enemy's own step over the line.
+    onCross: { damage: 0, status: [{ id: "stun", duration: 0.8 }] },
+  },
+  color: "#f3e3b3",
+};

@@ -66,6 +66,16 @@ export interface OnHit {
   barbs?: number;
   /** Stacks of `light` left on the target (status `light`, up to `maxStacks`, each hit refreshing them to `duration`). */
   light?: { maxStacks: number; duration: number };
+  /**
+   * Feeds a `doom` the same champion put on the target: its damage grows by `damage`, at most `times` times a doom
+   * (a candle that is fed burns down to a bigger burst). Nothing on a target without one.
+   */
+  feedsDoom?: { damage: number; times: number };
+  /**
+   * Snuffs a `doom` the same champion put on the target: it goes off at once, as if its time had run out (its damage,
+   * and its throw if it has one), instead of when it burns down.
+   */
+  snuffsDoom?: boolean;
 }
 
 /** How a projectile looks; the client turns this into meshes and particles. */
@@ -228,7 +238,12 @@ export type CompanionInteraction =
    * A companion standing as cover with a `spill` (the roll command's) is broken by the shot: it leaves the field
    * without the penalty of a death, and spills its zone where it stood. The shot flies on.
    */
-  | { kind: "spill" };
+  | { kind: "spill" }
+  /**
+   * A companion that has drawn its circle (the `circle` command) stamps the shot on every enemy champion standing
+   * inside it: each takes the shot's onHit, as if hit by it. The shot ends there.
+   */
+  | { kind: "stamp" };
 
 /**
  * A drum: the ability fires `rounds` times, then its champion reloads for `reload` seconds (status `reload`: no basic
@@ -677,6 +692,39 @@ export interface MirrorsAbility extends AbilityCommon {
   switchCooldown: number;
 }
 
+/**
+ * Sinks into a puddle for `duration`: invulnerable (status `invulnerable`, on for that long), crawling at
+ * `moveMultiplier`, slipping past champions, and able to do nothing else. Then it rises: enemies within `radius` take
+ * `onRise` (a touch when it deals no damage). `companionRise`: if the caster's own companion is on the field within
+ * this many meters at that moment, the caster rises where the companion is instead of where it crawled to.
+ */
+export interface MeltAbility extends AbilityCommon {
+  kind: "melt";
+  duration: number;
+  moveMultiplier: number;
+  radius: number;
+  onRise: OnHit;
+  companionRise?: number;
+}
+
+/**
+ * Names the enemy champion nearest the aim point among those the caster's side sees within `range`, and raises an
+ * effigy of it `distance` meters in front of the caster: a solid body of `radius` with `hp` health that nothing moves,
+ * standing for `duration`. What the caster's side does to the effigy is done to the victim where it stands: `share`
+ * of the damage, every status, every shove and pull as the same displacement. The victim's side breaks the effigy by
+ * hitting it, and the victim feels nothing of that. It ends with its time or its health, and when the victim or the
+ * caster dies. With nobody to name it does not start (ADR 0030).
+ */
+export interface EffigyAbility extends AbilityCommon {
+  kind: "effigy";
+  range: number;
+  distance: number;
+  duration: number;
+  hp: number;
+  radius: number;
+  share: number;
+}
+
 /** Summons the champion's companion and sends it to the aim point. What it does there is in CompanionDef.command. */
 export interface CompanionCommandAbility extends AbilityCommon {
   kind: "companionCommand";
@@ -784,7 +832,9 @@ export type Ability =
   | MirrorsAbility
   | MawAbility
   | GulpAbility
-  | SpitAbility;
+  | SpitAbility
+  | MeltAbility
+  | EffigyAbility;
 
 export type AbilityKind = Ability["kind"];
 
@@ -907,7 +957,15 @@ export type CompanionCommand =
    * for `bubble.duration`, with a shield of the health it had left, at most `bubble.maxShield`, and is spent (it
    * leaves the field without the penalty of a death). Spat at an ally, it rides that ally for the time it had left.
    */
-  | { kind: "ride"; maxRange: number; duration: number; bubble: { duration: number; maxShield: number } };
+  | { kind: "ride"; maxRange: number; duration: number; bubble: { duration: number; maxShield: number } }
+  /**
+   * Flies to the point and draws a circle of `radius` on the floor under it: `closeTime` seconds to close (drawn
+   * filling: whoever walks out meanwhile is free), then it stands for `duration`. The first enemy champion that crosses
+   * its line on the ground after that, either way (walking, dashing, thrown; not leaping, flying or blinking over it),
+   * takes `onCross`, and the circle breaks: the companion leaves. It blocks nothing and hides nothing. Its owner's
+   * shot with `throughCompanion: stamp` that hits the companion lands on every enemy champion inside the circle.
+   */
+  | { kind: "circle"; maxRange: number; radius: number; closeTime: number; duration: number; onCross: OnHit };
 
 export interface CompanionDef {
   id: string;

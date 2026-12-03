@@ -21,6 +21,9 @@ export type TargetKind = "champion" | "companion" | "orb";
  */
 export type DenyReason = "cooldown" | "energy" | "blocked" | "reload" | "busy";
 
+/** What a mouth can hold (MouthContent in state.ts). Declared before the event union so that the union stays the last thing in the file. */
+export type MouthKind = "shots" | "crate" | "ally" | "companion" | "gulp";
+
 export type SimEvent =
   | { t: "phase"; phase: Phase; round: number }
   | { t: "countdown"; n: number }
@@ -118,7 +121,7 @@ export type SimEvent =
   | { t: "companionWell"; unit: number; x: number; z: number; radius: number; duration: number }
   | { t: "companionCommand"; unit: number; x: number; z: number }
   | { t: "companionAttack"; unit: number; target: number; heavy: boolean; x: number; z: number }
-  | { t: "companionInteract"; kind: "split" | "pullCaster" | "nudge" | "detonate" | "spill"; unit: number; x: number; z: number }
+  | { t: "companionInteract"; kind: "split" | "pullCaster" | "nudge" | "detonate" | "spill" | "stamp"; unit: number; x: number; z: number }
   /** A firewall goes up (FirewallAbility): its middle, the unit vector along it and its half length. */
   | { t: "firewallSpawn"; id: number; x: number; z: number; ux: number; uz: number; halfLength: number; abilityId: string }
   /** A shot crossed its owner's firewall and is kindled (ProjectileSpec.kindled). */
@@ -220,9 +223,29 @@ export type SimEvent =
   /** An open maw (MawAbility) swallowed a blow that was not a shot: negated, and `attacker` punished. */
   | { t: "mawBlock"; unit: number; attacker: number }
   /** A rider (the `ride` command) settled on `host`. */
-  | { t: "companionRide"; unit: number; host: number; x: number; z: number };
-
-/** What a mouth can hold (MouthContent in state.ts). */
-export type MouthKind = "shots" | "crate" | "ally" | "companion" | "gulp";
+  | { t: "companionRide"; unit: number; host: number; x: number; z: number }
+  // ---------- Wick's hexes ----------
+  /** A jinxed champion started an ability and lost it (status `jinx`): the button is on the jinx's cooldown instead. */
+  | { t: "fizzle"; unit: number; slot: AbilitySlot; abilityId: string }
+  /** A doom on `unit` was fed by the champion that put it on (OnHit.feedsDoom): fed `fed` times, it will deal `amount`. */
+  | { t: "doomFed"; unit: number; source: number; fed: number; amount: number }
+  /**
+   * A doom went off on `unit` at (x, z): its time ran out, or it was `snuffed` early (OnHit.snuffsDoom). `thrown`: its
+   * bearer was thrown as well, away from (fromX, fromZ), where the champion that put it on stood.
+   */
+  | { t: "doomBurst"; unit: number; source: number; x: number; z: number; snuffed: boolean; thrown: boolean; fromX: number; fromZ: number }
+  /** A champion sank into a puddle (MeltAbility) for `duration`. */
+  | { t: "melt"; unit: number; x: number; z: number; duration: number; abilityId: string }
+  /** A melted champion rose at (x, z), touching what stood within `radius`; `atCompanion`: beside its companion, not where it sank to. */
+  | { t: "rise"; unit: number; x: number; z: number; radius: number; atCompanion: boolean; abilityId: string }
+  /** A companion began to draw its circle round (x, z) (the `circle` command): closed after `closeTime`, it stands `duration`. */
+  | { t: "companionCircle"; unit: number; x: number; z: number; radius: number; closeTime: number; duration: number }
+  /** A circle was crossed by `target` and broke. */
+  | { t: "circleBreak"; unit: number; target: number; x: number; z: number }
+  /**
+   * An effigy (EffigyAbility): it rose at (x, z) standing for `victim`; it was broken by the victim's side; or it ended
+   * (its time, the victim's death or its owner's).
+   */
+  | { t: "effigy"; unit: number; victim: number; x: number; z: number; phase: "rise" | "break" | "end" };
 
 export type SimEventType = SimEvent["t"];

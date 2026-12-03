@@ -113,9 +113,27 @@ export const ABILITY_ICONS: Record<string, string> = {
   biggulp: '<path d="M3 9c0 7 4 11 9 11s9-4 9-11z"/><path d="M3 9c3-3 15-3 18 0"/><circle cx="9" cy="13" r="1.6"/><circle cx="15" cy="13" r="1.6"/>',
   // Out of the mouth and away.
   spitout: '<path d="M10 4a8 8 0 1 0 0 16"/><path d="M9 12h12M17 8l4 4-4 4"/>',
+  // Wick
+  // A drop of wax, a glint in it.
+  drip: '<path d="M12 3c3 5 6 8 6 12a6 6 0 0 1-12 0c0-4 3-7 6-12z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/>',
+  // A candle: its flame, and a run of wax down its side.
+  hexCandle: '<path d="M12 2c2 2.5 2.5 4.5 0 6.5-2.5-2-2-4 0-6.5z"/><path d="M8 11h8v10H8z"/><path d="M12 8.5V11M8 14c1.5 1.5 2.5 1.5 3 0"/>',
+  // Wisps drifting off.
+  smoke: '<path d="M4 18c3-2 3-5 6-5s3 3 6 1 3-6 5-8"/><path d="M3 12c2-2 4-2 6-1M13 20c2 0 4-1 6-3"/>',
+  // A puddle, and what is left of her sinking into it.
+  melt: '<ellipse cx="12" cy="17" rx="9" ry="3.5"/><path d="M8 16c0-4 2-7 4-7s4 3 4 7"/><path d="M12 4v2M7 6l1 1.5M17 6l-1 1.5"/>',
+  // A button struck through.
+  jinx: '<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/><path d="M12 7.5v2M12 14.5v2M7.5 12h2M14.5 12h2"/>',
+  // A candle snuffer: the bell on its hooked handle.
+  snuffer: '<path d="M3 21l8-8"/><path d="M11 13c0-5 2-8 5-9 3 1 5 4 5 9z"/><path d="M11 13h10"/>',
+  // A doll with a pin in it.
+  effigy: '<circle cx="11" cy="6" r="3"/><path d="M11 9v7M5 12h12M11 16l-4 5M11 16l4 5"/><path d="M14 10l6-6"/><circle cx="20.5" cy="3.5" r=".8"/>',
 };
 
 export const CHAMPION_EMBLEMS: Record<string, string> = {
+  // A candle burning on the crown of a wide hat.
+  wick:
+    '<path d="M24 3c3 4 4 7 0 10-4-3-3-6 0-10z"/><path d="M20 13h8l3 15H17z"/><path d="M4 31c7-5 33-5 40 0-7 4-33 4-40 0z"/><path d="M15 34c0 6 4 10 9 10s9-4 9-10"/><path d="M20 20c1 2 2 2 3 0"/>',
   // A moth spread wide, its wings' eye-spots, the antennae up.
   hush:
     '<path d="M24 14v26"/><path d="M24 18C16 6 4 8 6 20c1 6 8 8 18 4M24 18C32 6 44 8 42 20c-1 6-8 8-18 4"/><path d="M24 26c-6 2-12 6-10 12 3 3 8-2 10-8M24 26c6 2 12 6 10 12-3 3-8-2-10-8"/><circle cx="14" cy="16" r="2.5"/><circle cx="34" cy="16" r="2.5"/><path d="M22 13c-2-4-5-6-8-6M26 13c2-4 5-6 8-6"/>',

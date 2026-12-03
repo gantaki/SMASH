@@ -8,6 +8,7 @@ import { carried, mouthMoveFactor, updateMouth } from "./mouth.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
+import { TICK_DT } from "./tick.ts";
 import { angleDiff } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
@@ -43,6 +44,10 @@ function speedMultiplier(u: ChampionUnit): number {
   }
   m *= stanceAbility(u, "bristle")?.moveMultiplier ?? 1;
   m *= mouthMoveFactor(u);
+  if (u.melt) {
+    const a = abilityOf(u, u.melt.slot);
+    if (a?.kind === "melt") m *= a.moveMultiplier;
+  }
   return m;
 }
 
@@ -295,6 +300,36 @@ function brace(ctx: Ctx, u: ChampionUnit): void {
   ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
 }
 
+/**
+ * Melted (MeltAbility): the time runs down, then she rises: beside her companion if it is out and near enough
+ * (`companionRise`), else where she crawled to; whoever of the other side stands within reach takes the rise's touch.
+ */
+function melt(ctx: Ctx, u: ChampionUnit): void {
+  const m = u.melt!;
+  const a = abilityOf(u, m.slot);
+  m.time -= ctx.dt;
+  if (a?.kind !== "melt") u.melt = null;
+  // (Half a tick of slack: 0.9 s is not a whole number of ticks in floating point.)
+  if (m.time > TICK_DT / 2 || a?.kind !== "melt") return;
+  u.melt = null;
+  if (ctx.state.phase !== "fight") return;
+  const pet = a.companionRise !== undefined ? companionOf(ctx.state, u) : undefined;
+  const atCompanion = !!pet && !pet.dead && Math.hypot(pet.x - u.x, pet.z - u.z) <= a.companionRise!;
+  if (pet && atCompanion) {
+    const p = resolveSolid(ctx.state, pet.x, pet.z, u.radius, { skipUnitId: u.id });
+    ctx.events.push({ t: "blink", unit: u.id, fromX: u.x, fromZ: u.z, toX: p.x, toZ: p.z });
+    u.x = p.x;
+    u.z = p.z;
+    u.mvx = u.mvz = 0;
+  }
+  for (const t of hittables(ctx, u.team)) {
+    const pos = targetPos(ctx, t);
+    if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onRise, u, u.x, u.z, { ground: true });
+  }
+  if (a.onRise.damage > 0) damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onRise.damage);
+  ctx.events.push({ t: "rise", unit: u.id, x: u.x, z: u.z, radius: a.radius, atCompanion, abilityId: a.id });
+}
+
 /** The rest of a volley (ProjectileAbility.burst). A stun or forced movement cuts it short, as it cancels a wind-up. */
 function volley(ctx: Ctx, u: ChampionUnit): void {
   const b = u.burst!;
@@ -389,6 +424,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   }
   if (u.dead) return;
   if (u.brace) brace(ctx, u);
+  if (u.melt) melt(ctx, u);
   retaliate(ctx, u);
   if (u.maw || u.mouth) updateMouth(ctx, u);
   if (u.dead) return;
@@ -491,7 +527,8 @@ export function collide(ctx: Ctx): void {
       const m = a.radius + b.radius;
       // A body thrown over another passes it.
       const over = a.forced?.through === b.id || b.forced?.through === a.id;
-      if (!a.scurry && !b.scurry && !over && d < m && d > 1e-4) {
+      // (A melted champion is a puddle on the floor: it slips past the others as a scurry does.)
+      if (!a.scurry && !b.scurry && !a.melt && !b.melt && !over && d < m && d > 1e-4) {
         // Each gives way by half; a braced champion does not give way at all.
         const fixed = (a.brace ? 1 : 0) + (b.brace ? 1 : 0);
         const ka = a.brace ? 0 : fixed ? 1 : 0.5;
