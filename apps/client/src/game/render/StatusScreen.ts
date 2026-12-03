@@ -1,4 +1,5 @@
-// Lays what a status on the viewer's champion does to the picture (screenLooks.ts) over the canvas: one element with
+// Lays what a status on the viewer's champion (and standing outside sudden death's zone) does to the picture
+// (screenLooks.ts) over the canvas: one element with
 // CSS gradients, between the canvas and the health bars, and a filter on the canvas while a status pales the picture.
 // No shader of its own: nothing compiles in a fight for it, and with no status on it is not drawn at all.
 // It also keeps the comings and goings: a look fades in, fades out when its status is over (still moving), and a
@@ -13,10 +14,13 @@ import {
   SCREEN_LOOKS,
   WAKE_EARLY,
   WAKE_FLASH,
+  NO_ZONE_FRAME,
+  ZONE_LOOK,
   pickScreenStatuses,
   screenFrame,
   type ScreenFrame,
   type ScreenStatus,
+  type ZoneFrame,
 } from "./screenLooks.ts";
 
 interface Shown {
@@ -49,6 +53,8 @@ export class StatusScreen {
   private filter = "";
   private background = "";
   private frame: ScreenFrame = { ...NO_FRAME };
+  /** Sudden death's look (screenLooks.ts, zoneFrame), under the statuses'. */
+  private zone: ZoneFrame = { ...NO_ZONE_FRAME };
 
   constructor(private readonly canvas: HTMLCanvasElement) {
     this.el = document.createElement("div");
@@ -61,6 +67,7 @@ export class StatusScreen {
   clear(): void {
     this.edge = this.blind = null;
     this.flash = 0;
+    this.zone = { ...NO_ZONE_FRAME };
     this.paint(NO_FRAME, null, null);
   }
 
@@ -85,6 +92,11 @@ export class StatusScreen {
   /** The blind's strength (meters it still sees), for the caller to turn into a circle on the screen. */
   get blindMeters(): number | null {
     return this.blind ? this.blind.s.amount : null;
+  }
+
+  /** Sudden death's look for this frame (GameView follows it: followZone, zoneFrame). */
+  setZone(f: ZoneFrame): void {
+    this.zone = f;
   }
 
   draw(circle: BlindCircle | null): void {
@@ -121,13 +133,19 @@ export class StatusScreen {
     }
     if (color && f.vignette > 0.002) layers.push(`radial-gradient(ellipse 72% 72% at 50% 50%, rgba(0,0,0,0) ${(f.inner * 100).toFixed(1)}%, ${rgba(color, f.vignette)} 100%)`);
     if (color && f.edge > 0.002) layers.push(`linear-gradient(to top, ${rgba(color, f.edge)}, rgba(0,0,0,0) ${(f.edgeHeight * 100).toFixed(1)}%)`);
+    // Sudden death's, under the statuses': the red of a tick of damage, then the void's dark edge.
+    const z = this.zone;
+    if (z.kick > 0.002) layers.push(`radial-gradient(ellipse 72% 72% at 50% 50%, rgba(0,0,0,0) ${((ZONE_LOOK.inner + 0.06) * 100).toFixed(1)}%, ${rgba(ZONE_LOOK.kickColor, z.kick)} 100%)`);
+    if (z.vignette > 0.002) layers.push(`radial-gradient(ellipse 72% 72% at 50% 50%, rgba(0,0,0,0) ${(ZONE_LOOK.inner * 100).toFixed(1)}%, ${rgba(ZONE_LOOK.color, z.vignette)} 100%)`);
     const background = layers.join(",");
     if (background !== this.background) {
       this.background = background;
       this.el.style.background = background;
       this.el.hidden = !background;
     }
-    const filter = Math.abs(f.saturate - 1) > 0.005 || Math.abs(f.brightness - 1) > 0.005 ? `saturate(${f.saturate.toFixed(3)}) brightness(${f.brightness.toFixed(3)})` : "";
+    const saturate = f.saturate * z.saturate;
+    const brightness = f.brightness * z.brightness;
+    const filter = Math.abs(saturate - 1) > 0.005 || Math.abs(brightness - 1) > 0.005 ? `saturate(${saturate.toFixed(3)}) brightness(${brightness.toFixed(3)})` : "";
     if (filter !== this.filter) {
       this.filter = filter;
       this.canvas.style.filter = filter;

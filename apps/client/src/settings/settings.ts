@@ -36,7 +36,7 @@ export interface SettingRow<K extends SettingKey = SettingKey> {
 
 export const SETTINGS: readonly SettingRow[] = [
   { key: "bloom", section: "Graphics", label: tKey("Bloom"), hint: tKey("Fire, lanterns and spells glow. Costs a little on a laptop's built-in graphics."), default: false, query: "bloom" },
-  { key: "statusScreen", section: "Graphics", label: tKey("Status on screen"), hint: tKey("A stun, a sleep, a blind and the like on your champion tint the edge of the screen; a stun sways it."), default: true, query: "statusfx" },
+  { key: "statusScreen", section: "Graphics", label: tKey("Status on screen"), hint: tKey("A stun, a sleep, a blind and the like on your champion, or standing outside the sudden-death zone, tint the edge of the screen; a stun sways it."), default: true, query: "statusfx" },
   { key: "perf", section: "Graphics", label: tKey("Frame time"), hint: tKey("Shows frames a second and what a frame costs, in a corner of the fight."), default: false, query: "perf" },
   { key: "sound", section: "Audio", label: tKey("Sound"), hint: tKey("Hits, spells, cues and voices. The music has a switch of its own. Key: M."), default: true, query: "sound" },
   { key: "music", section: "Audio", label: tKey("Music"), hint: tKey("The menu's and the fight's music. Key: N."), default: true, query: "music" },

@@ -29,6 +29,7 @@ import {
   type Projectile,
   type SimEvent,
   type Unit,
+  outsideZone,
 } from "@smash/sim";
 import type { AudioEngine, PlayOptions } from "../../audio/AudioEngine.ts";
 import { MatchVoice } from "../../audio/voice/MatchVoice.ts";
@@ -37,6 +38,7 @@ import { Fog } from "./Fog.ts";
 import { Fx } from "./Fx.ts";
 import { GOLD, ALLY, FOE, G, basic, clamp, discard, rand, rgb, type RGB } from "./gfx.ts";
 import { setInkAmbient, setInkViewport } from "./toon.ts";
+import { resetZone, setVoid, voidIsOn } from "./zone.ts";
 import { Hazards } from "./Hazards.ts";
 import { ObjectivesView } from "./Objectives.ts";
 import { Overlay } from "./Overlay.ts";
@@ -64,7 +66,7 @@ import { denialIcon, denialText } from "./denial.ts";
 import { keyLabel } from "../../i18n/content.ts";
 import { t } from "../../i18n/t.ts";
 import { StatusScreen } from "./StatusScreen.ts";
-import { NO_FRAME } from "./screenLooks.ts";
+import { NO_FRAME, NO_ZONE, followZone, zoneFrame, type ZoneScreen } from "./screenLooks.ts";
 
 const DEG = Math.PI / 180;
 /** The gameplay camera; how it follows, leans and kicks is `ViewFeel` (feel.ts). */
@@ -107,6 +109,13 @@ const SHARD_COLOR = { health: 0x2fd46a, energy: 0xffb21f } as const;
 export interface ViewCallbacks {
   message(text: string, seconds: number, big?: boolean): void;
 }
+
+/** A dead champion this close to sudden death's void's drawn edge, or past it, melts into it. */
+const VOID_DEATH_PAD = 0.5;
+const VOID_SPARK: [RGB, RGB] = [
+  [0.88, 0.85, 1],
+  [0.29, 0.16, 0.82],
+];
 
 export class GameView {
   readonly camera = new THREE.PerspectiveCamera(CAMERA.fov, 1, 0.1, 220);
@@ -195,6 +204,9 @@ export class GameView {
   private perf: PerfMeter | null = null;
   /** What a status on the viewer's champion does to the picture (screenLooks.ts), while its setting is on. */
   private statusScreen: StatusScreen | null = null;
+  /** Sudden death's look on the screen, and whether a tick of its damage landed on the viewer since the last frame. */
+  private zoneScreen: ZoneScreen = { ...NO_ZONE };
+  private zoneHit = false;
   private readonly scratch = new THREE.Vector3();
   private readonly scratchSide = new THREE.Vector3();
   private timer: GpuTimer | null = null;
@@ -367,6 +379,15 @@ export class GameView {
     // The whole scene once more, with everything in: every program and every texture the fight starts with.
     this.hiddenWarm = false;
     await warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms);
+    // Sudden death's void switches every toon program to its variant that cuts (zone.ts): the whole scene's and the
+    // effects' compiled now as well, so that switch compiles nothing.
+    const was = voidIsOn();
+    setVoid(true);
+    const voided = [warmHidden(this.renderer, this.scene, this.camera, this.keptPrograms)];
+    if (this.warm) voided.push(this.renderer.compileAsync(this.warm, this.camera, this.scene).catch((e: unknown) => console.warn("[void warm-up]", e)));
+    keepPrograms(this.renderer, this.keptPrograms);
+    setVoid(was);
+    await Promise.all(voided);
     await this.nextFrames(1);
     tick();
   }
@@ -408,8 +429,7 @@ export class GameView {
       // Its see-through (veiled) look is another program for each of its materials: compiled and kept now, not the
       // first time it is veiled in the fight (docs/PERFORMANCE.md §1).
       view.setVeil("ghost");
-      this.compiling.push(this.renderer.compileAsync(view.root, this.camera, this.scene).catch((e: unknown) => console.warn("[veil warm-up]", e)));
-      keepPrograms(this.renderer, this.keptPrograms);
+      this.compileWithVoid(view.root, "[veil warm-up]");
       view.setVeil("none");
       return view;
     }
@@ -461,23 +481,37 @@ export class GameView {
       const body = codeOn(def.vfx?.code, "companion") ? this.palette(u, this.latest) : undefined;
       const view = new CompanionView(stub, u.team === this.viewerTeam, def.flying, this.particles, def.id, def.command.kind === "chase" ? def.command.fuse : undefined, body);
       this.scene.add(view.root);
-      this.compiling.push(this.renderer.compileAsync(view.root, this.camera, this.scene).catch((e: unknown) => console.warn("[companion warm-up]", e)));
-      keepPrograms(this.renderer, this.keptPrograms);
+      this.compileWithVoid(view.root, "[companion warm-up]");
       this.scene.remove(view.root);
       view.dispose();
       // An effigy its kit raises, the same way.
       if (!effigyAbilityOf(u.champion)) continue;
       const doll = new CompanionView(stub, u.team === this.viewerTeam, false, this.particles, EFFIGY);
       this.scene.add(doll.root);
-      this.renderer.compileAsync(doll.root, this.camera, this.scene).catch((e: unknown) => console.warn("[effigy warm-up]", e));
-      keepPrograms(this.renderer, this.keptPrograms);
+      this.compileWithVoid(doll.root, "[effigy warm-up]");
       this.scene.remove(doll.root);
       doll.dispose();
     }
   }
 
+  /**
+   * Compiles the programs of `root` (in this scene's light) and keeps them, and the same again in sudden death's void
+   * variant (zone.ts): the void must not compile anything when it comes.
+   */
+  private compileWithVoid(root: THREE.Object3D, label: string): void {
+    const was = voidIsOn();
+    for (const on of [false, true]) {
+      setVoid(on);
+      this.compiling.push(this.renderer.compileAsync(root, this.camera, this.scene).catch((e: unknown) => console.warn(label, e)));
+      keepPrograms(this.renderer, this.keptPrograms);
+    }
+    setVoid(was);
+  }
+
   dispose(): void {
     this.disposed = true;
+    // The zone's uniforms and the void's variants are module-wide: the next match must not start in this one's void.
+    resetZone();
     // Whoever waits for a frame is let go: prepare() ends, and sees the view is gone.
     for (const fn of this.frameWaiters.splice(0)) fn();
     this.unsubscribe();
@@ -690,6 +724,8 @@ export class GameView {
         const champ = view as ChampionView;
         view.root.visible = true;
         champ.ensureRagdoll(u, this.scene, this.ragdollWorld, this.pose(u), this.deaths.get(u.id));
+        // Dead in sudden death's void (or lying where it has come since): the body melts into it.
+        if (u.dead && Math.hypot(u.x, u.z) > this.hazards.voidDrawn - VOID_DEATH_PAD) champ.meltIntoVoid();
         champ.setVeil(this.veilLook(u));
         // A fake-out is a stance the other team is not shown.
         champ.update(u.fakeOut && u.team !== this.viewerTeam ? { ...u, fakeOut: null } : u, this.pose(u), time, dt);
@@ -707,6 +743,7 @@ export class GameView {
     this.fog.update(state, fogTeam, this.pose, realDt);
     this.world.update(state, time, dt, this.pose);
     this.hazards.update(state, time, dt);
+    this.world.setVoid(this.hazards.voidDrawn);
     this.objectives.update(state, time, dt);
     this.fx.sync(state, time, dt, this.pose);
     this.particles.update(dt);
@@ -714,6 +751,15 @@ export class GameView {
     // A status on the viewer's own champion, laid over the picture: in the fight, while the champion stands.
     const fighting = !this.orbit && (state.phase === "fight" || state.phase === "countdown");
     const scr = this.statusScreen ? this.statusScreen.update(fighting && !me.dead ? me.status : null, dt, this.reducedMotion) : NO_FRAME;
+    if (this.statusScreen) {
+      // Standing outside sudden death's zone, said the same way.
+      const sd = state.suddenDeath;
+      const r = Math.hypot(me.x, me.z);
+      const place = { on: fighting && !me.dead && sd.active, out: outsideZone(state, me.x, me.z) ? Math.max(r - sd.zoneRadius, 1e-3) : r - sd.zoneRadius, inVoid: r > sd.voidRadius };
+      this.zoneScreen = followZone(this.zoneScreen, place, this.zoneHit, dt);
+      this.statusScreen.setZone(zoneFrame(this.zoneScreen, place));
+    }
+    this.zoneHit = false;
     let zoomBy = 1;
 
     // Camera.
@@ -1378,6 +1424,8 @@ export class GameView {
           }
           const mine = e.target === me.id;
           const byMe = e.source === me.id;
+          // A tick of sudden death's damage on the viewer: the screen's red kick (screenLooks.ts, zoneFrame).
+          if (mine && e.source === -1 && e.dot && outsideZone(state, me.x, me.z)) this.zoneHit = true;
           if (byMe && !mine) this.hitKick(e);
           if (e.targetKind === "companion") {
             this.pets.get(e.target)?.flash();
@@ -1876,6 +1924,11 @@ export class GameView {
           this.sound(stone ? "stone_hit" : "wood_hit", e.x, e.z);
           break;
         }
+        case "obstacleVoid":
+        case "shardVoid":
+          // Eaten by the void (zone.ts; a shard at its touch): a few sparks of the void's light where it stood.
+          p.emit(e.x, 0.6, e.z, { n: 14, spd: 0.6, vy: 1.2, col: VOID_SPARK[0], col2: VOID_SPARK[1], life: 1.2, size: 0.16, jit: 0.8 });
+          break;
         case "obstacleBreak": {
           if (e.kind === "stone" || e.kind === "wall" || e.kind === "concrete") {
             for (const y of e.kind === "wall" ? [0.5, 1.2] : [0.6, 1.6, 2.8]) {

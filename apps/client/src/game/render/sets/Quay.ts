@@ -129,7 +129,8 @@ export class QuayScene implements Ground {
     const bank = bed + 0.2;
     const far = L + BEYOND;
 
-    const cobbles = toon(0xffffff, arenaTexture("cobbles", THREE.RepeatWrapping));
+    // The ground: sudden death's void does not cut it, its floor lies over it (ZoneFloor.ts).
+    const cobbles = toon(0xffffff, arenaTexture("cobbles", THREE.RepeatWrapping), "ground");
     const masonry = toon(0xf2ece2, arenaTexture("masonry", THREE.RepeatWrapping));
     const atlas = toon(0xffffff, arenaTexture("quay-atlas"));
     const roof = toon(0xffffff, arenaTexture("roof-tiles", THREE.RepeatWrapping));
@@ -137,7 +138,7 @@ export class QuayScene implements Ground {
     // The pale stone laid into the paving (the kerbs, the gates' sills) lies in the paving's own plane, over it: it wins
     // it by a hair of depth, as the dais does. At one height and no offset the two would flicker through each other.
     // A constant offset only: one scaled by the slope would come to a centimeter and cover the telegraphs.
-    const kerb = toon(STONE_PALE);
+    const kerb = toon(STONE_PALE, null, "ground");
     kerb.polygonOffset = true;
     kerb.polygonOffsetUnits = -2;
     const glass = toon(LANTERN_GLASS);

@@ -56,6 +56,16 @@ export function updateShards(ctx: Ctx): void {
   const { state, events } = ctx;
   const cfg = rules.shards;
   for (const s of state.shards) {
+    // Sudden death's void has come to it: gone, and none comes back there while the void lasts (hazards.ts).
+    const voided = state.suddenDeath.active && Math.hypot(s.x, s.z) + cfg.radius > state.suddenDeath.voidRadius;
+    if (voided) {
+      if (s.alive) {
+        s.alive = false;
+        s.nextAt = state.roundTime + cfg.respawn;
+        events.push({ t: "shardVoid", id: s.id, kind: s.kind, x: s.x, z: s.z });
+      }
+      continue;
+    }
     if (!s.alive) {
       if (state.roundTime < s.nextAt) continue;
       s.alive = true;

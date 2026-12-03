@@ -15,7 +15,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone as cloneSkinned } from "three/addons/utils/SkeletonUtils.js";
 import { keep, share } from "./gfx.ts";
-import { toonFrom } from "./toon.ts";
+import { toonCopy, toonFrom } from "./toon.ts";
 import type { Gait } from "./animator.ts";
 
 /**
@@ -344,7 +344,7 @@ export function characterModel(id: string): { model: THREE.Object3D; clips: read
   copy.traverse((o) => {
     const mesh = o as THREE.Mesh;
     if (!mesh.isMesh) return;
-    mesh.material = Array.isArray(mesh.material) ? mesh.material.map((m) => m.clone()) : mesh.material.clone();
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(toonCopy) : toonCopy(mesh.material);
     mesh.castShadow = true;
   });
   // Clips are shared: they hold no per-copy state.
