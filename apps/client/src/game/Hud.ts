@@ -9,7 +9,9 @@ import { abilityBlocker, centerIncome, mouthBlocks, statusStrength, type Champio
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
 import { unitTag } from "./render/statusTags.ts";
-import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL, KEY_LABELS } from "../ui/icons.ts";
+import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL } from "../ui/icons.ts";
+import { abilityDescription, keyLabel } from "../i18n/content.ts";
+import { t } from "../i18n/t.ts";
 import { hotRound } from "./render/Overlay.ts";
 
 /**
@@ -101,7 +103,7 @@ export class Hud {
       const ally = u.team === me.team;
       const tile = TILES[u.champion];
       const face = tile ? `<img src="${tile}" alt="" draggable="false">` : `<svg viewBox="0 0 48 48" aria-hidden="true">${CHAMPION_EMBLEMS[u.champion] ?? ""}</svg>`;
-      const name = esc(c.name) + (u.controller === "bot" ? " · bot" : "");
+      const name = esc(c.name) + (u.controller === "bot" ? ` · ${t("bot")}` : "");
       return `<div class="frame${u.id === me.id ? " you" : ""}" data-unit="${u.id}">
         <b>${name}</b><div class="face">${face}</div>${teams && ally && u.id !== me.id ? `<em class="st" hidden></em>` : ""}
         <div class="fhp"><div class="blks"></div><span></span></div>${ally ? `<div class="fen"><div class="blks"></div></div>` : ""}</div>`;
@@ -127,19 +129,19 @@ export class Hud {
         // A slot with an EX version carries its mark; it lights up when the EX can be paid for.
         const ex = a.ex ? `<b class="exm">EX</b>` : "";
         // What it does is the card over the slot (abilityTipHtml); a screen reader gets the same in words.
-        const exLabel = a.ex ? `. ${EX_KEY_LABEL} + ${KEY_LABELS[s]}: ${a.ex.name}: ${richToPlain(a.ex.description)}` : "";
+        const exLabel = a.ex ? `. ${EX_KEY_LABEL} + ${keyLabel(s)}: ${a.ex.name}: ${richToPlain(abilityDescription(a.ex))}` : "";
         // What the button costs is drawn over it as plates of the energy bar (one for a command or an EX, four for the ultimate).
         const cost = a.energyCost || a.ex?.energyCost ? `<span class="cost" hidden></span>` : "";
         // A drum shows its rounds in the slot, as over the champion's head.
         const mag = a.kind === "projectile" ? a.magazine : undefined;
         const ammo = mag ? `<span class="ammo">${Array.from({ length: mag.rounds }, (_, i) => `<i${hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("")}</span>` : "";
-        return `<div class="slot${tier}" data-slot="${s}" style="--c:${a.color}" aria-label="${esc(`${KEY_LABELS[s]}: ${a.name}: ${richToPlain(a.description)}${exLabel}`)}">
-          ${icon}<i class="cdv"></i><span class="cdt"></span>${ammo}${ex}${cost}<kbd>${KEY_LABELS[s]}</kbd></div>`;
+        return `<div class="slot${tier}" data-slot="${s}" style="--c:${a.color}" aria-label="${esc(`${keyLabel(s)}: ${a.name}: ${richToPlain(abilityDescription(a))}${exLabel}`)}">
+          ${icon}<i class="cdv"></i><span class="cdt"></span>${ammo}${ex}${cost}<kbd>${keyLabel(s)}</kbd></div>`;
       })
       .join("");
     const hint = online
-      ? `${EX_KEY_LABEL} + key EX · Tab kit · C cancel wind-up · Esc or P menu · M sound · Enter chat · <span class="net-ping">P2P</span>`
-      : `${EX_KEY_LABEL} + key EX · Tab kit · C cancel wind-up · Esc or P pause · M sound · Enter chat`;
+      ? `${esc(t("{{ex}} + key EX · Tab kit · C cancel wind-up · Esc or P menu · M sound · Enter chat", { ex: EX_KEY_LABEL }))} · <span class="net-ping">P2P</span>`
+      : esc(t("{{ex}} + key EX · Tab kit · C cancel wind-up · Esc or P pause · M sound · Enter chat", { ex: EX_KEY_LABEL }));
     root.innerHTML = `
       <div class="hurt"></div>
       <div class="top">
@@ -157,7 +159,7 @@ export class Hud {
         <div class="hint">${hint}</div>
       </div>
       <div class="tip" hidden></div>
-      <div class="kit-sheet" hidden><h4><span>${esc(champ.name)}</span><span>${EX_KEY_LABEL}: EX versions</span></h4>${kit.map((s) => kitRowHtml(champ.abilities[s]!, KEY_LABELS[s]!, iconOf(s))).join("")}</div>`;
+      <div class="kit-sheet" hidden><h4><span>${esc(champ.name)}</span><span>${esc(t("{{ex}}: EX versions", { ex: EX_KEY_LABEL }))}</span></h4>${kit.map((s) => kitRowHtml(champ.abilities[s]!, keyLabel(s), iconOf(s))).join("")}</div>`;
     this.q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
     this.tip = this.q(".tip");
     this.sheet = this.q(".kit-sheet");
@@ -191,7 +193,7 @@ export class Hud {
       // A click on a slot is no press: the game counts the mouse buttons over the arena only (Game.onButtons).
       const slot = el.dataset.slot as AbilitySlot;
       const a = champ.abilities[slot]!;
-      el.addEventListener("pointerenter", () => this.showTip(el, slot, abilityTipHtml(a, KEY_LABELS[slot]!)));
+      el.addEventListener("pointerenter", () => this.showTip(el, slot, abilityTipHtml(a, keyLabel(slot))));
       el.addEventListener("pointerleave", () => this.hideTip(slot));
     }
     const motes = document.createElement("span");
@@ -248,7 +250,7 @@ export class Hud {
   setPing(ms: number | null): void {
     if (!this.online) return;
     const el = this.root.querySelector<HTMLElement>(".net-ping");
-    if (el) el.textContent = ms === null ? "P2P" : `P2P · ${ms} ms`;
+    if (el) el.textContent = ms === null ? "P2P" : `P2P · ${t("{{ms}} ms", { ms })}`;
   }
 
   message(text: string, seconds: number, big = false): void {
@@ -395,8 +397,8 @@ export class Hud {
       }
     }
 
-    const t = Math.floor(state.roundTime);
-    const clock = `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`;
+    const secs = Math.floor(state.roundTime);
+    const clock = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
     if (clock !== this.lastClock) {
       this.q(".clock").textContent = clock;
       this.q(".clock").classList.toggle("danger", state.suddenDeath.active);
@@ -405,7 +407,7 @@ export class Hud {
     const score = `${state.score[0]}:${state.score[1]}:${state.round}`;
     if (score !== this.lastScore) {
       this.lastScore = score;
-      this.q(".rnd").textContent = this.training ? "Training" : `Round ${state.round}`;
+      this.q(".rnd").textContent = this.training ? t("Training") : t("Round {{n}}", { n: state.round });
       for (const el of this.root.querySelectorAll<HTMLElement>(".pips")) {
         const won = state.score[Number(el.dataset.team) as 0 | 1];
         el.innerHTML = this.training

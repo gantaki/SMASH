@@ -4,8 +4,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { CHAT_MAX_LENGTH, createChatLimiter, sanitizeChatText, type ChatChannel } from "@smash/protocol";
 import { CHAT_SHOW_MS, recentChatLines, type ChatLine } from "./chatLog.ts";
+import { t, tKey } from "../i18n/t.ts";
 
-const CHANNEL_LABEL: Record<ChatChannel, string> = { all: "All", team: "Team" };
+const CHANNEL_LABEL: Record<ChatChannel, string> = { all: tKey("All"), team: tKey("Team") };
 /** How often the closed chat re-checks which lines have aged out (ms). */
 const TICK_MS = 250;
 
@@ -100,7 +101,7 @@ export function Chat({ lines, enabled, onSend }: { lines: readonly ChatLine[]; e
       <div ref={log} className="chat-log" role="log" aria-live="polite">
         {shown.map(({ line, fading }) => (
           <div key={line.id} className={`chat-line ${line.channel}${fading ? " fading" : ""}`}>
-            <span className="chat-ch">[{CHANNEL_LABEL[line.channel]}]</span> <b className={line.side}>{line.from}:</b> {line.text}
+            <span className="chat-ch">[{t(CHANNEL_LABEL[line.channel])}]</span> <b className={line.side}>{line.from}:</b> {line.text}
           </div>
         ))}
       </div>
@@ -109,17 +110,17 @@ export function Chat({ lines, enabled, onSend }: { lines: readonly ChatLine[]; e
           <button
             type="button"
             className="chat-ch"
-            title="Switch channel (Tab)"
+            title={t("Switch channel (Tab)")}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => setChannel((c) => (c === "all" ? "team" : "all"))}
           >
-            [{CHANNEL_LABEL[channel]}]
+            [{t(CHANNEL_LABEL[channel])}]
           </button>
           <input
             ref={input}
             value={draft}
-            placeholder="Message… (Tab: channel, Esc: close)"
-            aria-label="Chat message"
+            placeholder={t("Message… (Tab: channel, Esc: close)")}
+            aria-label={t("Chat message")}
             // The limit counts characters (an emoji is one), which maxLength does not.
             onChange={(e) => setDraft([...e.target.value].slice(0, CHAT_MAX_LENGTH).join(""))}
             onKeyDown={onKeyDown}

@@ -60,7 +60,8 @@ import { World } from "./World.ts";
 import { ZOOM_CAM, keptLookPoint, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
 import { bigHitShake, CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
 import { denialIcon, denialText } from "./denial.ts";
-import { KEY_LABELS } from "../../ui/icons.ts";
+import { keyLabel } from "../../i18n/content.ts";
+import { t } from "../../i18n/t.ts";
 import { StatusScreen } from "./StatusScreen.ts";
 import { NO_FRAME } from "./screenLooks.ts";
 
@@ -1143,16 +1144,16 @@ export class GameView {
           break;
         case "phase":
           if (e.phase === "fight") {
-            this.cb.message("Fight!", 0.8, true);
+            this.cb.message(t("Fight!"), 0.8, true);
             this.sound("round_start");
           } else if (e.phase === "countdown") {
             this.reset(state);
-            this.cb.message(`Round ${e.round}`, 1.1, true);
+            this.cb.message(t("Round {{n}}", { n: e.round }), 1.1, true);
           }
           break;
         case "roundEnd": {
           const won = e.winner === this.viewerTeam;
-          this.cb.message(e.winner === -1 ? "Draw: the round is replayed" : won ? "Round won" : "Round lost", 2.2, true);
+          this.cb.message(e.winner === -1 ? t("Draw: the round is replayed") : won ? t("Round won") : t("Round lost"), 2.2, true);
           this.sound(won ? "round_win" : "round_lose");
           break;
         }
@@ -1169,7 +1170,7 @@ export class GameView {
           if (!u || e.reason !== "cancelled") break;
           p.emit(u.x, 1.3, u.z, { n: 14, spd: 1.6, vy: 1.2, col: [0.8, 0.8, 0.85], col2: [0.25, 0.25, 0.3], life: 0.35, size: 0.4, jit: 0.5 });
           this.sound("cast_cancel", u.x, u.z);
-          if (u.id === me.id) overlay.floatText(u.x, 2.9, u.z, "cancel", "#d9d2c5");
+          if (u.id === me.id) overlay.floatText(u.x, 2.9, u.z, t("cancel"), "#d9d2c5");
           break;
         }
         case "abilityFire": {
@@ -1521,7 +1522,7 @@ export class GameView {
         case "counter": {
           const u = unit(e.unit);
           if (!u) break;
-          overlay.floatText(u.x, 2.8, u.z, "Countered!", "#ffe066", true);
+          overlay.floatText(u.x, 2.8, u.z, t("Countered!"), "#ffe066", true);
           // The stance's own answer, turned to whoever struck it; or a burst of gold.
           const stance = u.kind === "champion" ? Object.values(getChampion(u.champion).abilities).find((a) => a.kind === "counter") : undefined;
           const by = unit(e.attacker);
@@ -1542,7 +1543,7 @@ export class GameView {
           p.emit(e.x, 1, e.z, { n: 30, spd: 4, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.55, drag: 3, grav: 4, jit: 0.4 });
           fx.wave(e.x, e.z, 1.7, 0xffd28a, 0.3, true);
           this.shakeAt(e.x, e.z, 0.5 + 0.08 * e.stacks);
-          overlay.floatText(e.x, 3, e.z, "Wall slam!", "#ffd28a", true);
+          overlay.floatText(e.x, 3, e.z, t("Wall slam!"), "#ffd28a", true);
           this.sound("slam", e.x, e.z);
           quillsDriven(fx, p, e.x, e.z, e.stacks);
           break;
@@ -1673,7 +1674,7 @@ export class GameView {
           p.emit(c.x, this.pets.get(c.id)?.centerHeight ?? 1, c.z, { n: 44, spd: 5, up: 0.8, col: col[0], col2: [0.3, 0.1, 0.05], life: 0.7, size: 0.45, drag: 2, grav: 3, jit: 0.4 });
           this.sound("companion_death", c.x, c.z);
           const own = c.team === this.viewerTeam;
-          this.cb.message(own ? `Your companion is back in ${rules.companion.respawn} s` : "Enemy companion down", 1.4);
+          this.cb.message(own ? t("Your companion is back in {{n}} s", { n: rules.companion.respawn }) : t("Enemy companion down"), 1.4);
           break;
         }
         case "companionSummon": {
@@ -1759,7 +1760,7 @@ export class GameView {
           if (!u) break;
           if (e.double < 0) this.popDouble(e.x, e.z, 1);
           this.sound(abilityById(e.abilityId)?.sfx?.hit, e.x, e.z);
-          if (u.team === this.viewerTeam) overlay.floatText(e.toX, 2.9, e.toZ, "Fake out!", "#e9eef5", true);
+          if (u.team === this.viewerTeam) overlay.floatText(e.toX, 2.9, e.toZ, t("Fake out!"), "#e9eef5", true);
           break;
         }
         case "mirrors": {
@@ -1919,7 +1920,7 @@ export class GameView {
         }
         case "energy": {
           const u = unit(e.unit);
-          if (u) overlay.floatText(u.x, 3, u.z, `+${e.amount} energy`, "#ffe066");
+          if (u) overlay.floatText(u.x, 3, u.z, t("+{{n}} energy", { n: e.amount }), "#ffe066");
           break;
         }
         case "obstacleHit": {
@@ -2047,7 +2048,7 @@ export class GameView {
           this.sound("heavy_hit", e.x, e.z);
           break;
         case "orbSpawn":
-          this.cb.message("An orb has appeared in the middle", 1.6);
+          this.cb.message(t("An orb has appeared in the middle"), 1.6);
           fx.wave(0, 0, 2.2, GOLD, 0.5, true);
           this.sound("orb_spawn", 0, 0);
           break;
@@ -2066,11 +2067,11 @@ export class GameView {
           const u = unit(e.by);
           if (!u) break;
           overlay.floatText(u.x, 2.9, u.z, `+${e.heal}`, "#7dffa0", true);
-          this.cb.message(u.id === me.id ? `Orb is yours: +${e.heal} health, +${e.energy} energy` : "The opponent took the orb", 1.8);
+          this.cb.message(u.id === me.id ? t("Orb is yours: +{{heal}} health, +{{energy}} energy", { heal: e.heal, energy: e.energy }) : t("The opponent took the orb"), 1.8);
           break;
         }
         case "suddenDeath":
-          this.cb.message("Sudden death!", 2.2, true);
+          this.cb.message(t("Sudden death!"), 2.2, true);
           this.sound("sudden_death");
           this.shake = Math.max(this.shake, 0.5);
           break;
@@ -2192,7 +2193,7 @@ export class GameView {
           // The button that was pressed goes up in a green puff, and the word says why nothing happened.
           p.emit(u.x, 1.6, u.z, { n: 26, spd: 3, up: 0.6, col: HEX_GREEN[0], col2: HEX_GREEN[1], life: 0.5, size: 0.4, drag: 2.5, jit: 0.5 });
           fx.wave(u.x, u.z, 1.3, 0x9dff00, 0.3);
-          overlay.floatText(u.x, 2.8, u.z, "Jinxed!", "#9dff00", true);
+          overlay.floatText(u.x, 2.8, u.z, t("Jinxed!"), "#9dff00", true);
           this.sound("cast_cancel", u.x, u.z);
           break;
         }
@@ -2322,10 +2323,10 @@ export class GameView {
           if (e.slot) {
             fx.wave(u.x, u.z, 1.4, color, 0.45, true);
             p.emit(u.x, 1.4, u.z, { n: 28, spd: 3, vy: 1.8, col: rgb(color), col2: col[1], life: 0.55, size: 0.34, jit: 0.4 });
-            overlay.floatText(u.x, 3.1, u.z, u.team === this.viewerTeam ? `Encore: ${KEY_LABELS[e.slot] ?? e.slot}` : "Encore!", color, true);
+            overlay.floatText(u.x, 3.1, u.z, u.team === this.viewerTeam ? `Encore: ${keyLabel(e.slot)}` : "Encore!", color, true);
           } else {
             p.emit(u.x, 1.4, u.z, { n: 8, spd: 1.5, vy: 0.8, col: rgb(color), col2: col[1], life: 0.4, size: 0.26, jit: 0.3 });
-            if (u.team === this.viewerTeam) overlay.floatText(u.x, 3.1, u.z, "nothing to give back", "#d9d2c5");
+            if (u.team === this.viewerTeam) overlay.floatText(u.x, 3.1, u.z, t("nothing to give back"), "#d9d2c5");
           }
           break;
         }

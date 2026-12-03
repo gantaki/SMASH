@@ -33,6 +33,7 @@ import { GameView } from "./render/GameView.ts";
 import { DEFAULT_FEEL, DeathSlowMo, type ViewFeel } from "./render/feel.ts";
 import { applyKitPatch, type KitPatch } from "./kitTuning.ts";
 import { LOADED_RESEND_S, MATCH_LOAD_MAX_S, MATCH_LOAD_MIN_S, PEER_LOAD_WAIT_S, lineupOf, type Lineup } from "./matchLoading.ts";
+import { t } from "../i18n/t.ts";
 
 /** "duel2": 2v2, the player with a bot ally against two bots. */
 export type GameMode = "duel" | "duel2" | "training" | "demo" | "online";
@@ -273,8 +274,8 @@ export class Game {
     this.begun = true;
     const { mode } = this.opts;
     this.view.begin();
-    if (mode === "duel" || mode === "duel2" || mode === "online") this.hud?.message("Round 1", 1.1, true);
-    if (mode === "training") this.hud?.message("Training: 1–6 are the range commands; 6 switches between the mechanics lab and the arena", 2.5);
+    if (mode === "duel" || mode === "duel2" || mode === "online") this.hud?.message(t("Round {{n}}", { n: 1 }), 1.1, true);
+    if (mode === "training") this.hud?.message(t("Training: 1–6 are the range commands; 6 switches between the mechanics lab and the arena"), 2.5);
     this.opts.onBegin?.();
     // The player looked away while it loaded: an offline match starts paused, as it would have on the blur.
     if (mode !== "online" && !document.hasFocus()) this.setPaused(true);

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { getChampion } from "@smash/content";
 import { MATCH_LOAD_FADE_S, matchLoadProgress, type Lineup } from "../game/matchLoading.ts";
+import { championRole } from "../i18n/content.ts";
+import { t } from "../i18n/t.ts";
 import { PORTRAITS } from "./art.ts";
 import { loadingTips } from "./loading.ts";
 import { RichText } from "./RichText.tsx";
@@ -13,7 +15,7 @@ function Fighter({ id, side }: { id: string; side: "ally" | "foe" }) {
       <div className="ml-art">{portrait ? <img src={portrait} alt="" draggable={false} /> : <span aria-hidden="true">{def.name.slice(0, 1)}</span>}</div>
       <figcaption>
         <b>{def.name}</b>
-        <small>{def.role}</small>
+        <small>{championRole(def)}</small>
       </figcaption>
     </figure>
   );
@@ -31,7 +33,7 @@ export function MatchLoading({ lineup, arena, mode, share, begun, waitingFor, on
   mode: string;
   share: number;
   begun: boolean;
-  /** Online: who the screen waits for once this side has loaded ("opponent", "team-mate"). */
+  /** Online: what the screen says once this side has loaded and waits for the other player ("Waiting for the opponent"). */
   waitingFor: string | null;
   onGone(): void;
 }) {
@@ -56,9 +58,9 @@ export function MatchLoading({ lineup, arena, mode, share, begun, waitingFor, on
   }, [begun, onGone]);
 
   const progress = matchLoadProgress(elapsed, share, begun);
-  const label = !begun && share >= 1 && waitingFor ? `Waiting for the ${waitingFor}` : "Loading";
+  const label = !begun && share >= 1 && waitingFor ? waitingFor : t("Loading");
   return (
-    <div className={begun ? "match-loading out" : "match-loading"} role="progressbar" aria-label="Loading the match" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
+    <div className={begun ? "match-loading out" : "match-loading"} role="progressbar" aria-label={t("Loading the match")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
       <header className="ml-head">
         <h2>{arena}</h2>
         <p>{mode}</p>
@@ -70,7 +72,7 @@ export function MatchLoading({ lineup, arena, mode, share, begun, waitingFor, on
               <Fighter key={i} id={id} side="ally" />
             ))}
           </div>
-          <div className="ml-vs" aria-label="versus">
+          <div className="ml-vs" aria-label={t("versus")}>
             VS
           </div>
           <div className="ml-side foe">

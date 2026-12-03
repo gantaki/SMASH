@@ -20,7 +20,8 @@
     "check": "pnpm typecheck && pnpm test && pnpm build",
     "sim:batch": "node scripts/bot-batch.ts",
     "sim:smoke": "node scripts/kit-smoke.ts",
-    "voice:gen": "node tools/voice/generate.ts"
+    "voice:gen": "node tools/voice/generate.ts",
+    "i18n:sync": "node tools/i18n/sync.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.62.0",

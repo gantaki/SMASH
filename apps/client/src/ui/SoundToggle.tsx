@@ -4,6 +4,7 @@
 
 import { useSyncExternalStore } from "react";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
+import { t } from "../i18n/t.ts";
 
 /** `className`: a pill in a toolbar by default; the pause menu stacks it as a plain button. */
 export function SoundToggle({ audio, className = "pill" }: { audio: AudioEngine; className?: string }) {
@@ -18,12 +19,12 @@ export function SoundToggle({ audio, className = "pill" }: { audio: AudioEngine;
     if (muted) audio.play("ui_click");
   };
   return (
-    <button className={className} aria-pressed={muted} title="Sound (M)" onClick={toggle}>
+    <button className={className} aria-pressed={muted} title={t("Sound (M)")} onClick={toggle}>
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M4 9h4l5-4v14l-5-4H4z" />
         {muted ? <path d="M17 9l5 6M22 9l-5 6" /> : <path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" />}
       </svg>
-      {muted ? "Sound off" : "Sound on"}
+      {muted ? t("Sound off") : t("Sound on")}
     </button>
   );
 }
