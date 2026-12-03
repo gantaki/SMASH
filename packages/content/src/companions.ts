@@ -269,3 +269,24 @@ export const lanternMoth: CompanionDef = {
   // Its light (a cone from the bulb, a pool with drifting dust, flaring when fed) is drawn around its model.
   vfx: { code: "hush_lantern" },
 };
+
+/**
+ * Latch's Kite: a spiderling on a balloon of silk. It flies to a point and hangs there, and does nothing else: it is
+ * the wall he brings to open ground. His Dragline sticks to it and he perches on it; a Pounce from it is off a wall.
+ * To everybody else it is not a wall and not cover: it stops no body and no shot (a shot that touches it hits it and
+ * flies on), unlike every other companion.
+ */
+export const kite: CompanionDef = {
+  id: "kite",
+  name: "Kite",
+  hp: 30,
+  radius: 0.4,
+  moveSpeed: 7,
+  commandSpeed: 13,
+  flying: true,
+  follow: { angleDeg: 150, distance: 1.5 },
+  attack: { kind: "none" },
+  command: { kind: "hang", maxRange: 10, duration: 6 },
+  shotsPass: true,
+  color: "#c7a36a",
+};

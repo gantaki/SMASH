@@ -1,13 +1,14 @@
 // Projectiles, delayed ground effects and lingering hazard zones.
 
-import { getChampion, rules, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type ZoneSpec } from "@smash/content";
+import { getChampion, rules, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type TetherSpec, type ZoneSpec } from "@smash/content";
 import { applyOnHit, damageObstacle, damageStructuresInArea, hittables, movable, pull, pushCrates, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import { segmentDistance } from "./math.ts";
 import { portalProjectile, surfaceAt } from "./surfaces.ts";
-import { detonateCompanion, feedCompanion, kickCompanion, spillCompanion } from "./companions.ts";
+import { companionDef, detonateCompanion, feedCompanion, kickCompanion, spillCompanion } from "./companions.ts";
+import { anchorOf, reelToTarget, stickLine } from "./perch.ts";
 import { applyStatuses, displacementFactor } from "./status.ts";
 import { companionOf, creditOf, isAirborne, isFurrow, unitById, type Firewall, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
@@ -30,6 +31,8 @@ export interface ProjectileOptions {
   volley?: number;
   /** The fan it was fired in (Projectile.salvo). */
   salvo?: number;
+  /** The shot is a line that reels its owner in (ProjectileAbility.tether). */
+  tether?: TetherSpec;
 }
 
 export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dirX: number, dirZ: number, opts: ProjectileOptions): Projectile {
@@ -78,6 +81,7 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     helped: [],
     kindle: spec.kindled ?? null,
     kindled: false,
+    tether: opts.tether ?? null,
   };
   state.projectiles.push(p);
   ctx.events.push({ t: "projectileSpawn", id: p.id, owner: owner.id, abilityId: p.abilityId, x: p.x, z: p.z });
@@ -164,8 +168,9 @@ export function updateProjectiles(ctx: Ctx): void {
       endProjectile(ctx, i, "expired");
       continue;
     }
-    // The arena wall stops it.
+    // The arena wall stops it (a line sticks to it).
     if (wallPenetration(ctx.state, p.x, p.z, cfg.wallMargin)) {
+      if (p.tether) stickLine(ctx, p, { kind: "wall", id: -1 });
       endProjectile(ctx, i, "blocked");
       continue;
     }
@@ -260,6 +265,16 @@ export function updateProjectiles(ctx: Ctx): void {
       }
     }
 
+    // A line sticks to its caster's own companion hanging as its wall (the `hang` command), which stops nothing else.
+    if (p.tether && owner?.kind === "champion" && p.dist > cfg.companionArmDistance) {
+      const anchor = anchorOf(state, owner);
+      if (anchor && Math.hypot(p.x - anchor.x, p.z - anchor.z) < p.radius + anchor.radius + cfg.companionTouchPad) {
+        stickLine(ctx, p, { kind: "unit", id: anchor.id });
+        endProjectile(ctx, i, "hook");
+        continue;
+      }
+    }
+
     let blocked = false;
     for (const o of state.obstacles) {
       // A furrow is a crack in the floor: shots fly over it.
@@ -293,6 +308,8 @@ export function updateProjectiles(ctx: Ctx): void {
         continue;
       }
       blocked = true;
+      // A line sticks to what stopped it.
+      if (p.tether) stickLine(ctx, p, { kind: "obstacle", id: o.id });
       break;
     }
     if (blocked) {
@@ -324,11 +341,19 @@ export function updateProjectiles(ctx: Ctx): void {
       // One quill a target from a whole spray: the first shot of the fan to land leaves it, for all of them.
       const noBarbs = p.barbed.includes(key);
       const onHit = p.pierced > 0 ? { ...p.onHit, damage: damageNow(p) } : p.onHit;
-      if (applyOnHit(ctx, t, onHit, credit ?? owner ?? null, origin.x, origin.z, { noBarbs }) && p.onHit.barbs && p.salvo >= 0 && !noBarbs) {
+      const landed = applyOnHit(ctx, t, onHit, credit ?? owner ?? null, origin.x, origin.z, { noBarbs });
+      if (landed && p.onHit.barbs && p.salvo >= 0 && !noBarbs) {
         for (const q of state.projectiles) if (q.salvo === p.salvo) q.barbed.push(key);
       }
       // The rest of its volley flies through whoever this one hit.
       if (p.volley >= 0) for (const q of state.projectiles) if (q.volley === p.volley && q !== p) q.hits.push(key);
+      // A companion that is no cover (CompanionDef.shotsPass) takes the hit, and the shot flies on.
+      if (t !== "orb" && t.kind === "companion" && companionDef(state, t).shotsPass) {
+        p.passed.push(key);
+        continue;
+      }
+      // A line that hit somebody reels its caster in to them.
+      if (landed && p.tether) reelToTarget(ctx, p, t);
       // A piercing shot goes on through them; the next in its way is hit for less.
       if (pierces(p)) {
         passThrough(ctx, p, key);
@@ -356,6 +381,7 @@ function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
   p.hook = false;
   p.throughCompanion = null;
   p.kindle = null;
+  p.tether = null;
   p.throughAlly = null;
   p.volley = -1;
   p.salvo = -1;

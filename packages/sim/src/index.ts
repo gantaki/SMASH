@@ -36,6 +36,8 @@ export { blocksSight, eyeSees, hiddenInGrass, pointVisibleTo, sightLine, veiledF
 export { arenaOf, arenaShape, floorTiles, labFits, spawnsOf, spikedWall, tileAt, wallCorners, wallDistance, wallInradius, wallReach, type FloorTile, type WallDistance } from "./floor.ts";
 export { daisRadius, flowAt, labOn, layoutIdOf, padsOf, portalsOf, surfaceAt, surfaceOfTile, tileFlow, type LayoutId } from "./surfaces.ts";
 export { centerHold, centerIncome, shardUseful, type CenterHold } from "./objectives.ts";
-export { shoveOutcome, type ShoveOutcome } from "./preview.ts";
+export { shoveOutcome, wallThrowPreview, type ShoveOutcome } from "./preview.ts";
+export { anchorOf, leapReach, leapsOffWall, recastOpen } from "./perch.ts";
+export { ricochetPath } from "./ricochet.ts";
 export { createStats, recordStats, scoreOf, summarizeMatch, type MatchStats, type PlayerStats, type SummaryRow } from "./stats.ts";
 export { runBotMatch, type BotMatchOptions, type MatchResult } from "./headless.ts";

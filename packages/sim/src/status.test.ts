@@ -732,3 +732,25 @@ describe("quills (OnHit.barbs)", () => {
     expect(STATUSES.quills.companions).toBeFalsy();
   });
 });
+
+describe("perch (ProjectileAbility.tether)", () => {
+  it("is a stance of its line's slot: it stops walking and nothing else, and lifts its champion off the ground", async () => {
+    const { latch } = await import("@smash/content");
+    const { offGround } = await import("./index.ts");
+    const { movable } = await import("./combat.ts");
+    const { blocked } = await import("./status.ts");
+    const s = scene(["latch", "grakk"]);
+    const ctx = s.ctx();
+    // Without the slot it belongs to it does not take, like any stance.
+    expect(applyStatus(ctx, s.a, { id: "perch", duration: 1 })).toBe(false);
+    expect(applyStatus(ctx, s.a, { id: "perch", duration: 1 }, { slot: "secondary" })).toBe(true);
+    expect(blocked(s.a, "move")).toBe(true);
+    for (const slot of ["primary", "mobility", "q", "e", "ultimate"] as const) expect(abilityBlocked(s.a, slot, latch.abilities[slot]!), slot).toBe(false);
+    expect(offGround(s.a)).toBe(true);
+    expect(movable(s.a)).toBe(false);
+    // Not control and not a debuff: a cleanse leaves it on.
+    cleanse(ctx, s.a);
+    expect(hasStatus(s.a, "perch")).toBe(true);
+    expect(STATUSES.perch.category).toBe("stance");
+  });
+});

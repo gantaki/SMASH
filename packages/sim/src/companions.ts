@@ -573,6 +573,10 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           c.modeTime = cmd.duration;
           c.attackTimer = 0;
           ctx.events.push({ t: "companionLantern", unit: c.id, x: c.x, z: c.z, radius: cmd.radius, duration: cmd.duration });
+        } else if (cmd.kind === "hang") {
+          // Where it was sent, it hangs for its time and does nothing else: a wall for its owner's buttons (perch.ts).
+          c.mode = "sentry";
+          c.modeTime = cmd.duration;
         } else if (cmd.kind === "chase") {
           // Down where it was thrown: it lies there in plain sight until it wakes.
           c.mode = "arm";

@@ -63,8 +63,9 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
       if (denial) ctx.events.push({ t: "pressDenied", unit: u.id, slot: b.slot, ex: b.ex, reason: denial.reason, time: denial.time });
       return false;
     });
-  } else if (input.holdPrimary) {
+  } else if (input.holdPrimary && !u.perch) {
     // Held, the basic attack repeats as its base version: an EX is a press of its own.
+    // (Not up on a perch, where the button lets go of the wall: that takes a press of its own.)
     tryCast(ctx, u, "primary");
   }
 }

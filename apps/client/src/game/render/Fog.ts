@@ -301,10 +301,25 @@ export class Fog {
     u.uOpacity!.value = this.level * FOG_OPACITY;
     if (on) {
       const m = this.maskMat.uniforms;
-      const n = Math.min(eyes.length, MAX_EYES);
-      for (let i = 0; i < n; i++) {
-        const p = pose(eyes[i]!);
-        this.eyes[i]!.set(p.x, p.z, Math.min(sightRange(eyes[i]!), NO_LIMIT));
+      let n = 0;
+      for (const eye of eyes) {
+        if (n >= MAX_EYES) break;
+        const p = pose(eye);
+        const reach = Math.min(sightRange(eye), NO_LIMIT);
+        this.eyes[n++]!.set(p.x, p.z, reach);
+        // Up on a perch (status `perch`) it sees over what it sits on (the sim's rule, vision.ts): drawn as a second
+        // eye at the same spot on the far side of that wall.
+        const on = eye.kind === "champion" && eye.perch?.kind === "obstacle" ? eye.perch.id : -1;
+        const o = on >= 0 ? state.obstacles.find((q) => q.id === on) : undefined;
+        if (!o || !blocksSight(o) || n >= MAX_EYES) continue;
+        if (o.shape === "circle") this.eyes[n++]!.set(2 * o.x - p.x, 2 * o.z - p.z, reach);
+        else {
+          const co = Math.cos(o.rot);
+          const si = Math.sin(o.rot);
+          const lx = (p.x - o.x) * co + (p.z - o.z) * si;
+          const lz = (p.x - o.x) * si - (p.z - o.z) * co;
+          this.eyes[n++]!.set(o.x + lx * co - lz * si, o.z + lx * si + lz * co, reach);
+        }
       }
       m.uEyeCount!.value = n;
       let nb = 0;

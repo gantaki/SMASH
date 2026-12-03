@@ -6,6 +6,8 @@ import { spikedWall, wallPenetration } from "./floor.ts";
 import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { sicCompanion, spillCompanion } from "./companions.ts";
+import { vault } from "./perch.ts";
+import { shoveOutcome } from "./preview.ts";
 import { abilityOf, championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
 import {
   addBarbs,
@@ -26,6 +28,7 @@ import {
   removeStatus,
   stanceAbility,
   statusOf,
+  statusSlot,
 } from "./status.ts";
 
 export type Target = Unit | "orb";
@@ -63,8 +66,8 @@ const fighting = (ctx: Ctx): boolean => ctx.state.phase === "fight";
 /** Units that crowd control can affect right now. */
 export const controllable = (u: Unit): boolean => !u.dead && !isUnstoppable(u);
 
-/** Units that can be shoved, dragged or carried right now: controllable, and not floating. */
-export const movable = (u: Unit): boolean => controllable(u) && !hasStatus(u, "hover");
+/** Units that can be shoved, dragged or carried right now: controllable, and not floating or up on a perch. */
+export const movable = (u: Unit): boolean => controllable(u) && !hasStatus(u, "hover") && !hasStatus(u, "perch");
 
 export function cancelCast(ctx: Ctx, u: Unit, reason: "cancelled" | "interrupted" = "interrupted"): void {
   if (u.kind !== "champion" || !u.cast) return;
@@ -139,6 +142,8 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   }
 
   if (target.dead) return false;
+  // Up on a perch, what strikes the ground does not reach (status `perch`).
+  if (opts.ground && hasStatus(target, "perch")) return false;
 
   // Fog of war: a hit gives away both ends of it for a moment. A countered or braced hit still shows the attacker.
   const until = state.roundTime + rules.vision.revealTime;
@@ -212,9 +217,12 @@ export function breakVeil(ctx: Ctx, u: ChampionUnit, loseAmbush: boolean): void 
 
 function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
   const a = stanceAbility(t, "counter");
+  const slot = statusSlot(t, "counter");
   removeStatus(ctx, t, "counter", "consumed");
   ctx.events.push({ t: "counter", unit: t.id, attacker: source.id });
   if (!a) return;
+  // A counter that vaults (CounterAbility.vault) punishes nobody: it is over the attacker, and empowered when it lands.
+  if (a.vault && slot) return vault(ctx, t, source, a, slot);
   applyStatus(ctx, t, { id: "empowered", duration: a.empowerDuration });
   if (!source.dead && Math.hypot(source.x - t.x, source.z - t.z) < a.punishRange) {
     applyOnHit(ctx, source, a.punish, t, t.x, t.z, { dot: true, blow: true });
@@ -250,6 +258,7 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   u.roll = null;
   u.retaliate = { pending: false, timer: 0 };
   u.brace = null;
+  u.perch = u.reel = u.recast = u.ricochet = null;
   clearStatuses(u);
   u.buffer = [];
   ctx.events.push({ t: "death", unit: u.id });
@@ -542,6 +551,15 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   }
   // The blow points its champion's hunter at whoever it hit.
   if (onHit.sendsCompanion && source?.kind === "champion" && !target.dead) sicCompanion(ctx, source, target);
+  if (onHit.wallThrow) {
+    // A shove that needs a wall: thrown to what is solid behind it along the blow, or not moved at all.
+    const w = onHit.wallThrow;
+    const dx = target.x - ox;
+    const dz = target.z - oz;
+    const d = Math.hypot(dx, dz) || 1;
+    if (movable(target) && shoveOutcome(ctx.state, target, dx / d, dz / d, w.reach, true).slam) knock(ctx, target, dx / d, dz / d, w.reach, w.reach / w.speed, source, 0, 0, true);
+    else applyStatuses(ctx, target, w.otherwise, { source });
+  }
   return true;
 }
 

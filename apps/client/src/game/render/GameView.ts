@@ -1801,6 +1801,55 @@ export class GameView {
           this.shakeAt(e.x, e.z, 0.8);
           this.sound("fire_explosion", e.x, e.z);
           break;
+        // ---------- a line that reels its caster in, a perch, a ricochet (placeholders: plain rings and dust) ----------
+        case "tether": {
+          // The thread from him to where it stuck, for the moment he is reeled in along it.
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          const a = abilityById(e.abilityId);
+          fx.strand(u.x, u.z, e.x, e.z, a?.color ?? 0xf0dcae, 0.3);
+          fx.wave(e.x, e.z, 0.7, a?.color ?? 0xf0dcae, 0.25);
+          break;
+        }
+        case "perch": {
+          const u = unit(e.unit);
+          if (u && !this.unseen(state, u)) fx.wave(e.x, e.z, 1.1, 0xf0dcae, 0.3, true);
+          break;
+        }
+        case "touchDown": {
+          // A landing: dust from under him, and a ring in his colour (it is what makes the next bite the heavy one).
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          p.emit(e.x, 0.3, e.z, { n: 14, spd: 2.6, up: 0.4, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.4, jit: 0.4 });
+          fx.wave(e.x, e.z, 1.3, abilityById(e.abilityId)?.color ?? 0xf0dcae, 0.28);
+          break;
+        }
+        case "vault": {
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          const col = this.palette(u, state);
+          p.emit(e.x, 1, e.z, { n: 16, spd: 3, up: 0.8, col: col[0], col2: col[1], life: 0.35, size: 0.35 });
+          this.sound("leap", e.x, e.z, 0.8);
+          break;
+        }
+        case "ricochetBounce": {
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          const col = this.palette(u, state);
+          fx.wave(e.x, e.z, 1.6, 0xf0dcae, 0.3, true);
+          p.emit(e.x, 1, e.z, { n: 22, spd: 5, dx: e.dx, dz: e.dz, cone: 0.9, col: col[0], col2: DUST[1], life: 0.4, size: 0.42 });
+          this.shakeAt(e.x, e.z, 0.25);
+          this.sound("shield_block", e.x, e.z, 0.9);
+          break;
+        }
+        case "ricochetPass": {
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          const col = this.palette(u, state);
+          p.emit(e.x, 1.1, e.z, { n: 18, spd: 6, up: 0.4, col: col[0], col2: col[1], life: 0.3, size: 0.4 });
+          this.sound(abilityById(e.abilityId)?.sfx?.hit, e.x, e.z);
+          break;
+        }
         default:
           break;
       }
