@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { arenas, defaultTuning, isChampionId, playableChampions, type ArenaId, type BotDifficulty, type ChampionId, type Tuning } from "@smash/content";
+import { defaultTuning, isChampionId, playableChampions, type ArenaId, type BotDifficulty, type ChampionId, type Tuning } from "@smash/content";
 import { AudioEngine } from "./audio/AudioEngine.ts";
 import { MENU_MUSIC } from "./audio/manifest.ts";
 import { VoiceDirector } from "./audio/voice/VoiceDirector.ts";
@@ -7,6 +7,9 @@ import { Game, type GameMode, type MatchSummary, type TrainingStats } from "./ga
 import { DEFAULT_FEEL, type ViewFeel } from "./game/render/feel.ts";
 import type { Lineup } from "./game/matchLoading.ts";
 import type { KitPatch } from "./game/kitTuning.ts";
+import { arenaName } from "./i18n/content.ts";
+import { useLang } from "./i18n/locale.ts";
+import { t } from "./i18n/t.ts";
 import { useOnlineRoom } from "./net/useOnlineRoom.ts";
 import type { ChatChannel } from "@smash/protocol";
 import { Chat } from "./ui/Chat.tsx";
@@ -43,6 +46,11 @@ const defaultChampion = (): ChampionId => {
 };
 
 export function App() {
+  // The whole tree is drawn again in a newly picked language (the menu's switch, ui/LangPicker.tsx).
+  const language = useLang();
+  useEffect(() => {
+    document.documentElement.lang = language;
+  }, [language]);
   const audio = useMemo(() => new AudioEngine(), []);
   const voice = useMemo(() => new VoiceDirector(audio), [audio]);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -339,7 +347,7 @@ export function App() {
 
   return (
     <>
-      <canvas key={`stage-${run}`} ref={canvas} className={screen === "menu" && fadeIn ? "stage demo" : "stage"} tabIndex={0} aria-label="Arena" />
+      <canvas key={`stage-${run}`} ref={canvas} className={screen === "menu" && fadeIn ? "stage demo" : "stage"} tabIndex={0} aria-label={t("Arena")} />
       <div key={`ov-${run}`} ref={overlay} className="ov" />
       {leaving !== null && <canvas key={`stage-${leaving}`} className="stage leaving" aria-hidden="true" />}
       {leaving !== null && <div key={`ov-${leaving}`} className="ov leaving" />}
@@ -353,11 +361,11 @@ export function App() {
         <MatchLoading
           key={run}
           lineup={load.lineup}
-          arena={arenas[isOnlineMatch && online.activeMatch ? online.activeMatch.arena : arenaId].name}
-          mode={isOnlineMatch ? (coop ? "Online · 2v2 against bots" : "Online duel") : mode === "training" ? "Training range" : mode === "duel2" ? "2v2" : "Duel"}
+          arena={arenaName(isOnlineMatch && online.activeMatch ? online.activeMatch.arena : arenaId)}
+          mode={isOnlineMatch ? (coop ? t("Online · 2v2 against bots") : t("Online duel")) : mode === "training" ? t("Training range") : mode === "duel2" ? t("2v2") : t("Duel")}
           share={load.share}
           begun={load.begun}
-          waitingFor={isOnlineMatch ? (coop ? "team-mate" : "opponent") : null}
+          waitingFor={isOnlineMatch ? (coop ? t("Waiting for the team-mate") : t("Waiting for the opponent")) : null}
           onGone={loadGone}
         />
       )}
@@ -413,11 +421,11 @@ export function App() {
       {screen === "game" && isOnlineMatch && opponentLeft && (
         <div className="screen">
           <div className="panel small">
-            <h1>{coop ? "Team-mate disconnected" : "Opponent disconnected"}</h1>
-            <p className="sub">The P2P connection to the {coop ? "team-mate" : "opponent"} was lost.</p>
+            <h1>{coop ? t("Team-mate disconnected") : t("Opponent disconnected")}</h1>
+            <p className="sub">{coop ? t("The P2P connection to the team-mate was lost.") : t("The P2P connection to the opponent was lost.")}</p>
             <div className="row">
               <button className="go" onClick={toMenu}>
-                Back to menu
+                {t("Back to menu")}
               </button>
             </div>
           </div>

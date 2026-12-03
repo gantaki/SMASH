@@ -6,6 +6,8 @@
 // them for the visit, and tells whoever listens when one changes. To add a setting: a field in `Settings`, a row in
 // SETTINGS, and a reader where it takes effect (`settings.subscribe`); the panel draws it by itself.
 
+import { tKey } from "../i18n/t.ts";
+
 export interface Settings {
   /** Light bleeds from what glows: fire, lanterns, the orb, spells (render/post/Bloom.ts). */
   bloom: boolean;
@@ -24,6 +26,7 @@ export type SettingKey = keyof Settings;
 export interface SettingRow<K extends SettingKey = SettingKey> {
   key: K;
   section: "Graphics" | "Audio";
+  /** English, marked for translation (i18n/t.ts): the panel shows it through `t`. */
   label: string;
   hint: string;
   default: Settings[K];
@@ -32,11 +35,11 @@ export interface SettingRow<K extends SettingKey = SettingKey> {
 }
 
 export const SETTINGS: readonly SettingRow[] = [
-  { key: "bloom", section: "Graphics", label: "Bloom", hint: "Fire, lanterns and spells glow. Costs a little on a laptop's built-in graphics.", default: false, query: "bloom" },
-  { key: "statusScreen", section: "Graphics", label: "Status on screen", hint: "A stun, a sleep, a blind and the like on your champion tint the edge of the screen; a stun sways it.", default: true, query: "statusfx" },
-  { key: "perf", section: "Graphics", label: "Frame time", hint: "Shows frames a second and what a frame costs, in a corner of the fight.", default: false, query: "perf" },
-  { key: "sound", section: "Audio", label: "Sound", hint: "Hits, spells, cues and voices. The music has a switch of its own. Key: M.", default: true, query: "sound" },
-  { key: "music", section: "Audio", label: "Music", hint: "The menu's and the fight's music. Key: N.", default: true, query: "music" },
+  { key: "bloom", section: "Graphics", label: tKey("Bloom"), hint: tKey("Fire, lanterns and spells glow. Costs a little on a laptop's built-in graphics."), default: false, query: "bloom" },
+  { key: "statusScreen", section: "Graphics", label: tKey("Status on screen"), hint: tKey("A stun, a sleep, a blind and the like on your champion tint the edge of the screen; a stun sways it."), default: true, query: "statusfx" },
+  { key: "perf", section: "Graphics", label: tKey("Frame time"), hint: tKey("Shows frames a second and what a frame costs, in a corner of the fight."), default: false, query: "perf" },
+  { key: "sound", section: "Audio", label: tKey("Sound"), hint: tKey("Hits, spells, cues and voices. The music has a switch of its own. Key: M."), default: true, query: "sound" },
+  { key: "music", section: "Audio", label: tKey("Music"), hint: tKey("The menu's and the fight's music. Key: N."), default: true, query: "music" },
 ];
 
 export const DEFAULT_SETTINGS: Settings = Object.fromEntries(SETTINGS.map((r) => [r.key, r.default])) as unknown as Settings;

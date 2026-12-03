@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
+import { t } from "../i18n/t.ts";
 import { HowToPlay } from "./HowToPlay.tsx";
 import { SettingsButton, SettingsPanel } from "./Settings.tsx";
 import { SoundToggle } from "./SoundToggle.tsx";
@@ -19,23 +20,23 @@ export function PauseMenu({ online, audio, onResume, onLeave }: PauseMenuProps) 
   return (
     <div className="screen">
       <div className="panel pause" inert={help || settingsOpen}>
-        <h1>{online ? "Menu" : "Paused"}</h1>
-        {online && <p className="sub">The match goes on in the background</p>}
+        <h1>{online ? t("Menu") : t("Paused")}</h1>
+        {online && <p className="sub">{t("The match goes on in the background")}</p>}
         <div className="pause-actions">
           <button className="go" onClick={onResume}>
-            Resume
+            {t("Resume")}
           </button>
           <SoundToggle audio={audio} className="ghost" />
           <SettingsButton className="ghost" onClick={() => setSettingsOpen(true)} />
           <button className="ghost" onClick={() => setHelp(true)}>
-            How to play
+            {t("How to play")}
           </button>
           <button className="ghost" onClick={onLeave}>
-            Leave match
+            {t("Leave match")}
           </button>
         </div>
         <p className="pause-hint">
-          <kbd>Esc</kbd> resume
+          <kbd>Esc</kbd> {t("resume")}
         </p>
       </div>
       {help && <HowToPlay onClose={() => setHelp(false)} />}

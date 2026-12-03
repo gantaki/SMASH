@@ -1,6 +1,7 @@
 // What the loading screen waits for, and for how long. Pure: the component (LoadingScreen.tsx) does the fetching.
 
 import { arena, rules } from "@smash/content";
+import { t } from "../i18n/t.ts";
 import { ABILITY_ART, LOADING_ART, LOGO, MODE_ART, PORTRAITS, TILES } from "./art.ts";
 
 /** Shown at least this long, so that on a fast line it reads as a title card and not as a flash. Seconds. */
@@ -65,16 +66,17 @@ export function loadingProgress(elapsedS: number, loaded: number, total: number)
  */
 export function loadingTips(): string[] {
   const e = rules.energy;
+  // A value of the markup that holds a {{placeholder}} reads "{{{stun}} s}": the inner pair is filled first.
   return [
-    `Tip: knock a foe into stone and they are [stun] for {${rules.slam.stun} s} and take {${rules.slam.damage} damage}.`,
-    `Tip: wood gives. A foe knocked into it is not stunned, only [slow], and takes {${rules.bump.damage} damage}.`,
-    "Tip: every attack shows its wind-up on the ground. Step out of it.",
-    `Tip: stand on the stone dais alone and your team charges {${e.center.perSecond} energy} a second.`,
-    `Tip: hold Shift with a button that has an EX mark to play its EX version for {${e.exCost} energy}.`,
-    "Tip: press C to cancel a wind-up. Its cooldown is not spent.",
-    "Tip: behind a concrete wall the enemy loses sight of you.",
-    "Tip: wood breaks, stone does not. Crates can be pushed and thrown at the enemy.",
-    `Tip: break the orb in the middle for {${arena.orb.reward.heal} health} and {${arena.orb.reward.energy} energy}.`,
-    "Tip: E is control: it holds, moves or shuts down your foe.",
+    t("Tip: knock a foe into stone and they are [stun] for {{{stun}} s} and take {{{damage}} damage}.", { stun: rules.slam.stun, damage: rules.slam.damage }),
+    t("Tip: wood gives. A foe knocked into it is not stunned, only [slow], and takes {{{damage}} damage}.", { damage: rules.bump.damage }),
+    t("Tip: every attack shows its wind-up on the ground. Step out of it."),
+    t("Tip: stand on the stone dais alone and your team charges {{{rate}} energy} a second.", { rate: e.center.perSecond }),
+    t("Tip: hold Shift with a button that has an EX mark to play its EX version for {{{cost}} energy}.", { cost: e.exCost }),
+    t("Tip: press C to cancel a wind-up. Its cooldown is not spent."),
+    t("Tip: behind a concrete wall the enemy loses sight of you."),
+    t("Tip: wood breaks, stone does not. Crates can be pushed and thrown at the enemy."),
+    t("Tip: break the orb in the middle for {{{heal}} health} and {{{energy}} energy}.", { heal: arena.orb.reward.heal, energy: arena.orb.reward.energy }),
+    t("Tip: E is control: it holds, moves or shuts down your foe."),
   ];
 }
