@@ -161,7 +161,7 @@ type Watched = { readonly units: readonly { id: number; kind: string; dead: bool
 /**
  * Watches the champions for one that has just died and slows the game down for it (deathTimeScale). It reads only
  * what the state says (who is dead now, whether the fight has just ended), so it works the same on the host, offline
- * and on the online guest, whose prediction may see a death before the host's snapshot confirms it.
+ * and on the online guest, which hands it the host's snapshots (not its own prediction, ticks ahead of the host).
  */
 export class DeathSlowMo {
   private readonly dead = new Set<number>();

@@ -282,7 +282,9 @@ export class Game {
           if (!res) return;
           this.begin();
           this.state = this.guestSession!.state;
-          this.deathSlow.observe(this.state);
+          // From the host's state, not the prediction: the guest slows with the host, not ticks ahead of it (it
+          // would stop sending inputs while the host still runs at full speed), and never for a death it mispredicted.
+          this.deathSlow.observe(res.authState);
           this.view.correct(before, this.state);
           this.track(res.events, res.authState);
           this.view.handle(res.events, res.authState);
@@ -508,7 +510,6 @@ export class Game {
         this.state = this.guestSession.state;
         // A refused press is answered at once from the prediction; the host's report of it comes too late to matter.
         this.view.denied(this.guestSession.localEvents, this.state);
-        this.deathSlow.observe(this.state);
         if (net) {
           const online = this.opts.online!;
           online.room.sendInput(net, online.peerIds[0]!);

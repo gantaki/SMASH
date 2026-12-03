@@ -32,7 +32,9 @@ seconds online, interrupts a game whose rounds are short.
 5. **A death slows the game as Battlerite's does** (`DEFAULT_FEEL` in `render/feel.ts`): no stop, 8% for 0.8 s and
    0.2 s back; the death that ends the round, 2% for 1.6 s and 0.2 s back. `DeathSlowMo` tells that one apart by the
    phase turning from `fight` to `roundEnd` (or `matchEnd`) when the death is seen: the sim ends the round on the tick
-   of the death. It still paces the ticks only (ADR 0020).
+   of the death. It still paces the ticks only (ADR 0020). Online the guest reads it from the host's snapshots, not
+   from its prediction (ADR 0020's open consequence, which these numbers would have made bite): a guest a few ticks
+   ahead slowing to 8% first would starve the host of its inputs while the host still ran at full speed.
 
 ## Consequences
 
@@ -40,8 +42,9 @@ seconds online, interrupts a game whose rounds are short.
   slower, and the bots, which press as they please, are held to it too. Win rates may move; a bot batch and the
   cross-kit smoke run are worth running before tuning anything on it.
 - Online, nothing is held at a round's end any more: the host and the guest step on through the round-end delay; both
-  slow down for the deciding death from the state, as for any other. `PROTOCOL_VERSION` is 8: peers of the old
-  build would wait for a replay that never comes, and the sim rules changed anyway.
+  slow down for the deciding death from the state, as for any other. Peers of the old build are kept apart: the
+  P2P rooms' `APP_ID` is `smash-arena-p2p-v4` (an old host would hold the match for a replay the new guest never
+  plays, and the sim rules changed anyway), and the lobby's `PROTOCOL_VERSION` is 8.
 - At 2% for 1.6 s, the final blow is seen frozen rather than replayed: the ragdoll's flight and the effects play in
   slow motion. If it reads too little without a replay, the slow motion's numbers are on the training range's Death tab.
 - A press made during the moment after a cast fires at its end: mashing two buttons plays them one after another, 0.2

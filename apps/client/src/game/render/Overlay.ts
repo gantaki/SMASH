@@ -144,16 +144,16 @@ export class Overlay {
     this.bars.set(c.id, this.makeBar(`hb pet ${ally ? "me" : "foe"}`, null, false, true));
   }
 
-  /**
-   * A press the viewer made that was refused: the button's icon (`iconHtml`, an <img> or an inline <svg>) and `text`
-   * (the seconds left on its cooldown, or why) beside the champion's bar. A new refusal replaces the one shown.
-   */
   /** A wind-up with a cast bar was cut short: the bar turns red where it stopped and fades (INTERRUPT). */
   castCut(unitId: number): void {
     const bar = this.bars.get(unitId);
     if (bar?.cast) bar.cut = INTERRUPT.time;
   }
 
+  /**
+   * A press the viewer made that was refused: the button's icon (`iconHtml`, an <img> or an inline <svg>) and `text`
+   * (the seconds left on its cooldown, or why) beside the champion's bar. A new refusal replaces the one shown.
+   */
   deny(unitId: number, iconHtml: string, text: string): void {
     const bar = this.bars.get(unitId);
     if (!bar) return;

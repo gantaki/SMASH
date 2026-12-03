@@ -320,8 +320,11 @@ export function cancelAction(ctx: Ctx, u: ChampionUnit): boolean {
     removeStatus(ctx, u, "bristle", "broken");
   } else if (u.burst) {
     // The rest of a volley is dropped; what has been fired stays fired.
+    // The rest of the volley's wait goes, the moment after a cast (rules.afterCast) does not: no other ability in the
+    // same instant as the cancel.
+    const volley = abilityOf(u, u.burst.slot);
+    u.recovery = Math.min(u.recovery, volley ? afterCast(u, u.burst.slot, volley) : 0);
     u.burst = null;
-    u.recovery = 0;
   } else if (u.cast) cancelCast(ctx, u, "cancelled");
   else {
     u.channel = null;

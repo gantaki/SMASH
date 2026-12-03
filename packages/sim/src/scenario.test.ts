@@ -31,6 +31,7 @@ import {
   type SimEvent,
 } from "./index.ts";
 import { knock } from "./combat.ts";
+import { arenaShape, wallDistance } from "./floor.ts";
 import type { Ctx } from "./context.ts";
 import { applyStatus } from "./status.ts";
 import { lendHarpoon } from "./testHarpoon.ts";
@@ -380,6 +381,20 @@ describe("casting", () => {
   });
 });
 
+describe("a shot at the arena wall", () => {
+  it("ends where it meets the wall, not where its last step took it past", () => {
+    const s = scene("pyra", "grakk");
+    s.state.obstacles = [];
+    place(s.a, 0, 10);
+    place(s.b, 10, -10);
+    s.press(0, "primary", 0, 30);
+    const ev = s.run(2);
+    const end = of(ev, "projectileEnd").find((e) => e.reason === "blocked");
+    expect(end).toBeDefined();
+    expect(wallDistance(arenaShape(s.state), end!.x, end!.z).distance).toBeCloseTo(rules.projectile.wallMargin, 6);
+  });
+});
+
 describe("cancelling a cast", () => {
   it("aborts the wind-up for free, then cannot cancel again for a moment", () => {
     const s = scene();
@@ -403,6 +418,27 @@ describe("cancelling a cast", () => {
     s.run(TICK_DT);
     s.inputs[0].cancel = false;
     expect(s.a.cast?.slot).toBe("secondary");
+  });
+
+  it("cuts a volley short, but keeps the moment after its first shot: no other ability in the same instant", () => {
+    const s = scene("lune", "grakk");
+    place(s.a, 0, 4);
+    place(s.b, 10, -10);
+    const shard = lune.abilities.primary!;
+    s.press(0, "primary", 0, 10);
+    s.run(shard.castTime! + TICK_DT);
+    expect(s.a.burst).not.toBeNull();
+    s.inputs[0].cancel = true;
+    s.press(0, "mobility", 5, 10);
+    const ev = s.run(TICK_DT);
+    s.inputs[0].cancel = false;
+    expect(s.a.burst).toBeNull();
+    expect(of(ev, "castStart")).toHaveLength(0);
+    expect(s.a.recovery).toBeGreaterThan(0);
+    expect(s.a.recovery).toBeLessThanOrEqual(rules.afterCast.basicRanged);
+    // Kept, it goes once the moment is over.
+    const rest = s.run(rules.afterCast.basicRanged + (lune.abilities.mobility!.castTime ?? 0) + 0.1);
+    expect([...of(rest, "castStart"), ...of(rest, "abilityFire")].map((e) => e.slot)).toContain("mobility");
   });
 
   it("stops a channel but does not refund it", () => {
