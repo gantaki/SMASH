@@ -407,7 +407,8 @@ describe("Lure", () => {
     const s = scene();
     const d = stand(s, 6, 0);
     s.press(0, "e", 0, 0);
-    s.run(LURE.castTime! + 0.3);
+    // Timed from the moment the feather lands, so the windows below do not depend on its flight.
+    for (let i = 0; i < 120 && !hasStatus(s.b, "lure"); i++) s.run(TICK_DT);
     expect(statusOf(s.b, "lure")).toMatchObject({ source: s.a.id });
     // Its player pulls away, aims and presses: none of it counts.
     s.inputs[1]!.move = { x: -1, z: 0 };

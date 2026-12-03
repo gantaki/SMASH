@@ -12,7 +12,7 @@ export const wisp: CompanionDef = {
   attack: {
     kind: "ranged",
     projectile: {
-      speed: 11,
+      speed: 18,
       range: 6,
       radius: 0.24,
       onHit: { damage: 4 },
@@ -28,7 +28,7 @@ export const wisp: CompanionDef = {
   charged: {
     interval: 0.7,
     projectile: {
-      speed: 14.5,
+      speed: 26,
       range: 10,
       radius: 0.24,
       onHit: { damage: 5 },

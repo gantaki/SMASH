@@ -286,7 +286,9 @@ describe("what one kit's control does to a champion in the middle of another kit
       for (let i = 0; i < 180 && !(pet.mode === "circle" && pet.modeTime <= snuffer.duration); i++) s.run(TICK_DT);
       expect(pet.mode).toBe("circle");
       expect(pet.ringed).toEqual([held.id]);
-      s.press(3, "secondary", held.x, held.z);
+      // Aimed a step short of him: the Snuffer hangs over the middle of its circle, on the Grakk, and a tongue that
+      // touched it would lick the Snuffer instead.
+      s.press(3, "secondary", held.x, held.z - 0.9);
       const ev = s.run(tongue.castTime! + 1);
       expect(held.inside).toBe(g.id);
       // Carried out like a blink: nobody walked over the line, so nothing broke it and nobody is stunned.

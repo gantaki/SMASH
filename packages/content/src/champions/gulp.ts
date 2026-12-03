@@ -66,8 +66,8 @@ export const gulp: Champion = {
       // A shot every 0.65 s: 13.8 damage a second, the low end of the roster.
       cooldown: 0.35,
       castTime: 0.3,
-      castMoveMultiplier: 0.65,
-      speed: 18,
+      castMoveMultiplier: 0.5,
+      speed: 26,
       range: 10,
       radius: 0.3,
       onHit: { damage: 9, status: [{ id: "slow", amount: 0.25, duration: 0.6, fading: true }] },
@@ -83,9 +83,9 @@ export const gulp: Champion = {
       description: "A tongue to the cursor ({mid range}). An enemy: {10 damage}, dragged toward him. A crate, his *Tadpole* or an ally at its tip is swallowed for up to {4 s} (an ally: {1.5 s}).",
       icon: "tongue",
       cooldown: 6.5,
-      castTime: 0.3,
-      castMoveMultiplier: 0.6,
-      speed: 26,
+      castTime: 0.45,
+      castMoveMultiplier: 0.35,
+      speed: 36,
       range: 9,
       radius: 0.4,
       // A drag, not a throw: back along the tongue, never past him. (A tug in the sim: something solid on the way is a slam.)

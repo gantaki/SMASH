@@ -1796,7 +1796,8 @@ describe("Lune", () => {
     place(pet, -1.5, 6);
     // Shot straight down the line x = -4.5: inside the pull it bends toward x = -1.5.
     s.press(0, "secondary", -4.5, 0);
-    s.run(ebb.castTime! + 0.35);
+    // Six and a half meters down its flight, whatever its speed: inside the pull, short of its range.
+    s.run(ebb.castTime! + 6.5 / ebb.speed);
     const shot = s.state.projectiles.find((p) => p.abilityId === ebb.id)!;
     expect(shot.vx).toBeGreaterThan(0.5);
   });

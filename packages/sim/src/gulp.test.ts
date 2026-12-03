@@ -409,7 +409,8 @@ describe("Open Wide", () => {
     expect(s.a.mouth?.content.kind === "shots" && s.a.mouth.content.shots.length).toBe(5);
     expect(s.a.maw).toBeNull();
     s.press(0, "primary", s.b.x, s.b.z);
-    const back = s.run(spit.castTime! + 0.1);
+    // Counted the tick after they leave: at a dust's speed the middle ones are at Hush a few ticks later.
+    const back = s.run(spit.castTime! + TICK_DT * 2);
     const flying = s.state.projectiles.filter((p) => p.owner === s.a.id);
     expect(flying).toHaveLength(5);
     expect(of(back, "projectileSpawn").filter((e) => e.owner === s.a.id)).toHaveLength(5);

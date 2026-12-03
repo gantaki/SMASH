@@ -170,15 +170,16 @@ describe("Note: through friends, and through the Fork", () => {
     place(s.b, 6, -10);
     standFork(s, -3, 4.5);
     const ev: SimEvent[] = [];
-    // Three notes inside a second and a half: one pulse.
+    // Three notes about as fast as she plays them (a note takes its wind-up and its cooldown): one pulse.
+    const beat = note.castTime! + note.cooldown + 0.05;
     for (let k = 0; k < 3; k++) {
       s.press(0, "primary", 0, 4.5);
-      ev.push(...s.run(0.6));
+      ev.push(...s.run(beat));
     }
     expect(of(ev, "companionPulse")).toHaveLength(1);
     // The next one, after the pause: a second pulse.
     s.press(0, "primary", 0, 4.5);
-    ev.push(...s.run(0.6));
+    ev.push(...s.run(beat));
     expect(of(ev, "companionPulse")).toHaveLength(2);
     expect(fork.pulse.cooldown).toBe(1.5);
   });
