@@ -2,6 +2,7 @@
 // To add a mechanic: add a kind to packages/content/src/types.ts and one entry to `behaviors` below.
 
 import {
+  ABILITY_SLOTS,
   arena,
   botDifficulty,
   getChampion,
@@ -23,11 +24,11 @@ import {
   removeObstacle,
   targetPos,
 } from "./combat.ts";
-import { blowCompanion, commandCompanion, kickCompanion, pushCompanion } from "./companions.ts";
+import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import type { DenyReason } from "./events.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
-import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
+import { hitsSolid, obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { abilityOf, chargeShareOf, companionOf, enemiesOf, kitAbility, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
@@ -42,6 +43,8 @@ const CONE_OBSTACLE_SLACK = 0.4;
 const PUSH_PAD = 0.2;
 /** Closer to a fault line than this counts as on it (numerical). */
 const LINE_EPS = 0.05;
+/** Ring places of a hall of mirrors this close to as near the cursor are a tie (numerical): the first in the ring's order wins. */
+const MIRROR_EPS = 1e-6;
 
 type AbilityOf<K extends AbilityKind> = Extract<Ability, { kind: K }>;
 type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<K>, slot: AbilitySlot) => void;
@@ -187,6 +190,8 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   u.ex = u.ex.filter((s) => s !== slot);
   if (a !== kitAbility(u, slot)) u.ex.push(slot);
   const castTime = (a.castTime ?? 0) * ctx.state.tuning.castTime;
+  // Where the cursor is at the press: what fixes its place now and goes off later reads it (a hall of mirrors).
+  u.castAt = { x: u.aim.x, z: u.aim.z };
   unveil(ctx, u, a);
   // Held to charge: the wind-up also lasts as long as the key is held (to its full charge), however short it is.
   const charged = chargeOf(a) !== undefined;
@@ -257,9 +262,20 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
  * ability's own (the last of a volley, ProjectileAbility.burst.last). `rounds`: how many projectiles its fan is this
  * time (a drum unloaded at once fires what is left in it).
  */
-export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onHit?: OnHit, rounds?: number): void {
-  const opts = { offset: rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, abilityId: a.id };
+export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onHit?: OnHit, rounds?: number, slot?: AbilitySlot): void {
+  // His doubles repeat a shot from a slot their command names (the `double` command): the same shot, from where each
+  // stands, at his cursor, for its share of the damage. Of the lot, only the first to reach a target shoves it.
+  const cmd = slot ? getChampion(u.champion).companion?.command : undefined;
+  // (A plain shot: a fan is not repeated.)
+  const doubles = slot && !a.fan && cmd?.kind === "double" && cmd.repeats.includes(slot) ? repeatersOf(ctx.state, u) : [];
+  const shove = doubles.length > 0 && (onHit ?? a.onHit).knockback ? ctx.state.nextId++ : undefined;
+  const opts = { offset: rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, abilityId: a.id, shove };
   const spec = onHit ? { ...a, onHit } : a;
+  for (const c of doubles) {
+    const copy = { ...spec, onHit: { ...spec.onHit, damage: spec.onHit.damage * c.echo } };
+    c.face = Math.atan2(u.aim.x - c.x, u.aim.z - c.z);
+    spawnProjectile(ctx, c, copy, u.aim.x - c.x, u.aim.z - c.z, { offset: rules.projectile.muzzleOffset, abilityId: a.id, shove });
+  }
   if (a.fan) spawnFan(ctx, u, spec, rounds === undefined ? a.fan : { ...a.fan, count: rounds }, u.aim.x - u.x, u.aim.z - u.z, opts);
   else spawnProjectile(ctx, u, spec, u.aim.x - u.x, u.aim.z - u.z, opts);
   // His companion curled up somewhere answers with a volley of its own, from where it lies.
@@ -284,7 +300,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       if (u.ammo <= 0) applyStatus(ctx, u, { id: "reload", duration: a.magazine.reload }, { source: u, slot });
       return;
     }
-    shoot(ctx, u, a, a.burst?.count === 1 ? a.burst.last : undefined);
+    shoot(ctx, u, a, a.burst?.count === 1 ? a.burst.last : undefined, undefined, slot);
     if (a.burst && a.burst.count > 1) {
       // The rest of the volley follows on its own clock (units.ts `volley`); nothing else starts until it is out.
       u.burst = { slot, left: a.burst.count - 1, timer: a.burst.interval };
@@ -679,6 +695,79 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   companionCommand(ctx, u) {
     const pet = companionOf(ctx.state, u);
     if (pet && pet.respawn <= 0) commandCompanion(ctx, pet, u, u.aim);
+  },
+
+  switch(ctx, u, a, slot) {
+    const { state } = ctx;
+    // While his hall of mirrors stands he goes from mirror to mirror: the button is back sooner.
+    const hall = u.mirrors > 0 ? ABILITY_SLOTS.map((s) => abilityOf(u, s)).find((b) => b?.kind === "mirrors") : undefined;
+    if (hall?.kind === "mirrors") u.cooldowns[slot] = hall.switchCooldown * state.tuning.cooldown;
+    const x = u.x;
+    const z = u.z;
+    const other = nearestRepeater(state, u, u.aim);
+    if (other) {
+      // The two trade places, at once; each goes on with what it was doing (a double still running runs on).
+      u.x = other.x;
+      u.z = other.z;
+      other.x = x;
+      other.z = z;
+      if (other.mode === "double") {
+        other.tx = x;
+        other.tz = z;
+      }
+      u.mvx = u.mvz = 0;
+      ctx.events.push({ t: "swap", unit: u.id, other: other.id, x, z, toX: u.x, toZ: u.z });
+      return;
+    }
+    // Nobody to trade with: a short blink, and a still image of him stays where he was.
+    const reached = reach(state, u, u.aim, a.maxRange);
+    const p = resolveSolid(state, reached.x, reached.z, u.radius);
+    u.x = p.x;
+    u.z = p.z;
+    u.mvx = u.mvz = 0;
+    const image = placeDouble(ctx, u, x, z, a.image, 0);
+    if (image) image.face = u.face;
+    ctx.events.push({ t: "swap", unit: u.id, other: image?.id ?? -1, x, z, toX: u.x, toZ: u.z });
+  },
+
+  fakeOut(_ctx, u, a, slot) {
+    u.fakeOut = { slot, time: a.duration };
+  },
+
+  mirrors(ctx, u, a) {
+    const { state } = ctx;
+    // Around where the cursor was at the press; he takes the place nearest where it is now.
+    const c = reach(state, u, u.castAt, a.maxRange);
+    const places: { x: number; z: number }[] = [];
+    for (let k = 0; k < a.count; k++) {
+      const angle = (k * TAU) / a.count;
+      const x = c.x + Math.sin(angle) * a.radius;
+      const z = c.z + Math.cos(angle) * a.radius;
+      // No place inside something solid, or outside the arena.
+      if (!hitsSolid(state, x, z, u.radius)) places.push({ x, z });
+    }
+    if (places.length === 0) return;
+    const far = (p: { x: number; z: number }) => Math.hypot(p.x - u.aim.x, p.z - u.aim.z);
+    const mine = places.reduce((best, p) => (far(p) < far(best) - MIRROR_EPS ? p : best));
+    const units: number[] = [];
+    for (const p of places) {
+      if (p === mine) {
+        u.x = p.x;
+        u.z = p.z;
+        u.mvx = u.mvz = 0;
+        units.push(u.id);
+        continue;
+      }
+      const copy = placeDouble(ctx, u, p.x, p.z, a.duration, a.damage);
+      if (!copy) continue;
+      copy.face = Math.atan2(u.aim.x - p.x, u.aim.z - p.z);
+      units.push(copy.id);
+    }
+    const dx = u.aim.x - u.x;
+    const dz = u.aim.z - u.z;
+    if (Math.hypot(dx, dz) > 0.01) u.face = Math.atan2(dx, dz);
+    u.mirrors = a.duration;
+    ctx.events.push({ t: "mirrors", unit: u.id, units, x: c.x, z: c.z, radius: a.radius, duration: a.duration, abilityId: a.id });
   },
 };
 

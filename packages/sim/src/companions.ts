@@ -8,7 +8,7 @@ import { wallPenetration } from "./floor.ts";
 import { clearLine, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile, spawnZone } from "./projectiles.ts";
-import { championById, chargeShareOf, companionOf, enemiesOf, holdCharge, offGround, resetCompanion, unitById, type ChampionUnit, type CompanionUnit, type Unit } from "./state.ts";
+import { championById, chargeShareOf, companionOf, enemiesOf, holdCharge, offGround, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Unit } from "./state.ts";
 import { applyStatus, blocked, clearStatuses, displacementFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
@@ -54,6 +54,8 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   }
   // A lantern comes with its light at the base; one already out keeps what it was fed.
   if (cmd.kind === "lantern" && c.light <= 0) c.light = cmd.light.base;
+  // A double repeats its owner from the moment it is sent, on the run as well as standing.
+  if (cmd.kind === "double") c.echo = cmd.damage;
   let t = reach(state, owner, aim, cmd.maxRange);
   c.target = -1;
   // A new command may pin, and be sent at somebody, again.
@@ -193,6 +195,53 @@ export function sicCompanion(ctx: Ctx, owner: ChampionUnit, target: Unit): boole
   return true;
 }
 
+/** The champion's doubles on the field that repeat its shots (the `double` command): not a still image. */
+export const repeatersOf = (state: Ctx["state"], owner: ChampionUnit): CompanionUnit[] =>
+  state.units.filter((u): u is CompanionUnit => u.kind === "companion" && u.owner === owner.id && !u.dead && u.echo > 0);
+
+/** Of the champion's doubles that shoot, the one standing nearest `p`: the one it trades places with. */
+export function nearestRepeater(state: Ctx["state"], owner: ChampionUnit, p: Vec2): CompanionUnit | undefined {
+  let best: CompanionUnit | undefined;
+  for (const c of repeatersOf(state, owner)) if (!best || Math.hypot(c.x - p.x, c.z - p.z) < Math.hypot(best.x - p.x, best.z - p.z)) best = c;
+  return best;
+}
+
+/**
+ * Stands one more double of the champion's at (x, z) for `time` seconds, turned as the champion is: a unit the
+ * `double` command keeps ready (its `spares`). `echo`: the share of their damage it repeats the champion's shots for
+ * (0: a still image). Returns it, or null when every unit is out already.
+ */
+export function placeDouble(ctx: Ctx, owner: ChampionUnit, x: number, z: number, time: number, echo: number): CompanionUnit | null {
+  const cmd = getChampion(owner.champion).companion?.command;
+  if (cmd?.kind !== "double" || time <= 0) return null;
+  // The Double itself is the command's; the others stand in for the kit's other buttons.
+  const c = ctx.state.units.find((u): u is CompanionUnit => u.kind === "companion" && u.owner === owner.id && u.dead && u.id !== owner.companion);
+  if (!c) return null;
+  resetCompanion(c, owner);
+  c.x = c.tx = x;
+  c.z = c.tz = z;
+  c.mode = "double";
+  c.modeTime = time;
+  c.echo = echo;
+  ctx.events.push({ t: "doublePlace", unit: c.id, x, z });
+  return c;
+}
+
+/**
+ * A double is popped (it was hit, or its champion's fake-out spent it): gone from the field at (x, z), which is where
+ * it is seen to pop. Not a death: nothing is paid for it and it can be made again at once.
+ */
+export function popDouble(ctx: Ctx, c: CompanionUnit, by: number, x = c.x, z = c.z): void {
+  c.dead = true;
+  c.hp = 0;
+  c.forced = null;
+  c.target = -1;
+  c.vx = c.vz = 0;
+  c.echo = 0;
+  clearStatuses(c);
+  ctx.events.push({ t: "doublePop", unit: c.id, x, z, by });
+}
+
 /** What a hunter's pounce lands: its onHit, without what holds (a root, a stun) once it has pinned this command. */
 function pounceOnHit(c: CompanionUnit, onHit: OnHit): OnHit {
   if (!c.pinned) return onHit;
@@ -328,7 +377,7 @@ function nearestEnemy(ctx: Ctx, c: CompanionUnit, list: Unit[], range: number, n
   for (const e of list) {
     const d = Math.hypot(e.x - c.x, e.z - c.z);
     if (d > range + e.radius || (needLine && !clearLine(ctx.state, c, e))) continue;
-    const score = d - (e.kind === "champion" ? rules.companion.championPriority : 0);
+    const score = d - (seemsChampion(ctx.state, e) ? rules.companion.championPriority : 0);
     if (score < bestScore) {
       bestScore = score;
       best = e;
@@ -541,7 +590,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       c.modeTime -= dt;
       if (c.modeTime <= 0) return leave(ctx, c);
       if (cmd.kind === "pounce" && fight) {
-        const t = enemies.find((e) => e.kind === "champion" && Math.hypot(e.x - c.x, e.z - c.z) < c.radius + e.radius + rules.companion.pounceTouchPad);
+        // (What passes for a champion, a double, is pounced on as one.)
+        const t = enemies.find((e) => seemsChampion(state, e) && Math.hypot(e.x - c.x, e.z - c.z) < c.radius + e.radius + rules.companion.pounceTouchPad);
         if (t) {
           applyOnHit(ctx, t, pounceOnHit(c, cmd.onHit), c, c.x, c.z);
           c.pinned = true;
@@ -582,7 +632,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           const t = nearestEnemy(
             ctx,
             c,
-            enemies.filter((e) => e.kind === "champion"),
+            enemies.filter((e) => seemsChampion(state, e)),
             cmd.searchRange,
             false,
           );
@@ -590,6 +640,10 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           c.mode = "engage";
           c.modeTime = cmd.searchEngageTime;
           c.target = t.id;
+        } else if (cmd.kind === "double") {
+          // Where it was sent, it stands, as its owner would.
+          c.mode = "double";
+          c.modeTime = cmd.duration;
         } else return leave(ctx, c);
       }
       break;
@@ -667,7 +721,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       if (target?.dead) target = undefined;
       if (!target && fight) {
         // Whoever is within its reach when it looks (centre to centre), the nearest first; once picked, it does not let go.
-        const near = enemies.filter((e) => e.kind === "champion" && Math.hypot(e.x - c.x, e.z - c.z) <= cmd.acquireRadius);
+        const near = enemies.filter((e) => seemsChampion(state, e) && Math.hypot(e.x - c.x, e.z - c.z) <= cmd.acquireRadius);
         target = nearestEnemy(ctx, c, near, cmd.acquireRadius, false) ?? undefined;
         if (target) ctx.events.push({ t: "companionChase", unit: c.id, target: target.id });
       }
@@ -696,6 +750,17 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       }
       if (c.modeTime <= 0) return leave(ctx, c);
       break;
+    }
+    case "double": {
+      // It stands where it is, turned to where its owner aims, until its time is up.
+      c.modeTime -= dt;
+      if (c.modeTime <= 0) return leave(ctx, c);
+      const ax = owner.aim.x - c.x;
+      const az = owner.aim.z - c.z;
+      if (Math.hypot(ax, az) > 0.05) c.face += angleDiff(Math.atan2(ax, az), c.face) * Math.min(1, dt * state.tuning.turnRate);
+      pushOut(ctx, c, false);
+      finish();
+      return;
     }
   }
 

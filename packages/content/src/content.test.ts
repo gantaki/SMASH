@@ -102,20 +102,22 @@ describe("champion content", () => {
         expect(["projectile", "cone", "smash"], primary!.id).toContain(primary!.kind);
         // A delayed circle is a signature too when it is control, not a second blast (Hush's Lullaby).
         expect(["projectile", "cone", "wall", "groundAoe"], secondary!.id).toContain(secondary!.kind);
-        expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil"], mobility!.id).toContain(mobility!.kind);
+        // (A switch trades places with the champion's double, or blinks and leaves a still image: Feint's.)
+        expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil", "switch"], mobility!.id).toContain(mobility!.kind);
         // A buff that throws off what holds the caster (a cleanse) defends too: it is the answer to a snare or a pin.
         const purge = q!.kind === "buff" && !!q!.cleanse;
         // A gust that throws the attacker off and takes the teeth out of their next blows defends too (Wingbeat).
         const gust = q!.kind === "cone" && !!q!.onHit.knockback && !!q!.onHit.status?.some((s) => s.id === "weaken");
         // A blast that also turns shots away from her defends against both a dive and a volley (Lune's Repulse).
         const repulse = q!.kind === "nova" && !!q!.deflect;
-        expect(repulse || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge || gust, q!.id).toBe(true);
+        // A stance that turns the next direct hit into a popped double defends as a counter does (Feint's Fake Out).
+        expect(q!.kind === "fakeOut" || repulse || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge || gust, q!.id).toBe(true);
         expect(c.abilities.companion!.kind).toBe("companionCommand");
       });
 
       it("puts control on E: it holds, moves or shuts down the enemy, announced (ADR 0021, GAME_DESIGN §3)", () => {
         const e = c.abilities.e!;
-        const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken"]);
+        const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken", "lure"]);
         const controls = (h: OnHit) => !!h.knockback || !!h.pull || !!h.status?.some((x) => CONTROL.has(x.id));
         // (A stripe that burns and slows whoever crosses it is control of where the enemy can go: Pyra's Firewall.)
         expect(onHits(e).some(controls), e.id).toBe(true);
@@ -124,7 +126,7 @@ describe("champion content", () => {
         expect(e.cooldown, e.id).toBeGreaterThanOrEqual(7);
         expect(e.castTime ?? 0, e.id).toBeGreaterThan(0);
         // Free hard control is short (the control budget's rule 1): what holds outright lasts at most 1.2 s.
-        for (const h of onHits(e)) for (const st of h.status ?? []) if (["stun", "root", "adrift", "silence", "fear"].includes(st.id)) expect(st.duration, e.id).toBeLessThanOrEqual(1.2);
+        for (const h of onHits(e)) for (const st of h.status ?? []) if (["stun", "root", "adrift", "silence", "fear", "lure"].includes(st.id)) expect(st.duration, e.id).toBeLessThanOrEqual(1.2);
       });
 
       it("can move an enemy: an ability or the companion knocks back or pulls (§2.3)", () => {
@@ -189,6 +191,24 @@ describe("champion content", () => {
           if (a.kind === "buff") for (const st of a.status) validStatus(st, a.id);
           // What a kit puts on its own side or leaves behind as it goes: statuses like any other.
           for (const st of a.kind === "projectile" ? (a.throughAlly ?? []) : a.kind === "channel" ? (a.allyTick ?? []) : a.kind === "blink" ? (a.departure?.status ?? []) : []) validStatus(st, a.id);
+          // A cloud left where a fake-out pops is for enemies, like a blink's puff.
+          if (a.kind === "fakeOut") {
+            for (const st of a.cloud?.status ?? []) {
+              validStatus(st, a.id);
+              expect(STATUSES[st.id].category, a.id).not.toBe("buff");
+            }
+            expect(a.duration, a.id).toBeGreaterThan(0);
+            expect(a.step, a.id).toBeGreaterThan(0);
+          }
+          // Trading places and a hall of copies need doubles to make: the units for them are the command's spares.
+          const doubles = c.companion!.command.kind === "double" ? c.companion!.command : undefined;
+          if (a.kind === "switch" || a.kind === "mirrors") expect(doubles, a.id).toBeDefined();
+          if (a.kind === "mirrors") {
+            expect(a.count, a.id).toBeGreaterThan(1);
+            expect(a.damage, a.id).toBeGreaterThan(0);
+            expect(a.damage, a.id).toBeLessThanOrEqual(1);
+            expect(a.switchCooldown, a.id).toBeGreaterThan(0);
+          }
           // Healing over time and the like go to allies; a puff left behind is for enemies.
           for (const st of a.kind === "projectile" ? (a.throughAlly ?? []) : a.kind === "channel" ? (a.allyTick ?? []) : []) expect(STATUSES[st.id].category, a.id).toBe("buff");
           if (a.kind === "blink" && a.departure) for (const st of a.departure.status) expect(STATUSES[st.id].category, a.id).not.toBe("buff");
@@ -287,6 +307,23 @@ describe("champion content", () => {
         }
         const cmd = c.companion!.command;
         if (cmd.kind === "roll") expect(cmd.windup, c.companion!.id).toBeGreaterThan(0);
+        // A double repeats shots (its kit's own projectile buttons) for a share of their damage, and the kit has a
+        // unit for every double it can have out at once: a switch's still image, a hall's copies.
+        if (cmd.kind === "double") {
+          for (const slot of cmd.repeats) {
+            const a = c.abilities[slot]!;
+            // A plain shot: one projectile a press (a fan, a volley or a drum is not repeated).
+            expect(a.kind === "projectile" && !a.fan && !a.burst && !a.magazine, slot).toBe(true);
+          }
+          expect(cmd.damage, c.companion!.id).toBeGreaterThan(0);
+          expect(cmd.damage, c.companion!.id).toBeLessThanOrEqual(1);
+          const kit = ABILITY_SLOTS.map((slot) => c.abilities[slot]!);
+          const needed = kit.reduce((n, a) => n + (a.kind === "switch" ? 1 : a.kind === "mirrors" ? a.count - 1 : 0), 0);
+          expect(cmd.spares, c.companion!.id).toBeGreaterThanOrEqual(needed);
+          // It passes for its owner: the same body, the same run.
+          expect(c.companion!.radius, c.companion!.id).toBe(c.stats.radius);
+          expect(c.companion!.commandSpeed, c.companion!.id).toBe(rules.movement.speed);
+        }
         // A lantern's light is put on again before it runs out, so standing in it heals without a gap; it grows from
         // its base to its most by feeding, and it heals no more than the heal cap would let through anyway.
         if (cmd.kind === "lantern") {

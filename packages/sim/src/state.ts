@@ -231,6 +231,15 @@ export interface ChampionUnit extends UnitBase {
   ammoIdle: number;
   zoneTick: number;
   riftTick: number;
+  /**
+   * A fake-out stance (FakeOutAbility) and the seconds it has left: the next direct hit pops a double in the
+   * champion's place. An action, not a status: nothing over its head says so, to either side.
+   */
+  fakeOut: { slot: AbilitySlot; time: number } | null;
+  /** Seconds a hall of mirrors (MirrorsAbility) of this champion has left: meanwhile its `switch` comes back sooner. */
+  mirrors: number;
+  /** Where the cursor was when the last ability was started (the press): what fixes its place then reads (MirrorsAbility). */
+  castAt: Vec2;
   /** Round time of the last damage taken (training dummy regeneration). */
   lastHurtAt: number;
   /** Seconds since death (training respawn, death animation). */
@@ -262,8 +271,10 @@ export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefin
  * (`rollX`, `rollZ`, `travel`), the fuse still running.
  * `lantern`: a lantern hanging at (`tx`, `tz`), `modeTime` the seconds it has left there, `attackTimer` the seconds to
  * the next time its light is put on; blown on, it flies to the new point and the clock runs on.
+ * `double`: a double (the `double` command) standing where it is, turned to its owner's aim, `modeTime` the seconds it
+ * has left.
  */
-export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern";
+export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "double";
 
 /**
  * A companion is on the field only while it carries out a command. `dead` means "not on the field": not summoned
@@ -311,6 +322,11 @@ export interface CompanionUnit extends UnitBase {
   sent: boolean;
   /** Curling up for a roll its owner charges by holding the command key (the roll command's `charge`): the hold so far. */
   chargeHold: ChargeHold | null;
+  /**
+   * A double (the `double` command): the share of their damage it lands with the shots it repeats after its owner.
+   * 0: it does not shoot (a `switch`'s still image; any other companion).
+   */
+  echo: number;
 }
 
 export type Unit = ChampionUnit | CompanionUnit;
@@ -370,6 +386,12 @@ export interface Projectile {
    */
   throughAlly: readonly StatusSpec[] | null;
   helped: number[];
+  /**
+   * The shots of one press, a champion's and the ones its doubles repeat (the `double` command), carry the same number,
+   * -1 otherwise: of them, only the first to reach a target shoves it; `shoved` lists the targets one of them has.
+   */
+  shove: number;
+  shoved: number[];
 }
 
 export interface GroundEffect {
@@ -563,6 +585,14 @@ export interface BotState {
   lastX: number;
   lastZ: number;
   lost: number;
+  /**
+   * Facing an enemy with doubles out (the `double` command), a bot cannot tell which is real: the unit it takes for
+   * the enemy (-1: nothing picked), and the doubles it saw when it picked (it picks again when they change).
+   */
+  doublePick: number;
+  doubleKey: string;
+  /** The ring place a bot's hall of mirrors is aimed at while it winds up (MirrorsAbility). */
+  mirrorPlace: number;
 }
 
 export interface MatchState {
@@ -620,6 +650,9 @@ export const newBotState = (): BotState => ({
   lastX: 0,
   lastZ: 0,
   lost: 0,
+  doublePick: -1,
+  doubleKey: "",
+  mirrorPlace: 0,
 });
 
 const zeroCooldowns = (): Record<AbilitySlot, number> =>
@@ -677,6 +710,9 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     ammoIdle: 0,
     zoneTick: 0,
     riftTick: 0,
+    fakeOut: null,
+    mirrors: 0,
+    castAt: { x, z },
     lastHurtAt: -1e9,
     deadTime: 0,
   } satisfies Partial<ChampionUnit>);
@@ -725,6 +761,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     pinned: false,
     sent: false,
     chargeHold: null,
+    echo: 0,
   } satisfies Partial<CompanionUnit>);
 }
 
@@ -792,6 +829,12 @@ export function createMatch(config: MatchConfig): MatchState {
     resetCompanion(c, owner, true);
     owner.companion = c.id;
     units.push(c);
+    // A kit of doubles keeps units ready for the ones its other buttons make (the `double` command's `spares`).
+    for (let k = 0; def.command.kind === "double" && k < def.command.spares; k++) {
+      const spare = { id: nextId(), kind: "companion", team: owner.team, def: def.id, owner: owner.id } as CompanionUnit;
+      resetCompanion(spare, owner, true);
+      units.push(spare);
+    }
   }
   // The lab stands only where it fits: on a narrower arena the range opens on the arena itself.
   const lab = config.mode === "training" && !!config.lab && labFits(arenas[config.arena ?? "classic"].shape ?? { kind: "circle", radius: arena.radius });
@@ -933,6 +976,20 @@ export const companionOf = (state: MatchState, owner: ChampionUnit): CompanionUn
   const u = owner.companion >= 0 ? unitById(state, owner.companion) : undefined;
   return u && u.kind === "companion" ? u : undefined;
 };
+
+/** A double of its owner's (the `double` companion command): the Double itself, a still image, a copy of a hall of mirrors. */
+export function isDouble(state: MatchState, u: Unit | undefined): boolean {
+  if (u?.kind !== "companion") return false;
+  const owner = championById(state, u.owner);
+  return !!owner && getChampion(owner.champion).companion?.command.kind === "double";
+}
+
+/** The champion's doubles that are on the field. */
+export const doublesOf = (state: MatchState, owner: ChampionUnit): CompanionUnit[] =>
+  state.units.filter((u): u is CompanionUnit => u.kind === "companion" && u.owner === owner.id && !u.dead && isDouble(state, u));
+
+/** A champion, or what passes for one: a double. What hunts champions by itself (a hound, a mine) is fooled by it. */
+export const seemsChampion = (state: MatchState, u: Unit): boolean => u.kind === "champion" || isDouble(state, u);
 
 /** Living enemy champions and companions of `team`. */
 export const enemiesOf = (state: MatchState, team: Team): Unit[] => state.units.filter((u) => u.team !== team && !u.dead);

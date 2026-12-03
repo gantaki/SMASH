@@ -30,6 +30,8 @@ export interface ProjectileOptions {
   volley?: number;
   /** The fan it was fired in (Projectile.salvo). */
   salvo?: number;
+  /** The press it shares its shove with (Projectile.shove). */
+  shove?: number;
 }
 
 export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dirX: number, dirZ: number, opts: ProjectileOptions): Projectile {
@@ -78,6 +80,8 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     helped: [],
     kindle: spec.kindled ?? null,
     kindled: false,
+    shove: opts.shove ?? -1,
+    shoved: [],
   };
   state.projectiles.push(p);
   ctx.events.push({ t: "projectileSpawn", id: p.id, owner: owner.id, abilityId: p.abilityId, x: p.x, z: p.z });
@@ -323,7 +327,14 @@ export function updateProjectiles(ctx: Ctx): void {
       const origin = p.onHit.pull && owner ? owner : p.volley >= 0 ? { x: p.ox, z: p.oz } : { x: p.x - p.vx, z: p.z - p.vz };
       // One quill a target from a whole spray: the first shot of the fan to land leaves it, for all of them.
       const noBarbs = p.barbed.includes(key);
-      const onHit = p.pierced > 0 ? { ...p.onHit, damage: damageNow(p) } : p.onHit;
+      let onHit = p.pierced > 0 ? { ...p.onHit, damage: damageNow(p) } : p.onHit;
+      // Of the shots of one press (a champion's and its doubles'), the first to arrive shoves; the rest only hit.
+      if (p.shove >= 0 && onHit.knockback) {
+        if (p.shoved.includes(key)) {
+          const { knockback: _spent, ...rest } = onHit;
+          onHit = rest;
+        } else for (const q of state.projectiles) if (q.shove === p.shove) q.shoved.push(key);
+      }
       if (applyOnHit(ctx, t, onHit, credit ?? owner ?? null, origin.x, origin.z, { noBarbs }) && p.onHit.barbs && p.salvo >= 0 && !noBarbs) {
         for (const q of state.projectiles) if (q.salvo === p.salvo) q.barbed.push(key);
       }
@@ -359,6 +370,8 @@ function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
   p.throughAlly = null;
   p.volley = -1;
   p.salvo = -1;
+  p.shove = -1;
+  p.shoved = [];
   p.hits = [];
   p.barbed = [];
   p.passed = [];

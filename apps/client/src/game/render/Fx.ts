@@ -4,8 +4,8 @@
 import * as THREE from "three";
 import { abilityById, getChampion, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { abilityOf, castChargeShare, castProgress, chargedLength, companionPushOf, reach, stanceAbility, statusStrength, statusTime, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
-import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
+import { abilityOf, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, reach, stanceAbility, statusStrength, statusTime, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
+import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { propModel } from "./characters.ts";
 import type { Particles } from "./Particles.ts";
 import { Boulder } from "./vfx/Boulder.ts";
@@ -86,6 +86,12 @@ interface CastView {
   stretch?: THREE.Object3D;
   /** A fan of shots: the fill of every ray (`progress` is one of them); they grow together. */
   rays?: THREE.Object3D[];
+  /**
+   * A hall of mirrors: the spot at each place of its ring, in the ring's order (one is hidden where the place is inside
+   * something solid), their fills, and the mark on the place its caster will take, shown to its own team only.
+   */
+  spots?: { spot: THREE.Object3D; fill: THREE.Object3D }[];
+  mine?: THREE.Object3D;
 }
 
 /** A strip on the ground from a point along a direction: the path of a charge, a roll, a pounce. */
@@ -588,6 +594,35 @@ export class Fx {
         strip.group.add(arrow);
       }
       return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch };
+    } else if (a.kind === "mirrors") {
+      // Where the hall will stand: its ring, and a spot the size of a body at every place on it. Which of the spots
+      // its caster will take is marked for its own team alone.
+      const ring = new THREE.Mesh(G.ring, basic(team, 0.3));
+      ring.scale.setScalar(a.radius);
+      group.add(ring);
+      const spots: NonNullable<CastView["spots"]> = [];
+      for (let k = 0; k < a.count; k++) {
+        const angle = (k * TAU) / a.count;
+        const spot = new THREE.Group();
+        spot.position.set(Math.sin(angle) * a.radius, 0, Math.cos(angle) * a.radius);
+        const base = new THREE.Mesh(G.circle, basic(team, 0.12));
+        base.scale.setScalar(u.radius);
+        const edge = new THREE.Mesh(G.ring, basic(team, 0.8));
+        edge.scale.setScalar(u.radius);
+        edge.position.y = 0.008;
+        const fill = new THREE.Mesh(G.circle, basic(a.color, 0.4, true));
+        fill.position.y = 0.005;
+        spot.add(base, edge, fill);
+        group.add(spot);
+        spots.push({ spot, fill });
+      }
+      const mine = new THREE.Mesh(G.band, basic(a.color, 0.9));
+      mine.scale.setScalar(u.radius * 1.5);
+      mine.position.y = 0.012;
+      mine.visible = false;
+      group.add(mine);
+      this.group.add(group);
+      return { group, abilityId: a.id, progress: spots[0]!.fill, kind: a.kind, spots, mine };
     } else if (a.kind === "wall") {
       // The footprint of the wall: across the line of aim.
       const base = new THREE.Mesh(G.line, basic(team, 0.75));
@@ -860,6 +895,28 @@ export class Fx {
             // A wall faces the point it will stand on (clamped inside the arena), a firewall the aim, as the sim has them.
             v.group.rotation.y = a.kind === "wall" ? Math.atan2(t.x - u.x, t.z - u.z) : Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
             v.progress.scale.x = Math.max(0.01, (a.kind === "wall" ? a.halfWidth : a.halfLength) * 2 * k);
+          } else if (a.kind === "mirrors") {
+            // Round where the cursor was at the press; a place inside something solid has no spot. The place nearest
+            // the cursor now is the caster's (the sim's rule: the first in the ring's order wins a tie).
+            const t = reach(state, u, u.castAt, a.maxRange);
+            v.group.position.set(t.x, 0.04, t.z);
+            let best: THREE.Object3D | null = null;
+            let bestD = Infinity;
+            for (const s of v.spots ?? []) {
+              const sx = t.x + s.spot.position.x;
+              const sz = t.z + s.spot.position.z;
+              s.spot.visible = !hitsSolid(state, sx, sz, u.radius);
+              s.fill.scale.setScalar(Math.max(0.01, u.radius * k));
+              const d = Math.hypot(sx - u.aim.x, sz - u.aim.z);
+              if (s.spot.visible && d < bestD - 1e-6) {
+                bestD = d;
+                best = s.spot;
+              }
+            }
+            if (v.mine) {
+              v.mine.visible = !!best && u.team === this.viewerTeam;
+              if (best) v.mine.position.set(best.position.x, 0.012, best.position.z);
+            }
           } else if (a.kind === "faultLine") {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
@@ -883,6 +940,31 @@ export class Fx {
             else if (a.kind === "bristle") v.progress.scale.setScalar(Math.max(0.01, BRISTLE_ARC * k));
             else if (a.kind === "smash") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
           }
+        }
+      }
+      // His doubles throw what he throws (the `double` command): the same line from each of them to his cursor, for
+      // as long as he winds the shot up. A danger, so it is drawn to everyone, like his own.
+      const twins = champ.companion?.command;
+      const shot = u.cast ? abilityOf(u, u.cast.slot) : undefined;
+      if (u.cast && shot?.kind === "projectile" && !shot.fan && twins?.kind === "double" && twins.repeats.includes(u.cast.slot)) {
+        for (const c of state.units) {
+          if (c.kind !== "companion" || c.owner !== u.id || c.dead || c.echo <= 0) continue;
+          let w = this.casts.get(c.id);
+          if (w && w.abilityId !== shot.id) {
+            discard(this.group, w.group);
+            this.casts.delete(c.id);
+            w = undefined;
+          }
+          if (!w) {
+            const made = this.makeCast(u, shot);
+            if (made) this.casts.set(c.id, (w = made));
+          }
+          if (!w) continue;
+          seen.add(c.id);
+          const q = pos(c);
+          w.group.position.set(q.x, 0.04, q.z);
+          w.group.rotation.y = Math.atan2(u.aim.x - c.x, u.aim.z - c.z);
+          w.progress.scale.z = Math.max(0.01, shot.range * castProgress(state, u));
         }
       }
       // A jump pad's flight has no landing blow to telegraph (its landing spot is marked on the floor).

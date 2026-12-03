@@ -21,6 +21,7 @@ export type StatusId =
   | "ground"
   | "sleep"
   | "fear"
+  | "lure"
   // debuffs: an enemy does it to you; only invulnerable keeps them off
   | "burn"
   | "revealed"
@@ -135,9 +136,10 @@ export interface StatusDef {
   onExpire?: "damage";
   /**
    * The unit walks by itself while under it, at its own speed, whatever its player wants: away from the champion that
-   * put it on. Only for champions (a companion goes where its owner sends it).
+   * put it on, or toward it ("toward": to that champion's double, if one is out; it stops when it gets there).
+   * Only for champions (a companion goes where its owner sends it).
    */
-  walks?: "away";
+  walks?: "away" | "toward";
   /**
    * Where the model shows it, as motes in the status's colour: the fallback for a status that has no drawing of its
    * own on the model (flames, stars, a bubble: apps/client/src/game/render/Units.ts). A status that another can take
@@ -241,6 +243,12 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * cleanse, no immunity.
    */
   reload: { category: "stance", stacking: "replace", blocks: { basic: true }, mote: "body", label: "reload", color: "#c9a53c", rank: 3 },
+  /**
+   * The mirror of a fear (control; listed last so that rows added side by side merge): walks toward the champion that
+   * put it on (toward that champion's double, if one is out), and can do nothing else: no abilities, no basic attack,
+   * no aiming. Feint's Lure.
+   */
+  lure: { category: "control", stacking: "longest", blocks: { mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, walks: "toward", mote: "head", label: "lure", color: "#f76cff", rank: 4 },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */

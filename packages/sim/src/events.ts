@@ -193,6 +193,21 @@ export type SimEvent =
   /** A powder barrel was broken: its fuse burns (rules.barrel.fuse). */
   | { t: "barrelLit"; id: number; x: number; z: number }
   /** A powder barrel blew up. */
-  | { t: "explosion"; id: number; x: number; z: number; radius: number };
+  | { t: "explosion"; id: number; x: number; z: number; radius: number }
+  // ---------- doubles (the `double` companion command) ----------
+  // None of these says which unit is the champion and which a double beyond what the state already holds.
+  /** A double stands at (x, z) all at once (a still image, a copy of a hall of mirrors): it did not run there. */
+  | { t: "doublePlace"; unit: number; x: number; z: number }
+  /** A double was popped at (x, z): hit (`by`: the champion credited, or -1), or spent by its champion's fake-out. */
+  | { t: "doublePop"; unit: number; x: number; z: number; by: number }
+  /** A champion and its double `other` traded places (SwitchAbility): each stands where the other stood. */
+  | { t: "swap"; unit: number; other: number; x: number; z: number; toX: number; toZ: number }
+  /**
+   * A fake-out stance was struck (FakeOutAbility): the champion went from (x, z), where the pop is, to (toX, toZ).
+   * `double`: the double it traded with and spent, or -1 (it stepped away under a veil).
+   */
+  | { t: "fakeOut"; unit: number; attacker: number; double: number; x: number; z: number; toX: number; toZ: number; abilityId: string }
+  /** A hall of mirrors stands round (x, z): `units` are on its ring, the champion among its doubles, in the ring's order. */
+  | { t: "mirrors"; unit: number; units: number[]; x: number; z: number; radius: number; duration: number; abilityId: string };
 
 export type SimEventType = SimEvent["t"];

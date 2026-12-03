@@ -269,3 +269,24 @@ export const lanternMoth: CompanionDef = {
   // Its light (a cone from the bulb, a pool with drifting dust, flaring when fed) is drawn around its model.
   vfx: { code: "hush_lantern" },
 };
+
+/**
+ * Feint's Double: a copy of him. It runs where he sends it at his own pace (so the run does not give it away), stands
+ * there turned to his aim, and throws what he throws. To the other team it is him, with his health bar. Anything that
+ * hurts it pops it: its health is a formality (the `double` command in types.ts).
+ */
+export const double: CompanionDef = {
+  id: "double",
+  name: "Double",
+  hp: 1,
+  // His own body: the same hit radius, the same run (rules.movement.speed).
+  radius: 0.7,
+  moveSpeed: 6.6,
+  commandSpeed: 6.6,
+  flying: false,
+  follow: { angleDeg: 90, distance: 1.5 },
+  attack: { kind: "none" },
+  // One Double from the command; five more units for a Switch's still image and the Hall of Mirrors' four copies.
+  command: { kind: "double", maxRange: 9, duration: 6, repeats: ["primary", "secondary"], damage: 0.5, spares: 5 },
+  color: "#e9eef5",
+};

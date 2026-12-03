@@ -566,6 +566,49 @@ function buildHush(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, gem, legs, focus: new THREE.Vector3(0.08, -0.05, 0.44), swingAxis: "x" };
 }
 
+function buildFeint(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  // A placeholder, with no concept behind it yet: a magpie upright, white belly and shoulders under a blue-black hood
+  // and back, a long wedge of a tail (the silhouette from above), a pale beak, a feather held ready in the right
+  // wing-hand. His doubles are drawn with this same model (GameView), so nothing on it may differ between two of them.
+  const white = M(0xe9eef5);
+  const ink = M(0x27304a);
+  const sheen = M(0x3d5f8f);
+  const horn = M(0xd8c9a0);
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const legs: THREE.Object3D[] = [];
+  for (const sx of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(sx * 0.14, 0.62, 0);
+    body.add(leg);
+    limb(leg, ink, V(0, 0, 0), V(0, -0.56, 0.03), 0.05, 0.035);
+    add(G.box, ink, 0, -0.59, 0.09, [0.1, 0.05, 0.22], leg);
+    legs.push(leg);
+  }
+  // The body: a white belly, the dark back over it, white shoulder patches.
+  add(G.sphere, white, 0, 1.0, 0.04, [0.34, 0.44, 0.3]);
+  add(G.sphere, ink, 0, 1.08, -0.08, [0.36, 0.46, 0.3]);
+  for (const sx of [-1, 1]) add(G.sphere, white, sx * 0.3, 1.22, -0.02, [0.12, 0.2, 0.16]);
+  // The hood: a round dark head, a bright eye each side, the beak.
+  add(G.sphere, ink, 0, 1.66, 0.02, [0.23, 0.23, 0.23]);
+  for (const sx of [-1, 1]) add(G.sphere, basic(0xf4f8ff), sx * 0.13, 1.7, 0.17, [0.035, 0.035, 0.025]);
+  const beak = add(G.cone, horn, 0, 1.63, 0.3, [0.07, 0.24, 0.07]);
+  beak.rotation.x = Math.PI / 2;
+  // The tail: long, stepped, with a blue sheen down its middle.
+  limb(body, ink, V(0, 0.9, -0.22), V(0, 0.5, -0.95), 0.13, 0.05);
+  limb(body, sheen, V(0, 0.93, -0.24), V(0, 0.56, -0.86), 0.06, 0.03);
+  // The left wing folded along the body, a white bar across it.
+  limb(body, ink, V(-0.36, 1.3, 0), V(-0.4, 0.78, -0.16), 0.11, 0.05);
+  limb(body, white, V(-0.39, 1.12, -0.03), V(-0.41, 0.94, -0.1), 0.115, 0.1);
+  // The right wing: the throwing arm, a feather in its hand.
+  const arm = new THREE.Group();
+  arm.position.set(0.36, 1.3, 0.02);
+  body.add(arm);
+  limb(arm, ink, V(0, 0, 0), V(0.06, -0.12, 0.34), 0.09, 0.05);
+  limb(arm, white, V(0.06, -0.12, 0.34), V(0.08, -0.08, 0.86), 0.035, 0.006);
+  return { arm, legs, focus: new THREE.Vector3(0.08, -0.08, 0.6), swingAxis: "x" };
+}
+
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   const wood = M(0x7a5232);
@@ -698,7 +741,7 @@ function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
   return quills;
 }
 
-const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, dummy: buildDummy };
+const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, dummy: buildDummy };
 
 /**
  * How a veiled champion is drawn for this viewer: `ghost` for its own side (see-through), `shimmer` for an enemy
@@ -1125,7 +1168,8 @@ export class ChampionView {
       }
     }
 
-    const countering = hasStatus(u, "counter");
+    // (A fake-out is a stance only its own side is shown: the view of an enemy is given a unit without it, GameView.)
+    const countering = hasStatus(u, "counter") || !!u.fakeOut;
     const invulnerable = !!u.brace || hasStatus(u, "invulnerable");
     // A shield its own code effect draws (Flame Shield's shell of heat) gets no bubble on top.
     const shielded = statusStrength(u, "shield") > 0 && !this.shieldDrawn;

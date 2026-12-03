@@ -5,7 +5,7 @@ import { getChampion, rules } from "@smash/content";
 import { segmentHitsObstacle } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
 import { championById, isAirborne, type MatchState, type Obstacle, type Team, type Unit } from "./state.ts";
-import { hasStatus, sightRange, stanceAbility } from "./status.ts";
+import { hasStatus, sightRange, veilOf } from "./status.ts";
 import { surfaceAt } from "./surfaces.ts";
 
 /** True for what cuts a line of sight: concrete, pillars, and (rules.vision) walls raised by abilities. */
@@ -46,7 +46,7 @@ const closeEye = (state: MatchState, team: Team, p: Vec2, range: number): boolea
  */
 export function veiledFrom(state: MatchState, team: Team, u: Unit): boolean {
   if (u.team === team || u.dead || hasStatus(u, "revealed")) return false;
-  const a = stanceAbility(u, "veil");
+  const a = veilOf(u);
   if (!a) return false;
   return !closeEye(state, team, u, a.revealRange);
 }

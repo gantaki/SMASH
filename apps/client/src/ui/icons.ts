@@ -81,6 +81,21 @@ export const ABILITY_ICONS: Record<string, string> = {
   quillrain: '<ellipse cx="12" cy="19" rx="8" ry="2.5"/><path d="M7 3v10M12 2v12M17 3v10"/><path d="M5.5 11 7 13l1.5-2M10.5 12l1.5 2 1.5-2M15.5 11l1.5 2 1.5-2"/>',
   owl: '<circle cx="12" cy="13" r="7"/><circle cx="9.5" cy="11.5" r="2"/><circle cx="14.5" cy="11.5" r="2"/><path d="M12 14v2M8 6l1 2M16 6l-1 2"/>',
   paw: '<circle cx="6.5" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="17.5" cy="10" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5-2 3-4 3-4 0-4-3z"/>',
+  // Feint (line icons until they are drawn)
+  // A feather flying point first.
+  quickFeather: '<path d="M4 20 20 4"/><path d="M20 4c-6 0-10 3-11 9l3 3c6-1 9-5 8-12z"/><path d="M9 13l3 3"/>',
+  // Two feathers closing on one point from either side.
+  pincer: '<path d="M3 5l7 7-7 7"/><path d="M21 5l-7 7 7 7"/><circle cx="12" cy="12" r="1.6"/>',
+  // Two places, and the arrows that trade them.
+  switch: '<circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M7 7c3-3 7-3 10 0M15 4l2 3-3 1"/><path d="M17 17c-3 3-7 3-10 0M9 20l-2-3 3-1"/>',
+  // A figure, and the outline of the one it was taken for.
+  fakeOut: '<circle cx="8" cy="7" r="3"/><path d="M3 20c0-5 2-8 5-8s5 3 5 8"/><circle cx="16" cy="7" r="3" stroke-dasharray="2 2"/><path d="M13 12c1-.5 2-.5 3-.5 3 0 5 3 5 8" stroke-dasharray="2 2"/>',
+  // Something bright on a string, and the pull toward it.
+  lure: '<path d="M12 2v7"/><path d="M12 9l4 5-4 5-4-5z"/><path d="M3 12h3M18 12h3M5 19l2-2M19 19l-2-2"/>',
+  // Two of him, side by side.
+  double: '<circle cx="8" cy="7" r="3"/><path d="M3 20c0-5 2-8 5-8s5 3 5 8"/><circle cx="16" cy="7" r="3"/><path d="M13 13c1-.7 2-1 3-1 3 0 5 3 5 8"/>',
+  // Five places on a ring.
+  mirrors: '<circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/><circle cx="12" cy="4" r="2"/><circle cx="19.6" cy="9.5" r="2"/><circle cx="16.7" cy="18.5" r="2"/><circle cx="7.3" cy="18.5" r="2"/><circle cx="4.4" cy="9.5" r="2"/>',
 };
 
 export const CHAMPION_EMBLEMS: Record<string, string> = {
@@ -99,6 +114,9 @@ export const CHAMPION_EMBLEMS: Record<string, string> = {
   grakk: '<path d="M14 40 34 14"/><path d="M30 8c6 1 10 5 11 11l-7 2-6-6z"/><path d="M10 22c0-6 4-10 10-11v12c0 5-3 9-10 11z"/>',
   gochu:
     '<path d="M14 32c-5-6-5-16 2-22 1 6 4 10 8 12 4-2 7-6 8-12 7 6 7 16 2 22"/><path d="M12 34c3 5 7 7 12 7s9-2 12-7c-4-3-8-4-12-4s-8 1-12 4z"/>',
+  // A magpie's head, and the same head again behind it.
+  feint:
+    '<path d="M10 30c0-9 5-15 12-15 5 0 9 3 10 8l8 3-8 2c-1 6-5 10-11 10-7 0-11-3-11-8z"/><circle cx="25" cy="23" r="1.8"/><path d="M8 22c1-6 4-10 9-12" stroke-dasharray="3 3"/><path d="M14 10c3-2 7-3 11-2 4 1 6 3 8 6" stroke-dasharray="3 3"/>',
 };
 
 /** Key shown for each ability slot. The bindings themselves are `KEY_SLOTS` in game/Game.ts: change both together. */

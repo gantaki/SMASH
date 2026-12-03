@@ -3,10 +3,10 @@
 import { arena, getChampion, rules, type OnHit } from "@smash/content";
 import type { Ctx } from "./context.ts";
 import { spikedWall, wallPenetration } from "./floor.ts";
-import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
+import { obstacleDistance, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { sicCompanion, spillCompanion } from "./companions.ts";
-import { abilityOf, championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
+import { nearestRepeater, popDouble, sicCompanion, spillCompanion } from "./companions.ts";
+import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
 import {
   addBarbs,
   addStacks,
@@ -154,6 +154,12 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
 
   if (target.kind === "companion") {
     target.revealUntil = until;
+    // A double is popped by anything that hurts it, whatever its health, and nothing is earned by it: no damage is
+    // counted, no energy paid (the `double` command).
+    if (isDouble(state, target)) {
+      popDouble(ctx, target, creditId);
+      return true;
+    }
     target.hp -= damage;
     breakOnDamage(ctx, target);
     events.push({ t: "damage", target: target.id, targetKind: "companion", source: creditId, amount: damage, absorbed: 0, reduced, x: target.x, z: target.z, dot, ...origin });
@@ -164,6 +170,12 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
 
   // Invulnerable (or braced): nothing gets through.
   if (isInvulnerable(target)) return false;
+
+  // A fake-out turns what a parry turns: the blow lands on a double, and the champion was somewhere else.
+  if (target.fakeOut && !dot && !opts.ground && source && source !== target) {
+    fakeOutHit(ctx, target, source);
+    return false;
+  }
 
   // A ground strike comes from below: no stance turns it, a parry included.
   if (hasStatus(target, "counter") && !dot && !opts.ground && source && source !== target) {
@@ -224,6 +236,49 @@ function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
   }
 }
 
+/**
+ * A fake-out stance is struck (FakeOutAbility): the one that was hit pops, and the champion is somewhere else. With a
+ * double out it was the double: the champion stands where its Double stood (failing that, the double nearest its
+ * cursor), and that double is spent. With none it steps away toward its aim under a veil. Where the pop is, the
+ * stance's cloud is left on the enemies around.
+ */
+function fakeOutHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
+  const { state } = ctx;
+  const slot = t.fakeOut!.slot;
+  const a = abilityOf(t, slot);
+  t.fakeOut = null;
+  if (a?.kind !== "fakeOut") return;
+  const x = t.x;
+  const z = t.z;
+  const pet = companionOf(state, t);
+  const other = pet && !pet.dead && pet.echo > 0 ? pet : nearestRepeater(state, t, t.aim);
+  if (other) {
+    t.x = other.x;
+    t.z = other.z;
+    popDouble(ctx, other, -1, x, z);
+  } else {
+    const dx = t.aim.x - t.x;
+    const dz = t.aim.z - t.z;
+    const d = Math.hypot(dx, dz);
+    const nx = d > 0.05 ? dx / d : Math.sin(t.face);
+    const nz = d > 0.05 ? dz / d : Math.cos(t.face);
+    const to = reach(state, t, { x: t.x + nx * a.step, z: t.z + nz * a.step }, a.step);
+    const p = resolveSolid(state, to.x, to.z, t.radius);
+    t.x = p.x;
+    t.z = p.z;
+    applyStatus(ctx, t, { id: "veil", duration: a.veil.duration }, { slot });
+  }
+  t.mvx = t.mvz = 0;
+  ctx.events.push({ t: "fakeOut", unit: t.id, attacker: source.id, double: other?.id ?? -1, x, z, toX: t.x, toZ: t.z, abilityId: a.id });
+  if (a.cloud) {
+    // Not a hit: nothing to counter, only what the feathers leave on whoever stands in them.
+    for (const e of enemiesOf(state, t.team)) {
+      if (Math.hypot(e.x - x, e.z - z) < a.cloud.radius + e.radius * rules.areaBodyFactor) applyStatuses(ctx, e, a.cloud.status, { source: t });
+    }
+    ctx.events.push({ t: "puff", unit: t.id, x, z, radius: a.cloud.radius, abilityId: a.id });
+  }
+}
+
 function companionDie(ctx: Ctx, c: CompanionUnit, credit: ChampionUnit | undefined): void {
   c.hp = 0;
   c.dead = true;
@@ -250,6 +305,8 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   u.roll = null;
   u.retaliate = { pending: false, timer: 0 };
   u.brace = null;
+  u.fakeOut = null;
+  u.mirrors = 0;
   clearStatuses(u);
   u.buffer = [];
   ctx.events.push({ t: "death", unit: u.id });
