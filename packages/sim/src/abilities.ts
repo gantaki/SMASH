@@ -942,8 +942,10 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
 
   encore(ctx, u, a, slot) {
     // It flies as a shot does; what it is caught by, and what that gives back, is in projectiles.ts.
-    const spec = { speed: a.speed, range: a.range, radius: a.radius, onHit: TOUCH, visual: a.visual };
-    spawnProjectile(ctx, u, spec, u.aim.x - u.x, u.aim.z - u.z, { offset: rules.projectile.muzzleOffset, abilityId: a.id, encore: { slot, emptyCooldown: a.emptyCooldown } });
+    // One that hits enemies too carries what it does to them (EncoreAbility.onEnemy).
+    const spec = { speed: a.speed, range: a.range, radius: a.radius, onHit: a.onEnemy?.onHit ?? TOUCH, visual: a.visual };
+    const encore = { slot, emptyCooldown: a.emptyCooldown, ...(a.onEnemy ? { enemyCooldown: a.onEnemy.cooldown } : {}) };
+    spawnProjectile(ctx, u, spec, u.aim.x - u.x, u.aim.z - u.z, { offset: rules.projectile.muzzleOffset, abilityId: a.id, encore });
   },
 
   slowDome(ctx, u, a) {

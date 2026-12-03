@@ -111,7 +111,7 @@ export const wick: Champion = {
       kind: "projectile",
       id: "wick.jinx",
       name: "Jinx",
-      description: "A quick hex ({mid range}): {3 damage} and [jinx] for {0.8 s}. The next ability they start fizzles: its button waits {3 s}, and [silence] for {1.2 s}. Snuffs her candle at once.",
+      description: "A quick hex ({mid range}): {10 damage} and [jinx] for {0.8 s}. The next ability they start fizzles: its button waits {3 s}, and [silence] for {1.2 s}. Snuffs her candle at once.",
       icon: "jinx",
       cooldown: 9,
       castTime: 0.3,
@@ -120,7 +120,7 @@ export const wick: Champion = {
       range: 9,
       radius: 0.35,
       // The enemy's own mistake is what silences (the control budget's rule 4): a jinx nobody presses into does nothing.
-      onHit: { damage: 3, status: [{ id: "jinx", duration: 0.8, fizzle: { cooldown: 3, silence: 1.2 } }], snuffsDoom: true },
+      onHit: { damage: 10, status: [{ id: "jinx", duration: 0.8, fizzle: { cooldown: 3, silence: 1.2 } }], snuffsDoom: true },
       visual: { core: "#f4ffd0", glow: HEX, size: 0.2 },
       cratePush: 1,
       color: HEX,

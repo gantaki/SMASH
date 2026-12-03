@@ -248,7 +248,7 @@ describe("the Fork: a hum that speeds his side's cooldowns", () => {
   });
 });
 
-describe("Encore: a shot only allies catch", () => {
+describe("Encore: a shot allies catch, and enemies take", () => {
   /** Pyra, Trill's ally at (-3, 4.5), uses her Flame Shield and then blinks a step: mobility is the button she used last. */
   function allyUsesTwo(s: Scene): void {
     place(s.a, -8, 4.5);
@@ -301,16 +301,19 @@ describe("Encore: a shot only allies catch", () => {
     expect(s.ally!.cooldowns.companion).toBeGreaterThan(8);
   });
 
-  it("ignores enemies: it flies through one on its way to the ally, and hurts nobody", () => {
+  it("an enemy in its way takes the blow: damage, the slow, and its button goes on the shorter cooldown; the ally behind gets nothing", () => {
     const s = scene("grakk", "pyra");
     allyUsesTwo(s);
     place(s.b, -5.5, 4.5);
     const hp = s.b.hp;
     s.press(0, "secondary", s.ally!.x, s.ally!.z);
     const ev = s.run(1);
-    expect(of(ev, "encore")).toMatchObject([{ unit: s.ally!.id, slot: "mobility" }]);
-    expect(s.b.hp).toBe(hp);
-    expect(Object.keys(s.b.status)).toEqual([]);
+    expect(of(ev, "encore")).toEqual([]);
+    expect(hp - s.b.hp).toBe(encore.onEnemy!.onHit.damage);
+    expect(hasStatus(s.b, "slow")).toBe(true);
+    expect(s.ally!.cooldowns.mobility).toBeGreaterThan(0);
+    expect(s.a.cooldowns.secondary).toBeLessThanOrEqual(encore.onEnemy!.cooldown);
+    expect(s.a.cooldowns.secondary).toBeGreaterThan(encore.onEnemy!.cooldown - 1.1);
   });
 
   it("thrown at nobody, it gives nothing back and the button is on its whole cooldown", () => {
@@ -695,9 +698,11 @@ describe("Trill's bot", () => {
     const [, foe, ally, far] = units as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
     place(bot, -8, 4.5);
     place(ally, -4, 4.5);
-    place(foe, 0, 4.5);
+    // The enemy out of its reach: with nothing to give back, it is not thrown at all.
+    place(foe, 12, -12);
     place(far, -12, -8);
     expect(presses(ctx, bot, "secondary", 600)).toBeNull();
+    place(foe, 0, 4.5);
     ally.recent = ["q"];
     ally.cooldowns.q = 8;
     const input = presses(ctx, bot, "secondary");
@@ -708,15 +713,27 @@ describe("Trill's bot", () => {
   it("alone, throws it at its own Fork when it is waiting on a button itself", () => {
     const { state, bot, units, ctx } = botScene(["grakk"]);
     place(bot, -8, 4.5);
-    place(units[1]!, 0, 4.5);
+    // The enemy out of its reach: it would be a shot at them otherwise.
+    place(units[1]!, 12, -12);
     const pet = companionOf(state, bot)!;
     Object.assign(pet, { dead: false, respawn: 0, mode: "stand", modeTime: 5, x: -5, z: 4.5, tx: -5, tz: 4.5 });
     expect(presses(ctx, bot, "secondary", 600)).toBeNull();
+    place(units[1]!, 0, 4.5);
     bot.recent = ["e"];
     bot.cooldowns.e = 8;
     const input = presses(ctx, bot, "secondary");
     expect(input).not.toBeNull();
     expect(Math.hypot(input!.aim.x - pet.x, input!.aim.z - pet.z)).toBeLessThan(0.01);
+  });
+
+  it("with nobody to give to, throws its Encore at the enemy in its reach", () => {
+    const { bot, units, ctx } = botScene(["grakk"]);
+    const foe = units[1]!;
+    place(bot, -8, 4.5);
+    place(foe, 0, 4.5);
+    const input = presses(ctx, bot, "secondary", 1200);
+    expect(input).not.toBeNull();
+    expect(Math.hypot(input!.aim.x - foe.x, input!.aim.z - foe.z)).toBeLessThan(2);
   });
 
   it("rings its Fork with a note when the enemy stands inside the pulse", () => {

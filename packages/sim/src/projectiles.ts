@@ -39,7 +39,7 @@ export interface ProjectileOptions {
   /** Seconds an allied champion's cooldowns jump forward when it passes through (ProjectileAbility.allyCooldown). */
   allyCooldown?: number;
   /** A shot only allies catch (Projectile.encore). */
-  encore?: { slot: AbilitySlot; emptyCooldown: number };
+  encore?: { slot: AbilitySlot; emptyCooldown: number; enemyCooldown?: number };
 }
 
 export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dirX: number, dirZ: number, opts: ProjectileOptions): Projectile {
@@ -462,8 +462,10 @@ export function updateProjectiles(ctx: Ctx): void {
       if (catcher) {
         giveBack(ctx, p, thrower, catcher, catcher.x, catcher.z);
         endProjectile(ctx, i, "hit");
+        continue;
       }
-      continue;
+      // One that hits enemies too goes on to them as any shot does (EncoreAbility.onEnemy).
+      if (p.encore.enemyCooldown === undefined) continue;
     }
 
     let hit = false;
@@ -490,6 +492,10 @@ export function updateProjectiles(ctx: Ctx): void {
       const over = p.hook && owner && t === "orb" ? p.onHit.knockback?.over : undefined;
       const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, credit ?? owner ?? null, origin.x, origin.z, { noBarbs, shot: true });
       if (landed && shoves) for (const q of state.projectiles) if (q.shove === p.shove) q.shoved.push(key);
+      // An encore that landed on an enemy: its button goes on that cooldown instead of its own.
+      if (landed && p.encore?.enemyCooldown !== undefined && owner?.kind === "champion") {
+        owner.cooldowns[p.encore.slot] = Math.min(owner.cooldowns[p.encore.slot], p.encore.enemyCooldown * state.tuning.cooldown);
+      }
       if (landed && p.onHit.barbs && p.salvo >= 0 && !noBarbs) {
         for (const q of state.projectiles) if (q.salvo === p.salvo) q.barbed.push(key);
       }

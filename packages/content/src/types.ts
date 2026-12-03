@@ -75,6 +75,12 @@ export interface OnHit {
    * (status `quills`). The next slam the same champion causes drives them in and spends them all.
    */
   barbs?: number;
+  /**
+   * Heals the champion the hit is credited to by this much when it lands on an enemy champion (a heal like any:
+   * held back by the heal cap, rules.healCap). Nothing for a companion, a crate or the orb hit (Battlerite's Pestilus
+   * and Ruh Kaan: a support or a bruiser that lives off its own blows).
+   */
+  healsCaster?: number;
   /** Stacks of `light` left on the target (status `light`, up to `maxStacks`, each hit refreshing them to `duration`). */
   light?: { maxStacks: number; duration: number };
   /**
@@ -945,6 +951,11 @@ export interface EncoreAbility extends AbilityCommon {
   range: number;
   radius: number;
   emptyCooldown: number;
+  /**
+   * The shot hits the enemy too: the first enemy it reaches takes `onHit` (a shot's hit, as any), and the button goes
+   * on `cooldown` instead of its own. Without it, it flies through enemies (Ulric's heal that turns into a blow).
+   */
+  onEnemy?: { onHit: OnHit; cooldown: number };
   visual: ProjectileVisual;
 }
 

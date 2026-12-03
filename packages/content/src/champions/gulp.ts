@@ -61,16 +61,16 @@ export const gulp: Champion = {
       kind: "projectile",
       id: "gulp.spitball",
       name: "Spitball",
-      description: "A spitball: {9 damage} and a fading {25%} [slow]. With his mouth full this button is *Spit Out*: what he holds flies out along the aim.",
+      description: "A spitball: {10 damage} and a fading {25%} [slow]. With his mouth full this button is *Spit Out*: what he holds flies out along the aim.",
       icon: "spitball",
-      // A shot every 0.65 s: 13.8 damage a second, the low end of the roster.
+      // A shot every 0.65 s: 15.4 damage a second (9 was 13.8, the low end of the roster).
       cooldown: 0.35,
       castTime: 0.3,
       castMoveMultiplier: 0.5,
       speed: 26,
       range: 10,
       radius: 0.3,
-      onHit: { damage: 9, status: [{ id: "slow", amount: 0.25, duration: 0.6, fading: true }] },
+      onHit: { damage: 10, status: [{ id: "slow", amount: 0.25, duration: 0.6, fading: true }] },
       visual: { core: "#f2fbff", glow: SPIT, size: 0.14 },
       cratePush: 1,
       color: SPIT,
@@ -80,7 +80,7 @@ export const gulp: Champion = {
       kind: "projectile",
       id: "gulp.tongue",
       name: "Tongue",
-      description: "A tongue to the cursor ({mid range}). An enemy: {10 damage}, dragged toward him. A crate, his *Tadpole* or an ally at its tip is swallowed for up to {4 s} (an ally: {1.5 s}).",
+      description: "A tongue ({mid range}). An enemy: {12 damage}, dragged toward him; he heals {12}. A crate, his *Tadpole* or an ally at its tip is swallowed for up to {4 s} (an ally: {1.5 s}).",
       icon: "tongue",
       cooldown: 6.5,
       castTime: 0.45,
@@ -89,7 +89,8 @@ export const gulp: Champion = {
       range: 9,
       radius: 0.4,
       // A drag, not a throw: back along the tongue, never past him. (A tug in the sim: something solid on the way is a slam.)
-      onHit: { damage: 10, knockback: { distance: 3, duration: 0.25, toward: true } },
+      // It heals him for what it deals: Battlerite's Claw of the Wicked (December 2026).
+      onHit: { damage: 12, knockback: { distance: 3, duration: 0.25, toward: true }, healsCaster: 12 },
       tongue: { allyRadius: 1.2 },
       visual: { core: "#ff9aa8", glow: "#d9506a", size: 0.2 },
       color: "#ff8fa3",

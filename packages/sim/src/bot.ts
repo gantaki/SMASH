@@ -232,6 +232,7 @@ function timeToHit(a: Ability, dist: number, castScale: number, speedScale: numb
   const cast = (a.castTime ?? 0) * castScale;
   switch (a.kind) {
     case "projectile":
+    case "encore":
       return cast + dist / (a.speed * speedScale);
     case "groundAoe":
       return cast + a.delay;
@@ -346,6 +347,7 @@ const walledOff = (o: Obstacle | null): boolean => !!o && !breakable(o);
 export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const input = decide(ctx, b);
   holdUnderJinx(ctx, b, input);
+  holdAgainstParry(ctx, b, input);
   holdCharges(ctx.state, b, input);
   // In a fake-out stance with no double to have been, it would step toward its aim when struck: it looks away from
   // what it was aiming at (the enemy) and holds its blows until the stance is over.
@@ -375,6 +377,37 @@ function holdUnderJinx(ctx: Ctx, b: ChampionUnit, input: PlayerInput): void {
   if (!ai.jinxHold) return;
   input.press = input.press.filter((s) => s === "primary");
   input.ex = input.ex.filter((s) => s === "primary");
+}
+
+/** What lands as a direct blow, which a parry or an open maw turns (a ground strike or a landing comes from below). */
+const DIRECT_KINDS: ReadonlySet<Ability["kind"]> = new Set(["projectile", "cone", "smash", "dash", "roll", "recoil", "heave", "gulp", "channel", "nova", "ricochet", "spit"]);
+
+/**
+ * The nearest enemy holds a parry (`counter`: Counter, Backflip) or an open maw: a person stops swinging into it until
+ * it is over. Whether the bot sees it in time is rolled once a stance, the likelier the harder the bot; one that does
+ * holds every direct blow (it still moves, and still uses what does not hit the enemy directly).
+ */
+function holdAgainstParry(ctx: Ctx, b: ChampionUnit, input: PlayerInput): void {
+  const ai = ctx.state.bots[b.slot];
+  if (!ai) return;
+  const foe = champions(ctx.state)
+    .filter((c) => c.team !== b.team && onField(c) && visibleTo(ctx.state, b.team, c))
+    .reduce<ChampionUnit | null>((best, c) => (!best || Math.hypot(c.x - b.x, c.z - b.z) < Math.hypot(best.x - b.x, best.z - b.z) ? c : best), null);
+  if (!foe || !(hasStatus(foe, "counter") || foe.maw)) {
+    ai.parrySeen = ai.parryHold = false;
+    return;
+  }
+  if (!ai.parrySeen) {
+    ai.parrySeen = true;
+    ai.parryHold = ctx.rng.next() < botDifficulty[ctx.state.config.players[b.slot]!.difficulty ?? "normal"].dodge;
+  }
+  if (!ai.parryHold) return;
+  const direct = (s: AbilitySlot) => {
+    const a = kitAbility(b, s, input.ex.includes(s));
+    return !!a && DIRECT_KINDS.has(a.kind);
+  };
+  input.press = input.press.filter((s) => !direct(s));
+  input.ex = input.ex.filter((s) => input.press.includes(s));
 }
 
 function holdCharges(state: MatchState, b: ChampionUnit, input: PlayerInput): void {
@@ -723,8 +756,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // ---------- dodge projectiles ----------
   ai.seen = ai.seen.filter((id) => state.projectiles.some((pr) => pr.id === id));
   for (const pr of state.projectiles) {
-    // (A shot only the other side's champions catch is nothing to step out of.)
-    if (pr.team === b.team || pr.encore || ai.seen.includes(pr.id)) continue;
+    // (A shot only the other side's champions catch is nothing to step out of; one that hits enemies too is.)
+    if (pr.team === b.team || (pr.encore && pr.encore.enemyCooldown === undefined) || ai.seen.includes(pr.id)) continue;
     const rx = b.x - pr.x;
     const rz = b.z - pr.z;
     const v2 = pr.vx * pr.vx + pr.vz * pr.vz;
@@ -1616,6 +1649,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         const own = !ally && pet && !pet.dead && petDef?.command.kind === "fork" && waits(b, slot) && inReach(pet) ? pet : null;
         const to = ally ?? own;
         if (to && rng.next() < dt * 4 * D.rate) return press(slot, { x: to.x, z: to.z });
+        // With nobody to give to, one that hits enemies too is a shot at the enemy (EncoreAbility.onEnemy).
+        if (!to && a.onEnemy && targetIsEnemy && clear && td < a.range - 1 && rng.next() < dt * 1.2 * D.rate) return press(slot, lead(td));
         break;
       }
       case "slowDome": {

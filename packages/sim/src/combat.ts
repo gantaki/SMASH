@@ -890,6 +890,11 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     return true;
   }
   applyStatuses(ctx, target, onHit.status, { source });
+  // A blow that heals whoever dealt it (OnHit.healsCaster): only off an enemy champion.
+  if (onHit.healsCaster && target.kind === "champion") {
+    const dealer = creditOf(ctx.state, source ?? undefined);
+    if (dealer && dealer.team !== target.team) heal(ctx, dealer, onHit.healsCaster, dealer);
+  }
   // Before the shove: a slam it ends in drives in the quill this hit just left, too.
   if (onHit.barbs && !opts.noBarbs) addBarbs(ctx, target, onHit.barbs, source);
   // Before the shove: the light this hit leaves already carries it.

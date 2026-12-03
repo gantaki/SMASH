@@ -539,9 +539,10 @@ export interface Projectile {
   allyCooldown: number;
   /**
    * A shot only allies catch (EncoreAbility), or null: the slot it was thrown from (never given back, and the one
-   * whose cooldown is cut when there was nothing to give back) and that shorter cooldown.
+   * whose cooldown is cut when there was nothing to give back) and that shorter cooldown. `enemyCooldown`: it hits
+   * enemies too (EncoreAbility.onEnemy), and one that lands puts the slot on this cooldown.
    */
-  encore: { slot: AbilitySlot; emptyCooldown: number } | null;
+  encore: { slot: AbilitySlot; emptyCooldown: number; enemyCooldown?: number } | null;
 }
 
 export interface GroundEffect {
@@ -810,6 +811,12 @@ export interface BotState {
   /** Jinxed: the bot has noticed it, and whether it holds its abilities until the jinx is off (rolled once a jinx). */
   jinxSeen: boolean;
   jinxHold: boolean;
+  /**
+   * The enemy holds a stance that turns a direct blow (a parry, an open maw): the bot has noticed it, and whether it
+   * holds its blows until the stance is over (rolled once a stance).
+   */
+  parrySeen: boolean;
+  parryHold: boolean;
 }
 
 export interface MatchState {
@@ -880,6 +887,8 @@ export const newBotState = (): BotState => ({
   mirrorPlace: 0,
   jinxSeen: false,
   jinxHold: false,
+  parrySeen: false,
+  parryHold: false,
 });
 
 const zeroCooldowns = (): Record<AbilitySlot, number> =>

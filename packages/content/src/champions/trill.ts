@@ -31,16 +31,16 @@ export const trill: Champion = {
       kind: "projectile",
       id: "trill.note",
       name: "Note",
-      description: "A note: {8 damage} and a fading {20%} [slow]. Through your ally, their running cooldowns jump {0.5 s} on. Through the *Fork*, it rings it.",
+      description: "A note: {9 damage} and a fading {20%} [slow]. Through your ally, their running cooldowns jump {0.5 s} on. Through the *Fork*, it rings it.",
       icon: "note",
-      // A shot every 0.55 s: 14.5 damage a second, a little over Hush's dust.
+      // A shot every 0.55 s: 16.4 damage a second, a little over Hush's dust (8 was 14.5).
       cooldown: 0.25,
       castTime: 0.3,
       castMoveMultiplier: 0.5,
       speed: 30,
       range: 11,
       radius: 0.3,
-      onHit: { damage: 8, status: [{ id: "slow", amount: 0.2, duration: 0.5, fading: true }] },
+      onHit: { damage: 9, status: [{ id: "slow", amount: 0.2, duration: 0.5, fading: true }] },
       // An ally in the line of fire plays a little faster: every note takes half a second off what they are waiting for.
       allyCooldown: 0.5,
       throughCompanion: { kind: "ring" },
@@ -53,7 +53,7 @@ export const trill: Champion = {
       kind: "encore",
       id: "trill.encore",
       name: "Encore",
-      description: "A shot only allies catch ({long range}): the button your ally used last is ready again. Caught by the *Fork*, yours is. Nothing to give back: its cooldown is {3 s}.",
+      description: "A shot ({long range}). Caught by an ally: their last button is ready again; by the *Fork*, yours (none: cooldown {3 s}). An enemy: {12 damage}, a fading {30%} [slow], cooldown {5 s}.",
       icon: "encore",
       cooldown: 11,
       castTime: 0.3,
@@ -63,6 +63,8 @@ export const trill: Champion = {
       // Wide: it is thrown to a friend, who wants to catch it.
       radius: 0.4,
       emptyCooldown: 3,
+      // In a duel there is nobody to give to: it is his blow (Battlerite's Ulric, whose heal turns into one; December 2026).
+      onEnemy: { onHit: { damage: 12, status: [{ id: "slow", amount: 0.3, duration: 1, fading: true }] }, cooldown: 5 },
       visual: { core: "#ffffff", glow: ROSIN, size: 0.2 },
       color: ROSIN,
       sfx: { cast: "windup_fire", fire: "blink", hit: "counter_stance" },
@@ -86,11 +88,12 @@ export const trill: Champion = {
         kind: "buff",
         id: "trill.allegro",
         name: "Allegro",
-        description: "He and allies in {a wide circle} around him throw off control and debuffs and get [haste] {30%} for {2 s}.",
+        description: "He and allies in {a wide circle} around him throw off control and debuffs and get [haste] {30%} and a [shield] of {20} for {2 s}.",
         icon: "allegro",
         cooldown: 11,
         radius: 5,
-        status: [{ id: "haste", amount: 0.3, duration: 2 }],
+        // The shield: a support's team defence, as Battlerite's (December 2026).
+        status: [{ id: "haste", amount: 0.3, duration: 2 }, { id: "shield", amount: 20, duration: 2 }],
         cleanse: true,
         color: LILAC,
         sfx: { fire: "counter_stance" },
@@ -98,9 +101,10 @@ export const trill: Champion = {
       {
         id: "trill.allegro.ex",
         name: "Presto",
-        description: "He and allies in {a wide circle} around him throw off control and debuffs and get [haste] {30%} for {2 s}, and [tempo] {30%} for {3 s}: their cooldowns run faster.",
+        description: "He and allies in {a wide circle} around him throw off control and debuffs and get [haste] {30%} and a [shield] of {20} for {2 s}, and [tempo] {30%} for {3 s}: their cooldowns run faster.",
         status: [
           { id: "haste", amount: 0.3, duration: 2 },
+          { id: "shield", amount: 20, duration: 2 },
           { id: "tempo", amount: 0.3, duration: 3 },
         ],
       },

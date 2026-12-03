@@ -108,7 +108,7 @@ export const feint: Champion = {
       kind: "projectile",
       id: "feint.lure",
       name: "Lure",
-      description: "A glinting feather ({mid range}): {4 damage} and [lure] for {1.1 s}: the enemy walks toward your *Double* (toward you with none out) and can do nothing else.",
+      description: "A glinting feather ({mid range}): {10 damage} and [lure] for {1.1 s}: the enemy walks toward your *Double* (toward you with none out) and can do nothing else.",
       icon: "lure",
       cooldown: 10,
       castTime: 0.35,
@@ -117,7 +117,7 @@ export const feint: Champion = {
       range: 9,
       radius: 0.35,
       // Short hard control from a quick shot (the control budget's rule 1), at the top of it, as Eyespots' fear.
-      onHit: { damage: 4, status: [{ id: "lure", duration: 1.1 }] },
+      onHit: { damage: 10, status: [{ id: "lure", duration: 1.1 }] },
       visual: { core: "#ffe3ff", glow: GLINT, size: 0.2 },
       cratePush: 1,
       color: GLINT,

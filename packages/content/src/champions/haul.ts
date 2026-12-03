@@ -13,7 +13,7 @@ const IRON = "#4d5d6b";
  * drags him to the Anchor; and an enemy dragged into the Anchor is slammed into it. The EX throws the catch over him
  * instead, into whatever is behind him, and the ultimate carries it overhead and throws it where he likes. Weak to
  * whoever stays out of the Harpoon's line (cover, a sidestep in its half second of wind-up) and keeps him at range for
- * its eight seconds of cooldown: his slide is short and his guard stops no shove.
+ * its seven seconds of cooldown: his slide is short and his guard stops no shove.
  */
 export const haul: Champion = {
   id: "haul",
@@ -47,16 +47,18 @@ export const haul: Champion = {
         kind: "projectile",
         id: "haul.harpoon",
         name: "Harpoon",
-        description: "Throws a harpoon ({long range}): {10 damage}, and drags the enemy to him; into his *Anchor* on the way, a *Wall slam*. Into the *Anchor* itself, it drags him there.",
+        description: "A harpoon ({long range}): {10 damage}, a fading {40%} [slow], and the enemy is dragged to him; into his *Anchor* en route, a *Wall slam*. Into the *Anchor* itself, it drags him there.",
         icon: "harpoon",
-        cooldown: 8,
-        castTime: 0.6,
+        // Battlerite's Claw of the Wicked: 0.5 s and 7 s (was 0.6 and 8; December 2026).
+        cooldown: 7,
+        castTime: 0.5,
         castMoveMultiplier: 0.3,
         speed: 36,
         range: 11,
         radius: 0.45,
         // Rule 1 and rule 3: dragged to him, and slammed into his Anchor if the drag runs into it.
-        onHit: { damage: 10, pull: { stopDistance: 1.5, duration: 0.3, slamsIntoCompanion: true } },
+        // The slow outlasts the 0.3 s drag by about a second: the catch is still in the Gaff's reach when it lands.
+        onHit: { damage: 10, status: [{ id: "slow", duration: 1.3, amount: 0.4, fading: true }], pull: { stopDistance: 1.5, duration: 0.3, slamsIntoCompanion: true } },
         hook: true,
         // Rule 2: into his own Anchor, it drags him. Standing at the Anchor already, there is nowhere to drag him: it
         // flies on over it, and the catch is dragged into the Anchor in front of him (rule 3's plain set-up).
@@ -79,7 +81,8 @@ export const haul: Champion = {
       name: "Belly Slide",
       description: "Drops on his belly and slides {a short way}, slipping past fighters. It stops at anything solid.",
       icon: "bellyslide",
-      cooldown: 8,
+      // A slide with no blow is cheaper than a leap that lands one (Grakk's, 8 s): 6 s (was 8; December 2026).
+      cooldown: 6,
       recovery: 0.1,
       minRange: 2.5,
       maxRange: 6,
@@ -91,11 +94,12 @@ export const haul: Champion = {
       kind: "buff",
       id: "haul.blubber",
       name: "Blubber",
-      description: "Tenses his blubber: [guard] for {1.5 s}, every hit takes {50%} less off him. It stops no shove, no pull and no control.",
+      description: "Tenses his blubber: [guard] for {1.5 s}, every hit takes {50%} less off him, and [regen] {6} a second for {3 s}. It stops no shove, no pull and no control.",
       icon: "blubber",
       cooldown: 10,
       radius: 0,
-      status: [{ id: "guard", duration: 1.5, amount: 0.5 }],
+      // The regen: a fat man lives off his fat (Battlerite's Rook eats to heal; December 2026).
+      status: [{ id: "guard", duration: 1.5, amount: 0.5 }, { id: "regen", duration: 3, amount: 6 }],
       color: TUSK,
       sfx: { fire: "counter_stance" },
     },
@@ -103,7 +107,7 @@ export const haul: Champion = {
       kind: "projectile",
       id: "haul.tangle",
       name: "Tangle",
-      description: "Throws a coil of line ({short range}): {6 damage}, [ground] for {2.5 s} (no blink, leap, dash or roll) and a fading {40%} [slow].",
+      description: "Throws a coil of line ({short range}): {10 damage}, [ground] for {2.5 s} (no blink, leap, dash or roll) and a fading {40%} [slow].",
       icon: "tangle",
       cooldown: 9,
       castTime: 0.35,
@@ -111,7 +115,7 @@ export const haul: Champion = {
       speed: 30,
       range: 7,
       radius: 0.35,
-      onHit: { damage: 6, status: [{ id: "ground", duration: 2.5 }, { id: "slow", duration: 1.5, amount: 0.4, fading: true }] },
+      onHit: { damage: 10, status: [{ id: "ground", duration: 2.5 }, { id: "slow", duration: 1.5, amount: 0.4, fading: true }] },
       visual: { core: TUSK, glow: IRON, size: 0.2 },
       cratePush: 1,
       color: IRON,
