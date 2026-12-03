@@ -412,8 +412,9 @@ describe("Bots and sleep", () => {
     let fed = 0;
     let healed = 0;
     // Feeding is a choice the bot makes now and then, not every match: a few matches, so that one seed's chances (a
-    // shove that lands somewhere else) do not decide the test.
-    for (const seed of [1, 2, 3]) for (const foe of ["pyra", "cairn"]) {
+    // shove that lands somewhere else) do not decide the test. Eight seeds since the run went to Battlerite's near-instant
+    // start and stop: the bot feeds in about a third of its matches (before, two thirds).
+    for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) for (const foe of ["pyra", "cairn"]) {
       const state = createMatch({ seed, mode: "duel", players: [{ champion: "hush", controller: "bot" }, { champion: foe, controller: "bot" }] });
       const me = championOfTeam(state, 0);
       for (let t = 0; t < 60 / TICK_DT && state.phase !== "matchEnd"; t++) {
@@ -425,6 +426,6 @@ describe("Bots and sleep", () => {
     }
     expect(fed).toBeGreaterThan(0);
     expect(healed).toBeGreaterThan(0);
-    // Six whole matches: well past vitest's default 5 s on a loaded machine.
-  }, 30_000);
+    // Sixteen whole matches: well past vitest's default 5 s on a loaded machine.
+  }, 90_000);
 });

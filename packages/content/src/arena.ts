@@ -69,8 +69,10 @@ export const rules: MatchRules = {
   pressGrace: 0.07,
   movement: {
     speed: 6.6,
-    accelTime: 0.15,
-    decelTime: 0.15,
+    // Battlerite's own (game data): 150 units/s² to a 3.75 units/s run is full speed in 0.025 s, a friction of 30 stops
+    // it in 0.125 s. Speed is reached in two ticks: a dodge answers the key at once.
+    accelTime: 0.025,
+    decelTime: 0.125,
     turnRate: 16,
     castTurnRate: 30,
   },

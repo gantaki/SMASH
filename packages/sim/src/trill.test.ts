@@ -762,7 +762,8 @@ describe("Trill's bot", () => {
   it("plays the whole kit in bot matches: the Fork, its pulse, the dome, an Encore through the Fork", () => {
     const seen = new Set<string>();
     for (const foe of ["pyra", "cairn"]) {
-      for (const seed of [3, 4]) {
+      // Four seeds: an Encore through the Fork comes in about half the matches.
+      for (const seed of [1, 2, 3, 4]) {
         const state = createMatch({ seed, mode: "duel", players: [{ champion: "trill", controller: "bot" }, { champion: foe, controller: "bot" }] });
         // (Until everything has been seen: whole bot matches are slow on a loaded machine.)
         for (let t = 0; t < 70 / TICK_DT && state.phase !== "matchEnd" && seen.size < 4; t++) {

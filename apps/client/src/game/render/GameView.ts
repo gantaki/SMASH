@@ -66,7 +66,8 @@ import { NO_FRAME } from "./screenLooks.ts";
 
 const DEG = Math.PI / 180;
 /** The gameplay camera; how it follows, leans and kicks is `ViewFeel` (feel.ts). */
-const CAMERA = { fov: 45, height: 26, back: 12.5 };
+// Pitched 66° as Battlerite's top-down camera (game data), the same 28.85 m from the point it looks at.
+const CAMERA = { fov: 45, height: 26.36, back: 11.73 };
 const TELEPORT_DISTANCE = 3;
 /**
  * Online guest: when a snapshot corrects the prediction, units glide to where they really are instead of jumping.

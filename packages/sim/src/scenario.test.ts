@@ -149,6 +149,17 @@ describe("movement", () => {
     expect(s.a.vx).toBe(0);
   });
 
+  it("answers a key at once, as Battlerite does: full speed in two ticks, stopped well before a fifth of a second", () => {
+    const s = scene();
+    place(s.a, 0, 14);
+    s.inputs[0].move = { x: 1, z: 0 };
+    s.run(2 * TICK_DT);
+    expect(s.a.mvx).toBeCloseTo(rules.movement.speed, 6);
+    s.inputs[0].move = { x: 0, z: 0 };
+    s.run(0.15);
+    expect(s.a.mvx).toBe(0);
+  });
+
   it("moves at the same speed in every direction, diagonals included", () => {
     const s = scene();
     place(s.a, 0, 14);
