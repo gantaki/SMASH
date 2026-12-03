@@ -81,9 +81,119 @@ export const ABILITY_ICONS: Record<string, string> = {
   quillrain: '<ellipse cx="12" cy="19" rx="8" ry="2.5"/><path d="M7 3v10M12 2v12M17 3v10"/><path d="M5.5 11 7 13l1.5-2M10.5 12l1.5 2 1.5-2M15.5 11l1.5 2 1.5-2"/>',
   owl: '<circle cx="12" cy="13" r="7"/><circle cx="9.5" cy="11.5" r="2"/><circle cx="14.5" cy="11.5" r="2"/><path d="M12 14v2M8 6l1 2M16 6l-1 2"/>',
   paw: '<circle cx="6.5" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="17.5" cy="10" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5-2 3-4 3-4 0-4-3z"/>',
+  // Feint (line icons until they are drawn)
+  // A feather flying point first.
+  quickFeather: '<path d="M4 20 20 4"/><path d="M20 4c-6 0-10 3-11 9l3 3c6-1 9-5 8-12z"/><path d="M9 13l3 3"/>',
+  // Two feathers closing on one point from either side.
+  pincer: '<path d="M3 5l7 7-7 7"/><path d="M21 5l-7 7 7 7"/><circle cx="12" cy="12" r="1.6"/>',
+  // Two places, and the arrows that trade them.
+  switch: '<circle cx="5" cy="12" r="2.5"/><circle cx="19" cy="12" r="2.5"/><path d="M7 7c3-3 7-3 10 0M15 4l2 3-3 1"/><path d="M17 17c-3 3-7 3-10 0M9 20l-2-3 3-1"/>',
+  // A figure, and the outline of the one it was taken for.
+  fakeOut: '<circle cx="8" cy="7" r="3"/><path d="M3 20c0-5 2-8 5-8s5 3 5 8"/><circle cx="16" cy="7" r="3" stroke-dasharray="2 2"/><path d="M13 12c1-.5 2-.5 3-.5 3 0 5 3 5 8" stroke-dasharray="2 2"/>',
+  // Something bright on a string, and the pull toward it.
+  lure: '<path d="M12 2v7"/><path d="M12 9l4 5-4 5-4-5z"/><path d="M3 12h3M18 12h3M5 19l2-2M19 19l-2-2"/>',
+  // Two of him, side by side.
+  double: '<circle cx="8" cy="7" r="3"/><path d="M3 20c0-5 2-8 5-8s5 3 5 8"/><circle cx="16" cy="7" r="3"/><path d="M13 13c1-.7 2-1 3-1 3 0 5 3 5 8"/>',
+  // Five places on a ring.
+  mirrors: '<circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/><circle cx="12" cy="4" r="2"/><circle cx="19.6" cy="9.5" r="2"/><circle cx="16.7" cy="18.5" r="2"/><circle cx="7.3" cy="18.5" r="2"/><circle cx="4.4" cy="9.5" r="2"/>',
+  // Gulp (line icons until he has painted ones)
+  // A ball of spit on its way.
+  spitball: '<circle cx="16" cy="8" r="4"/><path d="M4 20l6-6M5 14l3-2M10 21l2-3"/>',
+  // A tongue out of the corner, its sticky tip.
+  tongue: '<path d="M3 12v9"/><path d="M3 18c5 0 7-3 9-6s4-6 8-6"/><circle cx="19" cy="6.5" r="2.5"/>',
+  // A round body coming down on the end of its arc.
+  bellyflop: '<path d="M3 10c3-6 11-6 14 1"/><ellipse cx="14" cy="15" rx="6.5" ry="4"/><path d="M3 21h18"/>',
+  // A mouth wide open, an eye over it.
+  openwide: '<path d="M20 6.5 11 12l9 5.5a10 10 0 1 1 0-11z"/><circle cx="9" cy="7.5" r="1"/>',
+  // A puddle, bubbles rising off it.
+  bog: '<ellipse cx="12" cy="17" rx="9" ry="4"/><circle cx="8" cy="9" r="1.5"/><circle cx="15" cy="6" r="2"/><path d="M9 17c1-1 4-1 5 0"/>',
+  // A tadpole in its bubble.
+  tadpole: '<circle cx="12" cy="12" r="9"/><circle cx="10" cy="11" r="3"/><path d="M13 12c2 0 3 2.5 5 1.5"/>',
+  // A great mouth, and two heads looking out of it.
+  biggulp: '<path d="M3 9c0 7 4 11 9 11s9-4 9-11z"/><path d="M3 9c3-3 15-3 18 0"/><circle cx="9" cy="13" r="1.6"/><circle cx="15" cy="13" r="1.6"/>',
+  // Out of the mouth and away.
+  spitout: '<path d="M10 4a8 8 0 1 0 0 16"/><path d="M9 12h12M17 8l4 4-4 4"/>',
+  // Wick
+  // A drop of wax, a glint in it.
+  drip: '<path d="M12 3c3 5 6 8 6 12a6 6 0 0 1-12 0c0-4 3-7 6-12z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/>',
+  // A candle: its flame, and a run of wax down its side.
+  hexCandle: '<path d="M12 2c2 2.5 2.5 4.5 0 6.5-2.5-2-2-4 0-6.5z"/><path d="M8 11h8v10H8z"/><path d="M12 8.5V11M8 14c1.5 1.5 2.5 1.5 3 0"/>',
+  // Wisps drifting off.
+  smoke: '<path d="M4 18c3-2 3-5 6-5s3 3 6 1 3-6 5-8"/><path d="M3 12c2-2 4-2 6-1M13 20c2 0 4-1 6-3"/>',
+  // A puddle, and what is left of her sinking into it.
+  melt: '<ellipse cx="12" cy="17" rx="9" ry="3.5"/><path d="M8 16c0-4 2-7 4-7s4 3 4 7"/><path d="M12 4v2M7 6l1 1.5M17 6l-1 1.5"/>',
+  // A button struck through.
+  jinx: '<circle cx="12" cy="12" r="8"/><path d="M6.5 6.5l11 11"/><path d="M12 7.5v2M12 14.5v2M7.5 12h2M14.5 12h2"/>',
+  // A candle snuffer: the bell on its hooked handle.
+  snuffer: '<path d="M3 21l8-8"/><path d="M11 13c0-5 2-8 5-9 3 1 5 4 5 9z"/><path d="M11 13h10"/>',
+  // A doll with a pin in it.
+  effigy: '<circle cx="11" cy="6" r="3"/><path d="M11 9v7M5 12h12M11 16l-4 5M11 16l4 5"/><path d="M14 10l6-6"/><circle cx="20.5" cy="3.5" r=".8"/>',
+  // Latch (line icons until his are drawn)
+  // Two fangs.
+  fang: '<path d="M7 4c0 7 1 12 4 16 1-5 0-11-1-16z"/><path d="M17 4c0 7-1 12-4 16-1-5 0-11 1-16z"/>',
+  // A line from his feet to where it stuck on a wall.
+  dragline: '<path d="M3 21 16 8"/><path d="M19 3v18"/><circle cx="17" cy="7" r="1.8"/>',
+  // A leap, and a second, shorter one.
+  pounce: '<path d="M2 18c2-10 9-10 11 0"/><path d="M13 18c1-6 6-6 8 0"/><path d="M18.500 14.500l2.500 3.500 1.500-4"/>',
+  // Over the attacker, to land behind it.
+  backflip: '<circle cx="12" cy="18" r="2.5"/><path d="M4 18C4 6 20 6 20 14"/><path d="M17 11.500l3 3 3-3"/>',
+  // A barbed line that throws to the wall behind.
+  snag: '<path d="M3 12h13"/><path d="M12 8l4 4-4 4"/><path d="M20 4v16"/><path d="M7 9l-3 3 3 3"/>',
+  // A spiderling under its balloon.
+  kite: '<circle cx="12" cy="8" r="5"/><path d="M12 13v4.500"/><circle cx="12" cy="19" r="1.600"/><path d="M10.500 18.500l-2.500-1M13.500 18.500l2.500-1M10.500 19.800l-2.500 1.200M13.500 19.800l2.500 1.200"/>',
+  // From wall to wall.
+  ricochet: '<path d="M3 3v18M21 3v18"/><path d="M5 20 19 15 5 10l14-5"/><path d="M15 4.500l4 .500-1.500 3.500"/>',
+  // Fold (a first draft: line icons only)
+  // A paper dart, nose up and to the right, its fold down the middle.
+  paperDart: '<path d="M21 3 3 10l7 3 3 8z"/><path d="M21 3 10 13"/>',
+  // A sheet with one crease across it, and the wave it sends.
+  crease: '<path d="M3 7h18v10H3z"/><path d="M3 17 21 7"/><path d="M15 20l3 1M19 18l2 1"/>',
+  // Gone here, out there: a step folded away between two marks.
+  slip: '<path d="M4 18h5l3-12h5"/><path d="M15 3l3 3-3 3"/><circle cx="5" cy="18" r="1.4"/>',
+  // A pleat: a sheet folded to and fro, seen from its edge, a shot going into it.
+  pleat: '<path d="M10 4l5 3-5 3 5 3-5 3 5 3"/><path d="M2 12h6M6 10l2 2-2 2"/>',
+  // A frog folded of paper: two eyes on a flat head, its hind legs tucked.
+  paperFrog: '<path d="M4 16c0-5 3-8 8-8s8 3 8 8z"/><circle cx="8.5" cy="7.5" r="2"/><circle cx="15.5" cy="7.5" r="2"/><path d="M4 16l-2 4h5M20 16l2 4h-5M9 13h6"/>',
+  // A paper crane: wings up, neck and beak forward, tail back.
+  crane: '<path d="M3 15l6-3 3-8 3 8 6 3-9 3z"/><path d="M12 4v14"/><path d="M21 15l2-4M3 15 1 12"/>',
+  // A sheet folded over along a dashed crease, and the arrow of the fold.
+  foldOver: '<path d="M4 20V6h8"/><path d="M12 6v14" stroke-dasharray="2.4 2"/><path d="M12 6l8 4v10h-8"/><path d="M17 3c-3-1-6 0-8 2M9 5l1-3M9 5l3 1"/>',
+  // Trill (line icons until his are drawn)
+  // An eighth note.
+  note: '<circle cx="8" cy="17" r="3"/><path d="M11 17V5l8-2v4l-8 2"/>',
+  // Once more: an arrow coming round, and a tick inside it.
+  encore: '<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M18 2v5h-5"/><path d="M8.5 12l2.5 3 4.5-5.5"/>',
+  // A hop on two small wings.
+  flutter: '<path d="M3 20c2-7 16-7 18 0"/><path d="M12 10C10 6 6 5 4 7c1 3 4 4 8 3zM12 10c2-4 6-5 8-3-1 3-4 4-8 3z"/>',
+  // Faster: two chevrons running into a bar line.
+  allegro: '<path d="M4 6l6 6-6 6M11 6l6 6-6 6"/><path d="M20 5v14"/>',
+  // The hold sign: an arc over a dot, on the line.
+  fermata: '<path d="M4 15a8 8 0 0 1 16 0"/><circle cx="12" cy="14" r="1.6"/><path d="M3 20h18"/>',
+  // A tuning fork on its stem.
+  tuningFork: '<path d="M9 3v8a3 3 0 0 0 6 0V3"/><path d="M12 14v7"/><path d="M9 21h6"/>',
+  // Back to the start: an arrow turning back round a clock's hands.
+  daCapo: '<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M6 2v5h5"/><path d="M12 8v4l-3 2"/>',
+  // Haul
+  // A pole with an iron hook at its end.
+  gaff: '<path d="M4 20 15 9"/><path d="M15 9c2-4 7-2 6 2-.5 2-2 3-4 3"/>',
+  // A barbed head on its shaft, the line trailing from its butt.
+  harpoon: '<path d="M5 19 18 6"/><path d="M12 6h6v6"/><path d="M14 10l-4-1M14 10l1 4"/><path d="M5 19c-2-1-2-4 0-4s2 3 4 2"/>',
+  // A round belly sliding on the floor, lines of speed behind it.
+  bellyslide: '<path d="M7 16c0-5 3-8 8-8 4 0 6 3 6 5.5 0 1.5-1 2.5-3 2.5z"/><path d="M2 20h17M1 12h4M2 16h3"/>',
+  // A round body, banded: a hide too thick to cut.
+  blubber: '<circle cx="12" cy="13" r="8"/><path d="M6 10c3.5 2 8.5 2 12 0M7 16c3 1.8 7 1.8 10 0"/>',
+  // A coil of line.
+  tangle: '<path d="M4 12c0-4 4-6 8-6s8 2 8 6-4 6-8 6-6-2-6-5 3-4 6-4 4 1.5 4 3-2 3-4 3"/>',
+  // An anchor: ring, stock, shank and arms.
+  anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v13"/><path d="M8 11h8"/><path d="M4 14c0 4 4 6 8 6s8-2 8-6"/><path d="M4 14l-1 3M20 14l1 3"/>',
+  // A body held up on two arms, and the way it is about to go.
+  heave: '<path d="M4 7h13"/><path d="M8 13 6 7M16 13l2-6"/><circle cx="12" cy="13.5" r="2.5"/><path d="M12 16v6"/><path d="M19 4l3 3-3 3"/>',
 };
 
 export const CHAMPION_EMBLEMS: Record<string, string> = {
+  // A candle burning on the crown of a wide hat.
+  wick:
+    '<path d="M24 3c3 4 4 7 0 10-4-3-3-6 0-10z"/><path d="M20 13h8l3 15H17z"/><path d="M4 31c7-5 33-5 40 0-7 4-33 4-40 0z"/><path d="M15 34c0 6 4 10 9 10s9-4 9-10"/><path d="M20 20c1 2 2 2 3 0"/>',
   // A moth spread wide, its wings' eye-spots, the antennae up.
   hush:
     '<path d="M24 14v26"/><path d="M24 18C16 6 4 8 6 20c1 6 8 8 18 4M24 18C32 6 44 8 42 20c-1 6-8 8-18 4"/><path d="M24 26c-6 2-12 6-10 12 3 3 8-2 10-8M24 26c6 2 12 6 10 12-3 3-8-2-10-8"/><circle cx="14" cy="16" r="2.5"/><circle cx="34" cy="16" r="2.5"/><path d="M22 13c-2-4-5-6-8-6M26 13c2-4 5-6 8-6"/>',
@@ -99,6 +209,23 @@ export const CHAMPION_EMBLEMS: Record<string, string> = {
   grakk: '<path d="M14 40 34 14"/><path d="M30 8c6 1 10 5 11 11l-7 2-6-6z"/><path d="M10 22c0-6 4-10 10-11v12c0 5-3 9-10 11z"/>',
   gochu:
     '<path d="M14 32c-5-6-5-16 2-22 1 6 4 10 8 12 4-2 7-6 8-12 7 6 7 16 2 22"/><path d="M12 34c3 5 7 7 12 7s9-2 12-7c-4-3-8-4-12-4s-8 1-12 4z"/>',
+  // A magpie's head, and the same head again behind it.
+  feint:
+    '<path d="M10 30c0-9 5-15 12-15 5 0 9 3 10 8l8 3-8 2c-1 6-5 10-11 10-7 0-11-3-11-8z"/><circle cx="25" cy="23" r="1.8"/><path d="M8 22c1-6 4-10 9-12" stroke-dasharray="3 3"/><path d="M14 10c3-2 7-3 11-2 4 1 6 3 8 6" stroke-dasharray="3 3"/>',
+  // A toad's face: two eyes on top, a mouth from side to side.
+  gulp: '<path d="M8 28c0-9 7-14 16-14s16 5 16 14-7 12-16 12S8 37 8 28z"/><circle cx="15" cy="13" r="5"/><circle cx="33" cy="13" r="5"/><path d="M12 29c6 5 18 5 24 0"/>',
+  // A jumping spider from above: the abdomen, the head with its two great eyes, eight legs.
+  latch:
+    '<circle cx="24" cy="29" r="7"/><circle cx="24" cy="17" r="5"/><circle cx="22" cy="15" r="1.200"/><circle cx="26" cy="15" r="1.200"/><path d="M19 17 9 11l-3 5M19 20 7 20l-3 6M19 26 9 31l-2 7M21 34l-6 6M29 17l10-6 3 5M29 20l12 0 3 6M29 26l10 5 2 7M27 34l6 6"/>',
+  // A paper crane over the crease it was folded on (a first draft).
+  fold:
+    '<path d="M6 30l12-6 6-16 6 16 12 6-18 6z"/><path d="M24 8v28"/><path d="M42 30l4-8M6 30 2 24"/><path d="M8 42h32" stroke-dasharray="5 4"/>',
+  // Two beamed notes with a cricket's antennae.
+  trill:
+    '<circle cx="16" cy="35" r="5"/><circle cx="33" cy="31" r="5"/><path d="M21 35V15l17-4v20"/><path d="M21 21l17-4"/><path d="M21 15C18 8 12 6 7 8M38 11c1-4 4-6 8-5"/>',
+  // A walrus from the front: the round head, the whiskered muzzle and the two tusks.
+  haul:
+    '<path d="M9 21c0-8 6-13 15-13s15 5 15 13c0 5-3 9-8 10H17c-5-1-8-5-8-10z"/><circle cx="18" cy="18" r="1.6"/><circle cx="30" cy="18" r="1.6"/><path d="M16 25c2 3 6 3 8 0 2 3 6 3 8 0"/><path d="M19 31l-1 11M29 31l1 11"/>',
 };
 
 /** Key shown for each ability slot. The bindings themselves are `KEY_SLOTS` in game/Game.ts: change both together. */

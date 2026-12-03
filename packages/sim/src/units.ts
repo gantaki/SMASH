@@ -1,17 +1,21 @@
 // Per-tick champion update: timers, movement, casting, channelling, collisions.
 
 import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
-import { abilityOf, chargeOf, dashVector, fire, shoot } from "./abilities.ts";
-import { applyOnHit, damageStructuresInArea, hittables, knock, moveForced, pushCrates, shoveOrb, targetPos } from "./combat.ts";
+import { abilityOf, chargeOf, dashVector, fire, rewindOf, shoot } from "./abilities.ts";
+import { applyOnHit, damageStructuresInArea, dropCarried, hittables, knock, moveForced, pushCrates, shoveOrb, targetPos } from "./combat.ts";
 import { feedCompanion, launchCompanion, pushCompanion } from "./companions.ts";
+import { carried, mouthMoveFactor, updateMouth } from "./mouth.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
+import { TICK_DT } from "./tick.ts";
 import { angleDiff } from "./math.ts";
+import { touchDown, updatePerch } from "./perch.ts";
+import { flyRicochet } from "./ricochet.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { chargeShareOf, companionOf, enemiesOf, holdCharge, magazineOf, type ChampionUnit, type Unit } from "./state.ts";
-import { abilityBlocked, applyStatuses, blocked, drivenWalk, endRoll, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
+import { chargeShareOf, companionOf, enemiesOf, holdCharge, magazineOf, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
+import { abilityBlocked, applyStatuses, blocked, drivenWalk, endRoll, hasStatus, runDownStatuses, stanceAbility, statFactor, statusSpeedFactor, tickPeriodicStatuses, veilOf } from "./status.ts";
 
 const DEG = Math.PI / 180;
 
@@ -20,6 +24,8 @@ const DASH_PAD = 0.2;
 
 /** A volley shot is due when its timer is this close to zero (numerical: intervals are not whole numbers of ticks). */
 const BURST_EPS = 1e-9;
+/** The same for the end of a hold overhead (HeaveAbility). */
+const HOLD_EPS = 1e-9;
 
 const dec = (v: number, dt: number): number => (v > dt ? v - dt : 0);
 
@@ -35,8 +41,21 @@ function speedMultiplier(u: ChampionUnit): number {
     if (a?.kind === "channel") m *= a.moveMultiplier;
   }
   m *= stanceAbility(u, "hover")?.moveMultiplier ?? 1;
-  m *= stanceAbility(u, "veil")?.moveMultiplier ?? 1;
+  m *= veilOf(u)?.moveMultiplier ?? 1;
+  if (u.fakeOut) {
+    const a = abilityOf(u, u.fakeOut.slot);
+    if (a?.kind === "fakeOut") m *= a.moveMultiplier;
+  }
   m *= stanceAbility(u, "bristle")?.moveMultiplier ?? 1;
+  m *= mouthMoveFactor(u);
+  if (u.melt) {
+    const a = abilityOf(u, u.melt.slot);
+    if (a?.kind === "melt") m *= a.moveMultiplier;
+  }
+  if (u.heave) {
+    const a = abilityOf(u, u.heave.slot);
+    if (a?.kind === "heave") m *= a.moveMultiplier;
+  }
   return m;
 }
 
@@ -74,15 +93,43 @@ function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>
   // A jump pad sets one down without a blow.
   if (leap.pad) return;
   const a = abilityOf(u, leap.slot);
+  // A vault out of a struck counter (CounterAbility.vault) comes down without a blow, its strike empowered.
+  if (a?.kind === "counter" && a.vault) return touchDown(ctx, u, [{ id: "empowered", duration: a.empowerDuration }], a.id);
   if (a?.kind !== "leap") return;
-  const { radius, onHit, cratePush } = a.landing;
+  // The second leap of a recast is a way out: no blow, unless the leap says so. It is a landing all the same.
+  if (leap.second && !a.recast?.blow) return touchDown(ctx, u, a.landed, a.id);
+  const { radius, cratePush } = a.landing;
+  // Off a wall, the landing also leaves what the leap says (LeapAbility.offWall).
+  const onHit = leap.offWall && a.offWall ? { ...a.landing.onHit, status: [...(a.landing.onHit.status ?? []), ...a.offWall.status] } : a.landing.onHit;
   for (const t of hittables(ctx, u.team)) {
     const pos = targetPos(ctx, t);
     if (Math.hypot(pos.x - u.x, pos.z - u.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, u, u.x, u.z, { ground: true });
   }
   damageStructuresInArea(ctx, u.x, u.z, radius, onHit.damage);
   if (cratePush) pushCrates(ctx, u.x, u.z, radius, cratePush, u);
+  // Down beside an ally: the two of them (and any other ally in the circle) get what the landing carries for its side.
+  if (a.landing.allies && ctx.state.phase === "fight") {
+    const beside = ctx.state.units.filter((t) => t.kind === "champion" && t.team === u.team && t !== u && !t.dead && Math.hypot(t.x - u.x, t.z - u.z) < radius + t.radius * rules.areaBodyFactor);
+    if (beside.length) for (const t of [u, ...beside]) applyStatuses(ctx, t, a.landing.allies, { source: u });
+  }
   ctx.events.push({ t: "leapLand", unit: u.id, x: u.x, z: u.z, radius, abilityId: a.id });
+  if (a.landed) touchDown(ctx, u, a.landed, a.id);
+}
+
+/** Where a sample of a champion's history is kept to: the centimetre (it travels in every snapshot). */
+const PAST_GRID = 100;
+
+/**
+ * A champion's short history (ChampionUnit.past), on a team with an undo (RewindAbility): a sample every
+ * `sampleInterval` of it, no further back than its `seconds`. The oldest one kept is what the undo goes back to.
+ */
+function remember(ctx: Ctx, u: ChampionUnit): void {
+  const a = rewindOf(ctx.state, u.team);
+  if (!a) return;
+  if (ctx.state.tick % Math.max(1, Math.round(a.sampleInterval / ctx.dt)) !== 0) return;
+  u.past.push({ x: Math.round(u.x * PAST_GRID) / PAST_GRID, z: Math.round(u.z * PAST_GRID) / PAST_GRID, hp: u.hp, healCap: u.healCap });
+  const keep = Math.round(a.seconds / a.sampleInterval) + 1;
+  if (u.past.length > keep) u.past.splice(0, u.past.length - keep);
 }
 
 /** One tick of a charge: move, catch the first enemy in the way and carry it along, stop at anything solid. */
@@ -289,6 +336,65 @@ function brace(ctx: Ctx, u: ChampionUnit): void {
   ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
 }
 
+/**
+ * Melted (MeltAbility): the time runs down, then she rises: beside her companion if it is out and near enough
+ * (`companionRise`), else where she crawled to; whoever of the other side stands within reach takes the rise's touch.
+ */
+function melt(ctx: Ctx, u: ChampionUnit): void {
+  const m = u.melt!;
+  const a = abilityOf(u, m.slot);
+  m.time -= ctx.dt;
+  if (a?.kind !== "melt") u.melt = null;
+  // (Half a tick of slack: 0.9 s is not a whole number of ticks in floating point.)
+  if (m.time > TICK_DT / 2 || a?.kind !== "melt") return;
+  u.melt = null;
+  if (ctx.state.phase !== "fight") return;
+  const pet = a.companionRise !== undefined ? companionOf(ctx.state, u) : undefined;
+  const atCompanion = !!pet && !pet.dead && Math.hypot(pet.x - u.x, pet.z - u.z) <= a.companionRise!;
+  if (pet && atCompanion) {
+    const p = resolveSolid(ctx.state, pet.x, pet.z, u.radius, { skipUnitId: u.id });
+    ctx.events.push({ t: "blink", unit: u.id, fromX: u.x, fromZ: u.z, toX: p.x, toZ: p.z });
+    u.x = p.x;
+    u.z = p.z;
+    u.mvx = u.mvz = 0;
+  }
+  for (const t of hittables(ctx, u.team)) {
+    const pos = targetPos(ctx, t);
+    if (Math.hypot(pos.x - u.x, pos.z - u.z) < a.radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, a.onRise, u, u.x, u.z, { ground: true });
+  }
+  if (a.onRise.damage > 0) damageStructuresInArea(ctx, u.x, u.z, a.radius, a.onRise.damage);
+  ctx.events.push({ t: "rise", unit: u.id, x: u.x, z: u.z, radius: a.radius, atCompanion, abilityId: a.id });
+}
+
+/**
+ * One tick of a catch held overhead (HeaveAbility): it rides where he is, and when the hold is over it is thrown along
+ * his aim as it is at that moment. A catch that died, or is no longer in his hands, ends the hold without a throw.
+ */
+function heave(ctx: Ctx, u: ChampionUnit): void {
+  const H = u.heave!;
+  const a = abilityOf(u, H.slot);
+  const t = unitById(ctx.state, H.target);
+  if (a?.kind !== "heave" || !t || t.dead || t.forced?.kind !== "carry" || t.forced.source !== u.id) return dropCarried(ctx, u);
+  t.x = u.x;
+  t.z = u.z;
+  H.time -= ctx.dt;
+  if (H.time > HOLD_EPS) return;
+  u.heave = null;
+  t.forced = null;
+  // Where he aims now (his facing when the cursor is on top of him).
+  const ax = u.aim.x - u.x;
+  const az = u.aim.z - u.z;
+  const ad = Math.hypot(ax, az);
+  const dx = ad > 0.05 ? ax / ad : Math.sin(u.face);
+  const dz = ad > 0.05 ? az / ad : Math.cos(u.face);
+  u.face = Math.atan2(dx, dz);
+  ctx.events.push({ t: "heaveThrow", unit: u.id, target: t.id, x: u.x, z: u.z, dx, dz, abilityId: a.id });
+  // Thrown out of his hands: it leaves from where he stands, and does not push him back as it goes.
+  if (!applyOnHit(ctx, t, a.onHit, u, t.x - dx, t.z - dz)) return;
+  const thrown: Forced | null = (t as { forced: Forced | null }).forced;
+  if (thrown) thrown.through = u.id;
+}
+
 /** The rest of a volley (ProjectileAbility.burst). A stun or forced movement cuts it short, as it cancels a wind-up. */
 function volley(ctx: Ctx, u: ChampionUnit): void {
   const b = u.burst!;
@@ -330,12 +436,17 @@ function magazine(ctx: Ctx, u: ChampionUnit): void {
 
 export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   const { state, dt } = ctx;
+  // What changes how fast its cooldowns run (tempo, lento) changes all of them, an EX's own as well.
+  const pace = dt * statFactor(u, "cooldownRate");
   for (const s of ABILITY_SLOTS) {
-    u.cooldowns[s] = dec(u.cooldowns[s], dt);
-    u.exCooldowns[s] = dec(u.exCooldowns[s], dt);
+    u.cooldowns[s] = dec(u.cooldowns[s], pace);
+    u.exCooldowns[s] = dec(u.exCooldowns[s], pace);
   }
   u.recovery = dec(u.recovery, dt);
   u.cancelLock = dec(u.cancelLock, dt);
+  u.mirrors = dec(u.mirrors, dt);
+  // A fake-out that nothing struck runs out.
+  if (u.fakeOut && (u.fakeOut.time -= dt) <= 0) u.fakeOut = null;
   runDownStatuses(ctx, u);
   if (!u.dead && state.phase === "fight") magazine(ctx, u);
   if (u.dead) {
@@ -346,8 +457,15 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   }
   const fight = state.phase === "fight";
   if (fight) {
+    // Before anything this tick does to it: where it stands and what it has, for an undo to go back to.
+    remember(ctx, u);
     tickPeriodicStatuses(ctx, u);
     if (u.dead) return;
+  }
+  // Inside another unit (swallowed): it goes where its holder goes and does nothing of its own.
+  if (u.inside >= 0) {
+    carried(ctx, u);
+    return;
   }
 
   if (u.forced) {
@@ -371,14 +489,23 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   } else if (u.roll) {
     u.mvx = u.mvz = 0;
     roll(ctx, u);
+  } else if (u.ricochet) {
+    u.mvx = u.mvz = 0;
+    flyRicochet(ctx, u);
   } else if (!blocked(u, "move") && fight && !u.brace) {
     walk(ctx, u);
   } else {
     u.mvx = u.mvz = 0;
   }
   if (u.dead) return;
+  // A line that has reeled it in, a perch that is over, a recast window (perch.ts).
+  updatePerch(ctx, u);
   if (u.brace) brace(ctx, u);
+  if (u.melt) melt(ctx, u);
+  if (u.heave) heave(ctx, u);
   retaliate(ctx, u);
+  if (u.maw || u.mouth) updateMouth(ctx, u);
+  if (u.dead) return;
 
   if (u.burst) volley(ctx, u);
 
@@ -467,7 +594,8 @@ export function pushOut(ctx: Ctx, t: Unit): void {
 
 /** Champions push each other apart and everybody is kept out of solid things. Airborne champions are skipped. */
 export function collide(ctx: Ctx): void {
-  const list = ctx.state.units.filter((u): u is ChampionUnit => u.kind === "champion" && !u.dead && !u.leap);
+  // (Nor one up on a perch, which stays where its line took it, nor one in a ricochet, which bounces by itself.)
+  const list = ctx.state.units.filter((u): u is ChampionUnit => u.kind === "champion" && !u.dead && u.inside < 0 && !u.leap && !u.perch && !u.ricochet);
   for (let i = 0; i < list.length; i++) {
     for (let j = i + 1; j < list.length; j++) {
       const a = list[i]!;
@@ -478,7 +606,8 @@ export function collide(ctx: Ctx): void {
       const m = a.radius + b.radius;
       // A body thrown over another passes it.
       const over = a.forced?.through === b.id || b.forced?.through === a.id;
-      if (!a.scurry && !b.scurry && !over && d < m && d > 1e-4) {
+      // (A melted champion is a puddle on the floor: it slips past the others as a scurry does.)
+      if (!a.scurry && !b.scurry && !a.melt && !b.melt && !over && d < m && d > 1e-4) {
         // Each gives way by half; a braced champion does not give way at all.
         const fixed = (a.brace ? 1 : 0) + (b.brace ? 1 : 0);
         const ka = a.brace ? 0 : fixed ? 1 : 0.5;

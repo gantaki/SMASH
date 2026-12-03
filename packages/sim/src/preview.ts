@@ -3,9 +3,10 @@
 
 import { OBSTACLE_IMPACT, arena, type Impact } from "@smash/content";
 import { wallPenetration } from "./floor.ts";
-import { obstaclePenetration } from "./geometry.ts";
-import type { MatchState, Unit } from "./state.ts";
-import { portalsOf, surfaceAt } from "./surfaces.ts";
+import { blocker, obstaclePenetration } from "./geometry.ts";
+import { onField, type ChampionUnit, type MatchState, type Unit } from "./state.ts";
+import { visibleTo } from "./vision.ts";
+import { openPortals, surfaceAt } from "./surfaces.ts";
 import { displacementFactor } from "./status.ts";
 
 /** The path of a shove is walked in steps this long (numerical: well under a body's radius). */
@@ -34,7 +35,8 @@ export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number,
   const total = Math.min(carried ? distance : distance * state.tuning.knockback * displacementFactor(t) * surfaceAt(state, t.x, t.z).knockback, limit);
   let x = t.x;
   let z = t.z;
-  const portals = portalsOf(state);
+  // The layout's own portals, and the gate pairs held open right now (MatchState.gates).
+  const portals = openPortals(state);
   let inPortal = t.inPortal;
   for (let done = 0; done < total - 1e-9; ) {
     const step = Math.min(STEP, total - done);
@@ -66,4 +68,30 @@ export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number,
     if (wall) return ended(x + wall.nx * wall.depth, z + wall.nz * wall.depth, "slam");
   }
   return ended(x, z, null);
+}
+
+/**
+ * What a shot along `u`'s aim that throws to the wall behind its target (OnHit.wallThrow) would do as things stand:
+ * the first enemy unit its side can see on the shot's line (`range` long, `radius` wide, nothing solid before it), and
+ * where the throw of up to `reach` meters would leave it: against something solid (`slam`), or not thrown at all. Null
+ * when the line meets nobody. The wind-up's telegraph draws the line on to that wall.
+ */
+export function wallThrowPreview(state: MatchState, u: ChampionUnit, range: number, radius: number, reach: number): (ShoveOutcome & { target: Unit }) | null {
+  const ax = u.aim.x - u.x;
+  const az = u.aim.z - u.z;
+  const al = Math.hypot(ax, az);
+  const nx = al > 0.05 ? ax / al : Math.sin(u.face);
+  const nz = al > 0.05 ? az / al : Math.cos(u.face);
+  let first: Unit | null = null;
+  let firstAt = Infinity;
+  for (const t of state.units) {
+    if (t.team === u.team || !onField(t) || !visibleTo(state, u.team, t)) continue;
+    const along = (t.x - u.x) * nx + (t.z - u.z) * nz;
+    if (along < 0 || along > range + t.radius || along >= firstAt) continue;
+    if (Math.abs((t.x - u.x) * nz - (t.z - u.z) * nx) >= radius + t.radius) continue;
+    first = t;
+    firstAt = along;
+  }
+  if (!first || blocker(state, u, { x: u.x + nx * firstAt, z: u.z + nz * firstAt }, radius)) return null;
+  return { ...shoveOutcome(state, first, nx, nz, reach, true), target: first };
 }

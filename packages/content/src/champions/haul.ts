@@ -1,0 +1,151 @@
+import { anchor } from "../companions.ts";
+import type { Champion, ProjectileAbility } from "../types.ts";
+import { withEx } from "./ex.ts";
+
+// Placeholder colours, not approved (the palette wheel is nearly full: docs/ART_STYLE.md §3).
+const ICE = "#8fb3c9";
+const TUSK = "#f1ead6";
+const IRON = "#4d5d6b";
+
+/**
+ * A walrus harpooner. Lands the harpoon and you are his; misses, and he is a fat man with a gaff. Three rules, and
+ * almost all of the kit is kinds that existed: the Harpoon drags the enemy to him; the Harpoon into his own Anchor
+ * drags him to the Anchor; and an enemy dragged into the Anchor is slammed into it. The EX throws the catch over him
+ * instead, into whatever is behind him, and the ultimate carries it overhead and throws it where he likes. Weak to
+ * whoever stays out of the Harpoon's line (cover, a sidestep in its half second of wind-up) and keeps him at range for
+ * its eight seconds of cooldown: his slide is short and his guard stops no shove.
+ */
+export const haul: Champion = {
+  id: "haul",
+  name: "Haul",
+  role: "Walrus harpooner · melee",
+  blurb: "A walrus with a harpoon: land it and they are his, dragged in, thrown over him or spun overhead. Miss, and he is a fat man with a gaff.",
+  playable: true,
+  stats: { hp: 215, radius: 0.7 },
+  color: ICE,
+  particles: [TUSK, IRON],
+  companion: anchor,
+  bot: { style: "melee", keepRange: { min: 1.6, max: 2.6 } },
+  abilities: {
+    primary: {
+      kind: "cone",
+      id: "haul.gaff",
+      name: "Gaff",
+      description: "A swing of the gaff in front of him: {14 damage} and a fading {25%} [slow].",
+      icon: "gaff",
+      cooldown: 0.4,
+      castTime: 0.3,
+      castMoveMultiplier: 0.7,
+      range: 3,
+      halfAngleDeg: 30,
+      onHit: { damage: 14, status: [{ id: "slow", duration: 0.6, amount: 0.25, fading: true }] },
+      color: ICE,
+      sfx: { cast: "windup_swing", fire: "cleave", hit: "blade_hit" },
+    },
+    secondary: withEx<ProjectileAbility>(
+      {
+        kind: "projectile",
+        id: "haul.harpoon",
+        name: "Harpoon",
+        description: "Throws a harpoon ({long range}): {10 damage}, and drags the enemy to him; into his *Anchor* on the way, a *Wall slam*. Into the *Anchor* itself, it drags him there.",
+        icon: "harpoon",
+        cooldown: 8,
+        castTime: 0.5,
+        castMoveMultiplier: 0.5,
+        speed: 22,
+        range: 11,
+        radius: 0.45,
+        // Rule 1 and rule 3: dragged to him, and slammed into his Anchor if the drag runs into it.
+        onHit: { damage: 10, pull: { stopDistance: 1.5, duration: 0.3, slamsIntoCompanion: true } },
+        hook: true,
+        // Rule 2: into his own Anchor, it drags him. Standing at the Anchor already, there is nowhere to drag him: it
+        // flies on over it, and the catch is dragged into the Anchor in front of him (rule 3's plain set-up).
+        throughCompanion: { kind: "pullCaster", stopDistance: 1.3, passesWhenThere: true },
+        visual: { core: TUSK, glow: ICE, size: 0.26 },
+        color: ICE,
+        sfx: { cast: "hook_windup", fire: "hook_throw", hit: "hook_hit" },
+      },
+      {
+        id: "haul.harpoon.ex",
+        name: "Keelhaul",
+        description: "The same harpoon, but the enemy is thrown over him to land behind him: anything hard on the way is a *Wall slam*. A crate or the orb is swung past his side.",
+        // Thrown over him, as Gochu's Pinch Toss lands: no pull, the throw is the whole of it.
+        onHit: { damage: 10, knockback: { distance: 0, duration: 0.4, over: 2.5 } },
+      },
+    ),
+    mobility: {
+      kind: "scurry",
+      id: "haul.bellySlide",
+      name: "Belly Slide",
+      description: "Drops on his belly and slides {a short way}, slipping past fighters. It stops at anything solid.",
+      icon: "bellyslide",
+      cooldown: 8,
+      recovery: 0.1,
+      minRange: 2.5,
+      maxRange: 6,
+      duration: 0.3,
+      color: ICE,
+      sfx: { fire: "leap" },
+    },
+    q: {
+      kind: "buff",
+      id: "haul.blubber",
+      name: "Blubber",
+      description: "Tenses his blubber: [guard] for {1.5 s}, every hit takes {50%} less off him. It stops no shove, no pull and no control.",
+      icon: "blubber",
+      cooldown: 10,
+      radius: 0,
+      status: [{ id: "guard", duration: 1.5, amount: 0.5 }],
+      color: TUSK,
+      sfx: { fire: "counter_stance" },
+    },
+    e: {
+      kind: "projectile",
+      id: "haul.tangle",
+      name: "Tangle",
+      description: "Throws a coil of line ({short range}): {6 damage}, [ground] for {2.5 s} (no blink, leap, dash or roll) and a fading {40%} [slow].",
+      icon: "tangle",
+      cooldown: 9,
+      castTime: 0.25,
+      castMoveMultiplier: 0.6,
+      speed: 20,
+      range: 7,
+      radius: 0.35,
+      onHit: { damage: 6, status: [{ id: "ground", duration: 2.5 }, { id: "slow", duration: 1.5, amount: 0.4, fading: true }] },
+      visual: { core: TUSK, glow: IRON, size: 0.2 },
+      cratePush: 1,
+      color: IRON,
+      sfx: { cast: "windup_fire", fire: "hook_throw", hit: "blade_hit" },
+    },
+    companion: {
+      kind: "companionCommand",
+      id: "haul.anchor",
+      name: "Anchor",
+      description: "Companion. Throws his anchor {a fair way}, over anything: solid cover for {6 s}. A body dragged or thrown into it is a *Wall slam*; the *Harpoon* into it drags him there.",
+      icon: "anchor",
+      cooldown: 12,
+      energyCost: 25,
+      color: ICE,
+      sfx: { fire: "companion_command" },
+    },
+    ultimate: {
+      kind: "heave",
+      id: "haul.heaveHo",
+      name: "Heave-Ho",
+      description: "Ultimate. Grabs an enemy {nearby}, spins it overhead {0.8 s} (nothing stops him) and throws it where he aims, a {heavy} *Knockback*: {24 damage}, a *Wall slam* into anything hard.",
+      icon: "heave",
+      cooldown: 0,
+      energyCost: 100,
+      castTime: 0.4,
+      castMoveMultiplier: 0.5,
+      range: 3.5,
+      halfAngleDeg: 35,
+      hold: 0.8,
+      moveMultiplier: 0.6,
+      onHit: { damage: 24, knockback: { distance: 7, duration: 0.35 } },
+      cratePush: 9,
+      color: TUSK,
+      sfx: { cast: "ult_cast", fire: "shield_bash", hit: "heavy_hit" },
+    },
+  },
+};

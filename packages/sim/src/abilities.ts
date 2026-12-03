@@ -2,6 +2,8 @@
 // To add a mechanic: add a kind to packages/content/src/types.ts and one entry to `behaviors` below.
 
 import {
+  ABILITY_SLOTS,
+  COOLDOWN_SLOTS,
   arena,
   botDifficulty,
   getChampion,
@@ -16,22 +18,30 @@ import {
   applyOnHit,
   breakVeil,
   cancelCast,
+  carry,
   damageObstacle,
   damageStructuresInArea,
+  endMovement,
   hittables,
+  movable,
   pushCrates,
   removeObstacle,
   targetPos,
 } from "./combat.ts";
-import { blowCompanion, commandCompanion, kickCompanion, pushCompanion } from "./companions.ts";
+import { blowCompanion, commandCompanion, kickCompanion, nearestRepeater, placeDouble, pushCompanion, repeatersOf, raiseEffigy } from "./companions.ts";
+import { bigGulp, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
 import type { Ctx } from "./context.ts";
 import type { DenyReason } from "./events.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
-import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
+import { hitsSolid, obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { TAU, angleDiff, segmentDistance } from "./math.ts";
+import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, recastOpen } from "./perch.ts";
+import { startRicochet } from "./ricochet.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
-import { abilityOf, chargeShareOf, companionOf, enemiesOf, kitAbility, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
-import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, hasStatus, removeStatus, statusSlot } from "./status.ts";
+import { abilityOf, champions, chargeShareOf, companionOf, enemiesOf, kitAbility, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
+import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, hasStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
+import { visibleTo } from "./vision.ts";
+import { gateOf } from "./surfaces.ts";
 
 export { abilityOf, kitAbility };
 
@@ -42,6 +52,12 @@ const CONE_OBSTACLE_SLACK = 0.4;
 const PUSH_PAD = 0.2;
 /** Closer to a fault line than this counts as on it (numerical). */
 const LINE_EPS = 0.05;
+/** Ring places of a hall of mirrors this close to as near the cursor are a tie (numerical): the first in the ring's order wins. */
+const MIRROR_EPS = 1e-6;
+/** Room a blink to the caster's companion leaves between the caster and the companion's ring (numerical: beside it, not on it). */
+const BESIDE_GAP = 0.2;
+/** A carried body's own clock runs this much longer than the hold (numerical: the throw ends the hold, never the clock). */
+const HOLD_SLACK = 0.1;
 
 type AbilityOf<K extends AbilityKind> = Extract<Ability, { kind: K }>;
 type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<K>, slot: AbilitySlot) => void;
@@ -51,7 +67,7 @@ type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<
  * stops it from using abilities at all (a stun, floating). Which slot a status still allows is `abilityBlocked`.
  */
 export function canAct(ctx: Ctx, u: ChampionUnit): boolean {
-  if (u.dash || u.scurry || u.brace || u.roll) return false;
+  if (u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.ricochet || u.heave) return false;
   if (blocked(u, "abilities") && blocked(u, "basic")) return false;
   return ctx.state.phase === "fight" && !u.dead && !u.forced && !u.leap && !u.cast && !u.channel && u.recovery <= 0;
 }
@@ -91,6 +107,35 @@ export function companionPushOf(state: MatchState, u: ChampionUnit, a: Ability):
   return { unit: c, nx: aim.x, nz: aim.z, distance: a.companionPush };
 }
 
+/**
+ * Where a blink takes its caster: to the aim, within its range; or, with `toCompanion` and the caster's companion out
+ * within that range, beside the companion (`folded`): clear of its gate's ring, on the side of it the cursor is on
+ * (the caster's own side when the cursor is on the companion). The wind-up's telegraph is drawn from this too.
+ */
+export function blinkTarget(state: MatchState, u: ChampionUnit, a: AbilityOf<"blink">): { x: number; z: number; folded: boolean } {
+  const pet = a.toCompanion ? companionOf(state, u) : undefined;
+  if (a.toCompanion && pet && !pet.dead && Math.hypot(pet.x - u.x, pet.z - u.z) <= a.toCompanion.range) {
+    const cmd = getChampion(u.champion).companion?.command;
+    // Its gate, once it hangs over it; on its way there, the companion itself.
+    const gate = pet.mode === "gate" ? gateOf(state, u.id) : undefined;
+    const cx = gate ? gate.a.x : pet.x;
+    const cz = gate ? gate.a.z : pet.z;
+    let dx = u.aim.x - cx;
+    let dz = u.aim.z - cz;
+    if (Math.hypot(dx, dz) < 0.05) {
+      dx = u.x - cx;
+      dz = u.z - cz;
+    }
+    const d = Math.hypot(dx, dz);
+    const nx = d > 0.05 ? dx / d : Math.sin(u.face);
+    const nz = d > 0.05 ? dz / d : Math.cos(u.face);
+    const off = (cmd?.kind === "gate" ? cmd.radius : pet.radius) + u.radius + BESIDE_GAP;
+    return { ...resolveSolid(state, cx + nx * off, cz + nz * off, u.radius), folded: true };
+  }
+  const reached = reach(state, u, u.aim, a.maxRange);
+  return { ...resolveSolid(state, reached.x, reached.z, u.radius), folded: false };
+}
+
 /** Seconds until a press could start the slot's ability for its cooldowns: the button's, and an EX's own as well. */
 function cooldownLeft(u: ChampionUnit, slot: AbilitySlot, a: Ability): number {
   return a.exCooldown ? Math.max(u.cooldowns[slot], u.exCooldowns[slot]) : u.cooldowns[slot];
@@ -128,7 +173,26 @@ function unveil(ctx: Ctx, u: ChampionUnit, a: Ability): void {
 
 /** The champion is in an action of its own that keeps it from starting another: what canAct waits on, a stun aside. */
 const ownAction = (u: ChampionUnit): boolean =>
-  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.leap || u.forced) || u.recovery > 0;
+  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.maw || u.leap || u.forced || u.melt || u.ricochet || u.heave) || u.recovery > 0;
+
+/**
+ * Whom an effigy raised now would stand for (EffigyAbility): of the enemy champions the caster's side sees within the
+ * ability's range, the one nearest the aim point. Null with nobody to name: the ability does not start then.
+ */
+export function effigyVictim(state: MatchState, u: ChampionUnit, a: AbilityOf<"effigy">, aim: { x: number; z: number } = u.aim): ChampionUnit | null {
+  let best: ChampionUnit | null = null;
+  let bestD = Infinity;
+  for (const c of champions(state)) {
+    // (On the field: one held in a mouth is seen through its holder, and stands where the holder does.)
+    if (c.team === u.team || !onField(c) || Math.hypot(c.x - u.x, c.z - u.z) > a.range || !visibleTo(state, u.team, c)) continue;
+    const d = Math.hypot(c.x - aim.x, c.z - aim.z);
+    if (d < bestD) {
+      bestD = d;
+      best = c;
+    }
+  }
+  return best;
+}
 
 /**
  * Why a press of `slot` cannot start now, once tryCast has said no: "busy" while the champion's own action runs (a
@@ -141,6 +205,8 @@ const ownAction = (u: ChampionUnit): boolean =>
 export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false): { reason: DenyReason; time: number } | null {
   const a = kitAbility(u, slot, ex);
   if (!a || u.dead) return null;
+  // Inside another unit there is nothing to press but the way out (mouth.ts mouthPress).
+  if (u.inside >= 0) return null;
   // A press in the countdown goes on the first tick of the fight.
   if (ctx.state.phase === "countdown") return { reason: "busy", time: 0 };
   if (ctx.state.phase !== "fight") return null;
@@ -154,6 +220,8 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
   // An empty drum says so, though the reload it is under is what blocks the button.
   if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return { reason: "reload", time: 0 };
   if (abilityBlocked(u, slot, a)) return { reason: "blocked", time: 0 };
+  // An effigy with nobody in sight to name: refused, not kept waiting for somebody to walk into view.
+  if (a.kind === "effigy" && !effigyVictim(ctx.state, u, a)) return { reason: "blocked", time: 0 };
   if (a.kind === "companionCommand") {
     const pet = companionOf(ctx.state, u);
     if (pet && pet.respawn > 0) return { reason: "cooldown", time: pet.respawn };
@@ -172,6 +240,28 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
 export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false): boolean {
   const a = kitAbility(u, slot, ex);
   if (!a) return false;
+  // A press a mouth answers by itself: the way out for whoever is inside one, letting a Big Gulp go.
+  const mouth = mouthPress(ctx, u, slot);
+  if (mouth !== null) return mouth;
+  // Up on a perch (status `perch`), the basic attack's button lets go of the wall: a drop beside it, not a blow.
+  if (slot === "primary" && u.perch) {
+    if (!canAct(ctx, u) || abilityBlocked(u, slot, a)) return false;
+    dropFromPerch(ctx, u);
+    return true;
+  }
+  // A second press inside a leap's recast window (LeapAbility.recast): the second leap of the version in play, on
+  // the cooldown the first one started and with nothing more to pay.
+  const again = recastOpen(u, slot);
+  if (again) {
+    if (!canAct(ctx, u) || abilityBlocked(u, slot, again)) return false;
+    // Jinxed: a second leap is a start like any other. It is lost, and its window with it.
+    if (jinxFizzle(ctx, u, slot, again.id)) {
+      u.recast = null;
+      return true;
+    }
+    leapAgain(ctx, u, slot, again);
+    return true;
+  }
   if (!isReady(u, slot, ex)) return false;
   if (abilityBlocked(u, slot, a)) return false;
   if (a.kind === "companionCommand") {
@@ -182,6 +272,8 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
     // A companion that was killed cannot be summoned until it has recovered.
     const pet = companionOf(ctx.state, u);
     if (!pet || pet.respawn > 0) return false;
+    // Jinxed: the command is lost (nothing is paid), and the press is spent.
+    if (jinxFizzle(ctx, u, slot, a.id)) return true;
     fire(ctx, u, slot);
     return true;
   }
@@ -189,10 +281,16 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   // A shot from a drum needs a round in it (an empty one is being reloaded, and the status says so); so does a buff
   // that is paid for with the rounds left.
   if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return false;
+  // An effigy needs somebody in sight to name.
+  if (a.kind === "effigy" && !effigyVictim(ctx.state, u, a)) return false;
+  // Jinxed (status `jinx`): the ability it would start now is lost instead, and the press is spent. Not a basic attack.
+  if (jinxFizzle(ctx, u, slot, a.id)) return true;
   // From here on the slot plays this version: the wind-up, the blow and whatever follows read it through abilityOf.
   u.ex = u.ex.filter((s) => s !== slot);
   if (a !== kitAbility(u, slot)) u.ex.push(slot);
   const castTime = (a.castTime ?? 0) * ctx.state.tuning.castTime;
+  // Where the cursor is at the press: what fixes its place now and goes off later reads it (a hall of mirrors).
+  u.castAt = { x: u.aim.x, z: u.aim.z };
   unveil(ctx, u, a);
   // Held to charge: the wind-up also lasts as long as the key is held (to its full charge), however short it is.
   const charged = chargeOf(a) !== undefined;
@@ -245,6 +343,8 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
     const botDelay = u.controller === "bot" && slot === "primary" ? botDifficulty[setup.difficulty ?? "normal"].primaryDelay : 0;
     u.cooldowns[slot] = a.cooldown * ctx.state.tuning.cooldown + botDelay;
   }
+  // The order the cooldown buttons were used in, the latest first: what an Encore gives back (EncoreAbility).
+  if (COOLDOWN_SLOTS.includes(slot)) u.recent = [slot, ...u.recent.filter((s) => s !== slot)];
   if (a.exCooldown) u.exCooldowns[slot] = a.exCooldown * ctx.state.tuning.cooldown;
   if (a.kind !== "companionCommand") {
     u.recovery = a.recovery ?? 0;
@@ -264,9 +364,20 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
  * ability's own (the last of a volley, ProjectileAbility.burst.last). `rounds`: how many projectiles its fan is this
  * time (a drum unloaded at once fires what is left in it).
  */
-export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onHit?: OnHit, rounds?: number): void {
-  const opts = { offset: rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, abilityId: a.id };
+export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onHit?: OnHit, rounds?: number, slot?: AbilitySlot): void {
+  // Her doubles repeat a shot from a slot their command names (the `double` command): the same shot, from where each
+  // stands, at his cursor, for its share of the damage. Of the lot, only the first to reach a target shoves it.
+  const cmd = slot ? getChampion(u.champion).companion?.command : undefined;
+  // (A plain shot: a fan is not repeated.)
+  const doubles = slot && !a.fan && cmd?.kind === "double" && cmd.repeats.includes(slot) ? repeatersOf(ctx.state, u) : [];
+  const shove = doubles.length > 0 && (onHit ?? a.onHit).knockback ? ctx.state.nextId++ : undefined;
+  const opts = { offset: rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, abilityId: a.id, shove };
   const spec = onHit ? { ...a, onHit } : a;
+  for (const c of doubles) {
+    const copy = { ...spec, onHit: { ...spec.onHit, damage: spec.onHit.damage * c.echo } };
+    c.face = Math.atan2(u.aim.x - c.x, u.aim.z - c.z);
+    spawnProjectile(ctx, c, copy, u.aim.x - c.x, u.aim.z - c.z, { offset: rules.projectile.muzzleOffset, abilityId: a.id, shove });
+  }
   if (a.fan) spawnFan(ctx, u, spec, rounds === undefined ? a.fan : { ...a.fan, count: rounds }, u.aim.x - u.x, u.aim.z - u.z, opts);
   else spawnProjectile(ctx, u, spec, u.aim.x - u.x, u.aim.z - u.z, opts);
   // His companion curled up somewhere answers with a volley of its own, from where it lies.
@@ -280,6 +391,8 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
 
 const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   projectile(ctx, u, a, slot) {
+    // A tongue is thrown by its own rule (it ends at the aim point and swallows what it reaches).
+    if (a.tongue) return lash(ctx, u, a);
     if (a.magazine) {
       // From the drum: one round a shot, or all that is left at once. The last one out starts the reload.
       const rounds = a.unload ? u.ammo : 1;
@@ -291,7 +404,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       if (u.ammo <= 0) applyStatus(ctx, u, { id: "reload", duration: a.magazine.reload }, { source: u, slot });
       return;
     }
-    shoot(ctx, u, a, a.burst?.count === 1 ? a.burst.last : undefined);
+    shoot(ctx, u, a, a.burst?.count === 1 ? a.burst.last : undefined, undefined, slot);
     if (a.burst && a.burst.count > 1) {
       // The rest of the volley follows on its own clock (units.ts `volley`); nothing else starts until it is out.
       u.burst = { slot, left: a.burst.count - 1, timer: a.burst.interval };
@@ -391,8 +504,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   blink(ctx, u, a) {
-    const reached = reach(ctx.state, u, u.aim, a.maxRange);
-    const p = resolveSolid(ctx.state, reached.x, reached.z, u.radius);
+    const p = blinkTarget(ctx.state, u, a);
     if (a.departure) {
       // A puff where she was: not a hit (nothing to counter, nothing to give her away), only what it leaves on enemies.
       const { radius, status } = a.departure;
@@ -405,6 +517,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     u.x = p.x;
     u.z = p.z;
     u.mvx = u.mvz = 0;
+    // Beside her companion's gate: should she come down in a ring after all, she steps out of it before it takes her.
+    if (p.folded) u.inPortal = true;
     if (a.arrival) {
       // She arrives in a blast: everyone around the point is thrown away from it.
       const { radius, onHit, cratePush } = a.arrival;
@@ -419,9 +533,14 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   leap(ctx, u, a, slot) {
-    const p = reach(ctx.state, u, u.aim, a.maxRange);
-    u.leap = { slot, x0: u.x, z0: u.z, x1: p.x, z1: p.z, t: 0, duration: a.duration };
+    // Off a wall (LeapAbility.offWall), from a perch or from beside something solid, it reaches further.
+    const off = leapsOffWall(ctx.state, u, a);
+    leavePerch(ctx, u);
+    const p = reach(ctx.state, u, u.aim, leapReach(a, off));
+    u.leap = { slot, x0: u.x, z0: u.z, x1: p.x, z1: p.z, t: 0, duration: a.duration, ...(off ? { offWall: true } : {}) };
     u.mvx = u.mvz = 0;
+    // A second press is open from now (LeapAbility.recast).
+    if (a.recast) u.recast = { slot, time: a.recast.window };
   },
 
   nova(ctx, u, a) {
@@ -608,6 +727,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       radius: a.radius,
       time: a.duration,
       abilityId: a.id,
+      returns: !!a.returns,
+      kept: [],
     });
     ctx.events.push({ t: "wellOpen", id, unit: u.id, x: p.x, z: p.z, radius: a.radius, duration: a.duration, abilityId: a.id });
   },
@@ -687,7 +808,247 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const pet = companionOf(ctx.state, u);
     if (pet && pet.respawn <= 0) commandCompanion(ctx, pet, u, u.aim);
   },
+
+  foldOver(ctx, u, a) {
+    // The crease: across the aim, through the point; its far side is the one away from where she stands now. It waits
+    // out its delay in the state (projectiles.ts folds it over).
+    const p = reach(ctx.state, u, u.aim, a.maxRange);
+    const aim = aimDir(u);
+    const id = ctx.state.nextId++;
+    const line = { x: p.x, z: p.z, ux: aim.z, uz: -aim.x, nx: aim.x, nz: aim.z, halfLength: a.halfLength, depth: a.depth };
+    ctx.state.folds.push({ id, owner: u.id, team: u.team, ...line, delay: a.delay, t: 0, onHit: a.onHit, abilityId: a.id });
+    ctx.events.push({ t: "foldSpawn", id, unit: u.id, ...line, abilityId: a.id });
+  },
+
+  switch(ctx, u, a, slot) {
+    const { state } = ctx;
+    // While his hall of mirrors stands he goes from mirror to mirror: the button is back sooner.
+    const hall = u.mirrors > 0 ? ABILITY_SLOTS.map((s) => abilityOf(u, s)).find((b) => b?.kind === "mirrors") : undefined;
+    if (hall?.kind === "mirrors") u.cooldowns[slot] = hall.switchCooldown * state.tuning.cooldown;
+    const x = u.x;
+    const z = u.z;
+    const other = nearestRepeater(state, u, u.aim);
+    if (other) {
+      // The two trade places, at once; each goes on with what it was doing (a double still running runs on).
+      u.x = other.x;
+      u.z = other.z;
+      other.x = x;
+      other.z = z;
+      if (other.mode === "double") {
+        other.tx = x;
+        other.tz = z;
+      }
+      u.mvx = u.mvz = 0;
+      ctx.events.push({ t: "swap", unit: u.id, other: other.id, x, z, toX: u.x, toZ: u.z });
+      return;
+    }
+    // Nobody to trade with: a short blink, and a still image of him stays where he was.
+    const reached = reach(state, u, u.aim, a.maxRange);
+    const p = resolveSolid(state, reached.x, reached.z, u.radius);
+    u.x = p.x;
+    u.z = p.z;
+    u.mvx = u.mvz = 0;
+    const image = placeDouble(ctx, u, x, z, a.image, 0);
+    if (image) image.face = u.face;
+    ctx.events.push({ t: "swap", unit: u.id, other: image?.id ?? -1, x, z, toX: u.x, toZ: u.z });
+  },
+
+  fakeOut(_ctx, u, a, slot) {
+    u.fakeOut = { slot, time: a.duration };
+  },
+
+  mirrors(ctx, u, a) {
+    const { state } = ctx;
+    // Around where the cursor was at the press; he takes the place nearest where it is now.
+    const c = reach(state, u, u.castAt, a.maxRange);
+    const places: { x: number; z: number }[] = [];
+    for (let k = 0; k < a.count; k++) {
+      const angle = (k * TAU) / a.count;
+      const x = c.x + Math.sin(angle) * a.radius;
+      const z = c.z + Math.cos(angle) * a.radius;
+      // No place inside something solid, or outside the arena.
+      if (!hitsSolid(state, x, z, u.radius)) places.push({ x, z });
+    }
+    if (places.length === 0) return;
+    const far = (p: { x: number; z: number }) => Math.hypot(p.x - u.aim.x, p.z - u.aim.z);
+    const mine = places.reduce((best, p) => (far(p) < far(best) - MIRROR_EPS ? p : best));
+    const units: number[] = [];
+    for (const p of places) {
+      if (p === mine) {
+        u.x = p.x;
+        u.z = p.z;
+        u.mvx = u.mvz = 0;
+        units.push(u.id);
+        continue;
+      }
+      const copy = placeDouble(ctx, u, p.x, p.z, a.duration, a.damage);
+      if (!copy) continue;
+      copy.face = Math.atan2(u.aim.x - p.x, u.aim.z - p.z);
+      units.push(copy.id);
+    }
+    const dx = u.aim.x - u.x;
+    const dz = u.aim.z - u.z;
+    if (Math.hypot(dx, dz) > 0.01) u.face = Math.atan2(dx, dz);
+    u.mirrors = a.duration;
+    ctx.events.push({ t: "mirrors", unit: u.id, units, x: c.x, z: c.z, radius: a.radius, duration: a.duration, abilityId: a.id });
+  },
+
+  maw(_ctx, u, a, slot) {
+    openMaw(u, a, slot);
+  },
+
+  gulp(ctx, u, a, slot) {
+    bigGulp(ctx, u, a, slot);
+  },
+
+  spit(ctx, u, a) {
+    spitOut(ctx, u, a);
+  },
+
+  melt(ctx, u, a, slot) {
+    // Down into the puddle: nothing reaches her until she rises (units.ts `melt`), and she can only crawl.
+    u.melt = { slot, time: a.duration };
+    applyStatus(ctx, u, { id: "invulnerable", duration: a.duration }, { source: u, slot });
+    ctx.events.push({ t: "melt", unit: u.id, x: u.x, z: u.z, duration: a.duration, abilityId: a.id });
+  },
+
+  effigy(ctx, u, a) {
+    const victim = effigyVictim(ctx.state, u, a);
+    if (!victim) {
+      // Whoever was to be named is gone (dead, or out of sight) by the end of the wind-up: nothing rises, and the
+      // energy is not spent.
+      if (a.energyCost) u.energy = Math.min(rules.energy.max, u.energy + a.energyCost);
+      return;
+    }
+    raiseEffigy(ctx, u, a, victim);
+  },
+
+  ricochet(ctx, u, a, slot) {
+    const aim = aimDir(u);
+    startRicochet(ctx, u, a, slot, aim.x, aim.z);
+  },
+
+  encore(ctx, u, a, slot) {
+    // It flies as a shot does; what it is caught by, and what that gives back, is in projectiles.ts.
+    const spec = { speed: a.speed, range: a.range, radius: a.radius, onHit: TOUCH, visual: a.visual };
+    spawnProjectile(ctx, u, spec, u.aim.x - u.x, u.aim.z - u.z, { offset: rules.projectile.muzzleOffset, abilityId: a.id, encore: { slot, emptyCooldown: a.emptyCooldown } });
+  },
+
+  slowDome(ctx, u, a) {
+    const p = reach(ctx.state, u, u.aim, a.maxRange);
+    const id = ctx.state.nextId++;
+    ctx.state.domes.push({
+      id,
+      owner: u.id,
+      team: u.team,
+      x: p.x,
+      z: p.z,
+      radius: a.radius,
+      time: a.duration,
+      duration: a.duration,
+      shotSpeed: a.shotSpeed,
+      tickInterval: a.tickInterval,
+      // At once, and then every interval.
+      tick: 0,
+      status: a.status,
+      abilityId: a.id,
+    });
+    ctx.events.push({ t: "domeSpawn", id, x: p.x, z: p.z, radius: a.radius, duration: a.duration, abilityId: a.id });
+  },
+
+  rewind(ctx, u, a) {
+    // Read before anybody moves: who is near her is decided by where they stand now.
+    const near = ctx.state.units.filter(
+      (t): t is ChampionUnit => t.kind === "champion" && t.team === u.team && onField(t) && (t === u || Math.hypot(t.x - u.x, t.z - u.z) < a.radius + t.radius * rules.areaBodyFactor),
+    );
+    for (const t of near) {
+      const fromX = t.x;
+      const fromZ = t.z;
+      // The oldest sample kept is the one from `seconds` ago (or from the start of the round, if that is nearer).
+      const then = t.past[0];
+      let health = 0;
+      if (then) {
+        // Whatever was carrying it (a shove, a leap, a charge) ends: it stands where it stood then, or beside what
+        // stands there now.
+        endMovement(ctx, t);
+        const p = resolveSolid(ctx.state, then.x, then.z, t.radius);
+        t.x = p.x;
+        t.z = p.z;
+        // An undo, not a heal: the health it had, and the most a heal could bring it back to, as they were. Never
+        // less than it has now: what it gained since is not taken away.
+        health = Math.max(0, then.hp - t.hp);
+        t.hp += health;
+        t.healCap = Math.max(t.healCap, then.healCap);
+        // From here on, "then" is now.
+        t.past = [{ x: t.x, z: t.z, hp: t.hp, healCap: t.healCap }];
+      }
+      cleanse(ctx, t);
+      ctx.events.push({ t: "rewind", unit: u.id, target: t.id, fromX, fromZ, toX: t.x, toZ: t.z, health, abilityId: a.id });
+    }
+  },
+
+  heave(ctx, u, a, slot) {
+    const half = a.halfAngleDeg * DEG;
+    const inCone = (x: number, z: number, radius: number): boolean => {
+      const dx = x - u.x;
+      const dz = z - u.z;
+      const d = Math.hypot(dx, dz);
+      if (d > a.range + radius) return false;
+      return d <= 0.3 || Math.abs(angleDiff(Math.atan2(dx, dz), u.face)) <= half + Math.atan2(radius, d);
+    };
+    // The sweep of his arms bats the orb and the crates in the cone, as a blow of the throw would (the shove rule).
+    const orb = ctx.state.orb;
+    if (orb.alive && inCone(orb.x, orb.z, orb.radius)) applyOnHit(ctx, "orb", a.onHit, u, u.x, u.z);
+    for (const o of ctx.state.obstacles) {
+      if (!o.alive || obstacleDistance(o, u.x, u.z) > a.range) continue;
+      const ox = o.x - u.x;
+      const oz = o.z - u.z;
+      if (Math.abs(angleDiff(Math.atan2(ox, oz), u.face)) > half + CONE_OBSTACLE_SLACK) continue;
+      damageObstacle(ctx, o, a.onHit.damage);
+      if (o.kind === "crate" && o.alive && a.cratePush) {
+        const d = Math.hypot(ox, oz) || 1;
+        o.vx = (ox / d) * a.cratePush;
+        o.vz = (oz / d) * a.cratePush;
+        o.pusher = u.id;
+        o.pusherTeam = u.team;
+      }
+    }
+    // The catch: the nearest enemy champion in the cone that can be moved (not one in the air, floating, or that no
+    // control takes hold of). Nobody there: a miss, and the cost is spent.
+    let best: ChampionUnit | null = null;
+    let bestD = Infinity;
+    for (const t of enemiesOf(ctx.state, u.team)) {
+      if (t.kind !== "champion" || t.leap || !movable(t) || !inCone(t.x, t.z, t.radius)) continue;
+      const d = Math.hypot(t.x - u.x, t.z - u.z);
+      if (d < bestD) {
+        bestD = d;
+        best = t;
+      }
+    }
+    // (A tick of slack on the catch's own clock: his throw ends the hold, not the clock.)
+    if (!best || !carry(ctx, best, u, a.hold + HOLD_SLACK)) return;
+    u.heave = { slot, target: best.id, time: a.hold };
+    // Nothing stops him while he spins it.
+    applyStatus(ctx, u, { id: "unstoppable", duration: a.hold }, { source: u, slot });
+    ctx.events.push({ t: "heaveGrab", unit: u.id, target: best.id, abilityId: a.id });
+  },
 };
+
+/** What a shot that only allies catch lands on anything: nothing. */
+const TOUCH: OnHit = { damage: 0 };
+
+/** The undo a champion's side has, if any champion of its team has one in its kit (RewindAbility): whose history is kept. */
+export function rewindOf(state: MatchState, team: 0 | 1): Extract<Ability, { kind: "rewind" }> | undefined {
+  for (const t of state.units) {
+    if (t.kind !== "champion" || t.team !== team) continue;
+    const kit = getChampion(t.champion).abilities;
+    for (const slot of ABILITY_SLOTS) {
+      const a = kit[slot];
+      if (a?.kind === "rewind") return a;
+    }
+  }
+  return undefined;
+}
 
 /** Velocity and duration for ground dashes (`dash`, `scurry` and `roll`) aimed at `u.aim` within `[minRange, maxRange]`. */
 export function dashVector(

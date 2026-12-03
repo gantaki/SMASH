@@ -21,6 +21,9 @@ export type TargetKind = "champion" | "companion" | "orb";
  */
 export type DenyReason = "cooldown" | "energy" | "blocked" | "reload" | "busy";
 
+/** What a mouth can hold (MouthContent in state.ts). Declared before the event union so that the union stays the last thing in the file. */
+export type MouthKind = "shots" | "crate" | "ally" | "companion" | "gulp";
+
 export type SimEvent =
   | { t: "phase"; phase: Phase; round: number }
   | { t: "countdown"; n: number }
@@ -123,7 +126,7 @@ export type SimEvent =
   | { t: "companionWell"; unit: number; x: number; z: number; radius: number; duration: number }
   | { t: "companionCommand"; unit: number; x: number; z: number }
   | { t: "companionAttack"; unit: number; target: number; heavy: boolean; x: number; z: number }
-  | { t: "companionInteract"; kind: "split" | "pullCaster" | "nudge" | "detonate" | "spill"; unit: number; x: number; z: number }
+  | { t: "companionInteract"; kind: "split" | "pullCaster" | "nudge" | "detonate" | "spill" | "stamp" | "ring"; unit: number; x: number; z: number }
   /** A firewall goes up (FirewallAbility): its middle, the unit vector along it and its half length. */
   | { t: "firewallSpawn"; id: number; x: number; z: number; ux: number; uz: number; halfLength: number; abilityId: string }
   /** A shot crossed its owner's firewall and is kindled (ProjectileSpec.kindled). */
@@ -198,6 +201,109 @@ export type SimEvent =
   /** A powder barrel was broken: its fuse burns (rules.barrel.fuse). */
   | { t: "barrelLit"; id: number; x: number; z: number }
   /** A powder barrel blew up. */
-  | { t: "explosion"; id: number; x: number; z: number; radius: number };
+  | { t: "explosion"; id: number; x: number; z: number; radius: number }
+  // ---------- doubles (the `double` companion command) ----------
+  // None of these says which unit is the champion and which a double beyond what the state already holds.
+  /** A double stands at (x, z) all at once (a still image, a copy of a hall of mirrors): it did not run there. */
+  | { t: "doublePlace"; unit: number; x: number; z: number }
+  /** A double was popped at (x, z): hit (`by`: the champion credited, or -1), or spent by its champion's fake-out. */
+  | { t: "doublePop"; unit: number; x: number; z: number; by: number }
+  /** A champion and its double `other` traded places (SwitchAbility): each stands where the other stood. */
+  | { t: "swap"; unit: number; other: number; x: number; z: number; toX: number; toZ: number }
+  /**
+   * A fake-out stance was struck (FakeOutAbility): the champion went from (x, z), where the pop is, to (toX, toZ).
+   * `double`: the double it traded with and spent, or -1 (it stepped away under a veil).
+   */
+  | { t: "fakeOut"; unit: number; attacker: number; double: number; x: number; z: number; toX: number; toZ: number; abilityId: string }
+  /** A hall of mirrors stands round (x, z): `units` are on its ring, the champion among its doubles, in the ring's order. */
+  | { t: "mirrors"; unit: number; units: number[]; x: number; z: number; radius: number; duration: number; abilityId: string }
+  // ---------- a mouth (Champion.mouth, mouth.ts) ----------
+  /** A mouth took something in at (x, z): `what` it holds now (a Big Gulp: "gulp"). `target`: the unit swallowed, or -1. */
+  | { t: "swallow"; unit: number; what: MouthKind; target: number; x: number; z: number }
+  /**
+   * A mouth let go of what it held: spat out along the aim ("spit"), dropped when its time ran out ("drop"), coughed
+   * up where its champion stands (damage taken, death: "cough"), or left by an ally on its own ("out").
+   */
+  | { t: "spit"; unit: number; what: MouthKind; how: "spit" | "drop" | "cough" | "out"; x: number; z: number }
+  /** An open maw (MawAbility) swallowed a blow that was not a shot: negated, and `attacker` punished. */
+  | { t: "mawBlock"; unit: number; attacker: number }
+  /** A rider (the `ride` command) settled on `host`. */
+  | { t: "companionRide"; unit: number; host: number; x: number; z: number }
+  // ---------- Wick's hexes ----------
+  /** A jinxed champion started an ability and lost it (status `jinx`): the button is on the jinx's cooldown instead. */
+  | { t: "fizzle"; unit: number; slot: AbilitySlot; abilityId: string }
+  /** A doom on `unit` was fed by the champion that put it on (OnHit.feedsDoom): fed `fed` times, it will deal `amount`. */
+  | { t: "doomFed"; unit: number; source: number; fed: number; amount: number }
+  /**
+   * A doom went off on `unit` at (x, z): its time ran out, or it was `snuffed` early (OnHit.snuffsDoom). `thrown`: its
+   * bearer was thrown as well, away from (fromX, fromZ), where the champion that put it on stood.
+   */
+  | { t: "doomBurst"; unit: number; source: number; x: number; z: number; snuffed: boolean; thrown: boolean; fromX: number; fromZ: number }
+  /** A champion sank into a puddle (MeltAbility) for `duration`. */
+  | { t: "melt"; unit: number; x: number; z: number; duration: number; abilityId: string }
+  /** A melted champion rose at (x, z), touching what stood within `radius`; `atCompanion`: beside its companion, not where it sank to. */
+  | { t: "rise"; unit: number; x: number; z: number; radius: number; atCompanion: boolean; abilityId: string }
+  /** A companion began to draw its circle round (x, z) (the `circle` command): closed after `closeTime`, it stands `duration`. */
+  | { t: "companionCircle"; unit: number; x: number; z: number; radius: number; closeTime: number; duration: number }
+  /** A circle was crossed by `target` and broke. */
+  | { t: "circleBreak"; unit: number; target: number; x: number; z: number }
+  /**
+   * An effigy (EffigyAbility): it rose at (x, z) standing for `victim`; it was broken by the victim's side; or it ended
+   * (its time, the victim's death or its owner's).
+   */
+  | { t: "effigy"; unit: number; victim: number; x: number; z: number; phase: "rise" | "break" | "end" }
+  /**
+   * A line (ProjectileAbility.tether) stuck at (x, z) and reels `unit` in: to perch on what it stuck to (`perch`), or
+   * to land beside the enemy it hit.
+   */
+  | { t: "tether"; unit: number; x: number; z: number; perch: boolean; abilityId: string }
+  /** A champion reeled in by its line is up on its perch (status `perch`). */
+  | { t: "perch"; unit: number; x: number; z: number }
+  /**
+   * A champion came down: off a perch, out of the pull of its line, from a leap that gives it something for landing
+   * (LeapAbility.landed), out of a vault or a ricochet. Its landing statuses are on.
+   */
+  | { t: "touchDown"; unit: number; x: number; z: number; abilityId: string }
+  /** A struck counter vaults its champion to (toX, toZ) (CounterAbility.vault). */
+  | { t: "vault"; unit: number; x: number; z: number; toX: number; toZ: number; abilityId: string }
+  /** A ricochet (RicochetAbility) bounced at (x, z) and flies on along (dx, dz); `bounces` made so far. */
+  | { t: "ricochetBounce"; unit: number; x: number; z: number; dx: number; dz: number; bounces: number }
+  /** A ricochet passed through `target` (a unit id, -1 the orb): its `pass`-th time through that one, from 1. */
+  | { t: "ricochetPass"; unit: number; target: number; pass: number; x: number; z: number; abilityId: string }
+  // ---------- Fold (a first draft) ----------
+  /** A gate pair opened (the `gate` command): its companion hangs over the ring at (ax, az); the other is at (bx, bz). */
+  | { t: "gateOpen"; id: number; ax: number; az: number; bx: number; bz: number; radius: number }
+  /** A gate pair shut: its companion left, was killed, or was sent on to another place. */
+  | { t: "gateClose"; id: number; ax: number; az: number; bx: number; bz: number }
+  /** A gravity well closed and gave back the shots it had swallowed (GravityWellAbility.returns): `count` of them. */
+  | { t: "wellReturn"; id: number; unit: number; x: number; z: number; count: number }
+  /** A crease was drawn (FoldOverAbility): through (x, z), along (ux, uz), its far side toward (nx, nz). */
+  | { t: "foldSpawn"; id: number; unit: number; x: number; z: number; ux: number; uz: number; nx: number; nz: number; halfLength: number; depth: number; abilityId: string }
+  /** The floor beyond a crease folded over. */
+  | { t: "foldBurst"; id: number; unit: number; x: number; z: number; ux: number; uz: number; nx: number; nz: number; halfLength: number; depth: number; abilityId: string }
+  /** A champion was put at its mirror image across a crease; `slam`: that place was solid, and it was set beside it. */
+  | { t: "foldMove"; unit: number; fromX: number; fromZ: number; toX: number; toZ: number; slam: boolean }
+  // ---------- Trill: cooldowns given back, a dome for shots, a fork, an undo ----------
+  /**
+   * A shot only allies catch (EncoreAbility), thrown by champion `by`, was caught at (x, z) for champion `unit`: the
+   * ally it reached, or `by` itself when its own fork caught it. `slot` of `unit` is ready again, or null when there
+   * was nothing to give back (the thrower's button is then on its shorter cooldown).
+   */
+  | { t: "encore"; unit: number; by: number; slot: AbilitySlot | null; x: number; z: number; abilityId: string | null }
+  /** A dome that slows shots went up (SlowDomeAbility). */
+  | { t: "domeSpawn"; id: number; x: number; z: number; radius: number; duration: number; abilityId: string }
+  /** A fork landed and stands (the `fork` command): its hum reaches `radius`, its pulse `pulseRadius`. */
+  | { t: "companionStand"; unit: number; x: number; z: number; radius: number; pulseRadius: number; duration: number }
+  /** A standing fork was rung by its owner's shot: its pulse went off around (x, z). */
+  | { t: "companionPulse"; unit: number; x: number; z: number; radius: number }
+  /**
+   * An undo (RewindAbility) by `unit` took champion `target` back from (fromX, fromZ) to (toX, toZ); `health`: what it
+   * got back (0 when it had no less then than now).
+   */
+  | { t: "rewind"; unit: number; target: number; fromX: number; fromZ: number; toX: number; toZ: number; health: number; abilityId: string }
+  /** A grab caught `target` and holds it overhead (HeaveAbility). */
+  | { t: "heaveGrab"; unit: number; target: number; abilityId: string }
+  /** The catch was thrown from (x, z) along (dx, dz). */
+  | { t: "heaveThrow"; unit: number; target: number; x: number; z: number; dx: number; dz: number; abilityId: string };
 
 export type SimEventType = SimEvent["t"];

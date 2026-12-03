@@ -1,15 +1,17 @@
 // Projectiles, delayed ground effects and lingering hazard zones.
 
-import { getChampion, rules, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type ZoneSpec } from "@smash/content";
-import { applyOnHit, damageObstacle, damageStructuresInArea, hittables, movable, pull, pushCrates, targetPos } from "./combat.ts";
+import { COOLDOWN_SLOTS, getChampion, rules, type AbilitySlot, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type TetherSpec, type ZoneSpec } from "@smash/content";
+import { applyOnHit, bumpInPlace, damageObstacle, damageStructuresInArea, hittables, movable, pull, pushCrates, slamInPlace, shoveOrb, standsIn, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
-import { obstaclePenetration } from "./geometry.ts";
+import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { segmentDistance } from "./math.ts";
 import { portalProjectile, surfaceAt } from "./surfaces.ts";
-import { detonateCompanion, feedCompanion, kickCompanion, spillCompanion } from "./companions.ts";
+import { companionDef, detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCompanion, stampCompanion } from "./companions.ts";
+import { mouthProjectile } from "./mouth.ts";
+import { anchorOf, reelToTarget, stickLine } from "./perch.ts";
 import { applyStatuses, displacementFactor } from "./status.ts";
-import { companionOf, creditOf, isAirborne, isFurrow, unitById, type Firewall, type Projectile, type Unit } from "./state.ts";
+import { companionOf, creditOf, isAirborne, isFurrow, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type MatchState, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -30,6 +32,14 @@ export interface ProjectileOptions {
   volley?: number;
   /** The fan it was fired in (Projectile.salvo). */
   salvo?: number;
+  /** The press it shares its shove with (Projectile.shove). */
+  shove?: number;
+  /** The shot is a line that reels its owner in (ProjectileAbility.tether). */
+  tether?: TetherSpec;
+  /** Seconds an allied champion's cooldowns jump forward when it passes through (ProjectileAbility.allyCooldown). */
+  allyCooldown?: number;
+  /** A shot only allies catch (Projectile.encore). */
+  encore?: { slot: AbilitySlot; emptyCooldown: number };
 }
 
 export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dirX: number, dirZ: number, opts: ProjectileOptions): Projectile {
@@ -78,6 +88,11 @@ export function spawnProjectile(ctx: Ctx, owner: Unit, spec: ProjectileSpec, dir
     helped: [],
     kindle: spec.kindled ?? null,
     kindled: false,
+    shove: opts.shove ?? -1,
+    shoved: [],
+    tether: opts.tether ?? null,
+    allyCooldown: opts.allyCooldown ?? 0,
+    encore: opts.encore ?? null,
   };
   state.projectiles.push(p);
   ctx.events.push({ t: "projectileSpawn", id: p.id, owner: owner.id, abilityId: p.abilityId, x: p.x, z: p.z });
@@ -118,6 +133,31 @@ function endProjectile(ctx: Ctx, index: number, reason: ProjectileEndReason): vo
   ctx.events.push({ t: "projectileEnd", id: p.id, x: p.x, z: p.z, reason, heavy: !!p.visual.heavy, abilityId: p.abilityId, team: p.team });
 }
 
+/**
+ * A hook that throws over its caster (a hook with `knockback.over`: Keelhaul) cannot throw a crate or the orb over
+ * him: it hauls them past his side instead, to come to rest `over` meters behind him. The way to send a thing at
+ * (x, z), and how far it slides.
+ */
+function haulPast(owner: Unit, x: number, z: number, radius: number, over: number): { nx: number; nz: number; slide: number } {
+  const dx = owner.x - x;
+  const dz = owner.z - z;
+  const d = Math.hypot(dx, dz) || 1;
+  // A point beside him, clear of his body, on his right as the thing comes in.
+  const side = owner.radius + radius + rules.projectile.hookCrateStop;
+  const ex = owner.x + (dz / d) * side - x;
+  const ez = owner.z - (dx / d) * side - z;
+  const ed = Math.hypot(ex, ez) || 1;
+  return { nx: ex / ed, nz: ez / ed, slide: ed + over };
+}
+
+/**
+ * A hook that would drag its caster to its companion finds him standing at it already (CompanionInteraction
+ * `pullCaster` with `passesWhenThere`): there is nowhere to drag him, and the hook flies on over it.
+ */
+export function casterIsThere(owner: Unit, pet: Unit, inter: CompanionInteraction): boolean {
+  return inter.kind === "pullCaster" && !!inter.passesWhenThere && Math.hypot(owner.x - pet.x, owner.z - pet.z) <= inter.stopDistance + rules.projectile.companionTouchPad;
+}
+
 /** What a champion's companion is commanded to do. */
 const petCommand = (owner: { champion: string }) => getChampion(owner.champion).companion?.command;
 
@@ -145,6 +185,50 @@ function kindle(ctx: Ctx, p: Projectile, announce = true): void {
   if (announce) ctx.events.push({ t: "kindle", id: p.id, x: p.x, z: p.z });
 }
 
+/** The share of its speed a projectile flies at where it is: less inside a dome of the other team (the slowest counts). */
+export function domePace(state: MatchState, p: Projectile): number {
+  let pace = 1;
+  for (const d of state.domes) if (d.team !== p.team && Math.hypot(p.x - d.x, p.z - d.z) < d.radius) pace = Math.min(pace, d.shotSpeed);
+  return pace;
+}
+
+/**
+ * A shot only allies catch was caught (EncoreAbility) at (x, z), for `receiver`: of its cooldown buttons that are
+ * still on cooldown, the one it used last is ready again (never the button the shot itself was thrown from, when the
+ * receiver is the thrower). With nothing to give back, the thrower's button goes on its shorter cooldown.
+ */
+function giveBack(ctx: Ctx, p: Projectile, thrower: ChampionUnit | null, receiver: ChampionUnit, x: number, z: number): void {
+  const encore = p.encore;
+  if (!encore) return;
+  const slot = receiver.recent.find((s) => receiver.cooldowns[s] > 0 && !(receiver === thrower && s === encore.slot)) ?? null;
+  if (slot) receiver.cooldowns[slot] = 0;
+  else if (thrower) thrower.cooldowns[encore.slot] = Math.min(thrower.cooldowns[encore.slot], encore.emptyCooldown * ctx.state.tuning.cooldown);
+  ctx.events.push({ t: "encore", unit: receiver.id, by: thrower?.id ?? -1, slot, x, z, abilityId: p.abilityId });
+}
+
+/** Domes that slow shots (SlowDomeAbility) run down, and put what they carry on the enemy champions inside, on their own clock. */
+export function updateDomes(ctx: Ctx): void {
+  const { state, dt } = ctx;
+  for (let i = state.domes.length - 1; i >= 0; i--) {
+    const d = state.domes[i]!;
+    d.time -= dt;
+    if (d.time <= 0) {
+      state.domes.splice(i, 1);
+      continue;
+    }
+    if (state.phase !== "fight") continue;
+    d.tick -= dt;
+    if (d.tick > 0) continue;
+    d.tick += d.tickInterval;
+    const owner = unitById(state, d.owner) ?? null;
+    for (const u of state.units) {
+      // Not a hit: nothing to counter, nobody given away; what it leaves on them is all it does.
+      if (u.kind !== "champion" || u.team === d.team || u.dead) continue;
+      if (Math.hypot(u.x - d.x, u.z - d.z) < d.radius + u.radius * rules.areaBodyFactor) applyStatuses(ctx, u, d.status, { source: owner });
+    }
+  }
+}
+
 export function updateProjectiles(ctx: Ctx): void {
   const { state, dt } = ctx;
   const cfg = rules.projectile;
@@ -154,23 +238,36 @@ export function updateProjectiles(ctx: Ctx): void {
     // Where it was before this tick's move: a firewall is crossed between there and here.
     const x0 = p.x;
     const z0 = p.z;
-    p.x += p.vx * dt;
-    p.z += p.vz * dt;
-    p.dist += p.speed * dt;
+    // Inside a dome of the other team it flies slower (SlowDomeAbility): it covers less ground, and ages as ever.
+    const pace = domePace(state, p);
+    p.x += p.vx * dt * pace;
+    p.z += p.vz * dt * pace;
+    p.dist += p.speed * dt * pace;
     portalProjectile(ctx, p);
     // A portal that took it elsewhere this tick: no line was crossed on the way.
     const jumped = Math.hypot(p.x - x0, p.z - z0) > p.speed * dt + 1e-6;
+    // A mouth (mouth.ts): a tongue swallows what it has reached, a rider lands on a friend, an enemy's open maw
+    // swallows the shot. Asked first: a tongue's tip does its work on the last step of its flight.
+    const mouth = mouthProjectile(ctx, p);
+    if (mouth) {
+      endProjectile(ctx, i, mouth);
+      continue;
+    }
     if (p.dist > p.range) {
       endProjectile(ctx, i, "expired");
       continue;
     }
-    // The arena wall stops it.
+    // The arena wall stops it (a line sticks to it).
     if (wallPenetration(ctx.state, p.x, p.z, cfg.wallMargin)) {
+      if (p.tether) stickLine(ctx, p, { kind: "wall", id: -1 });
       endProjectile(ctx, i, "blocked");
       continue;
     }
     // A gravity well of the other team swallows it.
-    if (state.wells.some((w) => w.team !== p.team && Math.hypot(p.x - w.x, p.z - w.z) < w.radius + p.radius)) {
+    const well = state.wells.find((w) => w.team !== p.team && Math.hypot(p.x - w.x, p.z - w.z) < w.radius + p.radius);
+    if (well) {
+      // One that gives back what it swallows keeps the shot as it went in.
+      if (well.returns) well.kept.push({ ...p });
       endProjectile(ctx, i, "swallowed");
       continue;
     }
@@ -223,7 +320,7 @@ export function updateProjectiles(ctx: Ctx): void {
     if (p.throughCompanion && owner?.kind === "champion" && p.dist > cfg.companionArmDistance) {
       const pet = companionOf(state, owner);
       const inter = p.throughCompanion;
-      const flyOn = inter.kind === "nudge" || inter.kind === "detonate" || inter.kind === "feed" || inter.kind === "spill";
+      const flyOn = inter.kind === "nudge" || inter.kind === "detonate" || inter.kind === "feed" || inter.kind === "spill" || inter.kind === "ring";
       if (pet && !pet.dead && inter.kind === "feed" && !p.hits.includes(pet.id) && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
         // Her lantern: every shot that passes through feeds it, each shot of a fan on its own, and flies on.
         feedCompanion(ctx, owner);
@@ -236,11 +333,21 @@ export function updateProjectiles(ctx: Ctx): void {
             ? kickCompanion(ctx, owner, p.vx / p.speed, p.vz / p.speed, { distance: inter.distance, speed: inter.speed, wake: false })
             : inter.kind === "spill"
               ? spillCompanion(ctx, owner)
-              : detonateCompanion(ctx, owner);
-        // (A spill announces itself: companionSpill.)
-        if (went && inter.kind !== "spill") ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
+              : inter.kind === "ring"
+                ? ringCompanion(ctx, owner)
+                : detonateCompanion(ctx, owner);
+        // (A spill announces itself: companionSpill; so does a fork's pulse: companionPulse.)
+        if (went && inter.kind !== "spill" && inter.kind !== "ring") ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
         for (const q of state.projectiles) if (q === p || (p.volley >= 0 && q.volley === p.volley)) q.hits.push(pet.id);
-      } else if (pet && !pet.dead && !flyOn && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
+      } else if (inter.kind === "stamp") {
+        // Her companion over its circle: the shot ends on it, stamped on every enemy champion the circle holds. One
+        // that has drawn no circle (on its way) is flown through.
+        if (pet && !pet.dead && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad && stampCompanion(ctx, owner, p.onHit)) {
+          ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
+          endProjectile(ctx, i, "hit");
+          continue;
+        }
+      } else if (pet && !pet.dead && !flyOn && !casterIsThere(owner, pet, inter) && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
         ctx.events.push({ t: "companionInteract", kind: inter.kind, unit: pet.id, x: pet.x, z: pet.z });
         if (inter.kind === "split") {
           const base = Math.atan2(p.vx, p.vz);
@@ -260,15 +367,43 @@ export function updateProjectiles(ctx: Ctx): void {
       }
     }
 
+    // A line sticks to its caster's own companion hanging as its wall (the `hang` command), which stops nothing else.
+    if (p.tether && owner?.kind === "champion" && p.dist > cfg.companionArmDistance) {
+      const anchor = anchorOf(state, owner);
+      if (anchor && Math.hypot(p.x - anchor.x, p.z - anchor.z) < p.radius + anchor.radius + cfg.companionTouchPad) {
+        stickLine(ctx, p, { kind: "unit", id: anchor.id });
+        endProjectile(ctx, i, "hook");
+        continue;
+      }
+    }
+
+    // A shot only allies catch, caught by its thrower's own fork on the field: the button given back is the thrower's.
+    if (p.encore && owner?.kind === "champion") {
+      const pet = companionOf(state, owner);
+      if (pet && !pet.dead && petCommand(owner)?.kind === "fork" && Math.hypot(p.x - pet.x, p.z - pet.z) < p.radius + pet.radius + cfg.companionTouchPad) {
+        giveBack(ctx, p, owner, owner, pet.x, pet.z);
+        endProjectile(ctx, i, "hit");
+        continue;
+      }
+    }
+
     let blocked = false;
     for (const o of state.obstacles) {
       // A furrow is a crack in the floor: shots fly over it.
       if (p.passed.includes(o.id) || isFurrow(o)) continue;
       const pen = obstaclePenetration(o, p.x, p.z, p.radius);
       if (!pen) continue;
-      damageObstacle(ctx, o, damageNow(p));
-      if (o.kind === "crate" && o.alive) {
-        if (p.hook && owner) {
+      // (A shot only allies catch is stopped by what is solid, and does nothing to it.)
+      if (!p.encore) damageObstacle(ctx, o, damageNow(p));
+      if (o.kind === "crate" && o.alive && !p.encore) {
+        if (p.hook && owner && p.onHit.knockback?.over !== undefined) {
+          // A hook that throws over its caster hauls the crate past his side, to rest behind him.
+          const haul = haulPast(owner, o.x, o.z, o.radius, p.onHit.knockback.over);
+          const friction = rules.obstacles.crateFriction * surfaceAt(state, o.x, o.z).crateFriction;
+          const v = Math.sqrt(2 * friction * haul.slide);
+          o.vx = haul.nx * v;
+          o.vz = haul.nz * v;
+        } else if (p.hook && owner) {
           // Yank the crate so that friction stops it just in front of the caster.
           const dx = owner.x - o.x;
           const dz = owner.z - o.z;
@@ -293,6 +428,8 @@ export function updateProjectiles(ctx: Ctx): void {
         continue;
       }
       blocked = true;
+      // A line sticks to what stopped it.
+      if (p.tether) stickLine(ctx, p, { kind: "obstacle", id: o.id });
       break;
     }
     if (blocked) {
@@ -301,14 +438,29 @@ export function updateProjectiles(ctx: Ctx): void {
     }
 
     // An allied champion in its way: the shot leaves what it carries for allies on it, once, and flies on through.
-    if (p.throughAlly) {
+    if (p.throughAlly || p.allyCooldown > 0) {
       for (const a of state.units) {
-        if (a.kind !== "champion" || a.team !== p.team || a.dead || a.id === p.owner || a.id === p.credit || p.helped.includes(a.id)) continue;
+        if (a.kind !== "champion" || a.team !== p.team || a.dead || a.inside >= 0 || a.id === p.owner || a.id === p.credit || p.helped.includes(a.id)) continue;
         if (Math.hypot(p.x - a.x, p.z - a.z) >= p.radius + a.radius) continue;
-        applyStatuses(ctx, a, p.throughAlly, { source: credit ?? owner ?? null });
+        if (p.throughAlly) applyStatuses(ctx, a, p.throughAlly, { source: credit ?? owner ?? null });
+        // What the ally is waiting for comes that much sooner (ProjectileAbility.allyCooldown).
+        if (p.allyCooldown > 0) for (const s of COOLDOWN_SLOTS) a.cooldowns[s] = Math.max(0, a.cooldowns[s] - p.allyCooldown);
         ctx.events.push({ t: "throughAlly", unit: a.id, x: a.x, z: a.z, abilityId: p.abilityId });
         for (const q of state.projectiles) if (q === p || (p.volley >= 0 && q.volley === p.volley)) q.helped.push(a.id);
       }
+    }
+
+    // A shot only allies catch: the first allied champion it reaches takes it, and it touches nobody else.
+    if (p.encore) {
+      const thrower = owner?.kind === "champion" ? owner : null;
+      const catcher = state.units.find(
+        (a): a is ChampionUnit => a.kind === "champion" && a.team === p.team && onField(a) && a.id !== p.owner && Math.hypot(p.x - a.x, p.z - a.z) < p.radius + a.radius,
+      );
+      if (catcher) {
+        giveBack(ctx, p, thrower, catcher, catcher.x, catcher.z);
+        endProjectile(ctx, i, "hit");
+      }
+      continue;
     }
 
     let hit = false;
@@ -323,12 +475,34 @@ export function updateProjectiles(ctx: Ctx): void {
       const origin = p.onHit.pull && owner ? owner : p.volley >= 0 ? { x: p.ox, z: p.oz } : { x: p.x - p.vx, z: p.z - p.vz };
       // One quill a target from a whole spray: the first shot of the fan to land leaves it, for all of them.
       const noBarbs = p.barbed.includes(key);
-      const onHit = p.pierced > 0 ? { ...p.onHit, damage: damageNow(p) } : p.onHit;
-      if (applyOnHit(ctx, t, onHit, credit ?? owner ?? null, origin.x, origin.z, { noBarbs }) && p.onHit.barbs && p.salvo >= 0 && !noBarbs) {
+      let onHit = p.pierced > 0 ? { ...p.onHit, damage: damageNow(p) } : p.onHit;
+      // Of the shots of one press (a champion's and its doubles'), the first to arrive shoves; the rest only hit.
+      // (Marked once the blow has landed: a shot that a parry turned shoved nobody, and leaves the shove to the next.)
+      const shoves = p.shove >= 0 && !!onHit.knockback && !p.shoved.includes(key);
+      if (p.shove >= 0 && onHit.knockback && !shoves) {
+        const { knockback: _spent, ...rest } = onHit;
+        onHit = rest;
+      }
+      // A hook that throws over its caster hauls the orb past his side (as it does a crate): only a body is thrown.
+      const over = p.hook && owner && t === "orb" ? p.onHit.knockback?.over : undefined;
+      const landed = applyOnHit(ctx, t, over === undefined ? onHit : { damage: onHit.damage }, credit ?? owner ?? null, origin.x, origin.z, { noBarbs, shot: true });
+      if (landed && shoves) for (const q of state.projectiles) if (q.shove === p.shove) q.shoved.push(key);
+      if (landed && p.onHit.barbs && p.salvo >= 0 && !noBarbs) {
         for (const q of state.projectiles) if (q.salvo === p.salvo) q.barbed.push(key);
+      }
+      if (landed && over !== undefined && owner) {
+        const haul = haulPast(owner, pos.x, pos.z, pos.radius, over);
+        shoveOrb(ctx, haul.nx, haul.nz, haul.slide, credit ?? owner);
       }
       // The rest of its volley flies through whoever this one hit.
       if (p.volley >= 0) for (const q of state.projectiles) if (q.volley === p.volley && q !== p) q.hits.push(key);
+      // A companion that is no cover (CompanionDef.shotsPass) takes the hit, and the shot flies on.
+      if (t !== "orb" && t.kind === "companion" && companionDef(state, t).shotsPass) {
+        p.passed.push(key);
+        continue;
+      }
+      // A line that hit somebody reels its caster in to them.
+      if (landed && p.tether) reelToTarget(ctx, p, t);
       // A piercing shot goes on through them; the next in its way is hit for less.
       if (pierces(p)) {
         passThrough(ctx, p, key);
@@ -347,7 +521,7 @@ export function updateProjectiles(ctx: Ctx): void {
  * broken, credited to them. What belonged to the shooter's side is dropped: what its companion or its firewall made
  * of it, what it would give the shooter's allies, the volley it shared targets with, whom it had already hit.
  */
-function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
+export function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
   p.team = by.team;
   p.owner = by.id;
   p.credit = creditOf(ctx.state, by)?.id ?? by.id;
@@ -356,17 +530,85 @@ function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
   p.hook = false;
   p.throughCompanion = null;
   p.kindle = null;
+  p.tether = null;
   p.throughAlly = null;
+  p.allyCooldown = 0;
+  p.encore = null;
   p.volley = -1;
   p.salvo = -1;
+  p.shove = -1;
+  p.shoved = [];
   p.hits = [];
   p.barbed = [];
   p.passed = [];
   p.helped = [];
+  p.tongue = undefined;
+  p.rider = undefined;
+}
+
+/**
+ * A gravity well that gives back (GravityWellAbility.returns) closes: every shot it swallowed flies back out from
+ * where it went in, the way it came, as its owner's (stolenBy), with its whole range before it again.
+ */
+export function returnShots(ctx: Ctx, w: GravityWell): void {
+  const { state } = ctx;
+  const by = unitById(state, w.owner);
+  if (!by || w.kept.length === 0) return;
+  for (const kept of w.kept) {
+    const p: Projectile = { ...kept, id: state.nextId++, vx: -kept.vx, vz: -kept.vz, dist: 0, age: 0, inPortal: false };
+    stolenBy(ctx, p, by);
+    state.projectiles.push(p);
+    ctx.events.push({ t: "projectileSpawn", id: p.id, owner: by.id, abilityId: p.abilityId, x: p.x, z: p.z });
+  }
+  ctx.events.push({ t: "wellReturn", id: w.id, unit: by.id, x: w.x, z: w.z, count: w.kept.length });
+  w.kept = [];
+}
+
+/**
+ * Creases waiting out their delay (FoldOverAbility), then folding over: every enemy champion on the ground beyond
+ * the line, within its depth and its length, takes the fold's onHit and is put at its mirror image across the line.
+ * A mirror place inside something solid: the nearest free place, and a slam on top. Who cannot be moved (unstoppable)
+ * stays where it is; who leaps or floats is over it.
+ */
+function updateFolds(ctx: Ctx): void {
+  const { state, dt } = ctx;
+  for (let i = state.folds.length - 1; i >= 0; i--) {
+    const f = state.folds[i]!;
+    f.t += dt;
+    if (f.t < f.delay) continue;
+    state.folds.splice(i, 1);
+    const owner = unitById(state, f.owner) ?? null;
+    for (const t of state.units) {
+      if (t.kind !== "champion" || t.team === f.team || t.dead || offGround(t)) continue;
+      const along = (t.x - f.x) * f.ux + (t.z - f.z) * f.uz;
+      const beyond = (t.x - f.x) * f.nx + (t.z - f.z) * f.nz;
+      const pad = t.radius * rules.areaBodyFactor;
+      if (Math.abs(along) >= f.halfLength + pad || beyond <= 0 || beyond >= f.depth + pad) continue;
+      // The floor folds under it: a ground strike, from the nearest point of the crease.
+      if (!applyOnHit(ctx, t, f.onHit, owner, t.x - f.nx * beyond, t.z - f.nz * beyond, { ground: true })) continue;
+      if (t.dead || !movable(t)) continue;
+      const from = { x: t.x, z: t.z };
+      const mx = t.x - 2 * beyond * f.nx;
+      const mz = t.z - 2 * beyond * f.nz;
+      const solid = hitsSolid(state, mx, mz, t.radius, { skipUnitId: t.id });
+      // What it would stand inside decides the landing as it decides the end of a shove (ADR 0029): stone slams, wood
+      // gives.
+      const inside = solid ? standsIn(state, mx, mz, t.radius, t.id) : null;
+      const to = solid ? resolveSolid(state, mx, mz, t.radius, { skipUnitId: t.id }) : { x: mx, z: mz };
+      t.x = to.x;
+      t.z = to.z;
+      t.mvx = t.mvz = 0;
+      ctx.events.push({ t: "foldMove", unit: t.id, fromX: from.x, fromZ: from.z, toX: to.x, toZ: to.z, slam: inside === "slam" });
+      if (inside === "slam") slamInPlace(ctx, t, owner);
+      else if (inside) bumpInPlace(ctx, t, inside, owner);
+    }
+    ctx.events.push({ t: "foldBurst", id: f.id, unit: f.owner, x: f.x, z: f.z, ux: f.ux, uz: f.uz, nx: f.nx, nz: f.nz, halfLength: f.halfLength, depth: f.depth, abilityId: f.abilityId });
+  }
 }
 
 export function updateGrounds(ctx: Ctx): void {
   const { state, dt } = ctx;
+  updateFolds(ctx);
   for (let i = state.grounds.length - 1; i >= 0; i--) {
     const g = state.grounds[i]!;
     g.t += dt;

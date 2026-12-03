@@ -7,7 +7,7 @@ const CONTROLS: readonly { keys: readonly string[]; text: string }[] = [
   { keys: ["LMB", "RMB"], text: "basic attack (can be held) and the signature skill" },
   { keys: ["Space", "Q"], text: "mobility and defence" },
   { keys: ["E"], text: "control: holds, moves or shuts down the enemy" },
-  { keys: ["R", "Wheel"], text: `summon the companion to the cursor: ${rules.energy.commandCost} energy, a quarter of the bar` },
+  { keys: ["R", "Wheel"], text: `put your champion's own thing on the field at the cursor (a companion, a spirit, a totem): ${rules.energy.commandCost} energy, a quarter of the bar` },
   { keys: ["X"], text: `ultimate: the whole bar, ${rules.energy.max} energy` },
   { keys: ["Shift"], text: `held with a button that has an EX mark: its EX version, for ${rules.energy.exCost} energy` },
   { keys: ["C"], text: "cancel a wind-up; the cooldown is not spent" },
@@ -70,9 +70,9 @@ export function HowToPlay({ onClose }: { onClose(): void }) {
         <ul className="how-rules">
           <li>A 1v1 duel or a 2v2 fight (with bots), first to {rules.roundsToWin} rounds. In 2v2 a round goes on while anyone on a team is alive.</li>
           <li>
-            A companion is not on the field until it is summoned: it appears beside its owner, carries out the command and leaves. A
-            round starts with {rules.energy.start} energy, enough for one command. A killed companion cannot be summoned for{" "}
-            {rules.companion.respawn} s.
+            What R puts on the field (a companion, a spirit, a totem) is not there until it is called: it appears, does its one thing
+            and leaves, and the champion's other buttons play off it while it is out. A round starts with {rules.energy.start}{" "}
+            energy, enough for one. Killed, it cannot be called again for {rules.companion.respawn} s.
           </li>
           <li>Every attack has a wind-up: it shows as a strip on the ground, and you can step out of it.</li>
           <li>

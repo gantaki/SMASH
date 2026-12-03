@@ -36,6 +36,13 @@ accents) all come from it.
 | Quill | umber-brown fur, bone-white quills with venom-magenta tips | blackened iron | dark forest umber `#1e1712` | `#e455c8` |
 | Tally | patina green, sun-bleached canvas | brass | dark verdigris `#0f2a26` | `#40d9a0` |
 | Hush | ash grey, soot charcoal; foxfire sulphur-lime (lantern light, eye-spots) | pewter | dark soot-olive `#191b10` | `#d4e35a` |
+| Gulp | cobalt blue with black blotches, cream belly | nickel | deep cobalt `#17307a` | `#4d7dff` |
+| Trill | royal violet velvet, ivory cream; glossy black chitin | rose gold | deep violet `#3b1a6e` | `#9b5cff` |
+| Wick | tallow ivory wax, oxblood wine cloth; pale ivory flames | old dark tin | dark tallow brown `#3d3420` | `#f3e3b3` |
+| Feint | black and white in bold blocks, a deep-violet sheen on the black | chrome (a mirror) | dark charcoal `#2a2a31` | `#e9eef5` |
+| Fold | peach-salmon paper, cream paper, charcoal ink grey | none: black lacquer clasps | dark terracotta `#5a2a22` | `#ffb6a3` |
+| Latch | tawny sand fur with soot-black bands, bone white; pale silk | none: bone hooks | dark ochre brown `#4a3a1c` | `#c7a36a` |
+| Haul | storm slate blue-grey hide, ivory tusks, tar-black oilskin; hemp rope | rusted iron | dark slate blue `#24384a` | `#8fb3c9` |
 
 Rules for a new palette:
 
@@ -47,6 +54,14 @@ Rules for a new palette:
   next to Grakk's gold, and her icon background next to Cairn's. It was taken because the gap it sits in is the widest
   one left on the wheel. Her slot icons were checked at 52 px beside Cairn's and hold: her background reads teal, his
   moss, and brass and patina are nothing like his sandstone. Her telegraphs next to an ally ring are still to check.
+- **The seven rows from Gulp to Haul came with their portraits** (December 2026: the owner's pick of two concepts each,
+  `art-source/characters/<id>/concept_{a,b}_portrait.webp`), after the wheel was full. They are told apart by value and
+  by what they are made of more than by hue, and several break the rule above knowingly, to be looked at on screen
+  before any icon is drawn: Trill's violet and the violet sheen on Feint sit beside Lune's lilac; Gulp's cobalt sits
+  between Grakk's navy and the ally cyan; Wick's ivory and Feint's white are both near-white signature colours (one
+  warm, one cold); Wick's oxblood cloth is next to Pyra's crimson; Latch's tawny fur is next to Quill's umber. Their
+  tile backgrounds are a notch lighter than the first eight's, each the dark tone of its champion's own colour, so that
+  none repeats an older one. Fold and Latch carry no metal.
 - Hush's foxfire sits in the last gap on the wheel, between Grakk's gold and Cairn's moss. It is the only saturated
   colour she has (the rest is ash and soot, the dullest palette in the table), so it carries her on its own: check
   her telegraphs beside Cairn's. Her pewter is dull and dark, next to Lune's bright silver. Her plain icons hold
@@ -86,7 +101,7 @@ the tier must be readable before the picture is.
 | Tier | Slots | Background | Colour | Shape in the UI |
 |---|---|---|---|---|
 | **Plain** | LMB, RMB, Space, Q | The palette's dark flat background, empty | Three colours plus ink | Square |
-| **Companion** | E | One flat **bright** colour, empty (Pyra: violet; Grakk: gold-yellow; Cairn: spring green; Lune: periwinkle blue; Gochu: coral-rose; Quill: tawny ochre; Tally: canvas cream; Hush: bright foxfire lime) | Full colour, four or five | **Round** |
+| **Companion** | E | One flat **bright** colour, empty (Pyra: violet; Grakk: gold-yellow; Cairn: spring green; Lune: periwinkle blue; Gochu: coral-rose; Quill: tawny ochre; Tally: canvas cream; Hush: bright foxfire lime; Gulp: azure blue; Trill: peach; Wick: dusky rose; Feint: silver-white; Fold: light peach; Latch: warm sand; Haul: sea-slate blue) | Full colour, four or five | **Round** |
 | **Ultimate** | R | **Bright sunburst** of wide inked rays in the palette's hot colours | Full colour plus a white-hot highlight | **Bigger square in a gold frame** |
 
 Rules for every tier:
@@ -98,7 +113,10 @@ Rules for every tier:
   sunburst is its background, not an effect, and it is the only one.
 - **One trail is allowed when motion is the meaning** of the ability (a swing arc, a leap arc, a spin). One, and it
   is part of the silhouette.
-- The **companion** icon is a portrait: the creature's head and shoulders, looking at the viewer, with an expression.
+- The **companion** icon shows what the kit's R puts on the field (`GAME_DESIGN.md` §2.1), large. A creature is a
+  portrait: its head and shoulders, looking at the viewer, with an expression. A thing (a totem, a fork, an anchor, a
+  snuffer) is drawn as the object itself, with weight and presence: no face, eyes, mouth or limbs are added to make a
+  character of it.
 - The **ultimate** must be the loudest thing in the row. If it does not win a squint test against the other six,
   redraw it.
 - The four plain icons of one kit share a palette and a background, so they differ in **silhouette**: a dart, a ball,

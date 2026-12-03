@@ -11,7 +11,7 @@ import type { SimEvent } from "./events.ts";
 import { startSuddenDeath, stopSuddenDeath, updateOrb, updateRifts, updateSuddenDeath } from "./hazards.ts";
 import { updateCenter, updateShards } from "./objectives.ts";
 import { updateObstacles } from "./obstacles.ts";
-import { updateGrounds, updateProjectiles, updateZones } from "./projectiles.ts";
+import { updateDomes, updateGrounds, updateProjectiles, updateZones } from "./projectiles.ts";
 import { createRng } from "./rng.ts";
 import { updateBumpers, updatePortalsAndPads, updateSurfaces, layoutIdOf, layoutObstacles } from "./surfaces.ts";
 import { buildObstacles, emptyInput, magazineOf, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
@@ -63,8 +63,9 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
       if (denial) ctx.events.push({ t: "pressDenied", unit: u.id, slot: b.slot, ex: b.ex, reason: denial.reason, time: denial.time });
       return false;
     });
-  } else if (input.holdPrimary) {
+  } else if (input.holdPrimary && !u.perch) {
     // Held, the basic attack repeats as its base version: an EX is a press of its own.
+    // (Not up on a perch, where the button lets go of the wall: that takes a press of its own.)
     tryCast(ctx, u, "primary");
   }
 }
@@ -193,6 +194,7 @@ export function step(state: MatchState, inputs: readonly (PlayerInput | null)[])
   updateProjectiles(ctx);
   updateGrounds(ctx);
   updateZones(ctx);
+  updateDomes(ctx);
   if (state.phase === "fight") {
     updateRifts(ctx);
     updateSuddenDeath(ctx);

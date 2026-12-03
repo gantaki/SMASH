@@ -5,8 +5,10 @@
 // Only what the rest of the picture does not already say is drawn. A slow comes with nearly every basic attack, a burn
 // ticks for seconds: either would tint the screen for the whole fight. A disarm, a ground, a reload show on the buttons
 // they lock; stacks, haste, regen and shields show on the model and the health bar; an immunity is the tag over the bar.
-// What is left: being unable to act at all (stun, sleep, fear), being held in place or carried (root, adrift), what
-// changes what you can do or see (blind, silence, weaken), a doom counting down, and being hidden in a veil.
+// A tempo or a lento shows on the cooldowns it speeds or slows; a perch is its champion's own doing, up on a wall.
+// What is left: being unable to act at all (stun, sleep, fear, a lure, a bubble), being held in place or carried
+// (root, adrift), what changes what you can do or see (blind, silence, weaken, a frog, a jinx waiting for the next
+// press), a doom counting down, and being hidden in a veil.
 //
 // Only a blind covers the view, and it covers it to what the blind leaves the eyes (its `amount`, in meters): the rest
 // is a light, see-through edge that leaves the middle of the screen, where the fight is, as it was.
@@ -43,6 +45,13 @@ export const SCREEN_LOOKS: Readonly<Partial<Record<StatusId, ScreenLook>>> = {
   weaken: { vignette: 0.2, inner: 0.58, saturate: 0.85 },
   doom: { vignette: 0.14, inner: 0.62, motion: "countdown" },
   veil: { vignette: 0.3, inner: 0.5, saturate: 0.5, brightness: 0.96 },
+  // Walked off by somebody else's will: the edge of a fear, without its heartbeat (nothing to run from).
+  lure: { vignette: 0.3, inner: 0.48, saturate: 0.8, motion: "drift" },
+  // Shut in a bubble: a stun's edge, still (the bubble holds, it does not daze).
+  bubble: { vignette: 0.3, inner: 0.52, kick: 0.3, saturate: 0.9 },
+  frog: { vignette: 0.26, inner: 0.55, kick: 0.3, saturate: 0.85 },
+  // It blocks nothing yet: a light edge that says the next press is a trap.
+  jinx: { vignette: 0.18, inner: 0.6, kick: 0.2 },
   blind: { vignette: 0, inner: 1, blind: true },
 };
 

@@ -1,0 +1,362 @@
+// Where the kits of December 2026 meet each other (Gulp, Trill, Wick, Feint, Fold, Latch, Haul were built side by side,
+// each tested alone): what one kit's button does to a champion in the middle of another kit's action. One scenario for
+// every fault the review of the merge found that a match of two or four can reach. (One it cannot: an Encore caught by an
+// ally who is inside another ally needs three on a side; projectiles.ts asks `onField` of the catcher all the same.)
+import { describe, expect, it } from "vitest";
+import { feint, fold, gulp, latch, rules, trill, wick, type AbilitySlot } from "@smash/content";
+import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, hasStatus, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import type { Ctx } from "./context.ts";
+import { createRng } from "./rng.ts";
+import { applyOnHit, hurt, pull } from "./combat.ts";
+import { applyStatuses } from "./status.ts";
+import { placeDouble, rideOn } from "./companions.ts";
+
+interface Scene {
+  state: MatchState;
+  /** The champions by player slot: even slots are team 0, odd ones team 1. */
+  c: ChampionUnit[];
+  press(who: number, slot: AbilitySlot, x: number, z: number): void;
+  run(seconds: number): SimEvent[];
+}
+
+/** Everyone human and standing still, the fight on; the champions are then put where a scenario wants them. */
+function scene(...champions: string[]): Scene {
+  const players = champions.map((champion) => ({ champion, controller: "human" as const }));
+  const state = createMatch({ seed: 7, mode: "duel", players });
+  const inputs: PlayerInput[] = players.map(() => emptyInput());
+  const s: Scene = {
+    state,
+    c: players.map((_, slot) => state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === slot)!),
+    press(who, slot, x, z) {
+      inputs[who]!.press = [slot];
+      inputs[who]!.aim = { x, z };
+    },
+    run(seconds) {
+      const out: SimEvent[] = [];
+      for (let i = 0, n = Math.round(seconds / TICK_DT); i < n; i++) {
+        out.push(...step(state, inputs));
+        for (const input of inputs) input.press = [];
+      }
+      return out;
+    },
+  };
+  s.run(rules.countdown + 0.1);
+  expect(state.phase).toBe("fight");
+  return s;
+}
+
+const place = (u: { x: number; z: number }, x: number, z: number) => {
+  u.x = x;
+  u.z = z;
+};
+const ctxOf = (state: MatchState): Ctx => ({ state, events: [], rng: createRng(1), dt: TICK_DT });
+const fired = (ev: SimEvent[], abilityId: string) => ev.some((e) => e.t === "abilityFire" && e.abilityId === abilityId);
+
+const dragline = latch.abilities.secondary!;
+const tongue = gulp.abilities.secondary!;
+const pincer = feint.abilities.secondary!;
+const melt = wick.abilities.q!;
+const fermata = trill.abilities.e!;
+const daCapo = trill.abilities.ultimate!;
+const paperFrog = fold.abilities.e!;
+const pounce = latch.abilities.mobility!;
+const jinx = wick.abilities.e!;
+const ricochet = latch.abilities.ultimate!;
+const effigy = wick.abilities.ultimate!;
+const snuffer = wick.companion!.command;
+if (dragline.kind !== "projectile" || !dragline.tether || tongue.kind !== "projectile" || !tongue.tongue || pincer.kind !== "projectile" || melt.kind !== "melt" || fermata.kind !== "slowDome" || daCapo.kind !== "rewind") {
+  throw new Error("A kit changed shape: these tests are written for a line that perches, a tongue, a shove shot, a melt, a slow dome and a rewind");
+}
+if (paperFrog.kind !== "groundAoe" || paperFrog.onHit.damage !== 0 || pounce.kind !== "leap" || !pounce.recast || jinx.kind !== "projectile" || !jinx.onHit.status?.some((st) => st.id === "jinx")) {
+  throw new Error("A kit changed shape: these tests are written for a circle that only puts a status on, a leap with a second press and a shot that jinxes");
+}
+
+/** The classic arena's concrete wall beside the middle stands along z at x = 8 (GAME_DESIGN §2.2). */
+const WALL_X = 8;
+
+/** Latch (player `who`) throws his line at the wall beside the middle from 3 m and is up on it. */
+function perchOnWall(s: Scene, who: number): ChampionUnit {
+  const l = s.c[who]!;
+  place(l, WALL_X - 3, 0);
+  s.press(who, "secondary", WALL_X, 0);
+  s.run(dragline.castTime! + 0.6);
+  expect(l.perch).not.toBeNull();
+  expect(hasStatus(l, "perch")).toBe(true);
+  return l;
+}
+
+describe("a line that reels its caster in, and what takes him off it", () => {
+  it("an enemy's pull that lands on him mid-reel takes him off his line: he does not snap back to the wall", () => {
+    const s = scene("latch", "haul");
+    const [l, h] = s.c as [ChampionUnit, ChampionUnit];
+    // (Off the line of the crate that stands between the wall and the middle.)
+    place(l, WALL_X - 3, 2);
+    place(h, -3, 4);
+    s.press(0, "secondary", WALL_X, 2);
+    // Until the line has stuck and is reeling him in.
+    for (let i = 0; i < 60 && !l.reel; i++) s.run(TICK_DT);
+    expect(l.reel).not.toBeNull();
+    // A harpoon's drag takes hold of him now.
+    pull(ctxOf(s.state), l, h.x, h.z, 1.5, 0.3, h.id);
+    s.run(0.8);
+    expect(l.reel).toBeNull();
+    expect(l.perch).toBeNull();
+    expect(hasStatus(l, "perch")).toBe(false);
+    // Dragged to the harpooner, not put back beside the wall.
+    expect(Math.hypot(l.x - h.x, l.z - h.z)).toBeLessThan(2.5);
+  });
+});
+
+describe("a rewind and a swallow end what another kit's champion was in the middle of", () => {
+  it("Da Capo brings a perched ally back down: it stands where it stood, on the floor", () => {
+    const s = scene("trill", "grakk", "latch", "cairn");
+    const [t, , l, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(far, -12, -8);
+    place(s.c[1]!, -12, 8);
+    place(l, 2, 0);
+    place(t, 3, 2);
+    // Long enough for the history to hold where he stood before the line.
+    s.run(daCapo.seconds);
+    perchOnWall(s, 2);
+    place(t, WALL_X - 4, 1);
+    t.energy = rules.energy.max;
+    s.press(0, "ultimate", t.x, t.z);
+    const ev = s.run(daCapo.castTime! + 0.2);
+    expect(ev.some((e) => e.t === "rewind" && e.target === l.id)).toBe(true);
+    expect(l.perch).toBeNull();
+    expect(l.reel).toBeNull();
+    expect(hasStatus(l, "perch")).toBe(false);
+    // Back where he stood before he threw the line (he was at x = 2, then put 3 m from the wall for the throw).
+    expect(l.x).toBeLessThan(WALL_X - 2);
+  });
+
+  it("an ally taken by the Tongue off its perch comes out standing, not perched in the open", () => {
+    const s = scene("gulp", "grakk", "latch", "cairn");
+    const [g, , l, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(far, -12, -8);
+    place(s.c[1]!, -12, 8);
+    perchOnWall(s, 2);
+    // From the side, clear of the crate between the wall and the middle.
+    place(g, l.x - 2.5, l.z + 3.5);
+    s.press(0, "secondary", l.x, l.z);
+    s.run(tongue.castTime! + 0.5);
+    expect(l.inside).toBe(g.id);
+    expect(l.perch).toBeNull();
+    expect(hasStatus(l, "perch")).toBe(false);
+  });
+
+  it("a melted ally taken by the Tongue is no puddle when it comes out", () => {
+    // (A melted ENEMY cannot be moved, so no mouth takes it; an ally is taken whatever it is doing.)
+    const s = scene("gulp", "grakk", "wick", "cairn");
+    const [g, , w, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(far, -12, -8);
+    place(s.c[1]!, -12, 8);
+    place(g, -3, 5);
+    place(w, -3, 8);
+    s.press(2, "q", w.x, w.z);
+    s.run(0.1);
+    expect(w.melt).not.toBeNull();
+    s.press(0, "secondary", w.x, w.z);
+    s.run(tongue.castTime! + 0.3);
+    expect(w.inside).toBe(g.id);
+    expect(w.melt).toBeNull();
+  });
+});
+
+describe("a rider on a champion, and that champion's own stance", () => {
+  it("a parry still turns the blow: the Tadpole riding the parrying champion loses nothing", () => {
+    const s = scene("gulp", "cairn", "grakk", "pyra");
+    const [g, foe, ally, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(far, -12, -8);
+    place(ally, 2, 0);
+    place(foe, 2, 2);
+    const pet = companionOf(s.state, g)!;
+    const ctx = ctxOf(s.state);
+    rideOn(ctx, pet, g, ally, 5, pet.maxHp);
+    s.press(2, "q", foe.x, foe.z);
+    s.run(0.1);
+    expect(hasStatus(ally, "counter")).toBe(true);
+    const hp = pet.hp;
+    const landed = hurt(ctxOf(s.state), ally, 12, foe);
+    expect(landed).toBe(false);
+    expect(pet.hp).toBe(hp);
+    // The parry was spent on it.
+    expect(hasStatus(ally, "counter")).toBe(false);
+  });
+});
+
+describe("a mouth that fills while its champion winds something else up", () => {
+  it("a basic attack being wound up when the Tongue brings a crate in is dropped: nothing is spat without Spit Out's own wind-up", () => {
+    const s = scene("gulp", "grakk");
+    const [g, foe] = s.c as [ChampionUnit, ChampionUnit];
+    place(foe, -10, -10);
+    const crate = s.state.obstacles.find((o) => o.kind === "crate" && o.alive)!;
+    place(g, crate.x, crate.z - 3);
+    s.press(0, "secondary", crate.x, crate.z);
+    s.run(0.1);
+    // Pressed during the tongue's wind-up: it starts the moment the tongue is out.
+    s.press(0, "primary", crate.x, crate.z + 6);
+    const ev = s.run(tongue.castTime! + 0.9);
+    expect(g.mouth?.content.kind).toBe("crate");
+    expect(fired(ev, gulp.mouth!.spit.id)).toBe(false);
+  });
+
+  it("under an enemy's slow dome the Tongue still swallows only an ally at its tip, not one a little short of it", () => {
+    const s = scene("gulp", "trill", "grakk", "cairn");
+    const [g, tr, ally, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(far, -12, -8);
+    // (A lane clear of the wooden barrier in front of the spawn.)
+    place(tr, 1, 8);
+    place(g, -5, 4);
+    // The tongue is aimed 8 m out; the ally stands on its way, further from the tip than the tip takes an ally from.
+    const short = tongue.tongue!.allyRadius + 0.3;
+    place(ally, -5, 12 - short);
+    s.press(1, "e", -5, 10);
+    s.run(fermata.castTime! + 0.1);
+    expect(s.state.domes.length).toBe(1);
+    s.press(0, "secondary", -5, 12);
+    // Slowed in the dome, the tongue takes its time to the tip: it gets there.
+    const ev = s.run(tongue.castTime! + 2);
+    expect(ev.some((e) => e.t === "projectileEnd" && e.reason === "expired")).toBe(true);
+    expect(ally.inside).toBe(-1);
+    expect(g.mouth).toBeNull();
+  });
+});
+
+describe("the shots of one press, a champion's and its Double's", () => {
+  it("a Pincer that a parry turned shoved nobody: the Double's feather behind it still throws", () => {
+    const s = scene("feint", "grakk");
+    const [f, foe] = s.c as [ChampionUnit, ChampionUnit];
+    place(f, 0, -4);
+    place(foe, 0, 0);
+    // The Double stands beyond him: its feather comes from the other side, a moment later.
+    const double = placeDouble(ctxOf(s.state), f, 0, 5, 6, 0.5);
+    expect(double).not.toBeNull();
+    s.press(0, "secondary", foe.x, foe.z);
+    s.run(pincer.castTime! - 0.1);
+    s.press(1, "q", f.x, f.z);
+    const ev = s.run(1);
+    // The first feather was parried…
+    expect(ev.some((e) => e.t === "counter" && e.unit === foe.id)).toBe(true);
+    // …and the second threw him along its own flight, toward Feint.
+    expect(foe.z).toBeLessThan(-1.5);
+  });
+});
+
+describe("what one kit's control does to a champion in the middle of another kit's action (the review of the pull request)", () => {
+  describe("an enemy held in its ally's mouth is not on the field: what looks for a champion looks past it", () => {
+    /** Wick and an ally against a Grakk and the Gulp that has just swallowed him at the tip of its tongue. */
+    function heldAlly(): { s: Scene; w: ChampionUnit; held: ChampionUnit; g: ChampionUnit } {
+      const s = scene("wick", "grakk", "cairn", "gulp");
+      const [w, held, far, g] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+      place(far, -12, -8);
+      place(g, -5, 4);
+      place(held, -5, 12);
+      place(w, 3, 4);
+      s.press(3, "secondary", -5, 12);
+      s.run(tongue.castTime! + 1);
+      expect(held.inside).toBe(g.id);
+      return { s, w, held, g };
+    }
+
+    it("an Effigy is raised of the Gulp, not of the champion in its mouth, who stands in the same place", () => {
+      const { s, w, held, g } = heldAlly();
+      if (effigy.kind !== "effigy") throw new Error("Wick's ultimate is no longer an effigy");
+      expect(Math.hypot(held.x - g.x, held.z - g.z)).toBeLessThan(0.01);
+      expect(effigyVictim(s.state, w, effigy, { x: g.x, z: g.z })?.id).toBe(g.id);
+      w.energy = rules.energy.max;
+      s.press(0, "ultimate", g.x, g.z);
+      const ev = s.run(effigy.castTime! + 0.1);
+      expect(ev.filter((e) => e.t === "effigy" && e.phase === "rise").map((e) => e.t === "effigy" && e.victim)).toEqual([g.id]);
+      expect(effigyOf(s.state, w)?.target).toBe(g.id);
+    });
+
+    it("taken out of the Snuffer's circle on its ally's tongue, a champion crosses no line: the circle stands, and stuns the Gulp that walks in", () => {
+      const s = scene("wick", "grakk", "cairn", "gulp");
+      const [w, held, far, g] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+      if (snuffer.kind !== "circle") throw new Error("the Snuffer no longer draws a circle");
+      place(far, -12, -8);
+      place(g, -5, 4);
+      place(held, -5, 12);
+      place(w, 3, 12);
+      // The circle closes round the Grakk; the Gulp stands outside it, a tongue's length away.
+      w.energy = rules.energy.max;
+      s.press(0, "companion", held.x, held.z);
+      const pet = companionOf(s.state, w)!;
+      for (let i = 0; i < 180 && !(pet.mode === "circle" && pet.modeTime <= snuffer.duration); i++) s.run(TICK_DT);
+      expect(pet.mode).toBe("circle");
+      expect(pet.ringed).toEqual([held.id]);
+      s.press(3, "secondary", held.x, held.z);
+      const ev = s.run(tongue.castTime! + 1);
+      expect(held.inside).toBe(g.id);
+      // Carried out like a blink: nobody walked over the line, so nothing broke it and nobody is stunned.
+      expect(ev.some((e) => e.t === "circleBreak")).toBe(false);
+      expect(pet.mode).toBe("circle");
+      expect(pet.ringed).toEqual([]);
+      // The Gulp steps over the line with the Grakk in its mouth: the crossing is the Gulp's.
+      place(g, pet.tx, pet.tz + snuffer.radius - 0.5);
+      const over = s.run(0.1);
+      expect(over.filter((e) => e.t === "circleBreak").map((e) => e.t === "circleBreak" && e.target)).toEqual([g.id]);
+      expect(hasStatus(g, "stun")).toBe(true);
+    });
+  });
+
+  it("a ground strike that deals no damage does not reach a perch: a Paper Frog under a perched champion folds nobody", () => {
+    const s = scene("fold", "latch");
+    const [f] = s.c as [ChampionUnit, ChampionUnit];
+    const l = perchOnWall(s, 1);
+    // The circle goes off under him: a ground strike, as a damaging one that the perch is over.
+    expect(applyOnHit(ctxOf(s.state), l, paperFrog.onHit, f, l.x, l.z, { ground: true })).toBe(false);
+    expect(hasStatus(l, "frog")).toBe(false);
+    // Down from the wall, the same circle folds him.
+    s.press(1, "primary", l.x - 2, l.z);
+    s.run(0.2);
+    expect(l.perch).toBeNull();
+    expect(applyOnHit(ctxOf(s.state), l, paperFrog.onHit, f, l.x, l.z, { ground: true })).toBe(true);
+    expect(hasStatus(l, "frog")).toBe(true);
+  });
+
+  it("a root or a ground forbids the Ricochet as it forbids a leap: a flight is mobility", () => {
+    for (const id of ["root", "ground"] as const) {
+      const s = scene("haul", "latch");
+      const [h, l] = s.c as [ChampionUnit, ChampionUnit];
+      place(h, -10, 6);
+      place(l, -2, -2);
+      l.energy = rules.energy.max;
+      applyStatuses(ctxOf(s.state), l, [{ id, duration: 3 }], { source: h });
+      s.press(1, "ultimate", 4, -2);
+      const held = s.run(ricochet.castTime! + 0.3);
+      expect(held.some((e) => e.t === "castStart" && e.unit === l.id), id).toBe(false);
+      expect(l.ricochet, id).toBeNull();
+      expect(l.energy, id).toBe(rules.energy.max);
+      // Free of it, the same press flies.
+      s.run(3);
+      s.press(1, "ultimate", 4, -2);
+      s.run(ricochet.castTime! + 0.1);
+      expect(l.ricochet, id).not.toBeNull();
+    }
+  });
+
+  it("a jinx takes a leap's second press as it takes any start: no second leap, the window shut, the jinx spent", () => {
+    const s = scene("wick", "latch");
+    const [w, l] = s.c as [ChampionUnit, ChampionUnit];
+    place(w, -10, 6);
+    place(l, -2, -2);
+    s.press(1, "mobility", 1, -2);
+    for (let i = 0; i < 120 && !(l.recast && !l.leap); i++) s.run(TICK_DT);
+    expect(l.recast).not.toBeNull();
+    expect(l.leap).toBeNull();
+    // Wick's Jinx lands on him inside the window.
+    applyStatuses(ctxOf(s.state), l, jinx.onHit.status!.filter((st) => st.id === "jinx"), { source: w });
+    expect(hasStatus(l, "jinx")).toBe(true);
+    const at = { x: l.x, z: l.z };
+    s.press(1, "mobility", l.x + 3, l.z);
+    const ev = s.run(0.1);
+    expect(ev.some((e) => e.t === "fizzle" && e.unit === l.id)).toBe(true);
+    expect(l.leap).toBeNull();
+    expect(l.recast).toBeNull();
+    expect(Math.hypot(l.x - at.x, l.z - at.z)).toBeLessThan(0.5);
+    expect(hasStatus(l, "jinx")).toBe(false);
+    expect(hasStatus(l, "silence")).toBe(true);
+  });
+});

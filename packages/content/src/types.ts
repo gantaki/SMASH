@@ -25,13 +25,24 @@ export const SLOT_ROLES: Record<AbilitySlot, string> = {
   ultimate: "ultimate",
 };
 
+/**
+ * The buttons that run on a cooldown and nothing else: what a kit can hurry or give back to an ally (a shot's
+ * `allyCooldown`, EncoreAbility). Never the basic attack (it is a rhythm, not a button), the command or the ultimate
+ * (both are paid for with energy).
+ */
+export const COOLDOWN_SLOTS: readonly AbilitySlot[] = ["secondary", "mobility", "q", "e"];
+
 /** What happens to a target that gets hit. All fields are optional except damage. */
 export interface OnHit {
   damage: number;
   /** Status effects put on the target (statuses.ts), e.g. `[{ id: "stun", duration: 0.5 }]`. Only if the hit lands. */
   status?: readonly StatusSpec[];
-  /** Drags the target toward the source, stopping `stopDistance` away. */
-  pull?: { stopDistance: number; duration: number };
+  /**
+   * Drags the target toward the source, stopping `stopDistance` away. Pulls do not slam, with one exception a pull
+   * asks for itself. `slamsIntoCompanion`: a body whose drag runs into the puller's own companion lying as cover is
+   * slammed into it there (rules.slam), and the drag ends (Haul's Harpoon and his Anchor).
+   */
+  pull?: { stopDistance: number; duration: number; slamsIntoCompanion?: boolean };
   /**
    * Pushes the target away. Hitting something hard on the way is a slam (rules.slam), something light a bump (rules.bump): OBSTACLE_IMPACT.
    * `toward`: the shove is turned round, back the way the blow came (toward its source, and no further than up
@@ -66,6 +77,23 @@ export interface OnHit {
   barbs?: number;
   /** Stacks of `light` left on the target (status `light`, up to `maxStacks`, each hit refreshing them to `duration`). */
   light?: { maxStacks: number; duration: number };
+  /**
+   * Feeds a `doom` the same champion put on the target: its damage grows by `damage`, at most `times` times a doom
+   * (a candle that is fed burns down to a bigger burst). Nothing on a target without one.
+   */
+  feedsDoom?: { damage: number; times: number };
+  /**
+   * Snuffs a `doom` the same champion put on the target: it goes off at once, as if its time had run out (its damage,
+   * and its throw if it has one), instead of when it burns down.
+   */
+  snuffsDoom?: boolean;
+  /**
+   * A shove that needs a wall: if something solid (an obstacle, a companion lying as cover, the arena wall) stands
+   * within `reach` meters behind the target along the blow, the target is thrown to it at `speed` m/s, as far as it
+   * takes and no further (a throw: light, adrift and the floor do not change it), and that is a slam. With nothing
+   * solid there it is not moved at all, and gets the `otherwise` statuses instead (Snag).
+   */
+  wallThrow?: { reach: number; speed: number; otherwise?: readonly StatusSpec[] };
 }
 
 /** How a projectile looks; the client turns this into meshes and particles. */
@@ -218,7 +246,12 @@ interface AbilityCommon {
 /** What a projectile does when it touches the caster's own companion. */
 export type CompanionInteraction =
   | { kind: "split"; count: number; spreadDeg: number; projectile: ProjectileSpec }
-  | { kind: "pullCaster"; stopDistance: number }
+  /**
+   * The shot ends at the companion and drags its caster to `stopDistance` from it. `passesWhenThere`: a caster who
+   * already stands at the companion (within `stopDistance` and a touch of it) has nowhere to be dragged: the shot
+   * flies on over it instead, and what it catches beyond is his to drag back into it (OnHit.pull.slamsIntoCompanion).
+   */
+  | { kind: "pullCaster"; stopDistance: number; passesWhenThere?: boolean }
   /**
    * A mine (the `chase` command) is knocked on along the shot, `distance` meters at `speed` m/s, and the shot flies
    * on. It does not wake the mine: one still lying goes on lying where it stops.
@@ -235,7 +268,17 @@ export type CompanionInteraction =
    * A companion standing as cover with a `spill` (the roll command's) is broken by the shot: it leaves the field
    * without the penalty of a death, and spills its zone where it stood. The shot flies on.
    */
-  | { kind: "spill" };
+  | { kind: "spill" }
+  /**
+   * A companion that has drawn its circle (the `circle` command) stamps the shot on every enemy champion standing
+   * inside it: each takes the shot's onHit, as if hit by it. The shot ends there.
+   */
+  | { kind: "stamp" }
+  /**
+   * A fork standing (the `fork` command) is rung by the shot: its pulse goes off around it (the command's `pulse`), at
+   * most once per the pulse's `cooldown`, and the shot flies on.
+   */
+  | { kind: "ring" };
 
 /**
  * A drum: the ability fires `rounds` times, then its champion reloads for `reload` seconds (status `reload`: no basic
@@ -252,6 +295,21 @@ export interface MagazineSpec {
    * it from the first again, so the pips say how hard the next shots are as well as how many are left.
    */
   damage?: readonly number[];
+}
+
+/**
+ * A line that sticks to the first thing it meets and reels its caster in (Dragline), beside the hook, which reels the
+ * target in. Something solid (an obstacle, the arena wall, a companion lying as cover, the caster's own companion
+ * hanging on a `hang` command): the caster is pulled to it (in rules.projectile.pullCasterDuration) and perches there
+ * for up to `perch` seconds (status `perch`): off the ground, it cannot walk, and no shove, pull or drag takes hold.
+ * The basic attack's button lets go (it drops beside the wall), a leap leaves from it, and so does the time running
+ * out. An enemy unit: it takes the shot's onHit and the caster is pulled to it, stopping `stopDistance` short.
+ * `landed`: statuses the caster puts on itself whenever this brings it down (out of the pull, or off the perch).
+ */
+export interface TetherSpec {
+  perch: number;
+  stopDistance: number;
+  landed?: readonly StatusSpec[];
 }
 
 export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
@@ -284,6 +342,20 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
    * a volley, for a fan that shares its targets); it flies on to whatever is behind. Without it a shot ignores allies.
    */
   throughAlly?: readonly StatusSpec[];
+  /**
+   * The shot is a tongue (its champion has a mouth, Champion.mouth): it goes no further than the aim point (`range` is
+   * the most it reaches) and comes back. An enemy it touches takes onHit like any shot's. A crate it touches, and its
+   * champion's own companion, is swallowed; so is the allied champion nearest the point it ends at, within
+   * `allyRadius` of it. It cannot be started while the mouth is full.
+   */
+  tongue?: { allyRadius: number };
+  /** The shot is a line that reels its caster in to what it sticks to (TetherSpec). */
+  tether?: TetherSpec;
+  /**
+   * The shot passes through an allied champion (never its own caster), as with `throughAlly`, and that ally's running
+   * cooldowns (COOLDOWN_SLOTS) jump this many seconds forward, once a shot. It flies on.
+   */
+  allyCooldown?: number;
 }
 
 /** Ground hazard zone (boiling ramen broth, spilled chili sauce) that ticks periodically on enemies inside. */
@@ -337,6 +409,11 @@ export interface BlinkAbility extends AbilityCommon {
    * hit: no damage, nothing to counter, and it does not give the caster away.
    */
   departure?: { radius: number; status: readonly StatusSpec[] };
+  /**
+   * With the caster's own companion out within `range` meters, the blink goes to it instead of to the aim: the caster
+   * lands beside it (beside its gate, for a `gate` command; never on the ring), on the side the cursor is on.
+   */
+  toCompanion?: { range: number };
 }
 
 export interface LeapAbility extends AbilityCommon {
@@ -344,7 +421,25 @@ export interface LeapAbility extends AbilityCommon {
   maxRange: number;
   /** Air time in seconds. The caster cannot be hit by ground effects' collision while airborne, but can be damaged. */
   duration: number;
-  landing: { radius: number; onHit: OnHit; cratePush?: number };
+  /**
+   * `allies`: coming down with an allied champion inside the landing's radius, the caster and every such ally get
+   * these statuses. Alone, nobody does.
+   */
+  landing: { radius: number; onHit: OnHit; cratePush?: number; allies?: readonly StatusSpec[] };
+  /** Statuses the caster puts on itself whenever it comes down from this leap (either leap of one with a `recast`). */
+  landed?: readonly StatusSpec[];
+  /**
+   * A second press within `window` seconds of the first leap's start: a second leap of up to `maxRange`, on the
+   * cooldown the first one started. It lands without a blow (a way out) unless `blow`: then with the landing's own.
+   */
+  recast?: { window: number; maxRange: number; blow?: boolean };
+  /**
+   * Off a wall: a leap started from a perch (status `perch`), or from within `within` meters of something solid (an
+   * obstacle, the arena wall, a companion lying as cover, the caster's own hanging companion) and aimed away from
+   * it, reaches `reach` meters further, and its landing also puts `status` on whoever it hits. Only the first leap of
+   * a recast can be, unless `always`: then both leaps are, wherever they start.
+   */
+  offWall?: { within: number; reach: number; status: readonly StatusSpec[]; always?: boolean };
 }
 
 export interface NovaAbility extends AbilityCommon {
@@ -399,6 +494,13 @@ export interface CounterAbility extends AbilityCommon {
   empowerDuration: number;
   /** A counter that is struck sends the champion's hunting companion at the attacker (OnHit.sendsCompanion). */
   sendsCompanion?: boolean;
+  /**
+   * A counter that is struck vaults instead of punishing: the caster leaps (`duration` seconds in the air) over the
+   * attacker to land `behind` meters behind it; an attacker further than `reach` away is not vaulted over: the leap
+   * goes `fallback` meters toward the aim. The strike is empowered when it lands (`empowerDuration`), not when the
+   * hit is blocked, and the attacker takes nothing (`punish` is not dealt).
+   */
+  vault?: { behind: number; reach: number; fallback: number; duration: number };
 }
 
 export interface ChannelAbility extends AbilityCommon {
@@ -521,6 +623,11 @@ export interface GravityWellAbility extends AbilityCommon {
   distance: number;
   radius: number;
   duration: number;
+  /**
+   * When the well closes, the shots it swallowed fly back out the way they came, from where each went in, as the
+   * caster's: they hit the caster's enemies, credited to it, with a fresh range.
+   */
+  returns?: boolean;
 }
 
 /**
@@ -633,9 +740,259 @@ export interface BuffAbility extends AbilityCommon {
   spendsMagazine?: { perRound: number };
 }
 
+/**
+ * Trades places with a double (the `double` companion command; a copy of the Hall of Mirrors): the caster and the one
+ * of its doubles that shoots and stands nearest the cursor swap where they stand, at once. With none out it is a blink
+ * of up to `maxRange` that leaves a still image of the caster where it was for `image` seconds: a double that pops on
+ * any hit and does not shoot.
+ */
+export interface SwitchAbility extends AbilityCommon {
+  kind: "switch";
+  maxRange: number;
+  image: number;
+}
+
+/**
+ * A stance of `duration`, walked at `moveMultiplier`, that no enemy sees: the next direct hit "pops" the caster instead
+ * of landing (no damage, no status, no shove). With a double out, the caster was the double: it stands where the double
+ * stood, and the double is spent. With none, it steps `step` meters toward its aim under a veil (`veil`: as a
+ * VeilAbility hides). Ground strikes, burns, zones and slams are not turned, as with a counter.
+ * `cloud`: where the pop happens, enemies within `radius` are put under these statuses (not a hit).
+ */
+export interface FakeOutAbility extends AbilityCommon {
+  kind: "fakeOut";
+  duration: number;
+  moveMultiplier: number;
+  step: number;
+  veil: { duration: number; revealRange: number; moveMultiplier: number };
+  cloud?: { radius: number; status: readonly StatusSpec[] };
+}
+
+/**
+ * `count` of the caster on a ring of `radius` around a point up to `maxRange` away, for `duration`: the point is where
+ * the cursor was when the wind-up started; when it ends the caster is moved to the ring place nearest its cursor and
+ * the other places are filled with doubles (they pop on any hit and repeat the shots the `double` command repeats, at
+ * `damage` of their damage). A place inside something solid is skipped. While it lasts, a `switch` is ready again
+ * after `switchCooldown`.
+ */
+export interface MirrorsAbility extends AbilityCommon {
+  kind: "mirrors";
+  maxRange: number;
+  radius: number;
+  count: number;
+  duration: number;
+  damage: number;
+  switchCooldown: number;
+}
+
+/**
+ * Sinks into a puddle for `duration`: invulnerable (status `invulnerable`, on for that long), crawling at
+ * `moveMultiplier`, slipping past champions, and able to do nothing else. Then it rises: enemies within `radius` take
+ * `onRise` (a touch when it deals no damage). `companionRise`: if the caster's own companion is on the field within
+ * this many meters at that moment, the caster rises where the companion is instead of where it crawled to.
+ */
+export interface MeltAbility extends AbilityCommon {
+  kind: "melt";
+  duration: number;
+  moveMultiplier: number;
+  radius: number;
+  onRise: OnHit;
+  companionRise?: number;
+}
+
+/**
+ * Names the enemy champion nearest the aim point among those the caster's side sees within `range`, and raises an
+ * effigy of it `distance` meters in front of the caster: a solid body of `radius` with `hp` health that nothing moves,
+ * standing for `duration`. What the caster's side does to the effigy is done to the victim where it stands: `share`
+ * of the damage, every status, every shove and pull as the same displacement. The victim's side breaks the effigy by
+ * hitting it, and the victim feels nothing of that. It ends with its time or its health, and when the victim or the
+ * caster dies. With nobody to name it does not start (ADR 0033).
+ */
+export interface EffigyAbility extends AbilityCommon {
+  kind: "effigy";
+  range: number;
+  distance: number;
+  duration: number;
+  hp: number;
+  radius: number;
+  share: number;
+}
+
+/**
+ * A crease across the aim through a point up to `maxRange` away, `halfLength` to each side of it. `delay` seconds after
+ * it is drawn (the far side shaded, an arrow across the line), the floor beyond it folds over: every enemy champion on
+ * the ground within `depth` meters beyond the line (the side away from where the caster stood) takes `onHit` and is
+ * put at its mirror image across the line. A mirror place inside something solid: the nearest free place, and on top
+ * what a shove into it would end in: a slam for something hard (rules.slam), a bump for wood (rules.bump, ADR 0029).
+ * Allies, companions and the orb are not moved; whoever leaps or floats is over it.
+ */
+export interface FoldOverAbility extends AbilityCommon {
+  kind: "foldOver";
+  maxRange: number;
+  halfLength: number;
+  depth: number;
+  delay: number;
+  onHit: OnHit;
+}
+
 /** Summons the champion's companion and sends it to the aim point. What it does there is in CompanionDef.command. */
 export interface CompanionCommandAbility extends AbilityCommon {
   kind: "companionCommand";
+}
+
+/**
+ * A stance with a mouth (Champion.mouth): for `duration` the caster holds its mouth open toward its facing,
+ * `halfAngleDeg` either side. An enemy shot that comes within `reach` meters of it from inside that arc is swallowed:
+ * no damage, and it is held in the mouth (the first one ends the stance; with `every`, every one for as long as it
+ * lasts). A direct blow that is not a shot, from inside the arc, is swallowed too: negated, and whoever dealt it gets
+ * `punish`. Ground strikes come from below and are not stopped, nor is anything from outside the arc; burns, zones and
+ * slams have no side. The caster cannot attack or cast meanwhile and walks at `moveMultiplier`. It cannot be started
+ * while the mouth is full.
+ */
+export interface MawAbility extends AbilityCommon {
+  kind: "maw";
+  duration: number;
+  moveMultiplier: number;
+  halfAngleDeg: number;
+  reach: number;
+  every?: boolean;
+  punish: readonly StatusSpec[];
+}
+
+/**
+ * Swallows every champion in a cone in front of the caster (`range`, `halfAngleDeg`), friend and foe, for up to `hold`
+ * seconds: they are inside it (ChampionUnit `inside` in the sim), out of the fight for everything. Meanwhile the
+ * caster's radius is `swell` times its own, no control stops it, it walks at `moveMultiplier` and cannot cast. Every
+ * `tickInterval` the enemies inside take `enemyTick` damage and the allies get `allyTick`. The same button again, or
+ * the time running out, lets them out: enemies take `release`, thrown along the aim; allies are set down beside the
+ * caster with `allyRelease`. `cough` damage taken while it is full, or its death, lets everyone out where it stands,
+ * with nothing more.
+ */
+export interface GulpAbility extends AbilityCommon {
+  kind: "gulp";
+  range: number;
+  halfAngleDeg: number;
+  hold: number;
+  swell: number;
+  moveMultiplier: number;
+  tickInterval: number;
+  enemyTick: number;
+  allyTick: readonly StatusSpec[];
+  release: OnHit;
+  allyRelease: readonly StatusSpec[];
+  cough: number;
+}
+
+/**
+ * What the basic attack's button is while its champion's mouth is full (MouthSpec.spit): what is held is spat out
+ * along the aim. A caught shot flies on as the spitter's own, with what it carried (several: a fan `spreadDeg`
+ * apart). A crate is thrown at `crateSpeed` m/s (a flying crate hurts who it hits: rules.obstacles). An allied
+ * champion is thrown `ally.distance` meters in `ally.duration` seconds, lands on its feet and gets `ally.status`. The
+ * champion's own companion flies as `companion` (the `ride` command says what it does where it lands).
+ */
+export interface SpitAbility extends AbilityCommon {
+  kind: "spit";
+  spreadDeg: number;
+  crateSpeed: number;
+  ally: { distance: number; duration: number; status: readonly StatusSpec[] };
+  companion: { speed: number; range: number; radius: number; visual: ProjectileVisual };
+}
+
+/**
+ * A mouth (Gulp): it holds one thing at a time, for up to `hold` seconds (an allied champion: `allyHold`, and that
+ * ally gets out early with its own mobility key). What goes in: a shot caught by a MawAbility, and what a tongue
+ * (ProjectileAbility.tongue) brings: a crate, an allied champion, the champion's own companion. While it is full the
+ * basic attack's button is `spit`, and what would put a second thing in (a tongue, a maw) cannot be started. A thing
+ * whose time runs out is dropped in front of the champion: an ally steps out, a crate drops, a shot is gone, the
+ * companion rides its owner. What is in the mouth is shown to everyone.
+ */
+export interface MouthSpec {
+  hold: number;
+  allyHold: number;
+  spit: SpitAbility;
+}
+
+/**
+ * The caster flies along its aim at `speed` m/s, for `distance` meters in all at most, and no control stops it. It
+ * passes through units and bounces off what is solid (obstacles, the arena wall, a companion lying as cover; a crate
+ * is thrown aside at `cratePush`, a furrow flown over), up to `bounces` times: the next thing solid ends the flight.
+ * At each bounce the mirror direction may be turned toward the cursor by up to `steerDeg`. Every enemy it passes
+ * through takes `onHit`, `passLoss` less damage on each later pass through the same one. `landed`: statuses the
+ * caster puts on itself where the flight ends.
+ */
+export interface RicochetAbility extends AbilityCommon {
+  kind: "ricochet";
+  speed: number;
+  distance: number;
+  bounces: number;
+  steerDeg: number;
+  onHit: OnHit;
+  passLoss: number;
+  cratePush?: number;
+  landed?: readonly StatusSpec[];
+}
+
+/**
+ * A shot only allies catch. It flies like a projectile (anything solid stops it) and ignores enemies. The first
+ * allied champion it reaches gets a button back: of that ally's buttons in COOLDOWN_SLOTS that are on cooldown, the
+ * one it used last is ready again. Its caster's own fork on the field (the `fork` command) catches it too, and then
+ * the button given back is the caster's own (never this one). Whoever catches it, the shot ends there. Caught by
+ * someone with nothing to give back, this ability's cooldown is `emptyCooldown` instead of its own.
+ */
+export interface EncoreAbility extends AbilityCommon {
+  kind: "encore";
+  speed: number;
+  range: number;
+  radius: number;
+  emptyCooldown: number;
+  visual: ProjectileVisual;
+}
+
+/**
+ * A dome at the aim point (up to `maxRange` away) for `duration`. It blocks nothing and hurts nobody. Enemy
+ * projectiles inside it fly at `shotSpeed` of their speed (0.35: at 35%), and every `tickInterval` it puts `status`
+ * on the enemy champions inside (not a hit: nothing to counter, and it gives nobody away).
+ */
+export interface SlowDomeAbility extends AbilityCommon {
+  kind: "slowDome";
+  maxRange: number;
+  radius: number;
+  duration: number;
+  shotSpeed: number;
+  tickInterval: number;
+  status: readonly StatusSpec[];
+}
+
+/**
+ * An undo. The caster and every living allied champion within `radius` go back to where they stood `seconds` ago
+ * (the nearest free place, if that spot is taken now) and to the health they had then, if it was more than they have
+ * now, with their heal cap (rules.healCap) as it was; control and debuffs fall off them. The dead stay dead; energy
+ * and cooldowns are not given back. The sim keeps, for every champion of a team that has such an ability, a short
+ * history sampled every `sampleInterval` seconds (ChampionUnit.past).
+ */
+export interface RewindAbility extends AbilityCommon {
+  kind: "rewind";
+  radius: number;
+  seconds: number;
+  sampleInterval: number;
+}
+
+/**
+ * A grab and a throw. When the wind-up ends, the nearest enemy champion in the cone (`range`, `halfAngleDeg`) that can
+ * be moved is caught and held overhead for `hold` seconds: it can do nothing and goes where the caster goes (it cannot
+ * be shoved or pulled out of his hands), while the caster ignores control and walks at `moveMultiplier`. Then it is
+ * thrown along the caster's aim as it is at that moment: `onHit`, whose knockback is the throw (a slam into anything
+ * solid, like any shove). The sweep of the grab bats the orb and the crates in the cone as a blow of `onHit` does
+ * (the shove rule), catch or no catch. With nobody to catch, that is all it does: the cost is spent.
+ */
+export interface HeaveAbility extends AbilityCommon {
+  kind: "heave";
+  range: number;
+  halfAngleDeg: number;
+  hold: number;
+  moveMultiplier: number;
+  onHit: OnHit;
+  cratePush?: number;
 }
 
 export type Ability =
@@ -662,7 +1019,21 @@ export type Ability =
   | BuffAbility
   | FirewallAbility
   | FaultLineAbility
-  | CompanionCommandAbility;
+  | CompanionCommandAbility
+  | SwitchAbility
+  | FakeOutAbility
+  | MirrorsAbility
+  | MawAbility
+  | GulpAbility
+  | SpitAbility
+  | MeltAbility
+  | EffigyAbility
+  | RicochetAbility
+  | FoldOverAbility
+  | EncoreAbility
+  | SlowDomeAbility
+  | RewindAbility
+  | HeaveAbility;
 
 export type AbilityKind = Ability["kind"];
 
@@ -723,9 +1094,10 @@ export type CompanionCommand =
    * Runs to the point and curls up there as solid cover for `coverTime` (it blocks movement and enemy shots, and a body
    * thrown into it is a slam). `launch`: its owner can send it off while it lies there (RollAbility.launchCompanion): it
    * rolls `distance` meters straight at `speed` m/s, enemies it runs into take `onHit` thrown the way it rolls, and it
-   * lies again for the cover time it had left.
+   * lies again for the cover time it had left. `thrown`: it does not run to the point but is thrown there, over
+   * whatever stands in the way (as a mine is), and comes down beside what it cannot lie inside (Haul's Anchor).
    */
-  | { kind: "post"; maxRange: number; coverTime: number; launch?: { distance: number; speed: number; onHit: OnHit; cratePush?: number } }
+  | { kind: "post"; maxRange: number; coverTime: number; launch?: { distance: number; speed: number; onHit: OnHit; cratePush?: number }; thrown?: boolean }
   /**
    * A mine on legs. Thrown to the point (it flies there over anything, at the companion's commandSpeed), it lies still
    * for `armTime`: the warning, its reach drawn on the ground. Then it is armed for `fuse` seconds: it runs (at the
@@ -766,6 +1138,63 @@ export type CompanionCommand =
       linger: number;
       light: { base: number; max: number };
       feed: { light: number; heal: number };
+    }
+  /**
+   * A double of its owner: it runs to the point (at the companion's commandSpeed) and stands there for `duration`,
+   * turned to its owner's aim. To the other team it is drawn as the champion itself. Any damage pops it (whatever its
+   * health), and a popped double is not a kill: no energy for it and no wait before the next. **It repeats its owner**:
+   * every shot fired from one of the `repeats` slots, it fires too, from where it stands, at its owner's cursor, at the
+   * same moment, for `damage` of the shot's damage (statuses and shoves in full; of the shots of one press, only the
+   * first to reach a target shoves it). `spares`: units kept ready for the other doubles the kit makes (a `switch`'s
+   * still image, the copies of a `mirrors`).
+   */
+  | { kind: "double"; maxRange: number; duration: number; repeats: readonly AbilitySlot[]; damage: number; spares: number }
+  /**
+   * A rider. Goes to the allied champion nearest the point, among those within `maxRange` of its owner (the owner
+   * itself when there is none), and rides on it for `duration`, inside it as far as the field goes (it is not a
+   * target of its own): what would hurt its host hurts the rider in its place, until it is killed or its time is up.
+   * `bubble`: spat at an enemy champion by its owner (SpitAbility.companion), it closes on them as a status `bubble`
+   * for `bubble.duration`, with a shield of the health it had left, at most `bubble.maxShield`, and is spent (it
+   * leaves the field without the penalty of a death). Spat at an ally, it rides that ally for the time it had left.
+   */
+  | { kind: "ride"; maxRange: number; duration: number; bubble: { duration: number; maxShield: number } }
+  /**
+   * Flies to the point and draws a circle of `radius` on the floor under it: `closeTime` seconds to close (drawn
+   * filling: whoever walks out meanwhile is free), then it stands for `duration`. The first enemy champion that crosses
+   * its line on the ground after that, either way (walking, dashing, thrown; not leaping, flying or blinking over it),
+   * takes `onCross`, and the circle breaks: the companion leaves. It blocks nothing and hides nothing. Its owner's
+   * shot with `throughCompanion: stamp` that hits the companion lands on every enemy champion inside the circle.
+   */
+  | { kind: "circle"; maxRange: number; radius: number; closeTime: number; duration: number; onCross: OnHit }
+  /**
+   * Flies to the point and hangs there for `duration`, doing nothing by itself. While it hangs it is a wall for its
+   * owner's own buttons, and for nobody else: its owner's line (TetherSpec) sticks to it and the owner perches on it,
+   * and a leap from beside it is off a wall (LeapAbility.offWall).
+   */
+  | { kind: "hang"; maxRange: number; duration: number }
+  /**
+   * A gate pair. Flies to the point and hangs there for `duration`: a gate (a ring of `radius`) opens under it and a
+   * second where its owner stood when it was sent. The pair is a two-way portal for as long as it hangs (the rules of
+   * PortalDef, packages/sim/src/surfaces.ts): whatever is on the ground or flies as a shot and enters one ring comes
+   * out of the other with the same offset and velocity; what leaps or floats passes over. A ring is never laid inside
+   * something solid (the nearest free place). Killed or gone, both gates close. Commanded again while out, it flies
+   * to the new point and its own gate opens there; its owner's gate stays where it is.
+   */
+  | { kind: "gate"; maxRange: number; duration: number; radius: number }
+  /**
+   * A tuning fork. Thrown to the point (it flies there over anything, at the companion's commandSpeed) and stands
+   * there for `duration`. `aura`: every `interval` seconds it puts `status` on allied champions within `radius` (its
+   * owner included); each status lasts a little longer than the interval, so stepping out ends it soon after.
+   * `pulse`: rung by its owner's shot (CompanionInteraction `ring`), everyone of the other team within `radius` of it
+   * takes `onHit`, thrown away from it, at most once per `cooldown` seconds. Its reach is drawn on the ground while
+   * it stands: that, and the wind-up of the shot that rings it, are the pulse's warning.
+   */
+  | {
+      kind: "fork";
+      maxRange: number;
+      duration: number;
+      aura: { radius: number; interval: number; status: readonly StatusSpec[] };
+      pulse: { radius: number; onHit: OnHit; cooldown: number; cratePush?: number };
     };
 
 export interface CompanionDef {
@@ -791,6 +1220,11 @@ export interface CompanionDef {
    * sentry shoots every `interval` seconds, with `projectile` in place of its attack's.
    */
   charged?: { interval: number; projectile: ProjectileSpec };
+  /**
+   * It is no cover: an enemy shot that touches it hits it and flies on. Every other companion stops the shot that
+   * hits it (a summon is also a shield).
+   */
+  shotsPass?: boolean;
   color: string;
   vfx?: CompanionVfx;
 }
@@ -824,6 +1258,8 @@ export interface BotProfile {
   style: "ranged" | "melee";
   /** Distance to the enemy the bot tries to keep: approaches above max, retreats below min. */
   keepRange: { min: number; max: number };
+  /** A bot presses its rewind (RewindAbility) when it would give its side back at least this much health in all. */
+  rewindWorth?: number;
 }
 
 export interface Champion {
@@ -843,6 +1279,8 @@ export interface Champion {
   companion?: CompanionDef;
   /** Quills this champion leaves stuck in its enemies, if its hits carry OnHit.barbs. */
   barbs?: BarbsSpec;
+  /** This champion's mouth, if its kit swallows things (MouthSpec). */
+  mouth?: MouthSpec;
   bot: BotProfile;
 }
 

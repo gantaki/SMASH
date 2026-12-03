@@ -7,6 +7,13 @@ import { gochu } from "./champions/gochu.ts";
 import { quill } from "./champions/quill.ts";
 import { tally } from "./champions/tally.ts";
 import { hush } from "./champions/hush.ts";
+import { feint } from "./champions/feint.ts";
+import { gulp } from "./champions/gulp.ts";
+import { wick } from "./champions/wick.ts";
+import { latch } from "./champions/latch.ts";
+import { fold } from "./champions/fold.ts";
+import { trill } from "./champions/trill.ts";
+import { haul } from "./champions/haul.ts";
 import type { Ability, Champion } from "./types.ts";
 
 export * from "./types.ts";
@@ -17,11 +24,13 @@ export { HEALTH_BLOCK, OBSTACLE_IMPACT, arena, healthBlocks, rules, defaultTunin
 export { botDifficulty, BOT_DIFFICULTIES, training } from "./bots.ts";
 export { lab, surfaces } from "./lab.ts";
 export { arenas, ARENA_IDS, isArenaId, type ArenaId } from "./arenas.ts";
-export { wisp, hound, boulder, moon, kimchiJar, owl, hoglet, ticker, lanternMoth } from "./companions.ts";
-export { pyra, grakk, cairn, lune, gochu, quill, tally, hush, dummy };
+export { wisp, hound, boulder, moon, kimchiJar, owl, hoglet, ticker, lanternMoth, double, tadpole, kite, crane, tuningFork, anchor } from "./companions.ts";
+export { snuffer } from "./companions.ts";
+export { pyra, grakk, cairn, lune, gochu, quill, tally, hush, feint, gulp, latch, fold, trill, haul, dummy };
+export { wick };
 
 /** Register a new champion here; everything else (sim, bots, UI) picks it up from this map. */
-export const champions = { pyra, grakk, cairn, lune, gochu, quill, tally, hush, dummy } satisfies Record<string, Champion>;
+export const champions = { pyra, grakk, cairn, lune, gochu, quill, tally, hush, feint, gulp, wick, latch, fold, trill, haul, dummy } satisfies Record<string, Champion>;
 
 export type ChampionId = keyof typeof champions;
 
@@ -50,6 +59,8 @@ for (const c of championList) {
       exIndex.set(a.ex.id, a);
     }
   }
+  // What the basic attack's button is while a mouth is full (MouthSpec.spit) is an ability with an id of its own.
+  if (c.mouth) abilityIndex.set(c.mouth.spit.id, c.mouth.spit);
 }
 
 /** Looks an ability up by its id ("pyra.fireBolt"; an EX version has its own: "pyra.blink.ex"). Presentation uses it to resolve events to data. */

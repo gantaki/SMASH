@@ -22,6 +22,7 @@ import {
   type ShardKind,
   type StatusId,
   type StatusSpec,
+  type TetherSpec,
   type Tuning,
   type ZoneSpec,
 } from "@smash/content";
@@ -89,18 +90,27 @@ export interface ChargeHold {
   released: boolean;
 }
 
-/** Knockback or pull in progress. */
+/**
+ * Knockback or pull in progress. `carry`: held overhead by a champion (HeaveAbility): it does not move by itself, its
+ * carrier sets it where he is every tick (`through`: the carrier, so the two do not push each other apart), and
+ * nothing shoves or pulls it out of his hands.
+ */
 export interface Forced {
   vx: number;
   vz: number;
   time: number;
-  kind: "knock" | "pull";
+  kind: "knock" | "pull" | "carry";
   /** Champion credited if the knockback ends in a slam; -1 = nobody. */
   source: number;
   slamStun: number;
   slamDamage: number;
   /** A throw over a body (OnHit.knockback.over): the unit it is thrown over, which neither stops it nor is pushed by it. */
   through?: number;
+  /**
+   * A pull that slams into its puller's companion (OnHit.pull.slamsIntoCompanion): that companion's unit id. Dragged
+   * into it while it lies as cover, the body is slammed there.
+   */
+  anchor?: number;
 }
 
 /** One status effect on a unit (see packages/content/src/statuses.ts and status.ts). */
@@ -117,6 +127,11 @@ export interface StatusState {
   slot: AbilitySlot | null;
   /** Seconds to the next tick, for a status that acts on a clock (burn, regen). */
   tick: number;
+  /** A doom that throws its bearer when it goes off (StatusSpec.throws), and how many times it has been fed (OnHit.feedsDoom). */
+  throws?: { distance: number; duration: number };
+  fed?: number;
+  /** A jinx: what the ability it fizzles costs its bearer (StatusSpec.fizzle). */
+  fizzle?: { cooldown: number; silence: number };
 }
 
 /** Statuses a unit is under, by id; one of each at most. Read and change them only through status.ts. */
@@ -146,6 +161,36 @@ interface UnitBase {
   revealUntil: number;
   /** Inside a portal ring: it has to step out before a portal takes it again (surfaces.ts). */
   inPortal: boolean;
+  /**
+   * Inside another unit, whose id this is (-1: on the field as ever): a champion swallowed by a mouth (Champion.mouth:
+   * an ally held by a tongue, anybody in a Big Gulp), or a companion riding on its host (the `ride` command). It is
+   * off the field and tied to that unit: carried with it, not hit, not targeted, not standing on anything, doing
+   * nothing of its own, until it is let out (mouth.ts, companions.ts). `onField` is the question the systems ask.
+   */
+  inside: number;
+}
+
+/** On the field: alive (a companion: summoned) and not inside another unit (UnitBase.inside). */
+export const onField = (u: { dead: boolean; inside: number }): boolean => !u.dead && u.inside < 0;
+
+/**
+ * What a mouth holds (MouthSpec): shots caught by an open maw (plain copies, off the field); a crate (its obstacle,
+ * not `alive` meanwhile); an allied champion (`inside` the holder); the holder's own companion (off the field: the
+ * health it had and the seconds it had left to ride); or everybody a Big Gulp took (GulpAbility: `slot` it came from,
+ * the champions inside, the seconds to the next tick and the damage the holder has taken since).
+ */
+export type MouthContent =
+  | { kind: "shots"; shots: Projectile[] }
+  | { kind: "crate"; obstacle: number }
+  | { kind: "ally"; unit: number }
+  | { kind: "companion"; hp: number; left: number }
+  | { kind: "gulp"; slot: AbilitySlot; units: number[]; tick: number; hurt: number };
+
+/** A full mouth: what is in it, and the seconds before it is let go by itself (of `total`). */
+export interface Mouth {
+  content: MouthContent;
+  time: number;
+  total: number;
 }
 
 export interface CastState {
@@ -204,8 +249,11 @@ export interface ChampionUnit extends UnitBase {
   /** Seconds before the champion can cancel a wind-up again. */
   cancelLock: number;
   channel: { slot: AbilitySlot; time: number; tick: number } | null;
-  /** In the air: a leap ability, or (`pad`) thrown by a jump pad, which lands without a blow. */
-  leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number; pad?: boolean } | null;
+  /**
+   * In the air: a leap ability, or (`pad`) thrown by a jump pad, which lands without a blow. `second`: the second leap
+   * of a recast (LeapAbility.recast); `offWall`: a leap off a wall (LeapAbility.offWall).
+   */
+  leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number; pad?: boolean; second?: boolean; offWall?: boolean } | null;
   /** A charge along the ground in progress. `hit`: it has already caught someone; `orb`: it has shoved the orb (once a charge, and that is no catch). */
   dash: { slot: AbilitySlot; vx: number; vz: number; time: number; hit: boolean; orb?: boolean } | null;
   /** Agile ground dash that slips past champions and leaves a trail of hazard zones. */
@@ -225,6 +273,8 @@ export interface ChampionUnit extends UnitBase {
   retaliate: { pending: boolean; timer: number };
   /** A volley in progress (ProjectileAbility.burst): shots still to fire and the seconds until the next one. An action, not a status (ADR 0009). */
   burst: { slot: AbilitySlot; left: number; timer: number } | null;
+  /** Holding a catch overhead (HeaveAbility): the unit carried (its `forced` is a `carry`) and the seconds until it is thrown. */
+  heave: { slot: AbilitySlot; target: number; time: number } | null;
   /**
    * Rounds left in the drum of the basic attack (ProjectileAbility.magazine; 0 for a champion without one), and the
    * seconds since the last shot (the drum is topped up after the magazine's `idle`). Empty, the champion is under
@@ -234,10 +284,63 @@ export interface ChampionUnit extends UnitBase {
   ammoIdle: number;
   zoneTick: number;
   riftTick: number;
+  /**
+   * A fake-out stance (FakeOutAbility) and the seconds it has left: the next direct hit pops a double in the
+   * champion's place. An action, not a status: nothing over its head says so, to either side.
+   */
+  fakeOut: { slot: AbilitySlot; time: number } | null;
+  /** Seconds a hall of mirrors (MirrorsAbility) of this champion has left: meanwhile its `switch` comes back sooner. */
+  mirrors: number;
+  /** Where the cursor was when the last ability was started (the press): what fixes its place then reads (MirrorsAbility). */
+  castAt: Vec2;
   /** Round time of the last damage taken (training dummy regeneration). */
   lastHurtAt: number;
   /** Seconds since death (training respawn, death animation). */
   deadTime: number;
+  /** What its mouth holds (Champion.mouth), or null: empty, or a champion without one. Shown to everyone. */
+  mouth: Mouth | null;
+  /** Holding its mouth open (MawAbility): the slot it came from and the seconds left. An action, like a brace. */
+  maw: { slot: AbilitySlot; time: number } | null;
+  /** Melted into a puddle (MeltAbility): the seconds left before it rises. It crawls, slips past champions and can do nothing else. */
+  melt: { slot: AbilitySlot; time: number } | null;
+  /** What the champion is perched on (status `perch`), and the slot of the line that took it there (ProjectileAbility.tether); or null. */
+  perch: (PerchOn & { slot: AbilitySlot }) | null;
+  /**
+   * Being reeled in by its own line (TetherSpec): the slot of the line, what it will perch on when it arrives (null:
+   * it lands), and the spot the line pulls it to.
+   */
+  reel: { slot: AbilitySlot; on: PerchOn | null; x: number; z: number } | null;
+  /** A leap's second press is open (LeapAbility.recast): the slot, and the seconds left of its window. */
+  recast: { slot: AbilitySlot; time: number } | null;
+  /**
+   * A ricochet in flight (RicochetAbility): its direction, the meters it has left, the bounces made, the targets it
+   * has passed through (a unit id once for every pass; -1 the orb) and the ones it is inside right now.
+   */
+  ricochet: { slot: AbilitySlot; dx: number; dz: number; left: number; bounces: number; passed: number[]; inside: number[] } | null;
+  /**
+   * The cooldown buttons (COOLDOWN_SLOTS) in the order they were last used, the latest first: what an Encore gives
+   * back is the first of them still on cooldown (EncoreAbility).
+   */
+  recent: AbilitySlot[];
+  /**
+   * Where the champion stood and what it had a little while ago, the oldest first: kept only on a team with a rewind
+   * (RewindAbility), sampled every `sampleInterval` of it and no further back than its `seconds`.
+   */
+  past: PastSample[];
+}
+
+/** What a champion perches on: the arena wall, an obstacle or a unit (a companion), by id (-1 for the wall). */
+export interface PerchOn {
+  kind: "wall" | "obstacle" | "unit";
+  id: number;
+}
+
+/** One sample of a champion's history (ChampionUnit.past): its place (to the centimetre), its health and its heal cap. */
+export interface PastSample {
+  x: number;
+  z: number;
+  hp: number;
+  healCap: number;
 }
 
 /**
@@ -245,7 +348,10 @@ export interface ChampionUnit extends UnitBase {
  * the base version otherwise.
  */
 export function kitAbility(u: ChampionUnit, slot: AbilitySlot, ex = false): Ability | undefined {
-  const a = getChampion(u.champion).abilities[slot];
+  const c = getChampion(u.champion);
+  // A full mouth (not a Big Gulp, which cannot cast at all): the basic attack's button spits out what is held.
+  if (slot === "primary" && c.mouth && u.mouth && u.mouth.content.kind !== "gulp") return c.mouth.spit;
+  const a = c.abilities[slot];
   return ex && a?.ex ? a.ex : a;
 }
 
@@ -253,6 +359,12 @@ export function kitAbility(u: ChampionUnit, slot: AbilitySlot, ex = false): Abil
 export function magazineOf(champion: string): MagazineSpec | undefined {
   const a = getChampion(champion).abilities.primary;
   return a?.kind === "projectile" ? a.magazine : undefined;
+}
+
+/** The ability of a champion's kit that raises an effigy (EffigyAbility), if it has one. */
+export function effigyAbilityOf(champion: string): Extract<Ability, { kind: "effigy" }> | undefined {
+  for (const a of Object.values(getChampion(champion).abilities)) if (a?.kind === "effigy") return a;
+  return undefined;
 }
 
 /** The ability in play in a slot: the version that was started there last (ChampionUnit.ex). */
@@ -265,8 +377,18 @@ export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefin
  * (`rollX`, `rollZ`, `travel`), the fuse still running.
  * `lantern`: a lantern hanging at (`tx`, `tz`), `modeTime` the seconds it has left there, `attackTimer` the seconds to
  * the next time its light is put on; blown on, it flies to the new point and the clock runs on.
+ * `double`: a double (the `double` command) standing where it is, turned to its owner's aim, `modeTime` the seconds it
+ * has left.
+ * `gate`: hanging at (`tx`, `tz`) over its gate (the `gate` command), `modeTime` the seconds it has left there.
+ * `stand`: a fork (the `fork` command) standing where it landed, `modeTime` the seconds it has left, `attackTimer` the
+ * seconds to the next time its hum is put on.
  */
-export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern";
+/** `ride`: a rider (the `ride` command) on its host, `inside` it; `modeTime` the seconds it has left there. On its way (`go`), `target` is the host. */
+/**
+ * `circle`: a circle drawn on the floor round (`tx`, `tz`) (the `circle` command), `modeTime` the seconds it has left:
+ * closing first, then standing; `ringed` the enemy champions inside it when it last looked.
+ */
+export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "circle" | "gate" | "stand";
 
 /**
  * A companion is on the field only while it carries out a command. `dead` means "not on the field": not summoned
@@ -314,7 +436,26 @@ export interface CompanionUnit extends UnitBase {
   sent: boolean;
   /** Curling up for a roll its owner charges by holding the command key (the roll command's `charge`): the hold so far. */
   chargeHold: ChargeHold | null;
+  /**
+   * A double (the `double` command): the share of their damage it lands with the shots it repeats after its owner.
+   * 0: it does not shoot (a `switch`'s still image; any other companion).
+   */
+  echo: number;
+  /** A circle (the `circle` command): the ids of the enemy champions that were inside it at the last tick. */
+  ringed: number[];
+  /** A fork (the `fork` command): the seconds before it can be rung again (its pulse's `cooldown`). */
+  ringLock: number;
 }
+
+/**
+ * The `def` of an effigy (EffigyAbility, ADR 0033): a unit of the companion kind that is not its owner's companion.
+ * A champion whose kit raises one owns such a unit beside its companion, off the field (`dead`) until it is raised.
+ * While it stands it is `cover` (solid, something to be slammed into), `modeTime` the seconds it has left and `target`
+ * the champion it stands for. Nothing moves it, and what a hit on it does depends on whose side struck (combat.ts).
+ */
+export const EFFIGY = "effigy";
+
+export const isEffigy = (u: Unit): boolean => u.kind === "companion" && u.def === EFFIGY;
 
 export type Unit = ChampionUnit | CompanionUnit;
 
@@ -373,6 +514,28 @@ export interface Projectile {
    */
   throughAlly: readonly StatusSpec[] | null;
   helped: number[];
+  /**
+   * The shots of one press, a champion's and the ones its doubles repeat (the `double` command), carry the same number,
+   * -1 otherwise: of them, only the first to reach a target shoves it; `shoved` lists the targets one of them has.
+   */
+  shove: number;
+  shoved: number[];
+  /** A tongue (ProjectileAbility.tongue): what it swallows on its way and at its tip (mouth.ts). */
+  tongue?: { allyRadius: number };
+  /**
+   * A rider spat out by its owner (SpitAbility.companion): the health it has and the seconds it has left to ride.
+   * Passing an allied champion, it settles on it; anything else that ends the shot spends it.
+   */
+  rider?: { hp: number; left: number };
+  /** The shot is a line that reels its owner in to what it sticks to (ProjectileAbility.tether), or null. */
+  tether: TetherSpec | null;
+  /** Seconds an allied champion's running cooldowns jump forward when the shot passes through it (ProjectileAbility.allyCooldown); 0: none. */
+  allyCooldown: number;
+  /**
+   * A shot only allies catch (EncoreAbility), or null: the slot it was thrown from (never given back, and the one
+   * whose cooldown is cut when there was nothing to give back) and that shorter cooldown.
+   */
+  encore: { slot: AbilitySlot; emptyCooldown: number } | null;
 }
 
 export interface GroundEffect {
@@ -463,6 +626,26 @@ export interface Deflector {
   time: number;
 }
 
+/**
+ * A dome that slows what flies through it (SlowDomeAbility): enemy projectiles inside fly at `shotSpeed` of their
+ * speed, and every `tickInterval` (`tick`: seconds to the next) it puts `status` on the enemy champions inside.
+ */
+export interface SlowDome {
+  id: number;
+  owner: number;
+  team: Team;
+  x: number;
+  z: number;
+  radius: number;
+  time: number;
+  duration: number;
+  shotSpeed: number;
+  tickInterval: number;
+  tick: number;
+  status: readonly StatusSpec[];
+  abilityId: string;
+}
+
 /** A stripe of fire (FirewallAbility): (x, z) its middle, (ux, uz) along it. */
 export interface Firewall {
   id: number;
@@ -501,6 +684,48 @@ export interface GravityWell {
   z: number;
   radius: number;
   time: number;
+  abilityId: string;
+  /** It gives back what it swallowed when it closes (GravityWellAbility.returns): the shots it holds, as they went in. */
+  returns: boolean;
+  kept: Projectile[];
+}
+
+/**
+ * A gate pair a champion's companion holds (the `gate` command): a two-way portal like a layout's own (PortalDef; the
+ * rules are surfaces.ts's). `a`: the ring under the companion; `b`: the ring where its owner stood when it was sent.
+ * `open`: the companion hangs over `a` and the pair takes what enters it; until then (the companion is on its way)
+ * the rings are only marked on the floor.
+ */
+export interface Gate {
+  id: number;
+  /** The champion whose companion holds it. */
+  owner: number;
+  team: Team;
+  a: Vec2;
+  b: Vec2;
+  radius: number;
+  open: boolean;
+}
+
+/**
+ * A crease waiting out its delay (FoldOverAbility): through (x, z), along the unit vector (ux, uz), its far side (the
+ * one that folds over) toward the unit vector (nx, nz).
+ */
+export interface FoldLine {
+  id: number;
+  owner: number;
+  team: Team;
+  x: number;
+  z: number;
+  ux: number;
+  uz: number;
+  nx: number;
+  nz: number;
+  halfLength: number;
+  depth: number;
+  delay: number;
+  t: number;
+  onHit: OnHit;
   abilityId: string;
 }
 
@@ -566,6 +791,17 @@ export interface BotState {
   lastX: number;
   lastZ: number;
   lost: number;
+  /**
+   * Facing an enemy with doubles out (the `double` command), a bot cannot tell which is real: the unit it takes for
+   * the enemy (-1: nothing picked), and the doubles it saw when it picked (it picks again when they change).
+   */
+  doublePick: number;
+  doubleKey: string;
+  /** The ring place a bot's hall of mirrors is aimed at while it winds up (MirrorsAbility). */
+  mirrorPlace: number;
+  /** Jinxed: the bot has noticed it, and whether it holds its abilities until the jinx is off (rolled once a jinx). */
+  jinxSeen: boolean;
+  jinxHold: boolean;
 }
 
 export interface MatchState {
@@ -594,6 +830,10 @@ export interface MatchState {
   wells: GravityWell[];
   firewalls: Firewall[];
   deflectors: Deflector[];
+  /** Gate pairs held by companions (the `gate` command), and creases waiting to fold over (FoldOverAbility). */
+  gates: Gate[];
+  folds: FoldLine[];
+  domes: SlowDome[];
   /** Bot scratch data, by player slot. */
   bots: BotState[];
   /** The match score, counted from every tick's events (stats.ts). */
@@ -623,6 +863,11 @@ export const newBotState = (): BotState => ({
   lastX: 0,
   lastZ: 0,
   lost: 0,
+  doublePick: -1,
+  doubleKey: "",
+  mirrorPlace: 0,
+  jinxSeen: false,
+  jinxHold: false,
 });
 
 const zeroCooldowns = (): Record<AbilitySlot, number> =>
@@ -656,6 +901,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     fireTick: 0,
     revealUntil: 0,
     inPortal: false,
+    inside: -1,
     energy: rules.energy.start,
     healCap: stats.hp,
     cooldowns: zeroCooldowns(),
@@ -677,12 +923,25 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     roll: null,
     retaliate: { pending: false, timer: 0 },
     burst: null,
+    heave: null,
     ammo: magazineOf(u.champion)?.rounds ?? 0,
     ammoIdle: 0,
     zoneTick: 0,
     riftTick: 0,
+    fakeOut: null,
+    mirrors: 0,
+    castAt: { x, z },
     lastHurtAt: -1e9,
     deadTime: 0,
+    mouth: null,
+    maw: null,
+    melt: null,
+    perch: null,
+    reel: null,
+    recast: null,
+    ricochet: null,
+    recent: [],
+    past: [],
   } satisfies Partial<ChampionUnit>);
 }
 
@@ -706,6 +965,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     fireTick: 0,
     revealUntil: 0,
     inPortal: false,
+    inside: -1,
     respawn: 0,
     mode: "go",
     modeTime: 0,
@@ -729,6 +989,9 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     pinned: false,
     sent: false,
     chargeHold: null,
+    echo: 0,
+    ringed: [],
+    ringLock: 0,
   } satisfies Partial<CompanionUnit>);
 }
 
@@ -796,6 +1059,19 @@ export function createMatch(config: MatchConfig): MatchState {
     resetCompanion(c, owner, true);
     owner.companion = c.id;
     units.push(c);
+    // A kit of doubles keeps units ready for the ones its other buttons make (the `double` command's `spares`).
+    for (let k = 0; def.command.kind === "double" && k < def.command.spares; k++) {
+      const spare = { id: nextId(), kind: "companion", team: owner.team, def: def.id, owner: owner.id } as CompanionUnit;
+      resetCompanion(spare, owner, true);
+      units.push(spare);
+    }
+  }
+  // A champion whose kit raises an effigy owns a unit for it too, off the field until it is raised (ADR 0033).
+  for (const owner of champs) {
+    if (!effigyAbilityOf(owner.champion)) continue;
+    const c = { id: nextId(), kind: "companion", team: owner.team, def: EFFIGY, owner: owner.id } as CompanionUnit;
+    resetCompanion(c, owner, true);
+    units.push(c);
   }
   // The lab stands only where it fits: on a narrower arena the range opens on the arena itself.
   const lab = config.mode === "training" && !!config.lab && labFits(arenas[config.arena ?? "classic"].shape ?? { kind: "circle", radius: arena.radius });
@@ -825,6 +1101,9 @@ export function createMatch(config: MatchConfig): MatchState {
     wells: [],
     firewalls: [],
     deflectors: [],
+    gates: [],
+    folds: [],
+    domes: [],
     bots: config.players.map(() => newBotState()),
     stats: createStats({ units }),
     training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab, freeCooldowns: false, freeEnergy: false },
@@ -875,6 +1154,9 @@ export function startRound(state: MatchState): void {
   state.wells = [];
   state.firewalls = [];
   state.deflectors = [];
+  state.gates = [];
+  state.folds = [];
+  state.domes = [];
   for (const o of state.obstacles) {
     o.alive = true;
     o.hp = o.maxHp;
@@ -920,12 +1202,16 @@ export const champions = (state: MatchState): ChampionUnit[] => state.units.filt
 export const championOfTeam = (state: MatchState, team: Team): ChampionUnit =>
   state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.team === team)!;
 
-/** Off the ground: in the arc of a leap, or floating. Rifts and sliding crates pass under such a champion. */
-export const offGround = (u: Unit): boolean => u.kind === "champion" && (!!u.leap || (u.status.hover?.time ?? 0) > 0);
+/**
+ * Off the ground: in the arc of a leap, floating, or up on a perch; or inside another unit (UnitBase.inside), which
+ * stands on nothing. Rifts and sliding crates pass under such a unit, and it takes no shard.
+ */
+export const offGround = (u: Unit): boolean =>
+  u.inside >= 0 || (u.kind === "champion" && (!!u.leap || (u.status.hover?.time ?? 0) > 0 || (u.status.perch?.time ?? 0) > 0));
 
 /** Units that ground hazards and rifts ignore right now: leaping/floating champions or flying companions. */
 export function isAirborne(state: MatchState, u: Unit): boolean {
-  if (u.kind === "champion") return offGround(u);
+  if (u.kind === "champion" || u.inside >= 0) return offGround(u);
   const owner = championById(state, u.owner);
   return !!owner && !!getChampion(owner.champion).companion?.flying;
 }
@@ -938,8 +1224,26 @@ export const companionOf = (state: MatchState, owner: ChampionUnit): CompanionUn
   return u && u.kind === "companion" ? u : undefined;
 };
 
-/** Living enemy champions and companions of `team`. */
-export const enemiesOf = (state: MatchState, team: Team): Unit[] => state.units.filter((u) => u.team !== team && !u.dead);
+/** A double of its owner's (the `double` companion command): the Double itself, a still image, a copy of a hall of mirrors. */
+export function isDouble(state: MatchState, u: Unit | undefined): boolean {
+  if (u?.kind !== "companion") return false;
+  const owner = championById(state, u.owner);
+  return !!owner && getChampion(owner.champion).companion?.command.kind === "double";
+}
+
+/** The champion's doubles that are on the field. */
+export const doublesOf = (state: MatchState, owner: ChampionUnit): CompanionUnit[] =>
+  state.units.filter((u): u is CompanionUnit => u.kind === "companion" && u.owner === owner.id && !u.dead && isDouble(state, u));
+
+/** A champion, or what passes for one: a double. What hunts champions by itself (a hound, a mine) is fooled by it. */
+export const seemsChampion = (state: MatchState, u: Unit): boolean => u.kind === "champion" || isDouble(state, u);
+
+/** The unit a champion's effigy is (on the field or not), if its kit raises one. */
+export const effigyOf = (state: MatchState, owner: ChampionUnit): CompanionUnit | undefined =>
+  state.units.find((u): u is CompanionUnit => u.kind === "companion" && u.def === EFFIGY && u.owner === owner.id);
+
+/** Living enemy champions and companions of `team` that are on the field (not inside another unit). */
+export const enemiesOf = (state: MatchState, team: Team): Unit[] => state.units.filter((u) => u.team !== team && onField(u));
 
 /** The champion that gets credit for what a unit does (a companion's owner, or the champion itself). */
 export const creditOf = (state: MatchState, u: Unit | undefined): ChampionUnit | undefined =>

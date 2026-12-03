@@ -36,6 +36,17 @@ async function dismissTitle(page) {
   await expect(page.locator(".loading")).toHaveCount(0);
 }
 
+/**
+ * Those of the champions that have a model file to fetch. A first draft is drawn as a placeholder built in code
+ * (render/Units.ts) and asks for no file, and a bot may be given any champion of the roster.
+ */
+async function withModel(page, ids) {
+  return page.evaluate(async (list) => {
+    const { characterModelStatus } = await import("/src/game/render/characters.ts");
+    return list.filter((id) => characterModelStatus(id) !== "unavailable");
+  }, ids);
+}
+
 async function waitForFight(page, previousId) {
   await page.waitForFunction((previous) => {
     const game = window.__smash;
@@ -164,7 +175,7 @@ test("co-op loads its roster first and assigns the guest its allied slot", async
     await host.goto("/", { waitUntil: "domcontentloaded" });
     await host.waitForFunction(() => window.__smash?.opts.mode === "demo");
     const demo = await host.evaluate(() => window.__smash.state.config.players.map((p) => p.champion));
-    await expect.poll(() => requested.slice().sort()).toEqual([...new Set(demo)].sort());
+    await expect.poll(() => requested.slice().sort()).toEqual((await withModel(host, [...new Set(demo)])).sort());
     release(demo[0]);
     await host.waitForFunction(() => {
       const game = window.__smash;
@@ -183,7 +194,8 @@ test("co-op loads its roster first and assigns the guest its allied slot", async
     for (const page of [host, guest]) await page.getByRole("button", { name: "Ready", exact: true }).click();
     await host.waitForFunction(() => window.__smash?.opts.mode === "online");
     const roster = await host.evaluate(() => window.__smash.state.config.players.map((p) => p.champion));
-    await expect.poll(() => roster.every((id) => requested.includes(id))).toBe(true);
+    const modelled = await withModel(host, roster);
+    await expect.poll(() => modelled.every((id) => requested.includes(id))).toBe(true);
     for (const id of roster) release(id);
     const pets = await host.evaluate(() => window.__smash.state.units.filter((u) => u.kind === "companion").map((u) => u.def));
     for (const id of [...pets, "grakk_axe"]) release(id);

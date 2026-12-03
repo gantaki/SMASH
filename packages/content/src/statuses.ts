@@ -21,6 +21,7 @@ export type StatusId =
   | "ground"
   | "sleep"
   | "fear"
+  | "lure"
   // debuffs: an enemy does it to you; only invulnerable keeps them off
   | "burn"
   | "revealed"
@@ -43,7 +44,18 @@ export type StatusId =
   | "hover"
   | "bristle"
   // ...and one that comes with a magazine (ProjectileAbility.magazine) instead of an ability kind
-  | "reload";
+  | "reload"
+  // control, again: a bubble closed on the unit (the `ride` command's `bubble`)
+  | "bubble"
+  // a debuff that is a trap for its bearer's own press: the next ability it starts is lost (Wick's Jinx)
+  | "jinx"
+  // ...and one that comes with a line (ProjectileAbility.tether)
+  | "perch"
+  // control added with Fold (a first draft)
+  | "frog"
+  // cooldowns: a buff that runs them faster, a debuff that runs them slower
+  | "tempo"
+  | "lento";
 
 /**
  * - control: crowd control. Ignored by an unstoppable unit (status `unstoppable`, a brace, an unstoppable channel).
@@ -72,8 +84,10 @@ export type StatusStacking = "longest" | "strongest" | "most" | "replace";
  * - damageTaken: what every hit takes off it (guard).
  * - damageDealt: what its own direct hits take off others (weaken). What already burns, burns as it did.
  * - displacement: how far a shove, a tug or a drag carries it (adrift), under rules.displacement.cap.
+ * - cooldownRate: how fast its cooldowns run down, every one of them (tempo, lento): "more" by 30% takes 1.3 s off a
+ *   cooldown every second, "less" by 50% half a second.
  */
-export type StatusStat = "moveSpeed" | "damageTaken" | "damageDealt" | "displacement";
+export type StatusStat = "moveSpeed" | "damageTaken" | "damageDealt" | "displacement" | "cooldownRate";
 
 /**
  * How much a status matters to whoever is looking at the unit. There is one slot for a status over a health bar
@@ -131,13 +145,19 @@ export interface StatusDef {
   periodic?: "damage" | "heal";
   /** Any damage the unit takes ends it (a sleep). The hit that put it on has already landed, and does not. */
   breaksOnDamage?: boolean;
+  /**
+   * It ends once the unit has taken `amount` damage since it was put on (a polymorph): `amount` is what is left of
+   * that. A touch that deals nothing does not count, and the hit that put it on has already landed. Needs `amount: "damage"`.
+   */
+  breaksAfterDamage?: boolean;
   /** What happens when its time runs out, and only then (not when it is cleansed): `amount` damage, credited to its source. */
   onExpire?: "damage";
   /**
    * The unit walks by itself while under it, at its own speed, whatever its player wants: away from the champion that
-   * put it on. Only for champions (a companion goes where its owner sends it).
+   * put it on, or toward it ("toward": to that champion's double, if one is out; it stops when it gets there).
+   * Only for champions (a companion goes where its owner sends it).
    */
-  walks?: "away";
+  walks?: "away" | "toward";
   /**
    * Where the model shows it, as motes in the status's colour: the fallback for a status that has no drawing of its
    * own on the model (flames, stars, a bubble: apps/client/src/game/render/Units.ts). A status that another can take
@@ -241,6 +261,42 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * cleanse, no immunity.
    */
   reload: { category: "stance", stacking: "replace", blocks: { basic: true }, mote: "body", label: "reload", color: "#c9a53c", rank: 3 },
+  /**
+   * The mirror of a fear (control; listed last so that rows added side by side merge): walks toward the champion that
+   * put it on (toward that champion's double, if one is out), and can do nothing else: no abilities, no basic attack,
+   * no aiming. Feint's Lure.
+   */
+  lure: { category: "control", stacking: "longest", blocks: { mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, walks: "toward", mote: "head", label: "lure", color: "#f76cff", rank: 4 },
+  /**
+   * A bubble closed on the unit (a rider spat at an enemy, the `ride` command's `bubble`): it can do nothing, as under
+   * a stun, and the bubble takes the next `amount` damage in its place. Beaten off, or its time up, the unit is free:
+   * a hold that hitting the victim ends early (packages/sim/src/combat.ts hurt). Not for companions.
+   */
+  bubble: { category: "control", stacking: "longest", amount: "absorb", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, mote: "body", label: "bubble", color: "#aeeaff", rank: 4 },
+  /**
+   * The next ability its bearer starts while it lasts (any button but the basic attack) does not happen: the button
+   * goes on the spec's `fizzle.cooldown` instead, the bearer is silenced for `fizzle.silence`, and the jinx is spent
+   * (packages/sim/src/abilities.ts tryCast). A wind-up already running is not touched; pressing nothing, it runs out
+   * and nothing happens. It blocks nothing by itself: the trap is the bearer's own press. Champions only.
+   */
+  jinx: { category: "debuff", stacking: "replace", blocks: {}, mote: "head", label: "jinx", color: "#9dff00", rank: 3 },
+  /**
+   * ProjectileAbility.tether: up on what its line stuck to. Off the ground: it cannot walk, no shove, pull or drag
+   * takes hold, and zones and ground strikes do not reach it; shots and melee blows do. From a perch on something that
+   * blocks sight it sees, and is seen from, both sides. The basic attack's button, a leap or the time running out
+   * brings it down (packages/sim/src/perch.ts).
+   */
+  perch: { category: "stance", stacking: "replace", blocks: { move: true }, mote: "feet", label: "perch", color: "#a98b5d", rank: 2 },
+  /**
+   * A polymorph (Fold's Paper Frog): no abilities and no basic attack; it still walks. It ends once its bearer has
+   * taken `amount` damage since it was put on, or when its time is up. Champions only.
+   */
+  frog: { category: "control", stacking: "replace", amount: "damage", blocks: { abilities: true, basic: true }, interrupts: true, breaksAfterDamage: true, mote: "body", label: "frog", color: "#3fae5a", rank: 3 },
+
+  /** Every cooldown of the champion runs `amount` (a fraction) faster. Champions only: a companion has no cooldowns. */
+  tempo: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { cooldownRate: "more" }, blocks: {}, mote: "head", label: "tempo", color: "#b06bff", rank: 1 },
+  /** Every cooldown of the champion runs `amount` (a fraction) slower. It holds nobody; a cleanse takes it off. */
+  lento: { category: "debuff", stacking: "strongest", amount: "fraction", modifies: { cooldownRate: "less" }, blocks: {}, mote: "body", label: "lento", color: "#5c7a99", rank: 2 },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */
@@ -253,9 +309,18 @@ export interface StatusSpec {
   duration: number;
   /**
    * See StatusDef.amount: a fraction for slow, haste, guard and weaken, per second for burn and regen, health for a
-   * shield, a count for a mark, meters for a blind (how far it still sees), damage for a doom.
+   * shield, a count for a mark, meters for a blind (how far it still sees), damage for a doom (what it deals) and for
+   * a frog (what breaks it).
    */
   amount?: number;
   /** Wears off linearly from `amount` to nothing over the duration (slow, haste, guard). */
   fading?: boolean;
+  /**
+   * A `doom` only: when it goes off (its time runs out, or it is snuffed: OnHit.snuffsDoom) its bearer is also thrown
+   * `distance` meters straight away from where the champion that put it on stands at that moment, a slam as any shove.
+   * Not if that champion is dead or cannot use abilities then (stunned, asleep, in fear, silenced): the damage only.
+   */
+  throws?: { distance: number; duration: number };
+  /** A `jinx` only: what the ability it fizzles costs its bearer: that button's cooldown, and a silence, in seconds. */
+  fizzle?: { cooldown: number; silence: number };
 }

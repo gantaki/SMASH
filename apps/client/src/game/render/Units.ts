@@ -2,9 +2,9 @@
 // Views read sim state and animate; they never write to it.
 
 import * as THREE from "three";
-import { getChampion, lanternMoth, moon, type Ability, type Champion } from "@smash/content";
+import { STATUSES, getChampion, lanternMoth, moon, snuffer, type Ability, type Champion } from "@smash/content";
 import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
-import { ALLY, FOE, G, TAU, basic, rand, rgb, type RGB } from "./gfx.ts";
+import { ALLY, FOE, G, TAU, basic, rand, rgb, share, type RGB } from "./gfx.ts";
 import { emitStatusMotes } from "./statusMotes.ts";
 import { abilityClip, characterModel, modelAnim, modelSwingAxis, type ModelAnim } from "./characters.ts";
 import { Animator } from "./animator.ts";
@@ -25,8 +25,26 @@ export interface Pose {
 const FLASH_TIME = 0.12;
 /** How high a floating champion hangs above the ground. */
 const HOVER_HEIGHT = 0.9;
+/** How high a perched champion sits (status `perch`): about the top of a wall. */
+const PERCH_HEIGHT = 1.5;
+/** A champion held overhead by another (a grab): how high it is lifted, how fast it comes up, how fast it turns. */
+const CARRY_HEIGHT = 2.5;
+const CARRY_RATE = 16;
+const CARRY_SPIN = 11;
 /** Size of the team ring under a champion. */
 const RING_SCALE = 1.08;
+/** How much bigger than its geometry a champion's model is drawn. */
+const BODY_SCALE = 1.22;
+/**
+ * A mouth (Champion.mouth): how far its jaw drops while it is open, how much its cheeks puff while it is full, and
+ * where what it holds is shown over its head (a small token in the thing's colour, its size).
+ */
+const JAW_OPEN = 0.7;
+const CHEEK_SIZE = 0.2;
+const CHEEK_PUFF = 1.9;
+const HELD_HEIGHT = 2.75;
+const HELD_SIZE = 0.2;
+const HELD_COLOR = { crate: 0xb5803c, ally: 0xffffff, companion: 0xaeeaff } as const;
 const SWING_TIME = 0.22;
 /** A roll tumbles the body about this height (the middle of it), and how fast: slower while it spins up, then with the ground. */
 const TUMBLE_HEIGHT = 0.95;
@@ -64,6 +82,10 @@ const CLIP_MAX = 1.3;
 export function slideCarriesOn(clip: string | undefined, fromWindup: boolean, animator: { current: string | null; full: boolean }): boolean {
   return !!clip && fromWindup && animator.current === clip && animator.full;
 }
+/** The Tadpole: how high it drifts, its own bubble, and the bubble closed round its host while it rides. */
+const TADPOLE_HEIGHT = 1.25;
+const TADPOLE_BUBBLE = 0.5;
+const TADPOLE_RIDE_BUBBLE = 1.5;
 /** Where a champion's head is, for what circles it (moonlight, status motes). */
 const HEAD_HEIGHT = 2.1;
 /** The same for a companion: one that walks, and one that flies (its body hangs at 1.8 m). */
@@ -75,6 +97,14 @@ const DUST_A = rgb("#cbb89a");
 const DUST_B = rgb("#5a4a35");
 const MARK_A = rgb("#f1ecff");
 const MARK_B = rgb("#8f73ff");
+/** A doom's candle over the head: where it stands, how tall it is when new and when burnt down, its flame and what a feed adds to it. */
+const CANDLE = { y: 2.72, tall: 0.5, stub: 0.1, flame: 0.09, fed: 0.035 };
+/** A candle of unit height standing on its base (scaled to what is left of it). */
+const CANDLE_GEO = share(new THREE.CylinderGeometry(0.085, 0.1, 1, 8).translate(0, 0.5, 0));
+/** How fast a champion sinks into a puddle and rises out of it (MeltAbility), and how flat and wide the puddle is. */
+const MELT_RATE = 16;
+const MELT_FLAT = 0.9;
+const MELT_SPREAD = 0.55;
 
 type Mats = THREE.MeshToonMaterial[];
 
@@ -111,6 +141,9 @@ interface Rig {
   rounds?: THREE.Mesh[];
   /** A winding key that turns while its owner is alive. */
   key?: THREE.Object3D;
+  /** A mouth (Champion.mouth): the jaw that drops while it is open, and the cheeks that puff while it is full. */
+  jaw?: THREE.Object3D;
+  cheeks?: THREE.Object3D[];
   /** An animated model: its skeleton root, clips and setup. The pivots above are then not driven. */
   anim?: { root: THREE.Object3D; clips: readonly THREE.AnimationClip[]; setup: ModelAnim };
 }
@@ -566,6 +599,442 @@ function buildHush(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, gem, legs, focus: new THREE.Vector3(0.08, -0.05, 0.44), swingAxis: "x" };
 }
 
+function buildFeint(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  // After her portrait (assets/art/portraits/feint.webp, the owner's pick): a harlequin in black and white, one leg and
+  // one arm of each, a chrome half mask over the right side of her face, short black hair with one white sweep, and a
+  // cape of magpie feathers standing out round her shoulders (the silhouette from above). Feather darts fanned in the
+  // throwing hand. Her doubles are drawn with this same model (GameView), so nothing on it may differ between two.
+  const white = M(0xe9eef5);
+  const ink = M(0x1b1b22);
+  const sheen = M(0x4a3470);
+  const skin = M(0xe6b89a);
+  const chrome = M(0xc9d2dc);
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const legs: THREE.Object3D[] = [];
+  for (const sx of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(sx * 0.13, 0.66, 0);
+    body.add(leg);
+    limb(leg, sx < 0 ? ink : white, V(0, 0, 0), V(0, -0.6, 0.02), 0.08, 0.05);
+    add(G.box, sx < 0 ? white : ink, 0, -0.63, 0.07, [0.1, 0.06, 0.2], leg);
+    legs.push(leg);
+  }
+  // The motley: a white bodice with a black half and two diamonds down the front.
+  add(G.sphere, white, 0, 1.08, 0, [0.25, 0.38, 0.19]);
+  add(G.sphere, ink, -0.09, 1.08, -0.01, [0.18, 0.37, 0.19]);
+  for (const y of [0.92, 1.16]) add(G.box, ink, 0.1, y, 0.17, [0.1, 0.1, 0.03]).rotation.z = Math.PI / 4;
+  // The feather cape: a ring of feathers lying out from the shoulders, longest down the back, open at the front.
+  for (let i = 0; i < 11; i++) {
+    const a = Math.PI * (0.32 + (i / 10) * 1.36);
+    const back = 1 - Math.abs(i - 5) / 5;
+    const feather = add(G.sphere, [ink, white, sheen][i % 3]!, Math.sin(a) * 0.34, 1.38 - back * 0.1, Math.cos(a) * 0.34, [0.09, 0.03, 0.2 + back * 0.16]);
+    feather.rotation.set(0.5, a, 0, "YXZ");
+  }
+  // A high collar standing behind the neck, and the clasp of the cape.
+  add(G.box, white, 0, 1.52, -0.14, [0.44, 0.22, 0.04]).rotation.x = -0.3;
+  add(G.sphere, chrome, 0, 1.4, 0.2, [0.05, 0.05, 0.03]);
+  // The head: black hair, a white sweep over the masked side, the chrome half mask, a black diamond over the other eye.
+  add(G.sphere, skin, 0, 1.7, 0.03, [0.19, 0.22, 0.19]);
+  add(G.sphere, ink, -0.03, 1.78, -0.04, [0.22, 0.2, 0.22]);
+  add(G.sphere, white, 0.1, 1.83, 0.02, [0.14, 0.15, 0.19]);
+  add(G.sphere, chrome, 0.08, 1.69, 0.13, [0.1, 0.15, 0.09]);
+  add(G.box, ink, -0.08, 1.72, 0.2, [0.06, 0.06, 0.02]).rotation.z = Math.PI / 4;
+  // The left arm at her side, a hand mirror in it.
+  limb(body, ink, V(-0.3, 1.36, 0.02), V(-0.36, 1.02, 0.2), 0.055, 0.04);
+  add(new THREE.CylinderGeometry(0.09, 0.09, 0.02, 12), chrome, -0.36, 1.08, 0.3).rotation.x = Math.PI / 2;
+  // The throwing arm, three feather darts fanned in its hand.
+  const arm = new THREE.Group();
+  arm.position.set(0.3, 1.36, 0.02);
+  body.add(arm);
+  limb(arm, white, V(0, 0, 0), V(0.06, -0.12, 0.34), 0.055, 0.04);
+  for (const [dx, mat] of [[-0.08, ink], [0, white], [0.08, ink]] as const) limb(arm, mat, V(0.06, -0.12, 0.34), V(0.06 + dx * 2.2, -0.04, 0.84), 0.035, 0.006);
+  return { arm, legs, focus: new THREE.Vector3(0.06, -0.06, 0.6), swingAxis: "x" };
+}
+
+function buildGulp(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  // After his portrait (assets/art/portraits/gulp.webp, the owner's pick): a squat toad, wider than he is tall, cobalt
+  // with black blotches over a cream belly and throat, two heavy-lidded eyes on top of a head that is mostly mouth, a
+  // studded nickel collar. The jaw drops when the mouth opens and the cheeks puff when it is full: what he holds is
+  // the kit, so it has to show.
+  const skin = M(0x3f6fe8);
+  const dark = M(0x1a2a66);
+  const blotch = M(0x141a33);
+  const belly = M(0xf0e2c0);
+  const tongue = M(0x7d9bff);
+  const nickel = M(0x9a9da3);
+  const legs: THREE.Object3D[] = [];
+  for (const sx of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(sx * 0.44, 0.3, -0.12);
+    body.add(leg);
+    add(G.sphere, skin, 0, -0.06, 0, [0.22, 0.2, 0.3], leg);
+    add(G.sphere, dark, sx * 0.04, -0.24, 0.2, [0.16, 0.06, 0.24], leg);
+    add(G.sphere, blotch, sx * 0.06, 0.1, -0.06, [0.1, 0.05, 0.12], leg);
+    legs.push(leg);
+    // The front feet, planted.
+    add(G.sphere, skin, sx * 0.3, 0.12, 0.42, [0.13, 0.1, 0.18]);
+  }
+  add(G.sphere, skin, 0, 0.62, -0.05, [0.62, 0.5, 0.6]);
+  add(G.sphere, belly, 0, 0.52, 0.14, [0.5, 0.4, 0.5]);
+  // The collar: a nickel band round him under the jaw, a ring hanging at its front.
+  add(new THREE.TorusGeometry(0.57, 0.06, 6, 22), nickel, 0, 0.86, 0).rotation.x = Math.PI / 2;
+  add(new THREE.TorusGeometry(0.08, 0.025, 6, 12), nickel, 0, 0.78, 0.6);
+  // The upper half of the head stays; the jaw under it is hinged at the back.
+  add(G.sphere, skin, 0, 1.12, 0.12, [0.54, 0.24, 0.5]);
+  // Black blotches over his back and head: what the camera sees of him.
+  for (const [x, y, z, r] of [[0.22, 1.3, -0.08, 0.1], [-0.26, 1.27, 0.0, 0.08], [0.0, 1.33, -0.22, 0.09], [0.34, 0.98, -0.34, 0.11], [-0.3, 1.0, -0.36, 0.12], [0.02, 0.98, -0.52, 0.1], [-0.46, 0.78, -0.16, 0.08], [0.48, 0.76, -0.1, 0.08]] as const) {
+    add(G.sphere, blotch, x, y, z, [r, r * 0.45, r]);
+  }
+  for (const sx of [-1, 1]) {
+    add(G.sphere, skin, sx * 0.27, 1.36, 0.12, [0.16, 0.16, 0.16]);
+    add(G.sphere, M(0xf2e3b0), sx * 0.28, 1.39, 0.23, [0.09, 0.07, 0.06]);
+    add(G.sphere, M(0x16181f), sx * 0.28, 1.39, 0.28, [0.04, 0.05, 0.03]);
+    add(G.sphere, dark, sx * 0.3, 0.86, -0.38, [0.12, 0.1, 0.12]);
+  }
+  const jaw = new THREE.Group();
+  jaw.position.set(0, 1.02, -0.24);
+  body.add(jaw);
+  add(G.sphere, belly, 0, -0.07, 0.38, [0.52, 0.15, 0.48], jaw);
+  add(G.sphere, tongue, 0, 0, 0.4, [0.42, 0.05, 0.38], jaw);
+  const cheeks = [-1, 1].map((sx) => add(G.sphere, belly, sx * 0.48, 0.98, 0.22, [CHEEK_SIZE, CHEEK_SIZE, CHEEK_SIZE]));
+  // What swings on a spit: the throat sac under the jaw.
+  const arm = new THREE.Group();
+  arm.position.set(0, 0.86, 0.3);
+  body.add(arm);
+  add(G.sphere, belly, 0, 0, 0.12, [0.26, 0.16, 0.2], arm);
+  return { arm, legs, jaw, cheeks, focus: new THREE.Vector3(0, 0.2, 0.42), swingAxis: "x" };
+}
+
+function buildWick(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  // After her portrait (assets/art/portraits/wick.webp, the owner's pick): not a woman in a hat but a hunched heap of
+  // melted ivory candles, drips running down her, under a tall crooked oxblood witch's hat and a ragged shawl. Stubs
+  // of candles burn on her shoulders and round the hat's brim; two flames for eyes. From above the hat, its ring of
+  // flames and the pale mound under it are the silhouette.
+  const wax = M(0xf3e3b3);
+  const drip = M(0xe2cf98);
+  const wine = M(0x7a1f33);
+  const dusk = M(0x561424);
+  const tin = M(0x54525a);
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const flame = (x: number, y: number, z: number, s = 0.05, parent?: THREE.Object3D) => add(G.sphere, basic(0xfff3c4), x, y, z, [s, s * 1.7, s], parent);
+  // The heap: a wide skirt of pooled wax, a lumpy mound over it, a hunched back.
+  add(new THREE.CylinderGeometry(0.34, 0.6, 0.5, 12), wax, 0, 0.25, 0);
+  add(G.sphere, wax, 0, 0.74, -0.02, [0.46, 0.48, 0.42]);
+  add(G.sphere, wax, 0, 1.2, -0.06, [0.4, 0.34, 0.36]);
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * TAU + 0.3;
+    add(G.sphere, drip, Math.sin(a) * (0.42 + (i % 2) * 0.1), 0.36 + (i % 3) * 0.2, Math.cos(a) * (0.4 + (i % 2) * 0.1), [0.07, 0.16 + (i % 3) * 0.05, 0.07]);
+  }
+  // The shawl over the shoulders and the belt with the snuffer's bell.
+  add(G.sphere, wine, 0, 1.28, -0.04, [0.47, 0.2, 0.42]);
+  add(new THREE.TorusGeometry(0.44, 0.04, 6, 16), tin, 0, 0.9, 0).rotation.x = Math.PI / 2;
+  add(G.cone, tin, 0.2, 0.74, 0.4, [0.08, 0.14, 0.08]);
+  // Candle stubs on the shoulders, each with its flame.
+  for (const [x, y, z, h] of [[-0.36, 1.42, 0.02, 0.2], [0.38, 1.4, -0.06, 0.16], [-0.22, 1.44, -0.3, 0.14], [0.2, 1.42, -0.32, 0.18]] as const) {
+    add(new THREE.CylinderGeometry(0.055, 0.07, h, 8), wax, x, y + h / 2, z);
+    flame(x, y + h + 0.07, z);
+  }
+  // The face: a half-melted mask, two hollow eyes with a flame in each, a crooked grin.
+  add(G.sphere, wax, 0, 1.6, 0.08, [0.22, 0.24, 0.21]);
+  for (const sx of [-1, 1]) {
+    add(G.sphere, M(0x2a1418), sx * 0.08, 1.64, 0.25, [0.05, 0.06, 0.03]);
+    flame(sx * 0.08, 1.64, 0.28, 0.022);
+    add(G.sphere, drip, sx * 0.14, 1.46, 0.2, [0.04, 0.1, 0.04]);
+  }
+  add(G.box, M(0x2a1418), 0, 1.52, 0.27, [0.16, 0.025, 0.02]).rotation.z = 0.15;
+  // The hat: a wide ragged brim, a tall crown bent over to one side, a studded band, candles round the brim.
+  add(new THREE.CylinderGeometry(0.6, 0.64, 0.05, 9), wine, 0, 1.82, 0);
+  add(new THREE.CylinderGeometry(0.2, 0.3, 0.3, 10), dusk, 0, 1.98, -0.02);
+  add(new THREE.TorusGeometry(0.29, 0.035, 6, 14), tin, 0, 1.88, -0.02).rotation.x = Math.PI / 2;
+  limb(body, dusk, V(0, 2.1, -0.02), V(0.14, 2.46, -0.12), 0.2, 0.1);
+  limb(body, wine, V(0.14, 2.46, -0.12), V(0.42, 2.6, -0.34), 0.1, 0.02);
+  for (const a of [0.9, 2.2, 3.6, 5.1]) {
+    const x = Math.sin(a) * 0.46;
+    const z = Math.cos(a) * 0.46;
+    add(new THREE.CylinderGeometry(0.045, 0.055, 0.12, 8), wax, x, 1.9, z);
+    flame(x, 2.02, z, 0.04);
+  }
+  // The flame that breathes and sheds motes (the gem): the tallest candle, at the front of the brim.
+  add(new THREE.CylinderGeometry(0.05, 0.065, 0.18, 8), wax, -0.12, 1.94, 0.44);
+  const gem = new THREE.Mesh(G.sphere, basic(0xffe9a8));
+  gem.scale.setScalar(0.1);
+  gem.position.set(-0.12, 2.12, 0.44);
+  body.add(gem);
+  // The left hand dangles a little wax doll on a string; the right arm, long dripping fingers, pinches a flame out.
+  limb(body, wax, V(-0.4, 1.24, 0.06), V(-0.46, 0.96, 0.34), 0.07, 0.05);
+  limb(body, tin, V(-0.46, 0.96, 0.34), V(-0.46, 0.74, 0.36), 0.008, 0.008);
+  add(G.sphere, wax, -0.46, 0.66, 0.36, [0.06, 0.1, 0.05]);
+  add(G.sphere, wax, -0.46, 0.79, 0.36, [0.045, 0.045, 0.045]);
+  const arm = new THREE.Group();
+  arm.position.set(0.4, 1.26, 0.06);
+  body.add(arm);
+  limb(arm, wax, V(0, 0, 0), V(0.04, 0.02, 0.36), 0.07, 0.05);
+  for (const dx of [-0.04, 0.04]) limb(arm, drip, V(0.04, 0.02, 0.36), V(0.04 + dx, 0.12, 0.5), 0.025, 0.01);
+  flame(0.04, 0.2, 0.52, 0.04, arm);
+  return { arm, gem, focus: new THREE.Vector3(0.04, 0.2, 0.52), swingAxis: "x" };
+}
+
+function buildLatch(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  // After his portrait (assets/art/portraits/latch.webp, the owner's pick): not a spider but a wiry man dressed as one.
+  // A hood and mantle of tawny fur with soot-black bands, a bone mask with the eight eyes of a jumping spider (two of
+  // them huge), a black suit crossed with pale wrappings, silk rope wound round his waist and coiled at his hip,
+  // curved bone hooks on his forearms. From above the banded hood and mantle and the hooked arms are the silhouette.
+  const fur = M(0xc7a36a);
+  const soot = M(0x1f1a14);
+  const bone = M(0xf0e6d2);
+  const silk = M(0xe9dfc8);
+  const skin = M(0xd9a27e);
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const legs: THREE.Object3D[] = [];
+  for (const sx of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(sx * 0.14, 0.66, 0);
+    body.add(leg);
+    limb(leg, soot, V(0, 0, 0), V(0, -0.6, 0.03), 0.09, 0.06);
+    add(G.box, silk, 0, -0.44, 0.03, [0.15, 0.12, 0.15], leg);
+    add(G.box, soot, 0, -0.63, 0.08, [0.11, 0.06, 0.22], leg);
+    legs.push(leg);
+  }
+  // The suit, crossed with wrappings, and the rope wound round the waist with a coil at the hip.
+  add(G.sphere, soot, 0, 1.08, 0, [0.27, 0.4, 0.2]);
+  for (const s of [-1, 1]) add(G.box, silk, 0, 1.12, 0.17, [0.5, 0.045, 0.03]).rotation.z = s * 0.7;
+  for (const y of [0.74, 0.8]) add(new THREE.TorusGeometry(0.25, 0.03, 6, 16), silk, 0, y, 0).rotation.x = Math.PI / 2;
+  add(new THREE.TorusGeometry(0.13, 0.04, 6, 14), silk, -0.3, 0.72, 0.1).rotation.y = Math.PI / 2;
+  // The mantle: fur over both shoulders and down the back, banded.
+  for (const sx of [-1, 1]) {
+    add(G.sphere, fur, sx * 0.3, 1.4, -0.04, [0.24, 0.16, 0.26]);
+    add(G.sphere, soot, sx * 0.3, 1.4, -0.04, [0.25, 0.17, 0.045]);
+    add(G.sphere, soot, sx * 0.3, 1.4, -0.2, [0.19, 0.13, 0.04]);
+  }
+  add(G.sphere, fur, 0, 1.3, -0.2, [0.36, 0.26, 0.2]);
+  add(G.sphere, soot, 0, 1.3, -0.26, [0.3, 0.22, 0.04]);
+  // The hood, banded across the top, and the bone mask under its brow with the eyes of a jumping spider.
+  add(G.sphere, fur, 0, 1.76, -0.02, [0.27, 0.27, 0.27]);
+  for (const z of [-0.16, -0.02, 0.12]) {
+    const k = Math.sqrt(1 - ((z + 0.02) / 0.27) ** 2) * 0.285;
+    add(G.sphere, soot, 0, 1.76, z, [k, k, 0.035]);
+  }
+  add(G.sphere, skin, 0, 1.62, 0.12, [0.15, 0.13, 0.13]);
+  add(G.sphere, bone, 0, 1.74, 0.17, [0.17, 0.13, 0.12]);
+  for (const sx of [-1, 1]) {
+    add(G.sphere, soot, sx * 0.065, 1.75, 0.27, [0.05, 0.05, 0.03]);
+    add(G.sphere, soot, sx * 0.14, 1.78, 0.22, [0.022, 0.022, 0.02]);
+    add(G.sphere, soot, sx * 0.05, 1.83, 0.24, [0.016, 0.016, 0.014]);
+  }
+  // The left arm: wrapped to the elbow, hooks on the forearm, a hand on the coil.
+  limb(body, skin, V(-0.34, 1.34, 0.02), V(-0.4, 1.04, 0.16), 0.06, 0.05);
+  limb(body, silk, V(-0.4, 1.04, 0.16), V(-0.34, 0.8, 0.2), 0.055, 0.045);
+  limb(body, bone, V(-0.42, 0.98, 0.18), V(-0.58, 0.9, 0.3), 0.025, 0.004);
+  // The right arm (the one that swings): wrapped, two hooks curving forward off the forearm, their tips the gem.
+  const arm = new THREE.Group();
+  arm.position.set(0.34, 1.34, 0.02);
+  body.add(arm);
+  limb(arm, skin, V(0, 0, 0), V(0.04, -0.14, 0.2), 0.06, 0.05);
+  limb(arm, silk, V(0.04, -0.14, 0.2), V(0.06, -0.16, 0.46), 0.055, 0.045);
+  for (const dx of [-0.05, 0.07]) {
+    limb(arm, bone, V(0.06 + dx, -0.12, 0.34), V(0.06 + dx * 2, 0.0, 0.56), 0.03, 0.012);
+    limb(arm, bone, V(0.06 + dx * 2, 0.0, 0.56), V(0.06 + dx * 1.4, -0.1, 0.7), 0.012, 0.003);
+  }
+  const gem = new THREE.Mesh(G.sphere, basic(0xf0e6d2));
+  gem.scale.setScalar(0.04);
+  gem.position.set(0.1, -0.1, 0.7);
+  arm.add(gem);
+  return { arm, gem, legs, focus: new THREE.Vector3(0.1, -0.1, 0.7), swingAxis: "x" };
+}
+
+function buildFold(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  // After the portrait (assets/art/portraits/fold.webp, the owner's pick): a figure folded out of paper, all flat faces
+  // and sharp creases, with no person inside. A long neck and a head folded like a paper crane's, its beak forward and
+  // a crest curling back; a pleated robe in peach and cream with a charcoal sash and black lacquer clasps; sleeves
+  // that are folded wings. From above the pointed head, the wide angular sleeves and the pleats are the silhouette.
+  const paper = M(0xffb6a3);
+  const sheet = M(0xfff0e2);
+  const crease = M(0xd98474);
+  const ink = M(0x4a4550);
+  const lacquer = M(0x1d1a1c);
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  // The robe: six pleats to the floor, a hem, the sash and its long end down the front.
+  add(new THREE.CylinderGeometry(0.18, 0.58, 1.05, 6), paper, 0, 0.55, 0);
+  add(new THREE.CylinderGeometry(0.2, 0.6, 0.12, 6), sheet, 0, 0.1, 0);
+  add(new THREE.CylinderGeometry(0.24, 0.26, 0.14, 6), ink, 0, 1.04, 0);
+  add(G.box, ink, 0.06, 0.62, 0.3, [0.14, 0.8, 0.03]).rotation.x = -0.36;
+  // The bodice: a folded collar crossed over the chest, two clasps down it.
+  add(new THREE.CylinderGeometry(0.34, 0.16, 0.5, 4), sheet, 0, 1.32, 0).rotation.y = Math.PI / 4;
+  add(G.box, paper, -0.08, 1.34, 0.12, [0.3, 0.42, 0.05]).rotation.z = 0.5;
+  for (const y of [1.2, 1.38]) add(G.box, lacquer, 0.06, y, 0.2, [0.12, 0.05, 0.04]);
+  // The sleeves: folded wings standing out and back from the shoulders, a second fold under each.
+  for (const sx of [-1, 1]) {
+    const wing = add(new THREE.ConeGeometry(0.3, 0.74, 4), paper, sx * 0.46, 1.26, -0.08, [1, 1, 0.4]);
+    wing.rotation.set(0.2, 0, -sx * 2.1);
+    const under = add(new THREE.ConeGeometry(0.22, 0.56, 4), sheet, sx * 0.4, 1.04, -0.02, [1, 1, 0.4]);
+    under.rotation.set(0.1, 0, -sx * 2.5);
+  }
+  // The neck and the crane's head: a long folded beak forward and down, a crest folded back over it, an ink-dot eye.
+  limb(body, sheet, V(0, 1.5, 0), V(0, 1.86, 0.04), 0.07, 0.045);
+  const head = add(new THREE.ConeGeometry(0.13, 0.56, 4), sheet, 0, 1.92, 0.2, [1, 1, 0.7]);
+  head.rotation.x = Math.PI / 2 + 0.35;
+  add(new THREE.ConeGeometry(0.12, 0.3, 4), paper, 0, 2.04, 0.02, [0.8, 1, 1]).rotation.x = -0.5;
+  limb(body, paper, V(0, 2.1, -0.04), V(0, 2.34, -0.3), 0.07, 0.03);
+  limb(body, sheet, V(0, 2.34, -0.3), V(0, 2.26, -0.5), 0.045, 0.006);
+  for (const sx of [-1, 1]) add(G.sphere, lacquer, sx * 0.075, 1.97, 0.1, [0.02, 0.025, 0.02]);
+  // The off hand: long pointed fingers of folded paper, held up.
+  const off = new THREE.Group();
+  off.position.set(-0.42, 1.2, 0.14);
+  body.add(off);
+  add(G.box, sheet, 0, -0.1, 0.16, [0.07, 0.3, 0.07], off).rotation.x = -0.6;
+  for (const dx of [-0.05, 0, 0.05]) limb(off, sheet, V(dx, 0.02, 0.26), V(dx * 2, 0.2, 0.36), 0.018, 0.004);
+  const arm = new THREE.Group();
+  arm.position.set(0.42, 1.2, 0.12);
+  body.add(arm);
+  add(G.box, sheet, 0, -0.08, 0.2, [0.07, 0.07, 0.42], arm);
+  // The sheet in the hand: a square of paper on its corner, one fold across it.
+  const leaf = add(G.box, sheet, 0, -0.04, 0.5, [0.34, 0.34, 0.02], arm);
+  leaf.rotation.z = Math.PI / 4;
+  add(G.box, crease, 0, -0.04, 0.515, [0.46, 0.025, 0.012], arm);
+  return { arm, focus: new THREE.Vector3(0, -0.04, 0.52), swingAxis: "x" };
+}
+
+function buildTrill(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  // After the portrait (assets/art/portraits/trill.webp, the owner's pick): a cricket upright with a fiddle, glossy
+  // black, in a royal violet tailcoat over a cream cravat and waistcoat. From above the silhouette is the two very
+  // long antennae swept back, the coat's two tails down the back, the big bent hind legs out to the sides, and the
+  // fiddle held under the chin with the bow across it (the bow arm is the one that swings).
+  const chitin = M(0x221d2a);
+  const violet = M(0x7a3fd6);
+  const lining = M(0x54289c);
+  const cream = M(0xf2e6c8);
+  const wood = M(0xc98a6a);
+  const rose = M(0xe0a48c);
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  // Two thin walking legs, each a hip group so they can stride.
+  const legs: THREE.Object3D[] = [];
+  for (const sx of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(sx * 0.14, 0.62, 0.02);
+    body.add(leg);
+    limb(leg, violet, V(0, 0, 0), V(0, -0.3, 0.02), 0.07, 0.055);
+    limb(leg, chitin, V(0, -0.3, 0.02), V(0, -0.58, 0.04), 0.045, 0.035);
+    add(G.sphere, chitin, 0, -0.6, 0.09, [0.07, 0.04, 0.12], leg);
+    legs.push(leg);
+    // The jumping legs: a thick thigh up and back to a high knee, a thin shank down to the floor.
+    limb(body, chitin, V(sx * 0.22, 0.72, -0.08), V(sx * 0.52, 1.18, -0.3), 0.11, 0.06);
+    limb(body, chitin, V(sx * 0.52, 1.18, -0.3), V(sx * 0.58, 0.06, -0.16), 0.045, 0.03);
+  }
+  // The coat: buttoned over the waist, wide at the shoulders with a standing collar, two long tails down the back.
+  add(G.sphere, violet, 0, 0.88, -0.04, [0.3, 0.36, 0.3]);
+  add(G.sphere, violet, 0, 1.3, 0, [0.32, 0.25, 0.27]);
+  add(G.box, lining, 0, 1.5, -0.14, [0.46, 0.16, 0.04]).rotation.x = -0.35;
+  for (const sx of [-1, 1]) {
+    const tail = add(G.sphere, sx < 0 ? violet : lining, sx * 0.13, 0.84, -0.36, [0.16, 0.52, 0.05]);
+    tail.rotation.x = 0.3;
+    tail.rotation.z = sx * 0.14;
+  }
+  // The waistcoat and the cravat: cream down the front, a rose-gold pin at the throat.
+  add(G.sphere, cream, 0, 1.0, 0.16, [0.17, 0.3, 0.14]);
+  add(G.sphere, cream, 0, 1.4, 0.2, [0.17, 0.13, 0.1]);
+  add(G.sphere, rose, 0, 1.46, 0.29, [0.035, 0.045, 0.03]);
+  // A narrow black head, two big pale eyes, and the antennae sweeping up and far back.
+  add(G.sphere, chitin, 0, 1.72, 0.05, [0.18, 0.2, 0.21]);
+  for (const sx of [-1, 1]) {
+    add(G.sphere, basic(0xf2e6c8), sx * 0.1, 1.76, 0.18, [0.07, 0.075, 0.05]);
+    add(G.sphere, chitin, sx * 0.09, 1.75, 0.225, [0.03, 0.04, 0.02]);
+    limb(body, chitin, V(sx * 0.07, 1.86, 0.1), V(sx * 0.32, 2.4, -0.08), 0.018, 0.013);
+    limb(body, chitin, V(sx * 0.32, 2.4, -0.08), V(sx * 0.56, 2.5, -0.78), 0.013, 0.005);
+  }
+  // The fiddle under the chin, on the left shoulder, its neck out along the left arm.
+  const fiddle = new THREE.Group();
+  fiddle.position.set(-0.2, 1.46, 0.26);
+  fiddle.rotation.set(-0.2, 0.5, 0.25);
+  body.add(fiddle);
+  add(G.sphere, wood, 0, 0, 0, [0.15, 0.05, 0.22], fiddle);
+  add(G.box, chitin, 0, 0.02, 0.32, [0.045, 0.035, 0.3], fiddle);
+  limb(body, violet, V(-0.3, 1.36, 0.02), V(-0.38, 1.35, 0.3), 0.06, 0.05);
+  limb(body, chitin, V(-0.38, 1.35, 0.3), V(-0.42, 1.34, 0.5), 0.04, 0.03);
+  // The bow arm (the swing arm): the bow lies across the fiddle, a bead of rosin light at its tip.
+  const arm = new THREE.Group();
+  arm.position.set(0.32, 1.38, 0.04);
+  body.add(arm);
+  limb(arm, violet, V(0, 0, 0), V(-0.05, 0.02, 0.2), 0.06, 0.05);
+  limb(arm, chitin, V(-0.05, 0.02, 0.2), V(-0.08, 0.04, 0.34), 0.04, 0.03);
+  limb(arm, rose, V(-0.62, 0.16, 0.18), V(0.12, 0.02, 0.44), 0.014, 0.014);
+  const gem = new THREE.Mesh(G.sphere, basic(0xf3e2a8));
+  gem.scale.setScalar(0.05);
+  gem.position.set(-0.62, 0.16, 0.18);
+  arm.add(gem);
+  return { arm, gem, legs, focus: new THREE.Vector3(-0.62, 0.16, 0.18), swingAxis: "x" };
+}
+
+function buildHaul(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  // After his portrait (assets/art/portraits/haul.webp, the owner's pick): a walrus upright, a great pear of slate
+  // blue-grey hide, a broad muzzle with a bristling white moustache and two very long tusks, under a tar-black
+  // sou'wester; an open oilskin coat, a coil of hemp rope across his chest, the barbed harpoon and a rusted anchor on
+  // a chain slung across his back, the gaff in his right flipper. From above the hat's brim, the tusks and moustache,
+  // the anchor and the long pole are the silhouette.
+  const hide = M(0x7f9bb0);
+  const belly = M(0xa9bfcc);
+  const ivory = M(0xf1ead6);
+  const tar = M(0x23252c);
+  const rust = M(0x8a5a3c);
+  const rope = M(0xb9a27a);
+  const wood = M(0x5a4634);
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  // Two short hind flippers he walks on, each a hip group so they can waddle.
+  const legs: THREE.Object3D[] = [];
+  for (const sx of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(sx * 0.24, 0.3, 0);
+    body.add(leg);
+    add(G.sphere, hide, 0, -0.2, 0.1, [0.2, 0.11, 0.32], leg);
+    legs.push(leg);
+  }
+  // The body and the belly, the open coat over the back and both sides, the shoulders rolling into a thick neck.
+  add(G.sphere, hide, 0, 0.86, 0.04, [0.6, 0.7, 0.56]);
+  add(G.sphere, belly, 0, 0.8, 0.18, [0.46, 0.56, 0.46]);
+  // (The coat hangs open and has slipped off his shoulders: from above the slate hide of his neck and shoulders shows.)
+  add(G.sphere, tar, 0, 0.74, -0.16, [0.66, 0.6, 0.5]);
+  for (const sx of [-1, 1]) add(G.sphere, tar, sx * 0.48, 0.74, 0.1, [0.2, 0.52, 0.34]);
+  add(G.sphere, hide, 0, 1.42, 0.02, [0.46, 0.34, 0.42]);
+  for (const sx of [-1, 1]) add(G.box, belly, sx * 0.3, 1.34, 0.3, [0.05, 0.3, 0.04]).rotation.z = sx * 0.3;
+  // The head: a muzzle, two small eyes under the brim, the moustache bristling out to both sides, the tusks.
+  add(G.sphere, hide, 0, 1.76, 0.08, [0.27, 0.25, 0.27]);
+  add(G.sphere, hide, 0, 1.68, 0.28, [0.23, 0.15, 0.14]);
+  for (const sx of [-1, 1]) {
+    add(G.sphere, tar, sx * 0.11, 1.83, 0.28, [0.03, 0.03, 0.025]);
+    add(G.sphere, ivory, sx * 0.17, 1.64, 0.32, [0.17, 0.09, 0.1]).rotation.z = -sx * 0.4;
+    limb(body, ivory, V(sx * 0.09, 1.62, 0.36), V(sx * 0.13, 1.08, 0.52), 0.06, 0.018);
+  }
+  // The sou'wester: a dome and a brim that dips at the back.
+  add(G.sphere, tar, 0, 1.96, 0.03, [0.27, 0.16, 0.27]);
+  add(new THREE.CylinderGeometry(0.33, 0.35, 0.04, 16), tar, 0, 1.9, -0.05).rotation.x = -0.14;
+  // The coil of line across the chest, the harpoon across his back with its barbs, the anchor on its chain.
+  add(new THREE.TorusGeometry(0.4, 0.055, 6, 18), rope, -0.06, 1.2, 0.04).rotation.set(1.2, 0, 0.6);
+  limb(body, wood, V(-0.56, 0.6, -0.5), V(0.44, 2.0, -0.5), 0.035, 0.03);
+  limb(body, rust, V(0.44, 2.0, -0.5), V(0.62, 2.26, -0.5), 0.075, 0.005);
+  for (const s of [-1, 1]) limb(body, rust, V(0.5, 2.09, -0.5), V(0.5 + s * 0.12 - 0.04, 2.0 - s * 0.03, -0.5), 0.02, 0.004);
+  limb(body, rust, V(0.3, 1.5, -0.54), V(0.36, 0.78, -0.6), 0.05, 0.05);
+  const fluke = add(new THREE.TorusGeometry(0.24, 0.045, 6, 12, Math.PI), rust, 0.36, 0.8, -0.6);
+  fluke.rotation.z = Math.PI;
+  add(new THREE.TorusGeometry(0.08, 0.025, 6, 10), rust, 0.29, 1.56, -0.54);
+  limb(body, hide, V(-0.56, 1.36, 0.05), V(-0.74, 0.86, 0.16), 0.13, 0.08);
+  // The right flipper and the gaff in it (the swing arm): a pole with an iron hook at its end.
+  const arm = new THREE.Group();
+  arm.position.set(0.6, 1.26, 0.08);
+  body.add(arm);
+  limb(arm, hide, V(0, 0, 0), V(0.06, -0.2, 0.34), 0.13, 0.09);
+  add(G.sphere, tar, 0.03, -0.1, 0.16, [0.15, 0.13, 0.08], arm);
+  limb(arm, wood, V(0.06, -0.2, 0.1), V(0.06, -0.2, 1.6), 0.04, 0.035);
+  const hook = add(new THREE.TorusGeometry(0.15, 0.03, 6, 10, Math.PI * 1.25), rust, 0.06, -0.05, 1.6, undefined, arm);
+  hook.rotation.y = Math.PI / 2;
+  return { arm, legs, focus: new THREE.Vector3(0.06, -0.2, 1.6), swingAxis: "y" };
+}
+
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   const wood = M(0x7a5232);
@@ -698,7 +1167,7 @@ function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
   return quills;
 }
 
-const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, dummy: buildDummy };
+const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, trill: buildTrill, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch, fold: buildFold, haul: buildHaul };
 
 /**
  * How a veiled champion is drawn for this viewer: `ghost` for its own side (see-through), `shimmer` for an enemy
@@ -735,6 +1204,8 @@ export class ChampionView {
   private readonly stars = new THREE.Group();
   private readonly charge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly empower: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** What a mouth holds, shown over the head (Champion.mouth); null for a champion without one. */
+  private readonly held: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null;
   private readonly pcol: readonly [RGB, RGB];
   private flashT = 0;
   private flashOn = false;
@@ -757,6 +1228,18 @@ export class ChampionView {
   private readonly tmp = new THREE.Vector3();
   /** Smoothed height of a floating champion. */
   private lift = 0;
+  /** How far the body has sunk into a puddle (MeltAbility): 0 standing, 1 flat on the floor; smoothed. */
+  private sunk = 0;
+  /** How much a full mouth has swollen the body (a Big Gulp), eased: 1 when it is not. */
+  private swollen = 1;
+  /** A doom burning down over the head: a candle that shortens as the time runs out, its flame bigger for every feed. */
+  private readonly candle = new THREE.Group();
+  private readonly candleWax = new THREE.Mesh(CANDLE_GEO, basic(0xf3e3b3));
+  private readonly candleFlame = new THREE.Mesh(G.sphere, basic(0xffb347));
+  /** How far it is lifted overhead by a champion who grabbed it (0..1, smoothed). */
+  private carry = 0;
+  /** It held a catch overhead last frame (its weapon arm is up). */
+  private holding = false;
   private ragdoll: DeadBody | null = null;
   /** The ragdoll was started without the death's own blow (it came late): the blow may still take it over. */
   private provisional = false;
@@ -774,8 +1257,12 @@ export class ChampionView {
     this.pcol = [rgb(this.champion.particles[0]), rgb(this.champion.particles[1])];
     const team = ally ? ALLY : FOE;
     this.body.rotation.order = "YXZ";
-    this.body.scale.setScalar(1.22);
+    this.body.scale.setScalar(BODY_SCALE);
     this.root.add(this.body);
+    this.candle.add(this.candleWax, this.candleFlame);
+    this.candle.position.y = CANDLE.y;
+    this.candle.visible = false;
+    this.root.add(this.candle);
     this.rig = buildFromModel(u.champion, this.body, this.mats) ?? (RIGS[u.champion] ?? buildDummy)(this.body, this.mats);
     this.shieldZ = this.rig.shield?.position.z ?? 0;
     this.animator = this.rig.anim ? new Animator(this.rig.anim.root, this.rig.anim.clips, this.rig.anim.setup.gait) : null;
@@ -816,6 +1303,13 @@ export class ChampionView {
     this.empower.scale.setScalar(0.5);
     this.empower.visible = false;
     this.rig.arm.add(this.empower);
+    if (this.champion.mouth) {
+      this.held = new THREE.Mesh(G.sphere, basic(0xffffff, 0.95));
+      this.held.scale.setScalar(HELD_SIZE);
+      this.held.position.y = HELD_HEIGHT;
+      this.held.visible = false;
+      this.root.add(this.held);
+    }
     addInk(this.body, inkMaterial());
     // After the outline: a quill this thin is not lined.
     this.stuck = buildStuck(this.body);
@@ -1016,6 +1510,7 @@ export class ChampionView {
     if (this.ragdoll) {
       this.ragdoll.update(dt);
       this.bubble.visible = this.stars.visible = this.charge.visible = this.empower.visible = false;
+      if (this.held) this.held.visible = false;
       if (this.flashT > 0 || this.flashOn) {
         this.flashT = Math.max(0, this.flashT - dt);
         const f = (this.flashT / FLASH_TIME) * 0.9;
@@ -1030,12 +1525,17 @@ export class ChampionView {
 
     // Off the ground: the arc of a leap, or floating.
     const hoverLeft = statusTime(u, "hover");
-    const floating = hoverLeft > 0 ? HOVER_HEIGHT * Math.min(1, hoverLeft / 0.2) + Math.sin(time * 5) * 0.08 : 0;
+    // (Up on a perch, status `perch`: lifted to the top of what the line stuck to, and still.)
+    const floating = hoverLeft > 0 ? HOVER_HEIGHT * Math.min(1, hoverLeft / 0.2) + Math.sin(time * 5) * 0.08 : hasStatus(u, "perch") ? PERCH_HEIGHT : 0;
     this.lift += (floating - this.lift) * Math.min(1, dt * 14);
-    this.height = u.leap ? Math.sin(Math.min(1, u.leap.t / u.leap.duration) * Math.PI) * 2 : this.lift;
+    // Held overhead by a champion who grabbed it: up over its carrier's head (its own state says so: `forced`).
+    const carried = !u.dead && u.forced?.kind === "carry";
+    this.carry += ((carried ? 1 : 0) - this.carry) * Math.min(1, dt * CARRY_RATE);
+    if (!carried && this.carry < 0.01) this.carry = 0;
+    this.height = u.leap ? Math.sin(Math.min(1, u.leap.t / u.leap.duration) * Math.PI) * 2 : this.lift + CARRY_HEIGHT * this.carry;
     root.position.set(pose.x, this.height, pose.z);
     // The ring stays on the ground under a floating champion: it marks where she really is.
-    this.ring.position.y = 0.03 - (u.leap ? 0 : this.lift);
+    this.ring.position.y = 0.03 - (u.leap ? 0 : this.height);
     // ...and it closes in as the float runs out: when it is gone, she comes down.
     const hover = stanceAbility(u, "hover");
     const left = hover ? Math.min(1, hoverLeft / hover.duration) : 1;
@@ -1050,7 +1550,8 @@ export class ChampionView {
       const jumping = this.jumpingScurry(u);
       body.rotation.x = u.dash && !charge ? 0.45 : 0;
       body.rotation.z = u.scurry && !jumping ? 0.32 : 0;
-      const spinning = !!u.channel;
+      // (A ricochet spins as it flies.)
+      const spinning = !!u.channel || !!u.ricochet;
       this.spin = spinning ? this.spin + dt * 16 : 0;
       // A bristle stance turns the back to the aim: half way round during its wind-up, all the way while it lasts.
       const casting = u.cast ? abilityOf(u, u.cast.slot) : undefined;
@@ -1110,12 +1611,32 @@ export class ChampionView {
         const out = hasStatus(u, "bristle") ? 1.3 + Math.sin(time * 40) * 0.03 : u.roll ? 0.8 : 1;
         rig.quills.scale.setScalar(rig.quills.scale.x + (out - rig.quills.scale.x) * Math.min(1, dt * 18));
       }
+      if (this.carry > 0 && !u.roll) {
+        // Held overhead: laid on its back across its carrier's hands (about its own middle) and turned round and round.
+        const tilt = (-Math.PI / 2) * this.carry;
+        const h = TUMBLE_HEIGHT * body.scale.y;
+        body.rotation.x = tilt;
+        body.rotation.y = pose.face + time * CARRY_SPIN * this.carry;
+        body.position.x = Math.sin(body.rotation.y) * -Math.sin(tilt) * h;
+        body.position.z = Math.cos(body.rotation.y) * -Math.sin(tilt) * h;
+      }
       if (rig.rounds) {
         // The drum on the body: a chamber is lit while it holds a round, dark when it has been fired.
         rig.rounds.forEach((round, i) => (round.visible = i < u.ammo));
       }
       // Wound up and running: the key turns, faster while the drum is being filled, and fastest while she is overwound.
       if (rig.key) rig.key.rotation.z = time * (hasStatus(u, "haste") ? 26 : hasStatus(u, "reload") ? 14 : 2.5);
+      if (rig.jaw || rig.cheeks) {
+        // A mouth: open while its stance lasts or something is on its way in or out, cheeks puffed while it is full,
+        // the whole body swollen while it is full of champions (a Big Gulp: the sim's own radius says by how much).
+        const full = u.mouth?.content.kind;
+        const open = !!u.maw || casting?.kind === "gulp" || casting?.kind === "spit" || (casting?.kind === "projectile" && !!casting.tongue);
+        if (rig.jaw) rig.jaw.rotation.x += ((open ? JAW_OPEN : 0) - rig.jaw.rotation.x) * Math.min(1, dt * 20);
+        const puffed = CHEEK_SIZE * (full && full !== "gulp" ? CHEEK_PUFF : 1);
+        for (const cheek of rig.cheeks ?? []) cheek.scale.setScalar(cheek.scale.x + (puffed - cheek.scale.x) * Math.min(1, dt * 14));
+        const swell = full === "gulp" ? u.radius / this.champion.stats.radius : 1;
+        this.swollen += (swell - this.swollen) * Math.min(1, dt * 12);
+      }
       if (rig.legs) {
         // Legs stride in turn (alternate phases); a scurry is a fast sideways patter.
         const pace = u.scurry ? 34 : 14;
@@ -1125,14 +1646,37 @@ export class ChampionView {
       }
     }
 
-    const countering = hasStatus(u, "counter");
-    const invulnerable = !!u.brace || hasStatus(u, "invulnerable");
+    // (A fake-out is a stance only its own side is shown: the view of an enemy is given a unit without it, GameView.)
+    // Melted into a puddle: the body sinks flat and spreads on the floor, and stands up again when it rises.
+    this.sunk += ((u.melt && !u.dead ? 1 : 0) - this.sunk) * Math.min(1, dt * MELT_RATE);
+    // One place sets the body's scale: swollen by a full mouth (above), flattened by the melt.
+    const size = BODY_SCALE * this.swollen;
+    const wide = size * (1 + MELT_SPREAD * this.sunk);
+    body.scale.set(wide, size * (1 - MELT_FLAT * this.sunk), wide);
+    // A doom is a candle over the head for all to see: it burns down with the doom's time, and what it was fed shows in its flame.
+    const doom = u.dead ? undefined : statusOf(u, "doom");
+    this.candle.visible = !!doom;
+    if (doom) {
+      const left = doom.total > 0 ? Math.max(0, Math.min(1, doom.time / doom.total)) : 0;
+      const tall = CANDLE.stub + (CANDLE.tall - CANDLE.stub) * left;
+      const flame = CANDLE.flame + CANDLE.fed * (doom.fed ?? 0);
+      this.candleWax.scale.y = tall;
+      this.candleFlame.scale.set(flame, flame * 1.5, flame);
+      this.candleFlame.position.y = tall + flame * 1.2;
+    }
+
+    const countering = hasStatus(u, "counter") || !!u.fakeOut;
+    // (A puddle has no bubble round it: its tag says IMMUNE, and there is nothing standing to guard.)
+    const invulnerable = (!!u.brace || hasStatus(u, "invulnerable")) && !u.melt;
     // A shield its own code effect draws (Flame Shield's shell of heat) gets no bubble on top.
     const shielded = statusStrength(u, "shield") > 0 && !this.shieldDrawn;
-    const guarded = (shielded || statusStrength(u, "guard") > 0 || countering || invulnerable) && !u.dead;
+    // A bubble closed on it (status `bubble`) is drawn as one, in that status's colour.
+    const bubbled = hasStatus(u, "bubble");
+    const guarded = (shielded || statusStrength(u, "guard") > 0 || countering || invulnerable || bubbled) && !u.dead;
     this.bubble.visible = guarded;
     if (guarded) {
-      this.bubble.material.opacity = ((invulnerable ? 0.42 : countering ? 0.26 : 0.15) + 0.08 * Math.sin(time * 11)) * VEIL_OPACITY[this.veilLook];
+      this.bubble.material.color.set(bubbled ? STATUSES.bubble.color : this.champion.color);
+      this.bubble.material.opacity = ((invulnerable ? 0.42 : bubbled ? 0.34 : countering ? 0.26 : 0.15) + 0.08 * Math.sin(time * 11)) * VEIL_OPACITY[this.veilLook];
       this.bubble.scale.setScalar(1.35 + 0.05 * Math.sin(time * 6));
     }
     const stunned = hasStatus(u, "stun");
@@ -1151,6 +1695,11 @@ export class ChampionView {
       // Clips move the weapon arm of an animated model.
     } else if (rig.swingAxis === "x") rig.arm.rotation.x = u.cast ? 0.75 : this.swing > 0 ? 0.9 * sw : 0;
     else rig.arm.rotation.y = u.channel ? 1.57 : u.cast ? 1.5 : this.swing > 0 ? 1.3 - 2.5 * (1 - sw) : 0.35;
+    // Holding a catch overhead: the weapon arm is up under it, and comes down when it is thrown.
+    if (!this.animator && rig.swingAxis === "y" && (u.heave || this.holding)) {
+      rig.arm.rotation.x = u.heave ? -1.3 : 0;
+      this.holding = !!u.heave;
+    }
     if (rig.shield) rig.shield.position.z = this.shieldZ + (this.bash > 0 ? 0.35 : 0) + (countering ? 0.1 : 0);
     if (rig.gem) rig.gem.scale.setScalar(0.15 * (1 + Math.sin(time * 13) * 0.1));
 
@@ -1182,6 +1731,17 @@ export class ChampionView {
     }
     this.empower.visible = hasStatus(u, "empowered") && !u.dead;
     if (this.empower.visible) this.empower.scale.setScalar(0.5 + Math.sin(time * 14) * 0.08);
+    if (this.held) {
+      // What the mouth holds, for everyone to see: a crate as a box, a caught shot in its own glow, a friend, his companion.
+      const c = u.dead ? undefined : u.mouth?.content;
+      this.held.visible = !!c && c.kind !== "gulp";
+      if (c && c.kind !== "gulp") {
+        this.held.geometry = c.kind === "crate" ? G.box : G.sphere;
+        this.held.material.color.set(c.kind === "shots" ? (c.shots[0]?.visual.glow ?? this.champion.color) : HELD_COLOR[c.kind]);
+        this.held.scale.setScalar(HELD_SIZE * (c.kind === "crate" ? 1.6 : 1) * (1 + Math.sin(time * 6) * 0.08));
+        this.held.rotation.y = time * 2;
+      }
+    }
 
     if (u.dead) return;
     if (rig.gem && Math.random() < dt * 7) {
@@ -1244,6 +1804,10 @@ export class CompanionView {
   private readonly wings: THREE.Object3D[] = [];
   /** The Wisp's body, drawn by its code effect. */
   private wisp?: WispBody;
+  /** A circle drawn on the floor (the Snuffer's): its line, its faint floor, and the ring that closes in on it while it closes. */
+  private circle?: { line: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; floor: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; closing: THREE.Mesh };
+  /** An effigy's thread along the floor to the champion it stands for (tether). */
+  private thread?: THREE.Mesh;
 
   /** `kind` is the companion's id in content: it picks the model. */
   constructor(
@@ -1297,6 +1861,58 @@ export class CompanionView {
       body.add(this.halo);
       body.position.y = 1.8;
       this.addLightDisc();
+    } else if (kind === "snuffer") {
+      // A candle snuffer on moth wings: a pewter bell hanging mouth down from a short handle with a ring, two small
+      // pale wings, an ember inside the bell. The circle it draws is on the floor under it (update).
+      const { M, add } = builder(body, this.mats);
+      const pewter = M(0x7d7f86);
+      const wax = M(0xf3e3b3);
+      add(G.cone, pewter, 0, 0, 0, [0.2, 0.3, 0.2]);
+      add(new THREE.CylinderGeometry(0.02, 0.02, 0.3, 6), pewter, 0, 0.28, 0);
+      add(new THREE.TorusGeometry(0.06, 0.018, 6, 10), pewter, 0, 0.46, 0);
+      for (const sx of [-1, 1]) {
+        const wing = new THREE.Group();
+        wing.position.set(sx * 0.12, 0.12, -0.02);
+        body.add(wing);
+        add(G.sphere, wax, sx * 0.2, 0, 0, [0.22, 0.03, 0.14], wing);
+        this.wings.push(wing);
+      }
+      this.halo = new THREE.Mesh(G.sphere, basic(0xffb347, 0.9));
+      this.halo.scale.setScalar(0.07);
+      this.halo.position.y = -0.14;
+      body.add(this.halo);
+      body.position.y = 1.8;
+      const cmd = snuffer.command;
+      const reach = cmd.kind === "circle" ? cmd.radius : 3;
+      const line = new THREE.Mesh(G.ring, basic(0xf3e3b3, 0.9, true));
+      line.scale.setScalar(reach);
+      const floor = new THREE.Mesh(G.circle, basic(0xf3e3b3, 0.08, true));
+      floor.scale.setScalar(reach);
+      const closing = new THREE.Mesh(G.ring, basic(0xffffff, 0.7, true));
+      for (const m of [line, floor, closing]) m.visible = false;
+      root.add(floor, line, closing);
+      this.circle = { line, floor, closing };
+    } else if (kind === "effigy") {
+      // A wax doll the height of a champion's chest: a lump of a body, a round head with two dark eyes, stubs of arms
+      // and legs, a long pin through it, standing in its own little puddle. Its thread runs along the floor (tether).
+      const { M, add } = builder(body, this.mats);
+      const wax = M(0xf3e3b3);
+      const dark = M(0x5b4a3a);
+      const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+      add(new THREE.CylinderGeometry(0.5, 0.56, 0.05, 14), wax, 0, 0.025, 0);
+      add(G.sphere, wax, 0, 0.66, 0, [0.3, 0.42, 0.24]);
+      add(G.sphere, wax, 0, 1.24, 0, [0.24, 0.24, 0.22]);
+      for (const sx of [-1, 1]) {
+        limb(body, wax, V(sx * 0.24, 0.9, 0), V(sx * 0.52, 0.74, 0.05), 0.09, 0.07);
+        limb(body, wax, V(sx * 0.13, 0.36, 0), V(sx * 0.19, 0.04, 0.02), 0.11, 0.09);
+        add(G.sphere, dark, sx * 0.09, 1.28, 0.2, [0.035, 0.035, 0.02]);
+      }
+      limb(body, dark, V(0.06, 0.74, 0.2), V(0.34, 1.0, 0.52), 0.015, 0.015);
+      add(G.sphere, dark, 0.36, 1.02, 0.54, [0.05, 0.05, 0.05]);
+      this.thread = new THREE.Mesh(G.line, basic(0xf3e3b3, 0.5, true));
+      this.thread.position.y = 0.06;
+      this.thread.visible = false;
+      root.add(this.thread);
     } else if (kind === "moon" && codeOn(moon.vfx?.code, "kit")) {
       // Its body, halo and motes are drawn by its champion's module (vfx/lune/Moon.ts): only its height here.
       body.position.y = 1.8;
@@ -1408,6 +2024,57 @@ export class CompanionView {
         add(G.box, iron, 0, -0.12, 0.02, [0.06, 0.24, 0.07], leg);
         this.legs.push(leg);
       }
+    } else if (kind === "tadpole") {
+      // A tadpole in a bubble of spit: a dark blue head and a tail, pale under it, two eyes. The bubble is its whole
+      // look: small while it drifts to its host, closed round the host while it rides (update), where it swims about.
+      const { M, add } = builder(body, this.mats);
+      const skin = M(0x2b469c);
+      const pale = M(0xd7e4ff);
+      const tad = new THREE.Group();
+      body.add(tad);
+      add(G.sphere, skin, 0, 0, 0.06, [0.17, 0.15, 0.2], tad);
+      add(G.sphere, pale, 0, -0.05, 0.08, [0.13, 0.1, 0.15], tad);
+      add(G.sphere, skin, 0, 0, -0.24, [0.04, 0.1, 0.22], tad);
+      for (const sx of [-1, 1]) add(G.sphere, M(0x16181f), sx * 0.09, 0.07, 0.19, [0.03, 0.035, 0.025], tad);
+      this.head = tad;
+      this.halo = new THREE.Mesh(G.sphere, basic(0xaeeaff, 0.24));
+      this.halo.scale.setScalar(TADPOLE_BUBBLE);
+      body.add(this.halo);
+      body.position.y = TADPOLE_HEIGHT;
+    } else if (kind === "tuningFork") {
+      // A placeholder: a tuning fork standing on a round foot, two steel prongs on a stem, and a bead of light between
+      // them that swells when it can be rung again. Its reach is drawn on the ground while it stands (Fx.ts).
+      const { M, add } = builder(body, this.mats);
+      const steel = M(0xcfd3dc);
+      const foot = M(0x4a2f8a);
+      add(new THREE.CylinderGeometry(0.22, 0.28, 0.08, 12), foot, 0, 0.04, 0);
+      add(new THREE.CylinderGeometry(0.04, 0.04, 0.72, 8), steel, 0, 0.44, 0);
+      add(G.box, steel, 0, 0.84, 0, [0.34, 0.08, 0.08]);
+      for (const sx of [-1, 1]) add(new THREE.CylinderGeometry(0.036, 0.036, 0.9, 8), steel, sx * 0.14, 1.3, 0);
+      this.halo = new THREE.Mesh(G.sphere, basic(0xd9c4ff, 0.9));
+      this.halo.scale.setScalar(0.07);
+      this.halo.position.y = 1.3;
+      body.add(this.halo);
+    } else if (kind === "anchor") {
+      // A placeholder: an iron anchor stood on its arms where it came down, the stock across the top under its ring,
+      // a few links of chain on the floor beside it. Thrown, it tumbles through the air.
+      const { M, add } = builder(body, this.mats);
+      const iron = M(0x4d5d6b);
+      const worn = M(0x8fb3c9);
+      const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+      limb(body, iron, V(0, 0.14, 0), V(0, 1.4, 0), 0.1, 0.075);
+      // The arms: half a ring, open upward, with a fluke on each tip.
+      add(new THREE.TorusGeometry(0.52, 0.09, 6, 14, Math.PI), iron, 0, 0.66, 0).rotation.z = Math.PI;
+      for (const sx of [-1, 1]) add(G.cone, worn, sx * 0.52, 0.8, 0, [0.17, 0.34, 0.1]);
+      add(new THREE.CylinderGeometry(0.055, 0.055, 0.95, 6), iron, 0, 1.22, 0).rotation.x = Math.PI / 2;
+      add(new THREE.TorusGeometry(0.14, 0.04, 6, 12), worn, 0, 1.54, 0);
+      for (let i = 0; i < 4; i++) {
+        const link = add(new THREE.TorusGeometry(0.09, 0.03, 5, 8), iron, 0.3 + i * 0.15, 0.06, -0.34 - i * 0.07);
+        link.rotation.x = Math.PI / 2;
+        link.rotation.y = i % 2 ? 0.5 : 0;
+      }
+      // Big enough to read as cover from above.
+      body.scale.setScalar(1.25);
     } else if (kind === "boulder") {
       // A rock that walks: plates on a round back, curled up when it rolls.
       const { M, add } = builder(body, this.mats);
@@ -1433,6 +2100,38 @@ export class CompanionView {
       this.halo.scale.setScalar(0.68);
       this.halo.position.y = 0.55;
       body.add(this.halo);
+    } else if (kind === "kite") {
+      // A placeholder: a spiderling hanging under a balloon of silk, on a thread. Its ring on the ground is where the
+      // wall is, for the one champion it is a wall to.
+      const { M, add } = builder(body, this.mats);
+      const silk = M(0xf0dcae);
+      const bark = M(0x6b4f2a);
+      add(G.sphere, silk, 0, 0.5, 0, [0.34, 0.4, 0.34]);
+      add(G.sphere, M(0xc7a36a), 0, 0.14, 0, [0.12, 0.1, 0.12]);
+      add(new THREE.CylinderGeometry(0.01, 0.01, 0.5, 4), silk, 0, -0.16, 0);
+      add(G.sphere, bark, 0, -0.46, 0, [0.12, 0.1, 0.14]);
+      for (const sx of [-1, 1]) for (const z of [-0.08, 0, 0.08]) add(G.box, bark, sx * 0.16, -0.46, z, [0.16, 0.02, 0.02]).rotation.z = sx * 0.5;
+      body.position.y = 1.8;
+    } else if (kind === "crane") {
+      // A paper crane (a placeholder): a folded diamond of a body, a long neck with a bent beak, a pointed tail and two
+      // flat wings that beat slowly. It hangs over its gate; the gate itself is drawn on the floor (Fx.ts).
+      const { M, add } = builder(body, this.mats);
+      const sheet = M(0xfff4ec);
+      const paper = M(0xffb6a3);
+      const crease = M(0xc9655a);
+      add(G.oct, sheet, 0, 0, 0, [0.16, 0.14, 0.3]);
+      add(G.box, sheet, 0, 0.16, 0.3, [0.05, 0.36, 0.05]).rotation.x = 0.7;
+      add(G.box, crease, 0, 0.27, 0.5, [0.04, 0.04, 0.16]).rotation.x = 0.5;
+      add(G.box, paper, 0, 0.14, -0.34, [0.05, 0.34, 0.05]).rotation.x = -0.8;
+      for (const sx of [-1, 1]) {
+        const wing = new THREE.Group();
+        wing.position.set(sx * 0.08, 0.04, 0);
+        body.add(wing);
+        add(G.box, paper, sx * 0.3, 0, 0, [0.6, 0.02, 0.32], wing);
+        add(G.box, crease, sx * 0.3, 0.012, 0, [0.6, 0.012, 0.03], wing);
+        this.wings.push(wing);
+      }
+      body.position.y = 1.8;
     } else if (flying && codeBody) {
       this.wisp = new WispBody(codeBody);
       body.add(this.wisp.group);
@@ -1500,6 +2199,20 @@ export class CompanionView {
   attack(heavy = false): void {
     this.bite = 0.18;
     this.animator?.play(this.kind === "owl" ? "attack" : heavy ? "pounce" : "bite", false);
+  }
+
+  /**
+   * An effigy's thread: drawn along the floor from where it stands to `to`, the champion it stands for; none when
+   * `to` is null (the viewer does not see that champion).
+   */
+  tether(to: { x: number; z: number } | null): void {
+    if (!this.thread) return;
+    this.thread.visible = !!to;
+    if (!to) return;
+    const dx = to.x - this.root.position.x;
+    const dz = to.z - this.root.position.z;
+    this.thread.rotation.y = Math.atan2(dx, dz);
+    this.thread.scale.set(0.09, 1, Math.max(0.01, Math.hypot(dx, dz)));
   }
 
   /** The Lantern Moth's reach, drawn on the ground while it hangs its light. */
@@ -1585,6 +2298,64 @@ export class CompanionView {
       }
       return;
     }
+    if (this.kind === "snuffer") {
+      // Hovering on quick wingbeats over its circle. The circle is on the floor round the point it was sent to: drawn
+      // faint while it closes, with a ring closing in on its line (touching it: closed), then a full line that stands.
+      this.body.position.y = 1.8 + Math.sin(time * 4 + this.seed) * 0.08;
+      this.wings.forEach((w, i) => (w.rotation.z = (i === 0 ? 1 : -1) * Math.sin(time * 26) * 0.5));
+      const cmd = snuffer.command;
+      if (this.circle && cmd.kind === "circle") {
+        const { line, floor, closing } = this.circle;
+        const drawn = c.mode === "circle";
+        const open = Math.max(0, Math.min(1, (c.modeTime - cmd.duration) / cmd.closeTime));
+        line.visible = floor.visible = drawn;
+        closing.visible = drawn && open > 0;
+        const ox = c.tx - pose.x;
+        const oz = c.tz - pose.z;
+        floor.position.set(ox, 0.04, oz);
+        line.position.set(ox, 0.05, oz);
+        closing.position.set(ox, 0.055, oz);
+        line.material.opacity = open > 0 ? 0.2 + 0.4 * (1 - open) : 0.95;
+        floor.material.opacity = open > 0 ? 0.04 : 0.05 + 0.09 * Math.min(1, c.modeTime / cmd.duration);
+        closing.scale.setScalar(cmd.radius * (1 + 0.35 * open));
+      }
+      if (this.flashT > 0 || this.flashOn) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
+    if (this.kind === "effigy") {
+      // It only stands there. A hit on it flashes it, whoever struck.
+      if (this.flashT > 0 || this.flashOn) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
+    if (this.kind === "tadpole") {
+      // Drifting to its host in a small bubble; riding, the bubble is closed round the host and the tadpole swims
+      // round inside it. The bubble is what takes the blows: it flashes with them.
+      const riding = c.mode === "ride";
+      this.body.position.y = TADPOLE_HEIGHT + Math.sin(time * 3 + this.seed) * 0.06;
+      this.body.rotation.y = riding ? 0 : pose.face;
+      const size = riding ? TADPOLE_RIDE_BUBBLE : TADPOLE_BUBBLE;
+      if (this.halo) this.halo.scale.setScalar(this.halo.scale.x + (size * (1 + Math.sin(time * 5) * 0.03) + (this.flashT > 0 ? 0.12 : 0) - this.halo.scale.x) * Math.min(1, dt * 12));
+      if (this.head) {
+        const a = time * 2.6 + this.seed;
+        const r = riding ? TADPOLE_RIDE_BUBBLE * 0.72 : 0;
+        this.head.position.set(Math.sin(a) * r, riding ? Math.sin(time * 1.7) * 0.3 : 0, Math.cos(a) * r);
+        this.head.rotation.y = (riding ? a + Math.PI / 2 : 0) + Math.sin(time * 14) * 0.25;
+      }
+      if (this.flashT > 0 || this.flashOn) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
     if (this.kind === "moon") {
       const pulling = c.mode === "well";
       this.body.position.y = 1.8 + Math.sin(time * 3 + this.seed) * 0.12;
@@ -1655,6 +2426,40 @@ export class CompanionView {
       }
       return;
     }
+    if (this.kind === "tuningFork") {
+      // Thrown: end over end through the air, by how far it still has to go. Standing: still, the bead between its
+      // prongs big while it can be rung, small and growing back after a pulse (a smooth swell, nothing blinks).
+      const thrown = c.mode === "go";
+      this.spin = thrown ? this.spin + dt * 12 : 0;
+      this.body.rotation.x = this.spin;
+      const left = Math.hypot(c.tx - c.x, c.tz - c.z);
+      this.body.position.y = thrown ? Math.min(1.6, 0.25 + left * 0.3) : 0;
+      if (this.halo) {
+        const ready = c.ringLock <= 0 ? 1 : 0.3;
+        const want = (0.06 + 0.07 * ready) * (1 + Math.sin(time * 5 + this.seed) * 0.08);
+        this.halo.scale.setScalar(this.halo.scale.x + (want - this.halo.scale.x) * Math.min(1, dt * 6));
+      }
+      if (this.flashT > 0 || this.flashOn) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
+    if (this.kind === "anchor") {
+      // Thrown: turning over in the air, highest half way by how far it still has to go. Lying: still, where it fell.
+      const thrown = c.mode === "go";
+      this.spin = thrown ? this.spin + dt * 12 : 0;
+      this.body.rotation.x = this.spin;
+      const left = Math.hypot(c.tx - c.x, c.tz - c.z);
+      this.body.position.y = thrown ? Math.min(2.2, 0.4 + left * 0.35) : 0;
+      if (this.flashT > 0 || this.flashOn) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
     if (this.kind === "hoglet") {
       // Running to its post on quick little legs; curled into a ball there, head tucked in, quills out. Sent off by a
       // roll (Tumble), the ball goes over and over the way it rolls.
@@ -1690,6 +2495,30 @@ export class CompanionView {
         this.animator.locomote(Math.hypot(c.vx, c.vz));
         this.animator.update(dt);
       }
+      if (this.flashT > 0 || this.flashOn) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
+    if (this.kind === "kite") {
+      // Swaying on its balloon; it turns slowly on its thread while it hangs.
+      this.body.position.y = 1.8 + Math.sin(time * 2 + this.seed) * 0.08;
+      if (c.mode === "sentry") this.body.rotation.y = pose.face + Math.sin(time * 0.9 + this.seed) * 0.6;
+      if (this.flashT > 0 || this.flashOn) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
+    if (this.kind === "crane") {
+      // Gliding on slow beats on its way; hanging over its gate, it turns slowly on the spot.
+      const hanging = c.mode === "gate";
+      this.body.position.y = 1.8 + Math.sin(time * 3 + this.seed) * 0.08;
+      if (hanging) this.body.rotation.y = time * 0.8 + this.seed;
+      this.wings.forEach((w, i) => (w.rotation.z = (i === 0 ? -1 : 1) * (0.25 + Math.sin(time * (hanging ? 5 : 11)) * 0.45)));
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);

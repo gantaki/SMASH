@@ -17,7 +17,11 @@ import {
   arenaShape,
   wallDistance,
   isAirborne,
+  isDouble,
   surfaceAt,
+  EFFIGY,
+  effigyAbilityOf,
+  isEffigy,
   type ChampionUnit,
   type CompanionUnit,
   type MatchState,
@@ -56,6 +60,7 @@ import { World } from "./World.ts";
 import { ZOOM_CAM, keptLookPoint, wheelZoom, zoomAllowed, zoomPose } from "./zoomCam.ts";
 import { bigHitShake, CameraKick, DEFAULT_FEEL, kickAmount, type ViewFeel } from "./feel.ts";
 import { denialIcon, denialText } from "./denial.ts";
+import { KEY_LABELS } from "../../ui/icons.ts";
 import { StatusScreen } from "./StatusScreen.ts";
 import { NO_FRAME } from "./screenLooks.ts";
 
@@ -84,6 +89,8 @@ const WADE_SPRAY = 14;
 const WADE_RING = 0.03;
 const SPRAY: [RGB, RGB] = [rgb("#eef6f2"), rgb("#8fb8b4")];
 const SPARK: [RGB, RGB] = [rgb("#fff2d9"), rgb("#b33319")];
+/** A double popping: a burst of feathers, white and blue-black. */
+const FEATHERS: [RGB, RGB] = [rgb("#f4f8ff"), rgb("#27304a")];
 /** Size of a held wind-up effect when the wind-up starts and when it is full (`vfx.cast`). */
 const CAST_GROW: [number, number] = [0.6, 1.3];
 /** Size of a projectile's hit effect where it goes through a target and flies on (`vfx.hit`). */
@@ -143,6 +150,11 @@ export class GameView {
   private readonly flights = new Map<number, { hit: string | undefined; dx: number; dz: number; size: number }>();
   private readonly champs = new Map<number, ChampionView>();
   private readonly pets = new Map<number, CompanionView>();
+  /**
+   * The doubles of a champion (the `double` companion command), by unit id: each is drawn with its champion's own
+   * model. For the other team it is that champion to the eye; its own team sees it see-through, as a veiled ally.
+   */
+  private readonly doubles = new Map<number, ChampionView>();
   private readonly placeholders = new Map<number, string>();
   private readonly prev = new Map<number, Pose>();
   /** Online guest: how far each unit is still drawn from its simulated spot after a correction (see correct()). */
@@ -266,12 +278,18 @@ export class GameView {
 
     for (const u of state.units) {
       const ally = u.team === viewerTeam;
-      const id = u.kind === "champion" ? u.champion : u.def;
+      // (A double is its champion's model over again.)
+      const id = u.kind === "champion" ? u.champion : isDouble(state, u) ? (state.units.find((o) => o.id === u.owner) as ChampionUnit).champion : u.def;
       if (characterModelStatus(id) === "waiting") this.placeholders.set(u.id, id);
       if (u.kind === "champion") {
         this.addUnitView(u);
         const bot = u.controller === "bot" ? " · bot" : "";
         this.overlay.addChampion(u, getChampion(u.champion).name + bot, ally);
+      } else if (isDouble(state, u)) {
+        // A double has the bar of the champion it passes for, for the other team; its own team sees a ghost, no bar.
+        const view = this.addUnitView(u) as ChampionView;
+        const owner = state.units.find((o) => o.id === u.owner) as ChampionUnit;
+        if (!ally) this.overlay.addDouble(u, owner, view.champion.name + (owner.controller === "bot" ? " · bot" : ""));
       } else {
         this.addUnitView(u);
         this.overlay.addCompanion(u, ally);
@@ -280,7 +298,7 @@ export class GameView {
     this.modelsReady = ready.then(() => {
       if (this.disposed) return;
       for (const u of this.latest.units) {
-        const view = u.kind === "champion" ? this.champs.get(u.id) : this.pets.get(u.id);
+        const view = u.kind === "champion" ? this.champs.get(u.id) : (this.doubles.get(u.id) ?? this.pets.get(u.id));
         if (view) this.upgradePlaceholder(u, view);
       }
       this.warmCompanions();
@@ -376,9 +394,12 @@ export class GameView {
   /** Builds and adds the view of a champion or companion (its model, or the placeholder while models load). */
   private addUnitView(u: ChampionUnit | CompanionUnit): ChampionView | CompanionView {
     const ally = u.team === this.viewerTeam;
-    if (u.kind === "champion") {
-      const view = new ChampionView(u, ally, this.particles);
-      this.champs.set(u.id, view);
+    // A double is its champion's model over again.
+    const twin = u.kind === "companion" && isDouble(this.latest, u) ? (this.latest.units.find((o) => o.id === u.owner) as ChampionUnit) : null;
+    if (u.kind === "champion" || twin) {
+      const view = new ChampionView(twin ?? (u as ChampionUnit), ally, this.particles);
+      (twin ? this.doubles : this.champs).set(u.id, view);
+      if (twin) view.root.visible = false;
       this.scene.add(view.root);
       // Its see-through (veiled) look is another program for each of its materials: compiled and kept now, not the
       // first time it is veiled in the fight (docs/PERFORMANCE.md §1).
@@ -387,6 +408,14 @@ export class GameView {
       keepPrograms(this.renderer, this.keptPrograms);
       view.setVeil("none");
       return view;
+    }
+    if (u.kind !== "companion") throw new Error("unreachable");
+    if (isEffigy(u)) {
+      // An effigy is a unit of the companion kind that is not its owner's companion: its own wax doll.
+      const doll = new CompanionView(u, ally, false, this.particles, EFFIGY);
+      this.pets.set(u.id, doll);
+      this.scene.add(doll.root);
+      return doll;
     }
     const owner = this.latest.units.find((o) => o.id === u.owner) as ChampionUnit;
     const def = getChampion(owner.champion).companion!;
@@ -421,7 +450,8 @@ export class GameView {
     for (const u of this.latest.units) {
       if (u.kind !== "champion") continue;
       const def = getChampion(u.champion).companion;
-      if (!def) continue;
+      // (A double is its champion's model, built and warmed with the champion's views.)
+      if (!def || def.command.kind === "double") continue;
       // The view reads only the side and the radius of its unit.
       const stub = { team: u.team, radius: 0.5 } as CompanionUnit;
       const body = codeOn(def.vfx?.code, "companion") ? this.palette(u, this.latest) : undefined;
@@ -431,6 +461,14 @@ export class GameView {
       keepPrograms(this.renderer, this.keptPrograms);
       this.scene.remove(view.root);
       view.dispose();
+      // An effigy its kit raises, the same way.
+      if (!effigyAbilityOf(u.champion)) continue;
+      const doll = new CompanionView(stub, u.team === this.viewerTeam, false, this.particles, EFFIGY);
+      this.scene.add(doll.root);
+      this.renderer.compileAsync(doll.root, this.camera, this.scene).catch((e: unknown) => console.warn("[effigy warm-up]", e));
+      keepPrograms(this.renderer, this.keptPrograms);
+      this.scene.remove(doll.root);
+      doll.dispose();
     }
   }
 
@@ -650,15 +688,24 @@ export class GameView {
     for (const u of state.units) {
       // A death is forgotten once the champion is up again, seen or not: a later one must not reuse its blow.
       if (!u.dead) this.deaths.delete(u.id);
-      const current = u.kind === "champion" ? this.champs.get(u.id) : this.pets.get(u.id);
+      const twin = u.kind === "companion" ? this.doubles.get(u.id) : undefined;
+      const current = u.kind === "champion" ? this.champs.get(u.id) : (twin ?? this.pets.get(u.id));
       if (!current) continue;
       const view = this.upgradePlaceholder(u, current);
+      // Inside another unit (a champion swallowed by a mouth): not drawn at all, for either side, and no bar over it.
+      // (A rider on its host is drawn: its bubble round the host is its whole look.)
+      if (u.kind === "champion" && u.inside >= 0 && !u.dead) {
+        this.hidden.add(u.id);
+        view.root.visible = false;
+        continue;
+      }
       const hide = fogTeam !== null && !u.dead && !visibleTo(state, fogTeam, u);
       if (hide) {
         if (!this.hidden.has(u.id)) {
           this.hidden.add(u.id);
           const p = this.pose(u);
-          if (u.kind === "champion") this.fog.lastSeen(p.x, p.z, u.radius);
+          // (An enemy's double leaves the mark its champion would.)
+          if (u.kind === "champion" || twin) this.fog.lastSeen(p.x, p.z, u.radius);
         }
         view.root.visible = false;
         continue;
@@ -669,8 +716,17 @@ export class GameView {
         view.root.visible = true;
         champ.ensureRagdoll(u, this.scene, this.ragdollWorld, this.pose(u), this.deaths.get(u.id));
         champ.setVeil(this.veilLook(u));
-        champ.update(u, this.pose(u), time, dt);
-      } else (view as CompanionView).update(u, this.pose(u), time, dt);
+        // A fake-out is a stance the other team is not shown.
+        champ.update(u.fakeOut && u.team !== this.viewerTeam ? { ...u, fakeOut: null } : u, this.pose(u), time, dt);
+      } else if (twin) this.drawDouble(state, u, twin, time, dt);
+      else {
+        (view as CompanionView).update(u, this.pose(u), time, dt);
+        if (isEffigy(u)) {
+          // Its thread, to the champion it stands for: not into the fog, which would give that champion away.
+          const victim = u.dead ? undefined : state.units.find((o) => o.id === u.target);
+          (view as CompanionView).tether(victim && !victim.dead && !(fogTeam !== null && !visibleTo(state, fogTeam, victim)) ? this.pose(victim) : null);
+        }
+      }
       this.wade(state, u, view.root, dt);
     }
     this.fog.update(state, fogTeam, this.pose, realDt);
@@ -767,9 +823,9 @@ export class GameView {
     this.reticle.position.set(aim.x, 0.05, aim.z);
 
     this.spine.update(this.camera, dt);
-    // The off-screen arrow points at the nearest enemy still standing.
+    // The off-screen arrow points at the nearest enemy still standing (or at what passes for one: a double).
     const enemy = state.units
-      .filter((u): u is ChampionUnit => u.kind === "champion" && u.team !== this.viewerTeam && !u.dead && !this.hidden.has(u.id))
+      .filter((u) => (u.kind === "champion" || this.doubles.has(u.id)) && u.team !== this.viewerTeam && !u.dead && !this.hidden.has(u.id))
       .sort((a, b) => Math.hypot(a.x - me.x, a.z - me.z) - Math.hypot(b.x - me.x, b.z - me.z))[0];
     this.overlay.update(
       state,
@@ -777,7 +833,7 @@ export class GameView {
       !this.orbit && !this.shot && !closeUp && state.phase !== "matchEnd",
       this.pose,
       (id) => {
-        const c = this.champs.get(id);
+        const c = this.champs.get(id) ?? this.doubles.get(id);
         return c ? 3.1 + c.height : (this.pets.get(id)?.barHeight ?? 2);
       },
       enemy,
@@ -794,6 +850,41 @@ export class GameView {
     const waiters = this.frameWaiters;
     this.frameWaiters = [];
     for (const fn of waiters) fn();
+  }
+
+  /**
+   * A double, drawn with its champion's model: the champion as it is now, standing where the double stands. For the
+   * other team everything on it is the champion's (its statuses, the glow of whatever it winds up), so that the two
+   * cannot be told apart by looking; its own team sees it see-through, winding up only what it will repeat.
+   */
+  private drawDouble(state: MatchState, c: CompanionUnit, view: ChampionView, time: number, dt: number): void {
+    const owner = state.units.find((o): o is ChampionUnit => o.kind === "champion" && o.id === c.owner);
+    view.root.visible = !c.dead && !!owner;
+    if (c.dead || !owner) return;
+    const own = c.team === this.viewerTeam;
+    const cmd = getChampion(owner.champion).companion?.command;
+    const repeats = !!owner.cast && c.echo > 0 && cmd?.kind === "double" && cmd.repeats.includes(owner.cast.slot);
+    const as: ChampionUnit = {
+      ...owner,
+      id: c.id,
+      x: c.x,
+      z: c.z,
+      vx: c.vx,
+      vz: c.vz,
+      face: c.face,
+      forced: c.forced,
+      status: own ? c.status : owner.status,
+      cast: own && !repeats ? null : owner.cast,
+      fakeOut: null,
+      leap: null,
+      dash: null,
+      scurry: null,
+      roll: null,
+      brace: null,
+      channel: null,
+    };
+    view.setVeil(own ? "ghost" : "none");
+    view.update(as, this.pose(c), time, dt);
   }
 
   /** Draws the frame, and what the player's settings lay over it. */
@@ -871,6 +962,13 @@ export class GameView {
   private veilLook(u: ChampionUnit): VeilLook {
     if (!hasStatus(u, "veil") || u.dead) return "none";
     return u.team === this.viewerTeam ? "ghost" : "shimmer";
+  }
+
+  /** A double comes apart at (x, z): feathers, a ring, a soft thud (`loud`: 1 for one that was hit). */
+  private popDouble(x: number, z: number, loud: number): void {
+    this.particles.emit(x, 1.1, z, { n: Math.round(36 * loud), spd: 4, up: 0.7, vy: 0.6, col: FEATHERS[0], col2: FEATHERS[1], life: 0.6, size: 0.42, drag: 2.5, grav: 2, jit: 0.5 });
+    this.fx.wave(x, z, 1.3, 0xe9eef5, 0.3);
+    this.sound("companion_death", x, z, 0.5 * loud);
   }
 
   /** Called when a new round starts: drop everything left over from the previous one. */
@@ -1079,12 +1177,29 @@ export class GameView {
           const u = unit(e.unit);
           if (!a || !u) break;
           this.castSounds.delete(e.unit);
+          // What a champion with doubles does in secret is not shown to the other team: a fake-out is a stance nobody
+          // sees, and a switch is two that look alike trading places.
+          if ((a.kind === "fakeOut" || a.kind === "switch") && u.team !== this.viewerTeam) break;
           const col = this.palette(u, state);
           this.champs.get(e.unit)?.attack(a);
           this.sound(a.sfx?.fire, e.x, e.z);
           const face = Math.atan2(e.aimX - e.x, e.aimZ - e.z);
           const dx = Math.sin(face);
           const dz = Math.cos(face);
+          // Her doubles make the same move: for the other team every one of them, whatever she does; for her own, the
+          // ones that repeat the shot, which throw it from where they stand.
+          const twinCmd = u.kind === "champion" ? getChampion(u.champion).companion?.command : undefined;
+          if (twinCmd?.kind === "double") {
+            for (const [id, view] of this.doubles) {
+              const c = unit(id);
+              if (c?.kind !== "companion" || c.owner !== u.id || c.dead || this.hidden.has(id)) continue;
+              const repeats = c.echo > 0 && twinCmd.repeats.includes(e.slot) && a.kind === "projectile";
+              if (repeats || c.team !== this.viewerTeam) view.attack(a);
+              if (!repeats) continue;
+              const fa = Math.atan2(e.aimX - c.x, e.aimZ - c.z);
+              p.emit(c.x + Math.sin(fa) * 0.9, 1.15, c.z + Math.cos(fa) * 0.9, { n: 10, spd: 3.5, dx: Math.sin(fa), dz: Math.cos(fa), cone: 0.45, col: col[0], col2: col[1], life: 0.3, size: 0.4 });
+            }
+          }
           if (a.kind === "cone") {
             fx.cone(e.x, e.z, face, a.range, a.halfAngleDeg * DEG, e.empowered ? 0xfff0a0 : a.color, e.empowered ? 0.75 : 0.55);
             // The swing itself: its own effect, or a sprinkle of sparks along the arc.
@@ -1142,6 +1257,9 @@ export class GameView {
           } else if (a.kind === "scurry") {
             fx.wave(e.x, e.z, 1.5, a.color, 0.28, true);
             p.emit(e.x, 0.6, e.z, { n: 18, spd: 4, dx: -dx, dz: -dz, cone: 0.8, col: col[0], col2: col[1], life: 0.35, size: 0.4 });
+          } else if (a.kind === "heave") {
+            // The sweep of the grab: its cone flashes, as a melee swing's does.
+            fx.cone(e.x, e.z, face, a.range, a.halfAngleDeg * DEG, a.color, 0.55);
           }
           if (a.kind === "groundAoe" && a.falling === true && !a.leaveZone) fx.meteor.flare(e.x, e.z, col);
           if (a.energyCost) {
@@ -1469,6 +1587,13 @@ export class GameView {
         }
         case "leapLand": {
           const a = abilityById(e.abilityId);
+          // A landing that hurts nobody (Trill's Flutter) comes down softly: a ring, no blast, no scorch, no shake.
+          if (a?.kind === "leap" && a.landing.onHit.damage <= 0) {
+            fx.wave(e.x, e.z, e.radius, a.color, 0.35);
+            p.emit(e.x, 0.3, e.z, { n: 12, spd: 2.2, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.35, size: 0.4, jit: 0.4 });
+            this.sound(a.sfx?.hit, e.x, e.z);
+            break;
+          }
           if (!this.spine.play(a?.vfx?.hit, this.camera, e.x, e.z, 1, 0)) fx.boom(e.x, e.z, e.radius, this.palette(unit(e.unit), state), a?.color ?? GOLD);
           this.sound(a?.sfx?.hit, e.x, e.z);
           break;
@@ -1553,7 +1678,8 @@ export class GameView {
         }
         case "companionSummon": {
           const c = unit(e.unit);
-          if (!c) break;
+          // (A double steps out beside its champion without a flourish: which of the two came second is not marked.)
+          if (!c || this.doubles.has(c.id)) break;
           const col = this.palette(c, state);
           if (this.rollsInCode(c, state)) fx.boulder.summon(e.x, e.z, col, this.hexOf(c, state, 0x8fc46b));
           p.emit(e.x, this.pets.get(c.id)?.centerHeight ?? 1, e.z, { n: 30, spd: 3.5, up: 0.8, col: col[0], col2: col[1], life: 0.5, size: 0.42, jit: 0.5 });
@@ -1563,6 +1689,11 @@ export class GameView {
         case "companionLeave": {
           const c = unit(e.unit);
           if (!c) break;
+          if (this.doubles.has(c.id)) {
+            // A double whose time is up comes apart like one that was hit, quietly.
+            if (!this.hidden.has(c.id)) this.popDouble(e.x, e.z, 0.5);
+            break;
+          }
           const col = this.palette(c, state);
           p.emit(e.x, this.pets.get(c.id)?.centerHeight ?? 1, e.z, { n: 20, spd: 2, vy: 1.6, col: col[0], col2: col[1], life: 0.45, size: 0.36, jit: 0.4 });
           break;
@@ -1595,7 +1726,51 @@ export class GameView {
         }
         case "companionCommand": {
           const c = unit(e.unit);
-          if (c) fx.wave(e.x, e.z, 1.1, teamHex(c.team), 0.4, true);
+          // (Where a double is headed is its own team's to know.)
+          if (c && !(this.doubles.has(c.id) && c.team !== this.viewerTeam)) fx.wave(e.x, e.z, 1.1, teamHex(c.team), 0.4, true);
+          break;
+        }
+        case "doublePop": {
+          // A double was hit (or spent by a fake-out): a burst of feathers where it stood. No number: it had no health.
+          if (this.hidden.has(e.unit)) break;
+          this.popDouble(e.x, e.z, 1);
+          const c = unit(e.unit);
+          if (c && e.by >= 0) overlay.floatText(e.x, 2.6, e.z, "pop", c.team === this.viewerTeam ? "#ff9d8f" : "#ffe2b8");
+          break;
+        }
+        case "doublePlace": {
+          // One more of him, standing: his own team sees it come (a ghost steps out); the other team sees him.
+          const c = unit(e.unit);
+          if (c && c.team === this.viewerTeam) fx.wave(e.x, e.z, 1.1, ALLY, 0.3);
+          break;
+        }
+        case "swap": {
+          // Two that look alike trade places: his own team sees the trade, the other sees nothing happen.
+          const u = unit(e.unit);
+          if (!u || u.team !== this.viewerTeam) break;
+          fx.wave(e.x, e.z, 1.2, ALLY, 0.25);
+          fx.wave(e.toX, e.toZ, 1.6, ALLY, 0.3, true);
+          p.emit(e.toX, 1, e.toZ, { n: 16, spd: 2.5, up: 0.6, col: FEATHERS[0], col2: FEATHERS[1], life: 0.4, size: 0.4, jit: 0.5 });
+          break;
+        }
+        case "fakeOut": {
+          // The one that was hit pops (with a double out, its own pop says so); he stands somewhere else.
+          const u = unit(e.unit);
+          if (!u) break;
+          if (e.double < 0) this.popDouble(e.x, e.z, 1);
+          this.sound(abilityById(e.abilityId)?.sfx?.hit, e.x, e.z);
+          if (u.team === this.viewerTeam) overlay.floatText(e.toX, 2.9, e.toZ, "Fake out!", "#e9eef5", true);
+          break;
+        }
+        case "mirrors": {
+          // The hall: its ring flashes once, and every one of them steps out in the same puff.
+          const a = abilityById(e.abilityId);
+          fx.wave(e.x, e.z, e.radius, a?.color ?? 0xe9eef5, 0.5, true);
+          for (const id of e.units) {
+            const c = unit(id);
+            if (!c || this.hidden.has(id)) continue;
+            p.emit(c.x, 1, c.z, { n: 14, spd: 2.5, up: 0.6, col: FEATHERS[0], col2: FEATHERS[1], life: 0.4, size: 0.4, jit: 0.5 });
+          }
           break;
         }
         case "companionArmed": {
@@ -1610,6 +1785,32 @@ export class GameView {
           if (!c) break;
           p.emit(c.x, 0.9, c.z, { n: 10, spd: 2.5, vy: 2, col: SPARK[0], col2: SPARK[1], life: 0.3, size: 0.3 });
           this.sound("countdown_tick", c.x, c.z, 1);
+          break;
+        }
+        case "swallow": {
+          // A mouth took something in: a gulp of motes drawn in to it, in its champion's colours.
+          const u = unit(e.unit);
+          if (!u || u.kind !== "champion" || this.unseen(state, u)) break;
+          const c = getChampion(u.champion);
+          p.emit(u.x, 1.3, u.z, { n: e.what === "gulp" ? 40 : 16, spd: 3, vy: 0.5, col: rgb(c.particles[0]), col2: rgb(c.particles[1]), life: 0.35, size: 0.3, jit: 0.4 });
+          this.sound("hook_hit", u.x, u.z, 0.7);
+          break;
+        }
+        case "spit": {
+          // ...and let it out: spat along the aim, or dropped, coughed up or left where its champion stands.
+          const u = unit(e.unit);
+          if (!u || u.kind !== "champion" || this.unseen(state, u)) break;
+          const c = getChampion(u.champion);
+          p.emit(e.x, 1.2, e.z, { n: e.what === "gulp" ? 36 : 14, spd: e.how === "spit" ? 5 : 2, vy: 0.8, col: rgb(c.particles[0]), col2: rgb(c.particles[1]), life: 0.4, size: 0.32, jit: 0.3 });
+          if (e.how !== "out") this.sound(e.how === "cough" ? "heavy_hit" : "shield_bash", e.x, e.z, 0.6);
+          break;
+        }
+        case "mawBlock": {
+          // An open mouth swallowed a blow: a ring on it, as a parry that caught one.
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          fx.wave(u.x, u.z, 1.4, 0xaeeaff, 0.25);
+          this.sound("counter_trigger", u.x, u.z, 0.8);
           break;
         }
         case "puff": {
@@ -1807,6 +2008,27 @@ export class GameView {
           this.sound(a?.sfx?.hit, e.x, e.z, 0.8);
           break;
         }
+        case "heaveGrab": {
+          // Caught and lifted: a ring of dust under them, and a jolt.
+          const t = unit(e.target);
+          if (!t) break;
+          fx.wave(t.x, t.z, 1.6, abilityById(e.abilityId)?.color ?? GOLD, 0.3, true);
+          p.emit(t.x, 0.4, t.z, { n: 18, spd: 3, up: 0.9, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.45, jit: 0.4 });
+          this.sound("heavy_hit", t.x, t.z, 0.8);
+          this.shakeAt(t.x, t.z, 0.25);
+          break;
+        }
+        case "heaveThrow": {
+          // Thrown: a burst the way it goes, from over his head.
+          const u = unit(e.unit);
+          const col = this.palette(u, state);
+          const a = abilityById(e.abilityId);
+          if (a) this.champs.get(e.unit)?.attack(a);
+          p.emit(e.x + e.dx * 0.8, 2.4, e.z + e.dz * 0.8, { n: 26, spd: 7, dx: e.dx, dz: e.dz, cone: 0.35, col: col[0], col2: col[1], life: 0.35, size: 0.45 });
+          this.sound(a?.sfx?.hit, e.x, e.z);
+          this.shakeAt(e.x, e.z, 0.35);
+          break;
+        }
         case "dashHit": {
           const t = unit(e.target);
           if (!t) break;
@@ -1900,6 +2122,60 @@ export class GameView {
           this.sound("blink", e.toX, e.toZ, e.unit >= 0 ? 0.8 : 0.4);
           break;
         }
+        // ---------- Fold (a first draft: plain rings and scraps of paper) ----------
+        case "gateOpen": {
+          const owner = unit(state.gates.find((g) => g.id === e.id)?.owner ?? -1);
+          const col = this.palette(owner, state);
+          for (const [x, z] of [
+            [e.ax, e.az],
+            [e.bx, e.bz],
+          ] as const) {
+            fx.wave(x, z, e.radius * 1.3, this.hexOf(owner, state, 0xffb6a3), 0.4, true);
+            p.emit(x, 0.4, z, { n: 16, spd: 2, up: 0.8, vy: 1.5, col: col[0], col2: col[1], life: 0.5, size: 0.3, jit: e.radius * 0.6 });
+          }
+          this.sound("blink", e.ax, e.az, 0.6);
+          break;
+        }
+        case "gateClose":
+          for (const [x, z] of [
+            [e.ax, e.az],
+            [e.bx, e.bz],
+          ] as const) {
+            fx.wave(x, z, 1.2, 0xfff4ec, 0.3);
+            p.emit(x, 0.3, z, { n: 10, spd: 1.5, up: 0.6, vy: 1, col: rgb("#fff4ec"), col2: rgb("#c9655a"), life: 0.4, size: 0.26, jit: 0.6 });
+          }
+          break;
+        case "wellReturn": {
+          // The fold opens again: what it swallowed comes back out.
+          fx.wave(e.x, e.z, 2, this.hexOf(unit(e.unit), state, 0xffb6a3), 0.35, true);
+          this.sound("wisp_shot", e.x, e.z);
+          break;
+        }
+        case "foldBurst": {
+          // The far side flashes as it folds over; scraps fly up along the crease.
+          const a = abilityById(e.abilityId);
+          const col = this.palette(unit(e.unit), state);
+          fx.slab(e.x, e.z, Math.atan2(e.nx, e.nz), e.halfLength * 2, e.depth, a?.color ?? 0xc9655a, 0.4, 0.55);
+          fx.slab(e.x, e.z, Math.atan2(-e.nx, -e.nz), e.halfLength * 2, e.depth, 0xfff4ec, 0.3, 0.22);
+          for (let i = -4; i <= 4; i++) {
+            const k = (i / 4) * e.halfLength;
+            p.emit(e.x + e.ux * k, 0.3, e.z + e.uz * k, { n: 6, spd: 2.5, up: 1, vy: 2, col: col[0], col2: col[1], life: 0.5, size: 0.3, jit: 0.4 });
+          }
+          this.shakeAt(e.x, e.z, 0.5);
+          this.sound(a?.sfx?.hit, e.x, e.z);
+          break;
+        }
+        case "foldMove": {
+          const col: [RGB, RGB] = [rgb("#fff4ec"), rgb("#c9655a")];
+          for (const [x, z] of [
+            [e.fromX, e.fromZ],
+            [e.toX, e.toZ],
+          ] as const) {
+            p.emit(x, 1, z, { n: 18, spd: 2.5, up: 0.6, vy: 0.6, col: col[0], col2: col[1], life: 0.45, size: 0.4, drag: 2, jit: 0.6 });
+          }
+          fx.wave(e.toX, e.toZ, 1.4, 0xc9655a, 0.3, true);
+          break;
+        }
         case "pad":
           fx.wave(e.x, e.z, 1.5, 0x3f9fd8, 0.3, true);
           p.emit(e.x, 0.3, e.z, { n: 26, spd: 2, vy: 5, col: rgb("#d5efff"), col2: rgb("#3f9fd8"), life: 0.5, size: 0.45, jit: 0.6 });
@@ -1909,6 +2185,77 @@ export class GameView {
           p.emit(e.x, 1.2, e.z, { n: 16, spd: 2, vy: 2, col: rgb("#ffe08a"), col2: rgb("#ff5a1f"), life: 0.4, size: 0.35 });
           this.sound("fire_charge", e.x, e.z, 0.7);
           break;
+        // ---------- Wick's hexes: placeholders (plain particles and rings, borrowed sounds) ----------
+        case "fizzle": {
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          // The button that was pressed goes up in a green puff, and the word says why nothing happened.
+          p.emit(u.x, 1.6, u.z, { n: 26, spd: 3, up: 0.6, col: HEX_GREEN[0], col2: HEX_GREEN[1], life: 0.5, size: 0.4, drag: 2.5, jit: 0.5 });
+          fx.wave(u.x, u.z, 1.3, 0x9dff00, 0.3);
+          overlay.floatText(u.x, 2.8, u.z, "Jinxed!", "#9dff00", true);
+          this.sound("cast_cancel", u.x, u.z);
+          break;
+        }
+        case "doomFed": {
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          p.emit(u.x, 2.9, u.z, { n: 10, spd: 1.6, up: 0.8, col: WAX[0], col2: WAX[1], life: 0.4, size: 0.3, jit: 0.25 });
+          overlay.floatText(u.x, 3.1, u.z, `+${e.fed}`, "#ffb347");
+          break;
+        }
+        case "doomBurst": {
+          const u = unit(e.unit);
+          if (u && this.unseen(state, u)) break;
+          // The candle goes off over the head; thrown, a ring runs out from where the witch stood, the way it throws.
+          p.emit(e.x, 2.6, e.z, { n: 46, spd: 6, up: 0.5, col: WAX[0], col2: FLAME[1], life: 0.55, size: 0.5, drag: 2.5, grav: 4, jit: 0.4 });
+          fx.wave(e.x, e.z, 1.6, 0xffb347, 0.3, true);
+          fx.light(e.x, 2.2, e.z, 0xffb347, 120, 0.3);
+          const away = Math.hypot(e.x - e.fromX, e.z - e.fromZ);
+          if (e.thrown && away > 1e-6) p.emit(e.x, 1, e.z, { n: 16, spd: 7, dx: (e.x - e.fromX) / away, dz: (e.z - e.fromZ) / away, cone: 0.5, col: FLAME[0], col2: FLAME[1], life: 0.35, size: 0.4, drag: 2 });
+          this.sound("fire_explosion", e.x, e.z, 0.6);
+          this.shakeAt(e.x, e.z, 0.25);
+          break;
+        }
+        case "melt": {
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          p.emit(e.x, 0.9, e.z, { n: 24, spd: 1.5, vy: -2, col: WAX[0], col2: WAX[1], life: 0.4, size: 0.4, jit: 0.5 });
+          fx.wave(e.x, e.z, 1.1, 0xf3e3b3, 0.3);
+          break;
+        }
+        case "rise": {
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          const a = abilityById(e.abilityId);
+          fx.wave(e.x, e.z, e.radius, a?.color ?? 0xf3e3b3, 0.38, true);
+          fx.disc(e.x, e.z, e.radius, a?.color ?? 0xf3e3b3, 0.3, 0.3);
+          p.emit(e.x, 0.3, e.z, { n: 34, spd: 4, up: 1, vy: 2, col: WAX[0], col2: WAX[1], life: 0.5, size: 0.42, drag: 2, grav: 5 });
+          this.sound("nova", e.x, e.z, 0.6);
+          break;
+        }
+        case "companionCircle":
+          fx.wave(e.x, e.z, e.radius, 0xf3e3b3, e.closeTime);
+          break;
+        case "circleBreak": {
+          // The line snaps round whoever stepped over it.
+          for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * Math.PI * 2;
+            p.emit(e.x + Math.cos(a) * 2.8, 0.2, e.z + Math.sin(a) * 2.8, { n: 3, spd: 2.5, up: 1, vy: 2, col: WAX[0], col2: WAX[1], life: 0.45, size: 0.34, grav: 5 });
+          }
+          const t = unit(e.target);
+          if (t && !this.unseen(state, t)) fx.wave(t.x, t.z, 1.4, 0xffd23f, 0.3, true);
+          this.sound("stun", e.x, e.z);
+          break;
+        }
+        case "effigy": {
+          const c = unit(e.unit);
+          const col = this.palette(c, state);
+          const h = e.phase === "rise" ? 0.3 : 0.9;
+          p.emit(e.x, h, e.z, { n: e.phase === "break" ? 46 : 28, spd: e.phase === "break" ? 5 : 3, up: 0.8, vy: e.phase === "rise" ? 2.5 : 0.5, col: col[0], col2: col[1], life: 0.55, size: 0.45, drag: 2, grav: e.phase === "rise" ? 0 : 5, jit: 0.4 });
+          if (e.phase === "rise") fx.wave(e.x, e.z, 1.2, teamHex(c?.team ?? 0), 0.35, true);
+          if (e.phase === "break") this.sound("wood_break", e.x, e.z);
+          break;
+        }
         case "explosion":
           fx.boom(e.x, e.z, e.radius, [rgb("#ffd36b"), rgb("#c0392b")], 0xff7a2b);
           p.emit(e.x, 0.8, e.z, { n: 80, spd: 10, up: 1, vy: 2.5, col: rgb("#ffd36b"), col2: rgb("#5a1a0a"), life: 0.9, size: 0.7, drag: 1.5, grav: 6, jit: 1 });
@@ -1916,12 +2263,125 @@ export class GameView {
           this.shakeAt(e.x, e.z, 0.8);
           this.sound("fire_explosion", e.x, e.z);
           break;
+        // ---------- a line that reels its caster in, a perch, a ricochet (placeholders: plain rings and dust) ----------
+        case "tether": {
+          // The thread from him to where it stuck, for the moment he is reeled in along it.
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          const a = abilityById(e.abilityId);
+          fx.strand(u.x, u.z, e.x, e.z, a?.color ?? 0xf0dcae, 0.3);
+          fx.wave(e.x, e.z, 0.7, a?.color ?? 0xf0dcae, 0.25);
+          break;
+        }
+        case "perch": {
+          const u = unit(e.unit);
+          if (u && !this.unseen(state, u)) fx.wave(e.x, e.z, 1.1, 0xf0dcae, 0.3, true);
+          break;
+        }
+        case "touchDown": {
+          // A landing: dust from under him, and a ring in his colour (it is what makes the next bite the heavy one).
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          p.emit(e.x, 0.3, e.z, { n: 14, spd: 2.6, up: 0.4, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.4, jit: 0.4 });
+          fx.wave(e.x, e.z, 1.3, abilityById(e.abilityId)?.color ?? 0xf0dcae, 0.28);
+          break;
+        }
+        case "vault": {
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          const col = this.palette(u, state);
+          p.emit(e.x, 1, e.z, { n: 16, spd: 3, up: 0.8, col: col[0], col2: col[1], life: 0.35, size: 0.35 });
+          this.sound("leap", e.x, e.z, 0.8);
+          break;
+        }
+        case "ricochetBounce": {
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          const col = this.palette(u, state);
+          fx.wave(e.x, e.z, 1.6, 0xf0dcae, 0.3, true);
+          p.emit(e.x, 1, e.z, { n: 22, spd: 5, dx: e.dx, dz: e.dz, cone: 0.9, col: col[0], col2: DUST[1], life: 0.4, size: 0.42 });
+          this.shakeAt(e.x, e.z, 0.25);
+          this.sound("shield_block", e.x, e.z, 0.9);
+          break;
+        }
+        case "ricochetPass": {
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          const col = this.palette(u, state);
+          p.emit(e.x, 1.1, e.z, { n: 18, spd: 6, up: 0.4, col: col[0], col2: col[1], life: 0.3, size: 0.4 });
+          this.sound(abilityById(e.abilityId)?.sfx?.hit, e.x, e.z);
+          break;
+        }
+        case "encore": {
+          // A button given back: light on whoever got it and the word over them; their own side reads which button.
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          const a = e.abilityId ? abilityById(e.abilityId) : undefined;
+          const color = a?.color ?? "#f3e2a8";
+          const col = this.palette(unit(e.by), state);
+          if (e.slot) {
+            fx.wave(u.x, u.z, 1.4, color, 0.45, true);
+            p.emit(u.x, 1.4, u.z, { n: 28, spd: 3, vy: 1.8, col: rgb(color), col2: col[1], life: 0.55, size: 0.34, jit: 0.4 });
+            overlay.floatText(u.x, 3.1, u.z, u.team === this.viewerTeam ? `Encore: ${KEY_LABELS[e.slot] ?? e.slot}` : "Encore!", color, true);
+          } else {
+            p.emit(u.x, 1.4, u.z, { n: 8, spd: 1.5, vy: 0.8, col: rgb(color), col2: col[1], life: 0.4, size: 0.26, jit: 0.3 });
+            if (u.team === this.viewerTeam) overlay.floatText(u.x, 3.1, u.z, "nothing to give back", "#d9d2c5");
+          }
+          break;
+        }
+        case "domeSpawn": {
+          const a = abilityById(e.abilityId);
+          fx.wave(e.x, e.z, e.radius, a?.color ?? 0x5c7a99, 0.45, true);
+          this.sound("orb_spawn", e.x, e.z, 0.5);
+          break;
+        }
+        case "companionStand": {
+          // The Fork lands and starts to hum: a ring out to how far the hum reaches. Not where the viewer cannot see it.
+          const c = unit(e.unit);
+          if (!c || this.unseen(state, c)) break;
+          const col = this.palette(c, state);
+          fx.wave(e.x, e.z, e.radius, teamHex(c.team), 0.4);
+          p.emit(e.x, 0.3, e.z, { n: 10, spd: 2.2, up: 0.7, col: DUST[0], col2: DUST[1], life: 0.35, size: 0.4, jit: 0.3 });
+          p.emit(e.x, 1.3, e.z, { n: 8, spd: 1.2, vy: 0.8, col: col[0], col2: col[1], life: 0.5, size: 0.26 });
+          this.sound("blade_hit", e.x, e.z, 0.6);
+          break;
+        }
+        case "companionPulse": {
+          // Rung: the pulse goes out to its whole reach, in its side's colour (it is a shove). Always drawn: a danger.
+          const c = unit(e.unit);
+          const col = this.palette(c, state);
+          const hex = c ? teamHex(c.team) : 0xffffff;
+          fx.wave(e.x, e.z, e.radius, hex, 0.3, true);
+          fx.disc(e.x, e.z, e.radius, hex, 0.25, 0.3);
+          p.emit(e.x, 1.3, e.z, { n: 30, spd: 7, up: 0.2, col: col[0], col2: col[1], life: 0.35, size: 0.34, drag: 2 });
+          this.shakeAt(e.x, e.z, 0.15);
+          this.sound("shield_bash", e.x, e.z, 0.7);
+          break;
+        }
+        case "rewind": {
+          // Taken back: a wisp where it was, a ring and light where it stands again, and what it got back over its head.
+          const u = unit(e.target);
+          if (!u || this.unseen(state, u)) break;
+          const a = abilityById(e.abilityId);
+          const color = a?.color ?? "#f3e2a8";
+          const col = this.palette(unit(e.unit), state);
+          p.emit(e.fromX, 1.2, e.fromZ, { n: 20, spd: 1.6, vy: 1, col: col[0], col2: col[1], life: 0.5, size: 0.4, jit: 0.5 });
+          fx.wave(e.toX, e.toZ, 1.5, color, 0.45, true);
+          p.emit(e.toX, 1.2, e.toZ, { n: 30, spd: 2.6, vy: 1.8, col: rgb(color), col2: col[1], life: 0.6, size: 0.36, jit: 0.4 });
+          if (e.health >= 1) overlay.floatText(e.toX, 2.9, e.toZ, `+${Math.round(e.health)}`, "#9dff9a", true);
+          break;
+        }
         default:
           break;
       }
     }
   }
 }
+
+/** Wick's placeholder particles: wax, its flame, and the green of a jinx. */
+const WAX: [RGB, RGB] = [rgb("#f3e3b3"), rgb("#8a6f4a")];
+const FLAME: [RGB, RGB] = [rgb("#ffd27a"), rgb("#b3421a")];
+const HEX_GREEN: [RGB, RGB] = [rgb("#d8ff7a"), rgb("#3a6b00")];
 
 /** Fx's plain visuals, left out for an event a champion's module draws itself. */
 const MUTED_FX = new Set(["wave", "disc", "cone", "boom", "light", "scorch"]);

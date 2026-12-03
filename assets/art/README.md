@@ -146,11 +146,44 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
   (`lullaby`; drawn in fur it reads as a hat), a moth in flight over a dotted trail of dust (`flit`), one wing spread
   like a fan with one gust arc (`wingbeat`), and her pewter lantern with a moth's shadow in the light (`vigil`).
 
+- The seven drafts of December 2026 (Gulp, Trill, Wick, Feint, Fold, Latch, Haul): each portrait is the owner's pick of
+  two concepts (`art-source/characters/<id>/concept_{a,b}_portrait.webp`: Gulp A, Trill A, Wick B, Feint B, Fold B,
+  Latch B, Haul A), drawn with Lune's portrait as the style reference (and Hush's as a second one for the creatures) and
+  the design written out in full; a first Gulp A raised one finger and read as a rude gesture ("with all four fingers
+  spread wide open, palm to the viewer" fixed it). Each tile was drawn from its own portrait by the tile prompt, with
+  the background of `docs/ART_STYLE.md` §3 named as hex.
+- Their fifty icons (seven a kit, and Gulp's Spit Out) were drawn in one pass with the prompts above, each with two
+  references: the style guide of its tier (Lune's `shard` for a plain icon, Hush's `lanternMoth` for a companion,
+  Pyra's `meteor` for an ultimate) and its own champion's portrait, "only for the look and colours of their gear; do
+  not draw the character unless the subject says so". Colour lines: Gulp "cobalt blue, pale cream and nickel grey …
+  Background: flat deep cobalt blue (#17307a)"; Trill "royal violet, ivory cream and rose gold … (#3b1a6e)"; Wick
+  "tallow ivory, oxblood wine and dark tin grey … (#3d3420)"; Feint "black, white and chrome silver … (#2a2a31)"; Fold
+  "peach-salmon paper, cream paper and charcoal ink grey. Everything is folded paper: flat facets and sharp creases …
+  (#5a2a22)"; Latch "tawny sand, bone white and soot black … (#4a3a1c)"; Haul "slate blue-grey, ivory and rusted iron
+  brown … (#24384a)". What had to be said twice:
+  - **A companion's bright background.** With the plain icons' head ("do not include its … background") all seven
+    companions came out on their champion's dark colour. A head of their own fixed it: "match … above all its BACKGROUND
+    TREATMENT: one flat, bright, light colour edge to edge", then the colour as hex and "It is NOT dark, NOT navy, NOT
+    brown, NOT charcoal". Trill's Fork needed the colour in its subject line as well.
+  - **Sunburst rays that are not Grakk's.** "Ivory and pale tallow yellow" and "sand yellow" both came out as his bright
+    yellow; "pale ivory (#f5ecd2) and dusky rose (#d98a9a); no yellow at all" (Wick) and "tawny sand (#e0bd7c) and pale
+    bone white; no bright yellow" (Latch) did not.
+  - Wick's Jinx was asked for as two crossed pins tied with thread and came out as a pair of shears tied shut, which
+    says the button better and was kept.
+  - **A thing on R is not a character** (`docs/ART_STYLE.md` §6). The companion prompt gave Trill's Fork and Wick's
+    Snuffer a face and wings; the owner had them redrawn. For a thing the prompt is its own: "Square icon of the THING a
+    hero's ability puts on the arena. It is an object, not a creature and not a character: NO face, NO eyes, NO mouth,
+    NO arms, NO legs, NO clothes on it. One object, centred, filling about 85% of the frame, with a thick black ink
+    outline, drawn with weight and presence", on the same bright flat background. Haul's Anchor came out plain the
+    first time.
+  - Latch's Pounce was first a jumping spider in a leap; he is a man in a spider's mask, so it is "a masked assassin
+    leaping, seen from the side … A man, not a spider".
+
 A motion ability names its single trail in the subject and marks it "(asked for)": "ONE clean crescent swing arc
 behind the blade (asked for)". Without that the model either drops the trail or adds three. Grakk's Axe Throw
 (`axethrow`) is the axe inside ONE circular spin trail: a full ring, so it does not share Cleave's crescent outline.
 
-**Companion icon** (R) replaces the icon rules with: "Square icon of a hero's COMPANION creature … It is a character
+**Companion icon** (R: what the kit puts on the field; for a creature, and for a thing see the note on the seven drafts below) replaces the icon rules with: "Square icon of a hero's COMPANION creature … It is a character
 portrait, livelier and more colourful than a normal ability icon. The creature's head and shoulders, centred, filling
 about 85% of the frame, looking at the viewer, full of character, with a thick black ink outline. Full colour: four
 or five saturated colours plus black ink and one highlight. Background: one flat, BRIGHT, saturated colour filling

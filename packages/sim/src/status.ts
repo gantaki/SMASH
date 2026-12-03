@@ -3,10 +3,11 @@
 // Nothing else in the sim reads or writes `unit.status` directly: it goes through these functions.
 
 import { STATUSES, STATUS_IDS, getChampion, rules, type Ability, type AbilitySlot, type OnHit, type StatusBlocks, type StatusId, type StatusSpec, type StatusStat } from "@smash/content";
-import { cancelCast, heal, hurt } from "./combat.ts";
+import { burstDoom, cancelCast, heal, hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { angleDiff } from "./math.ts";
-import { abilityOf, creditOf, unitById, type ChampionUnit, type MatchState, type StatusState, type Unit } from "./state.ts";
+import { mouthBlocks } from "./mouth.ts";
+import { abilityOf, companionOf, creditOf, isDouble, isEffigy, unitById, type ChampionUnit, type MatchState, type StatusState, type Unit } from "./state.ts";
 
 const DEG = Math.PI / 180;
 
@@ -77,15 +78,25 @@ export const sightRange = (u: Unit): number => Math.min(rules.vision.range, stat
 
 /**
  * Where a status walks its champion, whatever the player wants (StatusDef.walks): a unit vector, or null when no
- * status does. A fear walks away from the champion that put it on; with nobody to run from, it stands.
+ * status does. A fear walks away from the champion that put it on; with nobody to run from, it stands. A lure walks
+ * toward it: toward that champion's Double if it is out (the `double` command), and stands once it has got there.
  */
 export function drivenWalk(state: MatchState, u: ChampionUnit): { x: number; z: number } | null {
   for (const id of STATUS_IDS) {
-    if (STATUSES[id].walks !== "away") continue;
+    const way = STATUSES[id].walks;
+    if (!way) continue;
     const s = statusOf(u, id);
     if (!s) continue;
     const from = unitById(state, s.source);
     if (!from) return { x: 0, z: 0 };
+    if (way === "toward") {
+      const pet = from.kind === "champion" ? companionOf(state, from) : undefined;
+      const to = pet && !pet.dead && isDouble(state, pet) ? pet : from;
+      const tx = to.x - u.x;
+      const tz = to.z - u.z;
+      const td = Math.hypot(tx, tz);
+      return td > u.radius + to.radius ? { x: tx / td, z: tz / td } : { x: 0, z: 0 };
+    }
     const dx = u.x - from.x;
     const dz = u.z - from.z;
     const d = Math.hypot(dx, dz);
@@ -103,8 +114,21 @@ export function stanceAbility<K extends "counter" | "veil" | "hover" | "bristle"
   return a?.kind === id ? (a as Extract<Ability, { kind: K }>) : undefined;
 }
 
+/**
+ * What hides a veiled champion and how fast it walks meanwhile: its veil ability's numbers, or those of the fake-out
+ * that put the veil on (FakeOutAbility.veil).
+ */
+export function veilOf(u: Unit): { revealRange: number; moveMultiplier: number } | undefined {
+  const slot = statusSlot(u, "veil");
+  if (u.kind !== "champion" || !slot) return undefined;
+  const a = abilityOf(u, slot);
+  return a?.kind === "veil" ? a : a?.kind === "fakeOut" ? a.veil : undefined;
+}
+
 /** A channel that cannot be stopped is running, or a charge that cannot be: from the start of its wind-up to its end. */
 function unstoppableAction(u: ChampionUnit): boolean {
+  // A ricochet in flight (RicochetAbility).
+  if (u.ricochet) return true;
   if (u.channel) {
     const a = abilityOf(u, u.channel.slot);
     if (a?.kind === "channel" && a.unstoppable) return true;
@@ -163,9 +187,12 @@ export const isUnstoppable = (u: Unit): boolean =>
 
 /** Whether `id` would take on this unit right now (it is alive, can carry it, and is not immune to it). */
 export function canReceive(u: Unit, id: StatusId): boolean {
-  if (u.dead) return false;
+  // An effigy is wax: nothing takes on it (what its owner's side puts on it lands on its victim instead, combat.ts).
+  if (u.dead || isEffigy(u)) return false;
   const def = STATUSES[id];
   if (u.kind === "companion" && !def.companions) return false;
+  // Inside another unit (swallowed, a rider on its host): nothing an enemy does reaches it there.
+  if (u.inside >= 0 && (def.category === "control" || def.category === "debuff")) return false;
   if (def.category === "control") return !isUnstoppable(u);
   if (def.category === "debuff") return !isInvulnerable(u);
   return true;
@@ -192,10 +219,12 @@ export function blocked(u: Unit, what: keyof StatusBlocks): boolean {
  * it is how its champion gets away (over crates, out of a shove's reach), whatever it is drawn as.
  */
 export const isMobility = (a: Ability): boolean =>
-  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "roll" || a.kind === "hover" || a.kind === "recoil";
+  a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "roll" || a.kind === "hover" || a.kind === "recoil" || a.kind === "switch" || a.kind === "ricochet";
 
 /** Statuses forbid using this ability right now (cooldowns, costs and what the champion is busy with aside). */
 export function abilityBlocked(u: Unit, slot: AbilitySlot, a: Ability): boolean {
+  // (A full mouth forbids what would fill it again: not a status, but asked wherever a status is: mouth.ts.)
+  if (u.kind === "champion" && mouthBlocks(u, a)) return true;
   if (blocked(u, slot === "primary" ? "basic" : "abilities")) return true;
   return isMobility(a) && blocked(u, "mobility");
 }
@@ -265,6 +294,10 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
   } else {
     setStatus(u, id, { time: duration, amount, fading, source, slot });
   }
+  // What a spec adds for its one status (a doom that throws, a jinx's price) is kept with the status it put on.
+  const on = u.status[id];
+  if (on && spec.throws) on.throws = spec.throws;
+  if (on && spec.fizzle) on.fizzle = spec.fizzle;
   if (def.interrupts) interrupt(ctx, u, id);
   ctx.events.push({ t: "status", unit: u.id, status: id, duration, source });
   return true;
@@ -290,9 +323,23 @@ export function cleanse(ctx: Ctx, u: Unit): void {
   }
 }
 
-/** The unit took damage: what any damage ends (StatusDef.breaksOnDamage: a sleep) is over. */
-export function breakOnDamage(ctx: Ctx, u: Unit): void {
-  for (const id of STATUS_IDS) if (STATUSES[id].breaksOnDamage && u.status[id]) removeStatus(ctx, u, id, "broken");
+/** Numerical slack on a status's damage budget (StatusDef.breaksAfterDamage). */
+const BUDGET_EPS = 1e-6;
+
+/**
+ * The unit took `damage`: what any damage ends (StatusDef.breaksOnDamage: a sleep) is over, and what a set amount of
+ * damage ends (StatusDef.breaksAfterDamage: a frog) has that much less left to take, and ends when nothing is left.
+ */
+export function breakOnDamage(ctx: Ctx, u: Unit, damage = 0): void {
+  for (const id of STATUS_IDS) {
+    const s = u.status[id];
+    if (!s) continue;
+    if (STATUSES[id].breaksOnDamage) removeStatus(ctx, u, id, "broken");
+    else if (STATUSES[id].breaksAfterDamage) {
+      s.amount -= damage;
+      if (s.amount <= BUDGET_EPS) removeStatus(ctx, u, id, "broken");
+    }
+  }
 }
 
 // ---------- stacks ----------
@@ -327,6 +374,58 @@ export function addBarbs(ctx: Ctx, u: Unit, count: number, source: Unit | null):
   if (!spec) return;
   const on = addStacks(ctx, u, "quills", count, spec.maxStacks, spec.duration, source);
   if (on) ctx.events.push({ t: "barbs", unit: u.id, source: on.owner, stacks: on.stacks });
+}
+
+// ---------- a doom that is fed and snuffed, a jinx that is spent ----------
+
+/** The doom `owner` (a champion's id) put on the unit, if it carries one of that champion's. */
+export function doomOf(u: Unit, owner: number): StatusState | undefined {
+  const s = statusOf(u, "doom");
+  return s && s.source === owner ? s : undefined;
+}
+
+/**
+ * A hit feeds the doom its own champion put on the unit (OnHit.feedsDoom): `damage` more when it goes off, at most
+ * `times` times a doom. Returns whether there was one to feed, with room.
+ */
+export function feedDoom(ctx: Ctx, u: Unit, feed: { damage: number; times: number }, source: Unit | null): boolean {
+  const owner = creditOf(ctx.state, source ?? undefined)?.id ?? -1;
+  const s = owner >= 0 ? doomOf(u, owner) : undefined;
+  if (!s || (s.fed ?? 0) >= feed.times) return false;
+  s.fed = (s.fed ?? 0) + 1;
+  s.amount += feed.damage;
+  ctx.events.push({ t: "doomFed", unit: u.id, source: owner, fed: s.fed, amount: s.amount });
+  return true;
+}
+
+/**
+ * A hit snuffs the doom its own champion put on the unit (OnHit.snuffsDoom): it goes off now, as when its time runs
+ * out. Returns whether there was one.
+ */
+export function snuffDoom(ctx: Ctx, u: Unit, source: Unit | null): boolean {
+  const owner = creditOf(ctx.state, source ?? undefined)?.id ?? -1;
+  const s = owner >= 0 ? doomOf(u, owner) : undefined;
+  if (!s) return false;
+  removeStatus(ctx, u, "doom", "consumed");
+  burstDoom(ctx, u, s, true);
+  return true;
+}
+
+/**
+ * A jinxed champion is about to start an ability in `slot` (never its basic attack): the ability is lost instead. The
+ * button goes on the jinx's cooldown (or keeps its own, if that is longer), the champion is silenced, and the jinx is
+ * spent. Returns whether it fizzled.
+ */
+export function jinxFizzle(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, abilityId: string): boolean {
+  const s = slot === "primary" ? undefined : statusOf(u, "jinx");
+  if (!s) return false;
+  removeStatus(ctx, u, "jinx", "consumed");
+  ctx.events.push({ t: "fizzle", unit: u.id, slot, abilityId });
+  if (s.fizzle) {
+    u.cooldowns[slot] = Math.max(u.cooldowns[slot], s.fizzle.cooldown * ctx.state.tuning.cooldown);
+    applyStatus(ctx, u, { id: "silence", duration: s.fizzle.silence }, { source: unitById(ctx.state, s.source) ?? null });
+  }
+  return true;
 }
 
 /** Drops everything (death, a new round). No events. */
@@ -367,7 +466,7 @@ export function runDownStatuses(ctx: Ctx, u: Unit): void {
     if (s.time > 0) continue;
     removeStatus(ctx, u, id, "expired");
     // What its time running out does (a doom): after it is off, so a blow that kills finds nothing left to clear.
-    if (STATUSES[id].onExpire === "damage") hurt(ctx, u, s.amount, unitById(ctx.state, s.source) ?? null, { dot: true, blow: true });
+    if (STATUSES[id].onExpire === "damage") burstDoom(ctx, u, s, false);
   }
 }
 

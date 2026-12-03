@@ -1,14 +1,15 @@
 // Companions. A companion is not on the field until its owner commands it: it appears beside the owner, carries the
 // command out (CompanionDef.command) and leaves. Killed while out, it cannot be summoned again for a while.
 
-import { arena, getChampion, rules, type CompanionDef, type OnHit } from "@smash/content";
+import { arena, getChampion, rules, type Ability, type CompanionDef, type OnHit } from "@smash/content";
 import { applyOnHit, damageStructuresInArea, heal, hittables, hurt, movable, moveForced, pushCrates, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { clearLine, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile, spawnZone } from "./projectiles.ts";
-import { championById, chargeShareOf, companionOf, enemiesOf, holdCharge, offGround, resetCompanion, unitById, type ChampionUnit, type CompanionUnit, type Unit } from "./state.ts";
+import { aimGate } from "./surfaces.ts";
+import { championById, champions, chargeShareOf, companionOf, effigyOf, enemiesOf, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "./state.ts";
 import { applyStatus, blocked, clearStatuses, displacementFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
@@ -37,6 +38,7 @@ export const companionDef = (state: Ctx["state"], c: CompanionUnit): CompanionDe
 /** The command is over (or the owner is dead): the companion leaves the field unharmed. */
 function leave(ctx: Ctx, c: CompanionUnit): void {
   c.dead = true;
+  c.inside = -1;
   c.forced = null;
   c.target = -1;
   c.vx = c.vz = 0;
@@ -54,6 +56,8 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   }
   // A lantern comes with its light at the base; one already out keeps what it was fed.
   if (cmd.kind === "lantern" && c.light <= 0) c.light = cmd.light.base;
+  // A double repeats its owner from the moment it is sent, on the run as well as standing.
+  if (cmd.kind === "double") c.echo = cmd.damage;
   let t = reach(state, owner, aim, cmd.maxRange);
   c.target = -1;
   // A new command may pin, and be sent at somebody, again.
@@ -77,8 +81,17 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
     c.modeTime = cmd.windup;
     c.face = Math.atan2(c.rollX, c.rollZ);
   } else {
-    // A mine is thrown over whatever stands in the way, and comes down beside what it cannot lie inside.
-    if (cmd.kind === "chase") t = resolveSolid(state, t.x, t.z, c.radius);
+    // A rider goes to a champion of its side, not to a point; one already riding gets off its host first.
+    if (cmd.kind === "ride") {
+      const host = rideHost(state, owner, aim, cmd.maxRange);
+      c.inside = -1;
+      c.target = host.id;
+      t = { x: host.x, z: host.z };
+    }
+    // A mine is thrown over whatever stands in the way, and comes down beside what it cannot lie inside (a fork too).
+    if (cmd.kind === "chase" || cmd.kind === "fork") t = resolveSolid(state, t.x, t.z, c.radius);
+    // So is a post that is thrown (an anchor): it lies beside what stands there, itself aside.
+    if (cmd.kind === "post" && cmd.thrown) t = resolveSolid(state, t.x, t.z, c.radius, { skipUnitId: c.id });
     // A flying one can hold a point over anything, but from inside a wall or a pillar it would see nothing: it
     // takes the nearest spot beside it.
     if (def.flying) {
@@ -87,6 +100,8 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
         if (pen) t = { x: t.x + pen.nx * pen.depth, z: t.z + pen.nz * pen.depth };
       }
     }
+    // A gate is laid where its whole ring is clear, apart from the pair's other ring: the crane hangs over it.
+    if (cmd.kind === "gate") t = aimGate(ctx, owner, t, cmd.radius);
     c.mode = "go";
     c.modeTime = (Math.hypot(t.x - c.x, t.z - c.z) / def.commandSpeed) * GO_PATIENCE + 1;
   }
@@ -193,6 +208,53 @@ export function sicCompanion(ctx: Ctx, owner: ChampionUnit, target: Unit): boole
   return true;
 }
 
+/** The champion's doubles on the field that repeat its shots (the `double` command): not a still image. */
+export const repeatersOf = (state: Ctx["state"], owner: ChampionUnit): CompanionUnit[] =>
+  state.units.filter((u): u is CompanionUnit => u.kind === "companion" && u.owner === owner.id && !u.dead && u.echo > 0);
+
+/** Of the champion's doubles that shoot, the one standing nearest `p`: the one it trades places with. */
+export function nearestRepeater(state: Ctx["state"], owner: ChampionUnit, p: Vec2): CompanionUnit | undefined {
+  let best: CompanionUnit | undefined;
+  for (const c of repeatersOf(state, owner)) if (!best || Math.hypot(c.x - p.x, c.z - p.z) < Math.hypot(best.x - p.x, best.z - p.z)) best = c;
+  return best;
+}
+
+/**
+ * Stands one more double of the champion's at (x, z) for `time` seconds, turned as the champion is: a unit the
+ * `double` command keeps ready (its `spares`). `echo`: the share of their damage it repeats the champion's shots for
+ * (0: a still image). Returns it, or null when every unit is out already.
+ */
+export function placeDouble(ctx: Ctx, owner: ChampionUnit, x: number, z: number, time: number, echo: number): CompanionUnit | null {
+  const cmd = getChampion(owner.champion).companion?.command;
+  if (cmd?.kind !== "double" || time <= 0) return null;
+  // The Double itself is the command's; the others stand in for the kit's other buttons.
+  const c = ctx.state.units.find((u): u is CompanionUnit => u.kind === "companion" && u.owner === owner.id && u.dead && u.id !== owner.companion);
+  if (!c) return null;
+  resetCompanion(c, owner);
+  c.x = c.tx = x;
+  c.z = c.tz = z;
+  c.mode = "double";
+  c.modeTime = time;
+  c.echo = echo;
+  ctx.events.push({ t: "doublePlace", unit: c.id, x, z });
+  return c;
+}
+
+/**
+ * A double is popped (it was hit, or its champion's fake-out spent it): gone from the field at (x, z), which is where
+ * it is seen to pop. Not a death: nothing is paid for it and it can be made again at once.
+ */
+export function popDouble(ctx: Ctx, c: CompanionUnit, by: number, x = c.x, z = c.z): void {
+  c.dead = true;
+  c.hp = 0;
+  c.forced = null;
+  c.target = -1;
+  c.vx = c.vz = 0;
+  c.echo = 0;
+  clearStatuses(c);
+  ctx.events.push({ t: "doublePop", unit: c.id, x, z, by });
+}
+
 /** What a hunter's pounce lands: its onHit, without what holds (a root, a stun) once it has pinned this command. */
 function pounceOnHit(c: CompanionUnit, onHit: OnHit): OnHit {
   if (!c.pinned) return onHit;
@@ -244,6 +306,130 @@ export function blowCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: num
   return true;
 }
 
+/**
+ * Whom a rider is sent to (the `ride` command): of the champions of its side on the field within `maxRange` of its
+ * owner, the owner included, the one nearest the aim point.
+ */
+export function rideHost(state: MatchState, owner: ChampionUnit, aim: Vec2, maxRange: number): ChampionUnit {
+  let best = owner;
+  let bestD = Math.hypot(owner.x - aim.x, owner.z - aim.z);
+  for (const t of champions(state)) {
+    if (t.team !== owner.team || t === owner || !onField(t) || Math.hypot(t.x - owner.x, t.z - owner.z) > maxRange) continue;
+    const d = Math.hypot(t.x - aim.x, t.z - aim.z);
+    if (d < bestD) {
+      best = t;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * A rider settles on `host` for `time` seconds with `hp` health (summoned there if it was off the field: spat out of
+ * its owner's mouth, or dropped from it). It is inside its host from now on (UnitBase.inside): what would hurt the
+ * host hurts it (combat.ts hurt), and nothing targets it by itself.
+ */
+export function rideOn(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, host: ChampionUnit, time: number, hp: number): void {
+  if (c.dead) resetCompanion(c, owner);
+  c.hp = Math.min(c.maxHp, hp);
+  c.mode = "ride";
+  c.modeTime = time;
+  c.inside = host.id;
+  c.target = host.id;
+  c.forced = null;
+  c.x = c.tx = host.x;
+  c.z = c.tz = host.z;
+  c.vx = c.vz = 0;
+  ctx.events.push({ t: "companionRide", unit: c.id, host: host.id, x: host.x, z: host.z });
+}
+
+/** The rider on this champion, if one rides it. */
+export const riderOf = (state: MatchState, host: ChampionUnit): CompanionUnit | undefined =>
+  state.units.find((u): u is CompanionUnit => u.kind === "companion" && !u.dead && u.mode === "ride" && u.inside === host.id);
+
+/** One tick of a rider on its host: it goes where the host goes, until its time is up or the host is gone. */
+function ride(ctx: Ctx, c: CompanionUnit): void {
+  const host = c.inside >= 0 ? unitById(ctx.state, c.inside) : undefined;
+  c.modeTime -= ctx.dt;
+  if (!host || host.dead || c.modeTime <= 0) return leave(ctx, c);
+  c.x = host.x;
+  c.z = host.z;
+  c.face = host.face;
+}
+
+/** The enemy champions standing inside a companion's circle (the `circle` command), drawn or still closing. */
+function circled(ctx: Ctx, c: CompanionUnit, radius: number): ChampionUnit[] {
+  return champions(ctx.state).filter((e) => e.team !== c.team && !e.dead && Math.hypot(e.x - c.tx, e.z - c.tz) < radius);
+}
+
+/**
+ * Its owner's shot hits the companion that has drawn a circle (a shot with `throughCompanion: stamp`): the shot's
+ * onHit lands on every enemy champion standing inside the circle. Returns whether there was a circle to stamp through.
+ */
+export function stampCompanion(ctx: Ctx, owner: ChampionUnit, onHit: OnHit): boolean {
+  const c = companionOf(ctx.state, owner);
+  const cmd = c ? companionDef(ctx.state, c).command : undefined;
+  if (!c || c.dead || c.mode !== "circle" || cmd?.kind !== "circle") return false;
+  for (const e of circled(ctx, c, cmd.radius)) applyOnHit(ctx, e, onHit, owner, c.tx, c.tz);
+  return true;
+}
+
+/**
+ * One tick of a circle (the `circle` command): it closes, then stands. Once it has closed, the first enemy champion
+ * to cross its line on the ground, either way, takes the command's onCross, and the circle breaks. In the air the
+ * line is not touched: a leap counts as being where it comes down from the moment it leaves the ground, a flight
+ * crosses nothing, and a blink goes from one side to the other without passing the line.
+ */
+function circle(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"], { kind: "circle" }>): void {
+  c.modeTime -= ctx.dt;
+  if (c.modeTime <= 0) return leave(ctx, c);
+  const closed = c.modeTime <= cmd.duration;
+  const inside: number[] = [];
+  let crossed: ChampionUnit | undefined;
+  for (const e of champions(ctx.state)) {
+    if (e.team === c.team || e.dead) continue;
+    const at = e.leap ? { x: e.leap.x1, z: e.leap.z1 } : e;
+    const isIn = Math.hypot(at.x - c.tx, at.z - c.tz) < cmd.radius;
+    if (isIn) inside.push(e.id);
+    if (!closed || crossed || isIn === c.ringed.includes(e.id) || offGround(e)) continue;
+    // A blink this tick took it from one side to the other without touching the line.
+    if (ctx.events.some((ev) => ev.t === "blink" && ev.unit === e.id)) continue;
+    crossed = e;
+  }
+  c.ringed = inside;
+  if (!crossed || ctx.state.phase !== "fight") return;
+  applyOnHit(ctx, crossed, cmd.onCross, c, c.tx, c.tz);
+  ctx.events.push({ t: "circleBreak", unit: c.id, target: crossed.id, x: c.tx, z: c.tz });
+  leave(ctx, c);
+}
+
+/**
+ * An effigy rises (EffigyAbility): its owner's effigy unit comes onto the field `distance` meters in front of the
+ * owner, standing for `victim`: solid like a companion lying as cover, with the ability's health, for its duration.
+ * One that already stands is replaced.
+ */
+export function raiseEffigy(ctx: Ctx, owner: ChampionUnit, a: Extract<Ability, { kind: "effigy" }>, victim: ChampionUnit): void {
+  const { state } = ctx;
+  const e = effigyOf(state, owner);
+  if (!e) return;
+  resetCompanion(e, owner, true);
+  // Beside whatever solid stands there, never inside it.
+  const p = resolveSolid(state, owner.x + Math.sin(owner.face) * a.distance, owner.z + Math.cos(owner.face) * a.distance, a.radius);
+  Object.assign(e, { x: p.x, z: p.z, tx: p.x, tz: p.z, hp: a.hp, maxHp: a.hp, radius: a.radius, dead: false, mode: "cover", modeTime: a.duration, target: victim.id, face: Math.atan2(victim.x - p.x, victim.z - p.z) } satisfies Partial<CompanionUnit>);
+  ctx.events.push({ t: "effigy", unit: e.id, victim: victim.id, x: e.x, z: e.z, phase: "rise" });
+}
+
+/** One tick of an effigy: it stands until its time is up, or until the champion it stands for is dead. */
+function effigy(ctx: Ctx, e: CompanionUnit): void {
+  e.vx = e.vz = 0;
+  e.forced = null;
+  e.modeTime -= ctx.dt;
+  const victim = championById(ctx.state, e.target);
+  if (e.modeTime > 0 && victim && !victim.dead) return;
+  e.dead = true;
+  ctx.events.push({ t: "effigy", unit: e.id, victim: e.target, x: e.x, z: e.z, phase: "end" });
+}
+
 /** A lantern's light falls on its side: allied champions within its reach are healed at its strength for a moment. */
 function shine(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"], { kind: "lantern" }>, owner: ChampionUnit): void {
   for (const u of ctx.state.units) {
@@ -251,6 +437,38 @@ function shine(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"],
     if (Math.hypot(u.x - c.x, u.z - c.z) >= cmd.radius + u.radius * rules.areaBodyFactor) continue;
     applyStatus(ctx, u, { id: "regen", amount: c.light, duration: cmd.linger }, { source: owner });
   }
+}
+
+/** A fork's hum falls on its side: allied champions within its reach (its owner too) get what its aura carries, for a moment. */
+function hum(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"], { kind: "fork" }>, owner: ChampionUnit): void {
+  for (const u of ctx.state.units) {
+    if (u.kind !== "champion" || u.team !== c.team || u.dead) continue;
+    if (Math.hypot(u.x - c.x, u.z - c.z) >= cmd.aura.radius + u.radius * rules.areaBodyFactor) continue;
+    for (const spec of cmd.aura.status) applyStatus(ctx, u, spec, { source: owner });
+  }
+}
+
+/**
+ * Its owner's shot rings its standing fork (a shot with `throughCompanion: ring`): a pulse around it hits everyone of
+ * the other team within its reach, thrown away from the fork, at most once per the pulse's cooldown. Returns whether
+ * it rang.
+ */
+export function ringCompanion(ctx: Ctx, owner: ChampionUnit): boolean {
+  const c = companionOf(ctx.state, owner);
+  const cmd = c ? companionDef(ctx.state, c).command : undefined;
+  if (!c || c.dead || cmd?.kind !== "fork" || c.mode !== "stand" || c.ringLock > 0) return false;
+  const { radius, onHit, cooldown, cratePush } = cmd.pulse;
+  c.ringLock = cooldown;
+  ctx.events.push({ t: "companionPulse", unit: c.id, x: c.x, z: c.z, radius });
+  if (ctx.state.phase !== "fight") return true;
+  for (const t of hittables(ctx, c.team)) {
+    const pos = targetPos(ctx, t);
+    // A pulse through the floor it stands on, like a mine's blast: no stance turns it.
+    if (Math.hypot(pos.x - c.x, pos.z - c.z) < radius + pos.radius * rules.areaBodyFactor) applyOnHit(ctx, t, onHit, c, c.x, c.z, { ground: true });
+  }
+  damageStructuresInArea(ctx, c.x, c.z, radius, onHit.damage);
+  if (cratePush) pushCrates(ctx, c.x, c.z, radius, cratePush, c);
+  return true;
 }
 
 /** The enemy a mine has run into, if any: whoever is on the ground within its touch. */
@@ -328,7 +546,7 @@ function nearestEnemy(ctx: Ctx, c: CompanionUnit, list: Unit[], range: number, n
   for (const e of list) {
     const d = Math.hypot(e.x - c.x, e.z - c.z);
     if (d > range + e.radius || (needLine && !clearLine(ctx.state, c, e))) continue;
-    const score = d - (e.kind === "champion" ? rules.companion.championPriority : 0);
+    const score = d - (seemsChampion(ctx.state, e) ? rules.companion.championPriority : 0);
     if (score < bestScore) {
       bestScore = score;
       best = e;
@@ -495,18 +713,39 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
     if (fight && c.respawn > 0) c.respawn = Math.max(0, c.respawn - dt);
     return;
   }
+  if (isEffigy(c)) {
+    // Not a companion in anything but its kind: it stands, and ends with its owner (ADR 0033).
+    if (owner.dead) {
+      c.dead = true;
+      ctx.events.push({ t: "effigy", unit: c.id, victim: c.target, x: c.x, z: c.z, phase: "end" });
+    } else effigy(ctx, c);
+    return;
+  }
   if (owner.dead) return leave(ctx, c);
   runDownStatuses(ctx, c);
   tickPeriodicStatuses(ctx, c);
   if (c.dead) return;
   c.attackTimer -= dt;
+  c.ringLock = Math.max(0, c.ringLock - dt);
   const ox = c.x;
   const oz = c.z;
   const finish = () => {
     c.vx = (c.x - ox) / dt;
     c.vz = (c.z - oz) / dt;
   };
+  // A circle stands on the floor where it was drawn, whatever happens to the companion over it meanwhile (a shove, a stun).
+  if (c.mode === "circle") {
+    const cmd = def.command;
+    if (cmd.kind !== "circle") return leave(ctx, c);
+    circle(ctx, c, cmd);
+    if (c.dead) return;
+  }
 
+  if (c.mode === "ride") {
+    ride(ctx, c);
+    finish();
+    return;
+  }
   if (c.forced) {
     moveForced(ctx, c);
     pushOut(ctx, c, def.flying);
@@ -515,8 +754,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   }
   if (blocked(c, "move") && blocked(c, "basic")) {
     // Can neither move nor attack (a stun): it does nothing at all. Rooted, it still bites what is in reach (below).
-    // A command that holds a point for a time (a sentry, a lantern) loses that time all the same.
-    if (c.mode === "sentry" || c.mode === "lantern") {
+    // A command that holds a point for a time (a sentry, a lantern, a fork) loses that time all the same.
+    if (c.mode === "sentry" || c.mode === "lantern" || c.mode === "stand" || c.mode === "gate") {
       c.modeTime -= dt;
       if (c.modeTime <= 0) return leave(ctx, c);
     }
@@ -529,8 +768,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   let gz = c.z;
   let speed = def.moveSpeed;
   let target: Unit | undefined;
-  // A mine on its way to the point was thrown: it passes over what a walker goes round.
-  const aloft = def.flying || (def.command.kind === "chase" && c.mode === "go");
+  // A mine on its way to the point was thrown: it passes over what a walker goes round. So was a fork. So does a thrown post.
+  const aloft = def.flying || ((def.command.kind === "chase" || def.command.kind === "fork" || (def.command.kind === "post" && !!def.command.thrown)) && c.mode === "go");
 
   switch (c.mode) {
     case "go": {
@@ -541,7 +780,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       c.modeTime -= dt;
       if (c.modeTime <= 0) return leave(ctx, c);
       if (cmd.kind === "pounce" && fight) {
-        const t = enemies.find((e) => e.kind === "champion" && Math.hypot(e.x - c.x, e.z - c.z) < c.radius + e.radius + rules.companion.pounceTouchPad);
+        // (What passes for a champion, a double, is pounced on as one.)
+        const t = enemies.find((e) => seemsChampion(state, e) && Math.hypot(e.x - c.x, e.z - c.z) < c.radius + e.radius + rules.companion.pounceTouchPad);
         if (t) {
           applyOnHit(ctx, t, pounceOnHit(c, cmd.onHit), c, c.x, c.z);
           c.pinned = true;
@@ -553,6 +793,19 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           c.attackTimer = def.attack.kind === "melee" ? def.attack.interval : 0;
           break;
         }
+      }
+      if (cmd.kind === "ride") {
+        // It follows its host as the host moves (its owner, if the host is gone), and settles on it at a touch.
+        const sent = c.target >= 0 ? unitById(state, c.target) : undefined;
+        const host = sent?.kind === "champion" && onField(sent) ? sent : owner;
+        gx = c.tx = host.x;
+        gz = c.tz = host.z;
+        if (Math.hypot(c.x - host.x, c.z - host.z) < c.radius + host.radius) {
+          rideOn(ctx, c, owner, host, cmd.duration, c.hp);
+          finish();
+          return;
+        }
+        break;
       }
       if (Math.hypot(c.x - c.tx, c.z - c.tz) < rules.companion.arriveDistance) {
         if (cmd.kind === "sentry") {
@@ -573,16 +826,36 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           c.modeTime = cmd.duration;
           c.attackTimer = 0;
           ctx.events.push({ t: "companionLantern", unit: c.id, x: c.x, z: c.z, radius: cmd.radius, duration: cmd.duration });
+        } else if (cmd.kind === "circle") {
+          // Where it was sent, it draws its circle on the floor round that point: closing first, then standing.
+          c.mode = "circle";
+          c.modeTime = cmd.closeTime + cmd.duration;
+          c.ringed = circled(ctx, c, cmd.radius).map((e) => e.id);
+          ctx.events.push({ t: "companionCircle", unit: c.id, x: c.tx, z: c.tz, radius: cmd.radius, closeTime: cmd.closeTime, duration: cmd.duration });
+        } else if (cmd.kind === "hang") {
+          // Where it was sent, it hangs for its time and does nothing else: a wall for its owner's buttons (perch.ts).
+          c.mode = "sentry";
+          c.modeTime = cmd.duration;
+        } else if (cmd.kind === "gate") {
+          // Where it was sent, it hangs: the pair opens under it (surfaces.ts, which follows this mode).
+          c.mode = "gate";
+          c.modeTime = cmd.duration;
         } else if (cmd.kind === "chase") {
           // Down where it was thrown: it lies there in plain sight until it wakes.
           c.mode = "arm";
           c.modeTime = cmd.armTime;
           c.target = -1;
+        } else if (cmd.kind === "fork") {
+          // Down where it was thrown: it stands and hums, at once and then every interval.
+          c.mode = "stand";
+          c.modeTime = cmd.duration;
+          c.attackTimer = 0;
+          ctx.events.push({ t: "companionStand", unit: c.id, x: c.x, z: c.z, radius: cmd.aura.radius, pulseRadius: cmd.pulse.radius, duration: cmd.duration });
         } else if (cmd.kind === "pounce") {
           const t = nearestEnemy(
             ctx,
             c,
-            enemies.filter((e) => e.kind === "champion"),
+            enemies.filter((e) => seemsChampion(state, e)),
             cmd.searchRange,
             false,
           );
@@ -590,6 +863,10 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           c.mode = "engage";
           c.modeTime = cmd.searchEngageTime;
           c.target = t.id;
+        } else if (cmd.kind === "double") {
+          // Where it was sent, it stands, as its owner would.
+          c.mode = "double";
+          c.modeTime = cmd.duration;
         } else return leave(ctx, c);
       }
       break;
@@ -667,7 +944,7 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       if (target?.dead) target = undefined;
       if (!target && fight) {
         // Whoever is within its reach when it looks (centre to centre), the nearest first; once picked, it does not let go.
-        const near = enemies.filter((e) => e.kind === "champion" && Math.hypot(e.x - c.x, e.z - c.z) <= cmd.acquireRadius);
+        const near = enemies.filter((e) => seemsChampion(state, e) && Math.hypot(e.x - c.x, e.z - c.z) <= cmd.acquireRadius);
         target = nearestEnemy(ctx, c, near, cmd.acquireRadius, false) ?? undefined;
         if (target) ctx.events.push({ t: "companionChase", unit: c.id, target: target.id });
       }
@@ -696,6 +973,46 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       }
       if (c.modeTime <= 0) return leave(ctx, c);
       break;
+    }
+    case "double": {
+      // It stands where it is, turned to where its owner aims, until its time is up.
+      c.modeTime -= dt;
+      if (c.modeTime <= 0) return leave(ctx, c);
+      const ax = owner.aim.x - c.x;
+      const az = owner.aim.z - c.z;
+      if (Math.hypot(ax, az) > 0.05) c.face += angleDiff(Math.atan2(ax, az), c.face) * Math.min(1, dt * state.tuning.turnRate);
+      pushOut(ctx, c, false);
+      finish();
+      return;
+    }
+    case "circle":
+      // It hangs over the middle of its circle (the circle's own clock runs above).
+      gx = c.tx;
+      gz = c.tz;
+      speed = def.commandSpeed;
+      break;
+    case "gate": {
+      // It hangs over its gate (shoved off it, it flies back), its clock running down; gone, the pair closes.
+      gx = c.tx;
+      gz = c.tz;
+      speed = def.commandSpeed;
+      c.modeTime -= dt;
+      if (c.modeTime <= 0) return leave(ctx, c);
+      break;
+    }
+    case "stand": {
+      const cmd = def.command;
+      if (cmd.kind !== "fork") return leave(ctx, c);
+      // It stands where it landed, its clock running down, and hums.
+      c.modeTime -= dt;
+      if (fight && c.attackTimer <= 0) {
+        hum(ctx, c, cmd, owner);
+        c.attackTimer = cmd.aura.interval;
+      }
+      if (c.modeTime <= 0) return leave(ctx, c);
+      pushOut(ctx, c, false);
+      finish();
+      return;
     }
   }
 

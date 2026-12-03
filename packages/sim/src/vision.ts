@@ -4,29 +4,32 @@
 import { getChampion, rules } from "@smash/content";
 import { segmentHitsObstacle } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
-import { championById, isAirborne, type MatchState, type Obstacle, type Team, type Unit } from "./state.ts";
-import { hasStatus, sightRange, stanceAbility } from "./status.ts";
+import { championById, isAirborne, onField, unitById, type MatchState, type Obstacle, type Team, type Unit } from "./state.ts";
+import { hasStatus, sightRange, veilOf } from "./status.ts";
 import { surfaceAt } from "./surfaces.ts";
 
 /** True for what cuts a line of sight: concrete, pillars, and (rules.vision) walls raised by abilities. */
 export const blocksSight = (o: Obstacle): boolean =>
   o.alive && (o.kind === "concrete" || o.kind === "stone" || (o.kind === "wall" && rules.vision.raisedWallsBlock));
 
-/** A straight line of sight between two points: nothing opaque on it. */
-export function sightLine(state: MatchState, a: Vec2, b: Vec2): boolean {
-  for (const o of state.obstacles) if (blocksSight(o) && segmentHitsObstacle(o, a, b, 0)) return false;
+/** A straight line of sight between two points: nothing opaque on it. `over`: obstacle ids that do not cut it (a perch). */
+export function sightLine(state: MatchState, a: Vec2, b: Vec2, over: readonly number[] = []): boolean {
+  for (const o of state.obstacles) if (blocksSight(o) && !over.includes(o.id) && segmentHitsObstacle(o, a, b, 0)) return false;
   return true;
 }
+
+/** The obstacle a champion is perched on (status `perch`), or -1: up there it sees, and is seen from, both sides of it. */
+const perchOf = (u: Unit): number => (u.kind === "champion" && u.perch?.kind === "obstacle" ? u.perch.id : -1);
 
 /**
  * This eye sees the point: it is within the eye's reach (rules.vision.range; less while the unit is blinded: status
  * `blind`) and nothing opaque is in between.
  */
-export const eyeSees = (state: MatchState, w: Unit, p: Vec2): boolean =>
-  Math.hypot(w.x - p.x, w.z - p.z) <= sightRange(w) && sightLine(state, w, p);
+export const eyeSees = (state: MatchState, w: Unit, p: Vec2, over = -1): boolean =>
+  Math.hypot(w.x - p.x, w.z - p.z) <= sightRange(w) && sightLine(state, w, p, [perchOf(w), over]);
 
-/** The eyes of a team: its champions and companions that are on the field. */
-export const watchers = (state: MatchState, team: Team): Unit[] => state.units.filter((u) => u.team === team && !u.dead);
+/** The eyes of a team: its champions and companions that are on the field (one inside another unit sees nothing). */
+export const watchers = (state: MatchState, team: Team): Unit[] => state.units.filter((u) => u.team === team && onField(u));
 
 /** How close this eye has to be to make out something hidden that shows itself within `range`: farther for a companion that misses nothing (CompanionDef.revealRange). */
 function revealReach(state: MatchState, w: Unit, range: number): number {
@@ -46,7 +49,7 @@ const closeEye = (state: MatchState, team: Team, p: Vec2, range: number): boolea
  */
 export function veiledFrom(state: MatchState, team: Team, u: Unit): boolean {
   if (u.team === team || u.dead || hasStatus(u, "revealed")) return false;
-  const a = stanceAbility(u, "veil");
+  const a = veilOf(u);
   if (!a) return false;
   return !closeEye(state, team, u, a.revealRange);
 }
@@ -67,12 +70,15 @@ export function hiddenInGrass(state: MatchState, team: Team, u: Unit): boolean {
  */
 export function visibleTo(state: MatchState, team: Team, u: Unit): boolean {
   if (u.team === team) return true;
+  // Inside another unit (swallowed, a rider on its host): seen exactly when that one is.
+  const holder = u.inside >= 0 ? unitById(state, u.inside) : undefined;
+  if (holder) return visibleTo(state, team, holder);
   const eyes = watchers(state, team);
   if (eyes.length === 0) return true;
   if (veiledFrom(state, team, u)) return false;
   if (state.roundTime < u.revealUntil || hasStatus(u, "revealed")) return true;
   if (hiddenInGrass(state, team, u)) return false;
-  return eyes.some((w) => eyeSees(state, w, u));
+  return eyes.some((w) => eyeSees(state, w, u, perchOf(u)));
 }
 
 /** Any point on the floor, for drawing the fog. */

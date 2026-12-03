@@ -1,0 +1,775 @@
+// Trill, the cricket fiddler (GAME_DESIGN §3): a kit played on cooldowns. Notes that hurry an ally's buttons along and
+// ring his Fork, an Encore that gives a button back, a leap that speeds two, a purge, a dome that slows shots and
+// cooldowns, a Fork that hums and pulses, and an undo of the last three seconds.
+import { describe, expect, it } from "vitest";
+import { pyra, rules, trill, tuningFork, type AbilitySlot } from "@smash/content";
+import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, statusOf, step, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import type { Ctx } from "./context.ts";
+import { createRng } from "./rng.ts";
+import { botInput } from "./bot.ts";
+import { hurt, restore } from "./combat.ts";
+import { ringCompanion } from "./companions.ts";
+import { applyStatus } from "./status.ts";
+
+interface Scene {
+  state: MatchState;
+  /** Trill (team 0). */
+  a: ChampionUnit;
+  /** The enemy (team 1). */
+  b: ChampionUnit;
+  /** Trill's ally (team 0), in a 2v2; undefined in a duel. */
+  ally?: ChampionUnit;
+  pet: CompanionUnit;
+  inputs: PlayerInput[];
+  press(who: number, slot: AbilitySlot, x: number, z: number, ex?: boolean): void;
+  run(seconds: number): SimEvent[];
+}
+
+/** Trill (slot 0) against `foe`, with `ally` beside him in a 2v2 when given; everyone human and standing still. */
+function scene(foe = "grakk", ally?: string): Scene {
+  const players = [
+    { champion: "trill", controller: "human" as const },
+    { champion: foe, controller: "human" as const },
+    ...(ally
+      ? [
+          { champion: ally, controller: "human" as const },
+          { champion: "cairn", controller: "human" as const },
+        ]
+      : []),
+  ];
+  const state = createMatch({ seed: 5, mode: "duel", players });
+  const inputs = players.map(() => emptyInput());
+  const a = championOfTeam(state, 0);
+  const s: Scene = {
+    state,
+    a,
+    b: state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === 1)!,
+    ally: ally ? state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === 2) : undefined,
+    pet: companionOf(state, a)!,
+    inputs,
+    press(who, slot, x, z, ex = false) {
+      inputs[who]!.press = [slot];
+      inputs[who]!.aim = { x, z };
+      inputs[who]!.ex = ex ? [slot] : [];
+    },
+    run(seconds) {
+      const out: SimEvent[] = [];
+      for (let i = 0, n = Math.round(seconds / TICK_DT); i < n; i++) {
+        out.push(...step(state, inputs));
+        for (const input of inputs) {
+          input.press = [];
+          input.ex = [];
+        }
+      }
+      return out;
+    },
+  };
+  s.run(rules.countdown + 0.1);
+  expect(state.phase).toBe("fight");
+  // In a 2v2 the second enemy is put far away, out of everything.
+  if (ally) {
+    const far = state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === 3)!;
+    place(far, -12, -8);
+  }
+  return s;
+}
+
+const place = (u: { x: number; z: number }, x: number, z: number) => {
+  u.x = x;
+  u.z = z;
+};
+const ctxOf = (state: MatchState): Ctx => ({ state, events: [], rng: createRng(1), dt: TICK_DT });
+const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter((e): e is Extract<SimEvent, { t: T }> => e.t === t);
+const damageTo = (ev: SimEvent[], u: { id: number }) => of(ev, "damage").filter((e) => e.target === u.id).reduce((sum, e) => sum + e.amount, 0);
+
+const note = trill.abilities.primary!;
+const encore = trill.abilities.secondary!;
+const flutter = trill.abilities.mobility!;
+const allegro = trill.abilities.q!;
+const presto = allegro.ex!;
+const fermata = trill.abilities.e!;
+const daCapo = trill.abilities.ultimate!;
+const fork = tuningFork.command;
+if (note.kind !== "projectile" || encore.kind !== "encore" || flutter.kind !== "leap" || allegro.kind !== "buff" || presto.kind !== "buff" || fermata.kind !== "slowDome" || daCapo.kind !== "rewind" || fork.kind !== "fork") {
+  throw new Error("Trill's kit changed shape: these tests are written for a shot, an encore, a leap, a buff, a dome, an undo and a fork");
+}
+const tempo = fork.aura.status.find((st) => st.id === "tempo")!;
+const lento = fermata.status.find((st) => st.id === "lento")!;
+const shove = fork.pulse.onHit.knockback!;
+
+/** Throws the Fork to (x, z) and waits until it stands there. */
+function standFork(s: Scene, x: number, z: number): void {
+  s.a.energy = rules.energy.max;
+  s.press(0, "companion", x, z);
+  s.run(0.8);
+  expect(s.pet.dead).toBe(false);
+  expect(s.pet.mode).toBe("stand");
+  expect(Math.hypot(s.pet.x - x, s.pet.z - z)).toBeLessThan(0.3);
+}
+
+// The classic arena: a concrete wall stands at x = 8 for z in [-3, 3] (its face at x = 7.65); the line z = 4.5 from
+// x = -11 to x = 6 is clear.
+
+describe("Note: through friends, and through the Fork", () => {
+  it("through an ally, takes half a second off each of their running cooldowns, once a note, and flies on to the enemy", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -8, 4.5);
+    place(s.ally!, -5, 4.5);
+    place(s.b, 0, 4.5);
+    Object.assign(s.ally!.cooldowns, { secondary: 5, q: 3, companion: 8 });
+    s.press(0, "primary", 0, 4.5);
+    const ev = s.run(1);
+    expect(of(ev, "throughAlly").map((e) => e.unit)).toEqual([s.ally!.id]);
+    // A second of waiting, and the note's half second on the cooldown buttons only.
+    expect(s.ally!.cooldowns.secondary).toBeCloseTo(5 - 1 - note.allyCooldown!, 5);
+    expect(s.ally!.cooldowns.q).toBeCloseTo(3 - 1 - note.allyCooldown!, 5);
+    expect(s.ally!.cooldowns.companion).toBeCloseTo(8 - 1, 5);
+    expect(s.ally!.cooldowns.mobility).toBe(0);
+    expect(damageTo(ev, s.ally!)).toBe(0);
+    expect(damageTo(ev, s.b)).toBe(note.onHit.damage);
+  });
+
+  it("rings his standing Fork and flies on: the pulse hurts and throws back the enemy near the Fork, and the note still hits", () => {
+    const s = scene();
+    place(s.a, -8, 4.5);
+    place(s.b, 6, -10);
+    standFork(s, -3, 4.5);
+    place(s.b, -1, 4.5);
+    s.press(0, "primary", -1, 4.5);
+    const ev = s.run(1.2);
+    expect(of(ev, "companionPulse")).toHaveLength(1);
+    expect(damageTo(ev, s.b)).toBe(fork.pulse.onHit.damage + note.onHit.damage);
+    // Thrown straight away from the Fork.
+    expect(s.b.x).toBeCloseTo(-1 + shove.distance, 1);
+    expect(s.b.z).toBeCloseTo(4.5, 1);
+    expect(s.pet.dead).toBe(false);
+  });
+
+  it("the pulse reaches nobody beyond its radius, and a Fork still in the air is not rung", () => {
+    const s = scene();
+    place(s.a, -8, 4.5);
+    place(s.b, -3 + fork.pulse.radius + 1.5, 4.5);
+    standFork(s, -3, 4.5);
+    s.press(0, "primary", 0, 4.5);
+    const ev = s.run(0.5);
+    expect(of(ev, "companionPulse")).toHaveLength(1);
+    expect(of(ev, "damage").filter((e) => e.target === s.b.id && e.amount === fork.pulse.onHit.damage)).toHaveLength(0);
+    // Still in the air on its way somewhere (thrown again), it is not rung, whatever its pause says.
+    s.run(fork.pulse.cooldown);
+    s.pet.mode = "go";
+    const ctx = ctxOf(s.state);
+    expect(ringCompanion(ctx, s.a)).toBe(false);
+    s.pet.mode = "stand";
+    expect(ringCompanion(ctx, s.a)).toBe(true);
+    expect(ringCompanion(ctx, s.a)).toBe(false);
+  });
+
+  it("the Fork pulses at most once per its cooldown, however many notes pass through it", () => {
+    const s = scene();
+    place(s.a, -8, 4.5);
+    place(s.b, 6, -10);
+    standFork(s, -3, 4.5);
+    const ev: SimEvent[] = [];
+    // Three notes inside a second and a half: one pulse.
+    for (let k = 0; k < 3; k++) {
+      s.press(0, "primary", 0, 4.5);
+      ev.push(...s.run(0.6));
+    }
+    expect(of(ev, "companionPulse")).toHaveLength(1);
+    // The next one, after the pause: a second pulse.
+    s.press(0, "primary", 0, 4.5);
+    ev.push(...s.run(0.6));
+    expect(of(ev, "companionPulse")).toHaveLength(2);
+    expect(fork.pulse.cooldown).toBe(1.5);
+  });
+
+  it("the pulse is a shove like any other: into a wall it is a slam", () => {
+    const s = scene();
+    place(s.a, 1, 2);
+    place(s.b, 6, -10);
+    standFork(s, 5, 2);
+    // A step in front of the concrete wall at x = 8.
+    place(s.b, 6.7, 2);
+    s.press(0, "primary", 6.7, 2);
+    const ev = s.run(0.8);
+    expect(of(ev, "companionPulse")).toHaveLength(1);
+    expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
+    expect(hasStatus(s.b, "stun") || of(ev, "statusEnd").some((e) => e.unit === s.b.id && e.status === "stun")).toBe(true);
+    expect(damageTo(ev, s.b)).toBeGreaterThanOrEqual(fork.pulse.onHit.damage + rules.slam.damage);
+  });
+});
+
+describe("the Fork: a hum that speeds his side's cooldowns", () => {
+  it("stands for its time, puts tempo on Trill and his ally inside its hum and on nobody outside, and leaves", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -6, 4.5);
+    place(s.ally!, -6 + fork.aura.radius + 3, 4.5);
+    place(s.b, -4, 4.5);
+    standFork(s, -5, 4.5);
+    s.run(0.2);
+    expect(statusOf(s.a, "tempo")?.amount).toBe(tempo.amount);
+    expect(hasStatus(s.ally!, "tempo")).toBe(false);
+    // The enemy standing right beside it gets nothing.
+    expect(hasStatus(s.b, "tempo")).toBe(false);
+    place(s.ally!, -4, 5.5);
+    s.run(0.6);
+    expect(hasStatus(s.ally!, "tempo")).toBe(true);
+    // Out of the hum, it is over within the status's own length.
+    place(s.ally!, -6 + fork.aura.radius + 3, 4.5);
+    s.run(tempo.duration + 0.05);
+    expect(hasStatus(s.ally!, "tempo")).toBe(false);
+    s.run(fork.duration);
+    expect(s.pet.dead).toBe(true);
+    expect(s.pet.respawn).toBe(0);
+    s.run(tempo.duration + 0.05);
+    expect(hasStatus(s.a, "tempo")).toBe(false);
+  });
+
+  it("under tempo a cooldown runs that much faster", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 6, -10);
+    standFork(s, -5, 4.5);
+    s.run(0.1);
+    s.a.cooldowns.e = 5;
+    s.run(1);
+    expect(s.a.cooldowns.e).toBeCloseTo(5 - (1 + tempo.amount!), 5);
+  });
+
+  it("can be shot down, and then cannot be thrown for a while", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 6, -10);
+    standFork(s, -3, 4.5);
+    hurt(ctxOf(s.state), s.pet, tuningFork.hp, s.b);
+    expect(s.pet.dead).toBe(true);
+    expect(s.pet.respawn).toBe(rules.companion.respawn);
+  });
+});
+
+describe("Encore: a shot only allies catch", () => {
+  /** Pyra, Trill's ally at (-3, 4.5), uses her Flame Shield and then blinks a step: mobility is the button she used last. */
+  function allyUsesTwo(s: Scene): void {
+    place(s.a, -8, 4.5);
+    place(s.ally!, -3, 4.5);
+    place(s.b, 6, -10);
+    s.press(2, "q", -3, 6);
+    s.run(0.2);
+    s.press(2, "mobility", -2, 4.5);
+    s.run(0.6);
+    expect(s.ally!.recent).toEqual(["mobility", "q"]);
+    expect(s.ally!.cooldowns.mobility).toBeGreaterThan(0);
+    expect(s.ally!.cooldowns.q).toBeGreaterThan(0);
+  }
+
+  it("gives the ally it reaches the button they used last, and nothing else", () => {
+    const s = scene("grakk", "pyra");
+    allyUsesTwo(s);
+    s.press(0, "secondary", s.ally!.x, s.ally!.z);
+    const ev = s.run(1);
+    expect(of(ev, "encore")).toMatchObject([{ unit: s.ally!.id, by: s.a.id, slot: "mobility" }]);
+    expect(s.ally!.cooldowns.mobility).toBe(0);
+    expect(s.ally!.cooldowns.q).toBeGreaterThan(pyra.abilities.q!.cooldown - 3);
+    // His own button is on its whole cooldown: there was something to give back.
+    expect(s.a.cooldowns.secondary).toBeGreaterThan(encore.cooldown - 1.1);
+    expect(of(ev, "damage")).toEqual([]);
+  });
+
+  it("the button that came back by itself is passed over: the latest one still on cooldown is given back", () => {
+    const s = scene("grakk", "pyra");
+    allyUsesTwo(s);
+    s.ally!.cooldowns.mobility = 0;
+    s.press(0, "secondary", s.ally!.x, s.ally!.z);
+    const ev = s.run(1);
+    expect(of(ev, "encore")).toMatchObject([{ unit: s.ally!.id, slot: "q" }]);
+    expect(s.ally!.cooldowns.q).toBe(0);
+  });
+
+  it("with nothing to give back, his Encore is on its short cooldown instead", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -8, 4.5);
+    place(s.ally!, -3, 4.5);
+    place(s.b, 6, -10);
+    // The basic attack and the command do not count: they are never given back.
+    Object.assign(s.ally!.cooldowns, { primary: 0.3, companion: 9 });
+    s.press(0, "secondary", -3, 4.5);
+    const ev = s.run(0.7);
+    expect(of(ev, "encore")).toMatchObject([{ unit: s.ally!.id, slot: null }]);
+    expect(s.a.cooldowns.secondary).toBeLessThanOrEqual(encore.emptyCooldown);
+    expect(s.a.cooldowns.secondary).toBeGreaterThan(encore.emptyCooldown - 0.5);
+    expect(s.ally!.cooldowns.companion).toBeGreaterThan(8);
+  });
+
+  it("ignores enemies: it flies through one on its way to the ally, and hurts nobody", () => {
+    const s = scene("grakk", "pyra");
+    allyUsesTwo(s);
+    place(s.b, -5.5, 4.5);
+    const hp = s.b.hp;
+    s.press(0, "secondary", s.ally!.x, s.ally!.z);
+    const ev = s.run(1);
+    expect(of(ev, "encore")).toMatchObject([{ unit: s.ally!.id, slot: "mobility" }]);
+    expect(s.b.hp).toBe(hp);
+    expect(Object.keys(s.b.status)).toEqual([]);
+  });
+
+  it("thrown at nobody, it gives nothing back and the button is on its whole cooldown", () => {
+    const s = scene("grakk", "pyra");
+    allyUsesTwo(s);
+    s.press(0, "secondary", -8, 12);
+    const ev = s.run(1.2);
+    expect(of(ev, "encore")).toEqual([]);
+    expect(s.ally!.cooldowns.mobility).toBeGreaterThan(0);
+    expect(s.a.cooldowns.secondary).toBeGreaterThan(encore.cooldown - 1.3);
+  });
+
+  it("caught by his own Fork, it gives back his own last button, never the Encore itself, and ends there", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -8, 4.5);
+    // His ally stands further along the same line, waiting on a button: the Fork is in the way and takes the shot.
+    place(s.ally!, -1, 4.5);
+    place(s.b, 6, -10);
+    s.ally!.recent = ["q"];
+    s.ally!.cooldowns.q = 8;
+    s.press(0, "e", -8, 10);
+    s.run(0.5);
+    s.press(0, "q", -8, 10);
+    s.run(0.1);
+    expect(s.a.recent).toEqual(["q", "e"]);
+    standFork(s, -5, 4.5);
+    s.press(0, "secondary", -1, 4.5);
+    const ev = s.run(1);
+    expect(of(ev, "encore")).toMatchObject([{ unit: s.a.id, by: s.a.id, slot: "q" }]);
+    expect(s.a.cooldowns.q).toBe(0);
+    expect(s.a.cooldowns.e).toBeGreaterThan(0);
+    expect(s.a.cooldowns.secondary).toBeGreaterThan(encore.emptyCooldown);
+    expect(s.a.recent[0]).toBe("secondary");
+    // The ally behind the Fork got nothing.
+    expect(s.ally!.cooldowns.q).toBeGreaterThan(4);
+  });
+
+  it("through the Fork with nothing of his on cooldown but the Encore: the short cooldown", () => {
+    const s = scene();
+    place(s.a, -8, 4.5);
+    place(s.b, 6, -10);
+    standFork(s, -5, 4.5);
+    s.press(0, "secondary", -5, 4.5);
+    const ev = s.run(0.7);
+    expect(of(ev, "encore")).toMatchObject([{ unit: s.a.id, slot: null }]);
+    expect(s.a.cooldowns.secondary).toBeLessThanOrEqual(encore.emptyCooldown);
+    expect(s.a.cooldowns.secondary).toBeGreaterThan(0);
+  });
+});
+
+describe("Flutter: a leap that speeds two", () => {
+  it("landing beside an ally gives both of them haste; landing alone gives none; it hurts nobody", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -8, 4.5);
+    place(s.ally!, -3, 4.5);
+    // An enemy right where he comes down.
+    place(s.b, -4.5, 3.4);
+    s.press(0, "mobility", -4.5, 4.5);
+    const ev = s.run(flutter.duration + 0.1);
+    const haste = flutter.landing.allies![0]!;
+    expect(of(ev, "leapLand")).toHaveLength(1);
+    expect(statusOf(s.a, "haste")?.amount).toBe(haste.amount);
+    expect(statusOf(s.ally!, "haste")?.amount).toBe(haste.amount);
+    expect(hasStatus(s.b, "haste")).toBe(false);
+    expect(damageTo(ev, s.b)).toBe(0);
+
+    const alone = scene("grakk", "pyra");
+    place(alone.a, -8, 4.5);
+    place(alone.ally!, 2, 4.5);
+    place(alone.b, 6, -10);
+    alone.press(0, "mobility", -4.5, 4.5);
+    alone.run(flutter.duration + 0.1);
+    expect(alone.a.x).toBeCloseTo(-4.5, 1);
+    expect(hasStatus(alone.a, "haste")).toBe(false);
+    expect(hasStatus(alone.ally!, "haste")).toBe(false);
+  });
+});
+
+describe("Allegro and Presto: a purge for his side", () => {
+  it("Allegro throws control and debuffs off him and the allies in reach, and gives them haste; no tempo", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -6, 4.5);
+    place(s.ally!, -3, 4.5);
+    place(s.b, 6, -10);
+    const ctx = ctxOf(s.state);
+    applyStatus(ctx, s.ally!, { id: "root", duration: 4 }, { source: s.b });
+    applyStatus(ctx, s.ally!, { id: "burn", duration: 4, amount: 3 }, { source: s.b });
+    applyStatus(ctx, s.a, { id: "slow", duration: 4, amount: 0.4 }, { source: s.b });
+    s.press(0, "q", 0, 0);
+    s.run(0.1);
+    expect(hasStatus(s.ally!, "root")).toBe(false);
+    expect(hasStatus(s.ally!, "burn")).toBe(false);
+    expect(hasStatus(s.a, "slow")).toBe(false);
+    expect(statusOf(s.a, "haste")?.amount).toBe(allegro.status[0]!.amount);
+    expect(statusOf(s.ally!, "haste")?.amount).toBe(allegro.status[0]!.amount);
+    expect(hasStatus(s.a, "tempo")).toBe(false);
+  });
+
+  it("an ally out of its reach is left as they are", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -6, 4.5);
+    place(s.ally!, -6 + allegro.radius + 2, 4.5);
+    place(s.b, 6, -10);
+    applyStatus(ctxOf(s.state), s.ally!, { id: "root", duration: 4 }, { source: s.b });
+    s.press(0, "q", 0, 0);
+    s.run(0.1);
+    expect(hasStatus(s.ally!, "root")).toBe(true);
+    expect(hasStatus(s.ally!, "haste")).toBe(false);
+  });
+
+  it("Presto: the same for a quarter of the bar, and tempo on everyone it touches", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -6, 4.5);
+    place(s.ally!, -3, 4.5);
+    place(s.b, 6, -10);
+    s.a.energy = rules.energy.max;
+    applyStatus(ctxOf(s.state), s.ally!, { id: "root", duration: 4 }, { source: s.b });
+    s.press(0, "q", 0, 0, true);
+    s.run(0.1);
+    const spec = presto.status.find((st) => st.id === "tempo")!;
+    expect(s.a.energy).toBe(rules.energy.max - rules.energy.exCost);
+    expect(hasStatus(s.ally!, "root")).toBe(false);
+    for (const u of [s.a, s.ally!]) {
+      expect(statusOf(u, "tempo")?.amount).toBe(spec.amount);
+      expect(statusOf(u, "tempo")!.time).toBeGreaterThan(spec.duration - 0.2);
+      expect(hasStatus(u, "haste")).toBe(true);
+    }
+    expect(s.a.cooldowns.q).toBeGreaterThan(0);
+  });
+});
+
+describe("Fermata: a dome that slows shots and cooldowns", () => {
+  /** Speeds (m/s) a projectile of `owner` flew at, tick by tick, with where it was. */
+  function flight(s: Scene, owner: ChampionUnit, seconds: number): { x: number; speed: number }[] {
+    const out: { x: number; speed: number }[] = [];
+    let last: { id: number; x: number; z: number } | null = null;
+    for (let i = 0; i < Math.round(seconds / TICK_DT); i++) {
+      s.run(TICK_DT);
+      const p = s.state.projectiles.find((q) => q.owner === owner.id);
+      if (p && last && last.id === p.id) out.push({ x: p.x, speed: Math.hypot(p.x - last.x, p.z - last.z) / TICK_DT });
+      last = p ? { id: p.id, x: p.x, z: p.z } : null;
+    }
+    return out;
+  }
+
+  it("an enemy shot inside it flies at a share of its speed, and at its own again outside; his own is not slowed", () => {
+    const s = scene("pyra");
+    place(s.a, -9, 4.5);
+    place(s.b, 5, 4.5);
+    // The dome's middle at x = -2: it reaches from -5.5 to 1.5 along the line.
+    s.press(0, "e", -2, 4.5);
+    const up = s.run(0.4);
+    expect(of(up, "domeSpawn")).toHaveLength(1);
+    expect(s.state.domes).toHaveLength(1);
+    const bolt = pyra.abilities.primary!;
+    if (bolt.kind !== "projectile") throw new Error("Pyra's basic attack is a shot");
+    s.press(1, "primary", -9, 4.5);
+    const path = flight(s, s.b, 2.4);
+    const inside = path.filter((p) => p.x > -5 && p.x < 1);
+    const before = path.filter((p) => p.x > 2);
+    const after = path.filter((p) => p.x < -6);
+    expect(inside.length).toBeGreaterThan(10);
+    expect(before.length).toBeGreaterThan(0);
+    expect(after.length).toBeGreaterThan(0);
+    for (const p of inside) expect(p.speed).toBeCloseTo(bolt.speed * fermata.shotSpeed, 5);
+    for (const p of [...before, ...after]) expect(p.speed).toBeCloseTo(bolt.speed, 5);
+
+    // His own note through the same dome: its whole speed all the way.
+    s.press(0, "primary", 5, 4.5);
+    const own = flight(s, s.a, 0.8);
+    expect(own.length).toBeGreaterThan(10);
+    for (const p of own) expect(p.speed).toBeCloseTo(note.speed, 5);
+  });
+
+  it("enemy champions inside are under lento, and their cooldowns run that much slower; stepping out ends it; Trill is not", () => {
+    const s = scene("pyra");
+    place(s.a, -4, 4.5);
+    place(s.b, 0, 4.5);
+    s.press(0, "e", -1, 4.5);
+    const ev = s.run(0.5);
+    expect(statusOf(s.b, "lento")?.amount).toBe(lento.amount);
+    expect(hasStatus(s.a, "lento")).toBe(false);
+    s.b.cooldowns.q = 5;
+    s.run(1);
+    expect(s.b.cooldowns.q).toBeCloseTo(5 - (1 - lento.amount!), 5);
+    expect(damageTo([...ev, ...s.run(0.1)], s.b)).toBe(0);
+    place(s.b, 5, 4.5);
+    s.run(lento.duration + 0.05);
+    expect(hasStatus(s.b, "lento")).toBe(false);
+    s.b.cooldowns.q = 5;
+    s.run(1);
+    expect(s.b.cooldowns.q).toBeCloseTo(4, 5);
+  });
+
+  it("is gone when its time is up", () => {
+    const s = scene("pyra");
+    place(s.a, -4, 4.5);
+    place(s.b, 6, -10);
+    s.press(0, "e", -1, 4.5);
+    s.run(0.4);
+    expect(s.state.domes).toHaveLength(1);
+    s.run(fermata.duration);
+    expect(s.state.domes).toHaveLength(0);
+  });
+});
+
+describe("Da Capo: the last three seconds never happened", () => {
+  /** Trill stands at (-6, 4.5) for a little more than the undo's reach back, unhurt. */
+  const settled = (foe = "grakk", ally?: string): Scene => {
+    const s = scene(foe, ally);
+    place(s.a, -6, 4.5);
+    if (s.ally) place(s.ally, -4, 4.5);
+    place(s.b, 6, -10);
+    s.run(daCapo.seconds + 0.2);
+    return s;
+  };
+
+  it("takes him back to where he stood and the health and heal cap he had, and throws control and debuffs off", () => {
+    const s = settled();
+    const full = s.a.hp;
+    const ctx = ctxOf(s.state);
+    hurt(ctx, s.a, 70, s.b);
+    expect(s.a.healCap).toBe(full - 70 + rules.healCap.margin);
+    place(s.a, -1, 4.5);
+    applyStatus(ctx, s.a, { id: "slow", duration: 6, amount: 0.3 }, { source: s.b });
+    applyStatus(ctx, s.a, { id: "burn", duration: 6, amount: 4 }, { source: s.b });
+    s.run(1);
+    expect(s.a.hp).toBeLessThan(full - 70);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 0, 0);
+    const ev = s.run(daCapo.castTime! + 0.1);
+    expect(of(ev, "rewind")).toMatchObject([{ unit: s.a.id, target: s.a.id }]);
+    expect(of(ev, "rewind")[0]!.health).toBeGreaterThan(70);
+    expect(s.a.x).toBeCloseTo(-6, 1);
+    expect(s.a.z).toBeCloseTo(4.5, 1);
+    expect(s.a.hp).toBe(full);
+    expect(s.a.healCap).toBe(full);
+    expect(hasStatus(s.a, "slow")).toBe(false);
+    expect(hasStatus(s.a, "burn")).toBe(false);
+    expect(s.a.energy).toBe(0);
+  });
+
+  it("takes an ally within its reach back too, leaves one beyond it, and leaves the dead dead", () => {
+    const near = settled("grakk", "pyra");
+    const full = near.ally!.hp;
+    hurt(ctxOf(near.state), near.ally!, 50, near.b);
+    place(near.ally!, -1, 4.5);
+    near.a.energy = rules.energy.max;
+    near.press(0, "ultimate", 0, 0);
+    let ev = near.run(daCapo.castTime! + 0.1);
+    expect(of(ev, "rewind").map((e) => e.target).sort()).toEqual([near.a.id, near.ally!.id].sort());
+    expect(near.ally!.x).toBeCloseTo(-4, 1);
+    expect(near.ally!.hp).toBe(full);
+
+    const far = settled("grakk", "pyra");
+    hurt(ctxOf(far.state), far.ally!, 50, far.b);
+    place(far.ally!, -6 + daCapo.radius + 2, 4.5);
+    far.a.energy = rules.energy.max;
+    far.press(0, "ultimate", 0, 0);
+    ev = far.run(daCapo.castTime! + 0.1);
+    expect(of(ev, "rewind").map((e) => e.target)).toEqual([far.a.id]);
+    expect(far.ally!.hp).toBe(full - 50);
+    expect(far.ally!.x).toBeCloseTo(-6 + daCapo.radius + 2, 1);
+
+    const dead = settled("grakk", "pyra");
+    hurt(ctxOf(dead.state), dead.ally!, 999, dead.b);
+    expect(dead.ally!.dead).toBe(true);
+    dead.a.energy = rules.energy.max;
+    dead.press(0, "ultimate", 0, 0);
+    ev = dead.run(daCapo.castTime! + 0.1);
+    expect(of(ev, "rewind").map((e) => e.target)).toEqual([dead.a.id]);
+    expect(dead.ally!.dead).toBe(true);
+    expect(dead.ally!.hp).toBe(0);
+  });
+
+  it("never takes health away: what he gained since is kept", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 6, -10);
+    hurt(ctxOf(s.state), s.a, 60, s.b);
+    const low = s.a.hp;
+    s.run(daCapo.seconds + 0.2);
+    // What the arena gives (an orb, a shard) raises the heal cap with the health.
+    restore(s.a, 20);
+    const cap = s.a.healCap;
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 0, 0);
+    const ev = s.run(daCapo.castTime! + 0.1);
+    expect(of(ev, "rewind")[0]!.health).toBe(0);
+    expect(s.a.hp).toBe(low + 20);
+    expect(s.a.healCap).toBe(cap);
+  });
+
+  it("a stun on its wind-up stops it: nothing is undone and the bar is still his", () => {
+    const s = settled();
+    hurt(ctxOf(s.state), s.a, 70, s.b);
+    place(s.a, -1, 4.5);
+    const hp = s.a.hp;
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 0, 0);
+    s.run(daCapo.castTime! / 2);
+    expect(s.a.cast?.slot).toBe("ultimate");
+    applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 0.5 }, { source: s.b });
+    const ev = s.run(1);
+    expect(of(ev, "rewind")).toEqual([]);
+    expect(s.a.cast).toBeNull();
+    expect(s.a.hp).toBe(hp);
+    expect(s.a.x).toBeCloseTo(-1, 1);
+    expect(s.a.energy).toBe(rules.energy.max);
+  });
+
+  it("a spot that is taken now: he is set down beside what stands there", () => {
+    const s = settled();
+    place(s.a, -1, 4.5);
+    const crate = s.state.obstacles.find((o) => o.kind === "crate")!;
+    place(crate, -6, 4.5);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 0, 0);
+    const ev = s.run(daCapo.castTime! + TICK_DT * 2);
+    expect(of(ev, "rewind")).toHaveLength(1);
+    const d = Math.hypot(s.a.x - crate.x, s.a.z - crate.z);
+    expect(d).toBeGreaterThanOrEqual(crate.radius + s.a.radius - 1e-6);
+    expect(d).toBeLessThan(crate.radius + s.a.radius + 0.5);
+  });
+
+  it("no history is kept on a team without an undo", () => {
+    const s = settled();
+    expect(s.a.past.length).toBeGreaterThan(1);
+    expect(s.a.past.length).toBeLessThanOrEqual(Math.round(daCapo.seconds / daCapo.sampleInterval) + 1);
+    expect(s.b.past).toEqual([]);
+  });
+});
+
+describe("snapshots", () => {
+  it("continues identically from a JSON copy with a dome up, the Fork out, a history and an Encore in flight", () => {
+    const s = scene("pyra", "grakk");
+    place(s.a, -8, 4.5);
+    place(s.ally!, -1, 4.5);
+    place(s.b, 5, 4.5);
+    standFork(s, -6, 6.5);
+    s.press(0, "e", -2, 4.5);
+    s.run(0.4);
+    s.ally!.recent = ["q"];
+    s.ally!.cooldowns.q = 6;
+    s.press(0, "secondary", -1, 4.5);
+    s.run(0.4);
+    expect(s.state.projectiles.some((p) => p.encore)).toBe(true);
+    const copy = JSON.parse(JSON.stringify(s.state)) as MatchState;
+    const inputs = s.inputs.map(() => emptyInput());
+    for (let i = 0; i < 120; i++) {
+      step(s.state, inputs);
+      step(copy, inputs);
+    }
+    expect(JSON.stringify(copy)).toBe(JSON.stringify(s.state));
+    expect(s.ally!.cooldowns.q).toBe(0);
+  });
+});
+
+describe("Trill's bot", () => {
+  /** A Trill bot (slot 0) with `others` human and standing still, after the countdown. */
+  function botScene(others: string[]): { state: MatchState; bot: ChampionUnit; units: ChampionUnit[]; ctx: Ctx } {
+    const players = [{ champion: "trill", controller: "bot" as const }, ...others.map((champion) => ({ champion, controller: "human" as const }))];
+    const state = createMatch({ seed: 3, mode: "duel", players });
+    const inputs = [null, ...others.map(() => emptyInput())];
+    for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, inputs);
+    const units = state.units.filter((u): u is ChampionUnit => u.kind === "champion");
+    return { state, bot: units[0]!, units, ctx: ctxOf(state) };
+  }
+  /** Whether the bot presses `slot` within `tries` looks at the field as it is, and where it aimed. */
+  function presses(ctx: Ctx, bot: ChampionUnit, slot: AbilitySlot, tries = 900): PlayerInput | null {
+    for (let i = 0; i < tries; i++) {
+      const input = botInput(ctx, bot);
+      if (input.press.includes(slot)) return input;
+    }
+    return null;
+  }
+
+  it("throws its Encore at an ally waiting on a button, and not at one who is not", () => {
+    const { bot, units, ctx } = botScene(["grakk", "pyra", "cairn"]);
+    const [, foe, ally, far] = units as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(bot, -8, 4.5);
+    place(ally, -4, 4.5);
+    place(foe, 0, 4.5);
+    place(far, -12, -8);
+    expect(presses(ctx, bot, "secondary", 600)).toBeNull();
+    ally.recent = ["q"];
+    ally.cooldowns.q = 8;
+    const input = presses(ctx, bot, "secondary");
+    expect(input).not.toBeNull();
+    expect(Math.hypot(input!.aim.x - ally.x, input!.aim.z - ally.z)).toBeLessThan(0.01);
+  });
+
+  it("alone, throws it at its own Fork when it is waiting on a button itself", () => {
+    const { state, bot, units, ctx } = botScene(["grakk"]);
+    place(bot, -8, 4.5);
+    place(units[1]!, 0, 4.5);
+    const pet = companionOf(state, bot)!;
+    Object.assign(pet, { dead: false, respawn: 0, mode: "stand", modeTime: 5, x: -5, z: 4.5, tx: -5, tz: 4.5 });
+    expect(presses(ctx, bot, "secondary", 600)).toBeNull();
+    bot.recent = ["e"];
+    bot.cooldowns.e = 8;
+    const input = presses(ctx, bot, "secondary");
+    expect(input).not.toBeNull();
+    expect(Math.hypot(input!.aim.x - pet.x, input!.aim.z - pet.z)).toBeLessThan(0.01);
+  });
+
+  it("rings its Fork with a note when the enemy stands inside the pulse", () => {
+    const { state, bot, units, ctx } = botScene(["grakk"]);
+    const foe = units[1]!;
+    place(bot, -8, 4.5);
+    const pet = companionOf(state, bot)!;
+    // The Fork off the line to the enemy: a note at the enemy would not pass through it.
+    Object.assign(pet, { dead: false, respawn: 0, mode: "stand", modeTime: 5, x: -2, z: 2.5, tx: -2, tz: 2.5 });
+    bot.cooldowns.secondary = bot.cooldowns.e = bot.cooldowns.q = bot.cooldowns.mobility = 99;
+    const rings = (): boolean => {
+      for (let i = 0; i < 900; i++) {
+        const input = botInput(ctx, bot);
+        if (input.press.includes("primary") && Math.hypot(input.aim.x - pet.x, input.aim.z - pet.z) < 0.01) return true;
+      }
+      return false;
+    };
+    // The enemy a step outside the pulse: the notes go at the enemy.
+    place(foe, 0, 6);
+    expect(Math.hypot(foe.x - pet.x, foe.z - pet.z)).toBeGreaterThan(fork.pulse.radius);
+    expect(rings()).toBe(false);
+    place(foe, 0, 3.5);
+    expect(Math.hypot(foe.x - pet.x, foe.z - pet.z)).toBeLessThan(fork.pulse.radius);
+    expect(rings()).toBe(true);
+    // Rung a moment ago, it cannot be rung yet: the bot does not waste a note on it.
+    pet.ringLock = fork.pulse.cooldown;
+    expect(rings()).toBe(false);
+  });
+
+  it("presses Da Capo after a beating, and keeps it while its side has lost little", () => {
+    const { state, bot, units, ctx } = botScene(["grakk"]);
+    const foe = units[1]!;
+    place(foe, 12, -12);
+    const inputs = [null, emptyInput()];
+    for (let i = 0; i < Math.round((daCapo.seconds + 0.2) / TICK_DT); i++) step(state, inputs);
+    bot.energy = rules.energy.max;
+    place(foe, bot.x + 7, bot.z);
+    bot.cast = null;
+    bot.recovery = 0;
+    bot.burst = null;
+    expect(presses(ctx, bot, "ultimate", 400)).toBeNull();
+    hurt(ctx, bot, trill.bot.rewindWorth! + 5, foe);
+    expect(presses(ctx, bot, "ultimate")).not.toBeNull();
+  });
+
+  it("plays the whole kit in bot matches: the Fork, its pulse, the dome, an Encore through the Fork", () => {
+    const seen = new Set<string>();
+    for (const foe of ["pyra", "cairn"]) {
+      for (const seed of [3, 4]) {
+        const state = createMatch({ seed, mode: "duel", players: [{ champion: "trill", controller: "bot" }, { champion: foe, controller: "bot" }] });
+        // (Until everything has been seen: whole bot matches are slow on a loaded machine.)
+        for (let t = 0; t < 70 / TICK_DT && state.phase !== "matchEnd" && seen.size < 4; t++) {
+          for (const e of step(state, [null, null])) if (e.t === "companionStand" || e.t === "companionPulse" || e.t === "domeSpawn" || e.t === "encore") seen.add(e.t);
+        }
+      }
+    }
+    expect([...seen].sort()).toEqual(expect.arrayContaining(["companionPulse", "companionStand", "domeSpawn", "encore"]));
+  }, 60_000);
+});

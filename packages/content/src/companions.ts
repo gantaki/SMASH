@@ -269,3 +269,165 @@ export const lanternMoth: CompanionDef = {
   // Its light (a cone from the bulb, a pool with drifting dust, flaring when fed) is drawn around its model.
   vfx: { code: "hush_lantern" },
 };
+
+/**
+ * Feint's Double: a copy of her. It runs where she sends it at her own pace (so the run does not give it away), stands
+ * there turned to her aim, and throws what she throws. To the other team it is her, with her health bar. Anything that
+ * hurts it pops it: its health is a formality (the `double` command in types.ts).
+ */
+export const double: CompanionDef = {
+  id: "double",
+  name: "Double",
+  hp: 1,
+  // His own body: the same hit radius, the same run (rules.movement.speed).
+  radius: 0.7,
+  moveSpeed: 6.6,
+  commandSpeed: 6.6,
+  flying: false,
+  follow: { angleDeg: 90, distance: 1.5 },
+  attack: { kind: "none" },
+  // One Double from the command; five more units for a Switch's still image and the Hall of Mirrors' four copies.
+  command: { kind: "double", maxRange: 9, duration: 6, repeats: ["primary", "secondary"], damage: 0.5, spares: 5 },
+  color: "#e9eef5",
+};
+
+/**
+ * Gulp's Tadpole: a tadpole in a bubble of spit. It rides on whoever of his side he sends it to, and what would hurt
+ * its host bursts on the bubble instead: its 35 health are the shield. He can take it off its host with his tongue and
+ * spit it at an enemy, where the bubble closes on them. No blow of its own.
+ */
+export const tadpole: CompanionDef = {
+  id: "tadpole",
+  name: "Tadpole",
+  hp: 35,
+  radius: 0.45,
+  moveSpeed: 7,
+  // A bubble drifting over the floor to its host: there within a second from anywhere in its reach.
+  commandSpeed: 12,
+  flying: true,
+  follow: { angleDeg: 140, distance: 1.4 },
+  attack: { kind: "none" },
+  command: { kind: "ride", maxRange: 10, duration: 5, bubble: { duration: 1.8, maxShield: 20 } },
+  color: "#aeeaff",
+};
+
+/**
+ * Wick's Snuffer: a candle snuffer on moth wings. It flies where it is sent and draws a circle of wax on the floor
+ * under itself; once the circle has closed, the first enemy champion to cross its line is stunned, and the circle
+ * breaks. It blocks nothing and has no blow of its own: what it does is make standing still, or leaving, a decision.
+ * Her Hex Candle shot at it is stamped on everyone the circle holds, and she rises from her Melt beside it.
+ */
+export const snuffer: CompanionDef = {
+  id: "snuffer",
+  name: "Snuffer",
+  hp: 30,
+  radius: 0.4,
+  moveSpeed: 7,
+  // Flown to its point: there before a walk of the same length is half done.
+  commandSpeed: 14,
+  flying: true,
+  follow: { angleDeg: 150, distance: 1.5 },
+  attack: { kind: "none" },
+  command: {
+    kind: "circle",
+    maxRange: 10,
+    radius: 2.8,
+    // Drawn filling: whoever walks out while it closes is free (a champion walks further than its radius in that time).
+    closeTime: 0.6,
+    duration: 3,
+    // A touch that holds: the stun is earned by the enemy's own step over the line.
+    onCross: { damage: 0, status: [{ id: "stun", duration: 0.8 }] },
+  },
+  color: "#f3e3b3",
+};
+
+/**
+ * Latch's Kite: a spiderling on a balloon of silk. It flies to a point and hangs there, and does nothing else: it is
+ * the wall he brings to open ground. His Dragline sticks to it and he perches on it; a Pounce from it is off a wall.
+ * To everybody else it is not a wall and not cover: it stops no body and no shot (a shot that touches it hits it and
+ * flies on), unlike every other companion.
+ */
+export const kite: CompanionDef = {
+  id: "kite",
+  name: "Kite",
+  hp: 30,
+  radius: 0.4,
+  moveSpeed: 7,
+  commandSpeed: 13,
+  flying: true,
+  follow: { angleDeg: 150, distance: 1.5 },
+  attack: { kind: "none" },
+  command: { kind: "hang", maxRange: 10, duration: 6 },
+  shotsPass: true,
+  color: "#c7a36a",
+};
+
+/**
+ * Fold's Crane: a paper crane that flies where it is sent and hangs there, a gate under it and a second where she
+ * stood when she sent it. It has no blow of its own and is the weak point of her kit: 30 health, and killed, both
+ * gates close.
+ */
+export const crane: CompanionDef = {
+  id: "crane",
+  name: "Crane",
+  hp: 30,
+  radius: 0.4,
+  moveSpeed: 7,
+  // Flown to its point in under a second: the flight is the warning that a gate is about to open there.
+  commandSpeed: 14,
+  flying: true,
+  follow: { angleDeg: 160, distance: 1.2 },
+  attack: { kind: "none" },
+  command: { kind: "gate", maxRange: 11, duration: 5, radius: 1.1 },
+  color: "#ffb6a3",
+};
+
+/**
+ * Trill's tuning fork: thrown, it stands where it lands and hums. His side inside its hum plays faster (`tempo`), and
+ * a Note of his that passes through rings it: a pulse that throws back whoever of the other team stands near. It has
+ * no blow of its own until he rings it, and it is fragile: shooting it down is the answer to it.
+ */
+export const tuningFork: CompanionDef = {
+  id: "tuningFork",
+  name: "Fork",
+  hp: 35,
+  radius: 0.4,
+  // It stands where it was thrown: it never walks.
+  moveSpeed: 0,
+  // Thrown, not walked: in the air for under half a second.
+  commandSpeed: 20,
+  flying: false,
+  follow: { angleDeg: 0, distance: 0.9 },
+  attack: { kind: "none" },
+  command: {
+    kind: "fork",
+    maxRange: 9,
+    duration: 6,
+    // Put on again every half second, for a little longer than that: step out of the hum and it is soon over.
+    aura: { radius: 4, interval: 0.5, status: [{ id: "tempo", amount: 0.3, duration: 0.75 }] },
+    // Her kit's one shove: small, and never twice in a row.
+    pulse: { radius: 3, onHit: { damage: 6, knockback: { distance: 2.5, duration: 0.2 } }, cooldown: 1.5, cratePush: 7 },
+  },
+  color: "#c9a8ff",
+};
+
+/**
+ * Haul's Anchor: an iron anchor on a length of chain. Thrown to a point, it lies there as solid cover: something to
+ * stand behind, the thing his Harpoon drags him to, and the thing an enemy he drags or throws is slammed into. It
+ * has no blow of its own and cannot be sent off.
+ */
+export const anchor: CompanionDef = {
+  id: "anchor",
+  name: "Anchor",
+  hp: 60,
+  radius: 0.6,
+  // It never walks: a summoned Anchor is thrown and then lies.
+  moveSpeed: 6.5,
+  // Thrown, not walked: 9 m in under half a second.
+  commandSpeed: 20,
+  flying: false,
+  follow: { angleDeg: 0, distance: 0.9 },
+  attack: { kind: "none" },
+  command: { kind: "post", maxRange: 9, coverTime: 6, thrown: true },
+  color: "#8fb3c9",
+};

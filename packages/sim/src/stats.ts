@@ -111,6 +111,12 @@ export function foldEvents(state: MatchState, events: readonly SimEvent[]): void
         if (src && teamOf(state, e.unit) === teamOf(state, src.unit)) src.protection += e.amount;
         break;
       }
+      case "rewind": {
+        // Health an undo gave back is protection, like a heal.
+        const src = player(e.unit);
+        if (src) src.protection += e.health;
+        break;
+      }
       case "status":
         if (e.status !== "shield") break;
         // A shield nobody is credited with replaces the old one too: its giver gets nothing more for it.

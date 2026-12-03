@@ -1,0 +1,150 @@
+import { crane } from "../companions.ts";
+import type { Champion, GravityWellAbility } from "../types.ts";
+import { withEx } from "./ex.ts";
+
+// Placeholder colours: the owner has not approved a palette for her yet.
+const PAPER = "#ffb6a3";
+const SHEET = "#fff4ec";
+const CREASE = "#c9655a";
+
+/**
+ * An origami sorceress who controls space: the shortest way is the one she folds. The kit is played on her fold, a
+ * pair of gates the Crane opens (one under it, one where she stood): two-way, for everyone and everything on the
+ * ground and for every shot. Her dart comes out behind the enemy, the wall they were thrown at is suddenly close, and
+ * she is beside the Crane in one Slip. Weak to whoever kills the Crane (30 health), walks through her gates before
+ * she does, or stands on her at arm's length: she has 175 health, one shove and no blast around her.
+ * A first draft: no playtest and no bot batch yet.
+ */
+export const fold: Champion = {
+  id: "fold",
+  name: "Fold",
+  role: "Origami sorceress · control of space",
+  blurb: "Folds the arena: her Crane opens a pair of gates that shots, bodies and she herself pass through. Thin as paper: 175 health.",
+  playable: true,
+  stats: { hp: 175, radius: 0.7 },
+  color: PAPER,
+  particles: [SHEET, CREASE],
+  companion: crane,
+  bot: { style: "ranged", keepRange: { min: 6, max: 9 } },
+  abilities: {
+    primary: {
+      kind: "projectile",
+      id: "fold.paperDart",
+      name: "Paper Dart",
+      description: "A paper dart ({long range}): {9 damage} and a fading {25%} [slow]. Into one gate of the *Crane*, it flies on out of the other, its range still counting.",
+      icon: "paperDart",
+      // A shot every 0.7 s: 12.9 damage a second, low for a ranged kit; her damage is where the gates put it.
+      cooldown: 0.4,
+      castTime: 0.3,
+      castMoveMultiplier: 0.6,
+      speed: 18,
+      range: 11,
+      radius: 0.3,
+      onHit: { damage: 9, status: [{ id: "slow", amount: 0.25, duration: 0.6, fading: true }] },
+      visual: { core: SHEET, glow: PAPER, size: 0.12, shape: "quill", length: 0.7 },
+      cratePush: 1,
+      color: PAPER,
+      sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "blade_hit" },
+    },
+    secondary: {
+      kind: "projectile",
+      id: "fold.crease",
+      name: "Crease",
+      description: "A wide wave: {12 damage} and *Knockback* along its flight; a wall behind is a slam. The wave and whoever it threw pass through a gate.",
+      icon: "crease",
+      cooldown: 7,
+      castTime: 0.4,
+      castMoveMultiplier: 0.5,
+      speed: 18,
+      range: 12,
+      radius: 0.6,
+      onHit: { damage: 12, knockback: { distance: 3.5, duration: 0.25 } },
+      visual: { core: SHEET, glow: CREASE, size: 0.3, heavy: true },
+      cratePush: 8,
+      color: CREASE,
+      sfx: { cast: "windup_bash", fire: "fire_bolt", hit: "heavy_hit" },
+    },
+    mobility: {
+      kind: "blink",
+      id: "fold.slip",
+      name: "Slip",
+      description: "After a {0.2 s} wind-up, blinks {a short way}. With the *Crane* out within {very long range}, she folds to it instead and lands beside its gate, on the cursor's side.",
+      icon: "slip",
+      cooldown: 7.5,
+      castTime: 0.2,
+      castMoveMultiplier: 0.8,
+      maxRange: 7,
+      toCompanion: { range: 14 },
+      color: PAPER,
+      sfx: { fire: "blink" },
+    },
+    q: withEx<GravityWellAbility>(
+      {
+        kind: "gravityWell",
+        id: "fold.pleat",
+        name: "Pleat",
+        description: "A fold in the air {close} in front of her for {2 s}: enemy shots that fly into it are swallowed. It does nothing to a melee blow.",
+        icon: "pleat",
+        cooldown: 9.5,
+        distance: 2,
+        radius: 2,
+        duration: 2,
+        color: PAPER,
+        sfx: { fire: "counter_stance" },
+      },
+      {
+        id: "fold.pleat.ex",
+        name: "Return to Sender",
+        description: "The same fold, and when it closes after {2 s} the shots it swallowed fly back out the way they came, as hers.",
+        returns: true,
+      },
+    ),
+    e: {
+      kind: "groundAoe",
+      id: "fold.paperFrog",
+      name: "Paper Frog",
+      description: "After {0.9 s}, enemies in {a small circle} are folded into a [frog] for {2 s}: no abilities, no attack. It ends once they took {20 damage}. Cast at {mid range}.",
+      icon: "paperFrog",
+      cooldown: 10,
+      castTime: 0.3,
+      castMoveMultiplier: 0.6,
+      maxRange: 9,
+      radius: 2.2,
+      // Long control that breaks (the control budget's rule 2), out of a 0.9 s circle to walk out of (rule 3).
+      delay: 0.9,
+      // A touch: it deals nothing. `amount` is the damage that breaks the frog.
+      onHit: { damage: 0, status: [{ id: "frog", duration: 2, amount: 20 }] },
+      color: "#3fae5a",
+      sfx: { cast: "windup_fire", fire: "aoe_mark", hit: "counter_stance" },
+    },
+    companion: {
+      kind: "companionCommand",
+      id: "fold.crane",
+      name: "Crane",
+      description: "Companion. Flies to a point at {long range} and hangs {5 s}: a gate opens under it and one where she stood. What walks, is thrown or flies into one comes out of the other.",
+      icon: "crane",
+      cooldown: 13,
+      energyCost: 25,
+      color: PAPER,
+      sfx: { fire: "companion_command" },
+    },
+    ultimate: {
+      kind: "foldOver",
+      id: "fold.foldOver",
+      name: "Fold Over",
+      description: "Ultimate. A long crease at {mid range}. After {0.9 s}, enemies {a short way} beyond it land mirrored across it: {30 damage}, [stun] {0.8 s}. In a wall: a slam.",
+      icon: "foldOver",
+      cooldown: 0,
+      energyCost: 100,
+      castTime: 0.5,
+      castMoveMultiplier: 0.5,
+      maxRange: 8,
+      halfLength: 5,
+      depth: 4,
+      delay: 0.9,
+      onHit: { damage: 30, status: [{ id: "stun", duration: 0.8 }] },
+      color: CREASE,
+      sfx: { cast: "ult_cast", fire: "aoe_mark", hit: "ground_slam" },
+    },
+  },
+};

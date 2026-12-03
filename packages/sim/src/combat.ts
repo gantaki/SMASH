@@ -3,10 +3,13 @@
 import { OBSTACLE_IMPACT, arena, getChampion, rules, type OnHit } from "@smash/content";
 import type { Ctx } from "./context.ts";
 import { spikedWall, wallPenetration } from "./floor.ts";
-import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
+import { obstacleDistance, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { sicCompanion, spillCompanion } from "./companions.ts";
-import { abilityOf, championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Forced, type Obstacle, type Unit } from "./state.ts";
+import { nearestRepeater, popDouble, riderOf, sicCompanion, spillCompanion } from "./companions.ts";
+import { mawTurns, mouthHurt, mouthOnDeath } from "./mouth.ts";
+import { leavePerch, vault } from "./perch.ts";
+import { shoveOutcome } from "./preview.ts";
+import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, unitById, type ChampionUnit, type CompanionUnit, type Forced, type MatchState, type Obstacle, type StatusState, type Unit } from "./state.ts";
 import {
   addBarbs,
   addStacks,
@@ -14,18 +17,23 @@ import {
   applyStatus,
   barbStacks,
   applyStatuses,
+  blocked,
   breakOnDamage,
   clearStatuses,
   damageDealt,
   damageTaken,
   endRoll,
+  feedDoom,
   hasStatus,
   inBristleArc,
   isInvulnerable,
   isUnstoppable,
   removeStatus,
+  snuffDoom,
   stanceAbility,
   statusOf,
+  statusSlot,
+  statusTime,
 } from "./status.ts";
 
 export type Target = Unit | "orb";
@@ -56,15 +64,44 @@ export interface HurtOptions {
   noBarbs?: boolean;
   /** The amount is final: no weakening of the source, no range multiplier (the training range's own blows). */
   exact?: boolean;
+  /** A shot (updateProjectiles): an open maw swallows shots by its own rule, before they land (mouth.ts). */
+  shot?: boolean;
+  /**
+   * It reaches a unit that is inside another (UnitBase.inside): what a Big Gulp does to those it holds, a blow passed
+   * on to a rider. Anything else finds nobody there.
+   */
+  inside?: boolean;
 }
 
 const fighting = (ctx: Ctx): boolean => ctx.state.phase === "fight";
 
-/** Units that crowd control can affect right now. */
-export const controllable = (u: Unit): boolean => !u.dead && !isUnstoppable(u);
+/** Units that crowd control can affect right now (not one inside another unit: nothing reaches it there). */
+export const controllable = (u: Unit): boolean => !u.dead && u.inside < 0 && !isUnstoppable(u);
 
-/** Units that can be shoved, dragged or carried right now: controllable, and not floating. */
-export const movable = (u: Unit): boolean => controllable(u) && !hasStatus(u, "hover");
+/**
+ * Units that can be shoved, dragged or carried right now: controllable, not floating or up on a perch, and not held
+ * overhead by somebody. An effigy is never moved.
+ */
+export const movable = (u: Unit): boolean =>
+  controllable(u) && !hasStatus(u, "hover") && !isEffigy(u) && !hasStatus(u, "perch") && u.forced?.kind !== "carry";
+
+/**
+ * Whatever is carrying a champion ends, with no landing and no payoff: a shove or a drag, a leap, a charge, a scurry,
+ * a roll, its own line reeling it in, a perch, a ricochet. For what puts it somewhere else all at once (swallowed,
+ * rewound): it must not arrive there still in the middle of going somewhere.
+ */
+export function endMovement(ctx: Ctx, u: ChampionUnit): void {
+  endRoll(ctx, u);
+  u.forced = null;
+  u.leap = null;
+  u.dash = null;
+  u.scurry = null;
+  u.reel = null;
+  u.recast = null;
+  u.ricochet = null;
+  leavePerch(ctx, u);
+  u.mvx = u.mvz = 0;
+}
 
 export function cancelCast(ctx: Ctx, u: Unit, reason: "cancelled" | "interrupted" = "interrupted"): void {
   if (u.kind !== "champion" || !u.cast) return;
@@ -109,6 +146,8 @@ export function restore(u: ChampionUnit, amount: number): number {
 export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | null, opts: HurtOptions = {}): boolean {
   const { state, events } = ctx;
   if (!fighting(ctx)) return false;
+  // An effigy takes nothing as a unit does: its owner's side strikes its victim through it, anyone else breaks wax.
+  if (target !== "orb" && target.kind === "companion" && isEffigy(target)) return hurtEffigy(ctx, target, damage, source, opts);
   const credit = creditOf(state, source ?? undefined);
   const creditId = credit?.id ?? -1;
   const dot = !!opts.dot;
@@ -116,12 +155,16 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // A weakened unit's own blows land lighter, on whatever they land. What it has already set going (a burn, a zone,
   // a slam) is not a blow of its own any more.
   if (source && !dot && !opts.exact) damage *= damageDealt(source);
+  // Inside another unit (swallowed, a rider on its host): out of the fight for everything that does not reach in.
+  if (target !== "orb" && target.inside >= 0 && !opts.inside) return false;
 
   // A touch that deals nothing (a lullaby's circle, a vigil's slowing tick) is not a blow: it wakes nobody, breaks no
   // veil, is not turned by a parry and gives nobody away. What it carries (its statuses) still lands, unless the
   // target takes nothing at all.
   if (damage <= 0) {
     if (target === "orb") return state.orb.alive;
+    // (Nor does a ground strike that deals nothing reach a perch: a circle that only puts a status on, a Paper Frog.)
+    if (opts.ground && hasStatus(target, "perch")) return false;
     return !target.dead && !isInvulnerable(target);
   }
   // The training range's damage multiplier, after that test: at 0% a blow is still a blow (it breaks a veil, wakes a
@@ -139,6 +182,8 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   }
 
   if (target.dead) return false;
+  // Up on a perch, what strikes the ground does not reach (status `perch`).
+  if (opts.ground && hasStatus(target, "perch")) return false;
 
   // Fog of war: a hit gives away both ends of it for a moment. A countered or braced hit still shows the attacker.
   const until = state.roundTime + rules.vision.revealTime;
@@ -154,8 +199,14 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
 
   if (target.kind === "companion") {
     target.revealUntil = until;
+    // A double is popped by anything that hurts it, whatever its health, and nothing is earned by it: no damage is
+    // counted, no energy paid (the `double` command).
+    if (isDouble(state, target)) {
+      popDouble(ctx, target, creditId);
+      return true;
+    }
     target.hp -= damage;
-    breakOnDamage(ctx, target);
+    breakOnDamage(ctx, target, damage);
     events.push({ t: "damage", target: target.id, targetKind: "companion", source: creditId, amount: damage, absorbed: 0, reduced, x: target.x, z: target.z, dot, ...origin });
     if (credit && credit.team !== target.team) addEnergy(credit, damage * rules.energy.perCompanionDamage);
     if (target.hp <= 0) companionDie(ctx, target, credit);
@@ -164,6 +215,15 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
 
   // Invulnerable (or braced): nothing gets through.
   if (isInvulnerable(target)) return false;
+
+  // A fake-out turns what a parry turns: the blow lands on a double, and the champion was somewhere else.
+  if (target.fakeOut && !dot && !opts.ground && source && source !== target) {
+    fakeOutHit(ctx, target, source);
+    return false;
+  }
+
+  // An open maw swallows a direct blow from in front that is not a shot (shots: mouth.ts mawCatch).
+  if (!dot && !opts.ground && !opts.shot && source && source.team !== target.team && mawTurns(ctx, target, source, opts.from)) return false;
 
   // A ground strike comes from below: no stance turns it, a parry included.
   if (hasStatus(target, "counter") && !dot && !opts.ground && source && source !== target) {
@@ -174,12 +234,30 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // A hit in a bristling back is answered with a volley (units.ts fires it, on the stance's own clock).
   if (source && source.team !== target.team && inBristleArc(target, opts)) target.retaliate.pending = true;
 
+  // A rider on it (the `ride` command) takes the damage in its host's place: the blow has landed (what it carries
+  // still reaches the host), the health it takes is the rider's.
+  // After the stances: a parry, an open maw or a fake-out of the host's turns the blow before the rider is asked.
+  const rider = riderOf(state, target);
+  if (rider) {
+    hurt(ctx, rider, damage, source, { ...opts, exact: true, inside: true });
+    return true;
+  }
+
   let absorbed = 0;
+  // A bubble closed on it takes the damage first, and bursts when it has taken its fill: the hold ends there.
+  const bubble = statusOf(target, "bubble");
+  if (bubble) {
+    absorbed = Math.min(bubble.amount, damage);
+    bubble.amount -= absorbed;
+    damage -= absorbed;
+    if (bubble.amount <= 0) removeStatus(ctx, target, "bubble", "broken");
+  }
   const shield = statusOf(target, "shield");
   if (shield && shield.amount > 0) {
-    absorbed = Math.min(shield.amount, damage);
-    shield.amount -= absorbed;
-    damage -= absorbed;
+    const took = Math.min(shield.amount, damage);
+    absorbed += took;
+    shield.amount -= took;
+    damage -= took;
     if (shield.amount <= 0) removeStatus(ctx, target, "shield", "broken");
   }
   // A direct hit or a blow shows where a veiled champion is; burns and zones do not. The ambush it was saving goes with it.
@@ -187,7 +265,8 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   target.hp -= damage;
   // The heal cap follows the health down: what is lost beyond the margin is lost for the round.
   target.healCap = Math.min(target.healCap, Math.max(0, target.hp) + rules.healCap.margin);
-  breakOnDamage(ctx, target);
+  // What a shield took counts as damage taken, as it does for waking a sleeper.
+  breakOnDamage(ctx, target, damage + absorbed);
   target.revealUntil = until;
   target.lastHurtAt = state.roundTime;
   events.push({ t: "damage", target: target.id, targetKind: "champion", source: creditId, amount: damage, absorbed, reduced, x: target.x, z: target.z, dot, ...origin });
@@ -195,7 +274,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   if (target.hp <= 0) {
     target.hp = 0;
     die(ctx, target);
-  }
+  } else if (target.mouth) mouthHurt(ctx, target, damage + absorbed);
   return true;
 }
 
@@ -212,9 +291,12 @@ export function breakVeil(ctx: Ctx, u: ChampionUnit, loseAmbush: boolean): void 
 
 function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
   const a = stanceAbility(t, "counter");
+  const slot = statusSlot(t, "counter");
   removeStatus(ctx, t, "counter", "consumed");
   ctx.events.push({ t: "counter", unit: t.id, attacker: source.id });
   if (!a) return;
+  // A counter that vaults (CounterAbility.vault) punishes nobody: it is over the attacker, and empowered when it lands.
+  if (a.vault && slot) return vault(ctx, t, source, a, slot);
   applyStatus(ctx, t, { id: "empowered", duration: a.empowerDuration });
   if (!source.dead && Math.hypot(source.x - t.x, source.z - t.z) < a.punishRange) {
     applyOnHit(ctx, source, a.punish, t, t.x, t.z, { dot: true, blow: true });
@@ -224,9 +306,53 @@ function counterHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
   }
 }
 
+/**
+ * A fake-out stance is struck (FakeOutAbility): the one that was hit pops, and the champion is somewhere else. With a
+ * double out it was the double: the champion stands where its Double stood (failing that, the double nearest its
+ * cursor), and that double is spent. With none it steps away toward its aim under a veil. Where the pop is, the
+ * stance's cloud is left on the enemies around.
+ */
+function fakeOutHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
+  const { state } = ctx;
+  const slot = t.fakeOut!.slot;
+  const a = abilityOf(t, slot);
+  t.fakeOut = null;
+  if (a?.kind !== "fakeOut") return;
+  const x = t.x;
+  const z = t.z;
+  const pet = companionOf(state, t);
+  const other = pet && !pet.dead && pet.echo > 0 ? pet : nearestRepeater(state, t, t.aim);
+  if (other) {
+    t.x = other.x;
+    t.z = other.z;
+    popDouble(ctx, other, -1, x, z);
+  } else {
+    const dx = t.aim.x - t.x;
+    const dz = t.aim.z - t.z;
+    const d = Math.hypot(dx, dz);
+    const nx = d > 0.05 ? dx / d : Math.sin(t.face);
+    const nz = d > 0.05 ? dz / d : Math.cos(t.face);
+    const to = reach(state, t, { x: t.x + nx * a.step, z: t.z + nz * a.step }, a.step);
+    const p = resolveSolid(state, to.x, to.z, t.radius);
+    t.x = p.x;
+    t.z = p.z;
+    applyStatus(ctx, t, { id: "veil", duration: a.veil.duration }, { slot });
+  }
+  t.mvx = t.mvz = 0;
+  ctx.events.push({ t: "fakeOut", unit: t.id, attacker: source.id, double: other?.id ?? -1, x, z, toX: t.x, toZ: t.z, abilityId: a.id });
+  if (a.cloud) {
+    // Not a hit: nothing to counter, only what the feathers leave on whoever stands in them.
+    for (const e of enemiesOf(state, t.team)) {
+      if (Math.hypot(e.x - x, e.z - z) < a.cloud.radius + e.radius * rules.areaBodyFactor) applyStatuses(ctx, e, a.cloud.status, { source: t });
+    }
+    ctx.events.push({ t: "puff", unit: t.id, x, z, radius: a.cloud.radius, abilityId: a.id });
+  }
+}
+
 function companionDie(ctx: Ctx, c: CompanionUnit, credit: ChampionUnit | undefined): void {
   c.hp = 0;
   c.dead = true;
+  c.inside = -1;
   clearStatuses(c);
   c.respawn = rules.companion.respawn;
   c.forced = null;
@@ -241,6 +367,8 @@ function companionDie(ctx: Ctx, c: CompanionUnit, credit: ChampionUnit | undefin
 function die(ctx: Ctx, u: ChampionUnit): void {
   u.dead = true;
   u.deadTime = 0;
+  // What its mouth held comes out; inside somebody else's, it lies where that one stands.
+  mouthOnDeath(ctx, u);
   cancelCast(ctx, u);
   u.channel = null;
   u.forced = null;
@@ -250,9 +378,136 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   u.roll = null;
   u.retaliate = { pending: false, timer: 0 };
   u.brace = null;
+  u.fakeOut = null;
+  u.mirrors = 0;
+  u.melt = null;
+  u.perch = u.reel = u.recast = u.ricochet = null;
+  dropCarried(ctx, u);
   clearStatuses(u);
   u.buffer = [];
   ctx.events.push({ t: "death", unit: u.id });
+}
+
+// ---------- an effigy (EffigyAbility, ADR 0033) ----------
+
+/** The ability an effigy was raised by, and the champion it stands for while that champion lives. */
+function effigyLink(ctx: Ctx, e: CompanionUnit): { share: number; victim: ChampionUnit } | null {
+  const owner = championById(ctx.state, e.owner);
+  const a = owner ? effigyAbilityOf(owner.champion) : undefined;
+  const victim = championById(ctx.state, e.target);
+  return a && victim && !victim.dead ? { share: a.share, victim } : null;
+}
+
+/**
+ * Damage to an effigy. From its owner's side it lands on the victim instead, the ability's share of it, as the same
+ * blow from the same side of the victim. From anybody else it takes the effigy's own health, and the victim feels
+ * nothing; at none left the effigy is broken.
+ */
+function hurtEffigy(ctx: Ctx, e: CompanionUnit, damage: number, source: Unit | null, opts: HurtOptions): boolean {
+  if (e.dead) return false;
+  if (source && source.team === e.team) {
+    // What is not a blow of theirs (a body they threw slamming into the wax) goes nowhere: the wax is theirs.
+    if (opts.dot) return false;
+    const link = effigyLink(ctx, e);
+    if (!link) return false;
+    const { victim, share } = link;
+    const from = opts.from ? { x: opts.from.x + victim.x - e.x, z: opts.from.z + victim.z - e.z } : undefined;
+    return hurt(ctx, victim, damage * share, source, { ...opts, ...(from ? { from } : {}) });
+  }
+  if (source && !opts.dot && !opts.exact) damage *= damageDealt(source);
+  // A touch breaks nothing.
+  if (damage <= 0) return true;
+  if (!opts.exact) damage *= ctx.state.tuning.damage;
+  e.hp -= damage;
+  const origin = opts.from ? { fromX: opts.from.x, fromZ: opts.from.z } : {};
+  ctx.events.push({ t: "damage", target: e.id, targetKind: "companion", source: creditOf(ctx.state, source ?? undefined)?.id ?? -1, amount: damage, absorbed: 0, reduced: 0, x: e.x, z: e.z, dot: !!opts.dot, ...origin });
+  if (e.hp <= 0) {
+    // Broken: gone from the field, with none of what a companion's death costs or gives.
+    e.hp = 0;
+    e.dead = true;
+    ctx.events.push({ t: "effigy", unit: e.id, victim: e.target, x: e.x, z: e.z, phase: "break" });
+  }
+  return true;
+}
+
+/**
+ * A hit on an effigy. Its owner's side: the whole hit lands on the victim where it stands (the share of its damage,
+ * its statuses, and its shove or pull as the same displacement the effigy would have been given), and the result is
+ * the victim's. Anybody else: only the damage, to the effigy.
+ */
+function hitEffigy(ctx: Ctx, e: CompanionUnit, onHit: OnHit, source: Unit | null, ox: number, oz: number, opts: HurtOptions): boolean {
+  if (e.dead) return false;
+  if (!source || source.team !== e.team) return hurt(ctx, e, onHit.damage, source, { ...opts, from: opts.from ?? { x: ox, z: oz } });
+  const link = effigyLink(ctx, e);
+  if (!link) return false;
+  const { victim, share } = link;
+  const dx = victim.x - e.x;
+  const dz = victim.z - e.z;
+  let hit: OnHit = { ...onHit, damage: onHit.damage * share };
+  let fx = ox + dx;
+  let fz = oz + dz;
+  const k = onHit.knockback;
+  if (k && k.over !== undefined) {
+    // A throw over the thrower: the flight the effigy would have made (to the thrower and `over` past it), as a shove.
+    const sx = source.x - e.x;
+    const sz = source.z - e.z;
+    const sd = Math.hypot(sx, sz) || 1;
+    const { over, ...plain } = k;
+    hit = { ...hit, knockback: { ...plain, distance: sd + over } };
+    fx = victim.x - sx / sd;
+    fz = victim.z - sz / sd;
+  }
+  const from = opts.from ? { x: opts.from.x + dx, z: opts.from.z + dz } : { x: fx, z: fz };
+  return applyOnHit(ctx, victim, hit, source, fx, fz, { ...opts, from });
+}
+
+// ---------- a doom going off ----------
+
+/**
+ * A doom goes off on `u` (its time ran out, or it was `snuffed`): its damage, credited to the champion that put it on
+ * (a blow that is not an attack: it cannot be countered). A doom that throws (StatusSpec.throws) also throws its
+ * bearer straight away from where that champion stands at this moment, a slam as any shove; the throw needs the
+ * champion alive and able to use its abilities then (not stunned, asleep, in fear or silenced): otherwise the doom
+ * only burns.
+ */
+export function burstDoom(ctx: Ctx, u: Unit, s: StatusState, snuffed: boolean): void {
+  const source = unitById(ctx.state, s.source) ?? null;
+  if (!hurt(ctx, u, s.amount, source, { dot: true, blow: true })) return;
+  const throws = s.throws && !u.dead && source && !source.dead && !blocked(source, "abilities") && movable(u) ? s.throws : undefined;
+  ctx.events.push({ t: "doomBurst", unit: u.id, source: s.source, x: u.x, z: u.z, snuffed, thrown: !!throws, fromX: source?.x ?? u.x, fromZ: source?.z ?? u.z });
+  if (!throws || !source) return;
+  const dx = u.x - source.x;
+  const dz = u.z - source.z;
+  const d = Math.hypot(dx, dz);
+  // Standing right on her there is no "away": thrown the way she faces.
+  const nx = d > 1e-6 ? dx / d : Math.sin(source.face);
+  const nz = d > 1e-6 ? dz / d : Math.cos(source.face);
+  knock(ctx, u, nx, nz, throws.distance, throws.duration, source);
+}
+
+/** A champion holding a catch overhead (HeaveAbility) lets go of it without a throw: it stands where it was held. */
+export function dropCarried(ctx: Ctx, u: ChampionUnit): void {
+  if (!u.heave) return;
+  const t = unitById(ctx.state, u.heave.target);
+  if (t?.forced?.kind === "carry" && t.forced.source === u.id) t.forced = null;
+  u.heave = null;
+}
+
+/**
+ * `by` lifts `t` overhead for `time` seconds (HeaveAbility): it can do nothing, and goes where its carrier goes
+ * (units.ts sets it there every tick). Returns whether it was caught: what cannot be moved cannot be lifted.
+ */
+export function carry(ctx: Ctx, t: Unit, by: ChampionUnit, time: number): boolean {
+  if (!movable(t)) return false;
+  clearGroundDash(ctx, t);
+  t.forced = { vx: 0, vz: 0, time, kind: "carry", source: by.id, slamStun: 0, slamDamage: 0, through: by.id };
+  cancelCast(ctx, t);
+  // A channel that can be stopped ends in his hands (one that cannot is not caught at all).
+  if (t.kind === "champion" && t.channel) {
+    t.channel = null;
+    ctx.events.push({ t: "channelEnd", unit: t.id });
+  }
+  return true;
 }
 
 /** Starting speed that slides the orb `distance` before its friction stops it. */
@@ -356,8 +611,9 @@ export function knock(
 /**
  * Yanks `t` toward the point, stopping `stopDistance` short of it. Pulls do not slam.
  * `source`: the champion who pulls (-1 when a champion pulls itself).
+ * `anchor`: the one thing this pull does slam into (OnHit.pull.slamsIntoCompanion): the id of the puller's companion.
  */
-export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: number, duration: number, source = -1): void {
+export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: number, duration: number, source = -1, anchor = -1): void {
   if (!movable(t)) return;
   clearGroundDash(ctx, t);
   const dx = toX - t.x;
@@ -365,6 +621,10 @@ export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: 
   const d = Math.hypot(dx, dz) || 1;
   const go = Math.max(0, d - stopDistance);
   t.forced = { vx: ((dx / d) * go) / duration, vz: ((dz / d) * go) / duration, time: duration, kind: "pull", source, slamStun: 0, slamDamage: 0 };
+  if (anchor >= 0) {
+    t.forced.anchor = anchor;
+    t.forced.slamStun = rules.slam.stun;
+  }
   cancelCast(ctx, t);
 }
 
@@ -416,6 +676,25 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       t.z += wall.nz * wall.depth;
       // On an arena with a spiked wall, every stretch of it is a spiked wall.
       slam(ctx, t, wall.nx, wall.nz, null, spikedWall(ctx.state) ? rules.spikes.slamDamage : 0);
+      return;
+    }
+  }
+  // A drag that slams into its puller's companion (OnHit.pull.slamsIntoCompanion): into it while it lies as cover, the
+  // body is slammed there, as a shove into it would be, and the drag is over.
+  const anchor = f.kind === "pull" && f.anchor !== undefined ? unitById(ctx.state, f.anchor) : undefined;
+  if (anchor && anchor.kind === "companion" && !anchor.dead && anchor.mode === "cover" && anchor !== t) {
+    const dx = t.x - anchor.x;
+    const dz = t.z - anchor.z;
+    const d = Math.hypot(dx, dz);
+    const min = t.radius + anchor.radius;
+    if (d < min) {
+      const nx = d > 1e-4 ? dx / d : 1;
+      const nz = d > 1e-4 ? dz / d : 0;
+      t.x = anchor.x + nx * min;
+      t.z = anchor.z + nz * min;
+      const source = f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null;
+      hurt(ctx, anchor, rules.impact.structureDamage, source, { dot: true, blow: true });
+      slam(ctx, t, nx, nz, null, companionDefOf(ctx, anchor)?.spiked ? rules.spikes.slamDamage : 0);
       return;
     }
   }
@@ -508,6 +787,49 @@ function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | nu
   hurt(ctx, t, (rules.slam.damage + f.slamDamage + spikes + barbs.damage) * factor, source, { dot: true, blow: true });
 }
 
+/**
+ * A body set down where something solid stands (FoldOverAbility: its mirror place was inside a wall) is slammed where
+ * it is put, beside it: the rule's damage, and the rule's stun on top of whatever stun already holds it (rules.slam).
+ * Credited to `source`. Not a shove: no quills are driven in, and what it was put beside takes nothing.
+ */
+export function slamInPlace(ctx: Ctx, t: Unit, source: Unit | null): void {
+  ctx.events.push({ t: "slam", unit: t.id, x: t.x, z: t.z, stacks: 0 });
+  stun(ctx, t, statusTime(t, "stun") + rules.slam.stun * ctx.state.tuning.slamStun, source);
+  hurt(ctx, t, rules.slam.damage, source, { dot: true, blow: true });
+}
+
+/**
+ * What a body put down at (x, z) would stand inside (FoldOverAbility), as a shove into it would end (OBSTACLE_IMPACT):
+ * "slam" for something hard (stone, a raised wall, a companion lying as cover, the arena wall), the obstacle itself
+ * for something light (wood gives: a bump), null for nothing a body is hurt by (open floor, a bumper, the orb).
+ * Something hard wins over wood beside it.
+ */
+export function standsIn(state: MatchState, x: number, z: number, radius: number, skipUnitId: number): "slam" | Obstacle | null {
+  if (wallPenetration(state, x, z, arena.wallMargin)) return "slam";
+  let light: Obstacle | null = null;
+  for (const o of state.obstacles) {
+    if (!obstaclePenetration(o, x, z, radius)) continue;
+    const impact = OBSTACLE_IMPACT[o.kind];
+    if (impact === "slam") return "slam";
+    if (impact === "bump") light ??= o;
+  }
+  for (const u of state.units) {
+    if (u.kind !== "companion" || u.dead || u.mode !== "cover" || u.id === skipUnitId) continue;
+    if (Math.hypot(x - u.x, z - u.z) < u.radius + radius) return "slam";
+  }
+  return light;
+}
+
+/**
+ * A body set down where something light stands (wood, a crate) stumbles beside it as one shoved into it would
+ * (rules.bump): the fading slow and the bump's damage, no stun. Not a shove: the wood takes nothing and no crate moves.
+ */
+export function bumpInPlace(ctx: Ctx, t: Unit, o: Obstacle, source: Unit | null): void {
+  ctx.events.push({ t: "bump", unit: t.id, obstacle: o.id, x: t.x, z: t.z, stacks: 0 });
+  applyStatuses(ctx, t, rules.bump.status, { source });
+  hurt(ctx, t, rules.bump.damage, source, { dot: true, blow: true });
+}
+
 /** What the quills `thrower` left in `t` add to a slam or a bump (Champion.barbs), spending them; nothing when there are none. */
 function barbsDriven(ctx: Ctx, t: Unit, thrower: number): { stacks: number; damage: number; stun: number } {
   const owner = thrower >= 0 ? championById(ctx.state, thrower) : undefined;
@@ -534,6 +856,7 @@ export function shoveDistance(k: NonNullable<OnHit["knockback"]>, far: number): 
  * pull drags toward it. Returns false if the hit did not land (see hurt()).
  */
 export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit | null, ox: number, oz: number, opts: HurtOptions = {}): boolean {
+  if (target !== "orb" && target.kind === "companion" && isEffigy(target)) return hitEffigy(ctx, target, onHit, source, ox, oz, opts);
   if (!hurt(ctx, target, onHit.damage, source, { ...opts, from: opts.from ?? { x: ox, z: oz } })) return false;
   if (target === "orb") {
     // What shoves a champion shoves the orb (a tug tugs it); a hook drags it in.
@@ -556,7 +879,15 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     const on = addStacks(ctx, target, "light", 1, onHit.light.maxStacks, onHit.light.duration, source);
     if (on) ctx.events.push({ t: "lighten", unit: target.id, source: on.owner, stacks: on.stacks });
   }
-  if (onHit.pull) pull(ctx, target, ox, oz, onHit.pull.stopDistance, onHit.pull.duration, creditOf(ctx.state, source ?? undefined)?.id ?? -1);
+  // A doom its own champion put on the target: fed by this hit, or snuffed (it goes off now, and may throw).
+  if (onHit.feedsDoom) feedDoom(ctx, target, onHit.feedsDoom, source);
+  if (onHit.snuffsDoom) snuffDoom(ctx, target, source);
+  if (onHit.pull) {
+    const puller = creditOf(ctx.state, source ?? undefined);
+    // The puller's own companion is the one thing a pull that asks for it slams into.
+    const anchor = onHit.pull.slamsIntoCompanion && puller ? puller.companion : -1;
+    pull(ctx, target, ox, oz, onHit.pull.stopDistance, onHit.pull.duration, puller?.id ?? -1, anchor);
+  }
   if (onHit.knockback) {
     const dx = target.x - ox;
     const dz = target.z - oz;
@@ -581,6 +912,15 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   }
   // The blow points its champion's hunter at whoever it hit.
   if (onHit.sendsCompanion && source?.kind === "champion" && !target.dead) sicCompanion(ctx, source, target);
+  if (onHit.wallThrow) {
+    // A shove that needs a wall: thrown to what is solid behind it along the blow, or not moved at all.
+    const w = onHit.wallThrow;
+    const dx = target.x - ox;
+    const dz = target.z - oz;
+    const d = Math.hypot(dx, dz) || 1;
+    if (movable(target) && shoveOutcome(ctx.state, target, dx / d, dz / d, w.reach, true).slam) knock(ctx, target, dx / d, dz / d, w.reach, w.reach / w.speed, source, 0, 0, true);
+    else applyStatuses(ctx, target, w.otherwise, { source });
+  }
   return true;
 }
 
@@ -623,9 +963,12 @@ export function removeObstacle(ctx: Ctx, o: Obstacle): void {
 
 // ---------- area helpers ----------
 
-/** Everything `team` can damage: living enemy champions and companions, plus the orb. */
+/**
+ * Everything `team` can damage: living enemy champions and companions on the field (not inside another unit), plus the orb. And its own side's effigy: what
+ * the team does to that is done to the enemy it stands for (hitEffigy).
+ */
 export function hittables(ctx: Ctx, team: 0 | 1): Target[] {
-  const list: Target[] = ctx.state.units.filter((u) => u.team !== team && !u.dead);
+  const list: Target[] = ctx.state.units.filter((u) => onField(u) && (u.team !== team || isEffigy(u)));
   if (ctx.state.orb.alive) list.push("orb");
   return list;
 }

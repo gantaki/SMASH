@@ -31,6 +31,7 @@ import { applyOnHit } from "./combat.ts";
 import { addBarbs, addStacks, applyStatus, barbStacks, cleanse, stacksOf } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { flight, lend } from "./testKinds.ts";
+import { hurt } from "./combat.ts";
 
 interface Scene {
   state: MatchState;
@@ -357,6 +358,42 @@ describe("what a status's strength changes (StatusDef.modifies)", () => {
     for (const id of STATUS_IDS) if (STATUSES[id].modifies) expect(STATUSES[id].amount, id).toBe("fraction");
   });
 
+  it("tempo and lento: every cooldown of the champion runs faster or slower by the status's strength, and the two multiply", () => {
+    const s = scene();
+    const wait = (): number => {
+      for (const slot of ["primary", "secondary", "companion"] as const) s.a.cooldowns[slot] = 10;
+      s.run(1);
+      // All of them at the same pace: the basic attack and the command too.
+      expect(s.a.cooldowns.primary).toBeCloseTo(s.a.cooldowns.secondary, 9);
+      expect(s.a.cooldowns.companion).toBeCloseTo(s.a.cooldowns.secondary, 9);
+      return 10 - s.a.cooldowns.secondary;
+    };
+    expect(wait()).toBeCloseTo(1, 5);
+    expect(applyStatus(s.ctx(), s.a, { id: "tempo", duration: 5, amount: 0.3 })).toBe(true);
+    expect(statFactor(s.a, "cooldownRate")).toBeCloseTo(1.3);
+    expect(wait()).toBeCloseTo(1.3, 5);
+    expect(applyStatus(s.ctx(), s.a, { id: "lento", duration: 5, amount: 0.5 }, { source: s.b })).toBe(true);
+    expect(statFactor(s.a, "cooldownRate")).toBeCloseTo(1.3 * 0.5);
+    expect(wait()).toBeCloseTo(0.65, 5);
+    // A cleanse takes the debuff off and leaves the buff.
+    cleanse(s.ctx(), s.a);
+    expect(hasStatus(s.a, "lento")).toBe(false);
+    expect(hasStatus(s.a, "tempo")).toBe(true);
+    // Both are seen: a tag of their own and motes on the model, since a status of a higher rank can take the tag.
+    for (const id of ["tempo", "lento"] as const) {
+      expect(STATUSES[id].label).toBe(id);
+      expect(STATUSES[id].rank).toBeGreaterThan(0);
+      expect(STATUSES[id].mote).toBeDefined();
+      // A companion has no cooldowns to change.
+      expect(STATUSES[id].companions).toBeFalsy();
+    }
+    // The debuff is kept off by an invulnerable unit, as any debuff; an unstoppable one takes it (it is not control).
+    setStatus(s.b, "unstoppable", { time: 5 });
+    expect(canReceive(s.b, "lento")).toBe(true);
+    setStatus(s.b, "invulnerable", { time: 5 });
+    expect(canReceive(s.b, "lento")).toBe(false);
+  });
+
   it("weaken: its direct hits take less off; a burn it already left burns as it did", () => {
     const s = scene();
     const bolt = pyra.abilities.primary!;
@@ -469,6 +506,42 @@ describe("the statuses of ADR 0014", () => {
     s.inputs[1]!.move = { x: 1, z: 0 };
     s.run(0.4);
     expect(s.b.x).toBe(4);
+  });
+
+  it("lure: walks toward whoever caused it, facing where it goes, can do nothing else, and stops when it gets there", () => {
+    const s = scene();
+    s.press(1, "secondary", s.a.x, s.a.z);
+    s.run(0.1);
+    expect(s.b.cast).not.toBeNull();
+    applyStatus(s.ctx(), s.b, { id: "lure", duration: 2 }, { source: s.a });
+    expect(s.b.cast).toBeNull();
+    // Its player pulls away from the enemy and aims away: neither counts.
+    s.inputs[1]!.move = { x: 0, z: -1 };
+    s.inputs[1]!.aim = { x: 4, z: -10 };
+    s.press(1, "primary", 4, -10);
+    s.run(0.6);
+    expect(s.b.cast).toBeNull();
+    expect(s.b.z).toBeGreaterThan(6 + 2);
+    expect(Math.cos(s.b.face)).toBeGreaterThan(0.9);
+    // It does not walk through whoever it was lured to: bodies touching, it stands.
+    s.run(1);
+    expect(s.a.z - s.b.z).toBeGreaterThanOrEqual(s.a.radius + s.b.radius - 1e-6);
+    // When it is over the champion is its player's again.
+    s.run(0.5);
+    const z = s.b.z;
+    s.run(0.3);
+    expect(s.b.z).toBeLessThan(z);
+  });
+
+  it("lure with nobody to walk to stands still, and is control: unstoppable keeps it off", () => {
+    const s = scene();
+    applyStatus(s.ctx(), s.b, { id: "lure", duration: 1 });
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    s.run(0.4);
+    expect(s.b.x).toBe(4);
+    setStatus(s.a, "unstoppable", { time: 2 });
+    expect(canReceive(s.a, "lure")).toBe(false);
+    expect(STATUSES.lure.rank).toBe(STATUSES.fear.rank);
   });
 
   it("doom: its damage lands when the time runs out, credited to whoever put it on; cleansed in time, it does nothing", () => {
@@ -730,5 +803,155 @@ describe("quills (OnHit.barbs)", () => {
     addBarbs(s.ctx(), s.b, 1, s.a);
     expect(hasStatus(s.b, "quills")).toBe(false);
     expect(STATUSES.quills.companions).toBeFalsy();
+  });
+});
+
+describe("bubble (a stun with a shield on the victim)", () => {
+  it("holds like a stun, takes the damage first, and is over when its shield is beaten off", () => {
+    const s = scene();
+    const ctx = s.ctx();
+    expect(applyStatus(ctx, s.b, { id: "bubble", duration: 1.8, amount: 20 }, { source: s.a })).toBe(true);
+    expect(STATUSES.bubble.rank).toBe(STATUSES.stun.rank);
+    for (const slot of ["primary", "secondary", "mobility"] as const) expect(abilityBlocked(s.b, slot, grakk.abilities[slot]!), slot).toBe(true);
+    expect(abilityBlocker(s.b, "primary", grakk.abilities.primary!)).toBe("bubble");
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    s.run(0.3);
+    expect(s.b.x).toBe(4);
+    // The bubble takes the blow: the unit under it loses nothing until it is beaten off.
+    hurt(ctx, s.b, 15, s.a);
+    expect(s.b.hp).toBe(s.b.maxHp);
+    expect(statusStrength(s.b, "bubble")).toBe(5);
+    hurt(ctx, s.b, 15, s.a);
+    expect(s.b.hp).toBe(s.b.maxHp - 10);
+    expect(hasStatus(s.b, "bubble")).toBe(false);
+    expect(of(ctx.events, "statusEnd")).toContainEqual({ t: "statusEnd", unit: s.b.id, status: "bubble", reason: "broken" });
+    expect(of(ctx.events, "damage").map((e) => e.absorbed)).toEqual([15, 5]);
+    s.run(0.2);
+    expect(s.b.x).toBeGreaterThan(4);
+  });
+
+  it("is over when its time is up, and is control: nothing that no control stops takes it, nor a companion", () => {
+    const s = scene();
+    const ctx = s.ctx();
+    applyStatus(ctx, s.b, { id: "bubble", duration: 1, amount: 20 }, { source: s.a });
+    const ev = s.run(1.1);
+    expect(of(ev, "statusEnd")).toContainEqual({ t: "statusEnd", unit: s.b.id, status: "bubble", reason: "expired" });
+    setStatus(s.b, "unstoppable", { time: 5 });
+    expect(canReceive(s.b, "bubble")).toBe(false);
+    expect(STATUSES.bubble.companions).toBeFalsy();
+    // A burn's tick is damage like any other: it wears the bubble down, not the unit in it.
+    const t = scene();
+    applyStatus(t.ctx(), t.b, { id: "bubble", duration: 3, amount: 20 }, { source: t.a });
+    applyStatus(t.ctx(), t.b, { id: "burn", duration: 2, amount: 4 }, { source: t.a });
+    t.run(1.1);
+    expect(t.b.hp).toBe(t.b.maxHp);
+    expect(statusStrength(t.b, "bubble")).toBe(16);
+  });
+});
+
+describe("jinx (the next ability started is lost)", () => {
+  const jinx = { id: "jinx", duration: 0.8, fizzle: { cooldown: 3, silence: 1.2 } } as const;
+
+  it("is a debuff: unstoppable does not keep it off, invulnerable does, a cleanse takes it off, a companion cannot carry it", () => {
+    const s = scene();
+    const ctx = s.ctx();
+    setStatus(s.b, "unstoppable", { time: 5 });
+    expect(applyStatus(ctx, s.b, jinx, { source: s.a })).toBe(true);
+    cleanse(ctx, s.b);
+    expect(hasStatus(s.b, "jinx")).toBe(false);
+    setStatus(s.b, "invulnerable", { time: 5 });
+    expect(applyStatus(ctx, s.b, jinx, { source: s.a })).toBe(false);
+    expect(STATUSES.jinx.companions).toBeFalsy();
+    // It blocks nothing by itself: the trap is the bearer's own press.
+    expect(Object.values(STATUSES.jinx.blocks).some(Boolean)).toBe(false);
+  });
+
+  it("fizzles the next ability its bearer starts (not a basic attack): the button waits, a silence follows, and it is spent", () => {
+    const s = scene();
+    applyStatus(s.ctx(), s.b, jinx, { source: s.a });
+    // The basic attack starts as ever, and the jinx stays.
+    s.press(1, "primary", 4, 14);
+    expect(of(s.run(TICK_DT * 2), "fizzle")).toEqual([]);
+    expect(hasStatus(s.b, "jinx")).toBe(true);
+    s.run(0.5);
+    s.press(1, "secondary", 4, 14);
+    const ev = s.run(TICK_DT * 2);
+    expect(of(ev, "fizzle").map((e) => [e.unit, e.slot])).toEqual([[s.b.id, "secondary"]]);
+    expect(of(ev, "castStart").filter((e) => e.slot === "secondary")).toEqual([]);
+    expect(hasStatus(s.b, "jinx")).toBe(false);
+    expect(statusTime(s.b, "silence")).toBeCloseTo(jinx.fizzle.silence, 1);
+    expect(s.b.cooldowns.secondary).toBeCloseTo(jinx.fizzle.cooldown, 1);
+    expect(statusOf(s.b, "silence")!.source).toBe(s.a.id);
+  });
+});
+
+describe("perch (ProjectileAbility.tether)", () => {
+  it("is a stance of its line's slot: it stops walking and nothing else, and lifts its champion off the ground", async () => {
+    const { latch } = await import("@smash/content");
+    const { offGround } = await import("./index.ts");
+    const { movable } = await import("./combat.ts");
+    const { blocked } = await import("./status.ts");
+    const s = scene(["latch", "grakk"]);
+    const ctx = s.ctx();
+    // Without the slot it belongs to it does not take, like any stance.
+    expect(applyStatus(ctx, s.a, { id: "perch", duration: 1 })).toBe(false);
+    expect(applyStatus(ctx, s.a, { id: "perch", duration: 1 }, { slot: "secondary" })).toBe(true);
+    expect(blocked(s.a, "move")).toBe(true);
+    for (const slot of ["primary", "mobility", "q", "e", "ultimate"] as const) expect(abilityBlocked(s.a, slot, latch.abilities[slot]!), slot).toBe(false);
+    expect(offGround(s.a)).toBe(true);
+    expect(movable(s.a)).toBe(false);
+    // Not control and not a debuff: a cleanse leaves it on.
+    cleanse(ctx, s.a);
+    expect(hasStatus(s.a, "perch")).toBe(true);
+    expect(STATUSES.perch.category).toBe("stance");
+  });
+});
+
+describe("frog (a polymorph that a set amount of damage breaks)", () => {
+  it("forbids every button but walking, is control (an unstoppable champion ignores it), and is not for companions", () => {
+    const s = scene();
+    expect(applyStatus(s.ctx(), s.b, { id: "frog", duration: 2, amount: 20 }, { source: s.a })).toBe(true);
+    for (const slot of ["primary", "secondary", "mobility", "q", "e", "companion", "ultimate"] as const) {
+      expect(abilityBlocked(s.b, slot, grakk.abilities[slot]!), slot).toBe(true);
+      expect(abilityBlocker(s.b, slot, grakk.abilities[slot]!), slot).toBe("frog");
+    }
+    expect(STATUSES.frog.blocks.move).toBeFalsy();
+    expect(STATUSES.frog.companions).toBeFalsy();
+    const t = scene();
+    setStatus(t.b, "unstoppable", { time: 1 });
+    expect(canReceive(t.b, "frog")).toBe(false);
+    expect(applyStatus(t.ctx(), t.b, { id: "frog", duration: 2, amount: 20 }, { source: t.a })).toBe(false);
+  });
+
+  it("counts down the damage its bearer takes, a shield's share and a burn's tick included, and ends when none is left", () => {
+    const s = scene();
+    const ctx = s.ctx();
+    applyStatus(ctx, s.b, { id: "frog", duration: 60, amount: 20 }, { source: s.a });
+    // A touch that deals nothing takes nothing off it.
+    applyOnHit(ctx, s.b, { damage: 0 }, s.a, s.a.x, s.a.z);
+    expect(statusOf(s.b, "frog")!.amount).toBe(20);
+    // 6 into a shield of 4: the hit counts whole.
+    setStatus(s.b, "shield", { time: 5, amount: 4 });
+    applyOnHit(ctx, s.b, { damage: 6 }, s.a, s.a.x, s.a.z);
+    expect(statusOf(s.b, "frog")!.amount).toBeCloseTo(14);
+    // A burn's ticks count: 4 a second for a second and a half is three ticks of 2.
+    setStatus(s.b, "burn", { time: 1.5, amount: 4, source: s.a.id });
+    s.run(1.6);
+    expect(statusOf(s.b, "frog")!.amount).toBeCloseTo(8);
+    applyOnHit(ctx, s.b, { damage: 7.5 }, s.a, s.a.x, s.a.z);
+    expect(hasStatus(s.b, "frog")).toBe(true);
+    applyOnHit(ctx, s.b, { damage: 0.5 }, s.a, s.a.x, s.a.z);
+    expect(hasStatus(s.b, "frog")).toBe(false);
+    expect(of(ctx.events, "statusEnd").filter((e) => e.status === "frog").map((e) => e.reason)).toEqual(["broken"]);
+  });
+
+  it("put on again, it starts afresh: its time and the damage that breaks it", () => {
+    const s = scene();
+    const ctx = s.ctx();
+    applyStatus(ctx, s.b, { id: "frog", duration: 2, amount: 20 }, { source: s.a });
+    applyOnHit(ctx, s.b, { damage: 15 }, s.a, s.a.x, s.a.z);
+    applyStatus(ctx, s.b, { id: "frog", duration: 2, amount: 20 }, { source: s.a });
+    expect(statusOf(s.b, "frog")!.amount).toBe(20);
+    expect(statusTime(s.b, "frog")).toBeCloseTo(2);
   });
 });

@@ -14,6 +14,13 @@ const validStatus = (s: StatusSpec, where: string) => {
   // Damage reduction is never immunity: that is what `invulnerable` is for.
   if (s.id === "guard") expect(s.amount!, `${where}: a guard below 100%`).toBeLessThan(1);
   if (s.fading) expect(def.stacking, `${where}: only a "strongest" status can fade`).toBe("strongest");
+  // What a spec may add belongs to one status each: a doom that throws when it goes off, a jinx's price.
+  if (s.throws) {
+    expect(s.id, `${where}: only a doom throws`).toBe("doom");
+    expect(s.throws.distance, where).toBeGreaterThan(0);
+    expect(s.throws.duration, where).toBeGreaterThan(0);
+  }
+  expect(!!s.fizzle, `${where}: a jinx, and only a jinx, names what it costs`).toBe(s.id === "jinx");
 };
 
 const validOnHit = (h: OnHit, where = "onHit") => {
@@ -29,10 +36,17 @@ const validOnHit = (h: OnHit, where = "onHit") => {
   }
 };
 
+/**
+ * A throw to the wall behind the target (OnHit.wallThrow) is a knockback in everything but its condition: of up to its
+ * reach, when something solid stands there. What it leaves on the target otherwise is the same hit's other face.
+ */
+const asShove = (h: OnHit): OnHit =>
+  h.wallThrow ? { ...h, knockback: { distance: h.wallThrow.reach, duration: h.wallThrow.reach / h.wallThrow.speed }, status: [...(h.status ?? []), ...(h.wallThrow.otherwise ?? [])] } : h;
+
 const onHits = (a: Ability): OnHit[] => {
   switch (a.kind) {
     case "projectile":
-      return a.burst?.last ? [a.onHit, a.burst.last] : [a.onHit];
+      return (a.burst?.last ? [a.onHit, a.burst.last] : [a.onHit]).map(asShove);
     case "nova":
     case "brace":
     case "smash":
@@ -65,6 +79,22 @@ const onHits = (a: Ability): OnHit[] => {
     case "firewall":
       return [a.onTick];
     case "faultLine":
+      return [a.onHit];
+    case "ricochet":
+      return [a.onHit];
+    case "gulp":
+      // What those it held take when they are let out, thrown along the aim.
+      return [a.release];
+    case "melt":
+      return [a.onRise];
+    // A fold that mirrors: what it lands on whoever it moves.
+    case "foldOver":
+      return [a.onHit];
+    case "slowDome":
+      // What the dome leaves on the enemies inside it: a touch, no damage.
+      return [{ damage: 0, status: a.status }];
+    case "heave":
+      // What the throw lands when the catch leaves his hands.
       return [a.onHit];
     default:
       return [];
@@ -101,39 +131,57 @@ describe("champion content", () => {
         // New ability kinds get added to these lists together with the kind.
         expect(["projectile", "cone", "smash"], primary!.id).toContain(primary!.kind);
         // A delayed circle is a signature too when it is control, not a second blast (Hush's Lullaby).
-        expect(["projectile", "cone", "wall", "groundAoe"], secondary!.id).toContain(secondary!.kind);
-        expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil"], mobility!.id).toContain(mobility!.kind);
+        // A shot only allies catch, which gives one of their buttons back, is a support's signature (Trill's Encore).
+        expect(["projectile", "cone", "wall", "groundAoe", "encore"], secondary!.id).toContain(secondary!.kind);
+        // (A switch trades places with the champion's double, or blinks and leaves a still image: Feint's.)
+        expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil", "switch"], mobility!.id).toContain(mobility!.kind);
         // A buff that throws off what holds the caster (a cleanse) defends too: it is the answer to a snare or a pin.
         const purge = q!.kind === "buff" && !!q!.cleanse;
         // A gust that throws the attacker off and takes the teeth out of their next blows defends too (Wingbeat).
         const gust = q!.kind === "cone" && !!q!.onHit.knockback && !!q!.onHit.status?.some((s) => s.id === "weaken");
         // A blast that also turns shots away from her defends against both a dive and a volley (Lune's Repulse).
         const repulse = q!.kind === "nova" && !!q!.deflect;
-        expect(repulse || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge || gust, q!.id).toBe(true);
+        // A stance that turns the next direct hit into a popped double defends as a counter does (Feint's Fake Out).
+        // A mouth held open swallows the shot or the blow that comes at it from in front (Gulp's Open Wide).
+        const maw = q!.kind === "maw";
+        // Sinking out of reach for a moment, untouchable, defends as a brace does (Wick's Melt).
+        const melt = q!.kind === "melt";
+        // A buff that guards (a share off every hit for a moment) defends too, as long as it is only that: it stops no
+        // shove and no control, so the answer to it is to move him (Haul's Blubber).
+        const guards = q!.kind === "buff" && q!.status.some((s) => s.id === "guard");
+        expect(q!.kind === "fakeOut" || guards || repulse || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge || gust || maw || melt, q!.id).toBe(true);
         expect(c.abilities.companion!.kind).toBe("companionCommand");
       });
 
       it("puts control on E: it holds, moves or shuts down the enemy, announced (ADR 0021, GAME_DESIGN §3)", () => {
         const e = c.abilities.e!;
-        const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken"]);
+        // (A jinx shuts down the enemy's next button and ends in a silence: control earned by their own press.)
+        const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken", "jinx", "lure", "frog"]);
         const controls = (h: OnHit) => !!h.knockback || !!h.pull || !!h.status?.some((x) => CONTROL.has(x.id));
         // (A stripe that burns and slows whoever crosses it is control of where the enemy can go: Pyra's Firewall.)
-        expect(onHits(e).some(controls), e.id).toBe(true);
+        // A dome that slows the enemy's shots is control of a ranged kit (the control budget's rule 6: Trill's Fermata).
+        const shots = e.kind === "slowDome" && e.shotSpeed < 1;
+        expect(shots || onHits(e).some(controls), e.id).toBe(true);
         // On a cooldown, never on energy, and announced: a wind-up the enemy can see.
         expect(e.energyCost, e.id).toBeUndefined();
         expect(e.cooldown, e.id).toBeGreaterThanOrEqual(7);
         expect(e.castTime ?? 0, e.id).toBeGreaterThan(0);
         // Free hard control is short (the control budget's rule 1): what holds outright lasts at most 1.2 s.
-        for (const h of onHits(e)) for (const st of h.status ?? []) if (["stun", "root", "adrift", "silence", "fear"].includes(st.id)) expect(st.duration, e.id).toBeLessThanOrEqual(1.2);
+        for (const h of onHits(e)) for (const st of h.status ?? []) if (["stun", "root", "adrift", "silence", "fear", "lure"].includes(st.id)) expect(st.duration, e.id).toBeLessThanOrEqual(1.2);
+        // The silence a jinx ends in is held to the same.
+        for (const h of onHits(e)) for (const st of h.status ?? []) if (st.fizzle) expect(st.fizzle.silence, e.id).toBeLessThanOrEqual(1.2);
       });
 
       it("can move an enemy: an ability or the companion knocks back or pulls (§2.3)", () => {
         // A champion that cannot shove at all goes here, with the reason. It can still be slammed, and its kit should
         // then hold an enemy in place for someone else's wall (design guide, §3).
         const NO_SHOVE: Record<string, string> = {};
-        const shoves = (h: OnHit) => h.knockback !== undefined || h.pull !== undefined;
+        // (A doom that throws its bearer when it burns down is a shove too: Wick's Hex Candle.)
+        const shoves = (h: OnHit) => h.knockback !== undefined || h.pull !== undefined || !!h.status?.some((s) => s.throws);
         const cmd = c.companion!.command;
-        const companion = cmd.kind === "roll" || cmd.kind === "pounce" || cmd.kind === "chase" ? shoves(cmd.onHit) : cmd.kind === "post" && !!cmd.launch && shoves(cmd.launch.onHit);
+        // (A fork shoves when its owner's shot rings it.)
+        const companion =
+          cmd.kind === "roll" || cmd.kind === "pounce" || cmd.kind === "chase" ? shoves(cmd.onHit) : cmd.kind === "fork" ? shoves(cmd.pulse.onHit) : cmd.kind === "post" && !!cmd.launch && shoves(cmd.launch.onHit);
         // An EX version counts.
         const moves = companion || ABILITY_SLOTS.some((slot) => versions(c.abilities[slot]!).some((a) => onHits(a).some(shoves)));
         expect(moves, c.id).toBe(!(c.id in NO_SHOVE));
@@ -193,6 +241,24 @@ describe("champion content", () => {
           if (a.kind === "buff") for (const st of a.status) validStatus(st, a.id);
           // What a kit puts on its own side or leaves behind as it goes: statuses like any other.
           for (const st of a.kind === "projectile" ? (a.throughAlly ?? []) : a.kind === "channel" ? (a.allyTick ?? []) : a.kind === "blink" ? (a.departure?.status ?? []) : []) validStatus(st, a.id);
+          // A cloud left where a fake-out pops is for enemies, like a blink's puff.
+          if (a.kind === "fakeOut") {
+            for (const st of a.cloud?.status ?? []) {
+              validStatus(st, a.id);
+              expect(STATUSES[st.id].category, a.id).not.toBe("buff");
+            }
+            expect(a.duration, a.id).toBeGreaterThan(0);
+            expect(a.step, a.id).toBeGreaterThan(0);
+          }
+          // Trading places and a hall of copies need doubles to make: the units for them are the command's spares.
+          const doubles = c.companion!.command.kind === "double" ? c.companion!.command : undefined;
+          if (a.kind === "switch" || a.kind === "mirrors") expect(doubles, a.id).toBeDefined();
+          if (a.kind === "mirrors") {
+            expect(a.count, a.id).toBeGreaterThan(1);
+            expect(a.damage, a.id).toBeGreaterThan(0);
+            expect(a.damage, a.id).toBeLessThanOrEqual(1);
+            expect(a.switchCooldown, a.id).toBeGreaterThan(0);
+          }
           // Healing over time and the like go to allies; a puff left behind is for enemies.
           for (const st of a.kind === "projectile" ? (a.throughAlly ?? []) : a.kind === "channel" ? (a.allyTick ?? []) : []) expect(STATUSES[st.id].category, a.id).toBe("buff");
           if (a.kind === "blink" && a.departure) for (const st of a.departure.status) expect(STATUSES[st.id].category, a.id).not.toBe("buff");
@@ -242,6 +308,8 @@ describe("champion content", () => {
           const through = a.kind === "projectile" ? a.throughCompanion : undefined;
           // A shot that knocks a mine on or sets it off needs a mine to do it to.
           if (through?.kind === "nudge" || through?.kind === "detonate") expect(c.companion!.command.kind, a.id).toBe("chase");
+          // A shot stamped on whoever a circle holds needs a companion that draws one.
+          if (through?.kind === "stamp") expect(c.companion!.command.kind, a.id).toBe("circle");
           if (a.kind === "projectile" && a.unload) {
             // Every round left flies at once: the fan is the full drum.
             expect(a.fan?.count, a.id).toBe(a.magazine?.rounds);
@@ -260,12 +328,121 @@ describe("champion content", () => {
             expect(a.guard, a.id).toBeLessThan(1);
             expect(a.minRange, a.id).toBeLessThanOrEqual(a.maxRange);
           }
+          if (a.kind === "maw") {
+            // A mouth open all round would be a shield: it has a side, and what it does to a swallowed blow's dealer is control.
+            expect(c.mouth, a.id).toBeDefined();
+            expect(a.halfAngleDeg, a.id).toBeLessThan(180);
+            expect(a.reach, a.id).toBeGreaterThan(c.stats.radius);
+            for (const st of a.punish) {
+              validStatus(st, a.id);
+              expect(STATUSES[st.id].category, a.id).toBe("control");
+            }
+          }
+          if (a.kind === "gulp") {
+            for (const st of [...a.allyTick, ...a.allyRelease]) {
+              validStatus(st, a.id);
+              expect(STATUSES[st.id].category, a.id).toBe("buff");
+            }
+            expect(a.halfAngleDeg, a.id).toBeLessThan(90);
+            expect(a.swell, a.id).toBeGreaterThanOrEqual(1);
+            // Those inside take at least one tick before they are let out.
+            expect(a.tickInterval, a.id).toBeLessThanOrEqual(a.hold);
+            expect(a.cough, a.id).toBeGreaterThan(0);
+          }
+          // A tongue brings things into a mouth: the champion has one.
+          if (a.kind === "projectile" && a.tongue) expect(c.mouth, a.id).toBeDefined();
+          // What a landing gives the caster is a buff, like anything a kit puts on its own side.
+          for (const st of a.kind === "leap" || a.kind === "ricochet" ? (a.landed ?? []) : a.kind === "projectile" ? (a.tether?.landed ?? []) : []) {
+            validStatus(st, `${a.id} landed`);
+            expect(STATUSES[st.id].category, a.id).toBe("buff");
+          }
+          if (a.kind === "projectile" && a.tether) {
+            // A line that reels its caster in is one shot, and the perch it ends on is short.
+            expect(a.fan ?? a.burst ?? a.pierce, a.id).toBeUndefined();
+            expect(a.tether.perch, a.id).toBeGreaterThan(0);
+            expect(a.tether.stopDistance, a.id).toBeGreaterThanOrEqual(0);
+          }
+          if (a.kind === "leap" && a.recast) {
+            // The second leap is the shorter one, and its window closes before the button is ready again.
+            expect(a.recast.maxRange, a.id).toBeLessThanOrEqual(a.maxRange);
+            expect(a.recast.window, a.id).toBeGreaterThan(a.duration);
+            expect(a.recast.window, a.id).toBeLessThan(a.cooldown);
+          }
+          if (a.kind === "leap" && a.offWall) {
+            expect(a.offWall.within, a.id).toBeGreaterThan(0);
+            expect(a.offWall.reach, a.id).toBeGreaterThan(0);
+            for (const st of a.offWall.status) validStatus(st, `${a.id} off a wall`);
+          }
+          if (a.kind === "counter" && a.vault) {
+            // A vault lands behind an attacker it can reach, and never needs longer in the air than the stance lasts.
+            expect(a.vault.behind, a.id).toBeGreaterThan(0);
+            expect(a.vault.reach, a.id).toBeGreaterThan(a.vault.behind);
+            expect(a.vault.duration, a.id).toBeGreaterThan(0);
+            expect(a.vault.duration, a.id).toBeLessThan(a.duration);
+          }
+          if (a.kind === "ricochet") {
+            expect(a.speed, a.id).toBeGreaterThan(0);
+            expect(a.bounces, a.id).toBeGreaterThan(0);
+            expect(a.steerDeg, a.id).toBeLessThan(90);
+            // It must not skip over a champion between two ticks, and a later pass still hurts less, never heals.
+            expect(a.speed / rules.tickRate, a.id).toBeLessThan(c.stats.radius * 2);
+            expect(a.passLoss, a.id).toBeGreaterThanOrEqual(0);
+            expect(a.passLoss, a.id).toBeLessThan(a.onHit.damage);
+          }
+          for (const h of onHits(a)) {
+            if (!h.wallThrow) continue;
+            expect(h.wallThrow.reach, a.id).toBeGreaterThan(0);
+            expect(h.wallThrow.speed, a.id).toBeGreaterThan(0);
+            // Either a throw or what it leaves otherwise: an ordinary shove beside it would move the target twice.
+            expect("knockback" in (a.kind === "projectile" ? a.onHit : {}), a.id).toBe(false);
+          }
           if (a.kind === "bristle") {
             expect(a.reduction, a.id).toBeGreaterThan(0);
             expect(a.reduction, a.id).toBeLessThan(1);
             // A stance that guards every side at once is a shield: it has to leave a side open.
             expect(a.halfAngleDeg, a.id).toBeLessThan(180);
             expect(a.retaliate.interval, a.id).toBeGreaterThan(0);
+          }
+          // What a landing beside an ally gives the two of them: buffs, like anything a kit puts on its own side.
+          if (a.kind === "leap") {
+            for (const st of a.landing.allies ?? []) {
+              validStatus(st, a.id);
+              expect(STATUSES[st.id].category, a.id).toBe("buff");
+            }
+          }
+          if (a.kind === "projectile" && a.allyCooldown !== undefined) expect(a.allyCooldown, a.id).toBeGreaterThan(0);
+          // A shot that rings a fork needs a fork to ring.
+          if (a.kind === "projectile" && a.throughCompanion?.kind === "ring") expect(c.companion!.command.kind, a.id).toBe("fork");
+          if (a.kind === "encore") {
+            expect(a.range, a.id).toBeLessThan(arena.radius * 2);
+            // Like any shot, it must not skip over a champion between two ticks.
+            expect(a.speed / rules.tickRate, a.id).toBeLessThan(a.radius + c.stats.radius);
+            // Thrown at nothing to give back, the button comes back sooner, not later.
+            expect(a.emptyCooldown, a.id).toBeGreaterThan(0);
+            expect(a.emptyCooldown, a.id).toBeLessThan(a.cooldown);
+          }
+          if (a.kind === "slowDome") {
+            // It slows shots, never stops them (a gravity well swallows) and never speeds them up.
+            expect(a.shotSpeed, a.id).toBeGreaterThan(0);
+            expect(a.shotSpeed, a.id).toBeLessThan(1);
+            expect(a.tickInterval, a.id).toBeGreaterThan(0);
+            for (const st of a.status) {
+              // For the enemy, and put on again before it runs out, so standing in the dome is one unbroken status.
+              expect(STATUSES[st.id].category, a.id).not.toBe("buff");
+              expect(st.duration, a.id).toBeGreaterThan(a.tickInterval);
+              // A cooldown that ran 100% slower would never end.
+              if (STATUSES[st.id].modifies?.cooldownRate === "less") expect(st.amount!, a.id).toBeLessThan(1);
+            }
+          }
+          if (a.kind === "rewind") {
+            expect(a.radius, a.id).toBeGreaterThan(0);
+            expect(a.seconds, a.id).toBeGreaterThan(0);
+            // The history is coarse (it travels in every snapshot), but fine enough that "then" is the time on the button.
+            expect(a.sampleInterval, a.id).toBeGreaterThanOrEqual(0.1);
+            expect(a.sampleInterval, a.id).toBeLessThanOrEqual(a.seconds / 10);
+            // An undo that could not be stopped would have no answer.
+            expect(a.castTime ?? 0, a.id).toBeGreaterThan(0);
+            expect(c.bot.rewindWorth, a.id).toBeGreaterThan(0);
           }
         }
       });
@@ -280,7 +457,7 @@ describe("champion content", () => {
           if (a.kind === "dash") expect(a.castTime ?? 0, a.id).toBeGreaterThan(0);
           // A roll spins up on the spot first: that is its warning.
           if (a.kind === "roll") expect(a.windup, a.id).toBeGreaterThan(REACTION_TO_SHOVE);
-          const shoves = onHits(a).some((h) => h.knockback !== undefined || h.pull !== undefined);
+          const shoves = onHits(a).some((h) => h.knockback !== undefined || h.pull !== undefined || !!h.status?.some((s) => s.throws));
           // A veil's ambush is landed by the basic attack, which has its own wind-up (checked below).
           const warned = (a.castTime ?? 0) > 0 || a.kind === "brace" || a.kind === "leap" || a.kind === "counter" || a.kind === "roll" || a.kind === "veil";
           if (a.kind === "veil" && a.ambush) expect(c.abilities.primary!.castTime ?? 0, a.id).toBeGreaterThanOrEqual(REACTION_TO_SHOVE);
@@ -291,6 +468,23 @@ describe("champion content", () => {
         }
         const cmd = c.companion!.command;
         if (cmd.kind === "roll") expect(cmd.windup, c.companion!.id).toBeGreaterThan(0);
+        // A double repeats shots (its kit's own projectile buttons) for a share of their damage, and the kit has a
+        // unit for every double it can have out at once: a switch's still image, a hall's copies.
+        if (cmd.kind === "double") {
+          for (const slot of cmd.repeats) {
+            const a = c.abilities[slot]!;
+            // A plain shot: one projectile a press (a fan, a volley or a drum is not repeated).
+            expect(a.kind === "projectile" && !a.fan && !a.burst && !a.magazine, slot).toBe(true);
+          }
+          expect(cmd.damage, c.companion!.id).toBeGreaterThan(0);
+          expect(cmd.damage, c.companion!.id).toBeLessThanOrEqual(1);
+          const kit = ABILITY_SLOTS.map((slot) => c.abilities[slot]!);
+          const needed = kit.reduce((n, a) => n + (a.kind === "switch" ? 1 : a.kind === "mirrors" ? a.count - 1 : 0), 0);
+          expect(cmd.spares, c.companion!.id).toBeGreaterThanOrEqual(needed);
+          // It passes for its owner: the same body, the same run.
+          expect(c.companion!.radius, c.companion!.id).toBe(c.stats.radius);
+          expect(c.companion!.commandSpeed, c.companion!.id).toBe(rules.movement.speed);
+        }
         // A lantern's light is put on again before it runs out, so standing in it heals without a gap; it grows from
         // its base to its most by feeding, and it heals no more than the heal cap would let through anyway.
         if (cmd.kind === "lantern") {
@@ -300,6 +494,11 @@ describe("champion content", () => {
           expect(cmd.feed.heal, c.companion!.id).toBeLessThanOrEqual(c.companion!.hp);
           expect(cmd.light.base * cmd.duration, c.companion!.id).toBeLessThanOrEqual(rules.healCap.margin);
         }
+        // A companion that only hangs is a wall for its owner's line: the kit has to have the line.
+        if (cmd.kind === "hang") {
+          expect(cmd.duration, c.companion!.id).toBeGreaterThan(0);
+          expect(ABILITY_SLOTS.some((s) => c.abilities[s]!.kind === "projectile" && !!(c.abilities[s] as { tether?: unknown }).tether), c.companion!.id).toBe(true);
+        }
         // A mine lies in plain sight before it wakes, for longer than the shortest wind-up of a shove, and its reach
         // is no more than a champion walks in that time: whoever walks away at once is out of it. Its blast
         // is smaller than its reach, so a mine that picked nobody hurts nobody who kept that distance.
@@ -308,6 +507,22 @@ describe("champion content", () => {
           expect(cmd.acquireRadius, c.companion!.id).toBeLessThanOrEqual(cmd.armTime * rules.movement.speed);
           expect(cmd.radius, c.companion!.id).toBeLessThan(cmd.acquireRadius);
           expect(cmd.fuse, c.companion!.id).toBeGreaterThan(0);
+        }
+        // A fork's hum is put on again before it runs out. Its pulse is announced by its reach on the ground (inside
+        // the hum's) and by the wind-up of the shot that rings it; it is a short shove, and never twice in a row.
+        if (cmd.kind === "fork") {
+          for (const st of cmd.aura.status) {
+            validStatus(st, c.companion!.id);
+            expect(STATUSES[st.id].category, c.companion!.id).toBe("buff");
+            expect(st.duration, c.companion!.id).toBeGreaterThan(cmd.aura.interval);
+          }
+          validOnHit(cmd.pulse.onHit, c.companion!.id);
+          expect(cmd.pulse.radius, c.companion!.id).toBeLessThanOrEqual(cmd.aura.radius);
+          expect(cmd.pulse.cooldown, c.companion!.id).toBeGreaterThan(0);
+          expect(cmd.pulse.onHit.knockback?.distance ?? 0, c.companion!.id).toBeLessThanOrEqual(UNANNOUNCED_SHOVE);
+          const ringers = ABILITY_SLOTS.flatMap((s) => versions(c.abilities[s]!)).filter((a) => a.kind === "projectile" && a.throughCompanion?.kind === "ring");
+          expect(ringers.length, c.companion!.id).toBeGreaterThan(0);
+          for (const a of ringers) expect(a.castTime ?? 0, a.id).toBeGreaterThanOrEqual(REACTION_TO_SHOVE);
         }
         // A resting companion knocked on shoves without curling up first: the blow that sends it is the warning.
         for (const slot of ABILITY_SLOTS) {
@@ -326,6 +541,8 @@ describe("champion content", () => {
           const cast = a.castTime ?? 0;
           if (a.kind === "projectile") expect(cast + a.range / 2 / a.speed, a.id).toBeGreaterThan(REACTION);
           if (a.kind === "groundAoe") expect(cast + a.delay, a.id).toBeGreaterThan(REACTION * 2);
+          // A fold is walked out of like a delayed circle, and its far side is as deep as a circle is wide.
+          if (a.kind === "foldOver") expect(cast + a.delay, a.id).toBeGreaterThan(REACTION * 2);
         }
       });
     });
@@ -344,7 +561,7 @@ const numbersIn = (v: unknown, out = new Set<number>()): Set<number> => {
  * and radii, a wall's length, its shoves and how far a shove's strength falls off, a companion command's companion, a
  * status counted in metres (blind's sight). Not its EX version's: that is described on its own.
  */
-const DISTANCE_KEYS = new Set(["range", "maxRange", "minRange", "radius", "distance", "punishRange", "revealRange", "acquireRadius", "searchRange", "drag", "over", "beyond", "from", "to", "min"]);
+const DISTANCE_KEYS = new Set(["range", "maxRange", "minRange", "radius", "distance", "punishRange", "revealRange", "acquireRadius", "searchRange", "drag", "over", "beyond", "from", "to", "min", "step", "reach", "depth", "companionRise"]);
 const distancesIn = (v: unknown, out: number[] = []): number[] => {
   if (Array.isArray(v)) {
     for (const x of v) distancesIn(x, out);
@@ -608,6 +825,11 @@ describe("arena", () => {
       if (def.modifies) expect(def.amount, id).toBe("fraction");
       // What its time running out does, it does with its amount.
       if (def.onExpire === "damage") expect(def.amount, id).toBe("damage");
+      // What a set amount of damage ends counts that damage down in its amount; and it is not also ended by any damage.
+      if (def.breaksAfterDamage) {
+        expect(def.amount, id).toBe("damage");
+        expect(def.breaksOnDamage, id).toBeFalsy();
+      }
       // A status that walks its unit is for champions: a companion goes where its owner sends it.
       if (def.walks) expect(def.companions, id).toBeFalsy();
       // A friendly status never takes anything away from its own unit, except a stance (floating cannot cast).
@@ -653,4 +875,52 @@ describe("match score", () => {
     }
     for (const w of Object.values(score.control)) expect(w).toBeLessThanOrEqual(1);
   });
+});
+
+describe("a mouth (Champion.mouth)", () => {
+  for (const c of championList.filter((x) => x.mouth)) {
+    const mouth = c.mouth!;
+    it(`${c.id}: what it holds it holds for a time, an ally for less, and Spit Out is an ability of the kit`, () => {
+      expect(mouth.hold).toBeGreaterThan(0);
+      // An ally is out of the fight while it is held: shorter than anything else, and it can leave by itself.
+      expect(mouth.allyHold).toBeGreaterThan(0);
+      expect(mouth.allyHold).toBeLessThan(mouth.hold);
+      const spit = mouth.spit;
+      expect(abilityById(spit.id)).toBe(spit);
+      expect(Object.values(c.abilities).some((a) => a!.id === spit.id)).toBe(false);
+      // It is the basic attack's button while the mouth is full: on a cooldown, announced, never on energy.
+      expect(spit.energyCost).toBeUndefined();
+      expect(spit.cooldown).toBeGreaterThan(0);
+      expect(spit.castTime ?? 0).toBeGreaterThan(0);
+      expect(spit.castMoveMultiplier).toBeDefined();
+      for (const st of spit.ally.status) {
+        validStatus(st, spit.id);
+        expect(STATUSES[st.id].category, spit.id).toBe("buff");
+      }
+      // A shot must not skip over a champion between two ticks.
+      expect(spit.companion.speed / rules.tickRate).toBeLessThan(spit.companion.radius + c.stats.radius);
+    });
+
+    it(`${c.id}: Spit Out's description marks its numbers, which are the champion's own, and fits the menu's four lines`, () => {
+      const own = numbersIn(c);
+      for (const s of parseRich(mouth.spit.description)) {
+        if (s.kind === "text") expect(s.text).not.toMatch(/\d/);
+        if (s.kind === "value" && s.number !== null) expect(own.has(s.number), `{${s.text}}`).toBe(true);
+      }
+      expect(richToPlain(mouth.spit.description).length).toBeLessThanOrEqual(DESCRIPTION_MAX_LENGTH);
+    });
+
+    it(`${c.id}: something of the kit fills it, and its companion is one it can carry`, () => {
+      const kit = Object.values(c.abilities).flatMap((a) => versions(a!));
+      expect(kit.some((a) => a.kind === "maw" || (a.kind === "projectile" && !!a.tongue))).toBe(true);
+      const cmd = c.companion!.command;
+      expect(cmd.kind).toBe("ride");
+      if (cmd.kind !== "ride") return;
+      expect(cmd.duration).toBeGreaterThan(0);
+      // The bubble it closes on an enemy is hard control: short, and never worth more than the rider's own health.
+      expect(cmd.bubble.duration).toBeLessThanOrEqual(2);
+      expect(cmd.bubble.maxShield).toBeGreaterThan(0);
+      expect(cmd.bubble.maxShield).toBeLessThanOrEqual(c.companion!.hp);
+    });
+  }
 });
