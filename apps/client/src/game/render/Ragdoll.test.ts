@@ -89,7 +89,7 @@ describe("ragdoll", () => {
     // Never hit directly at all, or a hit without a direction (the attacker stood on the same spot).
     expect(impulseFor(undefined, 5).up).toBe(RAGDOLL.collapse.lift);
     expect(impulseFor({ dx: 0, dz: 0, amount: 50, at: 5 }, 5).up).toBe(RAGDOLL.collapse.lift);
-    // A remembered hit from "the future" (the kill cam rewound time) is not used.
+    // A remembered hit from "the future" (a guest's correction took time back) is not used.
     expect(impulseFor(blow, 9).up).toBe(RAGDOLL.collapse.lift);
   });
 

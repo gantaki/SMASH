@@ -5,6 +5,7 @@ import * as THREE from "three";
 import { STATUSES, getChampion, lanternMoth, moon, snuffer, type Ability, type Champion } from "@smash/content";
 import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, share, type RGB } from "./gfx.ts";
+import { HERO_MARK } from "./telegraph.ts";
 import { emitStatusMotes } from "./statusMotes.ts";
 import { abilityClip, characterModel, modelAnim, modelSwingAxis, type ModelAnim } from "./characters.ts";
 import { Animator } from "./animator.ts";
@@ -1267,13 +1268,13 @@ export class ChampionView {
     this.shieldZ = this.rig.shield?.position.z ?? 0;
     this.animator = this.rig.anim ? new Animator(this.rig.anim.root, this.rig.anim.clips, this.rig.anim.setup.gait) : null;
 
-    const ring = new THREE.Mesh(G.ring, basic(team, 0.95));
+    const ring = new THREE.Mesh(G.ring, basic(team, HERO_MARK.ring));
     ring.position.y = 0.03;
     ring.scale.setScalar(RING_SCALE);
     ring.name = "ground-ring";
     this.root.add(ring);
     this.ring = ring;
-    const arrow = new THREE.Mesh(G.arrow, basic(team, 0.95));
+    const arrow = new THREE.Mesh(G.arrow, basic(team, HERO_MARK.arrow));
     arrow.position.y = 0.03;
     arrow.scale.setScalar(0.9);
     this.body.add(arrow);
@@ -1382,9 +1383,9 @@ export class ChampionView {
   /**
    * The champion died: hand the model over to the ragdoll, launched by the killing blow.
    * `at` is where it died. The model is moved there first: it may not have been drawn for a while
-   * (several ticks in one frame, or a skipped kill cam replay), and the body must fall where the death happened.
+   * (several ticks in one frame), and the body must fall where the death happened.
    * A `provisional` ragdoll is one started for a champion found dead without its death having been handled (an online
-   * guest whose own sim saw the death first, or one holding the deciding tick for the kill cam): the death's own blow,
+   * guest whose own sim saw the death first): the death's own blow,
    * when it comes, lands on the body where it is now, which goes on falling rather than standing up to fall again.
    */
   startRagdoll(scene: THREE.Object3D, impulse: Impulse, world: RagdollWorld, at: Pose, provisional = false): void {
@@ -1505,7 +1506,7 @@ export class ChampionView {
 
   update(u: ChampionUnit, pose: Pose, time: number, dt: number): void {
     const { root, body, rig, particles } = this;
-    // Alive again (next round, training respawn, kill cam rewind): put the model back together.
+    // Alive again (next round, training respawn): put the model back together.
     if (this.ragdoll && !u.dead) this.endRagdoll();
     if (this.ragdoll) {
       this.ragdoll.update(dt);

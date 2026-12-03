@@ -92,7 +92,7 @@ describe("the status tag over a unit", () => {
   it("a knockback has no tag: it is over before a word could be read, and the slam that follows brings its own", () => {
     const u = champion("cairn");
     if (u.kind !== "champion") throw new Error("a champion");
-    u.forced = { vx: 1, vz: 0, time: 0.1, kind: "knock", source: -1, slamStun: 0, slamDamage: 0 };
+    u.forced = { vx: 1, vz: 0, time: 0.1, total: 0.1, kind: "knock", source: -1, slamStun: 0, slamDamage: 0 };
     expect(unitTag(u)).toBeNull();
     setStatus(u, "burn", { time: 3, amount: 4 });
     expect(unitTag(u)?.key).toBe("burn");

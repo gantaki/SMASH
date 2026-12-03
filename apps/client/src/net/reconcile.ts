@@ -6,34 +6,26 @@
 // being reliable and ordered, which the WebRTC data channel is.
 
 import { playableChampions, type ChampionId } from "@smash/content";
-import { NET_SNAPSHOT_EVERY_TICKS, isMatchId, type OnlineMatchConfig, type NetInput, type NetSnapshot } from "@smash/protocol";
+import { NET_SNAPSHOT_EVERY_TICKS, type OnlineMatchConfig, type NetInput, type NetSnapshot } from "@smash/protocol";
 import { championOfSlot, createMatch, emptyInput, step, type MatchState, type PlayerInput, type SimEvent } from "@smash/sim";
 import { RemoteInputBuffer, fromNetInput, toNetInput } from "./remoteInput.ts";
-import { ReplayRecorder, isReplay, type Replay, type TickInputs } from "./replay.ts";
 
 /** `state` holds only the top-level fields that changed since the previous snapshot. */
 export type GameSnapshot = NetSnapshot<Partial<MatchState>, SimEvent>;
 
-/**
- * Sent by the host when a round is decided: the last moments of the fight, for the kill cam.
- * `tick` is the tick that decided the round; the host holds the match there until it calls release().
- */
-export interface KillCamPacket extends Replay {
-  matchId: number;
-  tick: number;
-}
-
-/** Shape check for a kill cam packet that arrived from the other peer. */
-export function isKillCamPacket(raw: unknown): raw is KillCamPacket {
-  return isReplay(raw) && "matchId" in raw && isMatchId(raw.matchId) && "tick" in raw && Number.isSafeInteger(raw.tick);
-}
+/** What each player slot held during one tick (null for bots, which decide for themselves). */
+type TickInputs = (PlayerInput | null)[];
 
 /** The host's player slot. */
 export const HOST_SLOT = 0;
 /** The guest's player slot: the other team in a duel, the host's team in co-op. */
 export const guestSlotOf = (cfg: Pick<OnlineMatchConfig, "mode">): number => (cfg.mode === "coop" ? 2 : 1);
 
-const CRITICAL_EVENTS = new Set<SimEvent["t"]>(["phase", "roundEnd", "matchEnd"]);
+/**
+ * Sent at once, not on the next snapshot tick. A death too: it slows the game (render/feel.ts), the host at once, and
+ * the guest, which slows from the snapshots, must learn of it before the host's slowed ticks hold it back.
+ */
+const CRITICAL_EVENTS = new Set<SimEvent["t"]>(["phase", "roundEnd", "matchEnd", "death"]);
 const MAX_PENDING_INPUTS = 60;
 /**
  * The guest predicts remote champions past the latest snapshot, holding their last moves, then keeps them still.
@@ -82,8 +74,6 @@ export class HostSession {
   readonly state: MatchState;
   private readonly remoteInputs: (RemoteInputBuffer | null)[];
   private readonly pendingEvents: SimEvent[] = [];
-  private readonly recorder = new ReplayRecorder();
-  private holding = false;
   /** JSON of each top-level state field as last sent: unchanged fields are left out of the next snapshot. */
   private readonly sent = new Map<string, string>();
   private sentInitial = false;
@@ -97,23 +87,11 @@ export class HostSession {
   }
 
   pushInput(slot: number, raw: unknown): void {
-    this.remoteInputs[slot]?.push(raw, this.holding);
+    this.remoteInputs[slot]?.push(raw);
   }
 
-  /** True between a round being decided and release(): the sim does not advance. */
-  get isHolding(): boolean {
-    return this.holding;
-  }
-
-  /** Both players have watched the kill cam: let the match go on. */
-  release(): void {
-    this.holding = false;
-  }
-
-  stepTick(hostInput: PlayerInput): { events: SimEvent[]; snapshot: GameSnapshot | null; replay: KillCamPacket | null } {
-    if (this.holding) return { events: [], snapshot: null, replay: null };
+  stepTick(hostInput: PlayerInput): { events: SimEvent[]; snapshot: GameSnapshot | null } {
     const inputs = this.remoteInputs.map((buffer, slot) => slot === HOST_SLOT ? hostInput : buffer?.next() ?? null);
-    if (this.state.phase === "fight") this.recorder.record(this.state, inputs);
     const events = step(this.state, inputs);
     this.pendingEvents.push(...events);
 
@@ -130,18 +108,7 @@ export class HostSession {
         events: this.pendingEvents.splice(0),
       };
     }
-
-    // A round was decided: hand out the replay of its last moments and hold the match while it is watched.
-    let replay: KillCamPacket | null = null;
-    if (events.some((e) => e.t === "roundEnd")) {
-      const recorded = this.recorder.take();
-      if (recorded) {
-        replay = { matchId: this.cfg.matchId, tick: this.state.tick, ...recorded };
-        this.holding = true;
-        for (const buffer of this.remoteInputs) buffer?.clear();
-      }
-    }
-    return { events, snapshot, replay };
+    return { events, snapshot };
   }
 
   /** A copy of the state fields that changed since the last snapshot. */
@@ -178,14 +145,11 @@ export class GuestSession {
   private remoteHold: TickInputs = [];
   /** The latest authoritative state, without any prediction on top. */
   private lastAuth: MatchState;
-  /** While >= 0 the host is holding the match at this tick (kill cam): nothing is predicted. */
-  private frozenAt = -1;
   /** Ticks remote champions have been predicted past the latest snapshot. */
   private remoteTicks = 0;
   private remoteCap = REMOTE_EXTRAPOLATION_TICKS;
   private emaQueue = TARGET_GUEST_QUEUE;
   private remoteStill: TickInputs = [];
-  private lastReplayTick = -1;
 
   constructor(private readonly cfg: OnlineMatchConfig, private readonly localSlot: number) {
     this.state = buildOnlineMatch(cfg);
@@ -210,37 +174,17 @@ export class GuestSession {
     return this.pendingInputs.length;
   }
 
-  get frozen(): boolean {
-    return this.frozenAt >= 0;
-  }
-
   /** Gentle sim clock multiplier to keep the host's guest-input jitter buffer near TARGET_GUEST_QUEUE. */
   get clockScale(): number {
-    if (this.frozenAt >= 0) return 1;
     const err = TARGET_GUEST_QUEUE - this.emaQueue;
     if (Math.abs(err) <= CLOCK_DEADZONE) return 1;
     const adj = (err - Math.sign(err) * CLOCK_DEADZONE) * CLOCK_GAIN;
     return 1 + Math.max(-MAX_CLOCK_ADJUST, Math.min(MAX_CLOCK_ADJUST, adj));
   }
 
-  /**
-   * The host decided a round at `tick` and holds the match there. Stop predicting (the prediction would run on
-   * into the next round) until a snapshot from a later tick shows the host moving again.
-   */
-  freeze(packet: unknown): packet is KillCamPacket {
-    if (!isKillCamPacket(packet) || packet.matchId !== this.cfg.matchId ||
-        packet.tick < this.lastSnapTick || packet.tick <= this.lastReplayTick) return false;
-    this.lastReplayTick = packet.tick;
-    this.frozenAt = packet.tick;
-    this.pendingInputs = [];
-    this.state = structuredClone(this.lastAuth);
-    return true;
-  }
-
-  /** Predicts one tick with the local input. Returns the input to send, or null while the match is held. */
-  stepLocal(localInput: PlayerInput): NetInput | null {
+  /** Predicts one tick with the local input. Returns the input to send. */
+  stepLocal(localInput: PlayerInput): NetInput {
     this.localEvents = [];
-    if (this.frozenAt >= 0) return null;
     const net = toNetInput(this.cfg.matchId, this.nextSeq++, localInput);
     this.pendingInputs.push(net);
     if (this.pendingInputs.length > MAX_PENDING_INPUTS) this.pendingInputs.shift();
@@ -264,14 +208,6 @@ export class GuestSession {
     this.emaQueue = this.emaQueue * (1 - QUEUE_EMA_ALPHA) + ack.queueDepth * QUEUE_EMA_ALPHA;
     const auth = { ...this.lastAuth, ...snap.state } as MatchState;
     this.lastAuth = auth;
-    if (this.frozenAt >= 0) {
-      if (snap.tick <= this.frozenAt) {
-        // Still held: show exactly what the host has.
-        this.state = structuredClone(auth);
-        return { events: snap.events, authState: auth };
-      }
-      this.frozenAt = -1;
-    }
     this.pendingInputs = this.pendingInputs.filter((i) => i.seq > ack.seq);
 
     const rebuilt = structuredClone(auth);

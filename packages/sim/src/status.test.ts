@@ -873,7 +873,7 @@ describe("jinx (the next ability started is lost)", () => {
     s.press(1, "primary", 4, 14);
     expect(of(s.run(TICK_DT * 2), "fizzle")).toEqual([]);
     expect(hasStatus(s.b, "jinx")).toBe(true);
-    s.run(0.5);
+    s.run(0.5 + rules.afterCast.basicMelee);
     s.press(1, "secondary", 4, 14);
     const ev = s.run(TICK_DT * 2);
     expect(of(ev, "fizzle").map((e) => [e.unit, e.slot])).toEqual([[s.b.id, "secondary"]]);

@@ -5,11 +5,12 @@
 // while it lasts. Which status gets the slot is decided in statusTags.ts.
 
 import * as THREE from "three";
-import { healthBlocks, rules } from "@smash/content";
-import { castProgress, centerIncome, magazineOf, statusStrength, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
+import { getChampion, healthBlocks, rules } from "@smash/content";
+import { abilityOf, castProgress, centerIncome, magazineOf, statusStrength, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
 import { BlockBar } from "./blockBar.ts";
 import { damageText, mergeTarget, type Tally } from "./floatMerge.ts";
 import { unitTag } from "./statusTags.ts";
+import { INTERRUPT, drawsWindUp } from "./telegraph.ts";
 
 /**
  * Whether the pip at `index` stands for one of a drum's hot rounds. Pips go out from the last to the first, so pip 0
@@ -40,6 +41,8 @@ interface Bar {
   energyEl?: HTMLElement;
   cast?: HTMLElement;
   castFill?: HTMLElement;
+  /** Seconds left of the red flash of a wind-up cut short (INTERRUPT). */
+  cut?: number;
   /** The unit's name; a status tag takes its place while there is one. */
   name?: HTMLElement;
   tag?: TagSlot;
@@ -139,6 +142,12 @@ export class Overlay {
 
   addCompanion(c: CompanionUnit, ally: boolean): void {
     this.bars.set(c.id, this.makeBar(`hb pet ${ally ? "me" : "foe"}`, null, false, true));
+  }
+
+  /** A wind-up with a cast bar was cut short: the bar turns red where it stopped and fades (INTERRUPT). */
+  castCut(unitId: number): void {
+    const bar = this.bars.get(unitId);
+    if (bar?.cast) bar.cut = INTERRUPT.time;
   }
 
   /**
@@ -266,8 +275,15 @@ export class Overlay {
         bar.ammoShown = u.ammo;
       }
       if (bar.cast && bar.castFill) {
-        bar.cast.style.visibility = u.cast ? "visible" : "hidden";
-        if (u.cast) bar.castFill.style.width = `${castProgress(state, u) * 100}%`;
+        // A basic attack has no cast bar (as in Battlerite): it is read off the champion. Its EX has one.
+        const a = u.cast ? abilityOf(u, u.cast.slot) : undefined;
+        const shown = !!u.cast && !!a && drawsWindUp(getChampion(u.champion), u.cast.slot, a);
+        bar.cut = Math.max(0, (bar.cut ?? 0) - dt);
+        const cut = !shown && bar.cut > 0;
+        bar.cast.style.visibility = shown || cut ? "visible" : "hidden";
+        bar.cast.classList.toggle("cut", cut);
+        bar.cast.style.opacity = cut ? String(bar.cut / INTERRUPT.time) : "";
+        if (shown) bar.castFill.style.width = `${castProgress(state, u) * 100}%`;
       }
     }
     const orb = state.orb;

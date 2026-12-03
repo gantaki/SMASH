@@ -168,6 +168,8 @@ describe("Fanfire: the EX of the basic attack", () => {
     // The plain shot is not held back by it.
     s.press(0, "primary", 5, 4.5);
     expect(fired(s.run(cadence), s.a)).toEqual([shot.id]);
+    // (Past the moment after the shot, rules.afterCast, which a press would wait out without a word.)
+    s.run(rules.afterCast.basicRanged);
     // The EX is, and the press says why.
     s.press(0, "primary", 5, 4.5, true);
     const denied = s.run(TICK_DT);
@@ -333,6 +335,7 @@ describe("Overwind: the rounds left, fed to her spring", () => {
     s.run(cadence * 4);
     s.inputs[0].holdPrimary = false;
     expect(s.a.ammo).toBe(2);
+    s.run(rules.afterCast.basicRanged);
     s.press(0, "q", 5, 4.5);
     const ev = s.run(TICK_DT * 2);
     expect(of(ev, "status").find((e) => e.status === "haste")?.duration).toBeCloseTo(perRound * 2);

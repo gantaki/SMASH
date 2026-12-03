@@ -43,11 +43,10 @@ export class RemoteInputBuffer {
     return { seq: this.consumed, queueDepth: this.queue.length };
   }
 
-  push(raw: unknown, paused: boolean): void {
+  push(raw: unknown): void {
     const net = sanitizeNetInput(raw);
     if (!net || net.matchId !== this.matchId || net.seq <= this.lastReceived) return;
     this.lastReceived = net.seq;
-    if (paused) return;
     this.queue.push(net);
     // Bound the queue even when rendering is suspended and the host is not ticking.
     if (this.queue.length > MAX_QUEUE) {
@@ -64,12 +63,6 @@ export class RemoteInputBuffer {
       head.ex = head.press.filter((slot) => edges.get(slot));
       head.cancel ||= dropped.some((input) => input.cancel);
     }
-  }
-
-  clear(): void {
-    this.queue.length = 0;
-    this.held = { ...emptyInput(), aim: this.held.aim };
-    this.missingTicks = 0;
   }
 
   next(): PlayerInput {

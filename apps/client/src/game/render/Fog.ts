@@ -12,7 +12,7 @@ const MAX_EYES = 6;
 // two raised walls each): 6 + 4 × 12 = 54. Past the limit the nearest blockers to the eyes are drawn first.
 const MAX_BOXES = 64;
 const MAX_CIRCLES = 6;
-/** How dark the fog is, and how fast it comes and goes when it is switched on or off (kill cam, round end). */
+/** How dark the fog is, and how fast it comes and goes when it is switched on or off (round end). */
 const FOG_OPACITY = 0.42;
 const FOG_FADE = 4;
 const FOG_HEIGHT = 0.035;
@@ -291,7 +291,7 @@ export class Fog {
     this.ghosts.push({ mesh, t: 0 });
   }
 
-  /** `team`: whose eyes the fog is drawn for, or null to lift it (demo, kill cam, between rounds). */
+  /** `team`: whose eyes the fog is drawn for, or null to lift it (demo, between rounds). */
   update(state: MatchState, team: 0 | 1 | null, pose: (u: { id: number; x: number; z: number }) => { x: number; z: number }, dt: number): void {
     const eyes = team === null ? [] : watchers(state, team);
     const on = eyes.length > 0;

@@ -409,7 +409,8 @@ describe("Open Wide", () => {
     expect(s.a.mouth?.content.kind === "shots" && s.a.mouth.content.shots.length).toBe(5);
     expect(s.a.maw).toBeNull();
     s.press(0, "primary", s.b.x, s.b.z);
-    const back = s.run(spit.castTime! + 0.1);
+    // Counted the tick after they leave: at a dust's speed the middle ones are at Hush a few ticks later.
+    const back = s.run(spit.castTime! + TICK_DT * 2);
     const flying = s.state.projectiles.filter((p) => p.owner === s.a.id);
     expect(flying).toHaveLength(5);
     expect(of(back, "projectileSpawn").filter((e) => e.owner === s.a.id)).toHaveLength(5);
@@ -804,6 +805,7 @@ describe("Big Gulp", () => {
     const s = scene("grakk", undefined, [{ kind: "crate", x: 3, z: 4.5, radius: 0.75, hp: 40 }]);
     place(s.b, 3, 9);
     swallowCrate(s);
+    s.run(rules.afterCast.other);
     place(s.b, 2.5, 4.5);
     s.a.energy = rules.energy.max;
     s.press(0, "ultimate", 6, 4.5);
@@ -872,7 +874,7 @@ describe("snapshots and bots", () => {
     // With the ally in its mouth: away from the enemy, by a leap while it is close, then Spit Out the same way.
     s.a.controller = "human";
     s.press(0, "secondary", ally.x, ally.z);
-    s.run(lick ? 0.6 : 0);
+    s.run(lick ? tongue.castTime! + rules.afterCast.other + 0.15 : 0);
     expect(ally.inside).toBe(s.a.id);
     s.a.controller = "bot";
     const carry = botInput(s.ctx(), s.a);

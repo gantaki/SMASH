@@ -138,8 +138,6 @@ export const MUSIC_IDS: readonly string[] = Object.keys(MUSIC).filter((id) => id
 export const MUSIC_MIX = {
   /** While a round cue rings. */
   cueDuck: 0.45,
-  /** During the kill cam's slow motion. */
-  killcam: 0.35,
   /** While the game is paused. */
   paused: 0.3,
   fadeIn: 1.5,

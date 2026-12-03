@@ -149,6 +149,8 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
   // with and without fog (additive ones have none), with and without a map.
   quiet(() => {
     for (const m of [basic(0xffffff, 0.5), basic(0xffffff, 0.5, true), basic(0xffffff), flatMat(0xffffff), flatMat(0xffffff, { additive: true, map: tex().glow })]) extra.push(new THREE.Mesh(G.circle, m));
+    // The finer rings a telegraph's edge is drawn with (telegraph.ts), so their buffers are up before the fight.
+    for (const g of [G.fineRing, G.hairline]) extra.push(new THREE.Mesh(g, basic(0xffffff, 0.5)));
   });
   // Every champion's module plays its own kit (kits.ts: ChampionFx.warm).
   if (ctx) for (const f of CHAMPION_FX) quiet(() => f(kit).warm(kit, { ...ctx, kit }));

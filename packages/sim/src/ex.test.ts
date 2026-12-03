@@ -81,7 +81,8 @@ describe("EX abilities: the rule", () => {
     expect(s.a.energy).toBeLessThan(cost);
     expect(s.a.cooldowns.secondary).toBeGreaterThan(axe.cooldown - 0.5);
 
-    // The base version next: the slot plays it again.
+    // The base version next: the slot plays it again (once the moment after a cast is over: rules.afterCast).
+    s.run(rules.afterCast.other);
     s.a.cooldowns.secondary = 0;
     s.press(0, "secondary", 6, 2);
     expect(fired(s.run(axe.castTime! + 2 * TICK_DT), s.a)).toEqual([axe.id]);

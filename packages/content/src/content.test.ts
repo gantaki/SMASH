@@ -600,6 +600,49 @@ describe("rules a description names", () => {
   });
 });
 
+describe("projectiles do not pass through what they should hit", () => {
+  // A projectile is moved a tick's flight at a time and tested where it lands, so a step longer than the thinnest thing
+  // it can meet (a wall's depth and its own breadth on both sides) could carry it through. Battlerite-fast shots
+  // (December 2026) are held to it here.
+  const thinnest = Math.min(
+    ...Object.values(arenas).flatMap((l) => (l.obstacles ?? []).map((o) => Math.min(("halfWidth" in o ? o.halfWidth : Infinity) ?? Infinity, ("halfDepth" in o ? o.halfDepth : Infinity) ?? Infinity))),
+  );
+  const specs: { id: string; speed: number; radius: number }[] = [];
+  const walk = (o: unknown, id: string): void => {
+    if (!o || typeof o !== "object") return;
+    const r = o as Record<string, unknown>;
+    if (typeof r.speed === "number" && typeof r.radius === "number" && typeof r.range === "number") specs.push({ id, speed: r.speed, radius: r.radius });
+    for (const [k, v] of Object.entries(r)) if (k !== "visual") walk(v, `${id}.${k}`);
+  };
+  for (const c of playableChampions) walk({ abilities: c.abilities, companion: c.companion }, c.id);
+  it("steps less than a wall's depth and its own breadth in a tick", () => {
+    expect(Number.isFinite(thinnest)).toBe(true);
+    expect(specs.length).toBeGreaterThan(20);
+    for (const p of specs) expect(p.speed / rules.tickRate, p.id).toBeLessThan(2 * (thinnest + p.radius));
+  });
+});
+
+describe("the moment after a cast (rules.afterCast)", () => {
+  it("is shorter than a basic attack's cooldown, so it never slows the attack down", () => {
+    for (const c of playableChampions) {
+      const a = c.abilities.primary!;
+      if (a.recovery !== undefined) continue;
+      const after = a.kind === "cone" || a.kind === "smash" ? rules.afterCast.basicMelee : rules.afterCast.basicRanged;
+      expect(after, c.id).toBeLessThanOrEqual(a.cooldown + 1e-9);
+    }
+  });
+  it("is Battlerite's: a tenth to a quarter of a second", () => {
+    for (const v of Object.values(rules.afterCast)) expect(v).toBeGreaterThanOrEqual(0.1), expect(v).toBeLessThanOrEqual(0.25);
+  });
+});
+
+describe("the pace of a shove (rules.shove)", () => {
+  it("leaves at 1 to 3 times its average speed: below 1 it no longer eases out, above 3 it overshoots", () => {
+    expect(rules.shove.launch).toBeGreaterThanOrEqual(1);
+    expect(rules.shove.launch).toBeLessThanOrEqual(3);
+  });
+});
+
 describe("the wall slam is one rule (§2.3)", () => {
   // A slam stuns for rules.slam.stun and hurts for rules.slam.damage, whoever shoves. An ability sets its own only where
   // a stronger slam is the ability's own mechanic, with the reason here. (Quill's quills, driven in by any slam he

@@ -346,7 +346,7 @@ const SOUNDS = {
     return b;
   },
 
-  /** Knockout: heavy body thump, a crunch, and a falling tone. Reads well slowed down in the kill cam. */
+  /** Knockout: heavy body thump, a crunch, and a falling tone. Reads well slowed down in a death's slow motion. */
   death() {
     const b = new Buf(1.1);
     b.add(kick(0.8, { f0: 140, f1: 38, tc: 0.07, decay: 0.28 }), 0, 0.95);

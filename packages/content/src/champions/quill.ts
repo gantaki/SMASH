@@ -18,7 +18,7 @@ const BARBS: BarbsSpec = { maxStacks: 5, duration: 4, slamDamage: 3, slamStun: 0
 
 /** One short quill: what the Quill Spray fans out, and what a hit in the back is answered with. */
 const SHORT_QUILL: ProjectileSpec = {
-  speed: 22,
+  speed: 32,
   range: 7,
   radius: 0.18,
   onHit: { damage: 4, status: [SNARE], barbs: 1 },
@@ -28,7 +28,7 @@ const SHORT_QUILL: ProjectileSpec = {
 
 /** The Long Quill: what RMB throws, and what the Barbed Bristle (the EX stance) answers a hit in the back with. */
 const LONG_QUILL: ProjectileSpec = {
-  speed: 22,
+  speed: 40,
   range: 11,
   radius: 0.3,
   onHit: { damage: 14, knockback: { distance: 3, duration: 0.2, slamStun: 1 }, barbs: 1 },
@@ -41,7 +41,7 @@ const SPRAY: FanSpec = { count: 5, spreadDeg: 9 };
 
 /** What the curled-up Hoglet fires when the Quillburst goes off: a smaller ring of its own, a second centre. */
 const ECHO_QUILL: ProjectileSpec = {
-  speed: 24,
+  speed: 36,
   range: 8,
   radius: 0.3,
   onHit: { damage: 14, knockback: { distance: 3.5, duration: 0.3 }, barbs: 1 },
@@ -77,7 +77,7 @@ export const quill: Champion = {
       icon: "spray",
       cooldown: 0.45,
       castTime: 0.3,
-      castMoveMultiplier: 0.75,
+      castMoveMultiplier: 0.6,
       ...SHORT_QUILL,
       fan: SPRAY,
       color: VENOM,
@@ -91,8 +91,8 @@ export const quill: Champion = {
       description: "A long quill ({long range}): {14 damage} and *Knockback*. Into a wall or the *Hoglet*: nailed, [stun] for {1 s}. Into anything solid, wood too, every stuck [quills] is driven in.",
       icon: "needle",
       cooldown: 5.5,
-      castTime: 0.4,
-      castMoveMultiplier: 0.5,
+      castTime: 0.6,
+      castMoveMultiplier: 0.3,
       ...LONG_QUILL,
       color: VENOM,
       sfx: { cast: "hook_windup", fire: "hook_throw", hit: "heavy_hit" },
@@ -188,7 +188,7 @@ export const quill: Champion = {
       energyCost: 100,
       castTime: 1,
       castMoveMultiplier: 0,
-      speed: 24,
+      speed: 36,
       range: 10,
       radius: 0.3,
       fan: { count: 16, spreadDeg: 22.5, onePerTarget: true },

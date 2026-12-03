@@ -199,9 +199,11 @@ describe("Dragline: a line that reels him in", () => {
     place(s.a, 1.5, 4.5);
     // Thrown from beside her at the wall behind the line z = 2: he ends up at the wall, in her line of fire.
     s.press(0, "secondary", 8, 2.2);
+    const reel = s.run(0.8);
+    expect(of(reel, "perch")).toHaveLength(1);
+    // Her bolt, fired once he hangs there.
     s.press(1, "primary", AT_WALL, 2.1);
-    const ev = s.run(1.1);
-    expect(of(ev, "perch")).toHaveLength(1);
+    const ev = s.run(0.7);
     expect(damageTo(ev, s.a)).toBeGreaterThan(0);
     expect(s.a.perch).not.toBeNull();
   });

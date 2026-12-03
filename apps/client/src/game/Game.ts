@@ -4,7 +4,6 @@
 
 import type { ArenaId, BotDifficulty, Tuning } from "@smash/content";
 import {
-  TICK_DT,
   championOfSlot,
   champions,
   createMatch,
@@ -26,9 +25,7 @@ import type { ActiveOnlineMatch } from "../net/p2p.ts";
 import { GuestSession, HostSession } from "../net/reconcile.ts";
 import { MatchClock } from "./MatchClock.ts";
 import { MatchInput } from "./MatchInput.ts";
-import { ReplayRecorder, type Replay } from "../net/replay.ts";
 import { Hud } from "./Hud.ts";
-import { killCamDuration, planKillCam, type KillCam } from "./killcam.ts";
 import { GameView } from "./render/GameView.ts";
 import { DEFAULT_FEEL, DeathSlowMo, type ViewFeel } from "./render/feel.ts";
 import { applyKitPatch, type KitPatch } from "./kitTuning.ts";
@@ -107,12 +104,6 @@ const TRAINING_KEYS: Record<string, TrainingCommand> = {
   Digit6: { t: "toggleLab" },
 };
 const DPS_WINDOW = 4;
-/** Body class while the kill cam plays: hides the HUD and shows letterbox bars (styles.css). */
-const KILLCAM_CLASS = "killcam";
-/** Online: the host holds the match this much longer than the kill cam lasts, so the guest's replay is over too. */
-const HOLD_MARGIN = 0.3;
-/** Online guest: how long to wait for the kill cam replay before showing the round's end without it. */
-const HELD_EVENTS_TIMEOUT = 0.6;
 
 /** Input types that take typed text; a slider or a checkbox with focus must not swallow the game's keys. */
 const TEXT_INPUT_TYPES = new Set(["text", "search", "email", "url", "tel", "password", "number"]);
@@ -145,18 +136,12 @@ export class Game {
   private lastHit = 0;
   private statsTimer = 0;
   private readonly cleanup: (() => void)[] = [];
-  /** Offline: the last moments of the round, for the kill cam replay. Online the host session records them. */
-  private readonly recorder = new ReplayRecorder();
-  private killcam: KillCam | null = null;
   /** A champion's death slows the whole game for a moment (feel.ts): paces the ticks, never changes them. */
   private readonly deathSlow = new DeathSlowMo();
+  /** The last round trip measured to the other peer (online), in milliseconds. */
+  private pingMs: number | null = null;
   /** How the picture answers the fight; the training range's panel changes it, every other match keeps the defaults. */
   private feel: ViewFeel = { ...DEFAULT_FEEL };
-  private readonly killcamEnabled: boolean;
-  /** Online host: real seconds left before the match held for the kill cam is released. */
-  private hostHold = 0;
-  /** Online guest: events of the tick that decided a round, kept back for the kill cam replay to show. */
-  private held: { events: SimEvent[]; state: MatchState; age: number } | null = null;
   /** The fight has started: before it, the loading screen is up (ADR 0028). The demo behind the menu never waits. */
   private begun: boolean;
   /** All remote players have confirmed loading this match. */
@@ -198,8 +183,7 @@ export class Game {
         arena: opts.arena,
       });
     }
-    this.deathSlow.reset(this.state.units);
-    this.killcamEnabled = (mode === "duel" || mode === "duel2" || mode === "online") && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.deathSlow.reset(this.state);
     const me = championOfSlot(this.state, this.viewerSlot);
     const enemy = champions(this.state).find((u) => u.team !== this.viewerTeam)!;
     this.hud = mode === "demo" ? null : new Hud(opts.hud, me, enemy, mode === "training", mode === "online", champions(this.state));
@@ -300,24 +284,13 @@ export class Game {
           if (!res) return;
           this.begin();
           this.state = this.guestSession!.state;
-          this.deathSlow.observe(this.state.units);
+          // From the host's state, not the prediction: the guest slows with the host, not ticks ahead of it (it
+          // would stop sending inputs while the host still runs at full speed), and never for a death it mispredicted.
+          // The host has been slowing for the snapshot's trip already: the guest starts that far into it, in step.
+          if (this.deathSlow.observe(res.authState) && this.pingMs) this.deathSlow.advance(this.pingMs / 2000);
           this.view.correct(before, this.state);
           this.track(res.events, res.authState);
-          if (this.killcamEnabled && res.events.some((e) => e.t === "roundEnd")) {
-            // The tick that decides a round is shown by the kill cam replay, which the host sends next.
-            // (If the replay is already playing, it shows these events itself.)
-            if (!this.killcam) this.held = { events: res.events, state: res.authState, age: 0 };
-            return;
-          }
-          if (res.events.some((e) => e.t === "phase" && e.phase !== "roundEnd")) this.endKillcam();
           this.view.handle(res.events, res.authState);
-        }),
-        room.onKillCam((packet, fromId) => {
-          if (fromId !== peerIds[0] || !this.guestSession!.freeze(packet)) return;
-          this.state = this.guestSession!.state;
-          const started = this.killcamEnabled && this.startKillcam(packet);
-          if (!started) this.flushHeld();
-          this.held = null;
         }),
       );
     }
@@ -335,14 +308,8 @@ export class Game {
     this.onPeerLoaded?.();
   }
 
-  /** Guest: show the round's end right away (no kill cam is coming, or it is switched off). */
-  private flushHeld(): void {
-    const held = this.held;
-    this.held = null;
-    if (held) this.view.handle(held.events, held.state);
-  }
-
   setPing(ms: number | null): void {
+    this.pingMs = ms;
     this.hud?.setPing(ms);
   }
 
@@ -378,7 +345,6 @@ export class Game {
       if (k === "KeyM") return this.opts.audio.setMuted(!this.opts.audio.muted);
       if (k === "KeyN") return this.opts.audio.setMusicEnabled(!this.opts.audio.musicEnabled);
       if (this.controls.menuOpen) return;
-      if (k === "Space" && this.killcam) return this.endKillcam(true);
       this.controls.keyDown(k, false, e.shiftKey);
       const cmd = TRAINING_KEYS[k];
       if (cmd) this.command(cmd);
@@ -448,9 +414,9 @@ export class Game {
     this.dimMusic();
   }
 
-  /** Music sits lower in the pause menu and under the kill cam. */
+  /** Music sits lower in the pause menu. */
   private dimMusic(): void {
-    this.opts.audio.setMusicDim(this.isPaused ? MUSIC_MIX.paused : this.killcam ? MUSIC_MIX.killcam : 1);
+    this.opts.audio.setMusicDim(this.isPaused ? MUSIC_MIX.paused : 1);
   }
 
   /** Training range commands (cooldowns, energy, dummy, sudden death, tuning). */
@@ -511,37 +477,6 @@ export class Game {
     });
   }
 
-  // ---------- kill cam ----------
-
-  /** The round was just decided: rewind and replay the final blow from the side, in slow motion. */
-  private startKillcam(replay: Replay): boolean {
-    const cam = planKillCam(replay);
-    if (!cam) return false;
-    this.killcam = cam;
-    // The deciding tick's own events are not shown now: the replay produces them again at the dramatic moment.
-    this.view.clearTransients();
-    this.view.setKillShot(cam.shot);
-    this.dimMusic();
-    document.body.classList.add(KILLCAM_CLASS);
-    return true;
-  }
-
-  /** Back to the gameplay camera. With `skip`, the rest of the replay is fast-forwarded first. */
-  private endKillcam(skip = false): void {
-    const cam = this.killcam;
-    if (!cam) return;
-    if (skip && cam.replaying) {
-      this.view.clearTransients();
-      this.view.setKillShot(null);
-      this.view.handle(cam.finish(), this.state);
-      this.view.snapshot(this.state);
-    }
-    this.killcam = null;
-    this.view.setKillShot(null);
-    this.dimMusic();
-    document.body.classList.remove(KILLCAM_CLASS);
-  }
-
   private frame = (now: number): void => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.frame);
@@ -549,43 +484,26 @@ export class Game {
     const { elapsed, visualDt: dt, ticks, alpha, scale } = this.clock.advance(now, paused, (frameDt) => {
       this.deathSlow.advance(frameDt);
       const deathScale = this.opts.mode === "demo" ? 1 : this.deathSlow.scale(this.feel);
-      return this.killcam?.timeScale() ?? (this.guestSession?.clockScale ?? 1) * deathScale;
+      return (this.guestSession?.clockScale ?? 1) * deathScale;
     });
     this.time += this.opts.mode === "online" ? elapsed : dt;
-    if (!this.killcam && this.opts.mode !== "demo") this.view.setTimeSoundRate(this.deathSlow.soundRate(this.feel));
+    if (this.opts.mode !== "demo") this.view.setTimeSoundRate(this.deathSlow.soundRate(this.feel));
     const simDt = dt * scale;
 
     const aim = this.view.aimAt(this.mouse.x, this.mouse.y);
-    if (aim && this.opts.mode !== "demo" && !this.killcam) this.aim = aim;
+    if (aim && this.opts.mode !== "demo") this.aim = aim;
 
     // Key presses are edges: they go into the first tick of the frame only.
-    const input = ticks > 0 && this.opts.mode !== "demo" ? this.controls.read(this.aim) : null;
+    const input = ticks > 0 && this.opts.mode !== "demo" ? this.controls.read(this.aim, this.view.turned) : null;
     for (let i = 0; i < ticks; i++) {
-      const cam = this.killcam;
-      if (cam?.replaying) {
-        this.view.snapshot(cam.state);
-        this.view.handle(cam.stepReplay(), cam.state);
-        if (!cam.replaying && import.meta.env.DEV && JSON.stringify(cam.state) !== JSON.stringify(this.state)) {
-          console.warn("Kill cam replay diverged from the live state: the simulation is not deterministic.");
-        }
-        continue;
-      }
       const tickInput = input && i > 0 ? { ...input, press: [], cancel: false, ex: [] } : input;
       if (this.hostSession) {
         this.view.snapshot(this.state);
-        const { events, snapshot, replay } = this.hostSession.stepTick(tickInput ?? emptyInput());
-        this.deathSlow.observe(this.state.units);
+        const { events, snapshot } = this.hostSession.stepTick(tickInput ?? emptyInput());
+        this.deathSlow.observe(this.state);
         this.track(events);
         this.view.denied(events, this.state);
-        const room = this.opts.online!.room;
-        if (snapshot) room.sendSnap(snapshot);
-        if (replay) {
-          // Round decided: the guest gets the replay, and the match waits until both have watched it.
-          room.sendKillCam(replay);
-          this.hostHold = killCamDuration(replay.inputs.length) + HOLD_MARGIN;
-          if (this.killcamEnabled && this.startKillcam(replay)) break;
-        }
-        if (events.some((e) => e.t === "phase" && e.phase !== "roundEnd")) this.endKillcam();
+        if (snapshot) this.opts.online!.room.sendSnap(snapshot);
         this.view.handle(events, this.state);
         continue;
       }
@@ -596,7 +514,6 @@ export class Game {
         this.state = this.guestSession.state;
         // A refused press is answered at once from the prediction; the host's report of it comes too late to matter.
         this.view.denied(this.guestSession.localEvents, this.state);
-        this.deathSlow.observe(this.state.units);
         if (net) {
           const online = this.opts.online!;
           online.room.sendInput(net, online.peerIds[0]!);
@@ -605,34 +522,11 @@ export class Game {
       }
       this.view.snapshot(this.state);
       const inputs = this.state.config.players.map((_, slot) => slot === this.viewerSlot ? tickInput : null);
-      if (this.killcamEnabled && this.state.phase === "fight") this.recorder.record(this.state, inputs);
       const events = step(this.state, inputs);
-      this.deathSlow.observe(this.state.units);
+      this.deathSlow.observe(this.state);
       this.track(events);
-      if (!cam) this.view.denied(events, this.state);
-      if (cam) {
-        cam.advance(TICK_DT);
-        if (cam.settled) this.view.normalSoundRate();
-        // The next round (or the end screen) takes the camera back.
-        if (events.some((e) => e.t === "phase" && e.phase !== "roundEnd")) this.endKillcam();
-      } else if (this.killcamEnabled && events.some((e) => e.t === "roundEnd")) {
-        const replay = this.recorder.take();
-        if (replay && this.startKillcam(replay)) break;
-      }
+      this.view.denied(events, this.state);
       this.view.handle(events, this.state);
-    }
-    if (this.opts.mode === "online") {
-      // The match is held during the kill cam, so its aftermath (the body flying) runs on the clock, not on ticks.
-      const cam = this.killcam;
-      if (cam && !cam.replaying) {
-        cam.advance(elapsed * scale);
-        if (cam.settled) this.view.normalSoundRate();
-      }
-      if (this.hostHold > 0) {
-        this.hostHold -= elapsed;
-        if (this.hostHold <= 0) this.hostSession?.release();
-      }
-      if (this.held && (this.held.age += elapsed) > HELD_EVENTS_TIMEOUT) this.flushHeld();
     }
     // The demo behind the menu loops forever.
     if (this.opts.mode === "demo" && this.state.phase === "matchEnd") {
@@ -640,8 +534,7 @@ export class Game {
       return;
     }
     const me = championOfSlot(this.state, this.viewerSlot);
-    const shown = this.killcam?.replaying ? this.killcam.state : this.state;
-    this.view.render(shown, paused ? 1 : alpha, simDt, this.time, this.aim, dt);
+    this.view.render(this.state, paused ? 1 : alpha, simDt, this.time, this.aim, dt);
     this.hud?.update(this.state, me, dt, !this.controls.menuOpen && this.exHeld);
     this.statsTimer -= dt;
     if (this.statsTimer <= 0) {
@@ -652,7 +545,6 @@ export class Game {
 
   dispose(): void {
     this.disposed = true;
-    document.body.classList.remove(KILLCAM_CLASS);
     this.opts.audio.stopMusic(this);
     this.opts.audio.setMusicDim(1);
     cancelAnimationFrame(this.raf);

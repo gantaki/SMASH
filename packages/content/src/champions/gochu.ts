@@ -47,10 +47,10 @@ export const gochu: Champion = {
       description: "Throws a scalding tteokbokki ({long range}): {21 damage} and [burn] for {3 s} ({4 damage} a second). Through his standing *Kimchi Jar*, it breaks the jar into a puddle of brine.",
       icon: "tteok",
       cooldown: 4.2,
-      castTime: 0.32,
-      castMoveMultiplier: 0.55,
+      castTime: 0.45,
+      castMoveMultiplier: 0.4,
       // 18 dmg at 17.5 m/s before: Gochu was the weakest bot in every pairing, and this is his only ranged pressure.
-      speed: 19,
+      speed: 32,
       range: 12,
       radius: 0.4,
       onHit: { damage: 21, status: [{ id: "burn", duration: 3, amount: 4 }] },

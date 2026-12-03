@@ -194,7 +194,8 @@ describe("a mouth that fills while its champion winds something else up", () => 
     place(g, crate.x, crate.z - 3);
     s.press(0, "secondary", crate.x, crate.z);
     s.run(0.1);
-    // Pressed during the tongue's wind-up: it starts the moment the tongue is out.
+    // Pressed during the tongue's wind-up. By the time it could start (after the moment that follows the tongue,
+    // rules.afterCast) the crate is in and the button is Spit Out: the press was for the basic attack, so it is dropped.
     s.press(0, "primary", crate.x, crate.z + 6);
     const ev = s.run(tongue.castTime! + 0.9);
     expect(g.mouth?.content.kind).toBe("crate");
@@ -286,7 +287,9 @@ describe("what one kit's control does to a champion in the middle of another kit
       for (let i = 0; i < 180 && !(pet.mode === "circle" && pet.modeTime <= snuffer.duration); i++) s.run(TICK_DT);
       expect(pet.mode).toBe("circle");
       expect(pet.ringed).toEqual([held.id]);
-      s.press(3, "secondary", held.x, held.z);
+      // Aimed a step short of him: the Snuffer hangs over the middle of its circle, on the Grakk, and a tongue that
+      // touched it would lick the Snuffer instead.
+      s.press(3, "secondary", held.x, held.z - 0.9);
       const ev = s.run(tongue.castTime! + 1);
       expect(held.inside).toBe(g.id);
       // Carried out like a blink: nobody walked over the line, so nothing broke it and nobody is stunned.

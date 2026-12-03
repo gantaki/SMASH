@@ -48,20 +48,32 @@ describe("camera kick", () => {
 
 describe("death slow motion", () => {
   const f = DEFAULT_FEEL;
-  it("freezes, holds slow, eases back to full speed, and never runs faster", () => {
-    expect(deathTimeScale(f, 0)).toBe(0);
-    expect(deathTimeScale(f, f.deathFreeze + f.deathSlowHold / 2)).toBe(f.deathSlow);
-    const end = f.deathFreeze + f.deathSlowHold + f.deathSlowReturn;
-    let last = f.deathSlow;
-    for (let t = f.deathFreeze + f.deathSlowHold; t <= end; t += 0.01) {
-      const k = deathTimeScale(f, t);
-      expect(k).toBeGreaterThanOrEqual(last - 1e-9);
-      expect(k).toBeLessThanOrEqual(1);
-      last = k;
+  it("holds slow, eases back to full speed, and never runs faster", () => {
+    for (const final of [false, true]) {
+      const slow = final ? f.finalSlow : f.deathSlow;
+      const hold = final ? f.finalSlowHold : f.deathSlowHold;
+      const ease = final ? f.finalSlowReturn : f.deathSlowReturn;
+      expect(deathTimeScale(f, f.deathFreeze + hold / 2, final)).toBe(slow);
+      const end = f.deathFreeze + hold + ease;
+      let last = slow;
+      for (let t = f.deathFreeze + hold; t <= end; t += 0.01) {
+        const k = deathTimeScale(f, t, final);
+        expect(k).toBeGreaterThanOrEqual(last - 1e-9);
+        expect(k).toBeLessThanOrEqual(1);
+        last = k;
+      }
+      expect(deathTimeScale(f, end + 0.01, final)).toBe(1);
     }
-    expect(deathTimeScale(f, end + 0.01)).toBe(1);
+    // A freeze, where one is set, stops everything first.
+    expect(deathTimeScale({ ...f, deathFreeze: 0.1 }, 0.05)).toBe(0);
     // Nothing set: no slow motion at all.
     expect(deathTimeScale({ ...f, deathFreeze: 0, deathSlow: 1, deathSlowHold: 0, deathSlowReturn: 0 }, 0)).toBe(1);
+  });
+
+  it("is Battlerite's: about 1 s at 8% for a kill, 1.8 s at 2% for the one that ends the round", () => {
+    expect(f.deathFreeze + f.deathSlowHold + f.deathSlowReturn).toBeCloseTo(1);
+    expect(f.deathFreeze + f.finalSlowHold + f.finalSlowReturn).toBeCloseTo(1.8);
+    expect(f.finalSlow).toBeLessThan(f.deathSlow);
   });
 
   it("starts on a champion newly dead (not one dead already, not a companion), and again on the next death", () => {
@@ -71,23 +83,38 @@ describe("death slow motion", () => {
       { id: 2, kind: "champion", dead: true },
       { id: 3, kind: "companion", dead: false },
     ];
-    slow.reset(units);
+    slow.reset({ units, phase: "fight" });
     expect(slow.scale(f)).toBe(1);
     units[2]!.dead = true;
-    expect(slow.observe(units)).toBe(false);
+    expect(slow.observe({ units, phase: "fight" })).toBe(false);
     units[0]!.dead = true;
-    expect(slow.observe(units)).toBe(true);
-    expect(slow.scale(f)).toBe(0);
+    expect(slow.observe({ units, phase: "fight" })).toBe(true);
+    expect(slow.scale(f)).toBe(f.deathSlow);
     expect(slow.soundRate(f)).toBeLessThan(1);
     // Still dead on the next tick: not a new death.
     slow.advance(5);
-    expect(slow.observe(units)).toBe(false);
+    expect(slow.observe({ units, phase: "fight" })).toBe(false);
     expect(slow.scale(f)).toBe(1);
     // Back (a new round, a respawn), and down again.
     units[0]!.dead = false;
-    slow.observe(units);
+    slow.observe({ units, phase: "fight" });
     units[0]!.dead = true;
-    expect(slow.observe(units)).toBe(true);
+    expect(slow.observe({ units, phase: "fight" })).toBe(true);
+  });
+
+  it("slows longer and harder for the death that ends the round, and only for that one", () => {
+    const slow = new DeathSlowMo();
+    const units = [{ id: 1, kind: "champion", dead: false }, { id: 2, kind: "champion", dead: false }];
+    slow.reset({ units, phase: "fight" });
+    units[0]!.dead = true;
+    expect(slow.observe({ units, phase: "roundEnd" })).toBe(true);
+    expect(slow.scale(f)).toBe(f.finalSlow);
+    slow.advance(f.deathSlowHold + f.deathSlowReturn + 0.05);
+    expect(slow.scale(f)).toBe(f.finalSlow);
+    // Something else dying after the round is over is an ordinary death.
+    units[1]!.dead = true;
+    expect(slow.observe({ units, phase: "roundEnd" })).toBe(true);
+    expect(slow.scale(f)).toBe(f.deathSlow);
   });
 });
 

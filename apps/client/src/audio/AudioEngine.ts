@@ -3,7 +3,7 @@
 // (the "Sound" setting) → master gain → compressor (gentle limiter) → destination. A cue with `duck` lowers the "sfx" bus while it rings.
 // The sounds of manifest.ts load as soon as the context exists (`prime` on the loading screen, or the first gesture);
 // a set registered later (a champion's voice pack) loads when asked for.
-// Music streams from an <audio> element: element → fade gain (the "Music" setting) → dim gain (pause, kill cam) → duck
+// Music streams from an <audio> element: element → fade gain (the "Music" setting) → dim gain (pause) → duck
 // gain → master. The two switches are settings (settings/settings.ts, ADR 0026): the engine follows the store, and
 // the M and N keys, the menu's button and the settings panel all set the store.
 
@@ -314,7 +314,7 @@ export class AudioEngine {
     }, MUSIC_MIX.fadeOut * 1000 + 100);
   }
 
-  /** Lowers the music (pause menu, kill cam); 1 = full. */
+  /** Lowers the music (the pause menu); 1 = full. */
   setMusicDim(level: number): void {
     this.musicDim = clamp(level, 0, 1);
     const ctx = this.ctx;

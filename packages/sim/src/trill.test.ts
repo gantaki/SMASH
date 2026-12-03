@@ -170,15 +170,16 @@ describe("Note: through friends, and through the Fork", () => {
     place(s.b, 6, -10);
     standFork(s, -3, 4.5);
     const ev: SimEvent[] = [];
-    // Three notes inside a second and a half: one pulse.
+    // Three notes about as fast as she plays them (a note takes its wind-up and its cooldown): one pulse.
+    const beat = note.castTime! + note.cooldown + 0.05;
     for (let k = 0; k < 3; k++) {
       s.press(0, "primary", 0, 4.5);
-      ev.push(...s.run(0.6));
+      ev.push(...s.run(beat));
     }
     expect(of(ev, "companionPulse")).toHaveLength(1);
     // The next one, after the pause: a second pulse.
     s.press(0, "primary", 0, 4.5);
-    ev.push(...s.run(0.6));
+    ev.push(...s.run(beat));
     expect(of(ev, "companionPulse")).toHaveLength(2);
     expect(fork.pulse.cooldown).toBe(1.5);
   });
@@ -655,7 +656,9 @@ describe("snapshots", () => {
     s.ally!.recent = ["q"];
     s.ally!.cooldowns.q = 6;
     s.press(0, "secondary", -1, 4.5);
-    s.run(0.4);
+    // It goes once the moment after the dome is over (rules.afterCast: the dome went 0.3 s in, 0.4 s ago), after its
+    // own wind-up; caught a few ticks into its flight.
+    s.run(0.3 + rules.afterCast.other - 0.4 + encore.castTime! + 0.05);
     expect(s.state.projectiles.some((p) => p.encore)).toBe(true);
     const copy = JSON.parse(JSON.stringify(s.state)) as MatchState;
     const inputs = s.inputs.map(() => emptyInput());
@@ -762,7 +765,8 @@ describe("Trill's bot", () => {
   it("plays the whole kit in bot matches: the Fork, its pulse, the dome, an Encore through the Fork", () => {
     const seen = new Set<string>();
     for (const foe of ["pyra", "cairn"]) {
-      for (const seed of [3, 4]) {
+      // Four seeds: an Encore through the Fork comes in about half the matches.
+      for (const seed of [1, 2, 3, 4]) {
         const state = createMatch({ seed, mode: "duel", players: [{ champion: "trill", controller: "bot" }, { champion: foe, controller: "bot" }] });
         // (Until everything has been seen: whole bot matches are slow on a loaded machine.)
         for (let t = 0; t < 70 / TICK_DT && state.phase !== "matchEnd" && seen.size < 4; t++) {

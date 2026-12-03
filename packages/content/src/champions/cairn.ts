@@ -25,7 +25,7 @@ export const cairn: Champion = {
       icon: "maul",
       cooldown: 0.45,
       castTime: 0.45,
-      castMoveMultiplier: 0.7,
+      castMoveMultiplier: 0.75,
       // The circle starts under his feet and reaches 3.8 m.
       distance: 2,
       radius: 1.8,

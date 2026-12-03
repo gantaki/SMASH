@@ -66,11 +66,15 @@ export const rules: MatchRules = {
   countdown: 3,
   roundEndDelay: 2,
   cancelCast: { cooldown: 1 },
-  pressGrace: 0.07,
+  pressGrace: 0.1,
+  // Battlerite's PostCastTime medians (ranged M1 0.1, melee M1 0.25, other buttons 0.2) and its 0.2 s global cooldown.
+  afterCast: { basicRanged: 0.1, basicMelee: 0.25, other: 0.2 },
   movement: {
     speed: 6.6,
-    accelTime: 0.15,
-    decelTime: 0.15,
+    // Battlerite's own (game data): 150 units/s² to a 3.75 units/s run is full speed in 0.025 s, a friction of 30 stops
+    // it in 0.125 s. Speed is reached in two ticks: a dodge answers the key at once.
+    accelTime: 0.025,
+    decelTime: 0.125,
     turnRate: 16,
     castTurnRate: 30,
   },
@@ -112,6 +116,9 @@ export const rules: MatchRules = {
     crateHit: { damage: 12, knockback: { distance: 2.5, duration: 0.18 } },
   },
   bumper: { kick: 2.2, bounce: 4.5, duration: 0.22 },
+  // A shove pops and settles (Battlerite's knockback curve: slope 2.5 at the start, 0 at the end) rather than sliding
+  // at one speed.
+  shove: { launch: 2.5 },
   spikes: { slamDamage: 15 },
   barrel: {
     fuse: 0.9,
