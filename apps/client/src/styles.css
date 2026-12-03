@@ -1710,6 +1710,34 @@ a,
   display: flex;
   gap: 12px;
 }
+/* The language switch (LangPicker.tsx): one pill, a segment a language; the one in force is lit like a pressed key. */
+.lang-pick {
+  gap: 4px;
+  padding: 0 6px 0 14px;
+  cursor: default;
+}
+.lang-pick:hover {
+  filter: none;
+}
+.lang-pick button {
+  min-width: 38px;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 15px;
+  background: transparent;
+  color: var(--mut);
+  font: 600 13px "Russo One", Rubik, sans-serif;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.lang-pick button:hover {
+  color: var(--ink);
+}
+.lang-pick button[aria-pressed="true"] {
+  background: var(--gold);
+  color: var(--outline);
+}
 .pill svg {
   width: 18px;
   height: 18px;

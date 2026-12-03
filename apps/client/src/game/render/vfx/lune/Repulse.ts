@@ -7,7 +7,7 @@ import { kitAbility, type Projectile, type SimEvent } from "@smash/sim";
 import type { AbilitySlot } from "@smash/content";
 import { TAU, rand } from "../../gfx.ts";
 import type { FxCtx } from "../kits.ts";
-import { GLOW, GLOWS, LAMP, P1, PG, SILVER, WHITE, aim, beam, drop, dust, flare, mats, ringWall, set, setRing, shell, stain, wave, easeOut3, type Fm, type Strip } from "./parts.ts";
+import { GLOW, GLOWS, P1, PG, SILVER, WHITE, aim, beam, drop, dust, flare, mats, ringWall, set, setRing, shell, stain, wave, easeOut3, type Fm, type Strip } from "./parts.ts";
 import { codeOf, kitHas, unitOf, type Kit, type Part } from "./own.ts";
 
 const CODE = "lune_repulse";
@@ -46,7 +46,6 @@ export class Repulse implements Part {
     else if (e.t === "deflect" && kitHas(unitOf(c.state, e.unit), SLOT, CODE)) {
       const kit = this.kit;
       flare(kit, e.x, 1.15, e.z, 1.6, 0.16);
-      kit.flash(e.x, 1.15, e.z, LAMP, 20, 0.25);
       kit.particles.emit(e.x, 1.15, e.z, { n: 16, spd: 4, up: 0.4, col: WHITE, col2: PG, life: 0.32, size: 0.2, drag: 2 });
       for (const d of this.domes.values()) if (d.owner === e.unit) d.pulse = DOME.pulseDur;
       let g = this.glints.get(e.id);
@@ -68,7 +67,6 @@ export class Repulse implements Part {
       const s = k * WALL.life;
       setRing(w, 0.6 + (radius - 0.5) * easeOut3(s / WALL.out), Math.max(0, 1 - s / WALL.life) ** 0.7, WALL.w, WALL.gain, time + s);
     }, [w.geometry]);
-    kit.flash(x, 1.2, z, GLOW.main, 35, 0.3);
     flare(kit, x, 1.0, z, 2.0, 0.15, GLOW.main);
     wave(kit, x, z, 0.4, radius + 0.2, 0.3, 0.3, 0.6, GLOWS);
     wave(kit, x, z, 0.3, radius * 0.73, 0.4, 0.2, 0.35);

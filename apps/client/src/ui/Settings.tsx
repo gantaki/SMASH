@@ -3,8 +3,10 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { SETTINGS, settings, type SettingRow } from "../settings/settings.ts";
+import { t, tKey } from "../i18n/t.ts";
 
 const SECTIONS = [...new Set(SETTINGS.map((r) => r.section))];
+const SECTION_NAMES: Record<SettingRow["section"], string> = { Graphics: tKey("Graphics"), Audio: tKey("Audio") };
 
 function Toggle({ row }: { row: SettingRow }) {
   const on = useSyncExternalStore(settings.subscribe, () => settings.get()[row.key]);
@@ -12,14 +14,14 @@ function Toggle({ row }: { row: SettingRow }) {
   return (
     <li>
       <div>
-        <b>{row.label}</b>
+        <b>{t(row.label)}</b>
         <p>
-          {row.hint}
-          {held && row.query && <em> Set by this page's address (?{row.query}) for this visit.</em>}
+          {t(row.hint)}
+          {held && row.query && <em> {t("Set by this page's address (?{{query}}) for this visit.", { query: row.query })}</em>}
         </p>
       </div>
-      <button className="pill" role="switch" aria-checked={on} aria-label={row.label} onClick={() => settings.set(row.key, !on)}>
-        {on ? "On" : "Off"}
+      <button className="pill" role="switch" aria-checked={on} aria-label={t(row.label)} onClick={() => settings.set(row.key, !on)}>
+        {on ? t("On") : t("Off")}
       </button>
     </li>
   );
@@ -51,14 +53,14 @@ export function SettingsPanel({ onClose }: { onClose(): void }) {
     <div className="screen" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="panel how settings" role="dialog" aria-modal="true" aria-labelledby="settings-title">
         <div className="how-head">
-          <h2 id="settings-title">Settings</h2>
+          <h2 id="settings-title">{t("Settings")}</h2>
           <button ref={close} className="pill" onClick={onClose}>
-            Close
+            {t("Close")}
           </button>
         </div>
         {SECTIONS.map((section) => (
           <section key={section}>
-            <h3>{section}</h3>
+            <h3>{t(SECTION_NAMES[section])}</h3>
             <ul className="settings-rows">
               {SETTINGS.filter((r) => r.section === section).map((row) => (
                 <Toggle key={row.key} row={row} />
@@ -66,7 +68,7 @@ export function SettingsPanel({ onClose }: { onClose(): void }) {
             </ul>
           </section>
         ))}
-        <p className="settings-note">Kept in this browser. They change only how the game looks and sounds on this machine, never the fight.</p>
+        <p className="settings-note">{t("Kept in this browser. They change only how the game looks and sounds on this machine, never the fight.")}</p>
       </div>
     </div>
   );
@@ -80,7 +82,7 @@ export function SettingsButton({ className = "pill", onClick }: { className?: st
         <circle cx="12" cy="12" r="3.2" />
         <path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1" />
       </svg>
-      Settings
+      {t("Settings")}
     </button>
   );
 }

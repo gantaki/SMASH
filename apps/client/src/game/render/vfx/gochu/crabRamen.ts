@@ -54,7 +54,6 @@ export class CrabRamen {
   cast(x: number, z: number, dx: number, dz: number, k: number, p: Pal, dt: number): void {
     const hx = x + dx * 0.4;
     const hz = z + dz * 0.4;
-    this.kit.glow(hx, 1.5, hz, p.mid, 10 * k);
     for (let i = per(dt, 1); i-- > 0; ) this.kit.particles.emit(hx, 1.5, hz, { spd: 0.5, vy: 5, col: rgbOf(p.core), col2: rgbOf(p.yel), life: 0.35, size: 0.24, jit: 0.3 });
   }
 
@@ -96,7 +95,6 @@ export class CrabRamen {
     f.broth.material.uniforms.uTime!.value = kit.time;
     for (let i = per(dt, 0.7); i-- > 0; ) steam(kit, at.x + rand(-0.5, 0.5), at.y + 1.2, at.z + rand(-0.5, 0.5), 0.5, 1.6, { life: 0.7, op: 0.38, v: new THREE.Vector3(0, 2.5, 0) });
     for (let i = per(dt, 1); i-- > 0; ) kit.particles.emit(at.x + rand(-0.6, 0.6), at.y + 0.9, at.z + rand(-0.6, 0.6), { spd: 0.5, vy: 2, col: rgbOf(broth.core), col2: rgbOf(broth.edge), life: 0.5, size: 0.2, grav: 4 });
-    kit.glow(at.x, at.y + 1, at.z, p.mid, 8);
     f.shadow.scale.setScalar(SHADOW.r0 + (SHADOW.r1 - SHADOW.r0) * k);
     f.shadow.material.uniforms.uA!.value = 0.15 + 0.4 * k * k;
     setRing(f.outer, r, RINGS.outer, 0.2 + 0.45 * k);
@@ -114,7 +112,6 @@ export class CrabRamen {
       f.pot.rotation.set(0, 1.5, 0);
       this.sinking.push({ pot: f.pot, broth: f.broth, t: 0 });
     }
-    kit.flash(x, 1.2, z, p.mid, 140, 0.5);
     flare(kit, x, 1.0, z, 5, 0.22, p.core);
     wave(kit, x, z, 0.6, r + 0.4, 0.45, p, 0.35, 1.0);
     wave(kit, x, z, 0.3, r * 0.7, 0.3, p, 0.25, 0.8);

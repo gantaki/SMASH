@@ -133,7 +133,6 @@ export class Collapse implements Part {
       set(column, "uA", 0.6 * (1 - k));
       set(column, "uTime", time + k * BOOM.column);
     });
-    kit.flash(x, 2, z, GLOW.main, 70, 0.45);
     flare(kit, x, 1.2, z, 3.6, 0.22, GLOW.main);
     flare(kit, x, 1.0, z, 1.6, 0.2, LUNE.hot);
     wave(kit, x, z, 0.6, r * 1.31, 0.4, 0.4, 0.6, GLOWS);

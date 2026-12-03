@@ -1,7 +1,7 @@
 # ADR 0020: Death slow motion paces the ticks
 
 Status: accepted. Touches [ADR 0003](0003-webrtc-p2p-prototype.md) (host-authoritative P2P, guest prediction).
-Decision 4 and the numbers changed in December 2026 by [ADR 0037](0037-battlerite-cast-rhythm.md): the kill cam is
+Decision 4 and the numbers changed in December 2026 by [ADR 0038](0038-battlerite-cast-rhythm.md): the kill cam is
 gone, the round's last death has a slow motion of its own, and the numbers are Battlerite's (8% for 1 s; 2% for 1.8 s).
 
 ## Context

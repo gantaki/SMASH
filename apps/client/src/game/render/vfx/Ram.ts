@@ -89,7 +89,6 @@ export class Ram {
     if (dt > 0) {
       for (let i = 0; i < (ex ? 2 : 1); i++) dust(kit, x - h.dx * 0.7 + rand(-0.6, 0.6), 0.3, z - h.dz * 0.7 + rand(-0.6, 0.6), new THREE.Vector3(rand(-1.2, 1.2) - h.dx * 1.5, rand(0.5, 1.1), rand(-1.2, 1.2) - h.dz * 1.5), 0.8, 0.5, ex ? 1.8 : 1.4, 0.32);
       for (const s of [-1, 1]) kit.particles.emit(x - h.dz * s * 0.8, 0.25, z + h.dx * s * 0.8, { spd: 3, dx: -h.dz * s, dz: h.dx * s, cone: 0.4, up: 0.3, col: col[0], col2: col[1], life: 0.3, size: 0.18, drag: 3 });
-      kit.glow(x, 1, z, hex, 30);
     }
     if (h.plates) {
       for (let i = 0; i < RAM.n; i++) {
@@ -117,7 +116,6 @@ export class Ram {
   /** The charge caught someone at (x, z). */
   hit(x: number, z: number, col: [RGB, RGB], hex: THREE.ColorRepresentation): void {
     motes(this.kit, x, 1.1, z, 16, col, { spd: 5, up: 0.5, life: 0.3 });
-    this.kit.flash(x, 2.2, z, hex, 40, 0.2);
   }
 
   /** The charges still going (by unit id); the others end: the bow wave fades, the scrape lingers, the ram flies apart. */

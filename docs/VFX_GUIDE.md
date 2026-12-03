@@ -37,6 +37,11 @@ When in doubt, Spine: it is approved in the owner's editor and costs nothing per
 
 - **Light, not ink.** Soft gradients, additive glow, a white-hot core in the champion's colours. No toon shading, no
   cel bands, no ink outlines: those belong to the characters and the world, and on effects they shout.
+- **No lights.** An effect never adds or flashes a `THREE.PointLight` (or a spot light), not even for a frame: on the
+  toon floor and models (`MeshToonMaterial`'s bands) a point light is a hard-edged white disc, and every shot and hit
+  that flashed one left a white circle under it. Glow is drawn: an additive sprite or flare, a floor shader with its
+  dark pass. Only the arena's own steady lights (braziers, lanterns, the orb) are lights; `tests/architecture.test.ts`
+  fails on any other.
 - **Nothing flickers or shimmers.** No brightness that jumps from frame to frame, no bands that run across a ring or
   a crack, no grain. Motion is flames rising, a ring growing, heat breathing as a whole.
 - **The champion's palette** (§1, "The palette comes first"). Team cyan and red belong to telegraphs only.
@@ -277,6 +282,9 @@ trails and were removed everywhere else. Draw fire as light: a core flash, a rin
 - `toon-puff` dust: a dark clump that hung in the middle of a hit. Use `fog`, or no dust.
 - A comic star with blunt points read as a sheriff's badge. A hit is a core, rays and a ring.
 - A ring and a flash on the same frame at full alpha: one white disc. Start the ring's alpha low.
+- A point light flashed at a shot or a hit (`Fx.light`, the kit's lamp `kit.flash` / `kit.glow`): on the toon floor a
+  hard white disc at every attack of nearly every champion. Removed everywhere in December 2026, with the lamp in the
+  preview (`tools/vfx-preview`); no effect may bring one back (§0).
 - Additive gold on the arena's light floor burns to white. Keep the dark partner under a slash; check in the game.
 
 ## 5. Handing over for approval
@@ -387,7 +395,7 @@ attacker, so the body does not hide it), 0.08 m for something that belongs to th
 | One module per effect, a class built on the shared `Kit` | `apps/client/src/game/render/vfx/<Effect>.ts` |
 | Earth parts (Cairn's): `split` and `crackLine` (cracks from a point or along a line), `earthRing`, `runeRing`, `furrowMesh`, `trackMesh`, `plowMesh`, his stone (`stoneTextures`, `stoneMaterial`, `stoneBox`), `heave` and `fling` (stone pieces, one InstancedMesh a set), `chips`, `dust`; every floor layer with its dark pass (`under`) | `render/vfx/earth.ts` |
 | Parts drawn as light: `fireBall` (ray-marched ball of fire with a tail), `ribbon` + `aimRibbon` + `helixRibbon` (a ribbon of flame, straight or wound), `ringWave` (a ring on the floor), `cracks` and `scorch` (cracks of fire and char), `smokeTexture` (soft smoke for `Kit.puff`), `lavaRockMaterial`, `flareAt`, and `marched` + `marchMain` + `FIRE_HEAD` for a volume of your own | `render/vfx/light.ts` |
-| Noise, the one lamp (`glow`, `flash`), fades, puffs, debris | `render/vfx/kit.ts` |
+| Noise, fades, puffs, debris | `render/vfx/kit.ts` |
 | The id an ability names through `vfx.code`, with its event | `render/vfx/codeEffects.ts` (`CODE_VFX`) |
 | The instance, and the hook on its event | a field on `Fx` (`Fx.ts`); the event's case in `GameView.ts` |
 
@@ -405,8 +413,8 @@ Build from `light.ts` first. A part of your own goes there too once a second eff
 - **Fog of war** (GAME_DESIGN §2.5): what is drawn on a unit is hidden with it. `Fx.hidden` holds the units the fog
   hides this frame (a shell skips them, without its burst); an effect at a point checks `pointVisibleTo` (Blink's ends).
   Dangers (projectiles, telegraphs, damaging blasts) are never hidden.
-- **Light** only through `kit.glow` (a steady light for this frame) and `kit.flash` (one that falls off), or `fx.light`
-  in `GameView`. Never add a light: a new light recompiles every material in the scene.
+- **No light** (§0): a glow is a sprite (`flare`), a floor shader or particles, never a `THREE.PointLight`. There is
+  no lamp in the kit or in `Fx` any more; a new light would also recompile every material in the scene.
 - **Colours** from the champion: `Fx.paletteOf` / `GameView.palette` give its two particle colours; `firePalette(col)`
   adds white-hot and yellow. No colour typed into an effect that a champion's palette should give.
 - **Numbers** that shape the picture are named constants at the top of the module, each with a comment. They are
@@ -432,7 +440,7 @@ view without editing `Fx.ts` or `GameView.ts`:
 
 | Method | Called | For |
 |---|---|---|
-| `claims(e, c)` | every sim event, before the view draws it | true for an event the module draws: the view leaves out its plain particles, rings and flashes (`Fx.wave`, `disc`, `cone`, `boom`, `light`, `scorch`); sound, shake, floating text and Spine stay |
+| `claims(e, c)` | every sim event, before the view draws it | true for an event the module draws: the view leaves out its plain particles, rings and flashes (`Fx.wave`, `disc`, `cone`, `boom`, `scorch`); sound, shake, floating text and Spine stay |
 | `event(e, c)` | every sim event | the one-shots: a swing, a hit, a blast |
 | `frame(c, dt)` | every frame | what lasts: a channel's area, a status on a unit, a companion's light, a held zone |
 | `projectile(p, x, z, dx, dz, c, dt)` | every projectile in flight | its trail (true: no plain sparks); with `flight` in its code's hooks, its head too (no core) |

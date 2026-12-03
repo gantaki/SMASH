@@ -33,6 +33,5 @@ export class Maul {
     dustRing(kit, x, z, r * 0.7, 10, { speed: 3, life: 0.8, size: [0.6, 1.5], opacity: 0.36 });
     chips(kit, x, 0.2, z, 9, chipMaterial(), { r: r * 0.38, speed: [1.5, 3.5], up: [4, 7], size: [0.06, 0.13], life: [0.6, 0.9] });
     motes(kit, x, 0.25, z, 16, col, { spd: 5, up: 0.25, life: 0.35, jit: r * 0.5 });
-    kit.flash(x, 2.2, z, hex, 30, 0.25);
   }
 }

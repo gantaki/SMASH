@@ -248,10 +248,6 @@ export class Fx {
   private readonly folds = new Map<number, AreaView>();
   /** A catch held overhead (a grab): the path it will be thrown along. */
   private readonly heaves = new Map<number, StripView>();
-  private readonly flash = new THREE.PointLight(0xffa050, 0, 22, 1.6);
-  private flashT = 0;
-  private flashDur = 1;
-  private flashPeak = 0;
 
   constructor(
     private readonly particles: Particles,
@@ -281,7 +277,7 @@ export class Fx {
     this.boulder = new Boulder(this.kit);
     this.kits = CHAMPION_FX.map((f) => f(this.kit));
     this.ctx = this.makeCtx(null, 0, (e) => e);
-    this.group.add(this.flash, this.kit.group);
+    this.group.add(this.kit.group);
   }
 
   private makeCtx(state: MatchState | null, time: number, pos: (e: { id: number; x: number; z: number }) => { x: number; z: number }): FxCtx {
@@ -404,16 +400,7 @@ export class Fx {
     this.transient(edge, 0.34, range, range, false);
   }
 
-  light(x: number, y: number, z: number, color: THREE.ColorRepresentation, intensity: number, dur = 0.35): void {
-    if (intensity * dur < this.flash.intensity * (this.flashDur - this.flashT)) return;
-    this.flash.color.set(color);
-    this.flash.position.set(x, y, z);
-    this.flashPeak = intensity;
-    this.flashT = 0;
-    this.flashDur = dur;
-  }
-
-  /** Explosion: debris, hot core, shockwave, area flash, light. */
+  /** Explosion: debris, hot core, shockwave, area flash. */
   boom(x: number, z: number, r: number, col: readonly [RGB, RGB], ring: THREE.ColorRepresentation = 0xffa050): void {
     const p = this.particles;
     p.emit(x, 0.6, z, { n: Math.round(22 + r * 18), spd: 3 + r * 2.4, up: 0.9, vy: 1, col: col[0], col2: col[1], life: 0.6, size: 0.5 + r * 0.1, drag: 2.5, grav: 5, jit: r * 0.6 });
@@ -423,7 +410,6 @@ export class Fx {
       this.disc(x, z, r, ring, 0.35, 0.55);
       this.scorch(x, z, r * 0.9);
     }
-    this.light(x, 1.5, z, ring, 60 + r * 90, 0.4);
   }
 
   // ---------- views synced to sim state ----------
@@ -962,8 +948,6 @@ export class Fx {
     this.ramen.update();
     this.lastState = state;
     this.ctx = this.makeCtx(state, time, pos);
-    this.flashT += dt;
-    this.flash.intensity = this.flashT < this.flashDur ? this.flashPeak * (1 - this.flashT / this.flashDur) ** 2 : 0;
 
     // Projectiles.
     const seen = new Set<number>();

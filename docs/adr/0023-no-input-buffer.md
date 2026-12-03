@@ -1,6 +1,6 @@
 # ADR 0023: No input buffer; a refused press is shown
 
-Status: accepted and built on 1 December 2026; decision 5 added on 2 December 2026. Decision 5's grace raised to 0.1 s and decision 6 added in December 2026 ([ADR 0037](0037-battlerite-cast-rhythm.md)). Replaces the 0.25 s input buffer (`rules.inputBuffer`, `Tuning.inputBuffer`).
+Status: accepted and built on 1 December 2026; decision 5 added on 2 December 2026. Decision 5's grace raised to 0.1 s and decision 6 added in December 2026 ([ADR 0038](0038-battlerite-cast-rhythm.md)). Replaces the 0.25 s input buffer (`rules.inputBuffer`, `Tuning.inputBuffer`).
 
 ## Context
 
@@ -31,9 +31,9 @@ answers a refused press at once: a sound, and the button's icon over the champio
    predicted wind-up vanished. More cooldown than the grace left: refused at once, as decision 1 says. Other refusals
    (a short bar, a stun, an empty drum) have no grace.
 
-   Since [ADR 0037](0037-battlerite-cast-rhythm.md): 0.1 s, Battlerite's `QueueMinCooldown`.
+   Since [ADR 0038](0038-battlerite-cast-rhythm.md): 0.1 s, Battlerite's `QueueMinCooldown`.
 
-6. **A press is for the ability its button had when it was made** (ADR 0037). A press kept during the champion's own
+6. **A press is for the ability its button had when it was made** (ADR 0038). A press kept during the champion's own
    action is dropped if, by the time it can fire, the button plays something else (a full mouth's Spit Out in place of
    the basic attack).
 

@@ -39,8 +39,6 @@ export const P1: RGB = rgb(LUNE.deep);
 export const SILVER: RGB = [0.86, 0.88, 0.97];
 /** The ability glow as a particle colour. */
 export const PG: RGB = rgb(GLOW.main);
-/** The lamp's colour for her glows and flashes. */
-export const LAMP = LUNE.main;
 /** Her mist (Collapse): a pale lilac, normal blend. */
 export const MIST = 0xd9d0ff;
 

@@ -1,5 +1,5 @@
 // Shared kit for the effects drawn in code (GAME_DESIGN §6): noise and cel shader chunks, a few canvas textures,
-// and a small runtime for things that play out and go (fades, inked smoke puffs, bouncing debris) plus one lamp.
+// and a small runtime for things that play out and go (fades, inked smoke puffs, bouncing debris).
 // Purely cosmetic, so Math.random is fine here.
 
 import * as THREE from "three";
@@ -320,36 +320,12 @@ export interface PuffOpts {
 
 export class Kit {
   readonly group = new THREE.Group();
-  /** Always in the scene, so an effect never changes the light count (and recompiles every material) mid-fight. */
-  private readonly lamp = new THREE.PointLight(0xff8a3a, 0, 26, 1.5);
-  private flashT = 1;
-  private flashDur = 1;
-  private flashPeak = 0;
   private readonly fades: Fade[] = [];
   private readonly puffs: Puff[] = [];
   private readonly chunks: Chunk[] = [];
   time = 0;
 
-  constructor(readonly particles: Particles) {
-    this.group.add(this.lamp);
-  }
-
-  /** A flash of light that falls off over `dur`. */
-  flash(x: number, y: number, z: number, c: THREE.ColorRepresentation, intensity: number, dur: number): void {
-    this.lamp.position.set(x, y, z);
-    this.lamp.color.set(c);
-    this.flashT = 0;
-    this.flashDur = dur;
-    this.flashPeak = intensity;
-  }
-
-  /** A steady light for this frame (call every frame while it should shine); a flash wins while it lasts. */
-  glow(x: number, y: number, z: number, c: THREE.ColorRepresentation, intensity: number): void {
-    if (intensity <= this.lamp.intensity) return;
-    this.lamp.position.set(x, y, z);
-    this.lamp.color.set(c);
-    this.lamp.intensity = intensity;
-  }
+  constructor(readonly particles: Particles) {}
 
   /**
    * Adds `obj` and calls `step(k)` with k from 0 to 1 over `dur`; then removes it and disposes `mats` and `geos` (made
@@ -406,8 +382,6 @@ export class Kit {
 
   update(dt: number, time: number): void {
     this.time = time;
-    this.flashT += dt;
-    this.lamp.intensity = this.flashT < this.flashDur ? this.flashPeak * (1 - this.flashT / this.flashDur) ** 2 : 0;
 
     for (let i = this.fades.length - 1; i >= 0; i--) {
       const f = this.fades[i]!;
@@ -475,6 +449,5 @@ export class Kit {
       p.sprite.material.dispose();
     }
     this.fades.length = this.chunks.length = this.puffs.length = 0;
-    this.flashT = this.flashDur;
   }
 }

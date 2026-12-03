@@ -22,8 +22,6 @@ const CAST = { w: 0.9, h: 0.45, up: 0.35 };
  */
 const WINGS = { w: 4.2, y: 2.2, open: 0.12, hold: 0.5, melt: 0.35 };
 const EYES = { w: 0.8, y: 2.35, after: 0.25 };
-/** The lamp on the clot, the hit's flash. */
-const LAMP = { fly: 8, hit: 14 };
 
 interface Flight {
   glow: THREE.Sprite;
@@ -67,7 +65,6 @@ export class Eyespots {
     c.s.position.set(hx, hy + CAST.up, hz);
     c.s.scale.set(Math.max(0.01, CAST.w * o), Math.max(0.01, CAST.h * o), 1);
     c.s.material.opacity = 0.75;
-    this.kit.glow(hx, hy, hz, p.hex, 8 * k);
   }
 
   release(hx: number, hy: number, hz: number, p: Pal): void {
@@ -93,7 +90,6 @@ export class Eyespots {
     f.glow.position.set(x, SHOT_Y, z);
     f.core?.position.set(x, SHOT_Y, z);
     aimStrip(f.ribbon, x, SHOT_Y, z, dx, dz, Math.min(f.dist, RIBBON.length), f.dist, time);
-    this.kit.glow(x, SHOT_Y, z, p.hex, LAMP.fly);
     if (dt <= 0) return;
     for (let i = count(TRAIL.motes, dt); i > 0; i--) motes(this.kit, p, x, SHOT_Y, z, { spd: 0.4, life: 0.6, size: 0.15, jit: 0.25 });
     f.puff += dt;
@@ -105,7 +101,6 @@ export class Eyespots {
 
   /** It hit a foe at (x, z). */
   hit(x: number, z: number, p: Pal, d: Dust): void {
-    this.kit.flash(x, 1.5, z, p.hex, LAMP.hit, 0.4);
     this.pools.glow.flare(x, 1.3, z + 0.3, 2, 0.16, p.hot);
     motes(this.kit, p, x, 1.4, z + 0.2, { n: 18, spd: 3.5, up: 0.5, life: 0.5, size: 0.16, drag: 3 });
     this.pools.ash.puff(x, 1.4, z + 0.3, 0, 0.4, 0.3, 0.7, 0.6, 1.5, 0.25, d.dust);

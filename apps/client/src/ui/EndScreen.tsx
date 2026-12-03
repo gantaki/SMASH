@@ -3,14 +3,16 @@ import { getChampion, playableChampions, score as scoreRules, type BotDifficulty
 import type { SummaryRow } from "@smash/sim";
 import type { MatchSummary } from "../game/Game.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
+import { championRole } from "../i18n/content.ts";
+import { fixed, t, tKey } from "../i18n/t.ts";
 import { LOGO, PORTRAITS, TILES } from "./art.ts";
 import { CHAMPION_EMBLEMS } from "./icons.ts";
 import type { PlayMode } from "./Menu.tsx";
 
 const DIFFICULTY_NAMES: Record<BotDifficulty, string> = {
-  easy: "easy",
-  normal: "normal",
-  hard: "hard",
+  easy: tKey("easy"),
+  normal: tKey("normal"),
+  hard: tKey("hard"),
 };
 
 export interface EndScreenProps {
@@ -63,15 +65,14 @@ export function EndScreen({
   const played = summary.rows.find((r) => r.slot === summary.viewerSlot)?.champion ?? champion;
   const portrait = PORTRAITS[played];
 
-  // The other player: a team-mate in co-op, the opponent in a duel.
-  const peer = onlineCoop ? "team-mate" : "opponent";
+  const level = t(DIFFICULTY_NAMES[difficulty]);
   const modeLabel = onlineRole
     ? onlineCoop
-      ? "online 2v2 vs bots (P2P)"
-      : "online 1v1 (P2P)"
+      ? t("online 2v2 vs bots (P2P)")
+      : t("online 1v1 (P2P)")
     : mode === "duel2"
-      ? `2v2 · bot (${DIFFICULTY_NAMES[difficulty]})`
-      : `bot (${DIFFICULTY_NAMES[difficulty]})`;
+      ? t("2v2 · bot ({{level}})", { level })
+      : t("bot ({{level}})", { level });
 
   return (
     <div className="screen end-screen" style={{ "--c": getChampion(played).color } as React.CSSProperties}>
@@ -79,8 +80,8 @@ export function EndScreen({
       {portrait && <img className="end-portrait" src={portrait} alt="" draggable={false} />}
 
       <div className="end-body">
-        <h1 className={won ? "end-title won" : "end-title lost"}>{won ? "Victory" : "Defeat"}</h1>
-        <div className="end-score" aria-label={`Score ${score[0]} to ${score[1]}`}>
+        <h1 className={won ? "end-title won" : "end-title lost"}>{won ? t("Victory") : t("Defeat")}</h1>
+        <div className="end-score" aria-label={t("Score {{us}} to {{them}}", { us: score[0], them: score[1] })}>
           <b className="us">{score[0]}</b>
           <span>:</span>
           <b className="them">{score[1]}</b>
@@ -95,17 +96,17 @@ export function EndScreen({
         />
         <p className="sub end-sub">{modeLabel}</p>
 
-        {onlineRole && online.status !== "connected" && <p className="keys warn">The {peer} left the room.</p>}
+        {onlineRole && online.status !== "connected" && <p className="keys warn">{onlineCoop ? t("The team-mate left the room.") : t("The opponent left the room.")}</p>}
 
         {picking && canPick ? (
           <div className="end-pick">
             <div className="end-pick-head">
-              <span>Champion for the rematch</span>
+              <span>{t("Champion for the rematch")}</span>
               <b>
-                {picked.name} · {picked.role}
+                {picked.name} · {championRole(picked)}
               </b>
             </div>
-            <div className="champs end-champs" role="group" aria-label="Champion for the rematch">
+            <div className="champs end-champs" role="group" aria-label={t("Champion for the rematch")}>
               {playableChampions.map((ch) => {
                 const tile = TILES[ch.id];
                 return (
@@ -148,14 +149,14 @@ export function EndScreen({
               <span>
                 {online.me.name} · {picked.name}
               </span>
-              <i className={online.rematchState.mine ? "ready" : ""}>{online.rematchState.mine ? "ready for a rematch" : "picking"}</i>
+              <i className={online.rematchState.mine ? "ready" : ""}>{online.rematchState.mine ? t("ready for a rematch") : t("picking")}</i>
             </li>
             {online.opponent && (
               <li className={onlineCoop ? "ally" : "enemy"}>
                 <span>
                   {online.opponent.name} · {getChampion(online.opponent.champion).name}
                 </span>
-                <i className={online.rematchState.theirs ? "ready" : ""}>{online.rematchState.theirs ? "ready for a rematch" : "picking"}</i>
+                <i className={online.rematchState.theirs ? "ready" : ""}>{online.rematchState.theirs ? t("ready for a rematch") : t("picking")}</i>
               </li>
             )}
           </ul>
@@ -163,31 +164,33 @@ export function EndScreen({
 
         <div className="end-actions">
           <button className="ghost" onClick={onMenu}>
-            Menu
+            {t("Menu")}
           </button>
           {canPick && (
             <button className="ghost" aria-pressed={picking} onClick={() => setPicking((v) => !v)}>
-              {picking ? "Back to score" : `Change champion`}
+              {picking ? t("Back to score") : t("Change champion")}
             </button>
           )}
           {onlineRole ? (
             onlineConnected && (
               <button className="go" aria-pressed={online.rematchState.mine} onClick={onToggleOnlineRematch}>
                 {online.rematchState.mine
-                  ? "Cancel"
+                  ? t("Cancel")
                   : online.rematchState.theirs
-                    ? `${onlineCoop ? "Team-mate" : "Opponent"} is waiting: Rematch!`
-                    : "Rematch"}
+                    ? onlineCoop
+                      ? t("Team-mate is waiting: Rematch!")
+                      : t("Opponent is waiting: Rematch!")
+                    : t("Rematch")}
               </button>
             )
           ) : (
             <button className="go" onClick={onRematch}>
-              Rematch
+              {t("Rematch")}
             </button>
           )}
         </div>
 
-        {onlineConnected && online.rematchState.mine && <p className="play-note end-note">Waiting for the {peer} to confirm…</p>}
+        {onlineConnected && online.rematchState.mine && <p className="play-note end-note">{onlineCoop ? t("Waiting for the team-mate to confirm…") : t("Waiting for the opponent to confirm…")}</p>}
       </div>
     </div>
   );
@@ -200,9 +203,9 @@ export function EndScreen({
 function RoundStrip({ summary, selected, onSelect }: { summary: MatchSummary; selected: number | null; onSelect(round: number | null): void }) {
   if (!summary.rounds.length) return null;
   return (
-    <div className="end-rounds" role="group" aria-label="Score of the match or of one round">
+    <div className="end-rounds" role="group" aria-label={t("Score of the match or of one round")}>
       <button className="match" aria-pressed={selected === null} onClick={() => onSelect(null)}>
-        Match
+        {t("Match")}
       </button>
       {summary.rounds.map((w, i) => {
         const result = w === -1 ? "draw" : w === summary.viewerTeam ? "won" : "lost";
@@ -210,7 +213,7 @@ function RoundStrip({ summary, selected, onSelect }: { summary: MatchSummary; se
         const has = !!summary.roundRows[i]?.length;
         return (
           <button key={i} className={result} aria-pressed={selected === i} disabled={!has} onClick={() => onSelect(i)}>
-            R{i + 1} {result}
+            {t(ROUND_CHIPS[result], { n: i + 1 })}
           </button>
         );
       })}
@@ -218,14 +221,18 @@ function RoundStrip({ summary, selected, onSelect }: { summary: MatchSummary; se
   );
 }
 
+/** A round's chip: its number and how it went for the viewer. */
+const ROUND_CHIPS = { won: tKey("R{{n}} won"), lost: tKey("R{{n}} lost"), draw: tKey("R{{n}} draw") } as const;
+
 const per = (n: number, what: string) => (n === 1 ? what : `${n} × ${what}`);
-/** The score's formula, from the weights in content. */
-const SCORE_FORMULA = [
-  per(scoreRules.perDamage, "damage"),
-  per(scoreRules.perProtection, "protection"),
-  `${scoreRules.perControlSecond} a second of control`,
-  `${scoreRules.perKill} a kill`,
-].join(" + ");
+/** The score's formula, from the weights in content, in the language in force. */
+const scoreFormula = (): string =>
+  [
+    per(scoreRules.perDamage, t("damage")),
+    per(scoreRules.perProtection, t("protection")),
+    t("{{n}} a second of control", { n: scoreRules.perControlSecond }),
+    t("{{n}} a kill", { n: scoreRules.perKill }),
+  ].join(" + ");
 
 const CROWN = (
   <svg viewBox="0 0 24 16" aria-hidden="true">
@@ -242,16 +249,16 @@ function ScoreTable({ rows, viewerSlot, viewerTeam }: { rows: readonly SummaryRo
       <table className="score-table">
         <thead>
           <tr>
-            <th>Player</th>
-            <th title="Kills / deaths">K/D</th>
-            <th title="Damage dealt to enemy champions">Damage</th>
-            <th title="Healing on yourself and allies, plus damage your shields, guards and stances took off a hit">Protection</th>
-            <th title="Seconds of control on enemies; a slow counts for less than a stun">Control</th>
-            <th title={SCORE_FORMULA}>Score</th>
+            <th>{t("Player")}</th>
+            <th title={t("Kills / deaths")}>{t("K/D")}</th>
+            <th title={t("Damage dealt to enemy champions")}>{t("Damage")}</th>
+            <th title={t("Healing on yourself and allies, plus damage your shields, guards and stances took off a hit")}>{t("Protection")}</th>
+            <th title={t("Seconds of control on enemies; a slow counts for less than a stun")}>{t("Control")}</th>
+            <th title={scoreFormula()}>{t("Score")}</th>
           </tr>
         </thead>
-        {teams.map((team, t) => (
-          <tbody key={t} className={t === 0 ? "ally" : "enemy"}>
+        {teams.map((team, side) => (
+          <tbody key={side} className={side === 0 ? "ally" : "enemy"}>
             {team.map((r) => {
               const ch = getChampion(r.champion);
               const tile = TILES[r.champion];
@@ -261,7 +268,7 @@ function ScoreTable({ rows, viewerSlot, viewerTeam }: { rows: readonly SummaryRo
                     <span className="score-who">
                       <span className="score-face">{tile ? <img src={tile} alt="" draggable={false} /> : null}</span>
                       {ch.name}
-                      {r.slot === viewerSlot && <i>you</i>}
+                      {r.slot === viewerSlot && <i>{t("you")}</i>}
                       {r.mvp && <b className="mvp">{CROWN}MVP</b>}
                     </span>
                   </td>
@@ -270,7 +277,7 @@ function ScoreTable({ rows, viewerSlot, viewerTeam }: { rows: readonly SummaryRo
                   </td>
                   <td>{Math.round(r.damage)}</td>
                   <td>{Math.round(r.protection)}</td>
-                  <td>{r.control.toFixed(1)} s</td>
+                  <td>{t("{{n}} s", { n: fixed(r.control, 1) })}</td>
                   <td className={r.mvp ? "score-total top" : "score-total"}>{r.score}</td>
                 </tr>
               );

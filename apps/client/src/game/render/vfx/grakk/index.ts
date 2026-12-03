@@ -182,7 +182,6 @@ export const grakkFx: ChampionFxFactory = (kit) => {
     cast(unit, x, z, dx, dz, a, k, c, dt) {
       if (c.hidden.has(unit)) return;
       if (is(a, "grakk_bash")) bash.windUp(x, z, dx, dz, k, a.color, c.palette(unit).col, dt);
-      else if (is(a, "grakk_axe")) axe.windUp(x, z, dx, dz, k, c.palette(unit).hex);
     },
 
     channel(unit, x, z, a, c, dt) {
@@ -262,7 +261,6 @@ export const grakkFx: ChampionFxFactory = (kit) => {
       cleave.chop(0, 0, 0, 1, 3.2, 0.44, false, col, hex);
       cleave.chop(0, 0, 0, 1, 3.2, 0.44, true, col, hex);
       cleave.empowered(0, 0, 0, col, hex, dt);
-      axe.windUp(0, 0, 0, 1, 0.5, hex);
       axe.fly(1, 0, 0, 2, 0, 1, col, hex, 0, dt);
       axe.hit(1, 0, 4, col, hex);
       axe.hook(0, 2, 0.22, col, hex);

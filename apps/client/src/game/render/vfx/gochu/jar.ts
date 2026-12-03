@@ -37,7 +37,6 @@ export class KimchiJar {
         kit.puff(x + Math.cos(a) * 0.4, 0.35, z + Math.sin(a) * 0.4, { v: new THREE.Vector3(Math.cos(a) * 2, 0.5, Math.sin(a) * 2), life: 0.8, s0: 0.6, s1: 1.5, tint: DUST, opacity: 0.3, map: smokeTexture() });
       }
     }
-    kit.glow(x, LID, z, p.mid, 8);
     for (let i = per(dt, 0.6); i-- > 0; ) kit.particles.emit(x + rand(-0.25, 0.25), LID, z + rand(-0.25, 0.25), { spd: 0.3, vy: 1.4, col: rgbOf(p.core), col2: rgbOf(p.edge), life: 0.4, size: 0.16 });
   }
 
@@ -48,14 +47,12 @@ export class KimchiJar {
     this.curling.add(id);
     for (let i = per(dt, 0.5); i-- > 0; ) kit.puff(x - dx * 0.4, 0.2, z - dz * 0.4, { v: new THREE.Vector3(rand(-0.5, 0.5) - dx, 0.4, rand(-0.5, 0.5) - dz), life: 0.7, s0: 0.4, s1: 1.0, tint: DUST, opacity: 0.25, map: smokeTexture() });
     for (let i = per(dt, 1); i-- > 0; ) kit.particles.emit(x, 0.9, z, { spd: 2, up: 0.5, vy: 2, col: rgbOf(p.yel), col2: rgbOf(p.edge), life: 0.45, size: 0.14, grav: 9 });
-    kit.glow(x, 0.8, z, p.mid, 6);
   }
 
   /** It ran over a foe at (x, z), rolling along (dx, dz). */
   hit(x: number, z: number, dx: number, dz: number, p: Pal): void {
     const kit = this.kit;
     flare(kit, x, 1.0, z, 2.4, 0.15, p.core);
-    kit.flash(x, 1, z, p.mid, 35, 0.3);
     chiliSparks(kit, x, 1.0, z, 20, dx, dz, p, 7, 1);
     wave(kit, x, z, 0.3, 1.4, 0.3, p, 0.2, 0.8);
   }
@@ -99,7 +96,6 @@ export class KimchiJar {
     fling(kit, clay, SHARD, m.clay);
     fling(kit, band, SHARD, m.band);
     flare(kit, x, 0.7, z, 1.8, 0.15, p.core);
-    kit.flash(x, 0.8, z, p.mid, 30, 0.3);
     kit.particles.emit(x, 0.6, z, { n: 34, spd: 5, up: 1, vy: 2, col: rgbOf(p.core), col2: rgbOf(p.edge), life: 0.55, size: 0.3, grav: 9, drag: 1 });
     kit.particles.emit(x, 0.5, z, { n: 20, spd: 4, up: 0.8, vy: 1.5, col: rgbOf(p.yel), col2: rgbOf(p.edge), life: 0.6, size: 0.18, grav: 9 });
     wave(kit, x, z, 0.3, 2.5, 0.35, p, 0.2, 0.45);

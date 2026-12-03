@@ -35,7 +35,6 @@ export class BrothSteam {
       });
     }
     wave(kit, x, z, 0.3, 2.2, 0.5, p, 0.22, 0.4);
-    kit.flash(x, 1, z, p.mid, 18, 0.4);
     kit.particles.emit(x, 0.6, z, { n: 14, spd: 2.5, vy: 1.4, col: rgbOf(p.core), col2: rgbOf(p.yel), life: 0.6, size: 0.22, drag: 2, jit: 0.8 });
     if (ex) kit.particles.emit(x, 1.0, z, { n: 40, spd: 3, up: 0.6, vy: 1.5, col: rgbOf(p.yel), col2: rgbOf(p.edge), life: 1.2, size: 0.14, drag: 2.5, grav: 1.5, jit: 1.2 });
   }

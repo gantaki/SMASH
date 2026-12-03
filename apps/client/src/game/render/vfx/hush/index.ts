@@ -295,7 +295,6 @@ class HushFx implements ChampionFx {
     else if (code === "hush_eyespots") this.eyespots.windUp(unit, h.x, h.y, h.z, k, l.p, l.wings(), this.frameNo);
     else if (code === "hush_wingbeat") this.wingbeat.windUp(x, z, dx, dz, k, l.p, l.d, dt);
     else if (code === "hush_flit") this.flit.windUp(x, z, k, l.p, dt);
-    else if (code === "hush_lullaby") this.kit.glow(h.x, 1.3, h.z, l.p.hex, 8 * k);
   }
 
   channel(unit: number, x: number, z: number, ability: Parameters<NonNullable<ChampionFx["channel"]>>[3], c: FxCtx, dt: number): void {

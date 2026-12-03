@@ -9,7 +9,7 @@ import type { CompanionUnit, SimEvent } from "@smash/sim";
 import { TAU, rand } from "../../gfx.ts";
 import { dust as earthDust } from "../earth.ts";
 import type { FxCtx } from "../kits.ts";
-import { LAMP, LUNE, SILVER, WHITE, P0, aim, drop, dust, flare, flowTrail, moonBall, pullDisc, set, sprite, under, wave, type Fm, type Strip } from "./parts.ts";
+import { LUNE, SILVER, WHITE, P0, aim, drop, dust, flare, flowTrail, moonBall, pullDisc, set, sprite, under, wave, type Fm, type Strip } from "./parts.ts";
 import { count, petHas, unitOf, type Kit, type Part } from "./own.ts";
 
 const CODE = "lune_moon";
@@ -78,7 +78,6 @@ export class Moon implements Part {
     const kit = this.kit;
     // Where it stops: a ring over the whole pull (an area that acts on enemies: not hidden).
     wave(kit, e.x, e.z, 0.4, e.radius, 0.45, 0.3, 0.5);
-    kit.flash(e.x, 1.6, e.z, LAMP, 30, 0.3);
     flare(kit, e.x, BODY.y, e.z, 2.0, 0.16);
   }
 

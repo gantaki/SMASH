@@ -178,7 +178,6 @@ export class Firewall {
         p.emit(x, rand(0.4, 1.2), z, { spd: 0.5, vy: rand(2.5, 4.5), col: [1, 0.85, 0.5], col2: col[1], life: 0.8, size: 0.22, jit: 0.5, drag: 0.5 });
       }
     }
-    this.kit.glow(w.x, 1.4, w.z, 0xff8a3a, 40 * pop * sink * (0.85 + 0.15 * Math.sin(time * 23) * Math.sin(time * 7.3)));
   }
 
   private make(w: FirewallLike, col: [RGB, RGB]): Wall {

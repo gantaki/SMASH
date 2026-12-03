@@ -1,4 +1,4 @@
-# ADR 0037: Battlerite's cast rhythm, and no kill cam
+# ADR 0038: Battlerite's cast rhythm, and no kill cam
 
 Status: accepted, December 2026. Changes [ADR 0020](0020-death-slow-motion.md) (decision 4 and its numbers) and
 [ADR 0023](0023-no-input-buffer.md) (decision 5's grace; decision 6 added). Ends the kill cam of

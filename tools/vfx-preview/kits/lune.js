@@ -146,7 +146,6 @@ K.kit("lune", {
       frame(t, dt, ev) {
         const cast = 0.2, iv = 0.08, sp = 26, h = K.hero, hand = K.hand(h, 1.25), f = K.foe.position;
         if (t < cast) {
-          K.glow(hand.x, hand.y, hand.z, 3 * t / cast);
           if (dt > 0) { const a = rand(0, TAU); K.P.emit(hand.x + Math.cos(a) * 0.5, hand.y + rand(-0.2, 0.3), hand.z + Math.sin(a) * 0.5, { spd: 0, pull: 60, px: hand.x, pz: hand.z, drag: 6, col: K.WHITE, col2: K.P0, life: 0.2, size: 0.14 }); }
         }
         const tgt = V(f.x, 1.15, f.z);
@@ -155,12 +154,11 @@ K.kit("lune", {
           const from = V(hand.x + off, hand.y, hand.z), L = from.distanceTo(tgt) - 0.95, dir = tgt.clone().sub(from).normalize();
           const d = (t - t0) * sp, fly = d >= 0 && d < L;
           s.b.visible = s.s.visible = fly;
-          if (ev(t0)) { K.flare(from.x, from.y, from.z - 0.25, 0.7, 0.1, K.pal.main); K.glow(from.x, from.y, from.z, 4); }
+          if (ev(t0)) { K.flare(from.x, from.y, from.z - 0.25, 0.7, 0.1, K.pal.main); }
           if (fly) {
             const p = from.clone().addScaledVector(dir, d);
             K.aim(s.b, p, dir, Math.min(d, 1.5)); s.s.position.copy(p);
             if (dt > 0 && Math.random() < 0.7) dust(p.x, p.y, p.z, { life: 0.45, size: 0.12, col: SILVER });
-            K.glow(p.x, p.y, p.z, 2.5);
           }
           if (ev(t0 + L / sp)) {
             const q = from.clone().addScaledVector(dir, L);
@@ -200,12 +198,12 @@ K.kit("lune", {
         const from = V(hand.x, 0, hand.z - 0.3), foe0 = V(0, 0, K.FOE.z), dir = foe0.clone().sub(from).setY(0).normalize();
         const L = from.distanceTo(foe0) - 1.2, ang = Math.atan2(dir.x, dir.z);
         if (t < cast) {
-          const k = t / cast; K.glow(hand.x, 1.1, hand.z, 4 * k);
+          const k = t / cast;
           if (dt > 0) for (const sx of [-0.45, 0.45]) { const a = rand(0, TAU); K.P.emit(h.position.x + sx + Math.cos(a) * 0.5, 1.1 + rand(-0.2, 0.3), hand.z + Math.sin(a) * 0.5, { spd: 0, pull: 50, px: h.position.x + sx, pz: hand.z, drag: 6, col: K.WHITE, col2: K.P0, life: 0.22, size: 0.15 }); }
         }
         if (ev(cast)) {
           K.slash(from.x, from.z + 0.6, ang, { r: 1.9, inner: 0.55, arc: 0.75, dur: 0.3, a: 0.6, trail: 0.6, under: 0.55 });
-          K.flare(hand.x, 1.0, hand.z - 0.4, 1.3, 0.14, K.pal.main); K.flash(hand.x, 1.2, hand.z - 0.8, 25, 0.3);
+          K.flare(hand.x, 1.0, hand.z - 0.4, 1.3, 0.14, K.pal.main);
           K.wave(from.x, from.z, 0.3, 1.4, 0.3, 0.2, 0.4);
         }
         const d = (t - cast) * sp, hit = cast + L / sp, fly = d >= 0 && t < hit;
@@ -222,7 +220,6 @@ K.kit("lune", {
           u.uA.value = 0.6 * Math.min(1, d / 0.6 + 0.3) * (after > 0 ? 1 - after / 0.15 : 1);
           u.uOff.value = (d * 0.25);
           if (fly && dt > 0) for (const sx of [-0.62, 0.62]) { const q = V(p.x + sx * Math.cos(ang), 0.55, p.z - sx * Math.sin(ang)); K.P.emit(q.x, q.y, q.z, { spd: 1.2, dx: -dir.x, dz: -dir.z, cone: 0.6, vy: 1.2, col: K.WHITE, col2: K.P0, life: 0.35, size: 0.16, grav: 4, drag: 1.5 }); }
-          if (fly) K.glow(p.x, 0.8, p.z, 5);
         }
         // The wake: its streaks flow outward; on the Undertow they turn and run back to her.
         wk.visible = d >= 0;
@@ -236,7 +233,7 @@ K.kit("lune", {
         }
         if (ev(hit)) {
           const f = K.foe.position, q = V(f.x, 0.9, f.z + 0.4);
-          K.flare(q.x, q.y, q.z, 1.8, 0.16, K.pal.main); K.flash(q.x, 1.2, q.z, 30, 0.3);
+          K.flare(q.x, q.y, q.z, 1.8, 0.16, K.pal.main);
           K.wave(f.x, f.z + 0.3, 0.3, 1.7, 0.35, 0.25, 0.55);
           if (!ex) { spray(q.x, 0.7, q.z, 26, dir.x, dir.z, { spd: 7, up: 0.7, vy: 2.5, grav: 7, life: 0.55 }); K.pushDir(dir, 3, 0.2); K.hop(0.15); }
           else { K.wave(f.x, f.z, 1.6, 0.3, 0.3, 0.22, 0.5); K.pushDir(dir.clone().negate(), 3, 0.2); K.hop(0.08); this.hitT = 0; }
@@ -285,7 +282,7 @@ K.kit("lune", {
         if (flying && dt > 0) dust(h.position.x + rand(-0.4, 0.4), rand(0.3, 1.6), h.position.z + rand(-0.4, 0.4), { spd: 0.2, vy: 0.4, drag: 2.5, life: 1.0, size: 0.13, col: SILVER, col2: K.P1 });
         // Unstoppable: a thin bubble of moonlight, bright at its rim.
         const us = t - go; this.bub.visible = us >= 0 && us < 0.65;
-        if (this.bub.visible) { this.bub.position.set(h.position.x, 1.0 + h.position.y, h.position.z); this.bub.scale.set(1, 1.25, 1); this.bub.material.uniforms.uA.value = 0.3 * Math.min(1, us / 0.08) * (us > 0.45 ? Math.max(0, 1 - (us - 0.45) / 0.2) : 1); K.glow(h.position.x, 1.2, h.position.z, 3); }
+        if (this.bub.visible) { this.bub.position.set(h.position.x, 1.0 + h.position.y, h.position.z); this.bub.scale.set(1, 1.25, 1); this.bub.material.uniforms.uA.value = 0.3 * Math.min(1, us / 0.08) * (us > 0.45 ? Math.max(0, 1 - (us - 0.45) / 0.2) : 1); }
         if (ev(go + dur)) { K.wave(B.x, B.z, 0.2, 1.2, 0.3, 0.2, 0.4); dust(B.x, 0.3, B.z, { n: 10, spd: 2, vy: 0.4, life: 0.6, col: SILVER }); }
       },
     },
@@ -320,7 +317,7 @@ K.kit("lune", {
         this.wall.visible = s >= 0 && s < 0.4; this.wall.position.set(h.position.x, 0, h.position.z);
         if (this.wall.visible) K.setRing(this.wall, 0.6 + 2.5 * easeOut3(s / 0.22), Math.max(0, 1 - s / 0.4) ** 0.7, 0.35, 0.3);
         if (ev(go)) {
-          K.flash(h.position.x, 1.2, h.position.z, 35, 0.3); K.flare(h.position.x, 1.0, h.position.z, 2.0, 0.15, GLOW.main);
+          K.flare(h.position.x, 1.0, h.position.z, 2.0, 0.15, GLOW.main);
           K.wave(h.position.x, h.position.z, 0.4, 3.2, 0.3, 0.3, 0.6, { pal: GLOW }); K.wave(h.position.x, h.position.z, 0.3, 2.2, 0.4, 0.2, 0.35);
           for (let i = 0; i < 36; i++) { const a = (i / 36) * TAU; K.P.emit(h.position.x + Math.cos(a) * 0.6, rand(0.3, 1.2), h.position.z + Math.sin(a) * 0.6, { spd: 9, dx: Math.cos(a), dz: Math.sin(a), cone: 0.1, col: K.WHITE, col2: K.P1, life: 0.35, size: 0.18, drag: 3.5 }); }
           K.stain(h.position.x, h.position.z, 3.1, 0.5, 0.18); K.push(h.position, 2.5, 0.18); K.hop(0.15);
@@ -334,7 +331,7 @@ K.kit("lune", {
         if (before) { const d = (t - shotT0) * sp, p = this.S.clone().addScaledVector(this.dir0, d); K.aim(this.shot, p, this.dir0, Math.min(d, 1.4)); this.shotS.position.copy(p); }
         if (ev(tHit)) {
           this.bent = true; setPalU(this.shot, K.pal); this.shotS.material.color.set(K.pal.main);
-          const p = this.P; K.flare(p.x, p.y, p.z, 1.6, 0.16, K.pal.main); K.flash(p.x, p.y, p.z, 20, 0.25);
+          const p = this.P; K.flare(p.x, p.y, p.z, 1.6, 0.16, K.pal.main);
           K.P.emit(p.x, p.y, p.z, { n: 16, spd: 4, up: 0.4, col: K.WHITE, col2: K.P0, life: 0.32, size: 0.2, drag: 2 });
         }
         if (after) { const d = (t - tHit) * sp, p = this.P.clone().addScaledVector(this.dir1, d); K.aim(this.shot, p, this.dir1, Math.min(d, 1.4)); this.shotS.position.copy(p); this.shot.material.uniforms.uFade.value = 1 - (t - tHit) / 0.5; if (dt > 0) dust(p.x, p.y, p.z, { life: 0.3, size: 0.12, col: SILVER }); }
@@ -361,7 +358,7 @@ K.kit("lune", {
         const cast = 0.35, sp = 20, h = K.hero, hand = K.hand(h, 1.25), f = K.foe.position;
         const tgt = V(f.x, 1.15, f.z), dir = tgt.clone().sub(hand).normalize(), L = hand.distanceTo(tgt) - 1.0, hit = cast + L / sp;
         if (t < cast) {
-          const k = t / cast; this.head.visible = true; this.head.position.copy(hand); this.head.size(0.3 + 0.6 * k); K.glow(hand.x, hand.y, hand.z, 3 * k);
+          const k = t / cast; this.head.visible = true; this.head.position.copy(hand); this.head.size(0.3 + 0.6 * k);
           if (dt > 0) { const a = rand(0, TAU); K.P.emit(hand.x + Math.cos(a) * 0.45, hand.y + rand(-0.25, 0.25), hand.z + Math.sin(a) * 0.45, { spd: 0, pull: 50, px: hand.x, pz: hand.z, drag: 6, col: K.WHITE, col2: K.P0, life: 0.22, size: 0.13 }); }
         }
         const d = (t - cast) * sp, fly = t >= cast && t < hit;
@@ -371,12 +368,11 @@ K.kit("lune", {
           this.head.position.copy(p); this.head.size(1.0);
           K.aim(this.tail, p, dir, Math.min(d, 2.6), d);
           if (dt > 0) dust(p.x, p.y, p.z, { vy: 0.6, life: 0.6, size: 0.14, col: Math.random() < 0.5 ? SILVER : K.WHITE });
-          K.glow(p.x, p.y, p.z, 3.5);
         }
         if (ev(cast)) K.flare(hand.x, hand.y, hand.z - 0.3, 1.1, 0.12, K.pal.main);
         if (ev(hit)) {
           const q = hand.clone().addScaledVector(dir, L);
-          K.flare(q.x, q.y, q.z, 1.6, 0.15, K.pal.main); K.flash(q.x, q.y, q.z, 25, 0.3); K.wave(f.x, f.z, 0.3, 1.4, 0.3, 0.2, 0.45); K.stain(f.x, f.z, 0.75, 1.25, 0.22);
+          K.flare(q.x, q.y, q.z, 1.6, 0.15, K.pal.main); K.wave(f.x, f.z, 0.3, 1.4, 0.3, 0.2, 0.45); K.stain(f.x, f.z, 0.75, 1.25, 0.22);
           K.P.emit(q.x, q.y, q.z, { n: 14, spd: 3, col: K.WHITE, col2: K.P0, life: 0.35, size: 0.18, drag: 2 });
         }
         // Adrift for 1 s: the body hangs a little above the floor (a stand-in figure, the dummy hidden), in a bubble.
@@ -396,7 +392,6 @@ K.kit("lune", {
         this.ring.visible = s >= 0 && s < 1.15; this.ring.position.set(f.x, 0.05, f.z);
         if (this.ring.visible) { const u = this.ring.material.uniforms; u.uA.value = 0.5 * Math.min(1, s / 0.12) * (s > 0.95 ? Math.max(0, 1 - (s - 0.95) / 0.2) : 1); u.uRot.value = s * 1.6; }
         if (on && dt > 0 && Math.random() < 0.7) { const a = rand(0, TAU); dust(f.x + Math.cos(a) * 0.75, 0.08, f.z + Math.sin(a) * 0.75, { spd: 0, vy: 0.7, drag: 0.5, life: 0.7, size: 0.13, col: SILVER }); }
-        if (on) K.glow(f.x, 1.2, f.z, 3);
         if (ev(hit + 1.0)) { K.wave(f.x, f.z, 0.5, 1.6, 0.3, 0.2, 0.4); dust(f.x, 1.2, f.z, { n: 18, spd: 2.5, vy: 0.4, life: 0.6, col: K.WHITE }); }
       },
     },
@@ -434,7 +429,7 @@ K.kit("lune", {
           K.aim(this.trail, mp, B.clone().sub(A), Math.min(A.distanceTo(B) * easeOut(k), 2.6), k * 8);
           this.trail.material.uniforms.uFade.value = (outb ? t < on0 : t < back) ? 1 : 1 - (t - (outb ? on0 : back)) / 0.2;
         }
-        if (ev(on0)) { K.wave(W.x, W.z, 0.4, 5.0, 0.45, 0.3, 0.5); K.flash(W.x, 1.6, W.z, 30, 0.3); K.flare(W.x, W.y, W.z, 2.0, 0.16, K.pal.main); }
+        if (ev(on0)) { K.wave(W.x, W.z, 0.4, 5.0, 0.45, 0.3, 0.5); K.flare(W.x, W.y, W.z, 2.0, 0.16, K.pal.main); }
         // The pull: the floor's tide flowing inward, rings closing in, dust drawn to the Moon.
         const s = t - on0, on = s >= 0 && s < 3;
         this.disc.visible = s >= 0 && s < 3.3; this.disc.position.set(W.x, 0.04, W.z);
@@ -442,8 +437,7 @@ K.kit("lune", {
         if (on) for (let i = 0; i < 3; i++) if (ev(on0 + 0.3 + i)) K.wave(W.x, W.z, 5, 0.8, 1.0, 0.22, 0.3);
         if (on && dt > 0) {
           for (let i = 0; i < 3; i++) { const a = rand(0, TAU), r = rand(3.5, 5); K.P.emit(W.x + Math.cos(a) * r, rand(0.1, 1.6), W.z + Math.sin(a) * r, { spd: 0.3, vy: 0.3, pull: 3.2, px: W.x, pz: W.z, drag: 1.2, col: i ? SILVER : K.WHITE, col2: K.P0, life: 1.1, size: 0.15 }); }
-          K.glow(W.x, W.y, W.z, 5);
-        } else K.glow(mp.x, mp.y, mp.z, 2.5);
+        }
         // The foe slides in slowly; the crates fast.
         if (on) {
           const f = K.foe.position, dv = V(W.x - f.x, 0, W.z - f.z), L = dv.length();
@@ -498,7 +492,7 @@ K.kit("lune", {
       frame(t, dt, ev) {
         const h = K.hero, P = this.P, cast = 0.3, delay = 0.9, boom = cast + delay, hand = K.hand(h, 1.4);
         K.face(h, P);
-        if (t < cast) { K.glow(hand.x, hand.y, hand.z, 4 * t / cast); if (dt > 0) dust(hand.x, hand.y, hand.z, { vy: 0.8, life: 0.4 }); }
+        if (t < cast) { if (dt > 0) dust(hand.x, hand.y, hand.z, { vy: 0.8, life: 0.4 }); }
         if (ev(cast)) { K.tracer(hand, V(P.x, 0.2, P.z), 0.16, 0.3, { gain: 0.8 }); K.flare(hand.x, hand.y, hand.z, 1.1, 0.12, K.pal.main); K.flare(P.x, 0.4, P.z, 1.8, 0.15, GLOW.main); K.wave(P.x, P.z, 0.3, 3.6, 0.3, 0.25, 0.45, { pal: GLOW }); }
         const s = t - cast, k = clamp01(s / delay), pulling = s >= 0 && s < delay, b = t - boom;
         // The spiral turning inward, tighter and faster.
@@ -514,13 +508,12 @@ K.kit("lune", {
         this.col.visible = s >= 0 && b < 0.25; this.col.position.set(P.x, 0, P.z);
         if (this.col.visible) { const u = this.col.material.uniforms; if (b < 0) { this.col.scale.set(1 - 0.3 * k, 0.15 + 0.85 * easeOut(k), 1 - 0.3 * k); u.uA.value = 0.15 + 0.35 * k; } else { this.col.scale.set(0.7 + b * 4, Math.max(0.01, 1 - b / 0.25), 0.7 + b * 4); u.uA.value = 0.6 * (1 - b / 0.25); } }
         if (pulling) {
-          K.glow(P.x, 1.5, P.z, 5 + 12 * k);
           if (dt > 0) for (let i = 0; i < 3; i++) { const a = rand(0, TAU), r = 3.5 * rand(0.6, 1.0); K.P.emit(P.x + Math.cos(a) * r, rand(0.15, 1.0), P.z + Math.sin(a) * r, { spd: 3 + 4 * k, dx: -Math.sin(a) - Math.cos(a) * 0.7, dz: Math.cos(a) - Math.sin(a) * 0.7, cone: 0.08, vy: 0.4, col: i ? SILVER : K.WHITE, col2: K.P0, life: 0.45, size: 0.16 }); }
           // Drag 4.5 m/s to the point.
           for (const f of [K.foe.position, this.foe2.position]) { const dv = V(P.x - f.x, 0, P.z - f.z), L = dv.length(); if (L > 0.9) f.addScaledVector(dv.normalize(), Math.min(L - 0.9, 4.5 * dt)); }
         }
         if (ev(boom)) {
-          K.flash(P.x, 2, P.z, 70, 0.45); K.flare(P.x, 1.2, P.z, 3.6, 0.22, GLOW.main); K.flare(P.x, 1.0, P.z, 1.6, 0.2);
+          K.flare(P.x, 1.2, P.z, 3.6, 0.22, GLOW.main); K.flare(P.x, 1.0, P.z, 1.6, 0.2);
           K.wave(P.x, P.z, 0.6, 4.6, 0.4, 0.4, 0.6, { pal: GLOW }); K.wave(P.x, P.z, 1.2, 6.0, 0.6, 0.3, 0.35);
           K.P.emit(P.x, 0.8, P.z, { n: 60, spd: 6, up: 1.4, vy: 5, grav: 12, drag: 0.6, col: K.WHITE, col2: K.P0, life: 1.0, size: 0.26, jit: 0.6 });
           K.P.emit(P.x, 0.4, P.z, { n: 40, spd: 10, up: 0.2, col: SILVER, col2: K.P1, life: 0.45, size: 0.22, drag: 2.5, jit: 1.0 });

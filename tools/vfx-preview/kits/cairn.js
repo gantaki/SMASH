@@ -298,7 +298,7 @@ K.kit("cairn", {
         blows.forEach((b, bi) => {
           const k = (t - (b - 0.32)) / 0.32;
           if (k >= 0 && k < 1) {
-            shown = true; K.glow(hand.x, hand.y, hand.z, 9 * k);
+            shown = true;
             this.pp[bi].forEach((q, i) => {
               O.position.set(c.x + Math.cos(q.a) * q.r, 0.06 + q.up * easeOut(k * 1.3) + 0.03 * Math.sin(K.time * 5 + q.ph), c.z + Math.sin(q.a) * q.r);
               O.rotation.set(q.ph + K.time * 0.8, q.ph, 0); O.scale.setScalar(q.s * Math.min(1, k * 5)); O.updateMatrix(); this.peb.setMatrixAt(i, O.matrix);
@@ -314,7 +314,7 @@ K.kit("cairn", {
             heave(items, { rise: 0.06, hold: 0.1, sink: 0.28 });
             K.dustRing(c.x, c.z, 1.1, 10, { tint: SAND, op: 0.36, speed: 3, life: 0.8, size: [0.6, 1.5] });
             chips(c.x, 0.2, c.z, 9, { r: 0.6, speed: [1.5, 3.5], up: [4, 7], size: [0.06, 0.13], life: [0.6, 0.9] });
-            K.flash(c.x, 2.2, c.z, 16, 0.25); K.flare(c.x, 0.3, c.z, 1.0, 0.1, K.pal.main);
+            K.flare(c.x, 0.3, c.z, 1.0, 0.1, K.pal.main);
             motes(c.x, 0.25, c.z, 16, { spd: 5, up: 0.25, life: 0.35, jit: 0.8, col: K.YEL });
             K.hop(0.15);
           }
@@ -359,12 +359,11 @@ K.kit("cairn", {
         this.mat.emissiveIntensity = e;
         // The seam running out from the middle on the wind-up.
         for (const l of this.seams) { const u = l.material.uniforms; l.visible = t < up + 0.3; u.uK.value = easeOut(t / cast); u.uCool.value = clamp01((t - up) / 0.3); u.uA.value = 0.6; }
-        if (t < up) { K.glow(hand.x, hand.y, hand.z, 8 * t / cast); if (dt > 0 && Math.random() < 0.6) { const x = W.x + rand(-1.5, 1.5) * easeOut(t / cast); K.P.emit(x, 0.1, W.z, { spd: 0.3, vy: 2.2, grav: 9, col: K.YEL, col2: K.P1, life: 0.3, size: 0.14 }); } }
+        if (t < up) { if (dt > 0 && Math.random() < 0.6) { const x = W.x + rand(-1.5, 1.5) * easeOut(t / cast); K.P.emit(x, 0.1, W.z, { spd: 0.3, vy: 2.2, grav: 9, col: K.YEL, col2: K.P1, life: 0.3, size: 0.14 }); } }
         // The ground cracked at its foot: lit on the rise, dark while it stands.
         this.foot.visible = t >= up;
         setSplit(this.foot, (t - up) / 0.1, (t - up - 0.1) / 0.6, t < gone ? 1 : 1 - (t - gone) / 0.4);
         if (ev(up)) {
-          K.flash(W.x, 2.4, W.z + 1.2, 28, 0.3);
           dustLine(V(W.x - 1.6, 0, W.z), V(W.x + 1.6, 0, W.z), 12, { speed: 2.6, op: 0.4 });
           const items = []; for (let i = 0; i < 10; i++) items.push({ p: V(W.x + rand(-1.4, 1.4), 1.6, W.z + rand(-0.3, 0.3)), v: V(rand(-0.6, 0.6), rand(1, 3), rand(-1.4, 1.4)), s: rand(0.06, 0.12), life: rand(0.6, 0.9) });
           fling(items, { mat: shared().plain });
@@ -374,7 +373,7 @@ K.kit("cairn", {
         // An enemy shot (a neutral pale bolt, not part of his effect) stopped by the wall.
         const s0 = 1.1, s1 = 1.5;
         if (t >= s0 && t < s1 && dt > 0) { const z = K.foe.position.z + ((W.z - 0.4) - K.foe.position.z) * (t - s0) / (s1 - s0); K.P.emit(0.3, 1.15, z, { n: 2, spd: 0.2, col: [0.95, 0.93, 0.88], col2: [0.5, 0.48, 0.45], life: 0.16, size: 0.28 }); }
-        if (ev(s1)) { chips(0.3, 1.2, W.z - 0.45, 7, { r: 0.1, dir: V(0, 0, -1), cone: 0.9, speed: [2, 4], up: [2, 5], size: [0.05, 0.1], trail: 0 }); motes(0.3, 1.5, W.z, 10, { spd: 3, vy: 2, life: 0.35 }); K.flash(0.3, 2.4, W.z, 14, 0.2); }
+        if (ev(s1)) { chips(0.3, 1.2, W.z - 0.45, 7, { r: 0.1, dir: V(0, 0, -1), cone: 0.9, speed: [2, 4], up: [2, 5], size: [0.05, 0.1], trail: 0 }); motes(0.3, 1.5, W.z, 10, { spd: 3, vy: 2, life: 0.35 }); }
         if (ev(gone)) {
           dustLine(V(W.x - 1.6, 0, W.z), V(W.x + 1.6, 0, W.z), 12, { speed: 1.6, op: 0.4, size: [0.8, 1.9] });
           chips(W.x, 0.4, W.z, 8, { r: 1.2, speed: [1, 2.5], up: [2, 4], size: [0.08, 0.15], trail: 0, mat: shared().plain });
@@ -415,7 +414,7 @@ K.kit("cairn", {
         K.foe.position.set(0, 0, t < tc ? L.z0 : t < ts ? hz - 1.2 : L.foeStop);
         const charging = t >= go && t < ts, run = 4 - Math.min(hz, 4);
         // Wind-up.
-        if (t < go) { K.glow(0, 1.3, hz - 0.5, 10 * t / go); if (dt > 0 && Math.random() < 0.7) K.smoke(rand(-0.4, 0.4), 0.2, hz + 0.5, V(rand(-0.6, 0.6), 0.6, rand(1.5, 2.5)), 0.6, 0.4, 1.0, 0.3, SAND); }
+        if (t < go) { if (dt > 0 && Math.random() < 0.7) K.smoke(rand(-0.4, 0.4), 0.2, hz + 0.5, V(rand(-0.6, 0.6), 0.6, rand(1.5, 2.5)), 0.6, 0.4, 1.0, 0.3, SAND); }
         if (ev(0.02)) { ring(0, 4, 0.3, 1.2, 0.22, 0.2, 0.6); if (L.ex) motes(0, 0.3, 4, 16, { spd: 2, vy: 1.5, life: 0.4 }); }
         // The bow wave and the scrape.
         const pu = this.plow.material.uniforms;
@@ -426,7 +425,6 @@ K.kit("cairn", {
         if (charging && dt > 0) {
           for (let i = 0; i < (L.ex ? 2 : 1); i++) K.smoke(rand(-0.6, 0.6), 0.3, hz + 0.7, V(rand(-1.2, 1.2), rand(0.5, 1.1), rand(1, 2)), 0.8, 0.5, L.ex ? 1.8 : 1.4, 0.32, SAND);
           for (const s of [-1, 1]) K.P.emit(s * 0.8, 0.25, hz - 0.6, { spd: 3, dx: s, dz: 0.4, cone: 0.4, up: 0.3, col: K.WHITE, col2: K.P1, life: 0.3, size: 0.18, drag: 3 });
-          K.glow(0, 1, hz - 0.8, 12);
         }
         // EX: a battering ram of stone plates closes in front of him, a crack runs under the path, shards heave up behind.
         this.exLine.visible = this.plates.visible = L.ex;
@@ -446,10 +444,10 @@ K.kit("cairn", {
             if (items.length) heave(items, { rise: 0.07, hold: 0.25, sink: 0.4 });
           }
         }
-        if (ev(tc)) { const fz = K.foe.position.z; K.flare(0, 1.1, fz + 0.4, 1.8, 0.12); motes(0, 1.1, fz + 0.4, 16, { spd: 5, up: 0.5, life: 0.3 }); K.flash(0, 2.2, fz, 14, 0.2); K.hop(0.12); }
+        if (ev(tc)) { const fz = K.foe.position.z; K.flare(0, 1.1, fz + 0.4, 1.8, 0.12); motes(0, 1.1, fz + 0.4, 16, { spd: 5, up: 0.5, life: 0.3 }); K.hop(0.12); }
         if (ev(ts)) {
           const fz = L.foeStop, face = L.zw + 0.43;
-          K.flash(0, 2.4, face + 1.2, 26, 0.35); K.flare(0, 1.1, face + 0.2, 2.6, 0.16);
+          K.flare(0, 1.1, face + 0.2, 2.6, 0.16);
           chips(0, 1.1, face + 0.1, 10, { r: 0.4, dir: V(0, 0, 1), cone: 1.3, speed: [2, 5], up: [3, 6], size: [0.08, 0.17], mat: shared().plain, trail: 0 });
           ring(0, fz, 0.3, 2.0, 0.32, 0.25, 0.9);
           dustLine(V(-2, 0, face + 0.15), V(2, 0, face + 0.15), 8, { out: 1, speed: 1.8, op: 0.38 });
@@ -505,7 +503,7 @@ K.kit("cairn", {
         this.rn.visible = t >= on && t < end + 0.05; this.rn.position.set(p.x, 0.05, p.z);
         const ru = this.rn.material.uniforms; ru.uOn.value = clamp01(s / 1.0); ru.uA.value = 0.75; ru.uRot.value = 0.3;
         if (ev(on)) { ring(p.x, p.z, 0.4, 1.5, 0.25, 0.2, 0.6); K.dustRing(p.x, p.z, 0.8, 8, { tint: SAND, op: 0.3, speed: 1.6, life: 0.6, size: [0.5, 1.2] }); }
-        if (t > on + 0.15 && t < end && dt > 0) { K.glow(p.x, 1.2, p.z, 6 + 6 * clamp01(s)); if (Math.random() < 0.35) { const a = rand(0, TAU); K.P.emit(p.x + Math.cos(a) * 0.85, rand(0.3, 1.2), p.z + Math.sin(a) * 0.85, { spd: 0, vy: 1.1, col: K.YEL, col2: K.P1, life: 0.6, size: 0.14 }); } }
+        if (t > on + 0.15 && t < end && dt > 0) { if (Math.random() < 0.35) { const a = rand(0, TAU); K.P.emit(p.x + Math.cos(a) * 0.85, rand(0.3, 1.2), p.z + Math.sin(a) * 0.85, { spd: 0, vy: 1.1, col: K.YEL, col2: K.P1, life: 0.6, size: 0.14 }); } }
         // A blow lands and does nothing.
         if (ev(0.62)) { const dx = K.foe.position.x - p.x, dz = K.foe.position.z - p.z, l = Math.hypot(dx, dz); const hx = p.x + dx / l * 0.85, hz = p.z + dz / l * 0.85; K.flare(hx, 1.0, hz, 1.2, 0.12); chips(hx, 1.0, hz, 6, { r: 0.05, dir: V(dx / l, 0, dz / l), cone: 1, speed: [1.5, 3], up: [2, 4], size: [0.04, 0.08], mat: shared().plain, trail: 0 }); K.hop(0.06); }
         // The burst.
@@ -515,7 +513,6 @@ K.kit("cairn", {
           ring(p.x, p.z, 0.6, 3.2, 0.32, 0.3, 0.45); ring(p.x, p.z, 0.4, 2.0, 0.22, 0.16, 0.35);
           split(p.x, p.z, 1.4, { dur: 0.8, open: 0.06, cool: 0.35, under: 0.5 });
           K.dustRing(p.x, p.z, 1.6, 14, { tint: SAND, op: 0.34, speed: 4.5, life: 0.8, size: [0.7, 1.7] });
-          K.flash(p.x, 2.6, p.z, 16, 0.3);
           motes(p.x, 0.6, p.z, 26, { spd: 7, up: 0.3, life: 0.4, drag: 3, col: K.YEL });
           K.push(p, 3, 0.18); K.hop(0.25);
         }
@@ -545,7 +542,7 @@ K.kit("cairn", {
         // Wind-up: light gathers at the feet, the ground starts to give.
         this.pre.visible = t < cast + 0.5; this.pre.position.set(A.x, 0.045, A.z + 0.1);
         setSplit(this.pre, easeOut(t / cast) * 0.9, (t - cast) / 0.4, 1);
-        if (t < cast) { K.glow(h.position.x, 0.6, h.position.z - 0.6, 10 * t / cast); if (dt > 0 && Math.random() < 0.5) K.P.emit(A.x + rand(-0.4, 0.4), 0.1, A.z - rand(0, 0.8), { spd: 0.2, vy: 2, grav: 9, col: K.YEL, col2: K.P1, life: 0.3, size: 0.13 }); }
+        if (t < cast) { if (dt > 0 && Math.random() < 0.5) K.P.emit(A.x + rand(-0.4, 0.4), 0.1, A.z - rand(0, 0.8), { spd: 0.2, vy: 2, grav: 9, col: K.YEL, col2: K.P1, life: 0.3, size: 0.13 }); }
         // The shock along the ground.
         const cu = this.crack.material.uniforms; this.crack.visible = t >= cast && t < cast + 1.2;
         cu.uK.value = easeOut((t - cast) / run); cu.uCool.value = clamp01((t - cast - run) / 0.7); cu.uA.value = 1;
@@ -553,7 +550,6 @@ K.kit("cairn", {
           const items = [];
           for (let s = 0.5; s < L - 0.2; s += rand(0.55, 0.8)) for (const sd of [-1, 1]) items.push({ x: A.x + sd * rand(0.6, 0.85), z: A.z - s + rand(-0.15, 0.15), h: rand(0.4, 0.6), w: rand(0.45, 0.65), yaw: (sd > 0 ? PI / 2 : -PI / 2) + rand(-0.25, 0.25), tilt: rand(0.3, 0.55), t0: (s / L) * run });
           heave(items, { geo: SHARD_GEO(), rise: 0.06, hold: 0.16, sink: 0.34 });
-          K.flash(A.x, 2.5, A.z - L / 2, 20, 0.3);
           for (let i = 0; i < 8; i++) { const z = A.z - (i + 0.5) * (L / 8); for (const sd of [-1, 1]) K.smoke(A.x + sd * 0.6, 0.3, z, V(sd * rand(1.8, 2.6), rand(0.4, 1), rand(-0.3, 0.3)), 0.85, 0.6, 1.5, 0.36, SAND, (i / 8) * run); }
           K.after(run, (k, dt2 = 0) => { if (dt2 > 0) motes(A.x, 0.15, A.z - k * L, 4, { spd: 3, up: 0.6, life: 0.3, jit: 0.4 }); });
         }
@@ -605,26 +601,24 @@ K.kit("cairn", {
         // Seams: dim, filling on the curl, burning as it rolls, cooling as cover.
         this.mat.emissiveIntensity = t < curl ? 0.3 : t < go ? 0.3 + 1.2 * (t - curl) / 0.3 : t < te ? 1.5 : 0.35 + 1.15 * Math.exp(-(t - te) * 4);
         if (ev(curl)) { ring(S.x, S.z, 1.5, 0.55, 0.3, 0.18, 0.7); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU; K.smoke(S.x + Math.cos(a) * 0.9, 0.25, S.z + Math.sin(a) * 0.9, V(-Math.sin(a) * 1.5, 0.5, Math.cos(a) * 1.5), 0.6, 0.5, 1.1, 0.28, SAND); } }
-        if (t >= curl && t < go) K.glow(S.x, 0.8, S.z, 10 * (t - curl) / 0.3);
         if (ev(go)) { K.smoke(S.x - d1.x * 0.8, 0.4, S.z - d1.z * 0.8, d1.clone().multiplyScalar(-2.5).setY(0.6), 0.7, 0.6, 1.6, 0.35, SAND); motes(S.x, 0.4, S.z, 10, { dx: -d1.x, dz: -d1.z, cone: 0.5, spd: 4, life: 0.3 }); }
         // The tracks it presses into the ground.
         this.tr[0].material.uniforms.uK.value = Math.min((t - go) * sp, s1) / 9;
         this.tr[1].material.uniforms.uK.value = Math.max(0, Math.min((t - tb) * sp, s2)) / 9;
         for (const m of this.tr) m.material.uniforms.uA.value = t < 3.0 ? 1 : 1 - (t - 3.0) / 0.6;
         if (rolling && dt > 0) {
-          K.glow(p.x, 0.8, p.z, 12);
           if (Math.random() < 0.8) K.smoke(p.x - dir.x * 0.7, 0.3, p.z - dir.z * 0.7, V(rand(-0.7, 0.7), rand(0.4, 0.9), rand(-0.7, 0.7)), 0.7, 0.5, 1.4, 0.3, SAND);
           K.P.emit(p.x, 0.9, p.z, { n: 2, spd: 1.2, vy: 1, col: K.WHITE, col2: K.P1, life: 0.3, size: 0.16, jit: 0.9 });
         }
         if (ev(tb)) {
-          const w = V(3.8, 0, B.z); K.flash(w.x - 0.6, 2.2, w.z, 20, 0.3); K.flare(w.x - 0.1, 0.8, w.z, 1.8, 0.12);
+          const w = V(3.8, 0, B.z); K.flare(w.x - 0.1, 0.8, w.z, 1.8, 0.12);
           chips(w.x - 0.05, 0.9, w.z, 8, { r: 0.2, dir: V(-1, 0, 0), cone: 1, speed: [2, 4], up: [2, 5], size: [0.06, 0.13], mat: shared().plain, trail: 0 });
           ring(B.x, B.z, 0.3, 1.5, 0.25, 0.2, 0.7); motes(w.x - 0.2, 0.8, w.z, 14, { dx: -1, dz: 0, cone: 0.8, spd: 4, life: 0.3 });
           K.smoke(w.x - 0.3, 0.6, w.z, V(-1, 0.8, 0), 0.7, 0.6, 1.5, 0.35, SAND);
         }
         const th = tb + (this.F.distanceTo(B) - 1.25) / sp;
         if (ev(th)) {
-          const f = K.foe.position; K.flare(f.x, 1.0, f.z, 2.2, 0.14); K.flash(f.x, 2.2, f.z, 18, 0.3);
+          const f = K.foe.position; K.flare(f.x, 1.0, f.z, 2.2, 0.14);
           ring(f.x, f.z, 0.3, 1.6, 0.28, 0.22, 0.85); motes(f.x, 1.0, f.z, 20, { dx: d2.x, dz: d2.z, cone: 0.7, spd: 6, life: 0.35 });
           chips(f.x, 0.6, f.z, 6, { r: 0.3, dir: d2, cone: 1.2, speed: [2, 4], up: [3, 5], size: [0.06, 0.12], trail: 0.3 });
           K.pushDir(d2, 3, 0.18); K.hop(0.3);
@@ -682,9 +676,8 @@ K.kit("cairn", {
         const ru = this.rn.material.uniforms; this.rn.visible = t < down;
         ru.uOn.value = t < up ? t / cast : t < down - 1 ? 1 : Math.max(0, (down - t) / 1);
         ru.uA.value = t < up ? 0.8 : 0.7; ru.uRot.value = t < up ? 0 : (t - up) * 0.12;
-        if (t < up) { K.glow(hand.x, hand.y, hand.z, 10 * t / cast); if (dt > 0) { const a = rand(0, TAU); K.P.emit(C.x + Math.cos(a) * R, 0.08, C.z + Math.sin(a) * R, { spd: 0.2, vy: 2, grav: 8, col: K.YEL, col2: K.P1, life: 0.3, size: 0.15 }); } }
+        if (t < up) { if (dt > 0) { const a = rand(0, TAU); K.P.emit(C.x + Math.cos(a) * R, 0.08, C.z + Math.sin(a) * R, { spd: 0.2, vy: 2, grav: 8, col: K.YEL, col2: K.P1, life: 0.3, size: 0.15 }); } }
         if (ev(up)) {
-          K.flash(C.x, 3.5, C.z, 30, 0.45);
           ring(C.x, C.z, 0.6, R - 0.3, 0.28, 0.3, 0.6); ring(C.x, C.z, R, R + 2, 0.45, 0.35, 0.45);
           for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU + rand(-0.1, 0.1); for (const s of [1, -1]) K.smoke(C.x + Math.cos(a) * (R + s * 0.5), 0.5, C.z + Math.sin(a) * (R + s * 0.5), V(Math.cos(a) * 2.6 * s, rand(1, 2.2), Math.sin(a) * 2.6 * s), rand(0.7, 1), 0.8, 1.9, 0.4, SAND, rand(0, 0.12)); }
           const items = []; for (let i = 0; i < 16; i++) { const a = rand(0, TAU), s = Math.random() < 0.5 ? 1 : -1; items.push({ p: V(C.x + Math.cos(a) * R, 1.2, C.z + Math.sin(a) * R), v: V(Math.cos(a) * rand(1.5, 3.5) * s, rand(5, 9), Math.sin(a) * rand(1.5, 3.5) * s), s: rand(0.12, 0.26), life: rand(0.9, 1.2) }); }
@@ -697,7 +690,7 @@ K.kit("cairn", {
         if (ev(pushT)) K.pushDir(this.fd, this.fs, 0.2);
         if (ev(slam)) {
           const f = this.hit, n = f.clone().sub(C).normalize(), w = C.clone().addScaledVector(n, R - 0.4);
-          K.flash(w.x, 2.5, w.z, 30, 0.35); K.flare(w.x, 1.0, w.z, 2.4, 0.15);
+          K.flare(w.x, 1.0, w.z, 2.4, 0.15);
           ring(f.x, f.z, 0.3, 2.2, 0.3, 0.25, 1.0); K.after(0.09, () => {}, () => ring(f.x, f.z, 0.3, 3.0, 0.36, 0.3, 0.8));
           split(f.x, f.z, 1.8, { dur: 1.1, open: 0.06, cool: 0.5, under: 0.55 });
           chips(w.x, 1.1, w.z, 10, { r: 0.4, dir: n.clone().negate(), cone: 1.2, speed: [2, 4.5], up: [3, 6], size: [0.08, 0.16], mat: shared().plain, trail: 0 });

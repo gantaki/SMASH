@@ -55,14 +55,14 @@ K.kit("grakk", {
       frame(t, dt, ev) {
         const h = K.hero, f = K.hero.rotation.y, hand = K.hand(h, 1.15);
         const emp = t > 1.0;
-        if (emp && dt > 0) { if (Math.random() < 0.6) K.P.emit(hand.x, hand.y + 0.3, hand.z, { spd: 0.3, vy: -0.6, col: K.WHITE, col2: K.P0, life: 0.35, size: 0.22, grav: 3 }); K.glow(hand.x, hand.y, hand.z, 6); }
+        if (emp && dt > 0) { if (Math.random() < 0.6) K.P.emit(hand.x, hand.y + 0.3, hand.z, { spd: 0.3, vy: -0.6, col: K.WHITE, col2: K.P0, life: 0.35, size: 0.22, grav: 3 }); }
         for (const at of [0.35, 1.45]) {
           const strong = at > 1;
           if (ev(at)) {
             K.slash(h.position.x, h.position.z, f, { r: 3.2, inner: strong ? 0.35 : 0.5, arc: 0.55, dur: strong ? 0.38 : 0.24, a: strong ? 1.15 : 0.75, trail: 0.45 });
             const tip = V(h.position.x + Math.sin(f) * 2.6, 1.1, h.position.z + Math.cos(f) * 2.6);
             sparks(tip.x, tip.y, tip.z, strong ? 26 : 10, Math.sin(f), Math.cos(f), strong ? 10 : 7);
-            if (strong) { K.scorch(tip.x, tip.z, 1.0, 0.9, { crack: 1, warm: 0.6, char: 0.3 }); K.flash(tip.x, 1, tip.z, 50, 0.3); K.hop(0.2); }
+            if (strong) { K.scorch(tip.x, tip.z, 1.0, 0.9, { crack: 1, warm: 0.6, char: 0.3 }); K.hop(0.2); }
           }
         }
       },
@@ -79,7 +79,6 @@ K.kit("grakk", {
       frame(t, dt, ev) {
         const cast = 0.35, sp = 18, dist = 9.4, ex = this.n % 2 === 1;
         const hand = K.hand(K.hero, 1.2), foeAt = V(0, 1.1, K.foe.position.z);
-        if (t < cast) K.glow(hand.x, hand.y, hand.z, 8 * t / cast);
         const d = (t - cast) * sp, fly = d >= 0 && d < dist;
         this.axe.visible = this.trail.visible = fly;
         if (fly) {
@@ -87,7 +86,6 @@ K.kit("grakk", {
           this.axe.position.copy(p); this.axe.rotation.set(-d * 2.2, 0, Math.PI / 2);
           K.aim(this.trail, p, V(0, 0, -1), Math.min(d, 2.4), d);
           if (dt > 0) K.P.emit(p.x, p.y + 0.3 * Math.sin(d * 2.2), p.z, { spd: 0.6, col: [1, 1, 0.95], col2: K.P1, life: 0.25, size: 0.22, jit: 0.3 });
-          K.glow(p.x, p.y, p.z, 8);
         }
         const hitT = cast + dist / sp;
         if (ev(hitT)) { K.flare(foeAt.x, foeAt.y, foeAt.z, 2.2, 0.15); sparks(foeAt.x, foeAt.y, foeAt.z, 18, 0, -1, 7, 0.9); K.wave(foeAt.x, K.foe.position.z, 0.2, 1.1, 0.3, 0.2, 0.8); K.hop(0.15); this.pullT = ex ? 0 : -1; }
@@ -97,7 +95,7 @@ K.kit("grakk", {
         if (this.chain.visible) {
           this.pullT += dt;
           if (pt < 0.22 && pt + dt >= 0) { /* dragged */ }
-          if (pt === 0) { K.pushDir(V(0, 0, 1), 2.5, 0.22); K.flash(hand.x, hand.y, hand.z, 40, 0.25); K.flare(hand.x, hand.y, hand.z, 1.6, 0.15); }
+          if (pt === 0) { K.pushDir(V(0, 0, 1), 2.5, 0.22); K.flare(hand.x, hand.y, hand.z, 1.6, 0.15); }
           const f = V(K.foe.position.x, 1.1, K.foe.position.z), dd = f.clone().sub(hand);
           K.aim(this.chain, f, dd, dd.length(), 0); this.chain.material.uniforms.uFade.value = pt < 0.25 ? 1 : 1 - (pt - 0.25) / 0.3;
           if (dt > 0) { const q = Math.random(); const pp = hand.clone().lerp(f, q); K.P.emit(pp.x, pp.y, pp.z, { spd: 0.4, col: K.WHITE, col2: K.P0, life: 0.2, size: 0.18 }); }
@@ -130,7 +128,7 @@ K.kit("grakk", {
         }
         if (flying) { const r = 2.4 * (0.3 + 0.7 * k); if (dt > 0 && Math.random() < 0.6) { const a = rand(0, TAU); K.P.emit(B.x + Math.cos(a) * r, 0.08, B.z + Math.sin(a) * r, { spd: 0, col: K.P0, col2: K.P1, life: 0.25, size: 0.25 }); } }
         if (ev(go + dur)) {
-          K.flash(B.x, 1, B.z, 90, 0.4); K.flare(B.x, 0.6, B.z, 3.5, 0.18);
+          K.flare(B.x, 0.6, B.z, 3.5, 0.18);
           K.scorch(B.x, B.z, 2.4, 1.1, { crack: 1, warm: 0.8, char: 0.45 });
           K.wave(B.x, B.z, 0.4, 2.8, 0.35, 0.3, 1);
           K.dustRing(B.x, B.z, 1.2, 12, { op: 0.35, speed: 4 }); K.debris(B.x, B.z, 8, { mat: K.rockMat("#6e6458", GOLD, 0.6), size: [0.1, 0.22] });
@@ -156,13 +154,12 @@ K.kit("grakk", {
         u.uA.value = t < trig ? Math.min(1, (t - 0.2) / 0.12) * 0.75 : 0.9 * (1 - (t - trig) / 0.25); u.uHit.value = t < trig ? 0 : 0.6 * (1 - (t - trig) / 0.25);
         this.shell.scale.set(1, 1.25, 0.8).multiplyScalar(t < trig ? 1 : 1 + (t - trig) * 1.2);
         if (ev(0.2)) { K.wave(h.position.x, h.position.z, 0.3, 1.5, 0.3, 0.2, 0.8); K.flare(h.position.x, 1, h.position.z, 2, 0.15); }
-        if (on && dt > 0 && t < trig) K.glow(h.position.x, 1.2, h.position.z - 0.8, 10);
         // An enemy shot flying in.
         const shotT0 = 0.45, sp = 16, from = V(0, 1.15, K.foe.position.z), to = V(0, 1.15, h.position.z - 1.3);
         const d = (t - shotT0) * sp, L = from.distanceTo(to);
         if (d >= 0 && d < L && dt > 0) { const p = from.clone().lerp(to, d / L); K.P.emit(p.x, p.y, p.z, { n: 2, spd: 0.2, col: [1, 0.5, 0.45], col2: [0.5, 0.1, 0.1], life: 0.18, size: 0.3 }); }
         if (ev(trig)) {
-          K.flash(h.position.x, 1.2, h.position.z - 1, 28, 0.3); K.flare(0, 1.15, h.position.z - 1.3, 2.2, 0.15);
+          K.flare(0, 1.15, h.position.z - 1.3, 2.2, 0.15);
           K.wave(h.position.x, h.position.z, 0.8, 3, 0.35, 0.25, 0.55);
           sparks(0, 1.15, h.position.z - 1.3, 30, 0, -1, 9, 1.4);
           this.cutT = 0; this.cut.visible = true;
@@ -175,7 +172,7 @@ K.kit("grakk", {
         }
         // Stunned: small gold motes circling the head; the empowered axe burns.
         if ((this.stun ?? 0) > 0 && dt > 0) { this.stun -= dt; const f = K.foe.position, a = K.time * 7; for (const q of [a, a + TAU / 3, a + 2 * TAU / 3]) K.P.emit(f.x + Math.cos(q) * 0.4, 2.15, f.z + Math.sin(q) * 0.4, { spd: 0, col: K.WHITE, col2: K.P0, life: 0.12, size: 0.22 }); }
-        if (t > trig && dt > 0) { const hand = K.hand(h, 1.15); if (Math.random() < 0.5) K.P.emit(hand.x, hand.y + 0.3, hand.z, { spd: 0.3, vy: -0.5, col: K.WHITE, col2: K.P0, life: 0.35, size: 0.22, grav: 3 }); K.glow(hand.x, hand.y, hand.z, 6); }
+        if (t > trig && dt > 0) { const hand = K.hand(h, 1.15); if (Math.random() < 0.5) K.P.emit(hand.x, hand.y + 0.3, hand.z, { spd: 0.3, vy: -0.5, col: K.WHITE, col2: K.P0, life: 0.35, size: 0.22, grav: 3 }); }
       },
     },
     bash: {
@@ -198,16 +195,16 @@ K.kit("grakk", {
         const h = K.hero, cast = 0.25, hand = K.hand(h, 1.1);
         K.foe.position.z = t < cast + 0.05 ? -2.0 : K.foe.position.z;
         if (t < 0.02) K.foe.position.set(0, 0, -2.0);
-        if (t < cast) { const k = t / cast; K.glow(hand.x, hand.y, hand.z, 14 * k, "#fff0b0"); if (dt > 0) K.P.emit(hand.x, hand.y, hand.z, { spd: 0.6, col: [1, 1, 0.9], col2: K.P0, life: 0.2, size: 0.25 * (0.5 + k), jit: 0.3 }); }
+        if (t < cast) { const k = t / cast; if (dt > 0) K.P.emit(hand.x, hand.y, hand.z, { spd: 0.6, col: [1, 1, 0.9], col2: K.P0, life: 0.2, size: 0.25 * (0.5 + k), jit: 0.3 }); }
         if (ev(cast)) {
           K.gust(h.position.x, h.position.z, h.rotation.y, { r: 3.4, arc: 0.72, dur: 0.3, len: 0.3, a: 1.4 });
           K.gust(h.position.x, h.position.z, h.rotation.y, { r: 2.4, arc: 0.6, dur: 0.22, len: 0.5, a: 0.9 });
-          K.flare(hand.x, hand.y, hand.z - 0.4, 2.4, 0.14, "#fff0b0"); K.flash(hand.x, 1.2, hand.z - 1, 60, 0.25);
+          K.flare(hand.x, hand.y, hand.z - 0.4, 2.4, 0.14, "#fff0b0");
           for (const s of [-0.5, 0, 0.5]) sparks(hand.x, 1.1, hand.z - 0.5, 8, Math.sin(s), -Math.cos(s), 9, 0.4);
           K.pushDir(V(0, 0, -1), 3, 0.18); K.hop(0.2);
         }
         if (ev(cast + 0.18)) {
-          const f = K.foe.position; K.flash(f.x, 1.2, f.z, 120, 0.4); K.flare(f.x, 1.1, f.z - 0.3, 3.2, 0.2);
+          const f = K.foe.position; K.flare(f.x, 1.1, f.z - 0.3, 3.2, 0.2);
           this.cT = 0; K.debris(f.x, f.z - 0.5, 6, { mat: K.stdMat("#8f877a"), size: [0.08, 0.16], up: [3, 6], trail: false });
           K.dustRing(f.x, f.z, 0.5, 6, { op: 0.3, speed: 2 }); this.stun = 1;
         }
@@ -231,7 +228,7 @@ K.kit("grakk", {
         this.trail.visible = t >= go && t < arrive + 0.2;
         if (this.trail.visible) { const head = p.clone(); head.y += 0.6; K.aim(this.trail, head, B.clone().sub(this.A), Math.min(L * k, 3), k * L); this.trail.material.uniforms.uFade.value = t < arrive ? 1 : 1 - (t - arrive) / 0.2; }
         if (ev(go)) K.dustRing(this.A.x, this.A.z, 0.4, 6, { op: 0.28, speed: 2 });
-        if (ev(arrive)) { const f = K.foe.position; K.flare(f.x, 0.9, f.z, 2.4, 0.15); K.flash(f.x, 1, f.z, 50, 0.3); K.wave(f.x, f.z, 0.3, 1.4, 0.3, 0.2, 0.8); K.P.emit(f.x, 0.8, f.z, { n: 16, spd: 5, col: K.WHITE, col2: K.P1, life: 0.3, size: 0.24, drag: 3 }); K.hop(0.1); }
+        if (ev(arrive)) { const f = K.foe.position; K.flare(f.x, 0.9, f.z, 2.4, 0.15); K.wave(f.x, f.z, 0.3, 1.4, 0.3, 0.2, 0.8); K.P.emit(f.x, 0.8, f.z, { n: 16, spd: 5, col: K.WHITE, col2: K.P1, life: 0.3, size: 0.24, drag: 3 }); K.hop(0.1); }
         const s = t - arrive, f = K.foe.position;
         this.ring.visible = s >= 0 && s < 0.8 + 0.2; this.ring.position.set(f.x, 0.05, f.z);
         if (this.ring.visible) { const u = this.ring.material.uniforms; u.uA.value = s < 0.8 ? 1 : 1 - (s - 0.8) / 0.2; u.uRot.value = s * 0.8; this.ring.scale.setScalar(1.1 - 0.2 * Math.min(1, s / 0.15)); }
@@ -256,7 +253,7 @@ K.kit("grakk", {
         const life = on ? Math.min(1, s / 0.15) : s >= 2.4 && s < 2.8 ? 1 - (s - 2.4) / 0.4 : 0;
         this.wall.visible = life > 0;
         K.setRing(this.wall, 3.0 + (s > 2.4 ? (s - 2.4) * 2 : 0), life, 0.38, 0.45);
-        if (on && dt > 0) { for (let i = 0; i < 2; i++) { const a = rand(0, TAU); const x = h.position.x + Math.cos(a) * 3, z = h.position.z + Math.sin(a) * 3; K.P.emit(x, rand(0.3, 1.3), z, { spd: 9, dx: -Math.sin(a), dz: Math.cos(a), cone: 0.15, col: [1, 1, 0.95], col2: K.P1, life: 0.25, size: 0.22, drag: 2 }); } K.glow(h.position.x, 1.2, h.position.z, 16); }
+        if (on && dt > 0) { for (let i = 0; i < 2; i++) { const a = rand(0, TAU); const x = h.position.x + Math.cos(a) * 3, z = h.position.z + Math.sin(a) * 3; K.P.emit(x, rand(0.3, 1.3), z, { spd: 9, dx: -Math.sin(a), dz: Math.cos(a), cone: 0.15, col: [1, 1, 0.95], col2: K.P1, life: 0.25, size: 0.22, drag: 2 }); } }
         if (on) for (let i = 0; i < 8; i++) if (ev(0.3 + i * 0.3)) { K.wave(h.position.x, h.position.z, 2.7, 3.3, 0.2, 0.14, 0.45); K.hop(0.08); }
         if (ev(0.3 + 2.4)) { K.wave(h.position.x, h.position.z, 2.8, 4.5, 0.4, 0.3, 1); K.dustRing(h.position.x, h.position.z, 2.6, 12, { tint: "#3a4466", op: 0.3, speed: 3 }); }
       },

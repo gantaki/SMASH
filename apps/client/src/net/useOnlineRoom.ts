@@ -17,6 +17,7 @@ import {
   type ChatPacket,
   type OnlineMatchConfig,
 } from "@smash/protocol";
+import { tKey, type Vars } from "../i18n/t.ts";
 import { guestSlotOf, pickCoopBots } from "./reconcile.ts";
 import { bindRoomControl } from "./roomControl.ts";
 import { createP2PRoom, type ActiveOnlineMatch, type P2PRoom } from "./p2p.ts";
@@ -29,6 +30,12 @@ import {
   isPlayableChampionId,
   type RematchState,
 } from "./rematch.ts";
+
+/** What went wrong with the room, as an English text marked for translation (the lobby shows it through `t`). */
+export interface RoomError {
+  text: string;
+  vars?: Vars;
+}
 
 export type { RematchState } from "./rematch.ts";
 
@@ -82,7 +89,7 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
   const [opponent, setOpponent, opponentRef] = useRoomState<OnlinePlayer | null>(null);
   const [activeMatch, setActiveMatch, activeMatchRef] = useRoomState<ActiveOnlineMatch | null>(null);
   const [rematchState, setRematchState, rematchRef] = useRoomState<RematchState>(EMPTY_REMATCH);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<RoomError | null>(null);
 
   const roomRef = useRef<P2PRoom | null>(null);
   const lastMatchId = useRef(0);
@@ -188,11 +195,11 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
       room.onError((msg) => {
         if (roomRef.current !== room) return;
         if (msg.includes("room full")) {
-          setError("There are already two players in this room.");
+          setError({ text: tKey("There are already two players in this room.") });
         } else if (msg.includes("turn") || msg.includes("peer-connect")) {
-          setError("Could not open a direct P2P connection (possibly a strict NAT or firewall).");
+          setError({ text: tKey("Could not open a direct P2P connection (possibly a strict NAT or firewall).") });
         } else {
-          setError(`Network error: ${msg}`);
+          setError({ text: tKey("Network error: {{msg}}"), vars: { msg } });
         }
       });
 
@@ -365,7 +372,7 @@ export function useOnlineRoom(initialChampion: ChampionId, arena: ArenaId = "cla
     (rawCode: string, champion: ChampionId) => {
       const normalized = rawCode.trim().toUpperCase();
       if (!isRoomCode(normalized)) {
-        setError("Wrong room code (it has 4 characters).");
+        setError({ text: tKey("Wrong room code (it has 4 characters).") });
         return;
       }
       const nextMe = { ...meRef.current, champion, ready: false };

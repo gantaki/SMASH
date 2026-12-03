@@ -58,11 +58,11 @@ Global, from the `Ability` and `AbilityStateSystem` templates:
 - **Cancel cooldown 1 s** (`InterruptCooldown`): our C has the same.
 - **Ability queue** (`EnableAbilityQueue`): a press is kept for 0.25 s while the cast in progress has at most 0.25 s
   left or the cooldown at most 0.1 s. Here: the cooldown part as it is (`rules.pressGrace` 0.1 s); the champion's own
-  action is waited out whatever its length, more forgiving on purpose (ADR 0023, ADR 0037).
+  action is waited out whatever its length, more forgiving on purpose (ADR 0023, ADR 0038).
 - **Lag compensation up to 0.15 s** (`MaxCompensatedLatency`).
 - Some quick blows hide the cast bar (`HideCastBar`: swipes, rushes). Here: no basic attack has a cast bar.
 
-The moment after a cast, here (`rules.afterCast`, ADR 0037): **0.2 s** after an ability, **0.1 s** after a basic shot,
+The moment after a cast, here (`rules.afterCast`, ADR 0038): **0.2 s** after an ability, **0.1 s** after a basic shot,
 **0.25 s** after a melee basic attack (the medians of the "After it" column). An ability with its own `recovery` keeps
 it. Walking is free meanwhile; a press waits it out.
 
@@ -89,7 +89,7 @@ swept hit test first.
   0.25–0.45 s. Ours are longer (3 m in 0.25 s is common) on purpose: walls and slams are what this game is about.
 - **A kill slows the game**: 1 s at ≈8% speed, back in the last 0.2 s; the round's last kill 1.8 s at ≈2%. Ours is
   the same since December 2026 (`DEFAULT_FEEL` in `render/feel.ts`; `GAME_DESIGN.md` §6 "Death slow motion"), and
-  there is no kill cam (ADR 0037).
+  there is no kill cam (ADR 0038).
 
 ## 6. What the floor shows
 
@@ -128,7 +128,7 @@ the floor for anyone. Here (`render/telegraph.ts`):
 
 ## 8. Taken, and what is left
 
-Taken in December 2026 ([ADR 0037](adr/0037-battlerite-cast-rhythm.md)): the moment after a cast and the global
+Taken in December 2026 ([ADR 0038](adr/0038-battlerite-cast-rhythm.md)): the moment after a cast and the global
 cooldown (§3), the queue's cooldown grace (§3), the interrupt flash and the shot line seen by its own side (§6), no
 cast bar on a basic attack (§3), the kill slow motion at Battlerite's strength (§5); the kill cam is gone.
 

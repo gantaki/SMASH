@@ -12,17 +12,16 @@ export interface PoolLook {
   /** Seconds to spill out to its full radius, and the share of it it starts from. */
   spill: number;
   from: number;
-  /** Bubbles, steam and fizz motes a frame at 60 fps (per 2.5 m of radius), and the lamp over it. */
+  /** Bubbles, steam and fizz motes a frame at 60 fps (per 2.5 m of radius). */
   bubbles: number;
   steam: number;
   fizz: number;
-  glow: number;
 }
 
 /** The Kimchi Jar's brine: see-through, flecked with pepper, fizzing. */
-export const BRINE: PoolLook = { sauce: { fleck: 1, wob: 0.45, glow: 0.45, op: 0.62, flow: 0.04, sheen: 0.3 }, spill: 0.25, from: 0.3, bubbles: 0.12, steam: 0, fizz: 0.3, glow: 0 };
+export const BRINE: PoolLook = { sauce: { fleck: 1, wob: 0.45, glow: 0.45, op: 0.62, flow: 0.04, sheen: 0.3 }, spill: 0.25, from: 0.3, bubbles: 0.12, steam: 0, fizz: 0.3 };
 /** Crab Ramen's broth: red, noodles in it, cream sheen, simmering. */
-export const BROTH: PoolLook = { sauce: { noodle: 1, noodleF: 10, fleck: 0.3, wob: 0.3, glow: 0.9, flow: 0.07, op: 0.95, sheen: 0.6 }, spill: 0.3, from: 0.25, bubbles: 0.22, steam: 0.3, fizz: 0, glow: 10 };
+export const BROTH: PoolLook = { sauce: { noodle: 1, noodleF: 10, fleck: 0.3, wob: 0.3, glow: 0.9, flow: 0.07, op: 0.95, sheen: 0.6 }, spill: 0.3, from: 0.25, bubbles: 0.22, steam: 0.3, fizz: 0 };
 
 /** Seconds a pool takes to fade at the end of its zone's time. */
 const FADE = 0.5;
@@ -74,7 +73,6 @@ export class Pools {
       const r = rand(0, 0.8) * radius;
       kit.particles.emit(x + Math.cos(a) * r, 0.1, z + Math.sin(a) * r, { spd: 0.1, vy: 0.9, col: rgbOf(p.core), col2: rgbOf(p.yel), life: 0.4, size: 0.14 });
     }
-    if (look.glow > 0) kit.glow(x, 0.8, z, p.mid, look.glow);
   }
 
   /** Drops the pools whose zones are gone. Once a frame, after the holds. */

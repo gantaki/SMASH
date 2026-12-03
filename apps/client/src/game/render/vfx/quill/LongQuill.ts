@@ -10,10 +10,10 @@ import type { ProjectileAbility } from "@smash/content";
 import { hasStatus, type SimEvent, type Unit } from "@smash/sim";
 import { chipMaterial, chips, dustRing } from "../earth.ts";
 import type { FxCtx } from "../kits.ts";
-import { flare, flash, glow, motes, paw, ringWave, splinters, veins, type Q } from "./parts.ts";
+import { flare, motes, paw, ringWave, splinters, veins, type Q } from "./parts.ts";
 
-/** The held quill: how high over the paw, how far it is drawn back over the wind-up (m); the tip's glow; drip chance. */
-const HOLD = { up: 0.45, rise: 0.1, back: 0.1, draw: 0.35, glow: 10, drip: [0.3, 0.5] as const };
+/** The held quill: how high over the paw, how far it is drawn back over the wind-up (m); drip chance. */
+const HOLD = { up: 0.45, rise: 0.1, back: 0.1, draw: 0.35, drip: [0.3, 0.5] as const };
 /** Seconds: veins in the stone fade over; the nail sinks in once the stun is over; the longest it is held. */
 const VEINS = { dur: 1.1, peak: 1.5 };
 const NAIL = { sink: 0.15, longest: 4 };
@@ -52,7 +52,6 @@ export class LongQuill {
     const draw = 1 - (1 - k) ** 2;
     const tip = paw(x, z, dx, dz, 1.15 + HOLD.up + HOLD.rise * k).addScaledVector(_d.set(dx, 0, dz), -(HOLD.back + HOLD.draw * draw));
     qs.quill(_c.copy(tip).addScaledVector(_d, -len / 2), _d, len, a.visual.size);
-    glow(kit, pal, tip.x, tip.y, tip.z, HOLD.glow * k);
     if (dt > 0 && Math.random() < HOLD.drip[0] + HOLD.drip[1] * k) kit.particles.emit(tip.x, tip.y, tip.z, { spd: 0.2, vy: -0.6, col: pal.hot, col2: pal.main, life: 0.35, size: 0.18 + 0.12 * k, grav: 5 });
   }
 
@@ -61,7 +60,6 @@ export class LongQuill {
     const { kit, pal } = this.q;
     const hand = paw(x, z, dx, dz);
     flare(kit, pal, hand.x, hand.y, hand.z, 1.4, 0.12);
-    flash(kit, pal, hand.x, hand.y, hand.z, 50, 0.22);
   }
 
   /** A blow of his landed on a unit (a damage event he is credited with): which way it throws. */
@@ -84,7 +82,6 @@ export class LongQuill {
     const { kit, pal } = this.q;
     const face = new THREE.Vector3(x + dx * u.radius, NAIL_Y, z + dz * u.radius);
     veins(kit, pal, _c.copy(face).addScaledVector(_d.set(dx, 0, dz), -0.03), -dx, -dz, VEINS.dur, VEINS.peak);
-    flash(kit, pal, face.x - dx * 0.6, face.y, face.z - dz * 0.6, 55, 0.3);
     flare(kit, pal, face.x - dx * 0.2, face.y, face.z - dz * 0.2, 1.3, 0.18);
     splinters(kit, pal, face.x - dx * 0.3, face.y, face.z - dz * 0.3, 16, -dx, -dz, 6, 1.4);
     chips(kit, face.x - dx * 0.3, face.y, face.z - dz * 0.3, 6, chipMaterial(), { dir: new THREE.Vector3(-dx, 0, -dz), cone: 0.9, speed: [2, 5], up: [3, 6], size: [0.07, 0.15], life: [0.6, 0.9] });

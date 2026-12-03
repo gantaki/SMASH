@@ -1,11 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ABILITY_SLOTS, ARENA_IDS, BOT_DIFFICULTIES, arenas, getChampion, playableChampions, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
+import { ABILITY_SLOTS, ARENA_IDS, BOT_DIFFICULTIES, getChampion, playableChampions, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
+import { abilityDescription, arenaDescription, arenaName, championBlurb, championRole, keyLabel } from "../i18n/content.ts";
+import { t, tKey } from "../i18n/t.ts";
 import { abilityCost } from "./abilityText.ts";
 import { ABILITY_ART, LOGO, MODE_ART, PORTRAITS, TILES } from "./art.ts";
 import { HowToPlay } from "./HowToPlay.tsx";
-import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL, KEY_LABELS } from "./icons.ts";
+import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL } from "./icons.ts";
+import { LangPicker } from "./LangPicker.tsx";
 import { Lobby } from "./Lobby.tsx";
 import { RichText } from "./RichText.tsx";
 import { SettingsButton, SettingsPanel } from "./Settings.tsx";
@@ -14,12 +17,14 @@ import { SoundToggle } from "./SoundToggle.tsx";
 export type PlayMode = "duel" | "duel2" | "online" | "training";
 
 const MODES: readonly { id: PlayMode; label: string }[] = [
-  { id: "duel", label: "Vs bot" },
-  { id: "duel2", label: "2v2" },
-  { id: "online", label: "Online" },
-  { id: "training", label: "Training" },
+  { id: "duel", label: tKey("Vs bot") },
+  { id: "duel2", label: tKey("2v2") },
+  { id: "online", label: tKey("Online") },
+  { id: "training", label: tKey("Training") },
 ];
-const DIFFICULTY_LABELS: Record<BotDifficulty, string> = { easy: "Easy", normal: "Normal", hard: "Hard" };
+const DIFFICULTY_LABELS: Record<BotDifficulty, string> = { easy: tKey("Easy"), normal: tKey("Normal"), hard: tKey("Hard") };
+/** The difficulties' names in the language in force. */
+export const difficultyLabels = (): Record<BotDifficulty, string> => ({ easy: t(DIFFICULTY_LABELS.easy), normal: t(DIFFICULTY_LABELS.normal), hard: t(DIFFICULTY_LABELS.hard) });
 /** How long the outgoing portrait stays mounted to fade out; matches `portrait-out` in styles.css. */
 const PORTRAIT_FADE_MS = 220;
 
@@ -79,14 +84,14 @@ function ArenaPicker({ arena, onArena }: { arena: ArenaId; onArena(id: ArenaId):
   const i = ARENA_IDS.indexOf(arena);
   const step = (d: number) => onArena(ARENA_IDS[(i + d + ARENA_IDS.length) % ARENA_IDS.length]!);
   return (
-    <div className="arena-pick" role="group" aria-label="Arena" title={arenas[arena].description}>
-      <button aria-label="Previous arena" onClick={() => step(-1)}>
+    <div className="arena-pick" role="group" aria-label={t("Arena")} title={arenaDescription(arena)}>
+      <button aria-label={t("Previous arena")} onClick={() => step(-1)}>
         <svg viewBox="0 0 12 12" aria-hidden="true">
           <path d="M8.5 1.5v9L2 6z" />
         </svg>
       </button>
-      <span aria-live="polite">{arenas[arena].name}</span>
-      <button aria-label="Next arena" onClick={() => step(1)}>
+      <span aria-live="polite">{arenaName(arena)}</span>
+      <button aria-label={t("Next arena")} onClick={() => step(1)}>
         <svg viewBox="0 0 12 12" aria-hidden="true">
           <path d="M3.5 1.5v9L10 6z" />
         </svg>
@@ -134,6 +139,7 @@ export function Menu(p: Props) {
       <header className="menu-top" inert={modal}>
         <img className="logo" src={LOGO} alt="SMASH" draggable={false} />
         <div className="menu-tools">
+          <LangPicker />
           <SoundToggle audio={p.audio} />
           <SettingsButton onClick={() => setSettingsOpen(true)} />
           <button className="pill" onClick={() => setHelp(true)}>
@@ -141,7 +147,7 @@ export function Menu(p: Props) {
               <circle cx="12" cy="12" r="9" />
               <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17v.01" />
             </svg>
-            How to play
+            {t("How to play")}
           </button>
         </div>
       </header>
@@ -150,7 +156,7 @@ export function Menu(p: Props) {
       {portrait && <img key={c.id} className="portrait" src={portrait} alt="" draggable={false} />}
 
       <main className="menu-main" inert={modal}>
-        <section className="hero" aria-label="Champion">
+        <section className="hero" aria-label={t("Champion")}>
           <div className="champs">
             {playableChampions.map((ch) => {
               const tile = TILES[ch.id];
@@ -172,11 +178,11 @@ export function Menu(p: Props) {
           {/* Keyed by champion: the block replays its entrance when the pick changes. */}
           <div className="hero-info" key={c.id}>
             <div>
-              <div className="eyebrow">{c.role}</div>
+              <div className="eyebrow">{championRole(c)}</div>
               <h1 className="hero-name">{c.name}</h1>
             </div>
 
-            <p className="hero-blurb">{c.blurb}</p>
+            <p className="hero-blurb">{championBlurb(c)}</p>
 
             <div className="kit">
               <div className="kit-row">
@@ -191,7 +197,7 @@ export function Menu(p: Props) {
                       <button
                         className="tile"
                         aria-pressed={v === shown}
-                        aria-label={`${v.name}, ${a.ex && shift ? `${EX_KEY_LABEL} + ` : ""}${KEY_LABELS[s]}`}
+                        aria-label={`${v.name}, ${a.ex && shift ? `${EX_KEY_LABEL} + ` : ""}${keyLabel(s)}`}
                         style={{ "--c": v.color } as React.CSSProperties}
                         onPointerEnter={() => setSlot(s)}
                         onFocus={() => setSlot(s)}
@@ -199,7 +205,7 @@ export function Menu(p: Props) {
                       >
                         <AbilityIcon icon={v.icon} />
                       </button>
-                      <kbd>{KEY_LABELS[s]}</kbd>
+                      <kbd>{keyLabel(s)}</kbd>
                     </div>
                   );
                 })}
@@ -208,7 +214,7 @@ export function Menu(p: Props) {
               {shown && (
                 <p className="kit-info">
                   <b>{shown.name}</b>
-                  {abilityCost(shown) && <span className="cost"> · {abilityCost(shown)}</span>} — <RichText text={shown.description} />
+                  {abilityCost(shown) && <span className="cost"> · {abilityCost(shown)}</span>} — <RichText text={abilityDescription(shown)} />
                 </p>
               )}
               {/* One quiet line under it, kept even when it is empty (the panel must not jump): a button's plain
@@ -216,7 +222,7 @@ export function Menu(p: Props) {
               <p className="kit-alt">
                 {shown && shown === base && base.ex && (
                   <>
-                    Hold {EX_KEY_LABEL} for its EX version: <b>{base.ex.name}</b>.
+                    {t("Hold {{key}} for its EX version:", { key: EX_KEY_LABEL })} <b>{base.ex.name}</b>.
                   </>
                 )}
               </p>
@@ -224,12 +230,12 @@ export function Menu(p: Props) {
           </div>
         </section>
 
-        <section className="playbar" aria-label="Game mode">
+        <section className="playbar" aria-label={t("Game mode")}>
           <div className="modes">
             {MODES.map((m) => (
               <button key={m.id} className="mode" aria-pressed={p.mode === m.id} onClick={() => p.onMode(m.id)}>
                 <img src={MODE_ART[m.id]} alt="" draggable={false} />
-                {m.label}
+                {t(m.label)}
               </button>
             ))}
           </div>
@@ -238,9 +244,9 @@ export function Menu(p: Props) {
           <div className="playbar-pick" style={bots ? undefined : { gridTemplateColumns: "minmax(0, 1fr)" }}>
             <ArenaPicker arena={p.arena} onArena={p.onArena} />
             {bots && (
-              <div className="pips" role="group" aria-label="Bot difficulty">
+              <div className="pips" role="group" aria-label={t("Bot difficulty")}>
                 {BOT_DIFFICULTIES.map((d, i) => (
-                  <button key={d} aria-pressed={p.difficulty === d} aria-label={DIFFICULTY_LABELS[d]} title={DIFFICULTY_LABELS[d]} onClick={() => p.onDifficulty(d)}>
+                  <button key={d} aria-pressed={p.difficulty === d} aria-label={t(DIFFICULTY_LABELS[d])} title={t(DIFFICULTY_LABELS[d])} onClick={() => p.onDifficulty(d)}>
                     {Array.from({ length: i + 1 }, (_, k) => (
                       <Skull key={k} />
                     ))}
@@ -252,19 +258,19 @@ export function Menu(p: Props) {
 
           {bots && (
             <button className="go big" onClick={p.onStart}>
-              Fight
+              {t("Fight")}
             </button>
           )}
 
           {p.mode === "online" && (
-            <Lobby champion={p.champion} online={p.online} difficulty={p.difficulty} onDifficulty={p.onDifficulty} difficultyLabels={DIFFICULTY_LABELS} />
+            <Lobby champion={p.champion} online={p.online} difficulty={p.difficulty} onDifficulty={p.onDifficulty} difficultyLabels={difficultyLabels()} />
           )}
 
           {p.mode === "training" && (
             <div className="playbar-row range">
-              <p className="playbar-note">Dummy, damage meter and balance sliders</p>
+              <p className="playbar-note">{t("Dummy, damage meter and balance sliders")}</p>
               <button className="go big" onClick={p.onStart}>
-                To the range
+                {t("To the range")}
               </button>
             </div>
           )}

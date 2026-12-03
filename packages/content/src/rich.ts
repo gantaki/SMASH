@@ -74,17 +74,20 @@ export const BLURB_MAX_LENGTH = 150;
 
 const TOKEN = /\{([^{}]+)\}|\[([a-z]+)\]|\*([^*]+)\*/g;
 
+// The units a value's tone is read from, in English and in the client's translations (apps/client/src/i18n: "11 урона",
+// "35 здоровья", "0,35 с"); a translated description is written in the same markup.
 function toneOf(text: string): RichTone {
-  if (/\bdamage$/.test(text)) return "damage";
-  if (/\bhealth$/.test(text)) return "heal";
-  if (/\d s$/.test(text)) return "time";
+  if (/\bdamage$|(^|\s)урона?$/.test(text)) return "damage";
+  if (/\bhealth$|(^|\s)здоровья$/.test(text)) return "heal";
+  if (/\d (s|с)$/.test(text)) return "time";
   return "value";
 }
 
+/** A decimal comma (a translation's "0,35 с") reads as a point. */
 function numberOf(text: string): number | null {
-  const m = /^[+−-]?(\d+(?:\.\d+)?)(%?)/.exec(text);
+  const m = /^[+−-]?(\d+(?:[.,]\d+)?)(%?)/.exec(text);
   if (!m) return null;
-  const n = Number(m[1]);
+  const n = Number(m[1]!.replace(",", "."));
   return m[2] === "%" ? n / 100 : n;
 }
 

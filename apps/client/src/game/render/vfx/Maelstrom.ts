@@ -82,7 +82,6 @@ export class Maelstrom {
         e.emit(x + Math.cos(a) * r, rand(0.2, 0.9), z + Math.sin(a) * r, { spd: 3 + 4 * k, dx: -Math.sin(a) - Math.cos(a) * 0.6, dz: Math.cos(a) - Math.sin(a) * 0.6, cone: 0.1, vy: 0.6, col: [0.95, 0.94, 1], col2: p.col[0], life: 0.4, size: 0.3 });
       }
     }
-    this.kit.glow(x, 1.5, z, p.hex, 40 + 80 * k);
   }
 
   private make(x: number, z: number, col: [RGB, RGB], hex: THREE.ColorRepresentation, t: number): Pool {
@@ -109,7 +108,6 @@ export class Maelstrom {
     const p = this.pools.get(id);
     if (p) this.drop(id, p);
     const main = color(hex);
-    kit.flash(x, 2, z, main, 260, 0.45);
 
     // The spout: a column of water streaks shooting up from the eye, then falling back.
     const spoutMat = ribbonMat(FOAM, main, INK, { count: 4, twist: 1.6, speed: 3, width: 0.5 });

@@ -9,8 +9,8 @@ import { abilityById, type Ability, type AbilitySlot } from "@smash/content";
 import type { Projectile, SimEvent } from "@smash/sim";
 import { rand } from "../../gfx.ts";
 import type { FxCtx } from "../kits.ts";
-import { CREST_HALF, LAMP, P0, SAT, WHITE, aim, crest, drop, flare, flowTrail, gather, set, slash, spray, tideStrip, under, wave, type Fm, type Strip } from "./parts.ts";
-import { aimDir, codeOf, count, hand, kitHas, unitOf, type Kit, type Part } from "./own.ts";
+import { CREST_HALF, P0, SAT, WHITE, aim, crest, drop, flare, flowTrail, gather, set, slash, spray, tideStrip, under, wave, type Fm, type Strip } from "./parts.ts";
+import { aimDir, codeOf, count, kitHas, unitOf, type Kit, type Part } from "./own.ts";
 
 const CODE = "lune_ebb";
 const SLOT: AbilitySlot = "secondary";
@@ -67,13 +67,11 @@ export class Ebb implements Part {
       const ang = Math.atan2(dx, dz);
       slash(kit, p.x + dx * 0.9, p.z + dz * 0.9, ang, { r: 1.9, inner: 0.55, arc: 0.75, dur: 0.3, trail: 0.6, a: 0.6, under: 0.55 });
       flare(kit, p.x + dx * 0.6, 1.0, p.z + dz * 0.6, 1.3, 0.14);
-      kit.flash(p.x + dx, 1.2, p.z + dz, LAMP, 12, 0.3);
       wave(kit, p.x + dx * 0.5, p.z + dz * 0.5, 0.3, 1.4, 0.3, 0.2, 0.4);
     } else if (e.t === "projectileEnd" && codeOf(e.abilityId) === CODE) {
       const w = this.waves.get(e.id);
       const ex = !!w?.ex;
       flare(kit, e.x, 0.9, e.z, 1.4, 0.16, SAT.main);
-      kit.flash(e.x, 1.2, e.z, LAMP, 14, 0.3);
       wave(kit, e.x, e.z, 0.3, 1.7, 0.35, 0.25, 0.55);
       if (!w) return;
       w.alive = false;
@@ -196,7 +194,6 @@ export class Ebb implements Part {
   /** Light gathered at both palms through the wind-up. */
   cast(unit: number, x: number, z: number, dx: number, dz: number, a: Ability, k: number, c: FxCtx, dt: number): void {
     if (a.vfx?.code !== CODE || c.hidden.has(unit) || !kitHas(unitOf(c.state, unit), SLOT, CODE)) return;
-    const h = hand(x, z, dx, dz, 1.1);
     if (dt > 0 && count(60, dt)) for (const sx of [-0.45, 0.45]) gather(this.kit, x + dx * 0.5 + dz * sx, 1.1, z + dz * 0.5 - dx * sx, 0.5, 0.22, 0.15);
   }
 
