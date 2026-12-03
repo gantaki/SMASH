@@ -1119,10 +1119,9 @@ export class GameView {
     /** Units slammed into a wall in this batch: the sim pushes the slam right before the stun it causes. */
     const slammed = new Set<number>();
     /** Quills stuck in a body driven in by a slam or a bump: a venom flare, bigger with every quill, and the count. */
-    const quillsDriven = (fx: Pick<typeof fx0, "wave" | "light">, p: Pick<typeof p0, "emit">, x: number, z: number, stacks: number): void => {
+    const quillsDriven = (fx: Pick<typeof fx0, "wave">, p: Pick<typeof p0, "emit">, x: number, z: number, stacks: number): void => {
       if (stacks <= 0) return;
       fx.wave(x, z, 1.3 + 0.35 * stacks, 0xe455c8, 0.32, true);
-      fx.light(x, 1.5, z, 0xe455c8, 50 + 15 * stacks, 0.25);
       p.emit(x, 1.2, z, { n: 10 + 8 * stacks, spd: 5, up: 0.6, col: rgb("#f4f0dc"), col2: rgb("#e455c8"), life: 0.45, size: 0.4, drag: 3 });
       overlay.floatText(x, 3.6, z, `quills ×${stacks}`, "#e455c8", true);
     };
@@ -1211,20 +1210,17 @@ export class GameView {
               }
             }
           } else if (a.kind === "projectile" && a.visual.shape === "bullet") {
-            // A gunshot: the ability's own muzzle flash, or a short hard flash, a puff of powder smoke and a light,
-            // bigger for a rifle or a slug. No light under the Spine flash: on the toon floor a point light is a
-            // hard-edged disc, and the effect has its own glow.
+            // A gunshot: the ability's own muzzle flash, or a short hard flash and a puff of powder smoke, bigger for
+            // a rifle or a slug.
             const big = !!a.visual.heavy;
             if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz)) {
               p.emit(e.x + dx * 0.95, 1.15, e.z + dz * 0.95, { n: big ? 9 : 4, spd: big ? 9 : 7, dx, dz, cone: 0.3, col: SPARK[0], col2: col[1], life: big ? 0.14 : 0.09, size: big ? 0.34 : 0.22 });
               p.emit(e.x + dx * 0.9, 1.15, e.z + dz * 0.9, { n: big ? 4 : 1, spd: 0.8, up: 0.6, col: DUST[0], col2: DUST[1], life: big ? 0.5 : 0.3, size: big ? 0.42 : 0.26, jit: 0.15 });
-              fx.light(e.x + dx, 1.4, e.z + dz, a.color, big ? 110 : 45, big ? 0.16 : 0.08);
             }
           } else if (a.kind === "projectile") {
             // Muzzle flash: the ability's own release effect, or sparks.
             if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz))
               p.emit(e.x + dx * 0.9, 1.15, e.z + dz * 0.9, { n: a.visual.heavy ? 22 : 10, spd: a.visual.heavy ? 5 : 3.5, dx, dz, cone: 0.45, col: col[0], col2: col[1], life: 0.3, size: a.visual.heavy ? 0.6 : 0.4 });
-            fx.light(e.x + dx, 1.4, e.z + dz, a.color, a.visual.heavy ? 90 : 40, 0.2);
           } else if (a.kind === "bristle") {
             // Quills up on the side he has turned to the aim.
             const half = a.halfAngleDeg * DEG;
@@ -1243,7 +1239,7 @@ export class GameView {
             fx.wave(e.x, e.z, a.radius, a.color, 0.4, true);
           } else if (a.kind === "recoil") {
             // Both barrels: the cone flashes, and its own blast goes off over it; or powder smoke and sparks fly out of
-            // it. A light goes off at the muzzle either way.
+            // it.
             const half = a.cone.halfAngleDeg * DEG;
             fx.cone(e.x, e.z, face, a.cone.range, half, a.color, 0.7);
             if (!this.spine.play(a.vfx?.fire, this.camera, e.x, e.z, dx, dz)) {
@@ -1253,7 +1249,6 @@ export class GameView {
               }
               p.emit(e.x + dx * 0.9, 1.1, e.z + dz * 0.9, { n: 16, spd: 2.2, up: 0.6, col: DUST[0], col2: DUST[1], life: 0.55, size: 0.6, jit: 0.4 });
             }
-            fx.light(e.x + dx, 1.4, e.z + dz, a.color, 140, 0.25);
           } else if (a.kind === "scurry") {
             fx.wave(e.x, e.z, 1.5, a.color, 0.28, true);
             p.emit(e.x, 0.6, e.z, { n: 18, spd: 4, dx: -dx, dz: -dz, cone: 0.8, col: col[0], col2: col[1], life: 0.35, size: 0.4 });
@@ -1314,7 +1309,6 @@ export class GameView {
                 const nz = fd > 0 ? -fdz / fd : 0;
                 p.emit(e.x, 1.1, e.z, { n: e.heavy ? 16 : 6, spd: e.heavy ? 6 : 4.5, dx: nx, dz: nz, cone: 0.9, col: SPARK[0], col2: col[1], life: e.heavy ? 0.3 : 0.2, size: e.heavy ? 0.36 : 0.24 });
                 if (e.heavy) fx.wave(e.x, e.z, 1.1, a.color, 0.2);
-                fx.light(e.x, 1.2, e.z, a.color, e.heavy ? 80 : 30, 0.12);
               }
             } else if (!played) fx.boom(e.x, e.z, e.heavy ? 1.7 : 0.75, col, a?.color ?? 0xffa050);
             this.sound(a?.sfx?.hit ?? "fire_hit", e.x, e.z, e.heavy ? 1 : 0.8);
@@ -1382,17 +1376,14 @@ export class GameView {
               p.emit(e.x0 + (e.x1 - e.x0) * k, 0.25, e.z0 + (e.z1 - e.z0) * k, { n: 4, spd: 2.5, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.45, jit: 0.4 });
             }
           }
-          if (a) fx.light((e.x0 + e.x1) / 2, 0.6, (e.z0 + e.z1) / 2, a.color, 30, 0.2);
           break;
         }
         case "kindle": {
           // A shot catches fire crossing its owner's wall.
-          fx.light(e.x, 1, e.z, 0xff7a2b, 45, 0.18);
           fx.firewall.kindle(e.x, e.z);
           break;
         }
         case "companionCharged": {
-          fx.light(e.x, 1.6, e.z, 0xff7a2b, 50, 0.3);
           p.emit(e.x, 1.6, e.z, { n: 22, spd: 3.5, up: 0.5, col: rgb("#fff0c0"), col2: rgb("#ff5a1f"), life: 0.45, size: 0.36 });
           break;
         }
@@ -1581,7 +1572,6 @@ export class GameView {
           // A hybrid: the code effect it names is drawn along the jump, beside the Spine flashes at its ends.
           if (seenFrom && seenTo && codeOn(a?.vfx?.code, "blink")) {
             fx.blinkTrail.play(e.fromX, e.fromZ, e.toX, e.toZ, col);
-            fx.light(e.toX, 1.2, e.toZ, hex, 40, 0.25);
           }
           break;
         }
@@ -1611,7 +1601,6 @@ export class GameView {
             fx.disc(e.x, e.z, e.radius, a?.color ?? 0xff7a2b, 0.32, 0.5);
             p.emit(e.x, 1, e.z, { n: 50, spd: 8, col: col[0], col2: col[1], life: 0.5, size: 0.52, drag: 3 });
           }
-          fx.light(e.x, 1.5, e.z, a?.color ?? 0xff7a2b, 160, 0.35);
           // A brace bursts a second after it was raised: its sound belongs here, not to the key press.
           // So does the blast a blink arrives in.
           if (a?.kind === "brace" || a?.kind === "blink") this.sound(a.sfx?.hit, e.x, e.z);
@@ -1859,7 +1848,6 @@ export class GameView {
           }
           // Springs and cogs, thrown up and falling back: what a Spine effect laid on the floor cannot do.
           p.emit(e.x, 0.6, e.z, { n: 14, spd: 6, up: 1.4, vy: 4, col: rgb("#d9b358"), col2: rgb("#2f9d7a"), life: 1, size: 0.28, grav: 9, jit: 0.6 });
-          fx.light(e.x, 1.3, e.z, 0xffb347, 200, 0.45);
           this.shakeAt(e.x, e.z, 0.6);
           this.sound("fire_explosion", e.x, e.z, 0.85);
           break;
@@ -2088,7 +2076,6 @@ export class GameView {
           this.sound("rift_erupt", mid.x, mid.z);
           // A rift erupts every few seconds for the whole match: a nudge, not a jolt.
           this.shakeAt(mid.x, mid.z, 0.18);
-          fx.light(mid.x, 2, mid.z, 0xff7a2b, 220, 0.6);
           break;
         }
         case "shardSpawn":
@@ -2209,7 +2196,6 @@ export class GameView {
           // The candle goes off over the head; thrown, a ring runs out from where the witch stood, the way it throws.
           p.emit(e.x, 2.6, e.z, { n: 46, spd: 6, up: 0.5, col: WAX[0], col2: FLAME[1], life: 0.55, size: 0.5, drag: 2.5, grav: 4, jit: 0.4 });
           fx.wave(e.x, e.z, 1.6, 0xffb347, 0.3, true);
-          fx.light(e.x, 2.2, e.z, 0xffb347, 120, 0.3);
           const away = Math.hypot(e.x - e.fromX, e.z - e.fromZ);
           if (e.thrown && away > 1e-6) p.emit(e.x, 1, e.z, { n: 16, spd: 7, dx: (e.x - e.fromX) / away, dz: (e.z - e.fromZ) / away, cone: 0.5, col: FLAME[0], col2: FLAME[1], life: 0.35, size: 0.4, drag: 2 });
           this.sound("fire_explosion", e.x, e.z, 0.6);
@@ -2259,7 +2245,6 @@ export class GameView {
         case "explosion":
           fx.boom(e.x, e.z, e.radius, [rgb("#ffd36b"), rgb("#c0392b")], 0xff7a2b);
           p.emit(e.x, 0.8, e.z, { n: 80, spd: 10, up: 1, vy: 2.5, col: rgb("#ffd36b"), col2: rgb("#5a1a0a"), life: 0.9, size: 0.7, drag: 1.5, grav: 6, jit: 1 });
-          fx.light(e.x, 1.5, e.z, 0xff7a2b, 260, 0.5);
           this.shakeAt(e.x, e.z, 0.8);
           this.sound("fire_explosion", e.x, e.z);
           break;

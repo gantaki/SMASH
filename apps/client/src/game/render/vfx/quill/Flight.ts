@@ -1,7 +1,6 @@
 // Every quill of his kit in flight (Quill Spray, Long Quill, the Bristle's answers, Quillburst and the Hoglet's echo):
 // the view draws the quill itself (Fx.makeProjectile, `shape: "quill"`); here a thin tracer of venom light trails it,
-// short and fast, and catches up once it stops. Where it strikes: a glint of venom, bone splinters, motes; a heavy quill
-// lights the lamp. One instanced draw for every tracer at once (parts.ts QuillSet).
+// short and fast, and catches up once it stops. Where it strikes: a glint of venom, bone splinters, motes. One instanced draw for every tracer at once (parts.ts QuillSet).
 
 import * as THREE from "three";
 import type { Projectile, SimEvent } from "@smash/sim";

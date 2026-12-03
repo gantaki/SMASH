@@ -10,7 +10,7 @@ import type { GroundAoeAbility } from "@smash/content";
 import type { GroundEffect, MatchState } from "@smash/sim";
 import { dustRing } from "../earth.ts";
 import type { FxCtx } from "../kits.ts";
-import { disposeMesh, flare, flash, glow, inDisc, motes, rainMesh, ringWave, setU, splinters, type Q, type Shot } from "./parts.ts";
+import { disposeMesh, flare, inDisc, motes, rainMesh, ringWave, setU, splinters, type Q, type Shot } from "./parts.ts";
 import type { FloorMesh } from "../earth.ts";
 
 /** The sheaf fired up: how many, how fast (m/s), how far each flies, how far apart they leave (s), their spread. */
@@ -31,8 +31,6 @@ const SPREAD = 0.91;
 const ZONE = { a: 0.5, fade: 0.6, land: 0.08, landFade: 0.3 };
 /** The rings closing in, at these shares of the delay. */
 const RINGS = [0, 0.33, 0.57, 0.73, 0.83];
-/** The glow over the circle through the warning (lamp intensity): from, plus at the end. */
-const GLOW = { from: 2, add: 5 };
 
 interface Rain {
   x: number;
@@ -56,18 +54,12 @@ export class QuillRain {
     private readonly quill: { len: number; r: number },
   ) {}
 
-  /** The wind-up: a glow gathers on his back (toward the aim, which his back is turned to). */
-  cast(x: number, z: number, dx: number, dz: number, k: number): void {
-    glow(this.q.kit, this.q.pal, x + dx * 0.3, 1.5, z + dz * 0.3, 6 * k);
-  }
-
   /** The sheaf goes up off his back, at (x, z), toward the circle along (dx, dz). */
   fire(x: number, z: number, dx: number, dz: number): void {
     const { kit, pal, shots } = this.q;
     const bx = x + dx * 0.3;
     const bz = z + dz * 0.3;
     flare(kit, pal, bx, 1.6, bz, 1.5, 0.14);
-    flash(kit, pal, bx, 1.6, bz, 40, 0.2);
     ringWave(kit, pal, x, z, 0.3, 1.2, 0.25, 0.15, 0.55);
     splinters(kit, pal, bx, 1.6, bz, 8, dx * 0.2, dz * 0.2, 3, 1.5);
     for (let i = 0; i < SHEAF.n; i++) {
@@ -133,7 +125,6 @@ export class QuillRain {
     const rain = this.rains.get(id);
     if (rain) rain.after = 0;
     ringWave(kit, pal, x, z, r * 0.55, r * 1.27, 0.35, 0.2, 0.4);
-    flash(kit, pal, x, 1.2, z, 28, 0.3);
     dustRing(kit, x, z, r * 0.73, 9, { speed: 2, opacity: 0.22, life: 0.8, size: [0.6, 1.4] });
     kit.particles.emit(x, 0.3, z, { n: 10, spd: 3, up: 0.8, col: pal.bone, col2: pal.main, life: 0.3, size: 0.16, jit: r });
     const team = rain?.team ?? -1;
@@ -175,7 +166,6 @@ export class QuillRain {
       setU(rain.zone, "uK", k);
       setU(rain.zone, "uA", ZONE.a * Math.max(0, 1 - after / ZONE.fade));
       setU(rain.zone, "uLand", rain.after < 0 ? 0 : ZONE.land * Math.max(0, 1 - after / ZONE.landFade) ** 2);
-      if (rain.after < 0) glow(kit, pal, rain.x, 0.8, rain.z, GLOW.from + GLOW.add * k);
       if (after >= ZONE.fade) {
         disposeMesh(rain.zone);
         this.rains.delete(id);

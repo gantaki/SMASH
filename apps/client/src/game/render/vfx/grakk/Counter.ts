@@ -18,9 +18,6 @@ const WARD = { r: 1.45, tall: 1.25, a: 0.35, rise: 0.12, fade: 0.15 };
 const BURST = { dur: 0.25, swell: 1.2, a: 0.55, hit: 0.5 };
 /** The cut: width (m), seconds it takes to reach the attacker, seconds it then fades. */
 const CUT = { width: 0.5, reach: 0.12, fade: 0.3 };
-/** The ward's light. */
-const GLOW = 10;
-
 interface Hold {
   mesh: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   t: number;
@@ -51,7 +48,6 @@ export class Counter {
     const u = h.mesh.material.uniforms;
     u.uA!.value = Math.min(1, h.t / WARD.rise) * WARD.a;
     u.uTime!.value = time;
-    kit.glow(x, 1.2, z, hex, GLOW);
   }
 
   /** Unit `id`'s stance caught a hit from `by` (drawn at bx, bz): the ward bursts, a cut flies to the attacker. */
@@ -78,7 +74,6 @@ export class Counter {
     const nz = dz / d;
     const ix = x + nx * 1.3;
     const iz = z + nz * 1.3;
-    kit.flash(ix, 1.2, iz, hex, 18, 0.3);
     flareAt(kit, tex().glow, ix, 1.15, iz, 2.2, 0.15, dim(hex));
     earthRing(kit, x, z, 0.8, 3, 0.35, pal, 0.25, 0.45, 0.45);
     kit.particles.emit(ix, 1.15, iz, { n: 30, spd: 9, dx: nx, dz: nz, cone: 1.4, up: 0.4, vy: 1.5, col: steel(col), col2: col[1], life: 0.35, size: 0.22, drag: 3, grav: 6 });

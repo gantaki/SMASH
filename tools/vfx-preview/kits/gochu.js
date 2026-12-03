@@ -102,13 +102,13 @@ function pinch(h, { r = 2.75, half = 0.96, strong = false, a = 1, sear = true } 
     chiliSparks(tip.x, tip.y, tip.z, strong ? 26 : 10, Math.sin(f), Math.cos(f), strong ? 9 : 6);
     if (sear) K.scorch(tip.x, tip.z, strong ? 1.0 : 0.6, strong ? 0.9 : 0.55, { crack: strong ? 0.6 : 0, warm: 1, char: 0.25, hot: 0.2 });
     steam(tip.x, 1.2, tip.z, 0.4, strong ? 1.6 : 1.0, { life: 0.9, op: 0.3 });
-    if (strong) { K.flash(tip.x, 0.6, tip.z, 18, 0.3); K.wave(tip.x, tip.z, 0.2, 1.4, 0.3, 0.22, 0.8); K.hop(0.18); }
+    if (strong) { K.wave(tip.x, tip.z, 0.2, 1.4, 0.3, 0.22, 0.8); K.hop(0.18); }
   });
   return tip;
 }
 // The ambush-ready claw: heat dripping off it and a breath of steam (empowered, 3 s after the veil).
 function hotClaw(h, dt) {
-  const hand = K.hand(h, 1.1); K.glow(hand.x, hand.y, hand.z, 6);
+  const hand = K.hand(h, 1.1);
   for (let i_ = dt > 0 ? per(dt, 0.55) : 0; i_-- > 0;) K.P.emit(hand.x, hand.y + 0.15, hand.z, { spd: 0.3, vy: 0.9, col: K.WHITE, col2: K.P1, life: 0.38, size: 0.22, size1: 0.05, jit: 0.25 });
   for (let i_ = dt > 0 ? per(dt, 0.05) : 0; i_-- > 0;) steam(hand.x, hand.y + 0.3, hand.z, 0.25, 0.8, { life: 0.8, op: 0.25 });
 }
@@ -157,7 +157,7 @@ function shards(x, y, z, n, dir) {
 function breakJar(jar, dur, dir) {
   const p = jar.position; jar.visible = false;
   shards(p.x, 0.6, p.z, 12, dir);
-  K.flare(p.x, 0.7, p.z, 1.8, 0.15); K.flash(p.x, 0.8, p.z, 30, 0.3);
+  K.flare(p.x, 0.7, p.z, 1.8, 0.15);
   K.P.emit(p.x, 0.6, p.z, { n: 34, spd: 5, up: 1, vy: 2, col: K.WHITE, col2: K.P1, life: 0.55, size: 0.3, grav: 9, drag: 1 });
   K.P.emit(p.x, 0.5, p.z, { n: 20, spd: 4, up: 0.8, vy: 1.5, col: PL, col2: K.P1, life: 0.6, size: 0.18, grav: 9 });
   K.wave(p.x, p.z, 0.3, 2.5, 0.35, 0.2, 0.45);
@@ -208,14 +208,12 @@ K.kit("gochu", {
         this.cake.visible = t < cast || fly; this.trail.visible = fly || (d >= L && d < L + 2);
         if (t < cast) {
           this.cake.position.copy(hand); this.cake.rotation.set(0, 0, t * 4);
-          K.glow(hand.x, hand.y, hand.z, 6 * t / cast);
           for (let i_ = dt > 0 ? per(dt, 0.25) : 0; i_-- > 0;) steam(hand.x, hand.y + 0.2, hand.z, 0.2, 0.7, { life: 0.7, op: 0.3 });
         }
         if (ev(cast)) { K.flare(hand.x, hand.y, hand.z, 1.4, 0.12); chiliSparks(hand.x, hand.y, hand.z, 8, 0, -1, 5); }
         if (fly) {
           const p = hand.clone().lerp(to, d / L); this.cake.position.copy(p); this.cake.rotation.set(-d * 1.6, 0, 0.3);
           K.aim(this.trail, p, to.clone().sub(hand), Math.min(d, 2.6), d); this.trail.material.uniforms.uFade.value = 1;
-          K.glow(p.x, p.y, p.z, 8);
           if (dt > 0) {
             for (let i_ = per(dt, 0.5); i_-- > 0;) steam(p.x, p.y + 0.1, p.z + 0.2, 0.2, 0.8, { life: 0.6, op: 0.32, v: V(rand(-0.2, 0.2), 0.9, 0.6) });
             for (let i_ = per(dt, 0.6); i_-- > 0;) K.P.emit(p.x, p.y, p.z, { spd: 0.6, vy: -0.5, col: K.WHITE, col2: K.P1, life: 0.35, size: 0.16, grav: 6, jit: 0.2 });
@@ -223,7 +221,7 @@ K.kit("gochu", {
         } else if (this.trail.visible) { this.trail.material.uniforms.uFade.value = Math.max(0, 1 - (d - L) / 2); }
         const hitT = cast + L / sp, f = K.foe.position;
         if (ev(hitT)) {
-          K.flare(to.x, to.y, to.z, 2.4, 0.16); K.flash(to.x, 1.1, to.z, 60, 0.3);
+          K.flare(to.x, to.y, to.z, 2.4, 0.16);
           K.P.emit(to.x, to.y, to.z, { n: 18, spd: 5, up: 0.8, vy: 2, col: K.WHITE, col2: K.P1, life: 0.5, size: 0.24, grav: 9, dx: 0, dz: -1, cone: 1.2 });
           K.P.emit(to.x, to.y, to.z, { n: 10, spd: 4, up: 0.6, vy: 1.5, col: PL, col2: K.P1, life: 0.55, size: 0.16, grav: 9 });
           const sp2 = sauce(1.0, { wob: 0.6, fleck: 0.6, op: 0.9 }); sp2.position.set(f.x + 0.2, 0.035, f.z + 0.5); sp2.rotation.y = rand(0, TAU);
@@ -232,7 +230,7 @@ K.kit("gochu", {
           K.hop(0.15); this.burnT = 0;
         }
         if (this.burnT !== undefined && this.burnT < 3) {
-          this.burnT += dt; burnOn(K.foe, dt); K.glow(f.x, 1, f.z, 4);
+          this.burnT += dt; burnOn(K.foe, dt);
           if (Math.floor(this.burnT) !== Math.floor(this.burnT - dt) && this.burnT < 3) { K.flare(f.x, 1.0, f.z + 0.3, 1.2, 0.12); K.P.emit(f.x, 1, f.z + 0.3, { n: 8, spd: 2.5, vy: 1, col: K.WHITE, col2: K.P1, life: 0.3, size: 0.2 }); }
         }
       },
@@ -274,7 +272,7 @@ K.kit("gochu", {
           const reach = ke;
           for (let i = per(dt, 2); i-- > 0;) { const q = rand(0, reach), p = A.clone().lerp(B, q); K.P.emit(p.x, 0.08, p.z + rand(-0.8, 0.8), { spd: 0.1, vy: 1.1, col: K.WHITE, col2: K.P1, life: 0.5, size: 0.2, size1: 0.04 }); }
           for (let i_ = per(dt, 0.08); i_-- > 0;) { const p = A.clone().lerp(B, rand(0, reach)); steam(p.x, 0.3, p.z + rand(-0.6, 0.6), 0.4, 1.3, { life: 1.2, op: 0.22 }); }
-          const c = A.clone().lerp(B, reach * 0.5); K.glow(c.x, 0.6, c.z, 5);
+          const c = A.clone().lerp(B, reach * 0.5);
         }
         // The foe stands in the sauce: burns, a flash on each tick.
         if (s > 0.2 && s < life + 1.5) burnOn(f, dt, s < life ? 1 : 0.5);
@@ -311,7 +309,7 @@ K.kit("gochu", {
         if (ev(v0)) {
           const x = P0.x, z = P0.z;
           for (let i = 0; i < 14; i++) { const a = rand(0, TAU), r = rand(0.2, 1.3); steam(x + Math.cos(a) * r, rand(0.3, 1.2), z + Math.sin(a) * r, 1.0, rand(2.4, 3.2), { life: rand(1.8, 2.4), op: 0.5, v: V(Math.cos(a) * 1.4, rand(0.7, 1.3), Math.sin(a) * 1.4), delay: rand(0, 0.12) }); }
-          K.wave(x, z, 0.3, 2.2, 0.5, 0.22, 0.4); K.flash(x, 1, z, 18, 0.4);
+          K.wave(x, z, 0.3, 2.2, 0.5, 0.22, 0.4);
           K.P.emit(x, 0.6, z, { n: 14, spd: 2.5, vy: 1.4, col: K.WHITE, col2: K.P0, life: 0.6, size: 0.22, drag: 2, jit: 0.8 });
           if (ex) K.P.emit(x, 1.0, z, { n: 40, spd: 3, up: 0.6, vy: 1.5, col: K.P0, col2: K.P1, life: 1.2, size: 0.14, drag: 2.5, grav: 1.5, jit: 1.2 });
         }
@@ -356,7 +354,7 @@ K.kit("gochu", {
         const h = K.hero, f = K.foe, slam = this.n % 2 === 1, cast = 0.3, fly = 0.3, from = -0.8, to = slam ? 3.35 : 3.5;
         h.position.set(0, 0, 1); h.rotation.y = Math.PI;
         this.jar.visible = slam && t < cast + fly; this.jar.position.set(0, 0.66, 4.75); this.jar.rotation.set(0, 0.4, 0);
-        if (t < cast) { f.position.set(0, f.position.y, from); const k = t / cast; for (const s of [-1, 1]) { const hp = V(s * 0.45, 1.1, 0.5); K.glow(hp.x, hp.y, hp.z, 7 * k); for (let i_ = dt > 0 ? per(dt, 0.4) : 0; i_-- > 0;) K.P.emit(hp.x, hp.y, hp.z, { spd: 0.4, vy: 0.6, col: K.WHITE, col2: K.P1, life: 0.3, size: 0.2 * (0.5 + k), jit: 0.2 }); } }
+        if (t < cast) { f.position.set(0, f.position.y, from); const k = t / cast; for (const s of [-1, 1]) { const hp = V(s * 0.45, 1.1, 0.5); for (let i_ = dt > 0 ? per(dt, 0.4) : 0; i_-- > 0;) K.P.emit(hp.x, hp.y, hp.z, { spd: 0.4, vy: 0.6, col: K.WHITE, col2: K.P1, life: 0.3, size: 0.2 * (0.5 + k), jit: 0.2 }); } }
         if (ev(cast)) {
           pinch(h, { r: 2.4, half: 0.7, a: 1.1, sear: false });
           K.flare(0, 1.1, from, 1.8, 0.14); chiliSparks(0, 1.1, from, 12, 0, 1, 5, 1.2);
@@ -375,7 +373,7 @@ K.kit("gochu", {
           f.rotation.x = 0; const p = f.position;
           K.dustRing(p.x, p.z, 0.5, 8, { op: 0.32, speed: 2.5 }); K.wave(p.x, p.z, 0.3, 1.5, 0.3, 0.18, 0.45);
           K.P.emit(p.x, 0.3, p.z, { n: 12, spd: 4, up: 0.4, col: K.WHITE, col2: K.P1, life: 0.3, size: 0.2, drag: 3 });
-          if (slam) { K.flash(0, 1, 4.2, 35, 0.35); K.flare(0, 1.0, 4.1, 2.0, 0.16); breakJar(this.jar, 3.4 - (cast + fly) - 0.05, V(0, 0, 1)); this.stun = 1; K.hop(0.2); }
+          if (slam) { K.flare(0, 1.0, 4.1, 2.0, 0.16); breakJar(this.jar, 3.4 - (cast + fly) - 0.05, V(0, 0, 1)); this.stun = 1; K.hop(0.2); }
         }
         if ((this.stun ?? 0) > 0) { this.stun -= dt; stunMotes(f, dt); }
       },
@@ -428,10 +426,9 @@ K.kit("gochu", {
             for (let i_ = per(dt, 0.5); i_-- > 0;) K.smoke(pos.x, 0.2, pos.z, V(rand(-0.5, 0.5), 0.4, rand(-0.5, 0.5)), 0.7, 0.4, 1.0, 0.25, "#c4b49a");
             K.P.emit(pos.x, 1.0, pos.z, { spd: 2, up: 0.5, vy: 2, col: PL, col2: K.P1, life: 0.45, size: 0.14, grav: 9 });
           }
-          K.glow(pos.x, 0.8, pos.z, 6);
         }
         // Runs over the foe: knocked 3 m the way it rolls.
-        if (ev(hitT)) { const p = f.position; K.flare(p.x, 1.0, p.z, 2.4, 0.15); K.flash(p.x, 1, p.z, 60, 0.3); chiliSparks(p.x, 1.0, p.z, 20, this.d1.x, this.d1.z, 7, 1); K.wave(p.x, p.z, 0.3, 1.4, 0.3, 0.2, 0.8); K.pushDir(this.d1, 3, 0.18); K.hop(0.3); }
+        if (ev(hitT)) { const p = f.position; K.flare(p.x, 1.0, p.z, 2.4, 0.15); chiliSparks(p.x, 1.0, p.z, 20, this.d1.x, this.d1.z, 7, 1); K.wave(p.x, p.z, 0.3, 1.4, 0.3, 0.2, 0.8); K.pushDir(this.d1, 3, 0.18); K.hop(0.3); }
         if (ev(t1)) { const c = this.C; K.flare(c.x + 0.5, 0.7, c.z, 2.0, 0.14); K.dustRing(c.x + 0.4, c.z, 0.3, 6, { op: 0.3, speed: 2 }); K.wave(c.x, c.z, 0.2, 1.2, 0.25, 0.18, 0.7); K.P.emit(c.x + 0.6, 0.7, c.z, { n: 16, spd: 6, dx: -1, dz: 0, cone: 1, up: 0.4, col: K.WHITE, col2: K.P1, life: 0.3, size: 0.22, drag: 3 }); }
         if (ev(t2)) { K.dustRing(this.E.x, this.E.z, 0.5, 6, { op: 0.28, speed: 1.6 }); K.wave(this.E.x, this.E.z, 0.3, 1.1, 0.3, 0.18, 0.5); }
         // Standing as cover: fermentation fizz from under the lid.
@@ -472,7 +469,7 @@ ${K.GLSL.END}`, 1, { uA: { value: 0 } }, { additive: false, order: 1 }));
         const cast = 0.3, delay = 0.8, land = cast + delay, life = 3.5, T = this.T, h = K.hero, f = K.foe;
         f.position.x = 0.9; f.position.z = -5.4;
         const hand = K.hand(h, 1.5);
-        if (t < cast) { K.glow(hand.x, hand.y, hand.z, 10 * t / cast); if (dt > 0) K.P.emit(hand.x, hand.y, hand.z, { spd: 0.5, vy: 5, col: K.WHITE, col2: K.P0, life: 0.35, size: 0.24, jit: 0.3 }); }
+        if (t < cast) { if (dt > 0) K.P.emit(hand.x, hand.y, hand.z, { spd: 0.5, vy: 5, col: K.WHITE, col2: K.P0, life: 0.35, size: 0.24, jit: 0.3 }); }
         if (ev(cast)) { K.flare(hand.x, hand.y + 0.4, hand.z, 1.8, 0.16); K.P.emit(hand.x, hand.y, hand.z, { n: 16, spd: 1, vy: 9, col: K.WHITE, col2: K.P0, life: 0.4, size: 0.24, jit: 0.3 }); steam(hand.x, 1.8, hand.z, 0.4, 1.2, { life: 0.8, op: 0.3 }); }
         // The fall: from above and toward the camera, accelerating, tumbling a little, steaming and spilling.
         const k = clamp01((t - cast) / delay), falling = t >= cast && t < land;
@@ -485,17 +482,15 @@ ${K.GLSL.END}`, 1, { uA: { value: 0 } }, { additive: false, order: 1 }));
             for (let i_ = per(dt, 0.7); i_-- > 0;) steam(p.x + rand(-0.5, 0.5), p.y + 1.2, p.z + rand(-0.5, 0.5), 0.5, 1.6, { life: 0.7, op: 0.38, v: V(0, 2.5, 0) });
             K.P.emit(p.x + rand(-0.6, 0.6), p.y + 0.9, p.z + rand(-0.6, 0.6), { spd: 0.5, vy: 2, col: K.WHITE, col2: K.P1, life: 0.5, size: 0.2, grav: 4 });
           }
-          K.glow(p.x, p.y + 1, p.z, 8);
         }
         this.shadow.visible = this.outerRing.visible = this.innerRing.visible = falling;
         if (falling) {
           this.shadow.scale.setScalar(1.0 + 0.8 * k); this.shadow.material.uniforms.uA.value = 0.15 + 0.4 * k * k;
           this.outerRing.material.uniforms.uA.value = 0.2 + 0.45 * k; this.innerRing.material.uniforms.uR.value = 3.4 * (1 - k) + 0.2; this.innerRing.material.uniforms.uA.value = 0.55;
-          K.glow(T.x, 0.5, T.z, 6 * k);
         }
         if (ev(land)) {
           this.pot.position.copy(T); this.pot.rotation.set(0, 1.5, 0);
-          K.flash(T.x, 1.2, T.z, 140, 0.5); K.flare(T.x, 1.0, T.z, 5, 0.22);
+          K.flare(T.x, 1.0, T.z, 5, 0.22);
           K.wave(T.x, T.z, 0.6, 3.8, 0.45, 0.35, 1.0); K.wave(T.x, T.z, 0.3, 2.4, 0.3, 0.25, 0.8);
           K.P.emit(T.x, 1.0, T.z, { n: 70, spd: 9, up: 1.2, vy: 3.5, col: K.WHITE, col2: K.P1, life: 0.9, size: 0.34, drag: 1.5, grav: 10, jit: 1.2 });
           K.P.emit(T.x, 1.0, T.z, { n: 24, spd: 6, up: 1.4, vy: 4, col: K.rgb(NOODLE), col2: PL, life: 0.8, size: 0.2, grav: 10, jit: 1 });
@@ -513,7 +508,6 @@ ${K.GLSL.END}`, 1, { uA: { value: 0 } }, { additive: false, order: 1 }));
           if (s < life - 0.3 && dt > 0) {
             for (let i_ = per(dt, 0.22); i_-- > 0;) { const a = rand(0, TAU), r = rand(0.6, 2.9); bubble(T.x + Math.cos(a) * r, T.z + Math.sin(a) * r, rand(0.2, 0.42)); }
             for (let i_ = per(dt, 0.3); i_-- > 0;) { const a = rand(0, TAU), r = rand(0, 2.8); steam(T.x + Math.cos(a) * r, 0.3, T.z + Math.sin(a) * r, 0.7, 2.2, { life: 1.6, op: 0.26, v: V(rand(-0.2, 0.2), 1.1, rand(-0.2, 0.2)) }); }
-            K.glow(T.x, 0.8, T.z, 10);
           }
           if (s < life) burnOn(f, dt, 0.8);
           for (let i = 1; i <= 7; i++) if (ev(land + i * 0.5)) { K.P.emit(f.position.x, 0.3, f.position.z, { n: 6, spd: 1.5, vy: 1.6, col: K.WHITE, col2: K.P1, life: 0.35, size: 0.2 }); }

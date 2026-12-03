@@ -22,8 +22,6 @@ const POOL = { base: 0.25, fed: 0.2, rim: 0.2, under: 0.7 };
 /** The halo round the bulb (m), pollen settling in the beam and trailing it when sent (a second). */
 const HALO = { size: [0.9, 2.3] as const, opacity: [0.35, 0.3] as const };
 const POLLEN = { beam: 42, sent: 40 };
-/** The lamp under it, scaled by its light. */
-const LAMP = { base: 3, lit: 5 };
 
 interface View {
   pool: FloorMesh;
@@ -86,7 +84,6 @@ export class Lantern {
     v.halo.scale.setScalar((HALO.size[0] + (HALO.size[1] - HALO.size[0]) * life) * bulb * 0.6);
     v.halo.material.opacity = (HALO.opacity[0] + HALO.opacity[1] * life) * Math.min(1, life * 3);
     v.pool.visible = v.cone.visible = v.halo.visible = life > 0;
-    if (life > 0) this.kit.glow(x, BULB_Y, z, p.hex, (LAMP.base + LAMP.lit * life) * (1 + 0.5 * k));
     // Pollen settling in the beam.
     if (life > 0) {
       for (let i = count(POLLEN.beam * life, dt); i > 0; i--) {
@@ -107,7 +104,6 @@ export class Lantern {
   feed(unit: number, x: number, z: number, radius: number, p: Pal): void {
     const v = this.views.get(unit);
     if (v) v.fed = 0;
-    this.kit.flash(x, BULB_Y + 0.25, z, p.hex, 14, 0.4);
     this.pools.glow.flare(x, BULB_Y, z, 2.4, 0.22, p.hot);
     motes(this.kit, p, x, BULB_Y + 0.1, z, { n: 16, spd: 2, vy: 0.6, col2: p.fox, life: 0.5, size: 0.17 });
     wave(this.kit, p, x, z, radius * 0.43, radius, 0.45, 0.2, 0.45);

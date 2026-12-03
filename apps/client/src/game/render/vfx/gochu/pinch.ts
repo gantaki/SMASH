@@ -65,7 +65,6 @@ export function pinch(kit: Kit, x: number, z: number, face: number, range: numbe
     if (o.sear !== false) sear(kit, tip.x, tip.z, strong ? 1.0 : 0.6, strong ? 0.9 : 0.55, p, { crack: strong ? 0.6 : 0, char: 0.25 });
     steam(kit, tip.x, 1.2, tip.z, 0.4, strong ? 1.6 : 1.0, { life: 0.9, op: 0.3 });
     if (strong) {
-      kit.flash(tip.x, 0.6, tip.z, p.mid, 18, 0.3);
       wave(kit, tip.x, tip.z, 0.2, 1.4, 0.3, p, 0.22, 0.8);
     }
   });
@@ -75,7 +74,6 @@ export function pinch(kit: Kit, x: number, z: number, face: number, range: numbe
 /** The claw ready for the ambush: heat dripping off it and a breath of steam. Every frame. */
 export function hotClaw(kit: Kit, x: number, z: number, face: number, p: Pal, dt: number): void {
   const h = hand(x, z, face);
-  kit.glow(h.x, h.y, h.z, p.mid, 6);
   for (let i = per(dt, 0.55); i-- > 0; ) kit.particles.emit(h.x, h.y + 0.15, h.z, { spd: 0.3, vy: 0.9, col: rgbOf(p.core), col2: rgbOf(p.edge), life: 0.38, size: 0.22, size1: 0.05, jit: 0.25 });
   for (let i = per(dt, 0.05); i-- > 0; ) steam(kit, h.x, h.y + 0.3, h.z, 0.25, 0.8, { life: 0.8, op: 0.25 });
 }
@@ -86,7 +84,6 @@ export function bothClaws(kit: Kit, x: number, z: number, face: number, k: numbe
     const h = hand(x, z, face, s);
     for (let i = per(dt, 0.4); i-- > 0; ) kit.particles.emit(h.x, h.y, h.z, { spd: 0.4, vy: 0.6, col: rgbOf(p.core), col2: rgbOf(p.edge), life: 0.3, size: 0.2 * (0.5 + k), jit: 0.2 });
   }
-  kit.glow(x + Math.sin(face) * HAND.out, HAND.y, z + Math.cos(face) * HAND.out, p.mid, 7 * k);
 }
 
 /** A pinch that landed on a body at (x, z), struck from (fx, fz). */

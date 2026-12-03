@@ -268,7 +268,6 @@ export const quillFx: ChampionFxFactory = (kit) => {
       if (c.hidden.has(unit)) return;
       if (code === "quill_spray") spray.cast(x, z, dx, dz, k, dt);
       else if (code === "quill_long" && a.kind === "projectile") longQuill.cast(a, x, z, dx, dz, k, dt);
-      else if (code === "quill_rain") rain.cast(x, z, dx, dz, k);
     },
     clear() {
       flight.clear();

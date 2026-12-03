@@ -5,7 +5,7 @@
 
 import type { ProjectileAbility } from "@smash/content";
 import type { FxCtx } from "../kits.ts";
-import { disposeMesh, flare, flash, glow, ringWave, setU, star, vortexMesh, type Q } from "./parts.ts";
+import { disposeMesh, flare, ringWave, setU, star, vortexMesh, type Q } from "./parts.ts";
 import type { FloorMesh } from "../earth.ts";
 
 /** The whirl under the ball: radius (m), arms, twist, turn speed, eye; its strength at the end of the spin (× k²). */
@@ -16,10 +16,8 @@ const WHIRL_OUT = 0.2;
 const RINGS = { at: [0, 0.4, 0.65, 0.8, 0.9], r0: 3.4, r1: 0.7, dur: 0.3 };
 /** Motes drawn in: a frame's worth, from how far out (m), their time to reach the middle (s). */
 const PULL = { n: 2, r: 3.2, time: 0.55 };
-/** The glow over the ball (lamp intensity): from, plus at the end (× k²). */
-const GLOW = { from: 4, add: 22 };
-/** The volley's flash (lamp), its flare (m), the ring out (m, s), the streaks' strength. */
-const VOLLEY = { flash: 130, flare: 3.6, ring: 9, ringDur: 0.42, star: 0.18 };
+/** The volley's flare (m), the ring out (m, s), the streaks' strength. */
+const VOLLEY = { flare: 3.6, ring: 9, ringDur: 0.42, star: 0.18 };
 
 interface Spin {
   whirl: FloorMesh;
@@ -58,7 +56,6 @@ export class Quillburst {
       ringWave(kit, pal, x, z, RINGS.r0, RINGS.r1, RINGS.dur, 0.16, 0.45 + 0.1 * s.rings);
       s.rings++;
     }
-    glow(kit, pal, x, 1, z, GLOW.from + GLOW.add * k * k);
     if (dt <= 0) return;
     for (let i = 0; i < PULL.n; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -71,7 +68,6 @@ export class Quillburst {
   /** The volley goes off from (x, z), the first quill along `angle`. */
   fire(a: ProjectileAbility, x: number, z: number, angle: number): void {
     const { kit, pal } = this.q;
-    flash(kit, pal, x, 1, z, VOLLEY.flash, 0.45);
     flare(kit, pal, x, 1, z, VOLLEY.flare, 0.2);
     ringWave(kit, pal, x, z, 0.6, VOLLEY.ring, VOLLEY.ringDur, 0.3, 0.45);
     kit.particles.emit(x, 0.9, z, { n: 40, spd: 7, up: 0.3, col: pal.hot, col2: pal.main, life: 0.4, size: 0.26, drag: 2.5 });

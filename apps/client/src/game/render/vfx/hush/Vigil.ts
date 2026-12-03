@@ -21,8 +21,6 @@ const POOL = { a: 0.85, k: 0.6, body: 0.35 };
 /** Pollen rising over the circle (a second); ash settling on a slowed foe every this many seconds. */
 const POLLEN = 70;
 const SLOWED = { ash: 0.12, fall: 24 };
-/** The lamp over her, the opening flash. */
-const LAMP = { hold: 8, open: 18 };
 
 interface View {
   pool: FloorMesh;
@@ -49,7 +47,6 @@ export class Vigil {
 
   /** The channel began at (x, z), her lantern raised at (hx, hy, hz). */
   open(x: number, z: number, r: number, hx: number, hy: number, hz: number, p: Pal): void {
-    this.kit.flash(x, 2, z, p.hex, LAMP.open, 0.5);
     this.pools.glow.flare(hx, hy + 0.3, hz, 2.4, 0.25, p.hot);
     wave(this.kit, p, x, z, 0.5, r, 0.55, 0.3, 0.6);
   }
@@ -121,7 +118,6 @@ export class Vigil {
       v.wings.group.scale.set(Math.max(0.01, span * open * breath), 1, span * (0.75 + 0.25 * open));
       v.wings.ash.opacity = 0.8 * life;
       v.wings.light.opacity = 0.5 * life;
-      this.kit.glow(v.x, 2.6, v.z, v.p.hex, LAMP.hold * life);
       if (on) {
         for (let i = count(POLLEN, dt); i > 0; i--) {
           const a = rand(0, TAU);

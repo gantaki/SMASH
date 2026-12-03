@@ -21,8 +21,6 @@ const DARK = 0.4;
 /** Fans of sparks thrown from the shield, radians off the blow; sparks in each. */
 const FANS = [-0.5, 0, 0.5];
 const FAN_SPARKS = 8;
-/** The wind-up's glow at the shield hand at its fullest. */
-const HAND_GLOW = 16;
 /** Seconds a knocked unit may take to reach a wall and still be this blow's slam. */
 const SLAM_WINDOW = 0.6;
 /** The cracks on the wall: their size (m), how bright at first, seconds. */
@@ -37,7 +35,6 @@ export class ShieldBash {
   /** The wind-up, `k` (0 to 1) filled, of a champion drawn at (x, z) aiming along (dx, dz). Every frame of it. */
   windUp(x: number, z: number, dx: number, dz: number, k: number, tone: THREE.ColorRepresentation, col: [RGB, RGB], dt: number): void {
     const h = hand(x, z, Math.atan2(dx, dz), -1, 1.1);
-    this.kit.glow(h.x, h.y, h.z, tone, HAND_GLOW * k);
     if (dt > 0 && Math.random() < dt * 50) this.kit.particles.emit(h.x, h.y, h.z, { spd: 0.6, col: steel(col), col2: col[0], life: 0.2, size: 0.25 * (0.5 + k), jit: 0.3 });
   }
 
@@ -57,7 +54,6 @@ export class ShieldBash {
     }
     const h = hand(x, z, yaw, -1, 1.1);
     flareAt(kit, tex().glow, h.x + dx * 0.4, h.y, h.z + dz * 0.4, 2.4, 0.14, dim(tone));
-    kit.flash(h.x + dx, 1.2, h.z + dz, tone, 20, 0.25);
     for (const s of FANS) {
       const a = yaw + s;
       kit.particles.emit(h.x + dx * 0.5, 1.1, h.z + dz * 0.5, { n: FAN_SPARKS, spd: 9, dx: Math.sin(a), dz: Math.cos(a), cone: 0.4, up: 0.4, vy: 1.5, col: steel(col), col2: col[1], life: 0.35, size: 0.22, drag: 3, grav: 6 });
@@ -83,7 +79,6 @@ export class ShieldBash {
     this.knocked.delete(unit);
     const dx = k?.dx ?? 0;
     const dz = k?.dz ?? 1;
-    kit.flash(x, 1.2, z, hex, 35, 0.4);
     flareAt(kit, tex().glow, x + dx * r, 1.1, z + dz * r, 3.2, 0.2, dim(hex));
     // The wall stands past the body along the throw: the cracks face back at it.
     const m = wallCrack(grakkPal(col, hex), CRACK.size);

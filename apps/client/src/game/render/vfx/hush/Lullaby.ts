@@ -19,8 +19,6 @@ const CLOSING = [0.1, 0.45] as const;
 const POLLEN = 70;
 /** Asleep: the lights over the head (m up, m out, turns a second), the pool under the sleeper (m). */
 const SLEEP = { y: 2.25, r: 0.5, spin: 1.4 / TAU, size: 0.42, bed: 1, fade: 0.3 };
-/** The lamp while it sings, its flash when it goes off. */
-const LAMP = { sing: 6, burst: 12 };
 
 interface Song {
   x: number;
@@ -71,7 +69,6 @@ export class Lullaby {
     if (!s) return;
     const { x, z, r, p } = s;
     s.burst = 0;
-    this.kit.flash(x, 1.4, z, p.hex, LAMP.burst, 0.5);
     wave(this.kit, p, x, z, r * 0.6, r + 0.6, 0.6, 0.2, 0.4);
     for (let i = 0; i < 40; i++) {
       const a = rand(0, TAU);
@@ -113,7 +110,6 @@ export class Lullaby {
           const q = rand(0.4, s.r);
           motes(this.kit, s.p, s.x + Math.cos(a) * q, rand(1.6, 2.6), s.z + Math.sin(a) * q, { spd: 0.4, vy: -1.1, dx: -Math.cos(a), dz: -Math.sin(a), cone: 0.6, col2: s.p.fox, life: 0.9, size: 0.13 });
         }
-        this.kit.glow(s.x, 1.4, s.z, s.p.hex, LAMP.sing * (0.4 + 0.6 * f));
       } else {
         s.burst += dt;
         const k = s.burst / POOL.fade;

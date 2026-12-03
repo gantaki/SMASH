@@ -39,7 +39,6 @@ export class Colosseum {
   raise(x: number, z: number, r: number, col: [RGB, RGB], hex: THREE.ColorRepresentation): void {
     const kit = this.kit;
     const pal = earthPalette(col, hex);
-    kit.flash(x, 3.5, z, hex, 60, 0.45);
     earthRing(kit, x, z, 0.6, r - 0.3, 0.28, pal, 0.3, 0.6);
     earthRing(kit, x, z, r, r + 2, 0.45, pal, 0.35, 0.45);
     for (let i = 0; i < 12; i++) {
@@ -82,7 +81,6 @@ export class Colosseum {
     const kit = this.kit;
     const nx = (x - h.x) / (Math.hypot(x - h.x, z - h.z) || 1);
     const nz = (z - h.z) / (Math.hypot(x - h.x, z - h.z) || 1);
-    kit.flash(x, 2.5, z, h.hex, 60, 0.35);
     earthRing(kit, x, z, 0.3, 2.2, 0.3, h.pal, 0.25, 1);
     earthRing(kit, x, z, 0.3, 3, 0.45, h.pal, 0.3, 0.8);
     split(kit, x, z, 1.8, h.pal, { dur: 1.1, open: 0.06, cool: 0.5, darkPass: 0.55 });
