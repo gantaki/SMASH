@@ -193,6 +193,21 @@ export type SimEvent =
   /** A powder barrel was broken: its fuse burns (rules.barrel.fuse). */
   | { t: "barrelLit"; id: number; x: number; z: number }
   /** A powder barrel blew up. */
-  | { t: "explosion"; id: number; x: number; z: number; radius: number };
+  | { t: "explosion"; id: number; x: number; z: number; radius: number }
+  // ---------- a mouth (Champion.mouth, mouth.ts) ----------
+  /** A mouth took something in at (x, z): `what` it holds now (a Big Gulp: "gulp"). `target`: the unit swallowed, or -1. */
+  | { t: "swallow"; unit: number; what: MouthKind; target: number; x: number; z: number }
+  /**
+   * A mouth let go of what it held: spat out along the aim ("spit"), dropped when its time ran out ("drop"), coughed
+   * up where its champion stands (damage taken, death: "cough"), or left by an ally on its own ("out").
+   */
+  | { t: "spit"; unit: number; what: MouthKind; how: "spit" | "drop" | "cough" | "out"; x: number; z: number }
+  /** An open maw (MawAbility) swallowed a blow that was not a shot: negated, and `attacker` punished. */
+  | { t: "mawBlock"; unit: number; attacker: number }
+  /** A rider (the `ride` command) settled on `host`. */
+  | { t: "companionRide"; unit: number; host: number; x: number; z: number };
+
+/** What a mouth can hold (MouthContent in state.ts). */
+export type MouthKind = "shots" | "crate" | "ally" | "companion" | "gulp";
 
 export type SimEventType = SimEvent["t"];

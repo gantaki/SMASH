@@ -4,7 +4,7 @@
 import { getChampion, rules } from "@smash/content";
 import { segmentHitsObstacle } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
-import { championById, isAirborne, type MatchState, type Obstacle, type Team, type Unit } from "./state.ts";
+import { championById, isAirborne, onField, unitById, type MatchState, type Obstacle, type Team, type Unit } from "./state.ts";
 import { hasStatus, sightRange, stanceAbility } from "./status.ts";
 import { surfaceAt } from "./surfaces.ts";
 
@@ -25,8 +25,8 @@ export function sightLine(state: MatchState, a: Vec2, b: Vec2): boolean {
 export const eyeSees = (state: MatchState, w: Unit, p: Vec2): boolean =>
   Math.hypot(w.x - p.x, w.z - p.z) <= sightRange(w) && sightLine(state, w, p);
 
-/** The eyes of a team: its champions and companions that are on the field. */
-export const watchers = (state: MatchState, team: Team): Unit[] => state.units.filter((u) => u.team === team && !u.dead);
+/** The eyes of a team: its champions and companions that are on the field (one inside another unit sees nothing). */
+export const watchers = (state: MatchState, team: Team): Unit[] => state.units.filter((u) => u.team === team && onField(u));
 
 /** How close this eye has to be to make out something hidden that shows itself within `range`: farther for a companion that misses nothing (CompanionDef.revealRange). */
 function revealReach(state: MatchState, w: Unit, range: number): number {
@@ -67,6 +67,9 @@ export function hiddenInGrass(state: MatchState, team: Team, u: Unit): boolean {
  */
 export function visibleTo(state: MatchState, team: Team, u: Unit): boolean {
   if (u.team === team) return true;
+  // Inside another unit (swallowed, a rider on its host): seen exactly when that one is.
+  const holder = u.inside >= 0 ? unitById(state, u.inside) : undefined;
+  if (holder) return visibleTo(state, team, holder);
   const eyes = watchers(state, team);
   if (eyes.length === 0) return true;
   if (veiledFrom(state, team, u)) return false;

@@ -81,6 +81,23 @@ export const ABILITY_ICONS: Record<string, string> = {
   quillrain: '<ellipse cx="12" cy="19" rx="8" ry="2.5"/><path d="M7 3v10M12 2v12M17 3v10"/><path d="M5.5 11 7 13l1.5-2M10.5 12l1.5 2 1.5-2M15.5 11l1.5 2 1.5-2"/>',
   owl: '<circle cx="12" cy="13" r="7"/><circle cx="9.5" cy="11.5" r="2"/><circle cx="14.5" cy="11.5" r="2"/><path d="M12 14v2M8 6l1 2M16 6l-1 2"/>',
   paw: '<circle cx="6.5" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="17.5" cy="10" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5-2 3-4 3-4 0-4-3z"/>',
+  // Gulp (line icons until he has painted ones)
+  // A ball of spit on its way.
+  spitball: '<circle cx="16" cy="8" r="4"/><path d="M4 20l6-6M5 14l3-2M10 21l2-3"/>',
+  // A tongue out of the corner, its sticky tip.
+  tongue: '<path d="M3 12v9"/><path d="M3 18c5 0 7-3 9-6s4-6 8-6"/><circle cx="19" cy="6.5" r="2.5"/>',
+  // A round body coming down on the end of its arc.
+  bellyflop: '<path d="M3 10c3-6 11-6 14 1"/><ellipse cx="14" cy="15" rx="6.5" ry="4"/><path d="M3 21h18"/>',
+  // A mouth wide open, an eye over it.
+  openwide: '<path d="M20 6.5 11 12l9 5.5a10 10 0 1 1 0-11z"/><circle cx="9" cy="7.5" r="1"/>',
+  // A puddle, bubbles rising off it.
+  bog: '<ellipse cx="12" cy="17" rx="9" ry="4"/><circle cx="8" cy="9" r="1.5"/><circle cx="15" cy="6" r="2"/><path d="M9 17c1-1 4-1 5 0"/>',
+  // A tadpole in its bubble.
+  tadpole: '<circle cx="12" cy="12" r="9"/><circle cx="10" cy="11" r="3"/><path d="M13 12c2 0 3 2.5 5 1.5"/>',
+  // A great mouth, and two heads looking out of it.
+  biggulp: '<path d="M3 9c0 7 4 11 9 11s9-4 9-11z"/><path d="M3 9c3-3 15-3 18 0"/><circle cx="9" cy="13" r="1.6"/><circle cx="15" cy="13" r="1.6"/>',
+  // Out of the mouth and away.
+  spitout: '<path d="M10 4a8 8 0 1 0 0 16"/><path d="M9 12h12M17 8l4 4-4 4"/>',
 };
 
 export const CHAMPION_EMBLEMS: Record<string, string> = {
@@ -99,6 +116,8 @@ export const CHAMPION_EMBLEMS: Record<string, string> = {
   grakk: '<path d="M14 40 34 14"/><path d="M30 8c6 1 10 5 11 11l-7 2-6-6z"/><path d="M10 22c0-6 4-10 10-11v12c0 5-3 9-10 11z"/>',
   gochu:
     '<path d="M14 32c-5-6-5-16 2-22 1 6 4 10 8 12 4-2 7-6 8-12 7 6 7 16 2 22"/><path d="M12 34c3 5 7 7 12 7s9-2 12-7c-4-3-8-4-12-4s-8 1-12 4z"/>',
+  // A toad's face: two eyes on top, a mouth from side to side.
+  gulp: '<path d="M8 28c0-9 7-14 16-14s16 5 16 14-7 12-16 12S8 37 8 28z"/><circle cx="15" cy="13" r="5"/><circle cx="33" cy="13" r="5"/><path d="M12 29c6 5 18 5 24 0"/>',
 };
 
 /** Key shown for each ability slot. The bindings themselves are `KEY_SLOTS` in game/Game.ts: change both together. */

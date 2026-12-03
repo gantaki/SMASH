@@ -2,7 +2,7 @@
 // Views read sim state and animate; they never write to it.
 
 import * as THREE from "three";
-import { getChampion, lanternMoth, moon, type Ability, type Champion } from "@smash/content";
+import { STATUSES, getChampion, lanternMoth, moon, type Ability, type Champion } from "@smash/content";
 import { abilityOf, hasStatus, stanceAbility, statusOf, statusStrength, statusTime, type ChampionUnit, type CompanionUnit } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, rand, rgb, type RGB } from "./gfx.ts";
 import { emitStatusMotes } from "./statusMotes.ts";
@@ -27,6 +27,18 @@ const FLASH_TIME = 0.12;
 const HOVER_HEIGHT = 0.9;
 /** Size of the team ring under a champion. */
 const RING_SCALE = 1.08;
+/** How much bigger than its geometry a champion's model is drawn. */
+const BODY_SCALE = 1.22;
+/**
+ * A mouth (Champion.mouth): how far its jaw drops while it is open, how much its cheeks puff while it is full, and
+ * where what it holds is shown over its head (a small token in the thing's colour, its size).
+ */
+const JAW_OPEN = 0.7;
+const CHEEK_SIZE = 0.2;
+const CHEEK_PUFF = 1.9;
+const HELD_HEIGHT = 2.75;
+const HELD_SIZE = 0.2;
+const HELD_COLOR = { crate: 0xb5803c, ally: 0xffffff, companion: 0xaeeaff } as const;
 const SWING_TIME = 0.22;
 /** A roll tumbles the body about this height (the middle of it), and how fast: slower while it spins up, then with the ground. */
 const TUMBLE_HEIGHT = 0.95;
@@ -64,6 +76,10 @@ const CLIP_MAX = 1.3;
 export function slideCarriesOn(clip: string | undefined, fromWindup: boolean, animator: { current: string | null; full: boolean }): boolean {
   return !!clip && fromWindup && animator.current === clip && animator.full;
 }
+/** The Tadpole: how high it drifts, its own bubble, and the bubble closed round its host while it rides. */
+const TADPOLE_HEIGHT = 1.25;
+const TADPOLE_BUBBLE = 0.5;
+const TADPOLE_RIDE_BUBBLE = 1.5;
 /** Where a champion's head is, for what circles it (moonlight, status motes). */
 const HEAD_HEIGHT = 2.1;
 /** The same for a companion: one that walks, and one that flies (its body hangs at 1.8 m). */
@@ -111,6 +127,9 @@ interface Rig {
   rounds?: THREE.Mesh[];
   /** A winding key that turns while its owner is alive. */
   key?: THREE.Object3D;
+  /** A mouth (Champion.mouth): the jaw that drops while it is open, and the cheeks that puff while it is full. */
+  jaw?: THREE.Object3D;
+  cheeks?: THREE.Object3D[];
   /** An animated model: its skeleton root, clips and setup. The pivots above are then not driven. */
   anim?: { root: THREE.Object3D; clips: readonly THREE.AnimationClip[]; setup: ModelAnim };
 }
@@ -566,6 +585,50 @@ function buildHush(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, gem, legs, focus: new THREE.Vector3(0.08, -0.05, 0.44), swingAxis: "x" };
 }
 
+function buildGulp(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  // A placeholder until he has a design (two concepts wait for the owner's pick in art-source/characters/gulp): a squat
+  // toad, wider than he is tall, pond blue over a pale belly, two eyes on top of a head that is mostly mouth. The jaw
+  // drops when the mouth opens and the cheeks puff when it is full: what he holds is the kit, so it has to show.
+  const skin = M(0x4d7dff);
+  const dark = M(0x2b469c);
+  const belly = M(0xd7e4ff);
+  const pink = M(0xff8fa3);
+  const legs: THREE.Object3D[] = [];
+  for (const sx of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(sx * 0.44, 0.3, -0.12);
+    body.add(leg);
+    add(G.sphere, dark, 0, -0.06, 0, [0.22, 0.2, 0.3], leg);
+    add(G.sphere, dark, sx * 0.04, -0.24, 0.2, [0.16, 0.06, 0.24], leg);
+    legs.push(leg);
+    // The front feet, planted.
+    add(G.sphere, dark, sx * 0.3, 0.12, 0.42, [0.13, 0.1, 0.18]);
+  }
+  add(G.sphere, skin, 0, 0.62, -0.05, [0.62, 0.5, 0.6]);
+  add(G.sphere, belly, 0, 0.52, 0.14, [0.5, 0.4, 0.5]);
+  // The upper half of the head stays; the jaw under it is hinged at the back.
+  add(G.sphere, skin, 0, 1.12, 0.12, [0.54, 0.24, 0.5]);
+  for (const sx of [-1, 1]) {
+    add(G.sphere, skin, sx * 0.27, 1.36, 0.12, [0.16, 0.16, 0.16]);
+    add(G.sphere, M(0xfff3b0), sx * 0.28, 1.39, 0.23, [0.09, 0.09, 0.06]);
+    add(G.sphere, M(0x16181f), sx * 0.28, 1.39, 0.28, [0.04, 0.065, 0.03]);
+    add(G.sphere, dark, sx * 0.3, 0.86, -0.38, [0.12, 0.1, 0.12]);
+  }
+  const jaw = new THREE.Group();
+  jaw.position.set(0, 1.02, -0.24);
+  body.add(jaw);
+  add(G.sphere, belly, 0, -0.07, 0.38, [0.52, 0.15, 0.48], jaw);
+  add(G.sphere, pink, 0, 0, 0.4, [0.42, 0.05, 0.38], jaw);
+  const cheeks = [-1, 1].map((sx) => add(G.sphere, belly, sx * 0.48, 0.98, 0.22, [CHEEK_SIZE, CHEEK_SIZE, CHEEK_SIZE]));
+  // What swings on a spit: the throat sac under the jaw.
+  const arm = new THREE.Group();
+  arm.position.set(0, 0.86, 0.3);
+  body.add(arm);
+  add(G.sphere, belly, 0, 0, 0.12, [0.26, 0.16, 0.2], arm);
+  return { arm, legs, jaw, cheeks, focus: new THREE.Vector3(0, 0.2, 0.42), swingAxis: "x" };
+}
+
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   const wood = M(0x7a5232);
@@ -698,7 +761,7 @@ function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
   return quills;
 }
 
-const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, dummy: buildDummy };
+const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, dummy: buildDummy, gulp: buildGulp };
 
 /**
  * How a veiled champion is drawn for this viewer: `ghost` for its own side (see-through), `shimmer` for an enemy
@@ -735,6 +798,8 @@ export class ChampionView {
   private readonly stars = new THREE.Group();
   private readonly charge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly empower: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** What a mouth holds, shown over the head (Champion.mouth); null for a champion without one. */
+  private readonly held: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null;
   private readonly pcol: readonly [RGB, RGB];
   private flashT = 0;
   private flashOn = false;
@@ -774,7 +839,7 @@ export class ChampionView {
     this.pcol = [rgb(this.champion.particles[0]), rgb(this.champion.particles[1])];
     const team = ally ? ALLY : FOE;
     this.body.rotation.order = "YXZ";
-    this.body.scale.setScalar(1.22);
+    this.body.scale.setScalar(BODY_SCALE);
     this.root.add(this.body);
     this.rig = buildFromModel(u.champion, this.body, this.mats) ?? (RIGS[u.champion] ?? buildDummy)(this.body, this.mats);
     this.shieldZ = this.rig.shield?.position.z ?? 0;
@@ -816,6 +881,13 @@ export class ChampionView {
     this.empower.scale.setScalar(0.5);
     this.empower.visible = false;
     this.rig.arm.add(this.empower);
+    if (this.champion.mouth) {
+      this.held = new THREE.Mesh(G.sphere, basic(0xffffff, 0.95));
+      this.held.scale.setScalar(HELD_SIZE);
+      this.held.position.y = HELD_HEIGHT;
+      this.held.visible = false;
+      this.root.add(this.held);
+    }
     addInk(this.body, inkMaterial());
     // After the outline: a quill this thin is not lined.
     this.stuck = buildStuck(this.body);
@@ -1016,6 +1088,7 @@ export class ChampionView {
     if (this.ragdoll) {
       this.ragdoll.update(dt);
       this.bubble.visible = this.stars.visible = this.charge.visible = this.empower.visible = false;
+      if (this.held) this.held.visible = false;
       if (this.flashT > 0 || this.flashOn) {
         this.flashT = Math.max(0, this.flashT - dt);
         const f = (this.flashT / FLASH_TIME) * 0.9;
@@ -1116,6 +1189,17 @@ export class ChampionView {
       }
       // Wound up and running: the key turns, faster while the drum is being filled, and fastest while she is overwound.
       if (rig.key) rig.key.rotation.z = time * (hasStatus(u, "haste") ? 26 : hasStatus(u, "reload") ? 14 : 2.5);
+      if (rig.jaw || rig.cheeks) {
+        // A mouth: open while its stance lasts or something is on its way in or out, cheeks puffed while it is full,
+        // the whole body swollen while it is full of champions (a Big Gulp: the sim's own radius says by how much).
+        const full = u.mouth?.content.kind;
+        const open = !!u.maw || casting?.kind === "gulp" || casting?.kind === "spit" || (casting?.kind === "projectile" && !!casting.tongue);
+        if (rig.jaw) rig.jaw.rotation.x += ((open ? JAW_OPEN : 0) - rig.jaw.rotation.x) * Math.min(1, dt * 20);
+        const puffed = CHEEK_SIZE * (full && full !== "gulp" ? CHEEK_PUFF : 1);
+        for (const cheek of rig.cheeks ?? []) cheek.scale.setScalar(cheek.scale.x + (puffed - cheek.scale.x) * Math.min(1, dt * 14));
+        const swell = full === "gulp" ? u.radius / this.champion.stats.radius : 1;
+        body.scale.setScalar(body.scale.x + (BODY_SCALE * swell - body.scale.x) * Math.min(1, dt * 12));
+      }
       if (rig.legs) {
         // Legs stride in turn (alternate phases); a scurry is a fast sideways patter.
         const pace = u.scurry ? 34 : 14;
@@ -1129,10 +1213,13 @@ export class ChampionView {
     const invulnerable = !!u.brace || hasStatus(u, "invulnerable");
     // A shield its own code effect draws (Flame Shield's shell of heat) gets no bubble on top.
     const shielded = statusStrength(u, "shield") > 0 && !this.shieldDrawn;
-    const guarded = (shielded || statusStrength(u, "guard") > 0 || countering || invulnerable) && !u.dead;
+    // A bubble closed on it (status `bubble`) is drawn as one, in that status's colour.
+    const bubbled = hasStatus(u, "bubble");
+    const guarded = (shielded || statusStrength(u, "guard") > 0 || countering || invulnerable || bubbled) && !u.dead;
     this.bubble.visible = guarded;
     if (guarded) {
-      this.bubble.material.opacity = ((invulnerable ? 0.42 : countering ? 0.26 : 0.15) + 0.08 * Math.sin(time * 11)) * VEIL_OPACITY[this.veilLook];
+      this.bubble.material.color.set(bubbled ? STATUSES.bubble.color : this.champion.color);
+      this.bubble.material.opacity = ((invulnerable ? 0.42 : bubbled ? 0.34 : countering ? 0.26 : 0.15) + 0.08 * Math.sin(time * 11)) * VEIL_OPACITY[this.veilLook];
       this.bubble.scale.setScalar(1.35 + 0.05 * Math.sin(time * 6));
     }
     const stunned = hasStatus(u, "stun");
@@ -1182,6 +1269,17 @@ export class ChampionView {
     }
     this.empower.visible = hasStatus(u, "empowered") && !u.dead;
     if (this.empower.visible) this.empower.scale.setScalar(0.5 + Math.sin(time * 14) * 0.08);
+    if (this.held) {
+      // What the mouth holds, for everyone to see: a crate as a box, a caught shot in its own glow, a friend, his companion.
+      const c = u.dead ? undefined : u.mouth?.content;
+      this.held.visible = !!c && c.kind !== "gulp";
+      if (c && c.kind !== "gulp") {
+        this.held.geometry = c.kind === "crate" ? G.box : G.sphere;
+        this.held.material.color.set(c.kind === "shots" ? (c.shots[0]?.visual.glow ?? this.champion.color) : HELD_COLOR[c.kind]);
+        this.held.scale.setScalar(HELD_SIZE * (c.kind === "crate" ? 1.6 : 1) * (1 + Math.sin(time * 6) * 0.08));
+        this.held.rotation.y = time * 2;
+      }
+    }
 
     if (u.dead) return;
     if (rig.gem && Math.random() < dt * 7) {
@@ -1408,6 +1506,23 @@ export class CompanionView {
         add(G.box, iron, 0, -0.12, 0.02, [0.06, 0.24, 0.07], leg);
         this.legs.push(leg);
       }
+    } else if (kind === "tadpole") {
+      // A tadpole in a bubble of spit: a dark blue head and a tail, pale under it, two eyes. The bubble is its whole
+      // look: small while it drifts to its host, closed round the host while it rides (update), where it swims about.
+      const { M, add } = builder(body, this.mats);
+      const skin = M(0x2b469c);
+      const pale = M(0xd7e4ff);
+      const tad = new THREE.Group();
+      body.add(tad);
+      add(G.sphere, skin, 0, 0, 0.06, [0.17, 0.15, 0.2], tad);
+      add(G.sphere, pale, 0, -0.05, 0.08, [0.13, 0.1, 0.15], tad);
+      add(G.sphere, skin, 0, 0, -0.24, [0.04, 0.1, 0.22], tad);
+      for (const sx of [-1, 1]) add(G.sphere, M(0x16181f), sx * 0.09, 0.07, 0.19, [0.03, 0.035, 0.025], tad);
+      this.head = tad;
+      this.halo = new THREE.Mesh(G.sphere, basic(0xaeeaff, 0.24));
+      this.halo.scale.setScalar(TADPOLE_BUBBLE);
+      body.add(this.halo);
+      body.position.y = TADPOLE_HEIGHT;
     } else if (kind === "boulder") {
       // A rock that walks: plates on a round back, curled up when it rolls.
       const { M, add } = builder(body, this.mats);
@@ -1579,6 +1694,27 @@ export class CompanionView {
         this.particles.emit(pose.x + rand(-0.3, 0.3), this.body.position.y - 0.3, pose.z + rand(-0.3, 0.3), { spd: 0.4, vy: -0.6, col: rgb("#f2f7b8"), col2: rgb("#5a6120"), life: 0.7, size: 0.18, jit: 0.2 });
       }
       if (!this.animator && (this.flashT > 0 || this.flashOn)) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
+    if (this.kind === "tadpole") {
+      // Drifting to its host in a small bubble; riding, the bubble is closed round the host and the tadpole swims
+      // round inside it. The bubble is what takes the blows: it flashes with them.
+      const riding = c.mode === "ride";
+      this.body.position.y = TADPOLE_HEIGHT + Math.sin(time * 3 + this.seed) * 0.06;
+      this.body.rotation.y = riding ? 0 : pose.face;
+      const size = riding ? TADPOLE_RIDE_BUBBLE : TADPOLE_BUBBLE;
+      if (this.halo) this.halo.scale.setScalar(this.halo.scale.x + (size * (1 + Math.sin(time * 5) * 0.03) + (this.flashT > 0 ? 0.12 : 0) - this.halo.scale.x) * Math.min(1, dt * 12));
+      if (this.head) {
+        const a = time * 2.6 + this.seed;
+        const r = riding ? TADPOLE_RIDE_BUBBLE * 0.72 : 0;
+        this.head.position.set(Math.sin(a) * r, riding ? Math.sin(time * 1.7) * 0.3 : 0, Math.cos(a) * r);
+        this.head.rotation.y = (riding ? a + Math.PI / 2 : 0) + Math.sin(time * 14) * 0.25;
+      }
+      if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
         this.flashOn = this.flashT > 0;

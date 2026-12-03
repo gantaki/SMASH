@@ -29,5 +29,7 @@ export const score = {
     ground: 0.6,
     disarm: 0.6,
     slow: 0.6,
+    // A stun with a shield on the victim: nothing can be done under it for as long as it holds.
+    bubble: 1,
   } satisfies Partial<Record<StatusId, number>> as Partial<Record<StatusId, number>>,
 };

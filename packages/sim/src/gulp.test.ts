@@ -1,0 +1,922 @@
+// Gulp, the toad swallower (GAME_DESIGN §3): a mouth that holds one thing at a time (a shot, a crate, an ally, his
+// Tadpole), a tongue that fills it, a stance that swallows what comes at him, a rider whose bubble takes its host's
+// damage, and a Big Gulp that takes everybody in front of him inside. Everything about "inside" is in mouth.ts.
+import { describe, expect, it } from "vitest";
+import { gulp, rules, tadpole, type AbilitySlot, type ObstacleDef } from "@smash/content";
+import {
+  TICK_DT,
+  abilityBlocked,
+  buildObstacles,
+  centerHold,
+  championOfTeam,
+  companionOf,
+  createMatch,
+  emptyInput,
+  hasStatus,
+  kitAbility,
+  riderOf,
+  statusOf,
+  statusStrength,
+  step,
+  visibleTo,
+  watchers,
+  type ChampionUnit,
+  type CompanionUnit,
+  type MatchState,
+  type PlayerInput,
+  type SimEvent,
+} from "./index.ts";
+import type { Ctx } from "./context.ts";
+import { createRng } from "./rng.ts";
+import { botInput } from "./bot.ts";
+import { hittables, hurt } from "./combat.ts";
+
+interface Scene {
+  state: MatchState;
+  /** Gulp (team 0). */
+  a: ChampionUnit;
+  /** The enemy (team 1). */
+  b: ChampionUnit;
+  /** Gulp's ally (team 0), in a 2v2; undefined in a duel. */
+  ally?: ChampionUnit;
+  pet: CompanionUnit;
+  inputs: PlayerInput[];
+  press(who: number, slot: AbilitySlot, x: number, z: number, ex?: boolean): void;
+  run(seconds: number): SimEvent[];
+  ctx(): Ctx;
+}
+
+/**
+ * Gulp (slot 0) against `foe`, with `ally` beside him in a 2v2 when given; everyone human and standing still, on a
+ * bare floor (`obstacles` puts things on it). Gulp stands at (0, 4.5) and looks along +x.
+ */
+function scene(foe = "grakk", ally?: string, obstacles: readonly ObstacleDef[] = []): Scene {
+  const players = [
+    { champion: "gulp", controller: "human" as const },
+    { champion: foe, controller: "human" as const },
+    ...(ally
+      ? [
+          { champion: ally, controller: "human" as const },
+          { champion: "cairn", controller: "human" as const },
+        ]
+      : []),
+  ];
+  const state = createMatch({ seed: 5, mode: "duel", players });
+  const inputs = players.map(() => emptyInput());
+  const a = championOfTeam(state, 0);
+  const s: Scene = {
+    state,
+    a,
+    b: state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === 1)!,
+    ally: ally ? state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === 2) : undefined,
+    pet: companionOf(state, a)!,
+    inputs,
+    press(who, slot, x, z, ex = false) {
+      inputs[who]!.press = [slot];
+      inputs[who]!.aim = { x, z };
+      inputs[who]!.ex = ex ? [slot] : [];
+    },
+    run(seconds) {
+      const out: SimEvent[] = [];
+      for (let i = 0, n = Math.round(seconds / TICK_DT); i < n; i++) {
+        out.push(...step(state, inputs));
+        for (const input of inputs) {
+          input.press = [];
+          input.ex = [];
+        }
+      }
+      return out;
+    },
+    ctx: () => ({ state, events: [], rng: createRng(1), dt: TICK_DT }),
+  };
+  s.run(rules.countdown + 0.1);
+  expect(state.phase).toBe("fight");
+  state.obstacles = buildObstacles(obstacles, () => state.nextId++);
+  state.orb.nextAt = 1e9;
+  place(a, 0, 4.5);
+  a.face = Math.PI / 2;
+  inputs[0]!.aim = { x: 6, z: 4.5 };
+  place(s.b, 6, 4.5);
+  s.b.face = -Math.PI / 2;
+  inputs[1]!.aim = { x: 0, z: 4.5 };
+  if (s.ally) {
+    place(s.ally, 3, 6.5);
+    const far = state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === 3)!;
+    place(far, -14, -8);
+  }
+  return s;
+}
+
+const place = (u: { x: number; z: number }, x: number, z: number) => {
+  u.x = x;
+  u.z = z;
+};
+const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter((e): e is Extract<SimEvent, { t: T }> => e.t === t);
+const damageTo = (ev: SimEvent[], u: { id: number }) => of(ev, "damage").filter((e) => e.target === u.id).reduce((sum, e) => sum + e.amount, 0);
+
+const mouth = gulp.mouth!;
+const spitball = gulp.abilities.primary!;
+const tongue = gulp.abilities.secondary!;
+const flop = gulp.abilities.mobility!;
+const openWide = gulp.abilities.q!;
+const wideOpen = openWide.ex!;
+const bog = gulp.abilities.e!;
+const bigGulp = gulp.abilities.ultimate!;
+const ride = tadpole.command;
+if (spitball.kind !== "projectile" || tongue.kind !== "projectile" || !tongue.tongue || flop.kind !== "leap" || openWide.kind !== "maw" || wideOpen.kind !== "maw" || bog.kind !== "groundAoe" || bigGulp.kind !== "gulp" || ride.kind !== "ride") {
+  throw new Error("Gulp's kit changed shape: these tests are written for a shot, a tongue, a leap, a maw and its EX, a delayed circle, a gulp and a rider");
+}
+const spit = mouth.spit;
+const tug = tongue.onHit.knockback!;
+/** From the press of the Tongue to the moment it has reached something `far` meters away, and a little more. */
+const lick = (far: number) => tongue.castTime! + far / tongue.speed + 0.1;
+
+/** Puts a crate at (3, 4.5) into his mouth with the Tongue. */
+function swallowCrate(s: Scene): void {
+  s.press(0, "secondary", 3, 4.5);
+  s.run(lick(3));
+  expect(s.a.mouth?.content.kind).toBe("crate");
+}
+
+/** Sends the Tadpole to the champion at (x, z) and waits until it rides. */
+function sendTadpole(s: Scene, x: number, z: number): void {
+  s.a.energy = rules.energy.max;
+  s.press(0, "companion", x, z);
+  s.run(1.2);
+  expect(s.pet.dead).toBe(false);
+  expect(s.pet.mode).toBe("ride");
+}
+
+describe("Spitball and Belly Flop: data on kinds that were there", () => {
+  it("the Spitball hits for its damage and slows", () => {
+    const s = scene();
+    s.press(0, "primary", s.b.x, s.b.z);
+    const ev = s.run(spitball.castTime! + 6 / spitball.speed + 0.1);
+    expect(damageTo(ev, s.b)).toBe(spitball.onHit.damage);
+    expect(hasStatus(s.b, "slow")).toBe(true);
+  });
+
+  it("the Belly Flop throws everyone under it straight away from where he lands: into something solid it is a slam", () => {
+    const s = scene("grakk", undefined, [{ kind: "stone", x: 9.5, z: 4.5, radius: 1 }]);
+    // He comes down a step short of the enemy, who stands 1.8 m in front of the pillar's face.
+    s.press(0, "mobility", 5, 4.5);
+    const ev = s.run(flop.duration + 0.5);
+    expect(of(ev, "leapLand")).toHaveLength(1);
+    expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
+    expect(damageTo(ev, s.b)).toBe(flop.landing.onHit.damage + rules.slam.damage);
+  });
+});
+
+describe("Tongue", () => {
+  it("drags the first enemy on its way toward him: its damage, and 3 m back along the tongue", () => {
+    const s = scene();
+    s.press(0, "secondary", s.b.x, s.b.z);
+    const ev = s.run(lick(6) + tug.duration + 0.1);
+    expect(damageTo(ev, s.b)).toBe(tongue.onHit.damage);
+    expect(s.b.x).toBeCloseTo(6 - tug.distance, 1);
+    expect(s.b.z).toBeCloseTo(4.5, 3);
+    expect(s.a.mouth).toBeNull();
+  });
+
+  it("never drags an enemy past him: one right in front of him is stopped against him", () => {
+    const s = scene();
+    place(s.b, 2, 4.5);
+    s.press(0, "secondary", s.b.x, s.b.z);
+    s.run(lick(2) + tug.duration + 0.1);
+    expect(s.b.x).toBeGreaterThanOrEqual(s.a.radius + s.b.radius - 0.05);
+  });
+
+  it("goes no further than the aim point: an enemy behind it is not touched", () => {
+    const s = scene();
+    s.press(0, "secondary", 3, 4.5);
+    const ev = s.run(lick(6) + 0.3);
+    expect(damageTo(ev, s.b)).toBe(0);
+    expect(of(ev, "projectileEnd").map((e) => e.reason)).toEqual(["expired"]);
+  });
+
+  it("swallows a crate it reaches: the crate is off the floor, held for the mouth's time, then dropped in front of him", () => {
+    const s = scene("grakk", undefined, [{ kind: "crate", x: 3, z: 4.5, radius: 0.75, hp: 40 }]);
+    const crate = s.state.obstacles[0]!;
+    s.press(0, "secondary", 5, 4.5);
+    const ev = s.run(lick(3));
+    expect(of(ev, "swallow")).toMatchObject([{ unit: s.a.id, what: "crate" }]);
+    expect(s.a.mouth?.content).toEqual({ kind: "crate", obstacle: crate.id });
+    expect(crate.alive).toBe(false);
+    // The tongue stopped there: nothing flew on to the enemy.
+    expect(damageTo(ev, s.b)).toBe(0);
+    const later = s.run(mouth.hold);
+    expect(of(later, "spit")).toMatchObject([{ what: "crate", how: "drop" }]);
+    expect(s.a.mouth).toBeNull();
+    expect(crate.alive).toBe(true);
+    expect(crate.hp).toBe(40);
+    expect(Math.hypot(crate.x - s.a.x, crate.z - s.a.z)).toBeCloseTo(s.a.radius + crate.radius + 0.1, 1);
+    expect(Math.hypot(crate.vx, crate.vz)).toBe(0);
+  });
+
+  it("a swallowed crate is spat along the aim, fast enough to hurt who it hits (the crate rule)", () => {
+    const s = scene("grakk", undefined, [{ kind: "crate", x: 3, z: 4.5, radius: 0.75, hp: 40 }]);
+    const crate = s.state.obstacles[0]!;
+    swallowCrate(s);
+    expect(kitAbility(s.a, "primary")).toBe(spit);
+    s.press(0, "primary", s.b.x, s.b.z);
+    const wind = s.run(spit.castTime! - 0.05);
+    expect(of(wind, "castStart")).toMatchObject([{ abilityId: spit.id }]);
+    expect(crate.alive).toBe(false);
+    const ev = s.run(1);
+    expect(crate.alive).toBe(true);
+    expect(of(ev, "spit")).toMatchObject([{ what: "crate", how: "spit" }]);
+    expect(of(ev, "crateHit")).toMatchObject([{ id: crate.id, target: s.b.id }]);
+    expect(damageTo(ev, s.b)).toBe(rules.obstacles.crateHit.damage);
+    // His own crate: the hit is his.
+    expect(of(ev, "damage").find((e) => e.target === s.b.id)?.source).toBe(s.a.id);
+    expect(kitAbility(s.a, "primary")).toBe(spitball);
+  });
+
+  it("with a full mouth the Tongue and Open Wide cannot be used, and the basic attack is Spit Out", () => {
+    const s = scene("grakk", undefined, [{ kind: "crate", x: 3, z: 4.5, radius: 0.75, hp: 40 }]);
+    swallowCrate(s);
+    s.a.cooldowns.secondary = 0;
+    expect(abilityBlocked(s.a, "secondary", tongue)).toBe(true);
+    expect(abilityBlocked(s.a, "q", openWide)).toBe(true);
+    expect(abilityBlocked(s.a, "mobility", flop)).toBe(false);
+    for (const slot of ["secondary", "q"] as const) {
+      s.press(0, slot, s.b.x, s.b.z);
+      const ev = s.run(0.1);
+      expect(of(ev, "castStart")).toHaveLength(0);
+      expect(of(ev, "abilityFire")).toHaveLength(0);
+      expect(of(ev, "pressDenied")).toMatchObject([{ slot, reason: "blocked" }]);
+    }
+    expect(s.a.maw).toBeNull();
+    // He leaps with it: the crate lands with him.
+    s.press(0, "mobility", 0, 9);
+    s.run(flop.duration + 0.1);
+    expect(s.a.z).toBeGreaterThan(8);
+    expect(s.a.mouth?.content.kind).toBe("crate");
+  });
+
+  it("swallows the allied champion at its tip: off the field, carried with him, and nothing reaches it", () => {
+    const s = scene("grakk", "pyra");
+    const ally = s.ally!;
+    place(ally, 4, 4.5);
+    place(s.b, 4, 8);
+    s.press(0, "secondary", 4.5, 4.5);
+    const ev = s.run(lick(4.5));
+    expect(of(ev, "swallow")).toMatchObject([{ unit: s.a.id, what: "ally", target: ally.id }]);
+    expect(ally.inside).toBe(s.a.id);
+    expect(s.a.mouth?.content).toEqual({ kind: "ally", unit: ally.id });
+    expect(s.a.mouth?.time).toBeLessThanOrEqual(mouth.allyHold);
+    // Not a target for anything, and no blow lands on it.
+    expect(hittables(s.ctx(), s.b.team)).not.toContain(ally);
+    expect(hurt(s.ctx(), ally, 20, s.b)).toBe(false);
+    expect(ally.hp).toBe(ally.maxHp);
+    expect(visibleTo(s.state, s.a.team, ally)).toBe(true);
+    // It goes where he goes.
+    s.inputs[0]!.move = { x: -1, z: 0 };
+    s.run(0.5);
+    s.inputs[0]!.move = { x: 0, z: 0 };
+    expect(s.a.x).toBeLessThan(-2);
+    expect(ally.x).toBeCloseTo(s.a.x, 1);
+    // It can press nothing in there.
+    s.press(2, "primary", s.b.x, s.b.z);
+    expect(of(s.run(0.1), "castStart")).toHaveLength(0);
+  });
+
+  it("an ally not near the aim point is left alone, however close the tongue passes", () => {
+    const s = scene("grakk", "pyra");
+    place(s.ally!, 2, 4.5);
+    place(s.b, 4, 9);
+    s.press(0, "secondary", 2 + tongue.tongue!.allyRadius + 0.6, 4.5);
+    s.run(lick(4) + 0.2);
+    expect(s.ally!.inside).toBe(-1);
+    expect(s.a.mouth).toBeNull();
+  });
+
+  it("the ally gets out early with its own mobility key, standing in front of him", () => {
+    const s = scene("grakk", "pyra");
+    const ally = s.ally!;
+    place(ally, 4, 4.5);
+    place(s.b, 4, 9);
+    s.press(0, "secondary", 4, 4.5);
+    s.run(lick(4));
+    expect(ally.inside).toBe(s.a.id);
+    s.press(2, "mobility", 9, 9);
+    const ev = s.run(0.1);
+    expect(of(ev, "spit")).toMatchObject([{ what: "ally", how: "out" }]);
+    expect(ally.inside).toBe(-1);
+    expect(s.a.mouth).toBeNull();
+    expect(Math.hypot(ally.x - s.a.x, ally.z - s.a.z)).toBeCloseTo(s.a.radius + ally.radius + 0.1, 1);
+    // It cost the ally nothing: its own mobility is still ready.
+    expect(ally.cooldowns.mobility).toBe(0);
+  });
+
+  it("an ally is held 1.5 s at most, then steps out in front of him", () => {
+    const s = scene("grakk", "pyra");
+    const ally = s.ally!;
+    place(ally, 4, 4.5);
+    place(s.b, 4, 9);
+    s.press(0, "secondary", 4, 4.5);
+    s.run(lick(4));
+    s.run(mouth.allyHold - 0.3);
+    expect(ally.inside).toBe(s.a.id);
+    const ev = s.run(0.4);
+    expect(of(ev, "spit")).toMatchObject([{ what: "ally", how: "drop" }]);
+    expect(ally.inside).toBe(-1);
+    expect(ally.x).toBeGreaterThan(s.a.x + 1);
+  });
+
+  it("a swallowed ally is spat 5 m along the aim, lands on its feet without a blow, and gets a shield", () => {
+    const s = scene("grakk", "pyra");
+    const ally = s.ally!;
+    place(ally, 4, 4.5);
+    // An enemy stands where the ally will come down: a landing without a blow does not touch it.
+    place(s.b, 0, 9.5);
+    s.press(0, "secondary", 4, 4.5);
+    s.run(lick(4));
+    s.press(0, "primary", 0, 12);
+    const ev = s.run(spit.castTime! + spit.ally.duration + 0.1);
+    expect(of(ev, "spit")).toMatchObject([{ what: "ally", how: "spit" }]);
+    expect(ally.inside).toBe(-1);
+    expect(ally.leap).toBeNull();
+    expect(Math.hypot(ally.x - s.a.x, ally.z - s.a.z)).toBeGreaterThan(spit.ally.distance - 1.5);
+    expect(statusStrength(ally, "shield")).toBe(spit.ally.status[0]!.amount);
+    expect(damageTo(ev, s.b)).toBe(0);
+    expect(of(ev, "leapLand")).toHaveLength(0);
+  });
+
+  it("if he dies with an ally in his mouth, the ally is out", () => {
+    const s = scene("grakk", "pyra");
+    const ally = s.ally!;
+    place(ally, 4, 4.5);
+    s.press(0, "secondary", 4, 4.5);
+    s.run(lick(4));
+    expect(ally.inside).toBe(s.a.id);
+    hurt(s.ctx(), s.a, 999, s.b);
+    expect(s.a.dead).toBe(true);
+    expect(ally.inside).toBe(-1);
+    expect(s.a.mouth).toBeNull();
+  });
+});
+
+describe("Open Wide", () => {
+  it("swallows the first enemy shot that comes into his open mouth, and Spit Out sends it back as his", () => {
+    const s = scene("pyra");
+    const bolt = s.state.units.find((u) => u.id === s.b.id)! as ChampionUnit;
+    s.press(1, "primary", s.a.x, s.a.z);
+    s.run(0.3);
+    s.press(0, "q", s.b.x, s.b.z);
+    const ev = s.run(0.6);
+    expect(damageTo(ev, s.a)).toBe(0);
+    expect(of(ev, "swallow")).toMatchObject([{ unit: s.a.id, what: "shots" }]);
+    expect(of(ev, "projectileEnd").map((e) => e.reason)).toContain("swallowed");
+    expect(s.a.mouth?.content.kind).toBe("shots");
+    // The first one ends the stance: he can spit at once.
+    expect(s.a.maw).toBeNull();
+    s.inputs[1]!.move = { x: 0, z: 0 };
+    s.press(0, "primary", bolt.x, bolt.z);
+    const back = s.run(spit.castTime! + 1);
+    const hit = of(back, "damage").find((e) => e.target === s.b.id);
+    expect(hit).toBeDefined();
+    // What it carried, credited to him.
+    expect(hit!.source).toBe(s.a.id);
+    expect(hit!.amount).toBeGreaterThan(0);
+    expect(s.a.mouth).toBeNull();
+  });
+
+  it("holds one shot only: the second one of a volley lands", () => {
+    const s = scene("hush");
+    place(s.b, 4, 4.5);
+    s.b.energy = rules.energy.max;
+    s.press(1, "primary", s.a.x, s.a.z, true);
+    s.run(0.2);
+    s.press(0, "q", s.b.x, s.b.z);
+    const ev = s.run(0.8);
+    expect(s.a.mouth?.content.kind === "shots" && s.a.mouth.content.shots.length).toBe(1);
+    expect(damageTo(ev, s.a)).toBeGreaterThan(0);
+  });
+
+  it("Wide Open (EX) swallows the whole volley, and spits it back at once as a fan", () => {
+    const s = scene("hush");
+    place(s.b, 4, 4.5);
+    s.b.energy = rules.energy.max;
+    s.a.energy = rules.energy.exCost;
+    s.press(1, "primary", s.a.x, s.a.z, true);
+    s.run(0.2);
+    s.press(0, "q", s.b.x, s.b.z, true);
+    const ev = s.run(wideOpen.duration + 0.1);
+    // (He stands on the dais, which charges him a little meanwhile.)
+    expect(s.a.energy).toBeLessThan(rules.energy.exCost / 2);
+    expect(damageTo(ev, s.a)).toBe(0);
+    expect(s.a.mouth?.content.kind === "shots" && s.a.mouth.content.shots.length).toBe(5);
+    expect(s.a.maw).toBeNull();
+    s.press(0, "primary", s.b.x, s.b.z);
+    const back = s.run(spit.castTime! + 0.1);
+    const flying = s.state.projectiles.filter((p) => p.owner === s.a.id);
+    expect(flying).toHaveLength(5);
+    expect(of(back, "projectileSpawn").filter((e) => e.owner === s.a.id)).toHaveLength(5);
+    // A fan: each a few degrees from the next, all his.
+    const headings = flying.map((p) => Math.atan2(p.vx, p.vz)).sort((x, y) => x - y);
+    for (let k = 1; k < headings.length; k++) expect(((headings[k]! - headings[k - 1]!) * 180) / Math.PI).toBeCloseTo(spit.spreadDeg, 3);
+    expect(flying.every((p) => p.team === s.a.team && p.credit === s.a.id)).toBe(true);
+  });
+
+  it("swallows a melee blow from in front: nothing lands, and the attacker is rooted", () => {
+    const s = scene("grakk");
+    place(s.b, 1.9, 4.5);
+    const cleave = s.b;
+    s.press(1, "primary", s.a.x, s.a.z);
+    s.run(0.1);
+    s.press(0, "q", s.b.x, s.b.z);
+    const ev = s.run(0.5);
+    expect(of(ev, "mawBlock")).toEqual([{ t: "mawBlock", unit: s.a.id, attacker: cleave.id }]);
+    expect(damageTo(ev, s.a)).toBe(0);
+    expect(hasStatus(s.b, "root")).toBe(true);
+    expect(statusOf(s.b, "root")!.total).toBe(openWide.punish[0]!.duration);
+    expect(s.a.mouth).toBeNull();
+  });
+
+  it("stops nothing from behind, and no ground strike", () => {
+    const s = scene("grakk");
+    place(s.b, 1.9, 4.5);
+    // His mouth is open away from the enemy.
+    s.inputs[0]!.aim = { x: -6, z: 4.5 };
+    s.a.face = -Math.PI / 2;
+    s.press(0, "q", -6, 4.5);
+    s.run(0.1);
+    expect(s.a.maw).not.toBeNull();
+    const ctx = s.ctx();
+    expect(hurt(ctx, s.a, 10, s.b, { from: { x: s.b.x, z: s.b.z } })).toBe(true);
+    expect(hasStatus(s.b, "root")).toBe(false);
+    // From in front, but from below.
+    s.a.face = Math.PI / 2;
+    expect(hurt(ctx, s.a, 10, s.b, { from: { x: s.b.x, z: s.b.z }, ground: true })).toBe(true);
+    expect(s.a.hp).toBe(s.a.maxHp - 20);
+    // ...and the same blow from in front, not from below, is swallowed.
+    expect(hurt(ctx, s.a, 10, s.b, { from: { x: s.b.x, z: s.b.z } })).toBe(false);
+    expect(s.a.hp).toBe(s.a.maxHp - 20);
+  });
+
+  it("a shot from behind is not swallowed", () => {
+    const s = scene("pyra");
+    s.press(1, "primary", s.a.x, s.a.z);
+    s.run(0.3);
+    s.inputs[0]!.aim = { x: -6, z: 4.5 };
+    s.a.face = -Math.PI / 2;
+    s.press(0, "q", -6, 4.5);
+    const ev = s.run(0.6);
+    expect(damageTo(ev, s.a)).toBeGreaterThan(0);
+    expect(s.a.mouth).toBeNull();
+  });
+
+  it("he cannot attack while it is open, and walks slower", () => {
+    const s = scene("grakk");
+    s.press(0, "q", s.b.x, s.b.z);
+    s.run(0.1);
+    s.press(0, "primary", s.b.x, s.b.z);
+    s.inputs[0]!.move = { x: 0, z: 1 };
+    const ev = s.run(0.5);
+    expect(of(ev, "castStart")).toHaveLength(0);
+    expect(Math.hypot(s.a.vx, s.a.vz)).toBeCloseTo(rules.movement.speed * openWide.moveMultiplier, 1);
+    s.inputs[0]!.move = { x: 0, z: 0 };
+    s.run(openWide.duration);
+    expect(s.a.maw).toBeNull();
+  });
+});
+
+describe("Bog", () => {
+  it("opens half a second after the cast, and grounds and slows enemies for as long as they stand in it: no blink out", () => {
+    const s = scene("pyra");
+    s.press(0, "e", s.b.x, s.b.z);
+    const before = s.run(bog.castTime! + bog.delay - 0.1);
+    expect(hasStatus(s.b, "ground")).toBe(false);
+    expect(damageTo(before, s.b)).toBe(0);
+    const ev = s.run(0.3);
+    expect(hasStatus(s.b, "ground")).toBe(true);
+    expect(statusStrength(s.b, "slow")).toBe(0.3);
+    expect(damageTo(ev, s.b)).toBe(0);
+    // Her blink is a mobility: refused.
+    s.press(1, "mobility", 6, 12);
+    const tried = s.run(0.2);
+    expect(of(tried, "blink")).toHaveLength(0);
+    expect(of(tried, "pressDenied")).toMatchObject([{ unit: s.b.id, slot: "mobility", reason: "blocked" }]);
+    // Still in it two seconds later; out of it, it is over within a second.
+    s.run(2);
+    expect(hasStatus(s.b, "ground")).toBe(true);
+    place(s.b, 6, 12);
+    s.run(1);
+    expect(hasStatus(s.b, "ground")).toBe(false);
+    s.press(1, "mobility", 6, 6);
+    expect(of(s.run(0.5), "blink")).toHaveLength(1);
+  });
+});
+
+describe("the Tadpole", () => {
+  it("goes to the allied champion nearest the cursor (himself when alone) and rides it for its time", () => {
+    const s = scene();
+    sendTadpole(s, s.a.x, s.a.z);
+    expect(s.pet.inside).toBe(s.a.id);
+    expect(riderOf(s.state, s.a)).toBe(s.pet);
+    // It is not a target of its own while it rides.
+    expect(hittables(s.ctx(), s.b.team)).not.toContain(s.pet);
+    s.run(ride.duration);
+    expect(s.pet.dead).toBe(true);
+    expect(s.pet.respawn).toBe(0);
+    expect(riderOf(s.state, s.a)).toBeUndefined();
+  });
+
+  it("in a 2v2 it rides the ally the cursor is on, and follows it", () => {
+    const s = scene("grakk", "pyra");
+    const ally = s.ally!;
+    place(ally, 4, 7);
+    sendTadpole(s, ally.x, ally.z);
+    expect(s.pet.inside).toBe(ally.id);
+    place(ally, 2, 9);
+    s.run(0.1);
+    expect(s.pet.x).toBe(ally.x);
+    expect(s.pet.z).toBe(ally.z);
+  });
+
+  it("its bubble takes the damage in its host's place, and bursts when its health is gone: then the usual 15 s", () => {
+    const s = scene();
+    sendTadpole(s, s.a.x, s.a.z);
+    const ctx = s.ctx();
+    expect(hurt(ctx, s.a, 20, s.b)).toBe(true);
+    expect(s.a.hp).toBe(s.a.maxHp);
+    expect(s.pet.hp).toBe(tadpole.hp - 20);
+    const energy = s.b.energy;
+    expect(hurt(ctx, s.a, 20, s.b)).toBe(true);
+    expect(s.a.hp).toBe(s.a.maxHp);
+    expect(s.pet.dead).toBe(true);
+    expect(s.pet.inside).toBe(-1);
+    expect(s.pet.respawn).toBe(rules.companion.respawn);
+    expect(s.b.energy).toBeGreaterThanOrEqual(energy + rules.companion.killEnergy);
+    // The next blow is his own to take.
+    hurt(ctx, s.a, 20, s.b);
+    expect(s.a.hp).toBe(s.a.maxHp - 20);
+  });
+
+  it("a hit on a bubbled host still lands what it carries: the Spitball's slow goes on, its damage on the bubble", () => {
+    const s = scene("gulp");
+    sendTadpole(s, s.a.x, s.a.z);
+    s.press(1, "primary", s.a.x, s.a.z);
+    s.run(spitball.castTime! + 6 / spitball.speed + 0.1);
+    expect(s.a.hp).toBe(s.a.maxHp);
+    expect(s.pet.hp).toBe(tadpole.hp - spitball.onHit.damage);
+    expect(hasStatus(s.a, "slow")).toBe(true);
+  });
+
+  it("the Tongue aimed at his own feet takes it off him into his mouth; dropped, it rides him for the time it had left", () => {
+    const s = scene();
+    sendTadpole(s, s.a.x, s.a.z);
+    const left = s.pet.modeTime;
+    s.pet.hp = 30;
+    s.press(0, "secondary", s.a.x + 0.5, s.a.z);
+    const ev = s.run(tongue.castTime! + 0.1);
+    expect(of(ev, "swallow")).toMatchObject([{ what: "companion", target: s.pet.id }]);
+    expect(s.a.mouth?.content.kind).toBe("companion");
+    expect(s.pet.dead).toBe(true);
+    expect(s.state.projectiles).toHaveLength(0);
+    // With it in his mouth it cannot be commanded.
+    s.a.energy = rules.energy.max;
+    s.a.cooldowns.companion = 0;
+    s.press(0, "companion", s.a.x, s.a.z);
+    expect(of(s.run(0.1), "companionCommand")).toHaveLength(0);
+    s.run(mouth.hold);
+    expect(s.a.mouth).toBeNull();
+    expect(s.pet.dead).toBe(false);
+    expect(s.pet.inside).toBe(s.a.id);
+    expect(s.pet.hp).toBe(30);
+    expect(s.pet.modeTime).toBeGreaterThan(left - tongue.castTime! - 0.4);
+    expect(s.pet.modeTime).toBeLessThanOrEqual(left);
+  });
+
+  it("the Tongue takes it off an ally it rides", () => {
+    const s = scene("grakk", "pyra");
+    const ally = s.ally!;
+    place(ally, 4, 4.5);
+    place(s.b, 4, 10);
+    sendTadpole(s, ally.x, ally.z);
+    s.press(0, "secondary", 4, 4.5);
+    s.run(lick(4));
+    expect(s.a.mouth?.content.kind).toBe("companion");
+    expect(ally.inside).toBe(-1);
+    expect(riderOf(s.state, ally)).toBeUndefined();
+  });
+
+  /** The Tadpole in his mouth, with `hp` health left. */
+  const mouthful = (s: Scene, hp = tadpole.hp) => {
+    sendTadpole(s, s.a.x, s.a.z);
+    s.pet.hp = hp;
+    s.press(0, "secondary", s.a.x, s.a.z);
+    s.run(tongue.castTime! + 0.1);
+    expect(s.a.mouth?.content).toMatchObject({ kind: "companion", hp });
+  };
+
+  it("spat at an enemy champion, its bubble closes on them: they can do nothing for 1.8 s, and the Tadpole is spent without the penalty of a death", () => {
+    const s = scene();
+    mouthful(s);
+    s.press(0, "primary", s.b.x, s.b.z);
+    const ev = s.run(spit.castTime! + 6 / spit.companion.speed + 0.1);
+    expect(of(ev, "spit")).toMatchObject([{ what: "companion", how: "spit" }]);
+    expect(damageTo(ev, s.b)).toBe(0);
+    const bubble = statusOf(s.b, "bubble")!;
+    expect(bubble.amount).toBe(ride.bubble.maxShield);
+    expect(bubble.total).toBe(ride.bubble.duration);
+    expect(bubble.source).toBe(s.a.id);
+    expect(s.pet.dead).toBe(true);
+    expect(s.pet.respawn).toBe(0);
+    // Held: no walking, no attack.
+    s.inputs[1]!.move = { x: 0, z: 1 };
+    s.press(1, "primary", s.a.x, s.a.z);
+    const held = s.run(1);
+    expect(s.b.z).toBe(4.5);
+    expect(of(held, "castStart").filter((e) => e.unit === s.b.id)).toHaveLength(0);
+    s.run(ride.bubble.duration - 1);
+    expect(hasStatus(s.b, "bubble")).toBe(false);
+  });
+
+  it("the bubble takes the damage first, and breaks early when its shield is beaten off", () => {
+    const s = scene();
+    mouthful(s, 12);
+    s.press(0, "primary", s.b.x, s.b.z);
+    s.run(spit.castTime! + 6 / spit.companion.speed + 0.1);
+    // A shield of what the Tadpole had left.
+    expect(statusOf(s.b, "bubble")!.amount).toBe(12);
+    const ctx = s.ctx();
+    hurt(ctx, s.b, 8, s.a);
+    expect(s.b.hp).toBe(s.b.maxHp);
+    expect(hasStatus(s.b, "bubble")).toBe(true);
+    hurt(ctx, s.b, 8, s.a);
+    expect(s.b.hp).toBe(s.b.maxHp - 4);
+    expect(hasStatus(s.b, "bubble")).toBe(false);
+    expect(of(ctx.events, "statusEnd")).toContainEqual({ t: "statusEnd", unit: s.b.id, status: "bubble", reason: "broken" });
+  });
+
+  it("spat at an ally, it rides that ally for the time it had left", () => {
+    const s = scene("grakk", "pyra");
+    const ally = s.ally!;
+    place(ally, 5, 4.5);
+    place(s.b, 0, 12);
+    mouthful(s, 20);
+    const left = s.a.mouth!.content.kind === "companion" ? s.a.mouth!.content.left : 0;
+    s.press(0, "primary", ally.x, ally.z);
+    const ev = s.run(spit.castTime! + 5 / spit.companion.speed + 0.1);
+    expect(of(ev, "companionRide")).toMatchObject([{ unit: s.pet.id, host: ally.id }]);
+    expect(s.pet.dead).toBe(false);
+    expect(s.pet.inside).toBe(ally.id);
+    expect(s.pet.hp).toBe(20);
+    expect(s.pet.modeTime).toBeLessThanOrEqual(left);
+    expect(s.pet.modeTime).toBeGreaterThan(left - 0.2);
+  });
+});
+
+describe("Big Gulp", () => {
+  /** Gulp at (0, 4.5) looking along +x, an enemy and an ally in the cone; he swallows them. */
+  const gulped = (obstacles: readonly ObstacleDef[] = []) => {
+    const s = scene("grakk", "pyra", obstacles);
+    place(s.b, 2.5, 4.5);
+    place(s.ally!, 2, 5.6);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 6, 4.5);
+    const ev = s.run(bigGulp.castTime! + 0.05);
+    return { s, ev };
+  };
+
+  it("swallows every champion in the cone, friend and foe: he swells, nothing stops him, he walks slower and cannot cast", () => {
+    const { s, ev } = gulped();
+    expect(of(ev, "swallow")).toMatchObject([{ unit: s.a.id, what: "gulp" }]);
+    expect(s.b.inside).toBe(s.a.id);
+    expect(s.ally!.inside).toBe(s.a.id);
+    expect(s.a.energy).toBeLessThan(1);
+    expect(s.a.radius).toBeCloseTo(gulp.stats.radius * bigGulp.swell, 6);
+    expect(hasStatus(s.a, "unstoppable")).toBe(true);
+    // Nothing reaches those inside, and bots are given nobody to aim at. They are no eyes for their side either, and
+    // are seen when he is.
+    expect(watchers(s.state, s.b.team)).not.toContain(s.b);
+    expect(visibleTo(s.state, s.a.team, s.b)).toBe(true);
+    expect(hittables(s.ctx(), s.a.team)).not.toContain(s.b);
+    expect(hurt(s.ctx(), s.b, 30, s.a)).toBe(false);
+    s.press(0, "primary", 6, 4.5);
+    s.inputs[0]!.move = { x: 0, z: 1 };
+    const tried = s.run(0.3);
+    s.inputs[0]!.move = { x: 0, z: 0 };
+    expect(of(tried, "castStart")).toHaveLength(0);
+    expect(Math.hypot(s.a.vx, s.a.vz)).toBeCloseTo(rules.movement.speed * bigGulp.moveMultiplier, 1);
+    // They go where he goes, and can press nothing.
+    expect(s.b.x).toBe(s.a.x);
+    expect(s.b.z).toBe(s.a.z);
+    s.press(1, "mobility", 9, 9);
+    s.run(0.1);
+    expect(s.b.inside).toBe(s.a.id);
+  });
+
+  it("takes nobody outside the cone, nor an enemy no control stops", () => {
+    const s = scene("grakk", "pyra");
+    place(s.b, -2.5, 4.5);
+    place(s.ally!, 0, 9.5);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 6, 4.5);
+    const ev = s.run(bigGulp.castTime! + 0.05);
+    expect(of(ev, "swallow")).toHaveLength(0);
+    expect(s.a.mouth).toBeNull();
+    expect(s.a.radius).toBe(gulp.stats.radius);
+  });
+
+  it("hurts the enemies inside every half second and heals the allies", () => {
+    const { s } = gulped();
+    const ally = s.ally!;
+    // Hurt a little before: a heal brings back only what the heal cap leaves room for.
+    ally.hp = ally.maxHp - 30;
+    const ev = s.run(1.6);
+    expect(damageTo(ev, s.b)).toBe(bigGulp.enemyTick * 3);
+    // The regen is put on with the first tick and heals on its own clock from then: two ticks of it by now.
+    expect(ally.hp).toBe(ally.maxHp - 30 + bigGulp.allyTick[0]!.amount!);
+    expect(damageTo(ev, ally)).toBe(0);
+    // His, and it charges his bar.
+    expect(of(ev, "damage").every((e) => e.source === s.a.id)).toBe(true);
+    expect(s.a.energy).toBeGreaterThan(0);
+  });
+
+  it("the same button again throws the enemies along his aim (into something solid: a slam) and sets the allies down beside him with a shield", () => {
+    const { s } = gulped([{ kind: "stone", x: 5, z: 4.5, radius: 1 }]);
+    s.run(0.2);
+    s.press(0, "ultimate", 6, 4.5);
+    const ev = s.run(0.6);
+    expect(of(ev, "spit")).toMatchObject([{ unit: s.a.id, what: "gulp", how: "spit" }]);
+    expect(s.a.mouth).toBeNull();
+    expect(s.a.radius).toBe(gulp.stats.radius);
+    expect(hasStatus(s.a, "unstoppable")).toBe(false);
+    expect(s.b.inside).toBe(-1);
+    expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
+    expect(damageTo(ev, s.b)).toBe(bigGulp.release.damage + rules.slam.damage);
+    expect(hasStatus(s.b, "stun")).toBe(true);
+    const ally = s.ally!;
+    expect(ally.inside).toBe(-1);
+    expect(statusStrength(ally, "shield")).toBe(bigGulp.allyRelease[0]!.amount);
+    expect(Math.hypot(ally.x - s.a.x, ally.z - s.a.z)).toBeLessThan(s.a.radius + ally.radius + 0.3);
+    expect(ally.forced).toBeNull();
+  });
+
+  it("when the time runs out they are let out the same way: the enemy thrown 5 m along the aim", () => {
+    const { s } = gulped();
+    const ev = s.run(bigGulp.hold + 0.6);
+    expect(of(ev, "spit")).toMatchObject([{ how: "spit" }]);
+    expect(damageTo(ev, s.b)).toBe(bigGulp.enemyTick * Math.round(bigGulp.hold / bigGulp.tickInterval) + bigGulp.release.damage);
+    expect(s.b.x).toBeCloseTo(s.a.x + s.a.radius + s.b.radius + bigGulp.release.knockback!.distance, 1);
+    expect(of(ev, "slam")).toHaveLength(0);
+  });
+
+  it("40 damage while he is full makes him cough everyone up where he stands, with no throw and no shield", () => {
+    const { s } = gulped();
+    const ctx = s.ctx();
+    hurt(ctx, s.a, bigGulp.cough - 1, null);
+    expect(s.b.inside).toBe(s.a.id);
+    hurt(ctx, s.a, 1, null);
+    expect(of(ctx.events, "spit")).toMatchObject([{ what: "gulp", how: "cough" }]);
+    expect(s.a.mouth).toBeNull();
+    expect(s.b.inside).toBe(-1);
+    expect(s.ally!.inside).toBe(-1);
+    expect(s.b.forced).toBeNull();
+    expect(s.b.hp).toBe(s.b.maxHp);
+    expect(hasStatus(s.ally!, "shield")).toBe(false);
+    expect(s.a.radius).toBe(gulp.stats.radius);
+    expect(hasStatus(s.a, "unstoppable")).toBe(false);
+    // Out beside him, not on top of him.
+    s.run(0.1);
+    expect(Math.hypot(s.b.x - s.a.x, s.b.z - s.a.z)).toBeGreaterThan(1);
+  });
+
+  it("if he dies, everyone is out; an enemy that dies inside lies where he stands and is no longer held", () => {
+    const { s } = gulped();
+    hurt(s.ctx(), s.a, 999, null);
+    expect(s.a.dead).toBe(true);
+    expect(s.b.inside).toBe(-1);
+    expect(s.ally!.inside).toBe(-1);
+
+    const again = gulped().s;
+    again.b.hp = 5;
+    again.run(bigGulp.tickInterval + 0.1);
+    expect(again.b.dead).toBe(true);
+    expect(again.b.inside).toBe(-1);
+    expect(again.a.mouth?.content.kind === "gulp" && again.a.mouth.content.units).toEqual([again.ally!.id]);
+  });
+
+  it("drops what his mouth held to make room", () => {
+    const s = scene("grakk", undefined, [{ kind: "crate", x: 3, z: 4.5, radius: 0.75, hp: 40 }]);
+    place(s.b, 3, 9);
+    swallowCrate(s);
+    place(s.b, 2.5, 4.5);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 6, 4.5);
+    const ev = s.run(bigGulp.castTime! + 0.05);
+    expect(of(ev, "spit")).toMatchObject([{ what: "crate", how: "drop" }]);
+    expect(s.state.obstacles[0]!.alive).toBe(true);
+    expect(s.a.mouth?.content.kind).toBe("gulp");
+  });
+
+  it("a swallowed champion does not hold the dais, takes no sudden death, and a round is not over while it is inside", () => {
+    const s = scene("grakk");
+    place(s.a, 0, 0);
+    place(s.b, 2.5, 0);
+    s.inputs[0]!.aim = { x: 6, z: 0 };
+    s.run(0.05);
+    expect(centerHold(s.state)).toMatchObject({ team: -1, contested: true });
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 6, 0);
+    s.run(bigGulp.castTime! + 0.05);
+    expect(s.b.inside).toBe(s.a.id);
+    expect(centerHold(s.state)).toMatchObject({ team: 0, contested: false });
+    expect(s.state.phase).toBe("fight");
+    // The zone closes over where he stands: he takes it, the one inside does not.
+    s.state.suddenDeath = { active: true, startedAt: -1e6, zoneRadius: 0 };
+    place(s.a, 14, 0);
+    const hp = s.b.hp;
+    const ev = s.run(0.4);
+    expect(of(ev, "damage").some((e) => e.target === s.a.id && e.source === -1)).toBe(true);
+    expect(of(ev, "damage").filter((e) => e.target === s.b.id && e.source === -1)).toHaveLength(0);
+    expect(s.b.hp).toBe(hp);
+  });
+});
+
+describe("snapshots and bots", () => {
+  it("continues identically from a JSON copy with a full mouth and a rider out", () => {
+    const s = scene("grakk", "pyra", [{ kind: "crate", x: 3, z: 4.5, radius: 0.75, hp: 40 }]);
+    sendTadpole(s, s.ally!.x, s.ally!.z);
+    s.a.cooldowns.secondary = 0;
+    swallowCrate(s);
+    const copy = JSON.parse(JSON.stringify(s.state)) as MatchState;
+    const inputs = s.inputs.map(() => emptyInput());
+    inputs[0] = { ...emptyInput(), press: ["primary"], aim: { x: 6, z: 4.5 } };
+    for (let i = 0; i < 120; i++) {
+      step(s.state, inputs);
+      step(copy, inputs);
+      inputs[0] = emptyInput();
+    }
+    expect(JSON.stringify(copy)).toBe(JSON.stringify(s.state));
+  });
+
+  it("a bot takes a badly hurt ally with an enemy on it out of the fight with its Tongue, and spits it out on the far side", () => {
+    const s = scene("grakk", "pyra");
+    const ally = s.ally!;
+    place(ally, 4, 4.5);
+    place(s.b, 5.5, 4.5);
+    ally.hp = ally.maxHp * 0.2;
+    s.a.controller = "bot";
+    const ctx = s.ctx();
+    let lick: PlayerInput | undefined;
+    for (let i = 0; i < 400 && !lick; i++) {
+      const input = botInput(ctx, s.a);
+      if (input.press.includes("secondary")) lick = input;
+    }
+    expect(lick).toBeDefined();
+    expect(Math.hypot(lick!.aim.x - ally.x, lick!.aim.z - ally.z)).toBeLessThan(0.01);
+    // With the ally in its mouth: away from the enemy, by a leap while it is close, then Spit Out the same way.
+    s.a.controller = "human";
+    s.press(0, "secondary", ally.x, ally.z);
+    s.run(lick ? 0.6 : 0);
+    expect(ally.inside).toBe(s.a.id);
+    s.a.controller = "bot";
+    const carry = botInput(s.ctx(), s.a);
+    expect(carry.press).toEqual(["mobility"]);
+    expect(carry.aim.x).toBeLessThan(s.a.x - 3);
+    s.a.cooldowns.mobility = 5;
+    const out = botInput(s.ctx(), s.a);
+    expect(out.press).toEqual(["primary"]);
+    expect(out.aim.x).toBeLessThan(s.a.x - 3);
+  });
+
+  it("a bot full of a Big Gulp turns to something solid in reach and lets them go into it once they have been hurt", () => {
+    const s = scene("grakk", undefined, [{ kind: "stone", x: -5, z: 4.5, radius: 1 }]);
+    place(s.b, 2.5, 4.5);
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", 6, 4.5);
+    s.run(bigGulp.castTime! + 0.05);
+    expect(s.b.inside).toBe(s.a.id);
+    s.a.controller = "bot";
+    const early = botInput(s.ctx(), s.a);
+    // The pillar is behind him: he aims there, and holds them a while first.
+    expect(early.aim.x).toBeLessThan(s.a.x - 1);
+    expect(early.press).toEqual([]);
+    const ev = s.run(bigGulp.hold);
+    expect(of(ev, "spit")).toMatchObject([{ what: "gulp", how: "spit" }]);
+    expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
+    // Let go before the time ran out: two ticks of damage, not all four (the bot's shots afterwards are not counted).
+    const inside = of(ev, "damage").filter((e) => e.target === s.b.id && e.dot);
+    expect(inside.reduce((sum, e) => sum + e.amount, 0)).toBe(bigGulp.enemyTick * 2 + bigGulp.release.damage + rules.slam.damage);
+  });
+
+  it("a bot Gulp plays a duel through: it swallows and spits, and the match is the same every time", () => {
+    const play = () => {
+      const state = createMatch({ seed: 11, mode: "duel", players: [{ champion: "gulp", controller: "bot", difficulty: "hard" }, { champion: "pyra", controller: "bot", difficulty: "hard" }] });
+      const events: SimEvent[] = [];
+      for (let i = 0; i < 60 * 30 && state.phase !== "matchEnd"; i++) events.push(...step(state, [null, null]));
+      return { state, events };
+    };
+    const first = play();
+    const gulpId = championOfTeam(first.state, 0).id;
+    expect(of(first.events, "abilityFire").filter((e) => e.unit === gulpId).length).toBeGreaterThan(10);
+    expect(of(first.events, "swallow").length).toBeGreaterThan(0);
+    expect(of(first.events, "spit").length).toBeGreaterThan(0);
+    expect(JSON.stringify(play().state)).toBe(JSON.stringify(first.state));
+    // Two bot fights of half a minute: about a second alone, past the default 5 s on a loaded runner.
+  }, 30_000);
+});

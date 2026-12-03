@@ -145,6 +145,36 @@ interface UnitBase {
   revealUntil: number;
   /** Inside a portal ring: it has to step out before a portal takes it again (surfaces.ts). */
   inPortal: boolean;
+  /**
+   * Inside another unit, whose id this is (-1: on the field as ever): a champion swallowed by a mouth (Champion.mouth:
+   * an ally held by a tongue, anybody in a Big Gulp), or a companion riding on its host (the `ride` command). It is
+   * off the field and tied to that unit: carried with it, not hit, not targeted, not standing on anything, doing
+   * nothing of its own, until it is let out (mouth.ts, companions.ts). `onField` is the question the systems ask.
+   */
+  inside: number;
+}
+
+/** On the field: alive (a companion: summoned) and not inside another unit (UnitBase.inside). */
+export const onField = (u: { dead: boolean; inside: number }): boolean => !u.dead && u.inside < 0;
+
+/**
+ * What a mouth holds (MouthSpec): shots caught by an open maw (plain copies, off the field); a crate (its obstacle,
+ * not `alive` meanwhile); an allied champion (`inside` the holder); the holder's own companion (off the field: the
+ * health it had and the seconds it had left to ride); or everybody a Big Gulp took (GulpAbility: `slot` it came from,
+ * the champions inside, the seconds to the next tick and the damage the holder has taken since).
+ */
+export type MouthContent =
+  | { kind: "shots"; shots: Projectile[] }
+  | { kind: "crate"; obstacle: number }
+  | { kind: "ally"; unit: number }
+  | { kind: "companion"; hp: number; left: number }
+  | { kind: "gulp"; slot: AbilitySlot; units: number[]; tick: number; hurt: number };
+
+/** A full mouth: what is in it, and the seconds before it is let go by itself (of `total`). */
+export interface Mouth {
+  content: MouthContent;
+  time: number;
+  total: number;
 }
 
 export interface CastState {
@@ -235,6 +265,10 @@ export interface ChampionUnit extends UnitBase {
   lastHurtAt: number;
   /** Seconds since death (training respawn, death animation). */
   deadTime: number;
+  /** What its mouth holds (Champion.mouth), or null: empty, or a champion without one. Shown to everyone. */
+  mouth: Mouth | null;
+  /** Holding its mouth open (MawAbility): the slot it came from and the seconds left. An action, like a brace. */
+  maw: { slot: AbilitySlot; time: number } | null;
 }
 
 /**
@@ -242,7 +276,10 @@ export interface ChampionUnit extends UnitBase {
  * the base version otherwise.
  */
 export function kitAbility(u: ChampionUnit, slot: AbilitySlot, ex = false): Ability | undefined {
-  const a = getChampion(u.champion).abilities[slot];
+  const c = getChampion(u.champion);
+  // A full mouth (not a Big Gulp, which cannot cast at all): the basic attack's button spits out what is held.
+  if (slot === "primary" && c.mouth && u.mouth && u.mouth.content.kind !== "gulp") return c.mouth.spit;
+  const a = c.abilities[slot];
   return ex && a?.ex ? a.ex : a;
 }
 
@@ -263,7 +300,8 @@ export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefin
  * `lantern`: a lantern hanging at (`tx`, `tz`), `modeTime` the seconds it has left there, `attackTimer` the seconds to
  * the next time its light is put on; blown on, it flies to the new point and the clock runs on.
  */
-export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern";
+/** `ride`: a rider (the `ride` command) on its host, `inside` it; `modeTime` the seconds it has left there. On its way (`go`), `target` is the host. */
+export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride";
 
 /**
  * A companion is on the field only while it carries out a command. `dead` means "not on the field": not summoned
@@ -370,6 +408,13 @@ export interface Projectile {
    */
   throughAlly: readonly StatusSpec[] | null;
   helped: number[];
+  /** A tongue (ProjectileAbility.tongue): what it swallows on its way and at its tip (mouth.ts). */
+  tongue?: { allyRadius: number };
+  /**
+   * A rider spat out by its owner (SpitAbility.companion): the health it has and the seconds it has left to ride.
+   * Passing an allied champion, it settles on it; anything else that ends the shot spends it.
+   */
+  rider?: { hp: number; left: number };
 }
 
 export interface GroundEffect {
@@ -653,6 +698,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     fireTick: 0,
     revealUntil: 0,
     inPortal: false,
+    inside: -1,
     energy: rules.energy.start,
     healCap: stats.hp,
     cooldowns: zeroCooldowns(),
@@ -679,6 +725,8 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     riftTick: 0,
     lastHurtAt: -1e9,
     deadTime: 0,
+    mouth: null,
+    maw: null,
   } satisfies Partial<ChampionUnit>);
 }
 
@@ -702,6 +750,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     fireTick: 0,
     revealUntil: 0,
     inPortal: false,
+    inside: -1,
     respawn: 0,
     mode: "go",
     modeTime: 0,
@@ -916,12 +965,15 @@ export const champions = (state: MatchState): ChampionUnit[] => state.units.filt
 export const championOfTeam = (state: MatchState, team: Team): ChampionUnit =>
   state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.team === team)!;
 
-/** Off the ground: in the arc of a leap, or floating. Rifts and sliding crates pass under such a champion. */
-export const offGround = (u: Unit): boolean => u.kind === "champion" && (!!u.leap || (u.status.hover?.time ?? 0) > 0);
+/**
+ * Off the ground: in the arc of a leap, or floating; or inside another unit (UnitBase.inside), which stands on
+ * nothing. Rifts and sliding crates pass under such a unit, and it takes no shard.
+ */
+export const offGround = (u: Unit): boolean => u.inside >= 0 || (u.kind === "champion" && (!!u.leap || (u.status.hover?.time ?? 0) > 0));
 
 /** Units that ground hazards and rifts ignore right now: leaping/floating champions or flying companions. */
 export function isAirborne(state: MatchState, u: Unit): boolean {
-  if (u.kind === "champion") return offGround(u);
+  if (u.kind === "champion" || u.inside >= 0) return offGround(u);
   const owner = championById(state, u.owner);
   return !!owner && !!getChampion(owner.champion).companion?.flying;
 }
@@ -934,8 +986,8 @@ export const companionOf = (state: MatchState, owner: ChampionUnit): CompanionUn
   return u && u.kind === "companion" ? u : undefined;
 };
 
-/** Living enemy champions and companions of `team`. */
-export const enemiesOf = (state: MatchState, team: Team): Unit[] => state.units.filter((u) => u.team !== team && !u.dead);
+/** Living enemy champions and companions of `team` that are on the field (not inside another unit). */
+export const enemiesOf = (state: MatchState, team: Team): Unit[] => state.units.filter((u) => u.team !== team && onField(u));
 
 /** The champion that gets credit for what a unit does (a companion's owner, or the champion itself). */
 export const creditOf = (state: MatchState, u: Unit | undefined): ChampionUnit | undefined =>

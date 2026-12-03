@@ -43,7 +43,9 @@ export type StatusId =
   | "hover"
   | "bristle"
   // ...and one that comes with a magazine (ProjectileAbility.magazine) instead of an ability kind
-  | "reload";
+  | "reload"
+  // control, again: a bubble closed on the unit (the `ride` command's `bubble`)
+  | "bubble";
 
 /**
  * - control: crowd control. Ignored by an unstoppable unit (status `unstoppable`, a brace, an unstoppable channel).
@@ -241,6 +243,12 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * cleanse, no immunity.
    */
   reload: { category: "stance", stacking: "replace", blocks: { basic: true }, mote: "body", label: "reload", color: "#c9a53c", rank: 3 },
+  /**
+   * A bubble closed on the unit (a rider spat at an enemy, the `ride` command's `bubble`): it can do nothing, as under
+   * a stun, and the bubble takes the next `amount` damage in its place. Beaten off, or its time up, the unit is free:
+   * a hold that hitting the victim ends early (packages/sim/src/combat.ts hurt). Not for companions.
+   */
+  bubble: { category: "control", stacking: "longest", amount: "absorb", blocks: { move: true, mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, mote: "body", label: "bubble", color: "#aeeaff", rank: 4 },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */

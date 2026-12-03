@@ -31,6 +31,7 @@ import { applyOnHit } from "./combat.ts";
 import { addBarbs, addStacks, applyStatus, barbStacks, cleanse, stacksOf } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { flight, lend } from "./testKinds.ts";
+import { hurt } from "./combat.ts";
 
 interface Scene {
   state: MatchState;
@@ -730,5 +731,48 @@ describe("quills (OnHit.barbs)", () => {
     addBarbs(s.ctx(), s.b, 1, s.a);
     expect(hasStatus(s.b, "quills")).toBe(false);
     expect(STATUSES.quills.companions).toBeFalsy();
+  });
+});
+
+describe("bubble (a stun with a shield on the victim)", () => {
+  it("holds like a stun, takes the damage first, and is over when its shield is beaten off", () => {
+    const s = scene();
+    const ctx = s.ctx();
+    expect(applyStatus(ctx, s.b, { id: "bubble", duration: 1.8, amount: 20 }, { source: s.a })).toBe(true);
+    expect(STATUSES.bubble.rank).toBe(STATUSES.stun.rank);
+    for (const slot of ["primary", "secondary", "mobility"] as const) expect(abilityBlocked(s.b, slot, grakk.abilities[slot]!), slot).toBe(true);
+    expect(abilityBlocker(s.b, "primary", grakk.abilities.primary!)).toBe("bubble");
+    s.inputs[1]!.move = { x: 1, z: 0 };
+    s.run(0.3);
+    expect(s.b.x).toBe(4);
+    // The bubble takes the blow: the unit under it loses nothing until it is beaten off.
+    hurt(ctx, s.b, 15, s.a);
+    expect(s.b.hp).toBe(s.b.maxHp);
+    expect(statusStrength(s.b, "bubble")).toBe(5);
+    hurt(ctx, s.b, 15, s.a);
+    expect(s.b.hp).toBe(s.b.maxHp - 10);
+    expect(hasStatus(s.b, "bubble")).toBe(false);
+    expect(of(ctx.events, "statusEnd")).toContainEqual({ t: "statusEnd", unit: s.b.id, status: "bubble", reason: "broken" });
+    expect(of(ctx.events, "damage").map((e) => e.absorbed)).toEqual([15, 5]);
+    s.run(0.2);
+    expect(s.b.x).toBeGreaterThan(4);
+  });
+
+  it("is over when its time is up, and is control: nothing that no control stops takes it, nor a companion", () => {
+    const s = scene();
+    const ctx = s.ctx();
+    applyStatus(ctx, s.b, { id: "bubble", duration: 1, amount: 20 }, { source: s.a });
+    const ev = s.run(1.1);
+    expect(of(ev, "statusEnd")).toContainEqual({ t: "statusEnd", unit: s.b.id, status: "bubble", reason: "expired" });
+    setStatus(s.b, "unstoppable", { time: 5 });
+    expect(canReceive(s.b, "bubble")).toBe(false);
+    expect(STATUSES.bubble.companions).toBeFalsy();
+    // A burn's tick is damage like any other: it wears the bubble down, not the unit in it.
+    const t = scene();
+    applyStatus(t.ctx(), t.b, { id: "bubble", duration: 3, amount: 20 }, { source: t.a });
+    applyStatus(t.ctx(), t.b, { id: "burn", duration: 2, amount: 4 }, { source: t.a });
+    t.run(1.1);
+    expect(t.b.hp).toBe(t.b.maxHp);
+    expect(statusStrength(t.b, "bubble")).toBe(16);
   });
 });

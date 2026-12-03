@@ -24,6 +24,7 @@ import {
   targetPos,
 } from "./combat.ts";
 import { blowCompanion, commandCompanion, kickCompanion, pushCompanion } from "./companions.ts";
+import { bigGulp, lash, mouthPress, openMaw, spitOut } from "./mouth.ts";
 import type { Ctx } from "./context.ts";
 import type { DenyReason } from "./events.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
@@ -51,7 +52,7 @@ type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<
  * stops it from using abilities at all (a stun, floating). Which slot a status still allows is `abilityBlocked`.
  */
 export function canAct(ctx: Ctx, u: ChampionUnit): boolean {
-  if (u.dash || u.scurry || u.brace || u.roll) return false;
+  if (u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0) return false;
   if (blocked(u, "abilities") && blocked(u, "basic")) return false;
   return ctx.state.phase === "fight" && !u.dead && !u.forced && !u.leap && !u.cast && !u.channel && u.recovery <= 0;
 }
@@ -123,7 +124,7 @@ function unveil(ctx: Ctx, u: ChampionUnit, a: Ability): void {
 
 /** The champion is in an action of its own that keeps it from starting another: what canAct waits on, a stun aside. */
 const ownAction = (u: ChampionUnit): boolean =>
-  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.leap || u.forced) || u.recovery > 0;
+  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.maw || u.leap || u.forced) || u.recovery > 0;
 
 /**
  * Why a press of `slot` cannot start now, once tryCast has said no: "busy" while the champion's own action runs (a
@@ -136,6 +137,8 @@ const ownAction = (u: ChampionUnit): boolean =>
 export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false): { reason: DenyReason; time: number } | null {
   const a = kitAbility(u, slot, ex);
   if (!a || u.dead) return null;
+  // Inside another unit there is nothing to press but the way out (mouth.ts mouthPress).
+  if (u.inside >= 0) return null;
   // A press in the countdown goes on the first tick of the fight.
   if (ctx.state.phase === "countdown") return { reason: "busy", time: 0 };
   if (ctx.state.phase !== "fight") return null;
@@ -166,6 +169,9 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
 export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false): boolean {
   const a = kitAbility(u, slot, ex);
   if (!a) return false;
+  // A press a mouth answers by itself: the way out for whoever is inside one, letting a Big Gulp go.
+  const mouth = mouthPress(ctx, u, slot);
+  if (mouth !== null) return mouth;
   if (!isReady(u, slot, ex)) return false;
   if (abilityBlocked(u, slot, a)) return false;
   if (a.kind === "companionCommand") {
@@ -273,6 +279,8 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
 
 const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   projectile(ctx, u, a, slot) {
+    // A tongue is thrown by its own rule (it ends at the aim point and swallows what it reaches).
+    if (a.tongue) return lash(ctx, u, a);
     if (a.magazine) {
       // From the drum: one round a shot, or all that is left at once. The last one out starts the reload.
       const rounds = a.unload ? u.ammo : 1;
@@ -679,6 +687,18 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   companionCommand(ctx, u) {
     const pet = companionOf(ctx.state, u);
     if (pet && pet.respawn <= 0) commandCompanion(ctx, pet, u, u.aim);
+  },
+
+  maw(_ctx, u, a, slot) {
+    openMaw(u, a, slot);
+  },
+
+  gulp(ctx, u, a, slot) {
+    bigGulp(ctx, u, a, slot);
+  },
+
+  spit(ctx, u, a) {
+    spitOut(ctx, u, a);
   },
 };
 

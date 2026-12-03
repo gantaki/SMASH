@@ -8,7 +8,7 @@ import { wallPenetration } from "./floor.ts";
 import { clearLine, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile, spawnZone } from "./projectiles.ts";
-import { championById, chargeShareOf, companionOf, enemiesOf, holdCharge, offGround, resetCompanion, unitById, type ChampionUnit, type CompanionUnit, type Unit } from "./state.ts";
+import { championById, chargeShareOf, champions, companionOf, enemiesOf, holdCharge, offGround, onField, resetCompanion, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "./state.ts";
 import { applyStatus, blocked, clearStatuses, displacementFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
@@ -37,6 +37,7 @@ export const companionDef = (state: Ctx["state"], c: CompanionUnit): CompanionDe
 /** The command is over (or the owner is dead): the companion leaves the field unharmed. */
 function leave(ctx: Ctx, c: CompanionUnit): void {
   c.dead = true;
+  c.inside = -1;
   c.forced = null;
   c.target = -1;
   c.vx = c.vz = 0;
@@ -77,6 +78,13 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
     c.modeTime = cmd.windup;
     c.face = Math.atan2(c.rollX, c.rollZ);
   } else {
+    // A rider goes to a champion of its side, not to a point; one already riding gets off its host first.
+    if (cmd.kind === "ride") {
+      const host = rideHost(state, owner, aim, cmd.maxRange);
+      c.inside = -1;
+      c.target = host.id;
+      t = { x: host.x, z: host.z };
+    }
     // A mine is thrown over whatever stands in the way, and comes down beside what it cannot lie inside.
     if (cmd.kind === "chase") t = resolveSolid(state, t.x, t.z, c.radius);
     // A flying one can hold a point over anything, but from inside a wall or a pillar it would see nothing: it
@@ -242,6 +250,57 @@ export function blowCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: num
   c.tz = tz;
   ctx.events.push({ t: "companionBlow", unit: c.id, x: c.x, z: c.z, dx: nx, dz: nz });
   return true;
+}
+
+/**
+ * Whom a rider is sent to (the `ride` command): of the champions of its side on the field within `maxRange` of its
+ * owner, the owner included, the one nearest the aim point.
+ */
+export function rideHost(state: MatchState, owner: ChampionUnit, aim: Vec2, maxRange: number): ChampionUnit {
+  let best = owner;
+  let bestD = Math.hypot(owner.x - aim.x, owner.z - aim.z);
+  for (const t of champions(state)) {
+    if (t.team !== owner.team || t === owner || !onField(t) || Math.hypot(t.x - owner.x, t.z - owner.z) > maxRange) continue;
+    const d = Math.hypot(t.x - aim.x, t.z - aim.z);
+    if (d < bestD) {
+      best = t;
+      bestD = d;
+    }
+  }
+  return best;
+}
+
+/**
+ * A rider settles on `host` for `time` seconds with `hp` health (summoned there if it was off the field: spat out of
+ * its owner's mouth, or dropped from it). It is inside its host from now on (UnitBase.inside): what would hurt the
+ * host hurts it (combat.ts hurt), and nothing targets it by itself.
+ */
+export function rideOn(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, host: ChampionUnit, time: number, hp: number): void {
+  if (c.dead) resetCompanion(c, owner);
+  c.hp = Math.min(c.maxHp, hp);
+  c.mode = "ride";
+  c.modeTime = time;
+  c.inside = host.id;
+  c.target = host.id;
+  c.forced = null;
+  c.x = c.tx = host.x;
+  c.z = c.tz = host.z;
+  c.vx = c.vz = 0;
+  ctx.events.push({ t: "companionRide", unit: c.id, host: host.id, x: host.x, z: host.z });
+}
+
+/** The rider on this champion, if one rides it. */
+export const riderOf = (state: MatchState, host: ChampionUnit): CompanionUnit | undefined =>
+  state.units.find((u): u is CompanionUnit => u.kind === "companion" && !u.dead && u.mode === "ride" && u.inside === host.id);
+
+/** One tick of a rider on its host: it goes where the host goes, until its time is up or the host is gone. */
+function ride(ctx: Ctx, c: CompanionUnit): void {
+  const host = c.inside >= 0 ? unitById(ctx.state, c.inside) : undefined;
+  c.modeTime -= ctx.dt;
+  if (!host || host.dead || c.modeTime <= 0) return leave(ctx, c);
+  c.x = host.x;
+  c.z = host.z;
+  c.face = host.face;
 }
 
 /** A lantern's light falls on its side: allied champions within its reach are healed at its strength for a moment. */
@@ -507,6 +566,11 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
     c.vz = (c.z - oz) / dt;
   };
 
+  if (c.mode === "ride") {
+    ride(ctx, c);
+    finish();
+    return;
+  }
   if (c.forced) {
     moveForced(ctx, c);
     pushOut(ctx, c, def.flying);
@@ -553,6 +617,19 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           c.attackTimer = def.attack.kind === "melee" ? def.attack.interval : 0;
           break;
         }
+      }
+      if (cmd.kind === "ride") {
+        // It follows its host as the host moves (its owner, if the host is gone), and settles on it at a touch.
+        const sent = c.target >= 0 ? unitById(state, c.target) : undefined;
+        const host = sent?.kind === "champion" && onField(sent) ? sent : owner;
+        gx = c.tx = host.x;
+        gz = c.tz = host.z;
+        if (Math.hypot(c.x - host.x, c.z - host.z) < c.radius + host.radius) {
+          rideOn(ctx, c, owner, host, cmd.duration, c.hp);
+          finish();
+          return;
+        }
+        break;
       }
       if (Math.hypot(c.x - c.tx, c.z - c.tz) < rules.companion.arriveDistance) {
         if (cmd.kind === "sentry") {

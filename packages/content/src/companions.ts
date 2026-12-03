@@ -269,3 +269,23 @@ export const lanternMoth: CompanionDef = {
   // Its light (a cone from the bulb, a pool with drifting dust, flaring when fed) is drawn around its model.
   vfx: { code: "hush_lantern" },
 };
+
+/**
+ * Gulp's Tadpole: a tadpole in a bubble of spit. It rides on whoever of his side he sends it to, and what would hurt
+ * its host bursts on the bubble instead: its 35 health are the shield. He can take it off its host with his tongue and
+ * spit it at an enemy, where the bubble closes on them. No blow of its own.
+ */
+export const tadpole: CompanionDef = {
+  id: "tadpole",
+  name: "Tadpole",
+  hp: 35,
+  radius: 0.45,
+  moveSpeed: 7,
+  // A bubble drifting over the floor to its host: there within a second from anywhere in its reach.
+  commandSpeed: 12,
+  flying: true,
+  follow: { angleDeg: 140, distance: 1.4 },
+  attack: { kind: "none" },
+  command: { kind: "ride", maxRange: 10, duration: 5, bubble: { duration: 1.8, maxShield: 20 } },
+  color: "#aeeaff",
+};

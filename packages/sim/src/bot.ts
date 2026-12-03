@@ -26,7 +26,7 @@ import { shardUseful } from "./objectives.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import { daisRadius, portalsOf } from "./surfaces.ts";
 import { visibleTo } from "./vision.ts";
-import { champions, companionOf, emptyInput, type BotState, type ChampionUnit, type MatchState, type Obstacle, type PlayerInput, type Shard } from "./state.ts";
+import { champions, companionOf, emptyInput, onField, type BotState, type ChampionUnit, type MatchState, type Obstacle, type PlayerInput, type Shard } from "./state.ts";
 
 const EDGE_MARGIN = 3.5;
 /** A boulder the bot charges rolls this far past the enemy it was sent at (meters). */
@@ -91,6 +91,26 @@ const LANTERN_BEHIND = 1.5;
 const LANTERN_FRESH_FEED = 0.5;
 /** A channel that heals is worth the whole bar when someone of its side inside it could take back this much health (heal cap). */
 const VIGIL_WORTH = 20;
+/**
+ * A mouth (Champion.mouth). An open maw is turned to a shot this many seconds before it lands (it is up at once), and
+ * to a swing this long before it falls; the EX that takes a whole volley when this many enemy shots are near.
+ */
+const MAW_LEAD = 0.45;
+const MAW_SWING = 0.35;
+const MAW_VOLLEY = 3;
+const MAW_VOLLEY_RANGE = 10;
+/** An ally below this share of its health with an enemy this close is taken out of the fight with the tongue. */
+const RESCUE_HEALTH = 0.35;
+const RESCUE_THREAT = 5;
+/** With an ally in its mouth the bot leaps away from an enemy closer than this, then spits the ally out on the far side. */
+const RESCUE_LEAP = 6;
+/** A rider is sent to whoever of its side was hit within this many seconds. */
+const RIDE_AFTER_HIT = 1;
+/** Its own rider is licked off and spat at an enemy within this range, when the bot itself has not been hit for a second. */
+const BUBBLE_RANGE = 8;
+/** Full of a Big Gulp: the ways out tried all round for one that ends in something solid, and how long it holds them first (ticks of damage). */
+const GULP_DIRECTIONS = 16;
+const GULP_HOLD_TICKS = 2;
 /** Slots tried for offence, most valuable first. */
 const OFFENCE_ORDER: readonly AbilitySlot[] = ["ultimate", "e", "q", "secondary", "mobility", "primary"];
 
@@ -218,13 +238,48 @@ function rollCharge(b: ChampionUnit): Extract<CompanionDef["command"], { kind: "
   return cmd?.kind === "roll" && cmd.charge ? cmd : undefined;
 }
 
+/**
+ * Full of a Big Gulp (GulpAbility), there is one thing left to do: carry them toward something solid and let go that
+ * way. Returns the input, or null when the bot is not full of one.
+ */
+function carryGulp(ctx: Ctx, b: ChampionUnit, input: PlayerInput): PlayerInput | null {
+  const { state } = ctx;
+  const m = b.mouth;
+  const c = m?.content;
+  if (!m || c?.kind !== "gulp" || state.phase !== "fight" || b.dead) return null;
+  const a = abilityOf(b, c.slot);
+  const kb = a?.kind === "gulp" ? a.release.knockback : undefined;
+  if (a?.kind !== "gulp" || !kb) return input;
+  // A way out that ends in something solid for an enemy it holds, tried all round from where it faces.
+  const foe = champions(state).find((t) => t.inside === b.id && t.team !== b.team);
+  const own = getChampion(b.champion).stats.radius;
+  let out: Vec2 | null = null;
+  for (let k = 0; foe && k < GULP_DIRECTIONS && !out; k++) {
+    const ang = b.face + ((k % 2 ? 1 : -1) * Math.ceil(k / 2) * 2 * Math.PI) / GULP_DIRECTIONS;
+    const nx = Math.sin(ang);
+    const nz = Math.cos(ang);
+    // (The body set down in front of it and thrown from there, as letting go does: mouth.ts letGo.)
+    if (shoveOutcome(state, { ...foe, x: b.x + nx * (own + foe.radius), z: b.z + nz * (own + foe.radius) }, nx, nz, kb.distance).slam) out = { x: nx, z: nz };
+  }
+  // None in reach: toward the arena wall, and they are let go that way when the time is up.
+  const wall = wallDistance(arenaShape(state), b.x, b.z);
+  const way = out ?? { x: -wall.nx, z: -wall.nz };
+  input.move = out ? { x: 0, z: 0 } : way;
+  input.aim = { x: b.x + way.x * 4, z: b.z + way.z * 4 };
+  if (out && m.total - m.time >= a.tickInterval * GULP_HOLD_TICKS) input.press = [c.slot];
+  return input;
+}
+
 function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const { state, rng, dt } = ctx;
   const input = emptyInput();
   input.aim = { ...b.aim };
+  const gulping = carryGulp(ctx, b, input);
+  if (gulping) return gulping;
   // The enemy this bot fights: the nearest one still standing.
   // Fog of war: one it can see, if there is one.
-  const standing = champions(state).filter((c) => c.team !== b.team && !c.dead);
+  // (Not one inside another unit: swallowed, it is not on the field.)
+  const standing = champions(state).filter((c) => c.team !== b.team && onField(c));
   const inSight = standing.filter((c) => visibleTo(state, b.team, c));
   const foes = inSight.length ? inSight : standing;
   const foe = foes.reduce<ChampionUnit | null>((best, c) => (!best || Math.hypot(c.x - b.x, c.z - b.z) < Math.hypot(best.x - b.x, best.z - b.z) ? c : best), null);
@@ -415,6 +470,12 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const novaSlot = findSlot(b, (a) => a.kind === "nova");
   const hoverSlot = findSlot(b, (a) => a.kind === "hover");
   const wellSlot = findSlot(b, (a) => a.kind === "gravityWell");
+  // An open maw: only with an empty mouth (abilityBlocked). Its EX takes a whole volley: played at one, and below the
+  // energy cap at any shot (open longer, it takes whatever follows the first).
+  const mawFound = findSlot(b, (a) => a.kind === "maw");
+  const mawSlot = mawFound && !abilityBlocked(b, mawFound, kitAbility(b, mawFound)!) ? mawFound : null;
+  const volley = state.projectiles.filter((q) => q.team !== b.team && Math.hypot(q.x - b.x, q.z - b.z) < MAW_VOLLEY_RANGE).length >= MAW_VOLLEY;
+  const mawEx = !!mawSlot && !!exOf(mawSlot) && (volley || b.energy < EX_ENERGY_CAP);
 
   // ---------- dodge projectiles ----------
   ai.seen = ai.seen.filter((id) => state.projectiles.some((pr) => pr.id === id));
@@ -442,6 +503,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     ai.dodgeTime = 0.35;
     // Still on its way in under fire: turn the quills to the shot, if they are up before it lands.
     if (bristleSlot && acting && tca > bristleIn && d > 3.5 && rng.next() < 0.5) return press(bristleSlot, { x: b.x - pr.vx, z: b.z - pr.vz }, bristleEx);
+    // Its mouth opened toward the shot swallows it.
+    if (mawSlot && acting && tca < MAW_LEAD && rng.next() < 0.7) return press(mawSlot, { x: b.x - pr.vx, z: b.z - pr.vz }, mawEx);
     if (tca < 0.3 && acting) {
       if (counterSlot && rng.next() < 0.6) return press(counterSlot, p);
       // A gravity well in the shot's way swallows it (and whatever follows it for a while).
@@ -479,6 +542,9 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const eager = enemyAbility?.kind === "cone" ? 1.4 : 0.45;
     if (bristleSlot && acting && first && enemyAbility && !fromBelow && inReach && rng.next() < D.dodge * eager) return press(bristleSlot, p, bristleEx);
     if (counterSlot && acting && threatening && castTimeLeft(p) < 0.2 && rng.next() < D.dodge * 0.4) return press(counterSlot, p);
+    // A swing about to fall on the bot from in front: its mouth open toward it swallows the blow.
+    const swing = enemyAbility?.kind === "cone" ? d < enemyAbility.range + 1 : enemyAbility?.kind === "smash" ? d < enemyAbility.distance + enemyAbility.radius + 0.5 : false;
+    if (mawSlot && acting && swing && castTimeLeft(p) < MAW_SWING && rng.next() < D.dodge) return press(mawSlot, p);
     // A heavy shot is being wound up from a distance: put a wall in its way.
     const wallSlot = findSlot(b, (a) => a.kind === "wall") ?? wellSlot;
     const heavyShot = enemyAbility?.kind === "projectile" && p.cast.slot !== "primary";
@@ -614,6 +680,11 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       input.aim = { ...b.aim };
       return input;
     }
+    if (a?.kind === "spit" && b.mouth?.content.kind === "ally") {
+      // A friend is spat out where the press said (away from the enemy), not at the target.
+      input.aim = { ...b.aim };
+      return input;
+    }
     if (a?.kind === "smash" && td > a.distance + a.radius + tgt.radius * 0.5 && companionPushOf(state, b, a)) {
       // The blow is for its own Boulder, the enemy being out of the maul's reach: it stays where it was aimed and
       // is not called off. The bot stands still for it, since the Boulder rolls away from where the bot stands when
@@ -634,6 +705,36 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   }
   input.aim = { x: tgt.x, z: tgt.z };
   if (blind) return input;
+
+  // ---------- a mouth (Champion.mouth) ----------
+  const held = b.mouth?.content;
+  const spit = kitAbility(b, "primary");
+  if (held && spit?.kind === "spit" && acting && isReady(b, "primary") && !abilityBlocked(b, "primary", spit)) {
+    if (held.kind === "ally") {
+      // A friend taken out of a fight: carried off with a leap while the enemy is close, then set down on the far side.
+      const away = { x: b.x - nx * 5, z: b.z - nz * 5 };
+      const off = mobilitySlot && d < RESCUE_LEAP ? jump(mobilitySlot, away) : null;
+      return off ?? press("primary", away);
+    }
+    // A shot, a crate or its own companion: at the target, when there is a line to it and it is in reach.
+    const far = held.kind === "companion" ? spit.companion.range : 12;
+    if (!blocker(state, b, tgt) && td < far - 1) return press("primary", leadAim(b, ai, D, tgt, timeToHit(spit, td, castScale, speedScale)));
+  }
+  const tongueSlot = findSlot(b, (a) => a.kind === "projectile" && !!a.tongue);
+  const tongue = tongueSlot ? kitAbility(b, tongueSlot) : undefined;
+  if (tongueSlot && tongue?.kind === "projectile" && acting && !abilityBlocked(b, tongueSlot, tongue)) {
+    // An ally badly hurt with an enemy on it: taken out of the fight (and spat out on the far side, above).
+    const rescue = champions(state).find(
+      (t) => t.team === b.team && t !== b && onField(t) && t.hp < t.maxHp * RESCUE_HEALTH && Math.hypot(t.x - b.x, t.z - b.z) < tongue.range - 0.5 && standing.some((f) => Math.hypot(f.x - t.x, f.z - t.z) < RESCUE_THREAT),
+    );
+    if (rescue && clearLine(state, b, rescue) && rng.next() < dt * 4 * D.rate) return press(tongueSlot, { x: rescue.x, z: rescue.z });
+    // Its own rider on it, an enemy in reach and nobody hitting the bot: licked off (aimed at its own feet), to spit at them.
+    const rider = companionOf(state, b);
+    const calm = state.roundTime - b.lastHurtAt > RIDE_AFTER_HIT;
+    if (rider && !rider.dead && rider.inside === b.id && calm && targetIsEnemy && d < BUBBLE_RANGE && clearLine(state, b, p) && !hasStatus(p, "bubble") && rng.next() < dt * 1.5 * D.rate) {
+      return press(tongueSlot, { x: b.x, z: b.z });
+    }
+  }
 
   // ---------- companion ----------
   const pet = companionOf(state, b);
@@ -660,6 +761,13 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       // A well goes just behind the enemy, to drag them away from where they want to be (and toward the bot's crates).
       if (cmd.kind === "well" && d < cmd.maxRange - 1) return press(cmdSlot, { x: p.x + nx * 1.5, z: p.z + nz * 1.5 });
       // A lantern lights the bot's side: between it and an ally close by, or just behind the bot, away from the enemy.
+      // A rider goes on whoever of its side has just been hit: an ally in its reach, or the bot itself.
+      if (cmd.kind === "ride" && !abilityBlocked(b, cmdSlot, kitAbility(b, cmdSlot)!)) {
+        const hit = champions(state)
+          .filter((t) => t.team === b.team && onField(t) && state.roundTime - t.lastHurtAt < RIDE_AFTER_HIT && Math.hypot(t.x - b.x, t.z - b.z) <= cmd.maxRange)
+          .reduce<ChampionUnit | null>((worst, t) => (!worst || t.hp / t.maxHp < worst.hp / worst.maxHp ? t : worst), null);
+        if (hit) return press(cmdSlot, { x: hit.x, z: hit.z });
+      }
       if (cmd.kind === "lantern" && d < 12) {
         const ally = champions(state).find((t) => t.team === b.team && t !== b && !t.dead && Math.hypot(t.x - b.x, t.z - b.z) < LANTERN_ALLY_RANGE);
         return press(cmdSlot, ally ? { x: (b.x + ally.x) / 2, z: (b.z + ally.z) / 2 } : { x: b.x - nx * LANTERN_BEHIND, z: b.z - nz * LANTERN_BEHIND });
@@ -989,8 +1097,15 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         if (held || (targetIsEnemy && d < 9 && rng.next() < dt * 0.8 * D.rate)) return press(slot, p);
         break;
       }
+      case "gulp": {
+        // Whoever is in front of it and in reach goes in; carrying them to a wall is `carryGulp`.
+        if (!targetIsEnemy || d > a.range - 0.5) break;
+        if (rng.next() < dt * 6) return press(slot, lead(d));
+        break;
+      }
       default:
-        // blink, nova, counter, bristle, hover and companion commands are used reactively above.
+        // blink, nova, counter, bristle, hover and companion commands are used reactively above; so are an open maw
+        // and what a full mouth spits out.
         break;
     }
   }
