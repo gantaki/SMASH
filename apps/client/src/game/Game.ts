@@ -481,8 +481,9 @@ export class Game {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.frame);
     const paused = !this.begun || (this.isPaused && this.opts.mode !== "online");
-    const { elapsed, visualDt: dt, ticks, alpha, scale } = this.clock.advance(now, paused, (frameDt) => {
-      this.deathSlow.advance(frameDt);
+    const { elapsed, visualDt: dt, ticks, alpha, scale } = this.clock.advance(now, paused, (realDt) => {
+      // Real time, not the clamped frame: on slow frames the slow motion would last many times its length.
+      this.deathSlow.advance(realDt);
       const deathScale = this.opts.mode === "demo" ? 1 : this.deathSlow.scale(this.feel);
       return (this.guestSession?.clockScale ?? 1) * deathScale;
     });

@@ -23,6 +23,8 @@ and the players still fighting would be acting on a picture that is not the game
 2. **It is read from the state**: a champion newly dead (`dead` turning true) starts it, whoever's champion it is. It does
    not look at events, so it works the same offline, on the online host (its own ticks) and on the online guest (its
    predicted ticks and the host's snapshots, whichever shows the death first; since ADR 0038 the snapshots only).
+   Its length runs on real time: `DeathSlowMo.advance` takes the time the frame really took, not the frame step the
+   renderer clamps to 0.05 s, or on slow frames it would last as many frames as at full rate, many times its length.
 3. **Online, both sides use the defaults** (`DEFAULT_FEEL`); only the training range's panel changes the numbers, and the
    range is offline. Same numbers and the same tick of death keep the host and the guest slowing down alike.
 4. **The kill cam takes over** where the death decides the round; the death slow motion does not run under it, and the
