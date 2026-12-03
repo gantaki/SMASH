@@ -5,35 +5,32 @@
 
 import { arenas, surfaces, type Ability, type ArenaId, type Champion, type ChampionId, type SurfaceKind } from "@smash/content";
 import { KEY_LABELS } from "../ui/icons.ts";
+import { translationOf } from "./languages.ts";
 import { lang } from "./locale.ts";
-import { RU_ARENAS } from "./ru/arenas.ts";
-import { RU_CHAMPIONS } from "./ru/champions/index.ts";
-import { RU_SURFACES } from "./ru/surfaces.ts";
 
-const ruChampion = (c: Champion) => (lang.get() === "ru" ? RU_CHAMPIONS[c.id as ChampionId] : undefined);
+const tr = () => translationOf(lang.get());
 
-export const championRole = (c: Champion): string => ruChampion(c)?.role || c.role;
+const championText = (c: Champion) => tr()?.champions[c.id as ChampionId];
 
-export const championBlurb = (c: Champion): string => ruChampion(c)?.blurb || c.blurb;
+export const championRole = (c: Champion): string => championText(c)?.role || c.role;
+
+export const championBlurb = (c: Champion): string => championText(c)?.blurb || c.blurb;
 
 /** Ability id → the champion whose kit it is in ("pyra.fireBolt" → pyra). */
 const ownerOf = (a: Ability): string => a.id.split(".")[0]!;
 
 /** An ability's description, in the markup of packages/content/src/rich.ts. */
 export function abilityDescription(a: Ability): string {
-  if (lang.get() !== "ru") return a.description;
-  return RU_CHAMPIONS[ownerOf(a) as ChampionId]?.abilities[a.id] || a.description;
+  return tr()?.champions[ownerOf(a) as ChampionId]?.abilities[a.id] || a.description;
 }
 
-export const arenaName = (id: ArenaId): string => (lang.get() === "ru" ? RU_ARENAS[id].name : arenas[id].name);
+export const arenaName = (id: ArenaId): string => tr()?.arenas[id].name || arenas[id].name;
 
-export const arenaDescription = (id: ArenaId): string => (lang.get() === "ru" ? RU_ARENAS[id].description : arenas[id].description);
+export const arenaDescription = (id: ArenaId): string => tr()?.arenas[id].description || arenas[id].description;
 
-export const surfaceName = (k: SurfaceKind): string => (lang.get() === "ru" ? RU_SURFACES[k].name : surfaces[k].name);
+export const surfaceName = (k: SurfaceKind): string => tr()?.surfaces[k].name || surfaces[k].name;
 
-export const surfaceDescription = (k: SurfaceKind): string => (lang.get() === "ru" ? RU_SURFACES[k].description : surfaces[k].description);
-
-const RU_KEYS: Readonly<Record<string, string>> = { primary: "ЛКМ", secondary: "ПКМ", mobility: "Пробел" };
+export const surfaceDescription = (k: SurfaceKind): string => tr()?.surfaces[k].description || surfaces[k].description;
 
 /** The key a slot is played with, as the interface writes it (LMB, ЛКМ). */
-export const keyLabel = (slot: string): string => (lang.get() === "ru" ? RU_KEYS[slot] : undefined) ?? KEY_LABELS[slot] ?? slot;
+export const keyLabel = (slot: string): string => tr()?.keys[slot] ?? KEY_LABELS[slot] ?? slot;

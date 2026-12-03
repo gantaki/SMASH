@@ -30,12 +30,26 @@ champions, abilities, statuses and effects keeping their names.
    English word of the same band. The test holds every translated description to the English one: the same numbers,
    distance bands, statuses and terms, so a translation cannot drift from the data; a change to a number in the
    content fails it until the translation follows.
-5. **Names are not translated**: champions, abilities, companions, status tags and the terms of a description
+5. **A translation remembers the English it was made from.** A content text can be reworded without a number
+   changing, which the substance check above cannot see. So each language keeps `i18n/<lang>/translated-from.json`:
+   for every content text (keys from `i18n/sources.ts`: `champion:<id>.role|blurb`, `ability:<id>`,
+   `arena:<id>.name|description`, `surface:<kind>.name|description`) the English text its translation was made from.
+   The test compares it with the English the content has now and, for each that changed, names the key, the file to
+   update, the old and new English and the translation in force. Once the translation is redone, `pnpm i18n:sync`
+   (`tools/i18n/sync.ts`) records the new English. Interface texts need no record: the English is their key, so a
+   changed one is already a missing translation.
+6. **Every language is one row** of `TRANSLATIONS` (`i18n/languages.ts`): its dictionaries, its decimal separator, how
+   it agrees a word with a number and what the menu's panels hold of it. A language in `LANGS` without a row does not
+   compile, and `i18n.test.ts` runs every check on every row.
+7. **Names are not translated**: champions, abilities, companions, status tags and the terms of a description
    (`*Knockback*`, `*Wall slam*`). Voice lines stay as recorded.
 
 ## Consequences
 
 - Changing an English interface text means changing its key in `ru/ui.ts` too (the test says which); changing an
   ability's description or numbers means changing its Russian text.
-- A third language is a dictionary, a folder of champion texts and a row of `LANGS`.
+- Rewording an English content text means redoing its translation in every language, then `pnpm i18n:sync`; the test
+  says which. Running the sync without redoing the translation defeats the check: it is a record of work done.
+- A third language is a folder (`i18n/<lang>/`: dictionary, champion texts, arenas, surfaces, distance words, its
+  `translated-from.json`), a row of `TRANSLATIONS`, a row of `LANGS` and its id in `tools/i18n/sync.ts`.
 - `rich.ts` reads a value's tone from Russian units as well as English ones, and a decimal comma as a point.

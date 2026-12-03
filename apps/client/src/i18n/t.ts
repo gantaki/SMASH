@@ -4,37 +4,22 @@
 // dictionary to them: none missing, none left over, the same {{placeholders}} on both sides.
 //
 //   {{name}}               a value passed in `vars`; a number is written the language's way (a decimal comma in Russian).
-//   {{n:form|form|form}}   in a translation: a word that agrees with the number n (Russian: one, few, many).
+//   {{n:form|form|form}}   in a translation: a word that agrees with the number n (as the language agrees it: Russian has one, few, many).
 
+import { translationOf } from "./languages.ts";
 import { lang, type Lang } from "./locale.ts";
-import { RU_UI } from "./ru/ui.ts";
 
 export type Vars = Readonly<Record<string, string | number>>;
 
-const DICTIONARIES: Record<Lang, Readonly<Record<string, string>> | null> = { en: null, ru: RU_UI };
-
 /** A number as the language writes it: `1.5` in English, `1,5` in Russian. */
 export function num(n: number, l: Lang = lang.get()): string {
-  const s = String(n);
-  return l === "ru" ? s.replace(".", ",") : s;
+  return withDecimal(String(n), l);
 }
+
+const withDecimal = (s: string, l: Lang): string => (translationOf(l)?.decimal === "," ? s.replace(".", ",") : s);
 
 /** A number with a fixed count of decimals, as the language writes it: `1.0` in English, `1,0` in Russian. */
-export const fixed = (n: number, digits: number, l: Lang = lang.get()): string => {
-  const s = n.toFixed(digits);
-  return l === "ru" ? s.replace(".", ",") : s;
-};
-
-/** Which of three forms a Russian noun takes after the number n: 1 убийство, 2 убийства, 5 убийств. */
-export function ruPlural(n: number, forms: readonly [one: string, few: string, many: string]): string {
-  const abs = Math.abs(n);
-  if (!Number.isInteger(abs)) return forms[1];
-  const mod10 = abs % 10;
-  const mod100 = abs % 100;
-  if (mod10 === 1 && mod100 !== 11) return forms[0];
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return forms[1];
-  return forms[2];
-}
+export const fixed = (n: number, digits: number, l: Lang = lang.get()): string => withDecimal(n.toFixed(digits), l);
 
 const PLACEHOLDER = /\{\{(\w+)(?::([^{}]+))?\}\}/g;
 
@@ -44,8 +29,7 @@ function fill(text: string, vars: Vars, l: Lang): string {
     if (v === undefined) return whole;
     if (forms) {
       const f = forms.split("|");
-      const n = Number(v);
-      return f.length === 3 ? ruPlural(n, f as [string, string, string]) : (f[0] ?? "");
+      return translationOf(l)?.plural(Number(v), f) ?? f[0] ?? "";
     }
     return typeof v === "number" ? num(v, l) : v;
   });
@@ -54,7 +38,7 @@ function fill(text: string, vars: Vars, l: Lang): string {
 /** The text in the language in force, its placeholders filled. */
 export function t(text: string, vars?: Vars): string {
   const l = lang.get();
-  const out = DICTIONARIES[l]?.[text] ?? text;
+  const out = translationOf(l)?.ui[text] ?? text;
   return vars ? fill(out, vars, l) : out;
 }
 
