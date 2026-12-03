@@ -1,10 +1,14 @@
-// Arena hazards: sudden death's closing zone, and a layout's rifts (cracks that erupt like geysers).
+// Arena hazards: sudden death's closing zone and its void, and a layout's rifts (cracks that erupt like geysers).
 
 import * as THREE from "three";
 import { rules } from "@smash/content";
 import { arenaShape, wallReach, type MatchState, type Rift } from "@smash/sim";
 import { FLOOR_MARK_ORDER, basic, discard, rgb } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
+import { ZONE, setVoid } from "./zone.ts";
+import { ZoneFloor } from "./ZoneFloor.ts";
+
+const TAU = Math.PI * 2;
 
 interface RiftView {
   group: THREE.Group;
@@ -21,7 +25,6 @@ const EMBER = rgb("#ff7a2b");
 const SPARK = rgb("#fff0b8");
 /** Sparks a second out of a rift that is about to erupt: as its warning starts, and just before it blows. */
 const SPARKS = [26, 150] as const;
-const ZONE_COLOR = 0xff3b2a;
 /** The dark crack and the hot core down its middle, as shares of the rift's half-width. */
 const CRACK_WIDTH = 0.36;
 const CORE_WIDTH = 0.14;
@@ -71,23 +74,31 @@ function ribbon(points: readonly { x: number; z: number }[], halfWidth: number, 
   return g;
 }
 
+/** Seconds sudden death's mark takes to come up. */
+const ZONE_INTRO = 1.2;
+/**
+ * How the void comes in when sudden death starts: from this many metres further out, over this many seconds (eased),
+ * eating the world round the arena on its way to where it stands.
+ */
+const VOID_FROM = 40;
+const VOID_INTRO = 2.5;
+/** Pale motes rising slowly out of the mist (a second), and violet sparks off the void's lip (a second per 10 m of it). */
+const MOTES = 16;
+const SPARKS_PER_10M = 30;
+const MOTE_A = rgb("#b8aaff");
+const MOTE_B = rgb("#1a1440");
+const SPARK_A = rgb("#e0d8ff");
+const SPARK_B = rgb("#4a2ad0");
+
 export class Hazards {
   readonly group = new THREE.Group();
   private readonly rifts = new Map<number, RiftView>();
-  private readonly wall: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private readonly edge: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  private outside: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial> | null = null;
-  private outsideRadius = 0;
+  private readonly zone = new ZoneFloor();
+  /** The void's radius as drawn (it comes in from further out when sudden death starts): World hides by it. */
+  voidDrawn = Infinity;
 
   constructor(private readonly particles: Particles) {
-    this.wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 5, 96, 1, true), basic(ZONE_COLOR, 0.24, true));
-    this.wall.position.y = 2.5;
-    this.wall.visible = false;
-    this.edge = new THREE.Mesh(new THREE.RingGeometry(0.985, 1, 128).rotateX(-Math.PI / 2), basic(ZONE_COLOR, 0.95));
-    this.edge.position.y = 0.05;
-    this.edge.renderOrder = FLOOR_MARK_ORDER;
-    this.edge.visible = false;
-    this.group.add(this.wall, this.edge);
+    this.group.add(this.zone.mesh);
   }
 
   private makeRift(r: Rift): RiftView {
@@ -113,6 +124,53 @@ export class Hazards {
     return { group, crack, core, samples };
   }
 
+  /**
+   * Sudden death: the floor's ring (ZoneFloor), the toon patch's uniforms (zone.ts) and the void's variant of every
+   * program, the motes and sparks. Its clock is the round's, so a replay or a skipped frame draws it where it is.
+   */
+  private updateZone(state: MatchState, time: number, dt: number): void {
+    const sd = state.suddenDeath;
+    setVoid(sd.active);
+    if (!sd.active) {
+      this.zone.set(999, 999, 0, 0, time);
+      ZONE.uZoneK.value = ZONE.uVoidK.value = 0;
+      ZONE.uZoneR.value = ZONE.uVoidR.value = 999;
+      this.voidDrawn = Infinity;
+      return;
+    }
+    const since = Math.max(0, state.roundTime - sd.startedAt);
+    const a = Math.min(1, since / ZONE_INTRO);
+    const k = Math.min(1, since / VOID_INTRO);
+    const voidR = sd.voidRadius + VOID_FROM * (1 - k) ** 3;
+    this.voidDrawn = voidR;
+    this.zone.set(sd.zoneRadius, voidR, a, a, time);
+    ZONE.uZoneR.value = sd.zoneRadius;
+    ZONE.uZoneK.value = a;
+    ZONE.uZoneT.value = time;
+    ZONE.uVoidR.value = voidR;
+    ZONE.uVoidK.value = a;
+    if (dt <= 0 || state.phase !== "fight") return;
+    const reach = wallReach(arenaShape(state));
+    const r = sd.zoneRadius;
+    // Motes in the ring between the zone and the void (and the arena's wall).
+    const band = Math.min(voidR, reach) - r;
+    if (band > 0.3) {
+      for (let i = 0, n = Math.floor(MOTES * dt + Math.random()); i < n; i++) {
+        const q = Math.random() * TAU;
+        const rr = r + 0.3 + Math.random() * band;
+        this.particles.emit(Math.cos(q) * rr, 0.1 + Math.random() * 0.7, Math.sin(q) * rr, { spd: 0.1, vy: 0.45, col: MOTE_A, col2: MOTE_B, life: 2.4, size: 0.14, jit: 0.3 });
+      }
+    }
+    // Sparks off the void's lip, once it is over the arena.
+    if (voidR < reach + 1) {
+      for (let i = 0, n = Math.floor(((SPARKS_PER_10M * voidR) / 10) * dt + Math.random()); i < n; i++) {
+        const q = Math.random() * TAU;
+        const rr = voidR - Math.random() * 0.8;
+        this.particles.emit(Math.cos(q) * rr, 0.1, Math.sin(q) * rr, { spd: 0.15, vy: 1.0, up: 0.3, col: SPARK_A, col2: SPARK_B, life: 1.6, size: 0.13, jit: 0.3 });
+      }
+    }
+  }
+
   /** Burst along the whole crack when it erupts. */
   erupt(id: number): void {
     const v = this.rifts.get(id);
@@ -123,28 +181,7 @@ export class Hazards {
   }
 
   update(state: MatchState, time: number, dt: number): void {
-    const sd = state.suddenDeath;
-    this.wall.visible = this.edge.visible = sd.active;
-    if (sd.active) {
-      const r = sd.zoneRadius;
-      this.wall.scale.set(r, 1, r);
-      this.wall.material.opacity = 0.2 + 0.07 * Math.sin(time * 4);
-      this.edge.scale.set(r, 1, r);
-      // Tint everything outside the safe zone. Rebuilt only when the radius has moved visibly.
-      if (!this.outside || Math.abs(this.outsideRadius - r) > 0.04) {
-        if (this.outside) discard(this.group, this.outside);
-        this.outside = new THREE.Mesh(new THREE.RingGeometry(r, wallReach(arenaShape(state)) + 0.2, 96).rotateX(-Math.PI / 2), basic(ZONE_COLOR, 0.2));
-        this.outside.position.y = 0.045;
-        this.outside.renderOrder = FLOOR_MARK_ORDER;
-        this.group.add(this.outside);
-        this.outsideRadius = r;
-      }
-      this.outside.material.opacity = 0.18 + 0.05 * Math.sin(time * 3);
-    } else if (this.outside) {
-      discard(this.group, this.outside);
-      this.outside = null;
-    }
-
+    this.updateZone(state, time, dt);
     // Between rounds the rifts' clocks stand still: one caught mid-eruption must not go on spouting.
     const live = state.phase === "fight";
     const seen = new Set<number>();

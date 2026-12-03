@@ -68,8 +68,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Fire, lanterns and spells glow. Costs a little on a laptop's built-in graphics.":
     "Огонь, фонари и заклинания светятся. Немного нагружает встроенную графику ноутбука.",
   "Status on screen": "Статусы на экране",
-  "A stun, a sleep, a blind and the like on your champion tint the edge of the screen; a stun sways it.":
-    "Оглушение, сон, ослепление и подобное на вашем чемпионе подкрашивают края экрана; оглушение его покачивает.",
+  "A stun, a sleep, a blind and the like on your champion, or standing outside the sudden-death zone, tint the edge of the screen; a stun sways it.":
+    "Оглушение, сон, ослепление и подобное на вашем чемпионе, а также пребывание вне зоны внезапной смерти подкрашивают края экрана; оглушение его покачивает.",
   "Frame time": "Время кадра",
   "Shows frames a second and what a frame costs, in a corner of the fight.": "Показывает в углу боя кадры в секунду и цену кадра.",
   Sound: "Звук",

@@ -208,3 +208,76 @@ export function screenFrame(look: ScreenLook, s: Pick<ScreenStatus, "elapsed" | 
   }
   return f;
 }
+
+// ---------- sudden death ----------
+// Standing outside the safe zone is not a status, but the screen says it the same way: the edge of the picture in the
+// void's dark blue and the picture drained a little (you are in the limbo too), a red kick on every tick of the zone's
+// damage, and inside, close to the edge, a faint warning that grows as the edge comes. Past the void, darker still.
+
+export const ZONE_LOOK = {
+  /** Vignette at the edge outside the zone, past the void, and where it starts. */
+  vignette: 0.4,
+  voidVignette: 0.62,
+  inner: 0.44,
+  color: "#0a0c1e",
+  /** A tick of damage: the red ring, how strong, how long it takes to die out. */
+  kick: 0.34,
+  kickTime: 0.22,
+  kickColor: "#ff2a2a",
+  saturate: 0.62,
+  brightness: 0.95,
+  /** Seconds to come in, and to go once back inside. */
+  fadeIn: 0.2,
+  fadeOut: 0.35,
+  /** Inside the zone, closer than this many metres to its edge: the warning, up to this strong at the edge. */
+  warn: 2,
+  warnAlpha: 0.16,
+} as const;
+
+/** Where the viewer's champion stands, for the zone's look. */
+export interface ZonePlace {
+  /** Sudden death is on and the champion is alive. */
+  on: boolean;
+  /** Metres from the zone's edge: > 0 outside, < 0 inside. */
+  out: number;
+  /** Past the void's edge. */
+  inVoid: boolean;
+}
+
+/** The zone's look as it follows the champion: how far it has come in, seconds since the last tick of damage. */
+export interface ZoneScreen {
+  strength: number;
+  sinceHit: number;
+}
+
+export const NO_ZONE: Readonly<ZoneScreen> = { strength: 0, sinceHit: Infinity };
+
+/** One step of the zone's look: `hit` is a tick of the zone's damage on the champion this frame. */
+export function followZone(z: Readonly<ZoneScreen>, place: ZonePlace, hit: boolean, dt: number): ZoneScreen {
+  const outside = place.on && place.out > 0;
+  const strength = outside ? Math.min(1, z.strength + dt / ZONE_LOOK.fadeIn) : Math.max(0, z.strength - dt / ZONE_LOOK.fadeOut);
+  return { strength, sinceHit: hit ? 0 : z.sinceHit + dt };
+}
+
+/** What the zone's look lays over the picture: its vignette, the red kick, and the filter. */
+export interface ZoneFrame {
+  vignette: number;
+  kick: number;
+  saturate: number;
+  brightness: number;
+}
+
+export const NO_ZONE_FRAME: Readonly<ZoneFrame> = { vignette: 0, kick: 0, saturate: 1, brightness: 1 };
+
+export function zoneFrame(z: Readonly<ZoneScreen>, place: ZonePlace): ZoneFrame {
+  const e = z.strength;
+  let vignette = (place.inVoid ? ZONE_LOOK.voidVignette : ZONE_LOOK.vignette) * e;
+  // Inside, close to the edge: the warning, as long as the zone is on.
+  if (place.on && place.out <= 0) {
+    const k = Math.max(0, 1 + place.out / ZONE_LOOK.warn);
+    vignette = Math.max(vignette, ZONE_LOOK.warnAlpha * k * k);
+  }
+  // (Full from the first tick: that one lands the moment the champion steps out, before the edge has come in.)
+  const kick = Number.isFinite(z.sinceHit) ? ZONE_LOOK.kick * Math.exp(-z.sinceHit / ZONE_LOOK.kickTime) : 0;
+  return { vignette, kick, saturate: 1 + (ZONE_LOOK.saturate - 1) * e, brightness: 1 + (ZONE_LOOK.brightness - 1) * e };
+}
