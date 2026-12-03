@@ -1542,6 +1542,14 @@ tests/           repo-wide guards (architecture rules)
 - Batch win rates do not rank champions. What people do with a kit decides that.
 - Write down only a batch's strong skews here, with its date, arena, difficulty and match count.
 
+**Batch of 3 December 2026, the supports lifted** (commit 74dca03: shields on Wingbeat, Repulse, Pleat, Allegro and Presto, `healsCaster` on Mothdust and Tongue, Encore that hits enemies, Blubber's regen, Harpoon's slow, more damage on the weak kits' shots; bots stop swinging into a parry; 40 matches a pairing, normal bots, the classic arena and the Forge, against a batch of 07849e0 run beside it. The faster shots, shorter support cooldowns and energy for healing that followed, ef55d80, are not in it). Overall win rates, classic / Forge:
+
+- **Lifted as meant**: Hush 15% → 47% / 16% → 46%, Trill 32% → 64% / 30% → 66%, Haul 7% → 21% / 7% → 22%, Gulp 25% → 34% / 30% → 39%. Hush now beats Gochu, Cairn and Latch (13–57% → 87–100%).
+- **Trill may be past the mark**: Trill beats Feint 85% / 87% (was 10% / 10%), Lune 90% / 97% (52% / 32%), Fold 85% / 95% (52% / 50%): the Encore thrown at an enemy (12 damage, slow, 5 s) is played every time by the bot. Watch it in a playtest before the faster shots add to it.
+- **The melee kits paid for it**: Latch 38% → 15% / 35% → 14%, Gochu 60% → 39% / 58% → 37%, Cairn 44% → 31% / 45% → 28%. A shield and a heal on hit are exactly what a diver's burst runs into; Latch against Haul 53% → 8%. Grakk did not move (96% / 91%): nothing raised against him reaches him.
+- **Rounds hardly longer**: 30.2 → 30.6 s and 29.4 → 29.8 s on average; the zone reached in 43% → 44% and 38% → 40% of rounds.
+- **Pyra against Lune** 100% → 90% and 98% → 85%: still a strong skew.
+
 **Batch of 2 December 2026, wood gives** ([ADR 0029](adr/0029-wood-gives.md): a shove into wood is a bump, not a slam; 40 matches a pairing, normal bots, the classic arena and the Forge, against a batch of the commit before it run the same day). The mirrors moved by up to 27 points (Grakk's 57% → 30% on the classic arena): that is the noise. Strong skews and what moved:
 
 - **Slams fell, about as many became bumps**: 1.68 → 1.04 slams a round on the classic arena (+0.53 bumps), 1.42 → 1.05 on the Forge (+0.29): the classic arena's middle (crates, barriers) was where most of the lost slams were. Cairn lost the most (his mirror 4.6 → 3.0 and 3.6 → 3.1).
