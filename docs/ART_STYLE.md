@@ -113,7 +113,10 @@ Rules for every tier:
   sunburst is its background, not an effect, and it is the only one.
 - **One trail is allowed when motion is the meaning** of the ability (a swing arc, a leap arc, a spin). One, and it
   is part of the silhouette.
-- The **companion** icon is a portrait: the creature's head and shoulders, looking at the viewer, with an expression.
+- The **companion** icon shows what the kit's R puts on the field (`GAME_DESIGN.md` §2.1), large. A creature is a
+  portrait: its head and shoulders, looking at the viewer, with an expression. A thing (a totem, a fork, an anchor, a
+  snuffer) is drawn as the object itself, with weight and presence: no face, eyes, mouth or limbs are added to make a
+  character of it.
 - The **ultimate** must be the loudest thing in the row. If it does not win a squint test against the other six,
   redraw it.
 - The four plain icons of one kit share a palette and a background, so they differ in **silhouette**: a dart, a ball,

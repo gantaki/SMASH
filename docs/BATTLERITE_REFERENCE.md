@@ -15,11 +15,11 @@ Battlerite gives every champion seven buttons and up to three EX versions.
 | Space | Mobility, almost always with a moment of being immaterial | Space: mobility |
 | Q | Defence: a counter, a block, a cloak, a shield on an ally | Q: defence |
 | **E** | **Control**: 24 of the 28 E's stun, root, silence, petrify, panic, pull or shove (§2) | **E: control** |
-| R | A second utility on a 15 s cooldown: a team shield, a second escape, a wall, a heavy single blow | R: the companion (25 energy, 4.5–6 s) |
+| R | A second utility on a 15 s cooldown: a team shield, a second escape, a wall, a heavy single blow | R: what the kit puts on the field: a companion, a spirit, a totem (25 energy, 10–15 s) |
 | F | The ultimate (full energy bar) | X: the ultimate (full energy bar) |
 | Shift + a button | EX version for a quarter of the bar; two or three a champion | Shift + a button: one EX a champion for now |
 
-Our companion sits where Battlerite has its long-cooldown R: a second, slower button of the kit that changes a fight when it is used, not every few seconds.
+What our R puts on the field (a companion, a spirit, a totem: `GAME_DESIGN.md` §2.1) sits where Battlerite has its long-cooldown R: a second, slower button of the kit that changes a fight when it is used, not every few seconds.
 
 ## 2. The E button: control
 

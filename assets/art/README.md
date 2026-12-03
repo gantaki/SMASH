@@ -169,14 +169,21 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
     yellow; "pale ivory (#f5ecd2) and dusky rose (#d98a9a); no yellow at all" (Wick) and "tawny sand (#e0bd7c) and pale
     bone white; no bright yellow" (Latch) did not.
   - Wick's Jinx was asked for as two crossed pins tied with thread and came out as a pair of shears tied shut, which
-    says the button better and was kept. A companion that is a thing (the Fork, the Anchor, the Snuffer) was given a
-    small face by the companion prompt ("looking at the viewer where it has a face"), like Tally's Ticker.
+    says the button better and was kept.
+  - **A thing on R is not a character** (`docs/ART_STYLE.md` §6). The companion prompt gave Trill's Fork and Wick's
+    Snuffer a face and wings; the owner had them redrawn. For a thing the prompt is its own: "Square icon of the THING a
+    hero's ability puts on the arena. It is an object, not a creature and not a character: NO face, NO eyes, NO mouth,
+    NO arms, NO legs, NO clothes on it. One object, centred, filling about 85% of the frame, with a thick black ink
+    outline, drawn with weight and presence", on the same bright flat background. Haul's Anchor came out plain the
+    first time.
+  - Latch's Pounce was first a jumping spider in a leap; he is a man in a spider's mask, so it is "a masked assassin
+    leaping, seen from the side … A man, not a spider".
 
 A motion ability names its single trail in the subject and marks it "(asked for)": "ONE clean crescent swing arc
 behind the blade (asked for)". Without that the model either drops the trail or adds three. Grakk's Axe Throw
 (`axethrow`) is the axe inside ONE circular spin trail: a full ring, so it does not share Cleave's crescent outline.
 
-**Companion icon** (R) replaces the icon rules with: "Square icon of a hero's COMPANION creature … It is a character
+**Companion icon** (R: what the kit puts on the field; for a creature, and for a thing see the note on the seven drafts below) replaces the icon rules with: "Square icon of a hero's COMPANION creature … It is a character
 portrait, livelier and more colourful than a normal ability icon. The creature's head and shoulders, centred, filling
 about 85% of the frame, looking at the viewer, full of character, with a thick black ink outline. Full colour: four
 or five saturated colours plus black ink and one highlight. Background: one flat, BRIGHT, saturated colour filling
