@@ -31,7 +31,7 @@ function setup(unseen: (unitId: number) => boolean = () => false) {
 const ultimate = (unit: number): SimEvent => ({ t: "castStart", unit, slot: "ultimate", abilityId: "pyra.meteor" });
 
 describe("MatchVoice", () => {
-  it("does not say again what a replay of the same ticks brings back (the kill cam)", () => {
+  it("does not say again what the same tick's events bring back a second time", () => {
     const { state, voice, played, wait, foe } = setup();
     wait(5);
     played.length = 0;

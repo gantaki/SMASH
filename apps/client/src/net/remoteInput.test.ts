@@ -7,16 +7,16 @@ it("bridges jitter without repeating presses, then releases movement and fire un
   const command = toNetInput(2, 1, {
     ...emptyInput(), move: { x: 1, z: 0 }, aim: { x: 4, z: 2 }, press: ["q"], holdPrimary: true, cancel: true,
   });
-  buffer.push(command, false);
+  buffer.push(command);
   expect(buffer.next()).toMatchObject({ press: ["q"], cancel: true, holdPrimary: true });
   for (let t = 0; t < INPUT_GRACE_TICKS; t++) {
-    buffer.push(command, false); // Redundant copies cannot renew the hold.
+    buffer.push(command); // Redundant copies cannot renew the hold.
     expect(buffer.next()).toMatchObject({ move: { x: 1, z: 0 }, press: [], cancel: false, holdPrimary: true });
   }
   for (let t = 0; t < 120; t++) {
     expect(buffer.next()).toEqual({ ...emptyInput(), aim: { x: 4, z: 2 } });
   }
-  buffer.push({ ...command, seq: 2, moveX: -1 }, false);
+  buffer.push({ ...command, seq: 2, moveX: -1 });
   expect(buffer.next()).toMatchObject({ move: { x: -1, z: 0 }, holdPrimary: true });
   expect(buffer.acknowledgement).toEqual({ seq: 2, queueDepth: 0 });
 });
@@ -27,7 +27,7 @@ it("bounds memory between host ticks and preserves each buffered ability in pres
     const input = emptyInput();
     input.press = seq % 2 ? ["q"] : ["e"];
     input.cancel = seq === 2;
-    buffer.push(toNetInput(1, seq, input), false);
+    buffer.push(toNetInput(1, seq, input));
   }
   expect(buffer.acknowledgement.queueDepth).toBeLessThanOrEqual(6);
   expect(buffer.next()).toMatchObject({ press: ["q", "e"], cancel: true });

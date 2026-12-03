@@ -194,7 +194,8 @@ describe("a mouth that fills while its champion winds something else up", () => 
     place(g, crate.x, crate.z - 3);
     s.press(0, "secondary", crate.x, crate.z);
     s.run(0.1);
-    // Pressed during the tongue's wind-up: it starts the moment the tongue is out.
+    // Pressed during the tongue's wind-up. By the time it could start (after the moment that follows the tongue,
+    // rules.afterCast) the crate is in and the button is Spit Out: the press was for the basic attack, so it is dropped.
     s.press(0, "primary", crate.x, crate.z + 6);
     const ev = s.run(tongue.castTime! + 0.9);
     expect(g.mouth?.content.kind).toBe("crate");

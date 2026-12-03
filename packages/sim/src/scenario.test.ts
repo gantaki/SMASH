@@ -216,7 +216,7 @@ describe("casting", () => {
     s.run(TICK_DT);
     expect(s.a.cast?.slot).toBe("secondary");
     s.press(0, "primary", 0, 10);
-    const ev = s.run((heavy.castTime ?? 0) + (heavy.recovery ?? 0) + (bolt.castTime ?? 0) + 0.1);
+    const ev = s.run((heavy.castTime ?? 0) + (heavy.recovery ?? rules.afterCast.other) + (bolt.castTime ?? 0) + 0.1);
     expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["secondary", "primary"]);
     // Waiting out its own wind-up is not a refusal.
     expect(of(ev, "pressDenied")).toHaveLength(0);
@@ -242,7 +242,9 @@ describe("casting", () => {
     const s = scene("lune", "grakk");
     place(s.a, 0, -4);
     place(s.b, 10, 10);
-    s.a.cooldowns.secondary = 0.1;
+    // More cooldown than the grace (rules.pressGrace): refused at once.
+    s.a.cooldowns.secondary = 0.2;
+    expect(0.2).toBeGreaterThan(rules.pressGrace);
     s.inputs[0].aim = { x: 0, z: 6 };
     s.inputs[0].press = ["secondary", "primary"];
     const ev = s.run(TICK_DT);
@@ -250,6 +252,40 @@ describe("casting", () => {
     expect(of(ev, "pressDenied").map((e) => e.slot)).toEqual(["secondary"]);
     // Dropped, not kept: ready again during the volley, it still does not go.
     expect(of(s.run(2), "abilityFire").map((e) => e.slot)).toEqual(["primary"]);
+  });
+
+  it("after an ability fires, no other starts for a moment (rules.afterCast); walking is free, and a press waits it out", () => {
+    const s = scene("pyra", "grakk");
+    place(s.a, 0, 4);
+    place(s.b, 10, -10);
+    const fireball = pyra.abilities.secondary!;
+    const blink = pyra.abilities.mobility!;
+    expect(fireball.recovery).toBeUndefined();
+    s.press(0, "secondary", 0, 10);
+    s.run(fireball.castTime! + TICK_DT);
+    expect(s.a.recovery).toBeGreaterThan(rules.afterCast.other - 2 * TICK_DT);
+    // Walking meanwhile is as fast as ever.
+    s.inputs[0].move = { x: 1, z: 0 };
+    s.press(0, "mobility", 5, 10);
+    const first = s.run(rules.afterCast.other / 2);
+    expect(of(first, "castStart")).toHaveLength(0);
+    expect(of(first, "pressDenied")).toHaveLength(0);
+    expect(Math.hypot(s.a.vx, s.a.vz)).toBeCloseTo(rules.movement.speed, 1);
+    s.inputs[0].move = { x: 0, z: 0 };
+    const rest = s.run(rules.afterCast.other / 2 + blink.castTime! + 0.1);
+    expect(of(rest, "castStart").map((e) => e.slot)).toEqual(["mobility"]);
+  });
+
+  it("the moment after a basic attack is shorter than its cooldown: it does not slow the attack down", () => {
+    const s = scene("pyra", "grakk");
+    place(s.a, 0, 4);
+    place(s.b, 10, -10);
+    const bolt = pyra.abilities.primary!;
+    s.inputs[0].aim = { x: 0, z: 10 };
+    s.inputs[0].holdPrimary = true;
+    const ev = s.run((bolt.castTime! + bolt.cooldown) * 4 + TICK_DT * 4);
+    expect(of(ev, "abilityFire").filter((e) => e.slot === "primary")).toHaveLength(4);
+    expect(rules.afterCast.basicRanged).toBeLessThanOrEqual(bolt.cooldown);
   });
 
   it("drops a press made on cooldown, and says how long is left: there is no input buffer", () => {
@@ -279,7 +315,7 @@ describe("casting", () => {
     expect(0.2).toBeGreaterThan(rules.pressGrace);
     expect(fireball.castTime!).toBeGreaterThan(0.2 + TICK_DT);
     s.press(0, "mobility", 5, 10);
-    const ev = s.run(fireball.castTime! + (fireball.recovery ?? 0) + pyra.abilities.mobility!.castTime! + 0.2);
+    const ev = s.run(fireball.castTime! + (fireball.recovery ?? rules.afterCast.other) + pyra.abilities.mobility!.castTime! + 0.2);
     expect(of(ev, "pressDenied")).toHaveLength(0);
     expect(of(ev, "abilityFire").map((e) => e.slot)).toEqual(["secondary", "mobility"]);
   });
@@ -327,8 +363,8 @@ describe("casting", () => {
     const ev = s.run(rules.pressGrace + pyra.abilities.mobility!.castTime! + 2 * TICK_DT);
     expect(of(ev, "pressDenied")).toHaveLength(0);
     expect(Math.hypot(s.a.x - before.x, s.a.z - before.z)).toBeGreaterThan(3);
-    // The grace is a few ticks, not a buffer.
-    expect(rules.pressGrace).toBeLessThanOrEqual(0.09);
+    // The grace is a few ticks, not a buffer (Battlerite's queue keeps a press for a cooldown of 0.1 s at most).
+    expect(rules.pressGrace).toBeLessThanOrEqual(0.1);
   });
 
   it("says why a press is refused: a short bar, a stun", () => {
@@ -1221,7 +1257,7 @@ describe("Cairn", () => {
     for (const z of [6, 5]) {
       s.a.cooldowns.secondary = 0;
       s.press(0, "secondary", -4.5, z);
-      s.run(wallA.castTime! + 0.1);
+      s.run(wallA.castTime! + rules.afterCast.other + 0.1);
     }
     expect(walls(s)).toHaveLength(wallA.maxActive);
     expect(walls(s)).not.toContain(w);
@@ -1392,7 +1428,7 @@ describe("Cairn", () => {
       s.b.forced = null;
       s.a.cooldowns.primary = 0;
       Object.assign(pet, { dead: false, x: -4.5, z: 10, mode: "cover", modeTime: 3 });
-      ev.push(...s.run(maul.castTime! + 0.1));
+      ev.push(...s.run(maul.castTime! + rules.afterCast.basicMelee + 0.1));
       // Straight at the enemy: the bot stood still for the blow.
       expect(pet.rollZ).toBeLessThan(-0.99);
     }
@@ -2222,7 +2258,8 @@ describe("Gochu", () => {
     place(t.a, 4, 10);
     place(t.b, 12, -12);
     t.press(0, "q", 4, 2);
-    t.run(0.05);
+    // (After the moment that follows any ability: rules.afterCast.)
+    t.run(rules.afterCast.other + 0.05);
     t.press(0, "secondary", 4, 2);
     t.run(0.05);
     expect(statusTime(t.a, "veil")).toBe(0);

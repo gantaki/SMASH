@@ -656,7 +656,9 @@ describe("snapshots", () => {
     s.ally!.recent = ["q"];
     s.ally!.cooldowns.q = 6;
     s.press(0, "secondary", -1, 4.5);
-    s.run(0.4);
+    // It goes once the moment after the dome is over (rules.afterCast: the dome went 0.3 s in, 0.4 s ago), after its
+    // own wind-up; caught a few ticks into its flight.
+    s.run(0.3 + rules.afterCast.other - 0.4 + encore.castTime! + 0.05);
     expect(s.state.projectiles.some((p) => p.encore)).toBe(true);
     const copy = JSON.parse(JSON.stringify(s.state)) as MatchState;
     const inputs = s.inputs.map(() => emptyInput());

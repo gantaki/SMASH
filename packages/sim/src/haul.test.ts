@@ -560,6 +560,9 @@ describe("Haul's bot", () => {
     place(bot, -6, 4.5);
     place(foe, -4, 4.5);
     bot.energy = rules.energy.max;
+    // Its other buttons spent: the grab is what is asked of it, not whether it gets round to it between them (each
+    // ability is followed by a moment in which no other starts: rules.afterCast).
+    for (const slot of ["secondary", "mobility", "q", "e", "companion"] as const) bot.cooldowns[slot] = 60;
     const ev: SimEvent[] = [];
     for (let i = 0; i < Math.round(2 / TICK_DT); i++) ev.push(...step(state, inputs));
     expect(of(ev, "castStart").some((e) => e.unit === bot.id && e.abilityId === heave.id)).toBe(true);

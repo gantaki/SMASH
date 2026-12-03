@@ -21,7 +21,7 @@ describe("champion view", () => {
     const { unit, scene, view } = setup();
     // Last drawn here…
     view.update(unit, { x: -6, z: 2, face: 0 }, 0, 1 / 60);
-    // …but it died somewhere else (a skipped kill cam replay handles the death without drawing the ticks before it).
+    // …but it died somewhere else (several ticks in one frame: the death is handled without drawing the ticks before it).
     unit.dead = true;
     view.startRagdoll(scene, launchFor(10, 0, 1), world, { x: 4, z: -3, face: 1 });
     const c = view.ragdollCenter!;

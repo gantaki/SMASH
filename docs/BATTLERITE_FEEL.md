@@ -54,12 +54,17 @@ R (a second skill), F (the ultimate). Ranges are min / median / max over its 28 
 Global, from the `Ability` and `AbilityStateSystem` templates:
 
 - **Global cooldown 0.2 s** (`GlobalCooldown`): after one ability, no other starts for 0.2 s. A few skip it
-  (`IgnoreGlobalCooldown`: dashes, panic buttons).
+  (`IgnoreGlobalCooldown`: dashes, panic buttons). Here: `rules.afterCast` (below) covers it; nothing skips it yet.
 - **Cancel cooldown 1 s** (`InterruptCooldown`): our C has the same.
 - **Ability queue** (`EnableAbilityQueue`): a press is kept for 0.25 s while the cast in progress has at most 0.25 s
-  left or the cooldown at most 0.1 s. We have none (ADR 0023): a deliberate difference, open to revisiting.
+  left or the cooldown at most 0.1 s. Here: the cooldown part as it is (`rules.pressGrace` 0.1 s); the champion's own
+  action is waited out whatever its length, more forgiving on purpose (ADR 0023, ADR 0037).
 - **Lag compensation up to 0.15 s** (`MaxCompensatedLatency`).
-- Some quick blows hide the cast bar (`HideCastBar`: swipes, rushes).
+- Some quick blows hide the cast bar (`HideCastBar`: swipes, rushes). Here: no basic attack has a cast bar.
+
+The moment after a cast, here (`rules.afterCast`, ADR 0037): **0.2 s** after an ability, **0.1 s** after a basic shot,
+**0.25 s** after a melee basic attack (the medians of the "After it" column). An ability with its own `recovery` keeps
+it. Walking is free meanwhile; a press waits it out.
 
 ## 4. Shots
 
@@ -83,7 +88,8 @@ swept hit test first.
 - **Distances**: most of Battlerite's are short, 0.5–1.2 units (0.9–2 m here) in 0.15–0.25 s; the big ones 3–7 units in
   0.25–0.45 s. Ours are longer (3 m in 0.25 s is common) on purpose: walls and slams are what this game is about.
 - **A kill slows the game**: 1 s at ≈8% speed, back in the last 0.2 s; the round's last kill 1.8 s at ≈2%. Ours is
-  softer by choice (`GAME_DESIGN.md` §6 "Death slow motion").
+  the same since December 2026 (`DEFAULT_FEEL` in `render/feel.ts`; `GAME_DESIGN.md` §6 "Death slow motion"), and
+  there is no kill cam (ADR 0037).
 
 ## 6. What the floor shows
 
@@ -94,9 +100,17 @@ From `AimPreviewSettings`, the preview a player sees of their own aim:
   (`PostInterruptDuration`).
 - Shapes: circle, line, thick line, cone, leap arc, throw arc, charge.
 
-The basic attack draws nothing on the floor for anyone: it is read off the champion, the cast bar and the sound. Here
-(`render/telegraph.ts`): no telegraph for a basic attack (its EX and a Spit Out keep one); every other telegraph is
-drawn at 60% of the opacity it is made with, and a circle's edge is about 8 cm wide whatever its radius.
+The preview is the aimer's own: the other side does not see where a shot is aimed. The basic attack draws nothing on
+the floor for anyone. Here (`render/telegraph.ts`):
+
+- No telegraph and no cast bar for a basic attack (its EX and a Spit Out keep a telegraph): it is read off the
+  champion, its swing and its sound.
+- A shot's line (a skill-shot, a fan, a tongue, a spit, an Encore) is drawn for the caster's team only
+  (`seenByEnemies`); what lands on a place (a circle, a cone, a wall, a charge's path) for everyone.
+- A wind-up cut short (a stun, a shove, a silence; not a cancel) turns its telegraph and its cast bar red and fades
+  them over 0.2 s (`INTERRUPT`).
+- Every telegraph is drawn at 60% of the opacity it is made with, and a circle's edge is about 8 cm wide whatever its
+  radius.
 
 ## 7. When you make or retune an ability
 
@@ -112,13 +126,14 @@ drawn at 60% of the opacity it is made with, and a circle's edge is about 8 cm w
 6. **Check the test that holds shots to walls** (`projectiles do not pass through what they should hit`) before
    going past 48 m/s.
 
-## 8. Not taken yet (candidates)
+## 8. Taken, and what is left
 
-What the data has that we do not, for the owner to decide:
+Taken in December 2026 ([ADR 0037](adr/0037-battlerite-cast-rhythm.md)): the moment after a cast and the global
+cooldown (§3), the queue's cooldown grace (§3), the interrupt flash and the shot line seen by its own side (§6), no
+cast bar on a basic attack (§3), the kill slow motion at Battlerite's strength (§5); the kill cam is gone.
 
-- **The moment after a cast** (`PostCastTime` 0.1–0.25 s) and **the global cooldown** (0.2 s): no two abilities in
-  the same instant. Ours: `recovery` exists, but nearly every ability has none, and there is no global cooldown.
-- **The interrupt flash** (§6): a wind-up cut short turns red for 0.2 s.
-- **A basic attack with no cast bar**, as Battlerite's swipes.
-- **The ability queue** (§3), against ADR 0023.
-- **The kill slow-motion at Battlerite's strength** (§5).
+Left, for the owner to decide:
+
+- **`IgnoreGlobalCooldown`**: a dash or a panic button that skips the moment after a cast. None does yet.
+- **The queue's cast-left rule** (a press kept only in the last 0.25 s of a cast): ours waits out the whole action.
+- **Shoves as short as Battlerite's** (§5): ours are longer on purpose.

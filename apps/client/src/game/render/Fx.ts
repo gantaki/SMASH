@@ -6,7 +6,7 @@ import { abilityById, getChampion, type Ability, type ChannelAbility } from "@sm
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
 import { abilityOf, blinkTarget, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, reach, ricochetPath, stanceAbility, statusStrength, statusTime, wallThrowPreview, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
-import { TELEGRAPH, drawsWindUp, edgeRing, soften } from "./telegraph.ts";
+import { INTERRUPT, TELEGRAPH, drawsWindUp, edgeRing, seenByEnemies, soften } from "./telegraph.ts";
 
 /** A line back to where an undo will set a champion down (RewindAbility): how wide it is drawn. */
 const REWIND_LINE = 0.35;
@@ -217,6 +217,8 @@ export class Fx {
   private readonly grounds = new Map<number, GroundView>();
   private readonly zones = new Map<number, ZoneView>();
   private readonly casts = new Map<number, CastView>();
+  /** Telegraphs of wind-ups cut short, turned red and fading (INTERRUPT), with the opacity each mesh had. */
+  private readonly cuts: { group: THREE.Group; t: number; base: [THREE.MeshBasicMaterial, number][] }[] = [];
   private readonly leaps = new Map<number, AreaView>();
   /** Bracing champions (the burst to come), Colosseums and gravity wells: areas that last a while. */
   private readonly braces = new Map<number, AreaView>();
@@ -914,7 +916,33 @@ export class Fx {
     }
   }
 
+  /** A wind-up was cut short (castCancel, interrupted): its telegraph turns red and fades, in place of vanishing. */
+  interrupted(unit: number): void {
+    const v = this.casts.get(unit);
+    if (!v) return;
+    this.casts.delete(unit);
+    const base: [THREE.MeshBasicMaterial, number][] = [];
+    v.group.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      const m = mesh.material as THREE.MeshBasicMaterial;
+      m.color.set(INTERRUPT.color);
+      base.push([m, m.opacity]);
+    });
+    this.cuts.push({ group: v.group, t: 0, base });
+  }
+
   sync(state: MatchState, time: number, dt: number, pos: (e: { id: number; x: number; z: number }) => { x: number; z: number }): void {
+    for (let i = this.cuts.length - 1; i >= 0; i--) {
+      const c = this.cuts[i]!;
+      c.t += dt;
+      const k = Math.min(1, c.t / INTERRUPT.time);
+      for (const [m, o] of c.base) m.opacity = o * (1 - k);
+      if (k >= 1) {
+        discard(this.group, c.group);
+        this.cuts.splice(i, 1);
+      }
+    }
     // Transients.
     for (let i = this.transients.length - 1; i >= 0; i--) {
       const f = this.transients[i]!;
@@ -1078,7 +1106,7 @@ export class Fx {
           this.casts.delete(u.id);
           v = undefined;
         }
-        if (!v && a && drawsWindUp(champ, u.cast.slot, a)) {
+        if (!v && a && drawsWindUp(champ, u.cast.slot, a) && (u.team === this.viewerTeam || seenByEnemies(a))) {
           const made = this.makeCast(u, a);
           if (made) this.casts.set(u.id, (v = made));
         }
@@ -1220,10 +1248,10 @@ export class Fx {
         }
       }
       // Her doubles throw what she throws (the `double` command): the same line from each of them to her cursor, for
-      // as long as he winds the shot up. A danger, so it is drawn to everyone, like his own.
+      // as long as he winds the shot up. Drawn to whoever sees her own (telegraph.ts seenByEnemies: her side only).
       const twins = champ.companion?.command;
       const shot = u.cast ? abilityOf(u, u.cast.slot) : undefined;
-      if (u.cast && shot?.kind === "projectile" && !shot.fan && twins?.kind === "double" && twins.repeats.includes(u.cast.slot) && drawsWindUp(champ, u.cast.slot, shot)) {
+      if (u.cast && shot?.kind === "projectile" && !shot.fan && twins?.kind === "double" && twins.repeats.includes(u.cast.slot) && drawsWindUp(champ, u.cast.slot, shot) && (u.team === this.viewerTeam || seenByEnemies(shot))) {
         for (const c of state.units) {
           if (c.kind !== "companion" || c.owner !== u.id || c.dead || c.echo <= 0) continue;
           let w = this.casts.get(c.id);
@@ -1678,6 +1706,8 @@ export class Fx {
     const none = new Set<number>();
     for (const f of this.transients) discard(this.group, f.mesh);
     this.transients.length = 0;
+    for (const c of this.cuts) discard(this.group, c.group);
+    this.cuts.length = 0;
     this.prune(this.projectiles, none, (v) => {
       v.core?.dispose();
       if (v.chain) this.group.remove(v.chain);

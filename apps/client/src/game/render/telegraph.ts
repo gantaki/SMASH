@@ -17,6 +17,12 @@ export const TELEGRAPH = {
   side: 0.035,
 };
 
+/**
+ * A wind-up cut short (stunned, shoved, silenced) says so: its telegraph and its cast bar turn this red and fade out
+ * over `time` (Battlerite's aim preview: InterruptColorIntense, PostInterruptDuration 0.2 s). A cancel (C) does not.
+ */
+export const INTERRUPT = { color: 0xff2a1a, css: "#ff2a1a", time: 0.2 };
+
 /** The ring and the facing arrow under every champion: team colour, but under the body, not over the fight. */
 export const HERO_MARK = { ring: 0.5, arrow: 0.45 };
 
@@ -27,6 +33,16 @@ export const HERO_MARK = { ring: 0.5, arrow: 0.45 };
  */
 export function drawsWindUp(champion: Pick<Champion, "abilities">, slot: AbilitySlot, ability: Ability): boolean {
   return !(slot === "primary" && ability === champion.abilities.primary);
+}
+
+/**
+ * Whether the other team sees a wind-up's telegraph. A shot's line (a skill-shot, a fan, a tongue, a spit) is its
+ * caster's aim, shown to the caster's side only, as Battlerite's aim preview is: the other side reads the champion, its
+ * cast bar and its sound, and dodges the shot. What lands on a place (a circle, a cone, a wall, a charge's path) is
+ * shown to everyone: that is where not to stand.
+ */
+export function seenByEnemies(ability: Ability): boolean {
+  return ability.kind !== "projectile" && ability.kind !== "encore" && ability.kind !== "spit";
 }
 
 /** The ring geometries an edge is drawn with, by the share of the radius their band takes: all shared, none made in a fight. */

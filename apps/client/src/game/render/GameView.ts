@@ -3,6 +3,7 @@
 
 import * as THREE from "three";
 import { abilityById, arena, getChampion, rules } from "@smash/content";
+import { drawsWindUp } from "./telegraph.ts";
 import {
   abilityOf,
   pointVisibleTo,
@@ -34,7 +35,6 @@ import { MatchVoice } from "../../audio/voice/MatchVoice.ts";
 import type { VoiceDirector } from "../../audio/voice/VoiceDirector.ts";
 import { Fog } from "./Fog.ts";
 import { Fx } from "./Fx.ts";
-import { KILL_CAM, type KillShot } from "../killcam.ts";
 import { GOLD, ALLY, FOE, G, basic, clamp, discard, rand, rgb, type RGB } from "./gfx.ts";
 import { setInkAmbient, setInkViewport } from "./toon.ts";
 import { Hazards } from "./Hazards.ts";
@@ -183,7 +183,7 @@ export class GameView {
   private readonly lastHit = new Map<number, Blow>();
   /**
    * Each living champion's speed as of the last tick seen: a body keeps some of it when it dies. Taken here, before a
-   * tick, because the state a death is handled with may be ticks later (a guest's snapshot, a skipped kill cam), when
+   * tick, because the state a death is handled with may be ticks later (a guest's snapshot, several ticks in one frame), when
    * the dead champion stands still.
    */
   private readonly motion = new Map<number, { vx: number; vz: number }>();
@@ -209,9 +209,7 @@ export class GameView {
   private disposed = false;
   /** Orbiting camera with no HUD: used behind the menu. */
   orbit = false;
-  private shot: KillShot | null = null;
-  private shotTime = 0;
-  /** Playback rate for positional sounds (lowered during the kill cam's slow motion). */
+  /** Playback rate for positional sounds (lowered while a death slows time). */
   private soundRate = 1;
   /** The champions' voice lines (audio/voice/); none behind the menu. */
   private voice: MatchVoice | null = null;
@@ -600,37 +598,9 @@ export class GameView {
     this.particles.setViewport((this.canvas.clientHeight || window.innerHeight) * this.renderer.getPixelRatio(), fov);
   }
 
-  /** Cuts to the kill cam (or back to the gameplay camera with null). `realTime` drives the camera's slow drift. */
-  setKillShot(shot: KillShot | null, realTime = 0): void {
-    if (!!shot !== !!this.shot) this.setFov(shot ? KILL_CAM.fov : CAMERA.fov);
-    this.shot = shot;
-    this.shotTime = realTime;
-    this.soundRate = shot ? KILL_CAM.soundRate : 1;
-  }
-
-  /** Slow motion ended: sounds play at normal pitch again, the camera stays where it is. */
-  normalSoundRate(): void {
-    this.soundRate = 1;
-  }
-
-  /** Sounds that start now play at this rate (lower while a death slows time); the kill cam keeps its own. */
+  /** Sounds that start now play at this rate (lower while a death slows time). */
   setTimeSoundRate(rate: number): void {
-    if (!this.shot) this.soundRate = rate;
-  }
-
-  /** Drops short-lived effects, e.g. before rewinding for the kill cam. */
-  clearTransients(): void {
-    this.fx.clear();
-    this.particles.clear();
-    this.overlay.clearFloats();
-    this.spine.clear();
-    this.flights.clear();
-    for (const stop of this.castSounds.values()) stop();
-    this.castSounds.clear();
-    // Time may be about to rewind (kill cam): hits remembered from the future would be wrong.
-    this.lastHit.clear();
-    this.motion.clear();
-    this.drift.clear();
+    this.soundRate = rate;
   }
 
   /** What a ragdoll can bump into: obstacles (up to their height), the arena wall, the far cliff. */
@@ -664,7 +634,7 @@ export class GameView {
 
   /** A mouse wheel turn over the arena: zooms toward the viewer's champion, outside the fight only. */
   wheel(deltaY: number, deltaMode: number): void {
-    if (this.orbit || this.shot || !zoomAllowed(this.latest.phase)) return;
+    if (this.orbit || !zoomAllowed(this.latest.phase)) return;
     this.zoomGoal = wheelZoom(this.zoomGoal, deltaY, deltaMode);
   }
 
@@ -678,18 +648,17 @@ export class GameView {
 
   // ---------- frame ----------
 
-  /** `dt` is scaled game time (slow motion slows effects too); `realDt` is wall-clock time for the kill cam's drift. */
+  /** `dt` is scaled game time (slow motion slows effects too); `realDt` is wall-clock time (the fog, the close-up). */
   render(state: MatchState, alpha: number, dt: number, time: number, aim: { x: number; z: number }, realDt = dt): void {
     this.alpha = alpha;
     this.latest = state;
     this.voice?.update();
-    if (this.shot) this.shotTime += realDt;
     this.decayDrift(realDt);
     const me = championOfSlot(state, this.viewerSlot);
     const mePose = this.pose(me);
 
-    // Fog of war: lifted behind the menu, in the kill cam and between rounds.
-    const fogTeam = !this.orbit && !this.shot && (state.phase === "fight" || state.phase === "countdown") ? this.viewerTeam : null;
+    // Fog of war: lifted behind the menu and between rounds.
+    const fogTeam = !this.orbit && (state.phase === "fight" || state.phase === "countdown") ? this.viewerTeam : null;
     for (const u of state.units) {
       // A death is forgotten once the champion is up again, seen or not: a later one must not reuse its blow.
       if (!u.dead) this.deaths.delete(u.id);
@@ -742,38 +711,12 @@ export class GameView {
     this.particles.update(dt);
 
     // A status on the viewer's own champion, laid over the picture: in the fight, while the champion stands.
-    const fighting = !this.orbit && !this.shot && (state.phase === "fight" || state.phase === "countdown");
+    const fighting = !this.orbit && (state.phase === "fight" || state.phase === "countdown");
     const scr = this.statusScreen ? this.statusScreen.update(fighting && !me.dead ? me.status : null, dt, this.reducedMotion) : NO_FRAME;
     let zoomBy = 1;
 
     // Camera.
-    if (this.shot) {
-      // Kill cam: low, side-on, slowly pushing in and drifting around the final blow.
-      const shot = this.shot;
-      const ease = 1 - Math.exp(-this.shotTime * 0.9);
-      const ang = KILL_CAM.orbitDeg * DEG * (ease - 0.35);
-      const co = Math.cos(ang);
-      const si = Math.sin(ang);
-      const dist = shot.distance * (1 - KILL_CAM.dolly * ease);
-      const sx = shot.side.x * co - shot.side.z * si;
-      const sz = shot.side.x * si + shot.side.z * co;
-      // Follow the fighters with the look target (interpolated, so it stays smooth at 0.1× speed).
-      const v = state.units.find((u) => u.id === shot.victim);
-      const k = state.units.find((u) => u.id === shot.killer);
-      let fx = shot.focus.x;
-      let fz = shot.focus.z;
-      if (v) {
-        // Once the victim is a ragdoll, follow the body, not the spot where it died.
-        const vp = this.champs.get(v.id)?.ragdollCenter ?? this.pose(v);
-        const kp = k ? this.pose(k) : null;
-        fx = kp ? vp.x * 0.6 + kp.x * 0.4 : (vp.x + shot.focus.x) / 2;
-        fz = kp ? vp.z * 0.6 + kp.z * 0.4 : (vp.z + shot.focus.z) / 2;
-      }
-      this.shake = Math.max(0, this.shake - dt * this.feel.shakeDecay);
-      const sh = this.reducedMotion ? 0 : this.shake * this.feel.shake * 0.35;
-      this.camera.position.set(shot.focus.x + sx * dist, shot.height + (Math.random() - 0.5) * sh, shot.focus.z + sz * dist);
-      this.camera.lookAt(fx, shot.lookHeight, fz);
-    } else if (this.orbit) {
+    if (this.orbit) {
       // Round an arena that stands free; to and fro before one that is a scene built to be seen from the front.
       const a = this.cameraKeep ? Math.sin(time * 0.12) * 0.55 : time * 0.1;
       this.camera.position.set(Math.sin(a) * 24, 13, Math.cos(a) * 24);
@@ -825,8 +768,8 @@ export class GameView {
       this.camera.updateProjectionMatrix();
     }
     if (this.statusScreen) this.statusScreen.draw(this.blindCircle(mePose));
-    const closeUp = !this.orbit && !this.shot && this.zoom > ZOOM_CAM.hideOverlay;
-    this.reticle.visible = !this.orbit && !this.shot && !closeUp && (state.phase === "fight" || state.phase === "countdown");
+    const closeUp = !this.orbit && this.zoom > ZOOM_CAM.hideOverlay;
+    this.reticle.visible = !this.orbit && !closeUp && (state.phase === "fight" || state.phase === "countdown");
     this.reticle.position.set(aim.x, 0.05, aim.z);
 
     this.spine.update(this.camera, dt);
@@ -837,7 +780,7 @@ export class GameView {
     this.overlay.update(
       state,
       dt,
-      !this.orbit && !this.shot && !closeUp && state.phase !== "matchEnd",
+      !this.orbit && !closeUp && state.phase !== "matchEnd",
       this.pose,
       (id) => {
         const c = this.champs.get(id) ?? this.doubles.get(id);
@@ -955,10 +898,9 @@ export class GameView {
     }
   }
 
-  /** The fog of war is on (in a fight, not behind the menu or in the kill cam) and hides this champion from the viewer. */
-  /** Whether the fog of war is down: lifted behind the menu, in the kill cam and between rounds. */
+  /** Whether the fog of war is down: lifted behind the menu and between rounds. */
   private fogOn(state: MatchState): boolean {
-    return !this.orbit && !this.shot && (state.phase === "fight" || state.phase === "countdown");
+    return !this.orbit && (state.phase === "fight" || state.phase === "countdown");
   }
 
   private unseen(state: MatchState, u: Unit): boolean {
@@ -1104,8 +1046,8 @@ export class GameView {
 
   /**
    * The viewer's presses that were refused (pressDenied), from the live fight only: the `denied` sound and the
-   * button's icon beside the champion's bar with the seconds left on it. Not part of handle(), which also replays the
-   * kill cam (whose refusals are history) and, online, the host's snapshots (the guest has its own, predicted).
+   * button's icon beside the champion's bar with the seconds left on it. Not part of handle(), which also takes, online,
+   * the host's snapshots (the guest has its own, predicted).
    */
   denied(events: readonly SimEvent[], state: MatchState): void {
     const me = championOfSlot(state, this.viewerSlot);
@@ -1123,7 +1065,7 @@ export class GameView {
     const me = championOfSlot(state, this.viewerSlot);
     const unit = (id: number) => state.units.find((u) => u.id === id);
     const teamHex = (team: 0 | 1) => (team === this.viewerTeam ? ALLY : FOE);
-    // Voice lines keep their pitch in the kill cam's slow motion: they are not played through `sound`.
+    // Voice lines keep their pitch in a death's slow motion: they are not played through `sound`.
     this.voice?.handle(events, state);
     /** Units slammed into a wall in this batch: the sim pushes the slam right before the stun it causes. */
     const slammed = new Set<number>();
@@ -1175,6 +1117,12 @@ export class GameView {
           this.castSounds.get(e.unit)?.();
           this.castSounds.delete(e.unit);
           const u = unit(e.unit);
+          if (u && e.reason === "interrupted") {
+            // Cut short: the telegraph and the cast bar turn red and fade (telegraph.ts INTERRUPT).
+            this.fx.interrupted(e.unit);
+            const a = abilityById(e.abilityId);
+            if (u.kind === "champion" && a && drawsWindUp(getChampion(u.champion), e.slot, a)) overlay.castCut(e.unit);
+          }
           if (!u || e.reason !== "cancelled") break;
           p.emit(u.x, 1.3, u.z, { n: 14, spd: 1.6, vy: 1.2, col: [0.8, 0.8, 0.85], col2: [0.25, 0.25, 0.3], life: 0.35, size: 0.4, jit: 0.5 });
           this.sound("cast_cancel", u.x, u.z);

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
-import { gulp, playableChampions } from "@smash/content";
+import { gulp, playableChampions, pyra } from "@smash/content";
 import { G } from "./gfx.ts";
-import { TELEGRAPH, drawsWindUp, edgeRing, soften } from "./telegraph.ts";
+import { TELEGRAPH, drawsWindUp, edgeRing, seenByEnemies, soften } from "./telegraph.ts";
 
 describe("telegraphs", () => {
   it("draw no basic attack, and draw every other button, its EX and what a full mouth spits", () => {
@@ -16,6 +16,13 @@ describe("telegraphs", () => {
       }
     }
     expect(drawsWindUp(gulp, "primary", gulp.mouth!.spit)).toBe(true);
+  });
+
+  it("show a shot's line to its caster's side only, and where a blow lands to everyone", () => {
+    expect(seenByEnemies(pyra.abilities.secondary!)).toBe(false);
+    expect(seenByEnemies(gulp.mouth!.spit)).toBe(false);
+    expect(seenByEnemies(pyra.abilities.ultimate!)).toBe(true);
+    expect(seenByEnemies(pyra.abilities.e!)).toBe(true);
   });
 
   it("keep a circle's edge thin whatever its radius", () => {

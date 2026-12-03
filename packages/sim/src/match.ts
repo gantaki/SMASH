@@ -14,7 +14,7 @@ import { updateObstacles } from "./obstacles.ts";
 import { updateDomes, updateGrounds, updateProjectiles, updateZones } from "./projectiles.ts";
 import { createRng } from "./rng.ts";
 import { updateBumpers, updatePortalsAndPads, updateSurfaces, layoutIdOf, layoutObstacles } from "./surfaces.ts";
-import { buildObstacles, emptyInput, magazineOf, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
+import { buildObstacles, emptyInput, kitAbility, magazineOf, resetChampion, resetCompanion, startRound, type ChampionUnit, type MatchState, type PlayerInput, type Team } from "./state.ts";
 import { hasStatus, removeStatus } from "./status.ts";
 import { recordStats } from "./stats.ts";
 import { TICK_DT } from "./tick.ts";
@@ -42,7 +42,11 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
   if (input.press.length) {
     // All of this tick's presses, in order, in place of whatever was still waiting.
     const buffer: ChampionUnit["buffer"] = [];
-    for (const slot of input.press) if (!buffer.some((b) => b.slot === slot)) buffer.push({ slot, ex: input.ex.includes(slot), grace: rules.pressGrace });
+    for (const slot of input.press) {
+      if (buffer.some((b) => b.slot === slot)) continue;
+      const ex = input.ex.includes(slot);
+      buffer.push({ slot, ex, grace: rules.pressGrace, ability: kitAbility(u, slot, ex)?.id ?? "" });
+    }
     u.buffer = buffer;
   }
   if (u.buffer.length) {
@@ -51,7 +55,10 @@ function applyInput(ctx: Ctx, u: ChampionUnit, input: PlayerInput): void {
     // champion's own action, and a cooldown within its grace (a few ticks); anything else that refuses it (a longer
     // cooldown, a stun, a short bar) drops it at once, and says so.
     u.buffer = u.buffer.filter((b) => {
-      if (u.dead || tryCast(ctx, u, b.slot, b.ex)) return false;
+      // A press is for the ability that was on its button when it was made: one that has become another meanwhile (a
+      // basic attack pressed during the Tongue that filled the mouth, so LMB is Spit Out now) is dropped, unsaid.
+      if (u.dead || (kitAbility(u, b.slot, b.ex)?.id ?? "") !== b.ability) return false;
+      if (tryCast(ctx, u, b.slot, b.ex)) return false;
       const denial = pressDenial(ctx, u, b.slot, b.ex);
       if (denial?.reason === "busy") return true;
       if (denial?.reason === "cooldown" && b.grace > 0 && denial.time <= b.grace) {

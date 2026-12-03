@@ -243,9 +243,10 @@ export interface ChampionUnit extends UnitBase {
    * buffer: a press that meets a cooldown, a stun or a short bar is dropped at once (pressDenied), unless the cooldown
    * has no more than `grace` seconds left (rules.pressGrace, run down while it waits for one). The presses of one tick
    * are all kept (two buttons can land in one frame, or in one host tick online); a later press replaces the lot.
-   * `ex`: made with the EX modifier held.
+   * `ex`: made with the EX modifier held. `ability`: the id of what was on the button then (kitAbility); a press whose
+   * button holds another ability by the time it is tried is dropped.
    */
-  buffer: { slot: AbilitySlot; ex: boolean; grace: number }[];
+  buffer: { slot: AbilitySlot; ex: boolean; grace: number; ability: string }[];
   cast: CastState | null;
   /** Seconds before another ability can start. */
   recovery: number;

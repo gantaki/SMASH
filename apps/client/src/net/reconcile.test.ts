@@ -1,17 +1,14 @@
 import type { OnlineMatchConfig } from "@smash/protocol";
 import { INPUT_GRACE_TICKS, toNetInput } from "./remoteInput.ts";
 import { describe, expect, it } from "vitest";
-import { championOfSlot, championOfTeam, champions, emptyInput, setStatus, step, type PlayerInput } from "@smash/sim";
+import { championOfSlot, championOfTeam, champions, emptyInput, setStatus, type PlayerInput } from "@smash/sim";
 import {
   GuestSession,
   HostSession,
   guestSlotOf,
-  isKillCamPacket,
   pickCoopBots,
   type GameSnapshot,
-  type KillCamPacket,
 } from "./reconcile.ts";
-import { REPLAY_TICKS } from "./replay.ts";
 
 const CFG: OnlineMatchConfig = {
   seed: 123456,
@@ -30,7 +27,7 @@ const moveInput = (x: number, z: number, aimX = 0, aimZ = 0): PlayerInput => ({
 });
 
 describe("netcode reconciliation", () => {
-  it("accepts the new match's first command after late commands, snapshots and a replay from the previous match", () => {
+  it("accepts the new match's first command after late commands and snapshots from the previous match", () => {
     const cfg = { ...CFG, matchId: CFG.matchId + 1 }; // Even when the seed and players are identical.
     const host = new HostSession(cfg);
     const guest = new GuestSession(cfg, 1);
@@ -41,9 +38,6 @@ describe("netcode reconciliation", () => {
     host.pushInput(1, guest.stepLocal(moveInput(1, 0)));
     expect(guest.applySnapshot(oldSnapshot)).toBeNull();
     expect(guest.applySnapshot({ ...oldSnapshot, matchId: cfg.matchId, tick: NaN })).toBeNull();
-    const oldReplay = { matchId: CFG.matchId, tick: 600, start: host.state, inputs: [[null, null], [null, null]] };
-    expect(isKillCamPacket(oldReplay)).toBe(true);
-    expect(guest.freeze(oldReplay)).toBe(false);
     expect(guest.pendingCount).toBe(1);
     host.stepTick(emptyInput());
     host.stepTick(emptyInput());
@@ -51,7 +45,6 @@ describe("netcode reconciliation", () => {
     expect(snapshot!.inputAcks[1]?.seq).toBe(1);
     expect(guest.applySnapshot(snapshot!)).not.toBeNull();
     expect(guest.pendingCount).toBe(0);
-    expect(guest.frozen).toBe(false);
   });
 
   it("isolates five remote players' commands, timeouts and acknowledgements in a 3v3 match", () => {
@@ -393,140 +386,42 @@ describe("snapshot bandwidth and remote prediction", () => {
   });
 });
 
-describe("kill cam over the network", () => {
-  /** Host and guest joined by a link with `delay` ticks each way; messages are serialized like on a real channel. */
-  function link(delay: number) {
+describe("a round decided online", () => {
+  it("plays straight on: the host never holds the match, and the guest predicts through the round's end", () => {
+    const delay = 3;
     const host = new HostSession(CFG);
     const guest = new GuestSession(CFG, 1);
     const wire: { at: number; run: () => void }[] = [];
-    const packets: KillCamPacket[] = [];
-    let now = 0;
-    const later = (run: () => void) => wire.push({ at: now + delay, run });
     const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
-    const tick = (hostInput: PlayerInput = emptyInput(), guestInput: PlayerInput = emptyInput()) => {
+    let decided = -1;
+    for (let now = 0; now < 900; now++) {
       const due = wire.filter((p) => p.at <= now);
       for (const p of due) wire.splice(wire.indexOf(p), 1);
       for (const p of due) p.run();
-      const net = guest.stepLocal(guestInput);
-      if (net) {
-        const sent = clone(net);
-        later(() => host.pushInput(1, sent));
-      }
-      const out = host.stepTick(hostInput);
-      if (out.snapshot) {
-        const snap = clone(out.snapshot);
-        later(() => guest.applySnapshot(snap));
-      }
-      if (out.replay) {
-        const packet = clone(out.replay);
-        packets.push(packet);
-        later(() => {
-          if (isKillCamPacket(packet)) guest.freeze(packet);
-        });
-      }
-      now++;
-      return out;
-    };
-    const run = (ticks: number) => {
-      for (let i = 0; i < ticks; i++) tick();
-    };
-    /** Plays until the fight is on, then lets the guest's champion burn to death. */
-    const decideRound = () => {
-      // Countdown (3 s) plus more than a full replay window of fighting.
-      run(180 + REPLAY_TICKS + 20);
-      // A slow burn: the death comes more than a replay window later, so the whole replay is plain simulation
-      // (a state edited by the test inside the window could not be re-simulated).
-      const doomed = championOfTeam(host.state, 1);
-      doomed.hp = 14;
-      setStatus(doomed, "burn", { time: 5, amount: 10, tick: 0.5 });
-      for (let i = 0; i < 200 && !packets.length; i++) tick();
-    };
-    return { host, guest, packets, tick, run, decideRound };
-  }
-
-  it("sends the last moments when a round is decided, and they replay into the host's state", () => {
-    const w = link(3);
-    w.decideRound();
-    expect(w.packets).toHaveLength(1);
-    const packet = w.packets[0]!;
-    expect(isKillCamPacket(packet)).toBe(true);
-    expect(packet.inputs).toHaveLength(REPLAY_TICKS);
-    expect(packet.tick).toBe(w.host.state.tick);
-    const replayed = structuredClone(packet.start);
-    let deaths = 0;
-    for (const inputs of packet.inputs) deaths += step(replayed, inputs).filter((e) => e.t === "death").length;
-    expect(deaths).toBe(1);
-    expect(replayed).toEqual(JSON.parse(JSON.stringify(w.host.state)));
-  });
-
-  it("holds the match until the host releases it, ignoring what the guest sends meanwhile", () => {
-    const w = link(3);
-    w.decideRound();
-    expect(w.host.isHolding).toBe(true);
-    const held = w.host.state.tick;
-    const guestBefore = championOfTeam(w.host.state, 1).x;
-    for (let i = 0; i < 300; i++) w.tick(emptyInput(), moveInput(1, 0));
-    expect(w.host.state.tick).toBe(held);
-    expect(w.host.state.phase).toBe("roundEnd");
-    w.host.release();
-    w.run(10);
-    expect(w.host.state.tick).toBe(held + 10);
-    expect(championOfTeam(w.host.state, 1).x).toBe(guestBefore);
-  });
-
-  it("freezes the guest on the deciding tick instead of predicting into the next round", () => {
-    const w = link(3);
-    w.decideRound();
-    w.run(10);
-    expect(w.guest.frozen).toBe(true);
-    expect(w.guest.stepLocal(emptyInput())).toBeNull();
-    // Long enough for an unfrozen prediction to run through the round-end delay and the next countdown.
-    w.run(400);
-    expect(w.guest.state.tick).toBe(w.host.state.tick);
-    expect(w.guest.state.phase).toBe("roundEnd");
-    expect(w.guest.state.round).toBe(1);
-
-    w.host.release();
-    w.run(200);
-    expect(w.guest.frozen).toBe(false);
-    expect(w.host.state.round).toBe(2);
-    expect(w.guest.state.round).toBe(2);
-    // Back to normal: the guest predicts ahead of the host's last snapshot again.
-    expect(w.guest.pendingCount).toBeGreaterThan(0);
-  });
-
-  it("freezes correctly even if the replay arrives before the deciding snapshot", () => {
-    const host = new HostSession(CFG);
-    const guest = new GuestSession(CFG, 1);
-    const snaps: GameSnapshot[] = [];
-    let packet: KillCamPacket | null = null;
-    for (let i = 0; i < 600 && !packet; i++) {
-      if (i === 240) {
+      if (now === 240) {
+        // The guest's champion burns down: the round is the host's.
         const doomed = championOfTeam(host.state, 1);
         doomed.hp = 14;
         setStatus(doomed, "burn", { time: 5, amount: 10, tick: 0.5 });
       }
+      const sent = clone(guest.stepLocal(moveInput(1, 0)));
+      wire.push({ at: now + delay, run: () => host.pushInput(1, sent) });
+      const before = host.state.tick;
       const out = host.stepTick(emptyInput());
-      if (out.snapshot) snaps.push(JSON.parse(JSON.stringify(out.snapshot)) as GameSnapshot);
-      if (out.replay) packet = out.replay;
+      // Every call is a tick, the deciding one and those after it too.
+      expect(host.state.tick).toBe(before + 1);
+      if (out.events.some((e) => e.t === "roundEnd")) decided = now;
+      if (out.snapshot) {
+        const snap = clone(out.snapshot);
+        wire.push({ at: now + delay, run: () => guest.applySnapshot(snap) });
+      }
     }
-    const deciding = snaps.pop()!;
-    for (const s of snaps) guest.applySnapshot(s);
-    guest.freeze(packet!);
-    expect(guest.frozen).toBe(true);
-    guest.applySnapshot(deciding);
-    expect(guest.frozen).toBe(true);
-    expect(guest.state.tick).toBe(packet!.tick);
-    expect(guest.state.phase).toBe("roundEnd");
-  });
-
-  it("rejects malformed replays", () => {
-    expect(isKillCamPacket(null)).toBe(false);
-    expect(isKillCamPacket({ tick: 5, start: {}, inputs: [] })).toBe(false);
-    expect(isKillCamPacket({ tick: 5, start: { units: [] }, inputs: [[null, null]] })).toBe(false);
-    expect(isKillCamPacket({ tick: "5", start: { units: [] }, inputs: [[null, null], [null, null]] })).toBe(false);
-    expect(isKillCamPacket({ tick: 5, start: { units: [] }, inputs: [[null, null], [null]] })).toBe(false);
-    expect(isKillCamPacket({ tick: 5, start: { units: [] }, inputs: Array.from({ length: 5000 }, () => [null, null]) })).toBe(false);
+    expect(decided).toBeGreaterThan(240);
+    expect(host.state.score).toEqual([1, 0]);
+    expect(host.state.round).toBe(2);
+    expect(guest.state.round).toBe(2);
+    // The guest still predicts ahead of the host's last snapshot.
+    expect(guest.pendingCount).toBeGreaterThan(0);
   });
 });
 
@@ -600,7 +495,6 @@ describe("co-op online: both players against two bots", () => {
       wire.push({ at: t + delay, run: () => host.pushInput(2, net) });
       predicted.set(guest.state.tick, JSON.stringify(guest.state.units));
       const out = host.stepTick(hostIdle);
-      if (out.replay) host.release();
       const guess = predicted.get(host.state.tick);
       if (guess !== undefined && t > 2 * delay) {
         compared++;
@@ -617,10 +511,10 @@ describe("co-op online: both players against two bots", () => {
     expect(mismatches).toBe(0);
   });
 
-  it("sends a four-slot kill cam that replays into the host's state", () => {
+  it("ends the round for the players once the whole bot team is out", () => {
     const host = new HostSession(COOP);
-    let packet: KillCamPacket | null = null;
-    for (let i = 0; i < 900 && !packet; i++) {
+    let decided = false;
+    for (let i = 0; i < 900 && !decided; i++) {
       if (i === 240) {
         // Both bots burn down slowly: the round is the players' once the whole team is out.
         for (const slot of [1, 3]) {
@@ -629,16 +523,9 @@ describe("co-op online: both players against two bots", () => {
           setStatus(bot, "burn", { time: 5, amount: 10, tick: 0.5 });
         }
       }
-      packet = host.stepTick(emptyInput()).replay;
+      decided = host.stepTick(emptyInput()).events.some((e) => e.t === "roundEnd");
     }
-    expect(packet).not.toBeNull();
-    const wire = JSON.parse(JSON.stringify(packet)) as unknown;
-    expect(isKillCamPacket(wire)).toBe(true);
-    const k = wire as KillCamPacket;
-    expect(k.inputs.every((p) => p.length === 4)).toBe(true);
-    const replayed = structuredClone(k.start);
-    for (const inputs of k.inputs) step(replayed, inputs);
-    expect(replayed).toEqual(JSON.parse(JSON.stringify(host.state)));
+    expect(decided).toBe(true);
     expect(host.state.score).toEqual([1, 0]);
   });
 

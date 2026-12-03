@@ -66,7 +66,9 @@ export const rules: MatchRules = {
   countdown: 3,
   roundEndDelay: 2,
   cancelCast: { cooldown: 1 },
-  pressGrace: 0.07,
+  pressGrace: 0.1,
+  // Battlerite's PostCastTime medians (ranged M1 0.1, melee M1 0.25, other buttons 0.2) and its 0.2 s global cooldown.
+  afterCast: { basicRanged: 0.1, basicMelee: 0.25, other: 0.2 },
   movement: {
     speed: 6.6,
     // Battlerite's own (game data): 150 units/s² to a 3.75 units/s run is full speed in 0.025 s, a friction of 30 stops

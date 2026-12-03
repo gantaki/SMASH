@@ -622,6 +622,20 @@ describe("projectiles do not pass through what they should hit", () => {
   });
 });
 
+describe("the moment after a cast (rules.afterCast)", () => {
+  it("is shorter than a basic attack's cooldown, so it never slows the attack down", () => {
+    for (const c of playableChampions) {
+      const a = c.abilities.primary!;
+      if (a.recovery !== undefined) continue;
+      const after = a.kind === "cone" || a.kind === "smash" ? rules.afterCast.basicMelee : rules.afterCast.basicRanged;
+      expect(after, c.id).toBeLessThanOrEqual(a.cooldown + 1e-9);
+    }
+  });
+  it("is Battlerite's: a tenth to a quarter of a second", () => {
+    for (const v of Object.values(rules.afterCast)) expect(v).toBeGreaterThanOrEqual(0.1), expect(v).toBeLessThanOrEqual(0.25);
+  });
+});
+
 describe("the pace of a shove (rules.shove)", () => {
   it("leaves at 1 to 3 times its average speed: below 1 it no longer eases out, above 3 it overshoots", () => {
     expect(rules.shove.launch).toBeGreaterThanOrEqual(1);

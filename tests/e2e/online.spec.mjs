@@ -146,7 +146,7 @@ test("two players join by link, play, finish a duel and control their champions 
     const states = await Promise.all(clients.map((page) => page.evaluate(() => {
       const game = window.__smash;
       return game && { role: game.opts.online?.role, tick: game.state.tick, phase: game.state.phase,
-        score: game.state.score, phaseTime: game.state.phaseTime, hold: game.hostHold, frozen: game.guestSession?.frozen };
+        score: game.state.score, phaseTime: game.state.phaseTime };
     })));
     throw new Error(JSON.stringify({ states, errors: [...new Set(errors)].slice(0, 3) }, null, 2), { cause: error });
   } finally {

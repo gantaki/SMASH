@@ -296,6 +296,10 @@ body,
   height: 100%;
   background: #fff;
 }
+/* A wind-up cut short (render/telegraph.ts INTERRUPT): red where it stopped, fading out. */
+.hb .cast.cut i {
+  background: #ff2a1a;
+}
 /* Status tag (statusTags.ts): one short word in the status's own colour (--c, from its row in content) with its
    countdown under it. It stands in the place of the unit's name while the status lasts, so a unit never carries more
    than one line of text. The bar is anchored by its bottom edge: the health bar does not move when the tag comes. */
@@ -611,10 +615,6 @@ body:has(.training.wide) .hud.spar .team.foe {
   .hud .hurt.on {
     animation: none;
   }
-}
-body.killcam .hud .hurt {
-  opacity: 0;
-  animation: none;
 }
 /* Down: the portrait goes dark and the bars empty. */
 .frame.dead .face {
@@ -1132,67 +1132,9 @@ body.killcam .hud .hurt {
     content: " — ";
   }
 }
-body.killcam .hud .tip,
-body.killcam .hud .kit-sheet {
-  display: none;
-}
-
-/* ---------- kill cam: letterbox, HUD out of the way ---------- */
-body::before,
-body::after {
-  content: "";
-  position: fixed;
-  left: 0;
-  right: 0;
-  height: 0;
-  background: #000;
-  z-index: 5;
-  pointer-events: none;
-  transition: height 0.25s ease-out;
-}
-body::before {
-  top: 0;
-}
-body::after {
-  bottom: 0;
-  display: grid;
-  place-items: center;
-  color: rgba(247, 235, 217, 0.55);
-  font: 500 12px Rubik, sans-serif;
-  overflow: hidden;
-}
-body.killcam::before,
-body.killcam::after {
-  height: 9vh;
-}
-body.killcam::after {
-  content: "Space: skip the replay";
-}
 .hud .top,
 .hud .dock {
   transition: opacity 0.15s;
-}
-body.killcam .hud .top,
-body.killcam .hud .team,
-body.killcam .hud .dock {
-  opacity: 0;
-}
-body.killcam .stage {
-  animation: killcut 0.3s ease-out;
-}
-@keyframes killcut {
-  from {
-    filter: brightness(2.2) saturate(0.6);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  body::before,
-  body::after {
-    transition: none;
-  }
-  body.killcam .stage {
-    animation: none;
-  }
 }
 
 /* ---------- screens ---------- */

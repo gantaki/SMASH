@@ -805,6 +805,7 @@ describe("Big Gulp", () => {
     const s = scene("grakk", undefined, [{ kind: "crate", x: 3, z: 4.5, radius: 0.75, hp: 40 }]);
     place(s.b, 3, 9);
     swallowCrate(s);
+    s.run(rules.afterCast.other);
     place(s.b, 2.5, 4.5);
     s.a.energy = rules.energy.max;
     s.press(0, "ultimate", 6, 4.5);
@@ -873,7 +874,7 @@ describe("snapshots and bots", () => {
     // With the ally in its mouth: away from the enemy, by a leap while it is close, then Spit Out the same way.
     s.a.controller = "human";
     s.press(0, "secondary", ally.x, ally.z);
-    s.run(lick ? 0.6 : 0);
+    s.run(lick ? tongue.castTime! + rules.afterCast.other + 0.15 : 0);
     expect(ally.inside).toBe(s.a.id);
     s.a.controller = "bot";
     const carry = botInput(s.ctx(), s.a);

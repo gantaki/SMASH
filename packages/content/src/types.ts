@@ -1540,6 +1540,14 @@ export interface MatchRules {
    * and the host, and a press made a frame early. More cooldown than this left: refused at once, and shown.
    */
   pressGrace: number;
+  /**
+   * The moment after an ability fires before another can start (walking is free), for one with no `recovery` of its
+   * own: Battlerite's post-cast time and its global cooldown (docs/BATTLERITE_FEEL.md §3). No two abilities go off in
+   * the same instant; a press made meanwhile waits it out (ADR 0023). A basic attack's is short, and shorter than its
+   * cooldown, so it does not slow the attack down: `basicRanged` for a shot, `basicMelee` for a blow (a cone, a smash).
+   * Everything else, an EX of the basic attack included: `other`. A companion command has none.
+   */
+  afterCast: { basicRanged: number; basicMelee: number; other: number };
   movement: MovementConfig;
   /**
    * `commandCost` is what a companion command costs: one part of the bar (max / commandCost parts are drawn on it).

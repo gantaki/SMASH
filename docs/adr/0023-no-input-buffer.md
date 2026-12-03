@@ -1,6 +1,6 @@
 # ADR 0023: No input buffer; a refused press is shown
 
-Status: accepted and built on 1 December 2026; decision 5 added on 2 December 2026. Replaces the 0.25 s input buffer (`rules.inputBuffer`, `Tuning.inputBuffer`).
+Status: accepted and built on 1 December 2026; decision 5 added on 2 December 2026. Decision 5's grace raised to 0.1 s and decision 6 added in December 2026 ([ADR 0037](0037-battlerite-cast-rhythm.md)). Replaces the 0.25 s input buffer (`rules.inputBuffer`, `Tuning.inputBuffer`).
 
 ## Context
 
@@ -21,7 +21,7 @@ answers a refused press at once: a sound, and the button's icon over the champio
    recovering), `energy`, `blocked` or `reload`, `time` the seconds left where there are any (`pressDenial` in
    `abilities.ts`). Bots read nothing from it.
 4. **The client shows the viewer's own**: the `denied` sound and the button's icon beside the health bar with the
-   seconds left (rounded up, never 0) or the word. From the live fight only, not the kill cam; an online guest shows the
+   seconds left (rounded up, never 0) or the word. From the live fight only; an online guest shows the
    refusals of its own prediction at once and ignores the host's later report.
 
 5. **A grace of a few ticks on a cooldown** (`rules.pressGrace`, 0.07 s). A press that meets a cooldown with no more
@@ -31,7 +31,13 @@ answers a refused press at once: a sound, and the button's icon over the champio
    predicted wind-up vanished. More cooldown than the grace left: refused at once, as decision 1 says. Other refusals
    (a short bar, a stun, an empty drum) have no grace.
 
+   Since [ADR 0037](0037-battlerite-cast-rhythm.md): 0.1 s, Battlerite's `QueueMinCooldown`.
+
+6. **A press is for the ability its button had when it was made** (ADR 0037). A press kept during the champion's own
+   action is dropped if, by the time it can fire, the button plays something else (a full mouth's Spit Out in place of
+   the basic attack).
+
 ## Consequences
 
-- A press made more than 70 ms before a cooldown ends is lost and must be made again; the icon and its time say when.
+- A press made more than 0.1 s before a cooldown ends is lost and must be made again; the icon and its time say when.
 - Tests that pressed a button before it was ready now wait for it.
