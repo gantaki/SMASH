@@ -101,7 +101,6 @@ export class Meteor {
         this.kit.puff(p.x + BACK.x * 3, p.y + BACK.y * 3, p.z + BACK.z * 3, { v: BACK.clone().multiplyScalar(2), life: 0.9, s0: 0.8, s1: 2, tint: 0x5a4840, opacity: 0.3, map: smokeTexture() });
       }
     }
-    this.kit.glow(p.x, Math.max(1.5, p.y), p.z, 0xff8a3a, 30 + 220 * k * k);
   }
 
   private makeFall(x: number, z: number, radius: number, col: [RGB, RGB], t: number, delay: number): Fall {
@@ -150,7 +149,6 @@ export class Meteor {
   impact(id: number, x: number, z: number, r: number, col: [RGB, RGB]): void {
     const kit = this.kit;
     this.end(id);
-    kit.flash(x, 2.5, z, 0xff8a3a, 420, 0.5);
     flareAt(kit, tex().glow, x, 0.8, z, 6, 0.18, HOT);
 
     // The fireball: its flames stream upward, it grows fast, rises a little and burns away, cooling as it goes.

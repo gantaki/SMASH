@@ -35,7 +35,6 @@ function bullet({ from, dir, dist, speed, len, width, gain = 1.3, pal, head = 0.
     const hp = from.clone().addScaledVector(d0, h);
     K.aim(b, hp, d0, Math.max(0.02, L));
     s.position.copy(hp); s.visible = front < dist;
-    if (front < dist) K.glow(hp.x, hp.y, hp.z, glow, (pal ?? K.pal).main);
     if (!done && front >= dist) { done = true; onEnd?.(hp); }
   });
   return b;
@@ -150,7 +149,7 @@ const casings = (p, side, n) => { for (let i = 0; i < n; i++) brassBit(CASE_GEO,
 const stunMotes = (f) => { const a = K.time * 7; for (const q of [a, a + TAU / 3, a + 2 * TAU / 3]) K.P.emit(f.x + Math.cos(q) * 0.4, 2.15, f.z + Math.sin(q) * 0.4, { spd: 0, col: POW, col2: K.P0, life: 0.12, size: 0.2 }); };
 // A wall to slam into (stone: it does not break).
 const wallMesh = (w, x, z, rotY = 0) => { const m = new THREE.Mesh(K.blockGeo(w, 1.8, 0.7, 3), K.stdMat("#8f877a")); m.position.set(x, 0.9, z); m.rotation.y = rotY; return m; };
-const slam = (p, along) => { K.flash(p.x, 1.2, p.z, 25, 0.35, POWDER); K.flare(p.x, 1.1, p.z, 2.6, 0.18, POWDER); K.debris(p.x + along.x * 0.3, p.z + along.z * 0.3, 6, { mat: K.stdMat("#8f877a"), size: [0.07, 0.15], up: [3, 6], trail: false }); K.dustRing(p.x, p.z, 0.5, 6, { op: 0.28, speed: 2 }); };
+const slam = (p, along) => { K.flare(p.x, 1.1, p.z, 2.6, 0.18, POWDER); K.debris(p.x + along.x * 0.3, p.z + along.z * 0.3, 6, { mat: K.stdMat("#8f877a"), size: [0.07, 0.15], up: [3, 6], trail: false }); K.dustRing(p.x, p.z, 0.5, 6, { op: 0.28, speed: 2 }); };
 
 K.kit("tally", {
   name: "Tally", body: "#5d7f6c",
@@ -170,7 +169,7 @@ K.kit("tally", {
       frame(t, dt, ev) {
         const ex = this.n % 2 === 1, h = K.hero, DMG = [3, 4, 5, 6, 8, 10];
         h.position.set(2.6, 0, 3.6); const aimD = V(-6, 0, -5.4).normalize();
-        if (!this.pushed) K.foe.position.copy(h.position).addScaledVector(aimD, ex ? 4 : 8); 
+        if (!this.pushed) K.foe.position.copy(h.position).addScaledVector(aimD, ex ? 4 : 8);
         K.face(h, h.position.clone().add(aimD));
         const fwd = fwdOf(h), side = V(Math.cos(h.rotation.y), 0, -Math.sin(h.rotation.y));
         const m = muz(0.9);
@@ -183,7 +182,7 @@ K.kit("tally", {
             const tgt = V(foe.x - aimD.x * 0.35 + aimD.z * lat, 1.15, foe.z - aimD.z * 0.35 - aimD.x * lat), dir = tgt.clone().sub(m), dist = dir.length();
             spineFlash(m, 0.5 + 0.8 * k);
             bullet({ from: m, dir, dist, speed: 30, len: 1.1, width: 0.07 + 0.12 * k, gain: 0.9 + 0.7 * k, head: 0.2 + 0.25 * k, glow: 2 + 3 * k,
-              onEnd: (p) => { K.flare(p.x, p.y, p.z, 0.6 + 1.2 * k, 0.1, POWDER); sparks(p, Math.round(4 + 10 * k), -fwd.x, -fwd.z, 4 + 4 * k, 0.8); K.hop(0.03 + 0.1 * k); if (i === 5) { K.flash(p.x, 1.2, p.z, 40, 0.2); K.wave(foe.x, foe.z, 0.3, 1.0, 0.25, 0.15, 0.6); } } });
+              onEnd: (p) => { K.flare(p.x, p.y, p.z, 0.6 + 1.2 * k, 0.1, POWDER); sparks(p, Math.round(4 + 10 * k), -fwd.x, -fwd.z, 4 + 4 * k, 0.8); K.hop(0.03 + 0.1 * k); if (i === 5) { K.wave(foe.x, foe.z, 0.3, 1.0, 0.25, 0.15, 0.6); } } });
             smokeTrail(m.clone().addScaledVector(fwd, 0.4), tgt, { op: 0.06 + 0.2 * k, w0: 0.08, w1: 0.35 + 0.35 * k, life: 1.1 });
             puff(m, fwd, 0.12 + 0.2 * k, 1.2, 0.25, 0.9 + 0.6 * k);
             this.hv = Math.min(1, this.hv + 0.12 + 0.18 * k);
@@ -191,9 +190,9 @@ K.kit("tally", {
           rs = t0 + 5 * 0.18 + 0.06;
         } else {
           const cast = 0.2, fire = cast + 0.25;
-          if (t >= cast && t < fire) { const q = (t - cast) / 0.25, hp = muz(0.6); K.glow(hp.x, hp.y, hp.z, 10 * q, POWDER); if (dt > 0) K.P.emit(hp.x, hp.y, hp.z, { spd: 0.5, col: POW, col2: K.P0, life: 0.15, size: 0.12 + 0.18 * q, jit: 0.25 }); }
+          if (t >= cast && t < fire) { const q = (t - cast) / 0.25, hp = muz(0.6); if (dt > 0) K.P.emit(hp.x, hp.y, hp.z, { spd: 0.5, col: POW, col2: K.P0, life: 0.15, size: 0.12 + 0.18 * q, jit: 0.25 }); }
           if (ev(fire)) {
-            spineFlash(m, 2.2, 0.1); K.flash(m.x, 1.3, m.z, 25, 0.2);
+            spineFlash(m, 2.2, 0.1);
             K.gust(h.position.x, h.position.z, h.rotation.y, { r: 3, arc: 0.3, dur: 0.22, len: 0.35, a: 0.6, under: 0.4 });
             const foe = K.foe.position; let hit = false;
             for (let i = 0; i < 6; i++) {
@@ -201,7 +200,7 @@ K.kit("tally", {
               const toFoe = V(foe.x - m.x, 0, foe.z - m.z), along = toFoe.dot(d), off = Math.abs(toFoe.x * d.z - toFoe.z * d.x);
               const hits = along > 0 && off < 0.6;
               bullet({ from: m, dir: d, dist: hits ? along - 0.35 : 9, speed: 30, len: 1.1, width: 0.11, gain: 1.4, head: 0.35, glow: 4,
-                onEnd: (p) => { if (!hits) return; if (!hit) { hit = true; K.flare(p.x, p.y, p.z, 2.4, 0.14, POWDER); sparks(p, 22, fwd.x, fwd.z, 8, 0.9); const dd = Math.hypot(foe.x - h.position.x, foe.z - h.position.z), kb = 4.5 - (3 * clamp01((dd - 2) / 7)); K.pushDir(fwd, kb, 0.25); this.pushed = true; K.hop(0.2); K.flash(p.x, 1.2, p.z, 60, 0.25); } } });
+                onEnd: (p) => { if (!hits) return; if (!hit) { hit = true; K.flare(p.x, p.y, p.z, 2.4, 0.14, POWDER); sparks(p, 22, fwd.x, fwd.z, 8, 0.9); const dd = Math.hypot(foe.x - h.position.x, foe.z - h.position.z), kb = 4.5 - (3 * clamp01((dd - 2) / 7)); K.pushDir(fwd, kb, 0.25); this.pushed = true; K.hop(0.2); } } });
               if (i % 2 === 0) smokeTrail(m.clone().addScaledVector(d, 0.2), m.clone().addScaledVector(d, hits ? along : 9), { op: 0.18, w0: 0.1, w1: 0.6, life: 1.2 });
             }
             for (let i = 0; i < 4; i++) puff(m, fwd, 0.3, 1.5, 0.4, 1.8);
@@ -211,7 +210,7 @@ K.kit("tally", {
         }
         // The barrel's heat between shots: patina, growing with each round, cooling after.
         this.heat.visible = this.hv > 0.02;
-        if (this.heat.visible) { const hp = muz(0.62); this.heat.position.copy(hp); this.heat.scale.setScalar(0.18 + 0.3 * this.hv); this.heat.material.opacity = 0.75 * this.hv; K.glow(hp.x, hp.y, hp.z, 3 * this.hv); }
+        if (this.heat.visible) { const hp = muz(0.62); this.heat.position.copy(hp); this.heat.scale.setScalar(0.18 + 0.3 * this.hv); this.heat.material.opacity = 0.75 * this.hv; }
         // Reload: the casings drop, the drum counts back to six, a chamber a click.
         if (ev(rs)) casings(K.hand(h, 1.0), side, 6);
         const r = t - rs, dm = this.drum, u = dm.material.uniforms;
@@ -246,8 +245,8 @@ K.kit("tally", {
         const m = muz(1.1), dir = V(1, 0, 0), cast = 0.2, fire = cast + 0.8, sp = 30, R = 17;
         const crateX = -2.5;
         // Wind-up: stand-in for the Spine rifle glint (it stays).
-        if (t >= cast && t < fire) { const q = (t - cast) / 0.8; K.glow(m.x, m.y, m.z, 4 + 6 * q); if (dt > 0 && Math.random() < 0.5) K.P.emit(m.x, m.y, m.z, { spd: 0.2, col: POW, col2: K.P0, life: 0.12, size: 0.15 + 0.2 * q }); }
-        if (ev(fire)) { spineFlash(m, 2.6, 0.1); K.flash(m.x, 1.3, m.z, 35, 0.2); for (let i = 0; i < 3; i++) puff(m, dir, 0.35, 1.6, 0.4, 1.8); smokeTrail(m.clone().addScaledVector(dir, 0.3), m.clone().addScaledVector(dir, R), { op: 0.5, w0: 0.14, w1: 0.9, rise: 0.6, life: 1.4, speed: sp }); }
+        if (t >= cast && t < fire) { const q = (t - cast) / 0.8; if (dt > 0 && Math.random() < 0.5) K.P.emit(m.x, m.y, m.z, { spd: 0.2, col: POW, col2: K.P0, life: 0.12, size: 0.15 + 0.2 * q }); }
+        if (ev(fire)) { spineFlash(m, 2.6, 0.1); for (let i = 0; i < 3; i++) puff(m, dir, 0.35, 1.6, 0.4, 1.8); smokeTrail(m.clone().addScaledVector(dir, 0.3), m.clone().addScaledVector(dir, R), { op: 0.5, w0: 0.14, w1: 0.9, rise: 0.6, life: 1.4, speed: sp }); }
         const s = t - fire, front = s * sp, hd = Math.min(front, R), tail = Math.max(0, front - 2.6);
         this.bul.visible = s >= 0 && hd - tail > 0.02; this.head.visible = s >= 0 && front < R;
         this.burn.visible = s >= 0 && s < R / sp + 0.4;
@@ -256,10 +255,9 @@ K.kit("tally", {
           // Through the crate, then the foe: weaker each time.
           const cD = crateX - m.x - 0.5, fD = K.foe.position.x - m.x - 0.4;
           if (ev(fire + cD / sp)) { const p = m.clone().addScaledVector(dir, cD); K.flare(p.x, p.y, p.z, 1.4, 0.1, POWDER); K.debris(p.x + 0.5, p.z, 9, { mat: K.stdMat("#a98352"), size: [0.04, 0.09], speed: [3, 7], up: [2, 5], trail: false, life: [0.6, 0.9] }); this.k = 0.75; this.cr = 0; }
-          if (ev(fire + fD / sp)) { const p = m.clone().addScaledVector(dir, fD); K.flare(p.x, p.y, p.z, 2, 0.12, POWDER); sparks(p.clone().add(V(0.8, 0, 0)), 18, 1, 0, 9, 0.35); K.hop(0.2); K.flash(p.x, 1.2, p.z, 25, 0.2); this.k = 0.5; }
+          if (ev(fire + fD / sp)) { const p = m.clone().addScaledVector(dir, fD); K.flare(p.x, p.y, p.z, 2, 0.12, POWDER); sparks(p.clone().add(V(0.8, 0, 0)), 18, 1, 0, 9, 0.35); K.hop(0.2); this.k = 0.5; }
           const u = this.bul.material.uniforms; u.uW.value = 0.2 * this.k; u.uGain.value = 1.5 * (0.5 + 0.5 * this.k);
           K.aim(this.bul, hp, dir, Math.max(0.02, hd - tail)); this.head.position.copy(hp); this.head.scale.setScalar(0.45 * (0.6 + 0.4 * this.k));
-          if (front < R) K.glow(hp.x, hp.y, hp.z, 3);
           K.aim(this.burn, hp, dir, Math.max(0.02, hd)); this.burn.material.uniforms.uFade.value = front < R ? 0.55 : 0.55 * Math.max(0, 1 - (s - R / sp) / 0.4);
         }
         if (this.cr !== undefined && this.cr < 0.25) { this.cr += dt; this.crate.position.x += dt * 4 * (1 - this.cr / 0.25); this.crate.rotation.y += dt * 1.5; }
@@ -285,10 +283,10 @@ K.kit("tally", {
         if (t < fire) h.position.copy(A); K.face(h, V(10, 0, 0.8)); h.rotation.y = Math.PI / 2;
         if (t < fire + 0.01) K.foe.position.set(1.6, 0, 0.8);
         const fwd = V(1, 0, 0), m = muz(0.9);
-        if (t >= cast && t < fire) { const q = (t - cast) / 0.2; K.glow(m.x, m.y, m.z, 12 * q, POWDER); if (dt > 0) K.P.emit(m.x, m.y, m.z, { spd: 0.4, col: POW, col2: K.P0, life: 0.15, size: 0.15 + 0.2 * q, jit: 0.3 }); }
+        if (t >= cast && t < fire) { const q = (t - cast) / 0.2; if (dt > 0) K.P.emit(m.x, m.y, m.z, { spd: 0.4, col: POW, col2: K.P0, life: 0.15, size: 0.15 + 0.2 * q, jit: 0.3 }); }
         if (ev(fire)) {
           // Stand-in for the Spine blast.
-          spineFlash(m, 2.6, 0.12); K.flash(m.x, 1.3, m.z, 45, 0.25);
+          spineFlash(m, 2.6, 0.12);
           K.gust(A.x, A.z, Math.PI / 2, { r: 3.5, arc: 0.62, dur: 0.25, len: 0.3, a: 1.0, under: 0.4 });
           // Powder smoke left hanging in the cone, drifting on.
           for (let i = 0; i < 7; i++) { const a = rand(-0.5, 0.5), r = rand(0.8, 3); K.smoke(A.x + Math.cos(a) * r, rand(0.7, 1.3), A.z + Math.sin(a) * r, V(Math.cos(a) * rand(0.8, 1.8), rand(0.2, 0.5), Math.sin(a) * rand(0.8, 1.8)), rand(1.4, 1.9), 0.6, 2.0, 0.3, SMOKE, rand(0, 0.08)); }
@@ -340,7 +338,7 @@ K.kit("tally", {
         h.rotation.y = ang + Math.PI / 2;
         const u = this.coil.material.uniforms;
         if (ev(cast)) {
-          K.wave(h.position.x, h.position.z, 0.4, 2.0, 0.35, 0.22, 0.8); K.flare(h.position.x, 1.1, h.position.z, 2, 0.15, POWDER); K.flash(h.position.x, 1.2, h.position.z, 50, 0.3);
+          K.wave(h.position.x, h.position.z, 0.4, 2.0, 0.35, 0.22, 0.8); K.flare(h.position.x, 1.1, h.position.z, 2, 0.15, POWDER);
           const hand = K.hand(h, 1.1);
           for (let i = 0; i < 6; i++) K.P.emit(hand.x, hand.y, hand.z, { spd: 3, vy: 0.5, col: POW, col2: BR, life: 0.2, size: 0.18, pull: 40, px: h.position.x, pz: h.position.z });
         }
@@ -352,7 +350,6 @@ K.kit("tally", {
           u.uK.value = s < 0.4 ? Math.min(1, (s - 0.05) / 0.12) : (sub < 0.2 ? from + (goal - from) * easeOut3(sub / 0.2) : goal);
           u.uA.value = s < dur ? 1 : Math.max(0, 1 - (s - dur) / 0.2);
           const tipT = Math.min(0.999, u.uK.value), tip = this.curve.getPoint(tipT).applyMatrix4(this.coil.matrixWorld);
-          if (s < dur) K.glow(tip.x, tip.y, tip.z, 8, BRASS);
           for (let i = 1; i <= 6; i++) if (ev(cast + i * 0.4)) {
             K.flare(tip.x, tip.y, tip.z, 0.9, 0.1, POWDER);
             K.P.emit(tip.x, tip.y, tip.z, { n: 6, spd: 3, vy: 1.5, col: POW, col2: BR, life: 0.3, size: 0.16, grav: 6, drag: 2 });
@@ -380,7 +377,7 @@ K.kit("tally", {
         h.position.set(2.6, 0, 3.6); K.foe.position.set(-1.9, 0, -0.5); K.face(h, K.foe.position);
         const m = muz(0.8), foe = K.foe.position, back = K.dirTo(foe, h.position), tgt = V(foe.x + back.x * 0.4, 1.15, foe.z + back.z * 0.4), D = m.distanceTo(tgt), dir = tgt.clone().sub(m).normalize();
         const hitT = fire + D / sp, root = 1.0, d = this.dome, du = d.material.uniforms, fl = this.floor, fu = fl.material.uniforms;
-        if (t >= cast && t < fire) { K.glow(m.x, m.y, m.z, 6, BRASS); if (dt > 0) K.P.emit(m.x, m.y, m.z, { spd: 0.3, col: POW, col2: BR, life: 0.12, size: 0.16 }); }
+        if (t >= cast && t < fire) { if (dt > 0) K.P.emit(m.x, m.y, m.z, { spd: 0.3, col: POW, col2: BR, life: 0.12, size: 0.16 }); }
         if (ev(fire)) K.flare(m.x, m.y, m.z, 0.9, 0.08, POWDER);
         const s = t - fire, fly = s >= 0 && t < hitT;
         this.trail.visible = fly;
@@ -388,7 +385,7 @@ K.kit("tally", {
           const p = m.clone().addScaledVector(dir, s * sp);
           d.visible = true; d.position.copy(p); d.scale.setScalar(0.22); d.rotation.set(-Math.PI / 2, 0, 0); d.rotateY(s * 30); du.uA.value = 1.3;
           d.position.addScaledVector(dir, -0.2);
-          K.aim(this.trail, p.clone().addScaledVector(dir, -0.3), dir, Math.min(0.9, s * sp)); K.glow(p.x, p.y, p.z, 4, BRASS);
+          K.aim(this.trail, p.clone().addScaledVector(dir, -0.3), dir, Math.min(0.9, s * sp));
         }
         if (ev(hitT)) { K.flare(tgt.x, tgt.y, tgt.z, 1.2, 0.1, POWDER); K.wave(foe.x, foe.z, 0.3, 1.4, 0.25, 0.15, 0.7); K.hop(0.08); K.P.emit(tgt.x, tgt.y, tgt.z, { n: 10, spd: 3, col: POW, col2: BR, life: 0.25, size: 0.18 }); }
         const r = t - hitT;
@@ -401,7 +398,6 @@ K.kit("tally", {
           fl.visible = true; fl.position.set(foe.x, 0.04, foe.z); fu.uOpen.value = open; fu.uA.value = 0.7 * (1 - slack);
           // Rooted: a tug in the net.
           K.foe.rotation.y = r < root ? Math.sin(r * 22) * 0.12 : 0;
-          if (r < root && dt > 0) K.glow(foe.x, 1.0, foe.z, 4, BRASS);
           if (r > root && dt > 0 && Math.random() < 0.6) { const a = rand(0, TAU); K.P.emit(foe.x + Math.cos(a) * 1.05, 0.1, foe.z + Math.sin(a) * 1.05, { spd: 0.3, vy: 0.4, col: BR, col2: K.P1, life: 0.3, size: 0.14 }); }
         } else if (!fly) { d.visible = false; fl.visible = false; }
       },
@@ -457,7 +453,6 @@ K.kit("tally", {
         this.lamp.visible = this.fuse.visible; this.lamp.position.set(p.x, 0.85, p.z);
         this.lamp.scale.setScalar(t < arm ? 0.15 : 0.22 + 0.25 * clamp01(s / 3)); this.lamp.material.color.set(t < arm ? DEEP : PATINA); this.lamp.material.opacity = t < arm ? 0.6 : 0.9;
         if (awake) {
-          K.glow(p.x, 0.9, p.z, 5);
           this.tickT -= dt;
           if (this.tickT <= 0) { this.tickT = 0.38 - 0.25 * clamp01(s / 3); K.wave(p.x, p.z, 0.35, 1.0, 0.2, 0.08, 0.6); }
         }
@@ -467,7 +462,7 @@ K.kit("tally", {
         if (this.blowAt !== undefined && !this.blown && t >= this.blowAt) {
           this.blown = true; this.blowAt = undefined; this.trail.visible = false; this.fuse.visible = false; this.lamp.visible = false;
           const b = p.clone();
-          K.flare(b.x, 0.6, b.z, 3.2, 0.18, POWDER); K.wave(b.x, b.z, 0.4, 2.2, 0.35, 0.28, 0.55); K.flash(b.x, 1.2, b.z, 45, 0.4, POWDER);
+          K.flare(b.x, 0.6, b.z, 3.2, 0.18, POWDER); K.wave(b.x, b.z, 0.4, 2.2, 0.35, 0.28, 0.55);
           K.stain(b.x, b.z, 1.4, 1.8, 0.4);
           for (let i = 0; i < 10; i++) { const a = rand(0, TAU), sp = rand(1.5, 4); brassBit(COG_GEO, V(b.x, 0.5, b.z), V(Math.cos(a) * sp, rand(5, 8), Math.sin(a) * sp), { size: rand(0.1, 0.17), life: rand(1.0, 1.3), hot: 0.9, spinK: 12 }); }
           for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; K.smoke(b.x + Math.cos(a) * 0.8, 0.5, b.z + Math.sin(a) * 0.8, V(Math.cos(a) * 1.6, 0.6, Math.sin(a) * 1.6), rand(1.3, 1.7), 0.8, 2.2, 0.35, DARK, rand(0, 0.06)); }
@@ -493,7 +488,7 @@ K.kit("tally", {
         if (!this.thrown) K.foe.position.set(Math.sin(t * 2.2) * 1.8, 0, -4.6);
         if (t < kbAt + 0.05) K.face(h, K.foe.position);
         const fwd = fwdOf(h), side = V(Math.cos(h.rotation.y), 0, -Math.sin(h.rotation.y)), m = muz(1.1);
-        if (t >= cast && t < f0) { const q = (t - cast) / 0.4; K.glow(m.x, m.y, m.z, 4 + 8 * q, BRASS); if (dt > 0 && Math.random() < 0.6) K.P.emit(m.x, m.y, m.z, { spd: 0.3, col: POW, col2: BR, life: 0.12, size: 0.15 + 0.2 * q }); }
+        if (t >= cast && t < f0) { const q = (t - cast) / 0.4; if (dt > 0 && Math.random() < 0.6) K.P.emit(m.x, m.y, m.z, { spd: 0.3, col: POW, col2: BR, life: 0.12, size: 0.15 + 0.2 * q }); }
         const dm = this.drum, du = dm.material.uniforms; dm.position.set(h.position.x, 0.05, h.position.z);
         dm.visible = t >= cast && t < kbAt + 0.6;
         if (dm.visible) {
@@ -504,10 +499,10 @@ K.kit("tally", {
         }
         for (let i = 0; i < 4; i++) if (ev(f0 + i * iv)) {
           const last = i === 3, foe = K.foe.position, tgt = V(foe.x, 1.15, foe.z + 0.35), dir = tgt.clone().sub(m), dist = dir.length();
-          spineFlash(m, last ? 2.6 : 2, 0.1); K.flash(m.x, 1.3, m.z, 35, 0.18, BRASS);
+          spineFlash(m, last ? 2.6 : 2, 0.1);
           bullet({ from: m, dir, dist, speed: 26, len: 1.8, width: last ? 0.34 : 0.27, gain: 1.4, head: 0.45, pal: BRASS_PAL, glow: 4,
             onEnd: (p) => { K.flare(p.x, p.y, p.z, last ? 3 : 1.8, 0.14, POWDER); sparks(p, last ? 26 : 12, -fwd.x, -fwd.z, 7, 0.9, BR); K.hop(last ? 0.25 : 0.1);
-              if (last) { this.thrown = true; const d = dir.clone().setY(0).normalize(); K.pushDir(d, 4, 0.25); K.flash(p.x, 1.2, p.z, 45, 0.3, BRASS); this.slamAt = t + 0.2; this.slamDir = d; } } });
+              if (last) { this.thrown = true; const d = dir.clone().setY(0).normalize(); K.pushDir(d, 4, 0.25); this.slamAt = t + 0.2; this.slamDir = d; } } });
           smokeTrail(m.clone().addScaledVector(dir.clone().normalize(), 0.3), tgt, { op: 0.22, w0: 0.1, w1: 0.6, life: 1.4, speed: 26 });
           for (let j = 0; j < 2; j++) puff(m, fwd, 0.28, 1.8, 0.4, 1.6);
           casings(K.hand(h, 1.1), side, 1);

@@ -7,7 +7,7 @@
 import type { CompanionUnit } from "@smash/sim";
 import { dust } from "../earth.ts";
 import type { FxCtx } from "../kits.ts";
-import { arcMesh, disposeMesh, flare, flash, motes, ringWave, setU, splinters, star, type Q } from "./parts.ts";
+import { arcMesh, disposeMesh, flare, motes, ringWave, setU, splinters, star, type Q } from "./parts.ts";
 import type { FloorMesh } from "../earth.ts";
 import * as THREE from "three";
 
@@ -37,7 +37,6 @@ export class Hoglet {
   curl(x: number, z: number): void {
     const { kit, pal } = this.q;
     flare(kit, pal, x, 0.6, z, 1.6, 0.14);
-    flash(kit, pal, x, 0.8, z, 40, 0.2);
     ringWave(kit, pal, x, z, 1.6, 0.7, 0.25, 0.14, 0.7);
     motes(kit, pal, x, 0.6, z, 8, 2.5);
   }
@@ -48,7 +47,6 @@ export class Hoglet {
     const mx = (x + fx) / 2;
     const mz = (z + fz) / 2;
     const d = Math.hypot(fx - x, fz - z) || 1;
-    flash(kit, pal, mx, 1.2, mz, 45, 0.3);
     flare(kit, pal, mx, 0.8, mz, 2.0, 0.16);
     splinters(kit, pal, mx, 0.8, mz, 18, (fx - x) / d, (fz - z) / d, 6, 1.4);
     motes(kit, pal, mx, 0.8, mz, 10, 3);
@@ -61,7 +59,6 @@ export class Hoglet {
   echo(x: number, z: number, angle: number, n: number, range: number, speed: number): void {
     const { kit, pal } = this.q;
     flare(kit, pal, x, 0.6, z, 1.8, 0.16);
-    flash(kit, pal, x, 0.8, z, 50, 0.25);
     star(kit, pal, x, z, angle, range, n, range / speed, ECHO_A);
   }
 

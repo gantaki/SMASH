@@ -20,9 +20,8 @@ const DARK = 0.45;
 /** Where the blade bites, as a share of the reach, and the empowered crack's radius (m) and life (s). */
 const TIP = 0.82;
 const CRACK = { r: 1.0, dur: 0.9 };
-/** Drops of gold a second while empowered; the hand's glow. */
+/** Drops of gold a second while empowered. */
 const DRIP_RATE = 30;
-const HAND_GLOW = 12;
 
 export class Cleave {
   constructor(private readonly kit: Kit) {}
@@ -44,7 +43,6 @@ export class Cleave {
     kit.particles.emit(tx, 1.1, tz, { n: o.sparks, spd: o.speed, dx, dz, cone: 0.6, up: 0.4, vy: 1.5, col: steel(col), col2: col[1], life: 0.35, size: 0.22, drag: 3, grav: 6 });
     if (empowered) {
       split(kit, tx, tz, CRACK.r, pal, { dur: CRACK.dur, open: 0.06, cool: 0.4, darkPass: 0.55 });
-      kit.flash(tx, 1.2, tz, hex, 20, 0.25);
     }
   }
 
@@ -52,7 +50,6 @@ export class Cleave {
   empowered(x: number, z: number, face: number, col: [RGB, RGB], hex: THREE.ColorRepresentation, dt: number): void {
     const h = hand(x, z, face, 1);
     if (dt > 0 && Math.random() < dt * DRIP_RATE) this.kit.particles.emit(h.x, h.y + 0.3, h.z, { spd: 0.3, vy: -0.6, col: steel(col), col2: col[0], life: 0.35, size: 0.2, grav: 3, jit: 0.15 });
-    this.kit.glow(h.x, h.y, h.z, hex, HAND_GLOW);
   }
 }
 

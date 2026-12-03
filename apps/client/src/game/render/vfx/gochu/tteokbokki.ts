@@ -57,7 +57,6 @@ export class Tteokbokki {
     const at = hand(x, z, Math.atan2(dx, dz));
     h.cake.position.copy(at);
     h.cake.rotation.set(0, Math.atan2(dx, dz), k * 1.3);
-    this.kit.glow(at.x, at.y, at.z, p.mid, 6 * k);
     for (let i = per(dt, 0.25); i-- > 0; ) steam(this.kit, at.x, at.y + 0.2, at.z, 0.2, 0.7, { life: 0.7, op: 0.3 });
   }
 
@@ -84,7 +83,6 @@ export class Tteokbokki {
     f.cake.rotation.set(-f.dist * TUMBLE, Math.atan2(dx, dz), 0.3, "YXZ");
     aimRibbon(f.trail, f.cake.position, new THREE.Vector3(dx, 0, dz), Math.min(f.dist, TRAIL.len), f.dist, time);
     f.trail.material.uniforms.uFade!.value = 1;
-    kit.glow(x, y, z, p.mid, 8);
     for (let i = per(dt, 0.5); i-- > 0; ) steam(kit, x - dx * 0.2, y + 0.1, z - dz * 0.2, 0.2, 0.8, { life: 0.6, op: 0.32, v: new THREE.Vector3(-dx * 0.6 + rand(-0.2, 0.2), 0.9, -dz * 0.6 + rand(-0.2, 0.2)) });
     for (let i = per(dt, 0.6); i-- > 0; ) kit.particles.emit(x, y, z, { spd: 0.6, vy: -0.5, col: rgbOf(p.core), col2: rgbOf(p.edge), life: 0.35, size: 0.16, grav: 6, jit: 0.2 });
   }
@@ -100,7 +98,6 @@ export class Tteokbokki {
     const kit = this.kit;
     const y = 1.15;
     flare(kit, x, y, z, hit ? 2.4 : 1.4, 0.16, p.core);
-    if (hit) kit.flash(x, 1.1, z, p.mid, 35, 0.3);
     kit.particles.emit(x, y, z, { n: hit ? 18 : 10, spd: 5, up: 0.8, vy: 2, col: rgbOf(p.core), col2: rgbOf(p.edge), life: 0.5, size: 0.24, grav: 9, dx: -dx, dz: -dz, cone: 1.2 });
     kit.particles.emit(x, y, z, { n: hit ? 10 : 6, spd: 4, up: 0.6, vy: 1.5, col: rgbOf(p.yel), col2: rgbOf(p.edge), life: 0.55, size: 0.16, grav: 9 });
     const r = SPLAT.r * (hit ? 1 : 0.7);

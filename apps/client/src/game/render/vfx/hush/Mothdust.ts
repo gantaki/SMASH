@@ -16,8 +16,6 @@ const HEAD = { glow: 0.95, core: 0.36, width: 0.28, length: 1.8, hot: 1.2 };
 const SWARM = 0.8;
 /** Scale dust left behind a flying dust (a second), an ash puff every this many seconds (the Swarm's five: twice that). */
 const TRAIL = { motes: 70, puff: 0.045 };
-/** The lamp on a flying dust, a hit's flash. */
-const LAMP = { fly: 6, hit: 12 };
 
 interface Flight {
   glow: THREE.Sprite;
@@ -43,7 +41,6 @@ export class Mothdust {
 
   /** Winding up at (x, z) aiming (dx, dz), `k` of the wind-up filled: dust drawn into the hand. */
   windUp(hx: number, hy: number, hz: number, k: number, p: Pal, dt: number): void {
-    this.kit.glow(hx, hy, hz, p.hex, 2 + 4 * k);
     for (let i = count(60, dt); i > 0; i--) gather(this.kit, p, hx, hy, hz, 0.5, 0.9, 0.25);
   }
 
@@ -74,7 +71,6 @@ export class Mothdust {
     f.glow.position.set(x, SHOT_Y, z);
     f.core?.position.set(x, SHOT_Y, z);
     aimStrip(f.beam, x, SHOT_Y, z, dx, dz, Math.min(f.dist, HEAD.length * s), f.dist, time);
-    this.kit.glow(x, SHOT_Y, z, p.hex, LAMP.fly * s);
     if (dt <= 0) return;
     for (let i = count(TRAIL.motes * s, dt); i > 0; i--) motes(this.kit, p, x, SHOT_Y, z, { spd: 0.35, vy: rand(-0.15, 0.2), life: 0.9, size: 0.19 * s, jit: 0.2 });
     f.puff += dt;
@@ -113,7 +109,6 @@ export class Mothdust {
     this.pools.glow.flare(x, SHOT_Y, z, 1.5 * s, 0.16, p.hot);
     this.kit.particles.emit(x, SHOT_Y, z, { n: Math.round(10 * s), spd: 3, dx, dz, cone: 0.9, col: p.pale, col2: p.olive, life: 0.4, size: 0.18, drag: 3 });
     this.pools.ash.puff(x, SHOT_Y, z, dx * 0.6, 0.3, dz * 0.6, 0.5, 0.35 * s, 0.9 * s, 0.25, d.dust);
-    this.kit.flash(x, SHOT_Y, z, p.hex, LAMP.hit * s, 0.16);
   }
 
   /** A dust that met nothing (its range ran out) or a wall: it scatters and settles. */

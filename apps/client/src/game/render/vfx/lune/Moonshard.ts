@@ -7,7 +7,7 @@ import type { Ability, AbilitySlot } from "@smash/content";
 import { statusStrength, statusTime, type Projectile, type SimEvent } from "@smash/sim";
 import { TAU, rand } from "../../gfx.ts";
 import type { FxCtx } from "../kits.ts";
-import { LAMP, LUNE, MoonGlow, SILVER, WHITE, P0, aim, beam, dust, flare, gather, spray, type Strip } from "./parts.ts";
+import { LUNE, MoonGlow, SILVER, WHITE, P0, aim, beam, dust, flare, gather, spray, type Strip } from "./parts.ts";
 import { aimDir, codeOf, count, hand, kitHas, unitOf, type Kit, type Part } from "./own.ts";
 
 const CODE = "lune_moonshard";
@@ -49,7 +49,6 @@ export class Moonshard implements Part {
       const { dx, dz } = aimDir(u.x, u.z, e.aimX, e.aimZ);
       const h = hand(p.x, p.z, dx, dz);
       flare(kit, h.x, h.y, h.z, 0.7, 0.1);
-      kit.flash(h.x, h.y, h.z, LAMP, 4, 0.12);
     } else if (e.t === "projectileEnd" && codeOf(e.abilityId) === CODE) {
       const s = this.shots.get(e.id);
       const dx = s?.dx ?? 0;

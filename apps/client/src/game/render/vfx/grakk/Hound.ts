@@ -80,7 +80,6 @@ export class Hound {
   pin(x: number, z: number, col: [RGB, RGB], hex: THREE.ColorRepresentation): void {
     const kit = this.kit;
     flareAt(kit, tex().glow, x, 0.9, z, 2.4, 0.15, dim(hex));
-    kit.flash(x, 1, z, hex, 20, 0.3);
     earthRing(kit, x, z, 0.3, 1.4, 0.3, this.pal(col, hex), 0.22, 0.7, 0.45);
     kit.particles.emit(x, 0.8, z, { n: 16, spd: 5, col: steel(col), col2: col[1], life: 0.3, size: 0.24, drag: 3 });
   }

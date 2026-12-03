@@ -9,7 +9,8 @@ What it already has, so a new page only writes the effects:
   arena's lights and tone mapping, a sandstone floor, capsules with team rings for the champions.
 - **The parts of `apps/client/src/game/render/vfx/light.ts`, in plain JS**: `fireBall` (ray-marched ball with a tail),
   `ringWall` (ring of low flames), `ribbon`, `wave` (ring on the floor), `scorch` (cracks and char), soft `smoke`,
-  `flare`, a lava rock, the game's particle cloud (`Particles`), one lamp (`glow`, `flash`), `fade` for one-shots.
+  `flare`, a lava rock, the game's particle cloud (`Particles`), `fade` for one-shots. No lamp: a point light on the
+  floor is a hard white disc (VFX_GUIDE §0).
   The shaders are the same; keep them in step with `light.ts` when either changes.
 - **A take per button** (`SK`: `name`, `key`, `loop` in seconds, `now` / `neu` / `time` for the card, `init()`,
   `frame(t, dt, ev)` where `ev(t0)` is true once when the loop passes `t0`), tabs, camera, ¼× speed, a phase bar.

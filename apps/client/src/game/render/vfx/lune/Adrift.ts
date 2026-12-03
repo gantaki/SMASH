@@ -8,7 +8,7 @@ import type { Ability, AbilitySlot } from "@smash/content";
 import { hasStatus, statusTime, type Projectile, type SimEvent } from "@smash/sim";
 import { TAU, rand } from "../../gfx.ts";
 import type { FxCtx } from "../kits.ts";
-import { LAMP, MoonGlow, SILVER, WHITE, P0, aim, drop, dust, flare, flowTrail, gather, halo, mats, set, shell, stain, under, wave, easeOut, type Fm, type Strip } from "./parts.ts";
+import { MoonGlow, SILVER, WHITE, P0, aim, drop, dust, flare, flowTrail, gather, halo, mats, set, shell, stain, under, wave, easeOut, type Fm, type Strip } from "./parts.ts";
 import { aimDir, codeOf, count, hand, kitHas, unitOf, type Kit, type Part } from "./own.ts";
 
 const CODE = "lune_adrift";
@@ -68,7 +68,6 @@ export class Adrift implements Part {
         dust(kit, e.x, SHOT_Y, e.z, { n: 10, spd: 1.6, life: 0.5, col: SILVER });
         return;
       }
-      kit.flash(e.x, SHOT_Y, e.z, LAMP, 25, 0.3);
       wave(kit, e.x, e.z, 0.3, 1.4, 0.3, 0.2, 0.45);
       stain(kit, e.x, e.z, 0.75, 1.25, 0.22);
       kit.particles.emit(e.x, SHOT_Y, e.z, { n: 14, spd: 3, col: WHITE, col2: P0, life: 0.35, size: 0.18, drag: 2 });

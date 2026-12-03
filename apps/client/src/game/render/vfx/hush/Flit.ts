@@ -16,8 +16,6 @@ const BILLOWS = 20;
 const SETTLE = 36;
 /** The haze at a blinded foe's eyes: a puff every this many seconds. */
 const HAZE = 0.14;
-/** The lamp on the wind-up, the flash where she leaves. */
-const LAMP = { windUp: 8, leave: 14 };
 
 interface Cloud {
   mesh: THREE.Mesh<THREE.BoxGeometry, THREE.ShaderMaterial>;
@@ -40,9 +38,8 @@ export class Flit {
     private readonly pools: Pools,
   ) {}
 
-  /** Winding up at (x, z), `k` filled: dust drawn in to her, her lantern brightening. */
+  /** Winding up at (x, z), `k` filled: dust drawn in to her. */
   windUp(x: number, z: number, k: number, p: Pal, dt: number): void {
-    this.kit.glow(x, 1.2, z, p.hex, LAMP.windUp * (0.35 + 0.65 * k));
     for (let i = count(110, dt); i > 0; i--) gather(this.kit, p, x, rand(0.5, 1.6), z, 0.9, 1.4, 0.2, { size: 0.14 });
   }
 
@@ -62,7 +59,6 @@ export class Flit {
 
   /** Her puff of dust at (x, z), radius `r`, for a blind of `blind` seconds. Always drawn: it says where she left from. */
   puff(x: number, z: number, r: number, blind: number, p: Pal, d: Dust): void {
-    this.kit.flash(x, 1.2, z, p.hex, LAMP.leave, 0.4);
     const mesh = this.spare.pop() ?? dustCloud(p, CLOUD);
     mesh.position.set(x, CLOUD.y, z);
     mesh.visible = true;

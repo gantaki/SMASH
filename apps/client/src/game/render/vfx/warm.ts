@@ -171,8 +171,8 @@ export function warmEffects(renderer: THREE.WebGLRenderer, scene: THREE.Scene, c
   root.add(kit.group, ...extra);
   // compile() skips what is not visible; nothing here is ever drawn.
   root.traverse((o) => (o.visible = true));
-  // Its kit's lamp must not count: the number of lights is part of every program's key (even a ShaderMaterial's), and
-  // one light more than the scene has would compile programs no effect in the scene can use.
+  // No light may count: the number of lights is part of every program's key (even a ShaderMaterial's), and one light
+  // more than the scene has would compile programs no effect in the scene can use. (Effects carry none: VFX_GUIDE §0.)
   const lights: THREE.Object3D[] = [];
   root.traverse((o) => (o as THREE.Light).isLight && lights.push(o));
   for (const l of lights) l.removeFromParent();

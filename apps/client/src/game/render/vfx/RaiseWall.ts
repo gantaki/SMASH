@@ -75,7 +75,6 @@ export class RaiseWall {
       const k = rand(-1, 1) * w.halfWidth;
       motes(kit, w.x + w.ux * k, 0.2, w.z + w.uz * k, 3, col, { spd: 1.2, vy: 2.2, up: 0, life: 0.5 });
     }
-    kit.flash(w.x, 2.4, w.z, hex, 40, 0.3);
   }
 
   /** Whether wall `id` is drawn here (its crumbling is, too). */

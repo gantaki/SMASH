@@ -74,7 +74,6 @@ export class Leap {
   land(x: number, z: number, r: number, col: [RGB, RGB], hex: THREE.ColorRepresentation): void {
     const kit = this.kit;
     const pal = grakkPal(col, hex);
-    kit.flash(x, 1, z, hex, 35, 0.4);
     flareAt(kit, tex().glow, x, 0.6, z, 2.6, 0.18, dim(hex));
     split(kit, x, z, r, pal, { ...CRACK, darkPass: 0.55 });
     earthRing(kit, x, z, 0.4, r * 1.17, 0.35, pal, 0.3, 0.75, 0.5);

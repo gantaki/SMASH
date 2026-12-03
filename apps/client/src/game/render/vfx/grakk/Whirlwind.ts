@@ -18,9 +18,8 @@ const SHADE = { a: 0.35, wide: 1.6 };
 /** Seconds the wall takes to come up; seconds it takes to open and die at the end, and how fast it opens (m/s). */
 const RISE = 0.15;
 const OPEN = { dur: 0.4, speed: 2 };
-/** Sparks a second torn off the wall; the light in its middle. */
+/** Sparks a second torn off the wall. */
 const SPARK_RATE = 120;
-const GLOW = 6;
 /** A tick's ring: from and to (shares of the radius), seconds, alpha. */
 const TICK = { r0: 0.84, r1: 1.03, dur: 0.2, a: 0.45 };
 
@@ -66,7 +65,6 @@ export class Whirlwind {
         kit.particles.emit(x + Math.cos(a) * r * WALL.at, rand(0.3, 1.3), z + Math.sin(a) * r * WALL.at, { spd: 9, dx: -Math.sin(a), dz: Math.cos(a), cone: 0.15, col: steel(col), col2: col[1], life: 0.25, size: 0.22, drag: 2 });
       }
     }
-    kit.glow(x, 1.2, z, hex, GLOW);
   }
 
   private set(s: Spin, r: number, life: number, time: number): void {

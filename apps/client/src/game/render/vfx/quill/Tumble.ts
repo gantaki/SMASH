@@ -9,7 +9,7 @@ import type { RollAbility } from "@smash/content";
 import type { ChampionUnit, Unit } from "@smash/sim";
 import { dust, dustRing } from "../earth.ts";
 import type { FxCtx } from "../kits.ts";
-import { disposeMesh, flare, flash, glint, glow, ringWave, setU, shellMesh, splinters, vortexMesh, type Q } from "./parts.ts";
+import { disposeMesh, flare, glint, ringWave, setU, shellMesh, splinters, vortexMesh, type Q } from "./parts.ts";
 import type { FloorMesh } from "../earth.ts";
 
 /** The whirl under the spin: radius (m), its arms, twist, turn speed, eye; strength at the end of the spin. */
@@ -21,8 +21,6 @@ const SHELL_OUT = 0.08;
 const SHELL = { r: 1.0, y: 0.95, spin: 0.14, roll: 0.24 };
 /** Sparks off the quills through the spin: a frame's worth, how far out (m), how fast at the end of the spin. */
 const SPARKS = { n: 2, r: 1.1, spd: [3, 5] as const };
-/** The ball's glow, spinning up (lamp intensity): from, plus at the end. */
-const GLOW = { from: 4, add: 8 };
 /** Bone grit kicked up under the rolling ball a frame, the chance a frame of a puff of dust. */
 const GRIT = { n: 2, dust: 0.3 };
 
@@ -46,7 +44,6 @@ export class Tumble {
     const { kit, pal } = this.q;
     ringWave(kit, pal, x, z, 0.4, 1.8, 0.3, 0.2, 0.8);
     dustRing(kit, x, z, 0.6, 7, { speed: 2.5, opacity: 0.28, life: 0.8, size: [0.5, 1.3] });
-    flash(kit, pal, x, 0.8, z, 30, 0.2);
   }
 
   /** He ran into `t`: a big glint where they met, a ring. */
@@ -68,7 +65,6 @@ export class Tumble {
   launch(x: number, z: number, dx: number, dz: number): void {
     const { kit, pal } = this.q;
     flare(kit, pal, x, 0.6, z, 1.8, 0.14);
-    flash(kit, pal, x, 0.6, z, 50, 0.22);
     ringWave(kit, pal, x, z, 0.3, 1.3, 0.25, 0.16, 0.7);
     splinters(kit, pal, x, 0.6, z, 10, dx, dz, 6, 0.8);
   }
@@ -121,7 +117,6 @@ export class Tumble {
             drag: 3,
           });
         }
-        glow(kit, pal, p.x, 1, p.z, GLOW.from + GLOW.add * k);
       } else {
         const sp = Math.hypot(u.roll.vx, u.roll.vz) || 1;
         const bx = p.x - (u.roll.vx / sp) * 0.4;

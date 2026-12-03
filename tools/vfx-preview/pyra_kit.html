@@ -269,7 +269,6 @@ const floorTex = canvasTex(512, (g) => {
   for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, 512); g.stroke(); g.beginPath(); g.moveTo(0, i * 128); g.lineTo(512, i * 128); g.stroke(); } });
 floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(10, 10);
 scene.add(new THREE.Mesh(new THREE.PlaneGeometry(80, 80).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ map: floorTex })));
-const lamp = new THREE.PointLight(0xff8a3a, 0, 18, 1.5); scene.add(lamp);
 const P = new Particles(); scene.add(P.points);
 const ringGeo = new THREE.RingGeometry(0.62, 0.74, 48).rotateX(-Math.PI / 2);
 function figure(body, team) {
@@ -288,9 +287,6 @@ function fade(obj, dur, step, done) { step(0); scene.add(obj); fades.push({ obj,
 function disposeObj(o) { o.traverse((c) => { if (c.geometry && !c.geometry.shared && !c.isSprite) c.geometry.dispose(); if (c.material) (Array.isArray(c.material) ? c.material : [c.material]).forEach((m) => { if (!m.shared) m.dispose(); }); }); }
 let held = []; // objects a skill keeps for its whole loop
 function hold(o) { scene.add(o); held.push(o); return o; }
-let lampGoal = 0, flashT = 1, flashDur = 1, flashPeak = 0;
-function glow(x, y, z, i) { if (i > lampGoal) { lampGoal = i; lamp.position.set(x, y, z); } }
-function flash(x, y, z, peak, dur) { flashT = 0; flashDur = dur; flashPeak = peak; lamp.position.set(x, y, z); }
 const sprite = (c, add = true) => new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: c, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, depthWrite: false, transparent: true }));
 function flare(x, y, z, size, dur, c = 0xfff0c0) { const s = sprite(c); s.position.set(x, y, z); fade(s, dur, (k) => { s.scale.setScalar(size * (0.5 + 0.8 * k)); s.material.opacity = 1 - k; }); }
 function smoke(x, y, z, v, life, s0, s1, op = 0.45, tint = 0x5a4840, delay = 0) {
@@ -349,13 +345,12 @@ function telegraph(x, z, r) {
   const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xff4a1a, transparent: true, opacity: 0.25, depthWrite: false }));
   g.add(ring, fill); g.position.set(x, 0.04, z); g.fill = fill; g.visible = false; return g;
 }
-const handGlow = (k, t) => { if (k <= 0) return; glow(HAND.x, HAND.y, HAND.z, 12 * k); if (Math.random() < 0.8) P.emit(HAND.x, HAND.y, HAND.z, { n: 2, spd: 1.2, col: WHITE, col2: P0, life: 0.25, size: 0.3 * (0.5 + k), jit: 0.2 }); };
+const handGlow = (k, t) => { if (k <= 0) return; if (Math.random() < 0.8) P.emit(HAND.x, HAND.y, HAND.z, { n: 2, spd: 1.2, col: WHITE, col2: P0, life: 0.25, size: 0.3 * (0.5 + k), jit: 0.2 }); };
 // The cast: a streak of fire shoots up from her hand into the sky.
 function skyStreak() {
   const r = ribbon(0.55, 0.5, 1.3); r.material.uniforms.uDir.value.set(0, 1, 0);
   fade(r, 0.45, (k) => { const u = r.material.uniforms, h = 2 + 26 * Math.sqrt(k); u.uHead.value.set(HAND.x, HAND.y + h, HAND.z); u.uLen.value = Math.min(h, 7); u.uDist.value = h; u.uTime.value = time; u.uFade.value = 1 - k; }, () => {});
   P.emit(HAND.x, HAND.y, HAND.z, { n: 20, spd: 1, vy: 9, col: WHITE, col2: P0, life: 0.5, size: 0.4, jit: 0.4, drag: 1 });
-  flash(HAND.x, 2, HAND.z, 60, 0.3);
 }
 
 const SK = {
@@ -390,10 +385,9 @@ const SK = {
         const tu = this.trail.material.uniforms; tu.uHead.value.copy(p).addScaledVector(back, 0.4); tu.uDir.value.copy(back).negate(); tu.uLen.value = 6 + 5 * k; tu.uDist.value = -left * this.FROM.length(); tu.uTime.value = time;
         if (dt > 0) { P.emit(p.x, p.y, p.z, { n: 3, spd: 1.6, dx: back.x, dz: back.z, cone: 0.6, vy: back.y * 7, col: WHITE, col2: P1, life: 0.5, size: 0.6, jit: 0.6, drag: 1.5 });
           if (Math.random() < dt * 8) smoke(p.x + back.x * 3, p.y + back.y * 3, p.z + back.z * 3, back.clone().multiplyScalar(2), 0.9, 0.8, 2, 0.3); }
-        glow(p.x, Math.max(1.5, p.y), p.z, 20 + 70 * k * k);
       }
       if (ev(land)) {
-        const { x, z } = meteorPos; flash(x, 2.5, z, 160, 0.6); flare(x, 0.8, z, 6, 0.18);
+        const { x, z } = meteorPos; flare(x, 0.8, z, 6, 0.18);
         blast(x, 0.2, z, 3.0, 1.0, { rise: 0.55, gain: 0.62 });
         wave(x, z, R_METEOR * 0.6, R_METEOR * 1.8, 0.45, 0.4, 0.8); wave(x, z, R_METEOR * 0.9, R_METEOR * 2.6, 0.7, 0.2, 0.5);
         scorch(x, z, R_METEOR * 1.05, 1.8);
@@ -436,13 +430,12 @@ const SK = {
         this.head.position.copy(p); this.head.lookAt(p.x, p.y - 1, p.z); this.head.material.uniforms.uTime.value = time;
         const tu = this.trail.material.uniforms; tu.uHead.value.copy(p); tu.uDir.value.set(0, -1, 0); tu.uLen.value = 7; tu.uDist.value = -y; tu.uTime.value = time;
         if (dt > 0) P.emit(p.x, p.y, p.z, { n: 3, spd: 1, vy: 6, col: WHITE, col2: P0, life: 0.4, size: 0.5, jit: 0.4 });
-        glow(p.x, Math.max(1.5, Math.min(p.y, 8)), p.z, 20 + 80 * k * k);
       }
       const nu = this.nova.material.uniforms, s = t - land;
       this.nova.visible = s >= 0 && s < 0.8;
       if (this.nova.visible) { nu.uTime.value = time; nu.uR.value = 0.6 + (R_METEOR - 0.6) * (1 - (1 - Math.min(1, s / 0.35)) ** 2); nu.uLife.value = s < 0.35 ? 1.2 : Math.max(0, 1 - (s - 0.35) / 0.45); nu.uW.value = 0.5; nu.uGain.value = 1.2; }
       if (ev(land)) {
-        const { x, z } = meteorPos; flash(x, 3, z, 180, 0.6); flare(x, 1, z, 8, 0.25);
+        const { x, z } = meteorPos; flare(x, 1, z, 8, 0.25);
         // The pillar: a tall ball of fire streaming up.
         const pil = fireBall({ tail: 5.5, steps: 34, gain: 1.0, flow: 5 }); pil.position.set(x, 0.6, z); pil.rotation.x = Math.PI / 2;
         fade(pil, 0.9, (q) => { const g = Math.min(1, q * 6); pil.scale.set(1.25 * (1 - q * 0.4), 1.25 * (1 - q * 0.4), 1.25 * (0.3 + 0.7 * g)); const u = pil.material.uniforms; u.uAge.value = Math.max(0, q * 1.2 - 0.25); u.uTime.value = time; }, () => {});
@@ -471,10 +464,9 @@ const SK = {
           s.head.position.copy(p); s.head.scale.setScalar(0.26); s.head.lookAt(p.x, p.y, p.z - 1); s.head.material.uniforms.uTime.value = time;
           const u = s.trail.material.uniforms; u.uHead.value.copy(p); u.uDir.value.set(-HAND.x / hitAt, 0, -1).normalize(); u.uLen.value = Math.min(d, 2.2); u.uDist.value = d; u.uTime.value = time;
           if (dt > 0) P.emit(p.x, p.y, p.z, { n: 1, spd: 0.6, col: WHITE, col2: P1, life: 0.25, size: 0.3, jit: 0.15 });
-          glow(p.x, p.y, p.z, 10);
         }
         if (ev(at + hitAt / 19.3)) {
-          const x = 0, y = 1.15, z = HAND.z - hitAt; flare(x, y, z, 2.2, 0.14); flash(x, y, z, 30, 0.2);
+          const x = 0, y = 1.15, z = HAND.z - hitAt; flare(x, y, z, 2.2, 0.14);
           P.emit(x, y, z, { n: 18, spd: 5, up: 0.4, dx: 0, dz: -1, cone: 0.9, col: WHITE, col2: P0, life: 0.3, size: 0.32, drag: 2 });
           wave(x, z, 0.2, 1.2, 0.3, 0.2, 0.8); hop(0.15);
         }
@@ -491,7 +483,7 @@ const SK = {
       const cast = 0.6, hitAt = 9.5, d = (t - cast) * 14.5;
       if (t < cast) {
         const k = t / cast; this.head.visible = true; this.head.position.copy(HAND); this.head.scale.setScalar(0.08 + 0.42 * k * k); this.head.lookAt(HAND.x, HAND.y + 1, HAND.z);
-        this.head.material.uniforms.uTime.value = time; glow(HAND.x, HAND.y, HAND.z, 25 * k);
+        this.head.material.uniforms.uTime.value = time;
         if (dt > 0) for (let i = 0; i < 3; i++) { const a = rand(0, TAU), r = rand(0.8, 1.4); P.emit(HAND.x + Math.cos(a) * r, HAND.y + rand(-0.5, 0.5), HAND.z + Math.sin(a) * r, { spd: 0, dx: 0, dz: 0, col: WHITE, col2: P0, life: 0.25, size: 0.3 });
           const p = P.list[(P.next + P.MAX - 1) % P.MAX]; p.vx = (HAND.x - p.x) * 4 + Math.sin(a) * 2; p.vz = (HAND.z - p.z) * 4 - Math.cos(a) * 2; p.vy = (HAND.y - p.y) * 4; }
       }
@@ -501,18 +493,17 @@ const SK = {
         this.head.visible = true; this.head.position.copy(p); this.head.scale.setScalar(0.62); this.head.lookAt(p.x, p.y, p.z - 1); this.head.material.uniforms.uTime.value = time;
         const u = this.trail.material.uniforms; u.uHead.value.copy(p); u.uDir.value.set(-HAND.x / hitAt, 0, -1).normalize(); u.uLen.value = Math.min(d, 3.6); u.uDist.value = d; u.uTime.value = time;
         if (dt > 0) { P.emit(p.x, p.y, p.z, { n: 2, spd: 1, col: WHITE, col2: P1, life: 0.4, size: 0.45, jit: 0.4 }); if (Math.random() < dt * 14) smoke(p.x, p.y + 0.2, p.z + 1, new THREE.Vector3(0, 0.6, 1), 0.7, 0.5, 1.3, 0.25); }
-        glow(p.x, p.y, p.z, 30);
       } else if (t >= cast) this.head.visible = false;
       if (ev(cast)) flare(HAND.x, HAND.y, HAND.z, 2.2, 0.15);
       if (ev(cast + hitAt / 14.5)) {
-        const x = 0, y = 1.15, z = HAND.z - hitAt; flash(x, y, z, 90, 0.4); flare(x, y, z, 4, 0.18);
+        const x = 0, y = 1.15, z = HAND.z - hitAt; flare(x, y, z, 4, 0.18);
         blast(x, 0.7, z, 1.5, 0.7, { rise: 0.5, gain: 0.75 }); wave(x, z, 0.4, 2.6, 0.4, 0.3, 1); scorch(x, z, 1.6, 1.4);
         P.emit(x, y, z, { n: 40, spd: 7, up: 1, vy: 2, col: WHITE, col2: P0, life: 0.6, size: 0.45, drag: 1.6, grav: 6 });
         for (let i = 0; i < 4; i++) smoke(x + rand(-0.5, 0.5), 1.6, z + rand(-0.5, 0.5), new THREE.Vector3(rand(-1, 1), rand(1.5, 2.5), rand(-1, 1)), 1, 0.8, 2, 0.3, 0x5a4840, 0.2);
         hop(0.25); this.burn = 3;
       }
       // Burning: small tongues of fire on the target for the burn's 3 s.
-      if (this.burn > 0 && dt > 0) { this.burn -= dt; const fp = foe.position; if (Math.random() < 0.9) P.emit(fp.x + rand(-0.3, 0.3), rand(0.4, 1.7), fp.z + rand(-0.3, 0.3), { spd: 0.3, vy: 2.6, col: [1, 0.85, 0.5], col2: P1, life: 0.45, size: 0.42, jit: 0.2 }); glow(fp.x, 1, fp.z, 10); }
+      if (this.burn > 0 && dt > 0) { this.burn -= dt; const fp = foe.position; if (Math.random() < 0.9) P.emit(fp.x + rand(-0.3, 0.3), rand(0.4, 1.7), fp.z + rand(-0.3, 0.3), { spd: 0.3, vy: 2.6, col: [1, 0.85, 0.5], col2: P1, life: 0.45, size: 0.42, jit: 0.2 }); }
     },
   },
   blink: {
@@ -527,9 +518,9 @@ const SK = {
       const at = t < cast + 0.03 ? this.A : this.B;
       pyra.position.copy(at); pyra.visible = !(t >= cast && t < cast + 0.08);
       foe.position.set(4.6, 0, -2.6);
-      if (t < cast && dt > 0) { const k = t / cast; for (let i = 0; i < 2; i++) { const a = rand(0, TAU), r = 1.2 - 0.7 * k; P.emit(this.A.x + Math.cos(a) * r, 0.15, this.A.z + Math.sin(a) * r, { spd: 0.2, vy: 2, col: WHITE, col2: P0, life: 0.3, size: 0.35 }); } glow(this.A.x, 1, this.A.z, 20 * k); }
+      if (t < cast && dt > 0) { const k = t / cast; for (let i = 0; i < 2; i++) { const a = rand(0, TAU), r = 1.2 - 0.7 * k; P.emit(this.A.x + Math.cos(a) * r, 0.15, this.A.z + Math.sin(a) * r, { spd: 0.2, vy: 2, col: WHITE, col2: P0, life: 0.3, size: 0.35 }); } }
       if (ev(cast)) {
-        const A = this.A, B = this.B; flare(A.x, 1, A.z, 3, 0.2); flash(A.x, 1.2, A.z, 50, 0.3);
+        const A = this.A, B = this.B; flare(A.x, 1, A.z, 3, 0.2);
         const col = fireBall({ tail: 3.5, steps: 22, gain: 1.1, flow: 7 }); col.position.set(A.x, 0.3, A.z); col.rotation.x = Math.PI / 2;
         fade(col, 0.4, (k) => { col.scale.set(0.6 * (1 - k * 0.5), 0.6 * (1 - k * 0.5), 0.6 + 0.6 * k); col.position.y = 0.3 + 1.2 * k; const u = col.material.uniforms; u.uAge.value = k; u.uTime.value = time; }, () => {});
         P.emit(A.x, 1, A.z, { n: 30, spd: 1.2, vy: 6, col: WHITE, col2: P0, life: 0.6, size: 0.4, jit: 0.8, drag: 1 });
@@ -543,7 +534,7 @@ const SK = {
         if (this.streakT > 0.45) this.streak.visible = false;
       }
       if (ev(cast + 0.08)) {
-        const B = this.B; flare(B.x, 1, B.z, 3.4, 0.22); flash(B.x, 1.2, B.z, ex ? 120 : 60, 0.35);
+        const B = this.B; flare(B.x, 1, B.z, 3.4, 0.22);
         const col = fireBall({ tail: 3.5, steps: 22, gain: 1.1, flow: 7 }); col.position.set(B.x, 0.3, B.z); col.rotation.x = Math.PI / 2;
         fade(col, 0.3, (k) => { col.scale.set(0.6, 0.6, 1.4 * (1 - k) + 0.1); const u = col.material.uniforms; u.uAge.value = k * 0.8; u.uTime.value = time; }, () => {});
         wave(B.x, B.z, 0.2, ex ? 3 : 1.6, 0.35, 0.25, 1);
@@ -551,7 +542,6 @@ const SK = {
       }
       const s = this.novaT ?? 9; this.novaT = s + dt; this.nova.visible = ex && s < 0.6;
       if (this.nova.visible) { const u = this.nova.material.uniforms; u.uTime.value = time; u.uR.value = 0.5 + 2.0 * (1 - (1 - Math.min(1, s / 0.2)) ** 2); u.uLife.value = s < 0.2 ? 1 : Math.max(0, 1 - (s - 0.2) / 0.4); u.uW.value = 0.4; u.uGain.value = 1.2; }
-      if (t > cast + 0.08) glow(this.B.x, 1.2, this.B.z, 8);
     },
   },
   shield: {
@@ -565,7 +555,7 @@ const SK = {
       this.shell = hold(new THREE.Mesh(new THREE.SphereGeometry(1.25, 40, 24), m)); this.shell.position.set(HOME.x, 1.0, HOME.z); this.shell.scale.y = 1.15;
     },
     frame(t, dt, ev) {
-      if (ev(0.001)) { foe.position.set(0, 0, HOME.z - 2.4); flash(HOME.x, 1, HOME.z, 90, 0.35); flare(HOME.x, 1, HOME.z, 4, 0.2); wave(HOME.x, HOME.z, 0.5, 4.2, 0.35, 0.35, 1); scorch(HOME.x, HOME.z, 2.6, 1.2, { hot: 0.05 });
+      if (ev(0.001)) { foe.position.set(0, 0, HOME.z - 2.4); flare(HOME.x, 1, HOME.z, 4, 0.2); wave(HOME.x, HOME.z, 0.5, 4.2, 0.35, 0.35, 1); scorch(HOME.x, HOME.z, 2.6, 1.2, { hot: 0.05 });
         P.emit(HOME.x, 0.4, HOME.z, { n: 60, spd: 9, up: 0.3, col: WHITE, col2: P0, life: 0.45, size: 0.4, drag: 2.2 }); this.knock = 0; }
       if (this.knock !== undefined && this.knock < 0.2) { this.knock += dt; foe.position.z = HOME.z - 2.4 - 3 * Math.min(1, this.knock / 0.2); }
       else if (t > 1.2) foe.position.z = Math.min(HOME.z - 2.4, foe.position.z + dt * 1.8);
@@ -573,7 +563,7 @@ const SK = {
       u.uR.value = 0.6 + 2.8 * (1 - (1 - Math.min(1, t / 0.22)) ** 2); u.uLife.value = t < 0.22 ? 1.1 : Math.max(0, 1 - (t - 0.22) / 0.38); u.uW.value = 0.45; u.uGain.value = 1.2;
       const on = t < 2.5, su = this.shell.material.uniforms; su.uTime.value = time;
       su.uA.value = on ? Math.min(1, t / 0.15) * (t > 2.3 ? 1 + 2 * (t - 2.3) : 1) * (0.9 + 0.1 * Math.sin(time * 17)) : 0; this.shell.visible = on;
-      if (on && dt > 0) { const a = time * 2.3, b = a + Math.PI; for (const q of [a, b]) P.emit(HOME.x + Math.cos(q) * 1.2, 1 + Math.sin(time * 3 + q) * 0.4, HOME.z + Math.sin(q) * 1.2, { spd: 0.2, vy: 0.6, col: WHITE, col2: P0, life: 0.35, size: 0.3 }); glow(HOME.x, 1.2, HOME.z, 14); }
+      if (on && dt > 0) { const a = time * 2.3, b = a + Math.PI; for (const q of [a, b]) P.emit(HOME.x + Math.cos(q) * 1.2, 1 + Math.sin(time * 3 + q) * 0.4, HOME.z + Math.sin(q) * 1.2, { spd: 0.2, vy: 0.6, col: WHITE, col2: P0, life: 0.35, size: 0.3 }); }
       if (ev(2.5)) { P.emit(HOME.x, 1, HOME.z, { n: 50, spd: 4, up: 0.6, col: WHITE, col2: P0, life: 0.5, size: 0.35, drag: 2, jit: 1.6 }); wave(HOME.x, HOME.z, 1, 2, 0.3, 0.2, 0.7); }
     },
   },
@@ -599,7 +589,6 @@ const SK = {
       const moving = (t >= go && t < arrive) || (t >= back && t < back + 0.5); this.trail.visible = moving;
       if (moving) { const dir = (t < back ? this.to.clone().sub(this.from) : this.from.clone().sub(this.to)).normalize(), u = this.trail.material.uniforms; u.uHead.value.copy(p); u.uDir.value.copy(dir); u.uLen.value = 2; u.uDist.value = t * 13; u.uTime.value = time; }
       if (dt > 0) for (const q of [time * 4, time * 4 + Math.PI]) P.emit(p.x + Math.cos(q) * 0.55, p.y + Math.sin(q * 0.7) * 0.2, p.z + Math.sin(q) * 0.55, { spd: 0.1, col: WHITE, col2: P0, life: 0.25, size: 0.25 });
-      glow(p.x, p.y, p.z, 14);
       if (ev(go)) flare(p.x, p.y, p.z, 2, 0.15);
       // Sparks at the target, every 0.8 s while it holds the point.
       this.sparks.forEach((s, i) => {
@@ -657,14 +646,11 @@ function loop(now) {
   if (t >= cur.loop) { t = 0; prev = -1; foe.position.set(0, 0, -6); pyra.position.copy(HOME); }
   clock = t;
   const ev = (a) => prev < a && t >= a;
-  lampGoal = 0;
   cur.frame(t, dt, ev);
   prev = t;
   if (hopT < 0.3) { hopT += dt; foe.position.y = hopH * Math.sin(Math.PI * Math.min(1, hopT / 0.3)); } else foe.position.y = 0;
   if (pushT < 0.2) { pushT += dt; foe.position.addScaledVector(pushV, dt); }
   for (let i = fades.length - 1; i >= 0; i--) { const f = fades[i]; f.t += dt; const k = Math.min(1, f.t / f.dur); if (dt > 0 || k >= 1) f.step(k, dt); if (k >= 1) { scene.remove(f.obj); disposeObj(f.obj); f.done?.(); fades.splice(i, 1); } }
-  flashT += dt; const fl = flashT < flashDur ? flashPeak * (1 - flashT / flashDur) ** 2 : 0;
-  lamp.intensity = Math.max(lampGoal, fl);
   P.update(dt);
   phaseEl.textContent = `${cur.name} · ${t.toFixed(1).replace(".", ",")} с`;
   progEl.style.width = (t / cur.loop) * 100 + "%";

@@ -20,9 +20,6 @@ const TRAIL = { len: 2.4, width: 0.75, gain: 0.45, headSoft: 0.5, fade: 0.2 };
 /** Sparks a second off the spinning edge, and the edge's reach from the axe's middle (m). */
 const SPARK_RATE = 50;
 const EDGE = 0.5;
-const AXE_GLOW = 14;
-/** The light in his hand at the end of the wind-up. */
-const HAND_GLOW = 12;
 /** The chain: width (m), link length (m), how fast its links slide toward him while hauled (m/s), seconds it goes slack. */
 const CHAIN = { width: 0.2, link: 0.32, haul: 9, slack: 0.3 };
 
@@ -56,12 +53,6 @@ export class AxeThrow {
 
   constructor(private readonly kit: Kit) {}
 
-  /** The wind-up, `k` (0 to 1) filled, of a champion drawn at (x, z) aiming along (dx, dz): light gathers in his hand. */
-  windUp(x: number, z: number, dx: number, dz: number, k: number, hex: THREE.ColorRepresentation): void {
-    const h = hand(x, z, Math.atan2(dx, dz), 1, 1.2);
-    this.kit.glow(h.x, h.y, h.z, hex, HAND_GLOW * k);
-  }
-
   /** Who threw the axe `id` still in flight (or seen last frame), or −1. */
   ownerOf(id: number): number {
     return this.flights.get(id)?.owner ?? -1;
@@ -87,7 +78,6 @@ export class AxeThrow {
       const a = Math.random() * Math.PI * 2;
       kit.particles.emit(x + Math.cos(a) * EDGE, FLY_Y, z + Math.sin(a) * EDGE, { spd: 1.2, dx: -Math.sin(a), dz: Math.cos(a), cone: 0.5, col: steel(col), col2: col[1], life: 0.25, size: 0.2, jit: 0.1 });
     }
-    kit.glow(x, FLY_Y, z, hex, AXE_GLOW);
   }
 
   /** The axe `id` came down at (x, z) on someone: a flare, sparks back along its flight, a ring. */
@@ -140,7 +130,6 @@ export class AxeThrow {
       }
       const h = hand(o.x, o.z, Math.atan2(t.x - o.x, t.z - o.z), 1, 1.2);
       if (was === 0) {
-        kit.flash(h.x, h.y, h.z, c.hex, 22, 0.25);
         flareAt(kit, tex().glow, h.x, h.y, h.z, 1.6, 0.15, dim(c.hex));
       }
       this.head.set(t.x, 1.1, t.z);

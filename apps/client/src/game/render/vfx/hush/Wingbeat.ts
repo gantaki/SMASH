@@ -19,8 +19,6 @@ const FRONT = { reach: 1, widen: 1.04, dur: 0.3, len: 0.06, a: 0.32, darkPass: 0
 const PUFFS = { n: 9, speed: [5, 8] as const };
 /** The weakened foe: soot from the shoulders every this many seconds, olive scales a second. */
 const WEAK = { soot: 0.14, scales: 21 };
-/** The lamp on the wind-up, the beat's flash. */
-const LAMP = { windUp: 6, beat: 12 };
 
 export class Wingbeat {
   private readonly soot = new Map<number, number>();
@@ -32,7 +30,6 @@ export class Wingbeat {
 
   /** Winding up at (x, z) aiming (dx, dz), `k` filled: ash drawn in behind her. */
   windUp(x: number, z: number, dx: number, dz: number, k: number, p: Pal, d: Dust, dt: number): void {
-    this.kit.glow(x + dx * 0.4, 1.3, z + dz * 0.4, p.hex, LAMP.windUp * k);
     for (let i = count(110, dt); i > 0; i--) {
       const sx = Math.random() < 0.5 ? -1 : 1;
       const side = rand(0.6, 1.1);
@@ -53,9 +50,6 @@ export class Wingbeat {
     slash(kit, ash, x, z, face, { ...WINGS, flip: true });
     gust(kit, ash, x, z, face, { r: range * GUST.reach, arc: half * GUST.widen, dur: GUST.dur, len: GUST.len, a: GUST.a, dust: GUST.dust });
     gust(kit, p, x, z, face, { r: range * FRONT.reach, arc: half * FRONT.widen, dur: FRONT.dur, len: FRONT.len, a: FRONT.a, darkPass: FRONT.darkPass });
-    const dx = Math.sin(face);
-    const dz = Math.cos(face);
-    kit.flash(x + dx * 1.2, 1.2, z + dz * 1.2, p.hex, LAMP.beat, 0.25);
     for (let i = 0; i < PUFFS.n; i++) {
       const a = face + rand(-half * 0.9, half * 0.9);
       const sp = rand(...PUFFS.speed);

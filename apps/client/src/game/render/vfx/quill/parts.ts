@@ -17,8 +17,6 @@ import { mats, under, type FloorMesh } from "../earth.ts";
 const DARK = "#1e1712";
 /** How far his light particle colour is taken toward white for the hot tone (a flare's core). */
 const HOT_MIX = 0.5;
-/** The one lamp in a deeper venom than his signature: at the signature the pale floor under a hit burns pink-white. */
-const LAMP_MIX = 0.45;
 
 export interface QuillPal {
   /** Uniforms for palCol: core, yel (hot → main), mid (signature), edge (deep), dark. */
@@ -28,7 +26,6 @@ export interface QuillPal {
   readonly deep: RGB;
   /** The quills' bone (the projectiles' `visual.core`). */
   readonly bone: RGB;
-  readonly lamp: THREE.Color;
   readonly hotHex: THREE.Color;
 }
 
@@ -54,7 +51,6 @@ export function quillPal(col: [RGB, RGB], hex: string, bone: RGB): QuillPal {
     main: [main.r, main.g, main.b],
     deep: [deep.r, deep.g, deep.b],
     bone,
-    lamp: deep.clone().lerp(main, LAMP_MIX),
     hotHex: hot,
   };
   pals.set(key, p);
@@ -324,14 +320,6 @@ export function veins(kit: Kit, pal: QuillPal, p: THREE.Vector3, nx: number, nz:
 /** A soft glow that swells and fades, in the hot tone. */
 export const flare = (kit: Kit, pal: QuillPal, x: number, y: number, z: number, size: number, dur: number): void => flareAt(kit, tex().glow, x, y, z, size, dur, pal.hotHex);
 
-/** The lamp, falling off, at this share of the preview's strength: closer to the pale floor in the game, it burned it white. */
-const LAMP_GAIN = 0.4;
-/** The lamp, falling off; in the deeper venom (the floor under it would burn white at the signature). */
-export const flash = (kit: Kit, pal: QuillPal, x: number, y: number, z: number, peak: number, dur: number): void => kit.flash(x, y, z, pal.lamp, peak * LAMP_GAIN, dur);
-
-/** The lamp, steady for this frame. */
-export const glow = (kit: Kit, pal: QuillPal, x: number, y: number, z: number, i: number): void => kit.glow(x, y, z, pal.lamp, i * LAMP_GAIN);
-
 /** Bone splinters thrown back off a hit along (dx, dz). */
 export const splinters = (kit: Kit, pal: QuillPal, x: number, y: number, z: number, n: number, dx: number, dz: number, spd = 6, cone = 0.7): void =>
   kit.particles.emit(x, y, z, { n, spd, dx, dz, cone, up: 0.5, vy: 1.2, col: pal.bone, col2: pal.main, life: 0.32, size: 0.24, drag: 3, grav: 7 });
@@ -340,12 +328,11 @@ export const splinters = (kit: Kit, pal: QuillPal, x: number, y: number, z: numb
 export const motes = (kit: Kit, pal: QuillPal, x: number, y: number, z: number, n: number, spd = 1.5, life = 0.45): void =>
   kit.particles.emit(x, y, z, { n, spd, vy: 0.6, col: pal.hot, col2: pal.main, life, size: 0.26, drag: 2.5 });
 
-/** A quill striking something: a glint of venom, splinters thrown back, motes; a big one lights the lamp. */
+/** A quill striking something: a glint of venom, splinters thrown back, motes. */
 export function glint(kit: Kit, pal: QuillPal, x: number, y: number, z: number, dx: number, dz: number, big: boolean): void {
   flare(kit, pal, x, y, z, big ? 1.9 : 1.0, big ? 0.16 : 0.1);
   splinters(kit, pal, x, y, z, big ? 14 : 5, -dx, -dz, big ? 6 : 4, 1.1);
   motes(kit, pal, x, y, z, big ? 10 : 3, big ? 3 : 1.6);
-  if (big) flash(kit, pal, x, y, z, 45, 0.25);
 }
 
 // ---------- the quill ----------

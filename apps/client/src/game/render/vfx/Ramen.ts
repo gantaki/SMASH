@@ -130,7 +130,6 @@ export class Ramen {
     const f = this.falls.get(id);
     if (f) this.drop(id, f);
     const main = color(hex);
-    kit.flash(x, 2, z, main, 200, 0.4);
 
     const pot = this.makePot(main, col);
     const tilt = rand(0, TAU);
