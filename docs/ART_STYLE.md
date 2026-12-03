@@ -174,9 +174,11 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
   under them (`Esc` resume). No portrait: the player is in the middle of a fight and the panel stays small.
 - **End of the match** (`ui/EndScreen.tsx`): the arena all but dark behind it; the viewer's cutout portrait standing
   at the left edge, the logo above it; on the right the result (title face, gold for a victory, enemy red for a defeat),
-  the score on a bone plate with each side's digit in its colour, one chip a round (won cyan, lost red, a replayed
-  draw umber), then the match score table: a header plate, each team a block with its colour down the left edge, the
-  viewer's row a shade lighter. Under it **Menu**, **Change champion** (opens the champion picker in the table's place)
+  the series score lettered like the title, no plate (each side's digit in its colour, inked strokes), one chip a round
+  after a gold **Match** chip (won cyan, lost red, a replayed draw umber; the picked one lifted and ringed in gold, the
+  table shows that round or the whole match), then the match score table as one inked panel: a darker header band
+  across its top, each team a block under a heavier rule with its colour down the left edge, the viewer's row a shade
+  lighter. Under it **Menu**, **Change champion** (opens the champion picker in the table's place)
   and **Rematch**. Below 860 px the portrait and logo go and the column centres; the table scrolls sideways rather than
   cut a column.
 - **Not used**: banners, ribbons and laurels behind titles, parchment or stone textures, slanted panels. They were in

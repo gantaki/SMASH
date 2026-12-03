@@ -1635,8 +1635,10 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         break;
       }
       case "mirrors": {
-        // Round the enemy, so that every copy has a line at them; the place the bot takes is drawn by lot.
-        if (!targetIsEnemy || d > a.maxRange || rng.next() > dt * 0.7) break;
+        // Round the enemy, so that every copy has a line at them; the place the bot takes is drawn by lot. A little
+        // past its reach too: the ring is then laid as far as it goes, and still closes round an enemy half a radius
+        // on (a ranged bot keeps about that far from one who stands still, and never came into the reach itself).
+        if (!targetIsEnemy || d > a.maxRange + a.radius / 2 || rng.next() > dt * 0.7) break;
         ai.mirrorPlace = rng.int(a.count);
         return press(slot, { x: p.x, z: p.z });
       }

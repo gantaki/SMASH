@@ -436,9 +436,12 @@ function magazine(ctx: Ctx, u: ChampionUnit): void {
 
 export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   const { state, dt } = ctx;
-  // What changes how fast its cooldowns run (tempo, lento) changes all of them.
+  // What changes how fast its cooldowns run (tempo, lento) changes all of them, an EX's own as well.
   const pace = dt * statFactor(u, "cooldownRate");
-  for (const s of ABILITY_SLOTS) u.cooldowns[s] = dec(u.cooldowns[s], pace);
+  for (const s of ABILITY_SLOTS) {
+    u.cooldowns[s] = dec(u.cooldowns[s], pace);
+    u.exCooldowns[s] = dec(u.exCooldowns[s], pace);
+  }
   u.recovery = dec(u.recovery, dt);
   u.cancelLock = dec(u.cancelLock, dt);
   u.mirrors = dec(u.mirrors, dt);

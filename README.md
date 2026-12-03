@@ -45,10 +45,11 @@ Open the client, pick a champion from the tiles on the left, pick a mode in the 
 |---|---|
 | `pnpm dev` | Client + server with hot reload |
 | `pnpm test` | All unit tests (Vitest) + architecture guards |
+| `pnpm test:online` | Two Chromium processes play a WebRTC duel, rematch and co-op match through a local TURN relay. Requires `turnserver` (coturn) and `pnpm exec playwright install chromium`. |
 | `pnpm typecheck` | TypeScript across every package |
 | `pnpm build` | Production build of the client |
 | `pnpm check` | typecheck + test + build (what CI runs) |
-| `pnpm sim:batch [matches] [easy\|normal\|hard] [champion\|all] [arena]` | Headless bot-vs-bot batch: win rates, round lengths, damage |
+| `pnpm sim:batch [matches] [easy\|normal\|hard] [champion\|all] [arena]` | Duels and all distinct 2v2 pairings. Teams play each seed from both sides, rounding odd match counts up to the next even number. A champion filter runs only that champion's duels. |
 | `pnpm sim:smoke [seconds] [new\|all\|champion] [shard k/n]` | Headless cross-kit smoke run: bots play 2v2 with the kits beside and against each other; reports crashes, broken state and mechanics the bots never used. No win rates |
 | `pnpm prototype` | Serves the prototype at http://localhost:5180/prototype/ |
 

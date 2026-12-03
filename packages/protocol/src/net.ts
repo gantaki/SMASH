@@ -1,11 +1,24 @@
 // Transport-agnostic online gameplay & P2P room messages (1v1, or the two players together against two bots).
 // Shared across WebRTC P2P now and the WebSocket room server later.
 
-import { ABILITY_SLOTS, BOT_DIFFICULTIES, type AbilitySlot, type BotDifficulty, type ChampionId } from "@smash/content";
+import { ABILITY_SLOTS, BOT_DIFFICULTIES, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
 import { ROOM_CODE_ALPHABET, ROOM_CODE_LENGTH } from "./index.ts";
 
 /** Send an authoritative snapshot every N simulation ticks (20 Hz at 60 Hz sim). */
 export const NET_SNAPSHOT_EVERY_TICKS = 3;
+
+/** Monotonically increasing within a room, independent of the simulation seed. */
+export const isMatchId = (id: unknown): id is number => typeof id === "number" && Number.isSafeInteger(id) && id > 0;
+
+export interface OnlineMatchConfig {
+  matchId: number;
+  seed: number;
+  /** Simulation slot order. Even slots play team 0 and odd slots play team 1. */
+  champions: readonly ChampionId[];
+  arena?: ArenaId;
+  mode?: OnlineMode;
+  difficulty?: BotDifficulty;
+}
 
 export function generateRoomCode(randomInt: (n: number) => number): string {
   let code = "";
@@ -16,6 +29,7 @@ export function generateRoomCode(randomInt: (n: number) => number): string {
 }
 
 export interface NetInput {
+  matchId: number;
   seq: number;
   moveX: number;
   moveZ: number;
@@ -31,12 +45,12 @@ export interface NetInput {
 }
 
 export interface NetSnapshot<TState = unknown, TEvent = unknown> {
+  matchId: number;
   tick: number;
-  ackSeq: number;
+  /** Last consumed command and remaining buffer per player slot. Locally simulated slots have no entry. */
+  inputAcks: ({ seq: number; queueDepth: number } | null)[];
   state: TState;
   events: TEvent[];
-  /** Buffered guest inputs still waiting on the host, for gentle guest clock sync. */
-  queueDepth?: number;
 }
 
 /**
@@ -52,21 +66,14 @@ export type PeerControlMessage =
   /** `mode`: the room's mode as the sender would host it; only the host's counts. */
   | { t: "hello"; name: string; champion: ChampionId; ready: boolean; wantsHost: boolean; mode?: OnlineMode }
   | { t: "state"; name: string; champion: ChampionId; ready: boolean; mode?: OnlineMode }
+  | ({ t: "matchStart" } & OnlineMatchConfig)
+  | { t: "rematch"; matchId: number; ready?: boolean; champion?: ChampionId }
   /**
-   * `arena`: the host's pick (GAME_DESIGN §2.7); a guest that does not know it plays the stone arena.
-   * `mode` "coop": the two players against `bots` (two champions) at `difficulty`; a duel when left out.
+   * The loading screen before a fight (ADR 0028): the guest says it has loaded everything ("loaded"); the host starts
+   * the fight once both have, or once it has waited long enough, and says so ("go"). The first snapshot for this match also confirms the start.
    */
-  | {
-      t: "matchStart";
-      seed: number;
-      hostChampion: ChampionId;
-      guestChampion: ChampionId;
-      arena?: string;
-      mode?: OnlineMode;
-      bots?: ChampionId[];
-      difficulty?: BotDifficulty;
-    }
-  | { t: "rematch"; ready?: boolean; champion?: ChampionId }
+  | { t: "loaded"; matchId: number }
+  | { t: "go"; matchId: number }
   | { t: "leave" };
 
 export interface PingPacket {
@@ -91,8 +98,9 @@ const VALID_SLOTS = new Set<string>(ABILITY_SLOTS);
 export function sanitizeNetInput(raw: unknown): NetInput | null {
   if (typeof raw !== "object" || raw === null) return null;
   const r = raw as Record<string, unknown>;
+  if (!isMatchId(r.matchId)) return null;
   const seq = r.seq;
-  if (typeof seq !== "number" || !Number.isInteger(seq) || seq < 1) return null;
+  if (typeof seq !== "number" || !Number.isSafeInteger(seq) || seq < 1) return null;
 
   const moveXRaw = typeof r.moveX === "number" && Number.isFinite(r.moveX) ? r.moveX : 0;
   const moveZRaw = typeof r.moveZ === "number" && Number.isFinite(r.moveZ) ? r.moveZ : 0;
@@ -121,6 +129,7 @@ export function sanitizeNetInput(raw: unknown): NetInput | null {
   if (Array.isArray(r.held)) for (const s of r.held) if (typeof s === "string" && VALID_SLOTS.has(s) && !held.includes(s as AbilitySlot)) held.push(s as AbilitySlot);
 
   return {
+    matchId: r.matchId,
     seq,
     moveX,
     moveZ,

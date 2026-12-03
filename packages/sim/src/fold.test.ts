@@ -565,6 +565,30 @@ describe("Fold Over", () => {
     expect(statusTime(s.b, "stun")).toBeGreaterThan(foldStun.duration + rules.slam.stun - 0.15);
   });
 
+  it("a mirror place inside wood: set down beside it with a bump, not a slam (wood gives, ADR 0029)", () => {
+    const s = scene();
+    const crate = s.state.obstacles.find((o) => o.kind === "crate" && o.alive)!;
+    // The crease 1.5 m west of a crate, drawn from the east: the enemy 1.5 m beyond it would land inside the crate.
+    place(s.a, crate.x + 6, crate.z);
+    place(s.b, crate.x - 3, crate.z);
+    const hp = s.b.hp;
+    const crateHp = crate.hp;
+    s.a.energy = rules.energy.max;
+    s.press(0, "ultimate", crate.x - 1.5, crate.z);
+    const ev = s.run(foldOver.castTime! + foldOver.delay + 0.05);
+    expect(of(ev, "foldMove").map((e) => e.slam)).toEqual([false]);
+    expect(of(ev, "slam")).toHaveLength(0);
+    expect(of(ev, "bump").map((e) => [e.unit, e.obstacle])).toEqual([[s.b.id, crate.id]]);
+    // Beside the crate, not in it.
+    expect(Math.hypot(s.b.x - crate.x, s.b.z - crate.z)).toBeGreaterThan(s.b.radius);
+    expect(hp - s.b.hp).toBeCloseTo(foldOver.onHit.damage + rules.bump.damage);
+    // The fold's own stun and no more; the bump's slow on top.
+    expect(statusTime(s.b, "stun")).toBeLessThanOrEqual(foldStun.duration);
+    expect(statusTime(s.b, "slow")).toBeGreaterThan(0);
+    // Set down, not thrown: the wood takes nothing.
+    expect(crate.hp).toBe(crateHp);
+  });
+
   it("is a ground strike no stance turns, passes under a leap, and moves nobody who cannot be moved", () => {
     // Grakk's Counter does not parry it.
     const s = scene("grakk");

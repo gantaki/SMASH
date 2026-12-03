@@ -21,7 +21,7 @@ Three ways were weighed:
 ## Decision
 
 1. **`UnitBase.inside`**: the id of the unit this one is inside, or -1. It is plain match state, carried in snapshots
-   like everything else (`PROTOCOL_VERSION` 6). One field covers a champion in a mouth and a companion riding its host.
+   like everything else (`PROTOCOL_VERSION` 7). One field covers a champion in a mouth and a companion riding its host.
 2. **`onField(u)` is the question** (`state.ts`: alive and not inside). The chokepoints ask it, so that most of the sim
    needs no line of its own: `hittables` and `enemiesOf` (everything that targets), `hurt` (nothing lands on a unit that
    is inside unless the blow says it reaches in: `HurtOptions.inside`), `canReceive` (no control, no debuff),

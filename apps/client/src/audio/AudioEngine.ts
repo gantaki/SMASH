@@ -1,9 +1,13 @@
 // Small Web Audio sample player. Presentation only: the game loop calls play() and never waits on it.
-// Routing: source → per-play gain (→ optional stereo panner) → bus gain ("sfx", "cue" or "voice") → master gain
-// → compressor (gentle limiter) → destination. A cue with `duck` lowers the "sfx" bus while it rings.
-// The sounds of manifest.ts load on the first gesture; a set registered later (a champion's voice pack) loads when asked for.
-// Music streams from an <audio> element: element → fade gain → dim gain (pause, kill cam) → duck gain → master.
+// Routing: source → per-play gain (→ optional stereo panner) → bus gain ("sfx", "cue" or "voice") → sounds gain
+// (the "Sound" setting) → master gain → compressor (gentle limiter) → destination. A cue with `duck` lowers the "sfx" bus while it rings.
+// The sounds of manifest.ts load as soon as the context exists (`prime` on the loading screen, or the first gesture);
+// a set registered later (a champion's voice pack) loads when asked for.
+// Music streams from an <audio> element: element → fade gain (the "Music" setting) → dim gain (pause, kill cam) → duck
+// gain → master. The two switches are settings (settings/settings.ts, ADR 0026): the engine follows the store, and
+// the M and N keys, the menu's button and the settings panel all set the store.
 
+import { settings as globalSettings, type SettingsStore } from "../settings/settings.ts";
 import { MUSIC, MUSIC_MIX, SOUNDS, SOUND_IDS, type SoundBus, type SoundDef } from "./manifest.ts";
 
 export interface PlayOptions {
@@ -31,6 +35,8 @@ const DUCK_RELEASE = 0.25;
 export class AudioEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  /** Every bus but the music's: what the "Sound" setting turns off. */
+  private sounds: GainNode | null = null;
   private limiter: DynamicsCompressorNode | null = null;
   private buses: Record<SoundBus, GainNode> | null = null;
   private music: { el: HTMLAudioElement; fade: GainNode; dim: GainNode; duck: GainNode; id: string } | null = null;
@@ -39,7 +45,6 @@ export class AudioEngine {
   /** Whoever asked for the current track; only they (or a new request) can stop it. */
   private musicOwner: unknown = null;
   private musicDim = 1;
-  private musicOn = true;
   private duckLevel = 1;
   private duckUntil = 0;
   /** Every sound that can be played: the manifest's, and those registered later. */
@@ -53,26 +58,37 @@ export class AudioEngine {
   private readonly lastPlayed = new Map<string, number>();
   private voices = 0;
   private volume = 0.8;
-  private mute = false;
+  /** The switches as last applied, to tell which one a change of the store was. */
+  private soundOn: boolean;
+  private musicOn: boolean;
   private readonly muteListeners = new Set<() => void>();
+  private readonly unsubscribe: () => void;
   private disposed = false;
 
-  constructor() {
+  constructor(private readonly store: SettingsStore = globalSettings) {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const saved = JSON.parse(raw) as { volume?: unknown; muted?: unknown; music?: unknown };
         if (typeof saved.volume === "number" && Number.isFinite(saved.volume)) this.volume = clamp(saved.volume, 0, 1);
-        if (typeof saved.muted === "boolean") this.mute = saved.muted;
-        if (typeof saved.music === "boolean") this.musicOn = saved.music;
+        // Kept here before the switches were settings, where "muted" silenced the music too: carried over once.
+        if (saved.muted === true) {
+          store.set("sound", false);
+          store.set("music", false);
+        } else if (saved.music === false) store.set("music", false);
+        if ("muted" in saved || "music" in saved) this.persist();
       }
     } catch {
       // Storage unavailable or corrupt: keep defaults.
     }
+    this.soundOn = store.get().sound;
+    this.musicOn = store.get().music;
+    this.unsubscribe = store.subscribe(() => this.follow());
   }
 
+  /** Whether effects, cues and voices are off (the "Sound" setting). The music is not. */
   get muted(): boolean {
-    return this.mute;
+    return !this.soundOn;
   }
 
   get musicEnabled(): boolean {
@@ -83,42 +99,95 @@ export class AudioEngine {
     return this.volume;
   }
 
-  /** Call from a user gesture (click / key press). Safe to call repeatedly. */
-  unlock(): void {
+  /**
+   * Starts the audio as early as the browser allows, before any gesture: the context is made (suspended, unless the
+   * browser lets this page play sound on its own), the sounds start loading and decoding, and the track asked for
+   * starts buffering. `audible` says whether it can be heard yet; the first gesture (`unlock`) makes it so.
+   */
+  prime(): void {
     if (this.disposed) return;
     try {
-      if (!this.ctx) {
-        const Ctor =
-          window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-        if (!Ctor) return;
-        const ctx = new Ctor();
-        const master = ctx.createGain();
-        const limiter = ctx.createDynamicsCompressor();
-        limiter.threshold.value = -10;
-        limiter.knee.value = 8;
-        limiter.ratio.value = 6;
-        limiter.attack.value = 0.003;
-        limiter.release.value = 0.12;
-        master.connect(limiter);
-        limiter.connect(ctx.destination);
-        const sfx = ctx.createGain();
-        const cue = ctx.createGain();
-        const voice = ctx.createGain();
-        sfx.connect(master);
-        cue.connect(master);
-        voice.connect(master);
-        this.buses = { sfx, cue, voice };
-        this.ctx = ctx;
-        this.master = master;
-        this.limiter = limiter;
-        this.applyMaster();
-      }
-      if (this.ctx.state === "suspended") void this.ctx.resume().catch(() => undefined);
+      this.ensureContext();
+      if (this.ctx?.state === "suspended") void this.ctx.resume().catch(() => undefined);
       if (this.wantMusic && this.music?.id !== this.wantMusic) this.startMusic(this.wantMusic);
       void this.load([...this.wanted]);
     } catch {
       // No audio on this device: stay silent.
     }
+  }
+
+  /** Whether sound reaches the speakers now: the context runs (the browser has let it, on a gesture or on its own). */
+  get audible(): boolean {
+    return this.ctx?.state === "running";
+  }
+
+  /** Resolves once every sound asked for so far has loaded (or failed). */
+  settled(): Promise<void> {
+    return Promise.all(this.loads.values()).then(() => undefined);
+  }
+
+  /**
+   * Resolves once the current track is playing with enough buffered to go on (or failed, or there is none). A track
+   * the browser has not let play yet counts as ready at once: some browsers (Safari) buffer nothing before it plays,
+   * and it streams from the moment it does.
+   */
+  musicReady(): Promise<void> {
+    const el = this.music?.el;
+    if (!el || el.paused || el.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => {
+        for (const type of ["canplay", "error", "pause"]) el.removeEventListener(type, done);
+        resolve();
+      };
+      for (const type of ["canplay", "error", "pause"]) el.addEventListener(type, done);
+    });
+  }
+
+  /** Call from a user gesture (click / key press). Safe to call repeatedly. */
+  unlock(): void {
+    if (this.disposed) return;
+    try {
+      this.ensureContext();
+      if (!this.ctx) return;
+      if (this.ctx.state === "suspended") void this.ctx.resume().catch(() => undefined);
+      if (this.wantMusic && this.music?.id !== this.wantMusic) this.startMusic(this.wantMusic);
+      // A track started before the gesture was refused by the browser: it plays now.
+      else if (this.music?.el.paused) void this.music.el.play().catch(() => undefined);
+      void this.load([...this.wanted]);
+    } catch {
+      // No audio on this device: stay silent.
+    }
+  }
+
+  /** Makes the context and its buses once. Without a gesture the browser may keep it suspended. */
+  private ensureContext(): void {
+    if (this.ctx || this.disposed) return;
+    const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!Ctor) return;
+    const ctx = new Ctor();
+    const master = ctx.createGain();
+    const limiter = ctx.createDynamicsCompressor();
+    limiter.threshold.value = -10;
+    limiter.knee.value = 8;
+    limiter.ratio.value = 6;
+    limiter.attack.value = 0.003;
+    limiter.release.value = 0.12;
+    master.connect(limiter);
+    limiter.connect(ctx.destination);
+    const sounds = ctx.createGain();
+    sounds.connect(master);
+    const sfx = ctx.createGain();
+    const cue = ctx.createGain();
+    const voice = ctx.createGain();
+    sfx.connect(sounds);
+    cue.connect(sounds);
+    voice.connect(sounds);
+    this.buses = { sfx, cue, voice };
+    this.ctx = ctx;
+    this.master = master;
+    this.sounds = sounds;
+    this.limiter = limiter;
+    this.applyMaster();
   }
 
   /** Adds sounds to the ones that can be played (a champion's voice pack). Their files load when `load` asks for them. */
@@ -127,8 +196,8 @@ export class AudioEngine {
   }
 
   /**
-   * Fetches and decodes these sounds, each once. Before the first gesture there is nothing to decode with: they are
-   * remembered and load on `unlock`. Resolves when the ones that could be started are in (or have failed).
+   * Fetches and decodes these sounds, each once. Before the context exists (`prime` or the first gesture) there is
+   * nothing to decode with: they are remembered and load then. Resolves when the ones that could be started are in (or have failed).
    */
   load(ids: readonly string[]): Promise<void> {
     for (const id of ids) if (this.defs.has(id)) this.wanted.add(id);
@@ -157,7 +226,7 @@ export class AudioEngine {
   play(id: string, opts: PlayOptions = {}): (() => void) | null {
     const ctx = this.ctx;
     const buses = this.buses;
-    if (!ctx || !buses || this.mute || this.disposed || ctx.state !== "running") return null;
+    if (!ctx || !buses || !this.soundOn || this.disposed || ctx.state !== "running") return null;
     const def = this.defs.get(id);
     const buffer = this.pickVariant(id);
     if (!def || !buffer) return null;
@@ -213,7 +282,7 @@ export class AudioEngine {
     }
   }
 
-  /** Starts a looping track (or keeps it if it already plays). Before unlock, it starts on the first gesture. */
+  /** Starts a looping track (or keeps it if it already plays). Before the context exists, it starts with it (`prime`, `unlock`). */
   playMusic(id: string | null, owner: unknown = null): void {
     this.musicOwner = owner;
     this.wantMusic = id && MUSIC[id] ? id : null;
@@ -252,15 +321,9 @@ export class AudioEngine {
     if (ctx && this.music) this.music.dim.gain.setTargetAtTime(this.musicDim, ctx.currentTime, 0.15);
   }
 
+  /** Turns the music on or off: the "Music" setting. */
   setMusicEnabled(on: boolean): void {
-    this.musicOn = on;
-    const ctx = this.ctx;
-    const m = this.music;
-    if (ctx && m) {
-      m.fade.gain.cancelScheduledValues(ctx.currentTime);
-      m.fade.gain.setTargetAtTime(on ? MUSIC[m.id]!.volume : 0, ctx.currentTime, 0.2);
-    }
-    this.persist();
+    this.store.set("music", on);
   }
 
   setMasterVolume(v: number): void {
@@ -269,15 +332,32 @@ export class AudioEngine {
     this.persist();
   }
 
+  /** Turns effects, cues and voices off or on: the "Sound" setting. The music plays on. */
   setMuted(m: boolean): void {
-    if (m === this.mute) return;
-    this.mute = m;
-    this.applyMaster();
-    this.persist();
-    for (const fn of this.muteListeners) fn();
+    if (m === !this.soundOn) return;
+    this.store.set("sound", !m);
   }
 
-  /** Calls `fn` whenever muting changes, from a button or the M key; returns the unsubscribe. */
+  /** Brings the engine to the store's switches, after a change from anywhere: a button, a key, the settings panel. */
+  private follow(): void {
+    const { sound, music } = this.store.get();
+    if (sound !== this.soundOn) {
+      this.soundOn = sound;
+      this.applyMaster();
+      for (const fn of this.muteListeners) fn();
+    }
+    if (music !== this.musicOn) {
+      this.musicOn = music;
+      const ctx = this.ctx;
+      const m = this.music;
+      if (ctx && m) {
+        m.fade.gain.cancelScheduledValues(ctx.currentTime);
+        m.fade.gain.setTargetAtTime(music ? MUSIC[m.id]!.volume : 0, ctx.currentTime, 0.2);
+      }
+    }
+  }
+
+  /** Calls `fn` whenever the "Sound" setting changes, from a button, the M key or the settings panel; returns the unsubscribe. */
   onMuteChange(fn: () => void): () => void {
     this.muteListeners.add(fn);
     return () => this.muteListeners.delete(fn);
@@ -285,6 +365,7 @@ export class AudioEngine {
 
   dispose(): void {
     this.disposed = true;
+    this.unsubscribe();
     this.music?.el.pause();
     this.music = null;
     this.buffers.clear();
@@ -293,6 +374,7 @@ export class AudioEngine {
     const ctx = this.ctx;
     this.ctx = null;
     this.master = null;
+    this.sounds = null;
     this.limiter = null;
     this.buses = null;
     if (ctx && ctx.state !== "closed") void ctx.close().catch(() => undefined);
@@ -365,12 +447,13 @@ export class AudioEngine {
   }
 
   private applyMaster(): void {
-    if (this.master) this.master.gain.value = this.mute ? 0 : this.volume;
+    if (this.master) this.master.gain.value = this.volume;
+    if (this.sounds) this.sounds.gain.value = this.soundOn ? 1 : 0;
   }
 
   private persist(): void {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ volume: this.volume, muted: this.mute, music: this.musicOn }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({ volume: this.volume }));
     } catch {
       // Ignore: settings just will not survive a reload.
     }

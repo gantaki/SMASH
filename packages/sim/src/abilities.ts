@@ -136,11 +136,16 @@ export function blinkTarget(state: MatchState, u: ChampionUnit, a: AbilityOf<"bl
   return { ...resolveSolid(state, reached.x, reached.z, u.radius), folded: false };
 }
 
+/** Seconds until a press could start the slot's ability for its cooldowns: the button's, and an EX's own as well. */
+function cooldownLeft(u: ChampionUnit, slot: AbilitySlot, a: Ability): number {
+  return a.exCooldown ? Math.max(u.cooldowns[slot], u.exCooldowns[slot]) : u.cooldowns[slot];
+}
+
 /** Cooldown over and enough energy for the slot's ability as a press would start it (`ex`: its EX version). */
 export function isReady(u: ChampionUnit, slot: AbilitySlot, ex = false): boolean {
   const a = kitAbility(u, slot, ex);
   if (!a) return false;
-  return u.cooldowns[slot] <= 0 && (!a.energyCost || u.energy >= a.energyCost);
+  return cooldownLeft(u, slot, a) <= 0 && (!a.energyCost || u.energy >= a.energyCost);
 }
 
 /** Energy a wind-up in progress will take when it fires: it is not there to be spent on anything else meanwhile. */
@@ -208,7 +213,8 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
   // Another button pressed during the champion's own action waits it out before anything else is asked of it: a
   // cooldown that ends meanwhile is no refusal (a command is not held up by an action, and answers for itself below).
   if (a.kind !== "companionCommand" && ownAction(u)) return { reason: "busy", time: 0 };
-  if (u.cooldowns[slot] > 0) return { reason: "cooldown", time: u.cooldowns[slot] };
+  const cd = cooldownLeft(u, slot, a);
+  if (cd > 0) return { reason: "cooldown", time: cd };
   if (a.energyCost && u.energy < a.energyCost) return { reason: "energy", time: 0 };
   // An empty drum says so, though the reload it is under is what blocks the button.
   if (((a.kind === "projectile" && a.magazine) || (a.kind === "buff" && a.spendsMagazine)) && u.ammo <= 0) return { reason: "reload", time: 0 };
@@ -333,6 +339,7 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
   }
   // The order the cooldown buttons were used in, the latest first: what an Encore gives back (EncoreAbility).
   if (COOLDOWN_SLOTS.includes(slot)) u.recent = [slot, ...u.recent.filter((s) => s !== slot)];
+  if (a.exCooldown) u.exCooldowns[slot] = a.exCooldown * ctx.state.tuning.cooldown;
   if (a.kind !== "companionCommand") {
     u.recovery = a.recovery ?? 0;
     const dx = u.aim.x - u.x;

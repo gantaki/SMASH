@@ -672,8 +672,36 @@ describe("bots", () => {
       });
       expect(result.ticks).toBeGreaterThan(0);
     }
-    for (const id of [FEATHER.id, PINCER.id, LURE.id, kit.companion!.id, SWITCH.id, FAKE.id, HALL.id]) expect(fired, id).toContain(id);
+    // (Not the Hall of Mirrors: whether a match fills her bar and then gives her the moment is the match's own course.
+    // The bot's press of it has its own scene below.)
+    for (const id of [FEATHER.id, PINCER.id, LURE.id, kit.companion!.id, SWITCH.id, FAKE.id]) expect(fired, id).toContain(id);
     expect(pops).toBeGreaterThan(0);
     // (A whole bot match: a few seconds on a loaded runner.)
   }, 30_000);
+
+  it("with her bar full and an enemy in its reach, a bot raises the Hall of Mirrors round them and takes a place on the ring", () => {
+    const state = createMatch({ seed: 5, mode: "duel", players: [{ champion: "feint", controller: "bot", difficulty: "hard" }, { champion: "grakk", controller: "human" }] });
+    const inputs = [emptyInput(), emptyInput()];
+    for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, inputs);
+    state.obstacles = [];
+    const f = championOfTeam(state, 0);
+    const foe = championOfTeam(state, 1);
+    place(f, 0, 0);
+    place(foe, 0, 6);
+    let raised = false;
+    for (let i = 0; i < Math.round(12 / TICK_DT) && !raised; i++) {
+      // The bar is kept full (her EX spends it) and the enemy on its feet: only the press is looked at.
+      f.energy = rules.energy.max;
+      foe.hp = foe.maxHp;
+      f.hp = f.maxHp;
+      raised = step(state, inputs).some((e) => e.t === "abilityFire" && e.abilityId === HALL.id);
+    }
+    // (The enemy stands still, and a ranged bot then hangs back at the edge of her feathers' reach, a little past
+    // the ring's own: it is raised from there all the same.)
+    expect(raised).toBe(true);
+    // Round the enemy, not round herself: they are inside the ring.
+    const hall = doublesOf(state, f).filter((u) => !u.dead && u.mode === "double");
+    expect(hall.length).toBeGreaterThan(0);
+    for (const u of [f, ...hall]) expect(Math.hypot(u.x - foe.x, u.z - foe.z)).toBeLessThan(HALL.radius * 2);
+  });
 });

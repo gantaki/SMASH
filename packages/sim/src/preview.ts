@@ -1,7 +1,7 @@
 // Read-only forecasts: where a shove would take a unit as things stand. Nothing here changes the state; the rules it
-// mirrors are knock() and moveForced() in combat.ts. Bots ask it whether a shove would end in something solid.
+// mirrors are knock() and moveForced() in combat.ts. Bots ask it whether a shove would end in a slam.
 
-import { arena } from "@smash/content";
+import { OBSTACLE_IMPACT, arena, type Impact } from "@smash/content";
 import { wallPenetration } from "./floor.ts";
 import { blocker, obstaclePenetration } from "./geometry.ts";
 import type { ChampionUnit, MatchState, Unit } from "./state.ts";
@@ -16,15 +16,19 @@ export interface ShoveOutcome {
   /** Where the shove ends (a slide on ice after it is not counted). */
   x: number;
   z: number;
-  /** It runs into something solid on the way: an obstacle, a companion lying as cover, the arena wall. */
+  /** What it runs into on the way, if anything (OBSTACLE_IMPACT; a companion lying as cover and the arena wall slam). */
+  impact: Impact | null;
+  /** It ends in a slam: it runs into something hard (stone, concrete, a raised wall, a companion lying as cover, the arena wall). */
   slam: boolean;
 }
+
+const ended = (x: number, z: number, impact: Impact | null): ShoveOutcome => ({ x, z, impact, slam: impact === "slam" });
 
 /**
  * Where a shove of `distance` meters along (nx, nz) would take `t` as things stand. As in knock(): the distance is
  * carried further by its light and adrift (displacementFactor) and scaled by the floor
- * it starts on, unless it is `carried` (a charge). A bumper
- * ends the path without a slam: it throws the body back out instead. A portal on the way takes the body through, as
+ * it starts on, unless it is `carried` (a charge). Whatever it runs into ends the path: wood with a bump, a bumper
+ * with a bounce (it throws the body back out, which is not followed), anything hard with a slam. A portal on the way takes the body through, as
  * updatePortalsAndPads() does. `limit`: the body goes no further than this (a tug).
  */
 export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number, distance: number, carried = false, limit = Infinity): ShoveOutcome {
@@ -54,16 +58,16 @@ export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number,
     inPortal = inside;
     for (const o of state.obstacles) {
       const pen = obstaclePenetration(o, x, z, t.radius);
-      if (pen) return { x: x + pen.nx * pen.depth, z: z + pen.nz * pen.depth, slam: o.kind !== "bumper" };
+      if (pen) return ended(x + pen.nx * pen.depth, z + pen.nz * pen.depth, OBSTACLE_IMPACT[o.kind]);
     }
     for (const c of state.units) {
       if (c.kind !== "companion" || c.dead || c.mode !== "cover" || c === t) continue;
-      if (Math.hypot(x - c.x, z - c.z) < t.radius + c.radius) return { x, z, slam: true };
+      if (Math.hypot(x - c.x, z - c.z) < t.radius + c.radius) return ended(x, z, "slam");
     }
     const wall = wallPenetration(state, x, z, arena.wallMargin);
-    if (wall) return { x: x + wall.nx * wall.depth, z: z + wall.nz * wall.depth, slam: true };
+    if (wall) return ended(x + wall.nx * wall.depth, z + wall.nz * wall.depth, "slam");
   }
-  return { x, z, slam: false };
+  return ended(x, z, null);
 }
 
 /**

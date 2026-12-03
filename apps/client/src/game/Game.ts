@@ -2,19 +2,18 @@
 // 2v2 with bots, online rooms (a duel, or both players against two bots), the training range and the bot-vs-bot
 // demo behind the menu.
 
-import { getChampion, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId, type Tuning } from "@smash/content";
+import type { ArenaId, BotDifficulty, Tuning } from "@smash/content";
 import {
   TICK_DT,
   championOfSlot,
   champions,
   createMatch,
-  createTickClock,
   emptyInput,
   step,
   summarizeMatch,
+  summarizeRounds,
   trainingCommand,
   type MatchState,
-  type PlayerInput,
   type SimEvent,
   type SummaryRow,
   type TrainingCommand,
@@ -23,32 +22,20 @@ import {
 import type { AudioEngine } from "../audio/AudioEngine.ts";
 import { MUSIC_IDS, MUSIC_MIX } from "../audio/manifest.ts";
 import type { VoiceDirector } from "../audio/voice/VoiceDirector.ts";
-import type { P2PRoom } from "../net/p2p.ts";
-import type { OnlineMode } from "@smash/protocol";
-import { GuestSession, HOST_SLOT, HostSession, guestSlotOf, isKillCamPacket } from "../net/reconcile.ts";
+import type { ActiveOnlineMatch } from "../net/p2p.ts";
+import { GuestSession, HostSession } from "../net/reconcile.ts";
+import { MatchClock } from "./MatchClock.ts";
+import { MatchInput } from "./MatchInput.ts";
 import { ReplayRecorder, type Replay } from "../net/replay.ts";
 import { Hud } from "./Hud.ts";
 import { killCamDuration, planKillCam, type KillCam } from "./killcam.ts";
 import { GameView } from "./render/GameView.ts";
 import { DEFAULT_FEEL, DeathSlowMo, type ViewFeel } from "./render/feel.ts";
 import { applyKitPatch, type KitPatch } from "./kitTuning.ts";
+import { LOADED_RESEND_S, MATCH_LOAD_MAX_S, MATCH_LOAD_MIN_S, PEER_LOAD_WAIT_S, lineupOf, type Lineup } from "./matchLoading.ts";
 
 /** "duel2": 2v2, the player with a bot ally against two bots. */
 export type GameMode = "duel" | "duel2" | "training" | "demo" | "online";
-
-export interface OnlineGameOptions {
-  role: "host" | "guest";
-  seed: number;
-  hostChampion: ChampionId;
-  guestChampion: ChampionId;
-  arena: ArenaId;
-  /** A duel when left out; "coop": host and guest together against `bots`. */
-  mode?: OnlineMode;
-  bots?: readonly ChampionId[];
-  difficulty?: BotDifficulty;
-  room: P2PRoom;
-  onOpponentLeft?: () => void;
-}
 
 export interface TrainingStats {
   /** Damage per second to the opponent (the dummy or a sparring bot) over the last few seconds. */
@@ -71,6 +58,8 @@ export interface MatchSummary {
   rows: SummaryRow[];
   /** Who won each round, in order (a team, or -1 for a replayed round). */
   rounds: (0 | 1 | -1)[];
+  /** The same table for each round alone, in the order of `rounds`. */
+  roundRows: SummaryRow[][];
   viewerSlot: number;
   viewerTeam: 0 | 1;
 }
@@ -95,15 +84,19 @@ export interface GameOptions {
   audio: AudioEngine;
   /** The champions' voice lines; shared with the menu, so that a match starting cuts the menu's line. */
   voice: VoiceDirector;
-  online?: OnlineGameOptions;
+  online?: ActiveOnlineMatch;
   /** `summary`: the match score, one row a champion, and which one is the viewer's. */
   onMatchEnd?: (won: boolean, score: [number, number], summary: MatchSummary) => void;
   onPause?: (paused: boolean) => void;
   onTrainingStats?: (s: TrainingStats) => void;
+  /**
+   * The loading screen before the fight (ADR 0028; not behind the menu): how much has loaded, 0..1, and that the
+   * fight has started. Until then the match is drawn but does not run, and takes no input.
+   */
+  onLoadProgress?: (share: number) => void;
+  onBegin?: () => void;
 }
 
-const KEY_SLOTS: Record<string, AbilitySlot> = { Space: "mobility", KeyQ: "q", KeyE: "e", KeyR: "companion", KeyX: "ultimate" };
-const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
 const TRAINING_KEYS: Record<string, TrainingCommand> = {
   Digit1: { t: "toggleFreeCooldowns" },
   Digit2: { t: "toggleFreeEnergy" },
@@ -115,12 +108,6 @@ const TRAINING_KEYS: Record<string, TrainingCommand> = {
 const DPS_WINDOW = 4;
 /** Body class while the kill cam plays: hides the HUD and shows letterbox bars (styles.css). */
 const KILLCAM_CLASS = "killcam";
-/** Mouse buttons in PointerEvent.buttons. */
-const LMB_BIT = 1;
-const RMB_BIT = 2;
-const MMB_BIT = 4;
-/** PointerEvent.button (0 left, 1 middle, 2 right) to its bit in PointerEvent.buttons. */
-const BUTTON_BITS = [LMB_BIT, MMB_BIT, RMB_BIT];
 /** Online: the host holds the match this much longer than the kill cam lasts, so the guest's replay is over too. */
 const HOLD_MARGIN = 0.3;
 /** Online guest: how long to wait for the kill cam replay before showing the round's end without it. */
@@ -142,22 +129,13 @@ export class Game {
   private readonly guestSession: GuestSession | null = null;
   private readonly view: GameView;
   private readonly hud: Hud | null;
-  private readonly clock = createTickClock();
-  private readonly keys = new Set<string>();
-  /** Presses since the last frame, each with whether the EX modifier (Shift) was down when it was made. */
-  private readonly presses: { slot: AbilitySlot; ex: boolean }[] = [];
+  private readonly clock: MatchClock;
+  private readonly controls = new MatchInput();
   /** Shift as the last keyboard or pointer event reported it (for the HUD: the slots that would play their EX version). */
   private exHeld = false;
   private readonly mouse = { x: innerWidth / 2, y: innerHeight / 2 };
   private aim = { x: 0, z: 0 };
-  private holdPrimary = false;
-  /** PointerEvent.buttons as last seen: presses and releases are the bits that changed (see `onButtons`). */
-  private mouseButtons = 0;
-  private cancelPressed = false;
-  private paused = false;
-  private menuOpen = false;
   private raf = 0;
-  private last = performance.now();
   private time = 0;
   private disposed = false;
   private readonly hits: { t: number; amount: number }[] = [];
@@ -178,19 +156,25 @@ export class Game {
   private hostHold = 0;
   /** Online guest: events of the tick that decided a round, kept back for the kill cam replay to show. */
   private held: { events: SimEvent[]; state: MatchState; age: number } | null = null;
+  /** The fight has started: before it, the loading screen is up (ADR 0028). The demo behind the menu never waits. */
+  private begun: boolean;
+  /** All remote players have confirmed loading this match. */
+  private peerLoaded = false;
+  private onPeerLoaded: (() => void) | null = null;
 
   constructor(private readonly opts: GameOptions) {
     const { mode } = opts;
     // Before the match is built (it reads the champions' health): the range's kit changes, or the kits as loaded.
     applyKitPatch(mode === "training" ? (opts.kit ?? {}) : {});
-    this.viewerSlot = mode === "online" && opts.online?.role === "guest" ? guestSlotOf(opts.online) : HOST_SLOT;
+    this.clock = new MatchClock(performance.now(), mode === "online");
+    this.viewerSlot = opts.online?.localSlot ?? 0;
     this.viewerTeam = teamOfSlot(this.viewerSlot);
     if (mode === "online" && opts.online) {
       if (opts.online.role === "host") {
         this.hostSession = new HostSession(opts.online);
         this.state = this.hostSession.state;
       } else {
-        this.guestSession = new GuestSession(opts.online);
+        this.guestSession = new GuestSession(opts.online, this.viewerSlot);
         this.state = this.guestSession.state;
       }
     } else {
@@ -231,25 +215,89 @@ export class Game {
     );
     this.view.orbit = mode === "demo";
     this.aim = { x: me.x, z: me.z + (this.viewerTeam === 0 ? -6 : 6) };
+    this.begun = mode === "demo";
     if (mode !== "demo") this.bindInput();
-    // Presentation-only randomness: which battle track plays never reaches the sim.
+    // Presentation-only randomness: which battle track plays never reaches the sim. It starts on the loading screen.
     if (mode !== "demo" && MUSIC_IDS.length > 0) opts.audio.playMusic(MUSIC_IDS[Math.floor(Math.random() * MUSIC_IDS.length)]!, this);
     if (mode === "online" && opts.online) this.bindOnline(opts.online);
-    if (mode === "duel" || mode === "duel2" || mode === "online") this.hud?.message("Round 1", 1.1, true);
-    if (mode === "training") this.hud?.message("Training: 1–6 are the range commands; 6 switches between the mechanics lab and the arena", 2.5);
     this.raf = requestAnimationFrame(this.frame);
+    if (!this.begun) void this.load();
   }
 
-  private bindOnline(online: OnlineGameOptions): void {
-    const { room, onOpponentLeft } = online;
+  /** Who fights, as the loading screen shows them. */
+  get lineup(): Lineup {
+    return lineupOf(this.state, this.viewerSlot);
+  }
+
+  /**
+   * The loading screen (ADR 0028): everything the fight can show is loaded, compiled and uploaded while the match is
+   * drawn but held (GameView.prepare), the sounds and voices are decoded, the screen has shown for its minimum, and
+   * online both players are done; then the fight starts. Never longer than the maximum: what is left finishes in the
+   * fight.
+   */
+  private async load(): Promise<void> {
+    const started = performance.now();
+    const sleep = (s: number) => new Promise<void>((r) => window.setTimeout(r, s * 1000));
+    let view = 0;
+    const work = Promise.all([
+      this.view.prepare((share) => {
+        view = share;
+        if (!this.disposed) this.opts.onLoadProgress?.(view * 0.9);
+      }),
+      this.opts.audio.settled(),
+    ]).then(() => !this.disposed && this.opts.onLoadProgress?.(1));
+    await Promise.race([work, sleep(MATCH_LOAD_MAX_S)]);
+    const waited = (performance.now() - started) / 1000;
+    if (waited < MATCH_LOAD_MIN_S) await sleep(MATCH_LOAD_MIN_S - waited);
+    if (this.disposed || this.begun) return;
+    const online = this.opts.online;
+    if (this.opts.mode !== "online" || !online) return this.begin();
+    if (online.role === "host") {
+      // Both have loaded, or the guest is taking too long: the fight starts for both.
+      if (!this.peerLoaded) await Promise.race([new Promise<void>((r) => (this.onPeerLoaded = r)), sleep(PEER_LOAD_WAIT_S)]);
+      this.onPeerLoaded = null;
+      if (this.disposed) return;
+      online.room.sendControl({ t: "go", matchId: online.matchId });
+      return this.begin();
+    }
+    // The guest waits for the host's word (or its first snapshot), saying again now and then that it is ready.
+    while (!this.begun && !this.disposed) {
+      online.room.sendControl({ t: "loaded", matchId: online.matchId });
+      await sleep(LOADED_RESEND_S);
+    }
+  }
+
+  /** The fight starts: the sim runs, input counts, the champions speak. */
+  private begin(): void {
+    if (this.begun || this.disposed) return;
+    this.begun = true;
+    const { mode } = this.opts;
+    this.view.begin();
+    if (mode === "duel" || mode === "duel2" || mode === "online") this.hud?.message("Round 1", 1.1, true);
+    if (mode === "training") this.hud?.message("Training: 1–6 are the range commands; 6 switches between the mechanics lab and the arena", 2.5);
+    this.opts.onBegin?.();
+    // The player looked away while it loaded: an offline match starts paused, as it would have on the blur.
+    if (mode !== "online" && !document.hasFocus()) this.setPaused(true);
+  }
+
+  private bindOnline(online: ActiveOnlineMatch): void {
+    const { room, peerIds } = online;
+    const loadingPeers = new Set(peerIds.filter((id): id is string => id !== null));
     if (this.hostSession) {
-      this.cleanup.push(room.onInput((inp) => this.hostSession!.pushGuestInput(inp)));
+      this.cleanup.push(
+        room.onInput((inp, fromId) => {
+          const slot = peerIds.indexOf(fromId);
+          if (slot > 0) this.hostSession!.pushInput(slot, inp);
+        }),
+      );
     } else if (this.guestSession) {
       this.cleanup.push(
-        room.onSnap((snap) => {
+        room.onSnap((snap, fromId) => {
+          if (fromId !== peerIds[0]) return;
           const before = this.state;
           const res = this.guestSession!.applySnapshot(snap);
           if (!res) return;
+          this.begin();
           this.state = this.guestSession!.state;
           this.deathSlow.observe(this.state.units);
           this.view.correct(before, this.state);
@@ -263,10 +311,8 @@ export class Game {
           if (res.events.some((e) => e.t === "phase" && e.phase !== "roundEnd")) this.endKillcam();
           this.view.handle(res.events, res.authState);
         }),
-        room.onKillCam((packet) => {
-          if (!isKillCamPacket(packet)) return;
-          // The host holds the match while both players watch: stop predicting until it moves again.
-          this.guestSession!.freeze(packet.tick);
+        room.onKillCam((packet, fromId) => {
+          if (fromId !== peerIds[0] || !this.guestSession!.freeze(packet)) return;
           this.state = this.guestSession!.state;
           const started = this.killcamEnabled && this.startKillcam(packet);
           if (!started) this.flushHeld();
@@ -275,11 +321,17 @@ export class Game {
       );
     }
     this.cleanup.push(
-      room.onPeerLeave(() => onOpponentLeft?.()),
-      room.onControl((msg) => {
-        if (msg.t === "leave") onOpponentLeft?.();
+      room.onControl((msg, fromId) => {
+        if (msg?.t === "loaded" && msg.matchId === online.matchId && this.hostSession && loadingPeers.delete(fromId) && loadingPeers.size === 0) this.peerReady();
+        if (msg?.t === "go" && msg.matchId === online.matchId && this.guestSession && fromId === peerIds[0]) this.begin();
       }),
     );
+  }
+
+  /** Release the host loading screen after the last participant is ready. */
+  private peerReady(): void {
+    this.peerLoaded = true;
+    this.onPeerLoaded?.();
   }
 
   /** Guest: show the round's end right away (no kill cam is coming, or it is switched off). */
@@ -301,8 +353,8 @@ export class Game {
   private bindInput(): void {
     const { canvas } = this.opts;
     this.listen(window, "keydown", (e) => {
-      // Typing in the chat (or any other field) is not playing.
-      if (isTextField(e.target)) return;
+      // Typing in the chat (or any other field) is not playing; nor is anything pressed on the loading screen.
+      if (isTextField(e.target) || !this.begun) return;
       const k = e.code;
       this.exHeld = e.shiftKey;
       if (this.state.phase === "matchEnd") {
@@ -311,29 +363,36 @@ export class Game {
         return;
       }
       if (k === "Space" || k.startsWith("Arrow")) e.preventDefault();
-      if (MOVE_KEYS.has(k) && !this.menuOpen) this.keys.add(k);
-      if (e.repeat) return;
+      // Tab held: the whole kit over the slots (Hud.showKit), not the browser's focus going round the page.
+      if (k === "Tab") {
+        e.preventDefault();
+        this.hud?.showKit(!this.controls.menuOpen);
+        return;
+      }
+      if (e.repeat) {
+        this.controls.keyDown(k, true);
+        return;
+      }
       if (k === "Escape" || k === "KeyP") return this.setPaused(!this.isPaused);
       if (k === "KeyM") return this.opts.audio.setMuted(!this.opts.audio.muted);
       if (k === "KeyN") return this.opts.audio.setMusicEnabled(!this.opts.audio.musicEnabled);
-      if (this.menuOpen) return;
-      if (k === "KeyC") this.cancelPressed = true;
+      if (this.controls.menuOpen) return;
       if (k === "Space" && this.killcam) return this.endKillcam(true);
-      this.keys.add(k);
-      const slot = KEY_SLOTS[k];
-      if (slot) this.presses.push({ slot, ex: e.shiftKey });
+      this.controls.keyDown(k, false, e.shiftKey);
       const cmd = TRAINING_KEYS[k];
       if (cmd) this.command(cmd);
     });
     this.listen(window, "keyup", (e) => {
-      this.keys.delete(e.code);
+      this.controls.keyUp(e.code);
+      if (e.code === "Tab") this.hud?.showKit(false);
       this.exHeld = e.shiftKey;
     });
     // Opening the chat lets go of everything held: the keys typed next will not reach the game to release them.
     this.listen(window, "focusin", (e) => {
       if (!isTextField(e.target)) return;
-      this.keys.clear();
-      this.holdPrimary = false;
+      this.controls.clear();
+      this.exHeld = false;
+      this.hud?.showKit(false);
     });
     // Pointer events are per pointer, not per button: pressing a second button while one is held, or letting go of one
     // while another is still down, comes as a pointermove. So every pointer event goes through `onButtons`, which reads
@@ -342,7 +401,7 @@ export class Game {
       this.mouse.x = e.clientX;
       this.mouse.y = e.clientY;
       this.exHeld = e.shiftKey;
-      this.onButtons(e.buttons, e.target === canvas, 0, e.shiftKey);
+      this.controls.pointer(e.buttons, this.begun && e.target === canvas, undefined, e.shiftKey);
     });
     // On the window, so a button pressed over the interface is known to be down and dragging it onto the arena is no press.
     // Its own button is always a press, even if the last known `buttons` had it down already: a release outside the
@@ -351,10 +410,10 @@ export class Game {
       this.mouse.x = e.clientX;
       this.mouse.y = e.clientY;
       this.exHeld = e.shiftKey;
-      this.onButtons(e.buttons, e.target === canvas, BUTTON_BITS[e.button] ?? 0, e.shiftKey);
+      this.controls.pointer(e.buttons, this.begun && e.target === canvas, e.button, e.shiftKey);
     });
     this.listen(canvas, "pointerdown", () => this.opts.audio.unlock());
-    this.listen(window, "pointerup", (e) => this.onButtons(e.buttons, false));
+    this.listen(window, "pointerup", (e) => this.controls.pointer(e.buttons, false));
     // Mouse events do come for every button: no autoscroll on a middle click, chorded or not.
     this.listen(canvas, "mousedown", (e) => {
       if (e.button === 1) e.preventDefault();
@@ -369,33 +428,21 @@ export class Game {
     canvas.addEventListener("wheel", onWheel, { passive: false });
     this.cleanup.push(() => canvas.removeEventListener("wheel", onWheel));
     this.listen(window, "blur", () => {
-      this.keys.clear();
-      this.holdPrimary = false;
+      this.controls.clear();
+      this.exHeld = false;
+      this.hud?.showKit(false);
       if (this.opts.mode !== "online" && this.state.phase !== "matchEnd") this.setPaused(true);
     });
   }
 
   get isPaused(): boolean {
-    return this.opts.mode === "online" ? this.menuOpen : this.paused;
+    return this.controls.menuOpen;
   }
 
   setPaused(paused: boolean): void {
-    if (this.opts.mode === "demo" || this.state.phase === "matchEnd") return;
-    if (this.opts.mode === "online") {
-      if (paused === this.menuOpen) return;
-      this.menuOpen = paused;
-      if (paused) {
-        this.holdPrimary = false;
-          this.keys.clear();
-      }
-      this.opts.onPause?.(paused);
-      this.dimMusic();
-      return;
-    }
-    if (paused === this.paused) return;
-    this.paused = paused;
-    this.holdPrimary = false;
-    this.keys.clear();
+    if (this.opts.mode === "demo" || !this.begun || this.state.phase === "matchEnd" || this.isPaused === paused) return;
+    if (paused) this.hud?.showKit(false);
+    this.controls.setMenuOpen(paused);
     this.opts.onPause?.(paused);
     this.dimMusic();
   }
@@ -430,64 +477,12 @@ export class Game {
     this.view.setFeel(feel);
   }
 
-  private input(): PlayerInput {
-    if (this.menuOpen) {
-      this.presses.length = 0;
-      this.cancelPressed = false;
-      return { move: { x: 0, z: 0 }, aim: { ...this.aim }, press: [], holdPrimary: false, cancel: false, ex: [], held: [] };
-    }
-    const k = this.keys;
-    let x = 0;
-    let z = 0;
-    // The camera looks down -z, so "up" on screen is -z.
-    if (k.has("KeyW") || k.has("ArrowUp")) z -= 1;
-    if (k.has("KeyS") || k.has("ArrowDown")) z += 1;
-    if (k.has("KeyA") || k.has("ArrowLeft")) x -= 1;
-    if (k.has("KeyD") || k.has("ArrowRight")) x += 1;
-    const l = Math.hypot(x, z);
-    const cancel = this.cancelPressed;
-    this.cancelPressed = false;
-    const made = this.presses.splice(0);
-    const press = made.map((m) => m.slot);
-    // A press made with Shift down asks for the EX version.
-    const ex = made.filter((m) => m.ex).map((m) => m.slot);
-    return { move: l ? { x: x / l, z: z / l } : { x: 0, z: 0 }, aim: { ...this.aim }, press, holdPrimary: this.holdPrimary, cancel, ex, held: this.heldSlots() };
-  }
-
-  /** The slots whose key or mouse button is down now: how long one is held sets how far a charge goes (ChargeSpec). */
-  private heldSlots(): AbilitySlot[] {
-    const held = new Set<AbilitySlot>();
-    for (const [key, slot] of Object.entries(KEY_SLOTS)) if (this.keys.has(key)) held.add(slot);
-    if (this.holdPrimary) held.add("primary");
-    if (this.mouseButtons & RMB_BIT) held.add("secondary");
-    if (this.mouseButtons & MMB_BIT) held.add("companion");
-    return [...held];
-  }
-
-  /**
-   * The mouse buttons now held. A button that has come down is a press (only over the canvas, and not behind the menu);
-   * one that has gone up ends its hold, wherever the pointer is. `pressed`: bits known to have just come down.
-   */
-  private onButtons(buttons: number, overCanvas: boolean, pressed = 0, shift = false): void {
-    const down = (buttons & ~this.mouseButtons) | pressed;
-    const up = this.mouseButtons & ~buttons;
-    this.mouseButtons = buttons;
-    if (up & LMB_BIT) this.holdPrimary = false;
-    if (!overCanvas || this.menuOpen) return;
-    if (down & LMB_BIT) {
-      this.holdPrimary = true;
-      this.presses.push({ slot: "primary", ex: shift });
-    }
-    if (down & RMB_BIT) this.presses.push({ slot: "secondary", ex: shift });
-    if (down & MMB_BIT) this.presses.push({ slot: "companion", ex: shift });
-  }
-
   private track(events: SimEvent[], auth: MatchState = this.state): void {
     const dummy = championOfSlot(this.state, 1);
     for (const e of events) {
       if (e.t === "matchEnd") {
         this.opts.audio.stopMusic(this);
-        this.opts.onMatchEnd?.(e.winner === this.viewerTeam, e.score, { rows: summarizeMatch(auth), rounds: [...auth.stats.rounds], viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
+        this.opts.onMatchEnd?.(e.winner === this.viewerTeam, e.score, { rows: summarizeMatch(auth), rounds: [...auth.stats.rounds], roundRows: summarizeRounds(auth), viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
       }
       if (this.opts.mode === "training" && e.t === "damage" && e.target === dummy.id) {
         this.hits.push({ t: this.time, amount: e.amount + e.absorbed });
@@ -549,23 +544,21 @@ export class Game {
   private frame = (now: number): void => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.frame);
-    let dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
-    this.last = now;
-    if (this.paused) dt = 0;
-    this.time += dt;
-    // Slow motion scales game time; the guest gently matches its sim rate to the host's input buffer. A death slows
-    // everything for a moment (on the host and the guest alike, from the same state), unless the kill cam has it.
-    this.deathSlow.advance(dt);
-    const deathScale = this.opts.mode === "demo" || this.killcam ? 1 : this.deathSlow.scale(this.feel);
+    const paused = !this.begun || (this.isPaused && this.opts.mode !== "online");
+    const { elapsed, visualDt: dt, ticks, alpha, scale } = this.clock.advance(now, paused, (frameDt) => {
+      this.deathSlow.advance(frameDt);
+      const deathScale = this.opts.mode === "demo" ? 1 : this.deathSlow.scale(this.feel);
+      return this.killcam?.timeScale() ?? (this.guestSession?.clockScale ?? 1) * deathScale;
+    });
+    this.time += this.opts.mode === "online" ? elapsed : dt;
     if (!this.killcam && this.opts.mode !== "demo") this.view.setTimeSoundRate(this.deathSlow.soundRate(this.feel));
-    const simDt = this.killcam ? dt * this.killcam.timeScale() : (this.guestSession ? dt * this.guestSession.clockScale : dt) * deathScale;
+    const simDt = dt * scale;
 
     const aim = this.view.aimAt(this.mouse.x, this.mouse.y);
     if (aim && this.opts.mode !== "demo" && !this.killcam) this.aim = aim;
 
-    const ticks = this.clock.advance(simDt);
     // Key presses are edges: they go into the first tick of the frame only.
-    const input = ticks > 0 && this.opts.mode !== "demo" ? this.input() : null;
+    const input = ticks > 0 && this.opts.mode !== "demo" ? this.controls.read(this.aim) : null;
     for (let i = 0; i < ticks; i++) {
       const cam = this.killcam;
       if (cam?.replaying) {
@@ -603,12 +596,16 @@ export class Game {
         // A refused press is answered at once from the prediction; the host's report of it comes too late to matter.
         this.view.denied(this.guestSession.localEvents, this.state);
         this.deathSlow.observe(this.state.units);
-        if (net) this.opts.online!.room.sendInput(net);
+        if (net) {
+          const online = this.opts.online!;
+          online.room.sendInput(net, online.peerIds[0]!);
+        }
         continue;
       }
       this.view.snapshot(this.state);
-      if (this.killcamEnabled && this.state.phase === "fight") this.recorder.record(this.state, [tickInput, null]);
-      const events = step(this.state, [tickInput, null]);
+      const inputs = this.state.config.players.map((_, slot) => slot === this.viewerSlot ? tickInput : null);
+      if (this.killcamEnabled && this.state.phase === "fight") this.recorder.record(this.state, inputs);
+      const events = step(this.state, inputs);
       this.deathSlow.observe(this.state.units);
       this.track(events);
       if (!cam) this.view.denied(events, this.state);
@@ -627,24 +624,24 @@ export class Game {
       // The match is held during the kill cam, so its aftermath (the body flying) runs on the clock, not on ticks.
       const cam = this.killcam;
       if (cam && !cam.replaying) {
-        cam.advance(simDt);
+        cam.advance(elapsed * scale);
         if (cam.settled) this.view.normalSoundRate();
       }
       if (this.hostHold > 0) {
-        this.hostHold -= dt;
+        this.hostHold -= elapsed;
         if (this.hostHold <= 0) this.hostSession?.release();
       }
-      if (this.held && (this.held.age += dt) > HELD_EVENTS_TIMEOUT) this.flushHeld();
+      if (this.held && (this.held.age += elapsed) > HELD_EVENTS_TIMEOUT) this.flushHeld();
     }
     // The demo behind the menu loops forever.
     if (this.opts.mode === "demo" && this.state.phase === "matchEnd") {
-      this.opts.onMatchEnd?.(false, [0, 0], { rows: [], rounds: [], viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
+      this.opts.onMatchEnd?.(false, [0, 0], { rows: [], rounds: [], roundRows: [], viewerSlot: this.viewerSlot, viewerTeam: this.viewerTeam });
       return;
     }
     const me = championOfSlot(this.state, this.viewerSlot);
     const shown = this.killcam?.replaying ? this.killcam.state : this.state;
-    this.view.render(shown, this.paused ? 1 : this.clock.alpha, simDt, this.time, this.aim, dt);
-    this.hud?.update(this.state, me, dt, !this.menuOpen && this.exHeld);
+    this.view.render(shown, paused ? 1 : alpha, simDt, this.time, this.aim, dt);
+    this.hud?.update(this.state, me, dt, !this.controls.menuOpen && this.exHeld);
     this.statsTimer -= dt;
     if (this.statsTimer <= 0) {
       this.statsTimer = 0.25;

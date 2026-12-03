@@ -243,7 +243,6 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     anim: { weapon: "Head", gait: { walk: 3, run: 7, minScale: 1 }, abilities: {} },
   },
 };
-const MODEL_IDS = Object.keys(MODELS);
 
 /** How a model's weapon arm swings (see MODELS). */
 export function modelSwingAxis(id: string): "x" | "y" {
@@ -255,62 +254,73 @@ export function modelAnim(id: string): ModelAnim | undefined {
   return MODELS[id]?.anim;
 }
 
-const cache = new Map<string, { scene: THREE.Object3D; clips: THREE.AnimationClip[] }>();
+const cache = new Map<string, { scene: THREE.Object3D; clips: THREE.AnimationClip[] } | null>();
 
 /**
  * Props cut from a champion's model (tools/characters/extract_prop.py), served from assets/characters/<id>.glb: a
  * thrown weapon drawn as the one in hand (a projectile's `visual.prop`). Laid out for flight: the long axis along +z,
  * flat in XZ, the origin at the centre of mass.
  */
-const PROP_IDS = ["grakk_axe"] as const;
+const PROP_OWNERS: Record<string, string> = { grakk_axe: "grakk" };
+const assetIds = new Set([...Object.keys(MODELS), ...Object.keys(PROP_OWNERS)]);
 const props = new Map<string, { scene: THREE.Object3D; length: number }>();
-let loading: Promise<void> | null = null;
-let loaded = false;
+const loader = new GLTFLoader(new THREE.LoadingManager());
+const inFlight = new Map<string, Promise<void>>();
+let latestRoster = 0;
 
-/** Every listed model has finished loading (or failed and keeps its placeholder). */
-export function charactersLoaded(): boolean {
-  return loaded;
+export function characterModelStatus(id: string): "waiting" | "ready" | "unavailable" {
+  const model = cache.get(id);
+  if (model) return "ready";
+  return model === null || !assetIds.has(id) ? "unavailable" : "waiting";
 }
 
-/** Starts loading every listed model once. Safe to call repeatedly; failures leave the placeholder in use. */
-export function preloadCharacters(): Promise<void> {
-  loading ??= (async () => {
-    const loader = new GLTFLoader();
-    const loadProp = async (id: string) => {
-      try {
-        const gltf = await loader.loadAsync(`/characters/${id}.glb`);
-        // Shared by every copy: discard() of a projectile's view must leave them alone.
-        gltf.scene.traverse((o) => {
-          const mesh = o as THREE.Mesh;
-          if (!mesh.isMesh) return;
-          share(mesh.geometry);
-          mesh.material = keep(toonFrom(mesh.material as THREE.Material));
-        });
-        const size = new THREE.Box3().setFromObject(gltf.scene).getSize(new THREE.Vector3());
-        props.set(id, { scene: gltf.scene, length: Math.max(size.x, size.z) });
-      } catch (err) {
-        console.warn(`[characters] ${id}.glb not loaded`, err);
-      }
+export function loadCharacter(id: string): Promise<void> {
+  if (!assetIds.has(id) || cache.has(id)) return Promise.resolve();
+  const pending = inFlight.get(id);
+  if (pending) return pending;
+  const isProp = Object.hasOwn(PROP_OWNERS, id);
+  const request = loader.loadAsync(`/characters/${id}.glb`).then((gltf) => {
+    const convert = (material: THREE.Material) => {
+      const toon = toonFrom(material);
+      return isProp ? keep(toon) : toon;
     };
-    await Promise.all([
-      ...PROP_IDS.map(loadProp),
-      ...MODEL_IDS.map(async (id) => {
-        try {
-          const gltf = await loader.loadAsync(`/characters/${id}.glb`);
-          // The model's PBR materials become the inked cel look every champion uses (toon.ts).
-          gltf.scene.traverse((o) => {
-            const mesh = o as THREE.Mesh;
-            if (mesh.isMesh) mesh.material = Array.isArray(mesh.material) ? mesh.material.map(toonFrom) : toonFrom(mesh.material);
-          });
-          cache.set(id, { scene: gltf.scene, clips: gltf.animations });
-        } catch (err) {
-          console.warn(`[characters] ${id}.glb not loaded, using the placeholder`, err);
-        }
-      }),
-    ]);
-    loaded = true;
-  })();
-  return loading;
+    gltf.scene.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh) return;
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(convert) : convert(mesh.material);
+      if (isProp) share(mesh.geometry);
+    });
+    if (isProp) {
+      const size = new THREE.Box3().setFromObject(gltf.scene).getSize(new THREE.Vector3());
+      props.set(id, { scene: gltf.scene, length: Math.max(size.x, size.z) });
+    }
+    cache.set(id, { scene: gltf.scene, clips: gltf.animations });
+  }).catch((err: unknown) => {
+    cache.set(id, null);
+    console.warn(`[characters] ${id}.glb not loaded, using the placeholder`, err);
+  }).finally(() => inFlight.delete(id));
+  inFlight.set(id, request);
+  return request;
+}
+
+/** The match waits for its own assets. Background downloads use a separate loading manager from arena assets. */
+export function preloadMatchCharacters(heroes: readonly string[], companions: readonly string[]) {
+  const roster = ++latestRoster;
+  const props = Object.keys(PROP_OWNERS).filter((id) => heroes.includes(PROP_OWNERS[id]!));
+  const extras = [...companions, ...props];
+  const wanted = new Set([...heroes, ...extras]);
+  for (const id of wanted) if (cache.get(id) === null) cache.delete(id);
+
+  const ready = Promise.all(heroes.map(loadCharacter)).then(async () => {
+    if (roster === latestRoster) await Promise.all(extras.map(loadCharacter));
+  });
+  const background = ready.then(async () => {
+    for (const id of assetIds) {
+      if (roster !== latestRoster) return;
+      if (!wanted.has(id)) await loadCharacter(id);
+    }
+  });
+  return { ready, background };
 }
 
 /** A copy of a prop scaled to `length` meters (its long axis), or null when it is not loaded (yet). */

@@ -21,6 +21,15 @@ export interface WaterSpec {
   colors: { deep: number; shallow: number; ripple: number; foam: number };
 }
 
+/**
+ * How far up the leg the water stands on whoever wades (meters). A unit in water with a `depth` is drawn that much
+ * lower, so the water's surface lies `depth - WADE_KNEE` under the floor (GameView wades, the Mill Quay lays its canals
+ * there, a crate floats in it).
+ */
+export const WADE_KNEE = 0.45;
+/** Where the surface of water `depth` deep lies: under the floor, which is y = 0. */
+export const waterLevel = (depth: number): number => -(depth - WADE_KNEE);
+
 /** The mesh's grid, meters: fine enough for the foam to follow a round bank. */
 const CELL = 0.5;
 /** How far from a bank the water is "by the bank": the foam and the paler shallows lie inside this. */

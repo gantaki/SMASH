@@ -1,0 +1,73 @@
+import type { AbilitySlot } from "@smash/content";
+import type { PlayerInput } from "@smash/sim";
+
+const KEY_SLOTS: Record<string, AbilitySlot> = { Space: "mobility", KeyQ: "q", KeyE: "e", KeyR: "companion", KeyX: "ultimate" };
+const MOVE_KEYS = new Set(["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]);
+// PointerEvent.button uses left / middle / right. PointerEvent.buttons uses bits left / right / middle.
+const BUTTONS: readonly [number, AbilitySlot][] = [[1, "primary"], [4, "companion"], [2, "secondary"]];
+
+export class MatchInput {
+  private readonly keys = new Set<string>();
+  private readonly presses: { slot: AbilitySlot; ex: boolean }[] = [];
+  // Keep physical button state across focus changes. Only presses made on the canvas may count as held.
+  private buttons = 0;
+  private activeButtons = 0;
+  private cancel = false;
+  private suspended = false;
+
+  get menuOpen(): boolean { return this.suspended; }
+
+  setMenuOpen(open: boolean): void {
+    this.suspended = open;
+    if (open) this.clear();
+  }
+
+  clear(): void {
+    this.keys.clear();
+    this.presses.length = 0;
+    this.cancel = false;
+    this.activeButtons = 0;
+  }
+
+  keyDown(code: string, repeat: boolean, shift = false): void {
+    if (this.suspended) return;
+    if (MOVE_KEYS.has(code)) this.keys.add(code);
+    if (repeat) return;
+    if (code === "KeyC") this.cancel = true;
+    const slot = KEY_SLOTS[code];
+    if (slot) {
+      this.keys.add(code);
+      this.presses.push({ slot, ex: shift });
+    }
+  }
+
+  keyUp(code: string): void { this.keys.delete(code); }
+
+  pointer(buttons: number, overCanvas: boolean, button?: number, shift = false): void {
+    const down = (buttons & ~this.buttons) | (button === undefined ? 0 : BUTTONS[button]?.[0] ?? 0);
+    this.buttons = buttons;
+    this.activeButtons &= buttons;
+    if (!overCanvas || this.suspended) return;
+    this.activeButtons |= down;
+    for (const [bit, slot] of BUTTONS) {
+      if (down & bit) this.presses.push({ slot, ex: shift });
+    }
+  }
+
+  read(aim: PlayerInput["aim"]): PlayerInput {
+    const k = this.keys;
+    const x = Number(k.has("KeyD") || k.has("ArrowRight")) - Number(k.has("KeyA") || k.has("ArrowLeft"));
+    const z = Number(k.has("KeyS") || k.has("ArrowDown")) - Number(k.has("KeyW") || k.has("ArrowUp"));
+    const length = Math.hypot(x, z);
+    const made = this.presses.splice(0);
+    const cancel = this.cancel;
+    this.cancel = false;
+    const held = [...k].map((code) => KEY_SLOTS[code]).filter((slot): slot is AbilitySlot => slot !== undefined);
+    for (const [bit, slot] of BUTTONS) if (this.activeButtons & bit && !held.includes(slot)) held.push(slot);
+    return {
+      move: length ? { x: x / length, z: z / length } : { x: 0, z: 0 },
+      aim: { ...aim }, press: made.map((p) => p.slot), ex: made.filter((p) => p.ex).map((p) => p.slot),
+      holdPrimary: (this.activeButtons & 1) !== 0, held, cancel,
+    };
+  }
+}

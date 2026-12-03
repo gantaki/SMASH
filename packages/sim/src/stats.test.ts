@@ -2,7 +2,7 @@
 // champion from the sim's own events, and the MVP picked from them.
 import { describe, expect, it } from "vitest";
 import { score } from "@smash/content";
-import { TICK_DT, createMatch, createRng, runBotMatch, scoreOf, step, summarizeMatch, type ChampionUnit, type MatchState, type SimEvent } from "./index.ts";
+import { TICK_DT, createMatch, createRng, runBotMatch, scoreOf, step, summarizeMatch, summarizeRounds, type ChampionUnit, type MatchState, type SimEvent } from "./index.ts";
 import { heal, hurt, stun } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { foldEvents, recordStats } from "./stats.ts";
@@ -135,6 +135,34 @@ describe("match score", () => {
     expect(rows.filter((r) => r.mvp).map((r) => r.unit)).toEqual([s.a.id]);
   });
 
+  it("splits the score by round, a round's closing delay counted in it, its MVP on the team that won it", () => {
+    const s = scene();
+    s.run((ctx) => hurt(ctx, s.c, 40, s.a, { exact: true }));
+    foldEvents(s.state, [
+      { t: "roundEnd", winner: 0, score: [1, 0] },
+      { t: "phase", phase: "roundEnd", round: 1 },
+    ]);
+    // A blow that lands while the round is closing is still that round's.
+    s.run((ctx) => hurt(ctx, s.c, 5, s.a, { exact: true }));
+    foldEvents(s.state, [{ t: "phase", phase: "countdown", round: 2 }]);
+    s.run((ctx) => hurt(ctx, s.a, 30, s.d, { exact: true }));
+    s.run((ctx) => hurt(ctx, s.c, 10, s.a, { exact: true }));
+    foldEvents(s.state, [
+      { t: "roundEnd", winner: 1, score: [1, 1] },
+      { t: "phase", phase: "roundEnd", round: 2 },
+      { t: "matchEnd", winner: 1, score: [1, 1] },
+    ]);
+    const rounds = summarizeRounds(s.state);
+    expect(rounds).toHaveLength(2);
+    const dealt = (r: number, u: ChampionUnit) => rounds[r]!.find((row) => row.unit === u.id)!.damage;
+    expect([dealt(0, s.a), dealt(0, s.d)]).toEqual([45, 0]);
+    expect([dealt(1, s.a), dealt(1, s.d)]).toEqual([10, 30]);
+    expect(rounds[0]!.filter((r) => r.mvp).map((r) => r.unit)).toEqual([s.a.id]);
+    expect(rounds[1]!.filter((r) => r.mvp).map((r) => r.unit)).toEqual([s.d.id]);
+    // The match table is still the whole match.
+    expect(summarizeMatch(s.state).find((r) => r.unit === s.a.id)!.damage).toBe(55);
+  });
+
   it("matches the damage events of a whole bot match and stays deterministic", () => {
     const champions = ["pyra", "quill", "hush", "grakk"];
     const dealt = new Map<number, number>();
@@ -162,6 +190,17 @@ describe("match score", () => {
     expect(summarizeMatch(state).filter((r) => r.mvp)).toHaveLength(1);
     // The round history adds up to the final score.
     expect(([0, 1] as const).map((t) => state.stats.rounds.filter((w) => w === t).length)).toEqual(state.score);
+    // One table a round, and the rounds add up to the match.
+    const rounds = summarizeRounds(state);
+    expect(rounds).toHaveLength(state.stats.rounds.length);
+    for (const p of state.stats.players) {
+      const of = (k: "damage" | "protection" | "control" | "kills" | "deaths") =>
+        rounds.reduce((n, rows) => n + rows.find((r) => r.unit === p.unit)![k], 0);
+      expect(of("damage")).toBeCloseTo(p.damage, 6);
+      expect(of("control")).toBeCloseTo(p.control, 6);
+      expect(of("kills")).toBe(p.kills);
+      expect(of("deaths")).toBe(p.deaths);
+    }
     expect(play(false).stats).toEqual(state.stats);
     // Two whole 2v2 bot matches.
   }, BOT_MATCH_TIMEOUT_MS);

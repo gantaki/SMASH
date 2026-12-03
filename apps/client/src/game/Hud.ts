@@ -1,8 +1,10 @@
 // In-match HUD: round wins and clock, the two teams' frames (portrait, health, an ally's energy), ability slots,
-// centre message. A champion's own health and energy are read over its head (Overlay.ts), as in Battlerite: there is
+// centre message, and what each button does: a card over the slot the pointer rests on, the whole kit while Tab is
+// held. A champion's own health and energy are read over its head (Overlay.ts), as in Battlerite: there is
 // no bar at the bottom of the screen. Plain DOM, updated every frame.
 
 import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
+import { abilityTipHtml, kitRowHtml } from "../ui/abilityText.ts";
 import { abilityBlocker, centerIncome, mouthBlocks, statusStrength, type ChampionUnit, type MatchState } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
@@ -30,6 +32,9 @@ const LOW_HEALTH = 0.25;
 /** Sparks thrown out of the slot the moment the bar fills, and how long they live (ms; `spark` in styles.css). */
 const BURST_SPARKS = 14;
 const BURST_MS = 700;
+/** The slot's card: how far over the slot it stands, and how close to the screen's edge it may come (px). */
+const TIP_GAP = 14;
+const TIP_EDGE = 12;
 
 interface SlotView {
   el: HTMLElement;
@@ -70,6 +75,10 @@ export class Hud {
   private lastClock = "";
   private lastScore = "";
   private wasFull = false;
+  /** The card over a slot the pointer rests on, and the sheet of the whole kit shown while Tab is held. */
+  private readonly tip: HTMLElement;
+  private readonly sheet: HTMLElement;
+  private tipSlot: AbilitySlot | null = null;
   /** Fired once each time the energy bar fills up. */
   onEnergyFull: (() => void) | null = null;
 
@@ -104,27 +113,33 @@ export class Hud {
         .sort((a, b) => Number(b.id === me.id) - Number(a.id === me.id))
         .map(frameHtml)
         .join("");
-    const slotHtml = ABILITY_SLOTS.filter((s) => champ.abilities[s])
+    const kit = ABILITY_SLOTS.filter((s) => champ.abilities[s]);
+    const iconOf = (s: AbilitySlot): string => {
+      const a = champ.abilities[s]!;
+      const art = ABILITY_ART[a.icon];
+      return art ? `<img src="${art}" alt="" draggable="false">` : `<svg viewBox="0 0 24 24">${ABILITY_ICONS[a.icon] ?? ""}</svg>`;
+    };
+    const slotHtml = kit
       .map((s) => {
         const a = champ.abilities[s]!;
-        const art = ABILITY_ART[a.icon];
-        const icon = art ? `<img src="${art}" alt="" draggable="false">` : `<svg viewBox="0 0 24 24">${ABILITY_ICONS[a.icon] ?? ""}</svg>`;
+        const icon = iconOf(s);
         const tier = s === "ultimate" ? " ult" : s === "companion" ? " pet" : "";
         // A slot with an EX version carries its mark; it lights up when the EX can be paid for.
         const ex = a.ex ? `<b class="exm">EX</b>` : "";
-        const exTitle = a.ex ? `&#10;${EX_KEY_LABEL} + ${KEY_LABELS[s]}: ${a.ex.name} (${a.ex.energyCost} energy): ${richToPlain(a.ex.description)}` : "";
+        // What it does is the card over the slot (abilityTipHtml); a screen reader gets the same in words.
+        const exLabel = a.ex ? `. ${EX_KEY_LABEL} + ${KEY_LABELS[s]}: ${a.ex.name}: ${richToPlain(a.ex.description)}` : "";
         // What the button costs is drawn over it as plates of the energy bar (one for a command or an EX, four for the ultimate).
         const cost = a.energyCost || a.ex?.energyCost ? `<span class="cost" hidden></span>` : "";
         // A drum shows its rounds in the slot, as over the champion's head.
         const mag = a.kind === "projectile" ? a.magazine : undefined;
         const ammo = mag ? `<span class="ammo">${Array.from({ length: mag.rounds }, (_, i) => `<i${hotRound(mag, i) ? ' class="hot"' : ""}></i>`).join("")}</span>` : "";
-        return `<div class="slot${tier}" data-slot="${s}" style="--c:${a.color}" title="${a.name}: ${richToPlain(a.description)}${exTitle}">
+        return `<div class="slot${tier}" data-slot="${s}" style="--c:${a.color}" aria-label="${esc(`${KEY_LABELS[s]}: ${a.name}: ${richToPlain(a.description)}${exLabel}`)}">
           ${icon}<i class="cdv"></i><span class="cdt"></span>${ammo}${ex}${cost}<kbd>${KEY_LABELS[s]}</kbd></div>`;
       })
       .join("");
     const hint = online
-      ? `${EX_KEY_LABEL} + key EX · C cancel wind-up · Esc or P menu · M sound · Enter chat · <span class="net-ping">P2P</span>`
-      : `${EX_KEY_LABEL} + key EX · C cancel wind-up · Esc or P pause · M sound · Enter chat`;
+      ? `${EX_KEY_LABEL} + key EX · Tab kit · C cancel wind-up · Esc or P menu · M sound · Enter chat · <span class="net-ping">P2P</span>`
+      : `${EX_KEY_LABEL} + key EX · Tab kit · C cancel wind-up · Esc or P pause · M sound · Enter chat`;
     root.innerHTML = `
       <div class="hurt"></div>
       <div class="top">
@@ -140,8 +155,12 @@ export class Hud {
       <div class="dock">
         <div class="slots">${slotHtml}</div>
         <div class="hint">${hint}</div>
-      </div>`;
+      </div>
+      <div class="tip" hidden></div>
+      <div class="kit-sheet" hidden><h4><span>${esc(champ.name)}</span><span>${EX_KEY_LABEL}: EX versions</span></h4>${kit.map((s) => kitRowHtml(champ.abilities[s]!, KEY_LABELS[s]!, iconOf(s))).join("")}</div>`;
     this.q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    this.tip = this.q(".tip");
+    this.sheet = this.q(".kit-sheet");
     for (const el of root.querySelectorAll<HTMLElement>(".frame")) {
       const en = el.querySelector<HTMLElement>(".fen .blks");
       this.frames.push({
@@ -168,11 +187,47 @@ export class Hud {
         ammo: [...el.querySelectorAll<HTMLElement>(".ammo i")],
         ammoShown: -1,
       });
+      // The slots take the pointer (the rest of the HUD lets it through to the arena): resting on one shows its card.
+      // A click on a slot is no press: the game counts the mouse buttons over the arena only (Game.onButtons).
+      const slot = el.dataset.slot as AbilitySlot;
+      const a = champ.abilities[slot]!;
+      el.addEventListener("pointerenter", () => this.showTip(el, slot, abilityTipHtml(a, KEY_LABELS[slot]!)));
+      el.addEventListener("pointerleave", () => this.hideTip(slot));
     }
     const motes = document.createElement("span");
     motes.className = "motes";
     motes.innerHTML = MOTES.map(([x, y, dx, size, time, delay]) => `<i style="--x:${x}%;--y:${y}%;--dx:${dx}px;--s:${size}px;--t:${time}s;--dl:${delay}s"></i>`).join("");
     this.slots.get("ultimate")?.el.append(motes);
+  }
+
+  private showTip(slot: HTMLElement, id: AbilitySlot, html: string): void {
+    if (!this.sheet.hidden) return;
+    this.tipSlot = id;
+    const tip = this.tip;
+    tip.innerHTML = html;
+    tip.style.setProperty("--c", slot.style.getPropertyValue("--c"));
+    tip.hidden = false;
+    // Over the slot, its arrow at the slot's middle, kept on the screen.
+    const r = slot.getBoundingClientRect();
+    const w = tip.offsetWidth;
+    const mid = r.left + r.width / 2;
+    const left = Math.max(TIP_EDGE, Math.min(innerWidth - TIP_EDGE - w, mid - w / 2));
+    tip.style.left = `${left}px`;
+    tip.style.bottom = `${innerHeight - r.top + TIP_GAP}px`;
+    tip.style.setProperty("--ax", `${mid - left}px`);
+  }
+
+  private hideTip(id?: AbilitySlot): void {
+    if (id && id !== this.tipSlot) return;
+    this.tip.hidden = true;
+    this.tipSlot = null;
+  }
+
+  /** Tab is held: the whole kit, each button's name, cost and what it does (the EX versions while Shift is held too). */
+  showKit(on: boolean): void {
+    if (this.sheet.hidden !== on) return;
+    this.sheet.hidden = !on;
+    if (on) this.hideTip();
   }
 
   /** The bar has just filled: a ring of light and a burst of sparks out of the ultimate's slot. */
@@ -208,6 +263,7 @@ export class Hud {
   /** `exHeld`: the EX modifier is down, so the slots that would play their EX version show it. */
   update(state: MatchState, me: ChampionUnit, dt: number, exHeld = false): void {
     const champ = getChampion(me.champion);
+    this.sheet.classList.toggle("ex-on", exHeld);
     // The frames: the same bars as over the units (Overlay.ts), with the health as a number. A fallen champion's
     // frame goes dark. An enemy's health is shown here even while the fog hides the enemy: the frame says how the
     // round stands, not where anyone is.
@@ -268,7 +324,11 @@ export class Hud {
       const a = champ.abilities[slot]!;
       let p: number;
       let text = "";
-      const cd = me.cooldowns[slot];
+      // An EX with a timer of its own (Fanfire): while Shift is held, the slot counts that down when it is the longer.
+      const exTimer = a.ex?.exCooldown ? me.exCooldowns[slot] : 0;
+      const exShown = exHeld && exTimer > me.cooldowns[slot];
+      const cd = exShown ? exTimer : me.cooldowns[slot];
+      const cdFull = exShown ? a.ex!.exCooldown! : a.cooldown;
       const paid = !a.energyCost || me.energy >= a.energyCost;
       if (a.kind === "companionCommand" && pet?.kind === "companion" && pet.respawn > 0) {
         // The companion was killed: the slot counts down until it can be summoned again.
@@ -276,8 +336,8 @@ export class Hud {
         text = String(Math.ceil(pet.respawn));
       } else if (cd > 0 && me.recast?.slot !== slot) {
         // (A leap whose second press is open, LeapAbility.recast, shows as ready while it is: the cooldown is behind it.)
-        p = cd / (a.cooldown * state.tuning.cooldown || 1);
-        if (a.cooldown >= 1) text = cd < 1 ? cd.toFixed(1) : String(Math.ceil(cd));
+        p = cd / (cdFull * state.tuning.cooldown || 1);
+        if (cdFull >= 1) text = cd < 1 ? cd.toFixed(1) : String(Math.ceil(cd));
       } else {
         // Off cooldown: an ability that costs energy fills up as the energy comes in.
         p = a.energyCost ? 1 - me.energy / a.energyCost : 0;
@@ -321,7 +381,7 @@ export class Hud {
           view.costEl.classList.toggle("paid", me.energy >= price);
         }
       }
-      const exReady = !!a.ex && cd <= 0 && me.energy >= (a.ex.energyCost ?? 0);
+      const exReady = !!a.ex && me.cooldowns[slot] <= 0 && exTimer <= 0 && me.energy >= (a.ex.energyCost ?? 0);
       view.el.classList.toggle("ex-ready", exReady);
       view.el.classList.toggle("ex-armed", exReady && exHeld);
       view.el.classList.toggle("ex-short", !!a.ex && exHeld && !exReady);

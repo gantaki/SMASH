@@ -14,8 +14,10 @@ quality needs either an artist or image-to-3D generation.
 
 1. **glTF 2.0 (`.glb`) in `assets/characters/<championId>.glb`**, served at `/characters/<id>.glb`, loaded with
    Three's `GLTFLoader` (`render/characters.ts`). The list of champions that have one is in `characters.ts`.
-2. **Loaded in the background at startup; the placeholder is the fallback.** A model that is not listed, not loaded
-   yet or fails to load leaves the primitive model in place. Nothing in the sim or the protocol knows about models.
+2. **Load the current roster first.** Each scene requests its champions immediately and replaces each living
+   placeholder as soon as its model is ready. Their companions and weapon props load next, followed by the rest of the catalog
+   one at a time. A new scene takes priority and shares requests already in flight. Unlisted or failed models
+   keep their primitive forms. A later match retries a failed model if it needs it.
 3. **The pivot contract.** The model keeps the placeholders' body space (Y up, facing +Z, meters, scaled ×1.22 by the
    view). Named pivots, nodes or bones, carry the existing code animation: `arm` (swing), `shield` (off-hand),
    `leg_L` / `leg_R` (stride), and `focus` inside `arm` for the wind-up glow. A rigid-part model's top-level nodes are

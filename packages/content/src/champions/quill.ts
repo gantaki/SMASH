@@ -11,7 +11,8 @@ const SNARE: StatusSpec = { id: "slow", amount: 0.25, duration: 0.6, fading: tru
 
 /**
  * The quills he leaves stuck in an enemy: every hit of his adds one (a whole spray counts once), up to five, and the
- * next time he throws them into something solid the slam drives them all in. Five stacks: +15 damage, +0.3 s of stun.
+ * next time he throws them into something solid (a slam, or a bump into wood) they are all driven in. Five stacks: +15
+ * damage, +0.3 s of stun (on a bump, the only stun).
  */
 const BARBS: BarbsSpec = { maxStacks: 5, duration: 4, slamDamage: 3, slamStun: 0.06 };
 
@@ -53,7 +54,7 @@ const ECHO_QUILL: ProjectileSpec = {
  * whatever is behind them, and a hit in his bristling back takes half and is answered with a volley. Two of his
  * buttons cut damage, none of them stops a shove: he is hard to burn down and as easy to throw as anyone. Weak to
  * being kited (one quill of five reaches at range) and to ground strikes (they come from below the quills).
- * Every hit leaves a quill stuck in the enemy (up to five): the next time he throws them into a wall, they are driven in.
+ * Every hit leaves a quill stuck in the enemy (up to five): the next time he throws them into a wall or wood, they are driven in.
  */
 export const quill: Champion = {
   id: "quill",
@@ -72,7 +73,7 @@ export const quill: Champion = {
       kind: "projectile",
       id: "quill.quillSpray",
       name: "Quill Spray",
-      description: "A fan of {5} short quills ({7 m}): {4 damage} and a fading [slow] each. Point-blank all five hit, at mid range three, far off one. Every hit sticks a [quills] in.",
+      description: "A fan of {5} short quills ({short range}): {4 damage} and a fading [slow] each. Point-blank all five hit, further off three, at full reach one. Every hit sticks a [quills] in.",
       icon: "spray",
       cooldown: 0.45,
       castTime: 0.3,
@@ -87,7 +88,7 @@ export const quill: Champion = {
       kind: "projectile",
       id: "quill.longQuill",
       name: "Long Quill",
-      description: "A long quill ({11 m}): {14 damage} and *Knockback* {3 m}. Into a wall, a crate or the *Hoglet*: nailed, [stun] for {1 s}, and every stuck [quills] is driven in.",
+      description: "A long quill ({long range}): {14 damage} and *Knockback*. Into a wall or the *Hoglet*: nailed, [stun] for {1 s}. Into anything solid, wood too, every stuck [quills] is driven in.",
       icon: "needle",
       cooldown: 5.5,
       castTime: 0.4,
@@ -101,13 +102,13 @@ export const quill: Champion = {
       kind: "roll",
       id: "quill.tumble",
       name: "Tumble",
-      description: "Spins for {0.6 s}, then rolls up to {8 m}, under [guard] ({50%} less damage) all along. First enemy hit: {12 damage} and *Knockback* {3 m}. Launches a curled *Hoglet*.",
+      description: "Spins for {0.35 s}, then rolls {a fair way}, under [guard] ({50%} less damage) all along. First enemy hit: {12 damage} and *Knockback*. Launches a curled *Hoglet*.",
       icon: "tumble",
       cooldown: 8,
       recovery: 0.1,
-      windup: 0.6,
+      windup: 0.35,
       minRange: 3,
-      maxRange: 8,
+      maxRange: 9,
       duration: 0.4,
       guard: 0.5,
       onHit: { damage: 12, knockback: { distance: 3, duration: 0.2 }, barbs: 1 },
@@ -140,7 +141,7 @@ export const quill: Champion = {
       {
         id: "quill.bristle.ex",
         name: "Barbed Bristle",
-        description: "The same stance, but a hit from behind is answered with a *Long Quill* ({11 m}): {14 damage} and *Knockback* {3 m}, once every {0.6 s}. Into a wall: nailed, [stun] for {1 s}.",
+        description: "The same stance, but a hit from behind is answered with a *Long Quill*: {14 damage} and *Knockback*, once every {0.6 s}. Into a wall: nailed, [stun] for {1 s}.",
         // An answer that reaches whoever shot him: the spray's seven meters were never enough against a ranged champion.
         retaliate: { interval: 0.6, projectile: LONG_QUILL },
       },
@@ -149,18 +150,16 @@ export const quill: Champion = {
       kind: "groundAoe",
       id: "quill.quillRain",
       name: "Quill Rain",
-      description: "Turns his back and fires a sheaf of quills up into the air; {0.9 s} later they rain on a circle of {2.2 m} up to {6.5 m} away: {12 damage}, [root] for {1 s} and a quill.",
+      description: "Turns his back and fires a sheaf of quills up into the air; {0.9 s} later they rain on {a small circle} {a fair way} off: {14 damage}, [root] for {1 s} and a quill.",
       icon: "quillrain",
       // 9 s at first: the batch of 1 December 2026 had Cairn and Grakk winning 83–85% against him on both arenas.
       cooldown: 8,
       castTime: 0.35,
-      castMoveMultiplier: 0.5,
-      // Short of a kiter's range (they keep 7–11 m): his kit's defence names the kiter as what it does not cover, and
-      // the rest of the kit must not cover it either (design guide, §3).
-      maxRange: 6.5,
-      radius: 2.2,
+      castMoveMultiplier: 0.4,
+      maxRange: 8,
+      radius: 2.5,
       delay: 0.9,
-      onHit: { damage: 12, status: [{ id: "root", duration: 1 }], barbs: 1 },
+      onHit: { damage: 14, status: [{ id: "root", duration: 1 }], barbs: 1 },
       cratePush: 3,
       // Not animated in flight: they leave his back upward, and new ones come down on the circle (the owner's direction).
       falling: "quills",
@@ -172,7 +171,7 @@ export const quill: Champion = {
       kind: "companionCommand",
       id: "quill.hoglet",
       name: "Hoglet",
-      description: "Companion. Runs to the point (up to {9 m}) and curls up as cover for {5 s}. A foe slammed into it takes {+15 damage}. *Tumble* launches it; with *Quillburst* it fires {8} quills.",
+      description: "Companion. Runs to the point ({mid range}) and curls up as cover for {5 s}. A foe slammed into it takes {+15 damage}. *Tumble* launches it; with *Quillburst* it fires {18} quills.",
       icon: "hoglet",
       cooldown: 13,
       energyCost: 25,
@@ -183,18 +182,18 @@ export const quill: Champion = {
       kind: "projectile",
       id: "quill.quillburst",
       name: "Quillburst",
-      description: "Ultimate. Spins for {1 s}, then {16} long quills fly {10 m}: {24 damage} and *Knockback* {4.5 m}, one per target. Each leaves a [quills].",
+      description: "Ultimate. Spins for {1 s}, then {16} long quills fly ({long range}): {28 damage} and a {heavy} *Knockback*, one per target. Each leaves a [quills].",
       icon: "quillburst",
       cooldown: 0,
       energyCost: 100,
       castTime: 1,
-      castMoveMultiplier: 0.2,
+      castMoveMultiplier: 0,
       speed: 24,
       range: 10,
       radius: 0.3,
       fan: { count: 16, spreadDeg: 22.5, onePerTarget: true },
-      onHit: { damage: 24, knockback: { distance: 4.5, duration: 0.3 }, barbs: 1 },
-      companionEcho: { fan: { count: 8, spreadDeg: 45, onePerTarget: true }, projectile: ECHO_QUILL },
+      onHit: { damage: 28, knockback: { distance: 4.5, duration: 0.3 }, barbs: 1 },
+      companionEcho: { fan: { count: 18, spreadDeg: 20, onePerTarget: true }, projectile: ECHO_QUILL },
       visual: { core: BONE, glow: VENOM, size: 0.12, heavy: true, shape: "quill", length: 1.65 },
       cratePush: 10,
       color: VENOM,

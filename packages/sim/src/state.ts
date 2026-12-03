@@ -16,6 +16,7 @@ import {
   type CompanionInteraction,
   type MagazineSpec,
   type ObstacleDef,
+  type ObstacleKind,
   type OnHit,
   type ProjectileVisual,
   type ShardKind,
@@ -45,7 +46,7 @@ export interface MatchConfig {
   seed: number;
   mode: MatchMode;
   /**
-   * Two players are a duel, four are 2v2. Players alternate teams: even indices are team 0, odd ones team 1,
+   * Two players are a duel, four are 2v2 and six are 3v3. Even indices are team 0, odd ones team 1,
    * so in a duel the index is the team. A player's index is its `slot`: inputs and bot state are indexed by it.
    */
   players: readonly PlayerSetup[];
@@ -216,6 +217,8 @@ export interface ChampionUnit extends UnitBase {
    */
   healCap: number;
   cooldowns: Record<AbilitySlot, number>;
+  /** What is left of each slot's EX timer (AbilityCommon.exCooldown), beside the button's own cooldown. */
+  exCooldowns: Record<AbilitySlot, number>;
   /**
    * The slots whose EX version (AbilityCommon.ex) is the one in play: set when an EX is started, cleared when the
    * slot's base version is started next. Everything a started ability goes on to do reads its numbers through
@@ -572,7 +575,7 @@ export interface HazardZone {
 export interface Obstacle {
   id: number;
   /** "wall": raised by an ability, stands for `temp` seconds; "furrow": cut by a fault line, the same. "bumper" and "spikes": the mechanics lab. */
-  kind: "stone" | "wood" | "concrete" | "crate" | "wall" | "bumper" | "spikes" | "furrow";
+  kind: ObstacleKind;
   shape: "circle" | "box";
   x: number;
   z: number;
@@ -902,6 +905,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     energy: rules.energy.start,
     healCap: stats.hp,
     cooldowns: zeroCooldowns(),
+    exCooldowns: zeroCooldowns(),
     ex: [],
     move: { x: 0, z: 0 },
     aim: { x: x + Math.sin(face), z: z + Math.cos(face) },
@@ -1037,7 +1041,7 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
 export function createMatch(config: MatchConfig): MatchState {
   let id = 0;
   const nextId = () => ++id;
-  if (config.players.length !== 2 && config.players.length !== 4) throw new Error("A match has two players (a duel) or four (2v2)");
+  if (![2, 4, 6].includes(config.players.length)) throw new Error("A match needs two, four or six players");
   if (config.mode === "training" && config.players.length !== 2) throw new Error("The training range is for two");
   const units: Unit[] = [];
   const champs: ChampionUnit[] = [];

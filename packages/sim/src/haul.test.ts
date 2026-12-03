@@ -195,7 +195,7 @@ describe("Harpoon, rule 3: an enemy dragged into the Anchor is slammed into it",
     expect(stunned(ev, s.b)).toBe(true);
     expect(damageTo(ev, s.b)).toBe(harpoon.onHit.damage + rules.slam.damage);
     expect(s.b.x - s.pet.x).toBeCloseTo(s.b.radius + s.pet.radius, 1);
-    expect(s.pet.hp).toBe(anchor.hp - rules.slam.structureDamage);
+    expect(s.pet.hp).toBe(anchor.hp - rules.impact.structureDamage);
     // He was not moved.
     expect(s.a.x).toBeCloseTo(-6, 2);
   });
@@ -220,7 +220,7 @@ describe("Harpoon, rule 3: an enemy dragged into the Anchor is slammed into it",
     expect(s.b.x - s.pet.x).toBeCloseTo(s.b.radius + s.pet.radius, 1);
     expect(s.b.forced).toBeNull();
     // The Anchor took the body like any cover.
-    expect(s.pet.hp).toBe(anchor.hp - rules.slam.structureDamage);
+    expect(s.pet.hp).toBe(anchor.hp - rules.impact.structureDamage);
   });
 
   it("is a field of his pull: the same drag without it passes the Anchor and slams nobody", () => {
@@ -290,7 +290,7 @@ describe("Keelhaul (EX Harpoon): thrown over him", () => {
     s.press(0, "secondary", s.b.x, s.b.z, true);
     const ev = s.run(1.4);
     expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
-    expect(s.pet.hp).toBe(anchor.hp - rules.slam.structureDamage);
+    expect(s.pet.hp).toBe(anchor.hp - rules.impact.structureDamage);
     expect(s.b.x - s.pet.x).toBeCloseTo(s.b.radius + s.pet.radius, 1);
   });
 

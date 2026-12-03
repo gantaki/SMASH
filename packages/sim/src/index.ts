@@ -40,7 +40,7 @@ export { centerHold, centerIncome, shardUseful, type CenterHold } from "./object
 export { shoveOutcome, wallThrowPreview, type ShoveOutcome } from "./preview.ts";
 export { anchorOf, leapReach, leapsOffWall, recastOpen } from "./perch.ts";
 export { ricochetPath } from "./ricochet.ts";
-export { createStats, recordStats, scoreOf, summarizeMatch, type MatchStats, type PlayerStats, type SummaryRow } from "./stats.ts";
+export { createStats, recordStats, scoreOf, summarizeMatch, summarizeRounds, type MatchStats, type PlayerStats, type SummaryRow } from "./stats.ts";
 export { runBotMatch, type BotMatchOptions, type MatchResult } from "./headless.ts";
 export { mouthBlocks, mouthSpec } from "./mouth.ts";
 export { rideHost, riderOf } from "./companions.ts";

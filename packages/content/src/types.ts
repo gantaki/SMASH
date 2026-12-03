@@ -44,9 +44,9 @@ export interface OnHit {
    */
   pull?: { stopDistance: number; duration: number; slamsIntoCompanion?: boolean };
   /**
-   * Pushes the target away. Hitting an obstacle or the arena wall on the way is a slam (see rules.slam).
+   * Pushes the target away. Hitting something hard on the way is a slam (rules.slam), something light a bump (rules.bump): OBSTACLE_IMPACT.
    * `toward`: the shove is turned round, back the way the blow came (toward its source, and no further than up
-   * against it): a tug. Anything solid on the way is a slam all the same.
+   * against it): a tug. What it runs into on the way ends it all the same: a slam or a bump.
    */
   knockback?: {
     distance: number;
@@ -61,7 +61,7 @@ export interface OnHit {
     falloff?: { from: number; to: number; min: number };
     /**
      * A throw over the source instead of away from it: the target is thrown toward the source, through it (bodies
-     * do not stop a shove), to land `over` meters behind it. Anything solid on the way is a slam (Pinch Toss).
+     * do not stop a shove), to land `over` meters behind it. Something hard on the way is a slam, wood a bump (Pinch Toss).
      */
     over?: number;
   };
@@ -212,6 +212,12 @@ interface AbilityCommon {
   icon: string;
   /** Seconds. 0 for ultimates, which cost energy instead. */
   cooldown: number;
+  /**
+   * Only on an EX version (`ex`): a cooldown of its own, in seconds, beside the button's. Played, the EX puts its
+   * button on `cooldown` as ever and cannot be played again for this long, while the base version goes on as its own
+   * cooldown allows. For an EX on a button whose cooldown is too short to hold it back (a basic attack's).
+   */
+  exCooldown?: number;
   /** Energy paid when the ability fires: the whole bar for an ultimate, a quarter for a companion command (which also has a cooldown). */
   energyCost?: number;
   /** Wind-up before the effect fires; shows a telegraph. Interrupted by stun and forced movement. */
@@ -230,7 +236,8 @@ interface AbilityCommon {
    * The EX version of this ability: an enhanced or changed version, played from the same button with the EX modifier
    * held (Shift) and paid for with energy (`energyCost`: rules.energy.exCost, a quarter of the bar). It is a whole
    * ability with its own id, name and description, usually the base one with a few fields changed (`...base`), and
-   * may be of another kind. It runs on the slot's cooldown: whichever version is played, the button is on cooldown.
+   * may be of another kind. It runs on the slot's cooldown: whichever version is played, the button is on cooldown;
+   * an EX with an `exCooldown` also waits that out before it can be played again.
    * One EX per champion for now; an EX has no EX of its own (content.test.ts).
    */
   ex?: Ability;
@@ -525,7 +532,8 @@ export interface WallAbility extends AbilityCommon {
 
 /**
  * A charge along the ground toward the aim point. The first enemy touched takes onHit and is carried in front of the
- * caster to the end of the charge and `carry.beyond` meters further: into an obstacle it is a slam.
+ * caster to the end of the charge and `carry.beyond` meters further: into something hard it is a slam (with the carry's
+ * own `slamStun` and `slamDamage`), into wood a bump (OBSTACLE_IMPACT).
  */
 /**
  * Held to go further: how far a charge (DashAbility) or a rolling companion (the `roll` command) goes is set by how
@@ -814,8 +822,9 @@ export interface EffigyAbility extends AbilityCommon {
  * A crease across the aim through a point up to `maxRange` away, `halfLength` to each side of it. `delay` seconds after
  * it is drawn (the far side shaded, an arrow across the line), the floor beyond it folds over: every enemy champion on
  * the ground within `depth` meters beyond the line (the side away from where the caster stood) takes `onHit` and is
- * put at its mirror image across the line. A mirror place inside something solid: the nearest free place, and a slam
- * on top (rules.slam). Allies, companions and the orb are not moved; whoever leaps or floats is over it.
+ * put at its mirror image across the line. A mirror place inside something solid: the nearest free place, and on top
+ * what a shove into it would end in: a slam for something hard (rules.slam), a bump for wood (rules.bump, ADR 0029).
+ * Allies, companions and the orb are not moved; whoever leaps or floats is over it.
  */
 export interface FoldOverAbility extends AbilityCommon {
   kind: "foldOver";
@@ -1222,8 +1231,8 @@ export interface CompanionDef {
 
 /**
  * Quills a champion leaves stuck in its enemies (OnHit.barbs, status `quills`): up to `maxStacks`, each hit refreshing
- * them to `duration`. A slam that champion causes (its shove, its companion's, its crate's) drives them all in: per stack
- * `slamDamage` more damage and `slamStun` more seconds of stun.
+ * them to `duration`. A slam or a bump that champion causes (its shove, its companion's, its crate's) drives them all
+ * in: per stack `slamDamage` more damage and `slamStun` more seconds of stun (on a bump, the only stun there is).
  */
 export interface BarbsSpec {
   maxStacks: number;
@@ -1286,6 +1295,19 @@ export interface Vec2Data {
  * wooden barriers have health and are gone for the rest of the round when it runs out. So does a wall raised by an
  * ability.
  */
+/**
+ * Every kind of obstacle on the field: those a layout places (ObstacleDef), plus "wall" (raised by an ability) and
+ * "furrow" (cut by a fault line).
+ */
+export type ObstacleKind = ObstacleDef["kind"] | "wall" | "furrow";
+
+/**
+ * What a body shoved into something gets (GAME_DESIGN §2.3), decided by what it is made of: `slam` against what is
+ * hard (rules.slam: a stun), `bump` against what is light (rules.bump: a slow, no stun), `bounce` off a bumper
+ * (rules.bumper). The answer for every kind is OBSTACLE_IMPACT.
+ */
+export type Impact = "slam" | "bump" | "bounce";
+
 export type ObstacleDef =
   /** Pillar. Blocks movement, projectiles and sight. */
   | { kind: "stone"; x: number; z: number; radius: number }
@@ -1336,7 +1358,7 @@ export interface SurfaceDef {
   hideRange?: number;
   /**
    * A champion whose shove ends here slides on at this speed (m/s) along the shove, and slows as the floor's
-   * traction lets it stop, as after a run. Only a shove that ends on its own: a slam stops the body dead.
+   * traction lets it stop, as after a run. Only a shove that ends on its own: a slam or a bump stops the body dead.
    */
   glide?: number;
   /**
@@ -1552,10 +1574,21 @@ export interface MatchRules {
    */
   shards: { radius: number; firstAt: number; respawn: number; health: number; energy: number };
   /**
-   * Knockback into an obstacle or the arena wall. Abilities can add to stun and damage.
-   * `structureDamage` is what a crate, a raised wall or a companion lying as cover takes from the body thrown into it.
+   * A shove into something hard (OBSTACLE_IMPACT "slam": stone, concrete, spikes, a raised wall, a companion lying as
+   * cover, the arena wall): a stun and damage. Abilities can add to both (Knockback.slamStun, slamDamage).
    */
-  slam: { stun: number; damage: number; structureDamage: number; crateImpulse: number };
+  slam: { stun: number; damage: number };
+  /**
+   * A shove into something light (OBSTACLE_IMPACT "bump": wood, crates, barrels): the body stops against it, takes
+   * `damage` and `status` (a fading slow), and no stun. One number for every shove: an ability's own slam numbers are
+   * for a slam only. Quill's quills are driven in by a bump as by a slam (BarbsSpec).
+   */
+  bump: { damage: number; status: readonly StatusSpec[] };
+  /**
+   * What a body thrown into something does to it, slam or bump: `structureDamage` to what can be broken (a crate, a
+   * wooden barrier, a raised wall, a companion lying as cover), and a crate is sent off at `crateImpulse` m/s.
+   */
+  impact: { structureDamage: number; crateImpulse: number };
   /**
    * How much further than its distance forced movement carries a unit: every stack of `light` (OnHit.light) adds
    * `lightPerStack` of the distance, and what changes `displacement` (`adrift`) multiplies on top; together never more

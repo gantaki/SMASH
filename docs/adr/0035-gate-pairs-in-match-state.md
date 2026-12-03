@@ -29,7 +29,7 @@ a lifetime, so it has to be in the state: snapshots, the kill cam's replay and t
    nearest free place), and the two rings of a pair are kept apart by at least their width.
 6. **Other state the kit added**, each beside what it extends: `MatchState.folds` (creases of a fold-over waiting out
    their delay, as `grounds` hold delayed circles) and `GravityWell.returns` / `kept` (the shots a well that gives back
-   has swallowed, kept as they went in). `PROTOCOL_VERSION` went to 6: the snapshotted state gained fields.
+   has swallowed, kept as they went in). `PROTOCOL_VERSION` went up with the seven kits (to 7, after the 6 an EX cooldown of its own took): the snapshotted state gained fields.
 
 ## Consequences
 

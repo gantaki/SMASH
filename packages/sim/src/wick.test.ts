@@ -804,7 +804,7 @@ describe("Effigy: what is done to the wax is done to the victim", () => {
     knock(ctxOf(s.state), s.b, 1, 0, 3, 0.2, s.b);
     ev = s.run(0.3);
     expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
-    expect(doll.hp).toBe(effigy.hp - rules.slam.structureDamage);
+    expect(doll.hp).toBe(effigy.hp - rules.impact.structureDamage);
   });
 
   it("burns down after its time, and ends when the victim dies, or Wick", () => {

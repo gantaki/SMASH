@@ -26,6 +26,11 @@ export interface MatchStats {
   players: PlayerStats[];
   /** Who won each round so far, in order: a team, or -1 for a round both teams lost at once (replayed). */
   rounds: (Team | -1)[];
+  /**
+   * The players' totals as each round closed, one entry a round in the order of `rounds`: taken when the next round's
+   * countdown starts or the match ends, so what lands during a round's closing delay is still that round's.
+   */
+  roundTotals: PlayerStats[][];
   /** By target unit id: the last enemy champion that hurt it. */
   lastHit: Record<number, number>;
   /** By target unit id: who gave the shield it has (a shield that breaks is reported before the hit that broke it). */
@@ -36,7 +41,7 @@ export function createStats(state: Pick<MatchState, "units">): MatchStats {
   const players = state.units
     .filter((u) => u.kind === "champion")
     .map((u) => ({ unit: u.id, damage: 0, protection: 0, control: 0, kills: 0, deaths: 0 }));
-  return { players, rounds: [], lastHit: {}, shield: {} };
+  return { players, rounds: [], roundTotals: [], lastHit: {}, shield: {} };
 }
 
 const teamOf = (state: MatchState, id: number): Team | null => {
@@ -137,6 +142,12 @@ export function foldEvents(state: MatchState, events: readonly SimEvent[]): void
         stats.lastHit = {};
         stats.shield = {};
         break;
+      case "phase":
+        if (e.phase === "countdown") stats.roundTotals.push(stats.players.map((p) => ({ ...p })));
+        break;
+      case "matchEnd":
+        stats.roundTotals.push(stats.players.map((p) => ({ ...p })));
+        break;
     }
   }
   for (const unit of ended) delete stats.shield[unit];
@@ -165,19 +176,48 @@ export interface SummaryRow extends PlayerStats {
 }
 
 /**
- * The end-of-match table: one row a champion, by team and then by score. The MVP is the best score on the winning
- * team (on both teams when there is no winner).
+ * A table: one row a champion, by team and then by score. The MVP is the best score on `winner`'s team (on both teams
+ * when there is no winner).
  */
-export function summarizeMatch(state: MatchState): SummaryRow[] {
+function summarize(state: MatchState, players: readonly PlayerStats[], winner: Team | -1): SummaryRow[] {
   const rows: SummaryRow[] = [];
-  for (const p of state.stats.players) {
+  for (const p of players) {
     const u = state.units.find((v) => v.id === p.unit);
     if (!u || u.kind !== "champion") continue;
     rows.push({ ...p, champion: u.champion, team: u.team, slot: u.slot, score: scoreOf(p), mvp: false });
   }
   rows.sort((a, b) => a.team - b.team || b.score - a.score);
-  const pool = rows.filter((r) => state.winner === -1 || r.team === state.winner);
+  const pool = rows.filter((r) => winner === -1 || r.team === winner);
   const best = pool.reduce<SummaryRow | null>((m, r) => (!m || r.score > m.score ? r : m), null);
   if (best && best.score > 0) best.mvp = true;
   return rows;
+}
+
+/** The end-of-match table, over the whole match; the MVP is on the team that won it. */
+export function summarizeMatch(state: MatchState): SummaryRow[] {
+  return summarize(state, state.stats.players, state.winner);
+}
+
+/**
+ * The same table for each round that has closed, in order: what each champion did in that round alone. The MVP is on
+ * the team that won the round (both teams for a replayed one).
+ */
+export function summarizeRounds(state: MatchState): SummaryRow[][] {
+  const { roundTotals, rounds } = state.stats;
+  return roundTotals.map((totals, i) => {
+    const before = roundTotals[i - 1];
+    const players = totals.map((p) => {
+      const b = before?.find((q) => q.unit === p.unit);
+      if (!b) return { ...p };
+      return {
+        unit: p.unit,
+        damage: p.damage - b.damage,
+        protection: p.protection - b.protection,
+        control: p.control - b.control,
+        kills: p.kills - b.kills,
+        deaths: p.deaths - b.deaths,
+      };
+    });
+    return summarize(state, players, rounds[i] ?? -1);
+  });
 }

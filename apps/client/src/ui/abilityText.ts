@@ -1,0 +1,70 @@
+// What a button says about itself, outside React: its cost, and its description as HTML in the classes RichText.tsx
+// draws (the HUD is plain DOM, game/Hud.ts). The menu's panel and the fight's tooltip and kit sheet read the same.
+
+import { STATUSES, parseRich, rules, type Ability } from "@smash/content";
+import { EX_KEY_LABEL } from "./icons.ts";
+
+/** What a press costs, in words ("25 energy, 10 s cooldown"), or null for a button that costs nothing worth saying. */
+export function abilityCost(a: Ability): string | null {
+  if (a.energyCost === rules.energy.max) return "full energy bar";
+  const parts: string[] = [];
+  if (a.energyCost) parts.push(`${a.energyCost} energy`);
+  if (a.cooldown >= 1) parts.push(`${a.cooldown} s cooldown`);
+  // An EX's own timer (Fanfire), beside a button's cooldown too short to say.
+  if (a.exCooldown) parts.push(`${a.exCooldown} s cooldown`);
+  return parts.length ? parts.join(", ") : null;
+}
+
+const esc = (s: string): string => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+
+/** A description in the markup of packages/content/src/rich.ts, as HTML: the same classes as RichText.tsx. */
+export function richHtml(src: string): string {
+  return parseRich(src)
+    .map((s) => {
+      switch (s.kind) {
+        case "text":
+          return esc(s.text);
+        case "value":
+          return `<span class="rt-value ${s.tone}">${esc(s.text)}</span>`;
+        case "status":
+          return `<span class="rt-status" style="--sc:${STATUSES[s.status].color}">${esc(s.text)}</span>`;
+        case "term":
+          return `<span class="rt-term">${esc(s.text)}</span>`;
+      }
+    })
+    .join("");
+}
+
+const costHtml = (a: Ability): string => {
+  const cost = abilityCost(a);
+  return cost ? `<span class="ab-cost">${cost}</span>` : "";
+};
+
+/**
+ * The card over a slot the pointer rests on: the button's name, its key and cost, what it does, and under it its EX
+ * version with the keys that play it.
+ */
+export function abilityTipHtml(a: Ability, key: string): string {
+  const ex = a.ex
+    ? `<div class="tip-ex"><div class="tip-head"><b class="exm">EX</b><b>${esc(a.ex.name)}</b><kbd>${EX_KEY_LABEL} + ${key}</kbd>${costHtml(a.ex)}</div>` +
+      `<p>${richHtml(a.ex.description)}</p></div>`
+    : "";
+  return `<div class="tip-head"><b class="ab-name">${esc(a.name)}</b><kbd>${key}</kbd>${costHtml(a)}</div><p>${richHtml(a.description)}</p>${ex}`;
+}
+
+/**
+ * One row of the kit sheet (Tab): the slot's icon and key, the name, the cost, what it does. A button with an EX
+ * version carries both texts; the sheet shows the EX one while Shift is held (`.kit-sheet.ex-on`).
+ */
+export function kitRowHtml(a: Ability, key: string, icon: string): string {
+  const cost = (v: Ability): string => {
+    const c = abilityCost(v);
+    return c ? ` <span class="ab-cost">· ${c}</span>` : "";
+  };
+  const exNote = a.ex ? ` <span class="ab-cost">· EX: ${EX_KEY_LABEL} + ${key}</span>` : "";
+  const plain = `<div class="ks-base"><b class="ab-name">${esc(a.name)}</b>${cost(a)}${exNote}<p>${richHtml(a.description)}</p></div>`;
+  const ex = a.ex
+    ? `<div class="ks-ex"><b class="exm">EX</b> <b class="ab-name">${esc(a.ex.name)}</b>${cost(a.ex)}<p>${richHtml(a.ex.description)}</p></div>`
+    : "";
+  return `<div class="ks-row${a.ex ? " has-ex" : ""}" style="--c:${a.color}"><div class="ks-icon">${icon}<kbd>${key}</kbd></div>${plain}${ex}</div>`;
+}

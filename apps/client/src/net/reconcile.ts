@@ -1,15 +1,14 @@
 // Host-authoritative netcode engine: Host runs the sim at 60 Hz and emits 20 Hz snapshots;
 // Guest predicts its own champion locally and reconciles against authoritative snapshots.
-// A room plays a duel (host against guest) or co-op (host and guest together against two bots, 2v2): the host is
-// always player slot 0, the guest slot 1 in a duel and slot 2 in co-op (slots alternate teams, see MatchConfig).
 //
 // Snapshots are deltas: a top-level field of the match state is sent only when it changed since the previous
 // snapshot (the obstacles and the floor are most of the state and rarely change). This relies on the channel
 // being reliable and ordered, which the WebRTC data channel is.
 
-import { playableChampions, type AbilitySlot, type ArenaId, type BotDifficulty, type ChampionId } from "@smash/content";
-import { NET_SNAPSHOT_EVERY_TICKS, sanitizeNetInput, type NetInput, type NetSnapshot, type OnlineMode } from "@smash/protocol";
-import { championOfSlot, createMatch, step, type MatchState, type PlayerInput, type PlayerSetup, type SimEvent } from "@smash/sim";
+import { playableChampions, type ChampionId } from "@smash/content";
+import { NET_SNAPSHOT_EVERY_TICKS, isMatchId, type OnlineMatchConfig, type NetInput, type NetSnapshot } from "@smash/protocol";
+import { championOfSlot, createMatch, emptyInput, step, type MatchState, type PlayerInput, type SimEvent } from "@smash/sim";
+import { RemoteInputBuffer, fromNetInput, toNetInput } from "./remoteInput.ts";
 import { ReplayRecorder, isReplay, type Replay, type TickInputs } from "./replay.ts";
 
 /** `state` holds only the top-level fields that changed since the previous snapshot. */
@@ -20,26 +19,13 @@ export type GameSnapshot = NetSnapshot<Partial<MatchState>, SimEvent>;
  * `tick` is the tick that decided the round; the host holds the match there until it calls release().
  */
 export interface KillCamPacket extends Replay {
+  matchId: number;
   tick: number;
 }
 
 /** Shape check for a kill cam packet that arrived from the other peer. */
 export function isKillCamPacket(raw: unknown): raw is KillCamPacket {
-  return isReplay(raw) && Number.isInteger((raw as { tick?: unknown }).tick);
-}
-
-export interface OnlineMatchConfig {
-  seed: number;
-  hostChampion: ChampionId;
-  guestChampion: ChampionId;
-  /** The stone arena when left out. */
-  arena?: ArenaId;
-  /** A duel when left out. */
-  mode?: OnlineMode;
-  /** Co-op: the two bots' champions. */
-  bots?: readonly ChampionId[];
-  /** Co-op: how well the bots play. */
-  difficulty?: BotDifficulty;
+  return isReplay(raw) && "matchId" in raw && isMatchId(raw.matchId) && "tick" in raw && Number.isSafeInteger(raw.tick);
 }
 
 /** The host's player slot. */
@@ -48,11 +34,9 @@ export const HOST_SLOT = 0;
 export const guestSlotOf = (cfg: Pick<OnlineMatchConfig, "mode">): number => (cfg.mode === "coop" ? 2 : 1);
 
 const CRITICAL_EVENTS = new Set<SimEvent["t"]>(["phase", "roundEnd", "matchEnd"]);
-const MAX_GUEST_QUEUE = 6;
-const TRIM_GUEST_QUEUE_TO = 4;
 const MAX_PENDING_INPUTS = 60;
 /**
- * The guest predicts the host's champion past the latest snapshot, holding its last move, then keeps it still.
+ * The guest predicts remote champions past the latest snapshot, holding their last moves, then keeps them still.
  * The cap adapts to round-trip time so steady movement neither stalls between snapshots nor steps back on arrival.
  */
 const REMOTE_EXTRAPOLATION_TICKS = 4;
@@ -65,50 +49,14 @@ const CLOCK_DEADZONE = 0.6;
 const CLOCK_GAIN = 0.018;
 const MAX_CLOCK_ADJUST = 0.025;
 
-export function toNetInput(seq: number, input: PlayerInput): NetInput {
-  return {
-    seq,
-    moveX: input.move.x,
-    moveZ: input.move.z,
-    aimX: input.aim.x,
-    aimZ: input.aim.z,
-    press: [...input.press],
-    holdPrimary: input.holdPrimary,
-    cancel: input.cancel,
-    ex: [...input.ex],
-    held: [...input.held],
-  };
-}
-
-export function fromNetInput(net: NetInput): PlayerInput {
-  return {
-    move: { x: net.moveX, z: net.moveZ },
-    aim: { x: net.aimX, z: net.aimZ },
-    press: [...net.press],
-    holdPrimary: net.holdPrimary,
-    cancel: net.cancel,
-    ex: [...net.ex],
-    held: [...net.held],
-  };
-}
-
 function buildOnlineMatch(cfg: OnlineMatchConfig): MatchState {
-  const host: PlayerSetup = { champion: cfg.hostChampion, controller: "human" };
-  const guest: PlayerSetup = { champion: cfg.guestChampion, controller: "human" };
-  const bot = (champion: ChampionId | undefined, fallback: ChampionId): PlayerSetup => ({
-    champion: champion ?? fallback,
-    controller: "bot",
-    difficulty: cfg.difficulty ?? "normal",
-  });
   return createMatch({
     seed: cfg.seed,
     mode: "duel",
     arena: cfg.arena,
-    // Slots alternate teams: in co-op the host (0) and the guest (2) are team 0, the bots (1, 3) team 1.
-    players:
-      cfg.mode === "coop"
-        ? [host, bot(cfg.bots?.[0], cfg.guestChampion), guest, bot(cfg.bots?.[1], cfg.hostChampion)]
-        : [host, guest],
+    players: cfg.champions.map((champion, slot) => cfg.mode === "coop" && slot % 2 === 1
+      ? { champion, controller: "bot", difficulty: cfg.difficulty ?? "normal" }
+      : { champion, controller: "human" }),
   });
 }
 
@@ -129,22 +77,10 @@ export function pickCoopBots(taken: readonly ChampionId[], random: () => number 
   return out;
 }
 
-/** One tick's inputs by player slot: the two players' where they sit, null for the bots. */
-function slotInputs(state: MatchState, guestSlot: number, host: PlayerInput, guest: PlayerInput): TickInputs {
-  const inputs: TickInputs = state.config.players.map(() => null);
-  inputs[HOST_SLOT] = host;
-  inputs[guestSlot] = guest;
-  return inputs;
-}
-
-/** Authoritative host session (slot 0, team 0). */
+/** Authoritative host session (Team 0). */
 export class HostSession {
   readonly state: MatchState;
-  readonly guestSlot: number;
-  private readonly guestQueue: NetInput[] = [];
-  private lastReceivedSeq = 0;
-  private ackSeq = 0;
-  private lastGuestContinuous: PlayerInput;
+  private readonly remoteInputs: (RemoteInputBuffer | null)[];
   private readonly pendingEvents: SimEvent[] = [];
   private readonly recorder = new ReplayRecorder();
   private holding = false;
@@ -152,27 +88,16 @@ export class HostSession {
   private readonly sent = new Map<string, string>();
   private sentInitial = false;
 
-  constructor(cfg: OnlineMatchConfig) {
+  constructor(private readonly cfg: OnlineMatchConfig) {
     this.state = buildOnlineMatch(cfg);
-    this.guestSlot = guestSlotOf(cfg);
-    const guest = championOfSlot(this.state, this.guestSlot);
-    this.lastGuestContinuous = {
-      move: { x: 0, z: 0 },
-      aim: { x: guest.x, z: guest.z + (guest.team === 0 ? -6 : 6) },
-      press: [],
-      holdPrimary: false,
-      cancel: false,
-      ex: [],
-      held: [],
-    };
+    this.remoteInputs = cfg.champions.map((_, slot) => {
+      if (slot === HOST_SLOT || this.state.config.players[slot]!.controller === "bot") return null;
+      return new RemoteInputBuffer(cfg.matchId, { ...championOfSlot(this.state, slot).aim });
+    });
   }
 
-  pushGuestInput(raw: unknown): void {
-    const net = sanitizeNetInput(raw);
-    if (!net || net.seq <= this.lastReceivedSeq) return;
-    this.lastReceivedSeq = net.seq;
-    // While the match is held for the kill cam the guest is watching a replay: nothing it sends counts.
-    if (!this.holding) this.guestQueue.push(net);
+  pushInput(slot: number, raw: unknown): void {
+    this.remoteInputs[slot]?.push(raw, this.holding);
   }
 
   /** True between a round being decided and release(): the sim does not advance. */
@@ -187,56 +112,7 @@ export class HostSession {
 
   stepTick(hostInput: PlayerInput): { events: SimEvent[]; snapshot: GameSnapshot | null; replay: KillCamPacket | null } {
     if (this.holding) return { events: [], snapshot: null, replay: null };
-    if (this.guestQueue.length > MAX_GUEST_QUEUE) {
-      const dropCount = this.guestQueue.length - TRIM_GUEST_QUEUE_TO;
-      const head = this.guestQueue[dropCount]!;
-      const mergedPress: AbilitySlot[] = [];
-      const mergedEx: AbilitySlot[] = [];
-      let mergedCancel = false;
-      for (let i = 0; i < dropCount; i++) {
-        const dropped = this.guestQueue[i]!;
-        if (dropped.press.length) {
-          // Each press keeps its own modifier; of two presses of one slot the earlier counts (as in the sim's buffer).
-          for (const slot of dropped.press) if (!mergedPress.includes(slot) && dropped.ex.includes(slot)) mergedEx.push(slot);
-          mergedPress.push(...dropped.press);
-        }
-        if (dropped.cancel) mergedCancel = true;
-      }
-      if (mergedPress.length) {
-        head.ex = [...mergedEx, ...head.ex.filter((slot) => !mergedPress.includes(slot))];
-        head.press = [...mergedPress, ...head.press];
-      }
-      if (mergedCancel) head.cancel = true;
-      this.guestQueue.splice(0, dropCount);
-    }
-
-    let guestInput: PlayerInput;
-    const next = this.guestQueue.shift();
-    if (next) {
-      this.ackSeq = next.seq;
-      guestInput = fromNetInput(next);
-      this.lastGuestContinuous = {
-        move: { ...guestInput.move },
-        aim: { ...guestInput.aim },
-        press: [],
-        holdPrimary: guestInput.holdPrimary,
-        cancel: false,
-        ex: [],
-        held: [...guestInput.held],
-      };
-    } else {
-      guestInput = {
-        move: { ...this.lastGuestContinuous.move },
-        aim: { ...this.lastGuestContinuous.aim },
-        press: [],
-        holdPrimary: this.lastGuestContinuous.holdPrimary,
-        cancel: false,
-        ex: [],
-        held: [...this.lastGuestContinuous.held],
-      };
-    }
-
-    const inputs = slotInputs(this.state, this.guestSlot, hostInput, guestInput);
+    const inputs = this.remoteInputs.map((buffer, slot) => slot === HOST_SLOT ? hostInput : buffer?.next() ?? null);
     if (this.state.phase === "fight") this.recorder.record(this.state, inputs);
     const events = step(this.state, inputs);
     this.pendingEvents.push(...events);
@@ -247,11 +123,11 @@ export class HostSession {
     let snapshot: GameSnapshot | null = null;
     if (shouldSnap) {
       snapshot = {
+        matchId: this.cfg.matchId,
         tick: this.state.tick,
-        ackSeq: this.ackSeq,
+        inputAcks: this.remoteInputs.map((buffer) => buffer?.acknowledgement ?? null),
         state: this.changedFields(),
         events: this.pendingEvents.splice(0),
-        queueDepth: this.guestQueue.length,
       };
     }
 
@@ -260,9 +136,9 @@ export class HostSession {
     if (events.some((e) => e.t === "roundEnd")) {
       const recorded = this.recorder.take();
       if (recorded) {
-        replay = { tick: this.state.tick, ...recorded };
+        replay = { matchId: this.cfg.matchId, tick: this.state.tick, ...recorded };
         this.holding = true;
-        this.guestQueue.length = 0;
+        for (const buffer of this.remoteInputs) buffer?.clear();
       }
     }
     return { events, snapshot, replay };
@@ -292,44 +168,42 @@ export class HostSession {
   }
 }
 
-/** Guest prediction & reconciliation session (slot 1 in a duel, slot 2 in co-op). */
+/** A client predicts its assigned slot and extrapolates all other champions from the last snapshot. */
 export class GuestSession {
   state: MatchState;
-  readonly guestSlot: number;
-  /**
-   * The events of the last stepLocal's predicted tick. Only what the guest's own presses answer at once is read from
-   * them (a refused press); everything else waits for the host's snapshot.
-   */
-  localEvents: SimEvent[] = [];
   private lastSnapTick = -1;
   private nextSeq = 1;
   private pendingInputs: NetInput[] = [];
-  private remoteHold: PlayerInput;
+  localEvents: SimEvent[] = [];
+  private remoteHold: TickInputs = [];
   /** The latest authoritative state, without any prediction on top. */
   private lastAuth: MatchState;
   /** While >= 0 the host is holding the match at this tick (kill cam): nothing is predicted. */
   private frozenAt = -1;
-  /** Ticks the host's champion has been predicted past the latest snapshot. */
+  /** Ticks remote champions have been predicted past the latest snapshot. */
   private remoteTicks = 0;
   private remoteCap = REMOTE_EXTRAPOLATION_TICKS;
   private emaQueue = TARGET_GUEST_QUEUE;
-  private remoteStill: PlayerInput;
+  private remoteStill: TickInputs = [];
+  private lastReplayTick = -1;
 
-  constructor(cfg: OnlineMatchConfig) {
+  constructor(private readonly cfg: OnlineMatchConfig, private readonly localSlot: number) {
     this.state = buildOnlineMatch(cfg);
-    this.guestSlot = guestSlotOf(cfg);
+    if (!Number.isInteger(localSlot) || localSlot <= 0 || localSlot >= cfg.champions.length || this.state.config.players[localSlot]?.controller !== "human") {
+      throw new RangeError("The guest needs an assigned remote player slot");
+    }
     this.lastAuth = structuredClone(this.state);
-    const host = championOfSlot(this.state, HOST_SLOT);
-    this.remoteHold = {
-      move: { x: 0, z: 0 },
-      aim: { x: host.x, z: host.z - 6 },
-      press: [],
-      holdPrimary: false,
-      cancel: false,
-      ex: [],
-      held: [],
-    };
-    this.remoteStill = { ...this.remoteHold, move: { x: 0, z: 0 } };
+    this.updateRemoteInputs(this.state);
+  }
+
+  private updateRemoteInputs(state: MatchState): void {
+    this.remoteHold = state.config.players.map((player, slot) => {
+      if (player.controller === "bot") return null;
+      const champion = championOfSlot(state, slot);
+      return { ...emptyInput(), aim: { ...champion.aim }, held: [...champion.held], move: { ...champion.move } };
+    });
+    this.remoteStill = this.remoteHold.map((input) => input && { ...emptyInput(), aim: input.aim });
+    this.remoteTicks = 0;
   }
 
   get pendingCount(): number {
@@ -353,33 +227,41 @@ export class GuestSession {
    * The host decided a round at `tick` and holds the match there. Stop predicting (the prediction would run on
    * into the next round) until a snapshot from a later tick shows the host moving again.
    */
-  freeze(tick: number): void {
-    this.frozenAt = Math.max(tick, this.lastSnapTick);
+  freeze(packet: unknown): packet is KillCamPacket {
+    if (!isKillCamPacket(packet) || packet.matchId !== this.cfg.matchId ||
+        packet.tick < this.lastSnapTick || packet.tick <= this.lastReplayTick) return false;
+    this.lastReplayTick = packet.tick;
+    this.frozenAt = packet.tick;
     this.pendingInputs = [];
     this.state = structuredClone(this.lastAuth);
+    return true;
   }
 
   /** Predicts one tick with the local input. Returns the input to send, or null while the match is held. */
   stepLocal(localInput: PlayerInput): NetInput | null {
     this.localEvents = [];
     if (this.frozenAt >= 0) return null;
-    const net = toNetInput(this.nextSeq++, localInput);
+    const net = toNetInput(this.cfg.matchId, this.nextSeq++, localInput);
     this.pendingInputs.push(net);
     if (this.pendingInputs.length > MAX_PENDING_INPUTS) this.pendingInputs.shift();
-    this.localEvents = this.state.phase !== "matchEnd" ? step(this.state, slotInputs(this.state, this.guestSlot, this.remoteInput(), localInput)) : [];
+    if (this.state.phase !== "matchEnd") {
+      this.localEvents = step(this.state, this.predictionInputs(localInput));
+    }
     return net;
   }
 
-  private remoteInput(): PlayerInput {
-    return this.remoteTicks++ < this.remoteCap ? this.remoteHold : this.remoteStill;
+  private predictionInputs(local: PlayerInput): TickInputs {
+    const remote = this.remoteTicks++ < this.remoteCap ? this.remoteHold : this.remoteStill;
+    return remote.map((input, slot) => slot === this.localSlot ? local : input);
   }
 
   applySnapshot(snap: GameSnapshot): { events: SimEvent[]; authState: MatchState } | null {
-    if (snap.tick <= this.lastSnapTick) return null;
+    if (snap?.matchId !== this.cfg.matchId || !Number.isSafeInteger(snap.tick) || snap.tick <= this.lastSnapTick ||
+        !snap.state || typeof snap.state !== "object" || !Array.isArray(snap.events)) return null;
+    const ack = snap.inputAcks?.[this.localSlot];
+    if (!ack || !Number.isSafeInteger(ack.seq) || ack.seq < 0 || !Number.isSafeInteger(ack.queueDepth) || ack.queueDepth < 0) return null;
     this.lastSnapTick = snap.tick;
-    if (typeof snap.queueDepth === "number" && Number.isFinite(snap.queueDepth)) {
-      this.emaQueue = this.emaQueue * (1 - QUEUE_EMA_ALPHA) + snap.queueDepth * QUEUE_EMA_ALPHA;
-    }
+    this.emaQueue = this.emaQueue * (1 - QUEUE_EMA_ALPHA) + ack.queueDepth * QUEUE_EMA_ALPHA;
     const auth = { ...this.lastAuth, ...snap.state } as MatchState;
     this.lastAuth = auth;
     if (this.frozenAt >= 0) {
@@ -390,27 +272,15 @@ export class GuestSession {
       }
       this.frozenAt = -1;
     }
-    this.pendingInputs = this.pendingInputs.filter((i) => i.seq > snap.ackSeq);
+    this.pendingInputs = this.pendingInputs.filter((i) => i.seq > ack.seq);
 
     const rebuilt = structuredClone(auth);
-    const hostChamp = championOfSlot(auth, HOST_SLOT);
-    this.remoteHold = {
-      move: { ...hostChamp.move },
-      aim: { ...hostChamp.aim },
-      press: [],
-      holdPrimary: false,
-      cancel: false,
-      ex: [],
-      // A key the host holds to charge is predicted held on, as its aim is.
-      held: [...hostChamp.held],
-    };
-    this.remoteStill = { ...this.remoteHold, move: { x: 0, z: 0 } };
+    this.updateRemoteInputs(auth);
     this.remoteCap = Math.min(MAX_REMOTE_EXTRAPOLATION_TICKS, Math.max(REMOTE_EXTRAPOLATION_TICKS, this.pendingInputs.length + REMOTE_STEP_SLACK));
-    this.remoteTicks = 0;
 
     for (const pending of this.pendingInputs) {
       if (rebuilt.phase === "matchEnd") break;
-      step(rebuilt, slotInputs(rebuilt, this.guestSlot, this.remoteInput(), fromNetInput(pending)));
+      step(rebuilt, this.predictionInputs(fromNetInput(pending)));
     }
 
     this.state = rebuilt;

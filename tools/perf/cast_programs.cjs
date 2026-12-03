@@ -14,10 +14,14 @@ const url = process.argv[3] ?? "http://localhost:5173/";
   const errors = [];
   pg.on("pageerror", (e) => errors.push(e.message));
   await pg.goto(url);
+  // The title card waits for a click when the browser holds sound back (ui/LoadingScreen.tsx).
+  await pg.waitForFunction(() => !document.querySelector(".loading") || document.querySelector(".loading.gate"), null, { timeout: 120000 });
+  if (await pg.$(".loading.gate")) await pg.click(".loading.gate");
   await pg.waitForSelector("button.champ", { timeout: 120000 });
   await pg.locator("button.champ", { hasText: champ }).first().click({ noWaitAfter: true, timeout: 120000 });
   await pg.locator("button.mode", { hasText: "Training" }).click({ noWaitAfter: true, timeout: 120000 });
   await pg.locator("button.go", { hasText: "To the range" }).click({ noWaitAfter: true, timeout: 120000 });
+  // After the loading screen before the fight (ui/MatchLoading.tsx) and the countdown.
   await pg.waitForFunction(() => window.__smash?.state?.phase === "fight", null, { timeout: 120000 });
   for (const k of ["Digit6", "Digit1", "Digit2"]) { await pg.keyboard.press(k); await pg.waitForTimeout(200); }
   // The warm-up compiles in the background: wait for the count to settle.

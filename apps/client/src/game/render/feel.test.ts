@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CameraKick, DEFAULT_FEEL, DeathSlowMo, deathTimeScale, kickAmount } from "./feel.ts";
+import { bigHitShake, CameraKick, DEFAULT_FEEL, DeathSlowMo, deathTimeScale, kickAmount } from "./feel.ts";
 
 const settle = (kick: CameraKick, seconds: number, frame: number) => {
   for (let i = 0, n = Math.round(seconds / frame); i < n; i++) kick.update(frame, DEFAULT_FEEL.kickReturn, DEFAULT_FEEL.kickDamping);
@@ -9,10 +9,18 @@ describe("camera kick", () => {
   it("grows with the damage dealt, up to its cap", () => {
     // (The default kick is flat now, kickPerDamage 0: the growth is tested on a feel that has some.)
     const grows = { ...DEFAULT_FEEL, kickPerDamage: 0.01 };
-    expect(kickAmount(grows, 20)).toBeGreaterThan(kickAmount(grows, 5));
+    expect(kickAmount(grows, 30)).toBeGreaterThan(kickAmount(grows, 20));
     expect(kickAmount(grows, 1e4)).toBe(grows.kickMax);
-    expect(kickAmount(DEFAULT_FEEL, 20)).toBe(kickAmount(DEFAULT_FEEL, 5));
+    expect(kickAmount(DEFAULT_FEEL, 30)).toBe(kickAmount(DEFAULT_FEEL, 20));
     expect(kickAmount({ ...DEFAULT_FEEL, kick: 0, kickPerDamage: 0 }, 50)).toBe(0);
+  });
+
+  it("leaves the camera still on a small hit: only a big one (bigHit on) kicks it, like the shake", () => {
+    const f = DEFAULT_FEEL;
+    expect(kickAmount(f, f.bigHit - 1)).toBe(0);
+    expect(kickAmount(f, 14)).toBe(0);
+    expect(kickAmount(f, f.bigHit)).toBeGreaterThan(0);
+    expect(bigHitShake(f, f.bigHit - 1)).toBe(0);
   });
 
   it("knocks the camera along the blow, keeps it within the cap, and springs back to rest", () => {
@@ -80,5 +88,18 @@ describe("death slow motion", () => {
     slow.observe(units);
     units[0]!.dead = true;
     expect(slow.observe(units)).toBe(true);
+  });
+});
+
+describe("big hit shake", () => {
+  it("a basic attack does not shake the view; a big blow does, harder for more damage, up to a cap", () => {
+    // Cairn's Maul (16), the heaviest basic attack, stays under the line.
+    expect(bigHitShake(DEFAULT_FEEL, 16)).toBe(0);
+    expect(bigHitShake(DEFAULT_FEEL, 7)).toBe(0);
+    const fireball = bigHitShake(DEFAULT_FEEL, 20);
+    const longshot = bigHitShake(DEFAULT_FEEL, 28);
+    expect(fireball).toBeGreaterThan(0);
+    expect(longshot).toBeGreaterThan(fireball);
+    expect(bigHitShake(DEFAULT_FEEL, 500)).toBe(bigHitShake(DEFAULT_FEEL, 1000));
   });
 });

@@ -44,6 +44,12 @@ body,
   cursor: crosshair;
   touch-action: none;
 }
+/* A status on the viewer's champion, over the picture and under the health bars (render/StatusScreen.ts). */
+.status-screen {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
 /* The demo fight fades in from the background on first load. On a champion swap the old fight keeps playing on its
    own canvas above the new one and fades away, so the picture never goes dark and never freezes. */
 .stage.demo {
@@ -925,6 +931,212 @@ body.killcam .hud .hurt {
   text-shadow: 0 1px 2px #000;
 }
 
+/* ---------- what a button does: the card over a slot, the kit sheet on Tab (Hud.ts, ui/abilityText.ts) ---------- */
+/* The slots take the pointer; the rest of the HUD lets it through to the arena. */
+.hud .slot {
+  pointer-events: auto;
+}
+.tip,
+.kit-sheet {
+  position: fixed;
+  z-index: 5;
+  border-radius: 12px;
+  background: rgba(20, 12, 8, 0.95);
+  box-shadow:
+    0 0 0 1.5px var(--line),
+    0 0 0 3.5px var(--outline),
+    0 10px 30px rgba(0, 0, 0, 0.55);
+  color: var(--soft);
+  text-align: left;
+}
+.tip[hidden],
+.kit-sheet[hidden] {
+  display: none;
+}
+.tip p,
+.kit-sheet p {
+  margin: 0;
+}
+.tip .ab-cost,
+.kit-sheet .ab-cost {
+  color: var(--gold);
+  white-space: nowrap;
+}
+.tip .exm,
+.kit-sheet .exm {
+  padding: 2px 5px;
+  border-radius: 4px;
+  font: 700 10px/1 Rubik, sans-serif;
+  letter-spacing: 0.04em;
+  color: #1a0f0a;
+  background: var(--gold);
+}
+.tip {
+  width: min(330px, calc(100vw - 24px));
+  padding: 12px 14px;
+  font: 400 13.5px/1.42 Rubik, sans-serif;
+  animation: tip-in 0.12s ease-out;
+}
+/* The arrow points at the middle of the slot (--ax, set by Hud.showTip). */
+.tip::after {
+  content: "";
+  position: absolute;
+  bottom: -7px;
+  left: var(--ax, 50%);
+  width: 12px;
+  height: 12px;
+  background: rgba(20, 12, 8, 0.95);
+  transform: translateX(-50%) rotate(45deg);
+  box-shadow: 1.5px 1.5px 0 0 var(--line);
+}
+@keyframes tip-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+.tip-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 5px;
+}
+.tip-head .ab-name {
+  font: 400 17px/1.1 "Russo One", sans-serif;
+  letter-spacing: 0.02em;
+  color: var(--c, var(--ink));
+}
+.tip-head kbd {
+  font-size: 10px;
+  padding: 2px 6px;
+  background: #21150e;
+}
+.tip-head .ab-cost {
+  margin-left: auto;
+  font-size: 11.5px;
+}
+.tip-ex {
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(255, 222, 176, 0.22);
+  font-size: 12.5px;
+  color: var(--mut);
+}
+.tip-ex .tip-head {
+  gap: 6px;
+  margin-bottom: 3px;
+}
+.tip-ex .tip-head > b:not(.exm) {
+  color: var(--ink);
+  font-weight: 600;
+}
+/* The whole kit, held on Tab, over the slots. */
+.kit-sheet {
+  left: 50%;
+  /* Clear of the slots and the cost plates over the ultimate's. */
+  bottom: 128px;
+  transform: translateX(-50%);
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 230px);
+  overflow: hidden;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(16, 10, 7, 0.93);
+  font: 400 12.5px/1.38 Rubik, sans-serif;
+}
+.kit-sheet h4 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0 2px 6px;
+  font: 400 12px/1 "Russo One", sans-serif;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+.ks-row {
+  display: grid;
+  grid-template-columns: 34px 1fr;
+  gap: 10px;
+  align-items: start;
+  padding: 5px 2px;
+  border-top: 1px solid rgba(255, 222, 176, 0.08);
+}
+.kit-sheet h4 + .ks-row {
+  border-top: 0;
+}
+.ks-icon {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--c);
+  background: rgba(20, 12, 8, 0.9);
+  box-shadow: 0 0 0 1.5px var(--line);
+}
+.ks-icon img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: cover;
+}
+.ks-icon svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ks-icon kbd {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  min-width: 0;
+  padding: 1px 3px;
+  font-size: 8.5px;
+  background: #21150e;
+}
+.ks-row .ab-name {
+  color: var(--c);
+  font-weight: 600;
+}
+.ks-row .ab-cost {
+  font-size: 11px;
+}
+/* Shift held with Tab: a button with an EX version shows it in place of the plain one. */
+.ks-ex,
+.kit-sheet.ex-on .has-ex .ks-base {
+  display: none;
+}
+.kit-sheet.ex-on .has-ex .ks-ex {
+  display: block;
+}
+/* A short screen: the name runs into its text, as in the menu's panel, so a whole kit still fits over the slots. */
+@media (max-height: 760px) {
+  .kit-sheet {
+    font-size: 11.5px;
+    line-height: 1.32;
+  }
+  .ks-row {
+    padding: 3px 2px;
+  }
+  .ks-row p {
+    display: inline;
+  }
+  .ks-row p::before {
+    content: " — ";
+  }
+}
+body.killcam .hud .tip,
+body.killcam .hud .kit-sheet {
+  display: none;
+}
+
 /* ---------- kill cam: letterbox, HUD out of the way ---------- */
 body::before,
 body::after {
@@ -1111,20 +1323,17 @@ body.killcam .stage {
   color: var(--foe);
 }
 /* The score on a bone plate, each team's number in its colour and outlined in ink. */
+/* The series score, lettered like the title (inked strokes, no plate): the colour is the teams' and the chips'. */
 .end-score {
   display: inline-flex;
   align-items: center;
-  gap: 14px;
-  margin-top: 10px;
-  padding: 2px 24px;
-  background: var(--ink);
-  color: var(--bg);
-  border: 2.5px solid var(--outline);
-  border-radius: 14px;
-  box-shadow: 0 4px 0 var(--outline);
-  font: 400 44px/1.15 "Russo One", sans-serif;
+  gap: 16px;
+  margin-top: 6px;
+  color: var(--mut);
+  font: 400 60px/1.1 "Russo One", sans-serif;
 }
-.end-score b {
+.end-score b,
+.end-score span {
   font-weight: 400;
   -webkit-text-stroke: 5px var(--outline);
   paint-order: stroke fill;
@@ -1144,7 +1353,7 @@ body.killcam .stage {
   padding: 0;
   list-style: none;
 }
-.end-rounds li {
+.end-rounds button {
   padding: 7px 14px;
   border: 2.5px solid var(--outline);
   border-radius: 10px;
@@ -1152,6 +1361,29 @@ body.killcam .stage {
   font: 400 14px/1 "Russo One", sans-serif;
   text-transform: uppercase;
   color: var(--bg);
+  cursor: pointer;
+  opacity: 0.75;
+  transition:
+    transform 0.08s,
+    box-shadow 0.08s,
+    opacity 0.12s;
+}
+.end-rounds button:hover:not(:disabled) {
+  opacity: 0.9;
+}
+/* The table shown: full colour, lifted, ringed in gold. */
+.end-rounds button[aria-pressed="true"] {
+  opacity: 1;
+  transform: translateY(-2px);
+  box-shadow:
+    0 5px 0 var(--outline),
+    0 0 0 2px var(--gold);
+}
+.end-rounds button:disabled {
+  cursor: default;
+}
+.end-rounds .match {
+  background: var(--gold);
 }
 .end-rounds .won {
   background: var(--ally);
@@ -1182,11 +1414,15 @@ body.killcam .stage {
   text-align: left;
 }
 
-/* A narrow screen scrolls the table sideways instead of cutting its last column. */
+/* The match score: one inked panel, the header a darker band across its top, each team a block under a heavier rule
+   with its colour down the left edge. A narrow screen scrolls it sideways instead of cutting its last column. */
 .score-scroll {
   overflow-x: auto;
+  background: rgba(43, 26, 17, 0.94);
+  border: 2.5px solid var(--outline);
+  border-radius: 12px;
+  box-shadow: 0 4px 0 var(--outline);
 }
-/* The match score: a header plate, then each team as a block with its colour down the left edge. */
 .score-table {
   width: 100%;
   border-collapse: separate;
@@ -1196,9 +1432,9 @@ body.killcam .stage {
   text-align: right;
 }
 .score-table th {
-  padding: 8px;
-  background: var(--plate);
-  border-block: 2.5px solid var(--outline);
+  padding: 9px 8px;
+  background: #1d120b;
+  border-bottom: 2.5px solid var(--outline);
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -1208,24 +1444,22 @@ body.killcam .stage {
 .score-table th:first-child {
   text-align: left;
   padding-left: 14px;
-  border-left: 2.5px solid var(--outline);
-  border-radius: 10px 0 0 10px;
 }
-.score-table th:last-child {
-  border-right: 2.5px solid var(--outline);
-  border-radius: 0 10px 10px 0;
+.score-table th:last-child,
+.score-table td:last-child {
+  padding-right: 12px;
 }
 .score-table td {
-  padding: 6px 8px;
+  padding: 8px;
   white-space: nowrap;
-  background: rgba(43, 26, 17, 0.94);
   border-top: 1px solid var(--line);
   color: var(--soft);
 }
-/* A gap above each team's block. */
 .score-table tbody tr:first-child td {
-  border-top: 10px solid transparent;
-  background-clip: padding-box;
+  border-top: 0;
+}
+.score-table tbody + tbody tr:first-child td {
+  border-top: 2.5px solid var(--outline);
 }
 .score-table td:first-child {
   text-align: left;
@@ -1238,7 +1472,7 @@ body.killcam .stage {
   box-shadow: inset 5px 0 0 var(--foe);
 }
 .score-table tr.me td {
-  background-color: #3d2a1d;
+  background-color: rgba(255, 222, 176, 0.07);
 }
 .score-who {
   display: flex;
@@ -1314,6 +1548,16 @@ body.killcam .stage {
   .score-table td {
     padding-inline: 4px;
   }
+  .score-table th:first-child {
+    padding-left: 10px;
+  }
+  .score-table th:last-child,
+  .score-table td:last-child {
+    padding-right: 8px;
+  }
+  .score-who {
+    padding-left: 10px;
+  }
   .score-table th {
     letter-spacing: 0;
     font-size: 10px;
@@ -1322,7 +1566,7 @@ body.killcam .stage {
     display: none;
   }
   .end-score {
-    font-size: 34px;
+    font-size: 44px;
   }
 }
 .end-players {
@@ -2947,4 +3191,183 @@ input.tp-value {
   border-radius: 4px;
   pointer-events: none;
   white-space: pre;
+}
+
+/* The loading screen before a fight (ui/MatchLoading.tsx, ADR 0028): the arena's name, the two sides face to face on
+   the dark arena floor of the title card, and a bar. Inked like the rest of the interface (ART_STYLE §7). */
+.match-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 19;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 3.2vh, 32px);
+  padding: 24px 16px 96px;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(22, 14, 10, 0.2) 0%, rgba(12, 7, 4, 0.88) 75%),
+    url("/art/ui/loading-bg.webp") center / cover,
+    var(--bg);
+}
+.match-loading.out {
+  pointer-events: none;
+  animation: match-loading-out 0.4s ease-in both;
+}
+@keyframes match-loading-out {
+  to {
+    opacity: 0;
+  }
+}
+.ml-head {
+  text-align: center;
+}
+.ml-head h2 {
+  margin: 0;
+  font: 400 clamp(34px, 5vw, 56px) / 1.05 var(--title);
+  color: var(--ink);
+  text-shadow: 0 4px 0 var(--outline);
+}
+.ml-head p {
+  margin: 6px 0 0;
+  font: 400 15px/1 "Russo One", sans-serif;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+.ml-sides {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(12px, 3vw, 40px);
+  max-width: 100%;
+}
+.ml-side {
+  display: flex;
+  gap: clamp(8px, 1.4vw, 16px);
+}
+.ml-side.ally {
+  animation: ml-in-left 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.ml-side.foe {
+  animation: ml-in-right 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@keyframes ml-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-48px);
+  }
+}
+@keyframes ml-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(48px);
+  }
+}
+.ml-fighter {
+  --side: var(--ally);
+  margin: 0;
+  width: clamp(104px, 15vw, 200px);
+  text-align: center;
+}
+.ml-fighter.foe {
+  --side: var(--foe);
+}
+.ml-art {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border: 3px solid var(--outline);
+  border-radius: 6px;
+  background: linear-gradient(180deg, var(--plate), color-mix(in srgb, var(--side) 30%, var(--plate)));
+  box-shadow:
+    inset 0 -4px 0 var(--side),
+    0 5px 0 var(--outline);
+}
+.ml-art img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 8%;
+}
+/* The other side faces the viewer's: its cutouts are turned round. */
+.ml-fighter.foe .ml-art img {
+  transform: scaleX(-1);
+}
+.ml-art span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font: 400 64px/1 var(--title);
+  color: var(--soft);
+}
+.ml-fighter figcaption {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ml-fighter b {
+  font: 400 clamp(15px, 1.6vw, 19px) / 1.1 "Russo One", sans-serif;
+  color: var(--ink);
+  text-shadow: 0 2px 0 var(--outline);
+}
+.ml-fighter small {
+  font-size: 12px;
+  color: var(--mut);
+}
+.ml-vs {
+  font: 400 clamp(40px, 6vw, 72px) / 1 var(--title);
+  color: var(--gold);
+  text-shadow: 0 4px 0 var(--outline);
+  -webkit-text-stroke: 2px var(--outline);
+}
+.ml-bar {
+  width: min(520px, 80vw);
+  height: 14px;
+  border: 3px solid var(--outline);
+  border-radius: 8px;
+  background: var(--plate);
+  box-shadow: 0 4px 0 var(--outline);
+  overflow: hidden;
+}
+.ml-bar i {
+  display: block;
+  height: 100%;
+  width: calc(var(--p, 0) * 100%);
+  background: linear-gradient(90deg, var(--fire), var(--gold));
+  transition: width 0.25s ease-out;
+}
+.ml-label {
+  margin: -6px 0 0;
+  font: 400 18px/1 "Russo One", sans-serif;
+  letter-spacing: 0.14em;
+  text-indent: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink);
+  text-shadow: 0 3px 0 var(--outline);
+}
+@media (max-width: 640px) {
+  .ml-sides {
+    flex-direction: column;
+  }
+  .ml-fighter {
+    width: clamp(84px, 24vw, 120px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .match-loading.out {
+    animation: none;
+    opacity: 0;
+  }
+  .ml-side.ally,
+  .ml-side.foe {
+    animation: none;
+  }
+  .ml-bar i {
+    transition: none;
+  }
 }

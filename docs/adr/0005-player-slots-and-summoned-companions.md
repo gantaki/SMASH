@@ -2,6 +2,8 @@
 
 Status: accepted
 
+[ADR 0030](0030-match-scoped-player-input.md) extends the simulation and replay format to six slots.
+
 ## Context
 
 Two things outgrew the duel the simulation was written for.

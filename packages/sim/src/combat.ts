@@ -1,6 +1,6 @@
-// Damage, status effects, forced movement and slams. Every hit in the game goes through hurt().
+// Damage, status effects, forced movement, slams and bumps. Every hit in the game goes through hurt().
 
-import { arena, getChampion, rules, type OnHit } from "@smash/content";
+import { OBSTACLE_IMPACT, arena, getChampion, rules, type OnHit } from "@smash/content";
 import type { Ctx } from "./context.ts";
 import { spikedWall, wallPenetration } from "./floor.ts";
 import { obstacleDistance, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
@@ -9,7 +9,7 @@ import { nearestRepeater, popDouble, riderOf, sicCompanion, spillCompanion } fro
 import { mawTurns, mouthHurt, mouthOnDeath } from "./mouth.ts";
 import { leavePerch, vault } from "./perch.ts";
 import { shoveOutcome } from "./preview.ts";
-import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type StatusState, type Unit } from "./state.ts";
+import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, unitById, type ChampionUnit, type CompanionUnit, type Forced, type MatchState, type Obstacle, type StatusState, type Unit } from "./state.ts";
 import {
   addBarbs,
   addStacks,
@@ -567,7 +567,11 @@ export function stun(ctx: Ctx, t: Unit, duration: number, source: Unit | null = 
   applyStatus(ctx, t, { id: "stun", duration }, { source });
 }
 
-/** Knockback along (nx, nz). Hitting an obstacle, a companion lying as cover or the arena wall on the way is a slam. */
+/**
+ * Knockback along (nx, nz). What it runs into on the way decides the end (OBSTACLE_IMPACT): something hard (stone,
+ * concrete, a raised wall, a companion lying as cover, the arena wall) is a slam, something light (wood) a bump, a
+ * bumper throws it back.
+ */
 export function knock(
   ctx: Ctx,
   t: Unit,
@@ -637,7 +641,9 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       if (!pen) continue;
       t.x += pen.nx * pen.depth;
       t.z += pen.nz * pen.depth;
-      if (o.kind === "bumper") bounceOffBumper(ctx, t, pen.nx, pen.nz, o);
+      const impact = OBSTACLE_IMPACT[o.kind];
+      if (impact === "bounce") bounceOffBumper(ctx, t, pen.nx, pen.nz, o);
+      else if (impact === "bump") bump(ctx, t, pen.nx, pen.nz, o);
       else slam(ctx, t, pen.nx, pen.nz, o);
       return;
     }
@@ -657,7 +663,7 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       // takes the blow as a wall does.
       const owner = championById(ctx.state, u.owner);
       const spilled = !!owner && f.source >= 0 && source?.team === owner.team && spillCompanion(ctx, owner);
-      if (!spilled) hurt(ctx, u, rules.slam.structureDamage, source, { dot: true, blow: true });
+      if (!spilled) hurt(ctx, u, rules.impact.structureDamage, source, { dot: true, blow: true });
       // A curled-up hoglet is a spiked wall.
       slam(ctx, t, nx, nz, null, companionDefOf(ctx, u)?.spiked ? rules.spikes.slamDamage : 0);
       return;
@@ -685,7 +691,7 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       t.x = anchor.x + nx * min;
       t.z = anchor.z + nz * min;
       const source = f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null;
-      hurt(ctx, anchor, rules.slam.structureDamage, source, { dot: true, blow: true });
+      hurt(ctx, anchor, rules.impact.structureDamage, source, { dot: true, blow: true });
       slam(ctx, t, nx, nz, null, companionDefOf(ctx, anchor)?.spiked ? rules.spikes.slamDamage : 0);
       return;
     }
@@ -722,21 +728,54 @@ const companionDefOf = (ctx: Ctx, c: CompanionUnit) => {
   return owner ? getChampion(owner.champion).companion : undefined;
 };
 
-/** `obstacle`: what the body was thrown into, or null for the arena wall or a companion. `spiked`: extra damage of what it hit. */
-function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | null, spiked = 0): void {
+/**
+ * What a shoved body does to the obstacle it runs into, slam or bump (rules.impact): it hurts it if it can break (a
+ * crate, a wooden barrier, a raised wall), and sends a crate off the way the body was going, credited to the shover.
+ * A crate only gets here through a bump today (OBSTACLE_IMPACT.crate); the push stays shared so that a heavy movable
+ * thing that slams would need no code of its own.
+ */
+function strikeObstacle(ctx: Ctx, o: Obstacle, nx: number, nz: number, f: Forced, source: Unit | null): void {
+  damageObstacle(ctx, o, rules.impact.structureDamage);
+  if (o.kind !== "crate") return;
+  o.vx -= nx * rules.impact.crateImpulse;
+  o.vz -= nz * rules.impact.crateImpulse;
+  o.pusher = f.source;
+  o.pusherTeam = source ? source.team : -1;
+}
+
+/** Ends a shove that ran into something: the body stops dead. Returns the shove and whoever it is credited to. */
+function stopShove(ctx: Ctx, t: Unit): { f: Forced; source: Unit | null } {
   const f = t.forced!;
   t.forced = null;
-  const source = f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null;
+  return { f, source: f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null };
+}
+
+/**
+ * Shoved into something light (OBSTACLE_IMPACT "bump": wood): the body stops against it, stumbles (rules.bump: a
+ * fading slow and a little damage) and is not stunned by the bump. One rule for every shove: an ability's own slam
+ * numbers and a Colosseum are for a slam. The thrower's quills are driven in all the same, with all they add: their
+ * damage, and their stun, which is then the only stun there is.
+ */
+function bump(ctx: Ctx, t: Unit, nx: number, nz: number, o: Obstacle): void {
+  const { f, source } = stopShove(ctx, t);
+  const barbs = barbsDriven(ctx, t, f.source);
+  strikeObstacle(ctx, o, nx, nz, f, source);
+  ctx.events.push({ t: "bump", unit: t.id, obstacle: o.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius, stacks: barbs.stacks });
+  applyStatuses(ctx, t, rules.bump.status, { source });
+  if (barbs.stun > 0) stun(ctx, t, barbs.stun * ctx.state.tuning.slamStun, source);
+  hurt(ctx, t, rules.bump.damage + barbs.damage, source, { dot: true, blow: true });
+}
+
+/**
+ * Shoved into something hard (OBSTACLE_IMPACT "slam"). `obstacle`: what the body was thrown into, or null for the
+ * arena wall or a companion. `spiked`: extra damage of what it hit.
+ */
+function slam(ctx: Ctx, t: Unit, nx: number, nz: number, obstacle: Obstacle | null, spiked = 0): void {
+  const { f, source } = stopShove(ctx, t);
   // The thrower's quills stuck in the body are driven in: a harder slam, a longer stun.
   const barbs = barbsDriven(ctx, t, f.source);
-  // The body hurts what it is thrown into, if that can break (a crate, a raised wall).
-  if (obstacle) damageObstacle(ctx, obstacle, rules.slam.structureDamage);
-  if (obstacle?.kind === "crate") {
-    obstacle.vx -= nx * rules.slam.crateImpulse;
-    obstacle.vz -= nz * rules.slam.crateImpulse;
-    obstacle.pusher = f.source;
-    obstacle.pusherTeam = source ? source.team : -1;
-  }
+  // The body hurts what it is thrown into, if that can break (a raised wall).
+  if (obstacle) strikeObstacle(ctx, obstacle, nx, nz, f, source);
   ctx.events.push({ t: "slam", unit: t.id, x: t.x - nx * t.radius, z: t.z - nz * t.radius, stacks: barbs.stacks });
   stun(ctx, t, (f.slamStun + barbs.stun) * ctx.state.tuning.slamStun, source);
   // Inside a Colosseum the wall hits back harder.
@@ -757,7 +796,39 @@ export function slamInPlace(ctx: Ctx, t: Unit, source: Unit | null): void {
   hurt(ctx, t, rules.slam.damage, source, { dot: true, blow: true });
 }
 
-/** What the quills `thrower` left in `t` add to a slam (Champion.barbs), spending them; nothing when there are none. */
+/**
+ * What a body put down at (x, z) would stand inside (FoldOverAbility), as a shove into it would end (OBSTACLE_IMPACT):
+ * "slam" for something hard (stone, a raised wall, a companion lying as cover, the arena wall), the obstacle itself
+ * for something light (wood gives: a bump), null for nothing a body is hurt by (open floor, a bumper, the orb).
+ * Something hard wins over wood beside it.
+ */
+export function standsIn(state: MatchState, x: number, z: number, radius: number, skipUnitId: number): "slam" | Obstacle | null {
+  if (wallPenetration(state, x, z, arena.wallMargin)) return "slam";
+  let light: Obstacle | null = null;
+  for (const o of state.obstacles) {
+    if (!obstaclePenetration(o, x, z, radius)) continue;
+    const impact = OBSTACLE_IMPACT[o.kind];
+    if (impact === "slam") return "slam";
+    if (impact === "bump") light ??= o;
+  }
+  for (const u of state.units) {
+    if (u.kind !== "companion" || u.dead || u.mode !== "cover" || u.id === skipUnitId) continue;
+    if (Math.hypot(x - u.x, z - u.z) < u.radius + radius) return "slam";
+  }
+  return light;
+}
+
+/**
+ * A body set down where something light stands (wood, a crate) stumbles beside it as one shoved into it would
+ * (rules.bump): the fading slow and the bump's damage, no stun. Not a shove: the wood takes nothing and no crate moves.
+ */
+export function bumpInPlace(ctx: Ctx, t: Unit, o: Obstacle, source: Unit | null): void {
+  ctx.events.push({ t: "bump", unit: t.id, obstacle: o.id, x: t.x, z: t.z, stacks: 0 });
+  applyStatuses(ctx, t, rules.bump.status, { source });
+  hurt(ctx, t, rules.bump.damage, source, { dot: true, blow: true });
+}
+
+/** What the quills `thrower` left in `t` add to a slam or a bump (Champion.barbs), spending them; nothing when there are none. */
 function barbsDriven(ctx: Ctx, t: Unit, thrower: number): { stacks: number; damage: number; stun: number } {
   const owner = thrower >= 0 ? championById(ctx.state, thrower) : undefined;
   const spec = owner ? getChampion(owner.champion).barbs : undefined;

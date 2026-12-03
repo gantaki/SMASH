@@ -75,11 +75,8 @@ export function isReplay(raw: unknown): raw is Replay {
   if (typeof raw !== "object" || raw === null) return false;
   const r = raw as { start?: unknown; inputs?: unknown };
   if (typeof r.start !== "object" || r.start === null || !Array.isArray((r.start as { units?: unknown }).units)) return false;
-  // One input per player slot: two in a duel, four in 2v2.
-  return (
-    Array.isArray(r.inputs) &&
-    r.inputs.length >= 2 &&
-    r.inputs.length <= MAX_REPLAY_TICKS &&
-    r.inputs.every((p) => Array.isArray(p) && (p.length === 2 || p.length === 4))
-  );
+  const players = (r.start as Partial<MatchState>).config?.players;
+  return Array.isArray(players) && [2, 4, 6].includes(players.length) &&
+    Array.isArray(r.inputs) && r.inputs.length >= 2 && r.inputs.length <= MAX_REPLAY_TICKS &&
+    r.inputs.every((frame) => Array.isArray(frame) && frame.length === players.length);
 }

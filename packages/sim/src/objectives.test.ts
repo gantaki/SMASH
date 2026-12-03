@@ -346,7 +346,7 @@ describe("wood", () => {
     }
   });
 
-  it("a body slammed into a barrier damages it, and stone and concrete take nothing", () => {
+  it("a body shoved into a barrier damages it (a bump: wood gives), and stone and concrete take nothing", () => {
     const s = scene();
     const [a, b] = s.units as [ChampionUnit, ChampionUnit];
     const wood = barrier(s);
@@ -354,8 +354,9 @@ describe("wood", () => {
     place(b, wood.x, wood.z - 1.5);
     knock(s.ctx, b, 0, 1, 3, 0.2, a);
     const ev = s.run(0.4);
-    expect(of(ev, "slam").some((e) => e.unit === b.id)).toBe(true);
-    expect(wood.hp).toBe(wood.maxHp - rules.slam.structureDamage);
+    expect(of(ev, "bump").some((e) => e.unit === b.id && e.obstacle === wood.id)).toBe(true);
+    expect(of(ev, "slam")).toHaveLength(0);
+    expect(wood.hp).toBe(wood.maxHp - rules.impact.structureDamage);
     // On the Forge, which has all three: nothing of stone, concrete or iron has health, and a slam into a spiked
     // wall hurts the body and leaves the wall as it was.
     for (const id of ARENA_IDS) for (const o of scene(2, id).state.obstacles) if (o.kind !== "crate" && o.kind !== "wood") expect(breakable(o) || o.maxHp > 0, `${id}: ${o.kind}`).toBe(false);
