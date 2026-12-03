@@ -6,7 +6,7 @@ Status: accepted. Touches [ADR 0003](0003-webrtc-p2p-prototype.md) (host-authori
 
 A champion's death had no weight of its own unless it decided the round, where the kill cam replays it slowed down
 (`game/killcam.ts`). In 2v2 the first death of a round went by like any other hit. The owner asked for the moment of a
-death to slow the game, in every mode, as Battlerite is remembered to do (not verified).
+death to slow the game, in every mode, as Battlerite is remembered to do (not verified). Checked later against the game's data: every kill slows it for 1 s, to about 8% of its speed, back to full in the last 0.2 s; the round's last kill for 1.8 s at about 2%. Ours stays softer by choice (tuned on the range).
 
 A freeze of a few frames can be drawn without the sim: the models stand still while the sim runs on, and catch up. A slow
 motion of about a second cannot: the picture would fall most of a second behind the game and then have to fast-forward,

@@ -600,6 +600,13 @@ describe("rules a description names", () => {
   });
 });
 
+describe("the pace of a shove (rules.shove)", () => {
+  it("leaves at 1 to 3 times its average speed: below 1 it no longer eases out, above 3 it overshoots", () => {
+    expect(rules.shove.launch).toBeGreaterThanOrEqual(1);
+    expect(rules.shove.launch).toBeLessThanOrEqual(3);
+  });
+});
+
 describe("the wall slam is one rule (§2.3)", () => {
   // A slam stuns for rules.slam.stun and hurts for rules.slam.damage, whoever shoves. An ability sets its own only where
   // a stronger slam is the ability's own mechanic, with the reason here. (Quill's quills, driven in by any slam he

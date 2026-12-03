@@ -120,6 +120,9 @@ What makes Battlerite feel the way it does, from Stunlock patch notes, the offic
 | Basic projectiles fly at ≈5× walking speed (16–20 units/s), nukes 6–9× | Deliberately slower, for readability (playtested): Fire Bolt 16 m/s (2.4×), Fireball 14.5 m/s, Axe Throw 20 m/s. |
 | Space ability: ≈0.1 s cast, ≈8.5 s cooldown, 0.3–0.95 s air time | Blink (instant, 7 s), Leap (0.55 s air, 8 s). |
 | Stuns ≈0.6 s, snares 15–50% for 0.5–2 s | Stuns 0.5–1.2 s, slows 30–50% for 0.6–1.5 s. |
+| A knockback eases out: it leaves at 2.5× its average speed and slows to a stop (the knockback curve in the game data) | **The same curve** (`rules.shove.launch` 2.5, `shoveProgress` in `combat.ts`): four fifths of the distance in the first half of its time, so a slam lands sooner. A pull and a carry keep one pace. |
+| A kill slows the game (game data): 1 s at ≈8% speed, back to full in the last 0.2 s; the round's last kill 1.8 s at ≈2% | Softer, by choice (tuned on the range, §6 "Death slow motion"): a 0.05 s stop, 45% for 0.5 s, 0.8 s back. The round's last kill is the kill cam. |
+| An ability queue (game data, read from its fields, not tried): a press is kept while the cast in progress has at most 0.25 s left or the cooldown at most 0.1 s, for 0.25 s | [ADR 0023](adr/0023-no-input-buffer.md): the champion's own action is waited out whatever its length; 0.07 s of grace on a cooldown. |
 | Sudden death at 1:30–2:00, orb at 20 s | Sudden death at 0:30 (rounds are short here), orb at 15 s. |
 | Seven abilities and two EX versions a champion | **Seven buttons**: basic attack, signature skill, mobility, defence, control, companion, ultimate. Fewer buttons, more between them: the depth is in what the companion and the walls add to each one. |
 

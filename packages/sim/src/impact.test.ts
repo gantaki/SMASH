@@ -4,7 +4,7 @@
 import { describe, expect, it } from "vitest";
 import { OBSTACLE_IMPACT, quill, rules } from "@smash/content";
 import { TICK_DT, championOfTeam, createMatch, createRng, emptyInput, shoveOutcome, step, wallBehind, type ChampionUnit, type MatchState, type Obstacle, type SimEvent } from "./index.ts";
-import { knock } from "./combat.ts";
+import { knock, shoveProgress } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { addBarbs, barbStacks, currentSlow, statusOf } from "./status.ts";
 
@@ -178,5 +178,35 @@ describe("what a body is shoved into", () => {
     s.run(0.25);
     expect(s.b.x).toBeCloseTo(out.x, 1);
     expect(s.b.z).toBeCloseTo(out.z, 1);
+  });
+});
+
+describe("the pace of a shove (rules.shove)", () => {
+  it("covers its whole distance in its duration, most of it early, and pulls keep one pace", () => {
+    const s = scene();
+    s.state.obstacles = [];
+    place(s.b, 0, 0);
+    place(s.a, -8, 0);
+    knock(s.ctx, s.b, 1, 0, 3, 0.3, s.a);
+    s.run(0.15);
+    // Half the time, shoveProgress(0.5) of the distance: four fifths at the rule's 2.5, far past a steady half.
+    expect(s.b.x).toBeCloseTo(3 * shoveProgress(0.5), 2);
+    expect(s.b.x).toBeGreaterThan(3 * 0.75);
+    s.run(0.2);
+    expect(s.b.forced).toBeNull();
+    expect(s.b.x).toBeCloseTo(3, 6);
+  });
+
+  it("is a curve from 0 to 1 that only goes forward, for any launch the rule allows", () => {
+    for (const launch of [1, rules.shove.launch, 3]) {
+      expect(shoveProgress(0, launch)).toBe(0);
+      expect(shoveProgress(1, launch)).toBeCloseTo(1, 12);
+      let last = 0;
+      for (let i = 1; i <= 100; i++) {
+        const y = shoveProgress(i / 100, launch);
+        expect(y).toBeGreaterThanOrEqual(last - 1e-12);
+        last = y;
+      }
+    }
   });
 });

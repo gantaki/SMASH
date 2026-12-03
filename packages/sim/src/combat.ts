@@ -500,7 +500,7 @@ export function dropCarried(ctx: Ctx, u: ChampionUnit): void {
 export function carry(ctx: Ctx, t: Unit, by: ChampionUnit, time: number): boolean {
   if (!movable(t)) return false;
   clearGroundDash(ctx, t);
-  t.forced = { vx: 0, vz: 0, time, kind: "carry", source: by.id, slamStun: 0, slamDamage: 0, through: by.id };
+  t.forced = { vx: 0, vz: 0, time, total: time, kind: "carry", source: by.id, slamStun: 0, slamDamage: 0, through: by.id };
   cancelCast(ctx, t);
   // A channel that can be stopped ends in his hands (one that cannot is not caught at all).
   if (t.kind === "champion" && t.channel) {
@@ -600,6 +600,7 @@ export function knock(
     vx: (nx * d) / duration,
     vz: (nz * d) / duration,
     time: duration,
+    total: duration,
     kind: "knock",
     source: creditOf(ctx.state, source ?? undefined)?.id ?? -1,
     slamStun: slamStun || rules.slam.stun,
@@ -620,7 +621,7 @@ export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: 
   const dz = toZ - t.z;
   const d = Math.hypot(dx, dz) || 1;
   const go = Math.max(0, d - stopDistance);
-  t.forced = { vx: ((dx / d) * go) / duration, vz: ((dz / d) * go) / duration, time: duration, kind: "pull", source, slamStun: 0, slamDamage: 0 };
+  t.forced = { vx: ((dx / d) * go) / duration, vz: ((dz / d) * go) / duration, time: duration, total: duration, kind: "pull", source, slamStun: 0, slamDamage: 0 };
   if (anchor >= 0) {
     t.forced.anchor = anchor;
     t.forced.slamStun = rules.slam.stun;
@@ -628,14 +629,29 @@ export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: 
   cancelCast(ctx, t);
 }
 
+/**
+ * How far along its distance a shove is at `s` (0 to 1) of its duration (rules.shove): a cubic that leaves at slope
+ * `launch` and arrives at slope 0, so 0 at 0 and 1 at 1 whatever `launch` is.
+ */
+export const shoveProgress = (s: number, launch = rules.shove.launch): number => {
+  const c = Math.min(1, Math.max(0, s));
+  return ((launch - 2) * c + (3 - 2 * launch)) * c * c + launch * c;
+};
+
 /** Advances a knockback/pull by one tick. */
 export function moveForced(ctx: Ctx, t: Unit): void {
   const f = t.forced;
   if (!f) return;
   // The last step is cut to what is left, so a shove covers exactly the distance it was given.
   const dt = Math.min(ctx.dt, Math.max(0, f.time));
-  t.x += f.vx * dt;
-  t.z += f.vz * dt;
+  // Seconds at the average speed this tick is worth: a knock eases out (rules.shove), a pull or a carry keeps pace.
+  let worth = dt;
+  if (f.kind === "knock" && f.total > 0) {
+    const s0 = 1 - f.time / f.total;
+    worth = (shoveProgress(s0 + dt / f.total) - shoveProgress(s0)) * f.total;
+  }
+  t.x += f.vx * worth;
+  t.z += f.vz * worth;
   f.time -= ctx.dt;
   if (f.kind === "knock") {
     for (const o of ctx.state.obstacles) {

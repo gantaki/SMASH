@@ -228,7 +228,7 @@ describe("Cairn's Fault Line", () => {
     s.press(0, "e", -4, 3);
     s.run(line.castTime! + 0.5);
     place(s.b, -6, 8);
-    s.b.forced = { vx: 15, vz: 0, time: 0.2, kind: "knock", source: s.a.id, slamStun: rules.slam.stun, slamDamage: 0 };
+    s.b.forced = { vx: 15, vz: 0, time: 0.2, total: 0.2, kind: "knock", source: s.a.id, slamStun: rules.slam.stun, slamDamage: 0 };
     const ev = s.run(0.3);
     expect(of(ev, "slam").filter((e) => e.unit === s.b.id)).toHaveLength(1);
     expect(s.b.x).toBeLessThan(-4);

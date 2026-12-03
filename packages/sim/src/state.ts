@@ -96,9 +96,12 @@ export interface ChargeHold {
  * nothing shoves or pulls it out of his hands.
  */
 export interface Forced {
+  /** Average velocity: the distance over the duration. A knock is not moved at it but along rules.shove's curve. */
   vx: number;
   vz: number;
+  /** Seconds left, and the seconds it lasts (where a knock is along its curve). */
   time: number;
+  total: number;
   kind: "knock" | "pull" | "carry";
   /** Champion credited if the knockback ends in a slam; -1 = nobody. */
   source: number;

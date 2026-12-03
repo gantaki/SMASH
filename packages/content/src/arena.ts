@@ -112,6 +112,9 @@ export const rules: MatchRules = {
     crateHit: { damage: 12, knockback: { distance: 2.5, duration: 0.18 } },
   },
   bumper: { kick: 2.2, bounce: 4.5, duration: 0.22 },
+  // A shove pops and settles (Battlerite's knockback curve: slope 2.5 at the start, 0 at the end) rather than sliding
+  // at one speed.
+  shove: { launch: 2.5 },
   spikes: { slamDamage: 15 },
   barrel: {
     fuse: 0.9,

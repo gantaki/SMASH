@@ -1655,6 +1655,13 @@ export interface MatchRules {
   };
   /** Touching a bumper kicks a unit `kick` m away; a body shoved into one bounces back `bounce` m instead of slamming. */
   bumper: { kick: number; bounce: number; duration: number };
+  /**
+   * The pace of a shove (a knockback; not a pull or a carry). It covers its distance in its duration, but not at one
+   * speed: it leaves at `launch` times its average speed and slows to a stop, along a cubic ease-out (a Hermite curve
+   * from slope `launch` to slope 0). 1 to 3 (content.test.ts): above 3 it would overshoot and come back. At 2.5, as
+   * Battlerite's knockback curve, four fifths of the distance are behind it at half time, so a slam lands sooner.
+   */
+  shove: { launch: number };
   /** Extra damage of a slam into a spiked wall. */
   spikes: { slamDamage: number };
   /** Powder barrel (explosive crate): burns `fuse` s once broken, then blows up. */
