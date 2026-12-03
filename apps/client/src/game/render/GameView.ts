@@ -1065,7 +1065,7 @@ export class GameView {
           const face = Math.atan2(e.aimX - e.x, e.aimZ - e.z);
           const dx = Math.sin(face);
           const dz = Math.cos(face);
-          // His doubles make the same move: for the other team every one of them, whatever he does; for his own, the
+          // Her doubles make the same move: for the other team every one of them, whatever she does; for her own, the
           // ones that repeat the shot, which throw it from where they stand.
           const twinCmd = u.kind === "champion" ? getChampion(u.champion).companion?.command : undefined;
           if (twinCmd?.kind === "double") {

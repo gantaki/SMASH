@@ -11,17 +11,17 @@ const BARK = "#6b4f2a";
 const LANDED: readonly StatusSpec[] = [{ id: "empowered", duration: 3 }];
 
 /**
- * A jumping spider. Everyone throws the enemy at a wall; he throws himself off one. The kit is played on walls and on
+ * A wiry man in the mask and fur of a jumping spider, hooks on his forearms (his fangs). Everyone throws the enemy at a wall; he throws himself off one. The kit is played on walls and on
  * landings: any landing of his (from a Pounce, off a perch, out of the pull of his line, out of a Backflip, at the end
- * of a Ricochet) makes his next bite a heavy one, and a plain bite is weak. A wall, for him, is anything solid a body
+ * of a Ricochet) makes his next strike a heavy one, and a plain strike is weak. A wall, for him, is anything solid a body
  * can be slammed into, and his own Kite, which is a wall to nobody else.
  * A first draft: no playtest and no bot batch yet (GAME_DESIGN §3).
  */
 export const latch: Champion = {
   id: "latch",
   name: "Latch",
-  role: "Jumping spider · assassin",
-  blurb: "Everyone throws you at a wall; he throws himself off one. Perches on his line, pounces off walls, and every landing makes his next bite heavy.",
+  role: "Spider-masked assassin · melee",
+  blurb: "Everyone throws you at a wall; he throws himself off one. Perches on his line, pounces off walls, and every landing makes his next strike heavy.",
   playable: true,
   stats: { hp: 180, radius: 0.7 },
   color: SILK,
@@ -33,14 +33,14 @@ export const latch: Champion = {
       kind: "cone",
       id: "latch.fang",
       name: "Fang",
-      description: "After a {0.2 s} wind-up, a bite: {11 damage} and a fading {25%} [slow]. [empowered] by any landing of his: {24 damage} and a {40%} [slow] for {1 s}.",
+      description: "After a {0.2 s} wind-up, a slash of his hooks: {11 damage} and a fading {25%} [slow]. [empowered] by any landing of his: {24 damage} and a {40%} [slow] for {1 s}.",
       icon: "fang",
       cooldown: 0.3,
       castTime: 0.2,
       castMoveMultiplier: 0.85,
       range: 2.6,
       halfAngleDeg: 50,
-      // Weak by design: the bite that matters is the one after a landing.
+      // Weak by design: the strike that matters is the one after a landing.
       onHit: { damage: 11, status: [{ id: "slow", duration: 0.6, amount: 0.25, fading: true }] },
       empoweredOnHit: { damage: 24, status: [{ id: "slow", duration: 1, amount: 0.4 }] },
       color: SILK,

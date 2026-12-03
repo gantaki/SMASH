@@ -158,7 +158,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   crane: '<path d="M3 15l6-3 3-8 3 8 6 3-9 3z"/><path d="M12 4v14"/><path d="M21 15l2-4M3 15 1 12"/>',
   // A sheet folded over along a dashed crease, and the arrow of the fold.
   foldOver: '<path d="M4 20V6h8"/><path d="M12 6v14" stroke-dasharray="2.4 2"/><path d="M12 6l8 4v10h-8"/><path d="M17 3c-3-1-6 0-8 2M9 5l1-3M9 5l3 1"/>',
-  // Trill (line icons until she is drawn)
+  // Trill (line icons until his are drawn)
   // An eighth note.
   note: '<circle cx="8" cy="17" r="3"/><path d="M11 17V5l8-2v4l-8 2"/>',
   // Once more: an arrow coming round, and a tick inside it.

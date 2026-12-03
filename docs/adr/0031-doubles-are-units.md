@@ -4,8 +4,8 @@ Status: accepted and built on 2 December 2026, as a first draft with Feint (GAME
 
 ## Context
 
-Feint's kit is played on doubles: a copy of him that the other team cannot tell from him until one of them is hit. Up
-to six can stand at once (the Double of his command, a Switch's still image, four copies of his Hall of Mirrors). Three
+Feint's kit is played on doubles: a copy of her that the other team cannot tell from her until one of them is hit. Up
+to six can stand at once (the Double of her command, a Switch's still image, four copies of her Hall of Mirrors). Three
 things had to be decided: what a double is in the match state, who knows which one is real, and what "a companion" still
 means when a champion can have several things of its own on the field.
 
@@ -35,7 +35,7 @@ means when a champion can have several things of its own on the field.
    champions only, which a companion unit never was.
 7. **A press's place can be fixed at the press**: `ChampionUnit.castAt` is where the cursor was when the last ability
    was started. The Hall of Mirrors stands round that point and its caster takes the place nearest the cursor when the
-   wind-up ends, so that the choice is the player's and is not readable from where he stood.
+   wind-up ends, so that the choice is the player's and is not readable from where she stood.
 
 ## Consequences
 

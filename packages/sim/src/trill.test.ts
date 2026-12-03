@@ -1,5 +1,5 @@
 // Trill, the cricket fiddler (GAME_DESIGN §3): a kit played on cooldowns. Notes that hurry an ally's buttons along and
-// ring her Fork, an Encore that gives a button back, a leap that speeds two, a purge, a dome that slows shots and
+// ring his Fork, an Encore that gives a button back, a leap that speeds two, a purge, a dome that slows shots and
 // cooldowns, a Fork that hums and pulses, and an undo of the last three seconds.
 import { describe, expect, it } from "vitest";
 import { pyra, rules, trill, tuningFork, type AbilitySlot } from "@smash/content";
@@ -25,7 +25,7 @@ interface Scene {
   run(seconds: number): SimEvent[];
 }
 
-/** Trill (slot 0) against `foe`, with `ally` beside her in a 2v2 when given; everyone human and standing still. */
+/** Trill (slot 0) against `foe`, with `ally` beside him in a 2v2 when given; everyone human and standing still. */
 function scene(foe = "grakk", ally?: string): Scene {
   const players = [
     { champion: "trill", controller: "human" as const },
@@ -129,7 +129,7 @@ describe("Note: through friends, and through the Fork", () => {
     expect(damageTo(ev, s.b)).toBe(note.onHit.damage);
   });
 
-  it("rings her standing Fork and flies on: the pulse hurts and throws back the enemy near the Fork, and the note still hits", () => {
+  it("rings his standing Fork and flies on: the pulse hurts and throws back the enemy near the Fork, and the note still hits", () => {
     const s = scene();
     place(s.a, -8, 4.5);
     place(s.b, 6, -10);
@@ -199,8 +199,8 @@ describe("Note: through friends, and through the Fork", () => {
   });
 });
 
-describe("the Fork: a hum that speeds her side's cooldowns", () => {
-  it("stands for its time, puts tempo on Trill and her ally inside its hum and on nobody outside, and leaves", () => {
+describe("the Fork: a hum that speeds his side's cooldowns", () => {
+  it("stands for its time, puts tempo on Trill and his ally inside its hum and on nobody outside, and leaves", () => {
     const s = scene("grakk", "pyra");
     place(s.a, -6, 4.5);
     place(s.ally!, -6 + fork.aura.radius + 3, 4.5);
@@ -270,7 +270,7 @@ describe("Encore: a shot only allies catch", () => {
     expect(of(ev, "encore")).toMatchObject([{ unit: s.ally!.id, by: s.a.id, slot: "mobility" }]);
     expect(s.ally!.cooldowns.mobility).toBe(0);
     expect(s.ally!.cooldowns.q).toBeGreaterThan(pyra.abilities.q!.cooldown - 3);
-    // Her own button is on its whole cooldown: there was something to give back.
+    // His own button is on its whole cooldown: there was something to give back.
     expect(s.a.cooldowns.secondary).toBeGreaterThan(encore.cooldown - 1.1);
     expect(of(ev, "damage")).toEqual([]);
   });
@@ -285,7 +285,7 @@ describe("Encore: a shot only allies catch", () => {
     expect(s.ally!.cooldowns.q).toBe(0);
   });
 
-  it("with nothing to give back, her Encore is on its short cooldown instead", () => {
+  it("with nothing to give back, his Encore is on its short cooldown instead", () => {
     const s = scene("grakk", "pyra");
     place(s.a, -8, 4.5);
     place(s.ally!, -3, 4.5);
@@ -322,10 +322,10 @@ describe("Encore: a shot only allies catch", () => {
     expect(s.a.cooldowns.secondary).toBeGreaterThan(encore.cooldown - 1.3);
   });
 
-  it("caught by her own Fork, it gives back her own last button, never the Encore itself, and ends there", () => {
+  it("caught by his own Fork, it gives back his own last button, never the Encore itself, and ends there", () => {
     const s = scene("grakk", "pyra");
     place(s.a, -8, 4.5);
-    // Her ally stands further along the same line, waiting on a button: the Fork is in the way and takes the shot.
+    // His ally stands further along the same line, waiting on a button: the Fork is in the way and takes the shot.
     place(s.ally!, -1, 4.5);
     place(s.b, 6, -10);
     s.ally!.recent = ["q"];
@@ -347,7 +347,7 @@ describe("Encore: a shot only allies catch", () => {
     expect(s.ally!.cooldowns.q).toBeGreaterThan(4);
   });
 
-  it("through the Fork with nothing of hers on cooldown but the Encore: the short cooldown", () => {
+  it("through the Fork with nothing of his on cooldown but the Encore: the short cooldown", () => {
     const s = scene();
     place(s.a, -8, 4.5);
     place(s.b, 6, -10);
@@ -365,7 +365,7 @@ describe("Flutter: a leap that speeds two", () => {
     const s = scene("grakk", "pyra");
     place(s.a, -8, 4.5);
     place(s.ally!, -3, 4.5);
-    // An enemy right where she comes down.
+    // An enemy right where he comes down.
     place(s.b, -4.5, 3.4);
     s.press(0, "mobility", -4.5, 4.5);
     const ev = s.run(flutter.duration + 0.1);
@@ -388,8 +388,8 @@ describe("Flutter: a leap that speeds two", () => {
   });
 });
 
-describe("Allegro and Presto: a purge for her side", () => {
-  it("Allegro throws control and debuffs off her and the allies in reach, and gives them haste; no tempo", () => {
+describe("Allegro and Presto: a purge for his side", () => {
+  it("Allegro throws control and debuffs off him and the allies in reach, and gives them haste; no tempo", () => {
     const s = scene("grakk", "pyra");
     place(s.a, -6, 4.5);
     place(s.ally!, -3, 4.5);
@@ -455,7 +455,7 @@ describe("Fermata: a dome that slows shots and cooldowns", () => {
     return out;
   }
 
-  it("an enemy shot inside it flies at a share of its speed, and at its own again outside; her own is not slowed", () => {
+  it("an enemy shot inside it flies at a share of its speed, and at its own again outside; his own is not slowed", () => {
     const s = scene("pyra");
     place(s.a, -9, 4.5);
     place(s.b, 5, 4.5);
@@ -477,7 +477,7 @@ describe("Fermata: a dome that slows shots and cooldowns", () => {
     for (const p of inside) expect(p.speed).toBeCloseTo(bolt.speed * fermata.shotSpeed, 5);
     for (const p of [...before, ...after]) expect(p.speed).toBeCloseTo(bolt.speed, 5);
 
-    // Her own note through the same dome: its whole speed all the way.
+    // His own note through the same dome: its whole speed all the way.
     s.press(0, "primary", 5, 4.5);
     const own = flight(s, s.a, 0.8);
     expect(own.length).toBeGreaterThan(10);
@@ -527,7 +527,7 @@ describe("Da Capo: the last three seconds never happened", () => {
     return s;
   };
 
-  it("takes her back to where she stood and the health and heal cap she had, and throws control and debuffs off", () => {
+  it("takes him back to where he stood and the health and heal cap he had, and throws control and debuffs off", () => {
     const s = settled();
     const full = s.a.hp;
     const ctx = ctxOf(s.state);
@@ -585,7 +585,7 @@ describe("Da Capo: the last three seconds never happened", () => {
     expect(dead.ally!.hp).toBe(0);
   });
 
-  it("never takes health away: what she gained since is kept", () => {
+  it("never takes health away: what he gained since is kept", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, 6, -10);
@@ -603,7 +603,7 @@ describe("Da Capo: the last three seconds never happened", () => {
     expect(s.a.healCap).toBe(cap);
   });
 
-  it("a stun on its wind-up stops it: nothing is undone and the bar is still hers", () => {
+  it("a stun on its wind-up stops it: nothing is undone and the bar is still his", () => {
     const s = settled();
     hurt(ctxOf(s.state), s.a, 70, s.b);
     place(s.a, -1, 4.5);
@@ -621,7 +621,7 @@ describe("Da Capo: the last three seconds never happened", () => {
     expect(s.a.energy).toBe(rules.energy.max);
   });
 
-  it("a spot that is taken now: she is set down beside what stands there", () => {
+  it("a spot that is taken now: he is set down beside what stands there", () => {
     const s = settled();
     place(s.a, -1, 4.5);
     const crate = s.state.obstacles.find((o) => o.kind === "crate")!;

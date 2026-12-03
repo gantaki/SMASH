@@ -352,7 +352,7 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
  * time (a drum unloaded at once fires what is left in it).
  */
 export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onHit?: OnHit, rounds?: number, slot?: AbilitySlot): void {
-  // His doubles repeat a shot from a slot their command names (the `double` command): the same shot, from where each
+  // Her doubles repeat a shot from a slot their command names (the `double` command): the same shot, from where each
   // stands, at his cursor, for its share of the damage. Of the lot, only the first to reach a target shoves it.
   const cmd = slot ? getChampion(u.champion).companion?.command : undefined;
   // (A plain shot: a fan is not repeated.)

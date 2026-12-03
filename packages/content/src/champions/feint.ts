@@ -10,17 +10,17 @@ const SHEEN = "#9db4e6";
 const GLINT = "#f76cff";
 
 /**
- * A magpie trickster. There are two of him, and you only learn which is real when one of them hits you. The kit is
- * played on his Double: to the enemy it is him (his model, his name, his health bar), it throws what he throws, and he
+ * A harlequin in a cape of magpie feathers, a trickster. There are two of her, and you only learn which is real when one of them hits you. The kit is
+ * played on her Double: to the enemy it is her (her model, her name, her health bar), it throws what she throws, and she
  * trades places with it at will. Built on the fog of war (ADR 0006) and on "every fighter is two". Weak to whoever
- * hits both, to ground strikes (they pop a double and pass a Fake Out), and in the eight seconds his Double is away.
+ * hits both, to ground strikes (they pop a double and pass a Fake Out), and in the eight seconds her Double is away.
  * A first draft: no playtest and no bot batch yet.
  */
 export const feint: Champion = {
   id: "feint",
   name: "Feint",
-  role: "Magpie trickster · skirmisher",
-  blurb: "There are two of him, and you learn which is real when one hits you. His Double throws what he throws, and he trades places with it at will.",
+  role: "Magpie harlequin · skirmisher",
+  blurb: "There are two of her, and you learn which is real when one hits you. Her Double throws what she throws, and she trades places with it at will.",
   playable: true,
   stats: { hp: 185, radius: 0.7 },
   color: WHITE,
@@ -59,7 +59,7 @@ export const feint: Champion = {
       speed: 20,
       range: 10,
       radius: 0.4,
-      // The shove goes the way the feather flies: a Double behind the enemy throws them toward him.
+      // The shove goes the way the feather flies: a Double behind the enemy throws them toward her.
       onHit: { damage: 12, knockback: { distance: 3, duration: 0.2 } },
       visual: { core: WHITE, glow: INK, size: 0.2, heavy: true, shape: "quill", length: 1.1 },
       cratePush: 9,
@@ -149,7 +149,7 @@ export const feint: Champion = {
       count: 5,
       duration: 4,
       damage: 0.25,
-      // While the hall stands he goes from mirror to mirror.
+      // While the hall stands she goes from mirror to mirror.
       switchCooldown: 1,
       color: WHITE,
       sfx: { cast: "ult_cast", fire: "blink" },

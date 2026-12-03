@@ -1,4 +1,4 @@
-// Feint, the magpie with a double (GAME_DESIGN §3): a Double that repeats his shots and pops on any hit, a Pincer
+// Feint, the magpie with a double (GAME_DESIGN §3): a Double that repeats her shots and pops on any hit, a Pincer
 // that shoves along each feather's own flight, a Switch that trades places, a Fake Out that turns a hit into a popped
 // double, a Lure that walks the enemy to the Double, and a Hall of Mirrors. A double is a unit of the sim (a companion
 // that passes for its champion); telling them apart is what the kit denies the other side, not the sim.
@@ -50,7 +50,7 @@ interface Scene {
   a: ChampionUnit;
   /** The enemy (team 1). */
   b: ChampionUnit;
-  /** The Double: the companion his command sends. */
+  /** The Double: the companion her command sends. */
   pet: CompanionUnit;
   inputs: PlayerInput[];
   press(who: number, slot: AbilitySlot, x: number, z: number, ex?: boolean): void;
@@ -110,7 +110,7 @@ function scene(foe = "grakk", bare = true): Scene {
   return s;
 }
 
-/** The Double as if it had been sent and had arrived: standing at (x, z), repeating him. */
+/** The Double as if it had been sent and had arrived: standing at (x, z), repeating her. */
 function stand(s: Scene, x: number, z: number, time = cmd.kind === "double" ? cmd.duration : 0): CompanionUnit {
   resetCompanion(s.pet, s.a);
   Object.assign(s.pet, { x, z, tx: x, tz: z, mode: "double", modeTime: time, echo: cmd.kind === "double" ? cmd.damage : 0 });
@@ -118,10 +118,10 @@ function stand(s: Scene, x: number, z: number, time = cmd.kind === "double" ? cm
 }
 
 describe("the Double (the `double` command)", () => {
-  it("runs to the cursor at his own pace, no further than its reach, stands there for its time and is gone", () => {
+  it("runs to the cursor at her own pace, no further than its reach, stands there for its time and is gone", () => {
     const s = scene();
     expect(s.pet.dead).toBe(true);
-    // Six units behind him: the Double, and one for every other double the kit can have out at once.
+    // Six units behind her: the Double, and one for every other double the kit can have out at once.
     expect(s.state.units.filter((u) => u.kind === "companion" && u.owner === s.a.id)).toHaveLength(1 + cmd.spares);
     s.press(0, "companion", 0, -30);
     s.run(TICK_DT);
@@ -129,14 +129,14 @@ describe("the Double (the `double` command)", () => {
     expect(s.a.energy).toBe(rules.energy.start - kit.companion!.energyCost!);
     expect(isDouble(s.state, s.pet)).toBe(true);
     expect(seemsChampion(s.state, s.pet)).toBe(true);
-    // On its way it covers what he would: his run, not a companion's sprint.
+    // On its way it covers what she would: her run, not a companion's sprint.
     const z0 = s.pet.z;
     s.run(0.5);
     expect(z0 - s.pet.z).toBeCloseTo(rules.movement.speed * 0.5, 0);
     s.run(1.5);
     expect(s.pet.mode).toBe("double");
     expect(Math.hypot(s.pet.x - s.a.x, s.pet.z - s.a.z)).toBeCloseTo(cmd.maxRange, 0);
-    // It stands turned to his aim.
+    // It stands turned to her aim.
     s.inputs[0]!.aim = { x: 10, z: s.pet.z };
     s.run(1);
     expect(Math.sin(s.pet.face)).toBeGreaterThan(0.95);
@@ -150,7 +150,7 @@ describe("the Double (the `double` command)", () => {
     expect(s.pet.respawn).toBe(0);
   });
 
-  it("repeats his Quick Feather from where it stands, at his cursor, at the same moment, for half the damage", () => {
+  it("repeats her Quick Feather from where it stands, at her cursor, at the same moment, for half the damage", () => {
     const s = scene();
     const d = stand(s, 5, 3);
     s.press(0, "primary", 0, 0);
@@ -162,12 +162,12 @@ describe("the Double (the `double` command)", () => {
     expect(Math.hypot(mine.x - d.x, mine.z - d.z)).toBeLessThan(1.2);
     const hits = of(events, "damage").filter((e) => e.target === s.b.id);
     expect(hits.map((e) => e.amount).sort()).toEqual([FEATHER.onHit.damage * cmd.damage, FEATHER.onHit.damage].sort());
-    // Credited to him, and the statuses in full: each feather leaves its snare.
+    // Credited to her, and the statuses in full: each feather leaves its snare.
     expect(hits.every((e) => e.source === s.a.id)).toBe(true);
     expect(of(events, "status").filter((e) => e.unit === s.b.id && e.status === "slow").length).toBeGreaterThanOrEqual(1);
   });
 
-  it("repeats nothing else: not his Lure, not his Switch, not his Fake Out", () => {
+  it("repeats nothing else: not her Lure, not her Switch, not her Fake Out", () => {
     const s = scene();
     const d = stand(s, 5, 3);
     s.press(0, "e", 0, 0);
@@ -184,7 +184,7 @@ describe("the Double (the `double` command)", () => {
     place(s.b, 0, -14);
     const d = stand(s, 0, -9);
     const energy = s.b.energy;
-    // Pyra's Fire Bolt at "him".
+    // Pyra's Fire Bolt at "her".
     s.press(1, "primary", 0, -9);
     const events = s.run(0.8);
     expect(d.dead).toBe(true);
@@ -206,7 +206,7 @@ describe("the Double (the `double` command)", () => {
     expect(d.dead).toBe(true);
   });
 
-  it("leaves when he dies", () => {
+  it("leaves when she dies", () => {
     const s = scene();
     const d = stand(s, 5, 3);
     hurt(ctxOf(s.state), s.a, 1000, s.b);
@@ -217,7 +217,7 @@ describe("the Double (the `double` command)", () => {
 });
 
 describe("Pincer", () => {
-  it("shoves along its flight, and the Double's copy along its own: a Double behind the enemy throws them toward him", () => {
+  it("shoves along its flight, and the Double's copy along its own: a Double behind the enemy throws them toward her", () => {
     const s = scene();
     // The Double behind the enemy and nearer to it: its feather arrives first, flying toward Feint.
     stand(s, 0, -4);
@@ -225,14 +225,14 @@ describe("Pincer", () => {
     const events = s.run(1.5);
     const hits = of(events, "damage").filter((e) => e.target === s.b.id);
     expect(hits.map((e) => e.amount)).toEqual([PINCER.onHit.damage * cmd.damage, PINCER.onHit.damage]);
-    // Thrown the Double's way (toward him), once: his own feather hits on the way and does not throw them back.
+    // Thrown the Double's way (toward her), once: her own feather hits on the way and does not throw them back.
     expect(s.b.x).toBeCloseTo(0, 5);
     expect(s.b.z).toBeCloseTo(PINCER.onHit.knockback!.distance, 1);
   });
 
   it("shoves a target once a press: the first feather to arrive shoves, the other only hits", () => {
     const s = scene();
-    // The Double beside him, a little further from the enemy: his feather arrives first.
+    // The Double beside her, a little further from the enemy: her feather arrives first.
     stand(s, 1.5, 6);
     s.press(0, "secondary", 0, 0);
     const events = s.run(1.5);
@@ -251,7 +251,7 @@ describe("Pincer", () => {
 });
 
 describe("Switch", () => {
-  it("with a Double out, he and it trade places at once", () => {
+  it("with a Double out, she and it trade places at once", () => {
     const s = scene();
     const d = stand(s, 7, -2);
     s.press(0, "mobility", 0, 0);
@@ -263,7 +263,7 @@ describe("Switch", () => {
     // It was not a blink to the eye: no blink is announced.
     expect(of(events, "blink")).toHaveLength(0);
     expect(s.a.cooldowns.mobility).toBeGreaterThan(SWITCH.cooldown - 0.2);
-    // The Double goes on standing where he stood, for the time it had left.
+    // The Double goes on standing where she stood, for the time it had left.
     s.run(1);
     expect([d.x, d.z]).toEqual([0, 6]);
   });
@@ -280,7 +280,7 @@ describe("Switch", () => {
     expect(image.id).not.toBe(s.pet.id);
     expect([image.x, image.z, image.echo]).toEqual([0, 6, 0]);
     expect(of(events, "doublePlace")).toMatchObject([{ unit: image.id, x: 0, z: 6 }]);
-    // It does not repeat him.
+    // It does not repeat her.
     s.press(0, "primary", 0, 0);
     expect(of(s.run(0.4), "projectileSpawn").map((e) => e.owner)).toEqual([s.a.id]);
     // It lasts its second and no longer.
@@ -310,7 +310,7 @@ describe("Switch", () => {
 });
 
 describe("Fake Out", () => {
-  it("with a Double out, the hit pops him: no damage, no status; he stands where the Double stood, and it is spent", () => {
+  it("with a Double out, the hit pops her: no damage, no status; she stands where the Double stood, and it is spent", () => {
     const s = scene();
     const d = stand(s, 7, -2);
     s.press(0, "q", 0, 0);
@@ -325,7 +325,7 @@ describe("Fake Out", () => {
     expect([s.a.x, s.a.z]).toEqual([7, -2]);
     expect(d.dead).toBe(true);
     expect(s.a.fakeOut).toBeNull();
-    // The pop is where he was hit.
+    // The pop is where she was hit.
     expect(of(ctx.events, "doublePop")).toMatchObject([{ unit: d.id, x: 0, z: 6 }]);
     expect(of(ctx.events, "fakeOut")).toMatchObject([{ unit: s.a.id, attacker: s.b.id, double: d.id, x: 0, z: 6, toX: 7, toZ: -2 }]);
     // Once: the next hit lands.
@@ -362,7 +362,7 @@ describe("Fake Out", () => {
     expect(hurt(ctxOf(s.state), s.a, 5, s.b, { dot: true })).toBe(true);
     expect(s.a.hp).toBe(s.a.maxHp - 15);
     expect(s.a.fakeOut).not.toBeNull();
-    // He walks slower in it.
+    // She walks slower in it.
     s.inputs[0]!.move = { x: 1, z: 0 };
     const x = s.a.x;
     s.run(0.5);
@@ -378,7 +378,7 @@ describe("Fake Out", () => {
     const cloud = FAKE.ex!.kind === "fakeOut" ? FAKE.ex!.cloud! : undefined;
     expect(cloud).toBeDefined();
     stand(s, 7, -2);
-    // The attacker next to him, inside the cloud.
+    // The attacker next to her, inside the cloud.
     place(s.b, 0, 6 - (cloud!.radius - 1));
     s.press(0, "q", 0, 0, true);
     s.run(TICK_DT);
@@ -430,7 +430,7 @@ describe("Lure", () => {
     expect(s.b.x).toBeLessThan(x);
   });
 
-  it("without a Double, walks them toward him", () => {
+  it("without a Double, walks them toward her", () => {
     const s = scene();
     s.press(0, "e", 0, 0);
     s.run(LURE.castTime! + 0.3);
@@ -470,7 +470,7 @@ describe("Hall of Mirrors", () => {
     return events;
   }
 
-  it("stands five of him on a ring round the point of the press; he takes the place nearest his cursor", () => {
+  it("stands five of her on a ring round the point of the press; she takes the place nearest her cursor", () => {
     const s = scene();
     place(s.b, 0, -14);
     const events = hall(s, 1);
@@ -501,7 +501,7 @@ describe("Hall of Mirrors", () => {
     expect(doublesOf(s.state, s.a)).toHaveLength(HALL.count - 2);
     expect(doublesOf(s.state, s.a).some((c) => near(c, ring[3]!))).toBe(false);
     expect(of(events, "mirrors")[0]!.units).toHaveLength(HALL.count - 1);
-    // Aimed at the place that is not there, he takes the nearest that is.
+    // Aimed at the place that is not there, she takes the nearest that is.
     const t = scene();
     place(t.b, 0, -14);
     t.state.obstacles = buildObstacles([{ kind: "stone", x: ring[3]!.x, z: ring[3]!.z, radius: 1 }], () => t.state.nextId++);
@@ -509,7 +509,7 @@ describe("Hall of Mirrors", () => {
     expect(near(t.a, ring[2]!) || near(t.a, ring[4]!)).toBe(true);
   });
 
-  it("its copies repeat his shots for a quarter of the damage, and each pops on a hit", () => {
+  it("its copies repeat her shots for a quarter of the damage, and each pops on a hit", () => {
     const s = scene();
     hall(s, 1);
     s.press(0, "primary", 0, 0);
@@ -548,7 +548,7 @@ describe("a double is not a champion for the rules", () => {
     const s = scene("grakk", false);
     const r = daisRadius(s.state);
     expect(r).toBeGreaterThan(0);
-    // The Double alone on the dais, he and the enemy off it: nobody holds it.
+    // The Double alone on the dais, she and the enemy off it: nobody holds it.
     place(s.a, 0, r + 4);
     place(s.b, r + 4, 0);
     stand(s, 0, 0);
@@ -576,14 +576,14 @@ describe("a double is not a champion for the rules", () => {
 describe("what the other side is told about a double", () => {
   it("the fog hides it like any unit; in the open it is seen", () => {
     const s = scene("grakk", false);
-    // A concrete wall stands at x = 8 along z: the enemy on one side, the Double on the other, he far away.
+    // A concrete wall stands at x = 8 along z: the enemy on one side, the Double on the other, she far away.
     place(s.a, -14, 0);
     place(s.b, 5, 0);
     const d = stand(s, 11, 0);
     expect(visibleTo(s.state, s.b.team, d)).toBe(false);
     place(d, 5, 5);
     expect(visibleTo(s.state, s.b.team, d)).toBe(true);
-    // It is an eye of his side, like any companion: he sees what it sees.
+    // It is an eye of her side, like any companion: she sees what it sees.
     place(d, 5, 3);
     expect(visibleTo(s.state, s.a.team, s.b)).toBe(true);
   });
@@ -624,7 +624,7 @@ describe("what hunts champions is fooled by a double", () => {
 });
 
 describe("bots", () => {
-  it("cannot tell which is real: one of those it sees is taken for him by lot, and drawn again when a double is gone", () => {
+  it("cannot tell which is real: one of those it sees is taken for her by lot, and drawn again when a double is gone", () => {
     const picks = new Set<string>();
     for (let seed = 1; seed <= 24; seed++) {
       const state = createMatch({ seed, mode: "duel", players: [{ champion: "feint", controller: "human" }, { champion: "pyra", controller: "bot", difficulty: "hard" }] });
@@ -641,7 +641,7 @@ describe("bots", () => {
       step(state, inputs);
       const ai = state.bots[1]!;
       expect([a.id, d.id]).toContain(ai.doublePick);
-      picks.add(ai.doublePick === a.id ? "him" : "double");
+      picks.add(ai.doublePick === a.id ? "her" : "double");
       // It aims at the one it took.
       const taken = ai.doublePick === a.id ? a : d;
       expect(Math.hypot(b.aim.x - taken.x, b.aim.z - taken.z)).toBeLessThan(3);
@@ -653,11 +653,11 @@ describe("bots", () => {
       step(state, inputs);
       expect(ai.doublePick).toBe(-1);
     }
-    expect([...picks].sort()).toEqual(["double", "him"]);
+    expect([...picks].sort()).toEqual(["double", "her"]);
     // (Two dozen matches set up: seconds on a loaded runner.)
   }, 30_000);
 
-  it("play him: a bot sends the Double, throws both feathers and the Lure, and a match runs to its end", () => {
+  it("play her: a bot sends the Double, throws both feathers and the Lure, and a match runs to its end", () => {
     const fired = new Set<string>();
     let pops = 0;
     for (const seed of [3]) {

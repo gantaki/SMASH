@@ -126,7 +126,7 @@ describe("the Hoglet launched by Tumble", () => {
 });
 
 describe("the Fork rung by a Note", () => {
-  // Standing between Trill and the target, the target inside its pulse; she stands further back than the other
+  // Standing between Trill and the target, the target inside its pulse; he stands further back than the other
   // casters, so that her note is past the stretch in which it ignores her own companion when it reaches the Fork.
   const standing = (state: MatchState) => {
     const trill = championOfTeam(state, 0);

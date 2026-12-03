@@ -7,24 +7,24 @@ const LILAC = "#d9c4ff";
 const ROSIN = "#f3e2a8";
 
 /**
- * A cricket with a fiddle, a tempo support. Her ally's best moment happens twice, and their worst three seconds never
- * happened. The kit is played on cooldowns: she speeds her side's (`tempo`: her Fork's hum, Presto), slows the
- * enemy's (`lento`, inside her Fermata), hurries an ally's along with every Note that passes through them, and gives
- * one button back with an Encore. Her damage is low, her one shove is the Fork's pulse (small, and only when a Note
- * rings it), and she has no hard control at all: she is beaten by killing the Fork, by diving her while Flutter and
+ * A cricket with a fiddle, a tempo support. His ally's best moment happens twice, and their worst three seconds never
+ * happened. The kit is played on cooldowns: he speeds his side's (`tempo`: his Fork's hum, Presto), slows the
+ * enemy's (`lento`, inside his Fermata), hurries an ally's along with every Note that passes through them, and gives
+ * one button back with an Encore. His damage is low, his one shove is the Fork's pulse (small, and only when a Note
+ * rings it), and he has no hard control at all: he is beaten by killing the Fork, by diving him while Flutter and
  * Allegro are down, and by a stun on Da Capo's wind-up.
  */
 export const trill: Champion = {
   id: "trill",
   name: "Trill",
   role: "Cricket fiddler · tempo support",
-  blurb: "Speeds her side's cooldowns and slows the enemy's. Encore gives an ally's last button back; Da Capo undoes their last three seconds. 175 health.",
+  blurb: "Speeds his side's cooldowns and slows the enemy's. Encore gives an ally's last button back; Da Capo undoes their last three seconds. 175 health.",
   playable: true,
   stats: { hp: 175, radius: 0.7 },
   color: VIOLET,
   particles: [LILAC, "#3d1f7a"],
   companion: tuningFork,
-  // What she would have to get back for the whole bar: about a health block for her side.
+  // What he would have to get back for the whole bar: about a health block for his side.
   bot: { style: "ranged", keepRange: { min: 6, max: 9 }, rewindWorth: 45 },
   abilities: {
     primary: {
@@ -76,7 +76,7 @@ export const trill: Champion = {
       cooldown: 7.5,
       maxRange: 7,
       duration: 0.5,
-      // No blow where she lands: the circle is only how near an ally has to be.
+      // No blow where he lands: the circle is only how near an ally has to be.
       landing: { radius: 2, onHit: { damage: 0 }, allies: [{ id: "haste", amount: 0.25, duration: 1.5 }] },
       color: VIOLET,
       sfx: { fire: "blink" },
@@ -86,7 +86,7 @@ export const trill: Champion = {
         kind: "buff",
         id: "trill.allegro",
         name: "Allegro",
-        description: "She and allies within {5 m} throw off control and debuffs and get [haste] {30%} for {2 s}.",
+        description: "He and allies within {5 m} throw off control and debuffs and get [haste] {30%} for {2 s}.",
         icon: "allegro",
         cooldown: 11,
         radius: 5,
@@ -98,7 +98,7 @@ export const trill: Champion = {
       {
         id: "trill.allegro.ex",
         name: "Presto",
-        description: "She and allies within {5 m} throw off control and debuffs and get [haste] {30%} for {2 s}, and [tempo] {30%} for {3 s}: their cooldowns run faster.",
+        description: "He and allies within {5 m} throw off control and debuffs and get [haste] {30%} for {2 s}, and [tempo] {30%} for {3 s}: their cooldowns run faster.",
         status: [
           { id: "haste", amount: 0.3, duration: 2 },
           { id: "tempo", amount: 0.3, duration: 3 },
@@ -140,11 +140,11 @@ export const trill: Champion = {
       kind: "rewind",
       id: "trill.daCapo",
       name: "Da Capo",
-      description: "Ultimate. After {0.4 s}, she and allies within {7 m} go back to where they stood and the health they had {3 s} ago; control and debuffs fall off.",
+      description: "Ultimate. After {0.4 s}, he and allies within {7 m} go back to where they stood and the health they had {3 s} ago; control and debuffs fall off.",
       icon: "daCapo",
       cooldown: 0,
       energyCost: 100,
-      // Long enough to be stopped: a stun or a shove on the wind-up, and the bar is still hers.
+      // Long enough to be stopped: a stun or a shove on the wind-up, and the bar is still his.
       castTime: 0.4,
       castMoveMultiplier: 0.4,
       radius: 7,

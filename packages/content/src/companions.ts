@@ -271,8 +271,8 @@ export const lanternMoth: CompanionDef = {
 };
 
 /**
- * Feint's Double: a copy of him. It runs where he sends it at his own pace (so the run does not give it away), stands
- * there turned to his aim, and throws what he throws. To the other team it is him, with his health bar. Anything that
+ * Feint's Double: a copy of her. It runs where she sends it at her own pace (so the run does not give it away), stands
+ * there turned to her aim, and throws what she throws. To the other team it is her, with her health bar. Anything that
  * hurts it pops it: its health is a formality (the `double` command in types.ts).
  */
 export const double: CompanionDef = {
@@ -383,9 +383,9 @@ export const crane: CompanionDef = {
 };
 
 /**
- * Trill's tuning fork: thrown, it stands where it lands and hums. Her side inside its hum plays faster (`tempo`), and
- * a Note of hers that passes through rings it: a pulse that throws back whoever of the other team stands near. It has
- * no blow of its own until she rings it, and it is fragile: shooting it down is the answer to it.
+ * Trill's tuning fork: thrown, it stands where it lands and hums. His side inside its hum plays faster (`tempo`), and
+ * a Note of his that passes through rings it: a pulse that throws back whoever of the other team stands near. It has
+ * no blow of its own until he rings it, and it is fragile: shooting it down is the answer to it.
  */
 export const tuningFork: CompanionDef = {
   id: "tuningFork",

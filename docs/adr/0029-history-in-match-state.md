@@ -1,16 +1,16 @@
 # ADR 0029: An undo reads a short history kept in match state
 
-Status: accepted and built on 2 December 2026, with Trill's first draft (her ultimate, Da Capo). No playtest yet.
+Status: accepted and built on 2 December 2026, with Trill's first draft (his ultimate, Da Capo). No playtest yet.
 
 ## Context
 
-Trill's Da Capo takes her and her allies back to where they stood and the health they had three seconds ago. Until
+Trill's Da Capo takes him and his allies back to where they stood and the health they had three seconds ago. Until
 now match state held only the present: nothing in the sim could ask what a unit was a moment ago. The state is also
 what an online host sends its guests in snapshots and what the kill cam replays from, so whatever the undo reads has
 to be in it, deterministic, and small.
 
-The same kit needed two more pieces of memory and one new number: which button a champion used last (her Encore
-gives it back), and how fast cooldowns run (her `tempo` and `lento`).
+The same kit needed two more pieces of memory and one new number: which button a champion used last (his Encore
+gives it back), and how fast cooldowns run (his `tempo` and `lento`).
 
 ## Decisions
 
@@ -39,7 +39,7 @@ gives it back), and how fast cooldowns run (her `tempo` and `lento`).
 
 ## Consequences
 
-- A snapshot of a match with Trill is larger by up to 31 small samples for each champion of her team (about 1.5 kB of
+- A snapshot of a match with Trill is larger by up to 31 small samples for each champion of his team (about 1.5 kB of
   JSON a champion). If snapshots are ever packed (the protocol's planned binary codecs), a sample is four numbers.
 - Any later ability that needs "a moment ago" (a ghost, a recall to a mark, a replayed blow) reads the same list, or
   adds a field to `PastSample`; it must name its own `seconds` and `sampleInterval`.

@@ -1200,7 +1200,7 @@ export class Fx {
           }
         }
       }
-      // His doubles throw what he throws (the `double` command): the same line from each of them to his cursor, for
+      // Her doubles throw what she throws (the `double` command): the same line from each of them to her cursor, for
       // as long as he winds the shot up. A danger, so it is drawn to everyone, like his own.
       const twins = champ.companion?.command;
       const shot = u.cast ? abilityOf(u, u.cast.slot) : undefined;
