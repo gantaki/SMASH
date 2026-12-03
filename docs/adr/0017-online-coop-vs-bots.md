@@ -7,6 +7,8 @@
 
 The P2P prototype (ADR 0003) only played a duel: host on team 0, guest on team 1. 2v2 existed offline only (the player and a bot ally against two bots). Two friends want to play on the same side.
 
+The current packet format and slot acknowledgements are specified in [ADR 0030](0030-match-scoped-player-input.md).
+
 ## Decisions
 
 1. **A room has a mode, picked by the host.** `OnlineMode` (`packages/protocol/src/net.ts`) is `"duel"` or `"coop"`. The host sends its mode in `hello` and `state`; a guest adopts the host's and cannot change it (only the host's pick counts, as with the arena). Changing it in a room takes back the host's "ready", so nobody starts a match they did not agree to. `matchStart` carries `mode`, the two bots' champions (`bots`, drawn on the host by `pickCoopBots`, two the players did not pick) and their `difficulty` (the host's menu pick). A guest that gets a co-op start without two valid bots plays a duel.

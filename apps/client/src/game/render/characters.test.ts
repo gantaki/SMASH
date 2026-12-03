@@ -1,0 +1,76 @@
+import { Group, type AnimationClip } from "three";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+
+const load = vi.hoisted(() => vi.fn<(url: string) => Promise<{ scene: Group; animations: AnimationClip[] }>>());
+vi.mock("three/addons/loaders/GLTFLoader.js", () => ({ GLTFLoader: class { loadAsync = load; } }));
+
+beforeEach(() => {
+  vi.resetModules();
+  load.mockReset();
+});
+afterEach(() => vi.restoreAllMocks());
+
+it("makes each hero available independently and gives the latest roster priority over background models", async () => {
+  const { preloadMatchCharacters, characterModel, characterModelStatus } = await import("./characters.ts");
+  const pending = new Map<string, () => void>();
+  const asset = { scene: new Group(), animations: [] };
+  load.mockImplementation((url) => new Promise((resolve) => pending.set(url, () => resolve(asset))));
+  const requests = () => load.mock.calls.map(([url]) => url);
+  const first = preloadMatchCharacters(["pyra", "grakk", "pyra", "dummy"], ["hound", "moon"]);
+  expect(requests()).toEqual(["/characters/pyra.glb", "/characters/grakk.glb"]);
+  expect(characterModelStatus("dummy")).toBe("unavailable");
+
+  pending.get("/characters/pyra.glb")!();
+  await vi.waitFor(() => expect(characterModelStatus("pyra")).toBe("ready"));
+  expect(characterModel("pyra")!.model).not.toBe(characterModel("pyra")!.model);
+  expect(characterModel("grakk")).toBeNull();
+  expect(requests()).toHaveLength(2);
+
+  pending.get("/characters/grakk.glb")!();
+  await vi.waitFor(() => expect(requests().slice(2)).toEqual(["/characters/hound.glb", "/characters/grakk_axe.glb"]));
+  pending.get("/characters/hound.glb")!();
+  pending.get("/characters/grakk_axe.glb")!();
+  await first.ready;
+  await vi.waitFor(() => expect(requests().slice(4)).toEqual(["/characters/gochu.glb"]));
+
+  const next = preloadMatchCharacters(["quill", "gochu"], []);
+  expect(requests().slice(5)).toEqual(["/characters/quill.glb"]);
+  pending.get("/characters/gochu.glb")!();
+  await first.background;
+  expect(requests()).toHaveLength(6);
+
+  load.mockResolvedValue(asset);
+  pending.get("/characters/quill.glb")!();
+  await next.background;
+  expect(new Set(requests()).size).toBe(requests().length);
+  expect(characterModelStatus("owl")).toBe("ready");
+});
+
+it("starts all six heroes in a 3v3 roster before either companion", async () => {
+  const { preloadMatchCharacters } = await import("./characters.ts");
+  load.mockResolvedValue({ scene: new Group(), animations: [] });
+  const heroes = ["quill", "grakk", "pyra", "cairn", "lune", "gochu"];
+  const batch = preloadMatchCharacters(heroes, ["owl", "hound"]);
+  expect(load.mock.calls).toEqual(heroes.map((id) => [`/characters/${id}.glb`]));
+  await batch.ready;
+  expect(load.mock.calls.slice(6, 8)).toEqual([["/characters/owl.glb"], ["/characters/hound.glb"]]);
+  await batch.background;
+});
+
+it("keeps the fallback on failure and retries a missing model when a later match needs it", async () => {
+  const { preloadMatchCharacters, characterModel, characterModelStatus } = await import("./characters.ts");
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  load.mockRejectedValueOnce(new Error("offline")).mockResolvedValue({ scene: new Group(), animations: [] });
+  await preloadMatchCharacters(["pyra", "grakk"], []).background;
+  expect(warn).toHaveBeenCalledTimes(1);
+  expect(characterModelStatus("pyra")).toBe("unavailable");
+  expect(characterModel("pyra")).toBeNull();
+  expect(characterModelStatus("grakk")).toBe("ready");
+  const firstRequests = load.mock.calls.length;
+
+  await preloadMatchCharacters(["grakk"], []).background;
+  expect(load).toHaveBeenCalledTimes(firstRequests);
+  await preloadMatchCharacters(["pyra"], []).background;
+  expect(load.mock.calls.slice(firstRequests)).toEqual([["/characters/pyra.glb"]]);
+  expect(characterModelStatus("pyra")).toBe("ready");
+});

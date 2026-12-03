@@ -81,8 +81,8 @@ running) casts every button twice and reports what compiled or was dropped; it m
   extra program.
 - **Bones:** the humanoid skeleton as Meshy gives it; no extra bones for cloth or hair.
 - **Clips:** only the ones the game plays (`characters.ts`); no unused clips in the file.
-- **glTF**: `.glb` with textures inside, compressed geometry where the loader supports it; every model is preloaded
-  (`preloadCharacters`) before a fight, never fetched when a champion first appears.
+- **glTF**: `.glb` with textures inside, compressed geometry where the loader supports it; the match preloads its champions, companions and weapon props
+  (`preloadMatchCharacters`) before the fight. The rest of the catalog downloads separately.
 - Shadows: models cast shadows; effects never do (`castShadow` stays off on effect meshes).
 
 ## 5. How to check

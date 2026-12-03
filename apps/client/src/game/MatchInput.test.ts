@@ -1,0 +1,36 @@
+import { expect, it } from "vitest";
+import { emptyInput } from "@smash/sim";
+import { MatchInput } from "./MatchInput.ts";
+
+const aim = { x: 1, z: 4 };
+
+it("clears queued and held actions on pause and requires a fresh pointer press after resume", () => {
+  const input = new MatchInput();
+  input.keyDown("KeyW", false);
+  input.keyDown("KeyE", false, true);
+  input.keyDown("KeyC", false);
+  input.pointer(1, true, 0);
+  input.setMenuOpen(true);
+  input.keyDown("KeyQ", false);
+  input.pointer(3, true, 2);
+  input.setMenuOpen(false);
+  input.pointer(3, true);
+  expect(input.read(aim)).toEqual({ ...emptyInput(), aim });
+  input.pointer(0, true);
+  input.keyDown("KeyQ", false, true);
+  input.keyDown("KeyQ", true);
+  input.pointer(1, true, 0);
+  expect(input.read(aim)).toMatchObject({ press: ["q", "primary"], ex: ["q"], held: ["q", "primary"], holdPrimary: true });
+  expect(input.read(aim).press).toEqual([]);
+});
+
+it("releases a charge on blur or on a chorded release, without a second cast", () => {
+  const input = new MatchInput();
+  input.pointer(2, true, 2, true);
+  expect(input.read(aim)).toMatchObject({ press: ["secondary"], ex: ["secondary"], held: ["secondary"] });
+  input.pointer(3, true);
+  input.pointer(1, false);
+  expect(input.read(aim)).toMatchObject({ press: ["primary"], held: ["primary"] });
+  input.clear();
+  expect(input.read(aim)).toEqual({ ...emptyInput(), aim });
+});

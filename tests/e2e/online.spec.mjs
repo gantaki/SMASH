@@ -1,0 +1,211 @@
+import { expect, test } from "@playwright/test";
+import { createDiscoveryRelay } from "./discovery.mjs";
+
+async function openClient(browser, discovery, baseURL, errors) {
+  const context = await browser.newContext({ baseURL, reducedMotion: "reduce", deviceScaleFactor: 0.5, viewport: { width: 800, height: 600 } });
+  await context.routeWebSocket(/^wss:\/\//, discovery);
+  // Exercise the relay-only path as well as the real application's signaling and input transport.
+  await context.addInitScript(() => {
+    const NativePeer = window.RTCPeerConnection;
+    window.RTCPeerConnection = class extends NativePeer {
+      constructor(config) {
+        super({ ...config, iceTransportPolicy: "relay" });
+      }
+      createDataChannel(label, options) {
+        const channel = super.createDataChannel(label, options);
+        if (label === "inp-fast") window.testInputChannel = channel;
+        return channel;
+      }
+    };
+  });
+  const page = await context.newPage();
+  page.on("pageerror", (error) => errors.push(error.stack ?? error.message));
+  page.setDefaultTimeout(30_000);
+  return page;
+}
+
+async function openMenu(page, url) {
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  await dismissTitle(page);
+}
+
+async function dismissTitle(page) {
+  await page.waitForFunction(() => !document.querySelector(".loading") || document.querySelector(".loading.gate"), null, { timeout: 90_000 });
+  const gate = page.locator(".loading.gate");
+  if (await gate.count()) await gate.click();
+  await expect(page.locator(".loading")).toHaveCount(0);
+}
+
+async function waitForFight(page, previousId) {
+  await page.waitForFunction((previous) => {
+    const game = window.__smash;
+    return game?.opts.online?.matchId > previous && game.state.phase === "fight";
+  }, previousId, { timeout: 85_000 });
+  return page.evaluate(() => window.__smash.opts.online.matchId);
+}
+
+async function checkControls(actor, observer, slot) {
+  const startX = await observer.evaluate((id) => window.__smash.state.units.find((u) => u.slot === id).x, slot);
+  await actor.keyboard.down("d");
+  try {
+    await observer.waitForFunction(({ slot, startX }) =>
+      window.__smash.state.units.find((u) => u.slot === slot).x > startX + 0.3, { slot, startX });
+  } finally {
+    await actor.keyboard.up("d");
+  }
+  await actor.keyboard.press("q");
+  await observer.waitForFunction((id) => window.__smash.state.units.find((u) => u.slot === id).cooldowns.q > 0, slot);
+}
+
+async function suspendMovingGuest(guest, host) {
+  const cdp = await guest.context().newCDPSession(guest);
+  await cdp.send("Debugger.enable");
+  await guest.keyboard.down("d");
+  try {
+    await host.waitForFunction(() => window.__smash.state.units.find((u) => u.slot === 1).move.x > 0);
+    // A background browser may keep WebRTC pages active. Suspend the guest's JS thread itself
+    // so no animation frame can produce a neutral command. The host must time out independently.
+    const paused = new Promise((resolve) => cdp.once("Debugger.paused", resolve));
+    await cdp.send("Debugger.pause");
+    await paused;
+    try {
+      await host.waitForFunction(() => window.__smash.state.units.find((u) => u.slot === 1).move.x === 0);
+    } finally {
+      await cdp.send("Debugger.resume");
+    }
+  } finally {
+    await guest.keyboard.up("d");
+    await cdp.detach();
+  }
+}
+
+test("two players join by link, play, finish a duel and control their champions again after a rematch", async ({
+  browser, playwright, baseURL,
+}, testInfo) => {
+  const secondBrowser = await playwright.chromium.launch(testInfo.project.use.launchOptions);
+  const errors = [];
+  const clients = [];
+  try {
+    const discovery = createDiscoveryRelay();
+    const host = await openClient(browser, discovery, baseURL, errors);
+    const guest = await openClient(secondBrowser, discovery, baseURL, errors);
+    clients.push(host, guest);
+    await openMenu(host, "/");
+    await host.getByRole("button", { name: "Online", exact: true }).click();
+    await host.getByRole("button", { name: "Create room" }).click();
+    await expect(host).toHaveURL(/\/r\/[A-Z2-9]{4}$/);
+    await openMenu(guest, host.url());
+    for (const page of [host, guest]) await page.getByRole("button", { name: "Ready", exact: true }).click();
+    const firstId = await waitForFight(host, 0);
+    expect(await waitForFight(guest, 0)).toBe(firstId);
+    await guest.waitForFunction(() => window.testInputChannel?.readyState === "open");
+    await checkControls(host, guest, 0);
+    await checkControls(guest, host, 1);
+    await suspendMovingGuest(guest, host);
+
+    // Shorten the rounds with the dev console handle. The sim awards the points, records
+    // the replays and delivers the final result through the normal match flow.
+    const toWin = await host.evaluate(async () => (await import("/@id/@smash/content")).rules.roundsToWin);
+    for (let round = 1; round <= toWin; round++) {
+      await host.waitForFunction((n) => window.__smash.state.round === n && window.__smash.state.phase === "fight", round, { timeout: 50_000 });
+      await host.evaluate(async () => {
+        const { setStatus } = await import("/@id/@smash/sim");
+        const target = window.__smash.state.units.find((u) => u.slot === 1);
+        target.hp = 14;
+        setStatus(target, "burn", { time: 5, amount: 10, tick: 0.5 });
+      });
+    }
+    await expect(host.getByRole("heading", { name: "Victory" })).toBeVisible({ timeout: 50_000 });
+    await expect(guest.getByRole("heading", { name: "Defeat" })).toBeVisible();
+    // The rematch must also work when only the original reliable channel survives.
+    await guest.evaluate(() => window.testInputChannel.close());
+    await guest.waitForFunction(() => window.testInputChannel.readyState === "closed");
+    for (const page of [host, guest]) await page.getByRole("button", { name: /rematch/i }).click();
+    const nextId = await waitForFight(host, firstId);
+    expect(await waitForFight(guest, firstId)).toBe(nextId);
+    await checkControls(guest, host, 1);
+    await checkControls(host, guest, 0);
+    expect(errors).toEqual([]);
+  } catch (error) {
+    const states = await Promise.all(clients.map((page) => page.evaluate(() => {
+      const game = window.__smash;
+      return game && { role: game.opts.online?.role, tick: game.state.tick, phase: game.state.phase,
+        score: game.state.score, phaseTime: game.state.phaseTime, hold: game.hostHold, frozen: game.guestSession?.frozen };
+    })));
+    throw new Error(JSON.stringify({ states, errors: [...new Set(errors)].slice(0, 3) }, null, 2), { cause: error });
+  } finally {
+    await Promise.all(clients.map((page) => page.context().close()));
+    await secondBrowser.close();
+  }
+});
+
+
+test("co-op loads its roster first and assigns the guest its allied slot", async ({ browser, playwright, baseURL }, testInfo) => {
+  const secondBrowser = await playwright.chromium.launch(testInfo.project.use.launchOptions);
+  const errors = [];
+  const discovery = createDiscoveryRelay();
+  const host = await openClient(browser, discovery, baseURL, errors);
+  const guest = await openClient(secondBrowser, discovery, baseURL, errors);
+  const requested = [];
+  const held = new Map();
+  const allowed = new Set();
+  let delaying = true;
+  const release = (id) => {
+    allowed.add(id);
+    held.get(id)?.();
+  };
+  try {
+    await host.route("**/characters/*.glb", async (route) => {
+      const id = new URL(route.request().url()).pathname.split("/").pop().replace(/\.glb$/, "");
+      requested.push(id);
+      if (delaying && !allowed.has(id)) await new Promise((resolve) => held.set(id, resolve));
+      await route.continue();
+    });
+    await host.goto("/", { waitUntil: "domcontentloaded" });
+    await host.waitForFunction(() => window.__smash?.opts.mode === "demo");
+    const demo = await host.evaluate(() => window.__smash.state.config.players.map((p) => p.champion));
+    await expect.poll(() => requested.slice().sort()).toEqual([...new Set(demo)].sort());
+    release(demo[0]);
+    await host.waitForFunction(() => {
+      const game = window.__smash;
+      const [first, second] = game.state.units.filter((u) => u.kind === "champion");
+      return game.view.champs.get(first.id).animator && !game.view.champs.get(second.id).animator;
+    });
+    await dismissTitle(host);
+
+    await host.getByRole("button", { name: "Online", exact: true }).click();
+    await host.getByRole("button", { name: "2v2 vs bots", exact: true }).click();
+    await host.getByRole("button", { name: "Create room" }).click();
+    await expect(host).toHaveURL(/\/r\/[A-Z2-9]{4}$/);
+    await openMenu(guest, host.url());
+    await guest.getByRole("button", { name: "Grakk", exact: true }).click();
+    await expect(guest.getByRole("button", { name: "2v2 vs bots" })).toHaveAttribute("aria-pressed", "true");
+    for (const page of [host, guest]) await page.getByRole("button", { name: "Ready", exact: true }).click();
+    await host.waitForFunction(() => window.__smash?.opts.mode === "online");
+    const roster = await host.evaluate(() => window.__smash.state.config.players.map((p) => p.champion));
+    await expect.poll(() => roster.every((id) => requested.includes(id))).toBe(true);
+    for (const id of roster) release(id);
+    const pets = await host.evaluate(() => window.__smash.state.units.filter((u) => u.kind === "companion").map((u) => u.def));
+    for (const id of [...pets, "grakk_axe"]) release(id);
+    // Unrelated catalog files are still held when prepare() finishes and the real match begins.
+    await host.evaluate(() => window.__smash.view.modelsReady);
+    const matchId = await waitForFight(host, 0);
+    expect(await waitForFight(guest, 0)).toBe(matchId);
+    expect(await guest.evaluate(() => [window.__smash.viewerSlot, window.__smash.viewerTeam])).toEqual([2, 0]);
+    expect(await host.evaluate(() => window.__smash.state.config.players.map((p) => p.controller))).toEqual(["human", "bot", "human", "bot"]);
+    await guest.keyboard.down("d");
+    try {
+      await host.waitForFunction(() => window.__smash.state.units.find((u) => u.slot === 2).move.x > 0);
+    } finally {
+      await guest.keyboard.up("d");
+    }
+    expect(new Set(requested).size).toBe(requested.length);
+    expect(errors).toEqual([]);
+  } finally {
+    delaying = false;
+    for (const resume of held.values()) resume();
+    await host.unrouteAll({ behavior: "wait" });
+    await host.context().close();
+    await secondBrowser.close();
+  }
+});

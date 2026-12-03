@@ -7,7 +7,7 @@ import { ABILITY_ART, LOADING_ART, LOGO, MODE_ART, PORTRAITS, TILES } from "./ar
 export const LOADING_MIN_S = 2;
 /**
  * Never longer than this: whatever is still loading then goes on loading behind the menu. Long enough for the
- * champions' models on an ordinary line, so that the first fight finds them in. Seconds.
+ * menu assets and the featured champion on an ordinary connection. Seconds.
  */
 export const LOADING_MAX_S = 15;
 /** The fade from the loading screen to the menu; matches `loading-out` in styles.css. Seconds. */
@@ -18,14 +18,14 @@ export const LOADING_FONTS: readonly string[] = ['400 1em "Knewave"', '400 1em "
 
 /**
  * How much each kind of thing counts towards the bar: an image or a face is small, the menu's track and the sounds a
- * few times more, the champions' models (megabytes) the most.
+ * few times more, the featured champion's model (megabytes) the most.
  */
 export const LOADING_WEIGHT = { image: 1, font: 1, music: 8, sounds: 8, models: 25 } as const;
 
 /**
  * The images the main menu shows first: the logo, the mode icons, every champion's tile, the first champion's
  * portrait and the ability icons (small). The other portraits load behind the menu. The menu's track, the sounds and
- * the 3D models are loaded by the screen too (LoadingScreen.tsx), the track first of all.
+ * the featured model are loaded by the screen too (LoadingScreen.tsx), the track first of all.
  */
 export function loadingAssets(firstChampion: string): { images: string[] } {
   const images = new Set<string>([LOGO, ...Object.values(LOADING_ART), ...Object.values(MODE_ART), ...Object.values(TILES), ...Object.values(ABILITY_ART)]);

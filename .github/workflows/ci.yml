@@ -19,3 +19,9 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      - name: Install the browser and local TURN relay
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y coturn
+          pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:online

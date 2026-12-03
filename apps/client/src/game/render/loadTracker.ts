@@ -1,6 +1,6 @@
 // What three.js is still fetching: every TextureLoader and GLTFLoader that is given no manager of its own reports to
-// THREE.DefaultLoadingManager (an arena's painted paving, the orb's model, a champion's model, a Spine sheet's page).
-// The loading screen before a fight waits until nothing is in flight, so that no picture arrives (and uploads) in the
+// THREE.DefaultLoadingManager (an arena's painted paving, the orb's model, a Spine sheet's page).
+// The loading screen before a fight waits until nothing tracked is in flight, so that no picture arrives (and uploads) in the
 // middle of the fight.
 
 import * as THREE from "three";

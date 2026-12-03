@@ -3,6 +3,8 @@
 - **Status:** accepted · M2 prototype · extended by ADR 0017 (co-op against bots: players addressed by slot, the guest is slot 2 there)
 - **Date:** 2026-11-27
 
+The current packet format, input timeout and player-slot acknowledgements are specified in [ADR 0030](0030-match-scoped-player-input.md).
+
 ## Context
 
 The client is deployed as a static site on Vercel (`apps/client/dist`), which cannot host long-lived WebSocket game servers. Before investing in hosting and operating a dedicated `apps/server` instance for M2, we want a working online 1v1 prototype that friends can play directly via `/r/CODE` links on Vercel with zero backend setup.

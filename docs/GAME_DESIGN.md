@@ -1050,7 +1050,7 @@ Bots and the arena: a bot walks round what it cannot shoot down: stone and concr
 
 - Pure TypeScript. **No Three.js, no DOM, no `Date.now()`, no `Math.random()`** (seeded RNG only).
 - **Fixed tick, 60 Hz** (`rules.tickRate`). `createMatch(config) → state`, `step(state, inputs) → events` (mutates the state in place).
-- **Players are slots.** `config.players` has two entries (a duel) or four (2v2); slots alternate teams (even = team 0, odd = team 1), so in a duel the slot is the team. Inputs and bot state are indexed by slot.
+- **Players are slots.** The sim accepts two, four or six players. Even slots play team 0 and odd slots play team 1. Inputs, bot state, network acknowledgements and replay frames use this slot order. The current online lobby admits two players.
 - The state is **plain serializable data**: no classes, no functions, entities refer to each other by id. `JSON.parse(JSON.stringify(state))` continues identically (tested), which is what snapshots and rollback need in M2.
 - Owns all gameplay: movement, collisions (circles vs circles, obstacles and the arena wall), abilities, projectiles, ground effects, statuses, orb, zone, rifts, rounds.
 - Emits **gameplay events**: `abilityFire`, `projectileSpawn`, `damage`, `status`, `slam`, `death`, `orbBreak`, `shardTake`, `riftErupt`, `roundEnd`, …
@@ -1090,6 +1090,7 @@ Bots and the arena: a bot walks round what it cannot shoot down: stone and concr
 1. Client sends **inputs** every tick: move vector, aim point, pressed buttons, sequence number.
 2. Server simulates authoritatively and sends **snapshots** (positions, HP, statuses, cooldowns) plus events.
 3. Client **predicts its own champion** (movement, cast starts) and **reconciles**: on a snapshot, rewind to the server state and replay unacknowledged inputs.
+   The host assigns each connection a slot and a separate input buffer. It holds movement and primary fire for up to nine missing ticks (150 ms), then keeps only the aim until fresh input arrives. Each new match in a room has its own ID, including rematches with the same champions or seed.
 4. Other entities are rendered **interpolated** ~100 ms in the past.
 5. Own projectiles may be spawned predictively for responsiveness and matched to server ids.
 6. **Hits and damage are decided only by the server.** Lag compensation (rewinding targets on hit checks) comes later, if needed.
