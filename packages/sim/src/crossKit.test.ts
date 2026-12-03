@@ -61,6 +61,7 @@ const daCapo = trill.abilities.ultimate!;
 const paperFrog = fold.abilities.e!;
 const pounce = latch.abilities.mobility!;
 const jinx = wick.abilities.e!;
+const ricochet = latch.abilities.ultimate!;
 if (dragline.kind !== "projectile" || !dragline.tether || tongue.kind !== "projectile" || !tongue.tongue || pincer.kind !== "projectile" || melt.kind !== "melt" || fermata.kind !== "slowDome" || daCapo.kind !== "rewind") {
   throw new Error("A kit changed shape: these tests are written for a line that perches, a tongue, a shove shot, a melt, a slow dome and a rewind");
 }
@@ -254,6 +255,27 @@ describe("what one kit's control does to a champion in the middle of another kit
     expect(l.perch).toBeNull();
     expect(applyOnHit(ctxOf(s.state), l, paperFrog.onHit, f, l.x, l.z, { ground: true })).toBe(true);
     expect(hasStatus(l, "frog")).toBe(true);
+  });
+
+  it("a root or a ground forbids the Ricochet as it forbids a leap: a flight is mobility", () => {
+    for (const id of ["root", "ground"] as const) {
+      const s = scene("haul", "latch");
+      const [h, l] = s.c as [ChampionUnit, ChampionUnit];
+      place(h, -10, 6);
+      place(l, -2, -2);
+      l.energy = rules.energy.max;
+      applyStatuses(ctxOf(s.state), l, [{ id, duration: 3 }], { source: h });
+      s.press(1, "ultimate", 4, -2);
+      const held = s.run(ricochet.castTime! + 0.3);
+      expect(held.some((e) => e.t === "castStart" && e.unit === l.id), id).toBe(false);
+      expect(l.ricochet, id).toBeNull();
+      expect(l.energy, id).toBe(rules.energy.max);
+      // Free of it, the same press flies.
+      s.run(3);
+      s.press(1, "ultimate", 4, -2);
+      s.run(ricochet.castTime! + 0.1);
+      expect(l.ricochet, id).not.toBeNull();
+    }
   });
 
   it("a jinx takes a leap's second press as it takes any start: no second leap, the window shut, the jinx spent", () => {
