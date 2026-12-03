@@ -193,6 +193,10 @@ export type SimEvent =
   /** A powder barrel was broken: its fuse burns (rules.barrel.fuse). */
   | { t: "barrelLit"; id: number; x: number; z: number }
   /** A powder barrel blew up. */
-  | { t: "explosion"; id: number; x: number; z: number; radius: number };
+  | { t: "explosion"; id: number; x: number; z: number; radius: number }
+  /** A grab caught `target` and holds it overhead (HeaveAbility). */
+  | { t: "heaveGrab"; unit: number; target: number; abilityId: string }
+  /** The catch was thrown from (x, z) along (dx, dz). */
+  | { t: "heaveThrow"; unit: number; target: number; x: number; z: number; dx: number; dz: number; abilityId: string };
 
 export type SimEventType = SimEvent["t"];

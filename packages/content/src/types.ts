@@ -30,8 +30,12 @@ export interface OnHit {
   damage: number;
   /** Status effects put on the target (statuses.ts), e.g. `[{ id: "stun", duration: 0.5 }]`. Only if the hit lands. */
   status?: readonly StatusSpec[];
-  /** Drags the target toward the source, stopping `stopDistance` away. */
-  pull?: { stopDistance: number; duration: number };
+  /**
+   * Drags the target toward the source, stopping `stopDistance` away. Pulls do not slam, with one exception a pull
+   * asks for itself. `slamsIntoCompanion`: a body whose drag runs into the puller's own companion lying as cover is
+   * slammed into it there (rules.slam), and the drag ends (Haul's Harpoon and his Anchor).
+   */
+  pull?: { stopDistance: number; duration: number; slamsIntoCompanion?: boolean };
   /**
    * Pushes the target away. Hitting an obstacle or the arena wall on the way is a slam (see rules.slam).
    * `toward`: the shove is turned round, back the way the blow came (toward its source, and no further than up
@@ -211,7 +215,12 @@ interface AbilityCommon {
 /** What a projectile does when it touches the caster's own companion. */
 export type CompanionInteraction =
   | { kind: "split"; count: number; spreadDeg: number; projectile: ProjectileSpec }
-  | { kind: "pullCaster"; stopDistance: number }
+  /**
+   * The shot ends at the companion and drags its caster to `stopDistance` from it. `passesWhenThere`: a caster who
+   * already stands at the companion (within `stopDistance` and a touch of it) has nowhere to be dragged: the shot
+   * flies on over it instead, and what it catches beyond is his to drag back into it (OnHit.pull.slamsIntoCompanion).
+   */
+  | { kind: "pullCaster"; stopDistance: number; passesWhenThere?: boolean }
   /**
    * A mine (the `chase` command) is knocked on along the shot, `distance` meters at `speed` m/s, and the shot flies
    * on. It does not wake the mine: one still lying goes on lying where it stops.
@@ -630,6 +639,24 @@ export interface CompanionCommandAbility extends AbilityCommon {
   kind: "companionCommand";
 }
 
+/**
+ * A grab and a throw. When the wind-up ends, the nearest enemy champion in the cone (`range`, `halfAngleDeg`) that can
+ * be moved is caught and held overhead for `hold` seconds: it can do nothing and goes where the caster goes (it cannot
+ * be shoved or pulled out of his hands), while the caster ignores control and walks at `moveMultiplier`. Then it is
+ * thrown along the caster's aim as it is at that moment: `onHit`, whose knockback is the throw (a slam into anything
+ * solid, like any shove). The sweep of the grab bats the orb and the crates in the cone as a blow of `onHit` does
+ * (the shove rule), catch or no catch. With nobody to catch, that is all it does: the cost is spent.
+ */
+export interface HeaveAbility extends AbilityCommon {
+  kind: "heave";
+  range: number;
+  halfAngleDeg: number;
+  hold: number;
+  moveMultiplier: number;
+  onHit: OnHit;
+  cratePush?: number;
+}
+
 export type Ability =
   | ProjectileAbility
   | GroundAoeAbility
@@ -654,7 +681,8 @@ export type Ability =
   | BuffAbility
   | FirewallAbility
   | FaultLineAbility
-  | CompanionCommandAbility;
+  | CompanionCommandAbility
+  | HeaveAbility;
 
 export type AbilityKind = Ability["kind"];
 
@@ -715,9 +743,10 @@ export type CompanionCommand =
    * Runs to the point and curls up there as solid cover for `coverTime` (it blocks movement and enemy shots, and a body
    * thrown into it is a slam). `launch`: its owner can send it off while it lies there (RollAbility.launchCompanion): it
    * rolls `distance` meters straight at `speed` m/s, enemies it runs into take `onHit` thrown the way it rolls, and it
-   * lies again for the cover time it had left.
+   * lies again for the cover time it had left. `thrown`: it does not run to the point but is thrown there, over
+   * whatever stands in the way (as a mine is), and comes down beside what it cannot lie inside (Haul's Anchor).
    */
-  | { kind: "post"; maxRange: number; coverTime: number; launch?: { distance: number; speed: number; onHit: OnHit; cratePush?: number } }
+  | { kind: "post"; maxRange: number; coverTime: number; launch?: { distance: number; speed: number; onHit: OnHit; cratePush?: number }; thrown?: boolean }
   /**
    * A mine on legs. Thrown to the point (it flies there over anything, at the companion's commandSpeed), it lies still
    * for `armTime`: the warning, its reach drawn on the ground. Then it is armed for `fuse` seconds: it runs (at the

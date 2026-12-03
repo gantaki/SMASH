@@ -1023,6 +1023,9 @@ export class GameView {
           } else if (a.kind === "scurry") {
             fx.wave(e.x, e.z, 1.5, a.color, 0.28, true);
             p.emit(e.x, 0.6, e.z, { n: 18, spd: 4, dx: -dx, dz: -dz, cone: 0.8, col: col[0], col2: col[1], life: 0.35, size: 0.4 });
+          } else if (a.kind === "heave") {
+            // The sweep of the grab: its cone flashes, as a melee swing's does.
+            fx.cone(e.x, e.z, face, a.range, a.halfAngleDeg * DEG, a.color, 0.55);
           }
           if (a.kind === "groundAoe" && a.falling === true && !a.leaveZone) fx.meteor.flare(e.x, e.z, col);
           if (a.energyCost) {
@@ -1689,6 +1692,27 @@ export class GameView {
           const dz = e.aimZ - e.z;
           p.emit(e.x + dx * 0.9, 1.15, e.z + dz * 0.9, { n: 14, spd: 5, dx, dz, cone: 0.5, col: col[0], col2: col[1], life: 0.25, size: 0.35 });
           this.sound(a?.sfx?.hit, e.x, e.z, 0.8);
+          break;
+        }
+        case "heaveGrab": {
+          // Caught and lifted: a ring of dust under them, and a jolt.
+          const t = unit(e.target);
+          if (!t) break;
+          fx.wave(t.x, t.z, 1.6, abilityById(e.abilityId)?.color ?? GOLD, 0.3, true);
+          p.emit(t.x, 0.4, t.z, { n: 18, spd: 3, up: 0.9, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.45, jit: 0.4 });
+          this.sound("heavy_hit", t.x, t.z, 0.8);
+          this.shakeAt(t.x, t.z, 0.25);
+          break;
+        }
+        case "heaveThrow": {
+          // Thrown: a burst the way it goes, from over his head.
+          const u = unit(e.unit);
+          const col = this.palette(u, state);
+          const a = abilityById(e.abilityId);
+          if (a) this.champs.get(e.unit)?.attack(a);
+          p.emit(e.x + e.dx * 0.8, 2.4, e.z + e.dz * 0.8, { n: 26, spd: 7, dx: e.dx, dz: e.dz, cone: 0.35, col: col[0], col2: col[1], life: 0.35, size: 0.45 });
+          this.sound(a?.sfx?.hit, e.x, e.z);
+          this.shakeAt(e.x, e.z, 0.35);
           break;
         }
         case "dashHit": {

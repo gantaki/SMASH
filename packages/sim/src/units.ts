@@ -2,7 +2,7 @@
 
 import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
 import { abilityOf, chargeOf, dashVector, fire, shoot } from "./abilities.ts";
-import { applyOnHit, damageStructuresInArea, hittables, knock, moveForced, pushCrates, shoveOrb, targetPos } from "./combat.ts";
+import { applyOnHit, damageStructuresInArea, dropCarried, hittables, knock, moveForced, pushCrates, shoveOrb, targetPos } from "./combat.ts";
 import { feedCompanion, launchCompanion, pushCompanion } from "./companions.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
@@ -10,7 +10,7 @@ import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { angleDiff } from "./math.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { chargeShareOf, companionOf, enemiesOf, holdCharge, magazineOf, type ChampionUnit, type Unit } from "./state.ts";
+import { chargeShareOf, companionOf, enemiesOf, holdCharge, magazineOf, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
 import { abilityBlocked, applyStatuses, blocked, drivenWalk, endRoll, hasStatus, runDownStatuses, stanceAbility, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 const DEG = Math.PI / 180;
@@ -20,6 +20,8 @@ const DASH_PAD = 0.2;
 
 /** A volley shot is due when its timer is this close to zero (numerical: intervals are not whole numbers of ticks). */
 const BURST_EPS = 1e-9;
+/** The same for the end of a hold overhead (HeaveAbility). */
+const HOLD_EPS = 1e-9;
 
 const dec = (v: number, dt: number): number => (v > dt ? v - dt : 0);
 
@@ -37,6 +39,10 @@ function speedMultiplier(u: ChampionUnit): number {
   m *= stanceAbility(u, "hover")?.moveMultiplier ?? 1;
   m *= stanceAbility(u, "veil")?.moveMultiplier ?? 1;
   m *= stanceAbility(u, "bristle")?.moveMultiplier ?? 1;
+  if (u.heave) {
+    const a = abilityOf(u, u.heave.slot);
+    if (a?.kind === "heave") m *= a.moveMultiplier;
+  }
   return m;
 }
 
@@ -289,6 +295,35 @@ function brace(ctx: Ctx, u: ChampionUnit): void {
   ctx.events.push({ t: "nova", unit: u.id, x: u.x, z: u.z, radius: a.radius, abilityId: a.id });
 }
 
+/**
+ * One tick of a catch held overhead (HeaveAbility): it rides where he is, and when the hold is over it is thrown along
+ * his aim as it is at that moment. A catch that died, or is no longer in his hands, ends the hold without a throw.
+ */
+function heave(ctx: Ctx, u: ChampionUnit): void {
+  const H = u.heave!;
+  const a = abilityOf(u, H.slot);
+  const t = unitById(ctx.state, H.target);
+  if (a?.kind !== "heave" || !t || t.dead || t.forced?.kind !== "carry" || t.forced.source !== u.id) return dropCarried(ctx, u);
+  t.x = u.x;
+  t.z = u.z;
+  H.time -= ctx.dt;
+  if (H.time > HOLD_EPS) return;
+  u.heave = null;
+  t.forced = null;
+  // Where he aims now (his facing when the cursor is on top of him).
+  const ax = u.aim.x - u.x;
+  const az = u.aim.z - u.z;
+  const ad = Math.hypot(ax, az);
+  const dx = ad > 0.05 ? ax / ad : Math.sin(u.face);
+  const dz = ad > 0.05 ? az / ad : Math.cos(u.face);
+  u.face = Math.atan2(dx, dz);
+  ctx.events.push({ t: "heaveThrow", unit: u.id, target: t.id, x: u.x, z: u.z, dx, dz, abilityId: a.id });
+  // Thrown out of his hands: it leaves from where he stands, and does not push him back as it goes.
+  if (!applyOnHit(ctx, t, a.onHit, u, t.x - dx, t.z - dz)) return;
+  const thrown: Forced | null = (t as { forced: Forced | null }).forced;
+  if (thrown) thrown.through = u.id;
+}
+
 /** The rest of a volley (ProjectileAbility.burst). A stun or forced movement cuts it short, as it cancels a wind-up. */
 function volley(ctx: Ctx, u: ChampionUnit): void {
   const b = u.burst!;
@@ -375,6 +410,7 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   }
   if (u.dead) return;
   if (u.brace) brace(ctx, u);
+  if (u.heave) heave(ctx, u);
   retaliate(ctx, u);
 
   if (u.burst) volley(ctx, u);

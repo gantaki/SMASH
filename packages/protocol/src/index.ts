@@ -3,7 +3,7 @@
 
 import type { ChampionId } from "@smash/content";
 
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 export const DEFAULT_SERVER_PORT = 2567;
 
 /** Room codes avoid look-alike characters (0/O, 1/I/L). */

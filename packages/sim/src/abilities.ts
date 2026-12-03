@@ -16,9 +16,11 @@ import {
   applyOnHit,
   breakVeil,
   cancelCast,
+  carry,
   damageObstacle,
   damageStructuresInArea,
   hittables,
+  movable,
   pushCrates,
   removeObstacle,
   targetPos,
@@ -42,6 +44,8 @@ const CONE_OBSTACLE_SLACK = 0.4;
 const PUSH_PAD = 0.2;
 /** Closer to a fault line than this counts as on it (numerical). */
 const LINE_EPS = 0.05;
+/** A carried body's own clock runs this much longer than the hold (numerical: the throw ends the hold, never the clock). */
+const HOLD_SLACK = 0.1;
 
 type AbilityOf<K extends AbilityKind> = Extract<Ability, { kind: K }>;
 type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<K>, slot: AbilitySlot) => void;
@@ -51,7 +55,7 @@ type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<
  * stops it from using abilities at all (a stun, floating). Which slot a status still allows is `abilityBlocked`.
  */
 export function canAct(ctx: Ctx, u: ChampionUnit): boolean {
-  if (u.dash || u.scurry || u.brace || u.roll) return false;
+  if (u.dash || u.scurry || u.brace || u.roll || u.heave) return false;
   if (blocked(u, "abilities") && blocked(u, "basic")) return false;
   return ctx.state.phase === "fight" && !u.dead && !u.forced && !u.leap && !u.cast && !u.channel && u.recovery <= 0;
 }
@@ -123,7 +127,7 @@ function unveil(ctx: Ctx, u: ChampionUnit, a: Ability): void {
 
 /** The champion is in an action of its own that keeps it from starting another: what canAct waits on, a stun aside. */
 const ownAction = (u: ChampionUnit): boolean =>
-  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.leap || u.forced) || u.recovery > 0;
+  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.leap || u.forced || u.heave) || u.recovery > 0;
 
 /**
  * Why a press of `slot` cannot start now, once tryCast has said no: "busy" while the champion's own action runs (a
@@ -679,6 +683,52 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   companionCommand(ctx, u) {
     const pet = companionOf(ctx.state, u);
     if (pet && pet.respawn <= 0) commandCompanion(ctx, pet, u, u.aim);
+  },
+
+  heave(ctx, u, a, slot) {
+    const half = a.halfAngleDeg * DEG;
+    const inCone = (x: number, z: number, radius: number): boolean => {
+      const dx = x - u.x;
+      const dz = z - u.z;
+      const d = Math.hypot(dx, dz);
+      if (d > a.range + radius) return false;
+      return d <= 0.3 || Math.abs(angleDiff(Math.atan2(dx, dz), u.face)) <= half + Math.atan2(radius, d);
+    };
+    // The sweep of his arms bats the orb and the crates in the cone, as a blow of the throw would (the shove rule).
+    const orb = ctx.state.orb;
+    if (orb.alive && inCone(orb.x, orb.z, orb.radius)) applyOnHit(ctx, "orb", a.onHit, u, u.x, u.z);
+    for (const o of ctx.state.obstacles) {
+      if (!o.alive || obstacleDistance(o, u.x, u.z) > a.range) continue;
+      const ox = o.x - u.x;
+      const oz = o.z - u.z;
+      if (Math.abs(angleDiff(Math.atan2(ox, oz), u.face)) > half + CONE_OBSTACLE_SLACK) continue;
+      damageObstacle(ctx, o, a.onHit.damage);
+      if (o.kind === "crate" && o.alive && a.cratePush) {
+        const d = Math.hypot(ox, oz) || 1;
+        o.vx = (ox / d) * a.cratePush;
+        o.vz = (oz / d) * a.cratePush;
+        o.pusher = u.id;
+        o.pusherTeam = u.team;
+      }
+    }
+    // The catch: the nearest enemy champion in the cone that can be moved (not one in the air, floating, or that no
+    // control takes hold of). Nobody there: a miss, and the cost is spent.
+    let best: ChampionUnit | null = null;
+    let bestD = Infinity;
+    for (const t of enemiesOf(ctx.state, u.team)) {
+      if (t.kind !== "champion" || t.leap || !movable(t) || !inCone(t.x, t.z, t.radius)) continue;
+      const d = Math.hypot(t.x - u.x, t.z - u.z);
+      if (d < bestD) {
+        bestD = d;
+        best = t;
+      }
+    }
+    // (A tick of slack on the catch's own clock: his throw ends the hold, not the clock.)
+    if (!best || !carry(ctx, best, u, a.hold + HOLD_SLACK)) return;
+    u.heave = { slot, target: best.id, time: a.hold };
+    // Nothing stops him while he spins it.
+    applyStatus(ctx, u, { id: "unstoppable", duration: a.hold }, { source: u, slot });
+    ctx.events.push({ t: "heaveGrab", unit: u.id, target: best.id, abilityId: a.id });
   },
 };
 

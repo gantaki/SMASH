@@ -63,8 +63,8 @@ const fighting = (ctx: Ctx): boolean => ctx.state.phase === "fight";
 /** Units that crowd control can affect right now. */
 export const controllable = (u: Unit): boolean => !u.dead && !isUnstoppable(u);
 
-/** Units that can be shoved, dragged or carried right now: controllable, and not floating. */
-export const movable = (u: Unit): boolean => controllable(u) && !hasStatus(u, "hover");
+/** Units that can be shoved, dragged or carried right now: controllable, not floating, and not held overhead by somebody. */
+export const movable = (u: Unit): boolean => controllable(u) && !hasStatus(u, "hover") && u.forced?.kind !== "carry";
 
 export function cancelCast(ctx: Ctx, u: Unit, reason: "cancelled" | "interrupted" = "interrupted"): void {
   if (u.kind !== "champion" || !u.cast) return;
@@ -250,9 +250,35 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   u.roll = null;
   u.retaliate = { pending: false, timer: 0 };
   u.brace = null;
+  dropCarried(ctx, u);
   clearStatuses(u);
   u.buffer = [];
   ctx.events.push({ t: "death", unit: u.id });
+}
+
+/** A champion holding a catch overhead (HeaveAbility) lets go of it without a throw: it stands where it was held. */
+export function dropCarried(ctx: Ctx, u: ChampionUnit): void {
+  if (!u.heave) return;
+  const t = unitById(ctx.state, u.heave.target);
+  if (t?.forced?.kind === "carry" && t.forced.source === u.id) t.forced = null;
+  u.heave = null;
+}
+
+/**
+ * `by` lifts `t` overhead for `time` seconds (HeaveAbility): it can do nothing, and goes where its carrier goes
+ * (units.ts sets it there every tick). Returns whether it was caught: what cannot be moved cannot be lifted.
+ */
+export function carry(ctx: Ctx, t: Unit, by: ChampionUnit, time: number): boolean {
+  if (!movable(t)) return false;
+  clearGroundDash(ctx, t);
+  t.forced = { vx: 0, vz: 0, time, kind: "carry", source: by.id, slamStun: 0, slamDamage: 0, through: by.id };
+  cancelCast(ctx, t);
+  // A channel that can be stopped ends in his hands (one that cannot is not caught at all).
+  if (t.kind === "champion" && t.channel) {
+    t.channel = null;
+    ctx.events.push({ t: "channelEnd", unit: t.id });
+  }
+  return true;
 }
 
 /** Starting speed that slides the orb `distance` before its friction stops it. */
@@ -352,8 +378,9 @@ export function knock(
 /**
  * Yanks `t` toward the point, stopping `stopDistance` short of it. Pulls do not slam.
  * `source`: the champion who pulls (-1 when a champion pulls itself).
+ * `anchor`: the one thing this pull does slam into (OnHit.pull.slamsIntoCompanion): the id of the puller's companion.
  */
-export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: number, duration: number, source = -1): void {
+export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: number, duration: number, source = -1, anchor = -1): void {
   if (!movable(t)) return;
   clearGroundDash(ctx, t);
   const dx = toX - t.x;
@@ -361,6 +388,10 @@ export function pull(ctx: Ctx, t: Unit, toX: number, toZ: number, stopDistance: 
   const d = Math.hypot(dx, dz) || 1;
   const go = Math.max(0, d - stopDistance);
   t.forced = { vx: ((dx / d) * go) / duration, vz: ((dz / d) * go) / duration, time: duration, kind: "pull", source, slamStun: 0, slamDamage: 0 };
+  if (anchor >= 0) {
+    t.forced.anchor = anchor;
+    t.forced.slamStun = rules.slam.stun;
+  }
   cancelCast(ctx, t);
 }
 
@@ -410,6 +441,25 @@ export function moveForced(ctx: Ctx, t: Unit): void {
       t.z += wall.nz * wall.depth;
       // On an arena with a spiked wall, every stretch of it is a spiked wall.
       slam(ctx, t, wall.nx, wall.nz, null, spikedWall(ctx.state) ? rules.spikes.slamDamage : 0);
+      return;
+    }
+  }
+  // A drag that slams into its puller's companion (OnHit.pull.slamsIntoCompanion): into it while it lies as cover, the
+  // body is slammed there, as a shove into it would be, and the drag is over.
+  const anchor = f.kind === "pull" && f.anchor !== undefined ? unitById(ctx.state, f.anchor) : undefined;
+  if (anchor && anchor.kind === "companion" && !anchor.dead && anchor.mode === "cover" && anchor !== t) {
+    const dx = t.x - anchor.x;
+    const dz = t.z - anchor.z;
+    const d = Math.hypot(dx, dz);
+    const min = t.radius + anchor.radius;
+    if (d < min) {
+      const nx = d > 1e-4 ? dx / d : 1;
+      const nz = d > 1e-4 ? dz / d : 0;
+      t.x = anchor.x + nx * min;
+      t.z = anchor.z + nz * min;
+      const source = f.source >= 0 ? (unitById(ctx.state, f.source) ?? null) : null;
+      hurt(ctx, anchor, rules.slam.structureDamage, source, { dot: true, blow: true });
+      slam(ctx, t, nx, nz, null, companionDefOf(ctx, anchor)?.spiked ? rules.spikes.slamDamage : 0);
       return;
     }
   }
@@ -517,7 +567,12 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     const on = addStacks(ctx, target, "light", 1, onHit.light.maxStacks, onHit.light.duration, source);
     if (on) ctx.events.push({ t: "lighten", unit: target.id, source: on.owner, stacks: on.stacks });
   }
-  if (onHit.pull) pull(ctx, target, ox, oz, onHit.pull.stopDistance, onHit.pull.duration, creditOf(ctx.state, source ?? undefined)?.id ?? -1);
+  if (onHit.pull) {
+    const puller = creditOf(ctx.state, source ?? undefined);
+    // The puller's own companion is the one thing a pull that asks for it slams into.
+    const anchor = onHit.pull.slamsIntoCompanion && puller ? puller.companion : -1;
+    pull(ctx, target, ox, oz, onHit.pull.stopDistance, onHit.pull.duration, puller?.id ?? -1, anchor);
+  }
   if (onHit.knockback) {
     const dx = target.x - ox;
     const dz = target.z - oz;

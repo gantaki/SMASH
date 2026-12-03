@@ -66,6 +66,9 @@ const onHits = (a: Ability): OnHit[] => {
       return [a.onTick];
     case "faultLine":
       return [a.onHit];
+    case "heave":
+      // What the throw lands when the catch leaves his hands.
+      return [a.onHit];
     default:
       return [];
   }
@@ -109,7 +112,10 @@ describe("champion content", () => {
         const gust = q!.kind === "cone" && !!q!.onHit.knockback && !!q!.onHit.status?.some((s) => s.id === "weaken");
         // A blast that also turns shots away from her defends against both a dive and a volley (Lune's Repulse).
         const repulse = q!.kind === "nova" && !!q!.deflect;
-        expect(repulse || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge || gust, q!.id).toBe(true);
+        // A buff that guards (a share off every hit for a moment) defends too, as long as it is only that: it stops no
+        // shove and no control, so the answer to it is to move him (Haul's Blubber).
+        const guards = q!.kind === "buff" && q!.status.some((s) => s.id === "guard");
+        expect(guards || repulse || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge || gust, q!.id).toBe(true);
         expect(c.abilities.companion!.kind).toBe("companionCommand");
       });
 

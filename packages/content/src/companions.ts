@@ -269,3 +269,24 @@ export const lanternMoth: CompanionDef = {
   // Its light (a cone from the bulb, a pool with drifting dust, flaring when fed) is drawn around its model.
   vfx: { code: "hush_lantern" },
 };
+
+/**
+ * Haul's Anchor: an iron anchor on a length of chain. Thrown to a point, it lies there as solid cover: something to
+ * stand behind, the thing his Harpoon drags him to, and the thing an enemy he drags or throws is slammed into. It
+ * has no blow of its own and cannot be sent off.
+ */
+export const anchor: CompanionDef = {
+  id: "anchor",
+  name: "Anchor",
+  hp: 60,
+  radius: 0.6,
+  // It never walks: a summoned Anchor is thrown and then lies.
+  moveSpeed: 6.5,
+  // Thrown, not walked: 9 m in under half a second.
+  commandSpeed: 20,
+  flying: false,
+  follow: { angleDeg: 0, distance: 0.9 },
+  attack: { kind: "none" },
+  command: { kind: "post", maxRange: 9, coverTime: 6, thrown: true },
+  color: "#8fb3c9",
+};

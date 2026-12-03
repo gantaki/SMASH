@@ -81,6 +81,21 @@ export const ABILITY_ICONS: Record<string, string> = {
   quillrain: '<ellipse cx="12" cy="19" rx="8" ry="2.5"/><path d="M7 3v10M12 2v12M17 3v10"/><path d="M5.5 11 7 13l1.5-2M10.5 12l1.5 2 1.5-2M15.5 11l1.5 2 1.5-2"/>',
   owl: '<circle cx="12" cy="13" r="7"/><circle cx="9.5" cy="11.5" r="2"/><circle cx="14.5" cy="11.5" r="2"/><path d="M12 14v2M8 6l1 2M16 6l-1 2"/>',
   paw: '<circle cx="6.5" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="17.5" cy="10" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5-2 3-4 3-4 0-4-3z"/>',
+  // Haul
+  // A pole with an iron hook at its end.
+  gaff: '<path d="M4 20 15 9"/><path d="M15 9c2-4 7-2 6 2-.5 2-2 3-4 3"/>',
+  // A barbed head on its shaft, the line trailing from its butt.
+  harpoon: '<path d="M5 19 18 6"/><path d="M12 6h6v6"/><path d="M14 10l-4-1M14 10l1 4"/><path d="M5 19c-2-1-2-4 0-4s2 3 4 2"/>',
+  // A round belly sliding on the floor, lines of speed behind it.
+  bellyslide: '<path d="M7 16c0-5 3-8 8-8 4 0 6 3 6 5.5 0 1.5-1 2.5-3 2.5z"/><path d="M2 20h17M1 12h4M2 16h3"/>',
+  // A round body, banded: a hide too thick to cut.
+  blubber: '<circle cx="12" cy="13" r="8"/><path d="M6 10c3.5 2 8.5 2 12 0M7 16c3 1.8 7 1.8 10 0"/>',
+  // A coil of line.
+  tangle: '<path d="M4 12c0-4 4-6 8-6s8 2 8 6-4 6-8 6-6-2-6-5 3-4 6-4 4 1.5 4 3-2 3-4 3"/>',
+  // An anchor: ring, stock, shank and arms.
+  anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v13"/><path d="M8 11h8"/><path d="M4 14c0 4 4 6 8 6s8-2 8-6"/><path d="M4 14l-1 3M20 14l1 3"/>',
+  // A body held up on two arms, and the way it is about to go.
+  heave: '<path d="M4 7h13"/><path d="M8 13 6 7M16 13l2-6"/><circle cx="12" cy="13.5" r="2.5"/><path d="M12 16v6"/><path d="M19 4l3 3-3 3"/>',
 };
 
 export const CHAMPION_EMBLEMS: Record<string, string> = {
@@ -99,6 +114,9 @@ export const CHAMPION_EMBLEMS: Record<string, string> = {
   grakk: '<path d="M14 40 34 14"/><path d="M30 8c6 1 10 5 11 11l-7 2-6-6z"/><path d="M10 22c0-6 4-10 10-11v12c0 5-3 9-10 11z"/>',
   gochu:
     '<path d="M14 32c-5-6-5-16 2-22 1 6 4 10 8 12 4-2 7-6 8-12 7 6 7 16 2 22"/><path d="M12 34c3 5 7 7 12 7s9-2 12-7c-4-3-8-4-12-4s-8 1-12 4z"/>',
+  // A walrus from the front: the round head, the whiskered muzzle and the two tusks.
+  haul:
+    '<path d="M9 21c0-8 6-13 15-13s15 5 15 13c0 5-3 9-8 10H17c-5-1-8-5-8-10z"/><circle cx="18" cy="18" r="1.6"/><circle cx="30" cy="18" r="1.6"/><path d="M16 25c2 3 6 3 8 0 2 3 6 3 8 0"/><path d="M19 31l-1 11M29 31l1 11"/>',
 };
 
 /** Key shown for each ability slot. The bindings themselves are `KEY_SLOTS` in game/Game.ts: change both together. */

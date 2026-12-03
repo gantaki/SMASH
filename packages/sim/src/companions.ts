@@ -79,6 +79,8 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   } else {
     // A mine is thrown over whatever stands in the way, and comes down beside what it cannot lie inside.
     if (cmd.kind === "chase") t = resolveSolid(state, t.x, t.z, c.radius);
+    // So is a post that is thrown (an anchor): it lies beside what stands there, itself aside.
+    if (cmd.kind === "post" && cmd.thrown) t = resolveSolid(state, t.x, t.z, c.radius, { skipUnitId: c.id });
     // A flying one can hold a point over anything, but from inside a wall or a pillar it would see nothing: it
     // takes the nearest spot beside it.
     if (def.flying) {
@@ -529,8 +531,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   let gz = c.z;
   let speed = def.moveSpeed;
   let target: Unit | undefined;
-  // A mine on its way to the point was thrown: it passes over what a walker goes round.
-  const aloft = def.flying || (def.command.kind === "chase" && c.mode === "go");
+  // A mine on its way to the point was thrown: it passes over what a walker goes round. So does a thrown post.
+  const aloft = def.flying || ((def.command.kind === "chase" || (def.command.kind === "post" && !!def.command.thrown)) && c.mode === "go");
 
   switch (c.mode) {
     case "go": {
