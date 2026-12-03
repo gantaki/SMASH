@@ -303,12 +303,30 @@ export interface ChampionUnit extends UnitBase {
    * has passed through (a unit id once for every pass; -1 the orb) and the ones it is inside right now.
    */
   ricochet: { slot: AbilitySlot; dx: number; dz: number; left: number; bounces: number; passed: number[]; inside: number[] } | null;
+  /**
+   * The cooldown buttons (COOLDOWN_SLOTS) in the order they were last used, the latest first: what an Encore gives
+   * back is the first of them still on cooldown (EncoreAbility).
+   */
+  recent: AbilitySlot[];
+  /**
+   * Where the champion stood and what it had a little while ago, the oldest first: kept only on a team with a rewind
+   * (RewindAbility), sampled every `sampleInterval` of it and no further back than its `seconds`.
+   */
+  past: PastSample[];
 }
 
 /** What a champion perches on: the arena wall, an obstacle or a unit (a companion), by id (-1 for the wall). */
 export interface PerchOn {
   kind: "wall" | "obstacle" | "unit";
   id: number;
+}
+
+/** One sample of a champion's history (ChampionUnit.past): its place (to the centimetre), its health and its heal cap. */
+export interface PastSample {
+  x: number;
+  z: number;
+  hp: number;
+  healCap: number;
 }
 
 /**
@@ -348,13 +366,15 @@ export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefin
  * `double`: a double (the `double` command) standing where it is, turned to its owner's aim, `modeTime` the seconds it
  * has left.
  * `gate`: hanging at (`tx`, `tz`) over its gate (the `gate` command), `modeTime` the seconds it has left there.
+ * `stand`: a fork (the `fork` command) standing where it landed, `modeTime` the seconds it has left, `attackTimer` the
+ * seconds to the next time its hum is put on.
  */
 /** `ride`: a rider (the `ride` command) on its host, `inside` it; `modeTime` the seconds it has left there. On its way (`go`), `target` is the host. */
 /**
  * `circle`: a circle drawn on the floor round (`tx`, `tz`) (the `circle` command), `modeTime` the seconds it has left:
  * closing first, then standing; `ringed` the enemy champions inside it when it last looked.
  */
-export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "circle" | "gate";
+export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "circle" | "gate" | "stand";
 
 /**
  * A companion is on the field only while it carries out a command. `dead` means "not on the field": not summoned
@@ -409,6 +429,8 @@ export interface CompanionUnit extends UnitBase {
   echo: number;
   /** A circle (the `circle` command): the ids of the enemy champions that were inside it at the last tick. */
   ringed: number[];
+  /** A fork (the `fork` command): the seconds before it can be rung again (its pulse's `cooldown`). */
+  ringLock: number;
 }
 
 /**
@@ -493,6 +515,13 @@ export interface Projectile {
   rider?: { hp: number; left: number };
   /** The shot is a line that reels its owner in to what it sticks to (ProjectileAbility.tether), or null. */
   tether: TetherSpec | null;
+  /** Seconds an allied champion's running cooldowns jump forward when the shot passes through it (ProjectileAbility.allyCooldown); 0: none. */
+  allyCooldown: number;
+  /**
+   * A shot only allies catch (EncoreAbility), or null: the slot it was thrown from (never given back, and the one
+   * whose cooldown is cut when there was nothing to give back) and that shorter cooldown.
+   */
+  encore: { slot: AbilitySlot; emptyCooldown: number } | null;
 }
 
 export interface GroundEffect {
@@ -581,6 +610,26 @@ export interface Deflector {
   team: Team;
   radius: number;
   time: number;
+}
+
+/**
+ * A dome that slows what flies through it (SlowDomeAbility): enemy projectiles inside fly at `shotSpeed` of their
+ * speed, and every `tickInterval` (`tick`: seconds to the next) it puts `status` on the enemy champions inside.
+ */
+export interface SlowDome {
+  id: number;
+  owner: number;
+  team: Team;
+  x: number;
+  z: number;
+  radius: number;
+  time: number;
+  duration: number;
+  shotSpeed: number;
+  tickInterval: number;
+  tick: number;
+  status: readonly StatusSpec[];
+  abilityId: string;
 }
 
 /** A stripe of fire (FirewallAbility): (x, z) its middle, (ux, uz) along it. */
@@ -770,6 +819,7 @@ export interface MatchState {
   /** Gate pairs held by companions (the `gate` command), and creases waiting to fold over (FoldOverAbility). */
   gates: Gate[];
   folds: FoldLine[];
+  domes: SlowDome[];
   /** Bot scratch data, by player slot. */
   bots: BotState[];
   /** The match score, counted from every tick's events (stats.ts). */
@@ -874,6 +924,8 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     reel: null,
     recast: null,
     ricochet: null,
+    recent: [],
+    past: [],
   } satisfies Partial<ChampionUnit>);
 }
 
@@ -923,6 +975,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     chargeHold: null,
     echo: 0,
     ringed: [],
+    ringLock: 0,
   } satisfies Partial<CompanionUnit>);
 }
 
@@ -1034,6 +1087,7 @@ export function createMatch(config: MatchConfig): MatchState {
     deflectors: [],
     gates: [],
     folds: [],
+    domes: [],
     bots: config.players.map(() => newBotState()),
     stats: createStats({ units }),
     training: { dummyMoves: false, dummyDir: 1, dummyTime: training.dummy.strafeInterval, lab, freeCooldowns: false, freeEnergy: false },
@@ -1086,6 +1140,7 @@ export function startRound(state: MatchState): void {
   state.deflectors = [];
   state.gates = [];
   state.folds = [];
+  state.domes = [];
   for (const o of state.obstacles) {
     o.alive = true;
     o.hp = o.maxHp;

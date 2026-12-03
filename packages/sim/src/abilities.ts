@@ -3,6 +3,7 @@
 
 import {
   ABILITY_SLOTS,
+  COOLDOWN_SLOTS,
   arena,
   botDifficulty,
   getChampion,
@@ -35,7 +36,7 @@ import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, recastOp
 import { startRicochet } from "./ricochet.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { abilityOf, champions, chargeShareOf, companionOf, enemiesOf, kitAbility, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
-import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, hasStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
+import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, hasStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
 import { visibleTo } from "./vision.ts";
 import { gateOf } from "./surfaces.ts";
 
@@ -325,6 +326,8 @@ export function fire(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot): void {
     const botDelay = u.controller === "bot" && slot === "primary" ? botDifficulty[setup.difficulty ?? "normal"].primaryDelay : 0;
     u.cooldowns[slot] = a.cooldown * ctx.state.tuning.cooldown + botDelay;
   }
+  // The order the cooldown buttons were used in, the latest first: what an Encore gives back (EncoreAbility).
+  if (COOLDOWN_SLOTS.includes(slot)) u.recent = [slot, ...u.recent.filter((s) => s !== slot)];
   if (a.kind !== "companionCommand") {
     u.recovery = a.recovery ?? 0;
     const dx = u.aim.x - u.x;
@@ -350,7 +353,7 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
   // (A plain shot: a fan is not repeated.)
   const doubles = slot && !a.fan && cmd?.kind === "double" && cmd.repeats.includes(slot) ? repeatersOf(ctx.state, u) : [];
   const shove = doubles.length > 0 && (onHit ?? a.onHit).knockback ? ctx.state.nextId++ : undefined;
-  const opts = { offset: rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, abilityId: a.id, shove };
+  const opts = { offset: rules.projectile.muzzleOffset, hook: a.hook, throughCompanion: a.throughCompanion, throughAlly: a.throughAlly, tether: a.tether, allyCooldown: a.allyCooldown, abilityId: a.id, shove };
   const spec = onHit ? { ...a, onHit } : a;
   for (const c of doubles) {
     const copy = { ...spec, onHit: { ...spec.onHit, damage: spec.onHit.damage * c.echo } };
@@ -906,7 +909,87 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const aim = aimDir(u);
     startRicochet(ctx, u, a, slot, aim.x, aim.z);
   },
+
+  encore(ctx, u, a, slot) {
+    // It flies as a shot does; what it is caught by, and what that gives back, is in projectiles.ts.
+    const spec = { speed: a.speed, range: a.range, radius: a.radius, onHit: TOUCH, visual: a.visual };
+    spawnProjectile(ctx, u, spec, u.aim.x - u.x, u.aim.z - u.z, { offset: rules.projectile.muzzleOffset, abilityId: a.id, encore: { slot, emptyCooldown: a.emptyCooldown } });
+  },
+
+  slowDome(ctx, u, a) {
+    const p = reach(ctx.state, u, u.aim, a.maxRange);
+    const id = ctx.state.nextId++;
+    ctx.state.domes.push({
+      id,
+      owner: u.id,
+      team: u.team,
+      x: p.x,
+      z: p.z,
+      radius: a.radius,
+      time: a.duration,
+      duration: a.duration,
+      shotSpeed: a.shotSpeed,
+      tickInterval: a.tickInterval,
+      // At once, and then every interval.
+      tick: 0,
+      status: a.status,
+      abilityId: a.id,
+    });
+    ctx.events.push({ t: "domeSpawn", id, x: p.x, z: p.z, radius: a.radius, duration: a.duration, abilityId: a.id });
+  },
+
+  rewind(ctx, u, a) {
+    // Read before anybody moves: who is near her is decided by where they stand now.
+    const near = ctx.state.units.filter(
+      (t): t is ChampionUnit => t.kind === "champion" && t.team === u.team && !t.dead && (t === u || Math.hypot(t.x - u.x, t.z - u.z) < a.radius + t.radius * rules.areaBodyFactor),
+    );
+    for (const t of near) {
+      const fromX = t.x;
+      const fromZ = t.z;
+      // The oldest sample kept is the one from `seconds` ago (or from the start of the round, if that is nearer).
+      const then = t.past[0];
+      let health = 0;
+      if (then) {
+        // Whatever was carrying it (a shove, a leap, a charge) ends: it stands where it stood then, or beside what
+        // stands there now.
+        t.forced = null;
+        t.leap = null;
+        t.dash = null;
+        t.scurry = null;
+        endRoll(ctx, t);
+        t.mvx = t.mvz = 0;
+        const p = resolveSolid(ctx.state, then.x, then.z, t.radius);
+        t.x = p.x;
+        t.z = p.z;
+        // An undo, not a heal: the health it had, and the most a heal could bring it back to, as they were. Never
+        // less than it has now: what it gained since is not taken away.
+        health = Math.max(0, then.hp - t.hp);
+        t.hp += health;
+        t.healCap = Math.max(t.healCap, then.healCap);
+        // From here on, "then" is now.
+        t.past = [{ x: t.x, z: t.z, hp: t.hp, healCap: t.healCap }];
+      }
+      cleanse(ctx, t);
+      ctx.events.push({ t: "rewind", unit: u.id, target: t.id, fromX, fromZ, toX: t.x, toZ: t.z, health, abilityId: a.id });
+    }
+  },
 };
+
+/** What a shot that only allies catch lands on anything: nothing. */
+const TOUCH: OnHit = { damage: 0 };
+
+/** The undo a champion's side has, if any champion of its team has one in its kit (RewindAbility): whose history is kept. */
+export function rewindOf(state: MatchState, team: 0 | 1): Extract<Ability, { kind: "rewind" }> | undefined {
+  for (const t of state.units) {
+    if (t.kind !== "champion" || t.team !== team) continue;
+    const kit = getChampion(t.champion).abilities;
+    for (const slot of ABILITY_SLOTS) {
+      const a = kit[slot];
+      if (a?.kind === "rewind") return a;
+    }
+  }
+  return undefined;
+}
 
 /** Velocity and duration for ground dashes (`dash`, `scurry` and `roll`) aimed at `u.aim` within `[minRange, maxRange]`. */
 export function dashVector(

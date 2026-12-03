@@ -4,6 +4,7 @@
 
 import {
   ABILITY_SLOTS,
+  COOLDOWN_SLOTS,
   STATUSES,
   STATUS_IDS,
   arena,
@@ -144,6 +145,16 @@ const GATE_BESIDE = 0.5;
 const GATE_AIM_MARGIN = 0.3;
 /** A crease is drawn with the enemy at least this far from the bot, so that the line lies between them. */
 const FOLD_NEAR = 1;
+/** A fork goes on an ally this close; alone, in front of the bot toward the enemy, this far at least and inside its own hum. */
+const FORK_ALLY_RANGE = 7;
+const FORK_MIN = 1.5;
+const FORK_SHORT = 2;
+const FORK_HUM_SLACK = 0.5;
+/** A button is worth giving back (an encore) with more than this many seconds of cooldown left on it. */
+const ENCORE_WORTH = 3;
+/** A cooldown counts toward a buff that runs cooldowns faster with more than this many seconds left on it; that many of them make it worth its quarter of the bar. */
+const TEMPO_WORTH = 2;
+const TEMPO_BUTTONS = 2;
 /** Slots tried for offence, most valuable first. */
 const OFFENCE_ORDER: readonly AbilitySlot[] = ["ultimate", "e", "q", "secondary", "mobility", "primary"];
 
@@ -661,7 +672,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   // ---------- dodge projectiles ----------
   ai.seen = ai.seen.filter((id) => state.projectiles.some((pr) => pr.id === id));
   for (const pr of state.projectiles) {
-    if (pr.team === b.team || ai.seen.includes(pr.id)) continue;
+    // (A shot only the other side's champions catch is nothing to step out of.)
+    if (pr.team === b.team || pr.encore || ai.seen.includes(pr.id)) continue;
     const rx = b.x - pr.x;
     const rz = b.z - pr.z;
     const v2 = pr.vx * pr.vx + pr.vz * pr.vz;
@@ -1039,6 +1051,13 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       }
       // A double goes out to the enemy's side: a second line of fire at them, and somebody else to be shot at.
       if (cmd.kind === "double" && d < cmd.maxRange + DOUBLE_FLANK) return press(cmdSlot, { x: p.x - nz * DOUBLE_FLANK * ai.strafe, z: p.z + nx * DOUBLE_FLANK * ai.strafe });
+      // A fork stands where the bot's side fights: on an ally close by, or in front of the bot toward the enemy, near
+      // enough that the bot stands in its hum and an enemy who comes in is inside its pulse.
+      if (cmd.kind === "fork" && d < 12) {
+        const ally = champions(state).find((t) => t.team === b.team && t !== b && !t.dead && Math.hypot(t.x - b.x, t.z - b.z) < FORK_ALLY_RANGE);
+        const k = Math.min(cmd.maxRange, Math.max(FORK_MIN, Math.min(d - FORK_SHORT, cmd.aura.radius - FORK_HUM_SLACK)));
+        return press(cmdSlot, ally ? { x: ally.x, z: ally.z } : { x: b.x + nx * k, z: b.z + nz * k });
+      }
     }
     // Hook to the companion while it holds the enemy.
     const hookSlot = findSlot(b, (a) => a.kind === "projectile" && a.throughCompanion?.kind === "pullCaster");
@@ -1059,6 +1078,17 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     if (fuseSlot && mineCmd.kind === "chase" && acting && sees && !pet.dead && (pet.mode === "arm" || pet.mode === "chase" || pet.mode === "kicked")) {
       const near = Math.hypot(p.x - pet.x, p.z - pet.z) < mineCmd.radius;
       if (near && clearLine(state, b, pet) && rng.next() < dt * 4 * D.rate) return press(fuseSlot, { x: pet.x, z: pet.z });
+    }
+    // Its own fork with the enemy inside its pulse, and ready to be rung: rung with the shot that does that.
+    const ringSlot = findSlot(b, (a) => a.kind === "projectile" && a.throughCompanion?.kind === "ring");
+    const forkCmd = petDef.command;
+    if (ringSlot && forkCmd.kind === "fork" && acting && sees && !pet.dead && pet.mode === "stand" && pet.ringLock <= 0) {
+      const near = Math.hypot(p.x - pet.x, p.z - pet.z) < forkCmd.pulse.radius;
+      const pd = Math.hypot(pet.x - b.x, pet.z - b.z);
+      // A sleeper is rung awake only into something solid.
+      const kb = forkCmd.pulse.onHit.knockback;
+      const slam = !!kb && wallBehind(state, pet, p, kb.distance);
+      if (near && (slam || !sleeper) && pd > rules.projectile.companionArmDistance + 0.3 && clearLine(state, b, pet) && rng.next() < dt * 6 * D.rate) return press(ringSlot, { x: pet.x, z: pet.z });
     }
     // Its companion lying between the bot and the enemy: knocked on at them with the blow that does that, when it is
     // in reach and the enemy is further along the same line, within the roll.
@@ -1207,6 +1237,15 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           // ...or one that simply stands on top of the bot: its next blow is not far off, and a ranged kit this
           // close has nothing better to buy with the quarter.
           if (a.cloud && !blow && d < a.cloud.radius + p.radius && rng.next() < dt * 3 * D.rate) return press(slot, p, true);
+          break;
+        }
+        case "buff": {
+          // A buff that also runs its side's cooldowns faster (tempo): below the cap, when those in its reach are
+          // waiting on enough buttons for it to matter.
+          if (!a.status.some((st) => STATUSES[st.id].modifies?.cooldownRate === "more") || b.energy >= EX_ENERGY_CAP) break;
+          const side = champions(state).filter((t) => t.team === b.team && !t.dead && (t === b || Math.hypot(t.x - b.x, t.z - b.z) < a.radius));
+          const waiting = side.reduce((n, t) => n + COOLDOWN_SLOTS.filter((s) => t.cooldowns[s] > TEMPO_WORTH).length, 0);
+          if (waiting >= TEMPO_BUTTONS && rng.next() < dt * 1.5 * D.rate) return press(slot, p, true);
           break;
         }
         default:
@@ -1452,7 +1491,10 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       }
       case "buff": {
         // A purge as soon as something holds the bot; any other buff on the way into a fight.
-        const held = !!a.cleanse && STATUS_IDS.some((id) => STATUSES[id].category !== "buff" && STATUSES[id].category !== "stance" && hasStatus(b, id));
+        const afflicted = (t: ChampionUnit) => STATUS_IDS.some((id) => STATUSES[id].category !== "buff" && STATUSES[id].category !== "stance" && hasStatus(t, id));
+        // (One that reaches its allies purges them too: an ally in its reach that is held counts.)
+        const allyHeld = a.radius > 0 && champions(state).some((t) => t.team === b.team && t !== b && !t.dead && Math.hypot(t.x - b.x, t.z - b.z) < a.radius && afflicted(t));
+        const held = !!a.cleanse && (afflicted(b) || allyHeld);
         if (a.spendsMagazine) {
           // Paid for with the drum: to throw off what holds the bot, or to get away from an enemy on top of it, and
           // then with a drum worth spending; never just on the way into a fight.
@@ -1462,7 +1504,37 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (held || (crowded && rng.next() < dt * 3 * D.rate)) return press(slot, p);
           break;
         }
-        if (held || (targetIsEnemy && d < 9 && rng.next() < dt * 0.8 * D.rate)) return press(slot, p);
+        // A purge that costs no drum is kept for what holds its side: it is not spent on the way in.
+        if (held || (!a.cleanse && targetIsEnemy && d < 9 && rng.next() < dt * 0.8 * D.rate)) return press(slot, p);
+        break;
+      }
+      case "encore": {
+        // At an ally waiting on a button, with a clear line to them; with nobody to give to, at the bot's own fork
+        // when the bot itself is waiting on one (the button it is thrown from never comes back).
+        const waits = (t: ChampionUnit, skip?: AbilitySlot) => t.recent.some((s) => s !== skip && t.cooldowns[s] > ENCORE_WORTH);
+        const inReach = (t: Vec2) => Math.hypot(t.x - b.x, t.z - b.z) < a.range - 1 && clearLine(state, b, t);
+        const ally = champions(state).find((t) => t.team === b.team && t !== b && !t.dead && waits(t) && inReach(t));
+        const own = !ally && pet && !pet.dead && petDef?.command.kind === "fork" && waits(b, slot) && inReach(pet) ? pet : null;
+        const to = ally ?? own;
+        if (to && rng.next() < dt * 4 * D.rate) return press(slot, { x: to.x, z: to.z });
+        break;
+      }
+      case "slowDome": {
+        // Over a ranged enemy's line of fire (its shots crawl through it), or over an enemy close enough to stand
+        // in it (what the dome leaves on them).
+        if (!targetIsEnemy || d > a.maxRange + a.radius) break;
+        const shooter = getChampion(p.champion).bot.style === "ranged";
+        const reachTo = Math.min(a.maxRange, shooter ? d / 2 : d);
+        if (rng.next() < dt * (shooter ? 1.5 : 0.6) * D.rate) return press(slot, { x: b.x + nx * reachTo, z: b.z + nz * reachTo });
+        break;
+      }
+      case "rewind": {
+        // When the undo would give its side back enough health in all (BotProfile.rewindWorth).
+        const worth = profile.rewindWorth;
+        if (worth === undefined) break;
+        const side = champions(state).filter((t) => t.team === b.team && !t.dead && (t === b || Math.hypot(t.x - b.x, t.z - b.z) < a.radius));
+        const back = side.reduce((sum, t) => sum + Math.max(0, (t.past[0]?.hp ?? t.hp) - t.hp), 0);
+        if (back >= worth && rng.next() < dt * 6) return press(slot, p);
         break;
       }
       case "mirrors": {

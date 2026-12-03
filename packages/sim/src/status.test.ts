@@ -358,6 +358,42 @@ describe("what a status's strength changes (StatusDef.modifies)", () => {
     for (const id of STATUS_IDS) if (STATUSES[id].modifies) expect(STATUSES[id].amount, id).toBe("fraction");
   });
 
+  it("tempo and lento: every cooldown of the champion runs faster or slower by the status's strength, and the two multiply", () => {
+    const s = scene();
+    const wait = (): number => {
+      for (const slot of ["primary", "secondary", "companion"] as const) s.a.cooldowns[slot] = 10;
+      s.run(1);
+      // All of them at the same pace: the basic attack and the command too.
+      expect(s.a.cooldowns.primary).toBeCloseTo(s.a.cooldowns.secondary, 9);
+      expect(s.a.cooldowns.companion).toBeCloseTo(s.a.cooldowns.secondary, 9);
+      return 10 - s.a.cooldowns.secondary;
+    };
+    expect(wait()).toBeCloseTo(1, 5);
+    expect(applyStatus(s.ctx(), s.a, { id: "tempo", duration: 5, amount: 0.3 })).toBe(true);
+    expect(statFactor(s.a, "cooldownRate")).toBeCloseTo(1.3);
+    expect(wait()).toBeCloseTo(1.3, 5);
+    expect(applyStatus(s.ctx(), s.a, { id: "lento", duration: 5, amount: 0.5 }, { source: s.b })).toBe(true);
+    expect(statFactor(s.a, "cooldownRate")).toBeCloseTo(1.3 * 0.5);
+    expect(wait()).toBeCloseTo(0.65, 5);
+    // A cleanse takes the debuff off and leaves the buff.
+    cleanse(s.ctx(), s.a);
+    expect(hasStatus(s.a, "lento")).toBe(false);
+    expect(hasStatus(s.a, "tempo")).toBe(true);
+    // Both are seen: a tag of their own and motes on the model, since a status of a higher rank can take the tag.
+    for (const id of ["tempo", "lento"] as const) {
+      expect(STATUSES[id].label).toBe(id);
+      expect(STATUSES[id].rank).toBeGreaterThan(0);
+      expect(STATUSES[id].mote).toBeDefined();
+      // A companion has no cooldowns to change.
+      expect(STATUSES[id].companions).toBeFalsy();
+    }
+    // The debuff is kept off by an invulnerable unit, as any debuff; an unstoppable one takes it (it is not control).
+    setStatus(s.b, "unstoppable", { time: 5 });
+    expect(canReceive(s.b, "lento")).toBe(true);
+    setStatus(s.b, "invulnerable", { time: 5 });
+    expect(canReceive(s.b, "lento")).toBe(false);
+  });
+
   it("weaken: its direct hits take less off; a burn it already left burns as it did", () => {
     const s = scene();
     const bolt = pyra.abilities.primary!;

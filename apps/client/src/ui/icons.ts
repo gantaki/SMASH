@@ -158,6 +158,21 @@ export const ABILITY_ICONS: Record<string, string> = {
   crane: '<path d="M3 15l6-3 3-8 3 8 6 3-9 3z"/><path d="M12 4v14"/><path d="M21 15l2-4M3 15 1 12"/>',
   // A sheet folded over along a dashed crease, and the arrow of the fold.
   foldOver: '<path d="M4 20V6h8"/><path d="M12 6v14" stroke-dasharray="2.4 2"/><path d="M12 6l8 4v10h-8"/><path d="M17 3c-3-1-6 0-8 2M9 5l1-3M9 5l3 1"/>',
+  // Trill (line icons until she is drawn)
+  // An eighth note.
+  note: '<circle cx="8" cy="17" r="3"/><path d="M11 17V5l8-2v4l-8 2"/>',
+  // Once more: an arrow coming round, and a tick inside it.
+  encore: '<path d="M20 12a8 8 0 1 1-2.5-5.8"/><path d="M18 2v5h-5"/><path d="M8.5 12l2.5 3 4.5-5.5"/>',
+  // A hop on two small wings.
+  flutter: '<path d="M3 20c2-7 16-7 18 0"/><path d="M12 10C10 6 6 5 4 7c1 3 4 4 8 3zM12 10c2-4 6-5 8-3-1 3-4 4-8 3z"/>',
+  // Faster: two chevrons running into a bar line.
+  allegro: '<path d="M4 6l6 6-6 6M11 6l6 6-6 6"/><path d="M20 5v14"/>',
+  // The hold sign: an arc over a dot, on the line.
+  fermata: '<path d="M4 15a8 8 0 0 1 16 0"/><circle cx="12" cy="14" r="1.6"/><path d="M3 20h18"/>',
+  // A tuning fork on its stem.
+  tuningFork: '<path d="M9 3v8a3 3 0 0 0 6 0V3"/><path d="M12 14v7"/><path d="M9 21h6"/>',
+  // Back to the start: an arrow turning back round a clock's hands.
+  daCapo: '<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M6 2v5h5"/><path d="M12 8v4l-3 2"/>',
 };
 
 export const CHAMPION_EMBLEMS: Record<string, string> = {
@@ -190,6 +205,9 @@ export const CHAMPION_EMBLEMS: Record<string, string> = {
   // A paper crane over the crease it was folded on (a first draft).
   fold:
     '<path d="M6 30l12-6 6-16 6 16 12 6-18 6z"/><path d="M24 8v28"/><path d="M42 30l4-8M6 30 2 24"/><path d="M8 42h32" stroke-dasharray="5 4"/>',
+  // Two beamed notes with a cricket's antennae.
+  trill:
+    '<circle cx="16" cy="35" r="5"/><circle cx="33" cy="31" r="5"/><path d="M21 35V15l17-4v20"/><path d="M21 21l17-4"/><path d="M21 15C18 8 12 6 7 8M38 11c1-4 4-6 8-5"/>',
 };
 
 /** Key shown for each ability slot. The bindings themselves are `KEY_SLOTS` in game/Game.ts: change both together. */

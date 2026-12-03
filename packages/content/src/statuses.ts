@@ -52,7 +52,10 @@ export type StatusId =
   // ...and one that comes with a line (ProjectileAbility.tether)
   | "perch"
   // control added with Fold (a first draft)
-  | "frog";
+  | "frog"
+  // cooldowns: a buff that runs them faster, a debuff that runs them slower
+  | "tempo"
+  | "lento";
 
 /**
  * - control: crowd control. Ignored by an unstoppable unit (status `unstoppable`, a brace, an unstoppable channel).
@@ -81,8 +84,10 @@ export type StatusStacking = "longest" | "strongest" | "most" | "replace";
  * - damageTaken: what every hit takes off it (guard).
  * - damageDealt: what its own direct hits take off others (weaken). What already burns, burns as it did.
  * - displacement: how far a shove, a tug or a drag carries it (adrift), under rules.displacement.cap.
+ * - cooldownRate: how fast its cooldowns run down, every one of them (tempo, lento): "more" by 30% takes 1.3 s off a
+ *   cooldown every second, "less" by 50% half a second.
  */
-export type StatusStat = "moveSpeed" | "damageTaken" | "damageDealt" | "displacement";
+export type StatusStat = "moveSpeed" | "damageTaken" | "damageDealt" | "displacement" | "cooldownRate";
 
 /**
  * How much a status matters to whoever is looking at the unit. There is one slot for a status over a health bar
@@ -287,6 +292,11 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    * taken `amount` damage since it was put on, or when its time is up. Champions only.
    */
   frog: { category: "control", stacking: "replace", amount: "damage", blocks: { abilities: true, basic: true }, interrupts: true, breaksAfterDamage: true, mote: "body", label: "frog", color: "#3fae5a", rank: 3 },
+
+  /** Every cooldown of the champion runs `amount` (a fraction) faster. Champions only: a companion has no cooldowns. */
+  tempo: { category: "buff", stacking: "strongest", amount: "fraction", modifies: { cooldownRate: "more" }, blocks: {}, mote: "head", label: "tempo", color: "#b06bff", rank: 1 },
+  /** Every cooldown of the champion runs `amount` (a fraction) slower. It holds nobody; a cleanse takes it off. */
+  lento: { category: "debuff", stacking: "strongest", amount: "fraction", modifies: { cooldownRate: "less" }, blocks: {}, mote: "body", label: "lento", color: "#5c7a99", rank: 2 },
 };
 
 /** Fixed order the sim walks statuses in, so ticking is deterministic whatever order they were put on in. */

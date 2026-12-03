@@ -15,6 +15,8 @@ const EXEMPT: Record<string, string> = {
   "quill.hoglet": "shoves when launched",
   // It throws only those it swallowed, and what a mouth holds is champions: the orb is left out, a crate goes in by the Tongue.
   "gulp.bigGulp": "throws whoever it swallowed",
+  // The command only stands it up; it shoves when a Note rings it (tested on its own below).
+  "trill.fork": "shoves when rung",
 };
 
 /** Whether `a` (not its EX version) can shove: a knockback anywhere in its data, or a charge that carries. A command shoves when its companion's does. */
@@ -121,6 +123,21 @@ describe("the Hoglet launched by Tumble", () => {
   };
   it("shoves the orb", () => expect(moves("quill", null, false, "orb", launched)).toBe(true));
   it("shoves a crate", () => expect(moves("quill", null, false, "crate", launched)).toBe(true));
+});
+
+describe("the Fork rung by a Note", () => {
+  // Standing between Trill and the target, the target inside its pulse; she stands further back than the other
+  // casters, so that her note is past the stretch in which it ignores her own companion when it reaches the Fork.
+  const standing = (state: MatchState) => {
+    const trill = championOfTeam(state, 0);
+    const fork = companionOf(state, trill)!;
+    trill.z = CASTER.z + 3;
+    Object.assign(fork, { dead: false, respawn: 0, mode: "stand", modeTime: 5, ringLock: 0, x: TARGET.x, z: TARGET.z + 2.5, tx: TARGET.x, tz: TARGET.z + 2.5 });
+  };
+  it("shoves the orb", () => expect(moves("trill", "primary", false, "orb", standing)).toBe(true));
+  it("shoves a crate", () => expect(moves("trill", "primary", false, "crate", standing)).toBe(true));
+  // Without the Fork the same note moves neither: the shove is the pulse's.
+  it("a note alone shoves nothing", () => expect(moves("trill", "primary", false, "orb")).toBe(false));
 });
 
 describe("a charge that shoves the orb on its way", () => {

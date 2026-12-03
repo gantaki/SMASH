@@ -814,6 +814,68 @@ function buildFold(body: THREE.Object3D, mats: Mats): Rig {
   return { arm, focus: new THREE.Vector3(0, -0.04, 0.52), swingAxis: "x" };
 }
 
+function buildTrill(body: THREE.Object3D, mats: Mats): Rig {
+  const { M, add } = builder(body, mats);
+  // A placeholder until she is drawn: a cricket upright with a fiddle. From above the silhouette is the two long
+  // antennae swept back, the wing cases down her back, the big bent hind legs out to the sides, and the fiddle held
+  // under her chin with the bow across it (the bow arm is the one that swings).
+  const shell = M(0x4a2f8a);
+  const violet = M(0x9b5cff);
+  const pale = M(0xd9c4ff);
+  const dark = M(0x241640);
+  const wood = M(0xb9742f);
+  const rosin = M(0xf3e2a8);
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  // Two thin walking legs, each a hip group so they can stride.
+  const legs: THREE.Object3D[] = [];
+  for (const sx of [-1, 1]) {
+    const leg = new THREE.Group();
+    leg.position.set(sx * 0.14, 0.62, 0.02);
+    body.add(leg);
+    limb(leg, dark, V(0, 0, 0), V(0, -0.58, 0.04), 0.055, 0.04);
+    add(G.sphere, dark, 0, -0.6, 0.09, [0.07, 0.04, 0.12], leg);
+    legs.push(leg);
+    // The jumping legs: a thick thigh up and back to a high knee, a thin shank down to the floor.
+    limb(body, shell, V(sx * 0.22, 0.72, -0.08), V(sx * 0.52, 1.18, -0.3), 0.11, 0.06);
+    limb(body, dark, V(sx * 0.52, 1.18, -0.3), V(sx * 0.58, 0.06, -0.16), 0.045, 0.03);
+  }
+  // Abdomen, thorax with a collar, and the wing cases folded down the back.
+  add(G.sphere, shell, 0, 0.86, -0.06, [0.3, 0.38, 0.32]);
+  add(G.sphere, violet, 0, 1.3, 0, [0.3, 0.24, 0.26]);
+  add(new THREE.TorusGeometry(0.2, 0.05, 6, 14), pale, 0, 1.5, 0.01).rotation.x = Math.PI / 2;
+  for (const sx of [-1, 1]) {
+    const wing = add(G.sphere, pale, sx * 0.13, 1.02, -0.31, [0.17, 0.5, 0.05]);
+    wing.rotation.x = 0.22;
+    wing.rotation.z = sx * 0.12;
+  }
+  // A round head, two big eyes, and the antennae sweeping up and back.
+  add(G.sphere, shell, 0, 1.7, 0.05, [0.2, 0.19, 0.2]);
+  for (const sx of [-1, 1]) {
+    add(G.sphere, basic(0xd9c4ff), sx * 0.11, 1.74, 0.17, [0.07, 0.07, 0.05]);
+    limb(body, dark, V(sx * 0.07, 1.84, 0.1), V(sx * 0.3, 2.3, -0.1), 0.016, 0.012);
+    limb(body, dark, V(sx * 0.3, 2.3, -0.1), V(sx * 0.5, 2.42, -0.62), 0.012, 0.006);
+  }
+  // The fiddle under her chin, on the left shoulder, its neck out along the left arm.
+  const fiddle = new THREE.Group();
+  fiddle.position.set(-0.2, 1.46, 0.26);
+  fiddle.rotation.set(-0.2, 0.5, 0.25);
+  body.add(fiddle);
+  add(G.sphere, wood, 0, 0, 0, [0.15, 0.05, 0.22], fiddle);
+  add(G.box, dark, 0, 0.02, 0.32, [0.045, 0.035, 0.3], fiddle);
+  limb(body, shell, V(-0.3, 1.36, 0.02), V(-0.42, 1.34, 0.5), 0.05, 0.04);
+  // The bow arm (the swing arm): the bow lies across the fiddle, a bead of rosin light at its tip.
+  const arm = new THREE.Group();
+  arm.position.set(0.32, 1.38, 0.04);
+  body.add(arm);
+  limb(arm, shell, V(0, 0, 0), V(-0.08, 0.04, 0.34), 0.05, 0.04);
+  limb(arm, rosin, V(-0.62, 0.16, 0.18), V(0.12, 0.02, 0.44), 0.014, 0.014);
+  const gem = new THREE.Mesh(G.sphere, basic(0xf3e2a8));
+  gem.scale.setScalar(0.05);
+  gem.position.set(-0.62, 0.16, 0.18);
+  arm.add(gem);
+  return { arm, gem, legs, focus: new THREE.Vector3(-0.62, 0.16, 0.18), swingAxis: "x" };
+}
+
 function buildDummy(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
   const wood = M(0x7a5232);
@@ -946,7 +1008,7 @@ function buildStuck(body: THREE.Object3D): THREE.Mesh[] {
   return quills;
 }
 
-const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch, fold: buildFold };
+const RIGS: Record<string, (body: THREE.Object3D, mats: Mats) => Rig> = { pyra: buildPyra, grakk: buildGrakk, cairn: buildCairn, lune: buildLune, gochu: buildGochu, quill: buildQuill, tally: buildTally, hush: buildHush, feint: buildFeint, trill: buildTrill, dummy: buildDummy, gulp: buildGulp, wick: buildWick, latch: buildLatch, fold: buildFold };
 
 /**
  * How a veiled champion is drawn for this viewer: `ghost` for its own side (see-through), `shimmer` for an enemy
@@ -1798,6 +1860,20 @@ export class CompanionView {
       this.halo.scale.setScalar(TADPOLE_BUBBLE);
       body.add(this.halo);
       body.position.y = TADPOLE_HEIGHT;
+    } else if (kind === "tuningFork") {
+      // A placeholder: a tuning fork standing on a round foot, two steel prongs on a stem, and a bead of light between
+      // them that swells when it can be rung again. Its reach is drawn on the ground while it stands (Fx.ts).
+      const { M, add } = builder(body, this.mats);
+      const steel = M(0xcfd3dc);
+      const foot = M(0x4a2f8a);
+      add(new THREE.CylinderGeometry(0.22, 0.28, 0.08, 12), foot, 0, 0.04, 0);
+      add(new THREE.CylinderGeometry(0.04, 0.04, 0.72, 8), steel, 0, 0.44, 0);
+      add(G.box, steel, 0, 0.84, 0, [0.34, 0.08, 0.08]);
+      for (const sx of [-1, 1]) add(new THREE.CylinderGeometry(0.036, 0.036, 0.9, 8), steel, sx * 0.14, 1.3, 0);
+      this.halo = new THREE.Mesh(G.sphere, basic(0xd9c4ff, 0.9));
+      this.halo.scale.setScalar(0.07);
+      this.halo.position.y = 1.3;
+      body.add(this.halo);
     } else if (kind === "boulder") {
       // A rock that walks: plates on a round back, curled up when it rolls.
       const { M, add } = builder(body, this.mats);
@@ -2141,6 +2217,26 @@ export class CompanionView {
         const rate = awake ? 5 + 13 * (1 - Math.max(0, Math.min(1, c.modeTime / this.fuse))) : 0;
         this.halo.visible = awake || thrown;
         this.halo.scale.setScalar(awake ? 0.075 + 0.035 * (0.5 + 0.5 * Math.sin(time * rate)) : 0.06);
+      }
+      if (this.flashT > 0 || this.flashOn) {
+        const f = (this.flashT / FLASH_TIME) * 0.9;
+        for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);
+        this.flashOn = this.flashT > 0;
+      }
+      return;
+    }
+    if (this.kind === "tuningFork") {
+      // Thrown: end over end through the air, by how far it still has to go. Standing: still, the bead between its
+      // prongs big while it can be rung, small and growing back after a pulse (a smooth swell, nothing blinks).
+      const thrown = c.mode === "go";
+      this.spin = thrown ? this.spin + dt * 12 : 0;
+      this.body.rotation.x = this.spin;
+      const left = Math.hypot(c.tx - c.x, c.tz - c.z);
+      this.body.position.y = thrown ? Math.min(1.6, 0.25 + left * 0.3) : 0;
+      if (this.halo) {
+        const ready = c.ringLock <= 0 ? 1 : 0.3;
+        const want = (0.06 + 0.07 * ready) * (1 + Math.sin(time * 5 + this.seed) * 0.08);
+        this.halo.scale.setScalar(this.halo.scale.x + (want - this.halo.scale.x) * Math.min(1, dt * 6));
       }
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;

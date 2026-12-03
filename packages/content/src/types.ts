@@ -25,6 +25,13 @@ export const SLOT_ROLES: Record<AbilitySlot, string> = {
   ultimate: "ultimate",
 };
 
+/**
+ * The buttons that run on a cooldown and nothing else: what a kit can hurry or give back to an ally (a shot's
+ * `allyCooldown`, EncoreAbility). Never the basic attack (it is a rhythm, not a button), the command or the ultimate
+ * (both are paid for with energy).
+ */
+export const COOLDOWN_SLOTS: readonly AbilitySlot[] = ["secondary", "mobility", "q", "e"];
+
 /** What happens to a target that gets hit. All fields are optional except damage. */
 export interface OnHit {
   damage: number;
@@ -250,7 +257,12 @@ export type CompanionInteraction =
    * A companion that has drawn its circle (the `circle` command) stamps the shot on every enemy champion standing
    * inside it: each takes the shot's onHit, as if hit by it. The shot ends there.
    */
-  | { kind: "stamp" };
+  | { kind: "stamp" }
+  /**
+   * A fork standing (the `fork` command) is rung by the shot: its pulse goes off around it (the command's `pulse`), at
+   * most once per the pulse's `cooldown`, and the shot flies on.
+   */
+  | { kind: "ring" };
 
 /**
  * A drum: the ability fires `rounds` times, then its champion reloads for `reload` seconds (status `reload`: no basic
@@ -323,6 +335,11 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
   tongue?: { allyRadius: number };
   /** The shot is a line that reels its caster in to what it sticks to (TetherSpec). */
   tether?: TetherSpec;
+  /**
+   * The shot passes through an allied champion (never its own caster), as with `throughAlly`, and that ally's running
+   * cooldowns (COOLDOWN_SLOTS) jump this many seconds forward, once a shot. It flies on.
+   */
+  allyCooldown?: number;
 }
 
 /** Ground hazard zone (boiling ramen broth, spilled chili sauce) that ticks periodically on enemies inside. */
@@ -388,7 +405,11 @@ export interface LeapAbility extends AbilityCommon {
   maxRange: number;
   /** Air time in seconds. The caster cannot be hit by ground effects' collision while airborne, but can be damaged. */
   duration: number;
-  landing: { radius: number; onHit: OnHit; cratePush?: number };
+  /**
+   * `allies`: coming down with an allied champion inside the landing's radius, the caster and every such ally get
+   * these statuses. Alone, nobody does.
+   */
+  landing: { radius: number; onHit: OnHit; cratePush?: number; allies?: readonly StatusSpec[] };
   /** Statuses the caster puts on itself whenever it comes down from this leap (either leap of one with a `recast`). */
   landed?: readonly StatusSpec[];
   /**
@@ -893,6 +914,51 @@ export interface RicochetAbility extends AbilityCommon {
   landed?: readonly StatusSpec[];
 }
 
+/**
+ * A shot only allies catch. It flies like a projectile (anything solid stops it) and ignores enemies. The first
+ * allied champion it reaches gets a button back: of that ally's buttons in COOLDOWN_SLOTS that are on cooldown, the
+ * one it used last is ready again. Its caster's own fork on the field (the `fork` command) catches it too, and then
+ * the button given back is the caster's own (never this one). Whoever catches it, the shot ends there. Caught by
+ * someone with nothing to give back, this ability's cooldown is `emptyCooldown` instead of its own.
+ */
+export interface EncoreAbility extends AbilityCommon {
+  kind: "encore";
+  speed: number;
+  range: number;
+  radius: number;
+  emptyCooldown: number;
+  visual: ProjectileVisual;
+}
+
+/**
+ * A dome at the aim point (up to `maxRange` away) for `duration`. It blocks nothing and hurts nobody. Enemy
+ * projectiles inside it fly at `shotSpeed` of their speed (0.35: at 35%), and every `tickInterval` it puts `status`
+ * on the enemy champions inside (not a hit: nothing to counter, and it gives nobody away).
+ */
+export interface SlowDomeAbility extends AbilityCommon {
+  kind: "slowDome";
+  maxRange: number;
+  radius: number;
+  duration: number;
+  shotSpeed: number;
+  tickInterval: number;
+  status: readonly StatusSpec[];
+}
+
+/**
+ * An undo. The caster and every living allied champion within `radius` go back to where they stood `seconds` ago
+ * (the nearest free place, if that spot is taken now) and to the health they had then, if it was more than they have
+ * now, with their heal cap (rules.healCap) as it was; control and debuffs fall off them. The dead stay dead; energy
+ * and cooldowns are not given back. The sim keeps, for every champion of a team that has such an ability, a short
+ * history sampled every `sampleInterval` seconds (ChampionUnit.past).
+ */
+export interface RewindAbility extends AbilityCommon {
+  kind: "rewind";
+  radius: number;
+  seconds: number;
+  sampleInterval: number;
+}
+
 export type Ability =
   | ProjectileAbility
   | GroundAoeAbility
@@ -927,7 +993,10 @@ export type Ability =
   | MeltAbility
   | EffigyAbility
   | RicochetAbility
-  | FoldOverAbility;
+  | FoldOverAbility
+  | EncoreAbility
+  | SlowDomeAbility
+  | RewindAbility;
 
 export type AbilityKind = Ability["kind"];
 
@@ -1073,7 +1142,22 @@ export type CompanionCommand =
    * something solid (the nearest free place). Killed or gone, both gates close. Commanded again while out, it flies
    * to the new point and its own gate opens there; its owner's gate stays where it is.
    */
-  | { kind: "gate"; maxRange: number; duration: number; radius: number };
+  | { kind: "gate"; maxRange: number; duration: number; radius: number }
+  /**
+   * A tuning fork. Thrown to the point (it flies there over anything, at the companion's commandSpeed) and stands
+   * there for `duration`. `aura`: every `interval` seconds it puts `status` on allied champions within `radius` (its
+   * owner included); each status lasts a little longer than the interval, so stepping out ends it soon after.
+   * `pulse`: rung by its owner's shot (CompanionInteraction `ring`), everyone of the other team within `radius` of it
+   * takes `onHit`, thrown away from it, at most once per `cooldown` seconds. Its reach is drawn on the ground while
+   * it stands: that, and the wind-up of the shot that rings it, are the pulse's warning.
+   */
+  | {
+      kind: "fork";
+      maxRange: number;
+      duration: number;
+      aura: { radius: number; interval: number; status: readonly StatusSpec[] };
+      pulse: { radius: number; onHit: OnHit; cooldown: number; cratePush?: number };
+    };
 
 export interface CompanionDef {
   id: string;
@@ -1136,6 +1220,8 @@ export interface BotProfile {
   style: "ranged" | "melee";
   /** Distance to the enemy the bot tries to keep: approaches above max, retreats below min. */
   keepRange: { min: number; max: number };
+  /** A bot presses its rewind (RewindAbility) when it would give its side back at least this much health in all. */
+  rewindWorth?: number;
 }
 
 export interface Champion {
