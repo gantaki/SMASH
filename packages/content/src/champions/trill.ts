@@ -90,7 +90,7 @@ export const trill: Champion = {
         name: "Allegro",
         description: "He and allies in {a wide circle} around him throw off control and debuffs and get [haste] {30%} and a [shield] of {20} for {2 s}.",
         icon: "allegro",
-        cooldown: 11,
+        cooldown: 9.5,
         radius: 5,
         // The shield: a support's team defence, as Battlerite's (December 2026).
         status: [{ id: "haste", amount: 0.3, duration: 2 }, { id: "shield", amount: 20, duration: 2 }],

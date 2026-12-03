@@ -123,7 +123,10 @@ export function heal(ctx: Ctx, u: Unit, amount: number, source: Unit | null): nu
   const healed = Math.min(amount, (u.kind === "champion" ? u.healCap : u.maxHp) - u.hp);
   if (healed <= 0) return 0;
   u.hp += healed;
-  ctx.events.push({ t: "heal", unit: u.id, source: creditOf(ctx.state, source ?? undefined)?.id ?? -1, amount: healed, x: u.x, z: u.z });
+  const healer = creditOf(ctx.state, source ?? undefined);
+  // Health given back pays the healer's bar as damage does (rules.energy.perHeal).
+  if (healer && u.kind === "champion" && healer.team === u.team) addEnergy(healer, healed * rules.energy.perHeal);
+  ctx.events.push({ t: "heal", unit: u.id, source: healer?.id ?? -1, amount: healed, x: u.x, z: u.z });
   return healed;
 }
 

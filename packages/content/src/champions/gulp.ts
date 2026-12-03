@@ -67,7 +67,7 @@ export const gulp: Champion = {
       cooldown: 0.35,
       castTime: 0.3,
       castMoveMultiplier: 0.5,
-      speed: 26,
+      speed: 30,
       range: 10,
       radius: 0.3,
       onHit: { damage: 10, status: [{ id: "slow", amount: 0.25, duration: 0.6, fading: true }] },

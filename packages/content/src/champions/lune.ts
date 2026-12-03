@@ -119,7 +119,7 @@ export const lune: Champion = {
       cooldown: 9,
       castTime: 0.4,
       castMoveMultiplier: 0.35,
-      speed: 32,
+      speed: 34,
       range: 10,
       radius: 0.35,
       onHit: { damage: 10, status: [{ id: "adrift", duration: 1, amount: 0.5 }] },

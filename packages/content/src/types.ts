@@ -1588,6 +1588,12 @@ export interface MatchRules {
     perDamage: number;
     perCompanionDamage: number;
     /**
+     * Energy for health given back to a champion (not to a companion): to the champion the heal is credited to (its
+     * own regen, its lantern's light, a blow that heals it, an ally it heals), per point of health that came back. So
+     * a support that heals builds its bar as one that hits does (Battlerite paid energy for healing too).
+     */
+    perHeal: number;
+    /**
      * The only energy that comes with time: `perSecond` to the team that alone has champions on the layout's dais
      * (LayoutConfig.orbDais), shared equally between those of them standing on it. With champions of both teams on
      * it, nobody gets any. Everywhere else energy comes from hits and pickups only.

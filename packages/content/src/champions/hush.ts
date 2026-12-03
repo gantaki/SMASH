@@ -41,7 +41,7 @@ export const hush: Champion = {
         cooldown: 0.25,
         castTime: 0.3,
         castMoveMultiplier: 0.5,
-        speed: 28,
+        speed: 30,
         range: 11,
         radius: 0.3,
         // Every dust that lands gives her a little back (Battlerite's Pestilus: 3 a moth).
@@ -131,7 +131,7 @@ export const hush: Champion = {
       cooldown: 10,
       castTime: 0.35,
       castMoveMultiplier: 0.4,
-      speed: 30,
+      speed: 34,
       range: 9,
       radius: 0.35,
       // A threat sent away rather than brought in: a support on 180 health peels with it (ADR 0021). 12 damage, as
@@ -150,7 +150,7 @@ export const hush: Champion = {
       name: "Lantern Moth",
       description: "Companion. Hangs at a point for {6 s}: you and your ally in its light get [regen] {3} a second, {1} more for each *Mothdust* through it, up to {7}.",
       icon: "lanternMoth",
-      cooldown: 14,
+      cooldown: 12,
       energyCost: 25,
       color: FOXFIRE,
       sfx: { fire: "companion_command" },

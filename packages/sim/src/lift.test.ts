@@ -2,9 +2,9 @@
 // (OnHit.healsCaster), shields on the defence of kits whose defence is no full block, a regen on Haul's Blubber and a
 // slow after his Harpoon's drag. Numbers come from the content; these hold what the sim does with them.
 import { describe, expect, it } from "vitest";
-import { gulp, haul, hush, lune, rules, trill, type AbilitySlot, type ChampionId } from "@smash/content";
+import { gulp, haul, hush, lune, playableChampions, rules, trill, type AbilitySlot, type ChampionId } from "@smash/content";
 import { TICK_DT, createMatch, emptyInput, hasStatus, statusOf, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
-import { hurt } from "./combat.ts";
+import { heal, hurt } from "./combat.ts";
 import { createRng } from "./rng.ts";
 import type { Ctx } from "./context.ts";
 
@@ -113,6 +113,34 @@ describe("a blow that heals whoever dealt it", () => {
   });
 });
 
+describe("energy for healing", () => {
+  it("health given back pays the healer's bar as damage does, and only what came back", () => {
+    const s = scene(["hush", "grakk"]);
+    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+    place(a, -6, 4.5);
+    place(b, 6, -8);
+    hurt(ctxOf(s.state), a, 30, b);
+    a.energy = 0;
+    const ctx = ctxOf(s.state);
+    const healed = heal(ctx, a, 10, a);
+    expect(healed).toBe(10);
+    expect(a.energy).toBeCloseTo(10 * rules.energy.perHeal, 5);
+    // Full up to the heal cap: what does not come back pays nothing.
+    a.hp = a.healCap;
+    expect(heal(ctx, a, 10, a)).toBe(0);
+    expect(a.energy).toBeCloseTo(10 * rules.energy.perHeal, 5);
+  });
+
+  it("an enemy's heal pays nobody on the other side", () => {
+    const s = scene(["hush", "grakk"]);
+    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+    hurt(ctxOf(s.state), b, 30, a);
+    a.energy = 0;
+    heal(ctxOf(s.state), b, 10, a);
+    expect(a.energy).toBe(0);
+  });
+});
+
 describe("shields on the defence", () => {
   it("Trill's Allegro shields him and the allies around him", () => {
     const s = scene(["trill", "grakk", "pyra", "cairn"]);
@@ -169,4 +197,19 @@ describe("Haul", () => {
     expect(Math.hypot(b.x - a.x, b.z - a.z)).toBeLessThan(haul.abilities.primary!.kind === "cone" ? haul.abilities.primary!.range + b.radius : 0);
     expect(hasStatus(b, "slow")).toBe(true);
   });
+});
+
+describe("shots at Battlerite's pace (docs/BATTLERITE_FEEL.md §4)", () => {
+  // Its M1 flies at 30–37 m/s in our units, its M2 and E faster still: a slower shot is a miss against anyone who
+  // walks, which the weakest kits paid for most (December 2026).
+  const floor: Partial<Record<AbilitySlot, number>> = { primary: 30, secondary: 32, e: 34 };
+  for (const [slot, min] of Object.entries(floor) as [AbilitySlot, number][]) {
+    it(`no ${slot} shot flies slower than ${min} m/s`, () => {
+      const slow = playableChampions.flatMap((c) => {
+        const a = c.abilities[slot];
+        return a?.kind === "projectile" && a.speed < min ? [`${a.id} ${a.speed}`] : [];
+      });
+      expect(slow).toEqual([]);
+    });
+  }
 });

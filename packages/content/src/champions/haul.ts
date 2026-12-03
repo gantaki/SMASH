@@ -112,7 +112,7 @@ export const haul: Champion = {
       cooldown: 9,
       castTime: 0.35,
       castMoveMultiplier: 0.4,
-      speed: 30,
+      speed: 34,
       range: 7,
       radius: 0.35,
       onHit: { damage: 10, status: [{ id: "ground", duration: 2.5 }, { id: "slow", duration: 1.5, amount: 0.4, fading: true }] },

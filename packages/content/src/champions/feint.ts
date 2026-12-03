@@ -113,7 +113,7 @@ export const feint: Champion = {
       cooldown: 10,
       castTime: 0.35,
       castMoveMultiplier: 0.4,
-      speed: 30,
+      speed: 34,
       range: 9,
       radius: 0.35,
       // Short hard control from a quick shot (the control budget's rule 1), at the top of it, as Eyespots' fear.

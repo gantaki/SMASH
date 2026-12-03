@@ -82,7 +82,7 @@ export const rules: MatchRules = {
     turnRate: 16,
     castTurnRate: 30,
   },
-  energy: { max: 100, start: 25, commandCost: 25, exCost: 25, perDamage: 0.55, perCompanionDamage: 0.3, center: { perSecond: 3 } },
+  energy: { max: 100, start: 25, commandCost: 25, exCost: 25, perDamage: 0.55, perCompanionDamage: 0.3, perHeal: 0.55, center: { perSecond: 3 } },
   healCap: { margin: 40 },
   shards: { radius: 0.55, firstAt: 10, respawn: 20, health: 10, energy: 10 },
   slam: { stun: 0.6, damage: 10 },

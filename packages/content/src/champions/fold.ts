@@ -55,7 +55,7 @@ export const fold: Champion = {
       cooldown: 7,
       castTime: 0.55,
       castMoveMultiplier: 0.3,
-      speed: 32,
+      speed: 36,
       range: 12,
       radius: 0.6,
       onHit: { damage: 12, knockback: { distance: 3.5, duration: 0.25 } },
