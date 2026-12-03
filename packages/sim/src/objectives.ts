@@ -17,13 +17,14 @@ export interface CenterHold {
 
 /**
  * The dais is held by a team while its champions are the only ones on it. Living champions count, by where their
- * centre is; companions do not, and neither does the training dummy (the range would never charge).
+ * centre is; companions do not, and neither does the training dummy (the range would never charge). A champion inside
+ * another unit (swallowed: UnitBase.inside) stands on nothing and holds nothing.
  * The training range's lab has no dais: there the whole floor charges, so that what costs energy can be tried.
  */
 export function centerHold(state: MatchState): CenterHold {
   const radius = daisRadius(state);
   const everywhere = radius <= 0 && state.config.mode === "training";
-  const on = radius > 0 || everywhere ? champions(state).filter((u) => !u.dead && u.controller !== "dummy" && (everywhere || Math.hypot(u.x, u.z) <= radius)) : [];
+  const on = radius > 0 || everywhere ? champions(state).filter((u) => !u.dead && u.inside < 0 && u.controller !== "dummy" && (everywhere || Math.hypot(u.x, u.z) <= radius)) : [];
   const teams = new Set(on.map((u) => u.team));
   if (teams.size !== 1) return { team: -1, contested: teams.size > 1, holders: [] };
   return { team: on[0]!.team, contested: false, holders: on };

@@ -92,6 +92,8 @@ interface CastView {
    */
   spots?: { spot: THREE.Object3D; fill: THREE.Object3D }[];
   mine?: THREE.Object3D;
+  /** A tongue: the circle at its tip, where an ally is swallowed. */
+  tip?: THREE.Object3D;
 }
 
 /** A strip on the ground from a point along a direction: the path of a charge, a roll, a pounce. */
@@ -136,6 +138,13 @@ const QUILL_BAND = 0x2a211a;
 /** How far out the guarded arc of a bristle stance is drawn (presentation: the stance has no reach of its own). */
 const BRISTLE_ARC = 2.4;
 
+/**
+ * Spit Out's wind-up: how wide its strip is, and how long for a thing that has no reach of its own (a crate, a caught
+ * shot). A tongue's strip is at least this long, with the cursor on its champion.
+ */
+const SPIT_WIDTH = 0.8;
+const SPIT_REACH = 6;
+const TONGUE_MIN_MARK = 1;
 const chainMat = keep(new THREE.LineBasicMaterial({ color: 0xd9b25a }));
 
 export class Fx {
@@ -487,6 +496,19 @@ export class Fx {
       fill.position.y = 0.005;
       group.add(base, fill);
       progress = fill;
+    } else if (a.kind === "projectile" && a.tongue) {
+      // A tongue ends at the cursor: a strip as wide as its hitbox, stretched to the aim point every frame, and at its
+      // tip the circle an ally has to stand in to be swallowed.
+      const strip = this.makeStrip(u.team, a.color, Math.max(a.radius * 2, 0.5));
+      const tip = new THREE.Mesh(G.ring, basic(team, 0.8));
+      tip.scale.setScalar(a.tongue.allyRadius);
+      tip.position.y = 0.01;
+      strip.group.add(tip);
+      return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch, tip };
+    } else if (a.kind === "spit") {
+      // What is spat out goes along the aim: a strip, as long as the thing held goes (set every frame).
+      const strip = this.makeStrip(u.team, a.color, SPIT_WIDTH);
+      return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch };
     } else if (a.kind === "projectile") {
       const range = a.range;
       const w = Math.max(a.radius * 2, 0.5);
@@ -506,7 +528,8 @@ export class Fx {
       }
       group.add(base, fill, tip);
       progress = fill;
-    } else if (a.kind === "cone") {
+    } else if (a.kind === "cone" || a.kind === "gulp") {
+      // (A Big Gulp takes whoever stands in its cone, as a blow would hit them.)
       const half = a.halfAngleDeg * DEG;
       const base = new THREE.Mesh(sector(half), basic(team, 0.22));
       base.scale.setScalar(a.range);
@@ -922,6 +945,16 @@ export class Fx {
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
             if (v.stretch) v.stretch.scale.z = a.range;
             v.progress.scale.z = Math.max(0.01, k);
+          } else if ((a.kind === "projectile" && a.tongue) || a.kind === "spit") {
+            v.group.position.set(p.x, 0.04, p.z);
+            v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
+            // A tongue reaches for the cursor; what is spat goes as far as the thing held does.
+            const held = u.mouth?.content.kind;
+            const tip = a.kind === "projectile" ? reach(state, u, u.aim, a.range) : u;
+            const length = a.kind === "spit" ? (held === "ally" ? a.ally.distance : held === "companion" ? a.companion.range : SPIT_REACH) : Math.max(TONGUE_MIN_MARK, Math.hypot(tip.x - u.x, tip.z - u.z));
+            if (v.stretch) v.stretch.scale.z = length;
+            if (v.tip) v.tip.position.z = length;
+            v.progress.scale.z = Math.max(0.01, k);
           } else if (a.kind === "dash") {
             v.group.position.set(p.x, 0.04, p.z);
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
@@ -935,7 +968,7 @@ export class Fx {
             v.group.rotation.y = Math.atan2(u.aim.x - u.x, u.aim.z - u.z);
             if (a.kind === "projectile" && v.rays) for (const ray of v.rays) ray.scale.z = Math.max(0.01, a.range * k);
             else if (a.kind === "projectile") v.progress.scale.z = Math.max(0.01, a.range * k);
-            else if (a.kind === "cone") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
+            else if (a.kind === "cone" || a.kind === "gulp") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
             else if (a.kind === "recoil") v.progress.scale.setScalar(Math.max(0.01, a.cone.range * k));
             else if (a.kind === "bristle") v.progress.scale.setScalar(Math.max(0.01, BRISTLE_ARC * k));
             else if (a.kind === "smash") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
@@ -1065,17 +1098,20 @@ export class Fx {
     this.boulder.retain(seen, resting);
 
     // Bristling: the guarded side, turning with the champion and thinning out as the stance runs down.
+    // An open maw (MawAbility) is drawn the same way: the arc it swallows from, as far as it reaches.
     seen.clear();
     for (const u of state.units) {
-      const a = u.kind === "champion" && !u.dead ? stanceAbility(u, "bristle") : undefined;
+      const maw = u.kind === "champion" && !u.dead && u.inside < 0 && u.maw ? abilityOf(u, u.maw.slot) : undefined;
+      const a = u.kind === "champion" && !u.dead ? (stanceAbility(u, "bristle") ?? (maw?.kind === "maw" ? maw : undefined)) : undefined;
       if (!a || u.kind !== "champion") continue;
+      const arc = a.kind === "maw" ? a.reach : BRISTLE_ARC;
       seen.add(u.id);
       let v = this.bristles.get(u.id);
       if (!v) {
         const group = new THREE.Group();
         const half = a.halfAngleDeg * DEG;
         const base = new THREE.Mesh(sector(half), basic(this.teamColor(u.team), 0.16));
-        base.scale.setScalar(BRISTLE_ARC);
+        base.scale.setScalar(arc);
         const fill = new THREE.Mesh(sector(half), basic(a.color, 0.3, true));
         fill.position.y = 0.005;
         group.add(base, fill);
@@ -1085,7 +1121,7 @@ export class Fx {
       const p = pos(u);
       v.group.position.set(p.x, 0.035, p.z);
       v.group.rotation.y = u.face;
-      v.fill?.scale.setScalar(Math.max(0.01, BRISTLE_ARC * Math.min(1, statusTime(u, "bristle") / a.duration)));
+      v.fill?.scale.setScalar(Math.max(0.01, arc * Math.min(1, (a.kind === "maw" ? (u.maw?.time ?? 0) : statusTime(u, "bristle")) / a.duration)));
     }
     this.prune(this.bristles, seen);
 

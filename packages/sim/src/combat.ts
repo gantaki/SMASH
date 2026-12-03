@@ -5,8 +5,9 @@ import type { Ctx } from "./context.ts";
 import { spikedWall, wallPenetration } from "./floor.ts";
 import { obstacleDistance, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { nearestRepeater, popDouble, sicCompanion, spillCompanion } from "./companions.ts";
-import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
+import { nearestRepeater, popDouble, riderOf, sicCompanion, spillCompanion } from "./companions.ts";
+import { mawTurns, mouthHurt, mouthOnDeath } from "./mouth.ts";
+import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
 import {
   addBarbs,
   addStacks,
@@ -56,12 +57,19 @@ export interface HurtOptions {
   noBarbs?: boolean;
   /** The amount is final: no weakening of the source, no range multiplier (the training range's own blows). */
   exact?: boolean;
+  /** A shot (updateProjectiles): an open maw swallows shots by its own rule, before they land (mouth.ts). */
+  shot?: boolean;
+  /**
+   * It reaches a unit that is inside another (UnitBase.inside): what a Big Gulp does to those it holds, a blow passed
+   * on to a rider. Anything else finds nobody there.
+   */
+  inside?: boolean;
 }
 
 const fighting = (ctx: Ctx): boolean => ctx.state.phase === "fight";
 
-/** Units that crowd control can affect right now. */
-export const controllable = (u: Unit): boolean => !u.dead && !isUnstoppable(u);
+/** Units that crowd control can affect right now (not one inside another unit: nothing reaches it there). */
+export const controllable = (u: Unit): boolean => !u.dead && u.inside < 0 && !isUnstoppable(u);
 
 /** Units that can be shoved, dragged or carried right now: controllable, and not floating. */
 export const movable = (u: Unit): boolean => controllable(u) && !hasStatus(u, "hover");
@@ -116,6 +124,8 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // A weakened unit's own blows land lighter, on whatever they land. What it has already set going (a burn, a zone,
   // a slam) is not a blow of its own any more.
   if (source && !dot && !opts.exact) damage *= damageDealt(source);
+  // Inside another unit (swallowed, a rider on its host): out of the fight for everything that does not reach in.
+  if (target !== "orb" && target.inside >= 0 && !opts.inside) return false;
 
   // A touch that deals nothing (a lullaby's circle, a vigil's slowing tick) is not a blow: it wakes nobody, breaks no
   // veil, is not turned by a parry and gives nobody away. What it carries (its statuses) still lands, unless the
@@ -177,6 +187,17 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
     return false;
   }
 
+  // A rider on it (the `ride` command) takes the damage in its host's place: the blow has landed (what it carries
+  // still reaches the host), the health it takes is the rider's.
+  const rider = riderOf(state, target);
+  if (rider) {
+    hurt(ctx, rider, damage, source, { ...opts, exact: true, inside: true });
+    return true;
+  }
+
+  // An open maw swallows a direct blow from in front that is not a shot (shots: mouth.ts mawCatch).
+  if (!dot && !opts.ground && !opts.shot && source && source.team !== target.team && mawTurns(ctx, target, source, opts.from)) return false;
+
   // A ground strike comes from below: no stance turns it, a parry included.
   if (hasStatus(target, "counter") && !dot && !opts.ground && source && source !== target) {
     counterHit(ctx, target, source);
@@ -187,11 +208,20 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   if (source && source.team !== target.team && inBristleArc(target, opts)) target.retaliate.pending = true;
 
   let absorbed = 0;
+  // A bubble closed on it takes the damage first, and bursts when it has taken its fill: the hold ends there.
+  const bubble = statusOf(target, "bubble");
+  if (bubble) {
+    absorbed = Math.min(bubble.amount, damage);
+    bubble.amount -= absorbed;
+    damage -= absorbed;
+    if (bubble.amount <= 0) removeStatus(ctx, target, "bubble", "broken");
+  }
   const shield = statusOf(target, "shield");
   if (shield && shield.amount > 0) {
-    absorbed = Math.min(shield.amount, damage);
-    shield.amount -= absorbed;
-    damage -= absorbed;
+    const took = Math.min(shield.amount, damage);
+    absorbed += took;
+    shield.amount -= took;
+    damage -= took;
     if (shield.amount <= 0) removeStatus(ctx, target, "shield", "broken");
   }
   // A direct hit or a blow shows where a veiled champion is; burns and zones do not. The ambush it was saving goes with it.
@@ -207,7 +237,7 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   if (target.hp <= 0) {
     target.hp = 0;
     die(ctx, target);
-  }
+  } else if (target.mouth) mouthHurt(ctx, target, damage + absorbed);
   return true;
 }
 
@@ -282,6 +312,7 @@ function fakeOutHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
 function companionDie(ctx: Ctx, c: CompanionUnit, credit: ChampionUnit | undefined): void {
   c.hp = 0;
   c.dead = true;
+  c.inside = -1;
   clearStatuses(c);
   c.respawn = rules.companion.respawn;
   c.forced = null;
@@ -296,6 +327,8 @@ function companionDie(ctx: Ctx, c: CompanionUnit, credit: ChampionUnit | undefin
 function die(ctx: Ctx, u: ChampionUnit): void {
   u.dead = true;
   u.deadTime = 0;
+  // What its mouth held comes out; inside somebody else's, it lies where that one stands.
+  mouthOnDeath(ctx, u);
   cancelCast(ctx, u);
   u.channel = null;
   u.forced = null;
@@ -641,9 +674,9 @@ export function removeObstacle(ctx: Ctx, o: Obstacle): void {
 
 // ---------- area helpers ----------
 
-/** Everything `team` can damage: living enemy champions and companions, plus the orb. */
+/** Everything `team` can damage: living enemy champions and companions on the field (not inside another unit), plus the orb. */
 export function hittables(ctx: Ctx, team: 0 | 1): Target[] {
-  const list: Target[] = ctx.state.units.filter((u) => u.team !== team && !u.dead);
+  const list: Target[] = ctx.state.units.filter((u) => u.team !== team && onField(u));
   if (ctx.state.orb.alive) list.push("orb");
   return list;
 }

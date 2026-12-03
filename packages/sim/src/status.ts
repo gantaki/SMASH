@@ -6,6 +6,7 @@ import { STATUSES, STATUS_IDS, getChampion, rules, type Ability, type AbilitySlo
 import { cancelCast, heal, hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { angleDiff } from "./math.ts";
+import { mouthBlocks } from "./mouth.ts";
 import { abilityOf, companionOf, creditOf, isDouble, unitById, type ChampionUnit, type MatchState, type StatusState, type Unit } from "./state.ts";
 
 const DEG = Math.PI / 180;
@@ -187,6 +188,8 @@ export function canReceive(u: Unit, id: StatusId): boolean {
   if (u.dead) return false;
   const def = STATUSES[id];
   if (u.kind === "companion" && !def.companions) return false;
+  // Inside another unit (swallowed, a rider on its host): nothing an enemy does reaches it there.
+  if (u.inside >= 0 && (def.category === "control" || def.category === "debuff")) return false;
   if (def.category === "control") return !isUnstoppable(u);
   if (def.category === "debuff") return !isInvulnerable(u);
   return true;
@@ -217,6 +220,8 @@ export const isMobility = (a: Ability): boolean =>
 
 /** Statuses forbid using this ability right now (cooldowns, costs and what the champion is busy with aside). */
 export function abilityBlocked(u: Unit, slot: AbilitySlot, a: Ability): boolean {
+  // (A full mouth forbids what would fill it again: not a status, but asked wherever a status is: mouth.ts.)
+  if (u.kind === "champion" && mouthBlocks(u, a)) return true;
   if (blocked(u, slot === "primary" ? "basic" : "abilities")) return true;
   return isMobility(a) && blocked(u, "mobility");
 }

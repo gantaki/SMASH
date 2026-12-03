@@ -4,6 +4,7 @@ import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
 import { abilityOf, chargeOf, dashVector, fire, shoot } from "./abilities.ts";
 import { applyOnHit, damageStructuresInArea, hittables, knock, moveForced, pushCrates, shoveOrb, targetPos } from "./combat.ts";
 import { feedCompanion, launchCompanion, pushCompanion } from "./companions.ts";
+import { carried, mouthMoveFactor, updateMouth } from "./mouth.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
@@ -41,6 +42,7 @@ function speedMultiplier(u: ChampionUnit): number {
     if (a?.kind === "fakeOut") m *= a.moveMultiplier;
   }
   m *= stanceAbility(u, "bristle")?.moveMultiplier ?? 1;
+  m *= mouthMoveFactor(u);
   return m;
 }
 
@@ -353,6 +355,11 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     tickPeriodicStatuses(ctx, u);
     if (u.dead) return;
   }
+  // Inside another unit (swallowed): it goes where its holder goes and does nothing of its own.
+  if (u.inside >= 0) {
+    carried(ctx, u);
+    return;
+  }
 
   if (u.forced) {
     u.mvx = u.mvz = 0;
@@ -383,6 +390,8 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   if (u.dead) return;
   if (u.brace) brace(ctx, u);
   retaliate(ctx, u);
+  if (u.maw || u.mouth) updateMouth(ctx, u);
+  if (u.dead) return;
 
   if (u.burst) volley(ctx, u);
 
@@ -471,7 +480,7 @@ export function pushOut(ctx: Ctx, t: Unit): void {
 
 /** Champions push each other apart and everybody is kept out of solid things. Airborne champions are skipped. */
 export function collide(ctx: Ctx): void {
-  const list = ctx.state.units.filter((u): u is ChampionUnit => u.kind === "champion" && !u.dead && !u.leap);
+  const list = ctx.state.units.filter((u): u is ChampionUnit => u.kind === "champion" && !u.dead && u.inside < 0 && !u.leap);
   for (let i = 0; i < list.length; i++) {
     for (let j = i + 1; j < list.length; j++) {
       const a = list[i]!;

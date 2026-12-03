@@ -66,6 +66,9 @@ const onHits = (a: Ability): OnHit[] => {
       return [a.onTick];
     case "faultLine":
       return [a.onHit];
+    case "gulp":
+      // What those it held take when they are let out, thrown along the aim.
+      return [a.release];
     default:
       return [];
   }
@@ -111,7 +114,9 @@ describe("champion content", () => {
         // A blast that also turns shots away from her defends against both a dive and a volley (Lune's Repulse).
         const repulse = q!.kind === "nova" && !!q!.deflect;
         // A stance that turns the next direct hit into a popped double defends as a counter does (Feint's Fake Out).
-        expect(q!.kind === "fakeOut" || repulse || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge || gust, q!.id).toBe(true);
+        // A mouth held open swallows the shot or the blow that comes at it from in front (Gulp's Open Wide).
+        const maw = q!.kind === "maw";
+        expect(q!.kind === "fakeOut" || repulse || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge || gust || maw, q!.id).toBe(true);
         expect(c.abilities.companion!.kind).toBe("companionCommand");
       });
 
@@ -276,6 +281,29 @@ describe("champion content", () => {
             expect(a.guard, a.id).toBeLessThan(1);
             expect(a.minRange, a.id).toBeLessThanOrEqual(a.maxRange);
           }
+          if (a.kind === "maw") {
+            // A mouth open all round would be a shield: it has a side, and what it does to a swallowed blow's dealer is control.
+            expect(c.mouth, a.id).toBeDefined();
+            expect(a.halfAngleDeg, a.id).toBeLessThan(180);
+            expect(a.reach, a.id).toBeGreaterThan(c.stats.radius);
+            for (const st of a.punish) {
+              validStatus(st, a.id);
+              expect(STATUSES[st.id].category, a.id).toBe("control");
+            }
+          }
+          if (a.kind === "gulp") {
+            for (const st of [...a.allyTick, ...a.allyRelease]) {
+              validStatus(st, a.id);
+              expect(STATUSES[st.id].category, a.id).toBe("buff");
+            }
+            expect(a.halfAngleDeg, a.id).toBeLessThan(90);
+            expect(a.swell, a.id).toBeGreaterThanOrEqual(1);
+            // Those inside take at least one tick before they are let out.
+            expect(a.tickInterval, a.id).toBeLessThanOrEqual(a.hold);
+            expect(a.cough, a.id).toBeGreaterThan(0);
+          }
+          // A tongue brings things into a mouth: the champion has one.
+          if (a.kind === "projectile" && a.tongue) expect(c.mouth, a.id).toBeDefined();
           if (a.kind === "bristle") {
             expect(a.reduction, a.id).toBeGreaterThan(0);
             expect(a.reduction, a.id).toBeLessThan(1);
@@ -615,4 +643,52 @@ describe("match score", () => {
     }
     for (const w of Object.values(score.control)) expect(w).toBeLessThanOrEqual(1);
   });
+});
+
+describe("a mouth (Champion.mouth)", () => {
+  for (const c of championList.filter((x) => x.mouth)) {
+    const mouth = c.mouth!;
+    it(`${c.id}: what it holds it holds for a time, an ally for less, and Spit Out is an ability of the kit`, () => {
+      expect(mouth.hold).toBeGreaterThan(0);
+      // An ally is out of the fight while it is held: shorter than anything else, and it can leave by itself.
+      expect(mouth.allyHold).toBeGreaterThan(0);
+      expect(mouth.allyHold).toBeLessThan(mouth.hold);
+      const spit = mouth.spit;
+      expect(abilityById(spit.id)).toBe(spit);
+      expect(Object.values(c.abilities).some((a) => a!.id === spit.id)).toBe(false);
+      // It is the basic attack's button while the mouth is full: on a cooldown, announced, never on energy.
+      expect(spit.energyCost).toBeUndefined();
+      expect(spit.cooldown).toBeGreaterThan(0);
+      expect(spit.castTime ?? 0).toBeGreaterThan(0);
+      expect(spit.castMoveMultiplier).toBeDefined();
+      for (const st of spit.ally.status) {
+        validStatus(st, spit.id);
+        expect(STATUSES[st.id].category, spit.id).toBe("buff");
+      }
+      // A shot must not skip over a champion between two ticks.
+      expect(spit.companion.speed / rules.tickRate).toBeLessThan(spit.companion.radius + c.stats.radius);
+    });
+
+    it(`${c.id}: Spit Out's description marks its numbers, which are the champion's own, and fits the menu's four lines`, () => {
+      const own = numbersIn(c);
+      for (const s of parseRich(mouth.spit.description)) {
+        if (s.kind === "text") expect(s.text).not.toMatch(/\d/);
+        if (s.kind === "value" && s.number !== null) expect(own.has(s.number), `{${s.text}}`).toBe(true);
+      }
+      expect(richToPlain(mouth.spit.description).length).toBeLessThanOrEqual(DESCRIPTION_MAX_LENGTH);
+    });
+
+    it(`${c.id}: something of the kit fills it, and its companion is one it can carry`, () => {
+      const kit = Object.values(c.abilities).flatMap((a) => versions(a!));
+      expect(kit.some((a) => a.kind === "maw" || (a.kind === "projectile" && !!a.tongue))).toBe(true);
+      const cmd = c.companion!.command;
+      expect(cmd.kind).toBe("ride");
+      if (cmd.kind !== "ride") return;
+      expect(cmd.duration).toBeGreaterThan(0);
+      // The bubble it closes on an enemy is hard control: short, and never worth more than the rider's own health.
+      expect(cmd.bubble.duration).toBeLessThanOrEqual(2);
+      expect(cmd.bubble.maxShield).toBeGreaterThan(0);
+      expect(cmd.bubble.maxShield).toBeLessThanOrEqual(c.companion!.hp);
+    });
+  }
 });

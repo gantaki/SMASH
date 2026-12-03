@@ -8,6 +8,7 @@ import { quill } from "./champions/quill.ts";
 import { tally } from "./champions/tally.ts";
 import { hush } from "./champions/hush.ts";
 import { feint } from "./champions/feint.ts";
+import { gulp } from "./champions/gulp.ts";
 import type { Ability, Champion } from "./types.ts";
 
 export * from "./types.ts";
@@ -18,11 +19,11 @@ export { HEALTH_BLOCK, arena, healthBlocks, rules, defaultTuning } from "./arena
 export { botDifficulty, BOT_DIFFICULTIES, training } from "./bots.ts";
 export { lab, surfaces } from "./lab.ts";
 export { arenas, ARENA_IDS, isArenaId, type ArenaId } from "./arenas.ts";
-export { wisp, hound, boulder, moon, kimchiJar, owl, hoglet, ticker, lanternMoth, double } from "./companions.ts";
-export { pyra, grakk, cairn, lune, gochu, quill, tally, hush, feint, dummy };
+export { wisp, hound, boulder, moon, kimchiJar, owl, hoglet, ticker, lanternMoth, double, tadpole } from "./companions.ts";
+export { pyra, grakk, cairn, lune, gochu, quill, tally, hush, feint, gulp, dummy };
 
 /** Register a new champion here; everything else (sim, bots, UI) picks it up from this map. */
-export const champions = { pyra, grakk, cairn, lune, gochu, quill, tally, hush, feint, dummy } satisfies Record<string, Champion>;
+export const champions = { pyra, grakk, cairn, lune, gochu, quill, tally, hush, feint, gulp, dummy } satisfies Record<string, Champion>;
 
 export type ChampionId = keyof typeof champions;
 
@@ -51,6 +52,8 @@ for (const c of championList) {
       exIndex.set(a.ex.id, a);
     }
   }
+  // What the basic attack's button is while a mouth is full (MouthSpec.spit) is an ability with an id of its own.
+  if (c.mouth) abilityIndex.set(c.mouth.spit.id, c.mouth.spit);
 }
 
 /** Looks an ability up by its id ("pyra.fireBolt"; an EX version has its own: "pyra.blink.ex"). Presentation uses it to resolve events to data. */

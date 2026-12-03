@@ -84,7 +84,8 @@ export function updateSuddenDeath(ctx: Ctx): void {
   }
   sd.zoneRadius = Math.max(cfg.zone.minRadius, wallReach(arenaShape(state)) - (state.roundTime - sd.startedAt) * cfg.zone.shrinkSpeed);
   for (const u of state.units) {
-    if (u.kind !== "champion" || u.dead) continue;
+    // (Not one inside another unit: it is off the field.)
+    if (u.kind !== "champion" || u.dead || u.inside >= 0) continue;
     if (Math.hypot(u.x, u.z) <= sd.zoneRadius) {
       u.zoneTick = 0;
       continue;

@@ -277,6 +277,13 @@ export interface ProjectileAbility extends AbilityCommon, ProjectileSpec {
    * a volley, for a fan that shares its targets); it flies on to whatever is behind. Without it a shot ignores allies.
    */
   throughAlly?: readonly StatusSpec[];
+  /**
+   * The shot is a tongue (its champion has a mouth, Champion.mouth): it goes no further than the aim point (`range` is
+   * the most it reaches) and comes back. An enemy it touches takes onHit like any shot's. A crate it touches, and its
+   * champion's own companion, is swallowed; so is the allied champion nearest the point it ends at, within
+   * `allyRadius` of it. It cannot be started while the mouth is full.
+   */
+  tongue?: { allyRadius: number };
 }
 
 /** Ground hazard zone (boiling ramen broth, spilled chili sauce) that ticks periodically on enemies inside. */
@@ -675,6 +682,78 @@ export interface CompanionCommandAbility extends AbilityCommon {
   kind: "companionCommand";
 }
 
+/**
+ * A stance with a mouth (Champion.mouth): for `duration` the caster holds its mouth open toward its facing,
+ * `halfAngleDeg` either side. An enemy shot that comes within `reach` meters of it from inside that arc is swallowed:
+ * no damage, and it is held in the mouth (the first one ends the stance; with `every`, every one for as long as it
+ * lasts). A direct blow that is not a shot, from inside the arc, is swallowed too: negated, and whoever dealt it gets
+ * `punish`. Ground strikes come from below and are not stopped, nor is anything from outside the arc; burns, zones and
+ * slams have no side. The caster cannot attack or cast meanwhile and walks at `moveMultiplier`. It cannot be started
+ * while the mouth is full.
+ */
+export interface MawAbility extends AbilityCommon {
+  kind: "maw";
+  duration: number;
+  moveMultiplier: number;
+  halfAngleDeg: number;
+  reach: number;
+  every?: boolean;
+  punish: readonly StatusSpec[];
+}
+
+/**
+ * Swallows every champion in a cone in front of the caster (`range`, `halfAngleDeg`), friend and foe, for up to `hold`
+ * seconds: they are inside it (ChampionUnit `inside` in the sim), out of the fight for everything. Meanwhile the
+ * caster's radius is `swell` times its own, no control stops it, it walks at `moveMultiplier` and cannot cast. Every
+ * `tickInterval` the enemies inside take `enemyTick` damage and the allies get `allyTick`. The same button again, or
+ * the time running out, lets them out: enemies take `release`, thrown along the aim; allies are set down beside the
+ * caster with `allyRelease`. `cough` damage taken while it is full, or its death, lets everyone out where it stands,
+ * with nothing more.
+ */
+export interface GulpAbility extends AbilityCommon {
+  kind: "gulp";
+  range: number;
+  halfAngleDeg: number;
+  hold: number;
+  swell: number;
+  moveMultiplier: number;
+  tickInterval: number;
+  enemyTick: number;
+  allyTick: readonly StatusSpec[];
+  release: OnHit;
+  allyRelease: readonly StatusSpec[];
+  cough: number;
+}
+
+/**
+ * What the basic attack's button is while its champion's mouth is full (MouthSpec.spit): what is held is spat out
+ * along the aim. A caught shot flies on as the spitter's own, with what it carried (several: a fan `spreadDeg`
+ * apart). A crate is thrown at `crateSpeed` m/s (a flying crate hurts who it hits: rules.obstacles). An allied
+ * champion is thrown `ally.distance` meters in `ally.duration` seconds, lands on its feet and gets `ally.status`. The
+ * champion's own companion flies as `companion` (the `ride` command says what it does where it lands).
+ */
+export interface SpitAbility extends AbilityCommon {
+  kind: "spit";
+  spreadDeg: number;
+  crateSpeed: number;
+  ally: { distance: number; duration: number; status: readonly StatusSpec[] };
+  companion: { speed: number; range: number; radius: number; visual: ProjectileVisual };
+}
+
+/**
+ * A mouth (Gulp): it holds one thing at a time, for up to `hold` seconds (an allied champion: `allyHold`, and that
+ * ally gets out early with its own mobility key). What goes in: a shot caught by a MawAbility, and what a tongue
+ * (ProjectileAbility.tongue) brings: a crate, an allied champion, the champion's own companion. While it is full the
+ * basic attack's button is `spit`, and what would put a second thing in (a tongue, a maw) cannot be started. A thing
+ * whose time runs out is dropped in front of the champion: an ally steps out, a crate drops, a shot is gone, the
+ * companion rides its owner. What is in the mouth is shown to everyone.
+ */
+export interface MouthSpec {
+  hold: number;
+  allyHold: number;
+  spit: SpitAbility;
+}
+
 export type Ability =
   | ProjectileAbility
   | GroundAoeAbility
@@ -702,7 +781,10 @@ export type Ability =
   | CompanionCommandAbility
   | SwitchAbility
   | FakeOutAbility
-  | MirrorsAbility;
+  | MirrorsAbility
+  | MawAbility
+  | GulpAbility
+  | SpitAbility;
 
 export type AbilityKind = Ability["kind"];
 
@@ -816,7 +898,16 @@ export type CompanionCommand =
    * first to reach a target shoves it). `spares`: units kept ready for the other doubles the kit makes (a `switch`'s
    * still image, the copies of a `mirrors`).
    */
-  | { kind: "double"; maxRange: number; duration: number; repeats: readonly AbilitySlot[]; damage: number; spares: number };
+  | { kind: "double"; maxRange: number; duration: number; repeats: readonly AbilitySlot[]; damage: number; spares: number }
+  /**
+   * A rider. Goes to the allied champion nearest the point, among those within `maxRange` of its owner (the owner
+   * itself when there is none), and rides on it for `duration`, inside it as far as the field goes (it is not a
+   * target of its own): what would hurt its host hurts the rider in its place, until it is killed or its time is up.
+   * `bubble`: spat at an enemy champion by its owner (SpitAbility.companion), it closes on them as a status `bubble`
+   * for `bubble.duration`, with a shield of the health it had left, at most `bubble.maxShield`, and is spent (it
+   * leaves the field without the penalty of a death). Spat at an ally, it rides that ally for the time it had left.
+   */
+  | { kind: "ride"; maxRange: number; duration: number; bubble: { duration: number; maxShield: number } };
 
 export interface CompanionDef {
   id: string;
@@ -893,6 +984,8 @@ export interface Champion {
   companion?: CompanionDef;
   /** Quills this champion leaves stuck in its enemies, if its hits carry OnHit.barbs. */
   barbs?: BarbsSpec;
+  /** This champion's mouth, if its kit swallows things (MouthSpec). */
+  mouth?: MouthSpec;
   bot: BotProfile;
 }
 

@@ -3,7 +3,7 @@
 // no bar at the bottom of the screen. Plain DOM, updated every frame.
 
 import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
-import { abilityBlocker, centerIncome, statusStrength, type ChampionUnit, type MatchState } from "@smash/sim";
+import { abilityBlocker, centerIncome, mouthBlocks, statusStrength, type ChampionUnit, type MatchState } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
 import { unitTag } from "./render/statusTags.ts";
@@ -290,7 +290,17 @@ export class Hud {
       // A buff paid for with the drum cannot start on an empty one: struck through like the basic attack beside it.
       const dry = a.kind === "buff" && !!a.spendsMagazine && me.ammo <= 0;
       const blocker = me.dead ? null : (abilityBlocker(me, slot, a) ?? (dry ? "reload" : null));
-      view.el.classList.toggle("blocked", !!blocker);
+      // A full mouth forbids what would fill it again (and everything, full of a Big Gulp, but the button that lets
+      // them out): struck through in the ability's own colour, as no status is behind it.
+      const stuffed = !me.dead && !blocker && mouthBlocks(me, a) && !(me.mouth?.content.kind === "gulp" && me.mouth.content.slot === slot);
+      view.el.classList.toggle("blocked", !!blocker || stuffed);
+      if (stuffed) {
+        view.el.style.setProperty("--bar", a.color);
+        // (The next status that forbids it sets its own colour again.)
+        view.blocker = null;
+      }
+      // While it is full the basic attack's button spits: lit like a button that is being cast.
+      if (slot === "primary") view.el.classList.toggle("casting", me.cast?.slot === slot || (!!me.mouth && me.mouth.content.kind !== "gulp"));
       if (blocker !== view.blocker) {
         if (blocker) view.el.style.setProperty("--bar", STATUSES[blocker].color);
         view.blocker = blocker;

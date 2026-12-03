@@ -13,6 +13,8 @@ const EXEMPT: Record<string, string> = {
   "quill.bristle.ex": "answers a blow",
   // The command only sends it out as cover; it shoves when Tumble launches it (tested on its own below).
   "quill.hoglet": "shoves when launched",
+  // It throws only those it swallowed, and what a mouth holds is champions: the orb is left out, a crate goes in by the Tongue.
+  "gulp.bigGulp": "throws whoever it swallowed",
 };
 
 /** Whether `a` (not its EX version) can shove: a knockback anywhere in its data, or a charge that carries. A command shoves when its companion's does. */

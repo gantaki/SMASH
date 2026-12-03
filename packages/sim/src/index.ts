@@ -39,3 +39,5 @@ export { centerHold, centerIncome, shardUseful, type CenterHold } from "./object
 export { shoveOutcome, type ShoveOutcome } from "./preview.ts";
 export { createStats, recordStats, scoreOf, summarizeMatch, type MatchStats, type PlayerStats, type SummaryRow } from "./stats.ts";
 export { runBotMatch, type BotMatchOptions, type MatchResult } from "./headless.ts";
+export { mouthBlocks, mouthSpec } from "./mouth.ts";
+export { rideHost, riderOf } from "./companions.ts";

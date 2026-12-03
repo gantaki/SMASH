@@ -8,6 +8,7 @@ import { obstaclePenetration } from "./geometry.ts";
 import { segmentDistance } from "./math.ts";
 import { portalProjectile, surfaceAt } from "./surfaces.ts";
 import { detonateCompanion, feedCompanion, kickCompanion, spillCompanion } from "./companions.ts";
+import { mouthProjectile } from "./mouth.ts";
 import { applyStatuses, displacementFactor } from "./status.ts";
 import { companionOf, creditOf, isAirborne, isFurrow, unitById, type Firewall, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
@@ -164,6 +165,13 @@ export function updateProjectiles(ctx: Ctx): void {
     portalProjectile(ctx, p);
     // A portal that took it elsewhere this tick: no line was crossed on the way.
     const jumped = Math.hypot(p.x - x0, p.z - z0) > p.speed * dt + 1e-6;
+    // A mouth (mouth.ts): a tongue swallows what it has reached, a rider lands on a friend, an enemy's open maw
+    // swallows the shot. Asked first: a tongue's tip does its work on the last step of its flight.
+    const mouth = mouthProjectile(ctx, p);
+    if (mouth) {
+      endProjectile(ctx, i, mouth);
+      continue;
+    }
     if (p.dist > p.range) {
       endProjectile(ctx, i, "expired");
       continue;
@@ -307,7 +315,7 @@ export function updateProjectiles(ctx: Ctx): void {
     // An allied champion in its way: the shot leaves what it carries for allies on it, once, and flies on through.
     if (p.throughAlly) {
       for (const a of state.units) {
-        if (a.kind !== "champion" || a.team !== p.team || a.dead || a.id === p.owner || a.id === p.credit || p.helped.includes(a.id)) continue;
+        if (a.kind !== "champion" || a.team !== p.team || a.dead || a.inside >= 0 || a.id === p.owner || a.id === p.credit || p.helped.includes(a.id)) continue;
         if (Math.hypot(p.x - a.x, p.z - a.z) >= p.radius + a.radius) continue;
         applyStatuses(ctx, a, p.throughAlly, { source: credit ?? owner ?? null });
         ctx.events.push({ t: "throughAlly", unit: a.id, x: a.x, z: a.z, abilityId: p.abilityId });
@@ -335,7 +343,7 @@ export function updateProjectiles(ctx: Ctx): void {
           onHit = rest;
         } else for (const q of state.projectiles) if (q.shove === p.shove) q.shoved.push(key);
       }
-      if (applyOnHit(ctx, t, onHit, credit ?? owner ?? null, origin.x, origin.z, { noBarbs }) && p.onHit.barbs && p.salvo >= 0 && !noBarbs) {
+      if (applyOnHit(ctx, t, onHit, credit ?? owner ?? null, origin.x, origin.z, { noBarbs, shot: true }) && p.onHit.barbs && p.salvo >= 0 && !noBarbs) {
         for (const q of state.projectiles) if (q.salvo === p.salvo) q.barbed.push(key);
       }
       // The rest of its volley flies through whoever this one hit.
@@ -358,7 +366,7 @@ export function updateProjectiles(ctx: Ctx): void {
  * broken, credited to them. What belonged to the shooter's side is dropped: what its companion or its firewall made
  * of it, what it would give the shooter's allies, the volley it shared targets with, whom it had already hit.
  */
-function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
+export function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
   p.team = by.team;
   p.owner = by.id;
   p.credit = creditOf(ctx.state, by)?.id ?? by.id;
@@ -376,6 +384,8 @@ function stolenBy(ctx: Ctx, p: Projectile, by: Unit): void {
   p.barbed = [];
   p.passed = [];
   p.helped = [];
+  p.tongue = undefined;
+  p.rider = undefined;
 }
 
 export function updateGrounds(ctx: Ctx): void {

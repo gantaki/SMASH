@@ -604,6 +604,13 @@ export class GameView {
       const twin = u.kind === "companion" ? this.doubles.get(u.id) : undefined;
       const view = u.kind === "champion" ? this.champs.get(u.id) : (twin ?? this.pets.get(u.id));
       if (!view) continue;
+      // Inside another unit (a champion swallowed by a mouth): not drawn at all, for either side, and no bar over it.
+      // (A rider on its host is drawn: its bubble round the host is its whole look.)
+      if (u.kind === "champion" && u.inside >= 0 && !u.dead) {
+        this.hidden.add(u.id);
+        view.root.visible = false;
+        continue;
+      }
       const hide = fogTeam !== null && !u.dead && !visibleTo(state, fogTeam, u);
       if (hide) {
         if (!this.hidden.has(u.id)) {
@@ -1623,6 +1630,32 @@ export class GameView {
           if (!c) break;
           p.emit(c.x, 0.9, c.z, { n: 10, spd: 2.5, vy: 2, col: SPARK[0], col2: SPARK[1], life: 0.3, size: 0.3 });
           this.sound("countdown_tick", c.x, c.z, 1);
+          break;
+        }
+        case "swallow": {
+          // A mouth took something in: a gulp of motes drawn in to it, in its champion's colours.
+          const u = unit(e.unit);
+          if (!u || u.kind !== "champion" || this.unseen(state, u)) break;
+          const c = getChampion(u.champion);
+          p.emit(u.x, 1.3, u.z, { n: e.what === "gulp" ? 40 : 16, spd: 3, vy: 0.5, col: rgb(c.particles[0]), col2: rgb(c.particles[1]), life: 0.35, size: 0.3, jit: 0.4 });
+          this.sound("hook_hit", u.x, u.z, 0.7);
+          break;
+        }
+        case "spit": {
+          // ...and let it out: spat along the aim, or dropped, coughed up or left where its champion stands.
+          const u = unit(e.unit);
+          if (!u || u.kind !== "champion" || this.unseen(state, u)) break;
+          const c = getChampion(u.champion);
+          p.emit(e.x, 1.2, e.z, { n: e.what === "gulp" ? 36 : 14, spd: e.how === "spit" ? 5 : 2, vy: 0.8, col: rgb(c.particles[0]), col2: rgb(c.particles[1]), life: 0.4, size: 0.32, jit: 0.3 });
+          if (e.how !== "out") this.sound(e.how === "cough" ? "heavy_hit" : "shield_bash", e.x, e.z, 0.6);
+          break;
+        }
+        case "mawBlock": {
+          // An open mouth swallowed a blow: a ring on it, as a parry that caught one.
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          fx.wave(u.x, u.z, 1.4, 0xaeeaff, 0.25);
+          this.sound("counter_trigger", u.x, u.z, 0.8);
           break;
         }
         case "puff": {
