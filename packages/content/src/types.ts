@@ -1499,15 +1499,30 @@ export interface ArenaConfig {
   suddenDeath: SuddenDeathConfig;
 }
 
-/** Sudden death ends rounds that drag on: the safe zone shrinks, and whoever is outside it takes damage. */
+/**
+ * Sudden death ends rounds that drag on: the safe zone shrinks until none is left, and whoever is outside it takes
+ * damage. A second circle follows it `void.gap` metres further out: beyond it the arena is gone (the void). Whoever
+ * stands there takes `void.damage` a tick instead, and what the arena had there (crates, barriers, walls) is gone
+ * from the fight once the void has passed all of it.
+ */
 export interface SuddenDeathConfig {
   /** Round time at which it starts. */
   startAt: number;
   zone: {
+    /** m/s the safe zone's radius loses, from the arena's wall reach. */
     shrinkSpeed: number;
+    /** Where it stops: 0, none left. */
     minRadius: number;
+    /** Damage a tick outside the zone. */
     damage: number;
+    /** Seconds between ticks, in the zone's ring and in the void alike. */
     tickInterval: number;
+  };
+  void: {
+    /** Metres between the safe zone's edge and the void's: the void follows the zone at this distance and stops with it. */
+    gap: number;
+    /** Damage a tick beyond the void's edge (in place of the zone's). */
+    damage: number;
   };
 }
 

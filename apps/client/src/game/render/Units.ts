@@ -9,6 +9,7 @@ import { emitStatusMotes } from "./statusMotes.ts";
 import { abilityClip, characterModel, modelAnim, modelSwingAxis, type ModelAnim } from "./characters.ts";
 import { Animator } from "./animator.ts";
 import { addInk, inkMaterial, toon } from "./toon.ts";
+import { setZoneMelt, setZoneRole } from "./zone.ts";
 import type { Particles } from "./Particles.ts";
 import { BoneRagdoll, humanoidBones } from "./BoneRagdoll.ts";
 import { Ragdoll, collapse, type DeadBody, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
@@ -107,6 +108,10 @@ const MELT_FLAT = 0.9;
 const MELT_SPREAD = 0.55;
 
 type Mats = THREE.MeshToonMaterial[];
+
+/** A body that died in sudden death's void: it lies this long as it fell, then melts away over this long. */
+const VOID_MELT_DELAY = 0.35;
+const VOID_MELT_TIME = 1.3;
 
 function builder(body: THREE.Object3D, mats: Mats) {
   const M = (color: number) => {
@@ -1241,6 +1246,8 @@ export class ChampionView {
   /** It held a catch overhead last frame (its weapon arm is up). */
   private holding = false;
   private ragdoll: DeadBody | null = null;
+  /** Seconds since its body began to melt into the void (meltIntoVoid); -1 when it is not. */
+  private voidMelt = -1;
   /** The ragdoll was started without the death's own blow (it came late): the blow may still take it over. */
   private provisional = false;
   private readonly ring: THREE.Object3D;
@@ -1327,6 +1334,13 @@ export class ChampionView {
         if (!this.veilMats.some((v) => v.mat === m)) this.veilMats.push({ mat: m, opacity: m.opacity, transparent: m.transparent, depthWrite: m.depthWrite });
       }
     });
+    // Sudden death's void does not eat a champion: it darkens to a silhouette there, and melts only once dead (zone.ts).
+    setZoneRole(this.root, "body");
+  }
+
+  /** A champion who died in sudden death's void: its body melts away into it, with the void's burning lip. */
+  meltIntoVoid(): void {
+    if (this.voidMelt < 0) this.voidMelt = 0;
   }
 
   flash(): void {
@@ -1442,6 +1456,10 @@ export class ChampionView {
   }
 
   private endRagdoll(): void {
+    if (this.voidMelt >= 0) {
+      this.voidMelt = -1;
+      setZoneMelt(this.veilMats.map((v) => v.mat), 0);
+    }
     this.ragdoll?.restore();
     this.ragdoll = null;
     this.provisional = false;
@@ -1509,6 +1527,10 @@ export class ChampionView {
     if (this.ragdoll && !u.dead) this.endRagdoll();
     if (this.ragdoll) {
       this.ragdoll.update(dt);
+      if (this.voidMelt >= 0) {
+        this.voidMelt += dt;
+        setZoneMelt(this.veilMats.map((v) => v.mat), Math.min(1, Math.max(0, this.voidMelt - VOID_MELT_DELAY) / VOID_MELT_TIME));
+      }
       this.bubble.visible = this.stars.visible = this.charge.visible = this.empower.visible = false;
       if (this.held) this.held.visible = false;
       if (this.flashT > 0 || this.flashOn) {
@@ -2179,6 +2201,8 @@ export class CompanionView {
       this.head = head;
     }
     addInk(body, inkMaterial());
+    // Sudden death's void does not eat a companion: it darkens to a silhouette there (zone.ts).
+    setZoneRole(body, "body");
   }
 
   /** Height of the health bar anchor. */

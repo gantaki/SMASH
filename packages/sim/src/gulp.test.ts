@@ -2,7 +2,7 @@
 // Tadpole), a tongue that fills it, a stance that swallows what comes at him, a rider whose bubble takes its host's
 // damage, and a Big Gulp that takes everybody in front of him inside. Everything about "inside" is in mouth.ts.
 import { describe, expect, it } from "vitest";
-import { gulp, rules, tadpole, type AbilitySlot, type ObstacleDef } from "@smash/content";
+import { arena, gulp, rules, tadpole, type AbilitySlot, type ObstacleDef } from "@smash/content";
 import {
   TICK_DT,
   abilityBlocked,
@@ -827,7 +827,7 @@ describe("Big Gulp", () => {
     expect(centerHold(s.state)).toMatchObject({ team: 0, contested: false });
     expect(s.state.phase).toBe("fight");
     // The zone closes over where he stands: he takes it, the one inside does not.
-    s.state.suddenDeath = { active: true, startedAt: -1e6, zoneRadius: 0 };
+    s.state.suddenDeath = { active: true, startedAt: -1e6, zoneRadius: 0, voidRadius: arena.suddenDeath.void.gap };
     place(s.a, 14, 0);
     const hp = s.b.hp;
     const ev = s.run(0.4);

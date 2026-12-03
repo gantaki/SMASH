@@ -622,7 +622,9 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   }
   // The nearer of the two pushes the harder: in along the wall's normal, or in toward the centre from the zone.
   const kWall = wall.distance < EDGE_MARGIN ? (EDGE_MARGIN - wall.distance) * 0.8 + 0.6 : 0;
-  const kZone = bc > lim ? (bc - lim) * 0.8 + 0.6 : 0;
+  // Once the zone is small or gone, every bot is outside it and leans in alike; the void beyond pushes far harder.
+  const voidLim = (state.suddenDeath.active ? state.suddenDeath.voidRadius : Infinity) - EDGE_MARGIN;
+  const kZone = (bc > lim ? (bc - lim) * 0.8 + 0.6 : 0) + (bc > voidLim ? (bc - voidLim) * 1.6 + 1.2 : 0);
   if (kWall > 0 && kWall >= kZone) {
     fx += wall.nx * kWall;
     fz += wall.nz * kWall;

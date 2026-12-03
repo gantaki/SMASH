@@ -609,6 +609,8 @@ export interface Obstacle {
    * shove of its shock has carried the bodies out of its line.
    */
   opens?: number;
+  /** Put out by sudden death's void (hazards.ts), not broken: what turning sudden death off brings back. */
+  voided?: boolean;
 }
 
 /**
@@ -823,7 +825,11 @@ export interface MatchState {
   zones: HazardZone[];
   obstacles: Obstacle[];
   orb: Orb;
-  suddenDeath: { active: boolean; startedAt: number; zoneRadius: number };
+  /**
+   * Sudden death: the safe zone's radius, and the void's (`zoneRadius` + the content's gap: beyond it the arena is gone).
+   * Both are the wall's reach while it has not started.
+   */
+  suddenDeath: { active: boolean; startedAt: number; zoneRadius: number; voidRadius: number };
   rifts: Rift[];
   shards: Shard[];
   arenas: ArenaZone[];
@@ -1094,7 +1100,7 @@ export function createMatch(config: MatchConfig): MatchState {
     zones: [],
     obstacles,
     orb: { alive: false, x: 0, z: 0, radius: arena.orb.radius, hp: 0, maxHp: arena.orb.hp, nextAt: arena.orb.spawnAt, lastHitter: -1, vx: 0, vz: 0, pusher: -1, pusherTeam: -1 },
-    suddenDeath: { active: false, startedAt: 0, zoneRadius: arena.radius },
+    suddenDeath: { active: false, startedAt: 0, zoneRadius: arena.radius, voidRadius: arena.radius },
     rifts: [],
     shards: [],
     arenas: [],
@@ -1159,6 +1165,7 @@ export function startRound(state: MatchState): void {
   state.domes = [];
   for (const o of state.obstacles) {
     o.alive = true;
+    o.voided = false;
     o.hp = o.maxHp;
     o.x = o.homeX;
     o.z = o.homeZ;
@@ -1174,7 +1181,8 @@ export function startRound(state: MatchState): void {
   state.orb.nextAt = arena.orb.spawnAt;
   state.orb.lastHitter = -1;
   resetOrbMotion(state.orb);
-  state.suddenDeath = { active: false, startedAt: 0, zoneRadius: wallReach(arenaShape(state)) };
+  const reach = wallReach(arenaShape(state));
+  state.suddenDeath = { active: false, startedAt: 0, zoneRadius: reach, voidRadius: reach };
   state.bots = state.config.players.map(() => newBotState());
   state.roundTime = 0;
   state.lastCount = 0;

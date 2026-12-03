@@ -692,7 +692,8 @@ export class Floor implements Ground {
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.anisotropy = 8;
     // Cel-shaded, the picture laid over the top, vertex colours darkening the cut faces.
-    const material = toon(0xffffff, this.texture);
+    // The ground: sudden death's void does not cut it, its floor lies over it (ZoneFloor.ts).
+    const material = toon(0xffffff, this.texture, "ground");
     material.vertexColors = true;
     const mesh = new THREE.Mesh(toGeometry(b), material);
     mesh.receiveShadow = true;

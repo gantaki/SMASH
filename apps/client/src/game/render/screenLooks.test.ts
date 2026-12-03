@@ -1,6 +1,6 @@
 import { STATUS_IDS, type StatusId } from "@smash/content";
 import { describe, expect, it } from "vitest";
-import { NO_FRAME, SCREEN_LOOKS, pickScreenStatuses, screenFrame } from "./screenLooks.ts";
+import { NO_FRAME, NO_ZONE, SCREEN_LOOKS, ZONE_LOOK, followZone, pickScreenStatuses, screenFrame, zoneFrame, type ZonePlace } from "./screenLooks.ts";
 
 const on = (time: number, total = time, amount = 0) => ({ time, total, amount });
 
@@ -49,5 +49,43 @@ describe("status on screen", () => {
     const early = screenFrame(look, { elapsed: 0.4, total: 4 }, 1, true);
     const late = screenFrame(look, { elapsed: 3.6, total: 4 }, 1, true);
     expect(late.inner).toBeLessThan(early.inner);
+  });
+});
+
+describe("sudden death on screen", () => {
+  const outside: ZonePlace = { on: true, out: 1, inVoid: false };
+  const run = (place: ZonePlace, seconds: number, from = NO_ZONE) => {
+    let z = from;
+    for (let t = 0; t < seconds; t += 1 / 60) z = followZone(z, place, false, 1 / 60);
+    return z;
+  };
+
+  it("comes in outside the zone, drains the picture, and goes once back inside", () => {
+    const z = run(outside, ZONE_LOOK.fadeIn + 0.05);
+    const f = zoneFrame(z, outside);
+    expect(f.vignette).toBeCloseTo(ZONE_LOOK.vignette, 5);
+    expect(f.saturate).toBeCloseTo(ZONE_LOOK.saturate, 5);
+    const inside: ZonePlace = { on: true, out: -10, inVoid: false };
+    const back = run(inside, ZONE_LOOK.fadeOut + 0.05, z);
+    expect(zoneFrame(back, inside)).toEqual({ vignette: 0, kick: 0, saturate: 1, brightness: 1 });
+  });
+
+  it("is darker past the void", () => {
+    const z = run(outside, 1);
+    expect(zoneFrame(z, { ...outside, inVoid: true }).vignette).toBeGreaterThan(zoneFrame(z, outside).vignette);
+  });
+
+  it("kicks red on a tick of damage, in full even on the first step out, and lets it die out", () => {
+    const hit = followZone(NO_ZONE, outside, true, 1 / 60);
+    expect(zoneFrame(hit, outside).kick).toBeCloseTo(ZONE_LOOK.kick, 5);
+    expect(zoneFrame(run(outside, 1, hit), outside).kick).toBeLessThan(0.01);
+  });
+
+  it("warns inside, close to the edge, more the closer", () => {
+    const at = (out: number) => zoneFrame(NO_ZONE, { on: true, out, inVoid: false }).vignette;
+    expect(at(-ZONE_LOOK.warn - 0.1)).toBe(0);
+    expect(at(-1)).toBeGreaterThan(0);
+    expect(at(-0.2)).toBeGreaterThan(at(-1));
+    expect(zoneFrame(NO_ZONE, { on: false, out: -0.2, inVoid: false }).vignette).toBe(0);
   });
 });

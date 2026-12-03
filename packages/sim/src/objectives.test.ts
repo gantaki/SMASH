@@ -234,6 +234,30 @@ describe("shards", () => {
     expect(a.hp).toBe(a.maxHp);
   });
 
+  it("are gone where sudden death's void has come, and none comes back there while it lasts", () => {
+    const s = scene();
+    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+    place(a, 0, 1);
+    place(b, 0, -1);
+    // Nobody dies of the zone's ticks while the clocks run.
+    for (const u of [a, b]) u.maxHp = u.hp = 1e6;
+    s.run(cfg.firstAt + 0.1);
+    expect(s.state.shards.every((sh) => sh.alive)).toBe(true);
+    s.state.roundTime = arena.suddenDeath.startAt;
+    s.run(0.05);
+    // The void at the last circle: every shard further out than it is gone.
+    s.state.suddenDeath.startedAt -= 1000;
+    const ev = s.run(0.05);
+    const out = s.state.suddenDeath.voidRadius;
+    const far = s.state.shards.filter((sh) => Math.hypot(sh.x, sh.z) + cfg.radius > out);
+    expect(far.length).toBeGreaterThan(0);
+    for (const sh of far) expect(sh.alive).toBe(false);
+    expect(of(ev, "shardVoid").map((e) => e.id).sort()).toEqual(far.map((sh) => sh.id).sort());
+    expect(of(ev, "shardTake")).toHaveLength(0);
+    // Their clocks run out, and still none comes back in the void.
+    expect(of(s.run(cfg.respawn + 1), "shardSpawn").filter((e) => far.some((sh) => sh.id === e.id))).toHaveLength(0);
+  });
+
   it("start every round afresh", () => {
     const s = scene();
     const [a, b] = s.units as [ChampionUnit, ChampionUnit];

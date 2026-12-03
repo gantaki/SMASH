@@ -38,9 +38,13 @@ export const arena: ArenaConfig = {
     startAt: 30,
     zone: {
       shrinkSpeed: 0.3,
-      minRadius: 7,
+      minRadius: 0,
       damage: 5,
       tickInterval: 0.5,
+    },
+    void: {
+      gap: 6,
+      damage: 25,
     },
   },
 };
