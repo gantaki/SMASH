@@ -732,3 +732,39 @@ describe("quills (OnHit.barbs)", () => {
     expect(STATUSES.quills.companions).toBeFalsy();
   });
 });
+
+describe("jinx (the next ability started is lost)", () => {
+  const jinx = { id: "jinx", duration: 0.8, fizzle: { cooldown: 3, silence: 1.2 } } as const;
+
+  it("is a debuff: unstoppable does not keep it off, invulnerable does, a cleanse takes it off, a companion cannot carry it", () => {
+    const s = scene();
+    const ctx = s.ctx();
+    setStatus(s.b, "unstoppable", { time: 5 });
+    expect(applyStatus(ctx, s.b, jinx, { source: s.a })).toBe(true);
+    cleanse(ctx, s.b);
+    expect(hasStatus(s.b, "jinx")).toBe(false);
+    setStatus(s.b, "invulnerable", { time: 5 });
+    expect(applyStatus(ctx, s.b, jinx, { source: s.a })).toBe(false);
+    expect(STATUSES.jinx.companions).toBeFalsy();
+    // It blocks nothing by itself: the trap is the bearer's own press.
+    expect(Object.values(STATUSES.jinx.blocks).some(Boolean)).toBe(false);
+  });
+
+  it("fizzles the next ability its bearer starts (not a basic attack): the button waits, a silence follows, and it is spent", () => {
+    const s = scene();
+    applyStatus(s.ctx(), s.b, jinx, { source: s.a });
+    // The basic attack starts as ever, and the jinx stays.
+    s.press(1, "primary", 4, 14);
+    expect(of(s.run(TICK_DT * 2), "fizzle")).toEqual([]);
+    expect(hasStatus(s.b, "jinx")).toBe(true);
+    s.run(0.5);
+    s.press(1, "secondary", 4, 14);
+    const ev = s.run(TICK_DT * 2);
+    expect(of(ev, "fizzle").map((e) => [e.unit, e.slot])).toEqual([[s.b.id, "secondary"]]);
+    expect(of(ev, "castStart").filter((e) => e.slot === "secondary")).toEqual([]);
+    expect(hasStatus(s.b, "jinx")).toBe(false);
+    expect(statusTime(s.b, "silence")).toBeCloseTo(jinx.fizzle.silence, 1);
+    expect(s.b.cooldowns.secondary).toBeCloseTo(jinx.fizzle.cooldown, 1);
+    expect(statusOf(s.b, "silence")!.source).toBe(s.a.id);
+  });
+});

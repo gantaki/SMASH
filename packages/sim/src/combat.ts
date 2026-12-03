@@ -6,7 +6,7 @@ import { spikedWall, wallPenetration } from "./floor.ts";
 import { obstacleDistance, obstaclePenetration } from "./geometry.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { sicCompanion, spillCompanion } from "./companions.ts";
-import { abilityOf, championById, creditOf, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type Unit } from "./state.ts";
+import { abilityOf, championById, creditOf, effigyAbilityOf, isEffigy, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type StatusState, type Unit } from "./state.ts";
 import {
   addBarbs,
   addStacks,
@@ -14,16 +14,19 @@ import {
   applyStatus,
   barbStacks,
   applyStatuses,
+  blocked,
   breakOnDamage,
   clearStatuses,
   damageDealt,
   damageTaken,
   endRoll,
+  feedDoom,
   hasStatus,
   inBristleArc,
   isInvulnerable,
   isUnstoppable,
   removeStatus,
+  snuffDoom,
   stanceAbility,
   statusOf,
 } from "./status.ts";
@@ -63,8 +66,8 @@ const fighting = (ctx: Ctx): boolean => ctx.state.phase === "fight";
 /** Units that crowd control can affect right now. */
 export const controllable = (u: Unit): boolean => !u.dead && !isUnstoppable(u);
 
-/** Units that can be shoved, dragged or carried right now: controllable, and not floating. */
-export const movable = (u: Unit): boolean => controllable(u) && !hasStatus(u, "hover");
+/** Units that can be shoved, dragged or carried right now: controllable, and not floating. An effigy is never moved. */
+export const movable = (u: Unit): boolean => controllable(u) && !hasStatus(u, "hover") && !isEffigy(u);
 
 export function cancelCast(ctx: Ctx, u: Unit, reason: "cancelled" | "interrupted" = "interrupted"): void {
   if (u.kind !== "champion" || !u.cast) return;
@@ -109,6 +112,8 @@ export function restore(u: ChampionUnit, amount: number): number {
 export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | null, opts: HurtOptions = {}): boolean {
   const { state, events } = ctx;
   if (!fighting(ctx)) return false;
+  // An effigy takes nothing as a unit does: its owner's side strikes its victim through it, anyone else breaks wax.
+  if (target !== "orb" && target.kind === "companion" && isEffigy(target)) return hurtEffigy(ctx, target, damage, source, opts);
   const credit = creditOf(state, source ?? undefined);
   const creditId = credit?.id ?? -1;
   const dot = !!opts.dot;
@@ -250,9 +255,107 @@ function die(ctx: Ctx, u: ChampionUnit): void {
   u.roll = null;
   u.retaliate = { pending: false, timer: 0 };
   u.brace = null;
+  u.melt = null;
   clearStatuses(u);
   u.buffer = [];
   ctx.events.push({ t: "death", unit: u.id });
+}
+
+// ---------- an effigy (EffigyAbility, ADR 0030) ----------
+
+/** The ability an effigy was raised by, and the champion it stands for while that champion lives. */
+function effigyLink(ctx: Ctx, e: CompanionUnit): { share: number; victim: ChampionUnit } | null {
+  const owner = championById(ctx.state, e.owner);
+  const a = owner ? effigyAbilityOf(owner.champion) : undefined;
+  const victim = championById(ctx.state, e.target);
+  return a && victim && !victim.dead ? { share: a.share, victim } : null;
+}
+
+/**
+ * Damage to an effigy. From its owner's side it lands on the victim instead, the ability's share of it, as the same
+ * blow from the same side of the victim. From anybody else it takes the effigy's own health, and the victim feels
+ * nothing; at none left the effigy is broken.
+ */
+function hurtEffigy(ctx: Ctx, e: CompanionUnit, damage: number, source: Unit | null, opts: HurtOptions): boolean {
+  if (e.dead) return false;
+  if (source && source.team === e.team) {
+    // What is not a blow of theirs (a body they threw slamming into the wax) goes nowhere: the wax is theirs.
+    if (opts.dot) return false;
+    const link = effigyLink(ctx, e);
+    if (!link) return false;
+    const { victim, share } = link;
+    const from = opts.from ? { x: opts.from.x + victim.x - e.x, z: opts.from.z + victim.z - e.z } : undefined;
+    return hurt(ctx, victim, damage * share, source, { ...opts, ...(from ? { from } : {}) });
+  }
+  if (source && !opts.dot && !opts.exact) damage *= damageDealt(source);
+  // A touch breaks nothing.
+  if (damage <= 0) return true;
+  if (!opts.exact) damage *= ctx.state.tuning.damage;
+  e.hp -= damage;
+  const origin = opts.from ? { fromX: opts.from.x, fromZ: opts.from.z } : {};
+  ctx.events.push({ t: "damage", target: e.id, targetKind: "companion", source: creditOf(ctx.state, source ?? undefined)?.id ?? -1, amount: damage, absorbed: 0, reduced: 0, x: e.x, z: e.z, dot: !!opts.dot, ...origin });
+  if (e.hp <= 0) {
+    // Broken: gone from the field, with none of what a companion's death costs or gives.
+    e.hp = 0;
+    e.dead = true;
+    ctx.events.push({ t: "effigy", unit: e.id, victim: e.target, x: e.x, z: e.z, phase: "break" });
+  }
+  return true;
+}
+
+/**
+ * A hit on an effigy. Its owner's side: the whole hit lands on the victim where it stands (the share of its damage,
+ * its statuses, and its shove or pull as the same displacement the effigy would have been given), and the result is
+ * the victim's. Anybody else: only the damage, to the effigy.
+ */
+function hitEffigy(ctx: Ctx, e: CompanionUnit, onHit: OnHit, source: Unit | null, ox: number, oz: number, opts: HurtOptions): boolean {
+  if (e.dead) return false;
+  if (!source || source.team !== e.team) return hurt(ctx, e, onHit.damage, source, { ...opts, from: opts.from ?? { x: ox, z: oz } });
+  const link = effigyLink(ctx, e);
+  if (!link) return false;
+  const { victim, share } = link;
+  const dx = victim.x - e.x;
+  const dz = victim.z - e.z;
+  let hit: OnHit = { ...onHit, damage: onHit.damage * share };
+  let fx = ox + dx;
+  let fz = oz + dz;
+  const k = onHit.knockback;
+  if (k && k.over !== undefined) {
+    // A throw over the thrower: the flight the effigy would have made (to the thrower and `over` past it), as a shove.
+    const sx = source.x - e.x;
+    const sz = source.z - e.z;
+    const sd = Math.hypot(sx, sz) || 1;
+    const { over, ...plain } = k;
+    hit = { ...hit, knockback: { ...plain, distance: sd + over } };
+    fx = victim.x - sx / sd;
+    fz = victim.z - sz / sd;
+  }
+  const from = opts.from ? { x: opts.from.x + dx, z: opts.from.z + dz } : { x: fx, z: fz };
+  return applyOnHit(ctx, victim, hit, source, fx, fz, { ...opts, from });
+}
+
+// ---------- a doom going off ----------
+
+/**
+ * A doom goes off on `u` (its time ran out, or it was `snuffed`): its damage, credited to the champion that put it on
+ * (a blow that is not an attack: it cannot be countered). A doom that throws (StatusSpec.throws) also throws its
+ * bearer straight away from where that champion stands at this moment, a slam as any shove; the throw needs the
+ * champion alive and able to use its abilities then (not stunned, asleep, in fear or silenced): otherwise the doom
+ * only burns.
+ */
+export function burstDoom(ctx: Ctx, u: Unit, s: StatusState, snuffed: boolean): void {
+  const source = unitById(ctx.state, s.source) ?? null;
+  if (!hurt(ctx, u, s.amount, source, { dot: true, blow: true })) return;
+  const throws = s.throws && !u.dead && source && !source.dead && !blocked(source, "abilities") && movable(u) ? s.throws : undefined;
+  ctx.events.push({ t: "doomBurst", unit: u.id, source: s.source, x: u.x, z: u.z, snuffed, thrown: !!throws, fromX: source?.x ?? u.x, fromZ: source?.z ?? u.z });
+  if (!throws || !source) return;
+  const dx = u.x - source.x;
+  const dz = u.z - source.z;
+  const d = Math.hypot(dx, dz);
+  // Standing right on her there is no "away": thrown the way she faces.
+  const nx = d > 1e-6 ? dx / d : Math.sin(source.face);
+  const nz = d > 1e-6 ? dz / d : Math.cos(source.face);
+  knock(ctx, u, nx, nz, throws.distance, throws.duration, source);
 }
 
 /** Starting speed that slides the orb `distance` before its friction stops it. */
@@ -495,6 +598,7 @@ export function shoveDistance(k: NonNullable<OnHit["knockback"]>, far: number): 
  * pull drags toward it. Returns false if the hit did not land (see hurt()).
  */
 export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit | null, ox: number, oz: number, opts: HurtOptions = {}): boolean {
+  if (target !== "orb" && target.kind === "companion" && isEffigy(target)) return hitEffigy(ctx, target, onHit, source, ox, oz, opts);
   if (!hurt(ctx, target, onHit.damage, source, { ...opts, from: opts.from ?? { x: ox, z: oz } })) return false;
   if (target === "orb") {
     // What shoves a champion shoves the orb (a tug tugs it); a hook drags it in.
@@ -517,6 +621,9 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     const on = addStacks(ctx, target, "light", 1, onHit.light.maxStacks, onHit.light.duration, source);
     if (on) ctx.events.push({ t: "lighten", unit: target.id, source: on.owner, stacks: on.stacks });
   }
+  // A doom its own champion put on the target: fed by this hit, or snuffed (it goes off now, and may throw).
+  if (onHit.feedsDoom) feedDoom(ctx, target, onHit.feedsDoom, source);
+  if (onHit.snuffsDoom) snuffDoom(ctx, target, source);
   if (onHit.pull) pull(ctx, target, ox, oz, onHit.pull.stopDistance, onHit.pull.duration, creditOf(ctx.state, source ?? undefined)?.id ?? -1);
   if (onHit.knockback) {
     const dx = target.x - ox;
@@ -584,9 +691,12 @@ export function removeObstacle(ctx: Ctx, o: Obstacle): void {
 
 // ---------- area helpers ----------
 
-/** Everything `team` can damage: living enemy champions and companions, plus the orb. */
+/**
+ * Everything `team` can damage: living enemy champions and companions, plus the orb. And its own side's effigy: what
+ * the team does to that is done to the enemy it stands for (hitEffigy).
+ */
 export function hittables(ctx: Ctx, team: 0 | 1): Target[] {
-  const list: Target[] = ctx.state.units.filter((u) => u.team !== team && !u.dead);
+  const list: Target[] = ctx.state.units.filter((u) => !u.dead && (u.team !== team || isEffigy(u)));
   if (ctx.state.orb.alive) list.push("orb");
   return list;
 }

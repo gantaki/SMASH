@@ -14,6 +14,13 @@ const validStatus = (s: StatusSpec, where: string) => {
   // Damage reduction is never immunity: that is what `invulnerable` is for.
   if (s.id === "guard") expect(s.amount!, `${where}: a guard below 100%`).toBeLessThan(1);
   if (s.fading) expect(def.stacking, `${where}: only a "strongest" status can fade`).toBe("strongest");
+  // What a spec may add belongs to one status each: a doom that throws when it goes off, a jinx's price.
+  if (s.throws) {
+    expect(s.id, `${where}: only a doom throws`).toBe("doom");
+    expect(s.throws.distance, where).toBeGreaterThan(0);
+    expect(s.throws.duration, where).toBeGreaterThan(0);
+  }
+  expect(!!s.fizzle, `${where}: a jinx, and only a jinx, names what it costs`).toBe(s.id === "jinx");
 };
 
 const validOnHit = (h: OnHit, where = "onHit") => {
@@ -66,6 +73,8 @@ const onHits = (a: Ability): OnHit[] => {
       return [a.onTick];
     case "faultLine":
       return [a.onHit];
+    case "melt":
+      return [a.onRise];
     default:
       return [];
   }
@@ -109,13 +118,16 @@ describe("champion content", () => {
         const gust = q!.kind === "cone" && !!q!.onHit.knockback && !!q!.onHit.status?.some((s) => s.id === "weaken");
         // A blast that also turns shots away from her defends against both a dive and a volley (Lune's Repulse).
         const repulse = q!.kind === "nova" && !!q!.deflect;
-        expect(repulse || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge || gust, q!.id).toBe(true);
+        // Sinking out of reach for a moment, untouchable, defends as a brace does (Wick's Melt).
+        const melt = q!.kind === "melt";
+        expect(repulse || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge || gust || melt, q!.id).toBe(true);
         expect(c.abilities.companion!.kind).toBe("companionCommand");
       });
 
       it("puts control on E: it holds, moves or shuts down the enemy, announced (ADR 0021, GAME_DESIGN §3)", () => {
         const e = c.abilities.e!;
-        const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken"]);
+        // (A jinx shuts down the enemy's next button and ends in a silence: control earned by their own press.)
+        const CONTROL = new Set(["stun", "root", "adrift", "silence", "disarm", "slow", "ground", "sleep", "fear", "blind", "weaken", "jinx"]);
         const controls = (h: OnHit) => !!h.knockback || !!h.pull || !!h.status?.some((x) => CONTROL.has(x.id));
         // (A stripe that burns and slows whoever crosses it is control of where the enemy can go: Pyra's Firewall.)
         expect(onHits(e).some(controls), e.id).toBe(true);
@@ -125,13 +137,16 @@ describe("champion content", () => {
         expect(e.castTime ?? 0, e.id).toBeGreaterThan(0);
         // Free hard control is short (the control budget's rule 1): what holds outright lasts at most 1.2 s.
         for (const h of onHits(e)) for (const st of h.status ?? []) if (["stun", "root", "adrift", "silence", "fear"].includes(st.id)) expect(st.duration, e.id).toBeLessThanOrEqual(1.2);
+        // The silence a jinx ends in is held to the same.
+        for (const h of onHits(e)) for (const st of h.status ?? []) if (st.fizzle) expect(st.fizzle.silence, e.id).toBeLessThanOrEqual(1.2);
       });
 
       it("can move an enemy: an ability or the companion knocks back or pulls (§2.3)", () => {
         // A champion that cannot shove at all goes here, with the reason. It can still be slammed, and its kit should
         // then hold an enemy in place for someone else's wall (design guide, §3).
         const NO_SHOVE: Record<string, string> = {};
-        const shoves = (h: OnHit) => h.knockback !== undefined || h.pull !== undefined;
+        // (A doom that throws its bearer when it burns down is a shove too: Wick's Hex Candle.)
+        const shoves = (h: OnHit) => h.knockback !== undefined || h.pull !== undefined || !!h.status?.some((s) => s.throws);
         const cmd = c.companion!.command;
         const companion = cmd.kind === "roll" || cmd.kind === "pounce" || cmd.kind === "chase" ? shoves(cmd.onHit) : cmd.kind === "post" && !!cmd.launch && shoves(cmd.launch.onHit);
         // An EX version counts.
@@ -238,6 +253,8 @@ describe("champion content", () => {
           const through = a.kind === "projectile" ? a.throughCompanion : undefined;
           // A shot that knocks a mine on or sets it off needs a mine to do it to.
           if (through?.kind === "nudge" || through?.kind === "detonate") expect(c.companion!.command.kind, a.id).toBe("chase");
+          // A shot stamped on whoever a circle holds needs a companion that draws one.
+          if (through?.kind === "stamp") expect(c.companion!.command.kind, a.id).toBe("circle");
           if (a.kind === "projectile" && a.unload) {
             // Every round left flies at once: the fan is the full drum.
             expect(a.fan?.count, a.id).toBe(a.magazine?.rounds);
@@ -276,7 +293,7 @@ describe("champion content", () => {
           if (a.kind === "dash") expect(a.castTime ?? 0, a.id).toBeGreaterThan(0);
           // A roll spins up on the spot first: that is its warning.
           if (a.kind === "roll") expect(a.windup, a.id).toBeGreaterThan(REACTION_TO_SHOVE);
-          const shoves = onHits(a).some((h) => h.knockback !== undefined || h.pull !== undefined);
+          const shoves = onHits(a).some((h) => h.knockback !== undefined || h.pull !== undefined || !!h.status?.some((s) => s.throws));
           // A veil's ambush is landed by the basic attack, which has its own wind-up (checked below).
           const warned = (a.castTime ?? 0) > 0 || a.kind === "brace" || a.kind === "leap" || a.kind === "counter" || a.kind === "roll" || a.kind === "veil";
           if (a.kind === "veil" && a.ambush) expect(c.abilities.primary!.castTime ?? 0, a.id).toBeGreaterThanOrEqual(REACTION_TO_SHOVE);

@@ -17,6 +17,9 @@ import {
   wallDistance,
   isAirborne,
   surfaceAt,
+  EFFIGY,
+  effigyAbilityOf,
+  isEffigy,
   type ChampionUnit,
   type CompanionUnit,
   type MatchState,
@@ -318,6 +321,13 @@ export class GameView {
       view.setVeil("none");
       return view;
     }
+    if (isEffigy(u)) {
+      // An effigy is a unit of the companion kind that is not its owner's companion: its own wax doll.
+      const doll = new CompanionView(u, ally, false, this.particles, EFFIGY);
+      this.pets.set(u.id, doll);
+      this.scene.add(doll.root);
+      return doll;
+    }
     const owner = this.latest.units.find((o) => o.id === u.owner) as ChampionUnit;
     const def = getChampion(owner.champion).companion!;
     // A companion whose body is a code effect (the Wisp) is drawn in its owner's colours.
@@ -367,6 +377,14 @@ export class GameView {
       keepPrograms(this.renderer, this.keptPrograms);
       this.scene.remove(view.root);
       view.dispose();
+      // An effigy its kit raises, the same way.
+      if (!effigyAbilityOf(u.champion)) continue;
+      const doll = new CompanionView(stub, u.team === this.viewerTeam, false, this.particles, EFFIGY);
+      this.scene.add(doll.root);
+      this.renderer.compileAsync(doll.root, this.camera, this.scene).catch((e: unknown) => console.warn("[effigy warm-up]", e));
+      keepPrograms(this.renderer, this.keptPrograms);
+      this.scene.remove(doll.root);
+      doll.dispose();
     }
   }
 
@@ -602,7 +620,14 @@ export class GameView {
         champ.ensureRagdoll(u, this.scene, this.ragdollWorld, this.pose(u), this.deaths.get(u.id));
         champ.setVeil(this.veilLook(u));
         champ.update(u, this.pose(u), time, dt);
-      } else (view as CompanionView).update(u, this.pose(u), time, dt);
+      } else {
+        (view as CompanionView).update(u, this.pose(u), time, dt);
+        if (isEffigy(u)) {
+          // Its thread, to the champion it stands for: not into the fog, which would give that champion away.
+          const victim = u.dead ? undefined : state.units.find((o) => o.id === u.target);
+          (view as CompanionView).tether(victim && !victim.dead && !(fogTeam !== null && !visibleTo(state, fogTeam, victim)) ? this.pose(victim) : null);
+        }
+      }
       this.wade(state, u, view.root, dt);
     }
     this.fog.update(state, fogTeam, this.pose, realDt);
@@ -1794,6 +1819,77 @@ export class GameView {
           p.emit(e.x, 1.2, e.z, { n: 16, spd: 2, vy: 2, col: rgb("#ffe08a"), col2: rgb("#ff5a1f"), life: 0.4, size: 0.35 });
           this.sound("fire_charge", e.x, e.z, 0.7);
           break;
+        // ---------- Wick's hexes: placeholders (plain particles and rings, borrowed sounds) ----------
+        case "fizzle": {
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          // The button that was pressed goes up in a green puff, and the word says why nothing happened.
+          p.emit(u.x, 1.6, u.z, { n: 26, spd: 3, up: 0.6, col: HEX_GREEN[0], col2: HEX_GREEN[1], life: 0.5, size: 0.4, drag: 2.5, jit: 0.5 });
+          fx.wave(u.x, u.z, 1.3, 0x9dff00, 0.3);
+          overlay.floatText(u.x, 2.8, u.z, "Jinxed!", "#9dff00", true);
+          this.sound("cast_cancel", u.x, u.z);
+          break;
+        }
+        case "doomFed": {
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          p.emit(u.x, 2.9, u.z, { n: 10, spd: 1.6, up: 0.8, col: WAX[0], col2: WAX[1], life: 0.4, size: 0.3, jit: 0.25 });
+          overlay.floatText(u.x, 3.1, u.z, `+${e.fed}`, "#ffb347");
+          break;
+        }
+        case "doomBurst": {
+          const u = unit(e.unit);
+          if (u && this.unseen(state, u)) break;
+          // The candle goes off over the head; thrown, a ring runs out from where the witch stood, the way it throws.
+          p.emit(e.x, 2.6, e.z, { n: 46, spd: 6, up: 0.5, col: WAX[0], col2: FLAME[1], life: 0.55, size: 0.5, drag: 2.5, grav: 4, jit: 0.4 });
+          fx.wave(e.x, e.z, 1.6, 0xffb347, 0.3, true);
+          fx.light(e.x, 2.2, e.z, 0xffb347, 120, 0.3);
+          const away = Math.hypot(e.x - e.fromX, e.z - e.fromZ);
+          if (e.thrown && away > 1e-6) p.emit(e.x, 1, e.z, { n: 16, spd: 7, dx: (e.x - e.fromX) / away, dz: (e.z - e.fromZ) / away, cone: 0.5, col: FLAME[0], col2: FLAME[1], life: 0.35, size: 0.4, drag: 2 });
+          this.sound("fire_explosion", e.x, e.z, 0.6);
+          this.shakeAt(e.x, e.z, 0.25);
+          break;
+        }
+        case "melt": {
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          p.emit(e.x, 0.9, e.z, { n: 24, spd: 1.5, vy: -2, col: WAX[0], col2: WAX[1], life: 0.4, size: 0.4, jit: 0.5 });
+          fx.wave(e.x, e.z, 1.1, 0xf3e3b3, 0.3);
+          break;
+        }
+        case "rise": {
+          const u = unit(e.unit);
+          if (!u || this.unseen(state, u)) break;
+          const a = abilityById(e.abilityId);
+          fx.wave(e.x, e.z, e.radius, a?.color ?? 0xf3e3b3, 0.38, true);
+          fx.disc(e.x, e.z, e.radius, a?.color ?? 0xf3e3b3, 0.3, 0.3);
+          p.emit(e.x, 0.3, e.z, { n: 34, spd: 4, up: 1, vy: 2, col: WAX[0], col2: WAX[1], life: 0.5, size: 0.42, drag: 2, grav: 5 });
+          this.sound("nova", e.x, e.z, 0.6);
+          break;
+        }
+        case "companionCircle":
+          fx.wave(e.x, e.z, e.radius, 0xf3e3b3, e.closeTime);
+          break;
+        case "circleBreak": {
+          // The line snaps round whoever stepped over it.
+          for (let i = 0; i < 16; i++) {
+            const a = (i / 16) * Math.PI * 2;
+            p.emit(e.x + Math.cos(a) * 2.8, 0.2, e.z + Math.sin(a) * 2.8, { n: 3, spd: 2.5, up: 1, vy: 2, col: WAX[0], col2: WAX[1], life: 0.45, size: 0.34, grav: 5 });
+          }
+          const t = unit(e.target);
+          if (t && !this.unseen(state, t)) fx.wave(t.x, t.z, 1.4, 0xffd23f, 0.3, true);
+          this.sound("stun", e.x, e.z);
+          break;
+        }
+        case "effigy": {
+          const c = unit(e.unit);
+          const col = this.palette(c, state);
+          const h = e.phase === "rise" ? 0.3 : 0.9;
+          p.emit(e.x, h, e.z, { n: e.phase === "break" ? 46 : 28, spd: e.phase === "break" ? 5 : 3, up: 0.8, vy: e.phase === "rise" ? 2.5 : 0.5, col: col[0], col2: col[1], life: 0.55, size: 0.45, drag: 2, grav: e.phase === "rise" ? 0 : 5, jit: 0.4 });
+          if (e.phase === "rise") fx.wave(e.x, e.z, 1.2, teamHex(c?.team ?? 0), 0.35, true);
+          if (e.phase === "break") this.sound("wood_break", e.x, e.z);
+          break;
+        }
         case "explosion":
           fx.boom(e.x, e.z, e.radius, [rgb("#ffd36b"), rgb("#c0392b")], 0xff7a2b);
           p.emit(e.x, 0.8, e.z, { n: 80, spd: 10, up: 1, vy: 2.5, col: rgb("#ffd36b"), col2: rgb("#5a1a0a"), life: 0.9, size: 0.7, drag: 1.5, grav: 6, jit: 1 });
@@ -1807,6 +1903,11 @@ export class GameView {
     }
   }
 }
+
+/** Wick's placeholder particles: wax, its flame, and the green of a jinx. */
+const WAX: [RGB, RGB] = [rgb("#f3e3b3"), rgb("#8a6f4a")];
+const FLAME: [RGB, RGB] = [rgb("#ffd27a"), rgb("#b3421a")];
+const HEX_GREEN: [RGB, RGB] = [rgb("#d8ff7a"), rgb("#3a6b00")];
 
 /** Fx's plain visuals, left out for an event a champion's module draws itself. */
 const MUTED_FX = new Set(["wave", "disc", "cone", "boom", "light", "scorch"]);

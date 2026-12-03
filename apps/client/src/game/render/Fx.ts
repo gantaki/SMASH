@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { abilityById, getChampion, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { abilityOf, castChargeShare, castProgress, chargedLength, companionPushOf, reach, stanceAbility, statusStrength, statusTime, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
+import { abilityOf, castChargeShare, castProgress, chargedLength, companionPushOf, effigyVictim, reach, stanceAbility, statusStrength, statusTime, type ChampionUnit, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { propModel } from "./characters.ts";
 import type { Particles } from "./Particles.ts";
@@ -86,6 +86,8 @@ interface CastView {
   stretch?: THREE.Object3D;
   /** A fan of shots: the fill of every ray (`progress` is one of them); they grow together. */
   rays?: THREE.Object3D[];
+  /** An effigy being raised: the mark on whoever it will stand for, moved to that champion every frame. */
+  mark?: THREE.Object3D;
 }
 
 /** A strip on the ground from a point along a direction: the path of a charge, a roll, a pounce. */
@@ -180,6 +182,8 @@ export class Fx {
   private readonly leaps = new Map<number, AreaView>();
   /** Bracing champions (the burst to come), Colosseums and gravity wells: areas that last a while. */
   private readonly braces = new Map<number, AreaView>();
+  /** Melted champions: the area the rise will touch, filling up as it comes. */
+  private readonly melts = new Map<number, AreaView>();
   /** Bristling champions: the arc their quills guard. */
   private readonly bristles = new Map<number, AreaView>();
   /** Rolls spinning up: the path to come. */
@@ -588,6 +592,22 @@ export class Fx {
         strip.group.add(arrow);
       }
       return { group: strip.group, abilityId: a.id, progress: strip.fill, kind: a.kind, stretch: strip.stretch };
+    } else if (a.kind === "effigy") {
+      // Where the effigy will rise, in front of the caster (the group turns with the aim), and a mark on whoever it
+      // will stand for: the mark is put on that champion every frame (sync).
+      const base = new THREE.Mesh(G.circle, basic(team, 0.18));
+      base.scale.setScalar(a.radius);
+      const edge = new THREE.Mesh(G.ring, basic(team, 0.8));
+      edge.scale.setScalar(a.radius);
+      edge.position.y = 0.008;
+      const fill = new THREE.Mesh(G.circle, basic(a.color, 0.5, true));
+      fill.position.y = 0.005;
+      for (const m of [base, edge, fill]) m.position.z = a.distance;
+      const mark = new THREE.Mesh(G.band, basic(a.color, 0.85, true));
+      mark.position.y = 0.012;
+      group.add(base, edge, fill, mark);
+      this.group.add(group);
+      return { group, abilityId: a.id, progress: fill, kind: a.kind, mark };
     } else if (a.kind === "wall") {
       // The footprint of the wall: across the line of aim.
       const base = new THREE.Mesh(G.line, basic(team, 0.75));
@@ -882,6 +902,21 @@ export class Fx {
             else if (a.kind === "recoil") v.progress.scale.setScalar(Math.max(0.01, a.cone.range * k));
             else if (a.kind === "bristle") v.progress.scale.setScalar(Math.max(0.01, BRISTLE_ARC * k));
             else if (a.kind === "smash") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
+            else if (a.kind === "effigy") {
+              v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
+              // The mark closes in on whoever would be named now (it follows the cursor to the nearest one in sight).
+              const victim = effigyVictim(state, u, a);
+              if (v.mark) v.mark.visible = !!victim;
+              if (v.mark && victim) {
+                const vp = pos(victim);
+                const rot = v.group.rotation.y;
+                const dx = vp.x - p.x;
+                const dz = vp.z - p.z;
+                v.mark.position.x = dx * Math.cos(rot) - dz * Math.sin(rot);
+                v.mark.position.z = dx * Math.sin(rot) + dz * Math.cos(rot);
+                v.mark.scale.setScalar(victim.radius * (2.2 - 1.1 * k));
+              }
+            }
           }
         }
       }
@@ -933,6 +968,21 @@ export class Fx {
     }
     this.prune(this.braces, seen);
     this.stoneskin.retain(seen);
+
+    // Melted: the area the rise will touch, filling up as it comes (a puddle is seen, and so is what it is about to do).
+    seen.clear();
+    for (const u of state.units) {
+      if (u.kind !== "champion" || u.dead || !u.melt) continue;
+      const a = abilityOf(u, u.melt.slot);
+      if (a?.kind !== "melt") continue;
+      seen.add(u.id);
+      let v = this.melts.get(u.id);
+      if (!v) this.melts.set(u.id, (v = this.makeArea(a.radius, u.team, a.color, true)));
+      const p = pos(u);
+      v.group.position.set(p.x, 0.035, p.z);
+      v.fill?.scale.setScalar(Math.max(0.01, a.radius * (1 - u.melt.time / a.duration)));
+    }
+    this.prune(this.melts, seen);
 
     // Charges drawn by a code effect (Cairn's Ram): the bow wave under the champion, the scrape behind.
     seen.clear();
@@ -1183,6 +1233,7 @@ export class Fx {
     this.prune(this.leaps, none);
     this.prune(this.channels, none);
     this.prune(this.braces, none);
+    this.prune(this.melts, none);
     this.prune(this.bristles, none);
     this.prune(this.rolls, none);
     this.prune(this.arenas, none);

@@ -1,14 +1,14 @@
 // Companions. A companion is not on the field until its owner commands it: it appears beside the owner, carries the
 // command out (CompanionDef.command) and leaves. Killed while out, it cannot be summoned again for a while.
 
-import { arena, getChampion, rules, type CompanionDef, type OnHit } from "@smash/content";
+import { arena, getChampion, rules, type Ability, type CompanionDef, type OnHit } from "@smash/content";
 import { applyOnHit, damageStructuresInArea, heal, hittables, hurt, movable, moveForced, pushCrates, targetPos } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { clearLine, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile, spawnZone } from "./projectiles.ts";
-import { championById, chargeShareOf, companionOf, enemiesOf, holdCharge, offGround, resetCompanion, unitById, type ChampionUnit, type CompanionUnit, type Unit } from "./state.ts";
+import { championById, champions, chargeShareOf, companionOf, effigyOf, enemiesOf, holdCharge, isEffigy, offGround, resetCompanion, unitById, type ChampionUnit, type CompanionUnit, type Unit } from "./state.ts";
 import { applyStatus, blocked, clearStatuses, displacementFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
@@ -242,6 +242,79 @@ export function blowCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: num
   c.tz = tz;
   ctx.events.push({ t: "companionBlow", unit: c.id, x: c.x, z: c.z, dx: nx, dz: nz });
   return true;
+}
+
+/** The enemy champions standing inside a companion's circle (the `circle` command), drawn or still closing. */
+function circled(ctx: Ctx, c: CompanionUnit, radius: number): ChampionUnit[] {
+  return champions(ctx.state).filter((e) => e.team !== c.team && !e.dead && Math.hypot(e.x - c.tx, e.z - c.tz) < radius);
+}
+
+/**
+ * Its owner's shot hits the companion that has drawn a circle (a shot with `throughCompanion: stamp`): the shot's
+ * onHit lands on every enemy champion standing inside the circle. Returns whether there was a circle to stamp through.
+ */
+export function stampCompanion(ctx: Ctx, owner: ChampionUnit, onHit: OnHit): boolean {
+  const c = companionOf(ctx.state, owner);
+  const cmd = c ? companionDef(ctx.state, c).command : undefined;
+  if (!c || c.dead || c.mode !== "circle" || cmd?.kind !== "circle") return false;
+  for (const e of circled(ctx, c, cmd.radius)) applyOnHit(ctx, e, onHit, owner, c.tx, c.tz);
+  return true;
+}
+
+/**
+ * One tick of a circle (the `circle` command): it closes, then stands. Once it has closed, the first enemy champion
+ * to cross its line on the ground, either way, takes the command's onCross, and the circle breaks. In the air the
+ * line is not touched: a leap counts as being where it comes down from the moment it leaves the ground, a flight
+ * crosses nothing, and a blink goes from one side to the other without passing the line.
+ */
+function circle(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"], { kind: "circle" }>): void {
+  c.modeTime -= ctx.dt;
+  if (c.modeTime <= 0) return leave(ctx, c);
+  const closed = c.modeTime <= cmd.duration;
+  const inside: number[] = [];
+  let crossed: ChampionUnit | undefined;
+  for (const e of champions(ctx.state)) {
+    if (e.team === c.team || e.dead) continue;
+    const at = e.leap ? { x: e.leap.x1, z: e.leap.z1 } : e;
+    const isIn = Math.hypot(at.x - c.tx, at.z - c.tz) < cmd.radius;
+    if (isIn) inside.push(e.id);
+    if (!closed || crossed || isIn === c.inside.includes(e.id) || offGround(e)) continue;
+    // A blink this tick took it from one side to the other without touching the line.
+    if (ctx.events.some((ev) => ev.t === "blink" && ev.unit === e.id)) continue;
+    crossed = e;
+  }
+  c.inside = inside;
+  if (!crossed || ctx.state.phase !== "fight") return;
+  applyOnHit(ctx, crossed, cmd.onCross, c, c.tx, c.tz);
+  ctx.events.push({ t: "circleBreak", unit: c.id, target: crossed.id, x: c.tx, z: c.tz });
+  leave(ctx, c);
+}
+
+/**
+ * An effigy rises (EffigyAbility): its owner's effigy unit comes onto the field `distance` meters in front of the
+ * owner, standing for `victim`: solid like a companion lying as cover, with the ability's health, for its duration.
+ * One that already stands is replaced.
+ */
+export function raiseEffigy(ctx: Ctx, owner: ChampionUnit, a: Extract<Ability, { kind: "effigy" }>, victim: ChampionUnit): void {
+  const { state } = ctx;
+  const e = effigyOf(state, owner);
+  if (!e) return;
+  resetCompanion(e, owner, true);
+  // Beside whatever solid stands there, never inside it.
+  const p = resolveSolid(state, owner.x + Math.sin(owner.face) * a.distance, owner.z + Math.cos(owner.face) * a.distance, a.radius);
+  Object.assign(e, { x: p.x, z: p.z, tx: p.x, tz: p.z, hp: a.hp, maxHp: a.hp, radius: a.radius, dead: false, mode: "cover", modeTime: a.duration, target: victim.id, face: Math.atan2(victim.x - p.x, victim.z - p.z) } satisfies Partial<CompanionUnit>);
+  ctx.events.push({ t: "effigy", unit: e.id, victim: victim.id, x: e.x, z: e.z, phase: "rise" });
+}
+
+/** One tick of an effigy: it stands until its time is up, or until the champion it stands for is dead. */
+function effigy(ctx: Ctx, e: CompanionUnit): void {
+  e.vx = e.vz = 0;
+  e.forced = null;
+  e.modeTime -= ctx.dt;
+  const victim = championById(ctx.state, e.target);
+  if (e.modeTime > 0 && victim && !victim.dead) return;
+  e.dead = true;
+  ctx.events.push({ t: "effigy", unit: e.id, victim: e.target, x: e.x, z: e.z, phase: "end" });
 }
 
 /** A lantern's light falls on its side: allied champions within its reach are healed at its strength for a moment. */
@@ -495,6 +568,14 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
     if (fight && c.respawn > 0) c.respawn = Math.max(0, c.respawn - dt);
     return;
   }
+  if (isEffigy(c)) {
+    // Not a companion in anything but its kind: it stands, and ends with its owner (ADR 0030).
+    if (owner.dead) {
+      c.dead = true;
+      ctx.events.push({ t: "effigy", unit: c.id, victim: c.target, x: c.x, z: c.z, phase: "end" });
+    } else effigy(ctx, c);
+    return;
+  }
   if (owner.dead) return leave(ctx, c);
   runDownStatuses(ctx, c);
   tickPeriodicStatuses(ctx, c);
@@ -506,6 +587,13 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
     c.vx = (c.x - ox) / dt;
     c.vz = (c.z - oz) / dt;
   };
+  // A circle stands on the floor where it was drawn, whatever happens to the companion over it meanwhile (a shove, a stun).
+  if (c.mode === "circle") {
+    const cmd = def.command;
+    if (cmd.kind !== "circle") return leave(ctx, c);
+    circle(ctx, c, cmd);
+    if (c.dead) return;
+  }
 
   if (c.forced) {
     moveForced(ctx, c);
@@ -573,6 +661,12 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           c.modeTime = cmd.duration;
           c.attackTimer = 0;
           ctx.events.push({ t: "companionLantern", unit: c.id, x: c.x, z: c.z, radius: cmd.radius, duration: cmd.duration });
+        } else if (cmd.kind === "circle") {
+          // Where it was sent, it draws its circle on the floor round that point: closing first, then standing.
+          c.mode = "circle";
+          c.modeTime = cmd.closeTime + cmd.duration;
+          c.inside = circled(ctx, c, cmd.radius).map((e) => e.id);
+          ctx.events.push({ t: "companionCircle", unit: c.id, x: c.tx, z: c.tz, radius: cmd.radius, closeTime: cmd.closeTime, duration: cmd.duration });
         } else if (cmd.kind === "chase") {
           // Down where it was thrown: it lies there in plain sight until it wakes.
           c.mode = "arm";
@@ -697,6 +791,12 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       if (c.modeTime <= 0) return leave(ctx, c);
       break;
     }
+    case "circle":
+      // It hangs over the middle of its circle (the circle's own clock runs above).
+      gx = c.tx;
+      gz = c.tz;
+      speed = def.commandSpeed;
+      break;
   }
 
   let stepLen = 0;

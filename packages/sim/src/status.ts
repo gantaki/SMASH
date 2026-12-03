@@ -3,10 +3,10 @@
 // Nothing else in the sim reads or writes `unit.status` directly: it goes through these functions.
 
 import { STATUSES, STATUS_IDS, getChampion, rules, type Ability, type AbilitySlot, type OnHit, type StatusBlocks, type StatusId, type StatusSpec, type StatusStat } from "@smash/content";
-import { cancelCast, heal, hurt } from "./combat.ts";
+import { burstDoom, cancelCast, heal, hurt } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { angleDiff } from "./math.ts";
-import { abilityOf, creditOf, unitById, type ChampionUnit, type MatchState, type StatusState, type Unit } from "./state.ts";
+import { abilityOf, creditOf, isEffigy, unitById, type ChampionUnit, type MatchState, type StatusState, type Unit } from "./state.ts";
 
 const DEG = Math.PI / 180;
 
@@ -163,7 +163,8 @@ export const isUnstoppable = (u: Unit): boolean =>
 
 /** Whether `id` would take on this unit right now (it is alive, can carry it, and is not immune to it). */
 export function canReceive(u: Unit, id: StatusId): boolean {
-  if (u.dead) return false;
+  // An effigy is wax: nothing takes on it (what its owner's side puts on it lands on its victim instead, combat.ts).
+  if (u.dead || isEffigy(u)) return false;
   const def = STATUSES[id];
   if (u.kind === "companion" && !def.companions) return false;
   if (def.category === "control") return !isUnstoppable(u);
@@ -265,6 +266,10 @@ export function applyStatus(ctx: Ctx, u: Unit, spec: StatusSpec, opts: ApplyOpti
   } else {
     setStatus(u, id, { time: duration, amount, fading, source, slot });
   }
+  // What a spec adds for its one status (a doom that throws, a jinx's price) is kept with the status it put on.
+  const on = u.status[id];
+  if (on && spec.throws) on.throws = spec.throws;
+  if (on && spec.fizzle) on.fizzle = spec.fizzle;
   if (def.interrupts) interrupt(ctx, u, id);
   ctx.events.push({ t: "status", unit: u.id, status: id, duration, source });
   return true;
@@ -329,6 +334,58 @@ export function addBarbs(ctx: Ctx, u: Unit, count: number, source: Unit | null):
   if (on) ctx.events.push({ t: "barbs", unit: u.id, source: on.owner, stacks: on.stacks });
 }
 
+// ---------- a doom that is fed and snuffed, a jinx that is spent ----------
+
+/** The doom `owner` (a champion's id) put on the unit, if it carries one of that champion's. */
+export function doomOf(u: Unit, owner: number): StatusState | undefined {
+  const s = statusOf(u, "doom");
+  return s && s.source === owner ? s : undefined;
+}
+
+/**
+ * A hit feeds the doom its own champion put on the unit (OnHit.feedsDoom): `damage` more when it goes off, at most
+ * `times` times a doom. Returns whether there was one to feed, with room.
+ */
+export function feedDoom(ctx: Ctx, u: Unit, feed: { damage: number; times: number }, source: Unit | null): boolean {
+  const owner = creditOf(ctx.state, source ?? undefined)?.id ?? -1;
+  const s = owner >= 0 ? doomOf(u, owner) : undefined;
+  if (!s || (s.fed ?? 0) >= feed.times) return false;
+  s.fed = (s.fed ?? 0) + 1;
+  s.amount += feed.damage;
+  ctx.events.push({ t: "doomFed", unit: u.id, source: owner, fed: s.fed, amount: s.amount });
+  return true;
+}
+
+/**
+ * A hit snuffs the doom its own champion put on the unit (OnHit.snuffsDoom): it goes off now, as when its time runs
+ * out. Returns whether there was one.
+ */
+export function snuffDoom(ctx: Ctx, u: Unit, source: Unit | null): boolean {
+  const owner = creditOf(ctx.state, source ?? undefined)?.id ?? -1;
+  const s = owner >= 0 ? doomOf(u, owner) : undefined;
+  if (!s) return false;
+  removeStatus(ctx, u, "doom", "consumed");
+  burstDoom(ctx, u, s, true);
+  return true;
+}
+
+/**
+ * A jinxed champion is about to start an ability in `slot` (never its basic attack): the ability is lost instead. The
+ * button goes on the jinx's cooldown (or keeps its own, if that is longer), the champion is silenced, and the jinx is
+ * spent. Returns whether it fizzled.
+ */
+export function jinxFizzle(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, abilityId: string): boolean {
+  const s = slot === "primary" ? undefined : statusOf(u, "jinx");
+  if (!s) return false;
+  removeStatus(ctx, u, "jinx", "consumed");
+  ctx.events.push({ t: "fizzle", unit: u.id, slot, abilityId });
+  if (s.fizzle) {
+    u.cooldowns[slot] = Math.max(u.cooldowns[slot], s.fizzle.cooldown * ctx.state.tuning.cooldown);
+    applyStatus(ctx, u, { id: "silence", duration: s.fizzle.silence }, { source: unitById(ctx.state, s.source) ?? null });
+  }
+  return true;
+}
+
 /** Drops everything (death, a new round). No events. */
 export function clearStatuses(u: Unit): void {
   u.status = {};
@@ -367,7 +424,7 @@ export function runDownStatuses(ctx: Ctx, u: Unit): void {
     if (s.time > 0) continue;
     removeStatus(ctx, u, id, "expired");
     // What its time running out does (a doom): after it is off, so a blow that kills finds nothing left to clear.
-    if (STATUSES[id].onExpire === "damage") hurt(ctx, u, s.amount, unitById(ctx.state, s.source) ?? null, { dot: true, blow: true });
+    if (STATUSES[id].onExpire === "damage") burstDoom(ctx, u, s, false);
   }
 }
 
