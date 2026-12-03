@@ -253,6 +253,11 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   const again = recastOpen(u, slot);
   if (again) {
     if (!canAct(ctx, u) || abilityBlocked(u, slot, again)) return false;
+    // Jinxed: a second leap is a start like any other. It is lost, and its window with it.
+    if (jinxFizzle(ctx, u, slot, again.id)) {
+      u.recast = null;
+      return true;
+    }
     leapAgain(ctx, u, slot, again);
     return true;
   }

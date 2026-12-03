@@ -3,11 +3,12 @@
 // every fault the review of the merge found that a match of two or four can reach. (One it cannot: an Encore caught by an
 // ally who is inside another ally needs three on a side; projectiles.ts asks `onField` of the catcher all the same.)
 import { describe, expect, it } from "vitest";
-import { feint, gulp, latch, rules, trill, wick, type AbilitySlot } from "@smash/content";
+import { feint, fold, gulp, latch, rules, trill, wick, type AbilitySlot } from "@smash/content";
 import { TICK_DT, companionOf, createMatch, emptyInput, hasStatus, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
-import { hurt, pull } from "./combat.ts";
+import { applyOnHit, hurt, pull } from "./combat.ts";
+import { applyStatuses } from "./status.ts";
 import { placeDouble, rideOn } from "./companions.ts";
 
 interface Scene {
@@ -57,8 +58,14 @@ const pincer = feint.abilities.secondary!;
 const melt = wick.abilities.q!;
 const fermata = trill.abilities.e!;
 const daCapo = trill.abilities.ultimate!;
+const paperFrog = fold.abilities.e!;
+const pounce = latch.abilities.mobility!;
+const jinx = wick.abilities.e!;
 if (dragline.kind !== "projectile" || !dragline.tether || tongue.kind !== "projectile" || !tongue.tongue || pincer.kind !== "projectile" || melt.kind !== "melt" || fermata.kind !== "slowDome" || daCapo.kind !== "rewind") {
   throw new Error("A kit changed shape: these tests are written for a line that perches, a tongue, a shove shot, a melt, a slow dome and a rewind");
+}
+if (paperFrog.kind !== "groundAoe" || paperFrog.onHit.damage !== 0 || pounce.kind !== "leap" || !pounce.recast || jinx.kind !== "projectile" || !jinx.onHit.status?.some((st) => st.id === "jinx")) {
+  throw new Error("A kit changed shape: these tests are written for a circle that only puts a status on, a leap with a second press and a shot that jinxes");
 }
 
 /** The classic arena's concrete wall beside the middle stands along z at x = 8 (GAME_DESIGN §2.2). */
@@ -230,5 +237,45 @@ describe("the shots of one press, a champion's and its Double's", () => {
     expect(ev.some((e) => e.t === "counter" && e.unit === foe.id)).toBe(true);
     // …and the second threw him along its own flight, toward Feint.
     expect(foe.z).toBeLessThan(-1.5);
+  });
+});
+
+describe("what one kit's control does to a champion in the middle of another kit's action (the review of the pull request)", () => {
+  it("a ground strike that deals no damage does not reach a perch: a Paper Frog under a perched champion folds nobody", () => {
+    const s = scene("fold", "latch");
+    const [f] = s.c as [ChampionUnit, ChampionUnit];
+    const l = perchOnWall(s, 1);
+    // The circle goes off under him: a ground strike, as a damaging one that the perch is over.
+    expect(applyOnHit(ctxOf(s.state), l, paperFrog.onHit, f, l.x, l.z, { ground: true })).toBe(false);
+    expect(hasStatus(l, "frog")).toBe(false);
+    // Down from the wall, the same circle folds him.
+    s.press(1, "primary", l.x - 2, l.z);
+    s.run(0.2);
+    expect(l.perch).toBeNull();
+    expect(applyOnHit(ctxOf(s.state), l, paperFrog.onHit, f, l.x, l.z, { ground: true })).toBe(true);
+    expect(hasStatus(l, "frog")).toBe(true);
+  });
+
+  it("a jinx takes a leap's second press as it takes any start: no second leap, the window shut, the jinx spent", () => {
+    const s = scene("wick", "latch");
+    const [w, l] = s.c as [ChampionUnit, ChampionUnit];
+    place(w, -10, 6);
+    place(l, -2, -2);
+    s.press(1, "mobility", 1, -2);
+    for (let i = 0; i < 120 && !(l.recast && !l.leap); i++) s.run(TICK_DT);
+    expect(l.recast).not.toBeNull();
+    expect(l.leap).toBeNull();
+    // Wick's Jinx lands on him inside the window.
+    applyStatuses(ctxOf(s.state), l, jinx.onHit.status!.filter((st) => st.id === "jinx"), { source: w });
+    expect(hasStatus(l, "jinx")).toBe(true);
+    const at = { x: l.x, z: l.z };
+    s.press(1, "mobility", l.x + 3, l.z);
+    const ev = s.run(0.1);
+    expect(ev.some((e) => e.t === "fizzle" && e.unit === l.id)).toBe(true);
+    expect(l.leap).toBeNull();
+    expect(l.recast).toBeNull();
+    expect(Math.hypot(l.x - at.x, l.z - at.z)).toBeLessThan(0.5);
+    expect(hasStatus(l, "jinx")).toBe(false);
+    expect(hasStatus(l, "silence")).toBe(true);
   });
 });

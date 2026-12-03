@@ -163,6 +163,8 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   // target takes nothing at all.
   if (damage <= 0) {
     if (target === "orb") return state.orb.alive;
+    // (Nor does a ground strike that deals nothing reach a perch: a circle that only puts a status on, a Paper Frog.)
+    if (opts.ground && hasStatus(target, "perch")) return false;
     return !target.dead && !isInvulnerable(target);
   }
   // The training range's damage multiplier, after that test: at 0% a blow is still a blow (it breaks a veil, wakes a
