@@ -18,7 +18,9 @@ const ABILITY_ICON_IDS = [
   // the wave (Repulse).
   ...["bash", "shatter", "spicycrab", "ring", "lift", "surge"],
 ] as const;
-const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu", "quill", "tally", "hush"] as const;
+// The seven drafts of December 2026 have a portrait and a tile (the owner's pick of two concepts each,
+// art-source/characters/<id>/); their ability icons are still the line icons of icons.ts.
+const PORTRAIT_IDS = ["pyra", "grakk", "cairn", "lune", "gochu", "quill", "tally", "hush", "gulp", "trill", "wick", "feint", "fold", "latch", "haul"] as const;
 
 const index = (dir: string, ids: readonly string[]): Record<string, string> => Object.fromEntries(ids.map((id) => [id, `/art/${dir}/${id}.webp`]));
 

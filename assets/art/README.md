@@ -146,6 +146,13 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
   (`lullaby`; drawn in fur it reads as a hat), a moth in flight over a dotted trail of dust (`flit`), one wing spread
   like a fan with one gust arc (`wingbeat`), and her pewter lantern with a moth's shadow in the light (`vigil`).
 
+- The seven drafts of December 2026 (Gulp, Trill, Wick, Feint, Fold, Latch, Haul): each portrait is the owner's pick of
+  two concepts (`art-source/characters/<id>/concept_{a,b}_portrait.webp`: Gulp A, Trill A, Wick B, Feint B, Fold B,
+  Latch B, Haul A), drawn with Lune's portrait as the style reference (and Hush's as a second one for the creatures) and
+  the design written out in full; a first Gulp A raised one finger and read as a rude gesture ("with all four fingers
+  spread wide open, palm to the viewer" fixed it). Each tile was drawn from its own portrait by the tile prompt, with
+  the background of `docs/ART_STYLE.md` §3 named as hex. No ability icons yet: their buttons show the line icons.
+
 A motion ability names its single trail in the subject and marks it "(asked for)": "ONE clean crescent swing arc
 behind the blade (asked for)". Without that the model either drops the trail or adds three. Grakk's Axe Throw
 (`axethrow`) is the axe inside ONE circular spin trail: a full ring, so it does not share Cleave's crescent outline.
