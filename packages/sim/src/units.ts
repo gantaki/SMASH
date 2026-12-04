@@ -15,7 +15,7 @@ import { flyRicochet } from "./ricochet.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { chargeShareOf, companionOf, enemiesOf, holdCharge, magazineOf, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
-import { abilityBlocked, applyStatuses, blocked, drivenWalk, endRoll, hasStatus, runDownStatuses, stanceAbility, statFactor, statusSpeedFactor, tickPeriodicStatuses, veilOf } from "./status.ts";
+import { abilityBlocked, applyStatuses, blocked, drivenWalk, endRoll, hasStatus, removeStatus, runDownStatuses, stanceAbility, statFactor, statusSlot, statusSpeedFactor, tickPeriodicStatuses, veilOf } from "./status.ts";
 
 const DEG = Math.PI / 180;
 
@@ -412,6 +412,10 @@ function melt(ctx: Ctx, u: ChampionUnit): void {
   // (Half a tick of slack: 0.9 s is not a whole number of ticks in floating point.)
   if (m.time > TICK_DT / 2 || a?.kind !== "melt") return;
   u.melt = null;
+  // What going under put on her lasts as long as the melt: re-formed early (MeltAbility.recastAfter), it comes off too.
+  for (const id of [...(a.self ?? []).map((st) => st.id), "invulnerable" as const]) {
+    if (statusSlot(u, id) === m.slot) removeStatus(ctx, u, id, "expired");
+  }
   if (ctx.state.phase !== "fight") return;
   const pet = a.companionRise !== undefined ? companionOf(ctx.state, u) : undefined;
   const atCompanion = !!pet && !pet.dead && Math.hypot(pet.x - u.x, pet.z - u.z) <= a.companionRise!;

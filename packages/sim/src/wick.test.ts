@@ -364,7 +364,19 @@ describe("Smoke: Battlerite's Burrow", () => {
     s.press(0, "mobility", 0, 4.5);
     s.run(TICK_DT * 2);
     expect(s.a.melt).toBeNull();
+    // Out of the smoke, out of what the smoke gave her: she can be shoved again at once.
+    expect(hasStatus(s.a, "unstoppable")).toBe(false);
   });
+
+  it("is played by her bot: a match against a diver sees it", () => {
+    const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "wick", controller: "bot" }, { champion: "grakk", controller: "bot" }] });
+    const me = state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === 0)!;
+    let used = false;
+    for (let t = 0; t < 90 / TICK_DT && state.phase !== "matchEnd" && !used; t++) {
+      used = step(state, [null, null]).some((e) => e.t === "abilityFire" && e.unit === me.id && e.abilityId === smoke.id);
+    }
+    expect(used).toBe(true);
+  }, 30_000);
 
   it("is a way out: a root holds it back, as it does any mobility, and Melt is still free", () => {
     const s = scene();

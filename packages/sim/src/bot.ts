@@ -550,7 +550,9 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const uz = wl > 0.2 ? wz / wl : -Math.cos(b.face);
       return press(slot, { x: b.x - ux * 3, z: b.z - uz * 3 });
     }
-    if (a?.kind !== "blink" && a?.kind !== "leap" && a?.kind !== "dash" && a?.kind !== "scurry" && a?.kind !== "switch") return null;
+    // A melt that runs (Wick's Smoke) goes nowhere by its aim: the bot walks on from under it, where it was going.
+    const runs = a?.kind === "melt" && a.moveMultiplier > 1;
+    if (a?.kind !== "blink" && a?.kind !== "leap" && a?.kind !== "dash" && a?.kind !== "scurry" && a?.kind !== "switch" && !runs) return null;
     return press(slot, aim);
   };
 
