@@ -11,7 +11,7 @@ import { companionDef, detonateCompanion, feedCompanion, kickCompanion, ringComp
 import { mouthProjectile } from "./mouth.ts";
 import { anchorOf, reelToTarget, stickLine } from "./perch.ts";
 import { applyStatuses, displacementFactor } from "./status.ts";
-import { companionOf, creditOf, isAirborne, isFurrow, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type MatchState, type Projectile, type Unit } from "./state.ts";
+import { companionOf, creditOf, groundOnly, isAirborne, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type MatchState, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -393,7 +393,7 @@ export function updateProjectiles(ctx: Ctx): void {
     let blocked = false;
     for (const o of state.obstacles) {
       // A furrow is a crack in the floor: shots fly over it.
-      if (p.passed.includes(o.id) || isFurrow(o)) continue;
+      if (p.passed.includes(o.id) || groundOnly(o)) continue;
       const pen = obstaclePenetration(o, p.x, p.z, p.radius);
       if (!pen) continue;
       // (A shot only allies catch is stopped by what is solid, and does nothing to it.)

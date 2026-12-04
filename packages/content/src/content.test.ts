@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, BLURB_MAX_LENGTH, DISTANCE_WORDS, KNOCKBACK_HEAVY, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLE_IMPACT, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, score, surfaces, type Ability, type Champion, type OnHit, type StatusId, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, ARENA_WALL, BODY_IMPACT, BLURB_MAX_LENGTH, DISTANCE_WORDS, KNOCKBACK_HEAVY, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, score, surfaces, type Ability, type Champion, type OnHit, type StatusId, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -667,13 +667,13 @@ describe("the wall slam is one rule (§2.3)", () => {
   it("is for what is hard: what an arena lays out that breaks (wood) bumps instead, with no stun and less damage", () => {
     for (const layout of [...Object.values(arenas), lab]) {
       for (const o of layout.obstacles) {
-        const impact = OBSTACLE_IMPACT[o.kind];
+        const impact = BODY_IMPACT[OBSTACLES[o.kind].body];
         if (o.kind === "bumper") expect(impact).toBe("bounce");
         else expect(impact, `${o.kind} at ${o.x},${o.z}`).toBe("hp" in o ? "bump" : "slam");
       }
     }
     // A raised wall breaks too, but it is stone: the walls Cairn raises are there to be slammed into.
-    expect(OBSTACLE_IMPACT.wall).toBe("slam");
+    expect(OBSTACLES.wall.body).toBe("hard");
     expect(rules.bump.damage).toBeLessThan(rules.slam.damage);
     expect(rules.bump.status.some((x) => x.id === "stun")).toBe(false);
     expect(rules.bump.status.find((x) => x.id === "slow")).toMatchObject({ amount: 0.6, fading: true });
@@ -687,6 +687,37 @@ describe("the wall slam is one rule (§2.3)", () => {
       if (c.companion) expect(setsSlam(c.companion), `${c.companion.id} sets its own wall slam`).toBe(false);
     });
   }
+});
+
+describe("what is solid says what it is to a body thrown into it (Body, §2.3)", () => {
+  it("what is hard slams, what is soft bumps, what is springy bounces", () => {
+    expect(BODY_IMPACT).toEqual({ hard: "slam", soft: "bump", springy: "bounce" });
+    expect(ARENA_WALL.body).toBe("hard");
+  });
+
+  it("what a body sends off is soft, and breaks: nothing hard is thrown about the arena", () => {
+    for (const [kind, traits] of Object.entries(OBSTACLES)) {
+      if (!traits.movable) continue;
+      expect(traits.body, kind).toBe("soft");
+      expect(traits.breaks, kind).toBe(true);
+    }
+  });
+
+  it("spikes are for a slam: only something hard is spiked", () => {
+    for (const [kind, traits] of Object.entries(OBSTACLES)) if (traits.spiked) expect(traits.body, kind).toBe("hard");
+    for (const c of championList) if (c.companion?.cover?.spiked) expect(c.companion.cover.body, c.companion.id).toBe("hard");
+  });
+
+  it("every companion that lies as cover says what it is, and no other does", () => {
+    for (const c of championList) {
+      const pet = c.companion;
+      if (!pet) continue;
+      const lies = pet.command.kind === "roll" || pet.command.kind === "post";
+      expect(!!pet.cover, `${pet.id}: ${lies ? "lies as cover, and does not say what it is (CompanionDef.cover)" : "does not lie as cover"}`).toBe(lies);
+      // What a kit brings to be thrown into is never a bumper.
+      if (pet.cover) expect(pet.cover.body, pet.id).not.toBe("springy");
+    }
+  });
 });
 
 describe("ability descriptions (rich.ts)", () => {
@@ -822,7 +853,9 @@ describe("arena", () => {
   it("only wood has health: crates and wooden barriers break, stone and concrete stand for the whole match", () => {
     for (const layout of [...Object.values(arenas), lab]) {
       for (const o of layout.obstacles) {
-        expect("hp" in o, `${o.kind} at ${o.x},${o.z}`).toBe(o.kind === "crate" || o.kind === "wood");
+        // What a layout gives health is of a kind that breaks (OBSTACLES), and that is wood.
+        expect("hp" in o, `${o.kind} at ${o.x},${o.z}`).toBe(OBSTACLES[o.kind].breaks);
+        expect(OBSTACLES[o.kind].breaks, o.kind).toBe(o.kind === "crate" || o.kind === "wood");
         // A barrier outlasts a crate: it is cover first, and takes a few blows to open.
         if (o.kind === "wood") expect(o.hp).toBeGreaterThan(Math.max(...layout.obstacles.map((q) => (q.kind === "crate" ? q.hp : 0))));
       }

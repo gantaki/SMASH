@@ -157,6 +157,8 @@ export const wick: Champion = {
       hp: 50,
       radius: 0.7,
       share: 0.75,
+      // Wax, but it stands like a wall: a body thrown into it is slammed (the owner's call, 4 December 2026).
+      cover: { body: "hard" },
       color: WAX,
       sfx: { cast: "ult_cast", fire: "counter_trigger" },
     },

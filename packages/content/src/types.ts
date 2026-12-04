@@ -44,7 +44,7 @@ export interface OnHit {
    */
   pull?: { stopDistance: number; duration: number; slamsIntoCompanion?: boolean };
   /**
-   * Pushes the target away. Hitting something hard on the way is a slam (rules.slam), something light a bump (rules.bump): OBSTACLE_IMPACT.
+   * Pushes the target away. Hitting something hard on the way is a slam (rules.slam), something soft a bump (rules.bump): BODY_IMPACT.
    * `toward`: the shove is turned round, back the way the blow came (toward its source, and no further than up
    * against it): a tug. What it runs into on the way ends it all the same: a slam or a bump.
    */
@@ -539,7 +539,7 @@ export interface WallAbility extends AbilityCommon {
 /**
  * A charge along the ground toward the aim point. The first enemy touched takes onHit and is carried in front of the
  * caster to the end of the charge and `carry.beyond` meters further: into something hard it is a slam (with the carry's
- * own `slamStun` and `slamDamage`), into wood a bump (OBSTACLE_IMPACT).
+ * own `slamStun` and `slamDamage`), into wood a bump (BODY_IMPACT).
  */
 /**
  * Held to go further: how far a charge (DashAbility) or a rolling companion (the `roll` command) goes is set by how
@@ -834,6 +834,8 @@ export interface EffigyAbility extends AbilityCommon {
   hp: number;
   radius: number;
   share: number;
+  /** What the effigy is to a body thrown into it while it stands (as CompanionDef.cover). */
+  cover: SolidTraits;
 }
 
 /**
@@ -1235,8 +1237,12 @@ export interface CompanionDef {
   follow: { angleDeg: number; distance: number };
   attack: CompanionAttack;
   command: CompanionCommand;
-  /** A body slammed into it while it lies as cover takes rules.spikes.slamDamage on top, like a spiked wall. */
-  spiked?: boolean;
+  /**
+   * What it is to a body thrown into it while it lies as cover (a `roll` or a `post` command): hard is a slam, soft a
+   * bump; `spiked` adds rules.spikes.slamDamage, like a spiked wall. Every companion that lies as cover says so, and
+   * no other has one (content.test.ts): what does not lie as cover stops no body.
+   */
+  cover?: SolidTraits;
   /** While it is on the field it sees veiled champions within this many meters (an eye that misses nothing). */
   revealRange?: number;
   /**
@@ -1326,11 +1332,41 @@ export interface Vec2Data {
 export type ObstacleKind = ObstacleDef["kind"] | "wall" | "furrow";
 
 /**
- * What a body shoved into something gets (GAME_DESIGN §2.3), decided by what it is made of: `slam` against what is
- * hard (rules.slam: a stun), `bump` against what is light (rules.bump: a slow, no stun), `bounce` off a bumper
- * (rules.bumper). The answer for every kind is OBSTACLE_IMPACT.
+ * What something solid is to a body thrown into it (GAME_DESIGN §2.3), the one question every solid thing on the
+ * field answers: `hard` (stone, concrete, iron: it stands, and the body is slammed), `soft` (wood and what else gives:
+ * the body is bumped) or `springy` (a bumper: the body is thrown back out). Declared once per thing: an obstacle kind
+ * in OBSTACLES, the arena wall in ARENA_WALL, what an R puts on the field in `CompanionDef.cover`, an effigy in
+ * `EffigyAbility.cover`. What each body does to a shove is BODY_IMPACT.
+ */
+export type Body = "hard" | "soft" | "springy";
+
+/**
+ * How a shove that runs into something ends (GAME_DESIGN §2.3): a `slam` (rules.slam: a stun), a `bump` (rules.bump: a
+ * slow, no stun) or a `bounce` (rules.bumper). Which one is what the thing is (its Body): BODY_IMPACT.
  */
 export type Impact = "slam" | "bump" | "bounce";
+
+/** What a solid thing is to a body thrown into it. */
+export interface SolidTraits {
+  body: Body;
+  /** A slam into it deals rules.spikes.slamDamage on top (a spiked wall, a curled-up hoglet). */
+  spiked?: boolean;
+}
+
+/**
+ * Everything the rules ask of an obstacle by its kind, in one row (OBSTACLES): a new kind of obstacle is a member of
+ * ObstacleDef and a row here, and no rule of the fight names it.
+ */
+export interface ObstacleTraits extends SolidTraits {
+  /** It has health and is gone when it runs out (wood, a raised wall); what does not break stands for the match (ADR 0016). */
+  breaks: boolean;
+  /** Too tall to see over or to fly over (concrete, a pillar, a raised wall); what is low is passed by a flight. */
+  tall: boolean;
+  /** A body thrown into it sends it off (a crate): rules.impact.crateImpulse. */
+  movable: boolean;
+  /** Solid to what is on the ground only: shots, sight and whatever flies or leaps pass over it (a furrow). */
+  groundOnly?: boolean;
+}
 
 export type ObstacleDef =
   /** Pillar. Blocks movement, projectiles and sight. */
@@ -1633,12 +1669,12 @@ export interface MatchRules {
    */
   shards: { radius: number; firstAt: number; respawn: number; health: number; energy: number };
   /**
-   * A shove into something hard (OBSTACLE_IMPACT "slam": stone, concrete, spikes, a raised wall, a companion lying as
+   * A shove into something hard (Body "hard": stone, concrete, spikes, a raised wall, a companion lying as
    * cover, the arena wall): a stun and damage. Abilities can add to both (Knockback.slamStun, slamDamage).
    */
   slam: { stun: number; damage: number };
   /**
-   * A shove into something light (OBSTACLE_IMPACT "bump": wood, crates, barrels): the body stops against it, takes
+   * A shove into something soft (Body "soft": wood, crates, barrels): the body stops against it, takes
    * `damage` and `status` (a fading slow), and no stun. One number for every shove: an ability's own slam numbers are
    * for a slam only. Quill's quills are driven in by a bump as by a slam (BarbsSpec).
    */

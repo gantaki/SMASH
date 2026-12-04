@@ -3,6 +3,7 @@
 
 import {
   ABILITY_SLOTS,
+  OBSTACLES,
   arena,
   defaultTuning,
   getChampion,
@@ -626,6 +627,9 @@ export interface Obstacle {
  */
 export const isFurrow = (o: Obstacle): boolean => o.kind === "furrow";
 
+/** Solid to what is on the ground only (OBSTACLES: `groundOnly`, a furrow): shots, lines and flights pass over it. */
+export const groundOnly = (o: Obstacle): boolean => !!OBSTACLES[o.kind].groundOnly;
+
 /** A push for shots (NovaAbility.deflect): around its owner, for `time`, enemy shots that come within `radius` are turned away. */
 export interface Deflector {
   id: number;
@@ -1019,7 +1023,8 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
 /** The obstacles of a layout as they stand at the start of a round. */
 export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => number): Obstacle[] {
   return defs.map((o) => {
-    const box = o.kind === "wood" || o.kind === "concrete" || o.kind === "spikes";
+    // A def laid out as a box says its half sizes; one with health says its health (a kind that breaks: OBSTACLES).
+    const box = "halfWidth" in o;
     const base: Obstacle = {
       id: nextId(),
       kind: o.kind,
@@ -1047,14 +1052,14 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
       fuse: -1,
       inPortal: false,
     };
-    if (box) {
+    if ("halfWidth" in o) {
       base.halfWidth = o.halfWidth;
       base.halfDepth = o.halfDepth;
       base.rot = o.rotDeg * DEG;
       base.radius = Math.hypot(o.halfWidth, o.halfDepth);
     } else base.radius = o.radius;
     // Wood has health (crates, barrels, wooden barriers); stone and concrete stand for the whole match (combat.ts).
-    if (o.kind === "crate" || o.kind === "wood") base.hp = base.maxHp = o.hp;
+    if ("hp" in o) base.hp = base.maxHp = o.hp;
     return base;
   });
 }

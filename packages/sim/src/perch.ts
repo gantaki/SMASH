@@ -7,7 +7,7 @@ import { cancelCast, movable, pull, type Target } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallDistance, arenaShape } from "./floor.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
-import { abilityOf, companionOf, isFurrow, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type PerchOn, type Projectile, type Unit } from "./state.ts";
+import { abilityOf, companionOf, groundOnly, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type PerchOn, type Projectile, type Unit } from "./state.ts";
 import { applyStatus, applyStatuses, hasStatus, removeStatus } from "./status.ts";
 
 type LeapAbility = Extract<Ability, { kind: "leap" }>;
@@ -159,7 +159,7 @@ function nearestWall(state: MatchState, u: ChampionUnit): { gap: number; nx: num
   };
   for (const o of state.obstacles) {
     // A furrow is a crack in the floor: nothing to push off from.
-    if (!o.alive || isFurrow(o)) continue;
+    if (!o.alive || groundOnly(o)) continue;
     const gap = obstacleDistance(o, u.x, u.z) - u.radius;
     if (gap >= best.gap) continue;
     if (o.shape === "circle") consider(gap, o.x, o.z);

@@ -1,7 +1,7 @@
 // Read-only forecasts: where a shove would take a unit as things stand. Nothing here changes the state; the rules it
 // mirrors are knock() and moveForced() in combat.ts. Bots ask it whether a shove would end in a slam.
 
-import { OBSTACLE_IMPACT, arena, type Impact } from "@smash/content";
+import { BODY_IMPACT, OBSTACLES, arena, type Impact } from "@smash/content";
 import { wallPenetration } from "./floor.ts";
 import { blocker, obstaclePenetration } from "./geometry.ts";
 import { onField, type ChampionUnit, type MatchState, type Unit } from "./state.ts";
@@ -16,7 +16,7 @@ export interface ShoveOutcome {
   /** Where the shove ends (a slide on ice after it is not counted). */
   x: number;
   z: number;
-  /** What it runs into on the way, if anything (OBSTACLE_IMPACT; a companion lying as cover and the arena wall slam). */
+  /** What it runs into on the way, if anything (BODY_IMPACT; a companion lying as cover and the arena wall slam). */
   impact: Impact | null;
   /** It ends in a slam: it runs into something hard (stone, concrete, a raised wall, a companion lying as cover, the arena wall). */
   slam: boolean;
@@ -58,7 +58,7 @@ export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number,
     inPortal = inside;
     for (const o of state.obstacles) {
       const pen = obstaclePenetration(o, x, z, t.radius);
-      if (pen) return ended(x + pen.nx * pen.depth, z + pen.nz * pen.depth, OBSTACLE_IMPACT[o.kind]);
+      if (pen) return ended(x + pen.nx * pen.depth, z + pen.nz * pen.depth, BODY_IMPACT[OBSTACLES[o.kind].body]);
     }
     for (const c of state.units) {
       if (c.kind !== "companion" || c.dead || c.mode !== "cover" || c === t) continue;

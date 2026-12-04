@@ -1,8 +1,8 @@
 // What a shoved body gets from what it runs into (GAME_DESIGN §2.3, ADR 0029): a slam against what is hard, a bump
-// against what is light (wood), a bounce off a bumper. The table is OBSTACLE_IMPACT; the rules are rules.slam and
-// rules.bump.
+// against what is soft (wood), a bounce off a bumper. What each obstacle is is OBSTACLES, what that makes of a shove
+// BODY_IMPACT; the rules are rules.slam and rules.bump.
 import { describe, expect, it } from "vitest";
-import { OBSTACLE_IMPACT, quill, rules } from "@smash/content";
+import { BODY_IMPACT, OBSTACLES, quill, rules, type ObstacleKind } from "@smash/content";
 import { TICK_DT, championOfTeam, createMatch, createRng, emptyInput, shoveOutcome, step, wallBehind, type ChampionUnit, type MatchState, type Obstacle, type SimEvent } from "./index.ts";
 import { knock, shoveProgress } from "./combat.ts";
 import type { Ctx } from "./context.ts";
@@ -59,13 +59,15 @@ const concrete = (s: Scene): Obstacle => s.state.obstacles.find((o) => o.kind ==
 
 describe("what a body is shoved into", () => {
   it("is decided by what it is made of: stone and concrete slam, wood bumps, a bumper bounces", () => {
-    expect(OBSTACLE_IMPACT.concrete).toBe("slam");
-    expect(OBSTACLE_IMPACT.stone).toBe("slam");
-    expect(OBSTACLE_IMPACT.spikes).toBe("slam");
-    expect(OBSTACLE_IMPACT.wall).toBe("slam");
-    expect(OBSTACLE_IMPACT.wood).toBe("bump");
-    expect(OBSTACLE_IMPACT.crate).toBe("bump");
-    expect(OBSTACLE_IMPACT.bumper).toBe("bounce");
+    const impact = (kind: ObstacleKind) => BODY_IMPACT[OBSTACLES[kind].body];
+    expect(impact("concrete")).toBe("slam");
+    expect(impact("stone")).toBe("slam");
+    expect(impact("spikes")).toBe("slam");
+    expect(impact("wall")).toBe("slam");
+    expect(impact("furrow")).toBe("slam");
+    expect(impact("wood")).toBe("bump");
+    expect(impact("crate")).toBe("bump");
+    expect(impact("bumper")).toBe("bounce");
   });
 
   it("wood: the body stops against it, takes the bump's damage and a fading slow, and is not stunned", () => {
