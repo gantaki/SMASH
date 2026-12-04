@@ -360,6 +360,8 @@ export class GameView {
     // The champions' lines load with the match; they are spoken from `begin`, when the fight starts.
     this.voiceDirector = voice && audio ? voice : null;
     this.voiceDirector?.preload([...new Set(champions(state).map((u) => u.champion))]);
+    // The announcer calls the first round as the fight starts: its lines load with the match too (none on the range).
+    if (state.config.mode !== "training") this.voiceDirector?.preloadAnnouncer();
   }
 
   /**

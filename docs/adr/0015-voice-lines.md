@@ -1,6 +1,7 @@
 # ADR 0015: Champion voice lines
 
-Status: accepted (the system); the recordings are a test voiceover for one champion.
+Status: accepted (the system); the recordings are a test voiceover for one champion. Extended by
+[ADR 0042](0042-announcer.md): the announcer, a speaker that holds the floor, and the intro after the first "Fight!".
 
 ## Context
 

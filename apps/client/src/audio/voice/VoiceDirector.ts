@@ -1,9 +1,13 @@
 // Decides which voice lines are actually said. Callers report every moment a champion has a line for (`say`); the
 // director applies the event's rule (events.ts): who may say it, its chance, its cooldown, its delay, and that a
-// champion says one line at a time. Presentation only: it reads nothing from and writes nothing to the simulation.
+// champion says one line at a time. The announcer (`announce`, announcer.ts) is a speaker too, one that holds the
+// floor: a champion's line that comes due while it speaks waits for it to finish (ADR 0042).
+// Presentation only: it reads nothing from and writes nothing to the simulation.
 
 import type { PlayOptions } from "../AudioEngine.ts";
 import type { SoundDef } from "../manifest.ts";
+import { settings } from "../../settings/settings.ts";
+import { ANNOUNCER, ANNOUNCER_PACKS, ANNOUNCER_RULES, announcerFolder, announcerSounds, type AnnouncerEvent, type AnnouncerVoice } from "./announcer.ts";
 import { VOICE_MIX, VOICE_RULES, type VoiceEvent } from "./events.ts";
 import { voicePack, voiceSoundId, voiceSounds } from "./packs.ts";
 
@@ -37,11 +41,21 @@ interface Request {
   /** When the line is due, seconds. */
   at: number;
   opts: SayOptions;
+  /** The announcer's: it does not wait for the floor, it holds it. */
+  floor: boolean;
 }
 
 interface Spoken {
   priority: number;
   stop: () => void;
+  floor: boolean;
+}
+
+/** What a line needs of its moment's rule. */
+interface LineRule {
+  priority: number;
+  delay: number;
+  cooldown: number;
 }
 
 export class VoiceDirector {
@@ -53,12 +67,25 @@ export class VoiceDirector {
   private readonly audio: VoiceOutput;
   private readonly random: () => number;
   private readonly now: () => number;
+  private readonly announcerVoice: () => AnnouncerVoice | null;
 
-  /** `random` and `now` (seconds) can be replaced in tests. */
-  constructor(audio: VoiceOutput, random: () => number = Math.random, now: () => number = () => performance.now() / 1000) {
+  /**
+   * `random`, `now` (seconds) and `announcerVoice` (the voice that calls the match, or none: the "Announcer" setting)
+   * can be replaced in tests.
+   */
+  constructor(
+    audio: VoiceOutput,
+    random: () => number = Math.random,
+    now: () => number = () => performance.now() / 1000,
+    announcerVoice: () => AnnouncerVoice | null = () => {
+      const voice = settings.get().announcer;
+      return voice === "off" ? null : voice;
+    },
+  ) {
     this.audio = audio;
     this.random = random;
     this.now = now;
+    this.announcerVoice = announcerVoice;
   }
 
   /** Gets these champions' lines ready (all of them, or only those of `events`). Safe to call again. */
@@ -72,6 +99,15 @@ export class VoiceDirector {
     }
   }
 
+  /** Gets the lines of the announcer's voice in force ready (none when it is off). Safe to call again. */
+  preloadAnnouncer(): void {
+    const voice = this.announcerVoice();
+    if (!voice) return;
+    const sounds = announcerSounds(voice);
+    this.audio.register(sounds);
+    void this.audio.load(Object.keys(sounds));
+  }
+
   /**
    * A champion has reason to say something. Returns whether a line was accepted: it may still lose to a line of
    * higher priority by the time it is due.
@@ -81,22 +117,47 @@ export class VoiceDirector {
     const pack = voicePack(champion);
     if (!pack?.lines[event]?.length) return false;
     if (rule.who === "viewer" && opts.own === false) return false;
-    const now = this.now();
-    const key = `${speaker}:${event}`;
-    // Said a moment ago, or about to be.
-    if (now < (this.readyAt.get(key) ?? 0) || this.pending.some((r) => r.key === key)) return false;
+    if (this.busy(`${speaker}:${event}`)) return false;
     // Presentation-only randomness.
     if (rule.chance < 1 && this.random() >= rule.chance) return false;
-    const id = voiceSoundId(champion, event);
-    const request: Request = { speaker, key, cooldown: rule.cooldown, id, priority: rule.priority, at: now + rule.delay, opts };
+    return this.request(speaker, event, voiceSoundId(champion, event), rule, () => voiceSounds(pack, [event]), opts, false);
+  }
+
+  /** The announcer calls a moment of the match: heard in the middle, at full volume, holding the floor. */
+  announce(event: AnnouncerEvent): boolean {
+    // The voice is asked for each call: one switched in the settings mid-match speaks from the next call (its file
+    // loads then, as a line not loaded yet does).
+    const voice = this.announcerVoice();
+    if (!voice || !ANNOUNCER_PACKS[voice].lines[event]?.length) return false;
+    const rule = { ...ANNOUNCER_RULES[event], cooldown: 0 };
+    return this.request(ANNOUNCER, event, voiceSoundId(announcerFolder(voice), event), rule, () => announcerSounds(voice, [event]), {}, true);
+  }
+
+  /** Said a moment ago, or about to be. */
+  private busy(key: string): boolean {
+    return this.now() < (this.readyAt.get(key) ?? 0) || this.pending.some((r) => r.key === key);
+  }
+
+  private request(speaker: Speaker, event: string, id: string, rule: LineRule, sounds: () => Record<string, SoundDef>, opts: SayOptions, floor: boolean): boolean {
+    const key = `${speaker}:${event}`;
+    if (this.busy(key)) return false;
+    const now = this.now();
+    const request: Request = { speaker, key, cooldown: rule.cooldown, id, priority: rule.priority, at: now + rule.delay, opts, floor };
     if (!this.audio.isLoaded(id)) {
       // Its file is not in yet (the first click in the menu): the line waits for it, where nothing calls `update`.
-      this.audio.register(voiceSounds(pack, [event]));
+      this.audio.register(sounds());
       void this.audio.load([id]).then(() => this.update());
       this.pending.push(request);
-    } else if (rule.delay > 0) this.pending.push(request);
+    } else if (rule.delay > 0 || this.waits(request)) this.pending.push(request);
     else this.start(request);
     return true;
+  }
+
+  /** A champion's line waits while the announcer speaks. */
+  private waits(r: Request): boolean {
+    if (r.floor) return false;
+    for (const s of this.speaking.values()) if (s.floor) return true;
+    return false;
   }
 
   /** Call every frame: starts the lines whose delay is over. */
@@ -108,9 +169,9 @@ export class VoiceDirector {
       if (now < r.at) waiting.push(r);
       // Its moment has passed (a slow download, a tab left in the background): better silence than a stale line.
       else if (now >= r.at + VOICE_MIX.late) continue;
-      else if (this.audio.isLoaded(r.id)) this.start(r);
-      // Its file is still on the way: said late rather than not at all.
-      else waiting.push(r);
+      // Its file is still on the way, or the announcer has the floor: said late rather than not at all.
+      else if (!this.audio.isLoaded(r.id) || this.waits(r)) waiting.push(r);
+      else this.start(r);
     }
     this.pending = waiting;
   }
@@ -136,7 +197,7 @@ export class VoiceDirector {
     if (r.opts.still && !r.opts.still()) return;
     const place = r.opts.place?.() ?? {};
     const volume = (place.volume ?? 1) * (r.opts.own === false ? VOICE_MIX.others : 1);
-    const spoken: Spoken = { priority: r.priority, stop: () => undefined };
+    const spoken: Spoken = { priority: r.priority, stop: () => undefined, floor: r.floor };
     const stop = this.audio.play(r.id, {
       volume,
       ...(place.pan !== undefined ? { pan: place.pan } : {}),

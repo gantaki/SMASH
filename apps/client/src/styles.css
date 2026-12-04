@@ -3264,6 +3264,11 @@ input.tp-value {
 /* ---------- settings ---------- */
 .panel.settings {
   width: min(520px, 100%);
+  /* Taller than a laptop's window with the audio levels: it scrolls inside, the close button with it. */
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .settings-rows {
   display: grid;
@@ -3297,12 +3302,41 @@ input.tp-value {
   min-width: 68px;
   justify-content: center;
 }
+/* A choice: its buttons side by side, narrower than a switch. */
+.settings-rows .choice {
+  flex: none;
+  display: flex;
+  gap: 6px;
+}
+.settings-rows .choice .pill {
+  min-width: 0;
+  padding-inline: 12px;
+}
 .settings-rows .pill[aria-checked="false"] {
   color: var(--mut);
 }
 .settings-rows .pill[aria-checked="true"] {
   color: var(--outline);
   background: var(--fire);
+}
+/* A level: a slider with its percentage beside it, as wide as the switches' column allows. */
+.settings-rows .level {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.settings-rows .level input {
+  width: 128px;
+  accent-color: var(--fire);
+  cursor: pointer;
+}
+.settings-rows .level output {
+  min-width: 38px;
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--mut);
 }
 .settings-note {
   margin: 22px 0 0;

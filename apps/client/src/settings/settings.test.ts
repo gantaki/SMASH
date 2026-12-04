@@ -27,6 +27,18 @@ describe("settings", () => {
     expect(new SettingsStore(memory({ "smash.settings": "{not json" })).get()).toEqual(DEFAULT_SETTINGS);
   });
 
+  it("keeps a level inside 0..1, and drops one that is no number", () => {
+    expect(parseSettings({ volume: 0.4, voiceVolume: 3, musicVolume: -1 })).toEqual({ ...DEFAULT_SETTINGS, volume: 0.4, voiceVolume: 1, musicVolume: 0 });
+    expect(parseSettings({ volume: "loud", effectsVolume: null })).toEqual(DEFAULT_SETTINGS);
+    for (const row of SETTINGS) if (typeof row.default === "number") expect(row.query, row.key).toBeUndefined();
+  });
+
+  it("keeps a choice only among its options", () => {
+    expect(parseSettings({ announcer: "female" }).announcer).toBe("female");
+    expect(parseSettings({ announcer: "robot" }).announcer).toBe(DEFAULT_SETTINGS.announcer);
+    for (const row of SETTINGS) if (row.options) expect(row.options.map((o) => o.value), row.key).toContain(row.default);
+  });
+
   it("reads the page's address: on, off, and a bare name", () => {
     expect(queryOverrides("?bloom=1&perf=0")).toEqual({ bloom: true, perf: false });
     expect(queryOverrides("?bloom")).toEqual({ bloom: true });

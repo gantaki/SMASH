@@ -21,8 +21,15 @@ export class MatchCues {
   /** Champions that were nearly dead, behind and left alone (the `lowHealth` moment) when last looked at. */
   private readonly low = new Set<number>();
 
-  /** The match begins. */
+  /**
+   * The match begins. The intro waits for the first "Fight!" (the announcer has the countdown, ADR 0042); where there
+   * is no countdown (the range), it is said at once.
+   */
   start(state: MatchState): VoiceCue[] {
+    return state.phase === "countdown" ? [] : this.intro(state);
+  }
+
+  private intro(state: MatchState): VoiceCue[] {
     return champions(state).map((u) => cue(u, "intro"));
   }
 
@@ -43,6 +50,9 @@ export class MatchCues {
 
     for (const e of events) {
       switch (e.t) {
+        case "phase":
+          if (e.phase === "fight" && e.round === 1) out.push(...this.intro(state));
+          break;
         case "castStart":
         case "abilityFire": {
           // An ultimate with a wind-up is announced as the wind-up starts; the line's cooldown keeps its release quiet.

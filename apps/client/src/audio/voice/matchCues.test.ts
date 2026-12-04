@@ -42,6 +42,16 @@ describe("match voice cues", () => {
     ]);
   });
 
+  it("a match that begins on its countdown says the intros after the first round's fight, and only then", () => {
+    const state = createMatch({ seed: 7, mode: "duel", players: [{ champion: "pyra", controller: "human" }, { champion: "grakk", controller: "human" }] });
+    const cues = new MatchCues();
+    expect(cues.start(state)).toEqual([]);
+    const intros: VoiceCue[] = [];
+    for (let t = 0; t < (rules.countdown + 0.1) / TICK_DT; t++) intros.push(...cues.read(step(state, [emptyInput(), emptyInput()]), state).filter((c) => c.event === "intro"));
+    expect(intros.map((c) => c.champion)).toEqual(["pyra", "grakk"]);
+    expect(cues.read([{ t: "phase", phase: "fight", round: 2 }], state).filter((c) => c.event === "intro")).toEqual([]);
+  });
+
   it("an ultimate is announced when its wind-up starts", () => {
     const { pyra, play } = scene();
     pyra.energy = rules.energy.max;

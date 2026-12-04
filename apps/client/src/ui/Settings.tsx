@@ -1,15 +1,15 @@
 // The settings panel, opened from the main menu and from the pause menu. It draws whatever rows settings/settings.ts
-// lists: a new setting needs no change here. A change takes effect at once, in a running match too.
+// lists (a switch, a slider for a level, a row of buttons for a choice): a new setting needs no change here. A change takes effect at once, in a running match too.
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
-import { SETTINGS, settings, type SettingRow } from "../settings/settings.ts";
+import { SETTINGS, isLevel, settings, type SettingRow } from "../settings/settings.ts";
 import { t, tKey } from "../i18n/t.ts";
 
 const SECTIONS = [...new Set(SETTINGS.map((r) => r.section))];
 const SECTION_NAMES: Record<SettingRow["section"], string> = { Graphics: tKey("Graphics"), Audio: tKey("Audio") };
 
 function Toggle({ row }: { row: SettingRow }) {
-  const on = useSyncExternalStore(settings.subscribe, () => settings.get()[row.key]);
+  const on = useSyncExternalStore(settings.subscribe, () => settings.get()[row.key]) as boolean;
   const held = settings.overridden(row.key);
   return (
     <li>
@@ -23,6 +23,53 @@ function Toggle({ row }: { row: SettingRow }) {
       <button className="pill" role="switch" aria-checked={on} aria-label={t(row.label)} onClick={() => settings.set(row.key, !on)}>
         {on ? t("On") : t("Off")}
       </button>
+    </li>
+  );
+}
+
+/** A level, 0..1, as a slider in steps of 5%. */
+function Level({ row }: { row: SettingRow }) {
+  const value = useSyncExternalStore(settings.subscribe, () => settings.get()[row.key]) as number;
+  const percent = Math.round(value * 100);
+  return (
+    <li>
+      <div>
+        <b>{t(row.label)}</b>
+        <p>{t(row.hint)}</p>
+      </div>
+      <label className="level">
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={percent}
+          aria-label={t(row.label)}
+          aria-valuetext={`${percent}%`}
+          onChange={(e) => settings.set(row.key, Number(e.currentTarget.value) / 100)}
+        />
+        <output>{percent}%</output>
+      </label>
+    </li>
+  );
+}
+
+/** A choice among a few options, as a row of buttons; the one in force is lit. */
+function Choice({ row }: { row: SettingRow }) {
+  const value = useSyncExternalStore(settings.subscribe, () => settings.get()[row.key]);
+  return (
+    <li>
+      <div>
+        <b>{t(row.label)}</b>
+        <p>{t(row.hint)}</p>
+      </div>
+      <div className="choice" role="radiogroup" aria-label={t(row.label)}>
+        {row.options!.map((o) => (
+          <button key={o.value} className="pill" role="radio" aria-checked={value === o.value} onClick={() => settings.set(row.key, o.value as never)}>
+            {t(o.label)}
+          </button>
+        ))}
+      </div>
     </li>
   );
 }
@@ -62,9 +109,7 @@ export function SettingsPanel({ onClose }: { onClose(): void }) {
           <section key={section}>
             <h3>{t(SECTION_NAMES[section])}</h3>
             <ul className="settings-rows">
-              {SETTINGS.filter((r) => r.section === section).map((row) => (
-                <Toggle key={row.key} row={row} />
-              ))}
+              {SETTINGS.filter((r) => r.section === section).map((row) => (row.options ? <Choice key={row.key} row={row} /> : isLevel(row) ? <Level key={row.key} row={row} /> : <Toggle key={row.key} row={row} />))}
             </ul>
           </section>
         ))}
