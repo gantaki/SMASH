@@ -4,8 +4,10 @@ What the champions say, served at `/voice/<championId>/<event>_<n>.mp3`. The tex
 (`apps/client/src/audio/voice/packs/<championId>.ts`), the rules by which a line gets said are in
 `apps/client/src/audio/voice/events.ts`, and the decision behind it all is [ADR 0015](../../docs/adr/0015-voice-lines.md).
 
-**Status: a test voiceover.** Only Pyra speaks, in a stock synthetic voice. The lines are placeholders for the
-system to be heard working: rewrite and regenerate them freely.
+**Status: a test voiceover.** Only Pyra speaks, in a stock synthetic voice, and the announcer
+([ADR 0042](../../docs/adr/0042-announcer.md); `announcer/`, texts and rules in `apps/client/src/audio/voice/announcer.ts`)
+calls the match in a voice made with Voice Design. The lines are placeholders for the system to be heard working:
+rewrite and regenerate them freely.
 
 ## Where they come from
 
@@ -14,6 +16,7 @@ AI-generated with the **ElevenLabs text to speech** API, one generation per line
 | Champion | Voice | Model |
 |---|---|---|
 | Pyra | Eliza ("Elegant & Lovely", `4qGY1svUBZLI7l8Ei9WW`) | `eleven_v3` |
+| Announcer | Arena Announcer (SMASH) (`1jOAswy1sXPzp5aZywdK`), made with Voice Design: "male arena announcer, deep resonant baritone, measured and imposing, like a herald of an ancient colosseum; dry studio recording; never shouts" | `eleven_v3` |
 
 `eleven_v3` takes delivery tags in square brackets (`[low, commanding] Look up!`); the older models read them aloud.
 Every take is different: generating a line again gives another reading, not the same file.
@@ -53,7 +56,7 @@ line's text or its tag. None of the checks can hear acting; they only keep the m
 | Event | When | Who says it |
 |---|---|---|
 | `select` | picked in the champion select | the pick |
-| `intro` | the match begins | the player's champion |
+| `intro` | the match begins, right after the announcer's first "Fight!" | the player's champion |
 | `ultimate` | the ultimate's wind-up starts | anyone |
 | `energyFull` | the energy bar filled up | the player's champion |
 | `kill` | killed an enemy champion | anyone |
@@ -63,13 +66,24 @@ line's text or its tag. None of the checks can hear acting; they only keep the m
 | `companion` | sent the companion out (every other time at most) | anyone |
 | `lowHealth` | at 20% health or less, not hurt for 3 s, and an enemy champion still has half its health or more | anyone |
 
-Chance, cooldown, delay and priority of each: `VOICE_RULES` in `events.ts`. An event has at least three lines in a
+Chance, cooldown, delay and priority of each: `VOICE_RULES` in `events.ts`.
+
+The announcer's calls (`ANNOUNCER_RULES` in `announcer.ts`, triggered by `announcerCues.ts`, worded for the
+viewer's team): the round over its countdown (`round1`-`round5`, or `matchPoint` / `finalRound` in its place),
+`fight`, `suddenDeath`, `orbAlly` / `orbEnemy`, `allyDown` / `enemyDown` / `lastStanding` (a fall that does not end
+the round), `draw`, `victory` / `defeat`. A call may be the same words in more than one take. While the announcer
+speaks, a champion's line that comes due waits for it.
+
+The announcer's voice is a gravelly bass (70-110 Hz) that the tool's pitch measure cannot read (it reports 350-500 Hz
+off the formants), so its pack has no `maxPitch`. Generate it with `pnpm voice:gen announcer --takes 2`: one take of a
+call costs about half a credit a character. An event has at least three lines in a
 pack; the same one is never said twice in a row.
 
 ## Adding or changing lines
 
 ```bash
 pnpm voice:gen                                  # every line that is new or whose text changed
+pnpm voice:gen announcer                        # the announcer's
 pnpm voice:gen pyra --only kill_2 --force       # another take of one line
 pnpm voice:gen pyra --only death --force        # another take of every death line
 pnpm voice:gen --dry                            # what would be generated

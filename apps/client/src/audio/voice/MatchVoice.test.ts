@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { championOfTeam, createMatch, type SimEvent } from "@smash/sim";
+import { rules } from "@smash/content";
+import { TICK_DT, championOfTeam, createMatch, emptyInput, step, type SimEvent } from "@smash/sim";
+import type { PlayOptions } from "../AudioEngine.ts";
 import { MatchVoice } from "./MatchVoice.ts";
 import { voiceSoundId } from "./packs.ts";
 import { VoiceDirector, type VoiceOutput } from "./VoiceDirector.ts";
@@ -81,5 +83,37 @@ describe("MatchVoice", () => {
     hidden.on = true;
     wait(1);
     expect(played).toEqual([]);
+  });
+
+  it("the announcer calls the round and the fight, and the champion's intro comes after its fight", () => {
+    const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "pyra", controller: "human" }, { champion: "pyra", controller: "human" }] });
+    const played: { id: string; opts: PlayOptions }[] = [];
+    const audio: VoiceOutput = {
+      register: () => undefined,
+      load: () => Promise.resolve(),
+      isLoaded: () => true,
+      play: (id, opts = {}) => {
+        played.push({ id, opts });
+        return () => undefined;
+      },
+    };
+    let time = 0;
+    const voice = new MatchVoice(new VoiceDirector(audio, () => 0, () => time), state, 0, () => ({}));
+    const ids = () => played.map((p) => p.id);
+    // Real time runs with the match; every line ends a second after it starts.
+    const ends = new Map<number, number>();
+    for (let t = 0; t < (rules.countdown + 2) / TICK_DT; t++) {
+      voice.handle(step(state, [emptyInput(), emptyInput()]), state);
+      time += TICK_DT;
+      played.forEach((p, i) => {
+        if (!ends.has(i)) ends.set(i, time + 1);
+        else if (time >= ends.get(i)! && ends.get(i)! > 0) {
+          ends.set(i, 0);
+          p.opts.onEnded?.();
+        }
+      });
+      voice.update();
+    }
+    expect(ids()).toEqual([voiceSoundId("announcer", "round1"), voiceSoundId("announcer", "fight"), voiceSoundId("pyra", "intro")]);
   });
 });

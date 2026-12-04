@@ -162,4 +162,41 @@ describe("VoiceDirector", () => {
     wait(VOICE_RULES.kill.delay + 0.1);
     expect(played).toHaveLength(0);
   });
+
+  it("the announcer holds the floor: a champion's line that comes due while it speaks waits for it", () => {
+    const { director, played, wait, end } = setup();
+    expect(director.announce("fight")).toBe(true);
+    expect(played.map((p) => p.id)).toEqual([voiceSoundId("announcer", "fight")]);
+    // Slam has a delay; by then the announcer is still speaking.
+    director.say(1, "pyra", "slam");
+    wait(VOICE_RULES.slam.delay + 0.1);
+    expect(played).toHaveLength(1);
+    end(played[0]!);
+    wait(0.01);
+    expect(played.map((p) => p.id)).toEqual([voiceSoundId("announcer", "fight"), id("slam")]);
+  });
+
+  it("the announcer does not wait for a champion: it speaks over a line already being said", () => {
+    const { director, played, wait } = setup();
+    director.say(1, "pyra", "death");
+    director.announce("enemyDown");
+    wait(1);
+    expect(played.map((p) => p.id)).toEqual([id("death"), voiceSoundId("announcer", "enemyDown")]);
+    expect(played[0]!.stopped).toBe(false);
+  });
+
+  it("a champion's line that waited too long for the announcer is dropped, not said over the wrong moment", () => {
+    const { director, played, wait, end } = setup();
+    director.announce("victory");
+    wait(1);
+    expect(played).toHaveLength(1);
+    director.say(1, "pyra", "slam");
+    wait(VOICE_RULES.slam.delay + 0.05);
+    // Due, and waiting for the announcer.
+    expect(played).toHaveLength(1);
+    wait(VOICE_MIX.late);
+    end(played[0]!);
+    wait(0.01);
+    expect(played.map((p) => p.id)).toEqual([voiceSoundId("announcer", "victory")]);
+  });
 });

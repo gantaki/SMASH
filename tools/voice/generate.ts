@@ -1,8 +1,9 @@
-// Generates the champions' voice lines with ElevenLabs text to speech: the texts of the voice packs
-// (apps/client/src/audio/voice/packs/) become assets/voice/<championId>/<event>_<n>.mp3.
+// Generates the voice lines with ElevenLabs text to speech: the texts of the champions' voice packs
+// (apps/client/src/audio/voice/packs/) become assets/voice/<championId>/<event>_<n>.mp3, and the announcer's
+// (apps/client/src/audio/voice/announcer.ts) assets/voice/announcer/<event>_<n>.mp3.
 //
-// Usage: pnpm voice:gen [championId ...] [--only <event or event_n>,...] [--force] [--takes <n>] [--no-check] [--dry]
-//   no champion: every pack. A line is generated only if it has no file yet or its text, voice or model changed
+// Usage: pnpm voice:gen [championId | announcer ...] [--only <event or event_n>,...] [--force] [--takes <n>] [--no-check] [--dry]
+//   none named: every pack. A line is generated only if it has no file yet or its text, voice or model changed
 //   since (kept in assets/voice/<championId>/lines.json); --force generates again whatever is selected, e.g.
 //   `pnpm voice:gen pyra --only kill_2 --force` for another take of one line.
 //   Files of lines that are no longer in the pack are deleted.
@@ -23,8 +24,9 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { ANNOUNCER, ANNOUNCER_EVENTS, ANNOUNCER_RULES, announcerVoice, type AnnouncerEvent } from "../../apps/client/src/audio/voice/announcer.ts";
 import { VOICE_EVENTS, VOICE_RULES, type VoiceEvent } from "../../apps/client/src/audio/voice/events.ts";
-import { VOICE_PACKS, lineKey, lineText, type VoicePack } from "../../apps/client/src/audio/voice/packs.ts";
+import { VOICE_PACKS, lineKey, lineText, type LinePack } from "../../apps/client/src/audio/voice/packs.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
 const OUT = join(ROOT, "assets/voice");
@@ -83,7 +85,21 @@ const check = !flag("--no-check");
 // Behind a proxy that signs the requests itself any value will do.
 const key = process.env.ELEVENLABS_API_KEY ?? "";
 
-for (const id of wanted) if (!(id in VOICE_PACKS)) throw new Error(`No voice pack for "${id}". Packs: ${Object.keys(VOICE_PACKS).join(", ")}`);
+/** A pack of lines and where they go: a champion's, or the announcer's. */
+interface Source {
+  /** Folder under assets/voice/. */
+  id: string;
+  pack: LinePack<string>;
+  events: readonly string[];
+  maxSeconds: (event: string) => number | undefined;
+}
+
+const SOURCES: Source[] = [
+  ...Object.values(VOICE_PACKS).map((pack): Source => ({ id: pack.champion, pack, events: VOICE_EVENTS, maxSeconds: (e) => VOICE_RULES[e as VoiceEvent].maxSeconds })),
+  { id: ANNOUNCER, pack: announcerVoice, events: ANNOUNCER_EVENTS, maxSeconds: (e) => ANNOUNCER_RULES[e as AnnouncerEvent].maxSeconds },
+];
+
+for (const id of wanted) if (!SOURCES.some((s) => s.id === id)) throw new Error(`No voice pack for "${id}". Packs: ${SOURCES.map((s) => s.id).join(", ")}`);
 
 function run(cmd: string, argv: string[]): { stdout: string; stderr: string } {
   const r = spawnSync(cmd, argv, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -98,7 +114,7 @@ function api(argv: string[], out: string): void {
   if (!stdout.startsWith("2")) throw new Error(`ElevenLabs answered ${stdout}: ${readFileSync(out, "utf8").slice(0, 400)}`);
 }
 
-function speak(pack: VoicePack, line: string, out: string): void {
+function speak(pack: LinePack<string>, line: string, out: string): void {
   const body = { text: line, model_id: pack.tts.model, ...(pack.tts.settings ? { voice_settings: pack.tts.settings } : {}) };
   api(["-X", "POST", `${API}/text-to-speech/${pack.tts.voiceId}?output_format=mp3_44100_192`, "-H", "Content-Type: application/json", "-d", JSON.stringify(body)], out);
 }
@@ -190,9 +206,9 @@ const words = (s: string): string =>
 let made = 0;
 const suspect: string[] = [];
 
-for (const pack of Object.values(VOICE_PACKS)) {
-  if (wanted.length > 0 && !wanted.includes(pack.champion)) continue;
-  const dir = join(OUT, pack.champion);
+for (const { id, pack, events, maxSeconds: limit } of SOURCES) {
+  if (wanted.length > 0 && !wanted.includes(id)) continue;
+  const dir = join(OUT, id);
   const sidecarPath = join(dir, "lines.json");
   const sidecar: Sidecar = existsSync(sidecarPath) ? (JSON.parse(readFileSync(sidecarPath, "utf8")) as Sidecar) : { voice: pack.tts.voice, lines: {} };
   sidecar.voice = pack.tts.voice;
@@ -200,7 +216,7 @@ for (const pack of Object.values(VOICE_PACKS)) {
   const tmp = mkdtempSync(join(tmpdir(), "smash-voice-"));
   const keep = new Set<string>();
 
-  for (const event of VOICE_EVENTS as readonly VoiceEvent[]) {
+  for (const event of events) {
     (pack.lines[event] ?? []).forEach((line, i) => {
       const name = lineKey(event, i);
       keep.add(name);
@@ -215,11 +231,11 @@ for (const pack of Object.values(VOICE_PACKS)) {
         made++;
       }
       if (!selected || (fresh && !force)) return;
-      if (dry) return console.log(`${pack.champion}/${name}  would generate: ${line}`);
+      if (dry) return console.log(`${id}/${name}  would generate: ${line}`);
       const raw = join(tmp, "raw.mp3");
       const take = join(tmp, "take.mp3");
       const kept = join(tmp, "kept.mp3");
-      const maxSeconds = VOICE_RULES[event].maxSeconds;
+      const maxSeconds = limit(event);
       /** `over`: how far past its limits a take is, as shares of them: between takes with as many problems, the lesser one. */
       let best: { record: LineRecord; wrong: string[]; over: number } | null = null;
       let tried = 0;
@@ -260,9 +276,9 @@ for (const pack of Object.values(VOICE_PACKS)) {
       copyFileSync(kept, file);
       sidecar.lines[name] = best.record;
       made++;
-      if (best.wrong.length > 0) suspect.push(`${pack.champion}/${name} (${best.wrong.join("; ")})`);
+      if (best.wrong.length > 0) suspect.push(`${id}/${name} (${best.wrong.join("; ")})`);
       const note = `${tried > 1 ? `  take ${tried}` : ""}${best.wrong.length > 0 ? `   !! ${best.wrong.join("; ")}` : ""}`;
-      console.log(`${pack.champion}/${name}  ${best.record.seconds.toFixed(2)} s  ${best.record.pitch ?? 0} Hz  ${lineText(line)}${note}`);
+      console.log(`${id}/${name}  ${best.record.seconds.toFixed(2)} s  ${best.record.pitch ?? 0} Hz  ${lineText(line)}${note}`);
       // Written after every line: a run that fails halfway keeps what it paid for.
       writeFileSync(sidecarPath, `${JSON.stringify(sidecar, null, 2)}\n`);
     });
@@ -273,7 +289,7 @@ for (const pack of Object.values(VOICE_PACKS)) {
     for (const f of readdirSync(dir)) {
       const name = /^(.+)\.mp3$/.exec(f)?.[1];
       if (!name || keep.has(name)) continue;
-      console.log(`${pack.champion}/${name}  ${dry ? "would remove" : "removed"}: not in the pack any more`);
+      console.log(`${id}/${name}  ${dry ? "would remove" : "removed"}: not in the pack any more`);
       if (!dry) rmSync(join(dir, f));
     }
     const stale = Object.keys(sidecar.lines).filter((name) => !keep.has(name));
