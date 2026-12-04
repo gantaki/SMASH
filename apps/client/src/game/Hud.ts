@@ -494,9 +494,6 @@ export class Hud {
     const html = card ? this.roundCardHtml(state, winner, won) : "";
     el.innerHTML = html;
     el.hidden = !html;
-    const bar = el.querySelector<HTMLElement>(".re-hp .blks");
-    const u = championOfTeam(state, winner);
-    if (bar && u) new BlockBar(bar, false).update(u.hp, 0, u.maxHp, healthBlocks(u.maxHp));
   }
 
   private roundCardHtml(state: MatchState, winner: Team, won: boolean): string {
@@ -510,21 +507,16 @@ export class Hud {
       const mvp = badge ? ` <b class="mvp">${CROWN}MVP</b>` : "";
       return `<div class="re-plate ${won ? "ally" : "foe"}"><div class="re-face">${face}</div><div class="re-who"><div class="re-name">${esc(c.name)}${mvp}</div><div class="re-stats">${stats}</div></div></div>`;
     };
-    if (this.teams) {
-      const best = rows.find((r) => r.mvp);
-      if (!best) return "";
-      return plate(
-        best.champion,
-        true,
-        stat(t("Damage"), String(Math.round(best.damage))) + stat(t("Control"), esc(t("{{n}} s", { n: fixed(best.control, 1) }))) + stat(t("Kills"), String(best.kills)),
-      );
-    }
-    // A duel: the winner is always the best of its side, so the card says how close it was.
-    const u = championOfTeam(state, winner);
-    const row = u && rows.find((r) => r.unit === u.id);
-    if (!u || !row) return "";
-    const left = `${Math.ceil(u.hp)}<i> / ${Math.round(u.maxHp)}</i><span class="re-hp"><span class="blks"></span></span>`;
-    return plate(u.champion, false, stat(t("Health left"), left) + stat(t("Damage"), String(Math.round(row.damage))));
+    // The same three numbers as the match score's table, for that round alone. A team fight names its MVP; in a duel
+    // the winner is always the best of its side, so the card shows the winner without the badge.
+    const u = this.teams ? undefined : championOfTeam(state, winner);
+    const row = this.teams ? rows.find((r) => r.mvp) : u && rows.find((r) => r.unit === u.id);
+    if (!row) return "";
+    const stats =
+      stat(t("Damage"), String(Math.round(row.damage))) +
+      stat(t("Protection"), String(Math.round(row.protection))) +
+      stat(t("Control"), esc(t("{{n}} s", { n: fixed(row.control, 1) })));
+    return plate(row.champion, this.teams, stats);
   }
 
   dispose(): void {

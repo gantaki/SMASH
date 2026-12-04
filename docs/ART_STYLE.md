@@ -175,7 +175,7 @@ is a set of inked plates on dark umber, and the champion art is the loudest thin
 - **Between rounds** (`game/Hud.ts`, chosen in December 2026 from mockups: a centred card over a quieter one at the
   MVP's frame): the round's title in the title face (gold won, enemy red lost), and under it one inked plate, the side's
   colour down its left edge: the portrait in a ring of that colour, the name in Russo One with the gold MVP badge, and
-  two or three numbers under small uppercase labels. Over the countdown's digits the round's number in Russo One
+  three numbers under small uppercase labels (damage, protection, control). Over the countdown's digits the round's number in Russo One
   capitals and, at a match point, the title face in the colour of the side it belongs to (fire for the final round).
 - **End of the match** (`ui/EndScreen.tsx`): the arena all but dark behind it; the viewer's cutout portrait standing
   at the left edge, the logo above it; on the right the result (title face, gold for a victory, enemy red for a defeat),

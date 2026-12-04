@@ -36,8 +36,6 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Round lost": "Раунд проигран",
   "Match point": "Матч-пойнт",
   "Final round": "Решающий раунд",
-  Kills: "Убийства",
-  "Health left": "Осталось здоровья",
 
   // game/render/GameView.ts
   "Fight!": "В бой!",

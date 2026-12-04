@@ -727,11 +727,9 @@ body:has(.training.wide) .hud.spar .team.foe {
 }
 .re-plate.ally {
   --side: var(--ally);
-  --hc: var(--ally);
 }
 .re-plate.foe {
   --side: var(--foe);
-  --hc: var(--foe);
 }
 /* The side's colour down the left edge, as a row of the match score. */
 .re-plate::before {
@@ -768,6 +766,7 @@ body:has(.training.wide) .hud.spar .team.foe {
   gap: 4px;
 }
 .re-name {
+  color: var(--ink);
   display: flex;
   align-items: center;
   gap: 10px;
@@ -803,31 +802,8 @@ body:has(.training.wide) .hud.spar .team.foe {
   color: var(--mut);
 }
 .re-st b {
+  color: var(--ink);
   font: 400 22px/1.1 "Russo One", sans-serif;
-}
-.re-st b i {
-  font-style: normal;
-  font-size: 14px;
-  color: var(--mut);
-}
-.re-hp {
-  display: block;
-  width: 150px;
-  height: 10px;
-  margin-top: 4px;
-}
-.re-hp .blks {
-  display: flex;
-  gap: 3px;
-  height: 100%;
-}
-.re-hp .blk {
-  border-radius: 2px;
-  background: rgba(0, 0, 0, 0.72);
-  box-shadow: 0 0 0 1.5px var(--outline);
-}
-.re-hp .f {
-  background: var(--hc);
 }
 .dock {
   position: absolute;
