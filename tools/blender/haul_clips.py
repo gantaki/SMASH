@@ -1,6 +1,6 @@
-# Keys Haul's clips on his legless rig (haul_rig.py): idle, walk, run, hit, gaff, harpoon, anchor, grab, hoist, hurl and
-# tangle. No humanoid clip carries over to a walrus sitting on his blubber, so every clip is a function of the clip's
-# time here, as the Hound's are.
+# Keys Haul's clips on his legless rig (haul_rig.py): idle, walk, run, hit, gaff, harpoon, tangle, slide, anchor, grab,
+# hoist and hurl. No humanoid clip carries over to a walrus sitting on his blubber, so every clip is a function of the
+# clip's time here, as the Hound's are.
 #
 #   blender -b --factory-startup --python tools/blender/haul_clips.py -- <rig.glb> <out.glb>
 #
@@ -33,6 +33,9 @@
 #   in to his belly. Keelhaul plays it too.
 # - tangle (0.83 s, let go at 0.42): a sidearm flick of the coil with the left flipper, drawn back out behind him on
 #   his left (outside his silhouette from above: the telegraph), flicked flat round to straight ahead.
+# - slide (0.65 s, the scurry its first half): flopped forward onto his belly, the hips tipped part of the way and
+#   the spine bending the rest (tipped at the hips alone, the tail flippers riding them stand up like a fin), lifted and
+#   drawn back so the belly lies on the floor about his middle; head up, arms swept back, then up again.
 # - anchor (0.55 s, slung at 0.55): whirled once round on its chain with the left flipper, a flat circle over and out
 #   from his left shoulder (one over his head is under his hat from above), then slung low ahead as the Anchor goes.
 # - grab (0.67 s, the hands shut at 0.6), hoist (0.8 s, held on its last frame) and hurl (0.55 s): Heave-Ho's wind-up,
@@ -200,11 +203,11 @@ TAU = 2 * math.pi
 
 
 def pose(p):
-    """p: a dict of what to turn. Keys: hips_z (m), hips [(axis, deg)], spine [(axis, deg)] shared by Spine02, Spine01
+    """p: a dict of what to turn. Keys: hips_z, hips_f (m, up and ahead), hips [(axis, deg)], spine [(axis, deg)] shared by Spine02, Spine01
     and Spine, neck/head [(axis, deg)], arm_l/arm_r (raise, forward, elbow) degrees on top of the stance, flip_l/flip_r
     (sweep forward, lift) degrees, harpoon tilt [(axis, deg)]."""
     reset()
-    move("Hips", Vector((0, 0, p.get("hips_z", 0))))
+    move("Hips", at(0, p.get("hips_f", 0), p.get("hips_z", 0)))
     for axis, d in p.get("hips", []):
         turn("Hips", axis, d)
     for axis, d in p.get("spine", []):
@@ -564,6 +567,49 @@ def tangle(t):
         "ik_l": (hand, k([(0, SL[1]), (0.15, DOWN_L), (0.8, DOWN_L), (1, SL[1])]).normalized()),
     }
 
+
+SLIDE_T = 0.65
+SLIDE_SHARE = 0.5  # the scurry's share of the clip (0.3 s of 0.6 at its longest): then he gets up (characters.ts `slide`)
+SLIDE_LIE = 88  # degrees he is pitched over onto his belly
+SLIDE_HIPS = 0.6  # the hips' share of it; the spine bends the rest
+SLIDE_BACK = 0.4  # how far he is drawn back while he lies, to lie about the champion's middle
+SLIDE_LIFT = 0.35  # how far the hips rise so that the belly lies on the floor and not in it (measured: slide_probe)
+
+
+def slide(t):
+    """Belly Slide: flopped forward onto his belly (a little hop into it), then flat on the floor and carried by the
+    scurry head first, his head up to see where he is going, both arms swept back along his sides with the harpoon
+    laid back along him, the side flippers spread back like a penguin's, the tail flippers up; rocking a little side
+    to side as he goes. After the slide (SLIDE_SHARE) he pushes himself up again."""
+    k = lambda keys: keyed(keys, t)  # noqa: E731
+    s = SLIDE_SHARE
+    lie = k([(0, 0), (0.04, -6), (0.13, SLIDE_LIE + 4), (0.2, SLIDE_LIE), (s + 0.12, SLIDE_LIE), (0.88, 4), (1, 0)])
+    flat = max(0.0, min(1.0, lie / SLIDE_LIE))
+    rock = 3 * math.sin(TAU * 2.2 * t) * flat if 0.13 < t < s + 0.12 else 0
+    hop = k([(0, 0), (0.06, 0.06), (0.13, 0), (1, 0)])
+    back_r, back_l = at(-0.06, -0.42, 0.08), at(0.06, -0.42, 0.08)
+    return {
+        # The belly swings down about the hips as he tips over: lifted as the sine of the tip, so it stays on the floor.
+        "hips_z": hop + SLIDE_LIFT * max(0.0, math.sin(math.radians(lie))) / math.sin(math.radians(SLIDE_LIE)),
+        # A seal's way down: the hips tip only part of the way (the tail flippers ride them, and tipped all the way
+        # they stand up behind him like a fin), the spine bends the rest, laying the chest flat ahead on the base.
+        # Lying, he would reach 1.6 m ahead of where he is and 0.8 behind: drawn back to lie about his middle.
+        "hips_f": -SLIDE_BACK * flat,
+        "hips": [(L, SLIDE_HIPS * lie), (F, rock)],
+        "spine": [(L, (1 - SLIDE_HIPS) * lie)],
+        "neck": [(L, -0.75 * lie)],
+        "head": [(L, -0.2 * lie)],
+        "lock": 1 - flat,
+        "flip_l": (-30 * flat, 10 * flat),
+        "flip_r": (-30 * flat, 10 * flat),
+        "ik_r": (k([(0, SR[0]), (0.15, back_r), (s + 0.12, back_r), (0.95, SR[0])]),
+                 k([(0, SR[1]), (0.15, at(-1, 0, 0.8)), (s + 0.12, at(-1, 0, 0.8)), (1, SR[1])]).normalized()),
+        "ik_l": (k([(0, SL[0]), (0.15, back_l), (s + 0.12, back_l), (0.95, SL[0])]),
+                 k([(0, SL[1]), (0.15, at(1, 0, 0.8)), (s + 0.12, at(1, 0, 0.8)), (1, SL[1])]).normalized()),
+        # Laid back along him while he lies (the point behind him), upright again as he gets up.
+        "harpoon": [(L, k([(0, 6), (0.15, -95), (s + 0.12, -95), (1, 6)]))],
+    }
+
 CLIPS = {
     "idle": (idle, 2.4, True),
     "walk": (walk, WALK_T, True),
@@ -576,6 +622,7 @@ CLIPS = {
     "hoist": (hoist, 0.8, False),
     "hurl": (hurl, 0.55, False),
     "tangle": (tangle, TANGLE_T, False),
+    "slide": (slide, SLIDE_T, False),
 }
 
 # ---------- key, measure ----------

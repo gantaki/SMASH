@@ -31,6 +31,8 @@ const HOVER_HEIGHT = 0.9;
 const PERCH_HEIGHT = 1.5;
 /** A champion held overhead by another (a grab): how high it is lifted, how fast it comes up, how fast it turns. */
 const CARRY_HEIGHT = 2.5;
+/** How far ahead of a champion sliding on its belly the dust is thrown up (m, about where its chest lies). */
+const SLIDE_BOW = 0.8;
 const CARRY_RATE = 16;
 const CARRY_SPIN = 11;
 /** Size of the team ring under a champion. */
@@ -97,6 +99,8 @@ const SLOW_A = rgb("#80ccff");
 const SLOW_B = rgb("#1a3380");
 const DUST_A = rgb("#cbb89a");
 const DUST_B = rgb("#5a4a35");
+/** Dust thrown up by a belly on the ground: paler than the floor it comes off, or it is lost against it. */
+const SLIDE_DUST = rgb("#f2e9d8");
 const MARK_A = rgb("#f1ecff");
 const MARK_B = rgb("#8f73ff");
 /** A doom's candle over the head: where it stands, how tall it is when new and when burnt down, its flame and what a feed adds to it. */
@@ -1398,6 +1402,12 @@ export class ChampionView {
     this.animator.play(clip ?? entry.clip, this.moving, { duration: Math.min(CLIP_MAX, Math.max(CLIP_MIN, duration)), hold });
   }
 
+  /** A scurry the model draws as a slide on its body (Haul's Belly Slide, `slide` in characters.ts). */
+  private slidingScurry(u: ChampionUnit): boolean {
+    const a = u.scurry && this.animator && abilityOf(u, u.scurry.slot);
+    return !!a && !!abilityClip(this.rig.anim?.setup, a.id)?.slide;
+  }
+
   /** A scurry the model draws as a clip of its own (Quill's Recoil, a jump back) rather than run on the legs. */
   private jumpingScurry(u: ChampionUnit): boolean {
     const a = u.scurry && this.animator && abilityOf(u, u.scurry.slot);
@@ -1515,7 +1525,9 @@ export class ChampionView {
         } else {
           // A charge held to go further can wind up for as long as its full charge: the clip is fitted to the longer.
           const windUp = u.cast ? Math.max(u.cast.total, a.kind === "dash" && a.charge ? a.charge.time : 0) : 0;
-          const duration = u.cast ? windUp / (entry.strike ?? CLIP_STRIKE) : u.leap ? u.leap.duration : "duration" in a ? a.duration : CLIP_INSTANT;
+          // A slide on the body is fitted so the scurry ends where its clip has him getting up.
+          const slide = action === u.scurry && entry.slide ? u.scurry.total / entry.slide : 0;
+          const duration = u.cast ? windUp / (entry.strike ?? CLIP_STRIKE) : u.leap ? u.leap.duration : slide || ("duration" in a ? a.duration : CLIP_INSTANT);
           this.playClip(a, duration);
           this.clipFor = a.id;
         }
@@ -1611,7 +1623,10 @@ export class ChampionView {
         const rest = Math.round(this.curlSpin / TAU) * TAU;
         this.curlSpin += (rest - this.curlSpin) * Math.min(1, dt * CURL_RATE * 0.6);
       }
-      body.rotation.y = pose.face + this.spin + this.about + this.curlSpin;
+      // A slide on the body faces the way it goes, wherever the cursor is.
+      const sliding = this.slidingScurry(u);
+      const face = sliding && u.scurry ? Math.atan2(u.scurry.vx, u.scurry.vz) : pose.face;
+      body.rotation.y = face + this.spin + this.about + this.curlSpin;
       const speed = Math.hypot(u.vx, u.vz);
       const moving = speed > 0.6 && !u.leap && !charge && !jumping && !u.roll;
       this.moving = moving;
@@ -1812,7 +1827,21 @@ export class ChampionView {
       // Dust from under the ball.
       particles.emit(pose.x, 0.2, pose.z, { spd: 1.6, vy: 0.8, col: DUST_A, col2: DUST_B, life: 0.4, size: 0.4, jit: 0.5 });
     }
-    if (u.scurry && Math.random() < dt * 50) {
+    if (u.scurry && this.slidingScurry(u) && Math.random() < dt * 60) {
+      // A body sliding on its belly throws dust up off its front to either side, as a bow throws water.
+      const d = Math.hypot(u.scurry.vx, u.scurry.vz) || 1;
+      const fx = u.scurry.vx / d;
+      const fz = u.scurry.vz / d;
+      for (const side of [-1, 1]) {
+        const sx = fz * side;
+        const sz = -fx * side;
+        particles.emit(pose.x + fx * SLIDE_BOW + sx * 0.75, 0.15, pose.z + fz * SLIDE_BOW + sz * 0.75, {
+          n: 2, spd: 4.5, dx: sx - fx * 0.4, dz: sz - fz * 0.4, cone: 0.35, vy: 1.8, col: SLIDE_DUST, col2: DUST_A, life: 0.5, size: 0.6, jit: 0.2,
+        });
+      }
+      // And it leaves a wake of dust where its belly has been.
+      particles.emit(pose.x - fx * 0.6, 0.1, pose.z - fz * 0.6, { spd: 0.6, vy: 0.5, col: SLIDE_DUST, col2: DUST_A, life: 0.6, size: 0.6, jit: 0.45 });
+    } else if (u.scurry && Math.random() < dt * 50) {
       particles.emit(pose.x, 0.35, pose.z, { spd: 1.4, vy: 0.9, col: this.pcol[0], col2: this.pcol[1], life: 0.35, size: 0.34, jit: 0.4 });
     }
     if (u.channel) {

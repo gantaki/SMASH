@@ -31,7 +31,9 @@ import type { Gait } from "./animator.ts";
  *   bristle stance's is reached over its wind-up). `charge` is a wind-up clip that is reached over the wind-up and
  *   then held until the ability goes, when `clip` plays. A scurry with a clip is drawn as that clip (a jump), not
  *   run on the legs. A heave's `carry` is the clip held while it holds its catch overhead (fitted to the hold), and
- *   `toss` the one played when it throws it; `clip` is then its wind-up's (the grab).
+ *   `toss` the one played when it throws it; `clip` is then its wind-up's (the grab). A scurry's clip with `slide` is
+ *   a slide on the body (Haul's Belly Slide): the model faces the way it goes, the scurry takes that share of the clip
+ *   and the rest of it (getting up) plays after it.
  *   Abilities not listed play nothing of their own.
  */
 export interface ModelAnim {
@@ -47,6 +49,7 @@ export interface AbilityClip {
   charge?: string;
   carry?: string;
   toss?: string;
+  slide?: number;
 }
 
 /** The clip an ability plays on a model, if any. */
@@ -250,6 +253,9 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // Tangle: a sidearm flick of the coil with his free flipper, drawn back out behind him on his left through the
         // wind-up (outside his silhouette from above: the telegraph) and flicked flat round to straight ahead at 0.42.
         "haul.tangle": { clip: "tangle", strike: 0.42 },
+        // Belly Slide: flopped forward onto his belly with a little hop and carried flat by the scurry, head up, arms swept
+        // back and the harpoon laid along him, then up again after it (the slide is the first half of the clip).
+        "haul.bellySlide": { clip: "slide", slide: 0.5 },
       },
     },
   },
