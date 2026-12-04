@@ -1542,6 +1542,15 @@ tests/           repo-wide guards (architecture rules)
 - Batch win rates do not rank champions. What people do with a kit decides that.
 - Write down only a batch's strong skews here, with its date, arena, difficulty and match count.
 
+**Batch of 4 December 2026, Grakk trimmed and the melee kits lifted** (commits ef55d80 and 190fef5 together: faster support shots, shorter support cooldowns, energy for healing; Grakk 205 HP and Cleave 13; Latch's Fang heals after a landing, Gochu's Scuttle and Cairn's Stoneskin shield; Da Capo 2 s; Moonshard 4 a shard. 40 matches a pairing, normal bots, the classic arena and the Forge, against the batch of 74dca03 below). Overall win rates, classic / Forge:
+
+- **The roster drew together**: from 7–96% (07849e0) to 24–79%; pairings at 80% or more, both arenas counted, 158 → 137 (74dca03) → 99. Rounds as long as before (30.9 s and 30.0 s; the zone in 44% and 39%).
+- **Down from the top**: Grakk 95% → 79% / 91% → 78%, Quill 82% → 75% / 82% → 72%, Pyra 75% → 64% / 78% → 66%. Grakk still beats Haul, Wick, Fold and Latch 95–98%.
+- **The melee kits back**: Cairn 31% → 65% / 28% → 65%, Gochu 39% → 59% / 37% → 60%, Latch 15% → 41% / 14% → 36%. Gochu beats Wick, Trill and Fold 95–98% (57%, 38%, 73% before); Latch beats Trill 98% (55%).
+- **Lune** 43% → 63% / 36% → 58%; **Pyra against Lune** 90% → 55% and 85% → 68%: no longer a skew.
+- **Trill** 64% → 49% / 66% → 53%, where he was meant to be.
+- **The bottom now**: Haul 24% / 23%, Wick 28% / 26%, Gulp 28% / 35%, Fold 34% / 35%, Feint 38% / 41% (she was 64% / 69% before the lift): the ranged kits without a shield or a heal of their own lose to the divers that came back.
+
 **Batch of 3 December 2026, the supports lifted** (commit 74dca03: shields on Wingbeat, Repulse, Pleat, Allegro and Presto, `healsCaster` on Mothdust and Tongue, Encore that hits enemies, Blubber's regen, Harpoon's slow, more damage on the weak kits' shots; bots stop swinging into a parry; 40 matches a pairing, normal bots, the classic arena and the Forge, against a batch of 07849e0 run beside it. The faster shots, shorter support cooldowns and energy for healing that followed, ef55d80, are not in it). Overall win rates, classic / Forge:
 
 - **Lifted as meant**: Hush 15% → 47% / 16% → 46%, Trill 32% → 64% / 30% → 66%, Haul 7% → 21% / 7% → 22%, Gulp 25% → 34% / 30% → 39%. Hush now beats Gochu, Cairn and Latch (13–57% → 87–100%).
