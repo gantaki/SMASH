@@ -16,7 +16,7 @@ interface Scene {
 
 /** Two human-controlled champions, the countdown skipped, the companions away unless asked for. */
 function scene(a: string, b: string, companions = false): Scene {
-  const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: a, controller: "human" }, { champion: b, controller: "human" }] });
+  const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [{ champion: a, controller: "human" }, { champion: b, controller: "human" }] });
   const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
   const s: Scene = {
     state,

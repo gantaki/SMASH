@@ -82,12 +82,14 @@ const CORRECTION_SMOOTH_TIME = 0.1;
 /** Below this many meters a leftover correction is dropped. */
 const CORRECTION_EPSILON = 0.001;
 /** How tall obstacles are, for ragdolls flying over or into them (matches the meshes in World.ts). */
-const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2, bumper: 1.2, spikes: 1.3, furrow: 0 } as const;
+const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2, hedge: 2.5, bumper: 1.2, spikes: 1.3, furrow: 0 } as const;
 const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
 
 const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
 const WOOD: [RGB, RGB] = [rgb("#c0803f"), rgb("#593314")];
 const STONE: [RGB, RGB] = [rgb("#d9b48a"), rgb("#4a2f1c")];
+/** Leaves knocked off a hedge. */
+const LEAVES: [RGB, RGB] = [rgb("#8aa860"), rgb("#3d5733")];
 /** Wading: how fast a model steps down into the water (1/s), spray a second (how far up the leg: WADE_KNEE, Water.ts). */
 const WADE_EASE = 12;
 const WADE_SPRAY = 14;
@@ -1929,7 +1931,7 @@ export class GameView {
         case "obstacleHit": {
           this.world.obstacleHit(e.id);
           const stone = e.kind === "stone" || e.kind === "wall" || e.kind === "concrete";
-          const col = stone ? STONE : WOOD;
+          const col = stone ? STONE : e.kind === "hedge" ? LEAVES : WOOD;
           p.emit(e.x, e.kind === "stone" || e.kind === "concrete" ? 1.5 : 0.9, e.z, { n: 9, spd: 3, up: 0.8, col: col[0], col2: col[1], life: 0.5, size: 0.35, grav: 6, jit: 1.2 });
           this.sound(stone ? "stone_hit" : "wood_hit", e.x, e.z);
           break;

@@ -14,6 +14,7 @@ interface Scene {
 /** `champ` (team 0, human) against `foe` (team 1, standing still), past the countdown. */
 function scene(champ: string, foe = "pyra", lab = false, arenaId: ArenaId = "classic"): Scene {
   const state = createMatch({
+    testGround: true,
     seed: 9,
     mode: lab ? "training" : "duel",
     lab,

@@ -3,11 +3,11 @@
 // not stored in the state; only which layout is on is (state.config.arena, state.training.lab). A layout is painted in
 // tiles (a query is O(1)), or, with `exactSurfaces`, its patches are their own shapes (a query walks its few patches).
 
-import { arenas, lab, rules, surfaces, type ArenaId, type JumpPadDef, type LayoutConfig, type ObstacleDef, type PortalDef, type RiftDef, type ShardDef, type SurfaceDef, type SurfaceKind, type SurfacePatch } from "@smash/content";
+import { arenas, lab, rules, surfaces, testGround, type ArenaId, type JumpPadDef, type LayoutConfig, type ObstacleDef, type PortalDef, type RiftDef, type ShardDef, type SurfaceDef, type SurfaceKind, type SurfacePatch } from "@smash/content";
 import { cancelCast, knock, movable } from "./combat.ts";
 import { applyStatus, hasStatus, removeStatus } from "./status.ts";
 import type { Ctx } from "./context.ts";
-import { floorTiles, tileAt, wallPenetration } from "./floor.ts";
+import { floorTiles, groundIdOf, tileAt, wallPenetration } from "./floor.ts";
 import { obstaclePenetration, resolveSolid } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
 import { championById, companionOf, isAirborne, type ChampionUnit, type Gate, type MatchState, type Obstacle, type Projectile, type Unit } from "./state.ts";
@@ -27,7 +27,8 @@ function insidePatch(p: SurfacePatch, x: number, z: number): boolean {
 }
 
 /** Which layout is on: the lab, or one of the arenas. */
-export type LayoutId = ArenaId | "lab";
+/** An arena, the training range's lab, or the tests' frozen ground (MatchConfig.testGround). */
+export type LayoutId = ArenaId | "lab" | "test";
 
 interface PaintedLayout {
   config: LayoutConfig;
@@ -57,14 +58,14 @@ function paint(config: LayoutConfig): PaintedLayout {
   return { config, base, surface, flow, painted, exact: config.exactSurfaces ? [...config.surfaces].reverse() : null };
 }
 
-const layouts = new Map<LayoutId, PaintedLayout>([["lab", paint(lab)], ...Object.entries(arenas).map(([id, a]) => [id as ArenaId, paint(a)] as const)]);
+const layouts = new Map<LayoutId, PaintedLayout>([["lab", paint(lab)], ["test", paint(testGround)], ...Object.entries(arenas).map(([id, a]) => [id as ArenaId, paint(a)] as const)]);
 
 const STONE = surfaces.stone;
 
 export const labOn = (state: MatchState): boolean => state.training.lab;
 
 /** The layout on in this match: the lab while the training range has it on, otherwise the match's arena. */
-export const layoutIdOf = (state: MatchState): LayoutId => (state.training.lab ? "lab" : (state.config.arena ?? "classic"));
+export const layoutIdOf = (state: MatchState): LayoutId => (state.training.lab ? "lab" : groundIdOf(state.config));
 const layoutOf = (state: MatchState): PaintedLayout => layouts.get(layoutIdOf(state))!;
 
 /** What tile `i` is made of in this match; for -1 (beyond the grid of tiles), the layout's own floor. */

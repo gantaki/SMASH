@@ -12,6 +12,7 @@ import { weld } from "./kit/StaticSet.ts";
 import { QuayScene, awningStripes } from "./sets/Quay.ts";
 import { buildAnvilWall, buildIceWall } from "./ArenaWalls.ts";
 import { buildIvyWall } from "./IvyWall.ts";
+import { buildHedge } from "./Hedge.ts";
 import { LabView } from "./Lab.ts";
 import { OrbClock } from "./OrbClock.ts";
 import { waterLevel } from "./Water.ts";
@@ -539,6 +540,9 @@ export class World {
       }
       g.rotation.y = -o.rot;
       view.mat = mat;
+    } else if (o.kind === "hedge") {
+      view.mat = buildHedge(g, o.halfWidth * 2, o.halfDepth * 2);
+      g.rotation.y = -o.rot;
     } else if (o.explosive) {
       // Powder barrel: red, banded, with a fuse on top that lights when it is broken.
       const mat = glowing(0xc0392b, 0xff5a1f, 0);
@@ -554,7 +558,7 @@ export class World {
     }
     // What never breaks or changes is welded into a few meshes: a wall of thirteen parts and forty cards of ivy
     // would otherwise be drawn part by part, three times over (colour, outline, shadow).
-    if (o.kind === "stone" || o.kind === "concrete" || o.kind === "spikes") {
+    if (o.kind === "stone" || o.kind === "concrete" || o.kind === "spikes" || o.kind === "hedge") {
       weld(g);
       view.mat = undefined;
     }

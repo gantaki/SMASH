@@ -3,26 +3,99 @@
 // give the wall its own shape and the teams their own spawns (ADR 0018).
 // Layouts are point-symmetric about the centre, so neither team is favoured (content.test.ts checks it).
 
-import { arena, rules } from "./arena.ts";
+import { rules } from "./arena.ts";
 import type { ArenaLayout, ObstacleDef, Vec2Data } from "./types.ts";
 
-/** The original arena: sandstone, six concrete walls with fog of war behind them, the orb in the open middle. */
+const round3 = (v: number): number => Math.round(v * 1000) / 1000;
+
+/** The Stone Arena's wall: a circle this far from the centre (21 m: a third more floor than the 18 m it had). */
+const CLASSIC_RADIUS = 21;
+/** Where the teams start: six and a half metres in from the wall. */
+const CLASSIC_SPAWN = 14.5;
+/** The diagonal walls are centred this far along each axis (15.8 m out); the shard behind each lies this far. */
+const CLASSIC_DIAGONAL = 11.2;
+const CLASSIC_SHARD = 12.6;
+/** The breached walls: two pieces this long, their middles this far either side of the wall's middle (a 2 m gap). */
+const CLASSIC_BREACH = { halfWidth: 1.25, offset: 2.25 } as const;
+/** The hedges: 3 m long and a metre thick, on a diagonal this far out (just past the dais). */
+const CLASSIC_HEDGE = { out: 7, halfWidth: 1.5, halfDepth: 0.5 } as const;
+/** The two pairs of columns on the flanks, this far out, a column this far either side of the axis. */
+const CLASSIC_COLUMN = { x: 9.5, z: 2.2, radius: 1.1 } as const;
+
+const SQRT1_2 = Math.SQRT1_2;
+const D = CLASSIC_DIAGONAL;
+/** A piece of the breached wall on the diagonal through (sx·D, sz·D), `along` meters along it from its middle. */
+const breach = (sx: number, sz: number, along: number): ObstacleDef => ({
+  kind: "concrete",
+  x: round3(sx * D + along * SQRT1_2),
+  z: round3(sz * D + along * SQRT1_2),
+  halfWidth: CLASSIC_BREACH.halfWidth,
+  halfDepth: 0.35,
+  rotDeg: 45,
+});
+const H = round3(CLASSIC_HEDGE.out * SQRT1_2);
+
+/**
+ * The Stone Arena: the plain one, with no mechanic of its own. Sandstone in a garden gone wild, walls that cut sight
+ * (the fog of war), the orb in the open middle. Every kind of cover is somewhere, each doing one thing, so this is the
+ * arena where what a wall, a column, a hedge, a barrier and a crate are is learnt.
+ *
+ *   - A circle of 21 m; the teams start 14.5 m out.
+ *   - The middle is open: the dais (5.6 m) and nothing on it.
+ *   - Two hedges (soft and tall: cover from sight that gives, a bump and not a slam), one beside each team's way to
+ *     the middle, on opposite diagonals, just past the dais.
+ *   - A pair of stone columns on each flank (hard: slams; a gap between them to slip through).
+ *   - A wall across each diagonal, a shard behind it: on the health diagonal a whole wall, 7 m; on the energy one a
+ *     breached wall, two pieces with a 2 m gap, so the shard behind it is seen and contested.
+ *   - A low wooden barrier before each spawn; six crates on the flanks and against the wall.
+ */
 const classic: ArenaLayout = {
   name: "Stone Arena",
-  description: "Sandstone and concrete walls with the fog of war behind them. The orb appears in the open middle.",
+  description: "Sandstone and walls that cut sight, columns on the flanks and two hedges that give. The orb appears in the open middle.",
+  shape: { kind: "circle", radius: CLASSIC_RADIUS },
+  spawns: [
+    { x: 0, z: CLASSIC_SPAWN },
+    { x: 0, z: -CLASSIC_SPAWN },
+  ],
   orbDais: 5.6,
   surfaces: [],
-  obstacles: arena.obstacles,
+  obstacles: [
+    // The health diagonal: whole walls.
+    { kind: "concrete", x: D, z: D, halfWidth: 3.5, halfDepth: 0.35, rotDeg: -45 },
+    { kind: "concrete", x: -D, z: -D, halfWidth: 3.5, halfDepth: 0.35, rotDeg: -45 },
+    // The energy diagonal: breached walls.
+    breach(-1, 1, -CLASSIC_BREACH.offset),
+    breach(-1, 1, CLASSIC_BREACH.offset),
+    breach(1, -1, -CLASSIC_BREACH.offset),
+    breach(1, -1, CLASSIC_BREACH.offset),
+    // The columns on the flanks.
+    { kind: "stone", x: CLASSIC_COLUMN.x, z: CLASSIC_COLUMN.z, radius: CLASSIC_COLUMN.radius },
+    { kind: "stone", x: -CLASSIC_COLUMN.x, z: -CLASSIC_COLUMN.z, radius: CLASSIC_COLUMN.radius },
+    { kind: "stone", x: CLASSIC_COLUMN.x, z: -CLASSIC_COLUMN.z, radius: CLASSIC_COLUMN.radius },
+    { kind: "stone", x: -CLASSIC_COLUMN.x, z: CLASSIC_COLUMN.z, radius: CLASSIC_COLUMN.radius },
+    // The hedges, inside the breached walls' diagonal.
+    { kind: "hedge", x: -H, z: H, halfWidth: CLASSIC_HEDGE.halfWidth, halfDepth: CLASSIC_HEDGE.halfDepth, rotDeg: 45 },
+    { kind: "hedge", x: H, z: -H, halfWidth: CLASSIC_HEDGE.halfWidth, halfDepth: CLASSIC_HEDGE.halfDepth, rotDeg: 45 },
+    { kind: "wood", x: 0, z: 8, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
+    { kind: "wood", x: 0, z: -8, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
+    // One beside each spawn, on the flank without a hedge; two on each flank against the wall.
+    { kind: "crate", x: 6, z: 10.5, radius: 0.75, hp: 40 },
+    { kind: "crate", x: -6, z: -10.5, radius: 0.75, hp: 40 },
+    { kind: "crate", x: -14.5, z: 4.5, radius: 0.75, hp: 40 },
+    { kind: "crate", x: 14.5, z: -4.5, radius: 0.75, hp: 40 },
+    { kind: "crate", x: 17, z: 4, radius: 0.75, hp: 40 },
+    { kind: "crate", x: -17, z: -4, radius: 0.75, hp: 40 },
+  ],
   portals: [],
   pads: [],
   rifts: [],
-  // One against the back of each diagonal wall (a step from its outer face), where the middle neither sees nor
-  // reaches it without going round the wall: health on one diagonal, energy on the other.
+  // One behind each diagonal wall, a step from its outer face: health behind the whole walls, energy behind the
+  // breached ones.
   shards: [
-    { kind: "health", x: 10.5, z: 10.5 },
-    { kind: "health", x: -10.5, z: -10.5 },
-    { kind: "energy", x: -10.5, z: 10.5 },
-    { kind: "energy", x: 10.5, z: -10.5 },
+    { kind: "health", x: CLASSIC_SHARD, z: CLASSIC_SHARD },
+    { kind: "health", x: -CLASSIC_SHARD, z: -CLASSIC_SHARD },
+    { kind: "energy", x: -CLASSIC_SHARD, z: CLASSIC_SHARD },
+    { kind: "energy", x: CLASSIC_SHARD, z: -CLASSIC_SHARD },
   ],
 };
 
@@ -46,7 +119,6 @@ const FORGE_ANVIL = { offset: 1.4, out: 8.6, halfWidth: 2.2 } as const;
 const FORGE_FIRST = 2;
 const FORGE_TURN = (rules.rifts.cycle.dormant + rules.rifts.cycle.warn + rules.rifts.cycle.erupt) / 2;
 
-const round3 = (v: number): number => Math.round(v * 1000) / 1000;
 /** A point `out` meters from the centre at `deg` (0 = +z, 90 = +x), `side` meters to the clockwise side of that line. */
 const polar = (deg: number, out: number, side = 0): Vec2Data => {
   const a = deg * DEG;

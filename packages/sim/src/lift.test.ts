@@ -18,7 +18,7 @@ interface Scene {
 
 function scene(champions: ChampionId[]): Scene {
   const players = champions.map((champion) => ({ champion, controller: "human" as const }));
-  const state = createMatch({ seed: 3, mode: "duel", players });
+  const state = createMatch({ testGround: true, seed: 3, mode: "duel", players });
   const inputs: PlayerInput[] = players.map(() => emptyInput());
   const s: Scene = {
     state,

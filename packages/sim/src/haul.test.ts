@@ -2,7 +2,7 @@
 // own Anchor drags him to the Anchor; an enemy dragged into the Anchor is slammed into it. Then the EX that throws the
 // catch over him, the line that grounds, the guard that stops no shove, and the grab that carries and throws.
 import { describe, expect, it } from "vitest";
-import { anchor, arena, haul, rules, type AbilitySlot } from "@smash/content";
+import { anchor, arena, haul, testGround, rules, type AbilitySlot } from "@smash/content";
 import { TICK_DT, buildObstacles, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, step, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
@@ -24,7 +24,7 @@ interface Scene {
 
 /** Haul (slot 0) against `foe`; both human and standing still. `bare`: nothing stands on the floor. */
 function scene(foe = "grakk", bare = false): Scene {
-  const state = createMatch({ seed: 5, mode: "duel", players: [{ champion: "haul", controller: "human" }, { champion: foe, controller: "human" }] });
+  const state = createMatch({ testGround: true, seed: 5, mode: "duel", players: [{ champion: "haul", controller: "human" }, { champion: foe, controller: "human" }] });
   const inputs = [emptyInput(), emptyInput()];
   const a = championOfTeam(state, 0);
   const s: Scene = {
@@ -89,7 +89,7 @@ function layAnchor(s: Scene, x: number, z: number): void {
 }
 
 // The classic arena: a concrete wall stands at x = 8 for z in [-3, 3]; the line z = 4.5 from x = -9 to x = 6 is clear.
-const wall = arena.obstacles.find((o) => o.kind === "concrete" && o.x === 8 && o.z === 0);
+const wall = testGround.obstacles.find((o) => o.kind === "concrete" && o.x === 8 && o.z === 0);
 if (wall?.kind !== "concrete") throw new Error("These tests are written for the classic arena's concrete wall at (8, 0)");
 /** The x of the wall's face on the side of the middle. */
 const WALL_FACE = 8 - wall.halfDepth;
@@ -563,7 +563,7 @@ describe("Heave-Ho", () => {
 
 describe("Haul's bot", () => {
   it("aims a catch held overhead at the nearest solid thing in the throw's reach", () => {
-    const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "haul", controller: "bot" }, { champion: "grakk", controller: "human" }] });
+    const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [{ champion: "haul", controller: "bot" }, { champion: "grakk", controller: "human" }] });
     const inputs = [null, emptyInput()];
     for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, inputs);
     const bot = championOfTeam(state, 0);
@@ -581,7 +581,7 @@ describe("Haul's bot", () => {
   });
 
   it("starts the grab with a full bar and the enemy well inside its reach", () => {
-    const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "haul", controller: "bot" }, { champion: "grakk", controller: "human" }] });
+    const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [{ champion: "haul", controller: "bot" }, { champion: "grakk", controller: "human" }] });
     const inputs = [null, emptyInput()];
     for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, inputs);
     const bot = championOfTeam(state, 0);
@@ -602,7 +602,7 @@ describe("Haul's bot", () => {
    * of `seconds`, or up to the first one `until` picks.
    */
   function botAgainst(foe: string, gap: number, seconds: number, seed = 3, until?: (e: SimEvent) => boolean, energy: number = rules.energy.start): { ev: SimEvent[]; bot: ChampionUnit; foe: ChampionUnit; state: MatchState } {
-    const state = createMatch({ seed, mode: "duel", players: [{ champion: "haul", controller: "bot" }, { champion: foe, controller: "human" }] });
+    const state = createMatch({ testGround: true, seed, mode: "duel", players: [{ champion: "haul", controller: "bot" }, { champion: foe, controller: "human" }] });
     const inputs = [null, emptyInput()];
     for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, inputs);
     const bot = championOfTeam(state, 0);
@@ -628,7 +628,7 @@ describe("Haul's bot", () => {
   });
 
   it("standing at its anchor with the enemy beyond it, reels them into it", () => {
-    const state = createMatch({ seed: 2, mode: "duel", players: [{ champion: "haul", controller: "bot" }, { champion: "pyra", controller: "human" }] });
+    const state = createMatch({ testGround: true, seed: 2, mode: "duel", players: [{ champion: "haul", controller: "bot" }, { champion: "pyra", controller: "human" }] });
     const inputs = [null, emptyInput()];
     for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, inputs);
     const bot = championOfTeam(state, 0);
@@ -663,7 +663,7 @@ describe("Haul's bot", () => {
   it("plays the kit: the gaff, the harpoon and its EX, the line, the slide, the guard and the anchor all get used over a few matches", () => {
     const used = new Set<string>();
     for (const [seed, foe] of [[1, "cairn"], [2, "pyra"], [3, "grakk"]] as const) {
-      const state = createMatch({ seed, mode: "duel", players: [{ champion: "haul", controller: "bot" }, { champion: foe, controller: "bot" }] });
+      const state = createMatch({ testGround: true, seed, mode: "duel", players: [{ champion: "haul", controller: "bot" }, { champion: foe, controller: "bot" }] });
       const me = championOfTeam(state, 0);
       for (let t = 0; t < 120 / TICK_DT && state.phase !== "matchEnd"; t++) {
         for (const e of step(state, [null, null])) if (e.t === "abilityFire" && e.unit === me.id) used.add(e.abilityId);

@@ -22,7 +22,7 @@ interface Scene {
 
 /** Tally (team 0) against `foe` (team 1), both human and standing still, past the countdown. */
 function scene(foe = "pyra"): Scene {
-  const state = createMatch({ seed: 5, mode: "duel", players: [{ champion: "tally", controller: "human" }, { champion: foe, controller: "human" }] });
+  const state = createMatch({ testGround: true, seed: 5, mode: "duel", players: [{ champion: "tally", controller: "human" }, { champion: foe, controller: "human" }] });
   const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
   const a = championOfTeam(state, 0);
   const s: Scene = {
@@ -400,7 +400,7 @@ describe("Overwind: the rounds left, fed to her spring", () => {
 
 describe("Around the drum", () => {
   it("a bot does not press the Overwind on an empty drum: it goes on to what it can do", () => {
-    const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "tally", controller: "bot" }, { champion: "grakk", controller: "human" }] });
+    const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [{ champion: "tally", controller: "bot" }, { champion: "grakk", controller: "human" }] });
     for (let t = 0; t < (rules.countdown + 0.1) / TICK_DT; t++) step(state, [null, emptyInput()]);
     const bot = championOfTeam(state, 0);
     const foe = championOfTeam(state, 1);
@@ -417,7 +417,7 @@ describe("Around the drum", () => {
   });
 
   it("on the training range, resetting cooldowns fills the drum and ends the reload", () => {
-    const state = createMatch({ seed: 5, mode: "training", players: [{ champion: "tally", controller: "human" }, { champion: "dummy", controller: "dummy" }] });
+    const state = createMatch({ testGround: true, seed: 5, mode: "training", players: [{ champion: "tally", controller: "human" }, { champion: "dummy", controller: "dummy" }] });
     const me = championOfTeam(state, 0);
     me.ammo = 0;
     applyStatus(ctxOf(state), me, { id: "reload", duration: drum.reload }, { source: me, slot: "primary" });
@@ -427,7 +427,7 @@ describe("Around the drum", () => {
   });
 
   it("on the training range, No CD leaves the drum alone: it still runs dry and reloads", () => {
-    const state = createMatch({ seed: 5, mode: "training", players: [{ champion: "tally", controller: "human" }, { champion: "dummy", controller: "dummy" }] });
+    const state = createMatch({ testGround: true, seed: 5, mode: "training", players: [{ champion: "tally", controller: "human" }, { champion: "dummy", controller: "dummy" }] });
     const me = championOfTeam(state, 0);
     trainingCommand(state, { t: "toggleFreeCooldowns" });
     me.ammo = 0;

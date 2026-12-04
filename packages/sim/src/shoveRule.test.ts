@@ -49,7 +49,7 @@ type Thing = "orb" | "crate";
 
 /** Casts `slot` (its EX with `ex`) at the orb or a crate: whether it moved. `before` sets something up once the field is laid. */
 function moves(champion: string, slot: AbilitySlot | null, ex: boolean, thing: Thing, before?: (state: MatchState) => void): boolean {
-  const state = createMatch({ seed: 5, mode: "training", players: [{ champion, controller: "human" }, { champion: "dummy", controller: "dummy" }] });
+  const state = createMatch({ testGround: true, seed: 5, mode: "training", players: [{ champion, controller: "human" }, { champion: "dummy", controller: "dummy" }] });
   const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
   const events: SimEvent[] = [];
   const run = (seconds: number) => {
@@ -142,7 +142,7 @@ describe("the Fork rung by a Note", () => {
 
 describe("a charge that shoves the orb on its way", () => {
   it("still catches the enemy behind it: the orb is no catch", () => {
-    const state = createMatch({ seed: 5, mode: "duel", players: [{ champion: "cairn", controller: "human" }, { champion: "pyra", controller: "human" }] });
+    const state = createMatch({ testGround: true, seed: 5, mode: "duel", players: [{ champion: "cairn", controller: "human" }, { champion: "pyra", controller: "human" }] });
     const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
     const events: SimEvent[] = [];
     const run = (seconds: number) => {

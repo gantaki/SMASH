@@ -2,7 +2,7 @@
 // shards away from it, and the heal cap that damage takes down.
 import { describe, expect, it } from "vitest";
 import { ARENA_IDS, arena, arenas, getChampion, lab, playableChampions, rules, type ArenaId } from "@smash/content";
-import { TICK_DT, champions, createMatch, createRng, daisRadius, emptyInput, step, trainingCommand, type ChampionUnit, type MatchMode, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, champions, createMatch, createRng, daisRadius, emptyInput, wallDistance, step, trainingCommand, type ChampionUnit, type MatchMode, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { breakable, heal, hurt, knock } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { applyStatus } from "./status.ts";
@@ -21,8 +21,10 @@ interface Scene {
  * Humans who stand still, past the countdown, companions away. Two players are a duel, four a 2v2.
  * `bot`: the first player is a bot playing that champion instead.
  */
-function scene(players = 2, arenaId: ArenaId = "classic", mode: MatchMode = "duel", bot?: string): Scene {
+function scene(players = 2, arenaId?: ArenaId, mode: MatchMode = "duel", bot?: string): Scene {
+  // On the tests' frozen ground unless an arena is named (ADR 0043).
   const state = createMatch({
+    testGround: !arenaId,
     seed: 3,
     mode,
     arena: arenaId,
@@ -159,8 +161,8 @@ describe("shards", () => {
         const out = Math.hypot(sh.x, sh.z);
         // Not something to pick up on the way to the middle, and reachable without hugging the wall.
         expect(out, id).toBeGreaterThan((layout.orbDais ?? 0) + 4);
-        expect(out, id).toBeLessThan(arena.radius - arena.wallMargin - widest / 2);
-        for (const sp of arena.spawns) expect(Math.hypot(sh.x - sp.x, sh.z - sp.z), id).toBeGreaterThan(arena.spawnSpread);
+        expect(wallDistance(layout.shape ?? { kind: "circle", radius: arena.radius }, sh.x, sh.z).distance, id).toBeGreaterThan(arena.wallMargin + widest / 2);
+        for (const sp of layout.spawns ?? arena.spawns) expect(Math.hypot(sh.x - sp.x, sh.z - sp.z), id).toBeGreaterThan(arena.spawnSpread);
         // A champion can stand on it: no structure within a body's width of it.
         for (const o of layout.obstacles) {
           const reach = "radius" in o ? o.radius : Math.hypot(o.halfWidth, o.halfDepth);
@@ -432,7 +434,7 @@ describe("bots and the objectives", () => {
     const health = s.state.shards.find((sh) => sh.kind === "health" && sh.x > 0)!;
     const wall = s.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z > 0)!;
     // On the middle's side of the diagonal wall, the shard right behind it; the enemy far across the arena.
-    place(bot, 6.5, 6.5);
+    place(bot, wall.x * 0.7, wall.z * 0.7);
     place(foe, -12, -12);
     bot.hp = bot.maxHp - 60;
     expect(Math.hypot(wall.x, wall.z)).toBeLessThan(Math.hypot(health.x, health.z));

@@ -151,7 +151,7 @@
   "ability:haul.anchor": "Companion. Spins his anchor {0.3 s} and throws it {a fair way}: the first enemy hit takes {14 damage}, [stun] {0.8 s}, *Knockback*. Then solid cover for {6 s}.",
   "ability:haul.heaveHo": "Ultimate. Grabs an enemy {nearby}, spins it overhead {0.8 s} (nothing stops him) and throws it where he aims, a {heavy} *Knockback*: {24 damage}, a *Wall slam* into anything hard.",
   "arena:classic.name": "Stone Arena",
-  "arena:classic.description": "Sandstone and concrete walls with the fog of war behind them. The orb appears in the open middle.",
+  "arena:classic.description": "Sandstone and walls that cut sight, columns on the flanks and two hedges that give. The orb appears in the open middle.",
   "arena:forge.name": "The Forge",
   "arena:forge.description": "A six-sided foundry. Troughs of fire run out from the orb like spokes and erupt in turn; an anvil wall stands along each one, spikes wait in the pockets on the flanks.",
   "arena:frost.name": "Frost Gates",

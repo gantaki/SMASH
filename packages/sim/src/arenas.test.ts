@@ -20,6 +20,7 @@ import {
   tileAt,
   trainingCommand,
   wallDistance,
+  wallInradius,
   wallReach,
   type ChampionUnit,
   type MatchState,
@@ -176,11 +177,13 @@ describe("the orb", () => {
     place(s.a, 0, 12);
     place(s.b, 0, -12);
     const orb = s.state.orb;
-    orb.vx = 30;
+    // Straight at the whole wall across the north-east diagonal.
+    orb.vx = orb.vz = 30 * Math.SQRT1_2;
     s.run(3);
-    expect(Math.hypot(orb.x, orb.z)).toBeLessThanOrEqual(arena.radius - arena.wallMargin - orb.radius + 1e-9);
-    // The concrete wall at x = 8 is in the way: it bounced back off it.
-    expect(orb.x).toBeLessThan(8);
+    expect(Math.hypot(orb.x, orb.z)).toBeLessThanOrEqual(wallReach(arenaShape(s.state)) - arena.wallMargin - orb.radius + 1e-9);
+    // The wall is in the way: it bounced back off it, and never got past it.
+    const wall = s.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z > 0)!;
+    expect(orb.x + orb.z).toBeLessThan(wall.x + wall.z);
     orb.alive = false;
     orb.nextAt = s.state.roundTime;
     expect(of(s.run(0.1), "orbSpawn").length).toBe(1);
@@ -347,6 +350,54 @@ describe("the Forge", () => {
   }, BOT_MATCH_TIMEOUT_MS);
 });
 
+describe("the Stone Arena's hedges", () => {
+  // The hedge on team 0's side, and the way out of it from the middle (its normal) and along it.
+  const hedgeOf = (s: Scene) => {
+    const hedge = s.state.obstacles.find((o) => o.kind === "hedge" && o.z > 0)!;
+    const along = { x: Math.cos(hedge.rot), z: Math.sin(hedge.rot) };
+    const out = { x: -along.z, z: along.x };
+    // Pointing away from the middle.
+    const sign = out.x * hedge.x + out.z * hedge.z > 0 ? 1 : -1;
+    return { hedge, nx: out.x * sign, nz: out.z * sign };
+  };
+
+  it("hides like a wall: nobody sees through it", () => {
+    const s = scene("grakk");
+    const { hedge, nx, nz } = hedgeOf(s);
+    expect(hedge).toBeDefined();
+    expect(sightLine(s.state, { x: hedge.x - nx * 3, z: hedge.z - nz * 3 }, { x: hedge.x + nx * 3, z: hedge.z + nz * 3 })).toBe(false);
+  });
+
+  it("stops a shot, and takes nothing from it", () => {
+    const s = scene("pyra");
+    const { hedge, nx, nz } = hedgeOf(s);
+    place(s.a, hedge.x - nx * 3, hedge.z - nz * 3);
+    place(s.b, hedge.x + nx * 3, hedge.z + nz * 3);
+    const hp = s.b.hp;
+    s.input.aim = { x: s.b.x, z: s.b.z };
+    s.input.press = ["primary"];
+    s.run(1.2);
+    expect(s.b.hp).toBe(hp);
+    expect(hedge.alive).toBe(true);
+    expect(hedge.maxHp).toBe(0);
+  });
+
+  it("gives like wood: a body shoved into it is bumped, not slammed, and it stands", () => {
+    const s = scene("grakk");
+    const { hedge, nx, nz } = hedgeOf(s);
+    place(s.a, hedge.x - nx * 5, hedge.z - nz * 5);
+    place(s.b, hedge.x - nx * 1.6, hedge.z - nz * 1.6);
+    const hp = s.b.hp;
+    knock({ state: s.state, events: [], rng: createRng(1), dt: TICK_DT }, s.b, nx, nz, 3, 0.2, s.a);
+    const ev = s.run(0.4);
+    expect(of(ev, "slam")).toHaveLength(0);
+    expect(of(ev, "bump").some((e) => e.unit === s.b.id && e.into.kind === "obstacle" && e.into.id === hedge.id)).toBe(true);
+    expect(hp - s.b.hp).toBe(rules.bump.damage);
+    expect(hasStatus(s.b, "stun")).toBe(false);
+    expect(hedge.alive).toBe(true);
+  });
+});
+
 describe("the Frost Gates", () => {
   const frost = arenas.frost;
   const gate = frost.portals[0]!;
@@ -394,7 +445,8 @@ describe("the Frost Gates", () => {
   it("has a spiked wall all round: a slam into it hurts as much as one into a spiked wall, on the classic arena it does not", () => {
     const slamDamage = (id: ArenaId) => {
       const s = scene("grakk", id);
-      place(s.b, 0, -16.4);
+      // Two metres in from the wall behind the south spawn.
+      place(s.b, 0, -(wallInradius(arenaShape(s.state)) - 2));
       place(s.a, 8, 8);
       const hp = s.b.hp;
       knock({ state: s.state, events: [], rng: createRng(1), dt: TICK_DT }, s.b, 0, -1, 3, 0.2, null);

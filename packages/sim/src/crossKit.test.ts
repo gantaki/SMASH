@@ -22,7 +22,7 @@ interface Scene {
 /** Everyone human and standing still, the fight on; the champions are then put where a scenario wants them. */
 function scene(...champions: string[]): Scene {
   const players = champions.map((champion) => ({ champion, controller: "human" as const }));
-  const state = createMatch({ seed: 7, mode: "duel", players });
+  const state = createMatch({ testGround: true, seed: 7, mode: "duel", players });
   const inputs: PlayerInput[] = players.map(() => emptyInput());
   const s: Scene = {
     state,

@@ -4,7 +4,7 @@ import type { ArenaId } from "@smash/content";
 export const RU_ARENAS: Readonly<Record<ArenaId, { name: string; description: string }>> = {
   classic: {
     name: "Каменная арена",
-    description: "Стены из песчаника и бетона, за ними туман войны. Сфера появляется в открытом центре.",
+    description: "Песчаник и стены, за которыми туман войны, колонны на флангах и две живые изгороди, о которые не разбиться. Сфера появляется в открытом центре.",
   },
   forge: {
     name: "Кузня",
