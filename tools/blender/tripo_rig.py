@@ -55,6 +55,30 @@ CONFIGS = {
         # to the chain over `blend` outside. The jaw and the snout are inside.
         "head": {"up": 0.10, "ahead": 0.12, "radii": (0.24, 0.30, 0.26), "blend": 0.10},
     },
+    "feint": {
+        "height": 2.3,
+        "texture": 1024,
+        # Tripo's 32 k, collapsed: up to six of her stand on the field at once (her Double, the Hall of Mirrors).
+        "tris": 12000,
+        "keep_face": {"ahead": 0.06, "factor": 1.0},
+        "limbs": {
+            # Her feather mantle lies over the shoulders, 0.08-0.30 from the upper arm's line, and Tripo hung it on the
+            # arms down to the chest: it tore into spikes when they rose. Her arms are thin (0.03-0.07): the capsules
+            # hold the arm, the mantle goes to the chest.
+            "clavicle": (0.08, 0.13),
+            "upper_arm": (0.075, 0.105),
+            "forearm": (0.07, 0.10),
+            # The hand mirror in her left fist reaches 0.33 from the hand's line: all of it rides the hand.
+            "hand": (0.34, 0.38),
+            # The wing cape's two panels hang 0.13-0.46 from the thigh's line (her leg 0.05-0.10): they keep part of
+            # the thigh, less the further out, so each panel goes with its leg partly and a long stride does not push
+            # the leg through a panel that only the hips move.
+            "thigh": (0.12, 0.45),
+            "shin": (0.08, 0.13),
+            "foot": (0.08, 0.13),
+        },
+        "head": {"up": 0.13, "ahead": 0.03, "radii": (0.17, 0.20, 0.20), "blend": 0.05},
+    },
 }
 
 RENAME = {
@@ -324,6 +348,40 @@ for v in body.data.vertices:
         if x / s > 1e-3:
             group(n).add([v.index], x / s, "REPLACE")
 print(f"[tripo] reweighted: {moved} vertices gave limb weight back to the spine, {headed} ride the head")
+
+# ---------- triangles ----------
+# `tris`: collapsed to about this many after weighting (the collapse carries the UVs and the vertex groups), when
+# Tripo's lowest face count is still over the budget (docs/PERFORMANCE.md §4).
+
+if cfg.get("tris"):
+    me = body.data
+    tris = sum(len(f.vertices) - 2 for f in me.polygons)
+    if tris > cfg["tris"]:
+        dec = body.modifiers.new("Decimate", "DECIMATE")
+        dec.ratio = cfg["tris"] / tris
+        if cfg.get("keep_face"):
+            # The face is spared, by this factor, what the rest pays for it: collapsed as hard as the rest, its seams
+            # smeared the mouth's corners. The face is the head ellipsoid's front, ahead of the Head joint by more than
+            # `ahead` (the hair, behind and above, is where most of a head's faces are, and is collapsed with the rest).
+            keep = body.vertex_groups.new(name="_keep")
+            for v in me.vertices:
+                h = head_factor(v.co) * smooth((J["Head"].y - v.co.y) / cfg["keep_face"]["ahead"])
+                if h > 1e-3:
+                    keep.add([v.index], h, "REPLACE")
+            dec.vertex_group = keep.name
+            dec.invert_vertex_group = True
+            dec.vertex_group_factor = cfg["keep_face"]["factor"]
+        body.modifiers.move(len(body.modifiers) - 1, 0)
+        select_only(body)
+        bpy.ops.object.modifier_apply(modifier=dec.name)
+        if "_keep" in body.vertex_groups:
+            body.vertex_groups.remove(body.vertex_groups["_keep"])
+        on_head = sum(1 for f in body.data.polygons if head_factor(f.center) > 0.5)
+        on_face = sum(1 for f in body.data.polygons if head_factor(f.center) > 0.5 and J["Head"].y - f.center.y > 0.06)
+        print(f"[tripo] triangles {tris} -> {sum(len(f.vertices) - 2 for f in body.data.polygons)} ({on_head} faces on the head, {on_face} on the face)")
+        # Applying a modifier leaves the vertex group handles taken above stale.
+        groups = {g.index: g.name[len(PRE) :] for g in body.vertex_groups}
+        by_name = {g.name[len(PRE) :]: g for g in body.vertex_groups}
 
 # ---------- bones ----------
 # Fold the toe ends' weight (none, as a rule) into the toes and drop them, then rename. The head top and the finger

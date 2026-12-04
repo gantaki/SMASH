@@ -77,6 +77,16 @@ The config (`CONFIG["<id>"]`):
   plus what rides on it (a pauldron).
 - `head`: an ellipsoid round the Head joint inside which everything rides the Head bone alone (the face, the jaw, the
   ears), blended to the neck over `blend`.
+- `tris` (optional): collapse the body to about this many triangles after weighting, when Tripo's lowest face count
+  is still over the budget (Feint: 32 k to 12 k). The hair is where a Tripo head's faces are; collapsed evenly, the
+  face's UV seams smear (the mouth's corners). `keep_face` spares the face (the head ellipsoid's front, ahead of the
+  Head joint by more than `ahead`) by `factor` (1: kept whole, about 2.9 k of Feint's 12 k): look at it close up.
+
+What a cape or a held prop asks of the capsules (Feint): a mantle over the shoulders goes to the chest only if the
+arm's capsules are as thin as the arm, or it tears into spikes when the arms rise; a cape's panels behind the thighs
+are kept inside a wide, soft thigh capsule (Feint's 0.12 to 0.45), so each follows its leg partly and a long stride
+does not push the leg through a panel the hips alone would move; a hand mirror is kept on the hand by a hand capsule
+as long as the mirror (which only keeps weight the hand already had: the hips are not taken).
 
 Below the knee nothing is freed: a shin's surface stays on the shin even outside its capsule (boots are wide).
 
