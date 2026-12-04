@@ -64,6 +64,8 @@ interface ProjectileView {
   bullet: boolean;
   /** Drawn as a model cut from its champion's (a thrown axe): this part spins flat as it flies, with no trail. */
   prop?: THREE.Object3D;
+  /** A prop that flies point first instead (a harpoon): turned to the way it flies, not spun. */
+  propPointFirst?: boolean;
   chain?: THREE.Line;
   col: [RGB, RGB];
   heavy: boolean;
@@ -476,6 +478,7 @@ export class Fx {
       quill,
       bullet,
       prop: spin,
+      propPointFirst: p.visual.spin === false,
       col: champ ? [rgb(champ.particles[0]), rgb(champ.particles[1])] : [rgb(p.visual.glow), rgb(p.visual.glow)],
       heavy: !!p.visual.heavy,
     };
@@ -963,7 +966,7 @@ export class Fx {
       // A quill points the way it flies (a bounce or a reflection turns it). A core is a head, longer along its
       // flight; what trails behind it is the view's (a Spine loop) or sparks.
       if (v.quill || v.bullet) v.group.rotation.y = Math.atan2(p.vx, p.vz);
-      else if (v.prop) v.prop.rotation.y = -time * PROP_SPIN * Math.PI * 2;
+      else if (v.prop) v.prop.rotation.y = v.propPointFirst ? Math.atan2(p.vx, p.vz) : -time * PROP_SPIN * Math.PI * 2;
       else if (v.core) {
         v.core.group.rotation.y = Math.atan2(p.vx, p.vz);
         v.core.update(time);

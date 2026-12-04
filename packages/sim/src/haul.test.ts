@@ -390,6 +390,22 @@ describe("Belly Slide", () => {
     expect(s.b.z - 4.5).toBeGreaterThan(slide.shoves!.onHit.knockback!.distance * 0.8);
   });
 
+  it("its shove is a light one: no damage, and a champion shoved into a wall is only stopped there, not slammed", () => {
+    expect(slide.shoves!.onHit.knockback!.distance).toBeLessThan(rules.impact.minShove);
+    const s = scene();
+    s.state.obstacles = s.state.obstacles.filter((o) => o.kind === "concrete" && o.x === 8 && o.z === 0);
+    // Sliding along the wall's face, the enemy between him and it.
+    const lane = WALL_FACE - 1.6;
+    place(s.a, lane, -3);
+    place(s.b, lane + 0.5, 0);
+    s.press(0, "mobility", lane, -3 + slide.maxRange);
+    const ev = s.run(slide.duration + 0.6);
+    expect(s.b.x).toBeCloseTo(WALL_FACE - s.b.radius, 1);
+    expect(of(ev, "slam")).toEqual([]);
+    expect(stunned(ev, s.b)).toBe(false);
+    expect(damageTo(ev, s.b)).toBe(0);
+  });
+
   it("shoves the orb and a crate aside and slides on, where they would have stopped him", () => {
     const s = scene("grakk", true);
     place(s.a, -6, 4.5);

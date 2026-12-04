@@ -1,10 +1,12 @@
 """Cuts a held prop out of a built champion model into a model of its own (a thrown weapon drawn as the one in hand).
 
     python3 tools/characters/extract_prop.py grakk RightHand assets/characters/grakk_axe.glb
+    python3 tools/characters/extract_prop.py haul Harpoon assets/characters/haul_harpoon.glb --whole
 
 Takes assets/characters/<champion>.glb as tools/blender/anim_import.py built it (before `pnpm models:pack`: a packed
 model is refused), keeps the triangles whose three vertices are bound only to `bone` (weight > 0.98: a prop rides its
-bone rigidly, ADR 0008), and of those the largest connected piece (the hand's palm is bound to the same bone, but is a piece of its own). The piece is laid out for
+bone rigidly, ADR 0008), and of those the largest connected piece (the hand's palm is bound to the same bone, but is a piece of its own),
+or with --whole every piece (a helper bone that carries the prop alone, made of more than one shell: Haul's harpoon). The piece is laid out for
 flight: its longest axis (the haft) along +z with the heavier end (the head) forward, its flattest axis (the blade's
 normal) along +y, so it lies flat seen from above, and the origin at its centre of mass (area-weighted), which it spins
 about. Sizes stay as in the model. The texture is cropped to what the piece uses and at most TEXTURE px. Needs numpy and Pillow.
@@ -63,7 +65,7 @@ def largest_piece(tris, positions):
     return np.array(max(pieces.values(), key=len))
 
 
-def main(champion, bone, out):
+def main(champion, bone, out, whole=False):
     doc, data, base = read_glb(f"assets/characters/{champion}.glb")
     prim = doc["meshes"][0]["primitives"][0]
     attr = prim["attributes"]
@@ -77,7 +79,8 @@ def main(champion, bone, out):
     j = names.index(bone)
 
     rigid = ((joints == j) * weights).sum(1) > WEIGHT
-    piece = largest_piece(tris[rigid[tris].all(1)], pos)
+    bound = tris[rigid[tris].all(1)]
+    piece = bound if whole else largest_piece(bound, pos)
     used, local = np.unique(piece.ravel(), return_inverse=True)
     tris = local.reshape(-1, 3)
     pos, nor, uv = pos[used], nor[used], uv[used]
@@ -161,4 +164,4 @@ def write_glb(out, pos, nor, uv, tris, jpeg, name):
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:4])
+    main(*sys.argv[1:4], whole="--whole" in sys.argv[4:])
