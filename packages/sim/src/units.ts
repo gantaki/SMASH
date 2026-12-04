@@ -8,13 +8,14 @@ import { carried, mouthMoveFactor, updateMouth } from "./mouth.ts";
 import type { Ctx } from "./context.ts";
 import { spawnZoneOf, wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
+import { contactAt } from "./solids.ts";
 import { TICK_DT } from "./tick.ts";
 import { angleDiff } from "./math.ts";
 import { touchDown, updatePerch } from "./perch.ts";
 import { flyRicochet } from "./ricochet.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { chargeShareOf, companionOf, enemiesOf, holdCharge, magazineOf, onField, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
+import { chargeShareOf, companionOf, enemiesOf, holdCharge, liesAsCover, magazineOf, onField, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
 import { abilityBlocked, applyStatuses, blocked, drivenWalk, endRoll, endMeltStatuses, hasStatus, runDownStatuses, stanceAbility, statFactor, statusSpeedFactor, tickPeriodicStatuses, veilOf } from "./status.ts";
 
 const DEG = Math.PI / 180;
@@ -196,7 +197,7 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
   // Into his own companion lying as cover: it is sent rolling along the charge, and the charge ends there, like a
   // cue ball that has passed everything on.
   const pet = a.companionPush ? companionOf(state, u) : undefined;
-  if (pet && !pet.dead && pet.mode === "cover" && (pet.x - u.x) * dx + (pet.z - u.z) * dz > 0 && Math.hypot(pet.x - u.x, pet.z - u.z) < u.radius + pet.radius + DASH_PAD) {
+  if (pet && liesAsCover(pet) && (pet.x - u.x) * dx + (pet.z - u.z) * dz > 0 && Math.hypot(pet.x - u.x, pet.z - u.z) < u.radius + pet.radius + DASH_PAD) {
     if (pushCompanion(ctx, u, dx, dz, a.companionPush!)) {
       u.dash = null;
       return;
@@ -267,14 +268,7 @@ function shoveAside(ctx: Ctx, u: ChampionUnit, S: NonNullable<ChampionUnit["scur
 
 /** What stops a slide that shoves: the wall, anything solid but a crate (it is shoved off), resting cover. Not the orb. */
 function slideBlocked(ctx: Ctx, u: ChampionUnit): boolean {
-  const { state } = ctx;
-  if (wallPenetration(state, u.x, u.z, arena.wallMargin)) return true;
-  for (const o of state.obstacles) if (o.kind !== "crate" && obstaclePenetration(o, u.x, u.z, u.radius)) return true;
-  for (const c of state.units) {
-    if (c.kind !== "companion" || c.dead || c.mode !== "cover" || c.id === u.id) continue;
-    if (Math.hypot(u.x - c.x, u.z - c.z) < c.radius + u.radius) return true;
-  }
-  return false;
+  return !!contactAt(ctx.state, u.x, u.z, u.radius, { skipUnitId: u.id, skipMovable: true });
 }
 
 /**
@@ -365,7 +359,7 @@ function roll(ctx: Ctx, u: ChampionUnit): void {
   }
   // Into his own companion lying as cover: it goes off ahead of the roll, and the roll carries on behind it.
   const pet = a.launchCompanion ? companionOf(state, u) : undefined;
-  if (pet && !pet.dead && pet.mode === "cover" && (pet.x - u.x) * dx + (pet.z - u.z) * dz > 0 && Math.hypot(pet.x - u.x, pet.z - u.z) < u.radius + pet.radius + DASH_PAD) {
+  if (pet && liesAsCover(pet) && (pet.x - u.x) * dx + (pet.z - u.z) * dz > 0 && Math.hypot(pet.x - u.x, pet.z - u.z) < u.radius + pet.radius + DASH_PAD) {
     launchCompanion(ctx, u, dx, dz);
   }
   if (hitsSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id })) {

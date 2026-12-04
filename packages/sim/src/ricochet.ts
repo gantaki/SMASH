@@ -9,7 +9,7 @@ import { wallPenetration } from "./floor.ts";
 import { obstaclePenetration, resolveSolid } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
 import { leavePerch, touchDown } from "./perch.ts";
-import { abilityOf, groundOnly, type ChampionUnit, type MatchState } from "./state.ts";
+import { abilityOf, groundOnly, liesAsCover, type ChampionUnit, type MatchState } from "./state.ts";
 
 type RicochetAbility = Extract<Ability, { kind: "ricochet" }>;
 
@@ -46,7 +46,7 @@ function advance(state: MatchState, f: Flight, radius: number, step: number): Ve
     nz += pen.nz;
   }
   for (const c of state.units) {
-    if (c.kind !== "companion" || c.dead || c.mode !== "cover") continue;
+    if (!liesAsCover(c)) continue;
     const dx = f.x - c.x;
     const dz = f.z - c.z;
     const d = Math.hypot(dx, dz);

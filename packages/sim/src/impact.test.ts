@@ -77,7 +77,7 @@ describe("what a body is shoved into", () => {
     place(s.b, wood.x, wood.z - 1.5);
     knock(s.ctx, s.b, 0, 1, 3, 0.2, s.a);
     const ev = s.run(0.25);
-    expect(of(ev, "bump")).toEqual([expect.objectContaining({ unit: s.b.id, obstacle: wood.id })]);
+    expect(of(ev, "bump")).toEqual([expect.objectContaining({ unit: s.b.id, into: { kind: "obstacle", id: wood.id } })]);
     expect(of(ev, "slam")).toHaveLength(0);
     expect(s.b.forced).toBeNull();
     // Stopped against the barrier's face, not past it.
@@ -119,7 +119,7 @@ describe("what a body is shoved into", () => {
     place(s.b, 4, -2.2);
     knock(s.ctx, s.b, 0, 1, 3, 0.2, s.a);
     const ev = s.run(0.25);
-    expect(of(ev, "bump").map((e) => e.obstacle)).toEqual([crate.id]);
+    expect(of(ev, "bump").map((e) => e.into)).toEqual([{ kind: "obstacle", id: crate.id }]);
     expect(statusOf(s.b, "stun")).toBeUndefined();
     expect(crate.z).toBeGreaterThan(0);
     expect(crate.pusher).toBe(s.a.id);

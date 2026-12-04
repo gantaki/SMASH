@@ -75,7 +75,7 @@ describe("MatchVoice", () => {
     // The enemy threw the viewer's champion into a wall: its line comes a moment later.
     const slam: SimEvent[] = [
       { t: "damage", target: me.id, targetKind: "champion", source: foe.id, amount: 6, absorbed: 0, reduced: 0, x: 0, z: 0, dot: false },
-      { t: "slam", unit: me.id, x: 0, z: 0, stacks: 0 },
+      { t: "slam", unit: me.id, into: { kind: "wall", id: -1 }, x: 0, z: 0, stacks: 0 },
     ];
     voice.handle(slam, state);
     hidden.on = true;

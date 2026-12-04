@@ -3,7 +3,7 @@
 import { OBSTACLES, arena } from "@smash/content";
 import { clamp, type Vec2 } from "./math.ts";
 import { wallPenetration } from "./floor.ts";
-import type { MatchState, Obstacle } from "./state.ts";
+import { liesAsCover, type MatchState, type Obstacle } from "./state.ts";
 
 export interface Penetration {
   /** Push-out normal. */
@@ -163,23 +163,6 @@ export function polylineDistance(points: readonly Vec2[], x: number, z: number):
   return best;
 }
 
-/**
- * True if a target knocked away from `from` by `dist` would be slammed: into something hard (OBSTACLES: a `hard` body),
- * a cover companion, or the arena wall. Wood (a bump) and a bumper do not count.
- */
-export function wallBehind(state: MatchState, from: Vec2, target: Vec2, dist: number): boolean {
-  const dx = target.x - from.x;
-  const dz = target.z - from.z;
-  const d = Math.hypot(dx, dz) || 1;
-  const px = target.x + (dx / d) * dist;
-  const pz = target.z + (dz / d) * dist;
-  if (wallPenetration(state, px, pz, 1.2)) return true;
-  if (state.obstacles.some((o) => o.alive && OBSTACLES[o.kind].body === "hard" && obstacleDistance(o, px, pz) < 0.8)) return true;
-  return state.units.some(
-    (u) => u.kind === "companion" && !u.dead && u.mode === "cover" && pointSegmentDistance(u.x, u.z, target.x, target.z, px, pz) < u.radius + 0.8,
-  );
-}
-
 /** True if a circle at (x, z) overlaps a solid obstacle, the orb, a resting cover companion, or the arena wall. */
 export function hitsSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number }): boolean {
   if (wallPenetration(state, x, z, arena.wallMargin)) return true;
@@ -190,7 +173,7 @@ export function hitsSolid(state: MatchState, x: number, z: number, radius: numbe
   const orb = state.orb;
   if (orb.alive && Math.hypot(x - orb.x, z - orb.z) < orb.radius + radius) return true;
   for (const u of state.units) {
-    if (u.kind !== "companion" || u.dead || u.mode !== "cover" || u.id === opts?.skipUnitId) continue;
+    if (!liesAsCover(u) || u.id === opts?.skipUnitId) continue;
     if (Math.hypot(x - u.x, z - u.z) < u.radius + radius) return true;
   }
   return false;
@@ -222,7 +205,7 @@ export function resolveSolid(state: MatchState, x: number, z: number, radius: nu
     }
   }
   for (const u of state.units) {
-    if (u.kind !== "companion" || u.dead || u.mode !== "cover" || u.id === opts?.skipUnitId) continue;
+    if (!liesAsCover(u) || u.id === opts?.skipUnitId) continue;
     const dx = x - u.x;
     const dz = z - u.z;
     const d = Math.hypot(dx, dz);

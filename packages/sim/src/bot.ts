@@ -18,11 +18,11 @@ import {
 } from "@smash/content";
 import { abilityOf, canAct, castChargeShare, castTimeLeft, chargeOf, chargedLength, companionPushOf, isReady, kitAbility } from "./abilities.ts";
 import { breakable, shoveDistance } from "./combat.ts";
-import { shoveOutcome } from "./preview.ts";
+import { shoveOutcome, wallBehind } from "./preview.ts";
 import { abilityBlocked, blocked, doomOf, hasStatus, isMobility, statusTime } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { casterIsThere } from "./projectiles.ts";
-import { blocker, clearLine, hitsSolid, obstaclePenetration, polylineDistance, wallBehind } from "./geometry.ts";
+import { blocker, clearLine, hitsSolid, obstaclePenetration, polylineDistance } from "./geometry.ts";
 import { TAU, segmentDistance, type Vec2 } from "./math.ts";
 import { shardUseful } from "./objectives.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
@@ -30,7 +30,7 @@ import { daisRadius, gateOf, portalsOf } from "./surfaces.ts";
 import { visibleTo } from "./vision.ts";
 import { anchorOf, leapReach } from "./perch.ts";
 import { ricochetPath } from "./ricochet.ts";
-import { champions, companionOf, doublesOf, emptyInput, isDouble, onField, isEffigy, unitById, type BotState, type ChampionUnit, type Gate, type MatchState, type Obstacle, type PlayerInput, type Shard, type Unit } from "./state.ts";
+import { champions, companionOf, doublesOf, emptyInput, isDouble, liesAsCover, onField, isEffigy, unitById, type BotState, type ChampionUnit, type Gate, type MatchState, type Obstacle, type PlayerInput, type Shard, type Unit } from "./state.ts";
 
 const EDGE_MARGIN = 3.5;
 /** A boulder the bot charges rolls this far past the enemy it was sent at (meters). */
@@ -1208,7 +1208,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     // in reach and the enemy is further along the same line, within the roll.
     const pushSlot = findSlot(b, (a) => a.kind === "smash" && !!a.companionPush);
     const smash = pushSlot ? kitAbility(b, pushSlot) : undefined;
-    if (pushSlot && smash?.kind === "smash" && acting && sees && !pet.dead && pet.mode === "cover") {
+    if (pushSlot && smash?.kind === "smash" && acting && sees && liesAsCover(pet)) {
       const bx = pet.x - b.x;
       const bz = pet.z - b.z;
       const bd = Math.hypot(bx, bz);
@@ -1223,7 +1223,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const cmd = getChampion(b.champion).companion?.command;
     const launch = cmd?.kind === "post" ? cmd.launch : undefined;
     const rollA = launchSlot ? kitAbility(b, launchSlot) : undefined;
-    if (launchSlot && launch && rollA?.kind === "roll" && acting && sees && !pet.dead && pet.mode === "cover" && !blocked(b, "mobility")) {
+    if (launchSlot && launch && rollA?.kind === "roll" && acting && sees && liesAsCover(pet) && !blocked(b, "mobility")) {
       const bx = pet.x - b.x;
       const bz = pet.z - b.z;
       const bd = Math.hypot(bx, bz);
@@ -1463,7 +1463,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const inLine = !!own && !own.dead && segmentDistance(own, b, p) < a.radius + own.radius + rules.projectile.companionTouchPad;
           const over = inLine && casterIsThere(b, own!, a.throughCompanion!);
           if (inLine && !over) break;
-          if (over && own!.mode === "cover" && targetIsEnemy && clear && d < a.range - 0.5 && rng.next() < dt * 6 * D.rate) return press(slot, lead(d));
+          if (over && liesAsCover(own!) && targetIsEnemy && clear && d < a.range - 0.5 && rng.next() < dt * 6 * D.rate) return press(slot, lead(d));
           // The shot that grounds goes first against an enemy whose way out is ready, while it is in that shot's reach.
           const tangle = groundShot(b);
           if (tangle && escapeReady(p) && !hasStatus(p, "ground") && d < tangle.range - 0.5) break;

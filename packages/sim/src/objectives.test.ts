@@ -378,7 +378,7 @@ describe("wood", () => {
     place(b, wood.x, wood.z - 1.5);
     knock(s.ctx, b, 0, 1, 3, 0.2, a);
     const ev = s.run(0.4);
-    expect(of(ev, "bump").some((e) => e.unit === b.id && e.obstacle === wood.id)).toBe(true);
+    expect(of(ev, "bump").some((e) => e.unit === b.id && e.into.kind === "obstacle" && e.into.id === wood.id)).toBe(true);
     expect(of(ev, "slam")).toHaveLength(0);
     expect(wood.hp).toBe(wood.maxHp - rules.impact.structureDamage);
     // On the Forge, which has all three: nothing of stone, concrete or iron has health, and a slam into a spiked

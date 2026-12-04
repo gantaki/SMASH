@@ -1406,7 +1406,9 @@ For Wick's mechanics (a first draft): while the bot's own candle burns over the 
 | `match.ts` | `step`: phases, input, system order, round/match flow, training commands |
 | `abilities.ts` | `tryCast → wind-up → fire`, one behaviour per ability kind |
 | `vision.ts` | Fog of war: `visibleTo(state, team, unit)`, a pure query used by bots and the client (ADR 0006) |
-| `combat.ts` | `hurt`, `heal` (up to the heal cap), `restore` (the arena's own healing, past it), knockback/pull, slams and bumps (`BODY_IMPACT`, `OBSTACLES`), `applyOnHit`; damage to what can break (crates, barrels, raised walls) |
+| `combat.ts` | `hurt`, `heal` (up to the heal cap), `restore` (the arena's own healing, past it), knockback/pull (`knock`, `pull`, `moveForced`), `applyOnHit`; damage to what can break (crates, barrels, raised walls) |
+| `solids.ts` | What is solid to a body, asked in one way: `contactAt` (obstacles, units lying as cover, the arena wall; each with its `Body` from content), `coverTraits`. The one place a unit's being solid is read from is `liesAsCover` (`state.ts`) |
+| `impact.ts` | What a body gets from the solid thing it meets (`BODY_IMPACT`): `shoveImpact` (a slam, a bump, a bounce; quills driven in, the thing struck), `setDownImpact` (a body put down inside something: Fold Over) |
 | `status.ts` | Status effects: `applyStatus` (immunity, stacking, interrupts), ticking, expiry, cleanse, stacks (`addStacks`), and the queries (`hasStatus`, `blocked`, `abilityBlocker`, `isUnstoppable`, `statFactor`, `sightRange`, `drivenWalk`…) |
 | `units.ts` | Champion timers, movement, casting, channelling, collisions |
 | `projectiles.ts` | Projectiles, delayed ground effects, lingering hazard zones |
@@ -1416,7 +1418,7 @@ For Wick's mechanics (a first draft): while the bot's own candle burns over the 
 | `surfaces.ts` | A layout's surfaces, bumpers, portals and jump pads; which layout is on |
 | `hazards.ts` | Orb, sudden death (the zone), a layout's rifts |
 | `objectives.ts` | The dais (who holds it, the energy it charges) and the shards |
-| `preview.ts` | Read-only forecast of where a shove would end: `shoveOutcome` (bots go by it, §2.3) |
+| `preview.ts` | Read-only forecast of where a shove would end: `shoveOutcome`, and `wallBehind` on top of it (bots go by them, §2.3). It asks `solids.ts` what is in the way, as the shove itself does |
 | `bot.ts` | Bot AI |
 | `stats.ts` | The match score (§2 "Match score"): `recordStats` folds each tick's events into `MatchState.stats` and counts the tick's control, `summarizeMatch` makes the end screen's rows and picks the MVP, `summarizeRounds` the same for each round |
 | `headless.ts` | `runBotMatch` for batches and tests |

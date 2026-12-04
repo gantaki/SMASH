@@ -72,7 +72,7 @@ describe("match voice cues", () => {
 
   it("a slam is the line of whoever threw them", () => {
     const { state, pyra, grakk, cues } = scene();
-    const slam: SimEvent = { t: "slam", unit: grakk.id, x: grakk.x, z: grakk.z, stacks: 0 };
+    const slam: SimEvent = { t: "slam", unit: grakk.id, into: { kind: "wall", id: -1 }, x: grakk.x, z: grakk.z, stacks: 0 };
     expect(cues.read([slam], state)).toEqual([]);
     expect(said(cues.read([damage(grakk, pyra.id, 6), slam], state), pyra)).toEqual(["slam"]);
     later(state, VOICE_MIX.slamCredit + 0.5);

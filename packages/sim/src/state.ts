@@ -466,6 +466,13 @@ export const isEffigy = (u: Unit): boolean => u.kind === "companion" && u.def ==
 
 export type Unit = ChampionUnit | CompanionUnit;
 
+/**
+ * A companion (or an effigy) lying or standing as cover: the one state in which what a kit puts on the field is solid,
+ * to bodies and to shots. What it is to a body thrown into it is its own to say (solids.ts: coverTraits). The one
+ * place that says when a unit is solid: nothing else reads `mode` to ask it.
+ */
+export const liesAsCover = (u: Unit): boolean => u.kind === "companion" && !u.dead && u.mode === "cover";
+
 export interface Projectile {
   id: number;
   /** Unit that fired it (champion or companion). */

@@ -1,7 +1,9 @@
 // Projectiles, delayed ground effects and lingering hazard zones.
 
-import { COOLDOWN_SLOTS, getChampion, rules, type AbilitySlot, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type TetherSpec, type ZoneSpec } from "@smash/content";
-import { applyOnHit, bumpInPlace, damageObstacle, damageStructuresInArea, hittables, movable, pull, pushCrates, slamInPlace, shoveOrb, standsIn, targetPos } from "./combat.ts";
+import { BODY_IMPACT, COOLDOWN_SLOTS, getChampion, rules, type AbilitySlot, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type TetherSpec, type ZoneSpec } from "@smash/content";
+import { applyOnHit, damageObstacle, damageStructuresInArea, hittables, movable, pull, pushCrates, shoveOrb, targetPos } from "./combat.ts";
+import { setDownImpact } from "./impact.ts";
+import { contactAt } from "./solids.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
@@ -601,15 +603,14 @@ function updateFolds(ctx: Ctx): void {
       const mz = t.z - 2 * beyond * f.nz;
       const solid = hitsSolid(state, mx, mz, t.radius, { skipUnitId: t.id });
       // What it would stand inside decides the landing as it decides the end of a shove (ADR 0029): stone slams, wood
-      // gives.
-      const inside = solid ? standsIn(state, mx, mz, t.radius, t.id) : null;
+      // gives; something hard wins over wood beside it. (The orb is solid, and is neither.)
+      const inside = solid ? contactAt(state, mx, mz, t.radius, { skipUnitId: t.id, pick: "hardest" }) : null;
       const to = solid ? resolveSolid(state, mx, mz, t.radius, { skipUnitId: t.id }) : { x: mx, z: mz };
       t.x = to.x;
       t.z = to.z;
       t.mvx = t.mvz = 0;
-      ctx.events.push({ t: "foldMove", unit: t.id, fromX: from.x, fromZ: from.z, toX: to.x, toZ: to.z, slam: inside === "slam" });
-      if (inside === "slam") slamInPlace(ctx, t, owner);
-      else if (inside) bumpInPlace(ctx, t, inside, owner);
+      ctx.events.push({ t: "foldMove", unit: t.id, fromX: from.x, fromZ: from.z, toX: to.x, toZ: to.z, slam: !!inside && BODY_IMPACT[inside.body] === "slam" });
+      if (inside) setDownImpact(ctx, t, inside, owner);
     }
     ctx.events.push({ t: "foldBurst", id: f.id, unit: f.owner, x: f.x, z: f.z, ux: f.ux, uz: f.uz, nx: f.nx, nz: f.nz, halfLength: f.halfLength, depth: f.depth, abilityId: f.abilityId });
   }
