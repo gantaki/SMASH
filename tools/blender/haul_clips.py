@@ -1,4 +1,4 @@
-# Keys Haul's clips on his legless rig (haul_rig.py): idle, walk, run, hit, gaff and harpoon. No humanoid clip carries
+# Keys Haul's clips on his legless rig (haul_rig.py): idle, walk, run, hit, gaff, harpoon, anchor, grab, hoist, hurl. No humanoid clip carries
 # over to a walrus sitting on his blubber, so every clip is a function of the clip's time here, as the Hound's are.
 #
 #   blender -b --factory-startup --python tools/blender/haul_clips.py -- <rig.glb> <out.glb>
@@ -30,6 +30,11 @@
 #   the shoulder; the harpoon in his fist (its
 #   helper bone) is scaled to 0 from the release to 0.88 while the one cut from it flies, and both hands yank the line
 #   in to his belly. Keelhaul plays it too.
+# - anchor (0.55 s, slung at 0.55): whirled once round on its chain with the left flipper, a flat circle over and out
+#   from his left shoulder (one over his head is under his hat from above), then slung low ahead as the Anchor goes.
+# - grab (0.67 s, the hands shut at 0.6), hoist (0.8 s, held on its last frame) and hurl (0.55 s): Heave-Ho's wind-up,
+#   its hold and its throw. Both flippers thrown wide and clapped shut on the catch; the catch heaved up over his head
+#   and held there, the harpoon laid back out of the way; flung from over his head out ahead as he bows into it.
 # The ability clips set the hands by two-bone IK (ik(): the wrist at an offset from the shoulder, the elbow toward a
 # pole), starting and ending on the stance's own hands; the harpoon's turn is set in the world as ever.
 #
@@ -419,6 +424,106 @@ def harpoon(t):
         "harpoon_shown": not (HARPOON_RELEASE <= t < HARPOON_BACK),
     }
 
+
+ANCHOR_T = 0.55  # the clip as played: a companion command has no wind-up, its clip runs CLIP_INSTANT (Units.ts)
+ANCHOR_RELEASE = 0.55  # the Anchor leaves him 0.3 s in, as its own wind-up ends (companions.ts)
+
+
+ANCHOR_C = at(0.2, 0.06, 0.2)  # the middle of the whirl, over and out from his left shoulder
+ANCHOR_R = 0.22
+
+
+def anchor_hand(th):
+    """The left hand on the whirl, `th` degrees round from out to his left toward ahead (seen from above)."""
+    r = math.radians(th)
+    return ANCHOR_C + at(ANCHOR_R * math.cos(r), ANCHOR_R * math.sin(r), 0)
+
+
+def anchor(t):
+    """The Anchor: whirled once round on its chain with the free (left) flipper, a flat circle over and out from his
+    left shoulder (ahead, in over his hat, behind, out), then slung low along the ground ahead as the Anchor goes; the
+    harpoon stays upright in his right fist. Flat because the camera looks down: a circle in the vertical plane would
+    be edge-on to it, and one right over his head is under his hat."""
+    k = lambda keys: keyed(keys, t)  # noqa: E731
+    w0, w1 = 0.1, 0.42
+    if t < w0:
+        hand, th = k([(0, SL[0]), (w0, anchor_hand(0))]), 0
+    elif t < w1:
+        th = 360 * (t - w0) / (w1 - w0)  # out, ahead, in over the hat, behind, out again: going ahead as it ends
+        hand = anchor_hand(th)
+    else:
+        hand = k([(w1, anchor_hand(0)), (ANCHOR_RELEASE, at(0.02, 0.44, -0.3)), (0.7, at(0, 0.4, -0.28)), (1, SL[0])])
+        th = 0
+    whirl = 10 * math.sin(math.radians(th)) if w0 <= t < w1 else 0
+    yaw = k([(0, 0), (w0, 8), (w1, 12), (ANCHOR_RELEASE, -18), (0.75, -12), (1, 0)]) + whirl
+    bow = k([(0, 0), (w0, -6), (w1, -8), (ANCHOR_RELEASE, 16), (0.75, 10), (1, 0)])
+    down = at(1, 0, -0.7).normalized()  # the elbow out to his left and under the hand while it whirls
+    return {
+        "hips_z": k([(0, 0), (w1, 0.015), (ANCHOR_RELEASE, -0.025), (1, 0)]),
+        "hips": [(U, 0.4 * yaw)],
+        "spine": [(U, yaw), (L, bow)],
+        "neck": [(U, -0.6 * yaw), (L, -0.4 * bow)],
+        "ik_l": (hand, k([(0, SL[1]), (w0, down), (w1, down), (ANCHOR_RELEASE, OUT_L), (1, SL[1])]).normalized()),
+        "arm_r": (k([(0, 0), (w1, 6), (ANCHOR_RELEASE, -4), (1, 0)]), 0, 0),
+    }
+
+
+HEAVE_STRIKE = 0.6  # the grab: the hands close on the catch as the wind-up ends (0.4 s of a 0.67 s clip)
+HOIST_R, HOIST_L = at(-0.1, 0.06, 0.42), at(0.1, 0.06, 0.42)  # both hands up over his head, under the catch
+GRAB_R, GRAB_L = at(0.27, 0.33, -0.02), at(-0.27, 0.33, -0.02)  # the hands met ahead of his chest
+
+
+def grab(t):
+    """Heave-Ho's wind-up: both flippers thrown wide and ahead as he lunges, then clapped shut on the catch in front of
+    his chest at the strike; on a miss they come back empty."""
+    k = lambda keys: keyed(keys, t)  # noqa: E731
+    s = HEAVE_STRIKE
+    bow = k([(0, 0), (0.35, 14), (s, 20), (0.8, 8), (1, 0)])
+    return {
+        "hips_z": k([(0, 0), (0.35, -0.02), (s, -0.035), (1, 0)]),
+        "spine": [(L, bow)],
+        "neck": [(L, -0.6 * bow)],
+        "ik_r": (k([(0, SR[0]), (0.35, at(-0.16, 0.38, 0.06)), (s, GRAB_R), (1, SR[0])]),
+                 k([(0, SR[1]), (0.2, OUT_R), (0.8, OUT_R), (1, SR[1])]).normalized()),
+        "ik_l": (k([(0, SL[0]), (0.35, at(0.16, 0.38, 0.06)), (s, GRAB_L), (1, SL[0])]),
+                 k([(0, SL[1]), (0.2, OUT_L), (0.8, OUT_L), (1, SL[1])]).normalized()),
+        "harpoon": [(L, k([(0, 6), (0.35, 20), (1, 6)]))],
+    }
+
+
+def hoist(t):
+    """The catch heaved up over his head from the grab (by 0.3) and held there, his hands under it, rearing back under
+    its weight with a bounce; the harpoon laid back out of the way. Held on its last frame for the rest of the hold."""
+    k = lambda keys: keyed(keys, t)  # noqa: E731
+    bob = 0.02 * math.sin(TAU * 1.5 * (t - 0.3)) * (1 - t) if t > 0.3 else 0
+    bow = k([(0, 20), (0.3, -10), (1, -8)])
+    up = at(0, 0, bob)
+    return {
+        "hips_z": k([(0, -0.035), (0.18, 0.02), (0.3, 0.0), (1, 0)]) + bob * 0.5,
+        "spine": [(L, bow)],
+        "neck": [(L, -0.5 * bow + 6)],
+        "ik_r": (k([(0, GRAB_R), (0.3, HOIST_R), (1, HOIST_R)]) + up, k([(0, OUT_R), (0.3, at(-1, 0, 0)), (1, at(-1, 0, 0))]).normalized()),
+        "ik_l": (k([(0, GRAB_L), (0.3, HOIST_L), (1, HOIST_L)]) + up, k([(0, OUT_L), (0.3, at(1, 0, 0)), (1, at(1, 0, 0))]).normalized()),
+        "harpoon": [(L, k([(0, 20), (0.3, -70), (1, -70)]))],
+    }
+
+
+def hurl(t):
+    """The catch flung from over his head out ahead, both arms coming down and over as he bows into the throw, then
+    back to the stance."""
+    k = lambda keys: keyed(keys, t)  # noqa: E731
+    bow = k([(0, -8), (0.25, 24), (0.5, 16), (1, 0)])
+    return {
+        "hips_z": k([(0, 0), (0.25, -0.035), (1, 0)]),
+        "spine": [(L, bow)],
+        "neck": [(L, -0.5 * bow)],
+        "ik_r": (k([(0, HOIST_R), (0.25, at(-0.06, 0.42, -0.08)), (0.5, at(-0.08, 0.36, -0.14)), (1, SR[0])]),
+                 k([(0, at(-1, 0, 0)), (0.25, OUT_R), (1, SR[1])]).normalized()),
+        "ik_l": (k([(0, HOIST_L), (0.25, at(0.06, 0.42, -0.08)), (0.5, at(0.08, 0.36, -0.14)), (1, SL[0])]),
+                 k([(0, at(1, 0, 0)), (0.25, OUT_L), (1, SL[1])]).normalized()),
+        "harpoon": [(L, k([(0, -70), (0.25, 30), (1, 6)]))],
+    }
+
 CLIPS = {
     "idle": (idle, 2.4, True),
     "walk": (walk, WALK_T, True),
@@ -426,6 +531,10 @@ CLIPS = {
     "hit": (hit, 0.4, False),
     "gaff": (gaff, GAFF_T, False),
     "harpoon": (harpoon, HARPOON_T, False),
+    "anchor": (anchor, ANCHOR_T, False),
+    "grab": (grab, 0.4 / HEAVE_STRIKE, False),
+    "hoist": (hoist, 0.8, False),
+    "hurl": (hurl, 0.55, False),
 }
 
 # ---------- key, measure ----------

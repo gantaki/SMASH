@@ -1205,6 +1205,8 @@ export class ChampionView {
   private lastAction: object | null = null;
   /** The ability whose held pose went up with its wind-up (a bristle stance) and is still held. */
   private stanceClip: string | null = null;
+  /** A heave's catch is held overhead in its `carry` pose. */
+  private hoisting = false;
   private moving = false;
   private readonly bubble: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
   private readonly stars = new THREE.Group();
@@ -1378,6 +1380,14 @@ export class ChampionView {
     this.playClip(a);
   }
 
+  /** A heave threw its catch: its `toss` clip, or the attack motion where it has none. */
+  hurl(a: Ability): void {
+    const toss = abilityClip(this.rig.anim?.setup, a.id)?.toss;
+    if (!toss || !this.animator) return this.attack(a);
+    this.hoisting = false;
+    this.playClip(a, CLIP_INSTANT, false, toss);
+  }
+
   /**
    * Plays an ability's clip (animated models), fitted to last `duration`; `hold` keeps its last pose until released.
    * `clip` names another of its clips to play (a charged shot's wind-up).
@@ -1515,6 +1525,17 @@ export class ChampionView {
     // A wind-up that goes straight into the state it was holding its pose for (a bristle stance) is not let go of.
     if ((!held && this.lastHeld) || (!u.cast && this.lastCast && !held)) animator.release();
     if (!held && !u.cast) this.stanceClip = null;
+    // A heave's catch held overhead: its carry pose is reached over the hold and kept (the throw plays its toss, hurl);
+    // a catch lost from his hands lets it go.
+    const carry = u.heave ? abilityOf(u, u.heave.slot) : undefined;
+    const carryClip = carry && abilityClip(this.rig.anim?.setup, carry.id)?.carry;
+    if (u.heave && carry && carryClip && !this.hoisting) {
+      this.playClip(carry, u.heave.time, true, carryClip);
+      this.hoisting = true;
+    } else if (!u.heave && this.hoisting) {
+      this.hoisting = false;
+      animator.release();
+    }
     this.lastHeld = held;
     this.lastCast = u.cast;
     this.lastAction = action;

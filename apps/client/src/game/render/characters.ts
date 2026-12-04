@@ -30,7 +30,8 @@ import type { Gait } from "./animator.ts";
  *   `hold` is kept on its last pose to the state's end (a dash's, a brace's and a roll's are fitted to its length; a
  *   bristle stance's is reached over its wind-up). `charge` is a wind-up clip that is reached over the wind-up and
  *   then held until the ability goes, when `clip` plays. A scurry with a clip is drawn as that clip (a jump), not
- *   run on the legs.
+ *   run on the legs. A heave's `carry` is the clip held while it holds its catch overhead (fitted to the hold), and
+ *   `toss` the one played when it throws it; `clip` is then its wind-up's (the grab).
  *   Abilities not listed play nothing of their own.
  */
 export interface ModelAnim {
@@ -44,6 +45,8 @@ export interface AbilityClip {
   strike?: number;
   hold?: boolean;
   charge?: string;
+  carry?: string;
+  toss?: string;
 }
 
 /** The clip an ability plays on a model, if any. */
@@ -238,6 +241,12 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // 0.88.
         "haul.gaff": { clip: "gaff", strike: 0.43 },
         "haul.harpoon": { clip: "harpoon", strike: 0.45 },
+        // The Anchor: no wind-up of his own (the Anchor's is its own 0.3 s), so the clip plays in 0.55 s: whirled once
+        // round on its chain in a flat circle over his left shoulder, slung low ahead at 0.55, as the Anchor goes.
+        "haul.anchor": "anchor",
+        // Heave-Ho: both flippers thrown wide and clapped shut on the catch as the wind-up ends (0.6), heaved up over
+        // his head and held there for the hold, then flung out ahead.
+        "haul.heaveHo": { clip: "grab", strike: 0.6, carry: "hoist", toss: "hurl" },
       },
     },
   },
