@@ -11,7 +11,7 @@ import { shoveImpact } from "./impact.ts";
 import { mawTurns, mouthHurt, mouthOnDeath } from "./mouth.ts";
 import { leavePerch, vault } from "./perch.ts";
 import { shoveOutcome } from "./preview.ts";
-import { contactAt, coverContact } from "./solids.ts";
+import { contactAt, coverContact, shoveImpacts } from "./solids.ts";
 import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, unitById, type ChampionUnit, type CompanionUnit, type Forced, type MatchState, type Obstacle, type StatusState, type Unit } from "./state.ts";
 import {
   addBarbs,
@@ -578,7 +578,8 @@ export function stun(ctx: Ctx, t: Unit, duration: number, source: Unit | null = 
 /**
  * Knockback along (nx, nz). What it runs into on the way decides the end (BODY_IMPACT): something hard (stone,
  * concrete, a raised wall, a companion lying as cover, the arena wall) is a slam, something soft (wood) a bump, a
- * bumper throws it back.
+ * bumper throws it back. That is a strong shove's: a weak one (fewer than rules.impact.minShove meters) is only
+ * stopped there.
  */
 export function knock(
   ctx: Ctx,
@@ -612,6 +613,9 @@ export function knock(
     slamStun: slamStun || rules.slam.stun,
     slamDamage,
     ...(carried ? { steady: true as const } : {}),
+    // Only a strong shove makes an impact (rules.impact.minShove): the distance its ability gives it, not what the
+    // body's light or the floor then make of it.
+    ...(shoveImpacts(distance, carried) ? {} : { weak: true as const }),
   };
   cancelCast(ctx, t);
 }
@@ -670,7 +674,9 @@ export function moveForced(ctx: Ctx, t: Unit): void {
   if (contact) {
     t.x += contact.nx * contact.depth;
     t.z += contact.nz * contact.depth;
-    shoveImpact(ctx, t, contact);
+    // A weak shove is only stopped by what it runs into.
+    if (f.weak) t.forced = null;
+    else shoveImpact(ctx, t, contact);
     return;
   }
   if (f.time <= FORCED_EPS) {

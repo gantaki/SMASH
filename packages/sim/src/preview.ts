@@ -4,7 +4,7 @@
 
 import { BODY_IMPACT, type Impact } from "@smash/content";
 import { blocker } from "./geometry.ts";
-import { contactAt } from "./solids.ts";
+import { contactAt, shoveImpacts } from "./solids.ts";
 import { onField, type ChampionUnit, type MatchState, type Unit } from "./state.ts";
 import type { Vec2 } from "./math.ts";
 import { visibleTo } from "./vision.ts";
@@ -30,11 +30,13 @@ const ended = (x: number, z: number, impact: Impact | null): ShoveOutcome => ({ 
  * Where a shove of `distance` meters along (nx, nz) would take `t` as things stand. As in knock(): the distance is
  * carried further by its light and adrift (displacementFactor) and scaled by the floor
  * it starts on, unless it is `carried` (a charge). Whatever it runs into ends the path: wood with a bump, a bumper
- * with a bounce (it throws the body back out, which is not followed), anything hard with a slam. A portal on the way takes the body through, as
+ * with a bounce (it throws the body back out, which is not followed), anything hard with a slam; a weak shove (fewer
+ * than rules.impact.minShove meters, and not `carried`) is only stopped, with no impact. A portal on the way takes the body through, as
  * updatePortalsAndPads() does. `limit`: the body goes no further than this (a tug).
  */
 export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number, distance: number, carried = false, limit = Infinity): ShoveOutcome {
   const total = Math.min(carried ? distance : distance * state.tuning.knockback * displacementFactor(t) * surfaceAt(state, t.x, t.z).knockback, limit);
+  const strong = shoveImpacts(distance, carried);
   let x = t.x;
   let z = t.z;
   // The layout's own portals, and the gate pairs held open right now (MatchState.gates).
@@ -60,7 +62,8 @@ export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number,
     inPortal = inside;
     // The same question moveForced() asks (solids.ts), so the forecast and the shove cannot disagree on what is solid.
     const c = contactAt(state, x, z, t.radius, { skipUnitId: t.id });
-    if (c) return ended(x + c.nx * c.depth, z + c.nz * c.depth, BODY_IMPACT[c.body]);
+    // A weak shove ends there too, with nothing: it is only stopped (rules.impact.minShove).
+    if (c) return ended(x + c.nx * c.depth, z + c.nz * c.depth, strong ? BODY_IMPACT[c.body] : null);
   }
   return ended(x, z, null);
 }
@@ -78,7 +81,8 @@ export function wallBehind(state: MatchState, from: Vec2, target: Unit, dist: nu
   const dx = target.x - from.x;
   const dz = target.z - from.z;
   const d = Math.hypot(dx, dz) || 1;
-  return shoveOutcome(state, target, dx / d, dz / d, dist + WALL_BEHIND_SLACK, true).slam;
+  // A weak shove slams nobody, wall or no wall.
+  return shoveImpacts(dist) && shoveOutcome(state, target, dx / d, dz / d, dist + WALL_BEHIND_SLACK, true).slam;
 }
 
 /**

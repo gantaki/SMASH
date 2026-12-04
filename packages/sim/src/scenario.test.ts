@@ -2960,7 +2960,7 @@ describe("Quill", () => {
     const hit = s.run(0.9);
     expect(of(hit, "slam").some((e) => e.unit === s.b.id)).toBe(true);
     expect(s.b.hp).toBe(s.b.maxHp - longQuill.onHit.damage - rules.slam.damage - rules.spikes.slamDamage - barbs.slamDamage);
-    expect(wallBehind(s.state, s.a, { ...s.b, x: -6, z: 0 }, 2)).toBe(true);
+    expect(wallBehind(s.state, s.a, { ...s.b, x: -6, z: 0 }, 3)).toBe(true);
     // Its time up, it leaves.
     s.run(hoglet.command.kind === "post" ? hoglet.command.coverTime : 0);
     expect(pet.dead).toBe(true);

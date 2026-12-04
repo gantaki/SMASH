@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, ARENA_WALL, BODY_IMPACT, BLURB_MAX_LENGTH, DISTANCE_WORDS, KNOCKBACK_HEAVY, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, score, surfaces, type Ability, type Champion, type OnHit, type StatusId, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, ARENA_WALL, BODY_IMPACT, BLURB_MAX_LENGTH, DISTANCE_WORDS, KNOCKBACK_HEAVY, KNOCKBACK_LIGHT, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, score, surfaces, type Ability, type Champion, type OnHit, type StatusId, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -591,6 +591,20 @@ const knockbacksIn = (v: unknown, out: number[] = []): number[] => {
   }
   return out;
 };
+/**
+ * Every shove in `v` at its weakest: its distance, or what a `falloff` leaves of it at the end of its reach. A throw
+ * over the thrower (`over`) is not a shove of a distance: it is always strong.
+ */
+const weakestShovesIn = (v: unknown, out: number[] = []): number[] => {
+  if (!v || typeof v !== "object") return out;
+  for (const [k, x] of Object.entries(v)) {
+    if (k === "ex") continue;
+    const kb = x as { distance?: unknown; over?: unknown; falloff?: { min: number } };
+    if (k === "knockback" && x && typeof x === "object" && typeof kb.distance === "number" && kb.over === undefined) out.push(kb.falloff ? Math.min(kb.distance, kb.falloff.min) : kb.distance);
+    weakestShovesIn(x, out);
+  }
+  return out;
+};
 /** What an ability's distance words may stand for: its own distances, and its companion's for a companion command. */
 const abilityDistances = (c: Champion, a: Ability): number[] => distancesIn(a.kind === "companionCommand" ? [a, c.companion] : a);
 /** Distance words that never mean anything else, so a bare one in the prose is a word left out of its braces. */
@@ -703,6 +717,16 @@ describe("what is solid says what it is to a body thrown into it (Body, §2.3)",
     }
   });
 
+  it("only a strong shove makes an impact: the line is where a description stops saying {light}", () => {
+    expect(rules.impact.minShove).toBe(KNOCKBACK_LIGHT);
+    expect(rules.impact.minShove).toBeLessThan(KNOCKBACK_HEAVY);
+    // What throws a body about the arena by rule is strong: a flying crate, the orb, a barrel, a bumper's bounce.
+    for (const d of [rules.obstacles.crateHit.knockback!.distance, rules.orbPush.hit.knockback!.distance, rules.barrel.onHit.knockback!.distance, rules.bumper.bounce])
+      expect(d).toBeGreaterThanOrEqual(rules.impact.minShove);
+    // Touching a bumper is not: its kick into a wall beside it stuns nobody.
+    expect(rules.bumper.kick).toBeLessThan(rules.impact.minShove);
+  });
+
   it("spikes are for a slam: only something hard is spiked", () => {
     for (const [kind, traits] of Object.entries(OBSTACLES)) if (traits.spiked) expect(traits.body, kind).toBe("hard");
     for (const c of championList) if (c.companion?.cover?.spiked) expect(c.companion.cover.body, c.companion.id).toBe("hard");
@@ -750,6 +774,9 @@ describe("ability descriptions (rich.ts)", () => {
         // A *Knockback* it names is the usual shove, or it says {heavy}.
         if (segments.some((s) => s.kind === "term" && s.text === "Knockback") && !segments.some((s) => s.kind === "value" && s.distance === "heavy"))
           expect(Math.max(0, ...knockbacksIn(a.kind === "companionCommand" ? [a, c.companion] : a)), `${a.id}: a heavy shove, not said {heavy}`).toBeLessThan(KNOCKBACK_HEAVY);
+        // And a shove too weak to make an impact (rules.impact.minShove) is said {light}: the button says it cannot slam.
+        if (segments.some((s) => s.kind === "term" && s.text === "Knockback") && !segments.some((s) => s.kind === "value" && s.distance === "light"))
+          expect(Math.min(Infinity, ...weakestShovesIn(a.kind === "companionCommand" ? [a, c.companion] : a)), `${a.id}: a light shove, not said {light}`).toBeGreaterThanOrEqual(KNOCKBACK_LIGHT);
         // The name and the cost go in front of it in the same box (Menu.tsx).
         expect(richToPlain(a.description).length, a.id).toBeLessThanOrEqual(DESCRIPTION_MAX_LENGTH);
         expect(a.description, a.id).toMatch(/^[[A-Z]/);

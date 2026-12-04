@@ -1682,8 +1682,13 @@ export interface MatchRules {
   /**
    * What a body thrown into something does to it, slam or bump: `structureDamage` to what can be broken (a crate, a
    * wooden barrier, a raised wall, a companion lying as cover), and a crate is sent off at `crateImpulse` m/s.
+   * `minShove`: only a strong shove makes an impact. A shove of fewer meters than this, as its ability gives it
+   * (after a `falloff`; before light, adrift and the floor), is a weak one: what it runs into only stops it. No slam,
+   * no bump, no bounce, and the thing takes nothing. It is where the word `light` ends in a description
+   * (KNOCKBACK_LIGHT), so a player reads off the button whether its shove can slam. What carries or throws a body (a
+   * charge's carry, a throw over the thrower, a throw to the wall) is always strong.
    */
-  impact: { structureDamage: number; crateImpulse: number };
+  impact: { structureDamage: number; crateImpulse: number; minShove: number };
   /**
    * How much further than its distance forced movement carries a unit: every stack of `light` (OnHit.light) adds
    * `lightPerStack` of the distance, and what changes `displacement` (`adrift`) multiplies on top; together never more

@@ -110,6 +110,8 @@ export interface Forced {
   slamDamage: number;
   /** A knock that is a charge's carry: it keeps the charge's pace, not rules.shove's curve. */
   steady?: true;
+  /** A weak shove (rules.impact.minShove): what it runs into only stops it. No slam, no bump, no bounce. */
+  weak?: true;
   /** A throw over a body (OnHit.knockback.over): the unit it is thrown over, which neither stops it nor is pushed by it. */
   through?: number;
   /**

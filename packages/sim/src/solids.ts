@@ -4,7 +4,7 @@
 // by a slide looking for what stops it. What each thing is made of is content's to say (Body: OBSTACLES, ARENA_WALL,
 // CompanionDef.cover, EffigyAbility.cover); nothing here, or anywhere in the sim, names an obstacle kind to ask it.
 
-import { ARENA_WALL, OBSTACLES, arena, getChampion, type Body, type SolidTraits } from "@smash/content";
+import { ARENA_WALL, OBSTACLES, arena, getChampion, rules, type Body, type SolidTraits } from "@smash/content";
 import { spikedWall, wallPenetration } from "./floor.ts";
 import { obstaclePenetration, tall, type Penetration } from "./geometry.ts";
 import { championById, effigyAbilityOf, isEffigy, liesAsCover, type CompanionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
@@ -33,6 +33,12 @@ export interface SolidsQuery {
    */
   pick?: "deepest" | "hardest";
 }
+
+/**
+ * Whether a shove of `distance` meters, as its ability gives it, makes an impact on what it runs into
+ * (rules.impact.minShove): a weak one is only stopped. What carries or throws a body (`carried`) always does.
+ */
+export const shoveImpacts = (distance: number, carried = false): boolean => carried || distance >= rules.impact.minShove;
 
 /** What has no cover of its own to name is as hard as the wall. content.test.ts sees that every companion that lies names one. */
 const UNDECLARED: SolidTraits = ARENA_WALL;
