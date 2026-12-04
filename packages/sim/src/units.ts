@@ -14,8 +14,8 @@ import { touchDown, updatePerch } from "./perch.ts";
 import { flyRicochet } from "./ricochet.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
-import { chargeShareOf, companionOf, enemiesOf, holdCharge, magazineOf, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
-import { abilityBlocked, applyStatuses, blocked, drivenWalk, endRoll, hasStatus, removeStatus, runDownStatuses, stanceAbility, statFactor, statusSlot, statusSpeedFactor, tickPeriodicStatuses, veilOf } from "./status.ts";
+import { chargeShareOf, companionOf, enemiesOf, holdCharge, magazineOf, onField, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
+import { abilityBlocked, applyStatuses, blocked, drivenWalk, endRoll, endMeltStatuses, hasStatus, runDownStatuses, stanceAbility, statFactor, statusSpeedFactor, tickPeriodicStatuses, veilOf } from "./status.ts";
 
 const DEG = Math.PI / 180;
 
@@ -109,7 +109,7 @@ function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>
   if (cratePush) pushCrates(ctx, u.x, u.z, radius, cratePush, u);
   // Down beside an ally: the two of them (and any other ally in the circle) get what the landing carries for its side.
   if (a.landing.allies && ctx.state.phase === "fight") {
-    const beside = ctx.state.units.filter((t) => t.kind === "champion" && t.team === u.team && t !== u && !t.dead && Math.hypot(t.x - u.x, t.z - u.z) < radius + t.radius * rules.areaBodyFactor);
+    const beside = ctx.state.units.filter((t) => t.kind === "champion" && t.team === u.team && t !== u && onField(t) && Math.hypot(t.x - u.x, t.z - u.z) < radius + t.radius * rules.areaBodyFactor);
     if (beside.length) for (const t of [u, ...beside]) applyStatuses(ctx, t, a.landing.allies, { source: u });
   }
   ctx.events.push({ t: "leapLand", unit: u.id, x: u.x, z: u.z, radius, abilityId: a.id });
@@ -413,9 +413,7 @@ function melt(ctx: Ctx, u: ChampionUnit): void {
   if (m.time > TICK_DT / 2 || a?.kind !== "melt") return;
   u.melt = null;
   // What going under put on her lasts as long as the melt: re-formed early (MeltAbility.recastAfter), it comes off too.
-  for (const id of [...(a.self ?? []).map((st) => st.id), "invulnerable" as const]) {
-    if (statusSlot(u, id) === m.slot) removeStatus(ctx, u, id, "expired");
-  }
+  endMeltStatuses(ctx, u, m.slot, "expired");
   if (ctx.state.phase !== "fight") return;
   const pet = a.companionRise !== undefined ? companionOf(ctx.state, u) : undefined;
   const atCompanion = !!pet && !pet.dead && Math.hypot(pet.x - u.x, pet.z - u.z) <= a.companionRise!;

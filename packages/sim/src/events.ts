@@ -250,7 +250,7 @@ export type SimEvent =
   /** A companion began to draw its circle round (x, z) (the `circle` command): closed after `closeTime`, it stands `duration`. */
   | { t: "companionCircle"; unit: number; x: number; z: number; radius: number; closeTime: number; duration: number }
   /** A circle was crossed by `target` and broke. */
-  | { t: "circleBreak"; unit: number; target: number; x: number; z: number }
+  | { t: "circleBreak"; unit: number; target: number; x: number; z: number; radius: number }
   /**
    * An effigy (EffigyAbility): it rose at (x, z) standing for `victim`; it was broken by the victim's side; or it ended
    * (its time, the victim's death or its owner's).

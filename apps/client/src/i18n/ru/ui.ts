@@ -40,6 +40,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Round lost": "Раунд проигран",
   cancel: "отмена",
   "Countered!": "Контрудар!",
+  // A double popped by a hit.
+  pop: "хлоп",
   "Wall slam!": "Об стену!",
   "Your companion is back in {{n}} s": "Ваш компаньон вернётся через {{n}} с",
   "Enemy companion down": "Вражеский компаньон повержен",

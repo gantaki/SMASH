@@ -337,6 +337,18 @@ export function freeMovement(ctx: Ctx, u: Unit): void {
   }
 }
 
+/**
+ * A melt is over (risen, re-formed early, or swallowed): what going under put on the champion (its `self` statuses and
+ * its invulnerability) lasts only as long as the melt, so it comes off with it.
+ */
+export function endMeltStatuses(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, reason: "expired" | "consumed"): void {
+  const a = abilityOf(u, slot);
+  if (a?.kind !== "melt") return;
+  for (const id of [...(a.self ?? []).map((st) => st.id), "invulnerable" as const]) {
+    if (statusSlot(u, id) === slot) removeStatus(ctx, u, id, reason);
+  }
+}
+
 /** Numerical slack on a status's damage budget (StatusDef.breaksAfterDamage). */
 const BUDGET_EPS = 1e-6;
 

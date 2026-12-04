@@ -397,7 +397,7 @@ function circle(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"]
   c.ringed = inside;
   if (!crossed || ctx.state.phase !== "fight") return;
   applyOnHit(ctx, crossed, cmd.onCross, c, c.tx, c.tz);
-  ctx.events.push({ t: "circleBreak", unit: c.id, target: crossed.id, x: c.tx, z: c.tz });
+  ctx.events.push({ t: "circleBreak", unit: c.id, target: crossed.id, x: c.tx, z: c.tz, radius: cmd.radius });
   leave(ctx, c);
 }
 
@@ -431,7 +431,7 @@ function effigy(ctx: Ctx, e: CompanionUnit): void {
 /** A lantern's light falls on its side: allied champions within its reach are healed at its strength for a moment. */
 function shine(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"], { kind: "lantern" }>, owner: ChampionUnit): void {
   for (const u of ctx.state.units) {
-    if (u.kind !== "champion" || u.team !== c.team || u.dead) continue;
+    if (u.kind !== "champion" || u.team !== c.team || !onField(u)) continue;
     if (Math.hypot(u.x - c.x, u.z - c.z) >= cmd.radius + u.radius * rules.areaBodyFactor) continue;
     applyStatus(ctx, u, { id: "regen", amount: c.light, duration: cmd.linger }, { source: owner });
   }
@@ -440,7 +440,7 @@ function shine(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"],
 /** A fork's hum falls on its side: allied champions within its reach (its owner too) get what its aura carries, for a moment. */
 function hum(ctx: Ctx, c: CompanionUnit, cmd: Extract<CompanionDef["command"], { kind: "fork" }>, owner: ChampionUnit): void {
   for (const u of ctx.state.units) {
-    if (u.kind !== "champion" || u.team !== c.team || u.dead) continue;
+    if (u.kind !== "champion" || u.team !== c.team || !onField(u)) continue;
     if (Math.hypot(u.x - c.x, u.z - c.z) >= cmd.aura.radius + u.radius * rules.areaBodyFactor) continue;
     for (const spec of cmd.aura.status) applyStatus(ctx, u, spec, { source: owner });
   }

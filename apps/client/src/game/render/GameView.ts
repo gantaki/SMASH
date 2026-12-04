@@ -299,13 +299,13 @@ export class GameView {
       if (characterModelStatus(id) === "waiting") this.placeholders.set(u.id, id);
       if (u.kind === "champion") {
         this.addUnitView(u);
-        const bot = u.controller === "bot" ? " · bot" : "";
+        const bot = u.controller === "bot" ? ` · ${t("bot")}` : "";
         this.overlay.addChampion(u, getChampion(u.champion).name + bot, ally);
       } else if (isDouble(state, u)) {
         // A double has the bar of the champion it passes for, for the other team; its own team sees a ghost, no bar.
         const view = this.addUnitView(u) as ChampionView;
         const owner = state.units.find((o) => o.id === u.owner) as ChampionUnit;
-        if (!ally) this.overlay.addDouble(u, owner, view.champion.name + (owner.controller === "bot" ? " · bot" : ""));
+        if (!ally) this.overlay.addDouble(u, owner, view.champion.name + (owner.controller === "bot" ? ` · ${t("bot")}` : ""));
       } else {
         this.addUnitView(u);
         this.overlay.addCompanion(u, ally);
@@ -1730,7 +1730,7 @@ export class GameView {
           if (this.hidden.has(e.unit)) break;
           this.popDouble(e.x, e.z, 1);
           const c = unit(e.unit);
-          if (c && e.by >= 0) overlay.floatText(e.x, 2.6, e.z, "pop", c.team === this.viewerTeam ? "#ff9d8f" : "#ffe2b8");
+          if (c && e.by >= 0) overlay.floatText(e.x, 2.6, e.z, t("pop"), c.team === this.viewerTeam ? "#ff9d8f" : "#ffe2b8");
           break;
         }
         case "doublePlace": {
@@ -2240,7 +2240,7 @@ export class GameView {
           // The line snaps round whoever stepped over it.
           for (let i = 0; i < 16; i++) {
             const a = (i / 16) * Math.PI * 2;
-            p.emit(e.x + Math.cos(a) * 2.8, 0.2, e.z + Math.sin(a) * 2.8, { n: 3, spd: 2.5, up: 1, vy: 2, col: WAX[0], col2: WAX[1], life: 0.45, size: 0.34, grav: 5 });
+            p.emit(e.x + Math.cos(a) * e.radius, 0.2, e.z + Math.sin(a) * e.radius, { n: 3, spd: 2.5, up: 1, vy: 2, col: WAX[0], col2: WAX[1], life: 0.45, size: 0.34, grav: 5 });
           }
           const t = unit(e.target);
           if (t && !this.unseen(state, t)) fx.wave(t.x, t.z, 1.4, 0xffd23f, 0.3, true);

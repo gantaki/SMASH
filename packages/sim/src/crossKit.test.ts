@@ -3,7 +3,7 @@
 // every fault the review of the merge found that a match of two or four can reach. (One it cannot: an Encore caught by an
 // ally who is inside another ally needs three on a side; projectiles.ts asks `onField` of the catcher all the same.)
 import { describe, expect, it } from "vitest";
-import { feint, fold, gulp, latch, rules, trill, wick, type AbilitySlot } from "@smash/content";
+import { feint, fold, gulp, hush, latch, rules, trill, wick, type AbilitySlot } from "@smash/content";
 import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, hasStatus, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
@@ -56,6 +56,7 @@ const dragline = latch.abilities.secondary!;
 const tongue = gulp.abilities.secondary!;
 const pincer = feint.abilities.secondary!;
 const melt = wick.abilities.q!;
+const smoke = wick.abilities.mobility!;
 const fermata = trill.abilities.e!;
 const daCapo = trill.abilities.ultimate!;
 const paperFrog = fold.abilities.e!;
@@ -63,8 +64,11 @@ const pounce = latch.abilities.mobility!;
 const jinx = wick.abilities.e!;
 const ricochet = latch.abilities.ultimate!;
 const effigy = wick.abilities.ultimate!;
+const bigGulp = gulp.abilities.ultimate!;
+const flutter = trill.abilities.mobility!;
 const snuffer = wick.companion!.command;
-if (dragline.kind !== "projectile" || !dragline.tether || tongue.kind !== "projectile" || !tongue.tongue || pincer.kind !== "projectile" || melt.kind !== "melt" || fermata.kind !== "slowDome" || daCapo.kind !== "rewind") {
+if (bigGulp.kind !== "gulp" || flutter.kind !== "leap" || !hush.companion) throw new Error("A kit changed shape: these tests are written for a Big Gulp, a Flutter leap and Hush's lantern");
+if (dragline.kind !== "projectile" || !dragline.tether || tongue.kind !== "projectile" || !tongue.tongue || pincer.kind !== "projectile" || melt.kind !== "melt" || smoke.kind !== "melt" || fermata.kind !== "slowDome" || daCapo.kind !== "rewind") {
   throw new Error("A kit changed shape: these tests are written for a line that perches, a tongue, a shove shot, a melt, a slow dome and a rewind");
 }
 if (paperFrog.kind !== "groundAoe" || paperFrog.onHit.damage !== 0 || pounce.kind !== "leap" || !pounce.recast || jinx.kind !== "projectile" || !jinx.onHit.status?.some((st) => st.id === "jinx")) {
@@ -86,6 +90,25 @@ function perchOnWall(s: Scene, who: number): ChampionUnit {
 }
 
 describe("a line that reels its caster in, and what takes him off it", () => {
+  it("Pounce's second press from the perch takes him off it: he stays where he lands, not perched in the open", () => {
+    const s = scene("latch", "haul");
+    const [l, h] = s.c as [ChampionUnit, ChampionUnit];
+    place(h, -12, 8);
+    perchOnWall(s, 0);
+    // The second press of a Pounce he leapt a moment before the line (its window is longer than the line takes).
+    l.recast = { slot: "mobility", time: 1 };
+    s.press(0, "mobility", WALL_X - 6, 0);
+    const ev = s.run(pounce.duration + 0.1);
+    expect(fired(ev, pounce.id)).toBe(true);
+    expect(l.perch).toBeNull();
+    expect(hasStatus(l, "perch")).toBe(false);
+    // Nothing drops him from a wall he is no longer on when the perch would have run out.
+    const at = { x: l.x, z: l.z };
+    const after = s.run(2);
+    expect(Math.hypot(l.x - at.x, l.z - at.z)).toBeLessThan(0.05);
+    expect(after.some((e) => e.t === "touchDown" && e.unit === l.id)).toBe(false);
+  });
+
   it("an enemy's pull that lands on him mid-reel takes him off his line: he does not snap back to the wall", () => {
     const s = scene("latch", "haul");
     const [l, h] = s.c as [ChampionUnit, ChampionUnit];
@@ -160,6 +183,31 @@ describe("a rewind and a swallow end what another kit's champion was in the midd
     s.run(tongue.castTime! + 0.3);
     expect(w.inside).toBe(g.id);
     expect(w.melt).toBeNull();
+    // The melt's guard goes with the puddle: out early with her own key, she is no longer untouchable.
+    expect(0.1 + tongue.castTime! + 0.3).toBeLessThan(melt.duration);
+    expect(hasStatus(w, "invulnerable")).toBe(false);
+    s.press(2, "mobility", w.x, w.z + 3);
+    s.run(0.1);
+    expect(w.inside).toBe(-1);
+    expect(hurt(ctxOf(s.state), w, 10, s.c[1]!)).toBe(true);
+  });
+
+  it("an ally taken by the Tongue in her Smoke is no longer unstoppable once inside", () => {
+    const s = scene("gulp", "grakk", "wick", "cairn");
+    const [g, , w, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(far, -12, -8);
+    place(s.c[1]!, -12, 8);
+    place(g, -3, 5);
+    place(w, -3, 8);
+    s.press(2, "mobility", w.x, w.z);
+    s.run(0.1);
+    expect(w.melt?.slot).toBe("mobility");
+    expect(hasStatus(w, "unstoppable")).toBe(true);
+    s.press(0, "secondary", w.x, w.z);
+    s.run(tongue.castTime! + 0.3);
+    expect(w.inside).toBe(g.id);
+    expect(0.1 + tongue.castTime! + 0.3).toBeLessThan(smoke.duration);
+    expect(hasStatus(w, "unstoppable")).toBe(false);
   });
 });
 
@@ -361,5 +409,78 @@ describe("what one kit's control does to a champion in the middle of another kit
     expect(Math.hypot(l.x - at.x, l.z - at.z)).toBeLessThan(0.5);
     expect(hasStatus(l, "jinx")).toBe(false);
     expect(hasStatus(l, "silence")).toBe(true);
+  });
+});
+
+describe("a champion in a mouth is off the field: nothing that falls on the field round its holder reaches it", () => {
+  /** Gulp (player `who`) swallows the champion `victim` with Big Gulp from 1.5 m, and holds it. */
+  function gulpDown(s: Scene, who: number, victim: number): void {
+    const g = s.c[who]!;
+    const v = s.c[victim]!;
+    place(v, g.x + 1.5, g.z);
+    g.energy = rules.energy.max;
+    s.press(who, "ultimate", v.x, v.z);
+    s.run(bigGulp.castTime! + 0.05);
+    expect(v.inside).toBe(g.id);
+  }
+
+  it("Flutter landing beside an enemy Gulp holding Trill's ally gives no haste: no ally stands beside him", () => {
+    const s = scene("trill", "gulp", "cairn", "pyra");
+    const [t, g, ally, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(far, -12, -8);
+    place(g, -3, 4.5);
+    place(t, -9, 6.5);
+    gulpDown(s, 1, 2);
+    s.press(0, "mobility", -3, 6.5);
+    const ev = s.run(flutter.duration + 0.1);
+    expect(ev.some((e) => e.t === "leapLand" && e.unit === t.id)).toBe(true);
+    expect(Math.hypot(t.x - g.x, t.z - g.z)).toBeLessThan(flutter.landing.radius + ally.radius * rules.areaBodyFactor);
+    expect(hasStatus(t, "haste")).toBe(false);
+    expect(hasStatus(ally, "haste")).toBe(false);
+  });
+
+  it("the Fork's hum gives no tempo to Trill's ally held in an enemy Gulp beside it", () => {
+    const s = scene("trill", "gulp", "cairn", "pyra");
+    const [t, g, ally, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(far, -12, -8);
+    place(g, -3, 4.5);
+    place(t, -6, 4.5);
+    gulpDown(s, 1, 2);
+    t.energy = rules.energy.max;
+    s.press(0, "companion", -4.5, 4.5);
+    s.run(1);
+    expect(companionOf(s.state, t)!.mode).toBe("stand");
+    expect(hasStatus(t, "tempo")).toBe(true);
+    expect(hasStatus(ally, "tempo")).toBe(false);
+  });
+
+  it("Fermata puts no lento on an enemy held in Trill's allied Gulp under the dome", () => {
+    const s = scene("trill", "cairn", "gulp", "pyra");
+    const [t, held, g, foe] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(g, -3, 4.5);
+    place(t, -7, 4.5);
+    gulpDown(s, 2, 1);
+    // An enemy standing under the dome is slowed: the held one, at the same spot, is not.
+    place(foe, -2.5, 6);
+    s.press(0, "e", -3, 5);
+    s.run(0.5);
+    expect(hasStatus(foe, "lento")).toBe(true);
+    expect(hasStatus(held, "lento")).toBe(false);
+  });
+
+  it("the Lantern Moth's light heals Hush and not her ally held in an enemy Gulp under it", () => {
+    const s = scene("hush", "gulp", "cairn", "pyra");
+    const [h, g, ally, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(far, -12, -8);
+    place(g, -3, 4.5);
+    place(h, -5, 4.5);
+    gulpDown(s, 1, 2);
+    h.energy = rules.energy.max;
+    s.press(0, "companion", -4, 4.5);
+    s.run(1.2);
+    expect(companionOf(s.state, h)!.mode).toBe("lantern");
+    expect(hasStatus(h, "regen")).toBe(true);
+    // (Big Gulp heals only the holder's own side: the regen would be the lantern's.)
+    expect(hasStatus(ally, "regen")).toBe(false);
   });
 });
