@@ -23,13 +23,13 @@ import {
   tileAt,
   trainingCommand,
   visibleTo,
-  wallBehind,
   type ChampionUnit,
   type MatchMode,
   type MatchState,
   type PlayerInput,
   type SimEvent,
 } from "./index.ts";
+import { wallBehind } from "./bot.ts";
 import { knock } from "./combat.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import { stopSuddenDeath } from "./hazards.ts";

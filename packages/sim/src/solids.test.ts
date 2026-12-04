@@ -2,11 +2,12 @@
 // cover and the arena wall answer the same question with what they are made of (Body), and a shove, its forecast and
 // a body set down all go by that answer.
 import { describe, expect, it } from "vitest";
-import { ARENA_WALL, OBSTACLES, anchor, arena, hoglet, rules } from "@smash/content";
-import { TICK_DT, championOfTeam, companionOf, contactAt, coverTraits, createMatch, createRng, emptyInput, liesAsCover, shoveOutcome, step, wallBehind, type ChampionUnit, type CompanionUnit, type Contact, type MatchState, type SimEvent } from "./index.ts";
+import { ARENA_WALL, OBSTACLES, anchor, arena, hoglet, kimchiJar, rules } from "@smash/content";
+import { TICK_DT, championOfTeam, companionOf, contactAt, coverTraits, createMatch, createRng, emptyInput, liesAsCover, shoveOutcome, step, type ChampionUnit, type CompanionUnit, type Contact, type MatchState, type SimEvent } from "./index.ts";
+import { wallBehind } from "./bot.ts";
 import { knock } from "./combat.ts";
 import type { Ctx } from "./context.ts";
-import { shoveImpact } from "./impact.ts";
+import { setDownImpact, shoveImpact } from "./impact.ts";
 import { currentSlow, statusOf } from "./status.ts";
 
 interface Scene {
@@ -118,13 +119,10 @@ describe("what is solid (solids.ts)", () => {
     expect(hardest.depth).toBeLessThan(deepest.depth);
   });
 
-  it("a query can leave out what a flight passes over, and what a slide throws aside", () => {
+  it("a query can leave out what a slide throws aside", () => {
     const s = scene();
     const wood = s.state.obstacles.find((o) => o.kind === "wood" && o.z > 0)!;
     const crate = s.state.obstacles.find((o) => o.kind === "crate" && o.x === 4 && o.z === 0)!;
-    const concrete = s.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0)!;
-    expect(contactAt(s.state, wood.x, wood.z, 0.7, { skipLow: true })).toBeNull();
-    expect(contactAt(s.state, concrete.x, concrete.z, 0.7, { skipLow: true })).not.toBeNull();
     expect(contactAt(s.state, crate.x, crate.z, 0.7, { skipMovable: true })).toBeNull();
     expect(contactAt(s.state, wood.x, wood.z, 0.7, { skipMovable: true })).not.toBeNull();
   });
@@ -203,5 +201,108 @@ describe("what a body gets from what it meets (impact.ts)", () => {
     const concrete = s.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0)!;
     place(s.b, concrete.x - 1.2, 0);
     expect(wallBehind(s.state, { x: concrete.x - 4, z: 0 }, s.b, 5)).toBe(true);
+  });
+});
+
+describe("where the rules meet (ADR 0041)", () => {
+  const of = <T extends SimEvent["t"]>(ev: SimEvent[], t: T) => ev.filter((e): e is Extract<SimEvent, { t: T }> => e.t === t);
+
+  it("a weak shove into a lying Anchor, or into the arena wall, is only stopped; the Anchor takes nothing", () => {
+    const weak = rules.impact.minShove - 0.25;
+    const s = scene();
+    lay(s, 0, 0, 60);
+    place(s.a, -6, 0);
+    place(s.b, -(s.pet.radius + s.b.radius + 0.4), 0);
+    knock(s.ctx, s.b, 1, 0, weak, 0.2, s.a);
+    const ev = s.run(0.25);
+    expect(of(ev, "slam")).toHaveLength(0);
+    expect(s.b.forced).toBeNull();
+    expect(statusOf(s.b, "stun")).toBeUndefined();
+    expect(s.b.hp).toBe(s.b.maxHp);
+    expect(s.pet.hp).toBe(60);
+    // Against it, not through it.
+    expect(s.b.x).toBeCloseTo(-(s.pet.radius + s.b.radius), 1);
+
+    const t = scene();
+    t.state.obstacles = [];
+    const edge = arena.radius - arena.wallMargin;
+    place(t.a, 0, 0);
+    place(t.b, edge - 0.5, 0);
+    knock(t.ctx, t.b, 1, 0, weak, 0.2, t.a);
+    const ev2 = t.run(0.25);
+    expect(of(ev2, "slam")).toHaveLength(0);
+    expect(statusOf(t.b, "stun")).toBeUndefined();
+    expect(t.b.hp).toBe(t.b.maxHp);
+    // The same shove at the line's own distance is a slam.
+    place(t.b, edge - 0.5, 0);
+    knock(t.ctx, t.b, 1, 0, rules.impact.minShove, 0.2, t.a);
+    expect(of(t.run(0.25), "slam")).toHaveLength(1);
+  });
+
+  it("thrown at a wooden barrier with the Anchor lying a step nearer, the body hits the Anchor: a slam, not a bump", () => {
+    const s = scene();
+    const wood = s.state.obstacles.find((o) => o.kind === "wood" && o.z > 0)!;
+    const face = wood.z - wood.halfDepth;
+    // The Anchor's near edge 0.3 m before the barrier's face; the body 0.1 m short of it, so its first step of the
+    // shove carries it into both at once, and deeper into the Anchor.
+    lay(s, wood.x, face - 0.3 + s.pet.radius, 60);
+    place(s.a, wood.x, face - 8);
+    place(s.b, wood.x, face - 0.3 - 0.1 - s.b.radius);
+    knock(s.ctx, s.b, 0, 1, 4, 0.25, s.a);
+    const ev = s.run(0.3);
+    expect(of(ev, "bump")).toHaveLength(0);
+    expect(of(ev, "slam")).toMatchObject([{ unit: s.b.id, into: { kind: "unit", id: s.pet.id } }]);
+    expect(wood.hp).toBe(wood.maxHp);
+    expect(s.pet.hp).toBe(60 - rules.impact.structureDamage);
+  });
+
+  it("an own-side throw spills the jar it lands in, and only that: thrown into another unit of its owner's, the jar stands", () => {
+    const spill = kimchiJar.command.kind === "roll" ? kimchiJar.command.spill : undefined;
+    if (!spill) throw new Error("the Kimchi Jar spills when its own side throws a body into it");
+    // Into the jar itself: it spills.
+    const s = scene("gochu");
+    lay(s, 0, 0, 60);
+    place(s.a, -6, 0);
+    place(s.b, -(s.pet.radius + s.b.radius + 0.4), 0);
+    knock(s.ctx, s.b, 1, 0, 3, 0.2, s.a);
+    expect(of(s.run(0.25), "companionSpill")).toHaveLength(1);
+
+    // Into something else of Gochu's that lies as cover (as an effigy is its champion's, beside the companion): the jar,
+    // lying elsewhere, is not what was hit.
+    const t = scene("gochu");
+    lay(t, 0, 8, 60);
+    const other: CompanionUnit = { ...(JSON.parse(JSON.stringify(t.pet)) as CompanionUnit), id: t.state.nextId++, x: 0, z: 0, tx: 0, tz: 0 };
+    t.state.units.push(other);
+    place(t.a, -6, 0);
+    place(t.b, -(other.radius + t.b.radius + 0.4), 0);
+    knock(t.ctx, t.b, 1, 0, 3, 0.2, t.a);
+    const ev = t.run(0.25);
+    expect(of(ev, "slam")).toMatchObject([{ unit: t.b.id, into: { kind: "unit", id: other.id } }]);
+    expect(of(ev, "companionSpill")).toHaveLength(0);
+    expect(liesAsCover(t.pet)).toBe(true);
+    expect(other.hp).toBe(60 - rules.impact.structureDamage);
+  });
+
+  it("a body set down against a bumper gets nothing: there is no shove to bounce", () => {
+    const s = scene();
+    const springy: Contact = { nx: 1, nz: 0, depth: 0.1, solid: { what: "wall" }, body: "springy", spiked: false };
+    s.ctx.events.length = 0;
+    expect(setDownImpact(s.ctx, s.b, springy, s.a)).toBeNull();
+    expect(s.ctx.events).toHaveLength(0);
+    expect(s.b.hp).toBe(s.b.maxHp);
+    expect(s.b.forced).toBeNull();
+  });
+
+  it("a bot counts a carry or a throw as strong whatever its length, and a plain shove that short as nothing", () => {
+    const s = scene();
+    const concrete = s.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0)!;
+    place(s.b, concrete.x - concrete.halfDepth - s.b.radius - 0.5, 0);
+    const from = { x: s.b.x - 3, z: 0 };
+    const short = rules.impact.minShove - 0.75;
+    expect(wallBehind(s.state, from, s.b, short)).toBe(false);
+    expect(wallBehind(s.state, from, s.b, short, true)).toBe(true);
+    // And what the bot counts on is what happens: a carry that short slams.
+    knock(s.ctx, s.b, 1, 0, short, 0.2, s.a, undefined, undefined, true);
+    expect(of(s.run(0.25), "slam")).toHaveLength(1);
   });
 });

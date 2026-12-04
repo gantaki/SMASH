@@ -186,7 +186,7 @@ export function hitsSolid(state: MatchState, x: number, z: number, radius: numbe
 export function resolveSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number; shoving?: boolean }): Vec2 {
   for (const o of state.obstacles) {
     if (opts?.skipLow && !tall(o)) continue;
-    if (opts?.shoving && o.kind === "crate") continue;
+    if (opts?.shoving && OBSTACLES[o.kind].movable) continue;
     const pen = obstaclePenetration(o, x, z, radius);
     if (pen) {
       x += pen.nx * pen.depth;

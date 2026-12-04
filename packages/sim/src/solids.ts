@@ -6,7 +6,7 @@
 
 import { ARENA_WALL, OBSTACLES, arena, getChampion, rules, type Body, type SolidTraits } from "@smash/content";
 import { spikedWall, wallPenetration } from "./floor.ts";
-import { obstaclePenetration, tall, type Penetration } from "./geometry.ts";
+import { obstaclePenetration, type Penetration } from "./geometry.ts";
 import { championById, effigyAbilityOf, isEffigy, liesAsCover, type CompanionUnit, type MatchState, type Obstacle, type Unit } from "./state.ts";
 
 /** Something solid: an obstacle, a unit lying as cover, or the arena wall. */
@@ -23,8 +23,6 @@ export interface Contact extends Penetration {
 export interface SolidsQuery {
   /** A unit that is not in the way (the body itself, when it is one that lies as cover). */
   skipUnitId?: number;
-  /** What flies: only what is tall is in its way (OBSTACLES: `tall`). */
-  skipLow?: boolean;
   /** What throws aside whatever a body sends off (a crate): that is not in its way (OBSTACLES: `movable`). */
   skipMovable?: boolean;
   /**
@@ -87,7 +85,7 @@ export function contactAt(state: MatchState, x: number, z: number, radius: numbe
   let best: Contact | null = null;
   for (const o of state.obstacles) {
     const traits = OBSTACLES[o.kind];
-    if ((q.skipLow && !tall(o)) || (q.skipMovable && traits.movable)) continue;
+    if (q.skipMovable && traits.movable) continue;
     const pen = obstaclePenetration(o, x, z, radius);
     if (!pen) continue;
     const c: Contact = { ...pen, solid: { what: "obstacle", obstacle: o }, body: traits.body, spiked: !!traits.spiked };

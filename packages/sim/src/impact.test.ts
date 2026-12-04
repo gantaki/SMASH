@@ -3,7 +3,8 @@
 // BODY_IMPACT; the rules are rules.slam and rules.bump.
 import { describe, expect, it } from "vitest";
 import { BODY_IMPACT, OBSTACLES, quill, rules, tally, type ObstacleKind } from "@smash/content";
-import { TICK_DT, championOfTeam, createMatch, createRng, emptyInput, shoveOutcome, step, wallBehind, type ChampionUnit, type MatchState, type Obstacle, type SimEvent } from "./index.ts";
+import { TICK_DT, championOfTeam, createMatch, createRng, emptyInput, shoveOutcome, step, type ChampionUnit, type MatchState, type Obstacle, type SimEvent } from "./index.ts";
+import { wallBehind } from "./bot.ts";
 import { knock, shoveDistance, shoveProgress } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { addBarbs, addStacks, barbStacks, currentSlow, statusOf } from "./status.ts";

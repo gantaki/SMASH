@@ -1,10 +1,9 @@
 // Damage, status effects and forced movement. Every hit in the game goes through hurt(). What a shove ends in when it
 // runs into something solid is impact.ts.
 
-import { BODY_IMPACT, OBSTACLES, arena, getChampion, rules, type OnHit } from "@smash/content";
+import { OBSTACLES, arena, rules, type OnHit } from "@smash/content";
 import type { Ctx } from "./context.ts";
-import { spikedWall, wallPenetration } from "./floor.ts";
-import { obstacleDistance, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
+import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { nearestRepeater, popDouble, riderOf, sicCompanion } from "./companions.ts";
 import { shoveImpact } from "./impact.ts";
@@ -12,13 +11,12 @@ import { mawTurns, mouthHurt, mouthOnDeath } from "./mouth.ts";
 import { leavePerch, vault } from "./perch.ts";
 import { shoveOutcome } from "./preview.ts";
 import { contactAt, coverContact, shoveImpacts } from "./solids.ts";
-import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, unitById, type ChampionUnit, type CompanionUnit, type Forced, type MatchState, type Obstacle, type StatusState, type Unit } from "./state.ts";
+import { abilityOf, championById, companionOf, creditOf, enemiesOf, isDouble, onField, effigyAbilityOf, isEffigy, unitById, type ChampionUnit, type CompanionUnit, type Obstacle, type StatusState, type Unit } from "./state.ts";
 import {
   addBarbs,
   addStacks,
   displacementFactor,
   applyStatus,
-  barbStacks,
   applyStatuses,
   blocked,
   breakOnDamage,
@@ -36,7 +34,6 @@ import {
   stanceAbility,
   statusOf,
   statusSlot,
-  statusTime,
 } from "./status.ts";
 
 export type Target = Unit | "orb";

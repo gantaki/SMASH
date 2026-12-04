@@ -1061,7 +1061,7 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
       fuse: -1,
       inPortal: false,
     };
-    if ("halfWidth" in o) {
+    if (box) {
       base.halfWidth = o.halfWidth;
       base.halfDepth = o.halfDepth;
       base.rot = o.rotDeg * DEG;

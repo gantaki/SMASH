@@ -7,6 +7,7 @@ import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { botInput } from "./bot.ts";
 import { hurt, shoveDistance } from "./combat.ts";
+import { stolenBy } from "./projectiles.ts";
 import { applyStatus } from "./status.ts";
 
 interface Scene {
@@ -153,6 +154,31 @@ describe("Fanfire: the EX of the basic attack", () => {
     expect(hasStatus(s.a, "reload")).toBe(true);
     // One blast, however many bullets of it touch: a shove, not six hits.
     expect(s.b.hp).toBe(s.b.maxHp - fanfire.onHit.damage);
+  });
+
+  it("turned back on her at the muzzle it throws her as hard as it would have thrown: its distance is from where it turned", () => {
+    const s = scene();
+    const wall = s.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0)!;
+    // Her back to the concrete, the foe at the far end of the blast's reach.
+    place(s.a, wall.x - wall.halfDepth - s.a.radius - 0.6, 0);
+    place(s.b, s.a.x - 8, 0);
+    s.a.energy = rules.energy.exCost;
+    s.press(0, "primary", s.b.x, 0, true);
+    let shots: MatchState["projectiles"] = [];
+    for (let t = 0; t < 1 && !shots.length; t += TICK_DT) {
+      s.run(TICK_DT);
+      shots = s.state.projectiles.filter((p) => p.owner === s.a.id);
+    }
+    expect(shots.length).toBeGreaterThan(0);
+    // Turned where they are, as a deflect turns them (NovaAbility.deflect): the foe's from here on, flying back.
+    for (const p of shots) {
+      stolenBy(ctxOf(s.state), p, s.b);
+      p.vx = -p.vx;
+      p.vz = -p.vz;
+    }
+    const ev = s.run(0.4);
+    // Point-blank from where it turned: the whole throw, which is a strong one, into the wall behind her.
+    expect(of(ev, "slam").some((e) => e.unit === s.a.id)).toBe(true);
   });
 
   it("has a timer of its own: the revolver fires again after the reload, the Fanfire only once its cooldown is over", () => {

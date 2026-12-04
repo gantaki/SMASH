@@ -60,29 +60,13 @@ export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number,
       break;
     }
     inPortal = inside;
-    // The same question moveForced() asks (solids.ts), so the forecast and the shove cannot disagree on what is solid.
+    // The same question moveForced() asks (solids.ts), so the forecast and the shove agree on what is solid and what
+    // it is made of. (They can still differ on a graze: the forecast walks in steps, the shove in ticks.)
     const c = contactAt(state, x, z, t.radius, { skipUnitId: t.id });
     // A weak shove ends there too, with nothing: it is only stopped (rules.impact.minShove).
     if (c) return ended(x + c.nx * c.depth, z + c.nz * c.depth, strong ? BODY_IMPACT[c.body] : null);
   }
   return ended(x, z, null);
-}
-
-/** How much further than a shove's distance a bot still counts a wall as behind its target: the target is walking. */
-const WALL_BEHIND_SLACK = 0.3;
-
-/**
- * True if `target`, knocked straight away from `from` by `dist` meters, would be slammed: the shove's own forecast
- * (shoveOutcome: the same path, the same solids), a little further than the distance and with nothing that changes it
- * counted (light, adrift, the floor), since a bot asks before it has landed the blow. Wood (a bump) and a bumper do
- * not count.
- */
-export function wallBehind(state: MatchState, from: Vec2, target: Unit, dist: number): boolean {
-  const dx = target.x - from.x;
-  const dz = target.z - from.z;
-  const d = Math.hypot(dx, dz) || 1;
-  // A weak shove slams nobody, wall or no wall.
-  return shoveImpacts(dist) && shoveOutcome(state, target, dx / d, dz / d, dist + WALL_BEHIND_SLACK, true).slam;
 }
 
 /**

@@ -1550,8 +1550,10 @@ export class GameView {
           quillsDriven(fx, p, e.x, e.z, e.stacks);
           break;
         case "bump":
-          // Wood gives (rules.bump): a smaller blow than a slam, no stun and no "Wall slam!". The obstacle's own
-          // splinters and knock come with its obstacleHit; the SLOW tag over the health bar says the rest.
+          // What is soft gives (rules.bump; wood, today): a smaller blow than a slam, no stun and no "Wall slam!". An
+          // obstacle's own splinters and knock come with its obstacleHit; the SLOW tag over the health bar says the
+          // rest. Drawn as wood whatever was hit: something soft that is not wood (`e.into` says what it was: an
+          // obstacle, a unit lying as cover) would want its own colours here.
           p.emit(e.x, 0.9, e.z, { n: 16, spd: 3, up: 0.7, col: WOOD[0], col2: WOOD[1], life: 0.45, size: 0.4, drag: 3, grav: 5, jit: 0.4 });
           fx.wave(e.x, e.z, 1.1, 0xc89050, 0.22, true);
           this.shakeAt(e.x, e.z, 0.18);

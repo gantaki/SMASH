@@ -479,7 +479,10 @@ export function updateProjectiles(ctx: Ctx): void {
       if (Math.hypot(p.x - pos.x, p.z - pos.z) >= p.radius + pos.radius) continue;
       // Pulls drag the target to the caster, knockbacks push along the flight direction. Whichever shot of a volley
       // that shares its targets gets there first, the target is thrown straight away from where the volley was fired.
-      const origin = p.onHit.pull && owner ? owner : p.volley >= 0 ? { x: p.ox, z: p.oz } : { x: p.x - p.vx, z: p.z - p.vz };
+      // So is a shot whose shove fades with distance (a `falloff`), volley or not: its distance is measured from where it
+      // was fired, or turned (stolenBy), and a turned one has no volley left.
+      const fromMuzzle = p.volley >= 0 || !!p.onHit.knockback?.falloff;
+      const origin = p.onHit.pull && owner ? owner : fromMuzzle ? { x: p.ox, z: p.oz } : { x: p.x - p.vx, z: p.z - p.vz };
       // One quill a target from a whole spray: the first shot of the fan to land leaves it, for all of them.
       const noBarbs = p.barbed.includes(key);
       let onHit = p.pierced > 0 ? { ...p.onHit, damage: damageNow(p) } : p.onHit;
