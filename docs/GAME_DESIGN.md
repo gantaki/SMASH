@@ -441,7 +441,7 @@ Rules that keep it fair:
 - There is no weight ([ADR 0022](adr/0022-no-speed-or-weight-stats.md)): a shove moves every champion the distance on the ability; only Lune's `light` and `adrift` and the floor change it. `unstoppable` ignores knockback and pull entirely.
 - Forced movement cancels a cast in progress, so a shove is also an interrupt.
 - Typical distance is 3–5 m: enough to reach a wall that was within reach, not enough to cross the arena.
-- Arenas are built for it: something to be pushed into should be within about 6 m of any spot where fights happen. Since wood only bumps ([ADR 0029](adr/0029-wood-gives.md)), that something is wood in places: on the Stone Arena the dais around the orb is bare, the two hedges just past it (6.5 m from the centre) and the spawn barriers (8 m) are what is within reach of it, and the nearest stone is the columns on the flanks (8.6 m). That is intended: the middle is for bumps, the slams are on its edges, where the stone and concrete stand.
+- Arenas are built for it: something to be pushed into should be within about 6 m of any spot where fights happen. Since wood only bumps ([ADR 0029](adr/0029-wood-gives.md)), that something is wood in places: on the Stone Arena the dais around the orb is bare, the two hedges just past it (6.5 m from the centre) and the spawn barriers (8 m) are what is within reach of it, and the nearest stone is the column on each flank (8.8 m), between two hedges. That is intended: the middle is for bumps, the slams are on its edges, where the stone and concrete stand.
 
 **No slam cue.** For a few days in November 2026 the player was shown a slam before it happened: a line from an enemy to where one of their shoves would throw it into something solid. It was taken out at the owner's call: whether the wall is close enough is the player's read to make. What is left of it is `shoveOutcome` in `packages/sim/src/preview.ts`, which walks the path a shove would take (light and adrift, the surface under the target, obstacles, cover companions, the arena wall) and says what it ends in (`impact`: a slam, a bump into wood, a bumper's bounce); bots ask it whether a shove would end in a slam, and `preview.test.ts` checks that what it says is what happens.
 
@@ -512,12 +512,12 @@ An arena has **one signature mechanic**, and it is a new answer to a question th
 
 ```
                  ___________ spawn ___________            spawn  14.5 m out; ═ wood barrier 8 m out
-              ╱   e ┃          ═    c         ╲          H  hedge (soft, tall: hides, gives), 7 m out
-            ╱     ┃                      ▌ h    ╲        ▌  whole concrete wall, 7 m (health side)
-           │  c        H              ▌          │       ┃  breached wall: two pieces, a 2 m gap (energy side)
-          │      ●                       ●     c   │     ●  stone column, a pair on each flank, 9.5 m out
-          │      ●        ( orb )        ●         │     c  crate; h e  shards, a step behind the diagonal walls
-          │   c  ●                       ●         │
+              ╱   e ┃          ═    c         ╲          H  hedge (soft, tall: hides, gives): two by the dais, 7 m
+            ╱     ┃                      ▌ h    ╲           out, and one each side of a flank's column
+           │  c        H              ▌          │       ▌  whole concrete wall, 7 m (health side)
+          │      H                       H     c   │     ┃  breached wall: two pieces, a 2 m gap (energy side)
+          │      ●        ( orb )        ●         │     ●  stone column, one on each flank, 10 m out
+          │   c  H                       H         │     c  crate; h e  shards, a step behind the diagonal walls
            │          ▌              H        c  │
             ╲    h ▌                      ┃     ╱
               ╲______ c    ═          ┃ e ____╱
@@ -526,8 +526,8 @@ An arena has **one signature mechanic**, and it is a new answer to a question th
 
   - A circle of **21 m** (a third more floor than the 18 m it had); the spawns 14.5 m out.
   - The **dais** (5.6 m) is bare: nothing stands on it.
-  - **Two hedges** (3 m), one beside each team's way to the middle, on opposite diagonals just past the dais: cover from sight that gives (a bump), so the middle has something to be shoved into that is not a stun.
-  - **A pair of stone columns on each flank** (9.5 m out, a 2 m gap between them to slip through): hard, slams.
+  - **Two hedges by the dais** (3 m), one beside each team's way to the middle, on opposite diagonals just past the dais: cover from sight that gives (a bump), so the middle has something to be shoved into that is not a stun.
+  - **A line across each flank**, 10 m out: a stone column (hard, slams) between two hedges (soft, a bump), 1.8 m gaps between them to slip through. One column a flank, not a pair: a single piece of stone in the line is what a shove across the flank is aimed at.
   - **A wall across each diagonal**, a shard a step behind it: on the health diagonal a whole wall of 7 m, on the energy one a **breached wall**, two pieces with a 2 m gap, so its shard is seen and fought over.
   - A low wooden barrier before each spawn; six crates, one beside each spawn on the flank without a hedge and two on each flank against the wall.
 
@@ -1671,7 +1671,7 @@ tests/           repo-wide guards (architecture rules)
 - **Round length.** Bot mirrors of Grakk ended in ≈10 s before the cuts. A game about position needs rounds long enough for position to matter (30–60 s). One damage button less helps; if rounds are still a burst race once people dodge, raise health or lower damage across the board rather than adding a mechanic.
 - **Grakk's and Gochu's shoves** were paid with energy (EX) between 29 November and 1 December 2026; Shield Bash and Pinch Toss on E made them free again, and their EX became a pull and a blind (ADR 0021).
 - **Is the slam enough of a payoff** now that it is the only one (0.6 s and 10 damage by default)? It decides nothing alone; it buys the follow-up. Levers if it is too little: the default stun, slam damage, more spiked walls.
-- **Slam density.** Four columns, four diagonal walls (two of them breached), the rim and the companions on the Stone Arena, which grew from 18 m to 21 m in December 2026 and gave its middle to bumps (hedges, barriers): is something to be thrown into within reach often enough there, and too often on the Forge (four pillars in the middle)?
+- **Slam density.** Two columns, four diagonal walls (two of them breached), the rim and the companions on the Stone Arena, which grew from 18 m to 21 m in December 2026 and gave its middle to bumps (hedges, barriers): is something to be thrown into within reach often enough there, and too often on the Forge (four pillars in the middle)?
 - **The Forge.** Rifts at 4 s dormant, 1.2 s warning, 0.9 s eruption, 8 damage per 0.3 s: pressure or noise? Are the pillars behind them too strong an anvil (a 1 s Long Quill stun on the rift's edge is a whole eruption)? Bots step off a rift but do not shove an enemy onto one.
 - **Which lab mechanic gets the next arena?** Candidates, cheapest first: spiked walls and bumpers (a pinball arena), ice, powder barrels, portals. One at a time, each as an answer to "what happens when a body is thrown here".
 - **The first quarter of energy** (a round starts at 25): is a companion on the first second right for every kit, or does it make the Hound's pin an opening move nobody can avoid?

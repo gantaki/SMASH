@@ -57,6 +57,12 @@ export interface ArenaLook {
   pavingMute: number;
   pavingWash?: string;
   pavingEdge: string;
+  /**
+   * Where the middle of the paving's rings lies in its drawing, off the drawing's centre, in fractions of its size
+   * (x right, y down, as the image runs). The drawing is shifted by as much, so its rings sit round the arena's middle
+   * and the dais, laid over them, is concentric with them. Measured off the drawing (a circle fitted to its rings).
+   */
+  pavingCentre?: readonly [number, number];
   /** The dais's dressed stone, from its middle to its edge, where it is not the sandstone. */
   dais?: readonly [string, string, string];
   /**
@@ -67,7 +73,7 @@ export interface ArenaLook {
   rim: "blocks" | "fence" | "forged" | "frozen";
   /**
    * What a wall that cuts sight is built of. `slab`: cast concrete. `ivy`: old masonry grown over with ivy (it hangs
-   * on a fence too). `anvil`: basalt bound in iron, toothed, lit from under. `ice`: sawn ice under snow. `scene`: the look's own scene
+   * on a fence too; a column is the same masonry with an urn of ivy on top, GardenColumn.ts). `anvil`: basalt bound in iron, toothed, lit from under. `ice`: sawn ice under snow. `scene`: the look's own scene
    * draws them, and the layout's stone with them (a town gate, the buildings round a court, a wall across the
    * street, a statue): the world builds nothing for them.
    */
@@ -98,7 +104,7 @@ const DUSK: Ambience = {
 
 export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
   // An overgrown garden court.
-  classic: { paving: "floor-garden", pavingMute: 0.3, pavingEdge: "#c4b6a6", rim: "fence", walls: "ivy", ambience: DUSK },
+  classic: { paving: "floor-garden", pavingMute: 0.3, pavingEdge: "#c4b6a6", pavingCentre: [-19 / 2048, -1 / 2048], rim: "fence", walls: "ivy", ambience: DUSK },
   // A foundry under the ground (Battlerite's Blackstone Arena by day): soot-dark stone and iron, lit by its own fire.
   forge: {
     paving: "floor-forge",

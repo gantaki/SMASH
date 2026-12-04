@@ -323,7 +323,11 @@ function pavingImage(id: ArenaArtId, ready: () => void): HTMLImageElement {
  */
 function paintPaving(g: CanvasRenderingContext2D, S: number, img: HTMLImageElement, look: ArenaLook): void {
   const m = S / 2;
-  g.drawImage(img, 0, 0, S, S);
+  // Shifted so the drawing's rings lie round the middle (`pavingCentre`); the thin strip that uncovers at one edge,
+  // out at the wall, is filled by the drawing laid unshifted under it.
+  const [cx, cy] = look.pavingCentre ?? [0, 0];
+  if (cx !== 0 || cy !== 0) g.drawImage(img, 0, 0, S, S);
+  g.drawImage(img, -cx * S, -cy * S, S, S);
   g.save();
   if (look.pavingMute > 0) {
     g.globalCompositeOperation = "saturation";

@@ -897,6 +897,23 @@ describe("arena", () => {
     for (const o of classic.obstacles) expect(near(o), `${o.kind} at ${o.x},${o.z}`).toBeGreaterThan(classic.orbDais!);
   });
 
+  it("crosses each flank with a line: one column between two hedges, a champion slips through each gap", () => {
+    const widest = Math.max(...playableChampions.map((c) => c.stats.radius)) * 2;
+    const columns = classic.obstacles.filter((o) => o.kind === "stone");
+    expect(columns).toHaveLength(2);
+    for (const c of columns) {
+      if (!("radius" in c)) continue;
+      // The hedges in line with it: running along the line through the column, one either side.
+      const line = classic.obstacles.filter((o) => o.kind === "hedge" && Math.abs(o.x - c.x) < 1e-9);
+      expect(line.map((h) => Math.sign(h.z - c.z)).sort(), `column at ${c.x},${c.z}`).toEqual([-1, 1]);
+      for (const h of line) {
+        if (!("halfWidth" in h)) continue;
+        expect(Math.abs(Math.cos(h.rotDeg * (Math.PI / 180)))).toBeLessThan(1e-9);
+        expect(Math.abs(h.z - c.z) - h.halfWidth - c.radius).toBeGreaterThan(widest);
+      }
+    }
+  });
+
   it("cuts a champion's health bar into a few blocks that can be counted at a glance (HEALTH_BLOCK)", () => {
     for (const c of playableChampions) {
       const blocks = healthBlocks(c.stats.hp);

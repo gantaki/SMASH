@@ -11,6 +11,7 @@ import { roofSlopes } from "./kit/lowpoly.ts";
 import { weld } from "./kit/StaticSet.ts";
 import { QuayScene, awningStripes } from "./sets/Quay.ts";
 import { buildAnvilWall, buildIceWall } from "./ArenaWalls.ts";
+import { buildGardenColumn } from "./GardenColumn.ts";
 import { buildIvyWall } from "./IvyWall.ts";
 import { buildHedge } from "./Hedge.ts";
 import { LabView } from "./Lab.ts";
@@ -404,6 +405,9 @@ export class World {
     const view: ObstacleView = { group: g, rise: 0, hit: 0, age: 0, regrow: 0, dusted: true };
     if ((o.kind === "concrete" || o.kind === "stone") && this.look.walls === "scene") {
       // The scene drew it (a gate's wall, a building, a statue): nothing to build here.
+    } else if (o.kind === "stone" && this.look.walls === "ivy") {
+      // The garden's column: the walls' own masonry, an urn of ivy on top instead of a brazier.
+      view.mat = buildGardenColumn(g, o.radius, hash(o.x * 1.7 + o.z * 3.1) * 100);
     } else if (o.kind === "stone") {
       const k = o.radius / 1.3;
       const stone = toon(this.look.pillar?.stone ?? STONE_FRESH);
