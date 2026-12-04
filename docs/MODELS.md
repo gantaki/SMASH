@@ -52,6 +52,11 @@ auto-rig takes a fist against a thigh for part of the leg, and a maul's head low
 - **1024 px on the longer side** (`texture` in the config), JPEG inside the `.glb`. Faces and paws must read at the
   game camera, not up close: check there before raising it.
 - **Detail is painted, not modelled** (`docs/PERFORMANCE.md` §3): a seam, a buckle, a scar.
+- **A flat colour map gets its shade painted in** by `tools/blender/paint_shade.py` (`-- <id> <in.glb> <out.glb>`,
+  config at its top): image-to-3D can return a body in one fill (Haul's blubber). It bakes, on the same UVs,
+  occlusion in creases and at contacts, a darker back, underside and floor line, and optionally ink lines of folds
+  the mesh lacks, into the colour map only; no light, which is the toon material's. Only the image in the `.glb` is
+  replaced, so it runs on Tripo's raw export or on a rigged one. `PAINT_PREVIEW=1` bakes small and fast to tune by.
 - No KTX2 or WebP yet (ADR 0039 §4).
 
 ## 4. The rig: `tools/blender/tripo_rig.py`
