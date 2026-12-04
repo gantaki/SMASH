@@ -41,8 +41,10 @@ clips from Meshy's animation library. Two things held it back:
   and its timing is the wind-up's.
 - Keying is work for each ability (a few poses, a contact sheet, a look in the game), and the poses are code: they
   are reviewed, diffed and rebuilt from the source in a minute.
-- The retarget and the keyer read unpacked builds only (ADR 0039): the unpacked build of every model is kept outside
-  the repository, or recovered from a revision before it was packed.
+- The retarget and the keyer read unpacked builds only (ADR 0039): the unpacked build of every model is committed
+  as `art-source/characters/<id>/build/<id>.glb`, with a Tripo body's cleaned `tripo/rig.glb` (amended 4 December
+  2026: they were kept outside the repository at first, where a scratch folder could lose them; each is a megabyte or
+  two, and the raw Tripo mesh stays out of git).
 - A hand's place is measured, so an effect's paw table goes stale when a pose changes: re-measure with the pose.
 - Shots fly at the view's height (1.15 m) wherever the hand lets go. An effect bridges the gap (Quill's tracers start
   at the paw's height) or the pose lets go lower.

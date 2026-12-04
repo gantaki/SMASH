@@ -108,7 +108,8 @@ rest, after the new rest is aligned to the old one's directions (the two rigs' A
 scaled by the ratio of the hips' heights. Bones only the new rig has (fingers, `headfront`) follow their parent.
 
 - **The source must be unpacked**: Blender's importer reads no meshopt. Take it from a revision before it was packed
-  (`git show <rev>:assets/characters/<id>.glb > old.glb`), or keep the unpacked build of every model you make.
+  (`git show <rev>:assets/characters/<id>.glb > old.glb`), or from `art-source/characters/<id>/build/<id>.glb`, where
+  the unpacked build of every model made this way is committed (§6).
 - A remade champion takes its own old clips. A new champion takes idle, walk, run and hit from a roster champion
   with a similar build and gait, then gets its own `gait` (§7).
 - Keep only what the game plays: what the old build had for abilities is dropped in the next step (`drop`).
@@ -159,8 +160,9 @@ How to key an ability's clip:
    <keyed.glb> <out dir> [clip ...]`. It draws every other frame from the game's camera, the side and the front, and
    prints the soles' height (a planted foot reads about 0), the hips' height, the hands' speed (its peak is the blow)
    and the pose jump at a one-shot's ends (large values pop when the animator cross-fades).
-2. **Install and pack**: copy the build to `assets/characters/<id>.glb` and run `pnpm models:pack <id>`. Keep the
-   unpacked file outside the repository: it is the source of every later rebuild and retarget.
+2. **Install and pack**: copy the build to `assets/characters/<id>.glb` and run `pnpm models:pack <id>`. Commit the
+   unpacked file as `art-source/characters/<id>/build/<id>.glb` (`art-source/.gitignore` lets it through, with a
+   Tripo body's `tripo/rig.glb`): it is the source of every later rebuild and retarget.
 3. **In the game**: `pnpm dev`, the training range, each button pressed. In Playwright, step the page's clock to see a
    wind-up frame by frame: `page.clock.install()`, then `page.clock.pauseAt(now + 4000)` with `now` the page's own
    `Date.now()`, then `page.clock.runFor(step)` between screenshots. Keep the aim point on screen or the press does
@@ -194,7 +196,9 @@ Then update the champion's art paragraph in `docs/GAME_DESIGN.md` (what each cli
 
 ## 8. Rebuilding
 
-The commands from the source in order, with the unpacked builds kept in a scratch folder (`$S`):
+The commands from the source in order, with the intermediate builds in a scratch folder (`$S`). The rig and the
+finished unpacked build are committed (`art-source/characters/<id>/tripo/rig.glb`, `.../build/<id>.glb`); the raw
+Tripo mesh is not (tens of megabytes), so the first command needs it from wherever it is backed up.
 
 ```bash
 blender -b --factory-startup --python tools/blender/tripo_rig.py -- <id> art-source/characters/<id>/tripo/<id>_tripo.glb art-source/characters/<id>/tripo/rig.glb
@@ -211,7 +215,8 @@ blender -b --factory-startup --python tools/blender/key_clips.py -- <id> $S/<id>
 ```
 
 ```bash
-cp $S/<id>_keyed.glb assets/characters/<id>.glb && pnpm models:pack <id>
+cp $S/<id>_keyed.glb art-source/characters/<id>/build/<id>.glb && cp $S/<id>_keyed.glb assets/characters/<id>.glb && pnpm models:pack <id>
 ```
 
-A change to a pose only needs the last two.
+A change to a pose only needs the last two, and can start from the committed build: `key_clips.py` replaces the
+clips of the same name, so `art-source/characters/<id>/build/<id>.glb` is its input as well as its output.
