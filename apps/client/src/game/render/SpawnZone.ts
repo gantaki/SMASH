@@ -32,8 +32,12 @@ const COLUMN = 0.25;
 /** How fast a countdown second's breath fades (per second). */
 const BREATH = 5;
 /** Motes drifting up off the barrier: how many a second for each meter of it, and how many burst off it on "Fight!". */
-const MOTES_PER_METER = 0.9;
-const FIGHT_MOTES_PER_METER = 1.5;
+const MOTES_PER_METER = 2;
+const FIGHT_MOTES_PER_METER = 3;
+/** A mote's size: most are small, a few as big as this (meters). */
+const MOTE_SIZE = 0.26;
+/** How far toward white a mote's colour is lifted at its birth, so it reads over the barrier's own light. */
+const MOTE_LIFT = 0.45;
 
 const VERT = /* glsl */ `
 attribute vec2 aUv;
@@ -82,8 +86,9 @@ void main(){
 interface Pen {
   barrier: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   wash: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
-  /** The motes' colour, and the barrier's foot: points along it, a column apart (empty where there is no pen). */
+  /** The motes' colour (lifted toward white at birth, the team's own as they fade), and the barrier's foot: points along it, a column apart (empty where there is no pen). */
   col: RGB;
+  hot: RGB;
   foot: number[];
   /** Motes owed, carried from frame to frame; whether the burst on "Fight!" is still to come. */
   owed: number;
@@ -125,7 +130,7 @@ export class SpawnZoneView {
       wash.renderOrder = -1;
       barrier.frustumCulled = false;
       this.group.add(wash, barrier);
-      return { barrier, wash, col: rgb(color), foot: [], owed: 0, armed: false };
+      return { barrier, wash, col: rgb(color), hot: rgb(color).map((c) => c + (1 - c) * MOTE_LIFT) as RGB, foot: [], owed: 0, armed: false };
     });
     this.group.visible = false;
   }
@@ -142,7 +147,9 @@ export class SpawnZoneView {
       if (length <= 0) continue;
       if (on) {
         p.armed = true;
-        p.owed += length * MOTES_PER_METER * dt * this.level;
+        // Capped at a quarter second's worth: a long frame (a tab coming back) does not dump a cloud of them at once.
+        const rate = length * MOTES_PER_METER;
+        p.owed = Math.min(p.owed + rate * dt * this.level, rate * 0.25);
         for (; p.owed >= 1; p.owed--) this.mote(p, false);
       } else if (p.armed) {
         p.armed = false;
@@ -169,10 +176,12 @@ export class SpawnZoneView {
       spd: falling ? 0.6 : 0.25,
       jit: 0.15,
       life: falling ? 0.9 : 1.8,
-      size: 0.22,
+      // Squared: most are small, a few are big.
+      size: MOTE_SIZE * (0.25 + 0.75 * Math.random() ** 2),
       size1: 0.02,
       drag: 0.6,
-      col: p.col,
+      col: p.hot,
+      col2: p.col,
     });
   }
 
