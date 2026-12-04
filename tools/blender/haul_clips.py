@@ -202,6 +202,21 @@ def cyc(keys, p):
 S = math.sin
 TAU = 2 * math.pi
 
+# The shoulder (the Shoulder bone, his collarbone) goes a little way with an IK arm, so the vest's shoulder goes with
+# the sleeve and a raised arm does not fold the cloth at the armhole: raised by up to `lift` degrees as the hand goes
+# from the stance's height to straight up, and drawn forward or back by up to `reach` as the hand goes ahead of the
+# stance's or behind. None in the stance.
+SHRUG = {"lift": 16, "reach": 10}
+
+
+def shrug(side, sgn, off):
+    """Turn `side`'s Shoulder for an IK arm whose hand is at `off` from the shoulder (his frame, as `ik`)."""
+    d, d0 = off.normalized(), STANCE[side][0].normalized()
+    el = math.degrees(math.asin(max(-1.0, min(1.0, d.z)))) - math.degrees(math.asin(d0.z))
+    turn(side + "Shoulder", F, sgn * SHRUG["lift"] * smooth(el / 120))
+    turn(side + "Shoulder", U, -sgn * SHRUG["reach"] * max(-1.0, min(1.0, -d.y + d0.y)))
+
+
 # ---------- one pose: the body by angles, then the stance's arms ----------
 
 
@@ -234,6 +249,7 @@ def pose(p):
     # the hand's offset from the shoulder and the elbow's pole).
     for side, sgn in (("Left", 1), ("Right", -1)):
         if "ik_" + side[0].lower() in p:
+            shrug(side, sgn, p["ik_" + side[0].lower()][0])
             ik(side, *p["ik_" + side[0].lower()])
             continue
         raise_, fwd, elbow = p.get("arm_" + side[0].lower(), (0, 0, 0))

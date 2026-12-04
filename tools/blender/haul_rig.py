@@ -19,10 +19,11 @@
 #     blended to the neck;
 #   - a limb bone keeps a vertex within a capsule round its chain (inner and outer radius), the arms' own shells
 #     wholly; along the chain the weight is shared by tents centred on each bone's segment, so a joint bends smoothly;
-#   - the vest's short sleeves (part of the vest's shell, wider than the capsule) ride the upper arm and forearm past
-#     the armhole (`SLEEVE`), the studs on them too;
+#   - the vest's short sleeves (part of the vest's shell, wider than the capsule) ride the upper arm and forearm, found
+#     over the cloth from their cuffs and fading out over the shoulder cap (`SLEEVE`), the studs on them too;
 #   - what no limb keeps goes to the spine chain by height (the same tents), the hips taking all below them.
 
+import heapq
 import math
 import sys
 
@@ -64,12 +65,15 @@ LEG = [  # the side flipper: from inside the blubber out to the flipper's nails
 ]
 # Capsule radii round each chain, (inner, outer), input units.
 RADII = {"arm": (0.055, 0.085), "leg": (0.05, 0.1)}
-# The vest's short sleeves are part of the vest's shell and hang wider than the arm's capsule: what lies past the
-# armhole (the plane through the Arm joint, square to the upper arm, `start` along it) and within `radii` (inner, outer)
-# of the upper arm's line rides the arm, blended in over `blend` past the armhole so the seam bends. The studs on the
-# sleeve go with it. It rides the upper arm and the forearm only, never the Shoulder bone: no clip turns that, and a
-# sleeve shared with it stayed behind on the body when the arm swung.
-SLEEVE = {"start": 0.0, "blend": 0.045, "radii": (0.12, 0.15), "past": 0.05}
+# The vest's short sleeves are part of the vest's shell, and the arm hangs close by his side: a sleeve is told from the
+# vest's side panel under the arm not by its distance from the arm's line (the panel lies as near) but over the vest's
+# surface, from its cuff (`cuff`: the band round the upper arm, between those shares of its length, within `r` of its
+# line). The arm's capsule takes nothing of the vest. What lies within `hold` of the cuff along the cloth rides the
+# arm wholly; beyond, the arm's share fades out by `fade` over the shoulder cap onto the vest's shoulder. Not down the
+# panel: what lies further than `under` below the upper arm's line loses it over `under_fade` (a panel taken along let
+# his side show through it, and a raised arm lifted it like a cape). The studs on the sleeve are shells of their own
+# and ride the arm.
+SLEEVE = {"cuff": (0.38, 0.56), "r": 0.085, "hold": 0.065, "fade": 0.1, "under": 0.06, "under_fade": 0.04}
 # The head: an ellipsoid (centre, radii) inside which everything rides the Head, fading to the neck over `blend`.
 HEAD = {"centre": (0, -0.12, 0.845), "radii": (0.13, 0.16, 0.1), "blend": 0.04}
 
@@ -315,16 +319,56 @@ def head_factor(p):
     return 1.0 - smooth((e - 1) * (hr.x + hr.y + hr.z) / 3 / HEAD["blend"])
 
 
-def sleeve(p, pts):
-    """How much a point is the sleeve round the upper arm of an arm chain `pts` (0..1)."""
+def sleeve_shares(side):
+    """The arm's share of each vertex of the vest round the upper arm of `side` (0..1): by the distance over the cloth
+    from the sleeve's cuff (Dijkstra along the edges of the vest's shell)."""
+    pts = CHAINS[(side, "arm")]
     a, e = pts[1][1], pts[2][1]  # the Arm joint and the elbow
-    ax = (e - a).normalized()
-    t = (p - a).dot(ax)
-    if t < SLEEVE["start"] or t > (e - a).length + SLEEVE["past"]:
-        return 0.0
-    d = (p - a - ax * t).length
-    r_in, r_out = SLEEVE["radii"]
-    return smooth((t - SLEEVE["start"]) / SLEEVE["blend"]) * (1.0 - smooth((d - r_in) / (r_out - r_in)))
+    L = (e - a).length
+    ax = (e - a) / L
+    c0, c1 = SLEEVE["cuff"]
+    seeds = []
+    for v in me.vertices:
+        if shell_of[v.index] in rigid:
+            continue
+        t = (v.co - a).dot(ax)
+        if c0 * L <= t <= c1 * L and (v.co - a - ax * t).length < SLEEVE["r"]:
+            seeds.append(v.index)
+    vest = max({shell_of[i] for i in seeds}, key=lambda r: sum(1 for i in seeds if shell_of[i] == r))
+    seeds = [i for i in seeds if shell_of[i] == vest]
+    vests.add(vest)
+    far = SLEEVE["hold"] + SLEEVE["fade"]
+    dist = {i: 0.0 for i in seeds}
+    heap = [(0.0, i) for i in seeds]
+    while heap:
+        g, i = heapq.heappop(heap)
+        if g > dist.get(i, 1e9) or g > far:
+            continue
+        for j in nbrs[i]:
+            h = g + (me.vertices[i].co - me.vertices[j].co).length
+            if h < dist.get(j, 1e9) and h <= far:
+                dist[j] = h
+                heapq.heappush(heap, (h, j))
+    print(f"[haul] {side} sleeve: {len(seeds)} cuff vertices, {len(dist)} within {far} of it")
+    up = Vector((0, 0, 1))
+    up = (up - ax * up.dot(ax)).normalized()  # square to the upper arm, up
+
+    def share(i, g):
+        if g <= SLEEVE["hold"]:
+            return 1.0
+        below = -(me.vertices[i].co - a).dot(up)
+        return (1.0 - smooth((g - SLEEVE["hold"]) / SLEEVE["fade"])) * (1.0 - smooth((below - SLEEVE["under"]) / SLEEVE["under_fade"]))
+
+    return {i: share(i, g) for i, g in dist.items()}
+
+
+nbrs = {v.index: [] for v in me.vertices}
+for ed in me.edges:
+    i, j = ed.vertices
+    nbrs[i].append(j)
+    nbrs[j].append(i)
+vests = set()  # the vest's shell: the arms take it by its sleeves alone, not by their capsules
+sleeves = {side: sleeve_shares(side) for side in ("Left", "Right")}
 
 
 groups = {}
@@ -349,10 +393,15 @@ for v in me.vertices:
         d, s = chain_param(p, pts)
         r_in, r_out = RADII[kind]
         own = r == f"arm:{side}" and kind == "arm"
-        keep = 1.0 if own else 1.0 - smooth((d - r_in) / (r_out - r_in))
+        if own:
+            keep = 1.0
+        elif kind == "arm" and shell_of[i] in vests:
+            keep = 0.0
+        else:
+            keep = 1.0 - smooth((d - r_in) / (r_out - r_in))
         mids = chain_mids(pts)
         if kind == "arm":
-            ks = sleeve(p, pts)
+            ks = sleeves[side].get(i, 0.0)
             if ks > keep:
                 keep, mids = ks, mids[1:]
         keep = min(keep, free)
