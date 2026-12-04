@@ -1386,6 +1386,11 @@ export type ObstacleDef =
    * `explosive`: a powder barrel. When its health runs out it burns for rules.barrel.fuse seconds (still movable), then blows up.
    */
   | { kind: "crate"; x: number; z: number; radius: number; hp: number; explosive?: boolean }
+  /**
+   * Clipped hedge in a stone planter (oriented box, as tall as a wall): blocks movement, projectiles and **sight** like
+   * concrete, but it gives: a body shoved into it is bumped, not slammed (Body `soft`). It does not break.
+   */
+  | { kind: "hedge"; x: number; z: number; halfWidth: number; halfDepth: number; rotDeg: number }
   /** Bumper (round): touching it kicks you away; a body shoved into it bounces off further instead of slamming (rules.bumper). */
   | { kind: "bumper"; x: number; z: number; radius: number }
   /** Low spiked wall (an iron-bound beam, oriented box): low like a barrier, but it does not break, and a slam into it hurts more (rules.spikes). Does not block sight. */
@@ -1548,7 +1553,6 @@ export interface ArenaConfig {
   spawns: readonly [Vec2Data, Vec2Data];
   /** Distance between team-mates at the spawn, side by side (2v2). */
   spawnSpread: number;
-  obstacles: readonly ObstacleDef[];
   orb: {
     spawnAt: number;
     hp: number;

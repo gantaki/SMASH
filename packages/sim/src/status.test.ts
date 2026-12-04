@@ -45,7 +45,7 @@ interface Scene {
 }
 
 function scene(champs: string[] = ["pyra", "grakk"]): Scene {
-  const state = createMatch({ seed: 3, mode: "duel", players: champs.map((champion) => ({ champion, controller: "human" as const })) });
+  const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: champs.map((champion) => ({ champion, controller: "human" as const })) });
   const inputs = champs.map(() => emptyInput());
   const s: Scene = {
     state,
@@ -721,6 +721,7 @@ describe("abilities and statuses", () => {
 
     it("cleanses control and debuffs, then puts its statuses on the caster and allies in range only", () => {
       const state = createMatch({
+        testGround: true,
         seed: 4,
         mode: "duel",
         players: ["gochu", "grakk", "pyra", "grakk"].map((champion) => ({ champion, controller: "human" as const })),
@@ -751,7 +752,7 @@ describe("abilities and statuses", () => {
     });
 
     it("a bot uses a cleanse to break a root", () => {
-      const state = createMatch({ seed: 4, mode: "duel", players: [{ champion: "gochu", controller: "bot" }, { champion: "grakk", controller: "human" }] });
+      const state = createMatch({ testGround: true, seed: 4, mode: "duel", players: [{ champion: "gochu", controller: "bot" }, { champion: "grakk", controller: "human" }] });
       for (let i = 0; i < Math.round((rules.countdown + TICK_DT) / TICK_DT); i++) step(state, [null, emptyInput()]);
       const bot = championOfSlot(state, 0);
       // With its enemy in sight (the spawns are further apart than an eye reaches).

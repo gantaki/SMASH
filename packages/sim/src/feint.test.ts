@@ -73,7 +73,7 @@ function scene(foe = "grakk", bare = true): Scene {
     { champion: "feint", controller: "human" as const },
     { champion: foe, controller: "human" as const },
   ];
-  const state = createMatch({ seed: 5, mode: "duel", players });
+  const state = createMatch({ testGround: true, seed: 5, mode: "duel", players });
   const inputs = players.map(() => emptyInput());
   const a = championOfTeam(state, 0);
   const s: Scene = {
@@ -629,7 +629,7 @@ describe("bots", () => {
   it("cannot tell which is real: one of those it sees is taken for her by lot, and drawn again when a double is gone", () => {
     const picks = new Set<string>();
     for (let seed = 1; seed <= 24; seed++) {
-      const state = createMatch({ seed, mode: "duel", players: [{ champion: "feint", controller: "human" }, { champion: "pyra", controller: "bot", difficulty: "hard" }] });
+      const state = createMatch({ testGround: true, seed, mode: "duel", players: [{ champion: "feint", controller: "human" }, { champion: "pyra", controller: "bot", difficulty: "hard" }] });
       const inputs = [emptyInput(), emptyInput()];
       for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, inputs);
       state.obstacles = [];
@@ -683,7 +683,7 @@ describe("bots", () => {
   }, 30_000);
 
   it("with her bar full and an enemy in its reach, a bot raises the Hall of Mirrors round them and takes a place on the ring", () => {
-    const state = createMatch({ seed: 5, mode: "duel", players: [{ champion: "feint", controller: "bot", difficulty: "hard" }, { champion: "grakk", controller: "human" }] });
+    const state = createMatch({ testGround: true, seed: 5, mode: "duel", players: [{ champion: "feint", controller: "bot", difficulty: "hard" }, { champion: "grakk", controller: "human" }] });
     const inputs = [emptyInput(), emptyInput()];
     for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, inputs);
     state.obstacles = [];

@@ -31,7 +31,7 @@ function scene(foe = "grakk"): Scene {
     { champion: "latch", controller: "human" as const },
     { champion: foe, controller: "human" as const },
   ];
-  const state = createMatch({ seed: 5, mode: "duel", players });
+  const state = createMatch({ testGround: true, seed: 5, mode: "duel", players });
   const inputs = players.map(() => emptyInput());
   const a = championOfTeam(state, 0);
   const tick = (out: SimEvent[]) => {
@@ -711,7 +711,7 @@ describe("snapshots", () => {
 
 describe("Latch's bot", () => {
   it("up on a perch with the enemy within the leap off it, it pounces at them", () => {
-    const state = createMatch({ seed: 2, mode: "duel", players: [{ champion: "latch", controller: "bot" }, { champion: "pyra", controller: "human" }] });
+    const state = createMatch({ testGround: true, seed: 2, mode: "duel", players: [{ champion: "latch", controller: "bot" }, { champion: "pyra", controller: "human" }] });
     for (let t = 0; t < (rules.countdown + 0.1) / TICK_DT; t++) step(state, [null, emptyInput()]);
     const bot = championOfTeam(state, 0);
     const foe = championOfTeam(state, 1);
@@ -727,7 +727,7 @@ describe("Latch's bot", () => {
   it("plays the kit in a match: the line, the leap, the bite, the snag and the Kite all get used", () => {
     const seen = new Set<string>();
     for (const foe of ["pyra", "grakk"]) {
-      const state = createMatch({ seed: 4, mode: "duel", players: [{ champion: "latch", controller: "bot" }, { champion: foe, controller: "bot" }] });
+      const state = createMatch({ testGround: true, seed: 4, mode: "duel", players: [{ champion: "latch", controller: "bot" }, { champion: foe, controller: "bot" }] });
       const me = championOfTeam(state, 0);
       for (let t = 0; t < 120 / TICK_DT && state.phase !== "matchEnd"; t++) {
         for (const e of step(state, [null, null])) if (e.t === "abilityFire" && e.unit === me.id) seen.add(e.abilityId);

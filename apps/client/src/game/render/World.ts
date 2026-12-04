@@ -11,7 +11,9 @@ import { roofSlopes } from "./kit/lowpoly.ts";
 import { weld } from "./kit/StaticSet.ts";
 import { QuayScene, awningStripes } from "./sets/Quay.ts";
 import { buildAnvilWall, buildIceWall } from "./ArenaWalls.ts";
+import { buildGardenColumn } from "./GardenColumn.ts";
 import { buildIvyWall } from "./IvyWall.ts";
+import { buildHedge } from "./Hedge.ts";
 import { LabView } from "./Lab.ts";
 import { OrbClock } from "./OrbClock.ts";
 import { waterLevel } from "./Water.ts";
@@ -403,6 +405,9 @@ export class World {
     const view: ObstacleView = { group: g, rise: 0, hit: 0, age: 0, regrow: 0, dusted: true };
     if ((o.kind === "concrete" || o.kind === "stone") && this.look.walls === "scene") {
       // The scene drew it (a gate's wall, a building, a statue): nothing to build here.
+    } else if (o.kind === "stone" && this.look.walls === "ivy") {
+      // The garden's column: the walls' own masonry, an urn of ivy on top instead of a brazier.
+      view.mat = buildGardenColumn(g, o.radius, hash(o.x * 1.7 + o.z * 3.1) * 100);
     } else if (o.kind === "stone") {
       const k = o.radius / 1.3;
       const stone = toon(this.look.pillar?.stone ?? STONE_FRESH);
@@ -539,6 +544,9 @@ export class World {
       }
       g.rotation.y = -o.rot;
       view.mat = mat;
+    } else if (o.kind === "hedge") {
+      view.mat = buildHedge(g, o.halfWidth * 2, o.halfDepth * 2);
+      g.rotation.y = -o.rot;
     } else if (o.explosive) {
       // Powder barrel: red, banded, with a fuse on top that lights when it is broken.
       const mat = glowing(0xc0392b, 0xff5a1f, 0);
@@ -554,7 +562,7 @@ export class World {
     }
     // What never breaks or changes is welded into a few meshes: a wall of thirteen parts and forty cards of ivy
     // would otherwise be drawn part by part, three times over (colour, outline, shadow).
-    if (o.kind === "stone" || o.kind === "concrete" || o.kind === "spikes") {
+    if (o.kind === "stone" || o.kind === "concrete" || o.kind === "spikes" || o.kind === "hedge") {
       weld(g);
       view.mat = undefined;
     }

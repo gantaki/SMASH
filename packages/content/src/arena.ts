@@ -10,23 +10,6 @@ export const arena: ArenaConfig = {
     { x: 0, z: -12 },
   ],
   spawnSpread: 5,
-  // Point-symmetric for fairness. Six concrete walls shape the arena and cut sight (fog of war): two beside the
-  // middle, four slanted across the diagonals; 0.7 m thick, as thin as a wall that still reads as one from above
-  // (1.2 m looked like a block). Wood is only a low barrier in front of each spawn, and it breaks.
-  obstacles: [
-    { kind: "concrete", x: 8, z: 0, halfWidth: 3, halfDepth: 0.35, rotDeg: 90 },
-    { kind: "concrete", x: -8, z: 0, halfWidth: 3, halfDepth: 0.35, rotDeg: 90 },
-    { kind: "concrete", x: 9.5, z: 9.5, halfWidth: 3, halfDepth: 0.35, rotDeg: -45 },
-    { kind: "concrete", x: -9.5, z: -9.5, halfWidth: 3, halfDepth: 0.35, rotDeg: -45 },
-    { kind: "concrete", x: -9.5, z: 9.5, halfWidth: 3, halfDepth: 0.35, rotDeg: 45 },
-    { kind: "concrete", x: 9.5, z: -9.5, halfWidth: 3, halfDepth: 0.35, rotDeg: 45 },
-    { kind: "wood", x: 0, z: 6.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
-    { kind: "wood", x: 0, z: -6.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
-    { kind: "crate", x: -4, z: 0, radius: 0.75, hp: 40 },
-    { kind: "crate", x: 4, z: 0, radius: 0.75, hp: 40 },
-    { kind: "crate", x: -12.5, z: 4, radius: 0.75, hp: 40 },
-    { kind: "crate", x: 12.5, z: -4, radius: 0.75, hp: 40 },
-  ],
   orb: {
     spawnAt: 15,
     hp: 40,
@@ -164,7 +147,7 @@ export const BODY_IMPACT: Readonly<Record<Body, Impact>> = { hard: "slam", soft:
 
 /**
  * What every kind of obstacle is, one row each (ObstacleTraits): what a body thrown into it meets (its Body: stone and
- * concrete are hard, wood is soft, a bumper is springy), whether it breaks, whether it is too tall to see or fly over,
+ * concrete are hard, wood and a hedge are soft, a bumper is springy), whether it breaks, whether it is too tall to see or fly over,
  * whether a body sends it off, whether its slam is a spiked one. A new obstacle is one more row: a bench would be soft,
  * low and break; a statue hard and tall. Nothing in the sim names a kind to answer any of these.
  */
@@ -177,6 +160,8 @@ export const OBSTACLES: Readonly<Record<ObstacleKind, ObstacleTraits>> = {
   // A crack in the floor (FaultLineAbility): solid to bodies on the ground, passed over by everything else.
   furrow: { body: "hard", breaks: false, tall: false, movable: false, groundOnly: true },
   wood: { body: "soft", breaks: true, tall: false, movable: false },
+  // A clipped hedge: cover that hides like a wall, but gives like wood. It is cut back, never down: it stands.
+  hedge: { body: "soft", breaks: false, tall: true, movable: false },
   crate: { body: "soft", breaks: true, tall: false, movable: true },
   bumper: { body: "springy", breaks: false, tall: false, movable: false },
 };
