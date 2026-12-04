@@ -7,7 +7,7 @@ const LILAC = "#d9c4ff";
 const ROSIN = "#f3e2a8";
 
 /**
- * A cricket with a fiddle, a tempo support. His ally's best moment happens twice, and their worst three seconds never
+ * A cricket with a fiddle, a tempo support. His ally's best moment happens twice, and their worst two seconds never
  * happened. The kit is played on cooldowns: he speeds his side's (`tempo`: his Fork's hum, Presto), slows the
  * enemy's (`lento`, inside his Fermata), hurries an ally's along with every Note that passes through them, and gives
  * one button back with an Encore. His damage is low, his one shove is the Fork's pulse (small, and only when a Note
@@ -18,7 +18,7 @@ export const trill: Champion = {
   id: "trill",
   name: "Trill",
   role: "Cricket fiddler · tempo support",
-  blurb: "Speeds his side's cooldowns and slows the enemy's. Encore gives an ally's last button back; Da Capo undoes their last three seconds. 175 health.",
+  blurb: "Speeds his side's cooldowns and slows the enemy's. Encore gives an ally's last button back; Da Capo undoes their last two seconds. 175 health.",
   playable: true,
   stats: { hp: 175, radius: 0.7 },
   color: VIOLET,
@@ -144,7 +144,7 @@ export const trill: Champion = {
       kind: "rewind",
       id: "trill.daCapo",
       name: "Da Capo",
-      description: "Ultimate. After {0.4 s}, he and allies in {a wide circle} go back to where they stood and the health they had {3 s} ago; control and debuffs fall off.",
+      description: "Ultimate. After {0.4 s}, he and allies in {a wide circle} go back to where they stood and the health they had {2 s} ago; control and debuffs fall off.",
       icon: "daCapo",
       cooldown: 0,
       energyCost: 100,
@@ -152,7 +152,7 @@ export const trill: Champion = {
       castTime: 0.4,
       castMoveMultiplier: 0.4,
       radius: 7,
-      seconds: 3,
+      seconds: 2,
       sampleInterval: 0.1,
       color: ROSIN,
       sfx: { cast: "ult_cast", fire: "counter_stance" },

@@ -2,10 +2,11 @@
 // (OnHit.healsCaster), shields on the defence of kits whose defence is no full block, a regen on Haul's Blubber and a
 // slow after his Harpoon's drag. Numbers come from the content; these hold what the sim does with them.
 import { describe, expect, it } from "vitest";
-import { gulp, haul, hush, lune, playableChampions, rules, trill, type AbilitySlot, type ChampionId } from "@smash/content";
+import { cairn, gochu, gulp, haul, hush, latch, lune, playableChampions, rules, trill, type AbilitySlot, type ChampionId } from "@smash/content";
 import { TICK_DT, createMatch, emptyInput, hasStatus, statusOf, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { heal, hurt } from "./combat.ts";
 import { createRng } from "./rng.ts";
+import { setStatus } from "./status.ts";
 import type { Ctx } from "./context.ts";
 
 interface Scene {
@@ -212,4 +213,49 @@ describe("shots at Battlerite's pace (docs/BATTLERITE_FEEL.md §4)", () => {
       expect(slow).toEqual([]);
     });
   }
+});
+
+// The second pass (4 December 2026): the melee kits the shields left behind get their own answer to them.
+describe("the divers' answer to a shield", () => {
+  it("Latch's Fang after a landing heals him", () => {
+    const fang = latch.abilities.primary!;
+    if (fang.kind !== "cone" || !fang.empoweredOnHit?.healsCaster) throw new Error("Fang is an empowered cone that heals");
+    const s = scene(["latch", "pyra"]);
+    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+    place(a, 0, 0);
+    place(b, 0, 1.8);
+    a.hp -= 40;
+    setStatus(a, "empowered", { time: 3 });
+    const ev = s.run(0);
+    s.press(0, "primary", 0, 5);
+    ev.push(...s.run(0.4));
+    expect(of(ev, "damage").some((e) => e.target === b.id && e.amount === fang.empoweredOnHit!.damage)).toBe(true);
+    expect(healOf(ev, a)).toBe(fang.empoweredOnHit.healsCaster);
+  });
+
+  it("Gochu's Side Scuttle pulls him into his shell: a shield as he goes", () => {
+    const s = scene(["gochu", "pyra"]);
+    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+    place(a, -6, 4.5);
+    place(b, 8, -8);
+    s.press(0, "mobility", -1, 4.5);
+    s.run(0.1);
+    expect(statusOf(a, "shield")?.amount).toBe(shieldOf(gochu.abilities.mobility!.self));
+  });
+
+  it("Cairn's Stoneskin leaves him a shield after the stance", () => {
+    const skin = cairn.abilities.q!;
+    if (skin.kind !== "brace") throw new Error("Stoneskin is a brace");
+    const s = scene(["cairn", "pyra"]);
+    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+    place(a, -6, 4.5);
+    place(b, 8, -8);
+    s.press(0, "q", 0, 4.5);
+    s.run(skin.duration + 0.3);
+    const amount = shieldOf(skin.self);
+    expect(statusOf(a, "shield")?.amount).toBe(amount);
+    const hp = a.hp;
+    hurt(ctxOf(s.state), a, amount - 5, b);
+    expect(a.hp).toBe(hp);
+  });
 });

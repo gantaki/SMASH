@@ -26,7 +26,7 @@ export const lune: Champion = {
       kind: "projectile",
       id: "lune.moonshard",
       name: "Moonshard",
-      description: "A volley of {4} shards, {3 damage} each; every hit leaves a stack of [light] (up to {5}, for {2 s}): each carries anybody's shove {10%} further.",
+      description: "A volley of {4} shards, {4 damage} each; every hit leaves a stack of [light] (up to {5}, for {2 s}): each carries anybody's shove {10%} further.",
       icon: "shard",
       // Cooldown runs from the first shot: wind-up 0.3 + cooldown 0.7 = one volley a second.
       cooldown: 0.7,
@@ -36,8 +36,8 @@ export const lune: Champion = {
       speed: 34,
       range: 9,
       radius: 0.28,
-      // Little damage on its own (12 a volley): what it is for is the light, which carries every shove further.
-      onHit: { damage: 3, status: [{ id: "slow", duration: 0.5, amount: 0.25, fading: true }], light: { maxStacks: 5, duration: 2 } },
+      // Little damage on its own (16 a volley): what it is for is the light, which carries every shove further.
+      onHit: { damage: 4, status: [{ id: "slow", duration: 0.5, amount: 0.25, fading: true }], light: { maxStacks: 5, duration: 2 } },
       visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.12 },
       cratePush: 1,
       color: LILAC,

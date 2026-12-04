@@ -1,6 +1,6 @@
 // Trill, the cricket fiddler (GAME_DESIGN §3): a kit played on cooldowns. Notes that hurry an ally's buttons along and
 // ring his Fork, an Encore that gives a button back, a leap that speeds two, a purge, a dome that slows shots and
-// cooldowns, a Fork that hums and pulses, and an undo of the last three seconds.
+// cooldowns, a Fork that hums and pulses, and an undo of the last two seconds.
 import { describe, expect, it } from "vitest";
 import { pyra, rules, trill, tuningFork, type AbilitySlot } from "@smash/content";
 import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, statusOf, step, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
@@ -520,7 +520,7 @@ describe("Fermata: a dome that slows shots and cooldowns", () => {
   });
 });
 
-describe("Da Capo: the last three seconds never happened", () => {
+describe("Da Capo: the last two seconds never happened", () => {
   /** Trill stands at (-6, 4.5) for a little more than the undo's reach back, unhurt. */
   const settled = (foe = "grakk", ally?: string): Scene => {
     const s = scene(foe, ally);

@@ -10,7 +10,7 @@ export const grakk: Champion = {
   role: "Warrior · melee",
   blurb: "Closes the gap with a leap, cuts you down with a thrown axe and doesn't let go: counters a hit, sends his hound after a runner. High health.",
   playable: true,
-  stats: { hp: 212, radius: 0.7 },
+  stats: { hp: 205, radius: 0.7 },
   color: GOLD,
   particles: ["#ffe073", "#d9730d"],
   companion: hound,
@@ -20,7 +20,7 @@ export const grakk: Champion = {
       kind: "cone",
       id: "grakk.cleave",
       name: "Cleave",
-      description: "After a {0.3 s} wind-up, an axe chop straight ahead: {14 damage} and a fading {25%} [slow]. Empowered after *Counter*: {24 damage} and a {50%} [slow] for {1.5 s}.",
+      description: "After a {0.3 s} wind-up, an axe chop straight ahead: {13 damage} and a fading {25%} [slow]. Empowered after *Counter*: {22 damage} and a {50%} [slow] for {1.5 s}.",
       icon: "cleave",
       // A chop every 0.65 s: wind-up 0.3 + cooldown 0.35.
       cooldown: 0.35,
@@ -29,8 +29,8 @@ export const grakk: Champion = {
       // A chop, not a sweep: a narrow wedge (was ±60°, 2.9 m).
       range: 3,
       halfAngleDeg: 25,
-      onHit: { damage: 14, status: [{ id: "slow", duration: 0.6, amount: 0.25, fading: true }] },
-      empoweredOnHit: { damage: 24, status: [{ id: "slow", duration: 1.5, amount: 0.5 }] },
+      onHit: { damage: 13, status: [{ id: "slow", duration: 0.6, amount: 0.25, fading: true }] },
+      empoweredOnHit: { damage: 22, status: [{ id: "slow", duration: 1.5, amount: 0.5 }] },
       color: GOLD,
       // Spine slash and hit; in code a crescent on the floor and, while empowered, gold dripping from his hand.
       vfx: { fire: "grakk_cleave_slash", hit: "grakk_cleave_hit", code: "grakk_cleave" },
