@@ -1,5 +1,6 @@
-// Long Quill (RMB), and every slam his quills drive in. Through the wind-up the long quill is held back over the paw,
-// its tip lighting and dripping venom; the release flares. Its tracer and its glint are Flight.ts's.
+// Long Quill (RMB), and every slam his quills drive in. Through the wind-up the right paw pulls the long quill out of
+// the crown on his back and cocks it high behind his head, its tip lighting and dripping venom; the release flares in
+// the paw as it comes over. Its tracer and its glint are Flight.ts's.
 // A foe thrown into something solid by one of his blows (the `slam` event that drives his stuck quills in): the quill
 // is nailed through them into the wall, venom veins spread through the stone from the point, chips and dust fly, and
 // each quill that was stuck in them flares as it is driven in. The nail stays for as long as they are stunned and
@@ -12,8 +13,22 @@ import { chipMaterial, chips, dustRing } from "../earth.ts";
 import type { FxCtx } from "../kits.ts";
 import { flare, motes, paw, ringWave, splinters, veins, type Q } from "./parts.ts";
 
-/** The held quill: how high over the paw, how far it is drawn back over the wind-up (m); drip chance. */
-const HOLD = { up: 0.45, rise: 0.1, back: 0.1, draw: 0.35, drip: [0.3, 0.5] as const };
+/**
+ * The right paw through the wind-up of the longquill clip (key_clips.py), measured on the model as the game draws it:
+ * the wind-up's filled share, then metres ahead along the aim, out to the right, and up. The quill is in it from the
+ * first row (pulled out of the crown) and lets go at the last.
+ */
+const PAW_PATH: readonly (readonly [number, number, number, number])[] = [
+  [0.31, -0.24, 0.31, 1.89],
+  [0.52, -0.24, 0.26, 1.99],
+  [0.81, -0.29, 0.56, 2.24],
+  [0.89, 0.09, 0.92, 2.16],
+  [1, 1.26, 0.51, 1.59],
+];
+/** How high the paw lets the quill go (m); it flies at the view's height and its tracer comes down from here (Flight.ts). */
+export const LONG_RELEASE_Y = PAW_PATH[PAW_PATH.length - 1]![3];
+/** The held quill's drip chance, at the start of the wind-up and added by its end. */
+const DRIP = [0.3, 0.5] as const;
 /** Seconds: veins in the stone fade over; the nail sinks in once the stun is over; the longest it is held. */
 const VEINS = { dur: 1.1, peak: 1.5 };
 const NAIL = { sink: 0.15, longest: 4 };
@@ -37,6 +52,20 @@ interface Nail {
 
 const _c = new THREE.Vector3();
 const _d = new THREE.Vector3();
+const _at = { ahead: 0, side: 0 };
+
+/** Where the right paw is with the wind-up `k` filled (along PAW_PATH), or null before it holds the quill. */
+function pawOnPath(x: number, z: number, dx: number, dz: number, k: number): THREE.Vector3 | null {
+  if (k < PAW_PATH[0]![0]) return null;
+  let i = 0;
+  while (i < PAW_PATH.length - 2 && k > PAW_PATH[i + 1]![0]) i++;
+  const a = PAW_PATH[i]!;
+  const b = PAW_PATH[i + 1]!;
+  const t = Math.min(1, Math.max(0, (k - a[0]) / (b[0] - a[0])));
+  _at.ahead = a[1] + (b[1] - a[1]) * t;
+  _at.side = a[2] + (b[2] - a[2]) * t;
+  return paw(x, z, dx, dz, a[3] + (b[3] - a[3]) * t, 1, _at);
+}
 
 export class LongQuill {
   /** The way each unit was last struck by him: where a slam throws it. */
@@ -49,16 +78,19 @@ export class LongQuill {
   cast(a: ProjectileAbility, x: number, z: number, dx: number, dz: number, k: number, dt: number): void {
     const { kit, pal, qs } = this.q;
     const len = a.visual.length ?? 1.5;
-    const draw = 1 - (1 - k) ** 2;
-    const tip = paw(x, z, dx, dz, 1.15 + HOLD.up + HOLD.rise * k).addScaledVector(_d.set(dx, 0, dz), -(HOLD.back + HOLD.draw * draw));
-    qs.quill(_c.copy(tip).addScaledVector(_d, -len / 2), _d, len, a.visual.size);
-    if (dt > 0 && Math.random() < HOLD.drip[0] + HOLD.drip[1] * k) kit.particles.emit(tip.x, tip.y, tip.z, { spd: 0.2, vy: -0.6, col: pal.hot, col2: pal.main, life: 0.35, size: 0.18 + 0.12 * k, grav: 5 });
+    const hand = pawOnPath(x, z, dx, dz, k);
+    if (!hand) return;
+    // Held by its middle, the point along the aim.
+    _d.set(dx, 0, dz);
+    qs.quill(hand, _d, len, a.visual.size);
+    const tip = _c.copy(hand).addScaledVector(_d, len / 2);
+    if (dt > 0 && Math.random() < DRIP[0] + DRIP[1] * k) kit.particles.emit(tip.x, tip.y, tip.z, { spd: 0.2, vy: -0.6, col: pal.hot, col2: pal.main, life: 0.35, size: 0.18 + 0.12 * k, grav: 5 });
   }
 
   /** The release, from (x, z) toward (dx, dz). */
   fire(x: number, z: number, dx: number, dz: number): void {
     const { kit, pal } = this.q;
-    const hand = paw(x, z, dx, dz);
+    const hand = pawOnPath(x, z, dx, dz, 1)!;
     flare(kit, pal, hand.x, hand.y, hand.z, 1.4, 0.12);
   }
 

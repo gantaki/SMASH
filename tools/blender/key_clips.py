@@ -1,0 +1,491 @@
+# Keys clips by hand on a built, rigged champion and adds them to its file (replacing any of the same name); drops
+# the clips the game no longer plays on it (`drop`).
+#
+#   blender -b --factory-startup --python tools/blender/key_clips.py -- <champion> <in.glb> <out.glb>
+#
+# The input is an unpacked build (Blender's importer reads no meshopt, ADR 0039): for a body remade in Tripo, the
+# output of retarget_clips.py. Pack the result with `pnpm models:pack`.
+#
+# A clip is a few key poses at 24 fps (`keys`: frame and pose name, "base" for the base pose), each built on a base
+# pose (the first frame of a clip in the file, so the clip leaves and returns to the stance the game blends from) by
+# turning bones in the character's own frame: F ahead, U up, S the character's left, and O out to the side of a limb
+# (left for the left arm or leg, right for the right). Directions are mixes of these, e.g. {"F": 1, "O": 0.25}.
+# A pose may name, in the order they are done:
+#   square share of the turn that brings the chest (and the head) round to face ahead, from a stance that stands
+#          half-turned, so both arms leave from square shoulders;
+#   hips   [(axis, degrees)] turns of the pelvis (and all above it) about S (+ tips forward) or U (+ turns to the left);
+#   drop   metres the pelvis sinks (the feet stay planted: the legs bend to reach them, knees the way they bent);
+#   thigh, shin   directions the legs point along instead (a tuck, the feet off the floor);
+#   lean   [(axis, degrees)] turns of the spine (Spine02, Spine01, Spine sharing it) about S (+ bows forward) or U;
+#   head   [(axis, degrees)] turns of the neck and the head, sharing it, the same way;
+#   clav   degrees: the shoulder turned about U, + forward (the shoulders come round ahead when he pushes);
+#   arm, forearm   directions the upper arm and the forearm point along;
+#   hand   (fingers' direction, palm's direction): the palm is laid square to the fingers;
+#   spread degrees the fingers fan apart in the palm's plane, and curl degrees each finger joint bends into the palm.
+# The limb keys are done on both sides alike, mirrored; "L" and "R" hold one side's own (a throwing arm).
+# Bones a pose does not name keep the base pose.
+import math
+import re
+import sys
+
+import bpy
+from mathutils import Matrix, Vector
+
+CLIPS = {
+    "quill": {
+        # The retargeted clips no ability of his plays any more: the one-handed throw the spray was, the back jump,
+        # the trap's throw down; the guard pose and the crouched throw, which keyed clips replace (characters.ts).
+        "drop": ["shot", "hop", "trap", "brace", "charge"],
+        "clips": {
+            # Quill Spray, both paws (the fan leaves the middle of him): the paws drawn in to the chest, palms out,
+            # elbows back; then shoved out ahead together, arms straight and a little apart (the fan's two edges),
+            # palms open ahead and the fingers spread; held a moment and back to the stance. The shove lands on frame 8
+            # of 19: `strike` 0.42 in characters.ts, where the client fits it to the 0.3 s wind-up.
+            "spray": {"base": "idle", "keys": [(0, "base"), (5, "gather"), (8, "shove"), (11, "shove_hold"), (19, "base")]},
+            # Long Quill: the right paw pulls a quill out of the crown over its shoulder while the left comes forward;
+            # the body turns its right side away, the paw cocked high behind the head and the left paw pointing at the
+            # mark; then the throw, the body turning through and bowing, the arm over and down across him. It lets go
+            # at frame 13.5 of 30, the paw passing the shoulder: `strike` 0.45 over the 0.6 s wind-up.
+            "longquill": {"base": "idle", "keys": [(0, "base"), (5, "reach"), (11, "cock"), (14, "hurl"), (18, "follow"), (30, "base")]},
+            # Quill Rain: he rears up, back arched and paws flung out behind, and whips down into a deep bow that throws
+            # the sheaf off the crown on his back, up over his head toward the circle. The bow lands on frame 9 of 22:
+            # `strike` 0.41 over the 0.35 s wind-up.
+            "rain": {"base": "idle", "keys": [(0, "base"), (5, "rear"), (9, "bow"), (12, "bow_hold"), (22, "base")]},
+            # Bristle: hunched over the crown, knees bent, head down, forearms crossed before the chest; the view turns
+            # his back to the cursor. Reached over the 0.3 s wind-up and held through the stance (`hold`).
+            "bristle": {"base": "idle", "keys": [(0, "base"), (7, "hunch")]},
+            # Tumble: tucked into a ball (knees to the chest, paws round the shins, head down) for the view to roll;
+            # reached in the first fifth and held, the clip fitted to the roll (`hold`).
+            "tuck": {"base": "idle", "keys": [(0, "base"), (3, "tuck"), (15, "tuck")]},
+            # Quillburst: the wind-up crouches him deep into a ball, paws round the knees (`coil`, reached over the
+            # wind-up while the view tips and spins him), and the volley throws him open, paws and chest flung out,
+            # back arched, head up, before he settles back into the stance (`release`).
+            "coil": {"base": "idle", "keys": [(0, "base"), (12, "coil")]},
+            "release": {"base": "idle", "keys": [(0, "coil"), (3, "burst"), (8, "burst_hold"), (20, "base")]},
+        },
+        "poses": {
+            "gather": {
+                "square": 1,
+                "lean": [("S", -6)],
+                "clav": -10,
+                "arm": {"F": -0.35, "O": 0.55, "U": -0.75},
+                "forearm": {"F": 0.75, "U": 0.55, "O": -0.35},
+                "hand": ({"U": 1, "F": 0.15, "O": -0.1}, {"F": 1, "O": -0.2}),
+                "spread": 4,
+                "curl": 25,
+            },
+            "shove": {
+                "square": 1,
+                "lean": [("S", 10)],
+                "clav": 14,
+                "arm": {"F": 1, "O": 0.28, "U": 0.02},
+                "forearm": {"F": 1, "O": 0.3, "U": 0.08},
+                "hand": ({"U": 1, "F": 0.3, "O": 0.15}, {"F": 1, "O": 0.2}),
+                "spread": 12,
+                "curl": 0,
+            },
+            "shove_hold": {
+                "square": 1,
+                "lean": [("S", 8)],
+                "clav": 10,
+                "arm": {"F": 1, "O": 0.3, "U": -0.05},
+                "forearm": {"F": 1, "O": 0.32, "U": 0.0},
+                "hand": ({"U": 1, "F": 0.45, "O": 0.15}, {"F": 1, "O": 0.15, "U": -0.3}),
+                "spread": 10,
+                "curl": 8,
+            },
+            "reach": {
+                "square": 1,
+                "lean": [("U", -15)],
+                "R": {
+                    "arm": {"U": 0.9, "O": 0.35, "F": -0.15},
+                    "forearm": {"U": -0.2, "F": -0.65, "O": -0.6},
+                    "hand": ({"U": 0.5, "F": -0.7}, {"O": -1}),
+                    "curl": 70,
+                },
+                "L": {"arm": {"F": 0.6, "O": 0.45, "U": -0.45}, "forearm": {"F": 0.9, "U": 0.2}, "curl": 25},
+            },
+            "cock": {
+                "square": 1,
+                "drop": 0.06,
+                "lean": [("U", -35), ("S", -8)],
+                "R": {
+                    "clav": -10,
+                    "arm": {"U": 0.7, "O": 0.5, "F": -0.5},
+                    "forearm": {"U": 0.8, "F": -0.5, "O": 0.1},
+                    "hand": ({"U": 1, "F": -0.3}, {"F": 1}),
+                    "curl": 70,
+                },
+                "L": {"arm": {"F": 1, "O": 0.2, "U": 0.15}, "forearm": {"F": 1, "U": 0.15}, "hand": ({"F": 1}, {"U": -1}), "curl": 20},
+            },
+            "hurl": {
+                "square": 1,
+                "drop": 0.1,
+                "lean": [("U", 25), ("S", 15)],
+                "R": {
+                    "clav": 15,
+                    "arm": {"F": 1, "O": 0.1, "U": 0.15},
+                    "forearm": {"F": 1, "U": -0.1},
+                    "hand": ({"F": 1, "U": -0.3}, {"U": -1}),
+                    "spread": 8,
+                    "curl": 10,
+                },
+                "L": {"arm": {"F": -0.3, "O": 0.7, "U": -0.7}, "forearm": {"F": 0.4, "U": -0.8}, "curl": 30},
+            },
+            "follow": {
+                "square": 1,
+                "drop": 0.12,
+                "lean": [("U", 35), ("S", 25)],
+                "R": {"arm": {"F": 0.7, "O": -0.5, "U": -0.5}, "forearm": {"F": 0.6, "O": -0.6, "U": -0.4}, "curl": 20},
+                "L": {"arm": {"F": -0.5, "O": 0.6, "U": -0.6}, "forearm": {"F": 0.3, "U": -0.9}, "curl": 30},
+            },
+            "rear": {
+                "square": 1,
+                "lean": [("S", -15)],
+                "head": [("S", -15)],
+                "clav": -10,
+                "arm": {"O": 0.8, "U": 0.3, "F": -0.4},
+                "forearm": {"O": 0.6, "U": 0.6, "F": -0.3},
+                "hand": ({"U": 0.6, "O": 0.6}, {"F": 1}),
+                "spread": 10,
+            },
+            "bow": {
+                "square": 1,
+                "hips": [("S", 15)],
+                "drop": 0.12,
+                "lean": [("S", 35)],
+                "head": [("S", -10)],
+                "arm": {"F": -0.7, "O": 0.4, "U": -0.6},
+                "forearm": {"F": -0.6, "O": 0.3, "U": -0.7},
+                "hand": ({"U": -1, "F": -0.4}, {"F": -1}),
+                "spread": 8,
+            },
+            "bow_hold": {
+                "square": 1,
+                "hips": [("S", 12)],
+                "drop": 0.1,
+                "lean": [("S", 30)],
+                "head": [("S", -5)],
+                "arm": {"F": -0.5, "O": 0.45, "U": -0.75},
+                "forearm": {"F": -0.3, "O": 0.3, "U": -0.9},
+            },
+            "hunch": {
+                "square": 1,
+                "hips": [("S", 10)],
+                "drop": 0.15,
+                "lean": [("S", 30)],
+                "head": [("S", 15)],
+                "clav": 12,
+                "arm": {"F": 0.55, "O": 0.35, "U": -0.75},
+                "forearm": {"F": 0.35, "O": -0.85, "U": 0.4},
+                "hand": ({"O": -1, "U": 0.3}, {"F": -1, "U": -0.3}),
+                "curl": 60,
+            },
+            "tuck": {
+                "square": 1,
+                "hips": [("S", 20)],
+                "thigh": {"F": 0.9, "U": 0.45, "O": 0.1},
+                "shin": {"F": -0.3, "U": -0.95},
+                "lean": [("S", 45)],
+                "head": [("S", 30)],
+                "clav": 10,
+                "arm": {"F": 0.8, "U": -0.45, "O": 0.35},
+                "forearm": {"F": 0.2, "O": -0.9, "U": -0.4},
+                "hand": ({"O": -1, "U": -0.2}, {"F": -1, "U": -0.5}),
+                "curl": 70,
+            },
+            "coil": {
+                "square": 1,
+                "hips": [("S", 25)],
+                "drop": 0.42,
+                "lean": [("S", 45)],
+                "head": [("S", 25)],
+                "clav": 10,
+                "arm": {"F": 0.7, "U": -0.65, "O": 0.3},
+                "forearm": {"F": 0.35, "O": -0.85, "U": -0.3},
+                "hand": ({"O": -1, "U": -0.3}, {"F": -1, "U": -0.4}),
+                "curl": 60,
+            },
+            "burst": {
+                "square": 1,
+                "hips": [("S", -5)],
+                "lean": [("S", -20)],
+                "head": [("S", -20)],
+                "clav": -10,
+                "arm": {"O": 1, "U": 0.45, "F": 0.15},
+                "forearm": {"O": 1, "U": 0.55, "F": 0.1},
+                "hand": ({"O": 1, "U": 0.4}, {"F": 1}),
+                "spread": 18,
+                "curl": 0,
+            },
+            "burst_hold": {
+                "square": 1,
+                "lean": [("S", -15)],
+                "head": [("S", -10)],
+                "arm": {"O": 1, "U": 0.3, "F": 0.15},
+                "forearm": {"O": 1, "U": 0.35, "F": 0.1},
+                "hand": ({"O": 1, "U": 0.3}, {"F": 1}),
+                "spread": 12,
+            },
+        },
+    },
+}
+
+argv = sys.argv[sys.argv.index("--") + 1 :]
+champion, src, out = argv[0], argv[1], argv[2]
+cfg = CLIPS[champion]
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.ops.import_scene.gltf(filepath=src)
+arm = next(o for o in bpy.data.objects if o.type == "ARMATURE")
+clean = lambda n: re.sub(r"_Armature(\.\d+)?$", "", n)
+actions = {clean(a.name): a for a in bpy.data.actions}
+print("[keys] clips in", sorted(actions))
+arm.animation_data_create()
+scene = bpy.context.scene
+scene.render.fps = 24
+P = arm.pose.bones
+MW = arm.matrix_world
+MWi = MW.inverted()
+
+# The character's frame, in the rest pose: ahead is the way the snout points from the head, left the way the left arm is.
+arm.animation_data.action = None
+for pb in P:
+    pb.matrix_basis = Matrix()
+bpy.context.view_layer.update()
+B = arm.data.bones
+F = MW.to_3x3() @ (B["headfront"].head_local - B["Head"].head_local)
+F.z = 0
+F.normalize()
+U = Vector((0, 0, 1))
+S = U.cross(F).normalized()
+if S.dot(MW.to_3x3() @ (B["LeftArm"].head_local - B["Hips"].head_local)) < 0:
+    S = -S
+print("[keys] ahead", tuple(round(c, 2) for c in F), "left", tuple(round(c, 2) for c in S))
+AXES = {"S": S, "U": U}
+
+
+def vec(d, side):
+    o = S if side == "Left" else -S
+    return (F * d.get("F", 0) + U * d.get("U", 0) + o * d.get("O", 0)).normalized()
+
+
+def world(n):
+    return MW @ P[n].matrix
+
+
+def head_of(n):
+    return MW @ P[n].head
+
+
+def turn(n, R):
+    """Turns pose bone n by the world rotation R (3x3) about its head."""
+    w = world(n)
+    head = w.translation
+    m = Matrix.Translation(head) @ R.to_4x4() @ Matrix.Translation(-head) @ w
+    P[n].matrix = MWi @ m
+    bpy.context.view_layer.update()
+
+
+def rot(axis, deg):
+    """A turn about S (+ tips the top forward: about S itself by a positive angle takes up toward ahead) or U."""
+    return Matrix.Rotation(math.radians(deg), 3, AXES[axis])
+
+
+def aim(n, child, d):
+    """Turns bone n the least way that puts its child's joint along direction d from its own."""
+    cur = (head_of(child) - head_of(n)).normalized()
+    turn(n, cur.rotation_difference(d).to_matrix())
+
+
+def palm(side):
+    h = head_of(side + "Hand")
+    i = head_of(side + "HandIndex1")
+    p = head_of(side + "HandPinky1")
+    n = (i - h).cross(p - h).normalized()
+    # The cross of index and pinky points out of the back of the left hand and the palm of the right.
+    return -n if side == "Left" else n
+
+
+def frame(a, b):
+    """An orthonormal basis (columns) with a first and b laid square to it."""
+    a = a.normalized()
+    b = (b - a * a.dot(b)).normalized()
+    return Matrix((a, b, a.cross(b))).transposed()
+
+
+def set_hand(side, fingers_dir, palm_dir):
+    n = side + "Hand"
+    cur = frame(head_of(n + "Middle1") - head_of(n), palm(side))
+    tgt = frame(fingers_dir, palm_dir)
+    turn(n, tgt @ cur.transposed())
+
+
+FINGERS = ("Index", "Middle", "Ring", "Pinky")
+
+
+def fingers(side, spread, curl):
+    pn = palm(side)
+    for k, f in enumerate(FINGERS):
+        # Index out one way, pinky the other: across the palm, from the middle of the hand.
+        fan = (k - 1.5) / 1.5 * spread
+        root = side + "Hand" + f + "1"
+        if fan:
+            turn(root, Matrix.Rotation(math.radians(fan if side == "Left" else -fan), 3, pn))
+        if curl:
+            for j in (1, 2, 3):
+                b = side + "Hand" + f + str(j)
+                y = (head_of(side + "Hand" + f + str(j + 1)) - head_of(b)).normalized()
+                axis = y.cross(pn).normalized()
+                turn(b, Matrix.Rotation(math.radians(-curl), 3, axis))
+
+
+def flat_angle(a, b):
+    """The turn about U from a to b, both laid flat."""
+    a = Vector((a.x, a.y, 0)).normalized()
+    b = Vector((b.x, b.y, 0)).normalized()
+    return math.atan2(a.cross(b).z, a.dot(b))
+
+
+def square(k):
+    """Turns the chest, by share k, to face ahead (the line of the shoulders across S), the spine sharing the turn;
+    then the neck turns the head to look ahead."""
+    line = head_of("LeftArm") - head_of("RightArm")
+    a = flat_angle(line, S) * k
+    for b in ("Spine02", "Spine01", "Spine"):
+        turn(b, Matrix.Rotation(a / 3, 3, U))
+    look = head_of("headfront") - head_of("Head")
+    turn("neck", Matrix.Rotation(flat_angle(look, F) * k, 3, U))
+
+
+def plant(side, feet):
+    """Bends the leg so its foot is back where it stood (`feet`: the foot's world matrix in the base pose), the knee
+    toward where it bent then: a two-bone reach from the hip."""
+    up, knee, foot = side + "UpLeg", side + "Leg", side + "Foot"
+    a = (head_of(knee) - head_of(up)).length
+    b = (head_of(foot) - head_of(knee)).length
+    H = head_of(up)
+    T = feet[side]["at"]
+    line = T - H
+    d = min(max(line.length, 1e-4), (a + b) * 0.999)
+    u = line.normalized()
+    hint = feet[side]["knee"] - u * feet[side]["knee"].dot(u)
+    if hint.length < 1e-6:
+        hint = F - u * F.dot(u)
+    hint.normalize()
+    x = (a * a - b * b + d * d) / (2 * d)
+    y = math.sqrt(max(a * a - x * x, 0))
+    K = H + u * x + hint * y
+    aim(up, knee, (K - H).normalized())
+    aim(knee, foot, (H + u * d - head_of(knee)).normalized())
+    m = feet[side]["matrix"].copy()
+    m.translation = head_of(foot)
+    P[foot].matrix = MWi @ m
+    bpy.context.view_layer.update()
+
+
+def base_pose(name):
+    arm.animation_data.action = actions[name]
+    scene.frame_set(int(actions[name].frame_range[0]))
+    basis = {pb.name: pb.matrix_basis.copy() for pb in P}
+    arm.animation_data.action = None
+    return basis
+
+
+def apply(basis, pose):
+    for pb in P:
+        pb.matrix_basis = basis[pb.name]
+    bpy.context.view_layer.update()
+    if pose is None:
+        return
+    # Where the feet stand and the way the knees bend in the base pose, for legs that keep them planted.
+    feet = {}
+    for side in ("Left", "Right"):
+        H, K, T = head_of(side + "UpLeg"), head_of(side + "Leg"), head_of(side + "Foot")
+        u = (T - H).normalized()
+        feet[side] = {"at": T, "matrix": world(side + "Foot"), "knee": (K - H) - u * (K - H).dot(u)}
+    if pose.get("square"):
+        square(pose["square"])
+    for axis, deg in pose.get("hips", []):
+        turn("Hips", rot(axis, deg))
+    if pose.get("drop"):
+        w = world("Hips")
+        P["Hips"].matrix = MWi @ (Matrix.Translation(-U * pose["drop"]) @ w)
+        bpy.context.view_layer.update()
+    for side in ("Left", "Right"):
+        own = {**pose, **pose.get(side[0], {})}
+        if "thigh" in own:
+            aim(side + "UpLeg", side + "Leg", vec(own["thigh"], side))
+            aim(side + "Leg", side + "Foot", vec(own["shin"], side))
+        elif "hips" in pose or "drop" in pose:
+            plant(side, feet)
+    for axis, deg in pose.get("lean", []):
+        for b in ("Spine02", "Spine01", "Spine"):
+            turn(b, rot(axis, deg / 3))
+    for axis, deg in pose.get("head", []):
+        for b in ("neck", "Head"):
+            turn(b, rot(axis, deg / 2))
+    for side in ("Left", "Right"):
+        own = {**pose, **pose.get(side[0], {})}
+        if "clav" in own:
+            turn(side + "Shoulder", Matrix.Rotation(math.radians(own["clav"] if side == "Right" else -own["clav"]), 3, U))
+        if "arm" in own:
+            aim(side + "Arm", side + "ForeArm", vec(own["arm"], side))
+        if "forearm" in own:
+            aim(side + "ForeArm", side + "Hand", vec(own["forearm"], side))
+        if "hand" in own:
+            fd, pd = own["hand"]
+            set_hand(side, vec(fd, side), vec(pd, side))
+        if "spread" in own or "curl" in own:
+            fingers(side, own.get("spread", 0), own.get("curl", 0))
+
+
+for name in cfg.get("drop", []):
+    # A clip dropped by an earlier run of this script is not in the model any more.
+    act = actions.pop(name, None)
+    if act:
+        bpy.data.actions.remove(act)
+for name, clip in cfg["clips"].items():
+    basis = base_pose(clip["base"])
+    if name in actions:
+        bpy.data.actions.remove(actions.pop(name))
+    act = bpy.data.actions.new(name)
+    arm.animation_data.action = act
+    prev = {}
+    for f, key in clip["keys"]:
+        apply(basis, None if key == "base" else cfg["poses"][key])
+        for pb in P:
+            pb.rotation_mode = "QUATERNION"
+            q = pb.rotation_quaternion.copy()
+            if pb.name in prev and prev[pb.name].dot(q) < 0:
+                q.negate()
+                pb.rotation_quaternion = q
+            prev[pb.name] = q
+            pb.keyframe_insert("location", frame=f, group=pb.name)
+            pb.keyframe_insert("rotation_quaternion", frame=f, group=pb.name)
+            pb.keyframe_insert("scale", frame=f, group=pb.name)
+    act.use_fake_user = True
+    actions[name] = act
+    arm.animation_data.action = None
+    print(f"[keys] {name}: keys at {[f for f, _ in clip['keys']]}")
+
+# Every clip on an NLA track of its own name, so the exporter takes them all under their game names.
+for t in list(arm.animation_data.nla_tracks):
+    arm.animation_data.nla_tracks.remove(t)
+for name, a in sorted(actions.items()):
+    a.name = name
+    tr = arm.animation_data.nla_tracks.new()
+    tr.name = name
+    tr.strips.new(name, int(a.frame_range[0]), a)
+for pb in P:
+    pb.matrix_basis = Matrix()
+bpy.ops.export_scene.gltf(
+    filepath=out,
+    export_format="GLB",
+    export_animations=True,
+    export_animation_mode="NLA_TRACKS",
+    export_skins=True,
+    export_image_format="JPEG",
+    export_yup=True,
+)
+print("[keys] wrote", out)
