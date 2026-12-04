@@ -1469,6 +1469,22 @@ describe("Cairn", () => {
     expect(hasStatus(s.a, "empowered")).toBe(true);
   });
 
+  it("a blow pressed charged lands charged, even when the charge would run out during the wind-up", () => {
+    const s = scene("cairn", "pyra");
+    place(s.a, -4.5, 12);
+    // Beyond the plain circle, inside the charged one its telegraph shows.
+    place(s.b, -4.5, 12 - maul.distance - maul.radius - s.b.radius * rules.areaBodyFactor - 0.2);
+    s.run(maul.charges!.every + 0.1);
+    expect(hasStatus(s.a, "empowered")).toBe(true);
+    s.a.status.empowered!.time = maul.castTime! / 4;
+    s.press(0, "primary", -4.5, 9);
+    const ev = s.run(maul.castTime! + 0.1);
+    expect(of(ev, "smash")[0]?.radius).toBe(maul.empoweredRadius);
+    expect(s.b.hp).toBe(s.b.maxHp - maul.empoweredOnHit!.damage);
+    expect(hasStatus(s.b, "root")).toBe(true);
+    expect(hasStatus(s.a, "empowered")).toBe(false);
+  });
+
   it("Stoneskin charges the maul at once", () => {
     const s = scene("cairn", "pyra");
     s.press(0, "q", s.b.x, s.b.z);

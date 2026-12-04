@@ -39,7 +39,7 @@ import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, recastOp
 import { startRicochet } from "./ricochet.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { abilityOf, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
-import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
+import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, holdStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
 import { visibleTo } from "./vision.ts";
 import { gateOf } from "./surfaces.ts";
 
@@ -327,6 +327,9 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   unveil(ctx, u, a);
   // Held to charge: the wind-up also lasts as long as the key is held (to its full charge), however short it is.
   const charged = chargeOf(a) !== undefined;
+  // A strike pressed while it is empowered lands empowered: the charge outlasts the wind-up, so the blow is the one
+  // its telegraph shows (a charged Maul's wider circle) and the press bought, not the plain one if it ran out meanwhile.
+  if ((a.kind === "cone" || a.kind === "smash") && a.empoweredOnHit && castTime > 0) holdStatus(u, "empowered", castTime + ctx.dt);
   if (castTime > 0 || charged) {
     u.cast = { slot, time: castTime, total: castTime, ...(charged ? { charge: { held: 0, released: false } } : {}) };
     ctx.events.push({ t: "castStart", unit: u.id, slot, abilityId: a.id });
