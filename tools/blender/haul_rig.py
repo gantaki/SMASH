@@ -334,6 +334,7 @@ def sleeve_shares(side):
         t = (v.co - a).dot(ax)
         if c0 * L <= t <= c1 * L and (v.co - a - ax * t).length < SLEEVE["r"]:
             seeds.append(v.index)
+    assert seeds, f"no vertex of the vest in the {side} cuff band (SLEEVE['cuff'], SLEEVE['r']): move it"
     vest = max({shell_of[i] for i in seeds}, key=lambda r: sum(1 for i in seeds if shell_of[i] == r))
     seeds = [i for i in seeds if shell_of[i] == vest]
     vests.add(vest)
