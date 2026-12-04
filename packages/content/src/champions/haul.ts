@@ -91,6 +91,8 @@ export const haul: Champion = {
       duration: 0.3,
       // Nothing on the way stops him: it is thrown aside (the owner's pick, 4 December 2026).
       shoves: { onHit: { damage: 6, knockback: { distance: 2.5, duration: 0.2 } }, cratePush: 9 },
+      // A soft wet streak left by his belly, drying away, and dust (vfx/haul/BellySlide.ts).
+      vfx: { code: "haul_belly_slide" },
       color: ICE,
       sfx: { fire: "leap" },
     },

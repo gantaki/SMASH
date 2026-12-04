@@ -256,6 +256,9 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // Belly Slide: flopped forward onto his belly with a little hop and carried flat by the scurry, head up, arms swept
         // back and the harpoon laid along him, then up again after it (the slide is the first half of the clip).
         "haul.bellySlide": { clip: "slide", slide: 0.5 },
+        // Blubber: he tenses his fat, fists in to his belly and elbows wide, his whole body swelling with a wobble (the
+        // hips' and spine's scale): the read from above is his silhouette growing.
+        "haul.blubber": "blubber",
       },
     },
   },

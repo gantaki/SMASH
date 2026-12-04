@@ -26,12 +26,14 @@ colour map and capsules round the limbs instead of an auto-rig, then collapsed t
 says how. Every clip of such a body is keyed (no humanoid locomotion carries over): `tools/blender/haul_clips.py` keys
 his idle, walk (a waddle on one side flipper at a time), run (a galumphing bound on both) and hit as functions of time,
 as the Hound's are, locks a planted flipper's nail to the floor and prints both gaits measured on it. His ability clips
-(the Gaff's flat sweep, the Harpoon's throw and the yank on its line, Tangle's flick, the Belly Slide, the Anchor's whirl and sling,
-Heave-Ho's grab, hoist and hurl) set the hands by a two-bone IK from offsets off the
+(the Gaff's flat sweep, the Harpoon's throw and the yank on its line, Tangle's flick, the Belly Slide, Blubber's swell,
+the Anchor's whirl and sling, Heave-Ho's grab, hoist and hurl) set the hands by a two-bone IK from offsets off the
 shoulder, and the harpoon's own orientation in the world; the harpoon rides a helper bone (`Harpoon`, a copy of
 RightHand) that the throw swells to ×1.3 over the wind-up (a telegraph, with the arm drawn far back and the body
 twisted away), scales to 0 from the release until the line is reeled in, and that `extract_prop.py --whole` cuts the
-flying harpoon from (drawn at the swollen size, so it does not shrink as it leaves his fist). `clip_review.py` judges them as any build's.
+flying harpoon from (drawn at the swollen size, so it does not shrink as it leaves his fist). Blubber swells him by the
+Hips and Spine bones' scale; every bone a clip scales is keyed in every clip, so the next clip puts it back.
+`clip_review.py` judges them as any build's.
 
 Use the Tripo way for a new body. Library clips are generic humanoid moves: a throw takes three seconds and nothing is
 aimed at the game's camera, and Tripo's AI animations were no better. A clip keyed from four or five poses is fitted

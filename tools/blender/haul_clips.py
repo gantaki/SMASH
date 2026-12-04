@@ -1,5 +1,5 @@
-# Keys Haul's clips on his legless rig (haul_rig.py): idle, walk, run, hit, gaff, harpoon, tangle, slide, anchor, grab,
-# hoist and hurl. No humanoid clip carries over to a walrus sitting on his blubber, so every clip is a function of the
+# Keys Haul's clips on his legless rig (haul_rig.py): idle, walk, run, hit, gaff, harpoon, tangle, slide, blubber,
+# anchor, grab, hoist and hurl. No humanoid clip carries over to a walrus sitting on his blubber, so every clip is a function of the
 # clip's time here, as the Hound's are.
 #
 #   blender -b --factory-startup --python tools/blender/haul_clips.py -- <rig.glb> <out.glb>
@@ -36,6 +36,8 @@
 # - slide (0.65 s, the scurry its first half): flopped forward onto his belly, the hips tipped part of the way and
 #   the spine bending the rest (tipped at the hips alone, the tail flippers riding them stand up like a fin), lifted and
 #   drawn back so the belly lies on the floor about his middle; head up, arms swept back, then up again.
+# - blubber (0.55 s): he tenses his fat, fists in to the front of his belly and elbows wide, the whole body swelling
+#   (the Hips and Spine bones' scale, keyed in every clip with the harpoon's) with a wobble and a tremble.
 # - anchor (0.55 s, slung at 0.55): whirled once round on its chain with the left flipper, a flat circle over and out
 #   from his left shoulder (one over his head is under his hat from above), then slung low ahead as the Anchor goes.
 # - grab (0.67 s, the hands shut at 0.6), hoist (0.8 s, held on its last frame) and hurl (0.55 s): Heave-Ho's wind-up,
@@ -203,10 +205,13 @@ TAU = 2 * math.pi
 
 
 def pose(p):
-    """p: a dict of what to turn. Keys: hips_z, hips_f (m, up and ahead), hips [(axis, deg)], spine [(axis, deg)] shared by Spine02, Spine01
+    """p: a dict of what to turn. Keys: bloat, puff (the whole body's and the upper body's scale), hips_z, hips_f (m, up and ahead), hips [(axis, deg)], spine [(axis, deg)] shared by Spine02, Spine01
     and Spine, neck/head [(axis, deg)], arm_l/arm_r (raise, forward, elbow) degrees on top of the stance, flip_l/flip_r
     (sweep forward, lift) degrees, harpoon tilt [(axis, deg)]."""
     reset()
+    # The whole body and the upper body swelled (Blubber) before anything is turned: what is turned after carries the swell with it.
+    rig.pose.bones["Hips"].scale = Vector((1, 1, 1)) * p.get("bloat", 1.0)
+    rig.pose.bones["Spine"].scale = Vector((1, 1, 1)) * p.get("puff", 1.0)
     move("Hips", at(0, p.get("hips_f", 0), p.get("hips_z", 0)))
     for axis, d in p.get("hips", []):
         turn("Hips", axis, d)
@@ -610,6 +615,38 @@ def slide(t):
         "harpoon": [(L, k([(0, 6), (0.15, -95), (s + 0.12, -95), (1, 6)]))],
     }
 
+
+BLUBBER_T = 0.55  # the clip as played: Blubber has no wind-up, its clip runs CLIP_INSTANT (Units.ts)
+BLUBBER_BLOAT = 1.08  # how much his whole body swells as he tenses his blubber (the base too: his fat is there)
+BLUBBER_PUFF = 1.08  # and his upper body on top of it
+
+
+def blubber(t):
+    """Blubber: he tenses his fat. Hunched down with both fists brought in to the front of his belly and the elbows
+    thrown wide (a strongman's crab), his whole body swelling (BLUBBER_BLOAT, the upper body by BLUBBER_PUFF more) with a wobble and a tremble through
+    it, the chin tucked; then he lets it go. The swell is the read from above: his silhouette grows."""
+    k = lambda keys: keyed(keys, t)  # noqa: E731
+    tense = k([(0, 0), (0.22, 1), (0.6, 1), (1, 0)])
+    # Swelling with a wobble: past full, back under it, settling.
+    swell = k([(0, 0), (0.25, 1.35), (0.34, 0.6), (0.44, 1.1), (0.6, 1), (1, 0)])
+    shake = 2.5 * math.sin(TAU * 9 * t) if 0.2 < t < 0.65 else 0
+    return {
+        "bloat": 1 + (BLUBBER_BLOAT - 1) * swell,
+        "puff": 1 + (BLUBBER_PUFF - 1) * swell,
+        # The hips are 0.31 m up: swelled about them, the base would sink by as much as it grows.
+        "hips_z": 0.31 * (BLUBBER_BLOAT - 1) * swell - 0.035 * tense,
+        "hips": [(F, shake)],
+        "spine": [(L, 10 * tense), (F, -0.6 * shake)],
+        "neck": [(L, 6 * tense)],
+        "head": [(L, 4 * tense), (U, 0.8 * shake)],
+        "ik_r": (k([(0, SR[0]), (0.22, at(0.2, 0.24, -0.32)), (0.6, at(0.2, 0.24, -0.32)), (1, SR[0])]),
+                 k([(0, SR[1]), (0.2, OUT_R), (0.6, OUT_R), (1, SR[1])]).normalized()),
+        "ik_l": (k([(0, SL[0]), (0.22, at(-0.2, 0.24, -0.32)), (0.6, at(-0.2, 0.24, -0.32)), (1, SL[0])]),
+                 k([(0, SL[1]), (0.2, OUT_L), (0.6, OUT_L), (1, SL[1])]).normalized()),
+        "flip_l": (0, 6 * tense),
+        "flip_r": (0, 6 * tense),
+    }
+
 CLIPS = {
     "idle": (idle, 2.4, True),
     "walk": (walk, WALK_T, True),
@@ -623,12 +660,17 @@ CLIPS = {
     "hurl": (hurl, 0.55, False),
     "tangle": (tangle, TANGLE_T, False),
     "slide": (slide, SLIDE_T, False),
+    "blubber": (blubber, BLUBBER_T, False),
 }
 
 # ---------- key, measure ----------
 
 
 
+
+# Bones whose scale a clip sets (the harpoon hidden and swollen, the upper body puffed up): keyed in every clip, so a
+# clip that does not set it puts it back.
+SCALED = ("Harpoon", "Spine", "Hips")
 
 rig.animation_data_create()
 speeds = {}
@@ -654,7 +696,8 @@ for name, (fn, length, loop) in CLIPS.items():
             pb.keyframe_insert("rotation_quaternion", frame=f)
             pb.keyframe_insert("location", frame=f)
         kq.append(dict(last))
-        rig.pose.bones["Harpoon"].keyframe_insert("scale", frame=f)
+        for b in SCALED:
+            rig.pose.bones[b].keyframe_insert("scale", frame=f)
     # A bone that turns far between two keys is either a blow or a flip of its twist (check it): the largest, per clip.
     jump = max((math.degrees(kq[i][b].rotation_difference(kq[i + 1][b]).angle), b, i) for i in range(n) for b in kq[0])
     print(f"[haul] {name}: largest turn between keys {jump[0]:.0f} deg ({jump[1]}, key {jump[2]})")
