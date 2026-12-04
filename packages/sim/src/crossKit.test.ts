@@ -168,6 +168,25 @@ describe("a rewind and a swallow end what another kit's champion was in the midd
     expect(hasStatus(l, "perch")).toBe(false);
   });
 
+  it("an ally taken by the Tongue mid-chain comes out with the chain broken: his next swing is a plain one", () => {
+    const s = scene("gulp", "grakk", "haul", "cairn");
+    const [g, , h, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(far, -12, -8);
+    place(s.c[1]!, -12, 8);
+    place(h, 0, 4);
+    place(g, -3, 4);
+    // Two swings at the air: the next would hook.
+    for (let i = 0; i < 2; i++) {
+      s.press(2, "primary", 6, 4);
+      s.run(0.8);
+    }
+    expect(h.weapon.chain).toBe(2);
+    s.press(0, "secondary", h.x, h.z);
+    s.run(tongue.castTime! + 0.5);
+    expect(h.inside).toBe(g.id);
+    expect(h.weapon.chain).toBe(0);
+  });
+
   it("a melted ally taken by the Tongue is no puddle when it comes out", () => {
     // (A melted ENEMY cannot be moved, so no mouth takes it; an ally is taken whatever it is doing.)
     const s = scene("gulp", "grakk", "wick", "cairn");

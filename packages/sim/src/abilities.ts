@@ -38,7 +38,7 @@ import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, recastOpen } from "./perch.ts";
 import { startRicochet } from "./ricochet.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
-import { abilityOf, champions, chargeShareOf, companionOf, enemiesOf, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
+import { abilityOf, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
 import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
 import { visibleTo } from "./vision.ts";
 import { gateOf } from "./surfaces.ts";
@@ -160,6 +160,24 @@ export function coneOnHit(u: ChampionUnit, a: AbilityOf<"cone">): { onHit: OnHit
   const slot = statusSlot(u, "empowered");
   const giver = slot ? abilityOf(u, slot) : undefined;
   return { onHit: (giver?.kind === "veil" ? giver.ambush : undefined) ?? a.empoweredOnHit, empowered: true };
+}
+
+/**
+ * The circle a smash lands on: the charged one's (SmashAbility.empoweredRadius) while the caster is empowered. Its
+ * telegraph reads the same, and the charge cannot come or go during the wind-up (its clock stands while one runs).
+ */
+export function smashRadius(u: ChampionUnit, a: AbilityOf<"smash">): number {
+  return a.empoweredOnHit && a.empoweredRadius && hasStatus(u, "empowered") ? a.empoweredRadius : a.radius;
+}
+
+/**
+ * A blow that brings one of its dealer's buttons back sooner (OnHit.cutsCooldown): once a blow, however many it hit,
+ * and only when it hit an enemy champion (a double is not one).
+ */
+function cutCooldown(ctx: Ctx, u: ChampionUnit, onHit: OnHit, hitChampion: boolean): void {
+  if (!onHit.cutsCooldown || !hitChampion) return;
+  const { slot, seconds } = onHit.cutsCooldown;
+  u.cooldowns[slot] = Math.max(0, u.cooldowns[slot] - seconds);
 }
 
 /** One swing of a chain (ConeAbility.combo): counted, and true when it is the one that ends it. */
@@ -470,6 +488,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const onHit = finisher ? a.combo!.onHit : strike.onHit;
     // (The event calls the finisher empowered too: it is drawn and heard as the heavier blow.)
     const empowered = strike.empowered || finisher;
+    let hitChampion = false;
     const half = a.halfAngleDeg * DEG;
     // Her own lantern in the gust is blown on along the aim.
     const pet = a.blowsCompanion ? companionOf(ctx.state, u) : undefined;
@@ -490,8 +509,10 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       if (d > 0.3 && Math.abs(angleDiff(Math.atan2(dx, dz), u.face)) > half + Math.atan2(pos.radius, d)) continue;
       if (applyOnHit(ctx, t, onHit, u, u.x, u.z) && t !== "orb") {
         ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered });
+        if (t.kind === "champion" && !isDouble(ctx.state, t)) hitChampion = true;
       }
     }
+    cutCooldown(ctx, u, onHit, hitChampion);
     for (const o of ctx.state.obstacles) {
       if (!o.alive || obstacleDistance(o, u.x, u.z) > a.range) continue;
       const ox = o.x - u.x;
@@ -514,9 +535,9 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const cz = u.z + aim.z * a.distance;
     // The charged blow, when it is ready: its own hit, on its own circle, and the buff is spent.
     const empowered = !!a.empoweredOnHit && hasStatus(u, "empowered");
+    const radius = smashRadius(u, a);
     if (empowered) removeStatus(ctx, u, "empowered", "consumed");
     const onHit = empowered ? a.empoweredOnHit! : a.onHit;
-    const radius = (empowered && a.empoweredRadius) || a.radius;
     // Read before anything moves: the companion is knocked on from where it lay.
     const push = companionPushOf(ctx.state, u, a);
     for (const t of hittables(ctx, u.team)) {

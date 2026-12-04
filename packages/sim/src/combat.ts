@@ -100,6 +100,8 @@ export function endMovement(ctx: Ctx, u: ChampionUnit): void {
   u.reel = null;
   u.recast = null;
   u.ricochet = null;
+  // A chain of swings is broken by it too (ConeAbility.combo).
+  u.weapon.chain = 0;
   leavePerch(ctx, u);
   u.mvx = u.mvz = 0;
 }
@@ -734,12 +736,6 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
   if (onHit.healsCaster && target.kind === "champion") {
     const dealer = creditOf(ctx.state, source ?? undefined);
     if (dealer && dealer.team !== target.team) heal(ctx, dealer, onHit.healsCaster, dealer);
-  }
-  // A blow that brings one of its dealer's buttons back sooner (OnHit.cutsCooldown): only off an enemy champion.
-  if (onHit.cutsCooldown && target.kind === "champion") {
-    const dealer = creditOf(ctx.state, source ?? undefined);
-    const { slot, seconds } = onHit.cutsCooldown;
-    if (dealer && dealer.team !== target.team) dealer.cooldowns[slot] = Math.max(0, dealer.cooldowns[slot] - seconds);
   }
   // Before the shove: a slam it ends in drives in the quill this hit just left, too.
   if (onHit.barbs && !opts.noBarbs) addBarbs(ctx, target, onHit.barbs, source);

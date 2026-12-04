@@ -299,7 +299,7 @@ export interface ChampionUnit extends UnitBase {
   /**
    * The basic attack's own rhythm beside its cooldown: `chain`, the swings in a row of a combo (ConeAbility.combo) and
    * `idle`, the seconds since the last; `charge`, the seconds toward the next charge of a strike that charges by
-   * itself (`chargeEvery`).
+   * itself (SmashAbility.charges).
    */
   weapon: { chain: number; idle: number; charge: number };
   zoneTick: number;

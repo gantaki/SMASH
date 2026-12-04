@@ -523,10 +523,10 @@ function weapon(ctx: Ctx, u: ChampionUnit): void {
   const a = abilityOf(u, "primary");
   const w = u.weapon;
   if (a?.kind === "cone" && a.combo && w.chain > 0 && (w.idle += ctx.dt) > a.combo.window) w.chain = 0;
-  if (a?.kind === "smash" && a.charges && !hasStatus(u, "empowered") && (w.charge += ctx.dt) >= a.charges.every - 1e-9) {
-    w.charge = 0;
-    applyStatus(ctx, u, { id: "empowered", duration: a.charges.hold }, { slot: "primary" });
-  }
+  // (Not during its own wind-up: a blow started plain lands plain, and what its telegraph showed.)
+  if (a?.kind !== "smash" || !a.charges || hasStatus(u, "empowered") || u.cast?.slot === "primary") return;
+  w.charge = Math.min(a.charges.every, w.charge + ctx.dt);
+  if (w.charge >= a.charges.every - 1e-9 && applyStatus(ctx, u, { id: "empowered", duration: a.charges.hold }, { slot: "primary" })) w.charge = 0;
 }
 
 export function updateChampion(ctx: Ctx, u: ChampionUnit): void {

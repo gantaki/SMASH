@@ -1195,6 +1195,28 @@ describe("Grakk's Cleave brings the axe back sooner (OnHit.cutsCooldown)", () =>
     s.run(t);
     expect(s.a.cooldowns[cut.slot]).toBeCloseTo(before - t, 2);
   });
+
+  it("once a chop, however many it hits", () => {
+    // Grakk (slot 0) and his ally against two, both in front of him.
+    const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: ["grakk", "pyra", "cairn", "lune"].map((champion) => ({ champion, controller: "human" as const })) });
+    const inputs = [0, 1, 2, 3].map(() => emptyInput());
+    for (let i = 0; i < Math.round((rules.countdown + TICK_DT) / TICK_DT); i++) step(state, inputs);
+    const [g, p, , l] = [0, 1, 2, 3].map((slot) => championOfSlot(state, slot)!) as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(g, -4.5, 12);
+    place(p, -5, 12 - cleave.range + 0.6);
+    place(l, -4, 12 - cleave.range + 0.6);
+    g.cooldowns[cut.slot] = 5;
+    inputs[0]!.press = ["primary"];
+    inputs[0]!.aim = { x: -4.5, z: 9 };
+    const t = cleave.castTime! + 0.05;
+    for (let i = 0; i < Math.round(t / TICK_DT); i++) {
+      step(state, inputs);
+      inputs[0]!.press = [];
+    }
+    expect(p.hp).toBeLessThan(p.maxHp);
+    expect(l.hp).toBeLessThan(l.maxHp);
+    expect(g.cooldowns[cut.slot]).toBeCloseTo(5 - t - cut.seconds, 2);
+  });
 });
 
 describe("Pyra's Flame Shield", () => {
@@ -1430,6 +1452,21 @@ describe("Cairn", () => {
     s.press(0, "primary", -4.5, 9);
     s.run(maul.castTime! + 0.1);
     expect(s.b.hp).toBe(hp);
+  });
+
+  it("does not charge during its own wind-up: a blow started plain lands plain", () => {
+    const s = scene("cairn", "pyra");
+    place(s.a, -4.5, 12);
+    place(s.b, -4.5, 12 - maul.distance);
+    s.run(maul.charges!.every - 0.2);
+    s.press(0, "primary", -4.5, 9);
+    s.run(maul.castTime! + 0.05);
+    expect(s.b.hp).toBe(s.b.maxHp - maul.onHit.damage);
+    expect(hasStatus(s.b, "root")).toBe(false);
+    // The clock stood through the wind-up, and goes on after it.
+    expect(hasStatus(s.a, "empowered")).toBe(false);
+    s.run(0.3);
+    expect(hasStatus(s.a, "empowered")).toBe(true);
   });
 
   it("Stoneskin charges the maul at once", () => {

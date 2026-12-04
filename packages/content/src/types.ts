@@ -44,7 +44,8 @@ export interface OnHit {
   prolongs?: { id: StatusId; seconds: number };
   /**
    * The champion who dealt it waits `seconds` less for its `slot` (Battlerite's Bakko, Raigon, Rook): a blow that
-   * brings another button back sooner. Only off an enemy champion.
+   * brings another button back sooner. Once a blow, however many it hit, and only if one was an enemy champion (a
+   * double is not); read by the cone (`cutCooldown` in abilities.ts).
    */
   cutsCooldown?: { slot: AbilitySlot; seconds: number };
   /**
