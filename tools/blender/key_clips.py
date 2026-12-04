@@ -39,8 +39,15 @@ CLIPS = {
     "feint": {
         # Lune's clips came over with her idle, walk, run and hit (retarget_clips.py --plant); her ability clips go.
         "drop": ["maelstrom", "push", "shard", "well"],
-        # Fake Out and the Double's command play nothing: the other team is not to see either (GAME_DESIGN.md, Feint).
         "clips": {
+            # Fake Out, the bluff: the mirror snapped up before her face (hit me, it is only a reflection) and the right
+            # hand flourished out to the side, a dip and a lean back. No wind-up: it plays as she takes the stance, and
+            # only for her own team: the other team is not shown the Fake Out at all (GameView skips its fire).
+            "bluff": {"base": "idle", "keys": [(0, "base"), (4, "bluff_peek"), (10, "bluff_hold"), (17, "base")]},
+            # Double, the conjurer's reveal: the right hand gathers the cape at the left hip, then sweeps out ahead and
+            # to the right, palm up, with a little curtsy: there she is. No wind-up; for the other team every double
+            # out makes the same move with her.
+            "conjure": {"base": "idle", "keys": [(0, "base"), (4, "conjure_gather"), (8, "conjure_present"), (12, "conjure_hold"), (20, "base")]},
             # Quick Feather, thrown like a card: the right hand drawn back across to the left shoulder, the chest turned
             # away; the backhand whips it straight out ahead and on round to the right. Let go at frame 8 of 18:
             # `strike` 0.44 in characters.ts, over the 0.3 s wind-up.
@@ -60,6 +67,46 @@ CLIPS = {
             "mirrors": {"base": "idle", "keys": [(0, "base"), (6, "hall_gather"), (12, "hall_raise"), (16, "hall_hold"), (26, "base")]},
         },
         "poses": {
+            "bluff_peek": {
+                "square": 1,
+                "drop": 0.04,
+                "lean": [("S", -8), ("U", -10)],
+                "head": [("S", -6)],
+                "L": {"arm": {"F": 0.75, "O": -0.05, "U": -0.2}, "forearm": {"U": 1, "F": 0.3, "O": -0.9}, "hand": MIRROR_UP},
+                "R": {"arm": {"O": 1, "U": -0.1, "F": 0.25}, "forearm": {"O": 0.7, "U": 0.55, "F": 0.3}, "hand": ({"O": 1, "U": 0.6}, {"F": 1}), "spread": 22, "curl": 0},
+            },
+            "bluff_hold": {
+                "square": 1,
+                "drop": 0.06,
+                "lean": [("S", -10), ("U", -12)],
+                "head": [("S", -8)],
+                "L": {"arm": {"F": 0.75, "O": -0.05, "U": -0.15}, "forearm": {"U": 1, "F": 0.3, "O": -0.9}, "hand": MIRROR_UP},
+                "R": {"arm": {"O": 1, "U": 0.0, "F": 0.2}, "forearm": {"O": 0.65, "U": 0.65, "F": 0.25}, "hand": ({"O": 0.9, "U": 0.8}, {"F": 1}), "spread": 25, "curl": 0},
+            },
+            "conjure_gather": {
+                "square": 1,
+                "drop": 0.03,
+                "lean": [("U", 22), ("S", 6)],
+                "head": [("U", 10)],
+                "R": {"arm": {"F": 0.5, "O": -0.6, "U": -0.6}, "forearm": {"F": 0.2, "O": -0.9, "U": -0.4}, "hand": ({"O": -1, "U": -0.4}, {"U": -1}), "curl": 45},
+                "L": {"arm": {"F": 0.1, "O": 0.5, "U": -0.85}, "forearm": {"F": 0.4, "O": 0.3, "U": -0.6}, "hand": MIRROR_UP},
+            },
+            "conjure_present": {
+                "square": 1,
+                "drop": 0.08,
+                "lean": [("U", -15), ("S", 10)],
+                "head": [("U", -12), ("S", 6)],
+                "R": {"clav": 10, "arm": {"F": 0.7, "O": 0.7, "U": 0.25}, "forearm": {"F": 0.75, "O": 0.6, "U": 0.35}, "hand": ({"F": 0.6, "O": 0.8}, {"U": 1}), "spread": 22, "curl": 0},
+                "L": {"arm": {"F": -0.2, "O": 0.6, "U": -0.75}, "forearm": {"F": 0.2, "O": 0.5, "U": -0.6}, "hand": MIRROR_UP},
+            },
+            "conjure_hold": {
+                "square": 1,
+                "drop": 0.07,
+                "lean": [("U", -18), ("S", 8)],
+                "head": [("U", -12), ("S", 5)],
+                "R": {"clav": 8, "arm": {"F": 0.65, "O": 0.75, "U": 0.2}, "forearm": {"F": 0.7, "O": 0.65, "U": 0.3}, "hand": ({"F": 0.6, "O": 0.8}, {"U": 1}), "spread": 18, "curl": 5},
+                "L": {"arm": {"F": -0.2, "O": 0.6, "U": -0.75}, "forearm": {"F": 0.2, "O": 0.5, "U": -0.6}, "hand": MIRROR_UP},
+            },
             "flick_cock": {
                 "square": 1,
                 "lean": [("U", 30)],

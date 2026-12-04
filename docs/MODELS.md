@@ -114,8 +114,11 @@ scaled by the ratio of the hips' heights. Bones only the new rig has (fingers, `
 - Keep only what the game plays: what the old build had for abilities is dropped in the next step (`drop`).
 - **`--plant`, for a donor of another build.** Turned bone for bone, a leg of other proportions does not put its
   foot where the donor's was: Feint on Lune's walk sank 8.6 cm into the floor. With `--plant` the hips' height is
-  scaled as before, then each foot is laid on the donor's sole height (the sole's lowest point, the toe's bend
-  included) by a two-bone leg IK, its travel scaled like the hips', and the hips are lowered where a leg cannot reach.
+  scaled as before, then each ankle stands off its own hip joint as the donor's stands off its (scaled like the hips),
+  laid on the donor's sole height (the sole's lowest point, the toe's bend included) by a two-bone leg IK, the knee
+  bent the way the donor's bends, the foot pointing where the hips face (`SPLAY` turns the toes out a little), and the
+  hips are lowered where a leg cannot reach. Not off the new rig's own rest: an A-pose with the feet apart (Feint's)
+  plus the donor's travel straddles, and a rest that splays the toes would splay them in every pose.
   Use it whenever the soles of a clip from another champion read off the floor in `clip_review.py`; a remade champion
   taking its own clips does not need it.
 

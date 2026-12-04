@@ -13,10 +13,12 @@
 #
 # --plant: the legs by the ankles instead. Turned by direction alone, legs of other proportions than the old rig's
 # put the feet elsewhere: a planted foot sinks into the floor or floats (Feint's on Lune's idle: 9 cm under it). With
-# it each foot turns from its own rest as the old one from its, its ankle goes across as the old one's (the travel
-# from rest scaled as the hips') and up as far as puts its lowest point at the old sole's height (an ankle's height
-# over the sole differs between bodies), the knee is solved by a two-bone IK in the plane the turned leg bends in,
-# and the hips come down where a leg would not reach.
+# it each ankle stands off its own hip joint as the old one stands off its (scaled as the hips), not off its own rest:
+# the two rests' stances differ (Feint's A-pose feet are twice as far apart as Lune's), and a travel from rest added to
+# a wide rest straddles. It goes up as far as puts the foot's lowest point at the old sole's height (an ankle's height
+# over the sole differs between bodies). Each foot pitches as the old one pitches from its rest, and points where the
+# hips face, toes a little out (`SPLAY`): a rest that splays the toes is not carried into every pose. The knee is solved by a two-bone IK, bent the way the old knee bends off its
+# hip-ankle line (toward the toes where the old leg is straight), and the hips come down where a leg would not reach.
 import sys
 
 import bpy
@@ -119,6 +121,38 @@ def turn_of(S_pose, n):
     return S_pose[n].to_quaternion() @ S_rest[n].to_quaternion().inverted()
 
 
+UP = Vector((0, 0, 1))
+AHEAD = Vector((0, -1, 0))  # a built model faces -y in Blender (+z in glTF)
+# How far each foot's toes turn out from where the hips face (her left is +x).
+SPLAY = {"Left": 0.21, "Right": -0.21}
+
+
+def flat(v):
+    v = v.copy()
+    v.z = 0
+    return v.normalized() if v.length > 1e-6 else AHEAD.copy()
+
+
+def foot_yaw(side, S_pose):
+    """The turn about the vertical that points the new foot (pitched from its rest as the old one is from its) where
+    the hips face, toes a little out. Not where the old foot points: a high heel's foot bone stands near upright, and
+    its heading is lost in the pitch; and a rest that splays the toes (Feint's) is not carried into every pose."""
+    foot = side + "Foot"
+    want = Matrix.Rotation(SPLAY[side], 3, "Z") @ flat(turn_of(S_pose, "Hips") @ AHEAD)
+    toes = flat(T_rest[side + "ToeBase"].translation - T_rest[foot].translation)
+    got = flat(turn_of(S_pose, foot) @ toes)
+    return got.rotation_difference(want), want
+
+
+def knee_pole(side, S_pose, toes):
+    """Which way the knee goes off the hip-ankle line: as the old one does, and toward the toes where the old leg is
+    straight."""
+    hip, knee, ankle = (S_pose[side + n].translation for n in ("UpLeg", "Leg", "Foot"))
+    axis = (ankle - hip).normalized()
+    off = (knee - hip) - axis * (knee - hip).dot(axis)
+    return off / max((S_rest[side + "Leg"].translation - S_rest[side + "UpLeg"].translation).length, 1e-6) + toes * 0.05
+
+
 def ankle_target(side, S_pose):
     """Where the new ankle goes (world): the old ankle's travel from rest, scaled as the hips', across; and up, as
     high as puts the new foot's lowest point, foot and toes turned as the old ones are, at the old sole's height."""
@@ -129,7 +163,8 @@ def ankle_target(side, S_pose):
     turn_foot, turn_toe = turn_of(S_pose, foot), turn_of(S_pose, toe)
     toe_at = turn_foot @ (toe_rest - ankle)
     low_new = min((turn_foot @ (p - ankle) if n == foot else toe_at + turn_toe @ (p - toe_rest)).z for p, n in SOLE_T[side])
-    t = ankle + (S_pose[foot].translation - S_rest[foot].translation) * hips_ratio
+    hip = side + "UpLeg"
+    t = T_rest[hip].translation + (S_pose[foot].translation - S_rest[hip].translation) * hips_ratio
     t.z = low_old * hips_ratio - low_new
     return t
 
@@ -179,11 +214,10 @@ def leg_ik(n, head, rot, ik, world):
     d = min(max(reach.length, 1e-4), (a + b) * 0.9999)
     axis = reach.normalized()
     # The knee's side: where the direction-turned thigh puts it, off the hip-ankle line.
-    knee0 = head + (rot @ LINE[n]) * a
-    pole = (knee0 - head) - axis * (knee0 - head).dot(axis)
+    pole = ik["pole" + side] - axis * ik["pole" + side].dot(axis)
     if pole.length < 1e-6:
-        pole = T_rest[side + "Leg"].to_quaternion() @ Vector((0, 0, 1))
-        pole = pole - axis * pole.dot(axis)
+        knee0 = head + (rot @ LINE[n]) * a
+        pole = (knee0 - head) - axis * (knee0 - head).dot(axis)
     pole.normalize()
     x = (a * a - b * b + d * d) / (2 * d)
     h = max(a * a - x * x, 0) ** 0.5
@@ -209,6 +243,8 @@ for act in actions:
         if PLANT:
             for side in SIDES:
                 ik["target" + side] = ankle_target(side, S_pose)
+                ik["yaw" + side], toes = foot_yaw(side, S_pose)
+                ik["pole" + side] = knee_pole(side, S_pose, toes)
             drop = hips_drop(S_pose, {side: ik["target" + side] for side in SIDES})
         for b in order:
             n = b.name
@@ -227,8 +263,9 @@ for act in actions:
                 rot = d @ T_aligned[n]
                 if PLANT and n in FLAT:
                     # A foot stands flat at rest in both rigs, whichever way their foot bones point: it turns from
-                    # its own rest as the old one turns from its, unaligned, or it would dig in a toe.
-                    rot = d @ T_rest[n].to_quaternion()
+                    # its own rest as the old one turns from its, unaligned, or it would dig in a toe; then about the
+                    # vertical to point where the old one points.
+                    rot = ik["yaw" + ("Left" if n.startswith("Left") else "Right")] @ d @ T_rest[n].to_quaternion()
                 if PLANT and n in LEG_IK:
                     rot = leg_ik(n, head, rot, ik, world)
             else:
