@@ -108,6 +108,57 @@ describe("Gaff", () => {
   });
 });
 
+describe("Gaff: the chain (ConeAbility.combo)", () => {
+  const chain = (gaff as Extract<typeof gaff, { kind: "cone" }>).combo!;
+  /** One swing at (x, z), and the time until the next may start (wind-up, then its cooldown and the moment after). */
+  const swing = (s: Scene, x: number, z: number) => {
+    s.press(0, "primary", x, z);
+    return s.run((gaff.castTime ?? 0) + Math.max(gaff.cooldown, rules.afterCast.basicMelee) + 0.05);
+  };
+  const stand = (s: Scene) => {
+    place(s.a, -6, 4.5);
+    place(s.b, -6 + gaff.range - 0.4, 4.5);
+  };
+
+  it("the 3rd swing in a row hooks: its own damage, a fading slow, and the enemy dragged in to him", () => {
+    const s = scene();
+    stand(s);
+    const first = [...swing(s, s.b.x, s.b.z), ...swing(s, s.b.x, s.b.z)];
+    expect(damageTo(first, s.b)).toBe(2 * gaff.onHit.damage);
+    expect(hasStatus(s.b, "slow")).toBe(false);
+    expect(s.a.weapon.chain).toBe(chain.every - 1);
+    const before = gap(s.a, s.b);
+    const hook = swing(s, s.b.x, s.b.z);
+    expect(damageTo(hook, s.b)).toBe(chain.onHit.damage);
+    expect(statusOf(s.b, "slow")?.fading).toBe(true);
+    expect(gap(s.a, s.b)).toBeLessThan(before - 0.5);
+    expect(gap(s.a, s.b)).toBeCloseTo(chain.onHit.pull!.stopDistance, 1);
+    // And it starts over: the next swing is a plain one.
+    expect(s.a.weapon.chain).toBe(0);
+    s.run(1.2);
+    stand(s);
+    expect(damageTo(swing(s, s.b.x, s.b.z), s.b)).toBe(gaff.onHit.damage);
+  });
+
+  it("counts a swing that misses: two at the air, and the next one at the enemy hooks", () => {
+    const s = scene();
+    stand(s);
+    swing(s, -12, 4.5);
+    swing(s, -12, 4.5);
+    expect(damageTo(swing(s, s.b.x, s.b.z), s.b)).toBe(chain.onHit.damage);
+  });
+
+  it("starts over after a pause longer than its window", () => {
+    const s = scene();
+    stand(s);
+    swing(s, s.b.x, s.b.z);
+    swing(s, s.b.x, s.b.z);
+    s.run(chain.window + 0.1);
+    expect(s.a.weapon.chain).toBe(0);
+    expect(damageTo(swing(s, s.b.x, s.b.z), s.b)).toBe(gaff.onHit.damage);
+  });
+});
+
 describe("Harpoon, rule 1: it drags the enemy to him", () => {
   it("stops them in front of him, hurt once and not slammed", () => {
     const s = scene();

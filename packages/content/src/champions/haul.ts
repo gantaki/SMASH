@@ -31,7 +31,7 @@ export const haul: Champion = {
       kind: "cone",
       id: "haul.gaff",
       name: "Gaff",
-      description: "A swing of the gaff in front of him: {14 damage}.",
+      description: "A swing of the gaff in front of him: {14 damage}. The {3}rd swing in a row hooks: {16 damage}, a fading {30%} [slow] for {1 s}, and the enemy is dragged in to him.",
       icon: "gaff",
       cooldown: 0.4,
       castTime: 0.3,
@@ -39,6 +39,13 @@ export const haul: Champion = {
       range: 3,
       halfAngleDeg: 30,
       onHit: { damage: 14 },
+      // A gaff is a hook on a pole (Battlerite's Thorn: every third blow pulls). Without the Harpoon he had nothing
+      // that keeps a foe in his reach; this is it, earned by staying there for two swings.
+      combo: {
+        every: 3,
+        window: 1.5,
+        onHit: { damage: 16, status: [{ id: "slow", amount: 0.3, duration: 1, fading: true }], pull: { stopDistance: 1.5, duration: 0.2 } },
+      },
       color: ICE,
       sfx: { cast: "windup_swing", fire: "cleave", hit: "blade_hit" },
     },

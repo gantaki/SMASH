@@ -4,6 +4,9 @@ import { withEx } from "./ex.ts";
 
 const GOLD = "#ffc93c";
 
+/** What a Cleave that lands takes off the Axe Throw's cooldown. */
+const AXE_SOONER = { slot: "secondary", seconds: 0.5 } as const;
+
 export const grakk: Champion = {
   id: "grakk",
   name: "Grakk",
@@ -20,7 +23,7 @@ export const grakk: Champion = {
       kind: "cone",
       id: "grakk.cleave",
       name: "Cleave",
-      description: "After a {0.3 s} wind-up, an axe chop straight ahead: {13 damage}. Empowered after *Counter*: {22 damage} and a {50%} [slow] for {1.5 s}.",
+      description: "After a {0.3 s} wind-up, an axe chop straight ahead: {13 damage}, and *Axe Throw* is back {0.5 s} sooner. Empowered after *Counter*: {22 damage} and a {50%} [slow] for {1.5 s}.",
       icon: "cleave",
       // A chop every 0.65 s: wind-up 0.3 + cooldown 0.35.
       cooldown: 0.35,
@@ -29,8 +32,9 @@ export const grakk: Champion = {
       // A chop, not a sweep: a narrow wedge (was ±60°, 2.9 m).
       range: 3,
       halfAngleDeg: 25,
-      onHit: { damage: 13 },
-      empoweredOnHit: { damage: 22, status: [{ id: "slow", duration: 1.5, amount: 0.5 }] },
+      // Every chop that lands brings the axe back sooner (Battlerite's Bakko): staying on a foe is how he throws again.
+      onHit: { damage: 13, cutsCooldown: AXE_SOONER },
+      empoweredOnHit: { damage: 22, status: [{ id: "slow", duration: 1.5, amount: 0.5 }], cutsCooldown: AXE_SOONER },
       color: GOLD,
       // Spine slash and hit; in code a crescent on the floor and, while empowered, gold dripping from his hand.
       vfx: { fire: "grakk_cleave_slash", hit: "grakk_cleave_hit", code: "grakk_cleave" },

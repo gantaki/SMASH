@@ -162,6 +162,14 @@ export function coneOnHit(u: ChampionUnit, a: AbilityOf<"cone">): { onHit: OnHit
   return { onHit: (giver?.kind === "veil" ? giver.ambush : undefined) ?? a.empoweredOnHit, empowered: true };
 }
 
+/** One swing of a chain (ConeAbility.combo): counted, and true when it is the one that ends it. */
+function comboSwing(u: ChampionUnit, combo: NonNullable<AbilityOf<"cone">["combo"]>): boolean {
+  const w = u.weapon;
+  w.chain = w.chain + 1 >= combo.every ? 0 : w.chain + 1;
+  w.idle = 0;
+  return w.chain === 0;
+}
+
 /**
  * Starting anything but the veil itself gives a veiled champion away (a wind-up shows a telegraph). The ambush the
  * veil was saving is spent on the empowered strike only: anything else throws it away.
@@ -455,8 +463,13 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
 
   cone(ctx, u, a) {
     // Read before the buff is spent: which blow this is.
-    const { onHit, empowered } = coneOnHit(u, a);
+    const strike = coneOnHit(u, a);
     if (a.empoweredOnHit) removeStatus(ctx, u, "empowered", "consumed");
+    // A chain counts every swing, hit or miss; its last lands the chain's own blow (an empowered strike is not one).
+    const finisher = !!a.combo && !strike.empowered && comboSwing(u, a.combo);
+    const onHit = finisher ? a.combo!.onHit : strike.onHit;
+    // (The event calls the finisher empowered too: it is drawn and heard as the heavier blow.)
+    const empowered = strike.empowered || finisher;
     const half = a.halfAngleDeg * DEG;
     // Her own lantern in the gust is blown on along the aim.
     const pet = a.blowsCompanion ? companionOf(ctx.state, u) : undefined;
@@ -499,18 +512,23 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const aim = aimDir(u);
     const cx = u.x + aim.x * a.distance;
     const cz = u.z + aim.z * a.distance;
+    // The charged blow, when it is ready: its own hit, on its own circle, and the buff is spent.
+    const empowered = !!a.empoweredOnHit && hasStatus(u, "empowered");
+    if (empowered) removeStatus(ctx, u, "empowered", "consumed");
+    const onHit = empowered ? a.empoweredOnHit! : a.onHit;
+    const radius = (empowered && a.empoweredRadius) || a.radius;
     // Read before anything moves: the companion is knocked on from where it lay.
     const push = companionPushOf(ctx.state, u, a);
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
-      if (Math.hypot(pos.x - cx, pos.z - cz) >= a.radius + pos.radius * rules.areaBodyFactor) continue;
-      if (applyOnHit(ctx, t, a.onHit, u, u.x, u.z) && t !== "orb") ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered: false });
+      if (Math.hypot(pos.x - cx, pos.z - cz) >= radius + pos.radius * rules.areaBodyFactor) continue;
+      if (applyOnHit(ctx, t, onHit, u, u.x, u.z) && t !== "orb") ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered });
     }
-    damageStructuresInArea(ctx, cx, cz, a.radius, a.onHit.damage);
+    damageStructuresInArea(ctx, cx, cz, radius, onHit.damage);
     if (a.cratePush) {
       // Batted away from the caster, not from the middle of the blow.
       for (const o of ctx.state.obstacles) {
-        if (o.kind !== "crate" || !o.alive || obstacleDistance(o, cx, cz) >= a.radius) continue;
+        if (o.kind !== "crate" || !o.alive || obstacleDistance(o, cx, cz) >= radius) continue;
         const d = Math.hypot(o.x - u.x, o.z - u.z) || 1;
         o.vx = ((o.x - u.x) / d) * a.cratePush;
         o.vz = ((o.z - u.z) / d) * a.cratePush;
@@ -519,7 +537,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       }
     }
     if (push) pushCompanion(ctx, u, push.nx, push.nz, push.distance);
-    ctx.events.push({ t: "smash", unit: u.id, x: cx, z: cz, radius: a.radius, abilityId: a.id });
+    ctx.events.push({ t: "smash", unit: u.id, x: cx, z: cz, radius, abilityId: a.id });
   },
 
   blink(ctx, u, a) {

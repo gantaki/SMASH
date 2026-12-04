@@ -1134,6 +1134,69 @@ describe("the arena stands", () => {
   });
 });
 
+describe("Pyra's Fire Bolt keeps a burn going (OnHit.prolongs)", () => {
+  const bolt = pyra.abilities.primary!;
+  if (bolt.kind !== "projectile" || !bolt.onHit.prolongs) throw new Error("expected a bolt that keeps a burn going");
+  const keep = bolt.onHit.prolongs;
+  const flight = (d: number) => bolt.castTime! + d / bolt.speed + 0.05;
+  const burning = (s: Scene, time: number) => {
+    applyStatus(ctxOf(s.state), s.b, { id: "burn", duration: 3, amount: 4 }, { source: s.a });
+    s.run(3 - time);
+  };
+
+  it("a bolt into a foe that burns: the burn runs its seconds longer", () => {
+    const s = scene("pyra", "grakk");
+    place(s.a, -4.5, 10);
+    place(s.b, -4.5, 6);
+    burning(s, 1.5);
+    const before = statusOf(s.b, "burn")!.time;
+    s.press(0, "primary", -4.5, 6);
+    const t = flight(4);
+    s.run(t);
+    expect(statusOf(s.b, "burn")!.time).toBeCloseTo(before - t + keep.seconds, 1);
+  });
+
+  it("never past the length it was put on for, and lights nothing on a foe that does not burn", () => {
+    const s = scene("pyra", "grakk");
+    place(s.a, -4.5, 10);
+    place(s.b, -4.5, 6);
+    burning(s, 2.9);
+    s.press(0, "primary", -4.5, 6);
+    s.run(flight(4));
+    expect(statusOf(s.b, "burn")!.time).toBeLessThanOrEqual(3);
+    s.run(3.5);
+    expect(hasStatus(s.b, "burn")).toBe(false);
+    s.press(0, "primary", -4.5, 6);
+    s.run(flight(4));
+    expect(s.b.hp).toBeLessThan(s.b.maxHp);
+    expect(hasStatus(s.b, "burn")).toBe(false);
+  });
+});
+
+describe("Grakk's Cleave brings the axe back sooner (OnHit.cutsCooldown)", () => {
+  const cleave = grakk.abilities.primary!;
+  if (cleave.kind !== "cone" || !cleave.onHit.cutsCooldown) throw new Error("expected a chop that cuts a cooldown");
+  const cut = cleave.onHit.cutsCooldown;
+
+  it("a chop that lands takes its seconds off the Axe Throw; one that misses does not", () => {
+    const s = scene("grakk", "pyra");
+    place(s.a, -4.5, 12);
+    place(s.b, -4.5, 12 - cleave.range + 0.5);
+    s.a.cooldowns[cut.slot] = 5;
+    s.press(0, "primary", s.b.x, s.b.z);
+    const t = cleave.castTime! + 0.05;
+    s.run(t);
+    expect(s.b.hp).toBe(s.b.maxHp - cleave.onHit.damage);
+    expect(s.a.cooldowns[cut.slot]).toBeCloseTo(5 - t - cut.seconds, 2);
+    // At the air: only time passes.
+    s.run(0.5);
+    const before = s.a.cooldowns[cut.slot];
+    s.press(0, "primary", -4.5, 20);
+    s.run(t);
+    expect(s.a.cooldowns[cut.slot]).toBeCloseTo(before - t, 2);
+  });
+});
+
 describe("Pyra's Flame Shield", () => {
   it("is instant, so it only makes room: a short shove", () => {
     const shield = pyra.abilities.q!;
@@ -1339,6 +1402,42 @@ describe("Cairn", () => {
     s.press(0, "primary", -4.5, 9);
     s.run(maul.castTime! + 0.1);
     expect(s.b.hp).toBe(hp);
+  });
+
+  it("charges the maul by itself: the charged blow lands its own hit on a wider circle, and the clock starts again", () => {
+    const s = scene("cairn", "pyra");
+    const charges = maul.charges!;
+    const strong = maul.empoweredOnHit!;
+    place(s.a, -4.5, 12);
+    // Beyond the plain circle, inside the wider one.
+    place(s.b, -4.5, 12 - maul.distance - maul.radius - s.b.radius * rules.areaBodyFactor - 0.2);
+    s.run(charges.every - 0.2);
+    expect(hasStatus(s.a, "empowered")).toBe(false);
+    s.run(0.3);
+    expect(hasStatus(s.a, "empowered")).toBe(true);
+    // Charged, the clock stands: it waits for the blow.
+    s.run(3);
+    expect(s.a.weapon.charge).toBe(0);
+    s.press(0, "primary", -4.5, 9);
+    const ev = s.run(maul.castTime! + 0.1);
+    expect(of(ev, "smash")[0]?.radius).toBe(maul.empoweredRadius);
+    expect(s.b.hp).toBe(s.b.maxHp - strong.damage);
+    expect(hasStatus(s.b, "root")).toBe(true);
+    expect(hasStatus(s.a, "empowered")).toBe(false);
+    // The next one is plain, and does not reach that far.
+    s.run(1);
+    const hp = s.b.hp;
+    s.press(0, "primary", -4.5, 9);
+    s.run(maul.castTime! + 0.1);
+    expect(s.b.hp).toBe(hp);
+  });
+
+  it("Stoneskin charges the maul at once", () => {
+    const s = scene("cairn", "pyra");
+    s.press(0, "q", s.b.x, s.b.z);
+    s.run(0.1);
+    expect(hasStatus(s.a, "empowered")).toBe(true);
+    expect(s.a.weapon.charge).toBeLessThan(0.2);
   });
 
   const wallA = cairn.abilities.secondary!;

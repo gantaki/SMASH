@@ -3,7 +3,7 @@
 // New *mechanics* need a new `kind` here plus one behaviour in packages/sim/src/abilities.ts.
 // Status effects (stun, slow, burn, shield, ...) are described in ./statuses.ts.
 
-import type { StatusSpec } from "./statuses.ts";
+import type { StatusId, StatusSpec } from "./statuses.ts";
 
 export type AbilitySlot = "primary" | "secondary" | "mobility" | "q" | "e" | "companion" | "ultimate";
 
@@ -37,6 +37,16 @@ export interface OnHit {
   damage: number;
   /** Status effects put on the target (statuses.ts), e.g. `[{ id: "stun", duration: 0.5 }]`. Only if the hit lands. */
   status?: readonly StatusSpec[];
+  /**
+   * A status the target already has runs `seconds` longer, never past the length it was put on for (Battlerite's
+   * Ashka, whose Fireball keeps Ignite going): Pyra's Fire Bolt keeps a burn burning. Before `status` goes on.
+   */
+  prolongs?: { id: StatusId; seconds: number };
+  /**
+   * The champion who dealt it waits `seconds` less for its `slot` (Battlerite's Bakko, Raigon, Rook): a blow that
+   * brings another button back sooner. Only off an enemy champion.
+   */
+  cutsCooldown?: { slot: AbilitySlot; seconds: number };
   /**
    * Drags the target toward the source, stopping `stopDistance` away. Pulls do not slam, with one exception a pull
    * asks for itself. `slamsIntoCompanion`: a body whose drag runs into the puller's own companion lying as cover is
@@ -397,6 +407,12 @@ export interface ConeAbility extends AbilityCommon {
   onHit: OnHit;
   /** Used instead of onHit while the caster is empowered (consumes the buff). */
   empoweredOnHit?: OnHit;
+  /**
+   * A chain (Battlerite's Freya, Thorn): every `every`-th swing in a row, hit or miss, lands `onHit` in place of the
+   * cone's own and starts the chain over; more than `window` seconds without a swing starts it over too. An empowered
+   * strike is not part of it. A basic attack's only (the chain is the champion's: ChampionUnit.weapon).
+   */
+  combo?: { every: number; window: number; onHit: OnHit };
   cratePush?: number;
   /**
    * The caster's own companion hanging in the cone (a `lantern`) is blown this many meters on along the aim, and hangs
@@ -583,6 +599,15 @@ export interface SmashAbility extends AbilityCommon {
   distance: number;
   radius: number;
   onHit: OnHit;
+  /** Used instead of onHit while the caster is empowered (consumes the buff), on a circle of `empoweredRadius` if given. */
+  empoweredOnHit?: OnHit;
+  empoweredRadius?: number;
+  /**
+   * A strike that charges by itself (Battlerite's Ulric, Ruh Kaan, Sirius): every `every` seconds without the buff, the
+   * caster is `empowered` for `hold` seconds, so the next blow is the empowered one. The clock is the champion's
+   * (ChampionUnit.weapon.charge) and stands while the buff is on.
+   */
+  charges?: { every: number; hold: number };
   cratePush?: number;
   companionPush?: number;
 }

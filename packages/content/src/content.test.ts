@@ -639,7 +639,7 @@ describe("projectiles do not pass through what they should hit", () => {
 });
 
 describe("a basic attack", () => {
-  it("carries no slow of its own, as none of Battlerite's does: a slow on one is a reward (an empowered hit)", () => {
+  it("carries no slow of its own, as none of Battlerite's does: a slow on one is a reward (an empowered hit, a chain's last swing)", () => {
     const plain = (a: Ability) => {
       const r = a as { onHit?: OnHit; kindled?: { onHit: OnHit } };
       return [r.onHit, r.kindled?.onHit].filter((h): h is OnHit => !!h);

@@ -2,6 +2,9 @@ import { boulder } from "../companions.ts";
 import type { Champion, DashAbility } from "../types.ts";
 import { withEx } from "./ex.ts";
 
+/** How long a charged Maul waits to be used before the charge is lost (and starts again). */
+const CHARGE_HOLD = 30;
+
 const MOSS = "#8fc46b";
 
 /** Mason, melee. Rebuilds the arena to suit him (walls, a ring of walls, a rolling boulder) and drives the enemy into it. */
@@ -21,7 +24,7 @@ export const cairn: Champion = {
       kind: "smash",
       id: "cairn.maul",
       name: "Maul",
-      description: "After a {0.4 s} wind-up, slams the ground ahead: {16 damage}. Bats crates away and knocks a resting *Boulder* on.",
+      description: "Slams the ground ahead after a {0.4 s} wind-up: {16 damage}. Charged every {7 s} and by *Stoneskin*: {20 damage}, [root] for {0.6 s}, a wider circle. Bats crates and a *Boulder* on.",
       icon: "maul",
       cooldown: 0.45,
       castTime: 0.4,
@@ -30,6 +33,11 @@ export const cairn: Champion = {
       distance: 2,
       radius: 1.8,
       onHit: { damage: 16 },
+      // A charged blow (Battlerite's Ulric): a root that holds a foe where Ram or the Boulder can find it. With no slow
+      // on a basic attack, it is also what keeps a foe in his reach, every few seconds and not every swing.
+      empoweredOnHit: { damage: 20, status: [{ id: "root", duration: 0.6 }] },
+      empoweredRadius: 2.2,
+      charges: { every: 7, hold: CHARGE_HOLD },
       // A crate under the blow is batted away: enough to hurt whoever it reaches.
       cratePush: 10,
       // The Boulder lying there is knocked on, like a ball off a cue.
@@ -99,13 +107,13 @@ export const cairn: Champion = {
       kind: "brace",
       id: "cairn.stoneskin",
       name: "Stoneskin",
-      description: "Stands still for {1.2 s}, taking no damage or control, then knocks everyone {around} him back for {6 damage}. The stone stays on him: a [shield] of {25} for {3.5 s}.",
+      description: "Stands still for {1.2 s}, taking no damage or control, then knocks everyone {around} him back for {6 damage}. The stone stays on him: a [shield] of {25} for {3.5 s}; *Maul* is charged.",
       icon: "stoneskin",
       cooldown: 10,
       duration: 1.2,
       radius: 3,
-      // The stone stays on him after the stance: a shield for the second after it (December 2026).
-      self: [{ id: "shield", duration: 3.5, amount: 25 }],
+      // The stone stays on him after the stance: a shield for the second after it (December 2026); and the Maul is charged.
+      self: [{ id: "shield", duration: 3.5, amount: 25 }, { id: "empowered", duration: CHARGE_HOLD }],
       onHit: { damage: 6, knockback: { distance: 3, duration: 0.18 } },
       cratePush: 8,
       color: MOSS,

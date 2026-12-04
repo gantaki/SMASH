@@ -16,7 +16,7 @@ import { flyRicochet } from "./ricochet.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { chargeShareOf, companionOf, enemiesOf, holdCharge, liesAsCover, magazineOf, onField, unitById, type ChampionUnit, type Forced, type Unit } from "./state.ts";
-import { abilityBlocked, applyStatuses, blocked, drivenWalk, endRoll, endMeltStatuses, hasStatus, runDownStatuses, stanceAbility, statFactor, statusSpeedFactor, tickPeriodicStatuses, veilOf } from "./status.ts";
+import { abilityBlocked, applyStatus, applyStatuses, blocked, drivenWalk, endRoll, endMeltStatuses, hasStatus, runDownStatuses, stanceAbility, statFactor, statusSpeedFactor, tickPeriodicStatuses, veilOf } from "./status.ts";
 
 const DEG = Math.PI / 180;
 
@@ -515,6 +515,20 @@ function magazine(ctx: Ctx, u: ChampionUnit): void {
   if (u.ammoIdle >= mag.idle) u.ammo = mag.rounds;
 }
 
+/**
+ * The basic attack's own rhythm (ChampionUnit.weapon): a chain left alone for longer than its window starts over; a
+ * strike that charges by itself (SmashAbility.charges) charges while it is not charged.
+ */
+function weapon(ctx: Ctx, u: ChampionUnit): void {
+  const a = abilityOf(u, "primary");
+  const w = u.weapon;
+  if (a?.kind === "cone" && a.combo && w.chain > 0 && (w.idle += ctx.dt) > a.combo.window) w.chain = 0;
+  if (a?.kind === "smash" && a.charges && !hasStatus(u, "empowered") && (w.charge += ctx.dt) >= a.charges.every - 1e-9) {
+    w.charge = 0;
+    applyStatus(ctx, u, { id: "empowered", duration: a.charges.hold }, { slot: "primary" });
+  }
+}
+
 export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   const { state, dt } = ctx;
   // What changes how fast its cooldowns run (tempo, lento) changes all of them, an EX's own as well.
@@ -530,8 +544,10 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   if (u.fakeOut && (u.fakeOut.time -= dt) <= 0) u.fakeOut = null;
   runDownStatuses(ctx, u);
   if (!u.dead && state.phase === "fight") magazine(ctx, u);
+  if (!u.dead && state.phase === "fight") weapon(ctx, u);
   if (u.dead) {
     u.burst = null;
+    u.weapon.chain = 0;
     u.deadTime += dt;
     u.mvx = u.mvz = 0;
     return;

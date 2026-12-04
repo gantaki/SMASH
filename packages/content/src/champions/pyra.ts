@@ -6,6 +6,8 @@ const FIRE = "#ff7a2b";
 
 /** What her shots and her Wisp's sparks add when they cross her Firewall: a small burn. */
 const KINDLE_BURN = { id: "burn", duration: 2, amount: 2 } as const;
+/** A Fire Bolt into a foe that burns: the burn runs this much longer, never past its full length. */
+const KEEP_BURNING = { id: "burn", seconds: 1 } as const;
 
 export const pyra: Champion = {
   id: "pyra",
@@ -24,7 +26,7 @@ export const pyra: Champion = {
       kind: "projectile",
       id: "pyra.fireBolt",
       name: "Fire Bolt",
-      description: "After a {0.35 s} wind-up, a bolt: {11 damage}.",
+      description: "After a {0.35 s} wind-up, a bolt: {11 damage}. On a foe that burns, the [burn] runs {1 s} longer, never past its full length.",
       icon: "bolt",
       cooldown: 0.4,
       castTime: 0.35,
@@ -32,9 +34,10 @@ export const pyra: Champion = {
       speed: 30,
       range: 11,
       radius: 0.34,
-      onHit: { damage: 11 },
+      // Keeps a burn going (Battlerite's Ashka): what her Fireball, Firewall and Wisp lit, her bolts keep alight.
+      onHit: { damage: 11, prolongs: KEEP_BURNING },
       // Through her Firewall: a small burn on top (burns do not add up: it counts only while no bigger one runs).
-      kindled: { onHit: { damage: 11, status: [KINDLE_BURN] } },
+      kindled: { onHit: { damage: 11, prolongs: KEEP_BURNING, status: [KINDLE_BURN] } },
       visual: { core: "#ffe2a0", glow: FIRE, size: 0.24 },
       cratePush: 3,
       color: FIRE,

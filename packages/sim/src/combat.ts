@@ -31,6 +31,7 @@ import {
   isUnstoppable,
   removeStatus,
   snuffDoom,
+  prolongStatus,
   stanceAbility,
   statusOf,
   statusSlot,
@@ -726,11 +727,19 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     }
     return true;
   }
+  // Before what it puts on: a burn it keeps going is the one that ran, not one it lights.
+  if (onHit.prolongs) prolongStatus(target, onHit.prolongs.id, onHit.prolongs.seconds);
   applyStatuses(ctx, target, onHit.status, { source });
   // A blow that heals whoever dealt it (OnHit.healsCaster): only off an enemy champion.
   if (onHit.healsCaster && target.kind === "champion") {
     const dealer = creditOf(ctx.state, source ?? undefined);
     if (dealer && dealer.team !== target.team) heal(ctx, dealer, onHit.healsCaster, dealer);
+  }
+  // A blow that brings one of its dealer's buttons back sooner (OnHit.cutsCooldown): only off an enemy champion.
+  if (onHit.cutsCooldown && target.kind === "champion") {
+    const dealer = creditOf(ctx.state, source ?? undefined);
+    const { slot, seconds } = onHit.cutsCooldown;
+    if (dealer && dealer.team !== target.team) dealer.cooldowns[slot] = Math.max(0, dealer.cooldowns[slot] - seconds);
   }
   // Before the shove: a slam it ends in drives in the quill this hit just left, too.
   if (onHit.barbs && !opts.noBarbs) addBarbs(ctx, target, onHit.barbs, source);

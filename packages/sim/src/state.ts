@@ -296,6 +296,12 @@ export interface ChampionUnit extends UnitBase {
    */
   ammo: number;
   ammoIdle: number;
+  /**
+   * The basic attack's own rhythm beside its cooldown: `chain`, the swings in a row of a combo (ConeAbility.combo) and
+   * `idle`, the seconds since the last; `charge`, the seconds toward the next charge of a strike that charges by
+   * itself (`chargeEvery`).
+   */
+  weapon: { chain: number; idle: number; charge: number };
   zoneTick: number;
   riftTick: number;
   /**
@@ -965,6 +971,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     heave: null,
     ammo: magazineOf(u.champion)?.rounds ?? 0,
     ammoIdle: 0,
+    weapon: { chain: 0, idle: 0, charge: 0 },
     zoneTick: 0,
     riftTick: 0,
     fakeOut: null,
