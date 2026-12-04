@@ -399,13 +399,25 @@ function holdAgainstParry(ctx: Ctx, b: ChampionUnit, input: PlayerInput): void {
   const direct = (s: AbilitySlot) => {
     const a = kitAbility(b, s, input.ex.includes(s));
     if (!a) return false;
+    // Does the line from `from` toward the aim, `length(distance to the aim)` long, meet the enemy (`reach`: what it
+    // carries beside it)?
+    const meets = (from: Vec2, length: (toward: number) => number, reach: number) => {
+      const toward = Math.hypot(input.aim.x - from.x, input.aim.z - from.z);
+      const k = length(toward) / (toward || 1);
+      return segmentDistance(foe, from, { x: from.x + (input.aim.x - from.x) * k, z: from.z + (input.aim.z - from.z) * k }) < foe.radius + reach;
+    };
     // An Encore with an enemy side (EncoreAbility.onEnemy) is a shot into the stance only when its line runs through
     // the enemy; thrown to an ally or the Fork past it, it is still thrown.
-    if (a.kind === "encore") {
-      if (!a.onEnemy) return false;
-      const len = Math.hypot(input.aim.x - b.x, input.aim.z - b.z) || 1;
-      const end = { x: b.x + ((input.aim.x - b.x) / len) * a.range, z: b.z + ((input.aim.z - b.z) / len) * a.range };
-      return segmentDistance(foe, b, end) < foe.radius + a.radius;
+    if (a.kind === "encore") return !!a.onEnemy && meets(b, () => a.range, a.radius);
+    // A slide that shoves (ScurryAbility.shoves) strikes whom it reaches on the way; one away from the enemy is a way out.
+    if (a.kind === "scurry") return !!a.shoves && meets(b, (d) => Math.min(Math.max(d, a.minRange), a.maxRange), b.radius);
+    // A companion sent rolling with a blow (Haul's anchor) strikes whom it meets on its line from where it lies.
+    if (a.kind === "companionCommand") {
+      const def = getChampion(b.champion).companion;
+      const cmd = def?.command;
+      if (!def || cmd?.kind !== "roll") return false;
+      const pet = companionOf(ctx.state, b);
+      return meets(pet && !pet.dead ? pet : b, (d) => Math.min(Math.max(d, cmd.minRange), cmd.maxRange), def.radius);
     }
     return DIRECT_KINDS.has(a.kind);
   };

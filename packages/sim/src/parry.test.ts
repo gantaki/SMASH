@@ -10,8 +10,8 @@ const fired = (ev: SimEvent[], u: { id: number }) => of(ev, "abilityFire").filte
 /** What the bot fired that lands as a direct blow (a companion command, a blink or a firewall does not). */
 const blows = (ids: string[]) => ids.filter((id) => ["projectile", "cone", "nova"].includes(abilityById(id)?.kind ?? ""));
 
-function scene(bot: ChampionId = "pyra") {
-  const state = createMatch({ seed: 7, mode: "duel", players: [{ champion: "grakk", controller: "human" }, { champion: bot, controller: "bot", difficulty: "hard" }] });
+function scene(bot: ChampionId = "pyra", seed = 7) {
+  const state = createMatch({ seed, mode: "duel", players: [{ champion: "grakk", controller: "human" }, { champion: bot, controller: "bot", difficulty: "hard" }] });
   const inputs: (PlayerInput | null)[] = [emptyInput(), null];
   for (let i = 0; i < (rules.countdown + 0.1) / TICK_DT; i++) step(state, inputs);
   const a = championOfTeam(state, 0);
@@ -62,6 +62,21 @@ describe("a bot against a parry", () => {
     for (let i = 0; i < 1.8 / TICK_DT; i++) ev.push(...step(state, inputs));
     expect(fired(ev, b)).not.toContain("trill.encore");
     expect(of(ev, "counter")).toEqual([]);
+  });
+
+  it("Haul's bot holds Belly Slide and the anchor too: a slide that shoves and a thrown anchor strike whom they reach", () => {
+    for (const seed of [5, 7, 9]) {
+      const { state, inputs, a, b, ai } = scene("haul", seed);
+      // Close enough that the slide is the way in.
+      b.z = 2;
+      setStatus(a, "counter", { time: 2, slot: "q" });
+      step(state, inputs);
+      ai.parryHold = true;
+      const ev: SimEvent[] = [];
+      for (let i = 0; i < 1.8 / TICK_DT; i++) ev.push(...step(state, inputs));
+      expect(of(ev, "counter")).toEqual([]);
+      expect(hasStatus(b, "stun")).toBe(false);
+    }
   });
 
   it("Trill's bot still throws Encore to an ally waiting on a button, away from the stance", () => {
