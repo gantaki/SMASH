@@ -109,7 +109,7 @@ def pose_distance(a, b):
 
 def set_action(act):
     arm.animation_data.action = act
-    if act.slots:
+    if getattr(act, "slots", None):  # Blender 4.4+; older Blender has no action slots
         arm.animation_data.action_slot = act.slots[0]
 
 
