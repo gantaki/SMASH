@@ -31,7 +31,7 @@ export const haul: Champion = {
       kind: "cone",
       id: "haul.gaff",
       name: "Gaff",
-      description: "A swing of the gaff in front of him: {14 damage} and a fading {25%} [slow].",
+      description: "A thrust of the gaff straight ahead: {14 damage} and a fading {25%} [slow].",
       icon: "gaff",
       cooldown: 0.4,
       castTime: 0.3,

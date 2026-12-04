@@ -26,7 +26,7 @@ colour map and capsules round the limbs instead of an auto-rig, then collapsed t
 says how. Every clip of such a body is keyed (no humanoid locomotion carries over): `tools/blender/haul_clips.py` keys
 his idle, walk (a waddle on one side flipper at a time), run (a galumphing bound on both) and hit as functions of time,
 as the Hound's are, locks a planted flipper's nail to the floor and prints both gaits measured on it. His ability clips
-(the Gaff's flat sweep, the Harpoon's throw and the yank on its line, Tangle's flick, the Belly Slide, Blubber's swell,
+(the Gaff's thrust, the Harpoon's throw and the yank on its line, Tangle's flick, the Belly Slide, Blubber's swell,
 the Anchor's whirl and sling, Heave-Ho's grab, hoist and hurl) set the hands by a two-bone IK from offsets off the
 shoulder, and the harpoon's own orientation in the world; the harpoon rides a helper bone (`Harpoon`, a copy of
 RightHand) that the throw swells to ×1.3 over the wind-up (a telegraph, with the arm drawn far back and the body

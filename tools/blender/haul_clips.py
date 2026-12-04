@@ -23,9 +23,10 @@
 # floor while it is in the air. Both gaits are measured on the planted flipper: the nail's backward speed while it is
 # on the floor, so the flippers do not skate.
 # - hit (0.4 s): the body is knocked back and down, the head snaps back and away, the arms fly up; it shakes it off.
-# - gaff (0.7 s, the blow at 0.43): a flat sweep of the harpoon round his front, from out to his right to his left.
-#   Flat because the camera looks down from behind him: a chop in the vertical plane is edge-on to it and reads as a
-#   stick that does not move.
+# - gaff (0.7 s, the blow at 0.43): a thrust of the harpoon straight ahead, held level: drawn back along his right side
+#   with that shoulder turned away, then driven out with the shoulder turned in and a lunge of the body, the point
+#   travelling about a metre along the line of the blow. Level and lengthwise because the camera looks down from
+#   behind him: a chop in the vertical plane is edge-on to it and reads as a stick that does not move.
 # - harpoon (1.1 s, let go at 0.45): cocked beside his head, then drawn on back behind his shoulder through the rest of
 #   the wind-up, the body twisting away and rearing and the harpoon swelling by a third (the telegraph), thrown from
 #   the shoulder; the harpoon in his fist (its
@@ -353,48 +354,39 @@ SR, SL = STANCE["Right"], STANCE["Left"]
 OUT_R, OUT_L = at(-1, -0.2, -0.6).normalized(), at(1, -0.2, -0.6).normalized()  # elbows out, a little back, down
 UP_R = at(-1, 0.3, 0.1).normalized()  # the right elbow raised out and ahead, the hand over the shoulder
 BACK_R = at(-0.15, -0.8, -0.55).normalized()  # the right elbow back and down (the throw)
-DOWN_R = at(-0.3, -0.3, -1).normalized()  # the right elbow down (the Gaff's flat sweep)
 
 GAFF_T = 0.7
-GAFF_STRIKE = 0.43  # where the sweep passes ahead of him (measured: the hand's fastest frame)
-GAFF_REACH = 0.42  # the hand's arc about the right shoulder (m)
-GAFF_FROM, GAFF_TO = -100, 45  # the sweep's ends, degrees from straight ahead (+ to his left)
-
-
-def gaff_hand(a):
-    """The right hand on the sweep's arc, `a` degrees from straight ahead; the harpoon points out along it."""
-    r = math.radians(a)
-    return at(GAFF_REACH * math.sin(r), GAFF_REACH * math.cos(r), -0.05)
+GAFF_STRIKE = 0.43  # the thrust's fastest frame, between the draw (0.34) and the reach (0.5)
+GAFF_BACK = at(0.0, -0.12, -0.3)  # the right hand drawn back by his side (from the right shoulder, m)
+GAFF_OUT = at(0.12, 0.44, -0.12)  # and driven out ahead (the arm is 0.51 m: nearly straight)
+GAFF_IN = 8  # the harpoon turned in toward his middle (degrees), so its point lies on the line of the blow
 
 
 def gaff(t):
-    """A flat sweep of the harpoon, read from above: drawn back with the point out to his right, then swung round
-    ahead of him and across to his left through the cone, the body twisting with it. The sweep runs from 0.3 to 0.56
-    without stopping, fastest as it passes straight ahead."""
+    """A thrust, read from above as the harpoon running out along the line of the blow: drawn back level along his
+    right side by 0.34, that shoulder turned away and the body reared a little, the free flipper on the shaft ahead;
+    driven out to 0.5 (fastest at the blow), the right shoulder turned in, the body lunging and bowing after it; held
+    out a moment, then back to the stance."""
     k = lambda keys: keyed(keys, t)  # noqa: E731
-    if t < 0.3:
-        hand = k([(0, SR[0]), (0.3, gaff_hand(GAFF_FROM))])
-        aim = k([(0, 0), (0.3, GAFF_FROM)])
-    elif t < 0.56:
-        aim = k([(0.3, GAFF_FROM), (0.56, GAFF_TO)])
-        hand = gaff_hand(aim)
-    else:
-        hand = k([(0.56, gaff_hand(GAFF_TO)), (1, SR[0])])
-        aim = k([(0.56, GAFF_TO), (1, 0)])
-    yaw = k([(0, 0), (0.3, -24), (0.56, 20), (0.7, 18), (1, 0)])
-    bow = k([(0, 0), (0.3, -4), (0.5, 10), (1, 0)])
+    yaw = k([(0, 0), (0.34, -30), (0.5, 22), (0.62, 20), (1, 0)])
+    bow = k([(0, 0), (0.34, -6), (0.5, 12), (0.62, 10), (1, 0)])
     return {
+        "hips_f": k([(0, 0), (0.34, -0.04), (0.5, 0.1), (0.62, 0.09), (1, 0)]),
+        "hips_z": k([(0, 0), (0.34, 0.01), (0.5, -0.02), (1, 0)]),
         "hips": [(U, 0.4 * yaw)],
         "spine": [(U, yaw), (L, bow)],
-        "neck": [(U, -0.5 * yaw), (L, -0.4 * bow)],
-        # The elbow down: square to the arm all round the flat arc (out to the side included, where "out" is not).
-        "ik_r": (hand, k([(0, SR[1]), (0.12, DOWN_R), (0.75, DOWN_R), (1, SR[1])]).normalized()),
-        "ik_l": (
-            k([(0, SL[0]), (0.3, at(0.1, 0.32, -0.15)), (0.56, at(0.3, -0.1, -0.22)), (1, SL[0])]),
-            k([(0, SL[1]), (0.3, OUT_L), (1, SL[1])]).normalized(),
+        "neck": [(U, -0.6 * yaw), (L, -0.4 * bow)],
+        "ik_r": (
+            k([(0, SR[0]), (0.34, GAFF_BACK), (0.5, GAFF_OUT), (0.62, GAFF_OUT), (1, SR[0])]),
+            k([(0, SR[1]), (0.2, BACK_R), (0.4, BACK_R), (0.5, OUT_R), (0.7, OUT_R), (1, SR[1])]).normalized(),
         ),
-        # Pitched over to lie flat (a little down at the end of the sweep), then turned to point along the arc.
-        "harpoon": [(L, k([(0, 6), (0.3, 86), (0.56, 96), (1, 6)])), (U, aim)],
+        # The free flipper on the shaft ahead of the fist, sliding out with it.
+        "ik_l": (
+            k([(0, SL[0]), (0.34, at(-0.2, 0.26, -0.22)), (0.5, at(-0.14, 0.4, -0.16)), (0.62, at(-0.14, 0.4, -0.16)), (1, SL[0])]),
+            k([(0, SL[1]), (0.3, OUT_L), (0.7, OUT_L), (1, SL[1])]).normalized(),
+        ),
+        # Pitched over to lie level, point ahead, and turned in a little toward the line of the blow.
+        "harpoon": [(L, k([(0, 6), (0.3, 88), (0.62, 90), (1, 6)])), (U, k([(0, 0), (0.3, GAFF_IN), (0.62, GAFF_IN), (1, 0)]))],
     }
 
 

@@ -275,6 +275,8 @@ void main() {
     m = vL.xz * uHalf;
     dist = length(vL.xz);
   }
+  // Past the widest a lobe can reach: out before any noise (most of a strip not yet revealed).
+  if (dist > 1.3) discard;
   // Lobes along the outline, as spilt water spreads: slow noise over the floor, not wisps.
   float wob = noise(vec3(m * 1.1, uSeed)) - 0.5 + 0.45 * (noise(vec3(m * 2.6, uSeed + 5.0)) - 0.5);
   // Drying: the outline creeps in, faster where the ground drinks faster, until only puddles are left.
