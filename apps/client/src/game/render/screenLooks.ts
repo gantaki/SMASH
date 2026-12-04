@@ -155,9 +155,10 @@ export function screenFrame(look: ScreenLook, s: Pick<ScreenStatus, "elapsed" | 
   switch (look.motion) {
     case "dizzy": {
       // The head swims: side to side, wider at first, then a gentle sway for as long as it lasts.
-      const sway = Math.sin(TAU * 0.9 * t);
-      f.roll = (1.6 * Math.exp(-t / 0.4) + 0.6) * DEG * sway;
-      f.dx = 0.1 * Math.sin(TAU * 0.9 * t + 0.6);
+      // Kept small: the whole arena tilting under a stun read as seasickness, not as a daze.
+      const sway = Math.sin(TAU * 0.8 * t);
+      f.roll = (0.7 * Math.exp(-t / 0.35) + 0.25) * DEG * sway;
+      f.dx = 0.04 * Math.sin(TAU * 0.8 * t + 0.6);
       break;
     }
     case "breathe": {
