@@ -198,26 +198,37 @@ export function summarizeMatch(state: MatchState): SummaryRow[] {
   return summarize(state, state.stats.players, state.winner);
 }
 
+/** What each champion did between two totals: one round's worth. */
+function between(totals: readonly PlayerStats[], before: readonly PlayerStats[] | undefined): PlayerStats[] {
+  return totals.map((p) => {
+    const b = before?.find((q) => q.unit === p.unit);
+    if (!b) return { ...p };
+    return {
+      unit: p.unit,
+      damage: p.damage - b.damage,
+      protection: p.protection - b.protection,
+      control: p.control - b.control,
+      kills: p.kills - b.kills,
+      deaths: p.deaths - b.deaths,
+    };
+  });
+}
+
 /**
  * The same table for each round that has closed, in order: what each champion did in that round alone. The MVP is on
  * the team that won the round (both teams for a replayed one).
  */
 export function summarizeRounds(state: MatchState): SummaryRow[][] {
   const { roundTotals, rounds } = state.stats;
-  return roundTotals.map((totals, i) => {
-    const before = roundTotals[i - 1];
-    const players = totals.map((p) => {
-      const b = before?.find((q) => q.unit === p.unit);
-      if (!b) return { ...p };
-      return {
-        unit: p.unit,
-        damage: p.damage - b.damage,
-        protection: p.protection - b.protection,
-        control: p.control - b.control,
-        kills: p.kills - b.kills,
-        deaths: p.deaths - b.deaths,
-      };
-    });
-    return summarize(state, players, rounds[i] ?? -1);
-  });
+  return roundTotals.map((totals, i) => summarize(state, between(totals, roundTotals[i - 1]), rounds[i] ?? -1));
+}
+
+/**
+ * The round that has just been decided, while its closing delay runs (the round card, GAME_DESIGN §2 "Match flow"):
+ * its table so far, the MVP on the team that won it. Null outside that delay.
+ */
+export function summarizeLastRound(state: MatchState): SummaryRow[] | null {
+  const { players, roundTotals, rounds } = state.stats;
+  if (rounds.length !== roundTotals.length + 1) return null;
+  return summarize(state, between(players, roundTotals[roundTotals.length - 1]), rounds[rounds.length - 1]!);
 }

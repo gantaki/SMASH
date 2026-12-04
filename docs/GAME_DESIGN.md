@@ -35,9 +35,9 @@ In one sentence: **Battlerite from a link in the browser, where every fighter is
 | Phase | Details |
 |---|---|
 | Lobby | Room by code/link, pick champion, ready up. Empty slots can be filled by bots. |
-| Countdown | 3 s, champions frozen at spawns. |
+| Countdown | 3 s. Each team may walk and aim (no button starts) inside its **spawn zone**: a half disc against its own wall, centred where the line from the middle through its spawn meets the wall, reaching 3 m past the spawn (`rules.spawnZone`, `spawnZoneOf` in `floor.ts`); the viewer's is dashed on the floor in the team's colour. Over the digits, the round's number and its stake: **Match point** in the colour of the side a round from the match, **Final round** in fire when both are (`Hud.roundTitle`). What broke or moved in the last round comes back up out of the floor, the middle first (`World.rebuild`, presentation only). |
 | Round | Fight until one team is dead. |
-| Round end | The final blow slows the game to ≈2% for 1.8 s (§6 "Death slow motion"), then 2 s, then the next round. No replay: the kill cam was removed in December 2026 ([ADR 0038](adr/0038-battlerite-cast-rhythm.md)). |
+| Round end | The final blow slows the game to ≈2% for 1.8 s (§6 "Death slow motion"), then 3 s (`rules.roundEndDelay`), then the next round. **Round won** or **Round lost** from the moment it ends, and once the slow motion is over the **round card** under it (`Hud.roundEnd`): in a team fight the round's MVP (its portrait, damage, control and kills in that round, `summarizeLastRound`), in a duel the winner and the health it kept, as blocks. The round's new pip is ringed in gold until the fight starts again. A draw only says it is replayed. No replay: the kill cam was removed in December 2026 ([ADR 0038](adr/0038-battlerite-cast-rhythm.md)). |
 | Match | **First to 3 round wins** (best of 5; `rules.roundsToWin`; it was first to 2 until November 2026). |
 | Match end | The **match score** (below), then rematch or menu. |
 

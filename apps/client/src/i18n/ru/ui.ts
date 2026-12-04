@@ -32,12 +32,16 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "{{ex}}: EX versions": "{{ex}} — EX-версии",
   "{{ms}} ms": "{{ms}} мс",
   Training: "Полигон",
+  "Round won": "Раунд за вами",
+  "Round lost": "Раунд проигран",
+  "Match point": "Матч-пойнт",
+  "Final round": "Решающий раунд",
+  Kills: "Убийства",
+  "Health left": "Осталось здоровья",
 
   // game/render/GameView.ts
   "Fight!": "В бой!",
   "Draw: the round is replayed": "Ничья: раунд переигрывается",
-  "Round won": "Раунд за вами",
-  "Round lost": "Раунд проигран",
   cancel: "отмена",
   "Countered!": "Контрудар!",
   "Wall slam!": "Об стену!",

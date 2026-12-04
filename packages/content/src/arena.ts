@@ -68,7 +68,10 @@ export const rules: MatchRules = {
   tickRate: 60,
   roundsToWin: 3,
   countdown: 3,
-  roundEndDelay: 2,
+  // The round card (the round's MVP) stands for most of it, after the death slow motion.
+  roundEndDelay: 3,
+  // The countdown's spawn zone: a half disc against the team's own wall, reaching this far past its spawn.
+  spawnZone: { ahead: 3 },
   cancelCast: { cooldown: 1 },
   pressGrace: 0.1,
   // Battlerite's PostCastTime medians (ranged M1 0.1, melee M1 0.25, other buttons 0.2) and its 0.2 s global cooldown.

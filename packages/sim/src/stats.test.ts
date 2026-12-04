@@ -2,7 +2,7 @@
 // champion from the sim's own events, and the MVP picked from them.
 import { describe, expect, it } from "vitest";
 import { score } from "@smash/content";
-import { TICK_DT, createMatch, createRng, runBotMatch, scoreOf, step, summarizeMatch, summarizeRounds, type ChampionUnit, type MatchState, type SimEvent } from "./index.ts";
+import { TICK_DT, createMatch, createRng, runBotMatch, scoreOf, step, summarizeLastRound, summarizeMatch, summarizeRounds, type ChampionUnit, type MatchState, type SimEvent } from "./index.ts";
 import { heal, hurt, stun } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { foldEvents, recordStats } from "./stats.ts";
@@ -161,6 +161,30 @@ describe("match score", () => {
     expect(rounds[1]!.filter((r) => r.mvp).map((r) => r.unit)).toEqual([s.d.id]);
     // The match table is still the whole match.
     expect(summarizeMatch(s.state).find((r) => r.unit === s.a.id)!.damage).toBe(55);
+  });
+
+  it("gives the round just decided its own table while it closes, for the round card", () => {
+    const s = scene();
+    s.run((ctx) => hurt(ctx, s.c, 40, s.a, { exact: true }));
+    expect(summarizeLastRound(s.state)).toBeNull();
+    foldEvents(s.state, [
+      { t: "roundEnd", winner: 0, score: [1, 0] },
+      { t: "phase", phase: "roundEnd", round: 1 },
+    ]);
+    const first = summarizeLastRound(s.state)!;
+    expect(first.find((r) => r.unit === s.a.id)!.damage).toBe(40);
+    expect(first.filter((r) => r.mvp).map((r) => r.unit)).toEqual([s.a.id]);
+    foldEvents(s.state, [{ t: "phase", phase: "countdown", round: 2 }]);
+    expect(summarizeLastRound(s.state)).toBeNull();
+    s.run((ctx) => hurt(ctx, s.a, 30, s.d, { exact: true }));
+    foldEvents(s.state, [
+      { t: "roundEnd", winner: 1, score: [1, 1] },
+      { t: "phase", phase: "roundEnd", round: 2 },
+    ]);
+    // The second round alone: what the first gave is not in it.
+    const second = summarizeLastRound(s.state)!;
+    expect(second.find((r) => r.unit === s.a.id)!.damage).toBe(0);
+    expect(second.filter((r) => r.mvp).map((r) => r.unit)).toEqual([s.d.id]);
   });
 
   it("matches the damage events of a whole bot match and stays deterministic", () => {

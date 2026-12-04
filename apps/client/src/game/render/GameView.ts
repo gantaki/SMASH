@@ -41,6 +41,7 @@ import { setInkAmbient, setInkViewport } from "./toon.ts";
 import { resetZone, setVoid, voidIsOn } from "./zone.ts";
 import { Hazards } from "./Hazards.ts";
 import { ObjectivesView } from "./Objectives.ts";
+import { SpawnZoneView } from "./SpawnZone.ts";
 import { Overlay } from "./Overlay.ts";
 import { Particles } from "./Particles.ts";
 import { RAGDOLL, blowOf, impulseFor, type Blow, type Impulse, type RagdollWorld } from "./Ragdoll.ts";
@@ -152,6 +153,7 @@ export class GameView {
   private readonly fx: Fx;
   private readonly hazards: Hazards;
   private readonly objectives: ObjectivesView;
+  private readonly spawnZone: SpawnZoneView;
   private readonly fog: Fog;
   /** Enemy units the fog of war hides from the viewer right now. */
   private readonly hidden = new Set<number>();
@@ -284,7 +286,8 @@ export class GameView {
     };
     this.hazards = new Hazards(this.particles);
     this.objectives = new ObjectivesView(viewerTeam);
-    scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.fx.group, this.particles.points);
+    this.spawnZone = new SpawnZoneView(viewerTeam);
+    scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.spawnZone.group, this.fx.group, this.particles.points);
     // Every code effect's shaders compiled in the background now, and kept for the match: a cast must not compile
     // (or recompile) a shader mid-frame (vfx/warm.ts).
     const warm = warmEffects(this.renderer, scene, this.camera, this.fx.warmCtx(state));
@@ -745,6 +748,7 @@ export class GameView {
     this.hazards.update(state, time, dt);
     this.world.setVoid(this.hazards.voidDrawn);
     this.objectives.update(state, time, dt);
+    this.spawnZone.update(state, dt);
     this.fx.sync(state, time, dt, this.pose);
     this.particles.update(dt);
 
@@ -1143,13 +1147,15 @@ export class GameView {
             this.cb.message(t("Fight!"), 0.8, true);
             this.sound("round_start");
           } else if (e.phase === "countdown") {
+            // The round's title over the countdown is the HUD's (Hud.roundTitle). What broke comes back up.
             this.reset(state);
-            this.cb.message(t("Round {{n}}", { n: e.round }), 1.1, true);
+            this.world.rebuild(state);
           }
           break;
         case "roundEnd": {
           const won = e.winner === this.viewerTeam;
-          this.cb.message(e.winner === -1 ? t("Draw: the round is replayed") : won ? t("Round won") : t("Round lost"), 2.2, true);
+          // A round won or lost gets its title and card from the HUD (Hud.roundEnd); a draw only says so.
+          if (e.winner === -1) this.cb.message(t("Draw: the round is replayed"), 2.2, true);
           this.sound(won ? "round_win" : "round_lose");
           break;
         }

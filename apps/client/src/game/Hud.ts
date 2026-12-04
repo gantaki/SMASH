@@ -5,13 +5,13 @@
 
 import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
 import { abilityTipHtml, kitRowHtml } from "../ui/abilityText.ts";
-import { abilityBlocker, centerIncome, mouthBlocks, statusStrength, type ChampionUnit, type MatchState } from "@smash/sim";
+import { abilityBlocker, centerIncome, championOfTeam, mouthBlocks, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
 import { unitTag } from "./render/statusTags.ts";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL } from "../ui/icons.ts";
 import { abilityDescription, keyLabel } from "../i18n/content.ts";
-import { t } from "../i18n/t.ts";
+import { fixed, t } from "../i18n/t.ts";
 import { hotRound } from "./render/Overlay.ts";
 
 /**
@@ -37,6 +37,12 @@ const BURST_MS = 700;
 /** The slot's card: how far over the slot it stands, and how close to the screen's edge it may come (px). */
 const TIP_GAP = 14;
 const TIP_EDGE = 12;
+/**
+ * The round card comes in under the round's title once this much game time of the closing delay has run: the death
+ * slow motion holds game time nearly still, so the card waits for it to end (render/feel.ts, finalSlowHold).
+ */
+const CARD_AFTER = 0.12;
+const CROWN = `<svg viewBox="0 0 24 16" aria-hidden="true"><path d="M2 14 L1 3 L7 8 L12 1 L17 8 L23 3 L22 14 Z"/></svg>`;
 
 interface SlotView {
   el: HTMLElement;
@@ -81,6 +87,12 @@ export class Hud {
   private readonly tip: HTMLElement;
   private readonly sheet: HTMLElement;
   private tipSlot: AbilitySlot | null = null;
+  /** A team fight (more than one champion a side): the round card names the MVP; in a duel, how close it was. */
+  private readonly teams: boolean;
+  /** What the round's title and card show now ("" while they are away). */
+  private roundEndShown = "";
+  /** What the countdown's title shows now ("" while it is away). */
+  private roundTitleShown = "";
   /** Fired once each time the energy bar fills up. */
   onEnergyFull: (() => void) | null = null;
 
@@ -98,6 +110,7 @@ export class Hud {
     root.classList.toggle("spar", training && enemy.controller !== "dummy");
     // A team fight (2v2): the scoreboard also shows each team's health as a whole, and a mate's frame its status.
     const teams = champs.filter((u) => u.team === me.team).length > 1;
+    this.teams = teams;
     const frameHtml = (u: ChampionUnit): string => {
       const c = getChampion(u.champion);
       const ally = u.team === me.team;
@@ -154,6 +167,8 @@ export class Hud {
       <div class="team me">${team(true)}</div>
       <div class="team foe">${team(false)}</div>
       <div class="msg"></div>
+      <div class="round-title"><div class="rt-over"></div><div class="rt-big"></div></div>
+      <div class="round-end"><div class="re-title"></div><div class="re-card" hidden></div></div>
       <div class="dock">
         <div class="slots">${slotHtml}</div>
         <div class="hint">${hint}</div>
@@ -404,21 +419,112 @@ export class Hud {
       this.q(".clock").classList.toggle("danger", state.suddenDeath.active);
       this.lastClock = clock;
     }
-    const score = `${state.score[0]}:${state.score[1]}:${state.round}`;
+    // The round just won rings its new pip in gold, through the closing delay and the next countdown.
+    const between = state.phase === "roundEnd" || state.phase === "countdown";
+    const fresh = between ? (state.stats.rounds[state.stats.rounds.length - 1] ?? -1) : -1;
+    const score = `${state.score[0]}:${state.score[1]}:${state.round}:${fresh}`;
     if (score !== this.lastScore) {
       this.lastScore = score;
       this.q(".rnd").textContent = this.training ? t("Training") : t("Round {{n}}", { n: state.round });
       for (const el of this.root.querySelectorAll<HTMLElement>(".pips")) {
-        const won = state.score[Number(el.dataset.team) as 0 | 1];
+        const team = Number(el.dataset.team) as Team;
+        const won = state.score[team];
         el.innerHTML = this.training
           ? ""
-          : Array.from({ length: rules.roundsToWin }, (_, i) => `<i class="pip${i < won ? " on" : ""}"></i>`).join("");
+          : Array.from({ length: rules.roundsToWin }, (_, i) => `<i class="pip${i < won ? " on" : ""}${fresh === team && i === won - 1 ? " new" : ""}"></i>`).join("");
       }
     }
+    this.roundEnd(state, me);
+    this.roundTitle(state, me);
     if (this.messageTime > 0) {
       this.messageTime -= dt;
       if (this.messageTime <= 0) this.q(".msg").classList.remove("show");
     }
+  }
+
+  /**
+   * Over the countdown's digits: the round's number, and what is at stake when a side is a round from the match (in
+   * its colour), or both are (the final round, in fire).
+   */
+  private roundTitle(state: MatchState, me: ChampionUnit): void {
+    const box = this.q(".round-title");
+    if (this.training || state.phase !== "countdown") {
+      if (this.roundTitleShown) box.classList.remove("show");
+      this.roundTitleShown = "";
+      return;
+    }
+    const point = rules.roundsToWin - 1;
+    const mine = state.score[me.team] >= point;
+    const theirs = state.score[me.team === 0 ? 1 : 0] >= point;
+    const stake = mine && theirs ? "final" : mine ? "ally" : theirs ? "foe" : "";
+    const key = `${state.round}:${stake}`;
+    if (key === this.roundTitleShown) return;
+    this.roundTitleShown = key;
+    this.q(".rt-over").textContent = t("Round {{n}}", { n: state.round });
+    const big = this.q(".rt-big");
+    big.textContent = stake === "final" ? t("Final round") : stake ? t("Match point") : "";
+    big.className = `rt-big ${stake}`;
+    big.hidden = !stake;
+    box.classList.add("show");
+  }
+
+  /**
+   * The round just decided (GAME_DESIGN §2 "Match flow"): its title from the moment it ends, then, once the death slow
+   * motion is over, the card under it: the MVP of the side that won it in a team fight, the winner and the health it
+   * kept in a duel. A replayed draw keeps its plain message (GameView).
+   */
+  private roundEnd(state: MatchState, me: ChampionUnit): void {
+    const box = this.q(".round-end");
+    const winner = state.stats.rounds[state.stats.rounds.length - 1];
+    if (this.training || state.phase !== "roundEnd" || winner === undefined || winner === -1) {
+      if (this.roundEndShown) box.classList.remove("show");
+      this.roundEndShown = "";
+      return;
+    }
+    const card = state.phaseTime <= rules.roundEndDelay - CARD_AFTER;
+    const key = `${state.round}:${card}`;
+    if (key === this.roundEndShown) return;
+    this.roundEndShown = key;
+    const won = winner === me.team;
+    const title = this.q(".re-title");
+    title.textContent = won ? t("Round won") : t("Round lost");
+    title.className = `re-title ${won ? "won" : "lost"}`;
+    box.classList.add("show");
+    const el = this.q(".re-card");
+    const html = card ? this.roundCardHtml(state, winner, won) : "";
+    el.innerHTML = html;
+    el.hidden = !html;
+    const bar = el.querySelector<HTMLElement>(".re-hp .blks");
+    const u = championOfTeam(state, winner);
+    if (bar && u) new BlockBar(bar, false).update(u.hp, 0, u.maxHp, healthBlocks(u.maxHp));
+  }
+
+  private roundCardHtml(state: MatchState, winner: Team, won: boolean): string {
+    const rows = summarizeLastRound(state);
+    if (!rows) return "";
+    const stat = (label: string, value: string): string => `<div class="re-st"><small>${esc(label)}</small><b>${value}</b></div>`;
+    const plate = (champion: string, badge: boolean, stats: string): string => {
+      const c = getChampion(champion);
+      const tile = TILES[champion];
+      const face = tile ? `<img src="${tile}" alt="" draggable="false">` : `<svg viewBox="0 0 48 48" aria-hidden="true">${CHAMPION_EMBLEMS[champion] ?? ""}</svg>`;
+      const mvp = badge ? ` <b class="mvp">${CROWN}MVP</b>` : "";
+      return `<div class="re-plate ${won ? "ally" : "foe"}"><div class="re-face">${face}</div><div class="re-who"><div class="re-name">${esc(c.name)}${mvp}</div><div class="re-stats">${stats}</div></div></div>`;
+    };
+    if (this.teams) {
+      const best = rows.find((r) => r.mvp);
+      if (!best) return "";
+      return plate(
+        best.champion,
+        true,
+        stat(t("Damage"), String(Math.round(best.damage))) + stat(t("Control"), esc(t("{{n}} s", { n: fixed(best.control, 1) }))) + stat(t("Kills"), String(best.kills)),
+      );
+    }
+    // A duel: the winner is always the best of its side, so the card says how close it was.
+    const u = championOfTeam(state, winner);
+    const row = u && rows.find((r) => r.unit === u.id);
+    if (!u || !row) return "";
+    const left = `${Math.ceil(u.hp)}<i> / ${Math.round(u.maxHp)}</i><span class="re-hp"><span class="blks"></span></span>`;
+    return plate(u.champion, false, stat(t("Health left"), left) + stat(t("Damage"), String(Math.round(row.damage))));
   }
 
   dispose(): void {

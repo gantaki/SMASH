@@ -6,7 +6,7 @@ import { applyOnHit, damageStructuresInArea, dropCarried, hittables, knock, move
 import { feedCompanion, launchCompanion, pushCompanion } from "./companions.ts";
 import { carried, mouthMoveFactor, updateMouth } from "./mouth.ts";
 import type { Ctx } from "./context.ts";
-import { wallPenetration } from "./floor.ts";
+import { spawnZoneOf, wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { TICK_DT } from "./tick.ts";
 import { angleDiff } from "./math.ts";
@@ -87,6 +87,27 @@ function walk(ctx: Ctx, u: ChampionUnit): void {
   }
   u.x += u.mvx * ctx.dt;
   u.z += u.mvz * ctx.dt;
+}
+
+/** Holds a champion inside its team's spawn zone (rules.spawnZone): at its edge it slides along it. */
+function keepInSpawnZone(ctx: Ctx, u: ChampionUnit): void {
+  const zone = spawnZoneOf(ctx.state, u.team);
+  if (!zone) return;
+  const dx = u.x - zone.x;
+  const dz = u.z - zone.z;
+  const d = Math.hypot(dx, dz);
+  const r = zone.radius - u.radius;
+  if (d <= r || d < 1e-9) return;
+  u.x = zone.x + (dx / d) * r;
+  u.z = zone.z + (dz / d) * r;
+  // What is left of its pace runs along the edge, not into it.
+  const nx = dx / d;
+  const nz = dz / d;
+  const out = u.mvx * nx + u.mvz * nz;
+  if (out > 0) {
+    u.mvx -= out * nx;
+    u.mvz -= out * nz;
+  }
 }
 
 function land(ctx: Ctx, u: ChampionUnit, leap: NonNullable<ChampionUnit["leap"]>): void {
@@ -494,6 +515,10 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
     flyRicochet(ctx, u);
   } else if (!blocked(u, "move") && fight && !u.brace) {
     walk(ctx, u);
+  } else if (state.phase === "countdown") {
+    // The countdown: walking (and aiming) is free inside the team's spawn zone, nothing else is.
+    walk(ctx, u);
+    keepInSpawnZone(ctx, u);
   } else {
     u.mvx = u.mvz = 0;
   }
