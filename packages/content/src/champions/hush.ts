@@ -40,7 +40,7 @@ export const hush: Champion = {
         // has to be able to duel, as Battlerite's did; December 2026).
         cooldown: 0.25,
         castTime: 0.3,
-        castMoveMultiplier: 0.5,
+        castMoveMultiplier: 0.2,
         speed: 30,
         range: 11,
         radius: 0.3,
@@ -59,7 +59,7 @@ export const hush: Champion = {
         name: "Swarm",
         description: "Throws {5} dusts at once, {8°} apart. An ally they pass gets [regen] {6} a second for {2 s}; each through the *Lantern Moth* feeds it.",
         castTime: 0.35,
-        castMoveMultiplier: 0.35,
+        castMoveMultiplier: 0.2,
         // A shotgun: what lands is the damage. One heal an ally, however many dusts pass it (regen does not add up).
         fan: { count: 5, spreadDeg: 8, onePerTarget: true },
         throughAlly: [{ id: "regen", amount: 6, duration: 2 }],
@@ -130,7 +130,7 @@ export const hush: Champion = {
       icon: "eyespots",
       cooldown: 10,
       castTime: 0.35,
-      castMoveMultiplier: 0.4,
+      castMoveMultiplier: 0.1,
       speed: 34,
       range: 9,
       radius: 0.35,

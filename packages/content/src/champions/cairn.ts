@@ -153,7 +153,7 @@ export const cairn: Champion = {
       cooldown: 0,
       energyCost: 100,
       castTime: 0.4,
-      castMoveMultiplier: 0.6,
+      castMoveMultiplier: 0,
       maxRange: 6,
       radius: 4.5,
       segments: 10,

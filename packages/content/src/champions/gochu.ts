@@ -157,7 +157,7 @@ export const gochu: Champion = {
       cooldown: 0,
       energyCost: 100,
       castTime: 0.3,
-      castMoveMultiplier: 0.5,
+      castMoveMultiplier: 0,
       maxRange: 11,
       radius: 3.4,
       delay: 0.8,

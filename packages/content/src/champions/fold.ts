@@ -36,7 +36,7 @@ export const fold: Champion = {
       // A shot every 0.7 s: 12.9 damage a second, low for a ranged kit; her damage is where the gates put it.
       cooldown: 0.4,
       castTime: 0.3,
-      castMoveMultiplier: 0.45,
+      castMoveMultiplier: 0.1,
       speed: 30,
       range: 11,
       radius: 0.3,
@@ -139,7 +139,7 @@ export const fold: Champion = {
       cooldown: 0,
       energyCost: 100,
       castTime: 0.5,
-      castMoveMultiplier: 0.5,
+      castMoveMultiplier: 0,
       maxRange: 8,
       halfLength: 5,
       depth: 4,

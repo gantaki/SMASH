@@ -36,7 +36,7 @@ export const trill: Champion = {
       // A shot every 0.55 s: 16.4 damage a second, a little over Hush's dust (8 was 14.5).
       cooldown: 0.25,
       castTime: 0.3,
-      castMoveMultiplier: 0.5,
+      castMoveMultiplier: 0.2,
       speed: 30,
       range: 11,
       radius: 0.3,
@@ -150,7 +150,7 @@ export const trill: Champion = {
       energyCost: 100,
       // Long enough to be stopped: a stun or a shove on the wind-up, and the bar is still his.
       castTime: 0.4,
-      castMoveMultiplier: 0.4,
+      castMoveMultiplier: 0,
       radius: 7,
       seconds: 2,
       sampleInterval: 0.1,
