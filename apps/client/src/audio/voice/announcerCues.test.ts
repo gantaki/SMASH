@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { rules } from "@smash/content";
 import { TICK_DT, champions, createMatch, emptyInput, step, type ChampionUnit, type MatchState, type SimEvent } from "@smash/sim";
-import { ANNOUNCER_EVENTS, ANNOUNCER_RULES, announcerVoice } from "./announcer.ts";
+import { ANNOUNCER_EVENTS, ANNOUNCER_LINES, ANNOUNCER_RULES } from "./announcer.ts";
 import { AnnouncerCues } from "./announcerCues.ts";
 
 const players = (n: number) => Array.from({ length: n }, (_, i) => ({ champion: i % 2 ? "grakk" : "pyra", controller: "human" }) as const);
@@ -106,7 +106,7 @@ describe("announcer cues", () => {
 describe("announcer pack", () => {
   it("has a line for every moment, and a sane rule", () => {
     for (const event of ANNOUNCER_EVENTS) {
-      expect(announcerVoice.lines[event]?.length, event).toBeGreaterThan(0);
+      expect(ANNOUNCER_LINES[event].length, event).toBeGreaterThan(0);
       expect(ANNOUNCER_RULES[event].delay, event).toBeGreaterThanOrEqual(0);
     }
   });

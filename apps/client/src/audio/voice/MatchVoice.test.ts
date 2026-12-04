@@ -114,6 +114,6 @@ describe("MatchVoice", () => {
       });
       voice.update();
     }
-    expect(ids()).toEqual([voiceSoundId("announcer", "round1"), voiceSoundId("announcer", "fight"), voiceSoundId("pyra", "intro")]);
+    expect(ids()).toEqual([voiceSoundId("announcer/male", "round1"), voiceSoundId("announcer/male", "fight"), voiceSoundId("pyra", "intro")]);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PlayOptions } from "../AudioEngine.ts";
+import type { AnnouncerVoice } from "./announcer.ts";
 import { VOICE_MIX, VOICE_RULES } from "./events.ts";
 import { voiceSoundId } from "./packs.ts";
 import { VoiceDirector, type VoiceOutput } from "./VoiceDirector.ts";
@@ -11,7 +12,7 @@ interface Played {
 }
 
 /** An audio engine that plays nothing: it records what was asked of it, and a test ends a line by hand. */
-function setup(opts: { loaded?: boolean; roll?: number } = {}) {
+function setup(opts: { loaded?: boolean; roll?: number; announcer?: AnnouncerVoice | null } = {}) {
   const played: Played[] = [];
   const state = { time: 100, loaded: opts.loaded ?? true, roll: opts.roll ?? 0, loads: [] as (() => void)[] };
   const audio: VoiceOutput = {
@@ -26,7 +27,7 @@ function setup(opts: { loaded?: boolean; roll?: number } = {}) {
       };
     },
   };
-  const director = new VoiceDirector(audio, () => state.roll, () => state.time);
+  const director = new VoiceDirector(audio, () => state.roll, () => state.time, () => (opts.announcer === undefined ? "male" : opts.announcer));
   /** Time passes; a frame is drawn. */
   const wait = (seconds: number) => {
     state.time += seconds;
@@ -166,14 +167,14 @@ describe("VoiceDirector", () => {
   it("the announcer holds the floor: a champion's line that comes due while it speaks waits for it", () => {
     const { director, played, wait, end } = setup();
     expect(director.announce("fight")).toBe(true);
-    expect(played.map((p) => p.id)).toEqual([voiceSoundId("announcer", "fight")]);
+    expect(played.map((p) => p.id)).toEqual([voiceSoundId("announcer/male", "fight")]);
     // Slam has a delay; by then the announcer is still speaking.
     director.say(1, "pyra", "slam");
     wait(VOICE_RULES.slam.delay + 0.1);
     expect(played).toHaveLength(1);
     end(played[0]!);
     wait(0.01);
-    expect(played.map((p) => p.id)).toEqual([voiceSoundId("announcer", "fight"), id("slam")]);
+    expect(played.map((p) => p.id)).toEqual([voiceSoundId("announcer/male", "fight"), id("slam")]);
   });
 
   it("the announcer does not wait for a champion: it speaks over a line already being said", () => {
@@ -181,7 +182,7 @@ describe("VoiceDirector", () => {
     director.say(1, "pyra", "death");
     director.announce("enemyDown");
     wait(1);
-    expect(played.map((p) => p.id)).toEqual([id("death"), voiceSoundId("announcer", "enemyDown")]);
+    expect(played.map((p) => p.id)).toEqual([id("death"), voiceSoundId("announcer/male", "enemyDown")]);
     expect(played[0]!.stopped).toBe(false);
   });
 
@@ -197,6 +198,15 @@ describe("VoiceDirector", () => {
     wait(VOICE_MIX.late);
     end(played[0]!);
     wait(0.01);
-    expect(played.map((p) => p.id)).toEqual([voiceSoundId("announcer", "victory")]);
+    expect(played.map((p) => p.id)).toEqual([voiceSoundId("announcer/male", "victory")]);
+  });
+
+  it("the announcer speaks in the voice the player picked, and not at all when it is off", () => {
+    const female = setup({ announcer: "female" });
+    female.director.announce("fight");
+    expect(female.played.map((p) => p.id)).toEqual([voiceSoundId("announcer/female", "fight")]);
+    const off = setup({ announcer: null });
+    expect(off.director.announce("fight")).toBe(false);
+    expect(off.played).toEqual([]);
   });
 });

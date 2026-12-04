@@ -1,13 +1,14 @@
 // Small Web Audio sample player. Presentation only: the game loop calls play() and never waits on it.
-// Routing: source → per-play gain (→ optional stereo panner) → bus gain ("sfx", "cue" or "voice") → sounds gain
-// (the "Sound" setting) → master gain → compressor (gentle limiter) → destination. A cue with `duck` lowers the "sfx" bus while it rings.
+// Routing: source → per-play gain (→ optional stereo panner) → bus gain ("sfx", "cue" or "voice") → level gain
+// ("sfx" and "cue" the "Effects volume", "voice" the "Voice volume") → sounds gain (the "Sound" setting) → master gain
+// (the "Master volume") → compressor (gentle limiter) → destination. A cue with `duck` lowers the "sfx" bus while it rings.
 // The sounds of manifest.ts load as soon as the context exists (`prime` on the loading screen, or the first gesture);
 // a set registered later (a champion's voice pack) loads when asked for.
 // Music streams from an <audio> element: element → fade gain (the "Music" setting) → dim gain (pause) → duck
-// gain → master. The two switches are settings (settings/settings.ts, ADR 0026): the engine follows the store, and
-// the M and N keys, the menu's button and the settings panel all set the store.
+// gain → music level (the "Music volume") → master. The switches and the levels are settings (settings/settings.ts,
+// ADR 0026): the engine follows the store, and the M and N keys, the menu's button and the settings panel all set it.
 
-import { settings as globalSettings, type SettingsStore } from "../settings/settings.ts";
+import { settings as globalSettings, type Settings, type SettingsStore } from "../settings/settings.ts";
 import { MUSIC, MUSIC_MIX, SOUNDS, SOUND_IDS, type SoundBus, type SoundDef } from "./manifest.ts";
 
 export interface PlayOptions {
@@ -26,6 +27,8 @@ const MAX_VOICES = 24;
 
 const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);
 
+/** Time constant of a level change from the settings (a slider dragged), seconds: smooth, without zipper noise. */
+const LEVEL_GLIDE = 0.03;
 /** Time constant of the fade when a sound is stopped early, seconds. */
 const STOP_FADE = 0.012;
 /** Time constants of the duck: how fast the world drops under a cue, and how slowly it comes back. */
@@ -39,6 +42,8 @@ export class AudioEngine {
   private sounds: GainNode | null = null;
   private limiter: DynamicsCompressorNode | null = null;
   private buses: Record<SoundBus, GainNode> | null = null;
+  /** The levels of the settings, under the master: effects (the "sfx" and "cue" buses), voices, music. */
+  private levels: { effects: GainNode; voice: GainNode; music: GainNode } | null = null;
   private music: { el: HTMLAudioElement; fade: GainNode; dim: GainNode; duck: GainNode; id: string } | null = null;
   /** Track the game asked for; it starts once the context is unlocked. */
   private wantMusic: string | null = null;
@@ -57,7 +62,6 @@ export class AudioEngine {
   private readonly lastVariant = new Map<string, number>();
   private readonly lastPlayed = new Map<string, number>();
   private voices = 0;
-  private volume = 0.8;
   /** The switches as last applied, to tell which one a change of the store was. */
   private soundOn: boolean;
   private musicOn: boolean;
@@ -69,14 +73,16 @@ export class AudioEngine {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
+        // Kept here before the switches and the master volume were settings, where "muted" silenced the music too:
+        // carried over once, then forgotten.
         const saved = JSON.parse(raw) as { volume?: unknown; muted?: unknown; music?: unknown };
-        if (typeof saved.volume === "number" && Number.isFinite(saved.volume)) this.volume = clamp(saved.volume, 0, 1);
-        // Kept here before the switches were settings, where "muted" silenced the music too: carried over once.
+        // It was the master gain itself; the setting is heard squared (applyLevels): the same loudness is its root.
+        if (typeof saved.volume === "number" && Number.isFinite(saved.volume)) store.set("volume", Math.sqrt(clamp(saved.volume, 0, 1)));
         if (saved.muted === true) {
           store.set("sound", false);
           store.set("music", false);
         } else if (saved.music === false) store.set("music", false);
-        if ("muted" in saved || "music" in saved) this.persist();
+        localStorage.removeItem(STORAGE_KEY);
       }
     } catch {
       // Storage unavailable or corrupt: keep defaults.
@@ -95,8 +101,9 @@ export class AudioEngine {
     return this.musicOn;
   }
 
+  /** The "Master volume" setting, 0..1. */
   get masterVolume(): number {
-    return this.volume;
+    return this.store.get().volume;
   }
 
   /**
@@ -176,13 +183,20 @@ export class AudioEngine {
     limiter.connect(ctx.destination);
     const sounds = ctx.createGain();
     sounds.connect(master);
+    const effects = ctx.createGain();
+    const voiceLevel = ctx.createGain();
+    const musicLevel = ctx.createGain();
+    effects.connect(sounds);
+    voiceLevel.connect(sounds);
+    musicLevel.connect(master);
     const sfx = ctx.createGain();
     const cue = ctx.createGain();
     const voice = ctx.createGain();
-    sfx.connect(sounds);
-    cue.connect(sounds);
-    voice.connect(sounds);
+    sfx.connect(effects);
+    cue.connect(effects);
+    voice.connect(voiceLevel);
     this.buses = { sfx, cue, voice };
+    this.levels = { effects, voice: voiceLevel, music: musicLevel };
     this.ctx = ctx;
     this.master = master;
     this.sounds = sounds;
@@ -326,10 +340,9 @@ export class AudioEngine {
     this.store.set("music", on);
   }
 
+  /** Sets the "Master volume" setting. */
   setMasterVolume(v: number): void {
-    this.volume = clamp(Number.isFinite(v) ? v : 0, 0, 1);
-    this.applyMaster();
-    this.persist();
+    this.store.set("volume", clamp(Number.isFinite(v) ? v : 0, 0, 1));
   }
 
   /** Turns effects, cues and voices off or on: the "Sound" setting. The music plays on. */
@@ -340,6 +353,7 @@ export class AudioEngine {
 
   /** Brings the engine to the store's switches, after a change from anywhere: a button, a key, the settings panel. */
   private follow(): void {
+    this.applyLevels(true);
     const { sound, music } = this.store.get();
     if (sound !== this.soundOn) {
       this.soundOn = sound;
@@ -377,6 +391,7 @@ export class AudioEngine {
     this.sounds = null;
     this.limiter = null;
     this.buses = null;
+    this.levels = null;
     if (ctx && ctx.state !== "closed") void ctx.close().catch(() => undefined);
   }
 
@@ -410,7 +425,7 @@ export class AudioEngine {
       src.connect(fade);
       fade.connect(dim);
       dim.connect(duck);
-      duck.connect(master);
+      duck.connect(this.levels?.music ?? master);
       const now = ctx.currentTime;
       fade.gain.setValueAtTime(0, now);
       if (this.musicOn) fade.gain.linearRampToValueAtTime(def.volume, now + MUSIC_MIX.fadeIn);
@@ -447,16 +462,25 @@ export class AudioEngine {
   }
 
   private applyMaster(): void {
-    if (this.master) this.master.gain.value = this.volume;
     if (this.sounds) this.sounds.gain.value = this.soundOn ? 1 : 0;
+    this.applyLevels(false);
   }
 
-  private persist(): void {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({ volume: this.volume }));
-    } catch {
-      // Ignore: settings just will not survive a reload.
-    }
+  /** The settings' levels onto their gains: at once when the context is made, gliding when a slider moves. */
+  private applyLevels(glide: boolean): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.master || !this.levels) return;
+    const s: Settings = this.store.get();
+    const set = (node: GainNode, value: number) => {
+      // A level heard as loudness: the slider's middle sounds like half, not like a quarter.
+      const gain = value * value;
+      if (!glide) node.gain.value = gain;
+      else if (Math.abs(node.gain.value - gain) > 1e-4) node.gain.setTargetAtTime(gain, ctx.currentTime, LEVEL_GLIDE);
+    };
+    set(this.master, s.volume);
+    set(this.levels.effects, s.effectsVolume);
+    set(this.levels.voice, s.voiceVolume);
+    set(this.levels.music, s.musicVolume);
   }
 
   private async loadSound(ctx: AudioContext, id: string, def: SoundDef): Promise<void> {

@@ -81,6 +81,18 @@ export const RU_UI: Readonly<Record<string, string>> = {
     "Удары, заклинания, сигналы и голоса. У музыки свой переключатель. Клавиша: M.",
   Music: "Музыка",
   "The menu's and the fight's music. Key: N.": "Музыка меню и боя. Клавиша: N.",
+  "Master volume": "Общая громкость",
+  "Everything the game plays, the music included.": "Всё, что звучит в игре, включая музыку.",
+  "Effects volume": "Громкость эффектов",
+  "Hits, spells, the interface and the round's cues.": "Удары, заклинания, интерфейс и сигналы раунда.",
+  "Voice volume": "Громкость голосов",
+  "What the champions and the announcer say.": "Реплики чемпионов и комментатора.",
+  "Music volume": "Громкость музыки",
+  "The menu's and the fight's music.": "Музыка меню и боя.",
+  Announcer: "Комментатор",
+  "The voice that calls the round, the fight, a fall and the end.": "Голос, который объявляет раунд, начало боя, павших и итог.",
+  Male: "Мужской",
+  Female: "Женский",
 
   // ui/Chat.tsx
   All: "Все",

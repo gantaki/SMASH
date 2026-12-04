@@ -1,8 +1,8 @@
 // Generates the voice lines with ElevenLabs text to speech: the texts of the champions' voice packs
 // (apps/client/src/audio/voice/packs/) become assets/voice/<championId>/<event>_<n>.mp3, and the announcer's
-// (apps/client/src/audio/voice/announcer.ts) assets/voice/announcer/<event>_<n>.mp3.
+// (apps/client/src/audio/voice/announcer.ts) assets/voice/announcer/<voice>/<event>_<n>.mp3, for each of its voices.
 //
-// Usage: pnpm voice:gen [championId | announcer ...] [--only <event or event_n>,...] [--force] [--takes <n>] [--no-check] [--dry]
+// Usage: pnpm voice:gen [championId | announcer | announcer/<voice> ...] [--only <event or event_n>,...] [--force] [--takes <n>] [--no-check] [--dry]
 //   none named: every pack. A line is generated only if it has no file yet or its text, voice or model changed
 //   since (kept in assets/voice/<championId>/lines.json); --force generates again whatever is selected, e.g.
 //   `pnpm voice:gen pyra --only kill_2 --force` for another take of one line.
@@ -24,7 +24,7 @@ import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ANNOUNCER, ANNOUNCER_EVENTS, ANNOUNCER_RULES, announcerVoice, type AnnouncerEvent } from "../../apps/client/src/audio/voice/announcer.ts";
+import { ANNOUNCER_EVENTS, ANNOUNCER_PACKS, ANNOUNCER_RULES, ANNOUNCER_VOICES, announcerFolder, type AnnouncerEvent } from "../../apps/client/src/audio/voice/announcer.ts";
 import { VOICE_EVENTS, VOICE_RULES, type VoiceEvent } from "../../apps/client/src/audio/voice/events.ts";
 import { VOICE_PACKS, lineKey, lineText, type LinePack } from "../../apps/client/src/audio/voice/packs.ts";
 
@@ -96,10 +96,13 @@ interface Source {
 
 const SOURCES: Source[] = [
   ...Object.values(VOICE_PACKS).map((pack): Source => ({ id: pack.champion, pack, events: VOICE_EVENTS, maxSeconds: (e) => VOICE_RULES[e as VoiceEvent].maxSeconds })),
-  { id: ANNOUNCER, pack: announcerVoice, events: ANNOUNCER_EVENTS, maxSeconds: (e) => ANNOUNCER_RULES[e as AnnouncerEvent].maxSeconds },
+  ...ANNOUNCER_VOICES.map((voice): Source => ({ id: announcerFolder(voice), pack: ANNOUNCER_PACKS[voice], events: ANNOUNCER_EVENTS, maxSeconds: (e) => ANNOUNCER_RULES[e as AnnouncerEvent].maxSeconds })),
 ];
 
-for (const id of wanted) if (!SOURCES.some((s) => s.id === id)) throw new Error(`No voice pack for "${id}". Packs: ${SOURCES.map((s) => s.id).join(", ")}`);
+/** A source is asked for by its folder, or by the folder above it (`announcer`: every voice of the announcer). */
+const asked = (id: string): boolean => wanted.length === 0 || wanted.some((w) => id === w || id.startsWith(`${w}/`));
+
+for (const w of wanted) if (!SOURCES.some((s) => s.id === w || s.id.startsWith(`${w}/`))) throw new Error(`No voice pack for "${w}". Packs: ${SOURCES.map((s) => s.id).join(", ")}`);
 
 function run(cmd: string, argv: string[]): { stdout: string; stderr: string } {
   const r = spawnSync(cmd, argv, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
@@ -207,7 +210,7 @@ let made = 0;
 const suspect: string[] = [];
 
 for (const { id, pack, events, maxSeconds: limit } of SOURCES) {
-  if (wanted.length > 0 && !wanted.includes(id)) continue;
+  if (!asked(id)) continue;
   const dir = join(OUT, id);
   const sidecarPath = join(dir, "lines.json");
   const sidecar: Sidecar = existsSync(sidecarPath) ? (JSON.parse(readFileSync(sidecarPath, "utf8")) as Sidecar) : { voice: pack.tts.voice, lines: {} };

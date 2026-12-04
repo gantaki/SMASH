@@ -6,7 +6,7 @@ What the champions say, served at `/voice/<championId>/<event>_<n>.mp3`. The tex
 
 **Status: a test voiceover.** Only Pyra speaks, in a stock synthetic voice, and the announcer
 ([ADR 0042](../../docs/adr/0042-announcer.md); `announcer/`, texts and rules in `apps/client/src/audio/voice/announcer.ts`)
-calls the match in a voice made with Voice Design. The lines are placeholders for the system to be heard working:
+calls the match in one of two voices made with Voice Design (male or female, the player's pick in the settings). The lines are placeholders for the system to be heard working:
 rewrite and regenerate them freely.
 
 ## Where they come from
@@ -16,7 +16,8 @@ AI-generated with the **ElevenLabs text to speech** API, one generation per line
 | Champion | Voice | Model |
 |---|---|---|
 | Pyra | Eliza ("Elegant & Lovely", `4qGY1svUBZLI7l8Ei9WW`) | `eleven_v3` |
-| Announcer | Arena Announcer (SMASH) (`1jOAswy1sXPzp5aZywdK`), made with Voice Design: "male arena announcer, deep resonant baritone, measured and imposing, like a herald of an ancient colosseum; dry studio recording; never shouts" | `eleven_v3` |
+| Announcer, male (`announcer/male/`) | Arena Announcer (SMASH) (`1jOAswy1sXPzp5aZywdK`), made with Voice Design: "male arena announcer, deep resonant baritone, measured and imposing, like a herald of an ancient colosseum; dry studio recording; never shouts" | `eleven_v3` |
+| Announcer, female (`announcer/female/`) | Arena Announcer F (SMASH) (`2hJNEHLKNbQo9WlYXcdO`), made with Voice Design: "female arena announcer, around forty, low-medium pitch; calm, cold authority, deliberate, every word clean and clipped; dry studio recording, neutral American accent; never shouts" | `eleven_v3` |
 
 `eleven_v3` takes delivery tags in square brackets (`[low, commanding] Look up!`); the older models read them aloud.
 Every take is different: generating a line again gives another reading, not the same file.
@@ -47,6 +48,8 @@ line's text or its tag. None of the checks can hear acting; they only keep the m
 ## Files
 
 - `<championId>/<event>_<n>.mp3`: line `n` (from 1) of the event, in the order the pack lists them.
+- `announcer/<voice>/<event>_<n>.mp3`: the same for each voice of the announcer (`male`, `female`); both say the
+  same lines (`ANNOUNCER_LINES`).
 - `<championId>/lines.json`: what each file was generated from (text, voice, model, tempo), what the check heard,
   how long it is and its median pitch. The tool reads it to skip lines that are up to date; `voice.test.ts` reads it to fail on a stale recording.
   Written by the tool: do not edit it by hand.
@@ -74,16 +77,22 @@ viewer's team): the round over its countdown (`round1`-`round5`, or `matchPoint`
 the round), `draw`, `victory` / `defeat`. A call may be the same words in more than one take. While the announcer
 speaks, a champion's line that comes due waits for it.
 
-The announcer's voice is a gravelly bass (70-110 Hz) that the tool's pitch measure cannot read (it reports 350-500 Hz
-off the formants), so its pack has no `maxPitch`. Generate it with `pnpm voice:gen announcer --takes 2`: one take of a
-call costs about half a credit a character. An event has at least three lines in a
+The male announcer is a gravelly bass (70-110 Hz) that the tool's pitch measure cannot read (it reports 350-500 Hz
+off the formants), so its pack has no `maxPitch`; the female one (about 190 Hz) is held to 330 Hz. Generate them with
+`pnpm voice:gen announcer --takes 2` (both voices) or `pnpm voice:gen announcer/female --takes 2` (one): one take of a
+call costs about half a credit a character, for each voice.
+
+A new announcer voice: design it (Voice Design: describe the voice, have it read a few calls, save the take you
+want to the voice library), add it to `ANNOUNCER_VOICES` and `ANNOUNCER_PACKS` in `announcer.ts` and as an option of
+the "Announcer" setting (`settings/settings.ts`, with its Russian label), then `pnpm voice:gen announcer/<voice>`. An event has at least three lines in a
 pack; the same one is never said twice in a row.
 
 ## Adding or changing lines
 
 ```bash
 pnpm voice:gen                                  # every line that is new or whose text changed
-pnpm voice:gen announcer                        # the announcer's
+pnpm voice:gen announcer                        # the announcer's, every voice
+pnpm voice:gen announcer/female --only fight_3 --force   # another take of one call in one voice
 pnpm voice:gen pyra --only kill_2 --force       # another take of one line
 pnpm voice:gen pyra --only death --force        # another take of every death line
 pnpm voice:gen --dry                            # what would be generated

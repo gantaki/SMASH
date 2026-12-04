@@ -6,7 +6,8 @@
 
 import type { PlayOptions } from "../AudioEngine.ts";
 import type { SoundDef } from "../manifest.ts";
-import { ANNOUNCER, ANNOUNCER_RULES, announcerSounds, announcerVoice, type AnnouncerEvent } from "./announcer.ts";
+import { settings } from "../../settings/settings.ts";
+import { ANNOUNCER, ANNOUNCER_PACKS, ANNOUNCER_RULES, announcerFolder, announcerSounds, type AnnouncerEvent, type AnnouncerVoice } from "./announcer.ts";
 import { VOICE_MIX, VOICE_RULES, type VoiceEvent } from "./events.ts";
 import { voicePack, voiceSoundId, voiceSounds } from "./packs.ts";
 
@@ -66,12 +67,25 @@ export class VoiceDirector {
   private readonly audio: VoiceOutput;
   private readonly random: () => number;
   private readonly now: () => number;
+  private readonly announcerVoice: () => AnnouncerVoice | null;
 
-  /** `random` and `now` (seconds) can be replaced in tests. */
-  constructor(audio: VoiceOutput, random: () => number = Math.random, now: () => number = () => performance.now() / 1000) {
+  /**
+   * `random`, `now` (seconds) and `announcerVoice` (the voice that calls the match, or none: the "Announcer" setting)
+   * can be replaced in tests.
+   */
+  constructor(
+    audio: VoiceOutput,
+    random: () => number = Math.random,
+    now: () => number = () => performance.now() / 1000,
+    announcerVoice: () => AnnouncerVoice | null = () => {
+      const voice = settings.get().announcer;
+      return voice === "off" ? null : voice;
+    },
+  ) {
     this.audio = audio;
     this.random = random;
     this.now = now;
+    this.announcerVoice = announcerVoice;
   }
 
   /** Gets these champions' lines ready (all of them, or only those of `events`). Safe to call again. */
@@ -85,9 +99,11 @@ export class VoiceDirector {
     }
   }
 
-  /** Gets the announcer's lines ready. Safe to call again. */
+  /** Gets the lines of the announcer's voice in force ready (none when it is off). Safe to call again. */
   preloadAnnouncer(): void {
-    const sounds = announcerSounds();
+    const voice = this.announcerVoice();
+    if (!voice) return;
+    const sounds = announcerSounds(voice);
     this.audio.register(sounds);
     void this.audio.load(Object.keys(sounds));
   }
@@ -109,9 +125,12 @@ export class VoiceDirector {
 
   /** The announcer calls a moment of the match: heard in the middle, at full volume, holding the floor. */
   announce(event: AnnouncerEvent): boolean {
-    if (!announcerVoice.lines[event]?.length) return false;
+    // The voice is asked for each call: one switched in the settings mid-match speaks from the next call (its file
+    // loads then, as a line not loaded yet does).
+    const voice = this.announcerVoice();
+    if (!voice || !ANNOUNCER_PACKS[voice].lines[event]?.length) return false;
     const rule = { ...ANNOUNCER_RULES[event], cooldown: 0 };
-    return this.request(ANNOUNCER, event, voiceSoundId(ANNOUNCER, event), rule, () => announcerSounds([event]), {}, true);
+    return this.request(ANNOUNCER, event, voiceSoundId(announcerFolder(voice), event), rule, () => announcerSounds(voice, [event]), {}, true);
   }
 
   /** Said a moment ago, or about to be. */

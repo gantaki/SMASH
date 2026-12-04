@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { isChampionId } from "@smash/content";
-import { ANNOUNCER, ANNOUNCER_EVENTS, ANNOUNCER_RULES, announcerSounds, announcerVoice } from "./announcer.ts";
+import { ANNOUNCER_EVENTS, ANNOUNCER_PACKS, ANNOUNCER_RULES, ANNOUNCER_VOICES, announcerFolder, announcerSounds } from "./announcer.ts";
 import { VOICE_EVENTS, VOICE_MIX, VOICE_RULES } from "./events.ts";
 import { VOICE_PACKS, lineKey, lineText, voiceSoundId, voiceSounds } from "./packs.ts";
 
@@ -90,34 +90,42 @@ describe("voice packs", () => {
   });
 });
 
-describe("the announcer's recordings", () => {
-  const dir = join(ASSETS, ANNOUNCER);
+for (const voice of ANNOUNCER_VOICES) {
+  describe(`the announcer's recordings: ${voice}`, () => {
+    const folder = announcerFolder(voice);
+    const dir = join(ASSETS, folder);
+    const pack = ANNOUNCER_PACKS[voice];
 
-  it("every line has its recording, made from the text as it is now, and short enough for its moment", () => {
-    const sidecar = JSON.parse(readFileSync(join(dir, "lines.json"), "utf8")) as { lines: Record<string, { text: string; voiceId: string; model: string; seconds: number }> };
-    const expected = new Set<string>();
-    for (const event of ANNOUNCER_EVENTS) {
-      // The same call may be read more than once (another take of the same words): only the words have to be there.
-      (announcerVoice.lines[event] ?? []).forEach((line, i) => {
-        const name = lineKey(event, i);
-        expected.add(`${name}.mp3`);
-        expect(lineText(line), name).not.toBe("");
-        expect(existsSync(join(dir, `${name}.mp3`)), `${name}.mp3 is missing: run pnpm voice:gen announcer`).toBe(true);
-        expect(sidecar.lines[name], `${name} is stale: run pnpm voice:gen announcer`).toMatchObject({ text: line, voiceId: announcerVoice.tts.voiceId, model: announcerVoice.tts.model });
-        const max = ANNOUNCER_RULES[event].maxSeconds;
-        if (max !== undefined) expect(sidecar.lines[name]!.seconds, `${name} is longer than ${event} allows`).toBeLessThanOrEqual(max);
-      });
-    }
-    const onDisk = readdirSync(dir).filter((f) => f.endsWith(".mp3"));
-    expect(onDisk.filter((f) => !expected.has(f)), "recordings of lines that are not in the pack").toEqual([]);
-  });
+    it("every line has its recording, made from the text as it is now, and short enough for its moment", () => {
+      const sidecar = JSON.parse(readFileSync(join(dir, "lines.json"), "utf8")) as { lines: Record<string, { text: string; voiceId: string; model: string; seconds: number }> };
+      const expected = new Set<string>();
+      for (const event of ANNOUNCER_EVENTS) {
+        // The same call may be read more than once (another take of the same words): only the words have to be there.
+        (pack.lines[event] ?? []).forEach((line, i) => {
+          const name = lineKey(event, i);
+          expected.add(`${name}.mp3`);
+          expect(lineText(line), name).not.toBe("");
+          expect(existsSync(join(dir, `${name}.mp3`)), `${folder}/${name}.mp3 is missing: run pnpm voice:gen ${folder}`).toBe(true);
+          expect(sidecar.lines[name], `${folder}/${name} is stale: run pnpm voice:gen ${folder}`).toMatchObject({ text: line, voiceId: pack.tts.voiceId, model: pack.tts.model });
+          const max = ANNOUNCER_RULES[event].maxSeconds;
+          if (max !== undefined) expect(sidecar.lines[name]!.seconds, `${folder}/${name} is longer than ${event} allows`).toBeLessThanOrEqual(max);
+        });
+      }
+      const onDisk = readdirSync(dir).filter((f) => f.endsWith(".mp3"));
+      expect(onDisk.filter((f) => !expected.has(f)), "recordings of lines that are not in the pack").toEqual([]);
+    });
 
-  it("is one sound per moment on the voice bus", () => {
-    const sounds = announcerSounds();
-    for (const event of ANNOUNCER_EVENTS) {
-      const def = sounds[voiceSoundId(ANNOUNCER, event)];
-      expect(def?.bus, event).toBe("voice");
-      expect(def?.files, event).toEqual((announcerVoice.lines[event] ?? []).map((_, i) => `/voice/announcer/${event}_${i + 1}.mp3`));
-    }
+    it("is one sound per moment on the voice bus", () => {
+      const sounds = announcerSounds(voice);
+      for (const event of ANNOUNCER_EVENTS) {
+        const def = sounds[voiceSoundId(folder, event)];
+        expect(def?.bus, event).toBe("voice");
+        expect(def?.files, event).toEqual((pack.lines[event] ?? []).map((_, i) => `/voice/${folder}/${event}_${i + 1}.mp3`));
+      }
+    });
   });
+}
+
+it("every voice of the announcer says the same calls", () => {
+  for (const voice of ANNOUNCER_VOICES) expect(ANNOUNCER_PACKS[voice].lines, voice).toEqual(ANNOUNCER_PACKS.male.lines);
 });
