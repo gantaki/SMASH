@@ -17,6 +17,8 @@ function makes(a: Ability, hook: CodeHook): boolean {
       return a.kind === "nova" || (a.kind === "blink" && (!!a.arrival || (a.ex?.kind === "blink" && !!a.ex.arrival)));
     case "shield":
       return a.kind === "nova" && !!a.self?.some((s) => s.id === "shield");
+    case "guard":
+      return a.kind === "buff" && a.status.some((s) => s.id === "guard");
     case "smash":
       return a.kind === "smash";
     case "wall":

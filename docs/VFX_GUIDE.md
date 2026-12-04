@@ -521,6 +521,7 @@ Code hooks (`CodeHook` in `codeEffects.ts`) and where they are drawn:
 | `blink` | on the jump, beside the Spine ends | `GameView`, `blink` |
 | `nova` | on its blast, or on the blast its EX blink arrives in, in place of the Spine one | `GameView`, `nova` |
 | `shield` | every frame its champion holds a shield, in place of the plain bubble | `Fx`, the end of `sync`; `Units` drops the bubble |
+| `guard` | every frame its champion holds a guard, in place of the plain bubble (with `kit`: its module draws it) | its champion's module; `Units` drops the bubble |
 | `companion` | the companion's body, in place of a model | `CompanionView` (`Units.ts`) |
 | `smash` | where a blow into the ground lands, in place of the plain disc | `GameView`, `smash` |
 | `wall` | a raised wall coming up, every frame it stands, its crumbling | `GameView`, `wallRaise`; `Fx` over the obstacles |

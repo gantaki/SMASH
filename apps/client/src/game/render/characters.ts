@@ -30,7 +30,10 @@ import type { Gait } from "./animator.ts";
  *   `hold` is kept on its last pose to the state's end (a dash's, a brace's and a roll's are fitted to its length; a
  *   bristle stance's is reached over its wind-up). `charge` is a wind-up clip that is reached over the wind-up and
  *   then held until the ability goes, when `clip` plays. A scurry with a clip is drawn as that clip (a jump), not
- *   run on the legs.
+ *   run on the legs. A heave's `carry` is the clip held while it holds its catch overhead (fitted to the hold), and
+ *   `toss` the one played when it throws it; `clip` is then its wind-up's (the grab). A scurry's clip with `slide` is
+ *   a slide on the body (Haul's Belly Slide): the model faces the way it goes, the scurry takes that share of the clip
+ *   and the rest of it (getting up) plays after it.
  *   Abilities not listed play nothing of their own.
  */
 export interface ModelAnim {
@@ -44,6 +47,9 @@ export interface AbilityClip {
   strike?: number;
   hold?: boolean;
   charge?: string;
+  carry?: string;
+  toss?: string;
+  slide?: number;
 }
 
 /** The clip an ability plays on a model, if any. */
@@ -220,6 +226,42 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       },
     },
   },
+  haul: {
+    swingAxis: "x",
+    anim: {
+      // Legless (haul_rig.py): the leg chains are his side flippers and the rear flippers ride the hips; the harpoon
+      // rides his right fist. Clips keyed as functions of time (haul_clips.py): idle, a waddle, a galumphing bound and
+      // a flinch; the gaits are the planted flippers' speed the script prints.
+      weapon: "RightHand",
+      gait: { walk: 1.63, run: 6.49 },
+      abilities: {
+        // Keyed with IK arms (haul_clips.py), measured with clip_review.py. The Gaff: a level thrust straight ahead,
+        // read from above: the harpoon drawn back along his right side, then driven out with a lunge, the point fully
+        // out at 0.43 (`GAFF_STRIKE`). The Harpoon
+        // (and Keelhaul): cocked beside his head and drawn on back through the wind-up as the harpoon swells by a third
+        // (the telegraph), thrown from the shoulder at 0.45, where the harpoon in his fist is hidden (a helper bone
+        // scaled to 0) while the one cut from it flies; both hands then yank the line in, and it is back in his fist at
+        // 0.88.
+        "haul.gaff": { clip: "gaff", strike: 0.43 },
+        "haul.harpoon": { clip: "harpoon", strike: 0.45 },
+        // The Anchor: no wind-up of his own (the Anchor's is its own 0.3 s), so the clip plays in 0.55 s: whirled once
+        // round on its chain in a flat circle over his left shoulder, slung low ahead at 0.55, as the Anchor goes.
+        "haul.anchor": "anchor",
+        // Heave-Ho: both flippers thrown wide and clapped shut on the catch as the wind-up ends (0.6), heaved up over
+        // his head and held there for the hold, then flung out ahead.
+        "haul.heaveHo": { clip: "grab", strike: 0.6, carry: "hoist", toss: "hurl" },
+        // Tangle: a sidearm flick of the coil with his free flipper, drawn back out behind him on his left through the
+        // wind-up (outside his silhouette from above: the telegraph) and flicked flat round to straight ahead at 0.42.
+        "haul.tangle": { clip: "tangle", strike: 0.42 },
+        // Belly Slide: flopped forward onto his belly with a little hop and carried flat by the scurry, head up, arms swept
+        // back and the harpoon laid along him, then up again after it (the slide is the first half of the clip).
+        "haul.bellySlide": { clip: "slide", slide: 0.5 },
+        // Blubber: he tenses his fat, fists in to his belly and elbows wide, his whole body swelling with a wobble (the
+        // hips' and spine's scale): the read from above is his silhouette growing.
+        "haul.blubber": "blubber",
+      },
+    },
+  },
   // Grakk's companion (tools/blender/hound_rig.py: its own four-legged skeleton and clips idle, walk, run, bite,
   // pounce, hit). Drawn unscaled, so its gait is as built: the planted paws' speed the script prints.
   hound: {
@@ -260,7 +302,7 @@ const cache = new Map<string, { scene: THREE.Object3D; clips: THREE.AnimationCli
  * thrown weapon drawn as the one in hand (a projectile's `visual.prop`). Laid out for flight: the long axis along +z,
  * flat in XZ, the origin at the centre of mass.
  */
-const PROP_OWNERS: Record<string, string> = { grakk_axe: "grakk" };
+const PROP_OWNERS: Record<string, string> = { grakk_axe: "grakk", haul_harpoon: "haul" };
 const assetIds = new Set([...Object.keys(MODELS), ...Object.keys(PROP_OWNERS)]);
 const props = new Map<string, { scene: THREE.Object3D; length: number }>();
 const loader = gltfLoader(new THREE.LoadingManager());

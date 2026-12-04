@@ -31,7 +31,7 @@ export const haul: Champion = {
       kind: "cone",
       id: "haul.gaff",
       name: "Gaff",
-      description: "A swing of the gaff in front of him: {14 damage} and a fading {25%} [slow].",
+      description: "A thrust of the gaff straight ahead: {14 damage} and a fading {25%} [slow].",
       icon: "gaff",
       cooldown: 0.4,
       castTime: 0.35,
@@ -63,7 +63,9 @@ export const haul: Champion = {
         // Rule 2: into his own Anchor, it drags him. Standing at the Anchor already, there is nowhere to drag him: it
         // flies on over it, and the catch is dragged into the Anchor in front of him (rule 3's plain set-up).
         throughCompanion: { kind: "pullCaster", stopDistance: 1.3, passesWhenThere: true },
-        visual: { core: TUSK, glow: ICE, size: 0.26 },
+        // The harpoon in his fist, cut from his model (extract_prop.py), flying point first: 1.83 m as built, drawn ×1.22
+        // and at the size it swells to in his fist over the wind-up (×1.3, haul_clips.py), so it does not shrink as it goes.
+        visual: { core: TUSK, glow: ICE, size: 2.85, shape: "prop", prop: "haul_harpoon", spin: false },
         color: ICE,
         sfx: { cast: "hook_windup", fire: "hook_throw", hit: "hook_hit" },
       },
@@ -90,6 +92,8 @@ export const haul: Champion = {
       // Nothing on the way stops him: it is thrown aside (the owner's pick, 4 December 2026). No damage, and a light
       // shove (under rules.impact.minShove): it clears his path, it slams nobody.
       shoves: { onHit: { damage: 0, knockback: { distance: 2, duration: 0.2 } }, cratePush: 10 },
+      // A faint wet streak left by his belly, drying away, and spray off his sides (vfx/haul/BellySlide.ts).
+      vfx: { code: "haul_belly_slide" },
       color: ICE,
       sfx: { fire: "leap" },
     },
@@ -104,6 +108,8 @@ export const haul: Champion = {
       // The regen: a fat man lives off his fat (Battlerite's Rook eats to heal; December 2026).
       status: [{ id: "guard", duration: 2, amount: 0.5 }, { id: "regen", duration: 4, amount: 6 }],
       color: TUSK,
+      // He shakes the sea off himself; drips run off him while the guard holds (vfx/haul/Blubber.ts).
+      vfx: { code: "haul_blubber" },
       sfx: { fire: "counter_stance" },
     },
     e: {

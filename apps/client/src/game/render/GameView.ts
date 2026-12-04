@@ -2035,7 +2035,7 @@ export class GameView {
           const u = unit(e.unit);
           const col = this.palette(u, state);
           const a = abilityById(e.abilityId);
-          if (a) this.champs.get(e.unit)?.attack(a);
+          if (a) this.champs.get(e.unit)?.hurl(a);
           p.emit(e.x + e.dx * 0.8, 2.4, e.z + e.dz * 0.8, { n: 26, spd: 7, dx: e.dx, dz: e.dz, cone: 0.35, col: col[0], col2: col[1], life: 0.35, size: 0.45 });
           this.sound(a?.sfx?.hit, e.x, e.z);
           this.shakeAt(e.x, e.z, 0.35);

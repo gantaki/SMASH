@@ -142,7 +142,7 @@
   "ability:trill.daCapo": "Ultimate. After {0.4 s}, he and allies in {a wide circle} go back to where they stood and the health they had {2 s} ago; control and debuffs fall off.",
   "champion:haul.role": "Walrus harpooner · melee",
   "champion:haul.blurb": "A walrus with a harpoon: land it and they are his, dragged in, thrown over him or spun overhead. Miss, and he is a fat man with a gaff.",
-  "ability:haul.gaff": "A swing of the gaff in front of him: {14 damage} and a fading {25%} [slow].",
+  "ability:haul.gaff": "A thrust of the gaff straight ahead: {14 damage} and a fading {25%} [slow].",
   "ability:haul.harpoon": "A harpoon ({long range}): {10 damage}, a fading {40%} [slow], and the enemy is dragged to him; into his *Anchor* en route, a *Wall slam*. Into the *Anchor* itself, it drags him there.",
   "ability:haul.harpoon.ex": "The same harpoon, but the enemy is thrown over him to land behind him: anything hard on the way is a *Wall slam*. A crate or the orb is swung past his side.",
   "ability:haul.bellySlide": "Drops on his belly and slides {a fair way}, shoving enemies, crates and the orb aside on the way. It stops at anything else solid.",
