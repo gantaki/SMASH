@@ -247,6 +247,9 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
         // Heave-Ho: both flippers thrown wide and clapped shut on the catch as the wind-up ends (0.6), heaved up over
         // his head and held there for the hold, then flung out ahead.
         "haul.heaveHo": { clip: "grab", strike: 0.6, carry: "hoist", toss: "hurl" },
+        // Tangle: a sidearm flick of the coil with his free flipper, drawn back out behind him on his left through the
+        // wind-up (outside his silhouette from above: the telegraph) and flicked flat round to straight ahead at 0.42.
+        "haul.tangle": { clip: "tangle", strike: 0.42 },
       },
     },
   },

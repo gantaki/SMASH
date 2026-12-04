@@ -1,5 +1,6 @@
-# Keys Haul's clips on his legless rig (haul_rig.py): idle, walk, run, hit, gaff, harpoon, anchor, grab, hoist, hurl. No humanoid clip carries
-# over to a walrus sitting on his blubber, so every clip is a function of the clip's time here, as the Hound's are.
+# Keys Haul's clips on his legless rig (haul_rig.py): idle, walk, run, hit, gaff, harpoon, anchor, grab, hoist, hurl and
+# tangle. No humanoid clip carries over to a walrus sitting on his blubber, so every clip is a function of the clip's
+# time here, as the Hound's are.
 #
 #   blender -b --factory-startup --python tools/blender/haul_clips.py -- <rig.glb> <out.glb>
 #
@@ -30,6 +31,8 @@
 #   the shoulder; the harpoon in his fist (its
 #   helper bone) is scaled to 0 from the release to 0.88 while the one cut from it flies, and both hands yank the line
 #   in to his belly. Keelhaul plays it too.
+# - tangle (0.83 s, let go at 0.42): a sidearm flick of the coil with the left flipper, drawn back out behind him on
+#   his left (outside his silhouette from above: the telegraph), flicked flat round to straight ahead.
 # - anchor (0.55 s, slung at 0.55): whirled once round on its chain with the left flipper, a flat circle over and out
 #   from his left shoulder (one over his head is under his hat from above), then slung low ahead as the Anchor goes.
 # - grab (0.67 s, the hands shut at 0.6), hoist (0.8 s, held on its last frame) and hurl (0.55 s): Heave-Ho's wind-up,
@@ -524,6 +527,43 @@ def hurl(t):
         "harpoon": [(L, k([(0, -70), (0.25, 30), (1, 6)]))],
     }
 
+
+TANGLE_T = 0.83
+TANGLE_RELEASE = 0.42  # the coil leaves his flipper as the hand passes straight ahead (0.35 s of a 0.83 s clip)
+TANGLE_REACH = 0.42  # the left hand's arc about its shoulder (m)
+TANGLE_FROM, TANGLE_TO = 135, -25  # the flick's ends, degrees from straight ahead (+ to his left)
+DOWN_L = at(0.3, -0.3, -1).normalized()  # the left elbow down (a flat flick)
+
+
+def tangle_hand(a):
+    """The left hand on the flick's arc, `a` degrees from straight ahead."""
+    r = math.radians(a)
+    return at(TANGLE_REACH * math.sin(r), TANGLE_REACH * math.cos(r), -0.04)
+
+
+def tangle(t):
+    """Tangle: a sidearm flick of the coil with the free (left) flipper, as a flat stone is skipped. Drawn back out
+    behind him on his left with the body twisted away (the telegraph: outside his silhouette from above, where a hand
+    wound across his chest is under his hat), then flicked flat round to straight ahead, where the coil goes, and on
+    across his front; the harpoon kept upright out of the way."""
+    k = lambda keys: keyed(keys, t)  # noqa: E731
+    w0, w1 = 0.28, 0.46
+    if t < w0:
+        hand = k([(0, SL[0]), (w0, tangle_hand(TANGLE_FROM))])
+    elif t < w1:
+        hand = tangle_hand(k([(w0, TANGLE_FROM), (w1, TANGLE_TO)]))
+    else:
+        hand = k([(w1, tangle_hand(TANGLE_TO)), (0.6, tangle_hand(TANGLE_TO - 5)), (1, SL[0])])
+    yaw = k([(0, 0), (w0, 32), (w1, -14), (0.6, -12), (1, 0)])
+    bow = k([(0, 0), (w0, -6), (TANGLE_RELEASE, 12), (0.7, 6), (1, 0)])
+    return {
+        "hips_z": k([(0, 0), (w0, -0.02), (TANGLE_RELEASE, -0.01), (1, 0)]),
+        "hips": [(U, 0.4 * yaw)],
+        "spine": [(U, yaw), (L, bow)],
+        "neck": [(U, -0.5 * yaw), (L, -0.4 * bow)],
+        "ik_l": (hand, k([(0, SL[1]), (0.15, DOWN_L), (0.8, DOWN_L), (1, SL[1])]).normalized()),
+    }
+
 CLIPS = {
     "idle": (idle, 2.4, True),
     "walk": (walk, WALK_T, True),
@@ -535,6 +575,7 @@ CLIPS = {
     "grab": (grab, 0.4 / HEAVE_STRIKE, False),
     "hoist": (hoist, 0.8, False),
     "hurl": (hurl, 0.55, False),
+    "tangle": (tangle, TANGLE_T, False),
 }
 
 # ---------- key, measure ----------
