@@ -5,14 +5,17 @@
 // `spawnZoneOf`, and the sim holds the champions to it.
 //
 // One strip a team, built once per arena; the shader does the rest (a soft glow fading up from a bright foot, a slow
-// rising flow of noise pinned to the barrier, a faint honeycomb lit by it). Additive light, no texture, no flicker.
+// rising flow of noise pinned to the barrier, and no edge at the top: it thins out there through that same noise, so
+// wisps of it rise off and dissolve). A few motes drift up from it on the shared particle cloud. Light, no texture,
+// no flicker.
 
 import * as THREE from "three";
 import { arenaShape, spawnZoneOf, wallDistance, type MatchState } from "@smash/sim";
-import { ALLY, FOE, basic } from "./gfx.ts";
+import { ALLY, FOE, basic, rgb, type RGB } from "./gfx.ts";
+import type { Particles } from "./Particles.ts";
 
 /** The barrier's height, meters. */
-const HEIGHT = 2.2;
+const HEIGHT = 2.8;
 /** How high over the floor the wash lies (under the dais's edge, over the paving). */
 const LIFT = 0.03;
 /** How bright the wash is when shown. */
@@ -28,6 +31,9 @@ const STEPS_PER_METER = 6;
 const COLUMN = 0.25;
 /** How fast a countdown second's breath fades (per second). */
 const BREATH = 5;
+/** Motes drifting up off the barrier: how many a second for each meter of it, and how many burst off it on "Fight!". */
+const MOTES_PER_METER = 0.9;
+const FIGHT_MOTES_PER_METER = 1.5;
 
 const VERT = /* glsl */ `
 attribute vec2 aUv;
@@ -44,32 +50,25 @@ void main() {
 
 const FRAG = /* glsl */ `
 uniform vec3 uColor;
-uniform float uTime, uA, uPulse, uHex;
+uniform float uTime, uA, uPulse;
 varying vec2 vUv;
 varying float vEnd;
 float h2(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
   return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y);}
-// Distance to the nearest edge of a honeycomb's cell (0 on the edge, 0.5 in the middle).
-float hexEdge(vec2 p){
-  const vec2 r=vec2(1.0,1.7320508);
-  vec2 a=mod(p,r)-r*0.5, b=mod(p-r*0.5,r)-r*0.5;
-  vec2 g=dot(a,a)<dot(b,b)?a:b;
-  g=abs(g);
-  return 0.5-max(dot(g,r*0.5),g.x);
-}
 void main(){
   float h=vUv.y;
   float y=h*${HEIGHT.toFixed(2)};
   // A slow flow rising up the barrier, pinned to it (it moves only upward, as a whole: no shimmer).
-  vec2 q=vec2(vUv.x*0.9, y*1.1-uTime*0.5);
+  vec2 q=vec2(vUv.x*0.8, y*0.9-uTime*0.45);
   float n=0.65*n2(q)+0.35*n2(q*2.1+vec2(3.7,1.3));
-  float body=pow(1.0-h,1.5);
+  // Broader and slower, for where the top thins out: tongues of it reach higher than others and drift along.
+  float m=n2(vec2(vUv.x*0.45+uTime*0.06, y*0.5-uTime*0.3));
+  float body=mix(0.35,1.0,pow(1.0-h,1.2));
   float foot=exp(-y*10.0);
-  float top=exp(-pow((1.0-h)*12.0,2.0))*0.18;
-  float cell=hexEdge(vec2(vUv.x,y)/0.32);
-  float lattice=(1.0-smoothstep(0.0,0.06,cell))*uHex;
-  float a=body*(0.3+0.8*n)+foot*0.9+top+lattice*body*(0.45+0.9*n);
+  // No edge at the top: the alpha runs out over the upper half, sooner where the noise is thin.
+  float fade=1.0-smoothstep(0.35+0.25*m, 1.0, h+(0.5-n)*0.3);
+  float a=body*(0.28+0.75*n)*fade+foot*0.9;
   a*=1.0+uPulse*0.7;
   a*=smoothstep(0.0,${END_FADE.toFixed(2)},vEnd)*uA;
   vec3 c=mix(uColor,vec3(1.0),clamp(foot*0.45+uPulse*0.1,0.0,1.0));
@@ -83,6 +82,12 @@ void main(){
 interface Pen {
   barrier: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>;
   wash: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>;
+  /** The motes' colour, and the barrier's foot: points along it, a column apart (empty where there is no pen). */
+  col: RGB;
+  foot: number[];
+  /** Motes owed, carried from frame to frame; whether the burst on "Fight!" is still to come. */
+  owed: number;
+  armed: boolean;
 }
 
 export class SpawnZoneView {
@@ -93,17 +98,19 @@ export class SpawnZoneView {
   private readonly rise = { value: 0 };
   private readonly alpha = { value: 0 };
   private readonly pulse = { value: 0 };
-  private readonly hex = { value: 1 };
   private key = "";
   private level = 0;
 
-  constructor(private readonly viewerTeam: 0 | 1) {
+  constructor(
+    private readonly viewerTeam: 0 | 1,
+    private readonly particles: Particles,
+  ) {
     this.pens = [ALLY, FOE].map((color) => {
       // Built in the constructor and kept in the scene hidden: the scene's warm-up compiles them (vfx/warm.ts warmHidden).
       const material = new THREE.ShaderMaterial({
         vertexShader: VERT,
         fragmentShader: FRAG,
-        uniforms: { uColor: { value: new THREE.Color(color) }, uTime: this.time, uRise: this.rise, uA: this.alpha, uPulse: this.pulse, uHex: this.hex },
+        uniforms: { uColor: { value: new THREE.Color(color) }, uTime: this.time, uRise: this.rise, uA: this.alpha, uPulse: this.pulse },
         transparent: true,
         depthWrite: false,
         blending: THREE.CustomBlending,
@@ -118,7 +125,7 @@ export class SpawnZoneView {
       wash.renderOrder = -1;
       barrier.frustumCulled = false;
       this.group.add(wash, barrier);
-      return { barrier, wash };
+      return { barrier, wash, col: rgb(color), foot: [], owed: 0, armed: false };
     });
     this.group.visible = false;
   }
@@ -129,6 +136,20 @@ export class SpawnZoneView {
     this.group.visible = this.level > 0;
     if (!this.group.visible) return;
     this.build(state);
+    // Motes rise off it while it stands, and a burst flies off it as it falls on "Fight!".
+    for (const p of this.pens) {
+      const length = (p.foot.length / 2) * COLUMN;
+      if (length <= 0) continue;
+      if (on) {
+        p.armed = true;
+        p.owed += length * MOTES_PER_METER * dt * this.level;
+        for (; p.owed >= 1; p.owed--) this.mote(p, false);
+      } else if (p.armed) {
+        p.armed = false;
+        p.owed = 0;
+        for (let k = 0; k < length * FIGHT_MOTES_PER_METER; k++) this.mote(p, true);
+      }
+    }
     this.time.value += dt;
     // Rises easing out; on the way down it sinks the same way, a little brighter as it goes.
     this.rise.value = 1 - (1 - this.level) * (1 - this.level);
@@ -137,6 +158,22 @@ export class SpawnZoneView {
     const frac = state.phaseTime - Math.floor(state.phaseTime);
     this.pulse.value = on ? (frac > 0 ? Math.exp(-(1 - frac) * BREATH) : 0) : 1 - this.level;
     for (const p of this.pens) p.wash.material.opacity = WASH_OPACITY * this.level;
+  }
+
+  /** One mote off a random point of the barrier: drifting up while it stands, flung up as it falls. */
+  private mote(p: Pen, falling: boolean): void {
+    const i = Math.floor(Math.random() * (p.foot.length / 2)) * 2;
+    this.particles.emit(p.foot[i]!, falling ? Math.random() * 0.4 : Math.random() * HEIGHT * 0.7, p.foot[i + 1]!, {
+      vy: falling ? 1.6 : 0.55,
+      up: 1,
+      spd: falling ? 0.6 : 0.25,
+      jit: 0.15,
+      life: falling ? 0.9 : 1.8,
+      size: 0.22,
+      size1: 0.02,
+      drag: 0.6,
+      col: p.col,
+    });
   }
 
   /** The geometry follows the arena (its wall and spawns): built once for it. */
@@ -149,6 +186,7 @@ export class SpawnZoneView {
       const pen = this.pens[i]!;
       const zone = spawnZoneOf(state, team);
       pen.barrier.visible = pen.wash.visible = !!zone;
+      pen.foot = [];
       if (!zone) return;
       const shape = arenaShape(state);
       // The arc of the zone's circle that lies inside the arena, as angles round its centre.
@@ -176,6 +214,8 @@ export class SpawnZoneView {
         const s = (a - toward) * r;
         const e = Math.min(a - lo, hi - a) * r;
         pos.push(x, 0, z, x, 0, z);
+        // The motes leave it away from its ends, where it has faded.
+        if (e > END_FADE) pen.foot.push(x, z);
         uv.push(s, 0, s, 1);
         end.push(e, e);
         if (k < columns) idx.push(k * 2, k * 2 + 2, k * 2 + 1, k * 2 + 1, k * 2 + 2, k * 2 + 3);
