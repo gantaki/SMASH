@@ -40,6 +40,10 @@ interface ObstacleView {
   hit: number;
   /** Seconds since it appeared (a raised wall's cracks flare as it comes up). */
   age: number;
+  /** Coming back up out of the floor at the start of a round (World.rebuild): seconds left, its wait included. */
+  regrow: number;
+  /** Its dust has been thrown up (when the rise begins, after its wait). */
+  dusted: boolean;
 }
 
 // The arena's palette (docs/ART_STYLE.md §8): quiet, greyed stone and wood, so the champions' colours carry the scene.
@@ -83,6 +87,13 @@ const SNOW_B = rgb("#cfe6f7");
 const CONCRETE_HEIGHT = 3;
 /** Seconds a raised wall takes to come up out of the floor. */
 const WALL_RISE = 0.2;
+/**
+ * A new round (World.rebuild): what was broken or moved in the last one comes back up out of the floor, the middle
+ * first: `time` seconds to rise, each waiting up to `stagger` more by how far out it stands; `moved` meters off its
+ * home count as moved; `sink` how far down it starts, by kind.
+ */
+const REBUILD = { time: 0.55, stagger: 0.45, moved: 0.3, sink: { crate: 1.25, wood: 1.35 } } as const;
+const REBUILD_DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
 /** The orb's model (assets/props/orb.glb, built by tools/blender/prop_import.py one meter tall): a blue crystal in
  * rune rings. Scaled to about its hitbox's diameter, it hovers with its middle at ORB_HOVER. */
 const ORB_MODEL = "/props/orb.glb";
@@ -389,7 +400,7 @@ export class World {
       g.add(m);
       return m;
     };
-    const view: ObstacleView = { group: g, rise: 0, hit: 0, age: 0 };
+    const view: ObstacleView = { group: g, rise: 0, hit: 0, age: 0, regrow: 0, dusted: true };
     if ((o.kind === "concrete" || o.kind === "stone") && this.look.walls === "scene") {
       // The scene drew it (a gate's wall, a building, a statue): nothing to build here.
     } else if (o.kind === "stone") {
@@ -569,6 +580,36 @@ export class World {
     }
   }
 
+  /**
+   * The round starts again (the sim has put every obstacle back already): what was broken or moved in the last round
+   * comes back up out of the floor, the middle first (REBUILD). Presentation only.
+   */
+  rebuild(state: MatchState): void {
+    for (const o of state.obstacles) {
+      if (o.kind !== "crate" && o.kind !== "wood") continue;
+      const v = this.obstacles.get(o.id);
+      if (!v) continue;
+      const moved = Math.hypot(v.group.position.x - o.homeX, v.group.position.z - o.homeZ) > REBUILD.moved;
+      if (v.group.visible && !moved) continue;
+      v.regrow = REBUILD.time + REBUILD.stagger * Math.min(1, Math.hypot(o.homeX, o.homeZ) / this.reach);
+      v.dusted = false;
+    }
+  }
+
+  /** How far under the floor an obstacle coming back up still is (0 once it stands); throws up its dust as it starts. */
+  private regrowth(v: ObstacleView, o: Obstacle, dt: number): number {
+    if (v.regrow <= 0) return 0;
+    v.regrow = Math.max(0, v.regrow - dt);
+    const k = Math.min(1, v.regrow / REBUILD.time);
+    if (!v.dusted && v.regrow < REBUILD.time) {
+      v.dusted = true;
+      const r = o.kind === "crate" ? o.radius : 1;
+      this.particles.emit(o.homeX, 0.15, o.homeZ, { n: 14, spd: 1.8, up: 0.5, col: REBUILD_DUST[0], col2: REBUILD_DUST[1], life: 0.5, size: 0.45, drag: 3, grav: 3, jit: r });
+    }
+    // Fast out of the floor, settling at the top.
+    return (o.kind === "crate" ? REBUILD.sink.crate : REBUILD.sink.wood) * k * k;
+  }
+
   obstacleHit(id: number): void {
     const v = this.obstacles.get(id);
     if (v) v.hit = 0.15;
@@ -647,7 +688,7 @@ export class World {
         const p = pos(o);
         // In a canal it floats, low in the water.
         const depth = surfaceAt(state, p.x, p.z).depth ?? 0;
-        v.group.position.set(p.x, depth > 0 ? waterLevel(depth) - CRATE_DRAFT : 0, p.z);
+        v.group.position.set(p.x, (depth > 0 ? waterLevel(depth) - CRATE_DRAFT : 0) - this.regrowth(v, o, dt), p.z);
         v.group.rotation.y = o.spin;
         if (o.explosive) {
           // Lit: it flashes faster and faster until it goes.
@@ -679,7 +720,7 @@ export class World {
       v.rise = Math.max(0, v.rise - dt);
       const shake = v.hit > 0 && dt > 0 ? (wood ? 0.06 : 0.035) : 0;
       // A raised wall comes up out of the floor.
-      const sunk = o.kind === "wall" ? WALL_HEIGHT * (v.rise / WALL_RISE) : 0;
+      const sunk = o.kind === "wall" ? WALL_HEIGHT * (v.rise / WALL_RISE) : wood ? this.regrowth(v, o, dt) : 0;
       v.group.position.set(o.x + rand(-shake, shake), -sunk, o.z + rand(-shake, shake));
     }
     // Walls that are gone (time up, broken, burst) take their models with them.

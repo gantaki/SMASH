@@ -643,6 +643,168 @@ body:has(.training.wide) .hud.spar .team.foe {
 .msg.show {
   opacity: 1;
 }
+/* Between rounds (GAME_DESIGN §2 "Match flow", Hud.roundEnd / Hud.roundTitle): the round's title, the round card
+   under it once the death slow motion is over, and over the countdown's digits the round's number and its stake. */
+.pip.new {
+  margin: 0 5px;
+  box-shadow:
+    0 0 0 2.5px var(--outline),
+    0 0 0 5px var(--gold);
+}
+.round-end,
+.round-title {
+  position: absolute;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  opacity: 0;
+  transform: translate(-50%, 6px);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+  white-space: nowrap;
+}
+.round-end {
+  top: 12%;
+}
+.round-title {
+  top: 8%;
+  gap: 2px;
+}
+.round-end.show,
+.round-title.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.re-title,
+.rt-big {
+  font: 400 clamp(44px, 6vw, 72px) / 0.95 var(--title);
+  text-shadow: 0 5px 0 var(--outline);
+}
+.re-title.won {
+  color: var(--gold);
+}
+.re-title.lost,
+.rt-big.foe {
+  color: var(--foe);
+}
+.rt-big.ally {
+  color: var(--ally);
+}
+.rt-big.final {
+  color: var(--fire);
+}
+.rt-over {
+  font: 400 18px "Russo One", sans-serif;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--soft);
+  text-shadow: 0 3px 0 var(--outline);
+}
+.re-card {
+  animation: re-in 0.25s ease-out;
+}
+@keyframes re-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+.re-plate {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 26px 14px 18px;
+  background: rgba(30, 19, 13, 0.96);
+  border: 2.5px solid var(--outline);
+  border-radius: 16px;
+  box-shadow: 0 7px 0 var(--outline);
+  outline: 1.5px solid rgba(255, 222, 176, 0.2);
+  outline-offset: -8px;
+}
+.re-plate.ally {
+  --side: var(--ally);
+}
+.re-plate.foe {
+  --side: var(--foe);
+}
+/* The side's colour down the left edge, as a row of the match score. */
+.re-plate::before {
+  content: "";
+  position: absolute;
+  left: -2.5px;
+  top: 14px;
+  bottom: 14px;
+  width: 6px;
+  border-radius: 0 4px 4px 0;
+  background: var(--side);
+}
+.re-face {
+  flex: none;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  overflow: hidden;
+  background: var(--plate);
+  border: 3.5px solid var(--side);
+  box-shadow:
+    0 0 0 2.5px var(--outline),
+    0 5px 0 2.5px var(--outline);
+}
+.re-face img,
+.re-face svg {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.re-who {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.re-name {
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: 400 26px/1 "Russo One", sans-serif;
+}
+.re-name .mvp {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font: 700 12px Rubik, sans-serif;
+  padding: 2px 8px;
+  border-radius: 8px;
+  border: 2px solid var(--outline);
+  box-shadow: 0 2px 0 var(--outline);
+  background: var(--gold);
+  color: var(--bg);
+}
+.re-name .mvp svg {
+  width: 14px;
+  height: 9px;
+  fill: currentColor;
+}
+.re-stats {
+  display: flex;
+  gap: 22px;
+  margin-top: 4px;
+}
+.re-st small {
+  display: block;
+  font: 600 11px Rubik, sans-serif;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mut);
+}
+.re-st b {
+  color: var(--ink);
+  font: 400 22px/1.1 "Russo One", sans-serif;
+}
 .dock {
   position: absolute;
   left: 50%;

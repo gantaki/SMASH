@@ -3,7 +3,7 @@
 // arena.radius). The wall is solid all round: nothing breaks it and nothing leaves the arena. Its shape is the
 // arena's (ArenaLayout.shape, ADR 0018): a circle of arena.radius unless the arena gives another.
 
-import { arena, arenas, type ArenaLayout, type ArenaShape, type Vec2Data } from "@smash/content";
+import { arena, arenas, rules, type ArenaLayout, type ArenaShape, type Vec2Data } from "@smash/content";
 import { TAU } from "./math.ts";
 import type { MatchState } from "./state.ts";
 
@@ -130,6 +130,39 @@ export function wallCorners(shape: ArenaShape): Vec2Data[] {
     const a = ((k + 0.5) * TAU) / shape.sides;
     return { x: Math.sin(a) * r, z: Math.cos(a) * r };
   });
+}
+
+/** How far a ray from the centre, along the unit direction (dx, dz), runs before it meets the wall. */
+export function wallAlong(shape: ArenaShape, dx: number, dz: number): number {
+  if (shape.kind === "circle") return shape.radius;
+  let best = Infinity;
+  for (const side of wallSides(shape)) {
+    const toward = dx * side.nx + dz * side.nz;
+    if (toward > 1e-9) best = Math.min(best, side.out / toward);
+  }
+  return best;
+}
+
+export interface SpawnZone {
+  /** Its centre: on the wall, behind the team's spawn. */
+  x: number;
+  z: number;
+  radius: number;
+}
+
+/**
+ * Where a team may walk in the countdown (rules.spawnZone): a disc centred where the line from the middle through its
+ * spawn meets the wall, reaching `ahead` meters past the spawn. The wall cuts it to a half disc against the team's own
+ * side. Null where a spawn stands in the middle (it has no side).
+ */
+export function spawnZoneOf(state: MatchState, team: 0 | 1): SpawnZone | null {
+  const spawn = spawnsOf(state)[team];
+  const d = Math.hypot(spawn.x, spawn.z);
+  if (d < 1e-6) return null;
+  const dx = spawn.x / d;
+  const dz = spawn.z / d;
+  const reach = wallAlong(arenaShape(state), dx, dz);
+  return { x: dx * reach, z: dz * reach, radius: reach - d + rules.spawnZone.ahead };
 }
 
 /** The mechanics lab is laid out for the round arena: it stands only inside a wall at least as wide every way. */

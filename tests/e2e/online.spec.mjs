@@ -98,6 +98,9 @@ async function suspendMovingGuest(guest, host) {
 test("two players join by link, play, finish a duel and control their champions again after a rematch", async ({
   browser, playwright, baseURL,
 }, testInfo) => {
+  // Three rounds with their pauses (rules.roundEndDelay, rules.countdown) on a slow runner: the fixed clock catches up
+  // at most a few ticks a frame, so at a few frames a second the match runs well below real time.
+  test.setTimeout(480_000);
   const secondBrowser = await playwright.chromium.launch(testInfo.project.use.launchOptions);
   const errors = [];
   const clients = [];
@@ -123,7 +126,7 @@ test("two players join by link, play, finish a duel and control their champions 
     // the replays and delivers the final result through the normal match flow.
     const toWin = await host.evaluate(async () => (await import("/@id/@smash/content")).rules.roundsToWin);
     for (let round = 1; round <= toWin; round++) {
-      await host.waitForFunction((n) => window.__smash.state.round === n && window.__smash.state.phase === "fight", round, { timeout: 50_000 });
+      await host.waitForFunction((n) => window.__smash.state.round === n && window.__smash.state.phase === "fight", round, { timeout: 90_000 });
       await host.evaluate(async () => {
         const { setStatus } = await import("/@id/@smash/sim");
         const target = window.__smash.state.units.find((u) => u.slot === 1);
@@ -131,7 +134,7 @@ test("two players join by link, play, finish a duel and control their champions 
         setStatus(target, "burn", { time: 5, amount: 10, tick: 0.5 });
       });
     }
-    await expect(host.getByRole("heading", { name: "Victory" })).toBeVisible({ timeout: 50_000 });
+    await expect(host.getByRole("heading", { name: "Victory" })).toBeVisible({ timeout: 90_000 });
     await expect(guest.getByRole("heading", { name: "Defeat" })).toBeVisible();
     // The rematch must also work when only the original reliable channel survives.
     await guest.evaluate(() => window.testInputChannel.close());
