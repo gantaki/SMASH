@@ -2,7 +2,7 @@
 // punishes it; a bot that sees the stance does the same, one that does not walks into it.
 import { describe, expect, it } from "vitest";
 import { abilityById, rules, type ChampionId } from "@smash/content";
-import { TICK_DT, championOfTeam, createMatch, emptyInput, hasStatus, step, type PlayerInput, type SimEvent } from "./index.ts";
+import { TICK_DT, championOfTeam, createMatch, emptyInput, hasStatus, step, type ChampionUnit, type PlayerInput, type SimEvent } from "./index.ts";
 import { setStatus } from "./status.ts";
 
 const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter((e): e is Extract<SimEvent, { t: T }> => e.t === t);
@@ -61,6 +61,33 @@ describe("a bot against a parry", () => {
     const ev: SimEvent[] = [];
     for (let i = 0; i < 1.8 / TICK_DT; i++) ev.push(...step(state, inputs));
     expect(fired(ev, b)).not.toContain("trill.encore");
+    expect(of(ev, "counter")).toEqual([]);
+  });
+
+  it("Trill's bot still throws Encore to an ally waiting on a button, away from the stance", () => {
+    const state = createMatch({ seed: 7, mode: "duel", players: [{ champion: "grakk", controller: "human" }, { champion: "trill", controller: "bot", difficulty: "hard" }, { champion: "cairn", controller: "human" }, { champion: "grakk", controller: "human" }] });
+    const inputs: (PlayerInput | null)[] = [emptyInput(), null, emptyInput(), emptyInput()];
+    for (let i = 0; i < (rules.countdown + 0.1) / TICK_DT; i++) step(state, inputs);
+    // Even slots are one side, odd ones the other: the bot (1) and its ally (3) against Grakk (0); Cairn (2) stands aside.
+    const bySlot = (slot: number) => state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === slot)!;
+    const [foe, b, ally] = [bySlot(0), bySlot(1), bySlot(3)];
+    for (const u of state.units) if (u.kind === "champion" && u !== b && u !== foe && u !== ally) Object.assign(u, { x: 12, z: 12 });
+    Object.assign(b, { x: 0, z: 0 });
+    Object.assign(foe, { x: 0, z: 5 });
+    Object.assign(ally, { x: 5, z: -2 });
+    // The ally just used a button and waits on it.
+    ally.recent = ["q"];
+    ally.cooldowns.q = 8;
+    setStatus(foe, "counter", { time: 2, slot: "q" });
+    step(state, inputs);
+    const ai = state.bots[b.slot]!;
+    ai.parryHold = true;
+    const ev: SimEvent[] = [];
+    for (let i = 0; i < 1.8 / TICK_DT && !fired(ev, b).includes("trill.encore"); i++) {
+      ally.cooldowns.q = 8;
+      ev.push(...step(state, inputs));
+    }
+    expect(fired(ev, b)).toContain("trill.encore");
     expect(of(ev, "counter")).toEqual([]);
   });
 });

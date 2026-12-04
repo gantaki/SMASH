@@ -398,8 +398,16 @@ function holdAgainstParry(ctx: Ctx, b: ChampionUnit, input: PlayerInput): void {
   if (!ai.parryHold) return;
   const direct = (s: AbilitySlot) => {
     const a = kitAbility(b, s, input.ex.includes(s));
-    // An Encore with an enemy side (EncoreAbility.onEnemy) is a shot too, when no ally is the one it is for.
-    return !!a && (DIRECT_KINDS.has(a.kind) || (a.kind === "encore" && !!a.onEnemy));
+    if (!a) return false;
+    // An Encore with an enemy side (EncoreAbility.onEnemy) is a shot into the stance only when its line runs through
+    // the enemy; thrown to an ally or the Fork past it, it is still thrown.
+    if (a.kind === "encore") {
+      if (!a.onEnemy) return false;
+      const len = Math.hypot(input.aim.x - b.x, input.aim.z - b.z) || 1;
+      const end = { x: b.x + ((input.aim.x - b.x) / len) * a.range, z: b.z + ((input.aim.z - b.z) / len) * a.range };
+      return segmentDistance(foe, b, end) < foe.radius + a.radius;
+    }
+    return DIRECT_KINDS.has(a.kind);
   };
   input.press = input.press.filter((s) => !direct(s));
   input.ex = input.ex.filter((s) => input.press.includes(s));
