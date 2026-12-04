@@ -1,6 +1,7 @@
 # Voice lines
 
-What the champions say, served at `/voice/<championId>/<event>_<n>.mp3`. The texts are the voice packs
+What the champions say, served at `/voice/<championId>/<event>_<n>.mp3`, and what the announcer calls, at
+`/voice/announcer/<voice>/<event>_<n>.mp3`. The texts are the voice packs
 (`apps/client/src/audio/voice/packs/<championId>.ts`), the rules by which a line gets said are in
 `apps/client/src/audio/voice/events.ts`, and the decision behind it all is [ADR 0015](../../docs/adr/0015-voice-lines.md).
 

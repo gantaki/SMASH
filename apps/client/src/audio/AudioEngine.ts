@@ -65,6 +65,8 @@ export class AudioEngine {
   /** The switches as last applied, to tell which one a change of the store was. */
   private soundOn: boolean;
   private musicOn: boolean;
+  /** The levels as last applied, to tell whether a change of the store moved one. */
+  private lastLevels = "";
   private readonly muteListeners = new Set<() => void>();
   private readonly unsubscribe: () => void;
   private disposed = false;
@@ -353,7 +355,13 @@ export class AudioEngine {
 
   /** Brings the engine to the store's switches, after a change from anywhere: a button, a key, the settings panel. */
   private follow(): void {
-    this.applyLevels(true);
+    const { volume, effectsVolume, voiceVolume, musicVolume } = this.store.get();
+    const levels = `${volume}:${effectsVolume}:${voiceVolume}:${musicVolume}`;
+    // Only when a level moved: another setting (Bloom, the announcer) leaves the gains alone.
+    if (levels !== this.lastLevels) {
+      this.lastLevels = levels;
+      this.applyLevels(true);
+    }
     const { sound, music } = this.store.get();
     if (sound !== this.soundOn) {
       this.soundOn = sound;

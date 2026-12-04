@@ -40,7 +40,8 @@ export class MatchVoice {
     // A new match: whatever was being said (the menu's line, the last match's) stops.
     director.clear();
     director.preload([...new Set(champions(state).map((u) => u.champion))]);
-    director.preloadAnnouncer();
+    // The range has no announcer (AnnouncerCues calls nothing there): its lines are not fetched for it.
+    if (state.config.mode !== "training") director.preloadAnnouncer();
     const me = championOfSlot(state, viewerSlot);
     this.announcer = new AnnouncerCues(me.team, me.id);
     this.call(this.announcer.start(state));
