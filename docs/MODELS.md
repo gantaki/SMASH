@@ -19,6 +19,12 @@ script's header says its arguments, inputs and steps; each has a per-champion co
 | Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`); every ability's clip keyed by hand (`key_clips.py`) |
 | Champions | all but Quill | Quill |
 
+**A body without legs** (Haul, a walrus sitting up on his blubber) is not rigged in Tripo: its Mixamo preset puts
+leg bones into the body. `tools/blender/haul_rig.py` rigs his unrigged Tripo export (its colour map painted first,
+§3) on the same 24 bones by name, the leg chains laid in his side flippers, with weights set from his shells, his
+colour map and capsules round the limbs instead of an auto-rig; its header says how. Every clip of such a body is
+keyed (no humanoid locomotion carries over).
+
 Use the Tripo way for a new body. Library clips are generic humanoid moves: a throw takes three seconds and nothing is
 aimed at the game's camera, and Tripo's AI animations were no better. A clip keyed from four or five poses is fitted
 to the ability's wind-up, reads from above, and can do what the kit says (both paws at once, a javelin throw out of
