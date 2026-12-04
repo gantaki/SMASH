@@ -7,6 +7,7 @@ import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { botInput } from "./bot.ts";
 import { hurt, shoveDistance } from "./combat.ts";
+import { stolenBy } from "./projectiles.ts";
 import { applyStatus } from "./status.ts";
 
 interface Scene {
@@ -21,7 +22,7 @@ interface Scene {
 
 /** Tally (team 0) against `foe` (team 1), both human and standing still, past the countdown. */
 function scene(foe = "pyra"): Scene {
-  const state = createMatch({ seed: 5, mode: "duel", players: [{ champion: "tally", controller: "human" }, { champion: foe, controller: "human" }] });
+  const state = createMatch({ testGround: true, seed: 5, mode: "duel", players: [{ champion: "tally", controller: "human" }, { champion: foe, controller: "human" }] });
   const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
   const a = championOfTeam(state, 0);
   const s: Scene = {
@@ -153,6 +154,31 @@ describe("Fanfire: the EX of the basic attack", () => {
     expect(hasStatus(s.a, "reload")).toBe(true);
     // One blast, however many bullets of it touch: a shove, not six hits.
     expect(s.b.hp).toBe(s.b.maxHp - fanfire.onHit.damage);
+  });
+
+  it("turned back on her at the muzzle it throws her as hard as it would have thrown: its distance is from where it turned", () => {
+    const s = scene();
+    const wall = s.state.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0)!;
+    // Her back to the concrete, the foe at the far end of the blast's reach.
+    place(s.a, wall.x - wall.halfDepth - s.a.radius - 0.6, 0);
+    place(s.b, s.a.x - 8, 0);
+    s.a.energy = rules.energy.exCost;
+    s.press(0, "primary", s.b.x, 0, true);
+    let shots: MatchState["projectiles"] = [];
+    for (let t = 0; t < 1 && !shots.length; t += TICK_DT) {
+      s.run(TICK_DT);
+      shots = s.state.projectiles.filter((p) => p.owner === s.a.id);
+    }
+    expect(shots.length).toBeGreaterThan(0);
+    // Turned where they are, as a deflect turns them (NovaAbility.deflect): the foe's from here on, flying back.
+    for (const p of shots) {
+      stolenBy(ctxOf(s.state), p, s.b);
+      p.vx = -p.vx;
+      p.vz = -p.vz;
+    }
+    const ev = s.run(0.4);
+    // Point-blank from where it turned: the whole throw, which is a strong one, into the wall behind her.
+    expect(of(ev, "slam").some((e) => e.unit === s.a.id)).toBe(true);
   });
 
   it("has a timer of its own: the revolver fires again after the reload, the Fanfire only once its cooldown is over", () => {
@@ -374,7 +400,7 @@ describe("Overwind: the rounds left, fed to her spring", () => {
 
 describe("Around the drum", () => {
   it("a bot does not press the Overwind on an empty drum: it goes on to what it can do", () => {
-    const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "tally", controller: "bot" }, { champion: "grakk", controller: "human" }] });
+    const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [{ champion: "tally", controller: "bot" }, { champion: "grakk", controller: "human" }] });
     for (let t = 0; t < (rules.countdown + 0.1) / TICK_DT; t++) step(state, [null, emptyInput()]);
     const bot = championOfTeam(state, 0);
     const foe = championOfTeam(state, 1);
@@ -391,7 +417,7 @@ describe("Around the drum", () => {
   });
 
   it("on the training range, resetting cooldowns fills the drum and ends the reload", () => {
-    const state = createMatch({ seed: 5, mode: "training", players: [{ champion: "tally", controller: "human" }, { champion: "dummy", controller: "dummy" }] });
+    const state = createMatch({ testGround: true, seed: 5, mode: "training", players: [{ champion: "tally", controller: "human" }, { champion: "dummy", controller: "dummy" }] });
     const me = championOfTeam(state, 0);
     me.ammo = 0;
     applyStatus(ctxOf(state), me, { id: "reload", duration: drum.reload }, { source: me, slot: "primary" });
@@ -401,7 +427,7 @@ describe("Around the drum", () => {
   });
 
   it("on the training range, No CD leaves the drum alone: it still runs dry and reloads", () => {
-    const state = createMatch({ seed: 5, mode: "training", players: [{ champion: "tally", controller: "human" }, { champion: "dummy", controller: "dummy" }] });
+    const state = createMatch({ testGround: true, seed: 5, mode: "training", players: [{ champion: "tally", controller: "human" }, { champion: "dummy", controller: "dummy" }] });
     const me = championOfTeam(state, 0);
     trainingCommand(state, { t: "toggleFreeCooldowns" });
     me.ammo = 0;

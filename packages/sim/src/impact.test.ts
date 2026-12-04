@@ -1,12 +1,13 @@
 // What a shoved body gets from what it runs into (GAME_DESIGN §2.3, ADR 0029): a slam against what is hard, a bump
-// against what is light (wood), a bounce off a bumper. The table is OBSTACLE_IMPACT; the rules are rules.slam and
-// rules.bump.
+// against what is soft (wood), a bounce off a bumper. What each obstacle is is OBSTACLES, what that makes of a shove
+// BODY_IMPACT; the rules are rules.slam and rules.bump.
 import { describe, expect, it } from "vitest";
-import { OBSTACLE_IMPACT, quill, rules } from "@smash/content";
-import { TICK_DT, championOfTeam, createMatch, createRng, emptyInput, shoveOutcome, step, wallBehind, type ChampionUnit, type MatchState, type Obstacle, type SimEvent } from "./index.ts";
-import { knock, shoveProgress } from "./combat.ts";
+import { BODY_IMPACT, OBSTACLES, quill, rules, tally, type ObstacleKind } from "@smash/content";
+import { TICK_DT, championOfTeam, createMatch, createRng, emptyInput, shoveOutcome, step, type ChampionUnit, type MatchState, type Obstacle, type SimEvent } from "./index.ts";
+import { wallBehind } from "./bot.ts";
+import { knock, shoveDistance, shoveProgress } from "./combat.ts";
 import type { Ctx } from "./context.ts";
-import { addBarbs, barbStacks, currentSlow, statusOf } from "./status.ts";
+import { addBarbs, addStacks, barbStacks, currentSlow, statusOf } from "./status.ts";
 
 interface Scene {
   state: MatchState;
@@ -19,6 +20,7 @@ interface Scene {
 /** `champ` (team 0) against a Grakk (team 1) on the classic arena, past the countdown, neither doing anything. */
 function scene(champ = "grakk"): Scene {
   const state = createMatch({
+    testGround: true,
     seed: 5,
     mode: "duel",
     arena: "classic",
@@ -59,13 +61,15 @@ const concrete = (s: Scene): Obstacle => s.state.obstacles.find((o) => o.kind ==
 
 describe("what a body is shoved into", () => {
   it("is decided by what it is made of: stone and concrete slam, wood bumps, a bumper bounces", () => {
-    expect(OBSTACLE_IMPACT.concrete).toBe("slam");
-    expect(OBSTACLE_IMPACT.stone).toBe("slam");
-    expect(OBSTACLE_IMPACT.spikes).toBe("slam");
-    expect(OBSTACLE_IMPACT.wall).toBe("slam");
-    expect(OBSTACLE_IMPACT.wood).toBe("bump");
-    expect(OBSTACLE_IMPACT.crate).toBe("bump");
-    expect(OBSTACLE_IMPACT.bumper).toBe("bounce");
+    const impact = (kind: ObstacleKind) => BODY_IMPACT[OBSTACLES[kind].body];
+    expect(impact("concrete")).toBe("slam");
+    expect(impact("stone")).toBe("slam");
+    expect(impact("spikes")).toBe("slam");
+    expect(impact("wall")).toBe("slam");
+    expect(impact("furrow")).toBe("slam");
+    expect(impact("wood")).toBe("bump");
+    expect(impact("crate")).toBe("bump");
+    expect(impact("bumper")).toBe("bounce");
   });
 
   it("wood: the body stops against it, takes the bump's damage and a fading slow, and is not stunned", () => {
@@ -75,7 +79,7 @@ describe("what a body is shoved into", () => {
     place(s.b, wood.x, wood.z - 1.5);
     knock(s.ctx, s.b, 0, 1, 3, 0.2, s.a);
     const ev = s.run(0.25);
-    expect(of(ev, "bump")).toEqual([expect.objectContaining({ unit: s.b.id, obstacle: wood.id })]);
+    expect(of(ev, "bump")).toEqual([expect.objectContaining({ unit: s.b.id, into: { kind: "obstacle", id: wood.id } })]);
     expect(of(ev, "slam")).toHaveLength(0);
     expect(s.b.forced).toBeNull();
     // Stopped against the barrier's face, not past it.
@@ -117,7 +121,7 @@ describe("what a body is shoved into", () => {
     place(s.b, 4, -2.2);
     knock(s.ctx, s.b, 0, 1, 3, 0.2, s.a);
     const ev = s.run(0.25);
-    expect(of(ev, "bump").map((e) => e.obstacle)).toEqual([crate.id]);
+    expect(of(ev, "bump").map((e) => e.into)).toEqual([{ kind: "obstacle", id: crate.id }]);
     expect(statusOf(s.b, "stun")).toBeUndefined();
     expect(crate.z).toBeGreaterThan(0);
     expect(crate.pusher).toBe(s.a.id);
@@ -170,7 +174,7 @@ describe("what a body is shoved into", () => {
     expect(wallBehind(s.state, { x: wood.x, z: wood.z - 4 }, s.b, 3)).toBe(false);
     const wall = concrete(s);
     place(s.b, wall.x - 2, 0);
-    expect(wallBehind(s.state, { x: wall.x - 5, z: 0 }, s.b, 2)).toBe(true);
+    expect(wallBehind(s.state, { x: wall.x - 5, z: 0 }, s.b, 3)).toBe(true);
     expect(shoveOutcome(s.state, s.b, 1, 0, 3).impact).toBe("slam");
 
     place(s.b, wood.x, wood.z - 1.5);
@@ -178,6 +182,106 @@ describe("what a body is shoved into", () => {
     s.run(0.25);
     expect(s.b.x).toBeCloseTo(out.x, 1);
     expect(s.b.z).toBeCloseTo(out.z, 1);
+  });
+});
+
+describe("only a strong shove makes an impact (rules.impact.minShove)", () => {
+  const WEAK = rules.impact.minShove - 0.25;
+
+  it("a weak shove into concrete is only stopped: no slam, no stun, no damage", () => {
+    const s = scene();
+    const wall = concrete(s);
+    place(s.a, wall.x - 6, 0);
+    place(s.b, wall.x - 1.5, 0);
+    knock(s.ctx, s.b, 1, 0, WEAK, 0.2, s.a);
+    expect(s.b.forced?.weak).toBe(true);
+    const ev = s.run(0.25);
+    expect(of(ev, "slam")).toHaveLength(0);
+    expect(of(ev, "bump")).toHaveLength(0);
+    expect(s.b.forced).toBeNull();
+    expect(statusOf(s.b, "stun")).toBeUndefined();
+    expect(s.b.hp).toBe(s.b.maxHp);
+    // Against its face, not through it.
+    expect(s.b.x).toBeCloseTo(wall.x - wall.halfDepth - s.b.radius, 1);
+  });
+
+  it("a weak shove into wood is only stopped: no bump, the barrier takes nothing, a crate is not sent off", () => {
+    const s = scene();
+    const wood = barrier(s);
+    place(s.a, 0, 0);
+    place(s.b, wood.x, wood.z - 1.5);
+    knock(s.ctx, s.b, 0, 1, WEAK, 0.2, s.a);
+    const ev = s.run(0.25);
+    expect(of(ev, "bump")).toHaveLength(0);
+    expect(currentSlow(s.b)).toBe(0);
+    expect(s.b.hp).toBe(s.b.maxHp);
+    expect(wood.hp).toBe(wood.maxHp);
+
+    const crate = s.state.obstacles.find((o) => o.kind === "crate" && o.x === 4 && o.z === 0)!;
+    place(s.b, 4, -2.2);
+    knock(s.ctx, s.b, 0, 1, WEAK, 0.2, s.a);
+    s.run(0.25);
+    expect(crate.z).toBe(0);
+    expect(crate.hp).toBe(crate.maxHp);
+  });
+
+  it("the line is the shove's own distance: at it, a slam; what its body's light makes of a weak one changes nothing", () => {
+    const s = scene("lune");
+    const wall = concrete(s);
+    place(s.a, wall.x - 6, 0);
+    place(s.b, wall.x - 1.5, 0);
+    knock(s.ctx, s.b, 1, 0, rules.impact.minShove, 0.2, s.a);
+    expect(s.b.forced?.weak).toBeUndefined();
+    expect(of(s.run(0.25), "slam").map((e) => e.unit)).toEqual([s.b.id]);
+
+    // Light carries a shove further (rules.displacement), but a weak one stays weak however far it then goes.
+    const t = scene("lune");
+    const far = concrete(t);
+    place(t.a, far.x - 8, 0);
+    place(t.b, far.x - 2.6, 0);
+    addStacks(t.ctx, t.b, "light", 5, 5, 4, t.a);
+    knock(t.ctx, t.b, 1, 0, WEAK, 0.2, t.a);
+    expect(Math.hypot(t.b.forced!.vx, t.b.forced!.vz) * t.b.forced!.total).toBeGreaterThan(rules.impact.minShove);
+    const ev = t.run(0.25);
+    expect(of(ev, "slam")).toHaveLength(0);
+    expect(t.b.x).toBeCloseTo(far.x - far.halfDepth - t.b.radius, 1);
+  });
+
+  it("what carries a body is always strong: a charge that catches its enemy a step from the wall still slams it", () => {
+    const s = scene();
+    const wall = concrete(s);
+    place(s.a, wall.x - 6, 0);
+    place(s.b, wall.x - 1.5, 0);
+    knock(s.ctx, s.b, 1, 0, 1.5, 0.2, s.a, 0, 0, true);
+    expect(of(s.run(0.25), "slam").map((e) => e.unit)).toEqual([s.b.id]);
+  });
+
+  it("the forecast says so too: a weak shove ends at the wall with no impact, and a bot counts no wall behind", () => {
+    const s = scene();
+    const wall = concrete(s);
+    place(s.b, wall.x - 1.5, 0);
+    const out = shoveOutcome(s.state, s.b, 1, 0, WEAK);
+    expect(out.impact).toBeNull();
+    expect(out.slam).toBe(false);
+    expect(out.x).toBeCloseTo(wall.x - wall.halfDepth - s.b.radius, 1);
+    expect(wallBehind(s.state, { x: wall.x - 5, z: 0 }, s.b, WEAK)).toBe(false);
+    expect(wallBehind(s.state, { x: wall.x - 5, z: 0 }, s.b, rules.impact.minShove)).toBe(true);
+  });
+
+  it("Tally's Fanfire throws hardest at the muzzle: there it slams, at the end of its reach it only nudges", () => {
+    const ex = tally.abilities.primary?.ex;
+    const kb = ex?.kind === "projectile" ? ex.onHit.knockback : undefined;
+    if (!kb?.falloff) throw new Error("Fanfire is a shove that fades with distance");
+    expect(shoveDistance(kb, kb.falloff.from)).toBeGreaterThanOrEqual(rules.impact.minShove);
+    expect(shoveDistance(kb, kb.falloff.to)).toBeLessThan(rules.impact.minShove);
+    for (const [at, slams] of [[kb.falloff.from, 1], [kb.falloff.to, 0]] as const) {
+      const s = scene();
+      const wall = concrete(s);
+      place(s.a, wall.x - 6, 0);
+      place(s.b, wall.x - 1.2, 0);
+      knock(s.ctx, s.b, 1, 0, shoveDistance(kb, at), kb.duration, s.a);
+      expect(of(s.run(0.3), "slam"), `from ${at} m`).toHaveLength(slams);
+    }
   });
 });
 

@@ -4,8 +4,8 @@
 // skipped snapshot always shows the sim's time.
 
 import * as THREE from "three";
-import { arena, arenas } from "@smash/content";
-import { layoutIdOf, type MatchState } from "@smash/sim";
+import { arena } from "@smash/content";
+import { arenaOf, layoutIdOf, type MatchState } from "@smash/sim";
 import { TAU } from "./gfx.ts";
 
 /** Runes round the ring. */
@@ -152,7 +152,7 @@ const fragment = /* glsl */ `
  */
 export function clockRadius(state: MatchState): number | null {
   const layout = layoutIdOf(state);
-  return layout === "lab" ? null : (arenas[layout].orbDais ?? null);
+  return layout === "lab" ? null : (arenaOf(state).orbDais ?? null);
 }
 
 /** Share of the wait for the orb that has gone by: 0 when the round (or the respawn) starts, 1 when it appears. */

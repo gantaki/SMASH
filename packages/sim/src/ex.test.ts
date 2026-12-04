@@ -20,7 +20,7 @@ interface Scene {
 
 /** `champ` (team 0) against `foe` (team 1), both human and standing still, past the countdown. */
 function scene(champ: string, foe = "pyra"): Scene {
-  const state = createMatch({ seed: 5, mode: "duel", players: [{ champion: champ, controller: "human" }, { champion: foe, controller: "human" }] });
+  const state = createMatch({ testGround: true, seed: 5, mode: "duel", players: [{ champion: champ, controller: "human" }, { champion: foe, controller: "human" }] });
   const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
   const s: Scene = {
     state,
@@ -368,7 +368,7 @@ describe("a tug (knockback.toward)", () => {
 
 describe("bots and EX abilities", () => {
   it("a bot's Blink goes where it was aimed when pressed: the wind-up does not turn it onto the enemy", () => {
-    const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "pyra", controller: "bot" }, { champion: "grakk", controller: "human" }] });
+    const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [{ champion: "pyra", controller: "bot" }, { champion: "grakk", controller: "human" }] });
     for (let t = 0; t < (rules.countdown + 0.1) / TICK_DT; t++) step(state, [null, emptyInput()]);
     const bot = championOfTeam(state, 0);
     const foe = championOfTeam(state, 1);
@@ -388,7 +388,7 @@ describe("bots and EX abilities", () => {
       let seen = false;
       for (let seed = 1; seed <= 6 && !seen; seed++) {
         for (const foe of ["pyra", "cairn"]) {
-          const state = createMatch({ seed, mode: "duel", players: [{ champion: c.id, controller: "bot" }, { champion: foe, controller: "bot" }] });
+          const state = createMatch({ testGround: true, seed, mode: "duel", players: [{ champion: c.id, controller: "bot" }, { champion: foe, controller: "bot" }] });
           const me = championOfTeam(state, 0);
           for (let t = 0; t < 90 / TICK_DT && state.phase !== "matchEnd" && !seen; t++) {
             seen = step(state, [null, null]).some((e) => e.t === "abilityFire" && e.unit === me.id && !!exBaseOf(e.abilityId));

@@ -68,6 +68,7 @@ import { keyLabel } from "../../i18n/content.ts";
 import { t } from "../../i18n/t.ts";
 import { StatusScreen } from "./StatusScreen.ts";
 import { NO_FRAME, NO_ZONE, followZone, zoneFrame, type ZoneScreen } from "./screenLooks.ts";
+import { HEDGE_HEIGHT } from "./Hedge.ts";
 
 const DEG = Math.PI / 180;
 /** The gameplay camera; how it follows, leans and kicks is `ViewFeel` (feel.ts). */
@@ -82,12 +83,14 @@ const CORRECTION_SMOOTH_TIME = 0.1;
 /** Below this many meters a leftover correction is dropped. */
 const CORRECTION_EPSILON = 0.001;
 /** How tall obstacles are, for ragdolls flying over or into them (matches the meshes in World.ts). */
-const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2, bumper: 1.2, spikes: 1.3, furrow: 0 } as const;
+const OBSTACLE_HEIGHT = { stone: 3.3, wood: 1.4, crate: 1.1, wall: 1.7, concrete: 3.2, hedge: HEDGE_HEIGHT, bumper: 1.2, spikes: 1.3, furrow: 0 } as const;
 const RIM = { height: 1.2, thickness: 1, standsGap: 7.2 } as const;
 
 const DUST: [RGB, RGB] = [rgb("#f2d18c"), rgb("#66482a")];
 const WOOD: [RGB, RGB] = [rgb("#c0803f"), rgb("#593314")];
 const STONE: [RGB, RGB] = [rgb("#d9b48a"), rgb("#4a2f1c")];
+/** Leaves knocked off a hedge. */
+const LEAVES: [RGB, RGB] = [rgb("#8aa860"), rgb("#3d5733")];
 /** Wading: how fast a model steps down into the water (1/s), spray a second (how far up the leg: WADE_KNEE, Water.ts). */
 const WADE_EASE = 12;
 const WADE_SPRAY = 14;
@@ -286,7 +289,7 @@ export class GameView {
     };
     this.hazards = new Hazards(this.particles);
     this.objectives = new ObjectivesView(viewerTeam);
-    this.spawnZone = new SpawnZoneView(viewerTeam);
+    this.spawnZone = new SpawnZoneView(viewerTeam, this.particles);
     scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.spawnZone.group, this.fx.group, this.particles.points);
     // Every code effect's shaders compiled in the background now, and kept for the match: a cast must not compile
     // (or recompile) a shader mid-frame (vfx/warm.ts).
@@ -360,6 +363,8 @@ export class GameView {
     // The champions' lines load with the match; they are spoken from `begin`, when the fight starts.
     this.voiceDirector = voice && audio ? voice : null;
     this.voiceDirector?.preload([...new Set(champions(state).map((u) => u.champion))]);
+    // The announcer calls the first round as the fight starts: its lines load with the match too (none on the range).
+    if (state.config.mode !== "training") this.voiceDirector?.preloadAnnouncer();
   }
 
   /**
@@ -748,7 +753,7 @@ export class GameView {
     this.hazards.update(state, time, dt);
     this.world.setVoid(this.hazards.voidDrawn);
     this.objectives.update(state, time, dt);
-    this.spawnZone.update(state, dt);
+    this.spawnZone.update(state, dt, !this.orbit);
     this.fx.sync(state, time, dt, this.pose);
     this.particles.update(dt);
 
@@ -1550,8 +1555,10 @@ export class GameView {
           quillsDriven(fx, p, e.x, e.z, e.stacks);
           break;
         case "bump":
-          // Wood gives (rules.bump): a smaller blow than a slam, no stun and no "Wall slam!". The obstacle's own
-          // splinters and knock come with its obstacleHit; the SLOW tag over the health bar says the rest.
+          // What is soft gives (rules.bump; wood, today): a smaller blow than a slam, no stun and no "Wall slam!". An
+          // obstacle's own splinters and knock come with its obstacleHit; the SLOW tag over the health bar says the
+          // rest. Drawn as wood whatever was hit: something soft that is not wood (`e.into` says what it was: an
+          // obstacle, a unit lying as cover) would want its own colours here.
           p.emit(e.x, 0.9, e.z, { n: 16, spd: 3, up: 0.7, col: WOOD[0], col2: WOOD[1], life: 0.45, size: 0.4, drag: 3, grav: 5, jit: 0.4 });
           fx.wave(e.x, e.z, 1.1, 0xc89050, 0.22, true);
           this.shakeAt(e.x, e.z, 0.18);
@@ -1925,7 +1932,7 @@ export class GameView {
         case "obstacleHit": {
           this.world.obstacleHit(e.id);
           const stone = e.kind === "stone" || e.kind === "wall" || e.kind === "concrete";
-          const col = stone ? STONE : WOOD;
+          const col = stone ? STONE : e.kind === "hedge" ? LEAVES : WOOD;
           p.emit(e.x, e.kind === "stone" || e.kind === "concrete" ? 1.5 : 0.9, e.z, { n: 9, spd: 3, up: 0.8, col: col[0], col2: col[1], life: 0.5, size: 0.35, grav: 6, jit: 1.2 });
           this.sound(stone ? "stone_hit" : "wood_hit", e.x, e.z);
           break;

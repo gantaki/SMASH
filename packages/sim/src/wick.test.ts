@@ -58,7 +58,7 @@ function scene(foe = "grakk", ally?: string): Scene {
         ]
       : []),
   ];
-  const state = createMatch({ seed: 7, mode: "duel", players });
+  const state = createMatch({ testGround: true, seed: 7, mode: "duel", players });
   const inputs = players.map(() => emptyInput());
   const a = championOfTeam(state, 0);
   const bySlot = (slot: number) => state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === slot);
@@ -369,7 +369,7 @@ describe("Smoke: Battlerite's Burrow", () => {
   });
 
   it("is played by her bot: a match against a diver sees it", () => {
-    const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "wick", controller: "bot" }, { champion: "grakk", controller: "bot" }] });
+    const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [{ champion: "wick", controller: "bot" }, { champion: "grakk", controller: "bot" }] });
     const me = state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === 0)!;
     let used = false;
     for (let t = 0; t < 90 / TICK_DT && state.phase !== "matchEnd" && !used; t++) {
@@ -922,7 +922,7 @@ describe("Wick in a match", () => {
   });
 
   it("a jinxed bot that sees it keeps to its basic attack until the jinx is off", () => {
-    const state = createMatch({ seed: 4, mode: "duel", players: [{ champion: "wick", controller: "human" }, { champion: "pyra", controller: "bot", difficulty: "hard" }] });
+    const state = createMatch({ testGround: true, seed: 4, mode: "duel", players: [{ champion: "wick", controller: "human" }, { champion: "pyra", controller: "bot", difficulty: "hard" }] });
     const inputs = [emptyInput(), null];
     for (let i = 0; i < (rules.countdown + 0.1) / TICK_DT; i++) step(state, inputs);
     const a = championOfTeam(state, 0);
@@ -959,7 +959,7 @@ describe("Wick in a match", () => {
     let bursts = 0;
     let thrownOnce = false;
     for (const foe of ["grakk", "pyra", "cairn"]) {
-      const state = createMatch({ seed: 11, mode: "duel", players: [{ champion: "wick", controller: "bot" }, { champion: foe, controller: "bot" }] });
+      const state = createMatch({ testGround: true, seed: 11, mode: "duel", players: [{ champion: "wick", controller: "bot" }, { champion: foe, controller: "bot" }] });
       const me = championOfTeam(state, 0);
       for (let t = 0; t < 75 / TICK_DT && state.phase !== "matchEnd"; t++) {
         for (const e of step(state, [null, null])) {

@@ -7,7 +7,7 @@ import { cancelCast, movable, pull, type Target } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { wallDistance, arenaShape } from "./floor.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
-import { abilityOf, companionOf, isFurrow, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type PerchOn, type Projectile, type Unit } from "./state.ts";
+import { abilityOf, companionOf, groundOnly, liesAsCover, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type PerchOn, type Projectile, type Unit } from "./state.ts";
 import { applyStatus, applyStatuses, hasStatus, removeStatus } from "./status.ts";
 
 type LeapAbility = Extract<Ability, { kind: "leap" }>;
@@ -31,7 +31,7 @@ function stands(state: MatchState, on: PerchOn): boolean {
   if (on.kind === "obstacle") return state.obstacles.some((o) => o.id === on.id && o.alive);
   const c = unitById(state, on.id);
   // A companion is a perch while it stays put: lying as cover, or hanging.
-  return !!c && c.kind === "companion" && !c.dead && (c.mode === "cover" || c.mode === "sentry");
+  return !!c && (liesAsCover(c) || (c.kind === "companion" && !c.dead && c.mode === "sentry"));
 }
 
 /**
@@ -89,7 +89,7 @@ export function reelToTarget(ctx: Ctx, p: Projectile, t: Target): void {
   if (!p.tether || u?.kind !== "champion" || u.dead) return;
   const slot = ABILITY_SLOTS.find((s) => abilityOf(u, s)?.id === p.abilityId);
   if (!slot) return;
-  if (t !== "orb" && t.kind === "companion" && t.mode === "cover" && !t.dead) return stickLine(ctx, p, { kind: "unit", id: t.id });
+  if (t !== "orb" && liesAsCover(t)) return stickLine(ctx, p, { kind: "unit", id: t.id });
   const pos = t === "orb" ? state.orb : t;
   if (reel(ctx, u, slot, pos.x, pos.z, p.tether.stopDistance, null)) ctx.events.push({ t: "tether", unit: u.id, x: pos.x, z: pos.z, perch: false, abilityId: p.abilityId ?? "" });
 }
@@ -159,7 +159,7 @@ function nearestWall(state: MatchState, u: ChampionUnit): { gap: number; nx: num
   };
   for (const o of state.obstacles) {
     // A furrow is a crack in the floor: nothing to push off from.
-    if (!o.alive || isFurrow(o)) continue;
+    if (!o.alive || groundOnly(o)) continue;
     const gap = obstacleDistance(o, u.x, u.z) - u.radius;
     if (gap >= best.gap) continue;
     if (o.shape === "circle") consider(gap, o.x, o.z);
@@ -173,9 +173,8 @@ function nearestWall(state: MatchState, u: ChampionUnit): { gap: number; nx: num
     }
   }
   for (const c of state.units) {
-    if (c.kind !== "companion" || c.dead) continue;
     // A companion lying as cover is a wall to anybody; its own hanging one is a wall to its owner alone.
-    if (c.mode !== "cover" && c !== anchorOf(state, u)) continue;
+    if (!liesAsCover(c) && c !== anchorOf(state, u)) continue;
     consider(Math.hypot(u.x - c.x, u.z - c.z) - c.radius - u.radius, c.x, c.z);
   }
   return best;

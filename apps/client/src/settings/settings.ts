@@ -4,7 +4,8 @@
 // A setting is one row of SETTINGS: its default, its text in the settings panel and, where it has one, the name it
 // answers to in the page's address (`?bloom=1`). The store keeps the values in the browser, lets an address override
 // them for the visit, and tells whoever listens when one changes. To add a setting: a field in `Settings`, a row in
-// SETTINGS, and a reader where it takes effect (`settings.subscribe`); the panel draws it by itself.
+// SETTINGS, and a reader where it takes effect (`settings.subscribe`); the panel draws it by itself: a switch for a
+// yes-or-no setting, a slider for a level (a number from 0 to 1), a row of buttons for a choice (a row with `options`).
 
 import { tKey } from "../i18n/t.ts";
 
@@ -19,6 +20,13 @@ export interface Settings {
   sound: boolean;
   /** The menu's and the fight's music (audio/AudioEngine.ts). */
   music: boolean;
+  /** Levels, 0..1 (audio/AudioEngine.ts): everything the game plays; under it the world's sounds and the round's cues, the voices (champions and announcer), the music. */
+  volume: number;
+  effectsVolume: number;
+  voiceVolume: number;
+  musicVolume: number;
+  /** Which voice calls the match, or none (audio/voice/announcer.ts, ADR 0042). */
+  announcer: "male" | "female" | "off";
 }
 
 export type SettingKey = keyof Settings;
@@ -32,6 +40,8 @@ export interface SettingRow<K extends SettingKey = SettingKey> {
   default: Settings[K];
   /** The name in the page's address that overrides it for this visit: `?name=1`, `?name=0`. */
   query?: string;
+  /** A choice: the values it may take, each with its text in the panel (English, marked for translation). */
+  options?: readonly { value: string; label: string }[];
 }
 
 export const SETTINGS: readonly SettingRow[] = [
@@ -40,7 +50,26 @@ export const SETTINGS: readonly SettingRow[] = [
   { key: "perf", section: "Graphics", label: tKey("Frame time"), hint: tKey("Shows frames a second and what a frame costs, in a corner of the fight."), default: false, query: "perf" },
   { key: "sound", section: "Audio", label: tKey("Sound"), hint: tKey("Hits, spells, cues and voices. The music has a switch of its own. Key: M."), default: true, query: "sound" },
   { key: "music", section: "Audio", label: tKey("Music"), hint: tKey("The menu's and the fight's music. Key: N."), default: true, query: "music" },
+  { key: "volume", section: "Audio", label: tKey("Master volume"), hint: tKey("Everything the game plays, the music included."), default: 0.9 },
+  { key: "effectsVolume", section: "Audio", label: tKey("Effects volume"), hint: tKey("Hits, spells, the interface and the round's cues."), default: 1 },
+  { key: "voiceVolume", section: "Audio", label: tKey("Voice volume"), hint: tKey("What the champions and the announcer say."), default: 1 },
+  { key: "musicVolume", section: "Audio", label: tKey("Music volume"), hint: tKey("The menu's and the fight's music."), default: 1 },
+  {
+    key: "announcer",
+    section: "Audio",
+    label: tKey("Announcer"),
+    hint: tKey("The voice that calls the round, the fight, a fall and the end."),
+    default: "male",
+    options: [
+      { value: "male", label: tKey("Male") },
+      { value: "female", label: tKey("Female") },
+      { value: "off", label: tKey("Off") },
+    ],
+  },
 ];
+
+/** A level setting (a slider) rather than a switch. */
+export const isLevel = (row: SettingRow): boolean => typeof row.default === "number";
 
 export const DEFAULT_SETTINGS: Settings = Object.fromEntries(SETTINGS.map((r) => [r.key, r.default])) as unknown as Settings;
 
@@ -52,7 +81,14 @@ export function parseSettings(raw: unknown): Settings {
   if (raw && typeof raw === "object") {
     for (const row of SETTINGS) {
       const value = (raw as Record<string, unknown>)[row.key];
-      if (typeof value === typeof row.default) out[row.key] = value;
+      if (typeof value !== typeof row.default) continue;
+      // A level is a share, 0..1: anything else stored is brought back into it (or dropped if it is no number at all).
+      if (typeof value === "number") {
+        if (Number.isFinite(value)) out[row.key] = Math.min(1, Math.max(0, value));
+      } else if (typeof value === "string") {
+        // A choice that is not (or no longer) one of its options.
+        if (row.options?.some((o) => o.value === value)) out[row.key] = value;
+      } else out[row.key] = value;
     }
   }
   return out as unknown as Settings;
@@ -61,17 +97,17 @@ export function parseSettings(raw: unknown): Settings {
 const ON = new Set(["1", "true", "on", "yes", ""]);
 const OFF = new Set(["0", "false", "off", "no"]);
 
-/** What a page's address asks for: `?bloom=1&perf=0`. A name without a value turns it on. */
+/** What a page's address asks for: `?bloom=1&perf=0`. A name without a value turns it on. Only switches have one. */
 export function queryOverrides(search: string): Partial<Settings> {
-  const out: Partial<Settings> = {};
+  const out: Record<string, boolean> = {};
   const params = new URLSearchParams(search);
   for (const row of SETTINGS) {
-    if (!row.query || !params.has(row.query)) continue;
+    if (!row.query || typeof row.default !== "boolean" || !params.has(row.query)) continue;
     const value = params.get(row.query)!.toLowerCase();
     if (ON.has(value)) out[row.key] = true;
     else if (OFF.has(value)) out[row.key] = false;
   }
-  return out;
+  return out as Partial<Settings>;
 }
 
 /** Where settings are kept: the browser's storage, or nothing (a private window, a test). */

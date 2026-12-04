@@ -201,9 +201,13 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
 - **A look per arena** ([ADR 0024](adr/0024-arena-looks.md)). The layout (`packages/content`) says what stands where
   and what it does; the look says what it is drawn as, and changes nothing in a fight. Each is drawn after a
   Battlerite arena: big readable shapes, hand-painted detail in a narrow range of values.
-  - **Stone Arena, an overgrown garden court** (Orman Temple, Dragon Garden): a painted paving of ring courses, its
-    sight-cutting walls old masonry under ivy (`render/IvyWall.ts`), and on the arena wall a low stone plinth with
-    stone piers, wrought-iron panels and lanterns (`render/Rim.ts`). Warm dusk light.
+  - **Stone Arena, an overgrown garden court** (Orman Temple, Dragon Garden): a painted paving of ring courses (its
+    rings sit off the drawing's centre, so the look shifts it, `pavingCentre`, and the dais lies inside the ring of
+    setts), its sight-cutting walls old masonry under ivy (`render/IvyWall.ts`), its hedges clipped box in planters of
+    the same masonry, their top edges cut back and their tops the lighter tone (`render/Hedge.ts`), its columns the
+    same masonry in courses on an octagonal plinth, an urn of ivy on the capital in place of a brazier
+    (`render/GardenColumn.ts`), and on the arena wall a low stone plinth with stone piers, wrought-iron panels and
+    lanterns (`render/Rim.ts`). Warm dusk light.
   - **The Forge, a foundry under the ground** (Blackstone Arena by day, Mount Araz's fire grates): a radial floor of
     dark slate banded with iron, the rifts in iron-bound troughs painted into it, anvil walls of basalt bound in iron
     with a row of teeth on a steel cap and a seam of embers at the foot (`render/ArenaWalls.ts`), a toothed wall
@@ -236,7 +240,8 @@ are in `assets/art/arena/` (recipe: `assets/art/README.md`, "Arena").
   embers, the glow far below in the chasm; blue fire and blue crystals on the Frost Gates) and the blue of the orb (a crystal in rune rings, `assets/props/orb.glb`), which is an objective and is lined
   like a champion. **Ivy is the one exception to "no champion's hue"**: it is green, and so is Cairn. It is kept
   darker and greyer than his moss (`IVY_TINT` in `render/Ivy.ts`), and it grows on walls and the fence, where nobody
-  stands, never on the floor a champion is read against.
+  stands, never on the floor a champion is read against. The Stone Arena's hedges are the same green, as quiet
+  (`LEAF_SIDE`, `LEAF_TOP` in `render/Hedge.ts`), and stand in stone planters, never on the bare paving.
 - **Lit tops are the lightest face.** From the game camera most of what shows is tops: a wall's cap is its light
   face, its sides step down into shadow. A dark top on a light floor reads as a hole.
 - **The floor is for gameplay.** Telegraphs, rifts, surfaces and shadows are drawn on it, so the paving stays

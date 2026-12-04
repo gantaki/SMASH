@@ -1,6 +1,6 @@
 // Scripted scenarios: each gameplay rule gets a small deterministic situation (CLAUDE.md rule 5).
 import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
-import { arena, boulder, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, type Ability, type AbilitySlot } from "@smash/content";
+import { arena, boulder, testGround, pyra, grakk, hound, moon, cairn, rules, lune, gochu, kimchiJar, hoglet, owl, quill, training, wisp, type Ability, type AbilitySlot } from "@smash/content";
 import {
   TICK_DT,
   buildObstacles,
@@ -23,13 +23,13 @@ import {
   tileAt,
   trainingCommand,
   visibleTo,
-  wallBehind,
   type ChampionUnit,
   type MatchMode,
   type MatchState,
   type PlayerInput,
   type SimEvent,
 } from "./index.ts";
+import { wallBehind } from "./bot.ts";
 import { knock } from "./combat.ts";
 import { obstaclePenetration } from "./geometry.ts";
 import { stopSuddenDeath } from "./hazards.ts";
@@ -58,6 +58,7 @@ function scene(
   opts: { mode?: MatchMode; companions?: boolean; controllers?: ["human" | "bot", "human" | "bot"] } = {},
 ): Scene {
   const state = createMatch({
+    testGround: true,
     seed: 7,
     mode: opts.mode ?? "duel",
     players: [
@@ -130,7 +131,7 @@ describe("determinism", () => {
 
   it("continues identically from a JSON copy of the state (snapshot / rollback ready)", () => {
     const mk = () =>
-      createMatch({ seed: 5, mode: "duel", players: [{ champion: "pyra", controller: "bot" }, { champion: "grakk", controller: "bot" }] });
+      createMatch({ testGround: true, seed: 5, mode: "duel", players: [{ champion: "pyra", controller: "bot" }, { champion: "grakk", controller: "bot" }] });
     const live = mk();
     for (let i = 0; i < 900; i++) step(live, [null, null]);
     const copy = JSON.parse(JSON.stringify(live)) as MatchState;
@@ -350,7 +351,7 @@ describe("casting", () => {
   });
 
   it("a press in the countdown goes on the first tick of the fight", () => {
-    const state = createMatch({ seed: 7, mode: "duel", players: [{ champion: "pyra", controller: "human" }, { champion: "grakk", controller: "human" }] });
+    const state = createMatch({ testGround: true, seed: 7, mode: "duel", players: [{ champion: "pyra", controller: "human" }, { champion: "grakk", controller: "human" }] });
     while (state.phaseTime > TICK_DT * 3 || state.phase !== "countdown") step(state, [emptyInput(), emptyInput()]);
     const press = { ...emptyInput(), press: ["mobility" as const], aim: { x: 0, z: 0 } };
     const events = [...step(state, [press, emptyInput()])];
@@ -644,7 +645,7 @@ describe("energy and shoves", () => {
 
   it("a round starts with a quarter of the bar: the companion can be summoned from the first second, once", () => {
     expect(rules.energy.start).toBe(rules.energy.commandCost);
-    const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "pyra", controller: "human" }, { champion: "grakk", controller: "human" }] });
+    const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [{ champion: "pyra", controller: "human" }, { champion: "grakk", controller: "human" }] });
     const me = championOfTeam(state, 0);
     expect(me.energy).toBe(rules.energy.start);
     const input = emptyInput();
@@ -1251,6 +1252,7 @@ describe("companions are summoned", () => {
 describe("2v2", () => {
   const four = (controller: "human" | "bot" = "human") =>
     createMatch({
+      testGround: true,
       seed: 11,
       mode: "duel",
       players: ["pyra", "grakk", "cairn", "lune"].map((champion) => ({ champion, controller })),
@@ -2903,7 +2905,7 @@ describe("Quill", () => {
     expect(s.a.z).toBeCloseTo(4 - tumble.maxRange, 1);
     expect(s.a.roll).toBeNull();
     // Into the concrete wall beside the middle.
-    const wall = arena.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0);
+    const wall = testGround.obstacles.find((o) => o.kind === "concrete" && o.x > 0 && o.z === 0);
     if (wall?.kind !== "concrete") throw new Error("no concrete wall beside the middle");
     place(s.a, 3, 2);
     s.a.cooldowns.mobility = 0;
@@ -2960,7 +2962,7 @@ describe("Quill", () => {
     const hit = s.run(0.9);
     expect(of(hit, "slam").some((e) => e.unit === s.b.id)).toBe(true);
     expect(s.b.hp).toBe(s.b.maxHp - longQuill.onHit.damage - rules.slam.damage - rules.spikes.slamDamage - barbs.slamDamage);
-    expect(wallBehind(s.state, s.a, { x: -6, z: 0 }, 2)).toBe(true);
+    expect(wallBehind(s.state, s.a, { ...s.b, x: -6, z: 0 }, 3)).toBe(true);
     // Its time up, it leaves.
     s.run(hoglet.command.kind === "post" ? hoglet.command.coverTime : 0);
     expect(pet.dead).toBe(true);
@@ -3015,7 +3017,7 @@ describe("Quill", () => {
   it("a bot bristles, tumbles and posts its Hoglet", () => {
     const used = new Set<string>();
     for (const seed of [3, 4, 5]) {
-      const state = createMatch({ seed, mode: "duel", players: [{ champion: "quill", controller: "bot", difficulty: "hard" }, { champion: "grakk", controller: "bot", difficulty: "hard" }] });
+      const state = createMatch({ testGround: true, seed, mode: "duel", players: [{ champion: "quill", controller: "bot", difficulty: "hard" }, { champion: "grakk", controller: "bot", difficulty: "hard" }] });
       for (let i = 0; i < 60 * 60 && state.phase !== "matchEnd"; i++) {
         for (const e of step(state, [emptyInput(), emptyInput()])) if (e.t === "abilityFire" && e.abilityId.startsWith("quill.")) used.add(e.abilityId);
       }
@@ -3129,6 +3131,7 @@ describe("fog of war", () => {
 
   it("a bot does not attack an enemy companion it cannot see either", () => {
     const state = createMatch({
+      testGround: true,
       seed: 4,
       mode: "duel",
       players: [
@@ -3158,6 +3161,7 @@ describe("fog of war", () => {
 
   it("a bot does not shoot at an enemy it cannot see, and comes round the wall to find it", () => {
     const state = createMatch({
+      testGround: true,
       seed: 4,
       mode: "duel",
       players: [

@@ -3,6 +3,7 @@
 
 import {
   ABILITY_SLOTS,
+  OBSTACLES,
   arena,
   defaultTuning,
   getChampion,
@@ -27,7 +28,7 @@ import {
   type ZoneSpec,
 } from "@smash/content";
 import { layoutIdOf, layoutObstacles, layoutRifts, layoutShards, type LayoutId } from "./surfaces.ts";
-import { arenaShape, labFits, spawnsOf, wallReach } from "./floor.ts";
+import { arenaShape, groundIdOf, groundOf, labFits, spawnsOf, wallReach } from "./floor.ts";
 import type { Vec2 } from "./math.ts";
 import { createStats, type MatchStats } from "./stats.ts";
 
@@ -55,6 +56,11 @@ export interface MatchConfig {
   lab?: boolean;
   /** Which arena (GAME_DESIGN §2.7); the original stone one when left out. */
   arena?: ArenaId;
+  /**
+   * Tests only: fight on the frozen test ground (content `testGround`) instead of `arena`, so that a kit's tests do not
+   * move with the arenas' level design (ADR 0043). No client or server sets it.
+   */
+  testGround?: boolean;
 }
 
 /** The team a player slot belongs to. */
@@ -109,6 +115,8 @@ export interface Forced {
   slamDamage: number;
   /** A knock that is a charge's carry: it keeps the charge's pace, not rules.shove's curve. */
   steady?: true;
+  /** A weak shove (rules.impact.minShove): what it runs into only stops it. No slam, no bump, no bounce. */
+  weak?: true;
   /** A throw over a body (OnHit.knockback.over): the unit it is thrown over, which neither stops it nor is pushed by it. */
   through?: number;
   /**
@@ -465,6 +473,13 @@ export const isEffigy = (u: Unit): boolean => u.kind === "companion" && u.def ==
 
 export type Unit = ChampionUnit | CompanionUnit;
 
+/**
+ * A companion (or an effigy) lying or standing as cover: the one state in which what a kit puts on the field is solid,
+ * to bodies and to shots. What it is to a body thrown into it is its own to say (solids.ts: coverTraits). The one
+ * place that says when a unit is solid: nothing else reads `mode` to ask it.
+ */
+export const liesAsCover = (u: Unit): boolean => u.kind === "companion" && !u.dead && u.mode === "cover";
+
 export interface Projectile {
   id: number;
   /** Unit that fired it (champion or companion). */
@@ -625,6 +640,9 @@ export interface Obstacle {
  * sight, and passed over by what flies or leaps. It cannot be broken.
  */
 export const isFurrow = (o: Obstacle): boolean => o.kind === "furrow";
+
+/** Solid to what is on the ground only (OBSTACLES: `groundOnly`, a furrow): shots, lines and flights pass over it. */
+export const groundOnly = (o: Obstacle): boolean => !!OBSTACLES[o.kind].groundOnly;
 
 /** A push for shots (NovaAbility.deflect): around its owner, for `time`, enemy shots that come within `radius` are turned away. */
 export interface Deflector {
@@ -1019,7 +1037,8 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
 /** The obstacles of a layout as they stand at the start of a round. */
 export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => number): Obstacle[] {
   return defs.map((o) => {
-    const box = o.kind === "wood" || o.kind === "concrete" || o.kind === "spikes";
+    // A def laid out as a box says its half sizes; one with health says its health (a kind that breaks: OBSTACLES).
+    const box = "halfWidth" in o;
     const base: Obstacle = {
       id: nextId(),
       kind: o.kind,
@@ -1054,7 +1073,7 @@ export function buildObstacles(defs: readonly ObstacleDef[], nextId: () => numbe
       base.radius = Math.hypot(o.halfWidth, o.halfDepth);
     } else base.radius = o.radius;
     // Wood has health (crates, barrels, wooden barriers); stone and concrete stand for the whole match (combat.ts).
-    if (o.kind === "crate" || o.kind === "wood") base.hp = base.maxHp = o.hp;
+    if ("hp" in o) base.hp = base.maxHp = o.hp;
     return base;
   });
 }
@@ -1095,8 +1114,8 @@ export function createMatch(config: MatchConfig): MatchState {
     units.push(c);
   }
   // The lab stands only where it fits: on a narrower arena the range opens on the arena itself.
-  const lab = config.mode === "training" && !!config.lab && labFits(arenas[config.arena ?? "classic"].shape ?? { kind: "circle", radius: arena.radius });
-  const layout: LayoutId = lab ? "lab" : (config.arena ?? "classic");
+  const lab = config.mode === "training" && !!config.lab && labFits(groundOf(config).shape ?? { kind: "circle", radius: arena.radius });
+  const layout: LayoutId = lab ? "lab" : groundIdOf(config);
   const obstacles = buildObstacles(layoutObstacles(layout), nextId);
   const state: MatchState = {
     config,

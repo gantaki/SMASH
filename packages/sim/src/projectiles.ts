@@ -1,7 +1,9 @@
 // Projectiles, delayed ground effects and lingering hazard zones.
 
-import { COOLDOWN_SLOTS, getChampion, rules, type AbilitySlot, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type TetherSpec, type ZoneSpec } from "@smash/content";
-import { applyOnHit, bumpInPlace, damageObstacle, damageStructuresInArea, hittables, movable, pull, pushCrates, slamInPlace, shoveOrb, standsIn, targetPos } from "./combat.ts";
+import { BODY_IMPACT, COOLDOWN_SLOTS, getChampion, rules, type AbilitySlot, type OnHit, type CompanionInteraction, type FanSpec, type ProjectileSpec, type StatusSpec, type TetherSpec, type ZoneSpec } from "@smash/content";
+import { applyOnHit, damageObstacle, damageStructuresInArea, hittables, movable, pull, pushCrates, shoveOrb, targetPos } from "./combat.ts";
+import { setDownImpact } from "./impact.ts";
+import { contactAt } from "./solids.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
@@ -11,7 +13,7 @@ import { companionDef, detonateCompanion, feedCompanion, kickCompanion, ringComp
 import { mouthProjectile } from "./mouth.ts";
 import { anchorOf, reelToTarget, stickLine } from "./perch.ts";
 import { applyStatuses, displacementFactor } from "./status.ts";
-import { companionOf, creditOf, isAirborne, isFurrow, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type MatchState, type Projectile, type Unit } from "./state.ts";
+import { companionOf, creditOf, groundOnly, isAirborne, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type MatchState, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -393,7 +395,7 @@ export function updateProjectiles(ctx: Ctx): void {
     let blocked = false;
     for (const o of state.obstacles) {
       // A furrow is a crack in the floor: shots fly over it.
-      if (p.passed.includes(o.id) || isFurrow(o)) continue;
+      if (p.passed.includes(o.id) || groundOnly(o)) continue;
       const pen = obstaclePenetration(o, p.x, p.z, p.radius);
       if (!pen) continue;
       // (A shot only allies catch is stopped by what is solid, and does nothing to it.)
@@ -477,7 +479,10 @@ export function updateProjectiles(ctx: Ctx): void {
       if (Math.hypot(p.x - pos.x, p.z - pos.z) >= p.radius + pos.radius) continue;
       // Pulls drag the target to the caster, knockbacks push along the flight direction. Whichever shot of a volley
       // that shares its targets gets there first, the target is thrown straight away from where the volley was fired.
-      const origin = p.onHit.pull && owner ? owner : p.volley >= 0 ? { x: p.ox, z: p.oz } : { x: p.x - p.vx, z: p.z - p.vz };
+      // So is a shot whose shove fades with distance (a `falloff`), volley or not: its distance is measured from where it
+      // was fired, or turned (stolenBy), and a turned one has no volley left.
+      const fromMuzzle = p.volley >= 0 || !!p.onHit.knockback?.falloff;
+      const origin = p.onHit.pull && owner ? owner : fromMuzzle ? { x: p.ox, z: p.oz } : { x: p.x - p.vx, z: p.z - p.vz };
       // One quill a target from a whole spray: the first shot of the fan to land leaves it, for all of them.
       const noBarbs = p.barbed.includes(key);
       let onHit = p.pierced > 0 ? { ...p.onHit, damage: damageNow(p) } : p.onHit;
@@ -601,15 +606,14 @@ function updateFolds(ctx: Ctx): void {
       const mz = t.z - 2 * beyond * f.nz;
       const solid = hitsSolid(state, mx, mz, t.radius, { skipUnitId: t.id });
       // What it would stand inside decides the landing as it decides the end of a shove (ADR 0029): stone slams, wood
-      // gives.
-      const inside = solid ? standsIn(state, mx, mz, t.radius, t.id) : null;
+      // gives; something hard wins over wood beside it. (The orb is solid, and is neither.)
+      const inside = solid ? contactAt(state, mx, mz, t.radius, { skipUnitId: t.id, pick: "hardest" }) : null;
       const to = solid ? resolveSolid(state, mx, mz, t.radius, { skipUnitId: t.id }) : { x: mx, z: mz };
       t.x = to.x;
       t.z = to.z;
       t.mvx = t.mvz = 0;
-      ctx.events.push({ t: "foldMove", unit: t.id, fromX: from.x, fromZ: from.z, toX: to.x, toZ: to.z, slam: inside === "slam" });
-      if (inside === "slam") slamInPlace(ctx, t, owner);
-      else if (inside) bumpInPlace(ctx, t, inside, owner);
+      ctx.events.push({ t: "foldMove", unit: t.id, fromX: from.x, fromZ: from.z, toX: to.x, toZ: to.z, slam: !!inside && BODY_IMPACT[inside.body] === "slam" });
+      if (inside) setDownImpact(ctx, t, inside, owner);
     }
     ctx.events.push({ t: "foldBurst", id: f.id, unit: f.owner, x: f.x, z: f.z, ux: f.ux, uz: f.uz, nx: f.nx, nz: f.nz, halfLength: f.halfLength, depth: f.depth, abilityId: f.abilityId });
   }

@@ -42,6 +42,12 @@ export const DISTANCE_WORDS = {
 
 export type DistanceWord = keyof typeof DISTANCE_WORDS;
 
+/**
+ * A shove of fewer metres than this is a light one: a description that names its *Knockback* says `{light}`, and it
+ * makes no impact on what it runs into (rules.impact.minShove is this number: content.test.ts).
+ */
+export const KNOCKBACK_LIGHT = DISTANCE_WORDS.light[1];
+
 /** A shove of at least this many metres is a heavy one: a description that names its *Knockback* says `{heavy}`. */
 export const KNOCKBACK_HEAVY = DISTANCE_WORDS.heavy[0];
 

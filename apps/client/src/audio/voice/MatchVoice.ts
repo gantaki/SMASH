@@ -1,8 +1,11 @@
-// The voices of one match: feeds the simulation's events through MatchCues and hands the cues to the director,
-// telling it whose champion speaks and where from.
+// The voices of one match: feeds the simulation's events through MatchCues (the champions) and AnnouncerCues (the
+// announcer, worded for the viewer's team) and hands the cues to the director, telling it whose champion speaks and
+// where from.
 
 import { championOfSlot, champions, type MatchState, type SimEvent } from "@smash/sim";
 import type { PlayOptions } from "../AudioEngine.ts";
+import { ANNOUNCER, type AnnouncerEvent } from "./announcer.ts";
+import { AnnouncerCues } from "./announcerCues.ts";
 import { VOICE_RULES } from "./events.ts";
 import { MatchCues, type VoiceCue } from "./matchCues.ts";
 import type { VoiceDirector } from "./VoiceDirector.ts";
@@ -18,6 +21,7 @@ const REMEMBER_TICKS = 600;
 
 export class MatchVoice {
   private readonly cues = new MatchCues();
+  private readonly announcer: AnnouncerCues;
   /** Cues already handed on, as `tick:unit:event`, with their tick. */
   private readonly told = new Map<string, number>();
   private readonly unseen: Unseen;
@@ -36,12 +40,19 @@ export class MatchVoice {
     // A new match: whatever was being said (the menu's line, the last match's) stops.
     director.clear();
     director.preload([...new Set(champions(state).map((u) => u.champion))]);
+    // The range has no announcer (AnnouncerCues calls nothing there): its lines are not fetched for it.
+    if (state.config.mode !== "training") director.preloadAnnouncer();
+    const me = championOfSlot(state, viewerSlot);
+    this.announcer = new AnnouncerCues(me.team, me.id);
+    this.call(this.announcer.start(state));
     this.speak(this.cues.start(state));
   }
 
   /** One batch of the simulation's events; `state` is the state after them. */
   handle(events: readonly SimEvent[], state: MatchState): void {
     this.latest = state;
+    // The announcer first: a champion's line that comes due while it speaks waits for it.
+    this.call(this.announcer.read(events, state));
     this.speak(this.cues.read(events, state));
   }
 
@@ -54,15 +65,24 @@ export class MatchVoice {
     this.director.clear();
   }
 
-  private speak(cues: readonly VoiceCue[]): void {
-    const me = championOfSlot(this.latest, this.viewerSlot).id;
+  /** Whether this tick's cue was handed on already (a tick's events handed over twice: what was said then is not said again). */
+  private toldBefore(who: number | string, event: string): boolean {
     const tick = this.latest.tick;
     for (const [key, at] of this.told) if (at < tick - REMEMBER_TICKS) this.told.delete(key);
+    const key = `${tick}:${who}:${event}`;
+    if (this.told.has(key)) return true;
+    this.told.set(key, tick);
+    return false;
+  }
+
+  private call(events: readonly AnnouncerEvent[]): void {
+    for (const e of events) if (!this.toldBefore(ANNOUNCER, e)) this.director.announce(e);
+  }
+
+  private speak(cues: readonly VoiceCue[]): void {
+    const me = championOfSlot(this.latest, this.viewerSlot).id;
     for (const c of cues) {
-      // A tick's events handed over twice: what was said then is not said again.
-      const key = `${tick}:${c.unit}:${c.event}`;
-      if (this.told.has(key)) continue;
-      this.told.set(key, tick);
+      if (this.toldBefore(c.unit, c.event)) continue;
       // What the fog hides stays hidden: no line that tells of an enemy the viewer cannot see.
       const hides = !VOICE_RULES[c.event].unseen;
       if (hides && this.unseen(this.latest, c.unit)) continue;

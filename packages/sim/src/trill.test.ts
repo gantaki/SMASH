@@ -37,7 +37,7 @@ function scene(foe = "grakk", ally?: string): Scene {
         ]
       : []),
   ];
-  const state = createMatch({ seed: 5, mode: "duel", players });
+  const state = createMatch({ testGround: true, seed: 5, mode: "duel", players });
   const inputs = players.map(() => emptyInput());
   const a = championOfTeam(state, 0);
   const s: Scene = {
@@ -678,7 +678,7 @@ describe("Trill's bot", () => {
   /** A Trill bot (slot 0) with `others` human and standing still, after the countdown. */
   function botScene(others: string[]): { state: MatchState; bot: ChampionUnit; units: ChampionUnit[]; ctx: Ctx } {
     const players = [{ champion: "trill", controller: "bot" as const }, ...others.map((champion) => ({ champion, controller: "human" as const }))];
-    const state = createMatch({ seed: 3, mode: "duel", players });
+    const state = createMatch({ testGround: true, seed: 3, mode: "duel", players });
     const inputs = [null, ...others.map(() => emptyInput())];
     for (let i = 0; i < Math.round((rules.countdown + 0.1) / TICK_DT); i++) step(state, inputs);
     const units = state.units.filter((u): u is ChampionUnit => u.kind === "champion");
@@ -784,7 +784,7 @@ describe("Trill's bot", () => {
     for (const foe of ["pyra", "cairn"]) {
       // Four seeds: an Encore through the Fork comes in about half the matches.
       for (const seed of [1, 2, 3, 4]) {
-        const state = createMatch({ seed, mode: "duel", players: [{ champion: "trill", controller: "bot" }, { champion: foe, controller: "bot" }] });
+        const state = createMatch({ testGround: true, seed, mode: "duel", players: [{ champion: "trill", controller: "bot" }, { champion: foe, controller: "bot" }] });
         // (Until everything has been seen: whole bot matches are slow on a loaded machine.)
         for (let t = 0; t < 70 / TICK_DT && state.phase !== "matchEnd" && seen.size < 4; t++) {
           for (const e of step(state, [null, null])) if (e.t === "companionStand" || e.t === "companionPulse" || e.t === "domeSpawn" || e.t === "encore") seen.add(e.t);

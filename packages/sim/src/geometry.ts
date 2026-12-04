@@ -1,9 +1,9 @@
 // Collision queries against obstacles, the orb and the arena wall.
 
-import { OBSTACLE_IMPACT, arena } from "@smash/content";
+import { OBSTACLES, arena } from "@smash/content";
 import { clamp, type Vec2 } from "./math.ts";
 import { wallPenetration } from "./floor.ts";
-import type { MatchState, Obstacle } from "./state.ts";
+import { liesAsCover, type MatchState, type Obstacle } from "./state.ts";
 
 export interface Penetration {
   /** Push-out normal. */
@@ -16,8 +16,8 @@ const EPS = 1e-4;
 /** An aim point is kept this far inside the arena wall. */
 const REACH_WALL = 1;
 
-/** Too tall to fly over (and to see over, see vision.ts): concrete, pillars and raised walls. Wood barriers and crates are low. */
-export const tall = (o: Obstacle): boolean => o.kind === "concrete" || o.kind === "stone" || o.kind === "wall";
+/** Too tall to fly over (and to see over, see vision.ts): concrete, pillars and raised walls. Wood barriers and crates are low (OBSTACLES: `tall`). */
+export const tall = (o: Obstacle): boolean => OBSTACLES[o.kind].tall;
 
 /** Overlap of a circle with an obstacle, or null. */
 export function obstaclePenetration(o: Obstacle, x: number, z: number, r: number): Penetration | null {
@@ -119,7 +119,7 @@ export function blocker(state: MatchState, a: Vec2, b: Vec2, pad = 0.35, walking
   let bestD = Infinity;
   for (const o of state.obstacles) {
     // A furrow is a crack in the floor: shots fly over it (FaultLineAbility).
-    if (!o.alive || (o.kind === "furrow" && !walking) || !segmentHitsObstacle(o, a, b, pad)) continue;
+    if (!o.alive || (OBSTACLES[o.kind].groundOnly && !walking) || !segmentHitsObstacle(o, a, b, pad)) continue;
     const d = Math.hypot(o.x - a.x, o.z - a.z);
     if (d < bestD) {
       bestD = d;
@@ -163,23 +163,6 @@ export function polylineDistance(points: readonly Vec2[], x: number, z: number):
   return best;
 }
 
-/**
- * True if a target knocked away from `from` by `dist` would be slammed: into something hard (OBSTACLE_IMPACT "slam"),
- * a cover companion, or the arena wall. Wood (a bump) and a bumper do not count.
- */
-export function wallBehind(state: MatchState, from: Vec2, target: Vec2, dist: number): boolean {
-  const dx = target.x - from.x;
-  const dz = target.z - from.z;
-  const d = Math.hypot(dx, dz) || 1;
-  const px = target.x + (dx / d) * dist;
-  const pz = target.z + (dz / d) * dist;
-  if (wallPenetration(state, px, pz, 1.2)) return true;
-  if (state.obstacles.some((o) => o.alive && OBSTACLE_IMPACT[o.kind] === "slam" && obstacleDistance(o, px, pz) < 0.8)) return true;
-  return state.units.some(
-    (u) => u.kind === "companion" && !u.dead && u.mode === "cover" && pointSegmentDistance(u.x, u.z, target.x, target.z, px, pz) < u.radius + 0.8,
-  );
-}
-
 /** True if a circle at (x, z) overlaps a solid obstacle, the orb, a resting cover companion, or the arena wall. */
 export function hitsSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number }): boolean {
   if (wallPenetration(state, x, z, arena.wallMargin)) return true;
@@ -190,7 +173,7 @@ export function hitsSolid(state: MatchState, x: number, z: number, radius: numbe
   const orb = state.orb;
   if (orb.alive && Math.hypot(x - orb.x, z - orb.z) < orb.radius + radius) return true;
   for (const u of state.units) {
-    if (u.kind !== "companion" || u.dead || u.mode !== "cover" || u.id === opts?.skipUnitId) continue;
+    if (!liesAsCover(u) || u.id === opts?.skipUnitId) continue;
     if (Math.hypot(x - u.x, z - u.z) < u.radius + radius) return true;
   }
   return false;
@@ -203,7 +186,7 @@ export function hitsSolid(state: MatchState, x: number, z: number, radius: numbe
 export function resolveSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number; shoving?: boolean }): Vec2 {
   for (const o of state.obstacles) {
     if (opts?.skipLow && !tall(o)) continue;
-    if (opts?.shoving && o.kind === "crate") continue;
+    if (opts?.shoving && OBSTACLES[o.kind].movable) continue;
     const pen = obstaclePenetration(o, x, z, radius);
     if (pen) {
       x += pen.nx * pen.depth;
@@ -222,7 +205,7 @@ export function resolveSolid(state: MatchState, x: number, z: number, radius: nu
     }
   }
   for (const u of state.units) {
-    if (u.kind !== "companion" || u.dead || u.mode !== "cover" || u.id === opts?.skipUnitId) continue;
+    if (!liesAsCover(u) || u.id === opts?.skipUnitId) continue;
     const dx = x - u.x;
     const dz = z - u.z;
     const d = Math.hypot(dx, dz);

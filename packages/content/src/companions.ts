@@ -93,6 +93,7 @@ export const boulder: CompanionDef = {
     // 5 s since the command went to 12 s (it was 4 at 6 s): longer to knock it on, as it comes half as often.
     coverTime: 5,
   },
+  cover: { body: "hard" },
   color: "#8fb86a",
   // Rings, a scrape and dust round its model as it rolls, bounces and curls up (render/vfx/Boulder.ts).
   vfx: { code: "cairn_boulder" },
@@ -147,6 +148,8 @@ export const kimchiJar: CompanionDef = {
       color: "#ff5c8a",
     },
   },
+  // Fired clay: a wall his kit brings, and Pinch Toss is built on throwing into it.
+  cover: { body: "hard" },
   // In code (apps/client/src/game/render/vfx/gochu/jar.ts): dust and brine as it rolls, fizz, shards and brine.
   vfx: { code: "gochu_jar" },
   color: "#ff5c8a",
@@ -195,7 +198,7 @@ export const hoglet: CompanionDef = {
     coverTime: 5,
     launch: { distance: 8, speed: 24, onHit: { damage: 14, knockback: { distance: 3.5, duration: 0.25 }, barbs: 1 }, cratePush: 9 },
   },
-  spiked: true,
+  cover: { body: "hard", spiked: true },
   color: "#c9b48a",
   // Its light (the dust it runs in, the ring it lies on as cover, its echo) is drawn by Quill's module.
   vfx: { code: "quill_hoglet" },
@@ -442,5 +445,7 @@ export const anchor: CompanionDef = {
     coverTime: 6,
     stopsOnHit: true,
   },
+  // Iron: while it lies it is as hard as the arena's own walls.
+  cover: { body: "hard" },
   color: "#8fb3c9",
 };

@@ -38,7 +38,7 @@ import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, recastOpen } from "./perch.ts";
 import { startRicochet } from "./ricochet.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
-import { abilityOf, champions, chargeShareOf, companionOf, enemiesOf, kitAbility, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
+import { abilityOf, champions, chargeShareOf, companionOf, enemiesOf, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
 import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
 import { visibleTo } from "./vision.ts";
 import { gateOf } from "./surfaces.ts";
@@ -89,7 +89,7 @@ function aimDir(u: ChampionUnit): { x: number; z: number } {
 export function companionPushOf(state: MatchState, u: ChampionUnit, a: Ability): { unit: CompanionUnit; nx: number; nz: number; distance: number } | null {
   if ((a.kind !== "smash" && a.kind !== "dash") || !a.companionPush) return null;
   const c = companionOf(state, u);
-  if (!c || c.dead || c.mode !== "cover" || getChampion(u.champion).companion?.command.kind !== "roll") return null;
+  if (!c || !liesAsCover(c) || getChampion(u.champion).companion?.command.kind !== "roll") return null;
   const aim = aimDir(u);
   if (a.kind === "smash") {
     if (Math.hypot(c.x - (u.x + aim.x * a.distance), c.z - (u.z + aim.z * a.distance)) >= a.radius + c.radius * rules.areaBodyFactor) return null;
@@ -401,7 +401,7 @@ export function shoot(ctx: Ctx, u: ChampionUnit, a: AbilityOf<"projectile">, onH
   else spawnProjectile(ctx, u, spec, u.aim.x - u.x, u.aim.z - u.z, opts);
   // His companion curled up somewhere answers with a volley of its own, from where it lies.
   const pet = a.companionEcho ? companionOf(ctx.state, u) : undefined;
-  if (a.companionEcho && pet && !pet.dead && pet.mode === "cover") {
+  if (a.companionEcho && pet && liesAsCover(pet)) {
     const echo = a.companionEcho;
     spawnFan(ctx, pet, echo.projectile, echo.fan, u.aim.x - u.x, u.aim.z - u.z, { offset: rules.projectile.companionMuzzleOffset, abilityId: a.id });
     ctx.events.push({ t: "companionAttack", unit: pet.id, target: -1, heavy: true, x: pet.x, z: pet.z });

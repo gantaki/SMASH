@@ -1,0 +1,285 @@
+{
+  "voice": "Arena Announcer F (SMASH)",
+  "lines": {
+    "round1_1": {
+      "text": "Round one.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.41,
+      "pitch": 211,
+      "heard": "Round one."
+    },
+    "round2_1": {
+      "text": "Round two.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.31,
+      "pitch": 198,
+      "heard": "Round two."
+    },
+    "round3_1": {
+      "text": "Round three.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.33,
+      "pitch": 195,
+      "heard": "Round three."
+    },
+    "round4_1": {
+      "text": "Round four.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.33,
+      "pitch": 195,
+      "heard": "Round four."
+    },
+    "round5_1": {
+      "text": "Round five.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.49,
+      "pitch": 182,
+      "heard": "Round five."
+    },
+    "matchPoint_1": {
+      "text": "Match point.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.36,
+      "pitch": 211,
+      "heard": "Match point."
+    },
+    "matchPoint_2": {
+      "text": "Match point.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.31,
+      "pitch": 195,
+      "heard": "Match point."
+    },
+    "finalRound_1": {
+      "text": "Final round.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.8,
+      "pitch": 167,
+      "heard": "Final round."
+    },
+    "finalRound_2": {
+      "text": "Final round.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.33,
+      "pitch": 213,
+      "heard": "Final round."
+    },
+    "fight_1": {
+      "text": "Fight!",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 0.97,
+      "pitch": 229,
+      "heard": "Fight."
+    },
+    "fight_2": {
+      "text": "Fight!",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 0.97,
+      "pitch": 242,
+      "heard": "Fight."
+    },
+    "fight_3": {
+      "text": "Fight!",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 0.81,
+      "pitch": 267,
+      "heard": "Fight."
+    },
+    "suddenDeath_1": {
+      "text": "Sudden death.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.36,
+      "pitch": 235,
+      "heard": "Sudden death."
+    },
+    "suddenDeath_2": {
+      "text": "Sudden death!",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.52,
+      "pitch": 225,
+      "heard": "Sudden death."
+    },
+    "suddenDeath_3": {
+      "text": "The void closes in.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 2.43,
+      "pitch": 172,
+      "heard": "The void closes in."
+    },
+    "orbAlly_1": {
+      "text": "Orb secured.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 2.04,
+      "pitch": 182,
+      "heard": "Orb secured."
+    },
+    "orbAlly_2": {
+      "text": "The orb is yours.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 2.27,
+      "pitch": 205,
+      "heard": "The orb is yours."
+    },
+    "orbEnemy_1": {
+      "text": "The enemy took the orb.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 2.3,
+      "pitch": 205,
+      "heard": "The enemy took the orb."
+    },
+    "orbEnemy_2": {
+      "text": "Orb lost.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.75,
+      "pitch": 203,
+      "heard": "Orb lost."
+    },
+    "allyDown_1": {
+      "text": "Ally down.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.65,
+      "pitch": 165,
+      "heard": "Ally down."
+    },
+    "allyDown_2": {
+      "text": "Ally down.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.72,
+      "pitch": 163,
+      "heard": "Ally down."
+    },
+    "allyDown_3": {
+      "text": "An ally has fallen.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 2.22,
+      "pitch": 195,
+      "heard": "An ally has fallen."
+    },
+    "enemyDown_1": {
+      "text": "Enemy down.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.04,
+      "pitch": 188,
+      "heard": "Enemy down."
+    },
+    "enemyDown_2": {
+      "text": "Enemy down.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.04,
+      "pitch": 176,
+      "heard": "Enemy down."
+    },
+    "enemyDown_3": {
+      "text": "An enemy has fallen.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 2.32,
+      "pitch": 211,
+      "heard": "An enemy has fallen."
+    },
+    "lastStanding_1": {
+      "text": "You stand alone.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 2.82,
+      "pitch": 170,
+      "heard": "You stand alone."
+    },
+    "lastStanding_2": {
+      "text": "Last one standing.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 2.27,
+      "pitch": 182,
+      "heard": "Last one standing."
+    },
+    "draw_1": {
+      "text": "Draw.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 0.81,
+      "pitch": 213,
+      "heard": "Draw."
+    },
+    "draw_2": {
+      "text": "Double knockout.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.99,
+      "pitch": 205,
+      "heard": "Double knockout."
+    },
+    "victory_1": {
+      "text": "Victory!",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.65,
+      "pitch": 225,
+      "heard": "Victory."
+    },
+    "victory_2": {
+      "text": "Victory.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.2,
+      "pitch": 211,
+      "heard": "Victory."
+    },
+    "victory_3": {
+      "text": "The match is yours.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 2.3,
+      "pitch": 203,
+      "heard": "The match is yours."
+    },
+    "defeat_1": {
+      "text": "Defeat.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 0.97,
+      "pitch": 216,
+      "heard": "Defeat."
+    },
+    "defeat_2": {
+      "text": "Defeat.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 1.12,
+      "pitch": 291,
+      "heard": "Defeat."
+    },
+    "defeat_3": {
+      "text": "The match is lost.",
+      "voiceId": "2hJNEHLKNbQo9WlYXcdO",
+      "model": "eleven_v3",
+      "seconds": 2.22,
+      "pitch": 219,
+      "heard": "The match is lost."
+    }
+  }
+}

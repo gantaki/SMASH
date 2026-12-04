@@ -1,4 +1,4 @@
-import type { ArenaConfig, Impact, MatchRules, ObstacleKind, Tuning } from "./types.ts";
+import type { ArenaConfig, Body, Impact, MatchRules, ObstacleKind, ObstacleTraits, SolidTraits, Tuning } from "./types.ts";
 
 export const arena: ArenaConfig = {
   radius: 18,
@@ -10,23 +10,6 @@ export const arena: ArenaConfig = {
     { x: 0, z: -12 },
   ],
   spawnSpread: 5,
-  // Point-symmetric for fairness. Six concrete walls shape the arena and cut sight (fog of war): two beside the
-  // middle, four slanted across the diagonals; 0.7 m thick, as thin as a wall that still reads as one from above
-  // (1.2 m looked like a block). Wood is only a low barrier in front of each spawn, and it breaks.
-  obstacles: [
-    { kind: "concrete", x: 8, z: 0, halfWidth: 3, halfDepth: 0.35, rotDeg: 90 },
-    { kind: "concrete", x: -8, z: 0, halfWidth: 3, halfDepth: 0.35, rotDeg: 90 },
-    { kind: "concrete", x: 9.5, z: 9.5, halfWidth: 3, halfDepth: 0.35, rotDeg: -45 },
-    { kind: "concrete", x: -9.5, z: -9.5, halfWidth: 3, halfDepth: 0.35, rotDeg: -45 },
-    { kind: "concrete", x: -9.5, z: 9.5, halfWidth: 3, halfDepth: 0.35, rotDeg: 45 },
-    { kind: "concrete", x: 9.5, z: -9.5, halfWidth: 3, halfDepth: 0.35, rotDeg: 45 },
-    { kind: "wood", x: 0, z: 6.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
-    { kind: "wood", x: 0, z: -6.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
-    { kind: "crate", x: -4, z: 0, radius: 0.75, hp: 40 },
-    { kind: "crate", x: 4, z: 0, radius: 0.75, hp: 40 },
-    { kind: "crate", x: -12.5, z: 4, radius: 0.75, hp: 40 },
-    { kind: "crate", x: 12.5, z: -4, radius: 0.75, hp: 40 },
-  ],
   orb: {
     spawnAt: 15,
     hp: 40,
@@ -92,7 +75,9 @@ export const rules: MatchRules = {
   // Wood gives: a body thrown into a barrier or a crate stumbles off it instead of being stunned. Half a slam's damage,
   // and a slow that is gone by the time a slam's stun would be: enough to land the next shot, not to chain a combo.
   bump: { damage: 5, status: [{ id: "slow", amount: 0.6, duration: 0.6, fading: true }] },
-  impact: { structureDamage: 20, crateImpulse: 4 },
+  // minShove: the top of `light` in a description (rich.ts). Every shove a kit has today is 2.5 m or more; what is weak
+  // is a bumper's kick and the far end of Tally's Fanfire.
+  impact: { structureDamage: 20, crateImpulse: 4, minShove: 2.25 },
   // Lune's light (+15% of a shove's distance a stack) and adrift (+50%): together never more than half as far again.
   // 10% a stack since Lune's light went up to 5 stacks (15% at 3): five reach the cap, none is wasted.
   displacement: { lightPerStack: 0.1, cap: 1.5 },
@@ -155,20 +140,34 @@ export const rules: MatchRules = {
 };
 
 /**
- * What a body shoved into each kind of obstacle gets (Impact, GAME_DESIGN §2.3): stone and concrete are hard and
- * slam, wood is light and bumps, a bumper bounces. A new obstacle is one more row: a bench would bump, a statue slam.
- * The arena wall and a companion lying as cover slam; they are not obstacles.
+ * What a shove that runs into each kind of body ends in (GAME_DESIGN §2.3): what is hard slams (rules.slam), what is
+ * soft bumps (rules.bump), what is springy bounces (rules.bumper). The one place that says so.
  */
-export const OBSTACLE_IMPACT: Readonly<Record<ObstacleKind, Impact>> = {
-  stone: "slam",
-  concrete: "slam",
-  spikes: "slam",
-  wall: "slam",
-  furrow: "slam",
-  wood: "bump",
-  crate: "bump",
-  bumper: "bounce",
+export const BODY_IMPACT: Readonly<Record<Body, Impact>> = { hard: "slam", soft: "bump", springy: "bounce" };
+
+/**
+ * What every kind of obstacle is, one row each (ObstacleTraits): what a body thrown into it meets (its Body: stone and
+ * concrete are hard, wood and a hedge are soft, a bumper is springy), whether it breaks, whether it is too tall to see or fly over,
+ * whether a body sends it off, whether its slam is a spiked one. A new obstacle is one more row: a bench would be soft,
+ * low and break; a statue hard and tall. Nothing in the sim names a kind to answer any of these.
+ */
+export const OBSTACLES: Readonly<Record<ObstacleKind, ObstacleTraits>> = {
+  stone: { body: "hard", breaks: false, tall: true, movable: false },
+  concrete: { body: "hard", breaks: false, tall: true, movable: false },
+  spikes: { body: "hard", breaks: false, tall: false, movable: false, spiked: true },
+  // Raised by an ability (Cairn's walls): stone, there to be slammed into, though it breaks and comes down.
+  wall: { body: "hard", breaks: true, tall: true, movable: false },
+  // A crack in the floor (FaultLineAbility): solid to bodies on the ground, passed over by everything else.
+  furrow: { body: "hard", breaks: false, tall: false, movable: false, groundOnly: true },
+  wood: { body: "soft", breaks: true, tall: false, movable: false },
+  // A clipped hedge: cover that hides like a wall, but gives like wood. It is cut back, never down: it stands.
+  hedge: { body: "soft", breaks: false, tall: true, movable: false },
+  crate: { body: "soft", breaks: true, tall: false, movable: true },
+  bumper: { body: "springy", breaks: false, tall: false, movable: false },
 };
+
+/** The arena wall, to a body thrown into it. Whether it is spiked is the layout's to say (LayoutConfig.spikedWall). */
+export const ARENA_WALL: SolidTraits = { body: "hard" };
 
 export const defaultTuning: Tuning = {
   moveSpeed: 1,

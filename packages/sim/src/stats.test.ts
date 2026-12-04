@@ -12,6 +12,7 @@ import { BOT_MATCH_TIMEOUT_MS } from "./testLimits.ts";
 /** A 2v2 in the middle of a fight: a and b (team 0) against c and d (team 1). */
 function scene() {
   const state = createMatch({
+    testGround: true,
     seed: 1,
     mode: "duel",
     players: ["pyra", "grakk", "hush", "cairn"].map((champion) => ({ champion, controller: "human" as const })),

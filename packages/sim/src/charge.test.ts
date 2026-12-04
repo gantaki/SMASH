@@ -14,7 +14,7 @@ const rollCharge = roll.charge.time;
 
 /** Cairn alone in an open lane of the classic arena (x = -10, clear from z = -6 to 8), facing -z. */
 function lane(opts: { companions?: boolean } = {}) {
-  const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "cairn", controller: "human" }, { champion: "pyra", controller: "human" }] });
+  const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [{ champion: "cairn", controller: "human" }, { champion: "pyra", controller: "human" }] });
   const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
   const events: SimEvent[] = [];
   const run = (seconds: number) => {
@@ -94,7 +94,7 @@ describe("a charge held to go further (Cairn's Ram)", () => {
   });
 
   it("a bot holds Space until the charge is as long as the move it aimed", () => {
-    const state = createMatch({ seed: 4, mode: "duel", players: [{ champion: "cairn", controller: "bot" }, { champion: "pyra", controller: "human" }] });
+    const state = createMatch({ testGround: true, seed: 4, mode: "duel", players: [{ champion: "cairn", controller: "bot" }, { champion: "pyra", controller: "human" }] });
     const b = championOfTeam(state, 0);
     const foe = championOfTeam(state, 1);
     state.phase = "fight";

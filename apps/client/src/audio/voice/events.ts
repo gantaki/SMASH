@@ -39,7 +39,8 @@ export interface VoiceRule {
 
 export const VOICE_RULES: Record<VoiceEvent, VoiceRule> = {
   select: { about: "Picked in the champion select.", priority: 5, chance: 1, cooldown: 0, delay: 0, who: "viewer" },
-  intro: { about: "The match begins: the first round's countdown.", priority: 2, chance: 1, cooldown: 0, delay: 0.5, who: "viewer" },
+  // After the announcer's first "Fight!" (a line that comes due while the announcer speaks waits for it anyway).
+  intro: { about: "The match begins: right after the first round's \"Fight!\".", priority: 2, chance: 1, cooldown: 0, delay: 0.8, who: "viewer" },
   // The quickest ultimate lands 1.5 s after its wind-up starts.
   ultimate: { about: "Starts the ultimate. Two or three words, with power and not a scream: over before the ultimate lands.", priority: 4, chance: 1, cooldown: 5, delay: 0, who: "anyone", unseen: true, maxSeconds: 1.4 },
   // After the chime of the full bar (`energy_full`), not over it.

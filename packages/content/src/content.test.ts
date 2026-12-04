@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, BLURB_MAX_LENGTH, DISTANCE_WORDS, KNOCKBACK_HEAVY, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLE_IMPACT, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, score, surfaces, type Ability, type Champion, type OnHit, type StatusId, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, ARENA_WALL, BODY_IMPACT, BLURB_MAX_LENGTH, DISTANCE_WORDS, KNOCKBACK_HEAVY, KNOCKBACK_LIGHT, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, score, surfaces, type Ability, type Champion, type OnHit, type StatusId, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -591,6 +591,20 @@ const knockbacksIn = (v: unknown, out: number[] = []): number[] => {
   }
   return out;
 };
+/**
+ * Every shove in `v` at its weakest: its distance, or what a `falloff` leaves of it at the end of its reach. A throw
+ * over the thrower (`over`) is not a shove of a distance: it is always strong.
+ */
+const weakestShovesIn = (v: unknown, out: number[] = []): number[] => {
+  if (!v || typeof v !== "object") return out;
+  for (const [k, x] of Object.entries(v)) {
+    if (k === "ex") continue;
+    const kb = x as { distance?: unknown; over?: unknown; falloff?: { min: number } };
+    if (k === "knockback" && x && typeof x === "object" && typeof kb.distance === "number" && kb.over === undefined) out.push(kb.falloff ? Math.min(kb.distance, kb.falloff.min) : kb.distance);
+    weakestShovesIn(x, out);
+  }
+  return out;
+};
 /** What an ability's distance words may stand for: its own distances, and its companion's for a companion command. */
 const abilityDistances = (c: Champion, a: Ability): number[] => distancesIn(a.kind === "companionCommand" ? [a, c.companion] : a);
 /** Distance words that never mean anything else, so a bare one in the prose is a word left out of its braces. */
@@ -664,16 +678,18 @@ describe("the wall slam is one rule (§2.3)", () => {
 
   // ADR 0029: what a body hits decides the end of a shove. What an arena is built of and stands is hard and slams;
   // what breaks for the round (wood) is light and bumps: no stun, less damage than a slam.
-  it("is for what is hard: what an arena lays out that breaks (wood) bumps instead, with no stun and less damage", () => {
+  it("is for what is hard: what an arena lays out that gives (wood, a hedge) bumps instead, with no stun and less damage", () => {
     for (const layout of [...Object.values(arenas), lab]) {
       for (const o of layout.obstacles) {
-        const impact = OBSTACLE_IMPACT[o.kind];
+        const impact = BODY_IMPACT[OBSTACLES[o.kind].body];
         if (o.kind === "bumper") expect(impact).toBe("bounce");
+        // A hedge gives like wood, though it stands for the whole match.
+        else if (o.kind === "hedge") expect(impact).toBe("bump");
         else expect(impact, `${o.kind} at ${o.x},${o.z}`).toBe("hp" in o ? "bump" : "slam");
       }
     }
     // A raised wall breaks too, but it is stone: the walls Cairn raises are there to be slammed into.
-    expect(OBSTACLE_IMPACT.wall).toBe("slam");
+    expect(OBSTACLES.wall.body).toBe("hard");
     expect(rules.bump.damage).toBeLessThan(rules.slam.damage);
     expect(rules.bump.status.some((x) => x.id === "stun")).toBe(false);
     expect(rules.bump.status.find((x) => x.id === "slow")).toMatchObject({ amount: 0.6, fading: true });
@@ -687,6 +703,47 @@ describe("the wall slam is one rule (§2.3)", () => {
       if (c.companion) expect(setsSlam(c.companion), `${c.companion.id} sets its own wall slam`).toBe(false);
     });
   }
+});
+
+describe("what is solid says what it is to a body thrown into it (Body, §2.3)", () => {
+  it("what is hard slams, what is soft bumps, what is springy bounces", () => {
+    expect(BODY_IMPACT).toEqual({ hard: "slam", soft: "bump", springy: "bounce" });
+    expect(ARENA_WALL.body).toBe("hard");
+  });
+
+  it("what a body sends off is soft, and breaks: nothing hard is thrown about the arena", () => {
+    for (const [kind, traits] of Object.entries(OBSTACLES)) {
+      if (!traits.movable) continue;
+      expect(traits.body, kind).toBe("soft");
+      expect(traits.breaks, kind).toBe(true);
+    }
+  });
+
+  it("only a strong shove makes an impact: the line is where a description stops saying {light}", () => {
+    expect(rules.impact.minShove).toBe(KNOCKBACK_LIGHT);
+    expect(rules.impact.minShove).toBeLessThan(KNOCKBACK_HEAVY);
+    // What throws a body about the arena by rule is strong: a flying crate, the orb, a barrel, a bumper's bounce.
+    for (const d of [rules.obstacles.crateHit.knockback!.distance, rules.orbPush.hit.knockback!.distance, rules.barrel.onHit.knockback!.distance, rules.bumper.bounce])
+      expect(d).toBeGreaterThanOrEqual(rules.impact.minShove);
+    // Touching a bumper is not: its kick into a wall beside it stuns nobody.
+    expect(rules.bumper.kick).toBeLessThan(rules.impact.minShove);
+  });
+
+  it("spikes are for a slam: only something hard is spiked", () => {
+    for (const [kind, traits] of Object.entries(OBSTACLES)) if (traits.spiked) expect(traits.body, kind).toBe("hard");
+    for (const c of championList) if (c.companion?.cover?.spiked) expect(c.companion.cover.body, c.companion.id).toBe("hard");
+  });
+
+  it("every companion that lies as cover says what it is, and no other does", () => {
+    for (const c of championList) {
+      const pet = c.companion;
+      if (!pet) continue;
+      const lies = pet.command.kind === "roll" || pet.command.kind === "post";
+      expect(!!pet.cover, `${pet.id}: ${lies ? "lies as cover, and does not say what it is (CompanionDef.cover)" : "does not lie as cover"}`).toBe(lies);
+      // What a kit brings to be thrown into is never a bumper.
+      if (pet.cover) expect(pet.cover.body, pet.id).not.toBe("springy");
+    }
+  });
 });
 
 describe("ability descriptions (rich.ts)", () => {
@@ -719,6 +776,9 @@ describe("ability descriptions (rich.ts)", () => {
         // A *Knockback* it names is the usual shove, or it says {heavy}.
         if (segments.some((s) => s.kind === "term" && s.text === "Knockback") && !segments.some((s) => s.kind === "value" && s.distance === "heavy"))
           expect(Math.max(0, ...knockbacksIn(a.kind === "companionCommand" ? [a, c.companion] : a)), `${a.id}: a heavy shove, not said {heavy}`).toBeLessThan(KNOCKBACK_HEAVY);
+        // And a shove too weak to make an impact (rules.impact.minShove) is said {light}: the button says it cannot slam.
+        if (segments.some((s) => s.kind === "term" && s.text === "Knockback") && !segments.some((s) => s.kind === "value" && s.distance === "light"))
+          expect(Math.min(Infinity, ...weakestShovesIn(a.kind === "companionCommand" ? [a, c.companion] : a)), `${a.id}: a light shove, not said {light}`).toBeGreaterThanOrEqual(KNOCKBACK_LIGHT);
         // The name and the cost go in front of it in the same box (Menu.tsx).
         expect(richToPlain(a.description).length, a.id).toBeLessThanOrEqual(DESCRIPTION_MAX_LENGTH);
         expect(a.description, a.id).toMatch(/^[[A-Z]/);
@@ -771,24 +831,38 @@ describe("interface text", () => {
 });
 
 describe("arena", () => {
+  const classic = arenas.classic;
+  const radius = classic.shape?.kind === "circle" ? classic.shape.radius : arena.radius;
+  const spawns = classic.spawns ?? arena.spawns;
+
   it("is point-symmetric", () => {
-    for (const o of arena.obstacles) {
+    for (const o of classic.obstacles) {
       expect(
-        arena.obstacles.some((q) => q.kind === o.kind && Math.abs(q.x + o.x) < 1e-9 && Math.abs(q.z + o.z) < 1e-9),
+        classic.obstacles.some((q) => q.kind === o.kind && Math.abs(q.x + o.x) < 1e-9 && Math.abs(q.z + o.z) < 1e-9),
         `${o.kind} at ${o.x},${o.z}`,
       ).toBe(true);
     }
   });
 
-  it("is shaped by concrete walls, with room to walk between structures and clear spawns", () => {
-    const { obstacles, spawns, spawnSpread, radius } = arena;
+  it("is shaped by walls that cut sight, with room to walk between structures and clear spawns", () => {
+    const { obstacles } = classic;
+    const { spawnSpread } = arena;
     const reach = (o: (typeof obstacles)[number]) => ("radius" in o ? o.radius : Math.hypot(o.halfWidth, o.halfDepth));
     const widest = Math.max(...playableChampions.map((c) => c.stats.radius)) * 2;
-    const concrete = obstacles.filter((o) => o.kind === "concrete");
-    expect(concrete.length).toBeGreaterThanOrEqual(4);
-    for (const o of concrete) {
-      // A wall worth hiding behind: longer than a champion is wide several times over.
-      expect(o.halfWidth * 2).toBeGreaterThan(widest * 3);
+    const tall = obstacles.filter((o) => o.kind === "concrete");
+    expect(tall.length).toBeGreaterThanOrEqual(4);
+    for (const o of tall) {
+      if (!("halfWidth" in o)) continue;
+      // A wall worth hiding behind: longer than a champion is wide several times over, or one piece of a breached
+      // wall: another piece in line with it, a gap a champion goes through between them.
+      if (o.halfWidth * 2 > widest * 3) continue;
+      const along = { x: Math.cos(o.rotDeg * (Math.PI / 180)), z: Math.sin(o.rotDeg * (Math.PI / 180)) };
+      const partner = tall.find((q) => q !== o && "halfWidth" in q && q.rotDeg === o.rotDeg && Math.abs((q.x - o.x) * along.z - (q.z - o.z) * along.x) < 1e-6);
+      expect(partner, `${o.kind} at ${o.x},${o.z}`).toBeDefined();
+      if (!partner || !("halfWidth" in partner)) continue;
+      const gap = Math.hypot(partner.x - o.x, partner.z - o.z) - o.halfWidth - partner.halfWidth;
+      expect(gap).toBeGreaterThan(widest);
+      expect(o.halfWidth * 2 + partner.halfWidth * 2).toBeGreaterThan(widest * 3);
     }
     for (const o of obstacles) {
       expect(Math.hypot(o.x, o.z) + reach(o), `${o.kind} at ${o.x},${o.z}`).toBeLessThan(radius - widest);
@@ -802,6 +876,40 @@ describe("arena", () => {
       for (const q of obstacles) {
         if (q === o || o.kind === "crate" || q.kind === "crate") continue;
         expect(Math.hypot(o.x - q.x, o.z - q.z) - reach(o) - reach(q), `${o.kind} at ${o.x},${o.z} and ${q.kind} at ${q.x},${q.z}`).toBeGreaterThan(widest);
+      }
+    }
+  });
+
+  it("has every kind of cover, each doing its one thing: the open middle holds none", () => {
+    const kinds = new Set(classic.obstacles.map((o) => o.kind));
+    for (const k of ["concrete", "stone", "hedge", "wood", "crate"] as const) expect(kinds.has(k), k).toBe(true);
+    // A hedge hides like a wall and gives like wood: soft, tall, and it stands.
+    expect(OBSTACLES.hedge).toMatchObject({ body: "soft", tall: true, breaks: false, movable: false });
+    expect(BODY_IMPACT[OBSTACLES.hedge.body]).toBe("bump");
+    // How far the centre is from the nearest point of each one.
+    const near = (o: (typeof classic.obstacles)[number]): number => {
+      if ("radius" in o) return Math.hypot(o.x, o.z) - o.radius;
+      const a = o.rotDeg * (Math.PI / 180);
+      const u = Math.abs(-o.x * Math.cos(a) - o.z * Math.sin(a)) - o.halfWidth;
+      const v = Math.abs(o.x * Math.sin(a) - o.z * Math.cos(a)) - o.halfDepth;
+      return Math.hypot(Math.max(u, 0), Math.max(v, 0));
+    };
+    for (const o of classic.obstacles) expect(near(o), `${o.kind} at ${o.x},${o.z}`).toBeGreaterThan(classic.orbDais!);
+  });
+
+  it("crosses each flank with a line: one column between two hedges, a champion slips through each gap", () => {
+    const widest = Math.max(...playableChampions.map((c) => c.stats.radius)) * 2;
+    const columns = classic.obstacles.filter((o) => o.kind === "stone");
+    expect(columns).toHaveLength(2);
+    for (const c of columns) {
+      if (!("radius" in c)) continue;
+      // The hedges in line with it: running along the line through the column, one either side.
+      const line = classic.obstacles.filter((o) => o.kind === "hedge" && Math.abs(o.x - c.x) < 1e-9);
+      expect(line.map((h) => Math.sign(h.z - c.z)).sort(), `column at ${c.x},${c.z}`).toEqual([-1, 1]);
+      for (const h of line) {
+        if (!("halfWidth" in h)) continue;
+        expect(Math.abs(Math.cos(h.rotDeg * (Math.PI / 180)))).toBeLessThan(1e-9);
+        expect(Math.abs(h.z - c.z) - h.halfWidth - c.radius).toBeGreaterThan(widest);
       }
     }
   });
@@ -822,7 +930,9 @@ describe("arena", () => {
   it("only wood has health: crates and wooden barriers break, stone and concrete stand for the whole match", () => {
     for (const layout of [...Object.values(arenas), lab]) {
       for (const o of layout.obstacles) {
-        expect("hp" in o, `${o.kind} at ${o.x},${o.z}`).toBe(o.kind === "crate" || o.kind === "wood");
+        // What a layout gives health is of a kind that breaks (OBSTACLES), and that is wood.
+        expect("hp" in o, `${o.kind} at ${o.x},${o.z}`).toBe(OBSTACLES[o.kind].breaks);
+        expect(OBSTACLES[o.kind].breaks, o.kind).toBe(o.kind === "crate" || o.kind === "wood");
         // A barrier outlasts a crate: it is cover first, and takes a few blows to open.
         if (o.kind === "wood") expect(o.hp).toBeGreaterThan(Math.max(...layout.obstacles.map((q) => (q.kind === "crate" ? q.hp : 0))));
       }

@@ -6,7 +6,7 @@
 // layout does (the training range switching between the lab and the arena).
 
 import * as THREE from "three";
-import { playableChampions, rules, type ArenaShape, type SurfaceKind } from "@smash/content";
+import { arena, playableChampions, rules, type ArenaShape, type SurfaceKind } from "@smash/content";
 import { arenaOf, arenaShape, floorTiles, layoutIdOf, spikedWall, surfaceOfTile, tileFlow, wallCorners, wallReach, type FloorTile, type LayoutId, type MatchState } from "@smash/sim";
 import { arenaArtUrl, hash, lookOf, type ArenaArtId, type ArenaLook } from "./arenaLook.ts";
 import { G, TAU, basic, canvasTexture, rand } from "./gfx.ts";
@@ -131,6 +131,12 @@ function addTile(b: Buffers, t: FloorTile, ox: number, oz: number, reach: number
     if (sign > 0) quad(p[0], p[3], p[2], p[1]);
     else quad(p[0], p[1], p[2], p[3]);
   }
+}
+
+/** A circle as the corners of a polygon fine enough that its edge reads round (a third of the tiles' arc step). */
+function circleCorners(radius: number): { x: number; z: number }[] {
+  const n = Math.ceil(TAU / (ARC_STEP / 3));
+  return Array.from({ length: n }, (_, k) => ({ x: Math.sin((k * TAU) / n) * radius, z: Math.cos((k * TAU) / n) * radius }));
 }
 
 /** Appends a slab of a polygon's shape (top, underside and its sides), the texture laid over it from above. */
@@ -317,7 +323,11 @@ function pavingImage(id: ArenaArtId, ready: () => void): HTMLImageElement {
  */
 function paintPaving(g: CanvasRenderingContext2D, S: number, img: HTMLImageElement, look: ArenaLook): void {
   const m = S / 2;
-  g.drawImage(img, 0, 0, S, S);
+  // Shifted so the drawing's rings lie round the middle (`pavingCentre`); the thin strip that uncovers at one edge,
+  // out at the wall, is filled by the drawing laid unshifted under it.
+  const [cx, cy] = look.pavingCentre ?? [0, 0];
+  if (cx !== 0 || cy !== 0) g.drawImage(img, 0, 0, S, S);
+  g.drawImage(img, -cx * S, -cy * S, S, S);
   g.save();
   if (look.pavingMute > 0) {
     g.globalCompositeOperation = "saturation";
@@ -675,8 +685,10 @@ export class Floor implements Ground {
     this.look = look;
     this.reach = wallReach(shape);
     const b = emptyBuffers();
-    if (shape.kind === "circle") for (const t of floorTiles) addTile(b, t, 0, 0, this.reach);
-    else addSlab(b, wallCorners(shape), this.reach);
+    // The sim's grid of tiles reaches arena.radius: a round arena of that size is laid in its tiles, any other
+    // (a wider circle, a polygon, a rectangle) is one slab of its shape with the painting laid over it.
+    if (shape.kind === "circle" && shape.radius === arena.radius) for (const t of floorTiles) addTile(b, t, 0, 0, this.reach);
+    else addSlab(b, shape.kind === "circle" ? circleCorners(shape.radius) : wallCorners(shape), this.reach);
     this.canvas = document.createElement("canvas");
     const detail = look.paving ? PAVING_DETAIL : 1;
     this.canvas.width = this.canvas.height = TEXTURE_SIZE * detail;

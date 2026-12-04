@@ -3,9 +3,9 @@
 // arena.radius). The wall is solid all round: nothing breaks it and nothing leaves the arena. Its shape is the
 // arena's (ArenaLayout.shape, ADR 0018): a circle of arena.radius unless the arena gives another.
 
-import { arena, arenas, rules, type ArenaLayout, type ArenaShape, type Vec2Data } from "@smash/content";
+import { arena, arenas, rules, testGround, type ArenaId, type ArenaLayout, type ArenaShape, type Vec2Data } from "@smash/content";
 import { TAU } from "./math.ts";
-import type { MatchState } from "./state.ts";
+import type { MatchConfig, MatchState } from "./state.ts";
 
 export interface FloorTile {
   /** 0 = the round slab in the middle, 1.. = rings outward. */
@@ -70,8 +70,12 @@ export interface WallPenetration {
 
 const ROUND: ArenaShape = { kind: "circle", radius: arena.radius };
 
+/** The ground a match is fought on, its lab aside: its arena, or the tests' frozen ground (MatchConfig.testGround). */
+export const groundIdOf = (config: MatchConfig): ArenaId | "test" => (config.testGround ? "test" : (config.arena ?? "classic"));
+export const groundOf = (config: MatchConfig): ArenaLayout => (config.testGround ? testGround : arenas[config.arena ?? "classic"]);
+
 /** The arena a match is fought in. The training range's lab stands inside it too: the wall stays the arena's. */
-export const arenaOf = (state: MatchState): ArenaLayout => arenas[state.config.arena ?? "classic"];
+export const arenaOf = (state: MatchState): ArenaLayout => groundOf(state.config);
 
 /** The outline of the arena wall in this match. */
 export const arenaShape = (state: MatchState): ArenaShape => arenaOf(state).shape ?? ROUND;

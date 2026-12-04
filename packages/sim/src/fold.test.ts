@@ -35,7 +35,7 @@ function scene(foe = "grakk", ally?: string): Scene {
         ]
       : []),
   ];
-  const state = createMatch({ seed: 5, mode: "duel", players });
+  const state = createMatch({ testGround: true, seed: 5, mode: "duel", players });
   const inputs = players.map(() => emptyInput());
   const a = championOfTeam(state, 0);
   const s: Scene = {
@@ -581,7 +581,7 @@ describe("Fold Over", () => {
     const ev = s.run(foldOver.castTime! + foldOver.delay + 0.05);
     expect(of(ev, "foldMove").map((e) => e.slam)).toEqual([false]);
     expect(of(ev, "slam")).toHaveLength(0);
-    expect(of(ev, "bump").map((e) => [e.unit, e.obstacle])).toEqual([[s.b.id, crate.id]]);
+    expect(of(ev, "bump").map((e) => [e.unit, e.into])).toEqual([[s.b.id, { kind: "obstacle", id: crate.id }]]);
     // Beside the crate, not in it.
     expect(Math.hypot(s.b.x - crate.x, s.b.z - crate.z)).toBeGreaterThan(s.b.radius);
     expect(hp - s.b.hp).toBeCloseTo(foldOver.onHit.damage + rules.bump.damage);
@@ -680,7 +680,7 @@ describe("Fold's bot", () => {
   });
 
   it("plays whole rounds against a bot without breaking the rules of a match", () => {
-    const state = createMatch({ seed: 11, mode: "duel", players: [{ champion: "fold", controller: "bot" }, { champion: "tally", controller: "bot" }] });
+    const state = createMatch({ testGround: true, seed: 11, mode: "duel", players: [{ champion: "fold", controller: "bot" }, { champion: "tally", controller: "bot" }] });
     const fired = new Set<string>();
     let gates = 0;
     for (let t = 0; t < 60 / TICK_DT && state.phase !== "matchEnd"; t++) {
