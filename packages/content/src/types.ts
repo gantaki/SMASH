@@ -647,6 +647,12 @@ export interface ScurryAbility extends AbilityCommon {
   trail?: { count: number; zone: ZoneSpec };
   /** Through its caster's own companion's well (the `well` command) the scurry carries on this many meters further, once. */
   companionCarry?: number;
+  /**
+   * It no longer slips past what is on its way but shoves it aside: an enemy it reaches takes `onHit` (its knockback
+   * away from the slide's line, once a slide), the orb the same, and a crate is sent off sideways at `cratePush` m/s.
+   * Neither stops the slide.
+   */
+  shoves?: { onHit: OnHit; cratePush: number };
 }
 
 /**
@@ -804,6 +810,12 @@ export interface MeltAbility extends AbilityCommon {
   radius: number;
   onRise: OnHit;
   companionRise?: number;
+  /** False: it can be hit on the way (a wisp of smoke, not a puddle under the floor). Invulnerable when left out. */
+  invulnerable?: boolean;
+  /** Going under throws off what holds back its walk (a slow, a root, a ground, adrift): Battlerite's Burrow. */
+  frees?: boolean;
+  /** Its own button pressed again this many seconds or more after it went under: it rises at once. */
+  recastAfter?: number;
 }
 
 /**
@@ -1081,6 +1093,8 @@ export type CompanionCommand =
       cratePush?: number;
       /** The command key held sets how far it rolls (ChargeSpec): `windup` is the shortest curl-up, the cursor gives the direction. */
       charge?: ChargeSpec;
+      /** It stops at the first enemy it runs into (a thrown anchor), instead of rolling on over them. */
+      stopsOnHit?: boolean;
       /**
        * Broken while it stands as cover by its owner's shot (CompanionInteraction "spill") or by a body slammed into it,
        * it leaves this zone where it stood, credited to its owner. Broken by enemy damage, it spills nothing.
@@ -1105,10 +1119,9 @@ export type CompanionCommand =
    * Runs to the point and curls up there as solid cover for `coverTime` (it blocks movement and enemy shots, and a body
    * thrown into it is a slam). `launch`: its owner can send it off while it lies there (RollAbility.launchCompanion): it
    * rolls `distance` meters straight at `speed` m/s, enemies it runs into take `onHit` thrown the way it rolls, and it
-   * lies again for the cover time it had left. `thrown`: it does not run to the point but is thrown there, over
-   * whatever stands in the way (as a mine is), and comes down beside what it cannot lie inside (Haul's Anchor).
+   * lies again for the cover time it had left.
    */
-  | { kind: "post"; maxRange: number; coverTime: number; launch?: { distance: number; speed: number; onHit: OnHit; cratePush?: number }; thrown?: boolean }
+  | { kind: "post"; maxRange: number; coverTime: number; launch?: { distance: number; speed: number; onHit: OnHit; cratePush?: number } }
   /**
    * A mine on legs. Thrown to the point (it flies there over anything, at the companion's commandSpeed), it lies still
    * for `armTime`: the warning, its reach drawn on the ground. Then it is armed for `fuse` seconds: it runs (at the

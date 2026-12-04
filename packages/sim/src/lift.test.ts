@@ -2,7 +2,7 @@
 // (OnHit.healsCaster), shields on the defence of kits whose defence is no full block, a regen on Haul's Blubber and a
 // slow after his Harpoon's drag. Numbers come from the content; these hold what the sim does with them.
 import { describe, expect, it } from "vitest";
-import { cairn, gochu, gulp, haul, hush, latch, lune, playableChampions, rules, trill, type AbilitySlot, type ChampionId } from "@smash/content";
+import { cairn, feint, gochu, gulp, haul, hush, latch, lune, playableChampions, rules, trill, type AbilitySlot, type ChampionId } from "@smash/content";
 import { TICK_DT, createMatch, emptyInput, hasStatus, statusOf, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { heal, hurt } from "./combat.ts";
 import { createRng } from "./rng.ts";
@@ -257,5 +257,18 @@ describe("the divers' answer to a shield", () => {
     const hp = a.hp;
     hurt(ctxOf(s.state), a, amount - 5, b);
     expect(a.hp).toBe(hp);
+  });
+});
+
+// The third pass (4 December 2026): the ranged kits the divers came back for.
+describe("the ranged kits' answer to a diver", () => {
+  it("Feint's Switch leaves her with a shield, where she lands", () => {
+    const s = scene(["feint", "grakk"]);
+    const [a, b] = s.units as [ChampionUnit, ChampionUnit];
+    place(a, -6, 4.5);
+    place(b, 8, -8);
+    s.press(0, "mobility", -3, 4.5);
+    s.run(0.4);
+    expect(statusOf(a, "shield")?.amount).toBe(shieldOf(feint.abilities.mobility!.self));
   });
 });

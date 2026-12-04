@@ -2080,7 +2080,7 @@ export class CompanionView {
       body.add(this.halo);
     } else if (kind === "anchor") {
       // A placeholder: an iron anchor stood on its arms where it came down, the stock across the top under its ring,
-      // a few links of chain on the floor beside it. Thrown, it tumbles through the air.
+      // a few links of chain on the floor beside it. Spun overhead, then thrown low along the ground, turning over.
       const { M, add } = builder(body, this.mats);
       const iron = M(0x4d5d6b);
       const worn = M(0x8fb3c9);
@@ -2472,12 +2472,14 @@ export class CompanionView {
       return;
     }
     if (this.kind === "anchor") {
-      // Thrown: turning over in the air, highest half way by how far it still has to go. Lying: still, where it fell.
-      const thrown = c.mode === "go";
-      this.spin = thrown ? this.spin + dt * 12 : 0;
-      this.body.rotation.x = this.spin;
-      const left = Math.hypot(c.tx - c.x, c.tz - c.z);
-      this.body.position.y = thrown ? Math.min(2.2, 0.4 + left * 0.35) : 0;
+      // Spun overhead through the wind-up (its roll's curl-up), then flying low along the aim, turning over. Lying:
+      // still, where it stopped.
+      const spun = c.mode === "roll" && c.modeTime > 0;
+      const flying = c.mode === "roll" && !spun;
+      this.spin = spun ? this.spin + dt * 22 : flying ? this.spin + dt * 14 : 0;
+      this.body.rotation.x = flying ? this.spin : spun ? Math.PI / 2 : 0;
+      this.body.rotation.y = spun ? this.spin : 0;
+      this.body.position.y = spun ? 2 : flying ? 0.5 : 0;
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);

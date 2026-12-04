@@ -428,6 +428,19 @@ export const anchor: CompanionDef = {
   flying: false,
   follow: { angleDeg: 0, distance: 0.9 },
   attack: { kind: "none" },
-  command: { kind: "post", maxRange: 9, coverTime: 6, thrown: true },
+  // Spun overhead, then thrown along the ground: it ends in the first enemy it hits, and lies there (4 December 2026; it
+  // was thrown over anything to a point, a post with no blow).
+  command: {
+    kind: "roll",
+    windup: 0.3,
+    minRange: 3,
+    maxRange: 9,
+    bounces: 0,
+    bounceExtra: 0,
+    onHit: { damage: 14, status: [{ id: "stun", duration: 0.8 }], knockback: { distance: 3, duration: 0.2 } },
+    cratePush: 9,
+    coverTime: 6,
+    stopsOnHit: true,
+  },
   color: "#8fb3c9",
 };

@@ -156,12 +156,6 @@ const ENCORE_WORTH = 3;
 /** A cooldown counts toward a buff that runs cooldowns faster with more than this many seconds left on it; that many of them make it worth its quarter of the bar. */
 const TEMPO_WORTH = 2;
 const TEMPO_BUTTONS = 2;
-/**
- * A thrown post (an anchor) goes this far in front of the bot against a ranged enemy (cover, and near enough that its
- * hook flies on over it: `passesWhenThere`), or this far behind it (what its throw over itself lands them in).
- */
-const ANCHOR_AHEAD = 1.4;
-const ANCHOR_BEHIND = 2.2;
 /** A grab is started with the enemy this far inside its reach: they move during the wind-up. */
 const GRAB_SLACK = 0.5;
 /** A catch held overhead is aimed along the best of this many directions. */
@@ -731,7 +725,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     return press(slot, p, ex?.kind === "fakeOut" && !!ex.cloud && (comes || d < ex.cloud.radius + p.radius));
   };
   // (A switch trades places with the bot's double, or blinks: either way it is somewhere else.)
-  const mobilitySlot = blocked(b, "mobility") ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "recoil" || a.kind === "switch");
+  // (A melt that carries the bot faster than it walks is a way out as well: Wick's Smoke. It walks on away from them.)
+  const mobilitySlot = blocked(b, "mobility") ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "recoil" || a.kind === "switch" || (a.kind === "melt" && a.moveMultiplier > 1));
   // A buff that guards (a share off every hit for a moment): raised against a blow it sees coming, like a counter.
   const guardSlot = findSlot(b, (a) => a.kind === "buff" && a.status.some((st) => st.id === "guard"));
   const bristleSlot = findSlot(b, (a) => a.kind === "bristle");
@@ -749,7 +744,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const mawSlot = mawFound && !abilityBlocked(b, mawFound, kitAbility(b, mawFound)!) ? mawFound : null;
   const volley = state.projectiles.filter((q) => q.team !== b.team && Math.hypot(q.x - b.x, q.z - b.z) < MAW_VOLLEY_RANGE).length >= MAW_VOLLEY;
   const mawEx = !!mawSlot && !!exOf(mawSlot) && (volley || b.energy < EX_ENERGY_CAP);
-  const meltSlot = findSlot(b, (a) => a.kind === "melt");
+  // The melt that nothing reaches (Wick's Melt), sunk into under a blow; a melt to run in (her Smoke) is a way out.
+  const meltSlot = findSlot(b, (a) => a.kind === "melt" && a.invulnerable !== false);
   // The EX well gives the shots back: paid for while the bar is not being kept for the ultimate.
   const wellEx = !!wellSlot && !!exOf(wellSlot) && b.energy < EX_ENERGY_CAP;
 
@@ -1108,15 +1104,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (cmd.kind === "roll" && d > 2.5 && d < cmd.maxRange && clearLine(state, b, p)) {
         return press(cmdSlot, leadAim(b, ai, D, p, d / petDef.commandSpeed));
       }
-      // A thrown post (an anchor) is cover the bot brings: between it and a ranged enemy, to come in behind; against
-      // anyone else just behind the bot, where a throw over itself lands them.
-      if (cmd.kind === "post" && cmd.thrown) {
-        const kiter = getChampion(p.champion).bot.style === "ranged";
-        if (kiter && d > 5) return press(cmdSlot, { x: b.x + nx * ANCHOR_AHEAD, z: b.z + nz * ANCHOR_AHEAD });
-        if (!kiter && d < cmd.maxRange) return press(cmdSlot, { x: b.x - nx * ANCHOR_BEHIND, z: b.z - nz * ANCHOR_BEHIND });
-      }
       // A post goes just behind the enemy: something for the next shove to drive them into.
-      if (cmd.kind === "post" && !cmd.thrown && d > 2 && d < cmd.maxRange - 2.5) return press(cmdSlot, { x: p.x + nx * 2.2, z: p.z + nz * 2.2 });
+      if (cmd.kind === "post" && d > 2 && d < cmd.maxRange - 2.5) return press(cmdSlot, { x: p.x + nx * 2.2, z: p.z + nz * 2.2 });
       // A mine is thrown at the enemy's feet: on one who is held it lands for certain, and up close it is the way out.
       if (cmd.kind === "chase" && d < cmd.maxRange && (blocked(p, "move") || d < 5 || rng.next() < 0.3)) return press(cmdSlot, leadAim(b, ai, D, p, cmd.armTime * 0.5));
       // A well goes just behind the enemy, to drag them away from where they want to be (and toward the bot's crates).

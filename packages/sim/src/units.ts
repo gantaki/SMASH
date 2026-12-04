@@ -1,6 +1,6 @@
 // Per-tick champion update: timers, movement, casting, channelling, collisions.
 
-import { ABILITY_SLOTS, arena, getChampion, rules } from "@smash/content";
+import { ABILITY_SLOTS, arena, getChampion, rules, type OnHit } from "@smash/content";
 import { abilityOf, chargeOf, dashVector, fire, rewindOf, shoot } from "./abilities.ts";
 import { applyOnHit, damageStructuresInArea, dropCarried, hittables, knock, moveForced, pushCrates, shoveOrb, targetPos } from "./combat.ts";
 import { feedCompanion, launchCompanion, pushCompanion } from "./companions.ts";
@@ -194,6 +194,68 @@ function charge(ctx: Ctx, u: ChampionUnit): void {
   if (D.time <= 0 || blocked) u.dash = null;
 }
 
+/** The orb's mark in a slide's list of what it shoved (ScurryAbility.shoves). */
+const SHOVED_ORB = -1;
+
+/**
+ * A slide that shoves (ScurryAbility.shoves): whoever of the other side it reaches, and the orb, are thrown away from
+ * its line, once a slide; a crate it runs into is sent off sideways. Someone right on the line goes to the slide's left.
+ */
+function shoveAside(ctx: Ctx, u: ChampionUnit, S: NonNullable<ChampionUnit["scurry"]>, shoves: { onHit: OnHit; cratePush: number }): void {
+  if (ctx.state.phase !== "fight") return;
+  const speed = Math.hypot(S.vx, S.vz);
+  if (speed < 1e-6) return;
+  const dx = S.vx / speed;
+  const dz = S.vz / speed;
+  // Away from the line: the part of (x, z) - u across the slide, or its left when there is none.
+  const aside = (x: number, z: number) => {
+    const rx = x - u.x;
+    const rz = z - u.z;
+    const along = rx * dx + rz * dz;
+    let px = rx - along * dx;
+    let pz = rz - along * dz;
+    const pl = Math.hypot(px, pz);
+    if (pl < 0.05) {
+      px = -dz;
+      pz = dx;
+    } else {
+      px /= pl;
+      pz /= pl;
+    }
+    return { x: px, z: pz };
+  };
+  const shoved = (S.shoved ??= []);
+  for (const t of hittables(ctx, u.team)) {
+    const id = t === "orb" ? SHOVED_ORB : t.id;
+    if (shoved.includes(id) || (t !== "orb" && t.kind === "champion" && t.leap)) continue;
+    const pos = targetPos(ctx, t);
+    if (Math.hypot(pos.x - u.x, pos.z - u.z) >= u.radius + pos.radius + DASH_PAD) continue;
+    shoved.push(id);
+    const n = aside(pos.x, pos.z);
+    applyOnHit(ctx, t, shoves.onHit, u, pos.x - n.x, pos.z - n.z);
+  }
+  for (const o of ctx.state.obstacles) {
+    if (o.kind !== "crate" || !o.alive || !obstaclePenetration(o, u.x, u.z, u.radius + DASH_PAD)) continue;
+    const n = aside(o.x, o.z);
+    o.vx = n.x * shoves.cratePush;
+    o.vz = n.z * shoves.cratePush;
+    o.pusher = u.id;
+    o.pusherTeam = u.team;
+  }
+}
+
+/** What stops a slide that shoves: the wall, anything solid but a crate (it is shoved off), resting cover. Not the orb. */
+function slideBlocked(ctx: Ctx, u: ChampionUnit): boolean {
+  const { state } = ctx;
+  if (wallPenetration(state, u.x, u.z, arena.wallMargin)) return true;
+  for (const o of state.obstacles) if (o.kind !== "crate" && obstaclePenetration(o, u.x, u.z, u.radius)) return true;
+  for (const c of state.units) {
+    if (c.kind !== "companion" || c.dead || c.mode !== "cover" || c.id === u.id) continue;
+    if (Math.hypot(u.x - c.x, u.z - c.z) < c.radius + u.radius) return true;
+  }
+  return false;
+}
+
 /**
  * One tick of an agile scurry: moves fast, slips past champions, leaves trail zones, stops at solid hits. The slide
  * back of a recoil (RecoilAbility) is the same motion without a trail.
@@ -210,7 +272,9 @@ function scurry(ctx: Ctx, u: ChampionUnit): void {
   u.x += S.vx * dt;
   u.z += S.vz * dt;
   S.time -= ctx.dt;
-  if (hitsSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id })) {
+  const shoves = a.kind === "scurry" ? a.shoves : undefined;
+  if (shoves) shoveAside(ctx, u, S, shoves);
+  if (shoves ? slideBlocked(ctx, u) : hitsSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id })) {
     const resolved = resolveSolid(state, u.x, u.z, u.radius, { skipUnitId: u.id });
     u.x = resolved.x;
     u.z = resolved.z;
@@ -587,7 +651,9 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
 export function pushOut(ctx: Ctx, t: Unit): void {
   // A flying champion passes over crates and low barriers; what is tall enough to block sight still stops it.
   const skipLow = hasStatus(t, "hover");
-  const p = resolveSolid(ctx.state, t.x, t.z, t.radius, { skipLow, skipUnitId: t.id });
+  const slide = t.kind === "champion" && t.scurry ? abilityOf(t, t.scurry.slot) : undefined;
+  const shoving = slide?.kind === "scurry" && !!slide.shoves;
+  const p = resolveSolid(ctx.state, t.x, t.z, t.radius, { skipLow, skipUnitId: t.id, shoving });
   t.x = p.x;
   t.z = p.z;
 }

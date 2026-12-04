@@ -264,7 +264,7 @@ export interface ChampionUnit extends UnitBase {
   dash: { slot: AbilitySlot; vx: number; vz: number; time: number; hit: boolean; orb?: boolean } | null;
   /** Agile ground dash that slips past champions and leaves a trail of hazard zones. */
   /** `carried`: it has been carried on through its caster's companion's well already (ScurryAbility.companionCarry). */
-  scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number; carried?: boolean } | null;
+  scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number; carried?: boolean; shoved?: number[] } | null;
   /** Braced: takes no damage and no crowd control, cannot move; bursts when the time runs out. */
   brace: { slot: AbilitySlot; time: number } | null;
   /**

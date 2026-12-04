@@ -73,8 +73,8 @@ const blubber = haul.abilities.q!;
 const tangle = haul.abilities.e!;
 const heave = haul.abilities.ultimate!;
 const post = anchor.command;
-if (gaff.kind !== "cone" || harpoon.kind !== "projectile" || keelhaul.kind !== "projectile" || slide.kind !== "scurry" || blubber.kind !== "buff" || tangle.kind !== "projectile" || heave.kind !== "heave" || post.kind !== "post") {
-  throw new Error("Haul's kit changed shape: these tests are written for a cone, a hook and its EX, a scurry, a buff, a shot, a grab and a post");
+if (gaff.kind !== "cone" || harpoon.kind !== "projectile" || keelhaul.kind !== "projectile" || slide.kind !== "scurry" || blubber.kind !== "buff" || tangle.kind !== "projectile" || heave.kind !== "heave" || post.kind !== "roll" || !post.stopsOnHit || !slide.shoves) {
+  throw new Error("Haul's kit changed shape: these tests are written for a cone, a hook and its EX, a scurry that shoves, a buff, a shot, a grab and an anchor thrown along the ground");
 }
 const drag = harpoon.onHit.pull!;
 const toss = keelhaul.onHit.knockback!;
@@ -137,33 +137,59 @@ describe("Harpoon, rule 1: it drags the enemy to him", () => {
 });
 
 describe("Harpoon, rule 2: into his own Anchor, it drags him to it", () => {
-  it("the Anchor is thrown to the point, over a wall in the way, and lies there as cover", () => {
-    const s = scene();
-    // From one side of the concrete wall at x = 8 to the other.
-    place(s.a, 5.5, 0);
-    s.press(0, "companion", 10.5, 0);
-    const ev = s.run(0.6);
-    expect(of(ev, "companionCover")).toHaveLength(1);
+  it("the Anchor is spun, thrown along the ground to the point, and lies there as cover", () => {
+    const s = scene("grakk", true);
+    place(s.a, -6, 4.5);
+    place(s.b, 14, -14);
+    s.press(0, "companion", 1, 4.5);
+    // Spun overhead first: still beside him.
+    s.run(post.windup - 0.05);
+    expect(s.pet.mode).toBe("roll");
+    expect(gap(s.pet, s.a)).toBeLessThan(2);
+    const ev = s.run(0.05 + 7 / anchor.commandSpeed + 0.2);
     expect(s.pet.mode).toBe("cover");
-    // (It has arrived within the companions' arriving distance of the point.)
-    expect(Math.hypot(s.pet.x - 10.5, s.pet.z)).toBeLessThan(rules.companion.arriveDistance);
+    expect(Math.hypot(s.pet.x - 1, s.pet.z - 4.5)).toBeLessThan(0.6);
+    expect(damageTo(ev, s.b)).toBe(0);
     // A quarter of the bar (what is left is what the dais gave him meanwhile).
     expect(s.a.energy).toBeLessThan(rules.energy.start - (haul.abilities.companion!.energyCost ?? 0) + 3);
     // ...for its cover time, and then it is gone.
-    s.run(COVER_TIME - 0.6 - 0.2);
+    s.run(COVER_TIME - 0.3);
     expect(s.pet.dead).toBe(false);
-    s.run(0.7);
+    s.run(0.6);
     expect(s.pet.dead).toBe(true);
   });
 
-  it("thrown onto something solid, it comes down beside it", () => {
+  it("the first enemy it hits takes its blow, stunned and thrown on, and it lies where it hit", () => {
+    const s = scene("grakk", true);
+    place(s.a, -6, 4.5);
+    place(s.b, -1, 4.5);
+    s.press(0, "companion", 3, 4.5);
+    const ev = s.run(post.windup + 0.5);
+    expect(damageTo(ev, s.b)).toBe(post.onHit.damage);
+    expect(stunned(ev, s.b)).toBe(true);
+    expect(s.b.x).toBeCloseTo(-1 + post.onHit.knockback!.distance, 0);
+    // It stopped at the hit: short of the point it was thrown at.
+    expect(s.pet.mode).toBe("cover");
+    expect(s.pet.x).toBeLessThan(0);
+  });
+
+  it("thrown into a wall, the blow is a slam", () => {
+    const s = scene();
+    place(s.a, 1, 0);
+    place(s.b, WALL_FACE - s.b.radius - 1.5, 0);
+    s.press(0, "companion", WALL_FACE - 0.5, 0);
+    const ev = s.run(post.windup + 0.6);
+    expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
+    expect(damageTo(ev, s.b)).toBeGreaterThan(post.onHit.damage);
+  });
+
+  it("stops at a wall in its way and lies in front of it", () => {
     const s = scene();
     place(s.a, 3, 1.5);
-    // Into the middle of the concrete wall.
-    s.press(0, "companion", 8, 1.5);
-    s.run(0.6);
+    s.press(0, "companion", 12, 1.5);
+    s.run(post.windup + 0.8);
     expect(s.pet.mode).toBe("cover");
-    expect(Math.abs(s.pet.x - 8)).toBeGreaterThan(wall.halfDepth + anchor.radius - 0.01);
+    expect(s.pet.x).toBeLessThan(WALL_FACE);
   });
 
   it("a harpoon that reaches the Anchor drags Haul to it and does not fly on", () => {
@@ -198,29 +224,6 @@ describe("Harpoon, rule 3: an enemy dragged into the Anchor is slammed into it",
     expect(s.pet.hp).toBe(anchor.hp - rules.impact.structureDamage);
     // He was not moved.
     expect(s.a.x).toBeCloseTo(-6, 2);
-  });
-
-  it("R while the harpoon flies: the Anchor comes down on the drag's line behind the harpoon, and the catch is slammed into it", () => {
-    const s = scene();
-    place(s.a, -6, 4.5);
-    place(s.b, 3, 4.5);
-    s.press(0, "secondary", s.b.x, s.b.z);
-    const ev = s.run((harpoon.castTime ?? 0) + 0.12);
-    // The harpoon is out and past where the Anchor will lie.
-    expect(s.state.projectiles).toHaveLength(1);
-    expect(s.state.projectiles[0]!.x).toBeGreaterThan(-3.5);
-    s.inputs[0]!.aim = { x: -3, z: 4.5 };
-    s.inputs[0]!.press = ["companion"];
-    ev.push(...s.run(1.2));
-    expect(of(ev, "slam").map((e) => e.unit)).toEqual([s.b.id]);
-    expect(stunned(ev, s.b)).toBe(true);
-    // The harpoon, then the slam: the default one, whoever shoves.
-    expect(damageTo(ev, s.b)).toBe(harpoon.onHit.damage + rules.slam.damage);
-    // It lies against the Anchor, on the far side from Haul, and went no further.
-    expect(s.b.x - s.pet.x).toBeCloseTo(s.b.radius + s.pet.radius, 1);
-    expect(s.b.forced).toBeNull();
-    // The Anchor took the body like any cover.
-    expect(s.pet.hp).toBe(anchor.hp - rules.impact.structureDamage);
   });
 
   it("is a field of his pull: the same drag without it passes the Anchor and slams nobody", () => {
@@ -324,14 +327,40 @@ describe("Keelhaul (EX Harpoon): thrown over him", () => {
 });
 
 describe("Belly Slide", () => {
-  it("slides to the aim point, past a champion in the way", () => {
+  it("slides to the aim point, shoving a champion in the way aside", () => {
     const s = scene();
     place(s.a, -6, 4.5);
-    place(s.b, -4, 4.5);
+    place(s.b, -4, 4.6);
     s.press(0, "mobility", -6 + slide.maxRange, 4.5);
-    s.run(slide.duration + 0.2);
+    const ev = s.run(slide.duration + 0.4);
     expect(s.a.x).toBeCloseTo(-6 + slide.maxRange, 0);
-    expect(s.a.x).toBeGreaterThan(s.b.x);
+    expect(damageTo(ev, s.b)).toBe(slide.shoves!.onHit.damage);
+    // Thrown off the line, to the side it stood on, about the shove's distance.
+    expect(s.b.z - 4.5).toBeGreaterThan(slide.shoves!.onHit.knockback!.distance * 0.8);
+  });
+
+  it("shoves the orb and a crate aside and slides on, where they would have stopped him", () => {
+    const s = scene("grakk", true);
+    place(s.a, -6, 4.5);
+    place(s.b, 14, -14);
+    Object.assign(s.state.orb, { alive: true, x: -4, z: 4.5, vx: 0, vz: 0, hp: 1e6, maxHp: 1e6, nextAt: 1e9 });
+    s.press(0, "mobility", -6 + slide.maxRange, 4.5);
+    s.run(slide.duration + 0.4);
+    expect(s.a.x).toBeCloseTo(-6 + slide.maxRange, 0);
+    expect(Math.abs(s.state.orb.z - 4.5)).toBeGreaterThan(1);
+  });
+
+  it("a crate on the way is sent off sideways, and does not stop him", () => {
+    const s = scene("grakk", true);
+    place(s.a, -6, 4.5);
+    place(s.b, 14, -14);
+    const crate = scene().state.obstacles.find((o) => o.kind === "crate")!;
+    Object.assign(crate, { x: -3.5, z: 4.8, vx: 0, vz: 0 });
+    s.state.obstacles = [crate];
+    s.press(0, "mobility", -6 + slide.maxRange, 4.5);
+    s.run(slide.duration + 0.4);
+    expect(s.a.x).toBeCloseTo(-6 + slide.maxRange, 0);
+    expect(s.state.obstacles[0]!.z).toBeGreaterThan(5.3);
   });
 });
 
@@ -614,8 +643,8 @@ describe("Haul's bot", () => {
     expect(pressed).toBe(true);
   });
 
-  it("throws its anchor in front of itself against a ranged kit, and behind itself against anyone else", () => {
-    for (const [foe, side] of [["pyra", 1], ["grakk", -1]] as const) {
+  it("throws its anchor at the enemy, a ranged kit or not", () => {
+    for (const foe of ["pyra", "grakk"] as const) {
       let thrown = false;
       for (const seed of [1, 2, 3, 4]) {
         // Up to the tick it is thrown in: where both stand then is what the throw was aimed by.
@@ -625,7 +654,7 @@ describe("Haul's bot", () => {
         thrown = true;
         // Where it was sent, measured from the bot along the way to the enemy.
         const along = (cmd.x - bot.x) * (other.x - bot.x) + (cmd.z - bot.z) * (other.z - bot.z);
-        expect(Math.sign(along), `${foe}, seed ${seed}`).toBe(side);
+        expect(Math.sign(along), `${foe}, seed ${seed}`).toBe(1);
       }
       expect(thrown, foe).toBe(true);
     }

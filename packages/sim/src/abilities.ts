@@ -39,7 +39,7 @@ import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, recastOp
 import { startRicochet } from "./ricochet.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
 import { abilityOf, champions, chargeShareOf, companionOf, enemiesOf, kitAbility, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
-import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, hasStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
+import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
 import { visibleTo } from "./vision.ts";
 import { gateOf } from "./surfaces.ts";
 
@@ -247,6 +247,13 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   if (slot === "primary" && u.perch) {
     if (!canAct(ctx, u) || abilityBlocked(u, slot, a)) return false;
     dropFromPerch(ctx, u);
+    return true;
+  }
+  // Under the floor with a melt that may be cut short (MeltAbility.recastAfter): its own button again rises at once.
+  if (u.melt && u.melt.slot === slot) {
+    const m = abilityOf(u, slot);
+    if (m?.kind !== "melt" || m.recastAfter === undefined || m.duration - u.melt.time < m.recastAfter) return false;
+    u.melt.time = 0;
     return true;
   }
   // A second press inside a leap's recast window (LeapAbility.recast): the second leap of the version in play, on
@@ -920,7 +927,8 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   melt(ctx, u, a, slot) {
     // Down into the puddle: nothing reaches her until she rises (units.ts `melt`), and she can only crawl.
     u.melt = { slot, time: a.duration };
-    applyStatus(ctx, u, { id: "invulnerable", duration: a.duration }, { source: u, slot });
+    if (a.invulnerable !== false) applyStatus(ctx, u, { id: "invulnerable", duration: a.duration }, { source: u, slot });
+    if (a.frees) freeMovement(ctx, u);
     ctx.events.push({ t: "melt", unit: u.id, x: u.x, z: u.z, duration: a.duration, abilityId: a.id });
   },
 

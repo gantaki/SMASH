@@ -12,16 +12,16 @@ const CREASE = "#c9655a";
  * pair of gates the Crane opens (one under it, one where she stood): two-way, for everyone and everything on the
  * ground and for every shot. Her dart comes out behind the enemy, the wall they were thrown at is suddenly close, and
  * she is beside the Crane in one Slip. Weak to whoever kills the Crane (30 health), walks through her gates before
- * she does, or stands on her at arm's length: she has 175 health, one shove and no blast around her.
+ * she does, or stands on her at arm's length: she has 185 health, one shove and no blast around her.
  * A first draft: no playtest and no bot batch yet.
  */
 export const fold: Champion = {
   id: "fold",
   name: "Fold",
   role: "Origami sorceress · control of space",
-  blurb: "Folds the arena: her Crane opens a pair of gates that shots, bodies and she herself pass through. Thin as paper: 175 health.",
+  blurb: "Folds the arena: her Crane opens a pair of gates that shots, bodies and she herself pass through. Thin as paper: 185 health.",
   playable: true,
-  stats: { hp: 175, radius: 0.7 },
+  stats: { hp: 185, radius: 0.7 },
   color: PAPER,
   particles: [SHEET, CREASE],
   companion: crane,
@@ -83,14 +83,14 @@ export const fold: Champion = {
         kind: "gravityWell",
         id: "fold.pleat",
         name: "Pleat",
-        description: "A fold in the air {close} in front of her for {2 s}: enemy shots that fly into it are swallowed. It stops no melee blow, but she has a [shield] of {20}.",
+        description: "A fold in the air {close} in front of her for {2 s}: enemy shots that fly into it are swallowed. It stops no melee blow, but she has a [shield] of {30}.",
         icon: "pleat",
         cooldown: 9.5,
         distance: 2,
         radius: 2,
         duration: 2,
         // A fold stops no blade: what she has against a diver is a shield as long as the fold (December 2026).
-        self: [{ id: "shield", duration: 2, amount: 20 }],
+        self: [{ id: "shield", duration: 2, amount: 30 }],
         color: PAPER,
         sfx: { fire: "counter_stance" },
       },

@@ -2216,8 +2216,11 @@ export class GameView {
         case "melt": {
           const u = unit(e.unit);
           if (!u || this.unseen(state, u)) break;
-          p.emit(e.x, 0.9, e.z, { n: 24, spd: 1.5, vy: -2, col: WAX[0], col2: WAX[1], life: 0.4, size: 0.4, jit: 0.5 });
-          fx.wave(e.x, e.z, 1.1, 0xf3e3b3, 0.3);
+          // Into wax (Melt) or into smoke (Smoke, a melt she runs in): the smoke goes up instead of down.
+          const smoke = e.abilityId === SMOKE_ID;
+          const [c1, c2] = smoke ? SMOKE : WAX;
+          p.emit(e.x, 0.9, e.z, { n: 24, spd: 1.5, vy: smoke ? 2 : -2, col: c1, col2: c2, life: smoke ? 0.7 : 0.4, size: 0.4, jit: 0.5 });
+          fx.wave(e.x, e.z, 1.1, smoke ? 0xcfc6b4 : 0xf3e3b3, 0.3);
           break;
         }
         case "rise": {
@@ -2376,6 +2379,9 @@ export class GameView {
 
 /** Wick's placeholder particles: wax, its flame, and the green of a jinx. */
 const WAX: [RGB, RGB] = [rgb("#f3e3b3"), rgb("#8a6f4a")];
+/** Wick's Smoke: a melt drawn as smoke, not wax (its colour is the ability's). */
+const SMOKE_ID = "wick.smoke";
+const SMOKE: [RGB, RGB] = [rgb("#cfc6b4"), rgb("#5d5850")];
 const FLAME: [RGB, RGB] = [rgb("#ffd27a"), rgb("#b3421a")];
 const HEX_GREEN: [RGB, RGB] = [rgb("#d8ff7a"), rgb("#3a6b00")];
 

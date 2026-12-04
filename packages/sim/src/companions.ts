@@ -90,8 +90,6 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
     }
     // A mine is thrown over whatever stands in the way, and comes down beside what it cannot lie inside (a fork too).
     if (cmd.kind === "chase" || cmd.kind === "fork") t = resolveSolid(state, t.x, t.z, c.radius);
-    // So is a post that is thrown (an anchor): it lies beside what stands there, itself aside.
-    if (cmd.kind === "post" && cmd.thrown) t = resolveSolid(state, t.x, t.z, c.radius, { skipUnitId: c.id });
     // A flying one can hold a point over anything, but from inside a wall or a pillar it would see nothing: it
     // takes the nearest spot beside it.
     if (def.flying) {
@@ -524,9 +522,9 @@ function kicked(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]):
 }
 
 /** How a companion rolls, when it does: on its own roll command, or sent off from its post (CompanionCommand `launch`). */
-function rollSpec(def: CompanionDef): { onHit: OnHit; bounces: number; bounceExtra: number; coverTime: number; speed: number; cratePush: number } | null {
+function rollSpec(def: CompanionDef): { onHit: OnHit; bounces: number; bounceExtra: number; coverTime: number; speed: number; cratePush: number; stopsOnHit?: boolean } | null {
   const cmd = def.command;
-  if (cmd.kind === "roll") return { onHit: cmd.onHit, bounces: cmd.bounces, bounceExtra: cmd.bounceExtra, coverTime: cmd.coverTime, speed: def.commandSpeed, cratePush: cmd.cratePush ?? 0 };
+  if (cmd.kind === "roll") return { onHit: cmd.onHit, bounces: cmd.bounces, bounceExtra: cmd.bounceExtra, coverTime: cmd.coverTime, speed: def.commandSpeed, cratePush: cmd.cratePush ?? 0, stopsOnHit: cmd.stopsOnHit };
   if (cmd.kind === "post" && cmd.launch) return { onHit: cmd.launch.onHit, bounces: 0, bounceExtra: 0, coverTime: cmd.coverTime, speed: cmd.launch.speed, cratePush: cmd.launch.cratePush ?? 0 };
   return null;
 }
@@ -633,6 +631,11 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
       // Thrown the way the boulder rolls.
       applyOnHit(ctx, e, cmd.onHit, c, e.x - c.rollX, e.z - c.rollZ);
       ctx.events.push({ t: "companionAttack", unit: c.id, target: e.id, heavy: true, x: e.x, z: e.z });
+      // A thrown anchor ends in whoever it hits first, and lies there.
+      if (cmd.stopsOnHit) {
+        c.travel = 0;
+        break;
+      }
     }
     // What it throws, it throws the orb and the crates too (the shove rule): the orb once a roll, sent the way it rolls.
     const orb = ctx.state.orb;
@@ -768,8 +771,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
   let gz = c.z;
   let speed = def.moveSpeed;
   let target: Unit | undefined;
-  // A mine on its way to the point was thrown: it passes over what a walker goes round. So was a fork. So does a thrown post.
-  const aloft = def.flying || ((def.command.kind === "chase" || def.command.kind === "fork" || (def.command.kind === "post" && !!def.command.thrown)) && c.mode === "go");
+  // A mine on its way to the point was thrown: it passes over what a walker goes round. So was a fork.
+  const aloft = def.flying || ((def.command.kind === "chase" || def.command.kind === "fork") && c.mode === "go");
 
   switch (c.mode) {
     case "go": {
