@@ -220,6 +220,17 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       },
     },
   },
+  haul: {
+    swingAxis: "x",
+    anim: {
+      // Legless (haul_rig.py): the leg chains are his side flippers and the rear flippers ride the hips; the harpoon
+      // rides his right fist. Clips keyed as functions of time (haul_clips.py): idle, a waddle, a galumphing bound and
+      // a flinch; the gaits are the planted flippers' speed the script prints. No ability clips yet.
+      weapon: "RightHand",
+      gait: { walk: 1.63, run: 6.49 },
+      abilities: {},
+    },
+  },
   // Grakk's companion (tools/blender/hound_rig.py: its own four-legged skeleton and clips idle, walk, run, bite,
   // pounce, hit). Drawn unscaled, so its gait is as built: the planted paws' speed the script prints.
   hound: {

@@ -29,6 +29,7 @@ from mathutils.geometry import intersect_point_line
 
 HEIGHT = 2.1  # meters to the top of the hat, before the view's ×1.22 (the placeholder's hat stood at 2.12)
 TEXTURE = 1024
+TRIANGLES = 18000  # collapsed to about this after weighting (Tripo gives ~37 k; docs/PERFORMANCE.md §4)
 HAT_TOP = 0.945  # in the input's units
 
 # Joints in the input's space: (x, y, z), x his left, -y ahead.
@@ -363,6 +364,18 @@ rig.scale = (UNIT, UNIT, UNIT)
 body.parent = rig
 body.matrix_parent_inverse = Matrix()
 bpy.context.view_layer.update()
+
+# ---------- triangles ----------
+# Collapsed after weighting: the collapse carries the UVs and the vertex groups, and the shells and the tusks' cut have
+# done their work by now.
+tris = sum(len(f.vertices) - 2 for f in me.polygons)
+if tris > TRIANGLES:
+    dec = body.modifiers.new("Decimate", "DECIMATE")
+    dec.ratio = TRIANGLES / tris
+    body.modifiers.move(len(body.modifiers) - 1, 0)
+    select_only(body)
+    bpy.ops.object.modifier_apply(modifier=dec.name)
+    print(f"[haul] triangles {tris} -> {sum(len(f.vertices) - 2 for f in body.data.polygons)}")
 
 # ---------- material ----------
 bsdf = next(n for n in mat.node_tree.nodes if n.type == "BSDF_PRINCIPLED")

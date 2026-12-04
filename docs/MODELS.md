@@ -22,8 +22,11 @@ script's header says its arguments, inputs and steps; each has a per-champion co
 **A body without legs** (Haul, a walrus sitting up on his blubber) is not rigged in Tripo: its Mixamo preset puts
 leg bones into the body. `tools/blender/haul_rig.py` rigs his unrigged Tripo export (its colour map painted first,
 §3) on the same 24 bones by name, the leg chains laid in his side flippers, with weights set from his shells, his
-colour map and capsules round the limbs instead of an auto-rig; its header says how. Every clip of such a body is
-keyed (no humanoid locomotion carries over).
+colour map and capsules round the limbs instead of an auto-rig, then collapsed to about 18 k triangles; its header
+says how. Every clip of such a body is keyed (no humanoid locomotion carries over): `tools/blender/haul_clips.py` keys
+his idle, walk (a waddle on one side flipper at a time), run (a galumphing bound on both) and hit as functions of time,
+as the Hound's are, locks a planted flipper's nail to the floor and prints both gaits measured on it.
+`clip_review.py` judges them as any build's.
 
 Use the Tripo way for a new body. Library clips are generic humanoid moves: a throw takes three seconds and nothing is
 aimed at the game's camera, and Tripo's AI animations were no better. A clip keyed from four or five poses is fitted
