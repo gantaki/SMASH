@@ -107,6 +107,8 @@ export const haul: Champion = {
       // The regen: a fat man lives off his fat (Battlerite's Rook eats to heal; December 2026).
       status: [{ id: "guard", duration: 2, amount: 0.5 }, { id: "regen", duration: 3, amount: 6 }],
       color: TUSK,
+      // He shakes the sea off himself; drips run off him while the guard holds (vfx/haul/Blubber.ts).
+      vfx: { code: "haul_blubber" },
       sfx: { fire: "counter_stance" },
     },
     e: {

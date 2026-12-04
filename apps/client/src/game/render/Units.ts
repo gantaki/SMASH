@@ -1260,9 +1260,12 @@ export class ChampionView {
 
   /** Its kit draws its own shield in code (vfx/FlameShield.ts). */
   private readonly shieldDrawn: boolean;
+  /** A guard its own code effect draws (Blubber's water) gets no bubble either. */
+  private readonly guardDrawn: boolean;
 
   constructor(u: ChampionUnit, ally: boolean, private readonly particles: Particles) {
     this.shieldDrawn = Object.values(getChampion(u.champion).abilities).some((a) => codeOn(a.vfx?.code, "shield"));
+    this.guardDrawn = Object.values(getChampion(u.champion).abilities).some((a) => codeOn(a.vfx?.code, "guard"));
     this.champion = getChampion(u.champion);
     this.pcol = [rgb(this.champion.particles[0]), rgb(this.champion.particles[1])];
     const team = ally ? ALLY : FOE;
@@ -1727,7 +1730,7 @@ export class ChampionView {
     const shielded = statusStrength(u, "shield") > 0 && !this.shieldDrawn;
     // A bubble closed on it (status `bubble`) is drawn as one, in that status's colour.
     const bubbled = hasStatus(u, "bubble");
-    const guarded = (shielded || statusStrength(u, "guard") > 0 || countering || invulnerable || bubbled) && !u.dead;
+    const guarded = (shielded || (statusStrength(u, "guard") > 0 && !this.guardDrawn) || countering || invulnerable || bubbled) && !u.dead;
     this.bubble.visible = guarded;
     if (guarded) {
       this.bubble.material.color.set(bubbled ? STATUSES.bubble.color : this.champion.color);
@@ -1823,7 +1826,7 @@ export class ChampionView {
       // Dust from under the ball.
       particles.emit(pose.x, 0.2, pose.z, { spd: 1.6, vy: 0.8, col: DUST_A, col2: DUST_B, life: 0.4, size: 0.4, jit: 0.5 });
     }
-    // A slide on the body leaves its own streak and dust (Haul's module, vfx/haul/BellySlide.ts).
+    // A slide on the body leaves its own wet streak and spray (Haul's module, vfx/haul/BellySlide.ts).
     if (u.scurry && !this.slidingScurry(u) && Math.random() < dt * 50) {
       particles.emit(pose.x, 0.35, pose.z, { spd: 1.4, vy: 0.9, col: this.pcol[0], col2: this.pcol[1], life: 0.35, size: 0.34, jit: 0.4 });
     }

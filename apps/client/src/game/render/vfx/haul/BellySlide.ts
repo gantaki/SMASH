@@ -1,70 +1,77 @@
-// Belly Slide: what a walrus sliding on his belly leaves on the floor. A streak of wet floor under where his belly has
-// been, very soft and faint (Ram's scrape shader, earth.ts, in a dark damp tone and a lower opacity), drying away over
-// a few seconds; a puff of dust round him where he flops down, and soft dust thrown off his sides and left behind as he
-// goes. Normal blend throughout: nothing glows (docs/GAME_DESIGN.md §6).
+// Belly Slide: a wet walrus sliding on his belly over the floor. Under where his belly has been, a streak of wet floor,
+// soft and faint, with a pale sheen along its edge (water.ts); it dries from its edges inward over a few seconds,
+// breaking into puddles. A splash where he flops down, and a bow spray of drops thrown off both sides of his chest as
+// he goes, each splashing where it lands. Normal blend throughout: nothing glows (docs/GAME_DESIGN.md §6).
 
-import * as THREE from "three";
-import { rand, type RGB } from "../../gfx.ts";
+import { rand } from "../../gfx.ts";
 import type { Kit } from "../kit.ts";
-import { dust, dustRing, earthPalette, mats, trackMesh, type FloorMesh } from "../earth.ts";
+import { wetPatch, wetStreak, type Spray, type WetMesh } from "./water.ts";
 
 /** Longest slide drawn (m): longer than any Belly Slide; the streak is revealed along it as he goes. */
 const PATH = 8;
 /** The streak's half width (m): his belly, a little narrower than his body. */
 const HALF = 0.5;
-/** How strong the streak is (Ram's scrape is 1): faint, a damp darkening of the floor and no more. */
-const WET = 0.55;
-/** Seconds the streak takes to dry away after the slide. */
-const DRY = 3.2;
-/** The streak's tone: damp sandstone. earthPalette darkens the deep colour for it. */
-const DAMP: [RGB, RGB] = [
-  [0.72, 0.66, 0.58],
-  [0.42, 0.36, 0.3],
-];
-/** Where his belly is drawn about the unit (m back along the slide): the streak and the wake start there. */
+/** How strong the streak is: a faint darkening of the floor and its sheen, no more. */
+const WET = 0.85;
+/** Seconds the streak takes to dry away after the slide, and the share of it that it holds before drying. */
+const DRY = 3.4;
+const HOLD = 0.2;
+/** Where his belly is drawn about the unit (m back along the slide): the streak starts there. */
 const BELLY_BACK = 0.4;
+/** Where his chest meets the floor (m ahead of the unit) and how far out to the sides the bow spray leaves it. */
+const CHEST = { ahead: 0.6, side: 0.55 };
+/** Drops of the bow spray a second, off each side. */
+const BOW_RATE = 16;
 
 interface Slide {
   x0: number;
   z0: number;
   dx: number;
   dz: number;
-  track: FloorMesh;
+  track: WetMesh;
 }
 
 export class BellySlide {
   private readonly slides = new Map<number, Slide>();
-  private readonly pal = earthPalette(DAMP, "#6b5a44");
 
-  constructor(private readonly kit: Kit) {}
+  constructor(
+    private readonly kit: Kit,
+    private readonly spray: Spray,
+  ) {}
 
   /** Unit `id` is sliding, drawn at (x, z), heading (dx, dz) (unit). Call every frame of the slide. */
   hold(id: number, x: number, z: number, dx: number, dz: number, dt: number): void {
-    const kit = this.kit;
+    const { kit, spray } = this;
     let s = this.slides.get(id);
     if (!s) {
-      const track = trackMesh(this.pal, PATH, HALF);
+      const track = wetStreak(PATH, HALF);
       const x0 = x - dx * BELLY_BACK;
       const z0 = z - dz * BELLY_BACK;
       track.position.set(x0, 0.03, z0);
       track.rotation.y = Math.atan2(dx, dz);
       track.material.uniforms.uA!.value = WET;
+      track.material.uniforms.uK!.value = 0;
       kit.group.add(track);
       s = { x0, z0, dx, dz, track };
       this.slides.set(id, s);
-      // Flopped down: a ring of dust pushed out from under him.
-      dustRing(kit, x, z, 0.6, 9, { speed: 2.6, life: 0.7, size: [0.6, 1.5], opacity: 0.3 });
+      // Flopped down: water thrown out from under him all round, and a wet patch where he landed.
+      spray.burst(x, z, 0.55, 0.15, 0.4, 16, [2, 4], [1.5, 3.2], [0.06, 0.1]);
+      wetPatch(kit, x, z, 1.0, DRY, HOLD);
     }
     const run = Math.hypot(x - s.dx * BELLY_BACK - s.x0, z - s.dz * BELLY_BACK - s.z0);
     s.track.material.uniforms.uK!.value = Math.min(1, run / PATH);
     if (dt <= 0) return;
-    // Soft dust off both sides of his chest, and a little left in the wake.
+    // The bow spray: drops thrown up and out off both sides of his chest, a little back along his run.
     for (const side of [-1, 1]) {
       const sx = s.dz * side;
       const sz = -s.dx * side;
-      dust(kit, x + s.dx * 0.6 + sx * 0.7, 0.25, z + s.dz * 0.6 + sz * 0.7, new THREE.Vector3(sx * rand(1.5, 2.6) - s.dx, rand(0.4, 0.9), sz * rand(1.5, 2.6) - s.dz), 0.6, 0.45, 1.2, 0.26);
+      const bx = x + s.dx * CHEST.ahead + sx * CHEST.side;
+      const bz = z + s.dz * CHEST.ahead + sz * CHEST.side;
+      for (let n = Math.floor(BOW_RATE * dt + Math.random()); n-- > 0; ) {
+        const out = rand(1.6, 3.2);
+        spray.drop(bx, rand(0.12, 0.3), bz, sx * out - s.dx * rand(0, 1.2), rand(1.6, 3.4), sz * out - s.dz * rand(0, 1.2), rand(0.045, 0.085));
+      }
     }
-    dust(kit, x - s.dx * 1.1 + rand(-0.3, 0.3), 0.2, z - s.dz * 1.1 + rand(-0.3, 0.3), new THREE.Vector3(rand(-0.4, 0.4), rand(0.2, 0.5), rand(-0.4, 0.4)), 0.8, 0.5, 1.3, 0.2);
   }
 
   /** The slides still going (by unit id); the others end: their streaks dry away. */
@@ -74,8 +81,13 @@ export class BellySlide {
       this.slides.delete(id);
       const { track } = s;
       track.removeFromParent();
-      // Holds a moment, then dries from its full faintness to nothing.
-      this.kit.fade(track, mats(track), DRY, (k) => (track.material.uniforms.uA!.value = WET * (1 - Math.max(0, (k - 0.25) / 0.75)) ** 1.5));
+      const u = track.material.uniforms;
+      // Holds a moment, then dries from its edges inward, its last puddles fading as they go.
+      this.kit.fade(track, [track.material], DRY, (k) => {
+        const d = Math.max(0, (k - HOLD) / (1 - HOLD));
+        u.uDry!.value = d;
+        u.uA!.value = WET * (1 - d ** 3);
+      });
     }
   }
 
@@ -88,7 +100,7 @@ export class BellySlide {
   clear(): void {
     for (const s of this.slides.values()) {
       s.track.removeFromParent();
-      for (const m of mats(s.track)) m.dispose();
+      s.track.material.dispose();
     }
     this.slides.clear();
   }
