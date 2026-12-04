@@ -286,7 +286,7 @@ export class GameView {
     };
     this.hazards = new Hazards(this.particles);
     this.objectives = new ObjectivesView(viewerTeam);
-    this.spawnZone = new SpawnZoneView(viewerTeam);
+    this.spawnZone = new SpawnZoneView(viewerTeam, this.particles);
     scene.add(this.world.group, this.fog.group, this.hazards.group, this.objectives.group, this.spawnZone.group, this.fx.group, this.particles.points);
     // Every code effect's shaders compiled in the background now, and kept for the match: a cast must not compile
     // (or recompile) a shader mid-frame (vfx/warm.ts).
@@ -750,7 +750,7 @@ export class GameView {
     this.hazards.update(state, time, dt);
     this.world.setVoid(this.hazards.voidDrawn);
     this.objectives.update(state, time, dt);
-    this.spawnZone.update(state, dt);
+    this.spawnZone.update(state, dt, !this.orbit);
     this.fx.sync(state, time, dt, this.pose);
     this.particles.update(dt);
 
