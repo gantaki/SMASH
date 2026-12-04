@@ -1,7 +1,7 @@
 # Moves every clip of a built game model onto another rig with the same bone names (a champion's model remade, e.g.
 # Quill's Tripo body rigged by tripo_rig.py, keeping the clips the old build had).
 #
-#   blender -b --factory-startup --python tools/blender/retarget_clips.py -- <old build.glb> <new rig.glb> <out.glb>
+#   blender -b --factory-startup --python tools/blender/retarget_clips.py -- <old build.glb> <new rig.glb> <out.glb> [--plant]
 #
 # The old build must be unpacked (Blender's importer reads no meshopt, ADR 0039): take assets/characters/<id>.glb from a
 # revision before it was packed. Pack the result with `pnpm models:pack`.
@@ -10,12 +10,21 @@
 # angle, the forearms by 25 degrees), so each new bone's rest is first turned the least way that points it where the
 # old one points: a pose then gives the same directions, not the same turns from rest. Bones only the new rig has
 # (fingers, headfront) follow their parent. The hips' travel is scaled by the ratio of the hips' heights.
+#
+# --plant: the legs by the ankles instead. Turned by direction alone, legs of other proportions than the old rig's
+# put the feet elsewhere: a planted foot sinks into the floor or floats (Feint's on Lune's idle: 9 cm under it). With
+# it each foot turns from its own rest as the old one from its, its ankle goes across as the old one's (the travel
+# from rest scaled as the hips') and up as far as puts its lowest point at the old sole's height (an ankle's height
+# over the sole differs between bodies), the knee is solved by a two-bone IK in the plane the turned leg bends in,
+# and the hips come down where a leg would not reach.
 import sys
 
 import bpy
 from mathutils import Matrix, Vector
 
-src_path, dst_path, out = sys.argv[sys.argv.index("--") + 1 :][:3]
+args = sys.argv[sys.argv.index("--") + 1 :]
+PLANT = "--plant" in args
+src_path, dst_path, out = [a for a in args if not a.startswith("--")][:3]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
@@ -67,11 +76,127 @@ dst.animation_data_create()
 Tinv = dst.matrix_world.inverted()
 scene = bpy.context.scene
 scene.render.fps = 24
+clip_names = {}
+
+# --plant: each ankle is put where its sole meets the old one's height, the legs reach it by a two-bone IK, and the
+# hips come down where a leg cannot reach.
+SIDES = ("Left", "Right")
+LEG_IK = {}
+FLAT = {side + b for side in SIDES for b in ("Foot", "ToeBase")}
+for side in SIDES:
+    LEG_IK[side + "UpLeg"] = (side, "thigh")
+    LEG_IK[side + "Leg"] = (side, "shin")
+LEN = {}
+for side in SIDES:
+    LEN[side] = (
+        (T_rest[side + "Leg"].translation - T_rest[side + "UpLeg"].translation).length,
+        (T_rest[side + "Foot"].translation - T_rest[side + "Leg"].translation).length,
+    )
+
+
+def soles(objs):
+    """Per side, points (world, at rest) of the mesh that rides the foot or the toes, with the one they ride: where a
+    sole can touch."""
+    mesh = max((o for o in objs if o.type == "MESH"), key=lambda o: len(o.data.vertices))
+    names = {g.index: g.name for g in mesh.vertex_groups}
+    out = {}
+    for side in SIDES:
+        pts = []
+        for v in mesh.data.vertices:
+            w = {names[g.group]: g.weight for g in v.groups}
+            foot, toe = w.get(side + "Foot", 0), w.get(side + "ToeBase", 0)
+            if max(foot, toe) > 0.5:
+                pts.append((mesh.matrix_world @ v.co, side + ("ToeBase" if toe > foot else "Foot")))
+        out[side] = pts[:: max(1, len(pts) // 400)]
+    return out
+
+
+if PLANT:
+    SOLE_S, SOLE_T = soles(src_objs), soles(dst_objs)
+
+
+def turn_of(S_pose, n):
+    return S_pose[n].to_quaternion() @ S_rest[n].to_quaternion().inverted()
+
+
+def ankle_target(side, S_pose):
+    """Where the new ankle goes (world): the old ankle's travel from rest, scaled as the hips', across; and up, as
+    high as puts the new foot's lowest point, foot and toes turned as the old ones are, at the old sole's height."""
+    foot, toe = side + "Foot", side + "ToeBase"
+    moved = {n: S_pose[n] @ S_rest[n].inverted() for n in (foot, toe)}
+    low_old = min((moved[n] @ p).z for p, n in SOLE_S[side])
+    ankle, toe_rest = T_rest[foot].translation, T_rest[toe].translation
+    turn_foot, turn_toe = turn_of(S_pose, foot), turn_of(S_pose, toe)
+    toe_at = turn_foot @ (toe_rest - ankle)
+    low_new = min((turn_foot @ (p - ankle) if n == foot else toe_at + turn_toe @ (p - toe_rest)).z for p, n in SOLE_T[side])
+    t = ankle + (S_pose[foot].translation - S_rest[foot].translation) * hips_ratio
+    t.z = low_old * hips_ratio - low_new
+    return t
+
+
+def hips_drop(S_pose, targets):
+    """How far the root must come down for both legs to reach their ankles (0 if they do)."""
+    root = T_rest["Hips"].translation + (S_pose["Hips"].translation - S_rest["Hips"].translation) * hips_ratio
+    R = (S_pose["Hips"].to_quaternion() @ S_rest["Hips"].to_quaternion().inverted()) @ T_aligned["Hips"]
+    drop = 0.0
+    for side in SIDES:
+        hip = root + (R @ (T_rest["Hips"].inverted() @ T_rest[side + "UpLeg"]).translation) / K
+        v = hip - targets[side]
+        L = sum(LEN[side]) * 0.995
+        across = v.x * v.x + v.y * v.y
+        if v.length > L and L * L > across:
+            drop = max(drop, v.z - (L * L - across) ** 0.5)
+    return drop
+
+
+# A thigh's or a shin's line, in its own frame: the way to the next joint's head (not always its y axis).
+LINE = {}
+for side in SIDES:
+    for bone, child in (("UpLeg", "Leg"), ("Leg", "Foot")):
+        LINE[side + bone] = (T_rest[side + bone].inverted() @ T_rest[side + child]).translation.normalized()
+
+
+def aim(n, rot, direction):
+    """rot turned the least way that points bone n's line to its next joint along direction."""
+    line = rot @ LINE[n]
+    return line.rotation_difference(direction.normalized()) @ rot
+
+
+# The chain below the root is built in the armature's units (a child's head is its parent's pose times the rest offset
+# between them, the armature's 0.01 scale cancelled): there, every place is the root's head plus K times its offset
+# in metres. Only the turns are kept, so that is harmless, but the IK has to work in the same space.
+K = (T_rest["LeftUpLeg"].inverted() @ T_rest["LeftLeg"]).translation.length / LEN["Left"][0]
+
+
+def leg_ik(n, head, rot, ik, world):
+    side, part = LEG_IK[n]
+    if part == "shin":
+        return aim(n, rot, ik[side] - head)
+    a, b = (K * x for x in LEN[side])
+    root = world["Hips"].translation
+    target = root + (ik["target" + side] - root) * K
+    reach = target - head
+    d = min(max(reach.length, 1e-4), (a + b) * 0.9999)
+    axis = reach.normalized()
+    # The knee's side: where the direction-turned thigh puts it, off the hip-ankle line.
+    knee0 = head + (rot @ LINE[n]) * a
+    pole = (knee0 - head) - axis * (knee0 - head).dot(axis)
+    if pole.length < 1e-6:
+        pole = T_rest[side + "Leg"].to_quaternion() @ Vector((0, 0, 1))
+        pole = pole - axis * pole.dot(axis)
+    pole.normalize()
+    x = (a * a - b * b + d * d) / (2 * d)
+    h = max(a * a - x * x, 0) ** 0.5
+    knee = head + axis * x + pole * h
+    ik[side] = head + axis * d
+    return aim(n, rot, knee - head)
 for act in actions:
     src.animation_data.action = act
     f0, f1 = (int(round(x)) for x in act.frame_range)
-    # One target action of the same name.
-    tact = bpy.data.actions.new(act.name.removesuffix("_Armature"))
+    # One target action of the same name (given once the source's are gone: Blender 5's importer names a clip
+    # without the "_Armature" suffix, so the name is taken until then).
+    tact = bpy.data.actions.new(act.name.removesuffix("_Armature") + "_new")
+    clip_names[tact] = act.name.removesuffix("_Armature")
     dst.animation_data.action = tact
     frames = []
     for f in range(f0, f1 + 1):
@@ -79,6 +204,12 @@ for act in actions:
         S_pose = {pb.name: src.matrix_world @ pb.matrix for pb in src.pose.bones}
         world = {}
         basis = {}
+        ik = {}
+        drop = 0.0
+        if PLANT:
+            for side in SIDES:
+                ik["target" + side] = ankle_target(side, S_pose)
+            drop = hips_drop(S_pose, {side: ik["target" + side] for side in SIDES})
         for b in order:
             n = b.name
             p = b.parent
@@ -86,6 +217,7 @@ for act in actions:
             if p is None:
                 if n in S_pose:
                     head = T_rest[n].translation + (S_pose[n].translation - S_rest[n].translation) * hips_ratio
+                    head.z -= drop
                 else:
                     head = T_rest[n].translation
             else:
@@ -93,6 +225,12 @@ for act in actions:
             if n in S_pose:
                 d = S_pose[n].to_quaternion() @ S_rest[n].to_quaternion().inverted()
                 rot = d @ T_aligned[n]
+                if PLANT and n in FLAT:
+                    # A foot stands flat at rest in both rigs, whichever way their foot bones point: it turns from
+                    # its own rest as the old one turns from its, unaligned, or it would dig in a toe.
+                    rot = d @ T_rest[n].to_quaternion()
+                if PLANT and n in LEG_IK:
+                    rot = leg_ik(n, head, rot, ik, world)
             else:
                 rot = (world[p.name] @ (T_rest[p.name].inverted() @ T_rest[n])).to_quaternion() if p else T_rest[n].to_quaternion()
             world[n] = Matrix.Translation(head) @ rot.to_matrix().to_4x4()
@@ -125,6 +263,8 @@ for o in src_objs:
     bpy.data.objects.remove(o, do_unlink=True)
 for a in actions:
     bpy.data.actions.remove(a)
+for a, name in clip_names.items():
+    a.name = name
 # Imported second, the target came in as "Armature.001": the built model names its armature as the others do.
 dst.name = "Armature"
 dst.data.name = "Armature"

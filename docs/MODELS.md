@@ -14,10 +14,10 @@ script's header says its arguments, inputs and steps; each has a per-champion co
 
 | | Meshy (ADR 0008) | Tripo + hand-keyed clips (ADR 0040) |
 |---|---|---|
-| Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Quill: 23 k) |
+| Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Quill: 23 k; Feint: 32 k, decimated to 12 k by `tris`) |
 | Rig | Meshy's auto-rig, 24 bones, no fingers | Tripo's rig with the **Mixamo** preset, cleaned by `tripo_rig.py`: Meshy's bone names plus the fingers |
 | Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`); every ability's clip keyed by hand (`key_clips.py`) |
-| Champions | all but Quill | Quill |
+| Champions | all but Quill and Feint | Quill, Feint |
 
 Use the Tripo way for a new body. Library clips are generic humanoid moves: a throw takes three seconds and nothing is
 aimed at the game's camera, and Tripo's AI animations were no better. A clip keyed from four or five poses is fitted
@@ -100,7 +100,7 @@ by hand in a scratch script shows a problem before any clip exists.
 ### 5.1 Locomotion and the flinch: `tools/blender/retarget_clips.py`
 
 ```bash
-blender -b --factory-startup --python tools/blender/retarget_clips.py -- <old build.glb> art-source/characters/<id>/tripo/rig.glb <out.glb>
+blender -b --factory-startup --python tools/blender/retarget_clips.py -- <old build.glb> art-source/characters/<id>/tripo/rig.glb <out.glb> [--plant]
 ```
 
 It moves every clip of a built model onto the new rig: each bone turns in world space as the old one turns from its
@@ -112,6 +112,12 @@ scaled by the ratio of the hips' heights. Bones only the new rig has (fingers, `
 - A remade champion takes its own old clips. A new champion takes idle, walk, run and hit from a roster champion
   with a similar build and gait, then gets its own `gait` (§7).
 - Keep only what the game plays: what the old build had for abilities is dropped in the next step (`drop`).
+- **`--plant`, for a donor of another build.** Turned bone for bone, a leg of other proportions does not put its
+  foot where the donor's was: Feint on Lune's walk sank 8.6 cm into the floor. With `--plant` the hips' height is
+  scaled as before, then each foot is laid on the donor's sole height (the sole's lowest point, the toe's bend
+  included) by a two-bone leg IK, its travel scaled like the hips', and the hips are lowered where a leg cannot reach.
+  Use it whenever the soles of a clip from another champion read off the floor in `clip_review.py`; a remade champion
+  taking its own clips does not need it.
 
 ### 5.2 Abilities: `tools/blender/key_clips.py`
 
@@ -192,8 +198,10 @@ blender -b --factory-startup --python tools/blender/tripo_rig.py -- <id> art-sou
 ```
 
 ```bash
-blender -b --factory-startup --python tools/blender/retarget_clips.py -- $S/<id>_old.glb art-source/characters/<id>/tripo/rig.glb $S/<id>_rt.glb
+blender -b --factory-startup --python tools/blender/retarget_clips.py -- $S/<id>_old.glb art-source/characters/<id>/tripo/rig.glb $S/<id>_rt.glb [--plant]
 ```
+
+(Feint: `$S/lune_old.glb`, Lune's unpacked build, with `--plant`.)
 
 ```bash
 blender -b --factory-startup --python tools/blender/key_clips.py -- <id> $S/<id>_rt.glb $S/<id>_keyed.glb

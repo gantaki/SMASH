@@ -196,6 +196,28 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       },
     },
   },
+  feint: {
+    swingAxis: "x",
+    anim: {
+      // Made in Tripo (tripo_rig.py); idle, walk, run and hit retargeted from Lune's build with the feet planted
+      // (retarget_clips.py --plant), the rest keyed by hand (key_clips.py). The hand mirror rides her left hand in
+      // every clip; the right hand throws.
+      weapon: "RightHand",
+      gait: { walk: 2.0, run: 6.7 },
+      abilities: {
+        // The strike is where the throwing hand arrives: the backhand flick of the Quick Feather (frame 8 of 18), the
+        // overhand dart of the Pincer (15 of 28), the underhand toss of the Lure with the mirror flashed (9 of 22),
+        // the cape wrapped round her in the Switch (3 of 14; her doubles wrap with her, so it gives none of them
+        // away), both arms flung up for the Hall of Mirrors (12 of 26). The Fake Out and the Double's command play
+        // nothing: the other team must not see them.
+        "feint.quickFeather": { clip: "flick", strike: 0.44 },
+        "feint.pincer": { clip: "dart", strike: 0.54 },
+        "feint.lure": { clip: "lure", strike: 0.41 },
+        "feint.switch": { clip: "switch", strike: 0.21 },
+        "feint.hallOfMirrors": { clip: "mirrors", strike: 0.46 },
+      },
+    },
+  },
   hush: {
     swingAxis: "x",
     anim: {
