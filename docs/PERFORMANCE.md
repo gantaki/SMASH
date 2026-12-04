@@ -76,13 +76,16 @@ running) casts every button twice and reports what compiled or was dropped; it m
 ## 4. Models
 
 - **Triangle budget at the game camera:** a champion about 10–15 k triangles, a companion 3–6 k, a prop or a thrown
-  weapon under 2 k, an arena piece under 1 k a metre of wall. Meshy's raw meshes are decimated in Blender before
-  `anim_import.py` builds the `.glb` (ADR 0007, ADR 0008).
+  weapon under 2 k, an arena piece under 1 k a metre of wall. Not met yet: `anim_import.py` keeps the body as Meshy's
+  smart topology gives it (18–24 k a champion; Quill, remade in Tripo, 23 k) and the companion rigs keep theirs (12.5–18 k); only carried
+  props are decimated (`tris`). `rig_import.py` and `prop_import.py` decimate to a face count.
 - **One material per model where possible** (one texture atlas); every extra material is an extra draw and a possible
   extra program.
-- **Bones:** the humanoid skeleton as Meshy gives it; no extra bones for cloth or hair.
+- **Bones:** the humanoid skeleton as Meshy gives it; no extra bones for cloth or hair. A body rigged in Tripo keeps
+  the fingers too, for hand-keyed poses ([ADR 0040](adr/0040-tripo-bodies-hand-keyed-clips.md): Quill, 64 joints).
 - **Clips:** only the ones the game plays (`characters.ts`); no unused clips in the file.
-- **glTF**: `.glb` with textures inside, compressed geometry where the loader supports it; the match preloads its champions, companions and weapon props
+- **glTF**: `.glb` with textures inside, geometry and clips packed with meshopt by `pnpm models:pack` (ADR 0039; decoded by
+  `render/gltf.ts`, held by `tests/assets.test.ts`); the match preloads its champions, companions and weapon props
   (`preloadMatchCharacters`) before the fight. The rest of the catalog downloads separately.
 - Shadows: models cast shadows; effects never do (`castShadow` stays off on effect meshes).
 

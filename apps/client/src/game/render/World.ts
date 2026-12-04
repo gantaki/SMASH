@@ -2,7 +2,7 @@
 // pillars with braziers, plus the obstacles and the orb that the sim moves.
 
 import * as THREE from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { gltfLoader } from "./gltf.ts";
 import { abilityById, arena, rules, type ArenaShape } from "@smash/content";
 import { arenaShape, surfaceAt, wallReach, type MatchState, type Obstacle } from "@smash/sim";
 import { hash, lookOf, type Ambience, type ArenaLook } from "./arenaLook.ts";
@@ -301,7 +301,7 @@ export class World {
     // Above the model, not inside it: so close, the light would bleach its own colours.
     this.orbLight.position.set(0, ORB_HOVER + ORB_SIZE * 0.8, 0);
     add(this.orbLight);
-    void new GLTFLoader()
+    void gltfLoader()
       .loadAsync(ORB_MODEL)
       .then((gltf) => {
         const model = gltf.scene;
