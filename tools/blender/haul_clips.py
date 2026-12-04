@@ -1,4 +1,4 @@
-# Keys Haul's locomotion and flinch on his legless rig (haul_rig.py): idle, walk, run and hit. No humanoid clip carries
+# Keys Haul's clips on his legless rig (haul_rig.py): idle, walk, run, hit, gaff and harpoon. No humanoid clip carries
 # over to a walrus sitting on his blubber, so every clip is a function of the clip's time here, as the Hound's are.
 #
 #   blender -b --factory-startup --python tools/blender/haul_clips.py -- <rig.glb> <out.glb>
@@ -22,6 +22,14 @@
 # floor while it is in the air. Both gaits are measured on the planted flipper: the nail's backward speed while it is
 # on the floor, so the flippers do not skate.
 # - hit (0.4 s): the body is knocked back and down, the head snaps back and away, the arms fly up; it shakes it off.
+# - gaff (0.7 s, the blow at 0.43): a flat sweep of the harpoon round his front, from out to his right to his left.
+#   Flat because the camera looks down from behind him: a chop in the vertical plane is edge-on to it and reads as a
+#   stick that does not move.
+# - harpoon (1.1 s, let go at 0.45): cocked beside his head, thrown from the shoulder; the harpoon in his fist (its
+#   helper bone) is scaled to 0 from the release to 0.88 while the one cut from it flies, and both hands yank the line
+#   in to his belly. Keelhaul plays it too.
+# The ability clips set the hands by two-bone IK (ik(): the wrist at an offset from the shoulder, the elbow toward a
+# pole), starting and ending on the stance's own hands; the harpoon's turn is set in the world as ever.
 #
 # The gaits for characters.ts are printed in m/s as drawn (the view's ×1.22 included).
 
@@ -108,6 +116,40 @@ def lock(side, sgn, weight):
         turn(side + "UpLeg", F, -sgn * weight * math.degrees(math.atan2(tip.z - TIP_Z, r)))
 
 
+def ik(side, off, pole):
+    """Two-bone IK of an arm: the hand (its wrist) to the shoulder + `off` (meters, his frame), the elbow toward `pole`."""
+    arm, fore, hand = side + "Arm", side + "ForeArm", side + "Hand"
+    bpy.context.view_layer.update()
+    S, E, H = world_head(arm), world_head(fore), world_head(hand)
+    T = S + off
+    a, b = (E - S).length, (H - E).length
+    d = min(max((T - S).length, abs(a - b) + 1e-3), a + b - 1e-3)
+    u, v = E - S, H - E
+    n = u.cross(v)
+    if n.length < 1e-6:
+        n = (T - S).cross(pole)
+    n.normalize()
+    # Turning the forearm about u x v folds it toward the upper arm: by what the elbow's angle is over the one wanted.
+    want = math.acos(max(-1.0, min(1.0, (a * a + b * b - d * d) / (2 * a * b))))
+    turn(fore, n, math.degrees((-u).angle(v) - want))
+    bpy.context.view_layer.update()
+    q = (world_head(hand) - S).rotation_difference(T - S)
+    turn(arm, q.axis, math.degrees(q.angle))
+    # Then about the shoulder-hand line, which keeps the hand where it is, until the elbow is on the pole's side.
+    bpy.context.view_layer.update()
+    ax = (T - S).normalized()
+    e = world_head(fore) - S
+    e -= ax * e.dot(ax)
+    w = pole - ax * pole.dot(ax)
+    if e.length > 1e-6 and w.length > 1e-6:
+        turn(arm, ax, math.degrees(e.angle(w)) * (1 if e.cross(w).dot(ax) > 0 else -1))
+
+
+def at(x, f, z):
+    """A vector in his frame by (his left, ahead, up)."""
+    return Vector((x, -f, z))
+
+
 def reset():
     for pb in rig.pose.bones:
         pb.matrix_basis = Matrix()
@@ -159,14 +201,19 @@ def pose(p):
         lock(side, sgn, p.get("lock", 1.0))
         turn(side + "UpLeg", F, sgn * lift)
         turn(side + "Foot", F, sgn * lift * 0.6)
-    # Arms: the stance (let down 22°, 12° ahead, the elbow bent 18°), then the clip's own.
+    # Arms: the stance (let down 22°, 12° ahead, the elbow bent 18°), then the clip's own; or set by IK (ik_l, ik_r:
+    # the hand's offset from the shoulder and the elbow's pole).
     for side, sgn in (("Left", 1), ("Right", -1)):
+        if "ik_" + side[0].lower() in p:
+            ik(side, *p["ik_" + side[0].lower()])
+            continue
         raise_, fwd, elbow = p.get("arm_" + side[0].lower(), (0, 0, 0))
         turn(side + "Arm", F, sgn * -(22 - raise_))
         turn(side + "Arm", U, -sgn * (12 + fwd))
         turn(side + "ForeArm", U, -sgn * (18 + elbow))
         turn(side + "ForeArm", F, sgn * 8)
     hold_rest("RightHand", p.get("harpoon", [(L, 6)]))
+    rig.pose.bones["Harpoon"].scale = Vector((1, 1, 1)) * (1.0 if p.get("harpoon_shown", True) else 0.0)
     bpy.context.view_layer.update()
 
 
@@ -267,11 +314,97 @@ def hit(t):
     }
 
 
+# ---------- ability clips (IK arms) ----------
+# Where the stance puts each hand and elbow, so an ability clip starts and ends on it.
+pose({})
+STANCE = {}
+for _side in ("Left", "Right"):
+    _s, _e, _h = world_head(_side + "Arm"), world_head(_side + "ForeArm"), world_head(_side + "Hand")
+    STANCE[_side] = (_h - _s, (_e - (_s + _h) / 2).normalized())
+SR, SL = STANCE["Right"], STANCE["Left"]
+OUT_R, OUT_L = at(-1, -0.2, -0.6).normalized(), at(1, -0.2, -0.6).normalized()  # elbows out, a little back, down
+UP_R = at(-1, 0.3, 0.1).normalized()  # the right elbow raised out and ahead, the hand over the shoulder
+
+GAFF_T = 0.7
+GAFF_STRIKE = 0.43  # where the sweep passes ahead of him (measured: the hand's fastest frame)
+GAFF_REACH = 0.42  # the hand's arc about the right shoulder (m)
+GAFF_FROM, GAFF_TO = -100, 45  # the sweep's ends, degrees from straight ahead (+ to his left)
+
+
+def gaff_hand(a):
+    """The right hand on the sweep's arc, `a` degrees from straight ahead; the harpoon points out along it."""
+    r = math.radians(a)
+    return at(GAFF_REACH * math.sin(r), GAFF_REACH * math.cos(r), -0.05)
+
+
+def gaff(t):
+    """A flat sweep of the harpoon, read from above: drawn back with the point out to his right, then swung round
+    ahead of him and across to his left through the cone, the body twisting with it. The sweep runs from 0.3 to 0.56
+    without stopping, fastest as it passes straight ahead."""
+    k = lambda keys: keyed(keys, t)  # noqa: E731
+    if t < 0.3:
+        hand = k([(0, SR[0]), (0.3, gaff_hand(GAFF_FROM))])
+        aim = k([(0, 0), (0.3, GAFF_FROM)])
+    elif t < 0.56:
+        aim = k([(0.3, GAFF_FROM), (0.56, GAFF_TO)])
+        hand = gaff_hand(aim)
+    else:
+        hand = k([(0.56, gaff_hand(GAFF_TO)), (1, SR[0])])
+        aim = k([(0.56, GAFF_TO), (1, 0)])
+    yaw = k([(0, 0), (0.3, -24), (0.56, 20), (0.7, 18), (1, 0)])
+    bow = k([(0, 0), (0.3, -4), (0.5, 10), (1, 0)])
+    return {
+        "hips": [(U, 0.4 * yaw)],
+        "spine": [(U, yaw), (L, bow)],
+        "neck": [(U, -0.5 * yaw), (L, -0.4 * bow)],
+        "ik_r": (hand, k([(0, SR[1]), (0.3, OUT_R), (1, SR[1])]).normalized()),
+        "ik_l": (
+            k([(0, SL[0]), (0.3, at(0.1, 0.32, -0.15)), (0.56, at(0.3, -0.1, -0.22)), (1, SL[0])]),
+            k([(0, SL[1]), (0.3, OUT_L), (1, SL[1])]).normalized(),
+        ),
+        # Pitched over to lie flat (a little down at the end of the sweep), then turned to point along the arc.
+        "harpoon": [(L, k([(0, 6), (0.3, 86), (0.56, 96), (1, 6)])), (U, aim)],
+    }
+
+
+HARPOON_T = 1.1
+HARPOON_RELEASE = 0.45  # the harpoon leaves the hand (hidden from here while it flies and drags its catch)
+HARPOON_BACK = 0.88  # back in his fist, reeled in
+
+
+def harpoon(t):
+    """The throw: cocked back beside his head, the free flipper pointing, thrown ahead from the shoulder; then both
+    hands take the line and yank it in to his belly, leaning back into the drag."""
+    k = lambda keys: keyed(keys, t)  # noqa: E731
+    yaw = k([(0, 0), (0.3, -22), (0.38, -24), (0.5, 14), (0.62, 10), (0.84, 0), (1, 0)])
+    bow = k([(0, 0), (0.35, -8), (0.5, 12), (0.62, 10), (0.84, -12), (1, 0)])
+    return {
+        "hips_z": k([(0, 0), (0.7, 0), (0.84, -0.025), (1, 0)]),
+        "hips": [(U, 0.4 * yaw)],
+        "spine": [(U, yaw), (L, bow)],
+        "neck": [(U, -0.6 * yaw), (L, -0.4 * bow)],
+        "ik_r": (
+            k([(0, SR[0]), (0.3, at(-0.14, -0.18, 0.24)), (0.38, at(-0.12, -0.24, 0.24)), (0.5, at(-0.04, 0.44, 0.1)),
+               (0.58, at(0.08, 0.38, -0.08)), (0.66, at(0.05, 0.36, -0.06)), (0.84, at(-0.02, 0.12, -0.28)), (1, SR[0])]),
+            k([(0, SR[1]), (0.3, UP_R), (0.38, UP_R), (0.55, OUT_R), (1, SR[1])]).normalized(),
+        ),
+        "ik_l": (
+            k([(0, SL[0]), (0.3, at(-0.12, 0.4, 0.05)), (0.5, at(0.15, 0.1, -0.3)), (0.66, at(-0.12, 0.38, -0.08)),
+               (0.84, at(-0.1, 0.14, -0.28)), (1, SL[0])]),
+            k([(0, SL[1]), (0.3, OUT_L), (1, SL[1])]).normalized(),
+        ),
+        "harpoon": [(L, k([(0, 6), (0.3, 80), (0.38, 78), (0.45, 86), (0.86, 20), (1, 6)]))],
+        "harpoon_shown": not (HARPOON_RELEASE <= t < HARPOON_BACK),
+    }
+
+
 CLIPS = {
     "idle": (idle, 2.4, True),
     "walk": (walk, WALK_T, True),
     "run": (run, RUN_T, True),
     "hit": (hit, 0.4, False),
+    "gaff": (gaff, GAFF_T, False),
+    "harpoon": (harpoon, HARPOON_T, False),
 }
 
 # ---------- key, measure ----------
@@ -295,6 +428,7 @@ for name, (fn, length, loop) in CLIPS.items():
         for pb in rig.pose.bones:
             pb.keyframe_insert("rotation_quaternion", frame=f)
             pb.keyframe_insert("location", frame=f)
+        rig.pose.bones["Harpoon"].keyframe_insert("scale", frame=f)
     if name in ("walk", "run"):
         floor = min(min(a.z, b.z) for a, b in track)
         v = []

@@ -12,7 +12,9 @@
 # the top of his hat, the skeleton in Meshy's units under an Armature node scaled 0.01: tripo_rig.py step 6).
 #
 # Weights are set here, not by bone heat (Tripo's shells are not closed, and the harpoon runs through his fist):
-#   - the harpoon's shells ride RightHand alone, the hat's and the eyes' the Head alone;
+#   - the harpoon's shells ride the Harpoon alone (a helper bone on RightHand, its copy: the clips hide the harpoon by
+#     scaling it to 0 while it flies, and extract_prop.py cuts it from the build by it, without the fist), the hat's and
+#     the eyes' the Head alone;
 #   - the tusks and the moustache (found by their ivory in the colour map) and everything inside `HEAD` ride the Head,
 #     blended to the neck;
 #   - a limb bone keeps a vertex within a capsule round its chain (inner and outer radius), the arms' own shells
@@ -191,7 +193,7 @@ rigid = {}  # shell root -> the bone it rides alone
 for r, vs in shells.items():
     lo, hi = bounds(vs)
     if hi[0] < -0.32 and lo[2] > 0.1:
-        rigid[r] = "RightHand"  # the harpoon: shaft and head (not the right flipper's nails, as far out on the floor)
+        rigid[r] = "Harpoon"  # the harpoon: shaft and head (not the right flipper's nails, as far out on the floor)
     elif lo[2] > 0.78:
         rigid[r] = "Head"  # the hat, the eyes
     elif lo[0] > 0.16 and lo[2] > 0.38:
@@ -244,6 +246,9 @@ front.head = Vector((0, snout, J["Head"][0].z))
 front.tail = front.head + Vector((0, -0.04, 0))
 front.parent = eb["Head"]
 front.use_deform = False
+harpoon = eb.new("Harpoon")
+harpoon.head, harpoon.tail, harpoon.roll = eb["RightHand"].head.copy(), eb["RightHand"].tail.copy(), eb["RightHand"].roll
+harpoon.parent = eb["RightHand"]
 bpy.ops.object.mode_set(mode="OBJECT")
 print(f"[haul] bones: {len(arm_data.bones)}")
 
@@ -315,7 +320,7 @@ for v in me.vertices:
     p = v.co
     i = v.index
     r = rigid.get(shell_of[i])
-    if r in ("RightHand", "Head"):
+    if r in ("Harpoon", "Head"):
         add(r, i, 1.0)
         continue
     w = {}

@@ -225,10 +225,18 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     anim: {
       // Legless (haul_rig.py): the leg chains are his side flippers and the rear flippers ride the hips; the harpoon
       // rides his right fist. Clips keyed as functions of time (haul_clips.py): idle, a waddle, a galumphing bound and
-      // a flinch; the gaits are the planted flippers' speed the script prints. No ability clips yet.
+      // a flinch; the gaits are the planted flippers' speed the script prints.
       weapon: "RightHand",
       gait: { walk: 1.63, run: 6.49 },
-      abilities: {},
+      abilities: {
+        // Keyed with IK arms (haul_clips.py), measured with clip_review.py. The Gaff: a flat sweep, read from above (a
+        // chop in the vertical plane is edge-on to the camera): the harpoon drawn back pointing out to his right, swung
+        // round ahead of him and across to his left, the hand fastest at 0.43 as it passes straight ahead. The Harpoon (and Keelhaul): cocked beside
+        // his head, thrown from the shoulder at 0.45, where the harpoon in his fist is hidden (a helper bone scaled to
+        // 0) while the one cut from it flies; both hands then yank the line in, and it is back in his fist at 0.88.
+        "haul.gaff": { clip: "gaff", strike: 0.43 },
+        "haul.harpoon": { clip: "harpoon", strike: 0.45 },
+      },
     },
   },
   // Grakk's companion (tools/blender/hound_rig.py: its own four-legged skeleton and clips idle, walk, run, bite,
@@ -271,7 +279,7 @@ const cache = new Map<string, { scene: THREE.Object3D; clips: THREE.AnimationCli
  * thrown weapon drawn as the one in hand (a projectile's `visual.prop`). Laid out for flight: the long axis along +z,
  * flat in XZ, the origin at the centre of mass.
  */
-const PROP_OWNERS: Record<string, string> = { grakk_axe: "grakk" };
+const PROP_OWNERS: Record<string, string> = { grakk_axe: "grakk", haul_harpoon: "haul" };
 const assetIds = new Set([...Object.keys(MODELS), ...Object.keys(PROP_OWNERS)]);
 const props = new Map<string, { scene: THREE.Object3D; length: number }>();
 const loader = gltfLoader(new THREE.LoadingManager());
