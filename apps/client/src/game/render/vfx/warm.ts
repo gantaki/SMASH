@@ -22,6 +22,7 @@ import { FaultLine } from "./FaultLine.ts";
 import { FireShots } from "./FireShots.ts";
 import { Firewall } from "./Firewall.ts";
 import { FlameShield } from "./FlameShield.ts";
+import { imagesLoaded } from "./imageLoads.ts";
 import { Kit, flatMat, tex } from "./kit.ts";
 import { flameNova, flareAt, ringWave, scorch, smokeTexture } from "./light.ts";
 import { Maelstrom } from "./Maelstrom.ts";
@@ -188,7 +189,11 @@ export function warmEffects(renderer: THREE.WebGLRenderer, scene: THREE.Scene, c
     }
   });
   for (const t of textures) renderer.initTexture(t);
-  const compiled = renderer.compileAsync(root, camera, scene).catch((e: unknown) => console.warn("[vfx warm-up] compile", e));
+  const compiled = Promise.all([
+    renderer.compileAsync(root, camera, scene).catch((e: unknown) => console.warn("[vfx warm-up] compile", e)),
+    // Pictures loaded from files (an effect's drawing) are uploaded when they are in; the fight waits for them.
+    imagesLoaded(renderer),
+  ]);
   return { root, compiled };
 }
 

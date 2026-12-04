@@ -416,13 +416,15 @@ export class Fx {
 
   private makeProjectile(p: Projectile, state: MatchState): ProjectileView {
     const group = new THREE.Group();
-    const quill = p.visual.shape === "quill";
-    const bullet = p.visual.shape === "bullet";
+    // A shot whose head a code effect draws in flight has no head of the view's own: no core, quill, bullet or prop.
+    const drawn = codeOn(this.shotCode(p, state), "flight");
+    const quill = !drawn && p.visual.shape === "quill";
+    const bullet = !drawn && p.visual.shape === "bullet";
     // Until the prop's model has loaded it is drawn as a plain core.
-    const prop = p.visual.shape === "prop" && p.visual.prop ? (propModel(p.visual.prop, p.visual.size) ?? undefined) : undefined;
+    const prop = !drawn && p.visual.shape === "prop" && p.visual.prop ? (propModel(p.visual.prop, p.visual.size) ?? undefined) : undefined;
     const coreSize = p.visual.shape === "prop" ? PROP_CORE : p.visual.size;
     // A shot drawn by a code effect in flight has no core: the effect draws its head.
-    const core = quill || bullet || prop || codeOn(this.shotCode(p, state), "flight") ? undefined : projectileCore(p.visual.core, p.visual.glow, coreSize, p.id);
+    const core = quill || bullet || prop || drawn ? undefined : projectileCore(p.visual.core, p.visual.glow, coreSize, p.id);
     const spin = prop ? new THREE.Group().add(prop) : undefined;
     if (spin) group.add(spin);
     else if (quill) {
