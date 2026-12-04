@@ -121,6 +121,8 @@ function takeIn(ctx: Ctx, holder: ChampionUnit, t: ChampionUnit): void {
   dropCarried(ctx, t);
   t.brace = null;
   t.burst = null;
+  // The melt's guard ends with the puddle: out early, it would walk and cast untouchable for the rest of it.
+  if (t.melt) removeStatus(ctx, t, "invulnerable", "consumed");
   t.melt = null;
   t.fakeOut = null;
   t.buffer = [];

@@ -531,7 +531,8 @@ describe("Snuffer: a circle that must not be crossed", () => {
     expect(s.pet.ringed).toEqual([s.b.id]);
     s.inputs[1]!.move = { x: 1, z: 0 };
     const ev = s.until((e) => of(e, "circleBreak").length > 0, 1);
-    expect(of(ev, "circleBreak")[0]).toMatchObject({ unit: s.pet.id, target: s.b.id });
+    // Where the line was, for the view to snap it there.
+    expect(of(ev, "circleBreak")[0]).toMatchObject({ unit: s.pet.id, target: s.b.id, radius: ring.radius });
     expect(statusTime(s.b, "stun")).toBeCloseTo(ring.onCross.status![0]!.duration, 1);
     expect(s.b.x).toBeGreaterThan(ring.radius - 0.2);
     expect(s.b.x).toBeLessThan(ring.radius + 0.3);

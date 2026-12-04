@@ -223,7 +223,7 @@ export function updateDomes(ctx: Ctx): void {
     const owner = unitById(state, d.owner) ?? null;
     for (const u of state.units) {
       // Not a hit: nothing to counter, nobody given away; what it leaves on them is all it does.
-      if (u.kind !== "champion" || u.team === d.team || u.dead) continue;
+      if (u.kind !== "champion" || u.team === d.team || !onField(u)) continue;
       if (Math.hypot(u.x - d.x, u.z - d.z) < d.radius + u.radius * rules.areaBodyFactor) applyStatuses(ctx, u, d.status, { source: owner });
     }
   }
