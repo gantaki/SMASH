@@ -231,9 +231,11 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       abilities: {
         // Keyed with IK arms (haul_clips.py), measured with clip_review.py. The Gaff: a flat sweep, read from above (a
         // chop in the vertical plane is edge-on to the camera): the harpoon drawn back pointing out to his right, swung
-        // round ahead of him and across to his left, the hand fastest at 0.43 as it passes straight ahead. The Harpoon (and Keelhaul): cocked beside
-        // his head, thrown from the shoulder at 0.45, where the harpoon in his fist is hidden (a helper bone scaled to
-        // 0) while the one cut from it flies; both hands then yank the line in, and it is back in his fist at 0.88.
+        // round ahead of him and across to his left, the hand fastest at 0.43 as it passes straight ahead. The Harpoon
+        // (and Keelhaul): cocked beside his head and drawn on back through the wind-up as the harpoon swells by a third
+        // (the telegraph), thrown from the shoulder at 0.45, where the harpoon in his fist is hidden (a helper bone
+        // scaled to 0) while the one cut from it flies; both hands then yank the line in, and it is back in his fist at
+        // 0.88.
         "haul.gaff": { clip: "gaff", strike: 0.43 },
         "haul.harpoon": { clip: "harpoon", strike: 0.45 },
       },

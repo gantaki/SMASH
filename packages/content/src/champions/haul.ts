@@ -63,8 +63,9 @@ export const haul: Champion = {
         // Rule 2: into his own Anchor, it drags him. Standing at the Anchor already, there is nowhere to drag him: it
         // flies on over it, and the catch is dragged into the Anchor in front of him (rule 3's plain set-up).
         throughCompanion: { kind: "pullCaster", stopDistance: 1.3, passesWhenThere: true },
-        // The harpoon in his fist, cut from his model (extract_prop.py), flying point first; 1.83 m as built, drawn ×1.22.
-        visual: { core: TUSK, glow: ICE, size: 2.2, shape: "prop", prop: "haul_harpoon", spin: false },
+        // The harpoon in his fist, cut from his model (extract_prop.py), flying point first: 1.83 m as built, drawn ×1.22
+        // and at the size it swells to in his fist over the wind-up (×1.3, haul_clips.py), so it does not shrink as it goes.
+        visual: { core: TUSK, glow: ICE, size: 2.85, shape: "prop", prop: "haul_harpoon", spin: false },
         color: ICE,
         sfx: { cast: "hook_windup", fire: "hook_throw", hit: "hook_hit" },
       },

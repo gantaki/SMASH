@@ -28,8 +28,9 @@ his idle, walk (a waddle on one side flipper at a time), run (a galumphing bound
 as the Hound's are, locks a planted flipper's nail to the floor and prints both gaits measured on it. His ability clips
 (the Gaff's flat sweep, the Harpoon's throw and the yank on its line) set the hands by a two-bone IK from offsets off the
 shoulder, and the harpoon's own orientation in the world; the harpoon rides a helper bone (`Harpoon`, a copy of
-RightHand) that the throw scales to 0 from the release until the line is reeled in, and that `extract_prop.py --whole`
-cuts the flying harpoon from. `clip_review.py` judges them as any build's.
+RightHand) that the throw swells to ×1.3 over the wind-up (a telegraph, with the arm drawn far back and the body
+twisted away), scales to 0 from the release until the line is reeled in, and that `extract_prop.py --whole` cuts the
+flying harpoon from (drawn at the swollen size, so it does not shrink as it leaves his fist). `clip_review.py` judges them as any build's.
 
 Use the Tripo way for a new body. Library clips are generic humanoid moves: a throw takes three seconds and nothing is
 aimed at the game's camera, and Tripo's AI animations were no better. A clip keyed from four or five poses is fitted

@@ -25,7 +25,9 @@
 # - gaff (0.7 s, the blow at 0.43): a flat sweep of the harpoon round his front, from out to his right to his left.
 #   Flat because the camera looks down from behind him: a chop in the vertical plane is edge-on to it and reads as a
 #   stick that does not move.
-# - harpoon (1.1 s, let go at 0.45): cocked beside his head, thrown from the shoulder; the harpoon in his fist (its
+# - harpoon (1.1 s, let go at 0.45): cocked beside his head, then drawn on back behind his shoulder through the rest of
+#   the wind-up, the body twisting away and rearing and the harpoon swelling by a third (the telegraph), thrown from
+#   the shoulder; the harpoon in his fist (its
 #   helper bone) is scaled to 0 from the release to 0.88 while the one cut from it flies, and both hands yank the line
 #   in to his belly. Keelhaul plays it too.
 # The ability clips set the hands by two-bone IK (ik(): the wrist at an offset from the shoulder, the elbow toward a
@@ -160,11 +162,21 @@ def smooth(t):
     return t * t * (3 - 2 * t)
 
 
+def mix(v0, v1, s):
+    """Between two values; between two vectors (a hand's offset from its shoulder, a pole), round the origin: the
+    direction slerped and the length blended, so a hand going from below the shoulder to behind it travels round the
+    shoulder and not through it (where the arm folds up and its twist flips)."""
+    if isinstance(v0, Vector) and v0.length > 1e-6 and v1.length > 1e-6:
+        a, b = v0.normalized(), v1.normalized()
+        return a.slerp(b, s, a.lerp(b, s)) * (v0.length + (v1.length - v0.length) * s)
+    return v0 + (v1 - v0) * s
+
+
 def keyed(keys, t):
     """Smooth steps between (time, value) keys."""
     for (t0, v0), (t1, v1) in zip(keys, keys[1:]):
         if t0 <= t <= t1:
-            return v0 + (v1 - v0) * smooth((t - t0) / (t1 - t0))
+            return mix(v0, v1, smooth((t - t0) / (t1 - t0)))
     return keys[-1][1]
 
 
@@ -213,7 +225,7 @@ def pose(p):
         turn(side + "ForeArm", U, -sgn * (18 + elbow))
         turn(side + "ForeArm", F, sgn * 8)
     hold_rest("RightHand", p.get("harpoon", [(L, 6)]))
-    rig.pose.bones["Harpoon"].scale = Vector((1, 1, 1)) * (1.0 if p.get("harpoon_shown", True) else 0.0)
+    rig.pose.bones["Harpoon"].scale = Vector((1, 1, 1)) * (p.get("harpoon_scale", 1.0) if p.get("harpoon_shown", True) else 0.0)
     bpy.context.view_layer.update()
 
 
@@ -324,6 +336,8 @@ for _side in ("Left", "Right"):
 SR, SL = STANCE["Right"], STANCE["Left"]
 OUT_R, OUT_L = at(-1, -0.2, -0.6).normalized(), at(1, -0.2, -0.6).normalized()  # elbows out, a little back, down
 UP_R = at(-1, 0.3, 0.1).normalized()  # the right elbow raised out and ahead, the hand over the shoulder
+BACK_R = at(-0.15, -0.8, -0.55).normalized()  # the right elbow back and down (the throw)
+DOWN_R = at(-0.3, -0.3, -1).normalized()  # the right elbow down (the Gaff's flat sweep)
 
 GAFF_T = 0.7
 GAFF_STRIKE = 0.43  # where the sweep passes ahead of him (measured: the hand's fastest frame)
@@ -357,7 +371,8 @@ def gaff(t):
         "hips": [(U, 0.4 * yaw)],
         "spine": [(U, yaw), (L, bow)],
         "neck": [(U, -0.5 * yaw), (L, -0.4 * bow)],
-        "ik_r": (hand, k([(0, SR[1]), (0.3, OUT_R), (1, SR[1])]).normalized()),
+        # The elbow down: square to the arm all round the flat arc (out to the side included, where "out" is not).
+        "ik_r": (hand, k([(0, SR[1]), (0.12, DOWN_R), (0.75, DOWN_R), (1, SR[1])]).normalized()),
         "ik_l": (
             k([(0, SL[0]), (0.3, at(0.1, 0.32, -0.15)), (0.56, at(0.3, -0.1, -0.22)), (1, SL[0])]),
             k([(0, SL[1]), (0.3, OUT_L), (1, SL[1])]).normalized(),
@@ -370,33 +385,39 @@ def gaff(t):
 HARPOON_T = 1.1
 HARPOON_RELEASE = 0.45  # the harpoon leaves the hand (hidden from here while it flies and drags its catch)
 HARPOON_BACK = 0.88  # back in his fist, reeled in
+HARPOON_SWELL = 1.3  # how much the harpoon grows in his fist over the wind-up (the thrown one flies this size)
 
 
 def harpoon(t):
-    """The throw: cocked back beside his head, the free flipper pointing, thrown ahead from the shoulder; then both
-    hands take the line and yank it in to his belly, leaning back into the drag."""
+    """The throw, its wind-up a telegraph: lifted to the cock beside his head by 0.18, then drawn on back behind his
+    shoulder for the rest of the wind-up while he twists away and rears back, the free flipper reaching at the target
+    and the harpoon swelling in his fist (HARPOON_SWELL); thrown ahead from the shoulder at the release. Then both hands
+    take the line and yank it in to his belly, leaning back into the drag."""
     k = lambda keys: keyed(keys, t)  # noqa: E731
-    yaw = k([(0, 0), (0.3, -22), (0.38, -24), (0.5, 14), (0.62, 10), (0.84, 0), (1, 0)])
-    bow = k([(0, 0), (0.35, -8), (0.5, 12), (0.62, 10), (0.84, -12), (1, 0)])
+    yaw = k([(0, 0), (0.18, -24), (0.4, -40), (0.5, 14), (0.62, 10), (0.84, 0), (1, 0)])
+    bow = k([(0, 0), (0.18, -6), (0.4, -15), (0.5, 12), (0.62, 10), (0.84, -12), (1, 0)])
     return {
-        "hips_z": k([(0, 0), (0.7, 0), (0.84, -0.025), (1, 0)]),
+        "hips_z": k([(0, 0), (0.4, 0.02), (0.5, -0.01), (0.7, 0), (0.84, -0.025), (1, 0)]),
         "hips": [(U, 0.4 * yaw)],
         "spine": [(U, yaw), (L, bow)],
         "neck": [(U, -0.6 * yaw), (L, -0.4 * bow)],
         "ik_r": (
-            k([(0, SR[0]), (0.3, at(-0.14, -0.18, 0.24)), (0.38, at(-0.12, -0.24, 0.24)), (0.5, at(-0.04, 0.44, 0.1)),
+            k([(0, SR[0]), (0.18, at(-0.14, -0.16, 0.24)), (0.4, at(-0.16, -0.36, 0.18)), (0.5, at(-0.04, 0.44, 0.1)),
                (0.58, at(0.08, 0.38, -0.08)), (0.66, at(0.05, 0.36, -0.06)), (0.84, at(-0.02, 0.12, -0.28)), (1, SR[0])]),
-            k([(0, SR[1]), (0.3, UP_R), (0.38, UP_R), (0.55, OUT_R), (1, SR[1])]).normalized(),
+            # The elbow back and down, as a javelin thrower's: across the whole path of the hand (below the shoulder,
+            # out to the side, up behind the head, ahead) it stays well off the shoulder-hand line; a pole along that
+            # line leaves the arm's twist undefined, and it flips.
+            k([(0, SR[1]), (0.1, BACK_R), (0.42, BACK_R), (0.55, OUT_R), (1, SR[1])]).normalized(),
         ),
         "ik_l": (
-            k([(0, SL[0]), (0.3, at(-0.12, 0.4, 0.05)), (0.5, at(0.15, 0.1, -0.3)), (0.66, at(-0.12, 0.38, -0.08)),
-               (0.84, at(-0.1, 0.14, -0.28)), (1, SL[0])]),
-            k([(0, SL[1]), (0.3, OUT_L), (1, SL[1])]).normalized(),
+            k([(0, SL[0]), (0.18, at(-0.1, 0.42, 0.08)), (0.4, at(-0.12, 0.45, 0.1)), (0.5, at(0.15, 0.1, -0.3)),
+               (0.66, at(-0.12, 0.38, -0.08)), (0.84, at(-0.1, 0.14, -0.28)), (1, SL[0])]),
+            k([(0, SL[1]), (0.18, OUT_L), (1, SL[1])]).normalized(),
         ),
-        "harpoon": [(L, k([(0, 6), (0.3, 80), (0.38, 78), (0.45, 86), (0.86, 20), (1, 6)]))],
+        "harpoon": [(L, k([(0, 6), (0.18, 78), (0.4, 70), (0.45, 86), (0.86, 20), (1, 6)]))],
+        "harpoon_scale": k([(0, 1.0), (0.08, 1.0), (0.4, HARPOON_SWELL)]) if t < HARPOON_RELEASE else 1.0,
         "harpoon_shown": not (HARPOON_RELEASE <= t < HARPOON_BACK),
     }
-
 
 CLIPS = {
     "idle": (idle, 2.4, True),
@@ -420,15 +441,26 @@ for name, (fn, length, loop) in CLIPS.items():
     rig.animation_data.action = act
     n = max(2, round(length * FPS))
     track = []
+    last = {}
+    kq = []
     for f in range(n + 1):
         t = (f % n) / n if loop else f / n
         pose(fn(t))
         bpy.context.view_layer.update()
         track.append((toe("Left"), toe("Right")))
         for pb in rig.pose.bones:
+            # q and -q are the same turn, but keys that flip between them spin the bone when interpolated per
+            # component: each key is kept on the previous one's side.
+            if f > 0 and pb.rotation_quaternion.dot(last[pb.name]) < 0:
+                pb.rotation_quaternion = -pb.rotation_quaternion
+            last[pb.name] = pb.rotation_quaternion.copy()
             pb.keyframe_insert("rotation_quaternion", frame=f)
             pb.keyframe_insert("location", frame=f)
+        kq.append(dict(last))
         rig.pose.bones["Harpoon"].keyframe_insert("scale", frame=f)
+    # A bone that turns far between two keys is either a blow or a flip of its twist (check it): the largest, per clip.
+    jump = max((math.degrees(kq[i][b].rotation_difference(kq[i + 1][b]).angle), b, i) for i in range(n) for b in kq[0])
+    print(f"[haul] {name}: largest turn between keys {jump[0]:.0f} deg ({jump[1]}, key {jump[2]})")
     if name in ("walk", "run"):
         floor = min(min(a.z, b.z) for a, b in track)
         v = []
