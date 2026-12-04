@@ -748,7 +748,7 @@ export class GameView {
     this.hazards.update(state, time, dt);
     this.world.setVoid(this.hazards.voidDrawn);
     this.objectives.update(state, time, dt);
-    this.spawnZone.update(state, dt);
+    this.spawnZone.update(state, dt, !this.orbit);
     this.fx.sync(state, time, dt, this.pose);
     this.particles.update(dt);
 

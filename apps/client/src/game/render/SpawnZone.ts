@@ -135,8 +135,9 @@ export class SpawnZoneView {
     this.group.visible = false;
   }
 
-  update(state: MatchState, dt: number): void {
-    const on = state.phase === "countdown" && state.config.mode !== "training";
+  /** `shown`: false behind the menu (the demo's orbiting camera), where there is nobody's pen to show. */
+  update(state: MatchState, dt: number, shown: boolean): void {
+    const on = shown && state.phase === "countdown" && state.config.mode !== "training";
     this.level = Math.max(0, Math.min(1, this.level + (on ? RISE : -FALL) * dt));
     this.group.visible = this.level > 0;
     if (!this.group.visible) return;
