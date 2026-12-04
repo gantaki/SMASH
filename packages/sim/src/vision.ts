@@ -1,16 +1,15 @@
 // Fog of war: what a team can see. Pure queries over the match state; nothing here changes it.
 // The rule lives in the sim so that bots, the client and (later) the server's per-player filtering all use the same one.
 
-import { getChampion, rules } from "@smash/content";
+import { OBSTACLES, getChampion, rules } from "@smash/content";
 import { segmentHitsObstacle } from "./geometry.ts";
 import type { Vec2 } from "./math.ts";
 import { championById, isAirborne, onField, unitById, type MatchState, type Obstacle, type Team, type Unit } from "./state.ts";
 import { hasStatus, sightRange, veilOf } from "./status.ts";
 import { surfaceAt } from "./surfaces.ts";
 
-/** True for what cuts a line of sight: concrete, pillars, and (rules.vision) walls raised by abilities. */
-export const blocksSight = (o: Obstacle): boolean =>
-  o.alive && (o.kind === "concrete" || o.kind === "stone" || (o.kind === "wall" && rules.vision.raisedWallsBlock));
+/** True for what cuts a line of sight: what is tall (OBSTACLES: concrete, pillars), and (rules.vision) walls raised by abilities. */
+export const blocksSight = (o: Obstacle): boolean => o.alive && OBSTACLES[o.kind].tall && (o.kind !== "wall" || rules.vision.raisedWallsBlock);
 
 /** A straight line of sight between two points: nothing opaque on it. `over`: obstacle ids that do not cut it (a perch). */
 export function sightLine(state: MatchState, a: Vec2, b: Vec2, over: readonly number[] = []): boolean {

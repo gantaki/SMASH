@@ -581,7 +581,7 @@ describe("Fold Over", () => {
     const ev = s.run(foldOver.castTime! + foldOver.delay + 0.05);
     expect(of(ev, "foldMove").map((e) => e.slam)).toEqual([false]);
     expect(of(ev, "slam")).toHaveLength(0);
-    expect(of(ev, "bump").map((e) => [e.unit, e.obstacle])).toEqual([[s.b.id, crate.id]]);
+    expect(of(ev, "bump").map((e) => [e.unit, e.into])).toEqual([[s.b.id, { kind: "obstacle", id: crate.id }]]);
     // Beside the crate, not in it.
     expect(Math.hypot(s.b.x - crate.x, s.b.z - crate.z)).toBeGreaterThan(s.b.radius);
     expect(hp - s.b.hp).toBeCloseTo(foldOver.onHit.damage + rules.bump.damage);

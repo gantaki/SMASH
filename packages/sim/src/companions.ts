@@ -9,7 +9,7 @@ import { clearLine, obstaclePenetration, reach, resolveSolid } from "./geometry.
 import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile, spawnZone } from "./projectiles.ts";
 import { aimGate } from "./surfaces.ts";
-import { championById, champions, chargeShareOf, companionOf, effigyOf, enemiesOf, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "./state.ts";
+import { championById, champions, chargeShareOf, companionOf, effigyOf, enemiesOf, liesAsCover, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "./state.ts";
 import { applyStatus, blocked, clearStatuses, displacementFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
@@ -116,7 +116,7 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
  */
 export function pushCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: number, distance: number): boolean {
   const c = companionOf(ctx.state, owner);
-  if (!c || c.dead || c.mode !== "cover" || c.forced || distance <= 0) return false;
+  if (!c || !liesAsCover(c) || c.forced || distance <= 0) return false;
   if (!rollSpec(companionDef(ctx.state, c))) return false;
   c.coverLeft = Math.max(0, c.modeTime);
   c.mode = "roll";
@@ -178,7 +178,7 @@ export function kickCompanion(ctx: Ctx, owner: ChampionUnit, nx: number, nz: num
 export function spillCompanion(ctx: Ctx, owner: ChampionUnit): boolean {
   const c = companionOf(ctx.state, owner);
   const cmd = c ? companionDef(ctx.state, c).command : undefined;
-  if (!c || c.dead || c.mode !== "cover" || cmd?.kind !== "roll" || !cmd.spill) return false;
+  if (!c || !liesAsCover(c) || cmd?.kind !== "roll" || !cmd.spill) return false;
   const command = getChampion(owner.champion).abilities.companion;
   spawnZone(ctx, owner.id, owner.team, c.x, c.z, cmd.spill, command?.id ?? c.def);
   ctx.events.push({ t: "companionSpill", unit: c.id, x: c.x, z: c.z });

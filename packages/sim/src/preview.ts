@@ -1,10 +1,12 @@
 // Read-only forecasts: where a shove would take a unit as things stand. Nothing here changes the state; the rules it
-// mirrors are knock() and moveForced() in combat.ts. Bots ask it whether a shove would end in a slam.
+// mirrors are knock() and moveForced() in combat.ts, and what is solid on the way is asked as they ask it (solids.ts).
+// Bots ask it whether a shove would end in a slam.
 
-import { OBSTACLE_IMPACT, arena, type Impact } from "@smash/content";
-import { wallPenetration } from "./floor.ts";
-import { blocker, obstaclePenetration } from "./geometry.ts";
+import { BODY_IMPACT, type Impact } from "@smash/content";
+import { blocker } from "./geometry.ts";
+import { contactAt, shoveImpacts } from "./solids.ts";
 import { onField, type ChampionUnit, type MatchState, type Unit } from "./state.ts";
+import type { Vec2 } from "./math.ts";
 import { visibleTo } from "./vision.ts";
 import { openPortals, surfaceAt } from "./surfaces.ts";
 import { displacementFactor } from "./status.ts";
@@ -16,7 +18,7 @@ export interface ShoveOutcome {
   /** Where the shove ends (a slide on ice after it is not counted). */
   x: number;
   z: number;
-  /** What it runs into on the way, if anything (OBSTACLE_IMPACT; a companion lying as cover and the arena wall slam). */
+  /** What it runs into on the way, if anything: what a shove into a thing of that body ends in (BODY_IMPACT). */
   impact: Impact | null;
   /** It ends in a slam: it runs into something hard (stone, concrete, a raised wall, a companion lying as cover, the arena wall). */
   slam: boolean;
@@ -28,11 +30,13 @@ const ended = (x: number, z: number, impact: Impact | null): ShoveOutcome => ({ 
  * Where a shove of `distance` meters along (nx, nz) would take `t` as things stand. As in knock(): the distance is
  * carried further by its light and adrift (displacementFactor) and scaled by the floor
  * it starts on, unless it is `carried` (a charge). Whatever it runs into ends the path: wood with a bump, a bumper
- * with a bounce (it throws the body back out, which is not followed), anything hard with a slam. A portal on the way takes the body through, as
+ * with a bounce (it throws the body back out, which is not followed), anything hard with a slam; a weak shove (fewer
+ * than rules.impact.minShove meters, and not `carried`) is only stopped, with no impact. A portal on the way takes the body through, as
  * updatePortalsAndPads() does. `limit`: the body goes no further than this (a tug).
  */
 export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number, distance: number, carried = false, limit = Infinity): ShoveOutcome {
   const total = Math.min(carried ? distance : distance * state.tuning.knockback * displacementFactor(t) * surfaceAt(state, t.x, t.z).knockback, limit);
+  const strong = shoveImpacts(distance, carried);
   let x = t.x;
   let z = t.z;
   // The layout's own portals, and the gate pairs held open right now (MatchState.gates).
@@ -56,16 +60,11 @@ export function shoveOutcome(state: MatchState, t: Unit, nx: number, nz: number,
       break;
     }
     inPortal = inside;
-    for (const o of state.obstacles) {
-      const pen = obstaclePenetration(o, x, z, t.radius);
-      if (pen) return ended(x + pen.nx * pen.depth, z + pen.nz * pen.depth, OBSTACLE_IMPACT[o.kind]);
-    }
-    for (const c of state.units) {
-      if (c.kind !== "companion" || c.dead || c.mode !== "cover" || c === t) continue;
-      if (Math.hypot(x - c.x, z - c.z) < t.radius + c.radius) return ended(x, z, "slam");
-    }
-    const wall = wallPenetration(state, x, z, arena.wallMargin);
-    if (wall) return ended(x + wall.nx * wall.depth, z + wall.nz * wall.depth, "slam");
+    // The same question moveForced() asks (solids.ts), so the forecast and the shove agree on what is solid and what
+    // it is made of. (They can still differ on a graze: the forecast walks in steps, the shove in ticks.)
+    const c = contactAt(state, x, z, t.radius, { skipUnitId: t.id });
+    // A weak shove ends there too, with nothing: it is only stopped (rules.impact.minShove).
+    if (c) return ended(x + c.nx * c.depth, z + c.nz * c.depth, strong ? BODY_IMPACT[c.body] : null);
   }
   return ended(x, z, null);
 }

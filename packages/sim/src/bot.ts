@@ -19,10 +19,11 @@ import {
 import { abilityOf, canAct, castChargeShare, castTimeLeft, chargeOf, chargedLength, companionPushOf, isReady, kitAbility } from "./abilities.ts";
 import { breakable, shoveDistance } from "./combat.ts";
 import { shoveOutcome } from "./preview.ts";
+import { shoveImpacts } from "./solids.ts";
 import { abilityBlocked, blocked, doomOf, hasStatus, isMobility, statusTime } from "./status.ts";
 import type { Ctx } from "./context.ts";
 import { casterIsThere } from "./projectiles.ts";
-import { blocker, clearLine, hitsSolid, obstaclePenetration, polylineDistance, wallBehind } from "./geometry.ts";
+import { blocker, clearLine, hitsSolid, obstaclePenetration, polylineDistance } from "./geometry.ts";
 import { TAU, segmentDistance, type Vec2 } from "./math.ts";
 import { shardUseful } from "./objectives.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
@@ -30,7 +31,7 @@ import { daisRadius, gateOf, portalsOf } from "./surfaces.ts";
 import { visibleTo } from "./vision.ts";
 import { anchorOf, leapReach } from "./perch.ts";
 import { ricochetPath } from "./ricochet.ts";
-import { champions, companionOf, doublesOf, emptyInput, isDouble, onField, isEffigy, unitById, type BotState, type ChampionUnit, type Gate, type MatchState, type Obstacle, type PlayerInput, type Shard, type Unit } from "./state.ts";
+import { champions, companionOf, doublesOf, emptyInput, isDouble, liesAsCover, onField, isEffigy, unitById, type BotState, type ChampionUnit, type Gate, type MatchState, type Obstacle, type PlayerInput, type Shard, type Unit } from "./state.ts";
 
 const EDGE_MARGIN = 3.5;
 /** A boulder the bot charges rolls this far past the enemy it was sent at (meters). */
@@ -46,6 +47,22 @@ const DEG = Math.PI / 180;
 const CANCEL_SLACK = 0.6;
 /** Knocking its companion on: how far inside the blow's reach it must lie, and how well bot, companion and enemy must line up (cosine). */
 const PUSH_REACH_SLACK = 0.3;
+/** How much further than a shove's distance a bot still counts a wall as behind its target: the target is walking. */
+const WALL_BEHIND_SLACK = 0.3;
+
+/**
+ * True if `target`, knocked straight away from `from` by `dist` meters, would be slammed: the shove's own forecast
+ * (shoveOutcome: the same path, the same solids), a little further than the distance and with nothing that changes it
+ * counted (light, adrift, the floor), since a bot asks before it has landed the blow. Wood (a bump) and a bumper do
+ * not count, and a weak shove slams nobody, wall or no wall (rules.impact.minShove). `carried`: what carries or throws
+ * the body (a charge's carry, a throw over the bot), which is strong whatever its distance.
+ */
+export function wallBehind(state: MatchState, from: Vec2, target: Unit, dist: number, carried = false): boolean {
+  const dx = target.x - from.x;
+  const dz = target.z - from.z;
+  const d = Math.hypot(dx, dz) || 1;
+  return shoveImpacts(dist, carried) && shoveOutcome(state, target, dx / d, dz / d, dist + WALL_BEHIND_SLACK, true).slam;
+}
 const PUSH_ALIGN = 0.94;
 const CANCEL_RATE = 12;
 /** Energy above which a bot stops paying for companion commands and saves for the ultimate. */
@@ -1208,7 +1225,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     // in reach and the enemy is further along the same line, within the roll.
     const pushSlot = findSlot(b, (a) => a.kind === "smash" && !!a.companionPush);
     const smash = pushSlot ? kitAbility(b, pushSlot) : undefined;
-    if (pushSlot && smash?.kind === "smash" && acting && sees && !pet.dead && pet.mode === "cover") {
+    if (pushSlot && smash?.kind === "smash" && acting && sees && liesAsCover(pet)) {
       const bx = pet.x - b.x;
       const bz = pet.z - b.z;
       const bd = Math.hypot(bx, bz);
@@ -1223,7 +1240,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const cmd = getChampion(b.champion).companion?.command;
     const launch = cmd?.kind === "post" ? cmd.launch : undefined;
     const rollA = launchSlot ? kitAbility(b, launchSlot) : undefined;
-    if (launchSlot && launch && rollA?.kind === "roll" && acting && sees && !pet.dead && pet.mode === "cover" && !blocked(b, "mobility")) {
+    if (launchSlot && launch && rollA?.kind === "roll" && acting && sees && liesAsCover(pet) && !blocked(b, "mobility")) {
       const bx = pet.x - b.x;
       const bz = pet.z - b.z;
       const bd = Math.hypot(bx, bz);
@@ -1297,7 +1314,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           if (!kb || block || d > a.range - 1) break;
           if (kb.over !== undefined) {
             // A hook that throws the catch over the bot: when what is solid is behind the bot, within the throw.
-            if (wallBehind(state, p, b, kb.over) && rng.next() < dt * 6 * D.rate) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
+            if (wallBehind(state, p, b, kb.over, true) && rng.next() < dt * 6 * D.rate) return press(slot, leadAim(b, ai, D, p, timeToHit(a, d, castScale, speedScale)), true);
             break;
           }
           const dir = kb.toward ? -1 : 1;
@@ -1463,7 +1480,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
           const inLine = !!own && !own.dead && segmentDistance(own, b, p) < a.radius + own.radius + rules.projectile.companionTouchPad;
           const over = inLine && casterIsThere(b, own!, a.throughCompanion!);
           if (inLine && !over) break;
-          if (over && own!.mode === "cover" && targetIsEnemy && clear && d < a.range - 0.5 && rng.next() < dt * 6 * D.rate) return press(slot, lead(d));
+          if (over && liesAsCover(own!) && targetIsEnemy && clear && d < a.range - 0.5 && rng.next() < dt * 6 * D.rate) return press(slot, lead(d));
           // The shot that grounds goes first against an enemy whose way out is ready, while it is in that shot's reach.
           const tangle = groundShot(b);
           if (tangle && escapeReady(p) && !hasStatus(p, "ground") && d < tangle.range - 0.5) break;
@@ -1497,7 +1514,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         const kb = a.onHit.knockback;
         // A throw over the bot lands behind it: what is solid there is what matters.
         const shove = kb ? (kb.over !== undefined ? kb.over : kb.distance) : 0;
-        const slamChance = kb && (kb.over !== undefined ? wallBehind(state, p, b, shove) : wallBehind(state, b, p, shove)) && rng.next() < dt * 6;
+        const slamChance = kb && (kb.over !== undefined ? wallBehind(state, p, b, shove, true) : wallBehind(state, b, p, shove)) && rng.next() < dt * 6;
         if (p.cast || slamChance || rng.next() < dt * 1.2 * D.rate) return press(slot, { x: p.x, z: p.z });
         break;
       }
@@ -1589,7 +1606,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         // from close, or at someone who cannot step aside.
         const lands = d < 4.2 || controlled || hasStatus(p, "slow");
         if (!lands) break;
-        const chance = wallBehind(state, b, p, carried) ? dt * 6 : dt * 0.9 * D.rate;
+        const chance = wallBehind(state, b, p, carried, true) ? dt * 6 : dt * 0.9 * D.rate;
         if (rng.next() < chance) return press(slot, { x: b.x + nx * run, z: b.z + nz * run });
         break;
       }

@@ -77,7 +77,7 @@ What the table says:
 | Weaken | Deals less damage and healing | `weaken` |
 | Blind | Sees little | `blind` |
 | Phantom Cut, Time Bomb | Damage after a delay | `doom` |
-| Knockback, pull | Forced movement; a wall bonus on some abilities | `knockback`, `pull`; **the slam is a rule for every shove** (§2.3 of `GAME_DESIGN.md`) |
+| Knockback, pull | Forced movement; a wall bonus on some abilities | `knockback`, `pull`; **the slam is a rule for every strong shove** (2.25 m and up; §2.3 of `GAME_DESIGN.md`) |
 | **Petrify** | A stun **with a shield of 20 on the victim**: it ends when the shield breaks, or after 2.7–3 s | not built: candidate |
 | **Polymorph** | No abilities for 2.2 s; breaks after 20 damage | not built (`silence` that breaks on damage) |
 | **Spell Block** | For 0.5 s, **the next ability pressed is cancelled** and punished (stun, silence, panic) | not built: candidate |
@@ -153,4 +153,4 @@ The identity, and the one mechanic most worth remembering.
 - **Supports built around charges of heals and ally shields.** Hush is the one support; ally tools wait until team play matters more than the duel.
 - **Immaterial frames on most mobility.** Our dodge is getting out of the way (and Lune's Flight); every blink being a free dodge through any shot would blunt the skill-shot core.
 - **Damage over time that cannot kill** (Ignite, Toxin). Our burns can finish a round; the heal cap and the zone keep rounds short instead.
-- **Wall stuns on a few abilities only.** Here every shove into anything solid is a slam; that is the point of difference.
+- **Wall stuns on a few abilities only.** Here it is a rule of the arena: every strong shove (2.25 m and up) into anything hard is a slam, and into wood a bump; only a light one is merely stopped (`GAME_DESIGN.md` §2.2–§2.3). That is the point of difference.

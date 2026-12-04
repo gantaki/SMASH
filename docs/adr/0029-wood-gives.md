@@ -1,6 +1,6 @@
 # ADR 0029: Wood gives: a shove into something light is a bump, not a slam
 
-Status: accepted and built on 2 December 2026. Amends the slam rule of `GAME_DESIGN.md` §2.2 and §2.3 ("any knockback that drives a target into an obstacle … stuns for 0.6 s") and builds on [ADR 0016](0016-wood-breaks.md) (wood breaks).
+Status: accepted and built on 2 December 2026; its table `OBSTACLE_IMPACT` was replaced by a `Body` on everything solid, and a weak shove makes no impact, in [ADR 0041](0041-solid-bodies-and-strong-shoves.md). Amends the slam rule of `GAME_DESIGN.md` §2.2 and §2.3 ("any knockback that drives a target into an obstacle … stuns for 0.6 s") and builds on [ADR 0016](0016-wood-breaks.md) (wood breaks).
 
 ## Context
 

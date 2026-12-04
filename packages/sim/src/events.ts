@@ -15,6 +15,15 @@ export type ProjectileEndReason = "hit" | "blocked" | "swallowed" | "expired" | 
 export type TargetKind = "champion" | "companion" | "orb";
 
 /**
+ * Something solid a body ran into, as an event names it: an obstacle or a unit lying as cover by its id, or the arena
+ * wall (`id` -1).
+ */
+export interface SolidId {
+  kind: "obstacle" | "unit" | "wall";
+  id: number;
+}
+
+/**
  * Why a press was refused (abilities.ts pressDenial): the button is on cooldown (or its companion recovering), the
  * energy is short, a status forbids it (stun, silence, disarm, ground), the drum is empty; "busy" never reaches an
  * event: a press made during the champion's own action waits it out.
@@ -85,13 +94,17 @@ export type SimEvent =
   | { t: "barbs"; unit: number; source: number; stacks: number }
   /** A veiled champion is seen again (it started an ability or took a direct hit). */
   | { t: "unveil"; unit: number }
-  /** `stacks`: quills of the thrower's (status `quills`) the slam drove in, 0 when there were none. */
-  | { t: "slam"; unit: number; x: number; z: number; stacks: number }
   /**
-   * A body shoved into something light (OBSTACLE_IMPACT "bump"): rules.bump, no stun of its own. (x, z): the point of
-   * contact; `obstacle`: its id; `stacks`: quills of the thrower's the bump drove in, as a slam does (0 when none).
+   * A body slammed into something hard (BODY_IMPACT "slam"): rules.slam. (x, z): the point of contact; `into`: what it
+   * was thrown into; `stacks`: quills of the thrower's (status `quills`) the slam drove in, 0 when there were none.
    */
-  | { t: "bump"; unit: number; obstacle: number; x: number; z: number; stacks: number }
+  | { t: "slam"; unit: number; into: SolidId; x: number; z: number; stacks: number }
+  /**
+   * A body shoved into something soft (BODY_IMPACT "bump"): rules.bump, no stun of its own. (x, z): the point of
+   * contact; `into`: what it was thrown into; `stacks`: quills of the thrower's the bump drove in, as a slam does (0 when
+   * none).
+   */
+  | { t: "bump"; unit: number; into: SolidId; x: number; z: number; stacks: number }
   | { t: "blink"; unit: number; fromX: number; fromZ: number; toX: number; toZ: number }
   | { t: "leapLand"; unit: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "nova"; unit: number; x: number; z: number; radius: number; abilityId: string }

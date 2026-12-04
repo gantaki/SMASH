@@ -173,7 +173,7 @@ describe("mechanics lab", () => {
     const t = labScene();
     const bump = t.state.obstacles.filter((o) => o.kind === "bumper")[1]!;
     place(t.b, bump.x, bump.z + bump.radius + t.b.radius + 0.5);
-    knock(ctxOf(t.state), t.b, 0, -1, 2, 0.2, t.a);
+    knock(ctxOf(t.state), t.b, 0, -1, 3, 0.2, t.a);
     const ev2 = t.run(0.6);
     expect(of(ev2, "slam")).toHaveLength(0);
     expect(of(ev2, "bumper").some((e) => e.unit === t.b.id)).toBe(true);
@@ -181,11 +181,26 @@ describe("mechanics lab", () => {
     expect(t.b.z).toBeGreaterThan(bump.z + bump.radius + rules.bumper.bounce * 0.8);
   });
 
+  it("a bumper's own kick is a weak shove: into a wall beside it, the body is only stopped", () => {
+    expect(rules.bumper.kick).toBeLessThan(rules.impact.minShove);
+    expect(rules.bumper.bounce).toBeGreaterThanOrEqual(rules.impact.minShove);
+    const s = labScene();
+    const spikes = s.state.obstacles.find((o) => o.kind === "spikes")!;
+    // As a bumper kicks whoever touches it: nobody's shove, and short.
+    place(s.b, spikes.x, spikes.z + spikes.halfDepth + s.b.radius + 0.5);
+    knock(ctxOf(s.state), s.b, 0, -1, rules.bumper.kick, rules.bumper.duration, null);
+    const ev = s.run(0.4);
+    expect(of(ev, "slam")).toHaveLength(0);
+    expect(hasStatus(s.b, "stun")).toBe(false);
+    expect(s.b.hp).toBe(s.b.maxHp);
+    expect(s.b.z).toBeCloseTo(spikes.z + spikes.halfDepth + s.b.radius, 1);
+  });
+
   it("a slam into spikes hurts more than into a plain wall", () => {
     const s = labScene();
     const spikes = s.state.obstacles.find((o) => o.kind === "spikes")!;
     place(s.b, spikes.x, spikes.z + spikes.halfDepth + s.b.radius + 0.5);
-    knock(ctxOf(s.state), s.b, 0, -1, 2, 0.2, s.a);
+    knock(ctxOf(s.state), s.b, 0, -1, 3, 0.2, s.a);
     const ev = s.run(0.4);
     expect(of(ev, "slam")).toHaveLength(1);
     const hit = of(ev, "damage").find((e) => e.target === s.b.id)!;
