@@ -398,7 +398,8 @@ function holdAgainstParry(ctx: Ctx, b: ChampionUnit, input: PlayerInput): void {
   if (!ai.parryHold) return;
   const direct = (s: AbilitySlot) => {
     const a = kitAbility(b, s, input.ex.includes(s));
-    return !!a && DIRECT_KINDS.has(a.kind);
+    // An Encore with an enemy side (EncoreAbility.onEnemy) is a shot too, when no ally is the one it is for.
+    return !!a && (DIRECT_KINDS.has(a.kind) || (a.kind === "encore" && !!a.onEnemy));
   };
   input.press = input.press.filter((s) => !direct(s));
   input.ex = input.ex.filter((s) => input.press.includes(s));
