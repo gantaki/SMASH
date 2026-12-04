@@ -36,7 +36,7 @@ function scene(foe = "grakk", ally?: string): Scene {
         ]
       : []),
   ];
-  const state = createMatch({ seed: 5, mode: "duel", players });
+  const state = createMatch({ testGround: true, seed: 5, mode: "duel", players });
   const inputs = players.map(() => emptyInput());
   const a = championOfTeam(state, 0);
   const s: Scene = {
@@ -364,7 +364,7 @@ describe("Vigil: a channel that heals", () => {
 
 describe("Bots and sleep", () => {
   it("a bot does not wake a sleeping enemy with its basic attack, until the sleep is about to end", () => {
-    const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "pyra", controller: "bot" }, { champion: "grakk", controller: "human" }] });
+    const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [{ champion: "pyra", controller: "bot" }, { champion: "grakk", controller: "human" }] });
     const bot = championOfTeam(state, 0);
     const foe = championOfTeam(state, 1);
     const inputs = [null, emptyInput()];
@@ -391,7 +391,7 @@ describe("Bots and sleep", () => {
   });
 
   it("a ranged bot does not peel a sleeper off itself unless the shove ends in something solid", () => {
-    const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "pyra", controller: "bot" }, { champion: "grakk", controller: "human" }] });
+    const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [{ champion: "pyra", controller: "bot" }, { champion: "grakk", controller: "human" }] });
     const bot = championOfTeam(state, 0);
     const foe = championOfTeam(state, 1);
     const inputs = [null, emptyInput()];
@@ -418,7 +418,7 @@ describe("Bots and sleep", () => {
     // shove that lands somewhere else) do not decide the test. Eight seeds since the run went to Battlerite's near-instant
     // start and stop: the bot feeds in about a third of its matches (before, two thirds).
     for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) for (const foe of ["pyra", "cairn"]) {
-      const state = createMatch({ seed, mode: "duel", players: [{ champion: "hush", controller: "bot" }, { champion: foe, controller: "bot" }] });
+      const state = createMatch({ testGround: true, seed, mode: "duel", players: [{ champion: "hush", controller: "bot" }, { champion: foe, controller: "bot" }] });
       const me = championOfTeam(state, 0);
       for (let t = 0; t < 60 / TICK_DT && state.phase !== "matchEnd"; t++) {
         for (const e of step(state, [null, null])) {

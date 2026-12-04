@@ -61,7 +61,7 @@ function scene(foe = "grakk", ally?: string, obstacles: readonly ObstacleDef[] =
         ]
       : []),
   ];
-  const state = createMatch({ seed: 5, mode: "duel", players });
+  const state = createMatch({ testGround: true, seed: 5, mode: "duel", players });
   const inputs = players.map(() => emptyInput());
   const a = championOfTeam(state, 0);
   const s: Scene = {
@@ -908,7 +908,7 @@ describe("snapshots and bots", () => {
 
   it("a bot Gulp plays a duel through: it swallows and spits, and the match is the same every time", () => {
     const play = () => {
-      const state = createMatch({ seed: 11, mode: "duel", players: [{ champion: "gulp", controller: "bot", difficulty: "hard" }, { champion: "pyra", controller: "bot", difficulty: "hard" }] });
+      const state = createMatch({ testGround: true, seed: 11, mode: "duel", players: [{ champion: "gulp", controller: "bot", difficulty: "hard" }, { champion: "pyra", controller: "bot", difficulty: "hard" }] });
       const events: SimEvent[] = [];
       for (let i = 0; i < 60 * 30 && state.phase !== "matchEnd"; i++) events.push(...step(state, [null, null]));
       return { state, events };

@@ -11,7 +11,7 @@ const fired = (ev: SimEvent[], u: { id: number }) => of(ev, "abilityFire").filte
 const blows = (ids: string[]) => ids.filter((id) => ["projectile", "cone", "nova"].includes(abilityById(id)?.kind ?? ""));
 
 function scene(bot: ChampionId = "pyra", seed = 7) {
-  const state = createMatch({ seed, mode: "duel", players: [{ champion: "grakk", controller: "human" }, { champion: bot, controller: "bot", difficulty: "hard" }] });
+  const state = createMatch({ testGround: true, seed, mode: "duel", players: [{ champion: "grakk", controller: "human" }, { champion: bot, controller: "bot", difficulty: "hard" }] });
   const inputs: (PlayerInput | null)[] = [emptyInput(), null];
   for (let i = 0; i < (rules.countdown + 0.1) / TICK_DT; i++) step(state, inputs);
   const a = championOfTeam(state, 0);
@@ -80,7 +80,7 @@ describe("a bot against a parry", () => {
   });
 
   it("Trill's bot still throws Encore to an ally waiting on a button, away from the stance", () => {
-    const state = createMatch({ seed: 7, mode: "duel", players: [{ champion: "grakk", controller: "human" }, { champion: "trill", controller: "bot", difficulty: "hard" }, { champion: "cairn", controller: "human" }, { champion: "grakk", controller: "human" }] });
+    const state = createMatch({ testGround: true, seed: 7, mode: "duel", players: [{ champion: "grakk", controller: "human" }, { champion: "trill", controller: "bot", difficulty: "hard" }, { champion: "cairn", controller: "human" }, { champion: "grakk", controller: "human" }] });
     const inputs: (PlayerInput | null)[] = [emptyInput(), null, emptyInput(), emptyInput()];
     for (let i = 0; i < (rules.countdown + 0.1) / TICK_DT; i++) step(state, inputs);
     // Even slots are one side, odd ones the other: the bot (1) and its ally (3) against Grakk (0); Cairn (2) stands aside.

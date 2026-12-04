@@ -229,6 +229,7 @@ Drawings an arena's look uses as textures (`apps/client/src/game/render/arenaLoo
 | `arena/ivy-curtain.webp` | Ivy hanging from the top edge, repeats sideways (mirrored at each seam) | 1152×768, transparent |
 | `arena/ivy-drape.webp` | One cascade of ivy, isolated | 768×1152, transparent |
 | `arena/ivy-clump.webp` | A mat of ivy seen from above, isolated (lies on a wall's coping; stood up, it hides a curtain's end) | 768×768, transparent |
+| `arena/hedge.webp` | The clipped face of a box hedge (the Stone Arena's hedges, `render/Hedge.ts`): small leaves in rounded tufts, repeats both ways | 512×512, opaque, WebP quality 86; a tile is 1.6 m |
 | `arena/fence-iron.webp` | One section of wrought-iron fence, rails running off both sides at the same heights (mirrored at each seam) | 512×512, transparent |
 
 Generated with `/v1/images/generations` (`gpt-image-2.6-sunburst`, quality `high`, `background: transparent` for the
@@ -243,7 +244,7 @@ then the subject. What each subject has to say, or the result cannot be used:
 
 - **Flat**: "drawn straight on, completely flat and orthographic, no perspective, no wall, no ground, no shadow"
   (for the floor: "seen from directly above, a flat orthographic top-down map texture, completely flat even light").
-- **The colours, as hex**: ivy "deep moss (#3d5733), mid green (#5c7a44), light sage highlights (#8aa860); thin brown
+- **The colours, as hex**: ivy and the hedge "deep moss (#3d5733), mid green (#5c7a44), light sage highlights (#8aa860); thin brown
   woody stems (#4a3626)"; iron "blackened iron (#33291f) with a dull warm-grey highlight (#7a6a58)"; masonry
   "#8f897f, #9a9388 and #827c73"; paving "greyed warm beige weathered sandstone, desaturated … #a39683, #978a77 and
   #8b7f6d; setts and slate a little darker and greyer (#7d756b, #6c665f)".

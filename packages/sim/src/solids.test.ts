@@ -22,6 +22,7 @@ interface Scene {
 /** `champ` (team 0) against a Grakk (team 1) on the classic arena, past the countdown, neither doing anything. */
 function scene(champ = "haul"): Scene {
   const state = createMatch({
+    testGround: true,
     seed: 5,
     mode: "duel",
     arena: "classic",

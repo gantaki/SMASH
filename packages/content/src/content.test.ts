@@ -678,11 +678,13 @@ describe("the wall slam is one rule (§2.3)", () => {
 
   // ADR 0029: what a body hits decides the end of a shove. What an arena is built of and stands is hard and slams;
   // what breaks for the round (wood) is light and bumps: no stun, less damage than a slam.
-  it("is for what is hard: what an arena lays out that breaks (wood) bumps instead, with no stun and less damage", () => {
+  it("is for what is hard: what an arena lays out that gives (wood, a hedge) bumps instead, with no stun and less damage", () => {
     for (const layout of [...Object.values(arenas), lab]) {
       for (const o of layout.obstacles) {
         const impact = BODY_IMPACT[OBSTACLES[o.kind].body];
         if (o.kind === "bumper") expect(impact).toBe("bounce");
+        // A hedge gives like wood, though it stands for the whole match.
+        else if (o.kind === "hedge") expect(impact).toBe("bump");
         else expect(impact, `${o.kind} at ${o.x},${o.z}`).toBe("hp" in o ? "bump" : "slam");
       }
     }
@@ -829,24 +831,38 @@ describe("interface text", () => {
 });
 
 describe("arena", () => {
+  const classic = arenas.classic;
+  const radius = classic.shape?.kind === "circle" ? classic.shape.radius : arena.radius;
+  const spawns = classic.spawns ?? arena.spawns;
+
   it("is point-symmetric", () => {
-    for (const o of arena.obstacles) {
+    for (const o of classic.obstacles) {
       expect(
-        arena.obstacles.some((q) => q.kind === o.kind && Math.abs(q.x + o.x) < 1e-9 && Math.abs(q.z + o.z) < 1e-9),
+        classic.obstacles.some((q) => q.kind === o.kind && Math.abs(q.x + o.x) < 1e-9 && Math.abs(q.z + o.z) < 1e-9),
         `${o.kind} at ${o.x},${o.z}`,
       ).toBe(true);
     }
   });
 
-  it("is shaped by concrete walls, with room to walk between structures and clear spawns", () => {
-    const { obstacles, spawns, spawnSpread, radius } = arena;
+  it("is shaped by walls that cut sight, with room to walk between structures and clear spawns", () => {
+    const { obstacles } = classic;
+    const { spawnSpread } = arena;
     const reach = (o: (typeof obstacles)[number]) => ("radius" in o ? o.radius : Math.hypot(o.halfWidth, o.halfDepth));
     const widest = Math.max(...playableChampions.map((c) => c.stats.radius)) * 2;
-    const concrete = obstacles.filter((o) => o.kind === "concrete");
-    expect(concrete.length).toBeGreaterThanOrEqual(4);
-    for (const o of concrete) {
-      // A wall worth hiding behind: longer than a champion is wide several times over.
-      expect(o.halfWidth * 2).toBeGreaterThan(widest * 3);
+    const tall = obstacles.filter((o) => o.kind === "concrete");
+    expect(tall.length).toBeGreaterThanOrEqual(4);
+    for (const o of tall) {
+      if (!("halfWidth" in o)) continue;
+      // A wall worth hiding behind: longer than a champion is wide several times over, or one piece of a breached
+      // wall: another piece in line with it, a gap a champion goes through between them.
+      if (o.halfWidth * 2 > widest * 3) continue;
+      const along = { x: Math.cos(o.rotDeg * (Math.PI / 180)), z: Math.sin(o.rotDeg * (Math.PI / 180)) };
+      const partner = tall.find((q) => q !== o && "halfWidth" in q && q.rotDeg === o.rotDeg && Math.abs((q.x - o.x) * along.z - (q.z - o.z) * along.x) < 1e-6);
+      expect(partner, `${o.kind} at ${o.x},${o.z}`).toBeDefined();
+      if (!partner || !("halfWidth" in partner)) continue;
+      const gap = Math.hypot(partner.x - o.x, partner.z - o.z) - o.halfWidth - partner.halfWidth;
+      expect(gap).toBeGreaterThan(widest);
+      expect(o.halfWidth * 2 + partner.halfWidth * 2).toBeGreaterThan(widest * 3);
     }
     for (const o of obstacles) {
       expect(Math.hypot(o.x, o.z) + reach(o), `${o.kind} at ${o.x},${o.z}`).toBeLessThan(radius - widest);
@@ -860,6 +876,40 @@ describe("arena", () => {
       for (const q of obstacles) {
         if (q === o || o.kind === "crate" || q.kind === "crate") continue;
         expect(Math.hypot(o.x - q.x, o.z - q.z) - reach(o) - reach(q), `${o.kind} at ${o.x},${o.z} and ${q.kind} at ${q.x},${q.z}`).toBeGreaterThan(widest);
+      }
+    }
+  });
+
+  it("has every kind of cover, each doing its one thing: the open middle holds none", () => {
+    const kinds = new Set(classic.obstacles.map((o) => o.kind));
+    for (const k of ["concrete", "stone", "hedge", "wood", "crate"] as const) expect(kinds.has(k), k).toBe(true);
+    // A hedge hides like a wall and gives like wood: soft, tall, and it stands.
+    expect(OBSTACLES.hedge).toMatchObject({ body: "soft", tall: true, breaks: false, movable: false });
+    expect(BODY_IMPACT[OBSTACLES.hedge.body]).toBe("bump");
+    // How far the centre is from the nearest point of each one.
+    const near = (o: (typeof classic.obstacles)[number]): number => {
+      if ("radius" in o) return Math.hypot(o.x, o.z) - o.radius;
+      const a = o.rotDeg * (Math.PI / 180);
+      const u = Math.abs(-o.x * Math.cos(a) - o.z * Math.sin(a)) - o.halfWidth;
+      const v = Math.abs(o.x * Math.sin(a) - o.z * Math.cos(a)) - o.halfDepth;
+      return Math.hypot(Math.max(u, 0), Math.max(v, 0));
+    };
+    for (const o of classic.obstacles) expect(near(o), `${o.kind} at ${o.x},${o.z}`).toBeGreaterThan(classic.orbDais!);
+  });
+
+  it("crosses each flank with a line: one column between two hedges, a champion slips through each gap", () => {
+    const widest = Math.max(...playableChampions.map((c) => c.stats.radius)) * 2;
+    const columns = classic.obstacles.filter((o) => o.kind === "stone");
+    expect(columns).toHaveLength(2);
+    for (const c of columns) {
+      if (!("radius" in c)) continue;
+      // The hedges in line with it: running along the line through the column, one either side.
+      const line = classic.obstacles.filter((o) => o.kind === "hedge" && Math.abs(o.x - c.x) < 1e-9);
+      expect(line.map((h) => Math.sign(h.z - c.z)).sort(), `column at ${c.x},${c.z}`).toEqual([-1, 1]);
+      for (const h of line) {
+        if (!("halfWidth" in h)) continue;
+        expect(Math.abs(Math.cos(h.rotDeg * (Math.PI / 180)))).toBeLessThan(1e-9);
+        expect(Math.abs(h.z - c.z) - h.halfWidth - c.radius).toBeGreaterThan(widest);
       }
     }
   });

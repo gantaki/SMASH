@@ -28,7 +28,7 @@ import {
   type ZoneSpec,
 } from "@smash/content";
 import { layoutIdOf, layoutObstacles, layoutRifts, layoutShards, type LayoutId } from "./surfaces.ts";
-import { arenaShape, labFits, spawnsOf, wallReach } from "./floor.ts";
+import { arenaShape, groundIdOf, groundOf, labFits, spawnsOf, wallReach } from "./floor.ts";
 import type { Vec2 } from "./math.ts";
 import { createStats, type MatchStats } from "./stats.ts";
 
@@ -56,6 +56,11 @@ export interface MatchConfig {
   lab?: boolean;
   /** Which arena (GAME_DESIGN §2.7); the original stone one when left out. */
   arena?: ArenaId;
+  /**
+   * Tests only: fight on the frozen test ground (content `testGround`) instead of `arena`, so that a kit's tests do not
+   * move with the arenas' level design (ADR 0043). No client or server sets it.
+   */
+  testGround?: boolean;
 }
 
 /** The team a player slot belongs to. */
@@ -1109,8 +1114,8 @@ export function createMatch(config: MatchConfig): MatchState {
     units.push(c);
   }
   // The lab stands only where it fits: on a narrower arena the range opens on the arena itself.
-  const lab = config.mode === "training" && !!config.lab && labFits(arenas[config.arena ?? "classic"].shape ?? { kind: "circle", radius: arena.radius });
-  const layout: LayoutId = lab ? "lab" : (config.arena ?? "classic");
+  const lab = config.mode === "training" && !!config.lab && labFits(groundOf(config).shape ?? { kind: "circle", radius: arena.radius });
+  const layout: LayoutId = lab ? "lab" : groundIdOf(config);
   const obstacles = buildObstacles(layoutObstacles(layout), nextId);
   const state: MatchState = {
     config,

@@ -1,6 +1,6 @@
 // The training range's mechanics lab (GAME_DESIGN §2.6): floor surfaces and interactive objects, one scenario each.
 import { describe, expect, it, onTestFinished } from "vitest";
-import { arena, lab, pyra, rules, surfaces } from "@smash/content";
+import { arena, lab, pyra, rules, surfaces, testGround } from "@smash/content";
 import { knock } from "./combat.ts";
 import { hasStatus, setStatus, statusOf } from "./status.ts";
 import type { Ctx } from "./context.ts";
@@ -36,6 +36,7 @@ interface Lab {
 function labScene(champ = "pyra", opts: { lab?: boolean; mode?: "training" | "duel" } = {}): Lab {
   const mode = opts.mode ?? "training";
   const state = createMatch({
+    testGround: true,
     seed: 3,
     mode,
     lab: opts.lab ?? true,
@@ -84,7 +85,7 @@ describe("mechanics lab", () => {
 
     trainingCommand(s.state, { t: "toggleLab" });
     expect(s.state.training.lab).toBe(false);
-    expect(s.state.obstacles).toHaveLength(arena.obstacles.length);
+    expect(s.state.obstacles).toHaveLength(testGround.obstacles.length);
     expect(surfaceAt(s.state, ice.x, ice.z)).toBe(surfaces.stone);
     trainingCommand(s.state, { t: "toggleLab" });
     expect(s.state.obstacles.some((o) => o.kind === "bumper")).toBe(true);

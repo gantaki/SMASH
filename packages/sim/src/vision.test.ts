@@ -6,7 +6,7 @@ import { createRng } from "./rng.ts";
 import { applyStatus } from "./status.ts";
 
 function duel(): { state: MatchState; a: ChampionUnit; b: ChampionUnit } {
-  const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "grakk", controller: "human" }, { champion: "pyra", controller: "human" }] });
+  const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [{ champion: "grakk", controller: "human" }, { champion: "pyra", controller: "human" }] });
   for (const u of state.units) if (u.kind === "companion") u.respawn = 1e9;
   for (let i = 0, n = Math.round((rules.countdown + 0.1) / TICK_DT); i < n; i++) step(state, [emptyInput(), null]);
   return { state, a: championOfTeam(state, 0), b: championOfTeam(state, 1) };
