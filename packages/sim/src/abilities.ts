@@ -92,7 +92,7 @@ export function companionPushOf(state: MatchState, u: ChampionUnit, a: Ability):
   if (!c || !liesAsCover(c) || getChampion(u.champion).companion?.command.kind !== "roll") return null;
   const aim = aimDir(u);
   if (a.kind === "smash") {
-    if (Math.hypot(c.x - (u.x + aim.x * a.distance), c.z - (u.z + aim.z * a.distance)) >= a.radius + c.radius * rules.areaBodyFactor) return null;
+    if (Math.hypot(c.x - (u.x + aim.x * a.distance), c.z - (u.z + aim.z * a.distance)) >= smashRadius(u, a) + c.radius * rules.areaBodyFactor) return null;
     const dx = c.x - u.x;
     const dz = c.z - u.z;
     const d = Math.hypot(dx, dz);
@@ -539,10 +539,11 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     // The charged blow, when it is ready: its own hit, on its own circle, and the buff is spent.
     const empowered = !!a.empoweredOnHit && hasStatus(u, "empowered");
     const radius = smashRadius(u, a);
+    // Read before anything moves (the companion is knocked on from where it lay) and before the charge is spent (a
+    // charged blow reaches it on the wider circle too).
+    const push = companionPushOf(ctx.state, u, a);
     if (empowered) removeStatus(ctx, u, "empowered", "consumed");
     const onHit = empowered ? a.empoweredOnHit! : a.onHit;
-    // Read before anything moves: the companion is knocked on from where it lay.
-    const push = companionPushOf(ctx.state, u, a);
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
       if (Math.hypot(pos.x - cx, pos.z - cz) >= radius + pos.radius * rules.areaBodyFactor) continue;

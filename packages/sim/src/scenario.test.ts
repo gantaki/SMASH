@@ -1675,6 +1675,27 @@ describe("Cairn", () => {
     expect(pet2.respawn).toBe(0);
   });
 
+  it("a charged maul knocks the Boulder on from its wider circle, as its telegraph shows", () => {
+    const s = scene("cairn", "pyra", { companions: true });
+    const pet = out(companionOf(s.state, s.a)!);
+    place(s.a, -4.5, 12);
+    place(s.b, 8, -8);
+    // Beyond the plain circle, inside the charged one.
+    const z = 12 - maul.distance - maul.radius - pet.radius * rules.areaBodyFactor - 0.2;
+    Object.assign(pet, { x: -4.5, z, mode: "cover", modeTime: 20 });
+    // The plain blow does not reach it.
+    s.press(0, "primary", -4.5, 9);
+    expect(of(s.run(maul.castTime! + 0.05), "companionPush")).toHaveLength(0);
+    expect(companionPushOf(s.state, s.a, maul)).toBeNull();
+    s.run(maul.charges!.every + 0.1);
+    expect(hasStatus(s.a, "empowered")).toBe(true);
+    expect(companionPushOf(s.state, s.a, maul)?.unit).toBe(pet);
+    s.press(0, "primary", -4.5, 9);
+    const ev = s.run(maul.castTime! + 0.05);
+    expect(of(ev, "companionPush")).toHaveLength(1);
+    expect(pet.mode).toBe("roll");
+  });
+
   it("as a bot, knocks the Boulder on at an enemy beyond the maul's reach and does not call the blow off", () => {
     const s = scene("cairn", "pyra", { companions: true, controllers: ["bot", "human"] });
     const pet = out(companionOf(s.state, s.a)!);
