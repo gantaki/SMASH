@@ -776,7 +776,6 @@ describe("Effigy: what is done to the wax is done to the victim", () => {
     const ev = s.run(0.8);
     expect(damageTo(ev, s.b)).toBeCloseTo(drip.onHit.damage * effigy.share);
     expect(s.b.hp).toBeCloseTo(hp - drip.onHit.damage * effigy.share);
-    expect(hasStatus(s.b, "slow")).toBe(true);
     // The wax itself is untouched, and takes no status.
     expect(doll.hp).toBe(effigy.hp);
     expect(doll.status).toEqual({});

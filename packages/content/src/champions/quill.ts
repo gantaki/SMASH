@@ -1,13 +1,9 @@
 import { hoglet } from "../companions.ts";
-import type { StatusSpec } from "../statuses.ts";
 import type { BarbsSpec, BristleAbility, Champion, FanSpec, ProjectileSpec } from "../types.ts";
 import { withEx } from "./ex.ts";
 
 const VENOM = "#e455c8";
 const BONE = "#f4f0dc";
-
-/** The light snare every short quill carries, like the other basic attacks. */
-const SNARE: StatusSpec = { id: "slow", amount: 0.25, duration: 0.6, fading: true };
 
 /**
  * The quills he leaves stuck in an enemy: every hit of his adds one (a whole spray counts once), up to five, and the
@@ -21,7 +17,7 @@ const SHORT_QUILL: ProjectileSpec = {
   speed: 32,
   range: 7,
   radius: 0.18,
-  onHit: { damage: 4, status: [SNARE], barbs: 1 },
+  onHit: { damage: 4, barbs: 1 },
   visual: { core: BONE, glow: VENOM, size: 0.065, shape: "quill", length: 0.75 },
   cratePush: 0.5,
 };
@@ -73,7 +69,7 @@ export const quill: Champion = {
       kind: "projectile",
       id: "quill.quillSpray",
       name: "Quill Spray",
-      description: "A fan of {5} short quills ({short range}): {4 damage} and a fading [slow] each. Point-blank all five hit, further off three, at full reach one. Every hit sticks a [quills] in.",
+      description: "A fan of {5} short quills ({short range}): {4 damage} each. Point-blank all five hit, further off three, at full reach one. Every hit sticks a [quills] in.",
       icon: "spray",
       cooldown: 0.45,
       castTime: 0.3,

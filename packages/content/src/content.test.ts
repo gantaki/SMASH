@@ -638,6 +638,20 @@ describe("projectiles do not pass through what they should hit", () => {
   });
 });
 
+describe("a basic attack", () => {
+  it("carries no slow of its own, as none of Battlerite's does: a slow on one is a reward (an empowered hit)", () => {
+    const plain = (a: Ability) => {
+      const r = a as { onHit?: OnHit; kindled?: { onHit: OnHit } };
+      return [r.onHit, r.kindled?.onHit].filter((h): h is OnHit => !!h);
+    };
+    for (const c of playableChampions) {
+      const a = c.abilities.primary!;
+      for (const v of [a, ...(a.ex ? [a.ex] : [])])
+        for (const h of plain(v)) expect(h.status?.some((s) => s.id === "slow") ?? false, v.id).toBe(false);
+    }
+  });
+});
+
 describe("the moment after a cast (rules.afterCast)", () => {
   it("is shorter than a basic attack's cooldown, so it never slows the attack down", () => {
     for (const c of playableChampions) {

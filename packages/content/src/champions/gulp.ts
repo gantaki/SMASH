@@ -61,7 +61,7 @@ export const gulp: Champion = {
       kind: "projectile",
       id: "gulp.spitball",
       name: "Spitball",
-      description: "A spitball: {10 damage} and a fading {25%} [slow]. With his mouth full this button is *Spit Out*: what he holds flies out along the aim.",
+      description: "A spitball: {10 damage}. With his mouth full this button is *Spit Out*: what he holds flies out along the aim.",
       icon: "spitball",
       // A shot every 0.65 s: 15.4 damage a second (9 was 13.8, the low end of the roster).
       cooldown: 0.35,
@@ -70,7 +70,7 @@ export const gulp: Champion = {
       speed: 30,
       range: 10,
       radius: 0.3,
-      onHit: { damage: 10, status: [{ id: "slow", amount: 0.25, duration: 0.6, fading: true }] },
+      onHit: { damage: 10 },
       visual: { core: "#f2fbff", glow: SPIT, size: 0.14 },
       cratePush: 1,
       color: SPIT,

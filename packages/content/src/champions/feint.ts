@@ -32,7 +32,7 @@ export const feint: Champion = {
       kind: "projectile",
       id: "feint.quickFeather",
       name: "Quick Feather",
-      description: "A fast feather ({mid range}): {9 damage} and a fading {25%} [slow]. Your *Double* throws the same one from where it stands, for {50%} of the damage.",
+      description: "A fast feather ({mid range}): {9 damage}. Your *Double* throws the same one from where it stands, for {50%} of the damage.",
       icon: "quickFeather",
       // A shot every 0.55 s: 16.4 damage a second alone, 24.5 with the Double's copy landing too.
       cooldown: 0.25,
@@ -41,7 +41,7 @@ export const feint: Champion = {
       speed: 32,
       range: 9,
       radius: 0.25,
-      onHit: { damage: 9, status: [{ id: "slow", amount: 0.25, duration: 0.5, fading: true }] },
+      onHit: { damage: 9 },
       visual: { core: WHITE, glow: INK, size: 0.12, shape: "quill", length: 0.7 },
       cratePush: 1,
       color: WHITE,

@@ -20,7 +20,7 @@ describe("kit table", () => {
       for (const key of ["LMB", "RMB", "Space", "Q", "E", "R", "X"]) expect(titles.some((t) => t.startsWith(`${key} · `)), `${c.id} ${key}`).toBe(true);
     }
     expect(field("pyra", "LMB", "onHit · damage")).toMatchObject({ path: "abilities.primary.onHit.damage", base: 11 });
-    expect(field("pyra", "LMB", "onHit · status · slow · duration")?.base).toBe(0.7);
+    expect(field("pyra", "RMB", "onHit · status · burn · duration")?.base).toBe(3);
     expect(field("pyra", "Stats", "hp")?.base).toBe(170);
   });
 

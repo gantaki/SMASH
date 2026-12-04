@@ -475,14 +475,16 @@ describe("cancelling a cast", () => {
 describe("slows", () => {
   it("a fading snare starts at full strength and wears off linearly", () => {
     const s = scene("grakk", "pyra");
-    const cleave = grakk.abilities.primary!;
-    const snare = cleave.kind === "cone" ? cleave.onHit.status?.find((st) => st.id === "slow") : undefined;
-    if (!snare) throw new Error("expected a cone with a slow");
+    // The Axe Throw's (a basic attack carries no slow of its own).
+    const axe = grakk.abilities.secondary!;
+    const snare = axe.kind === "projectile" ? axe.onHit.status?.find((st) => st.id === "slow") : undefined;
+    if (!snare || axe.kind !== "projectile") throw new Error("expected a shot with a slow");
     const { amount = 0, duration } = snare;
     place(s.a, 0, 15);
     place(s.b, 0, 13);
-    s.press(0, "primary", 0, 0);
-    s.run(cleave.castTime! + TICK_DT);
+    s.press(0, "secondary", 0, 0);
+    // Wound up, and flown until it reaches her (1.5 m from his edge to hers).
+    for (let t = 0; t < axe.castTime! + 1 && !statusOf(s.b, "slow"); t += TICK_DT) s.run(TICK_DT);
     expect(statusOf(s.b, "slow")?.fading).toBe(true);
     expect(currentSlow(s.b)).toBeCloseTo(amount, 1);
     s.run(duration / 2);
@@ -493,13 +495,14 @@ describe("slows", () => {
     expect(s.b.vx).toBeCloseTo(rules.movement.speed, 3);
   });
 
-  it("a light snare does not replace a heavier slow", () => {
+  it("a lighter snare does not replace a heavier slow", () => {
     const s = scene("grakk", "pyra");
     place(s.a, 5, 14);
     place(s.b, 5, 12);
+    // Heavier than the Axe Throw's 40%.
     setStatus(s.b, "slow", { time: 1.5, amount: 0.5 });
-    s.press(0, "primary", 5, 0);
-    s.run(0.4);
+    s.press(0, "secondary", 5, 0);
+    s.run(0.6);
     expect(s.b.hp).toBeLessThan(s.b.maxHp);
     expect(statusOf(s.b, "slow")?.fading).toBe(false);
     expect(currentSlow(s.b)).toBe(0.5);

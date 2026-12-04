@@ -31,7 +31,7 @@ export const trill: Champion = {
       kind: "projectile",
       id: "trill.note",
       name: "Note",
-      description: "A note: {9 damage} and a fading {20%} [slow]. Through your ally, their running cooldowns jump {0.5 s} on. Through the *Fork*, it rings it.",
+      description: "A note: {9 damage}. Through your ally, their running cooldowns jump {0.5 s} on. Through the *Fork*, it rings it.",
       icon: "note",
       // A shot every 0.55 s: 16.4 damage a second, a little over Hush's dust (8 was 14.5).
       cooldown: 0.25,
@@ -40,7 +40,7 @@ export const trill: Champion = {
       speed: 30,
       range: 11,
       radius: 0.3,
-      onHit: { damage: 9, status: [{ id: "slow", amount: 0.2, duration: 0.5, fading: true }] },
+      onHit: { damage: 9 },
       // An ally in the line of fire plays a little faster: every note takes half a second off what they are waiting for.
       allyCooldown: 0.5,
       throughCompanion: { kind: "ring" },

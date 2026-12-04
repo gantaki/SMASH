@@ -30,7 +30,7 @@ export const wick: Champion = {
       kind: "projectile",
       id: "wick.drip",
       name: "Drip",
-      description: "A drop of hot wax: {10 damage} and a fading {25%} [slow]. On a foe under her *Hex Candle* it feeds the candle: {4} more to its burst, up to {3} times.",
+      description: "A drop of hot wax: {10 damage}. On a foe under her *Hex Candle* it feeds the candle: {4} more to its burst, up to {3} times.",
       icon: "drip",
       // A shot every 0.7 s: 14.3 damage a second; what it is for is the candle it feeds.
       cooldown: 0.4,
@@ -39,7 +39,7 @@ export const wick: Champion = {
       speed: 30,
       range: 10.5,
       radius: 0.3,
-      onHit: { damage: 10, status: [{ id: "slow", amount: 0.25, duration: 0.6, fading: true }], feedsDoom: { damage: 4, times: 3 } },
+      onHit: { damage: 10, feedsDoom: { damage: 4, times: 3 } },
       visual: { core: "#fff6dc", glow: WAX, size: 0.14 },
       cratePush: 1,
       color: WAX,

@@ -33,7 +33,7 @@ export const latch: Champion = {
       kind: "cone",
       id: "latch.fang",
       name: "Fang",
-      description: "After a {0.2 s} wind-up, a slash of his hooks: {11 damage} and a fading {25%} [slow]. [empowered] by any landing of his: {24 damage}, a {40%} [slow] for {1 s}, and he heals {8}.",
+      description: "After a {0.2 s} wind-up, a slash of his hooks: {11 damage}. [empowered] by any landing of his: {24 damage}, a {40%} [slow] for {1 s}, and he heals {8}.",
       icon: "fang",
       cooldown: 0.3,
       castTime: 0.2,
@@ -41,7 +41,7 @@ export const latch: Champion = {
       range: 2.6,
       halfAngleDeg: 50,
       // Weak by design: the strike that matters is the one after a landing.
-      onHit: { damage: 11, status: [{ id: "slow", duration: 0.6, amount: 0.25, fading: true }] },
+      onHit: { damage: 11 },
       // The strike after a landing feeds him (December 2026): a diver with no way to win back what a shield took.
       empoweredOnHit: { damage: 24, status: [{ id: "slow", duration: 1, amount: 0.4 }], healsCaster: 8 },
       color: SILK,

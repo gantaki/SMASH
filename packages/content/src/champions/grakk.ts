@@ -20,7 +20,7 @@ export const grakk: Champion = {
       kind: "cone",
       id: "grakk.cleave",
       name: "Cleave",
-      description: "After a {0.3 s} wind-up, an axe chop straight ahead: {13 damage} and a fading {25%} [slow]. Empowered after *Counter*: {22 damage} and a {50%} [slow] for {1.5 s}.",
+      description: "After a {0.3 s} wind-up, an axe chop straight ahead: {13 damage}. Empowered after *Counter*: {22 damage} and a {50%} [slow] for {1.5 s}.",
       icon: "cleave",
       // A chop every 0.65 s: wind-up 0.3 + cooldown 0.35.
       cooldown: 0.35,
@@ -29,7 +29,7 @@ export const grakk: Champion = {
       // A chop, not a sweep: a narrow wedge (was ±60°, 2.9 m).
       range: 3,
       halfAngleDeg: 25,
-      onHit: { damage: 13, status: [{ id: "slow", duration: 0.6, amount: 0.25, fading: true }] },
+      onHit: { damage: 13 },
       empoweredOnHit: { damage: 22, status: [{ id: "slow", duration: 1.5, amount: 0.5 }] },
       color: GOLD,
       // Spine slash and hit; in code a crescent on the floor and, while empowered, gold dripping from his hand.

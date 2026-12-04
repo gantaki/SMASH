@@ -37,7 +37,7 @@ export const lune: Champion = {
       range: 9,
       radius: 0.28,
       // Little damage on its own (16 a volley): what it is for is the light, which carries every shove further.
-      onHit: { damage: 4, status: [{ id: "slow", duration: 0.5, amount: 0.25, fading: true }], light: { maxStacks: 5, duration: 2 } },
+      onHit: { damage: 4, light: { maxStacks: 5, duration: 2 } },
       visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.12 },
       cratePush: 1,
       color: LILAC,

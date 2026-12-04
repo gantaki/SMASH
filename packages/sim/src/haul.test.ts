@@ -96,14 +96,14 @@ const WALL_FACE = 8 - wall.halfDepth;
 const stunned = (ev: SimEvent[], u: { id: number }) => of(ev, "status").some((e) => e.unit === u.id && e.status === "stun");
 
 describe("Gaff", () => {
-  it("is a melee cone: its damage and a snare on who stands in it, nothing on who stands beside it", () => {
+  it("is a melee cone: its damage on who stands in it, and no slow; nothing on who stands beside it", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, -6 + gaff.range - 0.5, 4.5);
     s.press(0, "primary", s.b.x, s.b.z);
     const ev = s.run((gaff.castTime ?? 0) + 0.1);
     expect(damageTo(ev, s.b)).toBe(gaff.onHit.damage);
-    expect(hasStatus(s.b, "slow")).toBe(true);
+    expect(hasStatus(s.b, "slow")).toBe(false);
     expect(s.b.forced).toBeNull();
   });
 });

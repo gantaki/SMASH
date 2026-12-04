@@ -34,7 +34,7 @@ export const hush: Champion = {
         kind: "projectile",
         id: "hush.mothdust",
         name: "Mothdust",
-        description: "A dust bolt: {8 damage} and a fading {20%} [slow]; she heals {2}. Passes through your ally, who gets [regen] {4} a second for {1.5 s}, and feeds the *Lantern Moth*.",
+        description: "A dust bolt: {8 damage}, and she heals {2}. Passes through your ally, who gets [regen] {4} a second for {1.5 s}, and feeds the *Lantern Moth*.",
         icon: "mothdust",
         // A shot every 0.55 s: 14.5 damage a second, as Trill's note (7 was 12.7, the lowest in the roster: a support
         // has to be able to duel, as Battlerite's did; December 2026).
@@ -45,7 +45,7 @@ export const hush: Champion = {
         range: 11,
         radius: 0.3,
         // Every dust that lands gives her a little back (Battlerite's Pestilus: 3 a moth).
-        onHit: { damage: 8, status: [{ id: "slow", amount: 0.2, duration: 0.5, fading: true }], healsCaster: 2 },
+        onHit: { damage: 8, healsCaster: 2 },
         throughAlly: [DUST_REGEN],
         throughCompanion: { kind: "feed" },
         visual: { core: PALE, glow: FOXFIRE, size: 0.13 },

@@ -21,7 +21,7 @@ export const cairn: Champion = {
       kind: "smash",
       id: "cairn.maul",
       name: "Maul",
-      description: "After a {0.4 s} wind-up, slams the ground ahead: {16 damage} and a fading {25%} [slow]. Bats crates away and knocks a resting *Boulder* on.",
+      description: "After a {0.4 s} wind-up, slams the ground ahead: {16 damage}. Bats crates away and knocks a resting *Boulder* on.",
       icon: "maul",
       cooldown: 0.45,
       castTime: 0.4,
@@ -29,7 +29,7 @@ export const cairn: Champion = {
       // The circle starts under his feet and reaches 3.8 m.
       distance: 2,
       radius: 1.8,
-      onHit: { damage: 16, status: [{ id: "slow", duration: 0.6, amount: 0.25, fading: true }] },
+      onHit: { damage: 16 },
       // A crate under the blow is batted away: enough to hurt whoever it reaches.
       cratePush: 10,
       // The Boulder lying there is knocked on, like a ball off a cue.

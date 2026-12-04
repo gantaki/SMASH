@@ -21,8 +21,8 @@ const DRUM: MagazineSpec = { rounds: 6, reload: 0.8, idle: 1, damage: [3, 4, 5, 
 const NUDGE: CompanionInteraction = { kind: "nudge", distance: 1.5, speed: 14 };
 
 /**
- * One revolver bullet: fast and narrow, and it does not slow. Her way of keeping a distance is the Kickback, not the
- * basic attack: six snares in a row would never let go of whoever they hit.
+ * One revolver bullet: fast and narrow, and like every basic attack it does not slow. Her way of keeping a distance is
+ * the Kickback.
  */
 const BULLET: ProjectileSpec = {
   speed: 36,
