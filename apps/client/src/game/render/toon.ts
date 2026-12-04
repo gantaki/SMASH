@@ -5,6 +5,7 @@
 import * as THREE from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
 import { isShared, share } from "./gfx.ts";
+import { setZoneRole, zonePatch, type ZoneRole } from "./zone.ts";
 
 /** Light bands: core shadow, half tone, lit. Hard steps read as cel shading; the floor keeps shadows coloured. */
 const BANDS = [0.32, 0.64, 1];
@@ -50,9 +51,13 @@ export function setInkAmbient(hemi: THREE.HemisphereLight): void {
   ambient.value.copy(hemi.groundColor).lerp(hemi.color, AMBIENT_MIX).multiplyScalar(hemi.intensity);
 }
 
-export function toon(color: THREE.ColorRepresentation, map: THREE.Texture | null = null): THREE.MeshToonMaterial {
+/**
+ * A toon surface: flat ambient, and sudden death's mark (zone.ts). `role` is what it is to the void: a thing is eaten
+ * (the default), the ground is covered by the void's floor, a body darkens.
+ */
+export function toon(color: THREE.ColorRepresentation, map: THREE.Texture | null = null, role: ZoneRole = "thing"): THREE.MeshToonMaterial {
   const m = new THREE.MeshToonMaterial({ color, map, gradientMap: gradientMap() });
-  m.onBeforeCompile = (shader) => {
+  zonePatch(m, "toon-flat-ambient", true, (shader) => {
     shader.uniforms.inkAmbient = ambient;
     shader.fragmentShader = shader.fragmentShader
       .replace("void main() {", "uniform vec3 inkAmbient;\nvoid main() {")
@@ -60,9 +65,19 @@ export function toon(color: THREE.ColorRepresentation, map: THREE.Texture | null
         "#include <lights_fragment_end>",
         "#include <lights_fragment_end>\n\treflectedLight.indirectDiffuse = inkAmbient * BRDF_Lambert( diffuseColor.rgb );",
       );
-  };
-  m.customProgramCacheKey = () => "toon-flat-ambient";
+  });
+  if (role !== "thing") setZoneRole(m, role);
   return m;
+}
+
+/**
+ * A copy of a toon material (a champion's model is cloned for each view, characters.ts). A clone does not carry the
+ * original's `onBeforeCompile`, so the copy has sudden death's mark put back on (and only that: such a copy has never
+ * had the flat ambient, and the champions are drawn as they look with the hemisphere's).
+ */
+export function toonCopy(m: THREE.Material): THREE.Material {
+  const c = m.clone();
+  return c instanceof THREE.MeshToonMaterial ? zonePatch(c, "toon-hemi", true) : c;
 }
 
 let paint: THREE.MeshToonMaterial | null = null;
@@ -111,7 +126,7 @@ export function setInkViewport(w: number, h: number, pixelRatio: number): void {
 export function inkMaterial(weight = 1): THREE.MeshBasicMaterial {
   const m = new THREE.MeshBasicMaterial({ color: INK_COLOR, side: THREE.BackSide });
   const inkWeight = { value: weight };
-  m.onBeforeCompile = (shader) => {
+  zonePatch(m, "ink", false, (shader) => {
     shader.uniforms.inkResolution = resolution;
     shader.uniforms.inkWidth = width;
     shader.uniforms.inkWorld = world;
@@ -147,8 +162,7 @@ export function inkMaterial(weight = 1): THREE.MeshBasicMaterial {
         vec4 inkBack = projectionMatrix * vec4(mvPosition.xy, mvPosition.z - inkDepth, 1.0);
         gl_Position.z = inkBack.z / inkBack.w * gl_Position.w;`,
       );
-  };
-  m.customProgramCacheKey = () => "ink";
+  });
   return m;
 }
 

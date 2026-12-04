@@ -844,8 +844,13 @@ describe("arena", () => {
     }
   });
 
-  it("keeps the orb inside the final zone", () => {
-    expect(arena.suddenDeath.zone.minRadius).toBeGreaterThan(arena.orb.radius + 2);
+  it("closes the safe zone completely, and keeps the orb out of the void at the end", () => {
+    const sd = arena.suddenDeath;
+    expect(sd.zone.minRadius).toBe(0);
+    // The void stops `gap` metres out from where the zone stops: the orb at the centre is never swallowed.
+    expect(sd.zone.minRadius + sd.void.gap).toBeGreaterThan(arena.orb.radius + 2);
+    // The void hurts more than the ring before it, or it is no edge at all.
+    expect(sd.void.damage).toBeGreaterThan(sd.zone.damage);
   });
 
   it("describes every status consistently (statuses.ts)", () => {

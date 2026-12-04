@@ -31,6 +31,8 @@ import {
   type SimEvent,
 } from "./index.ts";
 import { knock } from "./combat.ts";
+import { obstaclePenetration } from "./geometry.ts";
+import { stopSuddenDeath } from "./hazards.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import type { Ctx } from "./context.ts";
 import { applyStatus } from "./status.ts";
@@ -899,6 +901,71 @@ describe("sudden death", () => {
     expect(s.state.suddenDeath.zoneRadius).toBeCloseTo(arena.radius - 10.15 * cfg.zone.shrinkSpeed, 1);
     const zoneHits = of(s.events, "damage").filter((e) => e.target === s.a.id && e.source === -1);
     expect(zoneHits.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it("closes the zone completely; the void follows it at its gap and stops with it", () => {
+    const s = scene();
+    // At the very centre: once the zone has closed, even that is not safe.
+    place(s.a, 0, 0);
+    place(s.b, -1, 0);
+    s.state.roundTime = cfg.startAt;
+    s.run(0.1);
+    expect(s.state.suddenDeath.voidRadius).toBeCloseTo(s.state.suddenDeath.zoneRadius + cfg.void.gap, 6);
+    // Long enough for any arena's reach to close.
+    s.state.suddenDeath.startedAt -= 1000;
+    s.run(0.1);
+    expect(s.state.suddenDeath.zoneRadius).toBe(0);
+    expect(s.state.suddenDeath.voidRadius).toBe(cfg.void.gap);
+    // Nowhere is safe now: even the centre takes the zone's damage, not the void's.
+    const hp = s.a.hp;
+    s.run(cfg.zone.tickInterval * 2 + 0.05);
+    const hits = of(s.events, "damage").filter((e) => e.target === s.a.id && e.source === -1);
+    expect(hits.length).toBeGreaterThanOrEqual(2);
+    expect(hits.every((e) => e.amount === cfg.zone.damage)).toBe(true);
+    expect(s.a.hp).toBeLessThan(hp);
+  });
+
+  it("deals the void's damage a tick beyond its edge", () => {
+    const s = scene();
+    place(s.b, 0, 0);
+    s.state.roundTime = cfg.startAt;
+    s.run(0.05);
+    s.state.suddenDeath.startedAt -= 1000;
+    s.run(0.05);
+    place(s.a, cfg.void.gap + 1.5, 0);
+    s.a.zoneTick = 0;
+    const ev = s.run(cfg.zone.tickInterval * 2 + 0.1);
+    const hits = of(ev, "damage").filter((e) => e.target === s.a.id && e.source === -1);
+    expect(hits).toHaveLength(3);
+    expect(hits.every((e) => e.amount === cfg.void.damage)).toBe(true);
+  });
+
+  it("puts out what the void has passed all of, without breaking it, and gives it back next round", () => {
+    const s = scene();
+    place(s.a, 0, 0);
+    place(s.b, 0.5, 0);
+    const far = s.state.obstacles.filter((o) => o.alive);
+    expect(far.length).toBeGreaterThan(0);
+    s.state.roundTime = cfg.startAt;
+    s.run(0.05);
+    // The void at the centre's gap: every obstacle further out than that is gone, the rest stands.
+    s.state.suddenDeath.startedAt -= 1000;
+    const ev = s.run(0.05);
+    const reach = (o: (typeof far)[number]) => (o.shape === "circle" ? o.radius : Math.hypot(o.halfWidth, o.halfDepth));
+    const gone = far.filter((o) => Math.hypot(o.x, o.z) - reach(o) > cfg.void.gap);
+    expect(gone.length).toBeGreaterThan(0);
+    for (const o of gone) expect(o.alive, o.kind).toBe(false);
+    expect(of(ev, "obstacleVoid").map((e) => e.id).sort()).toEqual(
+      far.filter((o) => !o.alive).map((o) => o.id).sort(),
+    );
+    // Put out, not broken: no debris, its health untouched, and nothing blocks where it stood.
+    expect(of(ev, "obstacleBreak")).toHaveLength(0);
+    const o = gone[0]!;
+    expect(o.hp).toBe(o.maxHp);
+    expect(obstaclePenetration(o, o.x, o.z, 0.5)).toBeNull();
+    // Turning sudden death off (the training range's switch) brings it back, as a new round does.
+    stopSuddenDeath(s.state);
+    for (const q of far) expect(q.alive, q.kind).toBe(true);
   });
 
   it("is the zone alone: no rifts open on an arena that has none", () => {

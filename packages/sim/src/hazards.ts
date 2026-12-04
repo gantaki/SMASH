@@ -1,11 +1,11 @@
 // Arena events: the orb, sudden death (the shrinking zone), and a layout's rifts (cracks that erupt like geysers).
 
 import { arena, rules } from "@smash/content";
-import { hurt } from "./combat.ts";
+import { hurt, removeObstacle } from "./combat.ts";
 import type { Ctx } from "./context.ts";
 import { arenaShape, wallReach } from "./floor.ts";
-import { polylineDistance } from "./geometry.ts";
-import { isAirborne, resetOrbMotion, type MatchState, type Rift } from "./state.ts";
+import { obstacleDistance, polylineDistance } from "./geometry.ts";
+import { isAirborne, isFurrow, resetOrbMotion, type MatchState, type Rift } from "./state.ts";
 import { applyStatuses } from "./status.ts";
 
 export function updateOrb(ctx: Ctx): void {
@@ -26,11 +26,19 @@ export function startSuddenDeath(ctx: Ctx): void {
   sd.active = true;
   sd.startedAt = ctx.state.roundTime;
   sd.zoneRadius = wallReach(arenaShape(ctx.state));
+  sd.voidRadius = sd.zoneRadius + arena.suddenDeath.void.gap;
   ctx.events.push({ t: "suddenDeath" });
 }
 
 export function stopSuddenDeath(state: MatchState): void {
-  state.suddenDeath = { active: false, startedAt: 0, zoneRadius: wallReach(arenaShape(state)) };
+  const reach = wallReach(arenaShape(state));
+  state.suddenDeath = { active: false, startedAt: 0, zoneRadius: reach, voidRadius: reach };
+  // What the void took comes back (the training range's switch; a new round resets the obstacles anyway).
+  for (const o of state.obstacles) {
+    if (!o.voided) continue;
+    o.alive = true;
+    o.voided = false;
+  }
 }
 
 /**
@@ -83,18 +91,53 @@ export function updateSuddenDeath(ctx: Ctx): void {
     startSuddenDeath(ctx);
   }
   sd.zoneRadius = Math.max(cfg.zone.minRadius, wallReach(arenaShape(state)) - (state.roundTime - sd.startedAt) * cfg.zone.shrinkSpeed);
+  sd.voidRadius = sd.zoneRadius + cfg.void.gap;
   for (const u of state.units) {
     // (Not one inside another unit: it is off the field.)
     if (u.kind !== "champion" || u.dead || u.inside >= 0) continue;
-    if (Math.hypot(u.x, u.z) <= sd.zoneRadius) {
+    const r = Math.hypot(u.x, u.z);
+    if (!outsideZone(state, u.x, u.z)) {
       u.zoneTick = 0;
       continue;
     }
+    // One clock for the ring and the void: the tick that comes deals what the place it finds the champion in deals.
     u.zoneTick -= dt;
     if (u.zoneTick <= 0) {
       u.zoneTick = cfg.zone.tickInterval;
-      hurt(ctx, u, cfg.zone.damage, null, { dot: true });
+      hurt(ctx, u, r > sd.voidRadius ? cfg.void.damage : cfg.zone.damage, null, { dot: true });
     }
+  }
+  swallowObstacles(ctx, sd.voidRadius);
+}
+
+/**
+ * Whether a point is outside sudden death's safe zone (while it is on). A zone closed to nothing is no zone: its very
+ * centre is outside too, so nowhere is safe.
+ */
+export function outsideZone(state: MatchState, x: number, z: number): boolean {
+  const sd = state.suddenDeath;
+  return sd.active && (sd.zoneRadius <= 0 || Math.hypot(x, z) > sd.zoneRadius);
+}
+
+/**
+ * What the void has passed all of is gone from the fight: it no longer blocks, is hit or is pushed. The arena's own
+ * obstacles are only put out (`alive` false, without breaking: no debris, no fuse), so the next round has them back;
+ * what an ability raised is taken off for good. The arena's wall stays: it is the edge of the map, and nobody lives
+ * long enough beyond the void to reach it.
+ */
+function swallowObstacles(ctx: Ctx, voidRadius: number): void {
+  for (const o of [...ctx.state.obstacles]) {
+    if (!o.alive && o.opens === undefined) continue;
+    if (obstacleDistance(o, 0, 0) <= voidRadius) continue;
+    if (o.kind === "wall" || isFurrow(o)) {
+      removeObstacle(ctx, o);
+    } else {
+      o.alive = false;
+      o.voided = true;
+      o.fuse = -1;
+      o.vx = o.vz = 0;
+    }
+    ctx.events.push({ t: "obstacleVoid", id: o.id, kind: o.kind, x: o.x, z: o.z });
   }
 }
 

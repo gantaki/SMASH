@@ -24,3 +24,13 @@ it("honours the replay time scale and discards elapsed time on an offline pause"
   expect(offline.advance(30000, true, () => 1).ticks).toBe(0);
   expect(offline.advance(30000 + 1000 / 60, false, () => 1).ticks).toBe(1);
 });
+
+it("tells the time scale the real time a slow frame took, not the clamped one", () => {
+  const clock = new MatchClock(0, true);
+  const seen: number[] = [];
+  const result = clock.advance(800, false, (elapsed) => (seen.push(elapsed), 1));
+  expect(seen).toEqual([0.8]);
+  expect(result.visualDt).toBe(0.05);
+  expect(new MatchClock(0, false).advance(800, true, (elapsed) => (seen.push(elapsed), 1)).ticks).toBe(0);
+  expect(seen).toEqual([0.8, 0]);
+});

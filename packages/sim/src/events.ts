@@ -150,6 +150,8 @@ export type SimEvent =
   | { t: "energy"; unit: number; amount: number }
   | { t: "obstacleHit"; id: number; kind: ObstacleKind; x: number; z: number }
   | { t: "obstacleBreak"; id: number; kind: ObstacleKind; x: number; z: number }
+  /** Sudden death's void has passed all of it: it is gone from the fight without breaking (hazards.ts). */
+  | { t: "obstacleVoid"; id: number; kind: ObstacleKind; x: number; z: number }
   /** A wall was raised by an ability. */
   | { t: "wallRaise"; id: number; x: number; z: number }
   /** A raised wall's time was up and it crumbled. */
@@ -188,6 +190,8 @@ export type SimEvent =
   | { t: "shardSpawn"; id: number; kind: ShardKind; x: number; z: number }
   /** A champion walked over a shard and took it: `amount` health or energy (what it gives, not what was missing). */
   | { t: "shardTake"; id: number; kind: ShardKind; unit: number; amount: number; x: number; z: number }
+  /** Sudden death's void came to a shard: it is gone, untaken (objectives.ts). */
+  | { t: "shardVoid"; id: number; kind: ShardKind; x: number; z: number }
   | { t: "suddenDeath" }
   | { t: "riftWarn"; id: number }
   | { t: "riftErupt"; id: number }

@@ -18,6 +18,7 @@ import { waterLevel } from "./Water.ts";
 import { FLOOR_MARK_ORDER, G, ORB_DAIS, TAU, basic, canvasTexture, discard, keep, rand, rgb, type RGB } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
 import { ENV_INK, addInk, inkMaterial, toon, toonFrom } from "./toon.ts";
+import { isZoned } from "./zone.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
 import { stoneBox, stoneMaterial } from "./vfx/earth.ts";
 
@@ -166,6 +167,9 @@ function planks(g: CanvasRenderingContext2D, w: number, h: number, n: number, ba
   }
 }
 
+/** Metres inside the void's drawn edge at which what it cannot eat (not toon) is hidden, and a fire goes out. */
+const VOID_HIDE = 0.45;
+
 export class World {
   readonly group = new THREE.Group();
   /** What the arena stands on: the painted floor and its wall, or a scene of the look's own. */
@@ -196,6 +200,9 @@ export class World {
   private readonly pedestal = new THREE.Group();
   private readonly clock = new OrbClock();
   private orbFlash = 0;
+  /** Sudden death's void as drawn, and what is not toon that it hides (setVoid). */
+  private voidR = Infinity;
+  private voidables: { o: THREE.Object3D; r: number; hid: boolean }[] | null = null;
 
   constructor(state: MatchState, private readonly particles: Particles) {
     const shape = arenaShape(state);
@@ -571,6 +578,48 @@ export class World {
     this.orbFlash = 0.12;
   }
 
+  /**
+   * Sudden death's void as drawn (Hazards.voidDrawn; Infinity when there is none). The toon patch eats what is toon
+   * (zone.ts); what is not (a lantern's glow, a brazier's coals, a sprite) is hidden here once the void is past all of
+   * it, and a fire there goes out. What to hide is found the first time the void comes, when every model is in.
+   */
+  setVoid(r: number): void {
+    this.voidR = r;
+    if (r === Infinity && !this.voidables) return;
+    this.voidables ??= this.findVoidables();
+    for (const v of this.voidables) {
+      const out = v.r > r - VOID_HIDE;
+      if (out === v.hid) continue;
+      v.hid = out;
+      v.o.visible = !out;
+    }
+  }
+
+  private findVoidables(): { o: THREE.Object3D; r: number; hid: boolean }[] {
+    const found: { o: THREE.Object3D; r: number; hid: boolean }[] = [];
+    const sphere = new THREE.Sphere();
+    this.group.updateMatrixWorld(true);
+    this.group.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!(mesh.isMesh || (o as THREE.Sprite).isSprite || (o as THREE.Points).isPoints)) return;
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      if (mats.some((m) => isZoned(m))) return;
+      if ((o as THREE.InstancedMesh).isInstancedMesh) {
+        const inst = o as THREE.InstancedMesh;
+        inst.computeBoundingSphere();
+        sphere.copy(inst.boundingSphere!);
+      } else if ((o as THREE.Sprite).isSprite) {
+        sphere.set(new THREE.Vector3(), 0.5);
+      } else {
+        mesh.geometry.computeBoundingSphere();
+        sphere.copy(mesh.geometry.boundingSphere!);
+      }
+      sphere.applyMatrix4(o.matrixWorld);
+      found.push({ o, r: Math.hypot(sphere.center.x, sphere.center.z) - sphere.radius, hid: false });
+    });
+    return found;
+  }
+
   /** `pos` gives the interpolated position of anything that moves (crates, and the unit that holds one). */
   update(state: MatchState, time: number, dt: number, pos: (o: { id: number; x: number; z: number }) => { x: number; z: number }): void {
     this.floor.update(state, time);
@@ -580,6 +629,7 @@ export class World {
     const standing = new Set(state.obstacles.filter((o) => o.alive).map((o) => o.id));
     for (const f of this.fires) {
       if (f.obstacle !== undefined && !standing.has(f.obstacle)) continue;
+      if (Math.hypot(f.x, f.z) > this.voidR - VOID_HIDE) continue;
       const n = Math.floor(f.rate * dt + Math.random());
       if (n) this.particles.emit(f.x, f.y, f.z, { n, spd: 0.6, vy: 2.2, col: this.fireA, col2: this.fireB, life: 0.7, size: f.size, jit: 0.5, drag: 0.5 });
     }
