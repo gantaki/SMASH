@@ -258,7 +258,6 @@ export class Game {
     this.begun = true;
     const { mode } = this.opts;
     this.view.begin();
-    if (mode === "duel" || mode === "duel2" || mode === "online") this.hud?.message(t("Round {{n}}", { n: 1 }), 1.1, true);
     if (mode === "training") this.hud?.message(t("Training: 1–6 are the range commands; 6 switches between the mechanics lab and the arena"), 2.5);
     this.opts.onBegin?.();
     // The player looked away while it loaded: an offline match starts paused, as it would have on the blur.

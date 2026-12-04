@@ -1571,6 +1571,12 @@ export interface MatchRules {
   roundsToWin: number;
   countdown: number;
   roundEndDelay: number;
+  /**
+   * Where a team may walk in the countdown (GAME_DESIGN §2 "Match flow"): a disc centred where the line from the
+   * middle through its spawn meets the wall behind it, so the arena's wall cuts it to a half disc. Its radius reaches
+   * `ahead` meters past the spawn. Walking and aiming only: no button starts before the fight.
+   */
+  spawnZone: { ahead: number };
   /** Cancelling your own wind-up or channel (C). The cooldown is on the cancel itself. */
   cancelCast: { cooldown: number };
   /**
