@@ -16,8 +16,9 @@
 // Textures stay as they are (JPEG): the npm build of gltfpack cannot encode KTX2 or WebP.
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, renameSync, statSync } from "node:fs";
+import { copyFileSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "../..");
@@ -55,9 +56,16 @@ for (const file of files) {
     continue;
   }
   const before = statSync(file).size;
-  const tmp = `${file}.packing.glb`;
-  execFileSync(process.execPath, [GLTFPACK, "-i", file, "-o", tmp, ...OPTIONS], { stdio: ["ignore", "ignore", "inherit"] });
-  renameSync(tmp, file);
+  // gltfpack writes in a folder of its own outside assets/ (it picks GLB by the .glb name): a pack that fails leaves
+  // nothing beside the models for the next run or tests/assets.test.ts to take for one.
+  const dir = mkdtempSync(join(tmpdir(), "models-pack-"));
+  try {
+    const tmp = join(dir, name);
+    execFileSync(process.execPath, [GLTFPACK, "-i", file, "-o", tmp, ...OPTIONS], { stdio: ["ignore", "ignore", "inherit"] });
+    copyFileSync(tmp, file);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
   const after = statSync(file).size;
   console.log(`${name}: ${kb(before)} -> ${kb(after)} (${Math.round((1 - after / before) * 100)}% smaller)`);
 }

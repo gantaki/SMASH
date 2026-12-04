@@ -18,6 +18,8 @@ const PAWS: { gather: PawAt & { y: number }; shove: PawAt & { y: number }; from:
   shove: { ahead: 1.18, side: 0.51, y: 1.74 },
   from: 0.65,
 };
+/** How high his paws let the quills go (m); they fly at the view's height and their tracers come down from here (Flight.ts). */
+export const SPRAY_RELEASE_Y = PAWS.shove.y;
 /** The quills fanned in each paw through the wind-up: how many, the first one's turn out from the aim and the step between them (radians), their length and thickness. */
 const HELD = { n: 2, out: 0.12, spread: 0.22, len: 0.55, r: 0.05 };
 /** The chance a frame of a venom drip at the end of the wind-up, from each paw. */

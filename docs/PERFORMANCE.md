@@ -80,7 +80,8 @@ running) casts every button twice and reports what compiled or was dropped; it m
   props are decimated (`tris`). `rig_import.py` and `prop_import.py` decimate to a face count.
 - **One material per model where possible** (one texture atlas); every extra material is an extra draw and a possible
   extra program.
-- **Bones:** the humanoid skeleton as Meshy gives it; no extra bones for cloth or hair.
+- **Bones:** the humanoid skeleton as Meshy gives it; no extra bones for cloth or hair. A body rigged in Tripo keeps
+  the fingers too, for hand-keyed poses ([ADR 0040](adr/0040-tripo-bodies-hand-keyed-clips.md): Quill, 64 joints).
 - **Clips:** only the ones the game plays (`characters.ts`); no unused clips in the file.
 - **glTF**: `.glb` with textures inside, geometry and clips packed with meshopt by `pnpm models:pack` (ADR 0039; decoded by
   `render/gltf.ts`, held by `tests/assets.test.ts`); the match preloads its champions, companions and weapon props

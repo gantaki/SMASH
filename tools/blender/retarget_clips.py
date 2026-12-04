@@ -125,6 +125,9 @@ for o in src_objs:
     bpy.data.objects.remove(o, do_unlink=True)
 for a in actions:
     bpy.data.actions.remove(a)
+# Imported second, the target came in as "Armature.001": the built model names its armature as the others do.
+dst.name = "Armature"
+dst.data.name = "Armature"
 dst.animation_data.action = None
 for a in bpy.data.actions:
     tr = dst.animation_data.nla_tracks.new()

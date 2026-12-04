@@ -17,8 +17,9 @@
 #      inner and the outer radius); what it loses goes to the spine chain, by height along it (each bone's share a tent
 #      centred on its segment, so the bend is spread smoothly). Inside `head` (an ellipsoid round the Head joint) the
 #      chain takes over outright, and the face rides the Head bone alone.
-#   4. Rename the bones (Mixamo -> Meshy), fold the toe and head ends into their parents, add `headfront` (the point
-#      the ragdoll turns the face toward), keep the fingers (an open palm is a pose the Meshy rig could not make).
+#   4. Rename the bones (Mixamo -> Meshy), fold the toe ends into the toes (the head top and the finger tips stay,
+#      unweighted), add `headfront` (the point the ragdoll turns the face toward), keep the fingers (an open palm is a
+#      pose the Meshy rig could not make).
 #   5. Scale to `height` with the feet at the origin, shrink the texture to `texture`, keep only the colour.
 #   6. Put the skeleton in the units of Meshy's builds: an Armature node scaled 0.01 over bones a hundred times larger.
 
@@ -138,15 +139,16 @@ for o in (rig, body):
 body.parent = rig
 body.matrix_parent_inverse = Matrix()
 bpy.context.view_layer.update()
-# The model must face -y (glTF +z): the snout is ahead of the Head joint.
+# The model must face -y (glTF +z): the snout is ahead of the Head joint. A model turned round in Tripo would be
+# rigged and shipped walking backwards; stop here instead.
 snout_y = min(v.co.y for v in body.data.vertices if abs(v.co.z - rig.data.bones[PRE + "Head"].head_local.z) < 0.15)
-print(f"[tripo] snout at y {snout_y:.2f} (Head joint at {rig.data.bones[PRE + 'Head'].head_local.y:.2f}): facing -y")
+head_y = rig.data.bones[PRE + "Head"].head_local.y
+print(f"[tripo] snout at y {snout_y:.2f} (Head joint at {head_y:.2f}): facing -y")
+assert snout_y < head_y, "the model does not face -y (glTF +z): turn it in Tripo before exporting"
 print(f"[tripo] height {hi - lo:.3f} -> {cfg['height']}")
 
 J = {b.name[len(PRE) :]: b.head_local.copy() for b in rig.data.bones}
 J_TAIL = {b.name[len(PRE) :]: b.tail_local.copy() for b in rig.data.bones}
-# Which side the character's left is on (+1: +x). The model faces -y.
-L = 1 if J["LeftArm"].x > 0 else -1
 
 # ---------- cut ----------
 
@@ -324,7 +326,8 @@ for v in body.data.vertices:
 print(f"[tripo] reweighted: {moved} vertices gave limb weight back to the spine, {headed} ride the head")
 
 # ---------- bones ----------
-# Fold the toe and finger tips and the head top's weight (none, as a rule) into their parents, then rename.
+# Fold the toe ends' weight (none, as a rule) into the toes and drop them, then rename. The head top and the finger
+# tips stay: the head top is the ragdoll's crown (BoneRagdoll.ts), the finger tips frame the hand (key_clips.py).
 
 DROPPED = {s + "Toe_End": s + "ToeBase" for s in ("Left", "Right")}
 # A vertex left on a bone that is gone would stay where it stood at rest: its weight goes to the parent first.

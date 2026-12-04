@@ -441,7 +441,10 @@ def apply(basis, pose):
 
 
 for name in cfg.get("drop", []):
-    bpy.data.actions.remove(actions.pop(name))
+    # A clip dropped by an earlier run of this script is not in the model any more.
+    act = actions.pop(name, None)
+    if act:
+        bpy.data.actions.remove(act)
 for name, clip in cfg["clips"].items():
     basis = base_pose(clip["base"])
     if name in actions:

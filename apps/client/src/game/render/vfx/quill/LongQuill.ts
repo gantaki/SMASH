@@ -25,6 +25,8 @@ const PAW_PATH: readonly (readonly [number, number, number, number])[] = [
   [0.89, 0.09, 0.92, 2.16],
   [1, 1.26, 0.51, 1.59],
 ];
+/** How high the paw lets the quill go (m); it flies at the view's height and its tracer comes down from here (Flight.ts). */
+export const LONG_RELEASE_Y = PAW_PATH[PAW_PATH.length - 1]![3];
 /** The held quill's drip chance, at the start of the wind-up and added by its end. */
 const DRIP = [0.3, 0.5] as const;
 /** Seconds: veins in the stone fade over; the nail sinks in once the stun is over; the longest it is held. */
