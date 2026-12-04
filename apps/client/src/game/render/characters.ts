@@ -154,17 +154,16 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // Short legs: a shorter stride than the rest of the roster.
       gait: { walk: 1.9, run: 5.3 },
       abilities: {
-        // The spray is keyed by hand (key_clips.py): both paws shoved out ahead, open, on frame 8 of 19. The rest
-        // were cut for his first, marksman kit (anim_import.py; clip_review.py measured where the throwing hand is
-        // out ahead) and are mapped to the bruiser's abilities by what the body does: the coiled throw for the long
-        // quill. The guard pose is held through the Bristle stance, and through the Tumble
-        // (the view turns the body over). The ring of quills crouches into the coil for its whole wind-up and lets go
-        // (the view curls the body into a spinning ball over it).
+        // Every clip of his is keyed by hand (key_clips.py), the strike where the blow lands in it: both paws shoved
+        // out for the spray (frame 8 of 19), the javelin throw of the long quill (let go at 13.5 of 30, the paw passing his shoulder), the bow that flings the
+        // rain off his back (9 of 22). The Bristle stance's hunch goes up over its wind-up and holds (the view turns
+        // his back), the Tumble holds a tuck (the view turns the body over), and the Quillburst crouches into its
+        // coil for the whole wind-up (the view curls the ball and spins it) and bursts open when it goes.
         "quill.quillSpray": { clip: "spray", strike: 0.42 },
-        "quill.longQuill": { clip: "charge", strike: 0.47 },
-        "quill.quillRain": { clip: "charge", strike: 0.47 },
-        "quill.tumble": { clip: "brace", hold: true },
-        "quill.bristle": { clip: "brace", hold: true },
+        "quill.longQuill": { clip: "longquill", strike: 0.45 },
+        "quill.quillRain": { clip: "rain", strike: 0.41 },
+        "quill.tumble": { clip: "tuck", hold: true },
+        "quill.bristle": { clip: "bristle", hold: true },
         "quill.quillburst": { clip: "release", charge: "coil" },
       },
     },

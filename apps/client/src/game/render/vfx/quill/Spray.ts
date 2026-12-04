@@ -14,9 +14,9 @@ const DEG = Math.PI / 180;
  * height.
  */
 const PAWS: { gather: PawAt & { y: number }; shove: PawAt & { y: number }; from: number } = {
-  gather: { ahead: 0.57, side: 0.36, y: 1.6 },
-  shove: { ahead: 1.12, side: 0.5, y: 1.8 },
-  from: 0.6,
+  gather: { ahead: 0.56, side: 0.37, y: 1.65 },
+  shove: { ahead: 1.18, side: 0.51, y: 1.74 },
+  from: 0.65,
 };
 /** The quills fanned in each paw through the wind-up: how many, the first one's turn out from the aim and the step between them (radians), their length and thickness. */
 const HELD = { n: 2, out: 0.12, spread: 0.22, len: 0.55, r: 0.05 };
