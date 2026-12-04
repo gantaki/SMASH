@@ -213,7 +213,9 @@ export function recastOpen(u: ChampionUnit, slot: AbilitySlot): LeapAbility | nu
 /** The second leap (LeapAbility.recast): toward the aim, on the cooldown the first one started. */
 export function leapAgain(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, a: LeapAbility): void {
   u.recast = null;
+  // From the perch (the line thrown between the two presses), as the first leap does: it reaches further, then it is let go.
   const off = leapsOffWall(ctx.state, u, a, true);
+  leavePerch(ctx, u);
   const p = reach(ctx.state, u, u.aim, leapReach(a, off, true));
   if (Math.hypot(p.x - u.x, p.z - u.z) > 0.01) u.face = Math.atan2(p.x - u.x, p.z - u.z);
   u.leap = { slot, x0: u.x, z0: u.z, x1: p.x, z1: p.z, t: 0, duration: a.duration, second: true, ...(off ? { offWall: true } : {}) };
