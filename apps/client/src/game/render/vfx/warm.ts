@@ -21,6 +21,7 @@ import { Colosseum } from "./Colosseum.ts";
 import { FaultLine } from "./FaultLine.ts";
 import { FireShots } from "./FireShots.ts";
 import { Firewall } from "./Firewall.ts";
+import { EnergyPillar } from "./EnergyPillar.ts";
 import { FlameShield } from "./FlameShield.ts";
 import { Kit, flatMat, tex } from "./kit.ts";
 import { flameNova, flareAt, ringWave, scorch, smokeTexture } from "./light.ts";
@@ -85,6 +86,8 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
     scorch(kit, 0, 0, 1.5, 1, COL);
     flareAt(kit, tex().glow, 0, 1, 0, 2, 0.2);
   });
+  // The energy bar filling (any champion): its column, bands and the ring and flare it starts with.
+  quiet(() => new EnergyPillar(kit).play(() => ({ x: 0, z: 0 })));
   quiet(() => {
     const w = new WispBody(COL);
     extra.push(w.group, w.trail);

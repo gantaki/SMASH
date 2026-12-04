@@ -2,9 +2,9 @@
 // Readability rules (GAME_DESIGN §2): outline = team colour, fill = ability colour, fill progress = time left.
 
 import * as THREE from "three";
-import { abilityById, getChampion, type Ability, type ChannelAbility } from "@smash/content";
+import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { abilityOf, blinkTarget, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, reach, ricochetPath, stanceAbility, statusStrength, statusTime, wallThrowPreview, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
+import { abilityOf, blinkTarget, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, onField, reach, ricochetPath, stanceAbility, statusStrength, statusTime, wallThrowPreview, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { INTERRUPT, TELEGRAPH, drawsWindUp, edgeRing, seenByEnemies, soften } from "./telegraph.ts";
 
@@ -25,6 +25,7 @@ import { BlinkTrail } from "./vfx/BlinkTrail.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
 import type { SimEvent } from "@smash/sim";
 import { FireShots } from "./vfx/FireShots.ts";
+import { EnergyPillar } from "./vfx/EnergyPillar.ts";
 import { FlameShield } from "./vfx/FlameShield.ts";
 import { Firewall } from "./vfx/Firewall.ts";
 import { Kit } from "./vfx/kit.ts";
@@ -188,6 +189,10 @@ export class Fx {
   seenAt?: (state: MatchState, id: number, x: number, z: number) => boolean;
   readonly fireShots: FireShots;
   readonly flameShield: FlameShield;
+  /** A champion of the viewer's team fills its energy bar: a column of the bar's gold around it (vfx/EnergyPillar.ts). */
+  readonly energyPillar: EnergyPillar;
+  /** Whether each champion of the viewer's team had a full bar last frame: the column plays as it fills, not while it is full. */
+  private readonly energyFull = new Map<number, boolean>();
   /** Cairn's kit (earth.ts): each drawn for the ability that names it through `vfx.code`. */
   readonly maul: Maul;
   readonly raiseWall: RaiseWall;
@@ -268,6 +273,7 @@ export class Fx {
     this.blinkTrail = new BlinkTrail(this.kit);
     this.fireShots = new FireShots(this.kit);
     this.flameShield = new FlameShield(this.kit);
+    this.energyPillar = new EnergyPillar(this.kit);
     this.maelstrom = new Maelstrom(this.kit);
     this.colosseum = new Colosseum(this.kit);
     this.ramen = new Ramen(this.kit);
@@ -1676,10 +1682,26 @@ export class Fx {
       const q = pos(u);
       this.flameShield.hold(u.id, q.x, q.z, this.paletteOf(state, u.id, "#ff7a2b").col, dt);
     }
+    // The energy bar filled: the column plays once, around a champion of the viewer's own team (an enemy's energy is
+    // shown nowhere). One already full when first seen (a match that starts with free energy) does not play it.
+    for (const u of state.units) {
+      if (u.kind !== "champion" || u.team !== this.viewerTeam) continue;
+      const full = onField(u) && u.energy >= rules.energy.max;
+      const was = this.energyFull.get(u.id);
+      this.energyFull.set(u.id, full);
+      if (full && was === false && !this.hidden.has(u.id)) this.energyPillar.play(() => this.drawnAt(u.id));
+    }
     // Code effects not drawn this frame have ended.
     for (const k of this.kits) k.frame?.(this.ctx, dt);
     this.fireShots.endFrame();
     this.flameShield.endFrame();
+  }
+
+  /** Where unit `id` is drawn this frame, or null while it is off the field or hidden by the fog of war. */
+  private drawnAt(id: number): { x: number; z: number } | null {
+    const u = this.lastState?.units.find((v) => v.id === id);
+    if (!u || !onField(u) || this.hidden.has(id)) return null;
+    return this.ctx.pos(u);
   }
 
   /** The code effect that draws projectile `p`: its ability's, or for a companion's shot the companion's. */
