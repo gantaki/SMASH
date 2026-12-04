@@ -56,6 +56,7 @@ const dragline = latch.abilities.secondary!;
 const tongue = gulp.abilities.secondary!;
 const pincer = feint.abilities.secondary!;
 const melt = wick.abilities.q!;
+const smoke = wick.abilities.mobility!;
 const fermata = trill.abilities.e!;
 const daCapo = trill.abilities.ultimate!;
 const paperFrog = fold.abilities.e!;
@@ -67,7 +68,7 @@ const bigGulp = gulp.abilities.ultimate!;
 const flutter = trill.abilities.mobility!;
 const snuffer = wick.companion!.command;
 if (bigGulp.kind !== "gulp" || flutter.kind !== "leap" || !hush.companion) throw new Error("A kit changed shape: these tests are written for a Big Gulp, a Flutter leap and Hush's lantern");
-if (dragline.kind !== "projectile" || !dragline.tether || tongue.kind !== "projectile" || !tongue.tongue || pincer.kind !== "projectile" || melt.kind !== "melt" || fermata.kind !== "slowDome" || daCapo.kind !== "rewind") {
+if (dragline.kind !== "projectile" || !dragline.tether || tongue.kind !== "projectile" || !tongue.tongue || pincer.kind !== "projectile" || melt.kind !== "melt" || smoke.kind !== "melt" || fermata.kind !== "slowDome" || daCapo.kind !== "rewind") {
   throw new Error("A kit changed shape: these tests are written for a line that perches, a tongue, a shove shot, a melt, a slow dome and a rewind");
 }
 if (paperFrog.kind !== "groundAoe" || paperFrog.onHit.damage !== 0 || pounce.kind !== "leap" || !pounce.recast || jinx.kind !== "projectile" || !jinx.onHit.status?.some((st) => st.id === "jinx")) {
@@ -189,6 +190,24 @@ describe("a rewind and a swallow end what another kit's champion was in the midd
     s.run(0.1);
     expect(w.inside).toBe(-1);
     expect(hurt(ctxOf(s.state), w, 10, s.c[1]!)).toBe(true);
+  });
+
+  it("an ally taken by the Tongue in her Smoke is no longer unstoppable once inside", () => {
+    const s = scene("gulp", "grakk", "wick", "cairn");
+    const [g, , w, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(far, -12, -8);
+    place(s.c[1]!, -12, 8);
+    place(g, -3, 5);
+    place(w, -3, 8);
+    s.press(2, "mobility", w.x, w.z);
+    s.run(0.1);
+    expect(w.melt?.slot).toBe("mobility");
+    expect(hasStatus(w, "unstoppable")).toBe(true);
+    s.press(0, "secondary", w.x, w.z);
+    s.run(tongue.castTime! + 0.3);
+    expect(w.inside).toBe(g.id);
+    expect(0.1 + tongue.castTime! + 0.3).toBeLessThan(smoke.duration);
+    expect(hasStatus(w, "unstoppable")).toBe(false);
   });
 });
 

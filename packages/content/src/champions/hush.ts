@@ -34,16 +34,18 @@ export const hush: Champion = {
         kind: "projectile",
         id: "hush.mothdust",
         name: "Mothdust",
-        description: "A dust bolt: {7 damage} and a fading {20%} [slow]. Passes through your ally, who gets [regen] {4} a second for {1.5 s}, and feeds the *Lantern Moth*.",
+        description: "A dust bolt: {8 damage} and a fading {20%} [slow]; she heals {2}. Passes through your ally, who gets [regen] {4} a second for {1.5 s}, and feeds the *Lantern Moth*.",
         icon: "mothdust",
-        // A shot every 0.55 s: 12.7 damage a second, the lowest in the roster.
+        // A shot every 0.55 s: 14.5 damage a second, as Trill's note (7 was 12.7, the lowest in the roster: a support
+        // has to be able to duel, as Battlerite's did; December 2026).
         cooldown: 0.25,
         castTime: 0.3,
         castMoveMultiplier: 0.5,
-        speed: 28,
+        speed: 30,
         range: 11,
         radius: 0.3,
-        onHit: { damage: 7, status: [{ id: "slow", amount: 0.2, duration: 0.5, fading: true }] },
+        // Every dust that lands gives her a little back (Battlerite's Pestilus: 3 a moth).
+        onHit: { damage: 8, status: [{ id: "slow", amount: 0.2, duration: 0.5, fading: true }], healsCaster: 2 },
         throughAlly: [DUST_REGEN],
         throughCompanion: { kind: "feed" },
         visual: { core: PALE, glow: FOXFIRE, size: 0.13 },
@@ -102,7 +104,7 @@ export const hush: Champion = {
       kind: "cone",
       id: "hush.wingbeat",
       name: "Wingbeat",
-      description: "A gust in front: {4 damage}, *Knockback* and [weaken] {35%} for {2.5 s}. Blows the *Lantern Moth* on.",
+      description: "A gust in front: {4 damage}, *Knockback* and [weaken] {35%} for {2.5 s}; she gets a [shield] of {25}. Blows the *Lantern Moth* on.",
       icon: "wingbeat",
       cooldown: 9,
       // A beat to read, short enough to answer a dive with.
@@ -114,6 +116,8 @@ export const hush: Champion = {
       onHit: { damage: 4, knockback: { distance: 3.5, duration: 0.2 }, status: [{ id: "weaken", amount: 0.35, duration: 2.5 }] },
       cratePush: 7,
       blowsCompanion: 5,
+      // A support's defence holds something back for herself too (Battlerite's Pestilus 28, Lucie 50 on an ally; Pyra 25).
+      self: [{ id: "shield", duration: 2.5, amount: 25 }],
       color: ASH,
       sfx: { cast: "windup_bash", fire: "shield_bash", hit: "heavy_hit" },
       vfx: { code: "hush_wingbeat" },
@@ -122,16 +126,17 @@ export const hush: Champion = {
       kind: "projectile",
       id: "hush.eyespots",
       name: "Eyespots",
-      description: "A dust that flares into the eye-spots of her wings ({mid range}, through her ally): the enemy it hits takes {3 damage} and is in [fear] of her for {1.1 s}.",
+      description: "A dust that flares into the eye-spots of her wings ({mid range}, through her ally): the enemy it hits takes {12 damage} and is in [fear] of her for {1.1 s}.",
       icon: "eyespots",
       cooldown: 10,
       castTime: 0.35,
       castMoveMultiplier: 0.4,
-      speed: 30,
+      speed: 34,
       range: 9,
       radius: 0.35,
-      // A threat sent away rather than brought in: a support on 180 health peels with it (ADR 0021).
-      onHit: { damage: 3, status: [{ id: "fear", duration: 1.1 }] },
+      // A threat sent away rather than brought in: a support on 180 health peels with it (ADR 0021). 12 damage, as
+      // Battlerite's Panic Flask: an E that holds does damage too (it was 3).
+      onHit: { damage: 12, status: [{ id: "fear", duration: 1.1 }] },
       // Foxfire, not teal: a teal glow read as the ally cyan.
       visual: { core: PALE, glow: FOXFIRE, size: 0.22 },
       cratePush: 1,
@@ -145,7 +150,7 @@ export const hush: Champion = {
       name: "Lantern Moth",
       description: "Companion. Hangs at a point for {6 s}: you and your ally in its light get [regen] {3} a second, {1} more for each *Mothdust* through it, up to {7}.",
       icon: "lanternMoth",
-      cooldown: 14,
+      cooldown: 12,
       energyCost: 25,
       color: FOXFIRE,
       sfx: { fire: "companion_command" },

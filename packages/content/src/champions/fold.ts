@@ -12,16 +12,16 @@ const CREASE = "#c9655a";
  * pair of gates the Crane opens (one under it, one where she stood): two-way, for everyone and everything on the
  * ground and for every shot. Her dart comes out behind the enemy, the wall they were thrown at is suddenly close, and
  * she is beside the Crane in one Slip. Weak to whoever kills the Crane (30 health), walks through her gates before
- * she does, or stands on her at arm's length: she has 175 health, one shove and no blast around her.
+ * she does, or stands on her at arm's length: she has 185 health, one shove and no blast around her.
  * A first draft: no playtest and no bot batch yet.
  */
 export const fold: Champion = {
   id: "fold",
   name: "Fold",
   role: "Origami sorceress · control of space",
-  blurb: "Folds the arena: her Crane opens a pair of gates that shots, bodies and she herself pass through. Thin as paper: 175 health.",
+  blurb: "Folds the arena: her Crane opens a pair of gates that shots, bodies and she herself pass through. Thin as paper: 185 health.",
   playable: true,
-  stats: { hp: 175, radius: 0.7 },
+  stats: { hp: 185, radius: 0.7 },
   color: PAPER,
   particles: [SHEET, CREASE],
   companion: crane,
@@ -31,7 +31,7 @@ export const fold: Champion = {
       kind: "projectile",
       id: "fold.paperDart",
       name: "Paper Dart",
-      description: "A paper dart ({long range}): {9 damage} and a fading {25%} [slow]. Into one gate of the *Crane*, it flies on out of the other, its range still counting.",
+      description: "A paper dart ({long range}): {10 damage} and a fading {25%} [slow]. Into one gate of the *Crane*, it flies on out of the other, its range still counting.",
       icon: "paperDart",
       // A shot every 0.7 s: 12.9 damage a second, low for a ranged kit; her damage is where the gates put it.
       cooldown: 0.4,
@@ -40,7 +40,7 @@ export const fold: Champion = {
       speed: 30,
       range: 11,
       radius: 0.3,
-      onHit: { damage: 9, status: [{ id: "slow", amount: 0.25, duration: 0.6, fading: true }] },
+      onHit: { damage: 10, status: [{ id: "slow", amount: 0.25, duration: 0.6, fading: true }] },
       visual: { core: SHEET, glow: PAPER, size: 0.12, shape: "quill", length: 0.7 },
       cratePush: 1,
       color: PAPER,
@@ -55,7 +55,7 @@ export const fold: Champion = {
       cooldown: 7,
       castTime: 0.55,
       castMoveMultiplier: 0.3,
-      speed: 32,
+      speed: 36,
       range: 12,
       radius: 0.6,
       onHit: { damage: 12, knockback: { distance: 3.5, duration: 0.25 } },
@@ -83,12 +83,14 @@ export const fold: Champion = {
         kind: "gravityWell",
         id: "fold.pleat",
         name: "Pleat",
-        description: "A fold in the air {close} in front of her for {2 s}: enemy shots that fly into it are swallowed. It does nothing to a melee blow.",
+        description: "A fold in the air {close} in front of her for {2 s}: enemy shots that fly into it are swallowed. It stops no melee blow, but she has a [shield] of {30}.",
         icon: "pleat",
         cooldown: 9.5,
         distance: 2,
         radius: 2,
         duration: 2,
+        // A fold stops no blade: what she has against a diver is a shield as long as the fold (December 2026).
+        self: [{ id: "shield", duration: 2, amount: 30 }],
         color: PAPER,
         sfx: { fire: "counter_stance" },
       },

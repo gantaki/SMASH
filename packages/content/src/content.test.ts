@@ -133,8 +133,10 @@ describe("champion content", () => {
         // A delayed circle is a signature too when it is control, not a second blast (Hush's Lullaby).
         // A shot only allies catch, which gives one of their buttons back, is a support's signature (Trill's Encore).
         expect(["projectile", "cone", "wall", "groundAoe", "encore"], secondary!.id).toContain(secondary!.kind);
-        // (A switch trades places with the champion's double, or blinks and leaves a still image: Feint's.)
-        expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil", "switch"], mobility!.id).toContain(mobility!.kind);
+        // (A switch trades places with the champion's double, or blinks and leaves a still image: Feint's. A melt that
+        // carries its champion faster than a walk, under the floor or as smoke, is Battlerite's Burrow: Wick's.)
+        expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil", "switch", "melt"], mobility!.id).toContain(mobility!.kind);
+        if (mobility!.kind === "melt") expect(mobility!.moveMultiplier, mobility!.id).toBeGreaterThan(1);
         // A buff that throws off what holds the caster (a cleanse) defends too: it is the answer to a snare or a pin.
         const purge = q!.kind === "buff" && !!q!.cleanse;
         // A gust that throws the attacker off and takes the teeth out of their next blows defends too (Wingbeat).

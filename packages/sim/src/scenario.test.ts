@@ -114,6 +114,8 @@ const place = (u: { x: number; z: number }, x: number, z: number) => {
   u.x = x;
   u.z = z;
 };
+// What a plain Cleave deals: the tests that take one read it here, not a number of their own.
+const CLEAVE_DAMAGE = (grakk.abilities.primary as { onHit: { damage: number } }).onHit.damage;
 /** A context for calling sim functions directly; what they emit is collected in `events`. */
 const ctxOf = (state: MatchState): Ctx => ({ state, events: [], rng: createRng(1), dt: TICK_DT });
 const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter((e): e is Extract<SimEvent, { t: T }> => e.t === t);
@@ -748,12 +750,12 @@ describe("melee and control", () => {
     place(s.b, 0, 12);
     s.press(0, "primary", 0, 0);
     s.run(0.5);
-    expect(s.b.hp).toBe(s.b.maxHp - 14);
+    expect(s.b.hp).toBe(s.b.maxHp - CLEAVE_DAMAGE);
     s.run(0.5);
     s.press(0, "primary", 0, 20);
     s.inputs[0].aim = { x: 0, z: 20 };
     s.run(0.5);
-    expect(s.b.hp).toBe(s.b.maxHp - 14);
+    expect(s.b.hp).toBe(s.b.maxHp - CLEAVE_DAMAGE);
   });
 
   it("a shove into the arena wall is a slam: a stun and extra damage, the stun right after the slam", () => {
@@ -2753,7 +2755,7 @@ describe("Quill", () => {
     s.run(0.1);
     s.press(1, "primary", -6, 0);
     const ev = s.run(0.9);
-    expect(s.a.hp).toBe(s.a.maxHp - 14 * (1 - bristle.reduction));
+    expect(s.a.hp).toBe(s.a.maxHp - CLEAVE_DAMAGE * (1 - bristle.reduction));
     expect(of(ev, "retaliate")).toHaveLength(1);
     expect(s.b.hp).toBe(s.b.maxHp - bristle.retaliate.fan!.count * bristle.retaliate.projectile.onHit.damage);
   });
@@ -2847,7 +2849,7 @@ describe("Quill", () => {
     expect(statusOf(s.a, "guard")?.amount).toBe(tumble.guard);
     // Grakk's swing (0.28 s) lands while he spins (0.35 s): half of it gets through. He has not moved.
     s.run(0.3);
-    expect(s.a.hp).toBe(s.a.maxHp - 14 * (1 - tumble.guard));
+    expect(s.a.hp).toBe(s.a.maxHp - CLEAVE_DAMAGE * (1 - tumble.guard));
     expect(s.a.z).toBeCloseTo(-4);
     const ev = s.run(tumble.windup + tumble.duration);
     expect(of(ev, "rollGo")).toHaveLength(1);

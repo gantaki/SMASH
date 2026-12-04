@@ -125,8 +125,8 @@ const melt = wick.abilities.q!;
 const jinx = wick.abilities.e!;
 const effigy = wick.abilities.ultimate!;
 const command = snuffer.command;
-if (drip.kind !== "projectile" || candle.kind !== "projectile" || shortWick.kind !== "projectile" || smoke.kind !== "scurry" || melt.kind !== "melt" || jinx.kind !== "projectile" || effigy.kind !== "effigy" || command.kind !== "circle") {
-  throw new Error("Wick's kit changed shape: these tests are written for three shots, a scurry, a melt, an effigy and a circle");
+if (drip.kind !== "projectile" || candle.kind !== "projectile" || shortWick.kind !== "projectile" || smoke.kind !== "melt" || melt.kind !== "melt" || jinx.kind !== "projectile" || effigy.kind !== "effigy" || command.kind !== "circle") {
+  throw new Error("Wick's kit changed shape: these tests are written for three shots, two melts (Smoke and Melt), an effigy and a circle");
 }
 const ring = command;
 const doom = candle.onHit.status!.find((st) => st.id === "doom")!;
@@ -315,24 +315,80 @@ describe("Drip: wax on the candle", () => {
   });
 });
 
-describe("Smoke: a glide nothing shoves", () => {
-  it("is not shoved on the way, slips past a champion, and can be shoved again once it is over", () => {
+describe("Smoke: Battlerite's Burrow", () => {
+  it("throws off a slow, runs twice as fast, nothing shoves it, but it can be hit", () => {
     const s = scene();
     place(s.a, -6, 4.5);
-    place(s.b, -3, 4.5);
+    place(s.b, 12, -12);
+    applyStatus(ctxOf(s.state), s.a, { id: "slow", duration: 3, amount: 0.4 }, { source: s.b });
     s.press(0, "mobility", 0, 4.5);
     s.run(TICK_DT * 2);
-    expect(s.a.scurry).not.toBeNull();
+    expect(s.a.melt).not.toBeNull();
+    expect(hasStatus(s.a, "slow")).toBe(false);
     expect(hasStatus(s.a, "unstoppable")).toBe(true);
+    expect(hasStatus(s.a, "invulnerable")).toBe(false);
     knock(ctxOf(s.state), s.a, 0, 1, 3, 0.2, s.b);
     expect(s.a.forced).toBeNull();
-    s.run(smoke.duration + 0.15);
-    // Six meters, through where the enemy stands, who was not pushed aside.
-    expect(s.a.x).toBeCloseTo(-6 + smoke.maxRange, 0);
-    expect(s.a.z).toBeCloseTo(4.5, 1);
-    expect(s.b.x).toBeCloseTo(-3, 1);
-    knock(ctxOf(s.state), s.a, 0, 1, 3, 0.2, s.b);
-    expect(s.a.forced).not.toBeNull();
+    const hp = s.a.hp;
+    hurt(ctxOf(s.state), s.a, 10, s.b);
+    expect(s.a.hp).toBe(hp - 10);
+    // A second of running: about twice a walk.
+    const x = s.a.x;
+    s.inputs[0]!.move = { x: 1, z: 0 };
+    s.run(1);
+    expect(s.a.x - x).toBeGreaterThan(rules.movement.speed * smoke.moveMultiplier * 0.85);
+    expect(s.a.melt).not.toBeNull();
+  });
+
+  it("re-forms when its time is up: its blow and a short stun on who stands close", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, -4.5, 4.5);
+    s.press(0, "mobility", 0, 4.5);
+    const ev = s.run(smoke.duration + 0.1);
+    expect(s.a.melt).toBeNull();
+    expect(of(ev, "damage").filter((e) => e.target === s.b.id).reduce((n, e) => n + e.amount, 0)).toBe(smoke.onRise.damage);
+    expect(of(ev, "status").some((e) => e.unit === s.b.id && e.status === "stun")).toBe(true);
+  });
+
+  it("its button again re-forms at once, but not in the first moment", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 12, -12);
+    s.press(0, "mobility", 0, 4.5);
+    s.run(TICK_DT * 2);
+    s.press(0, "mobility", 0, 4.5);
+    s.run(TICK_DT * 2);
+    expect(s.a.melt).not.toBeNull();
+    s.run(smoke.recastAfter!);
+    s.press(0, "mobility", 0, 4.5);
+    s.run(TICK_DT * 2);
+    expect(s.a.melt).toBeNull();
+    // Out of the smoke, out of what the smoke gave her: she can be shoved again at once.
+    expect(hasStatus(s.a, "unstoppable")).toBe(false);
+  });
+
+  it("is played by her bot: a match against a diver sees it", () => {
+    const state = createMatch({ seed: 3, mode: "duel", players: [{ champion: "wick", controller: "bot" }, { champion: "grakk", controller: "bot" }] });
+    const me = state.units.find((u): u is ChampionUnit => u.kind === "champion" && u.slot === 0)!;
+    let used = false;
+    for (let t = 0; t < 90 / TICK_DT && state.phase !== "matchEnd" && !used; t++) {
+      used = step(state, [null, null]).some((e) => e.t === "abilityFire" && e.unit === me.id && e.abilityId === smoke.id);
+    }
+    expect(used).toBe(true);
+  }, 30_000);
+
+  it("is a way out: a root holds it back, as it does any mobility, and Melt is still free", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 12, -12);
+    applyStatus(ctxOf(s.state), s.a, { id: "root", duration: 2 }, { source: s.b });
+    s.press(0, "mobility", 0, 4.5);
+    s.run(TICK_DT * 2);
+    expect(s.a.melt).toBeNull();
+    s.press(0, "q", 0, 4.5);
+    s.run(TICK_DT * 2);
+    expect(s.a.melt?.slot).toBe("q");
   });
 });
 

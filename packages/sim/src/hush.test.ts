@@ -298,6 +298,9 @@ describe("Wingbeat: a gust that weakens", () => {
     expect(hasStatus(s.b, "weaken")).toBe(true);
     // A weakened blow lands lighter.
     const ctx = ctxOf(s.state);
+    // Off her shield first (Wingbeat gives her one); without it, onto her health.
+    expect(statusOf(s.a, "shield")?.amount).toBeGreaterThan(0);
+    delete s.a.status.shield;
     const hp = s.a.hp;
     hurt(ctx, s.a, 20, s.b);
     expect(hp - s.a.hp).toBeCloseTo(20 * (1 - wingbeat.onHit.status!.find((st) => st.id === "weaken")!.amount!), 5);

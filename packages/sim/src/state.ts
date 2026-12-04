@@ -264,7 +264,7 @@ export interface ChampionUnit extends UnitBase {
   dash: { slot: AbilitySlot; vx: number; vz: number; time: number; hit: boolean; orb?: boolean } | null;
   /** Agile ground dash that slips past champions and leaves a trail of hazard zones. */
   /** `carried`: it has been carried on through its caster's companion's well already (ScurryAbility.companionCarry). */
-  scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number; carried?: boolean } | null;
+  scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number; carried?: boolean; shoved?: number[] } | null;
   /** Braced: takes no damage and no crowd control, cannot move; bursts when the time runs out. */
   brace: { slot: AbilitySlot; time: number } | null;
   /**
@@ -539,9 +539,10 @@ export interface Projectile {
   allyCooldown: number;
   /**
    * A shot only allies catch (EncoreAbility), or null: the slot it was thrown from (never given back, and the one
-   * whose cooldown is cut when there was nothing to give back) and that shorter cooldown.
+   * whose cooldown is cut when there was nothing to give back) and that shorter cooldown. `enemyCooldown`: it hits
+   * enemies too (EncoreAbility.onEnemy), and one that lands puts the slot on this cooldown.
    */
-  encore: { slot: AbilitySlot; emptyCooldown: number } | null;
+  encore: { slot: AbilitySlot; emptyCooldown: number; enemyCooldown?: number } | null;
 }
 
 export interface GroundEffect {
@@ -810,6 +811,12 @@ export interface BotState {
   /** Jinxed: the bot has noticed it, and whether it holds its abilities until the jinx is off (rolled once a jinx). */
   jinxSeen: boolean;
   jinxHold: boolean;
+  /**
+   * The enemy holds a stance that turns a direct blow (a parry, an open maw): the bot has noticed it, and whether it
+   * holds its blows until the stance is over (rolled once a stance).
+   */
+  parrySeen: boolean;
+  parryHold: boolean;
 }
 
 export interface MatchState {
@@ -880,6 +887,8 @@ export const newBotState = (): BotState => ({
   mirrorPlace: 0,
   jinxSeen: false,
   jinxHold: false,
+  parrySeen: false,
+  parryHold: false,
 });
 
 const zeroCooldowns = (): Record<AbilitySlot, number> =>

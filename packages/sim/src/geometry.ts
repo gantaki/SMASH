@@ -196,10 +196,14 @@ export function hitsSolid(state: MatchState, x: number, z: number, radius: numbe
   return false;
 }
 
-/** Pushes a circle out of obstacles, the orb, resting cover companions, and the arena wall. */
-export function resolveSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number }): Vec2 {
+/**
+ * Pushes a circle out of obstacles, the orb, resting cover companions, and the arena wall. `shoving`: what a slide
+ * that shoves throws aside (crates and the orb, ScurryAbility.shoves) does not push it back.
+ */
+export function resolveSolid(state: MatchState, x: number, z: number, radius: number, opts?: { skipLow?: boolean; skipUnitId?: number; shoving?: boolean }): Vec2 {
   for (const o of state.obstacles) {
     if (opts?.skipLow && !tall(o)) continue;
+    if (opts?.shoving && o.kind === "crate") continue;
     const pen = obstaclePenetration(o, x, z, radius);
     if (pen) {
       x += pen.nx * pen.depth;
@@ -207,7 +211,7 @@ export function resolveSolid(state: MatchState, x: number, z: number, radius: nu
     }
   }
   const orb = state.orb;
-  if (orb.alive) {
+  if (orb.alive && !opts?.shoving) {
     const dx = x - orb.x;
     const dz = z - orb.z;
     const d = Math.hypot(dx, dz);

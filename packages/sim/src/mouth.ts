@@ -11,7 +11,7 @@ import { obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { angleDiff } from "./math.ts";
 import { domePace, spawnProjectile, stolenBy } from "./projectiles.ts";
 import { abilityOf, championById, champions, companionOf, onField, unitById, type ChampionUnit, type CompanionUnit, type Projectile, type Unit } from "./state.ts";
-import { applyStatus, applyStatuses, blocked, clearStatuses, endRoll, removeStatus } from "./status.ts";
+import { applyStatus, applyStatuses, blocked, clearStatuses, endMeltStatuses, endRoll, removeStatus } from "./status.ts";
 
 const DEG = Math.PI / 180;
 /** A tongue reaches at least this far from its mouth (numerical: a shot of no length would end before it began). */
@@ -121,8 +121,8 @@ function takeIn(ctx: Ctx, holder: ChampionUnit, t: ChampionUnit): void {
   dropCarried(ctx, t);
   t.brace = null;
   t.burst = null;
-  // The melt's guard ends with the puddle: out early, it would walk and cast untouchable for the rest of it.
-  if (t.melt) removeStatus(ctx, t, "invulnerable", "consumed");
+  // The melt's guard ends with the puddle: out early, it would walk and cast untouchable (or unstoppable) for the rest of it.
+  if (t.melt) endMeltStatuses(ctx, t, t.melt.slot, "consumed");
   t.melt = null;
   t.fakeOut = null;
   t.buffer = [];

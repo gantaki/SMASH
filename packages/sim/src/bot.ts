@@ -156,12 +156,6 @@ const ENCORE_WORTH = 3;
 /** A cooldown counts toward a buff that runs cooldowns faster with more than this many seconds left on it; that many of them make it worth its quarter of the bar. */
 const TEMPO_WORTH = 2;
 const TEMPO_BUTTONS = 2;
-/**
- * A thrown post (an anchor) goes this far in front of the bot against a ranged enemy (cover, and near enough that its
- * hook flies on over it: `passesWhenThere`), or this far behind it (what its throw over itself lands them in).
- */
-const ANCHOR_AHEAD = 1.4;
-const ANCHOR_BEHIND = 2.2;
 /** A grab is started with the enemy this far inside its reach: they move during the wind-up. */
 const GRAB_SLACK = 0.5;
 /** A catch held overhead is aimed along the best of this many directions. */
@@ -232,6 +226,7 @@ function timeToHit(a: Ability, dist: number, castScale: number, speedScale: numb
   const cast = (a.castTime ?? 0) * castScale;
   switch (a.kind) {
     case "projectile":
+    case "encore":
       return cast + dist / (a.speed * speedScale);
     case "groundAoe":
       return cast + a.delay;
@@ -346,6 +341,7 @@ const walledOff = (o: Obstacle | null): boolean => !!o && !breakable(o);
 export function botInput(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const input = decide(ctx, b);
   holdUnderJinx(ctx, b, input);
+  holdAgainstParry(ctx, b, input);
   holdCharges(ctx.state, b, input);
   // In a fake-out stance with no double to have been, it would step toward its aim when struck: it looks away from
   // what it was aiming at (the enemy) and holds its blows until the stance is over.
@@ -375,6 +371,58 @@ function holdUnderJinx(ctx: Ctx, b: ChampionUnit, input: PlayerInput): void {
   if (!ai.jinxHold) return;
   input.press = input.press.filter((s) => s === "primary");
   input.ex = input.ex.filter((s) => s === "primary");
+}
+
+/** What lands as a direct blow, which a parry or an open maw turns (a ground strike or a landing comes from below). */
+const DIRECT_KINDS: ReadonlySet<Ability["kind"]> = new Set(["projectile", "cone", "smash", "dash", "roll", "recoil", "heave", "gulp", "channel", "nova", "ricochet", "spit"]);
+
+/**
+ * The nearest enemy holds a parry (`counter`: Counter, Backflip) or an open maw: a person stops swinging into it until
+ * it is over. Whether the bot sees it in time is rolled once a stance, the likelier the harder the bot; one that does
+ * holds every direct blow (it still moves, and still uses what does not hit the enemy directly).
+ */
+function holdAgainstParry(ctx: Ctx, b: ChampionUnit, input: PlayerInput): void {
+  const ai = ctx.state.bots[b.slot];
+  if (!ai) return;
+  const foe = champions(ctx.state)
+    .filter((c) => c.team !== b.team && onField(c) && visibleTo(ctx.state, b.team, c))
+    .reduce<ChampionUnit | null>((best, c) => (!best || Math.hypot(c.x - b.x, c.z - b.z) < Math.hypot(best.x - b.x, best.z - b.z) ? c : best), null);
+  if (!foe || !(hasStatus(foe, "counter") || foe.maw)) {
+    ai.parrySeen = ai.parryHold = false;
+    return;
+  }
+  if (!ai.parrySeen) {
+    ai.parrySeen = true;
+    ai.parryHold = ctx.rng.next() < botDifficulty[ctx.state.config.players[b.slot]!.difficulty ?? "normal"].dodge;
+  }
+  if (!ai.parryHold) return;
+  const direct = (s: AbilitySlot) => {
+    const a = kitAbility(b, s, input.ex.includes(s));
+    if (!a) return false;
+    // Does the line from `from` toward the aim, `length(distance to the aim)` long, meet the enemy (`reach`: what it
+    // carries beside it)?
+    const meets = (from: Vec2, length: (toward: number) => number, reach: number) => {
+      const toward = Math.hypot(input.aim.x - from.x, input.aim.z - from.z);
+      const k = length(toward) / (toward || 1);
+      return segmentDistance(foe, from, { x: from.x + (input.aim.x - from.x) * k, z: from.z + (input.aim.z - from.z) * k }) < foe.radius + reach;
+    };
+    // An Encore with an enemy side (EncoreAbility.onEnemy) is a shot into the stance only when its line runs through
+    // the enemy; thrown to an ally or the Fork past it, it is still thrown.
+    if (a.kind === "encore") return !!a.onEnemy && meets(b, () => a.range, a.radius);
+    // A slide that shoves (ScurryAbility.shoves) strikes whom it reaches on the way; one away from the enemy is a way out.
+    if (a.kind === "scurry") return !!a.shoves && meets(b, (d) => Math.min(Math.max(d, a.minRange), a.maxRange), b.radius);
+    // A companion sent rolling with a blow (Haul's anchor) strikes whom it meets on its line from where it lies.
+    if (a.kind === "companionCommand") {
+      const def = getChampion(b.champion).companion;
+      const cmd = def?.command;
+      if (!def || cmd?.kind !== "roll") return false;
+      const pet = companionOf(ctx.state, b);
+      return meets(pet && !pet.dead ? pet : b, (d) => Math.min(Math.max(d, cmd.minRange), cmd.maxRange), def.radius);
+    }
+    return DIRECT_KINDS.has(a.kind);
+  };
+  input.press = input.press.filter((s) => !direct(s));
+  input.ex = input.ex.filter((s) => input.press.includes(s));
 }
 
 function holdCharges(state: MatchState, b: ChampionUnit, input: PlayerInput): void {
@@ -523,7 +571,9 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const uz = wl > 0.2 ? wz / wl : -Math.cos(b.face);
       return press(slot, { x: b.x - ux * 3, z: b.z - uz * 3 });
     }
-    if (a?.kind !== "blink" && a?.kind !== "leap" && a?.kind !== "dash" && a?.kind !== "scurry" && a?.kind !== "switch") return null;
+    // A melt that runs (Wick's Smoke) goes nowhere by its aim: the bot walks on from under it, where it was going.
+    const runs = a?.kind === "melt" && a.moveMultiplier > 1;
+    if (a?.kind !== "blink" && a?.kind !== "leap" && a?.kind !== "dash" && a?.kind !== "scurry" && a?.kind !== "switch" && !runs) return null;
     return press(slot, aim);
   };
 
@@ -698,7 +748,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     return press(slot, p, ex?.kind === "fakeOut" && !!ex.cloud && (comes || d < ex.cloud.radius + p.radius));
   };
   // (A switch trades places with the bot's double, or blinks: either way it is somewhere else.)
-  const mobilitySlot = blocked(b, "mobility") ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "recoil" || a.kind === "switch");
+  // (A melt that carries the bot faster than it walks is a way out as well: Wick's Smoke. It walks on away from them.)
+  const mobilitySlot = blocked(b, "mobility") ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "recoil" || a.kind === "switch" || (a.kind === "melt" && a.moveMultiplier > 1));
   // A buff that guards (a share off every hit for a moment): raised against a blow it sees coming, like a counter.
   const guardSlot = findSlot(b, (a) => a.kind === "buff" && a.status.some((st) => st.id === "guard"));
   const bristleSlot = findSlot(b, (a) => a.kind === "bristle");
@@ -716,15 +767,16 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const mawSlot = mawFound && !abilityBlocked(b, mawFound, kitAbility(b, mawFound)!) ? mawFound : null;
   const volley = state.projectiles.filter((q) => q.team !== b.team && Math.hypot(q.x - b.x, q.z - b.z) < MAW_VOLLEY_RANGE).length >= MAW_VOLLEY;
   const mawEx = !!mawSlot && !!exOf(mawSlot) && (volley || b.energy < EX_ENERGY_CAP);
-  const meltSlot = findSlot(b, (a) => a.kind === "melt");
+  // The melt that nothing reaches (Wick's Melt), sunk into under a blow; a melt to run in (her Smoke) is a way out.
+  const meltSlot = findSlot(b, (a) => a.kind === "melt" && a.invulnerable !== false);
   // The EX well gives the shots back: paid for while the bar is not being kept for the ultimate.
   const wellEx = !!wellSlot && !!exOf(wellSlot) && b.energy < EX_ENERGY_CAP;
 
   // ---------- dodge projectiles ----------
   ai.seen = ai.seen.filter((id) => state.projectiles.some((pr) => pr.id === id));
   for (const pr of state.projectiles) {
-    // (A shot only the other side's champions catch is nothing to step out of.)
-    if (pr.team === b.team || pr.encore || ai.seen.includes(pr.id)) continue;
+    // (A shot only the other side's champions catch is nothing to step out of; one that hits enemies too is.)
+    if (pr.team === b.team || (pr.encore && pr.encore.enemyCooldown === undefined) || ai.seen.includes(pr.id)) continue;
     const rx = b.x - pr.x;
     const rz = b.z - pr.z;
     const v2 = pr.vx * pr.vx + pr.vz * pr.vz;
@@ -1075,15 +1127,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       if (cmd.kind === "roll" && d > 2.5 && d < cmd.maxRange && clearLine(state, b, p)) {
         return press(cmdSlot, leadAim(b, ai, D, p, d / petDef.commandSpeed));
       }
-      // A thrown post (an anchor) is cover the bot brings: between it and a ranged enemy, to come in behind; against
-      // anyone else just behind the bot, where a throw over itself lands them.
-      if (cmd.kind === "post" && cmd.thrown) {
-        const kiter = getChampion(p.champion).bot.style === "ranged";
-        if (kiter && d > 5) return press(cmdSlot, { x: b.x + nx * ANCHOR_AHEAD, z: b.z + nz * ANCHOR_AHEAD });
-        if (!kiter && d < cmd.maxRange) return press(cmdSlot, { x: b.x - nx * ANCHOR_BEHIND, z: b.z - nz * ANCHOR_BEHIND });
-      }
       // A post goes just behind the enemy: something for the next shove to drive them into.
-      if (cmd.kind === "post" && !cmd.thrown && d > 2 && d < cmd.maxRange - 2.5) return press(cmdSlot, { x: p.x + nx * 2.2, z: p.z + nz * 2.2 });
+      if (cmd.kind === "post" && d > 2 && d < cmd.maxRange - 2.5) return press(cmdSlot, { x: p.x + nx * 2.2, z: p.z + nz * 2.2 });
       // A mine is thrown at the enemy's feet: on one who is held it lands for certain, and up close it is the way out.
       if (cmd.kind === "chase" && d < cmd.maxRange && (blocked(p, "move") || d < 5 || rng.next() < 0.3)) return press(cmdSlot, leadAim(b, ai, D, p, cmd.armTime * 0.5));
       // A well goes just behind the enemy, to drag them away from where they want to be (and toward the bot's crates).
@@ -1616,6 +1661,8 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
         const own = !ally && pet && !pet.dead && petDef?.command.kind === "fork" && waits(b, slot) && inReach(pet) ? pet : null;
         const to = ally ?? own;
         if (to && rng.next() < dt * 4 * D.rate) return press(slot, { x: to.x, z: to.z });
+        // With nobody to give to, one that hits enemies too is a shot at the enemy (EncoreAbility.onEnemy).
+        if (!to && a.onEnemy && targetIsEnemy && clear && td < a.range - 1 && rng.next() < dt * 1.2 * D.rate) return press(slot, lead(td));
         break;
       }
       case "slowDome": {

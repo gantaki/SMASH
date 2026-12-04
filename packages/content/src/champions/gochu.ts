@@ -46,7 +46,7 @@ export const gochu: Champion = {
       name: "Spicy Tteokbokki",
       description: "Throws a scalding tteokbokki ({long range}): {21 damage} and [burn] for {3 s} ({4 damage} a second). Through his standing *Kimchi Jar*, it breaks the jar into a puddle of brine.",
       icon: "tteok",
-      cooldown: 4.2,
+      cooldown: 4,
       castTime: 0.45,
       castMoveMultiplier: 0.4,
       // 18 dmg at 17.5 m/s before: Gochu was the weakest bot in every pairing, and this is his only ranged pressure.
@@ -66,10 +66,12 @@ export const gochu: Champion = {
       kind: "scurry",
       id: "gochu.scuttle",
       name: "Side Scuttle",
-      description: "Darts {a short way}, slipping past fighters, and leaves a chili trail for {3 s}: {5 damage} every {0.5 s}, [slow] and [burn] to enemies in it.",
+      description: "Darts {a short way}, slipping past fighters, and pulled into his shell ([shield] {20} for {2 s}), and leaves a chili trail for {3 s}: {5 damage} every {0.5 s}, [slow] and [burn].",
       icon: "scuttle",
       cooldown: 5.5,
       recovery: 0.1,
+      // His shell: what he dives in with is a shield, not health (December 2026).
+      self: [{ id: "shield", duration: 2, amount: 20 }],
       minRange: 2.5,
       maxRange: 6.5,
       duration: 0.28,

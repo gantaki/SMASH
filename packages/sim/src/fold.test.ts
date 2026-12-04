@@ -406,14 +406,17 @@ describe("Pleat", () => {
     expect(s.a.energy).toBeCloseTo(rules.energy.start - rules.energy.exCost + bolt * rules.energy.perDamage);
   });
 
-  it("does nothing to a melee blow", () => {
+  it("does nothing to a melee blow: the blade lands, on the shield she gets with it", () => {
     const s = scene("grakk");
     place(s.a, -3, 9);
     place(s.b, -1, 9);
     s.press(0, "q", 3, 9);
     s.press(1, "primary", -3, 9);
     const ev = s.run(1);
-    expect(damageTo(ev, s.a)).toBeGreaterThan(0);
+    const blows = of(ev, "damage").filter((e) => e.target === s.a.id);
+    expect(blows.length).toBeGreaterThan(0);
+    expect(blows.reduce((sum, e) => sum + e.amount + e.absorbed, 0)).toBeGreaterThan(0);
+    expect(blows.reduce((sum, e) => sum + e.absorbed, 0)).toBeGreaterThan(0);
   });
 });
 
