@@ -5,5 +5,8 @@ Inputs for generated game assets. Not served and not part of the build (`assets/
 - `characters/<id>/reference.png`: the image the 3D model was generated from.
 - `characters/<id>/meshy.glb`: the raw image-to-3D mesh (git-ignored with the task JSON: size and signed URLs). Turn it into the game model
   with `blender -b --factory-startup --python tools/blender/rig_import.py -- <id> art-source/characters/<id>/meshy.glb assets/characters/<id>.glb`.
+- `characters/<id>/tripo/<id>_tripo.glb`: a body generated and rigged in Tripo (Mixamo preset; git-ignored). Its rig,
+  carried-over clips and hand-keyed clips are built by `tripo_rig.py`, `retarget_clips.py` and `key_clips.py`: the steps
+  and commands are in `docs/MODELS.md`.
 - `magic_orb.glb`: the arena orb's source mesh (git-ignored). Turn it into the game model with
   `blender -b --factory-startup --python tools/blender/prop_import.py -- art-source/magic_orb.glb assets/props/orb.glb 1 8000 512`.

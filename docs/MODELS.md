@@ -1,0 +1,196 @@
+# Champion models: body, texture, rig, clips
+
+How a champion's 3D model is made and brought into the game, from the reference image to the packed `.glb` checked in
+the browser. The budgets it must meet are `docs/PERFORMANCE.md` §4; the style of the reference is `docs/ART_STYLE.md`;
+the decisions behind it are [ADR 0007](adr/0007-gltf-champion-models.md), [ADR 0008](adr/0008-animated-champion-models.md),
+[ADR 0039](adr/0039-packed-models.md) and [ADR 0040](adr/0040-tripo-bodies-hand-keyed-clips.md). Companions with a
+skeleton of their own (the Hound, the Owl, the Lantern Moth) are built by their own scripts (ADR 0008 §5) and are not
+covered here.
+
+All Blender scripts run headless: `blender -b --factory-startup --python tools/blender/<script>.py -- <args>`. Every
+script's header says its arguments, inputs and steps; each has a per-champion config at its top.
+
+## 0. Which way
+
+| | Meshy (ADR 0008) | Tripo + hand-keyed clips (ADR 0040) |
+|---|---|---|
+| Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Quill: 23 k) |
+| Rig | Meshy's auto-rig, 24 bones, no fingers | Tripo's rig with the **Mixamo** preset, cleaned by `tripo_rig.py`: Meshy's bone names plus the fingers |
+| Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`); every ability's clip keyed by hand (`key_clips.py`) |
+| Champions | all but Quill | Quill |
+
+Use the Tripo way for a new body. Library clips are generic humanoid moves: a throw takes three seconds and nothing is
+aimed at the game's camera, and Tripo's AI animations were no better. A clip keyed from four or five poses is fitted
+to the ability's wind-up, reads from above, and can do what the kit says (both paws at once, a javelin throw out of
+the crown on his back). The Meshy way stays for the champions built on it; its steps are in ADR 0008 and
+`anim_import.py`'s header.
+
+## 1. The reference
+
+One full-body image in the champion's palette (`docs/ART_STYLE.md`), front view, **an A-pose or T-pose with the limbs
+clear of the body and of what it carries**, nothing between the legs, the weapon held away from the thighs. An
+auto-rig takes a fist against a thigh for part of the leg, and a maul's head low in front of the feet for a knee
+(Cairn's first model). Keep it in `art-source/characters/<id>/reference.png`.
+
+## 2. The body (Tripo)
+
+1. **Image to model.** Generate from the reference; try two or three seeds. Pick the face count by eye at the game
+   camera: lower until it stops reading, then one step up (Quill's 23 k; lower lost the snout and the paws). The
+   budget is 10–15 k (`docs/PERFORMANCE.md` §4): say so in the PR when it is not met.
+2. **What it added.** Image-to-3D invents what it cannot see: a tail, a back plate, a second weapon. Note it; the rig
+   script cuts it (`cut`), so there is no need to fix it in Tripo.
+3. **Rig in Tripo with the Mixamo skeleton preset.** Any other preset has other bone names, which `tripo_rig.py`
+   does not know. Generate no animations: none is used.
+4. **Export** as GLB with the rig and the texture (PBR off or on: only the colour map is kept).
+5. Save it as `art-source/characters/<id>/tripo/<id>_tripo.glb` (git-ignored, like every source mesh).
+
+## 3. Texture
+
+- **The colour map only.** The toon material (`render/toon.ts`, `toonFrom`) lights it in bands; normal, roughness and
+  metalness maps are dropped by the build. An emissive map is the one other map a toon material keeps (the Lantern
+  Moth's glow).
+- **1024 px on the longer side** (`texture` in the config), JPEG inside the `.glb`. Faces and paws must read at the
+  game camera, not up close: check there before raising it.
+- **Detail is painted, not modelled** (`docs/PERFORMANCE.md` §3): a seam, a buckle, a scar.
+- No KTX2 or WebP yet (ADR 0039 §4).
+
+## 4. The rig: `tools/blender/tripo_rig.py`
+
+```bash
+blender -b --factory-startup --python tools/blender/tripo_rig.py -- <id> art-source/characters/<id>/tripo/<id>_tripo.glb art-source/characters/<id>/tripo/rig.glb
+```
+
+It welds Tripo's split faces, cuts what was added, reweights, renames the bones to Meshy's, adds `headfront`, scales to
+the roster and puts the skeleton in the units of the Meshy builds (an armature node scaled 0.01 over bones a hundred
+times larger: the client's generic wind-up glow and the ragdoll are sized for that). It stops if the model does not
+face glTF +z.
+
+The config (`CONFIG["<id>"]`):
+
+- `height`: meters before the view's ×1.22 (BODY_SCALE), matched to the roster on screen.
+- `texture`: the longer side in pixels.
+- `cut`: boxes of faces to delete, relative to the hips (Quill's tail: behind the hips, near the middle, at hip height).
+- `limbs`: an inner and an outer radius per limb segment. Tripo's auto-rig spreads the arm and leg bones far past the
+  limbs; a bone keeps its weight only within these radii of its own segment, and what it loses goes to the spine.
+  **Too wide**, and the arm drags what is near it: Quill's crown tore open when his arms rose, and his face moved with
+  the shoulders. **Too narrow**, and the limb's own surface stays behind on the chest. Size each one round the limb
+  plus what rides on it (a pauldron).
+- `head`: an ellipsoid round the Head joint inside which everything rides the Head bone alone (the face, the jaw, the
+  ears), blended to the neck over `blend`.
+
+Below the knee nothing is freed: a shin's surface stays on the shin even outside its capsule (boots are wide).
+
+**Check the weights by posing**, not by looking at the rest pose: raise both arms to the sides and overhead, take a
+long stride, throw a punch across the body. In each pose look for the face or the crown moving with a shoulder, a hip
+pulled out by a thigh, and a sleeve left behind. `clip_review.py` (§6) draws a built clip from three sides; a pose made
+by hand in a scratch script shows a problem before any clip exists.
+
+## 5. Clips
+
+### 5.1 Locomotion and the flinch: `tools/blender/retarget_clips.py`
+
+```bash
+blender -b --factory-startup --python tools/blender/retarget_clips.py -- <old build.glb> art-source/characters/<id>/tripo/rig.glb <out.glb>
+```
+
+It moves every clip of a built model onto the new rig: each bone turns in world space as the old one turns from its
+rest, after the new rest is aligned to the old one's directions (the two rigs' A-poses differ). The hips' travel is
+scaled by the ratio of the hips' heights. Bones only the new rig has (fingers, `headfront`) follow their parent.
+
+- **The source must be unpacked**: Blender's importer reads no meshopt. Take it from a revision before it was packed
+  (`git show <rev>:assets/characters/<id>.glb > old.glb`), or keep the unpacked build of every model you make.
+- A remade champion takes its own old clips. A new champion takes idle, walk, run and hit from a roster champion
+  with a similar build and gait, then gets its own `gait` (§7).
+- Keep only what the game plays: what the old build had for abilities is dropped in the next step (`drop`).
+
+### 5.2 Abilities: `tools/blender/key_clips.py`
+
+```bash
+blender -b --factory-startup --python tools/blender/key_clips.py -- <id> <retargeted.glb> <keyed.glb>
+```
+
+A clip is a few key poses at 24 fps. Each pose is built on a base pose (the first frame of a clip in the file,
+normally `idle`, so the clip leaves and comes back to the stance the animator blends from) by turning bones **in the
+character's own frame**: F ahead, U up, S its left, O out to the side of a limb. Its header lists what a pose may name:
+`square` (the chest brought round from a half-turned stance), `hips`, `drop` (the feet stay planted: two-bone leg IK),
+`lean` (+S bows forward), `head`, `clav`, `arm`/`forearm` directions, `hand` (fingers and palm), `spread`, `curl`, and
+`L`/`R` for one side's own pose (a throwing arm). A run replaces clips of the same name, so it can be repeated on its
+own output while the poses are tuned.
+
+How to key an ability's clip:
+
+1. **Read the ability first**: its wind-up, what the kit text says the body does, and the timing checklist in
+   `docs/BATTLERITE_FEEL.md`. The clip is stretched so its `strike` falls exactly when the ability goes off (§7), so
+   only the ratios inside it matter: how long the gather is against the blow and the follow-through.
+2. **Four or five poses**: the base, the gather (weight back, the arm drawn in), the blow (the moment the shot leaves),
+   a short hold, and back to the base. A held stance (`hold`) is the base and the stance, keyed early and held. A
+   `charge` clip is the gather alone, and the release its own clip from the gathered pose.
+3. **Make it read from above.** The game camera looks down about 64°: what sells a move is the arms' reach along
+   the aim and the chest's turn, not the knees. Exaggerate the reach; square the shoulders when both arms act
+   together (Quill's stance stands half-turned, and an unsquared push came out lopsided).
+4. **Symmetry**: limb keys apply to both sides mirrored; a one-armed move overrides the other side with `L`/`R`.
+5. **The strike** is the blow's frame over the clip's length (Quill Spray: frame 8 of 19, 0.42). Put the hands where
+   the shot appears to come from at that frame (§6).
+6. **Drop the old clips** the game no longer plays (`drop`): `docs/PERFORMANCE.md` §4 allows no unused clip in the
+   file.
+
+## 6. Check
+
+1. **Contact sheets** of the unpacked build: `blender -b --factory-startup --python tools/blender/clip_review.py --
+   <keyed.glb> <out dir> [clip ...]`. It draws every other frame from the game's camera, the side and the front, and
+   prints the soles' height (a planted foot reads about 0), the hips' height, the hands' speed (its peak is the blow)
+   and the pose jump at a one-shot's ends (large values pop when the animator cross-fades).
+2. **Install and pack**: copy the build to `assets/characters/<id>.glb` and run `pnpm models:pack <id>`. Keep the
+   unpacked file outside the repository: it is the source of every later rebuild and retarget.
+3. **In the game**: `pnpm dev`, the training range, each button pressed. In Playwright, step the page's clock to see a
+   wind-up frame by frame: `page.clock.install()`, then `page.clock.pauseAt(now + 4000)` with `now` the page's own
+   `Date.now()`, then `page.clock.runFor(step)` between screenshots. Keep the aim point on screen or the press does
+   not register. Look at idle, walk, run (no sliding feet: the stride is the `gait`), each ability's wind-up and
+   blow, the flinch and the death ragdoll.
+4. **Measure where the hands are** for the effects. An effect that draws something in a paw (a held quill, a flare)
+   reads the paw's place from a table in its module, measured on the model in the game: step the clock through the
+   wind-up and read the hand bone's world position (`window.__smash.view.scene`, the bone by name) against the unit's
+   position and aim, as metres ahead, to the side and up (Quill: `PAWS` in `vfx/quill/Spray.ts`, `PAW_PATH` in
+   `vfx/quill/LongQuill.ts`). Re-measure after changing a pose.
+5. **Shots fly at the view's height** (1.15 m, `Fx.ts`), wherever the hand is. If the clip lets go higher, the effect
+   carries the eye from the hand down to the shot (Quill's tracers start at the paw's height and come down over their
+   first length, `vfx/quill/Flight.ts`), or the pose lets go lower.
+6. **Budgets**: triangles and bones against `docs/PERFORMANCE.md` §4, the download size in the PR. A champion
+   with a new kind of ability also goes through `node tools/perf/cast_programs.cjs <Name>` (§1 there).
+
+## 7. Wiring it up: `apps/client/src/game/render/characters.ts`
+
+An entry under the champion's id with `anim`:
+
+- `weapon`: the bone the generic wind-up glow sits on (`RightHand`).
+- `gait`: the stride of the walk and the run in m/s of ground speed at the clip's own pace, measured on the planted
+  foot (the comment over `ModelAnim` says how). A short-legged body has a shorter stride.
+- `abilities`: ability id → clip, or `{ clip, strike }` with `strike` the blow's share of the clip; `hold: true` keeps
+  the last pose to the state's end (a stance, a roll, a dash); `charge: "<clip>"` is reached over the wind-up and held
+  until the ability goes, when `clip` plays. An EX version plays its base ability's clip unless given its own.
+
+Write in a comment over the abilities which frame each strike is, so the next change to a pose keeps them in step.
+Then update the champion's art paragraph in `docs/GAME_DESIGN.md` (what each clip does) and the triangle count in
+`docs/PERFORMANCE.md` §4 if it is off the budget.
+
+## 8. Rebuilding
+
+The commands from the source in order, with the unpacked builds kept in a scratch folder (`$S`):
+
+```bash
+blender -b --factory-startup --python tools/blender/tripo_rig.py -- <id> art-source/characters/<id>/tripo/<id>_tripo.glb art-source/characters/<id>/tripo/rig.glb
+```
+
+```bash
+blender -b --factory-startup --python tools/blender/retarget_clips.py -- $S/<id>_old.glb art-source/characters/<id>/tripo/rig.glb $S/<id>_rt.glb
+```
+
+```bash
+blender -b --factory-startup --python tools/blender/key_clips.py -- <id> $S/<id>_rt.glb $S/<id>_keyed.glb
+```
+
+```bash
+cp $S/<id>_keyed.glb assets/characters/<id>.glb && pnpm models:pack <id>
+```
+
+A change to a pose only needs the last two.

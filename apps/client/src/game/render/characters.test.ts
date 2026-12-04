@@ -2,7 +2,14 @@ import { Group, type AnimationClip } from "three";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const load = vi.hoisted(() => vi.fn<(url: string) => Promise<{ scene: Group; animations: AnimationClip[] }>>());
-vi.mock("three/addons/loaders/GLTFLoader.js", () => ({ GLTFLoader: class { loadAsync = load; } }));
+vi.mock("three/addons/loaders/GLTFLoader.js", () => ({
+  GLTFLoader: class {
+    loadAsync = load;
+    setMeshoptDecoder() {
+      return this;
+    }
+  },
+}));
 
 beforeEach(() => {
   vi.resetModules();
