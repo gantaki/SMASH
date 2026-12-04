@@ -638,6 +638,67 @@ describe("projectiles do not pass through what they should hit", () => {
   });
 });
 
+describe("a basic attack", () => {
+  it("carries no slow of its own, as none of Battlerite's does: a slow on one is a reward (an empowered hit, a chain's last swing)", () => {
+    const plain = (a: Ability) => {
+      const r = a as { onHit?: OnHit; kindled?: { onHit: OnHit } };
+      return [r.onHit, r.kindled?.onHit].filter((h): h is OnHit => !!h);
+    };
+    for (const c of playableChampions) {
+      const a = c.abilities.primary!;
+      for (const v of [a, ...(a.ex ? [a.ex] : [])])
+        for (const h of plain(v)) expect(h.status?.some((s) => s.id === "slow") ?? false, v.id).toBe(false);
+    }
+  });
+});
+
+/**
+ * Walking while winding up (`castMoveMultiplier`, GAME_DESIGN.md §3 "Walking while winding up"): a shot costs a ranged
+ * champion ground, more the harder it hits, as in Battlerite (its ranged M1 keeps 0.2 of the run, its E shots ≈0).
+ */
+describe("walking while winding up", () => {
+  /** What one press lands on one target at once: a heavy blow from this on, or any shove, is thrown standing still. */
+  const HEAVY = 14;
+  /** From this on, a basic shot keeps a tenth of the run at most; below it, a fifth. */
+  const SOLID = 10;
+  const atOnce = (a: Ability): { damage: number; shove: boolean } => {
+    // What a full mouth spits can be a slam, a stolen ultimate or a petrify.
+    if (a.kind === "spit") return { damage: Infinity, shove: true };
+    const r = a as { onHit?: OnHit; kindled?: { onHit: OnHit }; fan?: { count: number; onePerTarget?: boolean }; magazine?: { damage?: readonly number[] }; burst?: { last?: OnHit } };
+    const hits = [r.onHit, r.kindled?.onHit, r.burst?.last].filter((h): h is OnHit => !!h);
+    const base = Math.max(0, ...(r.magazine?.damage ?? []), ...hits.map((h) => h.damage));
+    // A volley's shots come one after another; a fan's land together, one of them a target with `onePerTarget`.
+    const together = r.fan && !r.fan.onePerTarget ? r.fan.count : 1;
+    return { damage: base * together, shove: hits.some((h) => !!h.knockback) };
+  };
+  const ranged = playableChampions.filter((c) => !/melee/.test(c.role));
+
+  it("a ranged champion's basic shot keeps at most a fifth of the run, a tenth from 10 damage, nothing from 14 or a shove", () => {
+    for (const c of ranged) {
+      const a = c.abilities.primary!;
+      for (const v of [a, ...(a.ex ? [a.ex] : []), ...(c.mouth ? [c.mouth.spit as Ability] : [])]) {
+        const { damage, shove } = atOnce(v);
+        const most = shove || damage >= HEAVY ? 0 : damage >= SOLID ? 0.1 : 0.2;
+        expect(v.castMoveMultiplier ?? 1, `${v.id}: ${damage} damage${shove ? ", a shove" : ""}`).toBeLessThanOrEqual(most + 1e-9);
+      }
+    }
+  });
+
+  it("an E shot is thrown nearly standing: a fifth of the run at most", () => {
+    for (const c of playableChampions) {
+      const e = c.abilities.e;
+      if (e?.kind === "projectile") expect(e.castMoveMultiplier ?? 1, e.id).toBeLessThanOrEqual(0.2);
+    }
+  });
+
+  it("an ultimate with a wind-up is wound up standing still", () => {
+    for (const c of playableChampions) {
+      const x = c.abilities.ultimate;
+      if (x?.castTime) expect(x.castMoveMultiplier ?? 1, x.id).toBe(0);
+    }
+  });
+});
+
 describe("the moment after a cast (rules.afterCast)", () => {
   it("is shorter than a basic attack's cooldown, so it never slows the attack down", () => {
     for (const c of playableChampions) {

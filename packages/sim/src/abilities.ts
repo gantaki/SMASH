@@ -38,8 +38,8 @@ import { TAU, angleDiff, segmentDistance } from "./math.ts";
 import { dropFromPerch, leapAgain, leapReach, leapsOffWall, leavePerch, recastOpen } from "./perch.ts";
 import { startRicochet } from "./ricochet.ts";
 import { spawnFan, spawnProjectile, spawnZone } from "./projectiles.ts";
-import { abilityOf, champions, chargeShareOf, companionOf, enemiesOf, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
-import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
+import { abilityOf, champions, chargeShareOf, companionOf, enemiesOf, isDouble, kitAbility, liesAsCover, onField, magazineOf, type ChampionUnit, type CompanionUnit, type MatchState, type Obstacle } from "./state.ts";
+import { abilityBlocked, applyStatus, applyStatuses, blocked, cleanse, endRoll, freeMovement, hasStatus, holdStatus, jinxFizzle, removeStatus, statusSlot } from "./status.ts";
 import { visibleTo } from "./vision.ts";
 import { gateOf } from "./surfaces.ts";
 
@@ -92,7 +92,7 @@ export function companionPushOf(state: MatchState, u: ChampionUnit, a: Ability):
   if (!c || !liesAsCover(c) || getChampion(u.champion).companion?.command.kind !== "roll") return null;
   const aim = aimDir(u);
   if (a.kind === "smash") {
-    if (Math.hypot(c.x - (u.x + aim.x * a.distance), c.z - (u.z + aim.z * a.distance)) >= a.radius + c.radius * rules.areaBodyFactor) return null;
+    if (Math.hypot(c.x - (u.x + aim.x * a.distance), c.z - (u.z + aim.z * a.distance)) >= smashRadius(u, a) + c.radius * rules.areaBodyFactor) return null;
     const dx = c.x - u.x;
     const dz = c.z - u.z;
     const d = Math.hypot(dx, dz);
@@ -160,6 +160,32 @@ export function coneOnHit(u: ChampionUnit, a: AbilityOf<"cone">): { onHit: OnHit
   const slot = statusSlot(u, "empowered");
   const giver = slot ? abilityOf(u, slot) : undefined;
   return { onHit: (giver?.kind === "veil" ? giver.ambush : undefined) ?? a.empoweredOnHit, empowered: true };
+}
+
+/**
+ * The circle a smash lands on: the charged one's (SmashAbility.empoweredRadius) while the caster is empowered. Its
+ * telegraph reads the same, and the charge cannot come or go during the wind-up (its clock stands while one runs).
+ */
+export function smashRadius(u: ChampionUnit, a: AbilityOf<"smash">): number {
+  return a.empoweredOnHit && a.empoweredRadius && hasStatus(u, "empowered") ? a.empoweredRadius : a.radius;
+}
+
+/**
+ * A blow that brings one of its dealer's buttons back sooner (OnHit.cutsCooldown): once a blow, however many it hit,
+ * and only when it hit an enemy champion (a double is not one).
+ */
+function cutCooldown(ctx: Ctx, u: ChampionUnit, onHit: OnHit, hitChampion: boolean): void {
+  if (!onHit.cutsCooldown || !hitChampion) return;
+  const { slot, seconds } = onHit.cutsCooldown;
+  u.cooldowns[slot] = Math.max(0, u.cooldowns[slot] - seconds);
+}
+
+/** One swing of a chain (ConeAbility.combo): counted, and true when it is the one that ends it. */
+function comboSwing(u: ChampionUnit, combo: NonNullable<AbilityOf<"cone">["combo"]>): boolean {
+  const w = u.weapon;
+  w.chain = w.chain + 1 >= combo.every ? 0 : w.chain + 1;
+  w.idle = 0;
+  return w.chain === 0;
 }
 
 /**
@@ -301,6 +327,9 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   unveil(ctx, u, a);
   // Held to charge: the wind-up also lasts as long as the key is held (to its full charge), however short it is.
   const charged = chargeOf(a) !== undefined;
+  // A strike pressed while it is empowered lands empowered: the charge outlasts the wind-up, so the blow is the one
+  // its telegraph shows (a charged Maul's wider circle) and the press bought, not the plain one if it ran out meanwhile.
+  if ((a.kind === "cone" || a.kind === "smash") && a.empoweredOnHit && castTime > 0) holdStatus(u, "empowered", castTime + ctx.dt);
   if (castTime > 0 || charged) {
     u.cast = { slot, time: castTime, total: castTime, ...(charged ? { charge: { held: 0, released: false } } : {}) };
     ctx.events.push({ t: "castStart", unit: u.id, slot, abilityId: a.id });
@@ -455,8 +484,14 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
 
   cone(ctx, u, a) {
     // Read before the buff is spent: which blow this is.
-    const { onHit, empowered } = coneOnHit(u, a);
+    const strike = coneOnHit(u, a);
     if (a.empoweredOnHit) removeStatus(ctx, u, "empowered", "consumed");
+    // A chain counts every swing, hit or miss; its last lands the chain's own blow (an empowered strike is not one).
+    const finisher = !!a.combo && !strike.empowered && comboSwing(u, a.combo);
+    const onHit = finisher ? a.combo!.onHit : strike.onHit;
+    // (The event calls the finisher empowered too: it is drawn and heard as the heavier blow.)
+    const empowered = strike.empowered || finisher;
+    let hitChampion = false;
     const half = a.halfAngleDeg * DEG;
     // Her own lantern in the gust is blown on along the aim.
     const pet = a.blowsCompanion ? companionOf(ctx.state, u) : undefined;
@@ -477,8 +512,10 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       if (d > 0.3 && Math.abs(angleDiff(Math.atan2(dx, dz), u.face)) > half + Math.atan2(pos.radius, d)) continue;
       if (applyOnHit(ctx, t, onHit, u, u.x, u.z) && t !== "orb") {
         ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered });
+        if (t.kind === "champion" && !isDouble(ctx.state, t)) hitChampion = true;
       }
     }
+    cutCooldown(ctx, u, onHit, hitChampion);
     for (const o of ctx.state.obstacles) {
       if (!o.alive || obstacleDistance(o, u.x, u.z) > a.range) continue;
       const ox = o.x - u.x;
@@ -499,18 +536,24 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
     const aim = aimDir(u);
     const cx = u.x + aim.x * a.distance;
     const cz = u.z + aim.z * a.distance;
-    // Read before anything moves: the companion is knocked on from where it lay.
+    // The charged blow, when it is ready: its own hit, on its own circle, and the buff is spent.
+    const empowered = !!a.empoweredOnHit && hasStatus(u, "empowered");
+    const radius = smashRadius(u, a);
+    // Read before anything moves (the companion is knocked on from where it lay) and before the charge is spent (a
+    // charged blow reaches it on the wider circle too).
     const push = companionPushOf(ctx.state, u, a);
+    if (empowered) removeStatus(ctx, u, "empowered", "consumed");
+    const onHit = empowered ? a.empoweredOnHit! : a.onHit;
     for (const t of hittables(ctx, u.team)) {
       const pos = targetPos(ctx, t);
-      if (Math.hypot(pos.x - cx, pos.z - cz) >= a.radius + pos.radius * rules.areaBodyFactor) continue;
-      if (applyOnHit(ctx, t, a.onHit, u, u.x, u.z) && t !== "orb") ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered: false });
+      if (Math.hypot(pos.x - cx, pos.z - cz) >= radius + pos.radius * rules.areaBodyFactor) continue;
+      if (applyOnHit(ctx, t, onHit, u, u.x, u.z) && t !== "orb") ctx.events.push({ t: "meleeHit", source: u.id, target: t.id, abilityId: a.id, empowered });
     }
-    damageStructuresInArea(ctx, cx, cz, a.radius, a.onHit.damage);
+    damageStructuresInArea(ctx, cx, cz, radius, onHit.damage);
     if (a.cratePush) {
       // Batted away from the caster, not from the middle of the blow.
       for (const o of ctx.state.obstacles) {
-        if (o.kind !== "crate" || !o.alive || obstacleDistance(o, cx, cz) >= a.radius) continue;
+        if (o.kind !== "crate" || !o.alive || obstacleDistance(o, cx, cz) >= radius) continue;
         const d = Math.hypot(o.x - u.x, o.z - u.z) || 1;
         o.vx = ((o.x - u.x) / d) * a.cratePush;
         o.vz = ((o.z - u.z) / d) * a.cratePush;
@@ -519,7 +562,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       }
     }
     if (push) pushCompanion(ctx, u, push.nx, push.nz, push.distance);
-    ctx.events.push({ t: "smash", unit: u.id, x: cx, z: cz, radius: a.radius, abilityId: a.id });
+    ctx.events.push({ t: "smash", unit: u.id, x: cx, z: cz, radius, abilityId: a.id });
   },
 
   blink(ctx, u, a) {

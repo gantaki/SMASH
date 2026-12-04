@@ -2,7 +2,7 @@
 // Tadpole), a tongue that fills it, a stance that swallows what comes at him, a rider whose bubble takes its host's
 // damage, and a Big Gulp that takes everybody in front of him inside. Everything about "inside" is in mouth.ts.
 import { describe, expect, it } from "vitest";
-import { arena, gulp, rules, tadpole, type AbilitySlot, type ObstacleDef } from "@smash/content";
+import { arena, grakk, gulp, rules, tadpole, type AbilitySlot, type ObstacleDef, type ProjectileAbility } from "@smash/content";
 import {
   TICK_DT,
   abilityBlocked,
@@ -148,12 +148,12 @@ function sendTadpole(s: Scene, x: number, z: number): void {
 }
 
 describe("Spitball and Belly Flop: data on kinds that were there", () => {
-  it("the Spitball hits for its damage and slows", () => {
+  it("the Spitball hits for its damage, and no slow: a basic attack carries none", () => {
     const s = scene();
     s.press(0, "primary", s.b.x, s.b.z);
     const ev = s.run(spitball.castTime! + 6 / spitball.speed + 0.1);
     expect(damageTo(ev, s.b)).toBe(spitball.onHit.damage);
-    expect(hasStatus(s.b, "slow")).toBe(true);
+    expect(hasStatus(s.b, "slow")).toBe(false);
   });
 
   it("the Belly Flop throws everyone under it straight away from where he lands: into something solid it is a slam", () => {
@@ -555,13 +555,14 @@ describe("the Tadpole", () => {
     expect(s.a.hp).toBe(s.a.maxHp - 20);
   });
 
-  it("a hit on a bubbled host still lands what it carries: the Spitball's slow goes on, its damage on the bubble", () => {
-    const s = scene("gulp");
+  it("a hit on a bubbled host still lands what it carries: the Axe Throw's slow goes on, its damage on the bubble", () => {
+    const s = scene("grakk");
     sendTadpole(s, s.a.x, s.a.z);
-    s.press(1, "primary", s.a.x, s.a.z);
-    s.run(spitball.castTime! + 6 / spitball.speed + 0.1);
+    const axe = grakk.abilities.secondary as ProjectileAbility;
+    s.press(1, "secondary", s.a.x, s.a.z);
+    s.run(axe.castTime! + 6 / axe.speed + 0.1);
     expect(s.a.hp).toBe(s.a.maxHp);
-    expect(s.pet.hp).toBe(tadpole.hp - spitball.onHit.damage);
+    expect(s.pet.hp).toBe(tadpole.hp - axe.onHit.damage);
     expect(hasStatus(s.a, "slow")).toBe(true);
   });
 

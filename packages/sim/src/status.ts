@@ -411,6 +411,28 @@ export function doomOf(u: Unit, owner: number): StatusState | undefined {
 }
 
 /**
+ * A hit makes a status the unit has run `seconds` longer (OnHit.prolongs), never past the length it was put on for.
+ * Returns whether it ran longer.
+ */
+export function prolongStatus(u: Unit, id: StatusId, seconds: number): boolean {
+  const s = statusOf(u, id);
+  if (!s || s.time >= s.total) return false;
+  s.time = Math.min(s.total, s.time + seconds);
+  return true;
+}
+
+/**
+ * A status the unit has lasts at least `seconds` more (its length grows with it when it must). For a charge pressed
+ * into a wind-up: what was charged at the press is what lands.
+ */
+export function holdStatus(u: Unit, id: StatusId, seconds: number): void {
+  const s = statusOf(u, id);
+  if (!s || s.time >= seconds) return;
+  s.time = seconds;
+  s.total = Math.max(s.total, seconds);
+}
+
+/**
  * A hit feeds the doom its own champion put on the unit (OnHit.feedsDoom): `damage` more when it goes off, at most
  * `times` times a doom. Returns whether there was one to feed, with room.
  */

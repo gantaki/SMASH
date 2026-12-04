@@ -108,8 +108,12 @@ const WAKE_SLACK = 0.3;
 /** A lantern goes between the bot and an ally this close; alone, this far behind the bot, away from the enemy. */
 const LANTERN_ALLY_RANGE = 7;
 const LANTERN_BEHIND = 1.5;
-/** How often, of the ticks it could, a bot feeds a fresh lantern with the enemy near (it would rather shoot them). */
-const LANTERN_FRESH_FEED = 0.5;
+/**
+ * How often, of the ticks it could, a bot feeds a fresh lantern with the enemy near (it would rather shoot them). 0.5
+ * until a basic shot was thrown nearly standing (December 2026): the enemy is out of reach less often since, and at
+ * 0.5 the bot fed in none of sixteen test matches.
+ */
+const LANTERN_FRESH_FEED = 0.8;
 /** A channel that heals is worth the whole bar when someone of its side inside it could take back this much health (heal cap). */
 const VIGIL_WORTH = 20;
 /** A double is sent this far out to the side of the enemy. */
