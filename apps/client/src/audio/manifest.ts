@@ -125,6 +125,7 @@ export const MUSIC: Record<string, MusicDef> = {
   rock_theme_3: m("rock_theme_3", 0.35),
   metal_energetic: m("metal_energetic", 0.35),
   megasong: m("megasong", 0.35),
+  main_theme_battle: m("main_theme_battle", 0.35),
   main_menu: m("main_menu", 0.35),
 };
 
