@@ -67,6 +67,8 @@ export const feint: Champion = {
       cratePush: 9,
       // (Not the ink itself: a telegraph and an icon in it would not show on the floor or the dark slots.)
       color: SHEEN,
+      // The same feather, heavier; a shock ring and a skid of light where it shoves (render/vfx/feint/Feathers.ts).
+      vfx: { code: "feint_pincer" },
       sfx: { cast: "windup_fire", fire: "hook_throw", hit: "heavy_hit" },
     },
     mobility: {
@@ -83,6 +85,8 @@ export const feint: Champion = {
       // Whoever dives the one that turns out to be her meets a shield (December 2026: the divers came back).
       self: [{ id: "shield", amount: 20, duration: 2 }],
       color: WHITE,
+      // Panes of mirror light at both ends and a streak between them, for her own team (render/vfx/feint/Tricks.ts).
+      vfx: { code: "feint_switch" },
       sfx: { fire: "blink" },
     },
     q: withEx<FakeOutAbility>(
@@ -99,6 +103,8 @@ export const feint: Champion = {
         // Hidden as Gochu's steam hides: unseen unless an enemy eye is within 2.5 m.
         veil: { duration: 1.5, revealRange: 2.5, moveMultiplier: 1 },
         color: WHITE,
+        // Shards round the chest through the stance, the shared pop, Double Bluff's cloud (render/vfx/feint/Tricks.ts).
+        vfx: { code: "feint_fake_out" },
         sfx: { fire: "counter_stance", hit: "blink" },
       },
       {
@@ -125,6 +131,8 @@ export const feint: Champion = {
       visual: { core: "#ffe3ff", glow: GLINT, size: 0.2 },
       cratePush: 1,
       color: GLINT,
+      // The feather in magenta, twinkling; hearts of the charm and a glint leading the enemy (render/vfx/feint/Lure.ts).
+      vfx: { code: "feint_lure" },
       sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
     },
     companion: {
@@ -136,6 +144,8 @@ export const feint: Champion = {
       cooldown: 12,
       energyCost: 25,
       color: WHITE,
+      // A pane where the Double steps out; the shared pop for every double of hers (render/vfx/feint/Tricks.ts).
+      vfx: { code: "feint_double" },
       sfx: { fire: "companion_command" },
     },
     ultimate: {
@@ -156,6 +166,8 @@ export const feint: Champion = {
       // While the hall stands she goes from mirror to mirror.
       switchCooldown: 1,
       color: WHITE,
+      // The circle drawn, the floor's pentagon and diamonds, panes at the places (render/vfx/feint/Hall.ts).
+      vfx: { code: "feint_hall" },
       sfx: { cast: "ult_cast", fire: "blink" },
     },
   },

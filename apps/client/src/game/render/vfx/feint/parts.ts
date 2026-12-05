@@ -11,33 +11,45 @@ import { TAU, rand, type RGB } from "../../gfx.ts";
 import { NOISE, type Kit } from "../kit.ts";
 import { mats, under, type FloorMesh } from "../earth.ts";
 
-// ---------- the palette ----------
+// ---------- the palettes ----------
+
+/** A palette of her light: white-hot, main, deep (where light dies), the ink of the dark passes, a hit's second glint. */
+export interface Pal {
+  hot: THREE.Color;
+  main: THREE.Color;
+  deep: THREE.Color;
+  dark: THREE.Color;
+  accent: THREE.Color;
+}
+const pal = (hot: string, main: string, deep: string, dark: string, accent: string): Pal => ({
+  hot: new THREE.Color(hot),
+  main: new THREE.Color(main),
+  deep: new THREE.Color(deep),
+  dark: new THREE.Color(dark),
+  accent: new THREE.Color(accent),
+});
 
 /**
  * Her light, as approved in the preview: a white with violet in it, violet, a deep blue-violet where light dies, the
  * ink of her dark passes, and the magenta of her pin for the second glint of a hit. (Her content colours, white and
  * ink, are placeholders that would read as nothing on the floor.)
  */
-const HOT = new THREE.Color("#f6f2ff");
-const MAIN = new THREE.Color("#9a7cff");
-const DEEP = new THREE.Color("#4630c4");
-const DARK = new THREE.Color("#120f24");
-export const MAGENTA = new THREE.Color("#f76cff");
+export const VIOLET = pal("#f6f2ff", "#9a7cff", "#4630c4", "#120f24", "#f76cff");
+/** Lure's light: the same parts in the magenta of the lure, a white second glint. */
+export const LURE = pal("#fff0fd", "#f76cff", "#9c2cc9", "#1d0d22", "#ffffff");
+export const MAGENTA = VIOLET.accent;
 
 const toRgb = (c: THREE.Color): RGB => [c.r, c.g, c.b];
-/** Particle colours: hot, main, deep. */
-export const P_HOT = toRgb(HOT);
-export const P_MAIN = toRgb(MAIN);
-export const P_DEEP = toRgb(DEEP);
-export const MAIN_HEX = MAIN;
+/** Particle colours of a palette: hot, main, deep. */
+export const rgbOf = (p: Pal): { hot: RGB; main: RGB; deep: RGB } => ({ hot: toRgb(p.hot), main: toRgb(p.main), deep: toRgb(p.deep) });
 
-/** The palette as uniforms for palCol (a material owns its uniforms; the colours are never changed). */
-const palU = (): Record<string, THREE.IUniform> => ({
-  uCore: { value: HOT.clone().lerp(new THREE.Color(1, 1, 1), 0.35) },
-  uYel: { value: HOT.clone().lerp(MAIN, 0.45) },
-  uMid: { value: MAIN.clone() },
-  uEdge: { value: DEEP.clone() },
-  uDark: { value: DARK.clone() },
+/** A palette as uniforms for palCol (a material owns its uniforms; the colours are never changed). */
+const palU = (p: Pal): Record<string, THREE.IUniform> => ({
+  uCore: { value: p.hot.clone().lerp(new THREE.Color(1, 1, 1), 0.35) },
+  uYel: { value: p.hot.clone().lerp(p.main, 0.45) },
+  uMid: { value: p.main.clone() },
+  uEdge: { value: p.deep.clone() },
+  uDark: { value: p.dark.clone() },
   uUnder: { value: 0 },
 });
 
@@ -61,13 +73,16 @@ const END = /* glsl */ `
 
 /**
  * A quad along its instance's z axis (as long as the z column), as wide as its x column, turned about that axis to
- * face the camera. instanceColor: r alpha, g a tint (a feather's sheen, a spark's heat).
+ * face the camera; pushed as far as its y column is long straight away from the camera over the floor (a pane that
+ * stands behind a figure as the eye sees it, whichever way the camera looks). instanceColor: r alpha, g a tint (a
+ * feather's sheen, a spark's heat), b a phase (the sheen sweeping across a pane).
  */
 const AX_VERT = /* glsl */ `
-varying vec2 vUv; varying float vA; varying float vT;
+varying vec2 vUv; varying float vA; varying float vT; varying float vS;
 void main() {
-  vUv = uv; vA = instanceColor.r; vT = instanceColor.g;
+  vUv = uv; vA = instanceColor.r; vT = instanceColor.g; vS = instanceColor.b;
   mat4 M = modelMatrix * instanceMatrix; vec3 c = M[3].xyz; vec3 ax = M[2].xyz; float L = length(ax); vec3 d = ax / max(L, 1e-5);
+  vec3 away = c - cameraPosition; away.y = 0.0; c += away / max(length(away), 1e-4) * length(M[1].xyz);
   float W = length(M[0].xyz); vec3 side = normalize(cross(d, normalize(cameraPosition - c)));
   vec3 p = c + d * (uv.y - 0.5) * L + side * (uv.x - 0.5) * W;
   gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
@@ -104,6 +119,19 @@ void main() {
   float v = (smoothstep(1.0, 0.75, d) * 0.6 + exp(-d * d * 9.0) * 1.1) * vA;
   gl_FragColor = vec4(palCol(v * 1.3 + vT * 0.5) * v * uGain, 1.0);
 ${END}`;
+/** A pane of mirror light: a tall rhombus, a bright rim, a faint fill and a band of sheen sweeping across it (vS). */
+const PANE_FRAG = /* glsl */ `
+uniform float uGain;
+${HEAD}
+varying vec2 vUv; varying float vA; varying float vT; varying float vS;
+void main() {
+  vec2 q = (vUv - 0.5) * 2.0; float d = abs(q.x) + abs(q.y);
+  float inside = smoothstep(1.0, 0.94, d);
+  float rim = exp(-pow((d - 0.9) * 13.0, 2.0));
+  float sweep = exp(-pow((q.y - q.x * 0.7 - (vS * 3.2 - 1.6)) * 4.0, 2.0)) * inside;
+  float v = (rim * 0.8 + inside * 0.1 + sweep * 0.7) * vA;
+  gl_FragColor = vec4(palCol(v * 0.9 + sweep * 0.35) * v * uGain, 1.0);
+${END}`;
 
 // ---------- the feather's drawing ----------
 
@@ -128,7 +156,15 @@ const _s = new THREE.Vector3();
 const _d = new THREE.Vector3();
 const quad = new THREE.PlaneGeometry(1, 1);
 
-export type AxKind = "feather" | "glow" | "diamond";
+export type AxKind = "feather" | "glow" | "diamond" | "pane";
+
+/** Per kind: its fragment, gain, draw order. */
+const AX: Record<AxKind, { frag: string; gain: number; order: number }> = {
+  feather: { frag: FEATHER_FRAG, gain: 1, order: 5 },
+  glow: { frag: GLOW_FRAG, gain: 1.7, order: 3 },
+  diamond: { frag: DIA_FRAG, gain: 2.0, order: 6 },
+  pane: { frag: PANE_FRAG, gain: 0.85, order: 4 },
+};
 
 /** Every quad of one kind this frame: begin(), put(…) for each, end(). One draw call whatever their number. */
 export class AxSet {
@@ -140,12 +176,12 @@ export class AxSet {
     kit: Kit,
     kind: AxKind,
     private readonly max: number,
+    p: Pal = VIOLET,
   ) {
-    const frag = kind === "feather" ? FEATHER_FRAG : kind === "glow" ? GLOW_FRAG : DIA_FRAG;
     const mat = new THREE.ShaderMaterial({
       vertexShader: AX_VERT,
-      fragmentShader: frag,
-      uniforms: { ...palU(), uMap: { value: kind === "feather" ? featherTexture() : null }, uBright: { value: 1.3 }, uGain: { value: kind === "glow" ? 1.7 : 2.0 } },
+      fragmentShader: AX[kind].frag,
+      uniforms: { ...palU(p), uMap: { value: kind === "feather" ? featherTexture() : null }, uBright: { value: 1.3 }, uGain: { value: AX[kind].gain } },
       transparent: true,
       depthWrite: false,
       blending: kind === "feather" ? THREE.NormalBlending : THREE.AdditiveBlending,
@@ -156,7 +192,7 @@ export class AxSet {
     this.mesh.instanceColor = this.tint;
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
-    this.mesh.renderOrder = kind === "feather" ? 5 : kind === "glow" ? 3 : 6;
+    this.mesh.renderOrder = AX[kind].order;
     kit.group.add(this.mesh);
   }
 
@@ -164,14 +200,14 @@ export class AxSet {
     this.n = 0;
   }
 
-  /** A quad centred at c along dir, len long and w wide, at alpha a, tinted t. */
-  put(c: THREE.Vector3, dir: THREE.Vector3, len: number, w: number, a = 1, t = 0): void {
+  /** A quad centred at c along dir, len long and w wide, at alpha a, tinted t, phase ph, pushed `push` m from the eye. */
+  put(c: THREE.Vector3, dir: THREE.Vector3, len: number, w: number, a = 1, t = 0, ph = 0, push = 0): void {
     if (this.n >= this.max || len < 0.005 || a < 0.005) return;
     if (_d.copy(dir).lengthSq() < 1e-8) _d.copy(ZZ);
     _q.setFromUnitVectors(ZZ, _d.normalize());
-    _m.compose(c, _q, _s.set(w, 1, len));
+    _m.compose(c, _q, _s.set(w, push, len));
     this.mesh.setMatrixAt(this.n, _m);
-    this.tint.setXYZ(this.n, a, t, 0);
+    this.tint.setXYZ(this.n, a, t, ph);
     this.n++;
   }
 
@@ -221,12 +257,12 @@ export type Strip = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 const coreGeo = new THREE.PlaneGeometry(1, 1, 2, 6);
 const haloGeo = new THREE.PlaneGeometry(1, 1, 2, 28);
 
-function strip(frag: string, geo: THREE.PlaneGeometry, width: number, taper: number, gain: number, extra: Record<string, THREE.IUniform>): Strip {
+function strip(frag: string, geo: THREE.PlaneGeometry, width: number, taper: number, gain: number, extra: Record<string, THREE.IUniform>, p: Pal): Strip {
   const mat = new THREE.ShaderMaterial({
     vertexShader: STRIP_VERT,
     fragmentShader: frag,
     uniforms: {
-      ...palU(),
+      ...palU(p),
       uHead: { value: new THREE.Vector3() },
       uDir: { value: new THREE.Vector3(0, 0, 1) },
       uLen: { value: 0.01 },
@@ -262,13 +298,19 @@ const HALO = { w: 0.42, taper: 0.55, gain: 1.2, headSoft: 0.25 };
 export class Streaks {
   private readonly free: Streak[] = [];
 
-  constructor(private readonly kit: Kit) {}
+  constructor(
+    private readonly kit: Kit,
+    private readonly p: Pal = VIOLET,
+  ) {}
 
-  take(): Streak {
+  /** A streak `core` and `halo` m wide (the Quick Feather's widths unless given). */
+  take(core = CORE.w, halo = HALO.w): Streak {
     const s = this.free.pop() ?? {
-      core: strip(CORE_FRAG, coreGeo, CORE.w, CORE.taper, CORE.gain, { uHot: { value: CORE.hot } }),
-      halo: strip(HALO_FRAG, haloGeo, HALO.w, HALO.taper, HALO.gain, { uDist: { value: 0 }, uSeed: { value: rand(0, 40) }, uTime: { value: 0 }, uHeadSoft: { value: HALO.headSoft } }),
+      core: strip(CORE_FRAG, coreGeo, CORE.w, CORE.taper, CORE.gain, { uHot: { value: CORE.hot } }, this.p),
+      halo: strip(HALO_FRAG, haloGeo, HALO.w, HALO.taper, HALO.gain, { uDist: { value: 0 }, uSeed: { value: rand(0, 40) }, uTime: { value: 0 }, uHeadSoft: { value: HALO.headSoft } }, this.p),
     };
+    s.core.material.uniforms.uW!.value = core;
+    s.halo.material.uniforms.uW!.value = halo;
     this.kit.group.add(s.core, s.halo);
     return s;
   }
@@ -356,9 +398,9 @@ ${HEAD}
 varying vec3 vL;
 void main() {
   vec2 p = vL.xz * uR; float d = abs(p.x) / 0.62 + abs(p.y);
-  float v = (exp(-pow((d - uK) * 7.0, 2.0)) * 1.1 + smoothstep(uK, uK * 0.2, d) * 0.3) * uA;
+  float v = (exp(-pow((d - uK) * 7.0, 2.0)) * 1.1 + smoothstep(uK, uK * 0.2, d) * 0.18) * uA;
 ${OUT}`;
-/** A thin ring on the unit disc at radius uK, uWid wide: the slow drawing in at the feet. */
+/** A thin ring on the unit disc at radius uK, uWid wide: the slow drawing in at the feet, a shock ring. */
 const RING_FRAG = /* glsl */ `
 uniform float uK, uWid, uA;
 ${HEAD}
@@ -367,14 +409,53 @@ void main() {
   float d = (length(vL.xz) - uK) / uWid;
   float v = exp(-d * d) * uA;
 ${OUT}`;
+/**
+ * A skid of light along local +z, from the centre out to uL (as a share of the square), uW wide (the same share):
+ * drawn out to uK of its length, brightest at its start, ragged at its edges.
+ */
+const SKID_FRAG = /* glsl */ `
+uniform float uK, uA;
+${HEAD}
+varying vec3 vL;
+void main() {
+  float u = vL.z; float w = abs(vL.x) / 0.18;
+  if (u < 0.0 || u > uK) discard;
+  float n = noise(vec3(u * 9.0, vL.x * 14.0, 0.0));
+  float v = exp(-w * w * (2.0 + n)) * (1.0 - u * 0.6) * smoothstep(uK, uK - 0.12, u) * uA;
+${OUT}`;
+/**
+ * The Hall of Mirrors on the floor, on a square uS m to its edge: a circle of radius uR, a pentagon joining the five
+ * places (not a five-pointed star: in a circle that reads as an occult sign), a diamond at each place. uOn draws the
+ * circle round and the pentagon in; uA fades it all.
+ */
+const HALL_FRAG = /* glsl */ `
+uniform float uR, uS, uA, uOn;
+${HEAD}
+varying vec3 vL;
+float seg(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0); return length(pa - ba * h); }
+void main() {
+  vec2 p = vL.xz * uS; float r = length(p);
+  float ang = fract(atan(p.x, p.y) / 6.2831853 + 1.0);
+  float ring = exp(-pow((r - uR) * 8.0, 2.0)) * smoothstep(uOn * 1.05, uOn * 1.05 - 0.04, ang) + exp(-pow((r - uR * 0.96) * 30.0, 2.0)) * 0.35 * uOn;
+  float lines = 0.0, dots = 0.0;
+  for (int i = 0; i < 5; i++) {
+    float a = 6.2831853 * float(i) / 5.0, b = 6.2831853 * float(i + 1) / 5.0;
+    vec2 A = vec2(sin(a), cos(a)) * uR, B = vec2(sin(b), cos(b)) * uR;
+    lines = max(lines, exp(-pow(seg(p, A, B) * 14.0, 2.0)));
+    vec2 q = p - A; float dd = (abs(q.x) + abs(q.y)) / 0.75;
+    dots = max(dots, exp(-pow((dd - 1.0) * 9.0, 2.0)) + smoothstep(1.0, 0.3, dd) * 0.25);
+  }
+  float v = (ring * 0.6 + lines * 0.32 * smoothstep(0.5, 1.0, uOn) + dots * 0.75 * smoothstep(0.2, 0.6, uOn)) * uA;
+  gl_FragColor = uUnder > 0.0 ? vec4(uDark, clamp(v, 0.0, 1.0) * uUnder) : vec4(palCol(v) * smoothstep(0.02, 0.2, v), 1.0);
+${END}`;
 
 const SQUARE = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
 
-function floorMesh(frag: string, uniforms: Record<string, THREE.IUniform>, dark: number): FloorMesh {
+function floorMesh(frag: string, uniforms: Record<string, THREE.IUniform>, dark: number, p: Pal = VIOLET): FloorMesh {
   const mat = new THREE.ShaderMaterial({
     vertexShader: LOCAL_VERT,
     fragmentShader: frag,
-    uniforms: { ...palU(), ...uniforms },
+    uniforms: { ...palU(p), ...uniforms },
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
@@ -387,16 +468,20 @@ function floorMesh(frag: string, uniforms: Record<string, THREE.IUniform>, dark:
 /** How the floor's diamond opens: half-size of its square (m), seconds, dark pass, how bright. */
 const DIAMOND = { r: 1.7, dur: 0.34, dark: 0.5, a: 1.5 };
 
-/** The diamond where a feather lands, opening along `angle` (radians, 0 = +z). */
-export function floorDiamond(kit: Kit, x: number, z: number, angle: number): void {
-  const m = floorMesh(DIAMOND_FRAG, { uK: { value: 0.25 }, uA: { value: 0 }, uR: { value: DIAMOND.r } }, DIAMOND.dark);
+/**
+ * The diamond where a feather lands or something of hers pops, opening along `angle` (radians, 0 = +z): `size` times
+ * the Quick Feather's, as bright as `a`, over `dur` s.
+ */
+export function floorDiamond(kit: Kit, x: number, z: number, angle: number, o: { size?: number; a?: number; dur?: number; pal?: Pal } = {}): void {
+  const m = floorMesh(DIAMOND_FRAG, { uK: { value: 0.25 }, uA: { value: 0 }, uR: { value: DIAMOND.r } }, DIAMOND.dark, o.pal);
   m.position.set(x, 0.05, z);
   m.rotation.y = angle;
-  m.scale.setScalar(DIAMOND.r);
+  m.scale.setScalar(DIAMOND.r * (o.size ?? 1));
   const u = m.material.uniforms;
-  kit.fade(m, mats(m), DIAMOND.dur, (k) => {
+  const a = o.a ?? DIAMOND.a;
+  kit.fade(m, mats(m), o.dur ?? DIAMOND.dur, (k) => {
     u.uK!.value = 0.25 + 1.2 * (1 - (1 - k) ** 2);
-    u.uA!.value = DIAMOND.a * (1 - k) ** 1.3;
+    u.uA!.value = a * (1 - k) ** 1.3;
   });
 }
 
@@ -407,18 +492,210 @@ export interface FloorRing {
 }
 /** Width of the slow's ring (m), its dark pass. */
 const RING = { w: 0.12, dark: 0.45 };
-export function floorRing(): FloorRing {
-  const m = floorMesh(RING_FRAG, { uK: { value: 0.5 }, uWid: { value: 0.1 }, uA: { value: 0 } }, RING.dark);
+export function floorRing(p: Pal = VIOLET, w = RING.w): FloorRing {
+  const m = floorMesh(RING_FRAG, { uK: { value: 0.5 }, uWid: { value: 0.1 }, uA: { value: 0 } }, RING.dark, p);
   const u = m.material.uniforms;
   return {
     mesh: m,
     set(x, z, r, a) {
-      const half = r + RING.w * 2;
+      const half = r + w * 2;
       m.position.set(x, 0.05, z);
       m.scale.setScalar(half);
       u.uK!.value = r / half;
-      u.uWid!.value = RING.w / half;
+      u.uWid!.value = w / half;
       u.uA!.value = a;
     },
   };
+}
+
+/** A ring on the floor going from r0 to r1 (m) over `dur` s, `w` m wide, fading from `a`. */
+export function ringWave(kit: Kit, x: number, z: number, r0: number, r1: number, dur: number, w: number, a: number, p: Pal = VIOLET): void {
+  const ring = floorRing(p, w);
+  kit.fade(ring.mesh, mats(ring.mesh), dur, (k) => ring.set(x, z, r0 + (r1 - r0) * (1 - (1 - k) ** 2), a * (1 - k)));
+}
+
+/** A skid of light `len` m long along `angle` from (x, z), drawn out over a quarter of `dur`, fading after 0.3 of it. */
+export function skid(kit: Kit, x: number, z: number, angle: number, len: number, a: number, dur: number): void {
+  const m = floorMesh(SKID_FRAG, { uK: { value: 0 }, uA: { value: 0 } }, 0.4);
+  m.position.set(x, 0.045, z);
+  m.rotation.y = angle;
+  m.scale.setScalar(len);
+  const u = m.material.uniforms;
+  kit.fade(m, mats(m), dur, (k) => {
+    u.uK!.value = Math.min(1, k / 0.27);
+    u.uA!.value = a * (1 - Math.max(0, k - 0.3) / 0.7);
+  });
+}
+
+/** The Hall's drawing on the floor (HALL_FRAG): set its place, its circle's radius, how far it is drawn and how bright. */
+export interface HallFloor {
+  mesh: FloorMesh;
+  set(x: number, z: number, r: number, on: number, a: number): void;
+}
+/** Room the hall's square leaves round its circle (m): the diamonds on it. */
+const HALL_PAD = 0.9;
+export function hallFloor(): HallFloor {
+  const m = floorMesh(HALL_FRAG, { uR: { value: 5 }, uS: { value: 6 }, uA: { value: 0 }, uOn: { value: 0 } }, 0.4);
+  const u = m.material.uniforms;
+  return {
+    mesh: m,
+    set(x, z, r, on, a) {
+      m.position.set(x, 0.045, z);
+      m.scale.setScalar(r + HALL_PAD);
+      u.uR!.value = r;
+      u.uS!.value = r + HALL_PAD;
+      u.uOn!.value = on;
+      u.uA!.value = a;
+    },
+  };
+}
+
+/** Disposes a floor mesh made for one effect (and its dark pass) that was not handed to kit.fade. */
+export function dropFloor(kit: Kit, m: FloorMesh): void {
+  kit.group.remove(m);
+  for (const mat of mats(m)) mat.dispose();
+}
+
+// ---------- hearts (Lure's charm) ----------
+
+/** A heart's outline in a 128² square. */
+function heartPath(g: CanvasRenderingContext2D, s: number): void {
+  const k = s / 128;
+  g.beginPath();
+  g.moveTo(64 * k, 112 * k);
+  g.bezierCurveTo(20 * k, 84 * k, 6 * k, 56 * k, 18 * k, 34 * k);
+  g.bezierCurveTo(30 * k, 12 * k, 58 * k, 14 * k, 64 * k, 38 * k);
+  g.bezierCurveTo(70 * k, 14 * k, 98 * k, 12 * k, 110 * k, 34 * k);
+  g.bezierCurveTo(122 * k, 56 * k, 108 * k, 84 * k, 64 * k, 112 * k);
+  g.closePath();
+}
+
+function canvasTexture(size: number, draw: (g: CanvasRenderingContext2D, s: number) => void): THREE.CanvasTexture {
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = size;
+  draw(cv.getContext("2d")!, size);
+  const t = new THREE.CanvasTexture(cv);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+let heartTex: { body: THREE.Texture; glow: THREE.Texture } | null = null;
+/** The heart (pinks with a white highlight, no outline: effects are light) and a soft white copy for its glow. */
+function heartTextures(): { body: THREE.Texture; glow: THREE.Texture } {
+  if (heartTex) return heartTex;
+  const body = canvasTexture(128, (g, s) => {
+    g.save();
+    g.translate(s * 0.1, s * 0.1);
+    g.scale(0.8, 0.8);
+    heartPath(g, s);
+    const r = g.createRadialGradient(s * 0.38, s * 0.36, 2, s * 0.5, s * 0.55, s * 0.62);
+    r.addColorStop(0, "#fff4fd");
+    r.addColorStop(0.25, "#ffa8f2");
+    r.addColorStop(0.6, "#f76cff");
+    r.addColorStop(1, "#b43bd6");
+    g.fillStyle = r;
+    g.fill();
+    g.globalAlpha = 0.85;
+    g.fillStyle = "#ffffff";
+    g.beginPath();
+    g.ellipse(s * 0.33, s * 0.32, s * 0.09, s * 0.05, -0.6, 0, TAU);
+    g.fill();
+    g.restore();
+  });
+  const glow = canvasTexture(128, (g, s) => {
+    g.filter = "blur(9px)";
+    g.save();
+    g.translate(s * 0.15, s * 0.17);
+    g.scale(0.7, 0.7);
+    heartPath(g, s);
+    g.fillStyle = "#ffffff";
+    g.fill();
+    g.restore();
+  });
+  return (heartTex = { body, glow });
+}
+
+/** A camera-facing quad at its instance's position, as wide as its x column, turned by instanceColor.g. */
+const BILL_VERT = /* glsl */ `
+varying vec2 vUv; varying float vA;
+void main() {
+  vUv = uv; vA = instanceColor.r;
+  mat4 M = modelMatrix * instanceMatrix; float s = length(M[0].xyz); float r = instanceColor.g;
+  vec4 mv = viewMatrix * vec4(M[3].xyz, 1.0);
+  vec2 q = (uv - 0.5) * s; mv.xy += vec2(q.x * cos(r) - q.y * sin(r), q.x * sin(r) + q.y * cos(r));
+  gl_Position = projectionMatrix * mv;
+}`;
+const HEART_FRAG = /* glsl */ `
+uniform sampler2D uMap;
+varying vec2 vUv; varying float vA;
+void main() {
+  vec4 t = texture2D(uMap, vUv);
+  if (t.a * vA < 0.01) discard;
+  gl_FragColor = vec4(t.rgb, t.a * vA);
+  #include <colorspace_fragment>
+}`;
+const HEART_GLOW_FRAG = /* glsl */ `
+uniform sampler2D uMap; uniform vec3 uTint;
+varying vec2 vUv; varying float vA;
+void main() {
+  float a = texture2D(uMap, vUv).a * vA * 0.8;
+  gl_FragColor = vec4(uTint * a, 1.0);
+  #include <colorspace_fragment>
+}`;
+
+/** Every heart this frame, a body over its glow: begin(), put(…) for each, end(). Two draw calls whatever their number. */
+export class HeartSet {
+  private readonly body: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private readonly glow: THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+  private n = 0;
+
+  constructor(
+    kit: Kit,
+    private readonly max: number,
+  ) {
+    const t = heartTextures();
+    const make = (frag: string, map: THREE.Texture, additive: boolean, order: number): THREE.InstancedMesh<THREE.PlaneGeometry, THREE.ShaderMaterial> => {
+      const mat = new THREE.ShaderMaterial({
+        vertexShader: BILL_VERT,
+        fragmentShader: frag,
+        uniforms: { uMap: { value: map }, uTint: { value: LURE.main.clone() } },
+        transparent: true,
+        depthWrite: false,
+        blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      });
+      const m = new THREE.InstancedMesh(quad, mat, max);
+      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
+      m.frustumCulled = false;
+      m.count = 0;
+      m.renderOrder = order;
+      kit.group.add(m);
+      return m;
+    };
+    this.glow = make(HEART_GLOW_FRAG, t.glow, true, 10);
+    this.body = make(HEART_FRAG, t.body, false, 12);
+  }
+
+  begin(): void {
+    this.n = 0;
+  }
+
+  /** A heart at p, `size` m across, at alpha a, turned by `rot` radians. */
+  put(p: THREE.Vector3, size: number, a: number, rot: number): void {
+    if (this.n >= this.max || a < 0.005 || size < 0.005) return;
+    _m.compose(p, _q.identity(), _s.setScalar(size));
+    this.body.setMatrixAt(this.n, _m);
+    this.body.instanceColor!.setXYZ(this.n, a, rot, 0);
+    _m.compose(p, _q, _s.setScalar(size * 2.1));
+    this.glow.setMatrixAt(this.n, _m);
+    this.glow.instanceColor!.setXYZ(this.n, a, rot, 0);
+    this.n++;
+  }
+
+  end(): void {
+    for (const m of [this.body, this.glow]) {
+      m.count = this.n;
+      m.instanceMatrix.needsUpdate = true;
+      m.instanceColor!.needsUpdate = true;
+    }
+  }
 }

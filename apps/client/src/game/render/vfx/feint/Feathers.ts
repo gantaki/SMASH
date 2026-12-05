@@ -1,47 +1,71 @@
-// Quick Feather (the approved preview tools/vfx-preview/kits/feint.js, take «Хромовый росчерк»). Through the wind-up
-// a feather rises in her hand and turns toward the aim, motes drawn in, its halo growing. On the release a star glint
-// and a spray of diamond sparks. In flight the feather itself (this module draws the projectile's head: no core) in a
-// violet halo, leading a white-hot streak in a wide violet ribbon, small feathers peeling off on the way. Where it
-// lands: a big star with a magenta one, a violet flare, diamond sparks, feathers fluttering down, a diamond opening on
-// the floor; the slow it lays is a thin ring drawing in at the feet for as long as it lasts.
+// Her thrown feathers (the approved preview tools/vfx-preview/kits/feint.js, take «Хромовый росчерк»): Quick
+// Feather, Pincer (the same feather, heavier) and Lure (the same feather in the lure's magenta, twinkling).
+// Through the wind-up a feather rises in her hand and turns toward the aim, motes drawn in, its halo growing. On the
+// release a star glint and a spray of diamond sparks. In flight the feather itself (this module draws the
+// projectile's head: no core) in a halo, leading a white-hot streak in a wide ribbon, small feathers peeling off on
+// the way (Lure's twinkles instead). Where it lands: the burst every feather of hers makes (engine.ts), a diamond
+// opening on the floor; Quick Feather's slow is a thin ring drawing in at the feet for as long as it lasts; Pincer's
+// shove a shock ring and a skid of light along it; Lure's charm takes over from there (Lure.ts).
 // A double's shot (and its wind-up) is drawn exactly as hers: nothing in the effect may tell the real one.
 
 import * as THREE from "three";
-import { getChampion, type Ability } from "@smash/content";
-import { isDouble, type ChampionUnit, type Projectile, type SimEvent } from "@smash/sim";
-import { rand, TAU } from "../../gfx.ts";
-import { flareAt } from "../light.ts";
-import { tex, type Kit } from "../kit.ts";
+import { type Ability } from "@smash/content";
+import { onField, type Projectile, type SimEvent } from "@smash/sim";
+import { rand } from "../../gfx.ts";
 import type { FxCtx } from "../kits.ts";
-import { AxSet, MAGENTA, MAIN_HEX, P_DEEP, P_HOT, P_MAIN, SHOT_Y, Streaks, aimStrip, floorDiamond, floorRing, glint, type FloorRing, type Streak } from "./parts.ts";
+import { Engine, UP, V } from "./engine.ts";
+import { windUps } from "./figures.ts";
+import { SHOT_Y, aimStrip, floorRing, skid, type FloorRing, type Streak } from "./parts.ts";
+import type { FeintCode } from "./codes.ts";
 
-/** The feather as it flies (m): its length and width (the drawing is four times as long as it is wide). */
-const FLEN = 1.0;
-const FW = 0.27;
-/** Its halo: length as a share of the feather, width (m). */
-const HALO = { len: 2.0, w: 0.62 };
-/** The streak behind it: the core's and the ribbon's longest (m). */
+/** How a feather of hers looks (m): length and width (the drawing is four times as long as it is wide), the streak's core and ribbon widths, a scale for the rest, a small feather peeling off every `peel` m, a twinkle every `twinkle` m. */
+interface Look {
+  flen: number;
+  fw: number;
+  core: number;
+  halo: number;
+  scale: number;
+  peel: number;
+  twinkle: number;
+  lure: boolean;
+}
+/** The preview's three feathers (QUICK, PINCER, LURE_SHOT). */
+const LOOK: Record<"feint_quick_feather" | "feint_pincer" | "feint_lure", Look> = {
+  feint_quick_feather: { flen: 1.0, fw: 0.27, core: 0.1, halo: 0.42, scale: 1, peel: 1.5, twinkle: 0, lure: false },
+  feint_pincer: { flen: 1.45, fw: 0.39, core: 0.16, halo: 0.62, scale: 1.35, peel: 0.9, twinkle: 0, lure: false },
+  feint_lure: { flen: 1.1, fw: 0.3, core: 0.11, halo: 0.46, scale: 1.1, peel: 0, twinkle: 0.85, lure: true },
+};
+export type FeatherCode = keyof typeof LOOK;
+export const isFeather = (code: FeintCode | undefined): code is FeatherCode => !!code && Object.hasOwn(LOOK, code);
+
+/** The halo round a feather in flight: its length as a share of the feather, its width as a share of the feather's. */
+const HALO = { len: 2.0, w: 2.3 };
+/** The streak behind it: the core's and the ribbon's longest (m), times the look's scale. */
 const STREAK = { core: 2.4, ribbon: 3.0 };
-/** A small feather peels off the streak every this many metres. */
-const PEEL = 1.5;
 /** Seconds the streak takes to catch up with a feather that has landed. */
 const CATCH_UP = 0.12;
 /** The hand a feather is held in: to her right and in front (m), at this height. */
 const HAND = { side: 0.35, fwd: 0.5, y: 1.35 };
 /** The slow's ring: from and to radius (m). */
-const RING = { r0: 1.05, r1: 0.45 };
-/** The most of each part drawn in one frame (up to six of her on the field: her, her Double, the Hall's copies). */
-const MAX = { feathers: 128, glows: 160, sparks: 192 };
+const SLOW_RING = { r0: 1.05, r1: 0.45 };
+/** Pincer's shove: its shock ring (m, s, width, alpha), its skid (m long, alpha, s), how long a target counts as shoved (s). */
+const SHOVE = { r0: 0.3, r1: 2.4, dur: 0.3, w: 0.13, a: 0.8, skid: 3.2, skidA: 1.3, skidDur: 0.75, once: 0.5 };
+/** Lure's hit ring drawing in (m, s, width, alpha). */
+const LURE_RING = { r0: 1.3, r1: 0.4, dur: 0.4, w: 0.14, a: 1.3 };
 
 interface Flying {
+  look: Look;
+  eng: Engine;
   streak: Streak;
   dist: number;
   peel: number;
+  tw: number;
   seen: boolean;
   dx: number;
   dz: number;
 }
 interface Ending {
+  eng: Engine;
   streak: Streak;
   head: THREE.Vector3;
   dir: THREE.Vector3;
@@ -50,28 +74,6 @@ interface Ending {
   dist: number;
   t: number;
 }
-interface Spark {
-  p: THREE.Vector3;
-  v: THREE.Vector3;
-  len: number;
-  w: number;
-  life: number;
-  age: number;
-  tint: number;
-}
-interface Flutter {
-  p: THREE.Vector3;
-  v: THREE.Vector3;
-  len: number;
-  life: number;
-  age: number;
-  roll: number;
-  rs: number;
-  ph: number;
-  ws: number;
-  hx: number;
-  hz: number;
-}
 interface Slow {
   unit: number;
   ring: FloorRing;
@@ -79,174 +81,180 @@ interface Slow {
   t: number;
 }
 
-const V = (x = 0, y = 0, z = 0): THREE.Vector3 => new THREE.Vector3(x, y, z);
-const UP = V(0, 1, 0);
 const _a = V();
 const _b = V();
 const _c = V();
 const _d = V();
 
-export class QuickFeather {
-  private readonly feathers: AxSet;
-  private readonly glows: AxSet;
-  private readonly sparksSet: AxSet;
-  private readonly streaks: Streaks;
+export class Feathers {
   private readonly flying = new Map<number, Flying>();
   private readonly ending: Ending[] = [];
-  private readonly sparks: Spark[] = [];
-  private readonly flutter: Flutter[] = [];
   private readonly slows: Slow[] = [];
+  /** When a target was last shoved by a Pincer (view seconds): one shove a target, and one skid. */
+  private readonly shoved = new Map<number, number>();
 
-  constructor(private readonly kit: Kit) {
-    this.feathers = new AxSet(kit, "feather", MAX.feathers);
-    this.glows = new AxSet(kit, "glow", MAX.glows);
-    this.sparksSet = new AxSet(kit, "diamond", MAX.sparks);
-    this.streaks = new Streaks(kit);
+  constructor(
+    private readonly violet: Engine,
+    private readonly magenta: Engine,
+  ) {}
+
+  private engOf(look: Look): Engine {
+    return look.lure ? this.magenta : this.violet;
   }
 
   // ---------- the wind-up ----------
 
-  /**
-   * Every frame of her wind-up (k 0..1): at her hand, and at each of her doubles that winds up with her (as the view
-   * draws them: for the other team every one, for her own those that repeat the shot).
-   */
-  cast(c: FxCtx, unit: number, x: number, z: number, dx: number, dz: number, a: Ability, k: number, dt: number): void {
-    if (!c.hidden.has(unit)) this.windUp(x, z, dx, dz, k, dt);
-    const u = c.state.units.find((v): v is ChampionUnit => v.kind === "champion" && v.id === unit);
-    if (!u?.cast) return;
-    const cmd = getChampion(u.champion).companion?.command;
-    if (cmd?.kind !== "double") return;
-    for (const d of c.state.units) {
-      if (d.kind !== "companion" || d.owner !== unit || d.dead || !isDouble(c.state, d) || c.hidden.has(d.id)) continue;
-      const repeats = d.echo > 0 && cmd.repeats.includes(u.cast.slot) && a.kind === "projectile";
-      if (!repeats && d.team === c.viewerTeam) continue;
-      const p = c.pos(d);
-      const ax = u.aim.x - p.x;
-      const az = u.aim.z - p.z;
-      const l = Math.hypot(ax, az);
-      if (l > 1e-3) this.windUp(p.x, p.z, ax / l, az / l, k, dt);
-      else this.windUp(p.x, p.z, Math.sin(d.face), Math.cos(d.face), k, dt);
-    }
+  /** Every frame of her wind-up (k 0..1): at her hand, and at each of her doubles that winds up with her. */
+  cast(c: FxCtx, code: FeatherCode, unit: number, x: number, z: number, dx: number, dz: number, a: Ability, k: number, dt: number): void {
+    const look = LOOK[code];
+    windUps(c, unit, x, z, dx, dz, a, (fx, fz, fdx, fdz) => this.windUp(look, fx, fz, fdx, fdz, k, dt));
   }
 
-  private windUp(x: number, z: number, dx: number, dz: number, k: number, dt: number): void {
+  private windUp(look: Look, x: number, z: number, dx: number, dz: number, k: number, dt: number): void {
+    const eng = this.engOf(look);
     const hand = _a.set(x - dz * HAND.side + dx * HAND.fwd, HAND.y, z + dx * HAND.side + dz * HAND.fwd);
     const e = 1 - (1 - Math.min(1, k)) ** 2;
     const axis = _b.copy(UP).lerp(_d.set(dx, 0, dz), e).normalize();
-    const c = _c.copy(hand).addScaledVector(UP, 0.28 * (1 - e)).addScaledVector(axis, -FLEN * 0.15);
-    this.feathers.put(c, axis, FLEN * (0.7 + 0.3 * e), FW, Math.min(1, k * 3), 0.5 * e);
-    this.glows.put(c, axis, FLEN * 1.7, 0.5 + 0.4 * e, 0.35 + 0.65 * e, 0.3 * e);
+    const c = _c.copy(hand).addScaledVector(UP, 0.28 * (1 - e)).addScaledVector(axis, -look.flen * (0.15 + 0.2 * (look.scale - 1)));
+    eng.feathers.put(c, axis, look.flen * (0.7 + 0.3 * e), look.fw, Math.min(1, k * 3), 0.5 * e);
+    eng.glows.put(c, axis, look.flen * 1.7, (0.5 + 0.4 * e) * look.scale, 0.35 + 0.65 * e, 0.3 * e);
     // Motes drawn in to the hand.
-    if (dt > 0 && Math.random() < 0.7) {
-      const o = V(rand(-1, 1), rand(-0.6, 1), rand(-1, 1)).normalize().multiplyScalar(rand(0.7, 1));
+    if (dt > 0 && Math.random() < 0.7 * look.scale) {
+      const o = V(rand(-1, 1), rand(-0.6, 1), rand(-1, 1)).normalize().multiplyScalar(rand(0.7, 1) * look.scale);
       const v = o.clone().multiplyScalar(-1 / 0.22);
       const s = v.length();
-      this.kit.particles.emit(hand.x + o.x, hand.y + o.y, hand.z + o.z, { spd: s, dx: v.x / s, dz: v.z / s, cone: 0, vy: v.y, col: P_HOT, col2: P_MAIN, life: 0.2, size: 0.15 });
+      eng.kit.particles.emit(hand.x + o.x, hand.y + o.y, hand.z + o.z, { spd: s, dx: v.x / s, dz: v.z / s, cone: 0, vy: v.y, col: eng.col.hot, col2: eng.col.main, life: 0.2, size: 0.15 });
     }
   }
 
   // ---------- in flight ----------
 
   /** Every frame of a feather in flight (hers or a double's, drawn the same): its head at (x, z), flying (dx, dz). */
-  fly(p: Projectile, x: number, z: number, dx: number, dz: number, c: FxCtx, dt: number): void {
+  fly(code: FeatherCode, p: Projectile, x: number, z: number, dx: number, dz: number, c: FxCtx, dt: number): void {
     let f = this.flying.get(p.id);
     const head = _a.set(x, SHOT_Y, z);
     const dir = _b.set(dx, 0, dz);
     if (!f) {
-      f = { streak: this.streaks.take(), dist: Math.max(0, p.dist), peel: 0, seen: true, dx, dz };
+      const look = LOOK[code];
+      const eng = this.engOf(look);
+      f = { look, eng, streak: eng.streaks.take(look.core, look.halo), dist: Math.max(0, p.dist), peel: 0, tw: 0, seen: true, dx, dz };
       this.flying.set(p.id, f);
-      this.release(head, dir);
+      this.release(f, head, dir);
     }
+    const { look, eng } = f;
     f.seen = true;
     f.dx = dx;
     f.dz = dz;
     f.dist += p.speed * dt;
-    this.feathers.put(_c.copy(head).addScaledVector(dir, -FLEN / 2), dir, FLEN, FW, 1, 0.35 + 0.25 * Math.sin(f.dist * 2.2));
-    this.glows.put(_c.copy(head).addScaledVector(dir, -FLEN * 0.45), dir, FLEN * HALO.len, HALO.w, 1, 0.5);
-    aimStrip(f.streak.core, _c.copy(head).addScaledVector(dir, -FLEN * 0.55), dir, Math.min(f.dist, STREAK.core), 1);
-    aimStrip(f.streak.halo, head, dir, Math.min(f.dist + FLEN, STREAK.ribbon), 1);
+    eng.feathers.put(_c.copy(head).addScaledVector(dir, -look.flen / 2), dir, look.flen, look.fw, 1, 0.35 + 0.25 * Math.sin(f.dist * 2.2));
+    eng.glows.put(_c.copy(head).addScaledVector(dir, -look.flen * 0.45), dir, look.flen * HALO.len, look.fw * HALO.w, 1, 0.5);
+    aimStrip(f.streak.core, _c.copy(head).addScaledVector(dir, -look.flen * 0.55), dir, Math.min(f.dist, STREAK.core * look.scale), 1);
+    aimStrip(f.streak.halo, head, dir, Math.min(f.dist + look.flen, STREAK.ribbon * look.scale), 1);
     f.streak.halo.material.uniforms.uDist!.value = f.dist;
     f.streak.halo.material.uniforms.uTime!.value = c.time;
-    // Small feathers peel off the streak on the way.
-    while (f.peel + PEEL < f.dist) {
-      f.peel += PEEL;
-      const back = f.dist - f.peel;
-      this.flutterAt(_c.copy(head).addScaledVector(dir, -back), V(rand(-1.2, 1.2), rand(0.4, 1.2), rand(-1.2, 1.2)).addScaledVector(dir, 2), rand(0.22, 0.3), rand(0.6, 0.8));
+    // Small feathers peel off the streak on the way; Lure's twinkles instead.
+    while (look.peel > 0 && f.peel + look.peel < f.dist) {
+      f.peel += look.peel;
+      eng.flut(_c.copy(head).addScaledVector(dir, -(f.dist - f.peel)), V(rand(-1.2, 1.2), rand(0.4, 1.2), rand(-1.2, 1.2)).addScaledVector(dir, 2), rand(0.22, 0.3) * look.scale, rand(0.6, 0.8));
+    }
+    while (look.twinkle > 0 && f.tw + look.twinkle < f.dist) {
+      f.tw += look.twinkle;
+      eng.glint(_c.copy(head).addScaledVector(dir, -(f.dist - f.tw)), 0.9, 0.22, eng.pal.main);
     }
   }
 
   /** The release, on a feather's first frame: a star glint, a flare, diamond sparks and motes thrown forward. */
-  private release(at: THREE.Vector3, dir: THREE.Vector3): void {
-    glint(this.kit, at, 1.3, 0.16);
-    flareAt(this.kit, tex().glow, at.x, at.y, at.z, 1.6, 0.14, MAIN_HEX);
-    for (let i = 0; i < 6; i++) this.spark(at, dir.clone().multiplyScalar(rand(6, 10)).add(V(rand(-2, 2), rand(-1, 2), rand(-2, 2))), 0.26, 0.1, rand(0.14, 0.22), 1);
-    this.kit.particles.emit(at.x, at.y, at.z, { n: 10, spd: 7, dx: dir.x, dz: dir.z, cone: 0.4, vy: 0.4, col: P_HOT, col2: P_MAIN, life: 0.2, size: 0.16, drag: 4 });
+  private release(f: Flying, at: THREE.Vector3, dir: THREE.Vector3): void {
+    const { eng, look } = f;
+    eng.glint(at, 1.3 * look.scale, 0.16);
+    eng.flare(at, 1.6 * look.scale, 0.14);
+    for (let i = 0; i < 6; i++) eng.spark(at, dir.clone().multiplyScalar(rand(6, 10)).add(V(rand(-2, 2), rand(-1, 2), rand(-2, 2))), 0.26, 0.1, rand(0.14, 0.22), 1);
+    eng.kit.particles.emit(at.x, at.y, at.z, { n: 10, spd: 7, dx: dir.x, dz: dir.z, cone: 0.4, vy: 0.4, col: eng.col.hot, col2: eng.col.main, life: 0.2, size: 0.16, drag: 4 });
   }
 
   // ---------- where it lands ----------
 
-  /** A feather stopped at (x, z): `hit` something (a unit, a crate), or a wall, or its range. */
-  end(e: Extract<SimEvent, { t: "projectileEnd" }>): void {
+  /** A feather stopped at (x, z): `hit` something (a unit, a crate), or a wall, or its range. Returns where it hit, or null. */
+  end(code: FeatherCode, e: Extract<SimEvent, { t: "projectileEnd" }>, c: FxCtx): THREE.Vector3 | null {
+    const look = LOOK[code];
+    const eng = this.engOf(look);
     const f = this.flying.get(e.id);
     const h = V(e.x, SHOT_Y, e.z);
     const dir = f ? V(f.dx, 0, f.dz) : V(0, 0, 1);
     if (f) {
       this.flying.delete(e.id);
-      this.ending.push({ streak: f.streak, head: h.clone(), dir: dir.clone(), core: Math.min(f.dist, STREAK.core), ribbon: Math.min(f.dist + FLEN, STREAK.ribbon), dist: f.dist, t: 0 });
+      this.ending.push({ eng, streak: f.streak, head: h.clone(), dir: dir.clone(), core: Math.min(f.dist, STREAK.core * look.scale), ribbon: Math.min(f.dist + look.flen, STREAK.ribbon * look.scale), dist: f.dist, t: 0 });
     }
-    if (e.reason === "hit") this.hit(h, dir);
-    else this.spent(h, dir);
+    if (e.reason !== "hit") {
+      this.spent(eng, look, h, dir);
+      return null;
+    }
+    const angle = Math.atan2(dir.x, dir.z);
+    if (code === "feint_quick_feather") {
+      eng.burst(h, dir);
+      eng.diamond(h.x, h.z, angle);
+    } else if (code === "feint_pincer") {
+      eng.burst(h, dir, look.scale);
+      eng.ring(h.x, h.z, SHOVE.r0, SHOVE.r1, SHOVE.dur, SHOVE.w, SHOVE.a);
+      const t = this.target(c, h, e.team);
+      const last = t === undefined ? undefined : this.shoved.get(t);
+      if (t !== undefined && (last === undefined || c.time - last > SHOVE.once)) {
+        // The first shove on a target: a skid of light along it, sparks thrown along the floor, a big diamond.
+        this.shoved.set(t, c.time);
+        skid(eng.kit, h.x, h.z, angle, SHOVE.skid, SHOVE.skidA, SHOVE.skidDur);
+        for (let i = 0; i < 8; i++) eng.spark(V(h.x, 0.15, h.z), V(dir.x, 0, dir.z).multiplyScalar(rand(4, 9)).add(V(rand(-1.5, 1.5), rand(0.5, 2), rand(-1.5, 1.5))), 0.3, 0.12, rand(0.25, 0.4));
+        eng.diamond(h.x, h.z, angle, 1.35, 1.2, 0.42);
+      } else eng.diamond(h.x, h.z, angle, 1.1);
+    } else {
+      eng.burst(h, dir, look.scale);
+      eng.ring(h.x, h.z, LURE_RING.r0, LURE_RING.r1, LURE_RING.dur, LURE_RING.w, LURE_RING.a);
+    }
+    return h;
   }
 
-  private hit(h: THREE.Vector3, dir: THREE.Vector3): void {
-    glint(this.kit, h, 2.6, 0.26);
-    glint(this.kit, _c.copy(h).add(_d.set(0, 0.05, 0)), 1.2, 0.2, MAGENTA);
-    flareAt(this.kit, tex().glow, h.x, h.y, h.z, 3.4, 0.24, MAIN_HEX);
-    for (let i = 0; i < 12; i++) {
-      const v = V(rand(-1, 1), rand(-0.3, 1), rand(-1, 1)).normalize().multiplyScalar(rand(5, 10)).addScaledVector(dir, rand(-3, 2));
-      this.spark(h, v, rand(0.25, 0.4), rand(0.1, 0.14), rand(0.2, 0.32), 0.6);
+  /** The unit a shot of team `team` hit at h: the nearest one on the field of the other team. */
+  private target(c: FxCtx, h: THREE.Vector3, team: 0 | 1): number | undefined {
+    let best: number | undefined;
+    let bd = Infinity;
+    for (const u of c.state.units) {
+      if (u.team === team || !onField(u)) continue;
+      const d = Math.hypot(u.x - h.x, u.z - h.z);
+      if (d < bd) {
+        bd = d;
+        best = u.id;
+      }
     }
-    for (let i = 0; i < 6; i++) this.flutterAt(V(h.x + rand(-0.2, 0.2), h.y + rand(-0.1, 0.2), h.z + rand(-0.2, 0.2)), V(rand(-2.5, 2.5), rand(1, 2.6), rand(-2.5, 2.5)).addScaledVector(dir, -1), rand(0.3, 0.42), rand(0.9, 1.2));
-    this.kit.particles.emit(h.x, h.y, h.z, { n: 18, spd: 5, vy: 1, up: 0.6, col: P_HOT, col2: P_DEEP, life: 0.4, size: 0.2, drag: 3, grav: 2 });
-    floorDiamond(this.kit, h.x, h.z, Math.atan2(dir.x, dir.z));
+    return best;
   }
 
   /** A feather spent on a wall or at the end of its range: a small glint, a few sparks, the feather drops. */
-  private spent(h: THREE.Vector3, dir: THREE.Vector3): void {
-    glint(this.kit, h, 1.1, 0.16);
-    for (let i = 0; i < 4; i++) this.spark(h, V(rand(-1, 1), rand(0, 1), rand(-1, 1)).normalize().multiplyScalar(rand(3, 6)).addScaledVector(dir, -2), 0.24, 0.1, rand(0.15, 0.25), 0.6);
-    this.flutterAt(h.clone(), V(rand(-0.6, 0.6), 0.6, rand(-0.6, 0.6)).addScaledVector(dir, 1.5), FLEN * 0.5, 0.9);
+  private spent(eng: Engine, look: Look, h: THREE.Vector3, dir: THREE.Vector3): void {
+    eng.glint(h, 1.1 * look.scale, 0.16);
+    for (let i = 0; i < 4; i++) eng.spark(h, V(rand(-1, 1), rand(0, 1), rand(-1, 1)).normalize().multiplyScalar(rand(3, 6)).addScaledVector(dir, -2), 0.24, 0.1, rand(0.15, 0.25), 0.6);
+    eng.flut(h.clone(), V(rand(-0.6, 0.6), 0.6, rand(-0.6, 0.6)).addScaledVector(dir, 1.5), look.flen * 0.5, 0.9);
   }
 
-  /** The slow a feather laid on `unit` for `dur` s: a thin ring drawing in at its feet. */
+  /** The slow a Quick Feather laid on `unit` for `dur` s: a thin ring drawing in at its feet. */
   slow(unit: number, dur: number): void {
-    const old = this.slows.findIndex((s) => s.unit === unit);
-    if (old >= 0) {
-      this.slows[old]!.t = 0;
-      this.slows[old]!.dur = dur;
+    const old = this.slows.find((s) => s.unit === unit);
+    if (old) {
+      old.t = 0;
+      old.dur = dur;
       return;
     }
     const ring = floorRing();
-    this.kit.group.add(ring.mesh);
+    this.violet.kit.group.add(ring.mesh);
     this.slows.push({ unit, ring, dur, t: 0 });
-  }
-
-  private spark(p: THREE.Vector3, v: THREE.Vector3, len: number, w: number, life: number, tint: number): void {
-    this.sparks.push({ p: p.clone(), v, len, w, life, age: 0, tint });
-  }
-
-  private flutterAt(p: THREE.Vector3, v: THREE.Vector3, len: number, life: number): void {
-    const a = rand(0, TAU);
-    this.flutter.push({ p: p.clone(), v, len, life, age: 0, roll: rand(0, TAU), rs: rand(7, 12) * (Math.random() < 0.5 ? -1 : 1), ph: rand(0, TAU), ws: rand(5, 8), hx: Math.cos(a), hz: Math.sin(a) });
   }
 
   // ---------- every frame ----------
 
+  /** Before the engines draw: feathers gone, streaks catching up, the slows' rings. */
   frame(c: FxCtx, dt: number): void {
     // A feather nobody drew this frame is gone (a round over, swallowed): its streak goes back to the pool.
     for (const [id, f] of this.flying) {
       if (!f.seen) {
-        this.streaks.give(f.streak);
+        f.eng.streaks.give(f.streak);
         this.flying.delete(id);
       } else f.seen = false;
     }
@@ -255,7 +263,7 @@ export class QuickFeather {
       e.t += dt;
       const k = e.t / CATCH_UP;
       if (k >= 1) {
-        this.streaks.give(e.streak);
+        e.eng.streaks.give(e.streak);
         this.ending.splice(i, 1);
         continue;
       }
@@ -263,45 +271,6 @@ export class QuickFeather {
       aimStrip(e.streak.halo, e.head, e.dir, e.ribbon * (1 - k * 0.6), (1 - k) ** 1.5);
       e.streak.halo.material.uniforms.uDist!.value = e.dist;
       e.streak.halo.material.uniforms.uTime!.value = c.time;
-    }
-    for (let i = this.sparks.length - 1; i >= 0; i--) {
-      const s = this.sparks[i]!;
-      s.age += dt;
-      const k = s.age / s.life;
-      if (k >= 1) {
-        this.sparks.splice(i, 1);
-        continue;
-      }
-      s.v.multiplyScalar(Math.exp(-4 * dt));
-      s.v.y -= 6 * dt;
-      s.p.addScaledVector(s.v, dt);
-      this.sparksSet.put(s.p, s.v, s.len * (1 - 0.4 * k), s.w * (1 - 0.5 * k), 1 - k * k, s.tint * (1 - k));
-    }
-    for (let i = this.flutter.length - 1; i >= 0; i--) {
-      const f = this.flutter[i]!;
-      f.age += dt;
-      const k = f.age / f.life;
-      if (k >= 1) {
-        this.flutter.splice(i, 1);
-        continue;
-      }
-      f.v.multiplyScalar(Math.exp(-3.2 * dt));
-      f.v.y -= 2.2 * dt;
-      f.p.addScaledVector(f.v, dt);
-      f.p.x += Math.cos(f.age * f.ws + f.ph) * 0.9 * dt;
-      f.p.z += Math.sin(f.age * f.ws * 0.7 + f.ph) * 0.5 * dt;
-      if (f.p.y < 0.06) {
-        f.p.y = 0.06;
-        f.v.set(0, 0, 0);
-      }
-      f.roll += f.rs * dt;
-      // Its axis swings and its width turns: the flat of the feather to the eye and back.
-      const sw = Math.sin(f.age * f.ws + f.ph) * 0.75;
-      const axis = _a.set(f.hx * Math.cos(sw), Math.sin(sw) * 0.6, f.hz * Math.cos(sw)).normalize();
-      const flat = Math.max(0.22, Math.abs(Math.cos(f.roll)));
-      const a = k < 0.7 ? 1 : 1 - (k - 0.7) / 0.3;
-      this.feathers.put(f.p, axis, f.len, f.len * 0.25 * flat, a, 0.8 * Math.sin(f.roll) ** 2);
-      this.glows.put(f.p, axis, f.len * 1.6, f.len * 0.7, a * 0.45, 0.2);
     }
     for (let i = this.slows.length - 1; i >= 0; i--) {
       const s = this.slows[i]!;
@@ -313,57 +282,34 @@ export class QuickFeather {
         continue;
       }
       const p = c.pos(u);
-      s.ring.set(p.x, p.z, RING.r0 + (RING.r1 - RING.r0) * (1 - (1 - k) ** 2), 1.1 * (1 - k));
+      s.ring.set(p.x, p.z, SLOW_RING.r0 + (SLOW_RING.r1 - SLOW_RING.r0) * (1 - (1 - k) ** 2), 1.1 * (1 - k));
       s.ring.mesh.visible = !c.hidden.has(u.id);
     }
-    this.feathers.end();
-    this.glows.end();
-    this.sparksSet.end();
-    // The next frame's feathers in flight and wind-ups are drawn before its frame(): the lists start again here.
-    this.feathers.begin();
-    this.glows.begin();
-    this.sparksSet.begin();
+    for (const [id, t] of this.shoved) if (c.time - t > SHOVE.once) this.shoved.delete(id);
   }
 
   private dropSlow(i: number): void {
     const s = this.slows[i]!;
-    this.kit.group.remove(s.ring.mesh);
+    this.violet.kit.group.remove(s.ring.mesh);
     for (const m of [s.ring.mesh.material, ...s.ring.mesh.children.map((ch) => (ch as THREE.Mesh).material as THREE.Material)]) m.dispose();
     this.slows.splice(i, 1);
   }
 
   clear(): void {
-    for (const f of this.flying.values()) this.streaks.give(f.streak);
+    for (const f of this.flying.values()) f.eng.streaks.give(f.streak);
     this.flying.clear();
-    for (const e of this.ending) this.streaks.give(e.streak);
+    for (const e of this.ending) e.eng.streaks.give(e.streak);
     this.ending.length = 0;
-    this.sparks.length = 0;
-    this.flutter.length = 0;
     for (let i = this.slows.length - 1; i >= 0; i--) this.dropSlow(i);
-    for (const s of [this.feathers, this.glows, this.sparksSet]) {
-      s.begin();
-      s.end();
-    }
+    this.shoved.clear();
   }
 
-  /** Every part once, on the warm-up's kit: the instanced quads, a streak, the glint, the flare, the floor's diamond and ring. */
+  /** Every look once on the warm-up's kit: wind-ups, the skid, the slow's ring (the engines warm their own parts). */
   warm(): void {
-    const at = V(0, SHOT_Y, 0);
-    const dir = V(0, 0, 1);
-    this.windUp(0, 0, 0, 1, 0.5, 0);
-    this.feathers.put(at, dir, FLEN, FW);
-    this.glows.put(at, dir, FLEN, FW);
-    this.sparksSet.put(at, dir, 0.3, 0.1);
-    this.feathers.end();
-    this.glows.end();
-    this.sparksSet.end();
-    const s = this.streaks.take();
-    aimStrip(s.core, at, dir, 1, 1);
-    aimStrip(s.halo, at, dir, 1, 1);
-    this.release(at, dir);
-    this.hit(at, dir);
+    for (const look of Object.values(LOOK)) this.windUp(look, 0, 0, 0, 1, 0.5, 0);
+    skid(this.violet.kit, 0, 0, 0, SHOVE.skid, 1, 0.5);
     const ring = floorRing();
     ring.set(0, 0, 1, 1);
-    this.kit.group.add(ring.mesh);
+    this.violet.kit.group.add(ring.mesh);
   }
 }
