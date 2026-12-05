@@ -51,6 +51,7 @@ import { flameNova } from "./vfx/light.ts";
 import { keepPrograms, warmEffects, warmHidden } from "./vfx/warm.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
+import { anchorLine } from "./anchorLay.ts";
 import { characterModelStatus, preloadMatchCharacters } from "./characters.ts";
 import { loadsSettled } from "./loadTracker.ts";
 import { settings } from "../../settings/settings.ts";
@@ -751,7 +752,7 @@ export class GameView {
         champ.update(u.fakeOut && u.team !== this.viewerTeam ? { ...u, fakeOut: null } : u, this.heldPose(state, u), time, dt);
       } else if (twin) this.drawDouble(state, u, twin, time, dt);
       else {
-        (view as CompanionView).update(u, this.pose(u), time, dt);
+        (view as CompanionView).update(u, this.pose(u), time, dt, u.kind === "companion" ? anchorLine(state.units, u, this.pose) : null);
         if (isEffigy(u)) {
           // Its thread, to the champion it stands for: not into the fog, which would give that champion away.
           const victim = u.dead ? undefined : state.units.find((o) => o.id === u.target);

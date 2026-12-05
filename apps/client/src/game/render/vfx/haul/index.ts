@@ -12,6 +12,7 @@ import { Blubber } from "./Blubber.ts";
 import type { HaulCode } from "./codes.ts";
 import { CHAIN_HEIGHTS, HarpoonChain, type ChainEnd } from "./HarpoonChain.ts";
 import { Spray } from "./water.ts";
+import { anchorEye, anchorLay, anchorLine } from "../../anchorLay.ts";
 
 const codeOf = (abilityId: string | null | undefined): string | undefined => (abilityId ? abilityById(abilityId)?.vfx?.code : undefined);
 const is = (code: string | undefined, id: HaulCode): boolean => code === id;
@@ -57,6 +58,8 @@ export const haulFx: ChampionFxFactory = (kit) => {
       const pet = c.state.units.find((o) => o.id === u.yank!.pet);
       if (pet && !pet.dead && !c.hidden.has(pet.id)) {
         const q = c.pos(pet);
+        // Made fast to its eye, where the model has it (anchorLay.ts): pulled over, then swung by it.
+        if (pet.kind === "companion") return anchorEye(anchorLay(pet, q.x, q.z, pet.face, anchorLine(c.state.units, pet, c.pos)));
         return { x: q.x, y: CHAIN_HEIGHTS.pet, z: q.z };
       }
       return null;

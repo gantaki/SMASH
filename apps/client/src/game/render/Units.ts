@@ -18,6 +18,7 @@ import { Ragdoll, collapse, type DeadBody, type Impulse, type RagdollWorld } fro
 import { installShedMask, type ShedMask } from "./quillShed.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
 import { WispBody } from "./vfx/Wisp.ts";
+import { ANCHOR_SCALE, anchorLay, anchorOrigin, type AnchorLine } from "./anchorLay.ts";
 
 export interface Pose {
   x: number;
@@ -1884,6 +1885,9 @@ export class ChampionView {
   }
 }
 
+/** How fast the Anchor settles into a new lay (1/s). */
+const ANCHOR_SETTLE = 16;
+
 export class CompanionView {
   readonly root = new THREE.Group();
   private readonly body = new THREE.Group();
@@ -1897,6 +1901,10 @@ export class CompanionView {
   private bite = 0;
   /** How far a rolling companion has turned over. */
   private spin = 0;
+  /** The Anchor: the links lying beside it (hidden once it is off its crown), how far it is tipped, its middle's height. */
+  private readonly loose: THREE.Object3D[] = [];
+  private tip = 0;
+  private lift = 0.84 * ANCHOR_SCALE;
   private readonly seed: number;
   /** Clip playback when the companion has an animated model (the Hound, the Owl), else null. */
   private animator: Animator | null = null;
@@ -2159,7 +2167,7 @@ export class CompanionView {
       body.add(this.halo);
     } else if (kind === "anchor") {
       // A placeholder: an iron anchor stood on its arms where it came down, the stock across the top under its ring,
-      // a few links of chain on the floor beside it. Spun overhead, then thrown low along the ground, turning over.
+      // a few links of chain on the floor beside it. Whirled on its chain, then thrown crown first (anchorLay.ts).
       const { M, add } = builder(body, this.mats);
       const iron = M(0x4d5d6b);
       const worn = M(0x8fb3c9);
@@ -2174,9 +2182,11 @@ export class CompanionView {
         const link = add(new THREE.TorusGeometry(0.09, 0.03, 5, 8), iron, 0.3 + i * 0.15, 0.06, -0.34 - i * 0.07);
         link.rotation.x = Math.PI / 2;
         link.rotation.y = i % 2 ? 0.5 : 0;
+        this.loose.push(link);
       }
-      // Big enough to read as cover from above.
-      body.scale.setScalar(1.25);
+      // Big enough to read as cover from above. Turned first about the vertical, then tipped (anchorLay.ts).
+      body.scale.setScalar(ANCHOR_SCALE);
+      body.rotation.order = "YXZ";
     } else if (kind === "boulder") {
       // A rock that walks: plates on a round back, curled up when it rolls.
       const { M, add } = builder(body, this.mats);
@@ -2348,7 +2358,8 @@ export class CompanionView {
     this.wisp?.dispose();
   }
 
-  update(c: CompanionUnit, pose: Pose, time: number, dt: number): void {
+  /** `line`: who holds it on his line, for Haul's Anchor (anchorLay.ts). */
+  update(c: CompanionUnit, pose: Pose, time: number, dt: number, line?: AnchorLine | null): void {
     this.root.visible = !c.dead;
     if (c.dead) return;
     this.flashT = Math.max(0, this.flashT - dt);
@@ -2551,16 +2562,20 @@ export class CompanionView {
       return;
     }
     if (this.kind === "anchor") {
-      // Spun overhead through the wind-up (its roll's curl-up), then flying low along the aim, turning over. Lying:
-      // still, where it stopped.
-      // Swung round its owner on his line (mode "fling"): turning over as it goes, hip high.
-      const spun = c.mode === "roll" && c.modeTime > 0;
-      const f = c.mode === "fling" ? c.flight : null;
-      const flying = (c.mode === "roll" && !spun) || !!f;
-      this.spin = spun ? this.spin + dt * 22 : flying ? this.spin + dt * (f ? 18 : 14) : 0;
-      this.body.rotation.x = flying ? this.spin : spun ? Math.PI / 2 : 0;
-      this.body.rotation.y = spun ? this.spin : 0;
-      this.body.position.y = spun ? 2 : flying ? 0.5 : 0;
+      // Whirled on its chain by the eye through the wind-up, then flying crown first along the aim; caught on Haul's
+      // line, pulled over toward him by the eye, then swung round him crown outward. Lying: stood on its crown where it
+      // stopped. Never spun about its own shank. It settles quickly into each lay rather than jumping.
+      const lay = anchorLay(c, pose.x, pose.z, pose.face, line ?? null);
+      // (On a line it follows its lay exactly: the chain is made fast to the eye of that lay.)
+      const k = line ? 1 : Math.min(1, dt * ANCHOR_SETTLE);
+      this.tip += (lay.tip - this.tip) * k;
+      this.lift += (lay.y - this.lift) * k;
+      lay.tip = this.tip;
+      lay.y = this.lift;
+      const o = anchorOrigin(lay);
+      this.body.rotation.set(lay.tip, lay.yaw, 0);
+      this.body.position.set(o.x - pose.x, o.y, o.z - pose.z);
+      for (const link of this.loose) link.visible = lay.tip > -0.2;
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);

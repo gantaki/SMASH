@@ -12,8 +12,11 @@ import type { Kit } from "../kit.ts";
 
 /** The chain: width (m), link length (m), how fast it is reeled back in once let go (m/s), its least length before it goes (m). */
 const CHAIN = { width: 0.42, link: 0.5, reel: 30, gone: 0.15 };
-/** How dark the shadowed side of a link is (of his iron), how pale its shine (toward his light colour and signature), how dark and strong the shadow round it. */
-const IRON = { deep: 0.38, shine: 0.45, halo: 0.25, haloA: 0.35 };
+/**
+ * His iron as the Anchor's lit model shows it (`body`, of his dark colour), how dark a link's shadowed side is, how
+ * pale its shine (toward his light colour and signature) and how strong, how dark and strong the shadow round it.
+ */
+const IRON = { body: 0.72, deep: 0.3, shine: 0.32, shineA: 0.5, halo: 0.25, haloA: 0.35 };
 
 /** A strip from its tail (v = 0, his fist) to its head (v = 1), turned to face the camera. */
 const CHAIN_VERT = /* glsl */ `
@@ -33,7 +36,7 @@ void main() {
  * pale floor (no outline: it fades out from them).
  */
 const CHAIN_FRAG = /* glsl */ `
-uniform vec3 uIron, uDeep, uShine, uHalo; uniform float uLink, uScroll, uLen, uFade, uHaloA;
+uniform vec3 uIron, uDeep, uShine, uHalo; uniform float uLink, uScroll, uLen, uFade, uHaloA, uShineA;
 varying vec2 vUv;
 void main() {
   float x = (vUv.x - 0.5) * 2.0;
@@ -57,7 +60,7 @@ void main() {
   }
   float rim = sqrt(max(0.0, 1.0 - q * q));
   vec3 iron = mix(uDeep, uIron, rim);
-  iron = mix(iron, uShine, pow(rim, 10.0) * 0.7);
+  iron = mix(iron, uShine, pow(rim, 10.0) * uShineA);
   float halo = (1.0 - smoothstep(0.0, 0.32, near)) * uHaloA;
   gl_FragColor = vec4(mix(uHalo, iron, cover), max(cover, halo) * uFade);
   #include <colorspace_fragment>
@@ -70,7 +73,8 @@ type Strip = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
 
 /** A chain in the colours of `col` (his light colour, his dark one: the iron) and `hex` (his signature, in its shine). */
 function chainStrip(col: [RGB, RGB], hex: THREE.ColorRepresentation): Strip {
-  const iron = new THREE.Color(col[1][0], col[1][1], col[1][2]);
+  const dark = new THREE.Color(col[1][0], col[1][1], col[1][2]);
+  const iron = dark.clone().multiplyScalar(IRON.body);
   const light = new THREE.Color(col[0][0], col[0][1], col[0][2]);
   const sign = new THREE.Color(hex);
   const m = new THREE.Mesh(
@@ -87,9 +91,10 @@ function chainStrip(col: [RGB, RGB], hex: THREE.ColorRepresentation): Strip {
         uScroll: { value: 0 },
         uFade: { value: 1 },
         uIron: { value: iron },
-        uDeep: { value: iron.clone().multiplyScalar(IRON.deep) },
-        uShine: { value: iron.clone().lerp(light.clone().lerp(sign, 0.4), IRON.shine) },
-        uHalo: { value: iron.clone().multiplyScalar(IRON.halo) },
+        uDeep: { value: dark.clone().multiplyScalar(IRON.deep) },
+        uShine: { value: dark.clone().lerp(light.clone().lerp(sign, 0.4), IRON.shine) },
+        uShineA: { value: IRON.shineA },
+        uHalo: { value: dark.clone().multiplyScalar(IRON.halo) },
         uHaloA: { value: IRON.haloA },
       },
       transparent: true,
