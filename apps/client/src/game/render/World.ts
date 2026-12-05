@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { gltfLoader } from "./gltf.ts";
 import { abilityById, arena, rules, type ArenaShape } from "@smash/content";
-import { arenaShape, surfaceAt, wallReach, type MatchState, type Obstacle } from "@smash/sim";
+import { arenaOutline, surfaceAt, wallReach, type MatchState, type Obstacle } from "@smash/sim";
 import { hash, lookOf, type Ambience, type ArenaLook } from "./arenaLook.ts";
 import { FLOOR_DEPTH, Floor, type Ground } from "./Floor.ts";
 import { roofSlopes } from "./kit/lowpoly.ts";
@@ -16,6 +16,7 @@ import { buildIvyWall } from "./IvyWall.ts";
 import { buildHedge } from "./Hedge.ts";
 import { LabView } from "./Lab.ts";
 import { OrbClock } from "./OrbClock.ts";
+import { PressWalls } from "./PressWalls.ts";
 import { waterLevel } from "./Water.ts";
 import { FLOOR_MARK_ORDER, G, ORB_DAIS, TAU, basic, canvasTexture, discard, keep, rand, rgb, type RGB } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
@@ -206,6 +207,8 @@ export class World {
   private readonly fireB: RGB;
   /** How far out the arena reaches: the air its motes drift in. */
   private readonly reach: number;
+  /** The Press's moving walls (null on an arena whose walls stand). */
+  private readonly press: PressWalls | null;
   private readonly orb = new THREE.Group();
   /** Lit by `flashOrb`: the model's materials once it has loaded, the placeholder's until then. */
   private orbMats: THREE.MeshToonMaterial[] = [];
@@ -218,7 +221,7 @@ export class World {
   private voidables: { o: THREE.Object3D; r: number; hid: boolean }[] | null = null;
 
   constructor(state: MatchState, private readonly particles: Particles) {
-    const shape = arenaShape(state);
+    const shape = arenaOutline(state);
     // Everything round the arena stands back from its furthest point: a polygon's corners.
     const R = wallReach(shape);
     const add = (m: THREE.Object3D) => this.group.add(m);
@@ -234,6 +237,8 @@ export class World {
 
     add(this.floor.group);
     add(this.lab.group);
+    this.press = PressWalls.of(state);
+    if (this.press) add(this.press.group);
     add(this.clock.mesh);
 
     // A look's own scene brings its surroundings with it; the others stand over the chasm, the stands across it.
@@ -673,6 +678,7 @@ export class World {
   update(state: MatchState, time: number, dt: number, pos: (o: { id: number; x: number; z: number }) => { x: number; z: number }): void {
     this.floor.update(state, time);
     this.lab.update(state, time);
+    this.press?.update(state);
     this.clock.update(state, time, dt);
     this.drift(dt);
     const standing = new Set(state.obstacles.filter((o) => o.alive).map((o) => o.id));

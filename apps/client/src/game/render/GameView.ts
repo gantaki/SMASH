@@ -15,6 +15,7 @@ import {
   kitAbility,
   teamOfSlot,
   obstaclePenetration,
+  arenaOutline,
   arenaShape,
   wallDistance,
   isAirborne,
@@ -259,7 +260,7 @@ export class GameView {
     const scene = this.scene;
     // The light is the arena's own (arenaLook.ts): warm dusk on the Stone Arena, firelight in the Forge, cold day on ice.
     const look = lookOf(state);
-    const shape = arenaShape(state);
+    const shape = arenaOutline(state);
     const keep = look.cameraKeep;
     this.turned = turnedView(viewerTeam, look);
     this.cameraKeep = keep && shape.kind === "rect" ? { x: Math.max(0, shape.halfWidth - keep.side), z0: Math.min(0, -(shape.halfDepth - keep.far)), z1: Math.max(0, shape.halfDepth - keep.near) } : null;
@@ -280,7 +281,7 @@ export class GameView {
 
     this.latest = state;
     this.world = new World(state, this.particles);
-    this.fog = new Fog(arenaShape(state), this.renderer);
+    this.fog = new Fog(arenaOutline(state), this.renderer);
     this.fx = new Fx(this.particles, viewerTeam);
     this.fx.hidden = this.hidden;
     this.fx.seenAt = (s, id, x, z) => {
@@ -663,7 +664,8 @@ export class GameView {
       const min = walled ? radius : radius - RIM.standsGap;
       return w.distance < min && (inside || w.distance < radius - RIM.standsGap) ? { nx: w.nx, nz: w.nz, depth: min - w.distance } : null;
     },
-    ground: (x, z) => wallDistance(arenaShape(this.latest), x, z).distance >= 0,
+    // The floor is there under the Press's moving walls too: it ends at the wall the arena is built with.
+    ground: (x, z) => wallDistance(arenaOutline(this.latest), x, z).distance >= 0,
     impact: (x, y, z, speed, kind) => {
       const k = Math.min(1, speed / (RAGDOLL.slamSpeed * 3));
       this.particles.emit(x, Math.max(0.2, y), z, { n: Math.round(8 + 18 * k), spd: 2 + 3 * k, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.45, drag: 3, grav: 4, jit: 0.4 });
@@ -2088,6 +2090,15 @@ export class GameView {
           this.cb.message(t("Sudden death!"), 2.2, true);
           this.sound("sudden_death");
           this.shake = Math.max(this.shake, 0.5);
+          break;
+        case "pressWarn":
+          // The Press's walls about to close in (PressWalls.ts marks the floor): the same warning a rift gives.
+          this.sound("rift_warn", undefined, undefined, 0.8);
+          break;
+        case "pressMove":
+          // Both walls lurch in at once: felt wherever the camera is.
+          this.sound("stone_break", undefined, undefined, 0.8);
+          this.shake = Math.max(this.shake, 0.35);
           break;
         case "riftWarn": {
           const r = state.rifts.find((x) => x.id === e.id);

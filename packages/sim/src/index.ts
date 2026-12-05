@@ -8,6 +8,7 @@ export * from "./events.ts";
 export * from "./state.ts";
 export { step, trainingCommand, type TrainingCommand } from "./match.ts";
 export { outsideZone } from "./hazards.ts";
+export { pressTarget } from "./press.ts";
 export { blinkTarget, canAct, castChargeShare, castProgress, chargedLength, coneOnHit, companionPushOf, isReady } from "./abilities.ts";
 export { effigyVictim, smashRadius } from "./abilities.ts";
 export {
@@ -35,7 +36,7 @@ export {
 } from "./status.ts";
 export { blocker, clearLine, hitsSolid, obstacleDistance, obstaclePenetration, polylineDistance, reach, resolveSolid, tall } from "./geometry.ts";
 export { blocksSight, eyeSees, hiddenInGrass, pointVisibleTo, sightLine, veiledFrom, visibleTo, watchers } from "./vision.ts";
-export { arenaOf, arenaShape, floorTiles, labFits, spawnsOf, spawnZoneOf, spikedWall, tileAt, wallAlong, wallCorners, wallDistance, wallInradius, wallReach, type FloorTile, type SpawnZone, type WallDistance } from "./floor.ts";
+export { arenaOf, arenaOutline, arenaShape, floorTiles, labFits, spawnsOf, spawnZoneOf, spikedWall, tileAt, wallAlong, wallCorners, wallDistance, wallInradius, wallReach, type FloorTile, type SpawnZone, type WallDistance } from "./floor.ts";
 export { daisRadius, flowAt, gateOf, labOn, layoutIdOf, padsOf, portalsOf, surfaceAt, surfaceOfTile, tileFlow, type LayoutId } from "./surfaces.ts";
 export { centerHold, centerIncome, shardUseful, type CenterHold } from "./objectives.ts";
 export { shoveOutcome, wallThrowPreview, type ShoveOutcome } from "./preview.ts";

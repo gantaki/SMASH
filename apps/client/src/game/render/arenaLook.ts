@@ -154,6 +154,29 @@ export const ARENA_LOOKS: Record<ArenaId, ArenaLook> = {
       fireLight: 0x6ab4ff,
     },
   },
+  // An iron works' press hall: the Forge's soot and iron without its fire in the floor, its side walls spiked plates
+  // on rails (PressWalls.ts). No painting of its own yet: the plain slabs.
+  press: {
+    pavingMute: 0,
+    pavingEdge: "#b8aca4",
+    dais: ["#bdb4ae", "#aaa19b", "#948c87"],
+    rim: "forged",
+    walls: "anvil",
+    pillar: { stone: 0x6b6464, trim: 0x3a3432 },
+    motes: "embers",
+    ambience: {
+      ...DUSK,
+      background: 0x100c0b,
+      sun: 0xffd6b4,
+      sunIntensity: 2.4,
+      sky: 0xffe8d6,
+      ground: 0x32201a,
+      skyIntensity: 1.2,
+      stands: [0x4a3e3a, 0x403532, 0x362d2a, 0x2c2522],
+      abyssWall: ["#140c0a", "#170a07", "#3a1409", "#86300d"],
+      abyssFloor: ["#a2440f", "#6a2008", "#2a0a04"],
+    },
+  },
   // A street in the old quarter of a town, between two canals: lantern light at dusk. Built by its own set.
   quay: { scene: "quay", stalls: true, cameraKeep: { side: 15, far: 7.5, near: 6 }, pavingMute: 0, pavingEdge: "#ffffff", rim: "blocks", walls: "scene", ambience: { ...DUSK, background: 0x14100e, sun: 0xffd9b0, sunIntensity: 2.4, skyIntensity: 1.3 } },
 };

@@ -504,7 +504,7 @@ A layout of the training range for trying floor surfaces and interactive objects
 
 Layout: stations around the dummy (0, −4): ice with a crate on it in the west, water and the first portal north-west, mud and hot stone south-west, a rift in the east, a conveyor north-east, grass and the second portal south-east; behind the dummy a spiked wall between two bumpers; two pads across the range; three barrels. Arena concepts to build from what proves itself, one signature mechanic each: an ice field, portal gates, a conveyor floor with barrels, a grass thicket (instead of concrete and fog), a pinball arena (bumpers, spiked rim).
 
-### 2.7 Arenas: the Forge, the Frost Gates, the Mill Quay
+### 2.7 Arenas: the Forge, the Frost Gates, the Mill Quay, the Press
 
 Every arena shares the grid of floor tiles, the orb and sudden death (`arena` in `packages/content/src/arena.ts`). An arena's own **layout** says what the floor is made of, what stands on it and where its rifts run: `arenas` in `packages/content/src/arenas.ts`, the same shape as the mechanics lab (its own floor `floor`, surfaces, obstacles, portals, pads, rifts). An arena may also give the wall its own **shape** (a circle of 18 m when left out, a wider circle, a regular polygon or a rectangle), make the whole wall **spiked**, and put its **spawns** elsewhere (ADR 0018); the training range's lab stands inside the picked arena's wall. The match picks one with `MatchConfig.arena` (`classic` when left out); the training range opens on the lab and **6** switches to the picked arena. Layouts are point-symmetric, tile for tile, structure for structure and rift for rift (`arenas.test.ts`). ADR 0010.
 
@@ -614,6 +614,32 @@ The glass hall, the first second arena (a glass floor over the abyss that cracke
 - **No mechanics lab** on it: the lab is laid out for the round arena and does not fit a street; the training range opens on the quay itself, and **6** resets it.
 - **Sudden death** closes from the corners (32 m) to nothing, the void after it to 6 m: the last of a long round is fought on the yard.
 - Bots know the quay only as floor and wall: they do not yet avoid the current, use it, or shove an enemy into it on purpose.
+
+**The Press** (`press`). One signature mechanic: **the walls close in** ([ADR 0044](adr/0044-the-press-walls-that-close-in.md)). A first draft (December 2026): no painting of its own yet (the plain slabs under the Forge's iron and soot), no sounds of its own (a rift's warning, a stone breaking).
+
+```
+                N  end wall: spiked, stands
+   x=-14 ┌────────────────────────────────┐ x=+14
+         │▲            spawn             ▲│      ▲  spiked wall; the side ones are plates on rails
+         │▲         [===wood===]         ▲│      ═  wood barrier (low), 9.5 m out
+         │▲  c                       c   ▲│      ■  stone pillar (6.5, 4)
+  moves →│▲      ■               ■       ▲│← moves   ▌  concrete wall on the flank, x = ±9.5
+         │▲   ▌        (orb)        ▌    ▲│      c  crate;  h e  shards, inside what the press leaves
+         │▲      ■               ■       ▲│
+         │▲  c                       c   ▲│
+         │▲         [===wood===]         ▲│
+         │▲            spawn             ▲│
+         └────────────────────────────────┘
+                S
+```
+
+- **A hall**: a rectangle 28 m across and 36 m long, the teams 13 m out toward its two ends. The whole wall is **spiked** (a slam into it +15, as on the Frost Gates).
+- **Until sudden death it is a hall with spikes on its flanks.** At sudden death, **instead of a void, its two side walls close in**, a step every ten seconds: to 11.5, 9, 7, 5 and 3.5 m from the centre, the last leaving a corridor 7 m wide. Each step is **warned for 1.5 s** (the floor it will cover turns red, the sound of a rift about to go), then the walls move at **5 m/s**, slower than a run (`rules.press`, `ArenaLayout.press`). Whoever is free to walk gets out of the way.
+- **Whoever stays in a wall's way is struck once a step**: a slam into the wall, the rule's own (10, +15 for the spikes, a 0.6 s stun), credited to nobody. So the play is to hold an enemy in the band as the wall comes: a stun, a root, a wind-up. One up on the wall on a perch is brought down and struck; one in the air is passed over and lands inside. A shove into the wall where it now stands is a slam there, as into any wall.
+- **What stands where the walls pass is crushed** and gone from the fight (the arena's own until the next round): the crates by the side walls and the concrete on the flanks at the second step, the pillars at the third. The barriers before the spawns, the shards and the dais are inside what the press leaves.
+- **The zone still closes**, from the corners as everywhere, and still hurts outside it, but **no void follows it**: with the sides closed in, it eats the corridor from its two ends and ends the round.
+- Bots step out of a warned band, as off a rift about to erupt; they do not yet hold an enemy in it on purpose.
+- **No mechanics lab** on it (it is narrower than the round arena).
 
 ### Readability rules
 

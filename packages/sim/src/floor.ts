@@ -1,11 +1,13 @@
 // The arena floor and the wall around it. The floor is laid out in tiles so that a layout can say what each piece of
 // it is made of (surfaces.ts); the tiles themselves never change, and are the same on every arena (arena.floor, out to
 // arena.radius). The wall is solid all round: nothing breaks it and nothing leaves the arena. Its shape is the
-// arena's (ArenaLayout.shape, ADR 0018): a circle of arena.radius unless the arena gives another.
+// arena's (ArenaLayout.shape, ADR 0018): a circle of arena.radius unless the arena gives another. On the Press two of
+// its sides close in during sudden death (ADR 0044): `arenaShape` is the wall where it stands now, `arenaOutline` where
+// it was built.
 
 import { arena, arenas, rules, testGround, type ArenaId, type ArenaLayout, type ArenaShape, type Vec2Data } from "@smash/content";
 import { TAU } from "./math.ts";
-import type { MatchConfig, MatchState } from "./state.ts";
+import type { MatchConfig, MatchState, PressState } from "./state.ts";
 
 export interface FloorTile {
   /** 0 = the round slab in the middle, 1.. = rings outward. */
@@ -77,8 +79,39 @@ export const groundOf = (config: MatchConfig): ArenaLayout => (config.testGround
 /** The arena a match is fought in. The training range's lab stands inside it too: the wall stays the arena's. */
 export const arenaOf = (state: MatchState): ArenaLayout => groundOf(state.config);
 
-/** The outline of the arena wall in this match. */
-export const arenaShape = (state: MatchState): ArenaShape => arenaOf(state).shape ?? ROUND;
+/**
+ * The outline the arena wall is built with: where it stands at the start of every round. What is drawn round the
+ * arena (its rim, its floor, its fog) and sudden death's zone go by it; what a body or a shot meets is `arenaShape`.
+ */
+export const arenaOutline = (state: MatchState): ArenaShape => arenaOf(state).shape ?? ROUND;
+
+/** The last moved wall asked for, so the hot path does not build one for every query of the same tick. */
+let moved: { outline: ArenaShape; axis: "x" | "z"; half: number; shape: ArenaShape } | null = null;
+
+/**
+ * The arena wall where it stands now: the outline, with the Press's two moving walls (ArenaLayout.press) where they
+ * have come to. Everything solid asks this one (wallPenetration, wallDistance on it), so a moving wall pushes what it
+ * reaches and stops what runs into it like any wall.
+ */
+export function arenaShape(state: MatchState): ArenaShape {
+  const outline = arenaOutline(state);
+  const p = state.press;
+  const axis = arenaOf(state).press?.axis;
+  if (!p || !axis || outline.kind !== "rect") return outline;
+  if (p.half === (axis === "x" ? outline.halfWidth : outline.halfDepth)) return outline;
+  if (moved && moved.outline === outline && moved.axis === axis && moved.half === p.half) return moved.shape;
+  const shape: ArenaShape = axis === "x" ? { kind: "rect", halfWidth: p.half, halfDepth: outline.halfDepth } : { kind: "rect", halfWidth: outline.halfWidth, halfDepth: p.half };
+  moved = { outline, axis, half: p.half, shape };
+  return shape;
+}
+
+/** The Press's walls at rest, where a round starts them (null on an arena whose walls stand). */
+export function restingPress(layout: ArenaLayout): PressState | null {
+  const shape = layout.shape;
+  if (!layout.press || shape?.kind !== "rect") return null;
+  const half = layout.press.axis === "x" ? shape.halfWidth : shape.halfDepth;
+  return { step: 0, half, target: half, warn: 0, struck: [] };
+}
 
 /** Where each team stands at the start of a round (index = team). */
 export const spawnsOf = (state: MatchState): readonly [Vec2Data, Vec2Data] => arenaOf(state).spawns ?? arena.spawns;

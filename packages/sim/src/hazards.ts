@@ -1,12 +1,13 @@
-// Arena events: the orb, sudden death (the shrinking zone), and a layout's rifts (cracks that erupt like geysers).
+// Arena events: the orb, sudden death (the shrinking zone, and the Press's walls: press.ts), and a layout's rifts (cracks that erupt like geysers).
 
 import { arena, rules } from "@smash/content";
 import { hurt, removeObstacle } from "./combat.ts";
 import type { Ctx } from "./context.ts";
-import { arenaShape, wallReach } from "./floor.ts";
+import { arenaOf, arenaOutline, restingPress, wallReach } from "./floor.ts";
 import { obstacleDistance, polylineDistance } from "./geometry.ts";
 import { isAirborne, isFurrow, resetOrbMotion, type MatchState, type Rift } from "./state.ts";
 import { applyStatuses } from "./status.ts";
+import { updatePress } from "./press.ts";
 
 export function updateOrb(ctx: Ctx): void {
   const { state } = ctx;
@@ -25,14 +26,16 @@ export function startSuddenDeath(ctx: Ctx): void {
   if (sd.active) return;
   sd.active = true;
   sd.startedAt = ctx.state.roundTime;
-  sd.zoneRadius = wallReach(arenaShape(ctx.state));
+  sd.zoneRadius = wallReach(arenaOutline(ctx.state));
   sd.voidRadius = sd.zoneRadius + arena.suddenDeath.void.gap;
   ctx.events.push({ t: "suddenDeath" });
 }
 
 export function stopSuddenDeath(state: MatchState): void {
-  const reach = wallReach(arenaShape(state));
+  const reach = wallReach(arenaOutline(state));
   state.suddenDeath = { active: false, startedAt: 0, zoneRadius: reach, voidRadius: reach };
+  // The Press's walls go back where they stood.
+  state.press = restingPress(arenaOf(state));
   // What the void took comes back (the training range's switch; a new round resets the obstacles anyway).
   for (const o of state.obstacles) {
     if (!o.voided) continue;
@@ -90,8 +93,10 @@ export function updateSuddenDeath(ctx: Ctx): void {
     if (state.config.mode === "training" || state.roundTime < cfg.startAt) return;
     startSuddenDeath(ctx);
   }
-  sd.zoneRadius = Math.max(cfg.zone.minRadius, wallReach(arenaShape(state)) - (state.roundTime - sd.startedAt) * cfg.zone.shrinkSpeed);
-  sd.voidRadius = sd.zoneRadius + cfg.void.gap;
+  const reach = wallReach(arenaOutline(state));
+  sd.zoneRadius = Math.max(cfg.zone.minRadius, reach - (state.roundTime - sd.startedAt) * cfg.zone.shrinkSpeed);
+  // On the Press its walls close in instead (press.ts): no void follows the zone, it stays past the wall.
+  sd.voidRadius = arenaOf(state).press ? reach + cfg.void.gap : sd.zoneRadius + cfg.void.gap;
   for (const u of state.units) {
     // (Not one inside another unit: it is off the field.)
     if (u.kind !== "champion" || u.dead || u.inside >= 0) continue;
@@ -108,6 +113,7 @@ export function updateSuddenDeath(ctx: Ctx): void {
     }
   }
   swallowObstacles(ctx, sd.voidRadius);
+  updatePress(ctx);
 }
 
 /**
