@@ -5,7 +5,7 @@ import { abilityById } from "@smash/content";
 import type { CodeHook } from "../codeEffects.ts";
 
 export const FEINT_CODES = {
-  /** A feather turning in the hand; the feather in flight leading a white-hot streak in a violet ribbon; a star glint, diamond sparks and feathers fluttering down where it lands, a ring for the slow (Feathers.ts). */
+  /** A feather turning in the hand; the feather in flight leading a white-hot streak in a violet ribbon; a star glint, diamond sparks and feathers fluttering down where it lands (Feathers.ts). */
   feint_quick_feather: { on: ["kit", "flight"], module: "feint/Feathers.ts" },
   /** The same feather, heavier: a wider streak, more feathers peeling off; where it lands a shock ring, and on the first shove a skid of light along it (Feathers.ts). */
   feint_pincer: { on: ["kit", "flight"], module: "feint/Feathers.ts" },

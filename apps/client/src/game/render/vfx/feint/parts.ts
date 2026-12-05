@@ -400,7 +400,7 @@ void main() {
   vec2 p = vL.xz * uR; float d = abs(p.x) / 0.62 + abs(p.y);
   float v = (exp(-pow((d - uK) * 7.0, 2.0)) * 1.1 + smoothstep(uK, uK * 0.2, d) * 0.18) * uA;
 ${OUT}`;
-/** A thin ring on the unit disc at radius uK, uWid wide: the slow drawing in at the feet, a shock ring. */
+/** A thin ring on the unit disc at radius uK, uWid wide: a shock ring. */
 const RING_FRAG = /* glsl */ `
 uniform float uK, uWid, uA;
 ${HEAD}
@@ -490,7 +490,7 @@ export interface FloorRing {
   mesh: FloorMesh;
   set(x: number, z: number, r: number, a: number): void;
 }
-/** Width of the slow's ring (m), its dark pass. */
+/** Width of a floor ring (m), its dark pass. */
 const RING = { w: 0.12, dark: 0.45 };
 export function floorRing(p: Pal = VIOLET, w = RING.w): FloorRing {
   const m = floorMesh(RING_FRAG, { uK: { value: 0.5 }, uWid: { value: 0.1 }, uA: { value: 0 } }, RING.dark, p);

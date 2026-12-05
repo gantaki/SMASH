@@ -4,8 +4,7 @@
 // release a star glint and a spray of diamond sparks. In flight the feather itself (this module draws the
 // projectile's head: no core) in a halo, leading a white-hot streak in a wide ribbon, small feathers peeling off on
 // the way (Lure's twinkles instead). Where it lands: the burst every feather of hers makes (engine.ts), a diamond
-// opening on the floor; Quick Feather's slow is a thin ring drawing in at the feet for as long as it lasts; Pincer's
-// shove a shock ring and a skid of light along it; Lure's charm takes over from there (Lure.ts).
+// opening on the floor; Pincer's shove a shock ring and a skid of light along it; Lure's charm takes over from there (Lure.ts).
 // A double's shot (and its wind-up) is drawn exactly as hers: nothing in the effect may tell the real one.
 
 import * as THREE from "three";
@@ -15,7 +14,7 @@ import { rand } from "../../gfx.ts";
 import type { FxCtx } from "../kits.ts";
 import { Engine, UP, V } from "./engine.ts";
 import { windUps } from "./figures.ts";
-import { SHOT_Y, aimStrip, floorRing, skid, type FloorRing, type Streak } from "./parts.ts";
+import { SHOT_Y, aimStrip, skid, type Streak } from "./parts.ts";
 import type { FeintCode } from "./codes.ts";
 
 /** The feather's sheen in flight: steady (a sheen that pulsed with the distance flew flickered, ~9 Hz). */
@@ -51,8 +50,6 @@ const STREAK = { core: 2.4, ribbon: 3.0 };
 const CATCH_UP = 0.12;
 /** The hand a feather is held in: to her right and in front (m), at this height. */
 const HAND = { side: 0.35, fwd: 0.5, y: 1.35 };
-/** The slow's ring: from and to radius (m). */
-const SLOW_RING = { r0: 1.05, r1: 0.45 };
 /** Pincer's shove: its shock ring (m, s, width, alpha), its skid (m long, alpha, s), how long a target counts as shoved (s). */
 const SHOVE = { r0: 0.3, r1: 2.4, dur: 0.3, w: 0.13, a: 0.8, skid: 3.2, skidA: 1.3, skidDur: 0.75, once: 0.5 };
 /** Lure's hit ring drawing in (m, s, width, alpha). */
@@ -79,12 +76,6 @@ interface Ending {
   dist: number;
   t: number;
 }
-interface Slow {
-  unit: number;
-  ring: FloorRing;
-  dur: number;
-  t: number;
-}
 
 const _a = V();
 const _b = V();
@@ -94,7 +85,6 @@ const _d = V();
 export class Feathers {
   private readonly flying = new Map<number, Flying>();
   private readonly ending: Ending[] = [];
-  private readonly slows: Slow[] = [];
   /** When a target was last shoved by a Pincer (view seconds): one shove a target, and one skid. */
   private readonly shoved = new Map<number, number>();
 
@@ -261,28 +251,9 @@ export class Feathers {
     eng.flut(h.clone(), V(rand(-0.6, 0.6), 0.6, rand(-0.6, 0.6)).addScaledVector(dir, 1.5), look.flen * 0.5, 0.9);
   }
 
-  /** The slow a Quick Feather laid on `unit` for `dur` s: a thin ring drawing in at its feet. */
-  slow(unit: number, dur: number): void {
-    const old = this.slows.find((s) => s.unit === unit);
-    if (old) {
-      old.t = 0;
-      old.dur = dur;
-      return;
-    }
-    const ring = floorRing();
-    this.violet.kit.group.add(ring.mesh);
-    this.slows.push({ unit, ring, dur, t: 0 });
-  }
-
-  /** The slow on `unit` ended early (cleansed): its ring goes. */
-  unslow(unit: number): void {
-    const i = this.slows.findIndex((s) => s.unit === unit);
-    if (i >= 0) this.dropSlow(i);
-  }
-
   // ---------- every frame ----------
 
-  /** Before the engines draw: feathers gone, streaks catching up, the slows' rings. */
+  /** Before the engines draw: feathers gone, streaks catching up. */
   frame(c: FxCtx, dt: number): void {
     // A feather nobody drew this frame is gone (a round over, swallowed): its streak goes back to the pool.
     for (const [id, f] of this.flying) {
@@ -305,27 +276,7 @@ export class Feathers {
       e.streak.halo.material.uniforms.uDist!.value = e.dist;
       e.streak.halo.material.uniforms.uTime!.value = c.time;
     }
-    for (let i = this.slows.length - 1; i >= 0; i--) {
-      const s = this.slows[i]!;
-      s.t += dt;
-      const u = c.state.units.find((x) => x.id === s.unit);
-      const k = s.t / s.dur;
-      if (k >= 1 || !u || u.dead) {
-        this.dropSlow(i);
-        continue;
-      }
-      const p = c.pos(u);
-      s.ring.set(p.x, p.z, SLOW_RING.r0 + (SLOW_RING.r1 - SLOW_RING.r0) * (1 - (1 - k) ** 2), 1.1 * (1 - k));
-      s.ring.mesh.visible = !c.hidden.has(u.id);
-    }
     for (const [id, t] of this.shoved) if (c.time - t > SHOVE.once) this.shoved.delete(id);
-  }
-
-  private dropSlow(i: number): void {
-    const s = this.slows[i]!;
-    this.violet.kit.group.remove(s.ring.mesh);
-    for (const m of [s.ring.mesh.material, ...s.ring.mesh.children.map((ch) => (ch as THREE.Mesh).material as THREE.Material)]) m.dispose();
-    this.slows.splice(i, 1);
   }
 
   clear(): void {
@@ -333,16 +284,12 @@ export class Feathers {
     this.flying.clear();
     for (const e of this.ending) e.eng.streaks.give(e.streak);
     this.ending.length = 0;
-    for (let i = this.slows.length - 1; i >= 0; i--) this.dropSlow(i);
     this.shoved.clear();
   }
 
-  /** Every look once on the warm-up's kit: wind-ups, the skid, the slow's ring (the engines warm their own parts). */
+  /** Every look once on the warm-up's kit: wind-ups, the skid (the engines warm their own parts). */
   warm(): void {
     for (const look of Object.values(LOOK)) this.windUp(look, 0, 0, 0, 1, 0.5, 0);
     skid(this.violet.kit, 0, 0, 0, SHOVE.skid, 1, 0.5);
-    const ring = floorRing();
-    ring.set(0, 0, 1, 1);
-    this.violet.kit.group.add(ring.mesh);
   }
 }
