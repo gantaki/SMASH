@@ -107,7 +107,13 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
     r.simmer(3, 0, 0, 3.4, DT, COL);
   });
   // Cairn's.
-  quiet(() => new Maul(kit).play(0, 0, 1.6, COL, HEX));
+  quiet(() => {
+    const m = new Maul(kit);
+    m.play(1, 0, 0, 1.6, COL, HEX);
+    // A charged wind-up held (its runes and pebbles), and a charged blow of another unit with a rooted foe.
+    m.windUp(2, 0, 0, 0, 1, 0, 2, 2.2, 0.8, COL, HEX, DT);
+    m.play(3, 0, 2, 2.2, COL, HEX, true, [{ x: 0, z: 2 }], 0.6);
+  });
   quiet(() => {
     const w = new RaiseWall(kit);
     w.raise(1, { x: 0, z: 0, ux: 1, uz: 0, halfWidth: 1.5 }, COL, HEX);

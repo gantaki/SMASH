@@ -1690,7 +1690,13 @@ export class GameView {
         case "smash": {
           // A blow into the ground: the circle it landed on, dust thrown up from it, a thud.
           const a = abilityById(e.abilityId);
-          if (codeOn(a?.vfx?.code, "smash")) fx.maul.play(e.x, e.z, e.radius, this.palette(unit(e.unit), state), this.hexOf(unit(e.unit), state, a?.color ?? 0x8fc46b));
+          if (codeOn(a?.vfx?.code, "smash")) {
+            // A charged blow closes stone round the feet of each foe it rooted, for as long as the root holds.
+            const caster = unit(e.unit);
+            const root = e.empowered && a?.kind === "smash" ? a.empoweredOnHit?.status?.find((s) => s.id === "root") : undefined;
+            const rooted = root && caster ? state.units.filter((o) => o.team !== caster.team && onField(o) && hasStatus(o, "root") && Math.hypot(o.x - e.x, o.z - e.z) <= e.radius + o.radius) : [];
+            fx.maul.play(e.unit, e.x, e.z, e.radius, this.palette(caster, state), this.hexOf(caster, state, a?.color ?? 0x8fc46b), e.empowered, rooted, root?.duration ?? 0);
+          }
           else {
             fx.disc(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.26, 0.5);
             fx.wave(e.x, e.z, e.radius, a?.color ?? 0x8fc46b, 0.3);
