@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, ARENA_WALL, BODY_IMPACT, BLURB_MAX_LENGTH, DISTANCE_WORDS, KNOCKBACK_HEAVY, KNOCKBACK_LIGHT, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, score, surfaces, type Ability, type Champion, type OnHit, type StatusId, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, ARENA_WALL, BODY_IMPACT, BLURB_MAX_LENGTH, KNOCKBACK_LIGHT, NARRATIVE_WORDS, SHOVE_WORDS, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, saysDistance, score, surfaces, type Ability, type Champion, type OnHit, type StatusId, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -559,7 +559,7 @@ const numbersIn = (v: unknown, out = new Set<number>()): Set<number> => {
 };
 
 /**
- * The distances an ability has, in metres, for a distance word of its description to stand for one of them: its reaches
+ * The distances an ability has, in metres, for a {… m} of its description to stand for one of them: its reaches
  * and radii, a wall's length, its shoves and how far a shove's strength falls off, a companion command's companion, a
  * status counted in metres (blind's sight). Not its EX version's: that is described on its own.
  */
@@ -605,10 +605,10 @@ const weakestShovesIn = (v: unknown, out: number[] = []): number[] => {
   }
   return out;
 };
-/** What an ability's distance words may stand for: its own distances, and its companion's for a companion command. */
+/** What an ability's {… m} may stand for: its own distances, and its companion's for a companion command. */
 const abilityDistances = (c: Champion, a: Ability): number[] => distancesIn(a.kind === "companionCommand" ? [a, c.companion] : a);
-/** Distance words that never mean anything else, so a bare one in the prose is a word left out of its braces. */
-const UNAMBIGUOUS_DISTANCE_WORDS = Object.keys(DISTANCE_WORDS).filter((w) => w.includes(" ") || w === "nearby");
+/** The words of the old distance scale (short range, a wide circle…): a distance is said in metres now (docs/WRITING.md). */
+const OLD_DISTANCE_WORDS = /\b(short|mid|long) range\b|\ba (short|fair) way\b|\b(wide|small) circle\b/i;
 
 describe("rules a description names", () => {
   it("Moonshard's description gives light's share as the rule has it (rules.displacement, not Lune's own numbers)", () => {
@@ -782,7 +782,6 @@ describe("what is solid says what it is to a body thrown into it (Body, §2.3)",
 
   it("only a strong shove makes an impact: the line is where a description stops saying {light}", () => {
     expect(rules.impact.minShove).toBe(KNOCKBACK_LIGHT);
-    expect(rules.impact.minShove).toBeLessThan(KNOCKBACK_HEAVY);
     // What throws a body about the arena by rule is strong: a flying crate, the orb, a barrel, a bumper's bounce.
     for (const d of [rules.obstacles.crateHit.knockback!.distance, rules.orbPush.hit.knockback!.distance, rules.barrel.onHit.knockback!.distance, rules.bumper.bounce])
       expect(d).toBeGreaterThanOrEqual(rules.impact.minShove);
@@ -816,34 +815,40 @@ describe("ability descriptions (rich.ts)", () => {
     for (const a of Object.values(c.abilities).flatMap((b) => (b ? versions(b) : []))) {
       it(`${a.id}: marks its numbers, which are the champion's own, and fits the menu's four lines`, () => {
         const segments = parseRich(a.description);
+        const subject = a.kind === "companionCommand" ? [a, c.companion] : a;
+        const has = abilityDistances(c, a);
         for (const s of segments) {
           // Every number goes in a {value}: that is what lets this test hold it to the data.
           if (s.kind === "text") expect(s.text, `${a.id}: a bare number in "${s.text}"`).not.toMatch(/\d/);
-          if (s.kind === "value" && s.number !== null) expect(own.has(s.number), `${a.id}: {${s.text}} is none of ${c.name}'s numbers`).toBe(true);
-          // A distance is said in words (short range, a wide circle, a heavy *Knockback*): metres tell a player nothing.
-          if (s.kind === "value") expect(s.text, `${a.id}: {${s.text}} is a distance in metres`).not.toMatch(/\d\s*m$/);
-          // A value is a number or a distance word, and a distance word is a distance the ability has (DISTANCE_WORDS):
-          // "mid range" on a shot that now flies 12 m fails here until the description says "long range".
-          if (s.kind === "value" && s.number === null) {
-            expect(s.distance, `${a.id}: {${s.text}} is neither a number nor a distance word of rich.ts`).toBeDefined();
-            if (s.distance) {
-              const [min, max] = DISTANCE_WORDS[s.distance];
-              const has = abilityDistances(c, a);
-              expect(has.some((d) => d >= min && d <= max), `${a.id}: {${s.text}} is ${min}–${max} m; it has ${has.join(", ")} m`).toBe(true);
-            }
+          if (s.kind !== "value") continue;
+          // A distance is said in metres, and is one the ability has (to the half metre): "{9 m}" on a shot that now
+          // flies 12 m fails here until the description says "{12 m}".
+          if (s.metres !== undefined) expect(has.some((d) => saysDistance(s.metres!, d)), `${a.id}: {${s.text}} is none of its distances (${has.join(", ")} m)`).toBe(true);
+          else if (s.number !== null) expect(own.has(s.number), `${a.id}: {${s.text}} is none of ${c.name}'s numbers`).toBe(true);
+          else {
+            // The one word a value may be: {light}, of a shove too weak to make an impact.
+            expect(s.word, `${a.id}: {${s.text}} is neither a number, metres nor a word of SHOVE_WORDS`).toBeDefined();
+            const [min, max] = SHOVE_WORDS[s.word!];
+            expect(weakestShovesIn(subject).some((d) => d >= min && d < max), `${a.id}: {${s.text}}, and it has no shove of ${min}–${max} m`).toBe(true);
           }
-          if (s.kind === "text") for (const w of UNAMBIGUOUS_DISTANCE_WORDS) expect(s.text, `${a.id}: "${w}" out of its braces`).not.toContain(w);
         }
-        // A *Knockback* it names is the usual shove, or it says {heavy}.
-        if (segments.some((s) => s.kind === "term" && s.text === "Knockback") && !segments.some((s) => s.kind === "value" && s.distance === "heavy"))
-          expect(Math.max(0, ...knockbacksIn(a.kind === "companionCommand" ? [a, c.companion] : a)), `${a.id}: a heavy shove, not said {heavy}`).toBeLessThan(KNOCKBACK_HEAVY);
-        // And a shove too weak to make an impact (rules.impact.minShove) is said {light}: the button says it cannot slam.
-        if (segments.some((s) => s.kind === "term" && s.text === "Knockback") && !segments.some((s) => s.kind === "value" && s.distance === "light"))
-          expect(Math.min(Infinity, ...weakestShovesIn(a.kind === "companionCommand" ? [a, c.companion] : a)), `${a.id}: a light shove, not said {light}`).toBeGreaterThanOrEqual(KNOCKBACK_LIGHT);
+        const plain = richToPlain(a.description);
+        expect(plain, `${a.id}: a distance in a word of the old scale; say it in metres`).not.toMatch(OLD_DISTANCE_WORDS);
+        // Plain words (docs/WRITING.md "Voice"): what the button does, not a story about it.
+        for (const w of NARRATIVE_WORDS) expect(plain, `${a.id}: "${w.source}" tells a story; say what happens`).not.toMatch(w);
+        const shoves = knockbacksIn(subject);
+        if (segments.some((s) => s.kind === "term" && s.text === "Knockback") && shoves.length) {
+          // A *Knockback* it names gives its metres: how far it throws is what the player plans a wall slam by.
+          const said = segments.flatMap((s) => (s.kind === "value" && s.metres !== undefined ? [s.metres] : []));
+          expect(said.some((m) => [...shoves, ...weakestShovesIn(subject)].some((d) => saysDistance(m, d))), `${a.id}: names its *Knockback* and does not say how far (${shoves.join(", ")} m)`).toBe(true);
+          // And a shove too weak to make an impact (rules.impact.minShove) is said {light}: the button says it cannot slam.
+          if (!segments.some((s) => s.kind === "value" && s.word === "light"))
+            expect(Math.min(Infinity, ...weakestShovesIn(subject)), `${a.id}: a light shove, not said {light}`).toBeGreaterThanOrEqual(KNOCKBACK_LIGHT);
+        }
         // The name and the cost go in front of it in the same box (Menu.tsx).
         expect(richToPlain(a.description).length, a.id).toBeLessThanOrEqual(DESCRIPTION_MAX_LENGTH);
         expect(a.description, a.id).toMatch(/^[[A-Z]/);
-        expect(a.description, a.id).toMatch(/[.!]$/);
+        expect(a.description, a.id).toMatch(/\.$/);
       });
     }
   }

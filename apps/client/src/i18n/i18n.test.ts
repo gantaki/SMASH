@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
-import { DISTANCE_WORDS, parseRich, playableChampions, type ArenaId, type ChampionId, type DistanceWord, type SurfaceKind } from "@smash/content";
+import { SHOVE_WORDS, parseRich, playableChampions, type ArenaId, type Champion, type ChampionId, type ShoveWord, type SurfaceKind } from "@smash/content";
 import { TRANSLATIONS, type Translation } from "./languages.ts";
 import { LANGS, LangStore, initialLang } from "./locale.ts";
 import { ruPlural } from "./ru/plural.ts";
@@ -36,23 +36,35 @@ function sourceTexts(): Map<string, string> {
   return found;
 }
 
-const bandOf = (w: DistanceWord): string => DISTANCE_WORDS[w].join("–");
+/** How a text reads its words: a light shove's word, and a term, as the English it stands for. */
+interface Reader {
+  word(text: string): ShoveWord | undefined;
+  term(text: string): string;
+}
 
-/** What a description says, without its words: its numbers, distances (as bands), statuses and terms, sorted. */
-function substance(src: string, distance: (word: string) => DistanceWord | undefined): string[] {
+/** What a description says, without its words: its numbers, metres, statuses and terms, sorted. */
+function substance(src: string, read: Reader): string[] {
   return parseRich(src)
     .flatMap((s): string[] => {
       if (s.kind === "status") return [`status:${s.status}`];
-      if (s.kind === "term") return [`term:${s.text}`];
+      if (s.kind === "term") return [`term:${read.term(s.text)}`];
       if (s.kind !== "value") return [];
+      if (s.metres !== undefined) return [`m:${s.metres}`];
       if (s.number !== null) return [`n:${s.number}`];
-      const w = distance(s.text);
-      return [w ? `d:${bandOf(w)}` : `unknown:${s.text}`];
+      const w = read.word(s.text);
+      return [w ? `w:${w}` : `unknown:${s.text}`];
     })
     .sort();
 }
 
-const englishDistance = (w: string): DistanceWord | undefined => (Object.hasOwn(DISTANCE_WORDS, w) ? (w as DistanceWord) : undefined);
+const ENGLISH: Reader = { word: (w) => (Object.hasOwn(SHOVE_WORDS, w) ? (w as ShoveWord) : undefined), term: (t) => t };
+
+/** Every name a champion's text may leave in English: its own, its buttons' and its companion's, and the other champions'. */
+const NAMES = new Set(
+  playableChampions.flatMap((c: Champion) => [c.name, c.companion?.name ?? "", ...Object.values(c.abilities).flatMap((a) => (a ? [a.name, a.ex?.name ?? ""] : []))]).filter(Boolean),
+);
+/** The Latin words of a text, names joined up ("Lantern Moth" is one); a lone capital is a key (C cancels), not a word. */
+const latinWords = (text: string): string[] => [...text.matchAll(/[A-Za-z][A-Za-z'-]*(?: [A-Z][A-Za-z'-]*)*/g)].map((m) => m[0]).filter((w) => !/^[A-Z]$/.test(w));
 
 /** The numbers of a plain text (an arena's or a surface's description), a decimal comma read as a point. */
 const numbersOf = (text: string): number[] => [...text.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace(",", "."))).sort((a, b) => a - b);
@@ -134,10 +146,13 @@ describe.each(LANGUAGES)("%s", (id, tr) => {
   });
 
   describe("the champions", () => {
-    const own = (w: string): DistanceWord | undefined => tr.distance[w.toLowerCase()];
     for (const c of playableChampions) {
       describe(c.id, () => {
         const text = tr.champions[c.id as ChampionId];
+        const glossary: Record<string, string> = { ...tr.terms, ...text?.terms };
+        const read: Reader = { word: (w) => tr.shoveWords[w.toLowerCase()], term: (t) => glossary[t.toLowerCase()] ?? t };
+        // The English terms the language says in its own words: never left in English.
+        const translatedTerms = new Set(Object.values(glossary));
 
         it("has a role and a three-line blurb", () => {
           expect(text?.role.trim()).toBeTruthy();
@@ -145,19 +160,41 @@ describe.each(LANGUAGES)("%s", (id, tr) => {
           expect(text!.blurb.length).toBeLessThanOrEqual(tr.fit.blurbLength[1]);
         });
 
+        it("leaves only names in English in its role and blurb, and not a term the language says in its own words", () => {
+          for (const w of latinWords(`${text!.role} ${text!.blurb}`)) {
+            expect(NAMES.has(w), `"${w}" is English and no name: write it in the language`).toBe(true);
+            expect(translatedTerms.has(w), `"${w}" is said in the language (its glossary): write it so`).toBe(false);
+          }
+        });
+
         it("describes every button and nothing else", () => {
           expect(Object.keys(text?.abilities ?? {}).sort()).toEqual(abilitiesOf(c).map((a) => a.id).sort());
         });
 
+        it("has a glossary whose every term is one of the English terms of its kit", () => {
+          const english = new Set(abilitiesOf(c).flatMap((a) => parseRich(a.description).flatMap((s) => (s.kind === "term" ? [s.text] : []))));
+          for (const [form, term] of Object.entries(text?.terms ?? {})) {
+            expect(form, "a glossary form is lower case").toBe(form.toLowerCase());
+            expect(english.has(term), `${form}: "${term}" is no term of ${c.name}'s descriptions`).toBe(true);
+          }
+        });
+
         for (const a of abilitiesOf(c)) {
-          it(`${a.id} says what the English says`, () => {
+          it(`${a.id} says what the English says, in the language`, () => {
             const d = text?.abilities[a.id];
             expect(d, "missing").toBeTruthy();
-            // The same numbers, distances, statuses and terms: a translation cannot drift from the data.
-            expect(substance(d!, own)).toEqual(substance(a.description, englishDistance));
-            // A value with words in it is written in the language (its unit, its distance word), not left in English.
-            const english = new Set(parseRich(a.description).flatMap((s) => (s.kind === "value" && /[a-z]/i.test(s.text) ? [s.text] : [])));
-            for (const s of parseRich(d!)) if (s.kind === "value") expect(english.has(s.text), `untranslated value in ${a.id}: {${s.text}}`).toBe(false);
+            // The same numbers, metres, statuses and terms: a translation cannot drift from the data.
+            expect(substance(d!, read)).toEqual(substance(a.description, ENGLISH));
+            const segments = parseRich(d!);
+            for (const s of segments) {
+              // A value with words in it is written in the language (its unit, a light shove's word), not left in English.
+              if (s.kind === "value") expect(/[a-z]/i.test(s.text), `untranslated value in ${a.id}: {${s.text}}`).toBe(false);
+              if (s.kind === "value" && s.metres !== undefined) expect(s.text.endsWith(` ${tr.metre}`), `${a.id}: {${s.text}} in ${tr.metre}`).toBe(true);
+              // The prose is the language's: no English word in it but a name (best marked as a *term*) or a status tag.
+              if (s.kind === "text") expect(latinWords(s.text).filter((w) => !NAMES.has(w) || translatedTerms.has(w)), `${a.id}: English in the prose`).toEqual([]);
+              if (s.kind === "term") expect(translatedTerms.has(s.text), `${a.id}: *${s.text}* is said in the language (its glossary)`).toBe(false);
+            }
+            for (const w of tr.narrative) expect(d!, `${a.id}: "${w.source}" tells a story; say what happens (docs/WRITING.md)`).not.toMatch(w);
             expect(d!.length).toBeLessThanOrEqual(tr.fit.descriptionMaxLength);
           });
         }
