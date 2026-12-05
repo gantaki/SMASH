@@ -23,6 +23,7 @@ const TRACKS = {
   megasong: { file: "megasong.mp3", loop: false },
   // Made for SMASH with Suno by the project's author.
   main_theme_battle: { file: "main_theme_battle.mp3", loop: false },
+  natural_and_coherent: { file: "natural_and_coherent.mp3", loop: false },
   // The main menu's own track (made for SMASH with Suno, the short cut), not one of the battle tracks. It fades in
   // over its first seconds, so every time it comes round it rises out of the end's fade.
   main_menu: { file: "main_menu_short.mp3", loop: false, fadeIn: 2 },
