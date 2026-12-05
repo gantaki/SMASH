@@ -1297,6 +1297,11 @@ export type CompanionCommand =
 export interface CompanionDef {
   id: string;
   name: string;
+  /**
+   * Buttons of its owner's kit that work with it in a way their data does not show (links.ts reads the rest off
+   * their fields): a status it leaves that a button reads in code. Shown as "Works with" under both descriptions.
+   */
+  links?: readonly AbilitySlot[];
   hp: number;
   radius: number;
   moveSpeed: number;

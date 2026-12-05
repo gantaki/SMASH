@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABILITY_SLOTS, ARENA_WALL, BODY_IMPACT, BLURB_MAX_LENGTH, DISTANCE_WORDS, KNOCKBACK_HEAVY, KNOCKBACK_LIGHT, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_IDS, abilityById, arena, arenas, championList, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, score, surfaces, type Ability, type Champion, type OnHit, type StatusId, type StatusSpec } from "./index.ts";
+import { ABILITY_SLOTS, ARENA_WALL, BODY_IMPACT, BLURB_MAX_LENGTH, DISTANCE_WORDS, KNOCKBACK_HEAVY, KNOCKBACK_LIGHT, BLURB_MIN_LENGTH, DESCRIPTION_MAX_LENGTH, HEALTH_BLOCK, LABEL_MAX_LETTERS, LABEL_MAX_LETTERS_HARD, OBSTACLES, STATUSES, STATUS_IDS, abilityById, abilityLinksCompanion, arena, arenas, championList, companionLinks, worksWith, exBaseOf, healthBlocks, lab, parseRich, playableChampions, richToPlain, rules, score, surfaces, type Ability, type Champion, type OnHit, type StatusId, type StatusSpec } from "./index.ts";
 
 /** A status as data makes sense for that status: a positive duration, and an amount where (and only where) it has one. */
 const validStatus = (s: StatusSpec, where: string) => {
@@ -609,6 +609,32 @@ const weakestShovesIn = (v: unknown, out: number[] = []): number[] => {
 const abilityDistances = (c: Champion, a: Ability): number[] => distancesIn(a.kind === "companionCommand" ? [a, c.companion] : a);
 /** Distance words that never mean anything else, so a bare one in the prose is a word left out of its braces. */
 const UNAMBIGUOUS_DISTANCE_WORDS = Object.keys(DISTANCE_WORDS).filter((w) => w.includes(" ") || w === "nearby");
+
+describe("what works with R (links.ts)", () => {
+  it("a companion's own links name buttons its owner has, not R, and none its data already shows", () => {
+    for (const c of playableChampions) {
+      for (const s of c.companion?.links ?? []) {
+        expect(s, `${c.id}: a link to R itself`).not.toBe("companion");
+        expect(c.abilities[s], `${c.id}: a link to an empty slot ${s}`).toBeDefined();
+        expect(abilityLinksCompanion(c.abilities[s]!), `${c.id}.${s} works with R by its data already: drop it from links`).toBe(false);
+      }
+    }
+  });
+
+  it("goes both ways: R works with each linked button, and each of them with R", () => {
+    for (const c of playableChampions) {
+      if (!c.abilities.companion) continue;
+      for (const s of companionLinks(c)) expect(worksWith(c, s), `${c.id}.${s}`).toEqual(["companion"]);
+      expect(worksWith(c, "companion")).toEqual(companionLinks(c));
+    }
+  });
+
+  it("Haul's Harpoon works with his Anchor, read off its data", () => {
+    const haul = playableChampions.find((c) => c.id === "haul")!;
+    expect(companionLinks(haul)).toEqual(["secondary"]);
+    expect(haul.companion?.links).toBeUndefined();
+  });
+});
 
 describe("rules a description names", () => {
   it("Moonshard's description gives light's share as the rule has it (rules.displacement, not Lune's own numbers)", () => {
