@@ -77,6 +77,8 @@ export class HostSession {
   /** JSON of each top-level state field as last sent: unchanged fields are left out of the next snapshot. */
   private readonly sent = new Map<string, string>();
   private sentInitial = false;
+  /** A snapshot fell due while the link was busy: the next tick it is clear sends one. */
+  private snapshotOwed = false;
 
   constructor(private readonly cfg: OnlineMatchConfig) {
     this.state = buildOnlineMatch(cfg);
@@ -90,16 +92,23 @@ export class HostSession {
     this.remoteInputs[slot]?.push(raw);
   }
 
-  stepTick(hostInput: PlayerInput): { events: SimEvent[]; snapshot: GameSnapshot | null } {
+  /**
+   * `canSend`: false while the link to the guests is still carrying earlier snapshots. A snapshot due then is held, not
+   * queued behind them: the next tick the link is clear sends one with everything since the last that went (the fields
+   * that changed and every event), so a link slower than the snapshots costs a lower snapshot rate, never a delay
+   * that grows for the rest of the match.
+   */
+  stepTick(hostInput: PlayerInput, canSend = true): { events: SimEvent[]; snapshot: GameSnapshot | null } {
     const inputs = this.remoteInputs.map((buffer, slot) => slot === HOST_SLOT ? hostInput : buffer?.next() ?? null);
     const events = step(this.state, inputs);
     this.pendingEvents.push(...events);
 
-    const shouldSnap =
+    const shouldSnap = this.snapshotOwed ||
       this.state.tick % NET_SNAPSHOT_EVERY_TICKS === 0 || events.some((e) => CRITICAL_EVENTS.has(e.t));
 
     let snapshot: GameSnapshot | null = null;
-    if (shouldSnap) {
+    this.snapshotOwed = shouldSnap && !canSend;
+    if (shouldSnap && canSend) {
       snapshot = {
         matchId: this.cfg.matchId,
         tick: this.state.tick,

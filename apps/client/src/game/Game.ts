@@ -485,7 +485,7 @@ export class Game {
       const tickInput = input && i > 0 ? { ...input, press: [], cancel: false, ex: [] } : input;
       if (this.hostSession) {
         this.view.snapshot(this.state);
-        const { events, snapshot } = this.hostSession.stepTick(tickInput ?? emptyInput());
+        const { events, snapshot } = this.hostSession.stepTick(tickInput ?? emptyInput(), this.opts.online!.room.canSendSnap());
         this.deathSlow.observe(this.state);
         this.track(events);
         this.view.denied(events, this.state);

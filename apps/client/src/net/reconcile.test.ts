@@ -306,6 +306,43 @@ describe("snapshot bandwidth and remote prediction", () => {
     expect(guest.state.score).toEqual(host.state.score);
   });
 
+  it("holds snapshots while the link is busy, then sends one with everything since the last that went", () => {
+    const host = new HostSession(CFG);
+    const guest = new GuestSession(CFG, 1);
+    let hostEvents = 0;
+    let guestEvents = 0;
+    let sent = 0;
+    // The link carries one snapshot in five ticks' time: fewer go, none waits in a queue.
+    for (let t = 0; t < 600; t++) {
+      host.pushInput(1, guest.stepLocal(moveInput(t % 120 < 60 ? 1 : -1, 0)));
+      const busy = t % 5 !== 0;
+      const { events, snapshot } = host.stepTick(moveInput(0, t % 90 < 45 ? 1 : -1), !busy);
+      hostEvents += events.length;
+      if (busy) expect(snapshot).toBeNull();
+      if (!snapshot) continue;
+      sent++;
+      const res = guest.applySnapshot(JSON.parse(JSON.stringify(snapshot)) as GameSnapshot);
+      if (res) guestEvents += res.events.length;
+    }
+    // A snapshot held while due goes the first tick the link is clear, not up to three ticks later: every clear tick
+    // but the very first (nothing was due yet) sends one.
+    expect(sent).toBe(600 / 5 - 1);
+    expect(guest.pendingCount).toBeLessThanOrEqual(5);
+    // The events of held ticks are not lost: each reaches the guest once, with the next snapshot that goes.
+    for (;;) {
+      host.pushInput(1, guest.stepLocal(emptyInput()));
+      const { events, snapshot } = host.stepTick(emptyInput(), true);
+      hostEvents += events.length;
+      if (!snapshot) continue;
+      guestEvents += guest.applySnapshot(snapshot)?.events.length ?? 0;
+      break;
+    }
+    expect(hostEvents).toBeGreaterThan(0);
+    expect(guestEvents).toBe(hostEvents);
+    expect(JSON.stringify(guest.state.obstacles)).toBe(JSON.stringify(host.state.obstacles));
+    expect(guest.state.score).toEqual(host.state.score);
+  });
+
   it("never draws the host's champion stepping back while it walks steadily", () => {
     const host = new HostSession(CFG);
     const guest = new GuestSession(CFG, 1);

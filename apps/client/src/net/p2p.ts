@@ -7,12 +7,26 @@ import type { ChatPacket, NetInput, OnlineMatchConfig, PeerControlMessage, PingP
 import type { GameSnapshot } from "./reconcile.ts";
 
 // Incompatible gameplay packets must use separate rooms, including cached clients from before a deploy.
-// Bumped when peers of two builds could not play together (v4: the kill cam is gone and the sim's cast rhythm changed).
-const APP_ID = "smash-arena-p2p-v4";
+// Bumped when peers of two builds could not play together (v5: the snapshots have a data channel of their own).
+const APP_ID = "smash-arena-p2p-v5";
 /** SCTP channel id for unreliable/unordered fast input (high id avoids trystero's auto-assigned data channel). */
 const FAST_INPUT_CHANNEL_ID = 100;
 /** Number of most recent inputs bundled into each unreliable packet to absorb packet loss without HoL blocking. */
 const INPUT_REDUNDANCY = 4;
+/**
+ * SCTP channel id for the snapshots: reliable and ordered (they are deltas), but a channel of our own, so the host can
+ * see how much is still waiting to go. Trystero's shared channel queues without limit once its buffer passes 64 KB,
+ * and sends a message over 16 KB as an offer it must wait for an answer to, so a large snapshot could arrive after the
+ * next one and be thrown away as stale.
+ */
+const SNAP_CHANNEL_ID = 101;
+/**
+ * The host holds back a snapshot while more than this is still buffered (two or three snapshots of a duel): a link
+ * that cannot carry 20 snapshots a second then gets fewer, instead of a backlog whose delay only grows.
+ */
+const SNAP_BACKLOG_BYTES = 16 * 1024;
+/** A snapshot larger than this is not read (the first, full one is under 64 KB even with six champions). */
+const MAX_SNAP_CHARS = 4 * 1024 * 1024;
 
 const DEFAULT_ICE_SERVERS: RTCIceServer[] = [
   { urls: "stun:stun.l.google.com:19302" },
@@ -42,6 +56,8 @@ export interface P2PRoom {
   sendInput(input: NetInput, hostId: string): void;
   onInput(fn: (input: NetInput, fromId: string) => void): () => void;
   sendSnap(snap: GameSnapshot): void;
+  /** False while earlier snapshots are still waiting to go: the host holds the next one (HostSession.stepTick). */
+  canSendSnap(): boolean;
   onSnap(fn: (snap: GameSnapshot, fromId: string) => void): () => void;
   /** In-match chat. Untrusted on arrival: check with sanitizeChatPacket(). */
   sendChat(packet: ChatPacket): void;
@@ -115,6 +131,7 @@ export function createP2PRoom(code: string): P2PRoom {
   const leaveListeners = new Set<(peerId: string) => void>();
   const errorListeners = new Set<(message: string) => void>();
   const fastChannels = new Map<string, RTCDataChannel>();
+  const snapChannels = new Map<string, RTCDataChannel>();
   const recentInputs: NetInput[] = [];
 
   const closeFastChannel = (dc: RTCDataChannel) => {
@@ -126,10 +143,32 @@ export function createP2PRoom(code: string): P2PRoom {
     }
   };
 
+  const attachSnapChannel = (peerId: string, pc: RTCPeerConnection) => {
+    if (snapChannels.has(peerId)) return;
+    try {
+      const dc = pc.createDataChannel("snap", { ordered: true, negotiated: true, id: SNAP_CHANNEL_ID });
+      dc.onmessage = (ev) => {
+        if (typeof ev.data !== "string" || ev.data.length > MAX_SNAP_CHARS) return;
+        try {
+          snap.emit(JSON.parse(ev.data) as GameSnapshot, peerId);
+        } catch {
+          // Ignore malformed snapshots.
+        }
+      };
+      dc.onclose = () => {
+        if (snapChannels.get(peerId) === dc) snapChannels.delete(peerId);
+      };
+      snapChannels.set(peerId, dc);
+    } catch {
+      // Snapshots stay on trystero's reliable channel.
+    }
+  };
+
   const attachFastInput = (peerId: string) => {
-    if (fastChannels.has(peerId)) return;
     const pc = room.getPeers()[peerId]?.connection;
     if (!pc) return;
+    attachSnapChannel(peerId, pc);
+    if (fastChannels.has(peerId)) return;
     try {
       // Negotiated out-of-band so trystero's pc.ondatachannel never fires or closes its main channel.
       const dc = pc.createDataChannel("inp-fast", {
@@ -165,10 +204,12 @@ export function createP2PRoom(code: string): P2PRoom {
     { replay: true },
   );
   const unsubLeave = room.onPeerLeave(({ peerId }) => {
-    const dc = fastChannels.get(peerId);
-    if (dc) {
-      closeFastChannel(dc);
-      fastChannels.delete(peerId);
+    for (const channels of [fastChannels, snapChannels]) {
+      const dc = channels.get(peerId);
+      if (dc) {
+        closeFastChannel(dc);
+        channels.delete(peerId);
+      }
     }
     for (const fn of [...leaveListeners]) fn(peerId);
   });
@@ -199,7 +240,28 @@ export function createP2PRoom(code: string): P2PRoom {
       input.send(inp, hostId);
     },
     onInput: input.on,
-    sendSnap: snap.send,
+    sendSnap(data: GameSnapshot) {
+      const wire = JSON.stringify(data);
+      for (const peerId of Object.keys(room.getPeers())) {
+        const dc = snapChannels.get(peerId);
+        const maxSize = room.getPeers()[peerId]?.connection?.sctp?.maxMessageSize ?? 0;
+        if (dc?.readyState === "open" && (maxSize === 0 || wire.length <= maxSize)) {
+          try {
+            dc.send(wire);
+            continue;
+          } catch {
+            // Fall through to the reliable trystero channel if ours just closed.
+          }
+        }
+        snap.send(data, peerId);
+      }
+    },
+    canSendSnap() {
+      for (const dc of snapChannels.values()) {
+        if (dc.readyState === "open" && dc.bufferedAmount > SNAP_BACKLOG_BYTES) return false;
+      }
+      return true;
+    },
     onSnap: snap.on,
     sendChat: chat.send,
     onChat: chat.on,
@@ -228,8 +290,9 @@ export function createP2PRoom(code: string): P2PRoom {
     leave() {
       if (left) return;
       left = true;
-      for (const dc of fastChannels.values()) closeFastChannel(dc);
+      for (const dc of [...fastChannels.values(), ...snapChannels.values()]) closeFastChannel(dc);
       fastChannels.clear();
+      snapChannels.clear();
       recentInputs.length = 0;
       control.dispose();
       input.dispose();

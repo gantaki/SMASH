@@ -14,6 +14,11 @@ async function openClient(browser, discovery, baseURL, errors) {
       createDataChannel(label, options) {
         const channel = super.createDataChannel(label, options);
         if (label === "inp-fast") window.testInputChannel = channel;
+        if (label === "snap") {
+          window.testSnapChannel = channel;
+          window.testSnapsReceived = 0;
+          channel.addEventListener("message", () => window.testSnapsReceived++);
+        }
         return channel;
       }
     };
@@ -118,6 +123,8 @@ test("two players join by link, play, finish a duel and control their champions 
     const firstId = await waitForFight(host, 0);
     expect(await waitForFight(guest, 0)).toBe(firstId);
     await guest.waitForFunction(() => window.testInputChannel?.readyState === "open");
+    // The snapshots come over their own channel, not trystero's shared one (p2p.ts).
+    await guest.waitForFunction(() => window.testSnapsReceived > 20);
     await checkControls(host, guest, 0);
     await checkControls(guest, host, 1);
     await suspendMovingGuest(guest, host);
@@ -137,8 +144,11 @@ test("two players join by link, play, finish a duel and control their champions 
     await expect(host.getByRole("heading", { name: "Victory" })).toBeVisible({ timeout: 90_000 });
     await expect(guest.getByRole("heading", { name: "Defeat" })).toBeVisible();
     // The rematch must also work when only the original reliable channel survives.
-    await guest.evaluate(() => window.testInputChannel.close());
-    await guest.waitForFunction(() => window.testInputChannel.readyState === "closed");
+    await guest.evaluate(() => {
+      window.testInputChannel.close();
+      window.testSnapChannel.close();
+    });
+    await guest.waitForFunction(() => window.testInputChannel.readyState === "closed" && window.testSnapChannel.readyState === "closed");
     for (const page of [host, guest]) await page.getByRole("button", { name: /rematch/i }).click();
     const nextId = await waitForFight(host, firstId);
     expect(await waitForFight(guest, firstId)).toBe(nextId);
