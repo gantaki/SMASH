@@ -1,4 +1,4 @@
-// What Tally's code adds to a bullet the game already draws (Fx.ts, `visual.shape: "bullet"`: a hot head and a short
+// What Clementine's code adds to a bullet the game already draws (Fx.ts, `visual.shape: "bullet"`: a hot head and a short
 // tracer cone): a halo along its real path, sized by what the shot carries; a thread of powder smoke left along the
 // whole path, revealed behind the head, then widening, rising and thinning; for the rifle, a thin cooling line from the
 // muzzle to the head. Kept per projectile id, flown from the sim's projectile every frame, finished where it ended.

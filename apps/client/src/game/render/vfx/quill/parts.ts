@@ -1,4 +1,4 @@
-// Quill's parts (docs/VFX_GUIDE.md §9): his palette as uniforms, the floor and wall shaders of his kit, and the quill
+// Hystrix's parts (docs/VFX_GUIDE.md §9): his palette as uniforms, the floor and wall shaders of his kit, and the quill
 // itself, one shared geometry drawn instanced: every quill his module draws this frame, and the venom tracer behind
 // each, are three draw calls whatever their number (docs/PERFORMANCE.md §2).
 // Light, not ink: bone shafts lit by the scene with a glowing venom tip, magenta light on the floor with a dark pass
@@ -13,7 +13,7 @@ import { mats, under, type FloorMesh } from "../earth.ts";
 
 // ---------- the palette ----------
 
-/** ART_STYLE §3: Quill's dark tone (forest umber), the colour of every dark pass. */
+/** ART_STYLE §3: Hystrix's dark tone (forest umber), the colour of every dark pass. */
 const DARK = "#1e1712";
 /** How far his light particle colour is taken toward white for the hot tone (a flare's core). */
 const HOT_MIX = 0.5;

@@ -54,7 +54,7 @@ const ECHO_QUILL: ProjectileSpec = {
  */
 export const quill: Champion = {
   id: "quill",
-  name: "Quill",
+  name: "Hystrix",
   role: "Porcupine bruiser · melee",
   blurb: "Backs into his foe: quills them up close, nails them to a wall with a long quill and answers a hit in the back with a volley.",
   playable: true,

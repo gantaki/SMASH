@@ -1,4 +1,4 @@
-# Keys Haul's clips on his legless rig (haul_rig.py): idle, walk, run, hit, gaff, harpoon, tangle, slide, blubber,
+# Keys Rosmar's clips on his legless rig (haul_rig.py): idle, walk, run, hit, gaff, harpoon, tangle, slide, blubber,
 # anchor, grab, hoist and hurl. No humanoid clip carries over to a walrus sitting on his blubber, so every clip is a function of the
 # clip's time here, as the Hound's are.
 #

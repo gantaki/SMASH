@@ -14,12 +14,12 @@ script's header says its arguments, inputs and steps; each has a per-champion co
 
 | | Meshy (ADR 0008) | Tripo + hand-keyed clips (ADR 0040) |
 |---|---|---|
-| Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Quill: 23 k; Feint: 32 k, decimated to 12 k by `tris`) |
+| Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Hystrix: 23 k; Feint: 32 k, decimated to 12 k by `tris`) |
 | Rig | Meshy's auto-rig, 24 bones, no fingers | Tripo's rig with the **Mixamo** preset, cleaned by `tripo_rig.py`: Meshy's bone names plus the fingers |
 | Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`); every ability's clip keyed by hand (`key_clips.py`) |
-| Champions | all but Quill and Feint | Quill, Feint |
+| Champions | all but Hystrix and Feint | Hystrix, Feint |
 
-**A body without legs** (Haul, a walrus sitting up on his blubber) is not rigged in Tripo: its Mixamo preset puts
+**A body without legs** (Rosmar, a walrus sitting up on his blubber) is not rigged in Tripo: its Mixamo preset puts
 leg bones into the body. `tools/blender/haul_rig.py` rigs his unrigged Tripo export (its colour map painted first,
 §3) on the same 24 bones by name, the leg chains laid in his side flippers, with weights set from his shells, his
 colour map and capsules round the limbs instead of an auto-rig, then collapsed to about 18 k triangles; its header
@@ -51,7 +51,7 @@ auto-rig takes a fist against a thigh for part of the leg, and a maul's head low
 ## 2. The body (Tripo)
 
 1. **Image to model.** Generate from the reference; try two or three seeds. Pick the face count by eye at the game
-   camera: lower until it stops reading, then one step up (Quill's 23 k; lower lost the snout and the paws). The
+   camera: lower until it stops reading, then one step up (Hystrix's 23 k; lower lost the snout and the paws). The
    budget is 10–15 k (`docs/PERFORMANCE.md` §4): say so in the PR when it is not met.
 2. **What it added.** Image-to-3D invents what it cannot see: a tail, a back plate, a second weapon. Note it; the rig
    script cuts it (`cut`), so there is no need to fix it in Tripo.
@@ -69,7 +69,7 @@ auto-rig takes a fist against a thigh for part of the leg, and a maul's head low
   game camera, not up close: check there before raising it.
 - **Detail is painted, not modelled** (`docs/PERFORMANCE.md` §3): a seam, a buckle, a scar.
 - **A flat colour map gets its shade painted in** by `tools/blender/paint_shade.py` (`-- <id> <in.glb> <out.glb>`,
-  config at its top): image-to-3D can return a body in one fill (Haul's blubber). It bakes, on the same UVs,
+  config at its top): image-to-3D can return a body in one fill (Rosmar's blubber). It bakes, on the same UVs,
   occlusion in creases and at contacts, a darker back, underside and floor line, and optionally ink lines of folds
   the mesh lacks, into the colour map only; no light, which is the toon material's. Only the image in the `.glb` is
   replaced, so it runs on Tripo's raw export or on a rigged one. `PAINT_PREVIEW=1` bakes small and fast to tune by.
@@ -90,10 +90,10 @@ The config (`CONFIG["<id>"]`):
 
 - `height`: meters before the view's ×1.22 (BODY_SCALE), matched to the roster on screen.
 - `texture`: the longer side in pixels.
-- `cut`: boxes of faces to delete, relative to the hips (Quill's tail: behind the hips, near the middle, at hip height).
+- `cut`: boxes of faces to delete, relative to the hips (Hystrix's tail: behind the hips, near the middle, at hip height).
 - `limbs`: an inner and an outer radius per limb segment. Tripo's auto-rig spreads the arm and leg bones far past the
   limbs; a bone keeps its weight only within these radii of its own segment, and what it loses goes to the spine.
-  **Too wide**, and the arm drags what is near it: Quill's crown tore open when his arms rose, and his face moved with
+  **Too wide**, and the arm drags what is near it: Hystrix's crown tore open when his arms rose, and his face moved with
   the shoulders. **Too narrow**, and the limb's own surface stays behind on the chest. Size each one round the limb
   plus what rides on it (a pauldron).
 - `head`: an ellipsoid round the Head joint inside which everything rides the Head bone alone (the face, the jaw, the
@@ -168,7 +168,7 @@ How to key an ability's clip:
    `charge` clip is the gather alone, and the release its own clip from the gathered pose.
 3. **Make it read from above.** The game camera looks down about 64°: what sells a move is the arms' reach along
    the aim and the chest's turn, not the knees. Exaggerate the reach; square the shoulders when both arms act
-   together (Quill's stance stands half-turned, and an unsquared push came out lopsided).
+   together (Hystrix's stance stands half-turned, and an unsquared push came out lopsided).
 4. **Symmetry**: limb keys apply to both sides mirrored; a one-armed move overrides the other side with `L`/`R`.
 5. **The strike** is the blow's frame over the clip's length (Quill Spray: frame 8 of 19, 0.42). Put the hands where
    the shot appears to come from at that frame (§6).
@@ -192,10 +192,10 @@ How to key an ability's clip:
 4. **Measure where the hands are** for the effects. An effect that draws something in a paw (a held quill, a flare)
    reads the paw's place from a table in its module, measured on the model in the game: step the clock through the
    wind-up and read the hand bone's world position (`window.__smash.view.scene`, the bone by name) against the unit's
-   position and aim, as metres ahead, to the side and up (Quill: `PAWS` in `vfx/quill/Spray.ts`, `PAW_PATH` in
+   position and aim, as metres ahead, to the side and up (Hystrix: `PAWS` in `vfx/quill/Spray.ts`, `PAW_PATH` in
    `vfx/quill/LongQuill.ts`). Re-measure after changing a pose.
 5. **Shots fly at the view's height** (1.15 m, `Fx.ts`), wherever the hand is. If the clip lets go higher, the effect
-   carries the eye from the hand down to the shot (Quill's tracers start at the paw's height and come down over their
+   carries the eye from the hand down to the shot (Hystrix's tracers start at the paw's height and come down over their
    first length, `vfx/quill/Flight.ts`), or the pose lets go lower.
 6. **Budgets**: triangles and bones against `docs/PERFORMANCE.md` §4, the download size in the PR. A champion
    with a new kind of ability also goes through `node tools/perf/cast_programs.cjs <Name>` (§1 there).

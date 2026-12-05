@@ -101,12 +101,12 @@ These are what keep seven buttons of control fair there; they are written into t
 
 ## 5. Other buttons: what is worth borrowing
 
-- **Basic attacks that build toward something.** Hits charge the weapon and cut the heavy skill's cooldown (Bakko, Raigon, Rook, Shifu, Jumong's bow); or the weapon charges over 5–8 s by itself and the next hit is heavy with a status (Blossom, Croak, Ruh Kaan, Sirius, Ulric). Our versions: Lune's marks, Tally's drum.
+- **Basic attacks that build toward something.** Hits charge the weapon and cut the heavy skill's cooldown (Bakko, Raigon, Rook, Shifu, Jumong's bow); or the weapon charges over 5–8 s by itself and the next hit is heavy with a status (Blossom, Croak, Ruh Kaan, Sirius, Ulric). Our versions: Lune's marks, Clementine's drum.
 - **Hold to charge** (Destiny, Ezmo, Jamila, Jumong's ultimate): a minimum and maximum cast, with damage and range in between. The read is how long they hold. (Our charged-shot kind was removed with ADR 0012; Battlerite says it is a good shape for an RMB.)
 - **Recasts.** A second press of the same button within a window: leap again (Croak), teleport to where the spirit landed (Poloma), relaunch a captured projectile (Oldur), send the summon somewhere else (Pestilus's Queen), choose where the eaten enemy is spat out (Pearl's Jaws), leap to the airborne enemy (Raigon).
 - **Counters that pay off differently.** One timed window, many answers: vault up and blast (Destiny), teleport behind the attacker (Shifu), pull the attacker in (Freya), go invisible (Jamila), capture the projectile to throw it back (Oldur), reset a cooldown (Ruh Kaan), charge a wave that blinds when it ends (Ulric). A counter is not a kit's identity; its payoff is.
-- **Shooting your own object.** Destiny's Mega Sphere explodes when her own shots hit it. Ours: the Wisp splits the Fireball, Tally's bullets push the Ticker.
-- **Statuses that escalate or are detonated.** Chill becomes Freeze; Static makes the next Storm Mace a wall-incapacitate; Time Bomb and Varesh's two marks go off early when his other abilities touch them. Ours: Lune's marks, Quill's quills.
+- **Shooting your own object.** Destiny's Mega Sphere explodes when her own shots hit it. Ours: the Wisp splits the Fireball, Clementine's bullets push the Ticker.
+- **Statuses that escalate or are detonated.** Chill becomes Freeze; Static makes the next Storm Mace a wall-incapacitate; Time Bomb and Varesh's two marks go off early when his other abilities touch them. Ours: Lune's marks, Hystrix's quills.
 - **Removed from the fight**: Pearl's Jaws swallows enemies and spits them out where she picks; Oldur sends an ally out of time to land with a stun; Taya's Tornado lifts an ally out of danger and throws them on.
 - **Bounces off walls**: Destiny's Pinball (three bounces, less damage each), Taya's boomerangs that turn back off a wall. Ours: the Boulder and the Kimchi Jar.
 - **Damage that grows with distance travelled** (Rook's Rush, Ulric's Aegis): a charge that rewards starting far away.
@@ -150,7 +150,7 @@ The identity, and the one mechanic most worth remembering.
 ## 7. What we do not take
 
 - **Seven buttons plus three EX and loadout perks (Battlerites).** We keep one EX a champion and no perks: the game is picked up from a link.
-- **Supports built around charges of heals and ally shields.** Hush is the one support; ally tools wait until team play matters more than the duel.
+- **Supports built around charges of heals and ally shields.** Phalena is the one support; ally tools wait until team play matters more than the duel.
 - **Immaterial frames on most mobility.** Our dodge is getting out of the way (and Lune's Flight); every blink being a free dodge through any shot would blunt the skill-shot core.
 - **Damage over time that cannot kill** (Ignite, Toxin). Our burns can finish a round; the heal cap and the zone keep rounds short instead.
 - **Wall stuns on a few abilities only.** Here it is a rule of the arena: every strong shove (2.25 m and up) into anything hard is a slam, and into wood a bump; only a light one is merely stopped (`GAME_DESIGN.md` §2.2–§2.3). That is the point of difference.

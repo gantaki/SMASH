@@ -155,7 +155,7 @@ export const kimchiJar: CompanionDef = {
   color: "#ff5c8a",
 };
 
-/** No champion right now (it was Quill's): the sentry that sees through veils is kept, and tested. */
+/** No champion right now (it was Hystrix's): the sentry that sees through veils is kept, and tested. */
 export const owl: CompanionDef = {
   id: "owl",
   name: "Owl",
@@ -200,12 +200,12 @@ export const hoglet: CompanionDef = {
   },
   cover: { body: "hard", spiked: true },
   color: "#c9b48a",
-  // Its light (the dust it runs in, the ring it lies on as cover, its echo) is drawn by Quill's module.
+  // Its light (the dust it runs in, the ring it lies on as cover, its echo) is drawn by Hystrix's module.
   vfx: { code: "quill_hoglet" },
 };
 
 /**
- * Tally's clockwork mine: thrown, it lies for half a second, then runs at whoever is near and goes off.
+ * Clementine's clockwork mine: thrown, it lies for half a second, then runs at whoever is near and goes off.
  * Small and fragile on purpose: shooting it before it wakes is the answer to it.
  */
 export const ticker: CompanionDef = {
@@ -241,7 +241,7 @@ export const ticker: CompanionDef = {
 };
 
 /**
- * Hush's Lantern Moth: a fat little moth whose belly is the lantern. It hangs where it is sent and heals whoever of its
+ * Phalena's Lantern Moth: a fat little moth whose belly is the lantern. It hangs where it is sent and heals whoever of its
  * side stands in its light; her dust feeds it, a little stronger with every shot that passes through. It has no blow
  * of its own and is the one thing on the field that heals: kill it, and her duel has no heal left.
  */
@@ -295,7 +295,7 @@ export const double: CompanionDef = {
 };
 
 /**
- * Gulp's Tadpole: a tadpole in a bubble of spit. It rides on whoever of his side he sends it to, and what would hurt
+ * Chanchu's Tadpole: a tadpole in a bubble of spit. It rides on whoever of his side he sends it to, and what would hurt
  * its host bursts on the bubble instead: its 35 health are the shield. He can take it off its host with his tongue and
  * spit it at an enemy, where the bubble closes on them. No blow of its own.
  */
@@ -345,7 +345,7 @@ export const snuffer: CompanionDef = {
 };
 
 /**
- * Latch's Kite: a spiderling on a balloon of silk. It flies to a point and hangs there, and does nothing else: it is
+ * Atrax's Kite: a spiderling on a balloon of silk. It flies to a point and hangs there, and does nothing else: it is
  * the wall he brings to open ground. His Dragline sticks to it and he perches on it; a Pounce from it is off a wall.
  * To everybody else it is not a wall and not cover: it stops no body and no shot (a shot that touches it hits it and
  * flies on), unlike every other companion.
@@ -366,7 +366,7 @@ export const kite: CompanionDef = {
 };
 
 /**
- * Fold's Crane: a paper crane that flies where it is sent and hangs there, a gate under it and a second where she
+ * Senba's Crane: a paper crane that flies where it is sent and hangs there, a gate under it and a second where she
  * stood when she sent it. It has no blow of its own and is the weak point of her kit: 30 health, and killed, both
  * gates close.
  */
@@ -415,7 +415,7 @@ export const tuningFork: CompanionDef = {
 };
 
 /**
- * Haul's Anchor: an iron anchor on a length of chain. Thrown to a point, it lies there as solid cover: something to
+ * Rosmar's Anchor: an iron anchor on a length of chain. Thrown to a point, it lies there as solid cover: something to
  * stand behind, the thing his Harpoon drags him to, and the thing an enemy he drags or throws is slammed into. It
  * has no blow of its own and cannot be sent off.
  */

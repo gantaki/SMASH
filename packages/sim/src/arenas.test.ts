@@ -331,7 +331,7 @@ describe("the Forge", () => {
     const gap = Math.hypot(wall.x - beside.x, wall.z - beside.z);
     const nx = (wall.x - beside.x) / gap;
     const nz = (wall.z - beside.z) / gap;
-    // Pyra stands on the trough, Quill on the far side of her from the wall.
+    // Pyra stands on the trough, Hystrix on the far side of her from the wall.
     place(s.b, beside.x, beside.z);
     place(s.a, beside.x - 2.2 * nx, beside.z - 2.2 * nz, Math.atan2(nx, nz));
     const erupting = 0.4 + 0.3 + cycle.erupt;

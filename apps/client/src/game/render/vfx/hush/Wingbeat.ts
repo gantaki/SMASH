@@ -1,4 +1,4 @@
-// Hush's Wingbeat (code effect `hush_wingbeat`). The wind-up: her wings drawn back, ash gathering behind her. The beat:
+// Phalena's Wingbeat (code effect `hush_wingbeat`). The wind-up: her wings drawn back, ash gathering behind her. The beat:
 // two sickle wings clap forward from her sides, and from them a gust of ash dust bursts over the cone: grey streaks on
 // the floor, puffs of dust flying on, a thin edge of foxfire at its front. Ash is dust, not light: the wings and the
 // gust are drawn in normal blend in her greys; only the thin front is light. The foe it hits: a little dust where it

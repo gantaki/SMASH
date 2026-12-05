@@ -1,4 +1,4 @@
-// Where the kits of December 2026 meet each other (Gulp, Trill, Wick, Feint, Fold, Latch, Haul were built side by side,
+// Where the kits of December 2026 meet each other (Chanchu, Trill, Wick, Feint, Senba, Atrax, Rosmar were built side by side,
 // each tested alone): what one kit's button does to a champion in the middle of another kit's action. One scenario for
 // every fault the review of the merge found that a match of two or four can reach. (One it cannot: an Encore caught by an
 // ally who is inside another ally needs three on a side; projectiles.ts asks `onField` of the catcher all the same.)
@@ -67,7 +67,7 @@ const effigy = wick.abilities.ultimate!;
 const bigGulp = gulp.abilities.ultimate!;
 const flutter = trill.abilities.mobility!;
 const snuffer = wick.companion!.command;
-if (bigGulp.kind !== "gulp" || flutter.kind !== "leap" || !hush.companion) throw new Error("A kit changed shape: these tests are written for a Big Gulp, a Flutter leap and Hush's lantern");
+if (bigGulp.kind !== "gulp" || flutter.kind !== "leap" || !hush.companion) throw new Error("A kit changed shape: these tests are written for a Big Gulp, a Flutter leap and Phalena's lantern");
 if (dragline.kind !== "projectile" || !dragline.tether || tongue.kind !== "projectile" || !tongue.tongue || pincer.kind !== "projectile" || melt.kind !== "melt" || smoke.kind !== "melt" || fermata.kind !== "slowDome" || daCapo.kind !== "rewind") {
   throw new Error("A kit changed shape: these tests are written for a line that perches, a tongue, a shove shot, a melt, a slow dome and a rewind");
 }
@@ -78,7 +78,7 @@ if (paperFrog.kind !== "groundAoe" || paperFrog.onHit.damage !== 0 || pounce.kin
 /** The classic arena's concrete wall beside the middle stands along z at x = 8 (GAME_DESIGN §2.2). */
 const WALL_X = 8;
 
-/** Latch (player `who`) throws his line at the wall beside the middle from 3 m and is up on it. */
+/** Atrax (player `who`) throws his line at the wall beside the middle from 3 m and is up on it. */
 function perchOnWall(s: Scene, who: number): ChampionUnit {
   const l = s.c[who]!;
   place(l, WALL_X - 3, 0);
@@ -313,7 +313,7 @@ describe("the shots of one press, a champion's and its Double's", () => {
 
 describe("what one kit's control does to a champion in the middle of another kit's action (the review of the pull request)", () => {
   describe("an enemy held in its ally's mouth is not on the field: what looks for a champion looks past it", () => {
-    /** Wick and an ally against a Grakk and the Gulp that has just swallowed him at the tip of its tongue. */
+    /** Wick and an ally against a Grakk and the Chanchu that has just swallowed him at the tip of its tongue. */
     function heldAlly(): { s: Scene; w: ChampionUnit; held: ChampionUnit; g: ChampionUnit } {
       const s = scene("wick", "grakk", "cairn", "gulp");
       const [w, held, far, g] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
@@ -327,7 +327,7 @@ describe("what one kit's control does to a champion in the middle of another kit
       return { s, w, held, g };
     }
 
-    it("an Effigy is raised of the Gulp, not of the champion in its mouth, who stands in the same place", () => {
+    it("an Effigy is raised of the Chanchu, not of the champion in its mouth, who stands in the same place", () => {
       const { s, w, held, g } = heldAlly();
       if (effigy.kind !== "effigy") throw new Error("Wick's ultimate is no longer an effigy");
       expect(Math.hypot(held.x - g.x, held.z - g.z)).toBeLessThan(0.01);
@@ -339,7 +339,7 @@ describe("what one kit's control does to a champion in the middle of another kit
       expect(effigyOf(s.state, w)?.target).toBe(g.id);
     });
 
-    it("taken out of the Snuffer's circle on its ally's tongue, a champion crosses no line: the circle stands, and stuns the Gulp that walks in", () => {
+    it("taken out of the Snuffer's circle on its ally's tongue, a champion crosses no line: the circle stands, and stuns the Chanchu that walks in", () => {
       const s = scene("wick", "grakk", "cairn", "gulp");
       const [w, held, far, g] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
       if (snuffer.kind !== "circle") throw new Error("the Snuffer no longer draws a circle");
@@ -347,7 +347,7 @@ describe("what one kit's control does to a champion in the middle of another kit
       place(g, -5, 4);
       place(held, -5, 12);
       place(w, 3, 12);
-      // The circle closes round the Grakk; the Gulp stands outside it, a tongue's length away.
+      // The circle closes round the Grakk; the Chanchu stands outside it, a tongue's length away.
       w.energy = rules.energy.max;
       s.press(0, "companion", held.x, held.z);
       const pet = companionOf(s.state, w)!;
@@ -363,7 +363,7 @@ describe("what one kit's control does to a champion in the middle of another kit
       expect(ev.some((e) => e.t === "circleBreak")).toBe(false);
       expect(pet.mode).toBe("circle");
       expect(pet.ringed).toEqual([]);
-      // The Gulp steps over the line with the Grakk in its mouth: the crossing is the Gulp's.
+      // The Chanchu steps over the line with the Grakk in its mouth: the crossing is the Chanchu's.
       place(g, pet.tx, pet.tz + snuffer.radius - 0.5);
       const over = s.run(0.1);
       expect(over.filter((e) => e.t === "circleBreak").map((e) => e.t === "circleBreak" && e.target)).toEqual([g.id]);
@@ -432,7 +432,7 @@ describe("what one kit's control does to a champion in the middle of another kit
 });
 
 describe("a champion in a mouth is off the field: nothing that falls on the field round its holder reaches it", () => {
-  /** Gulp (player `who`) swallows the champion `victim` with Big Gulp from 1.5 m, and holds it. */
+  /** Chanchu (player `who`) swallows the champion `victim` with Big Gulp from 1.5 m, and holds it. */
   function gulpDown(s: Scene, who: number, victim: number): void {
     const g = s.c[who]!;
     const v = s.c[victim]!;
@@ -443,7 +443,7 @@ describe("a champion in a mouth is off the field: nothing that falls on the fiel
     expect(v.inside).toBe(g.id);
   }
 
-  it("Flutter landing beside an enemy Gulp holding Trill's ally gives no haste: no ally stands beside him", () => {
+  it("Flutter landing beside an enemy Chanchu holding Trill's ally gives no haste: no ally stands beside him", () => {
     const s = scene("trill", "gulp", "cairn", "pyra");
     const [t, g, ally, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
     place(far, -12, -8);
@@ -458,7 +458,7 @@ describe("a champion in a mouth is off the field: nothing that falls on the fiel
     expect(hasStatus(ally, "haste")).toBe(false);
   });
 
-  it("the Fork's hum gives no tempo to Trill's ally held in an enemy Gulp beside it", () => {
+  it("the Fork's hum gives no tempo to Trill's ally held in an enemy Chanchu beside it", () => {
     const s = scene("trill", "gulp", "cairn", "pyra");
     const [t, g, ally, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
     place(far, -12, -8);
@@ -473,7 +473,7 @@ describe("a champion in a mouth is off the field: nothing that falls on the fiel
     expect(hasStatus(ally, "tempo")).toBe(false);
   });
 
-  it("Fermata puts no lento on an enemy held in Trill's allied Gulp under the dome", () => {
+  it("Fermata puts no lento on an enemy held in Trill's allied Chanchu under the dome", () => {
     const s = scene("trill", "cairn", "gulp", "pyra");
     const [t, held, g, foe] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
     place(g, -3, 4.5);
@@ -487,7 +487,7 @@ describe("a champion in a mouth is off the field: nothing that falls on the fiel
     expect(hasStatus(held, "lento")).toBe(false);
   });
 
-  it("the Lantern Moth's light heals Hush and not her ally held in an enemy Gulp under it", () => {
+  it("the Lantern Moth's light heals Phalena and not her ally held in an enemy Chanchu under it", () => {
     const s = scene("hush", "gulp", "cairn", "pyra");
     const [h, g, ally, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
     place(far, -12, -8);

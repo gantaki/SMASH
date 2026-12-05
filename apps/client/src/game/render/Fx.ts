@@ -245,7 +245,7 @@ export class Fx {
   /** An undo being wound up (RewindAbility): a line from each champion it will take back to where it will stand, by champion id. */
   private readonly rewinds = new Map<number, StripView & { end: THREE.Mesh }>();
   private readonly channels = new Map<number, AreaView>();
-  /** Gate pairs held by companions, and creases waiting to fold over (Fold). */
+  /** Gate pairs held by companions, and creases waiting to fold over (Senba). */
   private readonly gates = new Map<number, GateView>();
   private readonly folds = new Map<number, AreaView>();
   /** A catch held overhead (a grab): the path it will be thrown along. */
@@ -258,7 +258,7 @@ export class Fx {
     this.kit = new Kit(particles);
     // A hook's chain (and the thread of a line that reels its caster in) is made when its shot is. One that is hidden
     // from the start has its program compiled by the scene's warm-up (vfx/warm.ts warmHidden), not in the middle of
-    // a fight (docs/PERFORMANCE.md §1): the hook had no champion until Haul, Gulp and Latch, and nothing warmed it.
+    // a fight (docs/PERFORMANCE.md §1): the hook had no champion until Rosmar, Chanchu and Atrax, and nothing warmed it.
     const warmChain = new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3)), chainMat);
     warmChain.visible = false;
     warmChain.frustumCulled = false;

@@ -195,8 +195,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
     "Кузня: огненные желоба расходятся от сферы, как спицы. Каждый {{warn}} с сыплет искрами, а потом извергается и обжигает всех, кто на нём стоит. Желоба извергаются по очереди весь матч: толкните врага через желоб в стену-наковальню вдоль него.",
   "The Mill Quay: a canal runs along each side of the street, one each way. The water is knee-deep and carries whoever is in it at {{flow}} m/s. A wall and a stone guardian stand between each gate and the middle; the shards lie behind the walls.":
     "Мельничная набережная: по обе стороны улицы текут каналы, в разные стороны. Вода по колено и уносит всех, кто в ней, со скоростью {{flow}} м/с. Между каждыми воротами и центром стоят стена и каменный страж; осколки лежат за стенами.",
-  "Knocked back into something hard (stone, concrete, the arena wall, a raised wall or a companion lying as cover), a fighter is slammed: stunned for {{stun}} s and hurt for {{damage}}, more only where a kit is built on it (Quill's quills and Long Quill). Wood gives: knocked into a barrier or a crate, a fighter is not stunned, only slowed for a moment and hurt for {{bump}}. A light shove does neither: it is only stopped there. Where you stand relative to the walls matters as much as your health.":
-    "Отброшенный во что-то твёрдое (камень, бетон, стену арены, поднятую стену или компаньона-укрытие) боец бьётся о стену: оглушение на {{stun}} с и {{damage}} урона, больше — только у тех, чей набор на этом построен (иглы Quill и Long Quill). Дерево поддаётся: врезавшись в барьер или ящик, боец не оглушается, а лишь ненадолго замедляется и получает {{bump}} урона. Лёгкий толчок не даёт ни того, ни другого: боец просто останавливается у преграды. Где вы стоите относительно стен, важно не меньше, чем запас здоровья.",
+  "Knocked back into something hard (stone, concrete, the arena wall, a raised wall or a companion lying as cover), a fighter is slammed: stunned for {{stun}} s and hurt for {{damage}}, more only where a kit is built on it (Hystrix's quills and Long Quill). Wood gives: knocked into a barrier or a crate, a fighter is not stunned, only slowed for a moment and hurt for {{bump}}. A light shove does neither: it is only stopped there. Where you stand relative to the walls matters as much as your health.":
+    "Отброшенный во что-то твёрдое (камень, бетон, стену арены, поднятую стену или компаньона-укрытие) боец бьётся о стену: оглушение на {{stun}} с и {{damage}} урона, больше — только у тех, чей набор на этом построен (иглы Hystrix и Long Quill). Дерево поддаётся: врезавшись в барьер или ящик, боец не оглушается, а лишь ненадолго замедляется и получает {{bump}} урона. Лёгкий толчок не даёт ни того, ни другого: боец просто останавливается у преграды. Где вы стоите относительно стен, важно не меньше, чем запас здоровья.",
   "Stone and concrete never break. Everything wooden does: a barrier is cover until it is chopped or shot down, crates can also be pushed and thrown at the enemy. What breaks is gone until the round ends.":
     "Камень и бетон не ломаются никогда. Всё деревянное ломается: барьер — укрытие, пока его не разрубят или не расстреляют, а ящики можно ещё и толкать, и бросать во врага. Сломанное пропадает до конца раунда.",
   "Fog of war. Behind a concrete wall the enemy can't be seen: they vanish, and a mark stays briefly where they were last seen. Projectiles and strike areas are always visible. Whoever dealt or took damage stays visible for {{reveal}} s. Wooden barriers don't block sight.":
@@ -301,8 +301,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   Knockback: "Отбрасывание",
   "The distance of every shove (a charge's carry keeps pace with the charge).": "Дальность всех толчков (снос при рывке идёт в ногу с рывком).",
   "Slam stun": "Оглушение об стену",
-  "The stun of a slam into something hard ({{stun}} s by default), and of Quill's quills driven in by a slam or a bump.":
-    "Оглушение при ударе о твёрдое (по умолчанию {{stun}} с) и от игл Quill, вбитых ударом о стену или об дерево.",
+  "The stun of a slam into something hard ({{stun}} s by default), and of Hystrix's quills driven in by a slam or a bump.":
+    "Оглушение при ударе о твёрдое (по умолчанию {{stun}} с) и от игл Hystrix, вбитых ударом о стену или об дерево.",
   Camera: "Камера",
   "Hit kick: your own big hits": "Толчок от ваших сильных ударов",
   Kick: "Толчок",
@@ -368,8 +368,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Glows for {{warn}} s, then erupts: {{damage}} damage every {{tick}} s to whoever stands on it.":
     "Светится {{warn}} с, затем извергается: {{damage}} урона каждые {{tick}} с всем, кто на нём стоит.",
   "No CD": "Без КД",
-  "Every button but the basic attack ready again right away (LMB keeps its cooldown, and Tally's drum still reloads), on or off":
-    "Все кнопки, кроме базовой атаки, сразу готовы снова (у ЛКМ перезарядка остаётся, барабан Tally всё так же перезаряжается); вкл/выкл",
+  "Every button but the basic attack ready again right away (LMB keeps its cooldown, and Clementine's drum still reloads), on or off":
+    "Все кнопки, кроме базовой атаки, сразу готовы снова (у ЛКМ перезарядка остаётся, барабан Clementine всё так же перезаряжается); вкл/выкл",
   "Full energy": "Полная энергия",
   "The energy bar always full: ultimates and EX whenever you like, on or off": "Шкала энергии всегда полна: ультимейты и EX когда угодно; вкл/выкл",
   Strafe: "Стрейф",

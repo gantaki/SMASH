@@ -44,7 +44,7 @@ from mathutils import Matrix, Quaternion, Vector
 #   as back to it over its last (for clips that also start far from the idle, like Lune's mage casts); "staff" (bone,
 #   share, optionally the wrist's limit in degrees and "rest") turns that hand so a long held prop keeps its
 #   direction from the idle's first frame, or from the rest pose with "rest" (Pyra's staff stands upright however the
-#   library swings the arm; Hush's lantern hangs); "loop" respaces a locomotion cycle to loop on a whole frame; "plant"
+#   library swings the arm; Phalena's lantern hangs); "loop" respaces a locomotion cycle to loop on a whole frame; "plant"
 #   puts the lower sole on the floor frame by frame (by at most this much); "twist" (degrees) turns the chest against
 #   the stride; "hold" ({side: share}) keeps an arm near its pose in the idle's first frame with that share of the
 #   clip's motion (the arm that carries a staff through a cast); "bend" (bone, axis in its rest frame, degrees,
@@ -71,7 +71,7 @@ from mathutils import Matrix, Quaternion, Vector
 #   built (+x its left), while "parent" and "toward" name bones by the reference's sides, as `props` does.
 # parts: whole mesh islands (a smart-topology body is built of separate pieces) made rigid on one bone: {"bone", "box"
 #   (rules as in a zone; an island is taken when every vertex lies inside), optionally "pivot" and "turns" ((axis,
-#   degrees) about the pivot in measuring space, applied in order)}. Hush's wings, which the auto-rig gave to the
+#   degrees) about the pivot in measuring space, applied in order)}. Phalena's wings, which the auto-rig gave to the
 #   upper arms and image-to-3D stood upright, ride the chest, turned to face the game camera.
 # props: held weapons and shields made rigid, in the same space and before mirroring: {"bone", "zones", "blend"} and
 #   optionally "grip" (a point) and "turn" (from direction, to direction), or "upright": a clip name, turning the
@@ -1169,7 +1169,7 @@ for name, adj in cfg.get("adjust", {}).items():
             return pb.matrix.to_quaternion(), pb.matrix_basis.to_quaternion()
 
         # The direction to keep: as in the idle's first frame, or (a fourth item "rest") as drawn in the reference,
-        # for a prop that hangs straight down at rest (Hush's lantern) and that the idle turns aside.
+        # for a prop that hangs straight down at rest (Phalena's lantern) and that the idle turns aside.
         if len(rest) > 1 and rest[1] == "rest":
             axis = pb.bone.matrix_local.to_quaternion().inverted() @ up
         else:

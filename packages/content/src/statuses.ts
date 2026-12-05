@@ -51,7 +51,7 @@ export type StatusId =
   | "jinx"
   // ...and one that comes with a line (ProjectileAbility.tether)
   | "perch"
-  // control added with Fold (a first draft)
+  // control added with Senba (a first draft)
   | "frog"
   // cooldowns: a buff that runs them faster, a debuff that runs them slower
   | "tempo"
@@ -288,7 +288,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    */
   perch: { category: "stance", stacking: "replace", blocks: { move: true }, mote: "feet", label: "perch", color: "#a98b5d", rank: 2 },
   /**
-   * A polymorph (Fold's Paper Frog): no abilities and no basic attack; it still walks. It ends once its bearer has
+   * A polymorph (Senba's Paper Frog): no abilities and no basic attack; it still walks. It ends once its bearer has
    * taken `amount` damage since it was put on, or when its time is up. Champions only.
    */
   frog: { category: "control", stacking: "replace", amount: "damage", blocks: { abilities: true, basic: true }, interrupts: true, breaksAfterDamage: true, mote: "body", label: "frog", color: "#3fae5a", rank: 3 },

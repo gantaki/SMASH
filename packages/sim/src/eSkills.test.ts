@@ -370,7 +370,7 @@ describe("Grakk: Shield Bash and the Hound's links", () => {
   });
 });
 
-describe("Tally's Wire Net, Hush's Eyespots, Quill's Quill Rain", () => {
+describe("Clementine's Wire Net, Phalena's Eyespots, Hystrix's Quill Rain", () => {
   it("Wire Net roots the first enemy it hits for a second", () => {
     const s = scene("tally", "grakk");
     place(s.a, -10, 6);

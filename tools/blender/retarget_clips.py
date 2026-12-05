@@ -1,5 +1,5 @@
 # Moves every clip of a built game model onto another rig with the same bone names (a champion's model remade, e.g.
-# Quill's Tripo body rigged by tripo_rig.py, keeping the clips the old build had).
+# Hystrix's Tripo body rigged by tripo_rig.py, keeping the clips the old build had).
 #
 #   blender -b --factory-startup --python tools/blender/retarget_clips.py -- <old build.glb> <new rig.glb> <out.glb> [--plant]
 #

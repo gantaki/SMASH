@@ -23,7 +23,7 @@ seconds online, interrupts a game whose rounds are short.
 2. **A press waits for the ability it was made for.** A press kept while the champion's own action runs remembers the
    ability its button had (`ChampionUnit.buffer[].ability`); if the button is something else by the time it can fire
    (a full mouth's Spit Out in place of the basic attack), it is dropped. The moment after a cast made this visible: a
-   basic attack pressed during Gulp's tongue fired as a spit.
+   basic attack pressed during Chanchu's tongue fired as a spit.
 3. **The cooldown grace is Battlerite's 0.1 s** (`rules.pressGrace`, was 0.07 s). Battlerite's other queue rule (a
    press kept only while the cast in progress has 0.25 s or less left) is not taken: ours waits out the whole action,
    which is more forgiving, on purpose (ADR 0023 decision 2).

@@ -287,7 +287,7 @@ export type SimEvent =
   | { t: "ricochetBounce"; unit: number; x: number; z: number; dx: number; dz: number; bounces: number }
   /** A ricochet passed through `target` (a unit id, -1 the orb): its `pass`-th time through that one, from 1. */
   | { t: "ricochetPass"; unit: number; target: number; pass: number; x: number; z: number; abilityId: string }
-  // ---------- Fold (a first draft) ----------
+  // ---------- Senba (a first draft) ----------
   /** A gate pair opened (the `gate` command): its companion hangs over the ring at (ax, az); the other is at (bx, bz). */
   | { t: "gateOpen"; id: number; ax: number; az: number; bx: number; bz: number; radius: number }
   /** A gate pair shut: its companion left, was killed, or was sent on to another place. */

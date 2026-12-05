@@ -113,7 +113,7 @@ describe("whatever shoves a champion shoves the orb and the crates", () => {
 });
 
 describe("the Hoglet launched by Tumble", () => {
-  // Curled up as cover at Quill's feet, then sent off by his roll straight at the orb or the crate.
+  // Curled up as cover at Hystrix's feet, then sent off by his roll straight at the orb or the crate.
   const launched = (state: MatchState) => {
     const quill = championOfTeam(state, 0);
     const hoglet = companionOf(state, quill)!;

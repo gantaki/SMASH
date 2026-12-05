@@ -77,12 +77,12 @@ running) casts every button twice and reports what compiled or was dropped; it m
 
 - **Triangle budget at the game camera:** a champion about 10–15 k triangles, a companion 3–6 k, a prop or a thrown
   weapon under 2 k, an arena piece under 1 k a metre of wall. Not met yet: `anim_import.py` keeps the body as Meshy's
-  smart topology gives it (18–24 k a champion; Quill, remade in Tripo, 23 k; Haul, whose `haul_rig.py` collapses Tripo's 37 k after weighting, 18 k; Feint, made in Tripo and decimated by `tripo_rig.py`'s `tris`, 12 k: up to six of her stand on the field) and the companion rigs keep theirs (12.5–18 k); only carried
+  smart topology gives it (18–24 k a champion; Hystrix, remade in Tripo, 23 k; Rosmar, whose `haul_rig.py` collapses Tripo's 37 k after weighting, 18 k; Feint, made in Tripo and decimated by `tripo_rig.py`'s `tris`, 12 k: up to six of her stand on the field) and the companion rigs keep theirs (12.5–18 k); only carried
   props are decimated (`tris`). `rig_import.py` and `prop_import.py` decimate to a face count.
 - **One material per model where possible** (one texture atlas); every extra material is an extra draw and a possible
   extra program.
 - **Bones:** the humanoid skeleton as Meshy gives it; no extra bones for cloth or hair. A body rigged in Tripo keeps
-  the fingers too, for hand-keyed poses ([ADR 0040](adr/0040-tripo-bodies-hand-keyed-clips.md): Quill, 64 joints).
+  the fingers too, for hand-keyed poses ([ADR 0040](adr/0040-tripo-bodies-hand-keyed-clips.md): Hystrix, 64 joints).
 - **Clips:** only the ones the game plays (`characters.ts`); no unused clips in the file.
 - **glTF**: `.glb` with textures inside, geometry and clips packed with meshopt by `pnpm models:pack` (ADR 0039; decoded by
   `render/gltf.ts`, held by `tests/assets.test.ts`); the match preloads its champions, companions and weapon props

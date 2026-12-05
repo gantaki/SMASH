@@ -1566,7 +1566,7 @@ export class GameView {
           fx.wave(e.x, e.z, 1.1, 0xc89050, 0.22, true);
           this.shakeAt(e.x, e.z, 0.18);
           this.sound("heavy_hit", e.x, e.z, 0.6);
-          // Quill's quills are driven in by wood too.
+          // Hystrix's quills are driven in by wood too.
           quillsDriven(fx, p, e.x, e.z, e.stacks);
           break;
         case "blink": {
@@ -1825,7 +1825,7 @@ export class GameView {
           break;
         }
         case "puff": {
-          // Moth dust where Hush blinked from: a grey cloud that hangs a moment, foxfire motes in it. Always drawn, like
+          // Moth dust where Phalena blinked from: a grey cloud that hangs a moment, foxfire motes in it. Always drawn, like
           // the veil's cloud: it says where she left from, not where she went (she may be in the fog by now).
           p.emit(e.x, 0.8, e.z, { n: 50, spd: 2.4, vy: 0.8, col: rgb("#d8d5cc"), col2: rgb("#4a4843"), life: 1.2, size: 0.9, drag: 2.5, jit: e.radius * 0.6 });
           p.emit(e.x, 1, e.z, { n: 18, spd: 1.5, vy: 0.4, col: rgb("#f2f7b8"), col2: rgb("#8a9a20"), life: 1, size: 0.22, jit: e.radius * 0.7 });
@@ -2136,7 +2136,7 @@ export class GameView {
           this.sound("blink", e.toX, e.toZ, e.unit >= 0 ? 0.8 : 0.4);
           break;
         }
-        // ---------- Fold (a first draft: plain rings and scraps of paper) ----------
+        // ---------- Senba (a first draft: plain rings and scraps of paper) ----------
         case "gateOpen": {
           const owner = unit(state.gates.find((g) => g.id === e.id)?.owner ?? -1);
           const col = this.palette(owner, state);

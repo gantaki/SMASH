@@ -1,4 +1,4 @@
-// Haul, the walrus harpooner (GAME_DESIGN §3). Three rules: the Harpoon drags the enemy to him; the Harpoon into his
+// Rosmar, the walrus harpooner (GAME_DESIGN §3). Three rules: the Harpoon drags the enemy to him; the Harpoon into his
 // own Anchor drags him to the Anchor; an enemy dragged into the Anchor is slammed into it. Then the EX that throws the
 // catch over him, the line that grounds, the guard that stops no shove, and the grab that carries and throws.
 import { describe, expect, it } from "vitest";
@@ -12,7 +12,7 @@ import { applyStatus, statusOf } from "./status.ts";
 
 interface Scene {
   state: MatchState;
-  /** Haul (team 0). */
+  /** Rosmar (team 0). */
   a: ChampionUnit;
   /** The enemy (team 1). */
   b: ChampionUnit;
@@ -22,7 +22,7 @@ interface Scene {
   run(seconds: number): SimEvent[];
 }
 
-/** Haul (slot 0) against `foe`; both human and standing still. `bare`: nothing stands on the floor. */
+/** Rosmar (slot 0) against `foe`; both human and standing still. `bare`: nothing stands on the floor. */
 function scene(foe = "grakk", bare = false): Scene {
   const state = createMatch({ testGround: true, seed: 5, mode: "duel", players: [{ champion: "haul", controller: "human" }, { champion: foe, controller: "human" }] });
   const inputs = [emptyInput(), emptyInput()];
@@ -74,7 +74,7 @@ const tangle = haul.abilities.e!;
 const heave = haul.abilities.ultimate!;
 const post = anchor.command;
 if (gaff.kind !== "cone" || harpoon.kind !== "projectile" || keelhaul.kind !== "projectile" || slide.kind !== "scurry" || blubber.kind !== "buff" || tangle.kind !== "projectile" || heave.kind !== "heave" || post.kind !== "roll" || !post.stopsOnHit || !slide.shoves) {
-  throw new Error("Haul's kit changed shape: these tests are written for a cone, a hook and its EX, a scurry that shoves, a buff, a shot, a grab and an anchor thrown along the ground");
+  throw new Error("Rosmar's kit changed shape: these tests are written for a cone, a hook and its EX, a scurry that shoves, a buff, a shot, a grab and an anchor thrown along the ground");
 }
 const drag = harpoon.onHit.pull!;
 const toss = keelhaul.onHit.knockback!;
@@ -243,7 +243,7 @@ describe("Harpoon, rule 2: into his own Anchor, it drags him to it", () => {
     expect(s.pet.x).toBeLessThan(WALL_FACE);
   });
 
-  it("a harpoon that reaches the Anchor drags Haul to it and does not fly on", () => {
+  it("a harpoon that reaches the Anchor drags Rosmar to it and does not fly on", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, 4, 4.5);
@@ -493,7 +493,7 @@ describe("Blubber", () => {
 });
 
 describe("Heave-Ho", () => {
-  /** Haul at (x, z) with a full bar grabs the enemy a step in front of him along +x; returns the events up to the catch. */
+  /** Rosmar at (x, z) with a full bar grabs the enemy a step in front of him along +x; returns the events up to the catch. */
   function grab(s: Scene, x: number, z: number): SimEvent[] {
     place(s.a, x, z);
     place(s.b, x + 2, z);
@@ -628,7 +628,7 @@ describe("Heave-Ho", () => {
   });
 });
 
-describe("Haul's bot", () => {
+describe("Rosmar's bot", () => {
   it("aims a catch held overhead at the nearest solid thing in the throw's reach", () => {
     const state = createMatch({ testGround: true, seed: 3, mode: "duel", players: [{ champion: "haul", controller: "bot" }, { champion: "grakk", controller: "human" }] });
     const inputs = [null, emptyInput()];
@@ -665,7 +665,7 @@ describe("Haul's bot", () => {
   });
 
   /**
-   * Haul's bot against a human `foe` who stands still, `gap` meters apart on the clear line z = 4.5; returns the events
+   * Rosmar's bot against a human `foe` who stands still, `gap` meters apart on the clear line z = 4.5; returns the events
    * of `seconds`, or up to the first one `until` picks.
    */
   function botAgainst(foe: string, gap: number, seconds: number, seed = 3, until?: (e: SimEvent) => boolean, energy: number = rules.energy.start): { ev: SimEvent[]; bot: ChampionUnit; foe: ChampionUnit; state: MatchState } {

@@ -110,7 +110,7 @@ const drumfire = (animation: string, place: SpinePlacement, height: number, extr
   ...extra,
 });
 
-/** Meters from Tally to the muzzle of her shouldered rifle, along the aim. */
+/** Meters from Clementine to the muzzle of her shouldered rifle, along the aim. */
 const RIFLE_MUZZLE = 1.1;
 
 export const SPINE_VFX = {
@@ -153,12 +153,12 @@ export const SPINE_VFX = {
   // fireball are code (vfx/Meteor.ts).
   pyra_meteor_warn: meteor("meteor_warn", ON_FLOOR),
   pyra_meteor_sparks: meteor("meteor_sparks", 0.4),
-  // Tally's revolver: a small fast flash at the muzzle for every shot (one every 0.18 s), the whole drum fanned out
+  // Clementine's revolver: a small fast flash at the muzzle for every shot (one every 0.18 s), the whole drum fanned out
   // at once for the Fanfire, and one strike for any of its bullets, on the body they hit.
   tally_six_fire: tally("six_fire", "floor", SHOT_HEIGHT, { offset: 0.9 }),
   tally_fanfire: tally("fanfire", "floor", SHOT_HEIGHT, { offset: 0.9 }),
   tally_six_hit: tally("six_hit", "billboard", SHOT_HEIGHT, { offset: -0.2 }),
-  // Her skills, all laid flat on Tally or on the mine: both barrels into the cone (3.5 m) at gun height, her spring
+  // Her skills, all laid flat on Clementine or on the mine: both barrels into the cone (3.5 m) at gun height, her spring
   // let go around her waist, and the Ticker going off (2.2 m) just over the ground.
   tally_kickback: tallySkill("kickback", SHOT_HEIGHT),
   tally_overwind: tallySkill("overwind", 1),

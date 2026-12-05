@@ -1,4 +1,4 @@
-// Haul's code effect ids: what an ability names through `vfx.code`, the hooks, the module. Drawn by his module
+// Rosmar's code effect ids: what an ability names through `vfx.code`, the hooks, the module. Drawn by his module
 // (index.ts), seawater thrown as the drops of water.ts.
 
 import type { CodeHook } from "../codeEffects.ts";

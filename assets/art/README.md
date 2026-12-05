@@ -18,7 +18,7 @@ for anything not listed there.
 
 ## Where it comes from
 
-AI-generated with the **OpenAI Images** API (`gpt-image-2.6-sunburst`, quality `high`); Quill's set and the latest
+AI-generated with the **OpenAI Images** API (`gpt-image-2.6-sunburst`, quality `high`); Hystrix's set and the latest
 portraits with the image tool of the `agy` CLI, the same prompts and references written to a `prompt.md` it is told
 to follow, the cutout drawn on flat chroma-key green (#00FF00) and keyed out. They are placeholders of
 usable quality until M3 brings final-style characters: replace any of them freely, but keep the set in one style.
@@ -113,11 +113,11 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
   green (#16241a). No fire, no orange, no red, no blue, no purple, no gold-yellow."
 - Lune: "Colours: lilac, moon-white and silver, with black ink. Background: flat dark indigo (#1a1730). No fire, no
   orange, no red, no gold, no yellow, no green, no brown."
-- Quill: "Colours: bone white, venom magenta (#e455c8) and blackened iron grey, with black ink. Background: flat dark
+- Hystrix: "Colours: bone white, venom magenta (#e455c8) and blackened iron grey, with black ink. Background: flat dark
   forest umber (#1e1712). No orange, no red, no yellow, no gold, no green, no blue." The trap icon gets his portrait
   as a second reference (the trap on his belt). His set was drawn for his first, marksman kit; three of its icons
   serve the bruiser kit under new ids (`spray`, the fan of quills; `needle`; `tumble`, the curled-up porcupine);
-  the great spike (`impaler`) and `trap` have no ability right now (his `longshot` was replaced by Tally's). Bristle
+  the great spike (`impaler`) and `trap` have no ability right now (his `longshot` was replaced by Clementine's). Bristle
   (`bristle`, a half-dome of raised quills on a fur base), the Hoglet and the ultimate's ring of quills (`quillburst`:
   sixteen quills pointing outward, bound by an iron band) were drawn on 30 November 2026 with his portrait as the
   second reference. A ring of quills drawn round a ball of fur in the middle reads as a daisy, or, with thin quills, as
@@ -126,7 +126,7 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
 - Gochu: "Colours: chili-coral pink, creamy noodle-white and black cast iron, with black ink. Background: flat deep
   plum (#2b1020). No orange, no yellow, no gold, no green, no blue." Broth Steam (`steam`) is a billowing column of
   stacked cloud lobes: a single curl of steam reads as a worm at 52 px.
-- Tally: "Colours: patina verdigris green, sun-bleached canvas cream and polished brass, with black ink. Background:
+- Clementine: "Colours: patina verdigris green, sun-bleached canvas cream and polished brass, with black ink. Background:
   flat dark verdigris (#0f2a26). No red, no orange, no fire, no blue, no purple, no pink, no silver steel." Her
   portrait was drawn with Lune's as the style reference and the design written out in full (a brass automaton in the
   shape of a woman, the drum of a revolver as her corset); her tile from her own portrait. Her icons (30 November
@@ -135,7 +135,7 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
   with one turning arc (`overwind`). "Sawn-off shotgun" in a prompt is refused by the image API's moderation; "the
   stubby twin barrels of a steampunk brass hand-cannon" is not.
 
-- Hush: "Colours: ash grey, soot black, pewter, with ONE glowing accent of foxfire sulphur-lime (#d4e35a), with black
+- Phalena: "Colours: ash grey, soot black, pewter, with ONE glowing accent of foxfire sulphur-lime (#d4e35a), with black
   ink. Background: flat dark soot-olive (#191b10). No orange, no red, no fire, no purple, no lilac, no blue, no pink,
   no brass, no gold, no brown." Her portrait is the B concept of two (`art-source/characters/hush/`, drawn with Lune's
   portrait as the style reference and the design written out in full: a giant upright night moth, four arms, the
@@ -146,20 +146,20 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
   (`lullaby`; drawn in fur it reads as a hat), a moth in flight over a dotted trail of dust (`flit`), one wing spread
   like a fan with one gust arc (`wingbeat`), and her pewter lantern with a moth's shadow in the light (`vigil`).
 
-- The seven drafts of December 2026 (Gulp, Trill, Wick, Feint, Fold, Latch, Haul): each portrait is the owner's pick of
-  two concepts (`art-source/characters/<id>/concept_{a,b}_portrait.webp`: Gulp A, Trill A, Wick B, Feint B, Fold B,
-  Latch B, Haul A), drawn with Lune's portrait as the style reference (and Hush's as a second one for the creatures) and
-  the design written out in full; a first Gulp A raised one finger and read as a rude gesture ("with all four fingers
+- The seven drafts of December 2026 (Chanchu, Trill, Wick, Feint, Senba, Atrax, Rosmar): each portrait is the owner's pick of
+  two concepts (`art-source/characters/<id>/concept_{a,b}_portrait.webp`: Chanchu A, Trill A, Wick B, Feint B, Senba B,
+  Atrax B, Rosmar A), drawn with Lune's portrait as the style reference (and Phalena's as a second one for the creatures) and
+  the design written out in full; a first Chanchu A raised one finger and read as a rude gesture ("with all four fingers
   spread wide open, palm to the viewer" fixed it). Each tile was drawn from its own portrait by the tile prompt, with
   the background of `docs/ART_STYLE.md` §3 named as hex.
-- Their fifty icons (seven a kit, and Gulp's Spit Out) were drawn in one pass with the prompts above, each with two
-  references: the style guide of its tier (Lune's `shard` for a plain icon, Hush's `lanternMoth` for a companion,
+- Their fifty icons (seven a kit, and Chanchu's Spit Out) were drawn in one pass with the prompts above, each with two
+  references: the style guide of its tier (Lune's `shard` for a plain icon, Phalena's `lanternMoth` for a companion,
   Pyra's `meteor` for an ultimate) and its own champion's portrait, "only for the look and colours of their gear; do
-  not draw the character unless the subject says so". Colour lines: Gulp "cobalt blue, pale cream and nickel grey …
+  not draw the character unless the subject says so". Colour lines: Chanchu "cobalt blue, pale cream and nickel grey …
   Background: flat deep cobalt blue (#17307a)"; Trill "royal violet, ivory cream and rose gold … (#3b1a6e)"; Wick
-  "tallow ivory, oxblood wine and dark tin grey … (#3d3420)"; Feint "black, white and chrome silver … (#2a2a31)"; Fold
+  "tallow ivory, oxblood wine and dark tin grey … (#3d3420)"; Feint "black, white and chrome silver … (#2a2a31)"; Senba
   "peach-salmon paper, cream paper and charcoal ink grey. Everything is folded paper: flat facets and sharp creases …
-  (#5a2a22)"; Latch "tawny sand, bone white and soot black … (#4a3a1c)"; Haul "slate blue-grey, ivory and rusted iron
+  (#5a2a22)"; Atrax "tawny sand, bone white and soot black … (#4a3a1c)"; Rosmar "slate blue-grey, ivory and rusted iron
   brown … (#24384a)". What had to be said twice:
   - **A companion's bright background.** With the plain icons' head ("do not include its … background") all seven
     companions came out on their champion's dark colour. A head of their own fixed it: "match … above all its BACKGROUND
@@ -167,16 +167,16 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
     brown, NOT charcoal". Trill's Fork needed the colour in its subject line as well.
   - **Sunburst rays that are not Grakk's.** "Ivory and pale tallow yellow" and "sand yellow" both came out as his bright
     yellow; "pale ivory (#f5ecd2) and dusky rose (#d98a9a); no yellow at all" (Wick) and "tawny sand (#e0bd7c) and pale
-    bone white; no bright yellow" (Latch) did not.
+    bone white; no bright yellow" (Atrax) did not.
   - Wick's Jinx was asked for as two crossed pins tied with thread and came out as a pair of shears tied shut, which
     says the button better and was kept.
   - **A thing on R is not a character** (`docs/ART_STYLE.md` §6). The companion prompt gave Trill's Fork and Wick's
     Snuffer a face and wings; the owner had them redrawn. For a thing the prompt is its own: "Square icon of the THING a
     hero's ability puts on the arena. It is an object, not a creature and not a character: NO face, NO eyes, NO mouth,
     NO arms, NO legs, NO clothes on it. One object, centred, filling about 85% of the frame, with a thick black ink
-    outline, drawn with weight and presence", on the same bright flat background. Haul's Anchor came out plain the
+    outline, drawn with weight and presence", on the same bright flat background. Rosmar's Anchor came out plain the
     first time.
-  - Latch's Pounce was first a jumping spider in a leap; he is a man in a spider's mask, so it is "a masked assassin
+  - Atrax's Pounce was first a jumping spider in a leap; he is a man in a spider's mask, so it is "a masked assassin
     leaping, seen from the side … A man, not a spider".
 
 A motion ability names its single trail in the subject and marks it "(asked for)": "ONE clean crescent swing arc
@@ -188,9 +188,9 @@ portrait, livelier and more colourful than a normal ability icon. The creature's
 about 85% of the frame, looking at the viewer, full of character, with a thick black ink outline. Full colour: four
 or five saturated colours plus black ink and one highlight. Background: one flat, BRIGHT, saturated colour filling
 the whole square: <colour>. Plain, nothing else in it." Pyra: bright violet-purple. Grakk: bright gold-yellow.
-Cairn: bright spring green. Lune: bright periwinkle blue. Tally (the Ticker, drawn from its model in `Units.ts`: a brass
+Cairn: bright spring green. Lune: bright periwinkle blue. Clementine (the Ticker, drawn from its model in `Units.ts`: a brass
 bomb shell, a patina band with the eyes, a fuse light, a key in its back, four iron legs): bright canvas cream
-(#f2e6c4). Quill (the Hoglet; the Owl, his first companion, with the Owl's model
+(#f2e6c4). Hystrix (the Hoglet; the Owl, his first companion, with the Owl's model
 reference `art-source/characters/owl/reference.png` as a second reference): tawny ochre (#d9a441).
 
 **Ultimate icon** (R): "Square icon of a hero's ULTIMATE ability … It must look much heavier, brighter and more
@@ -200,8 +200,8 @@ a white-hot highlight. Background: BRIGHT and saturated, filling the whole squar
 alternating rays behind the object, in <colours>. The background is clearly lighter than the object's outline, never
 dark. No small clutter … The sunburst rays are the only thing besides the object." Pyra: hot yellow and bright
 orange rays. Grakk: bright gold and pale yellow rays. Cairn: bright lime green and pale yellow-green rays. Lune: bright
-lilac and pale silver-white rays. Quill: hot venom magenta and pale pink rays. Tally (the drum of her revolver, end-on,
-six white-hot slugs): bright patina mint green and pale cream rays. Hush (her lantern): bright foxfire sulphur-lime and
+lilac and pale silver-white rays. Hystrix: hot venom magenta and pale pink rays. Clementine (the drum of her revolver, end-on,
+six white-hot slugs): bright patina mint green and pale cream rays. Phalena (her lantern): bright foxfire sulphur-lime and
 pale cream-yellow rays. Saying "twelve wide straight rays with hard inked edges, flat colour, no gradient, no vignette,
 exactly like the reference's sunburst" keeps the model from fading the rays into a soft glow.
 

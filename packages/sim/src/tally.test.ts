@@ -1,4 +1,4 @@
-// Tally, the clockwork sheriff (GAME_DESIGN §3): a drum that empties and reloads, a blast that throws both ways, a
+// Clementine, the clockwork sheriff (GAME_DESIGN §3): a drum that empties and reloads, a blast that throws both ways, a
 // shot that disarms, a mine that runs its prey down, and a volley whose last slug throws.
 import { describe, expect, it } from "vitest";
 import { STATUSES, STATUS_IDS, rules, tally, ticker, type AbilitySlot } from "@smash/content";
@@ -20,7 +20,7 @@ interface Scene {
   run(seconds: number): SimEvent[];
 }
 
-/** Tally (team 0) against `foe` (team 1), both human and standing still, past the countdown. */
+/** Clementine (team 0) against `foe` (team 1), both human and standing still, past the countdown. */
 function scene(foe = "pyra"): Scene {
   const state = createMatch({ testGround: true, seed: 5, mode: "duel", players: [{ champion: "tally", controller: "human" }, { champion: foe, controller: "human" }] });
   const inputs: [PlayerInput, PlayerInput] = [emptyInput(), emptyInput()];
@@ -68,7 +68,7 @@ const kickback = tally.abilities.mobility!;
 const overwind = tally.abilities.q!;
 const drumfire = tally.abilities.ultimate!;
 if (shot.kind !== "projectile" || !shot.magazine || fanfire.kind !== "projectile" || kickback.kind !== "recoil" || overwind.kind !== "buff" || !overwind.spendsMagazine || drumfire.kind !== "projectile" || ticker.command.kind !== "chase") {
-  throw new Error("Tally's kit changed shape: these tests are written for a drum, a recoil, a buff paid with the drum, a volley and a mine");
+  throw new Error("Clementine's kit changed shape: these tests are written for a drum, a recoil, a buff paid with the drum, a volley and a mine");
 }
 const drum = shot.magazine;
 /** Seconds of the Overwind a round in the drum buys. */
@@ -217,7 +217,7 @@ describe("Fanfire: the EX of the basic attack", () => {
       s.run((fanfire.castTime ?? 0) + 1);
       return s.b.x - (-6 + gap);
     };
-    // Quill weighs 1: he flies what the shove says.
+    // Hystrix weighs 1: he flies what the shove says.
     expect(thrown(1.6)).toBeCloseTo(blast.distance, 1);
     const far = thrown(8);
     expect(far).toBeGreaterThan(blast.falloff!.min - 0.05);

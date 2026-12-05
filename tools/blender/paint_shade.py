@@ -1,4 +1,4 @@
-# Paints shade into a body's colour map: what image-to-3D leaves flat (Haul's blubber came out of Tripo as one fill).
+# Paints shade into a body's colour map: what image-to-3D leaves flat (Rosmar's blubber came out of Tripo as one fill).
 #
 #   blender -b --factory-startup --python tools/blender/paint_shade.py -- <id> <in.glb> <out.glb>
 #

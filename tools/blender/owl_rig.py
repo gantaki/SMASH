@@ -1,4 +1,4 @@
-# Rigs and animates Quill's Owl (ADR 0008): Meshy only auto-rigs humanoids, so the flying companion gets a skeleton
+# Rigs and animates Hystrix's Owl (ADR 0008): Meshy only auto-rigs humanoids, so the flying companion gets a skeleton
 # and clips made here, as the Hound does in hound_rig.py.
 #
 #   blender -b --factory-startup --python tools/blender/owl_rig.py -- <output.glb>

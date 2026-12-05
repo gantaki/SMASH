@@ -432,7 +432,7 @@ function holdAgainstParry(ctx: Ctx, b: ChampionUnit, input: PlayerInput): void {
     if (a.kind === "encore") return !!a.onEnemy && meets(b, () => a.range, a.radius);
     // A slide that shoves (ScurryAbility.shoves) strikes whom it reaches on the way; one away from the enemy is a way out.
     if (a.kind === "scurry") return !!a.shoves && meets(b, (d) => Math.min(Math.max(d, a.minRange), a.maxRange), b.radius);
-    // A companion sent rolling with a blow (Haul's anchor) strikes whom it meets on its line from where it lies.
+    // A companion sent rolling with a blow (Rosmar's anchor) strikes whom it meets on its line from where it lies.
     if (a.kind === "companionCommand") {
       const def = getChampion(b.champion).companion;
       const cmd = def?.command;

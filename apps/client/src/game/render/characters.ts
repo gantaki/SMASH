@@ -32,7 +32,7 @@ import type { Gait } from "./animator.ts";
  *   then held until the ability goes, when `clip` plays. A scurry with a clip is drawn as that clip (a jump), not
  *   run on the legs. A heave's `carry` is the clip held while it holds its catch overhead (fitted to the hold), and
  *   `toss` the one played when it throws it; `clip` is then its wind-up's (the grab). A scurry's clip with `slide` is
- *   a slide on the body (Haul's Belly Slide): the model faces the way it goes, the scurry takes that share of the clip
+ *   a slide on the body (Rosmar's Belly Slide): the model faces the way it goes, the scurry takes that share of the clip
  *   and the rest of it (getting up) plays after it.
  *   Abilities not listed play nothing of their own.
  */
@@ -294,14 +294,14 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "y",
     anim: { weapon: "Head", gait: { walk: 1.72, run: 5.95 }, abilities: {} },
   },
-  // Quill's companion (tools/blender/owl_rig.py: its own skeleton and clips idle (hovering), walk and run (flying),
+  // Hystrix's companion (tools/blender/owl_rig.py: its own skeleton and clips idle (hovering), walk and run (flying),
   // attack, hit). Its origin is the middle of the body, and the view lifts it to its flying height. The gait only
   // sets how fast the wings beat: speed / run is the flight clip's time scale.
   owl: {
     swingAxis: "y",
     anim: { weapon: "Head", gait: { walk: 3, run: 7, minScale: 1 }, abilities: {} },
   },
-  // Hush's companion (tools/blender/lantern_moth_rig.py: its own skeleton and clips idle (hovering), walk and run
+  // Phalena's companion (tools/blender/lantern_moth_rig.py: its own skeleton and clips idle (hovering), walk and run
   // (flying), hang (holding its light, played instead of idle while it hangs), hit). Wings spread flat for the camera
   // above; the glowing abdomen and eye-spots carry an emissive map. Its origin is the middle of the body, lifted to its
   // flying height by the view, and as for the Owl the gait only sets how fast the wings beat.

@@ -1,4 +1,4 @@
-# Rigs Haul's legless body (a walrus sitting up on his blubber, a flipper at each side and two behind) on the game's
+# Rigs Rosmar's legless body (a walrus sitting up on his blubber, a flipper at each side and two behind) on the game's
 # humanoid skeleton: Meshy's 24 bones by name (ADR 0008), so the animator (hips and legs are the lower half), the
 # ragdoll (BoneRagdoll.ts) and the clip tools take him as they take any champion. He has no legs: the leg chains are
 # laid in his side flippers, which he walks on; the two flippers behind ride the hips.
