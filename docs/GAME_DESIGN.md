@@ -1017,7 +1017,7 @@ Art, as it stands. **Her design is her portrait** (`assets/art/portraits/tally.w
 Why this kit. Two holes in the roster that a seventh fighter would not fill:
 
 - **Nobody heals.** The heal cap ("Resources" in §2) was put in so that the first heal would be written against it, and `regen` has no user. The main mode is 2v2, and the one thing any kit does for its ally is Tala's Overwind.
-- **Eight statuses have no user**: `sleep`, `fear`, `disarm`, `ground`, `blind`, `weaken`, `doom`, `regen`. One kit cannot take all eight without breaking the design guide (one hard defence, hard control only on telegraphed buttons, no two buttons with one job). Phalena takes the four that belong together, a support's: `sleep`, `regen`, `weaken`, `blind`. The other four (`fear`, `doom`, `disarm`, `ground`) are left for a hexer, the ninth (a candle witch, working name Tenebra: `fear` walks an enemy into a hazard, a `doom` burns down over the head and Tala's purge answers it).
+- **Eight statuses have no user**: `sleep`, `fear`, `disarm`, `ground`, `blind`, `weaken`, `doom`, `regen`. One kit cannot take all eight without breaking the design guide (one hard defence, hard control only on telegraphed buttons, no two buttons with one job). Phalena takes the four that belong together, a support's: `sleep`, `regen`, `weaken`, `blind`. The other four (`fear`, `doom`, `disarm`, `ground`) are left for a hexer, the ninth (a candle witch, working name Wick, now Tenebra: `fear` walks an enemy into a hazard, a `doom` burns down over the head and Tala's purge answers it).
 
 No new status, and only one new ability kind (the companion's command). Everything else is data on kinds that exist, plus the few hooks listed under "What has to be built".
 
