@@ -26,6 +26,16 @@ describe("ability text for the fight (abilityText.ts)", () => {
     expect(abilityCost({ ...a, energyCost: rules.energy.max } as Ability)).toBe("full energy bar");
   });
 
+  it("says of an EX only what differs from its button: never its energy, its cooldown only if it has its own", () => {
+    for (const c of championList)
+      for (const b of Object.values(c.abilities)) {
+        if (!b?.ex) continue;
+        const cost = abilityCost(b.ex) ?? "";
+        expect(cost, b.ex.id).not.toContain("energy");
+        if (b.ex.cooldown === b.cooldown && !b.ex.exCooldown) expect(cost, b.ex.id).toBe("");
+      }
+  });
+
   it("puts every button of every kit, and its EX, on the card and the sheet's row", () => {
     for (const c of championList) {
       for (const a of Object.values(c.abilities)) {

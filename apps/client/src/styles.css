@@ -972,6 +972,7 @@ body:has(.training.wide) .hud.spar .team.foe {
     0 0 6px rgba(255, 201, 60, 0.7);
 }
 .slot .exm {
+  display: none;
   position: absolute;
   top: -7px;
   right: -7px;
@@ -982,6 +983,12 @@ body:has(.training.wide) .hud.spar .team.foe {
   color: var(--mut);
   background: #21150e;
   box-shadow: 0 0 0 1.5px var(--line);
+}
+/* The EX mark is shown only while the modifier is held: gold over a button whose EX can be paid for, dim over one
+   that cannot. */
+.slot.ex-armed .exm,
+.slot.ex-short .exm {
+  display: block;
 }
 .slot.ex-ready .exm {
   color: #21150e;
@@ -1291,13 +1298,20 @@ body:has(.training.wide) .hud.spar .team.foe {
 }
 .tip-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   margin-bottom: 5px;
+}
+/* Nothing in the head is squeezed: the name stays on one line and the keys whole; a cost that does not fit beside
+   them drops to a line of its own, still on the right. */
+.tip-head > * {
+  flex-shrink: 0;
 }
 .tip-head .ab-name {
   font: 400 17px/1.1 "Russo One", sans-serif;
   letter-spacing: 0.02em;
+  white-space: nowrap;
   color: var(--c, var(--ink));
 }
 .tip-head kbd {
@@ -1320,9 +1334,9 @@ body:has(.training.wide) .hud.spar .team.foe {
   gap: 6px;
   margin-bottom: 3px;
 }
-.tip-ex .tip-head > b:not(.exm) {
+/* The EX version's name in the button's own face and size: it is a button's name too. */
+.tip-ex .tip-head .ab-name {
   color: var(--ink);
-  font-weight: 600;
 }
 /* The whole kit, held on Tab, over the slots. */
 .kit-sheet {

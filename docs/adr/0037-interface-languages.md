@@ -26,9 +26,9 @@ champions, abilities, statuses and effects keeping their names.
 4. **The content's text is translated by id** (`i18n/content.ts`, `i18n/ru/champions/<id>.ts`, `ru/arenas.ts`,
    `ru/surfaces.ts`): a champion's role and blurb, and every description of its kit (EX versions and a mouth's spit
    included) by ability id. A translated description is written in the same markup (`packages/content/src/rich.ts`),
-   with Russian units (`{11 урона}`, `{0,35 с}`) and distance words of `i18n/ru/distance.ts`, each standing for the
-   English word of the same band. The test holds every translated description to the English one: the same numbers,
-   distance bands, statuses and terms, so a translation cannot drift from the data; a change to a number in the
+   with Russian units (`{11 урона}`, `{0,35 с}`, `{8 м}`) and the game's terms in Russian (`i18n/ru/terms.ts`, a
+   companion's in its champion's file; until ADR 0045, distance words and English terms). The test holds every
+   translated description to the English one: the same numbers, metres, statuses and terms, so a translation cannot drift from the data; a change to a number in the
    content fails it until the translation follows.
 5. **A translation remembers the English it was made from.** A content text can be reworded without a number
    changing, which the substance check above cannot see. So each language keeps `i18n/<lang>/translated-from.json`:
@@ -50,6 +50,6 @@ champions, abilities, statuses and effects keeping their names.
   ability's description or numbers means changing its Russian text.
 - Rewording an English content text means redoing its translation in every language, then `pnpm i18n:sync`; the test
   says which. Running the sync without redoing the translation defeats the check: it is a record of work done.
-- A third language is a folder (`i18n/<lang>/`: dictionary, champion texts, arenas, surfaces, distance words, its
+- A third language is a folder (`i18n/<lang>/`: dictionary, champion texts, arenas, surfaces, its glossary of terms, its
   `translated-from.json`), a row of `TRANSLATIONS`, a row of `LANGS` and its id in `tools/i18n/sync.ts`.
 - `rich.ts` reads a value's tone from Russian units as well as English ones, and a decimal comma as a point.

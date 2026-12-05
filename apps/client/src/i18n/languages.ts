@@ -2,15 +2,15 @@
 // and agrees a word with one, and how much of its text the menu's fixed panels hold. English is the source and has no
 // row. A language of `LANGS` (locale.ts) without a row here does not compile; i18n.test.ts runs every check on each row.
 
-import { DESCRIPTION_MAX_LENGTH, type ArenaId, type ChampionId, type DistanceWord, type SurfaceKind } from "@smash/content";
+import { DESCRIPTION_MAX_LENGTH, type ArenaId, type ChampionId, type ShoveWord, type SurfaceKind } from "@smash/content";
 import type { Lang } from "./locale.ts";
 import { RU_ARENAS } from "./ru/arenas.ts";
 import { RU_CHAMPIONS } from "./ru/champions/index.ts";
 import type { ChampionText } from "./ru/champions/types.ts";
-import { RU_DISTANCE } from "./ru/distance.ts";
 import { RU_KEYS } from "./ru/keys.ts";
 import { ruPlural } from "./ru/plural.ts";
 import { RU_SURFACES } from "./ru/surfaces.ts";
+import { RU_NARRATIVE_WORDS, RU_SHOVE_WORDS, RU_TERMS } from "./ru/terms.ts";
 import { RU_UI } from "./ru/ui.ts";
 
 export type { ChampionText };
@@ -22,8 +22,14 @@ export interface Translation {
   champions: Partial<Readonly<Record<ChampionId, ChampionText>>>;
   arenas: Readonly<Record<ArenaId, { name: string; description: string }>>;
   surfaces: Readonly<Record<SurfaceKind, { name: string; description: string }>>;
-  /** The language's distance words in a description, each standing for the English word of the same band. */
-  distance: Readonly<Record<string, DistanceWord>>;
+  /** The mechanics in the language (lower case, every form), each standing for its English term (docs/WRITING.md). */
+  terms: Readonly<Record<string, string>>;
+  /** The language's word for a light shove (rich.ts: SHOVE_WORDS), in every form. */
+  shoveWords: Readonly<Record<string, ShoveWord>>;
+  /** Words a description in the language does not use: the language's NARRATIVE_WORDS (rich.ts). */
+  narrative: readonly RegExp[];
+  /** The unit of a distance in a description: `8 м` in Russian. */
+  metre: string;
   /** A slot's key, where the language names it otherwise (ЛКМ for LMB). */
   keys: Readonly<Record<string, string>>;
   /** The decimal separator: `1,5` in Russian. */
@@ -40,7 +46,10 @@ export const TRANSLATIONS: Readonly<Record<Exclude<Lang, "en">, Translation>> = 
     champions: RU_CHAMPIONS,
     arenas: RU_ARENAS,
     surfaces: RU_SURFACES,
-    distance: RU_DISTANCE,
+    terms: RU_TERMS,
+    shoveWords: RU_SHOVE_WORDS,
+    narrative: RU_NARRATIVE_WORDS,
+    metre: "м",
     keys: RU_KEYS,
     decimal: ",",
     plural: ruPlural,
