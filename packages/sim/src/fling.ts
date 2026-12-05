@@ -1,4 +1,4 @@
-// A companion swung round its owner on his line (CompanionInteraction `fling`: Haul's Harpoon into his Anchor). The
+// A companion swung round its owner on his line (CompanionInteraction `fling`: Rosmar's Harpoon into his Anchor). The
 // shot hooks it where it lies as cover; the line holds it for its `latch` (the owner's `yank`); then he swings it round
 // himself toward the cursor, and where the swing ends it lies as cover again for what its time has left. The swing is
 // laid out once, at the end of the latch (`planFlight`), and read by the companion's tick (companions.ts: `fly`) and by

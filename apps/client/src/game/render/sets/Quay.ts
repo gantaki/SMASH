@@ -10,7 +10,7 @@
 
 import * as THREE from "three";
 import { surfaces } from "@smash/content";
-import { arenaOf, arenaShape, flowAt, surfaceAt, type MatchState } from "@smash/sim";
+import { arenaOf, arenaOutline, flowAt, surfaceAt, type MatchState } from "@smash/sim";
 import { arenaTexture, hash } from "../arenaLook.ts";
 import { glowTexture, paintDais, type Ground } from "../Floor.ts";
 import { ivyClump, ivyDrape } from "../Ivy.ts";
@@ -102,7 +102,7 @@ export class QuayScene implements Ground {
 
   constructor(state: MatchState) {
     const layout = arenaOf(state);
-    const shape = arenaShape(state);
+    const shape = arenaOutline(state);
     if (shape.kind !== "rect") throw new Error("The quay is built for a rectangular arena");
     // The quarter's measures, read off the layout.
     const L = shape.halfWidth;

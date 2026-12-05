@@ -51,7 +51,7 @@ export interface OnHit {
   /**
    * Drags the target toward the source, stopping `stopDistance` away. Pulls do not slam, with one exception a pull
    * asks for itself. `slamsIntoCompanion`: a body whose drag runs into the puller's own companion lying as cover is
-   * slammed into it there (rules.slam), and the drag ends (Haul's Harpoon and his Anchor).
+   * slammed into it there (rules.slam), and the drag ends (Rosmar's Harpoon and his Anchor).
    */
   pull?: { stopDistance: number; duration: number; slamsIntoCompanion?: boolean };
   /**
@@ -300,7 +300,7 @@ export type CompanionInteraction =
    */
   | { kind: "ring" }
   /**
-   * The shot hooks the companion lying as cover (Haul's Harpoon into his Anchor): the line holds it for `latch` seconds,
+   * The shot hooks the companion lying as cover (Rosmar's Harpoon into his Anchor): the line holds it for `latch` seconds,
    * while its caster can do nothing else and walks at `latchMoveMultiplier`; then he swings it round himself on the
    * line, at `speed` m/s, and where the swing ends it lies as cover again for what its time has left (gone if that ran
    * out meanwhile: its time runs on while it is held and swung, but cannot end it before the swing does). The swing starts where it lay, at the distance it lay
@@ -716,7 +716,7 @@ export interface ScurryAbility extends AbilityCommon {
    */
   shoves?: { onHit: OnHit; cratePush: number };
   /**
-   * Held to slide (Haul's Belly Slide): the cursor at the press gives only the direction, and the slide goes on for as
+   * Held to slide (Rosmar's Belly Slide): the cursor at the press gives only the direction, and the slide goes on for as
    * long as its key is held, at `maxRange / duration` m/s, to `maxRange` at most. Let go sooner, it ends, but never
    * before `minRange`: the key let go of early is read when the shortest slide is over.
    */
@@ -987,7 +987,7 @@ export interface SpitAbility extends AbilityCommon {
 }
 
 /**
- * A mouth (Gulp): it holds one thing at a time, for up to `hold` seconds (an allied champion: `allyHold`, and that
+ * A mouth (Chanchu): it holds one thing at a time, for up to `hold` seconds (an allied champion: `allyHold`, and that
  * ally gets out early with its own mobility key). What goes in: a shot caught by a MawAbility, and what a tongue
  * (ProjectileAbility.tongue) brings: a crate, an allied champion, the champion's own companion. While it is full the
  * basic attack's button is `spit`, and what would put a second thing in (a tongue, a maw) cannot be started. A thing
@@ -1602,6 +1602,27 @@ export interface ArenaLayout extends LayoutConfig {
   spikedWall?: boolean;
   /** Where each team stands at the start of a round (index = team): `arena.spawns` when left out. */
   spawns?: readonly [Vec2Data, Vec2Data];
+  /**
+   * Two of the walls close in once sudden death starts, in its place of a void (ADR 0044). The arena's `shape` must be
+   * a rectangle; the zone still closes, but no void follows it.
+   */
+  press?: PressConfig;
+}
+
+/**
+ * A rectangular arena's two opposite walls, closing in step by step (ADR 0044). Each step is warned on the floor for
+ * `rules.press.warn` seconds, then the walls move to where it says at `rules.press.speed`. Whoever the walls reach
+ * while they move is struck once a step: a slam into the wall (rules.slam, and rules.spikes on a spiked wall),
+ * credited to nobody. What stands where the walls pass is gone from the fight.
+ */
+export interface PressConfig {
+  /** Which two walls move: "x" the two that face along x (east and west), "z" the two that face along z. */
+  axis: "x" | "z";
+  /**
+   * The steps, in order: seconds after sudden death starts that the step's warning begins, and how far from the
+   * centre each of the two walls stands once it is done. Each step closes in further than the one before.
+   */
+  steps: readonly { after: number; half: number }[];
 }
 
 /**
@@ -1753,7 +1774,7 @@ export interface MatchRules {
   /**
    * A shove into something soft (Body "soft": wood, crates, barrels): the body stops against it, takes
    * `damage` and `status` (a fading slow), and no stun. One number for every shove: an ability's own slam numbers are
-   * for a slam only. Quill's quills are driven in by a bump as by a slam (BarbsSpec).
+   * for a slam only. Hystrix's quills are driven in by a bump as by a slam (BarbsSpec).
    */
   bump: { damage: number; status: readonly StatusSpec[] };
   /**
@@ -1841,6 +1862,11 @@ export interface MatchRules {
   shove: { launch: number };
   /** Extra damage of a slam into a spiked wall. */
   spikes: { slamDamage: number };
+  /**
+   * An arena whose walls close in (ArenaLayout.press): how long the floor warns before each step, and how fast the
+   * walls then move (m/s, slower than a run, so whoever is free to walk gets out of the way).
+   */
+  press: { warn: number; speed: number };
   /** Powder barrel (explosive crate): burns `fuse` s once broken, then blows up. */
   barrel: { fuse: number; radius: number; onHit: OnHit; structureDamage: number };
   /**

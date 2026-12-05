@@ -1,4 +1,4 @@
-// Hush's Vigil (code effect `hush_vigil`). She raises her lantern: huge wings of lantern light with their eye-spots
+// Phalena's Vigil (code effect `hush_vigil`). She raises her lantern: huge wings of lantern light with their eye-spots
 // open on the floor round her and breathe slowly as a whole, a soft column of light rises from her, and the circle is
 // a pool of light with shadows of dust drifting over it. Pollen rises all over the circle. Every tick, a quiet ring
 // breathed out from her to its edge; an ally inside gets motes (their regen is drawn in her palette by the module), an

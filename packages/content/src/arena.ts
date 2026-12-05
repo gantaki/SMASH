@@ -75,8 +75,8 @@ export const rules: MatchRules = {
   // Wood gives: a body thrown into a barrier or a crate stumbles off it instead of being stunned. Half a slam's damage,
   // and a slow that is gone by the time a slam's stun would be: enough to land the next shot, not to chain a combo.
   bump: { damage: 5, status: [{ id: "slow", amount: 0.6, duration: 0.6, fading: true }] },
-  // minShove: the top of `light` in a description (rich.ts). Every shove a kit has today is 2.5 m or more but Haul's
-  // Belly Slide (2 m); what is weak is that, a bumper's kick and the far end of Tally's Fanfire.
+  // minShove: the top of `light` in a description (rich.ts). Every shove a kit has today is 2.5 m or more but Rosmar's
+  // Belly Slide (2 m); what is weak is that, a bumper's kick and the far end of Tala's Fanfire.
   impact: { structureDamage: 20, crateImpulse: 4, minShove: 2.25 },
   // Lune's light (+15% of a shove's distance a stack) and adrift (+50%): together never more than half as far again.
   // 10% a stack since Lune's light went up to 5 stacks (15% at 3): five reach the cap, none is wasted.
@@ -112,6 +112,9 @@ export const rules: MatchRules = {
   // at one speed.
   shove: { launch: 2.5 },
   spikes: { slamDamage: 15 },
+  // The Press's walls (ArenaLayout.press): a warning as long as a rift's, then 5 m/s, slower than a run: a step of
+  // 2.5 m takes half a second, and only whoever cannot walk (stunned, rooted, in a wind-up) is caught.
+  press: { warn: 1.5, speed: 5 },
   barrel: {
     fuse: 0.9,
     radius: 2.6,

@@ -1,4 +1,4 @@
-// Hush, the moth of the lantern (GAME_DESIGN §3): dust that passes through friends and feeds her lantern, a lantern
+// Phalena, the moth of the lantern (GAME_DESIGN §3): dust that passes through friends and feeds her lantern, a lantern
 // that heals whoever stands in its light, a lullaby any damage breaks, a blink that blinds, a gust that weakens, and a
 // vigil that heals. Every heal is held back by the heal cap.
 import { describe, expect, it } from "vitest";
@@ -12,11 +12,11 @@ import { applyStatus, removeStatus, statusOf } from "./status.ts";
 
 interface Scene {
   state: MatchState;
-  /** Hush (team 0). */
+  /** Phalena (team 0). */
   a: ChampionUnit;
   /** The enemy (team 1). */
   b: ChampionUnit;
-  /** Hush's ally (team 0), in a 2v2; undefined in a duel. */
+  /** Phalena's ally (team 0), in a 2v2; undefined in a duel. */
   ally?: ChampionUnit;
   pet: CompanionUnit;
   inputs: PlayerInput[];
@@ -24,7 +24,7 @@ interface Scene {
   run(seconds: number): SimEvent[];
 }
 
-/** Hush (slot 0) against `foe`, with `ally` beside her in a 2v2 when given; everyone human and standing still. */
+/** Phalena (slot 0) against `foe`, with `ally` beside her in a 2v2 when given; everyone human and standing still. */
 function scene(foe = "grakk", ally?: string): Scene {
   const players = [
     { champion: "hush", controller: "human" as const },
@@ -90,7 +90,7 @@ const wingbeat = hush.abilities.q!;
 const vigil = hush.abilities.ultimate!;
 const lamp = lanternMoth.command;
 if (dust.kind !== "projectile" || swarm.kind !== "projectile" || lullaby.kind !== "groundAoe" || flit.kind !== "blink" || !flit.departure || wingbeat.kind !== "cone" || vigil.kind !== "channel" || lamp.kind !== "lantern") {
-  throw new Error("Hush's kit changed shape: these tests are written for a shot, a fan, a delayed circle, a blink, a cone, a channel and a lantern");
+  throw new Error("Phalena's kit changed shape: these tests are written for a shot, a fan, a delayed circle, a blink, a cone, a channel and a lantern");
 }
 const dustRegen = dust.throughAlly![0]!;
 const sleep = lullaby.onHit.status!.find((st) => st.id === "sleep")!;
@@ -123,12 +123,12 @@ describe("Mothdust: through friends", () => {
     expect(damageTo(ev, s.b)).toBeGreaterThan(0);
   });
 
-  it("does not touch the enemy's allies or Hush herself: a shot ignores friends without throughAlly", () => {
+  it("does not touch the enemy's allies or Phalena herself: a shot ignores friends without throughAlly", () => {
     const s = scene("grakk", "pyra");
     place(s.a, -6, 4.5);
     place(s.ally!, -3, 4.5);
     place(s.b, 4, 4.5);
-    // Pyra's bolt has no throughAlly: it flies through Hush as ever, and leaves nothing on her.
+    // Pyra's bolt has no throughAlly: it flies through Phalena as ever, and leaves nothing on her.
     s.press(2, "primary", -9, 4.5);
     const ev = s.run(1.5);
     expect(of(ev, "throughAlly")).toEqual([]);
@@ -137,7 +137,7 @@ describe("Mothdust: through friends", () => {
 });
 
 describe("Lantern Moth: a light that heals", () => {
-  it("hangs where it was sent and heals Hush in its light, up to the heal cap and no further", () => {
+  it("hangs where it was sent and heals Phalena in its light, up to the heal cap and no further", () => {
     const s = scene();
     place(s.a, -6, 4.5);
     place(s.b, 6, -10);
@@ -411,7 +411,7 @@ describe("Bots and sleep", () => {
     expect(peeled).toBe(false);
   });
 
-  it("Hush's bot hangs its lantern, feeds it and heals with it in a whole match", () => {
+  it("Phalena's bot hangs its lantern, feeds it and heals with it in a whole match", () => {
     let fed = 0;
     let healed = 0;
     // Feeding is a choice the bot makes now and then, not every match: a few matches, so that one seed's chances (a

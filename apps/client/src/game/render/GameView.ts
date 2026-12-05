@@ -15,6 +15,7 @@ import {
   kitAbility,
   teamOfSlot,
   obstaclePenetration,
+  arenaOutline,
   arenaShape,
   wallDistance,
   isAirborne,
@@ -260,7 +261,7 @@ export class GameView {
     const scene = this.scene;
     // The light is the arena's own (arenaLook.ts): warm dusk on the Stone Arena, firelight in the Forge, cold day on ice.
     const look = lookOf(state);
-    const shape = arenaShape(state);
+    const shape = arenaOutline(state);
     const keep = look.cameraKeep;
     this.turned = turnedView(viewerTeam, look);
     this.cameraKeep = keep && shape.kind === "rect" ? { x: Math.max(0, shape.halfWidth - keep.side), z0: Math.min(0, -(shape.halfDepth - keep.far)), z1: Math.max(0, shape.halfDepth - keep.near) } : null;
@@ -281,7 +282,7 @@ export class GameView {
 
     this.latest = state;
     this.world = new World(state, this.particles);
-    this.fog = new Fog(arenaShape(state), this.renderer);
+    this.fog = new Fog(arenaOutline(state), this.renderer);
     this.fx = new Fx(this.particles, viewerTeam);
     this.fx.hidden = this.hidden;
     this.fx.seenAt = (s, id, x, z) => {
@@ -579,7 +580,7 @@ export class GameView {
   };
 
   /**
-   * A champion's pose, turned to face what it holds on its line (Haul's Anchor, hooked and then swung round him): he
+   * A champion's pose, turned to face what it holds on its line (Rosmar's Anchor, hooked and then swung round him): he
    * hauls on it through the latch and turns with it as it goes round, a spin as fast as the swing.
    */
   private heldPose(state: MatchState, u: ChampionUnit): Pose {
@@ -676,7 +677,8 @@ export class GameView {
       const min = walled ? radius : radius - RIM.standsGap;
       return w.distance < min && (inside || w.distance < radius - RIM.standsGap) ? { nx: w.nx, nz: w.nz, depth: min - w.distance } : null;
     },
-    ground: (x, z) => wallDistance(arenaShape(this.latest), x, z).distance >= 0,
+    // The floor is there under the Press's moving walls too: it ends at the wall the arena is built with.
+    ground: (x, z) => wallDistance(arenaOutline(this.latest), x, z).distance >= 0,
     impact: (x, y, z, speed, kind) => {
       const k = Math.min(1, speed / (RAGDOLL.slamSpeed * 3));
       this.particles.emit(x, Math.max(0.2, y), z, { n: Math.round(8 + 18 * k), spd: 2 + 3 * k, up: 0.8, col: DUST[0], col2: DUST[1], life: 0.5, size: 0.45, drag: 3, grav: 4, jit: 0.4 });
@@ -982,10 +984,13 @@ export class GameView {
     return u.team === this.viewerTeam ? "ghost" : "shimmer";
   }
 
-  /** A double comes apart at (x, z): feathers, a ring, a soft thud (`loud`: 1 for one that was hit). */
-  private popDouble(x: number, z: number, loud: number): void {
-    this.particles.emit(x, 1.1, z, { n: Math.round(36 * loud), spd: 4, up: 0.7, vy: 0.6, col: FEATHERS[0], col2: FEATHERS[1], life: 0.6, size: 0.42, drag: 2.5, grav: 2, jit: 0.5 });
-    this.fx.wave(x, z, 1.3, 0xe9eef5, 0.3);
+  /**
+   * A double comes apart at (x, z): feathers, a ring, a soft thud (`loud`: 1 for one that was hit). `fx` and `p` are the
+   * event's (muted when a champion's module draws the pop itself: its sound stays).
+   */
+  private popDouble(fx: Pick<Fx, "wave">, p: Pick<Particles, "emit">, x: number, z: number, loud: number): void {
+    p.emit(x, 1.1, z, { n: Math.round(36 * loud), spd: 4, up: 0.7, vy: 0.6, col: FEATHERS[0], col2: FEATHERS[1], life: 0.6, size: 0.42, drag: 2.5, grav: 2, jit: 0.5 });
+    fx.wave(x, z, 1.3, 0xe9eef5, 0.3);
     this.sound("companion_death", x, z, 0.5 * loud);
   }
 
@@ -1576,7 +1581,7 @@ export class GameView {
           fx.wave(e.x, e.z, 1.1, 0xc89050, 0.22, true);
           this.shakeAt(e.x, e.z, 0.18);
           this.sound("heavy_hit", e.x, e.z, 0.6);
-          // Quill's quills are driven in by wood too.
+          // Hystrix's quills are driven in by wood too.
           quillsDriven(fx, p, e.x, e.z, e.stacks);
           break;
         case "blink": {
@@ -1712,7 +1717,7 @@ export class GameView {
           if (!c) break;
           if (this.doubles.has(c.id)) {
             // A double whose time is up comes apart like one that was hit, quietly.
-            if (!this.hidden.has(c.id)) this.popDouble(e.x, e.z, 0.5);
+            if (!this.hidden.has(c.id)) this.popDouble(fx, p, e.x, e.z, 0.5);
             break;
           }
           const col = this.palette(c, state);
@@ -1754,7 +1759,7 @@ export class GameView {
         case "doublePop": {
           // A double was hit (or spent by a fake-out): a burst of feathers where it stood. No number: it had no health.
           if (this.hidden.has(e.unit)) break;
-          this.popDouble(e.x, e.z, 1);
+          this.popDouble(fx, p, e.x, e.z, 1);
           const c = unit(e.unit);
           if (c && e.by >= 0) overlay.floatText(e.x, 2.6, e.z, t("pop"), c.team === this.viewerTeam ? "#ff9d8f" : "#ffe2b8");
           break;
@@ -1778,7 +1783,7 @@ export class GameView {
           // The one that was hit pops (with a double out, its own pop says so); he stands somewhere else.
           const u = unit(e.unit);
           if (!u) break;
-          if (e.double < 0) this.popDouble(e.x, e.z, 1);
+          if (e.double < 0) this.popDouble(fx, p, e.x, e.z, 1);
           this.sound(abilityById(e.abilityId)?.sfx?.hit, e.x, e.z);
           if (u.team === this.viewerTeam) overlay.floatText(e.toX, 2.9, e.toZ, t("Fake out!"), "#e9eef5", true);
           break;
@@ -1835,7 +1840,7 @@ export class GameView {
           break;
         }
         case "puff": {
-          // Moth dust where Hush blinked from: a grey cloud that hangs a moment, foxfire motes in it. Always drawn, like
+          // Moth dust where Phalena blinked from: a grey cloud that hangs a moment, foxfire motes in it. Always drawn, like
           // the veil's cloud: it says where she left from, not where she went (she may be in the fog by now).
           p.emit(e.x, 0.8, e.z, { n: 50, spd: 2.4, vy: 0.8, col: rgb("#d8d5cc"), col2: rgb("#4a4843"), life: 1.2, size: 0.9, drag: 2.5, jit: e.radius * 0.6 });
           p.emit(e.x, 1, e.z, { n: 18, spd: 1.5, vy: 0.4, col: rgb("#f2f7b8"), col2: rgb("#8a9a20"), life: 1, size: 0.22, jit: e.radius * 0.7 });
@@ -2044,7 +2049,7 @@ export class GameView {
           break;
         }
         case "companionFling": {
-          // Ripped out of the floor on its owner's line (Haul's Anchor): he slings it (his companion button's clip),
+          // Ripped out of the floor on its owner's line (Rosmar's Anchor): he slings it (his companion button's clip),
           // and the ground it lay in bursts.
           const owner = unit(e.owner);
           const a = owner?.kind === "champion" ? getChampion(owner.champion).abilities.companion : undefined;
@@ -2112,6 +2117,15 @@ export class GameView {
           this.sound("sudden_death");
           this.shake = Math.max(this.shake, 0.5);
           break;
+        case "pressWarn":
+          // The Press's walls about to close in (PressWalls.ts marks the floor): the same warning a rift gives.
+          this.sound("rift_warn", undefined, undefined, 0.8);
+          break;
+        case "pressMove":
+          // Both walls lurch in at once: felt wherever the camera is.
+          this.sound("stone_break", undefined, undefined, 0.8);
+          this.shake = Math.max(this.shake, 0.35);
+          break;
         case "riftWarn": {
           const r = state.rifts.find((x) => x.id === e.id);
           const mid = r?.points[Math.floor(r.points.length / 2)];
@@ -2159,7 +2173,7 @@ export class GameView {
           this.sound("blink", e.toX, e.toZ, e.unit >= 0 ? 0.8 : 0.4);
           break;
         }
-        // ---------- Fold (a first draft: plain rings and scraps of paper) ----------
+        // ---------- Senba (a first draft: plain rings and scraps of paper) ----------
         case "gateOpen": {
           const owner = unit(state.gates.find((g) => g.id === e.id)?.owner ?? -1);
           const col = this.palette(owner, state);
@@ -2222,7 +2236,7 @@ export class GameView {
           p.emit(e.x, 1.2, e.z, { n: 16, spd: 2, vy: 2, col: rgb("#ffe08a"), col2: rgb("#ff5a1f"), life: 0.4, size: 0.35 });
           this.sound("fire_charge", e.x, e.z, 0.7);
           break;
-        // ---------- Wick's hexes: placeholders (plain particles and rings, borrowed sounds) ----------
+        // ---------- Tenebra's hexes: placeholders (plain particles and rings, borrowed sounds) ----------
         case "fizzle": {
           const u = unit(e.unit);
           if (!u || this.unseen(state, u)) break;
@@ -2416,9 +2430,9 @@ export class GameView {
   }
 }
 
-/** Wick's placeholder particles: wax, its flame, and the green of a jinx. */
+/** Tenebra's placeholder particles: wax, its flame, and the green of a jinx. */
 const WAX: [RGB, RGB] = [rgb("#f3e3b3"), rgb("#8a6f4a")];
-/** Wick's Smoke: a melt drawn as smoke, not wax (its colour is the ability's). */
+/** Tenebra's Smoke: a melt drawn as smoke, not wax (its colour is the ability's). */
 const SMOKE_ID = "wick.smoke";
 const SMOKE: [RGB, RGB] = [rgb("#cfc6b4"), rgb("#5d5850")];
 const FLAME: [RGB, RGB] = [rgb("#ffd27a"), rgb("#b3421a")];

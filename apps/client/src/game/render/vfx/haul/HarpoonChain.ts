@@ -1,10 +1,10 @@
-// Haul's Harpoon and Keelhaul (code `haul_harpoon`): a heavy chain of iron links from his fist to the harpoon, the iron
+// Rosmar's Harpoon and Keelhaul (code `haul_harpoon`): a heavy chain of iron links from his fist to the harpoon, the iron
 // of his Anchor (his dark tone) with a worn pale shine along each link, so it reads on a dark floor, and a soft dark
 // shadow round it, so it reads on a pale one. Links alternate face-on (an oval ring) and edge-on (a bar), as Grakk's chain
 // does, but solid: normal blend, shaded round like a bar of metal (no bands, no outline). It pays out behind the
 // harpoon in flight (the links ride with it), stays on whoever it drags or throws over him for as long as they are
 // moved, and on his Anchor while the line holds it and while he swings it round; then it is reeled back into his
-// fist. Driven from the state every frame (index.ts): nothing is spent on a Haul who throws no harpoon.
+// fist. Driven from the state every frame (index.ts): nothing is spent on a Rosmar who throws no harpoon.
 
 import * as THREE from "three";
 import type { RGB } from "../../gfx.ts";
@@ -137,7 +137,7 @@ export class HarpoonChain {
 
   constructor(private readonly kit: Kit) {}
 
-  /** Haul `owner` drawn at (x, z) holds the chain on `end` this frame. */
+  /** Rosmar `owner` drawn at (x, z) holds the chain on `end` this frame. */
   hold(owner: number, x: number, z: number, end: ChainEnd, col: [RGB, RGB], hex: THREE.ColorRepresentation): void {
     let l = this.lines.get(owner);
     if (!l) {

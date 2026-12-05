@@ -1,4 +1,4 @@
-// A mouth (Champion.mouth: Gulp). It holds one thing at a time, and everything about being held is here: what goes in
+// A mouth (Champion.mouth: Chanchu). It holds one thing at a time, and everything about being held is here: what goes in
 // (a shot caught by an open maw, what a tongue brings, whoever a Big Gulp takes), what it is like inside
 // (UnitBase.inside: off the field, tied to the holder), and how a thing comes out (spat, dropped, coughed up).
 

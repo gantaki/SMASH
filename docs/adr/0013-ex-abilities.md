@@ -54,7 +54,7 @@ shoves *and* for other ideas, with one EX a champion to start with.
 
 ## Amendment (December 2026): an EX timer of its own
 
-Rule 1's "runs on the button's own cooldown" cannot hold back an EX on a basic attack: Tally's Fanfire empties her drum,
+Rule 1's "runs on the button's own cooldown" cannot hold back an EX on a basic attack: Tala's Fanfire empties her drum,
 the drum is full again 0.8 s later, and the button's 0.1 s cooldown let every reload be another blast. An EX may now
 carry `exCooldown` (seconds): played, it puts its button on its cooldown as before **and** starts a timer of its own
 (`ChampionUnit.exCooldowns`, beside `cooldowns`; snapshotted with the state, so `PROTOCOL_VERSION` went to 6). The EX

@@ -1,4 +1,4 @@
-// Hush's parts (docs/VFX_GUIDE.md §9): every effect of hers is dust and lantern light. Ash grey, soot charcoal and one
+// Phalena's parts (docs/VFX_GUIDE.md §9): every effect of hers is dust and lantern light. Ash grey, soot charcoal and one
 // saturated colour, foxfire sulphur-lime (her lantern, the eye-spots of her wings): soft motes of scale dust drifting,
 // ash-grey puffs (normal blend), a pool or a cone of foxfire light, wing shapes. Calm and slow; nothing bursts harder
 // than it must. Dust, not earth: no rock, no cracks, nothing thrown up from the floor (that is Cairn's moss and stone).

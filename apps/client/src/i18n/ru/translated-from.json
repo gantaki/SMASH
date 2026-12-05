@@ -158,6 +158,8 @@
   "arena:frost.description": "Ice underfoot, a spiked wall all round, and a gate in each corner: what goes into one comes out of the opposite one, still sliding.",
   "arena:quay.name": "Mill Quay",
   "arena:quay.description": "A street between two canals that run opposite ways. The water is knee-deep and carries whoever is in it along the quay. Two walls and two stone guardians break the line from gate to gate.",
+  "arena:press.name": "The Press",
+  "arena:press.description": "A long hall between two spiked walls. When sudden death comes they close in, step by step, and crush whatever stands in their way.",
   "surface:stone.name": "Stone",
   "surface:stone.description": "Plain floor.",
   "surface:ice.name": "Ice",

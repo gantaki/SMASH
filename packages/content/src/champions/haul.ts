@@ -37,7 +37,7 @@ const FLING = {
  */
 export const haul: Champion = {
   id: "haul",
-  name: "Haul",
+  name: "Rosmar",
   role: "Walrus harpooner · melee",
   blurb: "A walrus with a harpoon: land it and they are his, dragged in, thrown over him or spun overhead. Miss, and he is a fat man with a gaff.",
   playable: true,

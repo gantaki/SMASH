@@ -1,4 +1,4 @@
-// Fold, the origami sorceress (GAME_DESIGN §3): a gate pair her Crane holds open (the lab's portal rules, owned by a
+// Senba, the origami sorceress (GAME_DESIGN §3): a gate pair her Crane holds open (the lab's portal rules, owned by a
 // champion and timed), a blink that goes to the Crane, a fold in the air that swallows shots and gives them back, a
 // polymorph that a set amount of damage breaks, and a crease that puts enemies at their mirror image.
 import { describe, expect, it } from "vitest";
@@ -11,11 +11,11 @@ import { createRng } from "./rng.ts";
 
 interface Scene {
   state: MatchState;
-  /** Fold (team 0). */
+  /** Senba (team 0). */
   a: ChampionUnit;
   /** The enemy (team 1). */
   b: ChampionUnit;
-  /** Fold's ally (team 0), in a 2v2; undefined in a duel. */
+  /** Senba's ally (team 0), in a 2v2; undefined in a duel. */
   ally?: ChampionUnit;
   pet: CompanionUnit;
   inputs: PlayerInput[];
@@ -23,7 +23,7 @@ interface Scene {
   run(seconds: number): SimEvent[];
 }
 
-/** Fold (slot 0) against `foe`, with `ally` beside her in a 2v2 when given; everyone human and standing still. */
+/** Senba (slot 0) against `foe`, with `ally` beside her in a 2v2 when given; everyone human and standing still. */
 function scene(foe = "grakk", ally?: string): Scene {
   const players = [
     { champion: "fold", controller: "human" as const },
@@ -86,7 +86,7 @@ const frogCircle = fold.abilities.e!;
 const foldOver = fold.abilities.ultimate!;
 const gateCmd = crane.command;
 if (dart.kind !== "projectile" || crease.kind !== "projectile" || !crease.onHit.knockback || slip.kind !== "blink" || !slip.toCompanion || pleat.kind !== "gravityWell" || pleat.ex?.kind !== "gravityWell" || frogCircle.kind !== "groundAoe" || foldOver.kind !== "foldOver" || gateCmd.kind !== "gate") {
-  throw new Error("Fold's kit changed shape: these tests are written for two shots (one that shoves), a blink to the companion, a gravity well with an EX that returns, a delayed circle, a fold-over and a gate pair");
+  throw new Error("Senba's kit changed shape: these tests are written for two shots (one that shoves), a blink to the companion, a gravity well with an EX that returns, a delayed circle, a fold-over and a gate pair");
 }
 /** From the press to the circle going off. */
 const frogAfter = frogCircle.castTime! + frogCircle.delay;
@@ -94,7 +94,7 @@ const frog = frogCircle.onHit.status!.find((st) => st.id === "frog")!;
 const foldStun = foldOver.onHit.status!.find((st) => st.id === "stun")!;
 
 /**
- * Fold, standing at (bx, bz), sends the Crane to (ax, az) and waits until it hangs there: her own gate is where she
+ * Senba, standing at (bx, bz), sends the Crane to (ax, az) and waits until it hangs there: her own gate is where she
  * stood, the Crane's under it. She is then put aside at `aside`, out of both rings.
  */
 function openGates(s: Scene, bx: number, bz: number, ax: number, az: number, aside = { x: -3, z: 10 }): Gate {
@@ -362,7 +362,7 @@ describe("Slip", () => {
 });
 
 describe("Pleat", () => {
-  /** Pyra at (3, 9) shoots a bolt west at Fold at (-3, 9), who folds the air in front of her as it flies (off the dais: no energy comes with time there). */
+  /** Pyra at (3, 9) shoots a bolt west at Senba at (-3, 9), who folds the air in front of her as it flies (off the dais: no energy comes with time there). */
   function shotAt(ex: boolean) {
     const s = scene("pyra");
     place(s.a, -3, 9);
@@ -630,7 +630,7 @@ describe("Fold Over", () => {
   });
 });
 
-describe("Fold's bot", () => {
+describe("Senba's bot", () => {
   const botCtx = (state: MatchState, seed: number): Ctx => ({ state, events: [], rng: createRng(seed), dt: TICK_DT });
 
   it("aims a dart into her own ring when the enemy stands in line with the far one and there is no straight shot", () => {

@@ -1,4 +1,4 @@
-// Haul's code effects (docs/VFX_GUIDE.md §9, "A champion's module"): seawater off a walrus, and the chain on his
+// Rosmar's code effects (docs/VFX_GUIDE.md §9, "A champion's module"): seawater off a walrus, and the chain on his
 // harpoon. The Belly Slide's wet streak and bow spray (BellySlide.ts), Blubber's shake and drips (Blubber.ts), both
 // thrown as the drops of water.ts; the Harpoon's chain to the harpoon, the catch and the Anchor (HarpoonChain.ts).
 // Each part answers to its ability's `vfx.code` (codes.ts), not to his name: whoever carries the code gets the effect.
@@ -34,16 +34,16 @@ export const haulFx: ChampionFxFactory = (kit) => {
   const slide = new BellySlide(kit, spray);
   const blubber = new Blubber(kit, spray);
   const chain = new HarpoonChain(kit);
-  /** By Haul: where his harpoon was last frame (while it flies), and the body it caught (while it is moved). */
+  /** By Rosmar: where his harpoon was last frame (while it flies), and the body it caught (while it is moved). */
   const shots = new Map<number, { x: number; z: number }>();
   const catches = new Map<number, number>();
   const sliding = new Set<number>();
   const seen = new Set<number>();
 
-  /** Whether `t` is moved by Haul `u` on his line: dragged to him, or thrown over him. */
+  /** Whether `t` is moved by Rosmar `u` on his line: dragged to him, or thrown over him. */
   const onLine = (t: { forced: ChampionUnit["forced"] }, u: ChampionUnit): boolean => !!t.forced && t.forced.source === u.id && (t.forced.kind === "pull" || t.forced.through === u.id);
 
-  /** Where Haul's chain ends this frame: his harpoon in flight, his Anchor on the line, the body it caught; or nowhere. */
+  /** Where Rosmar's chain ends this frame: his harpoon in flight, his Anchor on the line, the body it caught; or nowhere. */
   const chainEnd = (u: ChampionUnit, c: FxCtx): ChainEnd | null => {
     const shot = c.state.projectiles.find((p) => p.owner === u.id && is(codeOf(p.abilityId), "haul_harpoon"));
     if (shot) {

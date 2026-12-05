@@ -1,4 +1,4 @@
-// Hush's Flit (code effect `hush_flit`). The wind-up: her wings fold, dust drawn in to her, the lantern flares. Where she
+// Phalena's Flit (code effect `hush_flit`). The wind-up: her wings fold, dust drawn in to her, the lantern flares. Where she
 // leaves she breaks into a cloud of grey dust as wide as the puff: grey billows that hold their shape (normal blend),
 // her lantern's light glowing soft deep in it (the one ray-marched volume, few steps), pollen settling; it hangs most
 // of the blind and thins. The way she went: a short string of scales. Where she lands: a soft ring and a handful of
@@ -29,7 +29,7 @@ interface Cloud {
 
 export class Flit {
   private readonly clouds: Cloud[] = [];
-  /** Clouds built once and reused (two Hush can puff at once). */
+  /** Clouds built once and reused (two Phalena can puff at once). */
   private readonly spare: THREE.Mesh<THREE.BoxGeometry, THREE.ShaderMaterial>[] = [];
   private readonly haze = new Map<number, number>();
 

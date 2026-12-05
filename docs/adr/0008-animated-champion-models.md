@@ -34,10 +34,10 @@ GAME_DESIGN §7 plans a shared humanoid skeleton, clips and a state machine for 
    voxel-remeshed copy and carried over to the mesh (each leg only on its side), and its clips (idle, trot, gallop,
    bite, pounce, hit) keyed from gait functions, the legs by a two-bone solve to where each paw should stand, so
    planted paws neither slide nor sink. It plays through the same animator; a bite plays `bite`, the pounce landing
-   `pounce`. The Owl (Quill's first companion; no champion has it right now), a flyer, is built the same way by `tools/blender/owl_rig.py`: body, head, tail, three bones
+   `pounce`. The Owl (Hystrix's first companion; no champion has it right now), a flyer, is built the same way by `tools/blender/owl_rig.py`: body, head, tail, three bones
    a wing and the legs, and clips idle (hovering beats), walk and run (flight, leant in, faster beats), attack (wings
    flung forward with its feather volley) and hit; its origin is the middle of the body, lifted to its flying height
-   by the view. The Lantern Moth (Hush's) is built by `tools/blender/lantern_moth_rig.py` from a reference
+   by the view. The Lantern Moth (Phalena's) is built by `tools/blender/lantern_moth_rig.py` from a reference
    drawn from above (wings flat for the game camera): body, head, abdomen, antennae, a forewing of two bones and a
    hindwing a side, clips idle, walk, run, hit and `hang`, which the view plays standing in place of the idle while the
    moth holds its light (`Animator.locomote`'s `still`). Its glowing parts are an emissive map, the one a toon material

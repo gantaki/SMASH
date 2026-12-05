@@ -1,5 +1,5 @@
 // The December 2026 lift of the supports and the weaker kits (GAME_DESIGN §8): a blow that heals whoever dealt it
-// (OnHit.healsCaster), shields on the defence of kits whose defence is no full block, a regen on Haul's Blubber and a
+// (OnHit.healsCaster), shields on the defence of kits whose defence is no full block, a regen on Rosmar's Blubber and a
 // slow after his Harpoon's drag. Numbers come from the content; these hold what the sim does with them.
 import { describe, expect, it } from "vitest";
 import { cairn, feint, gochu, gulp, haul, hush, latch, lune, playableChampions, rules, trill, type AbilitySlot, type ChampionId } from "@smash/content";
@@ -63,7 +63,7 @@ const shieldOf = (list: readonly { id: string; amount?: number }[] | undefined) 
 // The classic arena: the line z = 4.5 from x = -9 to x = 6 is clear.
 
 describe("a blow that heals whoever dealt it", () => {
-  it("Hush's Mothdust heals her when it lands on an enemy champion, up to her heal cap", () => {
+  it("Phalena's Mothdust heals her when it lands on an enemy champion, up to her heal cap", () => {
     const s = scene(["hush", "grakk"]);
     const [a, b] = s.units as [ChampionUnit, ChampionUnit];
     place(a, -6, 4.5);
@@ -89,7 +89,7 @@ describe("a blow that heals whoever dealt it", () => {
     expect(healOf(ev, a)).toBe(0);
   });
 
-  it("Gulp's Tongue heals him for what it deals", () => {
+  it("Chanchu's Tongue heals him for what it deals", () => {
     const s = scene(["gulp", "grakk"]);
     const [a, b] = s.units as [ChampionUnit, ChampionUnit];
     place(a, -6, 4.5);
@@ -172,7 +172,7 @@ describe("shields on the defence", () => {
   });
 });
 
-describe("Haul", () => {
+describe("Rosmar", () => {
   it("Blubber guards him and gives him regen", () => {
     const s = scene(["haul", "grakk"]);
     const [a, b] = s.units as [ChampionUnit, ChampionUnit];
@@ -204,7 +204,7 @@ describe("shots at Battlerite's pace (docs/BATTLERITE_FEEL.md §4)", () => {
   // Its M1 flies at 30–37 m/s in our units, its M2 and E faster still: a slower shot is a miss against anyone who
   // walks, which the weakest kits paid for most (December 2026).
   const floor: Partial<Record<AbilitySlot, number>> = { primary: 30, secondary: 32, e: 34 };
-  // Below the floor on purpose: Haul's Harpoon (26 m/s) and Tangle (28 m/s), the owner's pick (4 December 2026).
+  // Below the floor on purpose: Rosmar's Harpoon (26 m/s) and Tangle (28 m/s), the owner's pick (4 December 2026).
   const slowOnPurpose = new Set(["haul.harpoon", "haul.tangle"]);
   for (const [slot, min] of Object.entries(floor) as [AbilitySlot, number][]) {
     it(`no ${slot} shot flies slower than ${min} m/s`, () => {
@@ -219,7 +219,7 @@ describe("shots at Battlerite's pace (docs/BATTLERITE_FEEL.md §4)", () => {
 
 // The second pass (4 December 2026): the melee kits the shields left behind get their own answer to them.
 describe("the divers' answer to a shield", () => {
-  it("Latch's Fang after a landing heals him", () => {
+  it("Atrax's Fang after a landing heals him", () => {
     const fang = latch.abilities.primary!;
     if (fang.kind !== "cone" || !fang.empoweredOnHit?.healsCaster) throw new Error("Fang is an empowered cone that heals");
     const s = scene(["latch", "pyra"]);
@@ -264,7 +264,7 @@ describe("the divers' answer to a shield", () => {
 
 // The third pass (4 December 2026): the ranged kits the divers came back for.
 describe("the ranged kits' answer to a diver", () => {
-  it("Feint's Switch leaves her with a shield, where she lands", () => {
+  it("Jana's Switch leaves her with a shield, where she lands", () => {
     const s = scene(["feint", "grakk"]);
     const [a, b] = s.units as [ChampionUnit, ChampionUnit];
     place(a, -6, 4.5);

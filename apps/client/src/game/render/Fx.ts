@@ -2,9 +2,9 @@
 // Readability rules (GAME_DESIGN §2): outline = team colour, fill = ability colour, fill progress = time left.
 
 import * as THREE from "three";
-import { abilityById, getChampion, type Ability, type ChannelAbility } from "@smash/content";
+import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { abilityOf, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, reach, ricochetPath, stanceAbility, statusStrength, statusTime, wallThrowPreview, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
+import { abilityOf, flightPoint, flingOf, planFlight, smashRadius, blinkTarget, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, onField, reach, ricochetPath, stanceAbility, statusStrength, statusTime, wallThrowPreview, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { INTERRUPT, TELEGRAPH, drawsWindUp, edgeRing, seenByEnemies, soften } from "./telegraph.ts";
 
@@ -25,6 +25,7 @@ import { BlinkTrail } from "./vfx/BlinkTrail.ts";
 import { codeOn } from "./vfx/codeEffects.ts";
 import type { SimEvent } from "@smash/sim";
 import { FireShots } from "./vfx/FireShots.ts";
+import { EnergyPillar } from "./vfx/EnergyPillar.ts";
 import { FlameShield } from "./vfx/FlameShield.ts";
 import { Firewall } from "./vfx/Firewall.ts";
 import { Kit } from "./vfx/kit.ts";
@@ -198,6 +199,10 @@ export class Fx {
   seenAt?: (state: MatchState, id: number, x: number, z: number) => boolean;
   readonly fireShots: FireShots;
   readonly flameShield: FlameShield;
+  /** A champion of the viewer's team fills its energy bar: a column of the bar's gold around it (vfx/EnergyPillar.ts). */
+  readonly energyPillar: EnergyPillar;
+  /** Whether each champion of the viewer's team had a full bar last frame: the column plays as it fills, not while it is full. */
+  private readonly energyFull = new Map<number, boolean>();
   /** Cairn's kit (earth.ts): each drawn for the ability that names it through `vfx.code`. */
   readonly maul: Maul;
   readonly raiseWall: RaiseWall;
@@ -255,12 +260,12 @@ export class Fx {
   /** An undo being wound up (RewindAbility): a line from each champion it will take back to where it will stand, by champion id. */
   private readonly rewinds = new Map<number, StripView & { end: THREE.Mesh }>();
   private readonly channels = new Map<number, AreaView>();
-  /** Gate pairs held by companions, and creases waiting to fold over (Fold). */
+  /** Gate pairs held by companions, and creases waiting to fold over (Senba). */
   private readonly gates = new Map<number, GateView>();
   private readonly folds = new Map<number, AreaView>();
   /** A catch held overhead (a grab): the path it will be thrown along. */
   private readonly heaves = new Map<number, StripView>();
-  /** A companion held on its owner's line before he rips it out (Haul's Anchor): the line, and the way it will fly. */
+  /** A companion held on its owner's line before he rips it out (Rosmar's Anchor): the line, and the way it will fly. */
   private readonly yanks = new Map<number, YankView>();
 
   constructor(
@@ -270,7 +275,7 @@ export class Fx {
     this.kit = new Kit(particles);
     // A hook's chain (and the thread of a line that reels its caster in) is made when its shot is. One that is hidden
     // from the start has its program compiled by the scene's warm-up (vfx/warm.ts warmHidden), not in the middle of
-    // a fight (docs/PERFORMANCE.md §1): the hook had no champion until Haul, Gulp and Latch, and nothing warmed it.
+    // a fight (docs/PERFORMANCE.md §1): the hook had no champion until Rosmar, Chanchu and Atrax, and nothing warmed it.
     const warmChain = new THREE.Line(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(new Float32Array(6), 3)), chainMat);
     warmChain.visible = false;
     warmChain.frustumCulled = false;
@@ -280,6 +285,7 @@ export class Fx {
     this.blinkTrail = new BlinkTrail(this.kit);
     this.fireShots = new FireShots(this.kit);
     this.flameShield = new FlameShield(this.kit);
+    this.energyPillar = new EnergyPillar(this.kit);
     this.maelstrom = new Maelstrom(this.kit);
     this.colosseum = new Colosseum(this.kit);
     this.ramen = new Ramen(this.kit);
@@ -430,13 +436,15 @@ export class Fx {
 
   private makeProjectile(p: Projectile, state: MatchState): ProjectileView {
     const group = new THREE.Group();
-    const quill = p.visual.shape === "quill";
-    const bullet = p.visual.shape === "bullet";
+    // A shot whose head a code effect draws in flight has no head of the view's own: no core, quill, bullet or prop.
+    const drawn = codeOn(this.shotCode(p, state), "flight");
+    const quill = !drawn && p.visual.shape === "quill";
+    const bullet = !drawn && p.visual.shape === "bullet";
     // Until the prop's model has loaded it is drawn as a plain core.
-    const prop = p.visual.shape === "prop" && p.visual.prop ? (propModel(p.visual.prop, p.visual.size) ?? undefined) : undefined;
+    const prop = !drawn && p.visual.shape === "prop" && p.visual.prop ? (propModel(p.visual.prop, p.visual.size) ?? undefined) : undefined;
     const coreSize = p.visual.shape === "prop" ? PROP_CORE : p.visual.size;
     // A shot drawn by a code effect in flight has no core: the effect draws its head.
-    const core = quill || bullet || prop || codeOn(this.shotCode(p, state), "flight") ? undefined : projectileCore(p.visual.core, p.visual.glow, coreSize, p.id);
+    const core = quill || bullet || prop || drawn ? undefined : projectileCore(p.visual.core, p.visual.glow, coreSize, p.id);
     const spin = prop ? new THREE.Group().add(prop) : undefined;
     if (spin) group.add(spin);
     else if (quill) {
@@ -1369,7 +1377,7 @@ export class Fx {
     }
     this.prune(this.heaves, seen);
 
-    // A companion held on its owner's line (Haul's Harpoon in his Anchor): the line, and the swing he will give it if
+    // A companion held on its owner's line (Rosmar's Harpoon in his Anchor): the line, and the swing he will give it if
     // the latch ends now, toward his aim, laid out by the sim's own planFlight; it fills as the latch runs out. Once
     // he swings it, the companion itself is the telegraph.
     seen.clear();
@@ -1740,10 +1748,26 @@ export class Fx {
       const q = pos(u);
       this.flameShield.hold(u.id, q.x, q.z, this.paletteOf(state, u.id, "#ff7a2b").col, dt);
     }
+    // The energy bar filled: the column plays once, around a champion of the viewer's own team (an enemy's energy is
+    // shown nowhere). One already full when first seen (a match that starts with free energy) does not play it.
+    for (const u of state.units) {
+      if (u.kind !== "champion" || u.team !== this.viewerTeam) continue;
+      const full = onField(u) && u.energy >= rules.energy.max;
+      const was = this.energyFull.get(u.id);
+      this.energyFull.set(u.id, full);
+      if (full && was === false && !this.hidden.has(u.id)) this.energyPillar.play(() => this.drawnAt(u.id));
+    }
     // Code effects not drawn this frame have ended.
     for (const k of this.kits) k.frame?.(this.ctx, dt);
     this.fireShots.endFrame();
     this.flameShield.endFrame();
+  }
+
+  /** Where unit `id` is drawn this frame, or null while it is off the field or hidden by the fog of war. */
+  private drawnAt(id: number): { x: number; z: number } | null {
+    const u = this.lastState?.units.find((v) => v.id === id);
+    if (!u || !onField(u) || this.hidden.has(id)) return null;
+    return this.ctx.pos(u);
   }
 
   /** The code effect that draws projectile `p`: its ability's, or for a companion's shot the companion's. */

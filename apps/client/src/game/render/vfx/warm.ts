@@ -21,7 +21,9 @@ import { Colosseum } from "./Colosseum.ts";
 import { FaultLine } from "./FaultLine.ts";
 import { FireShots } from "./FireShots.ts";
 import { Firewall } from "./Firewall.ts";
+import { EnergyPillar } from "./EnergyPillar.ts";
 import { FlameShield } from "./FlameShield.ts";
+import { imagesLoaded } from "./imageLoads.ts";
 import { Kit, flatMat, tex } from "./kit.ts";
 import { flameNova, flareAt, ringWave, scorch, smokeTexture } from "./light.ts";
 import { Maelstrom } from "./Maelstrom.ts";
@@ -85,6 +87,8 @@ function build(ctx: FxCtx | null): { kit: Kit; extra: THREE.Object3D[] } {
     scorch(kit, 0, 0, 1.5, 1, COL);
     flareAt(kit, tex().glow, 0, 1, 0, 2, 0.2);
   });
+  // The energy bar filling (any champion): its column, bands and the ring and flare it starts with.
+  quiet(() => new EnergyPillar(kit).play(() => ({ x: 0, z: 0 })));
   quiet(() => {
     const w = new WispBody(COL);
     extra.push(w.group, w.trail);
@@ -188,7 +192,11 @@ export function warmEffects(renderer: THREE.WebGLRenderer, scene: THREE.Scene, c
     }
   });
   for (const t of textures) renderer.initTexture(t);
-  const compiled = renderer.compileAsync(root, camera, scene).catch((e: unknown) => console.warn("[vfx warm-up] compile", e));
+  const compiled = Promise.all([
+    renderer.compileAsync(root, camera, scene).catch((e: unknown) => console.warn("[vfx warm-up] compile", e)),
+    // Pictures loaded from files (an effect's drawing) are uploaded when they are in; the fight waits for them.
+    imagesLoaded(renderer),
+  ]);
   return { root, compiled };
 }
 

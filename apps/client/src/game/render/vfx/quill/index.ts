@@ -1,4 +1,4 @@
-// Quill's code effects (docs/VFX_GUIDE.md §9, "A champion's module"): quills, real objects drawn instanced, each
+// Hystrix's code effects (docs/VFX_GUIDE.md §9, "A champion's module"): quills, real objects drawn instanced, each
 // leaving a thin tracer of venom light; venom glints where they strike, bone splinters, magenta motes; on the floor thin
 // arcs and streaks with an umber dark pass under them. The view keeps the quills in flight, the curled body, the raised
 // quills, the stuck ones and every gameplay telegraph; this module lights them.

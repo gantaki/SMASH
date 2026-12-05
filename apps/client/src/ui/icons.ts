@@ -36,7 +36,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   tteok: '<path d="M4 20 19 5"/><rect x="10" y="6" width="8" height="4" rx="2" transform="rotate(-45 14 8)"/>',
   kimchi: '<path d="M8 5h8v3l2 4v6c0 2-2 3-6 3s-6-1-6-3v-6l2-4z"/><path d="M6 8h12"/>',
   ramen: '<path d="M4 12h16c0 5-3 8-8 8s-8-3-8-8z"/><path d="M7 12c0-3 2-5 5-5s5 2 5 5"/><path d="M16 4l-4 6M19 5l-5 5"/>',
-  // Quill
+  // Hystrix
   spray: '<path d="M4 20 12 3M4 20 17 5M4 20 20 9M4 20 21 14"/><path d="M4 20 7 5"/>',
   needle: '<path d="M4 20 18 6"/><path d="M15 5l4-1-1 4"/><path d="M7 13l-3-1M11 9l-2-3"/>',
   tumble: '<circle cx="14" cy="12" r="6"/><path d="M14 6V3M19 8l2-2M20 12h3M19 16l2 2M14 18v3M9 16l-2 2"/><path d="M2 9h5M1 13h5M3 17h3"/>',
@@ -45,7 +45,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   hoglet: '<path d="M4 16c0-5 4-9 9-9 4 0 7 3 7 7l2 2h-5c-1 2-3 3-6 3-4 0-7-1-7-3z"/><path d="M8 8 7 4M12 7V3M16 8l2-4"/><circle cx="18" cy="13" r=".8"/>',
   quillburst: '<circle cx="12" cy="12" r="4"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5M4.9 4.9l3.5 3.5M15.6 15.6l3.5 3.5M4.9 19.1l3.5-3.5M15.6 8.4l3.5-3.5"/>',
   impaler: '<path d="M2 12h17"/><path d="M15 8l7 4-7 4z"/><path d="M5 9v6M8 10v4"/>',
-  // Tally
+  // Tala
   // A cartridge standing on its rim.
   bullet: '<path d="M9 21V10c0-4 1.5-6.5 3-7.5 1.5 1 3 3.5 3 7.5v11z"/><path d="M9 17h6M8 21h8"/>',
   // A long barrel with a sight ring at its muzzle.
@@ -58,7 +58,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   ticker: '<circle cx="12" cy="13" r="5"/><path d="M12 8V5M10 4h4M8 17l-2 3M16 17l2 3M7 12H4M17 12h3"/><path d="M12 11v2l1.5 1"/>',
   // The drum from its end: six chambers round the pin.
   drumfire: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="6.5" r="1.6"/><circle cx="16.8" cy="9.2" r="1.6"/><circle cx="16.8" cy="14.8" r="1.6"/><circle cx="12" cy="17.5" r="1.6"/><circle cx="7.2" cy="14.8" r="1.6"/><circle cx="7.2" cy="9.2" r="1.6"/><circle cx="12" cy="12" r="1"/>',
-  // Hush
+  // Phalena
   // A puff of dust flying on: a drifting trail and the bolt at its head.
   mothdust: '<circle cx="17" cy="7" r="3"/><path d="M3 21c3-1 5-4 8-5M6 15c2-1 4-3 6-4"/><circle cx="5" cy="19" r=".8"/><circle cx="9" cy="13" r=".8"/>',
   // A circle filling, and the z of a sleeper over it.
@@ -81,7 +81,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   quillrain: '<ellipse cx="12" cy="19" rx="8" ry="2.5"/><path d="M7 3v10M12 2v12M17 3v10"/><path d="M5.5 11 7 13l1.5-2M10.5 12l1.5 2 1.5-2M15.5 11l1.5 2 1.5-2"/>',
   owl: '<circle cx="12" cy="13" r="7"/><circle cx="9.5" cy="11.5" r="2"/><circle cx="14.5" cy="11.5" r="2"/><path d="M12 14v2M8 6l1 2M16 6l-1 2"/>',
   paw: '<circle cx="6.5" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="17.5" cy="10" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5-2 3-4 3-4 0-4-3z"/>',
-  // Feint (line icons until they are drawn)
+  // Jana (line icons until they are drawn)
   // A feather flying point first.
   quickFeather: '<path d="M4 20 20 4"/><path d="M20 4c-6 0-10 3-11 9l3 3c6-1 9-5 8-12z"/><path d="M9 13l3 3"/>',
   // Two feathers closing on one point from either side.
@@ -96,7 +96,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   double: '<circle cx="8" cy="7" r="3"/><path d="M3 20c0-5 2-8 5-8s5 3 5 8"/><circle cx="16" cy="7" r="3"/><path d="M13 13c1-.7 2-1 3-1 3 0 5 3 5 8"/>',
   // Five places on a ring.
   mirrors: '<circle cx="12" cy="12" r="8" stroke-dasharray="2 3"/><circle cx="12" cy="4" r="2"/><circle cx="19.6" cy="9.5" r="2"/><circle cx="16.7" cy="18.5" r="2"/><circle cx="7.3" cy="18.5" r="2"/><circle cx="4.4" cy="9.5" r="2"/>',
-  // Gulp (line icons until he has painted ones)
+  // Chanchu (line icons until he has painted ones)
   // A ball of spit on its way.
   spitball: '<circle cx="16" cy="8" r="4"/><path d="M4 20l6-6M5 14l3-2M10 21l2-3"/>',
   // A tongue out of the corner, its sticky tip.
@@ -113,7 +113,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   biggulp: '<path d="M3 9c0 7 4 11 9 11s9-4 9-11z"/><path d="M3 9c3-3 15-3 18 0"/><circle cx="9" cy="13" r="1.6"/><circle cx="15" cy="13" r="1.6"/>',
   // Out of the mouth and away.
   spitout: '<path d="M10 4a8 8 0 1 0 0 16"/><path d="M9 12h12M17 8l4 4-4 4"/>',
-  // Wick
+  // Tenebra
   // A drop of wax, a glint in it.
   drip: '<path d="M12 3c3 5 6 8 6 12a6 6 0 0 1-12 0c0-4 3-7 6-12z"/><path d="M9.5 15a2.5 2.5 0 0 0 2.5 2.5"/>',
   // A candle: its flame, and a run of wax down its side.
@@ -128,7 +128,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   snuffer: '<path d="M3 21l8-8"/><path d="M11 13c0-5 2-8 5-9 3 1 5 4 5 9z"/><path d="M11 13h10"/>',
   // A doll with a pin in it.
   effigy: '<circle cx="11" cy="6" r="3"/><path d="M11 9v7M5 12h12M11 16l-4 5M11 16l4 5"/><path d="M14 10l6-6"/><circle cx="20.5" cy="3.5" r=".8"/>',
-  // Latch (line icons until his are drawn)
+  // Atrax (line icons until his are drawn)
   // Two fangs.
   fang: '<path d="M7 4c0 7 1 12 4 16 1-5 0-11-1-16z"/><path d="M17 4c0 7-1 12-4 16-1-5 0-11 1-16z"/>',
   // A line from his feet to where it stuck on a wall.
@@ -143,7 +143,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   kite: '<circle cx="12" cy="8" r="5"/><path d="M12 13v4.500"/><circle cx="12" cy="19" r="1.600"/><path d="M10.500 18.500l-2.500-1M13.500 18.500l2.500-1M10.500 19.800l-2.500 1.200M13.500 19.800l2.500 1.200"/>',
   // From wall to wall.
   ricochet: '<path d="M3 3v18M21 3v18"/><path d="M5 20 19 15 5 10l14-5"/><path d="M15 4.500l4 .500-1.500 3.500"/>',
-  // Fold (a first draft: line icons only)
+  // Senba (a first draft: line icons only)
   // A paper dart, nose up and to the right, its fold down the middle.
   paperDart: '<path d="M21 3 3 10l7 3 3 8z"/><path d="M21 3 10 13"/>',
   // A sheet with one crease across it, and the wave it sends.
@@ -173,7 +173,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   tuningFork: '<path d="M9 3v8a3 3 0 0 0 6 0V3"/><path d="M12 14v7"/><path d="M9 21h6"/>',
   // Back to the start: an arrow turning back round a clock's hands.
   daCapo: '<path d="M4 12a8 8 0 1 0 2.5-5.8"/><path d="M6 2v5h5"/><path d="M12 8v4l-3 2"/>',
-  // Haul
+  // Rosmar
   // A pole with an iron hook at its end.
   gaff: '<path d="M4 20 15 9"/><path d="M15 9c2-4 7-2 6 2-.5 2-2 3-4 3"/>',
   // A barbed head on its shaft, the line trailing from its butt.

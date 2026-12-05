@@ -1,4 +1,4 @@
-// Tally: patina green, sun-bleached canvas, brass. Gunpowder, brass and clockwork: crisp tracers along the real path,
+// Tala: patina green, sun-bleached canvas, brass. Gunpowder, brass and clockwork: crisp tracers along the real path,
 // a short muzzle light, smoke that drifts and lingers, ticks and clicks made visible. Patina is the light (glow,
 // rings, tracer halos), powder the hot core of every shot, brass the metal (casings, spring, wire, the Ticker's shell);
 // brass is the light of one button only, the Drumfire, as in its approved Spine effect.
@@ -152,7 +152,7 @@ const wallMesh = (w, x, z, rotY = 0) => { const m = new THREE.Mesh(K.blockGeo(w,
 const slam = (p, along) => { K.flare(p.x, 1.1, p.z, 2.6, 0.18, POWDER); K.debris(p.x + along.x * 0.3, p.z + along.z * 0.3, 6, { mat: K.stdMat("#8f877a"), size: [0.07, 0.15], up: [3, 6], trail: false }); K.dustRing(p.x, p.z, 0.5, 6, { op: 0.28, speed: 2 }); };
 
 K.kit("tally", {
-  name: "Tally", body: "#5d7f6c",
+  name: "Tala", body: "#5d7f6c",
   pal: { hot: POWDER, main: PATINA, deep: DEEP, dark: DARK, yel: "#e2f3c4" },
   note: "Язык Тэлли — порох, латунь, часовая пружина. Патина — свет (свечение, кольца, ореол трассера), порох — горячее ядро каждого выстрела, латунь — металл: гильзы, пружина, проволока сети, корпус Тикера. Светом латунь становится на одной кнопке — Drumfire, как в его одобренном Spine. Так латунь остаётся акцентом-предметом, а не второй темой. Её Spine-вспышки, попадания, Kickback, Overwind, прицел винтовки и взрыв Тикера одобрены и остаются; код рисует то, чего Spine не может: трассер по настоящему пути, свет пули, дым, который висит, гильзы и шестерни под гравитацией, счёт барабана щелчками, сеть и фитиль Тикера.",
   takes: {

@@ -19,7 +19,7 @@ const LANDED: readonly StatusSpec[] = [{ id: "empowered", duration: 3 }];
  */
 export const latch: Champion = {
   id: "latch",
-  name: "Latch",
+  name: "Atrax",
   role: "Spider-masked assassin · melee",
   blurb: "Everyone throws you at a wall; he throws himself off one. Perches on his line, pounces off walls, and every landing makes his next strike heavy.",
   playable: true,

@@ -1051,7 +1051,7 @@ describe("rifts", () => {
   });
 
   it("a slam beside an erupting rift holds the body in the fire", () => {
-    // Quill nails Pyra to the concrete wall at x = 8 with a Long Quill; a rift runs along the wall's face.
+    // Hystrix nails Pyra to the concrete wall at x = 8 with a Long Quill; a rift runs along the wall's face.
     const s = scene("quill", "pyra");
     place(s.a, 4.4, 2);
     place(s.b, 6.3, 2);
@@ -1977,7 +1977,7 @@ describe("Lune", () => {
 
   it("flies: cannot be shoved, is not burned by a rift under her, and cannot cast", () => {
     // Her own Flight (back on Space since December 2026).
-    // Quill's Long Quill would throw her 3 m.
+    // Hystrix's Long Quill would throw her 3 m.
     const s = scene("lune", "quill");
     place(s.a, -4.5, 8);
     place(s.b, -4.5, 6);
@@ -2742,7 +2742,7 @@ describe("Gochu", () => {
 });
 
 describe("the Owl (a companion without a champion)", () => {
-  // It was Quill's; its eye for what is hidden is kept, so it is lent to him here.
+  // It was Hystrix's; its eye for what is hidden is kept, so it is lent to him here.
   const own = quill.companion;
   beforeAll(() => void Object.assign(quill, { companion: owl }));
   afterAll(() => void Object.assign(quill, { companion: own }));
@@ -2795,7 +2795,7 @@ describe("damage reduction (status `guard`)", () => {
   });
 });
 
-describe("Quill", () => {
+describe("Hystrix", () => {
   const ab = quill.abilities;
   const spray = ab.primary as Extract<Ability, { kind: "projectile" }>;
   const longQuill = ab.secondary as Extract<Ability, { kind: "projectile" }>;
@@ -2804,7 +2804,7 @@ describe("Quill", () => {
   const burst = ab.ultimate as Extract<Ability, { kind: "projectile" }>;
   const quillDamage = spray.onHit.damage;
   const barbs = quill.barbs!;
-  /** Quill with his quills up toward (aimX, aimZ). */
+  /** Hystrix with his quills up toward (aimX, aimZ). */
   const bristled = (s: Scene, aimX: number, aimZ: number) => {
     s.press(0, "q", aimX, aimZ);
     s.run((bristle.castTime ?? 0) + TICK_DT);
@@ -3185,7 +3185,7 @@ describe("Quill", () => {
     const spawned = of(ev, "projectileSpawn");
     expect(spawned).toHaveLength(burst.fan!.count + echo.fan.count);
     expect(spawned.filter((e) => e.owner === pet.id)).toHaveLength(echo.fan.count);
-    // Grakk, 2 m from the Hoglet and out of Quill's reach, takes one of its quills, credited to Quill.
+    // Grakk, 2 m from the Hoglet and out of Hystrix's reach, takes one of its quills, credited to Hystrix.
     expect(s.b.hp).toBe(s.b.maxHp - echo.projectile.onHit.damage);
     expect(of(ev, "damage").find((e) => e.target === s.b.id)?.source).toBe(s.a.id);
   });

@@ -8,9 +8,9 @@
 // extract_prop.py read only unpacked files. tests/assets.test.ts fails on a model left unpacked.
 //
 // The options keep what the client looks up and what the animator blends:
-//   -kn, -km   named nodes and materials (bones and helpers are found by name; Cairn and Tally have two materials)
+//   -kn, -km   named nodes and materials (bones and helpers are found by name; Cairn and Tala have two materials)
 //   -ac        constant tracks: a clip that holds a bone at rest must still drive it, or the clip under it (the legs'
-//              locomotion under an upper-body one-shot) shows through (Tally's helper bones hide her guns by scale)
+//              locomotion under an upper-body one-shot) shows through (Tala's helper bones hide her guns by scale)
 //   -af 0      the clips' own keys (24 fps from anim_import.py), not resampled
 //   -ce ext    EXT_meshopt_compression, the extension three's GLTFLoader reads
 // Textures stay as they are (JPEG): the npm build of gltfpack cannot encode KTX2 or WebP.

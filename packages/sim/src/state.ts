@@ -28,7 +28,7 @@ import {
   type ZoneSpec,
 } from "@smash/content";
 import { layoutIdOf, layoutObstacles, layoutRifts, layoutShards, type LayoutId } from "./surfaces.ts";
-import { arenaShape, groundIdOf, groundOf, labFits, spawnsOf, wallReach } from "./floor.ts";
+import { arenaOf, arenaOutline, groundIdOf, groundOf, labFits, restingPress, spawnsOf, wallReach } from "./floor.ts";
 import type { Vec2 } from "./math.ts";
 import { createStats, type MatchStats } from "./stats.ts";
 
@@ -877,6 +877,22 @@ export interface BotState {
   parryHold: boolean;
 }
 
+/**
+ * The Press's two moving walls (ArenaLayout.press, press.ts): where they stand, where the step under way takes them,
+ * and what they have struck in it.
+ */
+export interface PressState {
+  /** The layout's next step to begin (an index into its steps). */
+  step: number;
+  /** How far from the centre each of the two moving walls stands now, and where the step under way takes it. */
+  half: number;
+  target: number;
+  /** Seconds of the step's warning left before the walls move toward `target`; 0 while they move or stand. */
+  warn: number;
+  /** Units the walls have struck in the step under way: each once a step. */
+  struck: number[];
+}
+
 export interface MatchState {
   config: MatchConfig;
   tuning: Tuning;
@@ -901,6 +917,8 @@ export interface MatchState {
    * Both are the wall's reach while it has not started.
    */
   suddenDeath: { active: boolean; startedAt: number; zoneRadius: number; voidRadius: number };
+  /** The Press's moving walls (press.ts, ADR 0044); null on every other arena. */
+  press: PressState | null;
   rifts: Rift[];
   shards: Shard[];
   arenas: ArenaZone[];
@@ -1178,6 +1196,7 @@ export function createMatch(config: MatchConfig): MatchState {
     obstacles,
     orb: { alive: false, x: 0, z: 0, radius: arena.orb.radius, hp: 0, maxHp: arena.orb.hp, nextAt: arena.orb.spawnAt, lastHitter: -1, vx: 0, vz: 0, pusher: -1, pusherTeam: -1 },
     suddenDeath: { active: false, startedAt: 0, zoneRadius: arena.radius, voidRadius: arena.radius },
+    press: null,
     rifts: [],
     shards: [],
     arenas: [],
@@ -1258,7 +1277,8 @@ export function startRound(state: MatchState): void {
   state.orb.nextAt = arena.orb.spawnAt;
   state.orb.lastHitter = -1;
   resetOrbMotion(state.orb);
-  const reach = wallReach(arenaShape(state));
+  state.press = restingPress(arenaOf(state));
+  const reach = wallReach(arenaOutline(state));
   state.suddenDeath = { active: false, startedAt: 0, zoneRadius: reach, voidRadius: reach };
   state.bots = state.config.players.map(() => newBotState());
   state.roundTime = 0;

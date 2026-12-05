@@ -1,4 +1,4 @@
-// How Haul's Anchor lies, stands and flies (presentation only): the one place that says which way it points and where
+// How Rosmar's Anchor lies, stands and flies (presentation only): the one place that says which way it points and where
 // its eye (the ring at the top of its shank) is, so the model (CompanionView in Units.ts) and the chain on his harpoon
 // (vfx/haul/index.ts) agree on where the chain is made fast. It never spins about its own shank: thrown (R) it flies
 // crown first, the half ring of its arms leading; whirled before the throw it goes round on its chain by the eye,

@@ -1026,17 +1026,97 @@ body:has(.training.wide) .hud.spar .team.foe {
 .slot.ex-short svg {
   filter: saturate(0.4) brightness(0.65);
 }
+/* The ultimate is ready (the Crown): a double glow in the energy's gold breathes round the slot, set off by a dark
+   ring so it reads on the pale sand; two bright lights run round its rim (.rim), a sheen crosses the icon (.sheen),
+   the icon is lit and its key glows. Hud.ts adds both spans to the ultimate's slot. */
 .slot.ult.ready {
   box-shadow:
     0 0 0 2.5px var(--gold),
-    0 0 18px var(--c);
-  animation: pulse 0.9s infinite alternate;
+    0 0 0 7px var(--outline),
+    0 0 14px 9px rgba(255, 190, 50, 0.95),
+    0 0 44px 18px rgba(255, 120, 20, 0.55);
+  animation: pulse 1.1s ease-in-out infinite alternate;
 }
 @keyframes pulse {
   to {
     box-shadow:
       0 0 0 2.5px #fff3c4,
-      0 0 30px var(--c);
+      0 0 0 7px var(--outline),
+      0 0 20px 13px rgba(255, 214, 90, 1),
+      0 0 64px 26px rgba(255, 130, 30, 0.7);
+  }
+}
+.slot.ult.ready img {
+  filter: brightness(1.2) saturate(1.2);
+}
+.slot.ult.ready kbd {
+  color: #ffe08a;
+  text-shadow:
+    0 0 6px var(--gold),
+    0 1px 2px #000;
+}
+@property --rim-turn {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.slot .rim {
+  position: absolute;
+  inset: -5px;
+  border-radius: 21px;
+  padding: 4px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+  background: conic-gradient(
+    from var(--rim-turn),
+    rgba(255, 201, 60, 0) 0deg,
+    var(--gold) 110deg,
+    #fff 170deg,
+    rgba(255, 201, 60, 0) 180deg,
+    var(--gold) 290deg,
+    #fff 350deg,
+    rgba(255, 201, 60, 0) 360deg
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: rim-turn 1.6s linear infinite paused;
+}
+.slot.ult.ready .rim {
+  opacity: 1;
+  animation-play-state: running;
+}
+@keyframes rim-turn {
+  to {
+    --rim-turn: 360deg;
+  }
+}
+.slot .sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+.slot .sheen::after {
+  content: "";
+  position: absolute;
+  inset: -20%;
+  background: linear-gradient(115deg, transparent 40%, rgba(255, 250, 225, 0.75) 50%, transparent 60%);
+  transform: translateX(-120%);
+  opacity: 0;
+}
+.slot.ult.ready .sheen::after {
+  opacity: 1;
+  animation: sheen 2.4s 0.3s ease-in-out infinite;
+}
+@keyframes sheen {
+  45%,
+  100% {
+    transform: translateX(120%);
   }
 }
 /* Light around the ultimate's slot. While it is ready, motes rise past it (Hud.ts places them); the moment the bar
@@ -1089,12 +1169,29 @@ body:has(.training.wide) .hud.spar .team.foe {
 .slot .burst::before {
   content: "";
   position: absolute;
-  inset: 8px;
+  inset: 2px;
   border-radius: 20px;
   box-shadow:
-    0 0 0 2px #fff3c4,
-    0 0 16px 4px var(--c);
-  animation: burst-ring 0.55s ease-out forwards;
+    0 0 0 3px #fff,
+    0 0 26px 8px var(--gold);
+  animation: burst-ring 0.7s ease-out forwards;
+}
+.slot .burst i {
+  --c: var(--gold);
+}
+/* The moment the bar fills, the icon flashes white-gold and fades back. */
+.slot .flash {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(circle, #fff 0%, rgba(255, 236, 170, 0.9) 50%, rgba(255, 201, 60, 0.3) 100%);
+  animation: flash 0.5s ease-out forwards;
+}
+@keyframes flash {
+  to {
+    opacity: 0;
+  }
 }
 @keyframes burst-ring {
   from {
@@ -3291,6 +3388,8 @@ input.tp-value {
   }
   .slot.ult.ready,
   .slot .motes i,
+  .slot .rim,
+  .slot.ult.ready .sheen::after,
 
   .portrait,
   .hero-info > *,

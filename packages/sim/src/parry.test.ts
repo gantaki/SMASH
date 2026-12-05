@@ -64,7 +64,7 @@ describe("a bot against a parry", () => {
     expect(of(ev, "counter")).toEqual([]);
   });
 
-  it("Haul's bot holds Belly Slide and the anchor too: a slide that shoves and a thrown anchor strike whom they reach", () => {
+  it("Rosmar's bot holds Belly Slide and the anchor too: a slide that shoves and a thrown anchor strike whom they reach", () => {
     for (const seed of [5, 7, 9]) {
       const { state, inputs, a, b, ai } = scene("haul", seed);
       // Close enough that the slide is the way in.

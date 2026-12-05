@@ -1,4 +1,4 @@
-// Seawater off Haul, drawn as a liquid and not as smoke: drops with a dark rim and a glint that fly, stretch along
+// Seawater off Rosmar, drawn as a liquid and not as smoke: drops with a dark rim and a glint that fly, stretch along
 // their flight and fall, a wet splat where each lands (a big one throws two smaller back up), and wet floor that dries
 // from its edges inward, breaking up into puddles. Everything is in normal blend: water on the arena's floor reads by
 // being darker and glossier than it, where light (additive) would only wash the floor out and haze would read as

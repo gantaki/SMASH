@@ -371,7 +371,7 @@ function buildGochu(body: THREE.Object3D, mats: Mats): Rig {
 
 function buildQuill(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
-  // Umber fur, bone quills with venom-magenta tips, a dark snout: Quill's palette. A round, upright porcupine: from above
+  // Umber fur, bone quills with venom-magenta tips, a dark snout: Hystrix's palette. A round, upright porcupine: from above
   // the crown of quills fanning out behind him is the silhouette.
   const fur = M(0x5a4330);
   const belly = M(0xb09676);
@@ -449,7 +449,7 @@ function buildQuill(body: THREE.Object3D, mats: Mats): Rig {
 
 function buildTally(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
-  // Patina over brass and a canvas duster: Tally's palette, and her portrait's design: a brass automaton in the shape
+  // Patina over brass and a canvas duster: Tala's palette, and her portrait's design: a brass automaton in the shape
   // of a woman, a patina bodice and trousers, the drum of a revolver as her corset, long brass-wire hair under a wide
   // hat. From above the hat is the silhouette, and the six chambers round her waist are lit while they hold a round,
   // so the count is on the body as well as over the health bar.
@@ -1437,13 +1437,13 @@ export class ChampionView {
     });
   }
 
-  /** A scurry the model draws as a slide on its body (Haul's Belly Slide, `slide` in characters.ts). */
+  /** A scurry the model draws as a slide on its body (Rosmar's Belly Slide, `slide` in characters.ts). */
   private slidingScurry(u: ChampionUnit): boolean {
     const a = u.scurry && this.animator && abilityOf(u, u.scurry.slot);
     return !!a && !!abilityClip(this.rig.anim?.setup, a.id)?.slide;
   }
 
-  /** A scurry the model draws as a clip of its own (Quill's Recoil, a jump back) rather than run on the legs. */
+  /** A scurry the model draws as a clip of its own (Hystrix's Recoil, a jump back) rather than run on the legs. */
   private jumpingScurry(u: ChampionUnit): boolean {
     const a = u.scurry && this.animator && abilityOf(u, u.scurry.slot);
     return !!a && !!abilityClip(this.rig.anim?.setup, a.id);
@@ -1533,7 +1533,7 @@ export class ChampionView {
     const timed = u.dash ?? u.brace ?? u.roll;
     const held = u.channel ?? timed ?? statusOf(u, "bristle") ?? null;
     const action = u.cast ?? u.leap ?? held ?? (this.jumpingScurry(u) ? u.scurry : null);
-    // A slide that its own wind-up led into (Tally's Kickback: the blast, then thrown back) goes on with the clip the
+    // A slide that its own wind-up led into (Tala's Kickback: the blast, then thrown back) goes on with the clip the
     // wind-up started, fitted so the blast fell as it went off; it is not started again. Only while that clip still
     // drives the whole body: one started on the move (upper half only), or whose legs went back to the walk when she
     // moved in the wind-up, would leave the legs standing in the idle while she is carried back, so the slide starts
@@ -1643,7 +1643,7 @@ export class ChampionView {
     if (!u.dead) {
       // Leaning into a charge or banking sideways into a scurry. A charge with a clip of its own (the Ram) leans in
       // the clip and drives the legs too: the champion is not running then, it is carried by the dash. A scurry with
-      // a clip of its own (Quill's Recoil, a jump back) is drawn by it, neither banked nor run on the legs.
+      // a clip of its own (Hystrix's Recoil, a jump back) is drawn by it, neither banked nor run on the legs.
       const charge = !!u.dash && !!this.animator && !!abilityClip(this.rig.anim?.setup, abilityOf(u, u.dash.slot)?.id ?? "");
       const jumping = this.jumpingScurry(u);
       body.rotation.x = u.dash && !charge ? 0.45 : 0;
@@ -1870,7 +1870,7 @@ export class ChampionView {
       // Dust from under the ball.
       particles.emit(pose.x, 0.2, pose.z, { spd: 1.6, vy: 0.8, col: DUST_A, col2: DUST_B, life: 0.4, size: 0.4, jit: 0.5 });
     }
-    // A slide on the body leaves its own wet streak and spray (Haul's module, vfx/haul/BellySlide.ts).
+    // A slide on the body leaves its own wet streak and spray (Rosmar's module, vfx/haul/BellySlide.ts).
     if (u.scurry && !this.slidingScurry(u) && Math.random() < dt * 50) {
       particles.emit(pose.x, 0.35, pose.z, { spd: 1.4, vy: 0.9, col: this.pcol[0], col2: this.pcol[1], life: 0.35, size: 0.34, jit: 0.4 });
     }
@@ -2358,7 +2358,7 @@ export class CompanionView {
     this.wisp?.dispose();
   }
 
-  /** `line`: who holds it on his line, for Haul's Anchor (anchorLay.ts). */
+  /** `line`: who holds it on his line, for Rosmar's Anchor (anchorLay.ts). */
   update(c: CompanionUnit, pose: Pose, time: number, dt: number, line?: AnchorLine | null): void {
     this.root.visible = !c.dead;
     if (c.dead) return;
@@ -2562,7 +2562,7 @@ export class CompanionView {
       return;
     }
     if (this.kind === "anchor") {
-      // Whirled on its chain by the eye through the wind-up, then flying crown first along the aim; caught on Haul's
+      // Whirled on its chain by the eye through the wind-up, then flying crown first along the aim; caught on Rosmar's
       // line, pulled over toward him by the eye, then swung round him crown outward. Lying: stood on its crown where it
       // stopped. Never spun about its own shank. It settles quickly into each lay rather than jumping.
       const lay = anchorLay(c, pose.x, pose.z, pose.face, line ?? null);

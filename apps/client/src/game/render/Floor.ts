@@ -7,7 +7,7 @@
 
 import * as THREE from "three";
 import { arena, playableChampions, rules, type ArenaShape, type SurfaceKind } from "@smash/content";
-import { arenaOf, arenaShape, floorTiles, layoutIdOf, spikedWall, surfaceOfTile, tileFlow, wallCorners, wallReach, type FloorTile, type LayoutId, type MatchState } from "@smash/sim";
+import { arenaOf, arenaOutline, floorTiles, layoutIdOf, spikedWall, surfaceOfTile, tileFlow, wallCorners, wallReach, type FloorTile, type LayoutId, type MatchState } from "@smash/sim";
 import { arenaArtUrl, hash, lookOf, type ArenaArtId, type ArenaLook } from "./arenaLook.ts";
 import { G, TAU, basic, canvasTexture, rand } from "./gfx.ts";
 import { ENV_INK, addInk, inkMaterial, toon } from "./toon.ts";
@@ -31,7 +31,7 @@ const RIM_STONE = 0x6a5848;
 const RIM_FROZEN = 0x56697a;
 /** The same wall round a foundry: soot-dark basalt, iron teeth on it, taller. */
 const RIM_FORGED = 0x554c4a;
-const RIM_IRON = 0x3f3836;
+export const RIM_IRON = 0x3f3836;
 /** A wall's blocks are of two heights, turn about. */
 const RIM_HEIGHTS = [0.85, 1.25] as const;
 const RIM_FORGED_HEIGHTS = [0.95, 1.35] as const;
@@ -44,10 +44,10 @@ const CRYSTAL_GLOW = 0x4aa8ff;
 /** A polygonal wall's blocks are about this long. */
 const RIM_BLOCK = 1.6;
 /** Icicles along a spiked wall: how far apart, how long and thick, and the two heights they jut out at. */
-const ICICLE_STEP = 0.5;
-const ICICLE_LENGTH = 0.42;
-const ICICLE_RADIUS = 0.1;
-const ICICLE_HEIGHTS = [0.3, 0.68] as const;
+export const ICICLE_STEP = 0.5;
+export const ICICLE_LENGTH = 0.42;
+export const ICICLE_RADIUS = 0.1;
+export const ICICLE_HEIGHTS = [0.3, 0.68] as const;
 const ICICLE = 0xdff4ff;
 /** Tint of the slab's cut faces. */
 const SIDE: [number, number, number] = [0.58, 0.5, 0.44];
@@ -680,7 +680,8 @@ export class Floor implements Ground {
   readonly braziers: { x: number; y: number; z: number }[] = [];
 
   constructor(state: MatchState) {
-    const shape = arenaShape(state);
+    // Built where the wall stands at the start of a round: the Press's moving walls are PressWalls.ts.
+    const shape = arenaOutline(state);
     const look = lookOf(state);
     this.look = look;
     this.reach = wallReach(shape);
@@ -839,12 +840,17 @@ export class Floor implements Ground {
     this.group.add(dressed);
   }
 
-  /** A spiked wall: two staggered rows of icicles jutting in from its face (a slam into it hurts more). */
+  /**
+   * A spiked wall: two staggered rows of icicles jutting in from its face (a slam into it hurts more); iron spikes on a
+   * forged wall. Not on the Press's moving walls, which carry their own (PressWalls.ts).
+   */
   private addIcicles(state: MatchState, shape: ArenaShape, dummy: THREE.Object3D): void {
     if (spikedWall(state)) {
-      const spots = wallSpots(shape, ICICLE_STEP, ICICLE_LENGTH / 2 - 0.05);
+      const moving = arenaOf(state).press?.axis;
+      // A side faces x where the sine of its angle is ±1, z where it is 0.
+      const spots = wallSpots(shape, ICICLE_STEP, ICICLE_LENGTH / 2 - 0.05).filter((p) => !moving || (moving === "x") !== Math.abs(Math.sin(p.out)) > 0.5);
       const cone = new THREE.ConeGeometry(ICICLE_RADIUS, ICICLE_LENGTH, 6);
-      const icicles = new THREE.InstancedMesh(cone, toon(ICICLE), spots.length * ICICLE_HEIGHTS.length);
+      const icicles = new THREE.InstancedMesh(cone, toon(this.look.rim === "forged" ? RIM_IRON : ICICLE), spots.length * ICICLE_HEIGHTS.length);
       icicles.castShadow = true;
       let i = 0;
       spots.forEach((p, j) => {

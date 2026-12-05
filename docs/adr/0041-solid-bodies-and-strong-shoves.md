@@ -6,10 +6,10 @@ Status: accepted and built on 4 December 2026, at the owner's call. Builds on [A
 
 ADR 0029 made the material decide what a shove ends in, and put the answer in one table. The table answered for obstacles only, and only that one question:
 
-- **What a kit leaves on the field was not in it.** A companion lying as cover and the arena wall were a slam because the code said so, in four places. Haul's Anchor was hard by being in a loop over units in `cover` mode, not by anything its data said; a soft thing left by an R could not be declared at all. The check "a companion lying as cover" was written out 21 times in 9 files.
+- **What a kit leaves on the field was not in it.** A companion lying as cover and the arena wall were a slam because the code said so, in four places. Rosmar's Anchor was hard by being in a loop over units in `cover` mode, not by anything its data said; a soft thing left by an R could not be declared at all. The check "a companion lying as cover" was written out 21 times in 9 files.
 - **"What does this shove run into" was worked out four times**: by the shove (`moveForced`), by its forecast (`shoveOutcome`), by the bots' `wallBehind` (which looked only at where the shove would end, so a thin wall on the way was missed), and by Fold Over's `standsIn`. Two of them answered differently when two things were touched at once.
 - **The rest of what an obstacle kind is was a list of kinds in each file that asked**: what breaks in `combat.ts`, what is tall in `geometry.ts` and again in `vision.ts`, spikes in three places. ADR 0029's "a bench is one row, nothing in `combat.ts`" was not true.
-- **Every shove made an impact**, however short: a bumper's 2.2 m kick stunned against a wall beside it with nobody to credit, and so did the far end of Tally's Fanfire, which its own description calls a nudge.
+- **Every shove made an impact**, however short: a bumper's 2.2 m kick stunned against a wall beside it with nobody to credit, and so did the far end of Tala's Fanfire, which its own description calls a nudge.
 
 The owner asked for a clear line between what is hard (a wall slam) and what is soft (a blow against a crate or other wood), one that what an R puts on the field falls under too (the Anchor is hard while it lies), with weak shoves making no impact, and for it to be changed in one place from now on.
 
@@ -19,7 +19,7 @@ The owner asked for a clear line between what is hard (a wall slam) and what is 
    - an obstacle kind: a row of `OBSTACLES` (`arena.ts`), which holds everything else the rules ask of a kind as well (`breaks`, `tall`, `movable`, `spiked`, `groundOnly`);
    - the arena wall: `ARENA_WALL` (whether it is spiked stays the layout's);
    - what an R leaves lying: `CompanionDef.cover`. The Anchor, the Boulder and the Kimchi Jar are hard, the Hoglet hard and spiked (`spiked` moved in here);
-   - an effigy: `EffigyAbility.cover` (Wick's is hard, the owner's call: wax, but it stands like a wall).
+   - an effigy: `EffigyAbility.cover` (Tenebra's is hard, the owner's call: wax, but it stands like a wall).
    `content.test.ts` holds that every companion that lies as cover says what it is and no other does.
 2. **`BODY_IMPACT` turns a body into an outcome**: hard is a slam, soft a bump, springy a bounce. The numbers stay where they were (`rules.slam`, `rules.bump`, `rules.spikes`, `rules.bumper`, `rules.impact`).
 3. **One query asks what is solid**: `contactAt` in `packages/sim/src/solids.ts` gives what a body at a point touches (an obstacle, a unit lying as cover, the arena wall), how to set it back, and what that thing is made of. A unit is solid only while it lies as cover, and `liesAsCover` (`state.ts`) is the one place that is read. The shove, its forecast, the bots' `wallBehind` (now the forecast with a little slack, in `bot.ts`; it is told when what it asks about is a carry or a throw), Fold Over and a slide's "what stops me" all ask it.

@@ -14,12 +14,12 @@ script's header says its arguments, inputs and steps; each has a per-champion co
 
 | | Meshy (ADR 0008) | Tripo + hand-keyed clips (ADR 0040) |
 |---|---|---|
-| Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Quill: 23 k) |
+| Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Hystrix: 23 k; Jana: 32 k, decimated to 12 k by `tris`) |
 | Rig | Meshy's auto-rig, 24 bones, no fingers | Tripo's rig with the **Mixamo** preset, cleaned by `tripo_rig.py`: Meshy's bone names plus the fingers |
 | Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`); every ability's clip keyed by hand (`key_clips.py`) |
-| Champions | all but Quill | Quill |
+| Champions | all but Hystrix and Jana | Hystrix, Jana |
 
-**A body without legs** (Haul, a walrus sitting up on his blubber) is not rigged in Tripo: its Mixamo preset puts
+**A body without legs** (Rosmar, a walrus sitting up on his blubber) is not rigged in Tripo: its Mixamo preset puts
 leg bones into the body. `tools/blender/haul_rig.py` rigs his unrigged Tripo export (its colour map painted first,
 §3) on the same 24 bones by name, the leg chains laid in his side flippers, with weights set from his shells, his
 colour map and capsules round the limbs instead of an auto-rig, then collapsed to about 18 k triangles; its header
@@ -51,7 +51,7 @@ auto-rig takes a fist against a thigh for part of the leg, and a maul's head low
 ## 2. The body (Tripo)
 
 1. **Image to model.** Generate from the reference; try two or three seeds. Pick the face count by eye at the game
-   camera: lower until it stops reading, then one step up (Quill's 23 k; lower lost the snout and the paws). The
+   camera: lower until it stops reading, then one step up (Hystrix's 23 k; lower lost the snout and the paws). The
    budget is 10–15 k (`docs/PERFORMANCE.md` §4): say so in the PR when it is not met.
 2. **What it added.** Image-to-3D invents what it cannot see: a tail, a back plate, a second weapon. Note it; the rig
    script cuts it (`cut`), so there is no need to fix it in Tripo.
@@ -69,7 +69,7 @@ auto-rig takes a fist against a thigh for part of the leg, and a maul's head low
   game camera, not up close: check there before raising it.
 - **Detail is painted, not modelled** (`docs/PERFORMANCE.md` §3): a seam, a buckle, a scar.
 - **A flat colour map gets its shade painted in** by `tools/blender/paint_shade.py` (`-- <id> <in.glb> <out.glb>`,
-  config at its top): image-to-3D can return a body in one fill (Haul's blubber). It bakes, on the same UVs,
+  config at its top): image-to-3D can return a body in one fill (Rosmar's blubber). It bakes, on the same UVs,
   occlusion in creases and at contacts, a darker back, underside and floor line, and optionally ink lines of folds
   the mesh lacks, into the colour map only; no light, which is the toon material's. Only the image in the `.glb` is
   replaced, so it runs on Tripo's raw export or on a rigged one. `PAINT_PREVIEW=1` bakes small and fast to tune by.
@@ -90,14 +90,24 @@ The config (`CONFIG["<id>"]`):
 
 - `height`: meters before the view's ×1.22 (BODY_SCALE), matched to the roster on screen.
 - `texture`: the longer side in pixels.
-- `cut`: boxes of faces to delete, relative to the hips (Quill's tail: behind the hips, near the middle, at hip height).
+- `cut`: boxes of faces to delete, relative to the hips (Hystrix's tail: behind the hips, near the middle, at hip height).
 - `limbs`: an inner and an outer radius per limb segment. Tripo's auto-rig spreads the arm and leg bones far past the
   limbs; a bone keeps its weight only within these radii of its own segment, and what it loses goes to the spine.
-  **Too wide**, and the arm drags what is near it: Quill's crown tore open when his arms rose, and his face moved with
+  **Too wide**, and the arm drags what is near it: Hystrix's crown tore open when his arms rose, and his face moved with
   the shoulders. **Too narrow**, and the limb's own surface stays behind on the chest. Size each one round the limb
   plus what rides on it (a pauldron).
 - `head`: an ellipsoid round the Head joint inside which everything rides the Head bone alone (the face, the jaw, the
   ears), blended to the neck over `blend`.
+- `tris` (optional): collapse the body to about this many triangles after weighting, when Tripo's lowest face count
+  is still over the budget (Jana: 32 k to 12 k). The hair is where a Tripo head's faces are; collapsed evenly, the
+  face's UV seams smear (the mouth's corners). `keep_face` spares the face (the head ellipsoid's front, ahead of the
+  Head joint by more than `ahead`) by `factor` (1: kept whole, about 2.9 k of Jana's 12 k): look at it close up.
+
+What a cape or a held prop asks of the capsules (Jana): a mantle over the shoulders goes to the chest only if the
+arm's capsules are as thin as the arm, or it tears into spikes when the arms rise; a cape's panels behind the thighs
+are kept inside a wide, soft thigh capsule (Jana's 0.12 to 0.45), so each follows its leg partly and a long stride
+does not push the leg through a panel the hips alone would move; a hand mirror is kept on the hand by a hand capsule
+as long as the mirror (which only keeps weight the hand already had: the hips are not taken).
 
 Below the knee nothing is freed: a shin's surface stays on the shin even outside its capsule (boots are wide).
 
@@ -111,7 +121,7 @@ by hand in a scratch script shows a problem before any clip exists.
 ### 5.1 Locomotion and the flinch: `tools/blender/retarget_clips.py`
 
 ```bash
-blender -b --factory-startup --python tools/blender/retarget_clips.py -- <old build.glb> art-source/characters/<id>/tripo/rig.glb <out.glb>
+blender -b --factory-startup --python tools/blender/retarget_clips.py -- <old build.glb> art-source/characters/<id>/tripo/rig.glb <out.glb> [--plant]
 ```
 
 It moves every clip of a built model onto the new rig: each bone turns in world space as the old one turns from its
@@ -119,10 +129,20 @@ rest, after the new rest is aligned to the old one's directions (the two rigs' A
 scaled by the ratio of the hips' heights. Bones only the new rig has (fingers, `headfront`) follow their parent.
 
 - **The source must be unpacked**: Blender's importer reads no meshopt. Take it from a revision before it was packed
-  (`git show <rev>:assets/characters/<id>.glb > old.glb`), or keep the unpacked build of every model you make.
+  (`git show <rev>:assets/characters/<id>.glb > old.glb`), or from `art-source/characters/<id>/build/<id>.glb`, where
+  the unpacked build of every model made this way is committed (§6).
 - A remade champion takes its own old clips. A new champion takes idle, walk, run and hit from a roster champion
   with a similar build and gait, then gets its own `gait` (§7).
 - Keep only what the game plays: what the old build had for abilities is dropped in the next step (`drop`).
+- **`--plant`, for a donor of another build.** Turned bone for bone, a leg of other proportions does not put its
+  foot where the donor's was: Jana on Lune's walk sank 8.6 cm into the floor. With `--plant` the hips' height is
+  scaled as before, then each ankle stands off its own hip joint as the donor's stands off its (scaled like the hips),
+  laid on the donor's sole height (the sole's lowest point, the toe's bend included) by a two-bone leg IK, the knee
+  bent the way the donor's bends, the foot pointing where the hips face (`SPLAY` turns the toes out a little), and the
+  hips are lowered where a leg cannot reach. Not off the new rig's own rest: an A-pose with the feet apart (Jana's)
+  plus the donor's travel straddles, and a rest that splays the toes would splay them in every pose.
+  Use it whenever the soles of a clip from another champion read off the floor in `clip_review.py`; a remade champion
+  taking its own clips does not need it.
 
 ### 5.2 Abilities: `tools/blender/key_clips.py`
 
@@ -148,7 +168,7 @@ How to key an ability's clip:
    `charge` clip is the gather alone, and the release its own clip from the gathered pose.
 3. **Make it read from above.** The game camera looks down about 64°: what sells a move is the arms' reach along
    the aim and the chest's turn, not the knees. Exaggerate the reach; square the shoulders when both arms act
-   together (Quill's stance stands half-turned, and an unsquared push came out lopsided).
+   together (Hystrix's stance stands half-turned, and an unsquared push came out lopsided).
 4. **Symmetry**: limb keys apply to both sides mirrored; a one-armed move overrides the other side with `L`/`R`.
 5. **The strike** is the blow's frame over the clip's length (Quill Spray: frame 8 of 19, 0.42). Put the hands where
    the shot appears to come from at that frame (§6).
@@ -161,8 +181,9 @@ How to key an ability's clip:
    <keyed.glb> <out dir> [clip ...]`. It draws every other frame from the game's camera, the side and the front, and
    prints the soles' height (a planted foot reads about 0), the hips' height, the hands' speed (its peak is the blow)
    and the pose jump at a one-shot's ends (large values pop when the animator cross-fades).
-2. **Install and pack**: copy the build to `assets/characters/<id>.glb` and run `pnpm models:pack <id>`. Keep the
-   unpacked file outside the repository: it is the source of every later rebuild and retarget.
+2. **Install and pack**: copy the build to `assets/characters/<id>.glb` and run `pnpm models:pack <id>`. Commit the
+   unpacked file as `art-source/characters/<id>/build/<id>.glb` (`art-source/.gitignore` lets it through, with a
+   Tripo body's `tripo/rig.glb`): it is the source of every later rebuild and retarget.
 3. **In the game**: `pnpm dev`, the training range, each button pressed. In Playwright, step the page's clock to see a
    wind-up frame by frame: `page.clock.install()`, then `page.clock.pauseAt(now + 4000)` with `now` the page's own
    `Date.now()`, then `page.clock.runFor(step)` between screenshots. Keep the aim point on screen or the press does
@@ -171,10 +192,10 @@ How to key an ability's clip:
 4. **Measure where the hands are** for the effects. An effect that draws something in a paw (a held quill, a flare)
    reads the paw's place from a table in its module, measured on the model in the game: step the clock through the
    wind-up and read the hand bone's world position (`window.__smash.view.scene`, the bone by name) against the unit's
-   position and aim, as metres ahead, to the side and up (Quill: `PAWS` in `vfx/quill/Spray.ts`, `PAW_PATH` in
+   position and aim, as metres ahead, to the side and up (Hystrix: `PAWS` in `vfx/quill/Spray.ts`, `PAW_PATH` in
    `vfx/quill/LongQuill.ts`). Re-measure after changing a pose.
 5. **Shots fly at the view's height** (1.15 m, `Fx.ts`), wherever the hand is. If the clip lets go higher, the effect
-   carries the eye from the hand down to the shot (Quill's tracers start at the paw's height and come down over their
+   carries the eye from the hand down to the shot (Hystrix's tracers start at the paw's height and come down over their
    first length, `vfx/quill/Flight.ts`), or the pose lets go lower.
 6. **Budgets**: triangles and bones against `docs/PERFORMANCE.md` §4, the download size in the PR. A champion
    with a new kind of ability also goes through `node tools/perf/cast_programs.cjs <Name>` (§1 there).
@@ -196,22 +217,27 @@ Then update the champion's art paragraph in `docs/GAME_DESIGN.md` (what each cli
 
 ## 8. Rebuilding
 
-The commands from the source in order, with the unpacked builds kept in a scratch folder (`$S`):
+The commands from the source in order, with the intermediate builds in a scratch folder (`$S`). The rig and the
+finished unpacked build are committed (`art-source/characters/<id>/tripo/rig.glb`, `.../build/<id>.glb`); the raw
+Tripo mesh is not (tens of megabytes), so the first command needs it from wherever it is backed up.
 
 ```bash
 blender -b --factory-startup --python tools/blender/tripo_rig.py -- <id> art-source/characters/<id>/tripo/<id>_tripo.glb art-source/characters/<id>/tripo/rig.glb
 ```
 
 ```bash
-blender -b --factory-startup --python tools/blender/retarget_clips.py -- $S/<id>_old.glb art-source/characters/<id>/tripo/rig.glb $S/<id>_rt.glb
+blender -b --factory-startup --python tools/blender/retarget_clips.py -- $S/<id>_old.glb art-source/characters/<id>/tripo/rig.glb $S/<id>_rt.glb [--plant]
 ```
+
+(Jana: `$S/lune_old.glb`, Lune's unpacked build, with `--plant`.)
 
 ```bash
 blender -b --factory-startup --python tools/blender/key_clips.py -- <id> $S/<id>_rt.glb $S/<id>_keyed.glb
 ```
 
 ```bash
-cp $S/<id>_keyed.glb assets/characters/<id>.glb && pnpm models:pack <id>
+cp $S/<id>_keyed.glb art-source/characters/<id>/build/<id>.glb && cp $S/<id>_keyed.glb assets/characters/<id>.glb && pnpm models:pack <id>
 ```
 
-A change to a pose only needs the last two.
+A change to a pose only needs the last two, and can start from the committed build: `key_clips.py` replaces the
+clips of the same name, so `art-source/characters/<id>/build/<id>.glb` is its input as well as its output.

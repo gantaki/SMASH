@@ -171,6 +171,10 @@ export type SimEvent =
   | { t: "obstacleVoid"; id: number; kind: ObstacleKind; x: number; z: number }
   /** A wall was raised by an ability. */
   | { t: "wallRaise"; id: number; x: number; z: number }
+  /** The Press's walls warn of their next step (press.ts): they will close in to `half` meters from the centre. */
+  | { t: "pressWarn"; half: number }
+  /** The Press's walls start moving in. */
+  | { t: "pressMove"; half: number }
   /** A raised wall's time was up and it crumbled. */
   | { t: "wallExpire"; id: number; x: number; z: number }
   /** A gravity well opened at (x, z). */
@@ -250,7 +254,7 @@ export type SimEvent =
   | { t: "mawBlock"; unit: number; attacker: number }
   /** A rider (the `ride` command) settled on `host`. */
   | { t: "companionRide"; unit: number; host: number; x: number; z: number }
-  // ---------- Wick's hexes ----------
+  // ---------- Tenebra's hexes ----------
   /** A jinxed champion started an ability and lost it (status `jinx`): the button is on the jinx's cooldown instead. */
   | { t: "fizzle"; unit: number; slot: AbilitySlot; abilityId: string }
   /** A doom on `unit` was fed by the champion that put it on (OnHit.feedsDoom): fed `fed` times, it will deal `amount`. */
@@ -291,7 +295,7 @@ export type SimEvent =
   | { t: "ricochetBounce"; unit: number; x: number; z: number; dx: number; dz: number; bounces: number }
   /** A ricochet passed through `target` (a unit id, -1 the orb): its `pass`-th time through that one, from 1. */
   | { t: "ricochetPass"; unit: number; target: number; pass: number; x: number; z: number; abilityId: string }
-  // ---------- Fold (a first draft) ----------
+  // ---------- Senba (a first draft) ----------
   /** A gate pair opened (the `gate` command): its companion hangs over the ring at (ax, az); the other is at (bx, bz). */
   | { t: "gateOpen"; id: number; ax: number; az: number; bx: number; bz: number; radius: number }
   /** A gate pair shut: its companion left, was killed, or was sent on to another place. */

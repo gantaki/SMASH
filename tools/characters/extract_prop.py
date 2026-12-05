@@ -6,7 +6,7 @@
 Takes assets/characters/<champion>.glb as tools/blender/anim_import.py built it (before `pnpm models:pack`: a packed
 model is refused), keeps the triangles whose three vertices are bound only to `bone` (weight > 0.98: a prop rides its
 bone rigidly, ADR 0008), and of those the largest connected piece (the hand's palm is bound to the same bone, but is a piece of its own),
-or with --whole every piece (a helper bone that carries the prop alone, made of more than one shell: Haul's harpoon). The piece is laid out for
+or with --whole every piece (a helper bone that carries the prop alone, made of more than one shell: Rosmar's harpoon). The piece is laid out for
 flight: its longest axis (the haft) along +z with the heavier end (the head) forward, its flattest axis (the blade's
 normal) along +y, so it lies flat seen from above, and the origin at its centre of mass (area-weighted), which it spins
 about. Sizes stay as in the model. The texture is cropped to what the piece uses and at most TEXTURE px. Needs numpy and Pillow.

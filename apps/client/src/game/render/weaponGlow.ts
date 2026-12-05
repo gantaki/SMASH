@@ -1,4 +1,4 @@
-// The weapon in a model's hand, lit while its chain's last swing is ready (ConeAbility.combo): Haul's harpoon glows
+// The weapon in a model's hand, lit while its chain's last swing is ready (ConeAbility.combo): Rosmar's harpoon glows
 // while his next thrust of the Gaff is the one that hooks. A shell over the weapon's own triangles (those bound only to
 // its bone, as extract_prop.py cuts a thrown prop), on the same skeleton, drawn added onto it: it bends with every clip,
 // and needs nothing from the model's build. Presentation only. Drawn, never a light (docs/VFX_GUIDE.md §0).

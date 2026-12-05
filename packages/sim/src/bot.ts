@@ -31,9 +31,12 @@ import { daisRadius, gateOf, portalsOf } from "./surfaces.ts";
 import { visibleTo } from "./vision.ts";
 import { anchorOf, leapReach } from "./perch.ts";
 import { ricochetPath } from "./ricochet.ts";
+import { pressTarget } from "./press.ts";
 import { champions, companionOf, doublesOf, emptyInput, isDouble, liesAsCover, onField, isEffigy, unitById, type BotState, type ChampionUnit, type Gate, type MatchState, type Obstacle, type PlayerInput, type Shard, type Unit } from "./state.ts";
 
 const EDGE_MARGIN = 3.5;
+/** Room a bot keeps from where the Press's walls are about to come (press.ts), past the wall's own margin. */
+const PRESS_MARGIN = 0.8;
 /** A boulder the bot charges rolls this far past the enemy it was sent at (meters). */
 const ROLL_OVERSHOOT = 1.5;
 /** How near the point a held slide was aimed at the bot lets go (numerical: it moves a step a tick). */
@@ -436,7 +439,7 @@ function holdAgainstParry(ctx: Ctx, b: ChampionUnit, input: PlayerInput): void {
     if (a.kind === "encore") return !!a.onEnemy && meets(b, () => a.range, a.radius);
     // A slide that shoves (ScurryAbility.shoves) strikes whom it reaches on the way; one away from the enemy is a way out.
     if (a.kind === "scurry") return !!a.shoves && meets(b, (d) => Math.min(Math.max(d, a.minRange), a.maxRange), b.radius);
-    // A companion sent rolling with a blow (Haul's anchor) strikes whom it meets on its line from where it lies.
+    // A companion sent rolling with a blow (Rosmar's anchor) strikes whom it meets on its line from where it lies.
     if (a.kind === "companionCommand") {
       const def = getChampion(b.champion).companion;
       const cmd = def?.command;
@@ -605,7 +608,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
       const uz = wl > 0.2 ? wz / wl : -Math.cos(b.face);
       return press(slot, { x: b.x - ux * 3, z: b.z - uz * 3 });
     }
-    // A melt that runs (Wick's Smoke) goes nowhere by its aim: the bot walks on from under it, where it was going.
+    // A melt that runs (Tenebra's Smoke) goes nowhere by its aim: the bot walks on from under it, where it was going.
     const runs = a?.kind === "melt" && a.moveMultiplier > 1;
     if (a?.kind !== "blink" && a?.kind !== "leap" && a?.kind !== "dash" && a?.kind !== "scurry" && a?.kind !== "switch" && !runs) return null;
     return press(slot, aim);
@@ -716,6 +719,17 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     fx -= (b.x / bc) * kZone;
     fz -= (b.z / bc) * kZone;
   }
+  // Out of the way of the Press's walls, once the floor warns where they will pass: as hard as away from the void.
+  const closing = pressTarget(state);
+  if (closing) {
+    const along = closing.axis === "x" ? b.x : b.z;
+    const pressLim = closing.half - arena.wallMargin - b.radius - PRESS_MARGIN;
+    if (Math.abs(along) > pressLim) {
+      const k = (Math.abs(along) - pressLim) * 1.6 + 1.2;
+      if (closing.axis === "x") fx -= Math.sign(along) * k;
+      else fz -= Math.sign(along) * k;
+    }
+  }
   for (const o of state.obstacles) {
     const pen = obstaclePenetration(o, b.x, b.z, b.radius + OBSTACLE_MARGIN);
     if (pen) {
@@ -782,7 +796,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     return press(slot, p, ex?.kind === "fakeOut" && !!ex.cloud && (comes || d < ex.cloud.radius + p.radius));
   };
   // (A switch trades places with the bot's double, or blinks: either way it is somewhere else.)
-  // (A melt that carries the bot faster than it walks is a way out as well: Wick's Smoke. It walks on away from them.)
+  // (A melt that carries the bot faster than it walks is a way out as well: Tenebra's Smoke. It walks on away from them.)
   const mobilitySlot = blocked(b, "mobility") ? null : findSlot(b, (a) => a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "recoil" || a.kind === "switch" || (a.kind === "melt" && a.moveMultiplier > 1));
   // A buff that guards (a share off every hit for a moment): raised against a blow it sees coming, like a counter.
   const guardSlot = findSlot(b, (a) => a.kind === "buff" && a.status.some((st) => st.id === "guard"));
@@ -801,7 +815,7 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   const mawSlot = mawFound && !abilityBlocked(b, mawFound, kitAbility(b, mawFound)!) ? mawFound : null;
   const volley = state.projectiles.filter((q) => q.team !== b.team && Math.hypot(q.x - b.x, q.z - b.z) < MAW_VOLLEY_RANGE).length >= MAW_VOLLEY;
   const mawEx = !!mawSlot && !!exOf(mawSlot) && (volley || b.energy < EX_ENERGY_CAP);
-  // The melt that nothing reaches (Wick's Melt), sunk into under a blow; a melt to run in (her Smoke) is a way out.
+  // The melt that nothing reaches (Tenebra's Melt), sunk into under a blow; a melt to run in (her Smoke) is a way out.
   const meltSlot = findSlot(b, (a) => a.kind === "melt" && a.invulnerable !== false);
   // The EX well gives the shots back: paid for while the bar is not being kept for the ultimate.
   const wellEx = !!wellSlot && !!exOf(wellSlot) && b.energy < EX_ENERGY_CAP;

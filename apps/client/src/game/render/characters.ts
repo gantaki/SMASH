@@ -32,7 +32,7 @@ import type { Gait } from "./animator.ts";
  *   then held until the ability goes, when `clip` plays. A scurry with a clip is drawn as that clip (a jump), not
  *   run on the legs. A heave's `carry` is the clip held while it holds its catch overhead (fitted to the hold), and
  *   `toss` the one played when it throws it; `clip` is then its wind-up's (the grab). A scurry's clip with `slide` is
- *   a slide on the body (Haul's Belly Slide): the model faces the way it goes, the scurry takes that share of the clip
+ *   a slide on the body (Rosmar's Belly Slide): the model faces the way it goes, the scurry takes that share of the clip
  *   and the rest of it (getting up) plays after it.
  *   Abilities not listed play nothing of their own.
  */
@@ -40,7 +40,7 @@ export interface ModelAnim {
   weapon: string;
   /**
    * The bone the weapon in hand rides alone, lit while the basic attack's chain has its last swing ready
-   * (ConeAbility.combo; render/weaponGlow.ts). Haul's harpoon.
+   * (ConeAbility.combo; render/weaponGlow.ts). Rosmar's harpoon.
    */
   glow?: string;
   gait: Gait;
@@ -207,6 +207,32 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       },
     },
   },
+  feint: {
+    swingAxis: "x",
+    anim: {
+      // Made in Tripo (tripo_rig.py); idle, walk, run and hit retargeted from Lune's build with the feet planted
+      // (retarget_clips.py --plant), the rest keyed by hand (key_clips.py). The hand mirror rides her left hand in
+      // every clip; the right hand throws.
+      weapon: "RightHand",
+      gait: { walk: 2.07, run: 7.14 },
+      abilities: {
+        // The strike is where the throwing hand arrives: the backhand flick of the Quick Feather (frame 8 of 18), the
+        // overhand dart of the Pincer (15 of 28), the underhand toss of the Lure with the mirror flashed (9 of 22),
+        // the cape wrapped round her in the Switch (3 of 14; her doubles wrap with her, so it gives none of them
+        // away), both arms flung up for the Hall of Mirrors (12 of 26). The Fake Out and the Double have no wind-up:
+        // the bluff (the mirror up before her face, the other hand flourished) plays as the stance begins, for her own
+        // team only (the other team is shown no Fake Out); the Double's reveal (the hand swept out ahead, palm up)
+        // plays for everyone, made with her by every double the other team sees.
+        "feint.quickFeather": { clip: "flick", strike: 0.44 },
+        "feint.pincer": { clip: "dart", strike: 0.54 },
+        "feint.lure": { clip: "lure", strike: 0.41 },
+        "feint.switch": { clip: "switch", strike: 0.21 },
+        "feint.fakeOut": "bluff",
+        "feint.double": "conjure",
+        "feint.hallOfMirrors": { clip: "mirrors", strike: 0.46 },
+      },
+    },
+  },
   hush: {
     swingAxis: "x",
     anim: {
@@ -275,14 +301,14 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
     swingAxis: "y",
     anim: { weapon: "Head", gait: { walk: 1.72, run: 5.95 }, abilities: {} },
   },
-  // Quill's companion (tools/blender/owl_rig.py: its own skeleton and clips idle (hovering), walk and run (flying),
+  // Hystrix's companion (tools/blender/owl_rig.py: its own skeleton and clips idle (hovering), walk and run (flying),
   // attack, hit). Its origin is the middle of the body, and the view lifts it to its flying height. The gait only
   // sets how fast the wings beat: speed / run is the flight clip's time scale.
   owl: {
     swingAxis: "y",
     anim: { weapon: "Head", gait: { walk: 3, run: 7, minScale: 1 }, abilities: {} },
   },
-  // Hush's companion (tools/blender/lantern_moth_rig.py: its own skeleton and clips idle (hovering), walk and run
+  // Phalena's companion (tools/blender/lantern_moth_rig.py: its own skeleton and clips idle (hovering), walk and run
   // (flying), hang (holding its light, played instead of idle while it hangs), hit). Wings spread flat for the camera
   // above; the glowing abdomen and eye-spots carry an emissive map. Its origin is the middle of the body, lifted to its
   // flying height by the view, and as for the Owl the gait only sets how fast the wings beat.

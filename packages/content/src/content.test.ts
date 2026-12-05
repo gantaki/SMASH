@@ -130,11 +130,11 @@ describe("champion content", () => {
         const { primary, secondary, mobility, q } = c.abilities;
         // New ability kinds get added to these lists together with the kind.
         expect(["projectile", "cone", "smash"], primary!.id).toContain(primary!.kind);
-        // A delayed circle is a signature too when it is control, not a second blast (Hush's Lullaby).
+        // A delayed circle is a signature too when it is control, not a second blast (Phalena's Lullaby).
         // A shot only allies catch, which gives one of their buttons back, is a support's signature (Trill's Encore).
         expect(["projectile", "cone", "wall", "groundAoe", "encore"], secondary!.id).toContain(secondary!.kind);
-        // (A switch trades places with the champion's double, or blinks and leaves a still image: Feint's. A melt that
-        // carries its champion faster than a walk, under the floor or as smoke, is Battlerite's Burrow: Wick's.)
+        // (A switch trades places with the champion's double, or blinks and leaves a still image: Jana's. A melt that
+        // carries its champion faster than a walk, under the floor or as smoke, is Battlerite's Burrow: Tenebra's.)
         expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil", "switch", "melt"], mobility!.id).toContain(mobility!.kind);
         if (mobility!.kind === "melt") expect(mobility!.moveMultiplier, mobility!.id).toBeGreaterThan(1);
         // A buff that throws off what holds the caster (a cleanse) defends too: it is the answer to a snare or a pin.
@@ -143,13 +143,13 @@ describe("champion content", () => {
         const gust = q!.kind === "cone" && !!q!.onHit.knockback && !!q!.onHit.status?.some((s) => s.id === "weaken");
         // A blast that also turns shots away from her defends against both a dive and a volley (Lune's Repulse).
         const repulse = q!.kind === "nova" && !!q!.deflect;
-        // A stance that turns the next direct hit into a popped double defends as a counter does (Feint's Fake Out).
-        // A mouth held open swallows the shot or the blow that comes at it from in front (Gulp's Open Wide).
+        // A stance that turns the next direct hit into a popped double defends as a counter does (Jana's Fake Out).
+        // A mouth held open swallows the shot or the blow that comes at it from in front (Chanchu's Open Wide).
         const maw = q!.kind === "maw";
-        // Sinking out of reach for a moment, untouchable, defends as a brace does (Wick's Melt).
+        // Sinking out of reach for a moment, untouchable, defends as a brace does (Tenebra's Melt).
         const melt = q!.kind === "melt";
         // A buff that guards (a share off every hit for a moment) defends too, as long as it is only that: it stops no
-        // shove and no control, so the answer to it is to move him (Haul's Blubber).
+        // shove and no control, so the answer to it is to move him (Rosmar's Blubber).
         const guards = q!.kind === "buff" && q!.status.some((s) => s.id === "guard");
         expect(q!.kind === "fakeOut" || guards || repulse || q!.kind === "counter" || (q!.kind === "nova" && !!q!.self?.some((s) => s.id === "shield")) || q!.kind === "brace" || q!.kind === "gravityWell" || q!.kind === "veil" || q!.kind === "bristle" || purge || gust || maw || melt, q!.id).toBe(true);
         expect(c.abilities.companion!.kind).toBe("companionCommand");
@@ -178,7 +178,7 @@ describe("champion content", () => {
         // A champion that cannot shove at all goes here, with the reason. It can still be slammed, and its kit should
         // then hold an enemy in place for someone else's wall (design guide, §3).
         const NO_SHOVE: Record<string, string> = {};
-        // (A doom that throws its bearer when it burns down is a shove too: Wick's Hex Candle.)
+        // (A doom that throws its bearer when it burns down is a shove too: Tenebra's Hex Candle.)
         const shoves = (h: OnHit) => h.knockback !== undefined || h.pull !== undefined || !!h.status?.some((s) => s.throws);
         const cmd = c.companion!.command;
         // (A fork shoves when its owner's shot rings it.)
@@ -629,7 +629,7 @@ describe("what works with R (links.ts)", () => {
     }
   });
 
-  it("Haul's Harpoon works with his Anchor, read off its data", () => {
+  it("Rosmar's Harpoon works with his Anchor, read off its data", () => {
     const haul = playableChampions.find((c) => c.id === "haul")!;
     expect(companionLinks(haul)).toEqual(["secondary"]);
     expect(haul.companion?.links).toBeUndefined();
@@ -748,7 +748,7 @@ describe("the pace of a shove (rules.shove)", () => {
 
 describe("the wall slam is one rule (§2.3)", () => {
   // A slam stuns for rules.slam.stun and hurts for rules.slam.damage, whoever shoves. An ability sets its own only where
-  // a stronger slam is the ability's own mechanic, with the reason here. (Quill's quills, driven in by any slam he
+  // a stronger slam is the ability's own mechanic, with the reason here. (Hystrix's quills, driven in by any slam he
   // causes, are his champion's `barbs`, not an ability's numbers.)
   const OWN_SLAM: Record<string, string> = {
     "quill.longQuill": "nails the enemy to what is behind them: the longer stun is the button",
