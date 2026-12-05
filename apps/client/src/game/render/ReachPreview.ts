@@ -6,7 +6,7 @@
 // nothing is built, uploaded or compiled in a fight (docs/PERFORMANCE.md; warmHidden compiles them with the scene).
 
 import * as THREE from "three";
-import { getChampion, type Ability, type AbilitySlot } from "@smash/content";
+import { getChampion } from "@smash/content";
 import { basic } from "./gfx.ts";
 import { reachOf, type Reach } from "./reach.ts";
 
@@ -56,27 +56,28 @@ function build(reach: Reach, color: THREE.ColorRepresentation): Shapes {
 
 export class ReachPreview {
   readonly root = new THREE.Group();
-  /** Each button's shapes, by slot, and its EX version's. */
+  /** Each button's shapes, by ability id: every button, its EX version, and a mouth's spit. */
   private readonly shapes = new Map<string, Shapes>();
   private shown: Shapes | null = null;
+  /** The way "up the screen" last known: an area cast at a point is drawn that way (see update). */
+  private dir = { x: 0, z: -1 };
 
   constructor(champion: string) {
     const champ = getChampion(champion);
-    for (const [slot, a] of Object.entries(champ.abilities) as [AbilitySlot, Ability | undefined][]) {
-      if (!a) continue;
-      for (const [key, v] of [[slot, a], [`${slot}:ex`, a.ex]] as const) {
-        const reach = v && reachOf(v, champ);
-        if (!v || !reach) continue;
-        const s = build(reach, v.color);
-        this.shapes.set(key, s);
-        this.root.add(s.root);
-      }
+    const all = Object.values(champ.abilities).flatMap((a) => (a ? (a.ex ? [a, a.ex] : [a]) : []));
+    if (champ.mouth) all.push(champ.mouth.spit);
+    for (const v of all) {
+      const reach = reachOf(v, champ);
+      if (!reach) continue;
+      const s = build(reach, v.color);
+      this.shapes.set(v.id, s);
+      this.root.add(s.root);
     }
   }
 
-  /** Shows what a slot's button (or its EX version) covers, or nothing. */
-  show(slot: AbilitySlot | null, ex = false): void {
-    const next = slot ? (this.shapes.get(ex ? `${slot}:ex` : slot) ?? (ex ? this.shapes.get(slot) : undefined) ?? null) : null;
+  /** Shows what the button with this ability id covers (the one a press would start), or nothing. */
+  show(abilityId: string | null): void {
+    const next = abilityId ? (this.shapes.get(abilityId) ?? null) : null;
     if (next === this.shown) return;
     if (this.shown) this.shown.root.visible = false;
     if (next) next.root.visible = true;
@@ -92,10 +93,10 @@ export class ReachPreview {
     const s = this.shown;
     if (!s) return;
     s.root.position.set(x, LOOK.lift, z);
-    if (s.edge && s.reach.reach) {
-      const d = Math.hypot(dirX, dirZ) || 1;
-      s.edge.position.set((dirX / d) * s.reach.reach, 0, (dirZ / d) * s.reach.reach);
-    }
+    // A camera looking straight down has no "up the screen" on the floor: the last one known holds.
+    const d = Math.hypot(dirX, dirZ);
+    if (d > 1e-3) this.dir = { x: dirX / d, z: dirZ / d };
+    if (s.edge && s.reach.reach) s.edge.position.set(this.dir.x * s.reach.reach, 0, this.dir.z * s.reach.reach);
   }
 
   dispose(): void {

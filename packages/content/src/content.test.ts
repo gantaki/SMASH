@@ -840,9 +840,14 @@ describe("ability descriptions (rich.ts)", () => {
         for (const w of NARRATIVE_WORDS) expect(plain, `${a.id}: "${w.source}" tells a story; say what happens`).not.toMatch(w);
         const shoves = knockbacksIn(subject);
         if (segments.some((s) => s.kind === "term" && s.text === "Knockback") && shoves.length) {
-          // A *Knockback* it names gives its metres: how far it throws is what the player plans a wall slam by.
-          const said = segments.flatMap((s) => (s.kind === "value" && s.metres !== undefined ? [s.metres] : []));
-          expect(said.some((m) => [...shoves, ...weakestShovesIn(subject)].some((d) => saysDistance(m, d))), `${a.id}: names its *Knockback* and does not say how far (${shoves.join(", ")} m)`).toBe(true);
+          // A *Knockback* it names gives its metres, in the next value after it ({light} aside): how far it throws is
+          // what the player plans a wall slam by. An area's radius elsewhere in the text does not count.
+          const said = segments.flatMap((s, i) => {
+            if (s.kind !== "term" || s.text !== "Knockback") return [];
+            const next = segments.slice(i + 1).find((n) => n.kind === "value" && n.word === undefined);
+            return next?.kind === "value" && next.metres !== undefined ? [next.metres] : [];
+          });
+          expect(said.some((m) => [...shoves, ...weakestShovesIn(subject)].some((d) => saysDistance(m, d))), `${a.id}: names its *Knockback* and does not say how far right after it (${shoves.join(", ")} m)`).toBe(true);
           // And a shove too weak to make an impact (rules.impact.minShove) is said {light}: the button says it cannot slam.
           if (!segments.some((s) => s.kind === "value" && s.word === "light"))
             expect(Math.min(Infinity, ...weakestShovesIn(subject)), `${a.id}: a light shove, not said {light}`).toBeGreaterThanOrEqual(KNOCKBACK_LIGHT);

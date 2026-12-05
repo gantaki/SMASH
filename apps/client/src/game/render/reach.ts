@@ -32,8 +32,9 @@ export function reachOf(a: Ability, champ: Champion): Reach | null {
   if (a.kind === "companionCommand") {
     const cmd = champ.companion?.command;
     out.reach = num(cmd, "maxRange");
-    // What the thing does where it lands: a well's pull, a light, a chase, a circle; a sentry's shots.
-    const r = num(cmd, "radius") ?? (cmd?.kind === "sentry" ? num(cmd, "range") : undefined);
+    // What the thing does where it lands: a well's pull, a light, a chase, a circle; a sentry's shots. A gate's
+    // radius is its own size, not an area anything is struck in.
+    const r = cmd?.kind === "gate" ? undefined : (num(cmd, "radius") ?? (cmd?.kind === "sentry" ? num(cmd, "range") : undefined));
     if (r) out.area = { radius: r, at: "edge" };
   } else if (!NO_REACH.has(a.kind)) {
     // A point it is cast at (smash, a pleat) stands its `distance` ahead; a kick back (recoil) carries her that far.

@@ -2,7 +2,7 @@
 // It never mutates sim state (architecture rule 4).
 
 import * as THREE from "three";
-import { abilityById, arena, getChampion, rules, type AbilitySlot } from "@smash/content";
+import { abilityById, arena, getChampion, rules } from "@smash/content";
 import { drawsWindUp } from "./telegraph.ts";
 import {
   abilityOf,
@@ -11,6 +11,7 @@ import {
   visibleTo,
   hasStatus,
   championOfSlot,
+  onField,
   champions,
   kitAbility,
   teamOfSlot,
@@ -684,9 +685,9 @@ export class GameView {
   };
 
   /** A mouse wheel turn over the arena: zooms toward the viewer's champion, outside the fight only. */
-  /** Shows on the floor what the viewer's button in `slot` (its EX version with `ex`) covers, or nothing (Hud.onPreview). */
-  previewReach(slot: AbilitySlot | null, ex = false): void {
-    this.reachPreview.show(slot, ex);
+  /** Shows on the floor what the viewer's button with this ability id covers, or nothing (Hud.onPreview). */
+  previewReach(abilityId: string | null): void {
+    this.reachPreview.show(abilityId);
   }
 
   wheel(deltaY: number, deltaMode: number): void {
@@ -842,6 +843,7 @@ export class GameView {
     this.reticle.position.set(aim.x, 0.05, aim.z);
     // While the pointer is on the HUD the aim is down there too: an area cast at a point is shown up the screen,
     // the way the camera looks, where nothing covers it.
+    this.reachPreview.root.visible = this.reticle.visible && onField(me);
     if (this.reachPreview.showing) this.reachPreview.update(mePose.x, mePose.z, this.camTarget.x - this.camera.position.x, this.camTarget.z - this.camera.position.z);
 
     this.spine.update(this.camera, dt);

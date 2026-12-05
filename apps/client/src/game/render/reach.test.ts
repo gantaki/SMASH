@@ -21,6 +21,8 @@ describe("what a button covers on the floor (reach.ts)", () => {
   it("draws a companion command's throw and what the thing covers where it lands", () => {
     expect(reachOf(ability("lune", "lune.moon"), getChampion("lune"))).toEqual({ reach: 11, area: { radius: 5, at: "edge" } });
     expect(reachOf(ability("pyra", "pyra.wisp"), getChampion("pyra"))).toEqual({ reach: 11, area: { radius: 6, at: "edge" } });
+    // A gate's size is no area: only where the Crane can be sent.
+    expect(reachOf(ability("fold", "fold.crane"), getChampion("fold"))).toEqual({ reach: 11 });
   });
 
   it("finds something to show for nearly every button, and nothing past the arena", () => {

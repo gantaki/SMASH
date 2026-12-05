@@ -5,7 +5,7 @@
 
 import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
 import { abilityTipHtml, kitRowHtml } from "../ui/abilityText.ts";
-import { abilityBlocker, centerIncome, championOfTeam, hasStatus, mouthBlocks, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
+import { abilityBlocker, centerIncome, championOfTeam, hasStatus, kitAbility, mouthBlocks, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
 import { unitTag } from "./render/statusTags.ts";
@@ -96,8 +96,8 @@ export class Hud {
   /** Fired once each time the energy bar fills up. */
   onEnergyFull: (() => void) | null = null;
   /** Fired when the pointer comes to rest on a slot or leaves it: what its button covers is drawn on the floor (ReachPreview). */
-  onPreview: ((slot: AbilitySlot | null, ex: boolean) => void) | null = null;
-  /** The slot under the pointer, and the preview last asked for ("slot" or "slot:ex", "" for none). */
+  onPreview: ((abilityId: string | null) => void) | null = null;
+  /** The slot under the pointer, and the ability id last previewed ("" for none). */
   private hovered: AbilitySlot | null = null;
   private previewed = "";
 
@@ -229,6 +229,8 @@ export class Hud {
         this.hideTip(slot);
       });
     }
+    // A hover that ends without its pointerleave (the window loses focus over a slot) ends here.
+    window.addEventListener("blur", this.endHover);
     const motes = document.createElement("span");
     motes.className = "motes";
     motes.innerHTML = MOTES.map(([x, y, dx, size, time, delay]) => `<i style="--x:${x}%;--y:${y}%;--dx:${dx}px;--s:${size}px;--t:${time}s;--dl:${delay}s"></i>`).join("");
@@ -316,12 +318,12 @@ export class Hud {
   update(state: MatchState, me: ChampionUnit, dt: number, exHeld = false): void {
     const champ = getChampion(me.champion);
     this.sheet.classList.toggle("ex-on", exHeld);
-    // The floor shows what the hovered button covers: its EX version's while the modifier is held.
-    const hoveredEx = !!this.hovered && exHeld && !!champ.abilities[this.hovered]?.ex;
-    const preview = this.hovered ? `${this.hovered}${hoveredEx ? ":ex" : ""}` : "";
+    // The floor shows what the hovered button covers: the one a press would start (its EX version while the modifier
+    // is held, a full mouth's spit).
+    const preview = (this.hovered && kitAbility(me, this.hovered, exHeld)?.id) || "";
     if (preview !== this.previewed) {
       this.previewed = preview;
-      this.onPreview?.(this.hovered, hoveredEx);
+      this.onPreview?.(preview || null);
     }
     // The frames: the same bars as over the units (Overlay.ts), with the health as a number. A fallen champion's
     // frame goes dark. An enemy's health is shown here even while the fog hides the enemy: the frame says how the
@@ -566,7 +568,14 @@ export class Hud {
     return plate(row.champion, this.teams, stats);
   }
 
+  /** The pointer is no longer on any slot. */
+  private readonly endHover = (): void => {
+    this.hovered = null;
+    this.hideTip();
+  };
+
   dispose(): void {
+    window.removeEventListener("blur", this.endHover);
     this.root.replaceChildren();
   }
 }

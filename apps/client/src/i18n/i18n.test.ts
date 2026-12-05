@@ -63,8 +63,15 @@ const ENGLISH: Reader = { word: (w) => (Object.hasOwn(SHOVE_WORDS, w) ? (w as Sh
 const NAMES = new Set(
   playableChampions.flatMap((c: Champion) => [c.name, c.companion?.name ?? "", ...Object.values(c.abilities).flatMap((a) => (a ? [a.name, a.ex?.name ?? ""] : []))]).filter(Boolean),
 );
-/** The Latin words of a text, names joined up ("Lantern Moth" is one); a lone capital is a key (C cancels), not a word. */
-const latinWords = (text: string): string[] => [...text.matchAll(/[A-Za-z][A-Za-z'-]*(?: [A-Z][A-Za-z'-]*)*/g)].map((m) => m[0]).filter((w) => !/^[A-Z]$/.test(w));
+/**
+ * The Latin words of a text, names joined up ("Lantern Moth" is one). A lone capital standing apart is a key (C
+ * cancels), not a word; one that touches a Cyrillic letter is a typo inside a word ("Cтена" with a Latin C).
+ */
+const CYRILLIC = /[а-яё]/i;
+const latinWords = (text: string): string[] =>
+  [...text.matchAll(/[A-Za-z][A-Za-z'-]*(?: [A-Z][A-Za-z'-]*)*/g)]
+    .filter((m) => !/^[A-Z]$/.test(m[0]) || CYRILLIC.test(text[m.index - 1] ?? "") || CYRILLIC.test(text[m.index + 1] ?? ""))
+    .map((m) => m[0]);
 
 /** The numbers of a plain text (an arena's or a surface's description), a decimal comma read as a point. */
 const numbersOf = (text: string): number[] => [...text.matchAll(/\d+(?:[.,]\d+)?/g)].map((m) => Number(m[0].replace(",", "."))).sort((a, b) => a - b);
@@ -80,6 +87,11 @@ function translated(tr: Translation, key: string): string | undefined {
   if (kind === "surface") return tr.surfaces[id as SurfaceKind]?.[field as "name" | "description"];
   return undefined;
 }
+
+it("finds a Latin letter typed inside a Russian word, and lets a key letter stand", () => {
+  expect(latinWords("Cтена огня")).toEqual(["C"]);
+  expect(latinWords("Атаковать нельзя; C — снять стойку.")).toEqual([]);
+});
 
 it("translates into every language the picker offers, and only those", () => {
   expect(LANGUAGES.map(([id]) => id).sort()).toEqual(LANGS.filter((l) => l.id !== "en").map((l) => l.id).sort());

@@ -45,7 +45,7 @@ export const RU_SHOVE_WORDS: Readonly<Record<string, ShoveWord>> = {
  * The Russian of rich.ts's NARRATIVE_WORDS, and the bubble words a literal translation brings in.
  */
 export const RU_NARRATIVE_WORDS: readonly RegExp[] = [
-  /оказыва[ее]тся/i,
+  /оказыва(е|ю)тся|оказал(ось|ся|ась|ись)/i,
   /(^|[^а-яё])вдруг/i,
   /словно/i,
   /будто/i,
