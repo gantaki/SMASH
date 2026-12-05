@@ -1654,7 +1654,10 @@ export interface ArenaConfig {
   spawnSpread: number;
   orb: {
     spawnAt: number;
+    /** Health in a duel (`orbHp` in arena.ts gives it for a match of any size). */
     hp: number;
+    /** Health added for each champion a team has beyond the first. */
+    hpPerTeammate: number;
     radius: number;
     respawnDelay: number;
     reward: { heal: number; energy: number };

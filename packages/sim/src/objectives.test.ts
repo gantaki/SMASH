@@ -1,7 +1,7 @@
 // What a round is fought over besides the orb (GAME_DESIGN §2 "Objectives"): the dais that charges energy, the
 // shards away from it, and the heal cap that damage takes down.
 import { describe, expect, it } from "vitest";
-import { ARENA_IDS, arena, arenas, getChampion, lab, playableChampions, rules, type ArenaId } from "@smash/content";
+import { ARENA_IDS, arena, arenas, getChampion, lab, orbHp, playableChampions, rules, type ArenaId } from "@smash/content";
 import { TICK_DT, champions, createMatch, createRng, daisRadius, emptyInput, wallDistance, step, trainingCommand, type ChampionUnit, type MatchMode, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import { breakable, heal, hurt, knock } from "./combat.ts";
 import type { Ctx } from "./context.ts";
@@ -270,6 +270,19 @@ describe("shards", () => {
     s.run(rules.roundEndDelay + rules.countdown + 0.2);
     expect(s.state.round).toBe(2);
     expect(s.state.shards.some((sh) => sh.alive)).toBe(false);
+  });
+});
+
+describe("the orb", () => {
+  it("has more health the bigger the teams: 40 in a duel, 10 more for each champion a team has beyond one", () => {
+    for (const [players, hp] of [[2, 40], [4, 50], [6, 60]] as const) {
+      const s = scene(players);
+      expect(orbHp(players)).toBe(hp);
+      s.run(arena.orb.spawnAt - s.state.roundTime + 0.1);
+      expect(s.state.orb.alive, `${players}`).toBe(true);
+      expect(s.state.orb.maxHp, `${players}`).toBe(hp);
+      expect(s.state.orb.hp, `${players}`).toBe(hp);
+    }
   });
 });
 

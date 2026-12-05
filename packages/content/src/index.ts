@@ -21,7 +21,7 @@ export * from "./statuses.ts";
 export * from "./rich.ts";
 export * from "./links.ts";
 export { score } from "./score.ts";
-export { ARENA_WALL, BODY_IMPACT, HEALTH_BLOCK, OBSTACLES, arena, healthBlocks, rules, defaultTuning } from "./arena.ts";
+export { ARENA_WALL, BODY_IMPACT, HEALTH_BLOCK, OBSTACLES, arena, healthBlocks, orbHp, rules, defaultTuning } from "./arena.ts";
 export { botDifficulty, BOT_DIFFICULTIES, training } from "./bots.ts";
 export { lab, surfaces } from "./lab.ts";
 export { arenas, ARENA_IDS, isArenaId, type ArenaId } from "./arenas.ts";

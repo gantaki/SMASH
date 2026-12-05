@@ -3,14 +3,17 @@
 //   same whether she trades places with a double or blinks and leaves a still image (the image pops like any double).
 //   Shown to her own team only, as the view has it (GameView, "swap"): to the other team two that look alike trade
 //   places, and nothing marks it.
-// - Fake Out: three diamond shards circle the chest of whoever plays her bluff, for as long as the stance lasts; by
-//   the view's rule for the clip (figures.ts) and its secret (GameView hides the stance from the other team). Struck,
-//   the one hit pops, exactly as a double pops; where she stands now nothing at all. With no double out, she steps
-//   away under a veil: feathers shaken off and a short streak, for her own team (the other team sees only the pop).
+// - Fake Out: a ring of feathers circles whoever plays her bluff, at two heights, for as long as the stance lasts;
+//   by the view's rule for the clip (figures.ts) and its secret (GameView hides the stance from the other team).
+//   Struck, the ring flies apart where she stood (her own team only, as the stance: to the other team the one hit
+//   pops exactly as a double pops); where she stands now nothing at all. With no double out, she steps away under a
+//   veil: feathers shaken off and a short streak, for her own team (the other team sees only the pop).
 // - Double Bluff: where the bluff popped, a cloud of feathers circling slowly down, a violet haze, a ring at its edge.
-// - Double: summoned, a pane flashes where she stands (both stand there, so it tells neither), a glint, feathers.
+// - Double: summoned, the same entrance at her and at the Double (so it tells neither): a tall pane over a narrow
+//   one, a big glint and flare, a spiral of feathers rising, diamond sparks thrown out, a ring and a diamond on the floor.
 // The shared pop is the engine's (engine.ts): every unit of hers that pops or goes is drawn by it.
 
+import type * as THREE from "three";
 import { getChampion } from "@smash/content";
 import { abilityOf, type SimEvent } from "@smash/sim";
 import { rand, TAU } from "../../gfx.ts";
@@ -20,8 +23,14 @@ import { CHEST, V, type Engine } from "./engine.ts";
 import { doublesPlaying } from "./figures.ts";
 import { feintCode } from "./codes.ts";
 
-/** The stance's shards: how many, radius and height round the chest (m), turns a second (rad), length, width, tint; how fast they come and go (s). */
-const STANCE = { n: 3, r: 0.85, y: 1.15, bob: 0.18, spin: 3.2, len: 0.42, w: 0.19, tint: 0.15, ramp: 0.1 };
+/**
+ * The stance's feathers: how many, the ring's radius (m), the two heights they alternate between and how far they
+ * bob (m), turns a second (rad), the feather's length (m), its width as a share of it, its tint, its halo's alpha;
+ * how fast the ring opens and closes (s); how hard it flies apart when struck (m/s out, up) and how long those last.
+ */
+const STANCE = { n: 10, r: 1.0, y: [0.75, 1.45], bob: 0.12, spin: 3.4, len: 0.55, w: 0.27, tint: 0.35, halo: 0.5, ramp: 0.15, out: [4.5, 7.5], up: [1.2, 3], life: [1.0, 1.4] } as const;
+/** The Double's entrance at each figure: the panes (m, s), glints and flare (m), feathers, sparks, motes, the ring on the floor (m, s). */
+const SUMMON = { paneH: 3.4, paneW: 1.9, paneDur: 0.6, paneA: 1.3, slitH: 4, slitW: 0.6, slitDur: 0.3, glint: 3.4, accent: 1.7, flare: 4, feathers: 16, sparks: 18, motes: 32, ring: 2.8, ringDur: 0.5, diamond: 1.5 } as const;
 /** The cloud's feathers, haze puffs and rings (m, s). */
 const CLOUD = { feathers: 30, puffs: 9, puffAt: 1.6, puffLife: 2, puffSize: [1.6, 2.8], puffOpacity: 0.32, edge: 2, edgeW: 0.1, edgeA: 0.45, rush: 0.35, rushW: 0.12, rushA: 0.7 } as const;
 
@@ -77,21 +86,50 @@ export class Tricks {
     }
   }
 
+  /** Where feather `i` of a ring round (x, z) is at time `t` (the ring opened to share `k`), into `p`; its heading into `d`. */
+  private feather(x: number, z: number, t: number, i: number, k: number, p: THREE.Vector3, d: THREE.Vector3): void {
+    // Alternate feathers on the two heights, the upper tier a little ahead of the lower; each bobs slowly as a whole.
+    const q = t * STANCE.spin + (i * TAU) / STANCE.n;
+    const r = STANCE.r * (0.35 + 0.65 * k);
+    p.set(x + Math.cos(q) * r, STANCE.y[i % 2]! + STANCE.bob * Math.sin(t * 2.2 + i * 1.7), z + Math.sin(q) * r);
+    // Tip forward along the circle, leaning a little up the way it climbs.
+    d.set(-Math.sin(q), 0.18 * Math.cos(t * 2.2 + i * 1.7), Math.cos(q)).normalize();
+  }
+
   private orbit(x: number, z: number, t: number, a: number): void {
     for (let i = 0; i < STANCE.n; i++) {
-      const q = t * STANCE.spin + (i * TAU) / STANCE.n;
-      _a.set(x + Math.cos(q) * STANCE.r, STANCE.y + STANCE.bob * Math.sin(q * 2 + i), z + Math.sin(q) * STANCE.r);
-      this.eng.sparkSet.put(_a, _b.set(-Math.sin(q), 0.25, Math.cos(q)), STANCE.len, STANCE.w, a, STANCE.tint);
+      this.feather(x, z, t, i, a, _a, _b);
+      // The flat of the feather turns to the eye and back, slowly, each at its own phase.
+      const flat = 0.55 + 0.45 * Math.abs(Math.cos(t * 1.6 + i));
+      this.eng.feathers.put(_a, _b, STANCE.len, STANCE.len * STANCE.w * flat, a, STANCE.tint);
+      this.eng.glows.put(_a, _b, STANCE.len * 1.7, STANCE.len * 0.75, a * STANCE.halo, 0.2);
     }
   }
 
-  /** The stance was struck. With a double out it popped already (doublePop): nothing more, above all where she is now. */
+  /** The ring round (x, z) flies apart: each feather from where it circles, out and up, then flutters down. */
+  private scatter(x: number, z: number, t: number): void {
+    for (let i = 0; i < STANCE.n; i++) {
+      this.feather(x, z, t, i, 1, _a, _b);
+      const ox = (_a.x - x) / STANCE.r;
+      const oz = (_a.z - z) / STANCE.r;
+      const out = rand(STANCE.out[0], STANCE.out[1]);
+      // Out from the middle and on along the circle, as a ring let go would.
+      const v = V(ox * out + _b.x * STANCE.spin * STANCE.r, rand(STANCE.up[0], STANCE.up[1]), oz * out + _b.z * STANCE.spin * STANCE.r);
+      this.eng.flut(_a, v, STANCE.len * rand(0.95, 1.15), rand(STANCE.life[0], STANCE.life[1]), { g: 1.6, fade: 0.35 });
+    }
+    this.eng.glint(_a.set(x, CHEST, z), 2.2, 0.22);
+    this.eng.ring(x, z, 0.4, STANCE.r * 2.4, 0.4, 0.12, 0.9);
+  }
+
+  /** The stance was struck: where she stood, the ring flies apart (her own team only). With a double out it popped already (doublePop). */
   fakeOut(c: FxCtx, e: FakeOut): void {
+    const u = c.state.units.find((x) => x.id === e.unit);
+    const own = !!u && u.team === c.viewerTeam;
+    if (own) this.scatter(e.x, e.z, c.time);
     if (e.double >= 0) return;
     // She was the one that popped, to everyone's eye; she stepped away under a veil.
     this.eng.pop(e.x, e.z);
-    const u = c.state.units.find((x) => x.id === e.unit);
-    if (!u || u.team !== c.viewerTeam) return;
+    if (!own) return;
     this.eng.shake(e.x, e.z, 10);
     this.eng.glint(V(e.x, CHEST, e.z), 1.4, 0.2);
     this.eng.streak(_a.set(e.x, CHEST, e.z), _b.set(e.toX, CHEST, e.toZ), 0.2, 0.1, 0.45);
@@ -137,9 +175,29 @@ export class Tricks {
   }
 
   private summonAt(x: number, z: number): void {
-    this.eng.pane(x, z, { dur: 0.5 });
-    this.eng.glint(V(x, CHEST, z), 1.8, 0.26);
-    this.eng.shake(x, z, 6);
+    const S = SUMMON;
+    this.eng.pane(x, z, { h: S.paneH, w: S.paneW, dur: S.paneDur, a: S.paneA });
+    this.eng.pane(x, z, { h: S.slitH, w: S.slitW, dur: S.slitDur, a: S.paneA });
+    const c = V(x, CHEST, z);
+    this.eng.glint(c, S.glint, 0.32);
+    this.eng.glint(V(x, CHEST + 0.4, z), S.accent, 0.26, this.eng.pal.accent);
+    this.eng.flare(c, S.flare, 0.3);
+    // A spiral of feathers rising round the figure, then drifting down.
+    const centre = { x, z };
+    for (let i = 0; i < S.feathers; i++) {
+      const a = (i / S.feathers) * TAU + rand(-0.2, 0.2);
+      const r = rand(0.35, 0.7);
+      this.eng.flut(V(x + Math.cos(a) * r, rand(0.2, 0.9), z + Math.sin(a) * r), V(Math.cos(a) * rand(1.5, 3) - Math.sin(a) * 2.5, rand(3, 5.5), Math.sin(a) * rand(1.5, 3) + Math.cos(a) * 2.5), rand(0.32, 0.44), rand(1.1, 1.5), { g: 1.4, swirl: centre, fade: 0.35 });
+    }
+    // Diamond sparks thrown out low, round the feet and the chest.
+    for (let i = 0; i < S.sparks; i++) {
+      const a = (i / S.sparks) * TAU;
+      const v = V(Math.cos(a), rand(0.1, 0.7), Math.sin(a)).normalize().multiplyScalar(rand(6, 10));
+      this.eng.spark(V(x, rand(0.4, 1.6), z), v, rand(0.3, 0.5), rand(0.12, 0.18), rand(0.3, 0.45), 0.7, i % 3 === 0 ? rand(6, 10) : 0);
+    }
+    this.eng.motes(c, S.motes, 5, 0.5);
+    this.eng.ring(x, z, 0.3, S.ring, S.ringDur, 0.16, 1.3);
+    this.eng.diamond(x, z, rand(0, TAU), S.diamond, 1.4, 0.45);
   }
 
   /** Whether unit `id` is one of the doubles of a champion whose kit is Jana's (her Double, an image, a Hall copy). */
@@ -154,6 +212,8 @@ export class Tricks {
   warm(): void {
     this.cloud(0, 0, 3);
     this.orbit(0, 0, 0, 1);
+    this.scatter(0, 0, 0);
     this.flash(0, 0);
+    this.summonAt(0, 0);
   }
 }

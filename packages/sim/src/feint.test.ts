@@ -118,7 +118,7 @@ function stand(s: Scene, x: number, z: number, time = cmd.kind === "double" ? cm
 }
 
 describe("the Double (the `double` command)", () => {
-  it("runs to the cursor at her own pace, no further than its reach, stands there for its time and is gone", () => {
+  it("runs to the cursor at its own pace, no further than its reach, stands there for its time and is gone", () => {
     const s = scene();
     expect(s.pet.dead).toBe(true);
     // Six units behind her: the Double, and one for every other double the kit can have out at once.
@@ -129,19 +129,21 @@ describe("the Double (the `double` command)", () => {
     expect(s.a.energy).toBe(rules.energy.start - kit.companion!.energyCost!);
     expect(isDouble(s.state, s.pet)).toBe(true);
     expect(seemsChampion(s.state, s.pet)).toBe(true);
-    // On its way it covers what she would: her run, not a companion's sprint.
+    // On its way it runs at its command speed (faster than she runs).
+    const speed = double.commandSpeed;
+    expect(speed).toBeGreaterThanOrEqual(rules.movement.speed);
     const z0 = s.pet.z;
-    s.run(0.5);
-    expect(z0 - s.pet.z).toBeCloseTo(rules.movement.speed * 0.5, 0);
-    s.run(1.5);
+    s.run(0.3);
+    expect(z0 - s.pet.z).toBeCloseTo(speed * 0.3, 0);
+    s.run(1.7);
     expect(s.pet.mode).toBe("double");
     expect(Math.hypot(s.pet.x - s.a.x, s.pet.z - s.a.z)).toBeCloseTo(cmd.maxRange, 0);
     // It stands turned to her aim.
     s.inputs[0]!.aim = { x: 10, z: s.pet.z };
     s.run(1);
     expect(Math.sin(s.pet.face)).toBeGreaterThan(0.95);
-    // (About 1.4 s of running, then its time standing.)
-    s.run(cmd.duration - 1.8);
+    // Its run (its reach at its speed), then its time standing: 3 s have gone by.
+    s.run(cmd.maxRange / speed + cmd.duration - 3 - 0.2);
     expect(s.pet.dead).toBe(false);
     const gone = s.run(0.4);
     expect(s.pet.dead).toBe(true);
