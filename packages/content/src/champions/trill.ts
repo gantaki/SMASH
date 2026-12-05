@@ -39,7 +39,8 @@ export const trill: Champion = {
       castMoveMultiplier: 0.2,
       speed: 30,
       range: 11,
-      radius: 0.3,
+      // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+      radius: 0.4,
       onHit: { damage: 9 },
       // An ally in the line of fire plays a little faster: every note takes half a second off what they are waiting for.
       allyCooldown: 0.5,

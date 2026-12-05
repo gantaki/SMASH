@@ -69,7 +69,8 @@ export const gulp: Champion = {
       castMoveMultiplier: 0.1,
       speed: 30,
       range: 10,
-      radius: 0.3,
+      // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+      radius: 0.4,
       onHit: { damage: 10 },
       visual: { core: "#f2fbff", glow: SPIT, size: 0.14 },
       cratePush: 1,

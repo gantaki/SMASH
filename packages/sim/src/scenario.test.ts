@@ -512,11 +512,12 @@ describe("slows", () => {
 describe("projectiles", () => {
   it("fly at the ability's speed and hit for its damage", () => {
     const s = scene();
-    place(s.a, 5.1, 6);
-    place(s.b, 5.1, -4);
+    // Clear of the crate at x = 4 (its edge at 4.75) by more than the bolt's hitbox.
+    place(s.a, 5.3, 6);
+    place(s.b, 5.3, -4);
     const bolt = pyra.abilities.primary!;
     if (bolt.kind !== "projectile") throw new Error("expected projectile");
-    s.press(0, "primary", 5.1, -4);
+    s.press(0, "primary", 5.3, -4);
     const ev = s.run(bolt.castTime! + 10 / bolt.speed + 0.1);
     const hit = of(ev, "damage").filter((e) => e.target === s.b.id);
     expect(hit).toHaveLength(1);
@@ -697,12 +698,12 @@ describe("energy and shoves", () => {
 describe("damage events", () => {
   it("say where a projectile hit came from: a point behind it on its path", () => {
     const s = scene();
-    place(s.a, 5.1, 6);
-    place(s.b, 5.1, -4);
-    s.press(0, "primary", 5.1, -4);
+    place(s.a, 5.3, 6);
+    place(s.b, 5.3, -4);
+    s.press(0, "primary", 5.3, -4);
     const hit = of(s.run(1.2), "damage").find((e) => e.target === s.b.id)!;
     expect(hit.source).toBe(s.a.id);
-    expect(hit.fromX).toBeCloseTo(5.1);
+    expect(hit.fromX).toBeCloseTo(5.3);
     // The bolt flew toward -z, so its origin is on the +z side of the target.
     expect(hit.fromZ!).toBeGreaterThan(hit.z);
   });

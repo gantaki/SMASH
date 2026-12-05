@@ -39,7 +39,8 @@ export const fold: Champion = {
       castMoveMultiplier: 0.1,
       speed: 30,
       range: 11,
-      radius: 0.3,
+      // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+      radius: 0.4,
       onHit: { damage: 10 },
       visual: { core: SHEET, glow: PAPER, size: 0.12, shape: "quill", length: 0.7 },
       cratePush: 1,

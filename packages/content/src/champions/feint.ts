@@ -41,7 +41,8 @@ export const feint: Champion = {
       castMoveMultiplier: 0.1,
       speed: 32,
       range: 9,
-      radius: 0.25,
+      // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+      radius: 0.35,
       onHit: { damage: 10 },
       visual: { core: WHITE, glow: INK, size: 0.12, shape: "quill", length: 0.7 },
       cratePush: 2,
