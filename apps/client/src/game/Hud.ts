@@ -5,7 +5,7 @@
 
 import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
 import { abilityTipHtml, kitRowHtml } from "../ui/abilityText.ts";
-import { abilityBlocker, centerIncome, championOfTeam, hasStatus, mouthBlocks, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
+import { abilityBlocker, centerIncome, championOfTeam, hasStatus, kitAbility, mouthBlocks, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
 import { unitTag } from "./render/statusTags.ts";
@@ -13,6 +13,7 @@ import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL } from "../ui/icons.ts";
 import { abilityDescription, keyLabel } from "../i18n/content.ts";
 import { fixed, t } from "../i18n/t.ts";
 import { hotRound } from "./render/Overlay.ts";
+import { previewKey } from "./render/reach.ts";
 
 /**
  * Motes of light around the ultimate's slot while it is ready: where each starts (% of the box around the slot), how
@@ -95,6 +96,11 @@ export class Hud {
   private roundTitleShown = "";
   /** Fired once each time the energy bar fills up. */
   onEnergyFull: (() => void) | null = null;
+  /** Fired when the pointer comes to rest on a slot or leaves it: what its button covers is drawn on the floor (ReachPreview). */
+  onPreview: ((abilityId: string | null) => void) | null = null;
+  /** The slot under the pointer, and the preview last asked for (render/reach.ts: previewKey; "" for none). */
+  private hovered: AbilitySlot | null = null;
+  private previewed = "";
 
   constructor(
     private readonly root: HTMLElement,
@@ -139,7 +145,8 @@ export class Hud {
         const a = champ.abilities[s]!;
         const icon = iconOf(s);
         const tier = s === "ultimate" ? " ult" : s === "companion" ? " pet" : "";
-        // A slot with an EX version carries its mark; it lights up when the EX can be paid for.
+        // A slot with an EX version carries its mark, shown only while the EX modifier is held (.ex-armed, .ex-short);
+        // it is gold when the EX can be paid for.
         const ex = a.ex ? `<b class="exm">EX</b>` : "";
         // What it does is the card over the slot (abilityTipHtml); a screen reader gets the same in words.
         const exLabel = a.ex ? `. ${EX_KEY_LABEL} + ${keyLabel(s)}: ${a.ex.name}: ${richToPlain(abilityDescription(a.ex))}` : "";
@@ -214,21 +221,32 @@ export class Hud {
       // A click on a slot is no press: the game counts the mouse buttons over the arena only (Game.onButtons).
       const slot = el.dataset.slot as AbilitySlot;
       const a = champ.abilities[slot]!;
-      el.addEventListener("pointerenter", () => this.showTip(el, slot, abilityTipHtml(a, keyLabel(slot))));
-      el.addEventListener("pointerleave", () => this.hideTip(slot));
+      el.addEventListener("pointerenter", () => {
+        this.hovered = slot;
+        this.showTip(el, slot, abilityTipHtml(a, keyLabel(slot)));
+      });
+      el.addEventListener("pointerleave", () => {
+        if (this.hovered === slot) this.hovered = null;
+        this.hideTip(slot);
+      });
     }
+    // A hover that ends without its pointerleave (the window loses focus over a slot) ends here.
+    window.addEventListener("blur", this.endHover);
     const motes = document.createElement("span");
     motes.className = "motes";
     motes.innerHTML = MOTES.map(([x, y, dx, size, time, delay]) => `<i style="--x:${x}%;--y:${y}%;--dx:${dx}px;--s:${size}px;--t:${time}s;--dl:${delay}s"></i>`).join("");
     const ult = this.slots.get("ultimate")?.el;
     if (ult) {
-      // The Crown (styles.css): the sheen lies over the icon, under the cooldown's veil; the rim runs round the edge.
+      // The Crown (styles.css): the sheen lies over the icon, under the cooldown's veil; the rim runs round the edge,
+      // under the key's plate (it is put before the kbd, so the plate is drawn over it).
       const sheen = document.createElement("span");
       sheen.className = "sheen";
       ult.querySelector(".cdv")?.before(sheen);
       const rim = document.createElement("span");
       rim.className = "rim";
-      ult.append(motes, rim);
+      const key = ult.querySelector("kbd");
+      if (key) key.before(motes, rim);
+      else ult.append(motes, rim);
     }
   }
 
@@ -301,6 +319,14 @@ export class Hud {
   update(state: MatchState, me: ChampionUnit, dt: number, exHeld = false): void {
     const champ = getChampion(me.champion);
     this.sheet.classList.toggle("ex-on", exHeld);
+    // The floor shows what the hovered button covers: the one a press would start (its EX version while the modifier
+    // is held, a full mouth's spit).
+    const pressed = this.hovered ? kitAbility(me, this.hovered, exHeld) : undefined;
+    const preview = pressed ? previewKey(pressed.id, pressed.kind === "spit" ? me.mouth?.content.kind : undefined) : "";
+    if (preview !== this.previewed) {
+      this.previewed = preview;
+      this.onPreview?.(preview || null);
+    }
     // The frames: the same bars as over the units (Overlay.ts), with the health as a number. A fallen champion's
     // frame goes dark. An enemy's health is shown here even while the fog hides the enemy: the frame says how the
     // round stands, not where anyone is.
@@ -544,7 +570,14 @@ export class Hud {
     return plate(row.champion, this.teams, stats);
   }
 
+  /** The pointer is no longer on any slot. */
+  private readonly endHover = (): void => {
+    this.hovered = null;
+    this.hideTip();
+  };
+
   dispose(): void {
+    window.removeEventListener("blur", this.endHover);
     this.root.replaceChildren();
   }
 }

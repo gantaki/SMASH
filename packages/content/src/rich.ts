@@ -1,11 +1,13 @@
 // Rich text for ability descriptions: a small markup the menu draws with emphasis, and that a tooltip reads as plain
 // text. Pure data parsing: the client decides how each piece looks (apps/client/src/ui/RichText.tsx).
+// How a description is written (plain words, what to say, in what order): docs/WRITING.md.
 //
 //   {0.8 s}        a value. Every number of a description goes in one; content.test.ts checks that it is one of the
 //                  champion's own numbers, so a description cannot drift from the data it describes.
 //                  Its tone comes from its unit: "… damage" is damage, "… s" is a time, "… health" is healing.
-//   {mid range}    a distance, in a word of DISTANCE_WORDS (never in metres: a player cannot see a metre on screen).
-//                  content.test.ts checks that the ability has a distance in that word's band, as it checks numbers.
+//   {8 m}          a distance, in metres ("8 м" in Russian): content.test.ts checks that the ability has that distance
+//                  (a reach, a radius, a shove), or one that rounds to it to the half metre.
+//   {light}        the one word a value may be: a shove too weak to make an impact (SHOVE_WORDS).
 //   [stun]         a status, by its id in statuses.ts: drawn as the tag the unit gets over its health bar.
 //   *Knockback*    a term: a mechanic, another ability or a companion named in the text.
 
@@ -14,44 +16,32 @@ import { STATUSES, type StatusId } from "./statuses.ts";
 export type RichTone = "damage" | "time" | "heal" | "value";
 
 /**
- * The words a description says a distance in, each with the band of metres it stands for (docs/GAME_DESIGN.md §3
- * "Distances in words"). One scale for every champion: the same word is the same reach in every kit. The bands meet,
- * so every distance has a word; a band starts at 0.5 m so a projectile's own size (a few tenths) is never one.
+ * The words a value may be instead of a number. Only one is left: `{light}`, said of a *Knockback* of fewer metres than
+ * KNOCKBACK_LIGHT, which makes no impact on what it runs into (a light shove cannot slam). Every other distance is said
+ * in metres (docs/WRITING.md "Distances"), each word standing for the band of metres it may be said of.
  */
-export const DISTANCE_WORDS = {
-  // How far: a shot, a blink or a dash, a point it can be cast at.
-  "short range": [0.5, 7.25],
-  "a short way": [0.5, 7.25],
-  "mid range": [7.25, 9.75],
-  "a fair way": [7.25, 9.75],
-  "long range": [9.75, 13.5],
-  "very long range": [13.5, 40],
-  // How big: an area round the caster or a point, a wall's length.
-  close: [0.5, 2.75],
-  "close by": [0.5, 2.75],
-  "right around": [0.5, 2.75],
-  "a small circle": [0.5, 2.75],
-  around: [2.75, 3.75],
-  nearby: [2.75, 3.75],
-  "a wide circle": [3.75, 7],
-  wide: [3.75, 7],
-  // How hard a shove: a plain *Knockback* is the usual one (`KNOCKBACK_HEAVY` and up must say heavy).
+export const SHOVE_WORDS = {
   light: [0.5, 2.25],
-  heavy: [3.75, 40],
 } as const satisfies Record<string, readonly [min: number, max: number]>;
 
-export type DistanceWord = keyof typeof DISTANCE_WORDS;
+export type ShoveWord = keyof typeof SHOVE_WORDS;
 
 /**
  * A shove of fewer metres than this is a light one: a description that names its *Knockback* says `{light}`, and it
  * makes no impact on what it runs into (rules.impact.minShove is this number: content.test.ts).
  */
-export const KNOCKBACK_LIGHT = DISTANCE_WORDS.light[1];
+export const KNOCKBACK_LIGHT = SHOVE_WORDS.light[1];
 
-/** A shove of at least this many metres is a heavy one: a description that names its *Knockback* says `{heavy}`. */
-export const KNOCKBACK_HEAVY = DISTANCE_WORDS.heavy[0];
+/** The units a distance is said in: metres, in English and in the client's translations ("8 м"). */
+const METRES = /^(\d+(?:[.,]\d+)?) (m|м)$/;
 
-const isDistanceWord = (w: string): w is DistanceWord => Object.hasOwn(DISTANCE_WORDS, w);
+/**
+ * A distance said in metres stands for one the data has if it is that distance, or that distance rounded to the half
+ * metre ({1 m} for a radius of 1.15 m): a player reads a reach, not a centimetre.
+ */
+export const saysDistance = (said: number, has: number): boolean => Math.abs(said - has) < 1e-6 || Math.abs(said - Math.round(has * 2) / 2) < 1e-6;
+
+const isShoveWord = (w: string): w is ShoveWord => Object.hasOwn(SHOVE_WORDS, w);
 
 export type RichSegment =
   | { kind: "text"; text: string }
@@ -61,11 +51,30 @@ export type RichSegment =
       tone: RichTone;
       /** The number it starts with (a percentage as a fraction), if any. */
       number: number | null;
-      /** A distance word (DISTANCE_WORDS), if it is one. */
-      distance?: DistanceWord;
+      /** Metres, if it is a distance ({8 m}, {2,5 м}). */
+      metres?: number;
+      /** A word of SHOVE_WORDS, if it is one. */
+      word?: ShoveWord;
     }
   | { kind: "status"; status: StatusId; text: string }
   | { kind: "term"; text: string };
+
+/**
+ * Words an ability description does not use (docs/WRITING.md "Voice"): they tell a story about the button instead of
+ * saying what it does. "Pops" is a soap bubble, not a rule: a copy that a hit ends *breaks* or *is gone*.
+ * content.test.ts holds every English description to it; a translation has its own list (apps/client/src/i18n/languages.ts).
+ */
+export const NARRATIVE_WORDS: readonly RegExp[] = [
+  /\bturns? out\b/i,
+  /\bsuddenly\b/i,
+  /\bas if\b/i,
+  /\bseems?\b/i,
+  /\bmagic/i,
+  /\bpop(s|ped|ping)?\b/i,
+  /\bvoil[aà]\b/i,
+  /\bwhoosh|\bpoof\b/i,
+  /!/,
+];
 
 /** An ability's description fits four lines of the menu's ability panel with its name and cost in front (measured: 166 characters take at most four): plain text, at most this long. */
 export const DESCRIPTION_MAX_LENGTH = 170;
@@ -108,7 +117,9 @@ export function parseRich(src: string): RichSegment[] {
     const [, value, status, term] = m;
     if (value !== undefined) {
       const seg: RichSegment = { kind: "value", text: value, tone: toneOf(value), number: numberOf(value) };
-      if (isDistanceWord(value)) seg.distance = value;
+      const m = METRES.exec(value);
+      if (m) seg.metres = Number(m[1]!.replace(",", "."));
+      if (isShoveWord(value)) seg.word = value;
       out.push(seg);
     }
     else if (status !== undefined) {
