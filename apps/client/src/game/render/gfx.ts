@@ -166,6 +166,44 @@ export function texturesOf(mat: THREE.Material, into: Set<THREE.Texture>): void 
   if (u) for (const x of Object.values(u)) if (x?.value instanceof THREE.Texture) into.add(x.value);
 }
 
+/** What a view going away frees, gathered first so that each thing is freed once however often it is met. */
+class Freeing {
+  readonly geometries = new Set<THREE.BufferGeometry>();
+  readonly materials = new Set<THREE.Material>();
+  readonly textures = new Set<THREE.Texture>();
+  readonly others = new Set<{ dispose(): void }>();
+
+  geometry(g: THREE.BufferGeometry): void {
+    if (!shared.has(g) && ![...sectorCache.values()].includes(g)) this.geometries.add(g);
+  }
+
+  material(m: THREE.Material): void {
+    if (m.userData.keep || this.materials.has(m)) return;
+    this.materials.add(m);
+    // (An anchor's own pictures go: it is never drawn again.)
+    texturesOf(m, this.textures);
+  }
+
+  tree(root: THREE.Object3D): void {
+    root.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.geometry) this.geometry(mesh.geometry);
+      const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
+      for (const one of mat ? (Array.isArray(mat) ? mat : [mat]) : []) this.material(one);
+      if ((o as THREE.SkinnedMesh).isSkinnedMesh) this.others.add((o as THREE.SkinnedMesh).skeleton);
+      if ((o as THREE.InstancedMesh).isInstancedMesh) this.others.add(o as THREE.InstancedMesh);
+      if ((o as THREE.Light).isLight) this.others.add(o as THREE.Light);
+    });
+  }
+
+  free(): void {
+    for (const g of this.geometries) g.dispose();
+    for (const m of this.materials) if (!anchored(m)) m.dispose();
+    for (const t of this.textures) if (!t.userData.shared) t.dispose();
+    for (const o of this.others) o.dispose();
+  }
+}
+
 /**
  * Frees on the GPU what a view made, everything under `root` but what is shared (`share`, `keep`, `shareTexture`)
  * and a shader's anchor: geometries, materials, the textures of those materials, a skeleton's bone texture, an
@@ -173,22 +211,36 @@ export function texturesOf(mat: THREE.Material, into: Set<THREE.Texture>): void 
  * nothing is freed with it.
  */
 export function release(root: THREE.Object3D): void {
-  const textures = new Set<THREE.Texture>();
-  root.traverse((o) => {
-    const mesh = o as THREE.Mesh;
-    if (mesh.geometry && !shared.has(mesh.geometry) && ![...sectorCache.values()].includes(mesh.geometry)) mesh.geometry.dispose();
-    const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
-    for (const one of mat ? (Array.isArray(mat) ? mat : [mat]) : []) {
-      if (one.userData.keep) continue;
-      // (An anchor's own pictures go: it is never drawn again.)
-      texturesOf(one, textures);
-      if (!anchored(one)) one.dispose();
-    }
-    if ((o as THREE.SkinnedMesh).isSkinnedMesh) (o as THREE.SkinnedMesh).skeleton.dispose();
-    if ((o as THREE.InstancedMesh).isInstancedMesh) (o as THREE.InstancedMesh).dispose();
-    if ((o as THREE.Light).isLight) (o as THREE.Light).dispose();
-  });
-  for (const t of textures) if (!t.userData.shared) t.dispose();
+  const f = new Freeing();
+  f.tree(root);
+  f.free();
+}
+
+/**
+ * Frees, as `release` does, every GPU resource reachable from `owner`'s fields, at any depth (its arrays, maps and
+ * sets, the objects in them, and every object under an Object3D met there): what a view's effects made for
+ * themselves and hold off the scene between casts (a rock's geometry and material kept for the next meteor), which
+ * the scene's own walk never meets. The renderer and the page (DOM nodes, typed arrays, functions) are not entered.
+ */
+export function releaseOwned(owner: object): void {
+  const f = new Freeing();
+  const seen = new Set<object>();
+  const todo: unknown[] = [owner];
+  while (todo.length) {
+    const v = todo.pop();
+    if (typeof v !== "object" || v === null || seen.has(v)) continue;
+    seen.add(v);
+    if (v instanceof THREE.Object3D) f.tree(v);
+    else if (v instanceof THREE.BufferGeometry) f.geometry(v);
+    else if (v instanceof THREE.Material) f.material(v);
+    else if (v instanceof THREE.Texture) f.textures.add(v);
+    else if (v instanceof THREE.Skeleton || v instanceof THREE.WebGLRenderTarget) f.others.add(v);
+    else if (v instanceof THREE.WebGLRenderer || ArrayBuffer.isView(v) || (typeof EventTarget !== "undefined" && v instanceof EventTarget)) continue;
+    else if (v instanceof Map) for (const [k, x] of v) todo.push(k, x);
+    else if (v instanceof Set || Array.isArray(v)) for (const x of v) todo.push(x);
+    else for (const x of Object.values(v)) todo.push(x);
+  }
+  f.free();
 }
 
 export const clamp = (v: number, lo: number, hi: number): number => (v < lo ? lo : v > hi ? hi : v);

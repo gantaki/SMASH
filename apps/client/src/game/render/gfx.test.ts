@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
-import { anchorShadersOn, freeMaterial, keep, release, share, shareTexture } from "./gfx.ts";
+import { anchorShadersOn, freeMaterial, keep, release, releaseOwned, share, shareTexture } from "./gfx.ts";
 
 /** Counts the dispose events a resource sends (what the renderer frees on the GPU). */
 function disposals(...things: THREE.EventDispatcher<{ dispose: object }>[]): () => number[] {
@@ -62,5 +62,26 @@ describe("release (a view going away on the session's renderer, ADR 0045)", () =
     // The anchor met again (another path frees it too) is still kept.
     freeMaterial(first);
     expect(seen()).toEqual([0, 1, 0, 1]);
+  });
+
+  it("frees what an owner holds off the scene (an effect's rock kept for its next cast), each thing once", () => {
+    const rockGeo = new THREE.BoxGeometry();
+    const rockTex = new THREE.Texture();
+    const rockMat = new THREE.MeshStandardMaterial({ emissiveMap: rockTex });
+    const sharedGeo = share(new THREE.BoxGeometry());
+    const sharedTex = shareTexture(new THREE.Texture());
+    const inScene = new THREE.MeshBasicMaterial();
+    const scene = new THREE.Group();
+    scene.add(new THREE.Mesh(sharedGeo, inScene));
+    class Meteor {
+      readonly rockGeo = rockGeo;
+      readonly rockMat = rockMat;
+      readonly falls = new Map([[1, { mesh: new THREE.Mesh(rockGeo, inScene) }]]);
+      readonly picture = sharedTex;
+      readonly onEnd = () => rockMat;
+    }
+    const seen = disposals(rockGeo, rockTex, rockMat, sharedGeo, sharedTex, inScene);
+    releaseOwned({ scene, fx: { meteor: new Meteor(), same: scene } });
+    expect(seen()).toEqual([1, 1, 1, 0, 0, 1]);
   });
 });

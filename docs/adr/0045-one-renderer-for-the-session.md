@@ -23,7 +23,8 @@ all of them at once (about 150 ms in software).
    renderer once, and every `GameView` (the demo, every match, the arenas' warm-up) draws through it. A view no longer
    disposes the renderer or forces its context lost; it frees what it made itself (`release` in `gfx.ts`: its
    geometries, materials, their textures, its skeletons' bone textures, its lights' shadow maps), and leaves what is
-   shared. The canvas is replaced only when its context is lost and the browser does not give it back (App.tsx).
+   shared. What its effects hold off the scene between casts (a meteor's rock, kept for the next one) is reached
+   through the effects themselves (`releaseOwned`, a walk over the fields of `Fx`). The canvas is replaced only when its context is lost and the browser does not give it back (App.tsx).
 2. **What is shared is marked.** A module's cache of textures marks them (`shareTexture`: the effects' canvases, the
    arena paintings, the toon ramp, the Spine pages, every texture of a cached glTF model); a cached model's geometry is
    `share`d. Anything not marked is freed with its view and uploaded again by the next: a texture missed here costs an

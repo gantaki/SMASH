@@ -38,7 +38,7 @@ import { MatchVoice } from "../../audio/voice/MatchVoice.ts";
 import type { VoiceDirector } from "../../audio/voice/VoiceDirector.ts";
 import { Fog } from "./Fog.ts";
 import { Fx } from "./Fx.ts";
-import { GOLD, ALLY, FOE, G, basic, clamp, discard, rand, release, rgb, type RGB } from "./gfx.ts";
+import { GOLD, ALLY, FOE, G, basic, clamp, discard, rand, releaseOwned, rgb, type RGB } from "./gfx.ts";
 import { setInkAmbient, setInkViewport } from "./toon.ts";
 import { resetZone, setVoid, voidIsOn } from "./zone.ts";
 import { Hazards } from "./Hazards.ts";
@@ -553,9 +553,9 @@ export class GameView {
     this.particles.dispose();
     this.fog.dispose();
     // What this view made goes; the renderer is the session's (stage.ts) and keeps its programs and shared textures.
-    release(this.scene);
-    // The effects' warm-up kit was never in the scene.
-    if (this.warm) release(this.warm);
+    // The effects' warm-up kit was never in the scene, and an effect holds what it made for its next cast (a meteor's
+    // rock) off the scene between casts: both are reached through what owns them.
+    releaseOwned({ scene: this.scene, warm: this.warm, fx: this.fx });
   }
 
   /**
