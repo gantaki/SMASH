@@ -2,8 +2,9 @@
 // its eye (the ring at the top of its shank) is, so the model (CompanionView in Units.ts) and the chain on his harpoon
 // (vfx/haul/index.ts) agree on where the chain is made fast. It never spins about its own shank: thrown (R) it flies
 // crown first, the half ring of its arms leading; whirled before the throw it goes round on its chain by the eye,
-// crown out; held on the harpoon's line it is pulled over by the eye toward him, and swung round him it flies crown
-// outward of the circle, the chain on its eye.
+// crown out. Lying on the floor it stands on its crown, held on the harpoon's line too (the chain on its eye, up at the
+// top); swung round him it is tipped flat as it is lifted off and flies crown outward of the circle, the chain on its
+// eye.
 
 import { anchor } from "@smash/content";
 import type { CompanionUnit, Unit } from "@smash/sim";
@@ -21,16 +22,15 @@ const FLY_Y = 0.5;
 const WHIRL_Y = 2;
 /** Laid flat, crown ahead of where it points (radians about its own x). */
 const FLAT = -Math.PI / 2;
-/** How much of the harpoon's latch it takes to be pulled over flat toward him. */
-const PULLED_OVER = 0.6;
+/** How long it takes, as the swing starts, to be tipped flat off its crown (s). */
+const TIP_OVER = 0.12;
 /** Turns it is whirled through over the throw's wind-up. */
 const WHIRL_TURNS = 1;
 
-/** Who holds it on his line: where he is drawn, and how far the latch has got (0 caught .. 1, and 1 while swung). */
+/** Who holds it on his line: where he is drawn. */
 export interface AnchorLine {
   x: number;
   z: number;
-  latch: number;
 }
 
 /** Where it points (`yaw`: its crown's way about the vertical, 0 = +z), how far it is tipped from standing, its middle. */
@@ -43,25 +43,22 @@ export interface AnchorLay {
 }
 
 const ease = (k: number): number => 1 - (1 - k) * (1 - k);
-const turnTo = (from: number, to: number, k: number): number => {
-  const d = Math.atan2(Math.sin(to - from), Math.cos(to - from));
-  return from + d * k;
-};
 
 /**
- * Its lay this frame, from what it is doing (`mode`, `modeTime`: the throw's wind-up left) where it is drawn (x, z,
- * facing `face`: the way it is thrown, while thrown) and the line that holds it, if one does.
+ * Its lay this frame, from what it is doing (`mode`, `modeTime`: the throw's wind-up left; `flight`: the swing, how far
+ * through) where it is drawn (x, z, facing `face`: the way it is thrown, while thrown) and the line that holds it.
  */
-export function anchorLay(c: { mode: string; modeTime: number }, x: number, z: number, face: number, line: AnchorLine | null): AnchorLay {
-  if (line && c.mode === "fling") {
-    // Swung round him: crown out of the circle, the chain on its eye toward him.
-    return { yaw: Math.atan2(x - line.x, z - line.z), tip: FLAT, x, y: FLY_Y, z };
-  }
-  if (line) {
-    // Caught on the line: pulled over by its eye toward him, then lifted off the floor for the swing.
-    const k = ease(Math.min(1, Math.max(0, line.latch) / PULLED_OVER));
-    const out = Math.atan2(x - line.x, z - line.z);
-    return { yaw: turnTo(face, out, k), tip: FLAT * k, x, y: STAND_Y + (FLY_Y - STAND_Y) * k, z };
+export function anchorLay(
+  c: { mode: string; modeTime: number; flight: { t: number; duration: number } | null },
+  x: number,
+  z: number,
+  face: number,
+  line: AnchorLine | null,
+): AnchorLay {
+  if (line && c.mode === "fling" && c.flight) {
+    // Swung round him: tipped flat off its crown as it is lifted, then crown out of the circle, the chain on its eye.
+    const k = ease(Math.min(1, (c.flight.t * c.flight.duration) / TIP_OVER));
+    return { yaw: Math.atan2(x - line.x, z - line.z), tip: FLAT * k, x, y: STAND_Y + (FLY_Y - STAND_Y) * k, z };
   }
   if (c.mode === "roll" && c.modeTime > 0) {
     // Whirled on its chain by the eye, crown out, once round, so that it ends pointing the way it is thrown with its
@@ -92,16 +89,12 @@ export function anchorOrigin(l: AnchorLay): { x: number; y: number; z: number } 
 }
 
 /**
- * The line that holds companion `c` this frame, if one does: its owner's harpoon latched on it (where he is drawn, by
- * `pos`), or the circle it is swung on (from the sim's pivot, should he be gone from the list).
+ * The line it is swung on this frame, if it is: round its owner where he is drawn (by `pos`), or round the sim's pivot
+ * should he be gone from the list. Held by the line before the swing, it lies as it did: no line to lay it by.
  */
 export function anchorLine(units: readonly Unit[], c: CompanionUnit, pos: (u: Unit) => { x: number; z: number }): AnchorLine | null {
+  if (c.mode !== "fling" || !c.flight) return null;
   const owner = units.find((o) => o.id === c.owner);
-  if (owner && owner.kind === "champion" && owner.yank && owner.yank.pet === c.id) {
-    const p = pos(owner);
-    const y = owner.yank;
-    return { x: p.x, z: p.z, latch: y.spin || y.total <= 0 ? 1 : 1 - y.time / y.total };
-  }
-  if (c.mode === "fling" && c.flight) return { x: c.flight.px, z: c.flight.pz, latch: 1 };
-  return null;
+  if (owner && owner.kind === "champion" && owner.yank && owner.yank.pet === c.id) return pos(owner);
+  return { x: c.flight.px, z: c.flight.pz };
 }
