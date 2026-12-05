@@ -10,10 +10,11 @@ import { hitsSolid, obstaclePenetration, resolveSolid } from "./geometry.ts";
 import { segmentDistance } from "./math.ts";
 import { portalProjectile, surfaceAt } from "./surfaces.ts";
 import { companionDef, detonateCompanion, feedCompanion, kickCompanion, ringCompanion, spillCompanion, stampCompanion } from "./companions.ts";
+import { flingPath, slotOfAbility, startYank } from "./fling.ts";
 import { mouthProjectile } from "./mouth.ts";
 import { anchorOf, reelToTarget, stickLine } from "./perch.ts";
 import { applyStatuses, displacementFactor } from "./status.ts";
-import { companionOf, creditOf, groundOnly, isAirborne, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type MatchState, type Projectile, type Unit } from "./state.ts";
+import { companionOf, creditOf, groundOnly, isAirborne, liesAsCover, offGround, onField, unitById, type ChampionUnit, type Firewall, type GravityWell, type MatchState, type Projectile, type Unit } from "./state.ts";
 import type { ProjectileEndReason } from "./events.ts";
 
 const DEG = Math.PI / 180;
@@ -154,10 +155,12 @@ function haulPast(owner: Unit, x: number, z: number, radius: number, over: numbe
 
 /**
  * A hook that would drag its caster to its companion finds him standing at it already (CompanionInteraction
- * `pullCaster` with `passesWhenThere`): there is nowhere to drag him, and the hook flies on over it.
+ * `pullCaster` with `passesWhenThere`), or would hook it to rip it out (`fling`) where he stands: there is nowhere to
+ * drag him and nothing to rip, and the hook flies on over it.
  */
 export function casterIsThere(owner: Unit, pet: Unit, inter: CompanionInteraction): boolean {
-  return inter.kind === "pullCaster" && !!inter.passesWhenThere && Math.hypot(owner.x - pet.x, owner.z - pet.z) <= inter.stopDistance + rules.projectile.companionTouchPad;
+  const passes = (inter.kind === "pullCaster" && !!inter.passesWhenThere) || inter.kind === "fling";
+  return passes && Math.hypot(owner.x - pet.x, owner.z - pet.z) <= inter.stopDistance + rules.projectile.companionTouchPad;
 }
 
 /** What a champion's companion is commanded to do. */
@@ -364,8 +367,13 @@ export function updateProjectiles(ctx: Ctx): void {
             // A kindled shot splits into kindled shards.
             if (p.kindled && shard.kindle) kindle(ctx, shard, false);
           }
-        } else if (inter.kind === "pullCaster") {
+        } else if (inter.kind === "pullCaster" || (inter.kind === "fling" && flingPath(state, inter) === "pull")) {
           pull(ctx, owner, pet.x, pet.z, inter.stopDistance, cfg.pullCasterDuration);
+          endProjectile(ctx, i, "hook");
+        } else if (inter.kind === "fling") {
+          // Hooked where it lies: the line holds it, and he rips it out when it has held long enough (fling.ts).
+          const slot = slotOfAbility(owner, p.abilityId);
+          if (slot && liesAsCover(pet) && !owner.yank) startYank(ctx, owner, pet, slot, inter);
           endProjectile(ctx, i, "hook");
         }
         continue;

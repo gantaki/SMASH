@@ -67,7 +67,7 @@ type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<
  * stops it from using abilities at all (a stun, floating). Which slot a status still allows is `abilityBlocked`.
  */
 export function canAct(ctx: Ctx, u: ChampionUnit): boolean {
-  if (u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.ricochet || u.heave) return false;
+  if (u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.ricochet || u.heave || u.yank) return false;
   if (blocked(u, "abilities") && blocked(u, "basic")) return false;
   return ctx.state.phase === "fight" && !u.dead && !u.forced && !u.leap && !u.cast && !u.channel && u.recovery <= 0;
 }
@@ -199,7 +199,7 @@ function unveil(ctx: Ctx, u: ChampionUnit, a: Ability): void {
 
 /** The champion is in an action of its own that keeps it from starting another: what canAct waits on, a stun aside. */
 const ownAction = (u: ChampionUnit): boolean =>
-  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.maw || u.leap || u.forced || u.melt || u.ricochet || u.heave) || u.recovery > 0;
+  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.maw || u.leap || u.forced || u.melt || u.ricochet || u.heave || u.yank) || u.recovery > 0;
 
 /**
  * Whom an effigy raised now would stand for (EffigyAbility): of the enemy champions the caster's side sees within the

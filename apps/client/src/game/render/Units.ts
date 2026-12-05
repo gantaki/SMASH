@@ -26,6 +26,9 @@ export interface Pose {
 }
 
 const FLASH_TIME = 0.12;
+/** A lobbed Anchor (mode "fling", path "lob") rises a third of the way it goes, and never less than this (metres). */
+const LOB_RISE = 1 / 3;
+const LOB_LOW = 1.2;
 /** How high a floating champion hangs above the ground. */
 const HOVER_HEIGHT = 0.9;
 /** How high a perched champion sits (status `perch`): about the top of a wall. */
@@ -2553,12 +2556,16 @@ export class CompanionView {
     if (this.kind === "anchor") {
       // Spun overhead through the wind-up (its roll's curl-up), then flying low along the aim, turning over. Lying:
       // still, where it stopped.
+      // Ripped out on its owner's line (mode "fling"): turning over as it flies; a lob goes up and comes down in an
+      // arc as high as a third of its way (a lob is the only way that goes over anything).
       const spun = c.mode === "roll" && c.modeTime > 0;
-      const flying = c.mode === "roll" && !spun;
-      this.spin = spun ? this.spin + dt * 22 : flying ? this.spin + dt * 14 : 0;
+      const f = c.mode === "fling" ? c.flight : null;
+      const flying = (c.mode === "roll" && !spun) || !!f;
+      this.spin = spun ? this.spin + dt * 22 : flying ? this.spin + dt * (f ? 18 : 14) : 0;
       this.body.rotation.x = flying ? this.spin : spun ? Math.PI / 2 : 0;
       this.body.rotation.y = spun ? this.spin : 0;
-      this.body.position.y = spun ? 2 : flying ? 0.5 : 0;
+      const lob = f?.path === "lob" ? Math.max(LOB_LOW, Math.hypot(f.x1 - f.x0, f.z1 - f.z0) * LOB_RISE) * 4 * f.t * (1 - f.t) : 0;
+      this.body.position.y = spun ? 2 : flying ? 0.5 + lob : 0;
       if (this.flashT > 0 || this.flashOn) {
         const f = (this.flashT / FLASH_TIME) * 0.9;
         for (const m of this.mats) m.emissive.setRGB(f, f * 0.85, f * 0.7);

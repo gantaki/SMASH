@@ -88,7 +88,7 @@ export const movable = (u: Unit): boolean =>
 
 /**
  * Whatever is carrying a champion ends, with no landing and no payoff: a shove or a drag, a leap, a charge, a scurry,
- * a roll, its own line reeling it in, a perch, a ricochet. For what puts it somewhere else all at once (swallowed,
+ * a roll, its own line reeling it in, a perch, a ricochet; and its line holding its companion before a fling. For what puts it somewhere else all at once (swallowed,
  * rewound): it must not arrive there still in the middle of going somewhere.
  */
 export function endMovement(ctx: Ctx, u: ChampionUnit): void {
@@ -100,6 +100,8 @@ export function endMovement(ctx: Ctx, u: ChampionUnit): void {
   u.reel = null;
   u.recast = null;
   u.ricochet = null;
+  // A line holding its own companion lets go (CompanionInteraction `fling`).
+  u.yank = null;
   // A chain of swings is broken by it too (ConeAbility.combo).
   u.weapon.chain = 0;
   leavePerch(ctx, u);

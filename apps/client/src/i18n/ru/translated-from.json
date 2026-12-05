@@ -143,7 +143,7 @@
   "champion:haul.role": "Walrus harpooner · melee",
   "champion:haul.blurb": "A walrus with a harpoon: land it and they are his, dragged in, thrown over him or spun overhead. Miss, and he is a fat man with a gaff.",
   "ability:haul.gaff": "A thrust of the gaff straight ahead: {14 damage}. The {4}th thrust in a row hooks: {16 damage}, a fading {30%} [slow] for {1 s}, and the enemy is dragged in to him.",
-  "ability:haul.harpoon": "A harpoon ({long range}): {10 damage}, a fading {40%} [slow], and the enemy is dragged to him; into his *Anchor* en route, a *Wall slam*. Into the *Anchor* itself, it drags him there.",
+  "ability:haul.harpoon": "A harpoon ({long range}): {10 damage}, a fading {40%} [slow], the enemy dragged to him. Into his *Anchor*: {0.7 s} on, he rips it out at the cursor, {22 damage} and a {heavy} *Knockback*.",
   "ability:haul.harpoon.ex": "The same harpoon, but the enemy is thrown over him to land behind him: anything hard on the way is a *Wall slam*. A crate or the orb is swung past his side.",
   "ability:haul.bellySlide": "Slides on his belly while the key is held, {a short way} at least, {a fair way} at most, shoving enemies, crates and the orb aside. Anything else solid stops him.",
   "ability:haul.blubber": "Tenses his blubber: [guard] for {2 s}, every hit takes {50%} less off him, and [regen] {6} a second for {4 s}. It stops no shove, no pull and no control.",

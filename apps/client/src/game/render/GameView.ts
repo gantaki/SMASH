@@ -2030,6 +2030,19 @@ export class GameView {
           this.shakeAt(t.x, t.z, 0.25);
           break;
         }
+        case "companionFling": {
+          // Ripped out of the floor on its owner's line (Haul's Anchor): he slings it (his companion button's clip),
+          // and the ground it lay in bursts.
+          const owner = unit(e.owner);
+          const a = owner?.kind === "champion" ? getChampion(owner.champion).abilities.companion : undefined;
+          if (a) this.champs.get(e.owner)?.attack(a);
+          const col = this.palette(owner, state);
+          p.emit(e.x, 0.4, e.z, { n: 22, spd: 5, up: 0.8, col: col[0], col2: col[1], life: 0.4, size: 0.4, drag: 3 });
+          fx.wave(e.x, e.z, 1.2, owner ? teamHex(owner.team) : 0xffffff, 0.3, true);
+          this.sound(a?.sfx?.fire, e.x, e.z);
+          this.shakeAt(e.x, e.z, 0.25);
+          break;
+        }
         case "heaveThrow": {
           // Thrown: a burst the way it goes, from over his head.
           const u = unit(e.unit);

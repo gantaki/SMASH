@@ -3,7 +3,8 @@
 import { ABILITY_SLOTS, arena, getChampion, rules, type OnHit } from "@smash/content";
 import { abilityOf, chargeOf, dashVector, fire, rewindOf, shoot } from "./abilities.ts";
 import { applyOnHit, damageStructuresInArea, dropCarried, hittables, knock, moveForced, pushCrates, shoveOrb, targetPos } from "./combat.ts";
-import { feedCompanion, launchCompanion, pushCompanion } from "./companions.ts";
+import { feedCompanion, launchCompanion, pushCompanion, ripCompanion } from "./companions.ts";
+import { flingOf, updateYank } from "./fling.ts";
 import { carried, mouthMoveFactor, updateMouth } from "./mouth.ts";
 import type { Ctx } from "./context.ts";
 import { spawnZoneOf, wallPenetration } from "./floor.ts";
@@ -57,6 +58,7 @@ function speedMultiplier(u: ChampionUnit): number {
     const a = abilityOf(u, u.heave.slot);
     if (a?.kind === "heave") m *= a.moveMultiplier;
   }
+  if (u.yank) m *= flingOf(u, u.yank.slot)?.latchMoveMultiplier ?? 1;
   return m;
 }
 
@@ -546,6 +548,8 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   // A fake-out that nothing struck runs out.
   if (u.fakeOut && (u.fakeOut.time -= dt) <= 0) u.fakeOut = null;
   runDownStatuses(ctx, u);
+  // A line holding its own companion: let go of, or ripped out (CompanionInteraction `fling`).
+  updateYank(ctx, u, (owner, pet, spec, slot) => ripCompanion(ctx, owner, pet, spec, slot));
   if (!u.dead && state.phase === "fight") magazine(ctx, u);
   if (!u.dead && state.phase === "fight") weapon(ctx, u);
   if (u.dead) {

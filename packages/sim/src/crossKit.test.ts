@@ -3,7 +3,7 @@
 // every fault the review of the merge found that a match of two or four can reach. (One it cannot: an Encore caught by an
 // ally who is inside another ally needs three on a side; projectiles.ts asks `onField` of the catcher all the same.)
 import { describe, expect, it } from "vitest";
-import { feint, fold, gulp, hush, latch, rules, trill, wick, type AbilitySlot } from "@smash/content";
+import { feint, fold, gulp, haul, hush, latch, rules, trill, wick, type AbilitySlot } from "@smash/content";
 import { TICK_DT, companionOf, createMatch, effigyOf, effigyVictim, emptyInput, hasStatus, step, type ChampionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
@@ -185,6 +185,27 @@ describe("a rewind and a swallow end what another kit's champion was in the midd
     s.run(tongue.castTime! + 0.5);
     expect(h.inside).toBe(g.id);
     expect(h.weapon.chain).toBe(0);
+  });
+
+  it("an ally taken by the Tongue while his Harpoon holds his Anchor lets go of it: it lies where it lay, nothing flies", () => {
+    const s = scene("gulp", "grakk", "haul", "cairn");
+    const [g, , h, far] = s.c as [ChampionUnit, ChampionUnit, ChampionUnit, ChampionUnit];
+    place(far, -12, -8);
+    place(s.c[1]!, -12, 8);
+    place(h, 0, 4);
+    place(g, -3, 4);
+    const pet = companionOf(s.state, h)!;
+    Object.assign(pet, { dead: false, respawn: 0, mode: "cover", modeTime: 6, x: 0, z: -1, tx: 0, tz: -1 });
+    s.press(2, "secondary", pet.x, pet.z);
+    s.run(haul.abilities.secondary!.castTime! + 0.25);
+    expect(h.yank?.pet).toBe(pet.id);
+    s.press(0, "secondary", h.x, h.z);
+    const ev = s.run(tongue.castTime! + 1.2);
+    expect(h.inside).toBe(g.id);
+    expect(h.yank).toBeNull();
+    expect(ev.some((e) => e.t === "companionFling")).toBe(false);
+    expect(pet.mode).toBe("cover");
+    expect(Math.hypot(pet.x, pet.z + 1)).toBeLessThan(0.01);
   });
 
   it("a melted ally taken by the Tongue is no puddle when it comes out", () => {

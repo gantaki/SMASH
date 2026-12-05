@@ -1,15 +1,17 @@
 // Companions. A companion is not on the field until its owner commands it: it appears beside the owner, carries the
 // command out (CompanionDef.command) and leaves. Killed while out, it cannot be summoned again for a while.
 
-import { arena, getChampion, rules, type Ability, type CompanionDef, type OnHit } from "@smash/content";
-import { applyOnHit, damageStructuresInArea, heal, hittables, hurt, movable, moveForced, pushCrates, targetPos } from "./combat.ts";
+import { arena, getChampion, rules, type Ability, type AbilitySlot, type CompanionDef, type OnHit } from "@smash/content";
+import { applyOnHit, damageObstacle, damageStructuresInArea, heal, hittables, hurt, movable, moveForced, pushCrates, targetPos } from "./combat.ts";
+import { flightPoint, flingOf, flingPath, planFlight, type FlingSpec } from "./fling.ts";
+import { contactAt } from "./solids.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
 import { clearLine, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile, spawnZone } from "./projectiles.ts";
 import { aimGate } from "./surfaces.ts";
-import { championById, champions, chargeShareOf, companionOf, effigyOf, enemiesOf, liesAsCover, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "./state.ts";
+import { championById, champions, chargeShareOf, companionOf, effigyOf, enemiesOf, liesAsCover, holdCharge, isEffigy, offGround, onField, resetCompanion, seemsChampion, unitById, type ChampionUnit, type CompanionUnit, type Flight, type MatchState, type Obstacle, type Unit } from "./state.ts";
 import { applyStatus, blocked, clearStatuses, displacementFactor, runDownStatuses, statusSpeedFactor, tickPeriodicStatuses } from "./status.ts";
 
 // Path-finding and presentation helpers (not balance): how long to keep sliding around an obstacle, turn smoothing.
@@ -676,6 +678,123 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
   if (stop) rest(ctx, c, cmd.coverTime);
 }
 
+/**
+ * Its owner rips it out (CompanionInteraction `fling`, fling.ts): it leaves its cover for the air along the way the
+ * fling's path lays out toward the cursor, and the cover time it had left keeps running for when it comes down.
+ */
+export function ripCompanion(ctx: Ctx, owner: ChampionUnit, c: CompanionUnit, spec: FlingSpec, slot: AbilitySlot): void {
+  const path = flingPath(ctx.state, spec);
+  if (path === "pull") return;
+  c.coverLeft = Math.max(0, c.modeTime);
+  c.mode = "fling";
+  c.modeTime = 0;
+  c.flight = planFlight(owner, c, spec, path, slot, owner.aim);
+  const p = flightPoint(c.flight, 0);
+  c.face = Math.atan2(p.dx, p.dz);
+  ctx.events.push({ t: "companionFling", unit: c.id, owner: owner.id, path, x: c.x, z: c.z });
+}
+
+/**
+ * Comes down from a fling where it is, as cover for what its cover time has left: pushed out of anything solid it
+ * landed in.
+ */
+function land(ctx: Ctx, c: CompanionUnit): void {
+  const p = resolveSolid(ctx.state, c.x, c.z, c.radius, { skipUnitId: c.id });
+  c.x = p.x;
+  c.z = p.z;
+  c.flight = null;
+  const time = c.coverLeft;
+  c.coverLeft = -1;
+  if (time <= 0) return leave(ctx, c);
+  c.mode = "cover";
+  c.modeTime = time;
+}
+
+/** What a flung companion does to something it meets: the fling's onHit, the shove along (dx, dz) from (ox, oz). */
+function flingHit(ctx: Ctx, c: CompanionUnit, spec: FlingSpec, t: Unit | "orb", ox: number, oz: number): void {
+  applyOnHit(ctx, t, spec.onHit, c, ox, oz);
+  if (t !== "orb") ctx.events.push({ t: "companionAttack", unit: c.id, target: t.id, heavy: true, x: t.x, z: t.z });
+}
+
+/** A crate it meets: sent on along (dx, dz) and struck for the fling's damage, once a flight. */
+function flingCrate(ctx: Ctx, c: CompanionUnit, f: Flight, spec: FlingSpec, o: Obstacle, dx: number, dz: number): void {
+  if (f.hit.includes(o.id)) return;
+  f.hit.push(o.id);
+  o.vx = dx * spec.cratePush;
+  o.vz = dz * spec.cratePush;
+  o.pusher = c.owner;
+  o.pusherTeam = c.team;
+  damageObstacle(ctx, o, spec.onHit.damage);
+}
+
+/**
+ * One tick of a fling (fling.ts). A `lob` goes over everything and strikes everyone round where it lands. The others
+ * go along the ground: the first enemy met takes the blow and ends it, the orb and a crate are struck on the way and
+ * do not, and anything else solid it runs into ends it there. It comes down as cover where it ends.
+ */
+function fly(ctx: Ctx, c: CompanionUnit, enemies: Unit[]): void {
+  const f = c.flight;
+  const owner = championById(ctx.state, c.owner);
+  const spec = owner ? flingOf(owner, f?.slot ?? "secondary") : undefined;
+  if (!f || !spec) return land(ctx, c);
+  f.t = Math.min(1, f.t + ctx.dt / f.duration);
+  const p = flightPoint(f, f.t);
+  c.x = p.x;
+  c.z = p.z;
+  c.face = Math.atan2(p.dx, p.dz);
+  const fight = ctx.state.phase === "fight";
+  if (f.path === "lob") {
+    if (f.t < 1) return;
+    if (fight) {
+      // Shoved away from where it came down; one right under it, the way it was flying.
+      const from = (x: number, z: number) => (Math.hypot(x - c.x, z - c.z) < ROLL_PAD ? { x: x - p.dx, z: z - p.dz } : { x: c.x, z: c.z });
+      for (const e of enemies) {
+        if (e.kind === "champion" && e.leap) continue;
+        if (Math.hypot(e.x - c.x, e.z - c.z) >= spec.landRadius + e.radius) continue;
+        const o = from(e.x, e.z);
+        flingHit(ctx, c, spec, e, o.x, o.z);
+      }
+      const orb = ctx.state.orb;
+      if (orb.alive && Math.hypot(orb.x - c.x, orb.z - c.z) < spec.landRadius + orb.radius) {
+        const o = from(orb.x, orb.z);
+        flingHit(ctx, c, spec, "orb", o.x, o.z);
+      }
+      for (const o of ctx.state.obstacles) {
+        if (o.kind !== "crate" || !o.alive || !obstaclePenetration(o, c.x, c.z, spec.landRadius)) continue;
+        const d = Math.hypot(o.x - c.x, o.z - c.z);
+        flingCrate(ctx, c, f, spec, o, d > 1e-6 ? (o.x - c.x) / d : p.dx, d > 1e-6 ? (o.z - c.z) / d : p.dz);
+      }
+    }
+    return land(ctx, c);
+  }
+  if (fight) {
+    for (const e of enemies) {
+      if (f.hit.includes(e.id) || (e.kind === "champion" && e.leap)) continue;
+      if (Math.hypot(e.x - c.x, e.z - c.z) >= c.radius + e.radius + ROLL_PAD) continue;
+      f.hit.push(e.id);
+      flingHit(ctx, c, spec, e, e.x - p.dx, e.z - p.dz);
+      // It ends in the first one it hits, and lies there.
+      return land(ctx, c);
+    }
+    const orb = ctx.state.orb;
+    if (orb.alive && !f.hit.includes(ORB_MARK) && Math.hypot(orb.x - c.x, orb.z - c.z) < c.radius + orb.radius + ROLL_PAD) {
+      f.hit.push(ORB_MARK);
+      flingHit(ctx, c, spec, "orb", orb.x - p.dx, orb.z - p.dz);
+    }
+    for (const o of ctx.state.obstacles) {
+      if (o.kind === "crate" && o.alive && obstaclePenetration(o, c.x, c.z, c.radius + ROLL_PAD)) flingCrate(ctx, c, f, spec, o, p.dx, p.dz);
+    }
+  }
+  // Anything else solid it runs into (not what it is leaving behind it) ends it against it.
+  const hard = contactAt(ctx.state, c.x, c.z, c.radius, { skipUnitId: c.id, skipMovable: true });
+  if (hard && hard.nx * p.dx + hard.nz * p.dz < 0) {
+    c.x += hard.nx * hard.depth;
+    c.z += hard.nz * hard.depth;
+    return land(ctx, c);
+  }
+  if (f.t >= 1) land(ctx, c);
+}
+
 /** One tick of a gravity well: enemies drift toward it, crates are flung at it. */
 function well(ctx: Ctx, c: CompanionUnit, def: CompanionDef, owner: ChampionUnit, enemies: Unit[]): void {
   const cmd = def.command;
@@ -746,6 +865,12 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
 
   if (c.mode === "ride") {
     ride(ctx, c);
+    finish();
+    return;
+  }
+  // Ripped out and in the air: nothing that takes hold of a unit takes hold of it until it comes down.
+  if (c.mode === "fling") {
+    fly(ctx, c, enemiesOf(state, c.team));
     finish();
     return;
   }

@@ -46,3 +46,4 @@ export { createStats, recordStats, scoreOf, summarizeLastRound, summarizeMatch, 
 export { runBotMatch, type BotMatchOptions, type MatchResult } from "./headless.ts";
 export { mouthBlocks, mouthSpec } from "./mouth.ts";
 export { rideHost, riderOf } from "./companions.ts";
+export { flightLength, flightPoint, flingOf, flingPath, planFlight, type FlingSpec } from "./fling.ts";
