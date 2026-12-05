@@ -48,7 +48,7 @@ const costHtml = (a: Ability): string => {
  */
 export function abilityTipHtml(a: Ability, key: string): string {
   const ex = a.ex
-    ? `<div class="tip-ex"><div class="tip-head"><b class="exm">EX</b><b>${esc(a.ex.name)}</b><kbd>${EX_KEY_LABEL} + ${key}</kbd>${costHtml(a.ex)}</div>` +
+    ? `<div class="tip-ex"><div class="tip-head"><b class="exm">EX</b><b class="ab-name">${esc(a.ex.name)}</b><kbd>${EX_KEY_LABEL} + ${key}</kbd>${costHtml(a.ex)}</div>` +
       `<p>${richHtml(abilityDescription(a.ex))}</p></div>`
     : "";
   return `<div class="tip-head"><b class="ab-name">${esc(a.name)}</b><kbd>${key}</kbd>${costHtml(a)}</div><p>${richHtml(abilityDescription(a))}</p>${ex}`;

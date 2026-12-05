@@ -1269,13 +1269,20 @@ body:has(.training.wide) .hud.spar .team.foe {
 }
 .tip-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
   margin-bottom: 5px;
+}
+/* Nothing in the head is squeezed: the name stays on one line and the keys whole; a cost that does not fit beside
+   them drops to a line of its own, still on the right. */
+.tip-head > * {
+  flex-shrink: 0;
 }
 .tip-head .ab-name {
   font: 400 17px/1.1 "Russo One", sans-serif;
   letter-spacing: 0.02em;
+  white-space: nowrap;
   color: var(--c, var(--ink));
 }
 .tip-head kbd {
@@ -1298,9 +1305,9 @@ body:has(.training.wide) .hud.spar .team.foe {
   gap: 6px;
   margin-bottom: 3px;
 }
-.tip-ex .tip-head > b:not(.exm) {
-  color: var(--ink);
-  font-weight: 600;
+/* The EX version's name in the same face as the button's, a size down. */
+.tip-ex .tip-head .ab-name {
+  font-size: 15px;
 }
 /* The whole kit, held on Tab, over the slots. */
 .kit-sheet {
