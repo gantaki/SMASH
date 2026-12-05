@@ -1,8 +1,8 @@
 // Cairn's Colosseum: a ring of walls (World's, his stone texture on plain blocks) with a slam bonus inside. Drawn as
 // light (GAME_DESIGN §6): as it rises, a ring of his light rushes out to the walls and another past them, dust and grit
 // burst out both ways along the ring; the ground inside stays whole (no split). While it stands, a ring of carved runes
-// inside the walls lights up rune by rune and turns slowly, motes drift up at the walls; in its last second the runes go
-// out one by one (no flicker). A slam inside: a double ring, a small crack in the floor, motes, a flash. When it goes,
+// inside the walls fades in and turns slowly, motes drift up at the walls; over its last second the runes fade out (no
+// flicker). A slam inside: a double ring, a small crack in the floor, motes, a flash. When it goes,
 // dust rolls off the ring.
 
 import * as THREE from "three";
@@ -13,7 +13,7 @@ import { chipMaterial, chips, dust, earthPalette, earthRing, mats, motes, runeRi
 /** The runes stand this share of the radius in from the walls; how many there are. */
 const RUNE_AT = 0.8;
 const RUNE_N = 20;
-/** Seconds: the runes light up round the ring; the last stretch in which they go out one by one. */
+/** Seconds: the runes fade in; the last stretch over which they fade out. */
 const RUNE_ON = 0.4;
 const RUNE_OUT = 1;
 /** How fast the runes turn (radians a second). */

@@ -172,7 +172,12 @@ How to key an ability's clip:
 4. **Symmetry**: limb keys apply to both sides mirrored; a one-armed move overrides the other side with `L`/`R`.
 5. **The strike** is the blow's frame over the clip's length (Quill Spray: frame 8 of 19, 0.42). Put the hands where
    the shot appears to come from at that frame (§6).
-6. **Drop the old clips** the game no longer plays (`drop`): `docs/PERFORMANCE.md` §4 allows no unused clip in the
+6. **A weapon that rides one hand** (`prop` in the config: Cairn's maul) is posed by where it points and where its
+   head's face looks, and optionally by where its head is (`at`, the arm reaching for it), so a blow puts the head on
+   the floor where the ability hits; `grip` puts the other hand on the haft. The log prints where the head ended up
+   and how far an arm fell short of its reach. It works on a Meshy build as well: Cairn's clips are keyed on his
+   (no fingers, so no `hand`, `spread` or `curl`).
+7. **Drop the old clips** the game no longer plays (`drop`): `docs/PERFORMANCE.md` §4 allows no unused clip in the
    file.
 
 ## 6. Check

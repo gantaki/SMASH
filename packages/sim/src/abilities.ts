@@ -163,6 +163,14 @@ export function coneOnHit(u: ChampionUnit, a: AbilityOf<"cone">): { onHit: OnHit
 }
 
 /**
+ * The wind-up a press of `a` would start now: an empowered smash has its own, longer one (SmashAbility.empoweredCastTime).
+ */
+export function windUpOf(u: ChampionUnit, a: Ability): number {
+  if (a.kind === "smash" && a.empoweredOnHit && a.empoweredCastTime !== undefined && hasStatus(u, "empowered")) return a.empoweredCastTime;
+  return a.castTime ?? 0;
+}
+
+/**
  * The circle a smash lands on: the charged one's (SmashAbility.empoweredRadius) while the caster is empowered. Its
  * telegraph reads the same, and the charge cannot come or go during the wind-up (its clock stands while one runs).
  */
@@ -321,7 +329,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   // From here on the slot plays this version: the wind-up, the blow and whatever follows read it through abilityOf.
   u.ex = u.ex.filter((s) => s !== slot);
   if (a !== kitAbility(u, slot)) u.ex.push(slot);
-  const castTime = (a.castTime ?? 0) * ctx.state.tuning.castTime;
+  const castTime = windUpOf(u, a) * ctx.state.tuning.castTime;
   // Where the cursor is at the press: what fixes its place now and goes off later reads it (a hall of mirrors).
   u.castAt = { x: u.aim.x, z: u.aim.z };
   unveil(ctx, u, a);
@@ -562,7 +570,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       }
     }
     if (push) pushCompanion(ctx, u, push.nx, push.nz, push.distance);
-    ctx.events.push({ t: "smash", unit: u.id, x: cx, z: cz, radius, abilityId: a.id });
+    ctx.events.push({ t: "smash", unit: u.id, x: cx, z: cz, radius, abilityId: a.id, empowered });
   },
 
   blink(ctx, u, a) {

@@ -109,7 +109,8 @@ export type SimEvent =
   | { t: "leapLand"; unit: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "nova"; unit: number; x: number; z: number; radius: number; abilityId: string }
   /** A blow into the ground (SmashAbility) landed on the circle around (x, z). */
-  | { t: "smash"; unit: number; x: number; z: number; radius: number; abilityId: string }
+  /** `empowered`: the charged blow (SmashAbility.empoweredOnHit), drawn heavier. */
+  | { t: "smash"; unit: number; x: number; z: number; radius: number; abilityId: string; empowered: boolean }
   | { t: "channelTick"; unit: number; x: number; z: number; radius: number; abilityId: string }
   | { t: "channelEnd"; unit: number }
   | { t: "death"; unit: number }
