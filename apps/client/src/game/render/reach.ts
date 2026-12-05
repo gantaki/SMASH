@@ -2,7 +2,7 @@
 // how far it reaches from the champion, and the area it strikes. Pure: read off the ability's own data, so the floor
 // shows the same metres as its description (docs/WRITING.md "Distances").
 
-import type { Ability, Champion } from "@smash/content";
+import type { Ability, Champion, SpitAbility } from "@smash/content";
 
 export interface Reach {
   /** How far from the champion it reaches: a shot's range, a point it can be cast at, a blink, a dash, a leap. */
@@ -51,3 +51,15 @@ export function reachOf(a: Ability, champ: Champion): Reach | null {
   }
   return out.reach || out.area ? out : null;
 }
+
+/**
+ * What a full mouth's Spit Out covers, by what it holds: an ally lands its `distance` ahead, the companion flies its
+ * `range`. A caught shot flies on with what is left of its own range and a crate slides as far as it goes: neither is a
+ * distance known before the fight, so neither is drawn.
+ */
+export function spitReach(a: SpitAbility, held: "ally" | "companion"): Reach {
+  return held === "ally" ? { reach: a.ally.distance } : { reach: a.companion.range };
+}
+
+/** The key a preview of `a` is kept under: its id, and for a spit what the mouth holds ("gulp.spitOut:ally"). */
+export const previewKey = (id: string, held?: string): string => (held ? `${id}:${held}` : id);

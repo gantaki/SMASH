@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { getChampion, playableChampions, type Ability } from "@smash/content";
-import { reachOf } from "./reach.ts";
+import { previewKey, reachOf, spitReach } from "./reach.ts";
 
 const versions = (a: Ability): Ability[] => (a.ex ? [a, a.ex] : [a]);
 const ability = (champ: string, id: string): Ability => {
@@ -32,6 +32,14 @@ describe("what a button covers on the floor (reach.ts)", () => {
     expect(reachOf(ability("pyra", "pyra.wisp"), getChampion("pyra"))).toEqual({ reach: 11, area: { radius: 6, at: "edge" } });
     // A gate's size is no area: only where the Crane can be sent.
     expect(reachOf(ability("fold", "fold.crane"), getChampion("fold"))).toEqual({ reach: 11 });
+  });
+
+  it("draws a full mouth's spit by what it holds", () => {
+    const spit = getChampion("gulp").mouth!.spit;
+    expect(spitReach(spit, "ally")).toEqual({ reach: spit.ally.distance });
+    expect(spitReach(spit, "companion")).toEqual({ reach: spit.companion.range });
+    expect(previewKey(spit.id, "ally")).toBe(`${spit.id}:ally`);
+    expect(previewKey("pyra.blink")).toBe("pyra.blink");
   });
 
   it("finds something to show for nearly every button, and nothing past the arena", () => {

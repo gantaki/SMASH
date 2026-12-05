@@ -8,7 +8,7 @@
 import * as THREE from "three";
 import { getChampion } from "@smash/content";
 import { basic } from "./gfx.ts";
-import { reachOf, type Reach } from "./reach.ts";
+import { previewKey, reachOf, spitReach, type Reach } from "./reach.ts";
 
 /** The look of the preview: a line at the reach, a faint floor inside it, a brighter area. */
 const LOOK = {
@@ -56,7 +56,7 @@ function build(reach: Reach, color: THREE.ColorRepresentation): Shapes {
 
 export class ReachPreview {
   readonly root = new THREE.Group();
-  /** Each button's shapes, by ability id: every button, its EX version, and a mouth's spit. */
+  /** Each button's shapes, by preview key (reach.ts: previewKey): every button, its EX version, a mouth's spit. */
   private readonly shapes = new Map<string, Shapes>();
   private shown: Shapes | null = null;
   /** The way "up the screen" last known: an area cast at a point is drawn that way (see update). */
@@ -65,19 +65,21 @@ export class ReachPreview {
   constructor(champion: string) {
     const champ = getChampion(champion);
     const all = Object.values(champ.abilities).flatMap((a) => (a ? (a.ex ? [a, a.ex] : [a]) : []));
-    if (champ.mouth) all.push(champ.mouth.spit);
-    for (const v of all) {
-      const reach = reachOf(v, champ);
-      if (!reach) continue;
-      const s = build(reach, v.color);
-      this.shapes.set(v.id, s);
+    const add = (key: string, reach: Reach | null, color: string): void => {
+      if (!reach) return;
+      const s = build(reach, color);
+      this.shapes.set(key, s);
       this.root.add(s.root);
-    }
+    };
+    for (const v of all) add(v.id, reachOf(v, champ), v.color);
+    // A full mouth's spit, by what it holds (reach.ts: spitReach).
+    const spit = champ.mouth?.spit;
+    if (spit) for (const held of ["ally", "companion"] as const) add(previewKey(spit.id, held), spitReach(spit, held), spit.color);
   }
 
-  /** Shows what the button with this ability id covers (the one a press would start), or nothing. */
-  show(abilityId: string | null): void {
-    const next = abilityId ? (this.shapes.get(abilityId) ?? null) : null;
+  /** Shows what the button under this preview key covers (the one a press would start), or nothing. */
+  show(key: string | null): void {
+    const next = key ? (this.shapes.get(key) ?? null) : null;
     if (next === this.shown) return;
     if (this.shown) this.shown.root.visible = false;
     if (next) next.root.visible = true;

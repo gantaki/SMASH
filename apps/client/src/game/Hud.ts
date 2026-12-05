@@ -13,6 +13,7 @@ import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL } from "../ui/icons.ts";
 import { abilityDescription, keyLabel } from "../i18n/content.ts";
 import { fixed, t } from "../i18n/t.ts";
 import { hotRound } from "./render/Overlay.ts";
+import { previewKey } from "./render/reach.ts";
 
 /**
  * Motes of light around the ultimate's slot while it is ready: where each starts (% of the box around the slot), how
@@ -97,7 +98,7 @@ export class Hud {
   onEnergyFull: (() => void) | null = null;
   /** Fired when the pointer comes to rest on a slot or leaves it: what its button covers is drawn on the floor (ReachPreview). */
   onPreview: ((abilityId: string | null) => void) | null = null;
-  /** The slot under the pointer, and the ability id last previewed ("" for none). */
+  /** The slot under the pointer, and the preview last asked for (render/reach.ts: previewKey; "" for none). */
   private hovered: AbilitySlot | null = null;
   private previewed = "";
 
@@ -320,7 +321,8 @@ export class Hud {
     this.sheet.classList.toggle("ex-on", exHeld);
     // The floor shows what the hovered button covers: the one a press would start (its EX version while the modifier
     // is held, a full mouth's spit).
-    const preview = (this.hovered && kitAbility(me, this.hovered, exHeld)?.id) || "";
+    const pressed = this.hovered ? kitAbility(me, this.hovered, exHeld) : undefined;
+    const preview = pressed ? previewKey(pressed.id, pressed.kind === "spit" ? me.mouth?.content.kind : undefined) : "";
     if (preview !== this.previewed) {
       this.previewed = preview;
       this.onPreview?.(preview || null);
