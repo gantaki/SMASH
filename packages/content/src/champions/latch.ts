@@ -51,7 +51,7 @@ export const latch: Champion = {
       kind: "projectile",
       id: "latch.dragline",
       name: "Dragline",
-      description: "A silk line ({10 m}) sticks to what it hits first. A wall or his *Kite*: he is pulled up to [perch] on it for {1.5 s}. An enemy: {8 damage}; he lands beside it, [empowered] for {3 s}.",
+      description: "A silk line ({10 m}) sticks to what it hits first. A tall wall or his *Kite*: he is pulled up to [perch] on it for {1.5 s}. An enemy: {8 damage}; he lands beside it, [empowered] for {3 s}.",
       icon: "dragline",
       cooldown: 6,
       castTime: 0.4,
@@ -60,7 +60,8 @@ export const latch: Champion = {
       range: 10,
       radius: 0.3,
       onHit: { damage: 8 },
-      // Up to 1.5 s on the wall; pulled to an enemy he stops 1.2 m short of it.
+      // Up to 1.5 s on the wall (only a tall one, `perchable` in the sim: not a crate); pulled to an enemy he stops
+      // 1.2 m short of it. A stun on the perch knocks him off with no landing.
       tether: { perch: 1.5, stopDistance: 1.2, landed: LANDED },
       visual: { core: PALE, glow: SILK, size: 0.12 },
       color: SILK,

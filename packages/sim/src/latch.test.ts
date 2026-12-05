@@ -299,16 +299,50 @@ describe("Dragline: a line that reels him in", () => {
 
   it("perched on something that breaks, he comes down with it", () => {
     const s = scene();
-    // The crate at (4, 0): thrown at from (0, 0).
-    place(s.a, 0, 0);
-    s.press(0, "secondary", 4, 0);
-    s.until("perch");
-    const crate = s.state.obstacles.find((o) => o.id === s.a.perch!.id)!;
-    expect(crate.kind).toBe("crate");
-    crate.alive = false;
+    perchOnWall(s);
+    // What he hangs on goes (as a raised wall crumbles): the concrete wall at x = 8 taken away.
+    const wall = s.state.obstacles.find((o) => o.id === s.a.perch!.id)!;
+    expect(wall.kind).toBe("concrete");
+    wall.alive = false;
     const ev = s.run(0.1);
     expect(s.a.perch).toBeNull();
     expect(of(ev, "touchDown")).toHaveLength(1);
+  });
+
+  it("a crate is low: the line does not take hold on it, and he stays where he was", () => {
+    const s = scene();
+    // The crate at (4, 0): thrown at from (0, 0).
+    place(s.a, 0, 0);
+    s.press(0, "secondary", 4, 0);
+    const ev = s.run(dragline.castTime! + 0.5);
+    expect(of(ev, "perch")).toEqual([]);
+    expect(of(ev, "touchDown")).toEqual([]);
+    expect(s.a.perch).toBeNull();
+    expect(s.a.x).toBeCloseTo(0, 1);
+    expect(hasStatus(s.a, "empowered")).toBe(false);
+  });
+
+  it("held by a stun on the perch, he is knocked off at once, and the fall is no landing", () => {
+    const s = scene();
+    perchOnWall(s);
+    applyStatus(ctxOf(s.state), s.a, { id: "stun", duration: 1 }, { source: s.b });
+    const ev = s.run(TICK_DT * 2);
+    expect(s.a.perch).toBeNull();
+    expect(hasStatus(s.a, "perch")).toBe(false);
+    expect(hasStatus(s.a, "empowered")).toBe(false);
+    // Down beside the wall, where he hung.
+    expect(s.a.x).toBeCloseTo(AT_WALL, 0);
+    expect(of(ev, "touchDown")).toHaveLength(1);
+  });
+
+  it("a root or a silence alone does not knock him off: only hard control does", () => {
+    for (const id of ["root", "silence"] as const) {
+      const s = scene();
+      perchOnWall(s);
+      applyStatus(ctxOf(s.state), s.a, { id, duration: 0.5 }, { source: s.b });
+      s.run(TICK_DT * 2);
+      expect(s.a.perch, id).not.toBeNull();
+    }
   });
 });
 
@@ -424,6 +458,15 @@ describe("Pounce: a leap with a second press", () => {
     t.press(0, "mobility", -10, 2);
     t.run(pounce.duration + 0.1);
     expect(t.a.x).toBeCloseTo(AT_WALL - offWall.within - 0.3 - pounce.maxRange, 1);
+  });
+
+  it("beside a crate, aimed away from it, is a plain leap: a crate is low, no wall to leap off", () => {
+    const s = scene();
+    // The crate at (4, 0), radius 0.75: his body touching it from the west.
+    place(s.a, 4 - 0.75 - latch.stats.radius - 0.05, 0);
+    s.inputs[0]!.aim = { x: -10, z: 0 };
+    s.run(TICK_DT);
+    expect(leapsOffWall(s.state, s.a, pounce)).toBe(false);
   });
 
   it("from a perch it is off a wall, and leaves the perch without landing first", () => {

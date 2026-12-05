@@ -238,7 +238,7 @@ export class Hud {
     const ult = this.slots.get("ultimate")?.el;
     if (ult) {
       // The Crown (styles.css): the sheen lies over the icon, under the cooldown's veil; the rim runs round the edge,
-      // under the key's plate (it is put before the kbd, so the plate is drawn over it).
+      // under the key's plate. Where each is drawn is its layer (`--z-*` on `.slot`), not where it sits in the markup.
       const sheen = document.createElement("span");
       sheen.className = "sheen";
       ult.querySelector(".cdv")?.before(sheen);

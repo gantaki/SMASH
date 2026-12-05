@@ -29,7 +29,7 @@ import { shardUseful } from "./objectives.ts";
 import { arenaShape, wallDistance } from "./floor.ts";
 import { daisRadius, gateOf, portalsOf } from "./surfaces.ts";
 import { visibleTo } from "./vision.ts";
-import { anchorOf, leapReach } from "./perch.ts";
+import { anchorOf, leapReach, perchable } from "./perch.ts";
 import { ricochetPath } from "./ricochet.ts";
 import { pressTarget } from "./press.ts";
 import { champions, companionOf, doublesOf, emptyInput, isDouble, liesAsCover, onField, isEffigy, unitById, type BotState, type ChampionUnit, type Gate, type MatchState, type Obstacle, type PlayerInput, type Shard, type Unit } from "./state.ts";
@@ -305,7 +305,7 @@ function throughGate(state: MatchState, b: ChampionUnit, t: Target, pair: Gate, 
 
 /**
  * Where to throw a line that reels the bot in (ProjectileAbility.tether) so that a leap from the perch reaches the
- * enemy: the bot's own hanging companion, or the nearest point of an obstacle the line would meet first, within
+ * enemy: the bot's own hanging companion, or the nearest point of a tall obstacle the line would meet first, within
  * `jump` meters of the enemy and nearer to them than the bot is. Null when there is no such wall.
  */
 function lineSpot(state: MatchState, b: ChampionUnit, p: Vec2, range: number, jump: number): Vec2 | null {
@@ -321,7 +321,8 @@ function lineSpot(state: MatchState, b: ChampionUnit, p: Vec2, range: number, ju
   const anchor = anchorOf(state, b);
   if (anchor) consider({ x: anchor.x, z: anchor.z }, clearLine(state, b, anchor));
   for (const o of state.obstacles) {
-    if (!o.alive || o.kind === "furrow") continue;
+    // Only what is tall takes the line (`perchable`).
+    if (!perchable(o)) continue;
     // The point of it nearest to the enemy.
     let at: Vec2 = { x: o.x, z: o.z };
     if (o.shape === "box") {

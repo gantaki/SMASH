@@ -888,7 +888,19 @@ body:has(.training.wide) .hud.spar .team.foe {
   gap: 8px;
   padding-bottom: 6px;
 }
+/* The layers of a button in the dock, bottom to top. Every part laid over a slot (Hud.ts) names one of them in its
+   z-index, never a number and never its place in the markup, so whatever is added later stays where its kind goes:
+   the key, the energy plates and the EX mark are always on top and readable (December 2026: the second press's
+   ring was drawn over the key, as the Crown's rim once was until it was moved before the key in the markup).
+   hudLayers.test.ts holds every part of a slot to this scale. */
 .slot {
+  --z-art: 0; /* the icon */
+  --z-light: 1; /* light on the icon: the Crown's sheen, the full bar's flash, the EX's glow */
+  --z-veil: 2; /* the cooldown's shade, a status's strike-through */
+  --z-ring: 3; /* what runs round the edge: the second press, the Crown's rim, its motes and burst */
+  --z-count: 4; /* the seconds left, a drum's rounds */
+  --z-label: 5; /* the key, the energy plates, the EX mark */
+  isolation: isolate;
   position: relative;
   width: 58px;
   height: 58px;
@@ -910,6 +922,7 @@ body:has(.training.wide) .hud.spar .team.foe {
 }
 .slot img {
   position: absolute;
+  z-index: var(--z-art);
   inset: 0;
   width: 100%;
   height: 100%;
@@ -918,6 +931,7 @@ body:has(.training.wide) .hud.spar .team.foe {
 }
 .slot .cdv {
   position: absolute;
+  z-index: var(--z-veil);
   inset: 0;
   border-radius: inherit;
   background: conic-gradient(rgba(8, 4, 2, 0.82) calc(var(--p, 0) * 1turn), transparent 0);
@@ -928,7 +942,7 @@ body:has(.training.wide) .hud.spar .team.foe {
   display: none;
   position: absolute;
   inset: -4px;
-  z-index: 1;
+  z-index: var(--z-ring);
   border-radius: 14px;
   padding: 2.5px;
   background: conic-gradient(var(--ring) calc(var(--again, 1) * 1turn), transparent 0);
@@ -961,6 +975,7 @@ body:has(.training.wide) .hud.spar .team.foe {
 }
 .slot .cdt {
   position: absolute;
+  z-index: var(--z-count);
   inset: 0;
   display: grid;
   place-items: center;
@@ -974,7 +989,7 @@ body:has(.training.wide) .hud.spar .team.foe {
   top: 5px;
   left: 0;
   right: 0;
-  z-index: 3;
+  z-index: var(--z-count);
   display: flex;
   justify-content: center;
   gap: 2px;
@@ -998,6 +1013,7 @@ body:has(.training.wide) .hud.spar .team.foe {
 }
 .slot kbd {
   position: absolute;
+  z-index: var(--z-label);
   bottom: -9px;
   left: 50%;
   transform: translateX(-50%);
@@ -1026,7 +1042,7 @@ body:has(.training.wide) .hud.spar .team.foe {
   content: "";
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: var(--z-veil);
   border-radius: inherit;
   background: linear-gradient(to top right, transparent calc(50% - 2.5px), #1a0f0a calc(50% - 2.5px), var(--bar, #fff) calc(50% - 1.5px), var(--bar, #fff) calc(50% + 1.5px), #1a0f0a calc(50% + 2.5px), transparent calc(50% + 2.5px));
   box-shadow: inset 0 0 0 2px var(--bar, #fff);
@@ -1036,6 +1052,7 @@ body:has(.training.wide) .hud.spar .team.foe {
 /* What a press costs: one plate of the energy bar for a command or an EX, four for the ultimate, filling as the energy comes in. */
 .slot .cost {
   position: absolute;
+  z-index: var(--z-label);
   top: -12px;
   left: 50%;
   transform: translateX(-50%);
@@ -1063,6 +1080,7 @@ body:has(.training.wide) .hud.spar .team.foe {
 .slot .exm {
   display: none;
   position: absolute;
+  z-index: var(--z-label);
   top: -7px;
   right: -7px;
   padding: 1px 4px;
@@ -1158,6 +1176,7 @@ body:has(.training.wide) .hud.spar .team.foe {
 }
 .slot .rim {
   position: absolute;
+  z-index: var(--z-ring);
   inset: -5px;
   border-radius: 21px;
   padding: 4px;
@@ -1192,6 +1211,7 @@ body:has(.training.wide) .hud.spar .team.foe {
 }
 .slot .sheen {
   position: absolute;
+  z-index: var(--z-light);
   inset: 0;
   border-radius: inherit;
   overflow: hidden;
@@ -1220,6 +1240,7 @@ body:has(.training.wide) .hud.spar .team.foe {
 .slot .motes,
 .slot .burst {
   position: absolute;
+  z-index: var(--z-ring);
   inset: -12px;
   pointer-events: none;
 }
@@ -1278,6 +1299,7 @@ body:has(.training.wide) .hud.spar .team.foe {
 /* The moment the bar fills, the icon flashes white-gold and fades back. */
 .slot .flash {
   position: absolute;
+  z-index: var(--z-light);
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
@@ -2413,6 +2435,7 @@ a,
 .slot.ex-armed::after {
   content: "";
   position: absolute;
+  z-index: var(--z-light);
   inset: 0;
   border-radius: inherit;
   pointer-events: none;

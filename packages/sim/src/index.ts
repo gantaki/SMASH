@@ -41,7 +41,7 @@ export { daisRadius, flowAt, gateOf, labOn, layoutIdOf, padsOf, portalsOf, surfa
 export { centerHold, centerIncome, shardUseful, type CenterHold } from "./objectives.ts";
 export { shoveOutcome, wallThrowPreview, type ShoveOutcome } from "./preview.ts";
 export { contactAt, coverContact, coverTraits, type Contact, type Solid, type SolidsQuery } from "./solids.ts";
-export { anchorOf, leapReach, leapsOffWall, recastOpen } from "./perch.ts";
+export { anchorOf, leapReach, leapsOffWall, perchable, recastOpen } from "./perch.ts";
 export { ricochetPath } from "./ricochet.ts";
 export { secondPressOf, type SecondPress } from "./secondPress.ts";
 export { createStats, recordStats, scoreOf, summarizeLastRound, summarizeMatch, summarizeRounds, type MatchStats, type PlayerStats, type SummaryRow } from "./stats.ts";
