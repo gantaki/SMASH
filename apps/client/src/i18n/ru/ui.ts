@@ -77,6 +77,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Frame time": "Время кадра",
   "Shows frames a second and what a frame costs, in a corner of the fight.": "Показывает в углу боя кадры в секунду и цену кадра.",
   "Network stats": "Сетевая статистика",
+  "Copy log": "Копировать лог",
+  "Could not copy": "Не удалось скопировать",
   "In an online fight, shows the ping and how the updates and commands between the two players are doing, in a corner.":
     "В онлайн-бою показывает в углу пинг и то, как идут обновления и команды между игроками.",
   Sound: "Звук",
