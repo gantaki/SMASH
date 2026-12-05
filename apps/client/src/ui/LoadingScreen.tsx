@@ -4,16 +4,10 @@ import { MENU_MUSIC } from "../audio/manifest.ts";
 import type { ArenaWarmup } from "../game/render/arenaWarmup.ts";
 import { loadCharacter } from "../game/render/characters.ts";
 import { LOADING_ART } from "./art.ts";
+import { loadImage } from "./images.ts";
 import { t } from "../i18n/t.ts";
 import { LOADING_FADE_S, LOADING_FONTS, LOADING_WEIGHT, loadingAssets, loadingDone, loadingNeedsGesture, loadingProgress, loadingTips } from "./loading.ts";
 import { RichText } from "./RichText.tsx";
-
-/** Resolves when the image is in the browser's cache and decoded, or failed: a missing file must not hold the screen. */
-function loadImage(src: string): Promise<void> {
-  const img = new Image();
-  img.src = src;
-  return img.decode().catch(() => undefined);
-}
 
 function loadFont(font: string): Promise<void> {
   return document.fonts.load(font).then(() => undefined, () => undefined);
