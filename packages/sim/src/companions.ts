@@ -524,9 +524,9 @@ function kicked(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]):
 }
 
 /** How a companion rolls, when it does: on its own roll command, or sent off from its post (CompanionCommand `launch`). */
-function rollSpec(def: CompanionDef): { onHit: OnHit; bounces: number; bounceExtra: number; coverTime: number; speed: number; cratePush: number; stopsOnHit?: boolean; leavesOnHit?: boolean } | null {
+function rollSpec(def: CompanionDef): { onHit: OnHit; bounces: number; bounceExtra: number; coverTime: number; speed: number; cratePush: number; stopsOnHit?: boolean } | null {
   const cmd = def.command;
-  if (cmd.kind === "roll") return { onHit: cmd.onHit, bounces: cmd.bounces, bounceExtra: cmd.bounceExtra, coverTime: cmd.coverTime, speed: def.commandSpeed, cratePush: cmd.cratePush ?? 0, stopsOnHit: cmd.stopsOnHit, leavesOnHit: cmd.leavesOnHit };
+  if (cmd.kind === "roll") return { onHit: cmd.onHit, bounces: cmd.bounces, bounceExtra: cmd.bounceExtra, coverTime: cmd.coverTime, speed: def.commandSpeed, cratePush: cmd.cratePush ?? 0, stopsOnHit: cmd.stopsOnHit };
   if (cmd.kind === "post" && cmd.launch) return { onHit: cmd.launch.onHit, bounces: 0, bounceExtra: 0, coverTime: cmd.coverTime, speed: cmd.launch.speed, cratePush: cmd.launch.cratePush ?? 0 };
   return null;
 }
@@ -625,7 +625,6 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
   c.x += c.rollX * step;
   c.z += c.rollZ * step;
   c.travel -= step;
-  let struck = false;
   if (ctx.state.phase === "fight") {
     for (const e of enemies) {
       if (c.rolledOver.includes(e.id) || (e.kind === "champion" && e.leap)) continue;
@@ -634,10 +633,9 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
       // Thrown the way the boulder rolls.
       applyOnHit(ctx, e, cmd.onHit, c, e.x - c.rollX, e.z - c.rollZ);
       ctx.events.push({ t: "companionAttack", unit: c.id, target: e.id, heavy: true, x: e.x, z: e.z });
-      // A thrown anchor ends in whoever it hits first, and lies there (or is gone: `leavesOnHit`).
+      // A thrown anchor ends in whoever it hits first, and lies there.
       if (cmd.stopsOnHit) {
         c.travel = 0;
-        struck = true;
         break;
       }
     }
@@ -677,27 +675,31 @@ function roll(ctx: Ctx, c: CompanionUnit, def: CompanionDef, enemies: Unit[]): v
     }
   }
   c.face = Math.atan2(c.rollX, c.rollZ);
-  if (struck && cmd.leavesOnHit) return leave(ctx, c);
   if (stop) rest(ctx, c, cmd.coverTime);
 }
 
 /**
  * Its owner swings it round himself on his line (CompanionInteraction `fling`, fling.ts): it leaves its cover for the
- * swing laid out toward his cursor as it is now, and is gone when the swing ends.
+ * swing laid out toward his cursor as it is now. Its cover time runs on through the swing (`modeTime`, never below 0).
  */
 export function ripCompanion(ctx: Ctx, owner: ChampionUnit, c: CompanionUnit, spec: FlingSpec, slot: AbilitySlot, ex: boolean): void {
   c.mode = "fling";
-  c.modeTime = 0;
+  c.modeTime = Math.max(0, c.modeTime);
   c.flight = planFlight(owner, c, spec, slot, ex, owner.aim);
   const p = flightPoint(c.flight, 0);
   c.face = Math.atan2(p.dx, p.dz);
   ctx.events.push({ t: "companionFling", unit: c.id, owner: owner.id, full: Math.abs(c.flight.a1 - c.flight.a0) > Math.PI + 1e-6, x: c.x, z: c.z });
 }
 
-/** The swing is over (its end, the first enemy, something solid): it is gone. */
-function endSwing(ctx: Ctx, c: CompanionUnit): void {
+/**
+ * The swing is over (its end, or something solid): it lies where it stopped as cover for the time it has left, or is
+ * gone if that ran out on the line. Its owner gone mid-swing, it is gone.
+ */
+function endSwing(ctx: Ctx, c: CompanionUnit, ownerGone = false): void {
   c.flight = null;
-  leave(ctx, c);
+  if (ownerGone || c.modeTime <= 0) return leave(ctx, c);
+  c.mode = "cover";
+  c.vx = c.vz = 0;
 }
 
 /** What a swung companion does to something it meets: the fling's onHit, the shove along (dx, dz) from (ox, oz). */
@@ -719,18 +721,19 @@ function flingCrate(ctx: Ctx, c: CompanionUnit, f: Flight, spec: FlingSpec, o: O
 
 /**
  * One tick of a swing (fling.ts): round its owner as he stands now while he swings it (where he last stood once he has
- * let go). The first enemy met takes the blow and ends it, the orb and a crate are struck on the way and do not, and
- * anything else solid it runs into ends it there. It is gone when it ends.
+ * let go). Every enemy on its way takes the blow once and does not stop it, nor do the orb and a crate; anything else
+ * solid it runs into ends it there. Its cover time runs on meanwhile but cannot end it before the swing does.
  */
 function fly(ctx: Ctx, c: CompanionUnit, enemies: Unit[]): void {
   const f = c.flight;
   const owner = championById(ctx.state, c.owner);
   const spec = owner ? flingOf(owner, f?.slot ?? "secondary", f?.ex) : undefined;
-  if (!f || !spec) return endSwing(ctx, c);
+  if (!f || !spec) return endSwing(ctx, c, true);
   if (owner && owner.yank?.pet === c.id && owner.yank.spin && onField(owner)) {
     f.px = owner.x;
     f.pz = owner.z;
   }
+  c.modeTime = Math.max(0, c.modeTime - ctx.dt);
   f.t = Math.min(1, f.t + ctx.dt / f.duration);
   const p = flightPoint(f, f.t);
   c.x = p.x;
@@ -742,8 +745,6 @@ function fly(ctx: Ctx, c: CompanionUnit, enemies: Unit[]): void {
       if (Math.hypot(e.x - c.x, e.z - c.z) >= c.radius + e.radius + ROLL_PAD) continue;
       f.hit.push(e.id);
       flingHit(ctx, c, spec, e, e.x - p.dx, e.z - p.dz);
-      // It ends in the first one it hits.
-      return endSwing(ctx, c);
     }
     const orb = ctx.state.orb;
     if (orb.alive && !f.hit.includes(ORB_MARK) && Math.hypot(orb.x - c.x, orb.z - c.z) < c.radius + orb.radius + ROLL_PAD) {
@@ -1003,9 +1004,10 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       finish();
       return;
     case "cover":
-      // Held on its owner's line, it cannot run out of its time (CompanionInteraction `fling`).
-      if (!heldOnLine(state, c)) c.modeTime -= dt;
-      if (c.modeTime <= 0) return leave(ctx, c);
+      // Held on its owner's line, its time runs on but cannot end it (CompanionInteraction `fling`): that is up to the
+      // swing, when it ends.
+      c.modeTime = heldOnLine(state, c) ? Math.max(0, c.modeTime - dt) : c.modeTime - dt;
+      if (c.modeTime <= 0 && !heldOnLine(state, c)) return leave(ctx, c);
       pushOut(ctx, c, def.flying);
       finish();
       return;

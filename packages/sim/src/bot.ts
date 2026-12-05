@@ -1226,8 +1226,11 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
     const flung = flingA?.kind === "projectile" && flingA.throughCompanion?.kind === "fling" ? flingA.throughCompanion : undefined;
     if (flingSlot && flingA?.kind === "projectile" && flung && acting && sees && !b.yank && liesAsCover(pet)) {
       const pd = Math.hypot(pet.x - b.x, pet.z - b.z);
-      const r0 = Math.min(flung.range, Math.max(pd, flung.stopDistance + pet.radius));
-      const reach = d > r0 - flung.bendIn - FLING_SLACK && d < r0 + flung.bendOut + FLING_SLACK;
+      // The radius the swing can end on (planFlight): bent from where it lies, held to the fling's reach.
+      const minR = flung.stopDistance + pet.radius;
+      const lo = Math.max(minR, Math.min(flung.range, pd - flung.bendIn));
+      const hi = Math.max(minR, Math.min(flung.range, pd + flung.bendOut));
+      const reach = d > lo - FLING_SLACK && d < hi + FLING_SLACK;
       if (reach && pd > flung.stopDistance + 1 && pd < flingA.range - 0.5 && clearLine(state, b, pet) && rng.next() < dt * 3 * D.rate) return press(flingSlot, { x: pet.x, z: pet.z });
     }
     // Its companion over a circle with the enemy inside: the shot that is stamped through it is fired at the companion.

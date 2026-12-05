@@ -1,8 +1,8 @@
 // A companion swung round its owner on his line (CompanionInteraction `fling`: Haul's Harpoon into his Anchor). The
 // shot hooks it where it lies as cover; the line holds it for its `latch` (the owner's `yank`); then he swings it round
-// himself toward the cursor and it is gone when the swing ends. The swing is laid out once, at the end of the latch
-// (`planFlight`), and read by the companion's tick (companions.ts: `fly`) and by the client's telegraph alike; only its
-// middle moves after that, with its owner while he swings it.
+// himself toward the cursor, and where the swing ends it lies as cover again for what its time has left. The swing is
+// laid out once, at the end of the latch (`planFlight`), and read by the companion's tick (companions.ts: `fly`) and by
+// the client's telegraph alike; only its middle moves after that, with its owner while he swings it.
 
 import { getChampion, type AbilitySlot, type CompanionInteraction } from "@smash/content";
 import type { Ctx } from "./context.ts";
@@ -42,8 +42,23 @@ const wrap = (a: number): number => {
   return d;
 };
 
-/** The radius of a swing at `t` (0..1): it bends from `r0` to `r1` by the time it reaches the cursor's direction. */
-const radiusAt = (f: Flight, t: number): number => f.r0 + (f.r1 - f.r0) * Math.min(1, t / Math.max(1e-6, f.bendAt));
+/** The radius of a swing `k` (0..1) of its turn round: it bends from `r0` to `r1` by `bendAt`, then holds. */
+const radiusAt = (f: Flight, k: number): number => f.r0 + (f.r1 - f.r0) * Math.min(1, k / Math.max(1e-6, f.bendAt));
+
+/** The length of a swing's two parts, in metres: the bending part (a spiral, as round and as far in or out as it goes) and the rest (round at `r1`). */
+function parts(f: Flight): { bend: number; rest: number } {
+  const turn = Math.abs(f.a1 - f.a0);
+  const round = turn * f.bendAt * (f.r0 + f.r1) / 2;
+  return { bend: Math.hypot(round, f.r1 - f.r0), rest: turn * (1 - f.bendAt) * f.r1 };
+}
+
+/** How far round its turn (`k`, 0..1) a swing is `t` (0..1) of its time in: at one pace over its whole length. */
+function turnAt(f: Flight, t: number): number {
+  const { bend, rest } = parts(f);
+  const share = bend + rest > 1e-9 ? bend / (bend + rest) : 1;
+  if (t <= share) return share > 1e-9 ? f.bendAt * (t / share) : f.bendAt;
+  return f.bendAt + (1 - f.bendAt) * ((t - share) / Math.max(1e-9, 1 - share));
+}
 
 /**
  * The swing its owner would give the companion if the latch ended now, toward `aim` (the client draws this while the
@@ -51,7 +66,9 @@ const radiusAt = (f: Flight, t: number): number => f.r0 + (f.r1 - f.r0) * Math.m
  */
 export function planFlight(owner: { x: number; z: number; face: number }, pet: { x: number; z: number; radius: number }, spec: FlingSpec, slot: AbilitySlot, ex: boolean, aim: { x: number; z: number }): Flight {
   const minR = spec.stopDistance + pet.radius;
-  const r0 = Math.min(spec.range, Math.max(Math.hypot(pet.x - owner.x, pet.z - owner.z), minR));
+  // Where it lies, even out of the swing's reach (a harpoon flies further, and he walks on the line): what is out of
+  // it is brought in over the bend, never jumped.
+  const r0 = Math.hypot(pet.x - owner.x, pet.z - owner.z);
   const a0 = Math.atan2(pet.x - owner.x, pet.z - owner.z);
   const ax = aim.x - owner.x;
   const az = aim.z - owner.z;
@@ -70,22 +87,37 @@ export function planFlight(owner: { x: number; z: number; face: number }, pet: {
   return f;
 }
 
-/** The length of a swing's way, in metres: its radius bends from `r0` to `r1` over `bendAt` of it, then holds. */
+/** The length of a swing's way, in metres: round and in (or out) while its radius bends, then round at `r1`. */
 export function flightLength(f: Flight): number {
-  return Math.abs(f.a1 - f.a0) * (f.bendAt * (f.r0 + f.r1) / 2 + (1 - f.bendAt) * f.r1);
+  const { bend, rest } = parts(f);
+  return bend + rest;
 }
 
-/** Where a swing is at `t` (0..1), round its middle as it is now, and which way it is going there (a unit vector). */
+/**
+ * Where a swing is `t` (0..1) of its time in, round its middle as it is now, and which way it is going there (a unit
+ * vector). It goes at one pace along its whole way, the bend included.
+ */
 export function flightPoint(f: Flight, t: number): { x: number; z: number; dx: number; dz: number } {
-  const k = Math.max(0, Math.min(1, t));
+  const k = turnAt(f, Math.max(0, Math.min(1, t)));
   const turn = f.a1 - f.a0;
   const a = f.a0 + turn * k;
   const r = radiusAt(f, k);
   const s = Math.sign(turn) || 1;
-  // Round the circle, and out (or in) by as much as its radius grows a radian of the way while it bends.
-  const grow = k < f.bendAt ? (f.r1 - f.r0) / Math.max(1e-6, f.bendAt * Math.abs(turn)) : 0;
-  const dx = s * Math.cos(a) * r + Math.sin(a) * grow;
-  const dz = -s * Math.sin(a) * r + Math.cos(a) * grow;
+  // Round the circle (by its radius a radian), and out or in by as much as its radius grows a radian while it bends.
+  const bending = k < f.bendAt && f.bendAt > 1e-9;
+  const roundBy = Math.abs(turn) * f.bendAt;
+  let dx: number;
+  let dz: number;
+  if (bending && roundBy < 1e-6) {
+    // No way round to speak of: straight in or out.
+    const out = Math.sign(f.r1 - f.r0) || 1;
+    dx = Math.sin(a) * out;
+    dz = Math.cos(a) * out;
+  } else {
+    const grow = bending ? (f.r1 - f.r0) / roundBy : 0;
+    dx = s * Math.cos(a) * r + Math.sin(a) * grow;
+    dz = -s * Math.sin(a) * r + Math.cos(a) * grow;
+  }
   const d = Math.hypot(dx, dz) || 1;
   return { x: f.px + Math.sin(a) * r, z: f.pz + Math.cos(a) * r, dx: dx / d, dz: dz / d };
 }
@@ -96,13 +128,31 @@ export function startYank(ctx: Ctx, owner: ChampionUnit, pet: CompanionUnit, slo
   ctx.events.push({ t: "yank", unit: owner.id, pet: pet.id, phase: "start" });
 }
 
+/** Lets go of a line at once (its owner was taken somewhere else: a portal): a companion still swinging goes on round where he was. */
+export function letGo(ctx: Ctx, u: ChampionUnit): void {
+  if (!u.yank) return;
+  ctx.events.push({ t: "yank", unit: u.id, pet: u.yank.pet, phase: "lost" });
+  u.yank = null;
+}
+
 /** What lets go of a line: control on its owner; while it holds, the companion no longer lying where it was. */
 function yankLost(u: ChampionUnit, pet: CompanionUnit | undefined, spinning: boolean): boolean {
   if (u.dead || u.inside >= 0 || !!u.forced || !!u.leap || blocked(u, "abilities") || !pet) return true;
   return spinning ? pet.mode !== "fling" || !onField(pet) : !liesAsCover(pet);
 }
 
-/** Whether `c` is held on its owner's line (it cannot run out of its time meanwhile). */
+/**
+ * Whether `c` is on its owner's line for a fling: held through the latch or swung round (let go of mid-swing too, while
+ * it goes on round). Nothing hurts it meanwhile (combat.ts `hurt`): the swing is not cut short by a stray shot.
+ */
+export function onLine(state: MatchState, c: CompanionUnit): boolean {
+  if (c.dead) return false;
+  if (c.mode === "fling") return true;
+  const owner = unitById(state, c.owner);
+  return owner?.kind === "champion" && owner.yank?.pet === c.id;
+}
+
+/** Whether `c` is held on its owner's line through the latch (its time runs on, but cannot end it meanwhile). */
 export function heldOnLine(state: MatchState, c: CompanionUnit): boolean {
   const owner = unitById(state, c.owner);
   return owner?.kind === "champion" && owner.yank?.pet === c.id && !owner.yank.spin;
@@ -110,7 +160,7 @@ export function heldOnLine(state: MatchState, c: CompanionUnit): boolean {
 
 /**
  * One tick of a line holding its owner's companion: let go of (`lost`); its latch over, the swing (`rip`: it goes
- * round him, companions.ts); the swing over (the companion is gone), the line is done.
+ * round him, companions.ts); the swing over (the companion lies as cover or is gone), the line is done.
  */
 export function updateYank(ctx: Ctx, u: ChampionUnit, rip: (u: ChampionUnit, pet: CompanionUnit, spec: FlingSpec, slot: AbilitySlot, ex: boolean) => void): void {
   const y = u.yank;
@@ -119,7 +169,7 @@ export function updateYank(ctx: Ctx, u: ChampionUnit, rip: (u: ChampionUnit, pet
   const pet = found?.kind === "companion" ? found : undefined;
   const spec = flingOf(u, y.slot, y.ex);
   if (y.spin) {
-    // Swinging it: done when it is (it is gone); let go of under control, and it goes on round where he stood.
+    // Swinging it: done when it is (it lies as cover again, or is gone); let go of under control, and it goes on round where he stood.
     if (!pet || pet.mode !== "fling" || !onField(pet)) u.yank = null;
     else if (!spec || yankLost(u, pet, true)) {
       u.yank = null;

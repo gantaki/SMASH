@@ -302,17 +302,19 @@ export type CompanionInteraction =
   /**
    * The shot hooks the companion lying as cover (Haul's Harpoon into his Anchor): the line holds it for `latch` seconds,
    * while its caster can do nothing else and walks at `latchMoveMultiplier`; then he swings it round himself on the
-   * line, at `speed` m/s, and it is gone once the swing ends. The swing starts where it lay, at the distance it lay
+   * line, at `speed` m/s, and where the swing ends it lies as cover again for what its time has left (gone if that ran
+   * out meanwhile: its time runs on while it is held and swung, but cannot end it before the swing does). The swing starts where it lay, at the distance it lay
    * (no nearer than `stopDistance` and its body, no further than `range`), and goes round toward the cursor as it is
    * at the end of the latch: the shorter way to the cursor's direction, `sweep` degrees at most; a `sweep` of 360 goes
    * the full circle, the cursor's side choosing the way round. Its radius bends toward the cursor's distance by the
    * time it reaches the cursor's direction, by `bendIn` meters at most toward him and `bendOut` meters at most away
    * (a small correction of the aim, not a second throw). The middle of the swing is the caster, as he walks
    * (`latchMoveMultiplier`, nothing else started) for as long as it lasts. What it meets takes `onHit` (its shove
-   * along the swing): the first enemy ends it, the orb is struck and a crate is sent on at `cratePush` m/s (faster
-   * than it swings, so the crate goes on ahead) without ending it, and anything else solid ends it. Control on the
+   * along the swing): every enemy on its way, once each, without ending it; the orb is struck and a crate is sent on at
+   * `cratePush` m/s (faster than it swings, so the crate goes on ahead), and anything else solid ends it. Nothing
+   * hurts it while it is on the line (held or swung). Control on the
    * caster (a stun, a shove, a swallow), or the companion leaving the field, lets go of the line while it holds; in the
-   * swing, the companion goes on round where he stood. The companion cannot run out of its time while the line holds.
+   * swing, the companion goes on round where he stood.
    * A caster already standing at it (within `stopDistance` and a touch) has nothing to hook: the shot flies on over it
    * (rule 3's set-up).
    */
@@ -1163,8 +1165,6 @@ export type CompanionCommand =
       charge?: ChargeSpec;
       /** It stops at the first enemy it runs into (a thrown anchor), instead of rolling on over them. */
       stopsOnHit?: boolean;
-      /** Stopped by an enemy it hit (`stopsOnHit`), it is gone instead of lying there as cover. */
-      leavesOnHit?: boolean;
       /**
        * Broken while it stands as cover by its owner's shot (CompanionInteraction "spill") or by a body slammed into it,
        * it leaves this zone where it stood, credited to its owner. Broken by enemy damage, it spills nothing.

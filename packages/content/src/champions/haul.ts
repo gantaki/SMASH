@@ -10,7 +10,8 @@ const IRON = "#4d5d6b";
 /**
  * The Harpoon into his own Anchor (CompanionInteraction `fling`): held 0.7 s on the line, then swung round him at
  * 30 m/s (22 until 5 December 2026), as far round as the cursor's direction, half a circle at most; Keelhaul's goes the
- * full circle. The swing's radius may bend 2.5 m in toward him, 0.6 m out. A crate is sent on faster than it swings.
+ * full circle. It strikes every enemy on its way (the first only, and gone after, until the owner played it). The
+ * swing's radius may bend 2.5 m in toward him, 0.6 m out. A crate is sent on faster than it swings.
  */
 const FLING = {
   kind: "fling",
@@ -74,7 +75,7 @@ export const haul: Champion = {
         kind: "projectile",
         id: "haul.harpoon",
         name: "Harpoon",
-        description: "A harpoon ({long range}): {10 damage}, a fading {40%} [slow], the enemy dragged to him. Into his *Anchor*: {0.7 s} on, he swings it round to the cursor, {24 damage}, a {heavy} *Knockback*.",
+        description: "A harpoon ({long range}): {10 damage}, fading {40%} [slow], the enemy dragged in. Into his *Anchor*: {0.7 s} on, he swings it to the cursor, {24 damage}, a {heavy} *Knockback* to all hit.",
         icon: "harpoon",
         // Battlerite's Claw of the Wicked: 0.5 s and 7 s (was 0.6 and 8; December 2026).
         cooldown: 7,
@@ -89,7 +90,8 @@ export const haul: Champion = {
         hook: true,
         // Rule 2 (5 December 2026; it dragged him to the Anchor): into his own Anchor, it hooks it, and 0.7 s on he
         // swings it round himself on the line toward the cursor, half a circle at most (the owner's pick of four ways
-        // tried on the range), 24 damage and a strong shove to the first enemy on the arc; then it is gone. The arc's
+        // tried on the range), 24 damage and a strong shove to every enemy on the arc; then it lies where it stopped
+        // for what its cover time has left (gone if that ran out on the line). The arc's
         // radius bends a little toward the cursor's distance, freely inward, hardly outward: a correction of the aim.
         // Standing at the Anchor already, there is nothing to hook: it flies on over it, and the catch is dragged into
         // the Anchor in front of him (rule 3's plain set-up).
@@ -173,7 +175,7 @@ export const haul: Champion = {
       kind: "companionCommand",
       id: "haul.anchor",
       name: "Anchor",
-      description: "Companion. Spins his anchor {0.3 s} and throws it {a fair way}: the first enemy hit takes {14 damage}, [stun] {0.8 s}, *Knockback*, and it is gone. A miss lies as cover for {6 s}.",
+      description: "Companion. Spins his anchor {0.3 s} and throws it {a fair way}: the first enemy hit takes {14 damage}, [stun] {0.8 s}, *Knockback*. Then solid cover for {6 s}.",
       icon: "anchor",
       cooldown: 12,
       energyCost: 25,

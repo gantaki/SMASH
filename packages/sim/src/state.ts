@@ -475,7 +475,7 @@ export interface CompanionUnit extends UnitBase {
   ringed: number[];
   /** A fork (the `fork` command): the seconds before it can be rung again (its pulse's `cooldown`). */
   ringLock: number;
-  /** Swung round its owner on his line (mode `fling`, CompanionInteraction `fling`), or null. */
+  /** Swung round its owner on his line (mode `fling`, CompanionInteraction `fling`, `modeTime` the cover time it has left), or null. */
   flight: Flight | null;
 }
 

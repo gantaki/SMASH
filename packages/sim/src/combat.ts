@@ -6,6 +6,7 @@ import type { Ctx } from "./context.ts";
 import { obstacleDistance, reach, resolveSolid } from "./geometry.ts";
 import { surfaceAt } from "./surfaces.ts";
 import { nearestRepeater, popDouble, riderOf, sicCompanion } from "./companions.ts";
+import { onLine } from "./fling.ts";
 import { shoveImpact } from "./impact.ts";
 import { mawTurns, mouthHurt, mouthOnDeath } from "./mouth.ts";
 import { leavePerch, vault } from "./perch.ts";
@@ -197,8 +198,8 @@ export function hurt(ctx: Ctx, target: Target, damage: number, source: Unit | nu
   const until = state.roundTime + rules.vision.revealTime;
   if (!dot) for (const who of [source, credit]) if (who) who.revealUntil = until;
 
-  // Invulnerable (or braced): nothing gets through.
-  if (target.kind === "companion" && isInvulnerable(target)) return false;
+  // Invulnerable (or braced): nothing gets through. Nor to a companion on its owner's line for a fling (fling.ts).
+  if (target.kind === "companion" && (isInvulnerable(target) || onLine(state, target))) return false;
 
   // Damage reduction (a guard, a bristling back): what is left of the hit is what everything below works with.
   const full = damage;
