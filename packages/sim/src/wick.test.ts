@@ -224,7 +224,7 @@ describe("Hex Candle: a clock over the head", () => {
     }
   });
 
-  it("a cleanse snuffs it for nothing: Clementine's Overwind", () => {
+  it("a cleanse snuffs it for nothing: Tala's Overwind", () => {
     const s = scene("tally");
     place(s.a, -6, 4.5);
     place(s.b, 0, 4.5);

@@ -14,10 +14,10 @@ script's header says its arguments, inputs and steps; each has a per-champion co
 
 | | Meshy (ADR 0008) | Tripo + hand-keyed clips (ADR 0040) |
 |---|---|---|
-| Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Hystrix: 23 k; Feint: 32 k, decimated to 12 k by `tris`) |
+| Body | image-to-3D, smart topology (18–24 k) | image-to-3D at the lowest face count that still reads (Hystrix: 23 k; Jana: 32 k, decimated to 12 k by `tris`) |
 | Rig | Meshy's auto-rig, 24 bones, no fingers | Tripo's rig with the **Mixamo** preset, cleaned by `tripo_rig.py`: Meshy's bone names plus the fingers |
 | Clips | Meshy's animation library, cut to the blow by `anim_import.py` | idle, walk, run and flinch carried over from a build that has them (`retarget_clips.py`); every ability's clip keyed by hand (`key_clips.py`) |
-| Champions | all but Hystrix and Feint | Hystrix, Feint |
+| Champions | all but Hystrix and Jana | Hystrix, Jana |
 
 **A body without legs** (Rosmar, a walrus sitting up on his blubber) is not rigged in Tripo: its Mixamo preset puts
 leg bones into the body. `tools/blender/haul_rig.py` rigs his unrigged Tripo export (its colour map painted first,
@@ -99,13 +99,13 @@ The config (`CONFIG["<id>"]`):
 - `head`: an ellipsoid round the Head joint inside which everything rides the Head bone alone (the face, the jaw, the
   ears), blended to the neck over `blend`.
 - `tris` (optional): collapse the body to about this many triangles after weighting, when Tripo's lowest face count
-  is still over the budget (Feint: 32 k to 12 k). The hair is where a Tripo head's faces are; collapsed evenly, the
+  is still over the budget (Jana: 32 k to 12 k). The hair is where a Tripo head's faces are; collapsed evenly, the
   face's UV seams smear (the mouth's corners). `keep_face` spares the face (the head ellipsoid's front, ahead of the
-  Head joint by more than `ahead`) by `factor` (1: kept whole, about 2.9 k of Feint's 12 k): look at it close up.
+  Head joint by more than `ahead`) by `factor` (1: kept whole, about 2.9 k of Jana's 12 k): look at it close up.
 
-What a cape or a held prop asks of the capsules (Feint): a mantle over the shoulders goes to the chest only if the
+What a cape or a held prop asks of the capsules (Jana): a mantle over the shoulders goes to the chest only if the
 arm's capsules are as thin as the arm, or it tears into spikes when the arms rise; a cape's panels behind the thighs
-are kept inside a wide, soft thigh capsule (Feint's 0.12 to 0.45), so each follows its leg partly and a long stride
+are kept inside a wide, soft thigh capsule (Jana's 0.12 to 0.45), so each follows its leg partly and a long stride
 does not push the leg through a panel the hips alone would move; a hand mirror is kept on the hand by a hand capsule
 as long as the mirror (which only keeps weight the hand already had: the hips are not taken).
 
@@ -135,11 +135,11 @@ scaled by the ratio of the hips' heights. Bones only the new rig has (fingers, `
   with a similar build and gait, then gets its own `gait` (§7).
 - Keep only what the game plays: what the old build had for abilities is dropped in the next step (`drop`).
 - **`--plant`, for a donor of another build.** Turned bone for bone, a leg of other proportions does not put its
-  foot where the donor's was: Feint on Lune's walk sank 8.6 cm into the floor. With `--plant` the hips' height is
+  foot where the donor's was: Jana on Lune's walk sank 8.6 cm into the floor. With `--plant` the hips' height is
   scaled as before, then each ankle stands off its own hip joint as the donor's stands off its (scaled like the hips),
   laid on the donor's sole height (the sole's lowest point, the toe's bend included) by a two-bone leg IK, the knee
   bent the way the donor's bends, the foot pointing where the hips face (`SPLAY` turns the toes out a little), and the
-  hips are lowered where a leg cannot reach. Not off the new rig's own rest: an A-pose with the feet apart (Feint's)
+  hips are lowered where a leg cannot reach. Not off the new rig's own rest: an A-pose with the feet apart (Jana's)
   plus the donor's travel straddles, and a rest that splays the toes would splay them in every pose.
   Use it whenever the soles of a clip from another champion read off the floor in `clip_review.py`; a remade champion
   taking its own clips does not need it.
@@ -229,7 +229,7 @@ blender -b --factory-startup --python tools/blender/tripo_rig.py -- <id> art-sou
 blender -b --factory-startup --python tools/blender/retarget_clips.py -- $S/<id>_old.glb art-source/characters/<id>/tripo/rig.glb $S/<id>_rt.glb [--plant]
 ```
 
-(Feint: `$S/lune_old.glb`, Lune's unpacked build, with `--plant`.)
+(Jana: `$S/lune_old.glb`, Lune's unpacked build, with `--plant`.)
 
 ```bash
 blender -b --factory-startup --python tools/blender/key_clips.py -- <id> $S/<id>_rt.glb $S/<id>_keyed.glb

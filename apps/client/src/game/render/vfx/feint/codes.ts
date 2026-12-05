@@ -1,4 +1,4 @@
-// Feint's code effect ids: what an ability names through `vfx.code`, the hooks, the module.
+// Jana's code effect ids: what an ability names through `vfx.code`, the hooks, the module.
 // All are drawn by her module (index.ts, the `kit` hook), from the parts in engine.ts and parts.ts.
 
 import { abilityById } from "@smash/content";
@@ -25,7 +25,7 @@ export type FeintCode = keyof typeof FEINT_CODES;
 
 export const isFeintCode = (code: string | undefined): code is FeintCode => !!code && Object.hasOwn(FEINT_CODES, code);
 
-/** The code effect of ability `id` when it is one of Feint's, else undefined. */
+/** The code effect of ability `id` when it is one of Jana's, else undefined. */
 export function feintCode(id: string | null | undefined): FeintCode | undefined {
   const code = id ? abilityById(id)?.vfx?.code : undefined;
   return isFeintCode(code) ? code : undefined;

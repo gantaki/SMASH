@@ -157,7 +157,7 @@ const LAB_OBJECTS: { name: string; color: string; text: string; vars?: Vars }[] 
 ];
 
 const COMMANDS: { key: number; label: string; hint: string; cmd: TrainingCommand["t"]; on?: (s: TrainingStats) => boolean }[] = [
-  { key: 1, label: tKey("No CD"), hint: tKey("Every button but the basic attack ready again right away (LMB keeps its cooldown, and Clementine's drum still reloads), on or off"), cmd: "toggleFreeCooldowns", on: (s) => s.freeCooldowns },
+  { key: 1, label: tKey("No CD"), hint: tKey("Every button but the basic attack ready again right away (LMB keeps its cooldown, and Tala's drum still reloads), on or off"), cmd: "toggleFreeCooldowns", on: (s) => s.freeCooldowns },
   { key: 2, label: tKey("Full energy"), hint: tKey("The energy bar always full: ultimates and EX whenever you like, on or off"), cmd: "toggleFreeEnergy", on: (s) => s.freeEnergy },
   { key: 3, label: tKey("Strafe"), hint: tKey("The dummy walks from side to side"), cmd: "toggleDummyMove", on: (s) => s.dummyMoves },
   { key: 4, label: tKey("Death zone"), hint: tKey("The sudden death zone, on or off"), cmd: "toggleSuddenDeath", on: (s) => s.suddenDeath },

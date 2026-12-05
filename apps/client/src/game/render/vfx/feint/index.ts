@@ -1,4 +1,4 @@
-// Feint's code effects (docs/VFX_GUIDE.md §9, "A champion's module"; the approved preview tools/vfx-preview/kits/feint.js).
+// Jana's code effects (docs/VFX_GUIDE.md §9, "A champion's module"; the approved preview tools/vfx-preview/kits/feint.js).
 // Her effects are feathers and tricks of the eye: a real feather (a drawing) in a violet halo, glints like a mirror
 // catching the light, diamond sparks, panes of mirror light, feathers fluttering down. Every shot of hers is thrown by
 // her doubles too, and every unit of hers that pops pops the same: nothing in an effect tells the real one.

@@ -45,7 +45,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   hoglet: '<path d="M4 16c0-5 4-9 9-9 4 0 7 3 7 7l2 2h-5c-1 2-3 3-6 3-4 0-7-1-7-3z"/><path d="M8 8 7 4M12 7V3M16 8l2-4"/><circle cx="18" cy="13" r=".8"/>',
   quillburst: '<circle cx="12" cy="12" r="4"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5M4.9 4.9l3.5 3.5M15.6 15.6l3.5 3.5M4.9 19.1l3.5-3.5M15.6 8.4l3.5-3.5"/>',
   impaler: '<path d="M2 12h17"/><path d="M15 8l7 4-7 4z"/><path d="M5 9v6M8 10v4"/>',
-  // Clementine
+  // Tala
   // A cartridge standing on its rim.
   bullet: '<path d="M9 21V10c0-4 1.5-6.5 3-7.5 1.5 1 3 3.5 3 7.5v11z"/><path d="M9 17h6M8 21h8"/>',
   // A long barrel with a sight ring at its muzzle.
@@ -81,7 +81,7 @@ export const ABILITY_ICONS: Record<string, string> = {
   quillrain: '<ellipse cx="12" cy="19" rx="8" ry="2.5"/><path d="M7 3v10M12 2v12M17 3v10"/><path d="M5.5 11 7 13l1.5-2M10.5 12l1.5 2 1.5-2M15.5 11l1.5 2 1.5-2"/>',
   owl: '<circle cx="12" cy="13" r="7"/><circle cx="9.5" cy="11.5" r="2"/><circle cx="14.5" cy="11.5" r="2"/><path d="M12 14v2M8 6l1 2M16 6l-1 2"/>',
   paw: '<circle cx="6.5" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="17.5" cy="10" r="2"/><path d="M8 17c0-3 2-5 4-5s4 2 4 5-2 3-4 3-4 0-4-3z"/>',
-  // Feint (line icons until they are drawn)
+  // Jana (line icons until they are drawn)
   // A feather flying point first.
   quickFeather: '<path d="M4 20 20 4"/><path d="M20 4c-6 0-10 3-11 9l3 3c6-1 9-5 8-12z"/><path d="M9 13l3 3"/>',
   // Two feathers closing on one point from either side.

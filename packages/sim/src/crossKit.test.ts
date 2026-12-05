@@ -1,4 +1,4 @@
-// Where the kits of December 2026 meet each other (Chanchu, Trill, Tenebra, Feint, Senba, Atrax, Rosmar were built side by side,
+// Where the kits of December 2026 meet each other (Chanchu, Trill, Tenebra, Jana, Senba, Atrax, Rosmar were built side by side,
 // each tested alone): what one kit's button does to a champion in the middle of another kit's action. One scenario for
 // every fault the review of the merge found that a match of two or four can reach. (One it cannot: an Encore caught by an
 // ally who is inside another ally needs three on a side; projectiles.ts asks `onField` of the catcher all the same.)
@@ -306,7 +306,7 @@ describe("the shots of one press, a champion's and its Double's", () => {
     const ev = s.run(1);
     // The first feather was parried…
     expect(ev.some((e) => e.t === "counter" && e.unit === foe.id)).toBe(true);
-    // …and the second threw him along its own flight, toward Feint.
+    // …and the second threw him along its own flight, toward Jana.
     expect(foe.z).toBeLessThan(-1.5);
   });
 });

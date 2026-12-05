@@ -117,7 +117,7 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
   forest umber (#1e1712). No orange, no red, no yellow, no gold, no green, no blue." The trap icon gets his portrait
   as a second reference (the trap on his belt). His set was drawn for his first, marksman kit; three of its icons
   serve the bruiser kit under new ids (`spray`, the fan of quills; `needle`; `tumble`, the curled-up porcupine);
-  the great spike (`impaler`) and `trap` have no ability right now (his `longshot` was replaced by Clementine's). Bristle
+  the great spike (`impaler`) and `trap` have no ability right now (his `longshot` was replaced by Tala's). Bristle
   (`bristle`, a half-dome of raised quills on a fur base), the Hoglet and the ultimate's ring of quills (`quillburst`:
   sixteen quills pointing outward, bound by an iron band) were drawn on 30 November 2026 with his portrait as the
   second reference. A ring of quills drawn round a ball of fur in the middle reads as a daisy, or, with thin quills, as
@@ -126,7 +126,7 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
 - Gochu: "Colours: chili-coral pink, creamy noodle-white and black cast iron, with black ink. Background: flat deep
   plum (#2b1020). No orange, no yellow, no gold, no green, no blue." Broth Steam (`steam`) is a billowing column of
   stacked cloud lobes: a single curl of steam reads as a worm at 52 px.
-- Clementine: "Colours: patina verdigris green, sun-bleached canvas cream and polished brass, with black ink. Background:
+- Tala: "Colours: patina verdigris green, sun-bleached canvas cream and polished brass, with black ink. Background:
   flat dark verdigris (#0f2a26). No red, no orange, no fire, no blue, no purple, no pink, no silver steel." Her
   portrait was drawn with Lune's as the style reference and the design written out in full (a brass automaton in the
   shape of a woman, the drum of a revolver as her corset); her tile from her own portrait. Her icons (30 November
@@ -146,8 +146,8 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
   (`lullaby`; drawn in fur it reads as a hat), a moth in flight over a dotted trail of dust (`flit`), one wing spread
   like a fan with one gust arc (`wingbeat`), and her pewter lantern with a moth's shadow in the light (`vigil`).
 
-- The seven drafts of December 2026 (Chanchu, Trill, Tenebra, Feint, Senba, Atrax, Rosmar): each portrait is the owner's pick of
-  two concepts (`art-source/characters/<id>/concept_{a,b}_portrait.webp`: Chanchu A, Trill A, Tenebra B, Feint B, Senba B,
+- The seven drafts of December 2026 (Chanchu, Trill, Tenebra, Jana, Senba, Atrax, Rosmar): each portrait is the owner's pick of
+  two concepts (`art-source/characters/<id>/concept_{a,b}_portrait.webp`: Chanchu A, Trill A, Tenebra B, Jana B, Senba B,
   Atrax B, Rosmar A), drawn with Lune's portrait as the style reference (and Phalena's as a second one for the creatures) and
   the design written out in full; a first Chanchu A raised one finger and read as a rude gesture ("with all four fingers
   spread wide open, palm to the viewer" fixed it). Each tile was drawn from its own portrait by the tile prompt, with
@@ -157,7 +157,7 @@ then `Subject: <one object, its direction, and "Nothing else.">` and the colour 
   Pyra's `meteor` for an ultimate) and its own champion's portrait, "only for the look and colours of their gear; do
   not draw the character unless the subject says so". Colour lines: Chanchu "cobalt blue, pale cream and nickel grey …
   Background: flat deep cobalt blue (#17307a)"; Trill "royal violet, ivory cream and rose gold … (#3b1a6e)"; Tenebra
-  "tallow ivory, oxblood wine and dark tin grey … (#3d3420)"; Feint "black, white and chrome silver … (#2a2a31)"; Senba
+  "tallow ivory, oxblood wine and dark tin grey … (#3d3420)"; Jana "black, white and chrome silver … (#2a2a31)"; Senba
   "peach-salmon paper, cream paper and charcoal ink grey. Everything is folded paper: flat facets and sharp creases …
   (#5a2a22)"; Atrax "tawny sand, bone white and soot black … (#4a3a1c)"; Rosmar "slate blue-grey, ivory and rusted iron
   brown … (#24384a)". What had to be said twice:
@@ -188,7 +188,7 @@ portrait, livelier and more colourful than a normal ability icon. The creature's
 about 85% of the frame, looking at the viewer, full of character, with a thick black ink outline. Full colour: four
 or five saturated colours plus black ink and one highlight. Background: one flat, BRIGHT, saturated colour filling
 the whole square: <colour>. Plain, nothing else in it." Pyra: bright violet-purple. Grakk: bright gold-yellow.
-Cairn: bright spring green. Lune: bright periwinkle blue. Clementine (the Ticker, drawn from its model in `Units.ts`: a brass
+Cairn: bright spring green. Lune: bright periwinkle blue. Tala (the Ticker, drawn from its model in `Units.ts`: a brass
 bomb shell, a patina band with the eyes, a fuse light, a key in its back, four iron legs): bright canvas cream
 (#f2e6c4). Hystrix (the Hoglet; the Owl, his first companion, with the Owl's model
 reference `art-source/characters/owl/reference.png` as a second reference): tawny ochre (#d9a441).
@@ -200,7 +200,7 @@ a white-hot highlight. Background: BRIGHT and saturated, filling the whole squar
 alternating rays behind the object, in <colours>. The background is clearly lighter than the object's outline, never
 dark. No small clutter … The sunburst rays are the only thing besides the object." Pyra: hot yellow and bright
 orange rays. Grakk: bright gold and pale yellow rays. Cairn: bright lime green and pale yellow-green rays. Lune: bright
-lilac and pale silver-white rays. Hystrix: hot venom magenta and pale pink rays. Clementine (the drum of her revolver, end-on,
+lilac and pale silver-white rays. Hystrix: hot venom magenta and pale pink rays. Tala (the drum of her revolver, end-on,
 six white-hot slugs): bright patina mint green and pale cream rays. Phalena (her lantern): bright foxfire sulphur-lime and
 pale cream-yellow rays. Saying "twelve wide straight rays with hard inked edges, flat colour, no gradient, no vignette,
 exactly like the reference's sunburst" keeps the model from fading the rays into a soft glow.

@@ -264,7 +264,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   /**
    * The mirror of a fear (control; listed last so that rows added side by side merge): walks toward the champion that
    * put it on (toward that champion's double, if one is out), and can do nothing else: no abilities, no basic attack,
-   * no aiming. Feint's Lure.
+   * no aiming. Jana's Lure.
    */
   lure: { category: "control", stacking: "longest", blocks: { mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, walks: "toward", mote: "head", label: "lure", color: "#f76cff", rank: 4 },
   /**

@@ -133,7 +133,7 @@ describe("champion content", () => {
         // A delayed circle is a signature too when it is control, not a second blast (Phalena's Lullaby).
         // A shot only allies catch, which gives one of their buttons back, is a support's signature (Trill's Encore).
         expect(["projectile", "cone", "wall", "groundAoe", "encore"], secondary!.id).toContain(secondary!.kind);
-        // (A switch trades places with the champion's double, or blinks and leaves a still image: Feint's. A melt that
+        // (A switch trades places with the champion's double, or blinks and leaves a still image: Jana's. A melt that
         // carries its champion faster than a walk, under the floor or as smoke, is Battlerite's Burrow: Tenebra's.)
         expect(["blink", "leap", "dash", "scurry", "roll", "hover", "recoil", "switch", "melt"], mobility!.id).toContain(mobility!.kind);
         if (mobility!.kind === "melt") expect(mobility!.moveMultiplier, mobility!.id).toBeGreaterThan(1);
@@ -143,7 +143,7 @@ describe("champion content", () => {
         const gust = q!.kind === "cone" && !!q!.onHit.knockback && !!q!.onHit.status?.some((s) => s.id === "weaken");
         // A blast that also turns shots away from her defends against both a dive and a volley (Lune's Repulse).
         const repulse = q!.kind === "nova" && !!q!.deflect;
-        // A stance that turns the next direct hit into a popped double defends as a counter does (Feint's Fake Out).
+        // A stance that turns the next direct hit into a popped double defends as a counter does (Jana's Fake Out).
         // A mouth held open swallows the shot or the blow that comes at it from in front (Chanchu's Open Wide).
         const maw = q!.kind === "maw";
         // Sinking out of reach for a moment, untouchable, defends as a brace does (Tenebra's Melt).

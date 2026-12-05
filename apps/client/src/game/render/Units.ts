@@ -445,7 +445,7 @@ function buildQuill(body: THREE.Object3D, mats: Mats): Rig {
 
 function buildTally(body: THREE.Object3D, mats: Mats): Rig {
   const { M, add } = builder(body, mats);
-  // Patina over brass and a canvas duster: Clementine's palette, and her portrait's design: a brass automaton in the shape
+  // Patina over brass and a canvas duster: Tala's palette, and her portrait's design: a brass automaton in the shape
   // of a woman, a patina bodice and trousers, the drum of a revolver as her corset, long brass-wire hair under a wide
   // hat. From above the hat is the silhouette, and the six chambers round her waist are lit while they hold a round,
   // so the count is on the body as well as over the health bar.
@@ -1497,7 +1497,7 @@ export class ChampionView {
     const timed = u.dash ?? u.brace ?? u.roll;
     const held = u.channel ?? timed ?? statusOf(u, "bristle") ?? null;
     const action = u.cast ?? u.leap ?? held ?? (this.jumpingScurry(u) ? u.scurry : null);
-    // A slide that its own wind-up led into (Clementine's Kickback: the blast, then thrown back) goes on with the clip the
+    // A slide that its own wind-up led into (Tala's Kickback: the blast, then thrown back) goes on with the clip the
     // wind-up started, fitted so the blast fell as it went off; it is not started again. Only while that clip still
     // drives the whole body: one started on the move (upper half only), or whose legs went back to the walk when she
     // moved in the wind-up, would leave the legs standing in the idle while she is carried back, so the slide starts

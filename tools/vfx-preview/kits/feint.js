@@ -1,4 +1,4 @@
-// Feint: white and ink, a violet-blue sheen, a magenta glint. Her effects are feathers and tricks of the eye, built
+// Jana: white and ink, a violet-blue sheen, a magenta glint. Her effects are feathers and tricks of the eye, built
 // from the parts of the approved Quick Feather («Хромовый росчерк»): a real feather (a drawing, tex/feint_feather.js)
 // with a white-hot streak in a violet halo behind it, glints like a mirror catching the sun, diamond sparks (a card, a
 // rhombus), feathers fluttering down, a diamond opening on the floor, and a pane of mirror light where she is copied
@@ -353,7 +353,7 @@ const NOW = "Сейчас в игре: ";
 const tk = (o) => ({ how: "code", ...o, init() { setFade(K.hero, 1); o.init(); } });
 
 K.kit("feint", {
-  name: "Feint", body: BODY, pal: PAL,
+  name: "Jana", body: BODY, pal: PAL,
   note: "Язык Фейнт, из утверждённого «Хромового росчерка»: настоящее перо (рисунок из gpt-image), белый раскалённый росчерк в фиолетовом ореоле, блики-звёзды как зайчик от зеркала, искры-ромбы (карта, обман), перья, слетающие вниз, ромб на полу, панель зеркального света там, где её копируют или меняют местами. Всё, что лопается (двойник, образ, копии в зале и она сама в Fake Out), лопается одинаково: разбитое зеркало. Правило набора: эффект никогда не выдаёт, кто настоящая. Копии бросают то же самое и выглядят так же, и ни один эффект не указывает на двойника.",
   takes: {
     // ---------- LMB: approved ----------

@@ -205,7 +205,7 @@ export const hoglet: CompanionDef = {
 };
 
 /**
- * Clementine's clockwork mine: thrown, it lies for half a second, then runs at whoever is near and goes off.
+ * Tala's clockwork mine: thrown, it lies for half a second, then runs at whoever is near and goes off.
  * Small and fragile on purpose: shooting it before it wakes is the answer to it.
  */
 export const ticker: CompanionDef = {
@@ -274,7 +274,7 @@ export const lanternMoth: CompanionDef = {
 };
 
 /**
- * Feint's Double: a copy of her. It runs where she sends it at her own pace (so the run does not give it away), stands
+ * Jana's Double: a copy of her. It runs where she sends it at her own pace (so the run does not give it away), stands
  * there turned to her aim, and throws what she throws. To the other team it is her, with her health bar. Anything that
  * hurts it pops it: its health is a formality (the `double` command in types.ts).
  */

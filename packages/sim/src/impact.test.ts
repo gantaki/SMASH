@@ -268,7 +268,7 @@ describe("only a strong shove makes an impact (rules.impact.minShove)", () => {
     expect(wallBehind(s.state, { x: wall.x - 5, z: 0 }, s.b, rules.impact.minShove)).toBe(true);
   });
 
-  it("Clementine's Fanfire throws hardest at the muzzle: there it slams, at the end of its reach it only nudges", () => {
+  it("Tala's Fanfire throws hardest at the muzzle: there it slams, at the end of its reach it only nudges", () => {
     const ex = tally.abilities.primary?.ex;
     const kb = ex?.kind === "projectile" ? ex.onHit.knockback : undefined;
     if (!kb?.falloff) throw new Error("Fanfire is a shove that fades with distance");

@@ -10,7 +10,7 @@ const ABILITY_ICON_IDS = [
   // Hystrix: the fan of quills (spray), the single quill (needle) and the curled-up porcupine (tumble) were drawn for his
   // first kit and kept where they still say what the button does. The great spike (impaler) is drawn and unused.
   ...["spray", "needle", "tumble", "bristle", "hoglet", "quillburst"],
-  // Clementine: `longshot` is hers; the icon of that id drawn for Hystrix's first kit was replaced.
+  // Tala: `longshot` is hers; the icon of that id drawn for Hystrix's first kit was replaced.
   ...["bullet", "longshot", "kickback", "overwind", "ticker", "drumfire"],
   ...["mothdust", "lullaby", "flit", "wingbeat", "lanternMoth", "vigil"],
   // Drawn for the seventh buttons cut in November 2026 and used again by the E skills (ADR 0021): the shield (Shield

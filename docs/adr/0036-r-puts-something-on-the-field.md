@@ -9,7 +9,7 @@ read that word literally: a creature with a face that is sent somewhere. The fir
 wisp, a moth), or nearly (a boulder, a jar, a mine with eyes).
 
 Seven kits were drafted in December 2026, and three of their R's are things: Trill's tuning fork, Tenebra's snuffer over
-a wax circle, Rosmar's anchor; two more are hardly creatures (Feint's double of herself, Senba's paper crane that is one
+a wax circle, Rosmar's anchor; two more are hardly creatures (Jana's double of herself, Senba's paper crane that is one
 end of a gate). Drawn by the companion recipe, the fork and the snuffer came out with faces and wings: characters made
 of objects, which the owner turned down. The slot's meaning, not the drawings, was what was off.
 

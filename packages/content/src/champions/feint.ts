@@ -18,7 +18,7 @@ const GLINT = "#f76cff";
  */
 export const feint: Champion = {
   id: "feint",
-  name: "Feint",
+  name: "Jana",
   role: "Magpie harlequin · skirmisher",
   blurb: "There are two of her, and you learn which is real when one hits you. Her Double throws what she throws, and she trades places with it at will.",
   playable: true,

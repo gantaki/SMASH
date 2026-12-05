@@ -1,6 +1,6 @@
-# Feint FX
+# Jana FX
 
-The pictures Feint's code effects draw (`apps/client/src/game/render/vfx/feint/`, docs/VFX_GUIDE.md §9). Not a Spine
+The pictures Jana's code effects draw (`apps/client/src/game/render/vfx/feint/`, docs/VFX_GUIDE.md §9). Not a Spine
 skeleton: the files here are textures, loaded by the module (served as `/vfx/feint_fx/…`).
 
 | File | What | Made |

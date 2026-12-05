@@ -264,7 +264,7 @@ describe("the divers' answer to a shield", () => {
 
 // The third pass (4 December 2026): the ranged kits the divers came back for.
 describe("the ranged kits' answer to a diver", () => {
-  it("Feint's Switch leaves her with a shield, where she lands", () => {
+  it("Jana's Switch leaves her with a shield, where she lands", () => {
     const s = scene(["feint", "grakk"]);
     const [a, b] = s.units as [ChampionUnit, ChampionUnit];
     place(a, -6, 4.5);

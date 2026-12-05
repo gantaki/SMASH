@@ -368,8 +368,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "Glows for {{warn}} s, then erupts: {{damage}} damage every {{tick}} s to whoever stands on it.":
     "Светится {{warn}} с, затем извергается: {{damage}} урона каждые {{tick}} с всем, кто на нём стоит.",
   "No CD": "Без КД",
-  "Every button but the basic attack ready again right away (LMB keeps its cooldown, and Clementine's drum still reloads), on or off":
-    "Все кнопки, кроме базовой атаки, сразу готовы снова (у ЛКМ перезарядка остаётся, барабан Clementine всё так же перезаряжается); вкл/выкл",
+  "Every button but the basic attack ready again right away (LMB keeps its cooldown, and Tala's drum still reloads), on or off":
+    "Все кнопки, кроме базовой атаки, сразу готовы снова (у ЛКМ перезарядка остаётся, барабан Tala всё так же перезаряжается); вкл/выкл",
   "Full energy": "Полная энергия",
   "The energy bar always full: ultimates and EX whenever you like, on or off": "Шкала энергии всегда полна: ультимейты и EX когда угодно; вкл/выкл",
   Strafe: "Стрейф",
