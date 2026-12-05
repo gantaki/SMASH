@@ -408,7 +408,7 @@ export function App() {
       ? [result.score[1], result.score[0]]
       : result.score
     : null;
-  // A 2v2 (offline or online co-op) has a team-mate to talk to; in a duel or on the range Enter opens the chat to all.
+  // A 2v2 (offline or online co-op) has a team-mate to talk to; a duel or the range has no team channel in the chat.
   const hasTeamMate = isOnlineMatch ? coop : mode === "duel2";
 
   return (
@@ -427,7 +427,7 @@ export function App() {
       )}
       <div ref={hud} className="hud" hidden={!inGame || screen === "end"} />
 
-      {screen !== "menu" && load.gone && <Chat lines={chat} enabled={!paused && !(isOnlineMatch && opponentLeft)} teamFirst={hasTeamMate} onSend={sendChat} />}
+      {screen !== "menu" && load.gone && <Chat lines={chat} enabled={!paused && !(isOnlineMatch && opponentLeft)} teamChannel={hasTeamMate} onSend={sendChat} />}
 
       {loading && <LoadingScreen champion={champion} audio={audio} warmup={warmup} onReveal={reveal} onDone={endLoading} />}
 

@@ -99,6 +99,7 @@ export const RU_UI: Readonly<Record<string, string>> = {
   Team: "Команда",
   "Switch channel (Tab)": "Сменить канал (Tab)",
   "Message… (Tab: channel, Esc: close)": "Сообщение… (Tab — канал, Esc — закрыть)",
+  "Message… (Esc: close)": "Сообщение… (Esc — закрыть)",
   "Chat message": "Сообщение в чат",
 
   // ui/EndScreen.tsx
@@ -169,8 +170,8 @@ export const RU_UI: Readonly<Record<string, string>> = {
   "held: what every button does (with Shift: the EX versions); or rest the pointer on a button":
     "удерживать: что делает каждая кнопка (с Shift — EX-версии); или наведите курсор на кнопку",
   pause: "пауза",
-  "chat to your team (in a duel, to everyone); Shift+Enter: to everyone, Tab switches the channel":
-    "чат команды (в дуэли — для всех); Shift+Enter — чат для всех, Tab меняет канал",
+  "chat to your team; Shift+Enter: to everyone, Tab switches the channel (a duel has only the chat to everyone)":
+    "чат команды; Shift+Enter — чат для всех, Tab меняет канал (в дуэли есть только чат для всех)",
   sound: "звук",
   music: "музыка",
   "How to play": "Как играть",

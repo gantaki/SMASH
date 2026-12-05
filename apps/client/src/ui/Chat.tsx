@@ -1,5 +1,6 @@
-// In-match text chat, bottom left. Enter opens it to your team, Shift+Enter to everyone; with no team-mate (a duel, the
-// range) both open it to everyone. Tab switches the channel, Enter sends, Esc closes. Closed, it shows the last few messages for a few seconds; open, the whole log.
+// In-match text chat, bottom left. Enter opens it to your team, Shift+Enter to everyone, Tab switches the channel; with
+// no team-mate (a duel, the range) there is no team channel: both open it to everyone and Tab does nothing. Enter sends,
+// Esc closes. Closed, it shows the last few messages for a few seconds; open, the whole log.
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { CHAT_MAX_LENGTH, createChatLimiter, sanitizeChatText, type ChatChannel } from "@smash/protocol";
@@ -19,13 +20,13 @@ const focusIsFree = (): boolean => {
 export function Chat({
   lines,
   enabled,
-  teamFirst,
+  teamChannel,
   onSend,
 }: {
   lines: readonly ChatLine[];
   enabled: boolean;
-  /** Whether Enter opens the team channel (there is a team-mate); otherwise it opens the channel to everyone, as Shift+Enter does. */
-  teamFirst: boolean;
+  /** Whether there is a team channel (a team-mate to talk to): Enter opens it. Without one only the channel to everyone is offered. */
+  teamChannel: boolean;
   onSend(channel: ChatChannel, text: string): void;
 }) {
   const [open, setOpen] = useState(false);
@@ -47,12 +48,12 @@ export function Chat({
       if (e.code !== "Enter" && e.code !== "NumpadEnter") return;
       if (!focusIsFree()) return;
       e.preventDefault();
-      setChannel(teamFirst && !e.shiftKey ? "team" : "all");
+      setChannel(teamChannel && !e.shiftKey ? "team" : "all");
       setOpen(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [enabled, open, teamFirst]);
+  }, [enabled, open, teamChannel]);
 
   useEffect(() => {
     if (open) input.current?.focus();
@@ -82,6 +83,8 @@ export function Chat({
     input.current?.blur();
   };
 
+  const switchChannel = () => setChannel((c) => (c === "all" ? "team" : "all"));
+
   const onKeyDown = (e: ReactKeyboardEvent<HTMLInputElement>) => {
     // Enter that confirms an IME composition (Chinese, Japanese...) is not a send.
     if (e.nativeEvent.isComposing) return;
@@ -98,7 +101,7 @@ export function Chat({
       close();
     } else if (e.key === "Tab") {
       e.preventDefault();
-      setChannel((c) => (c === "all" ? "team" : "all"));
+      if (teamChannel) switchChannel();
     }
   };
 
@@ -116,19 +119,17 @@ export function Chat({
       </div>
       {open && (
         <div className={`chat-input ${channel}`}>
-          <button
-            type="button"
-            className="chat-ch"
-            title={t("Switch channel (Tab)")}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => setChannel((c) => (c === "all" ? "team" : "all"))}
-          >
-            [{t(CHANNEL_LABEL[channel])}]
-          </button>
+          {teamChannel ? (
+            <button type="button" className="chat-ch" title={t("Switch channel (Tab)")} onMouseDown={(e) => e.preventDefault()} onClick={switchChannel}>
+              [{t(CHANNEL_LABEL[channel])}]
+            </button>
+          ) : (
+            <span className="chat-ch">[{t(CHANNEL_LABEL[channel])}]</span>
+          )}
           <input
             ref={input}
             value={draft}
-            placeholder={t("Message… (Tab: channel, Esc: close)")}
+            placeholder={teamChannel ? t("Message… (Tab: channel, Esc: close)") : t("Message… (Esc: close)")}
             aria-label={t("Chat message")}
             // The limit counts characters (an emoji is one), which maxLength does not.
             onChange={(e) => setDraft([...e.target.value].slice(0, CHAT_MAX_LENGTH).join(""))}
