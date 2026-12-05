@@ -7,7 +7,7 @@
 
 import * as THREE from "three";
 import { loadImage } from "../imageLoads.ts";
-import { TAU, rand, type RGB } from "../../gfx.ts";
+import { TAU, rand, shareTexture, type RGB } from "../../gfx.ts";
 import { NOISE, type Kit } from "../kit.ts";
 import { mats, under, type FloorMesh } from "../earth.ts";
 
@@ -144,7 +144,7 @@ export function featherTexture(): THREE.Texture {
   const t = loadImage(FEATHER_URL);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
-  return (featherTex = t);
+  return (featherTex = shareTexture(t));
 }
 
 // ---------- instanced quads ----------
@@ -365,7 +365,7 @@ export function starTexture(): THREE.Texture {
   r.addColorStop(1, "rgba(255,255,255,0)");
   g.fillStyle = r;
   g.fillRect(0, 0, 256, 256);
-  starTex = new THREE.CanvasTexture(cv);
+  starTex = shareTexture(new THREE.CanvasTexture(cv));
   starTex.colorSpace = THREE.SRGBColorSpace;
   return starTex;
 }
@@ -611,7 +611,7 @@ function heartTextures(): { body: THREE.Texture; glow: THREE.Texture } {
     g.fill();
     g.restore();
   });
-  return (heartTex = { body, glow });
+  return (heartTex = { body: shareTexture(body), glow: shareTexture(glow) });
 }
 
 /** A camera-facing quad at its instance's position, as wide as its x column, turned by instanceColor.g. */

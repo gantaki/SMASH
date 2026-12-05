@@ -17,6 +17,7 @@ import {
   type SkeletonData,
   TextureAtlas,
 } from "@esotericsoftware/spine-core";
+import { shareTexture } from "./gfx.ts";
 import { SPINE_PX_PER_M, SPINE_VFX, isSpineVfx, spineFiles, type SpineEffectDef } from "./vfx/spineManifest.ts";
 
 const MAX_VERTICES = 8192;
@@ -293,6 +294,41 @@ export interface PlayOptions {
   seconds?: number;
 }
 
+/** A skeleton file as loaded: its data and its page. */
+interface SpineFile {
+  data: SkeletonData;
+  texture: THREE.Texture;
+}
+
+/**
+ * The skeleton files fetched so far, by url, for the session: every view plays from the same data and draws with the
+ * same page (shared: a view going away leaves it on the renderer, gfx.ts `release`). A file that failed is asked for
+ * again by the next view.
+ */
+const files = new Map<string, Promise<SpineFile>>();
+
+function loadFile(base: string, file: string): Promise<SpineFile> {
+  const url = (ext: string) => `${base}/${file}/${file}.${ext}`;
+  let pending = files.get(url(""));
+  if (pending) return pending;
+  const get = async (ext: string) => {
+    const r = await fetch(url(ext));
+    if (!r.ok) throw new Error(`${url(ext)}: ${r.status}`);
+    return r;
+  };
+  pending = Promise.all([get("atlas").then((r) => r.text()), get("skel").then((r) => r.arrayBuffer()), new THREE.TextureLoader().loadAsync(url("png"))]).then(([atlasText, skel, texture]) => {
+    const { atlas, data } = parseSpine(atlasText, new Uint8Array(skel));
+    if (atlas.pages.length !== 1) throw new Error(`${url("atlas")}: ${atlas.pages.length} pages, one is supported`);
+    // Spine UVs count from the top-left of the page.
+    texture.flipY = false;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    return { data, texture: shareTexture(texture) };
+  });
+  pending.catch(() => files.delete(url("")));
+  files.set(url(""), pending);
+  return pending;
+}
+
 /** Every Spine effect of the manifest, played by id. An effect that is not loaded (yet) is simply not played. */
 export class SpineFx {
   private readonly sheets = new Map<string, SpineSheet>();
@@ -306,22 +342,7 @@ export class SpineFx {
   async load(): Promise<void> {
     const results = await Promise.allSettled(
       spineFiles().map(async (file) => {
-        const url = (ext: string) => `${this.baseUrl}/${file}/${file}.${ext}`;
-        const get = async (ext: string) => {
-          const r = await fetch(url(ext));
-          if (!r.ok) throw new Error(`${url(ext)}: ${r.status}`);
-          return r;
-        };
-        const [atlasText, skel, texture] = await Promise.all([
-          get("atlas").then((r) => r.text()),
-          get("skel").then((r) => r.arrayBuffer()),
-          new THREE.TextureLoader().loadAsync(url("png")),
-        ]);
-        const { atlas, data } = parseSpine(atlasText, new Uint8Array(skel));
-        if (atlas.pages.length !== 1) throw new Error(`${url("atlas")}: ${atlas.pages.length} pages, one is supported`);
-        // Spine UVs count from the top-left of the page.
-        texture.flipY = false;
-        texture.colorSpace = THREE.SRGBColorSpace;
+        const { data, texture } = await loadFile(this.baseUrl, file);
         this.sheets.set(file, new SpineSheet(this.scene, data, texture));
       }),
     );

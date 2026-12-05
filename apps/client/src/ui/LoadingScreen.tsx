@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { AudioEngine } from "../audio/AudioEngine.ts";
 import { MENU_MUSIC } from "../audio/manifest.ts";
+import type { ArenaWarmup } from "../game/render/arenaWarmup.ts";
 import { loadCharacter } from "../game/render/characters.ts";
 import { LOADING_ART } from "./art.ts";
 import { t } from "../i18n/t.ts";
@@ -22,10 +23,12 @@ function loadFont(font: string): Promise<void> {
  * The title card over the menu while the game loads (ui/loading.ts says what and for how long). index.html draws the
  * same markup before the script arrives, and this takes it over. The menu's music is the first thing it starts, so
  * that it plays on this screen already; then the menu's pictures, the faces, every sound and the selected champion's model.
- * The menu and its demo fight are mounted under it from the start, so the arena loads at the same time. When the
- * browser holds sound back until the player does something, the screen asks for a click (or a key) before it goes.
+ * The menu and its demo fight are mounted under it from the start, so the arena loads at the same time, and every
+ * arena is warmed on the session's renderer behind it (`warmup`, render/arenaWarmup.ts): the menu's arena switch then
+ * loads nothing. When the browser holds sound back until the player does something, the screen asks for a click (or a
+ * key) before it goes. `onReveal`: the screen starts to fade, and no longer hides the canvas.
  */
-export function LoadingScreen({ champion, audio, onDone }: { champion: string; audio: AudioEngine; onDone(): void }) {
+export function LoadingScreen({ champion, audio, warmup, onReveal, onDone }: { champion: string; audio: AudioEngine; warmup: ArenaWarmup | null; onReveal(): void; onDone(): void }) {
   const [loaded, setLoaded] = useState(0);
   const [elapsed, setElapsed] = useState(() => performance.now() / 1000);
   const [audible, setAudible] = useState(() => audio.audible);
@@ -38,8 +41,10 @@ export function LoadingScreen({ champion, audio, onDone }: { champion: string; a
     return tips[Math.floor(Math.random() * tips.length)]!;
   });
   const W = LOADING_WEIGHT;
-  const total = images.length * W.image + LOADING_FONTS.length * W.font + W.music + W.sounds + W.models;
-  const ready = loadingDone(elapsed, loaded, total);
+  const total = images.length * W.image + LOADING_FONTS.length * W.font + W.music + W.sounds + W.models + W.arenas;
+  // The arenas' warm-up is read as it goes (the interval below draws the screen again every tick).
+  const have = loaded + W.arenas * (warmup?.share() ?? 0);
+  const ready = loadingDone(elapsed, have, total);
   const gate = ready && !gestured && loadingNeedsGesture(audible, audio.musicEnabled);
   const done = ready && !gate;
 
@@ -81,11 +86,12 @@ export function LoadingScreen({ champion, audio, onDone }: { champion: string; a
 
   useEffect(() => {
     if (!done) return;
+    onReveal();
     const t = window.setTimeout(onDone, LOADING_FADE_S * 1000);
     return () => window.clearTimeout(t);
-  }, [done, onDone]);
+  }, [done, onDone, onReveal]);
 
-  const progress = loadingProgress(elapsed, loaded, total);
+  const progress = loadingProgress(elapsed, have, total);
   return (
     <div className={done ? "loading out" : gate ? "loading gate" : "loading"} role="progressbar" aria-label={t("Loading")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress * 100)}>
       <div className="loading-logo">

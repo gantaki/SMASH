@@ -4,7 +4,7 @@
 
 import * as THREE from "three";
 import { mergeVertices } from "three/addons/utils/BufferGeometryUtils.js";
-import { isShared, share } from "./gfx.ts";
+import { isShared, share, shareTexture } from "./gfx.ts";
 import { setZoneRole, zonePatch, type ZoneRole } from "./zone.ts";
 
 /** Light bands: core shadow, half tone, lit. Hard steps read as cel shading; the floor keeps shadows coloured. */
@@ -30,7 +30,7 @@ let gradient: THREE.DataTexture | null = null;
 function gradientMap(): THREE.DataTexture {
   if (gradient) return gradient;
   const data = new Uint8Array(BANDS.map((b) => Math.round(b * 255)));
-  gradient = new THREE.DataTexture(data, BANDS.length, 1, THREE.RedFormat);
+  gradient = shareTexture(new THREE.DataTexture(data, BANDS.length, 1, THREE.RedFormat));
   gradient.minFilter = THREE.NearestFilter;
   gradient.magFilter = THREE.NearestFilter;
   gradient.generateMipmaps = false;

@@ -8,7 +8,7 @@
 // Crack widths are in metres and antialiased to a pixel (fwidth), so they stay thin at any zoom.
 
 import * as THREE from "three";
-import { TAU, rand, type RGB } from "../gfx.ts";
+import { TAU, rand, shareTexture, type RGB } from "../gfx.ts";
 import { toon } from "../toon.ts";
 import { NOISE, color, rockGeometry, type Kit } from "./kit.ts";
 import { smokeTexture } from "./light.ts";
@@ -479,7 +479,7 @@ export function stoneTextures(): { map: THREE.CanvasTexture; glow: THREE.CanvasT
     t.anisotropy = 4;
     return t;
   };
-  return (stone = { map: tex(base, true), glow: tex(glow, false) });
+  return (stone = { map: shareTexture(tex(base, true)), glow: shareTexture(tex(glow, false)) });
 }
 
 /**

@@ -6,7 +6,7 @@
 // kept by the warm-up. Geometries and the lit materials are shared and never disposed.
 
 import * as THREE from "three";
-import { TAU, rand, type RGB } from "../../gfx.ts";
+import { TAU, rand, shareTexture, type RGB } from "../../gfx.ts";
 import { NOISE, color, tex, type Kit } from "../kit.ts";
 import { LOCAL_VERT, cracks, flareAt, smokeTexture } from "../light.ts";
 import { under, type FloorMesh } from "../earth.ts";
@@ -405,7 +405,7 @@ export function bubbleTexture(): THREE.CanvasTexture {
   g.beginPath();
   g.arc(s * 0.38, s * 0.36, s * 0.07, 0, TAU);
   g.fill();
-  bubbleTex = new THREE.CanvasTexture(c);
+  bubbleTex = shareTexture(new THREE.CanvasTexture(c));
   bubbleTex.colorSpace = THREE.SRGBColorSpace;
   return bubbleTex;
 }

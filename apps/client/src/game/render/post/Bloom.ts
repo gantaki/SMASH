@@ -10,6 +10,7 @@
 // thirds of one screen of cheap pixels, plus one copy and one full-screen add.
 
 import * as THREE from "three";
+import { freeMaterial } from "../gfx.ts";
 
 export const BLOOM = {
   /** How bright a pixel has to read (0 to 1, as shown) before it glows, and how soft that edge is. */
@@ -170,6 +171,6 @@ export class Bloom {
   dispose(): void {
     this.release();
     this.quad.geometry.dispose();
-    for (const m of [this.prefilter, this.down, this.up]) m.dispose();
+    for (const m of [this.prefilter, this.down, this.up]) freeMaterial(m);
   }
 }

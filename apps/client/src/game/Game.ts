@@ -544,6 +544,16 @@ export class Game {
     }
   };
 
+  /** When the match's own models are in (or failed): the arenas' warm-up waits for the menu demo's (App.tsx). */
+  modelsReady(): Promise<void> {
+    return this.view.modelsReady;
+  }
+
+  /** The picture as it is now, on a canvas of its own (the menu's cross-fade to the next demo, App.tsx). */
+  still(): HTMLCanvasElement {
+    return this.view.still();
+  }
+
   dispose(): void {
     this.disposed = true;
     this.opts.audio.stopMusic(this);

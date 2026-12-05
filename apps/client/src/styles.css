@@ -50,15 +50,19 @@ body,
   inset: 0;
   pointer-events: none;
 }
-/* The demo fight fades in from the background on first load. On a champion swap the old fight keeps playing on its
-   own canvas above the new one and fades away, so the picture never goes dark and never freezes. */
+/* The demo fight fades in from the background on first load. On a champion or arena swap the old fight's last picture
+   lies above the new one, which draws on the same canvas, and fades away, so the picture never goes dark. */
 .stage.demo {
   animation: stage-in 0.5s ease-out;
 }
-.stage.leaving,
-.ov.leaving {
+.stage.leaving {
   pointer-events: none;
   animation: stage-leave 0.55s ease-in-out 0.08s both;
+}
+.stage.leaving > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
 }
 @keyframes stage-in {
   from {
@@ -3396,8 +3400,7 @@ input.tp-value {
 }
 @media (prefers-reduced-motion: reduce) {
   .portrait.out,
-  .stage.leaving,
-  .ov.leaving {
+  .stage.leaving {
     display: none;
   }
   .slot.ult.ready,

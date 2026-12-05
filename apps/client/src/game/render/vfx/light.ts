@@ -5,7 +5,7 @@
 // slices but leaves a grain that shimmers as the volume moves.
 
 import * as THREE from "three";
-import { TAU, rand, type RGB } from "../gfx.ts";
+import { TAU, rand, shareTexture, type RGB } from "../gfx.ts";
 import { HOT, NOISE, color, type Kit } from "./kit.ts";
 
 /** The flame yellow between white-hot and a champion's first particle colour. */
@@ -357,7 +357,7 @@ export function smokeTexture(): THREE.Texture {
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
-  return (smokeTex = t);
+  return (smokeTex = shareTexture(t));
 }
 
 /** A crust of dark rock with lava glowing in its cracks (the emissive map), lit like any object: no ink, no bands. */

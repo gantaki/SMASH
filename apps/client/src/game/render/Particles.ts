@@ -1,7 +1,7 @@
 // One GPU point cloud for every particle in the game. Purely cosmetic, so Math.random is fine here.
 
 import * as THREE from "three";
-import { TAU, type RGB } from "./gfx.ts";
+import { TAU, freeMaterial, type RGB } from "./gfx.ts";
 
 export interface EmitOptions {
   n?: number;
@@ -164,6 +164,6 @@ export class Particles {
 
   dispose(): void {
     this.geo.dispose();
-    this.mat.dispose();
+    freeMaterial(this.mat);
   }
 }
