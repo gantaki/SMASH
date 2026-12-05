@@ -1,4 +1,4 @@
-// Feint, the magpie with a double (GAME_DESIGN §3): a Double that repeats her shots and pops on any hit, a Pincer
+// Jana, the magpie with a double (GAME_DESIGN §3): a Double that repeats her shots and pops on any hit, a Pincer
 // that shoves along each feather's own flight, a Switch that trades places, a Fake Out that turns a hit into a popped
 // double, a Lure that walks the enemy to the Double, and a Hall of Mirrors. A double is a unit of the sim (a companion
 // that passes for its champion); telling them apart is what the kit denies the other side, not the sim.
@@ -35,7 +35,7 @@ import { statusOf } from "./status.ts";
 const kit = feint.abilities;
 const cmd = double.command;
 if (cmd.kind !== "double" || kit.mobility!.kind !== "switch" || kit.q!.kind !== "fakeOut" || kit.ultimate!.kind !== "mirrors" || kit.primary!.kind !== "projectile" || kit.secondary!.kind !== "projectile" || kit.e!.kind !== "projectile") {
-  throw new Error("Feint's kit is not what this file tests");
+  throw new Error("Jana's kit is not what this file tests");
 }
 const SWITCH = kit.mobility;
 const FAKE = kit.q;
@@ -46,7 +46,7 @@ const LURE = kit.e;
 
 interface Scene {
   state: MatchState;
-  /** Feint (team 0). */
+  /** Jana (team 0). */
   a: ChampionUnit;
   /** The enemy (team 1). */
   b: ChampionUnit;
@@ -65,7 +65,7 @@ const ctxOf = (state: MatchState): Ctx => ({ state, events: [], rng: createRng(1
 const of = <T extends SimEvent["t"]>(events: SimEvent[], t: T) => events.filter((e): e is Extract<SimEvent, { t: T }> => e.t === t);
 
 /**
- * Feint (slot 0) at (0, 6) against `foe` at (0, 0), both human and standing still, on a bare floor (no obstacles, no
+ * Jana (slot 0) at (0, 6) against `foe` at (0, 0), both human and standing still, on a bare floor (no obstacles, no
  * orb) unless `bare` is false.
  */
 function scene(foe = "grakk", bare = true): Scene {
@@ -218,7 +218,7 @@ describe("the Double (the `double` command)", () => {
 describe("Pincer", () => {
   it("shoves along its flight, and the Double's copy along its own: a Double behind the enemy throws them toward her", () => {
     const s = scene();
-    // The Double behind the enemy and nearer to it: its feather arrives first, flying toward Feint.
+    // The Double behind the enemy and nearer to it: its feather arrives first, flying toward Jana.
     stand(s, 0, -4);
     s.press(0, "secondary", 0, 0);
     const events = s.run(1.5);

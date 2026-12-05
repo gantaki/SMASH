@@ -44,7 +44,7 @@ const BULLET: ProjectileSpec = {
  */
 export const tally: Champion = {
   id: "tally",
-  name: "Tally",
+  name: "Tala",
   role: "Clockwork sheriff · ranged",
   blurb: "Six bullets, then a beat to reload. Blasts a foe into the wall and is thrown back a rifle shot away; her guns herd a wind-up mine.",
   playable: true,

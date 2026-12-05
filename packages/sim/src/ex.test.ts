@@ -302,7 +302,7 @@ describe("the EX abilities", () => {
     expect(o.b.x).toBeLessThan(5);
   });
 
-  it("Quill, Barbed Bristle: a shot into his back is answered with one Long Quill that reaches the shooter", () => {
+  it("Hystrix, Barbed Bristle: a shot into his back is answered with one Long Quill that reaches the shooter", () => {
     const stance = quill.abilities.q!;
     const answer = stance.ex!.kind === "bristle" ? stance.ex!.retaliate : null;
     expect(answer?.fan).toBeUndefined();

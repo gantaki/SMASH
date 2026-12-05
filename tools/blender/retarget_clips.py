@@ -1,5 +1,5 @@
 # Moves every clip of a built game model onto another rig with the same bone names (a champion's model remade, e.g.
-# Quill's Tripo body rigged by tripo_rig.py, keeping the clips the old build had).
+# Hystrix's Tripo body rigged by tripo_rig.py, keeping the clips the old build had).
 #
 #   blender -b --factory-startup --python tools/blender/retarget_clips.py -- <old build.glb> <new rig.glb> <out.glb> [--plant]
 #
@@ -12,9 +12,9 @@
 # (fingers, headfront) follow their parent. The hips' travel is scaled by the ratio of the hips' heights.
 #
 # --plant: the legs by the ankles instead. Turned by direction alone, legs of other proportions than the old rig's
-# put the feet elsewhere: a planted foot sinks into the floor or floats (Feint's on Lune's idle: 9 cm under it). With
+# put the feet elsewhere: a planted foot sinks into the floor or floats (Jana's on Lune's idle: 9 cm under it). With
 # it each ankle stands off its own hip joint as the old one stands off its (scaled as the hips), not off its own rest:
-# the two rests' stances differ (Feint's A-pose feet are twice as far apart as Lune's), and a travel from rest added to
+# the two rests' stances differ (Jana's A-pose feet are twice as far apart as Lune's), and a travel from rest added to
 # a wide rest straddles. It goes up as far as puts the foot's lowest point at the old sole's height (an ankle's height
 # over the sole differs between bodies). Each foot pitches as the old one pitches from its rest, and points where the
 # hips face, toes a little out (`SPLAY`): a rest that splays the toes is not carried into every pose. The knee is solved by a two-bone IK, bent the way the old knee bends off its
@@ -136,7 +136,7 @@ def flat(v):
 def foot_yaw(side, S_pose):
     """The turn about the vertical that points the new foot (pitched from its rest as the old one is from its) where
     the hips face, toes a little out. Not where the old foot points: a high heel's foot bone stands near upright, and
-    its heading is lost in the pitch; and a rest that splays the toes (Feint's) is not carried into every pose."""
+    its heading is lost in the pitch; and a rest that splays the toes (Jana's) is not carried into every pose."""
     foot = side + "Foot"
     want = Matrix.Rotation(SPLAY[side], 3, "Z") @ flat(turn_of(S_pose, "Hips") @ AHEAD)
     toes = flat(T_rest[side + "ToeBase"].translation - T_rest[foot].translation)

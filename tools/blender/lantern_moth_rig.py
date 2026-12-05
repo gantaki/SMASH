@@ -1,4 +1,4 @@
-# Rigs and animates Hush's Lantern Moth (ADR 0008): Meshy only auto-rigs humanoids, so the flying companion gets a
+# Rigs and animates Phalena's Lantern Moth (ADR 0008): Meshy only auto-rigs humanoids, so the flying companion gets a
 # skeleton and clips made here, as the Owl does in owl_rig.py.
 #
 #   blender -b --factory-startup --python tools/blender/lantern_moth_rig.py -- <output.glb>
@@ -33,7 +33,7 @@ from mathutils import Matrix, Quaternion, Vector
 from mathutils.kdtree import KDTree
 
 SRC = "art-source/characters/lanternMoth/meshy.glb"
-SPAN = 1.5  # wing tip to wing tip in game meters; the Owl spans about 1.8, Hush stands about 2.1
+SPAN = 1.5  # wing tip to wing tip in game meters; the Owl spans about 1.8, Phalena stands about 2.1
 CENTER = (0.0, 0.05, -0.02)  # the body's middle in measure space, which becomes the model's origin
 TEXTURE = 1024
 FPS = 30

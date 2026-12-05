@@ -74,7 +74,7 @@ const TABS: { id: TabId; label: string; rows: Row[] }[] = [
       { src: "sim", key: "projectileSpeed", label: tKey("Projectile speed"), hint: tKey("Every projectile's speed."), min: 0.4, max: 1.8, step: 0.02, format: pct },
       { src: "sim", key: "damage", label: tKey("Damage"), hint: tKey("All damage dealt, by everyone."), min: 0, max: 3, step: 0.05, format: pct },
       { src: "sim", key: "knockback", label: tKey("Knockback"), hint: tKey("The distance of every shove (a charge's carry keeps pace with the charge)."), min: 0, max: 3, step: 0.05, format: pct },
-      { src: "sim", key: "slamStun", label: tKey("Slam stun"), hint: tKey("The stun of a slam into something hard ({{stun}} s by default), and of Quill's quills driven in by a slam or a bump."), hintVars: { stun: rules.slam.stun }, min: 0, max: 3, step: 0.05, format: (v) => `${(rules.slam.stun * v).toFixed(2)} s` },
+      { src: "sim", key: "slamStun", label: tKey("Slam stun"), hint: tKey("The stun of a slam into something hard ({{stun}} s by default), and of Hystrix's quills driven in by a slam or a bump."), hintVars: { stun: rules.slam.stun }, min: 0, max: 3, step: 0.05, format: (v) => `${(rules.slam.stun * v).toFixed(2)} s` },
     ],
   },
   {
@@ -157,7 +157,7 @@ const LAB_OBJECTS: { name: string; color: string; text: string; vars?: Vars }[] 
 ];
 
 const COMMANDS: { key: number; label: string; hint: string; cmd: TrainingCommand["t"]; on?: (s: TrainingStats) => boolean }[] = [
-  { key: 1, label: tKey("No CD"), hint: tKey("Every button but the basic attack ready again right away (LMB keeps its cooldown, and Tally's drum still reloads), on or off"), cmd: "toggleFreeCooldowns", on: (s) => s.freeCooldowns },
+  { key: 1, label: tKey("No CD"), hint: tKey("Every button but the basic attack ready again right away (LMB keeps its cooldown, and Tala's drum still reloads), on or off"), cmd: "toggleFreeCooldowns", on: (s) => s.freeCooldowns },
   { key: 2, label: tKey("Full energy"), hint: tKey("The energy bar always full: ultimates and EX whenever you like, on or off"), cmd: "toggleFreeEnergy", on: (s) => s.freeEnergy },
   { key: 3, label: tKey("Strafe"), hint: tKey("The dummy walks from side to side"), cmd: "toggleDummyMove", on: (s) => s.dummyMoves },
   { key: 4, label: tKey("Death zone"), hint: tKey("The sudden death zone, on or off"), cmd: "toggleSuddenDeath", on: (s) => s.suddenDeath },

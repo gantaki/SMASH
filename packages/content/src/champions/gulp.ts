@@ -26,7 +26,7 @@ const BOGGED: OnHit = {
  */
 export const gulp: Champion = {
   id: "gulp",
-  name: "Gulp",
+  name: "Chanchu",
   role: "Toad swallower · support",
   blurb: "Swallows what comes at his friend, a shot, a crate or the friend himself, and decides where it comes out. A slow hitter with average health.",
   playable: true,

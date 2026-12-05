@@ -1,11 +1,11 @@
 # ADR 0031: A unit can be inside another: off the field without being dead
 
-Status: accepted (a first draft with Gulp; no playtest yet). Touches [ADR 0009](0009-status-system.md) (statuses) and
+Status: accepted (a first draft with Chanchu; no playtest yet). Touches [ADR 0009](0009-status-system.md) (statuses) and
 [ADR 0003](0003-webrtc-p2p-prototype.md) (what a snapshot carries).
 
 ## Context
 
-Gulp (GAME_DESIGN §3) swallows things: an allied champion with his Tongue, everybody in front of him with his ultimate,
+Chanchu (GAME_DESIGN §3) swallows things: an allied champion with his Tongue, everybody in front of him with his ultimate,
 and his companion rides on a champion inside a bubble. Until now a unit was either on the field or `dead` (a champion:
 killed; a companion: not summoned). A swallowed champion is neither: it is alive (the round is not over, it does not
 respawn, its cooldowns run), and nothing on the field may reach it (no hit, no status, no zone, no shard, no dais).

@@ -1,4 +1,4 @@
-// Quill: umber fur, bone-white quills with venom-magenta tips, blackened iron. Every effect is quills: real objects,
+// Hystrix: umber fur, bone-white quills with venom-magenta tips, blackened iron. Every effect is quills: real objects,
 // bone shafts lit by the scene with a glowing venom tip, sharp, fast and many, each leaving a thin magenta trail of
 // light. Venom glints, not fire: small hot flares, bone splinters, magenta motes; the floor gets thin arcs and streaks.
 (() => {
@@ -230,7 +230,7 @@ function slam(rig, p, dir) {
 }
 
 K.kit("quill", {
-  name: "Quill", body: "#5b3f29",
+  name: "Hystrix", body: "#5b3f29",
   pal: { hot: "#ffe2f6", main: "#e455c8", deep: "#7a1a68", dark: "#1e1712" },
   note: "Язык Квилла — иглы. Это предметы, а не свет: костяное древко, освещённое сценой, тёмный железный поясок и светящийся маджента-кончик; за каждой иглой — тонкий след ядовитого света. Остро, быстро, много. Попадание — блик яда, костяные щепки и маджента-искры, не огонь и не взрыв. На полу — тонкие дуги и штрихи. Все иглы кита — один общий меш с инстансами: 16 или 100 игл стоят три вызова отрисовки.",
   takes: {

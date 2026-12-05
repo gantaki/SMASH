@@ -19,7 +19,7 @@ const DUST_REGEN: StatusSpec = { id: "regen", amount: 4, duration: 1.5 };
  */
 export const hush: Champion = {
   id: "hush",
-  name: "Hush",
+  name: "Phalena",
   role: "Moth of the lantern · support",
   blurb: "Sings foes to sleep and keeps her ally on their feet. Her dust passes through friends and feeds a lantern that heals whoever stands in its light.",
   playable: true,

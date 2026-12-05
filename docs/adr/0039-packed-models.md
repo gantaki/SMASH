@@ -18,7 +18,7 @@ the catalog behind it.
    decodes it with three's `MeshoptDecoder` (`render/gltf.ts`), WebAssembly inlined in its module: no file to serve, no
    worker. `tests/assets.test.ts` fails on a model left unpacked.
 2. **The options keep what the client relies on**: named nodes and materials (`-kn -km`), constant tracks (`-ac`: a
-   one-shot that holds a bone at rest still drives it over the locomotion under it; Tally's helper bones hide her
+   one-shot that holds a bone at rest still drives it over the locomotion under it; Tala's helper bones hide her
    guns by scale), and the clips' own keys (`-af 0`, no resampling).
 3. **Packing is the last step.** Blender builds the model (`anim_import.py`, the rig scripts, `prop_import.py`),
    `extract_prop.py` cuts a thrown weapon from that build, then the model is packed in place. The Blender importer and
@@ -32,9 +32,9 @@ the catalog behind it.
 
 - The thirteen models went from 16.4 MB to 6.6 MB (geometry and clips about 2.5–3× smaller; the texture is what is
   left of most files).
-- **Hush's and Tally's atlases came down from 2048 px to 1024**, the size §3 of `docs/PERFORMANCE.md` sets for a
+- **Phalena's and Tala's atlases came down from 2048 px to 1024**, the size §3 of `docs/PERFORMANCE.md` sets for a
   champion (`texture` in `anim_import.py`; the shipped files were scaled in place, JPEG quality 85). In the training
-  range at the game camera, Tally with either atlas on the same frame differs in about 1% of the pixels around her,
+  range at the game camera, Tala with either atlas on the same frame differs in about 1% of the pixels around her,
   her face about 10 px tall: 0.8 MB less to download each, and 16 MB less GPU memory each.
 - Measured against the unpacked builds, posed through every clip at 24 fps, a packed model's vertices are at most
   6 mm off on a 2.3 m model, 0.3–0.7 mm on average: below a pixel at the game camera.

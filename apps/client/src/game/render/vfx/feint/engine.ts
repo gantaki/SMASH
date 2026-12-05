@@ -1,4 +1,4 @@
-// What every effect of Feint's is made of, in one palette (the approved preview tools/vfx-preview/kits/feint.js, its
+// What every effect of Jana's is made of, in one palette (the approved preview tools/vfx-preview/kits/feint.js, its
 // `engine`): the instanced quads (feathers, their halos, diamond sparks, panes of mirror light), the sparks and shards
 // that fly, the feathers that flutter down, the panes that flash, the one-off streaks from one place to another; and
 // the two things every one of her effects shares: a feather landing (`burst`) and a copy of her popping (`pop`).

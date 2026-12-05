@@ -1,4 +1,4 @@
-// Hush's Mothdust and its EX, Swarm (code effect `hush_mothdust`). Wind-up: dust drawn into her hand, the lantern warms.
+// Phalena's Mothdust and its EX, Swarm (code effect `hush_mothdust`). Wind-up: dust drawn into her hand, the lantern warms.
 // Flight: a small head of foxfire, a short clean tracer, scale dust left hanging in the air to settle, a light ash haze.
 // Through her ally: scales settle on them, a soft ring at their feet (their regen is drawn in her palette by the
 // module). A hit: a soft flare, dust thrown on along the shot, a grey puff; the fading slow: olive dust running off.

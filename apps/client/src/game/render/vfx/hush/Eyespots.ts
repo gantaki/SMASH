@@ -1,4 +1,4 @@
-// Hush's Eyespots (code effect `hush_eyespots`). The wind-up: a small pair of eye-spots opens at her hand. Flight: a
+// Phalena's Eyespots (code effect `hush_eyespots`). The wind-up: a small pair of eye-spots opens at her hand. Flight: a
 // clot of dust bigger than a Mothdust, a soft ribbon of dust light behind it (its noise pinned to the path, near
 // transparent, fading in at its head) and a grey haze. The hit: over the foe the wings with their eye-spots flash
 // open (ash wings, soot pupils, irises of foxfire; never the teal of the ability's old glow, which read as ally cyan),

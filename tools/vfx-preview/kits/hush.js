@@ -1,4 +1,4 @@
-// Hush: ash grey, soot charcoal, pewter, and one saturated colour, foxfire sulphur-lime (her lantern, the eye-spots of
+// Phalena: ash grey, soot charcoal, pewter, and one saturated colour, foxfire sulphur-lime (her lantern, the eye-spots of
 // her wings). Every effect is dust and lantern light: soft scale-dust motes drifting, ash-grey puffs (normal blend),
 // a pool or cone of foxfire light, wing shapes. Calm and slow; nothing bursts harder than it must. Dust, not earth:
 // no rock, no cracks, nothing thrown up from the floor (that is Cairn's moss and stone).
@@ -164,7 +164,7 @@ function dustHit(x, y, z, dx, dz, s = 1) {
 }
 
 K.kit("hush", {
-  name: "Hush", body: "#7a776e",
+  name: "Phalena", body: "#7a776e",
   pal: PAL,
   note: "Язык Хаш — пыль и свет фонаря. Самая тусклая палитра в игре (пепел, сажа, олово) несёт один насыщенный цвет — лисий огонь, серно-лаймовый #d4e35a: свет фонаря и глазки на крыльях. Пыльца-чешуйки дрейфуют медленно, серые пыльные облачка (обычный блендинг) держат форму, свет лежит мягким пятном или конусом. Тихо и спокойно: ничего не взрывается сильнее, чем нужно. От мха Кэрна отличает жёлтый оттенок, свет фонаря и пыль вместо земли: ни камней, ни трещин, ничего не летит из пола. Голубой из данных Eyespots (#39c6d6) не использован: он читается как союзный циан; глазки — лисий огонь вокруг сажевого зрачка.",
   takes: {

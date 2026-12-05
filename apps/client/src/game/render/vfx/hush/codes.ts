@@ -1,4 +1,4 @@
-// Hush's code effect ids: what an ability (or the companion) names through `vfx.code`, the hooks, the module.
+// Phalena's code effect ids: what an ability (or the companion) names through `vfx.code`, the hooks, the module.
 // Each is drawn by her module (index.ts) on the `kit` hook. None lists `flight`: her shots keep the view's core (pale,
 // with a foxfire halo) and the module draws their heads' glow, tracers and dust around it.
 

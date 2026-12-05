@@ -1,4 +1,4 @@
-// Latch, the jumping spider (GAME_DESIGN §3): a line that reels him in and a perch on what it stuck to, a leap with a
+// Atrax, the jumping spider (GAME_DESIGN §3): a line that reels him in and a perch on what it stuck to, a leap with a
 // second press that is better off a wall, a counter that vaults, a shot that throws to the wall behind, a companion
 // that is a wall for him alone, and a ricochet. Every landing of his makes the next bite the heavy one.
 import { describe, expect, it } from "vitest";
@@ -13,7 +13,7 @@ import { applyStatus, statusOf, statusTime } from "./status.ts";
 
 interface Scene {
   state: MatchState;
-  /** Latch (team 0). */
+  /** Atrax (team 0). */
   a: ChampionUnit;
   /** The enemy (team 1). */
   b: ChampionUnit;
@@ -25,7 +25,7 @@ interface Scene {
   until(t: SimEvent["t"], limit?: number): SimEvent[];
 }
 
-/** Latch (slot 0) against `foe`; everyone human and standing still, the foe put well out of the way. */
+/** Atrax (slot 0) against `foe`; everyone human and standing still, the foe put well out of the way. */
 function scene(foe = "grakk"): Scene {
   const players = [
     { champion: "latch", controller: "human" as const },
@@ -91,7 +91,7 @@ if (
   fang.kind !== "cone" || !fang.empoweredOnHit || dragline.kind !== "projectile" || !dragline.tether || pounce.kind !== "leap" || !pounce.recast || !pounce.offWall ||
   wallrunner.kind !== "leap" || backflip.kind !== "counter" || !backflip.vault || snag.kind !== "projectile" || !snag.onHit.wallThrow || ricochet.kind !== "ricochet" || kite.command.kind !== "hang"
 ) {
-  throw new Error("Latch's kit changed shape: these tests are written for a cone, a line, a leap with a recast, a counter that vaults, a wall throw, a hanging companion and a ricochet");
+  throw new Error("Atrax's kit changed shape: these tests are written for a cone, a line, a leap with a recast, a counter that vaults, a wall throw, a hanging companion and a ricochet");
 }
 const tether = dragline.tether;
 const recast = pounce.recast;
@@ -709,7 +709,7 @@ describe("snapshots", () => {
   });
 });
 
-describe("Latch's bot", () => {
+describe("Atrax's bot", () => {
   it("up on a perch with the enemy within the leap off it, it pounces at them", () => {
     const state = createMatch({ testGround: true, seed: 2, mode: "duel", players: [{ champion: "latch", controller: "bot" }, { champion: "pyra", controller: "human" }] });
     for (let t = 0; t < (rules.countdown + 0.1) / TICK_DT; t++) step(state, [null, emptyInput()]);

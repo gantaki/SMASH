@@ -1,10 +1,10 @@
 # ADR 0033: An effigy is a unit of the companion kind, and a hit can be forwarded
 
-Status: accepted (a first draft with Wick, December 2026; no playtest yet)
+Status: accepted (a first draft with Tenebra, December 2026; no playtest yet)
 
 ## Context
 
-Wick's ultimate raises an **effigy** of an enemy champion: a wax doll that stands in front of her for a few seconds. What her side does to the doll is done to the victim where it stands (a share of the damage, every status, every shove or pull as the same displacement); the victim's side breaks the doll by hitting it, without hurting the victim. Nothing in the sim was a target for both teams, and nothing passed a hit on to somebody else.
+Tenebra's ultimate raises an **effigy** of an enemy champion: a wax doll that stands in front of her for a few seconds. What her side does to the doll is done to the victim where it stands (a share of the damage, every status, every shove or pull as the same displacement); the victim's side breaks the doll by hitting it, without hurting the victim. Nothing in the sim was a target for both teams, and nothing passed a hit on to somebody else.
 
 What the doll has to be, from the kit:
 
@@ -33,7 +33,7 @@ Three shapes were weighed.
 
 - **Not everything her side does is forwarded.** What goes through `hittables` and `applyOnHit` is: every ability, a companion's shot, a mine's blast. A companion that rolls over its enemies, a zone and a firewall look at enemy units only and pass the doll by. A charge's carry (the knock after its hit) is not part of its `OnHit` and stays with the doll, which does not move.
 - **A tug's limit** (`knockback.toward` stops against whoever dealt it) is measured from the victim to the real thrower, not from the doll.
-- **The doll is an eye of its team** like any unit on the field (`vision.ts` `watchers`): it stands 2.5 m from Wick and sees what she sees. Left as it is rather than adding a rule to the fog for a unit that lives four seconds.
+- **The doll is an eye of its team** like any unit on the field (`vision.ts` `watchers`): it stands 2.5 m from Tenebra and sees what she sees. Left as it is rather than adding a rule to the fog for a unit that lives four seconds.
 - **The lab's portals, bumpers and conveyors** treat it as a companion. No arena has them.
 - **Other kits' new mechanics** (a swallow, a hook that carries, a heal on a companion) do not know it: `isEffigy(unit)` is the test to add where a mechanic must leave it alone.
 

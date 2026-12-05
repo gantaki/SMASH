@@ -11,7 +11,7 @@ const GLOW = { hot: "#efeaff", main: "#8f73ff", deep: "#4a2fa0", dark: "#1a1730"
 const NEUTRAL = { hot: "#f2eee6", main: "#cfc7ba", deep: "#7d7466", dark: "#1a1730", yel: "#e2dbcf", core: "#fbf9f4" };
 // Trails and floor light: the same lilac with a lower, saturated top, so a long trail stays lilac on the pale floor
 // instead of adding up to white. The moon-white heart is kept for heads, lips and flashes.
-// Bluer than the signature on purpose: additive violet over the warm sandstone floor drifts to pink (Quill, Gochu).
+// Bluer than the signature on purpose: additive violet over the warm sandstone floor drifts to pink (Hystrix, Gochu).
 const SAT = { hot: "#e2e0ff", main: "#958fff", deep: "#3b34a6", dark: "#1a1730", yel: "#b9b4ff", core: "#d8d6ff" };
 // The ability glow kept violet in volumes (ring walls, the spiral): a lower top, so stacked light stays violet.
 const GLOWS = { hot: "#dedcff", main: "#7d78ff", deep: "#3b34a6", dark: "#1a1730", yel: "#9d98ff", core: "#c6c3ff" };

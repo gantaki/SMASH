@@ -24,7 +24,7 @@ When in doubt, Spine: it is approved in the owner's editor and costs nothing per
 
 | Effect | Made | Why |
 |---|---|---|
-| Grakk's Cleave, Tally's shots | Spine | Drawn moments at the caster or on a body |
+| Grakk's Cleave, Tala's shots | Spine | Drawn moments at the caster or on a body |
 | Pyra's Firewall | Code (`Firewall.ts`) | A wall of any direction and length that opens, surges on its ticks and cools |
 | Pyra's Meteor | Code (`Meteor.ts`) | A rock seen from the side as it falls, a ball of fire, rings counting down the delay |
 | Pyra's Blink | Both | Spine flashes where she leaves and lands; three ribbons of fire braided along the jump in code |

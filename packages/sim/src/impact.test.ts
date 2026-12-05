@@ -128,7 +128,7 @@ describe("what a body is shoved into", () => {
     expect(crate.hp).toBe(crate.maxHp - rules.impact.structureDamage);
   });
 
-  it("an ability's own slam numbers are for a slam only, but a bump drives Quill's quills in: their damage and their stun", () => {
+  it("an ability's own slam numbers are for a slam only, but a bump drives Hystrix's quills in: their damage and their stun", () => {
     const s = scene("quill");
     const wood = barrier(s);
     const barbs = quill.barbs!;
@@ -151,7 +151,7 @@ describe("what a body is shoved into", () => {
     expect(currentSlow(s.b)).toBeGreaterThan(0);
   });
 
-  it("a bump with no quills in the body is the bump's alone, Quill's or not", () => {
+  it("a bump with no quills in the body is the bump's alone, Hystrix's or not", () => {
     const s = scene("quill");
     const wood = barrier(s);
     place(s.a, wood.x, wood.z - 6);
@@ -268,7 +268,7 @@ describe("only a strong shove makes an impact (rules.impact.minShove)", () => {
     expect(wallBehind(s.state, { x: wall.x - 5, z: 0 }, s.b, rules.impact.minShove)).toBe(true);
   });
 
-  it("Tally's Fanfire throws hardest at the muzzle: there it slams, at the end of its reach it only nudges", () => {
+  it("Tala's Fanfire throws hardest at the muzzle: there it slams, at the end of its reach it only nudges", () => {
     const ex = tally.abilities.primary?.ex;
     const kb = ex?.kind === "projectile" ? ex.onHit.knockback : undefined;
     if (!kb?.falloff) throw new Error("Fanfire is a shove that fades with distance");

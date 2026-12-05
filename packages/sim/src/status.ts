@@ -217,7 +217,7 @@ export function blocked(u: Unit, what: keyof StatusBlocks): boolean {
 /**
  * An ability that takes its champion somewhere, or off the ground: what a root or a ground forbids. A flight counts:
  * it is how its champion gets away (over crates, out of a shove's reach), whatever it is drawn as. So does a melt
- * that carries it faster than it walks (Wick's Smoke); one it only crawls in (her Melt) is a guard, not a way out.
+ * that carries it faster than it walks (Tenebra's Smoke); one it only crawls in (her Melt) is a guard, not a way out.
  */
 export const isMobility = (a: Ability): boolean =>
   a.kind === "blink" || a.kind === "leap" || a.kind === "dash" || a.kind === "scurry" || a.kind === "roll" || a.kind === "hover" || a.kind === "recoil" || a.kind === "switch" || a.kind === "ricochet" || (a.kind === "melt" && a.moveMultiplier > 1);

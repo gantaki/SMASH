@@ -1,4 +1,4 @@
-// Haul's code effects (docs/VFX_GUIDE.md §9, "A champion's module"): seawater off a walrus. The Belly Slide's wet
+// Rosmar's code effects (docs/VFX_GUIDE.md §9, "A champion's module"): seawater off a walrus. The Belly Slide's wet
 // streak and bow spray (BellySlide.ts), Blubber's shake and drips (Blubber.ts), both thrown as the drops of water.ts.
 // Each part answers to its ability's `vfx.code` (codes.ts), not to his name: whoever carries the code gets the effect.
 // What is drawn on a unit hides with it in the fog.

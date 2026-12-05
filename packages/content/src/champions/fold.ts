@@ -17,7 +17,7 @@ const CREASE = "#c9655a";
  */
 export const fold: Champion = {
   id: "fold",
-  name: "Fold",
+  name: "Senba",
   role: "Origami sorceress · control of space",
   blurb: "Folds the arena: her Crane opens a pair of gates that shots, bodies and she herself pass through. Thin as paper: 185 health.",
   playable: true,

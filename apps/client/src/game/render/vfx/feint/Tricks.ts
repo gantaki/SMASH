@@ -142,7 +142,7 @@ export class Tricks {
     this.eng.shake(x, z, 6);
   }
 
-  /** Whether unit `id` is one of the doubles of a champion whose kit is Feint's (her Double, an image, a Hall copy). */
+  /** Whether unit `id` is one of the doubles of a champion whose kit is Jana's (her Double, an image, a Hall copy). */
   static feintDouble(c: FxCtx, id: number): boolean {
     const d = c.state.units.find((x) => x.id === id);
     if (d?.kind !== "companion") return false;

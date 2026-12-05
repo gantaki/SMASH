@@ -1,4 +1,4 @@
-// Hush's Lullaby (code effect `hush_lullaby`). The throw: a glowing mote leaves her palm for the point. While the circle
+// Phalena's Lullaby (code effect `hush_lullaby`). The throw: a glowing mote leaves her palm for the point. While the circle
 // waits (its delay) it sings: a soft ring of reach, lantern light filling the circle from its rim to its middle (how
 // much time is left), two rings closing in, pollen spiralling slowly down. It goes off quietly, without a blow: the
 // circle's light flares and dies, a soft ring goes out, dust rises and hangs. Asleep: three soft lights turn slowly over

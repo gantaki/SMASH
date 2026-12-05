@@ -31,7 +31,7 @@ import sys
 import bpy
 from mathutils import Matrix, Vector
 
-# The hand mirror in Feint's left fist points along the hand's fingers x palm the other way, its face against her
+# The hand mirror in Jana's left fist points along the hand's fingers x palm the other way, its face against her
 # fingers: `MIRROR_UP` holds it upright, its face ahead (fingers back, palm out), whatever the arm does.
 MIRROR_UP = ({"F": -1}, {"O": 1})
 

@@ -1,4 +1,4 @@
-// Quill's code effect ids: what an ability (or the companion) names through `vfx.code`, the hooks, the module.
+// Hystrix's code effect ids: what an ability (or the companion) names through `vfx.code`, the hooks, the module.
 // All are drawn by his module (index.ts, the `kit` hook); the quills in flight stay the view's own (Fx.makeProjectile),
 // his module only lights their tracers, so none lists `flight`.
 
@@ -26,7 +26,7 @@ export type QuillCode = keyof typeof QUILL_CODES;
 
 export const isQuillCode = (code: string | undefined): code is QuillCode => !!code && Object.hasOwn(QUILL_CODES, code);
 
-/** The code effect of ability `id` when it is one of Quill's, else undefined. */
+/** The code effect of ability `id` when it is one of Hystrix's, else undefined. */
 export function quillCode(id: string | null | undefined): QuillCode | undefined {
   const code = id ? abilityById(id)?.vfx?.code : undefined;
   return isQuillCode(code) ? code : undefined;

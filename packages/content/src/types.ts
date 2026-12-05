@@ -51,7 +51,7 @@ export interface OnHit {
   /**
    * Drags the target toward the source, stopping `stopDistance` away. Pulls do not slam, with one exception a pull
    * asks for itself. `slamsIntoCompanion`: a body whose drag runs into the puller's own companion lying as cover is
-   * slammed into it there (rules.slam), and the drag ends (Haul's Harpoon and his Anchor).
+   * slammed into it there (rules.slam), and the drag ends (Rosmar's Harpoon and his Anchor).
    */
   pull?: { stopDistance: number; duration: number; slamsIntoCompanion?: boolean };
   /**
@@ -948,7 +948,7 @@ export interface SpitAbility extends AbilityCommon {
 }
 
 /**
- * A mouth (Gulp): it holds one thing at a time, for up to `hold` seconds (an allied champion: `allyHold`, and that
+ * A mouth (Chanchu): it holds one thing at a time, for up to `hold` seconds (an allied champion: `allyHold`, and that
  * ally gets out early with its own mobility key). What goes in: a shot caught by a MawAbility, and what a tongue
  * (ProjectileAbility.tongue) brings: a crate, an allied champion, the champion's own companion. While it is full the
  * basic attack's button is `spit`, and what would put a second thing in (a tongue, a maw) cannot be started. A thing
@@ -1730,7 +1730,7 @@ export interface MatchRules {
   /**
    * A shove into something soft (Body "soft": wood, crates, barrels): the body stops against it, takes
    * `damage` and `status` (a fading slow), and no stun. One number for every shove: an ability's own slam numbers are
-   * for a slam only. Quill's quills are driven in by a bump as by a slam (BarbsSpec).
+   * for a slam only. Hystrix's quills are driven in by a bump as by a slam (BarbsSpec).
    */
   bump: { damage: number; status: readonly StatusSpec[] };
   /**

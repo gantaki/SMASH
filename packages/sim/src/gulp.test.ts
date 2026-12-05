@@ -1,4 +1,4 @@
-// Gulp, the toad swallower (GAME_DESIGN §3): a mouth that holds one thing at a time (a shot, a crate, an ally, his
+// Chanchu, the toad swallower (GAME_DESIGN §3): a mouth that holds one thing at a time (a shot, a crate, an ally, his
 // Tadpole), a tongue that fills it, a stance that swallows what comes at him, a rider whose bubble takes its host's
 // damage, and a Big Gulp that takes everybody in front of him inside. Everything about "inside" is in mouth.ts.
 import { describe, expect, it } from "vitest";
@@ -33,11 +33,11 @@ import { hittables, hurt } from "./combat.ts";
 
 interface Scene {
   state: MatchState;
-  /** Gulp (team 0). */
+  /** Chanchu (team 0). */
   a: ChampionUnit;
   /** The enemy (team 1). */
   b: ChampionUnit;
-  /** Gulp's ally (team 0), in a 2v2; undefined in a duel. */
+  /** Chanchu's ally (team 0), in a 2v2; undefined in a duel. */
   ally?: ChampionUnit;
   pet: CompanionUnit;
   inputs: PlayerInput[];
@@ -47,8 +47,8 @@ interface Scene {
 }
 
 /**
- * Gulp (slot 0) against `foe`, with `ally` beside him in a 2v2 when given; everyone human and standing still, on a
- * bare floor (`obstacles` puts things on it). Gulp stands at (0, 4.5) and looks along +x.
+ * Chanchu (slot 0) against `foe`, with `ally` beside him in a 2v2 when given; everyone human and standing still, on a
+ * bare floor (`obstacles` puts things on it). Chanchu stands at (0, 4.5) and looks along +x.
  */
 function scene(foe = "grakk", ally?: string, obstacles: readonly ObstacleDef[] = []): Scene {
   const players = [
@@ -124,7 +124,7 @@ const bog = gulp.abilities.e!;
 const bigGulp = gulp.abilities.ultimate!;
 const ride = tadpole.command;
 if (spitball.kind !== "projectile" || tongue.kind !== "projectile" || !tongue.tongue || flop.kind !== "leap" || openWide.kind !== "maw" || wideOpen.kind !== "maw" || bog.kind !== "groundAoe" || bigGulp.kind !== "gulp" || ride.kind !== "ride") {
-  throw new Error("Gulp's kit changed shape: these tests are written for a shot, a tongue, a leap, a maw and its EX, a delayed circle, a gulp and a rider");
+  throw new Error("Chanchu's kit changed shape: these tests are written for a shot, a tongue, a leap, a maw and its EX, a delayed circle, a gulp and a rider");
 }
 const spit = mouth.spit;
 const tug = tongue.onHit.knockback!;
@@ -409,7 +409,7 @@ describe("Open Wide", () => {
     expect(s.a.mouth?.content.kind === "shots" && s.a.mouth.content.shots.length).toBe(5);
     expect(s.a.maw).toBeNull();
     s.press(0, "primary", s.b.x, s.b.z);
-    // Counted the tick after they leave: at a dust's speed the middle ones are at Hush a few ticks later.
+    // Counted the tick after they leave: at a dust's speed the middle ones are at Phalena a few ticks later.
     const back = s.run(spit.castTime! + TICK_DT * 2);
     const flying = s.state.projectiles.filter((p) => p.owner === s.a.id);
     expect(flying).toHaveLength(5);
@@ -672,7 +672,7 @@ describe("the Tadpole", () => {
 });
 
 describe("Big Gulp", () => {
-  /** Gulp at (0, 4.5) looking along +x, an enemy and an ally in the cone; he swallows them. */
+  /** Chanchu at (0, 4.5) looking along +x, an enemy and an ally in the cone; he swallows them. */
   const gulped = (obstacles: readonly ObstacleDef[] = []) => {
     const s = scene("grakk", "pyra", obstacles);
     place(s.b, 2.5, 4.5);
@@ -907,7 +907,7 @@ describe("snapshots and bots", () => {
     expect(inside.reduce((sum, e) => sum + e.amount, 0)).toBe(bigGulp.enemyTick * 2 + bigGulp.release.damage + rules.slam.damage);
   });
 
-  it("a bot Gulp plays a duel through: it swallows and spits, and the match is the same every time", () => {
+  it("a bot Chanchu plays a duel through: it swallows and spits, and the match is the same every time", () => {
     const play = () => {
       const state = createMatch({ testGround: true, seed: 11, mode: "duel", players: [{ champion: "gulp", controller: "bot", difficulty: "hard" }, { champion: "pyra", controller: "bot", difficulty: "hard" }] });
       const events: SimEvent[] = [];

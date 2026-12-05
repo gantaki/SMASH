@@ -1,4 +1,4 @@
-// Tally's parts (tools/vfx-preview/kits/tally.js, approved): gunpowder, brass and clockwork drawn as light. Patina is the
+// Tala's parts (tools/vfx-preview/kits/tally.js, approved): gunpowder, brass and clockwork drawn as light. Patina is the
 // light (glows, rings, tracer halos), powder the hot core of every shot, brass the metal (casings, cogs, the spring,
 // the wire); brass is the light of one button only, the Drumfire. Every floor layer has a dark pass under it
 // (earth.ts `under`): additive light alone burns white on the pale floor.

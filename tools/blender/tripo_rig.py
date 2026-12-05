@@ -10,8 +10,8 @@
 # Steps:
 #   1. Tripo writes every face with vertices of its own: the faces are welded where they meet (weights, smoothing and
 #      decimation need a connected surface; UV seams stay, they are per face corner).
-#   2. `cut` deletes whole faces: what image-to-3D added that the reference does not have (Quill's tail).
-#   3. Reweight. The auto-rig spreads the arm and leg bones far past the limbs, onto whatever is near: Quill's crown of
+#   2. `cut` deletes whole faces: what image-to-3D added that the reference does not have (Hystrix's tail).
+#   3. Reweight. The auto-rig spreads the arm and leg bones far past the limbs, onto whatever is near: Hystrix's crown of
 #      quills rode his arms and tore open when they rose, and his snout rode the chest. A limb bone keeps its weight
 #      only within a capsule round its own segments (`limbs`, radii in meters at the final size, fading between the
 #      inner and the outer radius); what it loses goes to the spine chain, by height along it (each bone's share a tent
@@ -384,7 +384,7 @@ if cfg.get("tris"):
         by_name = {g.name[len(PRE) :]: g for g in body.vertex_groups}
 
 # ---------- bones ----------
-# Fold the toe ends' weight (none, as a rule) into the toes and drop them, then rename. The head top and the finger
+# Senba the toe ends' weight (none, as a rule) into the toes and drop them, then rename. The head top and the finger
 # tips stay: the head top is the ragdoll's crown (BoneRagdoll.ts), the finger tips frame the hand (key_clips.py).
 
 DROPPED = {s + "Toe_End": s + "ToeBase" for s in ("Left", "Right")}

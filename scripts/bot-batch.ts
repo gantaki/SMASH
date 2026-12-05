@@ -1,5 +1,5 @@
 // Headless bot-vs-bot batch: `pnpm sim:batch [matches] [difficulty] [champion|all] [arena]`.
-// With a champion id only its pairings are played (one kit under work), and the 2v2 table is skipped.
+// With a champion (its id or its name) only its pairings are played (one kit under work), and the 2v2 table is skipped.
 // `arena` is an id from `arenas` (classic by default): `pnpm sim:batch 20 normal all classic`.
 // Slow: run it only when the user asks for one (CLAUDE.md rule 6), then report the table.
 // People play nothing like the bots: only strong skews in the table mean anything (docs/GAME_DESIGN.md §8).
@@ -10,8 +10,10 @@ const matches = Number(process.argv[2] ?? 40);
 if (!Number.isSafeInteger(matches) || matches < 1) throw new Error("Matches per pairing must be a positive integer");
 const difficulty = (process.argv[3] ?? "normal") as BotDifficulty;
 const ids = playableChampions.map((c) => c.id);
-const only = process.argv[4] === "all" ? undefined : process.argv[4];
-if (only && !ids.includes(only)) throw new Error(`Unknown champion: ${only}`);
+/** A champion by id or by its name (ids kept the old names when champions were renamed: `tally` is Tala). */
+const asked = process.argv[4] === "all" ? undefined : process.argv[4];
+const only = asked && playableChampions.find((c) => c.id === asked || c.name.toLowerCase() === asked.toLowerCase())?.id;
+if (asked && !only) throw new Error(`Unknown champion: ${asked} (ids: ${ids.join(", ")})`);
 const arena = process.argv[5] ?? "classic";
 if (!isArenaId(arena)) throw new Error(`Unknown arena: ${arena}`);
 const pct = (n: number, d: number) => (d ? `${Math.round((n / d) * 100)}%` : "-");

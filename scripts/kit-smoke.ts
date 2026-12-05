@@ -14,14 +14,16 @@ import { ARENA_IDS, playableChampions } from "@smash/content";
 import { TICK_DT, createMatch, step, type MatchState, type Unit } from "@smash/sim";
 
 const seconds = Number(process.argv[2] ?? 90);
-const which = process.argv[3] ?? "new";
+const asked = process.argv[3] ?? "new";
 const [shard, shards] = (process.argv[4] ?? "1/1").split("/").map(Number) as [number, number];
 
 /** The kits built side by side in December 2026 (GAME_DESIGN §8): the ones that have met nobody in a playtest. */
 const NEW = ["gulp", "trill", "wick", "feint", "fold", "latch", "haul"];
 const ids = playableChampions.map((c) => c.id);
 const old = ids.filter((id) => !NEW.includes(id));
-if (which !== "new" && which !== "all" && !ids.includes(which)) throw new Error(`Unknown champion: ${which}`);
+/** A champion by id or by its name (ids kept the old names when champions were renamed: `tally` is Tala). */
+const which = asked === "new" || asked === "all" ? asked : playableChampions.find((c) => c.id === asked || c.name.toLowerCase() === asked.toLowerCase())?.id;
+if (!which) throw new Error(`Unknown champion: ${asked} (ids: ${ids.join(", ")})`);
 
 /** The longest a champion may stay in one of these states before it counts as stuck (seconds; far above any kit's own time). */
 const STUCK: Record<string, number> = { inside: 8, forced: 4, perch: 4, reel: 2, melt: 3, heave: 3, ricochet: 4, leap: 3, brace: 4, cast: 6, channel: 6 };

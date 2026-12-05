@@ -33,7 +33,7 @@ export const trill: Champion = {
       name: "Note",
       description: "A note: {9 damage}. Through your ally, their running cooldowns jump {0.5 s} on. Through the *Fork*, it rings it.",
       icon: "note",
-      // A shot every 0.55 s: 16.4 damage a second, a little over Hush's dust (8 was 14.5).
+      // A shot every 0.55 s: 16.4 damage a second, a little over Phalena's dust (8 was 14.5).
       cooldown: 0.25,
       castTime: 0.3,
       castMoveMultiplier: 0.2,

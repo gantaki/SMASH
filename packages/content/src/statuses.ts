@@ -47,11 +47,11 @@ export type StatusId =
   | "reload"
   // control, again: a bubble closed on the unit (the `ride` command's `bubble`)
   | "bubble"
-  // a debuff that is a trap for its bearer's own press: the next ability it starts is lost (Wick's Jinx)
+  // a debuff that is a trap for its bearer's own press: the next ability it starts is lost (Tenebra's Jinx)
   | "jinx"
   // ...and one that comes with a line (ProjectileAbility.tether)
   | "perch"
-  // control added with Fold (a first draft)
+  // control added with Senba (a first draft)
   | "frog"
   // cooldowns: a buff that runs them faster, a debuff that runs them slower
   | "tempo"
@@ -264,7 +264,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
   /**
    * The mirror of a fear (control; listed last so that rows added side by side merge): walks toward the champion that
    * put it on (toward that champion's double, if one is out), and can do nothing else: no abilities, no basic attack,
-   * no aiming. Feint's Lure.
+   * no aiming. Jana's Lure.
    */
   lure: { category: "control", stacking: "longest", blocks: { mobility: true, abilities: true, basic: true, turn: true }, interrupts: true, walks: "toward", mote: "head", label: "lure", color: "#f76cff", rank: 4 },
   /**
@@ -288,7 +288,7 @@ export const STATUSES: Record<StatusId, StatusDef> = {
    */
   perch: { category: "stance", stacking: "replace", blocks: { move: true }, mote: "feet", label: "perch", color: "#a98b5d", rank: 2 },
   /**
-   * A polymorph (Fold's Paper Frog): no abilities and no basic attack; it still walks. It ends once its bearer has
+   * A polymorph (Senba's Paper Frog): no abilities and no basic attack; it still walks. It ends once its bearer has
    * taken `amount` damage since it was put on, or when its time is up. Champions only.
    */
   frog: { category: "control", stacking: "replace", amount: "damage", blocks: { abilities: true, basic: true }, interrupts: true, breaksAfterDamage: true, mote: "body", label: "frog", color: "#3fae5a", rank: 3 },

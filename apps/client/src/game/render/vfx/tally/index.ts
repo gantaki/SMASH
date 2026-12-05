@@ -1,4 +1,4 @@
-// Tally's code effects (docs/VFX_GUIDE.md §9, "A champion's module"; the approved preview tools/vfx-preview/kits/tally.js).
+// Tala's code effects (docs/VFX_GUIDE.md §9, "A champion's module"; the approved preview tools/vfx-preview/kits/tally.js).
 // Hybrids with her Spine effects, which all stay: the code draws what Spine cannot, along the real paths and in time
 // with the sim (tracer halos, smoke, the drum's count, falling brass, the spring, the net, the Ticker's fuse). Each
 // part answers to its ability's `vfx.code` (codes.ts), not to her name: whoever carries the code gets the effect.

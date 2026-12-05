@@ -1,4 +1,4 @@
-// Feint's parts (docs/VFX_GUIDE.md §9; the approved preview tools/vfx-preview/kits/feint.js, take «Хромовый росчерк»):
+// Jana's parts (docs/VFX_GUIDE.md §9; the approved preview tools/vfx-preview/kits/feint.js, take «Хромовый росчерк»):
 // her palette, the feather (a drawing, assets/vfx/feint_fx/feather.webp) and the parts drawn as light round it, every
 // one of the same kind drawn as one instanced quad (docs/PERFORMANCE.md §2): feathers, their halos, diamond sparks.
 // A white-hot streak and a violet ribbon behind each feather in flight; the star of a glint; a diamond and a thin ring
@@ -135,7 +135,7 @@ ${END}`;
 
 // ---------- the feather's drawing ----------
 
-/** Feint's feather (gpt-image, 512 × 128, the quill's root at the left, the white tip at the right). */
+/** Jana's feather (gpt-image, 512 × 128, the quill's root at the left, the white tip at the right). */
 const FEATHER_URL = "/vfx/feint_fx/feather.webp";
 let featherTex: THREE.Texture | null = null;
 /** Loaded once, when the warm-up first builds the module; the warm-up waits for it and uploads it (imageLoads.ts). */

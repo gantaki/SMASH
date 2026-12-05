@@ -1,11 +1,11 @@
 # ADR 0035: Gate pairs in the match state: a champion's portals run through the layout's rules
 
-Status: accepted as part of Fold's first draft (December 2026). No playtest yet.
+Status: accepted as part of Senba's first draft (December 2026). No playtest yet.
 
 ## Context
 
 A portal pair was a fixture of a layout (`PortalDef`, the mechanics lab's): it never changes during a match, so it is
-derived from content and not stored in the state, like the surfaces (`surfaces.ts`). Fold's kit is played on a pair
+derived from content and not stored in the state, like the surfaces (`surfaces.ts`). Senba's kit is played on a pair
 of gates that her companion opens for a few seconds, wherever she sends it. That is the same mechanic with an owner and
 a lifetime, so it has to be in the state: snapshots, the kill cam's replay and the online prediction must carry it.
 

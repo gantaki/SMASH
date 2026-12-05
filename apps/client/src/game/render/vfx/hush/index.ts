@@ -1,4 +1,4 @@
-// Hush's code effects (docs/VFX_GUIDE.md §9, "A champion's module"): dust and lantern light, in her palette only
+// Phalena's code effects (docs/VFX_GUIDE.md §9, "A champion's module"): dust and lantern light, in her palette only
 // (parts.ts). Each effect is a file of its own; this module hands them the sim's events and state:
 //   Mothdust and Swarm (Mothdust.ts), Lullaby (Lullaby.ts), Flit and its puff (Flit.ts), Wingbeat (Wingbeat.ts),
 //   Eyespots (Eyespots.ts), the Lantern Moth's light (Lantern.ts), Vigil (Vigil.ts).

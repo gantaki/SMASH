@@ -1,4 +1,4 @@
-// Hush's Lantern Moth (code effect `hush_lantern`, the companion's). The game draws the moth itself, its glowing bulb,
+// Phalena's Lantern Moth (code effect `hush_lantern`, the companion's). The game draws the moth itself, its glowing bulb,
 // and its reach on the floor (Units.ts); this is the light around it. Sent: a string of pollen behind it. Hanging, it
 // lights its lantern: a soft cone of light falls from the bulb to the floor, on the floor a pool of light brighter in
 // the middle with shadows of dust drifting over it, pollen settling in the beam, a soft halo round the bulb. Fed by her

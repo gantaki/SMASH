@@ -1,10 +1,10 @@
 # ADR 0034: A double is a unit of the sim; telling it from its champion is denied by the client
 
-Status: accepted and built on 2 December 2026, as a first draft with Feint (GAME_DESIGN §3). No playtest yet.
+Status: accepted and built on 2 December 2026, as a first draft with Jana (GAME_DESIGN §3). No playtest yet.
 
 ## Context
 
-Feint's kit is played on doubles: a copy of her that the other team cannot tell from her until one of them is hit. Up
+Jana's kit is played on doubles: a copy of her that the other team cannot tell from her until one of them is hit. Up
 to six can stand at once (the Double of her command, a Switch's still image, four copies of her Hall of Mirrors). Three
 things had to be decided: what a double is in the match state, who knows which one is real, and what "a companion" still
 means when a champion can have several things of its own on the field.
@@ -44,6 +44,6 @@ means when a champion can have several things of its own on the field.
 - A champion with doubles costs six more units in the state and six more model views on the client for the whole
   match, used or not.
 - The bluff holds only as far as the client hides it. What still gives a double away is listed in GAME_DESIGN §3
-  (Feint), and a cheating client reads it from the state.
+  (Jana), and a cheating client reads it from the state.
 - "One companion per champion" is no longer true of the state. Code that walks `state.units` for companions already
   filtered by what the companion is doing (its mode, its command's kind), which is why nothing else had to change.
