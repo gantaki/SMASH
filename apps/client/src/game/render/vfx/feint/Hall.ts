@@ -44,7 +44,7 @@ const _a = V();
 
 export class HallOfMirrors {
   private readonly halls: Hall[] = [];
-  /** Where each caster stood through its wind-up (the entry's streaks leave from there). */
+  /** Where each caster stood through its wind-up, while the viewer saw it (the entry's streaks leave from there). */
   private readonly castFrom = new Map<number, { x: number; z: number }>();
 
   constructor(private readonly eng: Engine) {}
@@ -58,7 +58,15 @@ export class HallOfMirrors {
     if (a.kind !== "mirrors") return;
     const u = championUnit(c, unit);
     if (!u) return;
-    this.castFrom.set(unit, { x, z });
+    // Updated in place (every frame of the wind-up); a caster in the fog leaves no spot to streak from.
+    if (c.hidden.has(unit)) this.castFrom.delete(unit);
+    else {
+      const f = this.castFrom.get(unit);
+      if (f) {
+        f.x = x;
+        f.z = z;
+      } else this.castFrom.set(unit, { x, z });
+    }
     windUps(c, unit, x, z, dx, dz, a, (fx, fz, fdx, fdz) => {
       _a.set(fx - fdz * HAND.side + fdx * HAND.fwd, HAND.y, fz + fdx * HAND.side + fdz * HAND.fwd);
       this.eng.glows.put(_a, UP, 0.9, 0.5 + 0.5 * k, 0.4 + 0.6 * k, 0.4);
@@ -111,13 +119,14 @@ export class HallOfMirrors {
     eng.flare(mid, ENTRY.flare, ENTRY.flareDur);
     eng.ring(e.x, e.z, ENTRY.wave, e.radius + ENTRY.wave, ENTRY.waveDur, ENTRY.waveW, ENTRY.waveA);
     eng.diamond(e.x, e.z, 0, ENTRY.diamond, 1.6, 0.45);
-    // From where she cast to every one of the places: none of them is told apart.
-    const from = this.castFrom.get(e.unit) ?? { x: e.x, z: e.z };
+    // From where she cast to every one of the places: none of them is told apart. Nothing is drawn at a figure the fog
+    // hides, and no streak leaves a spot it hid (that would show where she or a copy stands).
+    const from = this.castFrom.get(e.unit);
     this.castFrom.delete(e.unit);
     for (const id of e.units) {
       const u = c.state.units.find((x) => x.id === id);
-      if (!u) continue;
-      eng.streak(V(from.x, CHEST, from.z), V(u.x, CHEST, u.z), ENTRY.streak, ENTRY.core, ENTRY.halo);
+      if (!u || c.hidden.has(id)) continue;
+      if (from) eng.streak(V(from.x, CHEST, from.z), V(u.x, CHEST, u.z), ENTRY.streak, ENTRY.core, ENTRY.halo);
       eng.pane(u.x, u.z, { h: ENTRY.paneH, w: ENTRY.paneW, dur: ENTRY.paneDur, a: 1 });
       eng.glint(V(u.x, CHEST, u.z), ENTRY.glint, 0.3);
       eng.shake(u.x, u.z, ENTRY.feathers);
@@ -156,12 +165,13 @@ export class HallOfMirrors {
         const flash = h.t < FLOOR.settle ? FLOOR.entry - (FLOOR.entry - FLOOR.stand) * (h.t / FLOOR.settle) : FLOOR.stand;
         h.floor.set(h.x, h.z, h.r, 1, flash);
         const rise = Math.min(1, h.t / STAND.rise);
-        h.places.forEach((p, k) => {
+        for (let k = 0; k < h.places.length; k++) {
+          const p = h.places[k]!;
           const held = this.held(c, h.unit, p.x, p.z);
-          p.a += ((held ? 1 : 0) - p.a) * Math.min(1, dt * STAND.rate);
+          if (held !== null) p.a += ((held ? 1 : 0) - p.a) * Math.min(1, dt * STAND.rate);
           const ph = (c.time * STAND.sweep + k * 0.2) % 1;
           this.eng.paneAt(p.x, p.z, STAND.h, STAND.w, STAND.a * rise * p.a, ph, STAND.push);
-        });
+        }
         continue;
       }
       const k = h.t / FLOOR.fade;
@@ -175,14 +185,19 @@ export class HallOfMirrors {
     }
   }
 
-  /** Whether one of champion `owner`'s figures (her, a double of hers) stands at (x, z). */
-  private held(c: FxCtx, owner: number, x: number, z: number): boolean {
+  /**
+   * Whether one of champion `owner`'s figures (her, a double of hers) stands at (x, z); null when one of them is in the
+   * fog, so the pane keeps its light (a pane going out would show that a hidden figure moved).
+   */
+  private held(c: FxCtx, owner: number, x: number, z: number): boolean | null {
+    let any = false;
     for (const u of c.state.units) {
       if (u.dead || !(u.id === owner || (u.kind === "companion" && u.owner === owner))) continue;
+      if (c.hidden.has(u.id)) return null;
       const p = c.pos(u);
-      if (Math.hypot(p.x - x, p.z - z) < STAND.near) return true;
+      if (Math.hypot(p.x - x, p.z - z) < STAND.near) any = true;
     }
-    return false;
+    return any;
   }
 
   clear(): void {

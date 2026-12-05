@@ -123,13 +123,23 @@ export class Tricks {
     this.eng.ring(x, z, 0.5, radius, CLOUD.rush, CLOUD.rushW, CLOUD.rushA);
   }
 
-  /** Her Double steps out where she stands. */
+  /**
+   * Her Double is summoned: the same pane, glint and feathers at her and at the Double (which comes in beside her, not
+   * where she stands), so neither figure is marked as the one that came second. Each is drawn only where the viewer
+   * sees it.
+   */
   summon(c: FxCtx, e: Extract<SimEvent, { t: "companionSummon" }>): void {
     const d = c.state.units.find((x) => x.id === e.unit);
-    if (d?.kind !== "companion" || !c.seen(d.owner, e.x, e.z)) return;
-    this.eng.pane(e.x, e.z, { dur: 0.5 });
-    this.eng.glint(V(e.x, CHEST, e.z), 1.8, 0.26);
-    this.eng.shake(e.x, e.z, 6);
+    if (d?.kind !== "companion") return;
+    const o = c.state.units.find((x) => x.id === d.owner);
+    if (c.seen(d.owner, e.x, e.z)) this.summonAt(e.x, e.z);
+    if (o && !c.hidden.has(o.id) && Math.hypot(o.x - e.x, o.z - e.z) > 0.3) this.summonAt(o.x, o.z);
+  }
+
+  private summonAt(x: number, z: number): void {
+    this.eng.pane(x, z, { dur: 0.5 });
+    this.eng.glint(V(x, CHEST, z), 1.8, 0.26);
+    this.eng.shake(x, z, 6);
   }
 
   /** Whether unit `id` is one of the doubles of a champion whose kit is Feint's (her Double, an image, a Hall copy). */

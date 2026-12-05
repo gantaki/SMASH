@@ -84,6 +84,8 @@ export class Engine {
   readonly glows: AxSet;
   readonly sparkSet: AxSet;
   readonly panes: AxSet;
+  /** The four sets, kept so a frame walks them without building a list. */
+  private readonly allSets: readonly AxSet[];
   readonly streaks: Streaks;
   readonly col: ReturnType<typeof rgbOf>;
   private readonly sparks: Spark[] = [];
@@ -99,6 +101,7 @@ export class Engine {
     this.glows = new AxSet(kit, "glow", MAX.glows, pal);
     this.sparkSet = new AxSet(kit, "diamond", MAX.sparks, pal);
     this.panes = new AxSet(kit, "pane", MAX.panes, pal);
+    this.allSets = [this.feathers, this.glows, this.sparkSet, this.panes];
     this.streaks = new Streaks(kit, pal);
     this.col = rgbOf(pal);
   }
@@ -291,14 +294,11 @@ export class Engine {
       const h = p.h * (0.75 + 0.25 * (1 - (1 - Math.min(1, k * 3)) ** 2));
       this.paneAt(p.x, p.z, h, p.w, a, k);
     }
-    for (const s of this.sets()) s.end();
+    for (const s of this.allSets) s.end();
     // The next frame's shots and wind-ups are drawn before its frame(): the lists start again here.
-    for (const s of this.sets()) s.begin();
+    for (const s of this.allSets) s.begin();
   }
 
-  private sets(): AxSet[] {
-    return [this.feathers, this.glows, this.sparkSet, this.panes];
-  }
 
   clear(): void {
     for (const o of this.oneOff) this.streaks.give(o.s);
@@ -306,7 +306,7 @@ export class Engine {
     this.sparks.length = 0;
     this.flutter.length = 0;
     this.flashes.length = 0;
-    for (const s of this.sets()) {
+    for (const s of this.allSets) {
       s.begin();
       s.end();
     }
@@ -321,7 +321,7 @@ export class Engine {
     this.streak(V(-1, CHEST, 0), at);
     this.ring(0, 0, 0.5, 1, 0.3);
     this.frame(0, 0.016);
-    for (const s of this.sets()) s.put(at, dir, 1, 0.3);
-    for (const s of this.sets()) s.end();
+    for (const s of this.allSets) s.put(at, dir, 1, 0.3);
+    for (const s of this.allSets) s.end();
   }
 }

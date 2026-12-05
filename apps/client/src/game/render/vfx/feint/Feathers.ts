@@ -18,6 +18,11 @@ import { windUps } from "./figures.ts";
 import { SHOT_Y, aimStrip, floorRing, skid, type FloorRing, type Streak } from "./parts.ts";
 import type { FeintCode } from "./codes.ts";
 
+/** The feather's sheen in flight: steady (a sheen that pulsed with the distance flew flickered, ~9 Hz). */
+const SHEEN = 0.45;
+/** Lure's twinkles left along its path: size (m) and how long each lingers (s), long enough to read as a trail, not a blink. */
+const TWINKLE = { size: 0.75, dur: 0.45 };
+
 /** How a feather of hers looks (m): length and width (the drawing is four times as long as it is wide), the streak's core and ribbon widths, a scale for the rest, a small feather peeling off every `peel` m, a twinkle every `twinkle` m. */
 interface Look {
   flen: number;
@@ -33,7 +38,7 @@ interface Look {
 const LOOK: Record<"feint_quick_feather" | "feint_pincer" | "feint_lure", Look> = {
   feint_quick_feather: { flen: 1.0, fw: 0.27, core: 0.1, halo: 0.42, scale: 1, peel: 1.5, twinkle: 0, lure: false },
   feint_pincer: { flen: 1.45, fw: 0.39, core: 0.16, halo: 0.62, scale: 1.35, peel: 0.9, twinkle: 0, lure: false },
-  feint_lure: { flen: 1.1, fw: 0.3, core: 0.11, halo: 0.46, scale: 1.1, peel: 0, twinkle: 0.85, lure: true },
+  feint_lure: { flen: 1.1, fw: 0.3, core: 0.11, halo: 0.46, scale: 1.1, peel: 0, twinkle: 1.4, lure: true },
 };
 export type FeatherCode = keyof typeof LOOK;
 export const isFeather = (code: FeintCode | undefined): code is FeatherCode => !!code && Object.hasOwn(LOOK, code);
@@ -146,7 +151,7 @@ export class Feathers {
     f.dx = dx;
     f.dz = dz;
     f.dist += p.speed * dt;
-    eng.feathers.put(_c.copy(head).addScaledVector(dir, -look.flen / 2), dir, look.flen, look.fw, 1, 0.35 + 0.25 * Math.sin(f.dist * 2.2));
+    eng.feathers.put(_c.copy(head).addScaledVector(dir, -look.flen / 2), dir, look.flen, look.fw, 1, SHEEN);
     eng.glows.put(_c.copy(head).addScaledVector(dir, -look.flen * 0.45), dir, look.flen * HALO.len, look.fw * HALO.w, 1, 0.5);
     aimStrip(f.streak.core, _c.copy(head).addScaledVector(dir, -look.flen * 0.55), dir, Math.min(f.dist, STREAK.core * look.scale), 1);
     aimStrip(f.streak.halo, head, dir, Math.min(f.dist + look.flen, STREAK.ribbon * look.scale), 1);
@@ -159,7 +164,7 @@ export class Feathers {
     }
     while (look.twinkle > 0 && f.tw + look.twinkle < f.dist) {
       f.tw += look.twinkle;
-      eng.glint(_c.copy(head).addScaledVector(dir, -(f.dist - f.tw)), 0.9, 0.22, eng.pal.main);
+      eng.glint(_c.copy(head).addScaledVector(dir, -(f.dist - f.tw)), TWINKLE.size, TWINKLE.dur, eng.pal.main);
     }
   }
 
@@ -180,11 +185,13 @@ export class Feathers {
     const eng = this.engOf(look);
     const f = this.flying.get(e.id);
     const h = V(e.x, SHOT_Y, e.z);
-    const dir = f ? V(f.dx, 0, f.dz) : V(0, 0, 1);
+    const dir = f ? V(f.dx, 0, f.dz) : this.fromShooter(c, h, e.team);
     if (f) {
       this.flying.delete(e.id);
       this.ending.push({ eng, streak: f.streak, head: h.clone(), dir: dir.clone(), core: Math.min(f.dist, STREAK.core * look.scale), ribbon: Math.min(f.dist + look.flen, STREAK.ribbon * look.scale), dist: f.dist, t: 0 });
     }
+    // Taken in by a mouth or a well: it is gone, not broken on anything.
+    if (e.reason === "swallowed") return null;
     if (e.reason !== "hit") {
       this.spent(eng, look, h, dir);
       return null;
@@ -210,6 +217,26 @@ export class Feathers {
       eng.ring(h.x, h.z, LURE_RING.r0, LURE_RING.r1, LURE_RING.dur, LURE_RING.w, LURE_RING.a);
     }
     return h;
+  }
+
+  /**
+   * The way a shot that ended before its first frame drawn (point-blank) flew: from the nearest figure of team `team`
+   * the viewer sees to h (every figure of hers throws the same feather, so this tells none of them apart).
+   */
+  private fromShooter(c: FxCtx, h: THREE.Vector3, team: 0 | 1): THREE.Vector3 {
+    let best = Infinity;
+    const d = V(0, 0, 1);
+    for (const u of c.state.units) {
+      if (u.team !== team || !onField(u) || c.hidden.has(u.id)) continue;
+      const dx = h.x - u.x;
+      const dz = h.z - u.z;
+      const m = Math.hypot(dx, dz);
+      if (m > 1e-3 && m < best) {
+        best = m;
+        d.set(dx / m, 0, dz / m);
+      }
+    }
+    return d;
   }
 
   /** The unit a shot of team `team` hit at h: the nearest one on the field of the other team. */
@@ -245,6 +272,12 @@ export class Feathers {
     const ring = floorRing();
     this.violet.kit.group.add(ring.mesh);
     this.slows.push({ unit, ring, dur, t: 0 });
+  }
+
+  /** The slow on `unit` ended early (cleansed): its ring goes. */
+  unslow(unit: number): void {
+    const i = this.slows.findIndex((s) => s.unit === unit);
+    if (i >= 0) this.dropSlow(i);
   }
 
   // ---------- every frame ----------

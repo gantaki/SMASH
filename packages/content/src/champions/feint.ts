@@ -45,7 +45,7 @@ export const feint: Champion = {
       visual: { core: WHITE, glow: INK, size: 0.12, shape: "quill", length: 0.7 },
       cratePush: 1,
       color: WHITE,
-      // The feather (a drawing) leading a white-hot streak in a violet ribbon (render/vfx/feint/QuickFeather.ts).
+      // The feather (a drawing) leading a white-hot streak in a violet ribbon (render/vfx/feint/Feathers.ts).
       vfx: { code: "feint_quick_feather" },
       sfx: { cast: "windup_swing", fire: "wisp_shot", hit: "blade_hit" },
     },

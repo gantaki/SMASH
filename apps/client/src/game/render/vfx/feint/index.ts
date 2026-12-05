@@ -30,6 +30,20 @@ function slotCode(c: FxCtx, id: number, slot: "primary" | "e"): ReturnType<typeo
   return src?.kind === "champion" ? feintCode(getChampion(src.champion).abilities[slot]?.id) : undefined;
 }
 
+/**
+ * Whether a slow of `duration` s from unit `id` is her Quick Feather's: its champion's primary is the Quick Feather and
+ * the slow lasts as long as that ability's (the event names no ability; a shove's bump into wood, also credited to her,
+ * lasts as long as rules.bump's).
+ */
+function quickSlow(c: FxCtx, id: number, duration: number): boolean {
+  const src = championOf(c, id);
+  if (src?.kind !== "champion") return false;
+  const a = getChampion(src.champion).abilities.primary;
+  if (feintCode(a?.id) !== "feint_quick_feather" || a?.kind !== "projectile") return false;
+  const own = a.onHit.status?.find((s) => s.id === "slow");
+  return !!own && Math.abs(own.duration - duration) < 1e-3;
+}
+
 /** Whether unit `id` is a champion whose Space is her Switch. */
 function switches(c: FxCtx, id: number): boolean {
   const u = c.state.units.find((x) => x.id === id);
@@ -83,11 +97,12 @@ export const feintFx: ChampionFxFactory = (kit) => {
           break;
         }
         case "status":
-          if (e.status === "slow" && slotCode(c, e.source, "primary") === "feint_quick_feather") feathers.slow(e.unit, e.duration);
+          if (e.status === "slow" && quickSlow(c, e.source, e.duration)) feathers.slow(e.unit, e.duration);
           else if (e.status === "lure" && slotCode(c, e.source, "e") === "feint_lure") charm.start(c, e.unit, e.duration);
           break;
         case "statusEnd":
           if (e.status === "lure") charm.stop(e.unit);
+          else if (e.status === "slow") feathers.unslow(e.unit);
           break;
         case "castCancel":
           if (feintCode(e.abilityId) === "feint_hall") hall.cancel(e.unit);

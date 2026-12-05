@@ -18,5 +18,6 @@ export function loadImage(url: string): THREE.Texture {
 
 /** Resolves once every picture asked for so far is in and uploaded. */
 export function imagesLoaded(renderer: THREE.WebGLRenderer): Promise<unknown> {
-  return Promise.all(loads.map((p) => p.then((t) => t.image && renderer.initTexture(t))));
+  // One texture that fails to upload must not hold the others back, nor the fight.
+  return Promise.all(loads.map((p) => p.then((t) => t.image && renderer.initTexture(t)).catch(() => undefined)));
 }
