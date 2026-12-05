@@ -3,7 +3,8 @@
 import { ABILITY_SLOTS, arena, getChampion, rules, type OnHit } from "@smash/content";
 import { abilityOf, chargeOf, dashVector, fire, rewindOf, shoot } from "./abilities.ts";
 import { applyOnHit, damageStructuresInArea, dropCarried, hittables, knock, moveForced, pushCrates, shoveOrb, targetPos } from "./combat.ts";
-import { feedCompanion, launchCompanion, pushCompanion } from "./companions.ts";
+import { feedCompanion, launchCompanion, pushCompanion, ripCompanion } from "./companions.ts";
+import { flingOf, updateYank } from "./fling.ts";
 import { carried, mouthMoveFactor, updateMouth } from "./mouth.ts";
 import type { Ctx } from "./context.ts";
 import { spawnZoneOf, wallPenetration } from "./floor.ts";
@@ -57,6 +58,7 @@ function speedMultiplier(u: ChampionUnit): number {
     const a = abilityOf(u, u.heave.slot);
     if (a?.kind === "heave") m *= a.moveMultiplier;
   }
+  if (u.yank) m *= flingOf(u, u.yank.slot, u.yank.ex)?.latchMoveMultiplier ?? 1;
   return m;
 }
 
@@ -315,6 +317,8 @@ function scurry(ctx: Ctx, u: ChampionUnit): void {
       ctx.events.push({ t: "companionCarry", unit: u.id, x: u.x, z: u.z });
     }
   }
+  // A slide held to go on ends when its key is let go of, once its shortest slide is over (ScurryAbility.held).
+  if (S.least !== undefined && S.total - S.time >= S.least - 1e-9 && !u.held.includes(S.slot)) S.time = 0;
   if (S.time <= 0) u.scurry = null;
 }
 
@@ -522,7 +526,8 @@ function magazine(ctx: Ctx, u: ChampionUnit): void {
 function weapon(ctx: Ctx, u: ChampionUnit): void {
   const a = abilityOf(u, "primary");
   const w = u.weapon;
-  if (a?.kind === "cone" && a.combo && w.chain > 0 && (w.idle += ctx.dt) > a.combo.window) w.chain = 0;
+  // (Not during a swing's own wind-up: a swing started inside the window lands the chain's blow, as its weapon showed.)
+  if (a?.kind === "cone" && a.combo && w.chain > 0 && u.cast?.slot !== "primary" && (w.idle += ctx.dt) > a.combo.window) w.chain = 0;
   // (Not during its own wind-up: a blow started plain lands plain, and what its telegraph showed.)
   if (a?.kind !== "smash" || !a.charges || hasStatus(u, "empowered") || u.cast?.slot === "primary") return;
   w.charge = Math.min(a.charges.every, w.charge + ctx.dt);
@@ -543,6 +548,8 @@ export function updateChampion(ctx: Ctx, u: ChampionUnit): void {
   // A fake-out that nothing struck runs out.
   if (u.fakeOut && (u.fakeOut.time -= dt) <= 0) u.fakeOut = null;
   runDownStatuses(ctx, u);
+  // A line on its own companion: let go of, or swung round at the end of the latch (CompanionInteraction `fling`).
+  updateYank(ctx, u, (owner, pet, spec, slot, ex) => ripCompanion(ctx, owner, pet, spec, slot, ex));
   if (!u.dead && state.phase === "fight") magazine(ctx, u);
   if (!u.dead && state.phase === "fight") weapon(ctx, u);
   if (u.dead) {

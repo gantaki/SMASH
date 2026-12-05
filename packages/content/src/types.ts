@@ -298,7 +298,39 @@ export type CompanionInteraction =
    * A fork standing (the `fork` command) is rung by the shot: its pulse goes off around it (the command's `pulse`), at
    * most once per the pulse's `cooldown`, and the shot flies on.
    */
-  | { kind: "ring" };
+  | { kind: "ring" }
+  /**
+   * The shot hooks the companion lying as cover (Rosmar's Harpoon into his Anchor): the line holds it for `latch` seconds,
+   * while its caster can do nothing else and walks at `latchMoveMultiplier`; then he swings it round himself on the
+   * line, at `speed` m/s, and where the swing ends it lies as cover again for what its time has left (gone if that ran
+   * out meanwhile: its time runs on while it is held and swung, but cannot end it before the swing does). The swing starts where it lay, at the distance it lay
+   * (no nearer than `stopDistance` and its body, no further than `range`), and goes round toward the cursor as it is
+   * at the end of the latch: the shorter way to the cursor's direction, `sweep` degrees at most; a `sweep` of 360 goes
+   * the full circle, the cursor's side choosing the way round. Its radius bends toward the cursor's distance by the
+   * time it reaches the cursor's direction, by `bendIn` meters at most toward him and `bendOut` meters at most away
+   * (a small correction of the aim, not a second throw). The middle of the swing is the caster, as he walks
+   * (`latchMoveMultiplier`, nothing else started) for as long as it lasts. What it meets takes `onHit` (its shove
+   * along the swing): every enemy on its way, once each, without ending it; the orb is struck and a crate is sent on at
+   * `cratePush` m/s (faster than it swings, so the crate goes on ahead), and anything else solid ends it. Nothing
+   * hurts it while it is on the line (held or swung). Control on the
+   * caster (a stun, a silence, a shove, a swallow), or the companion leaving the field, lets go of the line: held, the
+   * companion stays where it lay; swung, the swing is broken off where it is and it lies there.
+   * A caster already standing at it (within `stopDistance` and a touch) has nothing to hook: the shot flies on over it
+   * (rule 3's set-up).
+   */
+  | {
+      kind: "fling";
+      latch: number;
+      latchMoveMultiplier: number;
+      sweep: number;
+      range: number;
+      speed: number;
+      bendIn: number;
+      bendOut: number;
+      onHit: OnHit;
+      cratePush: number;
+      stopDistance: number;
+    };
 
 /**
  * A drum: the ability fires `rounds` times, then its champion reloads for `reload` seconds (status `reload`: no basic
@@ -413,7 +445,8 @@ export interface ConeAbility extends AbilityCommon {
   empoweredOnHit?: OnHit;
   /**
    * A chain (Battlerite's Freya, Thorn): every `every`-th swing in a row, hit or miss, lands `onHit` in place of the
-   * cone's own and starts the chain over; more than `window` seconds without a swing starts it over too. An empowered
+   * cone's own and starts the chain over; more than `window` seconds without a swing started (a wind-up does not count)
+   * starts it over too. An empowered
    * strike is not part of it. A basic attack's only (the chain is the champion's: ChampionUnit.weapon).
    */
   combo?: { every: number; window: number; onHit: OnHit };
@@ -607,6 +640,11 @@ export interface SmashAbility extends AbilityCommon {
   empoweredOnHit?: OnHit;
   empoweredRadius?: number;
   /**
+   * The empowered blow's wind-up, in place of `castTime` (longer: a heavier blow is announced longer). The cast is
+   * fixed at the press: a blow pressed empowered winds up this long and lands empowered.
+   */
+  empoweredCastTime?: number;
+  /**
    * A strike that charges by itself (Battlerite's Ulric, Ruh Kaan, Sirius): every `every` seconds without the buff, the
    * caster is `empowered` for `hold` seconds, so the next blow is the empowered one. The clock is the champion's
    * (ChampionUnit.weapon.charge) and stands while the buff is on.
@@ -682,6 +720,12 @@ export interface ScurryAbility extends AbilityCommon {
    * Neither stops the slide.
    */
   shoves?: { onHit: OnHit; cratePush: number };
+  /**
+   * Held to slide (Rosmar's Belly Slide): the cursor at the press gives only the direction, and the slide goes on for as
+   * long as its key is held, at `maxRange / duration` m/s, to `maxRange` at most. Let go sooner, it ends, but never
+   * before `minRange`: the key let go of early is read when the shortest slide is over.
+   */
+  held?: boolean;
 }
 
 /**
@@ -1255,6 +1299,11 @@ export type CompanionCommand =
 export interface CompanionDef {
   id: string;
   name: string;
+  /**
+   * Buttons of its owner's kit that work with it in a way their data does not show (links.ts reads the rest off
+   * their fields): a status it leaves that a button reads in code. Shown as "Works with" under both descriptions.
+   */
+  links?: readonly AbilitySlot[];
   hp: number;
   radius: number;
   moveSpeed: number;

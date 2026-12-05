@@ -4,7 +4,7 @@ import type { AudioEngine } from "../audio/AudioEngine.ts";
 import type { OnlineRoomHandle } from "../net/useOnlineRoom.ts";
 import { abilityDescription, arenaDescription, arenaName, championBlurb, championRole, keyLabel } from "../i18n/content.ts";
 import { t, tKey } from "../i18n/t.ts";
-import { abilityCost } from "./abilityText.ts";
+import { abilityCost, worksWithNames } from "./abilityText.ts";
 import { ABILITY_ART, LOGO, MODE_ART, PORTRAITS, TILES } from "./art.ts";
 import { HowToPlay } from "./HowToPlay.tsx";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL } from "./icons.ts";
@@ -217,14 +217,24 @@ export function Menu(p: Props) {
                   {abilityCost(shown) && <span className="cost"> · {abilityCost(shown)}</span>} — <RichText text={abilityDescription(shown)} />
                 </p>
               )}
-              {/* One quiet line under it, kept even when it is empty (the panel must not jump): a button's plain
-                  version says that it has another one. */}
+              {/* Two quiet lines under it, kept even when they are empty (the panel must not jump): a button's plain
+                  version says that it has another one, and a button says what it works with (R and the buttons that
+                  do something with what it puts on the field: content's links.ts). */}
               <p className="kit-alt">
-                {shown && shown === base && base.ex && (
-                  <>
-                    {t("Hold {{key}} for its EX version:", { key: EX_KEY_LABEL })} <b>{base.ex.name}</b>.
-                  </>
-                )}
+                <span>
+                  {shown && shown === base && base.ex && (
+                    <>
+                      {t("Hold {{key}} for its EX version:", { key: EX_KEY_LABEL })} <b>{base.ex.name}</b>.
+                    </>
+                  )}
+                </span>
+                <span>
+                  {worksWithNames(c, slot).length > 0 && (
+                    <>
+                      {t("Works with:")} <b>{worksWithNames(c, slot).join(", ")}</b>
+                    </>
+                  )}
+                </span>
               </p>
             </div>
           </div>

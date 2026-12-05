@@ -23,6 +23,15 @@
 #   hand   (fingers' direction, palm's direction): the palm is laid square to the fingers;
 #   spread degrees the fingers fan apart in the palm's plane, and curl degrees each finger joint bends into the palm.
 # The limb keys are done on both sides alike, mirrored; "L" and "R" hold one side's own (a throwing arm).
+# A champion whose weapon rides one hand (`prop`: the bone, and how far out along it its head starts, a share of its
+# length, measured on the mesh at rest) may also name, in that side's own keys, after the limbs:
+#   prop   {"dir": where the weapon points from the hand to its head, "face": where its head's striking face looks
+#          (laid square to dir), optionally "at": a point {F, U, O} in metres from the floor under the hips of the
+#          base pose for the middle of its head, reached by a two-bone reach of the arm, the elbow toward "elbow"};
+#          the head lies on the floor with U its half-height (`prop_half` in the log), so the face lands flat on it
+#          whatever the arm does;
+#   grip   the other hand on the haft, this share of the way from the hand to the head's middle, by the same reach
+#          ("grip_elbow" its elbow).
 # Bones a pose does not name keep the base pose.
 import math
 import re
@@ -465,6 +474,127 @@ CLIPS = {
             },
         },
     },
+    "cairn": {
+        # The maul rides his right hand (anim_import.py's `attach`); its head starts about two thirds of the way out.
+        # Its head is a block with a face at each end, alike: every pose names the face a quarter turn ahead of the haft
+        # in the swing, so the head rolls as little as it can from the idle's (where it hangs by his foot).
+        "prop": {"bone": "RightHand", "head_from": 0.6},
+        "clips": {
+            # Maul, the plain blow: the maul swung up ahead of him and back over his shoulder, then over the top and down onto the
+            # floor ahead on the line of the aim, the head flat in the circle the blow hits, his chest bowed after it;
+            # then dragged back to his foot. It lands at frame 10 of 23: `strike` 0.435 in characters.ts, over the 0.4 s
+            # wind-up.
+            "attack": {"base": "idle", "keys": [(0, "base"), (2, "maul_lift"), (5, "maul_up"), (8, "maul_over"), (10, "maul_down"), (13, "maul_hold"), (17, "maul_drag"), (23, "base")]},
+            # The charged Maul: the maul lifted ahead into both hands, swung far back behind his shoulders, his back
+            # arched, a beat there, then over the top into a deep crouch, the head driven into the floor. It lands at
+            # frame 18 of 34: `strike` 0.53, over the charged blow's longer wind-up.
+            "slam": {"base": "idle", "keys": [(0, "base"), (3, "slam_lift"), (6, "slam_grab"), (11, "slam_cock"), (14, "slam_cock_hold"), (16, "slam_over"), (18, "slam_down"), (23, "slam_hold"), (28, "slam_drag"), (34, "base")]},
+        },
+        "poses": {
+            "maul_lift": {
+                "square": 1,
+                "drop": 0.03,
+                "lean": [("S", 6)],
+                "R": {"arm": {"F": 0.6, "U": -0.75, "O": 0.25}, "forearm": {"F": 0.95, "U": 0.1, "O": -0.1}, "prop": {"dir": {"F": 0.85, "U": 0.5}, "face": {"F": -0.5, "U": 0.85}}},
+                "L": {"arm": {"F": 0.3, "O": 0.45, "U": -0.8}, "forearm": {"F": 0.7, "U": -0.5}},
+            },
+            "maul_up": {
+                "square": 1,
+                "drop": 0.03,
+                "lean": [("S", -12), ("U", -22)],
+                "head": [("S", 8)],
+                "R": {"arm": {"U": 0.85, "O": 0.3, "F": 0.15}, "forearm": {"U": 0.35, "F": -0.85, "O": -0.3}, "prop": {"dir": {"F": -0.8, "U": 0.25}, "face": {"F": -0.25, "U": -0.8}}},
+                "L": {"arm": {"F": 0.7, "O": 0.4, "U": -0.4}, "forearm": {"F": 0.95, "U": 0.15}},
+            },
+            "maul_over": {
+                "square": 1,
+                "drop": 0.08,
+                "lean": [("S", 12), ("U", -4)],
+                "R": {"arm": {"U": 0.75, "O": 0.25, "F": 0.6}, "forearm": {"U": 0.55, "F": 0.8}, "prop": {"dir": {"F": 0.6, "U": 0.8}, "face": {"F": -0.8, "U": 0.6}}},
+                "L": {"arm": {"F": 0.1, "O": 0.6, "U": -0.75}, "forearm": {"F": 0.5, "O": 0.3, "U": -0.6}},
+            },
+            "maul_down": {
+                "square": 1,
+                "hips": [("S", 14)],
+                "drop": 0.2,
+                "lean": [("S", 36), ("U", 16)],
+                "head": [("S", -26)],
+                "R": {"clav": 12, "prop": {"at": {"F": 1.65, "U": 0.3, "O": 0.0}, "dir": {"F": 0.8, "U": -0.6, "O": -0.2}, "face": {"F": 0.6, "U": 0.8}, "elbow": {"O": 1, "U": -0.4}}},
+                "L": {"arm": {"F": -0.3, "O": 0.6, "U": -0.75}, "forearm": {"F": 0.3, "O": 0.4, "U": -0.85}},
+            },
+            "maul_hold": {
+                "square": 1,
+                "hips": [("S", 15)],
+                "drop": 0.22,
+                "lean": [("S", 38), ("U", 16)],
+                "head": [("S", -28)],
+                "R": {"clav": 12, "prop": {"at": {"F": 1.65, "U": 0.28, "O": 0.0}, "dir": {"F": 0.8, "U": -0.6, "O": -0.2}, "face": {"F": 0.6, "U": 0.8}, "elbow": {"O": 1, "U": -0.4}}},
+                "L": {"arm": {"F": -0.3, "O": 0.6, "U": -0.75}, "forearm": {"F": 0.3, "O": 0.4, "U": -0.85}},
+            },
+            "maul_drag": {
+                "square": 1,
+                "drop": 0.08,
+                "lean": [("S", 14), ("U", 6)],
+                "R": {"arm": {"F": 0.3, "U": -0.9, "O": 0.25}, "forearm": {"F": 0.45, "U": -0.85, "O": 0.05}, "prop": {"dir": {"F": 0.45, "U": -0.9}, "face": {"F": 0.9, "U": 0.45}}},
+                "L": {"arm": {"F": -0.1, "O": 0.5, "U": -0.85}, "forearm": {"F": 0.3, "O": 0.3, "U": -0.9}},
+            },
+            "slam_lift": {
+                "square": 1,
+                "drop": 0.05,
+                "lean": [("S", 12)],
+                "R": {"arm": {"F": 0.5, "U": -0.85, "O": 0.15}, "forearm": {"F": 0.9, "U": -0.2, "O": -0.25}, "prop": {"dir": {"F": 0.95, "U": -0.3}, "face": {"F": 0.3, "U": 0.95}}},
+                "L": {"arm": {"F": 0.5, "U": -0.8, "O": 0.1}, "forearm": {"F": 0.9, "U": -0.1, "O": -0.3}},
+            },
+            "slam_grab": {
+                "square": 1,
+                "drop": 0.06,
+                "R": {"arm": {"F": 0.6, "U": -0.45, "O": 0.15}, "forearm": {"F": 0.6, "U": 0.5, "O": -0.6}, "prop": {"dir": {"F": 0.25, "U": 0.95, "O": 0.1}, "face": {"F": -0.95, "U": 0.25}}, "grip": 0.16, "grip_elbow": {"O": 1, "U": -1}},
+            },
+            "slam_cock": {
+                "square": 1,
+                "hips": [("S", -4)],
+                "lean": [("S", -22), ("U", -16)],
+                "head": [("S", 14)],
+                "R": {"arm": {"U": 0.85, "O": 0.05, "F": -0.3}, "forearm": {"U": 0.35, "F": -0.85, "O": -0.4}, "prop": {"dir": {"F": -0.72, "U": -0.65}, "face": {"F": 0.65, "U": -0.72}}, "grip": 0.16, "grip_elbow": {"O": 1, "U": 0.5}},
+            },
+            "slam_cock_hold": {
+                "square": 1,
+                "hips": [("S", -5)],
+                "lean": [("S", -26), ("U", -18)],
+                "head": [("S", 16)],
+                "R": {"arm": {"U": 0.85, "O": 0.05, "F": -0.35}, "forearm": {"U": 0.25, "F": -0.9, "O": -0.4}, "prop": {"dir": {"F": -0.7, "U": -0.72}, "face": {"F": 0.72, "U": -0.7}}, "grip": 0.16, "grip_elbow": {"O": 1, "U": 0.5}},
+            },
+            "slam_over": {
+                "square": 1,
+                "drop": 0.1,
+                "lean": [("S", 10)],
+                "R": {"arm": {"U": 0.8, "O": 0.0, "F": 0.55}, "forearm": {"U": 0.55, "F": 0.8, "O": -0.2}, "prop": {"dir": {"F": 0.65, "U": 0.75}, "face": {"F": -0.75, "U": 0.65}}, "grip": 0.16, "grip_elbow": {"O": 1, "U": -0.3}},
+            },
+            "slam_down": {
+                "square": 1,
+                "hips": [("S", 16)],
+                "drop": 0.32,
+                "lean": [("S", 40), ("U", 6)],
+                "head": [("S", -30)],
+                "R": {"clav": 16, "prop": {"at": {"F": 1.7, "U": 0.3, "O": 0.02}, "dir": {"F": 0.8, "U": -0.6}, "face": {"F": 0.6, "U": 0.8}, "elbow": {"O": 1, "U": -0.3}}, "grip": 0.16, "grip_elbow": {"O": 1, "U": -0.6}},
+            },
+            "slam_hold": {
+                "square": 1,
+                "hips": [("S", 17)],
+                "drop": 0.34,
+                "lean": [("S", 42), ("U", 6)],
+                "head": [("S", -32)],
+                "R": {"clav": 16, "prop": {"at": {"F": 1.7, "U": 0.28, "O": 0.02}, "dir": {"F": 0.8, "U": -0.6}, "face": {"F": 0.6, "U": 0.8}, "elbow": {"O": 1, "U": -0.3}}, "grip": 0.16, "grip_elbow": {"O": 1, "U": -0.6}},
+            },
+            "slam_drag": {
+                "square": 1,
+                "drop": 0.12,
+                "lean": [("S", 18), ("U", 6)],
+                "R": {"arm": {"F": 0.3, "U": -0.9, "O": 0.2}, "forearm": {"F": 0.45, "U": -0.85, "O": 0.0}, "prop": {"dir": {"F": 0.45, "U": -0.9}, "face": {"F": 0.9, "U": 0.45}}},
+                "L": {"arm": {"F": -0.1, "O": 0.5, "U": -0.85}, "forearm": {"F": 0.3, "O": 0.3, "U": -0.9}},
+            },
+        },
+    },
 }
 
 argv = sys.argv[sys.argv.index("--") + 1 :]
@@ -620,6 +750,92 @@ def plant(side, feet):
     bpy.context.view_layer.update()
 
 
+def reach(side, target, elbow):
+    """Bends the arm so its wrist is at `target`, the elbow toward `elbow`: a two-bone reach from the shoulder."""
+    up, mid, end = side + "Arm", side + "ForeArm", side + "Hand"
+    a = (head_of(mid) - head_of(up)).length
+    b = (head_of(end) - head_of(mid)).length
+    H = head_of(up)
+    line = target - H
+    if line.length > a + b:
+        print(f"[keys]   {side} arm short of its reach by {line.length - a - b:.2f} m (arm {a + b:.2f}, shoulder F {H.dot(F):+.2f} U {H.dot(U):+.2f})")
+    d = min(max(line.length, 1e-4), (a + b) * 0.999)
+    u = line.normalized()
+    hint = elbow - u * elbow.dot(u)
+    if hint.length < 1e-6:
+        hint = -U - u * (-U).dot(u)
+    hint.normalize()
+    x = (a * a - b * b + d * d) / (2 * d)
+    y = math.sqrt(max(a * a - x * x, 0))
+    aim(up, mid, (H + u * x + hint * y - H).normalized())
+    aim(mid, end, (H + u * d - head_of(mid)).normalized())
+
+
+# The weapon in one hand, measured on the mesh at rest: its head's middle and the way its striking face looks, in the
+# hand bone's frame, and the head's half-height across the face.
+PROP = None
+if cfg.get("prop"):
+    bone = cfg["prop"]["bone"]
+    body = max((o for o in bpy.data.objects if o.type == "MESH"), key=lambda o: len(o.data.vertices))
+    gi = body.vertex_groups[bone].index
+    pts = [body.matrix_world @ v.co for v in body.data.vertices if any(g.group == gi and g.weight > 0.99 for g in v.groups)]
+    h0 = head_of(bone)
+    far = max(pts, key=lambda q: (q - h0).length)
+    axis0 = (far - h0).normalized()
+    reach_max = max((q - h0).dot(axis0) for q in pts)
+    head = [q for q in pts if (q - h0).dot(axis0) > reach_max * cfg["prop"]["head_from"]]
+    mid = sum(head, Vector()) / len(head)
+    along = (mid - h0).normalized()
+    # The head's long axis across the haft (the way from one face to the other): the widest spread of its points.
+    best, face = 0.0, None
+    for k in range(180):
+        t = math.radians(k)
+        side = along.orthogonal().normalized()
+        d = (Matrix.Rotation(t, 3, along) @ side).normalized()
+        spread = max((q - mid).dot(d) for q in head) - min((q - mid).dot(d) for q in head)
+        if spread > best:
+            best, face = spread, d
+    R0 = world(bone).to_3x3().normalized().inverted()
+    PROP = {"bone": bone, "mid": R0 @ (mid - h0), "along": R0 @ along, "face": R0 @ face, "half": best / 2}
+    print("[keys] prop", bone, "head", round((mid - h0).length, 3), "m out, prop_half", round(best / 2, 3))
+
+
+def prop_world():
+    """The weapon's head middle, the way to it from the hand, and its face, as the hand holds it now."""
+    w = world(PROP["bone"])
+    r = w.to_3x3().normalized()
+    return w.translation + r @ PROP["mid"], r @ PROP["along"], r @ PROP["face"]
+
+
+def set_prop(side, spec, ground):
+    hand = side + "Hand"
+    d = vec(spec["dir"], side)
+    fc = vec(spec["face"], side)
+    if "at" in spec:
+        # Where the wrist has to be for the head's middle to be at the point, the hand turned as asked.
+        r = frame(d, fc) @ frame(PROP["along"], PROP["face"]).transposed()
+        target = ground + vec_at(spec["at"], side)
+        reach(side, target - r @ PROP["mid"], vec(spec.get("elbow", {"U": -1}), side))
+    _, cur_d, cur_f = prop_world()
+    turn(hand, frame(d, fc) @ frame(cur_d, cur_f).transposed())
+    if "at" in spec:
+        got = prop_world()[0] - ground
+        print(f"[keys]   head at F {got.dot(F):+.2f} U {got.dot(U):+.2f} side {got.dot(-S if side == 'Right' else S):+.2f}")
+
+
+def vec_at(p, side):
+    o = S if side == "Left" else -S
+    return F * p.get("F", 0) + U * p.get("U", 0) + o * p.get("O", 0)
+
+
+def set_grip(side, share, elbow):
+    """The other hand on the haft of the weapon in `side`'s hand."""
+    other = "Left" if side == "Right" else "Right"
+    h = head_of(side + "Hand")
+    mid = prop_world()[0]
+    reach(other, h + (mid - h) * share, vec(elbow, other))
+
+
 def base_pose(name):
     arm.animation_data.action = actions[name]
     scene.frame_set(int(actions[name].frame_range[0]))
@@ -640,6 +856,8 @@ def apply(basis, pose):
         H, K, T = head_of(side + "UpLeg"), head_of(side + "Leg"), head_of(side + "Foot")
         u = (T - H).normalized()
         feet[side] = {"at": T, "matrix": world(side + "Foot"), "knee": (K - H) - u * (K - H).dot(u)}
+    ground = head_of("Hips")
+    ground = ground - U * ground.dot(U)
     if pose.get("square"):
         square(pose["square"])
     for axis, deg in pose.get("hips", []):
@@ -674,6 +892,12 @@ def apply(basis, pose):
             set_hand(side, vec(fd, side), vec(pd, side))
         if "spread" in own or "curl" in own:
             fingers(side, own.get("spread", 0), own.get("curl", 0))
+    for side in ("Left", "Right"):
+        own = pose.get(side[0], {})
+        if "prop" in own:
+            set_prop(side, own["prop"], ground)
+        if "grip" in own:
+            set_grip(side, own["grip"], own.get("grip_elbow", {"U": -1}))
 
 
 for name in cfg.get("drop", []):
@@ -683,6 +907,13 @@ for name in cfg.get("drop", []):
         bpy.data.actions.remove(act)
 for name, clip in cfg["clips"].items():
     basis = base_pose(clip["base"])
+    if PROP:
+        apply(basis, None)
+        side = "Right" if PROP["bone"].startswith("Right") else "Left"
+        o = -S if side == "Right" else S
+        at, d, fc = prop_world()
+        fmt = lambda v: "{F %+.2f, U %+.2f, O %+.2f}" % (v.dot(F), v.dot(U), v.dot(o))
+        print(f"[keys] {name}: in the base pose the prop points {fmt(d)}, its face {fmt(fc)}")
     if name in actions:
         bpy.data.actions.remove(actions.pop(name))
     act = bpy.data.actions.new(name)

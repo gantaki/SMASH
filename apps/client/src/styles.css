@@ -1004,6 +1004,35 @@ body:has(.training.wide) .hud.spar .team.foe {
     0 0 0 2.5px var(--gold),
     0 0 16px var(--gold);
 }
+/* The next swing is a chain's last (ConeAbility.combo): the slot charges up in its own colour, then glows steadily
+   until the swing is made or the chain runs out, as the weapon in the champion's hand does. Gold stays the EX's. */
+.slot.primed {
+  box-shadow:
+    0 0 0 2.5px var(--c),
+    0 0 14px var(--c);
+  animation: slot-prime 0.25s ease-out;
+}
+.slot.primed img,
+.slot.primed svg {
+  filter: brightness(1.25) drop-shadow(0 0 4px var(--c));
+}
+@keyframes slot-prime {
+  from {
+    box-shadow:
+      0 0 0 1px var(--c),
+      0 0 0 var(--c);
+  }
+  60% {
+    box-shadow:
+      0 0 0 3.5px #fff,
+      0 0 24px var(--c);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .slot.primed {
+    animation: none;
+  }
+}
 .slot.ex-short img,
 .slot.ex-short svg {
   filter: saturate(0.4) brightness(0.65);
@@ -2386,11 +2415,11 @@ a,
   font-weight: 600;
   color: var(--ink);
 }
-/* Under the description: that this button has an EX version. Quieter than the description, and one line high whether
-   it says anything or not. */
+/* Under the description, two lines high whether they say anything or not: that this button has an EX version, and
+   what it works with. Quieter than the description. */
 .kit-alt {
   margin: -4px 0 0;
-  height: 1.5em;
+  height: 3em;
   overflow: hidden;
   font-size: 12.5px;
   line-height: 1.5em;
@@ -2399,6 +2428,19 @@ a,
 }
 .kit-alt b {
   font-weight: 600;
+}
+.kit-alt span {
+  display: block;
+  height: 1.5em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* Under a description in the fight's card and kit sheet: what the button works with (ui/abilityText.ts). */
+.ab-links {
+  margin: 4px 0 0;
+  font-size: 0.92em;
+  opacity: 0.85;
 }
 .kit-info .cost {
   color: var(--gold);

@@ -112,6 +112,18 @@ export class Animator {
     this.holding = !!opts.hold;
   }
 
+  /**
+   * Moves the one-shot `name`, if it is the one playing, on to `fraction` of its length when it has not got there yet
+   * (a slide held to go on and let go of early: on to where the clip has him getting up).
+   */
+  skipTo(name: string, fraction: number): void {
+    if (!this.shot || this.shotName !== name) return;
+    for (const a of [this.shot.upper, this.shot.lower]) {
+      const at = fraction * a.getClip().duration;
+      if (a.time < at) a.time = at;
+    }
+  }
+
   /** Lets a held one-shot fade back to locomotion. */
   release(): void {
     if (!this.holding) return;

@@ -6,6 +6,7 @@
 import { arenas, lab, rules, surfaces, testGround, type ArenaId, type JumpPadDef, type LayoutConfig, type ObstacleDef, type PortalDef, type RiftDef, type ShardDef, type SurfaceDef, type SurfaceKind, type SurfacePatch } from "@smash/content";
 import { cancelCast, knock, movable } from "./combat.ts";
 import { applyStatus, hasStatus, removeStatus } from "./status.ts";
+import { letGo } from "./fling.ts";
 import type { Ctx } from "./context.ts";
 import { floorTiles, groundIdOf, tileAt, wallPenetration } from "./floor.ts";
 import { obstaclePenetration, resolveSolid } from "./geometry.ts";
@@ -295,8 +296,12 @@ export function updatePortalsAndPads(ctx: Ctx): void {
   if (openPortals(state).length === 0 && padsOf(state).length === 0) return;
   for (const u of state.units) {
     if (u.dead) continue;
-    const moved = travel(state, u, !isAirborne(state, u));
-    if (moved) ctx.events.push({ t: "portal", unit: u.id, fromX: moved.from.x, fromZ: moved.from.z, toX: moved.to.x, toZ: moved.to.z });
+    // A companion swung round on its owner's line keeps to its swing (fling.ts).
+    const moved = travel(state, u, !isAirborne(state, u) && !(u.kind === "companion" && u.mode === "fling"));
+    if (!moved) continue;
+    ctx.events.push({ t: "portal", unit: u.id, fromX: moved.from.x, fromZ: moved.from.z, toX: moved.to.x, toZ: moved.to.z });
+    // Taken through, a champion lets go of a line it held its companion on.
+    if (u.kind === "champion") letGo(ctx, u);
   }
   for (const o of state.obstacles) {
     if (o.kind !== "crate" || !o.alive) continue;

@@ -3,6 +3,8 @@ import type { CompanionDef } from "./types.ts";
 export const wisp: CompanionDef = {
   id: "wisp",
   name: "Wisp",
+  // Through her Firewall it is charged (companions.ts reads the wall it stands in).
+  links: ["e"],
   hp: 30,
   radius: 0.45,
   moveSpeed: 7,
@@ -102,6 +104,8 @@ export const boulder: CompanionDef = {
 export const moon: CompanionDef = {
   id: "moon",
   name: "Moon",
+  // Her shots inside its pull curve toward it, and Undertow drags into it.
+  links: ["primary", "secondary"],
   hp: 45,
   radius: 0.5,
   moveSpeed: 7,
@@ -281,6 +285,8 @@ export const lanternMoth: CompanionDef = {
 export const double: CompanionDef = {
   id: "double",
   name: "Double",
+  // It repeats Quick Feather and Pincer; Switch trades places with it, Fake Out makes her it, Lure walks the enemy to it.
+  links: ["primary", "secondary", "mobility", "q", "e"],
   hp: 1,
   // His own body: the same hit radius, the same run (rules.movement.speed).
   radius: 0.7,
@@ -302,6 +308,8 @@ export const double: CompanionDef = {
 export const tadpole: CompanionDef = {
   id: "tadpole",
   name: "Tadpole",
+  // The Tongue takes it off its host; spat, it bubbles an enemy or rides an ally.
+  links: ["primary", "secondary"],
   hp: 35,
   radius: 0.45,
   moveSpeed: 7,
@@ -353,6 +361,8 @@ export const snuffer: CompanionDef = {
 export const kite: CompanionDef = {
   id: "kite",
   name: "Kite",
+  // The Dragline sticks to it, and a Pounce from it is off a wall.
+  links: ["secondary", "mobility"],
   hp: 30,
   radius: 0.4,
   moveSpeed: 7,
@@ -373,6 +383,8 @@ export const kite: CompanionDef = {
 export const crane: CompanionDef = {
   id: "crane",
   name: "Crane",
+  // Her darts and her Crease fly through its gates.
+  links: ["primary", "secondary"],
   hp: 30,
   radius: 0.4,
   moveSpeed: 7,
@@ -393,6 +405,8 @@ export const crane: CompanionDef = {
 export const tuningFork: CompanionDef = {
   id: "tuningFork",
   name: "Fork",
+  // It catches his Encore.
+  links: ["secondary"],
   hp: 35,
   radius: 0.4,
   // It stands where it was thrown: it never walks.
@@ -415,9 +429,9 @@ export const tuningFork: CompanionDef = {
 };
 
 /**
- * Rosmar's Anchor: an iron anchor on a length of chain. Thrown to a point, it lies there as solid cover: something to
- * stand behind, the thing his Harpoon drags him to, and the thing an enemy he drags or throws is slammed into. It
- * has no blow of its own and cannot be sent off.
+ * Rosmar's Anchor: an iron anchor on a length of chain. Thrown along the ground, it stuns the first enemy it hits and lies
+ * there as solid cover: something to stand behind, the thing his Harpoon hooks and
+ * swings round him, and the thing an enemy he drags or throws is slammed into.
  */
 export const anchor: CompanionDef = {
   id: "anchor",

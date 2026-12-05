@@ -270,9 +270,13 @@ export interface ChampionUnit extends UnitBase {
   leap: { slot: AbilitySlot; x0: number; z0: number; x1: number; z1: number; t: number; duration: number; pad?: boolean; second?: boolean; offWall?: boolean } | null;
   /** A charge along the ground in progress. `hit`: it has already caught someone; `orb`: it has shoved the orb (once a charge, and that is no catch). */
   dash: { slot: AbilitySlot; vx: number; vz: number; time: number; hit: boolean; orb?: boolean } | null;
-  /** Agile ground dash that slips past champions and leaves a trail of hazard zones. */
-  /** `carried`: it has been carried on through its caster's companion's well already (ScurryAbility.companionCarry). */
-  scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number; carried?: boolean; shoved?: number[] } | null;
+  /**
+   * Agile ground dash that slips past champions and leaves a trail of hazard zones (and a recoil's slide back): its
+   * velocity, the seconds it has left of `total`. `carried`: it has been carried on through its caster's companion's
+   * well already (ScurryAbility.companionCarry). `least`: a slide held to go on (ScurryAbility.held), the seconds it
+   * lasts however soon its key is let go of.
+   */
+  scurry: { slot: AbilitySlot; vx: number; vz: number; time: number; total: number; dropped: number; carried?: boolean; shoved?: number[]; least?: number } | null;
   /** Braced: takes no damage and no crowd control, cannot move; bursts when the time runs out. */
   brace: { slot: AbilitySlot; time: number } | null;
   /**
@@ -287,6 +291,12 @@ export interface ChampionUnit extends UnitBase {
   retaliate: { pending: boolean; timer: number };
   /** A volley in progress (ProjectileAbility.burst): shots still to fire and the seconds until the next one. An action, not a status (ADR 0009). */
   burst: { slot: AbilitySlot; left: number; timer: number } | null;
+  /**
+   * Its line on its own companion (CompanionInteraction `fling`): the slot of the shot that hooked it (`ex`: its EX
+   * version), the companion, and the seconds left of `total`: holding it before the swing, then (`spin`) swinging it
+   * round. Control on it, or the companion leaving the field, lets go.
+   */
+  yank: { slot: AbilitySlot; ex: boolean; pet: number; time: number; total: number; spin: boolean } | null;
   /** Holding a catch overhead (HeaveAbility): the unit carried (its `forced` is a `carry`) and the seconds until it is thrown. */
   heave: { slot: AbilitySlot; target: number; time: number } | null;
   /**
@@ -408,7 +418,7 @@ export const abilityOf = (u: ChampionUnit, slot: AbilitySlot): Ability | undefin
  * `circle`: a circle drawn on the floor round (`tx`, `tz`) (the `circle` command), `modeTime` the seconds it has left:
  * closing first, then standing; `ringed` the enemy champions inside it when it last looked.
  */
-export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "circle" | "gate" | "stand";
+export type CompanionMode = "go" | "sentry" | "engage" | "roll" | "cover" | "well" | "arm" | "chase" | "kicked" | "lantern" | "ride" | "double" | "circle" | "gate" | "stand" | "fling";
 
 /**
  * A companion is on the field only while it carries out a command. `dead` means "not on the field": not summoned
@@ -465,6 +475,30 @@ export interface CompanionUnit extends UnitBase {
   ringed: number[];
   /** A fork (the `fork` command): the seconds before it can be rung again (its pulse's `cooldown`). */
   ringLock: number;
+  /** Swung round its owner on his line (mode `fling`, CompanionInteraction `fling`, `modeTime` the cover time it has left), or null. */
+  flight: Flight | null;
+}
+
+/**
+ * A companion's swing round its owner on his line (fling.ts): laid out at the end of the latch. `px, pz` its middle
+ * (its owner, followed while he swings it); its angle (facing convention) runs from `a0` to `a1`, its radius from `r0`
+ * where it lay to `r1` by `bendAt` of the way (the cursor's direction), then holds. `t` runs from 0 to 1 over
+ * `duration` seconds. `slot` and `ex`: the owner's shot it swings for (its numbers). `hit`: the units (and the orb, -1)
+ * it has struck.
+ */
+export interface Flight {
+  slot: AbilitySlot;
+  ex: boolean;
+  px: number;
+  pz: number;
+  a0: number;
+  a1: number;
+  r0: number;
+  r1: number;
+  bendAt: number;
+  t: number;
+  duration: number;
+  hit: number[];
 }
 
 /**
@@ -986,6 +1020,7 @@ export function resetChampion(u: ChampionUnit, x: number, z: number, face: numbe
     roll: null,
     retaliate: { pending: false, timer: 0 },
     burst: null,
+    yank: null,
     heave: null,
     ammo: magazineOf(u.champion)?.rounds ?? 0,
     ammoIdle: 0,
@@ -1056,6 +1091,7 @@ export function resetCompanion(c: CompanionUnit, owner: ChampionUnit, away = fal
     echo: 0,
     ringed: [],
     ringLock: 0,
+    flight: null,
   } satisfies Partial<CompanionUnit>);
 }
 

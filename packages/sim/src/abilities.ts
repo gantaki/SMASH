@@ -67,7 +67,7 @@ type Behavior<K extends AbilityKind> = (ctx: Ctx, u: ChampionUnit, a: AbilityOf<
  * stops it from using abilities at all (a stun, floating). Which slot a status still allows is `abilityBlocked`.
  */
 export function canAct(ctx: Ctx, u: ChampionUnit): boolean {
-  if (u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.ricochet || u.heave) return false;
+  if (u.dash || u.scurry || u.brace || u.roll || u.maw || u.inside >= 0 || u.melt || u.ricochet || u.heave || u.yank) return false;
   if (blocked(u, "abilities") && blocked(u, "basic")) return false;
   return ctx.state.phase === "fight" && !u.dead && !u.forced && !u.leap && !u.cast && !u.channel && u.recovery <= 0;
 }
@@ -163,6 +163,14 @@ export function coneOnHit(u: ChampionUnit, a: AbilityOf<"cone">): { onHit: OnHit
 }
 
 /**
+ * The wind-up a press of `a` would start now: an empowered smash has its own, longer one (SmashAbility.empoweredCastTime).
+ */
+export function windUpOf(u: ChampionUnit, a: Ability): number {
+  if (a.kind === "smash" && a.empoweredOnHit && a.empoweredCastTime !== undefined && hasStatus(u, "empowered")) return a.empoweredCastTime;
+  return a.castTime ?? 0;
+}
+
+/**
  * The circle a smash lands on: the charged one's (SmashAbility.empoweredRadius) while the caster is empowered. Its
  * telegraph reads the same, and the charge cannot come or go during the wind-up (its clock stands while one runs).
  */
@@ -199,7 +207,7 @@ function unveil(ctx: Ctx, u: ChampionUnit, a: Ability): void {
 
 /** The champion is in an action of its own that keeps it from starting another: what canAct waits on, a stun aside. */
 const ownAction = (u: ChampionUnit): boolean =>
-  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.maw || u.leap || u.forced || u.melt || u.ricochet || u.heave) || u.recovery > 0;
+  !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.maw || u.leap || u.forced || u.melt || u.ricochet || u.heave || u.yank) || u.recovery > 0;
 
 /**
  * Whom an effigy raised now would stand for (EffigyAbility): of the enemy champions the caster's side sees within the
@@ -321,7 +329,7 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   // From here on the slot plays this version: the wind-up, the blow and whatever follows read it through abilityOf.
   u.ex = u.ex.filter((s) => s !== slot);
   if (a !== kitAbility(u, slot)) u.ex.push(slot);
-  const castTime = (a.castTime ?? 0) * ctx.state.tuning.castTime;
+  const castTime = windUpOf(u, a) * ctx.state.tuning.castTime;
   // Where the cursor is at the press: what fixes its place now and goes off later reads it (a hall of mirrors).
   u.castAt = { x: u.aim.x, z: u.aim.z };
   unveil(ctx, u, a);
@@ -562,7 +570,7 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
       }
     }
     if (push) pushCompanion(ctx, u, push.nx, push.nz, push.distance);
-    ctx.events.push({ t: "smash", unit: u.id, x: cx, z: cz, radius, abilityId: a.id });
+    ctx.events.push({ t: "smash", unit: u.id, x: cx, z: cz, radius, abilityId: a.id, empowered });
   },
 
   blink(ctx, u, a) {
@@ -796,13 +804,14 @@ const behaviors: { [K in AbilityKind]: Behavior<K> } = {
   },
 
   scurry(ctx, u, a, slot) {
-    const { vx, vz, total } = dashVector(ctx.state, u, a.minRange, a.maxRange, a.duration);
+    // Held to slide: the cursor gives the direction only, the key let go of gives where it ends (units.ts).
+    const { vx, vz, total } = dashVector(ctx.state, u, a.minRange, a.maxRange, a.duration, a.held ? a.maxRange : undefined);
     let dropped = 0;
     if (a.trail && a.trail.count > 0) {
       spawnZone(ctx, u.id, u.team, u.x, u.z, a.trail.zone, a.id);
       dropped = 1;
     }
-    u.scurry = { slot, vx, vz, time: total, total, dropped };
+    u.scurry = { slot, vx, vz, time: total, total, dropped, ...(a.held ? { least: (a.minRange / a.maxRange) * a.duration } : {}) };
     u.mvx = u.mvz = 0;
   },
 

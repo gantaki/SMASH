@@ -17,6 +17,8 @@ const EXEMPT: Record<string, string> = {
   "gulp.bigGulp": "throws whoever it swallowed",
   // The command only stands it up; it shoves when a Note rings it (tested on its own below).
   "trill.fork": "shoves when rung",
+  // Its own catch is a drag; the shove is the Anchor's, when the line rips it out (haul.test.ts, "Harpoon, rule 2").
+  "haul.harpoon": "shoves with the Anchor it rips out",
 };
 
 /** Whether `a` (not its EX version) can shove: a knockback anywhere in its data, or a charge that carries. A command shoves when its companion's does. */

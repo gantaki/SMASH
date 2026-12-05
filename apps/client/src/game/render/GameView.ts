@@ -55,6 +55,7 @@ import { keptPrograms, stageRenderer } from "./stage.ts";
 import { ReachPreview } from "./ReachPreview.ts";
 import { coreScale } from "./vfx/spineManifest.ts";
 import { ChampionView, CompanionView, type Pose, type VeilLook } from "./Units.ts";
+import { anchorLine } from "./anchorLay.ts";
 import { characterModelStatus, loadCharacters, preloadMatchCharacters } from "./characters.ts";
 import { loadsSettled } from "./loadTracker.ts";
 import { settings } from "../../settings/settings.ts";
@@ -608,6 +609,18 @@ export class GameView {
   };
 
   /**
+   * A champion's pose, turned to face what it holds on its line (Rosmar's Anchor, hooked and then swung round him): he
+   * hauls on it through the latch and turns with it as it goes round, a spin as fast as the swing.
+   */
+  private heldPose(state: MatchState, u: ChampionUnit): Pose {
+    const p = this.pose(u);
+    const pet = u.yank ? state.units.find((c) => c.id === u.yank!.pet) : undefined;
+    if (!pet || pet.dead) return p;
+    const q = this.pose(pet);
+    return Math.hypot(q.x - p.x, q.z - p.z) > 0.3 ? { ...p, face: Math.atan2(q.x - p.x, q.z - p.z) } : p;
+  }
+
+  /**
    * Online guest: a snapshot replaced the predicted state `before` with `after`. Units, crates and projectiles that
    * moved by a small amount keep being drawn where they were and glide to their new spot over a few frames. Larger
    * moves are real teleports (a blink, a new round) and are shown as they are.
@@ -772,10 +785,10 @@ export class GameView {
         if (u.dead && Math.hypot(u.x, u.z) > this.hazards.voidDrawn - VOID_DEATH_PAD) champ.meltIntoVoid();
         champ.setVeil(this.veilLook(u));
         // A fake-out is a stance the other team is not shown.
-        champ.update(u.fakeOut && u.team !== this.viewerTeam ? { ...u, fakeOut: null } : u, this.pose(u), time, dt);
+        champ.update(u.fakeOut && u.team !== this.viewerTeam ? { ...u, fakeOut: null } : u, this.heldPose(state, u), time, dt);
       } else if (twin) this.drawDouble(state, u, twin, time, dt);
       else {
-        (view as CompanionView).update(u, this.pose(u), time, dt);
+        (view as CompanionView).update(u, this.pose(u), time, dt, u.kind === "companion" ? anchorLine(state.units, u, this.pose) : null);
         if (isEffigy(u)) {
           // Its thread, to the champion it stands for: not into the fog, which would give that champion away.
           const victim = u.dead ? undefined : state.units.find((o) => o.id === u.target);
@@ -2077,6 +2090,19 @@ export class GameView {
           p.emit(t.x, 0.4, t.z, { n: 18, spd: 3, up: 0.9, col: DUST[0], col2: DUST[1], life: 0.4, size: 0.45, jit: 0.4 });
           this.sound("heavy_hit", t.x, t.z, 0.8);
           this.shakeAt(t.x, t.z, 0.25);
+          break;
+        }
+        case "companionFling": {
+          // Ripped out of the floor on its owner's line (Rosmar's Anchor): he slings it (his companion button's clip),
+          // and the ground it lay in bursts.
+          const owner = unit(e.owner);
+          const a = owner?.kind === "champion" ? getChampion(owner.champion).abilities.companion : undefined;
+          if (a) this.champs.get(e.owner)?.attack(a);
+          const col = this.palette(owner, state);
+          p.emit(e.x, 0.4, e.z, { n: 22, spd: 5, up: 0.8, col: col[0], col2: col[1], life: 0.4, size: 0.4, drag: 3 });
+          fx.wave(e.x, e.z, 1.2, owner ? teamHex(owner.team) : 0xffffff, 0.3, true);
+          this.sound(a?.sfx?.fire, e.x, e.z);
+          this.shakeAt(e.x, e.z, 0.25);
           break;
         }
         case "heaveThrow": {

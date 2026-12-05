@@ -33,11 +33,17 @@ import type { Gait } from "./animator.ts";
  *   run on the legs. A heave's `carry` is the clip held while it holds its catch overhead (fitted to the hold), and
  *   `toss` the one played when it throws it; `clip` is then its wind-up's (the grab). A scurry's clip with `slide` is
  *   a slide on the body (Rosmar's Belly Slide): the model faces the way it goes, the scurry takes that share of the clip
- *   and the rest of it (getting up) plays after it.
+ *   and the rest of it (getting up) plays after it. A strike's `empowered` is the clip its empowered blow swings
+ *   instead, fitted to that blow's own wind-up.
  *   Abilities not listed play nothing of their own.
  */
 export interface ModelAnim {
   weapon: string;
+  /**
+   * The bone the weapon in hand rides alone, lit while the basic attack's chain has its last swing ready
+   * (ConeAbility.combo; render/weaponGlow.ts). Rosmar's harpoon.
+   */
+  glow?: string;
   gait: Gait;
   abilities: Record<string, string | AbilityClip>;
 }
@@ -50,6 +56,8 @@ export interface AbilityClip {
   carry?: string;
   toss?: string;
   slide?: number;
+  /** The clip of the empowered blow (a strike pressed while `empowered`: the charged Maul), with its own strike. */
+  empowered?: { clip: string; strike: number };
 }
 
 /** The clip an ability plays on a model, if any. */
@@ -123,10 +131,11 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       weapon: "RightHand",
       gait: { walk: 2.34, run: 8.9 },
       abilities: {
-        // Measured with clip_review.py: the maul's head meets the floor at frame 15 of 18 (the swing from overhead);
-        // the stomping foot lands at 10 of 20. The Ram's charge and the Stoneskin guard last as long as the dash and
-        // the brace.
-        "cairn.maul": { clip: "attack", strike: 0.83 },
+        // Measured with clip_review.py: the maul's head lands flat on the floor ahead at frame 10 of 23 (keyed by hand,
+        // key_clips.py: lifted ahead, back over his shoulder, over the top); the charged blow's, two-handed from behind
+        // his shoulders into a crouch, at 18 of 34. The stomping foot lands at 10 of 20. The Ram's charge and the
+        // Stoneskin guard last as long as the dash and the brace.
+        "cairn.maul": { clip: "attack", strike: 0.435, empowered: { clip: "slam", strike: 0.53 } },
         "cairn.ram": { clip: "ram", hold: true },
         "cairn.raiseWall": { clip: "stomp", strike: 0.5 },
         "cairn.faultLine": { clip: "stomp", strike: 0.5 },
@@ -259,6 +268,8 @@ const MODELS: Record<string, { swingAxis: "x" | "y"; anim?: ModelAnim }> = {
       // rides his right fist. Clips keyed as functions of time (haul_clips.py): idle, a waddle, a galumphing bound and
       // a flinch; the gaits are the planted flippers' speed the script prints.
       weapon: "RightHand",
+      // The harpoon glows while his next thrust of the Gaff hooks.
+      glow: "Harpoon",
       gait: { walk: 1.63, run: 6.49 },
       abilities: {
         // Keyed with IK arms (haul_clips.py), measured with clip_review.py. The Gaff: a level thrust straight ahead,
