@@ -104,6 +104,8 @@ const TRAINING_KEYS: Record<string, TrainingCommand> = {
   Digit6: { t: "toggleLab" },
 };
 const DPS_WINDOW = 4;
+/** How often a guest that missed a snapshot asks the host again for a full one, in milliseconds. */
+const RESYNC_ASK_EVERY_MS = 250;
 
 /** Input types that take typed text; a slider or a checkbox with focus must not swallow the game's keys. */
 const TEXT_INPUT_TYPES = new Set(["text", "search", "email", "url", "tel", "password", "number"]);
@@ -140,6 +142,7 @@ export class Game {
   private readonly deathSlow = new DeathSlowMo();
   /** The last round trip measured to the other peer (online), in milliseconds. */
   private pingMs: number | null = null;
+  private resyncAskedAt = -Infinity;
   /** How the picture answers the fight; the training range's panel changes it, every other match keeps the defaults. */
   private feel: ViewFeel = { ...DEFAULT_FEEL };
   /** The fight has started: before it, the loading screen is up (ADR 0028). The demo behind the menu never waits. */
@@ -266,7 +269,16 @@ export class Game {
           if (fromId !== peerIds[0]) return;
           const before = this.state;
           const res = this.guestSession!.applySnapshot(snap);
-          if (!res) return;
+          if (!res) {
+            // A missed snapshot: the deltas after it cannot be applied until the host sends a full one. Asked again
+            // now and then, in case the request itself is lost with the connection's hiccup.
+            const now = performance.now();
+            if (this.guestSession!.needsFull && now - this.resyncAskedAt > RESYNC_ASK_EVERY_MS) {
+              this.resyncAskedAt = now;
+              room.sendControl({ t: "resync", matchId: online.matchId });
+            }
+            return;
+          }
           this.begin();
           this.state = this.guestSession!.state;
           // From the host's state, not the prediction: the guest slows with the host, not ticks ahead of it (it
@@ -283,6 +295,7 @@ export class Game {
       room.onControl((msg, fromId) => {
         if (msg?.t === "loaded" && msg.matchId === online.matchId && this.hostSession && loadingPeers.delete(fromId) && loadingPeers.size === 0) this.peerReady();
         if (msg?.t === "go" && msg.matchId === online.matchId && this.guestSession && fromId === peerIds[0]) this.begin();
+        if (msg?.t === "resync" && msg.matchId === online.matchId && this.hostSession && peerIds.indexOf(fromId) > 0) this.hostSession.requestFull();
       }),
     );
   }

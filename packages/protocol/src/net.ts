@@ -47,6 +47,8 @@ export interface NetInput {
 export interface NetSnapshot<TState = unknown, TEvent = unknown> {
   matchId: number;
   tick: number;
+  /** The tick of the snapshot this one is a delta from, or -1 for a full snapshot. */
+  base: number;
   /** Last consumed command and remaining buffer per player slot. Locally simulated slots have no entry. */
   inputAcks: ({ seq: number; queueDepth: number } | null)[];
   state: TState;
@@ -74,6 +76,8 @@ export type PeerControlMessage =
    */
   | { t: "loaded"; matchId: number }
   | { t: "go"; matchId: number }
+  /** The guest missed a snapshot and cannot apply the deltas after it: the host sends a full one. */
+  | { t: "resync"; matchId: number }
   | { t: "leave" };
 
 export interface PingPacket {

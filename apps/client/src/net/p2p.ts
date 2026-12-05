@@ -7,8 +7,8 @@ import type { ChatPacket, NetInput, OnlineMatchConfig, PeerControlMessage, PingP
 import type { GameSnapshot } from "./reconcile.ts";
 
 // Incompatible gameplay packets must use separate rooms, including cached clients from before a deploy.
-// Bumped when peers of two builds could not play together (v5: the snapshots have a data channel of their own).
-const APP_ID = "smash-arena-p2p-v5";
+// Bumped when peers of two builds could not play together (v6: snapshots are patches down to a unit's fields).
+const APP_ID = "smash-arena-p2p-v6";
 /** SCTP channel id for unreliable/unordered fast input (high id avoids trystero's auto-assigned data channel). */
 const FAST_INPUT_CHANNEL_ID = 100;
 /** Number of most recent inputs bundled into each unreliable packet to absorb packet loss without HoL blocking. */

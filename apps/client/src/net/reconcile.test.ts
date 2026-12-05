@@ -32,7 +32,7 @@ describe("netcode reconciliation", () => {
     const host = new HostSession(cfg);
     const guest = new GuestSession(cfg, 1);
     const oldSnapshot: GameSnapshot = {
-      matchId: CFG.matchId, tick: 600, state: {}, events: [], inputAcks: [null, { seq: 600, queueDepth: 0 }],
+      matchId: CFG.matchId, tick: 600, base: -1, state: {}, events: [], inputAcks: [null, { seq: 600, queueDepth: 0 }],
     };
     host.pushInput(1, toNetInput(CFG.matchId, 600, moveInput(-1, 0)));
     host.pushInput(1, guest.stepLocal(moveInput(1, 0)));
@@ -159,15 +159,15 @@ describe("netcode reconciliation", () => {
     const predictedX = championOfTeam(guest.state, 1).x;
     expect(predictedX).toBeGreaterThan(0);
 
-    let lastSnap: GameSnapshot | null = null;
+    const snaps: GameSnapshot[] = [];
     for (let t = 0; t < 3; t++) {
       host.pushInput(1, queued[t]);
       const { snapshot } = host.stepTick(emptyInput());
-      if (snapshot) lastSnap = snapshot;
+      if (snapshot) snaps.push(snapshot);
     }
-    expect(lastSnap).not.toBeNull();
-    // Apply snapshot that only acknowledged the first 3 inputs; 3 remain unacknowledged
-    guest.applySnapshot(lastSnap!);
+    expect(snaps.length).toBeGreaterThan(0);
+    // The last snapshot only acknowledged the first 3 inputs; 3 remain unacknowledged
+    for (const snap of snaps) expect(guest.applySnapshot(snap)).not.toBeNull();
     expect(guest.pendingCount).toBe(3);
     expect(championOfTeam(guest.state, 1).x).toBeCloseTo(predictedX, 4);
   });
@@ -187,9 +187,40 @@ describe("netcode reconciliation", () => {
     const newest = snaps[snaps.length - 1]!;
     const older = snaps[0]!;
 
-    expect(guest.applySnapshot(newest)).not.toBeNull();
+    for (const snap of snaps) expect(guest.applySnapshot(snap)).not.toBeNull();
     expect(guest.applySnapshot(older)).toBeNull();
     expect(guest.applySnapshot(newest)).toBeNull();
+    expect(guest.needsFull).toBe(false);
+  });
+
+  it("asks for a full snapshot after missing one, and is whole again once it comes", () => {
+    const host = new HostSession(CFG);
+    const guest = new GuestSession(CFG, 1);
+    let missed = 0;
+    let asked = false;
+    for (let t = 0; t < 400; t++) {
+      host.pushInput(1, guest.stepLocal(moveInput(t % 100 < 50 ? 1 : -1, 0)));
+      const { snapshot } = host.stepTick(moveInput(0, t % 70 < 35 ? 1 : -1));
+      if (!snapshot) continue;
+      // One snapshot in the fight is lost on the way: the deltas after it build on a state the guest never had.
+      if (t >= 250 && !missed) {
+        missed = snapshot.tick;
+        continue;
+      }
+      const res = guest.applySnapshot(JSON.parse(JSON.stringify(snapshot)) as GameSnapshot);
+      if (missed && !asked) {
+        expect(res).toBeNull();
+        expect(guest.needsFull).toBe(true);
+        asked = true;
+        host.requestFull();
+      }
+    }
+    expect(missed).toBeGreaterThan(0);
+    expect(asked).toBe(true);
+    expect(guest.needsFull).toBe(false);
+    expect(JSON.stringify(guest.state.obstacles)).toBe(JSON.stringify(host.state.obstacles));
+    expect(guest.state.units.map((u) => u.hp)).toEqual(host.state.units.map((u) => u.hp));
+    expect(guest.state.score).toEqual(host.state.score);
   });
 
   it("preserves press and cancel edges when trimming a burst guest input queue", () => {
@@ -295,12 +326,16 @@ describe("snapshot bandwidth and remote prediction", () => {
       last = snapshot;
       guest.applySnapshot(JSON.parse(wire) as GameSnapshot);
     }
-    // The first snapshot carries everything; later ones leave out what did not move (obstacles, floor, config).
+    // The first snapshot carries everything; later ones leave out what did not move (obstacles, floor, config), and of
+    // the units only the fields that changed.
+    expect(first!.base).toBe(-1);
     expect(Object.keys(first!.state)).toContain("obstacles");
+    expect(last!.base).toBeGreaterThan(0);
     expect(Object.keys(last!.state)).not.toContain("obstacles");
     expect(Object.keys(last!.state)).not.toContain("config");
     expect(Object.keys(last!.state)).toContain("units");
-    expect(sizes[sizes.length - 1]!).toBeLessThan(sizes[0]! / 2);
+    expect(JSON.stringify(last!.state)).not.toContain('"champion"');
+    expect(sizes[sizes.length - 1]!).toBeLessThan(sizes[0]! / 8);
     // Everything the guest did not predict matches the host exactly.
     expect(JSON.stringify(guest.state.obstacles)).toBe(JSON.stringify(host.state.obstacles));
     expect(guest.state.score).toEqual(host.state.score);
@@ -403,21 +438,21 @@ describe("snapshot bandwidth and remote prediction", () => {
 
     // Feed queueDepth = 0 repeatedly -> guest speeds up slightly (> 1).
     for (let i = 1; i <= 15; i++) {
-      guest.applySnapshot({ matchId: CFG.matchId, tick: first.tick + i * 3, inputAcks: [null, { seq: 0, queueDepth: 0 }], state: {}, events: [] });
+      guest.applySnapshot({ matchId: CFG.matchId, tick: first.tick + i * 3, base: first.tick + (i - 1) * 3, inputAcks: [null, { seq: 0, queueDepth: 0 }], state: {}, events: [] });
     }
     expect(guest.clockScale).toBeGreaterThan(1);
     expect(guest.clockScale).toBeLessThanOrEqual(1.025);
 
     // Feed queueDepth = 5 repeatedly -> guest slows down slightly (< 1).
     for (let i = 16; i <= 40; i++) {
-      guest.applySnapshot({ matchId: CFG.matchId, tick: first.tick + i * 3, inputAcks: [null, { seq: 0, queueDepth: 5 }], state: {}, events: [] });
+      guest.applySnapshot({ matchId: CFG.matchId, tick: first.tick + i * 3, base: first.tick + (i - 1) * 3, inputAcks: [null, { seq: 0, queueDepth: 5 }], state: {}, events: [] });
     }
     expect(guest.clockScale).toBeLessThan(1);
     expect(guest.clockScale).toBeGreaterThanOrEqual(0.975);
 
     // Feed queueDepth = 2 repeatedly -> settles back inside the deadzone (= 1).
     for (let i = 41; i <= 70; i++) {
-      guest.applySnapshot({ matchId: CFG.matchId, tick: first.tick + i * 3, inputAcks: [null, { seq: 0, queueDepth: 2 }], state: {}, events: [] });
+      guest.applySnapshot({ matchId: CFG.matchId, tick: first.tick + i * 3, base: first.tick + (i - 1) * 3, inputAcks: [null, { seq: 0, queueDepth: 2 }], state: {}, events: [] });
     }
     expect(guest.clockScale).toBe(1);
   });

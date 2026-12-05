@@ -1,17 +1,24 @@
 // Host-authoritative netcode engine: Host runs the sim at 60 Hz and emits 20 Hz snapshots;
 // Guest predicts its own champion locally and reconciles against authoritative snapshots.
 //
-// Snapshots are deltas: a top-level field of the match state is sent only when it changed since the previous
-// snapshot (the obstacles and the floor are most of the state and rarely change). This relies on the channel
-// being reliable and ordered, which the WebRTC data channel is.
+// Snapshots are deltas: a patch of what changed since the previous snapshot, down to the field of a unit
+// (statePatch.ts; the obstacles and the floor are most of the state and rarely change). Each names the snapshot it
+// builds on (`base`); a guest that missed one asks for a full snapshot (`resync`) and waits for it.
 
 import { playableChampions, type ChampionId } from "@smash/content";
 import { NET_SNAPSHOT_EVERY_TICKS, type OnlineMatchConfig, type NetInput, type NetSnapshot } from "@smash/protocol";
 import { championOfSlot, createMatch, emptyInput, step, type MatchState, type PlayerInput, type SimEvent } from "@smash/sim";
 import { RemoteInputBuffer, fromNetInput, toNetInput } from "./remoteInput.ts";
+import { applyStatePatch, diffState, type StatePatch } from "./statePatch.ts";
 
-/** `state` holds only the top-level fields that changed since the previous snapshot. */
-export type GameSnapshot = NetSnapshot<Partial<MatchState>, SimEvent>;
+/**
+ * A full snapshot (`base` -1) holds every field of the state in `state`; a delta holds in `state` the patch from the
+ * snapshot of tick `base`.
+ */
+export type GameSnapshot = NetSnapshot<Partial<MatchState> | StatePatch, SimEvent>;
+
+/** Never sent: the guest builds them itself from the match config. */
+const UNSENT_FIELDS: ReadonlySet<string> = new Set(["config", "training"]);
 
 /** What each player slot held during one tick (null for bots, which decide for themselves). */
 type TickInputs = (PlayerInput | null)[];
@@ -74,9 +81,9 @@ export class HostSession {
   readonly state: MatchState;
   private readonly remoteInputs: (RemoteInputBuffer | null)[];
   private readonly pendingEvents: SimEvent[] = [];
-  /** JSON of each top-level state field as last sent: unchanged fields are left out of the next snapshot. */
-  private readonly sent = new Map<string, string>();
-  private sentInitial = false;
+  /** The state as last sent, and its tick: the next snapshot is a patch from it. Null: the next one is full. */
+  private lastSent: MatchState | null = null;
+  private lastSentTick = -1;
   /** A snapshot fell due while the link was busy: the next tick it is clear sends one. */
   private snapshotOwed = false;
 
@@ -86,6 +93,11 @@ export class HostSession {
       if (slot === HOST_SLOT || this.state.config.players[slot]!.controller === "bot") return null;
       return new RemoteInputBuffer(cfg.matchId, { ...championOfSlot(this.state, slot).aim });
     });
+  }
+
+  /** A guest missed a snapshot (it asked with `resync`): the next one is full. */
+  requestFull(): void {
+    this.lastSent = null;
   }
 
   pushInput(slot: number, raw: unknown): void {
@@ -109,37 +121,26 @@ export class HostSession {
     let snapshot: GameSnapshot | null = null;
     this.snapshotOwed = shouldSnap && !canSend;
     if (shouldSnap && canSend) {
+      // The bots' memory goes too (co-op): the guest steps them in its prediction and must decide as the host does.
+      const full = this.lastSent === null;
+      const state = full ? this.allFields() : structuredClone(diffState(this.lastSent!, this.state, UNSENT_FIELDS));
       snapshot = {
         matchId: this.cfg.matchId,
         tick: this.state.tick,
+        base: full ? -1 : this.lastSentTick,
         inputAcks: this.remoteInputs.map((buffer) => buffer?.acknowledgement ?? null),
-        state: this.changedFields(),
+        state,
         events: this.pendingEvents.splice(0),
       };
+      this.lastSent = structuredClone(this.state);
+      this.lastSentTick = this.state.tick;
     }
     return { events, snapshot };
   }
 
-  /** A copy of the state fields that changed since the last snapshot. */
-  private changedFields(): Partial<MatchState> {
+  private allFields(): Partial<MatchState> {
     const out: Record<string, unknown> = {};
-    if (!this.sentInitial) {
-      for (const [key, value] of Object.entries(this.state)) {
-        if (key !== "config" && key !== "training") this.sent.set(key, JSON.stringify(value));
-        out[key] = structuredClone(value);
-      }
-      this.sentInitial = true;
-      return out as Partial<MatchState>;
-    }
-    for (const [key, value] of Object.entries(this.state)) {
-      // The bots' memory goes too (co-op): the guest steps them in its prediction and must decide as the host does.
-      if (key === "config" || key === "training") continue;
-      if (Array.isArray(value) && value.length === 0 && this.sent.get(key) === "[]") continue;
-      const json = JSON.stringify(value);
-      if (this.sent.get(key) === json) continue;
-      this.sent.set(key, json);
-      out[key] = structuredClone(value);
-    }
+    for (const [key, value] of Object.entries(this.state)) if (!UNSENT_FIELDS.has(key)) out[key] = structuredClone(value);
     return out as Partial<MatchState>;
   }
 }
@@ -159,6 +160,7 @@ export class GuestSession {
   private remoteCap = REMOTE_EXTRAPOLATION_TICKS;
   private emaQueue = TARGET_GUEST_QUEUE;
   private remoteStill: TickInputs = [];
+  private missedSnapshot = false;
 
   constructor(private readonly cfg: OnlineMatchConfig, private readonly localSlot: number) {
     this.state = buildOnlineMatch(cfg);
@@ -177,6 +179,11 @@ export class GuestSession {
     });
     this.remoteStill = this.remoteHold.map((input) => input && { ...emptyInput(), aim: input.aim });
     this.remoteTicks = 0;
+  }
+
+  /** A snapshot was missed: deltas cannot be applied until a full one comes (the client asks with `resync`). */
+  get needsFull(): boolean {
+    return this.missedSnapshot;
   }
 
   get pendingCount(): number {
@@ -213,9 +220,17 @@ export class GuestSession {
         !snap.state || typeof snap.state !== "object" || !Array.isArray(snap.events)) return null;
     const ack = snap.inputAcks?.[this.localSlot];
     if (!ack || !Number.isSafeInteger(ack.seq) || ack.seq < 0 || !Number.isSafeInteger(ack.queueDepth) || ack.queueDepth < 0) return null;
+    const full = snap.base === -1;
+    if (!full && snap.base !== this.lastSnapTick) {
+      this.missedSnapshot = true;
+      return null;
+    }
+    this.missedSnapshot = false;
     this.lastSnapTick = snap.tick;
     this.emaQueue = this.emaQueue * (1 - QUEUE_EMA_ALPHA) + ack.queueDepth * QUEUE_EMA_ALPHA;
-    const auth = { ...this.lastAuth, ...snap.state } as MatchState;
+    const auth = full
+      ? { ...this.lastAuth, ...(snap.state as Partial<MatchState>) } as MatchState
+      : applyStatePatch(this.lastAuth, snap.state as StatePatch);
     this.lastAuth = auth;
     this.pendingInputs = this.pendingInputs.filter((i) => i.seq > ack.seq);
 
