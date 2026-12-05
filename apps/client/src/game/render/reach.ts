@@ -1,0 +1,47 @@
+// What a button covers on the floor, for the preview drawn while the pointer rests on its slot (ReachPreview.ts):
+// how far it reaches from the champion, and the area it strikes. Pure: read off the ability's own data, so the floor
+// shows the same metres as its description (docs/WRITING.md "Distances").
+
+import type { Ability, Champion } from "@smash/content";
+
+export interface Reach {
+  /** How far from the champion it reaches: a shot's range, a point it can be cast at, a blink, a dash, a leap. */
+  reach?: number;
+  /**
+   * The area it strikes: round the champion (`self`), or round the point it is cast at, drawn at the edge of its reach
+   * along the aim (`edge`): how big, as far as it goes.
+   */
+  area?: { radius: number; at: "self" | "edge" };
+}
+
+/** Kinds whose `radius` is an area round the point they are cast at. */
+const AREA_AT_POINT = new Set<Ability["kind"]>(["groundAoe", "ring", "mirrors", "slowDome", "smash", "gravityWell"]);
+/** Kinds whose `radius` is an area round the champion. */
+const AREA_ROUND_SELF = new Set<Ability["kind"]>(["nova", "brace", "channel", "melt", "buff", "rewind"]);
+/** Kinds with a reach that is not a distance the floor can show: a flight bouncing off walls. */
+const NO_REACH = new Set<Ability["kind"]>(["ricochet"]);
+
+const num = (o: unknown, key: string): number | undefined => {
+  const v = (o as Record<string, unknown> | undefined)?.[key];
+  return typeof v === "number" && v > 0 ? v : undefined;
+};
+
+/** What `a` (a button of `champ`, or its EX version) covers, or null for a button with no distance to show. */
+export function reachOf(a: Ability, champ: Champion): Reach | null {
+  const out: Reach = {};
+  if (a.kind === "companionCommand") {
+    const cmd = champ.companion?.command;
+    out.reach = num(cmd, "maxRange");
+    // What the thing does where it lands: a well's pull, a light, a chase, a circle; a sentry's shots.
+    const r = num(cmd, "radius") ?? (cmd?.kind === "sentry" ? num(cmd, "range") : undefined);
+    if (r) out.area = { radius: r, at: "edge" };
+  } else if (!NO_REACH.has(a.kind)) {
+    // A point it is cast at (smash, a pleat) stands its `distance` ahead; a kick back (recoil) carries her that far.
+    const ahead = a.kind === "smash" || a.kind === "gravityWell" || a.kind === "recoil" ? num(a, "distance") : undefined;
+    out.reach = num(a, "range") ?? num(a, "maxRange") ?? num(a, "punishRange") ?? ahead;
+    const r = num(a, "radius");
+    if (r && AREA_AT_POINT.has(a.kind)) out.area = { radius: r, at: out.reach ? "edge" : "self" };
+    else if (r && AREA_ROUND_SELF.has(a.kind)) out.area = { radius: r, at: "self" };
+  }
+  return out.reach || out.area ? out : null;
+}

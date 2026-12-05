@@ -40,8 +40,9 @@ Three things about ability text were not working, seen on Jana's Fake Out card i
 - Every description and its translation were rewritten (all fifteen champions): metres, plain words, Russian terms.
 - A balance change to a range or a shove now fails `content.test.ts` until the description's metres follow, as a
   change to damage always did; the band used to absorb small changes.
-- A player reads a number they cannot measure on screen to the metre. It is still a better guide than a band of
-  7 m, it compares across kits exactly, and it is the convention of the genre.
+- A player cannot measure a metre on screen, so the floor shows it: while the pointer rests on a slot, its reach and
+  its area are drawn round the champion (`render/ReachPreview.ts`, from `render/reach.ts`). A slot's label ("Companion.",
+  "Ultimate.") is no longer written in front of a description: the key says it, and R is not always a companion.
 - The test found what the old one let through: a key letter (C) in the prose is allowed, any other Latin word is not.
 - A third language brings its own glossary, story words and unit of distance (`terms`, `shoveWords`, `narrative`,
   `metre` in its row of `TRANSLATIONS`).

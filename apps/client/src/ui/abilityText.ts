@@ -1,7 +1,7 @@
 // What a button says about itself, outside React: its cost, and its description as HTML in the classes RichText.tsx
 // draws (the HUD is plain DOM, game/Hud.ts). The menu's panel and the fight's tooltip and kit sheet read the same.
 
-import { STATUSES, parseRich, rules, type Ability } from "@smash/content";
+import { STATUSES, exBaseOf, parseRich, rules, type Ability } from "@smash/content";
 import { EX_KEY_LABEL } from "./icons.ts";
 import { abilityDescription } from "../i18n/content.ts";
 import { t } from "../i18n/t.ts";
@@ -9,9 +9,11 @@ import { t } from "../i18n/t.ts";
 /** What a press costs, in words ("25 energy, 10 s cooldown"), or null for a button that costs nothing worth saying. */
 export function abilityCost(a: Ability): string | null {
   if (a.energyCost === rules.energy.max) return t("full energy bar");
+  // An EX version always costs its quarter of the bar and runs on its button's cooldown: it says only what differs.
+  const base = exBaseOf(a.id);
   const parts: string[] = [];
-  if (a.energyCost) parts.push(t("{{n}} energy", { n: a.energyCost }));
-  if (a.cooldown >= 1) parts.push(t("{{n}} s cooldown", { n: a.cooldown }));
+  if (a.energyCost && !base) parts.push(t("{{n}} energy", { n: a.energyCost }));
+  if (a.cooldown >= 1 && a.cooldown !== base?.cooldown) parts.push(t("{{n}} s cooldown", { n: a.cooldown }));
   // An EX's own timer (Fanfire), beside a button's cooldown too short to say.
   if (a.exCooldown) parts.push(t("{{n}} s cooldown", { n: a.exCooldown }));
   return parts.length ? parts.join(", ") : null;

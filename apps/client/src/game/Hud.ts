@@ -95,6 +95,11 @@ export class Hud {
   private roundTitleShown = "";
   /** Fired once each time the energy bar fills up. */
   onEnergyFull: (() => void) | null = null;
+  /** Fired when the pointer comes to rest on a slot or leaves it: what its button covers is drawn on the floor (ReachPreview). */
+  onPreview: ((slot: AbilitySlot | null, ex: boolean) => void) | null = null;
+  /** The slot under the pointer, and the preview last asked for ("slot" or "slot:ex", "" for none). */
+  private hovered: AbilitySlot | null = null;
+  private previewed = "";
 
   constructor(
     private readonly root: HTMLElement,
@@ -215,8 +220,14 @@ export class Hud {
       // A click on a slot is no press: the game counts the mouse buttons over the arena only (Game.onButtons).
       const slot = el.dataset.slot as AbilitySlot;
       const a = champ.abilities[slot]!;
-      el.addEventListener("pointerenter", () => this.showTip(el, slot, abilityTipHtml(a, keyLabel(slot))));
-      el.addEventListener("pointerleave", () => this.hideTip(slot));
+      el.addEventListener("pointerenter", () => {
+        this.hovered = slot;
+        this.showTip(el, slot, abilityTipHtml(a, keyLabel(slot)));
+      });
+      el.addEventListener("pointerleave", () => {
+        if (this.hovered === slot) this.hovered = null;
+        this.hideTip(slot);
+      });
     }
     const motes = document.createElement("span");
     motes.className = "motes";
@@ -305,6 +316,13 @@ export class Hud {
   update(state: MatchState, me: ChampionUnit, dt: number, exHeld = false): void {
     const champ = getChampion(me.champion);
     this.sheet.classList.toggle("ex-on", exHeld);
+    // The floor shows what the hovered button covers: its EX version's while the modifier is held.
+    const hoveredEx = !!this.hovered && exHeld && !!champ.abilities[this.hovered]?.ex;
+    const preview = this.hovered ? `${this.hovered}${hoveredEx ? ":ex" : ""}` : "";
+    if (preview !== this.previewed) {
+      this.previewed = preview;
+      this.onPreview?.(this.hovered, hoveredEx);
+    }
     // The frames: the same bars as over the units (Overlay.ts), with the health as a number. A fallen champion's
     // frame goes dark. An enemy's health is shown here even while the fog hides the enemy: the frame says how the
     // round stands, not where anyone is.

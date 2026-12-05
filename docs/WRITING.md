@@ -20,7 +20,8 @@ how long and to whom. Write it as a referee would:
 - **One word for one thing, in every kit.** A copy that a hit ends *breaks* (*исчезает* in Russian), in every
   description of every kit that has copies. A wind-up is a *wind-up* (*подготовка*). See the word list (§8).
 - **The subject is the champion**, left out where the sentence still reads ("Slams the ground ahead…"), or *she*/*he*
-  as the kit says. A companion description starts with `Companion.`, an ultimate's with `Ultimate.`.
+  as the kit says. No label of the slot in front ("Companion.", "Ultimate."): the card's key says it, and R is not
+  always a companion (ADR 0036).
 - **A status is its tag** (`[stun]`), not an adjective next to it ("stunned"). A mechanic, another button or a companion
   is a `*term*`.
 
@@ -33,7 +34,7 @@ applies to it: its terms (§5), no English word but a name in a translation (§7
 2. What it does to whom it hits: damage, statuses, a shove. `: {13 damage}, [slow] {30%} for {1 s}`.
 3. The conditions: a wall slam, the companion, a charge, what an ally gets. One clause each, most common first.
 
-Cut what the player cannot use: how it looks, why it exists, what it is like.
+Cut what the player cannot use: how it looks, why it exists, what it is like. Never put two values side by side ("up to {13 m} {1 s} later"): they read as one; a word goes between them.
 
 An **EX version** says only what is different, and names its button: `As *Fake Out*; the copy that breaks also leaves a
 cloud of feathers within {3 m}: …`. It is read just under its button's text, never alone.
@@ -53,6 +54,9 @@ of the champion's own numbers (`content.test.ts`): change the data, change the d
 | `{4}` | `{4}` | a count |
 
 ## 4. Distances: in metres
+
+The player sees them: while the pointer rests on a slot in a fight, the floor shows the button's reach round the
+champion and the area it strikes (`render/reach.ts`, `render/ReachPreview.ts`), read off the same data.
 
 A distance is said in metres: `{8 m}`, `{8 м}`. It is one of the ability's own distances (a range, a radius, a wall's
 length, a shove, how far a blink goes, blind's sight), exactly or rounded to the half metre (`{1 m}` for a radius of
@@ -127,11 +131,11 @@ One word for one thing, in every kit. Add a row when a new mechanic needs one.
 
 - `packages/content/src/content.test.ts` ("ability descriptions"): every number marked and the champion's own; every
   `{… m}` one of the ability's distances; a named `*Knockback*` gives its metres, a light one says `{light}`; no word of
-  the old distance scale; no `NARRATIVE_WORDS` (`rich.ts`); a capital at the start, a full stop at the end; the length.
+  the old distance scale; no `NARRATIVE_WORDS` (`rich.ts`); no two values side by side; a capital at the start, a full stop at the end; the length.
 - `apps/client/src/i18n/i18n.test.ts` (per language): the same numbers, metres, statuses and terms as the English
   (terms read through the language's glossary); metres in the language's unit; no Latin word in the prose but a name
   or a key; no term of the glossary left in English; the champion's glossary holds only its own terms; no word of the
-  language's narrative list; the length; the blurb and role keep only names in Latin letters.
+  language's narrative list; no two values side by side; the length; the blurb and role keep only names in Latin letters.
 - `i18n.test.ts` also names a translation whose English changed since it was made: redo it, then `pnpm i18n:sync`.
 
 Checklist for a new or changed description: §1 read aloud (would a referee say it?), §2 order, numbers and metres

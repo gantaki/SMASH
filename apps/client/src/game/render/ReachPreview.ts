@@ -1,0 +1,110 @@
+// What a button covers, drawn on the floor while the pointer rests on its slot in the HUD (Hud.onPreview): a ring at
+// its reach round the viewer's champion, and the area it strikes (round her, or at the edge of the reach, up the
+// screen). The metres of its description, made visible (docs/WRITING.md "Distances"). Presentation only.
+//
+// Every button's shapes are built once, when the match is set up, and kept hidden: hovering a slot only shows one, so
+// nothing is built, uploaded or compiled in a fight (docs/PERFORMANCE.md; warmHidden compiles them with the scene).
+
+import * as THREE from "three";
+import { getChampion, type Ability, type AbilitySlot } from "@smash/content";
+import { basic } from "./gfx.ts";
+import { reachOf, type Reach } from "./reach.ts";
+
+/** The look of the preview: a line at the reach, a faint floor inside it, a brighter area. */
+const LOOK = {
+  /** How wide the line is, metres. */
+  line: 0.08,
+  lineOpacity: 0.8,
+  /** The floor inside the reach. */
+  reachFill: 0.06,
+  areaFill: 0.2,
+  areaLine: 0.9,
+  /** Just above the floor and the zone's own paint. */
+  lift: 0.04,
+  segments: 128,
+} as const;
+
+interface Shapes {
+  reach: Reach;
+  root: THREE.Group;
+  /** The area drawn at the edge of the reach, moved along the aim each frame. */
+  edge: THREE.Group | null;
+}
+
+const flatRing = (r: number, w: number): THREE.BufferGeometry => new THREE.RingGeometry(Math.max(0, r - w), r, LOOK.segments).rotateX(-Math.PI / 2);
+const flatDisc = (r: number): THREE.BufferGeometry => new THREE.CircleGeometry(r, LOOK.segments).rotateX(-Math.PI / 2);
+
+function build(reach: Reach, color: THREE.ColorRepresentation): Shapes {
+  const root = new THREE.Group();
+  root.visible = false;
+  root.renderOrder = 2;
+  const mesh = (g: THREE.BufferGeometry, opacity: number): THREE.Mesh => {
+    const m = new THREE.Mesh(g, basic(color, opacity));
+    m.renderOrder = 2;
+    return m;
+  };
+  if (reach.reach) root.add(mesh(flatRing(reach.reach, LOOK.line), LOOK.lineOpacity), mesh(flatDisc(reach.reach), LOOK.reachFill));
+  let edge: THREE.Group | null = null;
+  if (reach.area) {
+    const area = new THREE.Group();
+    area.add(mesh(flatRing(reach.area.radius, LOOK.line), LOOK.areaLine), mesh(flatDisc(reach.area.radius), LOOK.areaFill));
+    root.add(area);
+    if (reach.area.at === "edge") edge = area;
+  }
+  return { reach, root, edge };
+}
+
+export class ReachPreview {
+  readonly root = new THREE.Group();
+  /** Each button's shapes, by slot, and its EX version's. */
+  private readonly shapes = new Map<string, Shapes>();
+  private shown: Shapes | null = null;
+
+  constructor(champion: string) {
+    const champ = getChampion(champion);
+    for (const [slot, a] of Object.entries(champ.abilities) as [AbilitySlot, Ability | undefined][]) {
+      if (!a) continue;
+      for (const [key, v] of [[slot, a], [`${slot}:ex`, a.ex]] as const) {
+        const reach = v && reachOf(v, champ);
+        if (!v || !reach) continue;
+        const s = build(reach, v.color);
+        this.shapes.set(key, s);
+        this.root.add(s.root);
+      }
+    }
+  }
+
+  /** Shows what a slot's button (or its EX version) covers, or nothing. */
+  show(slot: AbilitySlot | null, ex = false): void {
+    const next = slot ? (this.shapes.get(ex ? `${slot}:ex` : slot) ?? (ex ? this.shapes.get(slot) : undefined) ?? null) : null;
+    if (next === this.shown) return;
+    if (this.shown) this.shown.root.visible = false;
+    if (next) next.root.visible = true;
+    this.shown = next;
+  }
+
+  get showing(): boolean {
+    return this.shown !== null;
+  }
+
+  /** Follows the champion (at x, z) and puts an area cast at a point at the edge of the reach, along (dirX, dirZ). */
+  update(x: number, z: number, dirX: number, dirZ: number): void {
+    const s = this.shown;
+    if (!s) return;
+    s.root.position.set(x, LOOK.lift, z);
+    if (s.edge && s.reach.reach) {
+      const d = Math.hypot(dirX, dirZ) || 1;
+      s.edge.position.set((dirX / d) * s.reach.reach, 0, (dirZ / d) * s.reach.reach);
+    }
+  }
+
+  dispose(): void {
+    this.root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh) return;
+      m.geometry.dispose();
+      (m.material as THREE.Material).dispose();
+    });
+    this.root.removeFromParent();
+  }
+}

@@ -195,6 +195,7 @@ describe.each(LANGUAGES)("%s", (id, tr) => {
               if (s.kind === "term") expect(translatedTerms.has(s.text), `${a.id}: *${s.text}* is said in the language (its glossary)`).toBe(false);
             }
             for (const w of tr.narrative) expect(d!, `${a.id}: "${w.source}" tells a story; say what happens (docs/WRITING.md)`).not.toMatch(w);
+            expect(d!, `${a.id}: two values with nothing between them`).not.toMatch(/\{[^}]*\d[^}]*\}\s+\{[^}]*\d[^}]*\}/);
             expect(d!.length).toBeLessThanOrEqual(tr.fit.descriptionMaxLength);
           });
         }

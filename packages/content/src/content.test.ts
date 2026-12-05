@@ -834,6 +834,8 @@ describe("ability descriptions (rich.ts)", () => {
         }
         const plain = richToPlain(a.description);
         expect(plain, `${a.id}: a distance in a word of the old scale; say it in metres`).not.toMatch(OLD_DISTANCE_WORDS);
+        // Two numbers side by side ("up to {13 m} {1 s} later") read as one: a word goes between them (docs/WRITING.md §2).
+        expect(a.description, `${a.id}: two values with nothing between them`).not.toMatch(/\{[^}]*\d[^}]*\}\s+\{[^}]*\d[^}]*\}/);
         // Plain words (docs/WRITING.md "Voice"): what the button does, not a story about it.
         for (const w of NARRATIVE_WORDS) expect(plain, `${a.id}: "${w.source}" tells a story; say what happens`).not.toMatch(w);
         const shoves = knockbacksIn(subject);
