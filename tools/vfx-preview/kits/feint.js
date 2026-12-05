@@ -133,18 +133,17 @@ void main(){ vec2 p=vL.xz; float d=abs(p.x)/0.62+abs(p.y)/1.0;
   gl_FragColor=uUnder>0.0?vec4(uDark,clamp(v,0.0,1.0)*uUnder):vec4(palCol(v*1.3)*smoothstep(0.02,0.2,v),1.0);
   ${END}`;
 // The Hall of Mirrors on the floor: a circle, a pentagon joining the five places (not a five-pointed star: that reads
-// as an occult sign), a diamond at each place. uOn draws the circle round and the pentagon in; uA fades it all.
+// as an occult sign), a diamond at each place. uOn fades the whole drawing in at once; uA fades it all.
 const HALL_FLOOR = `uniform float uR,uA,uOn,uRot; ${PALU} varying vec3 vL; ${NOISE}
 float seg(vec2 p,vec2 a,vec2 b){ vec2 pa=p-a,ba=b-a; float h=clamp(dot(pa,ba)/dot(ba,ba),0.0,1.0); return length(pa-ba*h); }
 void main(){ vec2 p=vL.xz; float r=length(p);
-  float ang=fract((atan(p.x,p.y)-uRot)/6.2831853+1.0);
-  float ring=exp(-pow((r-uR)*8.0,2.0))*smoothstep(uOn*1.05,uOn*1.05-0.04,ang)+exp(-pow((r-uR*0.96)*30.0,2.0))*0.35*uOn;
+  float ring=exp(-pow((r-uR)*8.0,2.0))+exp(-pow((r-uR*0.96)*30.0,2.0))*0.35;
   float lines=0.0, dots=0.0;
   for(int i=0;i<5;i++){ float a=uRot+6.2831853*float(i)/5.0, b=uRot+6.2831853*float(i+1)/5.0;
     vec2 A=vec2(sin(a),cos(a))*uR, B=vec2(sin(b),cos(b))*uR;
     lines=max(lines,exp(-pow(seg(p,A,B)*14.0,2.0)));
     vec2 q=p-A; float dd=abs(q.x)/0.75+abs(q.y)/0.75; dots=max(dots,exp(-pow((dd-1.0)*9.0,2.0))+smoothstep(1.0,0.3,dd)*0.25); }
-  float v=(ring*0.6+lines*0.32*smoothstep(0.5,1.0,uOn)+dots*0.75*smoothstep(0.2,0.6,uOn))*uA;
+  float v=(ring*0.6+lines*0.32+dots*0.75)*uOn*uA;
   gl_FragColor=uUnder>0.0?vec4(uDark,clamp(v,0.0,1.0)*uUnder):vec4(palCol(v*1.0)*smoothstep(0.02,0.2,v),1.0);
   ${END}`;
 

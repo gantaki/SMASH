@@ -279,7 +279,7 @@ K.vortex = (r, { arms = 3, twist = 2.4, spin = 2, eye = 0.12, pal } = {}) => {
   m.scale.setScalar(r); return m;
 };
 
-// A ring of marks (runes, seams) on the floor: uN blocks around radius 0.85 of the unit disc, lit to uOn.
+// A ring of marks (runes, seams) on the floor: uN blocks around radius 0.85 of the unit disc; uOn fades it all at once.
 const RUNES_FRAG = `uniform float uA,uSeed,uTime,uN,uOn,uRot; ${PALU} varying vec3 vL; ${NOISE}
 void main(){ vec2 p=vL.xz; float r=length(p); float a01=fract((atan(p.y,p.x)+uRot)/6.2831853); float f=fract(a01*uN);
   float cell=floor(a01*uN);
@@ -287,7 +287,7 @@ void main(){ vec2 p=vL.xz; float r=length(p); float a01=fract((atan(p.y,p.x)+uRo
   float band=smoothstep(0.035,0.0,abs(r-0.86)-0.035);
   float block=smoothstep(0.0,0.08,f)*smoothstep(1.0,0.82,f);
   float rim=exp(-pow((r-0.93)*60.0,2.0))+exp(-pow((r-0.79)*60.0,2.0));
-  float lit=smoothstep(cell,cell+1.0,uOn*uN); // cells 0..N-1 light in turn as uOn goes 0 to 1
+  float lit=uOn;
   float v=(band*block*(0.35+0.9*glyph)+rim*0.5)*uA*lit;
   gl_FragColor=uUnder>0.0?vec4(uDark,clamp(v,0.0,1.0)*uUnder):vec4(palCol(v*1.2)*smoothstep(0.03,0.2,v),1.0);
   ${END}`;

@@ -51,13 +51,13 @@ export const CODE_VFX = {
   cairn_wall: { on: ["wall"], module: "RaiseWall.ts" },
   /** A bow wave of light under the charge, a scrape and dust behind; Landslide's ram of slabs, crack and shards (Ram.ts). */
   cairn_ram: { on: ["dash"], module: "Ram.ts" },
-  /** Slabs stand round him and runes count the second; the burst throws the slabs out (Stoneskin.ts). */
+  /** Slabs stand round him, a ring of runes fades in; the burst throws the slabs out (Stoneskin.ts). */
   cairn_stoneskin: { on: ["brace"], module: "Stoneskin.ts" },
   /** A crack of light along the line, slabs heaving on both sides; the furrow's dark trench with light on its floor (FaultLine.ts). */
   cairn_fault: { on: ["fault"], module: "FaultLine.ts" },
   /** Rings and dust round the Boulder: a scrape as it rolls, grit on a bounce, a thud as it curls up (Boulder.ts). */
   cairn_boulder: { on: ["roll"], module: "Boulder.ts" },
-  /** Rings and dust as the walls rise, runes lit and going out one by one, a slam's double ring (Colosseum.ts). */
+  /** Rings and dust as the walls rise, a ring of runes fading in and out, a slam's double ring (Colosseum.ts). */
   cairn_colosseum: { on: ["ring"], module: "Colosseum.ts" },
 } as const satisfies Record<string, { on: readonly CodeHook[]; module: string }>;
 

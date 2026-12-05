@@ -130,7 +130,7 @@ void main(){ float z=vL.z, s=z/uL; float mpp=max(fwidth(z),1e-4);
   else { float v=(crack*rev*(1.0-0.8*uCool)*0.75+front*0.25)*uA*uGain; gl_FragColor=vec4(palCol(v)*smoothstep(0.02,0.2,v),1.0); }
   ${END}`;
 const crackLine = (L, W = 1, under = 0.6) => K.under(stripMesh(CRACKLINE, L, W, { uCool: { value: 0 } }, { gw: 1.1 }), under);
-// A ring of carved runes at uR0 m: three strokes per cell, lit in turn up to uOn (0..1), engraved by the dark pass.
+// A ring of carved runes at uR0 m: three strokes per cell, engraved by the dark pass; uOn (0..1) fades the whole ring at once.
 const RUNES = `uniform float uA,uN,uOn,uRot,uR0,uSeed,uTime; ${PALU} varying vec3 vL; ${NOISE}
 float seg(vec2 p,vec2 a,vec2 b){ vec2 pa=p-a,ba=b-a; float h=clamp(dot(pa,ba)/dot(ba,ba),0.0,1.0); return length(pa-ba*h); }
 void main(){ vec2 p=vL.xz; float r=length(p); float a=atan(p.y,p.x)+uRot; float q=fract(a/6.2831853)*uN; float cell=floor(q);
@@ -140,7 +140,7 @@ void main(){ vec2 p=vL.xz; float r=length(p); float a=atan(p.y,p.x)+uRot; float 
     vec2 B=(vec2(hash(vec3(cc,fk+3.0,uSeed+2.1)),hash(vec3(cc,fk+11.0,uSeed+2.1)))-0.5)*vec2(cw*0.5,0.34); d=min(d,seg(c,A,B)); }
   float glyph=1.0-smoothstep(0.022,0.05,d);
   float rims=exp(-pow((r-uR0-0.3)*36.0,2.0))+exp(-pow((r-uR0+0.3)*36.0,2.0));
-  float lit=smoothstep(cell,cell+1.0,uOn*uN);
+  float lit=uOn;
   float v=(glyph*0.7+rims*0.22)*lit*uA;
   if(uUnder>0.0) gl_FragColor=vec4(uDark,clamp(v*1.3,0.0,1.0)*uUnder); else gl_FragColor=vec4(palCol(v)*smoothstep(0.02,0.2,v),1.0);
   ${END}`;
@@ -356,7 +356,7 @@ K.kit("cairn", {
         if (this.runes.visible) {
           const u = this.runes.material.uniforms;
           this.runes.position.set(c.x, 0.05, c.z);
-          u.uOn.value = clamp01(k * 1.15);
+          u.uOn.value = clamp01(t / 0.15);
           u.uRot.value = 0.25 * t;
           u.uA.value = t < blow ? 0.55 + 0.45 * easeIn(k) : 1 - clamp01((t - blow) / 0.45);
         }
@@ -574,7 +574,7 @@ K.kit("cairn", {
         h.bodyMat.color.copy(this.body).lerp(this.stone, g);
         // Runes count the second down.
         this.rn.visible = t >= on && t < end + 0.05; this.rn.position.set(p.x, 0.05, p.z);
-        const ru = this.rn.material.uniforms; ru.uOn.value = clamp01(s / 1.0); ru.uA.value = 0.75; ru.uRot.value = 0.3;
+        const ru = this.rn.material.uniforms; ru.uOn.value = clamp01(s / 0.2); ru.uA.value = 0.75; ru.uRot.value = 0.3;
         if (ev(on)) { ring(p.x, p.z, 0.4, 1.5, 0.25, 0.2, 0.6); K.dustRing(p.x, p.z, 0.8, 8, { tint: SAND, op: 0.3, speed: 1.6, life: 0.6, size: [0.5, 1.2] }); }
         if (t > on + 0.15 && t < end && dt > 0) { if (Math.random() < 0.35) { const a = rand(0, TAU); K.P.emit(p.x + Math.cos(a) * 0.85, rand(0.3, 1.2), p.z + Math.sin(a) * 0.85, { spd: 0, vy: 1.1, col: K.YEL, col2: K.P1, life: 0.6, size: 0.14 }); } }
         // A blow lands and does nothing.
@@ -745,7 +745,7 @@ K.kit("cairn", {
         if (t >= up && t < down) e = 0.22 + 1.4 * Math.exp(-(t - up) * 4) + (t > slam ? 1.6 * Math.exp(-(t - slam) * 6) : 0);
         if (t > down - 1 && t < down) e *= Math.max(0, (down - t) / 1);
         this.mat.emissiveIntensity = e;
-        // Runes: drawn round on the wind-up, turning while it stands, going out one by one in its last second.
+        // Runes: fade in on the wind-up, turning while it stands, fading out over its last second.
         const ru = this.rn.material.uniforms; this.rn.visible = t < down;
         ru.uOn.value = t < up ? t / cast : t < down - 1 ? 1 : Math.max(0, (down - t) / 1);
         ru.uA.value = t < up ? 0.8 : 0.7; ru.uRot.value = t < up ? 0 : (t - up) * 0.12;

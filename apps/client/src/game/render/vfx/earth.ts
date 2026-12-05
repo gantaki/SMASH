@@ -243,8 +243,8 @@ export function earthRing(kit: Kit, x: number, z: number, r0: number, r1: number
 }
 
 /**
- * A ring of carved runes at uR0 m (the mesh is scaled to uR0 + 0.45): three strokes a cell, lit in turn up to uOn
- * (0 to 1), turned by uRot; the dark pass engraves them.
+ * A ring of carved runes at uR0 m (the mesh is scaled to uR0 + 0.45): three strokes a cell, turned by uRot; the dark
+ * pass engraves them. uOn (0 to 1) fades the whole ring in and out at once: it is never drawn round rune by rune.
  */
 const RUNES_FRAG = /* glsl */ `
 uniform float uA, uN, uOn, uRot, uR0, uS, uSeed, uTime;
@@ -267,7 +267,7 @@ void main() {
   }
   float glyph = 1.0 - smoothstep(0.022, 0.05, d);
   float rims = exp(-pow((r - uR0 - 0.3) * 36.0, 2.0)) + exp(-pow((r - uR0 + 0.3) * 36.0, 2.0));
-  float lit = smoothstep(cell, cell + 1.0, uOn * uN);
+  float lit = uOn;
   float v = (glyph * 0.7 + rims * 0.22) * lit * uA;
   if (uUnder > 0.0) gl_FragColor = vec4(uDark, clamp(v * 1.3, 0.0, 1.0) * uUnder);
   else gl_FragColor = vec4(palCol(v) * smoothstep(0.02, 0.2, v), 1.0);

@@ -1,5 +1,5 @@
 // Cairn's Stoneskin (a brace): while he braces, seven slabs of his stone stand up round him and lean in, their cracks
-// filling with his light, and a ring of runes at his feet lights one rune at a time to count the second down. The burst
+// filling with his light (brighter as the second runs), and a ring of runes at his feet fades in. The burst
 // (the brace's `nova`): the slabs fly outward, two rings go out, the ground at his feet cracks, dust is thrown out.
 
 import * as THREE from "three";
@@ -12,8 +12,8 @@ const SLABS = 7;
 const SLAB_R = 1.15;
 const SLAB_RISE = 0.15;
 const SLAB = stoneBox(0.62, 1.5, 0.24);
-/** The runes' radius (m) and how many. */
-const RUNES = { r: 1.35, n: 9 };
+/** The runes' radius (m), how many, and the seconds they take to fade in. */
+const RUNES = { r: 1.35, n: 9, fade: 0.2 };
 /** The glow in the slabs' cracks: at rest, how much it gains as the second runs. */
 const GLOW = { base: 0.2, gain: 0.45 };
 
@@ -68,7 +68,7 @@ export class Stoneskin {
     h.mat.emissiveIntensity = GLOW.base + GLOW.gain * done;
     h.runes.position.set(x, 0.05, z);
     const u = h.runes.material.uniforms;
-    u.uOn!.value = done;
+    u.uOn!.value = Math.min(1, h.t / RUNES.fade);
     u.uA!.value = 0.75;
     u.uRot!.value = 0.3;
     if (dt > 0 && Math.random() < 0.35) {
