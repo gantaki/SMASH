@@ -193,6 +193,22 @@ describe("the Press", () => {
     expect(s.b.x).toBeLessThan(steps[0]!.half);
   });
 
+  it("slams a body shoved into it as it moves once, not twice", () => {
+    const s = scene();
+    place(s.a, 0, 6);
+    place(s.b, 0, -5);
+    s.toSuddenDeath();
+    s.run(rules.press.warn + 2 * TICK_DT);
+    expect(s.state.press!.half).toBeLessThan(outline.halfWidth);
+    // Thrown at the moving wall from close by: the shove reaches it while it is still on its way in.
+    place(s.b, s.state.press!.half - arena.wallMargin - 0.3, -5);
+    const hp = s.b.hp;
+    knock({ state: s.state, events: [], rng: createRng(1), dt: TICK_DT }, s.b, 1, 0, 3, 0.2, s.a);
+    const ev = s.run(0.6);
+    expect(of(ev, "slam").filter((e) => e.unit === s.b.id)).toHaveLength(1);
+    expect(hp - s.b.hp).toBe(rules.slam.damage + rules.spikes.slamDamage);
+  });
+
   it("crushes what stands where it passes, and only that", () => {
     const s = scene();
     place(s.a, 0, 2);

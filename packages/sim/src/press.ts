@@ -85,7 +85,7 @@ function crush(ctx: Ctx, axis: "x" | "z", half: number): void {
 
 /**
  * Whoever on the ground a moving wall has reached is set back inside it and, the first time this step, struck: a slam
- * into the wall (impact.ts: pressStrike). One up on a perch is brought down first. One in the air is passed over: it
+ * into the wall (impact.ts: pressStrike), unless a shove slammed it this tick already. One up on a perch is brought down first. One in the air is passed over: it
  * comes down inside the wall, which its landing sees to. The orb is pushed in, as a wall pushes it.
  */
 function strike(ctx: Ctx, axis: "x" | "z", half: number, struck: number[]): void {
@@ -102,6 +102,8 @@ function strike(ctx: Ctx, axis: "x" | "z", half: number, struck: number[]): void
     else u.z = sign * limit;
     if (struck.includes(u.id)) continue;
     struck.push(u.id);
+    // Slammed already this tick (a shove into this very wall): one slam, not two.
+    if (ctx.events.some((e) => e.t === "slam" && e.unit === u.id)) continue;
     const c: Contact = { nx: axis === "x" ? -sign : 0, nz: axis === "z" ? -sign : 0, depth: 0, solid: { what: "wall" }, body: ARENA_WALL.body, spiked: spikedWall(state) || !!ARENA_WALL.spiked };
     pressStrike(ctx, u, c);
   }
