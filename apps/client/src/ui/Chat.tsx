@@ -1,5 +1,5 @@
-// In-match text chat, bottom left. Enter opens it to your team, Shift+Enter to everyone, Tab switches the channel,
-// Enter sends, Esc closes. Closed, it shows the last few messages for a few seconds; open, the whole log.
+// In-match text chat, bottom left. Enter opens it to your team, Shift+Enter to everyone; with no team-mate (a duel, the
+// range) both open it to everyone. Tab switches the channel, Enter sends, Esc closes. Closed, it shows the last few messages for a few seconds; open, the whole log.
 
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { CHAT_MAX_LENGTH, createChatLimiter, sanitizeChatText, type ChatChannel } from "@smash/protocol";
@@ -16,7 +16,18 @@ const focusIsFree = (): boolean => {
   return !a || a === document.body || a instanceof HTMLCanvasElement;
 };
 
-export function Chat({ lines, enabled, onSend }: { lines: readonly ChatLine[]; enabled: boolean; onSend(channel: ChatChannel, text: string): void }) {
+export function Chat({
+  lines,
+  enabled,
+  teamFirst,
+  onSend,
+}: {
+  lines: readonly ChatLine[];
+  enabled: boolean;
+  /** Whether Enter opens the team channel (there is a team-mate); otherwise it opens the channel to everyone, as Shift+Enter does. */
+  teamFirst: boolean;
+  onSend(channel: ChatChannel, text: string): void;
+}) {
   const [open, setOpen] = useState(false);
   const [channel, setChannel] = useState<ChatChannel>("team");
   const [draft, setDraft] = useState("");
@@ -36,12 +47,12 @@ export function Chat({ lines, enabled, onSend }: { lines: readonly ChatLine[]; e
       if (e.code !== "Enter" && e.code !== "NumpadEnter") return;
       if (!focusIsFree()) return;
       e.preventDefault();
-      setChannel(e.shiftKey ? "all" : "team");
+      setChannel(teamFirst && !e.shiftKey ? "team" : "all");
       setOpen(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [enabled, open]);
+  }, [enabled, open, teamFirst]);
 
   useEffect(() => {
     if (open) input.current?.focus();

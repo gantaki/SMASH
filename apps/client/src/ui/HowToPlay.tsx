@@ -22,7 +22,7 @@ const CONTROLS: readonly { keys: readonly string[]; text: string; vars?: Vars }[
   { keys: ["C"], text: tKey("cancel a wind-up; the cooldown is not spent") },
   { keys: ["Tab"], text: tKey("held: what every button does (with Shift: the EX versions); or rest the pointer on a button") },
   { keys: ["Esc", "P"], text: tKey("pause") },
-  { keys: ["Enter"], text: tKey("chat to your team; Shift+Enter: to everyone, Tab switches the channel") },
+  { keys: ["Enter"], text: tKey("chat to your team (in a duel, to everyone); Shift+Enter: to everyone, Tab switches the channel") },
   { keys: ["M"], text: tKey("sound") },
   { keys: ["N"], text: tKey("music") },
 ];
