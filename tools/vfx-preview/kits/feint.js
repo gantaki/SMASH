@@ -37,6 +37,33 @@ const starTex = K.canvasTex(256, (g, s) => {
   g.fillStyle = r; g.fillRect(0, 0, s, s);
 });
 
+// A heart (Lure's charm): a body drawn in pinks with a white highlight (normal blend, it keeps its colour on a pale
+// floor) and a soft white copy of its shape for the glow behind it (additive, tinted). No outline: effects are light.
+const heartPath = (g, s) => { const k = s / 128; g.beginPath(); g.moveTo(64 * k, 112 * k);
+  g.bezierCurveTo(20 * k, 84 * k, 6 * k, 56 * k, 18 * k, 34 * k); g.bezierCurveTo(30 * k, 12 * k, 58 * k, 14 * k, 64 * k, 38 * k);
+  g.bezierCurveTo(70 * k, 14 * k, 98 * k, 12 * k, 110 * k, 34 * k); g.bezierCurveTo(122 * k, 56 * k, 108 * k, 84 * k, 64 * k, 112 * k); g.closePath(); };
+const heartTex = K.canvasTex(128, (g, s) => {
+  g.save(); g.translate(s * 0.1, s * 0.1); g.scale(0.8, 0.8); heartPath(g, s);
+  const r = g.createRadialGradient(s * 0.38, s * 0.36, 2, s * 0.5, s * 0.55, s * 0.62);
+  r.addColorStop(0, "#fff4fd"); r.addColorStop(0.25, "#ffa8f2"); r.addColorStop(0.6, "#f76cff"); r.addColorStop(1, "#b43bd6");
+  g.fillStyle = r; g.fill();
+  g.globalAlpha = 0.85; g.fillStyle = "#ffffff"; g.beginPath(); g.ellipse(s * 0.33, s * 0.32, s * 0.09, s * 0.05, -0.6, 0, TAU); g.fill(); g.restore();
+});
+const heartGlowTex = K.canvasTex(128, (g, s) => { g.filter = "blur(9px)"; g.save(); g.translate(s * 0.15, s * 0.17); g.scale(0.7, 0.7); heartPath(g, s); g.fillStyle = "#ffffff"; g.fill(); g.restore(); });
+// A heart sprite pair (glow + body) as one object; set its size and opacity with `heartSet`.
+const heartObj = (glowCol) => { const o = new THREE.Group();
+  const gl = K.sprite(glowCol, true, heartGlowTex); gl.material.toneMapped = false; gl.renderOrder = 10;
+  const b = new THREE.Sprite(new THREE.SpriteMaterial({ map: heartTex, transparent: true, depthWrite: false, toneMapped: false })); b.renderOrder = 12;
+  o.add(gl, b); o.gl = gl; o.b = b; return o; };
+const heartSet = (o, size, a, rot = 0) => { o.b.scale.setScalar(size); o.gl.scale.setScalar(size * 2.1); o.b.material.opacity = a; o.gl.material.opacity = a * 0.8; o.b.material.rotation = o.gl.material.rotation = rot; };
+// A heart floating up from p with velocity v, popping in, swaying, fading.
+const heart = (p, v, size, life, glowCol = "#f76cff") => {
+  const o = heartObj(glowCol); o.position.copy(p); const ph = rand(0, TAU), sw = rand(3, 5);
+  return K.fade(o, life, (k, dt = 0) => { v.multiplyScalar(Math.exp(-2.2 * dt)); v.y += 0.9 * dt; o.position.addScaledVector(v, dt); o.position.x += Math.cos(ph + k * life * sw) * 0.35 * dt;
+    const pop = k * life < 0.12 ? easeOut(k * life / 0.12) * 1.15 : 1 + 0.15 * Math.max(0, 1 - (k * life - 0.12) / 0.1);
+    heartSet(o, size * pop, k < 0.6 ? 1 : 1 - (k - 0.6) / 0.4, Math.sin(ph + k * life * sw) * 0.25); });
+};
+
 // ---------- one instanced quad for all her parts ----------
 // A quad along its instance's z axis (length = the z column's length), as wide as its x column, turned about that
 // axis to face the camera. instanceColor: r alpha, g a tint (a sheen, heat), b a phase (the sweep across a pane).
@@ -481,21 +508,23 @@ K.kit("feint", {
 
     // ---------- E: Lure ----------
     lure: (() => {
-      let e, em, bait, lured = -1;
-      const place = () => { K.foe.position.set(0.9, 0, -3.2); asDouble(-3.8, -0.6); lured = -1; bait.visible = false;
+      let e, em, bait, orbitH, lured = -1, nextHeart = 0;
+      const place = () => { K.foe.position.set(0.9, 0, -3.2); asDouble(-3.8, -0.6); lured = -1; bait.visible = false; for (const o of orbitH) o.visible = false;
         for (const f of [K.hero, K.ally]) K.face(f, K.foe.position); K.face(K.foe, K.hero.position); };
-      const hit = (h, dir) => { em.burst(h, dir, 1.1); em.ring(K.foe.position.x, K.foe.position.z, 1.3, 0.4, 0.4, 0.14, 1.3); K.hop(0.12); lured = K.time; };
+      const hit = (h, dir) => { em.burst(h, dir, 1.1); em.ring(K.foe.position.x, K.foe.position.z, 1.3, 0.4, 0.4, 0.14, 1.3); K.hop(0.12); lured = K.time; nextHeart = 0.12;
+        // The charm takes: a handful of hearts bursts out of the hit.
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU + rand(-0.3, 0.3); heart(h.clone(), V(Math.cos(a) * rand(2, 3.2), rand(1.5, 3), Math.sin(a) * rand(2, 3.2)), rand(0.38, 0.5), rand(0.65, 0.85)); } };
       return tk({
         name: "Lure", short: "Lure", slot: "E", key: "E · контроль", loop: 2.4,
         cam: { pos: [3.5, 8.0, 9.0], look: [-1.0, 0.9, -1.6] },
         now: NOW + "розовый шар (core #ffe3ff, glow #f76cff), общее попадание.",
-        neu: "То же перо, но в маджентовом свете: розовый росчерк, по пути вспыхивают маленькие звёздочки (перо блестит). Попадание: маджентовая звезда, ромбы, перья. [lure] 1,1 с: перед лицом врага висит маджентовый блик-приманка и ведёт его, вокруг головы кружат два ромба. Нить к двойнику НЕ рисуется: она бы показала, кто двойник. Только враг, его шаги и приманка.",
+        neu: "То же перо, но в маджентовом свете: розовый росчерк, по пути вспыхивают маленькие звёздочки (перо блестит). Попадание: маджентовая звезда, ромбы, перья и вылетают 6 сердечек (чары приворота). [lure] 1,1 с: перед лицом врага висит маджентовый блик-приманка и ведёт его, вокруг головы кружат три сердечка, и над ним всплывают новые, пока длятся чары. Нить к двойнику НЕ рисуется: она бы показала, кто двойник. Только враг, его шаги и приманка.",
         time: "Замах 0,35 с · 34 м/с · 9 м · 10 урона + [lure] 1,1 с (враг идёт к двойнику, без двойника к ней).",
-        parts: "Те же части, что у ЛКМ, в маджентовой палитре; звёздочки по пути; приманка (спрайт-звезда) и два ромба у головы.",
-        cost: "Как ЛКМ; приманка один спрайт на 1,1 с.",
-        summary: "Перо в маджентовом свете со звёздочками; приманка-блик ведёт врага",
+        parts: "Те же части, что у ЛКМ, в маджентовой палитре; звёздочки по пути; приманка (спрайт-звезда); сердечки (рисунок с холста: розовое тело с бликом, обычное смешивание, и мягкое свечение позади, аддитивное).",
+        cost: "Как ЛКМ; на 1,1 с приманка и ~10 сердечек (в игре — один инстанс-меш).",
+        summary: "Перо в маджентовом свете со звёздочками; сердечки чар и приманка-блик ведут врага",
         init() { e = engine(PAL); em = engine(LURE);
-          bait = K.hold(K.sprite(LURE.main, true, starTex)); bait.material.toneMapped = false; bait.renderOrder = 11; place(); },
+          bait = K.hold(K.sprite(LURE.main, true, starTex)); bait.material.toneMapped = false; bait.renderOrder = 11; orbitH = [0, 1, 2].map(() => K.hold(heartObj(LURE.main))); place(); },
         restart() { e.reset(); em.reset(); place(); },
         frame(t, dt, ev) {
           if (ev(0.05)) em.shoot({ ...LURE_SHOT, fig: K.hero, target: K.foe, t0: 0.05, onHit: hit });
@@ -507,8 +536,10 @@ K.kit("feint", {
               f.addScaledVector(dir, 2.4 * dt); K.face(K.foe, to);
               const bob = Math.sin(k * TAU * 1.5) * 0.08, a = Math.min(1, k * 6) * (k > 0.85 ? (1 - k) / 0.15 : 1);
               bait.visible = true; bait.position.set(f.x + dir.x * 0.95, 1.75 + bob, f.z + dir.z * 0.95); bait.scale.setScalar(1.15 + 0.15 * Math.sin(k * TAU)); bait.material.opacity = a; bait.material.rotation = k * 1.2;
-              for (let i = 0; i < 2; i++) { const q = K.time * 4 + i * Math.PI; em.D.put(V(f.x + Math.cos(q) * 0.45, 2.05, f.z + Math.sin(q) * 0.45), V(-Math.sin(q), 0.3, Math.cos(q)), 0.24, 0.11, a, 0.5); }
-            } else if (bait.visible) { bait.visible = false; em.glint(bait.position, 1.1, 0.18); em.motes(bait.position, 8, 2.5); lured = -2; }
+              orbitH.forEach((o, i) => { const q = K.time * 3 + (i * TAU) / 3; o.visible = true; o.position.set(f.x + Math.cos(q) * 0.55, 2.1 + 0.08 * Math.sin(q * 2), f.z + Math.sin(q) * 0.55); heartSet(o, 0.3, a, Math.sin(q) * 0.2); });
+              if ((K.time - lured) >= nextHeart && k < 0.8) { nextHeart += 0.17; heart(V(f.x + rand(-0.25, 0.25), 2.3, f.z + rand(-0.25, 0.25)), V(rand(-0.3, 0.3), 1.1, rand(-0.3, 0.3)), rand(0.26, 0.36), 0.8); }
+            } else if (bait.visible) { bait.visible = false; for (const o of orbitH) o.visible = false; em.glint(bait.position, 1.1, 0.18); em.motes(bait.position, 8, 2.5);
+              for (let i = 0; i < 3; i++) heart(bait.position.clone(), V(rand(-1, 1), rand(1, 2), rand(-1, 1)), 0.3, 0.5); lured = -2; }
           }
           e.step(t, dt); em.step(t, dt);
         },
