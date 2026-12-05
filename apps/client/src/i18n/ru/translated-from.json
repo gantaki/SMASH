@@ -21,7 +21,7 @@
   "ability:grakk.whirlwind": "Ultimate. Spins for {2.4 s} at {115%} speed: {7 damage} every {0.3 s} to everyone {around} him. *Unstoppable*: no control can stop him.",
   "champion:cairn.role": "Mason · melee",
   "champion:cairn.blurb": "Rebuilds the arena to suit himself: raises walls, opens furrows and rolls a boulder, then rams his foe into the stone he set. The toughest.",
-  "ability:cairn.maul": "Slams the ground ahead after a {0.4 s} wind-up: {16 damage}. Charged every {7 s} and by *Stoneskin*: {20 damage}, [root] for {0.6 s}, a wider circle. Bats crates and a *Boulder* on.",
+  "ability:cairn.maul": "Slams the ground ahead after a {0.4 s} wind-up: {16 damage}. Charged every {7 s} and by *Stoneskin*: a {0.55 s} swing, {20 damage}, [root] {0.6 s}, a wider circle. Bats a *Boulder* on.",
   "ability:cairn.raiseWall": "Raises a wall across the aim, {a short way} off, for {4 s} ({40} health). It blocks projectiles and can be slammed into. Up to {2} at a time.",
   "ability:cairn.ram": "Hold to charge: a lunge on a tap, {a short way} held for {0.9 s}, after a {0.5 s} wind-up. Carries the first enemy hit ({12 damage}) into whatever stands behind it.",
   "ability:cairn.ram.ex": "The same held charge, up to {long range}, and no control stops him from the wind-up to the end. Carries the first enemy hit ({12 damage}) into whatever stands behind it.",

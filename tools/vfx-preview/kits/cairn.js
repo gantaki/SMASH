@@ -328,6 +328,79 @@ K.kit("cairn", {
         }
       },
     },
+    maulCharged: {
+      name: "Maul (charged)", short: "Maul ★", slot: "ЛКМ", key: "ЛКМ · заряженный удар", how: "code", loop: 2.2, cam: { pos: [3.2, 6.2, 9.6], look: [0, 0.4, 1.8] },
+      now: "Тот же эффект, что у обычного Maul, только круг шире (2,2 м). Замах тот же 0,4 с — заряженный удар не отличить, пока он не прилетел.",
+      neu: "Замах 0,55 с (обычный 0,4): на земле по краю широкого круга одна за другой загораются руны цвета мха — круг виден заранее; камешки в круге отрываются от земли и дрожат, к рукам стягиваются искры света, над головой собирается вспышка. Удар: земля раскалывается трещинами шире и ярче, они остывают дольше (1,3 с); двойное ударное кольцо — быстрое и за ним широкое; по краю круга вздымаются 12 высоких клыков и 5 малых внутри, держатся дольше; столб песчаной пыли в центре и кольцо пыли шире; вдвое больше осколков; у ног врага из земли смыкаются 4 каменных клыка — это [root] 0,6 с, они уходят обратно, когда он кончается.",
+      time: "Замах 0,55 с · круг 2,2 м с центром в 2 м · 20 урона · root 0,6 с · заряд раз в 7 с и от Stoneskin",
+      parts: "runeRing (руны), split, ring ×2, heave ×3 (клыки, малые клыки, кандалы), dustRing, dust-столб спрайтами, fling (осколки), flare, частицы",
+      cost: "Как обычный Maul плюс один проход рун на замахе и два инстанс-меша клыков; раз в 7 с.",
+      summary: "Руны по краю широкого круга на замахе; удар — трещины шире, двойное кольцо, высокие клыки, столб пыли, каменные кандалы на ногах врага.",
+      init() {
+        this.runes = K.hold(runeRing(2.05, 12, 0.7)); this.runes.visible = false;
+        this.peb = K.hold(new THREE.InstancedMesh(K.rockGeo, shared().chip, 12)); this.peb.frustumCulled = false;
+        this.pp = Array.from({ length: 12 }, () => ({ a: rand(0, TAU), r: Math.sqrt(rand(0.05, 1)) * 1.9, s: rand(0.08, 0.15), ph: rand(0, TAU), up: rand(0.3, 0.6) }));
+        this.place();
+      },
+      place() { K.foe.position.set(0, 0, 1.6); },
+      restart() { this.place(); },
+      frame(t, dt, ev) {
+        if (t < 0.05) this.place();
+        const h = K.hero, W = 0.55, blow = W, R = 2.2;
+        h.rotation.y = PI;
+        const dir = V(0, 0, -1), c = h.position.clone().addScaledVector(dir, 2.0), hand = K.hand(h, 1.6);
+        // Wind-up: runes light one by one round the wide circle, pebbles lift and tremble, light gathers overhead.
+        const k = t / W;
+        const winding = k >= 0 && k < 1;
+        this.runes.visible = t < blow + 0.45;
+        if (this.runes.visible) {
+          const u = this.runes.material.uniforms;
+          this.runes.position.set(c.x, 0.05, c.z);
+          u.uOn.value = clamp01(k * 1.15);
+          u.uRot.value = 0.25 * t;
+          u.uA.value = t < blow ? 0.55 + 0.45 * easeIn(k) : 1 - clamp01((t - blow) / 0.45);
+        }
+        this.peb.visible = winding;
+        if (winding) {
+          this.pp.forEach((q, i) => {
+            const tremble = 0.04 * k * Math.sin(K.time * 23 + q.ph);
+            O.position.set(c.x + Math.cos(q.a) * q.r + tremble, 0.06 + q.up * easeOut(k * 1.2) + 0.03 * Math.sin(K.time * 5 + q.ph), c.z + Math.sin(q.a) * q.r);
+            O.rotation.set(q.ph + K.time * 1.2, q.ph, 0); O.scale.setScalar(q.s * Math.min(1, k * 4)); O.updateMatrix(); this.peb.setMatrixAt(i, O.matrix);
+          });
+          this.peb.instanceMatrix.needsUpdate = true;
+          // Sparks drawn in toward the maul overhead, more and nearer as it gathers.
+          const top = V(hand.x, hand.y + 0.9, hand.z + 0.5);
+          if (dt > 0 && Math.random() < 0.4 + 0.6 * k) {
+            const a = rand(0, TAU), d = 0.9 - 0.5 * k;
+            const p = top.clone().add(V(Math.cos(a) * d, rand(-0.3, 0.3), Math.sin(a) * d));
+            const to = top.clone().sub(p), l = Math.hypot(to.x, to.z) || 1;
+            K.P.emit(p.x, p.y, p.z, { spd: l * 3.2, dx: to.x / l, dz: to.z / l, cone: 0, vy: to.y * 3.2, col: K.WHITE, col2: K.P0, life: 0.28, size: 0.14 + 0.1 * k });
+          }
+          if (ev(0.18)) this.glow = K.flare(top.x, top.y, top.z, 0.5, 0.4, K.pal.main);
+          if (ev(0.4)) K.flare(top.x, top.y, top.z, 0.8, 0.2, K.pal.hot);
+        }
+        if (ev(blow)) {
+          split(c.x, c.z, R * 1.15, { dur: 1.3, open: 0.06, cool: 0.75, under: 0.6 });
+          ring(c.x, c.z, 0.3, R * 1.2, 0.25, 0.3, 0.9, 0.6);
+          const outer = [], inner = [];
+          for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU + rand(-0.15, 0.15), r = rand(R * 0.78, R * 0.98); outer.push({ x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r, h: rand(0.55, 0.85), w: rand(0.22, 0.32), yaw: Math.atan2(Math.cos(a), Math.sin(a)), tilt: rand(0.35, 0.6), t0: (r / R - 0.75) * 0.12 }); }
+          for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + rand(-0.4, 0.4), r = rand(0.45, 0.9); inner.push({ x: c.x + Math.cos(a) * r, z: c.z + Math.sin(a) * r, h: rand(0.25, 0.4), w: rand(0.14, 0.2), yaw: Math.atan2(Math.cos(a), Math.sin(a)), tilt: rand(0.2, 0.4), t0: 0 }); }
+          heave(outer, { rise: 0.07, hold: 0.22, sink: 0.38 });
+          heave(inner, { rise: 0.05, hold: 0.12, sink: 0.3 });
+          // Root: stone fangs close round the foe's feet for the 0.6 s it is held.
+          const fo = K.foe.position, cuffs = [];
+          for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4, r = 0.42; cuffs.push({ x: fo.x + Math.cos(a) * r, z: fo.z + Math.sin(a) * r, h: 0.42, w: 0.16, yaw: Math.atan2(Math.cos(a), Math.sin(a)), tilt: -0.45, t0: 0.05 }); }
+          heave(cuffs, { rise: 0.08, hold: 0.47, sink: 0.12 });
+          K.dustRing(c.x, c.z, 1.6, 16, { tint: SAND, op: 0.4, speed: 3.6, life: 1.0, size: [0.9, 2.2] });
+          for (let i = 0; i < 6; i++) K.P.emit(c.x + rand(-0.3, 0.3), 0.3, c.z + rand(-0.3, 0.3), { spd: 0.4, vy: rand(2.5, 4.5), col: K.YEL, col2: K.P1, life: 0.6, size: 0.6, drag: 2 });
+          chips(c.x, 0.2, c.z, 18, { r: 0.6, speed: [2, 4.5], up: [5, 9], size: [0.07, 0.16], life: [0.7, 1.0] });
+          K.flare(c.x, 0.35, c.z, 2.0, 0.16, K.pal.main);
+          K.flare(c.x, 0.3, c.z, 1.1, 0.1, K.pal.hot);
+          motes(c.x, 0.25, c.z, 30, { spd: 6.5, up: 0.3, life: 0.45, jit: 1.1, col: K.YEL });
+        }
+        if (ev(blow + 0.06)) ring(c.x, c.z, 0.6, R * 1.55, 0.5, 0.45, 0.6, 0.5);
+      },
+    },
 
     wall: {
       name: "Raise Wall", slot: "ПКМ", key: "ПКМ · стена", how: "code", loop: 3.4, cam: { pos: [3.6, 6.4, 7.4], look: [0, 0.6, -0.5] },

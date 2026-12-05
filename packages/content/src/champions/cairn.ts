@@ -24,7 +24,7 @@ export const cairn: Champion = {
       kind: "smash",
       id: "cairn.maul",
       name: "Maul",
-      description: "Slams the ground ahead after a {0.4 s} wind-up: {16 damage}. Charged every {7 s} and by *Stoneskin*: {20 damage}, [root] for {0.6 s}, a wider circle. Bats crates and a *Boulder* on.",
+      description: "Slams the ground ahead after a {0.4 s} wind-up: {16 damage}. Charged every {7 s} and by *Stoneskin*: a {0.55 s} swing, {20 damage}, [root] {0.6 s}, a wider circle. Bats a *Boulder* on.",
       icon: "maul",
       cooldown: 0.45,
       castTime: 0.4,
@@ -37,6 +37,9 @@ export const cairn: Champion = {
       // on a basic attack, it is also what keeps a foe in his reach, every few seconds and not every swing.
       empoweredOnHit: { damage: 20, status: [{ id: "root", duration: 0.6 }] },
       empoweredRadius: 2.2,
+      // The charged blow is swung from further back (both hands, the maul behind his shoulders): a longer wind-up that
+      // shows it coming, as a heavy blow should.
+      empoweredCastTime: 0.55,
       charges: { every: 7, hold: CHARGE_HOLD },
       // A crate under the blow is batted away: enough to hurt whoever it reaches.
       cratePush: 10,

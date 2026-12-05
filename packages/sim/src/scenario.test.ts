@@ -1441,8 +1441,9 @@ describe("Cairn", () => {
     s.run(3);
     expect(s.a.weapon.charge).toBe(0);
     s.press(0, "primary", -4.5, 9);
-    const ev = s.run(maul.castTime! + 0.1);
+    const ev = s.run(maul.empoweredCastTime! + 0.1);
     expect(of(ev, "smash")[0]?.radius).toBe(maul.empoweredRadius);
+    expect(of(ev, "smash")[0]?.empowered).toBe(true);
     expect(s.b.hp).toBe(s.b.maxHp - strong.damage);
     expect(hasStatus(s.b, "root")).toBe(true);
     expect(hasStatus(s.a, "empowered")).toBe(false);
@@ -1478,11 +1479,34 @@ describe("Cairn", () => {
     expect(hasStatus(s.a, "empowered")).toBe(true);
     s.a.status.empowered!.time = maul.castTime! / 4;
     s.press(0, "primary", -4.5, 9);
-    const ev = s.run(maul.castTime! + 0.1);
+    const ev = s.run(maul.empoweredCastTime! + 0.1);
     expect(of(ev, "smash")[0]?.radius).toBe(maul.empoweredRadius);
     expect(s.b.hp).toBe(s.b.maxHp - maul.empoweredOnHit!.damage);
     expect(hasStatus(s.b, "root")).toBe(true);
     expect(hasStatus(s.a, "empowered")).toBe(false);
+  });
+
+  it("the charged blow winds up longer than the plain one, and lands at the end of its own wind-up", () => {
+    expect(maul.empoweredCastTime!).toBeGreaterThan(maul.castTime!);
+    const s = scene("cairn", "pyra");
+    place(s.a, -4.5, 12);
+    place(s.b, -4.5, 12 - maul.distance);
+    s.run(maul.charges!.every + 0.1);
+    s.press(0, "primary", -4.5, 9);
+    // Still swinging when a plain blow would have landed.
+    let ev = s.run(maul.castTime! + 0.05);
+    expect(of(ev, "smash")).toHaveLength(0);
+    expect(s.a.cast?.total).toBeCloseTo(maul.empoweredCastTime!);
+    ev = s.run(maul.empoweredCastTime! - maul.castTime!);
+    expect(of(ev, "smash")).toHaveLength(1);
+    expect(of(ev, "smash")[0]?.empowered).toBe(true);
+    expect(s.b.hp).toBe(s.b.maxHp - maul.empoweredOnHit!.damage);
+    // The next, plain, is back to the short wind-up.
+    s.run(1);
+    s.press(0, "primary", -4.5, 9);
+    ev = s.run(maul.castTime! + 0.05);
+    expect(of(ev, "smash")).toHaveLength(1);
+    expect(of(ev, "smash")[0]?.empowered).toBe(false);
   });
 
   it("Stoneskin charges the maul at once", () => {
@@ -1691,7 +1715,7 @@ describe("Cairn", () => {
     expect(hasStatus(s.a, "empowered")).toBe(true);
     expect(companionPushOf(s.state, s.a, maul)?.unit).toBe(pet);
     s.press(0, "primary", -4.5, 9);
-    const ev = s.run(maul.castTime! + 0.05);
+    const ev = s.run(maul.empoweredCastTime! + 0.05);
     expect(of(ev, "companionPush")).toHaveLength(1);
     expect(pet.mode).toBe("roll");
   });

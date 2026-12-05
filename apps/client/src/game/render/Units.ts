@@ -1507,7 +1507,10 @@ export class ChampionView {
     const carriesOn = slideCarriesOn(scurryClip, this.lastAction === this.lastCast && this.lastCast?.slot === u.scurry?.slot, animator);
     if (action && action !== this.lastAction && !carriesOn) {
       const a = action.slot ? abilityOf(u, action.slot) : undefined;
-      const entry = a && abilityClip(this.rig.anim?.setup, a.id);
+      const plain = a && abilityClip(this.rig.anim?.setup, a.id);
+      // A strike pressed empowered (the charged Maul) swings its own clip, fitted to its own wind-up: the sim holds the
+      // buff through the wind-up, so it is still on here.
+      const entry = plain?.empowered && u.cast && hasStatus(u, "empowered") ? { ...plain, ...plain.empowered } : plain;
       if (a && entry) {
         // A cast's blow lands as the wind-up ends: the clip is stretched so its strike point falls there.
         // A held clip is kept on its last pose until the state ends: a channel's is reached quickly, a dash's or a
@@ -1527,7 +1530,7 @@ export class ChampionView {
           // A slide on the body is fitted so the scurry ends where its clip has him getting up.
           const slide = action === u.scurry && entry.slide ? u.scurry.total / entry.slide : 0;
           const duration = u.cast ? windUp / (entry.strike ?? CLIP_STRIKE) : u.leap ? u.leap.duration : slide || ("duration" in a ? a.duration : CLIP_INSTANT);
-          this.playClip(a, duration);
+          this.playClip(a, duration, false, entry.clip);
           this.clipFor = a.id;
         }
       }

@@ -607,6 +607,11 @@ export interface SmashAbility extends AbilityCommon {
   empoweredOnHit?: OnHit;
   empoweredRadius?: number;
   /**
+   * The empowered blow's wind-up, in place of `castTime` (longer: a heavier blow is announced longer). The cast is
+   * fixed at the press: a blow pressed empowered winds up this long and lands empowered.
+   */
+  empoweredCastTime?: number;
+  /**
    * A strike that charges by itself (Battlerite's Ulric, Ruh Kaan, Sirius): every `every` seconds without the buff, the
    * caster is `empowered` for `hold` seconds, so the next blow is the empowered one. The clock is the champion's
    * (ChampionUnit.weapon.charge) and stands while the buff is on.
