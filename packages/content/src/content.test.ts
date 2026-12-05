@@ -354,7 +354,7 @@ describe("champion content", () => {
           // A tongue brings things into a mouth: the champion has one.
           if (a.kind === "projectile" && a.tongue) expect(c.mouth, a.id).toBeDefined();
           // What a landing gives the caster is a buff, like anything a kit puts on its own side.
-          for (const st of a.kind === "leap" || a.kind === "ricochet" ? (a.landed ?? []) : a.kind === "projectile" ? (a.tether?.landed ?? []) : []) {
+          for (const st of a.kind === "leap" ? [...(a.landed ?? []), ...(a.recast?.landed ?? [])] : a.kind === "ricochet" ? (a.landed ?? []) : a.kind === "projectile" ? (a.tether?.landed ?? []) : []) {
             validStatus(st, `${a.id} landed`);
             expect(STATUSES[st.id].category, a.id).toBe("buff");
           }

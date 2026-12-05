@@ -485,13 +485,18 @@ export interface LeapAbility extends AbilityCommon {
    * these statuses. Alone, nobody does.
    */
   landing: { radius: number; onHit: OnHit; cratePush?: number; allies?: readonly StatusSpec[] };
-  /** Statuses the caster puts on itself whenever it comes down from this leap (either leap of one with a `recast`). */
+  /**
+   * Statuses the caster puts on itself whenever it comes down from this leap. The second leap of a `recast` gives
+   * `recast.landed` instead (nothing when that is left out); it is a landing all the same (`touchDown`).
+   */
   landed?: readonly StatusSpec[];
   /**
    * A second press within `window` seconds of the first leap's start: a second leap of up to `maxRange`, on the
    * cooldown the first one started. It lands without a blow (a way out) unless `blow`: then with the landing's own.
+   * `landed`: what its landing gives the caster (none when left out: a way out does not arm the next strike). The
+   * window is shown over the champion's head and on its button (`secondPressOf` in the sim, GAME_DESIGN §3).
    */
-  recast?: { window: number; maxRange: number; blow?: boolean };
+  recast?: { window: number; maxRange: number; blow?: boolean; landed?: readonly StatusSpec[] };
   /**
    * Off a wall: a leap started from a perch (status `perch`), or from within `within` meters of something solid (an
    * obstacle, the arena wall, a companion lying as cover, the caster's own hanging companion) and aimed away from
@@ -887,7 +892,10 @@ export interface MeltAbility extends AbilityCommon {
   invulnerable?: boolean;
   /** Going under throws off what holds back its walk (a slow, a root, a ground, adrift): Battlerite's Burrow. */
   frees?: boolean;
-  /** Its own button pressed again this many seconds or more after it went under: it rises at once. */
+  /**
+   * Its own button pressed again this many seconds or more after it went under: it rises at once. The time it can
+   * still be pressed is shown over the champion's head and on its button (`secondPressOf` in the sim).
+   */
   recastAfter?: number;
 }
 

@@ -202,6 +202,69 @@ body,
 @media (prefers-reduced-motion: reduce) {
   .hb .deny.pop { animation: none; }
 }
+/* A second press open (Overlay.drawAgain, secondPressOf): the button's icon over the champion's head, framed by a light
+   ring that runs out clockwise with the window (--left), the key under it over the viewer's own champion. Dim while
+   the window has not opened yet; warm in its last moment. It changes colour, it never blinks. A champion's own colour
+   is too dark on the paving for a ring this thin, so every kit's is the same. */
+.hb .again {
+  --ring: #fff1cc;
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 14px);
+  transform: translateX(-50%);
+  padding: 2.5px;
+  border-radius: 9px;
+  background: conic-gradient(var(--ring) calc(var(--left, 1) * 1turn), rgba(0, 0, 0, 0.6) 0);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.8),
+    0 2px 6px rgba(0, 0, 0, 0.55);
+}
+.hb .again[hidden] {
+  display: none;
+}
+.hb .again .ic {
+  width: 34px;
+  height: 34px;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #1a0f0a;
+}
+.hb .again .ic img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.hb .again .ic svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 4px;
+  box-sizing: border-box;
+  fill: none;
+  stroke: #f3ead9;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hb .again kbd {
+  position: absolute;
+  left: 50%;
+  bottom: -8px;
+  transform: translateX(-50%);
+  padding: 1px 5px;
+  border-radius: 4px;
+  font: 400 9px/1.2 "Russo One", sans-serif;
+  color: #fff;
+  background: #21150e;
+  box-shadow: 0 0 0 1px var(--ring);
+  white-space: nowrap;
+}
+.hb .again.closing {
+  --ring: #ff7a4d;
+}
+.hb .again.shut .ic {
+  filter: saturate(0.3) brightness(0.6);
+}
 /* Energy over a champion of the viewer's team: four plates, one for each command or EX the bar pays for. */
 .hb .en {
   display: flex;
@@ -858,6 +921,28 @@ body:has(.training.wide) .hud.spar .team.foe {
   inset: 0;
   border-radius: inherit;
   background: conic-gradient(rgba(8, 4, 2, 0.82) calc(var(--p, 0) * 1turn), transparent 0);
+}
+/* A second press open on this button (Hud.ts, secondPressOf): it reads as ready, framed by a ring that runs out with
+   the window (--again), as the marker over the champion's head does. */
+.slot .agn {
+  display: none;
+  position: absolute;
+  inset: -4px;
+  z-index: 1;
+  border-radius: 14px;
+  padding: 2.5px;
+  background: conic-gradient(var(--ring) calc(var(--again, 1) * 1turn), transparent 0);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.slot.again .agn {
+  --ring: #fff1cc;
+  display: block;
+}
+.slot.again.closing .agn {
+  --ring: #ff7a4d;
 }
 /* The companion's slot is round, the ultimate's is bigger and framed: both read apart from the five plain ones. */
 .slot.pet {

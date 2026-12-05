@@ -9,7 +9,8 @@ import { createRng } from "./rng.ts";
 import { botInput } from "./bot.ts";
 import { hurt, knock } from "./combat.ts";
 import { spawnZone } from "./projectiles.ts";
-import { applyStatus, statusOf, statusTime } from "./status.ts";
+import { applyStatus, removeStatus, statusOf, statusTime } from "./status.ts";
+import { secondPressOf } from "./secondPress.ts";
 
 interface Scene {
   state: MatchState;
@@ -331,6 +332,47 @@ describe("Pounce: a leap with a second press", () => {
     // No third leap.
     s.press(0, "mobility", 20, 4.5);
     expect(fired(s.run(0.3), pounce.id)).toBe(0);
+  });
+
+  it("the second leap is a way out: its landing does not empower the next bite, the first leap's still does", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    s.press(0, "mobility", 10, 4.5);
+    s.run(pounce.duration + 0.2);
+    expect(hasStatus(s.a, "empowered")).toBe(true);
+    // The first landing's strike spent (or let go): the second leap does not arm another.
+    removeStatus(ctxOf(s.state), s.a, "empowered", "consumed");
+    s.press(0, "mobility", 20, 4.5);
+    const ev = s.run(pounce.duration + 0.2);
+    expect(of(ev, "touchDown")).toHaveLength(1);
+    expect(hasStatus(s.a, "empowered")).toBe(false);
+    // Nor Wallrunner's, which lands with a blow.
+    const t = scene();
+    place(t.a, -6, 4.5);
+    t.a.energy = rules.energy.exCost;
+    t.press(0, "mobility", 20, 4.5, true);
+    t.run(wallrunner.duration + 0.2);
+    expect(hasStatus(t.a, "empowered")).toBe(true);
+    removeStatus(ctxOf(t.state), t.a, "empowered", "consumed");
+    t.press(0, "mobility", 20, 4.5);
+    const second = t.run(wallrunner.duration + 0.2);
+    expect(of(second, "leapLand")).toHaveLength(1);
+    expect(hasStatus(t.a, "empowered")).toBe(false);
+  });
+
+  it("the window of the second press is read as a second press of Space, counting down from its start", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    expect(secondPressOf(s.a)).toBeNull();
+    s.press(0, "mobility", 10, 4.5);
+    s.run(0.5);
+    const open = secondPressOf(s.a)!;
+    expect(open.slot).toBe("mobility");
+    expect(open.open).toBe(true);
+    expect(open.window).toBe(recast.window);
+    expect(open.left).toBeCloseTo(recast.window - 0.5, 1);
+    s.run(recast.window);
+    expect(secondPressOf(s.a)).toBeNull();
   });
 
   it("pressed during the first leap, the second follows the landing", () => {

@@ -71,14 +71,15 @@ export const latch: Champion = {
         kind: "leap",
         id: "latch.pounce",
         name: "Pounce",
-        description: "Leaps up to {6 m}: {10 damage} and a fading {30%} [slow] within {2 m}. A second press in {1.5 s}: one more leap of {4 m}, no blow. Off a wall: {3 m} further, and [stun] for {0.7 s}.",
+        description: "Leaps up to {6 m}: {10 damage} and a fading {30%} [slow] within {2 m}. A second press in {1.5 s}: a {4 m} leap, no blow, no [empowered]. Off a wall: {3 m} further, and [stun] for {0.7 s}.",
         icon: "pounce",
         cooldown: 8,
         maxRange: 6,
         duration: 0.4,
         landing: { radius: 1.8, onHit: { damage: 10, status: [{ id: "slow", duration: 0.8, amount: 0.3, fading: true }] }, cratePush: 6 },
         landed: LANDED,
-        // A way out: the second leap is shorter and lands on nobody. The cooldown runs from the first.
+        // A way out: the second leap is shorter, lands on nobody and does not arm the next Fang (December 2026: an escape
+        // that left him empowered paid him for running). The cooldown runs from the first.
         recast: { window: 1.5, maxRange: 4 },
         // From a perch, or from beside a wall and aimed away from it.
         offWall: { within: 1.2, reach: 3, status: [{ id: "stun", duration: 0.7 }] },

@@ -2,6 +2,7 @@
 // down, a glide nothing shoves, a puddle nothing reaches, a jinx on the enemy's next button, a circle that must not be
 // crossed, and an effigy through which her side strikes its victim.
 import { describe, expect, it } from "vitest";
+import { secondPressOf } from "./secondPress.ts";
 import { rules, snuffer, wick, type AbilitySlot, type OnHit } from "@smash/content";
 import {
   TICK_DT,
@@ -360,12 +361,27 @@ describe("Smoke: Battlerite's Burrow", () => {
     s.press(0, "mobility", 0, 4.5);
     s.run(TICK_DT * 2);
     expect(s.a.melt).not.toBeNull();
+    // Read as a second press of her Space: there, and not open yet.
+    expect(secondPressOf(s.a)).toMatchObject({ slot: "mobility", window: smoke.duration, open: false });
     s.run(smoke.recastAfter!);
     s.press(0, "mobility", 0, 4.5);
     s.run(TICK_DT * 2);
     expect(s.a.melt).toBeNull();
     // Out of the smoke, out of what the smoke gave her: she can be shoved again at once.
     expect(hasStatus(s.a, "unstoppable")).toBe(false);
+  });
+
+  it("the time she can still re-form sooner is read as a second press of her Space, open after its first moment", () => {
+    const s = scene();
+    place(s.a, -6, 4.5);
+    place(s.b, 12, -12);
+    s.press(0, "mobility", 0, 4.5);
+    s.run(TICK_DT * 2);
+    expect(secondPressOf(s.a)?.open).toBe(false);
+    s.run(smoke.recastAfter!);
+    const again = secondPressOf(s.a)!;
+    expect(again.open).toBe(true);
+    expect(again.left).toBeCloseTo(smoke.duration - smoke.recastAfter! - TICK_DT * 2, 1);
   });
 
   it("is played by her bot: a match against a diver sees it", () => {

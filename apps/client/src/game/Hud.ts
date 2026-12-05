@@ -5,14 +5,14 @@
 
 import { ABILITY_SLOTS, STATUSES, getChampion, healthBlocks, richToPlain, rules, type AbilitySlot, type StatusId } from "@smash/content";
 import { abilityTipHtml, kitRowHtml, worksWithNames } from "../ui/abilityText.ts";
-import { abilityBlocker, centerIncome, championOfTeam, hasStatus, kitAbility, mouthBlocks, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
+import { abilityBlocker, centerIncome, championOfTeam, hasStatus, kitAbility, mouthBlocks, secondPressOf, statusStrength, summarizeLastRound, type ChampionUnit, type MatchState, type Team } from "@smash/sim";
 import { ABILITY_ART, TILES } from "../ui/art.ts";
 import { BlockBar } from "./render/blockBar.ts";
 import { unitTag } from "./render/statusTags.ts";
 import { ABILITY_ICONS, CHAMPION_EMBLEMS, EX_KEY_LABEL } from "../ui/icons.ts";
 import { abilityDescription, keyLabel } from "../i18n/content.ts";
 import { fixed, t } from "../i18n/t.ts";
-import { hotRound } from "./render/Overlay.ts";
+import { AGAIN_CLOSING, hotRound } from "./render/Overlay.ts";
 import { previewKey } from "./render/reach.ts";
 
 /**
@@ -162,7 +162,7 @@ export class Hud {
             ? `<span class="ammo">${Array.from({ length: chain.every - 1 }, () => `<i class="hot"></i>`).join("")}</span>`
             : "";
         return `<div class="slot${tier}" data-slot="${s}" style="--c:${a.color}" aria-label="${esc(`${keyLabel(s)}: ${a.name}: ${richToPlain(abilityDescription(a))}${exLabel}`)}">
-          ${icon}<i class="cdv"></i><span class="cdt"></span>${ammo}${ex}${cost}<kbd>${keyLabel(s)}</kbd></div>`;
+          ${icon}<i class="cdv"></i><i class="agn"></i><span class="cdt"></span>${ammo}${ex}${cost}<kbd>${keyLabel(s)}</kbd></div>`;
       })
       .join("");
     const hint = online
@@ -383,6 +383,8 @@ export class Hud {
     this.wasFull = full;
 
     const pet = state.units.find((u) => u.id === me.companion);
+    // A second press open (a leap's second leap, a smoke cut short): its button reads as ready, ringed by the window.
+    const again = secondPressOf(me);
     for (const [slot, view] of this.slots) {
       const a = champ.abilities[slot]!;
       let p: number;
@@ -397,8 +399,8 @@ export class Hud {
         // The companion was killed: the slot counts down until it can be summoned again.
         p = pet.respawn / rules.companion.respawn;
         text = String(Math.ceil(pet.respawn));
-      } else if (cd > 0 && me.recast?.slot !== slot) {
-        // (A leap whose second press is open, LeapAbility.recast, shows as ready while it is: the cooldown is behind it.)
+      } else if (cd > 0 && again?.slot !== slot) {
+        // (A button whose second press is open, secondPressOf, shows as ready while it is: the cooldown is behind it.)
         p = cd / (cdFull * state.tuning.cooldown || 1);
         if (cdFull >= 1) text = cd < 1 ? cd.toFixed(1) : String(Math.ceil(cd));
       } else {
@@ -406,6 +408,10 @@ export class Hud {
         p = a.energyCost ? 1 - me.energy / a.energyCost : 0;
       }
       view.el.style.setProperty("--p", Math.max(0, Math.min(1, p)).toFixed(3));
+      const ringed = again?.slot === slot && again.open;
+      view.el.classList.toggle("again", ringed);
+      view.el.classList.toggle("closing", ringed && again.left < AGAIN_CLOSING);
+      if (ringed) view.el.style.setProperty("--again", (again.window > 0 ? Math.min(1, again.left / again.window) : 0).toFixed(3));
       view.el.classList.toggle("ready", slot === "ultimate" && full);
       view.el.classList.toggle("broke", !paid);
       view.el.classList.toggle("casting", me.cast?.slot === slot);
