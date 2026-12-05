@@ -47,7 +47,11 @@ export const CODE_VFX = {
   pyra_flame_shield: { on: ["nova", "shield"], module: "FlameShield.ts" },
   /** A living flame with a hot heart; a ribbon when it is sent; its sparks fly as small fire bolts (Wisp.ts). */
   pyra_wisp: { on: ["companion", "flight"], module: "Wisp.ts" },
-  /** The ground splits in thin cracks of moss light, shards heave up round the edge, dust and grit (Maul.ts, earth.ts). */
+  /**
+   * The ground splits in thin cracks of moss light, shards heave up round the edge, dust and grit; a charged blow's
+   * wind-up shows runes, lifting pebbles and gathering sparks (drawn by Fx while it winds up) and it lands harder, with
+   * stone round a rooted foe's feet (Maul.ts, earth.ts).
+   */
   cairn_maul: { on: ["smash"], module: "Maul.ts" },
   /** A seam of light runs along the line, the foot cracks and holds, dust and grit; dust when it goes (RaiseWall.ts). */
   cairn_wall: { on: ["wall"], module: "RaiseWall.ts" },
