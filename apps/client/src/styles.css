@@ -917,6 +917,12 @@ body:has(.training.wide) .hud.spar .team.foe {
   font-size: 10px;
   background: #21150e;
 }
+/* The basic attack's next blow is the empowered one (Hud.ts): a ring in the status's own gold. */
+.slot.primed {
+  box-shadow:
+    0 0 0 2px #ffe066,
+    0 0 12px #ffe066;
+}
 .slot.casting {
   box-shadow:
     0 0 0 2px #fff,

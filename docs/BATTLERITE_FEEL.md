@@ -51,6 +51,9 @@ R (a second skill), F (the ultimate). Ranges are min / median / max over its 28 
 | E, thrown (lands at a point) | 0.1 / **0.3** / 1.0 | 0.2 | 0.25 | 6 / **8** / 12 |
 | F (ultimate) | 0.1 / **0.5** / 2.0 | 0.2 | 0 (mostly) | energy |
 
+Here (December 2026; the rule is `GAME_DESIGN.md` §3 "Walking while winding up"): a ranged basic shot keeps 0.2 of
+the run, 0.1 from 10 damage, 0 from 14 or a shove; a melee basic attack 0.75–0.85; an E shot 0.1–0.2; an ultimate 0.
+
 Global, from the `Ability` and `AbilityStateSystem` templates:
 
 - **Global cooldown 0.2 s** (`GlobalCooldown`): after one ability, no other starts for 0.2 s. A few skip it

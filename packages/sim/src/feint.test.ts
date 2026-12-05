@@ -162,9 +162,8 @@ describe("the Double (the `double` command)", () => {
     expect(Math.hypot(mine.x - d.x, mine.z - d.z)).toBeLessThan(1.2);
     const hits = of(events, "damage").filter((e) => e.target === s.b.id);
     expect(hits.map((e) => e.amount).sort()).toEqual([FEATHER.onHit.damage * cmd.damage, FEATHER.onHit.damage].sort());
-    // Credited to her, and the statuses in full: each feather leaves its snare.
+    // Credited to her.
     expect(hits.every((e) => e.source === s.a.id)).toBe(true);
-    expect(of(events, "status").filter((e) => e.unit === s.b.id && e.status === "slow").length).toBeGreaterThanOrEqual(1);
   });
 
   it("repeats nothing else: not her Lure, not her Switch, not her Fake Out", () => {

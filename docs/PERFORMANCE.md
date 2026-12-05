@@ -23,7 +23,7 @@ What the game does about it, and what you must keep true:
 
 | Rule | Where |
 |---|---|
-| Every code effect is played once at the start of a match on a kit that is never drawn: its programs compile in the background (`compileAsync`) and its textures upload, before the fight | `render/vfx/warm.ts`; a champion's module does it in its `warm()` (`vfx/kits.ts`) |
+| Every code effect is played once at the start of a match on a kit that is never drawn: its programs compile in the background (`compileAsync`) and its textures upload, before the fight | `render/vfx/warm.ts`; a champion's module does it in its `warm()` (`vfx/kits.ts`); a picture an effect loads from a file goes through `loadImage` (`vfx/imageLoads.ts`), so the warm-up waits for it and uploads it |
 | What the scene holds hidden (an objective's ball before it spawns, the orb's clock), the Spine sheets, each champion's veiled look and each companion's model are compiled before the fight too; something built only when it first appears keeps a hidden sample in the scene from the start | `warmHidden` in `render/vfx/warm.ts`, `SpineFx.warm`, `GameView` (`warmCompanions`), `Objectives.ts` |
 | Sudden death's void switches every toon material and outline to a second variant of its program, the one that can cut (`discard`, kept out of the fight before it: it costs early depth rejection). Those variants are compiled before the fight with the rest: the scene, the effects' kit, each champion's veiled look, each companion. A toon material made some other way than `toon()`/`toonCopy()` has no void variant to compile | `render/zone.ts` (`setVoid`), `GameView` (`prepare`, `compileWithVoid`), ADR 0037 |
 | Every program compiled stays until the match ends (`keepPrograms`): a transient that comes back does not recompile | `render/vfx/warm.ts`, called by `GameView` after each render |
@@ -77,7 +77,7 @@ running) casts every button twice and reports what compiled or was dropped; it m
 
 - **Triangle budget at the game camera:** a champion about 10–15 k triangles, a companion 3–6 k, a prop or a thrown
   weapon under 2 k, an arena piece under 1 k a metre of wall. Not met yet: `anim_import.py` keeps the body as Meshy's
-  smart topology gives it (18–24 k a champion; Quill, remade in Tripo, 23 k; Haul, whose `haul_rig.py` collapses Tripo's 37 k after weighting, 18 k) and the companion rigs keep theirs (12.5–18 k); only carried
+  smart topology gives it (18–24 k a champion; Quill, remade in Tripo, 23 k; Haul, whose `haul_rig.py` collapses Tripo's 37 k after weighting, 18 k; Feint, made in Tripo and decimated by `tripo_rig.py`'s `tris`, 12 k: up to six of her stand on the field) and the companion rigs keep theirs (12.5–18 k); only carried
   props are decimated (`tris`). `rig_import.py` and `prop_import.py` decimate to a face count.
 - **One material per model where possible** (one texture atlas); every extra material is an extra draw and a possible
   extra program.

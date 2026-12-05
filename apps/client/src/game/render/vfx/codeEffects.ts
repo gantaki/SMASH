@@ -2,6 +2,7 @@
 // ADR 0022): the id, the hooks it draws on, and its module. An ability may name a code effect beside its Spine ids (a
 // hybrid) or alone. The older code effects (Meteor, Firewall, Lune's and Gochu's ultimates) are still chosen by kind in Fx.ts.
 
+import { FEINT_CODES } from "./feint/codes.ts";
 import { GOCHU_CODES } from "./gochu/codes.ts";
 import { GRAKK_CODES } from "./grakk/codes.ts";
 import { HAUL_CODES } from "./haul/codes.ts";
@@ -32,6 +33,7 @@ export const CODE_VFX = {
   ...QUILL_CODES,
   ...TALLY_CODES,
   ...HUSH_CODES,
+  ...FEINT_CODES,
   ...HAUL_CODES,
   /** Three ribbons of fire braided along the jump; Flash Fire's blast is a ring of flames (BlinkTrail.ts, light.ts). */
   pyra_blink: { on: ["blink", "nova"], module: "BlinkTrail.ts" },

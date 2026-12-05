@@ -32,19 +32,21 @@ export const feint: Champion = {
       kind: "projectile",
       id: "feint.quickFeather",
       name: "Quick Feather",
-      description: "A fast feather ({mid range}): {9 damage} and a fading {25%} [slow]. Your *Double* throws the same one from where it stands, for {50%} of the damage.",
+      description: "A fast feather ({mid range}): {9 damage}. Your *Double* throws the same one from where it stands, for {50%} of the damage.",
       icon: "quickFeather",
       // A shot every 0.55 s: 16.4 damage a second alone, 24.5 with the Double's copy landing too.
       cooldown: 0.25,
       castTime: 0.3,
-      castMoveMultiplier: 0.5,
+      castMoveMultiplier: 0.2,
       speed: 32,
       range: 9,
       radius: 0.25,
-      onHit: { damage: 9, status: [{ id: "slow", amount: 0.25, duration: 0.5, fading: true }] },
+      onHit: { damage: 9 },
       visual: { core: WHITE, glow: INK, size: 0.12, shape: "quill", length: 0.7 },
       cratePush: 1,
       color: WHITE,
+      // The feather (a drawing) leading a white-hot streak in a violet ribbon (render/vfx/feint/Feathers.ts).
+      vfx: { code: "feint_quick_feather" },
       sfx: { cast: "windup_swing", fire: "wisp_shot", hit: "blade_hit" },
     },
     secondary: {
@@ -65,6 +67,8 @@ export const feint: Champion = {
       cratePush: 9,
       // (Not the ink itself: a telegraph and an icon in it would not show on the floor or the dark slots.)
       color: SHEEN,
+      // The same feather, heavier; a shock ring and a skid of light where it shoves (render/vfx/feint/Feathers.ts).
+      vfx: { code: "feint_pincer" },
       sfx: { cast: "windup_fire", fire: "hook_throw", hit: "heavy_hit" },
     },
     mobility: {
@@ -81,6 +85,8 @@ export const feint: Champion = {
       // Whoever dives the one that turns out to be her meets a shield (December 2026: the divers came back).
       self: [{ id: "shield", amount: 20, duration: 2 }],
       color: WHITE,
+      // Panes of mirror light at both ends and a streak between them, for her own team (render/vfx/feint/Tricks.ts).
+      vfx: { code: "feint_switch" },
       sfx: { fire: "blink" },
     },
     q: withEx<FakeOutAbility>(
@@ -97,6 +103,8 @@ export const feint: Champion = {
         // Hidden as Gochu's steam hides: unseen unless an enemy eye is within 2.5 m.
         veil: { duration: 1.5, revealRange: 2.5, moveMultiplier: 1 },
         color: WHITE,
+        // Shards round the chest through the stance, the shared pop, Double Bluff's cloud (render/vfx/feint/Tricks.ts).
+        vfx: { code: "feint_fake_out" },
         sfx: { fire: "counter_stance", hit: "blink" },
       },
       {
@@ -114,7 +122,7 @@ export const feint: Champion = {
       icon: "lure",
       cooldown: 10,
       castTime: 0.35,
-      castMoveMultiplier: 0.4,
+      castMoveMultiplier: 0.1,
       speed: 34,
       range: 9,
       radius: 0.35,
@@ -123,6 +131,8 @@ export const feint: Champion = {
       visual: { core: "#ffe3ff", glow: GLINT, size: 0.2 },
       cratePush: 1,
       color: GLINT,
+      // The feather in magenta, twinkling; hearts of the charm and a glint leading the enemy (render/vfx/feint/Lure.ts).
+      vfx: { code: "feint_lure" },
       sfx: { cast: "windup_fire", fire: "wisp_shot", hit: "fire_hit" },
     },
     companion: {
@@ -134,6 +144,8 @@ export const feint: Champion = {
       cooldown: 12,
       energyCost: 25,
       color: WHITE,
+      // A pane where the Double steps out; the shared pop for every double of hers (render/vfx/feint/Tricks.ts).
+      vfx: { code: "feint_double" },
       sfx: { fire: "companion_command" },
     },
     ultimate: {
@@ -145,7 +157,7 @@ export const feint: Champion = {
       cooldown: 0,
       energyCost: 100,
       castTime: 0.5,
-      castMoveMultiplier: 0.5,
+      castMoveMultiplier: 0,
       maxRange: 9,
       radius: 5,
       count: 5,
@@ -154,6 +166,8 @@ export const feint: Champion = {
       // While the hall stands she goes from mirror to mirror.
       switchCooldown: 1,
       color: WHITE,
+      // The circle drawn, the floor's pentagon and diamonds, panes at the places (render/vfx/feint/Hall.ts).
+      vfx: { code: "feint_hall" },
       sfx: { cast: "ult_cast", fire: "blink" },
     },
   },

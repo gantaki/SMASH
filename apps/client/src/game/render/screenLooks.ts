@@ -2,7 +2,7 @@
 // few of them a movement of the camera (the sway of a stun, the breath of a sleep, a fear's heartbeat). Decided here, as
 // data and pure functions; render/StatusScreen.ts lays it over the canvas and GameView moves the camera by it.
 //
-// Only what the rest of the picture does not already say is drawn. A slow comes with nearly every basic attack, a burn
+// Only what the rest of the picture does not already say is drawn. A slow comes with many hits, a burn
 // ticks for seconds: either would tint the screen for the whole fight. A disarm, a ground, a reload show on the buttons
 // they lock; stacks, haste, regen and shields show on the model and the health bar; an immunity is the tag over the bar.
 // A tempo or a lento shows on the cooldowns it speeds or slows; a perch is its champion's own doing, up on a wall.

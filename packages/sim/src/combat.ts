@@ -31,6 +31,7 @@ import {
   isUnstoppable,
   removeStatus,
   snuffDoom,
+  prolongStatus,
   stanceAbility,
   statusOf,
   statusSlot,
@@ -99,6 +100,8 @@ export function endMovement(ctx: Ctx, u: ChampionUnit): void {
   u.reel = null;
   u.recast = null;
   u.ricochet = null;
+  // A chain of swings is broken by it too (ConeAbility.combo).
+  u.weapon.chain = 0;
   leavePerch(ctx, u);
   u.mvx = u.mvz = 0;
 }
@@ -726,6 +729,8 @@ export function applyOnHit(ctx: Ctx, target: Target, onHit: OnHit, source: Unit 
     }
     return true;
   }
+  // Before what it puts on: a burn it keeps going is the one that ran, not one it lights.
+  if (onHit.prolongs) prolongStatus(target, onHit.prolongs.id, onHit.prolongs.seconds);
   applyStatuses(ctx, target, onHit.status, { source });
   // A blow that heals whoever dealt it (OnHit.healsCaster): only off an enemy champion.
   if (onHit.healsCaster && target.kind === "champion") {

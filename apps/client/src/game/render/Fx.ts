@@ -4,7 +4,7 @@
 import * as THREE from "three";
 import { abilityById, getChampion, rules, type Ability, type ChannelAbility } from "@smash/content";
 import { projectileCore, type ProjectileCore } from "./vfx/projectileCore.ts";
-import { abilityOf, blinkTarget, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, onField, reach, ricochetPath, stanceAbility, statusStrength, statusTime, wallThrowPreview, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
+import { abilityOf, smashRadius, blinkTarget, castChargeShare, castProgress, chargedLength, companionPushOf, hitsSolid, effigyVictim, onField, reach, ricochetPath, stanceAbility, statusStrength, statusTime, wallThrowPreview, type ChampionUnit, type Gate, type GroundEffect, type HazardZone, type MatchState, type Projectile } from "@smash/sim";
 import { ALLY, FOE, G, TAU, basic, discard, keep, rgb, sector, type RGB } from "./gfx.ts";
 import { INTERRUPT, TELEGRAPH, drawsWindUp, edgeRing, seenByEnemies, soften } from "./telegraph.ts";
 
@@ -424,13 +424,15 @@ export class Fx {
 
   private makeProjectile(p: Projectile, state: MatchState): ProjectileView {
     const group = new THREE.Group();
-    const quill = p.visual.shape === "quill";
-    const bullet = p.visual.shape === "bullet";
+    // A shot whose head a code effect draws in flight has no head of the view's own: no core, quill, bullet or prop.
+    const drawn = codeOn(this.shotCode(p, state), "flight");
+    const quill = !drawn && p.visual.shape === "quill";
+    const bullet = !drawn && p.visual.shape === "bullet";
     // Until the prop's model has loaded it is drawn as a plain core.
-    const prop = p.visual.shape === "prop" && p.visual.prop ? (propModel(p.visual.prop, p.visual.size) ?? undefined) : undefined;
+    const prop = !drawn && p.visual.shape === "prop" && p.visual.prop ? (propModel(p.visual.prop, p.visual.size) ?? undefined) : undefined;
     const coreSize = p.visual.shape === "prop" ? PROP_CORE : p.visual.size;
     // A shot drawn by a code effect in flight has no core: the effect draws its head.
-    const core = quill || bullet || prop || codeOn(this.shotCode(p, state), "flight") ? undefined : projectileCore(p.visual.core, p.visual.glow, coreSize, p.id);
+    const core = quill || bullet || prop || drawn ? undefined : projectileCore(p.visual.core, p.visual.glow, coreSize, p.id);
     const spin = prop ? new THREE.Group().add(prop) : undefined;
     if (spin) group.add(spin);
     else if (quill) {
@@ -643,10 +645,12 @@ export class Fx {
       progress = fill;
     } else if (a.kind === "smash") {
       // The circle the blow lands on, ahead of the caster along the aim (the group turns with it).
+      // (A charged blow's own circle, when it is charged: SmashAbility.empoweredRadius.)
+      const radius = smashRadius(u, a);
       const base = new THREE.Mesh(G.circle, basic(team, 0.2));
-      base.scale.setScalar(a.radius);
-      const edge = new THREE.Mesh(edgeRing(a.radius), basic(team, 0.8));
-      edge.scale.setScalar(a.radius);
+      base.scale.setScalar(radius);
+      const edge = new THREE.Mesh(edgeRing(radius), basic(team, 0.8));
+      edge.scale.setScalar(radius);
       edge.position.y = 0.008;
       const fill = new THREE.Mesh(G.circle, basic(a.color, 0.5, true));
       fill.position.y = 0.005;
@@ -1207,7 +1211,7 @@ export class Fx {
             else if (a.kind === "cone" || a.kind === "gulp" || a.kind === "heave") v.progress.scale.setScalar(Math.max(0.01, a.range * k));
             else if (a.kind === "recoil") v.progress.scale.setScalar(Math.max(0.01, a.cone.range * k));
             else if (a.kind === "bristle") v.progress.scale.setScalar(Math.max(0.01, BRISTLE_ARC * k));
-            else if (a.kind === "smash") v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
+            else if (a.kind === "smash") v.progress.scale.setScalar(Math.max(0.01, smashRadius(u, a) * k));
             else if (a.kind === "effigy") {
               v.progress.scale.setScalar(Math.max(0.01, a.radius * k));
               // The mark closes in on whoever would be named now (it follows the cursor to the nearest one in sight).
