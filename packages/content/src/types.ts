@@ -1246,8 +1246,12 @@ export type CompanionCommand =
    * same moment, for `damage` of the shot's damage (statuses and shoves in full; of the shots of one press, only the
    * first to reach a target shoves it). `spares`: units kept ready for the other doubles the kit makes (a `switch`'s
    * still image, the copies of a `mirrors`).
+   * `split`: summoned, the two run apart from where the owner stands, at the companion's commandSpeed: the owner toward
+   * the point, the double as far the other way, both the same distance (the shorter of the two clear runs), so nothing
+   * tells which one came out of the other. The owner's run is a slide (its `scurry`): no other action meanwhile, and a
+   * press of the command waits out the owner's own action, as any button does.
    */
-  | { kind: "double"; maxRange: number; duration: number; repeats: readonly AbilitySlot[]; damage: number; spares: number }
+  | { kind: "double"; maxRange: number; duration: number; repeats: readonly AbilitySlot[]; damage: number; spares: number; split?: true }
   /**
    * A rider. Goes to the allied champion nearest the point, among those within `maxRange` of its owner (the owner
    * itself when there is none), and rides on it for `duration`, inside it as far as the field goes (it is not a

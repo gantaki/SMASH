@@ -140,7 +140,7 @@ export const feint: Champion = {
       kind: "companionCommand",
       id: "feint.double",
       name: "Double",
-      description: "A copy of her runs to a point up to {8 m} away and stands for {5 s}. It repeats her *Quick Feather* and *Pincer* at {50%} damage. Any hit breaks it.",
+      description: "She and a copy run apart: she up to {8 m} toward the point, it as far the other way. It stands {5 s}, repeating her *Quick Feather* and *Pincer* at {50%} damage. Any hit breaks it.",
       icon: "double",
       cooldown: 12,
       energyCost: 25,

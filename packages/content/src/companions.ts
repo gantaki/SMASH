@@ -288,7 +288,7 @@ export const double: CompanionDef = {
   // It repeats Quick Feather and Pincer; Switch trades places with it, Fake Out makes her it, Lure walks the enemy to it.
   links: ["primary", "secondary", "mobility", "q", "e"],
   hp: 1,
-  // Her own body's hit radius; it runs faster than she does (December 2026), so it is out before it can be read.
+  // Her own body's hit radius. 10 m/s is the split's pace for both of them (`split`), faster than a walk.
   radius: 0.7,
   moveSpeed: 10,
   commandSpeed: 10,
@@ -296,7 +296,8 @@ export const double: CompanionDef = {
   follow: { angleDeg: 90, distance: 1.5 },
   attack: { kind: "none" },
   // One Double from the command; five more units for a Switch's still image and the Hall of Mirrors' four copies.
-  command: { kind: "double", maxRange: 8, duration: 5, repeats: ["primary", "secondary"], damage: 0.5, spares: 5 },
+  // Summoned, she and it run apart from where she stands (December 2026): the one that ran off is no longer the copy.
+  command: { kind: "double", maxRange: 8, duration: 5, repeats: ["primary", "secondary"], damage: 0.5, spares: 5, split: true },
   color: "#e9eef5",
 };
 
