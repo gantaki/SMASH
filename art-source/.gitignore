@@ -4,3 +4,8 @@
 *.fbx
 *.obj
 *.json
+# Except the small files every rebuild starts from (a megabyte or two each, docs/MODELS.md §8): the unpacked build of
+# a model (Blender's importer reads no meshopt, so the packed game file cannot be rebuilt from) and a Tripo body's
+# cleaned rig.
+!characters/*/build/*.glb
+!characters/*/tripo/rig.glb
