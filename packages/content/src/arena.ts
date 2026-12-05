@@ -12,7 +12,10 @@ export const arena: ArenaConfig = {
   spawnSpread: 5,
   orb: {
     spawnAt: 15,
+    // A duel's orb; each champion a team has beyond the first adds `hpPerTeammate` (2v2 50, 3v3 60): more hands break
+    // it faster, so it would be over before a fight round it began.
     hp: 40,
+    hpPerTeammate: 10,
     radius: 0.9,
     respawnDelay: 20,
     reward: { heal: 20, energy: 25 },
@@ -31,6 +34,9 @@ export const arena: ArenaConfig = {
     },
   },
 };
+
+/** The orb's health in a match of `players` champions (2, 4 or 6). */
+export const orbHp = (players: number): number => arena.orb.hp + arena.orb.hpPerTeammate * (Math.max(1, players / 2) - 1);
 
 /**
  * A health bar is cut into equal blocks of about this much health each, so an amount is read off it by counting: a

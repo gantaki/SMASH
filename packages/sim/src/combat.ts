@@ -334,6 +334,8 @@ function fakeOutHit(ctx: Ctx, t: ChampionUnit, source: Unit): void {
   if (other) {
     t.x = other.x;
     t.z = other.z;
+    // She stands where it stood: a split's slide (the double command's `split`) is over.
+    if (t.scurry && abilityOf(t, t.scurry.slot)?.kind === "companionCommand") t.scurry = null;
     popDouble(ctx, other, -1, x, z);
   } else {
     const dx = t.aim.x - t.x;

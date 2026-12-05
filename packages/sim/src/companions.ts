@@ -7,7 +7,7 @@ import { flightPoint, flingOf, heldOnLine, planFlight, type FlingSpec } from "./
 import { contactAt } from "./solids.ts";
 import type { Ctx } from "./context.ts";
 import { wallPenetration } from "./floor.ts";
-import { clearLine, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
+import { clearLine, hitsSolid, obstaclePenetration, reach, resolveSolid } from "./geometry.ts";
 import { angleDiff, type Vec2 } from "./math.ts";
 import { spawnProjectile, spawnZone } from "./projectiles.ts";
 import { aimGate } from "./surfaces.ts";
@@ -19,6 +19,10 @@ const SLIDE_TIME = 0.6;
 const TURN_RATE = 12;
 /** A companion that has not reached its point in this many times the direct trip (plus a second) gives up: the way is cut off. */
 const GO_PATIENCE = 2;
+/** The step a split's clear run is measured in (m): a tolerance, not balance. */
+const SPLIT_STEP = 0.1;
+/** How near its point a double has arrived (m): just past where a companion's step stops short, a tolerance. */
+const DOUBLE_ARRIVE = 0.06;
 /** Room a flying companion keeps between itself and an obstacle it was sent onto: the pad of the line-of-sight test. */
 const SIGHT_PAD = 0.4;
 /** Extra reach when a rolling companion runs into someone. */
@@ -52,14 +56,22 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   const { state } = ctx;
   const def = companionDef(state, c);
   const cmd = def.command;
-  if (c.dead) {
+  const summoned = c.dead;
+  if (summoned) {
     resetCompanion(c, owner);
+    // A split double comes out of its owner, not beside it (`splitRun`).
+    if (cmd.kind === "double" && cmd.split) {
+      c.x = owner.x;
+      c.z = owner.z;
+    }
     ctx.events.push({ t: "companionSummon", unit: c.id, x: c.x, z: c.z });
   }
   // A lantern comes with its light at the base; one already out keeps what it was fed.
   if (cmd.kind === "lantern" && c.light <= 0) c.light = cmd.light.base;
   // A double repeats its owner from the moment it is sent, on the run as well as standing.
   if (cmd.kind === "double") c.echo = cmd.damage;
+  // A split double just summoned: the two run apart from where the owner stands.
+  if (cmd.kind === "double" && cmd.split && summoned) return splitRun(ctx, c, owner, aim, cmd.maxRange, def.commandSpeed);
   let t = reach(state, owner, aim, cmd.maxRange);
   c.target = -1;
   // A new command may pin, and be sent at somebody, again.
@@ -108,6 +120,46 @@ export function commandCompanion(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit
   c.tx = t.x;
   c.tz = t.z;
   ctx.events.push({ t: "companionCommand", unit: c.id, x: t.x, z: t.z });
+}
+
+/** How far a body of radius `r` can slide from `from` along (dx, dz), up to `max`, before it touches anything solid. */
+function clearRun(state: MatchState, from: Vec2, dx: number, dz: number, max: number, r: number, skip: number): number {
+  let d = 0;
+  while (d < max) {
+    const next = Math.min(max, d + SPLIT_STEP);
+    if (contactAt(state, from.x + dx * next, from.z + dz * next, r, { skipUnitId: skip })) break;
+    d = next;
+  }
+  return d;
+}
+
+/**
+ * The `split` of a double just summoned: the owner slides toward the aim point (up to `maxRange`), the double runs as
+ * far the other way, at the same pace; the distance is the shorter of the two clear runs, so neither stops first.
+ */
+function splitRun(ctx: Ctx, c: CompanionUnit, owner: ChampionUnit, aim: Vec2, maxRange: number, speed: number): void {
+  const { state } = ctx;
+  const ax = aim.x - owner.x;
+  const az = aim.z - owner.z;
+  const d = Math.hypot(ax, az);
+  const nx = d > 0.05 ? ax / d : Math.sin(owner.face);
+  const nz = d > 0.05 ? az / d : Math.cos(owner.face);
+  const want = Math.min(d, maxRange);
+  const run = Math.min(clearRun(state, owner, nx, nz, want, owner.radius, owner.id), clearRun(state, owner, -nx, -nz, want, c.radius, owner.id));
+  c.tx = owner.x - nx * run;
+  c.tz = owner.z - nz * run;
+  c.face = Math.atan2(-nx, -nz);
+  // Both slide the same way (straight, at the same pace, through a portal as either would): mode `split`.
+  c.rollX = -nx;
+  c.rollZ = -nz;
+  c.mode = "split";
+  c.modeTime = run / speed;
+  if (run > 0.05) {
+    const time = run / speed;
+    owner.scurry = { slot: "companion", vx: nx * speed, vz: nz * speed, time, total: time, dropped: 0 };
+    owner.mvx = owner.mvz = 0;
+  }
+  ctx.events.push({ t: "companionCommand", unit: c.id, x: c.tx, z: c.tz });
 }
 
 /**
@@ -853,7 +905,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
     finish();
     return;
   }
-  if (blocked(c, "move") && blocked(c, "basic")) {
+  // (A split's slide goes on as its owner's does: started, neither stops for a status.)
+  if (blocked(c, "move") && blocked(c, "basic") && c.mode !== "split") {
     // Can neither move nor attack (a stun): it does nothing at all. Rooted, it still bites what is in reach (below).
     // A command that holds a point for a time (a sentry, a lantern, a fork) loses that time all the same.
     if (c.mode === "sentry" || c.mode === "lantern" || c.mode === "stand" || c.mode === "gate") {
@@ -908,7 +961,9 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
         }
         break;
       }
-      if (Math.hypot(c.x - c.tx, c.z - c.tz) < rules.companion.arriveDistance) {
+      // A double runs all the way, as its owner would (a split's two runs end together): it is there when it is there.
+      const arrive = cmd.kind === "double" ? DOUBLE_ARRIVE : rules.companion.arriveDistance;
+      if (Math.hypot(c.x - c.tx, c.z - c.tz) < arrive) {
         if (cmd.kind === "sentry") {
           c.mode = "sentry";
           c.modeTime = cmd.duration;
@@ -966,6 +1021,8 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
           c.target = t.id;
         } else if (cmd.kind === "double") {
           // Where it was sent, it stands, as its owner would.
+          c.x = c.tx;
+          c.z = c.tz;
           c.mode = "double";
           c.modeTime = cmd.duration;
         } else return leave(ctx, c);
@@ -1076,6 +1133,30 @@ export function updateCompanion(ctx: Ctx, c: CompanionUnit): void {
       }
       if (c.modeTime <= 0) return leave(ctx, c);
       break;
+    }
+    case "split": {
+      // Running apart from its owner (the `double` command's `split`): the slide its owner makes, the other way, for
+      // as long; then it stands. Anything solid in the way ends it there, as it ends hers.
+      const cmd = def.command;
+      if (cmd.kind !== "double") return leave(ctx, c);
+      const step = Math.min(dt, Math.max(0, c.modeTime));
+      c.x += c.rollX * def.commandSpeed * step;
+      c.z += c.rollZ * def.commandSpeed * step;
+      c.modeTime -= dt;
+      if (hitsSolid(state, c.x, c.z, c.radius, { skipUnitId: c.id })) {
+        const p = resolveSolid(state, c.x, c.z, c.radius, { skipUnitId: c.id });
+        c.x = p.x;
+        c.z = p.z;
+        c.modeTime = 0;
+      }
+      if (c.modeTime <= 0) {
+        c.tx = c.x;
+        c.tz = c.z;
+        c.mode = "double";
+        c.modeTime = cmd.duration;
+      }
+      finish();
+      return;
     }
     case "double": {
       // It stands where it is, turned to where its owner aims, until its time is up.

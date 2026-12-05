@@ -30,7 +30,7 @@ import {
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
 import { applyOnHit, hurt } from "./combat.ts";
-import { statusOf } from "./status.ts";
+import { applyStatus, statusOf } from "./status.ts";
 
 const kit = feint.abilities;
 const cmd = double.command;
@@ -118,36 +118,109 @@ function stand(s: Scene, x: number, z: number, time = cmd.kind === "double" ? cm
 }
 
 describe("the Double (the `double` command)", () => {
-  it("runs to the cursor at her own pace, no further than its reach, stands there for its time and is gone", () => {
+  it("summoned, she and it run apart from where she stands, as far and as fast, then it stands for its time and is gone", () => {
     const s = scene();
     expect(s.pet.dead).toBe(true);
     // Six units behind her: the Double, and one for every other double the kit can have out at once.
     expect(s.state.units.filter((u) => u.kind === "companion" && u.owner === s.a.id)).toHaveLength(1 + cmd.spares);
-    s.press(0, "companion", 0, -30);
-    s.run(TICK_DT);
+    expect(cmd.split).toBe(true);
+    s.press(0, "companion", 30, 6);
+    const summoned = s.run(TICK_DT);
     expect(s.pet.dead).toBe(false);
     expect(s.a.energy).toBe(rules.energy.start - kit.companion!.energyCost!);
     expect(isDouble(s.state, s.pet)).toBe(true);
     expect(seemsChampion(s.state, s.pet)).toBe(true);
-    // On its way it covers what she would: her run, not a companion's sprint.
-    const z0 = s.pet.z;
-    s.run(0.5);
-    expect(z0 - s.pet.z).toBeCloseTo(rules.movement.speed * 0.5, 0);
-    s.run(1.5);
-    expect(s.pet.mode).toBe("double");
-    expect(Math.hypot(s.pet.x - s.a.x, s.pet.z - s.a.z)).toBeCloseTo(cmd.maxRange, 0);
-    // It stands turned to her aim.
-    s.inputs[0]!.aim = { x: 10, z: s.pet.z };
+    // It comes out of her, not beside her.
+    expect(of(summoned, "companionSummon")[0]).toMatchObject({ x: 0, z: 6 });
+    // On the way: mirror images of each other round where she stood, she toward the cursor, it the other way.
+    const speed = double.commandSpeed;
+    for (let i = 0; i < 5; i++) {
+      s.run(0.1);
+      expect(s.a.x, `${i}`).toBeGreaterThan(0);
+      expect(s.pet.x, `${i}`).toBeCloseTo(-s.a.x, 1);
+      expect(s.pet.z).toBeCloseTo(6, 1);
+      expect(s.a.z).toBeCloseTo(6, 1);
+    }
+    expect(s.a.x).toBeCloseTo(speed * (0.5 + TICK_DT), 0);
     s.run(1);
-    expect(Math.sin(s.pet.face)).toBeGreaterThan(0.95);
-    // (About 1.4 s of running, then its time standing.)
-    s.run(cmd.duration - 1.8);
+    // Both as far as its reach, and no further.
+    expect(s.a.x).toBeCloseTo(cmd.maxRange, 1);
+    expect(s.pet.x).toBeCloseTo(-cmd.maxRange, 1);
+    expect(s.pet.mode).toBe("double");
+    expect(s.a.scurry).toBeNull();
+    // It stands turned to her aim.
+    s.inputs[0]!.aim = { x: -20, z: 6 };
+    s.run(1);
+    expect(Math.sin(s.pet.face)).toBeLessThan(-0.95);
+    // Its run (its reach at its speed), then its time standing: about 2.5 s have gone by.
+    s.run(cmd.maxRange / speed + cmd.duration - 2.5 - 0.2);
     expect(s.pet.dead).toBe(false);
     const gone = s.run(0.4);
     expect(s.pet.dead).toBe(true);
     expect(of(gone, "companionLeave")).toHaveLength(1);
     // Not killed: nothing to wait out but the command's own cooldown.
     expect(s.pet.respawn).toBe(0);
+  });
+
+  it("split: both run the shorter of the two clear runs, so neither stops before the other", () => {
+    const s = scene();
+    // The arena's wall a few metres behind her: her own way is clear, the Double's is not.
+    place(s.a, -13, 0);
+    place(s.b, 10, 10);
+    s.press(0, "companion", 0, 0);
+    s.run(1.5);
+    const mine = s.a.x + 13;
+    const its = -13 - s.pet.x;
+    expect(mine).toBeGreaterThan(1);
+    expect(mine).toBeLessThan(cmd.maxRange - 1);
+    expect(its).toBeCloseTo(mine, 1);
+    expect(s.pet.mode).toBe("double");
+  });
+
+  it("split: a stun on the Double does not stop its slide, and a Fake Out struck mid-split ends hers where it stood", () => {
+    const s = scene();
+    s.press(0, "companion", 30, 6);
+    s.run(0.2);
+    applyStatus(ctxOf(s.state), s.pet, { id: "stun", duration: 2 }, { source: s.b });
+    s.run(1);
+    expect(s.pet.x).toBeCloseTo(-cmd.maxRange, 1);
+    expect(s.pet.x).toBeCloseTo(-s.a.x, 1);
+
+    const f = scene();
+    f.press(0, "q", 30, 6);
+    f.run(TICK_DT);
+    f.press(0, "companion", 30, 6);
+    f.run(0.3);
+    expect(f.a.scurry).not.toBeNull();
+    const at = { x: f.pet.x, z: f.pet.z };
+    hurt(ctxOf(f.state), f.a, 10, f.b);
+    expect(f.a.x).toBeCloseTo(at.x, 5);
+    expect(f.a.scurry).toBeNull();
+    f.run(0.5);
+    expect(f.a.x).toBeCloseTo(at.x, 5);
+  });
+
+  it("split: a press during her own wind-up waits it out, and one while she is rooted is refused", () => {
+    const s = scene();
+    s.press(0, "secondary", 0, 0);
+    s.run(TICK_DT);
+    expect(s.a.cast?.slot).toBe("secondary");
+    s.press(0, "companion", 30, 6);
+    s.run(TICK_DT);
+    expect(s.pet.dead).toBe(true);
+    // (The wind-up, then the moment after it.)
+    s.run(PINCER.castTime!);
+    expect(s.pet.dead).toBe(true);
+    s.run(0.4);
+    expect(s.pet.dead).toBe(false);
+    expect(s.a.x).toBeGreaterThan(0.5);
+
+    const r = scene();
+    applyStatus(ctxOf(r.state), r.a, { id: "root", duration: 2 }, { source: r.b });
+    r.press(0, "companion", 30, 6);
+    const ev = r.run(TICK_DT);
+    expect(r.pet.dead).toBe(true);
+    expect(of(ev, "pressDenied")[0]).toMatchObject({ slot: "companion", reason: "blocked" });
   });
 
   it("repeats her Quick Feather from where it stands, at her cursor, at the same moment, for half the damage", () => {

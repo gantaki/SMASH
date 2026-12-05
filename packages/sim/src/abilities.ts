@@ -205,6 +205,16 @@ function unveil(ctx: Ctx, u: ChampionUnit, a: Ability): void {
   breakVeil(ctx, u, !(a.kind === "cone" && a.empoweredOnHit));
 }
 
+/**
+ * Whether a press of the champion's command would summon a split double (the `double` command's `split`): it moves
+ * the champion too, so it waits out the champion's own action and is refused while it cannot move.
+ */
+function splitSummon(state: MatchState, u: ChampionUnit): boolean {
+  const cmd = getChampion(u.champion).companion?.command;
+  const pet = companionOf(state, u);
+  return cmd?.kind === "double" && !!cmd.split && !!pet && pet.dead;
+}
+
 /** The champion is in an action of its own that keeps it from starting another: what canAct waits on, a stun aside. */
 const ownAction = (u: ChampionUnit): boolean =>
   !!(u.cast || u.burst || u.channel || u.dash || u.scurry || u.brace || u.roll || u.maw || u.leap || u.forced || u.melt || u.ricochet || u.heave || u.yank) || u.recovery > 0;
@@ -247,7 +257,7 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
   if (u.cast?.slot === slot || u.burst?.slot === slot || u.channel?.slot === slot) return null;
   // Another button pressed during the champion's own action waits it out before anything else is asked of it: a
   // cooldown that ends meanwhile is no refusal (a command is not held up by an action, and answers for itself below).
-  if (a.kind !== "companionCommand" && ownAction(u)) return { reason: "busy", time: 0 };
+  if ((a.kind !== "companionCommand" || splitSummon(ctx.state, u)) && ownAction(u)) return { reason: "busy", time: 0 };
   const cd = cooldownLeft(u, slot, a);
   if (cd > 0) return { reason: "cooldown", time: cd };
   if (a.energyCost && u.energy < a.energyCost) return { reason: "energy", time: 0 };
@@ -260,7 +270,8 @@ export function pressDenial(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = f
     const pet = companionOf(ctx.state, u);
     if (pet && pet.respawn > 0) return { reason: "cooldown", time: pet.respawn };
     if (u.energy < (a.energyCost ?? 0) + reserved(u)) return { reason: "energy", time: 0 };
-    return u.forced || u.brace ? { reason: "busy", time: 0 } : null;
+    if (u.forced || u.brace) return { reason: "busy", time: 0 };
+    return splitSummon(ctx.state, u) && blocked(u, "move") ? { reason: "blocked", time: 0 } : null;
   }
   if (blocked(u, "abilities") && blocked(u, "basic")) return { reason: "blocked", time: 0 };
   return { reason: "busy", time: 0 };
@@ -308,6 +319,8 @@ export function tryCast(ctx: Ctx, u: ChampionUnit, slot: AbilitySlot, ex = false
   if (a.kind === "companionCommand") {
     // Commands do not interrupt the champion: usable while casting or channelling.
     if (ctx.state.phase !== "fight" || u.dead || u.forced || u.brace) return false;
+    // A split double moves the champion as well: not in the middle of another action of its own, nor pinned.
+    if (splitSummon(ctx.state, u) && (ownAction(u) || blocked(u, "move"))) return false;
     // The energy a wind-up in progress is about to take is spoken for.
     if (u.energy < (a.energyCost ?? 0) + reserved(u)) return false;
     // A companion that was killed cannot be summoned until it has recovered.
