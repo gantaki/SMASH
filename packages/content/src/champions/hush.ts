@@ -43,7 +43,8 @@ export const hush: Champion = {
         castMoveMultiplier: 0.2,
         speed: 30,
         range: 11,
-        radius: 0.3,
+        // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+        radius: 0.4,
         // Every dust that lands gives her a little back (Battlerite's Pestilus: 3 a moth).
         onHit: { damage: 8, healsCaster: 2 },
         throughAlly: [DUST_REGEN],

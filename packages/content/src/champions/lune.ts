@@ -35,7 +35,8 @@ export const lune: Champion = {
       burst: { count: 4, interval: 0.12 },
       speed: 34,
       range: 9,
-      radius: 0.28,
+      // +0.1 m on every ranged basic shot (5 December 2026): a playtest found basic shots too hard to land.
+      radius: 0.38,
       // Little damage on its own (16 a volley): what it is for is the light, which carries every shove further.
       onHit: { damage: 4, light: { maxStacks: 5, duration: 2 } },
       visual: { core: "#f1ecff", glow: "#8f73ff", size: 0.12 },

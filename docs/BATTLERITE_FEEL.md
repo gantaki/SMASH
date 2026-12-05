@@ -84,6 +84,11 @@ What we have (December 2026): a basic shot 26–36 m/s, a skill-shot 30–40, a 
 0.8 m, which the thinnest wall and the smallest body still catch (`content.test.ts`); faster than ≈48 m/s would need a
 swept hit test first.
 
+Hit width: a shot hits a body when it passes within the body's radius (0.7 m) plus its own. Battlerite's radii are not
+carried over here (no data). A ranged basic shot is 0.3–0.44 m (0.2–0.34 until 5 December 2026: a playtest found
+basic shots too hard to land; +0.1 m on each, the fan of Quill Spray left as it was). A target needs ≈0.16 s of
+running to step out of a basic shot's line.
+
 ## 5. Shoves and kills
 
 - **Knockback curve**: leaves at **2.5×** its average speed and eases to a stop (`rules.shove.launch` 2.5,

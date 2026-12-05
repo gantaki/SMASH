@@ -719,7 +719,7 @@ describe("Snuffer: a circle that must not be crossed", () => {
     place(s.b, 4.5, 4.5);
     drawCircle(s, 0, 4.5);
     // Past the Snuffer in the middle (it is a companion, and stops a shot like any), across the circle.
-    s.press(1, "primary", -4.5, 3);
+    s.press(1, "primary", -4.5, 2.5);
     const ev = s.run(1.2);
     expect(of(ev, "projectileEnd").map((e) => e.reason)).toEqual(["expired"]);
   });
