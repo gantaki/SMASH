@@ -40,8 +40,13 @@ export function reachOf(a: Ability, champ: Champion): Reach | null {
     // A point it is cast at (smash, a pleat) stands its `distance` ahead; a kick back (recoil) carries her that far.
     const ahead = a.kind === "smash" || a.kind === "gravityWell" || a.kind === "recoil" ? num(a, "distance") : undefined;
     out.reach = num(a, "range") ?? num(a, "maxRange") ?? num(a, "punishRange") ?? ahead;
+    // A leap that is always off a wall (Wallrunner) always reaches its wall's extra metres too (perch.ts: leapReach).
+    if (a.kind === "leap" && a.offWall?.always && out.reach) out.reach += a.offWall.reach;
     const r = num(a, "radius");
-    if (r && AREA_AT_POINT.has(a.kind)) out.area = { radius: r, at: out.reach ? "edge" : "self" };
+    // Where a leap comes down and a blink arrives, what it strikes there (Grakk's landing, Flash Fire's blast).
+    const there = a.kind === "leap" ? a.landing.radius : a.kind === "blink" ? a.arrival?.radius : undefined;
+    if (there && out.reach) out.area = { radius: there, at: "edge" };
+    else if (r && AREA_AT_POINT.has(a.kind)) out.area = { radius: r, at: out.reach ? "edge" : "self" };
     else if (r && AREA_ROUND_SELF.has(a.kind)) out.area = { radius: r, at: "self" };
   }
   return out.reach || out.area ? out : null;

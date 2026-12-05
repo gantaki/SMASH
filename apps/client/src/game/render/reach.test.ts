@@ -18,6 +18,15 @@ describe("what a button covers on the floor (reach.ts)", () => {
     expect(reachOf(ability("cairn", "cairn.ram"), getChampion("cairn"))).toEqual({ reach: 7 });
   });
 
+  it("draws what a leap strikes where it comes down, a blink where it arrives, and a wall leap's extra reach", () => {
+    expect(reachOf(ability("grakk", "grakk.leap"), getChampion("grakk"))).toEqual({ reach: 8, area: { radius: 2.4, at: "edge" } });
+    expect(reachOf(ability("pyra", "pyra.blink"), getChampion("pyra"))).toEqual({ reach: 8 });
+    expect(reachOf(ability("pyra", "pyra.blink.ex"), getChampion("pyra"))).toEqual({ reach: 8, area: { radius: 2.5, at: "edge" } });
+    // Wallrunner's leaps are always off a wall: 6 m and its 3 m more.
+    expect(reachOf(ability("latch", "latch.pounce.ex"), getChampion("latch"))?.reach).toBe(9);
+    expect(reachOf(ability("latch", "latch.pounce"), getChampion("latch"))?.reach).toBe(6);
+  });
+
   it("draws a companion command's throw and what the thing covers where it lands", () => {
     expect(reachOf(ability("lune", "lune.moon"), getChampion("lune"))).toEqual({ reach: 11, area: { radius: 5, at: "edge" } });
     expect(reachOf(ability("pyra", "pyra.wisp"), getChampion("pyra"))).toEqual({ reach: 11, area: { radius: 6, at: "edge" } });
