@@ -2,7 +2,7 @@
 // second press that is better off a wall, a counter that vaults, a shot that throws to the wall behind, a companion
 // that is a wall for him alone, and a ricochet. Every landing of his makes the next bite the heavy one.
 import { describe, expect, it } from "vitest";
-import { gochu, kite, latch, rules, type AbilitySlot } from "@smash/content";
+import { anchor, gochu, kite, latch, rules, type AbilitySlot } from "@smash/content";
 import { TICK_DT, championOfTeam, companionOf, createMatch, emptyInput, hasStatus, leapsOffWall, ricochetPath, step, visibleTo, wallThrowPreview, type ChampionUnit, type CompanionUnit, type MatchState, type PlayerInput, type SimEvent } from "./index.ts";
 import type { Ctx } from "./context.ts";
 import { createRng } from "./rng.ts";
@@ -320,6 +320,26 @@ describe("Dragline: a line that reels him in", () => {
     expect(s.a.perch).toBeNull();
     expect(s.a.x).toBeCloseTo(0, 1);
     expect(hasStatus(s.a, "empowered")).toBe(false);
+  });
+
+  it("an enemy companion lying as cover is low: no perch on it, no leap off it; the line pulls him to it as to any enemy", () => {
+    const s = scene("haul");
+    const post = companionOf(s.state, s.b)!;
+    // Rosmar's Anchor lying as cover at (4, 2), as if thrown there.
+    if (anchor.command.kind !== "roll") throw new Error("the Anchor is thrown and lies");
+    Object.assign(post, { dead: false, respawn: 0, mode: "cover", modeTime: anchor.command.coverTime, x: 4, z: 2, tx: 4, tz: 2, hp: anchor.hp });
+    place(s.a, -2, 2);
+    s.press(0, "secondary", 4, 2);
+    const ev = s.until("tether");
+    s.run(0.4);
+    expect(of(ev, "perch")).toEqual([]);
+    expect(s.a.perch).toBeNull();
+    // Pulled to it, stopping short, and down beside it.
+    expect(4 - s.a.x).toBeCloseTo(dragline.tether!.stopDistance, 0);
+    // Beside it and aimed away from it, a leap is a plain one.
+    s.inputs[0]!.aim = { x: -10, z: 2 };
+    s.run(TICK_DT);
+    expect(leapsOffWall(s.state, s.a, pounce)).toBe(false);
   });
 
   it("held by a stun on the perch, he is knocked off at once, and the fall is no landing", () => {

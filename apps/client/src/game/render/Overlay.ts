@@ -10,7 +10,7 @@
 
 import * as THREE from "three";
 import { getChampion, healthBlocks, rules } from "@smash/content";
-import { abilityOf, castProgress, centerIncome, magazineOf, secondPressOf, statusStrength, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
+import { abilityBlocked, abilityOf, castProgress, centerIncome, magazineOf, secondPressOf, statusStrength, type ChampionUnit, type CompanionUnit, type MatchState, type Unit } from "@smash/sim";
 import { keyLabel } from "../../i18n/content.ts";
 import { BlockBar } from "./blockBar.ts";
 import { denialIcon } from "./denial.ts";
@@ -235,8 +235,9 @@ export class Overlay {
     }
     if (!sp) return;
     slot.el.style.setProperty("--left", (sp.window > 0 ? Math.max(0, Math.min(1, sp.left / sp.window)) : 0).toFixed(3));
-    slot.el.classList.toggle("shut", !sp.open);
-    slot.el.classList.toggle("closing", sp.open && sp.left < AGAIN_CLOSING);
+    // Not open yet, or open but held back (a stun, a silence): dim, as a press now would not be taken.
+    slot.el.classList.toggle("shut", !sp.open || (!!a && abilityBlocked(u, sp.slot, a)));
+    slot.el.classList.toggle("closing", !slot.el.classList.contains("shut") && sp.left < AGAIN_CLOSING);
   }
 
   toScreen(x: number, y: number, z: number): ScreenPoint {

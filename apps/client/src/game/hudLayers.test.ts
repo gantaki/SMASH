@@ -35,11 +35,12 @@ describe("the layers of a dock button", () => {
   });
 
   it("every part placed over a slot names one of them, never a number", () => {
-    const placed = all.filter((r) => /position:\s*absolute/.test(r.body) && r.selectors.some((sel) => PART.test(sel)));
-    expect(placed.length).toBeGreaterThan(5);
-    for (const r of placed) {
-      const z = /z-index:\s*([^;]+);/.exec(r.body)?.[1]?.trim();
-      expect(z, r.selectors.join(", ")).toMatch(new RegExp(`^var\\(--z-(${LAYERS.map((l) => l.name).join("|")})\\)$`));
+    // A part's rules may be split (a shared rule places it, its own names its layer): read them together.
+    const placed = new Set(all.filter((r) => /position:\s*absolute/.test(r.body)).flatMap((r) => r.selectors.filter((sel) => PART.test(sel))));
+    expect(placed.size).toBeGreaterThan(5);
+    for (const sel of placed) {
+      const z = all.filter((r) => r.selectors.includes(sel)).map((r) => /z-index:\s*([^;]+);/.exec(r.body)?.[1]?.trim()).find(Boolean);
+      expect(z, sel).toMatch(new RegExp(`^var\\(--z-(${LAYERS.map((l) => l.name).join("|")})\\)$`));
     }
     // And no rule of a part sets a number of its own somewhere else (a hover, a state).
     for (const r of all) if (r.selectors.some((sel) => PART.test(sel)) && /z-index/.test(r.body)) expect(r.body, r.selectors.join(", ")).toMatch(/z-index:\s*var\(--z-/);

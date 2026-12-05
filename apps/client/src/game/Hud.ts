@@ -399,7 +399,7 @@ export class Hud {
         // The companion was killed: the slot counts down until it can be summoned again.
         p = pet.respawn / rules.companion.respawn;
         text = String(Math.ceil(pet.respawn));
-      } else if (cd > 0 && again?.slot !== slot) {
+      } else if (cd > 0 && !(again?.slot === slot && again.open)) {
         // (A button whose second press is open, secondPressOf, shows as ready while it is: the cooldown is behind it.)
         p = cd / (cdFull * state.tuning.cooldown || 1);
         if (cdFull >= 1) text = cd < 1 ? cd.toFixed(1) : String(Math.ceil(cd));

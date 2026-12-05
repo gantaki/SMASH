@@ -2431,11 +2431,13 @@ a,
   stroke: #fff3c4;
   filter: drop-shadow(0 0 4px var(--gold));
 }
+.slot.ex-armed::after {
+  z-index: var(--z-light);
+}
 .kit-slot.ex-on .tile::after,
 .slot.ex-armed::after {
   content: "";
   position: absolute;
-  z-index: var(--z-light);
   inset: 0;
   border-radius: inherit;
   pointer-events: none;

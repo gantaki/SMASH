@@ -1230,7 +1230,7 @@ The kit is played on **walls** and on **landings**. Any landing of his (from a P
 
 Combos the kit is built around: **Dragline to a wall near them, Pounce off it** (9 m, stun 0.7 s, and the landing's strike: 10 + 24); **Kite in the open, then the same**; **Snag with a wall behind them** (slam, stun 0.6 s) **then Pounce in**; **Dragline at an enemy** for a strike at once; **Backflip a blow** and strike from behind; **the second leap** as the way out once the strike is spent.
 
-How he is beaten: away from walls he has a 6 m leap, a weak strike and a slow; the Kite has 30 HP and tells where he is going; a perch lasts 1.5 s in plain sight, shots reach it and a stun knocks him off it with nothing to show for it; on an arena of crates and barriers he has fewer walls than it looks; a ground strike goes through the Backflip; 180 health.
+How he is beaten: away from walls he has a 6 m leap, a weak strike and a slow; the Kite has 30 HP and tells where he is going; a perch lasts 1.5 s in plain sight, shots reach it and a stun knocks him off it with nothing to show for it; on an arena of crates and barriers he has fewer walls than it looks; a ground strike goes through the Backflip; 190 health.
 
 What the kit added to the sim (all optional data on kinds that exist, one new kind, one status, one command):
 
