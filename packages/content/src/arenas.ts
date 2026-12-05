@@ -396,8 +396,74 @@ const quay: ArenaLayout = {
   ],
 };
 
+/** The Press's hall: 28 m across (x) and 36 m long (z), the teams at its two ends. */
+const PRESS_HALF = { width: 14, depth: 18 } as const;
+const PRESS_SPAWN = 13;
+/** The pillars stand this far out on each flank, either side of the middle. */
+const PRESS_PILLAR = { x: 6.5, z: 4, radius: 0.7 } as const;
+
+/**
+ * The Press. One signature mechanic: **the walls close in.** A long hall, its two side walls spiked plates on
+ * rails. Until sudden death it is a hall with spikes on its flanks; then, instead of a void, the side walls close in,
+ * a step every ten seconds: the floor before each wall lights up where it will pass, and a moment later it moves, slower
+ * than a run. Whoever stays in its way (stunned, rooted, caught in a wind-up) is struck by it, a slam into spikes;
+ * whatever stands there is crushed and gone. The fight is squeezed into a corridor where every shove sideways ends on
+ * the spikes, while the zone, with no void behind it, eats the corridor from its two ends.
+ *
+ *   - Rectangle, 14 m to each side wall, 18 m to each end (ADR 0018); spawns 13 m out toward the ends.
+ *   - The whole wall is spiked. The side walls step in to 11.5, 9, 7, 5 and 3.5 m (a corridor 7 m wide).
+ *   - Two concrete walls on the flanks cut sight between them (crushed by the second step); four stone pillars
+ *     beside the middle (by the third); four crates by the side walls (by the second); a low wood barrier before
+ *     each spawn, and the shards, inside what the press leaves.
+ */
+const press: ArenaLayout = {
+  name: "The Press",
+  description: "A long hall between two spiked walls. When sudden death comes they close in, step by step, and crush whatever stands in their way.",
+  shape: { kind: "rect", halfWidth: PRESS_HALF.width, halfDepth: PRESS_HALF.depth },
+  spikedWall: true,
+  spawns: [
+    { x: 0, z: PRESS_SPAWN },
+    { x: 0, z: -PRESS_SPAWN },
+  ],
+  press: {
+    axis: "x",
+    steps: [
+      { after: 0, half: 11.5 },
+      { after: 10, half: 9 },
+      { after: 20, half: 7 },
+      { after: 30, half: 5 },
+      { after: 40, half: 3.5 },
+    ],
+  },
+  orbDais: 3.5,
+  surfaces: [],
+  obstacles: [
+    { kind: "concrete", x: 9.5, z: 0, halfWidth: 2.6, halfDepth: 0.35, rotDeg: 90 },
+    { kind: "concrete", x: -9.5, z: 0, halfWidth: 2.6, halfDepth: 0.35, rotDeg: 90 },
+    { kind: "stone", x: PRESS_PILLAR.x, z: PRESS_PILLAR.z, radius: PRESS_PILLAR.radius },
+    { kind: "stone", x: -PRESS_PILLAR.x, z: -PRESS_PILLAR.z, radius: PRESS_PILLAR.radius },
+    { kind: "stone", x: -PRESS_PILLAR.x, z: PRESS_PILLAR.z, radius: PRESS_PILLAR.radius },
+    { kind: "stone", x: PRESS_PILLAR.x, z: -PRESS_PILLAR.z, radius: PRESS_PILLAR.radius },
+    { kind: "wood", x: 0, z: 9.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
+    { kind: "wood", x: 0, z: -9.5, halfWidth: 2, halfDepth: 0.35, rotDeg: 0, hp: 60 },
+    { kind: "crate", x: 10.5, z: 9, radius: 0.75, hp: 40 },
+    { kind: "crate", x: -10.5, z: -9, radius: 0.75, hp: 40 },
+    { kind: "crate", x: -10.5, z: 9, radius: 0.75, hp: 40 },
+    { kind: "crate", x: 10.5, z: -9, radius: 0.75, hp: 40 },
+  ],
+  portals: [],
+  pads: [],
+  rifts: [],
+  shards: [
+    { kind: "health", x: 1.8, z: 7.5 },
+    { kind: "health", x: -1.8, z: -7.5 },
+    { kind: "energy", x: -1.8, z: 7.5 },
+    { kind: "energy", x: 1.8, z: -7.5 },
+  ],
+};
+
 /** Register a new arena here; the menu, the sim and the renderer pick it up from this map. */
-export const arenas = { classic, forge, frost, quay } satisfies Record<string, ArenaLayout>;
+export const arenas = { classic, forge, frost, quay, press } satisfies Record<string, ArenaLayout>;
 
 export type ArenaId = keyof typeof arenas;
 

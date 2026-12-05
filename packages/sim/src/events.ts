@@ -167,6 +167,10 @@ export type SimEvent =
   | { t: "obstacleVoid"; id: number; kind: ObstacleKind; x: number; z: number }
   /** A wall was raised by an ability. */
   | { t: "wallRaise"; id: number; x: number; z: number }
+  /** The Press's walls warn of their next step (press.ts): they will close in to `half` meters from the centre. */
+  | { t: "pressWarn"; half: number }
+  /** The Press's walls start moving in. */
+  | { t: "pressMove"; half: number }
   /** A raised wall's time was up and it crumbled. */
   | { t: "wallExpire"; id: number; x: number; z: number }
   /** A gravity well opened at (x, z). */

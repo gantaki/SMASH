@@ -31,9 +31,12 @@ import { daisRadius, gateOf, portalsOf } from "./surfaces.ts";
 import { visibleTo } from "./vision.ts";
 import { anchorOf, leapReach } from "./perch.ts";
 import { ricochetPath } from "./ricochet.ts";
+import { pressTarget } from "./press.ts";
 import { champions, companionOf, doublesOf, emptyInput, isDouble, liesAsCover, onField, isEffigy, unitById, type BotState, type ChampionUnit, type Gate, type MatchState, type Obstacle, type PlayerInput, type Shard, type Unit } from "./state.ts";
 
 const EDGE_MARGIN = 3.5;
+/** Room a bot keeps from where the Press's walls are about to come (press.ts), past the wall's own margin. */
+const PRESS_MARGIN = 0.8;
 /** A boulder the bot charges rolls this far past the enemy it was sent at (meters). */
 const ROLL_OVERSHOOT = 1.5;
 /** Slack on a charge's planned share (numerical: the hold grows a tick at a time). */
@@ -702,6 +705,17 @@ function decide(ctx: Ctx, b: ChampionUnit): PlayerInput {
   } else if (kZone > 0) {
     fx -= (b.x / bc) * kZone;
     fz -= (b.z / bc) * kZone;
+  }
+  // Out of the way of the Press's walls, once the floor warns where they will pass: as hard as away from the void.
+  const closing = pressTarget(state);
+  if (closing) {
+    const along = closing.axis === "x" ? b.x : b.z;
+    const pressLim = closing.half - arena.wallMargin - b.radius - PRESS_MARGIN;
+    if (Math.abs(along) > pressLim) {
+      const k = (Math.abs(along) - pressLim) * 1.6 + 1.2;
+      if (closing.axis === "x") fx -= Math.sign(along) * k;
+      else fz -= Math.sign(along) * k;
+    }
   }
   for (const o of state.obstacles) {
     const pen = obstaclePenetration(o, b.x, b.z, b.radius + OBSTACLE_MARGIN);

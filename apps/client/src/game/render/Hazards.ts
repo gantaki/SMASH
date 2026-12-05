@@ -2,7 +2,7 @@
 
 import * as THREE from "three";
 import { rules } from "@smash/content";
-import { arenaShape, wallReach, type MatchState, type Rift } from "@smash/sim";
+import { arenaOutline, wallReach, type MatchState, type Rift } from "@smash/sim";
 import { FLOOR_MARK_ORDER, basic, discard, rgb } from "./gfx.ts";
 import type { Particles } from "./Particles.ts";
 import { ZONE, setVoid } from "./zone.ts";
@@ -150,7 +150,7 @@ export class Hazards {
     ZONE.uVoidR.value = voidR;
     ZONE.uVoidK.value = a;
     if (dt <= 0 || state.phase !== "fight") return;
-    const reach = wallReach(arenaShape(state));
+    const reach = wallReach(arenaOutline(state));
     const r = sd.zoneRadius;
     // Motes in the ring between the zone and the void (and the arena's wall).
     const band = Math.min(voidR, reach) - r;

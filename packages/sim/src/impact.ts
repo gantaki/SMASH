@@ -79,6 +79,18 @@ export function setDownImpact(ctx: Ctx, t: Unit, c: Contact, source: Unit | null
 }
 
 /**
+ * The Press's wall has run into `t` as it closes in (press.ts), with `t` already set back inside it: a slam into the
+ * wall, the rule's own (rules.slam, and rules.spikes when the wall is spiked), credited to nobody. A shove under way
+ * ends there: the wall has taken the body.
+ */
+export function pressStrike(ctx: Ctx, t: Unit, c: Contact): void {
+  t.forced = null;
+  ctx.events.push({ t: "slam", unit: t.id, into: solidId(c.solid), x: t.x - c.nx * t.radius, z: t.z - c.nz * t.radius, stacks: 0 });
+  stun(ctx, t, rules.slam.stun * ctx.state.tuning.slamStun, null);
+  hurt(ctx, t, rules.slam.damage + (c.spiked ? rules.spikes.slamDamage : 0), null, { dot: true, blow: true });
+}
+
+/**
  * What a thrown body does to what it is thrown into, slam or bump (rules.impact). An obstacle is hurt if it can break
  * (a crate, a wooden barrier, a raised wall), and one that moves is sent off the way the body was going, credited to
  * the shover. A unit lying as cover takes the same blow, as a wall that can break does; a jar that spills, thrown into

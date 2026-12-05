@@ -1558,6 +1558,27 @@ export interface ArenaLayout extends LayoutConfig {
   spikedWall?: boolean;
   /** Where each team stands at the start of a round (index = team): `arena.spawns` when left out. */
   spawns?: readonly [Vec2Data, Vec2Data];
+  /**
+   * Two of the walls close in once sudden death starts, in its place of a void (ADR 0044). The arena's `shape` must be
+   * a rectangle; the zone still closes, but no void follows it.
+   */
+  press?: PressConfig;
+}
+
+/**
+ * A rectangular arena's two opposite walls, closing in step by step (ADR 0044). Each step is warned on the floor for
+ * `rules.press.warn` seconds, then the walls move to where it says at `rules.press.speed`. Whoever the walls reach
+ * while they move is struck once a step: a slam into the wall (rules.slam, and rules.spikes on a spiked wall),
+ * credited to nobody. What stands where the walls pass is gone from the fight.
+ */
+export interface PressConfig {
+  /** Which two walls move: "x" the two that face along x (east and west), "z" the two that face along z. */
+  axis: "x" | "z";
+  /**
+   * The steps, in order: seconds after sudden death starts that the step's warning begins, and how far from the
+   * centre each of the two walls stands once it is done. Each step closes in further than the one before.
+   */
+  steps: readonly { after: number; half: number }[];
 }
 
 /**
@@ -1797,6 +1818,11 @@ export interface MatchRules {
   shove: { launch: number };
   /** Extra damage of a slam into a spiked wall. */
   spikes: { slamDamage: number };
+  /**
+   * An arena whose walls close in (ArenaLayout.press): how long the floor warns before each step, and how fast the
+   * walls then move (m/s, slower than a run, so whoever is free to walk gets out of the way).
+   */
+  press: { warn: number; speed: number };
   /** Powder barrel (explosive crate): burns `fuse` s once broken, then blows up. */
   barrel: { fuse: number; radius: number; onHit: OnHit; structureDamage: number };
   /**
