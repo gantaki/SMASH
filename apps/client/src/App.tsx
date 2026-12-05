@@ -7,7 +7,7 @@ import { Game, type GameMode, type MatchSummary, type TrainingStats } from "./ga
 import { DEFAULT_FEEL, type ViewFeel } from "./game/render/feel.ts";
 import { warmArenas, type ArenaWarmup } from "./game/render/arenaWarmup.ts";
 import { dropStage } from "./game/render/stage.ts";
-import type { Lineup } from "./game/matchLoading.ts";
+import { MATCH_PORTRAIT_WAIT_S, lineupFor, type Lineup } from "./game/matchLoading.ts";
 import type { KitPatch } from "./game/kitTuning.ts";
 import { arenaName } from "./i18n/content.ts";
 import { useLang } from "./i18n/locale.ts";
@@ -16,7 +16,9 @@ import { useOnlineRoom } from "./net/useOnlineRoom.ts";
 import type { ChatChannel } from "@smash/protocol";
 import { Chat } from "./ui/Chat.tsx";
 import { appendChatLine, type ChatLine } from "./ui/chatLog.ts";
+import { PORTRAITS } from "./ui/art.ts";
 import { EndScreen } from "./ui/EndScreen.tsx";
+import { loadImages } from "./ui/images.ts";
 import { LoadingScreen } from "./ui/LoadingScreen.tsx";
 import { MatchLoading } from "./ui/MatchLoading.tsx";
 import { Menu, type PlayMode } from "./ui/Menu.tsx";
@@ -248,7 +250,7 @@ export function App() {
     const overlayEl = overlay.current;
     const hudEl = hud.current;
     let g: Game | null = null;
-    const build = (): Game => new Game({
+    const players = {
       mode: gameMode,
       champion,
       opponent: pick(0),
@@ -256,6 +258,10 @@ export function App() {
       opponent2: pick(1),
       difficulty,
       sparring: sparring ?? undefined,
+      online: active ?? undefined,
+    };
+    const build = (): Game => new Game({
+      ...players,
       kit,
       // The demo fight behind the menu shows the arena that is picked.
       arena: arenaId,
@@ -264,7 +270,6 @@ export function App() {
       hud: hudEl,
       audio,
       voice,
-      online: active ?? undefined,
       onMatchEnd: (won, score, summary) => {
         // The demo loops: the next fight comes in under the last picture of this one.
         if (gameMode === "demo") {
@@ -296,18 +301,27 @@ export function App() {
         if (free.freeCooldowns) made.command({ t: "toggleFreeCooldowns" });
         if (free.freeEnergy) made.command({ t: "toggleFreeEnergy" });
       }
-      if (gameMode !== "demo") loadOf(r, { lineup: made.lineup });
-      else startWarmup(made, champion);
+      if (gameMode === "demo") startWarmup(made, champion);
       // Handle for Playwright smoke tests and console debugging.
       if (import.meta.env.DEV) (window as unknown as { __smash?: Game }).__smash = made;
     };
-    // The demo starts at once. A match is built once its loading screen is on screen: building it (the warm-ups
-    // start there) holds the page for a moment, and the screen should already show by then.
+    // The demo starts at once. A match is built once its loading screen is on screen with the line-up's portraits
+    // drawn: building it (the warm-ups start there) holds the page for a moment, and a portrait still on its way then
+    // would show only after, the models it starts loading competing for the line.
     let frame = 0;
     let later = 0;
+    let gone = false;
     if (gameMode === "demo") setUp();
-    else frame = requestAnimationFrame(() => (later = window.setTimeout(setUp, 0)));
+    else {
+      const lineup = lineupFor(players);
+      loadOf(r, { lineup });
+      const faces = [...lineup.allies, ...lineup.foes].flatMap((id) => PORTRAITS[id] ?? []);
+      void loadImages(faces, MATCH_PORTRAIT_WAIT_S).then(() => {
+        if (!gone) frame = requestAnimationFrame(() => (later = window.setTimeout(setUp, 0)));
+      });
+    }
     return () => {
+      gone = true;
       cancelAnimationFrame(frame);
       window.clearTimeout(later);
       const made = g as Game | null;
